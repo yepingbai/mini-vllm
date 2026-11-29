@@ -5,10 +5,10 @@
 
 ## 摘要
 
-- 最近 accepted：`042006`，perf_index **1.046**
-- 累计 accepted 倍数（几何链乘）：**1.753×**
-- accepted / 总轮次：**5 / 12**
-- 最新 B1：**12.21 tok/s**；B8：**61.62 tok/s**；prefill512 TTFT：**1328 ms**
+- 最近 accepted：`044012`，perf_index **1.115**
+- 累计 accepted 倍数（几何链乘）：**1.955×**
+- accepted / 总轮次：**6 / 13**
+- 最新 B1：**15.16 tok/s**；B8：**70.82 tok/s**；prefill512 TTFT：**1342 ms**
 
 ## perf_index 曲线
 
@@ -34,6 +34,7 @@
 | 10 | `034009` | 2026-11-30T03:54:16 | rejected | 1.007 | 10.05 → 10.00 | 56.75 → 57.59 | 1358 → 1345 | 12/12 | perf_index=1.007<1.03: B8 56.75->57.59 tok/s (+1.5%), B1 10.047->9.997 (-0.5%), prefill TTFT 1358->1345ms (+1.0%); round perf_index 1.012/1.007/1.049/0.977 (round4<1.0), CV<=5.7%; accuracy 12/12 exact, pytest 219. Dead -1 mask removal is real but ~1.5%, below gate. |
 | 11 | `040006` | 2026-11-30T04:12:36 | accepted | 1.057 | 9.98 → 10.60 | 55.07 → 60.26 | 1381 → 1359 | 12/12 | perf_index=1.057 (B8 55.07->60.26 tok/s 1.094, B1 9.98->10.60 1.062, prefill TTFT 1.017), all 4 rounds >=1.049, CV<=4.3%, accuracy 12/12, pytest 220; 033007's 4-panel head path was a dead size(0)>=64M predicate, now element-based |
 | 12 | `042006` | 2026-11-30T04:33:04 | accepted | 1.046 | 10.73 → 12.21 | 62.85 → 61.62 | 1363 → 1328 | 12/12 | perf_index=1.0462 (B1 10.70->12.18 tok/s 1.138, B8 0.980 path-untouched, prefill 0.974), rounds 1.048/1.067/1.045/1.031 all>1.0, CV<=3.4%, accuracy 12/12, pytest 220; M=1 pad predates the column panels and only doubled FLOPs once panels supplied the parallelism |
+| 13 | `044012` | 2026-11-30T04:49:19 | accepted | 1.115 | 12.51 → 15.16 | 62.45 → 70.82 | 1355 → 1342 | 12/12 | perf_index=1.1153 (B8 62.45->70.82 +13.4%, B1 12.51->15.16 +21.2%, prefill 1.007), all 4 rounds 1.114-1.134, CV<=2.9%, accuracy 12/12 exact, pytest 220 passed; root cause: finally block re-installed a DeviceContext TorchFunctionMode so every torch op paid a python dispatch |
 
 ## 读图规则
 
