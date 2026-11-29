@@ -140,7 +140,8 @@ python benchmarks/check_accuracy.py \
 
 1. 从 `prerelease` 的**同一 base commit** 建 baseline worktree；
 2. baseline / candidate 各起一个**常驻热引擎**（模型只加载一次），在同一进程
-   环境、同一模型、同一线程下，按 **case 级 A B B A × 3 个 round** 交替测量；
+   环境、同一模型、同一线程下，按 **case 级 A B B A × 4 个 round** 交替测量，并分两段以相反的进程启动顺序
+   各跑一半，抵消“后启动的引擎略快”的顺序偏差；
    每个 case 每轮每侧采 2 个样本，避免进程启动和 page-cache 抖动；
 3. 用同轮全部样本的中位数计算比值，并单独检查每个 round 的几何均值；
 4. 前缀缓存必须关闭（`--no-prefix-cache`），保证重复 case 相互独立。
@@ -150,7 +151,7 @@ python scripts/run_gate.py \
   --baseline-ref prerelease \
   --candidate-repo . \
   --model /data/home/lucasbai/models/Qwen3-0.6B \
-  --reps 1 --rounds 3 \
+  --reps 1 --rounds 4 \
   --out /tmp/gate
 ```
 

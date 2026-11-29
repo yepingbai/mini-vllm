@@ -45,7 +45,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--out", required=True)
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--reps", type=int, default=1, help="repetitions inside each case command")
-    parser.add_argument("--rounds", type=int, default=3,
+    parser.add_argument("--rounds", type=int, default=4,
                         help="ABBA rounds; each round contributes 2 processes per side")
     parser.add_argument("--run-id", default="")
     parser.add_argument("--accuracy", action="store_true", help="also run the golden accuracy gate")
@@ -225,7 +225,7 @@ def main() -> None:
             "threads": args.threads,
             "reps": args.reps,
             "rounds": args.rounds,
-            "order": "warm engines, case-level ABBA x rounds",
+            "order": "warm engines, ABBA x rounds, two passes with opposite start order",
             "prefix_cache": False,
             "cases": list(CASES),
         },
@@ -237,47 +237,65 @@ def main() -> None:
         "failure_reasons": [],
     }
 
-    baseline = candidate = None
     try:
         git(candidate_repo, "worktree", "add", "--detach", str(worktree), baseline_sha)
         raw: dict[str, dict[str, list[dict]]] = {
             "baseline": {case: [] for case in CASES},
             "candidate": {case: [] for case in CASES},
         }
-        baseline = BenchServer(worktree, "baseline", args, out_dir / "baseline_server.log")
-        candidate = BenchServer(candidate_repo, "candidate", args, out_dir / "candidate_server.log")
-        servers = {"baseline": baseline, "candidate": candidate}
-
-        # Equalise thermal/frequency/allocator state before any measurement.
-        # Without this the first server can measure ~10% faster than the
-        # second purely because of turbo budget and page-cache warmth.
-        for _ in range(args.burn_in):
-            for case in CASES:
-                for tag in ("baseline", "candidate"):
-                    servers[tag].run_case(case, reps=1)
-        print(f"[gate] burn-in done ({args.burn_in} pass/side)", flush=True)
-
-        # ABBA inside every round and every case: the two candidate samples sit
-        # between the two baseline samples, so slow drift cancels first order.
-        # Odd rounds reverse the sides so a persistent first-mover advantage
-        # is balanced across the run instead of biasing one variant.
+        # A/A calibration showed that the *second* server started is ~2% faster
+        # even with identical code (page-cache/hugepage/clock order effects).
+        # Split the rounds into two passes with opposite start order and let the
+        # pooled medians cancel that bias.  Each pass restarts both engines.
+        first = (args.rounds + 1) // 2
+        passes = [
+            ("baseline-first", 0, first, ("baseline", "candidate")),
+            ("candidate-first", first, args.rounds, ("candidate", "baseline")),
+        ]
         abba = [("baseline", 0), ("candidate", 0), ("candidate", 1), ("baseline", 1)]
         baab = [("candidate", 0), ("baseline", 0), ("baseline", 1), ("candidate", 1)]
-        for round_index in range(args.rounds):
-            plan = abba if round_index % 2 == 0 else baab
-            row: dict = {"round": round_index + 1, "order": "ABBA" if plan is abba else "BAAB"}
-            for case in CASES:
-                for tag, _ in plan:
-                    reps = servers[tag].run_case(case, reps=args.reps)
-                    raw[tag][case].extend(reps)
-                base = collect(raw["baseline"][case][-2 * args.reps:])
-                cand = collect(raw["candidate"][case][-2 * args.reps:])
-                row[case] = case_ratio(case, base, cand)
-            triad = [row.get("decode_b1"), row.get("decode_b8"), row.get("prefill_512")]
-            if all(v is not None for v in triad):
-                row["perf_index"] = (triad[0] * triad[1] * triad[2]) ** (1.0 / 3.0)
-            comparison["rounds"].append(row)
-            print(f"[gate] round {round_index + 1}/{args.rounds}: {json.dumps(row)}", flush=True)
+        for pass_index, (label, lo, hi, start_order) in enumerate(passes):
+            if lo >= hi:
+                continue
+            print(f"[gate] pass {pass_index + 1} ({label}): rounds {lo + 1}-{hi}", flush=True)
+            servers = {}
+            for tag in start_order:
+                repo = worktree if tag == "baseline" else candidate_repo
+                servers[tag] = BenchServer(
+                    repo, tag, args, out_dir / f"{tag}_server_p{pass_index + 1}.log"
+                )
+            try:
+                for _ in range(args.burn_in):
+                    for case in CASES:
+                        for tag in start_order:
+                            servers[tag].run_case(case, reps=1)
+                print(f"[gate] pass {pass_index + 1} burn-in done", flush=True)
+
+                for round_index in range(lo, hi):
+                    # ABBA: the two candidate samples sit between the two
+                    # baseline samples, cancelling monotonic drift inside a
+                    # round.  Alternate the pattern per round as well.
+                    plan = abba if (round_index - lo) % 2 == 0 else baab
+                    row: dict = {
+                        "round": round_index + 1,
+                        "order": "ABBA" if plan is abba else "BAAB",
+                        "start_order": label,
+                    }
+                    for case in CASES:
+                        for tag, _ in plan:
+                            reps = servers[tag].run_case(case, reps=args.reps)
+                            raw[tag][case].extend(reps)
+                        base = collect(raw["baseline"][case][-2 * args.reps:])
+                        cand = collect(raw["candidate"][case][-2 * args.reps:])
+                        row[case] = case_ratio(case, base, cand)
+                    triad = [row.get("decode_b1"), row.get("decode_b8"), row.get("prefill_512")]
+                    if all(v is not None for v in triad):
+                        row["perf_index"] = (triad[0] * triad[1] * triad[2]) ** (1.0 / 3.0)
+                    comparison["rounds"].append(row)
+                    print(f"[gate] round {round_index + 1}/{args.rounds}: {json.dumps(row)}", flush=True)
+            finally:
+                for server in servers.values():
+                    server.close()
 
         for case in CASES:
             base = collect(raw["baseline"][case])
@@ -365,10 +383,6 @@ def main() -> None:
         if not comparison["passed"]:
             raise SystemExit(1)
     finally:
-        if baseline is not None:
-            baseline.close()
-        if candidate is not None:
-            candidate.close()
         try:
             git(candidate_repo, "worktree", "remove", "--force", str(worktree))
         except Exception:
