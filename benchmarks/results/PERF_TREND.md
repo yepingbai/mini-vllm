@@ -7,7 +7,7 @@
 
 - 最近 accepted：`044012`，perf_index **1.115**
 - 累计 accepted 倍数（几何链乘）：**1.955×**
-- accepted / 总轮次：**6 / 24**
+- accepted / 总轮次：**6 / 25**
 - 最新 B1：**15.16 tok/s**；B8：**70.82 tok/s**；prefill512 TTFT：**1342 ms**
 
 ## perf_index 曲线
@@ -46,6 +46,7 @@
 | 22 | `065006` | 2026-11-30T06:54:49 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: run-view KV only +3.4% B8 => perf_index ~1.011; rows-aware head panels re-run of gated 051009 (1.013); 4 lanes abstained with measured sub-percent overhead - no single variable can clear 1.03 |
 | 23 | `070004` | 2026-11-30T07:04:58 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: all 8 lanes returned measured abstains; 1.03^3=1.0927 with prefill pinned ~1.00 means one case needs +9.27%, and the best measured levers are 1.011-1.025 (065006 KV view, 051009 head panels, 061009 packed panels +2.38GB) - no single variable clears the bar |
 | 24 | `071008` | 2026-11-30T07:15:49 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: 7/8 lanes returned measured abstains (best levers 1.006-1.011 against a 1.0927 product bar) and the single proposal (per-layer bmm panel tiers) was falsified by TL A/B on the real fp32 engine - rows==1 at 2 panels measured 0.700x B1, 4 panels 0.940x B1/0.968x B8 - so no variable was approved and no gate was burned |
+| 25 | `072008` | 2026-11-30T07:29:00 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: all 8 lanes returned measured abstains and the panel converged on the same roofline. prefill_512 is 77% sgemm at 435 GFLOPS vs a 444-476 GFLOPS microbench of the same shapes (deleting 100% of the remaining non-GEMM work caps prefill at +22%; scheduler share <=0.1%); decode_b8 streams ~2.38GB of weights per 113ms step (21GB/s) with per-op efficiency already 39-63GB/s and the named _naive_decode metadata hoist bounded by 063006's ~2ms/step; the KV/attention lane is capped at ~5% (264MB/step gather = 4.9% of the step) with its dispatch cuts already falsified (053005 0.992, 063006 0.997, 065006 +3.4%). With prefill pinned ~1.00 the gate needs 1.03^3=1.0927 on one decode case against a measured lever population of 1.006-1.025, so no gate was burned. |
 
 ## 读图规则
 
