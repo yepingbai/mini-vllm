@@ -7,7 +7,7 @@
 
 - 最近 accepted：`044012`，perf_index **1.115**
 - 累计 accepted 倍数（几何链乘）：**1.955×**
-- accepted / 总轮次：**6 / 22**
+- accepted / 总轮次：**6 / 23**
 - 最新 B1：**15.16 tok/s**；B8：**70.82 tok/s**；prefill512 TTFT：**1342 ms**
 
 ## perf_index 曲线
@@ -44,6 +44,7 @@
 | 20 | `061009` | 2026-11-30T06:20:47 | rejected | — | — → — | — → — | — → — | None/None | no merge: only non-abstaining proposal (gemm packed-panel weight cache, rows>=4) is bit-exact and measured +7.6% on B8 but leaves B1/prefill at 0%, so expected perf_index~1.025 (<=1.031 even with the known B1 +2% candidate bias) while costing +2.38GB resident weights (halves CPU KV budget); sub-threshold edit not worth a gate, per 060012/052008 precedent |
 | 21 | `063006` | 2026-11-30T06:41:17 | rejected | 0.997 | 15.25 → 15.20 | 70.48 → 70.35 | 1353 → 1360 | 12/12 | perf_index=0.997<1.03 (decode_b8 0.998, decode_b1 0.997, prefill 1.000; CV<=2.7% all cases, accuracy 12/12 exact): the fused single-dispatch K/V store halves store calls (56->28, microbench 112.9us->42.5us/layer, 2.65x) but the store is only ~2ms/step of a ~101ms B8 step, so the earlier 10.7% no-op profile bound was an over-estimate - a measured null result, not noise |
 | 22 | `065006` | 2026-11-30T06:54:49 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: run-view KV only +3.4% B8 => perf_index ~1.011; rows-aware head panels re-run of gated 051009 (1.013); 4 lanes abstained with measured sub-percent overhead - no single variable can clear 1.03 |
+| 23 | `070004` | 2026-11-30T07:04:58 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: all 8 lanes returned measured abstains; 1.03^3=1.0927 with prefill pinned ~1.00 means one case needs +9.27%, and the best measured levers are 1.011-1.025 (065006 KV view, 051009 head panels, 061009 packed panels +2.38GB) - no single variable clears the bar |
 
 ## 读图规则
 
