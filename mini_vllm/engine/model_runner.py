@@ -11,7 +11,13 @@ from mini_vllm.config import Config
 from mini_vllm.engine.sequence import Sequence
 from mini_vllm.layers.sampler import Sampler
 from mini_vllm.models import get_model_class
-from mini_vllm.platform import attention_backend, available_memory_bytes, is_cuda
+from mini_vllm.platform import (
+    advise_huge_pages,
+    advise_huge_pages_for,
+    attention_backend,
+    available_memory_bytes,
+    is_cuda,
+)
 from mini_vllm.utils.context import get_context, reset_context, set_context
 from mini_vllm.utils.loader import load_model
 from mini_vllm.utils.parallel import init_parallel_state
@@ -52,6 +58,10 @@ class ModelRunner:
         try:
             model_cls = get_model_class(self.hf_config)
             self.model = model_cls(self.hf_config, backend=self.backend)
+            # Back the weight storages with huge pages *before* ``load_model``
+            # copies into them: the copy is what faults the pages in, and the
+            # hint only applies to faults that happen after it is issued.
+            advise_huge_pages_for(self.model)
             load_model(self.model, config.model)
             self.model.eval()
             self.sampler = Sampler()
@@ -200,6 +210,9 @@ class ModelRunner:
             dtype=config.dtype,
             device=self.device,
         )
+        # Same reasoning as the weights: the pool is streamed every decode step
+        # (gather + store) and is still untouched here.
+        advise_huge_pages(self.kv_cache)
         layer_id = 0
         for module in self.model.modules():
             if hasattr(module, "k_cache") and hasattr(module, "v_cache"):
