@@ -13,6 +13,23 @@ def divide(numerator: int, denominator: int) -> int:
     return numerator // denominator
 
 
+def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = None) -> torch.Tensor:
+    """``F.linear`` that keeps batch-1 decode on the parallel GEMM kernel.
+
+    On CPU an ``[1, in]`` activation hits the serial GEMV path, which barely
+    uses the intra-op thread pool.  A duplicated second row pushes BLAS onto
+    the multi-threaded GEMM kernel, which is faster in wall time even though it
+    does twice the FLOPs (e.g. 1024x4096: 0.80 ms -> 0.25 ms at 8 threads).
+    The dummy row is dropped with a view, so the maths is unchanged.
+    """
+    if x.dim() == 2 and x.size(0) == 1:
+        padded = x.expand(2, -1)
+        if not padded.is_contiguous():
+            padded = padded.contiguous()
+        return F.linear(padded, weight, bias)[:1]
+    return F.linear(x, weight, bias)
+
+
 class LinearBase(nn.Module):
     def __init__(
         self,
@@ -48,7 +65,7 @@ class ReplicatedLinear(LinearBase):
         param.data.copy_(loaded_weight)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return F.linear(x, self.weight, self.bias)
+        return _linear(x, self.weight, self.bias)
 
 
 class ColumnParallelLinear(LinearBase):
@@ -63,7 +80,7 @@ class ColumnParallelLinear(LinearBase):
         param_data.copy_(loaded_weight)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return F.linear(x, self.weight, self.bias)
+        return _linear(x, self.weight, self.bias)
 
 
 class MergedColumnParallelLinear(ColumnParallelLinear):
@@ -133,7 +150,7 @@ class RowParallelLinear(LinearBase):
         param_data.copy_(loaded_weight)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        y = F.linear(x, self.weight, self.bias if self.tp_rank == 0 else None)
+        y = _linear(x, self.weight, self.bias if self.tp_rank == 0 else None)
         if self.tp_size > 1:
             dist.all_reduce(y)
         return y
