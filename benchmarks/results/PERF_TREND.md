@@ -7,7 +7,7 @@
 
 - 最近 accepted：`20261130-004831`，perf_index **1.097**
 - 累计 accepted 倍数（几何链乘）：**1.097×**
-- accepted / 总轮次：**1 / 1**
+- accepted / 总轮次：**1 / 2**
 - 最新 B1：**5.50 tok/s**；B8：**38.21 tok/s**；prefill512 TTFT：**1388 ms**
 
 ## perf_index 曲线
@@ -23,6 +23,7 @@
 | # | run_id | 时间 | 决策 | perf_index | B1 tok/s (base→cand) | B8 tok/s (base→cand) | prefill ms (base→cand) | 精度 | 原因 |
 | ---: | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
 | 1 | `20261130-004831` | 2026-11-30T00:55:53 | accepted | 1.097 | 5.45 → 5.50 | 29.69 → 38.21 | 1409 → 1388 | 12/12 | perf_index=1.097 |
+| 2 | `010008` | 2026-11-30T01:17:36 | inconclusive | 1.091 | 5.47 → 7.48 | 38.70 → 37.47 | 1368 → 1392 | 12/12 | perf_index=1.091 (B1 +36.6% real, CV 0.3%) but decode_b8 ratio 0.968<0.98 with baseline B8 CV=0.100>0.08 on a box at loadavg ~5.8; B8 executes byte-identical code so the delta is not causal - not merged, branch kept for a clean re-measure |
 
 ## 读图规则
 
