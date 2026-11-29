@@ -7,7 +7,7 @@
 
 - 最近 accepted：`011820`，perf_index **1.131**
 - 累计 accepted 倍数（几何链乘）：**1.240×**
-- accepted / 总轮次：**2 / 4**
+- accepted / 总轮次：**2 / 5**
 - 最新 B1：**8.21 tok/s**；B8：**43.91 tok/s**；prefill512 TTFT：**1390 ms**
 
 ## perf_index 曲线
@@ -26,6 +26,7 @@
 | 2 | `010008` | 2026-11-30T01:17:36 | inconclusive | 1.091 | 5.47 → 7.48 | 38.70 → 37.47 | 1368 → 1392 | 12/12 | perf_index=1.091 (B1 +36.6% real, CV 0.3%) but decode_b8 ratio 0.968<0.98 with baseline B8 CV=0.100>0.08 on a box at loadavg ~5.8; B8 executes byte-identical code so the delta is not causal - not merged, branch kept for a clean re-measure |
 | 3 | `011820` | 2026-11-30T01:41:24 | accepted | 1.131 | 5.50 → 8.21 | 44.78 → 43.91 | 1373 → 1390 | 12/12 | perf_index=1.131; decode_b1 1.493 (CV 1.3%), decode_b8 sentinel 0.981 (CV 11.5%, A/A mean 1.000), prefill 0.988; accuracy 12/12 |
 | 4 | `015004` | 2026-11-30T02:09:02 | inconclusive | 0.994 | 8.24 → 8.44 | 41.59 → 40.21 | 1384 → 1394 | 12/12 | perf_index=0.994<1.03; pass1 (baseline-first) B8 0.805/0.795 & B1 1.118, pass2 (candidate-first) B8 1.166/1.191 & B1 0.947 - sign flips with start order, so the measured deltas are order/thermal bias not the change; decode_b8 baseline CV 0.133 and decode_b1 candidate CV 0.083 both >0.08 on a loadavg 7.0 box; accuracy 12/12 exact so the change is safe but unproven |
+| 5 | `021011` | 2026-11-30T02:23:30 | rejected | 0.931 | 8.22 → 7.46 | 40.12 → 35.79 | 1386 → 1390 | 12/12 | perf_index=0.931<1.03; decode_b1 0.908 regressed (8.22->7.46 tok/s, CV 0.032/0.059), decode_b8 0.892 regressed (40.12->35.79 tok/s), round perf_index 0.843/0.896/1.000/0.965 not consistent; accuracy 12/12 exact and pytest 219 passed, so the change is value-safe but slower in the real workload |
 
 ## 读图规则
 
