@@ -49,7 +49,13 @@ class ParallelLMHead(VocabParallelEmbedding):
             # Only the last token of each prefill sequence needs logits.
             last_indices = context.cu_seqlens_q[1:] - 1
             x = x[last_indices].contiguous()
-        logits = F.linear(x, self.weight)
+            logits = F.linear(x, self.weight)
+        elif x.size(0) == 1:
+            # Same trick as linear._linear: a duplicated row keeps the head on
+            # the multi-threaded GEMM kernel instead of the serial GEMV path.
+            logits = F.linear(x.expand(2, -1).contiguous(), self.weight)[:1]
+        else:
+            logits = F.linear(x, self.weight)
         if self.tp_size > 1:
             all_logits = [torch.empty_like(logits) for _ in range(self.tp_size)] if self.tp_rank == 0 else None
             dist.gather(logits, all_logits, 0)
