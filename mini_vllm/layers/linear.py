@@ -20,9 +20,16 @@ def divide(numerator: int, denominator: int) -> int:
 _BMM_PANELS = 8
 
 # Very large weights (the 622 MB ``[151936, 1024]`` LM head) want *fewer*, wider
-# panels: 8 panels of 78 MB reach only ~34 GB/s, 4 panels of 155 MB reach ~52
-# GB/s at 8 threads (M=2 18.2 -> 12.0 ms, M=8 27.7 -> 16.7 ms).  Only the panel
-# count changes, so each logit is still the same K-ordered dot product.
+# panels once M >= 2: 8 panels of 78 MB reach only ~34 GB/s, 4 panels of 155 MB
+# reach ~52 GB/s at 8 threads (M=2 18.2 -> 12.0 ms, M=8 27.7 -> 16.7 ms).  Only
+# the panel count changes, so each logit is still the same K-ordered dot product.
+# The optimum is *batch dependent*, so the two cases are measured separately:
+# 4 panels at M >= 2 (the M=8 head is compute-bound, wider N per call wins) and
+# 8 panels at M=1, where the head is memory-bound and extra panels are extra
+# independent 78 MB streams feeding the pool.  The old single 4-panel constant
+# was calibrated before 044012 removed the per-op dispatch, which had made every
+# extra panel noticeably expensive; with that overhead gone the M=1 optimum moved
+# back to 8 (measured at 8 threads: M=1 12.6 -> 10.4 ms, M=8 20.3 vs 36.1 ms).
 # The threshold is in *elements*: a row count here is unreachable (the head has
 # 151,936 rows), which is exactly how the first attempt became a silent no-op.
 _LARGE_WEIGHT_ELEMS = 64_000_000
@@ -69,11 +76,14 @@ def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = N
             if not padded.is_contiguous():
                 padded = padded.contiguous()
         if use_panels:
-            n_panels = (
-                _BMM_PANELS_LARGE
-                if weight.numel() >= _LARGE_WEIGHT_ELEMS and weight.size(0) % _BMM_PANELS_LARGE == 0
-                else _BMM_PANELS
-            )
+            # Batch-dependent panel count, see the note on _BMM_PANELS_LARGE.
+            is_large = weight.numel() >= _LARGE_WEIGHT_ELEMS
+            if rows == 1 and is_large and weight.size(0) % _BMM_PANELS == 0:
+                n_panels = _BMM_PANELS
+            elif is_large and weight.size(0) % _BMM_PANELS_LARGE == 0:
+                n_panels = _BMM_PANELS_LARGE
+            else:
+                n_panels = _BMM_PANELS
             panels = weight.size(0) // n_panels
             weight_panels = weight.view(n_panels, panels, weight.size(1)).transpose(1, 2)
             out = torch.bmm(padded.expand(n_panels, -1, -1), weight_panels)

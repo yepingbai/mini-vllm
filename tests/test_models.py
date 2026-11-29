@@ -141,11 +141,13 @@ def test_repetition_penalty_breaks_greedy_loops(tiny_llama):
 
 
 def test_linear_panel_count_switches_only_for_large_weights(monkeypatch):
-    """Guard the 4-panel LM-head path against becoming a silent no-op again.
+    """Guard the LM-head panel path against becoming a silent no-op again.
 
     The first attempt compared ``weight.size(0)`` against a 64M threshold, which
     never fired for the 151,936-row head.  This pins the element-based predicate
-    and the resulting ``bmm`` batch count.
+    and the resulting ``bmm`` batch count.  The count is batch dependent: the
+    head is memory-bound at ``rows == 1`` (8 panels win) and compute-bound at
+    ``rows >= 2`` (4 wider panels win), so both cases are pinned here.
     """
     from mini_vllm.layers import linear as linear_mod
 
@@ -161,9 +163,22 @@ def test_linear_panel_count_switches_only_for_large_weights(monkeypatch):
 
     big = torch.randn(2048, 8)  # 16384 elems -> large weight
     small = torch.randn(1024, 8)  # 8192 elems -> normal weight
-    x = torch.randn(1, 8)
+    x1 = torch.randn(1, 8)
+    x8 = torch.randn(8, 8)
 
-    for weight, expected_panels in ((big, linear_mod._BMM_PANELS_LARGE), (small, linear_mod._BMM_PANELS)):
+    # (weight, rows, expected panels)
+    for weight, x, expected_panels in (
+        (big, x1, linear_mod._BMM_PANELS),  # large, M=1 -> memory-bound, 8 panels
+        (big, x8, linear_mod._BMM_PANELS_LARGE),  # large, M=8 -> compute-bound, 4
+        (small, x1, linear_mod._BMM_PANELS),
+        (small, x8, linear_mod._BMM_PANELS),
+    ):
         out = linear_mod._linear(x, weight)
         torch.testing.assert_close(out, torch.nn.functional.linear(x, weight))
         assert batches[-1] == expected_panels
+
+    # M > _BMM_PANELS (prefill) keeps the plain F.linear fallback.
+    batches.clear()
+    x16 = torch.randn(16, 8)
+    torch.testing.assert_close(linear_mod._linear(x16, big), torch.nn.functional.linear(x16, big))
+    assert batches == []
