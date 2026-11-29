@@ -28,6 +28,18 @@ _BMM_PANELS = 8
 _LARGE_WEIGHT_ELEMS = 64_000_000
 _BMM_PANELS_LARGE = 4
 
+# Above this many rows the panel GEMM is handed the weight as its **A** operand
+# (``bmm(W[panels, in], x^T)``) instead of as the **B** operand (``bmm(x, W[in,
+# panels])``).  Both forms compute the same K-ordered dot products and regroup
+# the same columns, but the A-operand form leaves the 622 MB weight in its
+# native row-major ``[panels, in]`` layout, so BLAS sees ``m=panels, k=in,
+# n=rows`` and streams it without a transposed ``ld=in`` read or B-side packing.
+# Measured at 8 threads over the full Qwen3-0.6B decode GEMM set (28 x qkv /
+# o_proj / gate_up / down + head): rows=8 90.7 -> 68.2 ms(-24.8%), rows=4
+# 71.1 -> 43.0 ms(-39.5%), while rows=2 (-7.4%) and rows=1 (-10.1%) regress, so
+# the swap is gated here and the single/double-row decode path is untouched.
+_A_OPERAND_MIN_ROWS = 4
+
 
 def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = None) -> torch.Tensor:
     """``F.linear`` tuned for the small-M decode shapes on CPU.
@@ -39,7 +51,10 @@ def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = N
        into ``torch.bmm``.  Each panel is an independent GEMM, so the pool has C
        work items instead of one small-M call.  Measured on the 622 MB
        ``[151936, 1024]`` head at 8 threads: M=1 34.8 ms (plain GEMV) -> 18.9 ms,
-       M=8 40.4 ms -> 29.0 ms.
+       M=8 40.4 ms -> 29.0 ms.  For ``rows >= _A_OPERAND_MIN_ROWS`` the panels
+       are instead batched as ``bmm(W[C, out/C, in], x^T)``, which hands the
+       weight to BLAS as the A operand in its native row-major layout (same
+       column order, same K-ordered dot products; see ``_A_OPERAND_MIN_ROWS``).
     2. Batch-1 padding, *only* when the panel branch does not apply: an
        ``[1, in]`` activation hits the serial GEMV path, which barely uses the
        intra-op thread pool, so a duplicated second row pushes BLAS onto the
@@ -75,6 +90,17 @@ def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = N
                 else _BMM_PANELS
             )
             panels = weight.size(0) // n_panels
+            if rows >= _A_OPERAND_MIN_ROWS:
+                # Weight stays the A operand, so it is read straight out of its
+                # row-major [panels, in] panel view (no transpose view).
+                out = torch.bmm(
+                    weight.view(n_panels, panels, weight.size(1)),
+                    padded.t().expand(n_panels, -1, -1),
+                )
+                # [C, panels, rows] -> [rows, C * panels]; panel c holds output
+                # columns c*panels .. (c+1)*panels - 1, so this keeps column
+                # order and stays numerically equal to the B-operand form.
+                return out.permute(2, 0, 1).reshape(padded.size(0), weight.size(0))
             weight_panels = weight.view(n_panels, panels, weight.size(1)).transpose(1, 2)
             out = torch.bmm(padded.expand(n_panels, -1, -1), weight_panels)
             # [C, rows, panels] -> [rows, C * panels]; panel c holds output
