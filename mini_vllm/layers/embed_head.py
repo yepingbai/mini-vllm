@@ -5,6 +5,7 @@ import torch.distributed as dist
 import torch.nn.functional as F
 from torch import nn
 
+from mini_vllm.layers.linear import _linear
 from mini_vllm.utils.context import get_context
 from mini_vllm.utils.parallel import get_tp_rank, get_tp_size
 
@@ -49,7 +50,9 @@ class ParallelLMHead(VocabParallelEmbedding):
             # Only the last token of each prefill sequence needs logits.
             last_indices = context.cu_seqlens_q[1:] - 1
             x = x[last_indices].contiguous()
-        logits = F.linear(x, self.weight)
+        # Shares the decode fast path (batch-1 pad + column panels) with the
+        # attention/MLP GEMMs instead of carrying its own copy of the padding.
+        logits = _linear(x, self.weight)
         if self.tp_size > 1:
             all_logits = [torch.empty_like(logits) for _ in range(self.tp_size)] if self.tp_rank == 0 else None
             dist.gather(logits, all_logits, 0)
