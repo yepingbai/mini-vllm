@@ -13,20 +13,55 @@ def divide(numerator: int, denominator: int) -> int:
     return numerator // denominator
 
 
-def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = None) -> torch.Tensor:
-    """``F.linear`` that keeps batch-1 decode on the parallel GEMM kernel.
+# Column panels used by the decode ``torch.bmm`` path.  Splitting the output
+# features into panels turns one small-M GEMM into C independent GEMMs that ride
+# the batch dimension of ``bmm``, so the intra-op pool parallelises them even
+# when M is 2 (batch-1 decode) or 8 (small-batch decode).  See ``_linear``.
+_BMM_PANELS = 8
 
-    On CPU an ``[1, in]`` activation hits the serial GEMV path, which barely
-    uses the intra-op thread pool.  A duplicated second row pushes BLAS onto
-    the multi-threaded GEMM kernel, which is faster in wall time even though it
-    does twice the FLOPs (e.g. 1024x4096: 0.80 ms -> 0.25 ms at 8 threads).
-    The dummy row is dropped with a view, so the maths is unchanged.
+
+def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = None) -> torch.Tensor:
+    """``F.linear`` tuned for the small-M decode shapes on CPU.
+
+    Two decode-only tweaks, both value-preserving for the rows that are kept:
+
+    1. Batch-1 padding: an ``[1, in]`` activation hits the serial GEMV path,
+       which barely uses the intra-op thread pool.  A duplicated second row
+       pushes BLAS onto the multi-threaded GEMM kernel, which is faster in wall
+       time even though it does twice the FLOPs (e.g. 1024x4096: 0.80 ms -> 0.25
+       ms at 8 threads).  The dummy row is dropped with a view.
+    2. Column panels: the weight is read as ``[C, out/C, in].transpose(1, 2)``,
+       a pure view with no copy and no extra memory, and the panels are batched
+       into ``torch.bmm``.  Each panel is an independent GEMM, so the pool has C
+       work items instead of one small-M call.  Measured on the 622 MB
+       ``[151936, 1024]`` head at 8 threads: M=1 34.8 ms (plain GEMV) -> 18.9 ms,
+       M=8 40.4 ms -> 29.0 ms.  Padding wider than two rows is strictly worse
+       (M=4 41.6 ms, M=8 58.1 ms without panels), so the pad stays at 2.
+
+    ``M > _BMM_PANELS`` (prefill), non-2D inputs and biased weights fall through
+    to plain ``F.linear`` unchanged.
     """
-    if x.dim() == 2 and x.size(0) == 1:
-        padded = x.expand(2, -1)
-        if not padded.is_contiguous():
-            padded = padded.contiguous()
-        return F.linear(padded, weight, bias)[:1]
+    if x.dim() == 2 and 0 < x.size(0) <= _BMM_PANELS:
+        rows = x.size(0)
+        padded = x
+        if rows == 1:
+            padded = x.expand(2, -1)
+            if not padded.is_contiguous():
+                padded = padded.contiguous()
+        if (
+            bias is None
+            and weight.dim() == 2
+            and weight.is_contiguous()
+            and weight.size(0) % _BMM_PANELS == 0
+        ):
+            panels = weight.size(0) // _BMM_PANELS
+            weight_panels = weight.view(_BMM_PANELS, panels, weight.size(1)).transpose(1, 2)
+            out = torch.bmm(padded.expand(_BMM_PANELS, -1, -1), weight_panels)
+            # [C, rows, panels] -> [rows, C * panels]; panel c holds output
+            # columns c*panels .. (c+1)*panels - 1, so this keeps column order.
+            out = out.transpose(0, 1).reshape(padded.size(0), weight.size(0))
+            return out[:rows]
+        return F.linear(padded, weight, bias)[:rows]
     return F.linear(x, weight, bias)
 
 
