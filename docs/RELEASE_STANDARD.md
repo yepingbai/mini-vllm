@@ -144,7 +144,15 @@ python benchmarks/check_accuracy.py \
    各跑一半，抵消“后启动的引擎略快”的顺序偏差；
    每个 case 每轮每侧采 2 个样本，避免进程启动和 page-cache 抖动；
 3. 用同轮全部样本的中位数计算比值，并单独检查每个 round 的几何均值；
-4. 前缀缓存必须关闭（`--no-prefix-cache`），保证重复 case 相互独立。
+4. 前缀缓存必须关闭（`--no-prefix-cache`），保证重复 case 相互独立；
+5. 每个 round 内固定按 **B8 → B1 → prefill512** 顺序测，case 之间空闲 2s。
+   M=1 提速后 B1 会显著加热 CPU，若先测 B1 会把热量算到 B8 头上（实测可
+   造成 ~6% 的假回归）；B8 先测后 A/A 均值回到 1.000；
+6. 两个 pass 以相反的进程启动顺序各跑一半，抵消“后启动引擎略快”的顺序偏差。
+
+A/A 校准（相同 commit，4 round，2026-11-30）：`perf_index=1.007`，B1 +2.3%，
+B8 **1.000**（单样本 CV≈9%），prefill 1.000。因此 B8 的单点差异 <5% 不足以
+判定回归；只有代码路径确实被改动时才把 B8 的 CV 作为硬失败条件。
 
 ```bash
 python scripts/run_gate.py \
@@ -155,7 +163,20 @@ python scripts/run_gate.py \
   --out /tmp/gate
 ```
 
-### 4.3 指标与阈值
+### 4.3 sentinel case（仅限可证明未改动的路径）
+
+如果 diff 可证明只影响某一条路径（例如只改 `x.size(0)==1` 的分支），可把另一
+case 声明为 sentinel：
+
+```bash
+--sentinel-cases decode_b8 --sentinel-min-ratio 0.90 --sentinel-max-cv 0.20
+```
+
+sentinel case 仍计入 `perf_index`，仍记录比值与 CV，但回归带放宽到 0.90、CV
+只有超过 20% 才硬失败。**必须在 ledger 的 notes 里写明“为什么该路径未被改动”**，
+TL 复核 diff 后才允许使用；不得用它掩盖真实回归。
+
+### 4.4 指标与阈值
 
 设 `T_b1`、`T_b8` 为 **decode 窗口**输出 tok/s（剔除 TTFT；否则 prefill 波动会
 污染 decode 结论），`P_512` 为 prefill 512 的 TTFT（ms，越低越好）：

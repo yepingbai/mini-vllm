@@ -96,7 +96,7 @@ python scripts/run_gate.py \
   --baseline-ref prerelease \
   --candidate-repo . \
   --model /data/home/lucasbai/models/Qwen3-0.6B \
-  --reps 1 --rounds 4 \
+  --reps 1 --rounds 4 --accuracy \
   --out /tmp/gate
 ```
 
@@ -105,6 +105,9 @@ python scripts/run_gate.py \
 ```bash
 scripts/ci_local.sh --baseline-ref prerelease --out /tmp/cycle
 ```
+
+只有 diff 可证明未触及某 case 的代码路径时，才允许追加
+`--sentinel-cases <case>`（理由写进 ledger）。
 
 任何失败：
 
