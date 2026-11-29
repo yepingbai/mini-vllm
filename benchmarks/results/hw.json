@@ -1,0 +1,8 @@
+{
+  "logical_cpus": 32,
+  "torch_threads": 16,
+  "memcpy_gbs": 48.1,
+  "read_gbs": 60.7,
+  "matmul_gflops_fp32": 829.6,
+  "matmul_gflops_bf16": 0.3
+}

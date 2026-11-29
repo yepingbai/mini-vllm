@@ -1,0 +1,196 @@
+"""Synchronous engine: request admission, the step loop and offline generation."""
+
+import atexit
+from dataclasses import fields
+from time import perf_counter
+from typing import Callable
+
+import torch.multiprocessing as mp
+from transformers import AutoTokenizer
+from tqdm.auto import tqdm
+
+from mini_vllm.config import Config
+from mini_vllm.engine.model_runner import ModelRunner
+from mini_vllm.engine.outputs import StepOutput
+from mini_vllm.engine.scheduler import Scheduler
+from mini_vllm.engine.sequence import Sequence
+from mini_vllm.platform import is_cuda, resolve_device
+from mini_vllm.sampling_params import SamplingParams
+from mini_vllm.utils.detokenizer import IncrementalDetokenizer
+
+
+class LLMEngine:
+    """Runs one model on one device (or a tensor-parallel group).
+
+    The engine is intentionally not thread safe: exactly one thread may call
+    :meth:`step`/:meth:`add_request`. The async server wrapper enforces that by
+    owning a dedicated engine thread.
+
+    ``trace`` is an optional per-step callback used by the benchmark harness. It
+    receives a dict with ``schedule_ms``/``forward_ms``/``postprocess_ms``,
+    ``step_ms``, ``is_prefill``, ``n_seqs`` and ``n_tokens``. Leave it as ``None``
+    (the default) for production paths.
+    """
+
+    def __init__(self, model: str, trace: Callable[[dict], None] | None = None, **kwargs):
+        config_fields = {field.name for field in fields(Config)}
+        config = Config(model, **{k: v for k, v in kwargs.items() if k in config_fields})
+        Sequence.set_block_size(config.kvcache_block_size)
+        self.config = config
+        self.trace = trace
+        seed_everything(config.seed)
+
+        self.tokenizer = AutoTokenizer.from_pretrained(config.model, use_fast=True)
+        config.eos = self.tokenizer.eos_token_id
+
+        self.ps: list[mp.Process] = []
+        self.events: list = []
+        if config.tensor_parallel_size > 1:
+            ctx = mp.get_context("spawn")
+            for i in range(1, config.tensor_parallel_size):
+                event = ctx.Event()
+                process = ctx.Process(target=ModelRunner, args=(config, i, event))
+                process.start()
+                self.ps.append(process)
+                self.events.append(event)
+        self.model_runner = ModelRunner(config, 0, self.events)
+        self.scheduler = Scheduler(config)
+        self._exited = False
+        atexit.register(self.exit)
+
+    # ------------------------------------------------------------------ lifetime
+    def exit(self) -> None:
+        if self._exited:
+            return
+        self._exited = True
+        self.model_runner.call("exit")
+        del self.model_runner
+        for process in self.ps:
+            process.join()
+
+    # ------------------------------------------------------------------ requests
+    def add_request(self, prompt: str | list[int], sampling_params: SamplingParams | None = None) -> Sequence:
+        if isinstance(prompt, str):
+            prompt = self.tokenizer.encode(prompt)
+        seq = Sequence(prompt, sampling_params or SamplingParams())
+        self.scheduler.add(seq)
+        return seq
+
+    def abort_request(self, seq_id: int) -> None:
+        for queue in (self.scheduler.waiting, self.scheduler.running):
+            for seq in list(queue):
+                if seq.seq_id == seq_id:
+                    self.scheduler.abort(seq)
+                    return
+
+    def is_finished(self) -> bool:
+        return self.scheduler.is_finished()
+
+    def stats(self) -> dict:
+        return self.scheduler.stats()
+
+    # ------------------------------------------------------------------ stepping
+    def step(self) -> tuple[list[StepOutput], int]:
+        trace = self.trace
+        start = perf_counter()
+        seqs, is_prefill = self.scheduler.schedule()
+        after_schedule = perf_counter()
+        # > 0: prefill tokens processed, < 0: decode tokens generated
+        num_tokens = sum(seq.num_scheduled_tokens for seq in seqs) if is_prefill else -len(seqs)
+        token_ids = self.model_runner.call("run", seqs, is_prefill)
+        after_forward = perf_counter()
+        outputs = self.scheduler.postprocess(seqs, token_ids, is_prefill)
+        if trace is not None:
+            end = perf_counter()
+            trace(
+                {
+                    "schedule_ms": (after_schedule - start) * 1e3,
+                    "forward_ms": (after_forward - after_schedule) * 1e3,
+                    "postprocess_ms": (end - after_forward) * 1e3,
+                    "step_ms": (end - start) * 1e3,
+                    "is_prefill": is_prefill,
+                    "n_seqs": len(seqs),
+                    "n_tokens": num_tokens,
+                }
+            )
+        return outputs, num_tokens
+
+    # ---------------------------------------------------------------- offline API
+    def generate(
+        self,
+        prompts: list[str] | list[list[int]],
+        sampling_params: SamplingParams | list[SamplingParams] | None = None,
+        use_tqdm: bool = True,
+    ) -> list[dict]:
+        """Batch generation, mirroring ``nanovllm.LLM.generate``'s result shape."""
+        if sampling_params is None:
+            sampling_params = SamplingParams()
+        if not isinstance(sampling_params, list):
+            sampling_params = [sampling_params] * len(prompts)
+
+        tqdm_kwargs = {"total": len(prompts), "desc": "Generating", "dynamic_ncols": True}
+        if use_tqdm:
+            pbar = tqdm(**tqdm_kwargs)
+        else:
+            pbar = tqdm(**tqdm_kwargs, disable=True)
+
+        order: list[int] = []
+        detokenizers: dict[int, IncrementalDetokenizer] = {}
+        for prompt, params in zip(prompts, sampling_params):
+            seq = self.add_request(prompt, params)
+            order.append(seq.seq_id)
+            detokenizers[seq.seq_id] = IncrementalDetokenizer(
+                self.tokenizer, stop=params.stop, skip_special_tokens=params.skip_special_tokens
+            )
+
+        results: dict[int, dict] = {}
+        prefill_throughput = decode_throughput = 0.0
+        while not self.is_finished():
+            start = perf_counter()
+            outputs, num_tokens = self.step()
+            elapsed = perf_counter() - start
+            if num_tokens > 0:
+                prefill_throughput = num_tokens / elapsed
+            else:
+                decode_throughput = -num_tokens / elapsed
+            pbar.set_postfix(
+                {
+                    "Prefill": f"{int(prefill_throughput)}tok/s",
+                    "Decode": f"{int(decode_throughput)}tok/s",
+                }
+            )
+            for output in outputs:
+                seq = output.seq
+                detokenizer = detokenizers[seq.seq_id]
+                if output.token_id is not None:
+                    detokenizer.update(seq.completion_token_ids)
+                if detokenizer.finished_by_stop and not output.finished:
+                    # A stop string was produced: drop the rest of the request.
+                    self.scheduler.abort(seq)
+                    output.finished = True
+                    output.finish_reason = "stop"
+                if output.finished:
+                    detokenizer.finalize(seq.completion_token_ids)
+                    reason = "stop" if detokenizer.finished_by_stop else (output.finish_reason or "stop")
+                    results[seq.seq_id] = {
+                        "text": detokenizer.emitted,
+                        "token_ids": list(seq.completion_token_ids),
+                        "finish_reason": reason,
+                        "prompt_token_ids": list(seq.prompt_token_ids),
+                    }
+                    pbar.update(1)
+        pbar.close()
+        return [results[seq_id] for seq_id in order]
+
+
+def seed_everything(seed: int) -> None:
+    import random
+
+    import numpy as np
+    import torch
+
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if is_cuda(resolve_device("auto")):
+        torch.cuda.manual_seed_all(seed)

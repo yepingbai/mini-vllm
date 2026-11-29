@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mini-vllm"
+version = "0.1.0"
+description = "A minimal vLLM-style inference engine with an OpenAI-compatible API server"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.4.0",
+    "transformers>=4.51.0",
+    "fastapi>=0.110.0",
+    "uvicorn>=0.29.0",
+    "pydantic>=2.6.0",
+    "numpy",
+    "xxhash",
+    "safetensors",
+    "tqdm",
+]
+
+[project.optional-dependencies]
+# Optional GPU acceleration. The engine also runs on CPU without these.
+gpu = ["flash-attn", "triton>=3.0.0"]
+dev = ["pytest", "httpx", "requests"]
+
+[project.scripts]
+mini-vllm = "mini_vllm.server.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["mini_vllm*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

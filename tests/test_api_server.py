@@ -1,0 +1,402 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from mini_vllm import AsyncLLMEngine
+from mini_vllm.server.api_server import create_app
+from tests.test_engine_e2e import hf_greedy
+
+pytestmark = pytest.mark.usefixtures("tiny_model")
+
+
+def make_engine(tiny_model, **overrides):
+    kwargs = dict(
+        device="cpu",
+        dtype="float32",
+        max_model_len=128,
+        max_num_seqs=4,
+        max_num_batched_tokens=128,
+        kvcache_block_size=4,
+        num_kvcache_blocks=64,
+        enforce_eager=True,
+    )
+    kwargs.update(overrides)
+    return AsyncLLMEngine(tiny_model, **kwargs)
+
+
+@pytest.fixture(scope="module")
+def client(tiny_model):
+    engine = make_engine(tiny_model)
+    app = create_app(engine, engine.tokenizer, served_model_name="tiny", default_max_tokens=8)
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def sse_events(response):
+    events = []
+    for line in response.iter_lines():
+        if not line or not line.startswith("data: "):
+            continue
+        payload = line[len("data: ") :]
+        if payload == "[DONE]":
+            events.append("[DONE]")
+        else:
+            events.append(json.loads(payload))
+    return events
+
+
+def test_root_and_health(client):
+    root = client.get("/").json()
+    assert root["model"] == "tiny"
+    assert "/v1/completions" in root["endpoints"]
+    health = client.get("/health").json()
+    assert health["status"] == "ok"
+    assert health["uptime"] >= 0
+
+
+def test_version(client):
+    body = client.get("/version").json()
+    assert body["model"] == "tiny"
+    assert body["version"].count(".") == 2
+
+
+def test_models_endpoint(client, tiny_model):
+    data = client.get("/v1/models").json()["data"]
+    assert len(data) == 1
+    assert data[0]["id"] == "tiny"
+    assert data[0]["root"] == tiny_model
+
+    single = client.get("/v1/models/tiny")
+    assert single.status_code == 200
+    assert single.json()["id"] == "tiny"
+    assert client.get("/v1/models/unknown").status_code == 404
+
+
+def test_tokenize_and_detokenize(client, tokenizer):
+    text = "w3 w4 w5"
+    ids = tokenizer.encode(text, add_special_tokens=False)
+    body = client.post("/v1/tokenize", json={"prompt": text}).json()
+    assert body["tokens"] == ids
+    assert body["count"] == len(ids)
+
+    back = client.post("/v1/detokenize", json={"tokens": ids}).json()
+    assert back["text"] == text
+
+
+def test_tokenize_accepts_a_list_of_prompts(client, tokenizer):
+    body = client.post("/v1/tokenize", json={"prompt": ["w3 w4", "w5"]}).json()
+    assert body["tokens"] == [
+        tokenizer.encode("w3 w4", add_special_tokens=False),
+        tokenizer.encode("w5", add_special_tokens=False),
+    ]
+    assert body["count"] == 3
+
+
+def test_completion_matches_reference_greedy(client, tiny_model, prompt_ids):
+    response = client.post(
+        "/v1/completions",
+        json={"model": "tiny", "prompt": "w3 w4 w5 w6 w7 w8 w9 w10 w11 w12", "max_tokens": 5, "temperature": 0},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["object"] == "text_completion"
+    assert body["model"] == "tiny"
+    choice = body["choices"][0]
+    assert choice["finish_reason"] == "length"
+    assert choice["index"] == 0
+
+    expected = hf_greedy(tiny_model, prompt_ids, 5)
+    assert client.post(
+        "/v1/tokenize", json={"prompt": choice["text"]}
+    ).json()["tokens"] == expected
+    assert body["usage"] == {
+        "prompt_tokens": len(prompt_ids),
+        "completion_tokens": 5,
+        "total_tokens": len(prompt_ids) + 5,
+    }
+
+
+def test_completion_accepts_token_ids(client, tiny_model, prompt_ids):
+    response = client.post(
+        "/v1/completions",
+        json={"prompt": prompt_ids, "max_tokens": 3, "temperature": 0},
+    )
+    assert response.status_code == 200
+    assert response.json()["usage"]["prompt_tokens"] == len(prompt_ids)
+
+
+def test_completion_with_multiple_prompts(client, tiny_model):
+    prompts = ["w3 w4 w5", "w20 w21 w22"]
+    response = client.post(
+        "/v1/completions",
+        json={"prompt": prompts, "max_tokens": 4, "temperature": 0},
+    )
+    assert response.status_code == 200
+    choices = response.json()["choices"]
+    assert [c["index"] for c in choices] == [0, 1]
+
+    for prompt, choice in zip(prompts, choices):
+        ids = client.post("/v1/tokenize", json={"prompt": prompt}).json()["tokens"]
+        assert client.post("/v1/tokenize", json={"prompt": choice["text"]}).json()["tokens"] == hf_greedy(
+            tiny_model, ids, 4
+        )
+
+
+def test_completion_streaming(client, tiny_model, prompt_ids):
+    with client.stream(
+        "POST",
+        "/v1/completions",
+        json={"prompt": "w3 w4 w5 w6 w7 w8 w9 w10 w11 w12", "max_tokens": 4, "temperature": 0, "stream": True},
+    ) as response:
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        events = sse_events(response)
+
+    assert events[-1] == "[DONE]"
+    chunks = events[:-1]
+    assert len(chunks) == 4
+    assert chunks[-1]["choices"][0]["finish_reason"] == "length"
+    assert all(c["choices"][0]["finish_reason"] is None for c in chunks[:-1])
+
+    text = "".join(c["choices"][0]["text"] for c in chunks)
+    assert client.post("/v1/tokenize", json={"prompt": text}).json()["tokens"] == hf_greedy(tiny_model, prompt_ids, 4)
+
+
+def test_completion_stream_includes_usage_when_requested(client):
+    with client.stream(
+        "POST",
+        "/v1/completions",
+        json={"prompt": "w3 w4", "max_tokens": 2, "temperature": 0, "stream": True, "stream_options": {"include_usage": True}},
+    ) as response:
+        chunks = [e for e in sse_events(response) if e != "[DONE]"]
+
+    usage_chunks = [c for c in chunks if c.get("usage")]
+    assert len(usage_chunks) == 1
+    assert usage_chunks[0]["usage"]["total_tokens"] > 0
+
+
+def test_chat_completion(client):
+    response = client.post(
+        "/v1/chat/completions",
+        json={
+            "model": "tiny",
+            "messages": [{"role": "user", "content": "w3 w4 w5"}],
+            "max_tokens": 4,
+            "temperature": 0,
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["object"] == "chat.completion"
+    message = body["choices"][0]["message"]
+    assert message["role"] == "assistant"
+    assert body["choices"][0]["finish_reason"] == "length"
+    assert body["usage"]["completion_tokens"] == 4
+
+
+def test_chat_completion_streams_role_first(client):
+    with client.stream(
+        "POST",
+        "/v1/chat/completions",
+        json={"messages": [{"role": "user", "content": "w3 w4 w5"}], "max_tokens": 3, "temperature": 0, "stream": True},
+    ) as response:
+        assert response.status_code == 200
+        events = sse_events(response)
+
+    assert events[-1] == "[DONE]"
+    chunks = events[:-1]
+    assert chunks[0]["object"] == "chat.completion.chunk"
+    assert chunks[0]["choices"][0]["delta"] == {"role": "assistant", "content": ""}
+    assert chunks[-1]["choices"][0]["finish_reason"] == "length"
+    text = "".join(c["choices"][0]["delta"].get("content", "") for c in chunks)
+    assert text
+
+
+def test_chat_completion_requires_messages(client):
+    assert client.post("/v1/chat/completions", json={"messages": [], "max_tokens": 2}).status_code == 400
+
+
+def test_stop_string_is_honoured(client, tiny_model, prompt_ids):
+    greedy = client.post(
+        "/v1/completions",
+        json={"prompt": "w3 w4 w5 w6 w7 w8 w9 w10 w11 w12", "max_tokens": 8, "temperature": 0},
+    ).json()["choices"][0]["text"]
+    stop = greedy[:4]
+
+    body = client.post(
+        "/v1/completions",
+        json={"prompt": "w3 w4 w5 w6 w7 w8 w9 w10 w11 w12", "max_tokens": 8, "temperature": 0, "stop": [stop]},
+    ).json()
+    assert body["choices"][0]["finish_reason"] == "stop"
+    assert stop not in body["choices"][0]["text"]
+
+
+def test_prompt_longer_than_max_model_len_is_rejected(client):
+    response = client.post("/v1/completions", json={"prompt": "w3 " * 200, "max_tokens": 2})
+    assert response.status_code == 400
+    assert "max_model_len" in response.json()["error"]["message"]
+
+
+def test_empty_prompt_is_rejected(client):
+    assert client.post("/v1/completions", json={"prompt": [], "max_tokens": 2}).status_code == 400
+
+
+def test_invalid_sampling_params_are_rejected(client):
+    assert client.post("/v1/completions", json={"prompt": "w3", "max_tokens": 0}).status_code == 400
+    assert client.post("/v1/completions", json={"prompt": "w3", "temperature": -1}).status_code == 400
+
+
+def test_multiple_choices_greedy_are_identical(client):
+    body = client.post(
+        "/v1/completions",
+        json={"prompt": "w3 w4 w5", "max_tokens": 3, "temperature": 0, "n": 2},
+    ).json()
+    assert [c["index"] for c in body["choices"]] == [0, 1]
+    assert body["choices"][0]["text"] == body["choices"][1]["text"]
+    # The prompt is billed once, not once per candidate.
+    assert body["usage"]["completion_tokens"] == 6
+
+
+def test_multiple_choices_are_independent_samples(client):
+    body = client.post(
+        "/v1/completions",
+        json={"prompt": "w3 w4 w5", "max_tokens": 6, "temperature": 1.2, "n": 4, "ignore_eos": True},
+    ).json()
+    assert [c["index"] for c in body["choices"]] == [0, 1, 2, 3]
+    assert body["usage"]["completion_tokens"] == 24
+    assert body["usage"]["prompt_tokens"] < 20
+
+
+def test_multiple_choices_with_batched_prompts(client):
+    body = client.post(
+        "/v1/completions",
+        json={"prompt": ["w3 w4", "w20 w21"], "max_tokens": 2, "temperature": 0, "n": 2},
+    ).json()
+    assert [c["index"] for c in body["choices"]] == [0, 1, 2, 3]
+    assert body["choices"][0]["text"] == body["choices"][1]["text"]
+    assert body["choices"][2]["text"] == body["choices"][3]["text"]
+
+
+def test_multiple_choices_streaming(client):
+    with client.stream(
+        "POST",
+        "/v1/completions",
+        json={"prompt": "w3 w4 w5", "max_tokens": 3, "temperature": 0, "n": 2, "stream": True},
+    ) as response:
+        events = sse_events(response)
+
+    chunks = [e for e in events[:-1] if e["choices"]]
+    indices = {c["choices"][0]["index"] for c in chunks}
+    assert indices == {0, 1}
+    for index in (0, 1):
+        text = "".join(c["choices"][0]["text"] for c in chunks if c["choices"][0]["index"] == index)
+        assert text
+    assert events[-1] == "[DONE]"
+
+
+def test_chat_multiple_choices(client):
+    body = client.post(
+        "/v1/chat/completions",
+        json={"messages": [{"role": "user", "content": "w3 w4 w5"}], "max_tokens": 2, "temperature": 0, "n": 3},
+    ).json()
+    assert [c["index"] for c in body["choices"]] == [0, 1, 2]
+    assert body["usage"]["completion_tokens"] == 6
+
+
+def test_choice_count_out_of_range_is_rejected(client):
+    assert client.post("/v1/completions", json={"prompt": "w3", "max_tokens": 2, "n": 0}).status_code == 400
+    assert client.post("/v1/completions", json={"prompt": "w3", "max_tokens": 2, "n": 99}).status_code == 400
+
+
+def test_metrics_exposes_counters(client):
+    client.post("/v1/completions", json={"prompt": "w3 w4", "max_tokens": 2, "temperature": 0})
+    text = client.get("/metrics").text
+    assert "mini_vllm_requests_total" in text
+    assert "mini_vllm_generation_tokens_total" in text
+    assert "mini_vllm_kv_cache_usage_ratio" in text
+    for line in text.splitlines():
+        if line.startswith("mini_vllm_requests_total "):
+            assert int(line.split()[1]) >= 1
+
+
+def test_api_key_is_enforced(tiny_model):
+    engine = make_engine(tiny_model)
+    app = create_app(
+        engine,
+        engine.tokenizer,
+        served_model_name="tiny",
+        api_key="s3cret",
+    )
+    with TestClient(app) as auth_client:
+        assert auth_client.get("/v1/models").status_code == 401
+        bad = auth_client.get("/v1/models", headers={"Authorization": "Bearer nope"})
+        assert bad.status_code == 401
+        assert bad.json()["error"]["code"] == "invalid_api_key"
+        assert auth_client.get("/v1/models", headers={"Authorization": "Bearer s3cret"}).status_code == 200
+        # Health checks stay open so orchestrators can probe without a key.
+        assert auth_client.get("/health").status_code == 200
+
+
+class RecordingTokenizer:
+    """Delegates to a real tokenizer but records chat-template kwargs."""
+
+    def __init__(self, inner, *, reject_unknown: bool = False):
+        self._inner = inner
+        self.chat_template = "{{ messages }}"
+        self.calls: list[dict] = []
+        self._reject_unknown = reject_unknown
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def apply_chat_template(self, messages, tokenize=False, add_generation_prompt=True, **kwargs):
+        self.calls.append(kwargs)
+        if kwargs and self._reject_unknown:
+            raise TypeError("apply_chat_template() got an unexpected keyword argument")
+        return "ask: " + messages[-1]["content"] + "\nanswer: "
+
+
+def test_chat_template_kwargs_are_forwarded(tiny_model):
+    engine = make_engine(tiny_model)
+    tokenizer = RecordingTokenizer(engine.tokenizer)
+    app = create_app(engine, tokenizer, served_model_name="tiny", default_max_tokens=2)
+    with TestClient(app) as chat_client:
+        response = chat_client.post(
+            "/v1/chat/completions",
+            json={
+                "messages": [{"role": "user", "content": "w3 w4"}],
+                "max_tokens": 2,
+                "temperature": 0,
+                "chat_template_kwargs": {"enable_thinking": False},
+            },
+        )
+    assert response.status_code == 200
+    assert tokenizer.calls == [{"enable_thinking": False}]
+
+
+def test_unknown_chat_template_kwarg_falls_back(tiny_model):
+    engine = make_engine(tiny_model)
+    tokenizer = RecordingTokenizer(engine.tokenizer, reject_unknown=True)
+    app = create_app(engine, tokenizer, served_model_name="tiny", default_max_tokens=2)
+    with TestClient(app) as chat_client:
+        response = chat_client.post(
+            "/v1/chat/completions",
+            json={
+                "messages": [{"role": "user", "content": "w3 w4"}],
+                "max_tokens": 2,
+                "temperature": 0,
+                "chat_template_kwargs": {"enable_thinking": False},
+            },
+        )
+    assert response.status_code == 200
+    assert tokenizer.calls == [{"enable_thinking": False}, {}]
+
+
+def test_chat_without_template_still_works(client):
+    # The tiny tokenizer has no chat_template: the plain-transcript fallback applies.
+    body = client.post(
+        "/v1/chat/completions",
+        json={"messages": [{"role": "user", "content": "w3 w4"}], "max_tokens": 2, "temperature": 0},
+    ).json()
+    assert body["choices"][0]["message"]["role"] == "assistant"

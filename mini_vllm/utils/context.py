@@ -1,0 +1,61 @@
+"""Per-step attention metadata shared with the model through a module global.
+
+The model layers are called without explicit metadata arguments (that is what
+keeps the model code readable), so the scheduler step publishes the batch
+layout here before the forward pass and clears it afterwards.
+"""
+
+from dataclasses import dataclass
+
+import torch
+
+
+@dataclass(slots=True)
+class Context:
+    is_prefill: bool = False
+    # cumulative sequence lengths (inclusive of a leading 0) for the varlen path
+    cu_seqlens_q: torch.Tensor | None = None
+    cu_seqlens_k: torch.Tensor | None = None
+    max_seqlen_q: int = 0
+    max_seqlen_k: int = 0
+    # flat KV-cache slot index for every query token
+    slot_mapping: torch.Tensor | None = None
+    # decode only: number of valid KV tokens per sequence
+    context_lens: torch.Tensor | None = None
+    # [num_seqs, max_num_blocks] paged KV-cache block table (only when cached)
+    block_tables: torch.Tensor | None = None
+
+
+_CONTEXT = Context()
+
+
+def get_context() -> Context:
+    return _CONTEXT
+
+
+def set_context(
+    is_prefill: bool,
+    cu_seqlens_q: torch.Tensor | None = None,
+    cu_seqlens_k: torch.Tensor | None = None,
+    max_seqlen_q: int = 0,
+    max_seqlen_k: int = 0,
+    slot_mapping: torch.Tensor | None = None,
+    context_lens: torch.Tensor | None = None,
+    block_tables: torch.Tensor | None = None,
+) -> None:
+    global _CONTEXT
+    _CONTEXT = Context(
+        is_prefill=is_prefill,
+        cu_seqlens_q=cu_seqlens_q,
+        cu_seqlens_k=cu_seqlens_k,
+        max_seqlen_q=max_seqlen_q,
+        max_seqlen_k=max_seqlen_k,
+        slot_mapping=slot_mapping,
+        context_lens=context_lens,
+        block_tables=block_tables,
+    )
+
+
+def reset_context() -> None:
+    global _CONTEXT
+    _CONTEXT = Context()

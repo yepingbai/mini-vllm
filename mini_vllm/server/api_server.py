@@ -1,0 +1,534 @@
+"""OpenAI-compatible HTTP API.
+
+Endpoints
+---------
+``GET  /health``, ``GET /version``, ``GET /metrics``
+``GET  /v1/models``
+``POST /v1/completions``          (streaming and non-streaming)
+``POST /v1/chat/completions``     (chat template applied server side)
+``POST /v1/tokenize``, ``POST /v1/detokenize``
+"""
+
+import asyncio
+import json
+import logging
+import time
+import uuid
+from contextlib import asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+
+import mini_vllm
+from mini_vllm.engine.async_engine import AsyncLLMEngine
+from mini_vllm.sampling_params import SamplingParams
+from mini_vllm.server.protocol import (
+    ChatCompletionRequest,
+    ChatMessage,
+    CompletionRequest,
+    DetokenizeRequest,
+    TokenizeRequest,
+)
+
+logger = logging.getLogger(__name__)
+
+START_TIME = time.time()
+
+
+# --------------------------------------------------------------------------- #
+# Small helpers
+# --------------------------------------------------------------------------- #
+
+
+def _sse(payload: dict | str) -> str:
+    data = payload if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False)
+    return f"data: {data}\n\n"
+
+
+def _normalize_prompts(prompt) -> list:
+    if isinstance(prompt, str):
+        return [prompt]
+    if isinstance(prompt, list):
+        if not prompt:
+            return []
+        if isinstance(prompt[0], int):
+            return [prompt]  # a single tokenized prompt
+        return list(prompt)
+    raise HTTPException(status_code=400, detail="prompt must be a string, token list or a list of them")
+
+
+def _unauthorized(detail: str = "invalid or missing API key") -> JSONResponse:
+    return JSONResponse(
+        status_code=401,
+        content={"error": {"message": detail, "type": "invalid_request_error", "code": "invalid_api_key"}},
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+
+def _authorize(request: Request, api_key: str | None) -> bool:
+    """Return True when the request may proceed."""
+    if not api_key:
+        return True
+    header = request.headers.get("authorization", "")
+    if not header.lower().startswith("bearer "):
+        return False
+    return header.split(" ", 1)[1].strip() == api_key
+
+
+def _apply_chat_template(
+    tokenizer,
+    messages: list[ChatMessage],
+    template_kwargs: dict[str, Any] | None = None,
+) -> str:
+    dicts = [{"role": m.role, "content": m.text()} for m in messages]
+    kwargs = dict(template_kwargs or {})
+    try:
+        return tokenizer.apply_chat_template(
+            dicts, tokenize=False, add_generation_prompt=True, **kwargs
+        )
+    except TypeError:
+        # Older templates reject unknown kwargs (e.g. enable_thinking); retry plain.
+        if kwargs:
+            try:
+                return tokenizer.apply_chat_template(
+                    dicts, tokenize=False, add_generation_prompt=True
+                )
+            except Exception:
+                pass
+    except Exception:
+        pass
+    # Tokenizers without a chat template get a plain transcript instead.
+    transcript = "".join(f"{m['role']}: {m['content']}\n" for m in dicts)
+    return transcript + "assistant: "
+
+
+def _build_sampling_params(
+    body,
+    default_max_tokens: int,
+    stop: str | list[str] | None,
+    stop_token_ids: list[int] | None,
+) -> SamplingParams:
+    raw_max_tokens = (
+        body.effective_max_tokens if isinstance(body, ChatCompletionRequest) else body.max_tokens
+    )
+    return SamplingParams(
+        temperature=body.temperature,
+        max_tokens=raw_max_tokens or default_max_tokens,
+        top_k=body.top_k,
+        top_p=body.top_p,
+        repetition_penalty=body.repetition_penalty,
+        ignore_eos=body.ignore_eos,
+        stop=stop,
+        stop_token_ids=stop_token_ids or [],
+        skip_special_tokens=body.skip_special_tokens,
+    )
+
+
+async def _collect(engine: AsyncLLMEngine, prompt, params: SamplingParams, request_id: str):
+    """Drain a request and return its final :class:`RequestOutput`."""
+    last = None
+    async for output in engine.generate(prompt, params, request_id):
+        last = output
+    if last is None:  # pragma: no cover - defensive
+        raise HTTPException(status_code=500, detail="engine produced no output")
+    return last
+
+
+def _usage_dict(usage) -> dict:
+    return {
+        "prompt_tokens": usage.prompt_tokens,
+        "completion_tokens": usage.completion_tokens,
+        "total_tokens": usage.total_tokens,
+    }
+
+
+# --------------------------------------------------------------------------- #
+# App factory
+# --------------------------------------------------------------------------- #
+
+
+def create_app(
+    engine: AsyncLLMEngine,
+    tokenizer,
+    served_model_name: str,
+    api_key: str | None = None,
+    default_max_tokens: int = 256,
+    shutdown_engine: bool = True,
+) -> FastAPI:
+    max_model_len = int(engine.config.max_model_len)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        logger.info("mini-vllm API server ready (model=%s, max_model_len=%d)", served_model_name, max_model_len)
+        try:
+            yield
+        finally:
+            if shutdown_engine:
+                await engine.shutdown()
+
+    app = FastAPI(
+        title="mini-vllm",
+        version=mini_vllm.__version__,
+        description="A minimal vLLM-style engine with an OpenAI-compatible API",
+        lifespan=lifespan,
+    )
+    app.state.engine = engine
+    app.state.tokenizer = tokenizer
+
+    @app.middleware("http")
+    async def log_requests(request: Request, call_next):
+        start = time.perf_counter()
+        if request.url.path.startswith("/v1") and not _authorize(request, api_key):
+            response = _unauthorized()
+        else:
+            response = await call_next(request)
+        elapsed = (time.perf_counter() - start) * 1000
+        if request.url.path != "/health":
+            logger.info("%s %s -> %d (%.1f ms)", request.method, request.url.path, response.status_code, elapsed)
+        return response
+
+    # ---------------------------------------------------------------- metadata
+    @app.get("/")
+    async def root():
+        return {
+            "message": "mini-vllm API server",
+            "version": mini_vllm.__version__,
+            "model": served_model_name,
+            "docs": "/docs",
+            "endpoints": ["/v1/completions", "/v1/chat/completions", "/v1/models", "/health", "/metrics"],
+        }
+
+    @app.get("/health")
+    async def health():
+        return {"status": "ok", "uptime": round(time.time() - START_TIME, 1)}
+
+    @app.get("/version")
+    async def version():
+        return {"version": mini_vllm.__version__, "model": served_model_name}
+
+    @app.get("/v1/models")
+    async def list_models():
+        return {
+            "object": "list",
+            "data": [
+                {
+                    "id": served_model_name,
+                    "object": "model",
+                    "created": int(START_TIME),
+                    "owned_by": "mini-vllm",
+                    "root": engine.model_path,
+                    "max_model_len": max_model_len,
+                }
+            ],
+        }
+
+    @app.get("/v1/models/{model_id}")
+    async def get_model(model_id: str):
+        if model_id not in (served_model_name, engine.model_path, "default"):
+            raise HTTPException(status_code=404, detail=f"model {model_id!r} not found")
+        return {
+            "id": served_model_name,
+            "object": "model",
+            "created": int(START_TIME),
+            "owned_by": "mini-vllm",
+            "root": engine.model_path,
+            "max_model_len": max_model_len,
+        }
+
+    @app.get("/metrics")
+    async def metrics():
+        stats = engine.stats()
+        lines = [
+            "# HELP mini_vllm_requests_total Requests admitted since start",
+            "# TYPE mini_vllm_requests_total counter",
+            f"mini_vllm_requests_total {stats.get('requests', 0)}",
+            "# HELP mini_vllm_prompt_tokens_total Prompt tokens processed",
+            "# TYPE mini_vllm_prompt_tokens_total counter",
+            f"mini_vllm_prompt_tokens_total {stats.get('prompt_tokens', 0)}",
+            "# HELP mini_vllm_generation_tokens_total Generated tokens",
+            "# TYPE mini_vllm_generation_tokens_total counter",
+            f"mini_vllm_generation_tokens_total {stats.get('generation_tokens', 0)}",
+            "# HELP mini_vllm_running_requests Sequences in the decode loop",
+            "# TYPE mini_vllm_running_requests gauge",
+            f"mini_vllm_running_requests {stats.get('running', 0)}",
+            "# HELP mini_vllm_waiting_requests Sequences waiting for admission",
+            "# TYPE mini_vllm_waiting_requests gauge",
+            f"mini_vllm_waiting_requests {stats.get('waiting', 0)}",
+            "# HELP mini_vllm_kv_cache_usage_ratio Fraction of KV blocks in use",
+            "# TYPE mini_vllm_kv_cache_usage_ratio gauge",
+            f"mini_vllm_kv_cache_usage_ratio {stats.get('kv_cache_usage', 0.0)}",
+        ]
+        return PlainTextResponse("\n".join(lines) + "\n")
+
+    # -------------------------------------------------------------- tokenizers
+    @app.post("/v1/tokenize")
+    async def tokenize(body: TokenizeRequest):
+        prompts = [body.prompt] if isinstance(body.prompt, str) else list(body.prompt)
+        encoded = [tokenizer.encode(p, add_special_tokens=body.add_special_tokens) for p in prompts]
+        tokens = encoded[0] if len(encoded) == 1 else encoded
+        count = sum(len(ids) for ids in encoded)
+        return {"count": count, "max_model_len": max_model_len, "tokens": tokens}
+
+    @app.post("/v1/detokenize")
+    async def detokenize(body: DetokenizeRequest):
+        return {"text": tokenizer.decode(body.tokens, skip_special_tokens=body.skip_special_tokens)}
+
+    # -------------------------------------------------------------- completions
+    @app.post("/v1/completions")
+    async def create_completion(body: CompletionRequest):
+        prompts = _normalize_prompts(body.prompt)
+        if not prompts:
+            raise HTTPException(status_code=400, detail="prompt must not be empty")
+        for prompt in prompts:
+            length = len(prompt) if isinstance(prompt, list) else len(tokenizer.encode(prompt))
+            if length >= max_model_len:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"prompt has {length} tokens, max_model_len is {max_model_len}",
+                )
+
+        params = _build_sampling_params(body, default_max_tokens, body.stop, body.stop_token_ids)
+        request_id = f"cmpl-{uuid.uuid4().hex}"
+        created = int(time.time())
+        model_name = body.model or served_model_name
+        include_usage = bool((body.stream_options or {}).get("include_usage"))
+        # `n` candidates per prompt; the choice index is prompt_index * n + candidate.
+        jobs = [
+            (i * body.n + j, prompt, f"{request_id}-{i}-{j}")
+            for i, prompt in enumerate(prompts)
+            for j in range(body.n)
+        ]
+
+        if body.stream:
+            return StreamingResponse(
+                _stream_completions(engine, jobs, params, request_id, model_name, created, include_usage),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            )
+
+        results = await asyncio.gather(*[_collect(engine, prompt, params, rid) for _, prompt, rid in jobs])
+        choices = []
+        prompt_tokens = completion_tokens = 0
+        for (index, _, _), result in zip(jobs, results):
+            completion = result.outputs[0]
+            choices.append(
+                {
+                    "text": completion.text,
+                    "index": index,
+                    "logprobs": None,
+                    "finish_reason": completion.finish_reason,
+                }
+            )
+            completion_tokens += result.usage.completion_tokens
+            if index % body.n == 0:  # the prompt is only counted once per prompt
+                prompt_tokens += result.usage.prompt_tokens
+        return {
+            "id": request_id,
+            "object": "text_completion",
+            "created": created,
+            "model": model_name,
+            "choices": choices,
+            "usage": {
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "total_tokens": prompt_tokens + completion_tokens,
+            },
+        }
+
+    async def _stream_completions(engine, jobs, params, request_id, model_name, created, include_usage):
+        queue: asyncio.Queue = asyncio.Queue()
+
+        async def worker(index: int, prompt, rid: str):
+            try:
+                async for output in engine.generate(prompt, params, rid):
+                    await queue.put((index, output))
+            except BaseException as exc:  # noqa: BLE001 - surfaced to the client
+                await queue.put((index, exc))
+            finally:
+                await queue.put((index, None))
+
+        tasks = [asyncio.create_task(worker(*job)) for job in jobs]
+        pending = len(tasks)
+        try:
+            while pending:
+                index, output = await queue.get()
+                if output is None:
+                    pending -= 1
+                    continue
+                if isinstance(output, BaseException):
+                    yield _sse({"error": {"message": str(output), "type": "engine_error"}})
+                    continue
+                completion = output.outputs[0]
+                delta = completion.delta
+                finish_reason = completion.finish_reason if output.finished else None
+                if not delta and finish_reason is None:
+                    continue
+                yield _sse(
+                    {
+                        "id": request_id,
+                        "object": "text_completion",
+                        "created": created,
+                        "model": model_name,
+                        "choices": [
+                            {"text": delta, "index": index, "logprobs": None, "finish_reason": finish_reason}
+                        ],
+                    }
+                )
+                if output.finished and include_usage:
+                    yield _sse(
+                        {
+                            "id": request_id,
+                            "object": "text_completion",
+                            "created": created,
+                            "model": model_name,
+                            "choices": [],
+                            "usage": _usage_dict(output.usage),
+                        }
+                    )
+        finally:
+            for task in tasks:
+                task.cancel()
+        yield _sse("[DONE]")
+
+    # ----------------------------------------------------------- chat interface
+    @app.post("/v1/chat/completions")
+    async def create_chat_completion(body: ChatCompletionRequest):
+        if not body.messages:
+            raise HTTPException(status_code=400, detail="messages must not be empty")
+
+        prompt_text = _apply_chat_template(
+            tokenizer, body.messages, body.chat_template_kwargs
+        )
+        prompt_ids = tokenizer.encode(prompt_text, add_special_tokens=False)
+        if not prompt_ids:
+            raise HTTPException(status_code=400, detail="the chat template produced an empty prompt")
+        if len(prompt_ids) >= max_model_len:
+            raise HTTPException(
+                status_code=400,
+                detail=f"prompt has {len(prompt_ids)} tokens, max_model_len is {max_model_len}",
+            )
+
+        params = _build_sampling_params(
+            body,
+            default_max_tokens,
+            body.stop,
+            body.stop_token_ids,
+        )
+        request_id = f"chatcmpl-{uuid.uuid4().hex}"
+        created = int(time.time())
+        model_name = body.model or served_model_name
+        include_usage = bool((body.stream_options or {}).get("include_usage"))
+
+        if body.stream:
+            return StreamingResponse(
+                _stream_chat(engine, prompt_ids, body.n, params, request_id, model_name, created, include_usage),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            )
+
+        results = await asyncio.gather(
+            *[_collect(engine, prompt_ids, params, f"{request_id}-{j}") for j in range(body.n)]
+        )
+        choices = []
+        completion_tokens = 0
+        for index, output in enumerate(results):
+            completion = output.outputs[0]
+            choices.append(
+                {
+                    "index": index,
+                    "message": {"role": "assistant", "content": completion.text},
+                    "finish_reason": completion.finish_reason,
+                }
+            )
+            completion_tokens += output.usage.completion_tokens
+        prompt_tokens = results[0].usage.prompt_tokens
+        return {
+            "id": request_id,
+            "object": "chat.completion",
+            "created": created,
+            "model": model_name,
+            "choices": choices,
+            "usage": {
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "total_tokens": prompt_tokens + completion_tokens,
+            },
+        }
+
+    async def _stream_chat(engine, prompt_ids, n, params, request_id, model_name, created, include_usage):
+        def chunk(index: int, delta: dict, finish_reason: str | None = None, usage: dict | None = None):
+            payload = {
+                "id": request_id,
+                "object": "chat.completion.chunk",
+                "created": created,
+                "model": model_name,
+                "choices": [{"index": index, "delta": delta, "finish_reason": finish_reason}],
+            }
+            if usage is not None:
+                payload["usage"] = usage
+            return _sse(payload)
+
+        yield chunk(0, {"role": "assistant", "content": ""})
+        queue: asyncio.Queue = asyncio.Queue()
+
+        async def worker(index: int):
+            try:
+                async for output in engine.generate(prompt_ids, params, f"{request_id}-{index}"):
+                    await queue.put((index, output))
+            except BaseException as exc:  # noqa: BLE001 - surfaced to the client
+                await queue.put((index, exc))
+            finally:
+                await queue.put((index, None))
+
+        tasks = [asyncio.create_task(worker(index)) for index in range(n)]
+        pending = len(tasks)
+        try:
+            while pending:
+                index, output = await queue.get()
+                if output is None:
+                    pending -= 1
+                    continue
+                if isinstance(output, BaseException):
+                    yield _sse({"error": {"message": str(output), "type": "engine_error"}})
+                    continue
+                completion = output.outputs[0]
+                if not output.finished:
+                    if completion.delta:
+                        yield chunk(index, {"content": completion.delta})
+                    continue
+                if completion.delta:
+                    yield chunk(index, {"content": completion.delta})
+                yield chunk(index, {}, completion.finish_reason)
+                if include_usage:
+                    yield chunk(index, {}, None, _usage_dict(output.usage))
+        finally:
+            for task in tasks:
+                task.cancel()
+        yield _sse("[DONE]")
+
+    # ------------------------------------------------------------------- errors
+    # OpenAI clients expect `{"error": {...}}` bodies, so every 4xx is shaped alike.
+    def error_response(status_code: int, message: str, code: str | None = None) -> JSONResponse:
+        error = {"message": message, "type": "invalid_request_error"}
+        if code:
+            error["code"] = code
+        return JSONResponse(status_code=status_code, content={"error": error})
+
+    @app.exception_handler(ValueError)
+    async def value_error_handler(request: Request, exc: ValueError):
+        return error_response(400, str(exc))
+
+    @app.exception_handler(HTTPException)
+    async def http_error_handler(request: Request, exc: HTTPException):
+        return error_response(exc.status_code, str(exc.detail))
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_handler(request: Request, exc: RequestValidationError):
+        first = exc.errors()[0] if exc.errors() else {}
+        location = ".".join(str(part) for part in first.get("loc", ()) if part != "body")
+        message = first.get("msg", "invalid request")
+        return error_response(400, f"{location}: {message}" if location else message)
+
+    return app

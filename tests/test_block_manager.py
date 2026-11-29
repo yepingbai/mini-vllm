@@ -1,0 +1,156 @@
+import pytest
+
+from mini_vllm.engine.block_manager import BlockManager
+from mini_vllm.engine.sequence import Sequence
+from mini_vllm.sampling_params import SamplingParams
+
+
+def make_seq(token_ids, block_size=4, max_tokens=8):
+    Sequence.set_block_size(block_size)
+    return Sequence(token_ids, SamplingParams(max_tokens=max_tokens, ignore_eos=True))
+
+
+@pytest.fixture
+def manager():
+    return BlockManager(num_blocks=8, block_size=4, enable_prefix_caching=False)
+
+
+def test_allocate_hands_out_distinct_blocks(manager):
+    a = make_seq([1, 2, 3, 4, 5])
+    b = make_seq([1, 2, 3, 4, 5, 6])
+
+    assert manager.can_allocate(a) == 0
+    manager.allocate(a, 0)
+    manager.allocate(b, 0)
+
+    assert len(a.block_table) == 2
+    assert len(b.block_table) == 2
+    assert set(a.block_table).isdisjoint(b.block_table)
+    assert manager.num_free_blocks == 4
+
+
+def test_deallocate_returns_blocks(manager):
+    seq = make_seq([1, 2, 3, 4, 5, 6, 7, 8, 9])
+    manager.allocate(seq, 0)
+    assert manager.num_free_blocks == 5
+
+    manager.deallocate(seq)
+    assert manager.num_free_blocks == 8
+    assert seq.block_table == []
+    assert seq.num_cached_tokens == 0
+
+
+def test_out_of_blocks_is_reported(manager):
+    for _ in range(4):
+        seq = make_seq([1, 2, 3, 4, 5])
+        assert manager.can_allocate(seq) == 0
+        manager.allocate(seq, 0)
+
+    assert manager.can_allocate(make_seq([1, 2, 3, 4, 5])) == -1
+
+
+def test_prefix_cache_reuses_full_blocks():
+    manager = BlockManager(num_blocks=16, block_size=4, enable_prefix_caching=True)
+    first = make_seq([1, 2, 3, 4, 5, 6, 7, 8, 9])
+    manager.allocate(first, 0)
+    # Pretend the prefill covered the whole prompt: two full blocks are hashed,
+    # the partially filled third block is not.
+    first.num_cached_tokens = 0
+    first.num_scheduled_tokens = 9
+    manager.hash_blocks(first)
+
+    second = make_seq([1, 2, 3, 4, 5, 6, 7, 8, 9])
+    assert manager.can_allocate(second) == 2
+    manager.allocate(second, 2)
+    assert second.block_table[:2] == first.block_table[:2]
+    assert second.block_table[2] != first.block_table[2]
+    assert second.num_cached_tokens == 8
+    # Sharing the cached blocks must not consume extra blocks.
+    assert manager.num_free_blocks == 12
+
+
+def test_prefix_cache_miss_on_different_tokens():
+    manager = BlockManager(num_blocks=16, block_size=4, enable_prefix_caching=True)
+    first = make_seq([1, 2, 3, 4, 5, 6, 7, 8])
+    manager.allocate(first, 0)
+    first.num_cached_tokens = 0
+    first.num_scheduled_tokens = 8
+    manager.hash_blocks(first)
+
+    second = make_seq([1, 2, 3, 4, 5, 6, 7, 99])
+    assert manager.can_allocate(second) == 1
+    manager.allocate(second, 1)
+    assert second.block_table[0] == first.block_table[0]
+    assert second.block_table[1] not in first.block_table
+
+
+def test_cached_blocks_survive_deallocation():
+    manager = BlockManager(num_blocks=16, block_size=4, enable_prefix_caching=True)
+    seq = make_seq([1, 2, 3, 4, 5, 6, 7, 8])
+    manager.allocate(seq, 0)
+    seq.num_cached_tokens = 0
+    seq.num_scheduled_tokens = 8
+    manager.hash_blocks(seq)
+    cached = list(seq.block_table)
+    hashes = {manager.blocks[b].hash for b in cached}
+
+    manager.deallocate(seq)
+    assert manager.num_free_blocks == 16
+    assert hashes <= set(manager.hash_to_block_id)
+
+
+def test_prefix_caching_disabled_never_reuses():
+    manager = BlockManager(num_blocks=16, block_size=4, enable_prefix_caching=False)
+    first = make_seq([1, 2, 3, 4, 5, 6, 7, 8])
+    manager.allocate(first, 0)
+    first.num_scheduled_tokens = 8
+    manager.hash_blocks(first)
+
+    second = make_seq([1, 2, 3, 4, 5, 6, 7, 8])
+    assert manager.can_allocate(second) == 0
+    manager.allocate(second, 0)
+    assert set(second.block_table).isdisjoint(first.block_table)
+
+
+def test_append_into_partial_block(manager):
+    seq = make_seq([1, 2, 3, 4, 5])
+    manager.allocate(seq, 0)
+    assert seq.last_block_num_tokens == 1
+
+    # Filling the rest of the last block needs no allocation.
+    for token in (6, 7, 8):
+        seq.append_token(token)
+    assert len(seq) % 4 == 0
+    assert manager.can_append(seq) is True
+    manager.may_append(seq)
+    assert len(seq.block_table) == 2
+
+    # The token that starts a new block does need one.
+    seq.append_token(9)
+    assert len(seq) % 4 == 1
+    assert manager.can_append(seq) is True
+    manager.may_append(seq)
+    assert len(seq.block_table) == 3
+
+
+def test_append_fails_without_free_blocks():
+    manager = BlockManager(num_blocks=2, block_size=4, enable_prefix_caching=False)
+    seq = make_seq([1, 2, 3, 4, 5, 6, 7, 8])
+    manager.allocate(seq, 0)
+    seq.append_token(9)
+    assert manager.can_append(seq) is False
+
+
+def test_kv_cache_usage_ratio(manager):
+    assert manager.kv_cache_usage == 0.0
+    seq = make_seq([1, 2, 3, 4, 5, 6, 7, 8, 9])
+    manager.allocate(seq, 0)
+    assert manager.kv_cache_usage == pytest.approx(3 / 8)
+
+
+def test_compute_hash_is_stable_and_prefix_sensitive():
+    a = BlockManager.compute_hash([1, 2, 3, 4])
+    b = BlockManager.compute_hash([1, 2, 3, 4])
+    assert a == b
+    assert BlockManager.compute_hash([1, 2, 3, 5]) != a
+    assert BlockManager.compute_hash([1, 2, 3, 4], prefix=a) != a

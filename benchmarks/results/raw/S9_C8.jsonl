@@ -1,0 +1,10 @@
+{"type": "summary", "scenario": "S9", "tier": "core", "model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu+http", "threads": 16, "batch": 8, "prompt_len": 128, "output_len": 32, "n_requests": 8, "wall_s": 9.822, "ttft_p50_ms": null, "ttft_p99_ms": null, "itl_p50_ms": null, "itl_p99_ms": null, "tpot_p50_ms": null, "e2e_p50_ms": 9819.26, "e2e_p99_ms": 9820.44, "out_tok_s": 26.06, "total_tok_s": 130.32, "req_s": 0.81, "cpu_util": null, "peak_rss_mb": null, "kv_usage_peak": 0.0, "preemptions": 0, "status": "ok"}
+{"type": "request", "req_id": 0, "prompt_len": 128, "out_tokens": 32, "ttft_ms": null, "e2e_ms": 9820.307, "prefill_ms": 0.0, "finish_reason": null, "itl_ms": []}
+{"type": "request", "req_id": 1, "prompt_len": 128, "out_tokens": 32, "ttft_ms": null, "e2e_ms": 9820.04, "prefill_ms": 0.0, "finish_reason": null, "itl_ms": []}
+{"type": "request", "req_id": 2, "prompt_len": 128, "out_tokens": 32, "ttft_ms": null, "e2e_ms": 9818.565, "prefill_ms": 0.0, "finish_reason": null, "itl_ms": []}
+{"type": "request", "req_id": 3, "prompt_len": 128, "out_tokens": 32, "ttft_ms": null, "e2e_ms": 9817.628, "prefill_ms": 0.0, "finish_reason": null, "itl_ms": []}
+{"type": "request", "req_id": 4, "prompt_len": 128, "out_tokens": 32, "ttft_ms": null, "e2e_ms": 9818.273, "prefill_ms": 0.0, "finish_reason": null, "itl_ms": []}
+{"type": "request", "req_id": 5, "prompt_len": 128, "out_tokens": 32, "ttft_ms": null, "e2e_ms": 9819.259, "prefill_ms": 0.0, "finish_reason": null, "itl_ms": []}
+{"type": "request", "req_id": 6, "prompt_len": 128, "out_tokens": 32, "ttft_ms": null, "e2e_ms": 9819.815, "prefill_ms": 0.0, "finish_reason": null, "itl_ms": []}
+{"type": "request", "req_id": 7, "prompt_len": 128, "out_tokens": 32, "ttft_ms": null, "e2e_ms": 9820.44, "prefill_ms": 0.0, "finish_reason": null, "itl_ms": []}
+{"type": "steps", "steps": []}
