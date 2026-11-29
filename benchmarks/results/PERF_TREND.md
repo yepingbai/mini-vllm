@@ -7,7 +7,7 @@
 
 - 最近 accepted：`044012`，perf_index **1.115**
 - 累计 accepted 倍数（几何链乘）：**1.955×**
-- accepted / 总轮次：**6 / 18**
+- accepted / 总轮次：**6 / 19**
 - 最新 B1：**15.16 tok/s**；B8：**70.82 tok/s**；prefill512 TTFT：**1342 ms**
 
 ## perf_index 曲线
@@ -40,6 +40,7 @@
 | 16 | `052008` | 2026-11-30T05:25:08 | rejected | — | — → — | — → — | — → — | None/None | approved weight-major panel GEMM falsified by microbench (rows>=2 2.0-2.4x slower); reverted before gate, no merge |
 | 17 | `053005` | 2026-11-30T05:37:36 | rejected | 0.992 | 14.96 → 14.90 | 69.45 → 68.74 | 1341 → 1356 | 12/12 | perf_index=0.992<1.03; RoPE q\|k fusion removed ~10 dispatches/layer but all three cases moved together slightly negative (B8 0.990, B1 0.996, prefill 0.989, CV<=5.2%), so the cat/split copies offset the saved dispatches - value-safe but not a win |
 | 18 | `054005` | 2026-11-30T05:55:02 | rejected | 0.900 | 14.98 → 15.06 | 67.49 → 48.77 | 1346 → 1343 | 12/12 | perf_index=0.900<1.03: decode_b8 0.723 (67.49->48.77 tok/s, ratio 0.701/0.676/0.740/0.755 in all 4 rounds - a real, consistent 28% regression), decode_b1 flat 1.005, prefill flat 1.001; accuracy 12/12 exact and pytest 220 passed, so the change is value-safe but the A-operand panel orientation is a genuine slowdown in the real decode workload, not noise |
+| 19 | `060012` | 2026-11-30T06:08:29 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: gemm p16 ~+4% B8 (perf_index ~1.013) and runtime store-slot hoist is a re-run of 034009 (1.007); all other directions measured <2% or abstained - no change can clear 1.03 without burning a gate on a sub-threshold edit |
 
 ## 读图规则
 
