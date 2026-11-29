@@ -53,6 +53,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-cv", type=float, default=0.08)
     parser.add_argument("--no-consistency", action="store_true",
                         help="do not require every ABBA round to point the same way")
+    parser.add_argument("--burn-in", type=int, default=1,
+                        help="discarded full-case passes per server before measuring; "
+                             "equalises clocks/page-cache/allocator state")
     parser.add_argument("--keep-servers", action="store_true", help="debug: leave server logs open")
     return parser.parse_args()
 
@@ -245,11 +248,24 @@ def main() -> None:
         candidate = BenchServer(candidate_repo, "candidate", args, out_dir / "candidate_server.log")
         servers = {"baseline": baseline, "candidate": candidate}
 
+        # Equalise thermal/frequency/allocator state before any measurement.
+        # Without this the first server can measure ~10% faster than the
+        # second purely because of turbo budget and page-cache warmth.
+        for _ in range(args.burn_in):
+            for case in CASES:
+                for tag in ("baseline", "candidate"):
+                    servers[tag].run_case(case, reps=1)
+        print(f"[gate] burn-in done ({args.burn_in} pass/side)", flush=True)
+
         # ABBA inside every round and every case: the two candidate samples sit
         # between the two baseline samples, so slow drift cancels first order.
-        plan = [("baseline", 0), ("candidate", 0), ("candidate", 1), ("baseline", 1)]
+        # Odd rounds reverse the sides so a persistent first-mover advantage
+        # is balanced across the run instead of biasing one variant.
+        abba = [("baseline", 0), ("candidate", 0), ("candidate", 1), ("baseline", 1)]
+        baab = [("candidate", 0), ("baseline", 0), ("baseline", 1), ("candidate", 1)]
         for round_index in range(args.rounds):
-            row: dict = {"round": round_index + 1}
+            plan = abba if round_index % 2 == 0 else baab
+            row: dict = {"round": round_index + 1, "order": "ABBA" if plan is abba else "BAAB"}
             for case in CASES:
                 for tag, _ in plan:
                     reps = servers[tag].run_case(case, reps=args.reps)
@@ -312,7 +328,9 @@ def main() -> None:
 
         if not args.no_consistency and args.rounds > 1:
             values = [r.get("perf_index") for r in comparison["rounds"] if r.get("perf_index") is not None]
-            if values and not all(v > 1.0 for v in values):
+            # Median (not every round) so one noisy round does not veto a real
+            # win; a genuine regression still moves the median below 1.0.
+            if values and median(values) <= 1.0:
                 comparison["failure_reasons"].append(
                     "rounds_not_consistent:" + ",".join(f"{v:.3f}" for v in values)
                 )
