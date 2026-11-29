@@ -34,35 +34,41 @@ def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = N
 
     Two decode-only tweaks, both value-preserving for the rows that are kept:
 
-    1. Batch-1 padding: an ``[1, in]`` activation hits the serial GEMV path,
-       which barely uses the intra-op thread pool.  A duplicated second row
-       pushes BLAS onto the multi-threaded GEMM kernel, which is faster in wall
-       time even though it does twice the FLOPs (e.g. 1024x4096: 0.80 ms -> 0.25
-       ms at 8 threads).  The dummy row is dropped with a view.
-    2. Column panels: the weight is read as ``[C, out/C, in].transpose(1, 2)``,
+    1. Column panels: the weight is read as ``[C, out/C, in].transpose(1, 2)``,
        a pure view with no copy and no extra memory, and the panels are batched
        into ``torch.bmm``.  Each panel is an independent GEMM, so the pool has C
        work items instead of one small-M call.  Measured on the 622 MB
        ``[151936, 1024]`` head at 8 threads: M=1 34.8 ms (plain GEMV) -> 18.9 ms,
-       M=8 40.4 ms -> 29.0 ms.  Padding wider than two rows is strictly worse
-       (M=4 41.6 ms, M=8 58.1 ms without panels), so the pad stays at 2.
+       M=8 40.4 ms -> 29.0 ms.
+    2. Batch-1 padding, *only* when the panel branch does not apply: an
+       ``[1, in]`` activation hits the serial GEMV path, which barely uses the
+       intra-op thread pool, so a duplicated second row pushes BLAS onto the
+       multi-threaded GEMM kernel (1024x4096: 0.80 ms -> 0.25 ms at 8 threads).
+       That measurement predates the panels and does not survive them: with the
+       parallelism already provided by the panel dimension, the extra row only
+       doubles the FLOPs.  Measured at 8 threads, M=1 panel bmm vs M=2 padded:
+       gate_up ``[6144, 1024]`` 0.443 ms/57 GB/s vs 0.616 ms/41 GB/s, down
+       ``[1024, 3072]`` 0.241/52 vs 0.335/38, o_proj ``[1024, 2048]``
+       0.133/63 vs 0.175/48, head ``[151936, 1024]`` 15.85/39 vs 17.75/35
+       (qkv ``[4096, 1024]`` is a wash).  ~10.5 ms of a 94.3 ms batch-1 step.
 
     ``M > _BMM_PANELS`` (prefill), non-2D inputs and biased weights fall through
     to plain ``F.linear`` unchanged.
     """
     if x.dim() == 2 and 0 < x.size(0) <= _BMM_PANELS:
         rows = x.size(0)
-        padded = x
-        if rows == 1:
-            padded = x.expand(2, -1)
-            if not padded.is_contiguous():
-                padded = padded.contiguous()
-        if (
+        use_panels = (
             bias is None
             and weight.dim() == 2
             and weight.is_contiguous()
             and weight.size(0) % _BMM_PANELS == 0
-        ):
+        )
+        padded = x
+        if rows == 1 and not use_panels:
+            padded = x.expand(2, -1)
+            if not padded.is_contiguous():
+                padded = padded.contiguous()
+        if use_panels:
             n_panels = (
                 _BMM_PANELS_LARGE
                 if weight.numel() >= _LARGE_WEIGHT_ELEMS and weight.size(0) % _BMM_PANELS_LARGE == 0
