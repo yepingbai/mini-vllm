@@ -5,10 +5,10 @@
 
 ## 摘要
 
-- 最近 accepted：`031005`，perf_index **1.278**
-- 累计 accepted 倍数（几何链乘）：**1.585×**
-- accepted / 总轮次：**3 / 10**
-- 最新 B1：**10.01 tok/s**；B8：**57.26 tok/s**；prefill512 TTFT：**1364 ms**
+- 最近 accepted：`040006`，perf_index **1.057**
+- 累计 accepted 倍数（几何链乘）：**1.675×**
+- accepted / 总轮次：**4 / 11**
+- 最新 B1：**10.60 tok/s**；B8：**60.26 tok/s**；prefill512 TTFT：**1359 ms**
 
 ## perf_index 曲线
 
@@ -32,6 +32,7 @@
 | 8 | `031005` | 2026-11-30T03:24:35 | accepted | 1.278 | 7.10 → 10.01 | 39.57 → 57.26 | 1394 → 1364 | 12/12 | perf_index=1.278 (B1 7.10->10.01 tok/s 1.41x, B8 39.57->57.26 1.45x, prefill 1.02), all 4 rounds >1.2, CV<=7.4%, accuracy 12/12, pytest 219 |
 | 9 | `033007` | 2026-11-30T03:39:15 | rejected | 1.002 | 10.08 → 10.11 | 56.68 → 56.29 | 1407 → 1393 | 12/12 | perf_index=1.002<1.03: B1 10.076->10.107 (+0.3%), B8 56.68->56.29 (-0.7%), prefill 1407.4->1392.7 TTFT (+1.05%); round perf_index 1.043/0.971/1.011/1.004 so round 2 <1.0; CV all <=6% (not noise-invalid, a measured null result). Accuracy 12/12 exact, pytest 219. |
 | 10 | `034009` | 2026-11-30T03:54:16 | rejected | 1.007 | 10.05 → 10.00 | 56.75 → 57.59 | 1358 → 1345 | 12/12 | perf_index=1.007<1.03: B8 56.75->57.59 tok/s (+1.5%), B1 10.047->9.997 (-0.5%), prefill TTFT 1358->1345ms (+1.0%); round perf_index 1.012/1.007/1.049/0.977 (round4<1.0), CV<=5.7%; accuracy 12/12 exact, pytest 219. Dead -1 mask removal is real but ~1.5%, below gate. |
+| 11 | `040006` | 2026-11-30T04:12:36 | accepted | 1.057 | 9.98 → 10.60 | 55.07 → 60.26 | 1381 → 1359 | 12/12 | perf_index=1.057 (B8 55.07->60.26 tok/s 1.094, B1 9.98->10.60 1.062, prefill TTFT 1.017), all 4 rounds >=1.049, CV<=4.3%, accuracy 12/12, pytest 220; 033007's 4-panel head path was a dead size(0)>=64M predicate, now element-based |
 
 ## 读图规则
 
