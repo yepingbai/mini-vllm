@@ -16,7 +16,7 @@ OUT="/tmp/mini-vllm-cycle"
 MODEL="${MINI_VLLM_BENCH_MODEL:-/data/home/lucasbai/models/Qwen3-0.6B}"
 THREADS=8
 REPS=1
-ROUNDS=3
+ROUNDS=4
 SKIP_TESTS=0
 
 while [[ $# -gt 0 ]]; do
