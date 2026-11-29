@@ -60,6 +60,17 @@ def _store_kvcache_torch(key, value, k_cache, v_cache, slot_mapping):
     # [N, H, D] and [num_blocks, block_size, H, D] -> flat slot view
     flat_k = k_cache.view(-1, k_cache.size(-2), k_cache.size(-1))
     flat_v = v_cache.view(-1, v_cache.size(-2), v_cache.size(-1))
+    # Every slot produced by ``prepare_decode``/``prepare_prefill`` is a real
+    # block slot, so ``slot_mapping`` has no ``-1`` sentinel on the hot path and
+    # the old ``!= -1`` mask was all-True: building it (compare + ``any`` +
+    # ``nonzero`` + three boolean indexes) was pure per-layer dispatch overhead.
+    # One cheap guard keeps the masked fallback for any caller that does pass a
+    # sentinel, so stored values stay byte-identical either way.
+    if bool((slot_mapping >= 0).all()):
+        slots = slot_mapping.to(torch.long)
+        flat_k.index_copy_(0, slots, key)
+        flat_v.index_copy_(0, slots, value)
+        return
     mask = slot_mapping != -1
     if not bool(mask.any()):
         return
@@ -158,6 +169,46 @@ def _naive_prefill(q, k, v, k_cache, v_cache, context, scale):
     return out
 
 
+# Per-step decode plan.  Every layer of one decode step sees the very same
+# ``block_tables`` / ``context_lens`` tensors (``prepare_decode`` builds them
+# once per step), yet the block-id list, the ``num_blocks`` slice and the
+# padding mask were re-derived once per layer (28x per step), and a Python list
+# had to be re-converted to a tensor on every ``k_cache[ids]`` call.  The cache
+# is keyed on object identity and holds references to the key tensors, so their
+# ids can never be recycled while an entry is live; a new step allocates new
+# tensors and therefore misses the cache.
+_STEP_PLAN: list = [None, None, None]  # block_tables, context_lens, plan
+
+
+def _decode_plan(context, k_cache) -> tuple:
+    block_tables = context.block_tables
+    context_lens = context.context_lens
+    if _STEP_PLAN[0] is block_tables and _STEP_PLAN[1] is context_lens:
+        return _STEP_PLAN[2]
+    block_size = k_cache.size(1)
+    if context_lens.numel() == 1:
+        length = context_lens[0].item()
+        num_blocks = (length + block_size - 1) // block_size
+        ids = [b for b in block_tables[0].tolist()[:num_blocks] if b >= 0]
+        if not ids:  # pragma: no cover - defensive
+            raise RuntimeError("empty block table while gathering the KV cache")
+        plan = ("single", torch.tensor(ids, dtype=torch.long), length)
+    else:
+        lengths = context_lens.tolist()
+        max_len = max(lengths)
+        num_blocks = (max_len + block_size - 1) // block_size
+        ids = block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)
+        mask = None
+        if any(length != max_len for length in lengths):
+            key_mask = torch.arange(max_len, device=context_lens.device).unsqueeze(0) < (
+                context_lens.unsqueeze(1)
+            )
+            mask = key_mask.unsqueeze(1).unsqueeze(2)
+        plan = ("batch", ids, max_len, mask)
+    _STEP_PLAN[0], _STEP_PLAN[1], _STEP_PLAN[2] = block_tables, context_lens, plan
+    return plan
+
+
 def _naive_decode(q, k_cache, v_cache, context):
     """Decode attention with one batched SDPA per layer instead of one per request.
 
@@ -166,12 +217,15 @@ def _naive_decode(q, k_cache, v_cache, context):
     the longest context) and attended together.  This replaces ``B`` tiny SDPA
     launches per layer with one, which is the dominant per-layer overhead on
     CPU.  Rows shorter than ``L`` are masked out.
+
+    The step-invariant block-index/mask plan is built once per step by
+    ``_decode_plan`` instead of once per layer.
     """
-    context_lens = context.context_lens
-    block_tables = context.block_tables
-    batch = q.size(0)
-    if batch == 1:
-        k_i, v_i = _gather_cached(k_cache, v_cache, block_tables[0].tolist(), context_lens[0].item())
+    plan = _decode_plan(context, k_cache)
+    if plan[0] == "single":
+        ids, length = plan[1], plan[2]
+        k_i = k_cache.index_select(0, ids).reshape(-1, k_cache.size(-2), k_cache.size(-1))[:length]
+        v_i = v_cache.index_select(0, ids).reshape(-1, v_cache.size(-2), v_cache.size(-1))[:length]
         o = _sdpa(
             q[0:1].transpose(0, 1).unsqueeze(0),
             k_i.transpose(0, 1).unsqueeze(0),
@@ -179,22 +233,18 @@ def _naive_decode(q, k_cache, v_cache, context):
         )
         return o.squeeze(0).transpose(0, 1)
 
-    lengths = context_lens.tolist()
-    max_len = max(lengths)
-    block_size = k_cache.size(1)
-    num_blocks = (max_len + block_size - 1) // block_size
-    ids = block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)
+    ids, max_len, mask = plan[1], plan[2], plan[3]
+    batch = q.size(0)
     # [B, num_blocks, block_size, H, D] -> [B, L, H, D]
     k = k_cache[ids].reshape(batch, -1, k_cache.size(-2), k_cache.size(-1))[:, :max_len]
     v = v_cache[ids].reshape(batch, -1, v_cache.size(-2), v_cache.size(-1))[:, :max_len]
     q_b = q.unsqueeze(2)  # [B, H_q, 1, D]
     k_b = k.transpose(1, 2)  # [B, H_kv, L, D]
     v_b = v.transpose(1, 2)
-    if all(length == max_len for length in lengths):
+    if mask is None:
         o = _sdpa(q_b, k_b, v_b)
     else:
-        key_mask = torch.arange(max_len, device=q.device).unsqueeze(0) < context_lens.unsqueeze(1)
-        o = _sdpa(q_b, k_b, v_b, mask=key_mask.unsqueeze(1).unsqueeze(2))
+        o = _sdpa(q_b, k_b, v_b, mask=mask)
     return o.squeeze(2)
 
 
