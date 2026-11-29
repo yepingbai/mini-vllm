@@ -1,8 +1,10 @@
 """Paired ABBA performance gate: baseline checkout vs candidate checkout.
 
 The baseline is materialised as a detached git worktree at ``--baseline-ref``
-(usually ``prerelease``), so the candidate and the control are measured on the
-same host, model, thread count and workload in the same cycle.
+(usually ``prerelease``).  Both variants are loaded into **long-lived warm
+engines** and then measured case-by-case in ABBA order.  Keeping the model
+resident removes process startup / page-cache jitter, and case-level
+interleaving keeps a pair within seconds of each other instead of minutes.
 
 Usage::
 
@@ -10,9 +12,10 @@ Usage::
       --baseline-ref prerelease \
       --candidate-repo . \
       --model /data/home/lucasbai/models/Qwen3-0.6B \
-      --out /tmp/gate
+      --out /tmp/gate --rounds 3 --reps 1
 
-Artifacts: ``baseline_*.json``, ``candidate_*.json``, ``comparison.json``.
+Artifacts: ``baseline_server.log``, ``candidate_server.log``, ``raw.json``,
+``comparison.json`` and (with ``--accuracy``) ``accuracy.json``.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import select
 import statistics
 import subprocess
 import sys
@@ -29,6 +33,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BENCH = ROOT / "benchmarks" / "bench_gate.py"
+CASES = ("decode_b1", "decode_b8", "prefill_512")
 
 
 def parse_args() -> argparse.Namespace:
@@ -39,8 +44,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--golden", default=str(ROOT / "benchmarks/golden/golden.json"))
     parser.add_argument("--out", required=True)
     parser.add_argument("--threads", type=int, default=8)
-    parser.add_argument("--reps", type=int, default=2)
-    parser.add_argument("--rounds", type=int, default=2,
+    parser.add_argument("--reps", type=int, default=1, help="repetitions inside each case command")
+    parser.add_argument("--rounds", type=int, default=3,
                         help="ABBA rounds; each round contributes 2 processes per side")
     parser.add_argument("--run-id", default="")
     parser.add_argument("--accuracy", action="store_true", help="also run the golden accuracy gate")
@@ -48,6 +53,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-cv", type=float, default=0.08)
     parser.add_argument("--no-consistency", action="store_true",
                         help="do not require every ABBA round to point the same way")
+    parser.add_argument("--keep-servers", action="store_true", help="debug: leave server logs open")
     return parser.parse_args()
 
 
@@ -74,48 +80,105 @@ def cv(values: list[float]) -> float | None:
     return statistics.pstdev(clean) / mean if mean else None
 
 
-def run_one(repo: Path, tag: str, out: Path, args: argparse.Namespace, model_sha: str) -> dict:
-    cmd = [
-        sys.executable, str(BENCH),
-        "--repo", str(repo),
-        "--model", args.model,
-        "--golden", args.golden,
-        "--out", str(out),
-        "--tag", tag,
-        "--run-id", args.run_id,
-        "--threads", str(args.threads),
-        "--reps", str(args.reps),
-        "--model-sha", model_sha,
-    ]
-    print(f"$ {' '.join(cmd)}")
-    subprocess.run(cmd, check=True)
-    return json.loads(out.read_text())
-
-
-def collect(runs: list[dict], case: str) -> dict:
-    """Pool every repetition from every process for one case."""
-    out_values: list[float] = []
-    ttft_values: list[float] = []
-    for run in runs:
-        for rep in run["cases"][case]["reps"]:
-            if rep.get("out_tok_s") is not None:
-                out_values.append(rep["out_tok_s"])
-            if rep.get("ttft_p50_ms") is not None:
-                ttft_values.append(rep["ttft_p50_ms"])
-    return {
-        "out_tok_s": median(out_values),
-        "out_tok_s_values": out_values,
-        "out_tok_s_cv": cv(out_values),
-        "ttft_p50_ms": median(ttft_values),
-        "ttft_values": ttft_values,
-        "ttft_cv": cv(ttft_values),
-    }
-
-
 def ratio(candidate: float | None, baseline: float | None) -> float | None:
     if candidate is None or baseline is None or baseline <= 0:
         return None
     return candidate / baseline
+
+
+def collect(reps: list[dict]) -> dict:
+    """Aggregate the raw per-case samples for one variant."""
+    out_values = [r["out_tok_s"] for r in reps if r.get("out_tok_s") is not None]
+    decode_values = [r["decode_tok_s"] for r in reps if r.get("decode_tok_s") is not None]
+    ttft_values = [r["ttft_p50_ms"] for r in reps if r.get("ttft_p50_ms") is not None]
+    primary = decode_values or out_values
+    return {
+        "out_tok_s": median(out_values),
+        "decode_tok_s": median(decode_values) if decode_values else None,
+        "primary_tok_s": median(primary),
+        "primary_tok_s_values": primary,
+        "primary_tok_s_cv": cv(primary),
+        "ttft_p50_ms": median(ttft_values),
+        "ttft_values": ttft_values,
+        "ttft_cv": cv(ttft_values),
+        "samples": len(primary),
+    }
+
+
+def case_ratio(case: str, base: dict, cand: dict) -> float | None:
+    if case == "prefill_512":
+        return ratio(base["ttft_p50_ms"], cand["ttft_p50_ms"])
+    return ratio(cand["primary_tok_s"], base["primary_tok_s"])
+
+
+class BenchServer:
+    """A warm bench_gate process speaking one JSON line per command."""
+
+    def __init__(self, repo: Path, tag: str, args: argparse.Namespace, log: Path):
+        self.tag = tag
+        self.log_path = log
+        self.log = log.open("w")
+        cmd = [
+            sys.executable, str(BENCH),
+            "--repo", str(repo),
+            "--model", args.model,
+            "--golden", args.golden,
+            "--out", str(Path(log).with_suffix(".run.json")),
+            "--tag", tag,
+            "--run-id", args.run_id,
+            "--threads", str(args.threads),
+            "--reps", "1",
+            "--serve",
+            "--no-prefix-cache",
+        ]
+        self.proc = subprocess.Popen(
+            cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.log,
+            text=True, bufsize=1,
+        )
+        ready = self._readline(timeout=180)
+        if not ready or not ready.get("ready"):
+            self.close()
+            raise RuntimeError(f"{tag} server failed to become ready; see {log}")
+
+    def _readline(self, timeout: float) -> dict | None:
+        assert self.proc.stdout
+        fd = self.proc.stdout.fileno()
+        deadline = time.time() + timeout
+        while True:
+            remaining = deadline - time.time()
+            if remaining <= 0:
+                return None
+            ready, _, _ = select.select([fd], [], [], min(remaining, 1.0))
+            if ready:
+                line = self.proc.stdout.readline()
+                if line:
+                    return json.loads(line)
+                return None
+            if self.proc.poll() is not None:
+                return None
+
+    def run_case(self, case: str, reps: int = 1) -> list[dict]:
+        assert self.proc.stdin and self.proc.stdout
+        self.proc.stdin.write(json.dumps({"case": case, "reps": reps}) + "\n")
+        self.proc.stdin.flush()
+        line = self._readline(timeout=300)
+        if line is None:
+            raise RuntimeError(f"{self.tag} server died during {case}; see {self.log_path}")
+        return line["reps"]
+
+    def close(self) -> None:
+        try:
+            if self.proc.poll() is None and self.proc.stdin:
+                self.proc.stdin.write(json.dumps({"stop": True}) + "\n")
+                self.proc.stdin.flush()
+                self.proc.wait(timeout=15)
+        except Exception:
+            pass
+        finally:
+            if self.proc.poll() is None:
+                self.proc.kill()
+            if not self.log.closed:
+                self.log.close()
 
 
 def main() -> None:
@@ -142,7 +205,7 @@ def main() -> None:
     worktree = tmp / "repo"
     start = time.perf_counter()
     comparison: dict = {
-        "schema_version": 1,
+        "schema_version": 2,
         "kind": "gate_comparison",
         "run_id": run_id,
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -159,9 +222,11 @@ def main() -> None:
             "threads": args.threads,
             "reps": args.reps,
             "rounds": args.rounds,
-            "order": "ABBA x rounds",
-            "cases": ["decode_b1", "decode_b8", "prefill_512"],
+            "order": "warm engines, case-level ABBA x rounds",
+            "prefix_cache": False,
+            "cases": list(CASES),
         },
+        "rounds": [],
         "accuracy": None,
         "metrics": {},
         "perf_index": None,
@@ -169,56 +234,44 @@ def main() -> None:
         "failure_reasons": [],
     }
 
+    baseline = candidate = None
     try:
         git(candidate_repo, "worktree", "add", "--detach", str(worktree), baseline_sha)
-        baseline_runs: list[dict] = []
-        candidate_runs: list[dict] = []
-        # ABBA repeated over rounds: drift and frequency changes affect both
-        # variants roughly equally, and each round yields an independent ratio
-        # so a single lucky process cannot carry a merge.
+        raw: dict[str, dict[str, list[dict]]] = {
+            "baseline": {case: [] for case in CASES},
+            "candidate": {case: [] for case in CASES},
+        }
+        baseline = BenchServer(worktree, "baseline", args, out_dir / "baseline_server.log")
+        candidate = BenchServer(candidate_repo, "candidate", args, out_dir / "candidate_server.log")
+        servers = {"baseline": baseline, "candidate": candidate}
+
+        # ABBA inside every round and every case: the two candidate samples sit
+        # between the two baseline samples, so slow drift cancels first order.
         plan = [("baseline", 0), ("candidate", 0), ("candidate", 1), ("baseline", 1)]
         for round_index in range(args.rounds):
-            round_runs: dict[str, list[dict]] = {"baseline": [], "candidate": []}
-            for tag, _ in plan:
-                index = round_index * 4 + len(round_runs[tag]) + 1
-                repo = worktree if tag == "baseline" else candidate_repo
-                path = out_dir / f"{tag}_r{round_index + 1}_{index}.json"
-                data = run_one(repo, tag, path, args, model_sha)
-                round_runs[tag].append(data)
-            for tag in ("baseline", "candidate"):
-                (baseline_runs if tag == "baseline" else candidate_runs).extend(round_runs[tag])
-            comparison.setdefault("rounds", []).append({
-                "round": round_index + 1,
-                "baseline_runs": len(round_runs["baseline"]),
-                "candidate_runs": len(round_runs["candidate"]),
-            })
-
-        for case in ("decode_b1", "decode_b8", "prefill_512"):
-            base = collect(baseline_runs, case)
-            cand = collect(candidate_runs, case)
-            item = {"baseline": base, "candidate": cand}
-            if case == "prefill_512":
-                item["ratio_ttft_base_over_candidate"] = ratio(base["ttft_p50_ms"], cand["ttft_p50_ms"])
-            else:
-                item["ratio_tok_s"] = ratio(cand["out_tok_s"], base["out_tok_s"])
-            comparison["metrics"][case] = item
-
-        # Per-round direction check: a real win should reproduce, not depend on
-        # one fast process. Recompute each round's ratio from its own samples.
-        for round_index in range(args.rounds):
-            b = baseline_runs[round_index * 2:(round_index + 1) * 2]
-            c = candidate_runs[round_index * 2:(round_index + 1) * 2]
-            row = comparison["rounds"][round_index]
-            for case in ("decode_b1", "decode_b8", "prefill_512"):
-                bs = collect(b, case)
-                cs = collect(c, case)
-                if case == "prefill_512":
-                    row[case] = ratio(bs["ttft_p50_ms"], cs["ttft_p50_ms"])
-                else:
-                    row[case] = ratio(cs["out_tok_s"], bs["out_tok_s"])
+            row: dict = {"round": round_index + 1}
+            for case in CASES:
+                for tag, _ in plan:
+                    reps = servers[tag].run_case(case, reps=args.reps)
+                    raw[tag][case].extend(reps)
+                base = collect(raw["baseline"][case][-2 * args.reps:])
+                cand = collect(raw["candidate"][case][-2 * args.reps:])
+                row[case] = case_ratio(case, base, cand)
             triad = [row.get("decode_b1"), row.get("decode_b8"), row.get("prefill_512")]
             if all(v is not None for v in triad):
                 row["perf_index"] = (triad[0] * triad[1] * triad[2]) ** (1.0 / 3.0)
+            comparison["rounds"].append(row)
+            print(f"[gate] round {round_index + 1}/{args.rounds}: {json.dumps(row)}", flush=True)
+
+        for case in CASES:
+            base = collect(raw["baseline"][case])
+            cand = collect(raw["candidate"][case])
+            item = {"baseline": base, "candidate": cand,
+                    "ratio_tok_s" if case != "prefill_512" else "ratio_ttft_base_over_candidate":
+                        case_ratio(case, base, cand)}
+            comparison["metrics"][case] = item
+
+        (out_dir / "raw.json").write_text(json.dumps(raw, indent=2) + "\n")
 
         if candidate_dirty:
             comparison["failure_reasons"].append("candidate_worktree_dirty")
@@ -228,17 +281,10 @@ def main() -> None:
         except OSError:
             comparison["loadavg"] = None
 
-        if not args.no_consistency and args.rounds > 1:
-            values = [r.get("perf_index") for r in comparison["rounds"] if r.get("perf_index") is not None]
-            if values and not all(v > 1.0 for v in values):
-                comparison["failure_reasons"].append(
-                    "rounds_not_consistent:" + ",".join(f"{v:.3f}" for v in values)
-                )
-
-        # Per-case CV: use the worst of throughput/TTFT across the four reps.
+        # Per-case CV: every case, both sides.
         for case, item in comparison["metrics"].items():
             for side in ("baseline", "candidate"):
-                for key in ("out_tok_s_cv", "ttft_cv"):
+                for key in ("primary_tok_s_cv", "ttft_cv"):
                     value = item[side].get(key)
                     if value is not None and value > args.max_cv:
                         comparison["failure_reasons"].append(
@@ -263,6 +309,13 @@ def main() -> None:
                 )
         else:
             comparison["failure_reasons"].append("missing_metric")
+
+        if not args.no_consistency and args.rounds > 1:
+            values = [r.get("perf_index") for r in comparison["rounds"] if r.get("perf_index") is not None]
+            if values and not all(v > 1.0 for v in values):
+                comparison["failure_reasons"].append(
+                    "rounds_not_consistent:" + ",".join(f"{v:.3f}" for v in values)
+                )
 
         if args.accuracy:
             acc_path = out_dir / "accuracy.json"
@@ -294,6 +347,10 @@ def main() -> None:
         if not comparison["passed"]:
             raise SystemExit(1)
     finally:
+        if baseline is not None:
+            baseline.close()
+        if candidate is not None:
+            candidate.close()
         try:
             git(candidate_repo, "worktree", "remove", "--force", str(worktree))
         except Exception:

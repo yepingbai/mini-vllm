@@ -81,7 +81,9 @@ main                         ← 人工 release only；自动化永不直接写
   - `prefill_512`：512-token prompt，生成 1 token，取 TTFT。
 - 固定环境：fp32、`torch.set_num_threads(8)`、`OMP/MKL=8`、`interop=1`、
   `kvcache_block_size=32`、`num_kvcache_blocks=256`、`enforce_eager=True`。
-- 主指标：`out_tok_s`（Σ生成 token / 墙钟）与 `ttft_ms`。
+- 主指标：decode 阶段 `decode_tok_s`（从 batch 首个 token 到最后一个 token 的
+  窗口内，Σ生成 token / 窗口时长，**剔除 prefill/TTFT**）与 prefill `ttft_ms`。
+  同时保留 `out_tok_s`（整段墙钟）作参考，但它会重复计入 prefill，不作为主判据。
 - 去噪：每轮跑 **ABBA × 2 个 round**（baseline/candidate 各 4 个独立进程，
   同一进程内可再跑 `--reps` 次）；取全部样本中位数；CV > 8% 判噪声，
   整轮重测一次，仍超标则拒绝。

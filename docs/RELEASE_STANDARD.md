@@ -139,22 +139,25 @@ python benchmarks/check_accuracy.py \
 不允许拿“今天的 candidate”对比“昨天 RESULTS.md 里的 baseline”。每轮必须：
 
 1. 从 `prerelease` 的**同一 base commit** 建 baseline worktree；
-2. 在同一进程环境、同一模型、同一线程下，按 **A B B A × 2 个 round** 跑
-   baseline/candidate（每个变体 4 个独立进程）；
-3. 用同轮全部样本的中位数计算比值，并单独检查每个 round 的几何均值。
+2. baseline / candidate 各起一个**常驻热引擎**（模型只加载一次），在同一进程
+   环境、同一模型、同一线程下，按 **case 级 A B B A × 3 个 round** 交替测量；
+   每个 case 每轮每侧采 2 个样本，避免进程启动和 page-cache 抖动；
+3. 用同轮全部样本的中位数计算比值，并单独检查每个 round 的几何均值；
+4. 前缀缓存必须关闭（`--no-prefix-cache`），保证重复 case 相互独立。
 
 ```bash
 python scripts/run_gate.py \
   --baseline-ref prerelease \
   --candidate-repo . \
   --model /data/home/lucasbai/models/Qwen3-0.6B \
-  --reps 1 --rounds 2 \
+  --reps 1 --rounds 3 \
   --out /tmp/gate
 ```
 
 ### 4.3 指标与阈值
 
-设 `T_b1`、`T_b8` 为输出 tok/s，`P_512` 为 prefill 512 的 TTFT（ms，越低越好）：
+设 `T_b1`、`T_b8` 为 **decode 窗口**输出 tok/s（剔除 TTFT；否则 prefill 波动会
+污染 decode 结论），`P_512` 为 prefill 512 的 TTFT（ms，越低越好）：
 
 ```
 perf_index = ( (T_b1_cand/T_b1_base) *

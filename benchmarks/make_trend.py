@@ -96,8 +96,10 @@ def main() -> None:
 
     b1_base = [metric(e, "decode_b1", "baseline", "out_tok_s") for e in entries]
     b8_base = [metric(e, "decode_b8", "baseline", "out_tok_s") for e in entries]
-    b1_cand = [(x, metric(e, "decode_b1", "candidate", "out_tok_s")) for x, e in zip(xs, entries)]
-    b8_cand = [(x, metric(e, "decode_b8", "candidate", "out_tok_s")) for x, e in zip(xs, entries)]
+    b1_cand = [(x, metric(e, "decode_b1", "candidate", "decode_tok_s")
+                or metric(e, "decode_b1", "candidate", "out_tok_s")) for x, e in zip(xs, entries)]
+    b8_cand = [(x, metric(e, "decode_b8", "candidate", "decode_tok_s")
+                or metric(e, "decode_b8", "candidate", "out_tok_s")) for x, e in zip(xs, entries)]
     b1_ref = [(x, v) for x, v in zip(xs, b1_base) if v]
     b8_ref = [(x, v) for x, v in zip(xs, b8_base) if v]
     abs_svg = line_chart(
@@ -129,8 +131,8 @@ def main() -> None:
             f"- 最近 accepted：`{latest['run_id']}`，perf_index **{fmt(latest['perf_index'])}**",
             f"- 累计 accepted 倍数（几何链乘）：**{fmt(cumulative)}×**",
             f"- accepted / 总轮次：**{len(accepted)} / {len(entries)}**",
-            f"- 最新 B1：**{fmt(metric(latest, 'decode_b1', 'candidate', 'out_tok_s'), 2)} tok/s**；"
-            f"B8：**{fmt(metric(latest, 'decode_b8', 'candidate', 'out_tok_s'), 2)} tok/s**；"
+            f"- 最新 B1：**{fmt(metric(latest, 'decode_b1', 'candidate', 'decode_tok_s') or metric(latest, 'decode_b1', 'candidate', 'out_tok_s'), 2)} tok/s**；"
+            f"B8：**{fmt(metric(latest, 'decode_b8', 'candidate', 'decode_tok_s') or metric(latest, 'decode_b8', 'candidate', 'out_tok_s'), 2)} tok/s**；"
             f"prefill512 TTFT：**{fmt(metric(latest, 'prefill_512', 'candidate', 'ttft_p50_ms'), 0)} ms**",
         ]
     else:
@@ -152,10 +154,10 @@ def main() -> None:
         "| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |",
     ]
     for x, entry in zip(xs, entries):
-        b1b = metric(entry, "decode_b1", "baseline", "out_tok_s")
-        b1c = metric(entry, "decode_b1", "candidate", "out_tok_s")
-        b8b = metric(entry, "decode_b8", "baseline", "out_tok_s")
-        b8c = metric(entry, "decode_b8", "candidate", "out_tok_s")
+        b1b = metric(entry, "decode_b1", "baseline", "decode_tok_s") or metric(entry, "decode_b1", "baseline", "out_tok_s")
+        b1c = metric(entry, "decode_b1", "candidate", "decode_tok_s") or metric(entry, "decode_b1", "candidate", "out_tok_s")
+        b8b = metric(entry, "decode_b8", "baseline", "decode_tok_s") or metric(entry, "decode_b8", "baseline", "out_tok_s")
+        b8c = metric(entry, "decode_b8", "candidate", "decode_tok_s") or metric(entry, "decode_b8", "candidate", "out_tok_s")
         pfb = metric(entry, "prefill_512", "baseline", "ttft_p50_ms")
         pfc = metric(entry, "prefill_512", "candidate", "ttft_p50_ms")
         acc = entry.get("accuracy") or {}

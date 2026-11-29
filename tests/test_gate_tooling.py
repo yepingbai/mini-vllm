@@ -23,21 +23,18 @@ def test_median_and_cv_ignore_missing_values():
 
 
 def test_collect_pools_repetitions_from_every_process():
-    runs = [
-        {"cases": {"decode_b1": {"reps": [
-            {"out_tok_s": 5.0, "ttft_p50_ms": 200.0},
-            {"out_tok_s": 5.2, "ttft_p50_ms": 210.0},
-        ]}}},
-        {"cases": {"decode_b1": {"reps": [
-            {"out_tok_s": 5.4, "ttft_p50_ms": 220.0},
-            {"out_tok_s": None, "ttft_p50_ms": None},
-        ]}}},
+    reps = [
+        {"out_tok_s": 5.0, "ttft_p50_ms": 200.0},
+        {"out_tok_s": 5.2, "ttft_p50_ms": 210.0},
+        {"out_tok_s": 5.4, "ttft_p50_ms": 220.0},
+        {"out_tok_s": None, "ttft_p50_ms": None},
     ]
-    got = run_gate.collect(runs, "decode_b1")
+    got = run_gate.collect(reps)
     assert got["out_tok_s"] == pytest.approx(5.2)
-    assert got["out_tok_s_values"] == [5.0, 5.2, 5.4]
+    assert got["primary_tok_s"] == pytest.approx(5.2)  # falls back to out_tok_s
+    assert got["primary_tok_s_values"] == [5.0, 5.2, 5.4]
     assert got["ttft_p50_ms"] == pytest.approx(210.0)
-    assert got["out_tok_s_cv"] is not None
+    assert got["primary_tok_s_cv"] is not None
 
 
 def test_ratio_rejects_zero_and_missing():

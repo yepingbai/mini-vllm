@@ -96,7 +96,7 @@ python scripts/run_gate.py \
   --baseline-ref prerelease \
   --candidate-repo . \
   --model /data/home/lucasbai/models/Qwen3-0.6B \
-  --reps 1 --rounds 2 \
+  --reps 1 --rounds 3 \
   --out /tmp/gate
 ```
 

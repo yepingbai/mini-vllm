@@ -42,6 +42,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--threads", type=int, default=8)
     parser.add_argument("--reps", type=int, default=2)
     parser.add_argument("--model-sha", default="")
+    parser.add_argument("--serve", action="store_true",
+                        help="keep the engine warm and read case commands from stdin")
+    parser.add_argument("--no-prefix-cache", action="store_true",
+                        help="disable prefix caching so repeated cases are independent")
     return parser.parse_args()
 
 
@@ -175,10 +179,17 @@ def run_case(engine, prompt_ids: list[list[int]], max_tokens: int) -> dict:
             itls.extend(gaps)
             tpots.append((times[-1] - times[0]) * 1e3 / (len(times) - 1))
     n_out = sum(len(seq.completion_token_ids) for seq in seqs)
+    # Decode-only window: between the first token of the batch and the last
+    # token of the batch. This removes prefill/TTFT from the decode metric, so
+    # a prefill win cannot masquerade as a decode win (prefill has its own case).
+    all_times = [t for times in token_times.values() for t in times]
+    decode_tokens = n_out - len(seqs)
+    decode_wall = (max(all_times) - min(all_times)) if len(all_times) > 1 else 0.0
     return {
         "wall_s": wall,
         "out_tokens": n_out,
         "out_tok_s": n_out / wall if wall > 0 else 0.0,
+        "decode_tok_s": decode_tokens / decode_wall if decode_tokens > 0 and decode_wall > 0 else None,
         "ttft_p50_ms": median(ttfts),
         "ttft_p99_ms": max(ttfts) if ttfts else None,
         "itl_p50_ms": median(itls),
@@ -192,13 +203,95 @@ def run_case(engine, prompt_ids: list[list[int]], max_tokens: int) -> dict:
 
 def summarize_reps(reps: list[dict]) -> dict:
     keys = [
-        "out_tok_s", "ttft_p50_ms", "ttft_p99_ms", "itl_p50_ms", "itl_p99_ms",
-        "tpot_p50_ms", "e2e_p50_ms", "wall_s", "cpu_util", "peak_rss_mb",
+        "out_tok_s", "decode_tok_s", "ttft_p50_ms", "ttft_p99_ms", "itl_p50_ms",
+        "itl_p99_ms", "tpot_p50_ms", "e2e_p50_ms", "wall_s", "cpu_util",
+        "peak_rss_mb",
     ]
     summary = {key: median([rep.get(key) for rep in reps]) for key in keys}
     summary["cv_out_tok_s"] = cv([rep.get("out_tok_s") for rep in reps])
+    summary["cv_decode_tok_s"] = cv([rep.get("decode_tok_s") for rep in reps])
     summary["cv_ttft"] = cv([rep.get("ttft_p50_ms") for rep in reps])
     return summary
+
+
+def build_engine():
+    """Load the model once; reused by every repetition and by serve mode."""
+    return LLMEngine(
+        MODEL,
+        device="cpu",
+        dtype="float32",
+        max_model_len=2048,
+        max_num_seqs=16,
+        max_num_batched_tokens=2048,
+        kvcache_block_size=32,
+        num_kvcache_blocks=256,
+        enforce_eager=True,
+        enable_prefix_caching=not ARGS.no_prefix_cache,
+    )
+
+
+def case_specs() -> dict:
+    return {
+        "decode_b1": {
+            "prompt_token_ids": [GOLDEN["perf_cases"]["decode_b1"]["prompt_token_ids"]],
+            "max_tokens": 16,
+        },
+        "decode_b8": {
+            "prompt_token_ids": GOLDEN["perf_cases"]["decode_b8"]["prompt_token_ids"],
+            "max_tokens": 16,
+        },
+        "prefill_512": {
+            "prompt_token_ids": [GOLDEN["perf_cases"]["prefill_512"]["prompt_token_ids"]],
+            "max_tokens": 1,
+        },
+    }
+
+
+def warm(engine, cases) -> None:
+    """Prime allocator, kernels and paged-KV blocks for every measured shape."""
+    for name in ("decode_b1", "decode_b8", "prefill_512"):
+        spec = cases[name]
+        engine.generate(
+            [list(tokens) for tokens in spec["prompt_token_ids"]],
+            SamplingParams(temperature=0.0, max_tokens=8, ignore_eos=True),
+            use_tqdm=False,
+        )
+
+
+def env_payload(start_iso: str) -> dict:
+    return {
+        "python": sys.version.split()[0],
+        "torch": torch.__version__,
+        "transformers": __import__("transformers").__version__,
+        "cpus_logical": os.cpu_count(),
+        "affinity": len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None,
+        "loadavg_start": loadavg(),
+        "loadavg_end": loadavg(),
+    }
+
+
+def serve(engine, cases) -> None:
+    """Warm-engine protocol: one JSON result line per stdin command.
+
+    stdout is reserved for the protocol; all diagnostics go to stderr.
+    """
+    warm(engine, cases)
+    print(json.dumps({"ready": True}), flush=True)
+    try:
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            command = json.loads(line)
+            if command.get("stop"):
+                break
+            name = command["case"]
+            reps = int(command.get("reps", 1))
+            spec = cases[name]
+            samples = [run_case(engine, spec["prompt_token_ids"], spec["max_tokens"]) for _ in range(reps)]
+            print(json.dumps({"case": name, "reps": samples}), flush=True)
+    finally:
+        engine.exit()
 
 
 def main() -> None:
@@ -218,46 +311,20 @@ def main() -> None:
             "re-baseline requires TL approval"
         )
 
-    cases = {
-        "decode_b1": {
-            "prompt_token_ids": [GOLDEN["perf_cases"]["decode_b1"]["prompt_token_ids"]],
-            "max_tokens": 16,
-        },
-        "decode_b8": {
-            "prompt_token_ids": GOLDEN["perf_cases"]["decode_b8"]["prompt_token_ids"],
-            "max_tokens": 16,
-        },
-        "prefill_512": {
-            "prompt_token_ids": [GOLDEN["perf_cases"]["prefill_512"]["prompt_token_ids"]],
-            "max_tokens": 1,
-        },
-    }
-
+    cases = case_specs()
     started = time.perf_counter()
     start_iso = time.strftime("%Y-%m-%dT%H:%M:%S%z")
-    engine = LLMEngine(
-        MODEL,
-        device="cpu",
-        dtype="float32",
-        max_model_len=2048,
-        max_num_seqs=16,
-        max_num_batched_tokens=2048,
-        kvcache_block_size=32,
-        num_kvcache_blocks=256,
-        enforce_eager=True,
-    )
+    engine = build_engine()
+    if ARGS.serve:
+        print(f"[{ARGS.tag}] serve mode ready", file=sys.stderr, flush=True)
+        serve(engine, cases)
+        return
+
     results: dict[str, dict] = {}
     try:
-        # Warmup: trigger lazy init and allocator growth outside the measurement.
-        engine.generate(
-            [cases["decode_b1"]["prompt_token_ids"][0]],
-            SamplingParams(temperature=0.0, max_tokens=8, ignore_eos=True),
-            use_tqdm=False,
-        )
+        warm(engine, cases)
         for name, spec in cases.items():
-            reps = []
-            for rep in range(ARGS.reps):
-                reps.append(run_case(engine, spec["prompt_token_ids"], spec["max_tokens"]))
+            reps = [run_case(engine, spec["prompt_token_ids"], spec["max_tokens"]) for _ in range(ARGS.reps)]
             results[name] = {"median": summarize_reps(reps), "reps": reps}
             print(f"[{ARGS.tag}] {name}: {results[name]['median']}")
     finally:
@@ -288,17 +355,10 @@ def main() -> None:
             "block_size": 32,
             "num_kvcache_blocks": 256,
             "reps": ARGS.reps,
+            "prefix_cache": not ARGS.no_prefix_cache,
             "cases": list(cases),
         },
-        "env": {
-            "python": sys.version.split()[0],
-            "torch": torch.__version__,
-            "transformers": __import__("transformers").__version__,
-            "cpus_logical": os.cpu_count(),
-            "affinity": len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else None,
-            "loadavg_start": loadavg(),
-            "loadavg_end": loadavg(),
-        },
+        "env": env_payload(start_iso),
         "cases": results,
     }
     out = Path(ARGS.out)
