@@ -113,14 +113,28 @@ def _sdpa(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, mask=None, is_causa
 
 
 def _gather_cached(k_cache: torch.Tensor, v_cache: torch.Tensor, block_ids: list[int], length: int):
-    """Materialize ``length`` KV tokens out of the paged cache."""
+    """Materialize ``length`` KV tokens out of the paged cache.
+
+    The block table is flattened into one slot index per token so the gather is a
+    single ``index_select`` over the ``[-1, H, D]`` view of the cache.  This is
+    bitwise identical to indexing the cache by block, but takes the contiguous
+    memcpy fast path instead of a 4D advanced-index copy followed by a slice.
+    """
     block_size = k_cache.size(1)
     num_blocks = (length + block_size - 1) // block_size
     ids = [b for b in block_ids[:num_blocks] if b >= 0]
     if not ids:  # pragma: no cover - defensive
         raise RuntimeError("empty block table while gathering the KV cache")
-    k = k_cache[ids].reshape(-1, k_cache.size(-2), k_cache.size(-1))[:length]
-    v = v_cache[ids].reshape(-1, v_cache.size(-2), v_cache.size(-1))[:length]
+    block_ids_t = torch.tensor(ids, dtype=torch.long, device=k_cache.device)
+    slots = block_ids_t.unsqueeze(1) * block_size + torch.arange(
+        block_size, dtype=torch.long, device=k_cache.device
+    )
+    slots = slots.reshape(-1)[:length]
+    num_heads, head_dim = k_cache.size(-2), k_cache.size(-1)
+    flat_k = k_cache.reshape(-1, num_heads, head_dim)
+    flat_v = v_cache.reshape(-1, num_heads, head_dim)
+    k = flat_k.index_select(0, slots)
+    v = flat_v.index_select(0, slots)
     return k, v
 
 
@@ -184,9 +198,18 @@ def _naive_decode(q, k_cache, v_cache, context):
     block_size = k_cache.size(1)
     num_blocks = (max_len + block_size - 1) // block_size
     ids = block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)
-    # [B, num_blocks, block_size, H, D] -> [B, L, H, D]
-    k = k_cache[ids].reshape(batch, -1, k_cache.size(-2), k_cache.size(-1))[:, :max_len]
-    v = v_cache[ids].reshape(batch, -1, v_cache.size(-2), v_cache.size(-1))[:, :max_len]
+    # [B, num_blocks, block_size] block ids -> [B, L] flat cache slots, then one
+    # index_select per tensor over the [-1, H, D] view (bitwise identical to
+    # k_cache[ids] but a contiguous memcpy instead of a 4D advanced-index copy).
+    num_heads, head_dim = k_cache.size(-2), k_cache.size(-1)
+    slots = ids.unsqueeze(2) * block_size + torch.arange(
+        block_size, dtype=torch.long, device=q.device
+    ).view(1, 1, -1)
+    slots = slots.reshape(batch, -1)[:, :max_len].contiguous()
+    flat_k = k_cache.reshape(-1, num_heads, head_dim)
+    flat_v = v_cache.reshape(-1, num_heads, head_dim)
+    k = flat_k.index_select(0, slots.reshape(-1)).view(batch, max_len, num_heads, head_dim)
+    v = flat_v.index_select(0, slots.reshape(-1)).view(batch, max_len, num_heads, head_dim)
     q_b = q.unsqueeze(2)  # [B, H_q, 1, D]
     k_b = k.transpose(1, 2)  # [B, H_kv, L, D]
     v_b = v.transpose(1, 2)
