@@ -60,7 +60,16 @@ class ModelRunner:
             if not self.enforce_eager:
                 self.capture_cudagraph()
         finally:
-            torch.set_default_device("cpu")
+            # ``torch.set_default_device(device)`` *installs* a ``torch.utils._device``
+            # DeviceContext TorchFunctionMode, so every later Python call into the torch
+            # API pays an extra dispatch; only ``set_default_device(None)`` pops it again.
+            # Restoring with a literal "cpu" left that mode on the process for the whole
+            # run (measurable on every decode step), so uninstall it when the real default
+            # device was the CPU and only re-install the mode for a non-CPU device.
+            if str(default_device).startswith("cpu"):
+                torch.set_default_device(None)
+            else:
+                torch.set_default_device(default_device)
             torch.set_default_dtype(default_dtype)
 
         self._default_device = default_device
