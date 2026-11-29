@@ -7,7 +7,7 @@
 
 - 最近 accepted：`044012`，perf_index **1.115**
 - 累计 accepted 倍数（几何链乘）：**1.955×**
-- accepted / 总轮次：**6 / 14**
+- accepted / 总轮次：**6 / 15**
 - 最新 B1：**15.16 tok/s**；B8：**70.82 tok/s**；prefill512 TTFT：**1342 ms**
 
 ## perf_index 曲线
@@ -36,6 +36,7 @@
 | 12 | `042006` | 2026-11-30T04:33:04 | accepted | 1.046 | 10.73 → 12.21 | 62.85 → 61.62 | 1363 → 1328 | 12/12 | perf_index=1.0462 (B1 10.70->12.18 tok/s 1.138, B8 0.980 path-untouched, prefill 0.974), rounds 1.048/1.067/1.045/1.031 all>1.0, CV<=3.4%, accuracy 12/12, pytest 220; M=1 pad predates the column panels and only doubled FLOPs once panels supplied the parallelism |
 | 13 | `044012` | 2026-11-30T04:49:19 | accepted | 1.115 | 12.51 → 15.16 | 62.45 → 70.82 | 1355 → 1342 | 12/12 | perf_index=1.1153 (B8 62.45->70.82 +13.4%, B1 12.51->15.16 +21.2%, prefill 1.007), all 4 rounds 1.114-1.134, CV<=2.9%, accuracy 12/12 exact, pytest 220 passed; root cause: finally block re-installed a DeviceContext TorchFunctionMode so every torch op paid a python dispatch |
 | 14 | `045003` | 2026-11-30T05:03:00 | rejected | 0.919 | 14.28 → 14.31 | 69.44 → 53.96 | 1353 → 1359 | 12/12 | perf_index=0.919<1.03: decode_b8 0.777 regressed consistently in all 4 rounds (0.771/0.784/0.763/0.796) and B1 flat (1.012/1.003/0.979/0.988), so the alloc-churn hypothesis is dead: glibc's adaptive mmap threshold already recycles the per-layer gather block, and index_select(out=) is slower than advanced indexing on the B8 gather shape. Accuracy 12/12 exact (token_agreement 1.0) and pytest 220 passed, so the change is value-safe but a real slowdown - not merged, branch kept. |
+| 15 | `051009` | 2026-11-30T05:19:55 | rejected | 1.013 | 15.17 → 15.74 | 69.81 → 70.24 | 1344 → 1349 | 12/12 | perf_index=1.013<1.03: decode_b1 15.172->15.738 tok/s (+3.7%, CV 1.4%/1.9% - the panel-count effect is real and direction-consistent in all 4 rounds) but B8 is flat (1.006, path untouched) and prefill 0.996, so the cube-root perf_index is 1.013; accuracy 12/12 exact and pytest 220 passed, so the change is value-safe and worth stacking in a later round that also moves B8 |
 
 ## 读图规则
 
