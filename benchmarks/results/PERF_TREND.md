@@ -1,0 +1,34 @@
+# mini-vllm CPU 性能变化曲线
+
+> 自动生成，数据源 `benchmarks/ledger/*.json`（append-only，含失败轮次）。
+> 每轮都是同机、同模型、同线程的 ABBA 成对比较；`perf_index = 1.0` 表示与当轮 baseline 持平。
+
+## 摘要
+
+- 最近 accepted：`20261130-004831`，perf_index **1.097**
+- 累计 accepted 倍数（几何链乘）：**1.097×**
+- accepted / 总轮次：**1 / 1**
+- 最新 B1：**5.50 tok/s**；B8：**38.21 tok/s**；prefill512 TTFT：**1388 ms**
+
+## perf_index 曲线
+
+![perf trend](figs/perf_trend.svg)
+
+## 绝对吞吐曲线
+
+![absolute throughput](figs/perf_abs.svg)
+
+## 轮次明细
+
+| # | run_id | 时间 | 决策 | perf_index | B1 tok/s (base→cand) | B8 tok/s (base→cand) | prefill ms (base→cand) | 精度 | 原因 |
+| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |
+| 1 | `20261130-004831` | 2026-11-30T00:55:53 | accepted | 1.097 | 5.45 → 5.50 | 29.69 → 38.21 | 1409 → 1388 | 12/12 | perf_index=1.097 |
+
+## 读图规则
+
+- 每个点都是**当轮** baseline 的比值，不是跨历史绝对值的比较；
+- 绿色为 accepted，红色为 rejected/inconclusive；失败轮次也保留，禁止只画成功点；
+- perf_index 的几何平均包含 B1、B8、prefill 三项，单项刷分会被其他项抵消；
+- 曲线的纵向跳变若伴随 CV>8%，该点标为 inconclusive，不能作为发版依据；
+- 累计倍数只乘 accepted 的 perf_index，用于看长期方向，不替代逐轮门禁。
+
