@@ -56,7 +56,8 @@ def _get_store_kvcache_kernel():
     return _TRITON_KERNEL
 
 
-def _store_kvcache_torch(key, value, k_cache, v_cache, slot_mapping):
+def _store_kvcache_torch_masked(key, value, k_cache, v_cache, slot_mapping):
+    """Original scatter path; kept as the fallback for exotic layouts/``-1`` slots."""
     # [N, H, D] and [num_blocks, block_size, H, D] -> flat slot view
     flat_k = k_cache.view(-1, k_cache.size(-2), k_cache.size(-1))
     flat_v = v_cache.view(-1, v_cache.size(-2), v_cache.size(-1))
@@ -66,6 +67,66 @@ def _store_kvcache_torch(key, value, k_cache, v_cache, slot_mapping):
     slots = slot_mapping[mask].to(torch.long)
     flat_k.index_copy_(0, slots, key[mask].to(flat_k.dtype))
     flat_v.index_copy_(0, slots, value[mask].to(flat_v.dtype))
+
+
+def _store_kvcache_torch_fused(key, value, k_cache, v_cache, slot_mapping) -> bool:
+    """Write K and V for one layer with a single ``index_copy_``.
+
+    ``ModelRunner`` allocates ``kv_cache`` as ``(2, num_layers, blocks,
+    block_size, H, D)`` and hands each layer ``kv_cache[0, layer]`` /
+    ``kv_cache[1, layer]``.  For a given layer the V block therefore starts
+    exactly ``num_layers * k_cache.numel()`` elements after the K block, so a
+    rank-3 ``as_strided`` alias whose dim-0 stride is that offset covers both
+    tensors.  One ``index_copy_`` along dim 1 then writes K and V together,
+    halving the per-layer dispatch count of the store.
+
+    Returns ``False`` when the layout assumptions do not hold, so the caller
+    can fall back to the masked path.
+    """
+    if not (k_cache.is_contiguous() and v_cache.is_contiguous()):
+        return False
+    if not (k_cache.dtype == v_cache.dtype == key.dtype == value.dtype):
+        return False
+    if not (k_cache.device == v_cache.device == key.device == value.device):
+        return False
+    numel = k_cache.numel()
+    if numel == 0:
+        return False
+    elem = k_cache.element_size()
+    v_off = (v_cache.data_ptr() - k_cache.data_ptr()) // elem
+    if v_off <= 0 or v_off % numel != 0:
+        return False
+    storage = k_cache.untyped_storage()
+    if k_cache.storage_offset() + v_off + numel > storage.size() // elem:
+        return False
+    num_heads, head_dim = k_cache.size(-2), k_cache.size(-1)
+    width = num_heads * head_dim
+    rows = numel // width
+    dest = torch.as_strided(
+        k_cache,
+        (2, rows, width),
+        (v_off, width, 1),
+        storage_offset=k_cache.storage_offset(),
+    )
+    n = key.numel() // width
+    src = torch.stack((key.reshape(n, width), value.reshape(n, width)))
+    dest.index_copy_(1, slot_mapping.to(torch.long), src)
+    return True
+
+
+def _store_kvcache_torch(key, value, k_cache, v_cache, slot_mapping):
+    # The engine never emits -1 slots (prepare_prefill/prepare_decode only
+    # build slots from real blocks), so one cheap check keeps the fast path
+    # single-dispatch while preserving the old semantics if it ever changes.
+    if slot_mapping.numel() and bool((slot_mapping < 0).any()):
+        _store_kvcache_torch_masked(key, value, k_cache, v_cache, slot_mapping)
+        return
+    try:
+        if _store_kvcache_torch_fused(key, value, k_cache, v_cache, slot_mapping):
+            return
+    except (RuntimeError, IndexError, NotImplementedError):
+        pass
+    _store_kvcache_torch_masked(key, value, k_cache, v_cache, slot_mapping)
 
 
 def store_kvcache(key, value, k_cache, v_cache, slot_mapping) -> None:
