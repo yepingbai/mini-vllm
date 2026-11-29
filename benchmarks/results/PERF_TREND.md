@@ -5,10 +5,10 @@
 
 ## 摘要
 
-- 最近 accepted：`011820`，perf_index **1.131**
-- 累计 accepted 倍数（几何链乘）：**1.240×**
-- accepted / 总轮次：**2 / 7**
-- 最新 B1：**8.21 tok/s**；B8：**43.91 tok/s**；prefill512 TTFT：**1390 ms**
+- 最近 accepted：`031005`，perf_index **1.278**
+- 累计 accepted 倍数（几何链乘）：**1.585×**
+- accepted / 总轮次：**3 / 8**
+- 最新 B1：**10.01 tok/s**；B8：**57.26 tok/s**；prefill512 TTFT：**1364 ms**
 
 ## perf_index 曲线
 
@@ -29,6 +29,7 @@
 | 5 | `021011` | 2026-11-30T02:23:30 | rejected | 0.931 | 8.22 → 7.46 | 40.12 → 35.79 | 1386 → 1390 | 12/12 | perf_index=0.931<1.03; decode_b1 0.908 regressed (8.22->7.46 tok/s, CV 0.032/0.059), decode_b8 0.892 regressed (40.12->35.79 tok/s), round perf_index 0.843/0.896/1.000/0.965 not consistent; accuracy 12/12 exact and pytest 219 passed, so the change is value-safe but slower in the real workload |
 | 6 | `023005` | 2026-11-30T02:49:15 | inconclusive | 1.035 | 7.75 → 7.89 | 37.49 → 41.53 | 1361 → 1382 | 12/12 | perf_index=1.035 (retest; first run 1.055) >=1.03 and accuracy 12/12 exact, but decode_b8 candidate CV=0.123>0.08 and round perf_index 1.111/1.111/0.968/0.992 - not all rounds >1.0 - so G3/G4 do not pass; not merged |
 | 7 | `025005` | 2026-11-30T03:03:03 | inconclusive | 0.944 | 8.14 → 8.75 | 47.55 → 37.98 | 1359 → 1388 | 12/12 | Two 4-round gates disagree wildly: run1 perf_index=1.051 (B1 +8.2%, B8 +5.9%, acc 12/12) but failed CV decode_b1.baseline=0.109>0.08 and round4=0.973; retest perf_index=0.944 (B8 0.799, rounds 0.987/0.974/0.907/0.902). Candidate B8 is stable at 38.06/37.98 tok/s in BOTH runs while baseline B8 swung 35.94->47.55 tok/s on byte-identical B8 code (guard x.size(0)==1 never fires), so the B8 delta is environmental, not causal; G3/G4 not provable -> not merged. |
+| 8 | `031005` | 2026-11-30T03:24:35 | accepted | 1.278 | 7.10 → 10.01 | 39.57 → 57.26 | 1394 → 1364 | 12/12 | perf_index=1.278 (B1 7.10->10.01 tok/s 1.41x, B8 39.57->57.26 1.45x, prefill 1.02), all 4 rounds >1.2, CV<=7.4%, accuracy 12/12, pytest 219 |
 
 ## 读图规则
 
