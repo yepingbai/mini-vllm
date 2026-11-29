@@ -7,7 +7,7 @@
 
 - 最近 accepted：`044012`，perf_index **1.115**
 - 累计 accepted 倍数（几何链乘）：**1.955×**
-- accepted / 总轮次：**6 / 20**
+- accepted / 总轮次：**6 / 21**
 - 最新 B1：**15.16 tok/s**；B8：**70.82 tok/s**；prefill512 TTFT：**1342 ms**
 
 ## perf_index 曲线
@@ -42,6 +42,7 @@
 | 18 | `054005` | 2026-11-30T05:55:02 | rejected | 0.900 | 14.98 → 15.06 | 67.49 → 48.77 | 1346 → 1343 | 12/12 | perf_index=0.900<1.03: decode_b8 0.723 (67.49->48.77 tok/s, ratio 0.701/0.676/0.740/0.755 in all 4 rounds - a real, consistent 28% regression), decode_b1 flat 1.005, prefill flat 1.001; accuracy 12/12 exact and pytest 220 passed, so the change is value-safe but the A-operand panel orientation is a genuine slowdown in the real decode workload, not noise |
 | 19 | `060012` | 2026-11-30T06:08:29 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: gemm p16 ~+4% B8 (perf_index ~1.013) and runtime store-slot hoist is a re-run of 034009 (1.007); all other directions measured <2% or abstained - no change can clear 1.03 without burning a gate on a sub-threshold edit |
 | 20 | `061009` | 2026-11-30T06:20:47 | rejected | — | — → — | — → — | — → — | None/None | no merge: only non-abstaining proposal (gemm packed-panel weight cache, rows>=4) is bit-exact and measured +7.6% on B8 but leaves B1/prefill at 0%, so expected perf_index~1.025 (<=1.031 even with the known B1 +2% candidate bias) while costing +2.38GB resident weights (halves CPU KV budget); sub-threshold edit not worth a gate, per 060012/052008 precedent |
+| 21 | `063006` | 2026-11-30T06:41:17 | rejected | 0.997 | 15.25 → 15.20 | 70.48 → 70.35 | 1353 → 1360 | 12/12 | perf_index=0.997<1.03 (decode_b8 0.998, decode_b1 0.997, prefill 1.000; CV<=2.7% all cases, accuracy 12/12 exact): the fused single-dispatch K/V store halves store calls (56->28, microbench 112.9us->42.5us/layer, 2.65x) but the store is only ~2ms/step of a ~101ms B8 step, so the earlier 10.7% no-op profile bound was an over-estimate - a measured null result, not noise |
 
 ## 读图规则
 
