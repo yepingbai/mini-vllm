@@ -177,6 +177,8 @@ python scripts/cycle_guard.py release --run-id <run_id>
 
 ## 9. 调度器 prompt（可直接复用）
 
+> 线上调度任务使用的完整版本见 `docs/SCHEDULED_CYCLE_PROMPT.md`。
+
 > 你是 mini-vllm CPU 优化的 PM。工作目录 `/home/lucasbai/code/mini-vllm`。
 > 先读 `docs/CYCLE_RUNBOOK.md` 并严格执行。
 > 1) `python scripts/cycle_guard.py start --agent agent1`；acquired=false 就结束。
