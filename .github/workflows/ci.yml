@@ -1,0 +1,135 @@
+name: CI
+
+# 触发时机（对应"提 MR 时跑一次，真正合并进 main 时再跑一次"）：
+#   pull_request -> 开 PR / 往 PR 推新 commit / 重新打开，各触发一次
+#   push         -> PR 被合并（merge commit 或 squash）后落到 main，触发一次
+# 刻意不监听 pull_request: closed —— 合并只会由 push 触发，一条变更不会跑两遍。
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # PR 上连续推送时取消上一次，省 runner；main 上的合并结果不互相取消。
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHONUNBUFFERED: "1"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  # ------------------------------------------------------------------ 单测
+  test:
+    name: test (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # pyproject 声明 requires-python >=3.10，所以覆盖下界、本机版本、上界
+        python: ["3.10", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # 先装 CPU 版 torch：默认索引里的 linux wheel 会拖上 ~2.5 GB nvidia 依赖，
+      # 而本项目 CI 全程 CPU，装 CUDA 版纯属浪费。
+      - name: Install CPU-only torch
+        run: pip install --index-url https://download.pytorch.org/whl/cpu torch
+
+      - name: Install project + dev extras
+        run: pip install -e ".[dev]"
+
+      - name: Show versions
+        run: |
+          python -c "import sys, torch, transformers, fastapi; \
+            print(sys.version); print('torch', torch.__version__); \
+            print('transformers', transformers.__version__); print('fastapi', fastapi.__version__)"
+
+      - name: Byte-compile everything
+        run: python -m compileall -q mini_vllm benchmarks tests
+
+      - name: pytest
+        run: pytest -v --durations=10
+
+  # ------------------------------------------------------- CLI + 压测链路冒烟
+  # 单测用的是极小模型，不加载真权重；这个 job 端到端跑一遍真实入口：
+  # console script 能推理、压测 harness 能跑完、报告能生成，且数字自洽。
+  harness:
+    name: harness smoke (tiny model)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install CPU-only torch
+        run: pip install --index-url https://download.pytorch.org/whl/cpu torch
+
+      - name: Install project + dev extras
+        run: pip install -e ".[dev]"
+
+      - name: Build a tiny Qwen3 checkpoint
+        run: python tests/tiny_model.py /tmp/tiny
+
+      # 走一遍 pip 装出来的 console script，确认入口点、greedy 采样、KV 分配都没坏
+      - name: CLI smoke (mini-vllm generate)
+        run: |
+          mini-vllm generate \
+            --model /tmp/tiny --device cpu --dtype float32 --enforce-eager \
+            --max-model-len 256 --kvcache-block-size 16 --num-kvcache-blocks 32 \
+            --max-tokens 8 --temperature 0 --prompt "w3 w4 w5 w6" | tee /tmp/cli.out
+          grep -q "finish_reason=" /tmp/cli.out
+
+      - name: Run smoke tier (S0-S3) against the tiny model
+        run: |
+          python benchmarks/bench_cpu.py --scenario smoke --model /tmp/tiny \
+            --max-model-len 4096 --reps 1 --out /tmp/bench --fresh
+
+      - name: Render the report from those results
+        run: python benchmarks/make_report.py --results /tmp/bench
+
+      - name: Assert the artifacts are usable
+        run: |
+          for f in summary.csv RESULTS.md hw.json env.json \
+                   figs/s1_threads.svg figs/s2_batch.svg figs/s3_prompt.svg; do
+            test -s "/tmp/bench/$f" || { echo "missing: $f"; exit 1; }
+          done
+          python - <<'PY'
+          import csv
+          rows = list(csv.DictReader(open("/tmp/bench/summary.csv")))
+          assert rows, "no benchmark rows"
+          bad = [r for r in rows if not r["status"].startswith("ok")]
+          assert not bad, f"non-ok rows: {bad}"
+          for r in rows:
+              assert float(r["out_tok_s"]) > 0, r
+          print(f"{len(rows)} rows, scenarios={sorted({r['scenario'] for r in rows})}")
+          report = open("/tmp/bench/RESULTS.md").read()
+          for needle in ("结论摘要", "硬件探针", "瓶颈定位"):
+              assert needle in report, f"report misses {needle}"
+          print("report OK")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmark-smoke
+          path: /tmp/bench
+          if-no-files-found: warn

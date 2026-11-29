@@ -244,8 +244,9 @@ curl -s http://127.0.0.1:8000/v1/chat/completions \
 | 前缀缓存 | 有 | 有，另可在 `--no-prefix-caching` 关闭以便对比 |
 | 指标 | 无 | `/metrics` Prometheus 文本 + `engine.stats()` |
 | KV 不足 | `assert` 直接崩 | 抢占并重算；彻底放不下时抛可读的 `RuntimeError` |
-| 测试 | 无 | 213 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |
-| 压测 | 无 | `benchmarks/`：9 个 CPU 场景 + 自动出 SVG 图表与 RESULTS.md |
+| 测试 | 无 | 214 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |
+| 压测 | 无 | `benchmarks/`：10 个场景（S0–S9）+ 一键出 SVG 图表与 RESULTS.md |
+| CI | 无 | GitHub Actions：PR 与合并各跑一次，3 个 Python 版本 + CLI/压测链路冒烟 |
 
 改动是重写而非复制：nano-vllm 是 MIT 许可，这里保留了它的核心数据结构
 （`Sequence` / `BlockManager` 语义、调度顺序）以便对照阅读。
@@ -275,7 +276,28 @@ pytest -q
   （`S6on`→`S6`）、空数据降级、刻度与 SVG 结构、roofline/MFU/线程效率/前缀缓存
   收益的计算、SLO 判定、章节编号连续、`main()` 端到端。
 
-共 213 个；`pytest -q` 在 CPU 上约 3 秒跑完（不加载真权重）。
+共 214 个；`pytest -q` 在 CPU 上约 3 秒跑完（不加载真权重）。
+
+## 持续集成
+
+`.github/workflows/ci.yml`，两个 job，全程 CPU（不装 CUDA 版 torch，省 2.5 GB 下载）：
+
+| job | 做什么 |
+| --- | --- |
+| `test (py3.10 / 3.11 / 3.12)` | `pip install -e ".[dev]"` → `compileall` → `pytest -v --durations=10` |
+| `harness smoke` | 造一个 tiny Qwen3 → 跑 `mini-vllm generate` → 跑 `bench_cpu --scenario smoke` → `make_report` → 断言产物齐全、每行 `status=ok`、报告章节在，最后把结果作为 artifact 上传 |
+
+触发时机：
+
+- **提 MR**：`pull_request` → 开 PR / 往 PR 推新 commit / 重新打开，各触发一次；
+- **真正合并**：`push` to `main` → 合并（merge commit 或 squash）后触发一次。
+
+只监听 `push` 和 `pull_request` 的默认类型，刻意**不**监听 `pull_request: closed`，
+所以一次合并只跑一条流水线，不会因为「PR 关闭 + 落主干」被触发两遍。
+PR 上连续推送会取消上一次（`concurrency.cancel-in-progress`），main 上的合并结果不互相取消。
+
+CI 里的压测用的是随机初始化的小模型，只验证「链路能跑通、产物自洽」，
+**数字没有意义**（几 MB 的模型当然是几千 tok/s）；真数字只在目标机器上用 Qwen3-0.6B 跑。
 
 ## CPU 性能压测
 
@@ -284,13 +306,14 @@ pytest -q
 [BENCHMARK.md](benchmarks/BENCHMARK.md)，结果报告由脚本从原始数据自动生成，不手填数字。
 
 ```bash
-python benchmarks/bench_cpu.py --scenario smoke --model <模型目录> --fresh   # 6 min，冒烟
-python benchmarks/bench_cpu.py --scenario core  --model <模型目录> --fresh   # 11-13 min，核心
-python benchmarks/bench_cpu.py --scenario full  --model <模型目录> --fresh   # 25-30 min，全量
+python benchmarks/bench_cpu.py --scenario smoke --model <模型目录> --fresh   # 2-6 min，冒烟
+python benchmarks/bench_cpu.py --scenario core  --model <模型目录> --fresh   # 7-13 min，核心
+python benchmarks/bench_cpu.py --scenario full  --model <模型目录> --fresh   # 20-30 min，全量
 python benchmarks/make_report.py                                            # 生成 RESULTS.md + SVG
 ```
 
-`--fresh` 会清掉上次的 `summary.csv` / `figs/` / `raw/`，保证一次 run 的数据是自洽的。
+`--fresh` 会清掉上次的 `summary.csv` / `env.json` / `hw.json` / `figs/` / `raw/`，
+保证一次 run 的数据是自洽的。
 `--threads N` 覆盖 torch 线程数，`--reps N` 覆盖重复次数（默认 2，取中位数）。
 也可以用 `MINI_VLLM_BENCH_MODEL` 指定模型，省掉 `--model`。
 
@@ -327,12 +350,12 @@ python benchmarks/make_report.py                                            # �
 | 结论 | 数字 |
 | --- | --- |
 | decode 吞吐上限 | **42.3 tok/s**（B=16） |
-| 单流吞吐 / roofline 上界 | 5.5 / 25.1 tok/s（**22%**） |
-| 批量吞吐 / 同工况上界 | 42.3 / 332.1 tok/s（**13%**） |
+| 单流吞吐 / roofline 上界 | 5.5 / 25.9 tok/s（**21%**） |
+| 批量吞吐 / 同工况上界 | 42.3 / 343.0 tok/s（**12%**） |
 | 单流 ITL p50 | 181 ms |
 | 前缀缓存收益 | TTFT 3,849 → 467 ms（**8.2×**），KV 峰值 0.53 → 0.18 |
 | 输入 2048 token 的 TTFT | 4.0 s |
-| 峰值 MFU | **6.1%** |
+| 峰值 MFU | **5.7%** |
 
 几个值得注意的现象：
 
@@ -345,15 +368,13 @@ python benchmarks/make_report.py                                            # �
   37.6 s、e2e p99 76 s —— 容量是这批场景的实际天花板，不是算力。
 - **框架开销很小**：HTTP 端到端 26.1 tok/s vs 引擎层 27.9 tok/s，L2/L1 ≈ 0.93，
   说明瓶颈确实在引擎的 kernel 层而不是 FastAPI。
-- 本机 **bf16 GEMM 只有 fp32 的 0.04%**（无原生 BF16 指令，torch 走模拟），所以这条
+- 本机 **bf16 GEMM 只有 fp32 的 0.07%**（无原生 BF16 指令，torch 走模拟），所以这条
   机器上 bf16 权重不会更快，S5 自动跳过。
 
 ## 已知限制
 
 - 只实现了 Llama 系结构（Qwen3 / Llama / Qwen2 / Mistral）；MoE、MLA 等需要另写模型文件。
 - 不支持 logprobs、beam search、presence/frequency penalty（repetition penalty 有）。
-- 张量并行走的是 nano-vllm 的共享内存广播方案，只在多卡时有意义；本仓库在 CPU
-  单进程下测试。
 - 增量反解每步会解码「4 个上下文 token + 新 token」，总量是线性的；若 tokenizer
   不是前缀稳定的，会退化成整段重解码（有日志可查，实际很少发生）。
 - CPU 后端是 fp32 的朴素实现，只用于验证正确性，不追求吞吐。

@@ -513,6 +513,27 @@ def test_reset_outputs_on_empty_dir_is_a_noop(tmp_path):
     assert B.reset_outputs(tmp_path) == []
 
 
+def test_main_with_fresh_still_writes_env_json(tiny_model, tmp_path, monkeypatch):
+    """--fresh wipes the previous run, not the env it just computed.
+
+    Regression: reset_outputs used to run after env.json was written, so a fresh
+    run left no env.json behind (and CI asserted on it).
+    """
+    out = tmp_path / "results"
+    monkeypatch.setitem(B.SCENARIOS, "SX", lambda ctx: [])
+    rc = B.main(["--scenario", "SX", "--model", tiny_model, "--out", str(out), "--fresh", "--quiet"])
+
+    assert rc == 0
+    assert (out / "env.json").exists()
+    env = json.loads((out / "env.json").read_text())
+    assert env["extra"]["kvcache"]["num_blocks"] == 128
+
+    # a second --fresh run must also leave exactly one env.json behind
+    assert B.main(["--scenario", "SX", "--model", tiny_model, "--out", str(out), "--fresh", "--quiet"]) == 0
+    assert (out / "env.json").exists()
+    assert not (out / "summary.csv").exists()  # SX wrote no rows
+
+
 def test_build_ctx_records_threads_and_kv_budget(tiny_model, tmp_path):
     class Args:
         model = tiny_model

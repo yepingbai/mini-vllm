@@ -532,9 +532,20 @@ def render_report(
         add(f"| 指标 | 实测 |\n| --- | --- |")
         add(f"| 内存拷贝带宽 | {hw.get('memcpy_gbs', '—')} GB/s |")
         add(f"| 内存读带宽 | {hw.get('read_gbs', '—')} GB/s |")
+        fp32_size = hw.get("matmul_size_fp32")
+        bf16_size = hw.get("matmul_size_bf16")
         add(f"| fp32 GEMM | {hw.get('matmul_gflops_fp32', '—')} GFLOPS |")
-        add(f"| bf16 GEMM | {hw.get('matmul_gflops_bf16', '—')} GFLOPS |")
+        add(f"| bf16 GEMM | {hw.get('matmul_gflops_bf16', '—')} GFLOPS"
+            + (f"（{bf16_size}² 矩阵，bf16 太慢放不下 2048²）" if bf16_size and bf16_size != fp32_size else "")
+            + " |")
         add("")
+        noise = hw.get("gemm_noise")
+        if noise and float(noise) > 1.15:
+            add(
+                f"> 采样噪声：fp32 GEMM 的 max/min 为 **{float(noise):.2f}×**，说明压测期间机器上还有别的负载。"
+                "roofline 分母取**最强样本**（即上界取最宽松值），所以下文的利用率百分比是**保守**的。"
+            )
+            add("")
         bf16 = float(hw.get("matmul_gflops_bf16") or 0.0)
         fp32 = float(hw.get("matmul_gflops_fp32") or 0.0)
         if fp32 and bf16 and bf16 < fp32 * 0.25:

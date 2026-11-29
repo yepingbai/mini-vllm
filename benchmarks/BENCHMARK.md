@@ -139,6 +139,13 @@ prompt 一律用**固定语料切片再 tokenize**，不用随机 token（随机
    避免"内存多所以快"的假象。
 6. **随机性**：`temperature=0` 全 greedy，`seed=0`，输出可复现；不做采样类压测。
 7. **失败判据**：出现 OOM / 抢占 / 报错，记为 `status=failed` 并保留现场，不吞掉。
+8. **硬件探针要抗噪**：S0 的每个指标取 15 次里的**最小值**（=最大带宽/算力），
+   并把 `max/min` 记进 `hw.json` 的 `gemm_noise`；噪声 > 1.15× 时报告会明确写出来，
+   说明 roofline 分母取的是最宽松上界、利用率百分比偏保守。
+   共享机器上抖动可达 1.5×，所以派生产物里的 `hw.json` 是**多次 S0 里最优的一次**。
+9. **慢 dtype 自动降规模**：bf16 在无原生指令的 CPU 上是 fp32 模拟，2048² 的 GEMM
+   要跑 ~60 秒。S0 先用 256² 探一次，按立方外推把矩阵缩到 3 秒内能跑完的尺寸，
+   实测值连同 `matmul_size_bf16` 一起落盘——否则一个探针能吃掉整个 core 档预算。
 
 ---
 
@@ -161,11 +168,11 @@ prompt 一律用**固定语料切片再 tokenize**，不用随机 token（随机
 | S10 | **分层耗时拆解** | B=1/8 下把每 step 拆成 调度 / 前向 / 采样 / 反解 | 同 S2 | 回答 Q4：Python 开销占比多少 | 中 |
 | S11 | 算子级 profile | `torch.profiler` 抓 20 个 decode step | B=1，fp32 | 找 top-5 热点算子（是否 SDPA / GEMM / KV gather） | 中 |
 
-**core 档（已定稿，实测 13 分钟）**——回答 Q1/Q2/Q4，L1 为主、L2 一档：
+**core 档（已定稿，空载实测 ≈7 分钟，共享机器上 7–13 分钟）**——回答 Q1/Q2/Q4，L1 为主、L2 一档：
 
 | 序 | 场景 | 点数 | 预算 | 实测 |
 | --- | --- | --- | --- | --- |
-| 1 | S0 硬件探针 | 4 个数 | 1 min | 9 s |
+| 1 | S0 硬件探针 | 4 个数 | 1 min | 20 s |
 | 2 | S1 线程 {8,16,32} × B{1,8} | 6 | 3 min | 3.6 min |
 | 3 | S2 批大小 {1,2,4,8,16} | 5 | 3 min | 2.4 min |
 | 4 | S3 输入长度 {128,512,2048} @B=1 | 3 | 3 min | 1.4 min |
@@ -174,8 +181,8 @@ prompt 一律用**固定语料切片再 tokenize**，不用随机 token（随机
 | 7 | S9 API 并发 {1,8} 非流式 | 2 | 2 min | 0.9 min |
 | — | S10 分层拆解（复用 S2 落盘的 `steps`，不额外跑） | 0 | 0 | 0 |
 
-smoke 档（先验证 harness 能跑，实测 6 分钟）：S0 + S1{16,32}×B{8} + S2{1,8} + S3{128}。
-full 档：加上 S4/S5/S7（S5 在本机会自动跳过 bf16），预计 25–30 分钟。
+smoke 档（先验证 harness 能跑，空载 ≈2 分钟、满载 ~6 分钟）：S0 + S1{16,32}×B{8} + S2{1,8} + S3{128}。
+full 档：加上 S4/S5/S7（S5 在本机会自动跳过 bf16），预计 20–30 分钟。
 
 > 预算按 16 线程、单流 decode 约 5 tok/s、`L_out=32` 估的，跑完已回填实测值
 > （`--num-kvcache-blocks 128`、`--reps 2`）。`L_out=32` 而不是更大，是因为
@@ -258,9 +265,9 @@ cpu_util,peak_rss_mb,kv_usage_peak,preemptions,status
 cd mini-vllm
 export MINI_VLLM_BENCH_MODEL=/path/to/Qwen3-0.6B   # 或者每次传 --model
 
-python benchmarks/bench_cpu.py --scenario smoke    # 6 分钟，先确认能跑
-python benchmarks/bench_cpu.py --scenario core     # 13 分钟，交付用
-python benchmarks/bench_cpu.py --scenario full     # 25–30 分钟，多 S4/S5/S7
+python benchmarks/bench_cpu.py --scenario smoke    # 2-6 分钟，先确认能跑
+python benchmarks/bench_cpu.py --scenario core     # 7-13 分钟，交付用
+python benchmarks/bench_cpu.py --scenario full     # 20-30 分钟，多 S4/S5/S7
 python benchmarks/make_report.py                   # 生成 RESULTS.md + figs/*.svg
 ```
 

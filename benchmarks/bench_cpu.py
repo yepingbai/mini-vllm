@@ -703,20 +703,67 @@ def _fmt(value) -> str:
 # S0 — hardware probe (roofline denominators)
 # --------------------------------------------------------------------------- #
 
+# A GEMM this wide takes ~20 ms on a normal core, but ~1 minute when torch has to
+# emulate the dtype in fp32 (no native BF16).  Budgeting by projected time keeps
+# the probe honest: it still reports GFLOPS for the dtype, just at a smaller size.
+_FP32_GEMM_SIZE = 2048
+_BF16_GEMM_SIZES = (2048, 1024, 512, 256)
+_BF16_GEMM_BUDGET_S = 3.0
+
+
+def gemm_seconds(gflops: float, size: int) -> float:
+    """Wall time implied by ``gflops`` measured on a ``size`` x ``size`` GEMM."""
+    return 2 * size**3 / max(gflops, 1e-9) / 1e9
+
+
+def pick_gemm_size(gflops_at_probe: float, probe_size: int, budget_s: float = _BF16_GEMM_BUDGET_S,
+                   candidates: tuple[int, ...] = _BF16_GEMM_SIZES) -> int:
+    """Largest candidate whose projected runtime fits ``budget_s``.
+
+    Scaling is cubic in the matrix side, so a 4x smaller matrix is 64x cheaper;
+    that is the difference between a 60 s probe and a 1 s one on emulated bf16.
+    """
+    t = gemm_seconds(gflops_at_probe, probe_size)
+    for size in candidates:
+        if t * (size / probe_size) ** 3 <= budget_s:
+            return size
+    return min(candidates)
+
+
+def _gflops(torch, dtype, size: int, best, n: int = 3, budget_s: float = 3.0) -> float:
+    a = torch.randn(size, size, dtype=dtype)
+    b = torch.randn(size, size, dtype=dtype)
+    try:
+        return 2 * size**3 / best(lambda: a @ b, n=n, budget_s=budget_s) / 1e9
+    finally:
+        del a, b
+
 
 def scenario_hw(ctx: Ctx, quiet: bool = False) -> list[dict]:
     """S0: hardware probe — memory bandwidth and GEMM TFLOPS for the roofline."""
     import torch
 
-    def best(fn, n: int = 3, warm: int = 1) -> float:
+    def samples(fn, n: int = 15, warm: int = 2, budget_s: float = 3.0) -> list:
+        """Timed repetitions, stopping early so a slow op cannot blow the budget."""
         for _ in range(warm):
             fn()
         times = []
+        deadline = time.perf_counter() + budget_s
         for _ in range(n):
             start = time.perf_counter()
             fn()
             times.append(time.perf_counter() - start)
-        return min(times)
+            if time.perf_counter() > deadline:
+                break
+        return times
+
+    def best(fn, n: int = 15, warm: int = 2, budget_s: float = 3.0) -> float:
+        return min(samples(fn, n=n, warm=warm, budget_s=budget_s))
+
+    def spread(fn, n: int = 15, warm: int = 2, budget_s: float = 3.0) -> float:
+        """max/min of the samples — how noisy the box is right now."""
+        times = samples(fn, n=n, warm=warm, budget_s=budget_s)
+        return max(times) / max(min(times), 1e-9)
 
     numel = 32 * 1024 * 1024  # 128 MB per buffer
     x = torch.randn(numel)
@@ -728,17 +775,35 @@ def scenario_hw(ctx: Ctx, quiet: bool = False) -> list[dict]:
         "read_gbs": round(numel * 4 / best(lambda: torch.dot(x, x)) / 1e9, 1),
     }
     del x, y
-    for name, dtype in (("fp32", torch.float32), ("bf16", torch.bfloat16)):
-        a = torch.randn(2048, 2048, dtype=dtype)
-        b = torch.randn(2048, 2048, dtype=dtype)
-        hw[f"matmul_gflops_{name}"] = round(2 * 2048**3 / best(lambda: a @ b) / 1e9, 1)
-        del a, b
+
+    a = torch.randn(_FP32_GEMM_SIZE, _FP32_GEMM_SIZE)
+    b = torch.randn(_FP32_GEMM_SIZE, _FP32_GEMM_SIZE)
+    hw["matmul_gflops_fp32"] = round(
+        2 * _FP32_GEMM_SIZE**3 / best(lambda: a @ b) / 1e9, 1
+    )
+    hw["gemm_noise"] = round(spread(lambda: a @ b), 2)
+    del a, b
+    hw["matmul_size_fp32"] = _FP32_GEMM_SIZE
+
+    # Probe bf16 cheaply, then only measure at the size we can afford.
+    probe = max(_gflops(torch, torch.bfloat16, 256, best, n=3, budget_s=1.0), 1e-9)
+    size = pick_gemm_size(probe, probe_size=256)
+    hw["matmul_gflops_bf16"] = round(
+        probe if size == 256 else _gflops(torch, torch.bfloat16, size, best, n=3, budget_s=6.0), 1
+    )
+    hw["matmul_size_bf16"] = size
+    hw["bf16_emulated"] = bool(hw["matmul_gflops_fp32"]) and (
+        hw["matmul_gflops_bf16"] < hw["matmul_gflops_fp32"] * 0.25
+    )
+
     ctx.out_dir.mkdir(parents=True, exist_ok=True)
     (ctx.out_dir / "hw.json").write_text(json.dumps(hw, indent=2))
     if not quiet and not ctx.quiet:
+        bf16_note = f"{hw['matmul_size_bf16']}²" if hw["matmul_size_bf16"] != _FP32_GEMM_SIZE else ""
         print(
             f"  S0     memcpy={hw['memcpy_gbs']}GB/s read={hw['read_gbs']}GB/s "
-            f"fp32={hw['matmul_gflops_fp32']}GFLOPS bf16={hw['matmul_gflops_bf16']}GFLOPS"
+            f"fp32={hw['matmul_gflops_fp32']}GFLOPS "
+            f"bf16={hw['matmul_gflops_bf16']}GFLOPS{bf16_note}"
         )
         sys.stdout.flush()
     return []
@@ -848,6 +913,8 @@ def _bf16_is_emulated(ctx: Ctx) -> bool:
         return False
     fp32 = float(hw.get("matmul_gflops_fp32") or 0.0)
     bf16 = float(hw.get("matmul_gflops_bf16") or 0.0)
+    if "bf16_emulated" in hw:
+        return bool(hw["bf16_emulated"])
     return bool(fp32) and bf16 < fp32 * 0.25
 
 
@@ -1179,16 +1246,20 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.threads:
         torch.set_num_threads(args.threads)
-    torch.set_num_interop_threads(1)
+    try:
+        torch.set_num_interop_threads(1)
+    except RuntimeError:
+        pass  # already configured in this process (main() called twice, e.g. from tests)
 
     names = resolve_scenarios(args.scenario)
     ctx = build_ctx(args)
     ctx.out_dir.mkdir(parents=True, exist_ok=True)
+    if args.fresh:
+        # must run before env.json is written: --fresh is meant to wipe the *previous* run
+        reset_outputs(ctx.out_dir)
     env_path = ctx.out_dir / "env.json"
     if not env_path.exists():  # a later partial rerun must not clobber the first env
         env_path.write_text(json.dumps(ctx.env, indent=2))
-    if args.fresh:
-        reset_outputs(ctx.out_dir)
 
     print(
         f"mini-vllm CPU benchmark | {ctx.env['cpu_model']} | torch {ctx.env['torch']} | "
