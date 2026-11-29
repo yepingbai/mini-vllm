@@ -1,0 +1,187 @@
+"""Render the performance trend from the append-only ledger.
+
+Usage::
+
+    python benchmarks/make_trend.py
+    # writes benchmarks/results/PERF_TREND.md and figs/perf_trend.svg
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from benchmarks.make_report import line_chart  # noqa: E402
+
+LEDGER = ROOT / "benchmarks" / "ledger"
+RESULTS = ROOT / "benchmarks" / "results"
+FIGS = RESULTS / "figs"
+
+
+def load() -> list[dict]:
+    entries = []
+    for path in sorted(LEDGER.glob("*.json")):
+        try:
+            entry = json.loads(path.read_text())
+        except json.JSONDecodeError:
+            continue
+        entry["_path"] = path.name
+        entries.append(entry)
+    entries.sort(key=lambda e: (e.get("created_at") or "", e.get("run_id") or ""))
+    return entries
+
+
+def fmt(value, digits=3) -> str:
+    if value is None:
+        return "—"
+    try:
+        return f"{float(value):.{digits}f}"
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def pct(value) -> str:
+    if value is None:
+        return "—"
+    return f"{float(value) * 100:.1f}%"
+
+
+def metric(entry: dict, case: str, side: str, key: str):
+    try:
+        return entry["metrics"][case][side][key]
+    except (KeyError, TypeError):
+        return None
+
+
+def main() -> None:
+    entries = load()
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    FIGS.mkdir(parents=True, exist_ok=True)
+
+    accepted = [e for e in entries if e.get("decision") == "accepted" and e.get("perf_index")]
+    cumulative = 1.0
+    for entry in entries:
+        if entry.get("decision") == "accepted" and entry.get("perf_index"):
+            cumulative *= float(entry["perf_index"])
+        entry["_cumulative"] = cumulative
+
+    xs = list(range(1, len(entries) + 1))
+    accepted_points = [
+        (x, e.get("perf_index"))
+        for x, e in zip(xs, entries)
+        if e.get("decision") == "accepted" and e.get("perf_index")
+    ]
+    rejected_points = [
+        (x, e.get("perf_index"))
+        for x, e in zip(xs, entries)
+        if e.get("decision") != "accepted" and e.get("perf_index")
+    ]
+    perf_svg = line_chart(
+        [
+            {"name": "accepted", "points": accepted_points, "color": "#2a9d8f"},
+            {"name": "rejected / inconclusive", "points": rejected_points, "color": "#c8553d"},
+        ],
+        xlabel="cycle #",
+        ylabel="perf_index (same-cycle baseline = 1.0)",
+        title="mini-vllm CPU perf_index by optimization cycle",
+        height=360,
+    )
+    (FIGS / "perf_trend.svg").write_text(perf_svg)
+
+    b1_base = [metric(e, "decode_b1", "baseline", "out_tok_s") for e in entries]
+    b8_base = [metric(e, "decode_b8", "baseline", "out_tok_s") for e in entries]
+    b1_cand = [(x, metric(e, "decode_b1", "candidate", "out_tok_s")) for x, e in zip(xs, entries)]
+    b8_cand = [(x, metric(e, "decode_b8", "candidate", "out_tok_s")) for x, e in zip(xs, entries)]
+    b1_ref = [(x, v) for x, v in zip(xs, b1_base) if v]
+    b8_ref = [(x, v) for x, v in zip(xs, b8_base) if v]
+    abs_svg = line_chart(
+        [
+            {"name": "B1 candidate", "points": b1_cand, "color": "#2f6fb3"},
+            {"name": "B1 baseline", "points": b1_ref, "color": "#9aa5b1"},
+            {"name": "B8 candidate", "points": b8_cand, "color": "#2a9d8f"},
+            {"name": "B8 baseline", "points": b8_ref, "color": "#c9b8a8"},
+        ],
+        xlabel="cycle #",
+        ylabel="output tok/s",
+        title="Absolute decode throughput (B=1 / B=8)",
+        height=360,
+    )
+    (FIGS / "perf_abs.svg").write_text(abs_svg)
+
+    latest = accepted[-1] if accepted else None
+    lines = [
+        "# mini-vllm CPU 性能变化曲线",
+        "",
+        "> 自动生成，数据源 `benchmarks/ledger/*.json`（append-only，含失败轮次）。",
+        "> 每轮都是同机、同模型、同线程的 ABBA 成对比较；`perf_index = 1.0` 表示与当轮 baseline 持平。",
+        "",
+        "## 摘要",
+        "",
+    ]
+    if latest:
+        lines += [
+            f"- 最近 accepted：`{latest['run_id']}`，perf_index **{fmt(latest['perf_index'])}**",
+            f"- 累计 accepted 倍数（几何链乘）：**{fmt(cumulative)}×**",
+            f"- accepted / 总轮次：**{len(accepted)} / {len(entries)}**",
+            f"- 最新 B1：**{fmt(metric(latest, 'decode_b1', 'candidate', 'out_tok_s'), 2)} tok/s**；"
+            f"B8：**{fmt(metric(latest, 'decode_b8', 'candidate', 'out_tok_s'), 2)} tok/s**；"
+            f"prefill512 TTFT：**{fmt(metric(latest, 'prefill_512', 'candidate', 'ttft_p50_ms'), 0)} ms**",
+        ]
+    else:
+        lines.append("- 还没有 accepted 轮次；下方曲线仅含 baseline 与失败轮次。")
+
+    lines += [
+        "",
+        "## perf_index 曲线",
+        "",
+        "![perf trend](figs/perf_trend.svg)",
+        "",
+        "## 绝对吞吐曲线",
+        "",
+        "![absolute throughput](figs/perf_abs.svg)",
+        "",
+        "## 轮次明细",
+        "",
+        "| # | run_id | 时间 | 决策 | perf_index | B1 tok/s (base→cand) | B8 tok/s (base→cand) | prefill ms (base→cand) | 精度 | 原因 |",
+        "| ---: | --- | --- | --- | ---: | ---: | ---: | ---: | --- | --- |",
+    ]
+    for x, entry in zip(xs, entries):
+        b1b = metric(entry, "decode_b1", "baseline", "out_tok_s")
+        b1c = metric(entry, "decode_b1", "candidate", "out_tok_s")
+        b8b = metric(entry, "decode_b8", "baseline", "out_tok_s")
+        b8c = metric(entry, "decode_b8", "candidate", "out_tok_s")
+        pfb = metric(entry, "prefill_512", "baseline", "ttft_p50_ms")
+        pfc = metric(entry, "prefill_512", "candidate", "ttft_p50_ms")
+        acc = entry.get("accuracy") or {}
+        acc_text = f"{acc.get('exact')}/{acc.get('total')}"
+        reason = (entry.get("reason") or "").replace("|", "\\|")
+        lines.append(
+            f"| {x} | `{entry.get('run_id')}` | {entry.get('created_at', '')[:19]} | "
+            f"{entry.get('decision')} | {fmt(entry.get('perf_index'))} | "
+            f"{fmt(b1b, 2)} → {fmt(b1c, 2)} | {fmt(b8b, 2)} → {fmt(b8c, 2)} | "
+            f"{fmt(pfb, 0)} → {fmt(pfc, 0)} | {acc_text} | {reason} |"
+        )
+
+    lines += [
+        "",
+        "## 读图规则",
+        "",
+        "- 每个点都是**当轮** baseline 的比值，不是跨历史绝对值的比较；",
+        "- 绿色为 accepted，红色为 rejected/inconclusive；失败轮次也保留，禁止只画成功点；",
+        "- perf_index 的几何平均包含 B1、B8、prefill 三项，单项刷分会被其他项抵消；",
+        "- 曲线的纵向跳变若伴随 CV>8%，该点标为 inconclusive，不能作为发版依据；",
+        "- 累计倍数只乘 accepted 的 perf_index，用于看长期方向，不替代逐轮门禁。",
+        "",
+    ]
+    (RESULTS / "PERF_TREND.md").write_text("\n".join(lines) + "\n")
+    print(f"wrote {RESULTS / 'PERF_TREND.md'} ({len(entries)} cycles)")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,318 @@
+# mini-vllm 上线标准（CI / 测试 / 性能回顾 / 精度回顾）
+
+> 状态：v1.0（2026-11-30）
+> 这是**门禁**，不是建议。任何一项不满足，就不能合入 `prerelease`，
+> 更不能进入 `main`。
+
+---
+
+## 0. 两条轨道
+
+| 轨道 | 目标分支 | 谁可以触发 | 目的 |
+| --- | --- | --- | --- |
+| **优化轨道** | `bench-dev-*` → `prerelease` | 10 分钟自动化 + TL | 小步、可回滚的性能改进 |
+| **发布轨道** | `prerelease` → `main` | 人工 release PR | 稳定版本，审慎发版 |
+
+自动化**永远不能**直接写 `main`。`main` 的合并必须由人发起、人审批。
+
+---
+
+## 1. 门禁总表
+
+| Gate | 名称 | 通过条件 | 证据 |
+| --- | --- | --- | --- |
+| G0 | Scope | 有 TL `APPROVED`，diff 在批准范围内 | 提案 + TL 回执 |
+| G1 | Unit/CI | `pytest -q` 全绿；GitHub CI 绿 | CI 日志 |
+| G2 | Accuracy | golden 12/12 exact；无 NaN；默认 fp32 greedy 不变 | `accuracy.json` |
+| G3 | Performance | 同轮成对 `perf_index ≥ 1.03`；B1/B8 ≥0.98×；prefill ≤1.05× | `comparison.json` |
+| G4 | Reproducibility | 同模型哈希/线程/负载；CV ≤8%；无并发压测 | `gate_*.json` + env |
+| G5 | Review | TL `SIGNED`；diff 已看；回滚方案明确 | review 记录 |
+| G6 | Merge hygiene | 线性历史；未改 golden/阈值；分支已 push | git 记录 |
+| G7 | Release | 连续 3 accepted + 全量 core + 24h soak + 人工审批 | release checklist |
+
+G0–G6 是**合入 prerelease** 的门禁。G7 是**发布到 main** 的门禁。
+
+---
+
+## 2. G1：单测与 CI
+
+### 2.1 必跑
+
+```bash
+cd /home/lucasbai/code/mini-vllm
+pytest -q
+```
+
+要求：
+
+- 0 failed；skip 必须有原因且不影响核心路径；
+- 新增/修改行为必须有对应测试；
+- 不允许通过 `xfail`、放宽断言、删测试来“变绿”；
+- 覆盖率不强制百分比，但改动路径必须被至少一个测试触达。
+
+### 2.2 云端 CI（GitHub Actions）
+
+`.github/workflows/ci.yml` 在以下场景触发：
+
+- PR 到 `main` 或 `prerelease`；
+- push 到 `main`、`prerelease`、`bench-dev-*`；
+- 手动 `workflow_dispatch`。
+
+云端 CI 跑：Python 3.10/3.11/3.12 单测 + tiny model 的 CLI/harness 冒烟。
+**云端 CI 不跑真实 0.6B 性能**（没有固定硬件，数字不可比）。
+
+### 2.3 本机性能 CI
+
+真实 0.6B 性能门禁只在 benchmark 主机上跑：
+
+```bash
+scripts/ci_local.sh --baseline-ref prerelease
+```
+
+它依次执行：单测 → ABBA 成对性能 → golden 精度 → 生成 comparison/ledger/trend。
+任何一步非 0 退出即失败。
+
+> 需要自托管 runner 时，使用 `.github/workflows/perf-gate.yml`（label:
+> `mini-vllm-perf`）。没有注册 runner 时该 workflow 不会自动跑，这是刻意设计：
+> 不允许用共享 GitHub runner 的数字冒充本机性能。
+
+---
+
+## 3. G2：精度回顾（Accuracy Review）
+
+### 3.1 冻结数据
+
+- 文件：`benchmarks/golden/golden.json`
+- 内容：12 条固定 prompt（中/英/代码/数学/长上下文边界），每条 greedy 生成
+  16 tokens 的参考 token ids；
+- 元数据：模型 `model.safetensors` 的 SHA-256、tokenizer 版本、生成时的
+  `prerelease` commit、prompt 集 SHA-256；
+- **golden 是 TL 保护区**：干活 agent 不能改。确需扩充，走单独提案。
+
+### 3.2 通过标准
+
+```bash
+python benchmarks/check_accuracy.py \
+  --repo . \
+  --golden benchmarks/golden/golden.json \
+  --out /tmp/accuracy.json
+```
+
+| 指标 | 阈值 |
+| --- | --- |
+| `exact_match` | **12/12 = 100%** |
+| `token_agreement` | **100%** |
+| `nan_or_inf` | 0 |
+| 两次运行一致性 | 完全一致 |
+
+默认 fp32 greedy 路径必须逐 token 相同。**不接受**“文本看起来一样”代替 token 一致。
+
+### 3.3 近似数值方案（量化/低精度 KV 等）
+
+必须单独提案，且满足更高门槛：
+
+- `token_agreement ≥ 98%`，`exact_match ≥ 10/12`；
+- 额外任务级评测（至少 50 条 prompt 的 exact/ROUGE/人工抽查）；
+- 默认路径不变，通过显式开关启用；
+- 不满足则只能留在实验分支，不得合入 prerelease。
+
+---
+
+## 4. G3：性能回顾（Performance Review）
+
+### 4.1 固定基准
+
+| 项 | 值 |
+| --- | --- |
+| 模型 | `/data/home/lucasbai/models/Qwen3-0.6B`（SHA-256 记录在 gate JSON） |
+| dtype | float32 |
+| 线程 | `torch=8`，`OMP=8`，`MKL=8`，`interop=1` |
+| KV | `block_size=32`，`num_kvcache_blocks=256` |
+| 场景 | `decode_b1`（128→16）、`decode_b8`（8×128→16）、`prefill_512`（512→1） |
+| 采样 | greedy，`ignore_eos=True`，seed=0 |
+| 预热 | 每进程先跑一次 32-token decode，丢弃 |
+| 重复 | 每 variant 4 个独立进程（ABBA ×2 round）；取中位数 |
+| 噪声 | 每指标 CV ≤8%；否则重测一次，仍超标判 `inconclusive` |
+
+### 4.2 成对比较（关键）
+
+不允许拿“今天的 candidate”对比“昨天 RESULTS.md 里的 baseline”。每轮必须：
+
+1. 从 `prerelease` 的**同一 base commit** 建 baseline worktree；
+2. 在同一进程环境、同一模型、同一线程下，按 **A B B A × 2 个 round** 跑
+   baseline/candidate（每个变体 4 个独立进程）；
+3. 用同轮全部样本的中位数计算比值，并单独检查每个 round 的几何均值。
+
+```bash
+python scripts/run_gate.py \
+  --baseline-ref prerelease \
+  --candidate-repo . \
+  --model /data/home/lucasbai/models/Qwen3-0.6B \
+  --reps 1 --rounds 2 \
+  --out /tmp/gate
+```
+
+### 4.3 指标与阈值
+
+设 `T_b1`、`T_b8` 为输出 tok/s，`P_512` 为 prefill 512 的 TTFT（ms，越低越好）：
+
+```
+perf_index = ( (T_b1_cand/T_b1_base) *
+               (T_b8_cand/T_b8_base) *
+               (P_512_base/P_512_cand) ) ** (1/3)
+```
+
+| 条件 | 阈值 |
+| --- | --- |
+| `perf_index` | **≥ 1.03** |
+| `T_b1` 比值 | ≥ 0.98 |
+| `T_b8` 比值 | ≥ 0.98 |
+| `P_512` 比值（base/cand） | ≥ 0.95（即 candidate 不慢于 105%） |
+| CV（每个指标） | ≤ 0.08 |
+| 每个 round 的几何均值 | 全部 > 1.0（不允许靠单个 round 的抖动过关） |
+| 失败/超时/OOM | 0 |
+
+### 4.4 “确认性能 OK”与“发布候选”
+
+- **合入 prerelease**：满足 G3 即可，`perf_index ≥1.03`。
+- **确认性能 OK（release candidate）**：`perf_index ≥1.05`，且在**连续 2 个独立周期**
+  复现（不同 run_id、不同分支），且全量 core 基准不回归。
+- **发布到 main**：见 G7。
+
+### 4.5 性能曲线
+
+每轮写 `benchmarks/ledger/<run_id>.json`，由 `benchmarks/make_trend.py` 生成：
+
+- `benchmarks/results/PERF_TREND.md`：表格 + 结论；
+- `benchmarks/results/figs/perf_trend.svg`：`perf_index` 随轮次变化；
+- 绝对吞吐曲线（B1/B8）与 baseline 参考线。
+
+曲线必须包含 accepted **和** rejected 轮次；只画成功点是 cherry-picking，不允许。
+
+---
+
+## 5. G4：可复现性
+
+每份 gate JSON 必须包含：
+
+- git commit / branch / dirty 状态；
+- 模型路径 + `model.safetensors` SHA-256；
+- Python/torch/transformers 版本；
+- CPU 型号、逻辑/物理核、affinity；
+- `torch/OMP/MKL/interop` 线程数；
+- 开始/结束 `loadavg`、可用内存、cgroup `cpu.max`；
+- 每个 case 的 repetitions 原始值、median、CV；
+- 时间戳（Asia/Shanghai）。
+
+缺任一字段的结果视为无效。禁止手工编辑 gate JSON 的数字。
+
+---
+
+## 6. G5：TL Review
+
+TL 合入前必须逐项打勾：
+
+- [ ] diff 只在 `approved_scope` 内；
+- [ ] 没有修改 `benchmarks/golden/**`、门禁阈值、benchmark 负载；
+- [ ] 没有新增运行时依赖；
+- [ ] 没有 `main` 的直接提交；
+- [ ] 性能是同轮成对比较，CV 达标；
+- [ ] accuracy 100% exact；
+- [ ] 有回滚方案（revert 单 commit 可恢复）；
+- [ ] 失败分支已保留。
+
+TL 回执：`SIGNED:<proposal_id>`。缺签名不 merge。
+
+---
+
+## 7. G6：合入卫生
+
+- 分支从最新 `prerelease` 切出；
+- 合并前 rebase（线性历史）或 `--no-ff` 保留上下文；
+- 不改写已 push 的历史；
+- merge 后立即在 `prerelease` 上重跑 `pytest -q` 与 `check_accuracy.py`；
+- ledger/trend 与代码在同一个 merge 或紧随其后的 meta commit 中；
+- `main` 未被触碰（`git log main..prerelease` 可审计）。
+
+---
+
+## 8. G7：发布到 main（人工）
+
+### 8.1 前置条件
+
+1. 连续 **3 个 accepted 周期**，无 revert；
+2. 全量基准 `python benchmarks/bench_cpu.py --scenario core` 通过，且相对上个
+   release 的 `perf_index ≥1.05`；
+3. **24 小时 soak**：固定并发 B=8、L=512、持续 24h，无 OOM/泄漏/抢占异常；
+4. 全量 golden + 任务级评测通过；
+5. 至少 1 名人类 reviewer 审批；
+6. 回滚方案和 release notes 已写好。
+
+### 8.2 发布流程
+
+```bash
+# 人工执行，自动化不得代跑
+git checkout prerelease && git pull --ff-only
+pytest -q
+python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.json
+python benchmarks/bench_cpu.py --scenario core --fresh
+python benchmarks/make_report.py
+# 开 PR: prerelease -> main，附 gate/accuracy/trend 链接
+```
+
+### 8.3 发布后
+
+- 打 tag：`v<major>.<minor>.<patch>-cpu`；
+- 观察 24h：错误率、p99、RSS；
+- 若回退：`git revert` 发布 merge commit，**不** force push；
+- 更新 `benchmarks/results/RELEASE_NOTES.md`。
+
+---
+
+## 9. 回滚标准
+
+出现以下任一情况，立即回滚到上一个 accepted 的 `prerelease`：
+
+- golden exact < 100%；
+- 线上/soak 出现 OOM、崩溃、输出乱码；
+- p99 延迟回退 >20% 且持续 10 分钟；
+- 发现数据/权重格式不兼容。
+
+回滚命令：
+
+```bash
+git checkout prerelease
+git revert --no-edit <merge-or-commit>
+pytest -q
+python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.json
+```
+
+回滚后必须写 ledger，`status=rolled_back`，并记录根因。
+
+---
+
+## 10. 一轮的审查记录模板
+
+```json
+{
+  "run_id": "20261130-113000",
+  "branch": "bench-dev-improved-113000-agent1",
+  "proposal_id": "attn-kv-20261130-113000",
+  "tl_approval": "APPROVED:attn-kv-20261130-113000",
+  "tl_signoff": "SIGNED:attn-kv-20261130-113000",
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": true,
+    "G4_reproducibility": true,
+    "G5_review": true,
+    "G6_merge": true
+  },
+  "perf_index": 1.42,
+  "accuracy": {"exact": 12, "total": 12},
+  "decision": "accepted",
+  "merged_to": "prerelease",
+  "main_touched": false
+}
+```
