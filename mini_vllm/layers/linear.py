@@ -19,6 +19,15 @@ def divide(numerator: int, denominator: int) -> int:
 # when M is 2 (batch-1 decode) or 8 (small-batch decode).  See ``_linear``.
 _BMM_PANELS = 8
 
+# Very large weights (the 622 MB ``[151936, 1024]`` LM head) want *fewer*, wider
+# panels: 8 panels of 78 MB reach only ~34 GB/s, 4 panels of 155 MB reach ~52
+# GB/s at 8 threads (M=2 18.2 -> 12.0 ms, M=8 27.7 -> 16.7 ms).  Only the panel
+# count changes, so each logit is still the same K-ordered dot product.
+# The threshold is in *elements*: a row count here is unreachable (the head has
+# 151,936 rows), which is exactly how the first attempt became a silent no-op.
+_LARGE_WEIGHT_ELEMS = 64_000_000
+_BMM_PANELS_LARGE = 4
+
 
 def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = None) -> torch.Tensor:
     """``F.linear`` tuned for the small-M decode shapes on CPU.
@@ -54,9 +63,14 @@ def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = N
             and weight.is_contiguous()
             and weight.size(0) % _BMM_PANELS == 0
         ):
-            panels = weight.size(0) // _BMM_PANELS
-            weight_panels = weight.view(_BMM_PANELS, panels, weight.size(1)).transpose(1, 2)
-            out = torch.bmm(padded.expand(_BMM_PANELS, -1, -1), weight_panels)
+            n_panels = (
+                _BMM_PANELS_LARGE
+                if weight.numel() >= _LARGE_WEIGHT_ELEMS and weight.size(0) % _BMM_PANELS_LARGE == 0
+                else _BMM_PANELS
+            )
+            panels = weight.size(0) // n_panels
+            weight_panels = weight.view(n_panels, panels, weight.size(1)).transpose(1, 2)
+            out = torch.bmm(padded.expand(n_panels, -1, -1), weight_panels)
             # [C, rows, panels] -> [rows, C * panels]; panel c holds output
             # columns c*panels .. (c+1)*panels - 1, so this keeps column order.
             out = out.transpose(0, 1).reshape(padded.size(0), weight.size(0))
