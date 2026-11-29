@@ -159,18 +159,43 @@ def _naive_prefill(q, k, v, k_cache, v_cache, context, scale):
 
 
 def _naive_decode(q, k_cache, v_cache, context):
-    context_lens = context.context_lens.tolist()
-    block_tables = context.block_tables.tolist()
-    outputs = []
-    for i, kv_len in enumerate(context_lens):
-        k_i, v_i = _gather_cached(k_cache, v_cache, block_tables[i], kv_len)
+    """Decode attention with one batched SDPA per layer instead of one per request.
+
+    All requests in a decode step share the same query position, so their KV
+    slices can be gathered into a single ``[B, H_kv, L, D]`` tensor (padded to
+    the longest context) and attended together.  This replaces ``B`` tiny SDPA
+    launches per layer with one, which is the dominant per-layer overhead on
+    CPU.  Rows shorter than ``L`` are masked out.
+    """
+    context_lens = context.context_lens
+    block_tables = context.block_tables
+    batch = q.size(0)
+    if batch == 1:
+        k_i, v_i = _gather_cached(k_cache, v_cache, block_tables[0].tolist(), context_lens[0].item())
         o = _sdpa(
-            q[i : i + 1].transpose(0, 1).unsqueeze(0),
+            q[0:1].transpose(0, 1).unsqueeze(0),
             k_i.transpose(0, 1).unsqueeze(0),
             v_i.transpose(0, 1).unsqueeze(0),
         )
-        outputs.append(o.squeeze(0).transpose(0, 1))
-    return torch.cat(outputs, dim=0)
+        return o.squeeze(0).transpose(0, 1)
+
+    lengths = context_lens.tolist()
+    max_len = max(lengths)
+    block_size = k_cache.size(1)
+    num_blocks = (max_len + block_size - 1) // block_size
+    ids = block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)
+    # [B, num_blocks, block_size, H, D] -> [B, L, H, D]
+    k = k_cache[ids].reshape(batch, -1, k_cache.size(-2), k_cache.size(-1))[:, :max_len]
+    v = v_cache[ids].reshape(batch, -1, v_cache.size(-2), v_cache.size(-1))[:, :max_len]
+    q_b = q.unsqueeze(2)  # [B, H_q, 1, D]
+    k_b = k.transpose(1, 2)  # [B, H_kv, L, D]
+    v_b = v.transpose(1, 2)
+    if all(length == max_len for length in lengths):
+        o = _sdpa(q_b, k_b, v_b)
+    else:
+        key_mask = torch.arange(max_len, device=q.device).unsqueeze(0) < context_lens.unsqueeze(1)
+        o = _sdpa(q_b, k_b, v_b, mask=key_mask.unsqueeze(1).unsqueeze(2))
+    return o.squeeze(2)
 
 
 class Attention(nn.Module):
