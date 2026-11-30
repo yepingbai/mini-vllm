@@ -195,3 +195,51 @@ def test_the_gate_invoked_escape_clause_is_honoured(tmp_path):
     _, _, bad = scan(gate.parent)
     assert bad == []
     assert ce.main([str(gate.parent), "--baseline", str(BASELINE)]) == 0
+
+
+# --- B5: a row claiming to have passed with no usable perf_index at all.
+# --- B4 only fires for a NUMBER below the bar; num() rejects null/str/list/
+# --- dict/bool and every comparison against NaN is False, so all of those
+# --- reached "RESULT: PASS" / exit 0 (measured on 89899e1).
+
+def test_passed_without_a_finite_perf_index_is_an_error(tmp_path):
+    cases = (None, "1.31", float("nan"), float("inf"), True, [1.31], {"v": 1.31})
+    for i, value in enumerate(cases):
+        gate = make_gate(tmp_path, f"99003{i}", "merged it.",
+                         perf_index=value, decision="passed", passed=True)
+        _, _, bad = scan(gate)
+        assert [f["check"] for f in bad] == ["B5-perf-index-not-finite"], (value, bad)
+        assert ce.main([str(gate), "--baseline", str(BASELINE)]) == 1
+
+
+def test_a_finite_perf_index_above_the_bar_still_passes(tmp_path):
+    make_gate(tmp_path, "990031", "merged it.",
+              perf_index=1.05, decision="passed", passed=True)
+    _, _, bad = scan(tmp_path)
+    assert bad == []
+
+
+def test_negative_infinity_is_below_the_bar_as_well_as_not_finite(tmp_path):
+    make_gate(tmp_path, "990032", "merged it.",
+              perf_index=float("-inf"), decision="passed", passed=True)
+    _, _, bad = scan(tmp_path)
+    assert {f["check"] for f in bad} == {"B4-passed-below-bar", "B5-perf-index-not-finite"}
+
+
+def test_the_no_gate_escape_also_excuses_a_missing_perf_index(tmp_path):
+    gate = make_gate(tmp_path, "990040", "no_gate cycle, nothing was timed.",
+                     perf_index=None, decision="passed", passed=True)
+    payload = json.loads((gate / "no_gate.json").read_text())
+    payload["gate_invoked"] = False
+    (gate / "no_gate.json").write_text(json.dumps(payload), encoding="utf-8")
+    _, _, bad = scan(gate)
+    assert bad == []
+
+
+def test_pre_schema_dirs_are_exempt_from_the_perf_index_type_rule(tmp_path):
+    # 120804 predates the schema: it carries no perf_index and must stay
+    # skipped by the modern-only rule rather than retro-error.
+    make_gate(tmp_path, "120804", "legacy dir.",
+              perf_index=None, decision="passed", passed=True)
+    _, _, bad = scan(tmp_path / "120804")
+    assert bad == []

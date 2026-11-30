@@ -10,7 +10,7 @@ test_suite.result and pytest.json.summary vs pytest.json.passed; G prose ratios
 (advisory). Usage: python scripts/check_evidence.py [--since CYCLE] [PATH ...]
 Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 """
-import argparse, json, os, re, sys
+import argparse, json, math, os, re, sys
 GEN2, BAR = "180002", 1.03
 REQUIRED = ("cycle", "kind", "reason", "decision", "perf_index", "changed_files",
             "timed_path_untouched", "test_suite")
@@ -92,6 +92,16 @@ def check_dir(dp, cyc, rep):
             and d.get("gate_invoked") is not False:
         add(rep, cyc, "ERROR", "B4-passed-below-bar",
             f"decision=passed but perf_index={d['perf_index']} < {BAR}", fp, loc(fp, '"perf_index"'))
+    # B5: B4 only speaks about a perf_index that IS a number below the bar.
+    # num() rejects null/str/list/dict/bool outright and every comparison
+    # against NaN is False, so a row claiming to have passed while carrying no
+    # usable number slipped through every check and the run ended PASS.
+    if modern and verdict == "passed" and d.get("gate_invoked") is not False:
+        pi = d.get("perf_index")
+        if not (num(pi) and math.isfinite(pi)):
+            add(rep, cyc, "ERROR", "B5-perf-index-not-finite",
+                f"decision=passed but perf_index={pi!r} is not a finite number",
+                fp, loc(fp, '"perf_index"'))
     # C. prose perf_index / range vs recorded fields
     reason = str(d.get("reason") or "")
     q = loc(fp, '"reason"')
