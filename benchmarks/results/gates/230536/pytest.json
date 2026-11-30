@@ -1,0 +1,7 @@
+{
+  "passed": 632,
+  "failed": 0,
+  "raw": "632 passed, 1 warning in 18.20s",
+  "baseline": 625,
+  "note": "625 before this cycle + 7 new tests in tests/test_version_snapshot_provenance.py (copy-is-the-requested-file x2, fail-closed x2, repo-relative manifest path, exact-stem binding, archive-wide stem binding over all 106 rows)"
+}
