@@ -31,10 +31,25 @@ def loc(path, *needles):
 def num(x): return isinstance(x, (int, float)) and not isinstance(x, bool)
 def add(rep, cyc, level, check, msg, path="", line=""):
     rep.append(dict(cycle=cyc, level=level, check=check, msg=msg, path=path, line=line))
+def is_modern(cyc):
+    """A dir that must carry an evidence file: a numeric cycle id >= GEN2.
+
+    The isdigit() half is load-bearing. GEN2 is a string, so a bare
+    ``cyc >= GEN2`` is true for any name starting above '1' -- the
+    'aa_calibration' scaffold compares greater and would be reported as a
+    missing-evidence cycle instead of the non-gate scaffold it is.
+    """
+    return cyc.isdigit() and cyc >= GEN2
 def check_dir(dp, cyc, rep):
     ng, gf = (os.path.join(dp, n) for n in ("no_gate.json", "gate.json"))
     if not (os.path.exists(ng) or os.path.exists(gf)):
-        return False
+        if not is_modern(cyc):
+            return False
+        add(rep, cyc, "ERROR", "A0-no-evidence",
+            "gate dir has neither no_gate.json nor gate.json; nothing was "
+            "scanned, so a deleted or unmerged evidence file would otherwise "
+            "turn this dir green by making it invisible", dp, "")
+        return True
     fp = gf if os.path.exists(gf) else ng
     kind = os.path.basename(fp)[:-5]
     try:
@@ -43,7 +58,7 @@ def check_dir(dp, cyc, rep):
     except (OSError, ValueError) as e:
         add(rep, cyc, "ERROR", "A0-json", str(e), fp)
         return True
-    modern = cyc >= GEN2
+    modern = is_modern(cyc)
     # A. identity and required keys
     if d.get("kind") != kind:
         add(rep, cyc, "ERROR", "A1-kind", f"kind={d.get('kind')!r} != {kind!r}", fp, loc(fp, '"kind"'))
@@ -161,6 +176,8 @@ def run(paths=None, since=None, baseline=BASELINE):
             dirs.append(os.path.dirname(os.path.abspath(p)))
         elif os.path.isdir(p):
             if any(os.path.exists(os.path.join(p, n)) for n in ("no_gate.json", "gate.json")):
+                dirs.append(p)
+            elif is_modern(os.path.basename(p.rstrip("/"))):
                 dirs.append(p)
             else:
                 dirs += [os.path.join(p, x) for x in sorted(os.listdir(p))

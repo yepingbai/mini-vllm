@@ -123,3 +123,46 @@ def test_baseline_cannot_grandfather_future_cycles(tmp_path):
     report, _, _, _, _, bad = ce.run([str(tmp_path)], baseline=str(path))
     assert "Z1-baseline-freeze" in {f["check"] for f in report}
     assert any(f["check"] == "Z1-baseline-freeze" for f in bad)
+
+
+def test_is_modern_refuses_non_numeric_names(tmp_path):
+    """GEN2 is a string: a bare `>= GEN2` is true for 'aa_calibration'."""
+    assert ce.is_modern("180002") is True
+    assert ce.is_modern("999999") is True
+    assert ce.is_modern("180001") is False
+    assert ce.is_modern("120804") is False
+    assert ce.is_modern("aa_calibration") is False
+
+
+def test_missing_evidence_file_fails_instead_of_skipping(tmp_path):
+    gate = make_gate(tmp_path, "990007", "clean.")
+    (gate / "no_gate.json").unlink()
+    report, scanned, bad = scan(gate.parent)
+    assert scanned == 1
+    assert [f["check"] for f in bad] == ["A0-no-evidence"]
+    assert ce.main([str(gate.parent), "--baseline", str(BASELINE)]) == 1
+
+
+def test_explicit_modern_dir_without_evidence_cannot_pass(tmp_path, capsys):
+    """The dir passed by name must reach check_dir, not be expanded away."""
+    gate = make_gate(tmp_path, "990008", "clean.")
+    (gate / "no_gate.json").unlink()
+    assert ce.main([str(gate), "--baseline", str(BASELINE)]) == 1
+    out = capsys.readouterr().out
+    assert "scanned 1 evidence dir(s)" in out
+    assert "A0-no-evidence" in out
+
+
+def test_pre_schema_dir_without_evidence_stays_skipped(tmp_path):
+    (tmp_path / "120804").mkdir()
+    report, scanned, bad = scan(tmp_path / "120804")
+    assert scanned == 0
+    assert bad == []
+    assert ce.main([str(tmp_path / "120804"), "--baseline", str(BASELINE)]) == 0
+
+
+def test_calibration_scaffold_is_not_a_gate_dir(tmp_path):
+    (tmp_path / "aa_calibration").mkdir()
+    report, scanned, bad = scan(tmp_path / "aa_calibration")
+    assert scanned == 0
+    assert bad == []
