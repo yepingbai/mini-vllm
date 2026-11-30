@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 113**
+- accepted / 总轮次：**8 / 114**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -135,6 +135,7 @@
 | 111 | `233439` | 2026-11-30T23:42:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | tests-only pin for the three untested clauses of the B4 1.03-bar guard in scripts/check_evidence.py:91-94; no_gate cycle, perf_index 1.0 by construction |
 | 112 | `234227` | 2026-11-30T23:57:39 | rejected | 1.000 | — → — | — → — | — → — | None/None | B5: a gate artifact claiming decision=passed must carry a finite perf_index; B4 was a no-op for null/str/list/dict/bool/NaN/+Inf. no_gate cycle, perf_index 1.0 by construction |
 | 113 | `235754` | 2026-12-01T00:22:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | v5: check_release_state.py re-derives acceptance with the canonical accepted_cycle() and recomputes the cumulative chain against dashboard.json and every vNNN manifest. no_gate cycle, perf_index 1.0 by construction |
+| 114 | `002252` | 2026-12-01T00:36:32 | rejected | 1.000 | — → — | — → — | — → — | None/None | check_release_state.py re-derives perf_index from each accepted row's own three case ratios instead of trusting the published scalar; coherent re-publish from a tampered row now exits 1 (bit-exact on all 8 real rows, no change to the real verdict). |
 
 ## 读图规则
 

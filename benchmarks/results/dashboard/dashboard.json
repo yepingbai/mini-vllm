@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T00:22:17+0800",
+ "generated_at": "2026-12-01T00:36:35+0800",
  "git": {
-  "branch": "bench-dev-improved-235754-agent1",
-  "head_sha": "fde53cd5",
-  "head_subject": "bench(234227): no_gate ledger + dashboard for the finite-perf-index guard"
+  "branch": "bench-dev-improved-002252-agent1",
+  "head_sha": "7cb99144",
+  "head_subject": "bench(235754): no_gate ledger + dashboard for the canonical release-state check"
  },
  "summary": {
-  "cycles": 113,
+  "cycles": 114,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1367,6 +1367,18 @@
    "n": 113,
    "run_id": "235754",
    "created_at": "2026-12-01T00:22:13+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 114,
+   "run_id": "002252",
+   "created_at": "2026-12-01T00:36:32+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,

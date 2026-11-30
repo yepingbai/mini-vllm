@@ -1,0 +1,7 @@
+{
+ "passed": 658,
+ "failed": 0,
+ "raw": "658 passed, 1 warning in 19.63s",
+ "baseline": 656,
+ "note": "full suite on branch bench-dev-improved-002252-agent1 after making scripts/check_release_state.py re-derive perf_index from the accepted row's own three case ratios; 2 new tests in tests/test_release_state.py (17 in file, up from 15). Metric bar, rounds, reps, max-cv, accuracy bar, benchmarks/golden/ and docs/RELEASE_STANDARD.md:50 are untouched. Negative control in /tmp/tl002252wt (cp -a of 7cb9914 + this patch): the two new tests against the BASE script give 2 failed / 15 passed; against the patched script 17 passed."
+}
