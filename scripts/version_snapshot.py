@@ -31,6 +31,7 @@ import argparse
 import csv
 import io
 import json
+import re
 import shutil
 import sys
 import time
@@ -107,17 +108,74 @@ def _load_index(versions_dir: Path) -> dict:
     return {"schema_version": 1, "versions": []}
 
 
+class BundleError(RuntimeError):
+    """A ``versions/vNNN`` bundle is missing or cannot be trusted."""
+
+
+#: Only ``vNNN`` directories are version bundles.  A directory that does not
+#: follow the naming scheme is not a slot the allocator can hand out, so it is
+#: not a candidate for reuse either.
+_VERSION_DIR_RE = re.compile(r"^v\d{3,}$")
+
+
+def _bundle_dirs(versions_dir: Path) -> list[Path]:
+    """Every version directory that could be a slot, sorted by name."""
+    if not versions_dir.is_dir():
+        return []
+    return sorted(p for p in versions_dir.iterdir() if p.is_dir() and _VERSION_DIR_RE.match(p.name))
+
+
 def _existing(versions_dir: Path) -> dict[str, dict]:
-    """run_id -> manifest already on disk."""
+    """run_id -> manifest already on disk.
+
+    Refuses (``BundleError``) instead of skipping: ``vNNN`` is immutable, so a
+    manifest that cannot be read is not a free slot.  Skipping it used to make
+    the allocator hand its number to the next accepted cycle, whose
+    ``build_bundle`` then overwrote that directory's evidence and whose
+    ``update_index`` dropped the original version -- silently, with exit 0.
+    """
     found: dict[str, dict] = {}
-    for path in sorted(versions_dir.glob("*/manifest.json")):
+    claimed: dict[str, Path] = {}
+    owners: dict[str, Path] = {}
+    for directory in _bundle_dirs(versions_dir):
+        path = directory / "manifest.json"
+        if not path.is_file():
+            raise BundleError(
+                f"{path}: no manifest.json; {directory} holds a bundle whose contract is "
+                "missing (an interrupted snapshot?), refusing to reuse or overwrite an "
+                "immutable version directory"
+            )
         try:
             manifest = json.loads(path.read_text())
-        except (OSError, json.JSONDecodeError):
-            continue
-        if isinstance(manifest, dict) and manifest.get("run_id"):
-            manifest["_dir"] = path.parent.name
-            found[manifest["run_id"]] = manifest
+        except (OSError, ValueError) as exc:
+            raise BundleError(f"{path}: manifest unreadable: {exc}") from exc
+        if not isinstance(manifest, dict) or not manifest.get("version") or not manifest.get("run_id"):
+            raise BundleError(
+                f"{path}: manifest has no version/run_id; the bundle cannot be identified, "
+                "refusing to guess which slot it occupies"
+            )
+        version = str(manifest["version"])
+        run_id = str(manifest["run_id"])
+        if version in claimed:
+            raise BundleError(
+                f"{path}: duplicate version {version!r}, already claimed by "
+                f"{claimed[version] / 'manifest.json'}; two directories claim the same "
+                "version, refusing to rebuild the catalogue on an ambiguous archive"
+            )
+        if run_id in owners:
+            raise BundleError(
+                f"{path}: duplicate run {run_id!r}, already frozen by "
+                f"{owners[run_id] / 'manifest.json'}; one cycle cannot own two versions"
+            )
+        if version != directory.name:
+            raise BundleError(
+                f"{path}: manifest declares version {version!r} but the directory is "
+                f"{directory.name!r}; refusing a bundle that lies about its slot"
+            )
+        claimed[version] = directory
+        owners[run_id] = directory
+        manifest["_dir"] = directory.name
+        found[run_id] = manifest
     return found
 
 
@@ -325,9 +383,15 @@ def build_bundle(
     }
 
     target = versions_dir / version
-    target.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        # ``_existing`` already refuses occupied slots; this is the last line of
+        # defence against overwriting an immutable bundle.
+        raise BundleError(f"{target}: version directory already exists; refusing to overwrite it")
+    target.mkdir(parents=True)
     # The evidence goes down first: if a later write fails, the directory has no
-    # manifest.json, so ``_existing`` ignores it and the cycle is retried.
+    # manifest.json.  That state now STOPS the next publish (``_existing`` raises)
+    # instead of being silently reused, so an interrupted snapshot has to be
+    # cleared by hand rather than overwritten by the next accepted cycle.
     shutil.copyfile(source, target / "ledger.jsonl")
     (target / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
     (target / "metrics.csv").write_text(_metrics_csv(cycle))
@@ -451,13 +515,18 @@ def main() -> int:
     if not (args.backfill or args.latest):
         args.latest = True
 
-    result = snapshot(
-        ledger_dir=Path(args.ledger_dir),
-        versions_dir=Path(args.versions_dir),
-        latest_only=args.latest and not args.backfill,
-        dry_run=args.dry_run,
-        refresh_dashboards=args.refresh_dashboards,
-    )
+    try:
+        result = snapshot(
+            ledger_dir=Path(args.ledger_dir),
+            versions_dir=Path(args.versions_dir),
+            latest_only=args.latest and not args.backfill,
+            dry_run=args.dry_run,
+            refresh_dashboards=args.refresh_dashboards,
+        )
+    except BundleError as exc:
+        print(f"version_snapshot: {exc}", file=sys.stderr)
+        print("version_snapshot: refusing to write; nothing was changed", file=sys.stderr)
+        return 1
 
     if result.get("refreshed"):
         print(f"  ~ refreshed {result['refreshed']} 个快照的 dashboard.html（manifest/metrics 未动）")
