@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-11-30T10:00:23+0800",
+ "generated_at": "2026-11-30T10:01:30+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "3386e453",
-  "head_subject": "bench(dashboard): 版本页显示该版本自己的 commit，支持 --refresh-dashboards"
+  "head_sha": "f92f91d3",
+  "head_subject": "bench(dashboard): index.json 无变化时不重写，避免每轮产生无意义 diff"
  },
  "summary": {
   "cycles": 35,

@@ -1334,7 +1334,7 @@ _PAGE = """<!DOCTYPE html>
     <div class="panel"><div class="chart-wrap">@@cumulative_chart@@</div></div>
   </section>
 
-  <h2>逐项比值热力（最近 40 轮）</h2>
+  <h2>逐项比值热力（全部 @@cycle_count@@ 轮）</h2>
   <section class="panel">
     <div class="head"><h3>B1 / B8 / prefill 的 candidate ÷ baseline</h3>
       <span class="hint">绿 ≥1.03 过门禁 · 黄 0.97–1.00 · 红 &lt;0.97</span></div>
