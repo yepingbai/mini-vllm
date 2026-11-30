@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T15:43:08+0800",
+ "generated_at": "2026-11-30T15:51:21+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "86ab177c",
-  "head_subject": "release: 153137 let a client disconnect abort its sequence (rejected cycle, no gate)"
+  "head_sha": "42627ed0",
+  "head_subject": "release: 154326 give block_size 1 one KV block per decode token (rejected cycle, no gate)"
  },
  "summary": {
-  "cycles": 65,
+  "cycles": 66,
   "accepted": 7,
   "cumulative": 2.023665945823393,
   "latest_perf_index": 1.0036807340155929,
@@ -791,6 +791,18 @@
    "n": 65,
    "run_id": "153137",
    "created_at": "2026-11-30T15:43:05+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 66,
+   "run_id": "154326",
+   "created_at": "2026-11-30T15:51:18+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.023665945823393,
