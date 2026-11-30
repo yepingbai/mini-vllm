@@ -5,10 +5,10 @@
 
 ## 摘要
 
-- 最近 accepted：`081008`，perf_index **1.035**
-- 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 75**
-- 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
+- 最近 accepted：`172002`，perf_index **1.044**
+- 累计 accepted 倍数（几何链乘）：**2.112×**
+- accepted / 总轮次：**8 / 76**
+- 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
 
@@ -97,6 +97,7 @@
 | 73 | `165003` | 2026-11-30T17:02:16 | rejected | — | — → — | — → — | — → — | None/None | gate-hardening landing: --min-samples + None-CV failure reasons close G4-FLOOR-1; no perf claim, no gate burned, no version bump |
 | 74 | `170256` | 2026-11-30T17:12:38 | rejected | — | — → — | — → — | — → — | None/None | API fix: non-streaming 5xx now returns a typed server_error JSON envelope instead of Starlette's plain-text 500; no perf claim, no gate burned, no version bump |
 | 75 | `171253` | 2026-11-30T17:16:53 | rejected | — | — → — | — → — | — → — | None/None | Config: gpu_memory_utilization must be in (0,1]; 0/-0.5/1.5/NaN now rejected at construction instead of surfacing as a bogus OOM; no perf claim, no gate burned, no version bump |
+| 76 | `172002` | 2026-11-30T17:26:54 | accepted | 1.044 | 16.14 → 16.23 | 71.25 → 79.24 | 1350 → 1328 | 12/12 | bounded dense KV mirror for b>=2 decode: decode_b8 71.25 -> 79.24 tok/s (ratio 1.1122), perf_index 1.0436, accuracy 12/12 exact, pytest 443 green |
 
 ## 读图规则
 
