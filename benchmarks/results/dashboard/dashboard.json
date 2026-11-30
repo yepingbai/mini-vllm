@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T22:44:35+0800",
+ "generated_at": "2026-11-30T22:54:36+0800",
  "git": {
-  "branch": "bench-dev-improved-224003-agent1",
-  "head_sha": "9a3123e8",
-  "head_subject": "wip(ledger): derive G2 from a bound, exact, run-local accuracy payload"
+  "branch": "bench-dev-improved-225001-agent1",
+  "head_sha": "33dadd8e",
+  "head_subject": "wip(dashboard): re-derive cycle acceptance from the row own evidence"
  },
  "summary": {
-  "cycles": 105,
+  "cycles": 106,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1271,6 +1271,18 @@
    "n": 105,
    "run_id": "224003",
    "created_at": "2026-11-30T22:44:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 106,
+   "run_id": "225001",
+   "created_at": "2026-11-30T22:54:32+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,

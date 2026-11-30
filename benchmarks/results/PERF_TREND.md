@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 105**
+- accepted / 总轮次：**8 / 106**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -127,6 +127,7 @@
 | 103 | `222002` | 2026-11-30T22:25:32 | rejected | 1.000 | — → — | — → — | — → — | None/None | An incomplete round set can no longer earn a green G4: record_ledger.reproducibility() now fails on ^rounds_incomplete:, so a gate that refused to certify the run can no longer be counted measured_clean. Tooling-only, no perf variable. |
 | 104 | `223002` | 2026-11-30T22:36:23 | rejected | 1.000 | — → — | — → — | — → — | None/None | G1 was recorded but never enforced: a skipped suite was stored as failed and an accepted row could carry a red suite into an immutable vNNN. Tri-state reader plus accepted-refusal; tooling-only, no perf variable. |
 | 105 | `224003` | 2026-11-30T22:44:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | G2 was self-attestation: bool(accuracy['passed']) certified a payload that compared nothing, a stringified pass, an approximate mode, and a stale --out payload copied before returncode was checked. Strict derivation plus producer-side unlink/bind; 0 of 104 archived rows flip. Tooling-only. |
+| 106 | `225001` | 2026-11-30T22:54:32 | rejected | 1.000 | — → — | — → — | — → — | None/None | acceptance is re-derived from the row's own evidence instead of the decision string; 105 rows still 8 accepted and the chain is byte-identical at 2.1118050198979734 |
 
 ## 读图规则
 
