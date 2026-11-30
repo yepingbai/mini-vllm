@@ -509,3 +509,48 @@ def test_post_midnight_well_formed_record_stays_green(tmp_path):
     report, _, bad = scan(gate)
     assert bad == [] and errors(report) == []
     assert ce.main([str(gate), "--baseline", str(BASELINE)]) == 0
+
+
+# --- B1 second half: `passed: true` is a positive claim on its own.
+# --- B1 used to fire only when `decision` was present, so a schema-era record
+# --- carrying decision=null + passed=true asserted a pass with no parseable
+# --- verdict for B3/B5 to bind to, and read-out ended PASS / exit 0 whether or
+# --- not a finite perf_index was present (measured on 40755f1).
+
+def test_passed_true_without_a_parseable_decision_is_an_error(tmp_path):
+    for i, pi in enumerate((1.05, None, float("nan"))):
+        gate = make_gate(tmp_path, f"99007{i}", "merged it.", perf_index=pi)
+        rewrite(gate, decision=None, passed=True)
+        _, _, bad = scan(gate)
+        assert [f["check"] for f in bad] == ["B1-verdict"], (pi, bad)
+        assert ce.main([str(gate), "--baseline", str(BASELINE)]) == 1
+
+
+def test_deleted_decision_with_passed_true_is_refused(tmp_path):
+    gate = make_gate(tmp_path, "990074", "merged it.", perf_index=1.05)
+    rewrite(gate, decision=_DELETE, passed=True)
+    _, _, bad = scan(gate)
+    assert {f["check"] for f in bad} == {"A3-required", "B1-verdict"}
+
+
+def test_no_claim_record_without_a_decision_stays_green(tmp_path):
+    # A record that simply makes no claim (passed=false, no decision) is
+    # legitimate and must not be refused: the new predicate binds only to
+    # passed=true.
+    gate = make_gate(tmp_path, "990075", "nothing to claim.")
+    rewrite(gate, decision=None, passed=False)
+    report, _, bad = scan(gate)
+    assert bad == [] and errors(report) == []
+    assert ce.main([str(gate), "--baseline", str(BASELINE)]) == 0
+
+
+def test_pre_schema_passed_true_without_a_decision_stays_exempt(tmp_path):
+    # Pre-schema dirs (run_id, no cycle/test_suite claim) keep their advisory
+    # treatment; the new B1 half is era-gated like the rest of B1.
+    gate = tmp_path / "120805"
+    gate.mkdir()
+    (gate / "no_gate.json").write_text(json.dumps({
+        "run_id": "120805", "kind": "no_gate", "reason": "legacy dir.",
+        "passed": True, "perf_index": 1.0, "schema_version": 1}), encoding="utf-8")
+    _, _, bad = scan(gate)
+    assert bad == []

@@ -150,7 +150,12 @@ def check_dir(dp, cyc, rep):
     raw = str(d.get("decision") or "")
     m = re.match(r"\s*(passed|rejected)\b", raw, re.I)
     verdict = m.group(1).lower() if m else None
-    if era and d.get("decision") is not None and verdict is None:
+    # `passed: true` is itself a positive claim, so a schema-era record that
+    # makes it must also carry a parseable decision. B1 used to fire only when
+    # `decision` was present, so decision=null + passed=true asserted a pass
+    # with no verdict for B3/B5 to bind to and the run ended PASS.
+    claims_pass = d.get("passed") is True
+    if era and (d.get("decision") is not None or claims_pass) and verdict is None:
         add(rep, cyc, "ERROR", "B1-verdict", f"decision={raw!r} unparseable", fp, loc(fp, '"decision"'))
     if "passed" in d:
         passed = d.get("passed")
