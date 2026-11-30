@@ -43,6 +43,10 @@ class IncrementalDetokenizer:
         #: and *in isolation*; the offset that protects is recomputed from it on
         #: every step (never touched on the ``min_tokens == 0`` path)
         self._floor_prefix: str | None = None
+        #: agreement length cached from the previous ``_floor`` call.  ``_text``
+        #: only ever grows by appending, so this never has to shrink; it is
+        #: reset wherever ``_text`` is rewritten instead of extended.
+        self._floor_len: int | None = None
         self._holdback = max(max((len(s) for s in self.stop), default=0) - 1, 0)
         #: text already handed to the caller
         self.emitted = ""
@@ -75,6 +79,7 @@ class IncrementalDetokenizer:
             return len(text)
         if self._floor_prefix is None:
             self._floor_prefix = self.decode(token_ids[: self.min_tokens]).rstrip(_REPLACEMENT_CHAR)
+            self._floor_len = None
         # ``_floor_prefix`` is decoded *in isolation*, but the search runs on
         # ``text``, which is accumulated from context windows. A tokenizer that
         # rewrites text at the boundary (``clean_up_tokenization_spaces`` turns
@@ -87,10 +92,20 @@ class IncrementalDetokenizer:
         # agree on are protected, so the floor is their common prefix. On a
         # prefix-stable tokenizer ``prefix`` is a prefix of ``text``, so this is
         # exactly ``len(prefix)``.
+        # ``text`` is rewritten only in ``_commit``'s full re-decode fallback,
+        # which resets ``_floor_len``; every other update appends to it, so the
+        # agreement length is non-decreasing and the scan can resume instead of
+        # restarting.  Recomputing from zero made this O(min_tokens) per token,
+        # which dominated constrained-request latency (0.78 ms/step at
+        # ``min_tokens=2048``) for a value that never had to shrink.
         limit = min(len(self._floor_prefix), len(text))
         floor = 0
+        if text is self._text and self._floor_len is not None:
+            floor = min(self._floor_len, limit)
         while floor < limit and self._floor_prefix[floor] == text[floor]:
             floor += 1
+        if text is self._text:
+            self._floor_len = floor
         return floor
 
     def _first_stop(self, text: str, floor: int = 0) -> int:
@@ -133,6 +148,9 @@ class IncrementalDetokenizer:
         text = self._decode_pending(token_ids)
         if text is None:  # pragma: no cover - tokenizer dependent fallback
             self._text = self.decode(token_ids)
+            # ``_text`` was replaced rather than extended: the cached agreement
+            # length may point past a character this decoding changed.
+            self._floor_len = None
             self._committed = len(token_ids)
             return
         if not final and text.endswith(_REPLACEMENT_CHAR):

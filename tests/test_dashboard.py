@@ -99,7 +99,18 @@ def _without_prose(html: str) -> str:
     it ("rows left uninitialized (NaN downstream)").
     """
     html = re.sub(r'title="[^"]*"', 'title=""', html)
-    return re.sub(r'<td class="reason".*?</td>', "", html, flags=re.S)
+    html = re.sub(r'<td class="reason".*?</td>', "", html, flags=re.S)
+    # The prerelease KPI quotes the tip commit SUBJECT (make_dashboard.py:922
+    # renders ``head_subject[:46]``), which is free-form git prose just like the
+    # reason column -- and a commit that describes a NaN fix ("stop the dashboard
+    # NaN guard from flagging ordinary prose") would otherwise turn this test red
+    # for the cycle that landed it, and for every cycle after it.
+    return re.sub(
+        r'<div class="kpi"><div class="kpi-label">当前 prerelease</div>.*?</div></div>',
+        "",
+        html,
+        flags=re.S,
+    )
 
 
 def test_charts_never_produce_nan():
