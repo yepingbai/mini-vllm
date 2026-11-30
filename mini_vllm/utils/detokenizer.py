@@ -91,10 +91,18 @@ class IncrementalDetokenizer:
         self._committed = len(token_ids)
 
     def _emit(self, text: str) -> str:
-        if not text.startswith(self.emitted):
-            # The tokenizer rewrote what we already emitted; never duplicate text.
-            text = self.emitted
-        delta = text[len(self.emitted) :]
+        if text.startswith(self.emitted):
+            delta = text[len(self.emitted) :]
+        else:
+            # The tokenizer rewrote text we already emitted: ``decode(["a", " ."])``
+            # is ``"a."`` while ``decode(["a", " "])`` is ``"a "``, so a later
+            # token can change an earlier one. Skipping only the diverged
+            # character and resyncing keeps the rest of the completion; freezing
+            # at the old value instead would drop everything from here on.
+            common = 0
+            while common < min(len(text), len(self.emitted)) and text[common] == self.emitted[common]:
+                common += 1
+            delta = text[common:]
         self.emitted = text
         return delta
 

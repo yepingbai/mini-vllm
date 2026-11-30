@@ -9,6 +9,7 @@ wrong thing.  Anything that writes goes to ``tmp_path``.
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -89,10 +90,26 @@ def test_render_html_contains_every_section():
     assert "http://" not in html.replace("http://www.w3.org", ""), "no external assets"
 
 
+def _without_prose(html: str) -> str:
+    """Drop the free-form ledger reason column, which may legitimately say NaN.
+
+    The guarantee under test is that no CHART emits a non-finite number. The
+    per-cycle reason is quoted verbatim from ``benchmarks/ledger``, so a cycle
+    that fixed a NaN bug would otherwise turn this test red just for describing
+    it ("rows left uninitialized (NaN downstream)").
+    """
+    html = re.sub(r'title="[^"]*"', 'title=""', html)
+    return re.sub(r'<td class="reason".*?</td>', "", html, flags=re.S)
+
+
 def test_charts_never_produce_nan():
     html = dash.render_html(dash.build_model(dash.load_cycles(), [], dash.git_meta()))
-    assert "NaN" not in html
-    assert "nan" not in html.lower().replace("finance", "")
+    markup = _without_prose(html)
+    assert "NaN" not in markup
+    assert "nan" not in markup.lower().replace("finance", "")
+    # The prose really is the only place a NaN can hide, so prove the stripper
+    # still leaves the charts themselves in the document.
+    assert "<svg" in markup and "perf_index" in markup
 
 
 @pytest.mark.parametrize("low,high", [(0.86, 1.35), (1320, 1420), (30, 62), (0.0, 2.02)])
