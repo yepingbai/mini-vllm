@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T13:58:00+0800",
+ "generated_at": "2026-11-30T14:11:33+0800",
  "git": {
-  "branch": "bench-dev-improved-135205-agent1",
-  "head_sha": "685a762e",
-  "head_subject": "fix(sampler): per-row top_k guard so a disabled row is not clamped to k=1"
+  "branch": "bench-dev-improved-140001-agent1",
+  "head_sha": "b770eef3",
+  "head_subject": "fix: honour repetition_penalty < 1 as a boost (D2) + docs errata"
  },
  "summary": {
-  "cycles": 55,
+  "cycles": 56,
   "accepted": 7,
   "cumulative": 2.023665945823393,
   "latest_perf_index": 1.0036807340155929,
@@ -671,6 +671,18 @@
    "n": 55,
    "run_id": "135205",
    "created_at": "2026-11-30T13:57:55+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 56,
+   "run_id": "140001",
+   "created_at": "2026-11-30T14:11:30+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.023665945823393,

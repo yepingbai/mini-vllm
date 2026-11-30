@@ -303,7 +303,9 @@ class ModelRunner:
         # gather the tokens that a repetition penalty applies to.
         token_ids: torch.Tensor | None = None
         cu_seqlens: torch.Tensor | None = None
-        if any(value > 1.0 + 1e-5 for value in penalty_values):
+        # `penalty != 1` matters in both directions: <1 boosts seen tokens, so the
+        # history must be gathered whenever any row deviates from 1.0 either way.
+        if any(abs(value - 1.0) > 1e-5 for value in penalty_values):
             flat: list[int] = []
             offsets = [0]
             for seq in seqs:

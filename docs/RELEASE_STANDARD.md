@@ -131,7 +131,7 @@ python benchmarks/check_accuracy.py \
 | 场景 | `decode_b1`（128→16）、`decode_b8`（8×128→16）、`prefill_512`（512→1） |
 | 采样 | greedy，`ignore_eos=True`，seed=0 |
 | 预热 | 每进程先跑一次 32-token decode，丢弃 |
-| 重复 | 每 variant 4 个独立进程（ABBA ×2 round）；取中位数 |
+| 重复 | 每 variant 4 个 round × 每轮每侧 2 个样本（case 级 ABBA/BAAB 交替，共 8 个样本；每 pass 每侧 1 个常驻热引擎进程）；取中位数 |
 | 噪声 | 每指标 CV ≤8%；否则重测一次，仍超标判 `inconclusive` |
 
 ### 4.2 成对比较（关键）

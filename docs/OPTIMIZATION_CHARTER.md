@@ -84,8 +84,8 @@ main                         ← 人工 release only；自动化永不直接写
 - 主指标：decode 阶段 `decode_tok_s`（从 batch 首个 token 到最后一个 token 的
   窗口内，Σ生成 token / 窗口时长，**剔除 prefill/TTFT**）与 prefill `ttft_ms`。
   同时保留 `out_tok_s`（整段墙钟）作参考，但它会重复计入 prefill，不作为主判据。
-- 去噪：每轮跑 **ABBA × 2 个 round**（baseline/candidate 各 4 个独立进程，
-  同一进程内可再跑 `--reps` 次）；取全部样本中位数；CV > 8% 判噪声，
+- 去噪：每轮跑 **case 级 ABBA/BAAB × 4 个 round**（baseline/candidate 各 1 个常驻热引擎进
+  程，每轮每侧采 2 个样本）；取全部样本中位数；CV > 8% 判噪声，
   整轮重测一次，仍超标则拒绝。
 - 复现性：每个 round 单独算几何均值，**每个 round 都必须 >1.0**，否则视为
   单次抖动，不得合入。

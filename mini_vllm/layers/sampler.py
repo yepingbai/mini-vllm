@@ -29,16 +29,22 @@ def _apply_repetition_penalty(
     token_ids: torch.Tensor | None,
     cu_seqlens: torch.Tensor | None,
 ) -> torch.Tensor:
-    """CTRL repetition penalty: divide positive logits, multiply negative ones."""
+    """CTRL repetition penalty: divide positive logits, multiply negative ones.
+
+    ``penalty < 1`` is a *boost* (positive logits grow, negative shrink), so the
+    no-op test must be ``|p - 1| <= eps`` and not ``p <= 1 + eps``; otherwise a
+    client that legitimately asks for a reward (0 < p < 1, accepted by
+    ``SamplingParams`` and the HTTP schema's ``gt=0``) is silently ignored.
+    """
     if token_ids is None or cu_seqlens is None:
         return logits
-    if bool((penalties <= 1.0 + 1e-5).all()):
+    if bool((penalties - 1.0).abs().le(1e-5).all()):
         return logits
     # `logits` may be a view of a persistent CUDA-graph buffer, so never mutate it.
     logits = logits.clone()
     for i in range(logits.size(0)):
         penalty = float(penalties[i])
-        if penalty <= 1.0 + 1e-5:
+        if abs(penalty - 1.0) <= 1e-5:
             continue
         start, end = int(cu_seqlens[i]), int(cu_seqlens[i + 1])
         if start == end:

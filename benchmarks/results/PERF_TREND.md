@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 55**
+- accepted / 总轮次：**7 / 56**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -77,6 +77,7 @@
 | 53 | `131730` | 2026-11-30T13:33:44 | rejected | — | — → — | — → — | — → — | None/None | no approved perf variable: no single-variable executable-path change with a ceiling above 1.03; the one perf candidate (dense decode mirror) cannot be implemented and gated inside this cycle's time box, and every admissible ceiling measured this cycle is <= 1.0203 against a 1.0927 single-case requirement |
 | 54 | `133419` | 2026-11-30T13:51:33 | rejected | — | — → — | — → — | — → — | None/None | no candidate above the bar: mirror-ab in-situ A/B tops out at 3-case index 1.0278 < 1.03; round landed registry truth correction (DD1-E1) + scheduler tail-preempt pin only |
 | 55 | `135205` | 2026-11-30T13:57:55 | rejected | — | — → — | — → — | — → — | None/None | no perf variable approved: main proposal is a provably gate-inert correctness fix, and the broad scan found no lever above 1.03; escape clause -> no gate burned |
+| 56 | `140001` | 2026-11-30T14:11:30 | rejected | — | — → — | — → — | — → — | None/None | no perf variable approved: main proposal is a provably gate-inert correctness fix (D2 rep-penalty p<1) and the only remaining memory lever has a measured ceiling of 1.010; escape clause -> no gate burned |
 
 ## 读图规则
 
