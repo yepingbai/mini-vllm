@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T18:48:54+0800",
+ "generated_at": "2026-11-30T19:02:21+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "7b8a7001",
-  "head_subject": "fix(engine): refuse a duplicate live request_id instead of orphaning a request"
+  "head_sha": "63000465",
+  "head_subject": "fix(sampling): let min_tokens gate string stops, not just token-id stops"
  },
  "summary": {
-  "cycles": 83,
+  "cycles": 84,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1007,6 +1007,18 @@
    "n": 83,
    "run_id": "183001",
    "created_at": "2026-11-30T18:48:51+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 84,
+   "run_id": "184940",
+   "created_at": "2026-11-30T19:02:19+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
