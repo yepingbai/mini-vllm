@@ -14,7 +14,7 @@ continuous batching、分块 prefill、前缀缓存、请求抢占分别如何�
 ## 特性
 
 - **Paged KV cache**：按 block 分配，哈希去重做前缀缓存，支持跨请求共享。
-- **启动即校验**：`num_kvcache_blocks` 必须能装下一条 `max_model_len` 的序列（`>= ceil(max_model_len / kvcache_block_size)`），否则配置阶段就报错并给出补救项；引擎也会在 `add_request` 直接拒绝 `>= max_model_len` 的 prompt。
+- **启动即校验**：`num_kvcache_blocks` 装不下一条 `max_model_len` 序列（`< ceil(max_model_len / kvcache_block_size)`）时引擎拒绝启动并给出补救项——`config.py` 只在 `0 < num_kvcache_blocks` 时提前报错，`-1`（默认）和 `0` 都会绕过这个早期检查，真正的保证是自适应之后 `model_runner.py` 里的无条件重查。另有一处独立保护：`add_request` 直接拒绝 `len(prompt) >= max_model_len` 的 prompt。
 - **死线程不再静默**：异步引擎的 step 线程一旦因异常退出，`generate()`/`abort()` 立刻抛 `RuntimeError`（原始异常挂在 `__cause__` 上），已在飞的请求同样收到错误而不是空 `abort` 结果，`/health` 转为 503；不会再出现"进程活着、请求永久挂起"。
 - **Continuous batching**：每一步重新组 batch，prefill 与 decode 分别成批。
 - **Chunked prefill**：长 prompt 按 token 预算切成多步，避免饿死短请求。

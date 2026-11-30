@@ -14,19 +14,25 @@ stubbed, scaled by 28 layers.
 
 | step | saving/step | step time | case ratio |
 | --- | --- | --- | --- |
-| decode_b1 | +1.77 ms | 61.95 ms | 1.037 |
-| decode_b8 | +2.36 ms | 112.3 ms | 1.022 |
-| prefill_512 | 0 (guarded) | 379 ms | 1.0001 |
+| decode_b1 | +1.77 / 2.80 / 3.28 ms | 61.95 ms | 1.029 / 1.047 / 1.056 |
+| decode_b8 | +2.36 / 2.80 / 3.66 ms | 112.3 ms | 1.021 / 1.026 / 1.034 |
+| prefill_512 | 0 (guarded) | 379 ms | 1.0001 (timing noise; the guarded path is dispatch-identical, not a bit-exactness claim at T=512) |
 
-`perf_index = (1.037 × 1.022 × 1.0001)^(1/3) = 1.019–1.026`
+`perf_index = (b1·b8 × 1.0001)^(1/3) = 1.017–1.030` over the three timing rounds
+
+Case ratios are `step/(step − saving)`, the form the gate computes, not
+`1 + saving/step`. Normalising on the reopen-rule-2 step of 63.4455 ms instead
+of this round's 61.95 ms gives b1 1.029–1.055 and index 1.017–1.029; the
+conclusion does not depend on which denominator is used.
 
 Dispatch count per layer: **49 → 36** (−13; −364 per decode step).
 
 ## Why the ceiling is sub-bar, structurally
 
 Prefill is pinned near 1.0001 and the index is the geometric mean of all three
-cases, so clearing 1.03 requires `b1·b8 ≥ 1.0927`. This lever delivers
-1.059–1.087. Decode-only work is simply not measurable by this instrument at
+cases, so clearing 1.03 requires `b1·b8 ≥ 1.03³/1.0001 = 1.0926`. This lever
+delivers at most 1.0915 (the most favourable round), short by 0.1% — so it is
+sub-bar on every reading, not only on the conservative one. Decode-only work is simply not measurable by this instrument at
 this magnitude — a finding recorded as CLOSED_DOORS #14, with the requeue being
 the instrument fix rather than the lever.
 

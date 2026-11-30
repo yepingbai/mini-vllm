@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘）：**2.112×**
-- accepted / 总轮次：**8 / 88**
+- accepted / 总轮次：**8 / 89**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -110,6 +110,7 @@
 | 86 | `191001` | 2026-11-30T19:14:59 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | docs-only: 12 stale governance citations repointed at the lines they describe; perf_index 1.0000 by construction |
 | 87 | `192001` | 2026-11-30T19:29:28 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | decode-path ATen dispatch merge (q/k RMSNorm+RoPE into one call each): bit-exact 6/6 and -364 dispatches/step, but measured ceiling is index 1.019-1.026 < 1.03 (prefill pinned at 1.0001, so the bar needs b1*b8 >= 1.0927 vs 1.059-1.087 achieved), and the unconditional form regresses prefill_512 by 11% (breaching the 0.95 floor). Escape clause applied: no gate time burned. Candidate held as a re-appliable patch; landed only the test repair for the red prerelease suite. |
 | 88 | `193007` | 2026-11-30T19:37:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | detokenizer floor scan memoised: O(min_tokens) per token becomes O(1) amortised (244->0.9 us/step at min_tokens=2048); zero effect on every gate case because the gate runs min_tokens=0, so not gated |
+| 89 | `194006` | 2026-11-30T19:43:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | corrects four factual defects in row 14 and the README KV-fit claim, fixes 192001's prose/field contradictions, and lands the first tests for allocate_kv_mirror; docs/test-only, no gate |
 
 ## 读图规则
 
