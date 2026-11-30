@@ -122,6 +122,25 @@ class AsyncLLMEngine:
         if self._shutdown.is_set():
             raise RuntimeError("engine has been shut down")
 
+    def _claim(self, state: _ActiveRequest) -> None:
+        """Reserve ``state.request_id`` for this request, or refuse the caller.
+
+        ``dict.setdefault`` is a single C-level operation, so two ``generate``
+        calls racing on the same id cannot both win.  The loser must leave the
+        slot alone: it belongs to the request already in flight.  Overwriting it
+        (the previous behaviour) orphaned that request -- its sequence kept
+        decoding with nobody owning it, and ``_process`` resolved the sequence id
+        back to the *new* state, which is how one request's tokens could be
+        detokenized into another request's output stream.
+
+        A ``request_id`` is reserved from claim until the worker drops the state
+        after the terminal output, so reusing an id after completion is fine.
+        """
+        if self._requests.setdefault(state.request_id, state) is not state:
+            # Refused before anything is enqueued; never pop, the slot is not ours.
+            state.finished = True
+            raise ValueError(f"request_id {state.request_id!r} is already in flight")
+
     def _fail(self, state: _ActiveRequest) -> None:
         """Hand the fatal error to one waiting request so it raises instead of hanging."""
         if state.finished:
@@ -131,6 +150,21 @@ class AsyncLLMEngine:
             self._seq_to_request.pop(state.seq.seq_id, None)
         self._requests.pop(state.request_id, None)
         self._emit(state, self._fatal_runtime_error())
+        self._emit(state, _DONE)
+
+    def _fail_with(self, state: _ActiveRequest, seq, exc: BaseException) -> None:
+        """Retire one request with ``exc`` and release its sequence.
+
+        Unlike :meth:`_fail` this does not need an engine-wide fatal error, so it
+        can bound a single bad request without touching the rest of the batch.
+        """
+        if state.finished:
+            return
+        state.finished = True
+        self.engine.abort_request(seq.seq_id)
+        self._seq_to_request.pop(seq.seq_id, None)
+        self._requests.pop(state.request_id, None)
+        self._emit(state, exc)
         self._emit(state, _DONE)
 
     def _fail_pending(self) -> None:
@@ -178,7 +212,7 @@ class AsyncLLMEngine:
             loop=asyncio.get_running_loop(),
             queue=asyncio.Queue(),
         )
-        self._requests[request_id] = state
+        self._claim(state)
         self._inbound.put(state)
         if self._fatal is not None:
             # The thread died between the check above and the enqueue; nothing
@@ -380,7 +414,15 @@ class AsyncLLMEngine:
             if state is None or state.finished:
                 continue
             detokenizer = state.detokenizer
-            assert detokenizer is not None
+            if detokenizer is None:
+                # Unreachable while ``_claim`` keeps one live state per id
+                # (``_submit`` binds ``seq`` and ``detokenizer`` together on this
+                # very thread).  Kept as a *per-request* failure so a future
+                # bookkeeping bug bounds itself to one caller: as an assert it
+                # killed the worker thread, stranding every other request and
+                # leaking the aborted sequence's KV block.
+                self._fail_with(state, seq, RuntimeError(f"request {state.request_id!r} has no detokenizer"))
+                continue
             delta = detokenizer.update(seq.completion_token_ids) if output.token_id is not None else ""
 
             # A stop string may appear before the engine's own stop condition.

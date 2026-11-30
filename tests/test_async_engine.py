@@ -457,6 +457,153 @@ async def repeated_close(engine, calls):
     assert scheduler["num_free_kvcache_blocks"] == scheduler["num_kvcache_blocks"]
 
 
+async def drain_text(stream) -> str:
+    """Concatenate every delta of one generate() stream."""
+    text = ""
+    async for chunk in stream:
+        text = chunk.outputs[0].text
+    return text
+
+
+async def assert_duplicate_refused(engine, params, request_id):
+    """The duplicate must raise ``ValueError`` on its first iteration.
+
+    Bounded by ``wait_for`` so an admitted duplicate shows up as a clean
+    ``pytest.fail`` instead of a 20 s hang (that hang *is* the bug: the second
+    request waits for a stream nobody will ever feed).
+    """
+    stream = engine.generate(PROMPT, params, request_id)
+    try:
+        chunk = await asyncio.wait_for(stream.__anext__(), 5.0)
+    except ValueError as exc:
+        assert request_id in str(exc) and "already in flight" in str(exc), str(exc)
+    except asyncio.TimeoutError:
+        pytest.fail("the duplicate request_id was admitted instead of refused")
+    else:  # pragma: no cover - only reachable before the fix
+        pytest.fail(f"the duplicate request_id produced output: {chunk.outputs[0].text!r}")
+
+
+async def park_worker(engine):
+    """Freeze the worker inside step() and return the gate that unfreezes it."""
+    gate = _Gate(engine.engine.step, lambda: True)
+    engine.engine.step = gate
+    return gate
+
+
+def test_duplicate_live_request_id_is_refused_and_survivor_completes(tiny_model):
+    """A duplicate id must be refused, not silently evict the request in flight.
+
+    Before the fix ``generate`` overwrote ``_requests[request_id]``.  The
+    incumbent's sequence stayed in the batch but its id resolved to the *new*
+    state, so the next step hit ``assert detokenizer is not None`` in
+    ``_process``: the worker thread died fatally, the incumbent's stream never
+    received a terminal item (it hung forever) and its KV block leaked.
+    """
+    engine = make_engine(tiny_model)
+    params = SamplingParams(max_tokens=64, ignore_eos=True, temperature=0.0)
+
+    async def scenario():
+        reference = await drain_text(engine.generate(PROMPT, params, "reference"))
+
+        stream = engine.generate(PROMPT, params, "dup-a")
+        await stream.__anext__()  # the incumbent is now decoding
+        gate = await park_worker(engine)
+        try:
+            parked = asyncio.ensure_future(stream.__anext__())
+            await wait_event(gate.entered, "entered step()")
+
+            incumbent = engine._requests["dup-a"]
+            seq = incumbent.seq
+            assert seq is not None
+
+            await assert_duplicate_refused(engine, params, "dup-a")
+
+            assert engine.is_fatal() is False, "refusing a duplicate must not kill the worker"
+            assert engine._requests["dup-a"] is incumbent, "the incumbent lost its slot"
+            assert engine._seq_to_request[seq.seq_id] == "dup-a"
+            assert engine.stats()["active_requests"] == 1
+
+            gate.release.set()
+            await wait_event(gate.left, "left step()")
+            await parked
+            text = await drain_text(stream)
+        finally:
+            gate.release.set()
+            engine.engine.step = gate._real
+
+        assert text == reference, "the surviving request produced different text"
+        assert seq.num_completion_tokens == 64
+        assert engine.is_fatal() is False
+        assert engine._requests == {}
+        assert engine._seq_to_request == {}
+        scheduler = engine.engine.scheduler.stats()
+        assert scheduler["num_free_kvcache_blocks"] == scheduler["num_kvcache_blocks"], (
+            "a refused duplicate must not leak or strand a KV block"
+        )
+
+    asyncio.run(asyncio.wait_for(scenario(), TIMEOUT))
+
+
+def test_refused_duplicate_queues_nothing_and_keeps_the_incumbent_streaming(tiny_model):
+    """The refusal happens before the enqueue, so no inert work is left behind."""
+    engine = make_engine(tiny_model)
+    params = SamplingParams(max_tokens=64, ignore_eos=True, temperature=0.0)
+
+    async def scenario():
+        stream = engine.generate(PROMPT, params, "dup-b")
+        await stream.__anext__()
+        gate = await park_worker(engine)
+        try:
+            parked = asyncio.ensure_future(stream.__anext__())
+            await wait_event(gate.entered, "entered step()")
+
+            queued_before = (engine._inbound.qsize(), engine._control.qsize(), engine._stats["waiting"])
+            await assert_duplicate_refused(engine, params, "dup-b")
+
+            assert engine._inbound.qsize() == queued_before[0], "the refused request was enqueued"
+            assert engine._control.qsize() == queued_before[1], (
+                "the refused request queued a control message that would abort the incumbent"
+            )
+            assert engine._stats["waiting"] == queued_before[2]
+
+            gate.release.set()
+            await wait_event(gate.left, "left step()")
+            await parked
+            chunks = []
+            async for chunk in stream:
+                chunks.append(chunk)
+        finally:
+            gate.release.set()
+            engine.engine.step = gate._real
+
+        assert chunks, "the incumbent stopped streaming after a duplicate was refused"
+        assert chunks[-1].outputs[0].finish_reason == "length", (
+            f"finish_reason={chunks[-1].outputs[0].finish_reason!r}: the refusal aborted the incumbent"
+        )
+        assert engine.is_fatal() is False
+
+    asyncio.run(asyncio.wait_for(scenario(), TIMEOUT))
+
+
+def test_request_id_is_reusable_after_the_request_completed(tiny_model):
+    """The claim is a reservation, not a permanent used-id set."""
+    engine = make_engine(tiny_model)
+    params = SamplingParams(max_tokens=8, ignore_eos=True, temperature=0.0)
+
+    async def scenario():
+        first = await drain_text(engine.generate(PROMPT, params, "again"))
+        assert "again" not in engine._requests
+
+        second = await drain_text(engine.generate(PROMPT, params, "again"))
+
+        assert second == first
+        assert engine._requests == {}
+        assert engine._control.empty()
+        assert engine.is_fatal() is False
+
+    asyncio.run(asyncio.wait_for(scenario(), TIMEOUT))
+
+
 def test_client_close_aborts_the_decoding_sequence(tiny_model):
     engine = make_engine(tiny_model)
     calls = record_aborts(engine)
