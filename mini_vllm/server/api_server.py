@@ -303,7 +303,9 @@ def create_app(
 
         if body.stream:
             return StreamingResponse(
-                _stream_completions(engine, jobs, params, request_id, model_name, created, include_usage),
+                _stream_completions(
+                    engine, jobs, params, request_id, model_name, created, include_usage, body.n
+                ),
                 media_type="text/event-stream",
                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
             )
@@ -337,8 +339,14 @@ def create_app(
             },
         }
 
-    async def _stream_completions(engine, jobs, params, request_id, model_name, created, include_usage):
+    async def _stream_completions(
+        engine, jobs, params, request_id, model_name, created, include_usage, n
+    ):
         queue: asyncio.Queue = asyncio.Queue()
+        # Per-choice usage, aggregated once at the end: OpenAI streams a single
+        # extra chunk (before [DONE]) whose usage covers the whole request, so
+        # the prompt is billed once per prompt no matter how many choices ran.
+        usages: dict[int, object] = {}
 
         async def worker(index: int, prompt, rid: str):
             try:
@@ -377,19 +385,29 @@ def create_app(
                     }
                 )
                 if output.finished and include_usage:
-                    yield _sse(
-                        {
-                            "id": request_id,
-                            "object": "text_completion",
-                            "created": created,
-                            "model": model_name,
-                            "choices": [],
-                            "usage": _usage_dict(output.usage),
-                        }
-                    )
+                    usages[index] = output.usage
         finally:
             for task in tasks:
                 task.cancel()
+        if include_usage and usages:
+            prompt_tokens = sum(
+                usage.prompt_tokens for index, usage in usages.items() if index % n == 0
+            )
+            completion_tokens = sum(usage.completion_tokens for usage in usages.values())
+            yield _sse(
+                {
+                    "id": request_id,
+                    "object": "text_completion",
+                    "created": created,
+                    "model": model_name,
+                    "choices": [],
+                    "usage": {
+                        "prompt_tokens": prompt_tokens,
+                        "completion_tokens": completion_tokens,
+                        "total_tokens": prompt_tokens + completion_tokens,
+                    },
+                }
+            )
         yield _sse("[DONE]")
 
     # ----------------------------------------------------------- chat interface
@@ -472,6 +490,7 @@ def create_app(
 
         yield chunk(0, {"role": "assistant", "content": ""})
         queue: asyncio.Queue = asyncio.Queue()
+        usages: dict[int, object] = {}
 
         async def worker(index: int):
             try:
@@ -502,10 +521,30 @@ def create_app(
                     yield chunk(index, {"content": completion.delta})
                 yield chunk(index, {}, completion.finish_reason)
                 if include_usage:
-                    yield chunk(index, {}, None, _usage_dict(output.usage))
+                    usages[index] = output.usage
         finally:
             for task in tasks:
                 task.cancel()
+        if include_usage and usages:
+            # OpenAI/vLLM shape: one extra chunk right before [DONE], with
+            # ``choices == []`` and usage for the whole request (the prompt is
+            # billed once, not once per choice).
+            prompt_tokens = usages[min(usages)].prompt_tokens
+            completion_tokens = sum(usage.completion_tokens for usage in usages.values())
+            yield _sse(
+                {
+                    "id": request_id,
+                    "object": "chat.completion.chunk",
+                    "created": created,
+                    "model": model_name,
+                    "choices": [],
+                    "usage": {
+                        "prompt_tokens": prompt_tokens,
+                        "completion_tokens": completion_tokens,
+                        "total_tokens": prompt_tokens + completion_tokens,
+                    },
+                }
+            )
         yield _sse("[DONE]")
 
     # ------------------------------------------------------------------- errors

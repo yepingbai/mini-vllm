@@ -400,3 +400,88 @@ def test_chat_without_template_still_works(client):
         json={"messages": [{"role": "user", "content": "w3 w4"}], "max_tokens": 2, "temperature": 0},
     ).json()
     assert body["choices"][0]["message"]["role"] == "assistant"
+
+
+def test_stream_usage_with_multiple_choices_is_billed_once(client):
+    """``n>1`` + ``include_usage`` bills the prompt once, not once per choice.
+
+    OpenAI's streaming contract is a *single* extra chunk before ``[DONE]``
+    whose ``usage`` covers the whole request (``choices == []``).  Emitting one
+    usage chunk per choice makes the prompt look billed ``n`` times and
+    disagrees with the non-streaming response for the same request.
+    """
+    payload = {"prompt": "w3 w4 w5", "max_tokens": 2, "temperature": 0, "n": 2}
+    non_stream = client.post("/v1/completions", json=payload)
+    assert non_stream.status_code == 200
+    expected = non_stream.json()["usage"]
+
+    with client.stream(
+        "POST",
+        "/v1/completions",
+        json={**payload, "stream": True, "stream_options": {"include_usage": True}},
+    ) as response:
+        events = list(sse_events(response))
+
+    assert events[-1] == "[DONE]"
+    chunks = events[:-1]
+    usage_chunks = [c for c in chunks if c.get("usage") is not None]
+    assert len(usage_chunks) == 1, f"expected 1 whole-request usage chunk, got {len(usage_chunks)}"
+    usage_chunk = usage_chunks[0]
+    assert usage_chunk["choices"] == []
+    # Whole-request accounting must agree byte for byte with the non-stream
+    # response: same prompt tokens (once), same total completion tokens.
+    assert usage_chunk["usage"] == expected
+    # ...and it lands immediately before [DONE], not interleaved between choices.
+    assert chunks[-1] is usage_chunk
+
+    streamed = "".join(
+        c["choices"][0]["text"] for c in chunks if c.get("choices")
+    )
+    assert len(streamed) == len(non_stream.json()["choices"][0]["text"]) * 2
+
+
+def test_chat_stream_usage_matches_non_stream_and_has_no_choice(client):
+    """``include_usage`` on the chat stream must follow OpenAI's shape.
+
+    The usage chunk is a *single* trailing chunk with ``choices == []`` whose
+    usage covers the whole request.  Emitting it on a chunk that still carries
+    a choice (with ``finish_reason`` null) both mis-shapes the stream and, for
+    ``n > 1``, repeats ``prompt_tokens`` once per candidate.
+    """
+    payload = {
+        "messages": [{"role": "user", "content": "w3 w4 w5"}],
+        "max_tokens": 2,
+        "temperature": 0,
+        "n": 2,
+    }
+    non_stream = client.post("/v1/chat/completions", json=payload)
+    assert non_stream.status_code == 200
+    expected = non_stream.json()["usage"]
+
+    with client.stream(
+        "POST",
+        "/v1/chat/completions",
+        json={**payload, "stream": True, "stream_options": {"include_usage": True}},
+    ) as response:
+        events = list(sse_events(response))
+
+    assert events[-1] == "[DONE]"
+    chunks = events[:-1]
+    usage_chunks = [c for c in chunks if c.get("usage") is not None]
+    assert len(usage_chunks) == 1, f"expected 1 whole-request usage chunk, got {len(usage_chunks)}"
+    usage_chunk = usage_chunks[0]
+    assert usage_chunk["choices"] == []
+    assert usage_chunk["usage"] == expected
+    assert chunks[-1] is usage_chunk
+    assert all("usage" not in c for c in chunks[:-1])
+
+    # A single choice gets the same shape (choices == [] on the usage chunk).
+    with client.stream(
+        "POST",
+        "/v1/chat/completions",
+        json={**payload, "n": 1, "stream": True, "stream_options": {"include_usage": True}},
+    ) as response:
+        single = list(sse_events(response))
+    single_usage = [c for c in single[:-1] if c.get("usage") is not None]
+    assert len(single_usage) == 1
+    assert single_usage[0]["choices"] == []
