@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 68**
+- accepted / 总轮次：**7 / 69**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -90,6 +90,7 @@
 | 66 | `154326` | 2026-11-30T15:51:18 | rejected | — | — → — | — → — | — → — | None/None | gate-inert correctness landing: block_size 1 now allocates one KV block per decode token (BlockManager._needs_new_block), so a legal config stops raising IndexError with prefix caching on and stops silently overwriting the previous token's KV with it off. The gate pins block_size 32 with 128/512-token prompts where the new predicate is identical to the old one, so no gate was burned. |
 | 67 | `155137` | 2026-11-30T15:57:31 | rejected | — | — → — | — → — | — → — | None/None | load_model routed tensors by substring and never verified shard completeness, so a checkpoint holding only mlp.gate_proj.weight loaded silently with uninitialized gate_up_proj rows 8:15 (NaN downstream); now planned and validated before any byte is copied |
 | 68 | `160003` | 2026-11-30T16:14:51 | rejected | — | — → — | — → — | — → — | None/None | detokenizer _emit froze for good once a tokenizer rewrote already-emitted text, silently dropping the rest of the completion while finish_reason stayed length; it now resyncs at the divergence point |
+| 69 | `161533` | 2026-11-30T16:21:30 | rejected | — | — → — | — → — | — → — | None/None | Gate-inert correctness landing: ModelRunner.__init__ now publishes config.kvcache_block_size to the process-global Sequence class state before warmup builds any Sequence, so a spawned tp>1 worker no longer keeps the module default 256 and writes decode tokens into the wrong block's slots. No gate burned: the call republishes the value LLMEngine already set, tp>1 raises NotImplementedError on this non-CUDA box, and loadavg was 47.6-63.0 so nothing would have been measurable. |
 
 ## 读图规则
 
