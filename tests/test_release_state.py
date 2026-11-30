@@ -293,3 +293,37 @@ def test_accepted_row_without_derivable_ratios_fails_closed(tmp_path):
     problems = report["problems"]
     assert report["accepted"] == 1
     assert any("no derivable b1/b8/prefill ratio" in p and "081008" in p for p in problems), problems
+
+
+def test_accepted_row_claiming_a_partial_accuracy_sweep_fails(tmp_path):
+    """G2_accuracy is the row's own boolean; the accuracy block is the evidence.
+
+    A row that records 11/12 exact with ``passed`` still true is canonically
+    "accepted" and its perf_index still multiplies the chain, so every count and
+    chain check stays green.  Only reading exact/total sees it.
+    """
+    repo = make_repo(tmp_path)
+    _write(repo / "benchmarks/ledger/081008.json",
+           dict(ACCEPTED, accuracy={"passed": True, "exact": 11, "total": 12,
+                                    "token_agreement": 0.917}))
+    code, report = run(repo)
+    assert code == 1
+    problems = report["problems"]
+    assert report["accepted"] == 1
+    assert report["cumulative"] == pytest.approx(PERF)
+    assert any("accuracy 11/12 exact is not a clean sweep" in p for p in problems), problems
+
+
+def test_accepted_row_with_non_count_accuracy_pair_fails_closed(tmp_path):
+    """Two ints are not enough: ``exact > total`` and JSON booleans are refused."""
+    repo = make_repo(tmp_path)
+    cases = [{"passed": True, "exact": 13, "total": 12},
+             {"passed": True, "exact": True, "total": True},
+             {"passed": True, "exact": "12", "total": "12"},
+             {"passed": True}]
+    for accuracy in cases:
+        _write(repo / "benchmarks/ledger/081008.json", dict(ACCEPTED, accuracy=accuracy))
+        code, report = run(repo)
+        assert code == 1, accuracy
+        assert any("accuracy block is not a clean sweep" in p for p in report["problems"]), \
+            (accuracy, report["problems"])

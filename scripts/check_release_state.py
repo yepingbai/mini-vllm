@@ -20,6 +20,11 @@ re-derived from the row's own ``metrics`` too, with the formula the gate applies
 (``RELEASE_STANDARD.md:205``, ``run_gate.py:250``): the geometric mean of the
 three case ratios.  A row is refused when its ratios are missing or when they
 imply a different number than the one it records.
+
+``accuracy`` is checked the same way: the gate's ``G2_accuracy`` flag is the
+row's own assertion, so an accepted row whose recorded ``exact``/``total`` pair is
+not a clean sweep (or is not a pair of case counts at all) is refused instead of
+silently multiplying the chain.
 """
 
 from __future__ import annotations
@@ -133,6 +138,25 @@ def main() -> int:
             bad_index.append(f"{cycle['run_id']}: perf_index {_text(cycle['perf_index'])} "
                              f"!= {_text(derived)} re-derived from its own metrics")
 
+    # ``G2_accuracy`` is a boolean the row asserts about itself; the evidence
+    # behind it is the row's ``accuracy`` block, and a *clean sweep* is the only
+    # outcome the standard accepts.  Trusting ``passed`` alone let a re-published
+    # row recording 11/12 exact keep multiplying the chain and ship in a bundle
+    # labelled with its own exact/total -- no other check reads those two numbers.
+    bad_accuracy: list[str] = []
+    for cycle in cycles:
+        if not cycle["accepted"]:
+            continue
+        accuracy = cycle["accuracy"] if isinstance(cycle["accuracy"], dict) else {}
+        exact, total = accuracy.get("exact"), accuracy.get("total")
+        if (isinstance(exact, bool) or isinstance(total, bool)
+                or not isinstance(exact, int) or not isinstance(total, int)):
+            bad_accuracy.append(f"{cycle['run_id']}: accuracy exact/total are not case "
+                                f"counts ({_text(exact)}/{_text(total)})")
+        elif total <= 0 or exact != total:
+            bad_accuracy.append(f"{cycle['run_id']}: accuracy {exact}/{total} exact is "
+                                f"not a clean sweep while G2_accuracy is true")
+
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
     printed_chain = summary.get("cumulative")
@@ -160,6 +184,8 @@ def main() -> int:
         (not bad_gates, "gate not true on an accepted row: " + "; ".join(bad_gates)),
         (not bad_index, "perf_index disagrees with the row's own metrics: "
                         + "; ".join(bad_index)),
+        (not bad_accuracy, "accuracy block is not a clean sweep: "
+                           + "; ".join(bad_accuracy)),
         (_close(printed_chain, chain),
          f"cumulative chain {_text(chain)} != dashboard summary {_text(printed_chain)}"),
         (len(bundles) == accepted,
