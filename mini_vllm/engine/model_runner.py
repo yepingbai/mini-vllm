@@ -328,6 +328,38 @@ class ModelRunner:
                 cu_seqlens = self._to_device(offsets, torch.int64)
         return temperatures, top_ks, top_ps, penalties, token_ids, cu_seqlens
 
+    def prepare_bans(self, seqs: list[Sequence]):
+        """Ids a row must not draw yet, as flat ``(row, id)`` pairs.
+
+        ``min_tokens`` says the first ``min_tokens`` completion tokens may not be
+        eos/stop.  ``Scheduler._finish_reason`` compares ``num_completion_tokens``
+        AFTER the token was appended, so its window is ``n + 1 < min_tokens``; the
+        same predicate is applied here, before the draw, which is what actually
+        keeps the token out of the completion.  Returns ``(None, None)`` -- no
+        allocation, no tensor op -- whenever no row is inside its window.
+        """
+        eos, vocab_size = self.config.eos, self.config.vocab_size
+        rows: list[int] = []
+        ids: list[int] = []
+        for row, seq in enumerate(seqs):
+            params = seq.sampling_params
+            if seq.num_completion_tokens + 1 >= params.min_tokens:
+                continue  # outside the window: eos/stop stay legal
+            banned = set(params.stop_token_ids)
+            if not params.ignore_eos:
+                banned.add(eos)
+            # A -1 eos sentinel or an out-of-range stop id would silently ban the
+            # wrong row entries under negative indexing, so filter, never clamp.
+            banned = {token_id for token_id in banned if 0 <= token_id < vocab_size}
+            if not banned or len(banned) >= vocab_size:
+                continue  # degenerate row: an all -inf logits row must never happen
+            for token_id in banned:
+                rows.append(row)
+                ids.append(token_id)
+        if not ids:
+            return None, None
+        return self._to_device(ids, torch.int64), self._to_device(rows, torch.int64)
+
     # --------------------------------------------------------------- execution
     @torch.inference_mode()
     def run_model(self, input_ids: torch.Tensor, positions: torch.Tensor, is_prefill: bool) -> torch.Tensor:
@@ -351,6 +383,7 @@ class ModelRunner:
         input_ids, positions = self.prepare_prefill(seqs) if is_prefill else self.prepare_decode(seqs)
         if self.rank == 0:
             temperatures, top_ks, top_ps, penalties, history, cu_seqlens = self.prepare_sample(seqs)
+            ban_ids, ban_rows = self.prepare_bans(seqs)
             logits = self.run_model(input_ids, positions, is_prefill)
             token_ids = self.sampler(
                 logits,
@@ -360,6 +393,8 @@ class ModelRunner:
                 repetition_penalties=penalties,
                 token_ids=history,
                 cu_seqlens=cu_seqlens,
+                ban_ids=ban_ids,
+                ban_rows=ban_rows,
             ).tolist()
         else:
             self.run_model(input_ids, positions, is_prefill)

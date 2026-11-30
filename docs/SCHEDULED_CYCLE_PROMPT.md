@@ -127,7 +127,7 @@ logits 改到 4.73e-4（151936 个 head 值里 144913 个不同），仍拿 12/1
 （`linear.py:58`，覆盖 rows 1–8）只在 rows=1,2,3,4,8 逐位等于**同 M** 的 `F.linear`，
 rows=5/6/7 差 6.1e-5，而 `F.linear` 自身也随 M 变（同一行在 M=1 与 M=8 相差 5.7e-5），
 所以只有**同 M 的 fast-vs-slow 比较**才是有意义的等式检验。115006 已把这件事变成断言：
-`tests/test_linear_layout.py`（14 条，1.7 s；115006 时点整套 256 passed / 5.3 s，151152 时点整套 392 条）钉住五种真实权重形状在
+`tests/test_linear_layout.py`（14 条，1.7 s；115006 时点整套 256 passed / 5.3 s，152002 时点整套 405 条）钉住五种真实权重形状在
 rows=1/8 的 `torch.equal`、rows=5/6/7 的 1e-3 上界（最小 golden top1−top2 margin 4.38e-3，
 margin/2 = 2.19e-3 之下不可能翻 token）、rows=512 的直落路径，以及强制的 4-panel 分支
 （monkeypatch `_LARGE_WEIGHT_ELEMS`，不分配 64M 元素张量）；变异测试（打乱 panel 列序 /
