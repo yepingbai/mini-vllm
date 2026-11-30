@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T11:46:06+0800",
+ "generated_at": "2026-11-30T12:07:34+0800",
  "git": {
-  "branch": "bench-dev-improved-114011-agent1",
-  "head_sha": "d3bcea21",
-  "head_subject": "bench(113036): ledger + cube-root reachability arithmetic (docs) + corrects the dual-storage cost to +1.76 GB; no gate (8/8 abstain)"
+  "branch": "bench-dev-improved-115006-agent1",
+  "head_sha": "62fa7c04",
+  "head_subject": "docs(114011): correct the admissibility paragraph - the wall applies to precision reduction, not to fp32 layout drift (111014 moved b1 logits 4.7e-4 and still scored 12/12; the shipped panel path is only exact at rows 1,2,3,4,8)"
  },
  "summary": {
-  "cycles": 46,
+  "cycles": 47,
   "accepted": 7,
   "cumulative": 2.023665945823393,
   "latest_perf_index": 0.9996056178318475,
@@ -563,6 +563,18 @@
    "n": 46,
    "run_id": "114011",
    "created_at": "2026-11-30T11:45:55+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 47,
+   "run_id": "115006",
+   "created_at": "2026-11-30T12:07:31+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.023665945823393,

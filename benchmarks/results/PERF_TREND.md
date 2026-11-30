@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 46**
+- accepted / 总轮次：**7 / 47**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -68,6 +68,7 @@
 | 44 | `112001` | 2026-11-30T11:30:12 | rejected | 1.000 | 14.59 → 13.91 | 65.22 → 65.35 | 1368 → 1308 | 12/12 | decode_b1_regressed:0.953 below 0.98 floor; perf_index=0.9996<1.03; run also much noisier than 111014 (b8 rounds 0.924-1.117) |
 | 45 | `113036` | 2026-11-30T11:34:26 | rejected | — | — → — | — → — | — → — | None/None | no landable proposal: every lane abstained with a measured ceiling below 1.03; pack-on-demand is net -371 ms because the panel pack is a transposing copy, not a memcpy |
 | 46 | `114011` | 2026-11-30T11:45:55 | rejected | — | — → — | — → — | — → — | None/None | no perf construction: 6/8 abstain, 2 non-gate deliverables; approved the docs paragraph recording the G2 exactness/admissibility wall (no executable path changed) |
+| 47 | `115006` | 2026-11-30T12:07:31 | rejected | — | — → — | — → — | — → — | None/None | no perf construction: 8 lanes returned 5 abstain and 3 non-perf proposals; TL approved exactly one (tests/test_linear_layout.py, the only executable-path-free deliverable). No perf variable was approved, so no gate was run |
 
 ## 读图规则
 
