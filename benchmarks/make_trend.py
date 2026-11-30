@@ -60,6 +60,24 @@ def metric(entry: dict, case: str, side: str, key: str):
         return None
 
 
+def throughput(entry: dict, case: str, side: str):
+    """The one throughput definition this report plots: token->token, TTFT excluded.
+
+    Every gate artifact records two numbers per case and side. ``decode_tok_s``
+    measures the window from the batch's first emitted token to its last, so
+    prefill/TTFT is outside the denominator. ``out_tok_s`` counts every output
+    token over the whole wall clock, so it carries that first-token window
+    inside it and is systematically smaller.
+
+    Both sides of a case must be read with the same definition, otherwise the
+    vertical gap between the two lines in the "Absolute decode throughput"
+    figure silently contains the baseline's TTFT instead of a measured
+    difference. ``out_tok_s`` is only the fallback for old records that carry
+    no ``decode_tok_s`` at all.
+    """
+    return metric(entry, case, side, "decode_tok_s") or metric(entry, case, side, "out_tok_s")
+
+
 def main() -> None:
     entries = load()
     RESULTS.mkdir(parents=True, exist_ok=True)
@@ -95,12 +113,10 @@ def main() -> None:
     )
     (FIGS / "perf_trend.svg").write_text(perf_svg)
 
-    b1_base = [metric(e, "decode_b1", "baseline", "out_tok_s") for e in entries]
-    b8_base = [metric(e, "decode_b8", "baseline", "out_tok_s") for e in entries]
-    b1_cand = [(x, metric(e, "decode_b1", "candidate", "decode_tok_s")
-                or metric(e, "decode_b1", "candidate", "out_tok_s")) for x, e in zip(xs, entries)]
-    b8_cand = [(x, metric(e, "decode_b8", "candidate", "decode_tok_s")
-                or metric(e, "decode_b8", "candidate", "out_tok_s")) for x, e in zip(xs, entries)]
+    b1_base = [throughput(e, "decode_b1", "baseline") for e in entries]
+    b8_base = [throughput(e, "decode_b8", "baseline") for e in entries]
+    b1_cand = [(x, throughput(e, "decode_b1", "candidate")) for x, e in zip(xs, entries)]
+    b8_cand = [(x, throughput(e, "decode_b8", "candidate")) for x, e in zip(xs, entries)]
     b1_ref = [(x, v) for x, v in zip(xs, b1_base) if v]
     b8_ref = [(x, v) for x, v in zip(xs, b8_base) if v]
     abs_svg = line_chart(
