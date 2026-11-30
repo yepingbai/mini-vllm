@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 94**
+- accepted / 总轮次：**8 / 95**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -116,6 +116,7 @@
 | 92 | `203001` | 2026-11-30T20:31:03 | rejected | 1.000 | — → — | — → — | — → — | None/None | gate-inert: dashboard-only. Version-row click left the artifact panel showing the previously selected version; now sets the compare pair and calls render(). New node-vm DOM shim test fails 5/20 without the fix |
 | 93 | `204001` | 2026-11-30T20:50:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf variable changed (all four perf lanes empty, bar needs b1*b8>=1.0926); landed the dashboard broken-index fix instead, plus an auxiliary base-to-tip measurement |
 | 94 | `205057` | 2026-11-30T20:55:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf variable changed (four perf lanes empty again); relabelled the 2.112x chain product as a chain product and attached the measured endpoint 2.01x |
+| 95 | `210002` | 2026-11-30T21:04:46 | rejected | 1.000 | — → — | — → — | — → — | None/None | load_versions() guarded the manifest loop but not the index.json tail; a malformed auxiliary index aborted the whole static dashboard build. Fixed to mirror the sibling loader; no performance variable changed. |
 
 ## 读图规则
 
