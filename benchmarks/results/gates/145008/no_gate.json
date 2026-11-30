@@ -1,0 +1,94 @@
+{
+  "run_id": "145008",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-145008-agent1",
+  "base_sha": "16b0542eccb16b2005fda7d75e1c387cd59f0a0a",
+  "generated_at": "2026-11-30T15:00:13+08:00",
+  "gate_invoked": false,
+  "reason": "No perf variable: all four perf lanes remain structurally closed. attn-145 re-walked the b8 step budget (128.207 ms = GEMM 99.2 [attention 33.0 + MLP 49.5 + head 16.7] + attention core 23.07 [gather 12.83 + store 5.33 + SDPA 5.11] + residual 5.94); a single-case pass needs 10.877 ms and only the gather is large enough, with its best bit-exact implementation short by 0.78 ms = 0.35 sigma of the A/A null. One perf variable per round cannot clear perf_index >= 1.03, so per the escape clause this round records the reason instead of burning gate time.",
+  "loadavg_during_lanes": "8 read-only lanes plus one stale lane on a shared box; no timing claim is made and the round is gate-inert.",
+  "proposal_lanes": [
+    {
+      "id": "mem-145",
+      "lane": "memory",
+      "verdict": "accepted"
+    },
+    {
+      "id": "samp-145",
+      "lane": "sampling",
+      "verdict": "deferred (patch validated, /tmp/samp145/samp145.patch applies clean)"
+    },
+    {
+      "id": "lin-145",
+      "lane": "linear",
+      "verdict": "deferred (patch validated, /tmp/lin145/loader.diff applies clean)"
+    },
+    {
+      "id": "rel-145",
+      "lane": "release",
+      "verdict": "deferred (23/23 prototype tests in /tmp/rel145)"
+    },
+    {
+      "id": "sched-145",
+      "lane": "scheduling",
+      "verdict": "deferred; independently confirmed the retry this round deletes is unreachable for max_num_seqs >= 1 and a no-op for max_num_seqs <= 0"
+    },
+    {
+      "id": "meth-145",
+      "lane": "methodology",
+      "verdict": "deferred (4 candidate follow-ups ranked; provenance passthrough is the smallest)"
+    },
+    {
+      "id": "corr-145",
+      "lane": "correctness",
+      "verdict": "running at commit; async fail-fast spec continues next round"
+    },
+    {
+      "id": "attn-145",
+      "lane": "attention",
+      "verdict": "gate-inert confirmation, no proposal"
+    }
+  ],
+  "accepted_change": {
+    "proposal": "mem-145",
+    "summary": "Validate the KV pool at configuration time and admit prompts at the engine boundary, so an unusable configuration fails at startup instead of deadlocking the first step. Four production edits: (1) Config.__post_init__ rejects num_kvcache_blocks < ceil(max_model_len / kvcache_block_size) with the -1/0 auto-size sentinel exempt, and rejects max_model_len < 1 and max_num_seqs < 1; (2) ModelRunner.allocate_kv_cache re-checks the same floor after auto-sizing and never clamps upwards; (3) LLMEngine.add_request rejects a prompt of len >= max_model_len before a Sequence exists; (4) Scheduler loses the provably-dead allow_retry recursion and now reports num_total_blocks instead of num_free_blocks, dropping the max_num_seqs remedy.",
+    "why_it_is_correct": "Before this change the config never compared the pool to the sequence length: 63 blocks with max_model_len=2048 and block_size=32 starts fine, the scheduler preempts its only sequence and then raises with num_free_blocks == num_total_blocks, and async_engine's except BaseException converts that into a dead engine with in-flight requests answered HTTP 200 finish_reason=\"abort\". The `>=` in (3) is load-bearing: postprocess appends a token before _finish_reason tests num_tokens >= max_model_len, so a prompt of exactly max_model_len tokens used to grow to max_model_len+1 and exceed the pool floor.",
+    "evidence": "mini_vllm/config.py:66-82, mini_vllm/engine/model_runner.py:192-203, mini_vllm/engine/llm_engine.py:75-80, mini_vllm/engine/scheduler.py:61-64 and 113-127; benchmarks/results/gates/145008/pytest.json; 384 tests green.",
+    "review": "mem-145 audited the applied diff and demanded six corrections (both error messages must name the remedies, the model-runner test must exercise the auto-size path rather than an explicit pool, the two docs tables that advertised 256 blocks without max_model_len, the bench_cpu S3/S7 prompt-length dependency, and the queued-sequence hygiene in the prompt test). All six were applied before commit, plus the two residuals sched-145 found (max_num_seqs < 1 and the misleading comments)."
+  },
+  "docs_errata": [
+    "docs/RELEASE_STANDARD.md:130 and docs/OPTIMIZATION_CHARTER.md:83 advertised block_size=32 + num_kvcache_blocks=256 without max_model_len; with the model's own limit (40960) that pool needs 1280 blocks and is now rejected at startup. Both tables now pin max_model_len=2048 and state the floor.",
+    "benchmarks/bench_cpu.py S3/S7 sweep up to 2048-token prompts while --max-model-len is user-settable; the docstrings and the argparse help now record that values below 2049 make those scenarios fail at add_request instead of silently truncating.",
+    "README gained the startup-validation bullet; the suite size moved 379 -> 384 in README:248, README:280, docs/TEAM_PROTOCOL.md:220 and docs/SCHEDULED_CYCLE_PROMPT.md:130."
+  ],
+  "deferred_with_plan": [
+    {
+      "proposal": "corr-145",
+      "next_step": "Fail-fast in async_engine: a _fatal flag set in the step-loop except, is_alive(), the check at the top of generate(), a fail path that finishes each request inside its own try/except, plus a catch-all @app.exception_handler(Exception) with the parameterised error_response and /health reading is_alive() (503). Tests need TestClient(app, raise_server_exceptions=False)."
+    },
+    {
+      "proposal": "samp-145",
+      "next_step": "Move the min_tokens ban before the draw: _apply_token_bans(logits, ids, mask) after _apply_repetition_penalty and before the all-greedy short-circuit, with an additive prepare_bans(seqs) in model_runner returning (None, None) outside the window. Predicate is seq.num_completion_tokens + 1 < min_tokens; OOV stop ids are ignored, never clamped. Patch at /tmp/samp145/samp145.patch, 8/8 tensor probes and 864-cell predicate equivalence done."
+    },
+    {
+      "proposal": "lin-145",
+      "next_step": "Track loader completeness per (parameter, shard): invert packed_modules_mapping into expected arrival sets (qkv {q,k,v}, gate_up {0,1}), match the module component by exact equality, compare sets keyed on the full parameter name, raise on 0 < |arrived| < |expected|. Patch at /tmp/lin145/loader.diff with 9 new tests in tests/test_loader_shard_accounting.py."
+    },
+    {
+      "proposal": "rel-145",
+      "next_step": "check_release_state.py must prove dashboard git.head_sha is an ANCESTOR of origin/prerelease (never equality), for both the working tree and <ref>:dashboard.json, using rev-parse --disambiguate= (with the '=' form), cat-file -t, and fail closed on shallow clones. /tmp/rel145 has the 11 new tests (12 -> 23) and the runbook section 7 rewrite; docs/CYCLE_RUNBOOK.md:152-160 and the duplicated stale step in docs/SCHEDULED_CYCLE_PROMPT.md:29-37 must move together."
+    },
+    {
+      "proposal": "sched-145",
+      "next_step": "max_num_seqs is not enforced against resident sequences: the prefill guard counts only len(scheduled_seqs), so running grows to KV capacity (6x the cap measured). Fix by counting running plus only the not-yet-running entries of scheduled_seqs; the naive len(running)+len(scheduled_seqs) form is wrong (breaks two tests, 20% slower)."
+    },
+    {
+      "proposal": "meth-145",
+      "next_step": "Copy provenance into the ledger entry (0/60 entries carry it today), then assert ledger run_id == comparison.run_id, then enforce the gates/<run_id>/comparison.json artifact. Separately: decide() silently skips a None CV while still using the same single sample in the geometric mean, and record_ledger accepts accepted with G4=false."
+    }
+  ],
+  "doors": {
+    "attention": "unchanged from 144001: gather 12.83 ms is the only lever >= the 10.877 ms single-case bar, its bit-exact mirror measured 10.10 ms (gap 0.78 ms = 0.61% of step = 0.35 sigma of the A/A null), so #1 reopens by a new paired measurement only; store 5.33, SDPA 5.11 and residual 5.94 are each below 1.03 even if fully deleted.",
+    "perf_verdict": "All four perf lanes closed; no gate burned, no perf claim made this round."
+  }
+}

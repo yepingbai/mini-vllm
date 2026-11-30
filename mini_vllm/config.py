@@ -63,6 +63,25 @@ class Config:
         else:
             self.max_model_len = min(int(self.max_model_len), int(max_positions))
 
+        # A pool that cannot hold one full-length sequence can never serve a
+        # request: the scheduler preempts its only sequence and then has nowhere
+        # to put it.  Reject that up front instead of failing at the first step.
+        # ``0`` means "size the pool from available memory", so it is exempt.
+        if self.max_model_len < 1:
+            raise ValueError(f"max_model_len must be positive, got {self.max_model_len}")
+        if self.max_num_seqs < 1:
+            # With no admission slot the scheduler can never place a sequence and
+            # reports it as a KV shortage, which sends the user after the wrong knob.
+            raise ValueError(f"max_num_seqs must be positive, got {self.max_num_seqs}")
+        min_blocks = (self.max_model_len + self.kvcache_block_size - 1) // self.kvcache_block_size
+        if 0 < self.num_kvcache_blocks < min_blocks:
+            raise ValueError(
+                f"num_kvcache_blocks={self.num_kvcache_blocks} cannot hold a single sequence "
+                f"of max_model_len={self.max_model_len} tokens at kvcache_block_size="
+                f"{self.kvcache_block_size} (needs at least {min_blocks} blocks): raise "
+                f"num_kvcache_blocks to >= {min_blocks} or lower max_model_len"
+            )
+
         self.dtype = self._resolve_dtype()
         if self.served_model_name is None:
             self.served_model_name = os.path.basename(os.path.normpath(self.model))

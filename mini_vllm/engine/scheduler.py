@@ -59,9 +59,9 @@ class Scheduler:
 
     # --------------------------------------------------------------- scheduling
     def schedule(self) -> tuple[list[Sequence], bool]:
-        return self._schedule(allow_retry=True)
+        return self._schedule()
 
-    def _schedule(self, allow_retry: bool) -> tuple[list[Sequence], bool]:
+    def _schedule(self) -> tuple[list[Sequence], bool]:
         scheduled_seqs: list[Sequence] = []
         num_batched_tokens = 0
 
@@ -111,17 +111,17 @@ class Scheduler:
                 scheduled_seqs.append(seq)
 
         if not scheduled_seqs:
-            # Every running sequence was preempted: retry the prefill pass, which
-            # can now use the freed blocks.
-            if self.running and allow_retry:
-                return self._schedule(allow_retry=False)
+            # Reaching this point means the decode pass either preempted every
+            # running sequence or ran nothing at all, and the prefill pass admitted
+            # nothing -- the pool cannot hold a single sequence.  Retrying the
+            # prefill pass cannot help: preemption freed nothing to allocate.
             if self.waiting:
                 seq = self.waiting[0]
                 raise RuntimeError(
                     "KV cache is too small to run a single sequence: "
-                    f"{self.block_manager.num_free_blocks} free blocks x {self.block_size} tokens, "
+                    f"{self.block_manager.num_total_blocks} total blocks x {self.block_size} tokens, "
                     f"sequence {seq.seq_id} needs {seq.num_blocks} blocks "
-                    "(lower max_model_len/max_num_seqs or raise num_kvcache_blocks)"
+                    "(raise num_kvcache_blocks or lower max_model_len)"
                 )
             raise RuntimeError("scheduler has nothing to run")
 

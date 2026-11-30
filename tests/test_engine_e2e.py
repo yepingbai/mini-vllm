@@ -1,3 +1,4 @@
+import pytest
 import torch
 from transformers import AutoModelForCausalLM
 
@@ -187,17 +188,103 @@ def test_abort_request_stops_generation(tiny_model, prompt_ids):
         llm.exit()
 
 
-def test_kv_cache_too_small_raises(tiny_model, prompt_ids):
-    llm = build_llm(tiny_model, num_kvcache_blocks=2, kvcache_block_size=4, max_model_len=128)
+def test_kv_cache_too_small_is_rejected_at_startup(tiny_model):
+    # A pool that cannot hold one max_model_len sequence can never serve a
+    # request: the scheduler would preempt its only sequence and deadlock.  It is
+    # rejected from the configuration, before any weights are loaded.
+    with pytest.raises(ValueError, match="cannot hold a single sequence"):
+        LLM(
+            tiny_model,
+            device="cpu",
+            dtype="float32",
+            max_model_len=128,
+            kvcache_block_size=4,
+            num_kvcache_blocks=2,
+        )
+
+
+def test_over_long_prompt_is_rejected_by_the_engine(tiny_model):
+    llm = build_llm(tiny_model)
     try:
-        try:
-            generate(llm, prompt_ids, SamplingParams(max_tokens=2, temperature=0.0))
-        except RuntimeError as exc:
-            assert "KV cache is too small" in str(exc)
-        else:  # pragma: no cover - the config above must not fit
-            raise AssertionError("expected a KV cache shortage")
+        with pytest.raises(ValueError, match="max_model_len is 128"):
+            llm.add_request(list(range(128)))
+        # The rejection happens before the sequence is queued.
+        assert llm.scheduler.is_finished()
+        # One token shorter still leaves room to generate.
+        seq = llm.add_request(list(range(127)))
+        assert seq.num_tokens == 127
+        llm.abort_request(seq.seq_id)
+        assert llm.scheduler.is_finished()
     finally:
         llm.exit()
+
+
+def test_kv_cache_floor_is_exactly_ceil_max_model_len_over_block_size(tiny_model):
+    from mini_vllm.config import Config
+
+    # 128 tokens at 4-token blocks: 31 blocks is one short, 32 is the floor.
+    with pytest.raises(ValueError, match="needs at least 32 blocks"):
+        Config(tiny_model, max_model_len=128, kvcache_block_size=4, num_kvcache_blocks=31)
+    accepted = Config(tiny_model, max_model_len=128, kvcache_block_size=4, num_kvcache_blocks=32)
+    assert accepted.num_kvcache_blocks == 32
+    # A non-divisible max_model_len still needs a whole trailing block.
+    with pytest.raises(ValueError, match="needs at least 33 blocks"):
+        Config(tiny_model, max_model_len=129, kvcache_block_size=4, num_kvcache_blocks=32)
+    # The auto-size sentinels are exempt: the floor is checked after sizing.
+    for sentinel in (-1, 0):
+        auto = Config(tiny_model, max_model_len=128, kvcache_block_size=4, num_kvcache_blocks=sentinel)
+        assert auto.num_kvcache_blocks == sentinel
+
+
+def _bare_model_runner(num_kvcache_blocks, max_num_seqs=1):
+    """A ModelRunner with just the attributes allocate_kv_cache() reads."""
+    from types import SimpleNamespace
+
+    from mini_vllm.engine.model_runner import ModelRunner
+
+    runner = ModelRunner.__new__(ModelRunner)
+    runner.world_size = 1
+    runner.device = "cpu"
+    runner.block_size = 32
+    runner.config = SimpleNamespace(
+        num_kvcache_blocks=num_kvcache_blocks,
+        max_model_len=2048,
+        dtype=torch.float32,
+        gpu_memory_utilization=0.9,
+        max_num_seqs=max_num_seqs,
+    )
+    runner.hf_config = SimpleNamespace(
+        num_hidden_layers=1, num_key_value_heads=1, num_attention_heads=1, hidden_size=32
+    )
+    return runner
+
+
+def test_zero_max_num_seqs_is_rejected(tiny_model):
+    from mini_vllm.config import Config
+
+    # Otherwise the scheduler reports the unusable pool as a KV shortage.
+    with pytest.raises(ValueError, match="max_num_seqs must be positive"):
+        Config(tiny_model, max_num_seqs=0)
+
+
+def test_model_runner_rejects_an_illegal_explicit_pool():
+    # Config already rejects this; the re-check guards a Config built elsewhere.
+    runner = _bare_model_runner(num_kvcache_blocks=4)
+    # Never clamps upwards and never allocates a partial cache.
+    with pytest.raises(RuntimeError, match="needs at least 64 blocks"):
+        runner.allocate_kv_cache()
+
+
+def test_model_runner_rejects_a_pool_that_auto_sizes_below_the_floor(monkeypatch):
+    import mini_vllm.engine.model_runner as model_runner
+
+    # The auto-size path is the only production route into the re-check: nudge
+    # the memory budget down until it can only afford 2 of the 64 required blocks.
+    runner = _bare_model_runner(num_kvcache_blocks=0)
+    block_bytes = runner._kv_block_bytes()
+    monkeypatch.setattr(model_runner, "available_memory_bytes", lambda: 4 * block_bytes)
+    with pytest.raises(RuntimeError, match="needs at least 64 blocks"):
+        runner.allocate_kv_cache()
 
 
 def test_repetition_penalty_changes_greedy_output(tiny_model, prompt_ids):
