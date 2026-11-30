@@ -134,3 +134,36 @@ def test_default_block_size_behavior_is_unchanged(monkeypatch):
 
     # 300 tokens at 256 => 2 blocks, last block holds 44 tokens; slot 43.
     assert _decode_slot(runner, num_tokens=300, block_table=[0]) == 43
+
+
+def test_second_engine_with_a_different_block_size_fails_loudly(monkeypatch):
+    """Cross-engine poisoning must raise, not return plausible wrong tokens.
+
+    ``Sequence.set_block_size`` is process-global, so a second engine built with
+    a different ``kvcache_block_size`` overwrites it for everybody.  A runner
+    whose own block size no longer matches would then compute decode slots from
+    the wrong geometry and emit wrong tokens silently; the guard makes it loud.
+    """
+    runner, _ = _build_runner(monkeypatch, block_size=8)
+
+    Sequence.set_block_size(8)
+    runner.check_block_size_agrees()  # the healthy case is silent
+
+    Sequence.set_block_size(4)  # a second engine republishes the global
+    with pytest.raises(RuntimeError) as excinfo:
+        runner.run([], is_prefill=False)
+
+    message = str(excinfo.value)
+    assert "Sequence.block_size is 4" in message
+    assert "kvcache_block_size 8" in message
+    assert "second engine" in message
+
+
+def test_block_size_guard_does_not_fire_on_a_normal_engine(monkeypatch):
+    # warmup_model() itself calls run(), so the guard has to be satisfied during
+    # construction -- a false positive here would break every engine.
+    runner, observed = _build_runner(monkeypatch, block_size=32)
+
+    assert observed["block_size_at_warmup"] == 32
+    runner.check_block_size_agrees()
+    assert Sequence.block_size == 32

@@ -385,7 +385,27 @@ class ModelRunner:
         graph.replay()
         return self.model.compute_logits(graph_vars["outputs"][:bs])
 
+    def check_block_size_agrees(self) -> None:
+        """Refuse to step if another engine republished the process-global block size.
+
+        ``Sequence.block_size`` is class state, while the slot arithmetic in
+        ``prepare_decode`` uses *this* runner's ``self.block_size``.  A second
+        engine with a different ``kvcache_block_size`` silently republishes the
+        global (``LLMEngine.__init__``), after which this runner's decode slots
+        address another block's slots: generation keeps producing plausible but
+        wrong tokens instead of failing.  One integer comparison per step turns
+        that into a loud error naming both values.
+        """
+        if Sequence.block_size != self.block_size:
+            raise RuntimeError(
+                f"Sequence.block_size is {Sequence.block_size} but this runner was built for "
+                f"kvcache_block_size {self.block_size}: a second engine in this process "
+                "republished the process-global block size, so KV slots no longer address "
+                "this runner's cache"
+            )
+
     def run(self, seqs: list[Sequence], is_prefill: bool) -> list[int]:
+        self.check_block_size_agrees()
         input_ids, positions = self.prepare_prefill(seqs) if is_prefill else self.prepare_decode(seqs)
         if self.rank == 0:
             temperatures, top_ks, top_ps, penalties, history, cu_seqlens = self.prepare_sample(seqs)
