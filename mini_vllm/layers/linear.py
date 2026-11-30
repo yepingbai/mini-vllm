@@ -19,14 +19,25 @@ def divide(numerator: int, denominator: int) -> int:
 # when M is 2 (batch-1 decode) or 8 (small-batch decode).  See ``_linear``.
 _BMM_PANELS = 8
 
-# Very large weights (the 622 MB ``[151936, 1024]`` LM head) want *fewer*, wider
-# panels: 8 panels of 78 MB reach only ~34 GB/s, 4 panels of 155 MB reach ~52
-# GB/s at 8 threads (M=2 18.2 -> 12.0 ms, M=8 27.7 -> 16.7 ms).  Only the panel
-# count changes, so each logit is still the same K-ordered dot product.
-# The threshold is in *elements*: a row count here is unreachable (the head has
-# 151,936 rows), which is exactly how the first attempt became a silent no-op.
+# Very large weights (the 622 MB ``[151936, 1024]`` LM head) get their own bmm
+# *orientation*: the weight is handed to BLAS as the row-contiguous A operand
+# (``[C, panels, in]``) and the activation as the ``[C, in, rows]`` B operand,
+# instead of the other way round.  Measured at 8 threads on ``[151936, 1024]``
+# (min of 5, every variant matching ``F.linear`` to 1e-3): the transposed-B form
+# streams the head at 33 GB/s (M=8 18.9 ms) and 57 GB/s (M=1 11.0 ms), while the
+# weight-as-A form reaches 42 GB/s (14.8 ms) and 68 GB/s (9.1 ms); it also makes
+# the panel count flat, so the default 8 panels is used for the head too.
+# Only the operand order changes, so each logit is still the same K-ordered dot
+# product.  The threshold is in *elements*: a row count here is unreachable (the
+# head has 151,936 rows), which is exactly how the first attempt became a silent
+# no-op.  Smaller weights keep the transposed-B form, which measured faster for
+# them (qkv/down/o_proj at M=1: 0.68-0.71x in the A-contiguous form).
 _LARGE_WEIGHT_ELEMS = 64_000_000
-_BMM_PANELS_LARGE = 4
+# Panel count of the large-weight branch, in the weight-as-A orientation.  It is
+# the same 8 as the default because that orientation is panel-count flat on the
+# head (C=8/16/32 = 14.8/14.9/14.1 ms at M=8, versus 30.4/30.1/28.5 ms for the
+# transposed-B form, which is why the old 4-panel exception existed).
+_BMM_PANELS_LARGE = 8
 
 
 def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = None) -> torch.Tensor:
@@ -69,11 +80,20 @@ def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = N
             if not padded.is_contiguous():
                 padded = padded.contiguous()
         if use_panels:
-            n_panels = (
-                _BMM_PANELS_LARGE
-                if weight.numel() >= _LARGE_WEIGHT_ELEMS and weight.size(0) % _BMM_PANELS_LARGE == 0
-                else _BMM_PANELS
-            )
+            if weight.numel() >= _LARGE_WEIGHT_ELEMS and weight.size(0) % _BMM_PANELS == 0:
+                # Large-weight (LM head) branch: weight-as-A orientation.  Only
+                # this branch changes; every other shape keeps the transposed-B
+                # form below, which measured faster for them.
+                n_panels = _BMM_PANELS_LARGE
+                panels = weight.size(0) // n_panels
+                # [C, panels, in] is row-contiguous, so BLAS reads it as A.
+                weight_panels = weight.view(n_panels, panels, weight.size(1))
+                out = torch.bmm(weight_panels, padded.expand(n_panels, -1, -1).transpose(1, 2))
+                # [C, panels, rows] -> [rows, C * panels]; panel c holds output
+                # columns c*panels .. (c+1)*panels - 1, so this keeps column order.
+                out = out.permute(2, 0, 1).reshape(padded.size(0), weight.size(0))
+                return out[:rows]
+            n_panels = _BMM_PANELS
             panels = weight.size(0) // n_panels
             weight_panels = weight.view(n_panels, panels, weight.size(1)).transpose(1, 2)
             out = torch.bmm(padded.expand(n_panels, -1, -1), weight_panels)
