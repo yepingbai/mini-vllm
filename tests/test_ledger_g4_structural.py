@@ -196,3 +196,45 @@ def test_real_archived_sentinel_entry_stays_true() -> None:
     # The ledger keeps metrics and the reasons but not `kind`; that is the
     # legacy shape the function must read as "assessed and clean" here.
     assert record_ledger.reproducibility(ledger) is True
+
+
+#: The exact strings ``run_gate.decide`` emits for the two round rules.
+ROUNDS_INCOMPLETE = ("rounds_incomplete:3/4", "rounds_incomplete:0/4")
+
+
+@pytest.mark.parametrize("reason", ROUNDS_INCOMPLETE)
+def test_an_incomplete_round_set_cannot_earn_a_green_g4(reason: str) -> None:
+    """A gate that never finished its rounds has no stability evidence.
+
+    ``run_gate.decide`` fails such a run (cycle 220003), but G4 only counted
+    CV breaches and unusable samples, so the ledger still stamped
+    ``G4_reproducibility: true`` and ``gate_registry`` reported the cycle as
+    ``measured_clean`` -- the one status quotable as "G4 assessed and clean".
+    """
+    comparison = _clean()
+    comparison["failure_reasons"].append(reason)
+    assert record_ledger.reproducibility(comparison) is False
+
+
+@pytest.mark.parametrize("reason", ["rounds_not_consistent:0.990,1.000,1.010"])
+def test_rounds_not_consistent_stays_reproducible(reason: str) -> None:
+    """Inconsistent-but-complete rounds are reproducible, just slower.
+
+    The median rule exists so one noisy round cannot veto a real win; archived
+    entries such as 054005/063006 carry this reason and must stay green.  Only
+    a *missing* round is an absence of evidence.
+    """
+    comparison = _clean()
+    comparison["failure_reasons"].append(reason)
+    assert record_ledger.reproducibility(comparison) is True
+
+
+def test_rounds_reasons_do_not_disturb_the_archived_replays() -> None:
+    """Adding the clause must not move a single archived verdict."""
+    for run_id in REAL_COMPARISONS:
+        comparison = _gate(f"{run_id}/comparison.json")
+        reasons = comparison.get("failure_reasons") or []
+        assert not any(
+            isinstance(r, str) and r.startswith("rounds_incomplete:") for r in reasons
+        ), run_id
+        assert record_ledger.reproducibility(comparison) is True

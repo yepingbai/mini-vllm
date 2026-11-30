@@ -22,6 +22,9 @@ CV_FAILURE = re.compile(
     r"^[A-Za-z0-9_]+\.(baseline|candidate)\.(primary_tok_s_cv|ttft_cv)="
 )
 UNUSABLE_SAMPLE = re.compile(r"^unusable_sample:")
+#: A run that could not complete the advertised number of ABBA rounds has no
+#: round-to-round stability evidence at all, so it cannot earn a green G4.
+ROUNDS_INCOMPLETE = re.compile(r"^rounds_incomplete:")
 
 
 def reproducibility(comparison: dict) -> bool | None:
@@ -34,8 +37,9 @@ def reproducibility(comparison: dict) -> bool | None:
         that never happened.
     ``False``
         measured and not reproducible: an anchored CV-breach reason, a dropped
-        (NaN/Inf/non-positive) sample, an invalid gate comparison that never
-        emitted ``metrics``, or a case/side without a finite
+        (NaN/Inf/non-positive) sample, an incomplete round set
+        (``rounds_incomplete``), an invalid gate comparison that never emitted
+        ``metrics``, or a case/side without a finite
         ``primary_tok_s_cv``/``ttft_cv``.
     ``True``
         only for a complete, clean measurement.
@@ -56,7 +60,11 @@ def reproducibility(comparison: dict) -> bool | None:
     for reason in comparison.get("failure_reasons") or []:
         if not isinstance(reason, str):
             continue
-        if CV_FAILURE.match(reason) or UNUSABLE_SAMPLE.match(reason):
+        if (
+            CV_FAILURE.match(reason)
+            or UNUSABLE_SAMPLE.match(reason)
+            or ROUNDS_INCOMPLETE.match(reason)
+        ):
             return False
     for item in metrics.values():
         if not isinstance(item, dict):
