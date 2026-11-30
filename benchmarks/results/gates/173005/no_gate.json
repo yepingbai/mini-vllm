@@ -1,0 +1,41 @@
+{
+ "run_id": "173005",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-173005-agent1",
+ "base_sha": "e954c2bd1bf7f3791f931970bca09cb9e7775324",
+ "release_commit": "7ca0225",
+ "generated_at": "2026-11-30T17:32:20+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (Config sentinel validation + registry pin refresh, no gate burned)",
+ "reason": "num_kvcache_blocks has two sentinels with their own meanings (-1 sizes from available memory, 0 sizes exactly from max_model_len); anything below -1 was neither, and reached allocate_kv_cache as a negative count where it failed as a shape error instead of naming the field. One check now rejects it at construction. The cycle also had to move two gate-registry count pins from 28 to 29 measured rows, because the previous cycle landed the first accepted gate since v007. No gate: the diff is mini_vllm/config.py, two test files and three doc count lines, and it runs once before any model or request exists. The host was finally quiet (loadavg 0.68) but no perf lever was on the table this round; the mirror landed last cycle and the next candidates are hardening items.",
+ "approved": "mem-164007-config-sentinel",
+ "supplement": "none; the single test ships with the approved change, and the registry pin refresh is a consequence of the accepted v008 landing rather than a second variable",
+ "gate_inert_proof": {
+  "claim": "The landing cannot move decode_b1, decode_b8 or prefill_512.",
+  "argument": [
+   "git diff --stat e954c2b..7ca0225 is mini_vllm/config.py, tests/test_engine_e2e.py, tests/test_gate_registry.py and three doc lines.",
+   "The check runs once inside Config.__post_init__, before a model, cache or request exists.",
+   "No module under mini_vllm/layers, models, attention, scheduler, sampling or engine/ is touched; the mirror landed last cycle is unchanged.",
+   "Verified on the landed tip 7ca0225: full suite 444 passed in 11.04 s."
+  ],
+  "measured_cost": "Zero in-gate: one integer comparison at process start."
+ },
+ "defect": {
+  "where": "mini_vllm/config.py: __post_init__ before the min_blocks floor (base e954c2b, :77-79)",
+  "what": "-1 and 0 are documented sentinels but any other negative value was passed through. The floor check `0 < num_kvcache_blocks < min_blocks` is false for every negative, so -2, -100 and -2**31 all survived construction.",
+  "impact": "Measured at base: Config(..., num_kvcache_blocks=-2) constructs. On the CUDA path allocate_kv_cache then computes a negative block count and fails inside the cache allocation with a shape error that never mentions the field the user set.",
+  "repro": "Config(tiny_model, max_model_len=128, kvcache_block_size=4, num_kvcache_blocks=-2) constructs at base; with the patch it raises ValueError('num_kvcache_blocks must be -1 or >= 0, got -2').",
+  "fix": "One comparison placed immediately before the floor check, with both sentinels exempt and asserted to round-trip in the test. Deliberately not folded into the floor: -1 must stay legal even though it is below every floor.",
+  "hard_part": "The trap is that the floor check already looks like it validates this field, and it does -- for every value except the negatives, which are exactly the ones with special meaning. The test therefore pins both sentinels rather than only the rejection."
+ },
+ "bite": {
+  "method": "Revert only mini_vllm/config.py, keep the new test, run it, restore.",
+  "result": "Pre-fix: 1 failed (DID NOT RAISE ValueError) in 0.23 s. Post-fix: 444 passed in 11.04 s, and the registry pins are 17 passed in 0.21 s."
+ },
+ "queued_next": [
+  "corr-164007: three lifecycle interleavings remain in the async engine -- an abandon after _submit's guard inside add_request still decodes one token; generate() after shutdown hangs forever; duplicate request ids cross-deliver outputs. A is one frame past the fix landed in 164007.",
+  "corr-164007 mutation audit: the suite does not kill enable_prefix_caching True->False, seed 0->1, max_num_seqs 512->256, max_num_batched_tokens 16384->8192, or two scheduler bound mutants.",
+  "attn-165003: prefix-ownership fuzz found no correctness hole but a perf-only single-owner hash index miss; optional 3-line mitigation, unmeasurable without a cache-hit metric.",
+  "sched-164007 arg-order pins, attn-164007 prefill-window oracle, samp-164007 detokenizer docstring, doc-164007 README inventory: all bite-verified and waiting."
+ ]
+}
