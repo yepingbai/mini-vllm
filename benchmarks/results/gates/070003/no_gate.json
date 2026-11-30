@@ -37,11 +37,11 @@
   "before_after": "before: a wrong path is reported as a clean archive and the exit code that the cycle contract reads says success. after: the same invocation names the missing path and fails; the intact archive is unchanged.",
   "no_false_refusal": "Whole-archive default discovery on the repo archive prints `scanned 84 evidence dir(s)` / 0 errors / RESULT: PASS / rc 0, and the full suite keeps every existing test (767 -> 772, 0 failures), including the pinned pre-schema behaviour.",
   "negative_control": "tests/test_check_evidence_scan_scope.py against the 29368f9 scripts/check_evidence.py: 3 failed, 2 passed -- the kills are missing-path, missing-env and empty-root; the 2 survivors are the real-archive and pre-schema green-path pins. Against the patched script (sha256 59e4c093...): 5 passed.",
-  "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 772 passed, 1 warning in 20.78s (baseline 767 at 29368f9, delta +5)"
+  "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 772 passed, 1 warning in 20.81s (baseline 767 at 29368f9, delta +5; re-run on the merged tree after the ledger row landed, because the new whole-archive pin requires this cycle's own evidence to be complete)"
  },
  "test_suite": {
   "command": "python -m pytest tests/ -q -p no:cacheprovider",
-  "result": "772 passed, 1 warning in 20.78s",
+  "result": "772 passed, 1 warning in 20.81s",
   "passed": 772,
   "failed": 0,
   "errors": 0,
