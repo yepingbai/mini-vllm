@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T22:16:01+0800",
+ "generated_at": "2026-11-30T22:26:08+0800",
  "git": {
-  "branch": "bench-dev-improved-221001-agent1",
-  "head_sha": "262a337e",
-  "head_subject": "fix(gate): a decode case may not be judged on TTFT-inclusive throughput"
+  "branch": "bench-dev-improved-222002-agent1",
+  "head_sha": "2ec22a3b",
+  "head_subject": "fix(ledger): an incomplete round set can no longer earn a green G4"
  },
  "summary": {
-  "cycles": 102,
+  "cycles": 103,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1235,6 +1235,18 @@
    "n": 102,
    "run_id": "221001",
    "created_at": "2026-11-30T22:15:57+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 103,
+   "run_id": "222002",
+   "created_at": "2026-11-30T22:25:32+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
