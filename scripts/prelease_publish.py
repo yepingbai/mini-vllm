@@ -33,8 +33,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -49,6 +51,17 @@ DASHBOARD = ROOT / "benchmarks" / "results" / "dashboard"
 VERSIONS = ROOT / "benchmarks" / "results" / "versions"
 
 SPARK = "▁▂▃▄▅▆▇█"
+
+#: Dashboard files that ``--check`` compares.  ``make_dashboard.py`` writes
+#: exactly these two into ``--out-dir``.
+DASHBOARD_FILES = ("dashboard.json", "index.html")
+
+#: Everything in the dashboard that legitimately changes between two renders of
+#: the same ledger: the wall clock, and the provenance header.
+_TS_RE = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:?\d{2}|Z)")
+
+#: ``head_subject`` is rendered into the HTML truncated to this many characters.
+_SUBJECT_WIDTH = 46
 
 
 def run(cmd: list[str], *, check: bool = True) -> subprocess.CompletedProcess:
@@ -65,6 +78,92 @@ def py(*args: str) -> None:
 
 def git(*args: str, check: bool = True) -> str:
     return run(["git", *args], check=check).stdout.strip()
+
+
+def git_provenance() -> tuple[str, str, str]:
+    """``(branch, short sha, subject)`` of the commit a dashboard would record."""
+    return (
+        git("rev-parse", "--abbrev-ref", "HEAD", check=False),
+        git("rev-parse", "--short=8", "HEAD", check=False),
+        git("log", "-1", "--pretty=%s", check=False),
+    )
+
+
+def mask_volatile(text: str, provenances: list[tuple[str, str, str]]) -> str:
+    """Blank out the render stamp and every provenance value that may differ.
+
+    ``--check`` compares a fresh render against the committed one, and those two
+    are produced from *different commits*: the committed dashboard records the
+    release commit while the working tree sits one commit later (the cycle's
+    chore commit), and the checkout may even be a bench branch.  Without this
+    masking every ``--check`` would report a stale dashboard for a tree whose
+    ledger, trend and versions are all perfectly up to date.
+
+    Only values that the renderer copies verbatim from git are replaced, so a
+    genuine content difference still shows up.
+    """
+    for branch, sha, subject in provenances:
+        if subject:
+            text = text.replace(subject, "<SUBJECT>")
+            text = text.replace(subject[:_SUBJECT_WIDTH], "<SUBJECT>")
+        if sha:
+            text = text.replace(sha, "<SHA>")
+        if branch:
+            text = text.replace(branch, "<BRANCH>")
+    return _TS_RE.sub("<TIMESTAMP>", text)
+
+
+def _masked_json(blob: str, provenances: list[tuple[str, str, str]]) -> dict:
+    """Parse, drop the render stamp, mask provenance, and re-serialise canonically."""
+    data = json.loads(blob)
+    data.pop("generated_at", None)
+    if isinstance(data.get("git"), dict):
+        data["git"] = {"branch": "<BRANCH>", "head_sha": "<SHA>", "head_subject": "<SUBJECT>"}
+    return json.loads(mask_volatile(json.dumps(data, sort_keys=True, ensure_ascii=False), provenances))
+
+
+def committed_provenance() -> tuple[str, str, str]:
+    """Provenance recorded *inside* the committed dashboard, if readable."""
+    path = DASHBOARD / "dashboard.json"
+    try:
+        recorded = json.loads(path.read_text()).get("git") or {}
+    except (OSError, json.JSONDecodeError):
+        return ("", "", "")
+    return (
+        str(recorded.get("branch") or ""),
+        str(recorded.get("head_sha") or ""),
+        str(recorded.get("head_subject") or ""),
+    )
+
+
+def stale_dashboard_paths(provenances: list[tuple[str, str, str]]) -> list[str]:
+    """Render the dashboard into a temp dir and diff it against the committed copy.
+
+    Never writes into the working tree: that is the whole point of ``--check``.
+    Both the current git provenance *and* the provenance embedded in the
+    committed artifacts are masked -- a stale-looking header is not staleness.
+    """
+    provenances = [*provenances, committed_provenance()]
+    stale: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="prelease-check-") as tmp:
+        run([sys.executable, "benchmarks/make_dashboard.py", "--no-figs", "--out-dir", tmp])
+        for name in DASHBOARD_FILES:
+            rel = f"benchmarks/results/dashboard/{name}"
+            fresh, committed = Path(tmp) / name, DASHBOARD / name
+            if not committed.exists():
+                stale.append(f"{rel} (missing)")
+                continue
+            if name.endswith(".json"):
+                same = _masked_json(fresh.read_text(), provenances) == _masked_json(
+                    committed.read_text(), provenances
+                )
+            else:
+                same = mask_volatile(fresh.read_text(), provenances) == mask_volatile(
+                    committed.read_text(), provenances
+                )
+            if not same:
+                stale.append(rel)
+    return stale
 
 
 def sparkline(values: list[float]) -> str:
@@ -165,12 +264,17 @@ def main() -> int:
         py("benchmarks/make_trend.py")
 
     # 3) dashboard -------------------------------------------------------- #
+    stale: list[str] = []
     if not args.no_dashboard:
-        cmd = [sys.executable, "benchmarks/make_dashboard.py"]
         if args.check:
-            cmd += ["--no-figs", "--out-dir", str(DASHBOARD)]
-        proc = run(cmd)
-        say(proc.stdout.strip())
+            stale = stale_dashboard_paths([git_provenance()])
+            for path in stale:
+                say(f"stale: {path}")
+            if not stale:
+                say(f"dashboard: up to date — {len(DASHBOARD_FILES)} files match a fresh render, nothing written")
+        else:
+            proc = run([sys.executable, "benchmarks/make_dashboard.py"])
+            say(proc.stdout.strip())
 
     # 4) sanity: the ledger is append-only, so nothing tracked may be modified
     touched = git("diff", "--name-only", "--", "benchmarks/ledger", check=False)
@@ -224,6 +328,10 @@ def main() -> int:
                 say("pushed: origin/prerelease")
 
     del files
+    if stale:
+        say("")
+        say(f"--check: {len(stale)} dashboard artifact(s) are STALE; re-run without --check to republish")
+        return 1
     return 0
 
 
