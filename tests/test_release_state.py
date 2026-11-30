@@ -260,3 +260,36 @@ def test_version_manifest_cumulative_disagreeing_with_chain_fails(tmp_path):
     code, report = run(repo)
     assert code == 1
     assert any("versions/v001: cumulative" in p for p in report["problems"]), report["problems"]
+
+
+def test_perf_index_not_backed_by_its_own_metrics_fails(tmp_path):
+    """The chain's only input is the row's perf_index; re-derive it from the ratios.
+
+    Regenerating the dashboard and the bundle from the tampered scalar makes every
+    artifact agree with every other, so the cross-artifact chain comparison cannot
+    see it: the row's own ``metrics`` block is the only witness left.
+    """
+    repo = make_repo(tmp_path)
+    _write(repo / "benchmarks/ledger/081008.json", dict(ACCEPTED, perf_index=1.30))
+    _publish(repo, "081008", "v001", accepted=1, cumulative=1.30)
+    code, report = run(repo)
+    assert code == 1
+    problems = report["problems"]
+    assert report["accepted"] == 1
+    assert any("re-derived from its own metrics" in p and "081008" in p for p in problems), problems
+
+
+def test_accepted_row_without_derivable_ratios_fails_closed(tmp_path):
+    """An accepted row whose ratio block cannot be re-derived is refused, not excused."""
+    repo = make_repo(tmp_path)
+    row = json.loads(json.dumps(ACCEPTED))
+    # A zero candidate TTFT makes the prefill ratio uncomputable while leaving the
+    # baseline/candidate pair present, so the row is still canonically "accepted".
+    row["metrics"]["prefill_512"].pop("ratio_ttft_base_over_candidate")
+    row["metrics"]["prefill_512"]["candidate"]["ttft_p50_ms"] = 0.0
+    _write(repo / "benchmarks/ledger/081008.json", row)
+    code, report = run(repo)
+    assert code == 1
+    problems = report["problems"]
+    assert report["accepted"] == 1
+    assert any("no derivable b1/b8/prefill ratio" in p and "081008" in p for p in problems), problems

@@ -12,6 +12,14 @@ recomputed from the ledger and compared with the dashboard summary and with
 every version manifest, because the chain is the number that multiplies every
 headline forever: a tampered ``perf_index`` keeps the accepted *count* at 8 while
 silently moving the chain.
+
+That comparison proves the chain is *consistent* across artifacts, not that it is
+*true*: every artifact is generated from the same ``perf_index`` scalar, so a
+coherently re-published tamper agrees with itself.  The scalar is therefore
+re-derived from the row's own ``metrics`` too, with the formula the gate applies
+(``RELEASE_STANDARD.md:205``, ``run_gate.py:250``): the geometric mean of the
+three case ratios.  A row is refused when its ratios are missing or when they
+imply a different number than the one it records.
 """
 
 from __future__ import annotations
@@ -23,7 +31,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from benchmarks.make_dashboard import load_cycles  # noqa: E402
+from benchmarks.make_dashboard import CASES, load_cycles  # noqa: E402
 
 DECISIONS = {"accepted", "rejected", "inconclusive", "timeout", "skipped"}
 GATES = {"G0_scope", "G1_tests", "G2_accuracy", "G3_performance", "G4_reproducibility",
@@ -55,6 +63,26 @@ def _text(value) -> str:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return repr(value)
     return repr(float(value))
+
+def _index_from_ratios(cases: dict) -> "float | None":
+    """Re-derive ``perf_index`` the way the gate measured it.
+
+    ``run_gate.py:250`` writes ``(r_b1 * r_b8 * r_pre) ** (1/3)`` into the row and
+    ``RELEASE_STANDARD.md:205`` documents that as the definition; the chain, the
+    dashboard headline and every bundle are built from it.  ``None`` means the row
+    cannot be verified -- an accepted row with no derivable ratio set is refused
+    rather than given the benefit of the doubt.
+    """
+    ratios = []
+    for case in CASES:
+        record = cases.get(case) or {}
+        ratios.append(record.get("ratio"))
+    if any(r is None for r in ratios):
+        return None
+    product = 1.0
+    for r in ratios:
+        product *= r
+    return product ** (1.0 / 3.0)
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="assert the publish actually landed")
@@ -89,6 +117,21 @@ def main() -> int:
         for name in ("G2_accuracy", "G3_performance"):
             if gates.get(name) is not True:
                 bad_gates.append(f"{cycle['run_id']}: {name}={gates.get(name)!r}")
+    # The chain multiplies ``perf_index``; the row's own metrics are the only
+    # evidence that number was measured rather than typed, and no artifact
+    # disagrees with it as long as they were all regenerated from it.
+    bad_index: list[str] = []
+    for cycle in cycles:
+        if not cycle["accepted"]:
+            continue
+        cases = cycle["cases"] if isinstance(cycle["cases"], dict) else {}
+        derived = _index_from_ratios(cases)
+        if derived is None:
+            bad_index.append(f"{cycle['run_id']}: no derivable b1/b8/prefill ratio "
+                             f"block to re-derive perf_index from")
+        elif not _close(cycle["perf_index"], derived):
+            bad_index.append(f"{cycle['run_id']}: perf_index {_text(cycle['perf_index'])} "
+                             f"!= {_text(derived)} re-derived from its own metrics")
 
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
@@ -115,6 +158,8 @@ def main() -> int:
         (printed == accepted, f"dashboard accepted={printed} != {accepted} accepted ledger cycles"),
         (not bogus, f"accepted rows fail canonical accepted_cycle(): {bogus}"),
         (not bad_gates, "gate not true on an accepted row: " + "; ".join(bad_gates)),
+        (not bad_index, "perf_index disagrees with the row's own metrics: "
+                        + "; ".join(bad_index)),
         (_close(printed_chain, chain),
          f"cumulative chain {_text(chain)} != dashboard summary {_text(printed_chain)}"),
         (len(bundles) == accepted,
