@@ -248,6 +248,13 @@ def test_legitimately_missing_value_is_not_called_corrupt():
         [_rep(decode=None)] * 2,
         [_rep(out=105.0, decode=None, ttft=190.0)] * 2,
     )
+    # Only prefill_512 has no decode phase.  The decode cases must keep their
+    # decode samples, or the metric-identity guard (cycle 221001) fires -- which
+    # is the correct behaviour there, but not what this test is about.
+    for side, value in (("baseline", 100.0), ("candidate", 105.0)):
+        for case in ("decode_b1", "decode_b8"):
+            for rep in raw[side][case]:
+                rep["decode_tok_s"] = value
     assert run_gate.sample_failure_reasons(raw) == []
     metrics = _metrics_from_raw(raw)
     assert metrics["prefill_512"]["baseline"]["decode_tok_s"] is None

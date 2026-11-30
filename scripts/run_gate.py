@@ -218,6 +218,21 @@ def decide(
                 elif value > limit:
                     reasons.append(f"{case}.{side}.{key}={value:.3f}>{limit}")
 
+    # A decode case must be judged on decode throughput.  ``collect`` falls back
+    # to ``out_tok_s`` when no decode sample survived, which is only right for
+    # prefill_512: on a decode case the fallback silently swaps in TTFT-inclusive
+    # throughput, and when just one side lost decode the ratio divides candidate
+    # ``out_tok_s`` by baseline ``decode_tok_s``.  No threshold catches that -- it
+    # reads as a large win (measured: perf_index 1.57 with no failure reason).
+    # The key is present-but-None exactly when collect measured nothing, so
+    # synthetic metrics that never carried the key stay out of scope.
+    for case in ("decode_b1", "decode_b8"):
+        item = metrics.get(case) or {}
+        for side in ("baseline", "candidate"):
+            side_metrics = item.get(side) or {}
+            if side_metrics.get("decode_tok_s", "absent") is None:
+                reasons.append(f"primary_metric_missing:{case}.{side}.decode_tok_s")
+
     ratios = {
         "decode_b1": metrics["decode_b1"].get("ratio_tok_s"),
         "decode_b8": metrics["decode_b8"].get("ratio_tok_s"),

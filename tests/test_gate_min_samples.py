@@ -148,3 +148,39 @@ def test_a_gate_cannot_certify_a_run_with_no_complete_round():
     complete = [{"perf_index": 1.06} for _ in range(args.rounds)]
     assert run_gate.decide(metrics, complete, args, set())[1] == []
     assert run_gate.decide(metrics, incomplete, _args(no_consistency=True), set())[1] == []
+
+
+def test_a_decode_case_cannot_be_judged_on_prefill_inclusive_throughput():
+    """The decode metric's identity is part of the verdict.
+
+    ``collect`` picks ``primary = decode_values or out_values``.  That fallback
+    exists for prefill_512, which has no decode phase; on a decode case it swaps
+    in TTFT-inclusive throughput, and when only the candidate side lost decode
+    the ratio becomes candidate ``out_tok_s`` over baseline ``decode_tok_s`` --
+    an invented 1.64x win that clears every threshold with no failure reason.
+    """
+    complete = [{"perf_index": 1.06} for _ in range(4)]
+    healthy = _raw([_rep()] * 2, [_rep(decode=5.5 * 1.05, out=5.75 * 1.05)] * 2)
+    assert run_gate.decide(_metrics_from_raw(healthy), complete, _args(), set())[1] == []
+
+    # candidate lost decode sampling but kept its (higher) TTFT-inclusive rate
+    no_decode = {"out_tok_s": 5.75 * 1.64, "decode_tok_s": None, "ttft_p50_ms": 430.0}
+    stalled = _raw([_rep()] * 2, [no_decode] * 2)
+    metrics = _metrics_from_raw(stalled)
+    # The substitution really happened: primary is the out_tok_s median...
+    assert metrics["decode_b1"]["candidate"]["primary_tok_s"] == pytest.approx(5.75 * 1.64)
+    assert metrics["decode_b1"]["candidate"]["decode_tok_s"] is None
+    assert metrics["decode_b1"]["ratio_tok_s"] == pytest.approx(5.75 * 1.64 / 5.5)
+
+    perf_index, reasons = run_gate.decide(metrics, complete, _args(), set())
+    assert perf_index is not None and perf_index > 1.3  # reads as a big win
+    assert reasons == [
+        "primary_metric_missing:decode_b1.candidate.decode_tok_s",
+        "primary_metric_missing:decode_b8.candidate.decode_tok_s",
+    ]
+    assert run_gate.verdict(reasons) is False
+
+    # prefill_512 legitimately has no decode throughput and must stay exempt,
+    # and a healthy run is untouched.
+    assert not any("prefill_512" in r for r in reasons)
+    assert run_gate.decide(_metrics_from_raw(healthy), complete, _args(), set())[0] is not None
