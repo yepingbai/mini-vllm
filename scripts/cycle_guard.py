@@ -8,7 +8,7 @@ benchmarking at the same time (which would invalidate the numbers).
 Commands::
 
     python scripts/cycle_guard.py start --agent agent1
-    python scripts/cycle_guard.py heartbeat --run-id 20261130-113000
+    python scripts/cycle_guard.py heartbeat --run-id 20261130-113000  # required
     python scripts/cycle_guard.py release --run-id 20261130-113000
     python scripts/cycle_guard.py status
 """
@@ -283,13 +283,28 @@ def cmd_release(args: argparse.Namespace) -> None:
 
 
 def cmd_heartbeat(args: argparse.Namespace) -> None:
+    """Refresh a lock's TTL, but only for the run that owns it.
+
+    Fail-closed: a missing ``--run-id`` or a run id that does not match
+    ``owner.json`` refuses with exit 1 instead of assuming ownership.  The old
+    behaviour skipped the owner check when ``--run-id`` was omitted, so any
+    process could keep an arbitrary (possibly dead) cycle's lock alive forever.
+    """
     owner = read_owner()
     if owner is None:
         emit({"ok": False, "reason": "no_lock"})
-        return
-    if args.run_id and owner.get("run_id") != args.run_id:
+        sys.exit(1)
+    run_id = getattr(args, "run_id", None)
+    if not run_id:
+        emit({
+            "ok": False,
+            "reason": "missing_run_id",
+            "hint": "heartbeat must prove ownership: pass --run-id <run_id>",
+        })
+        sys.exit(1)
+    if owner.get("run_id") != run_id:
         emit({"ok": False, "reason": "run_id_mismatch", "holder": owner})
-        return
+        sys.exit(1)
     LOCK.touch()
     OWNER.touch()
     emit({"ok": True, "run_id": owner.get("run_id"), "age_s": round(lock_age_s(), 1)})
@@ -315,7 +330,7 @@ def main() -> None:
     release.set_defaults(func=cmd_release)
 
     heartbeat = sub.add_parser("heartbeat")
-    heartbeat.add_argument("--run-id", default=None)
+    heartbeat.add_argument("--run-id", required=True)
     heartbeat.set_defaults(func=cmd_heartbeat)
 
     status = sub.add_parser("status")
