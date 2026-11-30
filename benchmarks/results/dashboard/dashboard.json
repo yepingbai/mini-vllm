@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-11-30T20:55:41+0800",
+ "generated_at": "2026-11-30T21:03:45+0800",
  "git": {
-  "branch": "bench-dev-improved-205057-agent1",
-  "head_sha": "2586c7d8",
-  "head_subject": "docs(claims): stop presenting the cumulative chain product as an end-to-end speed-up"
+  "branch": "bench-dev-improved-210002-agent1",
+  "head_sha": "e0b51eb2",
+  "head_subject": "chore(ledger): record cycle 205057 (cumulative claim relabelled against the endpoint measurement)"
  },
  "summary": {
   "cycles": 94,

@@ -235,3 +235,40 @@ def test_version_manifests_render_in_dashboard(tmp_path):
     assert "还没有版本快照" not in html
     assert "v001" in html
     assert model["versions"], "dashboard must list the snapshots"
+
+
+def test_load_versions_survives_malformed_index(tmp_path):
+    """A junk versions/index.json must not abort the whole static build.
+
+    ``index.json`` is an auxiliary convenience: every version's ground truth is
+    its own ``manifest.json``.  The loader used to catch only JSONDecodeError and
+    then call ``item.get(...)`` on whatever the file held, so an empty list, a
+    string entry, or a directory in its place raised out of ``load_versions``
+    and killed the dashboard build even though all manifests were readable.
+    """
+    shapes = {
+        "empty_list": ("[]", False),
+        "string_entry": ('{"versions": ["v001"]}', False),
+        "not_an_object": ('"v001"', False),
+        "directory": (None, True),
+    }
+    for name, (text, as_dir) in shapes.items():
+        root = tmp_path / name
+        (root / "v001").mkdir(parents=True)
+        (root / "v001" / "manifest.json").write_text(
+            json.dumps({"version": "v001", "created_at": "2026-11-30T00:55:53+0800"})
+        )
+        if as_dir:
+            (root / "index.json").mkdir()
+        else:
+            (root / "index.json").write_text(text)
+        assert [v["version"] for v in dash.load_versions(root)] == ["v001"], name
+
+
+def test_load_versions_reads_the_real_index(tmp_path):
+    """The guard must not drop the index-only entries it exists to merge."""
+    root = tmp_path / "v"
+    (root / "v001").mkdir(parents=True)
+    (root / "v001" / "manifest.json").write_text(json.dumps({"version": "v001"}))
+    (root / "index.json").write_text(json.dumps({"versions": [{"version": "v002"}]}))
+    assert [v["version"] for v in dash.load_versions(root)] == ["v001", "v002"]

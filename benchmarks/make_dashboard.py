@@ -226,10 +226,14 @@ def load_versions(versions_dir: Path = VERSIONS) -> list[dict]:
     if index_path.exists():
         try:
             index = json.loads(index_path.read_text())
-        except json.JSONDecodeError:
+        except (json.JSONDecodeError, OSError):
+            index = {}
+        if not isinstance(index, dict):
             index = {}
         known = {v.get("version") for v in versions}
         for item in index.get("versions") or []:
+            if not isinstance(item, dict):
+                continue
             if item.get("version") not in known:
                 versions.append(item)
     versions.sort(key=lambda v: (str(v.get("version") or ""), str(v.get("created_at") or "")))
