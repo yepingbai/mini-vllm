@@ -4,8 +4,10 @@ Required keys per modern dir (cycle >= 180002, the schema generation):
 cycle, kind, reason, decision, perf_index, changed_files,
 timed_path_untouched, test_suite. Older dirs predate the schema and get
 identity plus pytest arithmetic only, so no history is rewritten.
-Checks: A schema/identity and (A6) changed_files citations, which must resolve
-for gate/ledger artifacts so an erased evidence file cannot silently disable E;
+Checks: A schema/identity, (A6) changed_files citations, which must resolve
+for gate/ledger artifacts so an erased evidence file cannot silently disable E,
+and (A7) the pytest.json that A6 can only see when it is cited, which every
+schema-era record claiming a test result must carry;
 B decision vs passed; C prose perf_index / range vs
 perf_index / perf_index_range; D prose dispatch counts vs delta / per_step; E
 test_suite.result and pytest.json.summary vs pytest.json.passed; G prose ratios
@@ -117,6 +119,21 @@ def check_dir(dp, cyc, rep):
             add(rep, cyc, "ERROR", "A6-changed-file-missing",
                 f"changed_files cites {ap!r} but it is not in the tree; a "
                 f"deleted artifact silently disables E0-E3", fp, loc(fp, ap))
+    # A7: a schema-era record that claims a test result must ship the artifact
+    # E0-E3 read. A6 only fires when the record happens to *cite* pytest.json;
+    # a dir that never cites it skips E0-E3 entirely and still reports
+    # test_suite.result="N passed" with nothing to corroborate it. Gated on the
+    # record shape, not on is_modern: the post-midnight ids (002252, 003730,
+    # 005237) are schema-era but sort below GEN2, and is_modern() would exempt
+    # exactly the newest evidence. The four pre-schema dirs (110009, 113036,
+    # 114011, 175001) carry neither a cycle nor a test_suite and stay untouched,
+    # so no history is rewritten.
+    schema_era = "cycle" in d or "test_suite" in d
+    if (modern or schema_era) and not os.path.exists(os.path.join(dp, "pytest.json")):
+        add(rep, cyc, "ERROR", "A7-pytest-json-missing",
+            "record claims test_suite/cycle evidence but pytest.json is absent; "
+            "E0-E3 cannot run, so the claimed pass count is unverifiable",
+            fp, loc(fp, '"test_suite"'))
     # B. decision vs passed
     raw = str(d.get("decision") or "")
     m = re.match(r"\s*(passed|rejected)\b", raw, re.I)

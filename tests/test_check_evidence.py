@@ -285,7 +285,9 @@ def test_erased_pytest_json_cited_by_the_record_fails(tmp_path):
     (gate / "pytest.json").unlink()
     cite(gate, ["benchmarks/results/gates/990051/pytest.json"])
     _, _, bad = scan(gate.parent)
-    assert [f["check"] for f in bad] == ["A6-changed-file-missing"]
+    checks = {f["check"] for f in bad}
+    assert "A6-changed-file-missing" in checks
+    assert "A7-pytest-json-missing" in checks
 
 
 def test_hidden_test_count_lie_cannot_pass_on_an_erased_artifact(tmp_path):
@@ -293,7 +295,8 @@ def test_hidden_test_count_lie_cannot_pass_on_an_erased_artifact(tmp_path):
     (gate / "pytest.json").unlink()
     cite(gate, ["benchmarks/results/gates/990052/pytest.json"])
     _, _, bad = scan(gate.parent)
-    assert {f["check"] for f in bad} == {"A6-changed-file-missing"}
+    assert {f["check"] for f in bad} == {
+        "A6-changed-file-missing", "A7-pytest-json-missing"}
     assert ce.main([str(gate.parent), "--baseline", str(BASELINE)]) == 1
 
 
@@ -334,4 +337,38 @@ def test_wrapped_cycle_dir_is_not_exempt_from_a6(tmp_path):
     # genuinely absent there rather than the real 003730 artifact.
     cite(gate, ["benchmarks/results/gates/003730/erased.json"])
     _, _, bad = scan(tmp_path / "003730")
-    assert [f["check"] for f in bad] == ["A6-changed-file-missing"]
+    assert {f["check"] for f in bad} == {
+        "A6-changed-file-missing", "A7-pytest-json-missing"}
+
+
+def test_uncited_pytest_json_erasure_fails(tmp_path):
+    """A6 only covers a *cited* artifact; a record that never cites pytest.json
+    still skips E0-E3.  The claimed pass count must not be unverifiable."""
+    gate = make_gate(tmp_path, "990060", "clean.", result="999 passed")
+    (gate / "pytest.json").unlink()
+    cite(gate, ["mini_vllm/foo.py"])  # deliberately no citation
+    report, _, bad = scan(gate.parent)
+    assert [f["check"] for f in bad] == ["A7-pytest-json-missing"]
+    assert ce.main([str(gate.parent), "--baseline", str(BASELINE)]) == 1
+
+
+def test_wrapped_cycle_without_pytest_still_fails(tmp_path):
+    """003730-style ids sort below GEN2, so is_modern() is False; the rule is
+    gated on the record shape so the newest evidence is not exempt."""
+    assert ce.is_modern("003730") is False
+    gate = make_gate(tmp_path, "003730", "clean.", result="10 passed",
+                     pytest_passed=None)
+    report, _, bad = scan(gate)
+    assert [f["check"] for f in bad] == ["A7-pytest-json-missing"]
+
+
+def test_pre_schema_dir_without_pytest_stays_green(tmp_path):
+    """The four pre-schema dirs carry no cycle/test_suite claim to corroborate."""
+    gate = tmp_path / "110009"
+    gate.mkdir()
+    (gate / "no_gate.json").write_text(json.dumps({
+        "run_id": "110009", "kind": "no_gate", "passed": False,
+        "perf_index": 0.98, "schema_version": 1}), encoding="utf-8")
+    report, _, bad = scan(gate.parent)
+    assert bad == []
+    assert "A7-pytest-json-missing" not in {f["check"] for f in report}
