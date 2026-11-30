@@ -82,6 +82,30 @@ def reproducibility(comparison: dict) -> bool | None:
     return True
 
 
+def tests_passed(payload) -> bool | None:
+    """G1: did the unit-test gate run and pass?
+
+    ``ci_local.sh`` writes ``{"passed": null, "skipped": true}`` for
+    ``--skip-tests`` and ``{"passed": false}`` for a red suite, so the two are
+    distinguishable only if the flag is kept tri-state.
+
+    ``None``
+        *not assessed*: no ``pytest.json`` beside the comparison, a
+        ``skipped`` suite (``passed: null``), or a shape this reader does not
+        understand.  Recording a pass here would fabricate a green square; a
+        failure would claim a measured breach that never happened.
+    ``True``
+        only for an explicit ``"passed": true``.
+    ``False``
+        an explicit ``"passed": false`` — a suite that ran and failed.  A
+        ``skipped`` stamp cannot launder it, because only a bool is honoured.
+    """
+    if not isinstance(payload, dict):
+        return None
+    passed = payload.get("passed")
+    return passed if isinstance(passed, bool) else None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--comparison", required=True)
@@ -120,9 +144,17 @@ def main() -> None:
     tests_path = Path(args.comparison).parent / "pytest.json"
     if tests_path.exists():
         try:
-            gates["G1_tests"] = bool(json.loads(tests_path.read_text()).get("passed"))
+            gates["G1_tests"] = tests_passed(json.loads(tests_path.read_text()))
         except json.JSONDecodeError:
             gates["G1_tests"] = None
+    # G1 is a gate, not a decoration: an entry that claims ``accepted`` while
+    # carrying an explicit unit-test failure would freeze a red suite into an
+    # immutable version.  ``None`` (skipped/absent) stays legal.
+    if accepted and gates["G1_tests"] is False:
+        raise SystemExit(
+            "refusing to record accepted: unit-test gate did not pass "
+            f"({tests_path} says passed=false)"
+        )
 
     entry = {
         "schema_version": 1,

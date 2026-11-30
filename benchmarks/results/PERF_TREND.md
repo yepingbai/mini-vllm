@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 103**
+- accepted / 总轮次：**8 / 104**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -125,6 +125,7 @@
 | 101 | `220003` | 2026-11-30T22:04:46 | rejected | 1.000 | — → — | — → — | — → — | None/None | Made the gate's round-completeness check non-vacuous: an all-missing round list produced no failure reason and certified a pass. Tooling-only, no perf variable. |
 | 102 | `221001` | 2026-11-30T22:15:57 | rejected | 1.000 | — → — | — → — | — → — | None/None | A decode case can no longer be judged on TTFT-inclusive throughput: collect()'s out_tok_s fallback could supply a decode case's primary metric and produce perf_index 1.43 with no failure reason. Tooling-only, no perf variable. |
 | 103 | `222002` | 2026-11-30T22:25:32 | rejected | 1.000 | — → — | — → — | — → — | None/None | An incomplete round set can no longer earn a green G4: record_ledger.reproducibility() now fails on ^rounds_incomplete:, so a gate that refused to certify the run can no longer be counted measured_clean. Tooling-only, no perf variable. |
+| 104 | `223002` | 2026-11-30T22:36:23 | rejected | 1.000 | — → — | — → — | — → — | None/None | G1 was recorded but never enforced: a skipped suite was stored as failed and an accepted row could carry a red suite into an immutable vNNN. Tri-state reader plus accepted-refusal; tooling-only, no perf variable. |
 
 ## 读图规则
 
