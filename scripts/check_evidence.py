@@ -4,7 +4,9 @@ Required keys per modern dir (cycle >= 180002, the schema generation):
 cycle, kind, reason, decision, perf_index, changed_files,
 timed_path_untouched, test_suite. Older dirs predate the schema and get
 identity plus pytest arithmetic only, so no history is rewritten.
-Checks: A schema/identity; B decision vs passed; C prose perf_index / range vs
+Checks: A schema/identity and (A6) changed_files citations, which must resolve
+for gate/ledger artifacts so an erased evidence file cannot silently disable E;
+B decision vs passed; C prose perf_index / range vs
 perf_index / perf_index_range; D prose dispatch counts vs delta / per_step; E
 test_suite.result and pytest.json.summary vs pytest.json.passed; G prose ratios
 (advisory). Usage: python scripts/check_evidence.py [--since CYCLE] [PATH ...]
@@ -15,6 +17,10 @@ GEN2, BAR = "180002", 1.03
 REQUIRED = ("cycle", "kind", "reason", "decision", "perf_index", "changed_files",
             "timed_path_untouched", "test_suite")
 HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+# A citation under these prefixes names a file this validator itself reads, so
+# it is a claim about evidence rather than ordinary code history.
+ARTIFACT_ROOTS = ("benchmarks/results/gates/", "benchmarks/ledger/")
 BASELINE = os.path.join(HERE, "evidence_baseline.json")
 _LINES = {}
 def loc(path, *needles):
@@ -40,6 +46,29 @@ def is_modern(cyc):
     missing-evidence cycle instead of the non-gate scaffold it is.
     """
     return cyc.isdigit() and cyc >= GEN2
+def artifact_root(path):
+    """Repo-relative form of `path` when it cites an evidence artifact.
+
+    The gate dirs and the ledger are the only files E0-E3 read, and E0-E3 are
+    entered only ``if os.path.exists(pytest.json)``; erasing the artifact
+    therefore turns those checks off instead of failing them. A changed_files
+    entry naming one is the record's own claim that the artifact is there, so
+    it must still resolve. Everything else (mini_vllm/*.py, docs/, scripts/)
+    is ordinary history: return None and never resolve it.
+    """
+    if not isinstance(path, str):
+        return None
+    p = path.strip().replace("\\", "/")
+    if not p:
+        return None
+    if os.path.isabs(p):
+        p = os.path.relpath(os.path.abspath(p), ROOT)
+    while p.startswith("./"):
+        p = p[2:]
+    p = os.path.normpath(p).replace(os.sep, "/")
+    if p == ".." or p.startswith("../"):
+        return None
+    return p if p.startswith(ARTIFACT_ROOTS) else None
 def check_dir(dp, cyc, rep):
     ng, gf = (os.path.join(dp, n) for n in ("no_gate.json", "gate.json"))
     if not (os.path.exists(ng) or os.path.exists(gf)):
@@ -75,6 +104,19 @@ def check_dir(dp, cyc, rep):
         for k, typ in (("timed_path_untouched", bool), ("changed_files", list)):
             if not isinstance(d.get(k), typ):
                 add(rep, cyc, "ERROR", "A5-" + k, f"{k}={d.get(k)!r}", fp, loc(fp, f'"{k}"'))
+    # A6: the record's own citations, resolved. Nothing read changed_files
+    # before, so a record could cite the very artifact that was deleted to
+    # silence E0-E3 and still report PASS. Deliberately not gated on `modern`:
+    # is_modern() compares strings, so the newest cycle ids after the midnight
+    # wrap (002252, 003730) sort below GEN2 and are exempt from the A3/A4/A5
+    # block; gating A6 there would exempt exactly the records that matter.
+    cfs = d.get("changed_files")
+    for cf in cfs if isinstance(cfs, list) else ():
+        ap = artifact_root(cf)
+        if ap is not None and not os.path.exists(os.path.join(ROOT, ap)):
+            add(rep, cyc, "ERROR", "A6-changed-file-missing",
+                f"changed_files cites {ap!r} but it is not in the tree; a "
+                f"deleted artifact silently disables E0-E3", fp, loc(fp, ap))
     # B. decision vs passed
     raw = str(d.get("decision") or "")
     m = re.match(r"\s*(passed|rejected)\b", raw, re.I)

@@ -243,3 +243,95 @@ def test_pre_schema_dirs_are_exempt_from_the_perf_index_type_rule(tmp_path):
               perf_index=None, decision="passed", passed=True)
     _, _, bad = scan(tmp_path / "120804")
     assert bad == []
+
+
+# --- A6: changed_files is the record's own citation, and nothing resolved it.
+# --- E0-E3 are entered only `if os.path.exists(ptp)`, so erasing a gate's
+# --- pytest.json skipped the whole family and a fabricated test_suite.result
+# --- then passed (exit 0). Measured on 65c5ed3: erased pytest.json -> exit 0,
+# --- erased + '999 passed' -> exit 0, same lie with the file present -> exit 1
+# --- (E3). The citation of the deleted file was never read; now it is.
+
+def cite(gate, paths):
+    payload = json.loads((gate / "no_gate.json").read_text())
+    payload["changed_files"] = list(paths)
+    (gate / "no_gate.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+def test_artifact_root_claims_only_evidence_paths():
+    assert ce.artifact_root("benchmarks/results/gates/990050/pytest.json") == \
+        "benchmarks/results/gates/990050/pytest.json"
+    assert ce.artifact_root("./benchmarks/ledger/990050.json") == \
+        "benchmarks/ledger/990050.json"
+    assert ce.artifact_root("mini_vllm/foo.py") is None
+    assert ce.artifact_root("docs/RELEASE_STANDARD.md") is None
+    assert ce.artifact_root("benchmarks/results/gates/../../mini_vllm/x.py") is None
+    assert ce.artifact_root("") is None
+    assert ce.artifact_root(None) is None
+
+
+def test_cited_gate_artifact_that_is_missing_fails(tmp_path):
+    gate = make_gate(tmp_path, "990050", "clean.")
+    cite(gate, ["benchmarks/results/gates/990050/gone.json"])
+    _, _, bad = scan(gate.parent)
+    assert [f["check"] for f in bad] == ["A6-changed-file-missing"]
+    assert "990050/gone.json" in bad[0]["msg"]
+    assert ce.main([str(gate.parent), "--baseline", str(BASELINE)]) == 1
+
+
+def test_erased_pytest_json_cited_by_the_record_fails(tmp_path):
+    """The exact hole: E is skipped, but the citation must still resolve."""
+    gate = make_gate(tmp_path, "990051", "clean.")
+    (gate / "pytest.json").unlink()
+    cite(gate, ["benchmarks/results/gates/990051/pytest.json"])
+    _, _, bad = scan(gate.parent)
+    assert [f["check"] for f in bad] == ["A6-changed-file-missing"]
+
+
+def test_hidden_test_count_lie_cannot_pass_on_an_erased_artifact(tmp_path):
+    gate = make_gate(tmp_path, "990052", "clean.", result="999 passed")
+    (gate / "pytest.json").unlink()
+    cite(gate, ["benchmarks/results/gates/990052/pytest.json"])
+    _, _, bad = scan(gate.parent)
+    assert {f["check"] for f in bad} == {"A6-changed-file-missing"}
+    assert ce.main([str(gate.parent), "--baseline", str(BASELINE)]) == 1
+
+
+def test_cited_ledger_file_that_is_missing_fails(tmp_path):
+    gate = make_gate(tmp_path, "990053", "clean.")
+    cite(gate, ["benchmarks/ledger/990053.json"])
+    _, _, bad = scan(gate.parent)
+    assert [f["check"] for f in bad] == ["A6-changed-file-missing"]
+
+
+def test_a_cited_artifact_that_exists_is_not_an_error(tmp_path):
+    gate = make_gate(tmp_path, "990054", "clean.")
+    cite(gate, ["benchmarks/results/gates/003730/pytest.json",
+                "benchmarks/ledger/003730.json"])
+    _, _, bad = scan(gate.parent)
+    assert bad == []
+    assert ce.main([str(gate.parent), "--baseline", str(BASELINE)]) == 0
+
+
+def test_non_artifact_citation_is_not_resolved(tmp_path):
+    """Ordinary code paths may legitimately be gone; only evidence is claimed."""
+    gate = make_gate(tmp_path, "990055", "clean.")
+    cite(gate, ["mini_vllm/never_existed.py", "benchmarks/../mini_vllm/x.py"])
+    _, _, bad = scan(gate.parent)
+    assert bad == []
+
+
+def test_wrapped_cycle_dir_is_not_exempt_from_a6(tmp_path):
+    """is_modern('003730') is False (string compare after the midnight wrap).
+
+    Gating A6 on `modern` would exempt exactly the newest records -- the two
+    that already sort below GEN2 -- so the check stays unconditional.
+    """
+    assert ce.is_modern("003730") is False
+    gate = make_gate(tmp_path, "003730", "clean.")
+    (gate / "pytest.json").unlink()
+    # A6 resolves citations against the repo root, so cite a name that is
+    # genuinely absent there rather than the real 003730 artifact.
+    cite(gate, ["benchmarks/results/gates/003730/erased.json"])
+    _, _, bad = scan(tmp_path / "003730")
+    assert [f["check"] for f in bad] == ["A6-changed-file-missing"]
