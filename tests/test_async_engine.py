@@ -8,6 +8,7 @@ and every client hung forever.  These tests pin the fail-fast contract.
 """
 
 import asyncio
+import threading
 
 import pytest
 
@@ -247,4 +248,208 @@ def test_disconnect_before_admission_is_not_run(tiny_model):
         asyncio.run(scenario())
     finally:
         gate.set()
+        asyncio.run(engine.shutdown())
+
+
+# ---------------------------------------------------------------------------
+# Request lifecycle: a client disconnect must abort the sequence it abandoned.
+#
+# Later, the same pop made the *pre-admission* close unobservable: if the abort
+# message lands after the worker's last ``_drain_control`` and before
+# ``_submit``'s guard, a Sequence is built for a request whose client is gone,
+# and on a busy engine it is batched and decoded for one step before the next
+# drain aborts it.  Everything below freezes the worker at a call site with a
+# threading.Event, so each interleaving is produced rather than hoped for.
+# ---------------------------------------------------------------------------
+PROMPT = "w3 w4 w5"
+
+
+class _Gate:
+    """Freeze the worker at one call site until the test releases it."""
+
+    def __init__(self, real, predicate):
+        self._real = real
+        self._predicate = predicate
+        self.entered = threading.Event()
+        self.release = threading.Event()
+        self.left = threading.Event()
+
+    def __call__(self, *args, **kwargs):
+        if not self._predicate(*args, **kwargs):
+            return self._real(*args, **kwargs)
+        self.entered.set()
+        assert self.release.wait(10.0), "the gate was never released"
+        try:
+            return self._real(*args, **kwargs)
+        finally:
+            self.left.set()
+
+
+def arm_drain_probe(engine):
+    """Publish an event after every completed ``_drain_control`` pass."""
+    real = engine._drain_control
+    event = threading.Event()
+
+    def drain_and_signal():
+        real()
+        event.set()
+
+    engine._drain_control = drain_and_signal
+    return event
+
+
+def record_aborts(engine):
+    """Record the seq ids the facade asks the engine to abort."""
+    calls = []
+    real = engine.engine.abort_request
+
+    def recording(seq_id):
+        calls.append(seq_id)
+        real(seq_id)
+
+    engine.engine.abort_request = recording
+    return calls
+
+
+async def wait_event(event, what, timeout=10.0):
+    loop = asyncio.get_running_loop()
+    ok = await asyncio.wait_for(loop.run_in_executor(None, event.wait, timeout), timeout + 1.0)
+    assert ok, f"the worker never {what}"
+
+
+async def close_after_admission(engine, calls, request_id="close-after-admission"):
+    """Client leaves while its sequence is decoding: it must be aborted."""
+    drained = arm_drain_probe(engine)
+    gate = _Gate(engine.engine.step, lambda: True)
+    engine.engine.step = gate
+    try:
+        stream = engine.generate(PROMPT, SamplingParams(max_tokens=64, ignore_eos=True), request_id)
+        task = asyncio.ensure_future(stream.__anext__())
+        await wait_event(gate.entered, "entered step()")
+
+        state = engine._requests[request_id]
+        assert state.seq is not None, "the request should be decoding here"
+        seq = state.seq
+
+        task.cancel()                  # the SSE task dies -> generate()'s finally runs
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        drained.clear()                # the worker is inside step(); it cannot drain
+        gate.release.set()
+        await wait_event(gate.left, "left step()")
+        await wait_event(drained, "drained the abort")
+
+        assert calls == [seq.seq_id], f"the sequence was never aborted (calls={calls})"
+        assert request_id not in engine._requests
+        assert request_id not in engine._seq_to_request.values()
+        assert seq.finish_reason == "abort", f"finish_reason={seq.finish_reason!r}"
+        assert seq.num_completion_tokens < 64, "the abandoned sequence ran on to max_tokens"
+        scheduler = engine.engine.scheduler.stats()
+        assert scheduler["num_free_kvcache_blocks"] == scheduler["num_kvcache_blocks"], (
+            "the aborted sequence never returned its KV blocks"
+        )
+        return seq
+    finally:
+        engine.engine.step = gate._real
+
+
+async def close_before_admission(engine, request_id, expected_requests):
+    """Client leaves inside the ``_submit`` window: nothing may be admitted.
+
+    ``expected_requests`` is the admission count that must not grow: 0 when the
+    engine is idle, 1 when a blocker is already decoding.
+    """
+    drained = arm_drain_probe(engine)
+    gate = _Gate(engine._submit, lambda state: state.request_id == request_id)
+    engine._submit = gate
+    try:
+        stream = engine.generate(PROMPT, SamplingParams(max_tokens=64, ignore_eos=True), request_id)
+        task = asyncio.ensure_future(stream.__anext__())
+        await wait_event(gate.entered, f"reached _submit for {request_id}")
+
+        state = engine._requests[request_id]
+        assert state.seq is None, "the request was admitted before the gate opened"
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        drained.clear()                # the worker is inside _submit; it cannot drain
+        gate.release.set()
+        await wait_event(gate.left, "left _submit")
+        # Either _submit closed it (patched) or the next control pass aborts the
+        # Sequence it just admitted (unpatched).  Both are done after one drain.
+        await wait_event(drained, "drained the control queue")
+
+        assert engine.stats()["requests"] == expected_requests, (
+            f"the abandoned request was admitted anyway ({engine.stats()['requests']} admissions)"
+        )
+        assert request_id not in engine._requests
+        assert request_id not in engine._seq_to_request.values()
+    finally:
+        engine._submit = gate._real
+
+
+async def repeated_close(engine, calls):
+    """Five connect/disconnect cycles must leave no bookkeeping behind."""
+    for cycle in range(5):
+        request_id = f"cycle-{cycle}"
+        calls.clear()
+        await close_after_admission(engine, calls, request_id)
+        assert engine._requests == {}, f"cycle {cycle} leaked {engine._requests}"
+        assert engine._seq_to_request == {}, f"cycle {cycle} leaked {engine._seq_to_request}"
+    assert engine.stats()["active_requests"] == 0
+    scheduler = engine.engine.scheduler.stats()
+    assert scheduler["num_free_kvcache_blocks"] == scheduler["num_kvcache_blocks"]
+
+
+def test_client_close_aborts_the_decoding_sequence(tiny_model):
+    engine = make_engine(tiny_model)
+    calls = record_aborts(engine)
+    try:
+        asyncio.run(asyncio.wait_for(close_after_admission(engine, calls), TIMEOUT))
+    finally:
+        asyncio.run(engine.shutdown())
+
+
+def test_client_close_before_admission_is_never_admitted(tiny_model):
+    engine = make_engine(tiny_model)
+    try:
+        asyncio.run(asyncio.wait_for(close_before_admission(engine, "idle-window", 0), TIMEOUT))
+    finally:
+        asyncio.run(engine.shutdown())
+
+
+def test_client_close_before_admission_on_a_busy_engine(tiny_model):
+    engine = make_engine(tiny_model)
+
+    async def scenario():
+        blocker = engine.generate(PROMPT, SamplingParams(max_tokens=96, ignore_eos=True), "blocker")
+        blocker_task = asyncio.ensure_future(blocker.__anext__())
+        await asyncio.wait_for(blocker_task, TIMEOUT)      # the engine is now decoding
+        try:
+            assert "blocker" in engine._requests, "the blocker is gone; the scenario degenerated"
+            await close_before_admission(engine, "busy-window", 1)
+        finally:
+            blocker_task.cancel()
+            try:
+                await blocker_task
+            except (asyncio.CancelledError, StopAsyncIteration):
+                pass
+            await blocker.aclose()
+
+    try:
+        asyncio.run(asyncio.wait_for(scenario(), TIMEOUT))
+    finally:
+        asyncio.run(engine.shutdown())
+
+
+def test_repeated_client_close_leaks_no_bookkeeping(tiny_model):
+    engine = make_engine(tiny_model)
+    calls = record_aborts(engine)
+    try:
+        asyncio.run(asyncio.wait_for(repeated_close(engine, calls), TIMEOUT))
+    finally:
         asyncio.run(engine.shutdown())
