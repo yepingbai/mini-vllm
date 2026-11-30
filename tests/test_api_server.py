@@ -485,3 +485,46 @@ def test_chat_stream_usage_matches_non_stream_and_has_no_choice(client):
     single_usage = [c for c in single[:-1] if c.get("usage") is not None]
     assert len(single_usage) == 1
     assert single_usage[0]["choices"] == []
+
+
+def test_top_k_zero_is_accepted_and_normalised(client):
+    """``top_k=0`` is vLLM's preferred "disabled" spelling; the schema accepts
+    it and the sampler treats it as "keep the whole row", so the HTTP layer
+    must not turn it into a 400 at the validator."""
+    payload = {"prompt": "w1 w2", "max_tokens": 2, "temperature": 0, "top_k": 0}
+    for path, body in (
+        ("/v1/completions", payload),
+        ("/v1/completions", {**payload, "stream": True}),
+        ("/v1/chat/completions", {**payload, "messages": [{"role": "user", "content": "w1 w2"}]}),
+    ):
+        response = client.post(path, json=body)
+        assert response.status_code == 200, (path, response.text)
+
+    # Values below -1 stay rejected, with the shaped 400 body.
+    bad = client.post("/v1/completions", json={**payload, "top_k": -2})
+    assert bad.status_code == 400
+    assert bad.json()["error"]["type"] == "invalid_request_error"
+
+
+def test_min_tokens_is_forwarded_from_the_request_body(client):
+    """README advertises ``min_tokens``; it must reach SamplingParams instead of
+    being silently swallowed by the lenient schema's ``model_extra``."""
+    from mini_vllm.sampling_params import SamplingParams
+    from mini_vllm.server.api_server import _build_sampling_params
+    from mini_vllm.server.protocol import ChatCompletionRequest, CompletionRequest
+
+    completion = _build_sampling_params(
+        CompletionRequest(prompt="hi", max_tokens=16, min_tokens=5), 8, None, None
+    )
+    chat = _build_sampling_params(
+        ChatCompletionRequest(messages=[{"role": "user", "content": "hi"}], max_tokens=16, min_tokens=5),
+        8,
+        None,
+        None,
+    )
+    assert isinstance(completion, SamplingParams) and completion.min_tokens == 5
+    assert chat.min_tokens == 5
+
+    # ``min_tokens > max_tokens`` is still rejected, now as a shaped 400.
+    conflict = client.post("/v1/completions", json={"prompt": "w1", "max_tokens": 4, "min_tokens": 9})
+    assert conflict.status_code == 400

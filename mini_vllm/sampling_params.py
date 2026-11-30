@@ -28,8 +28,13 @@ class SamplingParams:
             raise ValueError("temperature must be >= 0")
         if not 0 < self.top_p <= 1.0:
             raise ValueError("top_p must be in (0, 1]")
-        if self.top_k == 0 or self.top_k < -1:
-            raise ValueError("top_k must be -1 (disabled) or a positive integer")
+        # vLLM prefers ``0`` for "disabled" and quietly accepts ``-1``; the
+        # sampler kernel already treats every ``top_k <= 0`` as "keep the whole
+        # row", so normalise the spelling instead of rejecting it at the door.
+        if self.top_k == 0:
+            self.top_k = -1
+        if self.top_k < -1:
+            raise ValueError("top_k must be -1/0 (disabled) or a positive integer")
         if self.repetition_penalty <= 0:
             raise ValueError("repetition_penalty must be > 0")
         if self.max_tokens < 1:

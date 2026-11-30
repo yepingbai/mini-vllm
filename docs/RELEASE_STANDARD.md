@@ -24,7 +24,7 @@
 | G0 | Scope | 有 TL `APPROVED`，diff 在批准范围内 | 提案 + TL 回执 |
 | G1 | Unit/CI | `pytest -q` 全绿；GitHub CI 绿 | CI 日志 |
 | G2 | Accuracy | golden 12/12 exact；无 NaN；默认 fp32 greedy 不变 | `accuracy.json` |
-| G3 | Performance | 同轮成对 `perf_index ≥ 1.03`；B1/B8 ≥0.98×；prefill ≤1.05× | `comparison.json` |
+| G3 | Performance | 同轮成对 `perf_index ≥ 1.03`；B1/B8 ≥0.98×；prefill ≤1.0526×（`1/0.95`） | `comparison.json` |
 | G4 | Reproducibility | 同模型哈希/线程/负载；CV ≤8%；无并发压测 | `gate_*.json` + env |
 | G5 | Review | TL `SIGNED`；diff 已看；回滚方案明确 | review 记录 |
 | G6 | Merge hygiene | 线性历史；未改 golden/阈值；分支已 push | git 记录 |
@@ -214,7 +214,7 @@ perf_index = ( (T_b1_cand/T_b1_base) *
 | `T_b8` 比值 | ≥ 0.98 |
 | `P_512` 比值（base/cand） | ≥ 0.95（即 candidate 不慢于 **105.26%**；`1/0.95`，不是 105%） |
 | CV（每个指标） | ≤ 0.08 |
-| 每个 round 的几何均值 | 规范要求**全部** > 1.0（不允许靠单个 round 的抖动过关）；**门禁实现目前只查 `median(round perf_index) > 1.0`**（`scripts/run_gate.py:213-218`），即最多容忍 2 个低于 1.0 的 round。这条 doc/code 差异是已知且登记在案的（`docs/CLOSED_DOORS.md` §已登记…），把实现收紧到“全部”属于改门禁语义，需单独提案；引用 P(pass\|no change) 时必须说明按哪条算 |
+| 每个 round 的几何均值 | 规范要求**全部** > 1.0（不允许靠单个 round 的抖动过关）；**门禁实现目前只查 `median(round perf_index) > 1.0`**（`scripts/run_gate.py:213-218`），即默认 `--rounds 4` 时最多容忍 2 个低于 1.0 的 round（中位取中间两值均值），`--rounds 3` 时只容忍 1 个；传 `--no-consistency`（`run_gate.py:64,213`）则整条检查被跳过。这条 doc/code 差异是已知且登记在案的（`docs/CLOSED_DOORS.md` §已登记…），把实现收紧到“全部”属于改门禁语义，需单独提案；引用 P(pass\|no change) 时必须说明按哪条算 |
 | 失败/超时/OOM | 0 |
 
 ### 4.5 “确认性能 OK”与“发布候选”

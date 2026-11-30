@@ -154,7 +154,9 @@ TL 输出（JSON 或固定格式）：
 - 不 merge；
 - 保留分支；
 - ledger 写 `accepted=false` 和失败原因；
-- 如果是环境噪声（CV > 8%），允许重测一次；仍噪声则本轮判 `inconclusive`。
+- 如果是环境噪声（CV > 8%），门禁一次判死：`run_gate.py:188-189` 记 `passed=false` 并以退出码 1
+  结束，**没有自动重测**；`inconclusive` 只是人工 `--decision` 标签，重测必须由人在空闲机重跑
+  （两份 `comparison.json` 都留档）。
 
 ### P5 TL final review
 
@@ -203,7 +205,7 @@ TL 必须检查：
 | 锁被占用 | 本轮跳过，记录 `skipped:lock_busy`，不排队 |
 | 提案全被否 | 记录负结果，下一轮换方向；连续 3 轮全否由 TL 复盘提案质量 |
 | 实现超时 | 保留 WIP 分支，ledger `timeout`，不合入 |
-| 门禁噪声 | 重测一次；仍 CV>8% 判 `inconclusive` |
+| 门禁噪声 | 门禁不重测（一次 CV>8% 即 `passed=false`、exit 1）；重测须人工重跑，`inconclusive` 是人工 decision |
 | 精度失败 | 立即回滚该分支，不得“调测试” |
 | 远端 push 失败 | 本地保留分支与 ledger；下一轮重试 push，不阻塞合入判断 |
 | 发现安全问题/密钥 | 停止周期，通知用户，不写入 ledger |
@@ -215,7 +217,7 @@ TL 必须检查：
 branch: bench-dev-improved-113000-agent1
 commit: abc1234
 accuracy: 12/12 exact
-tests: 370 passed
+tests: 375 passed
 ledger: benchmarks/ledger/20261130-113000.json
 trend: benchmarks/results/PERF_TREND.md
 next: merged to prerelease; main untouched

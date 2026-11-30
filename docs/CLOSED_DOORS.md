@@ -66,22 +66,37 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
   到 2.17（8 面板）。**这台机器上量不出来**：同一探针里 shipped view4 是 41.4 ms，而 #5 在
   loadavg 2 下实测同一块是 11.63 ms（53.5 GB/s），同进程 `torch.sum` 读地板 9.22–9.53 ms
   （67.5 GB/s）；也就是说 41.4 ms 是争用放大 3.6 倍的结果，两个臂都在同一放大下，比值不可换算成
-  门禁收益。**算术上界仍然只有 #5 的 1.1963**（9.86/11.63 外加上界 9.22/11.63 = 1.2616），
+  门禁收益。**算术上界只有 #5 的 1.2616**（11.63/9.22；相对当前 shipped 路径是 11.63/9.86 = 1.1795）；
+  1.1963 是 130009 记录的**实测同进程真交错 A/B（B/A）**，不是算术界，
   折算 index 1.0085–1.0147，因为 shipped 路径已经在读地板的 79%（53.5/67.5 GB/s），
   没有 3% 可拿。另外该改法**不是逐位相同**（探针观测 maxdiff 4.29e-06），而 golden 精度是 12/12 硬门，
   且 M=8（b8）臂在同一探针里是 0.939（负）。结论：**不重开**；若将来要重开，唯一的合法形式是
   空闲机（loadavg < 3）上的同进程逐步交错 A/B，且必须同时给出 M=1 / M=8 / prefill last-token 三个形状，
   并重跑 golden 精度。
-- **API `top_k=0` 走 500 而不是 400（141216 samp-141 旁证，未修，需单独提案）**：
-  `server/protocol.py` 接受 `top_k=0`，而 `SamplingParams.__post_init__` 对 `top_k=0` 抛 `ValueError`，
-  于是 OpenAI/vLLM 里"0 = 关闭"的写法在这里变成一个 500。属于 API 校验路径，不是门禁变量。
-- **`/v1/completions` 流式 `n>1` + `include_usage` 记账错误（141216 corr-141，补丁已验证，本轮未落地）**：
-  每个 choice 各发一个 usage chunk（prompt 被重复计 n 次），OpenAI 语义是整请求一个 usage chunk
-  且在 `[DONE]` 之前。修复在 `server/api_server.py::_stream_completions` 聚合每 choice 的 UsageInfo，
-  新测试 `test_stream_usage_with_multiple_choices_is_billed_once`（1 条），反转即唯一失败；
-  补丁 sha256 `mini_vllm/server/api_server.py` = `f1d5aa7de5667698de40731316dcb4aecb6b72bbd6314b73573dd88c9be062e8`、
-  `tests/test_api_server.py` = `822e9d09d2ddc8e88c766505c1580e8097ea1563cde57631ff2a590df7bba0f4`。
-  门禁惰性（门禁从不碰 API server）。下一轮可作为纯测试/兼容性补充直接落地。
+- **API `top_k=0` 与 `min_tokens` 静默失效（141216 samp-141 登记；142146 samp-142 修正诊断，143001 已修）**：
+  正确诊断不是 500 —— `api_server.py` 注册了 `@app.exception_handler(ValueError)` → 400，四条路由
+  实测都是 shaped 400。真正的洞有两个：(a) vLLM 首选的"关闭"写法 `top_k=0` 被
+  `SamplingParams.__post_init__` 拒绝，而 schema 与 sampler kernel（`_apply_top_k` 的 `top_k <= 0`）
+  都当它是"关闭"，全栈只在 0 这一个值上互相矛盾；(b) README:24/193/241 宣传的 `min_tokens`
+  在两个请求模型里都没声明，pydantic `extra=allow` 把它收进 `model_extra` 后丢弃，
+  HTTP 传 `min_tokens=8` 静默 no-op（`scheduler.py:144` 其实早就实现了它）。
+  143001 修：`top_k==0 → -1` 归一化（`< -1` 仍拒）、两个模型加 `min_tokens: int = Field(default=0, ge=0)`
+  并在 `_build_sampling_params` 透传。门禁惰性（采样参数不进门禁路径；gate 是 greedy，`model_runner.py:297`
+  已强制 -1）。
+- **流式 `include_usage` 记账错误（141216 corr-141 登记 / 142146 corr-142；142146 已修，两条都落地）**：
+  `/v1/completions` 每个 choice 各发一个 usage chunk，`/v1/chat/completions` 把 usage 挂在带 choice 的
+  chunk 上；`n>1` 时 prompt_tokens 被重复计 n 次，且与非流式响应自相矛盾（实测 chat n=2：
+  流式 prompt 合计 14 / total 18，非流式 7 / 11）。OpenAI 语义是**整请求一个** usage chunk、
+  `choices == []`、在 `[DONE]` 之前。142146 已按此形状修好两条路径（`_stream_completions` 按
+  `index % n == 0` 只计一次 prompt；`_stream_chat` 取首个完成 choice 的 prompt_tokens），
+  两条测试 `test_stream_usage_with_multiple_choices_is_billed_once` /
+  `test_chat_stream_usage_matches_non_stream_and_has_no_choice`。
+  落地后 sha256：`mini_vllm/server/api_server.py` =
+  `a70aeb702f288cbca42525c98b1d48c0e569e1513ee65ede8ca5548441f7aa93`、
+  `tests/test_api_server.py` =
+  `6eaf74f25fb79ff5eb32b1ab332a366560d96b096634a6e14149a232860cc09e`
+  （141216 时记的 `f1d5aa7d… / 822e9d09…` 不是同一快照，后者在 200 个历史 rev 里零命中）。
+  门禁惰性（门禁从不构造 API server）。
 
 ## 重开规则（唯一入口）
 

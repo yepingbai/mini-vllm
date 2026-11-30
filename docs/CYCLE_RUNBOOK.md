@@ -172,7 +172,7 @@ python scripts/cycle_guard.py release --run-id <run_id>
 | 施工超时 | 保留 WIP commit/分支，ledger `timeout`，不合入 |
 | 单测/精度失败 | 不合入，保留分支，ledger 记录失败 gate |
 | 性能不达标 | 不合入，保留分支，ledger 记录 `perf_index` |
-| 噪声 CV>8% | 允许重测一次；仍噪声 `inconclusive` |
+| 噪声 CV>8% | 门禁不重测：一次 CV>8% 即 `passed=false`、exit 1；重测须人工重跑，`inconclusive` 是人工 decision |
 | push 失败 | 本地保留，ledger `pushed=false`，下轮重试；不影响是否合入的判断 |
 | 发现越界/改 golden | 立即回滚分支，ledger `policy_violation`，报告用户 |
 

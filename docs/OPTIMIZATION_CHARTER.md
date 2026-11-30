@@ -85,10 +85,11 @@ main                         ← 人工 release only；自动化永不直接写
   窗口内，Σ生成 token / 窗口时长，**剔除 prefill/TTFT**）与 prefill `ttft_ms`。
   同时保留 `out_tok_s`（整段墙钟）作参考，但它会重复计入 prefill，不作为主判据。
 - 去噪：每轮跑 **case 级 ABBA/BAAB × 4 个 round**（baseline/candidate 各 1 个常驻热引擎进
-  程，每轮每侧采 2 个样本）；取全部样本中位数；CV > 8% 判噪声，
-  整轮重测一次，仍超标则拒绝。
-- 复现性：每个 round 单独算几何均值，**每个 round 都必须 >1.0**，否则视为
-  单次抖动，不得合入。
+  程，每轮每侧采 2 个样本）；取全部样本中位数；CV > 8% 判噪声并直接拒绝
+  （门禁无自动重测；要重测必须人工重跑）。
+- 复现性：每个 round 单独算几何均值；规范要求**全部** >1.0，但门禁实现只查
+  `median(round perf_index) > 1.0`（`run_gate.py:213-218`），传 `--no-consistency`
+  可整条跳过。收紧到"全部"属于改门禁语义，需单独提案。
 - 详细门禁见 [`RELEASE_STANDARD.md`](RELEASE_STANDARD.md)。
 
 ## 7. 团队与决策权
@@ -117,7 +118,7 @@ main                         ← 人工 release only；自动化永不直接写
 - 单测全绿；
 - golden 100% 一致；
 - 同轮成对门禁 `perf_index ≥ 1.03`；
-- B1、B8 均不低于 baseline 的 98%，prefill TTFT 不高于 105%；
+- B1、B8 均不低于 baseline 的 98%，prefill TTFT 不高于 105.26%（`1/0.95`）；
 - 无新增依赖、无越界文件、可回滚。
 
 **一轮失败但仍有价值**：

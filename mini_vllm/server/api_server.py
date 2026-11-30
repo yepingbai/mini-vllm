@@ -116,6 +116,7 @@ def _build_sampling_params(
     return SamplingParams(
         temperature=body.temperature,
         max_tokens=raw_max_tokens or default_max_tokens,
+        min_tokens=body.min_tokens,
         top_k=body.top_k,
         top_p=body.top_p,
         repetition_penalty=body.repetition_penalty,
