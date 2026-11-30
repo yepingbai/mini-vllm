@@ -29,6 +29,12 @@ class Context:
     # the mirror (cold start, disabled, or a context longer than the mirror),
     # which routes decode back to the paged gather.
     mirror_index: torch.Tensor | None = None
+    # decode only: the mirror row each batch entry owns, in batch order.  Rows
+    # are per-sequence identity, so they are NOT the batch index once a row is
+    # released in the middle of the batch: ``None`` means the rows happen to be
+    # ``0..batch-1`` in batch order and decode can slice the mirror directly,
+    # a tensor means the rows must be gathered in that order.
+    mirror_rows: torch.Tensor | None = None
 
 
 _CONTEXT = Context()
@@ -48,6 +54,7 @@ def set_context(
     context_lens: torch.Tensor | None = None,
     block_tables: torch.Tensor | None = None,
     mirror_index: torch.Tensor | None = None,
+    mirror_rows: torch.Tensor | None = None,
 ) -> None:
     global _CONTEXT
     _CONTEXT = Context(
@@ -60,6 +67,7 @@ def set_context(
         context_lens=context_lens,
         block_tables=block_tables,
         mirror_index=mirror_index,
+        mirror_rows=mirror_rows,
     )
 
 

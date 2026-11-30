@@ -90,9 +90,66 @@ def test_layer_mirror_is_bit_exact_and_falls_back():
     assert torch.equal(ref, A._naive_decode(q, k_paged, v_paged, none_ctx, small[0], small[1]))
     print("PASS layer: mirror_index None -> gather")
 
-    # --------------------------------------------------------------------------- #
-    # 2. planner-level (a real ModelRunner instance, no model/weights)
-    # --------------------------------------------------------------------------- #
+
+def test_non_identity_rows_are_gathered_in_batch_order():
+    """A hole in the row set must not shift every later sequence's K/V.
+
+    Mirror rows are owned per sequence, so when the sequence on row 3 finishes
+    the next batch owns rows ``0,1,2,4,5,6,7``.  Slicing the first ``batch``
+    rows then reads row 3 (a released row) for batch entry 3 and row 6 for
+    entry 6, silently feeding one sequence the K/V of another.  ``mirror_rows``
+    carries the real row list, and decode must gather in that order.
+    """
+    torch.manual_seed(3)
+    k_cache = torch.randn(NB, BS, H, D)
+    v_cache = torch.randn(NB, BS, H, D)
+    B, L = 7, 12
+    rows = [0, 1, 2, 4, 5, 6, 7]
+    nb_needed = (L + BS - 1) // BS
+    block_tables = torch.stack([torch.arange(i * nb_needed, (i + 1) * nb_needed) for i in range(B)])
+    q = torch.randn(B, Hq, D)
+    mirror = [torch.zeros(ROWS, STRIDE, H, D), torch.zeros(ROWS, STRIDE, H, D)]
+
+    slots, midx = [], []
+    for i in range(B):
+        for pos in range(L):
+            slots.append(int(block_tables[i, pos // BS]) * BS + pos % BS)
+            midx.append(rows[i] * STRIDE + pos)
+    slots = torch.tensor(slots, dtype=torch.int32)
+    midx = torch.tensor(midx, dtype=torch.int32)
+    key = torch.randn(len(slots), H, D)
+    value = torch.randn(len(slots), H, D)
+    k_paged, v_paged = k_cache.clone(), v_cache.clone()
+    A.store_kvcache(key, value, k_paged, v_paged, slots, mirror[0], mirror[1], midx)
+
+    ctx = Context(
+        is_prefill=False,
+        context_lens=torch.tensor([L] * B, dtype=torch.int32),
+        block_tables=block_tables.to(torch.int32),
+        mirror_index=midx,
+        mirror_rows=torch.tensor(rows, dtype=torch.long),
+    )
+    ref = A._naive_decode(q, k_paged, v_paged, ctx)
+    got = A._naive_decode(q, k_paged, v_paged, ctx, mirror[0], mirror[1])
+    assert torch.equal(ref, got), "row-gathered mirror decode differs from the gather"
+
+    # The bug this pins: without the row list the first-B slice is read, so the
+    # output differs.  If this ever stops differing the test has gone vacuous.
+    identity_ctx = Context(
+        is_prefill=False,
+        context_lens=ctx.context_lens,
+        block_tables=ctx.block_tables,
+        mirror_index=midx,
+        mirror_rows=None,
+    )
+    shifted = A._naive_decode(q, k_paged, v_paged, identity_ctx, mirror[0], mirror[1])
+    assert not torch.equal(shifted, ref), "non-identity row map was not detected"
+    print("PASS layer: non-identity row map gathered in batch order")
+
+
+# --------------------------------------------------------------------------- #
+# 2. planner-level (a real ModelRunner instance, no model/weights)
+# --------------------------------------------------------------------------- #
 
 
 def test_planner_assigns_rebuilds_releases_and_falls_back():

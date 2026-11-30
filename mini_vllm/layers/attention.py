@@ -258,12 +258,22 @@ def _naive_decode(q, k_cache, v_cache, context, k_mirror=None, v_mirror=None):
         and context.mirror_index is not None
         and batch <= k_mirror.size(0)
         and max_len <= k_mirror.size(1)
+        and (context.mirror_rows is None or context.mirror_rows.numel() == batch)
     )
     if mirrored:
         # Zero-copy contiguous-per-sequence view: row stride is the mirror's
-        # token stride, so no gather, no reshape, no allocation.
-        k = k_mirror[:batch, :max_len]
-        v = v_mirror[:batch, :max_len]
+        # token stride, so no gather, no reshape, no allocation.  Only valid
+        # while batch entry ``i`` really owns row ``i``; a row released in the
+        # middle of the batch leaves ``mirror_rows`` non-identity and the rows
+        # must then be gathered in batch order (a small row-only copy, still
+        # far cheaper than the per-token paged gather).
+        rows = context.mirror_rows
+        if rows is None:
+            k = k_mirror[:batch, :max_len]
+            v = v_mirror[:batch, :max_len]
+        else:
+            k = k_mirror.index_select(0, rows)[:, :max_len]
+            v = v_mirror.index_select(0, rows)[:, :max_len]
     else:
         block_size = k_cache.size(1)
         num_blocks = (max_len + block_size - 1) // block_size
