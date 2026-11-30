@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 93**
+- accepted / 总轮次：**8 / 94**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -115,6 +115,7 @@
 | 91 | `201005` | 2026-11-30T20:16:14 | rejected | 1.000 | — → — | — → — | — → — | None/None | gate-inert: no file under mini_vllm/ changed. Fixed the documented fallback command that exited 1, two stale README test counts, and run 192001's self-contradicting fields; landed a 200-line evidence validator wired into the cycle contract with an empty grandfather baseline |
 | 92 | `203001` | 2026-11-30T20:31:03 | rejected | 1.000 | — → — | — → — | — → — | None/None | gate-inert: dashboard-only. Version-row click left the artifact panel showing the previously selected version; now sets the compare pair and calls render(). New node-vm DOM shim test fails 5/20 without the fix |
 | 93 | `204001` | 2026-11-30T20:50:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf variable changed (all four perf lanes empty, bar needs b1*b8>=1.0926); landed the dashboard broken-index fix instead, plus an auxiliary base-to-tip measurement |
+| 94 | `205057` | 2026-11-30T20:55:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf variable changed (four perf lanes empty again); relabelled the 2.112x chain product as a chain product and attached the measured endpoint 2.01x |
 
 ## 读图规则
 
