@@ -70,6 +70,21 @@ def load_env(path: Path = RESULTS_DIR / "env.json") -> dict:
     return json.loads(path.read_text()) if path.exists() else {}
 
 
+#: Files ``bench_cpu.py`` must have written before RESULTS.md may be published.
+#: Every tier (``smoke``/``core``/``full``) begins with S0, which writes
+#: ``hw.json``, and every run writes ``env.json`` before its first scenario, so a
+#: missing file means the run was truncated or never probed the box — not that
+#: the numbers are optional.  ``load_hw``/``load_env`` stay tolerant so the
+#: render helper can still be unit-tested against partial dicts; the refusal
+#: lives here, at the one place that publishes.
+REQUIRED_PROVENANCE = ("hw.json", "env.json")
+
+
+def missing_provenance(results: Path) -> list[str]:
+    """Required harness files absent from ``results`` (empty list when ok)."""
+    return [name for name in REQUIRED_PROVENANCE if not (results / name).is_file()]
+
+
 def load_raw_dir(path: Path = RESULTS_DIR / "raw") -> list[dict]:
     """All per-step dicts from every raw run (used for the phase breakdown)."""
     steps: list[dict] = []
@@ -954,6 +969,22 @@ def main(argv: list[str] | None = None) -> int:
         raise SystemExit(f"refusing to build {results}: {exc}") from None
     if not rows:
         raise SystemExit(f"no results found at {results / 'summary.csv'}; run bench_cpu.py first")
+    # Refuse *before* build_figures() and before RESULTS.md is opened, so a
+    # refused run leaves the previous report and figs byte-identical.  Passing
+    # an empty dict through instead is what used to publish a report that
+    # asserted the hardware probe never ran (hw.json missing) or that the model
+    # weighs "0.00 GB" at "0.0%" MFU (env.json missing) — both as facts, exit 0.
+    missing = missing_provenance(results)
+    if missing:
+        raise SystemExit(
+            f"refusing to build {results}: missing {', '.join(missing)}. "
+            "Every tier of bench_cpu.py starts with S0, so these describe the run, "
+            "not optional decoration: without hw.json the roofline table and the "
+            "whole MFU section vanish while the report claims the probe never ran; "
+            "without env.json the model geometry is empty and the report prints "
+            "'0.00 GB' weights, '0 KB' KV per token and 0.0% MFU as measurements. "
+            "Re-run bench_cpu.py (smoke/core/full all regenerate both files)."
+        )
     hw = load_hw(results / "hw.json")
     env = load_env(results / "env.json")
     steps = load_raw_dir(results / "raw")

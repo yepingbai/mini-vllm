@@ -635,3 +635,91 @@ def test_render_report_section_numbers_are_unique():
 def test_render_report_recommendations_survive_empty_hw():
     report = mr.render_report([row()], hw={}, env={})
     assert "建议清单" in report
+
+
+# --------------------------------------------------------------------------- #
+# Provenance gate: hw.json and env.json are required to publish
+# --------------------------------------------------------------------------- #
+
+
+def _write_rows(path, rows):
+    with (path / "summary.csv").open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(row().keys()))
+        writer.writeheader()
+        for item in rows:
+            writer.writerow(item)
+
+
+def _good_tree(tmp_path, *, hw=True, env=True):
+    _write_rows(tmp_path, [row(scenario="S2"), row(scenario="S2", batch=8)])
+    if hw:
+        (tmp_path / "hw.json").write_text(json.dumps(HW))
+    if env:
+        (tmp_path / "env.json").write_text(json.dumps(ENV))
+
+
+def test_missing_provenance_lists_each_absent_file(tmp_path):
+    assert mr.missing_provenance(tmp_path) == ["hw.json", "env.json"]
+    (tmp_path / "hw.json").write_text(json.dumps(HW))
+    assert mr.missing_provenance(tmp_path) == ["env.json"]
+    (tmp_path / "env.json").write_text(json.dumps(ENV))
+    assert mr.missing_provenance(tmp_path) == []
+
+
+def test_main_refuses_when_hw_json_absent(tmp_path, capsys):
+    """Without hw.json the old code exited 0 and claimed the probe never ran."""
+    _good_tree(tmp_path, hw=False)
+
+    with pytest.raises(SystemExit) as excinfo:
+        mr.main(["--results", str(tmp_path)])
+    message = str(excinfo.value)
+    assert "refusing to build" in message and "hw.json" in message
+    # Refusal must precede build_figures(), not just the RESULTS.md write.
+    assert not (tmp_path / "RESULTS.md").exists()
+    assert not (tmp_path / "figs").exists()
+    assert capsys.readouterr().out == ""
+
+
+def test_main_refuses_when_env_json_absent(tmp_path, capsys):
+    """Without env.json the old code published 0.00 GB weights / 0 KB KV / 0.0% MFU."""
+    _good_tree(tmp_path, env=False)
+
+    with pytest.raises(SystemExit) as excinfo:
+        mr.main(["--results", str(tmp_path)])
+    message = str(excinfo.value)
+    assert "refusing to build" in message and "env.json" in message
+    assert not (tmp_path / "RESULTS.md").exists()
+    assert not (tmp_path / "figs").exists()
+    assert capsys.readouterr().out == ""
+
+
+def test_provenance_refusal_leaves_previous_artifacts_untouched(tmp_path):
+    """A truncated run must not be able to rewrite the last good report."""
+    _good_tree(tmp_path)
+    assert mr.main(["--results", str(tmp_path)]) == 0
+    stale_md = (tmp_path / "RESULTS.md").read_bytes()
+    stale_figs = {p.name: p.read_bytes() for p in (tmp_path / "figs").glob("*")}
+
+    (tmp_path / "env.json").unlink()
+    with pytest.raises(SystemExit):
+        mr.main(["--results", str(tmp_path)])
+
+    assert (tmp_path / "RESULTS.md").read_bytes() == stale_md
+    assert {p.name: p.read_bytes() for p in (tmp_path / "figs").glob("*")} == stale_figs
+
+
+def test_loaders_stay_tolerant_so_render_still_works_without_files(tmp_path):
+    """The gate lives in main(); the loaders must stay partial-dict friendly."""
+    assert mr.load_hw(tmp_path / "absent.json") == {}
+    assert mr.load_env(tmp_path / "absent.json") == {}
+    assert "建议清单" in mr.render_report([row()], hw={}, env={})
+
+
+def test_main_publishes_when_both_files_present(tmp_path):
+    """The gate must not demand more than the existing happy path provides."""
+    _good_tree(tmp_path)
+    assert mr.main(["--results", str(tmp_path)]) == 0
+    report = (tmp_path / "RESULTS.md").read_text()
+    assert "硬件探针与 roofline" in report
+    assert "0.00 GB" not in report
+    assert "每 token KV 读取约 0 KB" not in report
