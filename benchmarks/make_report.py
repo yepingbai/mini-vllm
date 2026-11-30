@@ -42,6 +42,12 @@ def _coerce(key: str, value: str):
         number = float(value)
     except ValueError:
         return value
+    # ``float`` happily parses "nan"/"inf"/"-inf" and every downstream consumer
+    # then lies: truthiness guards keep a NaN row, and ``max`` returns NaN only
+    # when NaN happens to be *first*, so the published conclusion depends on row
+    # order.  Refuse here, at the single point every cell passes through.
+    if not math.isfinite(number):
+        raise ValueError(f"{key}: non-finite value {value!r}")
     return number
 
 
@@ -940,7 +946,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     results = Path(args.results)
-    rows = load_summary(results / "summary.csv")
+    try:
+        rows = load_summary(results / "summary.csv")
+    except ValueError as exc:
+        # Fail closed *before* build_figures(): a refused run must leave the
+        # previous RESULTS.md/figs untouched rather than half-rewritten.
+        raise SystemExit(f"refusing to build {results}: {exc}") from None
     if not rows:
         raise SystemExit(f"no results found at {results / 'summary.csv'}; run bench_cpu.py first")
     hw = load_hw(results / "hw.json")

@@ -235,6 +235,92 @@ def test_load_summary_blank_cell_becomes_none(tmp_path):
     assert mr.load_summary(path)[0]["out_tok_s"] is None
 
 
+# --------------------------------------------------------------------------- #
+# Non-finite refusal (fail closed)
+# --------------------------------------------------------------------------- #
+
+#: Every spelling ``float()`` accepts for a non-finite number, plus an
+#: overflowing literal -- ``float("1e400")`` is ``inf`` without raising.
+NON_FINITE_LITERALS = ["nan", "NaN", "-nan", "inf", "Infinity", "-inf", "1e400"]
+
+
+@pytest.mark.parametrize("literal", NON_FINITE_LITERALS)
+def test_coerce_rejects_non_finite(literal):
+    with pytest.raises(ValueError, match="non-finite"):
+        mr._coerce("out_tok_s", literal)
+
+
+def test_coerce_keeps_finite_numbers_and_plain_strings():
+    # Regression guard: the refusal must not swallow ordinary cells.  A string
+    # that merely *contains* "nan"/"inf" is not a number and must survive.
+    assert mr._coerce("batch", "8") == 8
+    assert mr._coerce("out_tok_s", "42.25") == 42.25
+    assert mr._coerce("out_tok_s", "") is None
+    assert mr._coerce("status", "failed: nan divergence") == "failed: nan divergence"
+    assert mr._coerce("scenario", "S2") == "S2"
+    # The refusal is deliberately *column-blind*: a whole cell of "nan"/"inf"
+    # is refused even in a text column.  None of the six text columns of the
+    # 26-field contract (scenario/tier/model/dtype/device/status) ever holds a
+    # bare non-finite literal, and staying column-blind keeps this choke point
+    # free of a second copy of the schema.
+    with pytest.raises(ValueError, match="non-finite"):
+        mr._coerce("scenario", "nan")
+
+
+def test_load_summary_rejects_non_finite_cell(tmp_path):
+    path = tmp_path / "summary.csv"
+    path.write_text("scenario,batch,out_tok_s\nS2,1,nan\n")
+    with pytest.raises(ValueError, match="out_tok_s: non-finite"):
+        mr.load_summary(path)
+
+
+def test_main_refuses_non_finite_and_writes_nothing(tmp_path, capsys):
+    """The whole point: a refused run must produce zero artifacts.
+
+    ``build_figures`` writes before ``render_report`` in ``main``, so a refusal
+    that happened any later would already have clobbered ``figs/``.
+    """
+    with (tmp_path / "summary.csv").open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(row().keys()))
+        writer.writeheader()
+        writer.writerow(row(scenario="S2", out_tok_s="nan"))
+    (tmp_path / "hw.json").write_text(json.dumps(HW))
+    (tmp_path / "env.json").write_text(json.dumps(ENV))
+
+    with pytest.raises(SystemExit) as excinfo:
+        mr.main(["--results", str(tmp_path)])
+    message = str(excinfo.value)
+    assert "refusing to build" in message
+    assert "non-finite" in message and "nan" in message
+    assert not (tmp_path / "RESULTS.md").exists()
+    assert not (tmp_path / "figs").exists()
+    assert capsys.readouterr().out == ""
+
+
+def test_main_refusal_leaves_previous_artifacts_untouched(tmp_path):
+    """A stale RESULTS.md/figs from the last good run must survive byte-identical."""
+    with (tmp_path / "summary.csv").open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(row().keys()))
+        writer.writeheader()
+        writer.writerow(row(scenario="S2"))
+    (tmp_path / "hw.json").write_text(json.dumps(HW))
+    (tmp_path / "env.json").write_text(json.dumps(ENV))
+    assert mr.main(["--results", str(tmp_path)]) == 0
+    stale_md = (tmp_path / "RESULTS.md").read_bytes()
+    stale_figs = {p.name: p.read_bytes() for p in (tmp_path / "figs").glob("*")}
+
+    # Now the same tree receives a poisoned row.
+    with (tmp_path / "summary.csv").open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(row().keys()))
+        writer.writeheader()
+        writer.writerow(row(scenario="S2", out_tok_s="-inf"))
+    with pytest.raises(SystemExit):
+        mr.main(["--results", str(tmp_path)])
+
+    assert (tmp_path / "RESULTS.md").read_bytes() == stale_md
+    assert {p.name: p.read_bytes() for p in (tmp_path / "figs").glob("*")} == stale_figs
+
+
 def test_load_hw_and_env_roundtrip(tmp_path):
     (tmp_path / "hw.json").write_text(json.dumps(HW))
     (tmp_path / "env.json").write_text(json.dumps(ENV))
