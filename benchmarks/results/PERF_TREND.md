@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 43**
+- accepted / 总轮次：**7 / 44**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -65,6 +65,7 @@
 | 41 | `105009` | 2026-11-30T10:55:04 | rejected | 1.029 | 14.47 → 14.97 | 64.83 → 68.33 | 1364 → 1365 | 12/12 | measurement-only cycle: A/A control gate with byte-identical code on both sides (baseline SHA == candidate SHA == 04e20bd) and the harness reports perf_index=1.0290 (b8 1.0541, b1 1.0344, prefill 0.9993, accuracy exact 12/12) - it misses the 1.03 bar by 0.001. With zero code difference the null distribution is centred at 1.03, i.e. the release bar IS the median of the null. No construction, no merge. |
 | 42 | `110009` | 2026-11-30T11:03:13 | rejected | — | — → — | — → — | — → — | None/None | no approved proposal: all 8 lanes abstained with measured ceilings below the 1.03 bar, so no construction was authorized and no gate was burned. Cycle deliverable instead: the gate's own noise calibration was wrong in the docs - the A/A value 1.007 is the low draw of four identical-code runs spanning 0.9695-1.0290, so the 1.03 acceptance line sits at the MEDIAN of the null distribution. |
 | 43 | `111014` | 2026-11-30T11:18:46 | rejected | 1.005 | 14.52 → 13.47 | 66.25 → 68.80 | 1387 → 1316 | 12/12 | decode_b1_regressed:0.928 below 0.98 floor; perf_index=1.005<1.03 (b8 1.048, prefill 1.031 real gains, b1 -7.2%) |
+| 44 | `112001` | 2026-11-30T11:30:12 | rejected | 1.000 | 14.59 → 13.91 | 65.22 → 65.35 | 1368 → 1308 | 12/12 | decode_b1_regressed:0.953 below 0.98 floor; perf_index=0.9996<1.03; run also much noisier than 111014 (b8 rounds 0.924-1.117) |
 
 ## 读图规则
 
