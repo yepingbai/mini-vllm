@@ -1,8 +1,43 @@
 """Per-request sampling configuration."""
 
+import math
 from dataclasses import dataclass, field
 
 _MAX_SEED = 2**63 - 1
+
+
+def _require_finite(name: str, value: float) -> None:
+    """Refuse ``NaN``/``inf`` by name instead of letting a range check miss it.
+
+    Every comparison against ``NaN`` is false, so ``if value < 0`` and ``if value
+    <= 0`` both *accept* it, and ``+inf`` passes the same "not too small" tests.
+    A NaN temperature does not degrade one request: the sampler divides the
+    logits by it, the all-NaN probabilities are scrubbed to zeros, and
+    ``torch.multinomial`` raises ``invalid multinomial distribution`` -- after
+    :meth:`Scheduler.schedule` already allocated the step's KV blocks, so the
+    sequence stays resident and the async engine goes fatal.  ``inf`` is the same
+    unchecked input (``json.loads`` turns an HTTP ``1e400`` into it) and silently
+    clamps to uniform sampling.  ``math.isfinite`` is the only test that names
+    both, so it runs before the range checks, which keep their old messages for
+    finite-but-out-of-range values.
+    """
+    try:
+        finite = math.isfinite(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a finite number, got {value!r}") from None
+    if not finite:
+        raise ValueError(f"{name} must be finite, got {value!r}")
+
+
+def _require_int(name: str, value: int) -> None:
+    """Refuse a non-``int`` count before any comparison can pass it through.
+
+    ``max_tokens=float("nan")`` slips ``< 1`` exactly like a NaN temperature, and
+    a float ``top_k`` reaches the sampler as a truncated tensor value.  ``bool``
+    is an ``int`` subclass, so it is rejected explicitly, as ``seed`` already is.
+    """
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{name} must be an integer, got {value!r}")
 
 
 def check_seed_overflow(seed: int | None, n: int) -> None:
@@ -40,6 +75,17 @@ class SamplingParams:
     skip_special_tokens: bool = True
 
     def __post_init__(self):
+        # Non-finite first: the range checks below cannot see NaN (all their
+        # comparisons are false) and let +inf through as "not too small".
+        _require_finite("temperature", self.temperature)
+        _require_finite("top_p", self.top_p)
+        _require_finite("repetition_penalty", self.repetition_penalty)
+        for name, value in (
+            ("top_k", self.top_k),
+            ("max_tokens", self.max_tokens),
+            ("min_tokens", self.min_tokens),
+        ):
+            _require_int(name, value)
         if self.temperature < 0:
             raise ValueError("temperature must be >= 0")
         if not 0 < self.top_p <= 1.0:
