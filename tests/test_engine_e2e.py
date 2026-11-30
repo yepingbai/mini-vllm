@@ -349,3 +349,20 @@ def test_real_preemption_matches_greedy(tiny_model):
     expected = [hf_greedy(tiny_model, ids, 8) for ids in prompts]
     assert [r["token_ids"] for r in results] == expected
     assert [r["finish_reason"] for r in results] == ["length"] * 3
+
+
+def test_gpu_memory_utilization_must_be_a_fraction(tiny_model):
+    from mini_vllm.config import Config
+
+    # It multiplies the whole KV budget and had no check at all: 0 reserved
+    # nothing, -0.5 reserved a negative budget, 1.5 promised more memory than
+    # exists and NaN poisoned every comparison downstream.
+    for bad in (0, 0.0, -0.5, 1.5, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="gpu_memory_utilization must be in"):
+            Config(tiny_model, max_model_len=128, kvcache_block_size=4, num_kvcache_blocks=32,
+                   gpu_memory_utilization=bad)
+    # The whole legal range stays legal, endpoints included.
+    for good in (1.0, 0.9, 0.01):
+        config = Config(tiny_model, max_model_len=128, kvcache_block_size=4,
+                        num_kvcache_blocks=32, gpu_memory_utilization=good)
+        assert config.gpu_memory_utilization == good
