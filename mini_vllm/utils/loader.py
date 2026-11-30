@@ -70,9 +70,11 @@ def load_model(model: nn.Module, path: str) -> None:
     ``weight_loader``.  The whole checkpoint is planned, and validated, before
     a single byte is copied: a fused parameter is complete only once every shard
     its layer declares has arrived, because the first shard alone leaves the
-    remaining rows as ``torch.empty`` garbage.  Tensors that never load at all
-    (a tied ``lm_head``, an unused bias) are only reported, so unusual
-    checkpoints still load.
+    remaining rows as ``torch.empty`` garbage.  The check walks the *model's*
+    fused parameters, so a projection whose shards are all absent is refused
+    just like one that is half present.  Tensors that name no parameter of the
+    model at all (a stale rotary cache, an unused bias) are only reported, so
+    unusual checkpoints still load.
     """
     files = sorted(glob(os.path.join(path, "*.safetensors")))
     if not files:
@@ -97,10 +99,17 @@ def load_model(model: nn.Module, path: str) -> None:
                 if kind == "packed":
                     arrived.setdefault(param_name, set()).add(shard_id)
 
+    # Iterate the model's fused parameters, not ``arrived``: a projection that
+    # received *no* shard at all never enters ``arrived``, so driving the check
+    # from the observed side would silently let it through as a warning-level
+    # "missing" parameter with ``torch.empty`` rows.  The mapping is the
+    # authority on which shards must exist, so zero shards is the same failure
+    # as one of two.
     incomplete = [
-        (param_name, fused[param_name.split(".")[-2]], got)
-        for param_name, got in arrived.items()
-        if fused.get(param_name.split(".")[-2]) and got != fused[param_name.split(".")[-2]]
+        (param_name, want, arrived.get(param_name, set()))
+        for param_name, _ in model.named_parameters()
+        if (want := fused.get(param_name.split(".")[-2]))
+        and arrived.get(param_name, set()) != want
     ]
     if incomplete:
         details = "; ".join(
@@ -108,7 +117,7 @@ def load_model(model: nn.Module, path: str) -> None:
             for name, want, got in sorted(incomplete)
         )
         raise ValueError(
-            f"incomplete checkpoint in {path}: packed projection(s) arrived in part: "
+            f"incomplete checkpoint in {path}: packed projection(s) did not arrive in full: "
             f"{details}. Refusing to load, because the untouched rows would keep "
             f"uninitialized torch.empty() data."
         )
