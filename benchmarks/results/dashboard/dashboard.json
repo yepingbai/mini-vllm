@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-11-30T12:27:13+0800",
+ "generated_at": "2026-11-30T12:38:14+0800",
  "git": {
-  "branch": "bench-dev-improved-120804-agent1",
-  "head_sha": "a4b89dd1",
-  "head_subject": "fix(gate): non-finite/zero samples are a hard failure, not a silent pass (120804)"
+  "branch": "bench-dev-improved-122800-agent1",
+  "head_sha": "b84cb812",
+  "head_subject": "docs(closed-doors): register 13 measured dead ends + correct the head-at-the-wall arithmetic"
  },
  "summary": {
-  "cycles": 48,
+  "cycles": 49,
   "accepted": 7,
   "cumulative": 2.023665945823393,
-  "latest_perf_index": 1.0075922083176303,
-  "latest_cycle": "120804",
-  "b1": 16.1684205097876,
-  "b8": 70.72868788413544,
-  "prefill_ms": 1343.9782038331032,
-  "b1_delta": "+193.9% vs #1",
-  "b8_delta": "+85.1% vs #1",
-  "prefill_delta": "-3.2% vs #1"
+  "latest_perf_index": 1.0128756843559223,
+  "latest_cycle": "122800",
+  "b1": 16.490473175292138,
+  "b8": 73.10603189795502,
+  "prefill_ms": 1337.676176801324,
+  "b1_delta": "+199.8% vs #1",
+  "b8_delta": "+91.3% vs #1",
+  "prefill_delta": "-3.6% vs #1"
  },
  "cycles": [
   {
@@ -593,6 +593,18 @@
    "b1": 16.1684205097876,
    "b8": 70.72868788413544,
    "prefill_ms": 1343.9782038331032,
+   "perf_ok": false
+  },
+  {
+   "n": 49,
+   "run_id": "122800",
+   "created_at": "2026-11-30T12:38:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0128756843559223,
+   "cumulative": 2.023665945823393,
+   "b1": 16.490473175292138,
+   "b8": 73.10603189795502,
+   "prefill_ms": 1337.676176801324,
    "perf_ok": false
   }
  ],
