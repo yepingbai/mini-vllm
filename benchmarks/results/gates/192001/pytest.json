@@ -1,0 +1,7 @@
+{
+  "cmd": "python -m pytest -q",
+  "summary": "472 passed, 1 warning in 14.26s",
+  "passed": 472,
+  "failed": 0,
+  "duration_s": 14.26
+}

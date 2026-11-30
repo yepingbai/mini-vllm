@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘）：**2.112×**
-- accepted / 总轮次：**8 / 86**
+- accepted / 总轮次：**8 / 87**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -108,6 +108,7 @@
 | 84 | `184940` | 2026-11-30T19:02:19 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | gate-inert sampling contract fix: min_tokens now also gates string stops, which previously aborted a request inside its min_tokens window (min_tokens=6 + stop=['w64 '] ended after 2 tokens) |
 | 85 | `190244` | 2026-11-30T19:08:50 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | regression repair: the min_tokens floor is now the common prefix of the isolated prefix decode and _text, recomputed per step; gate-inert, perf_index 1.0000 by construction |
 | 86 | `191001` | 2026-11-30T19:14:59 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | docs-only: 12 stale governance citations repointed at the lines they describe; perf_index 1.0000 by construction |
+| 87 | `192001` | 2026-11-30T19:29:28 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | decode-path ATen dispatch merge (q/k RMSNorm+RoPE into one call each): bit-exact 6/6 and -364 dispatches/step, but measured ceiling is index 1.019-1.026 < 1.03 (prefill pinned at 1.0001, so the bar needs b1*b8 >= 1.0927 vs 1.059-1.087 achieved), and the unconditional form regresses prefill_512 by 11% (breaching the 0.95 floor). Escape clause applied: no gate time burned. Candidate held as a re-appliable patch; landed only the test repair for the red prerelease suite. |
 
 ## 读图规则
 

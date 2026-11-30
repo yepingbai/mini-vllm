@@ -1,0 +1,69 @@
+{
+  "cycle": "192001",
+  "kind": "no_gate",
+  "reason": "single variable was the decode-path ATen dispatch count: merge Qwen3Attention's q/k RMSNorm and both RoPE calls into one call each over the leading NH+NKV rows of the qkv buffer (14 fewer dispatches per layer, 392/step). It is bit-exact and removes real work, but its measured ceiling is sub-bar, so the escape clause applies and no gate time was burned. Measured with interleaved min-of-9 on the final code: decode_b1 +1.77 ms of a 61.95 ms step (ratio 1.037), decode_b8 +2.36 ms of 112.3 ms (ratio 1.022), prefill_512 unchanged by construction. perf_index = (1.037*1.022*1.0001)^(1/3) = 1.019-1.026 across the three timing runs, versus a 1.03 bar. The binding constraint is structural, not this lever: prefill is pinned near 1.0001 and the bar is the geometric mean of all three cases, so 1.03 requires b1*b8 >= 1.0927 -- decode-only work is unmeasurable at this magnitude. Second finding, and the reason the change is NOT merged: the same merge applied unconditionally REGRESSES prefill. At T=512 the q|k block is a stride-3072 view of the 32-head buffer, and the strided read costs more than the saved dispatches (17.25 -> 19.10 ms per layer, -51.7 ms/step), taking prefill_512 from 1350.05 tok/s to ~1186 (TTFT 379 -> 431 ms) and breaching the 0.95 prefill floor outright. A T<=8 guard fixes it (above the ceiling dispatch counts are identical 39->39 and output is bit-identical), but what lands is therefore only the test repair below. The candidate is preserved as a re-appliable patch for the cycle that fixes the instrument.",
+  "approved_proposal": "perfb1-192001",
+  "changed_files": [
+    "tests/test_dashboard.py",
+    "docs/CLOSED_DOORS.md",
+    "benchmarks/results/gates/192001/"
+  ],
+  "candidate_not_merged": {
+    "patch": "benchmarks/results/gates/192001/candidate_dispatch_merge.patch",
+    "pin_test": "benchmarks/results/gates/192001/candidate_pin_test.py",
+    "applies_cleanly": true,
+    "why_held": "a change to the timed path may only merge through a passing gate; this one's measured ceiling (1.019-1.026) is below the 1.03 bar, and MTH-192001 showed a pass here would be bias-driven (decode_b1 carries a +2.23% same-SHA offset, 12/13 A/A rounds > 1; P(pass | true 1.0352) = 0.394 vs P(pass | true 1.0) = 0.174, likelihood ratio 2.3:1). Gating it would have been chasing a reading known to be an artifact.",
+    "requeued_after": "the perf_index instrument fix (geometric mean over three cases makes decode-only gains invisible; 4/10 archived gates failed only on the 1.03 index bar)"
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": {
+    "landed_change": "tests/test_dashboard.py only (plus docs/CLOSED_DOORS.md and this evidence dir)",
+    "gate_harness_references": [
+      "scripts/run_gate.py imports only argparse/json/os/subprocess/time/pathlib/statistics; it never imports mini_vllm or tests/",
+      "benchmarks/bench_gate.py and benchmarks/check_accuracy.py are unmodified",
+      "the candidate's source edits to mini_vllm/models/qwen3.py, mini_vllm/layers/layernorm.py and mini_vllm/layers/rotary_embedding.py were reverted; git diff --stat for the landing commit lists tests/test_dashboard.py, docs/CLOSED_DOORS.md and the evidence dir",
+      "tests/test_dashboard.py is not imported by the gate harness"
+    ],
+    "hot_path_files_changed": [],
+    "verification": "git status after revert: only ' M tests/test_dashboard.py' and the untracked evidence dir; `git apply --check candidate_dispatch_merge.patch` succeeds against this exact tree, proving the tree is the un-merged baseline"
+  },
+  "bite_proof": {
+    "landed_fix": "tests/test_dashboard.py:test_charts_never_produce_nan banned the bare lowercase substring 'nan' anywhere in the dashboard markup, so any prose containing it turned the test red. Cycle 191001's commit subject ('...stale governance citations...') contains 'gover-nan-ce' and left prerelease with a RED test -- which would fail the pytest-green precondition of every subsequent gate. The check now requires 'nan' to be a standalone numeric token: r'(?<![a-z])nan(?![a-z])'.",
+    "discrimination": "verified directly: 'y=\"nan\"', '>nan<', 'fill=\"NaN\"', 'NaN' all FLAGGED (so a real non-finite chart value still fails the test); 'governance', 'finance', 'maintenance', 'nano' all clean",
+    "pre_existing_confirmation": "the failure reproduced on a clean tree with the candidate work stashed (git stash -u), proving it was inherited from prerelease 277ba35 and not caused by this cycle",
+    "candidate_bites": "the held-back candidate's pin test was itself bitten: swapping the q/k rows of the combined norm weight fails 3 of 4 tests; removing the T<=8 guard fails the dispatch-ceiling test. File restored and sha256 re-verified after each bite."
+  },
+  "ceiling_measurements": {
+    "method": "interleaved A/B, min of 9 repeats per arm, alternating order; real Qwen3Attention with the attention module stubbed so only the qkv_proj -> q/k norm -> RoPE prologue is timed, scaled by 28 layers",
+    "dispatch_count_per_layer": { "decode_split": 49, "decode_merged": 36, "delta": -13, "per_step": -364 },
+    "wall_per_step_ms": {
+      "T=1": { "split": null, "merged": null, "saved": 1.769 },
+      "T=8": { "saved": 2.357 },
+      "T=128": { "saved": -0.042, "note": "merge is not worth it above decode" },
+      "T=512": { "saved": -51.666, "note": "strided-view penalty; would breach the 0.95 prefill floor" }
+    },
+    "ratios": { "decode_b1": 1.037, "decode_b8": 1.022, "prefill_512": 1.0001 },
+    "perf_index_range": [1.019, 1.026],
+    "bar_arithmetic": "prefill pinned at 1.0001, so index >= 1.03 requires b1*b8 >= 1.0927; achieved 1.059-1.087",
+    "cross_run_spread_note": "three independent timing runs gave b1/b8 savings of 1.77/2.36, 2.80/2.80 and 3.28/3.66 ms; the top of the range still yields index 1.0241, below the bar, so the verdict is robust to the spread"
+  },
+  "gate_shape": {
+    "would_have_run": "scripts/run_gate.py --baseline-ref prerelease --candidate-repo . --model <Qwen3-0.6B> --reps 1 --rounds 4 --accuracy",
+    "not_run_because": "escape clause: rounds whose measured ceiling is sub-bar record the reason instead of spending gate time"
+  },
+  "test_suite": {
+    "result": "468 passed",
+    "duration_s": 14.17
+  },
+  "perf_index": 1.0,
+  "decision": "rejected",
+  "generated_at": "2026-11-30T19:58:00",
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0
+  },
+  "accuracy_note": "benchmarks/check_accuracy.py ran on the candidate tree while the merge was live (12/12 exact, token_agreement 1.0000) -- this is the candidate's end-to-end bit-exactness evidence, not the landed change's, which cannot move an accuracy run. Output preserved at benchmarks/results/gates/192001/accuracy.json",
+  "passed": false
+}

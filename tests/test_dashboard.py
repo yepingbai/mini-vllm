@@ -106,7 +106,10 @@ def test_charts_never_produce_nan():
     html = dash.render_html(dash.build_model(dash.load_cycles(), [], dash.git_meta()))
     markup = _without_prose(html)
     assert "NaN" not in markup
-    assert "nan" not in markup.lower().replace("finance", "")
+    # Non-finite numbers, not the letters: matching the bare substring "nan"
+    # would flag ordinary prose such as "finance" or "governance", which made
+    # this test fail whenever a cycle's subject happened to contain one.
+    assert not re.search(r"(?<![a-z])nan(?![a-z])", markup.lower())
     # The prose really is the only place a NaN can hide, so prove the stripper
     # still leaves the charts themselves in the document.
     assert "<svg" in markup and "perf_index" in markup
