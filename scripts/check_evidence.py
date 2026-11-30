@@ -20,6 +20,8 @@ makes ship the file, so the artifact cannot be present and empty); E4 refuses a
 green claim whose own failed/errors count is non-zero; G prose ratios
 (advisory). Usage: python scripts/check_evidence.py [--since CYCLE] [PATH ...]
 Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
+A8 refuses a named path that does not exist and A9 a whole-archive root that
+yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
 import argparse, json, math, os, re, sys
 GEN2, BAR = "180002", 1.03
@@ -286,12 +288,26 @@ def load_baseline(path):
     if not path or not os.path.exists(path): return set(), "none"
     with open(path, encoding="utf-8") as f: b = json.load(f)
     return set(b.get("known", [])), str(b.get("frozen_at", ""))
-def run(paths=None, since=None, baseline=BASELINE):
+def run(paths=None, since=None, baseline=BASELINE, require_scan=False):
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
         if not p:
             raise SystemExit("error: no gate dir found; pass PATH or set MINI_VLLM_GATES")
+        # A path that does not exist used to append nothing at all: `dirs` stayed
+        # empty, no A/B/C/D/E check could fire, and main() still printed
+        # "scanned 0 evidence dir(s) ... RESULT: PASS" and exited 0. That is the
+        # one state in which this validator certifies nothing at all, and it is
+        # reached by a typo (`gates/DOES-NOT-EXIST`) or by a stale
+        # MINI_VLLM_GATES, i.e. exactly when the release check must speak. A
+        # skipped pre-schema dir is different and stays green: it EXISTS and was
+        # examined (its name is simply older than the schema generation).
+        if not (os.path.isfile(p) or os.path.isdir(p)):
+            add(rep, os.path.basename(os.path.normpath(p)) or "-", "ERROR",
+                "A8-path-missing",
+                f"{p!r} does not exist, so no evidence dir was examined; a gate "
+                f"that checked nothing must not report PASS", p, "")
+            continue
         if os.path.isfile(p):
             dirs.append(os.path.dirname(os.path.abspath(p)))
         elif os.path.isdir(p):
@@ -309,6 +325,16 @@ def run(paths=None, since=None, baseline=BASELINE):
             skipped += 1
             continue
         scanned += bool(check_dir(dp, cyc, rep))
+    # The whole-archive invocation (no PATH, so find_gates() supplies the root)
+    # exists to check the release archive. If that root yields no evidence dir it
+    # is a configuration error, not a clean archive: the same fail-open as a
+    # missing PATH, reached through a root that exists but holds nothing this
+    # validator understands. An explicitly named dir keeps the pinned behaviour
+    # (a pre-schema dir by name is skipped, not refused).
+    if require_scan and not dirs and all(os.path.exists(x) for x in paths):
+        add(rep, "-", "ERROR", "A9-nothing-scanned",
+            f"the gate root {paths[0]!r} yielded no evidence dir; a whole-archive "
+            f"scan that examines nothing must not report PASS", str(paths[0]), "")
     for k in known:
         if frozen and k.split(":", 1)[0] > frozen:
             add(rep, k.split(":", 1)[0], "ERROR", "Z1-baseline-freeze",
@@ -322,7 +348,8 @@ def main(argv=None):
     ap.add_argument("--since", metavar="CYCLE", help="only check cycles >= CYCLE")
     ap.add_argument("--baseline", default=BASELINE)
     a = ap.parse_args(argv)
-    rep, scanned, skipped, known, frozen, bad = run(a.paths or None, a.since, a.baseline)
+    rep, scanned, skipped, known, frozen, bad = run(
+        a.paths or None, a.since, a.baseline, require_scan=not a.paths)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     hard = [f for f in rep if f["level"] == "ERROR"]
