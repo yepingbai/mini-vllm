@@ -1,0 +1,110 @@
+# G4 可复现性登记（GATE_REGISTRY）
+
+> 本文件由 `python scripts/gate_registry.py` 生成，**不要手改**；`--check` / `tests/test_gate_registry.py` 会逐字节比对。
+> 输入只有 `benchmarks/ledger/*.json` 与归档证据目录的存在性：无模型、无 git、无时钟。
+
+## 为什么存在这张表
+
+`benchmarks/ledger/*.json` 是**只追加**的，历史条目不得编辑。`131730` 之前的记账器把 G4
+写成“`failure_reasons` 里没有 `cv` 两个字母”，于是**根本没烧 gate**（`metrics` 为 `null`
+或 `{}`）的轮次也记了 `true`。这些绿点删不掉，只能在派生物里作废：
+
+- `recorded_g4`：不可变 ledger 里写的值（历史行可能是误记）。
+- `structural_g4`：用当前结构规则 `scripts.record_ledger.reproducibility` 对同一份存档证据
+  重新判定的值。`—` 表示**未测**（不是通过，也不是失败）。
+- **判定以 `structural_g4` 为准**；两者不一致的行就是历史误记。
+- 只有状态 `measured_clean` 可以当作“G4 已评估且干净”。
+- 作废编号 **G4-E1**：下表中 `recorded_true_unmeasured` 的全部行（23 条）。
+
+## 汇总
+
+| 项 | 数量 |
+| --- | --- |
+| ledger 条目总数 | 57 |
+| 可引用的 G4 绿点（`measured_clean`） | **24** |
+| 已实测但不稳定（`measured_unstable`） | 4 |
+| 记录 true 但结构上未测（`recorded_true_unmeasured`） | **23** |
+| 未评估（`not_assessed`） | 6 |
+| 有 metrics 的条目 | 28 |
+| 有 metrics 却改变判定的条目 | **0** |
+| true → false（把实测干净误判成失败） | **0** |
+| `recorded_g4 != structural_g4` 的条目 | 23 |
+
+### 按 decision × 状态
+
+| decision | 已实测·干净 | 已实测·不稳定 | 记录 true·未测（历史误记） | 记录 false·未测 | 未评估 | 冲突（需人工） | 合计 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| accepted | 7 | 0 | 0 | 0 | 0 | 0 | 7 |
+| inconclusive | 1 | 3 | 0 | 0 | 0 | 0 | 4 |
+| rejected | 16 | 1 | 23 | 0 | 6 | 0 | 46 |
+
+### 不变量（历史条目豁免，之后一条都不许再犯）
+
+- 规则：`no ledger entry recorded after 131730 may have G4_reproducibility=true with empty metrics`。
+- 豁免集：固定的 23 个历史 run id（见 JSON 的
+  `invariant.exempt_run_ids`，全部 ≤ `131730`）。
+- 当前违规：0 条
+
+## 全表
+
+| run_id | decision | recorded G4 | structural G4 | metrics | 状态 | 证据 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 20261130-004831 | accepted | true | true | measured | 已实测·干净 | — |
+| 010008 | inconclusive | false | false | measured | 已实测·不稳定 | comparison_attempt1.json+comparison_attempt2.json |
+| 011820 | accepted | true | true | measured | 已实测·干净 | — |
+| 015004 | inconclusive | false | false | measured | 已实测·不稳定 | — |
+| 021011 | rejected | false | false | measured | 已实测·不稳定 | — |
+| 023005 | inconclusive | false | false | measured | 已实测·不稳定 | — |
+| 025005 | inconclusive | true | true | measured | 已实测·干净 | — |
+| 031005 | accepted | true | true | measured | 已实测·干净 | — |
+| 033007 | rejected | true | true | measured | 已实测·干净 | — |
+| 034009 | rejected | true | true | measured | 已实测·干净 | — |
+| 040006 | accepted | true | true | measured | 已实测·干净 | — |
+| 042006 | accepted | true | true | measured | 已实测·干净 | — |
+| 044012 | accepted | true | true | measured | 已实测·干净 | — |
+| 045003 | rejected | true | true | measured | 已实测·干净 | — |
+| 051009 | rejected | true | true | measured | 已实测·干净 | — |
+| 052008 | rejected | **true ⚠** | — | null | 记录 true·未测（历史误记） | — |
+| 053005 | rejected | true | true | measured | 已实测·干净 | — |
+| 054005 | rejected | true | true | measured | 已实测·干净 | comparison.json |
+| 060012 | rejected | **true ⚠** | — | empty | 记录 true·未测（历史误记） | — |
+| 061009 | rejected | **true ⚠** | — | empty | 记录 true·未测（历史误记） | — |
+| 063006 | rejected | true | true | measured | 已实测·干净 | comparison.json |
+| 065006 | rejected | **true ⚠** | — | empty | 记录 true·未测（历史误记） | — |
+| 070004 | rejected | **true ⚠** | — | empty | 记录 true·未测（历史误记） | — |
+| 071008 | rejected | **true ⚠** | — | empty | 记录 true·未测（历史误记） | — |
+| 072008 | rejected | **true ⚠** | — | empty | 记录 true·未测（历史误记） | — |
+| 073004 | rejected | **true ⚠** | — | empty | 记录 true·未测（历史误记） | — |
+| 074008 | rejected | true | true | measured | 已实测·干净 | — |
+| 080007 | rejected | true | true | measured | 已实测·干净 | — |
+| 081008 | accepted | true | true | measured | 已实测·干净 | — |
+| 083006 | rejected | **true ⚠** | — | null | 记录 true·未测（历史误记） | — |
+| 084008 | rejected | **true ⚠** | — | null | 记录 true·未测（历史误记） | — |
+| 090005 | rejected | **true ⚠** | — | null | 记录 true·未测（历史误记） | — |
+| 091006 | rejected | **true ⚠** | — | null | 记录 true·未测（历史误记） | — |
+| 093004 | rejected | **true ⚠** | — | null | 记录 true·未测（历史误记） | — |
+| 094009 | rejected | — | — | empty | 未评估 | — |
+| 100041 | rejected | **true ⚠** | — | null | 记录 true·未测（历史误记） | — |
+| 101004 | rejected | **true ⚠** | — | empty | 记录 true·未测（历史误记） | — |
+| 102001 | rejected | **true ⚠** | — | empty | 记录 true·未测（历史误记） | — |
+| 103009 | rejected | **true ⚠** | — | empty | 记录 true·未测（历史误记） | — |
+| 104009 | rejected | true | true | measured | 已实测·干净 | comparison.json |
+| 105009 | rejected | true | true | measured | 已实测·干净 | comparison.json |
+| 110009 | rejected | **true ⚠** | — | null | 记录 true·未测（历史误记） | no_gate.json |
+| 111014 | rejected | true | true | measured | 已实测·干净 | comparison.json |
+| 112001 | rejected | true | true | measured | 已实测·干净 | comparison.json |
+| 113036 | rejected | **true ⚠** | — | null | 记录 true·未测（历史误记） | no_gate.json |
+| 114011 | rejected | **true ⚠** | — | null | 记录 true·未测（历史误记） | no_gate.json |
+| 115006 | rejected | **true ⚠** | — | null | 记录 true·未测（历史误记） | no_gate.json |
+| 120804 | rejected | true | true | measured | 已实测·干净 | comparison.json+comparison_precommit_dirty.json |
+| 122800 | rejected | true | true | measured | 已实测·干净 | comparison.json |
+| 123839 | rejected | true | true | measured | 已实测·干净 | comparison.json |
+| 125347 | rejected | **true ⚠** | — | null | 记录 true·未测（历史误记） | no_gate.json |
+| 130009 | rejected | **true ⚠** | — | null | 记录 true·未测（历史误记） | no_gate.json |
+| 131730 | rejected | — | — | null | 未评估 | no_gate.json |
+| 133419 | rejected | — | — | null | 未评估 | no_gate.json |
+| 135205 | rejected | — | — | null | 未评估 | no_gate.json |
+| 140001 | rejected | — | — | null | 未评估 | no_gate.json |
+| 141216 | rejected | — | — | null | 未评估 | no_gate.json |
+
+ledger digest: `sha256:c57c8258d513948bd63809f2a9de9833c48dcefd9891754b36feb841899f12e4`

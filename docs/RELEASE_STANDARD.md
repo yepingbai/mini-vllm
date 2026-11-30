@@ -130,9 +130,9 @@ python benchmarks/check_accuracy.py \
 | KV | `block_size=32`，`num_kvcache_blocks=256` |
 | 场景 | `decode_b1`（128→16）、`decode_b8`（8×128→16）、`prefill_512`（512→1） |
 | 采样 | greedy，`ignore_eos=True`，seed=0 |
-| 预热 | 每进程先跑一次 32-token decode，丢弃 |
+| 预热 | 引擎启动时 `warm()` 对三个 case 各跑一次 `generate(max_tokens=8)` 后丢弃；每个 pass 每侧另跑 1 次 `--burn-in`（默认 1）整轮预热再丢弃 |
 | 重复 | 每 variant 4 个 round × 每轮每侧 2 个样本（case 级 ABBA/BAAB 交替，共 8 个样本；每 pass 每侧 1 个常驻热引擎进程）；取中位数 |
-| 噪声 | 每指标 CV ≤8%；否则重测一次，仍超标判 `inconclusive` |
+| 噪声 | 每指标 CV ≤8%；超标时 `run_gate.py` **不会自动重测**，单次违规即 `passed=false` 退出（`run_gate.py:188-189`）。重测由人手工发起并把两次 comparison 都留档，再由 `record_ledger.py --decision inconclusive` 人工定性——代码里没有 `inconclusive` 状态机 |
 
 ### 4.2 成对比较（关键）
 
@@ -212,19 +212,19 @@ perf_index = ( (T_b1_cand/T_b1_base) *
 | `perf_index` | **≥ 1.03** |
 | `T_b1` 比值 | ≥ 0.98 |
 | `T_b8` 比值 | ≥ 0.98 |
-| `P_512` 比值（base/cand） | ≥ 0.95（即 candidate 不慢于 105%） |
+| `P_512` 比值（base/cand） | ≥ 0.95（即 candidate 不慢于 **105.26%**；`1/0.95`，不是 105%） |
 | CV（每个指标） | ≤ 0.08 |
-| 每个 round 的几何均值 | 全部 > 1.0（不允许靠单个 round 的抖动过关） |
+| 每个 round 的几何均值 | 规范要求**全部** > 1.0（不允许靠单个 round 的抖动过关）；**门禁实现目前只查 `median(round perf_index) > 1.0`**（`scripts/run_gate.py:213-218`），即最多容忍 2 个低于 1.0 的 round。这条 doc/code 差异是已知且登记在案的（`docs/CLOSED_DOORS.md` §已登记…），把实现收紧到“全部”属于改门禁语义，需单独提案；引用 P(pass\|no change) 时必须说明按哪条算 |
 | 失败/超时/OOM | 0 |
 
-### 4.4 “确认性能 OK”与“发布候选”
+### 4.5 “确认性能 OK”与“发布候选”
 
 - **合入 prerelease**：满足 G3 即可，`perf_index ≥1.03`。
 - **确认性能 OK（release candidate）**：`perf_index ≥1.05`，且在**连续 2 个独立周期**
   复现（不同 run_id、不同分支），且全量 core 基准不回归。
 - **发布到 main**：见 G7。
 
-### 4.5 性能曲线
+### 4.6 性能曲线
 
 每轮写 `benchmarks/ledger/<run_id>.json`，由 `benchmarks/make_trend.py` 生成：
 

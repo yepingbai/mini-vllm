@@ -27,6 +27,13 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
 
 ## 作废登记（ledger 与 no_gate 原样保留；冲突以本表为准）
 
+- **G4-E1：23 条历史条目记录 `G4_reproducibility: true` 却没有任何 gate 证据**：
+  `131730` 之前的记账器只扫 `failure_reasons` 里有没有 `cv` 两个字母，于是 `metrics` 为
+  `null`/`{}` 的轮次也记了绿点。ledger 只追加、不得回改，故以派生表
+  `benchmarks/results/GATE_REGISTRY.md`（`scripts/gate_registry.py` 生成，`--check` 逐字节比对，
+  `tests/test_gate_registry.py` 钉住）为准：这 23 条是 `recorded_g4=true` / `structural_g4=—`，
+  **不算 G4 通过**；可引用的绿点只有 24 条 `measured_clean`。0 条有 `metrics` 的条目改变判定，
+  0 条 true→false。此后任何新条目再记 `G4=true` 而 `metrics` 为空，`--check` 与测试直接失败。
 - **DD1-E1：#1 的 `1.0397*` 与由它推出的「结构上永远过不了线」（ceil 与结论作废，门仍关）**：
   两处错。**(a) 拼接**：12.2 ms 是 `091006` attn-kv 提案里 588 MB/step ÷ ≈48 GB/s 的**投影**，
   不是实测块，却被当成"整块免费"的分子；同 run 同形状的实测块是 23.07 ms（gather 12.83 +
@@ -51,6 +58,31 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
   复现 #5（其 11.275/9.231 是 `bench.py` 分块最小值，勿与交错比值混为同一次配对）。#5 仍关，
   ceiling **1.0085–1.0147 不变**。
 
+### 141216 新登记
+
+- **#5-b LM-head 面板 B 操作数改成 load-time 连续拷贝（141216 samp-141 提案，算术关闭，未烧门）**：
+  提案是"同一组分块（P=4）、同一批数值，只把每步的 strided B（`weight.view(P,n,K).transpose(1,2)`）
+  换成 load 时一次性连续拷贝 `[P,K,n]`"，本机在 loadavg 45 的探针里报 M=1 比值 1.31–1.39（4 面板）
+  到 2.17（8 面板）。**这台机器上量不出来**：同一探针里 shipped view4 是 41.4 ms，而 #5 在
+  loadavg 2 下实测同一块是 11.63 ms（53.5 GB/s），同进程 `torch.sum` 读地板 9.22–9.53 ms
+  （67.5 GB/s）；也就是说 41.4 ms 是争用放大 3.6 倍的结果，两个臂都在同一放大下，比值不可换算成
+  门禁收益。**算术上界仍然只有 #5 的 1.1963**（9.86/11.63 外加上界 9.22/11.63 = 1.2616），
+  折算 index 1.0085–1.0147，因为 shipped 路径已经在读地板的 79%（53.5/67.5 GB/s），
+  没有 3% 可拿。另外该改法**不是逐位相同**（探针观测 maxdiff 4.29e-06），而 golden 精度是 12/12 硬门，
+  且 M=8（b8）臂在同一探针里是 0.939（负）。结论：**不重开**；若将来要重开，唯一的合法形式是
+  空闲机（loadavg < 3）上的同进程逐步交错 A/B，且必须同时给出 M=1 / M=8 / prefill last-token 三个形状，
+  并重跑 golden 精度。
+- **API `top_k=0` 走 500 而不是 400（141216 samp-141 旁证，未修，需单独提案）**：
+  `server/protocol.py` 接受 `top_k=0`，而 `SamplingParams.__post_init__` 对 `top_k=0` 抛 `ValueError`，
+  于是 OpenAI/vLLM 里"0 = 关闭"的写法在这里变成一个 500。属于 API 校验路径，不是门禁变量。
+- **`/v1/completions` 流式 `n>1` + `include_usage` 记账错误（141216 corr-141，补丁已验证，本轮未落地）**：
+  每个 choice 各发一个 usage chunk（prompt 被重复计 n 次），OpenAI 语义是整请求一个 usage chunk
+  且在 `[DONE]` 之前。修复在 `server/api_server.py::_stream_completions` 聚合每 choice 的 UsageInfo，
+  新测试 `test_stream_usage_with_multiple_choices_is_billed_once`（1 条），反转即唯一失败；
+  补丁 sha256 `mini_vllm/server/api_server.py` = `f1d5aa7de5667698de40731316dcb4aecb6b72bbd6314b73573dd88c9be062e8`、
+  `tests/test_api_server.py` = `822e9d09d2ddc8e88c766505c1580e8097ea1563cde57631ff2a590df7bba0f4`。
+  门禁惰性（门禁从不碰 API server）。下一轮可作为纯测试/兼容性补充直接落地。
+
 ## 重开规则（唯一入口）
 
 1. 新的**成对**测量（同形状、8 线程、同门禁参数，或同进程 interleaved A/B）必须**超过**该行
@@ -66,7 +98,7 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
 
 ## 已登记但**不**在本轮修的测量口径问题（各自需要单独提案）
 
-- `docs/RELEASE_STANDARD.md:201` 要求"每一轮 geomean > 1.0"，而 `scripts/run_gate.py:213-218`
+- `docs/RELEASE_STANDARD.md:217`（阈值表行；`:201` 是估计量定义，不是这条规则）要求"每一轮 geomean > 1.0"，而 `scripts/run_gate.py:213-218`
   实际只要求 `median(round perf_index) > 1.0`；代码是更弱的规则。任何 P(pass|no change) 都必须
   说明按哪条算。修它要改门禁语义，属于单独提案，本轮不动。
 - 估计量：pooled-median 的空分布 sd 2.6pp vs per-round 配对 geomean 1.9pp（115006

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 56**
+- accepted / 总轮次：**7 / 57**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -78,6 +78,7 @@
 | 54 | `133419` | 2026-11-30T13:51:33 | rejected | — | — → — | — → — | — → — | None/None | no candidate above the bar: mirror-ab in-situ A/B tops out at 3-case index 1.0278 < 1.03; round landed registry truth correction (DD1-E1) + scheduler tail-preempt pin only |
 | 55 | `135205` | 2026-11-30T13:57:55 | rejected | — | — → — | — → — | — → — | None/None | no perf variable approved: main proposal is a provably gate-inert correctness fix, and the broad scan found no lever above 1.03; escape clause -> no gate burned |
 | 56 | `140001` | 2026-11-30T14:11:30 | rejected | — | — → — | — → — | — → — | None/None | no perf variable approved: main proposal is a provably gate-inert correctness fix (D2 rep-penalty p<1) and the only remaining memory lever has a measured ceiling of 1.010; escape clause -> no gate burned |
+| 57 | `141216` | 2026-11-30T14:20:34 | rejected | — | — → — | — → — | — → — | None/None | no perf variable approved: all four perf lanes returned a registered ceiling (attention 1.0278, scheduler 1.0081, linear null, sampling rejected as load-inflated) and the box was at loadavg 39-45 so no gate was admissible; escape clause -> no gate burned |
 
 ## 读图规则
 
