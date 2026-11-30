@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 40**
+- accepted / 总轮次：**7 / 41**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -62,6 +62,7 @@
 | 38 | `102001` | 2026-11-30T10:26:12 | rejected | — | — → — | — → — | — → — | None/None | no approved proposal: 8/8 lanes abstained with measured ceilings - attention 1.019, gemm 1.019 (single form), memory 1.024 (THP, gated 074008), host/runtime 1.005, scheduler 1.0034, api 1.0004, sampling 1.0007. The only >=1.03 config, the two-tier panel stack (1.039x1.059=1.032), is two variables in one diff and is the bundle rejected in 083006/084008. |
 | 39 | `103009` | 2026-11-30T10:37:52 | rejected | — | — → — | — → — | — → — | None/None | no approved proposal: all lanes abstained. Measured single-variable ceilings: b8 KV gather is already at the read wall (293.6MB padded read + 293.6MB write in 4.17ms = 141 GB/s effective, so the write is L3-hot; realistic 1.006, free gather 1.039, gather+SDPA 1.083); blocked-causal prefill realistically saves 21-35ms of 1356.6ms TTFT (prefill 1.016-1.027) with an absolute ceiling of 84.25ms -> index 1.0216; THP best case 1.0253; host/runtime 1.006-1.009; sampling 0.38%; api 1.0004; the panel policy is two variables (gated b1 1.0373 x in-engine b8 1.019 => central 1.022). |
 | 40 | `104009` | 2026-11-30T10:45:14 | rejected | 1.019 | 14.62 → 15.39 | 65.24 → 66.51 | 1348 → 1368 | 12/12 | measurement-only cycle: the v007 candidate (081008, 622c4159 content) re-run against its own base (672d4b4) reproduces perf_index=1.0188 < 1.03, NOT the 1.0352 on record (b1 1.0526, b8 1.0195, prefill 0.9854, accuracy exact 12/12). No construction, no merge. |
+| 41 | `105009` | 2026-11-30T10:55:04 | rejected | 1.029 | 14.47 → 14.97 | 64.83 → 68.33 | 1364 → 1365 | 12/12 | measurement-only cycle: A/A control gate with byte-identical code on both sides (baseline SHA == candidate SHA == 04e20bd) and the harness reports perf_index=1.0290 (b8 1.0541, b1 1.0344, prefill 0.9993, accuracy exact 12/12) - it misses the 1.03 bar by 0.001. With zero code difference the null distribution is centred at 1.03, i.e. the release bar IS the median of the null. No construction, no merge. |
 
 ## 读图规则
 

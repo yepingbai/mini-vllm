@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-11-30T10:45:16+0800",
+ "generated_at": "2026-11-30T10:55:06+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "be353c6f",
-  "head_subject": "bench(103009): ledger + dashboard (no merge: 8/8 abstain, no gate burned; 8-thread walls + record audit of v007/2.024x)"
+  "branch": "bench-dev-improved-105009-agent1",
+  "head_sha": "04e20bd3",
+  "head_subject": "bench(104009): v007 reproduction FAILS (1.0188 vs 1.0352) + gate raw archived; ledger + dashboard"
  },
  "summary": {
-  "cycles": 40,
+  "cycles": 41,
   "accepted": 7,
   "cumulative": 2.023665945823393,
-  "latest_perf_index": 1.0187904330204491,
-  "latest_cycle": "104009",
-  "b1": 15.38760646195363,
-  "b8": 66.51321000435232,
-  "prefill_ms": 1368.3377327397466,
-  "b1_delta": "+179.7% vs #1",
-  "b8_delta": "+74.1% vs #1",
-  "prefill_delta": "-1.4% vs #1"
+  "latest_perf_index": 1.0290213670611388,
+  "latest_cycle": "105009",
+  "b1": 14.969862133635525,
+  "b8": 68.33239803494386,
+  "prefill_ms": 1365.157545544207,
+  "b1_delta": "+172.1% vs #1",
+  "b8_delta": "+78.8% vs #1",
+  "prefill_delta": "-1.6% vs #1"
  },
  "cycles": [
   {
@@ -497,6 +497,18 @@
    "b1": 15.38760646195363,
    "b8": 66.51321000435232,
    "prefill_ms": 1368.3377327397466,
+   "perf_ok": false
+  },
+  {
+   "n": 41,
+   "run_id": "105009",
+   "created_at": "2026-11-30T10:55:04+0800",
+   "decision": "rejected",
+   "perf_index": 1.0290213670611388,
+   "cumulative": 2.023665945823393,
+   "b1": 14.969862133635525,
+   "b8": 68.33239803494386,
+   "prefill_ms": 1365.157545544207,
    "perf_ok": false
   }
  ],

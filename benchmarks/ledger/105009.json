@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "run_id": "105009",
+  "created_at": "2026-11-30T10:55:04+0800",
+  "branch": "bench-dev-improved-105009-agent1",
+  "proposal_id": "aa-control-gate-bias",
+  "agent": "verification",
+  "tl_approval": "APPROVED:aa-control-measurement-only",
+  "tl_signoff": "REJECTED:aa-control",
+  "decision": "rejected",
+  "reason": "measurement-only cycle: A/A control gate with byte-identical code on both sides (baseline SHA == candidate SHA == 04e20bd) and the harness reports perf_index=1.0290 (b8 1.0541, b1 1.0344, prefill 0.9993, accuracy exact 12/12) - it misses the 1.03 bar by 0.001. With zero code difference the null distribution is centred at 1.03, i.e. the release bar IS the median of the null. No construction, no merge.",
+  "notes": "A/A design: branch cut from prerelease at 04e20bd, then run_gate.py --baseline-ref prerelease --candidate-repo . --rounds 4 --accuracy, so both engines serve the same SHA from different worktrees. Result 1.0290. Re-aggregating the same 48 process values with the position-balanced estimator (rho = geomean of the 4 per-round ratios, the estimator that reproduces 081008/104009 to <2e-3) gives 1.0158, so 1.3 pp of the excess is pooled-median aggregation (run_gate.py:313-319 medians over 8 heterogeneous slots rather than averaging rounds) and 1.6 pp survives everything the current data can balance. Order contrast a=sqrt(geomean(ABBA)/geomean(BAAB)) = 0.993 b8 / 1.011 b1 / 1.008 prefill: this run shows NO ABBA-vs-BAAB role asymmetry, which contradicts the b1-only 5-8% ordering artifact inferred from 081008/104009, so the residual is a side-persistent bias (the baseline always runs from a fresh /tmp worktree copy) and not slot order. Per-round ratio scatter on identical code is b8 0.983-1.050 (6.6 pp), b1 1.002-1.043 (4.0 pp), prefill 0.986-1.009 (2.3 pp): at --rounds 4 any per-case effect <=2.5% is indistinguishable from zero, and b1's 4-round CI cannot carry a 3% decision. Consequences, all from archived data: (1) v007's 1.0352 and 104009's 1.0188 are BOTH compatible with a null effect inside this envelope - the honest status of v007 is 'not established', not 'failed' and not 'accepted'; (2) no <=3% single-variable change can be gated until the estimator is fixed, so construction rounds are blocked on harness work, not on ideas - the ceiling survey in 103009 already left only a two-variable panel stack above 1.03; (3) the cumulative curve re-derived with mechanism-consistent legs (9 legs forced to 1.000 where the diff cannot reach the case) is chain 2.024x / mechanism-consistent 1.9912 / direct end-to-end 1.9706x, band 1.86-1.99 - publish 1.97x, never 2.024x. Harness fix recorded for TL/human sign-off (run_gate.py, protected): per round run BOTH orders per case (8 processes: ABBA|BAAB, halves flipped each round) so each side holds the same role multiset; per-round ratio = geomean of the two half-ratios (requires widening the [-2*reps:] slice at run_gate.py:301-302, which is a latent bug for any plan change); aggregate as the geomean of per-round ratios, publish a, fail when a>1.05; store round/slot/side/t_start plus start-of-run loadavg in raw.json (bench_gate.py serve mode returns at :273-294 before the payload write, so no env is recorded today); and either --rounds>=8 or a CI-lower-bound>1.0 criterion. Cost measured from this run: 122 s of process wall inside 244 s, so rounds=4 with both orders = 96 processes ~366 s, still inside the 10-min cycle, never more than 2 alive. Also note the A/A run's absolute decode numbers are the highest seen today (b8 64.8/68.3 tok/s, b1 14.5/15.0), i.e. the machine was quiet - the bias is not load-induced. Repro artifacts: benchmarks/results/gates/105009/{raw,comparison,accuracy,aa_analysis,gate.log,server logs}. No code change, no merge; branch retained at 04e20bd; main untouched (882232a).",
+  "perf_index": 1.0290213670611388,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "04e20bd3cb3f3178afbfbfd9bf9de058e83b8f70",
+    "branch": "bench-dev-improved-105009-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "04e20bd3cb3f3178afbfbfd9bf9de058e83b8f70",
+    "worktree": "/tmp/mini-vllm-baseline-4q4w1648/repo"
+  },
+  "metrics": {
+    "decode_b8": {
+      "baseline": {
+        "out_tok_s": 27.235550183892137,
+        "decode_tok_s": 64.82554319008624,
+        "primary_tok_s": 64.82554319008624,
+        "primary_tok_s_values": [
+          63.677939722996626,
+          64.88896936894615,
+          69.8739151527055,
+          68.17832367302891,
+          60.34519993329072,
+          64.76211701122632,
+          69.28970923988238,
+          64.5092540859261
+        ],
+        "primary_tok_s_cv": 0.045721466391071525,
+        "ttft_p50_ms": 2913.2977593690157,
+        "ttft_values": [
+          2787.942374125123,
+          2760.542269796133,
+          2831.094279885292,
+          2796.1095087230206,
+          2998.741554096341,
+          2997.8805854916573,
+          2995.5012388527393,
+          3001.4297366142273
+        ],
+        "ttft_cv": 0.035834758219272726,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 26.92550645826497,
+        "decode_tok_s": 68.33239803494386,
+        "primary_tok_s": 68.33239803494386,
+        "primary_tok_s_values": [
+          66.93563422998969,
+          67.99976231936245,
+          71.23785079377119,
+          68.66503375052528,
+          61.53936164054464,
+          61.45181981251784,
+          70.15680559110385,
+          70.18801568436119
+        ],
+        "primary_tok_s_cv": 0.05304618156510469,
+        "ttft_p50_ms": 2986.495724879205,
+        "ttft_values": [
+          2945.203423500061,
+          2961.411964148283,
+          2957.9329770058393,
+          3076.0109256953,
+          3016.3402296602726,
+          2910.9940715134144,
+          3011.5794856101274,
+          3060.141123831272
+        ],
+        "ttft_cv": 0.018120779052287154,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0540968061705949
+    },
+    "decode_b1": {
+      "baseline": {
+        "out_tok_s": 10.857764582744657,
+        "decode_tok_s": 14.472312063019537,
+        "primary_tok_s": 14.472312063019537,
+        "primary_tok_s_values": [
+          15.821804532854374,
+          15.199138297773915,
+          13.8386959915521,
+          13.725760816374322,
+          14.84021846670671,
+          13.985109950801318,
+          14.482302286386949,
+          14.462321839652127
+        ],
+        "primary_tok_s_cv": 0.046374779714211625,
+        "ttft_p50_ms": 438.41300904750824,
+        "ttft_values": [
+          415.54501466453075,
+          438.57752345502377,
+          439.2439927905798,
+          438.2484946399927,
+          422.32074216008186,
+          441.42855517566204,
+          432.83793330192566,
+          441.46256521344185
+        ],
+        "ttft_cv": 0.020863646966207128,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 11.13966996057889,
+        "decode_tok_s": 14.969862133635525,
+        "primary_tok_s": 14.969862133635525,
+        "primary_tok_s_values": [
+          16.247329914780654,
+          16.099580304673303,
+          13.909309850979133,
+          13.717517142625857,
+          14.202702327667117,
+          15.708920763581796,
+          14.729622108945156,
+          15.210102158325894
+        ],
+        "primary_tok_s_cv": 0.061783524425233306,
+        "ttft_p50_ms": 434.2172536998987,
+        "ttft_values": [
+          425.40113627910614,
+          420.39211094379425,
+          446.9832871109247,
+          447.8201400488615,
+          438.5233111679554,
+          401.5474636107683,
+          434.45685878396034,
+          433.9776486158371
+        ],
+        "ttft_cv": 0.03307723768201203,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0343794459689242
+    },
+    "prefill_512": {
+      "baseline": {
+        "out_tok_s": 0.7329990757216291,
+        "decode_tok_s": null,
+        "primary_tok_s": 0.7329990757216291,
+        "primary_tok_s_values": [
+          0.7324292050606421,
+          0.7373797931304812,
+          0.7260894689096596,
+          0.7312777067057836,
+          0.7335689463826163,
+          0.7346895186800237,
+          0.7311599191437949,
+          0.7342203149700377
+        ],
+        "primary_tok_s_cv": 0.004235213655301766,
+        "ttft_p50_ms": 1364.2550576478243,
+        "ttft_values": [
+          1365.3157129883766,
+          1356.1483584344387,
+          1377.2364649921656,
+          1367.4301709979773,
+          1363.194402307272,
+          1361.1154090613127,
+          1367.6857519894838,
+          1361.9851022958755
+        ],
+        "ttft_cv": 0.004246036778391267,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 0.7325139340481364,
+        "decode_tok_s": null,
+        "primary_tok_s": 0.7325139340481364,
+        "primary_tok_s_values": [
+          0.7326213436444482,
+          0.7324065244518244,
+          0.7189300264292006,
+          0.7186478991837404,
+          0.7444723507200721,
+          0.736947383674178,
+          0.7140652221865688,
+          0.7349290070079448
+        ],
+        "primary_tok_s_cv": 0.013662756290498183,
+        "ttft_p50_ms": 1365.157545544207,
+        "ttft_values": [
+          1364.9572189897299,
+          1365.3578720986843,
+          1390.9519761800766,
+          1391.497939825058,
+          1343.2293329387903,
+          1356.9454103708267,
+          1400.4278276115656,
+          1360.671877861023
+        ],
+        "ttft_cv": 0.013695192307901782,
+        "samples": 8
+      },
+      "ratio_ttft_base_over_candidate": 0.9993389130072727
+    }
+  },
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0
+  },
+  "failure_reasons": [
+    "perf_index=1.029<1.03"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 244.0755115058273
+}
