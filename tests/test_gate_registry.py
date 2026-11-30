@@ -140,7 +140,7 @@ def test_every_void_green_is_a_pre_boundary_six_digit_run(registry):
 
 def test_no_measured_entry_moves(registry):
     measured = [row for row in registry["entries"] if row["metrics"] == "measured"]
-    assert len(measured) == 28
+    assert len(measured) == 29  # 172002 added the first accepted gate since v007
     assert [row["run_id"] for row in measured if row["recorded_g4"] != row["structural_g4"]] == []
     assert registry["summary"]["measured_entries_that_move"] == 0
     assert registry["summary"]["true_to_false"] == 0
@@ -169,7 +169,7 @@ def test_status_taxonomy_is_exhaustive_and_consistent(registry):
         # A green square is quotable only when it was measured.
         if row["status"] == "measured_clean":
             assert recorded is True and structural is True and metrics == "measured"
-    assert registry["summary"]["gates_assessed_clean"] + registry["summary"]["measured_unstable"] == 28
+    assert registry["summary"]["gates_assessed_clean"] + registry["summary"]["measured_unstable"] == 29
     assert (
         registry["summary"]["gates_assessed_clean"]
         + registry["summary"]["measured_unstable"]

@@ -366,3 +366,15 @@ def test_gpu_memory_utilization_must_be_a_fraction(tiny_model):
         config = Config(tiny_model, max_model_len=128, kvcache_block_size=4,
                         num_kvcache_blocks=32, gpu_memory_utilization=good)
         assert config.gpu_memory_utilization == good
+
+
+def test_num_kvcache_blocks_below_the_auto_sentinel_is_rejected(tiny_model):
+    from mini_vllm.config import Config
+
+    # -1 sizes from memory and 0 sizes exactly from max_model_len; -2 is neither
+    # and used to reach the allocator as a negative count.
+    with pytest.raises(ValueError, match="num_kvcache_blocks must be -1 or >= 0"):
+        Config(tiny_model, max_model_len=128, kvcache_block_size=4, num_kvcache_blocks=-2)
+    for sentinel in (-1, 0):
+        auto = Config(tiny_model, max_model_len=128, kvcache_block_size=4, num_kvcache_blocks=sentinel)
+        assert auto.num_kvcache_blocks == sentinel
