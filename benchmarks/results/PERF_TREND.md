@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 121**
+- accepted / 总轮次：**8 / 122**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -143,6 +143,7 @@
 | 119 | `022241` | 2026-12-01T03:06:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate governance cycle: gate consistency enforceability. run_gate.py --rounds 1 silently skipped the consistency rule while config.consistency.enabled recorded it as enforced, so decide() could return perf_index 1.10 with an empty reason list and a PASS. Now fails closed (one removed line, explicit SystemExit before worktree/engine, machine-readable reason in decide(), config.consistency.enforced recorded next to enabled); --no-consistency remains the documented opt-out. Threshold-free: all 24 threshold lines byte-identical and the defaults are pinned by test. Suite 675 -> 683, 5/5 bites killed, negative control 4 failed / 4 passed. perf_index 1.0 because no timing was measured. |
 | 120 | `030704` | 2026-12-01T03:43:32 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate governance cycle: refuse non-finite summary cells. make_report.py's _coerce accepted nan/inf/-inf/overflow, so a single nan cell made the report exit 0 and rewrite RESULTS.md with '达到 nan%' -- and because max() is order-dependent on NaN, the published conclusion depended on CSV row order. _coerce now refuses any non-finite number and main() turns the ValueError into SystemExit('refusing to build ...') before build_figures(), so a refused run leaves the previous RESULTS.md and figures byte-identical. Threshold-free, fail-closed, no mini_vllm/ edit. Suite 683 -> 694, 7/7 poisoned cells refused, 3/3 source mutations killed (incl. the ordering one), negative control 11 failed / 61 passed, real-tree RESULTS.md byte-identical f4127bed. |
 | 121 | `034350` | 2026-12-01T03:57:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | No timing gate was run: the approved variable is a read-only evidence-validator predicate with no runtime path. Suite 694 -> 701 (+7), six silent pass->fail evidence holes now refused, real-tree checker output byte-identical (md5 6a991aab...), negative control 6 failed / 37 passed. |
+| 122 | `035759` | 2026-12-01T04:11:42 | rejected | 1.000 | — → — | — → — | — → — | None/None | No timing gate was run: the approved variable is a read-only evidence-validator predicate with no runtime path. Suite 701 -> 705 (+4), the decision=null+passed=true pass->fail hole is now refused, real-tree checker output byte-identical (md5 3d72cc63...), negative control 2 failed / 45 passed. |
 
 ## 读图规则
 

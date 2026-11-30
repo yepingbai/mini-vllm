@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T03:57:36+0800",
+ "generated_at": "2026-12-01T04:11:44+0800",
  "git": {
-  "branch": "bench-dev-improved-034350-agent1",
-  "head_sha": "5a2d9241",
-  "head_subject": "chore(cycle): record 030704 ledger, gate artifacts and dashboard snapshot"
+  "branch": "bench-dev-improved-035759-agent1",
+  "head_sha": "40755f16",
+  "head_subject": "chore(cycle): record 034350 ledger, gate artifacts and dashboard snapshot"
  },
  "summary": {
-  "cycles": 121,
+  "cycles": 122,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1463,6 +1463,18 @@
    "n": 121,
    "run_id": "034350",
    "created_at": "2026-12-01T03:57:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 122,
+   "run_id": "035759",
+   "created_at": "2026-12-01T04:11:42+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
