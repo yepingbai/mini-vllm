@@ -256,8 +256,15 @@ def test_too_small_kv_cache_raises_helpful_error():
     scheduler, _ = make_scheduler(num_kvcache_blocks=2, kvcache_block_size=2, max_num_batched_tokens=8)
     add(scheduler, list(range(3, 20)))  # 17 tokens -> 9 blocks needed
 
-    with pytest.raises(RuntimeError, match="KV cache is too small"):
+    with pytest.raises(RuntimeError, match="KV cache is too small") as excinfo:
         scheduler.schedule()
+    # The message must describe the pool, not the transient free count: the
+    # preempted sequence's blocks are all free again when this fires, so a free
+    # count would read as if the sequence fits.
+    message = str(excinfo.value)
+    assert "2 total blocks x 2 tokens" in message
+    assert "needs 9 blocks" in message
+    assert "max_num_seqs" not in message
 
 
 def test_stats_report_queue_lengths():

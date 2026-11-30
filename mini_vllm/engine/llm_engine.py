@@ -72,6 +72,13 @@ class LLMEngine:
     def add_request(self, prompt: str | list[int], sampling_params: SamplingParams | None = None) -> Sequence:
         if isinstance(prompt, str):
             prompt = self.tokenizer.encode(prompt)
+        # The engine must reject over-long prompts itself: the HTTP layer has its
+        # own guard, but the scheduler can never place a sequence that does not
+        # fit in max_model_len (it would preempt it and then deadlock).
+        if len(prompt) >= self.config.max_model_len:
+            raise ValueError(
+                f"prompt has {len(prompt)} tokens, max_model_len is {self.config.max_model_len}"
+            )
         seq = Sequence(prompt, sampling_params or SamplingParams())
         self.scheduler.add(seq)
         return seq

@@ -189,6 +189,18 @@ class ModelRunner:
                 "not enough memory for a single KV-cache block; "
                 "lower max_model_len/max_num_seqs or gpu_memory_utilization"
             )
+        # Same contract as Config.__post_init__, re-checked after auto-sizing:
+        # a pool that cannot hold one full-length sequence is not usable.  Do not
+        # clamp upwards -- that would silently exceed the memory budget.
+        min_blocks = (config.max_model_len + self.block_size - 1) // self.block_size
+        if config.num_kvcache_blocks < min_blocks:
+            raise RuntimeError(
+                "not enough memory for the KV cache: "
+                f"{config.num_kvcache_blocks} blocks x {self.block_size} tokens cannot hold a "
+                f"single sequence of max_model_len={config.max_model_len} tokens "
+                f"(needs at least {min_blocks} blocks): raise gpu_memory_utilization, lower "
+                f"max_model_len, or pass num_kvcache_blocks >= {min_blocks}"
+            )
 
         self.kv_cache = torch.empty(
             2,

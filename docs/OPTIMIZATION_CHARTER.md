@@ -80,7 +80,9 @@ main                         ← 人工 release only；自动化永不直接写
   - `decode_b8`：8 条**不同**的 128-token prompt，各生成 16 tokens。
   - `prefill_512`：512-token prompt，生成 1 token，取 TTFT。
 - 固定环境：fp32、`torch.set_num_threads(8)`、`OMP/MKL=8`、`interop=1`、
-  `kvcache_block_size=32`、`num_kvcache_blocks=256`、`enforce_eager=True`。
+  `kvcache_block_size=32`、`num_kvcache_blocks=256`、`max_model_len=2048`、`enforce_eager=True`。
+  （容量下限为 `ceil(max_model_len/block_size)=64` 块；`max_model_len` 若不显式设为 2048 而沿用
+  模型自身上限 40960，同样的 256 块会在配置阶段被拒绝。）
 - 主指标：decode 阶段 `decode_tok_s`（从 batch 首个 token 到最后一个 token 的
   窗口内，Σ生成 token / 窗口时长，**剔除 prefill/TTFT**）与 prefill `ttft_ms`。
   同时保留 `out_tok_s`（整段墙钟）作参考，但它会重复计入 prefill，不作为主判据。

@@ -127,7 +127,7 @@ python benchmarks/check_accuracy.py \
 | 模型 | `/data/home/lucasbai/models/Qwen3-0.6B`（SHA-256 记录在 gate JSON） |
 | dtype | float32 |
 | 线程 | `torch=8`，`OMP=8`，`MKL=8`，`interop=1` |
-| KV | `block_size=32`，`num_kvcache_blocks=256` |
+| KV | `block_size=32`，`num_kvcache_blocks=256`，`max_model_len=2048`（容量下限 `ceil(2048/32)=64` 块，故 256 合法；若把 `max_model_len` 抬到模型自身上限 40960 则需 1280 块，配置阶段即报错） |
 | 场景 | `decode_b1`（128→16）、`decode_b8`（8×128→16）、`prefill_512`（512→1） |
 | 采样 | greedy，`ignore_eos=True`，seed=0 |
 | 预热 | 引擎启动时 `warm()` 对三个 case 各跑一次 `generate(max_tokens=8)` 后丢弃；每个 pass 每侧另跑 1 次 `--burn-in`（默认 1）整轮预热再丢弃 |
