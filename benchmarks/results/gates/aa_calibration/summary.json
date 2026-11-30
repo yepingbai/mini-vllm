@@ -49,5 +49,208 @@
   "max": 1.0290213670611388,
   "n": 4
  },
- "supersedes": "the single A/A value 1.007 quoted in docs/SCHEDULED_CYCLE_PROMPT.md and docs/RELEASE_STANDARD.md, which is the gate_aa4 draw only"
+ "supersedes": "the single A/A value 1.007 quoted in docs/SCHEDULED_CYCLE_PROMPT.md and docs/RELEASE_STANDARD.md, which is the gate_aa4 draw only",
+ "runs_detail": [
+  {
+   "run": "gate_aa",
+   "sha": "b2533b00",
+   "rounds": 3,
+   "pooled_perf_index": 0.9694504025481641,
+   "cases": {
+    "decode_b1": {
+     "per_round_ratio": [
+      0.9986669965403262,
+      1.0153021515100538,
+      1.0129744663045428
+     ],
+     "rho": 1.0089543123469593,
+     "order_contrast_a": 0.9953072001087028,
+     "pooled_case_ratio": 1.0048682500488395
+    },
+    "decode_b8": {
+     "per_round_ratio": [
+      0.8865744379354953,
+      0.8960212355812898,
+      0.9872770867389392
+     ],
+     "rho": 0.9221980266412578,
+     "order_contrast_a": 1.0218318011535497,
+     "pooled_case_ratio": 0.9013495004694082
+    },
+    "prefill_512": {
+     "per_round_ratio": [
+      0.9989718267481253,
+      1.0230296720893826,
+      0.9952649793603798
+     ],
+     "rho": 1.0056805813176926,
+     "order_contrast_a": 0.9872539400402417,
+     "pooled_case_ratio": 1.0059454697447576
+    }
+   },
+   "per_round_geomean_index": 0.9781044871680228
+  },
+  {
+   "run": "gate_aa105009",
+   "sha": "04e20bd3",
+   "rounds": 4,
+   "pooled_perf_index": 1.0290213670611388,
+   "cases": {
+    "decode_b1": {
+     "per_round_ratio": [
+      1.0427442646106968,
+      1.0022627032382017,
+      1.0376854222788694,
+      1.0343794459689242
+     ],
+     "rho": 1.0291442318696293,
+     "order_contrast_a": 1.0107541158132862,
+     "pooled_case_ratio": 1.0343794459689242
+    },
+    "decode_b8": {
+     "per_round_ratio": [
+      1.0495344214338624,
+      1.0134054017110012,
+      0.9830854378214103,
+      1.048923084207439
+     ],
+     "rho": 1.0233606226235556,
+     "order_contrast_a": 0.9925794349489379,
+     "pooled_case_ratio": 1.0540968061705949
+    },
+    "prefill_512": {
+     "per_round_ratio": [
+      0.9967471078890286,
+      0.9864212325256021,
+      1.0089638640912235,
+      0.9888179159662078
+     ],
+     "rho": 0.9951987772052993,
+     "order_contrast_a": 1.0076749547591706,
+     "pooled_case_ratio": 0.9993389130072727
+    }
+   },
+   "per_round_geomean_index": 1.0157923239142401
+  },
+  {
+   "run": "gate_aa3",
+   "sha": "75c9800f",
+   "rounds": 2,
+   "pooled_perf_index": 1.018932026867865,
+   "cases": {
+    "decode_b1": {
+     "per_round_ratio": [
+      1.031228241580937,
+      1.0240021014741492
+     ],
+     "rho": 1.0276088197745148,
+     "order_contrast_a": 1.0035221786119124,
+     "pooled_case_ratio": 1.0269682201016488
+    },
+    "decode_b8": {
+     "per_round_ratio": [
+      1.0233609489636937,
+      1.0474132763563169
+     ],
+     "rho": 1.0353172675316353,
+     "order_contrast_a": 0.9884515414328522,
+     "pooled_case_ratio": 1.027127442157443
+    },
+    "prefill_512": {
+     "per_round_ratio": [
+      0.9948128425606344,
+      1.0028984323650294
+     ],
+     "rho": 0.9988474559714606,
+     "order_contrast_a": 0.9959607311539855,
+     "pooled_case_ratio": 1.0028923125672924
+    }
+   },
+   "per_round_geomean_index": 1.0204697831035587
+  },
+  {
+   "run": "gate_aa4",
+   "sha": "dc5e8a28",
+   "rounds": 4,
+   "pooled_perf_index": 1.0074437353449233,
+   "cases": {
+    "decode_b1": {
+     "per_round_ratio": [
+      1.020954700503644,
+      1.0240849809359776,
+      1.013193194071795,
+      1.0325801759866486
+     ],
+     "rho": 1.0226796854073508,
+     "order_contrast_a": 0.9945113392405822,
+     "pooled_case_ratio": 1.0230014283947968
+    },
+    "decode_b8": {
+     "per_round_ratio": [
+      0.9970309029918227,
+      1.0495126643141457,
+      0.967111243318691,
+      0.9620778323866959
+     ],
+     "rho": 0.9933349949391203,
+     "order_contrast_a": 0.9885457881295483,
+     "pooled_case_ratio": 1.0000417362077714
+    },
+    "prefill_512": {
+     "per_round_ratio": [
+      0.9946295484554396,
+      1.0303049002278077,
+      0.9819413028743982,
+      0.9983157328326401
+     ],
+     "rho": 1.001140755472421,
+     "order_contrast_a": 0.9871389787782274,
+     "pooled_case_ratio": 0.9994660264322781
+    }
+   },
+   "per_round_geomean_index": 1.005642229374122
+  }
+ ],
+ "estimator_comparison": {
+  "pooled_median": {
+   "mean": 1.0062118829555229,
+   "sd": 0.026044823723502374,
+   "min": 0.9694504025481641,
+   "max": 1.0290213670611388
+  },
+  "per_round_geomean": {
+   "mean": 1.005002205889986,
+   "sd": 0.018969883977340368,
+   "min": 0.9781044871680228,
+   "max": 1.0204697831035587
+  }
+ },
+ "per_case_null": {
+  "decode_b1": {
+   "mean": 1.0220967623496136,
+   "sd": 0.0091853759686157,
+   "min": 1.0089543123469593,
+   "max": 1.0291442318696293
+  },
+  "decode_b8": {
+   "mean": 0.9935527279338923,
+   "sd": 0.05074225115837757,
+   "min": 0.9221980266412578,
+   "max": 1.0353172675316353
+  },
+  "prefill_512": {
+   "mean": 1.0002168924917183,
+   "sd": 0.004387947728532353,
+   "min": 0.9951987772052993,
+   "max": 1.0056805813176926
+  }
+ },
+ "findings": [
+  "All runs have the same commit on both sides, so every number is pure harness bias.",
+  "The per-round-geomean estimator does NOT fix the null: it narrows the spread from 6.0 pp to 4.3 pp but leaves the null centred near 1.005.",
+  "The b1 leg carries a PERSISTENT positive bias in all four A/A runs (rho 1.0090/1.0291/1.0276/1.0227, mean 1.0221) with no relation to the ABBA/BAAB slot (a = 0.995/1.011/1.004/0.995). That is ~+0.7% of free index in every gate.",
+  "The b8 leg is the noise source: rho 0.9222/1.0234/1.0353/0.9933 (sd 5.0 pp) on identical code. A -7.8% b8 reading at rounds=3 is real observed behaviour.",
+  "prefill is the only clean leg (rho 1.0057/0.9952/0.9988/1.0011, sd 0.4 pp).",
+  "Index null: mean 1.0050, sd 1.8 pp. The 1.03 bar is ~1.4 sd above the null mean, so a null cycle clears 1.03 roughly 8% of the time, and an accepted 1.03-1.05 is more likely noise than signal."
+ ]
 }
