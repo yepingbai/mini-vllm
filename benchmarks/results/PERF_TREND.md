@@ -5,10 +5,10 @@
 
 ## 摘要
 
-- 最近 accepted：`044012`，perf_index **1.115**
-- 累计 accepted 倍数（几何链乘）：**1.955×**
-- accepted / 总轮次：**6 / 28**
-- 最新 B1：**15.16 tok/s**；B8：**70.82 tok/s**；prefill512 TTFT：**1342 ms**
+- 最近 accepted：`081008`，perf_index **1.035**
+- 累计 accepted 倍数（几何链乘）：**2.024×**
+- accepted / 总轮次：**7 / 29**
+- 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
 
@@ -50,6 +50,7 @@
 | 26 | `073004` | 2026-11-30T07:35:46 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: 7/8 lanes measured abstain, 8th is reporting-only and cannot satisfy G3; fresh per-op measurements (bmm 68.8ms + KV gather 12.9ms + store 5.9ms + SDPA 4.3ms of a 113ms B8 step; scheduler+sampler+metadata <=0.42ms/step; non-GEMM residue <=1.9% if fully deleted; attention lane cap 4-5%; third weight layout falsified at 1.32-1.44x slower) confirm the roofline, and 1.03^3=1.0927 on one decode case exceeds the whole measured 1.006-1.025 lever population; no gate burned |
 | 27 | `074008` | 2026-11-30T07:51:24 | rejected | 1.024 | 14.96 → 14.89 | 69.62 → 74.07 | 1350 → 1332 | 12/12 | perf_index=1.024<1.03: decode_b8 69.62->74.07 tok/s (1.064), decode_b1 flat (0.996), prefill 1.013; all CV<=4.8%, rounds 1.052/1.022/1.042/0.998 so not all >1.0; accuracy 12/12 exact (THP hint is bit-exact); real but sub-threshold - kept as a stack candidate |
 | 28 | `080007` | 2026-11-30T08:08:49 | rejected | 1.024 | 14.83 → 15.48 | 69.93 → 70.86 | 1362 → 1340 | 12/12 | perf_index=1.024<1.03 |
+| 29 | `081008` | 2026-11-30T08:20:58 | accepted | 1.035 | 15.23 → 16.27 | 70.18 → 72.15 | 1350 → 1336 | 12/12 | perf_index=1.0352>=1.03: decode_b1 15.229->16.266 tok/s (1.068), decode_b8 70.18->72.15 (1.028), prefill_512 TTFT 1350->1336ms (1.010); CV 1.5-4.2% all <=8%; all 4 rounds >1.0 (1.064/1.020/1.045/1.013); accuracy 12/12 exact; pytest 225 passed; merged to prerelease, main untouched |
 
 ## 读图规则
 
