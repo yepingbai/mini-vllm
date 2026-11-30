@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 70**
+- accepted / 总轮次：**7 / 71**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -92,6 +92,7 @@
 | 68 | `160003` | 2026-11-30T16:14:51 | rejected | — | — → — | — → — | — → — | None/None | detokenizer _emit froze for good once a tokenizer rewrote already-emitted text, silently dropping the rest of the completion while finish_reason stayed length; it now resyncs at the divergence point |
 | 69 | `161533` | 2026-11-30T16:21:30 | rejected | — | — → — | — → — | — → — | None/None | Gate-inert correctness landing: ModelRunner.__init__ now publishes config.kvcache_block_size to the process-global Sequence class state before warmup builds any Sequence, so a spawned tp>1 worker no longer keeps the module default 256 and writes decode tokens into the wrong block's slots. No gate burned: the call republishes the value LLMEngine already set, tp>1 raises NotImplementedError on this non-CUDA box, and loadavg was 47.6-63.0 so nothing would have been measurable. |
 | 70 | `162157` | 2026-11-30T16:29:13 | rejected | — | — → — | — → — | — → — | None/None | Gate-inert release-tooling landing: scripts/prelease_publish.py --check was documented verify-only but rendered make_dashboard.py straight into benchmarks/results/dashboard and always returned 0, so a clean tree turned dirty on --check and a stale dashboard was never reported. --check now renders into a temp dir, compares with generated_at and both the current and the committed provenance masked, and exits 1 listing each stale path. No gate: scripts/ only, no engine path touched, bench_gate.py never imports this module; loadavg 15.4 -> 13.1 but nothing perf-relevant to measure. |
+| 71 | `163001` | 2026-11-30T16:37:28 | rejected | — | — → — | — → — | — → — | None/None | Gate-inert correctness/guard landing: Sequence.block_size is process-global class state republished by every LLMEngine.__init__, but prepare_decode does slot arithmetic with the runner's own self.block_size, so two live engines with different kvcache_block_size leave the older one decoding into another block's slots. mem-162157 measured that as silent wrong tokens (A at bs=8 diverged at lengths 9/12/16/33 with clean plausible ids) or a bare IndexError in the reverse order. ModelRunner.run now compares the two integers once per step and raises RuntimeError naming both values and the cause; the supplement pins the one unproven branch of the 160003 detokenizer resync (a rewrite whose common prefix is 0). No gate: mini_vllm/layers, models, attention, scheduler and sampling are byte-identical to base, the guard's raise never executes in a single-engine process, and loadavg was 41.4 at cycle start and 39-49 through the suite run, six to eight times the level at which the A/A null even sits in its recorded band, so a gate could not have separated a 3% effect from host drift. 431 passed / 0 failed on the landed tip. |
 
 ## 读图规则
 
