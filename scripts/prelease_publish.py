@@ -13,8 +13,9 @@ It performs, in order:
 3. ``benchmarks/make_trend.py``      — refresh ``PERF_TREND.md`` + ``figs/*.svg``;
 4. ``benchmarks/make_dashboard.py``  — refresh ``results/dashboard/index.html``
    and ``dashboard.json``;
-4b. ``benchmarks/make_live_dashboard.py`` — refresh ``results/dashboard/live.html``,
-   the board that reads ``results/versions/`` at runtime;
+4b. ``benchmarks/make_live_dashboard.py`` and ``benchmarks/make_live_cycles.py``
+   — refresh ``results/dashboard/live.html`` (reads ``versions/`` at runtime) and
+   ``results/dashboard/live-cycles.html`` + ``ledger-index.json`` (reads ``ledger/``);
 5. print a terminal summary (with a text sparkline) that goes straight into the
    cycle log.
 
@@ -68,6 +69,12 @@ DASHBOARD_FILES = ("dashboard.json", "index.html")
 #: The runtime-loading board, written by ``make_live_dashboard.py``.  It carries
 #: an embedded seed of every manifest, so a new ``vNNN`` makes it stale too.
 LIVE_FILE = "live.html"
+
+#: The per-cycle board (``make_live_cycles.py``) plus the run-id index it needs
+#: to find the ledger from a browser.  Every recorded cycle makes both stale.
+LIVE_CYCLES_FILE = "live-cycles.html"
+LEDGER_INDEX_FILE = "ledger-index.json"
+LIVE_FILES = (LIVE_FILE, LIVE_CYCLES_FILE, LEDGER_INDEX_FILE)
 
 #: Gate-registry artifacts, both written by ``gate_registry.write_registry``.
 REGISTRY_FILES = ("gate_registry.json", "GATE_REGISTRY.md")
@@ -183,20 +190,28 @@ def stale_dashboard_paths(provenances: list[tuple[str, str, str]]) -> list[str]:
 
 
 def stale_live_paths(provenances: list[tuple[str, str, str]]) -> list[str]:
-    """Does the committed ``live.html`` still match a fresh render of the versions dir?"""
+    """Do the committed live boards still match a fresh render of their inputs?"""
     provenances = [*provenances, committed_provenance()]
-    rel = f"benchmarks/results/dashboard/{LIVE_FILE}"
-    committed = DASHBOARD / LIVE_FILE
-    if not committed.exists():
-        return [f"{rel} (missing)"]
+    missing = [
+        f"benchmarks/results/dashboard/{name} (missing)"
+        for name in LIVE_FILES
+        if not (DASHBOARD / name).exists()
+    ]
+    if missing:
+        return missing
+
+    stale: list[str] = []
     with tempfile.TemporaryDirectory(prefix="prelease-live-") as tmp:
-        run([sys.executable, "benchmarks/make_live_dashboard.py", "--out-dir", tmp])
-        fresh = Path(tmp) / LIVE_FILE
-        if mask_volatile(fresh.read_text(), provenances) != mask_volatile(
-            committed.read_text(), provenances
-        ):
-            return [rel]
-    return []
+        for script in ("benchmarks/make_live_dashboard.py", "benchmarks/make_live_cycles.py"):
+            run([sys.executable, script, "--out-dir", tmp])
+        for name in LIVE_FILES:
+            fresh = Path(tmp) / name
+            committed = DASHBOARD / name
+            if mask_volatile(fresh.read_text(), provenances) != mask_volatile(
+                committed.read_text(), provenances
+            ):
+                stale.append(f"benchmarks/results/dashboard/{name}")
+    return stale
 
 
 def stale_registry_paths() -> list[str]:
@@ -358,12 +373,16 @@ def main() -> int:
             for path in stale:
                 say(f"stale: {path}")
             if not stale:
-                say(f"dashboard: up to date — {len(DASHBOARD_FILES) + 1} files match a fresh render, nothing written")
+                say(
+                f"dashboard: up to date — {len(DASHBOARD_FILES) + len(LIVE_FILES)} files "
+                "match a fresh render, nothing written"
+            )
         else:
             proc = run([sys.executable, "benchmarks/make_dashboard.py"])
             say(proc.stdout.strip())
-            proc = run([sys.executable, "benchmarks/make_live_dashboard.py"])
-            say(proc.stdout.strip())
+            for script in ("benchmarks/make_live_dashboard.py", "benchmarks/make_live_cycles.py"):
+                proc = run([sys.executable, script])
+                say(proc.stdout.strip())
 
     # 5) sanity: the ledger is append-only, so nothing tracked may be modified
     touched = git("diff", "--name-only", "--", "benchmarks/ledger", check=False)
@@ -395,6 +414,7 @@ def main() -> int:
     print("")
     print(f"dashboard : benchmarks/results/dashboard/index.html")
     print(f"live      : benchmarks/results/dashboard/{LIVE_FILE}  (运行时读 versions/ 目录)")
+    print(f"live-cyc  : benchmarks/results/dashboard/{LIVE_CYCLES_FILE}  (运行时读 ledger/)")
     print(f"versions  : {latest or '—'}  ({len(list(VERSIONS.glob('v*/manifest.json')))} 个快照)")
     if changed:
         print("changed   :")

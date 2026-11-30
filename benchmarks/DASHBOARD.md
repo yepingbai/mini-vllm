@@ -23,9 +23,12 @@ python benchmarks/make_dashboard.py --out-dir /tmp/x --no-figs   # 预览到别�
 产物：
 
 ```
-benchmarks/results/dashboard/index.html     # 看板（单文件）
-benchmarks/results/dashboard/dashboard.json # 同一份数据的机器可读版
-benchmarks/results/figs/perf_trend.svg      # 给 RESULTS.md 内嵌
+benchmarks/results/dashboard/index.html        # 看板（单文件）
+benchmarks/results/dashboard/dashboard.json    # 同一份数据的机器可读版
+benchmarks/results/dashboard/live.html         # 动态页：运行时读 versions/
+benchmarks/results/dashboard/live-cycles.html  # 动态页：运行时读 ledger/
+benchmarks/results/dashboard/ledger-index.json # 上面那页的轻量索引
+benchmarks/results/figs/perf_trend.svg         # 给 RESULTS.md 内嵌
 benchmarks/results/figs/perf_abs.svg
 ```
 
@@ -103,6 +106,39 @@ python -m http.server -d benchmarks/results 8787
 `live.html` 仍然由 `prelease_publish.py` 每轮重新生成一次——因为内嵌 seed 要跟着
 新版本走，否则 `file://` 下看到的还是旧快照。`--check` 会把它一起比对，旧了会报 stale。
 
+## 动态页 `live-cycles.html`（运行时读 ledger）
+
+`live.html` 画的是**已合入的版本**（快照式，一条轮次只看得到结局）。`live-cycles.html`
+换一个视角：它读整个 append-only ledger，把**每一轮**都摆上曲线——包括被否决的、
+以及因为没测出三条 case 而没进 perf_index 的轮次。想看"为什么这轮挂了"、"中间缺了
+哪几轮"，看这页；想看"当前版本有多快"，看 `live.html`。
+
+四个数据源，从快到慢依次尝试：
+
+```
+ledger-index.json                     →  生成期写好的轻量索引（只含 run_id 列表 + 门禁）
+目录列表（href="*.json" 正则）        →  直接枚举 ledger/*.json
+../dashboard.json                     →  退化模式：只有已合入轮次
+内嵌 seed                             →  file:// 兜底
+```
+
+```bash
+python -m http.server -d benchmarks 8787
+# http://localhost:8787/results/dashboard/live-cycles.html
+```
+
+注意这里是 `-d benchmarks` 而不是 `-d benchmarks/results`：ledger 在 `benchmarks/ledger/`，
+比 `results/` 高一层，只服务 `results` 的话页面会掉到 `dashboard.json` 退化模式（页头会
+标 `board`）。三种模式页头都会写明当前数据来自哪里。
+
+页面提供：七个 KPI（总轮次 / 合入 / 否决-未测 / 当前累计 / 近 10 轮中位 / 未测缺口 /
+最新一轮）、逐轮 `perf_index` 曲线（画出门禁 1.03 虚线、A/A 噪声带 0.98–1.02、未测缺口
+chip）、累计加速阶梯图、三 case 绝对值曲线、决策分布表、按决策过滤 + 窗口选择、全量轮次表。
+同样 30s 轮询一次 `ledger-index.json` 指纹，有新轮次自动重绘。
+
+约定：未测轮次**不插值**，曲线在该处断开并标注缺口；拒绝轮次仍然画点（红），只是不进
+累计链；`perf_index` 永远是同一轮自己的 baseline 配对结果，不跨轮比较。
+
 ## 实现约束（改代码前先读）
 
 - 只用标准库：图表是手写 SVG（`chart()`），不引 matplotlib，保证在 bench 机器上能跑。
@@ -112,3 +148,5 @@ python -m http.server -d benchmarks/results 8787
 - `live.html` 同样零依赖、无外链（不引 CDN/字体/图表库），JS 内联在模板里；
   它是唯一允许在浏览器里做计算的页面，但只做**呈现**计算，绝不改写仓里的数据。
 - `live.html` 里的数字必须来自 `manifest.json`/`index.json`，不要在模板里写死版本号或指标。
+- `live-cycles.html` 的 JS `fromLedger()` 是 `make_dashboard.load_cycles()` 的镜像：改口径
+  必须两处一起改，否则浏览器里算出来的曲线会和静态看板对不上。它同样不许写死 run_id。
