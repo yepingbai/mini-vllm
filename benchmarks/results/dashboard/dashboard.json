@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-11-30T12:38:14+0800",
+ "generated_at": "2026-11-30T12:53:14+0800",
  "git": {
-  "branch": "bench-dev-improved-122800-agent1",
-  "head_sha": "b84cb812",
-  "head_subject": "docs(closed-doors): register 13 measured dead ends + correct the head-at-the-wall arithmetic"
+  "branch": "bench-dev-improved-123839-agent1",
+  "head_sha": "cad5d5f9",
+  "head_subject": "test(correctness): pin LM-head last-token selection and ragged decode key_mask"
  },
  "summary": {
-  "cycles": 49,
+  "cycles": 50,
   "accepted": 7,
   "cumulative": 2.023665945823393,
-  "latest_perf_index": 1.0128756843559223,
-  "latest_cycle": "122800",
-  "b1": 16.490473175292138,
-  "b8": 73.10603189795502,
-  "prefill_ms": 1337.676176801324,
-  "b1_delta": "+199.8% vs #1",
-  "b8_delta": "+91.3% vs #1",
-  "prefill_delta": "-3.6% vs #1"
+  "latest_perf_index": 1.0036807340155929,
+  "latest_cycle": "123839",
+  "b1": 14.603125475858779,
+  "b8": 69.1136149412934,
+  "prefill_ms": 1350.4678700119257,
+  "b1_delta": "+165.5% vs #1",
+  "b8_delta": "+80.9% vs #1",
+  "prefill_delta": "-2.7% vs #1"
  },
  "cycles": [
   {
@@ -605,6 +605,18 @@
    "b1": 16.490473175292138,
    "b8": 73.10603189795502,
    "prefill_ms": 1337.676176801324,
+   "perf_ok": false
+  },
+  {
+   "n": 50,
+   "run_id": "123839",
+   "created_at": "2026-11-30T12:53:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0036807340155929,
+   "cumulative": 2.023665945823393,
+   "b1": 14.603125475858779,
+   "b8": 69.1136149412934,
+   "prefill_ms": 1350.4678700119257,
    "perf_ok": false
   }
  ],

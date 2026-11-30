@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 49**
+- accepted / 总轮次：**7 / 50**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -71,6 +71,7 @@
 | 47 | `115006` | 2026-11-30T12:07:31 | rejected | — | — → — | — → — | — → — | None/None | no perf construction: 8 lanes returned 5 abstain and 3 non-perf proposals; TL approved exactly one (tests/test_linear_layout.py, the only executable-path-free deliverable). No perf variable was approved, so no gate was run |
 | 48 | `120804` | 2026-11-30T12:27:12 | rejected | 1.008 | 15.76 → 16.17 | 71.14 → 70.73 | 1348 → 1344 | 12/12 | approved deliverable is a gate-integrity fix, not a perf variable: 5/8 lanes abstain (perf-b1 1.031 inside the null band, prefill attention hard ceiling 1.0297<1.03) and 3 propose non-perf artifacts (docs registry, ragged-decode test, ledger errata); the one approved change cannot move engine timing by construction, so this run is a clean A/A draw (perf_index=1.008, 12/12 exact) and is rejected on perf_index only |
 | 49 | `122800` | 2026-11-30T12:38:12 | rejected | 1.013 | 16.39 → 16.49 | 71.95 → 73.11 | 1360 → 1338 | 12/12 | doc-only CLOSED_DOORS registry + head-arithmetic correction; cannot move perf_index by construction, burned the gate as the 7th same-code null draw |
+| 50 | `123839` | 2026-11-30T12:53:12 | rejected | 1.004 | 14.80 → 14.60 | 67.74 → 69.11 | 1356 → 1350 | 12/12 | perf_index=1.004<1.03 (test-only proposal, gate is an A/A draw); rounds not consistent (0.987) |
 
 ## 读图规则
 
