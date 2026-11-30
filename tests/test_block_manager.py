@@ -228,3 +228,36 @@ def test_can_allocate_refuses_when_a_shared_prefix_still_does_not_fit():
     assert third.block_table[0] == shared
     assert manager.blocks[shared].ref_count == 1
     assert manager.num_free_blocks == 0
+
+
+@pytest.mark.parametrize("enable_prefix_caching", [False, True])
+def test_block_size_one_allocates_one_block_per_decode_token(enable_prefix_caching):
+    """Every decode token must get its own block when ``block_size == 1``.
+
+    ``block_size=1`` is a legal configuration, but ``len(seq) % 1`` is never 1,
+    so the old "starts a new block" test never fired: the block table froze at
+    the prompt length while the sequence kept growing.  With prefix caching on
+    that indexes past ``block_table`` inside ``hash_blocks`` (IndexError); with
+    it off, every later token's slot maps into the last block it does own, so
+    the KV writes silently overwrite each other.
+    """
+    manager = BlockManager(num_blocks=64, block_size=1, enable_prefix_caching=enable_prefix_caching)
+    seq = make_seq([1, 2, 3, 4], block_size=1)
+    assert manager.can_allocate(seq) == 0
+    manager.allocate(seq, 0)
+    assert len(seq.block_table) == len(seq) == 4
+
+    for _ in range(6):
+        assert manager.can_append(seq)
+        manager.may_append(seq)
+        # The block owning the token this step writes must already exist.
+        assert len(seq.block_table) == len(seq)
+        seq.num_scheduled_tokens = 1
+        manager.hash_blocks(seq)
+        seq.num_cached_tokens += 1
+        seq.num_scheduled_tokens = 0
+        seq.append_token(7)
+
+    # The freshly appended token has no block yet: it is allocated by the
+    # next step.  Every earlier token owns exactly one.
+    assert len(seq.block_table) == len(seq) - 1 == 9
