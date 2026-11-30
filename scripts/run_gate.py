@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import select
 import statistics
@@ -81,13 +82,18 @@ def git(repo: Path, *args: str) -> str:
     return out.stdout.strip()
 
 
+def finite(value: float | None) -> bool:
+    """True only for a real, finite number; ``None``/NaN/Inf are not measurements."""
+    return isinstance(value, (int, float)) and math.isfinite(value)
+
+
 def median(values: list[float]) -> float | None:
-    clean = [v for v in values if v is not None]
+    clean = [v for v in values if finite(v)]
     return statistics.median(clean) if clean else None
 
 
 def cv(values: list[float]) -> float | None:
-    clean = [v for v in values if v is not None and v > 0]
+    clean = [v for v in values if finite(v) and v > 0]
     if len(clean) < 2:
         return None
     mean = statistics.fmean(clean)
@@ -101,10 +107,17 @@ def ratio(candidate: float | None, baseline: float | None) -> float | None:
 
 
 def collect(reps: list[dict]) -> dict:
-    """Aggregate the raw per-case samples for one variant."""
-    out_values = [r["out_tok_s"] for r in reps if r.get("out_tok_s") is not None]
-    decode_values = [r["decode_tok_s"] for r in reps if r.get("decode_tok_s") is not None]
-    ttft_values = [r["ttft_p50_ms"] for r in reps if r.get("ttft_p50_ms") is not None]
+    """Aggregate the raw per-case samples for one variant.
+
+    Only finite positive samples are aggregated (same rule as
+    ``benchmarks/bench_gate.py``); a dropped sample is not silently ignored, it
+    becomes a hard failure via :func:`sample_failure_reasons`.  ``None`` means
+    "not measurable for this case" (e.g. decode throughput on prefill_512) and
+    is still simply absent.
+    """
+    out_values = [v for v in (r.get("out_tok_s") for r in reps) if finite(v) and v > 0]
+    decode_values = [v for v in (r.get("decode_tok_s") for r in reps) if finite(v) and v > 0]
+    ttft_values = [v for v in (r.get("ttft_p50_ms") for r in reps) if finite(v) and v > 0]
     primary = decode_values or out_values
     return {
         "out_tok_s": median(out_values),
@@ -117,6 +130,93 @@ def collect(reps: list[dict]) -> dict:
         "ttft_cv": cv(ttft_values),
         "samples": len(primary),
     }
+
+
+SAMPLE_FIELDS = ("out_tok_s", "decode_tok_s", "ttft_p50_ms")
+
+
+def sample_failure_reasons(raw: dict, cases: tuple[str, ...] = CASES) -> list[str]:
+    """Name every collected sample that is non-finite or non-positive.
+
+    Such a sample cannot be a measurement, so it is a hard failure instead of
+    being averaged away (or, worse, poisoning ``statistics.median`` with NaN,
+    for which every threshold comparison is False and the gate would pass).
+    """
+    reasons = []
+    for case in cases:
+        for side in ("baseline", "candidate"):
+            for index, rep in enumerate(raw.get(side, {}).get(case, [])):
+                for field in SAMPLE_FIELDS:
+                    value = rep.get(field)
+                    if value is None:
+                        continue
+                    if not (finite(value) and value > 0):
+                        reasons.append(
+                            f"unusable_sample:{case}.{side}.{field}_{index}={value}"
+                        )
+    return reasons
+
+
+def verdict(failure_reasons: list[str]) -> bool:
+    """The gate passes only with no failure reason at all."""
+    return not failure_reasons
+
+
+def decide(
+    metrics: dict,
+    rounds: list[dict],
+    args: argparse.Namespace,
+    sentinel_cases: set[str],
+) -> tuple[float | None, list[str]]:
+    """Turn measured metrics into ``(perf_index, failure_reasons)``.
+
+    Pure (no I/O, no module state) so the verdict can be regression-tested
+    without loading a model.  Every comparison is finite-safe: ratios come from
+    :func:`collect`, which keeps only finite positive samples, and a
+    non-finite ``perf_index`` is itself a hard failure because ``nan < limit``
+    is False.
+    """
+    reasons: list[str] = []
+
+    # Per-case CV: every case, both sides.  Sentinel cases still report CV
+    # but only a severe breach fails, because the change cannot affect them.
+    for case, item in metrics.items():
+        limit = args.sentinel_max_cv if case in sentinel_cases else args.max_cv
+        for side in ("baseline", "candidate"):
+            for key in ("primary_tok_s_cv", "ttft_cv"):
+                value = item[side].get(key)
+                if value is not None and value > limit:
+                    reasons.append(f"{case}.{side}.{key}={value:.3f}>{limit}")
+
+    ratios = {
+        "decode_b1": metrics["decode_b1"].get("ratio_tok_s"),
+        "decode_b8": metrics["decode_b8"].get("ratio_tok_s"),
+        "prefill_512": metrics["prefill_512"].get("ratio_ttft_base_over_candidate"),
+    }
+    floors = {"decode_b1": 0.98, "decode_b8": 0.98, "prefill_512": 0.95}
+    for case, value in ratios.items():
+        floor = args.sentinel_min_ratio if case in sentinel_cases else floors[case]
+        if value is not None and value < floor:
+            reasons.append(f"{case}_regressed:{value:.3f}")
+    r_b1, r_b8, r_pre = ratios["decode_b1"], ratios["decode_b8"], ratios["prefill_512"]
+
+    perf_index: float | None = None
+    if r_b1 and r_b8 and r_pre:
+        perf_index = (r_b1 * r_b8 * r_pre) ** (1.0 / 3.0)
+        if not math.isfinite(perf_index):
+            reasons.append(f"perf_index_not_finite:{perf_index}")
+        elif perf_index < args.min_perf_index:
+            reasons.append(f"perf_index={perf_index:.3f}<{args.min_perf_index}")
+    else:
+        reasons.append("missing_metric")
+
+    if not args.no_consistency and args.rounds > 1:
+        values = [r.get("perf_index") for r in rounds if finite(r.get("perf_index"))]
+        # Median (not every round) so one noisy round does not veto a real
+        # win; a genuine regression still moves the median below 1.0.
+        if values and median(values) <= 1.0:
+            reasons.append("rounds_not_consistent:" + ",".join(f"{v:.3f}" for v in values))
+    return perf_index, reasons
 
 
 def case_ratio(case: str, base: dict, cand: dict) -> float | None:
@@ -302,7 +402,7 @@ def main() -> None:
                         cand = collect(raw["candidate"][case][-2 * args.reps:])
                         row[case] = case_ratio(case, base, cand)
                     triad = [row.get("decode_b1"), row.get("decode_b8"), row.get("prefill_512")]
-                    if all(v is not None for v in triad):
+                    if all(finite(v) for v in triad):
                         row["perf_index"] = (triad[0] * triad[1] * triad[2]) ** (1.0 / 3.0)
                     comparison["rounds"].append(row)
                     print(f"[gate] round {round_index + 1}/{args.rounds}: {json.dumps(row)}", flush=True)
@@ -333,47 +433,11 @@ def main() -> None:
             raise SystemExit(f"unknown sentinel cases: {sorted(sentinel_cases - set(CASES))}")
         comparison["config"]["sentinel_cases"] = sorted(sentinel_cases)
 
-        # Per-case CV: every case, both sides.  Sentinel cases still report CV
-        # but only a severe breach fails, because the change cannot affect them.
-        for case, item in comparison["metrics"].items():
-            limit = args.sentinel_max_cv if case in sentinel_cases else args.max_cv
-            for side in ("baseline", "candidate"):
-                for key in ("primary_tok_s_cv", "ttft_cv"):
-                    value = item[side].get(key)
-                    if value is not None and value > limit:
-                        comparison["failure_reasons"].append(
-                            f"{case}.{side}.{key}={value:.3f}>{limit}"
-                        )
-
-        ratios = {
-            "decode_b1": comparison["metrics"]["decode_b1"].get("ratio_tok_s"),
-            "decode_b8": comparison["metrics"]["decode_b8"].get("ratio_tok_s"),
-            "prefill_512": comparison["metrics"]["prefill_512"].get("ratio_ttft_base_over_candidate"),
-        }
-        floors = {"decode_b1": 0.98, "decode_b8": 0.98, "prefill_512": 0.95}
-        for case, value in ratios.items():
-            floor = args.sentinel_min_ratio if case in sentinel_cases else floors[case]
-            if value is not None and value < floor:
-                comparison["failure_reasons"].append(f"{case}_regressed:{value:.3f}")
-        r_b1, r_b8, r_pre = ratios["decode_b1"], ratios["decode_b8"], ratios["prefill_512"]
-
-        if r_b1 and r_b8 and r_pre:
-            comparison["perf_index"] = (r_b1 * r_b8 * r_pre) ** (1.0 / 3.0)
-            if comparison["perf_index"] < args.min_perf_index:
-                comparison["failure_reasons"].append(
-                    f"perf_index={comparison['perf_index']:.3f}<{args.min_perf_index}"
-                )
-        else:
-            comparison["failure_reasons"].append("missing_metric")
-
-        if not args.no_consistency and args.rounds > 1:
-            values = [r.get("perf_index") for r in comparison["rounds"] if r.get("perf_index") is not None]
-            # Median (not every round) so one noisy round does not veto a real
-            # win; a genuine regression still moves the median below 1.0.
-            if values and median(values) <= 1.0:
-                comparison["failure_reasons"].append(
-                    "rounds_not_consistent:" + ",".join(f"{v:.3f}" for v in values)
-                )
+        comparison["perf_index"], gate_reasons = decide(
+            comparison["metrics"], comparison["rounds"], args, sentinel_cases
+        )
+        comparison["failure_reasons"].extend(sample_failure_reasons(raw))
+        comparison["failure_reasons"].extend(gate_reasons)
 
         if args.accuracy:
             acc_path = out_dir / "accuracy.json"
@@ -391,7 +455,7 @@ def main() -> None:
             if proc.returncode != 0:
                 comparison["failure_reasons"].append("accuracy_failed")
 
-        comparison["passed"] = not comparison["failure_reasons"]
+        comparison["passed"] = verdict(comparison["failure_reasons"])
         comparison["duration_s"] = time.perf_counter() - start
         (out_dir / "comparison.json").write_text(json.dumps(comparison, indent=2) + "\n")
         print(json.dumps(

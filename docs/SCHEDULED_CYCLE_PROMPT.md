@@ -47,6 +47,10 @@ A/A（两侧同一个 commit，全部是纯 harness 偏差）实测为
 `benchmarks/results/gates/aa_calibration/summary.json`（每次的 comparison.json、raw.json 都在
 同目录）。分布的中心就是 1.03 —— 也就是验收线本身。
 
+120804 又补了两次同码对照（`benchmarks/results/gates/120804/`）：**1.0076**（提交后、干净树）
+与 **1.0146**（提交前、脏树）。样本扩到 6 次：`0.9695 / 1.0074 / 1.0076 / 1.0146 / 1.0189 /
+1.0290`，均值 1.0078、sd 2.0pp —— 中心的读数仍然贴着 1.01，而不是 1.00。
+
 - 应假设 `perf_index` 的空分布带为 **0.97–1.03**；`--rounds 4` 下单 case 误差
   **±4–6%**，B8 单样本 CV≈9%。**1.02 左右的读数是噪声，不是信号。**
 - 1.007 那一次（commit `dc5e8a2`，B1 先测、b1 吞吐约为现在 1/2.7）只是 B8 的噪声
@@ -128,13 +132,16 @@ margin/2 = 2.19e-3 之下不可能翻 token）、rows=512 的直落路径，以�
 或者承认"只做 token 级等价的局部优化"就只值 ~1.02，像 102001/103009/110009/113036 那样
 记账、不烧门禁。
 
-### 门禁自身的两个缺陷（115006 复核，均未修）
+### 门禁自身的缺陷（115006 复核；第一条已于 120804 修复，第二条仍未修）
 
-- **非有限值不会失败**：`run_gate.py:105-107` 只滤 `is not None`，NaN/Inf 会进
-  `statistics.median`；而 `:343`/`:356`/`:362` 的比较对 NaN 恒为 False，于是
-  `perf_index=NaN` 或 `+Inf` 时 `failure_reasons=[]` 且 `passed=True`。同一棵树里
-  `bench_gate.py:126,131` 反而会丢掉非有限值 —— 两层行为不一致。要修就像 §3.3 那样单独提案
-  （只收紧、不放松），别塞进候选轮次。
+- ~~**非有限值不会失败**~~ **已修（120804，commit a4b89dd）**：`collect()` 现在只收有限正值样本，
+  非有限/非正样本由 `sample_failure_reasons()` 逐条写进 `failure_reasons`
+  （`unusable_sample:<case>.<side>.<field>_<i>=<v>`，刻意不含 `cv` 字样以免污染 G4），
+  非有限 `perf_index` 本身直接判失败。对全有限输入判决逐字节不变（10 份归档 gate、
+  12 万随机场景、8 个参数化用例）；`tests/test_gate_finite_guard.py` 18 条，在未修的 HEAD 上 18/18 失败。
+  原缺陷记录：`run_gate.py:105-107` 只滤 `is not None`，NaN/Inf 会进 `statistics.median`；
+  而 `:343`/`:356`/`:362` 的比较对 NaN 恒为 False，于是 `perf_index=NaN` 或 `+Inf` 时
+  `failure_reasons=[]` 且 `passed=True`；`bench_gate.py:126,131` 反而会丢掉非有限值，两层不一致。
 - **估计量占噪声地板 27%**：同一批 A/A 数据上，pooled-sample 估计量 sd 2.60pp，改成**同轮
   配对比值**后 1.90pp，零额外耗时；且现在约 25% 的空门禁被 CV 守卫误杀（两边同一份代码，
   b8 池化 CV 8.62%/8.99% > 0.08）。按当前估计量，真值 +3% 的改动通过率只有 ~0.59，

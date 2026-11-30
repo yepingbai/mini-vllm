@@ -102,7 +102,7 @@ python benchmarks/check_accuracy.py \
 | --- | --- |
 | `exact_match` | **12/12 = 100%** |
 | `token_agreement` | **100%** |
-| `nan_or_inf` | 0 |
+| `nan_or_inf` | 0（120804 起由门禁强制：非有限/非正样本逐条写进 `failure_reasons`，非有限 `perf_index` 直接失败） |
 | 两次运行一致性 | 完全一致 |
 
 默认 fp32 greedy 路径必须逐 token 相同。**不接受**“文本看起来一样”代替 token 一致。
@@ -152,10 +152,13 @@ python benchmarks/check_accuracy.py \
 
 A/A 校准（相同 commit 两侧，2026-11-30）：已归档的 4 次同码对照给出
 `0.9695 / 1.0074 / 1.0189 / 1.0290`（`benchmarks/results/gates/aa_calibration/`），
+120804 又补两次同码对照 **1.0076 / 1.0146**（`benchmarks/results/gates/120804/`），
+6 次均值 1.0078、样本 sd 2.0pp；
 即空分布带 **0.97–1.03**，中心恰好落在 1.03 验收线上；`--rounds 4` 下单 case 误差
 ±4–6%（B8 单样本 CV≈9%）。因此 B8 的单点差异 <5% 不足以判定回归，**1.02 量级的
 `perf_index` 属于噪声**；只有代码路径确实被改动时才把 B8 的 CV 作为硬失败条件。
-旧的单值 `1.007` 是这 4 次中最低的一次（commit `dc5e8a2`），不可当作常量引用。
+旧的单值 `1.007` 不可当作常量引用：它不是最低的一次（最低是 `0.9695`，commit `b2533b00`），
+只是这 6 次里排第 3 的一根中位数。
 
 ```bash
 python scripts/run_gate.py \
