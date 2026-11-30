@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘）：**2.112×**
-- accepted / 总轮次：**8 / 79**
+- accepted / 总轮次：**8 / 80**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -101,6 +101,7 @@
 | 77 | `173005` | 2026-11-30T17:31:46 | rejected | — | — → — | — → — | — → — | None/None | Config: num_kvcache_blocks below -1 now rejected at construction; -1 and 0 sentinels stay exempt. Also moved two gate-registry count pins 28->29 after v008 landed. No perf claim, no gate burned |
 | 78 | `174002` | 2026-11-30T17:41:18 | rejected | — | — → — | — → — | — → — | None/None | async engine: re-check cancelled after add_request so an abandon that lands inside it cannot register or step a Sequence; no perf claim, no gate burned |
 | 79 | `175001` | 2026-11-30T17:56:07 | rejected | — | — → — | — → — | — → — | None/None | kv mirror: decode read rows by batch index while rows are owned per sequence, so a mid-batch completion silently fed one sequence another's K/V; read side now uses the planned row list, dense gate path unchanged; no perf claim, no gate burned |
+| 80 | `180002` | 2026-11-30T18:05:31 | rejected | 1.000 | — → — | — → — | — → — | None/None | loader phase-1 validation iterated arrived (checkpoint side), so a fused projection receiving zero shards never entered the check: it fell through to the missing-parameter warning and kept torch.empty NaN garbage while the docstring promised refusal; validation now walks the model's fused params; no perf claim, no gate burned |
 
 ## 读图规则
 
