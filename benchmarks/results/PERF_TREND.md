@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 30**
+- accepted / 总轮次：**7 / 31**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -52,6 +52,7 @@
 | 28 | `080007` | 2026-11-30T08:08:49 | rejected | 1.024 | 14.83 → 15.48 | 69.93 → 70.86 | 1362 → 1340 | 12/12 | perf_index=1.024<1.03 |
 | 29 | `081008` | 2026-11-30T08:20:58 | accepted | 1.035 | 15.23 → 16.27 | 70.18 → 72.15 | 1350 → 1336 | 12/12 | perf_index=1.0352>=1.03: decode_b1 15.229->16.266 tok/s (1.068), decode_b8 70.18->72.15 (1.028), prefill_512 TTFT 1350->1336ms (1.010); CV 1.5-4.2% all <=8%; all 4 rounds >1.0 (1.064/1.020/1.045/1.013); accuracy 12/12 exact; pytest 225 passed; merged to prerelease, main untouched |
 | 30 | `083006` | 2026-11-30T08:36:10 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: 7/8 lanes measured abstain and the 8th (verification rows-aware bmm panels) is self-declared 1.021-1.025; its domain owner gemm-linear measured the same lever at 1.044 B1 x 1.019 B8 => ~1.021 on a real ABBA slice, it bundles two tiers (head P8 is a re-run of gated 051009/080007), and the B8 non-head GEMM already runs at ~410 GFLOPS vs a 435 GFLOPS same-shape sgemm peak so the residual panel headroom is ~6%. Strongest new attention lever (flat token-index gather) measured B8 1.0176 => perf_index ~1.008; the B>1 zero-copy view was gated at 065006 (1.011). No gate burned, per 060012/061009/065006 precedent. |
+| 31 | `084008` | 2026-11-30T08:52:29 | rejected | — | — → — | — → — | — → — | None/None | No single-variable proposal can clear G3 perf_index>=1.03 within the 6-minute construction budget. 7/8 lanes returned measured abstains (attn-kv, gemm-linear, runtime-threads, prefill-sched, decode-sampling, memory-capacity, api-server) - each shows its whole gate-visible surface is 0.001%-2% of a step, or that the remaining lever is a re-run of an already-gated sub-threshold change (065006 1.011, 051009 1.013, 074008 1.024). The 8th (verification-084008: contiguous-run block allocation + per-batch zero-copy KV view) projects perf_index 1.026-1.035, i.e. its lower bound is under the bar, and it is not approvable this cycle on three counts: (a) estimated_minutes=40 vs a 6-minute budget and a 10-minute cycle; (b) it changes two files across two lanes (block_manager allocator policy + attention decode path), which is a two-variable stack under the one-variable rule and rewrites capacity accounting (one spare block per sequence committed ahead of use, up to 6.25% of the 256-block pool, earlier preemption risk); (c) it supersedes/conflicts with 065006 and with the memory-capacity owner's invariants. gemm-linear's rows-aware panel stack is now measured at ~1.032 (1.039 B1 x 1.059 B8) but |
 
 ## 读图规则
 
