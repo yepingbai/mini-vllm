@@ -22,6 +22,12 @@ class ModelRunner:
         self.config = config
         self.hf_config = config.hf_config
         self.block_size = config.kvcache_block_size
+        # A spawned TP worker imports mini_vllm fresh, so the class attribute is
+        # still the module default (256) even though this runner uses
+        # ``config.kvcache_block_size``. Publish it before warmup builds any
+        # Sequence, otherwise Sequence geometry and prepare_decode's slot math
+        # disagree with the KV pool and writes land in another block's slots.
+        Sequence.set_block_size(self.block_size)
         self.device = config.device
         self.enforce_eager = config.enforce_eager or not is_cuda(self.device)
         self.world_size = config.tensor_parallel_size

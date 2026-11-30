@@ -322,3 +322,30 @@ def test_repetition_penalty_mixed_batch(tiny_model, prompt_ids):
 
     assert len(results) == 2
     assert all(len(r["token_ids"]) == 4 for r in results)
+
+
+def test_real_preemption_matches_greedy(tiny_model):
+    # 3 x 8-token prompts against 8 blocks of 4 tokens with max_model_len=16: the
+    # pool cannot hold all three decoding sequences, so the scheduler really
+    # preempts one and later re-prefills it with its completion tokens already
+    # attached.  This is the only path where prepare_prefill()'s window
+    # (num_cached_tokens + num_scheduled_tokens) reaches past num_prompt_tokens;
+    # the scheduler's own preemption tests use fake ids and never run the model.
+    prompts = [
+        [3, 4, 5, 6, 7, 8, 9, 10],
+        [11, 12, 13, 14, 15, 16, 17, 18],
+        [19, 20, 21, 22, 23, 24, 25, 26],
+    ]
+    llm = build_llm(tiny_model, max_model_len=16, max_num_seqs=3, num_kvcache_blocks=8)
+    try:
+        results = llm.generate(
+            prompts, SamplingParams(max_tokens=8, temperature=0.0, ignore_eos=True), use_tqdm=False
+        )
+        stats = llm.stats()
+    finally:
+        llm.exit()
+
+    assert stats["preemptions"] >= 1
+    expected = [hf_greedy(tiny_model, ids, 8) for ids in prompts]
+    assert [r["token_ids"] for r in results] == expected
+    assert [r["finish_reason"] for r in results] == ["length"] * 3
