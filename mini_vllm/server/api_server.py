@@ -288,9 +288,13 @@ def create_app(
     # -------------------------------------------------------------- tokenizers
     @app.post("/v1/tokenize")
     async def tokenize(body: TokenizeRequest):
-        prompts = [body.prompt] if isinstance(body.prompt, str) else list(body.prompt)
+        batch = not isinstance(body.prompt, str)
+        prompts = list(body.prompt) if batch else [body.prompt]
         encoded = [tokenizer.encode(p, add_special_tokens=body.add_special_tokens) for p in prompts]
-        tokens = encoded[0] if len(encoded) == 1 else encoded
+        # The response shape follows the request shape, not the prompt count: a
+        # one-element batch must stay a batch, otherwise it is indistinguishable
+        # from the single-string form and a client iterating `tokens` gets ints.
+        tokens = encoded if batch else encoded[0]
         count = sum(len(ids) for ids in encoded)
         return {"count": count, "max_model_len": max_model_len, "tokens": tokens}
 

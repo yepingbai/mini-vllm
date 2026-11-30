@@ -93,6 +93,31 @@ def test_tokenize_accepts_a_list_of_prompts(client, tokenizer):
     assert body["count"] == 3
 
 
+def test_one_element_batch_keeps_the_batch_shape(client, tokenizer):
+    """A batch of one must not collapse into the single-string response shape.
+
+    Both forms report the same ``count``, so only the shape of ``tokens``
+    distinguishes them; deriving it from the prompt count instead of the
+    request shape made a client iterating ``tokens`` receive ints for n == 1.
+    """
+    ids = tokenizer.encode("w3 w4", add_special_tokens=False)
+    one = client.post("/v1/tokenize", json={"prompt": ["w3 w4"]}).json()
+    two = client.post("/v1/tokenize", json={"prompt": ["w3 w4", "w5"]}).json()
+    single = client.post("/v1/tokenize", json={"prompt": "w3 w4"}).json()
+
+    assert one["tokens"] == [ids]
+    assert one["count"] == len(ids) == two["count"] - 1
+    assert len(two["tokens"]) == 2 and all(isinstance(t, list) for t in two["tokens"])
+    assert single["tokens"] == ids
+    assert isinstance(single["tokens"][0], int)
+
+
+def test_tokenize_of_an_empty_batch(client):
+    body = client.post("/v1/tokenize", json={"prompt": []}).json()
+    assert body["tokens"] == []
+    assert body["count"] == 0
+
+
 def test_completion_matches_reference_greedy(client, tiny_model, prompt_ids):
     response = client.post(
         "/v1/completions",
