@@ -1,0 +1,110 @@
+{
+ "run_id": "160003",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-160003-agent1",
+ "base_sha": "886d6e184d838d366964b6004ca4adf397744277",
+ "generated_at": "2026-11-30T16:20:10+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (gate-inert correctness landing, no gate burned)",
+ "reason": "The cycle lands the silent-truncation defect the sampling lane reported: IncrementalDetokenizer._emit froze for good as soon as a tokenizer rewrote text it had already emitted, so the client received 'hello world ' and the rest of the completion was never sent while finish_reason stayed length. No gate: the rewrite branch was instrumented on the real Qwen3-0.6B through LLMEngine and was never taken -- 17/17 calls took the prefix branch for a b1 16-token decode and 22/22 for a 512-token prefill followed by 4 decode steps -- so the two paths are indistinguishable on the gate's own workload. Host loadavg was 7.6-9.2 at cycle start and higher later, so nothing would have been measurable anyway.",
+ "approved": "detok-emit-freeze",
+ "supplement": "test_dashboard prose-NaN scoping (required to get the tree green; commit 886d6e1 shipped a red suite)",
+ "gate_inert_proof": {
+  "claim": "The detokenizer change cannot move decode_b1, decode_b8 or prefill_512.",
+  "argument": [
+   "Instrumented `_emit` on the real checkpoint through LLMEngine (kvcache_block_size=32, 256 blocks, enforce_eager, no prefix cache, greedy): a b1 16-token decode made 17 _emit calls, all on the `text.startswith(self.emitted)` branch; a 512-token prefill followed by 4 decode steps made 22 calls, again all prefix. The rewrite branch -- the only branch that changed -- was hit 0 times in both shapes.",
+   "The Qwen3 tokenizer is byte-level BPE with clean_up_tokenization_spaces=False, so the context-sensitive rewrite the fix addresses does not occur on the gate's path, and the window heuristic (CONTEXT_TOKENS=4) absorbs the two-token lookback even when it does.",
+   "Only mini_vllm/utils/detokenizer.py and two test files change; the model, scheduler, KV layout, sampler and linear layers are untouched.",
+   "bench_gate drives greedy generation with no stop strings and never imports the server, so the holdback/stop branches are not on the measured path either."
+  ],
+  "measured_cost": "Zero in-gate: the changed branch is not executed on the gate's workload."
+ },
+ "defect": {
+  "where": "mini_vllm/utils/detokenizer.py:93-99 (HEAD: `if not text.startswith(self.emitted): text = self.emitted`)",
+  "what": "`_emit` assumed a re-decode can only extend what was already emitted. A context-sensitive tokenizer breaks that: decode(['hello',' world',' ']) is 'hello world ' but decode(['hello',' world',' ','.']) is 'hello world.' because HF clean_up_tokenization_spaces rewrites ' .' into '.'. The window heuristic detects the non-prefix-stability and falls back to a full re-decode, which changes `_text` in its middle. `_emit` then saw text that does not start with `self.emitted`, set text = self.emitted, and returned an empty delta -- permanently, because every later decode also fails to start with the stale value. The completion tail was silently dropped while the request still reported finish_reason 'length' (or 'stop').",
+  "repro": "Toy cleanup tokenizer, ids [hello, ' world', ' ', '.', ' again']: pre-fix the stream is 'hello world ' and rows 4-5 emit '' while _text correctly reads 'hello world. again'; post-fix the stream is 'hello world ' + '. again' and emitted resyncs to 'hello world. again'. The pre-fix failure is the new test's assertion message.",
+  "fix": "Emit from the end of the longest common prefix between the new text and `self.emitted`, then set `emitted = text`. The character already handed to the client cannot be recalled, so the stream may keep that one stale character; everything after it survives and the final emitted text matches the full decode exactly. The prefix-stable case is the original code path, byte-identical.",
+  "rejected_alternative": "Retracting the stale character is impossible on a streaming API, and buffering every delta until finalize would defeat streaming; resyncing at the divergence point is the only option that preserves both."
+ },
+ "second_change": {
+  "why": "The tree was already red before this cycle started, and a red G1_tests would have made this ledger entry claim a failed test gate.",
+  "what": "tests/test_dashboard.py::test_charts_never_produce_nan asserted 'NaN' was absent from the entire rendered dashboard, which includes the per-cycle reason column quoted verbatim from benchmarks/ledger. Commit 886d6e1 added entry 155137 whose reason ends '(NaN downstream)', so the suite went red on data the dashboard is supposed to display.",
+  "fix": "Strip quoted title= values and the per-cycle reason cells before the assertion, and additionally assert that <svg and perf_index survive the stripping, so the test still proves the charts themselves carry no non-finite numbers.",
+  "independent_confirmation": "corr-160003 measured 886d6e1 as 1 failed / 413 passed on an untouched git-archive copy and identified the ledger prose as the cause; mem-160003 and meth-160003 hit the same red independently."
+ },
+ "bite": {
+  "method": "Revert only mini_vllm/utils/detokenizer.py with the new test kept; then revert only tests/test_dashboard.py with the ledger left in place.",
+  "result": "Detokenizer: 1 failed / 2 passed pre-fix (stream stops at 'hello world'); 3 passed post-fix. Dashboard: suite red again at the same assertion. Full suite 417 passed, 0 failed."
+ },
+ "proposal_lanes": {
+  "samp-160003": {
+   "verdict": "approve (SELECTED)",
+   "one_variable": "mini_vllm/utils/detokenizer.py `_emit`: resync at the divergence point instead of freezing",
+   "effort": "S",
+   "gate_inert": true,
+   "note": "Lane was tasked with turning the previous cycle's late finding into a drop-in; the TL reproduced the defect independently with a toy cleanup tokenizer before constructing, and instrumented the branch on the real checkpoint to prove gate-inertness. Pre-fix symptom confirmed exactly as reported: 'hello world ' vs 'hello world. again'."
+  },
+  "corr-160003": {
+   "verdict": "approve (deferred; verified, ready to land)",
+   "one_variable": "one e2e preemption test: 3 prompts x 8 tokens, max_model_len=16, block_size=4, num_kvcache_blocks=8, max_num_seqs=3, greedy ignore_eos",
+   "effort": "S",
+   "gate_inert": false,
+   "note": "Verified: stats() does expose 'preemptions', the case really preempts exactly once, the step trace shows a re-prefill of 9 tokens against num_prompt_tokens=8, all three prompts match HF greedy exactly, and 5 repeats were identical. The `model_runner.py:244` mutant survives the current suite (0 new failures) and is caught only by the new case, so this closes a real uncaught-regression hole. Added runtime 0.31 s. Deferred only because the supplement slot went to the mandatory red-suite fix; it is first in the queue for the next cycle."
+  },
+  "mem-160003": {
+   "verdict": "approve (deferred; P2, not reachable on this box)",
+   "one_variable": "add Sequence.set_block_size(self.block_size) in ModelRunner.__init__",
+   "effort": "S",
+   "gate_inert": true,
+   "note": "Reproduced the predecessor's numbers exactly: a cold-import child keeps Sequence.block_size 256 while the runner is configured for 4, giving decode slot 16 instead of 8 (num_blocks/last_block_num_tokens 1/9 vs 3/1). Silent and legal whenever the pool has room. But it is reachable only with tp>1 on CUDA, and this CPU box raises NotImplementedError for tp>1, so it ranks below any default-ON fix. Suite delta is exactly +4 with zero new failures."
+  },
+  "doc-160003": {
+   "verdict": "approve (deferred; doc-only)",
+   "one_variable": "docs/CYCLE_RUNBOOK.md section 7 (P7 publish procedure), +38/-4",
+   "effort": "S",
+   "gate_inert": true,
+   "note": "Section 7 is a stale second publish path that stages 3 paths instead of the 6-8 the real publish commits touch and leaves gate_registry --check red. The lane proved the replacement by literal replay in a /tmp clone: 7 paths committed, registry check 0, pre-push release-state check 1 (the documented go signal), post-push 0, and 6 mutations each detectably fail. Also delivered the verified stale-reference table: README:17 -> config.py:76-82; CLOSED_DOORS:80 README 24/193/241 -> 26/195/246, :82 sched 144 -> 152, :84 runner 297 -> 309, :116 run_gate 213-218 -> 231-236; TEAM_PROTOCOL:157 run_gate 188-189 -> 199-207; RELEASE_STANDARD:135 -> 199-207, :217 -> 231-236; OPTIMIZATION_CHARTER:93 -> 231-236; linear.py:42-43 -> 22-29 (4-panel 18.2 -> 12.0, 27.7 -> 16.7, not the rejected 8-panel 34.8/18.9/29.0)."
+  },
+  "meth-160003": {
+   "verdict": "approve (deferred; real tooling defect)",
+   "one_variable": "prelease_publish.py --check must not write: render to a temp dir, compare with generated_at masked, exit 1 when stale",
+   "effort": "S",
+   "gate_inert": true,
+   "note": "A verify-only flag currently repaints the dashboard and always exits 0, so a clean tree turns dirty on --check and staleness is never reported. Bite-checked with two fixtures (stale -> exit 1 with bytes unchanged; fresh -> exit 0 and no write). Also settled three carried questions: record_ledger's hardcoded G6_merge/main_touched is NOT a defect (the recorder runs pre-merge and no consumer reads it); the no_gate G2/G3 false-instead-of-unknown is cosmetic with no reader; and G4-FLOOR-1 is CONFIRMED unfixed -- cv() returns None below 2 samples (run_gate.py:113-118), a null rep is skipped (:168-171), the single-sample median still enters perf_index (:143) and a None CV is never checked (:205-207), so decide() accepted a reproduced perf_index 1.042 with failure_reasons []."
+  },
+  "sched-160003": "not returned before the landing deadline; no proposal from this lane was used.",
+  "attn-160003": "not returned before the landing deadline; no proposal from this lane was used.",
+  "lin-160003": "not returned before the landing deadline; no proposal from this lane was used."
+ },
+ "ceilings": {
+  "bar_arithmetic": "prefill_512 is sgemm-pinned (~1.00), so a decode-only lever needs case ratio 1.03^3 = 1.0927.",
+  "best_measured_ceiling": "1.0278 (dense-contiguous KV mirror, b8-only, n=28 interleaved pairs).",
+  "composition": "Best-end composition of the two surviving bit-exact levers is perf_index 1.0295; single-variable maximum anywhere is 1.0141-1.0145.",
+  "conclusion": "No admissible bit-exact single variable clears 1.03. This cycle spent its slot on correctness and made no timing claim (loadavg 7.6-9.2 at start, higher later)."
+ },
+ "docs": {
+  "changed": [
+   "README.md:252,284 -- test count 414 -> 417.",
+   "docs/TEAM_PROTOCOL.md:220 -- tests: 417 passed.",
+   "docs/SCHEDULED_CYCLE_PROMPT.md:130 -- 155137 时点整套 414 条 -> 160003 时点整套 417 条."
+  ]
+ },
+ "deferred_candidates": {
+  "corr-160003 preemption e2e": "verified, deterministic, catches a mutant the suite misses; first in the queue.",
+  "mem-160003 Sequence.block_size": "real but TP>1 only; one behavioural line plus a 136-line test.",
+  "doc-160003 runbook P7": "doc-only replay-proven rewrite plus the verified stale-reference table.",
+  "meth-160003 prelease_publish --check": "verify-only flag writes and never reports staleness.",
+  "G4-FLOOR-1": "cv() is None below 2 samples yet the single-sample median enters perf_index and a None CV is never checked; reproduced acceptance at 1.042. Needs a bar proposal.",
+  "tri-state G2/G3 for kind=no_gate": "cosmetic; no reader.",
+  "gate-inert landing path": "still defined nowhere; record_ledger.py:100,109 enforces it and RELEASE_STANDARD.md:344-364 contradicts it (TL-protected).",
+  "README:17 and the stale file:line table": "targets now verified by doc-160003.",
+  "_store_kvcache_torch -1 skip": "host-branch-selected, not CUDA-graph safe; comment-only follow-up."
+ },
+ "artifacts": [
+  "benchmarks/results/gates/160003/pytest.json (417 passed, 3 new tests, bite 1 of 3 red on reverted source)",
+  "benchmarks/results/gates/160003/no_gate.json (this file)",
+  "benchmarks/ledger/160003.json"
+ ],
+ "main_touched": false,
+ "versions_bumped": null
+}
