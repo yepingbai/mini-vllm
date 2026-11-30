@@ -7,7 +7,7 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
 
 | # | 门 | 实测 | ceiling | 证据 |
 | --- | --- | --- | --- | --- |
-| 1 | b8 attention+KV 换密排镜像读 | 每层 571.0→200.7 µs（view 16.1 + SDPA 184.6），6/6 对逐位相同；12.2 ms 只省 4.3–7.9 ms | 1.017–1.025*；整块 12.2 ms 全免费也只有 1.0397* | `gates/115006`（attention_kv） |
+| 1 | **b8 attention+KV 换密排镜像读（133419 已 in-situ 实测，关闭；分母与结论已修正）** | 每层 571.0→200.7 µs（view 16.1 + SDPA 184.6），6/6 对逐位相同（115006）。旧的"12.2 ms 只省 4.3–7.9 ms"是 588 MB/≈48 GB/s 的**带宽投影**，不是实测块；同 run 同形状的块是 3 段：paged gather 12.83 + KV store 5.33 + SDPA 5.11 = **23.07 ms（step 的 18.0%）**，与 131730 的 24.33 = 13.17+6.52+4.64 相差 5%（133419 step-clock，128.2 ms step，loadavg 12.2）。133419 mirror-ab 在门禁配置的真引擎里做**同进程逐步交错 A/B**（n=28 对，loadavg 14.3）：shipped 120.82 → mirror 110.72 ms，成对比值 1.0901（该 run 省 10.10 ms）；独立逐层 5 臂块探针（n=100）比值 1.396 → 块自身尺度只省 **4.08 ms/step**，折算 step 比值 1.0693。按 3 case 立方根：b1 无收益（`_cache_view` 1680/1680 命中、0 gather，b1 的 1.069 是测不准的 bias）、prefill 因镜像填充 r_pre≈0.996，最有利的 1.0901 也只给 **index 1.0278 < 1.03** | **1.0278（实测 in-situ，b8 单 case 最优）；删除上限 1.052（gather+store 18.17 ms 全删，不可实现），1.083 需连 SDPA 一起删；1.0397 作废** | `gates/133419`（mirror-ab 交错 A/B + step-clock 分解）；`gates/115006`（attention_kv）；`ledger/131730` |
 | 2 | b8 分页零拷贝 gather（精确 token、不 padding） | 只有 0.78–0.83x；22 步中 0 步是单段升序（may_append 在 token 129 给新块） | ~1.01–1.02* | `gates/115006`（paged_zero_copy_unreachable） |
 | 3 | b8 linear M=8 换 panel / oneDNN / 转置 | P8→P32 省 5.65 ms（step 的 5.1%）；oneDNN、W@xᵀ 均在 ±3%；33–35 GB/s 是 M=8 sgemm 效率 | 1.019（084008 记录值，未烧 gate）；布局类 ±3% 噪声 | `084008.json`、115006 gemm_linear |
 | 4 | b8 常驻 packed 权重（去掉每次转置 copacking） | b8 linear +7.6%，但 +2.38 GB 常驻（KV 预算减半）；pack-on-demand 是转置拷贝，净 −371 ms | ~1.025* < 1.03 | `061009.json`、`113036.json` |
@@ -27,6 +27,18 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
 
 ## 作废登记（ledger 与 no_gate 原样保留；冲突以本表为准）
 
+- **DD1-E1：#1 的 `1.0397*` 与由它推出的「结构上永远过不了线」（ceil 与结论作废，门仍关）**：
+  两处错。**(a) 拼接**：12.2 ms 是 `091006` attn-kv 提案里 588 MB/step ÷ ≈48 GB/s 的**投影**，
+  不是实测块，却被当成"整块免费"的分子；同 run 同形状的实测块是 23.07 ms（gather 12.83 +
+  store 5.33 + SDPA 5.11，`133419` step-clock），`115006` 自己的每层 571.0 µs×28 = 15.99 ms
+  也大于 12.2。`091006` 写的 "matches 073004" 是假的：`073004` 实测 b8 gather 0.069 ms/层 =
+  1.26 ms/step（见 `ledger/073004`）。分母 110.9 ms 是 v007 manifest 的 step，与 12.2 ms 不同轮。
+  **(b) 非序列推论**：`1.0397 > 1.03`，把它当"过不了线"的论据是算术错误；单 case 比值 1.1236
+  也超过 1.0927 的单 case 线。真话只有一句：可实现的 4.3–7.9 ms 折算 1.013–1.024，低于门槛。
+  修正后的 ceiling 是 1.051–1.087（中心 1.083），所以这门**必须重新进去量一次**，不能靠算术封；
+  `133419` 已量：in-situ 同进程交错 A/B 最优 1.0901（b8 单 case），3 case 折算 **1.0278 < 1.03**，
+  故门**由测量关闭**，不再由拼接关闭。#1 的 ceiling 记为 **1.0278（实测）**。`RELEASE_STANDARD.md`
+  的 step 分母仍取 114.75/115.12（`gates/130009` 同轮探针）；110.9 是 v007 遗留值，勿再引。
 - **125347 head 微基准 +「8-panel 未复现」结论（micro 段与结论作废，engine 段保留）**：
   `gates/125347/no_gate.json` 的 `lane_summary.sampling_head.micro`（`ledger/125347.json` notes (5)
   同句）自称 “head-only A/B ... n=20 interleaved”，实为 `/tmp/head125/probe.py` 的
