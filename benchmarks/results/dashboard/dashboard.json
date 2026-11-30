@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T01:17:56+0800",
+ "generated_at": "2026-12-01T01:44:59+0800",
  "git": {
-  "branch": "bench-dev-improved-005237-agent1",
-  "head_sha": "65c5ed38",
-  "head_subject": "bench(003730): no_gate ledger + dashboard for the accuracy clean-sweep check"
+  "branch": "bench-dev-improved-011824-agent1",
+  "head_sha": "79e5a672",
+  "head_subject": "bench(005237): no_gate ledger + dashboard for the changed_files citation check"
  },
  "summary": {
-  "cycles": 116,
+  "cycles": 117,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1403,6 +1403,18 @@
    "n": 116,
    "run_id": "005237",
    "created_at": "2026-12-01T01:17:53+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 117,
+   "run_id": "011824",
+   "created_at": "2026-12-01T01:44:57+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,

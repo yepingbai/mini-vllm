@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 116**
+- accepted / 总轮次：**8 / 117**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -138,6 +138,7 @@
 | 114 | `002252` | 2026-12-01T00:36:32 | rejected | 1.000 | — → — | — → — | — → — | None/None | check_release_state.py re-derives perf_index from each accepted row's own three case ratios instead of trusting the published scalar; coherent re-publish from a tampered row now exits 1 (bit-exact on all 8 real rows, no change to the real verdict). |
 | 115 | `003730` | 2026-12-01T00:51:42 | rejected | 1.000 | — → — | — → — | — → — | None/None | check_release_state.py now refuses an accepted row whose own accuracy.exact/total pair is not a clean sweep instead of trusting the self-asserted G2_accuracy boolean; a coherently re-published 11/12 row exits 1, real tree unchanged (8 accepted, problems []). |
 | 116 | `005237` | 2026-12-01T01:17:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | A6: a changed_files citation of a benchmarks/results/gates/ or benchmarks/ledger/ artifact must still resolve on disk, so deleting an artifact can no longer silently disable the E0-E3 pytest-count family; validator-only, no timing run, perf_index recorded 1.0 |
+| 117 | `011824` | 2026-12-01T01:44:57 | rejected | 1.000 | — → — | — → — | — → — | None/None | A7-pytest-json-missing: a schema-era gate record must ship pytest.json even when changed_files never cites it, so E0-E3 cannot be disabled by omission; validator-only, gate not invoked |
 
 ## 读图规则
 
