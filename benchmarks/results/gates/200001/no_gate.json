@@ -51,7 +51,8 @@
     "passed": 504,
     "baseline": 493,
     "added": 11,
-    "note": "493 is the prerelease count after the two dashboard commits (477 + 16 live-dashboard tests)."
+    "result": "493 is the prerelease count after the two dashboard commits (477 + 16 live-dashboard tests).",
+    "baseline_note": "493 is the prerelease count after the two dashboard commits (477 + 16 live-dashboard tests)."
   },
   "proposals": {
     "submitted": 8,
@@ -72,5 +73,7 @@
     "gov: replace reopen rule 2 with the same-run normalizer wording; fix SCHEDULED_CYCLE_PROMPT.md:177 (live.html no longer '新版本免重建' since it embeds a seed).",
     "tool: commit-blocking scripts/check_evidence.py, since prose/field drift has now cost two correction cycles.",
     "mth: instrument fix --reps 1 -> 3 remains the cheapest way to cut pooled sd 2.6 -> ~1.3 pp; the 1.03 bar stays a human decision."
-  ]
+  ],
+  "timed_path_untouched": false,
+  "timed_path_untouched_note": "sampler.py and model_runner.py DID change, so this is not a no-touch cycle: what is unchanged is the code the gate executes -- the unseeded branch is the original torch.multinomial line. Recorded as False deliberately; the proof lives in timed_path_proof."
 }
