@@ -33,6 +33,9 @@ class _ActiveRequest:
     detokenizer: IncrementalDetokenizer | None = None
     seq: object | None = None
     finished: bool = False
+    #: set on the loop thread when the client stops iterating; the worker must
+    #: then close the request instead of admitting a Sequence for it
+    cancelled: bool = False
 
 
 class AsyncLLMEngine:
@@ -179,6 +182,10 @@ class AsyncLLMEngine:
                 if item.finished:
                     return
         finally:
+            # Tell the worker the client is gone.  The queue message alone is not
+            # enough: if it lands between the worker's last ``_drain_control`` and
+            # ``_submit``'s guard, the abandoned request is admitted anyway.
+            state.cancelled = True
             if not state.finished:
                 # The client disconnected or stopped iterating.  The engine
                 # thread owns ``state`` from here on: ``_abort_request`` looks it
@@ -248,6 +255,11 @@ class AsyncLLMEngine:
 
     def _submit(self, state: _ActiveRequest) -> None:
         if state.finished:
+            return
+        if state.cancelled:
+            # The client left before admission: no Sequence exists, so close the
+            # bookkeeping instead of spending a scheduler slot and a KV block.
+            self._finish(state, "abort")
             return
         try:
             seq = self.engine.add_request(state.prompt, state.params)
