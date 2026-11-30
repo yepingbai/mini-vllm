@@ -556,8 +556,10 @@ def create_app(
 
     # ------------------------------------------------------------------- errors
     # OpenAI clients expect `{"error": {...}}` bodies, so every 4xx is shaped alike.
-    def error_response(status_code: int, message: str, code: str | None = None) -> JSONResponse:
-        error = {"message": message, "type": "invalid_request_error"}
+    def error_response(
+        status_code: int, message: str, code: str | None = None, type_: str = "invalid_request_error"
+    ) -> JSONResponse:
+        error = {"message": message, "type": type_}
         if code:
             error["code"] = code
         return JSONResponse(status_code=status_code, content={"error": error})
@@ -569,6 +571,15 @@ def create_app(
     @app.exception_handler(HTTPException)
     async def http_error_handler(request: Request, exc: HTTPException):
         return error_response(exc.status_code, str(exc.detail))
+
+    @app.exception_handler(Exception)
+    async def unhandled_error_handler(request: Request, exc: Exception):
+        # A dead engine is not the client's fault, so it must not be reported as
+        # invalid_request_error: OpenAI clients branch on `error.type`, and a
+        # fatal RuntimeError used to leave Starlette's plain-text 500 with no
+        # error object at all. Streaming already emits a typed engine_error.
+        logger.exception("unhandled error serving %s %s", request.method, request.url.path)
+        return error_response(500, "internal server error", type_="server_error")
 
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(request: Request, exc: RequestValidationError):
