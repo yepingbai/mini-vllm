@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T07:34:30+0800",
+ "generated_at": "2026-12-01T07:46:25+0800",
  "git": {
-  "branch": "bench-dev-improved-073003-agent1",
-  "head_sha": "23c7474b",
-  "head_subject": "sampling: refuse non-finite parameters instead of letting them kill the step"
+  "branch": "bench-dev-improved-074006-agent1",
+  "head_sha": "ed6ca3d1",
+  "head_subject": "cycle_guard: refuse start unless local prerelease equals origin/prerelease"
  },
  "summary": {
-  "cycles": 135,
+  "cycles": 136,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1631,6 +1631,18 @@
    "n": 135,
    "run_id": "073003",
    "created_at": "2026-12-01T07:34:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 136,
+   "run_id": "074006",
+   "created_at": "2026-12-01T07:46:23+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
