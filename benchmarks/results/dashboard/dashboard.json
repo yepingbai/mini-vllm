@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T05:33:29+0800",
+ "generated_at": "2026-12-01T05:51:31+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "1e8bd6fa",
-  "head_subject": "fix(release): refuse to reuse an immutable vNNN bundle whose manifest is unreadable"
+  "head_sha": "1bb76a2a",
+  "head_subject": "fix(release): refuse to read a corrupt ledger row instead of hiding its cycle"
  },
  "summary": {
-  "cycles": 125,
+  "cycles": 126,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1511,6 +1511,18 @@
    "n": 125,
    "run_id": "052241",
    "created_at": "2026-12-01T05:33:27+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 126,
+   "run_id": "053951",
+   "created_at": "2026-12-01T05:51:29+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
