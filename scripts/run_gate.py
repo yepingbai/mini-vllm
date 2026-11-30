@@ -43,6 +43,21 @@ CASE_FLOORS = {"decode_b1": 0.98, "decode_b8": 0.98, "prefill_512": 0.95}
 #: The consistency rule and its threshold, likewise recorded.
 CONSISTENCY_RULE = "median"
 CONSISTENCY_THRESHOLD = 1.0
+#: The consistency rule is a median over per-round ``perf_index`` values, so it
+#: needs at least this many rounds to have anything to judge.
+MIN_ROUNDS_FOR_CONSISTENCY = 2
+
+
+def consistency_enforced(args: argparse.Namespace) -> bool:
+    """Whether the consistency rule is both requested *and* judgeable.
+
+    ``config.consistency.enabled`` records the request (``not --no-consistency``)
+    while this reports whether the rule was actually applied; the two differ
+    exactly on ``--rounds 1``.  ``RELEASE_STANDARD.md:220`` wants the acceptance
+    function recorded *as it was applied*, so a run that cannot enforce the rule
+    must either say so (``--no-consistency``) or fail closed.
+    """
+    return (not args.no_consistency) and args.rounds >= MIN_ROUNDS_FOR_CONSISTENCY
 # B8 is measured first: the M=1 path is now much faster/hotter, and running it
 # immediately before B8 thermally throttles the following B8 samples.  Both
 # variants see the same order, and B8 starts from the same idle state.
@@ -255,7 +270,15 @@ def decide(
     else:
         reasons.append("missing_metric")
 
-    if not args.no_consistency and args.rounds > 1:
+    if not args.no_consistency and args.rounds < MIN_ROUNDS_FOR_CONSISTENCY:
+        # The rule is a median over per-round perf_index, so ``--rounds 1`` used
+        # to skip this whole block while ``config.consistency.enabled`` was
+        # still recorded as true: the artifact claimed an enforced rule for a
+        # run that never applied it, and the run could pass on the pooled
+        # ratios alone.  One round is still allowed, but it has to say so with
+        # --no-consistency (which records enabled=false and drops the claim).
+        reasons.append(f"consistency_not_enforced:rounds={args.rounds}<{MIN_ROUNDS_FOR_CONSISTENCY}")
+    elif consistency_enforced(args):
         values = [r.get("perf_index") for r in rounds if finite(r.get("perf_index"))]
         # A round only carries a perf_index when all three of its case ratios are
         # finite, so `values` can be shorter than --rounds -- or empty -- when a
@@ -350,6 +373,14 @@ class BenchServer:
 
 def main() -> None:
     args = parse_args()
+    if args.rounds < MIN_ROUNDS_FOR_CONSISTENCY and not args.no_consistency:
+        # Fail closed up front, before a worktree is materialised or an engine is
+        # warmed: a single round cannot enforce the consistency rule, so the run
+        # would have to certify a rule it never applied.  decide() carries the
+        # same guard for programmatic callers that build the verdict directly.
+        raise SystemExit(
+            f"consistency_not_enforced:rounds={args.rounds}<{MIN_ROUNDS_FOR_CONSISTENCY}"
+        )
     if not args.model:
         raise SystemExit("--model or MINI_VLLM_BENCH_MODEL is required")
     out_dir = Path(args.out)
@@ -402,6 +433,10 @@ def main() -> None:
             "sentinel_max_cv": args.sentinel_max_cv,
             "floors": dict(CASE_FLOORS),
             "consistency": {
+                # ``enabled`` is the request, ``enforced`` whether enough rounds
+                # exist for the rule to judge; they differ exactly on --rounds 1,
+                # which main() now refuses without --no-consistency.
+                "enforced": consistency_enforced(args),
                 "enabled": not args.no_consistency,
                 "rule": CONSISTENCY_RULE,
                 "threshold": CONSISTENCY_THRESHOLD,
