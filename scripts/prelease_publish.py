@@ -13,6 +13,8 @@ It performs, in order:
 3. ``benchmarks/make_trend.py``      — refresh ``PERF_TREND.md`` + ``figs/*.svg``;
 4. ``benchmarks/make_dashboard.py``  — refresh ``results/dashboard/index.html``
    and ``dashboard.json``;
+4b. ``benchmarks/make_live_dashboard.py`` — refresh ``results/dashboard/live.html``,
+   the board that reads ``results/versions/`` at runtime;
 5. print a terminal summary (with a text sparkline) that goes straight into the
    cycle log.
 
@@ -62,6 +64,10 @@ SPARK = "▁▂▃▄▅▆▇█"
 #: Dashboard files that ``--check`` compares.  ``make_dashboard.py`` writes
 #: exactly these two into ``--out-dir``.
 DASHBOARD_FILES = ("dashboard.json", "index.html")
+
+#: The runtime-loading board, written by ``make_live_dashboard.py``.  It carries
+#: an embedded seed of every manifest, so a new ``vNNN`` makes it stale too.
+LIVE_FILE = "live.html"
 
 #: Gate-registry artifacts, both written by ``gate_registry.write_registry``.
 REGISTRY_FILES = ("gate_registry.json", "GATE_REGISTRY.md")
@@ -176,6 +182,23 @@ def stale_dashboard_paths(provenances: list[tuple[str, str, str]]) -> list[str]:
     return stale
 
 
+def stale_live_paths(provenances: list[tuple[str, str, str]]) -> list[str]:
+    """Does the committed ``live.html`` still match a fresh render of the versions dir?"""
+    provenances = [*provenances, committed_provenance()]
+    rel = f"benchmarks/results/dashboard/{LIVE_FILE}"
+    committed = DASHBOARD / LIVE_FILE
+    if not committed.exists():
+        return [f"{rel} (missing)"]
+    with tempfile.TemporaryDirectory(prefix="prelease-live-") as tmp:
+        run([sys.executable, "benchmarks/make_live_dashboard.py", "--out-dir", tmp])
+        fresh = Path(tmp) / LIVE_FILE
+        if mask_volatile(fresh.read_text(), provenances) != mask_volatile(
+            committed.read_text(), provenances
+        ):
+            return [rel]
+    return []
+
+
 def stale_registry_paths() -> list[str]:
     """Rebuild the gate registry in memory and byte-compare the committed copies.
 
@@ -197,7 +220,7 @@ def stale_registry_paths() -> list[str]:
 
 def stale_derived_paths(provenances: list[tuple[str, str, str]]) -> list[str]:
     """Every committed artifact that no longer matches its inputs."""
-    return [*stale_dashboard_paths(provenances), *stale_registry_paths()]
+    return [*stale_live_paths(provenances), *stale_dashboard_paths(provenances), *stale_registry_paths()]
 
 
 def registry_blocks_publish(run_id: str, registry: dict) -> bool:
@@ -335,9 +358,11 @@ def main() -> int:
             for path in stale:
                 say(f"stale: {path}")
             if not stale:
-                say(f"dashboard: up to date — {len(DASHBOARD_FILES)} files match a fresh render, nothing written")
+                say(f"dashboard: up to date — {len(DASHBOARD_FILES) + 1} files match a fresh render, nothing written")
         else:
             proc = run([sys.executable, "benchmarks/make_dashboard.py"])
+            say(proc.stdout.strip())
+            proc = run([sys.executable, "benchmarks/make_live_dashboard.py"])
             say(proc.stdout.strip())
 
     # 5) sanity: the ledger is append-only, so nothing tracked may be modified
@@ -369,6 +394,7 @@ def main() -> int:
     print(summarise(entries, args.run_id or None))
     print("")
     print(f"dashboard : benchmarks/results/dashboard/index.html")
+    print(f"live      : benchmarks/results/dashboard/{LIVE_FILE}  (运行时读 versions/ 目录)")
     print(f"versions  : {latest or '—'}  ({len(list(VERSIONS.glob('v*/manifest.json')))} 个快照)")
     if changed:
         print("changed   :")

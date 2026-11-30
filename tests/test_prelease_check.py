@@ -37,7 +37,7 @@ from scripts import prelease_publish as pp  # noqa: E402
 @pytest.fixture()
 def dashboard_copy(tmp_path, monkeypatch):
     """Point the checker at a throwaway copy of the committed dashboard."""
-    for name in pp.DASHBOARD_FILES:
+    for name in (*pp.DASHBOARD_FILES, pp.LIVE_FILE):
         source = pp.DASHBOARD / name
         if not source.exists():  # pragma: no cover - artifacts are committed
             pytest.skip(f"benchmarks/results/dashboard/{name} is missing")
@@ -101,7 +101,9 @@ def test_check_never_writes_into_the_working_tree(dashboard_copy):
 
     after = {name: (dashboard_copy / name).read_bytes() for name in pp.DASHBOARD_FILES}
     assert after == before
-    assert sorted(p.name for p in dashboard_copy.iterdir()) == sorted(pp.DASHBOARD_FILES)
+    assert sorted(p.name for p in dashboard_copy.iterdir()) == sorted(
+        (*pp.DASHBOARD_FILES, pp.LIVE_FILE)
+    )
 
 
 def test_cli_exits_zero_on_a_clean_tree_and_one_when_stale(dashboard_copy, registry_copy, monkeypatch):
@@ -133,6 +135,23 @@ def test_a_missing_registry_artifact_is_reported_stale(registry_copy):
     (registry_copy / "gate_registry.json").unlink()
 
     assert pp.stale_registry_paths() == ["benchmarks/results/gate_registry.json (missing)"]
+
+
+def test_a_missing_live_page_is_reported_stale(dashboard_copy):
+    (dashboard_copy / pp.LIVE_FILE).unlink()
+
+    assert pp.stale_live_paths([pp.git_provenance()]) == [
+        f"benchmarks/results/dashboard/{pp.LIVE_FILE} (missing)"
+    ]
+
+
+def test_a_drifted_live_page_is_reported_stale(dashboard_copy):
+    path = dashboard_copy / pp.LIVE_FILE
+    path.write_text(path.read_text().replace("</body>", "<!-- drifted --></body>"))
+
+    assert pp.stale_live_paths([pp.git_provenance()]) == [
+        f"benchmarks/results/dashboard/{pp.LIVE_FILE}"
+    ]
 
 
 def test_stale_derived_paths_covers_the_dashboard_and_the_registry(dashboard_copy, registry_copy):

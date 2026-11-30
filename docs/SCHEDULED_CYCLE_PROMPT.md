@@ -31,10 +31,11 @@ CV 会飙到 10%+，好改动会被噪声否决。动员阶段也不要做长时
    再 `python scripts/prelease_publish.py --run-id <id>`。它会依次：给本轮合入打版本快照
    （`benchmarks/results/versions/vNNN/`，只有 accepted 才新增）、从 ledger 重建派生登记表
    `benchmarks/results/gate_registry.json` 与 `GATE_REGISTRY.md`、刷新 `PERF_TREND.md` 与
-   `figs/*.svg`、重建看板 `benchmarks/results/dashboard/index.html`、并打印含 sparkline 的
-   终端摘要。产物只落在 prerelease 工作区，**不要**让它自己 commit（本步末尾统一 commit）。
+   `figs/*.svg`、重建看板 `benchmarks/results/dashboard/index.html` 与动态页
+   `benchmarks/results/dashboard/live.html`（它运行时读 `versions/`，内嵌 seed 需随版本刷新）、
+   并打印含 sparkline 的终端摘要。产物只落在 prerelease 工作区，**不要**让它自己 commit（本步末尾统一 commit）。
    ledger 是只追加的，所以**每轮记账都会让登记表过期**；重建是发布步骤的一部分，不能靠“记得再跑一次”。
-   若该命令不可用，退化为 `python scripts/gate_registry.py && python benchmarks/make_trend.py && python benchmarks/make_dashboard.py`。
+   若该命令不可用，退化为 `python scripts/gate_registry.py && python benchmarks/make_trend.py && python benchmarks/make_dashboard.py && python benchmarks/make_live_dashboard.py`。
    最后 `git add -A && git commit -m "bench(<id>): ledger + vNNN + dashboard"`，视情况 `git push origin prerelease`。
 10) 释放锁：`python scripts/cycle_guard.py release --run-id <id>`。
 11) 最后只输出一行：`cycle <id> | <accepted/rejected> | perf_index=<x> | B8 <a>→<b> tok/s | acc <n>/12 | ver=<vNNN 或 -> | branch <name> | <证据路径>`。若被锁占用则输出 `cycle skipped: lock_busy`。
@@ -173,6 +174,7 @@ body 在 rows==1 已是 8 panel = 8 线程饱和，
 | 产物 | 路径 | 内容 |
 | --- | --- | --- |
 | 看板 | `benchmarks/results/dashboard/index.html` | 单文件，`file://` 可开；全部轮次曲线、比值热力、版本卡、明细表 |
+| 动态页 | `benchmarks/results/dashboard/live.html` | 打开时 fetch `versions/`，30s 轮询，新版本免重建；`file://` 下回退内嵌 seed |
 | 机器可读 | `benchmarks/results/dashboard/dashboard.json` | 同样的数据，供脚本消费 |
 | 版本快照 | `benchmarks/results/versions/vNNN/` | `manifest.json` / `ledger.jsonl` / `metrics.csv` / `trend.json` / `dashboard.html` / `README.md` |
 | 目录 | `benchmarks/results/versions/index.json` | 版本顺序、最新版本号、每个版本的 perf_index |

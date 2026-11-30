@@ -70,9 +70,45 @@ benchmarks/results/figs/perf_abs.svg
 快照按 `run_id` 幂等：已存在就跳过，绝不回改。编号按 accepted 轮次的时间顺序递增，
 所以一个版本号永远对应同一个 commit 与同一组数字。
 
+## 动态页 `live.html`（运行时读目录）
+
+`index.html` 是**构建期**产物：数字在生成时就被写进文件，数据一变就得重跑
+`make_dashboard.py`。`live.html` 反过来，它自己**不含任何性能数字**，只在打开时
+`fetch` 目录：
+
+```
+versions/index.json            →  版本目录
+versions/vNNN/manifest.json    →  每个版本的契约（指标、commit、门禁）
+versions/vNNN/<file>           →  HEAD 校验产物是否真的在
+```
+
+于是它有两种工作模式：
+
+| 模式 | 触发 | 行为 |
+| --- | --- | --- |
+| live | http(s) 打开 | 读真实目录；每 30s 轮询一次 `index.json`，出现新版本自动重绘，无需重新生成页面 |
+| seed | `file://` 打开 | 浏览器禁止读本地目录，回退到构建时内嵌的快照，页头会说明原因 |
+
+本地看 live 模式：
+
+```bash
+python -m http.server -d benchmarks/results 8787
+# http://localhost:8787/dashboard/live.html
+```
+
+页面提供：累计加速曲线、每版 `perf_index` 曲线、三 case 逐版本比值条（每列独立刻度）、
+选中版本的产物清单（真实文件名 + 大小，可直接点开原件）、任意两版对比
+（跨版本绝对值 vs 同轮 ratio）、全部版本表。
+
+`live.html` 仍然由 `prelease_publish.py` 每轮重新生成一次——因为内嵌 seed 要跟着
+新版本走，否则 `file://` 下看到的还是旧快照。`--check` 会把它一起比对，旧了会报 stale。
+
 ## 实现约束（改代码前先读）
 
 - 只用标准库：图表是手写 SVG（`chart()`），不引 matplotlib，保证在 bench 机器上能跑。
 - HTML 模板用 `@@key@@` 占位符 + `_fill()`，**不要**用 `str.format`（CSS 大括号会炸）。
 - 数字格式化统一走 `_fmt_num`，避免 `1.0300000000000002` 这类浮点噪声。
 - 新增可视化前先确认数据已经在 ledger 里；缺数据宁可不画，不要编。
+- `live.html` 同样零依赖、无外链（不引 CDN/字体/图表库），JS 内联在模板里；
+  它是唯一允许在浏览器里做计算的页面，但只做**呈现**计算，绝不改写仓里的数据。
+- `live.html` 里的数字必须来自 `manifest.json`/`index.json`，不要在模板里写死版本号或指标。
