@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T07:04:40+0800",
+ "generated_at": "2026-12-01T07:12:55+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "687487b4",
-  "head_subject": "check_evidence: refuse a scan that examined nothing instead of reporting PASS"
+  "head_sha": "41b78e30",
+  "head_subject": "version_snapshot: publish a bundle with one rename so a slot is never partial"
  },
  "summary": {
-  "cycles": 132,
+  "cycles": 133,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1595,6 +1595,18 @@
    "n": 132,
    "run_id": "070003",
    "created_at": "2026-12-01T07:03:43+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 133,
+   "run_id": "071002",
+   "created_at": "2026-12-01T07:12:54+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
