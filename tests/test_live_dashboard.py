@@ -79,6 +79,31 @@ def test_collect_seed_survives_a_broken_index(tmp_path):
     assert seed["index"] == {"versions": []}
 
 
+@pytest.mark.skipif(NODE is None, reason="node is not installed; cannot execute page JS")
+def test_seed_board_survives_a_broken_index(tmp_path):
+    """An unreadable index.json must not blank the board.
+
+    collect_seed() keeps every manifest and emits ``{"versions": []}`` for a
+    corrupt index, but ``[]`` is truthy in JS, so a truthiness fallback in
+    useSeed() resolves to an empty version list: no rows, no selection, and the
+    reader sees 目录里还没有版本产物 even though the manifests are embedded.
+    """
+    seed = live.collect_seed()
+    assert seed["manifests"], "the real seed must carry manifests"
+    seed["index"] = {"versions": []}  # exactly what collect_seed emits on junk
+    page = tmp_path / "live.html"
+    page.write_text(live.build_html(seed))
+
+    newest = max(seed["manifests"])
+    proc = subprocess.run(
+        [NODE, str(SHIM), str(page), newest], capture_output=True, text=True, timeout=60
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    report = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert report["rows"] == sorted(seed["manifests"], reverse=True), "embedded manifests must still fill the table"
+    assert report["selB"] == newest
+
+
 def test_collect_seed_skips_junk_manifests(tmp_path):
     (tmp_path / "v001").mkdir()
     (tmp_path / "v001" / "manifest.json").write_text("[]")  # valid JSON, wrong shape

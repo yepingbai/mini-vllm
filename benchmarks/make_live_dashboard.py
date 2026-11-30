@@ -308,7 +308,11 @@ function normalize(item, manifest) {
 }
 
 function useSeed() {
-  const listed = (SEED.index && SEED.index.versions) || Object.keys(SEED.manifests).map((v) => ({version: v}));
+  // An empty array is truthy in JS, and collect_seed() deliberately emits
+  // {"versions": []} when index.json is unreadable. Falling through on
+  // truthiness would render an empty board; fall back on length instead.
+  const indexed = (SEED.index && SEED.index.versions) || [];
+  const listed = indexed.length ? indexed : Object.keys(SEED.manifests).map((v) => ({version: v}));
   S.mode = 'seed';
   S.index = SEED.index;
   S.manifests = SEED.manifests;
