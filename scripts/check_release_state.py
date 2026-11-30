@@ -3,12 +3,27 @@
 Read-only; safe from any bench branch (the branch is reported, never asserted).
 Run after ``prelease_publish.py`` + ``git push origin prerelease``; before that
 push it MUST exit 1 ("publish push not landed yet?") -- that is the go-push signal.
+
+"Accepted" is not trusted from the row: it is re-derived with the canonical
+predicate (``accepted_cycle`` in ``benchmarks/make_dashboard.py``) over
+``load_cycles`` output, so the count is exactly what the dashboard and the
+immutable ``versions/vNNN`` bundles were built from.  The cumulative chain is
+recomputed from the ledger and compared with the dashboard summary and with
+every version manifest, because the chain is the number that multiplies every
+headline forever: a tampered ``perf_index`` keeps the accepted *count* at 8 while
+silently moving the chain.
 """
 
 from __future__ import annotations
 
-import argparse, json, subprocess
+import argparse, json, math, subprocess, sys
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from benchmarks.make_dashboard import load_cycles  # noqa: E402
 
 DECISIONS = {"accepted", "rejected", "inconclusive", "timeout", "skipped"}
 GATES = {"G0_scope", "G1_tests", "G2_accuracy", "G3_performance", "G4_reproducibility",
@@ -25,6 +40,22 @@ def git(root: Path, *args: str) -> tuple[int, str]:
     proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
     return proc.returncode, proc.stdout.strip()
 
+def _close(left, right) -> bool:
+    """Compare two chain values without pretending floats are exact."""
+    if isinstance(left, bool) or isinstance(right, bool):
+        return False
+    try:
+        a, b = float(left), float(right)
+    except (TypeError, ValueError):
+        return False
+    return math.isfinite(a) and math.isfinite(b) and math.isclose(
+        a, b, rel_tol=1e-9, abs_tol=1e-12)
+
+def _text(value) -> str:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return repr(value)
+    return repr(float(value))
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="assert the publish actually landed")
     ap.add_argument("--run-id", default="")
@@ -38,9 +69,36 @@ def main() -> int:
     e = entries.get(run_id) or {}
     g = e.get("gates") if isinstance(e.get("gates"), dict) else {}
     dirs = len(list(versions.glob("v*/manifest.json")))
-    accepted = sum(1 for x in entries.values()
-                   if x.get("decision") == "accepted" and x.get("perf_index") is not None)
-    printed = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {}).get("accepted")
+
+    # Canonical re-derivation.  ``load_cycles`` is the only supported input to
+    # ``accepted_cycle``: raw ledger rows do not carry the flattened case block,
+    # so feeding them would measure 0/8 accepted.
+    cycles = load_cycles(ledger)
+    accepted = sum(1 for c in cycles if c["accepted"])
+    accepted_ids = [c["run_id"] for c in cycles if c["accepted"]]
+    accepted_set = set(accepted_ids)
+    by_run = {c["run_id"]: c for c in cycles}
+    chain = cycles[-1]["cumulative"] if cycles else 1.0
+    bogus = [c["run_id"] for c in cycles
+             if c["decision"] == "accepted" and not c["accepted"]]
+    bad_gates: list[str] = []
+    for cycle in cycles:
+        if cycle["decision"] != "accepted":
+            continue
+        gates = cycle["gates"] if isinstance(cycle["gates"], dict) else {}
+        for name in ("G2_accuracy", "G3_performance"):
+            if gates.get(name) is not True:
+                bad_gates.append(f"{cycle['run_id']}: {name}={gates.get(name)!r}")
+
+    summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
+    printed = summary.get("accepted")
+    printed_chain = summary.get("cumulative")
+
+    bundles = []
+    for path in sorted(versions.glob("v*/manifest.json")):
+        manifest = load(path)
+        bundles.append((path.parent.name, manifest.get("run_id"), manifest))
+
     code, tree = git(root, "ls-tree", "--name-only", args.ref, "benchmarks/ledger/")
     remote = (load(git(root, "show", f"{args.ref}:benchmarks/results/dashboard/dashboard.json")[1])
               .get("summary") or {}).get("accepted")
@@ -55,16 +113,39 @@ def main() -> int:
         (isinstance(e.get("accuracy"), dict), f"{run_id}: accuracy block missing"),
         (printed == dirs, f"dashboard accepted={printed} != {dirs} versions/v*/ dirs"),
         (printed == accepted, f"dashboard accepted={printed} != {accepted} accepted ledger cycles"),
+        (not bogus, f"accepted rows fail canonical accepted_cycle(): {bogus}"),
+        (not bad_gates, "gate not true on an accepted row: " + "; ".join(bad_gates)),
+        (_close(printed_chain, chain),
+         f"cumulative chain {_text(chain)} != dashboard summary {_text(printed_chain)}"),
+        (len(bundles) == accepted,
+         f"versions: {len(bundles)} manifest(s) != {accepted} canonically accepted cycle(s)"),
         (code == 0, f"cannot read {args.ref} (git fetch first)"),
         (f"benchmarks/ledger/{run_id}.json" in tree.splitlines(),
          f"{args.ref} lacks benchmarks/ledger/{run_id}.json -- publish push not landed yet?"),
         (remote == printed, f"{args.ref} dashboard accepted={remote} is stale vs local {printed}"),
     ]
+    seen: set[str] = set()
+    for name, run, manifest in bundles:
+        if run in accepted_set:
+            seen.add(run)
+            expected = by_run[run]["cumulative"]
+            if not _close(manifest.get("cumulative"), expected):
+                checks.append((False, f"versions/{name}: cumulative "
+                                      f"{_text(manifest.get('cumulative'))} != re-derived chain "
+                                      f"{_text(expected)}"))
+        else:
+            checks.append((False, f"versions/{name}: run_id {run!r} is not a canonically "
+                                  f"accepted cycle"))
+    for run in accepted_ids:
+        if run not in seen:
+            checks.append((False, f"versions: no manifest for accepted cycle {run}"))
+
     bad = [msg for ok, msg in checks if not ok]
     report = {"ok": not bad, "run_id": run_id,
               "branch": git(root, "rev-parse", "--abbrev-ref", "HEAD")[1],
               "ledger_cycles": len(entries), "accepted": accepted, "versions": dirs,
-              "dashboard_accepted": printed, "ahead_of_main": ahead, "problems": bad}
+              "dashboard_accepted": printed, "cumulative": chain,
+              "ahead_of_main": ahead, "problems": bad}
     print(json.dumps(report, ensure_ascii=False, indent=1))
     return 0 if not bad else 1
 

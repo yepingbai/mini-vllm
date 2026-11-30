@@ -8,6 +8,12 @@ Using the real repo here would only prove that today's state is clean.
 ``HEAD`` always ends up on a ``bench-dev-improved-*`` branch: the checked-in
 cycle protocol runs there, so a check that keys off the branch name would
 false-alarm on every real cycle.
+
+The fixture carries a ``metrics`` block because acceptance is re-derived with the
+canonical ``accepted_cycle`` predicate from ``benchmarks/make_dashboard.py``,
+which reads ``metrics.<case>.{baseline,candidate}`` through ``load_cycles``.  It
+also carries a ``cumulative`` chain in both the version manifest and the
+dashboard summary because the verifier compares the re-derived chain with both.
 """
 
 from __future__ import annotations
@@ -22,6 +28,10 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "check_release_state.py"
 
+#: perf_index of the accepted fixture row; with one accepted cycle the chain is
+#: just this number.
+PERF = 1.052
+
 ACCEPTED = {
     "schema_version": 1,
     "run_id": "081008",
@@ -29,7 +39,7 @@ ACCEPTED = {
     "branch": "bench-dev-improved-081008-agent1",
     "proposal_id": "P-0810",
     "decision": "accepted",
-    "perf_index": 1.052,
+    "perf_index": PERF,
     "accuracy": {"passed": True, "exact": 8, "total": 8},
     "gates": {
         "G0_scope": True,
@@ -39,6 +49,23 @@ ACCEPTED = {
         "G4_reproducibility": True,
         "G5_review": True,
         "G6_merge": False,
+    },
+    "metrics": {
+        "decode_b1": {
+            "baseline": {"primary_tok_s": 100.0, "primary_tok_s_cv": 0.01},
+            "candidate": {"primary_tok_s": 105.2, "primary_tok_s_cv": 0.01},
+            "ratio_tok_s": PERF,
+        },
+        "decode_b8": {
+            "baseline": {"primary_tok_s": 400.0, "primary_tok_s_cv": 0.01},
+            "candidate": {"primary_tok_s": 420.8, "primary_tok_s_cv": 0.01},
+            "ratio_tok_s": PERF,
+        },
+        "prefill_512": {
+            "baseline": {"ttft_p50_ms": 100.0, "ttft_cv": 0.01},
+            "candidate": {"ttft_p50_ms": 95.06, "ttft_cv": 0.01},
+            "ratio_ttft_base_over_candidate": PERF,
+        },
     },
 }
 
@@ -54,14 +81,16 @@ def _write(path: Path, payload: dict) -> None:
     path.write_text(json.dumps(payload, indent=1) + "\n")
 
 
-def _publish(repo: Path, run_id: str, version: str, accepted: int) -> None:
-    """Add a version bundle + dashboard whose counts agree with ``accepted``."""
+def _publish(repo: Path, run_id: str, version: str, accepted: int, cumulative: float) -> None:
+    """Add a version bundle + dashboard whose counts and chain agree."""
     _write(repo / f"benchmarks/results/versions/{version}/manifest.json",
-           {"version": version, "run_id": run_id, "perf_index": 1.052})
+           {"version": version, "run_id": run_id, "perf_index": PERF,
+            "cumulative": cumulative})
     _write(repo / "benchmarks/results/versions/index.json",
            {"schema_version": 1, "count": accepted, "latest": version})
     _write(repo / "benchmarks/results/dashboard/dashboard.json",
-           {"summary": {"cycles": 2, "accepted": accepted}, "versions": [{"version": version}]})
+           {"summary": {"cycles": 2, "accepted": accepted, "cumulative": cumulative},
+            "versions": [{"version": version}]})
 
 
 def make_repo(tmp_path: Path) -> Path:
@@ -81,7 +110,7 @@ def make_repo(tmp_path: Path) -> Path:
 
     _git(repo, "checkout", "-q", "-b", "prerelease")
     _write(repo / "benchmarks/ledger/081008.json", ACCEPTED)
-    _publish(repo, "081008", "v001", accepted=1)
+    _publish(repo, "081008", "v001", accepted=1, cumulative=PERF)
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "publish 081008")
     _git(repo, "update-ref", "refs/remotes/origin/prerelease", "HEAD")
@@ -113,7 +142,7 @@ def test_cycle_committed_on_bench_branch_but_not_pushed_fails(tmp_path):
     repo = make_repo(tmp_path)
     pushed = dict(ACCEPTED, run_id="091009", created_at="2026-11-30T09:10:09+0800")
     _write(repo / "benchmarks/ledger/091009.json", pushed)
-    _publish(repo, "091009", "v002", accepted=2)
+    _publish(repo, "091009", "v002", accepted=2, cumulative=PERF * PERF)
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "cycle 091009: not pushed yet")
     code, report = run(repo, "--run-id", "091009")
@@ -126,7 +155,8 @@ def test_cycle_committed_on_bench_branch_but_not_pushed_fails(tmp_path):
 def test_dashboard_count_disagreeing_with_version_dirs_fails(tmp_path):
     repo = make_repo(tmp_path)
     _write(repo / "benchmarks/results/dashboard/dashboard.json",
-           {"summary": {"cycles": 2, "accepted": 2}, "versions": [{"version": "v001"}]})
+           {"summary": {"cycles": 2, "accepted": 2, "cumulative": PERF},
+            "versions": [{"version": "v001"}]})
     code, report = run(repo)
     assert code == 1
     assert any("versions/v*/ dirs" in p for p in report["problems"]), report["problems"]
@@ -137,7 +167,7 @@ def test_dashboard_count_disagreeing_with_accepted_ledger_fails(tmp_path):
     # Version dirs and dashboard agree (2), but only one accepted ledger cycle exists.
     _write(repo / "benchmarks/results/versions/v002/manifest.json",
            {"version": "v002", "run_id": "080007"})
-    _publish(repo, "081008", "v002", accepted=2)
+    _publish(repo, "081008", "v002", accepted=2, cumulative=PERF * PERF)
     code, report = run(repo)
     assert code == 1
     assert any("accepted ledger cycles" in p for p in report["problems"]), report["problems"]
@@ -194,3 +224,39 @@ def test_empty_ledger_fails(tmp_path):
     code, report = run(repo)
     assert code == 1
     assert "benchmarks/ledger is empty" in report["problems"]
+
+
+def test_accepted_row_with_false_accuracy_gate_is_not_accepted(tmp_path):
+    """Key-presence is not enough: an accepted claim with G2=False is rejected."""
+    repo = make_repo(tmp_path)
+    _write(repo / "benchmarks/ledger/081008.json",
+           dict(ACCEPTED, gates=dict(ACCEPTED["gates"], G2_accuracy=False)))
+    code, report = run(repo)
+    assert code == 1
+    problems = report["problems"]
+    assert any("fail canonical accepted_cycle()" in p for p in problems), problems
+    assert any("G2_accuracy" in p for p in problems), problems
+    assert report["accepted"] == 0
+
+
+def test_perf_index_tamper_keeps_the_count_but_moves_the_chain(tmp_path):
+    """A count check still sees 1 accepted; only the chain reveals the tamper."""
+    repo = make_repo(tmp_path)
+    _write(repo / "benchmarks/ledger/081008.json", dict(ACCEPTED, perf_index=1.30))
+    code, report = run(repo)
+    assert code == 1
+    problems = report["problems"]
+    assert report["accepted"] == 1
+    assert report["cumulative"] == pytest.approx(1.30)
+    assert any("cumulative chain" in p and "dashboard summary" in p for p in problems), problems
+
+
+def test_version_manifest_cumulative_disagreeing_with_chain_fails(tmp_path):
+    """The immutable bundle must pin the same chain the ledger re-derives."""
+    repo = make_repo(tmp_path)
+    _write(repo / "benchmarks/results/versions/v001/manifest.json",
+           {"version": "v001", "run_id": "081008", "perf_index": PERF,
+            "cumulative": 9.99})
+    code, report = run(repo)
+    assert code == 1
+    assert any("versions/v001: cumulative" in p for p in report["problems"]), report["problems"]
