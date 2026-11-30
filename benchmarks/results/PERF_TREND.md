@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 133**
+- accepted / 总轮次：**8 / 134**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -155,6 +155,7 @@
 | 131 | `064602` | 2026-12-01T06:59:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | version_snapshot._existing() catalogued a vNNN bundle whose manifest parses but whose directory is missing a declared payload file (metrics.csv deleted): --backfill exited 0, printed the next version, and minted v009 beside the damaged v008, which no gate names and which only rm -rf can clear. Patched it raises BundleError before any write; intact tree still mints the identical v009; suite 766 -> 767 with a 1 failed / 10 passed control. |
 | 132 | `070003` | 2026-12-01T07:03:43 | rejected | 1.000 | — → — | — → — | — → — | None/None | check_evidence.py certified a scan that examined nothing: a path that does not exist (or a stale MINI_VLLM_GATES, or an empty configured root) left dirs empty, fired no A/B/C/D/E rule, and still printed RESULT: PASS with exit 0 -- the release evidence step both docs run. Patched it raises A8-path-missing / A9-nothing-scanned and exits 1; the real archive still scans 84 dirs and passes. Suite 767 -> 772 with a 3 failed / 2 passed control. |
 | 133 | `071002` | 2026-12-01T07:12:54 | rejected | 1.000 | — → — | — → — | — → — | None/None | build_bundle created the final versions/vNNN before writing its payload, so a crash left a manifest-less slot: every later --backfill and prelease_publish --run-id exits 1 forever, --check still exits 0 with 6 files matching, and git add -A commits the partial slot into prerelease. Patched it stages the bundle in .tmp-vNNN-<pid> and publishes with one rename; a crash now leaves only a swept staging dir, an existing wedge is still refused, and the intact archive mints a byte-identical v009. Suite 772 -> 776 with a 2 failed / 2 passed control. |
+| 134 | `072002` | 2026-12-01T07:25:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | load_model raised when a packed projection received only some shards, because the untouched rows keep torch.empty() data, but only logged a warning when an entire plain parameter never arrived: a truncated or stale checkpoint booted and served confident garbage with rc 0. Measured on c684538, b.weight pre-filled with NaN and a one-tensor checkpoint loads normally with only a WARNING. Patched, the unloaded names are partitioned by data_ptr, a tied lm_head alias still loads, and anything else raises ValueError naming the checkpoint and up to 8 parameters. Suite 776 -> 780 with a 1 failed / 3 passed control. |
 
 ## 读图规则
 
