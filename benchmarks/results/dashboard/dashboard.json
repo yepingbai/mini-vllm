@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T14:35:14+0800",
+ "generated_at": "2026-11-30T14:49:10+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "0b7dcbfb",
-  "head_subject": "release: 143001 top_k=0 normalisation + min_tokens wiring, docs errata (rejected cycle, no gate)"
+  "head_sha": "5a11d953",
+  "head_subject": "release: 144001 record gate acceptance function + provenance (rejected cycle, no gate)"
  },
  "summary": {
-  "cycles": 59,
+  "cycles": 60,
   "accepted": 7,
   "cumulative": 2.023665945823393,
   "latest_perf_index": 1.0036807340155929,
@@ -719,6 +719,18 @@
    "n": 59,
    "run_id": "143001",
    "created_at": "2026-11-30T14:35:08+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 60,
+   "run_id": "144001",
+   "created_at": "2026-11-30T14:48:59+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.023665945823393,

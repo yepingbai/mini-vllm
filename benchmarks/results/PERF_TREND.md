@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 59**
+- accepted / 总轮次：**7 / 60**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -81,6 +81,7 @@
 | 57 | `141216` | 2026-11-30T14:20:34 | rejected | — | — → — | — → — | — → — | None/None | no perf variable approved: all four perf lanes returned a registered ceiling (attention 1.0278, scheduler 1.0081, linear null, sampling rejected as load-inflated) and the box was at loadavg 39-45 so no gate was admissible; escape clause -> no gate burned |
 | 58 | `142146` | 2026-11-30T14:26:51 | rejected | — | — → — | — → — | — → — | None/None | no admissible perf variable this round (all four perf lanes structurally closed: attention 1.0278, scheduling 1.0081, linear 1.0074/null, memory 1.0167 arithmetic-only); landed two client-visible SSE usage-accounting fixes instead, gate-inert by construction |
 | 59 | `143001` | 2026-11-30T14:35:08 | rejected | — | — → — | — → — | — → — | None/None |  |
+| 60 | `144001` | 2026-11-30T14:48:59 | rejected | — | — → — | — → — | — → — | None/None |  |
 
 ## 读图规则
 
