@@ -77,8 +77,35 @@ def _store_kvcache_torch(key, value, k_cache, v_cache, slot_mapping):
     flat_v.index_copy_(0, slots, value[mask].to(flat_v.dtype))
 
 
-def store_kvcache(key, value, k_cache, v_cache, slot_mapping) -> None:
-    """Scatter the newly computed keys/values into the paged cache."""
+def _store_kvcache_mirror(key, value, k_mirror, v_mirror, mirror_index) -> None:
+    """Append the freshly computed rows to the dense mirror at ``[row, pos]``.
+
+    ``mirror_index`` holds one flat ``row * stride + position`` per query token,
+    built by :class:`~mini_vllm.engine.model_runner.ModelRunner` from the same
+    batch layout that produced ``slot_mapping``.  Values written are the exact
+    ``key``/``value`` rows the paged scatter writes, so the mirror is a
+    re-layout of the cache, never an approximation.
+    """
+    flat_k = k_mirror.view(-1, k_mirror.size(-2), k_mirror.size(-1))
+    flat_v = v_mirror.view(-1, v_mirror.size(-2), v_mirror.size(-1))
+    slots = mirror_index if mirror_index.dtype == torch.long else mirror_index.to(torch.long)
+    if key.dtype == flat_k.dtype and value.dtype == flat_v.dtype:
+        flat_k.index_copy_(0, slots, key)
+        flat_v.index_copy_(0, slots, value)
+        return
+    flat_k.index_copy_(0, slots, key.to(flat_k.dtype))
+    flat_v.index_copy_(0, slots, value.to(flat_v.dtype))
+
+
+def store_kvcache(
+    key, value, k_cache, v_cache, slot_mapping, k_mirror=None, v_mirror=None, mirror_index=None
+) -> None:
+    """Scatter the newly computed keys/values into the paged cache.
+
+    When a bounded dense mirror is live (``k_mirror``/``v_mirror`` non-empty and
+    ``mirror_index`` supplied) the same rows are appended to it as well, so a
+    later decode step can read a contiguous ``[seq, position]`` view.
+    """
     if slot_mapping is None or slot_mapping.numel() == 0:
         return
     if key.is_cuda and triton_available():
@@ -97,6 +124,8 @@ def store_kvcache(key, value, k_cache, v_cache, slot_mapping) -> None:
         )
     else:
         _store_kvcache_torch(key, value, k_cache, v_cache, slot_mapping)
+    if mirror_index is not None and mirror_index.numel() == key.size(0) and k_mirror.numel() > 0:
+        _store_kvcache_mirror(key, value, k_mirror, v_mirror, mirror_index)
 
 
 # --------------------------------------------------------------------------- #
@@ -190,7 +219,7 @@ def _naive_prefill(q, k, v, k_cache, v_cache, context, scale):
     return out
 
 
-def _naive_decode(q, k_cache, v_cache, context):
+def _naive_decode(q, k_cache, v_cache, context, k_mirror=None, v_mirror=None):
     """Decode attention with one batched SDPA per layer instead of one per request.
 
     All requests in a decode step share the same query position, so their KV
@@ -198,6 +227,11 @@ def _naive_decode(q, k_cache, v_cache, context):
     the longest context) and attended together.  This replaces ``B`` tiny SDPA
     launches per layer with one, which is the dominant per-layer overhead on
     CPU.  Rows shorter than ``L`` are masked out.
+
+    When a dense mirror is live and this step was written into it
+    (``context.mirror_index`` is not ``None``), the ``[B, L]`` slice is a
+    zero-copy view instead of an advanced-index gather + reshape + copy.
+    Otherwise the paged gather below runs unchanged.
     """
     context_lens = context.context_lens
     block_tables = context.block_tables
@@ -218,12 +252,25 @@ def _naive_decode(q, k_cache, v_cache, context):
 
     lengths = context_lens.tolist()
     max_len = max(lengths)
-    block_size = k_cache.size(1)
-    num_blocks = (max_len + block_size - 1) // block_size
-    ids = block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)
-    # [B, num_blocks, block_size, H, D] -> [B, L, H, D]
-    k = k_cache[ids].reshape(batch, -1, k_cache.size(-2), k_cache.size(-1))[:, :max_len]
-    v = v_cache[ids].reshape(batch, -1, v_cache.size(-2), v_cache.size(-1))[:, :max_len]
+    mirrored = (
+        k_mirror is not None
+        and k_mirror.numel() > 0
+        and context.mirror_index is not None
+        and batch <= k_mirror.size(0)
+        and max_len <= k_mirror.size(1)
+    )
+    if mirrored:
+        # Zero-copy contiguous-per-sequence view: row stride is the mirror's
+        # token stride, so no gather, no reshape, no allocation.
+        k = k_mirror[:batch, :max_len]
+        v = v_mirror[:batch, :max_len]
+    else:
+        block_size = k_cache.size(1)
+        num_blocks = (max_len + block_size - 1) // block_size
+        ids = block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)
+        # [B, num_blocks, block_size, H, D] -> [B, L, H, D]
+        k = k_cache[ids].reshape(batch, -1, k_cache.size(-2), k_cache.size(-1))[:, :max_len]
+        v = v_cache[ids].reshape(batch, -1, v_cache.size(-2), v_cache.size(-1))[:, :max_len]
     q_b = q.unsqueeze(2)  # [B, H_q, 1, D]
     k_b = k.transpose(1, 2)  # [B, H_kv, L, D]
     v_b = v.transpose(1, 2)
@@ -246,6 +293,10 @@ class Attention(nn.Module):
         # Replaced by views into the runner-owned KV cache at startup.
         self.k_cache = torch.tensor([])
         self.v_cache = torch.tensor([])
+        # Bounded dense decode mirror (runner-owned, eager decode only).  Empty
+        # tensors mean "no mirror": every read takes the paged gather.
+        self.k_mirror = torch.tensor([])
+        self.v_mirror = torch.tensor([])
 
     def _flash_forward(self, q, k, v, context):
         from flash_attn import flash_attn_varlen_func, flash_attn_with_kvcache
@@ -279,12 +330,22 @@ class Attention(nn.Module):
         context = get_context()
         k_cache, v_cache = self.k_cache, self.v_cache
         cache_ready = k_cache.numel() > 0 and v_cache.numel() > 0
+        mirror_index = context.mirror_index
         if cache_ready:
-            store_kvcache(k, v, k_cache, v_cache, context.slot_mapping)
+            store_kvcache(
+                k,
+                v,
+                k_cache,
+                v_cache,
+                context.slot_mapping,
+                k_mirror=self.k_mirror,
+                v_mirror=self.v_mirror,
+                mirror_index=mirror_index,
+            )
         # Prefill also works without a cache (that is how the warmup runs), so
         # the flash path is chosen on device/backend alone for prefill.
         if self.backend == "flash" and q.is_cuda and (cache_ready or context.is_prefill):
             return self._flash_forward(q, k, v, context)
         if context.is_prefill:
             return _naive_prefill(q, k, v, k_cache, v_cache, context, self.scale)
-        return _naive_decode(q, k_cache, v_cache, context)
+        return _naive_decode(q, k_cache, v_cache, context, self.k_mirror, self.v_mirror)

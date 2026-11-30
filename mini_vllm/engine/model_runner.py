@@ -1,6 +1,7 @@
 """Owns the model and the paged KV cache, and turns a batch of sequences into
 sampled tokens. This is the only place that talks to the device."""
 
+import os
 import pickle
 import torch
 import torch.distributed as dist
@@ -18,6 +19,13 @@ from mini_vllm.utils.parallel import init_parallel_state
 
 
 class ModelRunner:
+    #: Default token window of the dense decode mirror, and its memory budget.
+    #: 160 tokens covers a 128-token prompt plus 32 greedy steps, i.e. the whole
+    #: decode phase of the short-context workloads where the gather overhead is
+    #: a measurable share of the step.
+    MIRROR_MAX_LEN_DEFAULT = 160
+    MIRROR_BUDGET_MB_DEFAULT = 300
+
     def __init__(self, config: Config, rank: int = 0, event: Event | list[Event] | None = None):
         self.config = config
         self.hf_config = config.hf_config
@@ -42,6 +50,18 @@ class ModelRunner:
             )
             torch.cuda.set_device(rank)
         init_parallel_state(rank, self.world_size)
+
+        # Bounded dense decode mirror (allocated with the KV cache below).
+        # ``None`` disables it: every decode step then takes the paged gather.
+        self.kv_mirror = None
+        self.mirror_stride = 0
+        self.mirror_seqs = 0
+        self._mirror_plan = None
+        self._mirror_row_of: dict[int, int] = {}
+        self._mirror_row_seq: list[Sequence | None] = []
+        self._mirror_filled: list[int] = []
+        self._mirror_last_use: list[int] = []
+        self._mirror_step = 0
 
         self.backend = attention_backend(self.device)
         if self.backend == "flash" and self.block_size % 256 != 0:
@@ -224,6 +244,166 @@ class ModelRunner:
                 module.k_cache = self.kv_cache[0, layer_id]
                 module.v_cache = self.kv_cache[1, layer_id]
                 layer_id += 1
+        self.allocate_kv_mirror(num_kv_heads, head_dim)
+
+    # ------------------------------------------------------- dense KV mirror
+    def allocate_kv_mirror(self, num_kv_heads: int, head_dim: int) -> None:
+        """Allocate the bounded dense mirror and hand per-layer views to attention.
+
+        Bytes are ``2 (K,V) * num_hidden_layers * rows * stride * num_kv_heads *
+        head_dim * dtype.itemsize``; ``rows`` is whatever fits the budget at the
+        requested window, so the mirror can never grow with ``max_model_len``.
+        """
+        if not self.enforce_eager:
+            # A captured CUDA graph would freeze ``mirror_index`` at capture time
+            # and replay a stale read, so the mirror is eager-decode only.
+            return
+        budget_mb = int(os.environ.get("MINI_VLLM_KV_MIRROR_MB", self.MIRROR_BUDGET_MB_DEFAULT))
+        if budget_mb <= 0:
+            return
+        stride = int(os.environ.get("MINI_VLLM_KV_MIRROR_MAXLEN", "0")) or self.MIRROR_MAX_LEN_DEFAULT
+        stride = max(1, min(stride, self.config.max_model_len))
+        per_token = (
+            2
+            * self.hf_config.num_hidden_layers
+            * num_kv_heads
+            * head_dim
+            * self.config.dtype.itemsize
+        )
+        rows = min(self.config.max_num_seqs, (budget_mb * 2**20) // (stride * per_token))
+        if rows < 2:
+            # A one-row mirror only serves batch 1, which already reads the paged
+            # cache zero-copy through ``_cache_view``.
+            return
+        self.mirror_stride, self.mirror_seqs = stride, rows
+        self.kv_mirror = torch.empty(
+            2,
+            self.hf_config.num_hidden_layers,
+            rows,
+            stride,
+            num_kv_heads,
+            head_dim,
+            dtype=self.config.dtype,
+            device=self.device,
+        )
+        layer_id = 0
+        for module in self.model.modules():
+            if hasattr(module, "k_mirror") and hasattr(module, "v_mirror"):
+                module.k_mirror = self.kv_mirror[0, layer_id]
+                module.v_mirror = self.kv_mirror[1, layer_id]
+                layer_id += 1
+        self._mirror_row_seq = [None] * rows
+        self._mirror_filled = [0] * rows
+        self._mirror_last_use = [0] * rows
+
+    def _take_mirror_row(self, current: dict[int, Sequence]) -> int | None:
+        """Return a free row, else evict the least recently used absent row.
+
+        A sequence can leave the scheduler without ever being marked finished
+        (abort, or a client that disconnects), so completion alone cannot be
+        trusted to recycle rows.  Evicting a row whose sequence is not in this
+        step's batch keeps the mirror from degrading to a permanent gather after
+        a few aborts; the evicted row is rebuilt from the paged cache before it
+        is read again.
+        """
+        for row, seq in enumerate(self._mirror_row_seq):
+            if seq is None:
+                return row
+        candidates = [
+            row for row, seq in enumerate(self._mirror_row_seq) if seq.seq_id not in current
+        ]
+        if not candidates:
+            return None
+        row = min(candidates, key=lambda r: self._mirror_last_use[r])
+        evicted = self._mirror_row_seq[row]
+        if evicted is not None:
+            self._mirror_row_of.pop(evicted.seq_id, None)
+        self._mirror_row_seq[row] = None
+        self._mirror_filled[row] = 0
+        return row
+
+    def _release_finished_mirror_rows(self) -> None:
+        """Give a finished sequence's row back, so the next admission reuses it."""
+        for seq_id, row in list(self._mirror_row_of.items()):
+            seq = self._mirror_row_seq[row]
+            if seq is not None and seq.is_finished:
+                del self._mirror_row_of[seq_id]
+                self._mirror_row_seq[row] = None
+                self._mirror_filled[row] = 0
+
+    def _rebuild_mirror_row(self, seq: Sequence, row: int, start: int) -> bool:
+        """Copy ``[0, start)`` of ``seq`` out of the paged cache into ``row``.
+
+        Needed only when a row is (re)assigned to a sequence that already has
+        cached tokens: prefix-cache hits, chunked prefill resumed in a new row,
+        or a preempted sequence that is recomputed partially.  It is a plain
+        copy of the same slots the gather would read, so it cannot change values.
+        """
+        if start <= 0:
+            return True
+        if not seq.block_table:
+            return False
+        from mini_vllm.layers.attention import _gather_cached
+
+        for layer_id in range(self.kv_cache.size(1)):
+            k_i, v_i = _gather_cached(
+                self.kv_cache[0, layer_id], self.kv_cache[1, layer_id], seq.block_table, start
+            )
+            self.kv_mirror[0, layer_id, row, :start] = k_i
+            self.kv_mirror[1, layer_id, row, :start] = v_i
+        return True
+
+    def plan_kv_mirror(self, seqs: list[Sequence], is_prefill: bool) -> None:
+        """Decide which rows this step writes, or give up and use the gather.
+
+        Success leaves every planned row holding exactly the KV of positions
+        ``[0, end)`` of its sequence *after* ``store_kvcache`` runs, which is the
+        invariant that makes ``mirror_index is not None`` both "written this
+        step" and "safe to read this step".  Failure (a context longer than the
+        window, more sequences than rows, or a row that cannot be rebuilt) leaves
+        ``mirror_index`` unset: no mirror write, no mirror read, plain gather.
+        """
+        self._mirror_plan = None
+        if self.kv_mirror is None:
+            return
+        self._release_finished_mirror_rows()
+        if len(seqs) > self.mirror_seqs:
+            return
+        if not is_prefill and len(seqs) < 2:
+            # Batch-1 decode already reads the paged cache zero-copy through
+            # ``_cache_view``; a mirror row could not speed that up, so do not
+            # charge the step a write it can never repay.  The row is rebuilt
+            # from the paged cache if this sequence later joins a batch.
+            return
+        self._mirror_step += 1
+        stride = self.mirror_stride
+        plan: dict[int, tuple[int, int, int]] = {}
+        filled = list(self._mirror_filled)
+        current = {seq.seq_id: seq for seq in seqs}
+        for seq in seqs:
+            if is_prefill:
+                start = seq.num_cached_tokens
+                end = start + seq.num_scheduled_tokens
+            else:
+                start = len(seq) - 1
+                end = len(seq)
+            if end > stride:
+                return
+            row = self._mirror_row_of.get(seq.seq_id)
+            if row is None:
+                row = self._take_mirror_row(current)
+                if row is None:
+                    return
+                self._mirror_row_of[seq.seq_id] = row
+                self._mirror_row_seq[row] = seq
+                filled[row] = 0
+            if filled[row] != start and not self._rebuild_mirror_row(seq, row, start):
+                return
+            filled[row] = end
+            self._mirror_last_use[row] = self._mirror_step
+            plan[seq.seq_id] = (row, start, end)
+        self._mirror_filled = filled
+        self._mirror_plan = plan
 
     # ------------------------------------------------------------- input prep
     def _to_device(self, values, dtype):
@@ -244,6 +424,8 @@ class ModelRunner:
         cu_seqlens_q, cu_seqlens_k = [0], [0]
         max_seqlen_q = max_seqlen_k = 0
         slot_mapping = []
+        mirror_index = []
+        plan = self._mirror_plan
         for seq in seqs:
             start = seq.num_cached_tokens
             seqlen_q = seq.num_scheduled_tokens
@@ -257,6 +439,11 @@ class ModelRunner:
             max_seqlen_k = max(seqlen_k, max_seqlen_k)
             if not seq.block_table:  # warmup: no cache allocated yet
                 continue
+            if plan is not None:
+                row = plan[seq.seq_id][0]
+                mirror_index.extend(
+                    range(row * self.mirror_stride + start, row * self.mirror_stride + end)
+                )
             start_block = start // self.block_size
             end_block = (end + self.block_size - 1) // self.block_size
             for i in range(start_block, end_block):
@@ -277,6 +464,7 @@ class ModelRunner:
         cu_seqlens_q = self._to_device(cu_seqlens_q, torch.int32)
         cu_seqlens_k = self._to_device(cu_seqlens_k, torch.int32)
         slot_mapping = self._to_device(slot_mapping, torch.int32)
+        mirror_index = self._to_device(mirror_index, torch.int32) if plan is not None else None
         set_context(
             True,
             cu_seqlens_q,
@@ -286,26 +474,34 @@ class ModelRunner:
             slot_mapping,
             None,
             block_tables,
+            mirror_index=mirror_index,
         )
         return input_ids, positions
 
     def prepare_decode(self, seqs: list[Sequence]):
         input_ids, positions, slot_mapping, context_lens = [], [], [], []
+        mirror_index = []
+        plan = self._mirror_plan
         for seq in seqs:
             input_ids.append(seq.last_token)
             positions.append(len(seq) - 1)
             context_lens.append(len(seq))
             slot_mapping.append(seq.block_table[-1] * self.block_size + seq.last_block_num_tokens - 1)
+            if plan is not None:
+                row = plan[seq.seq_id][0]
+                mirror_index.append(row * self.mirror_stride + len(seq) - 1)
         input_ids = self._to_device(input_ids, torch.int64)
         positions = self._to_device(positions, torch.int64)
         slot_mapping = self._to_device(slot_mapping, torch.int32)
         context_lens = self._to_device(context_lens, torch.int32)
         block_tables = self.prepare_block_tables(seqs)
+        mirror_index = self._to_device(mirror_index, torch.int32) if plan is not None else None
         set_context(
             False,
             slot_mapping=slot_mapping,
             context_lens=context_lens,
             block_tables=block_tables,
+            mirror_index=mirror_index,
         )
         return input_ids, positions
 
@@ -406,6 +602,7 @@ class ModelRunner:
 
     def run(self, seqs: list[Sequence], is_prefill: bool) -> list[int]:
         self.check_block_size_agrees()
+        self.plan_kv_mirror(seqs, is_prefill)
         input_ids, positions = self.prepare_prefill(seqs) if is_prefill else self.prepare_decode(seqs)
         if self.rank == 0:
             temperatures, top_ks, top_ps, penalties, history, cu_seqlens = self.prepare_sample(seqs)
