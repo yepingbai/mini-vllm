@@ -340,6 +340,7 @@ class AsyncLLMEngine:
             self.engine.tokenizer,
             stop=state.params.stop,
             skip_special_tokens=state.params.skip_special_tokens,
+            min_tokens=state.params.min_tokens,
         )
         self._seq_to_request[seq.seq_id] = state.request_id
         self._totals["requests"] += 1

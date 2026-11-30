@@ -147,7 +147,10 @@ class LLMEngine:
             seq = self.add_request(prompt, params)
             order.append(seq.seq_id)
             detokenizers[seq.seq_id] = IncrementalDetokenizer(
-                self.tokenizer, stop=params.stop, skip_special_tokens=params.skip_special_tokens
+                self.tokenizer,
+                stop=params.stop,
+                skip_special_tokens=params.skip_special_tokens,
+                min_tokens=params.min_tokens,
             )
 
         results: dict[int, dict] = {}

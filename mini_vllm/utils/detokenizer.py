@@ -23,10 +23,25 @@ CONTEXT_TOKENS = 4
 
 
 class IncrementalDetokenizer:
-    def __init__(self, tokenizer, stop: list[str] | None = None, skip_special_tokens: bool = True):
+    def __init__(
+        self,
+        tokenizer,
+        stop: list[str] | None = None,
+        skip_special_tokens: bool = True,
+        min_tokens: int = 0,
+    ):
         self.tokenizer = tokenizer
         self.stop = list(stop or [])
         self.skip_special_tokens = skip_special_tokens
+        #: ``min_tokens`` completion tokens must be generated before a *string*
+        #: stop may cut the request short.  Token-id stops are gated in
+        #: ``Scheduler._finish_reason`` and ``ModelRunner.prepare_bans``; without
+        #: the same guard here a stop string in the model's first few tokens
+        #: ended a ``min_tokens=20`` request after two.
+        self.min_tokens = int(min_tokens or 0)
+        #: cached character offset of the ``min_tokens``-th token, computed once
+        #: per request (never on the ``min_tokens == 0`` path)
+        self._floor_cache: int | None = None
         self._holdback = max(max((len(s) for s in self.stop), default=0) - 1, 0)
         #: text already handed to the caller
         self.emitted = ""
@@ -42,8 +57,31 @@ class IncrementalDetokenizer:
         return self.tokenizer.decode(token_ids, skip_special_tokens=self.skip_special_tokens)
 
     # ------------------------------------------------------------------ internals
-    def _first_stop(self, text: str) -> int:
-        positions = [text.find(s) for s in self.stop if s and s in text]
+    def _floor(self, text: str, token_ids: list[int]) -> int:
+        """Character offset below which a stop string may not end the request.
+
+        The search starts *at* the floor rather than looking for the earliest
+        match anywhere and rejecting it: a match inside the protected window must
+        not shadow a later legal one, which is what a filter-the-minimum gate
+        does (the request then never stops at all).
+        """
+        if self.min_tokens <= 0:
+            return 0
+        if len(token_ids) < self.min_tokens:
+            # Nothing has been generated past the window yet, so the whole text
+            # is protected: ``text.find(s, len(text))`` can only match at the
+            # very end, which no non-empty stop string does.
+            return len(text)
+        if self._floor_cache is None:
+            prefix = self.decode(token_ids[: self.min_tokens])
+            self._floor_cache = len(prefix.rstrip(_REPLACEMENT_CHAR))
+        # ``_text`` can lag the isolated decode when a trailing U+FFFD is held
+        # back, so clamp: a short floor errs toward stopping one character early,
+        # a long one would suppress a legal stop entirely.
+        return min(self._floor_cache, len(text))
+
+    def _first_stop(self, text: str, floor: int = 0) -> int:
+        positions = [p for p in (text.find(s, floor) for s in self.stop if s) if p >= 0]
         return min(positions) if positions else -1
 
     def _safe_prefix(self, text: str) -> str:
@@ -113,7 +151,7 @@ class IncrementalDetokenizer:
             return ""
         self._commit(token_ids, final=False)
         if self.stop:
-            index = self._first_stop(self._text)
+            index = self._first_stop(self._text, self._floor(self._text, token_ids))
             if index >= 0:
                 self._frozen = True
                 self.finished_by_stop = True
@@ -127,7 +165,12 @@ class IncrementalDetokenizer:
         self._commit(token_ids, final=True)
         text = self._text
         if self.stop:
-            index = self._first_stop(text)
+            # A request that finished for another reason (length, max_model_len)
+            # before reaching ``min_tokens`` keeps the legacy truncation: the
+            # window can never be satisfied, and the client should still not see
+            # text past the stop string.
+            floor = self._floor(text, token_ids) if len(token_ids) >= self.min_tokens else 0
+            index = self._first_stop(text, floor)
             if index >= 0:
                 text = text[:index]
                 self.finished_by_stop = True
