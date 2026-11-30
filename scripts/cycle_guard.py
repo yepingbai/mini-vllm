@@ -193,7 +193,84 @@ def _release_failed_start() -> dict | None:
     return None if res.get("released") else res
 
 
+def _commit_sha(ref: str) -> str | None:
+    """Resolve a fully qualified ref to a commit sha, or ``None`` if absent."""
+    try:
+        return git("rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}")
+    except RuntimeError:
+        return None
+
+
+def _rev_list_count(rev_range: str) -> int | None:
+    """``git rev-list --count`` for the payload, or ``None`` if unanswerable."""
+    try:
+        return int(git("rev-list", "--count", rev_range))
+    except (RuntimeError, ValueError):
+        return None
+
+
+def base_ref_refusal() -> dict | None:
+    """Refuse to start unless local ``prerelease`` *equals* ``origin/prerelease``.
+
+    Equality, deliberately not ancestry.  A local ref that lags the published
+    tip is an *ancestor* of it, so ``git merge-base --is-ancestor`` answers
+    "fine" for exactly the failure this guards: cycle 073003 cut at ``c684538``
+    while ``origin/prerelease`` was ``b78bbc7`` (2 commits behind), and that
+    stale sha was published as ``baseline_sha`` in an immutable version bundle.
+    Ancestry cannot catch a behind ref; equality can.
+
+    No threshold, no tunable, no override, and no fetch: the tracking ref is
+    advanced by every push, so a stale tracking ref means the local clone has
+    not been updated, which is precisely what must be fixed by hand.
+
+    Returns ``None`` when the base is verifiable and current, otherwise the
+    refusal payload to emit.  This runs before ``acquire()``: a refused start
+    takes no lock and creates no branch, so it leaves nothing to clean up.
+    """
+    local = _commit_sha("refs/heads/prerelease")
+    if local is None:
+        return {
+            "acquired": False,
+            "reason": "missing_prerelease_branch",
+            "hint": "create/fetch the local prerelease branch before starting a cycle",
+        }
+
+    origin = _commit_sha("refs/remotes/origin/prerelease")
+    if origin is None:
+        # Fail closed.  Skipping the check when origin is unreadable would
+        # restore the silent-behind bug in its most likely form (a clone or
+        # worktree that never fetched), and the base sha is immutable once
+        # published.  The manual repair is one fetch, so refusing costs little.
+        return {
+            "acquired": False,
+            "reason": "missing_origin_prerelease",
+            "local_sha": local,
+            "hint": "base unverifiable without origin/prerelease; run "
+                    "git fetch origin prerelease:refs/remotes/origin/prerelease",
+        }
+
+    if local == origin:
+        return None
+
+    return {
+        "acquired": False,
+        "reason": "prerelease_stale",
+        "local_sha": local,
+        "origin_sha": origin,
+        "behind_by": _rev_list_count(f"{local}..{origin}"),
+        "ahead_by": _rev_list_count(f"{origin}..{local}"),
+        "hint": "git checkout prerelease && "
+                "git merge --ff-only refs/remotes/origin/prerelease",
+    }
+
+
 def cmd_start(args: argparse.Namespace) -> None:
+    refusal = base_ref_refusal()
+    if refusal is not None:
+        # Fail closed and loud: a shell that only checks $? must not see "0".
+        emit(refusal)
+        sys.exit(1)
+
     acquired, owner = acquire(args.ttl_min)
     if not acquired:
         emit({"acquired": False, "reason": "lock_busy", "holder": owner,
@@ -210,16 +287,6 @@ def cmd_start(args: argparse.Namespace) -> None:
                 "files": status.splitlines(),
                 "hint": "commit/stash manually; the cycle will not touch your changes",
             }
-            if warn:
-                payload["lock_warning"] = warn
-            emit(payload)
-            return
-
-        try:
-            git("rev-parse", "--verify", "prerelease")
-        except RuntimeError:
-            warn = _release_failed_start()
-            payload = {"acquired": False, "reason": "missing_prerelease_branch"}
             if warn:
                 payload["lock_warning"] = warn
             emit(payload)
