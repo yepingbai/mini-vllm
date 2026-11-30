@@ -79,10 +79,31 @@ class Sampler(nn.Module):
         repetition_penalties: torch.Tensor | None = None,
         token_ids: torch.Tensor | None = None,
         cu_seqlens: torch.Tensor | None = None,
+        *,
+        ban_ids: torch.Tensor | None = None,
+        ban_rows: torch.Tensor | None = None,
     ) -> torch.Tensor:
         logits = logits.float()
         if repetition_penalties is not None:
             logits = _apply_repetition_penalty(logits, repetition_penalties, token_ids, cu_seqlens)
+        # min_tokens: banned ids (eos / stop) are removed BEFORE the greedy
+        # short-circuit so they cannot be drawn at all, instead of being drawn and
+        # then rejected by Scheduler._finish_reason while still being appended.
+        # The guard must be the static ``ban_ids is None`` test: torch.compile is on
+        # by default on CUDA, and a data-dependent check here would sync and graph
+        # break on every decode step.  Out-of-place because ``logits`` may be a view
+        # of the persistent CUDA-graph output buffer (``.float()`` is an identity for
+        # float32), the same reason ``_apply_repetition_penalty`` copies.
+        if ban_ids is not None:
+            logits = logits.index_put(
+                (ban_rows, ban_ids),
+                torch.full(
+                    (ban_ids.numel(),),
+                    float("-inf"),
+                    dtype=logits.dtype,
+                    device=logits.device,
+                ),
+            )
         greedy = temperatures <= 1e-5
         if bool(greedy.all()):
             return logits.argmax(dim=-1)

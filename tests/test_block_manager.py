@@ -154,3 +154,37 @@ def test_compute_hash_is_stable_and_prefix_sensitive():
     assert a == b
     assert BlockManager.compute_hash([1, 2, 3, 5]) != a
     assert BlockManager.compute_hash([1, 2, 3, 4], prefix=a) != a
+
+
+def test_deallocate_shared_block_decrements_without_freeing():
+    """A block shared via prefix caching must survive one deallocate.
+
+    ``deallocate`` walks the whole table on every finish, so a shared block whose
+    ref_count is still positive must be dropped from the table but kept off the
+    free list; otherwise the other request keeps reading recycled memory.
+    """
+    manager = BlockManager(num_blocks=8, block_size=4, enable_prefix_caching=True)
+    first = make_seq([1, 2, 3, 4, 5, 6, 7, 8])
+    manager.allocate(first, 0)
+    first.num_scheduled_tokens = 8
+    manager.hash_blocks(first)
+
+    second = make_seq([1, 2, 3, 4, 5, 6, 7, 9])
+    assert manager.can_allocate(second) == 1
+    manager.allocate(second, 1)
+
+    shared = first.block_table[0]
+    assert second.block_table[0] == shared
+    assert manager.blocks[shared].ref_count == 2
+    assert manager.num_free_blocks == 5
+
+    manager.deallocate(first)
+    assert manager.num_free_blocks == 6
+    assert manager.blocks[shared].ref_count == 1
+    assert shared not in manager.free_block_ids
+    assert first.block_table == []
+
+    manager.deallocate(second)
+    assert manager.num_free_blocks == 8
+    assert manager.blocks[shared].ref_count == 0
+    assert shared in manager.free_block_ids
