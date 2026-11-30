@@ -150,15 +150,27 @@ python benchmarks/check_accuracy.py \
    造成 ~6% 的假回归）；B8 先测后 A/A 均值回到 1.000；
 6. 两个 pass 以相反的进程启动顺序各跑一半，抵消“后启动引擎略快”的顺序偏差。
 
-A/A 校准（2026-11-30）：已归档的 4 次真·同 sha 对照给出
-`0.9695 / 1.0074 / 1.0189 / 1.0290`（`benchmarks/results/gates/aa_calibration/`），
-120804 又补两次同代码对照：**1.0076**（提交后、干净树，candidate `a4b89dd` ≠ baseline
-`07ce192`）与 **1.0146**（提交前、同 sha、脏树）；123839 再补 **1.0037**（测试-only，
-`gates/123839/comparison.json`）。8 次均值 **1.0080**、样本 sd **1.75pp**（总体 1.63pp），
-0/8 达到 1.03；
-即空分布带 **0.97–1.03**，中心 **≈1.008**，1.03 在样本 sd 的 **≈1.26 倍**之外；`--rounds 4` 下单 case 误差
-±4–6%（B8 单样本 CV≈9%）。因此 B8 的单点差异 <5% 不足以判定回归，**1.02 量级的
-`perf_index` 属于噪声**；只有代码路径确实被改动时才把 B8 的 CV 作为硬失败条件。
+A/A 校准（2026-11-30）：8 次对照如下，每次都是同一 model sha `f47f71177f32`，每行给出唯一
+路径以便复核（`gates/` 指 `benchmarks/results/gates/`）：
+
+| perf_index | 路径 | 性质 |
+| --- | --- | --- |
+| 0.9695 | `gates/aa_calibration/gate_aa/comparison.json` | 同 sha，rounds=3 |
+| 1.0037 | `gates/123839/comparison.json` | 测试-only |
+| 1.0074 | `gates/aa_calibration/gate_aa4/comparison.json` | 同 sha |
+| 1.0076 | `gates/120804/comparison.json` | candidate `a4b89dd` ≠ baseline `07ce192`，干净树 |
+| 1.0129 | `gates/122800/comparison.json` | 同 sha |
+| 1.0146 | `gates/120804/comparison_precommit_dirty.json` | 提交前、同 sha、脏树（**不在** `gates/120804/comparison.json` 里） |
+| 1.0189 | `gates/aa_calibration/gate_aa3/comparison.json` | 同 sha，rounds=2 |
+| 1.0290 | `gates/105009/comparison.json`（`aa_calibration/gate_aa105009/comparison.json` 是逐字节副本，md5 `c07b9a8…`，`run_id=aa-105009`，不是第 9 次） | 同 sha |
+
+8 次均值 **1.00795**、样本 sd **1.75pp**（`0.017459`；总体 sd `0.016332` = 1.63pp），0/8 达到
+1.03；即空分布带 **0.97–1.03**，中心 **≈1.008**，1.03 在样本 sd 的 **≈1.26 倍**之外
+（`(1.03-1.00795)/0.017459 = 1.263`）。注意这 8 次并不全是 `--rounds 4`：`gate_aa` 是 rounds=3、
+`gate_aa3` 是 rounds=2，其余 6 次才是 rounds=4，所以下面的 ±4–6% 只在 rounds=4 子集（n=6）上
+成立，不得从全池（n=8，混协议）外推（B8 单样本 CV≈9%）。因此 B8 的单点差异 <5% 不足以判定
+回归，**1.02 量级的 `perf_index` 属于噪声**；只有代码路径确实被改动时才把 B8 的 CV 作为硬失败
+条件。
 旧的单值 `1.007` 不可当作常量引用：它不是最低的一次（最低是 `0.9695`，commit `b2533b00`），
 只是这 8 次里排第 3 的一根中位数。
 

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T12:59:42+0800",
+ "generated_at": "2026-11-30T13:17:08+0800",
  "git": {
-  "branch": "bench-dev-improved-125347-agent1",
-  "head_sha": "f4d0f81d",
-  "head_subject": "chore(125347): no-gate evidence + ledger (rejected, test-only round)"
+  "branch": "bench-dev-improved-130009-agent1",
+  "head_sha": "08d7e285",
+  "head_subject": "test(sampler): pin top-p token-index restore; docs: reproducible A/A pool (130009)"
  },
  "summary": {
-  "cycles": 51,
+  "cycles": 52,
   "accepted": 7,
   "cumulative": 2.023665945823393,
   "latest_perf_index": 1.0036807340155929,
@@ -623,6 +623,18 @@
    "n": 51,
    "run_id": "125347",
    "created_at": "2026-11-30T12:59:38+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 52,
+   "run_id": "130009",
+   "created_at": "2026-11-30T13:17:01+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.023665945823393,
