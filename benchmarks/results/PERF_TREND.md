@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 123**
+- accepted / 总轮次：**8 / 124**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -145,6 +145,7 @@
 | 121 | `034350` | 2026-12-01T03:57:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | No timing gate was run: the approved variable is a read-only evidence-validator predicate with no runtime path. Suite 694 -> 701 (+7), six silent pass->fail evidence holes now refused, real-tree checker output byte-identical (md5 6a991aab...), negative control 6 failed / 37 passed. |
 | 122 | `035759` | 2026-12-01T04:11:42 | rejected | 1.000 | — → — | — → — | — → — | None/None | No timing gate was run: the approved variable is a read-only evidence-validator predicate with no runtime path. Suite 701 -> 705 (+4), the decision=null+passed=true pass->fail hole is now refused, real-tree checker output byte-identical (md5 3d72cc63...), negative control 2 failed / 45 passed. |
 | 123 | `041205` | 2026-12-01T05:02:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | E4 fail-open closed in the evidence validator: a record that claims a pass while pytest.json / test_suite reports failed>0 is now refused (0 errors/PASS exit 0 before, 2 errors/FAIL exit 1 after), with no false refusal for a rejected record or a clean green one, and byte-identical real-tree output (md5 c7b53d93...) proving zero retro-fail. no_gate cycle: no timing was burned, so perf_index is 1.0 by construction and B8 is carried at the accepted v008 level. |
+| 124 | `050312` | 2026-12-01T05:21:56 | rejected | 1.000 | — → — | — → — | — → — | None/None | make_trend.py read the absolute-trend figure's baseline from out_tok_s (TTFT-inclusive) and its candidate from decode_tok_s (TTFT-excluded): all 58 ledger pairs were drawn with two definitions on one axis (120804: 27.751 -> 70.729 apparent 2.55x vs honest 0.994; 010008: 21.629 -> 37.465 apparent +73% vs recorded 0.968). Both sides now use one helper preferring decode_tok_s; the figure agrees with the table underneath it and with run_gate.decide. Scope correction: make_dashboard overwrites the same paths, so the mixed chart was never committed -- it is what make_trend alone leaves on disk, and order-independence is now restored. no_gate cycle: no timing burned, perf_index 1.0 by construction, B8 carried at v008. |
 
 ## 读图规则
 

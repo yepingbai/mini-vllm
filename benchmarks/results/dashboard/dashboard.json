@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T05:02:25+0800",
+ "generated_at": "2026-12-01T05:21:58+0800",
  "git": {
-  "branch": "bench-dev-improved-041205-agent1",
-  "head_sha": "4ee0ff33",
-  "head_subject": "fix(evidence): E4 refuses a green claim that carries failing pytest counts"
+  "branch": "bench-dev-improved-050312-agent1",
+  "head_sha": "24f0b13a",
+  "head_subject": "fix(bench): make_trend plots one throughput definition on both sides"
  },
  "summary": {
-  "cycles": 123,
+  "cycles": 124,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1487,6 +1487,18 @@
    "n": 123,
    "run_id": "041205",
    "created_at": "2026-12-01T05:02:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 124,
+   "run_id": "050312",
+   "created_at": "2026-12-01T05:21:56+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
