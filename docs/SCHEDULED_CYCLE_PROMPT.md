@@ -73,7 +73,7 @@ candidate `a4b89dd` ≠ baseline `07ce192`）与 **1.0146**（提交前、同 sh
 
 ### 验收线的可达性算术（11 轮实测后补，阈值未改）
 
-`perf_index` 是三个 case 比值的**立方根**（`run_gate.py:205`；逐轮同式在 `:406`），所以 1.03 不是
+`perf_index` 是三个 case 比值的**立方根**（`scripts/run_gate.py:235`；逐轮同式在 `:454`），所以 1.03 不是
 "整体快 3%"，而是：
 
 | 只动一个 case | 需要的单 case 比值 | 等价节省 |
@@ -111,7 +111,7 @@ prefill TTFT 涨 0.4–0.7%，3 case 立方根**只有 1.0278**。门由**测量
 前两条讲噪声与算术，第三条是**资格**：门禁不让这些杠杆进场。
 `RELEASE_STANDARD.md:108` 要求默认 fp32 greedy 路径**逐 token 相同**；§3.3（110–117 行）规定
 量化/低精度这类近似方案必须"默认路径不变，通过显式开关启用"，并另走单独提案与更高门槛。
-而本文件第 19 行的门禁命令是固定的、不带任何开关；`run_gate.py:378-390` 调
+而本文件第 19 行的门禁命令是固定的、不带任何开关；`scripts/run_gate.py:501-511` 调
 `benchmarks/check_accuracy.py` 时也不传 `--allow-approx`，该脚本默认精确模式要求
 `exact == total and agreement == 1.0`，比较对象是冻结在 `882232a` 的 12 条 prompt × 16 token
 （`check_accuracy.py:156-161`）。夹逼成立：开关关着，默认路径逐 token 不变，门禁测到的还是旧

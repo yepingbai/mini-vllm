@@ -22,7 +22,7 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
 | 13 | 删 key_mask / 死分支清理 | 门禁 8 条 prompt 全 128 token，mask 恒真；删 0.0 ms | 0.0 ms（只算正确性清理） | 115006 attention_kv.key_mask |
 
 不占行但同样关闭：低精度/量化（bf16 权重、低精度 KV）不是被实测否决，而是被
-`docs/RELEASE_STANDARD.md` §3.3 与门禁资格挡在门外（`docs/SCHEDULED_CYCLE_PROMPT.md` 99–107 行）；
+`docs/RELEASE_STANDARD.md` §3.3 与门禁资格挡在门外（`docs/SCHEDULED_CYCLE_PROMPT.md` 109–119 行）；
 它的入口是单独改门槛的提案，不是重测。
 
 ## 作废登记（ledger 与 no_gate 原样保留；冲突以本表为准）
@@ -77,11 +77,11 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
   正确诊断不是 500 —— `api_server.py` 注册了 `@app.exception_handler(ValueError)` → 400，四条路由
   实测都是 shaped 400。真正的洞有两个：(a) vLLM 首选的"关闭"写法 `top_k=0` 被
   `SamplingParams.__post_init__` 拒绝，而 schema 与 sampler kernel（`_apply_top_k` 的 `top_k <= 0`）
-  都当它是"关闭"，全栈只在 0 这一个值上互相矛盾；(b) README:24/193/241 宣传的 `min_tokens`
+  都当它是"关闭"，全栈只在 0 这一个值上互相矛盾；(b) README:26/195/246 宣传的 `min_tokens`
   在两个请求模型里都没声明，pydantic `extra=allow` 把它收进 `model_extra` 后丢弃，
-  HTTP 传 `min_tokens=8` 静默 no-op（`scheduler.py:144` 其实早就实现了它）。
+  HTTP 传 `min_tokens=8` 静默 no-op（`scheduler.py:152` 其实早就实现了它）。
   143001 修：`top_k==0 → -1` 归一化（`< -1` 仍拒）、两个模型加 `min_tokens: int = Field(default=0, ge=0)`
-  并在 `_build_sampling_params` 透传。门禁惰性（采样参数不进门禁路径；gate 是 greedy，`model_runner.py:297`
+  并在 `_build_sampling_params` 透传。门禁惰性（采样参数不进门禁路径；gate 是 greedy，`model_runner.py:527`
   已强制 -1）。
 - **流式 `include_usage` 记账错误（141216 corr-141 登记 / 142146 corr-142；142146 已修，两条都落地）**：
   `/v1/completions` 每个 choice 各发一个 usage chunk，`/v1/chat/completions` 把 usage 挂在带 choice 的
@@ -113,7 +113,7 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
 
 ## 已登记但**不**在本轮修的测量口径问题（各自需要单独提案）
 
-- `docs/RELEASE_STANDARD.md:217`（阈值表行；`:201` 是估计量定义，不是这条规则）要求"每一轮 geomean > 1.0"，而 `scripts/run_gate.py:213-218`
+- `docs/RELEASE_STANDARD.md:217`（阈值表行；`:201` 是估计量定义，不是这条规则）要求"每一轮 geomean > 1.0"，而 `scripts/run_gate.py:243-248`
   实际只要求 `median(round perf_index) > 1.0`；代码是更弱的规则。任何 P(pass|no change) 都必须
   说明按哪条算。修它要改门禁语义，属于单独提案，本轮不动。
 - 估计量：pooled-median 的空分布 sd 2.6pp vs per-round 配对 geomean 1.9pp（115006

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘）：**2.112×**
-- accepted / 总轮次：**8 / 85**
+- accepted / 总轮次：**8 / 86**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -107,6 +107,7 @@
 | 83 | `183001` | 2026-11-30T18:48:51 | rejected | 1.000 | — → — | — → — | — → — | None/None | gate-inert request-lifecycle fix: a duplicate live request_id no longer orphans the incumbent (worker-thread assert death, hung stream, leaked KV block, cross-request text); no timed path touched |
 | 84 | `184940` | 2026-11-30T19:02:19 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | gate-inert sampling contract fix: min_tokens now also gates string stops, which previously aborted a request inside its min_tokens window (min_tokens=6 + stop=['w64 '] ended after 2 tokens) |
 | 85 | `190244` | 2026-11-30T19:08:50 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | regression repair: the min_tokens floor is now the common prefix of the isolated prefix decode and _text, recomputed per step; gate-inert, perf_index 1.0000 by construction |
+| 86 | `191001` | 2026-11-30T19:14:59 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | docs-only: 12 stale governance citations repointed at the lines they describe; perf_index 1.0000 by construction |
 
 ## 读图规则
 
