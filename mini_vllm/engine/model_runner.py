@@ -481,6 +481,7 @@ class ModelRunner:
     def prepare_decode(self, seqs: list[Sequence]):
         input_ids, positions, slot_mapping, context_lens = [], [], [], []
         mirror_index = []
+        mirror_rows = []
         plan = self._mirror_plan
         for seq in seqs:
             input_ids.append(seq.last_token)
@@ -490,20 +491,35 @@ class ModelRunner:
             if plan is not None:
                 row = plan[seq.seq_id][0]
                 mirror_index.append(row * self.mirror_stride + len(seq) - 1)
+                mirror_rows.append(row)
         input_ids = self._to_device(input_ids, torch.int64)
         positions = self._to_device(positions, torch.int64)
         slot_mapping = self._to_device(slot_mapping, torch.int32)
         context_lens = self._to_device(context_lens, torch.int32)
         block_tables = self.prepare_block_tables(seqs)
         mirror_index = self._to_device(mirror_index, torch.int32) if plan is not None else None
+        mirror_rows = self._mirror_rows_arg(mirror_rows) if plan is not None else None
         set_context(
             False,
             slot_mapping=slot_mapping,
             context_lens=context_lens,
             block_tables=block_tables,
             mirror_index=mirror_index,
+            mirror_rows=mirror_rows,
         )
         return input_ids, positions
+
+    def _mirror_rows_arg(self, rows: list[int]) -> torch.Tensor | None:
+        """Return the batch-order row list, or ``None`` when it is the identity.
+
+        Rows are owned per sequence, so a row released mid-batch leaves a hole
+        and ``rows != 0..batch-1``.  Decoding then has to gather those rows
+        instead of slicing the first ``batch`` of them, which would read another
+        sequence's K/V (or a released row) for every entry after the hole.
+        """
+        if rows == list(range(len(rows))):
+            return None
+        return self._to_device(rows, torch.long)
 
     def prepare_sample(self, seqs: list[Sequence]):
         params = [seq.sampling_params for seq in seqs]
