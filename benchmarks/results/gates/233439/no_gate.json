@@ -1,0 +1,116 @@
+{
+ "cycle": "233439",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-233439-agent1",
+ "base_sha": "2736790",
+ "approved_proposal": "c3",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle: the change is three assertions in a test file.",
+ "one_variable": "whether the B4 1.03-bar guard in scripts/check_evidence.py:91-94 actually rejects the three inputs it names. The guard is `if verdict == \"passed\" and num(d.get(\"perf_index\")) and d[\"perf_index\"] < BAR and d.get(\"gate_invoked\") is not False` -- four clauses, of which the repo tested none. The cycle pins the three unpinned ones: (a) perf_index strictly below the bar must be an ERROR, (b) perf_index exactly AT the bar must NOT be (the `<` must not become `<=`, otherwise every honest gate sitting on the bar is rejected), (c) gate_invoked is False must be an escape, so a row that explicitly says the gate never ran is not failed for lacking a gate performance number. One variable, one file: three tests, no assertion changed, nothing under mini_vllm/.",
+ "changed_files": [
+  "tests/test_check_evidence.py",
+  "benchmarks/results/gates/233439/no_gate.json",
+  "benchmarks/results/gates/233439/pytest.json",
+  "benchmarks/ledger/233439.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 2736790 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py is empty: the change is 3 tests in tests/test_check_evidence.py",
+  "the tests construct their own JSON gate dirs under tmp_path and call scripts.check_evidence.main() on them; they write nothing into benchmarks/results/ and import nothing the gate runs"
+ ],
+ "reason": "B4 is the guard that stops a gate from being recorded as passed while its own perf_index is below 1.03 -- i.e. it is the clause that keeps docs/RELEASE_STANDARD.md:50 enforceable against a hand-edited artifact. It had zero test coverage: the file had 13 tests after 232819, all of them about A0/C/D/E evidence presence, and none of them ever constructs a row with a numeric perf_index. A four-clause fail-closed guard that no test has ever driven is one refactor away from being a comment. The three clauses pinned here are exactly the three a careless edit destroys: dropping the bar comparison, flipping < to <=, and dropping the gate_invoked escape.",
+ "defect_provenance": [
+  "scripts/check_evidence.py:91-94 -- `perf_index < BAR` (line 16 BAR = 1.03) was never exercised: no test in the file produced a numeric perf_index at all",
+  "scripts/check_evidence.py:91-94 -- `d.get(\"gate_invoked\") is not False` was never exercised in either direction: no fixture set gate_invoked at all, so both the escape and its absence were untested",
+  "tests/test_check_evidence.py -- after 232819 the file's 13 tests covered A0-no-evidence and the C/D/E key checks only; B4 appeared in no assertion"
+ ],
+ "correctness_evidence": {
+  "bite": "Proven by mutation in a detached worktree at /tmp/bite233439 (created from 2736790, removed after): unmutated tree = 16 passed in tests/test_check_evidence.py; drop the whole B4 block = 1 failed (test_passed_below_the_bar_is_an_error); change `<` to `<=` = 1 failed (test_exactly_at_the_bar_is_not_below_it); drop `and d.get(\"gate_invoked\") is not False` = 1 failed (test_the_gate_invoked_escape_clause_is_honoured). Each of the three mutations is caught by exactly the one new test that names it, and only by that one.",
+  "before_after": "before: tests/test_check_evidence.py had 13 tests, none of which could fail if B4 were deleted. after: 16 tests, and deleting any of the three clauses turns exactly one of them red.",
+  "positive_control": "the real tree's validator verdict is unchanged: `python3 scripts/check_evidence.py` scans the same 63 dirs, reports 0 errors, 4 pre-existing E1-pytest-int warnings, RESULT: PASS, exit 0. The new tests use tmp_path fixtures only and cannot affect it.",
+  "regression_matrix": [
+   "decision 'passed' + perf_index 0.98 (no gate_invoked) -> B4-passed-below-bar ERROR",
+   "decision 'passed' + perf_index 1.03 exactly -> no B4 error (boundary is strict)",
+   "decision 'passed' + perf_index 0.98 + gate_invoked false -> no B4 error (the escape is honoured)",
+   "decision 'passed' + perf_index 1.10 -> no B4 error (unchanged)",
+   "decision other than 'passed' -> B4 not entered (unchanged; note verdict is a prefix match on the decision prose, so the fixtures spell it exactly 'passed')"
+  ]
+ },
+ "test_suite": {
+  "passed": 648,
+  "failed": 0,
+  "baseline": 645,
+  "raw": "648 passed, 1 warning in 18.50s",
+  "artifact": "benchmarks/results/gates/233439/pytest.json",
+  "note": "3 new tests in tests/test_check_evidence.py (16 in file, up from 13); no existing assertion changed. The same 648 pass in a pristine detached worktree at 2736790 carrying only this test file, so the number is a property of the commit, not of the working tree."
+ },
+ "worktree_note": "The worktree went dirty MID-CYCLE, after the lock was taken at 23:34 and after this cycle's test file was already written: benchmarks/make_live_cycles.py was rewritten on disk at 23:38:30 with an in-progress CSS/hero redesign that is not in commit 2736790, which turned 8 tests in tests/test_prelease_check.py red (pp.main() != 0 and stale_live_paths() returning the WIP file) and made prelease_publish.py --check report 1 stale derived artifact. Attribution was established in an isolated detached worktree at 2736790 with only this cycle's test file copied in: 648 passed, 0 failed, i.e. the reds were entirely the uncommitted WIP and not this change. Rather than stash, commit or revert another author's unfinished work, the cycle paused; the WIP was then restored to its committed content at 23:39:59 by its author, the tree came clean on its own, tests/test_prelease_check.py returned 30 passed, and the landing was completed against the restored clean tree. Nothing in this cycle touched that file or its generator.",
+ "proposals": [
+  {
+   "id": "correctness-233439",
+   "lane": "correctness",
+   "verdict": "approved",
+   "gist": "B4 is the only guard that keeps a passed gate honest against docs/RELEASE_STANDARD.md:50, and 3 of its 4 clauses had never been executed by any test. Landed as 3 tests, mutation-proven."
+  },
+  {
+   "id": "verification-233439",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "check_release_state.py:41-42 still counts accepted rows with a weaker predicate than accepted_cycle() and never re-derives the cumulative chain, so it agrees with the dashboard only while the dashboard is fresh. Top of the queue: canonical predicate via load_cycles() + chain re-derivation, ~25 min."
+  },
+  {
+   "id": "decode-sampling-233439",
+   "lane": "decode-sampling",
+   "verdict": "deferred",
+   "gist": "S9 HTTP arm swallows 400/500 and still writes status=ok (benchmarks/bench_cpu.py:1081-1088, :1098), so a broken server scores as a fast one. bench_cpu.py is a timed path -- needs a ruling, not a silent edit."
+  },
+  {
+   "id": "memory-capacity-233439",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": "LLMEngine.__init__ filters unknown kwargs (llm_engine.py:37), so a misspelled KV-capacity kwarg silently auto-sizes 1024 blocks instead of the requested 256, and bench_gate.py:356 records 256 as a literal it never read. mini_vllm/ wall."
+  },
+  {
+   "id": "gemm-linear-233439",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "loader.py:143-149 warns instead of raising for 171 non-fused params; probe shows the load returns with norm finite=False, i.e. a numerically dead model loads without an exception. mini_vllm/ wall."
+  },
+  {
+   "id": "release-233439",
+   "lane": "release",
+   "verdict": "deferred",
+   "gist": "deleting an entire modern gate dir still exits 0: the scan set is derived from the dir listing, so removing the evidence removes the thing to complain about. Needs a ledger-bound scan set (A0-path-missing) rather than presence-driven enumeration."
+  },
+  {
+   "id": "attn-kv-233439",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "tests/test_attention_kv.py:23-30 builds its 'reference' from the same _gather_cached/_sdpa calls the code under test makes, so it is f(x)==f(x); a probe shows _gather_cached truncating 128 rows to 96 returns a finite tensor 0.344 off an independent float64 oracle while that test stays green. Also checks _naive_prefill's cached-prefix branch, which the gate never reaches. Tests-only pin, ~12 min."
+  },
+  {
+   "id": "prefill-sched-233439",
+   "lane": "prefill-sched",
+   "verdict": "rejected",
+   "gist": "empty: the prefix lane's stated premise is false here -- tests/test_engine_e2e.py:77-89 runs prefix caching ON against a real transformers oracle, and the shared-block/concurrent/preempting probes are green. change_scope empty."
+  }
+ ],
+ "deferred_findings": [
+  "verification-233439: check_release_state.py:41-42 canonical predicate + cumulative chain re-derivation (top item, ~25 min)",
+  "decode-sampling-233439: bench_cpu.py:1081-1098 S9 accepts HTTP 400/500 as status=ok -- timed-path file, needs a ruling",
+  "memory-capacity-233439: llm_engine.py:37 kwargs filter silently auto-sizes KV blocks; bench_gate.py:356 hardcodes 256",
+  "gemm-linear-233439: loader.py:143-149 must raise, not warn, for unfused params (probe: norm non-finite after load)",
+  "release-233439: whole modern gate dir deletion exits 0 -- ledger-bound scan set + A0-path-missing",
+  "attn-kv-233439: tests/test_attention_kv.py self-referential oracle (measured 96/128 rows, 0.344 error, green); plus _naive_prefill cached-prefix pin (~12 min combined)",
+  "attn-kv-233439 secondary: attention.py:188 `scale` is dead, benign only because qwen3.py:41 fixes scaling=head_dim**-0.5; qwen3.py:53-57 drops rope_scaling 'type'/'factor'",
+  "verification-232819: check_release_state.py:41-42 two-line count fix",
+  "attn-kv-232819: block-table invariant pin",
+  "gemm-linear-231811: tied embed/lm_head pair pin",
+  "figs/perf_trend.svg two-writer collision (make_trend 5420 B vs make_dashboard ~37.6 KB, dashboard wins; both fed by the ledger so not dishonest)",
+  "k225 correctness backlog: 11 queued fixes behind the RELEASE_STANDARD.md:224 mini_vllm/ wall"
+ ],
+ "main_touched": false
+}

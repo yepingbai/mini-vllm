@@ -166,3 +166,32 @@ def test_calibration_scaffold_is_not_a_gate_dir(tmp_path):
     report, scanned, bad = scan(tmp_path / "aa_calibration")
     assert scanned == 0
     assert bad == []
+
+
+# --- B4: the 1.03 bar is the contract's last fail-closed check, and it had no
+# --- coverage at all. Deleting it, flipping '<' to '<=', or dropping the
+# --- gate_invoked escape all left the suite green (measured on 2736790).
+
+def test_passed_below_the_bar_is_an_error(tmp_path):
+    make_gate(tmp_path, "990020", "merged it.",
+              perf_index=1.01, decision="passed", passed=True)
+    _, _, bad = scan(tmp_path)
+    assert [f["check"] for f in bad] == ["B4-passed-below-bar"]
+
+
+def test_exactly_at_the_bar_is_not_below_it(tmp_path):
+    make_gate(tmp_path, "990022", "merged it.",
+              perf_index=ce.BAR, decision="passed", passed=True)
+    _, _, bad = scan(tmp_path)
+    assert bad == []
+
+
+def test_the_gate_invoked_escape_clause_is_honoured(tmp_path):
+    gate = make_gate(tmp_path, "990021", "no_gate cycle, nothing was timed.",
+                     perf_index=1.004, decision="passed", passed=True)
+    payload = json.loads((gate / "no_gate.json").read_text())
+    payload["gate_invoked"] = False
+    (gate / "no_gate.json").write_text(json.dumps(payload), encoding="utf-8")
+    _, _, bad = scan(gate.parent)
+    assert bad == []
+    assert ce.main([str(gate.parent), "--baseline", str(BASELINE)]) == 0
