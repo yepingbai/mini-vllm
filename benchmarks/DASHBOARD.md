@@ -26,8 +26,9 @@ python benchmarks/make_dashboard.py --out-dir /tmp/x --no-figs   # 预览到别�
 benchmarks/results/dashboard/index.html        # 看板（单文件）
 benchmarks/results/dashboard/dashboard.json    # 同一份数据的机器可读版
 benchmarks/results/dashboard/live.html         # 动态页：运行时读 versions/
-benchmarks/results/dashboard/live-cycles.html  # 动态页：运行时读 ledger/
-benchmarks/results/dashboard/ledger-index.json # 上面那页的轻量索引
+benchmarks/results/dashboard/live-cycles.html  # 静态外壳（不含数据）
+benchmarks/results/dashboard/live-cycles-data.js # 上面那页刷新时读的数据
+benchmarks/results/dashboard/ledger-index.json # http 模式的轻量索引
 benchmarks/results/figs/perf_trend.svg         # 给 RESULTS.md 内嵌
 benchmarks/results/figs/perf_abs.svg
 ```
@@ -106,35 +107,49 @@ python -m http.server -d benchmarks/results 8787
 `live.html` 仍然由 `prelease_publish.py` 每轮重新生成一次——因为内嵌 seed 要跟着
 新版本走，否则 `file://` 下看到的还是旧快照。`--check` 会把它一起比对，旧了会报 stale。
 
-## 动态页 `live-cycles.html`（运行时读 ledger）
+## 轮次页 `live-cycles.html`（静态页 + 刷新读本地产物）
 
 `live.html` 画的是**已合入的版本**（快照式，一条轮次只看得到结局）。`live-cycles.html`
 换一个视角：它读整个 append-only ledger，把**每一轮**都摆上曲线——包括被否决的、
 以及因为没测出三条 case 而没进 perf_index 的轮次。想看"为什么这轮挂了"、"中间缺了
 哪几轮"，看这页；想看"当前版本有多快"，看 `live.html`。
 
-四个数据源，从快到慢依次尝试：
+这页拆成两个文件，因为两者的更新频率不一样：
+
+| 文件 | 是什么 | 什么时候变 |
+| --- | --- | --- |
+| `live-cycles.html` | **静态外壳**：CSS/JS/图表代码，不含任何数字 | 改代码时才变（同一个 ledger 渲染两次字节相同） |
+| `live-cycles-data.js` | `window.__CYCLES__ = {...}`，从 ledger 生成的整份轮次数据 | 每轮发布都重写 |
+| `ledger-index.json` | 轻量索引（run_id 列表 + 门禁），给 http 模式用 | 每轮发布都重写 |
+
+打开（或按 F5 刷新）时按当前协议取数：
 
 ```
-ledger-index.json                     →  生成期写好的轻量索引（只含 run_id 列表 + 门禁）
-目录列表（href="*.json" 正则）        →  直接枚举 ledger/*.json
-../dashboard.json                     →  退化模式：只有已合入轮次
-内嵌 seed                             →  file:// 兜底
+http(s):  ledger-index.json → 目录列表 → dashboard.json   （直读 ledger/*.json）
+file://:  live-cycles-data.js                             （<script> 标签，刷新重读）
+兜底:     都读不到 → 页头标"未加载"，并给出生成命令
 ```
+
+`file://` 下浏览器既禁 `fetch` 也禁 `XHR`，但**子资源 `<script>` 加载是允许的**——所以
+把数据写成 `.js` 而不是 `.json`，双击打开就能用，不需要起服务器；注入时带
+`?t=<毫秒>` 戳，F5 一定重读磁盘上的新产物。（这也是为什么数据侧要单独一个文件：页面
+本身永远是同一份字节，数字化只发生在被读的那份产物里。）
+
+想看更实时的（每轮直读 `ledger/*.json`、不用等发布重写产物）就起个服务：
 
 ```bash
 python -m http.server -d benchmarks 8787
 # http://localhost:8787/results/dashboard/live-cycles.html
 ```
 
-注意这里是 `-d benchmarks` 而不是 `-d benchmarks/results`：ledger 在 `benchmarks/ledger/`，
-比 `results/` 高一层，只服务 `results` 的话页面会掉到 `dashboard.json` 退化模式（页头会
-标 `board`）。三种模式页头都会写明当前数据来自哪里。
+注意用 `-d benchmarks` 而不是 `-d benchmarks/results`：ledger 在 `benchmarks/ledger/`，
+比 `results/` 高一层，只服务 `results` 的话页面会掉到 `dashboard.json` 退化模式（页头标
+`board`）。四种模式页头都会写明当前数据来自哪里。
 
 页面提供：七个 KPI（总轮次 / 合入 / 否决-未测 / 当前累计 / 近 10 轮中位 / 未测缺口 /
 最新一轮）、逐轮 `perf_index` 曲线（画出门禁 1.03 虚线、A/A 噪声带 0.98–1.02、未测缺口
 chip）、累计加速阶梯图、三 case 绝对值曲线、决策分布表、按决策过滤 + 窗口选择、全量轮次表。
-同样 30s 轮询一次 `ledger-index.json` 指纹，有新轮次自动重绘。
+两种模式都是每 30s 比对一次轮次指纹（http 读索引，`file://` 重读数据脚本），有新轮次自动重绘。
 
 约定：未测轮次**不插值**，曲线在该处断开并标注缺口；拒绝轮次仍然画点（红），只是不进
 累计链；`perf_index` 永远是同一轮自己的 baseline 配对结果，不跨轮比较。

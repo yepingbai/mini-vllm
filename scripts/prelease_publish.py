@@ -70,11 +70,13 @@ DASHBOARD_FILES = ("dashboard.json", "index.html")
 #: an embedded seed of every manifest, so a new ``vNNN`` makes it stale too.
 LIVE_FILE = "live.html"
 
-#: The per-cycle board (``make_live_cycles.py``) plus the run-id index it needs
-#: to find the ledger from a browser.  Every recorded cycle makes both stale.
+#: The per-cycle board (``make_live_cycles.py``): a static shell plus the data
+#: bundle it reads on every refresh, plus the run-id index used over http.
+#: Every recorded cycle makes the bundle and the index stale (the shell never is).
 LIVE_CYCLES_FILE = "live-cycles.html"
+LIVE_CYCLES_DATA_FILE = "live-cycles-data.js"
 LEDGER_INDEX_FILE = "ledger-index.json"
-LIVE_FILES = (LIVE_FILE, LIVE_CYCLES_FILE, LEDGER_INDEX_FILE)
+LIVE_FILES = (LIVE_FILE, LIVE_CYCLES_FILE, LIVE_CYCLES_DATA_FILE, LEDGER_INDEX_FILE)
 
 #: Gate-registry artifacts, both written by ``gate_registry.write_registry``.
 REGISTRY_FILES = ("gate_registry.json", "GATE_REGISTRY.md")
@@ -414,7 +416,8 @@ def main() -> int:
     print("")
     print(f"dashboard : benchmarks/results/dashboard/index.html")
     print(f"live      : benchmarks/results/dashboard/{LIVE_FILE}  (运行时读 versions/ 目录)")
-    print(f"live-cyc  : benchmarks/results/dashboard/{LIVE_CYCLES_FILE}  (运行时读 ledger/)")
+    print(f"live-cyc  : benchmarks/results/dashboard/{LIVE_CYCLES_FILE}  (静态页，刷新读本地产物)")
+    print(f"            benchmarks/results/dashboard/{LIVE_CYCLES_DATA_FILE}  (刷新时被读的那份数据)")
     print(f"versions  : {latest or '—'}  ({len(list(VERSIONS.glob('v*/manifest.json')))} 个快照)")
     if changed:
         print("changed   :")

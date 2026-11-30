@@ -162,6 +162,16 @@ def test_a_missing_cycle_page_is_reported_stale(dashboard_copy):
     ]
 
 
+def test_a_drifted_cycle_bundle_is_reported_stale(dashboard_copy):
+    """The shell is static, so the bundle is what carries the ledger's numbers."""
+    path = dashboard_copy / pp.LIVE_CYCLES_DATA_FILE
+    path.write_text(path.read_text().replace('"gate":1.03', '"gate":1.5'))
+
+    assert pp.stale_live_paths([pp.git_provenance()]) == [
+        f"benchmarks/results/dashboard/{pp.LIVE_CYCLES_DATA_FILE}"
+    ]
+
+
 def test_a_drifted_cycle_index_is_reported_stale(dashboard_copy):
     path = dashboard_copy / pp.LEDGER_INDEX_FILE
     payload = json.loads(path.read_text())
@@ -183,7 +193,7 @@ def test_every_missing_live_file_is_named(dashboard_copy):
     assert sorted(stale) == sorted(
         f"benchmarks/results/dashboard/{name} (missing)" for name in pp.LIVE_FILES
     )
-    assert len(pp.LIVE_FILES) == 3  # live.html, live-cycles.html, ledger-index.json
+    assert len(pp.LIVE_FILES) == 4  # live.html, live-cycles.html, live-cycles-data.js, ledger-index.json
 
 
 def test_stale_derived_paths_covers_the_dashboard_and_the_registry(dashboard_copy, registry_copy):

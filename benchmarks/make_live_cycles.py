@@ -47,6 +47,7 @@ DASHBOARD = RESULTS / "dashboard"
 LEDGER = ROOT / "benchmarks" / "ledger"
 
 PAGE = "live-cycles.html"
+DATA = "live-cycles-data.js"
 INDEX = "ledger-index.json"
 PAGE_TITLE = "mini-vllm · 轮次实况"
 REFRESH_MS = 30000
@@ -200,14 +201,15 @@ const COLOR = {accepted:'#34d399', rejected:'#f87171', inconclusive:'#fbbf24', t
 const GATE = __GATE__;
 const AA = [0.98, 1.02];
 const REFRESH_MS = __REFRESH_MS__;
-const SEED = JSON.parse(document.getElementById('seed').textContent);
+const DATA_FILE = __DATA_FILE__;
 
 const S = {
-  mode: 'seed',            // seed | ledger | listing | board
+  mode: 'none',             // data | ledger | listing | board | none
   dir: '../../ledger/',
   cycles: [],
   errors: [],
   loadedAt: 0,
+  builtAt: '',
   filter: 'all',
   window: 100,
   fingerprint: '',
@@ -356,54 +358,94 @@ async function load(dir, {announce = true} = {}) {
     return true;
   } catch (err) {
     S.errors = [String(err.message || err)];
-    if (S.mode === 'seed') useSeed();
     setStatus(`读取 ${dir} 失败：${err.message || err}`);
     return false;
   }
 }
 
-function useSeed() {
-  S.mode = 'seed';
-  S.cycles = finalize(SEED.cycles || []);
+/* --------------------------------------------------------- local bundle */
+/**
+ * Read ``live-cycles-data.js`` with a <script> tag.
+ *
+ * This is the only local read a browser allows from ``file://``: fetch() and
+ * XHR are both blocked there, but subresource script loads are not. The bundle
+ * is rewritten from the ledger on every publish, so a refresh picks up the
+ * artifacts currently on disk without touching this (static) page.
+ */
+function injectScript(src) {
+  return new Promise((resolve, reject) => {
+    const tag = document.createElement('script');
+    tag.src = src;
+    tag.onload = () => { tag.remove(); resolve(window.__CYCLES__); };
+    tag.onerror = () => { tag.remove(); reject(new Error(`载入 ${src} 失败`)); };
+    document.head.appendChild(tag);
+  });
+}
+
+async function loadDataFile({announce = true} = {}) {
+  const bust = `?t=${Date.now()}`;
+  let payload = null;
+  try {
+    payload = await injectScript(DATA_FILE + bust);
+  } catch (err) {
+    // Some browsers refuse a query string on file:// URLs; retry plainly.
+    payload = await injectScript(DATA_FILE).catch(() => null);
+  }
+  if (!payload || !Array.isArray(payload.cycles)) {
+    S.errors = [`${DATA_FILE} 缺失或格式不对`];
+    setStatus(`读不到本地产物 <code>${DATA_FILE}</code>：先跑 `
+      + '<code>python benchmarks/make_live_cycles.py</code>（它和本页同目录）。');
+    return false;
+  }
+  S.mode = 'data';
+  S.errors = [];
+  S.builtAt = String(payload.built_at || '');
+  S.cycles = finalize(payload.cycles);
   S.loadedAt = Date.now();
   S.fingerprint = fingerprintOf(S.cycles);
   render();
-  setStatus();
+  if (announce) setStatus();
+  return true;
 }
 
 const fingerprintOf = (cycles) => `${cycles.length}:${cycles.length ? cycles[cycles.length - 1].run_id : ''}`;
 
 /* ----------------------------------------------------------------- status */
 const SOURCE_LABEL = {
-  seed: 'seed · 内嵌快照',
+  data: 'data · 本地产物',
   ledger: 'ledger · 逐轮读取',
   listing: 'ledger · 目录列表',
   board: 'dashboard.json',
+  none: '未加载',
 };
 
 function setStatus(message) {
-  const ok = S.mode !== 'seed';
-  $('dot').className = 'dot ' + (S.errors.length ? 'err' : ok ? 'live' : 'seed');
+  const ok = S.mode === 'data' || S.mode === 'ledger' || S.mode === 'listing';
+  $('dot').className = 'dot ' + (S.errors.length ? 'err' : ok ? 'live' : S.mode === 'board' ? 'seed' : 'err');
   $('source').textContent = SOURCE_LABEL[S.mode] || S.mode;
   $('loaded').textContent = S.loadedAt
     ? new Date(S.loadedAt).toLocaleTimeString('zh-CN', {hour12: false}) : '—';
   $('count').textContent = String(S.cycles.length);
+  $('built').textContent = S.builtAt
+    ? S.builtAt.replace('T', ' ').slice(0, 16)
+    : (S.mode === 'ledger' || S.mode === 'listing' ? '实时读取' : '—');
 
   const banner = $('banner');
   if (message) {
     banner.style.display = 'flex';
     banner.className = 'banner err';
-    banner.textContent = message;
+    banner.innerHTML = message;
     return;
   }
-  if (S.mode === 'seed') {
+  if (S.mode === 'data') {
     banner.style.display = 'flex';
     banner.className = 'banner';
     banner.innerHTML = location.protocol === 'file:'
-      ? `当前是 <code>file://</code>，浏览器禁止读本地目录，显示的是构建时内嵌的 ${S.cycles.length} 轮快照。
-         想看实时 ledger：<code>python -m http.server -d benchmarks 8787</code>，
-         再开 <code>http://localhost:8787/results/dashboard/live-cycles.html</code>。`
-      : `目录读不到，已回退到内嵌快照。`;
+      ? `静态页 + 本地产物：每次刷新都用 <code>&lt;script&gt;</code> 重新读一遍同目录的
+         <code>${DATA_FILE}</code>（它由 ledger 生成），所以新轮次只要产物更新了就能看到，
+         不需要开服务器、也不用重新生成这一页。`
+      : `本页没有内嵌数据，读的是同目录的 <code>${DATA_FILE}</code>；要逐轮直读
+         <code>ledger/</code>：<code>python -m http.server -d benchmarks 8787</code>。`;
     return;
   }
   if (S.mode === 'board') {
@@ -412,6 +454,13 @@ function setStatus(message) {
     banner.innerHTML = `没读到 <code>ledger/</code>（服务根目录不包含它？），已回退到
       <code>dashboard.json</code>——轮次数据相同，只是少了原始 metrics 明细。
       想看真 ledger：<code>python -m http.server -d benchmarks 8787</code>。`;
+    return;
+  }
+  if (S.mode === 'none') {
+    banner.style.display = 'flex';
+    banner.className = 'banner err';
+    banner.innerHTML = `还没有数据。生成产物：<code>python benchmarks/make_live_cycles.py</code>，`
+      + `它会在本页旁边写出 <code>${DATA_FILE}</code>、<code>ledger-index.json</code>。`;
     return;
   }
   if (S.errors.length) {
@@ -752,27 +801,40 @@ $('window').addEventListener('change', (e) => {
   renderTable();
 });
 
-$('reload').addEventListener('click', () => load($('dir').value.trim() || '../../ledger/', {}));
+$('reload').addEventListener('click', () => refresh({announce: true}));
 $('dir').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('reload').click(); });
-$('mode-toggle').addEventListener('click', () => {
-  if (S.mode === 'seed') { load($('dir').value.trim() || '../../ledger/', {}); }
-  else { useSeed(); }
-});
+
+/** One refresh pass: http reads the ledger, file:// re-reads the local bundle. */
+function refresh(opts = {}) {
+  if (location.protocol === 'file:') return loadDataFile(opts);
+  return load($('dir').value.trim() || '../../ledger/', opts)
+    .then((ok) => ok || loadDataFile(opts));
+}
 
 (async function boot() {
-  if (location.protocol === 'file:') {
-    useSeed();
-    S.errors = [];
-    setStatus();
-    return;
+  // no data is baked into this page: it is a static shell, the numbers live in
+  // the generated bundle (or, over http, straight in the ledger).
+  if (location.protocol !== 'file:') {
+    const ok = await load('../../ledger/', {announce: false});
+    if (!ok) await loadDataFile({announce: false});
+  } else {
+    await loadDataFile({announce: false});
   }
-  useSeed();
-  await load('../../ledger/', {announce: true});
+  setStatus();
+  if (!S.cycles.length) return;
+
   setInterval(async () => {
+    if (location.protocol === 'file:') {
+      const before = S.fingerprint;
+      await loadDataFile({announce: false});
+      if (S.fingerprint !== before) setStatus();
+      else $('loaded').textContent = new Date().toLocaleTimeString('zh-CN', {hour12: false});
+      return;
+    }
     try {
       const index = await fetchJson('ledger-index.json');
       const next = `${index.count}:${(index.runs || []).slice(-1)[0] || ''}`;
-      if (next !== S.fingerprint.split(':').slice(0, 2).join(':') && next !== fingerprintLoose(S.cycles)) {
+      if (next !== S.fingerprint && next !== fingerprintLoose(S.cycles)) {
         await load($('dir').value.trim() || '../../ledger/', {announce: true});
       } else {
         $('loaded').textContent = new Date().toLocaleTimeString('zh-CN', {hour12: false});
@@ -797,13 +859,12 @@ _PAGE = """<!doctype html>
 <body>
 <div class="wrap">
   <header class="top">
-    <div class="brand"><b>mini-vllm</b><span>轮次实况 · 运行时读取 ledger</span></div>
+    <div class="brand"><b>mini-vllm</b><span>轮次实况 · 静态页，刷新读本地产物</span></div>
     <div class="spacer"></div>
-    <span class="pill"><span id="dot" class="dot seed"></span><b id="source">seed</b></span>
+    <span class="pill"><span id="dot" class="dot seed"></span><b id="source">未加载</b></span>
     <span class="pill">轮次 <b id="count">—</b></span>
     <span class="pill">读取于 <b id="loaded">—</b></span>
-    <span class="pill">build @@built_at@@</span>
-    <button id="mode-toggle" title="在内嵌快照与实时目录之间切换">切换数据源</button>
+    <span class="pill">数据 build <b id="built">—</b></span>
   </header>
 
   <div class="sel-row">
@@ -848,43 +909,54 @@ _PAGE = """<!doctype html>
   <div id="cycles"></div>
 
   <p class="note">
-    本页不含任何写死的数字：打开时按 <code>ledger-index.json</code> → 目录列表 → <code>dashboard.json</code>
-    → 内嵌快照 的顺序取数，http 下每 @@refresh_s@@ 秒比对一次轮次指纹，出现新轮次自动重绘。
-    <code>file://</code> 下只能用构建时内嵌的快照。数据口径见
-    <a href="../../DASHBOARD.md">benchmarks/DASHBOARD.md</a>。
+    这是一张**静态页**，本身不含任何数字：打开（或刷新）时去读同目录的
+    <code>live-cycles-data.js</code>——它由 <code>ledger/</code> 生成，每次发布都会重写，
+    所以新轮次不需要重新生成这一页。用 http 打开时更进一步，直读
+    <code>ledger-index.json</code> → 目录列表 → <code>dashboard.json</code>；
+    两种方式都是每 @@refresh_s@@ 秒比对一次轮次指纹，出现新轮次自动重绘。
+    数据口径见 <a href="../../DASHBOARD.md">benchmarks/DASHBOARD.md</a>。
   </p>
 </div>
-<script id="seed" type="application/json">@@seed@@</script>
 <script>@@js@@</script>
 </body>
 </html>
 """
 
 
-def build_html(seed: dict) -> str:
-    seed_json = json.dumps(seed, ensure_ascii=False).replace("</", "<\\/")
-    js = _JS.replace("__REFRESH_MS__", str(REFRESH_MS)).replace("__GATE__", f"{GATE:.2f}")
+def build_page() -> str:
+    """The static shell — byte-identical for every cycle, no data inside."""
+    js = (
+        _JS.replace("__REFRESH_MS__", str(REFRESH_MS))
+        .replace("__GATE__", f"{GATE:.2f}")
+        .replace("__DATA_FILE__", json.dumps(DATA))
+    )
     html = _PAGE
     for key, value in (
         ("@@title@@", PAGE_TITLE),
         ("@@css@@", _CSS),
         ("@@js@@", js),
-        ("@@seed@@", seed_json),
-        ("@@built_at@@", seed.get("built_at", "")),
         ("@@refresh_s@@", str(REFRESH_MS // 1000)),
     ):
         html = html.replace(key, value)
     return html
 
 
+def build_data(seed: dict) -> str:
+    """The artifact the page reads on every refresh: ``window.__CYCLES__ = {...}``."""
+    payload = json.dumps(seed, ensure_ascii=False, separators=(",", ":"))
+    return f"/* generated by benchmarks/make_live_cycles.py — do not edit */\nwindow.__CYCLES__ = {payload};\n"
+
+
 def write(out_dir: Path = DASHBOARD, ledger_dir: Path = LEDGER) -> list[Path]:
     out_dir.mkdir(parents=True, exist_ok=True)
     seed = collect_seed(ledger_dir)
     page = out_dir / PAGE
-    page.write_text(build_html(seed))
+    page.write_text(build_page())
+    data = out_dir / DATA
+    data.write_text(build_data(seed))
     index = out_dir / INDEX
     index.write_text(json.dumps(build_index(seed), ensure_ascii=False, indent=1) + "\n")
-    return [page, index]
+    return [page, data, index]
 
 
 def main() -> int:
@@ -892,13 +964,13 @@ def main() -> int:
     parser.add_argument("--out-dir", default=str(DASHBOARD))
     parser.add_argument("--ledger-dir", default=str(LEDGER))
     args = parser.parse_args()
-    paths = write(Path(args.out_dir), Path(args.ledger_dir))
+    page, data, index = write(Path(args.out_dir), Path(args.ledger_dir))
     seed = collect_seed(Path(args.ledger_dir))
-    page, index = paths
-    size = page.stat().st_size / 1024
+    kb = lambda p: p.stat().st_size / 1024  # noqa: E731
     print(
-        f"live cycles: {page}  ({len(seed['cycles'])} cycles, {size:.0f} KB)"
-        f" + {index.name}"
+        f"live cycles: {page}  (static shell, {kb(page):.0f} KB)\n"
+        f"             {data.name}  ({len(seed['cycles'])} cycles, {kb(data):.0f} KB)\n"
+        f"             {index.name}"
     )
     return 0
 

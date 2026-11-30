@@ -31,9 +31,10 @@ CV 会飙到 10%+，好改动会被噪声否决。动员阶段也不要做长时
    再 `python scripts/prelease_publish.py --run-id <id>`。它会依次：给本轮合入打版本快照
    （`benchmarks/results/versions/vNNN/`，只有 accepted 才新增）、从 ledger 重建派生登记表
    `benchmarks/results/gate_registry.json` 与 `GATE_REGISTRY.md`、刷新 `PERF_TREND.md` 与
-   `figs/*.svg`、重建看板 `benchmarks/results/dashboard/index.html` 与两个动态页
-   `dashboard/live.html`（运行时读 `versions/`）和 `dashboard/live-cycles.html`
-   （运行时读 `ledger/`，另出 `ledger-index.json` 轻量索引）——内嵌 seed 都需随本轮刷新、
+   `figs/*.svg`、重建看板 `benchmarks/results/dashboard/index.html`、动态页
+   `dashboard/live.html`（运行时读 `versions/`）与轮次页
+   `dashboard/live-cycles.html` 的数据包 `dashboard/live-cycles-data.js`（静态外壳只在改代码时变）
+   及 `ledger-index.json` 轻量索引——内嵌/外置的数据都需随本轮刷新、
    并打印含 sparkline 的终端摘要。产物只落在 prerelease 工作区，**不要**让它自己 commit（本步末尾统一 commit）。
    ledger 是只追加的，所以**每轮记账都会让登记表过期**；重建是发布步骤的一部分，不能靠“记得再跑一次”。
    若该命令不可用，退化为 `python scripts/gate_registry.py && python benchmarks/make_trend.py && python benchmarks/make_dashboard.py && python benchmarks/make_live_dashboard.py && python benchmarks/make_live_cycles.py`。
@@ -179,8 +180,9 @@ body 在 rows==1 已是 8 panel = 8 线程饱和，
 | --- | --- | --- |
 | 看板 | `benchmarks/results/dashboard/index.html` | 单文件，`file://` 可开；全部轮次曲线、比值热力、版本卡、明细表 |
 | 动态页 | `benchmarks/results/dashboard/live.html` | 打开时 fetch `versions/`，30s 轮询，新版本免重建；`file://` 下回退内嵌 seed |
-| 轮次页 | `benchmarks/results/dashboard/live-cycles.html` | 打开时 fetch `ledger/`，含否决/未测轮次与缺口，30s 轮询；`file://` 下回退内嵌 seed |
-| 轮次索引 | `benchmarks/results/dashboard/ledger-index.json` | 上面那页的首选数据源，只含 `run_id` 列表 + 门禁 |
+| 轮次页 | `benchmarks/results/dashboard/live-cycles.html` | 静态外壳，无数据；`file://` 双击可用，刷新重读同目录数据包 |
+| 轮次数据 | `benchmarks/results/dashboard/live-cycles-data.js` | `window.__CYCLES__`，由 `ledger/` 生成；含否决/未测轮次与缺口 |
+| 轮次索引 | `benchmarks/results/dashboard/ledger-index.json` | http 模式的首选数据源，只含 `run_id` 列表 + 门禁 |
 | 机器可读 | `benchmarks/results/dashboard/dashboard.json` | 同样的数据，供脚本消费 |
 | 版本快照 | `benchmarks/results/versions/vNNN/` | `manifest.json` / `ledger.jsonl` / `metrics.csv` / `trend.json` / `dashboard.html` / `README.md` |
 | 目录 | `benchmarks/results/versions/index.json` | 版本顺序、最新版本号、每个版本的 perf_index |
