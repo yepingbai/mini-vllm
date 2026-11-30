@@ -109,6 +109,19 @@ class AsyncLLMEngine:
         if self._fatal is not None:
             raise self._fatal_runtime_error()
 
+    def _raise_if_closed(self) -> None:
+        """Refuse new work once the engine has been shut down.
+
+        A clean shutdown is not a failure, so this cannot reuse ``_fatal``
+        (``tests/test_async_engine.py`` pins that a stopped engine is not
+        fatal).  But it is just as final: the worker thread has left its loop,
+        so a request queued now would never be dequeued and ``generate`` would
+        await an empty queue forever.
+        """
+        self._raise_if_fatal()
+        if self._shutdown.is_set():
+            raise RuntimeError("engine has been shut down")
+
     def _fail(self, state: _ActiveRequest) -> None:
         """Hand the fatal error to one waiting request so it raises instead of hanging."""
         if state.finished:
@@ -156,7 +169,7 @@ class AsyncLLMEngine:
         request_id: str | None = None,
     ):
         """Yield :class:`RequestOutput` objects until the request finishes."""
-        self._raise_if_fatal()
+        self._raise_if_closed()
         request_id = request_id or f"req-{uuid.uuid4().hex}"
         state = _ActiveRequest(
             request_id=request_id,
@@ -171,6 +184,17 @@ class AsyncLLMEngine:
             # The thread died between the check above and the enqueue; nothing
             # will ever dequeue this request, so close it right here.
             self._fail_pending()
+        elif self._shutdown.is_set():
+            # Same race on the clean-shutdown path.  ``_fail_pending`` is a
+            # deliberate no-op without a fatal error, so undo our own
+            # bookkeeping and refuse *before* entering the ``try`` below -- its
+            # ``finally`` would otherwise queue an abort nobody is left to
+            # drain.  The identity check keeps a duplicate request_id from
+            # evicting the request that legitimately owns the slot.
+            state.finished = True
+            if self._requests.get(request_id) is state:
+                self._requests.pop(request_id, None)
+            raise RuntimeError("engine has been shut down")
         try:
             while True:
                 item = await state.queue.get()

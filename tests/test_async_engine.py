@@ -140,6 +140,58 @@ def test_clean_shutdown_is_not_fatal(tiny_model):
     asyncio.run(scenario())
 
 
+def test_generate_after_shutdown_raises_instead_of_hanging(tiny_model):
+    """A stopped engine must refuse work; queueing it meant waiting forever.
+
+    ``shutdown`` is a clean stop, not a crash, so ``_fatal`` stays ``None`` and
+    the old fatal-only guard let the request through: it was appended to
+    ``_requests``, pushed on a queue whose only consumer had already left its
+    loop, and then awaited with no timeout.  Over HTTP that surfaced as a
+    generic ``asyncio.TimeoutError`` with the request still counted as active.
+    """
+    engine = make_engine(tiny_model)
+
+    async def scenario():
+        out = await asyncio.wait_for(collect(engine, max_tokens=2), TIMEOUT)
+        assert out[-1].finished is True
+        await asyncio.wait_for(engine.shutdown(), TIMEOUT)
+        assert engine.is_fatal() is False
+        # Short deadline on purpose: pre-fix this hangs here instead of raising.
+        with pytest.raises(RuntimeError, match="shut down"):
+            await asyncio.wait_for(collect(engine, max_tokens=2), 5.0)
+        assert engine.is_fatal() is False
+        assert engine._requests == {}
+        assert engine.stats()["active_requests"] == 0
+
+    asyncio.run(scenario())
+
+
+def test_shutdown_landing_after_the_entry_check_is_also_refused(tiny_model):
+    """The guard has to run after the enqueue, not only at the front door.
+
+    A shutdown can land between the entry check and ``self._inbound.put``.  The
+    request is then already in ``_requests`` when the worker leaves its loop,
+    so the post-enqueue arm must undo that bookkeeping itself: ``_fail_pending``
+    returns immediately without a fatal error (a clean stop is not a failure).
+    The entry guard is stubbed out so only that arm can save the request here.
+    """
+    engine = make_engine(tiny_model)
+
+    async def scenario():
+        await asyncio.wait_for(collect(engine, max_tokens=2), TIMEOUT)
+        await asyncio.wait_for(engine.shutdown(), TIMEOUT)
+        engine._raise_if_closed = lambda: None  # pretend the entry check won
+        with pytest.raises(RuntimeError, match="shut down"):
+            await asyncio.wait_for(collect(engine, max_tokens=2), 5.0)
+        assert engine._requests == {}
+        assert engine.stats()["active_requests"] == 0
+        # Nothing was queued for a thread that is gone; an abort left on the
+        # control queue would be drained by nobody and would grow without bound.
+        assert engine._control.empty() is True
+
+    asyncio.run(scenario())
+
+
 def test_request_error_is_not_fatal(tiny_model):
     """A rejected prompt is a per-request error and must leave the engine usable."""
     engine = make_engine(tiny_model)
