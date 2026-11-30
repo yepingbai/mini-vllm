@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from benchmarks.make_dashboard import CHAIN_NOTE  # noqa: E402
+from scripts import ledger_integrity  # noqa: E402
 from benchmarks.make_report import line_chart  # noqa: E402
 
 LEDGER = ROOT / "benchmarks" / "ledger"
@@ -26,14 +27,9 @@ FIGS = RESULTS / "figs"
 
 
 def load() -> list[dict]:
-    entries = []
-    for path in sorted(LEDGER.glob("*.json")):
-        try:
-            entry = json.loads(path.read_text())
-        except json.JSONDecodeError:
-            continue
-        entry["_path"] = path.name
-        entries.append(entry)
+    # Same one integrity rule as the dashboard and the gate registry: a broken
+    # row aborts the render instead of dropping its cycle from the trend.
+    entries = ledger_integrity.load_entries(LEDGER)
     entries.sort(key=lambda e: (e.get("created_at") or "", e.get("run_id") or ""))
     return entries
 

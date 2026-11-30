@@ -40,6 +40,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from benchmarks.make_report import _nice_ticks  # noqa: E402  (kept for figures)
+from scripts import ledger_integrity  # noqa: E402
 
 LEDGER = ROOT / "benchmarks" / "ledger"
 RESULTS = ROOT / "benchmarks" / "results"
@@ -156,16 +157,9 @@ def accepted_cycle(cycle: dict) -> bool:
 
 def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
     """Read every ledger entry into a flat, chart-ready cycle record."""
-    entries = []
-    for path in sorted(ledger_dir.glob("*.json")):
-        try:
-            entry = json.loads(path.read_text())
-        except (json.JSONDecodeError, OSError):
-            continue
-        if not isinstance(entry, dict):
-            continue
-        entry["_path"] = path.name
-        entries.append(entry)
+    # Fail closed on a corrupt row: the ledger is append-only, so an
+    # unparseable row is evidence chain corruption, never a cycle to hide.
+    entries = ledger_integrity.load_entries(ledger_dir)
     entries.sort(key=lambda e: (e.get("created_at") or "", e.get("run_id") or e.get("_path")))
 
     cycles: list[dict] = []

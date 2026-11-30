@@ -39,6 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:  # allow `python scripts/gate_registry.py`
     sys.path.insert(0, str(ROOT))
 
+from scripts import ledger_integrity  # noqa: E402
 from scripts.record_ledger import reproducibility  # noqa: E402
 
 LEDGER = ROOT / "benchmarks" / "ledger"
@@ -143,15 +144,11 @@ def _digest(ledger_dir: Path) -> str:
 
 def build_registry(ledger_dir: Path = LEDGER, gates_dir: Path = GATES) -> dict:
     """One row per ledger entry, in chronological order, plus the summary."""
+    # Fail closed: a row the registry cannot parse would otherwise vanish from
+    # the published table (and from the ledger digest's row count) with exit 0.
     entries: list[dict] = []
-    for path in sorted(ledger_dir.glob("*.json")):
-        try:
-            entry = json.loads(path.read_text())
-        except (json.JSONDecodeError, OSError):
-            continue
-        if not isinstance(entry, dict):
-            continue
-        run_id = str(entry.get("run_id") or path.stem)
+    for entry in ledger_integrity.load_entries(ledger_dir):
+        run_id = entry["run_id"]
         recorded = (entry.get("gates") or {}).get("G4_reproducibility")
         # The ledger keeps metrics + failure_reasons but never `kind`, so an
         # empty-metrics entry re-derives as None ("not assessed"), which is the

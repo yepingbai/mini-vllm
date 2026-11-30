@@ -37,6 +37,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from benchmarks.make_dashboard import CASES, load_cycles  # noqa: E402
+from scripts.ledger_integrity import LedgerIntegrityError  # noqa: E402
 
 DECISIONS = {"accepted", "rejected", "inconclusive", "timeout", "skipped"}
 GATES = {"G0_scope", "G1_tests", "G2_accuracy", "G3_performance", "G4_reproducibility",
@@ -106,7 +107,15 @@ def main() -> int:
     # Canonical re-derivation.  ``load_cycles`` is the only supported input to
     # ``accepted_cycle``: raw ledger rows do not carry the flattened case block,
     # so feeding them would measure 0/8 accepted.
-    cycles = load_cycles(ledger)
+    # A corrupt row is a reported problem, not a reason to abort this
+    # diagnostic: it must still emit its JSON report and exit 1.  (The three
+    # artifact writers abort instead -- they would otherwise publish the hole.)
+    integrity_problem = ""
+    try:
+        cycles = load_cycles(ledger)
+    except LedgerIntegrityError as exc:
+        cycles = []
+        integrity_problem = f"{exc} (missing or unparseable)"
     accepted = sum(1 for c in cycles if c["accepted"])
     accepted_ids = [c["run_id"] for c in cycles if c["accepted"]]
     accepted_set = set(accepted_ids)
@@ -180,6 +189,7 @@ def main() -> int:
         (isinstance(e.get("accuracy"), dict), f"{run_id}: accuracy block missing"),
         (printed == dirs, f"dashboard accepted={printed} != {dirs} versions/v*/ dirs"),
         (printed == accepted, f"dashboard accepted={printed} != {accepted} accepted ledger cycles"),
+        (not integrity_problem, integrity_problem),
         (not bogus, f"accepted rows fail canonical accepted_cycle(): {bogus}"),
         (not bad_gates, "gate not true on an accepted row: " + "; ".join(bad_gates)),
         (not bad_index, "perf_index disagrees with the row's own metrics: "
