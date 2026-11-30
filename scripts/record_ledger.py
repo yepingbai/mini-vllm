@@ -128,6 +128,15 @@ def main() -> None:
         "decision": args.decision,
         "reason": args.reason,
         "notes": args.notes,
+        # Persist the acceptance function and the provenance alongside the
+        # number, so a later reader can tell WHICH rule judged this entry
+        # (a lax --min-perf-index or an undeclared sentinel used to survive
+        # only in the free-form reason prose).
+        "kind": comparison.get("kind"),
+        "config": comparison.get("config"),
+        "rounds": comparison.get("rounds"),
+        "model": {"path": comparison.get("model"), "sha256": comparison.get("model_sha256")},
+        "gate_artifact": str(args.comparison),
         "perf_index": comparison.get("perf_index"),
         "candidate": comparison.get("candidate"),
         "baseline": comparison.get("baseline"),

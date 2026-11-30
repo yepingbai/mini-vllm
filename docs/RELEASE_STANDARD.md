@@ -217,6 +217,8 @@ perf_index = ( (T_b1_cand/T_b1_base) *
 | 每个 round 的几何均值 | 规范要求**全部** > 1.0（不允许靠单个 round 的抖动过关）；**门禁实现目前只查 `median(round perf_index) > 1.0`**（`scripts/run_gate.py:213-218`），即默认 `--rounds 4` 时最多容忍 2 个低于 1.0 的 round（中位取中间两值均值），`--rounds 3` 时只容忍 1 个；传 `--no-consistency`（`run_gate.py:64,213`）则整条检查被跳过。这条 doc/code 差异是已知且登记在案的（`docs/CLOSED_DOORS.md` §已登记…），把实现收紧到“全部”属于改门禁语义，需单独提案；引用 P(pass\|no change) 时必须说明按哪条算 |
 | 失败/超时/OOM | 0 |
 
+**验收函数必须随测量一起落盘**（144001 起）：`comparison.json` 的 `config` 会原样记录上表所有阈值（`min_perf_index`、`max_cv`、`sentinel_min_ratio`、`sentinel_max_cv`、`floors`、`consistency{enabled,rule,threshold}`、`burn_in`、`cooldown`、`golden`、`accuracy`），并新增 `provenance{argv,gate_script_sha256,python_version,torch_version,platform,cpu_count}`；`record_ledger.py` 的条目同时带上 `kind`、`config`、`rounds`、`model{path,sha256}` 与 `gate_artifact`。原因：此前阈值只存在于此表和命令行里，`--sentinel-cases` 之外的覆盖在产物中完全不可见——例如 ledger `011820` 是 accepted，但其 `decode_b8` 两侧 CV 为 0.128/0.115（>0.08 默认），仅凭 `reason` 里一句话声称它是 sentinel 案例；`023005` 的措辞引用“所有 round >1.0”，而实际生效的是 median 规则（1.0515 通过）。`decide()` 是只写不读，记录项不参与判定，因此不改变任何一轮结论。
+
 ### 4.5 “确认性能 OK”与“发布候选”
 
 - **合入 prerelease**：满足 G3 即可，`perf_index ≥1.03`。

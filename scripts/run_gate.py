@@ -21,9 +21,11 @@ Artifacts: ``baseline_server.log``, ``candidate_server.log``, ``raw.json``,
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
+import platform
 import select
 import statistics
 import subprocess
@@ -34,10 +36,26 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BENCH = ROOT / "benchmarks" / "bench_gate.py"
+#: Per-case regression floors. Recorded verbatim into ``comparison.json`` so the
+#: acceptance function travels with the measurement instead of living only in
+#: this file (a sentinel case substitutes ``--sentinel-min-ratio``).
+CASE_FLOORS = {"decode_b1": 0.98, "decode_b8": 0.98, "prefill_512": 0.95}
+#: The consistency rule and its threshold, likewise recorded.
+CONSISTENCY_RULE = "median"
+CONSISTENCY_THRESHOLD = 1.0
 # B8 is measured first: the M=1 path is now much faster/hotter, and running it
 # immediately before B8 thermally throttles the following B8 samples.  Both
 # variants see the same order, and B8 starts from the same idle state.
 CASES = ("decode_b8", "decode_b1", "prefill_512")
+
+
+def _torch_version() -> str | None:
+    """Best-effort torch version for the provenance block (no torch import at module load)."""
+    try:
+        import torch
+    except Exception:  # pragma: no cover - run_gate never needs torch itself
+        return None
+    return str(torch.__version__)
 
 
 def parse_args() -> argparse.Namespace:
@@ -193,7 +211,7 @@ def decide(
         "decode_b8": metrics["decode_b8"].get("ratio_tok_s"),
         "prefill_512": metrics["prefill_512"].get("ratio_ttft_base_over_candidate"),
     }
-    floors = {"decode_b1": 0.98, "decode_b8": 0.98, "prefill_512": 0.95}
+    floors = CASE_FLOORS
     for case, value in ratios.items():
         floor = args.sentinel_min_ratio if case in sentinel_cases else floors[case]
         if value is not None and value < floor:
@@ -339,6 +357,23 @@ def main() -> None:
             "order": "warm engines, ABBA x rounds, two passes with opposite start order",
             "prefix_cache": False,
             "cases": list(CASES),
+            # The acceptance function: without these, a reader of the artifact
+            # cannot tell which thresholds judged it (an undeclared sentinel or
+            # a lax --min-perf-index used to survive only in prose).
+            "min_perf_index": args.min_perf_index,
+            "max_cv": args.max_cv,
+            "sentinel_min_ratio": args.sentinel_min_ratio,
+            "sentinel_max_cv": args.sentinel_max_cv,
+            "floors": dict(CASE_FLOORS),
+            "consistency": {
+                "enabled": not args.no_consistency,
+                "rule": CONSISTENCY_RULE,
+                "threshold": CONSISTENCY_THRESHOLD,
+            },
+            "burn_in": args.burn_in,
+            "cooldown": args.cooldown,
+            "golden": str(args.golden),
+            "accuracy": bool(args.accuracy),
         },
         "rounds": [],
         "accuracy": None,
@@ -427,6 +462,17 @@ def main() -> None:
             comparison["loadavg"] = os.getloadavg()
         except OSError:
             comparison["loadavg"] = None
+
+        # Provenance: ``argv`` alone captures every CLI override, so the config
+        # block above can be audited against what was actually typed.
+        comparison["provenance"] = {
+            "argv": [str(ROOT / "scripts" / "run_gate.py"), *sys.argv[1:]],
+            "gate_script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            "python_version": platform.python_version(),
+            "torch_version": _torch_version(),
+            "platform": platform.platform(),
+            "cpu_count": os.cpu_count(),
+        }
 
         sentinel_cases = {c.strip() for c in args.sentinel_cases.split(",") if c.strip()}
         if sentinel_cases - set(CASES):
