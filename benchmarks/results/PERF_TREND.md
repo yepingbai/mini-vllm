@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 37**
+- accepted / 总轮次：**7 / 38**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -59,6 +59,7 @@
 | 35 | `094009` | 2026-11-30T09:50:30 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: 8/8 lanes returned measured abstains with in-engine profiles and micro-benchmarks. With prefill_512 structurally pinned near 1.00, G3 needs b1*b8 >= 1.03^3 = 1.0927, i.e. ~+9.3% on one decode case. Measured ceilings this cycle: b1 LM-head panel retune 4->64 = 11.80 -> 9.23 ms on a 94.3 ms step = +2.7% (and a duplicate of already-gated 051009/080007); b8 head P=4 is the measured optimum (17.02 ms vs P=8 29.43 / P=16 28.27 / P=32 29.06 / P=64 21.49); attention lane addressable ceiling 3.2% on b1 (SDPA 2.12 ms/step) and <=1% realistic on b8 (gather replacement A/B: 112.6/116.8/121.9/114.4/116.4 ms, all inside the 3.3% A/A drift, 0 real gain); b8 dense gather gated at 1.011 (065006) and capped 1.0176-1.026 (090005/091006/093004), requiring a 2-file allocator rewrite outside the 6-minute single-variable budget; all host-side lanes (scheduler/postprocess 0.01-0.17%, sampler 0.19-0.23%, prepare_* 0.12-0.19%, api 0.015%) are 13-25x short of the 3% bar. No gate burned: a sub-threshold point estimate would only add noise to a 1.007 A/A baseline with ~9-10% B8 single-sample CV. |
 | 36 | `100041` | 2026-11-30T10:03:02 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: 8/8 lanes abstained with code evidence; G3 needs b1*b8>=1.03^3=1.0927 with prefill pinned ~1.00 (~+9.3% on one decode case), while the measured ceiling population is b1 attention 2.25-3.2%, b1 LM-head retune +2.7% (duplicate of gated 051009/080007), b8 dense KV gather 1.011-1.026, b1 linear at 92% of the 62.7 GB/s read wall, host-side lanes <=0.23%/step, api-server structurally off the gate path, prefill 77% sgemm at 90-96% of same-shape peak. No gate burned. |
 | 37 | `101004` | 2026-11-30T10:13:17 | rejected | — | — → — | — → — | — → — | None/None | no approved proposal: 7/8 lanes abstained with code evidence; the sole proposal (per-seq zero-copy KV views for b>1 decode) was rejected before construction because it reverts v001/P-0001 batched decode attention (decode_b8 29.69->38.21 tok/s, ratio 1.287) and its 264MB/step copy premise was already falsified by the 094009 A/B (112.6-121.9ms, all inside the 3.3% A/A drift). |
+| 38 | `102001` | 2026-11-30T10:26:12 | rejected | — | — → — | — → — | — → — | None/None | no approved proposal: 8/8 lanes abstained with measured ceilings - attention 1.019, gemm 1.019 (single form), memory 1.024 (THP, gated 074008), host/runtime 1.005, scheduler 1.0034, api 1.0004, sampling 1.0007. The only >=1.03 config, the two-tier panel stack (1.039x1.059=1.032), is two variables in one diff and is the bundle rejected in 083006/084008. |
 
 ## 读图规则
 
