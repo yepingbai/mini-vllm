@@ -84,6 +84,14 @@ class Config:
             # With no admission slot the scheduler can never place a sequence and
             # reports it as a KV shortage, which sends the user after the wrong knob.
             raise ValueError(f"max_num_seqs must be positive, got {self.max_num_seqs}")
+        if self.num_kvcache_blocks < -1:
+            # -1 means "size from available memory" and 0 means "size the pool
+            # exactly from max_model_len"; anything below -1 is neither, and used
+            # to reach the allocator as a negative count and fail there with a
+            # shape error instead of naming the field.
+            raise ValueError(
+                f"num_kvcache_blocks must be -1 or >= 0, got {self.num_kvcache_blocks}"
+            )
         min_blocks = (self.max_model_len + self.kvcache_block_size - 1) // self.kvcache_block_size
         if 0 < self.num_kvcache_blocks < min_blocks:
             raise ValueError(
