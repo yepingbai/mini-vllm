@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘）：**2.112×**
-- accepted / 总轮次：**8 / 80**
+- accepted / 总轮次：**8 / 81**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -102,6 +102,7 @@
 | 78 | `174002` | 2026-11-30T17:41:18 | rejected | — | — → — | — → — | — → — | None/None | async engine: re-check cancelled after add_request so an abandon that lands inside it cannot register or step a Sequence; no perf claim, no gate burned |
 | 79 | `175001` | 2026-11-30T17:56:07 | rejected | — | — → — | — → — | — → — | None/None | kv mirror: decode read rows by batch index while rows are owned per sequence, so a mid-batch completion silently fed one sequence another's K/V; read side now uses the planned row list, dense gate path unchanged; no perf claim, no gate burned |
 | 80 | `180002` | 2026-11-30T18:05:31 | rejected | 1.000 | — → — | — → — | — → — | None/None | loader phase-1 validation iterated arrived (checkpoint side), so a fused projection receiving zero shards never entered the check: it fell through to the missing-parameter warning and kept torch.empty NaN garbage while the docstring promised refusal; validation now walks the model's fused params; no perf claim, no gate burned |
+| 81 | `181001` | 2026-11-30T18:20:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | generate() on a shut-down engine queued a request no live thread would ever dequeue, then awaited it with no timeout; a clean shutdown is not fatal so the fatal-only guard let it through, and the HTTP layer saw a generic asyncio.TimeoutError with the request still counted active |
 
 ## 读图规则
 
