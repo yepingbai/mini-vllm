@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T21:04:47+0800",
+ "generated_at": "2026-11-30T21:14:41+0800",
  "git": {
-  "branch": "bench-dev-improved-210002-agent1",
-  "head_sha": "6e1df424",
-  "head_subject": "fix(dashboard): keep the static build alive when versions/index.json is junk"
+  "branch": "bench-dev-improved-211001-agent1",
+  "head_sha": "0ddd2667",
+  "head_subject": "chore(ledger): record cycle 210002 (rejected; dashboard index-tail guard only)"
  },
  "summary": {
-  "cycles": 95,
+  "cycles": 96,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1151,6 +1151,18 @@
    "n": 95,
    "run_id": "210002",
    "created_at": "2026-11-30T21:04:46+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 96,
+   "run_id": "211001",
+   "created_at": "2026-11-30T21:14:40+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,

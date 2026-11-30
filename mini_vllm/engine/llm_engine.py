@@ -134,6 +134,11 @@ class LLMEngine:
             sampling_params = SamplingParams()
         if not isinstance(sampling_params, list):
             sampling_params = [sampling_params] * len(prompts)
+        elif len(sampling_params) != len(prompts):
+            raise ValueError(
+                f"number of prompts ({len(prompts)}) and sampling_params "
+                f"({len(sampling_params)}) must match"
+            )
 
         tqdm_kwargs = {"total": len(prompts), "desc": "Generating", "dynamic_ncols": True}
         if use_tqdm:
