@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T10:03:03+0800",
+ "generated_at": "2026-11-30T10:13:18+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "9d13cbfa",
-  "head_subject": "bench(dashboard): 热力图标题按实际轮次显示"
+  "head_sha": "0e740236",
+  "head_subject": "bench(100041): ledger + dashboard (no merge: 8/8 measured abstain, no gate burned)"
  },
  "summary": {
-  "cycles": 36,
+  "cycles": 37,
   "accepted": 7,
   "cumulative": 2.023665945823393,
   "latest_perf_index": 1.0351848503047913,
@@ -443,6 +443,18 @@
    "n": 36,
    "run_id": "100041",
    "created_at": "2026-11-30T10:03:02+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 37,
+   "run_id": "101004",
+   "created_at": "2026-11-30T10:13:17+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.023665945823393,
