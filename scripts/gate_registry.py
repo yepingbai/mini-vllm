@@ -315,6 +315,19 @@ def render_markdown(registry: dict) -> str:
     return "\n".join(lines)
 
 
+def render_artifacts(registry: dict) -> dict[str, str]:
+    """The exact bytes of every derived artifact, keyed by file name.
+
+    Both the writer and any freshness check must come through here: a second
+    copy of this serialization would drift, and a byte-diff against a slightly
+    different serialization reports staleness forever.
+    """
+    return {
+        "gate_registry.json": json.dumps(registry, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
+        "GATE_REGISTRY.md": render_markdown(registry),
+    }
+
+
 def write_registry(
     *,
     ledger_dir: Path = LEDGER,
@@ -323,10 +336,10 @@ def write_registry(
     out_md: Path = OUT_MD,
 ) -> dict:
     registry = build_registry(ledger_dir, gates_dir)
-    payload = json.dumps(registry, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
+    payload = render_artifacts(registry)
     out_json.parent.mkdir(parents=True, exist_ok=True)
-    out_json.write_text(payload)
-    out_md.write_text(render_markdown(registry))
+    out_json.write_text(payload["gate_registry.json"])
+    out_md.write_text(payload["GATE_REGISTRY.md"])
     return registry
 
 
@@ -341,12 +354,12 @@ def main(argv: list[str] | None = None) -> int:
 
     out_json, out_md = Path(args.out_json), Path(args.out_md)
     registry = build_registry(Path(args.ledger_dir), Path(args.gates_dir))
-    payload = json.dumps(registry, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
-    markdown = render_markdown(registry)
+    payload = render_artifacts(registry)
+    markdown = payload["GATE_REGISTRY.md"]
 
     if args.check:
         stale = []
-        for path, expected in ((out_json, payload), (out_md, markdown)):
+        for path, expected in ((out_json, payload["gate_registry.json"]), (out_md, markdown)):
             if not path.is_file() or path.read_text() != expected:
                 stale.append(str(path))
         violations = registry["invariant"]["violations"]

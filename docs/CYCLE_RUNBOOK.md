@@ -152,12 +152,19 @@ python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.j
 ## 7. 记录与趋势（P7，≤1min）
 
 ```bash
-python benchmarks/make_trend.py
-git add benchmarks/ledger benchmarks/results/PERF_TREND.md benchmarks/results/figs/perf_trend.svg
+python scripts/prelease_publish.py --run-id <run_id>
+git add -A
 git commit -m "chore(bench): record cycle <run_id>"
 git push origin prerelease
 python scripts/cycle_guard.py release --run-id <run_id>
 ```
+
+`prelease_publish.py` 一条命令重建所有**派生**产物：版本快照、`results/gate_registry.json`
+与 `GATE_REGISTRY.md`、`PERF_TREND.md` + `figs/*.svg`、看板 `results/dashboard/`。
+
+不要手写 `git add <枚举路径>`：登记表与看板同属派生物，漏掉任何一个，
+`python scripts/prelease_publish.py --check` 都会以 exit 1 报 `stale: <path>` 并指名文件。
+`--check` 全程只读（看板渲染到临时目录、登记表只在内存里重建），可以在任意分支上跑。
 
 给用户一行汇报（格式见 `TEAM_PROTOCOL.md` §7）。
 

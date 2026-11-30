@@ -279,6 +279,10 @@ TL 回执：`SIGNED:<proposal_id>`。缺签名不 merge。
 - 不改写已 push 的历史；
 - merge 后立即在 `prerelease` 上重跑 `pytest -q` 与 `check_accuracy.py`；
 - ledger/trend 与代码在同一个 merge 或紧随其后的 meta commit 中；
+- **派生登记表不得手改**：`results/gate_registry.json` / `GATE_REGISTRY.md` 由
+  `scripts/gate_registry.py` 从 ledger 重建，`prelease_publish.py` 在发布时负责重写；
+  两者是 ledger 的纯函数（无时钟、无 git），因此可以逐字节比对；
+- `python scripts/prelease_publish.py --check` 在 `prerelease` 上 exit 0（否则有派生产物过期）；
 - `main` 未被触碰（`git log main..prerelease` 可审计）。
 
 ---

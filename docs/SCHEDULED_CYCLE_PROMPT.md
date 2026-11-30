@@ -29,10 +29,12 @@ CV 会飙到 10%+，好改动会被噪声否决。动员阶段也不要做长时
 9) 记录 + 发布产物（一条命令）：
    先 `python scripts/record_ledger.py --comparison <comparison.json> --run-id <id> --branch <branch> --proposal-id <id> --agent agent1 --tl-approval APPROVED:<id> --tl-signoff <SIGNED 或 REJECTED> --decision <accepted|rejected|inconclusive> --reason <一句话>`，
    再 `python scripts/prelease_publish.py --run-id <id>`。它会依次：给本轮合入打版本快照
-   （`benchmarks/results/versions/vNNN/`，只有 accepted 才新增）、刷新 `PERF_TREND.md` 与
+   （`benchmarks/results/versions/vNNN/`，只有 accepted 才新增）、从 ledger 重建派生登记表
+   `benchmarks/results/gate_registry.json` 与 `GATE_REGISTRY.md`、刷新 `PERF_TREND.md` 与
    `figs/*.svg`、重建看板 `benchmarks/results/dashboard/index.html`、并打印含 sparkline 的
    终端摘要。产物只落在 prerelease 工作区，**不要**让它自己 commit（本步末尾统一 commit）。
-   若该命令不可用，退化为 `python benchmarks/make_trend.py && python benchmarks/make_dashboard.py`。
+   ledger 是只追加的，所以**每轮记账都会让登记表过期**；重建是发布步骤的一部分，不能靠“记得再跑一次”。
+   若该命令不可用，退化为 `python scripts/gate_registry.py && python benchmarks/make_trend.py && python benchmarks/make_dashboard.py`。
    最后 `git add -A && git commit -m "bench(<id>): ledger + vNNN + dashboard"`，视情况 `git push origin prerelease`。
 10) 释放锁：`python scripts/cycle_guard.py release --run-id <id>`。
 11) 最后只输出一行：`cycle <id> | <accepted/rejected> | perf_index=<x> | B8 <a>→<b> tok/s | acc <n>/12 | ver=<vNNN 或 -> | branch <name> | <证据路径>`。若被锁占用则输出 `cycle skipped: lock_busy`。

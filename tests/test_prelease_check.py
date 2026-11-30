@@ -15,6 +15,11 @@ a stale dashboard.  The provenance header (branch, short sha, subject) and the
 ``generated_at`` stamp legitimately differ between the commit that recorded the
 dashboard and whatever is checked out later -- including a bench branch -- and
 must not be mistaken for staleness.
+
+The gate registry is the second derived artifact (``gate_registry.json`` +
+``GATE_REGISTRY.md``).  It is a pure function of the ledger and the archived gate
+directories -- no clock, no git -- so it is compared byte for byte, with no
+masking, and publication owns rewriting it: every recorded cycle invalidates it.
 """
 
 import json
@@ -39,6 +44,20 @@ def dashboard_copy(tmp_path, monkeypatch):
         (tmp_path / name).write_text(source.read_text())
     monkeypatch.setattr(pp, "DASHBOARD", tmp_path)
     return tmp_path
+
+
+@pytest.fixture()
+def registry_copy(tmp_path, monkeypatch):
+    """Point the registry check at a throwaway copy of the committed artifacts."""
+    root = tmp_path / "results"
+    root.mkdir()
+    for name in pp.REGISTRY_FILES:
+        source = pp.RESULTS / name
+        if not source.exists():  # pragma: no cover - artifacts are committed
+            pytest.skip(f"benchmarks/results/{name} is missing")
+        (root / name).write_text(source.read_text())
+    monkeypatch.setattr(pp, "RESULTS", root)
+    return root
 
 
 def test_mask_volatile_blanks_the_stamp_and_every_provenance_value():
@@ -85,7 +104,7 @@ def test_check_never_writes_into_the_working_tree(dashboard_copy):
     assert sorted(p.name for p in dashboard_copy.iterdir()) == sorted(pp.DASHBOARD_FILES)
 
 
-def test_cli_exits_zero_on_a_clean_tree_and_one_when_stale(dashboard_copy, monkeypatch):
+def test_cli_exits_zero_on_a_clean_tree_and_one_when_stale(dashboard_copy, registry_copy, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["prelease_publish.py", "--check"])
 
     assert pp.main() == 0
@@ -94,6 +113,64 @@ def test_cli_exits_zero_on_a_clean_tree_and_one_when_stale(dashboard_copy, monke
     data = json.loads(path.read_text())
     data["summary"]["accepted"] = -1
     path.write_text(json.dumps(data, indent=1, ensure_ascii=False))
+
+    assert pp.main() == 1
+
+
+def test_fresh_registry_is_not_reported_stale(registry_copy):
+    # No provenance and no clock in the registry: identical inputs, identical bytes.
+    assert pp.stale_registry_paths() == []
+
+
+def test_a_drifted_registry_is_reported_stale(registry_copy):
+    path = registry_copy / "GATE_REGISTRY.md"
+    path.write_text(path.read_text() + "\n")  # a single stray byte is staleness
+
+    assert pp.stale_registry_paths() == ["benchmarks/results/GATE_REGISTRY.md"]
+
+
+def test_a_missing_registry_artifact_is_reported_stale(registry_copy):
+    (registry_copy / "gate_registry.json").unlink()
+
+    assert pp.stale_registry_paths() == ["benchmarks/results/gate_registry.json (missing)"]
+
+
+def test_stale_derived_paths_covers_the_dashboard_and_the_registry(dashboard_copy, registry_copy):
+    (registry_copy / "gate_registry.json").write_text("{}\n")
+    path = dashboard_copy / "dashboard.json"
+    data = json.loads(path.read_text())
+    data["summary"]["accepted"] = -1
+    path.write_text(json.dumps(data, indent=1, ensure_ascii=False))
+
+    stale = pp.stale_derived_paths([pp.git_provenance()])
+
+    assert stale == [
+        "benchmarks/results/dashboard/dashboard.json",
+        "benchmarks/results/gate_registry.json",
+    ]
+
+
+def test_registry_blocks_publish_only_for_this_runs_own_violation():
+    registry = {"invariant": {"violations": ["123839", "130523"]}}
+
+    assert pp.registry_blocks_publish("123839", registry) is True
+    assert pp.registry_blocks_publish("182109", registry) is False
+    # No run id (a hand publish) or no registry (--no-registry) never blocks.
+    assert pp.registry_blocks_publish("", registry) is False
+    assert pp.registry_blocks_publish("123839", {}) is False
+
+
+def test_registry_file_count_matches_what_the_writer_emits():
+    from scripts import gate_registry as gr
+
+    assert tuple(sorted(gr.render_artifacts(gr.build_registry()))) == tuple(sorted(pp.REGISTRY_FILES))
+
+
+def test_cli_exits_one_when_only_the_registry_is_stale(dashboard_copy, registry_copy, monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["prelease_publish.py", "--check", "--quiet"])
+    assert pp.main() == 0
+
+    (registry_copy / "gate_registry.json").write_text("{}\n")
 
     assert pp.main() == 1
 

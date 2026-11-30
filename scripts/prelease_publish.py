@@ -8,13 +8,18 @@ It performs, in order:
 
 1. ``scripts/version_snapshot.py``   — freeze a ``versions/vNNN`` bundle if this
    run was an accepted merge (idempotent, so re-running is safe);
-2. ``benchmarks/make_trend.py``      — refresh ``PERF_TREND.md`` + ``figs/*.svg``;
-3. ``benchmarks/make_dashboard.py``  — refresh ``results/dashboard/index.html``
+2. ``scripts/gate_registry.py``      — rewrite ``results/gate_registry.json`` and
+   ``results/GATE_REGISTRY.md`` from the ledger (see below);
+3. ``benchmarks/make_trend.py``      — refresh ``PERF_TREND.md`` + ``figs/*.svg``;
+4. ``benchmarks/make_dashboard.py``  — refresh ``results/dashboard/index.html``
    and ``dashboard.json``;
-4. ``scripts/cycle_guard.py``        — assert nothing was written outside the
-   allowed evidence paths and that ``main`` was not touched;
 5. print a terminal summary (with a text sparkline) that goes straight into the
    cycle log.
+
+Step 2 exists because the registry is *derived* from the ledger, and the ledger is
+append-only: every cycle that records a run invalidates the committed registry.
+Leaving it to whoever remembers is how the files drift, so publication owns them
+here.  ``--check`` rebuilds them in memory and byte-compares, nothing is written.
 
 Git is **opt-in** on purpose: the cycle's own final commit already stages
 everything with ``git add -A``, so committing here would leave the cycle commit
@@ -45,16 +50,21 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from benchmarks.make_dashboard import load_cycles  # noqa: E402
+from scripts import gate_registry  # noqa: E402
 
 LEDGER = ROOT / "benchmarks" / "ledger"
-DASHBOARD = ROOT / "benchmarks" / "results" / "dashboard"
-VERSIONS = ROOT / "benchmarks" / "results" / "versions"
+RESULTS = ROOT / "benchmarks" / "results"
+DASHBOARD = RESULTS / "dashboard"
+VERSIONS = RESULTS / "versions"
 
 SPARK = "▁▂▃▄▅▆▇█"
 
 #: Dashboard files that ``--check`` compares.  ``make_dashboard.py`` writes
 #: exactly these two into ``--out-dir``.
 DASHBOARD_FILES = ("dashboard.json", "index.html")
+
+#: Gate-registry artifacts, both written by ``gate_registry.write_registry``.
+REGISTRY_FILES = ("gate_registry.json", "GATE_REGISTRY.md")
 
 #: Everything in the dashboard that legitimately changes between two renders of
 #: the same ledger: the wall clock, and the provenance header.
@@ -166,6 +176,42 @@ def stale_dashboard_paths(provenances: list[tuple[str, str, str]]) -> list[str]:
     return stale
 
 
+def stale_registry_paths() -> list[str]:
+    """Rebuild the gate registry in memory and byte-compare the committed copies.
+
+    Deliberately *not* masked: unlike the dashboard, every byte of the registry
+    is a function of the ledger and the archived evidence directories -- there is
+    no clock and no git provenance in it, so a difference is real staleness.
+    """
+    fresh = gate_registry.render_artifacts(gate_registry.build_registry())
+    stale: list[str] = []
+    for name in REGISTRY_FILES:
+        rel = f"benchmarks/results/{name}"
+        committed = RESULTS / name
+        if not committed.exists():
+            stale.append(f"{rel} (missing)")
+        elif committed.read_text() != fresh[name]:
+            stale.append(rel)
+    return stale
+
+
+def stale_derived_paths(provenances: list[tuple[str, str, str]]) -> list[str]:
+    """Every committed artifact that no longer matches its inputs."""
+    return [*stale_dashboard_paths(provenances), *stale_registry_paths()]
+
+
+def registry_blocks_publish(run_id: str, registry: dict) -> bool:
+    """Would publishing this run bake its own invariant violation into the repo?
+
+    Pre-existing violations (older, immutable ledger rows) are reported but do
+    not block: the ledger is append-only, so they can never be repaired here and
+    refusing to publish would wedge the cycle for good.
+    """
+    if not run_id or not registry:
+        return False
+    return run_id in registry.get("invariant", {}).get("violations", [])
+
+
 def sparkline(values: list[float]) -> str:
     """Compact ASCII view of the perf_index history for terminal summaries."""
     clean = [v for v in values if v is not None]
@@ -230,6 +276,7 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="verify only, write nothing")
     parser.add_argument("--no-trend", action="store_true", help="skip make_trend.py")
     parser.add_argument("--no-dashboard", action="store_true", help="skip make_dashboard.py")
+    parser.add_argument("--no-registry", action="store_true", help="skip gate_registry.py")
     parser.add_argument("--commit", action="store_true", help="git add/commit the artifacts here")
     parser.add_argument("--push", action="store_true", help="push the commit to origin/prerelease")
     parser.add_argument("--message", default="", help="commit message override")
@@ -259,15 +306,32 @@ def main() -> int:
                 if args.run_id in line:
                     say(line.strip())
 
-    # 2) trend figures ---------------------------------------------------- #
+    # 2) gate registry ---------------------------------------------------- #
+    registry: dict = {}
+    if not args.no_registry:
+        if args.check:
+            registry = gate_registry.build_registry()
+            say(f"gate_registry: {registry['summary']['entries']} entries (in memory, nothing written)")
+        else:
+            registry = gate_registry.write_registry()
+            say(f"gate_registry: {registry['summary']['entries']} entries — {len(REGISTRY_FILES)} files written")
+        violations = registry["invariant"]["violations"]
+        blocking = registry_blocks_publish(args.run_id, registry)
+        for run_id in violations:
+            if run_id == args.run_id and blocking:
+                say(f"! invariant violated by THIS run: {run_id}")
+            else:
+                say(f"! 既有 invariant 违规（历史条目，无法修复）: {run_id}")
+
+    # 3) trend figures ---------------------------------------------------- #
     if not args.no_trend and not args.check:
         py("benchmarks/make_trend.py")
 
-    # 3) dashboard -------------------------------------------------------- #
+    # 4) dashboard -------------------------------------------------------- #
     stale: list[str] = []
     if not args.no_dashboard:
         if args.check:
-            stale = stale_dashboard_paths([git_provenance()])
+            stale = stale_derived_paths([git_provenance()])
             for path in stale:
                 say(f"stale: {path}")
             if not stale:
@@ -276,7 +340,7 @@ def main() -> int:
             proc = run([sys.executable, "benchmarks/make_dashboard.py"])
             say(proc.stdout.strip())
 
-    # 4) sanity: the ledger is append-only, so nothing tracked may be modified
+    # 5) sanity: the ledger is append-only, so nothing tracked may be modified
     touched = git("diff", "--name-only", "--", "benchmarks/ledger", check=False)
     if touched:
         say(f"! ledger 被修改（应为只追加）：{touched.splitlines()[:3]}")
@@ -284,7 +348,7 @@ def main() -> int:
     if staged:
         say(f"! ledger 有已暂存的修改：{staged.splitlines()[:3]}")
 
-    # 5) summary ---------------------------------------------------------- #
+    # 6) summary ---------------------------------------------------------- #
     latest = None
     if VERSIONS.exists():
         index = VERSIONS / "index.json"
@@ -328,9 +392,14 @@ def main() -> int:
                 say("pushed: origin/prerelease")
 
     del files
+    blocked = registry_blocks_publish(args.run_id, registry)
+    if blocked:
+        say("")
+        say(f"invariant: run {args.run_id} would be published as a G4 violation; refusing to publish")
     if stale:
         say("")
-        say(f"--check: {len(stale)} dashboard artifact(s) are STALE; re-run without --check to republish")
+        say(f"--check: {len(stale)} derived artifact(s) are STALE; re-run without --check to republish")
+    if stale or blocked:
         return 1
     return 0
 
