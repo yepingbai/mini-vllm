@@ -50,6 +50,17 @@ class Config:
             raise ValueError("kvcache_block_size must be positive")
         if not 1 <= self.tensor_parallel_size <= 8:
             raise ValueError("tensor_parallel_size must be in [1, 8]")
+        # The only field that never had a check, and the one that silently
+        # reserves nonsense: model_runner multiplies the whole KV budget by it,
+        # so 0 reserves nothing, a negative or NaN reserves garbage, and >1
+        # promises memory that does not exist.  NaN fails this comparison too,
+        # which is the point.  On CPU the value is ignored entirely (a fixed 0.5
+        # budget is hardcoded), but a config that cannot run on GPU must still be
+        # rejected at construction rather than at the first step.
+        if not 0 < self.gpu_memory_utilization <= 1:
+            raise ValueError(
+                f"gpu_memory_utilization must be in (0, 1], got {self.gpu_memory_utilization!r}"
+            )
         if self.max_num_batched_tokens < self.kvcache_block_size:
             # A single prefill chunk must be able to fill at least one block.
             self.max_num_batched_tokens = self.kvcache_block_size
