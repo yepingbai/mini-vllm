@@ -16,7 +16,8 @@ B decision vs passed; C prose perf_index / range vs
 perf_index / perf_index_range; D prose dispatch counts vs delta / per_step; E
 test_suite.result and pytest.json.summary vs pytest.json.passed (E1 treats a
 payload with no integer as a hard error for the same schema-era records A7
-makes ship the file, so the artifact cannot be present and empty); G prose ratios
+makes ship the file, so the artifact cannot be present and empty); E4 refuses a
+green claim whose own failed/errors count is non-zero; G prose ratios
 (advisory). Usage: python scripts/check_evidence.py [--since CYCLE] [PATH ...]
 Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 """
@@ -208,7 +209,7 @@ def check_dir(dp, cyc, rep):
                 add(rep, cyc, "ERROR", "D1-" + fld,
                     f"prose {m.group(0)!r} but field {fld}={dcp[fld]}", fp, q)
     # E. pytest count vs pytest.json
-    pt, ptp = None, os.path.join(dp, "pytest.json")
+    pt, ptp, p = None, os.path.join(dp, "pytest.json"), {}
     if os.path.exists(ptp):
         try:
             with open(ptp, encoding="utf-8") as f:
@@ -244,6 +245,26 @@ def check_dir(dp, cyc, rep):
     if m and pt is not None and int(m.group(1)) != pt:
         add(rep, cyc, "ERROR", "E3-test-count",
             f"test_suite.result says {m.group(1)} passed but pytest.json says {pt}", fp, loc(fp, '"result"'))
+    # E4: E0-E3 read `passed` and the prose `summary` only; the `failed` and
+    # `errors` counts that sit beside them were never read at all, in either the
+    # shipped pytest.json or the record's own test_suite block (the shape the
+    # five newest records already use: {"passed": N, "failed": 0, ...}). A
+    # record that claims a green run could therefore carry counts that say
+    # tests failed or could not be collected, and the run still ended PASS.
+    # This binds the record's positive claim to the counts the record itself
+    # ships, so it adjudicates no benchmark measurement and needs no bar: any
+    # non-zero count contradicts the claim. Not era-gated, because a stated
+    # contradiction is refused wherever it appears -- the same reason B4 is not
+    # era-gated. No gate_invoked=False escape: the unit suite runs whether or
+    # not a gate was burned.
+    if verdict == "passed" or d.get("passed") is True:
+        for label, src, where in (("pytest.json", p, ptp), ("test_suite", ts, fp)):
+            for fld in ("failed", "errors"):
+                n = src.get(fld) if isinstance(src, dict) else None
+                if num(n) and n > 0:
+                    add(rep, cyc, "ERROR", "E4-pytest-not-green",
+                        f"record claims a pass but {label} {fld}={n}",
+                        where, loc(where, f'"{fld}"'))
     # G. advisory: prose ratio list vs recorded ratio
     ratios = cm.get("ratios") if isinstance(cm.get("ratios"), dict) else {}
     for m in re.finditer(r"(decode_b[18])[^\n]{0,90}?ratios?\s+([\d.]+(?:/[\d.]+)*)", reason, re.I):

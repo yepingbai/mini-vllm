@@ -18,7 +18,7 @@ spec.loader.exec_module(ce)
 def make_gate(root, cycle, reason, *, perf_index=1.0, decision="rejected",
               passed=False, delta=-13, per_step=-364, pytest_passed=10,
               pytest_summary="10 passed", result="10 passed",
-              index_range=None, ratios=None):
+              index_range=None, ratios=None, pytest_extra=None):
     d = {
         "cycle": cycle,
         "kind": "no_gate",
@@ -41,8 +41,10 @@ def make_gate(root, cycle, reason, *, perf_index=1.0, decision="rejected",
     gate.mkdir(parents=True)
     (gate / "no_gate.json").write_text(json.dumps(d), encoding="utf-8")
     if pytest_passed is not None:
-        (gate / "pytest.json").write_text(json.dumps({
-            "passed": pytest_passed, "summary": pytest_summary}), encoding="utf-8")
+        payload = {"passed": pytest_passed, "summary": pytest_summary}
+        if pytest_extra:
+            payload.update(pytest_extra)
+        (gate / "pytest.json").write_text(json.dumps(payload), encoding="utf-8")
     return gate
 
 
@@ -554,3 +556,118 @@ def test_pre_schema_passed_true_without_a_decision_stays_exempt(tmp_path):
         "passed": True, "perf_index": 1.0, "schema_version": 1}), encoding="utf-8")
     _, _, bad = scan(gate)
     assert bad == []
+
+
+# --- E4: E0-E3 only ever read `passed` (and the prose `summary`), so the
+# --- `failed`/`errors` counts next to them were dead fields: a record claiming
+# --- a green run could ship a pytest.json -- or carry a test_suite block --
+# --- whose own counts say tests failed, and the run ended PASS. Measured on
+# --- c0c5bdd: a schema-era no_gate.json with decision=passed/passed=true,
+# --- perf_index 1.05, test_suite.result "640 passed" and a matching
+# --- pytest.json {"passed": 640, "failed": 12, "summary": "640 passed, 12
+# --- failed"} printed ERRORS: 0 / RESULT: PASS and exited 0; the same record
+# --- with "errors": 3 did too.  The counts are the record's own corroboration,
+# --- so binding them to its own positive claim adjudicates no measurement.
+
+def test_a_green_claim_cannot_ship_a_pytest_json_with_failing_tests(tmp_path):
+    gate = make_gate(tmp_path, "990080", "merged it.", perf_index=1.05,
+                     decision="passed", passed=True, pytest_passed=640,
+                     pytest_summary="640 passed, 12 failed",
+                     result="640 passed", pytest_extra={"failed": 12})
+    report, _, bad = scan(tmp_path)
+    assert [f["check"] for f in bad] == ["E4-pytest-not-green"]
+    assert "pytest.json failed=12" in bad[0]["msg"]
+    assert bad[0]["path"].endswith("pytest.json")
+    assert ce.main([str(tmp_path), "--baseline", str(BASELINE)]) == 1
+
+
+def test_one_failing_test_is_enough(tmp_path):
+    """Threshold-free: the bar is zero, so `failed: 1` must bite too."""
+    gate = make_gate(tmp_path, "990085", "merged it.", perf_index=1.05,
+                     decision="passed", passed=True, pytest_passed=640,
+                     pytest_summary="640 passed, 1 failed", result="640 passed",
+                     pytest_extra={"failed": 1})
+    _, _, bad = scan(tmp_path)
+    assert [f["check"] for f in bad] == ["E4-pytest-not-green"]
+    assert "failed=1" in bad[0]["msg"]
+
+
+def test_collection_errors_are_refused_as_well_as_failures(tmp_path):
+    gate = make_gate(tmp_path, "990081", "merged it.", perf_index=1.05,
+                     decision="passed", passed=True, pytest_passed=640,
+                     pytest_summary="640 passed", result="640 passed",
+                     pytest_extra={"errors": 2})
+    _, _, bad = scan(tmp_path)
+    assert [f["check"] for f in bad] == ["E4-pytest-not-green"]
+    assert "errors=2" in bad[0]["msg"]
+
+
+def test_a_green_claim_cannot_carry_failures_in_its_own_test_suite_block(tmp_path):
+    """The five newest records inline the pytest payload under test_suite."""
+    gate = make_gate(tmp_path, "990082", "merged it.", perf_index=1.05,
+                     decision="passed", passed=True, pytest_passed=640,
+                     pytest_summary="640 passed", result="640 passed")
+    rewrite(gate, test_suite={"result": "640 passed", "failed": 7})
+    _, _, bad = scan(tmp_path)
+    assert [f["check"] for f in bad] == ["E4-pytest-not-green"]
+    assert "test_suite failed=7" in bad[0]["msg"]
+    assert bad[0]["path"].endswith("no_gate.json")
+
+
+def test_a_red_record_may_ship_a_red_suite(tmp_path):
+    """No green claim, so a red suite is the ordinary rejected shape."""
+    gate = make_gate(tmp_path, "990083", "sub-bar, held back.", perf_index=0.99,
+                     decision="rejected", passed=False, pytest_passed=640,
+                     pytest_summary="640 passed, 12 failed",
+                     result="640 passed", pytest_extra={"failed": 12})
+    report, _, bad = scan(tmp_path)
+    assert bad == [] and errors(report) == []
+    assert ce.main([str(tmp_path), "--baseline", str(BASELINE)]) == 0
+
+
+def test_a_green_record_with_a_clean_suite_stays_green(tmp_path):
+    gate = make_gate(tmp_path, "990084", "merged it.", perf_index=1.05,
+                     decision="passed", passed=True, pytest_passed=640,
+                     pytest_summary="640 passed", result="640 passed",
+                     pytest_extra={"failed": 0, "errors": 0})
+    report, _, bad = scan(tmp_path)
+    assert bad == [] and errors(report) == []
+    assert ce.main([str(tmp_path), "--baseline", str(BASELINE)]) == 0
+
+
+def test_a_green_claim_without_a_pytest_json_still_scan_cleanly(tmp_path):
+    """E4 must not assume the artifact exists: a pre-schema record may omit it.
+
+    A7 is era-gated, so this dir is legitimately green; the point is that the
+    E4 predicate reads an initialised payload instead of raising NameError and
+    turning the whole validator into a crash (which would also be loud, but
+    the pre-schema exemption has to keep working).
+    """
+    gate = tmp_path / "120806"
+    gate.mkdir()
+    (gate / "no_gate.json").write_text(json.dumps({
+        "run_id": "120806", "kind": "no_gate", "reason": "legacy dir.",
+        "passed": True, "perf_index": 1.0, "schema_version": 1}),
+        encoding="utf-8")
+    _, _, bad = scan(gate)
+    assert bad == []
+
+
+def test_pre_schema_green_claim_with_failing_tests_is_still_refused(tmp_path):
+    """E4 is not era-gated: a stated contradiction is refused wherever it is.
+
+    Same reason B4 has no era gate -- the claim and the count are both in the
+    record, so the schema generation does not decide whether they may disagree.
+    """
+    gate = tmp_path / "120807"
+    gate.mkdir()
+    (gate / "no_gate.json").write_text(json.dumps({
+        "run_id": "120807", "kind": "no_gate", "reason": "legacy dir.",
+        "passed": True, "perf_index": 1.0, "schema_version": 1}),
+        encoding="utf-8")
+    (gate / "pytest.json").write_text(json.dumps({
+        "passed": 10, "failed": 3, "summary": "10 passed, 3 failed"}),
+        encoding="utf-8")
+    _, _, bad = scan(gate)
+    assert [f["check"] for f in bad] == ["E4-pytest-not-green"]
+    assert "failed=3" in bad[0]["msg"]
