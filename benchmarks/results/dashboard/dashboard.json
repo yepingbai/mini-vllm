@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T06:05:26+0800",
+ "generated_at": "2026-12-01T06:20:30+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "c2f48cdf",
-  "head_subject": "fix(ledger): publish each row atomically so an interrupted record leaves no row"
+  "head_sha": "5403ec47",
+  "head_subject": "fix(report): refuse to publish RESULTS.md when the run provenance files are absent"
  },
  "summary": {
-  "cycles": 127,
+  "cycles": 128,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1535,6 +1535,18 @@
    "n": 127,
    "run_id": "055436",
    "created_at": "2026-12-01T06:05:24+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 128,
+   "run_id": "060611",
+   "created_at": "2026-12-01T06:20:28+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,

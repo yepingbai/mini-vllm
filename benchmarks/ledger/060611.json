@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "060611",
+  "created_at": "2026-12-01T06:20:28+0800",
+  "branch": "prerelease",
+  "proposal_id": "verification-060611",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:verification-060611",
+  "tl_signoff": "TL approved 1 of 8 (verification: fail closed when RESULTS.md has no provenance) and deferred release-engineering (cycle_guard release still check-then-delete; 20/20 -> 0/20 under a 50 ms widened window, next default), runtime-threads (--check cannot see PERF_TREND.md or the two perf figures, 8 -> 11 paths), gemm-linear (tests-only loader atomicity module), decode-sampling (streaming error contract + chat-template G0 package), memory-capacity (capacity-report pins), attn-kv (prefix-eviction pins) and prefill-sched (per-step KV invariant pins). Re-ran the decisive repro myself with the real CLI on a pristine extract: removing hw.json exits 0 and publishes a false 'S0 did not run' line with 30 lines silently dropped including the whole MFU subsection; removing env.json exits 0 with '0.00 GB' weights, 'about 0 KB' per-token KV and 7 rows of 0.0% MFU; patched, both exit 1 naming the file and RESULTS.md stays f4127bed...; intact data byte-identical (RESULTS.md + s1/s2/s3); 746 -> 752 with a 4 failed / 74 passed negative control.",
+  "decision": "rejected",
+  "reason": "benchmarks/results/RESULTS.md is a committed, quoted artifact whose provenance half benchmarks/make_report.py would invent. load_hw/load_env (65-70) returned {} for a missing file and main() refused only on a malformed summary.csv or zero rows, so a truncated or S0-less run exited 0 and published quantitative claims that came from the renderer's zero-defaults instead of measurement. Reproduced with the real CLI on a pristine extract: with hw.json removed the run exited 0 and RESULTS.md stated 'hardware probe not collected (S0 did not run)' -- a claim about a run it cannot observe -- while the hardware table, both sampling-noise notes, the weight/bandwidth paragraph, both section-1 roofline bullets and the entire '### 12.1 MFU' subsection silently vanished (30 lines) and the survivors renumbered; with env.json removed it exited 0 and printed '0.00 GB' weights, 'about 0 KB' KV read per token, 7 rows of 0.0% MFU and the verdict 'the busiest configuration uses only 0.0% of peak compute'. Reachable because bench_cpu.py writes hw.json only as S0's last statement, reset_outputs unlinks it under --fresh, and the scenario loop swallows every exception while main still returns 0. The guard is a presence check (REQUIRED_PROVENANCE, missing_provenance()) placed after the missing-summary test and before build_figures(), so a refused run exits 1, names the absent file, and leaves the published report and figures byte-identical. load_hw/load_env stay tolerant (the empty-dict render tests still pass) and with both files present the code walks exactly the same statements: RESULTS.md and figs/s1-s3 still hash to the committed blobs.",
+  "notes": "no_gate cycle: one publish-integrity variable outside mini_vllm/, 0 lines under the timed path. Still open in the same file (deliberately untouched, different variable): hardcoded measured literals at :822-857, a partial hw.json without matmul_gflops_fp32 silently skipping MFU, a partial env.json printing 0.00 GB / 0 KB, render_report:511 'if env:', and line_chart/bar_chart emitting a blank valid <svg>. Residuals carried: release-engineering lock race, --check blindness to PERF_TREND.md/figs, non-atomic derived-artifact writers, an untracked crash tmp invisible to *.json readers.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/060611/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
