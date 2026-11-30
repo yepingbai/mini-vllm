@@ -140,12 +140,20 @@ class BlockManager:
         seq.num_cached_tokens = 0
         seq.block_table.clear()
 
+    def _needs_new_block(self, seq: Sequence) -> bool:
+        # A decode step writes the token at index ``len(seq) - 1``, so a new
+        # block is needed exactly when that index opens a block.  Deriving it
+        # from the block table rather than ``len(seq) % block_size == 1`` also
+        # covers ``block_size == 1``, where the modulo is never 1 and the table
+        # would freeze at the prompt length (IndexError in hash_blocks with
+        # prefix caching on, silent KV overwrites with it off).
+        return len(seq.block_table) < (len(seq) - 1) // self.block_size + 1
+
     def can_append(self, seq: Sequence) -> bool:
-        # A new block is needed exactly when the sequence starts a new block.
-        return len(self.free_block_ids) >= (len(seq) % self.block_size == 1)
+        return len(self.free_block_ids) >= self._needs_new_block(seq)
 
     def may_append(self, seq: Sequence) -> None:
-        if len(seq) % self.block_size == 1:
+        if self._needs_new_block(seq):
             seq.block_table.append(self._allocate_block())
 
     def hash_blocks(self, seq: Sequence) -> None:
