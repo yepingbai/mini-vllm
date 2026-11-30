@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T05:21:58+0800",
+ "generated_at": "2026-12-01T05:33:29+0800",
  "git": {
-  "branch": "bench-dev-improved-050312-agent1",
-  "head_sha": "24f0b13a",
-  "head_subject": "fix(bench): make_trend plots one throughput definition on both sides"
+  "branch": "prerelease",
+  "head_sha": "1e8bd6fa",
+  "head_subject": "fix(release): refuse to reuse an immutable vNNN bundle whose manifest is unreadable"
  },
  "summary": {
-  "cycles": 124,
+  "cycles": 125,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1499,6 +1499,18 @@
    "n": 124,
    "run_id": "050312",
    "created_at": "2026-12-01T05:21:56+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 125,
+   "run_id": "052241",
+   "created_at": "2026-12-01T05:33:27+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
