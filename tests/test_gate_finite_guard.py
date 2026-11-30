@@ -12,8 +12,11 @@ disagreed about what such a sample means.
 These tests are synthetic: no model, no server, no git, no real gate run.
 ``_legacy_decide`` is a verbatim copy of the pre-patch verdict logic
 (HEAD 07ce192, scripts/run_gate.py:336-376) and exists only to prove that the
-guard is a strict tightening: every all-finite run must produce byte-identical
-``passed``/``failure_reasons``.
+guard is a strict tightening: every all-finite run with a complete round set
+must produce byte-identical ``passed``/``failure_reasons``.  (An *incomplete*
+round list is the one deliberate divergence: since cycle 220003 it is a hard
+``rounds_incomplete`` failure, because a gate with no finished round cannot
+certify anything.)
 """
 
 from __future__ import annotations
@@ -76,6 +79,18 @@ def _metrics_from_raw(raw: dict) -> dict:
             RATIO_KEY[case]: run_gate.case_ratio(case, base, cand),
         }
     return metrics
+
+
+def _rounds(perf_index: float = 1.05, count: int = 4) -> list[dict]:
+    """A *complete* round set, all above the consistency floor.
+
+    Cycle 220003 made an incomplete round list a hard failure
+    (``rounds_incomplete:<n>/<rounds>``), so a parity fixture must supply
+    ``args.rounds`` finite rounds or the new rule — not the defect under test —
+    would be the reason it fails.  Deliberately incomplete round lists are
+    exercised in ``tests/test_gate_min_samples.py``.
+    """
+    return [{"perf_index": perf_index} for _ in range(count)]
 
 
 def _metrics(ratios: tuple, cvs: tuple[float, float] = (0.01, 0.01)) -> dict:
@@ -156,7 +171,7 @@ def test_nan_sample_is_a_hard_failure():
         assert math.isfinite(metrics[case]["candidate"]["primary_tok_s"])
         assert math.isfinite(metrics[case]["candidate"]["ttft_p50_ms"])
 
-    _, gate_reasons = run_gate.decide(metrics, [], _args(), set())
+    _, gate_reasons = run_gate.decide(metrics, _rounds(), _args(), set())
     assert run_gate.verdict(reasons + gate_reasons) is False
 
 
@@ -167,17 +182,17 @@ def test_nan_perf_index_would_have_passed_the_old_verdict():
     assert math.isnan(statistics.median([100.0, nan, 100.0]))
 
     metrics = _metrics((1.05, 1.05, 1.05))
-    _, legacy_reasons = _legacy_decide(metrics, [], _args(), set())
+    _, legacy_reasons = _legacy_decide(metrics, _rounds(), _args(), set())
     assert legacy_reasons == []
     assert run_gate.verdict(legacy_reasons) is True
 
     metrics["decode_b1"]["ratio_tok_s"] = nan  # what a NaN sample used to yield
-    legacy_index, legacy_reasons = _legacy_decide(metrics, [], _args(), set())
+    legacy_index, legacy_reasons = _legacy_decide(metrics, _rounds(), _args(), set())
     assert math.isnan(legacy_index)
     assert legacy_reasons == []  # every comparison is False for NaN
     assert (legacy_index < 1.03) is False
 
-    index, reasons = run_gate.decide(metrics, [], _args(), set())
+    index, reasons = run_gate.decide(metrics, _rounds(), _args(), set())
     assert math.isnan(index)
     assert reasons == ["perf_index_not_finite:nan"]
     assert run_gate.verdict(reasons) is False
@@ -202,14 +217,14 @@ def test_inf_sample_is_a_hard_failure():
     for case in CASES:
         assert math.isfinite(metrics[case]["candidate"]["primary_tok_s"])
 
-    _, gate_reasons = run_gate.decide(metrics, [], _args(), set())
+    _, gate_reasons = run_gate.decide(metrics, _rounds(), _args(), set())
     assert run_gate.verdict(reasons + gate_reasons) is False
 
 
 def test_inf_ratio_fails_instead_of_sailing_past_the_floor():
     metrics = _metrics((1.05, 1.05, 1.05))
     metrics["decode_b8"]["ratio_tok_s"] = float("inf")
-    index, reasons = run_gate.decide(metrics, [], _args(), set())
+    index, reasons = run_gate.decide(metrics, _rounds(), _args(), set())
     assert index == float("inf")
     assert reasons == ["perf_index_not_finite:inf"]
     assert run_gate.verdict(reasons) is False
@@ -236,7 +251,7 @@ def test_legitimately_missing_value_is_not_called_corrupt():
     assert run_gate.sample_failure_reasons(raw) == []
     metrics = _metrics_from_raw(raw)
     assert metrics["prefill_512"]["baseline"]["decode_tok_s"] is None
-    _, reasons = run_gate.decide(metrics, [], _args(), set())
+    _, reasons = run_gate.decide(metrics, _rounds(), _args(), set())
     assert run_gate.verdict(reasons) is True
 
 
@@ -292,26 +307,26 @@ def _recorded_112001():
 
 
 def _passing():
-    return _metrics((1.05, 1.05, 1.05)), [], _args(), set()
+    return _metrics((1.05, 1.05, 1.05)), _rounds(), _args(), set()
 
 
 def _cv_breach():
-    return _metrics((1.05, 1.05, 1.05), cvs=(0.01, 0.09)), [], _args(), set()
+    return _metrics((1.05, 1.05, 1.05), cvs=(0.01, 0.09)), _rounds(), _args(), set()
 
 
 def _sentinel_wide_band():
     # Sentinel case: 0.92 ratio and 0.15 spread are inside its wider band.
-    return _metrics((0.92, 1.05, 1.05), cvs=(0.01, 0.15)), [], _args(), {"decode_b8"}
+    return _metrics((0.92, 1.05, 1.05), cvs=(0.01, 0.15)), _rounds(), _args(), {"decode_b8"}
 
 
 def _missing_ratio():
-    return _metrics((1.05, 1.05, None)), [], _args(), set()
+    return _metrics((1.05, 1.05, None)), _rounds(), _args(), set()
 
 
 def _inconsistent_rounds():
     return (
         _metrics((1.05, 1.05, 1.05)),
-        [{"perf_index": value} for value in (0.99, 1.0, 1.01)],
+        [{"perf_index": value} for value in (0.99, 1.0, 1.01, 1.0)],
         _args(),
         set(),
     )
@@ -323,7 +338,7 @@ def _no_consistency():
 
 
 def _below_floor():
-    return _metrics((1.05, 1.02, 1.05)), [], _args(), set()
+    return _metrics((1.05, 1.02, 1.05)), _rounds(), _args(), set()
 
 
 SCENARIOS = {
@@ -371,8 +386,8 @@ def test_finite_raw_end_to_end_is_unchanged():
         }
         assert metrics[case]["baseline"]["samples"] == 4
 
-    legacy = _legacy_decide(metrics, [], _args(), set())
-    new = run_gate.decide(metrics, [], _args(), set())
+    legacy = _legacy_decide(metrics, _rounds(), _args(), set())
+    new = run_gate.decide(metrics, _rounds(), _args(), set())
     assert new == legacy
     assert run_gate.verdict(new[1]) is True
 

@@ -242,9 +242,17 @@ def decide(
 
     if not args.no_consistency and args.rounds > 1:
         values = [r.get("perf_index") for r in rounds if finite(r.get("perf_index"))]
+        # A round only carries a perf_index when all three of its case ratios are
+        # finite, so `values` can be shorter than --rounds -- or empty -- when a
+        # round lost one case.  That used to be treated as "nothing to check" and
+        # the run could still pass on the pooled ratios alone, i.e. a gate could
+        # certify a run with zero complete ABBA rounds.  Missing rounds fail
+        # closed instead; --no-consistency remains the explicit opt-out.
+        if len(values) < args.rounds:
+            reasons.append(f"rounds_incomplete:{len(values)}/{args.rounds}")
         # Median (not every round) so one noisy round does not veto a real
         # win; a genuine regression still moves the median below 1.0.
-        if values and median(values) <= 1.0:
+        elif median(values) <= 1.0:
             reasons.append("rounds_not_consistent:" + ",".join(f"{v:.3f}" for v in values))
     return perf_index, reasons
 

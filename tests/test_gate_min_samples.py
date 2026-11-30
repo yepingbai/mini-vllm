@@ -119,3 +119,32 @@ def test_uncomputable_cv_fails_even_when_samples_are_sufficient():
             assert f"{case}.{side}.ttft_cv_missing" in reasons
             assert not any(f"{case}.{side}.insufficient_samples" in r for r in reasons)
     assert run_gate.verdict(reasons) is False
+
+
+def test_a_gate_cannot_certify_a_run_with_no_complete_round():
+    """The 4-round consistency rule must not be vacuous.
+
+    A round carries a ``perf_index`` only when all three of its case ratios are
+    finite.  When every round lost one case the list of round indices was empty,
+    ``if values and median(values) <= 1.0`` short-circuited, and the pooled
+    ratios alone could pass the gate -- so the run was certified without a
+    single complete ABBA round.
+    """
+    raw = _raw([_rep()] * 2, [_rep(decode=5.5 * 1.05, out=5.75 * 1.05)] * 2)
+    metrics = _metrics_from_raw(raw)
+    args = _args()
+
+    incomplete = [{"perf_index": None} for _ in range(args.rounds)]
+    perf_index, reasons = run_gate.decide(metrics, incomplete, args, set())
+    assert perf_index is not None and perf_index >= 1.03, perf_index
+    assert any(r.startswith("rounds_incomplete:0/4") for r in reasons), reasons
+
+    # a partial run fails too: 3 of 4 rounds is not the advertised 4-round gate
+    partial = [{"perf_index": 1.06}, {"perf_index": 1.06}, {"perf_index": 1.06}, {}]
+    _, reasons = run_gate.decide(metrics, partial, args, set())
+    assert any(r.startswith("rounds_incomplete:3/4") for r in reasons), reasons
+
+    # complete and consistent still passes, and --no-consistency still opts out
+    complete = [{"perf_index": 1.06} for _ in range(args.rounds)]
+    assert run_gate.decide(metrics, complete, args, set())[1] == []
+    assert run_gate.decide(metrics, incomplete, _args(no_consistency=True), set())[1] == []
