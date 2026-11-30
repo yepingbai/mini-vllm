@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 63**
+- accepted / 总轮次：**7 / 64**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -85,6 +85,7 @@
 | 61 | `145008` | 2026-11-30T15:00:30 | rejected | — | — → — | — → — | — → — | None/None | gate-inert correctness: KV pool and prompt admission validated at startup/request boundary; no perf variable, no gate burned |
 | 62 | `150354` | 2026-11-30T15:11:30 | rejected | — | — → — | — → — | — → — | None/None | gate-inert liveness fix; all perf lanes structurally closed, no gate burned |
 | 63 | `151152` | 2026-11-30T15:17:19 | rejected | — | — → — | — → — | — → — | None/None | gate-inert concurrency-cap fix; all perf lanes structurally closed, no gate burned |
+| 64 | `152002` | 2026-11-30T15:31:20 | rejected | — | — → — | — → — | — → — | None/None | gate-inert correctness landing, no gate burned: min_tokens ban entered only when min_tokens>0, unreachable in the three gate cases |
 
 ## 读图规则
 
