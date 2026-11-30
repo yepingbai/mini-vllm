@@ -188,3 +188,43 @@ def test_deallocate_shared_block_decrements_without_freeing():
     assert manager.num_free_blocks == 8
     assert manager.blocks[shared].ref_count == 0
     assert shared in manager.free_block_ids
+
+
+def test_can_allocate_refuses_when_a_shared_prefix_still_does_not_fit():
+    """A full pool must refuse even when the request shares a cached prefix.
+
+    ``can_allocate`` is the only place the scheduler learns the pool is
+    exhausted.  With prefix caching on it counts a matching prefix as free only
+    while that block is still in use, so the check has to compare the free pool
+    against the *remaining* new blocks instead of ``seq.num_blocks``.  The
+    refusal must also leave the table untouched: it answers a capacity question,
+    it does not half-allocate.
+    """
+    manager = BlockManager(num_blocks=4, block_size=2, enable_prefix_caching=True)
+
+    first = make_seq([1, 2, 3, 4], block_size=2)
+    assert manager.can_allocate(first) == 0
+    manager.allocate(first, 0)
+    first.num_scheduled_tokens = first.num_tokens
+    manager.hash_blocks(first)  # registers the [1, 2] prefix
+    shared = first.block_table[0]
+
+    filler = make_seq([5, 6, 7, 8], block_size=2)
+    assert manager.can_allocate(filler) == 0
+    manager.allocate(filler, 0)
+    assert manager.num_free_blocks == 0
+
+    # Shares [1, 2] but still needs one fresh block, and there is none left.
+    third = make_seq([1, 2, 9, 10], block_size=2)
+    assert manager.can_allocate(third) == -1
+    assert third.block_table == []
+    assert manager.num_free_blocks == 0
+
+    # The refusal was about capacity, not about the prefix: once the owner
+    # finishes, the same sequence is admitted and the block is reused.
+    manager.deallocate(first)
+    assert manager.can_allocate(third) == 1
+    manager.allocate(third, 1)
+    assert third.block_table[0] == shared
+    assert manager.blocks[shared].ref_count == 1
+    assert manager.num_free_blocks == 0
