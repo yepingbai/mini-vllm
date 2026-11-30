@@ -14,37 +14,122 @@ def default_weight_loader(param: nn.Parameter, loaded_weight) -> None:
     param.data.copy_(loaded_weight)
 
 
+def _fused_names(packed_modules_mapping: dict) -> dict[str, set]:
+    """Invert the mapping: fused module name -> every shard id it must receive."""
+    expected: dict[str, set] = {}
+    for fused_name, shard_id in packed_modules_mapping.values():
+        expected.setdefault(fused_name, set()).add(shard_id)
+    return expected
+
+
+def _plan_one(model, weight_name: str, file: str, packed_modules_mapping: dict,
+              fused: dict[str, set]):
+    """Decide what ``weight_name`` should do, without touching any parameter.
+
+    Returns ``("packed", param_name, shard_id)``, ``("plain", param_name, None)``
+    or ``None`` when the tensor is reported and skipped.
+
+    The owning module component (the second-to-last dotted component) must equal
+    a mapping key *exactly*: substring matching is wrong twice over, because
+    ``"up_proj" in "gate_up_proj"`` is true for an already-fused checkpoint and
+    the ``str.replace`` rewrite then yields ``gate_gate_up_proj``.
+    """
+    parts = weight_name.split(".")
+    owner = parts[-2] if len(parts) >= 2 else ""
+    base = os.path.basename(file)
+
+    if owner in packed_modules_mapping:
+        fused_name, shard_id = packed_modules_mapping[owner]
+        parts[-2] = fused_name
+        return "packed", ".".join(parts), shard_id
+
+    if owner in fused:
+        raise ValueError(
+            f"{weight_name!r} in {base} stores the already-fused projection "
+            f"{owner!r}, but this checkpoint format is loaded per shard "
+            f"({sorted(fused[owner], key=str)}). Re-shard it, or load it with the "
+            f"framework that wrote it, before starting the engine."
+        )
+
+    try:
+        param = model.get_parameter(weight_name)
+    except AttributeError:
+        logger.warning(
+            "checkpoint tensor %r in %s matches no parameter of %s; skipping it",
+            weight_name, base, type(model).__name__,
+        )
+        return None
+    return "plain", weight_name, None
+
+
 def load_model(model: nn.Module, path: str) -> None:
     """Copy every safetensors tensor into ``model``.
 
     Packed projections (qkv / gate_up) are matched through
     ``model.packed_modules_mapping`` and sharded by the module's own
-    ``weight_loader``. Tensors that stay unloaded (e.g. a tied ``lm_head``)
-    are only reported, so unusual checkpoints still load.
+    ``weight_loader``.  The whole checkpoint is planned, and validated, before
+    a single byte is copied: a fused parameter is complete only once every shard
+    its layer declares has arrived, because the first shard alone leaves the
+    remaining rows as ``torch.empty`` garbage.  Tensors that never load at all
+    (a tied ``lm_head``, an unused bias) are only reported, so unusual
+    checkpoints still load.
     """
     files = sorted(glob(os.path.join(path, "*.safetensors")))
     if not files:
         raise FileNotFoundError(f"no *.safetensors found in {path}")
 
     packed_modules_mapping = getattr(model, "packed_modules_mapping", {})
-    loaded: set[str] = set()
+    fused = _fused_names(packed_modules_mapping)
 
+    # Phase 1: read only the key names and decide every destination up front.
+    plan: list[tuple[str, str, str, object]] = []
+    arrived: dict[str, set] = {}
+    skipped: list[str] = []
     for file in files:
         with safe_open(file, "pt", "cpu") as f:
             for weight_name in f.keys():
-                for k in packed_modules_mapping:
-                    if k in weight_name:
-                        v, shard_id = packed_modules_mapping[k]
-                        param_name = weight_name.replace(k, v)
-                        param = model.get_parameter(param_name)
-                        param.weight_loader(param, f.get_tensor(weight_name), shard_id)
-                        loaded.add(param_name)
-                        break
+                target = _plan_one(model, weight_name, file, packed_modules_mapping, fused)
+                if target is None:
+                    skipped.append(f"{os.path.basename(file)}:{weight_name}")
+                    continue
+                kind, param_name, shard_id = target
+                plan.append((kind, file, weight_name, param_name, shard_id))
+                if kind == "packed":
+                    arrived.setdefault(param_name, set()).add(shard_id)
+
+    incomplete = [
+        (param_name, fused[param_name.split(".")[-2]], got)
+        for param_name, got in arrived.items()
+        if fused.get(param_name.split(".")[-2]) and got != fused[param_name.split(".")[-2]]
+    ]
+    if incomplete:
+        details = "; ".join(
+            f"{name} received {sorted(map(str, got))} but needs {sorted(map(str, want))}"
+            for name, want, got in sorted(incomplete)
+        )
+        raise ValueError(
+            f"incomplete checkpoint in {path}: packed projection(s) arrived in part: "
+            f"{details}. Refusing to load, because the untouched rows would keep "
+            f"uninitialized torch.empty() data."
+        )
+
+    # Phase 2: nothing can fail on a known-good plan, so apply it.  One open per
+    # file, so a 300-tensor checkpoint is still mapped a handful of times.
+    loaded: set[str] = set()
+    by_file: dict[str, list] = {}
+    for entry in plan:
+        by_file.setdefault(entry[1], []).append(entry)
+    for file, entries in by_file.items():
+        with safe_open(file, "pt", "cpu") as f:
+            for kind, _, weight_name, param_name, shard_id in entries:
+                tensor = f.get_tensor(weight_name)
+                param = model.get_parameter(param_name)
+                if kind == "packed":
+                    param.weight_loader(param, tensor, shard_id)
                 else:
-                    param = model.get_parameter(weight_name)
                     weight_loader = getattr(param, "weight_loader", default_weight_loader)
-                    weight_loader(param, f.get_tensor(weight_name))
-                    loaded.add(weight_name)
+                    weight_loader(param, tensor)
+                loaded.add(param_name)
 
     missing = [name for name, _ in model.named_parameters() if name not in loaded]
     if missing:

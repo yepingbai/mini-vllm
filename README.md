@@ -249,7 +249,7 @@ curl -s http://127.0.0.1:8000/v1/chat/completions \
 | 前缀缓存 | 有 | 有，另可在 `--no-prefix-caching` 关闭以便对比 |
 | 指标 | 无 | `/metrics` Prometheus 文本 + `engine.stats()` |
 | KV 不足 | `assert` 直接崩 | 抢占并重算；彻底放不下时抛可读的 `RuntimeError` |
-| 测试 | 无 | 410 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |
+| 测试 | 无 | 414 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |
 | 压测 | 无 | `benchmarks/`：10 个场景（S0–S9）+ 一键出 SVG 图表与 RESULTS.md |
 | CI | 无 | GitHub Actions：PR 与合并各跑一次，3 个 Python 版本 + CLI/压测链路冒烟 |
 
@@ -281,7 +281,7 @@ pytest -q
   （`S6on`→`S6`）、空数据降级、刻度与 SVG 结构、roofline/MFU/线程效率/前缀缓存
   收益的计算、SLO 判定、章节编号连续、`main()` 端到端。
 
-共 410 个；`pytest -q` 整套约 10 秒跑完（不加载真权重；单文件仍是秒级）。
+共 414 个；`pytest -q` 整套约 10 秒跑完（不加载真权重；单文件仍是秒级）。
 
 ## 持续集成
 
