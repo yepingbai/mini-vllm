@@ -106,6 +106,44 @@ def tests_passed(payload) -> bool | None:
     return passed if isinstance(passed, bool) else None
 
 
+def accuracy_gate(comparison) -> bool:
+    """G2: an accuracy square may only be green on a bound, exact, run-local payload.
+
+    ``bool(payload.get("passed"))`` used to answer this, which certifies
+    ``{"passed": true, "total": 0}`` (nothing was compared), ``{"passed":
+    "false"}`` (a non-empty string), an ``--allow-approx`` payload at 10/12
+    against RELEASE_STANDARD 3.2's exact rule, and a stale payload left in a
+    reused ``--out`` directory beside ``accuracy_failed``.  A failure reason
+    that says the check did not finish now outranks the payload's own claim.
+    """
+    acc = comparison.get("accuracy")
+    if not isinstance(acc, dict):
+        return False
+    if acc.get("passed") is not True:  # only the bool True is a pass
+        return False
+    reasons = comparison.get("failure_reasons") or []
+    if any(str(r).startswith(("accuracy_failed", "accuracy_missing", "accuracy_unbound"))
+           for r in reasons):
+        return False
+    cfg = comparison.get("config")
+    if isinstance(cfg, dict) and cfg.get("accuracy") is False:
+        return False
+    total, exact = acc.get("total"), acc.get("exact")
+    for v in (total, exact):
+        if not isinstance(v, int) or isinstance(v, bool):
+            return False
+    if not 0 < total == exact:  # nothing compared, or an approximate mode
+        return False
+    agree = acc.get("token_agreement")
+    if agree is not None:
+        try:
+            if float(agree) != 1.0:
+                return False
+        except (TypeError, ValueError):
+            return False
+    return acc.get("mode") in (None, "exact")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--comparison", required=True)
@@ -125,7 +163,7 @@ def main() -> None:
     comparison = json.loads(Path(args.comparison).read_text())
     accuracy = comparison.get("accuracy") or {}
     perf_ok = bool(comparison.get("passed"))
-    accuracy_ok = bool(accuracy.get("passed"))
+    accuracy_ok = accuracy_gate(comparison)
     accepted = args.decision == "accepted"
     if accepted and not (perf_ok and accuracy_ok):
         raise SystemExit("refusing to record accepted: performance or accuracy gate did not pass")
@@ -182,11 +220,18 @@ def main() -> None:
         "candidate": comparison.get("candidate"),
         "baseline": comparison.get("baseline"),
         "metrics": comparison.get("metrics"),
+        # Keep the fields G2 was derived from, not just the verdict: mode and the
+        # three hashes are what make a green square auditable after the fact.
         "accuracy": {
             "passed": accuracy.get("passed"),
             "exact": accuracy.get("exact"),
             "total": accuracy.get("total"),
             "token_agreement": accuracy.get("token_agreement"),
+            "mode": accuracy.get("mode"),
+            "git_commit": accuracy.get("git_commit"),
+            "model_sha256": accuracy.get("model_sha256"),
+            "golden_sha256": accuracy.get("golden_sha256"),
+            "invalid_token_ids": accuracy.get("invalid_token_ids"),
         },
         "failure_reasons": comparison.get("failure_reasons", []),
         "gates": gates,

@@ -523,6 +523,14 @@ def main() -> None:
 
         if args.accuracy:
             acc_path = out_dir / "accuracy.json"
+            # A reused --out directory can still hold the PREVIOUS run's payload.
+            # Delete it before the check runs: a stale ``passed: true`` copied next
+            # to ``accuracy_failed`` is a green accuracy square for a check that
+            # never completed in this run.
+            try:
+                acc_path.unlink()
+            except FileNotFoundError:
+                pass
             cmd = [
                 sys.executable, str(ROOT / "benchmarks" / "check_accuracy.py"),
                 "--repo", str(candidate_repo),
@@ -532,10 +540,13 @@ def main() -> None:
                 "--threads", str(args.threads),
             ]
             proc = subprocess.run(cmd)
-            if acc_path.exists():
+            # Only this run's own success may bind the payload to the comparison.
+            if proc.returncode == 0 and acc_path.exists():
                 comparison["accuracy"] = json.loads(acc_path.read_text())
             if proc.returncode != 0:
                 comparison["failure_reasons"].append("accuracy_failed")
+            elif not acc_path.exists():
+                comparison["failure_reasons"].append("accuracy_missing")
 
         comparison["passed"] = verdict(comparison["failure_reasons"])
         comparison["duration_s"] = time.perf_counter() - start
