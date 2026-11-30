@@ -60,6 +60,15 @@ def _store_kvcache_torch(key, value, k_cache, v_cache, slot_mapping):
     # [N, H, D] and [num_blocks, block_size, H, D] -> flat slot view
     flat_k = k_cache.view(-1, k_cache.size(-2), k_cache.size(-1))
     flat_v = v_cache.view(-1, v_cache.size(-2), v_cache.size(-1))
+    if key.dtype == flat_k.dtype and int(slot_mapping.min()) >= 0:
+        # Fast path (the normal decode/prefill case): every token owns a slot,
+        # so the bool mask, its ``any()`` reduction and the boolean indexing of
+        # ``key``/``value`` are all no-ops.  Values written are identical to the
+        # masked path because an all-True mask selects every row unchanged.
+        slots = slot_mapping if slot_mapping.dtype == torch.long else slot_mapping.to(torch.long)
+        flat_k.index_copy_(0, slots, key)
+        flat_v.index_copy_(0, slots, value)
+        return
     mask = slot_mapping != -1
     if not bool(mask.any()):
         return
@@ -124,6 +133,29 @@ def _gather_cached(k_cache: torch.Tensor, v_cache: torch.Tensor, block_ids: list
     return k, v
 
 
+def _cache_view(k_cache: torch.Tensor, v_cache: torch.Tensor, block_ids: list[int], length: int):
+    """View ``length`` KV tokens directly out of the paged cache, no copy.
+
+    Only possible when the block table is one contiguous ascending run, which
+    is the normal case for a single freshly-allocated sequence.  Returns
+    ``None`` otherwise (``-1`` padding, prefix-cache reuse, fragmented blocks)
+    so the caller falls back to :func:`_gather_cached`.
+    """
+    block_size = k_cache.size(1)
+    num_blocks = (length + block_size - 1) // block_size
+    ids = block_ids[:num_blocks]
+    if not ids or ids[0] < 0:
+        return None
+    first = ids[0]
+    for i, block_id in enumerate(ids):
+        if block_id != first + i:
+            return None
+    offset = first * block_size
+    k = k_cache.view(-1, k_cache.size(-2), k_cache.size(-1))[offset : offset + length]
+    v = v_cache.view(-1, v_cache.size(-2), v_cache.size(-1))[offset : offset + length]
+    return k, v
+
+
 def _naive_prefill(q, k, v, k_cache, v_cache, context, scale):
     cu_q = context.cu_seqlens_q.tolist()
     cu_k = context.cu_seqlens_k.tolist()
@@ -171,7 +203,12 @@ def _naive_decode(q, k_cache, v_cache, context):
     block_tables = context.block_tables
     batch = q.size(0)
     if batch == 1:
-        k_i, v_i = _gather_cached(k_cache, v_cache, block_tables[0].tolist(), context_lens[0].item())
+        block_ids = block_tables[0].tolist()
+        length = context_lens[0].item()
+        cached = _cache_view(k_cache, v_cache, block_ids, length)
+        if cached is None:  # fragmented / -1 padded table: copy as before
+            cached = _gather_cached(k_cache, v_cache, block_ids, length)
+        k_i, v_i = cached
         o = _sdpa(
             q[0:1].transpose(0, 1).unsqueeze(0),
             k_i.transpose(0, 1).unsqueeze(0),
