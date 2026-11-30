@@ -2,6 +2,21 @@
 
 from dataclasses import dataclass, field
 
+_MAX_SEED = 2**63 - 1
+
+
+def check_seed_overflow(seed: int | None, n: int) -> None:
+    """Reject ``seed + n - 1`` spilling past int64.
+
+    ``SamplingParams`` does not know the candidate count (``n`` lives on the
+    request), so the per-candidate split validates its last seed here, where
+    both values are available, instead of silently wrapping in ``replace``.
+    """
+    if seed is None or n <= 1:
+        return
+    if seed + n - 1 > _MAX_SEED:
+        raise ValueError(f"seed + n - 1 must be <= {_MAX_SEED}")
+
 
 @dataclass(slots=True)
 class SamplingParams:
@@ -18,6 +33,7 @@ class SamplingParams:
     top_k: int = -1
     top_p: float = 1.0
     repetition_penalty: float = 1.0
+    seed: int | None = None
     ignore_eos: bool = False
     stop: list[str] | str | None = None
     stop_token_ids: list[int] = field(default_factory=list)
@@ -37,6 +53,13 @@ class SamplingParams:
             raise ValueError("top_k must be -1/0 (disabled) or a positive integer")
         if self.repetition_penalty <= 0:
             raise ValueError("repetition_penalty must be > 0")
+        # `None` is the only "no seed" value: it keeps the historical
+        # process-global RNG stream, so existing callers stay bit-identical.
+        if self.seed is not None:
+            if not isinstance(self.seed, int) or isinstance(self.seed, bool):
+                raise ValueError("seed must be a non-negative integer")
+            if self.seed < 0 or self.seed > _MAX_SEED:
+                raise ValueError(f"seed must be in [0, {_MAX_SEED}]")
         if self.max_tokens < 1:
             raise ValueError("max_tokens must be >= 1")
         if self.min_tokens < 0 or self.min_tokens > self.max_tokens:

@@ -1,0 +1,76 @@
+{
+  "cycle": "200001",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-200001-agent1",
+  "base_sha": "a54cdb651916ba8b76d020441cc6d675011f60a4",
+  "approved_proposal": "seed-200001",
+  "supplement_proposal": null,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 71.2455,
+  "b8_basis": "unchanged; last measured b8 (run 192001). No timed path was altered.",
+  "changed_files": [
+    "mini_vllm/sampling_params.py",
+    "mini_vllm/layers/sampler.py",
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/server/protocol.py",
+    "mini_vllm/server/api_server.py",
+    "tests/test_sampler_seed.py"
+  ],
+  "feature": "per-request RNG seed: SamplingParams(seed=...), per-row generators so a row's draw is a pure function of (seed, that row's probs), per-candidate seed split seed+j for n>1, wired through protocol/api_server/model_runner",
+  "reason": "gate-inert by construction. The timed benchmark never sets a seed, so prepare_seeds returns None and the sampler takes the unchanged `torch.multinomial(probs, num_samples=1).squeeze(1)` branch verbatim. The one measurable addition on the timed path is the host-side list comprehension in prepare_seeds: 1.300 us/step measured over 20000 iterations at batch 8, i.e. 0.00210% of the 61.95 ms b1 step (ratio 0.999979), which cannot move perf_index at four significant figures.",
+  "timed_path_added_cost": {
+    "measurement": "20000 x ModelRunner.prepare_seeds on 8 unseeded stub sequences, torch CPU fp32",
+    "us_per_step": 1.3,
+    "fraction_of_b1_step": "0.00210%",
+    "implied_ratio": 0.999979
+  },
+  "timed_path_proof": [
+    "sampler.py: branch is `if seeds is None:` -> the pre-existing line byte for byte; `_seeded_multinomial` is inside the else and never runs for unseeded batches.",
+    "`seeds is None` is a host-side test on the argument, not a tensor test: no sync, no graph break, no change to the global RNG stream on the unseeded path.",
+    "sampling_params.py: seed defaults to None and validation only fires when a seed was supplied, so existing callers construct the same dataclass as before.",
+    "api_server.py: _candidate_params returns the original object when params.seed is None or j == 0, so the unseeded job tuples carry the same SamplingParams instance as before."
+  ],
+  "defect_found_in_review": {
+    "site": "mini_vllm/engine/model_runner.py, prepare_seeds",
+    "as_proposed": "return self._to_device(values, torch.int64), seeds",
+    "defect": "`seeds` is not defined in that scope (the local is `values`), and the caller assigns a single name to the result, so every seeded request would raise NameError. The earlier run's determinism proof was run against a corrected copy, not against the text stored in .orchestrator/proposals/seed-194006.json, so the stored patch was never executable.",
+    "fix": "return self._to_device(values, torch.int64)",
+    "pin": "tests/test_sampler_seed.py::test_prepare_seeds_returns_a_tensor_or_none_never_a_tuple"
+  },
+  "correctness_evidence": {
+    "determinism": "Same seed set replays exactly (batch of 8, seeds 100..107, byte-identical across runs). Distinct seeds do not collapse to one token.",
+    "batch_independence": "A fixed row sampled alone and at position 1 of a 3-row batch returns the same token across 5 trials, which the pre-change shared-stream multinomial cannot do.",
+    "global_stream": "A seeded draw leaves torch.get_rng_state() byte-identical; an unseeded draw advances it; a row marked -1 inside a partly seeded batch draws from the global stream.",
+    "greedy": "Greedy rows return the argmax and never construct a generator.",
+    "validation": "seed rejected when negative, > 2**63-1, bool, float or str; 0 and 2**63-1 accepted; seed + n - 1 overflow rejected where n is known; candidates get seed, seed+1, seed+2.",
+    "mutation_matrix": "Four mutants of the landed code, each run against tests/test_sampler_seed.py on a copy of the tree: (1) drop the per-row generator -> FAILED test_seeded_rows_leave_the_global_stream_untouched; (2) restore the tuple return -> FAILED test_prepare_seeds_returns_a_tensor_or_none_never_a_tuple; (3) collapse the candidate offset -> FAILED test_candidates_of_one_request_get_distinct_seeds; (4) ignore seeds entirely -> FAILED test_seeded_rows_leave_the_global_stream_untouched. Unmutated copy: 11 passed."
+  },
+  "test_suite": {
+    "passed": 504,
+    "baseline": 493,
+    "added": 11,
+    "note": "493 is the prerelease count after the two dashboard commits (477 + 16 live-dashboard tests)."
+  },
+  "proposals": {
+    "submitted": 8,
+    "approved": 1,
+    "outcomes": {
+      "perf": "no open lever reaches the bar; lever set empty",
+      "mem": "no mirror-sizing defect on the timed path; per_token 229376 B, mirror budget 300 MiB gives rows=8 exactly, b8 threshold 280.0 MiB, ceiling 0.0 ms / index 1.0000; fragility noted: a budget <= 279 MiB would silently delete the whole booked b8 gain (ratio 1.1122) with no test failing",
+      "gov": "reopen rule 2's normalizer is ambiguous; proposed same-run wording, verified no past verdict changes (row 14: 1.017-1.030 vs 1.017-1.029), and found SCHEDULED_CYCLE_PROMPT.md:177 '新版本免重建' now false because live.html embeds a seed and prelease_publish --check reports it stale",
+      "mth": "expected noise-accepts among the 8 versions and whether the 2.112x headline is inside its own error bar",
+      "corr": "correctness review of the two dashboard commits",
+      "tool": "scripts/check_evidence.py prototype against the historical gate dirs",
+      "docs": "stale statements after the live-dashboard change",
+      "seed": "re-verification of the per-request seed patch"
+    }
+  },
+  "follow_ups": [
+    "mem: pin the 280.0 MiB mirror boundary — a regression guard, test-only, cheap.",
+    "gov: replace reopen rule 2 with the same-run normalizer wording; fix SCHEDULED_CYCLE_PROMPT.md:177 (live.html no longer '新版本免重建' since it embeds a seed).",
+    "tool: commit-blocking scripts/check_evidence.py, since prose/field drift has now cost two correction cycles.",
+    "mth: instrument fix --reps 1 -> 3 remains the cheapest way to cut pooled sd 2.6 -> ~1.3 pp; the 1.03 bar stays a human decision."
+  ]
+}

@@ -15,6 +15,7 @@ import logging
 import time
 import uuid
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -23,7 +24,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
 import mini_vllm
 from mini_vllm.engine.async_engine import AsyncLLMEngine
-from mini_vllm.sampling_params import SamplingParams
+from mini_vllm.sampling_params import SamplingParams, check_seed_overflow
 from mini_vllm.server.protocol import (
     ChatCompletionRequest,
     ChatMessage,
@@ -113,6 +114,7 @@ def _build_sampling_params(
     raw_max_tokens = (
         body.effective_max_tokens if isinstance(body, ChatCompletionRequest) else body.max_tokens
     )
+    check_seed_overflow(body.seed, body.n)
     return SamplingParams(
         temperature=body.temperature,
         max_tokens=raw_max_tokens or default_max_tokens,
@@ -120,11 +122,25 @@ def _build_sampling_params(
         top_k=body.top_k,
         top_p=body.top_p,
         repetition_penalty=body.repetition_penalty,
+        seed=body.seed,
         ignore_eos=body.ignore_eos,
         stop=stop,
         stop_token_ids=stop_token_ids or [],
         skip_special_tokens=body.skip_special_tokens,
     )
+
+
+def _candidate_params(params: SamplingParams, j: int) -> SamplingParams:
+    """Candidate j of an ``n``-candidate request.
+
+    All candidates share one ``SamplingParams`` object; without a per-candidate
+    copy every sequence would carry the same seed and the ``n`` draws would
+    collapse into ``n`` copies of candidate 0.  ``seed + j`` keeps candidates
+    mutually distinct while remaining replayable.
+    """
+    if params.seed is None or j == 0:
+        return params
+    return replace(params, seed=params.seed + j)
 
 
 async def _collect(engine: AsyncLLMEngine, prompt, params: SamplingParams, request_id: str):
@@ -303,7 +319,7 @@ def create_app(
         include_usage = bool((body.stream_options or {}).get("include_usage"))
         # `n` candidates per prompt; the choice index is prompt_index * n + candidate.
         jobs = [
-            (i * body.n + j, prompt, f"{request_id}-{i}-{j}")
+            (i * body.n + j, prompt, f"{request_id}-{i}-{j}", _candidate_params(params, j))
             for i, prompt in enumerate(prompts)
             for j in range(body.n)
         ]
@@ -311,16 +327,18 @@ def create_app(
         if body.stream:
             return StreamingResponse(
                 _stream_completions(
-                    engine, jobs, params, request_id, model_name, created, include_usage, body.n
+                    engine, jobs, request_id, model_name, created, include_usage, body.n
                 ),
                 media_type="text/event-stream",
                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
             )
 
-        results = await asyncio.gather(*[_collect(engine, prompt, params, rid) for _, prompt, rid in jobs])
+        results = await asyncio.gather(
+            *[_collect(engine, prompt, p, rid) for _, prompt, rid, p in jobs]
+        )
         choices = []
         prompt_tokens = completion_tokens = 0
-        for (index, _, _), result in zip(jobs, results):
+        for (index, _, _, _), result in zip(jobs, results):
             completion = result.outputs[0]
             choices.append(
                 {
@@ -347,7 +365,7 @@ def create_app(
         }
 
     async def _stream_completions(
-        engine, jobs, params, request_id, model_name, created, include_usage, n
+        engine, jobs, request_id, model_name, created, include_usage, n
     ):
         queue: asyncio.Queue = asyncio.Queue()
         # Per-choice usage, aggregated once at the end: OpenAI streams a single
@@ -355,9 +373,9 @@ def create_app(
         # the prompt is billed once per prompt no matter how many choices ran.
         usages: dict[int, object] = {}
 
-        async def worker(index: int, prompt, rid: str):
+        async def worker(index: int, prompt, rid: str, p: SamplingParams):
             try:
-                async for output in engine.generate(prompt, params, rid):
+                async for output in engine.generate(prompt, p, rid):
                     await queue.put((index, output))
             except BaseException as exc:  # noqa: BLE001 - surfaced to the client
                 await queue.put((index, exc))
@@ -454,7 +472,10 @@ def create_app(
             )
 
         results = await asyncio.gather(
-            *[_collect(engine, prompt_ids, params, f"{request_id}-{j}") for j in range(body.n)]
+            *[
+                _collect(engine, prompt_ids, _candidate_params(params, j), f"{request_id}-{j}")
+                for j in range(body.n)
+            ]
         )
         choices = []
         completion_tokens = 0
@@ -501,7 +522,9 @@ def create_app(
 
         async def worker(index: int):
             try:
-                async for output in engine.generate(prompt_ids, params, f"{request_id}-{index}"):
+                async for output in engine.generate(
+                    prompt_ids, _candidate_params(params, index), f"{request_id}-{index}"
+                ):
                     await queue.put((index, output))
             except BaseException as exc:  # noqa: BLE001 - surfaced to the client
                 await queue.put((index, exc))

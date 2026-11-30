@@ -68,6 +68,32 @@ def _apply_top_p(logits: torch.Tensor, top_p: torch.Tensor) -> torch.Tensor:
     return out
 
 
+@torch.compiler.disable  # Python loop + Generator: keep it out of the compiled region
+def _seeded_multinomial(
+    probs: torch.Tensor, seeds: torch.Tensor, greedy: torch.Tensor
+) -> torch.Tensor:
+    """Draw one token per row from that row's own generator.
+
+    ``torch.multinomial(probs, ...)`` over the whole batch advances one shared
+    stream, so a row's token depends on how many rows precede it.  One generator
+    per row makes each row's draw a pure function of (seed, that row's probs).
+    Greedy rows return the argmax and never construct or advance a generator;
+    a negative seed (row explicitly unseeded) falls back to the global stream.
+    """
+    out = probs.argmax(dim=-1)
+    for i in range(probs.size(0)):
+        if bool(greedy[i]):
+            continue
+        seed = int(seeds[i])
+        if seed < 0:
+            out[i] = torch.multinomial(probs[i], num_samples=1)
+            continue
+        generator = torch.Generator(device=probs.device)
+        generator.manual_seed(seed)
+        out[i] = torch.multinomial(probs[i], num_samples=1, generator=generator)
+    return out
+
+
 class Sampler(nn.Module):
     @maybe_compile
     def forward(
@@ -82,6 +108,7 @@ class Sampler(nn.Module):
         *,
         ban_ids: torch.Tensor | None = None,
         ban_rows: torch.Tensor | None = None,
+        seeds: torch.Tensor | None = None,
     ) -> torch.Tensor:
         logits = logits.float()
         if repetition_penalties is not None:
@@ -117,5 +144,12 @@ class Sampler(nn.Module):
         if not bool(torch.isfinite(probs).all()):  # pragma: no cover - degenerate logits
             probs = torch.nan_to_num(probs)
             probs = probs / probs.sum(dim=-1, keepdim=True).clamp_min_(1e-20)
-        samples = torch.multinomial(probs, num_samples=1).squeeze(1)
+        # Static, host-side branch: `seeds is None` is a fact about the argument,
+        # never a tensor test, so the unseeded hot path keeps today's exact global
+        # stream and pays no sync / graph break.  Only the opt-in seeded path
+        # leaves the compiled region (helper is @torch.compiler.disable).
+        if seeds is None:
+            samples = torch.multinomial(probs, num_samples=1).squeeze(1)
+        else:
+            samples = _seeded_multinomial(probs, seeds, greedy)
         return torch.where(greedy, logits.argmax(dim=-1), samples)

@@ -546,6 +546,18 @@ class ModelRunner:
                 cu_seqlens = self._to_device(offsets, torch.int64)
         return temperatures, top_ks, top_ps, penalties, token_ids, cu_seqlens
 
+    def prepare_seeds(self, seqs: list[Sequence]):
+        """Per-row int64 seeds, or ``None`` when no row asked for one.
+
+        ``-1`` marks an unseeded row (draw from the global stream).  Returning
+        ``None`` for a wholly unseeded batch means no allocation and no sampler
+        branch change for existing callers.
+        """
+        values = [-1 if seq.sampling_params.seed is None else seq.sampling_params.seed for seq in seqs]
+        if all(value < 0 for value in values):
+            return None
+        return self._to_device(values, torch.int64)
+
     def prepare_bans(self, seqs: list[Sequence]):
         """Ids a row must not draw yet, as flat ``(row, id)`` pairs.
 
@@ -622,6 +634,7 @@ class ModelRunner:
         input_ids, positions = self.prepare_prefill(seqs) if is_prefill else self.prepare_decode(seqs)
         if self.rank == 0:
             temperatures, top_ks, top_ps, penalties, history, cu_seqlens = self.prepare_sample(seqs)
+            seeds = self.prepare_seeds(seqs)
             ban_ids, ban_rows = self.prepare_bans(seqs)
             logits = self.run_model(input_ids, positions, is_prefill)
             token_ids = self.sampler(
@@ -634,6 +647,7 @@ class ModelRunner:
                 cu_seqlens=cu_seqlens,
                 ban_ids=ban_ids,
                 ban_rows=ban_rows,
+                seeds=seeds,
             ).tolist()
         else:
             self.run_model(input_ids, positions, is_prefill)
