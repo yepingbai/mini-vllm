@@ -52,6 +52,9 @@ class AsyncLLMEngine:
         self._stats: dict = {"waiting": 0, "running": 0, "kv_cache_usage": 0.0}
         self._totals = {"requests": 0, "prompt_tokens": 0, "generation_tokens": 0}
 
+        #: set when the worker thread dies; every later call fails instead of hanging
+        self._fatal: BaseException | None = None
+
         self._thread = threading.Thread(target=self._engine_loop, name="mini-vllm-engine", daemon=True)
         self._thread.start()
         self._ready.wait()
@@ -77,6 +80,62 @@ class AsyncLLMEngine:
     def stats(self) -> dict:
         return {**self._stats, **self._totals, "active_requests": len(self._requests)}
 
+    # ----------------------------------------------------------- liveness
+    @property
+    def fatal_error(self) -> BaseException | None:
+        """The exception that killed the worker thread, or ``None``."""
+        return self._fatal
+
+    def is_fatal(self) -> bool:
+        """True once the worker thread has died; no request can be served after."""
+        return self._fatal is not None
+
+    def _fatal_runtime_error(self) -> RuntimeError:
+        """One shape for every fatal report: a RuntimeError chained to the cause.
+
+        The original exception is kept as ``__cause__`` for logs, but it is never
+        handed to callers directly: an internal ``ValueError`` escaping the step
+        loop would otherwise be misread as a bad request further up the stack.
+        """
+        err = RuntimeError(f"engine is in a fatal state: {self._fatal}")
+        err.__cause__ = self._fatal
+        return err
+
+    def _raise_if_fatal(self) -> None:
+        """Refuse new work instead of queueing it for a thread that is gone."""
+        if self._fatal is not None:
+            raise self._fatal_runtime_error()
+
+    def _fail(self, state: _ActiveRequest) -> None:
+        """Hand the fatal error to one waiting request so it raises instead of hanging."""
+        if state.finished:
+            return
+        state.finished = True
+        if state.seq is not None:
+            self._seq_to_request.pop(state.seq.seq_id, None)
+        self._requests.pop(state.request_id, None)
+        self._emit(state, self._fatal_runtime_error())
+        self._emit(state, _DONE)
+
+    def _fail_pending(self) -> None:
+        """Fail every request nobody will ever step: queued ones and live ones."""
+        exc = self._fatal
+        if exc is None:
+            return
+        while True:
+            try:
+                state = self._inbound.get_nowait()
+            except queue.Empty:
+                break
+            self._fail(state)
+        for state in list(self._requests.values()):
+            try:
+                self._fail(state)
+            except BaseException:  # one bad request must not strand the rest
+                logger.exception("failed to fail request %s", state.request_id)
+                state.finished = True
+                self._requests.pop(state.request_id, None)
+
     def _emit(self, state: _ActiveRequest, item) -> None:
         """Hand a result to the awaiting coroutine (engine thread -> loop thread)."""
         if state.queue is None or state.loop is None:
@@ -94,6 +153,7 @@ class AsyncLLMEngine:
         request_id: str | None = None,
     ):
         """Yield :class:`RequestOutput` objects until the request finishes."""
+        self._raise_if_fatal()
         request_id = request_id or f"req-{uuid.uuid4().hex}"
         state = _ActiveRequest(
             request_id=request_id,
@@ -104,6 +164,10 @@ class AsyncLLMEngine:
         )
         self._requests[request_id] = state
         self._inbound.put(state)
+        if self._fatal is not None:
+            # The thread died between the check above and the enqueue; nothing
+            # will ever dequeue this request, so close it right here.
+            self._fail_pending()
         try:
             while True:
                 item = await state.queue.get()
@@ -121,6 +185,7 @@ class AsyncLLMEngine:
             self._requests.pop(request_id, None)
 
     async def abort(self, request_id: str) -> None:
+        self._raise_if_fatal()
         self._control.put(("abort", request_id))
 
     async def shutdown(self) -> None:
@@ -156,9 +221,15 @@ class AsyncLLMEngine:
                 outputs, _ = self._engine.step()
                 self._process(outputs)
                 self._refresh_stats()
-        except BaseException:  # pragma: no cover - crash inside the step loop
+        except BaseException as exc:  # pragma: no cover - crash inside the step loop
             logger.exception("engine step loop crashed")
+            self._fatal = exc
         finally:
+            if self._fatal is None and not self._shutdown.is_set():
+                # The loop only ends on shutdown or on a crash; anything else
+                # means the thread is gone and the facade must stop pretending.
+                self._fatal = RuntimeError("engine step thread exited unexpectedly")
+            self._fail_pending()
             self._abort_all("abort")
             try:
                 self._engine.exit()
