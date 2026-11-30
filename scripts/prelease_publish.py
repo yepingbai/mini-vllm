@@ -105,6 +105,29 @@ def git(*args: str, check: bool = True) -> str:
     return run(["git", *args], check=check).stdout.strip()
 
 
+def ledger_history_violations() -> list[str]:
+    """Tracked ledger rows that were modified, deleted or renamed.
+
+    The ledger is append-only (``docs/CLOSED_DOORS.md``: corrections append a new
+    entry, they never edit history), so a *tracked* row that differs from HEAD is
+    a violation and must block publication -- it used to be a warning, which let a
+    rewritten row flow straight into the published registry and dashboard.
+
+    New rows are untracked (``record_ledger.py`` writes a fresh
+    ``ledger/<run_id>.json`` every cycle), so the diff is filtered to
+    modification/deletion/rename; widening this to ``git status`` would fail
+    every normal cycle.
+    """
+    paths: list[str] = []
+    for extra in ((), ("--cached",)):
+        out = git(
+            "diff", *extra, "--name-only", "--diff-filter=MDR", "--", "benchmarks/ledger",
+            check=False,
+        )
+        paths.extend(line.strip() for line in out.splitlines() if line.strip())
+    return paths
+
+
 def git_provenance() -> tuple[str, str, str]:
     """``(branch, short sha, subject)`` of the commit a dashboard would record."""
     return (
@@ -387,12 +410,9 @@ def main() -> int:
                 say(proc.stdout.strip())
 
     # 5) sanity: the ledger is append-only, so nothing tracked may be modified
-    touched = git("diff", "--name-only", "--", "benchmarks/ledger", check=False)
-    if touched:
-        say(f"! ledger 被修改（应为只追加）：{touched.splitlines()[:3]}")
-    staged = git("diff", "--cached", "--name-only", "--", "benchmarks/ledger", check=False)
-    if staged:
-        say(f"! ledger 有已暂存的修改：{staged.splitlines()[:3]}")
+    ledger_history = ledger_history_violations()
+    for path in ledger_history[:3]:
+        say(f"! ledger 行被改写（应为只追加）：{path}")
 
     # 6) summary ---------------------------------------------------------- #
     latest = None
@@ -448,7 +468,13 @@ def main() -> int:
     if stale:
         say("")
         say(f"--check: {len(stale)} derived artifact(s) are STALE; re-run without --check to republish")
-    if stale or blocked:
+    if ledger_history:
+        say("")
+        say(
+            f"ledger history: {len(ledger_history)} tracked row(s) modified/deleted -- "
+            "the ledger is append-only, refusing to publish"
+        )
+    if stale or blocked or ledger_history:
         return 1
     return 0
 

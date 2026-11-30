@@ -260,3 +260,39 @@ def test_cli_leaves_the_working_tree_clean():
         check=False,
     )
     assert dirty() == before
+
+
+# ------------------------------------------------------- append-only ledger --
+def test_a_modified_tracked_ledger_row_is_a_history_violation(monkeypatch):
+    """The append-only rule is a hard failure, not a console warning.
+
+    ``--diff-filter=MDR`` keeps the check to modification/deletion/rename of
+    *tracked* rows: every normal cycle adds an untracked ``ledger/<run_id>.json``
+    and must not trip this.
+    """
+    seen = []
+
+    def fake_git(*args, check=True):
+        seen.append(args)
+        return "benchmarks/ledger/120804.json\n" if "--cached" in args else ""
+
+    monkeypatch.setattr(pp, "git", fake_git)
+    assert pp.ledger_history_violations() == ["benchmarks/ledger/120804.json"]
+    assert len(seen) == 2
+    assert all("--diff-filter=MDR" in args for args in seen)
+    assert all("benchmarks/ledger" in args for args in seen)
+
+
+def test_no_violation_when_only_new_rows_were_added(monkeypatch):
+    monkeypatch.setattr(pp, "git", lambda *args, check=True: "")
+    assert pp.ledger_history_violations() == []
+
+
+def test_cli_refuses_to_publish_over_a_rewritten_ledger_row(
+    dashboard_copy, registry_copy, monkeypatch
+):
+    monkeypatch.setattr(sys, "argv", ["prelease_publish.py", "--check"])
+    monkeypatch.setattr(
+        pp, "ledger_history_violations", lambda: ["benchmarks/ledger/120804.json"]
+    )
+    assert pp.main() == 1
