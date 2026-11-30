@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T06:20:30+0800",
+ "generated_at": "2026-12-01T06:32:11+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "5403ec47",
-  "head_subject": "fix(report): refuse to publish RESULTS.md when the run provenance files are absent"
+  "head_sha": "f9f05e29",
+  "head_subject": "fix(cycle-guard): release a lock only after proving ownership of the detached copy"
  },
  "summary": {
-  "cycles": 128,
+  "cycles": 129,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1547,6 +1547,18 @@
    "n": 128,
    "run_id": "060611",
    "created_at": "2026-12-01T06:20:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 129,
+   "run_id": "062055",
+   "created_at": "2026-12-01T06:32:09+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
