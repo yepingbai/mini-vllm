@@ -24,7 +24,13 @@
     "measurement": "20000 x ModelRunner.prepare_seeds on 8 unseeded stub sequences, torch CPU fp32",
     "us_per_step": 1.3,
     "fraction_of_b1_step": "0.00210%",
-    "implied_ratio": 0.999979
+    "implied_ratio": 0.999979,
+    "by_batch": {
+      "B=1": "0.64 us/step",
+      "B=8": "1.18 us/step (independent lane; this run measured 1.300 us)",
+      "B=32": "3.10 us/step",
+      "note": "host-only; scales with batch, still ~2e-5 of the b1 step"
+    }
   },
   "timed_path_proof": [
     "sampler.py: branch is `if seeds is None:` -> the pre-existing line byte for byte; `_seeded_multinomial` is inside the else and never runs for unseeded batches.",
@@ -75,5 +81,10 @@
     "mth: instrument fix --reps 1 -> 3 remains the cheapest way to cut pooled sd 2.6 -> ~1.3 pp; the 1.03 bar stays a human decision."
   ],
   "timed_path_untouched": false,
-  "timed_path_untouched_note": "sampler.py and model_runner.py DID change, so this is not a no-touch cycle: what is unchanged is the code the gate executes -- the unseeded branch is the original torch.multinomial line. Recorded as False deliberately; the proof lives in timed_path_proof."
+  "timed_path_untouched_note": "sampler.py and model_runner.py DID change, so this is not a no-touch cycle: what is unchanged is the code the gate executes -- the unseeded branch is the original torch.multinomial line. Recorded as False deliberately; the proof lives in timed_path_proof.",
+  "end_to_end_identity": {
+    "method": "independent lane re-ran an unseeded temperature decode on a pristine a54cdb6 checkout and on the patched tree",
+    "result": "identical token ids [79,92,63,98,85,6]; prepare_seeds returned None on all 7 steps; a spy on _seeded_multinomial counted 0 calls; the global RNG still advanced",
+    "why_it_matters": "the gate-inert claim above was argued from source text plus a 1.3 us/step microbench; this makes it an observed identity on the unseeded path, which is the path the gate times"
+  }
 }
