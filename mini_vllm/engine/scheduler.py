@@ -66,7 +66,14 @@ class Scheduler:
         num_batched_tokens = 0
 
         # 1. prefill: admit waiting requests, filling up the token budget
-        while self.waiting and len(scheduled_seqs) < self.max_num_seqs:
+        # scheduled_seqs is local to this call, so gating on it alone ignores the
+        # sequences already resident from earlier decode steps: with requests
+        # arriving mid-run the running set grew until the KV pool ran out.
+        # num_active charges every sequence this pass touches -- resident ones
+        # up front, plus each admission, whether it moved to running or stayed
+        # queued as a chunked-prefill head.
+        num_active = len(self.running)
+        while self.waiting and num_active < self.max_num_seqs:
             seq = self.waiting[0]
             remaining = self.max_num_batched_tokens - num_batched_tokens
             if remaining == 0:
@@ -90,6 +97,7 @@ class Scheduler:
                 seq.status = SequenceStatus.RUNNING
                 self.waiting.popleft()
                 self.running.append(seq)
+            num_active += 1
             scheduled_seqs.append(seq)
 
         if scheduled_seqs:
