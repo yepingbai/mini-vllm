@@ -113,81 +113,129 @@ def build_index(seed: dict) -> dict:
 
 _CSS = """
 :root{
-  --bg:#0b1016;--panel:#111a23;--panel2:#0e1620;--line:#1e2a37;--text:#e6edf3;--dim:#8fa3b8;
+  --bg:#080d13;--panel:#111a24;--panel2:#0e1620;--line:#1f2c3a;--line2:#27384a;
+  --text:#e8eef5;--dim:#8698ac;--dim2:#6c8095;
   --green:#34d399;--red:#f87171;--amber:#fbbf24;--cyan:#38bdf8;--violet:#a78bfa;--slate:#64748b;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);
-  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",Roboto,sans-serif}
+body{margin:0;color:var(--text);
+  background:
+    radial-gradient(1100px 520px at 12% -8%, #16283c 0%, rgba(22,40,60,0) 62%),
+    radial-gradient(820px 460px at 96% -4%, #1b2233 0%, rgba(27,34,51,0) 58%),
+    var(--bg);
+  background-attachment:fixed;
+  font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased}
 a{color:var(--cyan);text-decoration:none}
 a:hover{text-decoration:underline}
-.wrap{max-width:1500px;margin:0 auto;padding:20px 22px 60px}
-header.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:18px}
-.brand{display:flex;align-items:baseline;gap:10px}
-.brand b{font-size:18px;letter-spacing:.3px}
-.brand span{color:var(--dim);font-size:12px}
+.wrap{max-width:1500px;margin:0 auto;padding:26px 26px 70px}
+
+/* ---------------------------------------------------------------- header */
+.hero{display:flex;flex-wrap:wrap;align-items:flex-start;gap:18px;padding:4px 2px 18px;
+  border-bottom:1px solid var(--line);margin-bottom:22px}
+.brand{display:flex;flex-direction:column;gap:5px}
+.brand b{font-size:20px;font-weight:650;letter-spacing:.2px;display:flex;align-items:center;gap:9px}
+.brand b::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--cyan);
+  box-shadow:0 0 0 4px rgba(56,189,248,.13)}
+.brand span{color:var(--dim);font-size:12.5px}
 .spacer{flex:1}
-.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
-  border:1px solid var(--line);background:var(--panel2);font-size:12px;color:var(--dim);white-space:nowrap}
-.pill b{color:var(--text);font-weight:600}
+.status{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;
+  border:1px solid var(--line);background:rgba(17,26,36,.75);font-size:11.5px;color:var(--dim);
+  white-space:nowrap;backdrop-filter:blur(6px)}
+.pill b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--slate)}
-.dot.live{background:var(--green);box-shadow:0 0 0 3px rgba(52,211,153,.15)}
-.dot.seed{background:var(--amber)}
-.dot.err{background:var(--red)}
-button,input,select{font:inherit;color:inherit;background:var(--panel2);
-  border:1px solid var(--line);border-radius:8px;padding:6px 10px}
-button{cursor:pointer}
-button:hover{border-color:#2c3e52;background:#131f2b}
-button.on{border-color:#2f5d7c;background:#152b3a;color:#bfe4ff}
-input{min-width:300px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
-h2{font-size:14px;font-weight:600;margin:26px 0 10px;color:#c8d6e5;
-  display:flex;align-items:center;gap:8px}
-h2 .hint{font-weight:400;color:var(--dim);font-size:12px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.dot.live{background:var(--green);box-shadow:0 0 0 3px rgba(52,211,153,.16)}
+.dot.seed{background:var(--amber);box-shadow:0 0 0 3px rgba(251,191,36,.14)}
+.dot.err{background:var(--red);box-shadow:0 0 0 3px rgba(248,113,113,.14)}
+
+button,input,select{font:inherit;color:inherit;background:rgba(17,26,36,.9);
+  border:1px solid var(--line);border-radius:9px;padding:6px 11px}
+button{cursor:pointer;transition:border-color .12s,background .12s,color .12s}
+button:hover{border-color:var(--line2);background:#152130}
+button.on{border-color:#2f5d7c;background:#13293a;color:#bfe4ff}
+input{min-width:290px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;
+  color:var(--dim)}
+input:focus{outline:none;border-color:var(--line2);color:var(--text)}
+
+/* ------------------------------------------------------------------ grid */
 .grid{display:grid;gap:14px}
-.grid.kpi{grid-template-columns:repeat(auto-fit,minmax(164px,1fr))}
-.grid.two{grid-template-columns:repeat(auto-fit,minmax(430px,1fr))}
-.grid.three{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
-.kpi .k{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
-.kpi .k span{display:block;color:var(--dim);font-size:12px}
-.kpi .k b{display:block;font-size:24px;font-weight:650;letter-spacing:.4px;margin-top:4px}
-.kpi .k i{display:block;font-style:normal;color:var(--dim);font-size:11px;margin-top:2px}
-.up{color:var(--green)}.down{color:var(--red)}.flat{color:var(--dim)}
+.grid.kpi{grid-template-columns:repeat(7,minmax(0,1fr))}
+/* 7 cards: never leave a single orphan card on the next row */
+@media (max-width:1300px){.grid.kpi{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:780px){.grid.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.kpi .k{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:15px;
+  padding:14px 16px 15px;background:linear-gradient(158deg,#16222f 0%,#101a24 58%,#0e1721 100%)}
+.kpi .k::after{content:"";position:absolute;inset:0 0 auto 0;height:2px;
+  background:linear-gradient(90deg,rgba(56,189,248,.55),rgba(167,139,250,.35) 45%,transparent 85%)}
+.kpi .k span{display:block;color:var(--dim);font-size:11.5px;letter-spacing:.04em}
+.kpi .k b{display:block;font-size:27px;font-weight:650;letter-spacing:.2px;margin-top:5px;
+  font-variant-numeric:tabular-nums}
+.kpi .k i{display:block;font-style:normal;color:var(--dim2);font-size:11.5px;margin-top:3px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.up{color:var(--green)}.down{color:var(--red)}.flat{color:var(--text)}
+.acc{color:#7dd3fc}.warn{color:#fbbf24}
+
+/* --------------------------------------------------------------- section */
+h2{font-size:15px;font-weight:600;margin:30px 0 12px;color:#dbe6f1;
+  display:flex;align-items:baseline;gap:10px}
+h2 .no{font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--violet);
+  letter-spacing:.12em;opacity:.9}
+h2 .hint{font-weight:400;color:var(--dim);font-size:12px}
+
+.panel{border:1px solid var(--line);border-radius:16px;padding:16px 20px 18px;
+  background:linear-gradient(180deg,#131d28 0%,#0f1720 62%,#0d151d 100%);
+  box-shadow:0 1px 0 rgba(255,255,255,.02) inset}
+.panel + .panel{margin-top:14px}
+.ph{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
+.ph h3{margin:0;font-size:13px;font-weight:600;color:#cfdcea;letter-spacing:.2px}
+.ph .meta{margin-left:auto;color:var(--dim);font-size:11.5px}
+
+/* ----------------------------------------------------------------- table */
 table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
-th{position:sticky;top:0;background:#101a24;color:var(--dim);font-weight:600;text-align:left;
-  padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:2}
-td{padding:7px 10px;border-bottom:1px solid #16202b;white-space:nowrap}
-tbody tr:hover{background:#131f2b}
+th{position:sticky;top:0;background:#0f1a24;color:var(--dim);font-weight:600;text-align:left;
+  padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:2;font-size:11.5px;
+  letter-spacing:.03em}
+td{padding:8px 10px;border-bottom:1px solid #16202a;white-space:nowrap}
+tbody tr:nth-child(even){background:rgba(255,255,255,.014)}
+tbody tr:hover{background:#152131}
 .num{text-align:right}
-.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px}
 .muted{color:var(--dim)}
-.tag{display:inline-block;padding:1px 7px;border-radius:6px;background:#16283a;font-size:11px;
+.tag{display:inline-block;padding:1px 8px;border-radius:7px;background:#16283a;font-size:11px;
   font-family:ui-monospace,Menlo,monospace;color:#a9c4dd}
-.badge{display:inline-block;padding:1px 6px;border-radius:5px;font-size:11px;font-variant-numeric:tabular-nums}
-.badge.good{color:#0b1016;background:var(--green)}
-.badge.bad{color:#0b1016;background:var(--red)}
-.badge.mid{color:#0b1016;background:var(--amber)}
-.badge.none{color:#c8d6e5;background:#26333f}
-.scroll{max-height:560px;overflow:auto;border:1px solid var(--line);border-radius:12px}
-.note{color:var(--dim);font-size:11.5px;margin:8px 2px 0;line-height:1.6}
-.banner{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;
-  border:1px solid #3a2f12;background:rgba(251,191,36,.08);color:#e8c877;font-size:12.5px;margin:10px 0}
-.banner.err{border-color:#3d1d1d;background:rgba(248,113,113,.08);color:#f0a0a0}
-.banner code{background:#1a2430;padding:1px 6px;border-radius:5px;font-size:11.5px}
-.empty{color:var(--dim);font-size:13px;padding:18px 4px}
-svg text{font-size:11px;fill:#8fa3b8}
-.sel-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.badge{display:inline-block;padding:2px 8px;border-radius:7px;font-size:11px;font-weight:600;
+  font-variant-numeric:tabular-nums}
+.badge.good{color:#7ff0c4;background:rgba(52,211,153,.16);box-shadow:0 0 0 1px rgba(52,211,153,.25) inset}
+.badge.bad{color:#ffb0b0;background:rgba(248,113,113,.15);box-shadow:0 0 0 1px rgba(248,113,113,.24) inset}
+.badge.mid{color:#ffd98a;background:rgba(251,191,36,.15);box-shadow:0 0 0 1px rgba(251,191,36,.24) inset}
+.badge.none{color:#b9c8d8;background:rgba(148,163,184,.15);box-shadow:0 0 0 1px rgba(148,163,184,.22) inset}
+.scroll{max-height:600px;overflow:auto;border:1px solid var(--line);border-radius:13px;
+  background:#0d151d}
+
+/* ------------------------------------------------------------------ bits */
+.note{color:var(--dim2);font-size:11.5px;margin:10px 2px 0;line-height:1.65}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;border-radius:12px;
+  border:1px solid #3d1d1d;background:rgba(248,113,113,.07);color:#f0a0a0;font-size:12.5px;margin:0 0 16px}
+.banner code{background:#1a2430;padding:1px 6px;border-radius:5px;font-size:11.5px;color:#cfe0ef}
+.empty{color:var(--dim);font-size:13px;padding:22px 6px;text-align:center}
+svg text{font-size:11px;fill:#7e91a6;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+svg text.t{fill:#a9bccd;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif}
+
+.sel-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
 .sel-row label{color:var(--dim);font-size:12px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
-.chip{display:inline-flex;gap:6px;align-items:center;padding:3px 9px;border-radius:999px;
-  background:var(--panel2);border:1px solid var(--line);font-size:11.5px;color:var(--dim)}
-.chip b{color:var(--text)}
-.gaps{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.gap{padding:3px 9px;border-radius:8px;background:#161d26;border:1px solid #22303d;
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chips button{font-size:12px;padding:5px 12px;border-radius:999px}
+.gaps{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.gap{padding:3px 10px;border-radius:9px;background:#141d26;border:1px solid #22303d;
   font-size:11.5px;color:#9fb3c8;font-variant-numeric:tabular-nums}
-.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--dim);font-size:11.5px;margin-top:6px}
-.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
-.logic{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:11.5px;color:var(--dim)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--dim);font-size:11.5px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%}
+.footer{margin-top:34px;padding-top:16px;border-top:1px solid var(--line);
+  color:var(--dim2);font-size:11.5px;line-height:1.75;display:flex;flex-wrap:wrap;gap:6px 18px}
+.footer code{color:#a9c4dd}
 """
 
 _JS = r"""
@@ -200,6 +248,8 @@ const DECISION = {accepted:'合入', rejected:'否决', inconclusive:'不确定'
 const COLOR = {accepted:'#34d399', rejected:'#f87171', inconclusive:'#fbbf24', timeout:'#a78bfa', skipped:'#64748b', unknown:'#94a3b8'};
 const GATE = __GATE__;
 const AA = [0.98, 1.02];
+const AA_DEFAULT_LO = AA[0];  // below the A/A band is the only honest "regression"
+
 const REFRESH_MS = __REFRESH_MS__;
 const DATA_FILE = __DATA_FILE__;
 
@@ -222,7 +272,7 @@ const num = (v) => (v == null || v === '' || Number.isNaN(Number(v)) ? null : Nu
 const fmt = (v, d = 2) => (num(v) == null ? '—' : num(v).toFixed(d));
 const stamp = (iso) => String(iso || '').replace('T', ' ').slice(5, 16);
 const share = (n, total) => (total ? (n / total * 100).toFixed(0) + '%' : '—');
-const cls = (v) => (num(v) == null ? 'flat' : v >= GATE ? 'up' : 'down');
+const cls = (v) => (num(v) == null ? 'flat' : v >= GATE ? 'up' : v >= AA_DEFAULT_LO ? 'flat' : 'down');
 
 /* ------------------------------------------------------------- normalise */
 /** Raw ledger entry → the record shape the board renders (mirrors load_cycles). */
@@ -438,14 +488,9 @@ function setStatus(message) {
     return;
   }
   if (S.mode === 'data') {
-    banner.style.display = 'flex';
-    banner.className = 'banner';
-    banner.innerHTML = location.protocol === 'file:'
-      ? `静态页 + 本地产物：每次刷新都用 <code>&lt;script&gt;</code> 重新读一遍同目录的
-         <code>${DATA_FILE}</code>（它由 ledger 生成），所以新轮次只要产物更新了就能看到，
-         不需要开服务器、也不用重新生成这一页。`
-      : `本页没有内嵌数据，读的是同目录的 <code>${DATA_FILE}</code>；要逐轮直读
-         <code>ledger/</code>：<code>python -m http.server -d benchmarks 8787</code>。`;
+    // the normal case: the footer already explains where the numbers come from,
+    // a banner here would read like a warning.
+    banner.style.display = 'none';
     return;
   }
   if (S.mode === 'board') {
@@ -506,9 +551,9 @@ function renderKpis() {
     {label: '总轮次', value: String(all.length), hint: `${all[0].stamp} → ${last.stamp}`},
     {label: '合入', value: String(acc.length), hint: `占比 ${share(acc.length, all.length)}`},
     {label: '否决 / 未测', value: `${all.filter((c) => c.decision === 'rejected').length} / ${all.filter((c) => c.perf_index == null).length}`, hint: '未测=无 perf_index'},
-    {label: '当前累计', value: `×${fmt(last.cumulative, 3)}`, hint: 'accepted 几何链乘'},
+    {label: '当前累计', value: `×${fmt(last.cumulative, 3)}`, hint: 'accepted 几何链乘', tone: 'acc'},
     {label: '近 10 轮中位', value: fmt(median(recent), 3), hint: `门禁 ${GATE.toFixed(2)}`, tone: cls(median(recent))},
-    {label: '未测缺口', value: String(gaps.length), hint: gaps.length ? `最长 ${gaps[0].length} 轮` : '无'},
+    {label: '未测缺口', value: String(gaps.length), hint: gaps.length ? `最长 ${gaps[0].length} 轮` : '无', tone: gaps.length ? 'warn' : ''},
     {label: '最新一轮', value: last.stamp, hint: `${last.run_id} · ${DECISION[last.decision] || last.decision}`},
   ];
   $('kpis').innerHTML = cells.map((c) => `
@@ -553,12 +598,12 @@ function niceScale(lo, hi, target = 7) {
 function chart(points, opts = {}) {
   const {
     width = 1080, height = 300, title = '', ylabel = '', xlabel = '',
-    step = false, bands = [], hlines = [], digits = 2, zero = false,
+    step = false, bands = [], hlines = [], vlines = [], digits = 2, zero = false,
     radius = 3.6, xTicks = 12, connect = true, yMin = null,
   } = opts;
   if (!points.length) return '<div class="empty">没有数据</div>';
 
-  const padL = 56, padR = 16, padT = title ? 26 : 14, padB = 34;
+  const padL = 56, padR = 16, padT = title ? 26 : 14, padB = 40;
   const w = width - padL - padR, h = height - padT - padB;
 
   const xs = points.map((p) => p.x);
@@ -604,20 +649,47 @@ function chart(points, opts = {}) {
     g += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end">${value.toFixed(tickDigits)}</text>`;
   });
 
+  vlines.forEach((line) => {
+    if (line.x < x0 || line.x > x1) return;
+    const x = sx(line.x);
+    g += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${(padT + h).toFixed(1)}"
+      stroke="${line.color || '#4a5d73'}" stroke-width="1" stroke-dasharray="4 5" opacity=".8"/>`;
+    if (line.label) {
+      g += `<text x="${(x - 6).toFixed(1)}" y="${(padT + 12).toFixed(1)}" text-anchor="end"
+        fill="${line.color || '#7e91a6'}" style="font-size:10px">${esc(line.label)}</text>`;
+    }
+  });
+
   hlines.forEach((line) => {
     const y = sy(line.y);
     g += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + w}" y2="${y.toFixed(1)}"
       stroke="${line.color}" stroke-width="1.3" stroke-dasharray="5 4" opacity=".85"/>`;
-    g += `<text x="${padL + 6}" y="${(y - 5).toFixed(1)}" fill="${line.color}"
-      style="font-size:10px">${esc(line.label || '')}</text>`;
+    if (line.label) {
+      const lw = String(line.label).length * 6.1 + 12;
+      const rx = padL + w - lw;
+      g += `<rect x="${rx.toFixed(1)}" y="${(y - 17).toFixed(1)}" width="${lw.toFixed(1)}" height="15"
+        rx="4" fill="#0d151d" opacity=".85"/>`;
+      g += `<text x="${(rx + lw - 6).toFixed(1)}" y="${(y - 6).toFixed(1)}" fill="${line.color}"
+        text-anchor="end" style="font-size:10px">${esc(line.label)}</text>`;
+    }
   });
 
-  const every = Math.max(1, Math.ceil(points.length / xTicks));
-  points.forEach((p, i) => {
-    if (i % every) return;
-    g += `<text x="${sx(p.x).toFixed(1)}" y="${padT + h + 16}" text-anchor="middle">${esc(p.tick ?? p.x)}</text>`;
-  });
-  if (xlabel) g += `<text x="${padL + w}" y="${padT + h + 30}" text-anchor="end">${esc(xlabel)}</text>`;
+  g += `<line x1="${padL}" y1="${(padT + h).toFixed(1)}" x2="${padL + w}" y2="${(padT + h).toFixed(1)}"
+    stroke="#2a3a4c"/>`;
+
+  // ticks live on the cycle-number axis, not on the point index: a sparsely
+  // measured series must not produce an uneven, abruptly ending rule
+  const xraw = (x1 - x0) / Math.max(1, xTicks);
+  const xmag = Math.pow(10, Math.floor(Math.log10(Math.max(1e-9, xraw))));
+  const xnorm = xraw / xmag;
+  const xstep = Math.max(1, (xnorm <= 1 ? 1 : xnorm <= 2 ? 2 : xnorm <= 5 ? 5 : 10) * xmag);
+  for (let v = Math.ceil(x0 / xstep) * xstep; v <= x1 + 1e-9; v += xstep) {
+    const x = sx(v);
+    const anchor = x < padL + 12 ? 'start' : (x > padL + w - 12 ? 'end' : 'middle');
+    g += `<text x="${x.toFixed(1)}" y="${padT + h + 16}" text-anchor="${anchor}">${esc('#' + Number(v.toFixed(6)))}</text>`;
+  }
+  if (xlabel) g += `<text x="${padL + w / 2}" y="${padT + h + 31}" text-anchor="middle"
+    style="font-size:10.5px;letter-spacing:.04em">${esc(xlabel)}</text>`;
 
   if (connect) {
     let d = '';
@@ -649,10 +721,26 @@ function chart(points, opts = {}) {
 
 function legendHtml() {
   return `<div class="legend">
-    ${Object.entries(DECISION).filter(([k]) => k !== 'unknown').map(([k, label]) =>
+    ${Object.entries(DECISION).filter(([k]) => k !== 'unknown' && k !== 'skipped').map(([k, label]) =>
       `<span><i style="background:${COLOR[k]}"></i>${esc(label)}</span>`).join('')}
-    <span><i style="background:#64748b"></i>未测（灰点在 0 线不画）</span>
+    <span><i style="background:#64748b"></i>未测</span>
   </div>`;
+}
+
+/** Panel chrome: title on the left, free-form meta (legend, counts) on the right. */
+function panelHtml(title, meta, body) {
+  return `<div class="panel">
+    <div class="ph"><h3>${esc(title)}</h3><span class="meta">${meta}</span></div>
+    ${body}</div>`;
+}
+
+/** The trailing run of cycles with no perf_index, as a chart annotation. */
+function trailingGap() {
+  const all = S.cycles;
+  if (!all.length || all[all.length - 1].perf_index != null) return null;
+  let start = all.length - 1;
+  while (start > 0 && all[start - 1].perf_index == null) start -= 1;
+  return {after: all[start - 1] ? all[start - 1].n : all[start].n, count: all.length - start};
 }
 
 function renderPerf() {
@@ -663,20 +751,24 @@ function renderPerf() {
   }));
   if (!points.length) { $('perf').innerHTML = '<div class="panel empty">没有带 perf_index 的轮次。</div>'; return; }
   const gaps = gapRuns(S.cycles);
-  $('perf').innerHTML = `
-    <div class="panel">
-      ${chart(points, {
-        title: 'perf_index · 全部轮次（同轮 ABBA 配对）', ylabel: 'perf_index', digits: 2,
-        hlines: [{y: GATE, color: '#34d399', label: `门禁 G3 ${GATE.toFixed(2)}`}],
-        bands: [{from: AA[0], to: AA[1], color: '#38bdf8', label: 'A/A 噪声带 0.98–1.02'}],
-      })}
-      ${legendHtml()}
-      <div class="gaps">${gaps.length
-        ? gaps.map((g) => `<span class="gap">第 ${g.from}–${g.to} 轮未测（${g.length} 轮）</span>`).join('')
-        : '<span class="gap">没有未测缺口</span>'}</div>
-      <p class="note">每点是一轮的同基线比值，不是跨历史绝对值；点在 1.00 附近波动属于 A/A 噪声（基线 ≈1.007）。
-        缺口处断开连线，不插值。</p>
-    </div>`;
+  const tail = trailingGap();
+  const vlines = tail && tail.count > 1
+    ? [{x: tail.after + 0.5, color: '#7f8fa6', label: `此后 ${tail.count} 轮未测`}]
+    : [];
+  $('perf').innerHTML = panelHtml(
+    'perf_index · 全部轮次（同轮 ABBA 配对）',
+    `${legendHtml()}`,
+    `${chart(points, {
+      ylabel: 'perf_index vs 同轮 baseline', xlabel: '优化周期（cycle #）', digits: 2,
+      hlines: [{y: GATE, color: '#34d399', label: `门禁 G3 ${GATE.toFixed(2)}`}],
+      bands: [{from: AA[0], to: AA[1], color: '#38bdf8', label: 'A/A 噪声带 0.98–1.02'}],
+      vlines,
+    })}
+    <div class="gaps">${gaps.length
+      ? gaps.map((g) => `<span class="gap">第 ${g.from}–${g.to} 轮未测（${g.length} 轮）</span>`).join('')
+      : '<span class="gap">没有未测缺口</span>'}</div>
+    <p class="note">每点是一轮的同基线比值，不是跨历史绝对值；点在 1.00 附近波动属于 A/A 噪声（基线 ≈1.007）。
+      缺口处断开连线，不插值。</p>`);
 }
 
 function renderCumulative() {
@@ -689,16 +781,21 @@ function renderCumulative() {
     tip: `#${c.n} 累计 ×${fmt(c.cumulative, 4)}${c.accepted ? '（本轮合入）' : ''}`,
     tick: '#' + c.n,
   }));
-  $('cum').innerHTML = `<div class="panel">${chart(points, {
-    title: '累计加速（仅合入轮次相乘）', ylabel: '×', digits: 2, step: true, radius: 3, yMin: 1,
-  })}<p class="note">阶梯只在 decision=accepted 且 perf_index 存在的轮次上抬升；其余轮次是平台的灰色点。</p></div>`;
+  const acc = accepted().length;
+  $('cum').innerHTML = panelHtml(
+    '累计加速（仅合入轮次相乘）',
+    `<span class="meta">${acc} 次合入 → ×${fmt(last.cumulative, 3)}</span>`,
+    `${chart(points, {
+      ylabel: '×', xlabel: '优化周期（cycle #）', digits: 2, step: true, radius: 3, yMin: 1,
+    })}
+    <p class="note">阶梯只在 decision=accepted 且 perf_index 存在的轮次上抬升；其余轮次是平台的灰色点。</p>`);
 }
 
 function renderThroughput() {
   const series = [
-    {key: 'decode_b8', title: 'B8 decode 绝对吞吐（tok/s，越高越好）', unit: 'tok/s', better: 'high'},
-    {key: 'decode_b1', title: 'B1 decode 绝对吞吐（tok/s，越高越好）', unit: 'tok/s', better: 'high'},
-    {key: 'prefill_512', title: 'prefill 512 TTFT（ms，越低越好）', unit: 'ms', better: 'low'},
+    {key: 'decode_b8', title: 'B8 decode 绝对吞吐', unit: 'tok/s', better: 'high'},
+    {key: 'decode_b1', title: 'B1 decode 绝对吞吐', unit: 'tok/s', better: 'high'},
+    {key: 'prefill_512', title: 'prefill 512 · p50 TTFT', unit: 'ms', better: 'low'},
   ];
   const panels = series.map((def) => {
     const rows = S.cycles.filter((c) => c.cases && c.cases[def.key] && c.cases[def.key].candidate != null);
@@ -709,40 +806,48 @@ function renderThroughput() {
       tip: `#${c.n} ${c.run_id} · ${fmt(c.cases[def.key].candidate, 1)} ${def.unit}`,
       tick: '#' + c.n,
     }));
-    return `<div class="panel">${chart(points, {
-      title: def.title, ylabel: def.unit, digits: 0, radius: 2.6, height: 260,
-    })}</div>`;
+    const best = def.better === 'low' ? Math.min(...rows.map((c) => c.cases[def.key].candidate))
+                                     : Math.max(...rows.map((c) => c.cases[def.key].candidate));
+    return panelHtml(
+      def.title,
+      `<span class="meta">${rows.length} 轮有数 · 最佳 ${fmt(best, def.unit === 'ms' ? 0 : 1)} ${def.unit} · ${
+        def.better === 'low' ? '越低越好' : '越高越好'}</span>`,
+      chart(points, {ylabel: def.unit, xlabel: '优化周期（cycle #）', digits: 0, radius: 2.6, height: 250}));
   }).join('');
-  $('abs').innerHTML = panels || '<div class="panel empty">没有实测吞吐。</div>';
+  $('abs').innerHTML = (panels || '<div class="panel empty">没有实测吞吐。</div>')
+    + `<p class="note">每点是当轮 candidate 的实测值，绿点=当轮合入；右侧最后一个绿点是最近一次测到的轮次。
+       中间空档是那几轮没有实测数据，不补点。</p>`;
 }
 
 function renderDecisions() {
   const total = S.cycles.length;
   const order = ['accepted', 'rejected', 'inconclusive', 'timeout', 'skipped', 'unknown'];
+  const tone = {accepted: 'good', rejected: 'bad', inconclusive: 'mid', timeout: 'mid',
+                skipped: 'none', unknown: 'none'};
   const counts = order.map((key) => ({
     key, label: DECISION[key] || key,
     n: S.cycles.filter((c) => (c.decision || 'unknown') === key).length,
   })).filter((row) => row.n);
   const unmeasured = S.cycles.filter((c) => c.perf_index == null).length;
+  const bar = (n, color) => `<div style="position:relative;height:8px;background:#0d1620;
+      border-radius:5px;overflow:hidden">
+      <div style="position:absolute;inset:0 auto 0 0;width:${(n / total * 100).toFixed(1)}%;
+        background:${color};opacity:.9;border-radius:5px"></div></div>`;
   const rows = counts.map((row) => `
-    <tr><td><span class="badge" style="background:${COLOR[row.key]};color:#0b1016">${esc(row.label)}</span></td>
+    <tr><td><span class="badge ${tone[row.key]}">${esc(row.label)}</span></td>
       <td class="num"><b>${row.n}</b></td>
       <td class="num muted">${share(row.n, total)}</td>
-      <td style="width:46%"><div style="position:relative;height:10px;background:#0d1620;border-radius:5px;overflow:hidden">
-        <div style="position:absolute;left:0;top:0;bottom:0;width:${(row.n / total * 100).toFixed(1)}%;
-          background:${COLOR[row.key]};opacity:.85"></div></div></td></tr>`).join('');
-  $('decisions').innerHTML = `
-    <div class="panel">
-      <table><thead><tr><th>决策</th><th class="num">轮次</th><th class="num">占比</th><th>分布</th></tr></thead>
-        <tbody>${rows}
-          <tr><td><span class="badge none">未测</span></td><td class="num"><b>${unmeasured}</b></td>
-            <td class="num muted">${share(unmeasured, total)}</td>
-            <td style="width:46%"><div style="position:relative;height:10px;background:#0d1620;border-radius:5px;overflow:hidden">
-              <div style="position:absolute;left:0;top:0;bottom:0;width:${(unmeasured / total * 100).toFixed(1)}%;
-                background:#64748b;opacity:.85"></div></div></td></tr>
-        </tbody></table>
-      <p class="note">未测是另一个维度：它按「有没有 perf_index」统计，和决策列会重叠（比如 rejected 但没测到数）。</p>
-    </div>`;
+      <td style="width:46%">${bar(row.n, COLOR[row.key])}</td></tr>`).join('');
+  $('decisions').innerHTML = panelHtml(
+    '全部轮次的决策分布',
+    `<span class="meta">共 ${total} 轮 · ${share(accepted().length, total)} 合入</span>`,
+    `<table style="max-width:760px"><thead><tr><th>决策</th><th class="num">轮次</th><th class="num">占比</th><th>分布</th></tr></thead>
+      <tbody>${rows}
+        <tr><td><span class="badge none">未测</span></td><td class="num"><b>${unmeasured}</b></td>
+          <td class="num muted">${share(unmeasured, total)}</td>
+          <td style="width:46%">${bar(unmeasured, '#64748b')}</td></tr>
+      </tbody></table>
+    <p class="note">未测是另一个维度：它按「有没有 perf_index」统计，和决策列会重叠（比如 rejected 但没测到数）。</p>`);
 }
 
 /* ------------------------------------------------------------------ table */
@@ -768,7 +873,7 @@ function renderTable() {
       <td class="num muted">#${c.n}</td>
       <td class="tag">${esc(c.run_id)}</td>
       <td class="mono muted">${esc(c.stamp)}</td>
-      <td><span class="badge" style="background:${COLOR[c.decision] || '#94a3b8'};color:#0b1016">${esc(DECISION[c.decision] || c.decision)}</span></td>
+      <td><span class="badge ${c.accepted ? 'good' : c.decision === 'rejected' ? 'bad' : c.decision === 'unknown' ? 'none' : 'mid'}">${esc(DECISION[c.decision] || c.decision)}</span></td>
       <td class="num ${c.perf_index == null ? 'muted' : cls(c.perf_index)}">${c.perf_index == null ? '未测' : fmt(c.perf_index, 4)}</td>
       <td class="num mono">${b8.candidate == null ? '—' : `${fmt(b8.baseline, 1)} → ${fmt(b8.candidate, 1)}`}</td>
       <td class="num muted">${acc.exact == null ? '—' : `${acc.exact}/${acc.total ?? '?'}`}</td>
@@ -778,13 +883,15 @@ function renderTable() {
       <td class="muted" style="max-width:340px;overflow:hidden;text-overflow:ellipsis" title="${esc(c.reason)}">${esc(c.reason || '')}</td>
     </tr>`;
   }).join('');
-  $('cycles').innerHTML = `
-    <div class="scroll"><table><thead><tr>
+  $('cycles').innerHTML = panelHtml(
+    '周期明细',
+    `<span class="meta">显示 ${rows.length} / ${S.cycles.length} 轮</span>`,
+    `<div class="scroll"><table><thead><tr>
       <th class="num">#</th><th>run_id</th><th>时间</th><th>决策</th>
       <th class="num">perf_index</th><th class="num">B8 tok/s</th><th class="num">精度</th>
       <th class="num">CV</th><th>commit</th><th>提案</th><th>理由</th>
     </tr></thead><tbody>${body}</tbody></table></div>
-    <p class="note">显示 ${rows.length} / ${S.cycles.length} 轮（新的在上）。CV 是当轮样本里最差的变异系数，如实测值。</p>`;
+    <p class="note">新的在上。CV 是当轮样本里最差的变异系数，如实测值。</p>`);
 }
 
 /* ---------------------------------------------------------------- wiring */
@@ -858,39 +965,44 @@ _PAGE = """<!doctype html>
 </head>
 <body>
 <div class="wrap">
-  <header class="top">
-    <div class="brand"><b>mini-vllm</b><span>轮次实况 · 静态页，刷新读本地产物</span></div>
+  <header class="hero">
+    <div class="brand">
+      <b>mini-vllm · 轮次实况</b>
+      <span>每一轮都在图上：合入、否决，以及没测到数据的那些轮</span>
+    </div>
     <div class="spacer"></div>
-    <span class="pill"><span id="dot" class="dot seed"></span><b id="source">未加载</b></span>
-    <span class="pill">轮次 <b id="count">—</b></span>
-    <span class="pill">读取于 <b id="loaded">—</b></span>
-    <span class="pill">数据 build <b id="built">—</b></span>
+    <div class="status">
+      <span class="pill"><span id="dot" class="dot seed"></span><b id="source">未加载</b></span>
+      <span class="pill">轮次 <b id="count">—</b></span>
+      <span class="pill">读取于 <b id="loaded">—</b></span>
+      <span class="pill">数据 build <b id="built">—</b></span>
+    </div>
   </header>
 
   <div class="sel-row">
     <label>ledger 目录</label>
     <input id="dir" value="../../ledger/" spellcheck="false"/>
     <button id="reload">重新加载</button>
-    <a class="pill" href="live.html">← 版本看板</a>
+    <a class="pill" href="live.html">版本看板 →</a>
   </div>
 
   <div id="banner" class="banner" style="display:none"></div>
 
   <div id="kpis" class="grid kpi"></div>
 
-  <h2>perf_index 全轮次 <span class="hint">含否决与未测；门禁线与 A/A 噪声带</span></h2>
+  <h2><i class="no">01</i>性能优化曲线<span class="hint">每轮 perf_index（同轮 ABBA 配对），含否决与未测</span></h2>
   <div id="perf"></div>
 
-  <h2>累计加速 <span class="hint">只有合入轮次抬高阶梯</span></h2>
+  <h2><i class="no">02</i>累计加速<span class="hint">只有合入轮次抬高阶梯</span></h2>
   <div id="cum"></div>
 
-  <h2>绝对指标 <span class="hint">每轮 candidate 实测值；绿点=当轮合入</span></h2>
+  <h2><i class="no">03</i>分项实测<span class="hint">每轮 candidate 绝对值；绿点=当轮合入</span></h2>
   <div id="abs" class="grid"></div>
 
-  <h2>决策分布 <span class="hint">全部轮次</span></h2>
-  <div id="decisions" class="grid two"></div>
+  <h2><i class="no">04</i>决策分布<span class="hint">全部轮次</span></h2>
+  <div id="decisions"></div>
 
-  <h2>全部轮次 <span class="hint">点筛选、按窗口截取</span></h2>
+  <h2><i class="no">05</i>周期明细<span class="hint">全部轮次，新的在上</span></h2>
   <div class="chips">
     <button data-filter="all" class="on">全部</button>
     <button data-filter="accepted">仅合入</button>
@@ -908,14 +1020,12 @@ _PAGE = """<!doctype html>
   </div>
   <div id="cycles"></div>
 
-  <p class="note">
-    这是一张**静态页**，本身不含任何数字：打开（或刷新）时去读同目录的
-    <code>live-cycles-data.js</code>——它由 <code>ledger/</code> 生成，每次发布都会重写，
-    所以新轮次不需要重新生成这一页。用 http 打开时更进一步，直读
-    <code>ledger-index.json</code> → 目录列表 → <code>dashboard.json</code>；
-    两种方式都是每 @@refresh_s@@ 秒比对一次轮次指纹，出现新轮次自动重绘。
-    数据口径见 <a href="../../DASHBOARD.md">benchmarks/DASHBOARD.md</a>。
-  </p>
+  <div class="footer">
+    <span>静态页，不含任何数字：打开或刷新时读同目录的 <code>live-cycles-data.js</code>（由 <code>ledger/</code> 生成）。</span>
+    <span>用 http 打开则直读 <code>ledger-index.json</code> → 目录列表 → <code>dashboard.json</code>。</span>
+    <span>两种方式每 @@refresh_s@@ 秒比对一次轮次指纹。</span>
+    <span>口径见 <a href="../../DASHBOARD.md">benchmarks/DASHBOARD.md</a>。</span>
+  </div>
 </div>
 <script>@@js@@</script>
 </body>
