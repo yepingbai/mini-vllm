@@ -140,10 +140,22 @@ def load_model(model: nn.Module, path: str) -> None:
                     weight_loader(param, tensor)
                 loaded.add(param_name)
 
+    loaded_ptrs = {model.get_parameter(name).data_ptr() for name in loaded}
     missing = [name for name, _ in model.named_parameters() if name not in loaded]
-    if missing:
+    tied = [name for name in missing if model.get_parameter(name).data_ptr() in loaded_ptrs]
+    unloaded = [name for name in missing if name not in tied]
+    if unloaded:
+        shown = ", ".join(unloaded[:8]) + (" ..." if len(unloaded) > 8 else "")
+        raise ValueError(
+            f"incomplete checkpoint in {path}: {len(unloaded)} parameter(s) never arrived "
+            f"and would keep uninitialized torch.empty() data: {shown}. No loaded parameter "
+            f"shares their storage, so this is not a tied weight: the checkpoint is missing "
+            f"shards, stale, or exported for a different model. Refusing to load."
+        )
+    if tied:
         logger.warning(
-            "checkpoint left %d parameter(s) at their initialized value (tied weights are expected): %s",
-            len(missing),
-            missing[:8],
+            "checkpoint left %d parameter(s) unset, all storage-shared aliases of loaded "
+            "parameters (tied weights are expected): %s",
+            len(tied),
+            tied[:8],
         )
