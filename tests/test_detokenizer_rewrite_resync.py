@@ -68,3 +68,34 @@ def test_rewrite_with_a_stop_string_still_truncates_at_the_stop():
     emitted, _, detokenizer = _stream(_CleanupTokenizer(), [0, 1, 2, 3, 4], stop=[" again"])
     assert detokenizer.finished_by_stop is True
     assert emitted == "hello world."
+
+
+class _LeadingSpaceCleanupTokenizer:
+    """A cleanup rewrite whose divergence sits at index 0 of the buffer.
+
+    ``decode([0, 1])`` is ``"."`` because ``" ."`` cleans up to ``"."``, but the
+    single-token decode ``decode([0])`` really is ``" "``. The common prefix
+    between the new text and what was already emitted is therefore **empty**, so
+    the resync has to start comparing at index 0. All the other rewrite cases in
+    this file share a non-empty "hello world" prefix first, which is why a
+    resync that skipped index 0 used to pass them and still lose this character.
+    """
+
+    PIECES = {0: " ", 1: ".", 2: " again"}
+
+    def decode(self, token_ids, skip_special_tokens=False):
+        return "".join(self.PIECES[i] for i in token_ids).replace(" .", ".")
+
+
+def test_rewrite_at_position_zero_does_not_drop_the_first_character():
+    ids = [0, 1, 2]
+    emitted, deltas, detokenizer = _stream(_LeadingSpaceCleanupTokenizer(), ids)
+
+    full = _LeadingSpaceCleanupTokenizer().decode(ids)
+    assert full == ". again"
+    # The space was already sent before the rewrite turned " ." into ".", so the
+    # stream legitimately keeps it; the "." that arrives *with* the rewrite must
+    # not be swallowed along with it.
+    assert "." in deltas[1], deltas
+    assert emitted == " . again", emitted
+    assert detokenizer.emitted == full
