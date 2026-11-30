@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T23:57:41+0800",
+ "generated_at": "2026-12-01T00:22:17+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "8a478365",
-  "head_subject": "fix(evidence): a passed verdict must carry a finite perf_index"
+  "branch": "bench-dev-improved-235754-agent1",
+  "head_sha": "fde53cd5",
+  "head_subject": "bench(234227): no_gate ledger + dashboard for the finite-perf-index guard"
  },
  "summary": {
-  "cycles": 112,
+  "cycles": 113,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1355,6 +1355,18 @@
    "n": 112,
    "run_id": "234227",
    "created_at": "2026-11-30T23:57:39+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 113,
+   "run_id": "235754",
+   "created_at": "2026-12-01T00:22:13+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,

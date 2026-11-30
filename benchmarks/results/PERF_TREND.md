@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 112**
+- accepted / 总轮次：**8 / 113**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -134,6 +134,7 @@
 | 110 | `232819` | 2026-11-30T23:34:23 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: check_evidence.py treated a gate dir with no evidence file as not-a-gate-dir and returned False with no report entry, so a dir that lost its one evidence file was never scanned and never reported and the run ended RESULT: PASS with exit 0 (12 of 74 dirs are silently unscanned today, including accepted cycle 172002); is_modern() now fails closed at both entry arms. |
 | 111 | `233439` | 2026-11-30T23:42:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | tests-only pin for the three untested clauses of the B4 1.03-bar guard in scripts/check_evidence.py:91-94; no_gate cycle, perf_index 1.0 by construction |
 | 112 | `234227` | 2026-11-30T23:57:39 | rejected | 1.000 | — → — | — → — | — → — | None/None | B5: a gate artifact claiming decision=passed must carry a finite perf_index; B4 was a no-op for null/str/list/dict/bool/NaN/+Inf. no_gate cycle, perf_index 1.0 by construction |
+| 113 | `235754` | 2026-12-01T00:22:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | v5: check_release_state.py re-derives acceptance with the canonical accepted_cycle() and recomputes the cumulative chain against dashboard.json and every vNNN manifest. no_gate cycle, perf_index 1.0 by construction |
 
 ## 读图规则
 
