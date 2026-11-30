@@ -24,6 +24,11 @@ class Context:
     context_lens: torch.Tensor | None = None
     # [num_seqs, max_num_blocks] paged KV-cache block table (only when cached)
     block_tables: torch.Tensor | None = None
+    # flat ``row * mirror_stride + position`` per query token for the bounded
+    # dense decode mirror.  ``None`` means this step neither writes nor reads
+    # the mirror (cold start, disabled, or a context longer than the mirror),
+    # which routes decode back to the paged gather.
+    mirror_index: torch.Tensor | None = None
 
 
 _CONTEXT = Context()
@@ -42,6 +47,7 @@ def set_context(
     slot_mapping: torch.Tensor | None = None,
     context_lens: torch.Tensor | None = None,
     block_tables: torch.Tensor | None = None,
+    mirror_index: torch.Tensor | None = None,
 ) -> None:
     global _CONTEXT
     _CONTEXT = Context(
@@ -53,6 +59,7 @@ def set_context(
         slot_mapping=slot_mapping,
         context_lens=context_lens,
         block_tables=block_tables,
+        mirror_index=mirror_index,
     )
 
 
