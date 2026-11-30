@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 60**
+- accepted / 总轮次：**7 / 61**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -82,6 +82,7 @@
 | 58 | `142146` | 2026-11-30T14:26:51 | rejected | — | — → — | — → — | — → — | None/None | no admissible perf variable this round (all four perf lanes structurally closed: attention 1.0278, scheduling 1.0081, linear 1.0074/null, memory 1.0167 arithmetic-only); landed two client-visible SSE usage-accounting fixes instead, gate-inert by construction |
 | 59 | `143001` | 2026-11-30T14:35:08 | rejected | — | — → — | — → — | — → — | None/None |  |
 | 60 | `144001` | 2026-11-30T14:48:59 | rejected | — | — → — | — → — | — → — | None/None |  |
+| 61 | `145008` | 2026-11-30T15:00:30 | rejected | — | — → — | — → — | — → — | None/None | gate-inert correctness: KV pool and prompt admission validated at startup/request boundary; no perf variable, no gate burned |
 
 ## 读图规则
 
