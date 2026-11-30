@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T21:43:52+0800",
+ "generated_at": "2026-11-30T21:52:21+0800",
  "git": {
-  "branch": "bench-dev-improved-214001-agent1",
-  "head_sha": "55c0c858",
-  "head_subject": "test(prefix-index): pin that a recycled stale block cannot retract a live entry"
+  "branch": "bench-dev-improved-215002-agent1",
+  "head_sha": "e598d7aa",
+  "head_subject": "fix(publish): make a rewritten ledger row fail the release, not just warn"
  },
  "summary": {
-  "cycles": 99,
+  "cycles": 100,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1199,6 +1199,18 @@
    "n": 99,
    "run_id": "214001",
    "created_at": "2026-11-30T21:43:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 100,
+   "run_id": "215002",
+   "created_at": "2026-11-30T21:52:19+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,

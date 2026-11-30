@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 99**
+- accepted / 总轮次：**8 / 100**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -121,6 +121,7 @@
 | 97 | `212002` | 2026-11-30T21:23:20 | rejected | 1.000 | — → — | — → — | — → — | None/None | Register erratum GOV-E1: the b8_tok_s 71.2455 carried by six no_gate files is 172002's baseline, not the accepted 79.2357 (11.2% low). No performance variable changed. |
 | 98 | `213002` | 2026-11-30T21:33:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | POST /v1/tokenize derived the response shape from the prompt count, so a one-element batch was indistinguishable from the single-string form; now follows the request shape. No performance variable changed. |
 | 99 | `214001` | 2026-11-30T21:43:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | Pinned the prefix-index ownership conjunct with a test: a recycled block still carrying a hash owned by another live block must not delete that live entry (mutant survives the whole suite). Test-only, no perf variable. |
+| 100 | `215002` | 2026-11-30T21:52:19 | rejected | 1.000 | — → — | — → — | — → — | None/None | Made the append-only ledger rule a hard release failure: prelease_publish.py warned on a modified tracked ledger row but still exited 0 and republished from it. Tooling-only, no perf variable. |
 
 ## 读图规则
 
