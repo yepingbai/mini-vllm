@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T11:30:14+0800",
+ "generated_at": "2026-11-30T11:34:31+0800",
  "git": {
-  "branch": "bench-dev-improved-112001-agent1",
-  "head_sha": "3b8ab003",
-  "head_subject": "wip(112001): keep batch-1 on the dense weight (strided operand 0.72-0.77x faster at M=1), packed operand only for M>=2"
+  "branch": "bench-dev-improved-113036-agent1",
+  "head_sha": "283277ec",
+  "head_subject": "bench(112001): ledger + gate evidence (packed operand: prefill +4.5% repeatable, b1 0.953, index 0.9996 rejected)"
  },
  "summary": {
-  "cycles": 44,
+  "cycles": 45,
   "accepted": 7,
   "cumulative": 2.023665945823393,
   "latest_perf_index": 0.9996056178318475,
@@ -545,6 +545,18 @@
    "b1": 13.91380478696096,
    "b8": 65.35160768736273,
    "prefill_ms": 1308.4586961194873,
+   "perf_ok": false
+  },
+  {
+   "n": 45,
+   "run_id": "113036",
+   "created_at": "2026-11-30T11:34:26+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
    "perf_ok": false
   }
  ],
