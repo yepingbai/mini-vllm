@@ -1,0 +1,41 @@
+{
+ "run_id": "171253",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-171253-agent1",
+ "base_sha": "3a31a9ba775e369a10847e6dba116a1f2b911379",
+ "release_commit": "f7cdd4b",
+ "generated_at": "2026-11-30T17:15:30+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (Config validation landing, no gate burned)",
+ "reason": "gpu_memory_utilization was the only Config field with no validation, and the one that silently reserves nonsense: it multiplies the whole KV budget in model_runner.allocate_kv_cache, so 0 reserved nothing, -0.5 a negative budget, 1.5 memory that does not exist and NaN poisoned every downstream comparison. All six illegal values (0, 0.0, -0.5, 1.5, nan, inf) were accepted at construction. One range check 0 < x <= 1 now rejects them at build time. No gate: the diff is mini_vllm/config.py, tests/test_engine_e2e.py and three doc count lines. bench_gate.py runs on CPU, where allocate_kv_cache hardcodes a 0.5 budget and never reads the field (model_runner.py:191-192), so the added branch cannot execute in a gate process at all. Loadavg was 51.22 at cycle start; no perf lever was proposed and the only one on record (the KV mirror) needs both a quiet host and a design choice.",
+ "approved": "mem-165003-gpu-util-validation",
+ "supplement": "none; the single test ships with the approved change",
+ "gate_inert_proof": {
+  "claim": "The landing cannot move decode_b1, decode_b8 or prefill_512.",
+  "argument": [
+   "git diff --stat 3a31a9b..f7cdd4b is mini_vllm/config.py (+10), tests/test_engine_e2e.py (+16) and three doc lines. No inference module, kernel, scheduler or engine path is touched.",
+   "The new branch runs once per Config construction, before any model, cache or request exists.",
+   "The field is read at model_runner.py:184 inside the CUDA free-memory branch; on CPU the neighbouring lines (:191-192) hardcode 0.5 and never touch config.gpu_memory_utilization, so the code the check guards is not on the gate's path.",
+   "Verified on the landed tip f7cdd4b: tests/test_engine_e2e.py gives 21 passed in 1.04 s."
+  ],
+  "measured_cost": "Zero in-gate: one comparison per process start, on a field the CPU gate path never reads."
+ },
+ "defect": {
+  "where": "mini_vllm/config.py: __post_init__ at :46-50 (base 3a31a9b); the field is declared at :33 and first consumed at mini_vllm/engine/model_runner.py:184",
+  "what": "Every other numeric Config field had a check (kvcache_block_size, tensor_parallel_size, max_model_len, max_num_seqs, num_kvcache_blocks) but gpu_memory_utilization had none. Python's NaN semantics made the omission total: every comparison against nan is False, so even a hypothetical downstream guard would not have fired.",
+  "impact": "Measured at base: Config(..., gpu_memory_utilization=0) / -0.5 / 1.5 / nan / inf all construct successfully. On GPU 0 reserves a zero-token cache and the failure surfaces as a bogus 'lower max_model_len' message, and >1 promises memory that is not there.",
+  "repro": "Config(tiny_model, max_model_len=128, kvcache_block_size=4, num_kvcache_blocks=32, gpu_memory_utilization=1.5) constructs at base; with the patch it raises ValueError('gpu_memory_utilization must be in (0, 1], got 1.5').",
+  "fix": "One comparison in __post_init__, placed after tensor_parallel_size and before the clamp block, with the repr in the message. Deliberately not clamped: silently rewriting the user's memory budget is how a 1.5 becomes an unexplained OOM.",
+  "hard_part": "The interesting part is not the check but the boundary: the CPU path ignores the field entirely, so an over-strict rule would reject configs that work here. (0, 1] is the GPU contract (1.0 means 'all of it'), and the test pins both endpoints so the check cannot be satisfied by rejecting everything."
+ },
+ "bite": {
+  "method": "Revert only mini_vllm/config.py, keep the new test, run it, restore.",
+  "result": "Pre-fix: 1 failed (DID NOT RAISE ValueError) in 0.18 s. Post-fix: 1 passed in 0.13 s; the file is 21 passed in 1.04 s and the full suite 441 passed in 11.09 s."
+ },
+ "queued_next": [
+  "corr-164007: the cancelled-flag guard is sound (60 randomised-timing disconnects, 0 admissions) but three lifecycle interleavings remain: (A) an abandon landing after _submit's guard inside add_request still admits and decodes one token; (B) generate() after shutdown hangs forever; (C) duplicate request ids cross-deliver outputs. A is one frame past the fixed window and has a smallest-fix sketch.",
+  "Mutation audit from the same lane: the full suite does not kill enable_prefix_caching True->False, seed 0->1, max_num_seqs 512->256, max_num_batched_tokens 16384->8192, scheduler 'len < max_num_seqs' -> '<=', or 'remaining == 0' -> '== 1'. These are test-coverage gaps, not shipped defects.",
+  "lin-164007 / lin-165003 KV mirror: two bit-exact designs (prefill-write 293.6 MB; append-only 285.2 MiB). Choose one, gate on a quiet host; decode_b8 is the only case that moves.",
+  "mem-164007 num_kvcache_blocks sentinel, sched-164007 arg-order pins, attn-164007 prefill-window oracle, samp-164007 detokenizer docstring, doc-164007 README inventory: all bite-verified and waiting."
+ ]
+}

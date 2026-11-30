@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 74**
+- accepted / 总轮次：**7 / 75**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -96,6 +96,7 @@
 | 72 | `164007` | 2026-11-30T16:43:18 | rejected | — | — → — | — → — | — → — | None/None | Gate-inert request-lifecycle landing: after fa08052 removed the loop-thread pop, a client disconnect while decoding is aborted correctly, but the abort still travels through a queue drained at the top of the worker loop, so a close landing between that drain and _submit's `if state.finished: return` still admitted a Sequence for a request whose consumer was gone -- and on a busy engine it was batched and decoded for one step before the next drain caught it. The loop thread now only flags (_ActiveRequest.cancelled = True in generate()'s finally) and _submit closes the bookkeeping itself via _finish(state, "abort") instead of spending a scheduler slot and a KV block; four Event-gated tests freeze the real worker at step() and at _submit so each interleaving is produced rather than hoped for, and without the guard the two pre-admission tests fail 2/9 deterministically with "the abandoned request was admitted anyway (1/2 admissions)". No gate: benchmarks/bench_gate.py measures the synchronous LLMEngine and never imports AsyncLLMEngine, so the changed module is not on the gate path; the model, KV layout, scheduler and sampler are byte-identical to base; the added work is one bool store per finished request and one bool read per admission. Loadavg 8.6 at cycle start, the quietest of the session, but nothing perf-relevant was proposed. 435 passed / 0 failed in 13.12 s on the landed tip. |
 | 73 | `165003` | 2026-11-30T17:02:16 | rejected | — | — → — | — → — | — → — | None/None | gate-hardening landing: --min-samples + None-CV failure reasons close G4-FLOOR-1; no perf claim, no gate burned, no version bump |
 | 74 | `170256` | 2026-11-30T17:12:38 | rejected | — | — → — | — → — | — → — | None/None | API fix: non-streaming 5xx now returns a typed server_error JSON envelope instead of Starlette's plain-text 500; no perf claim, no gate burned, no version bump |
+| 75 | `171253` | 2026-11-30T17:16:53 | rejected | — | — → — | — → — | — → — | None/None | Config: gpu_memory_utilization must be in (0,1]; 0/-0.5/1.5/NaN now rejected at construction instead of surfacing as a bogus OOM; no perf claim, no gate burned, no version bump |
 
 ## 读图规则
 
