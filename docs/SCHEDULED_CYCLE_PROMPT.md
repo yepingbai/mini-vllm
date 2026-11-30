@@ -26,9 +26,16 @@ CV 会飙到 10%+，好改动会被噪声否决。动员阶段也不要做长时
 8) 裁决：只有 perf_index≥1.03 且 accuracy 12/12 且 pytest 全绿且 4 轮中位数>1.0（首末两轮方向相反，抵消热漂移），才由 TL 输出 `SIGNED:<id>` 并：
    `git checkout prerelease && git merge --no-ff <branch> -m "perf(<scope>): <summary>"`，然后 `git push origin prerelease`（失败不阻塞，记录 pushed=false）。
    否则不合入：`git checkout prerelease`，保留分支和 WIP commit。
-9) 记录：`python scripts/record_ledger.py --comparison <comparison.json> --run-id <id> --branch <branch> --proposal-id <id> --agent agent1 --tl-approval APPROVED:<id> --tl-signoff <SIGNED 或 REJECTED> --decision <accepted|rejected|inconclusive> --reason <一句话>`；再 `python benchmarks/make_trend.py`；提交 ledger/trend 到 prerelease 并尝试 push。
+9) 记录 + 发布产物（一条命令）：
+   先 `python scripts/record_ledger.py --comparison <comparison.json> --run-id <id> --branch <branch> --proposal-id <id> --agent agent1 --tl-approval APPROVED:<id> --tl-signoff <SIGNED 或 REJECTED> --decision <accepted|rejected|inconclusive> --reason <一句话>`，
+   再 `python scripts/prelease_publish.py --run-id <id>`。它会依次：给本轮合入打版本快照
+   （`benchmarks/results/versions/vNNN/`，只有 accepted 才新增）、刷新 `PERF_TREND.md` 与
+   `figs/*.svg`、重建看板 `benchmarks/results/dashboard/index.html`、并打印含 sparkline 的
+   终端摘要。产物只落在 prerelease 工作区，**不要**让它自己 commit（本步末尾统一 commit）。
+   若该命令不可用，退化为 `python benchmarks/make_trend.py && python benchmarks/make_dashboard.py`。
+   最后 `git add -A && git commit -m "bench(<id>): ledger + vNNN + dashboard"`，视情况 `git push origin prerelease`。
 10) 释放锁：`python scripts/cycle_guard.py release --run-id <id>`。
-11) 最后只输出一行：`cycle <id> | <accepted/rejected> | perf_index=<x> | B8 <a>→<b> tok/s | acc <n>/12 | branch <name> | <证据路径>`。若被锁占用则输出 `cycle skipped: lock_busy`。
+11) 最后只输出一行：`cycle <id> | <accepted/rejected> | perf_index=<x> | B8 <a>→<b> tok/s | acc <n>/12 | ver=<vNNN 或 -> | branch <name> | <证据路径>`。若被锁占用则输出 `cycle skipped: lock_busy`。
 
 时间不够时：优先完成 P0→P4；宁可不合入，也不要用未验证的改动冲指标。禁止请求人工审批，禁止沙箱升级。
 
@@ -39,3 +46,17 @@ CV 会飙到 10%+，好改动会被噪声否决。动员阶段也不要做长时
 - B1 有约 +2% 的“candidate 角色”系统偏差，跨轮存在；判断小改动时把这点算进去。
 - 因此：只对**确实改到的路径**用 CV 硬门禁；未改路径用 sentinel（0.90/20%），
   并在 ledger 写清理由。
+
+## 附：性能产物（每个版本都在 prerelease 上）
+
+| 产物 | 路径 | 内容 |
+| --- | --- | --- |
+| 看板 | `benchmarks/results/dashboard/index.html` | 单文件，`file://` 可开；全部轮次曲线、比值热力、版本卡、明细表 |
+| 机器可读 | `benchmarks/results/dashboard/dashboard.json` | 同样的数据，供脚本消费 |
+| 版本快照 | `benchmarks/results/versions/vNNN/` | `manifest.json` / `ledger.jsonl` / `metrics.csv` / `trend.json` / `dashboard.html` / `README.md` |
+| 目录 | `benchmarks/results/versions/index.json` | 版本顺序、最新版本号、每个版本的 perf_index |
+| 趋势图 | `benchmarks/results/figs/perf_trend.svg` | 给 `RESULTS.md` 内嵌用 |
+
+口径：`perf_index` 每点都是**当轮 ABBA 同基线**的比值，不是跨历史的绝对值；
+失败轮次同样入图（不挑数据），缺口代表该轮没有测到数。看板只读已提交的证据，
+是 prerelease 上性能历史的唯一展示层。改动方法见 `benchmarks/DASHBOARD.md`。

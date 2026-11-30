@@ -1,0 +1,206 @@
+"""Tests for the performance dashboard and the version snapshot pipeline.
+
+These run against the real, committed evidence under ``benchmarks/ledger`` and
+``benchmarks/results/versions``: the dashboard is only trustworthy if it can
+render the repository's actual history, so a synthetic fixture would test the
+wrong thing.  Anything that writes goes to ``tmp_path``.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from benchmarks import make_dashboard as dash  # noqa: E402
+from scripts import version_snapshot as snap  # noqa: E402
+
+
+# --------------------------------------------------------------------------- #
+# cycles / model
+# --------------------------------------------------------------------------- #
+
+
+def test_load_cycles_is_chronological_and_complete():
+    cycles = dash.load_cycles()
+    assert cycles, "ledger is empty"
+    assert [c["n"] for c in cycles] == list(range(1, len(cycles) + 1))
+    stamps = [c["created_at"] for c in cycles]
+    assert stamps == sorted(stamps), "cycles must be ordered by created_at"
+    for cycle in cycles:
+        assert set(cycle["cases"]) == set(dash.CASES)
+        assert cycle["decision"] in {"accepted", "rejected", "inconclusive", "timeout", "skipped"}
+
+
+def test_cumulative_only_grows_on_accepted():
+    cycles = dash.load_cycles()
+    running = 1.0
+    for cycle in cycles:
+        if cycle["accepted"]:
+            running *= cycle["perf_index"]
+        assert cycle["cumulative"] == pytest.approx(running, rel=1e-9)
+
+
+def test_case_ratios_match_their_metrics():
+    for cycle in dash.load_cycles():
+        for case, (_, kind) in dash.CASES.items():
+            record = cycle["cases"][case]
+            baseline, candidate, ratio = record["baseline"], record["candidate"], record["ratio"]
+            if baseline is None or candidate is None or ratio is None:
+                continue
+            expected = baseline / candidate if kind == "ttft" else candidate / baseline
+            assert ratio == pytest.approx(expected, rel=1e-6), f"cycle {cycle['n']} {case}"
+
+
+def test_failed_cycles_are_kept_not_filtered():
+    cycles = dash.load_cycles()
+    assert any(c["decision"] == "rejected" for c in cycles), "rejected cycles must stay visible"
+    assert any(c["perf_index"] is None for c in cycles), "unmeasured cycles must stay visible"
+
+
+# --------------------------------------------------------------------------- #
+# rendering
+# --------------------------------------------------------------------------- #
+
+
+def test_render_html_contains_every_section():
+    cycles = dash.load_cycles()
+    versions = dash.load_versions()
+    html = dash.render_html(dash.build_model(cycles, versions, dash.git_meta()))
+
+    for needle in (
+        "性能优化曲线",
+        "逐项比值热力",
+        "周期时间轴",
+        "版本性能产物",
+        "周期明细",
+        "perf_index",
+    ):
+        assert needle in html, f"missing section: {needle}"
+        # no unfilled template placeholders survived
+    assert "@@" not in html.split("<script")[0], "unfilled @@placeholder@@ left in markup"
+    assert "<svg" in html
+    assert "http://" not in html.replace("http://www.w3.org", ""), "no external assets"
+
+
+def test_charts_never_produce_nan():
+    html = dash.render_html(dash.build_model(dash.load_cycles(), [], dash.git_meta()))
+    assert "NaN" not in html
+    assert "nan" not in html.lower().replace("finance", "")
+
+
+@pytest.mark.parametrize("low,high", [(0.86, 1.35), (1320, 1420), (30, 62), (0.0, 2.02)])
+def test_ticks_are_dense_and_stable(low, high):
+    ticks = dash._ticks(low, high)
+    assert len(ticks) >= 4, "ratio axes need enough gridlines to read a 3% gate"
+    steps = [b - a for a, b in zip(ticks, ticks[1:])]
+    assert len(set(round(s, 12) for s in steps)) == 1, "tick step must be uniform"
+    assert all(low <= t <= high for t in ticks), "ticks stay inside the domain"
+
+
+def test_axis_domain_covers_all_cycles():
+    cycles = dash.load_cycles()
+    model = dash.build_model(cycles, [], dash.git_meta())
+    assert max(c["n"] for c in cycles) == len(cycles)
+    assert model["summary"]["cycles"] == len(cycles)
+
+
+# --------------------------------------------------------------------------- #
+# writing
+# --------------------------------------------------------------------------- #
+
+
+def test_write_dashboard_emits_html_and_json(tmp_path):
+    result = dash.write_dashboard(out_dir=tmp_path, figs=False)
+    assert (tmp_path / "index.html").exists()
+    payload = json.loads((tmp_path / "dashboard.json").read_text())
+    assert payload["cycles"][0]["n"] == 1
+    assert result["summary"]["cycles"] == len(payload["cycles"])
+    assert len(payload["cycles"]) == len(dash.load_cycles())
+
+
+# --------------------------------------------------------------------------- #
+# version snapshots
+# --------------------------------------------------------------------------- #
+
+
+def _copy_ledger(tmp_path: Path) -> Path:
+    ledger = tmp_path / "ledger"
+    ledger.mkdir()
+    for path in dash.LEDGER.glob("*.json"):
+        (ledger / path.name).write_bytes(path.read_bytes())
+    return ledger
+
+
+def test_snapshot_creates_one_bundle_per_accepted_cycle(tmp_path):
+    ledger = _copy_ledger(tmp_path)
+    versions = tmp_path / "versions"
+    result = snap.snapshot(ledger_dir=ledger, versions_dir=versions, latest_only=False)
+
+    accepted = [c for c in dash.load_cycles(ledger) if c["accepted"]]
+    assert len(result["created"]) == len(accepted)
+    dirs = sorted(p.name for p in versions.glob("v*"))
+    assert dirs == [f"v{i:03d}" for i in range(1, len(accepted) + 1)]
+
+    first = json.loads((versions / "v001" / "manifest.json").read_text())
+    assert first["run_id"] == accepted[0]["run_id"]
+    assert first["perf_index"] == pytest.approx(accepted[0]["perf_index"])
+    for name in snap.BUNDLE_FILES:
+        assert (versions / "v001" / name).exists(), f"missing bundle file {name}"
+
+    index = json.loads((versions / "index.json").read_text())
+    assert index["count"] == len(accepted)
+    assert index["latest"] == dirs[-1]
+
+
+def test_snapshot_is_idempotent(tmp_path):
+    ledger = _copy_ledger(tmp_path)
+    versions = tmp_path / "versions"
+    first = snap.snapshot(ledger_dir=ledger, versions_dir=versions, latest_only=False)
+    second = snap.snapshot(ledger_dir=ledger, versions_dir=versions, latest_only=False)
+
+    assert first["created"] and not second["created"], "re-running must create nothing"
+    manifest = (versions / "v001" / "manifest.json").read_text()
+    snap.snapshot(ledger_dir=ledger, versions_dir=versions, latest_only=False)
+    assert (versions / "v001" / "manifest.json").read_text() == manifest, "bundles are immutable"
+
+
+def test_snapshot_ledger_copy_is_byte_identical(tmp_path):
+    ledger = _copy_ledger(tmp_path)
+    versions = tmp_path / "versions"
+    result = snap.snapshot(ledger_dir=ledger, versions_dir=versions, latest_only=False)
+    run_id = result["created"][0]["run_id"]
+    source = next(p for p in ledger.glob("*.json") if run_id in p.name)
+    copied = versions / "v001" / "ledger.jsonl"
+    assert copied.read_bytes() == source.read_bytes()
+
+
+def test_metrics_csv_is_parseable(tmp_path):
+    import csv
+
+    ledger = _copy_ledger(tmp_path)
+    versions = tmp_path / "versions"
+    snap.snapshot(ledger_dir=ledger, versions_dir=versions, latest_only=False)
+    with (versions / "v001" / "metrics.csv").open() as handle:
+        rows = list(csv.DictReader(handle))
+    assert [r["case"] for r in rows] == list(dash.CASES)
+    for row in rows:
+        assert float(row["ratio_vs_baseline"]) > 0
+
+
+def test_version_manifests_render_in_dashboard(tmp_path):
+    ledger = _copy_ledger(tmp_path)
+    versions = tmp_path / "versions"
+    snap.snapshot(ledger_dir=ledger, versions_dir=versions, latest_only=False)
+
+    model = dash.build_model(dash.load_cycles(ledger), dash.load_versions(versions), dash.git_meta())
+    html = dash.render_html(model)
+    assert "还没有版本快照" not in html
+    assert "v001" in html
+    assert model["versions"], "dashboard must list the snapshots"

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>mini-vllm v001 · 版本快照</title>
+<style>
+:root{
+  --bg:#0b1016; --panel:#111a23; --panel2:#0e1721; --line:#1e2b39;
+  --text:#e6edf3; --muted:#8b9bb0; --dim:#5b6b7f;
+  --green:#34d399; --red:#f87171; --amber:#fbbf24; --cyan:#38bdf8; --violet:#a78bfa;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:
+    radial-gradient(1200px 600px at 12% -10%, rgba(56,189,248,.08), transparent 60%),
+    radial-gradient(900px 500px at 95% 0%, rgba(167,139,250,.07), transparent 55%),
+    var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",Roboto,sans-serif;
+  font-size:14px; line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+a{color:inherit;text-decoration:none}
+.top{
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  padding:22px 30px 14px;
+}
+.brand{display:flex;align-items:baseline;gap:10px;font-size:19px;font-weight:650;letter-spacing:.2px}
+.brand .dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(52,211,153,.14);align-self:center}
+.brand .sub{font-size:13px;font-weight:450;color:var(--muted)}
+.top-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.badge{
+  border:1px solid var(--line);background:rgba(17,26,35,.7);border-radius:999px;
+  padding:5px 12px;display:inline-flex;gap:7px;align-items:center;white-space:nowrap
+}
+.badge b{color:var(--text);font-weight:600}
+.badge .live{width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 2.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+main{padding:0 30px 46px;max-width:1560px;margin:0 auto}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.14em;color:var(--muted);font-weight:600;margin:26px 0 10px}
+.panel{
+  background:linear-gradient(180deg,rgba(17,26,35,.95),rgba(14,23,33,.95));
+  border:1px solid var(--line);border-radius:14px;padding:18px 20px;position:relative;overflow:hidden;
+}
+.panel > .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.panel h3{margin:0;font-size:15px;font-weight:600}
+.panel .hint{font-size:12px;color:var(--dim)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:4px}
+.kpi{
+  background:linear-gradient(180deg,rgba(17,26,35,.95),rgba(14,23,33,.88));
+  border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-height:104px;
+  display:flex;flex-direction:column;justify-content:center;gap:2px;
+}
+.kpi-label{font-size:12px;color:var(--muted);letter-spacing:.02em}
+.kpi-value{font-size:24px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.3px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.kpi-note{font-size:11.5px;color:var(--dim)}
+.delta{font-size:12px;font-weight:600;padding:1px 7px;border-radius:999px}
+.delta.up{color:var(--green);background:rgba(52,211,153,.12)}
+.delta.down{color:var(--red);background:rgba(248,113,113,.12)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:14px}
+.chart-wrap{width:100%;overflow:hidden}
+svg.chart{width:100%;height:auto;display:block;color:var(--text);overflow:visible}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted);padding:2px 0 8px}
+.legend-item{display:inline-flex;align-items:center;gap:6px}
+.sw{width:9px;height:9px;display:inline-block;border-radius:2px;background:var(--c)}
+.sw.dot{border-radius:50%}
+.sw.line{height:3px;width:14px;border-radius:2px}
+.sw.band{width:14px;height:9px;opacity:.35}
+.heat-wrap{overflow-x:auto;padding-bottom:4px}
+table.heat{border-collapse:separate;border-spacing:2px;font-size:11px;font-variant-numeric:tabular-nums;width:max-content}
+table.heat th{color:var(--dim);font-weight:500;font-size:10.5px;text-align:center;padding:2px 3px;position:sticky;top:0}
+table.heat th.rowhead{text-align:left;color:var(--muted);font-weight:600;white-space:nowrap;padding-right:8px;position:static}
+table.heat td{color:#dbe6f0;text-align:center;padding:5px 6px;border-radius:4px;min-width:32px;white-space:nowrap;cursor:default}
+.mini-dot{width:7px;height:7px;border-radius:50%;background:var(--c);display:inline-block}
+.chips{display:flex;gap:6px;flex-wrap:wrap;max-height:132px;overflow-y:auto;padding-right:4px}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;
+  padding:4px 8px;font-size:11px;font-family:var(--mono);color:var(--muted);
+  background:rgba(17,26,35,.6);border-left:3px solid var(--c);transition:transform .12s ease,background .12s
+}
+.chip b{color:var(--text);font-weight:600}
+.chip span{color:var(--muted)}
+.chip.accepted{background:rgba(52,211,153,.08)}
+.chip.accepted span{color:var(--green)}
+.chip.rejected span{color:var(--red)}
+.chip:hover{transform:translateY(-1px);background:rgba(56,189,248,.1)}
+.vcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.vcard{border:1px solid var(--line);border-radius:12px;padding:13px 15px;background:rgba(14,23,33,.8);transition:border-color .15s}
+.vcard:hover{border-color:#2b4055}
+.vcard header{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.vtag{color:var(--green);font-weight:700;letter-spacing:.06em}
+.vcard h3{margin:6px 0 0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.vsub{margin:2px 0 10px;font-size:11.5px;color:var(--dim);font-family:var(--mono)}
+.vcases{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}
+.vcase{display:flex;flex-direction:column;font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:7px;padding:5px 7px}
+.vcase b{font-size:13px;color:var(--text);font-variant-numeric:tabular-nums;font-weight:600}
+.vcase i{font-style:normal;font-size:10.5px;font-variant-numeric:tabular-nums}
+.vcard footer{display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
+.vcard footer a{color:var(--cyan)}
+.table-wrap{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+table.cycles{border-collapse:collapse;width:100%;font-size:12px}
+table.cycles thead th{
+  position:sticky;top:0;background:#0d1620;color:var(--muted);font-weight:600;text-align:left;
+  padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:2;font-size:11px;letter-spacing:.03em
+}
+table.cycles td{padding:7px 10px;border-bottom:1px solid rgba(30,43,57,.55);vertical-align:top}
+table.cycles tbody tr:hover{background:rgba(56,189,248,.06)}
+table.cycles tr.accepted{background:rgba(52,211,153,.045)}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mono{font-family:var(--mono)}
+.muted{color:var(--muted)}
+td.up{color:var(--green)}
+td.down{color:var(--red)}
+td.ok{color:var(--green);font-weight:600}
+td.bad{color:var(--red);font-weight:600}
+td.na{color:var(--dim)}
+.reason{color:var(--muted);font-size:11.5px;min-width:280px;max-width:520px}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border:1px solid color-mix(in srgb,var(--c) 30%,transparent);white-space:nowrap}
+.empty{color:var(--dim);font-size:12.5px}
+code{font-family:var(--mono);font-size:11.5px;background:rgba(56,189,248,.1);padding:1px 5px;border-radius:4px;color:#bae6fd}
+footer.page{margin-top:26px;color:var(--dim);font-size:11.5px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filters button{
+  border:1px solid var(--line);background:rgba(17,26,35,.7);color:var(--muted);border-radius:8px;
+  padding:5px 11px;font-size:11.5px;cursor:pointer;font-family:inherit;transition:all .12s
+}
+.filters button:hover{color:var(--text);border-color:#2b4055}
+.filters button.active{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.45);color:#bae6fd}
+#tip{
+  position:fixed;pointer-events:none;z-index:99;max-width:340px;
+  background:#0a121b;border:1px solid #29405a;border-radius:8px;padding:7px 10px;
+  font-size:11.5px;line-height:1.45;color:#dbe6f0;font-family:var(--mono);
+  box-shadow:0 10px 26px rgba(0,0,0,.55);opacity:0;transform:translateY(4px);transition:opacity .1s,transform .1s
+}
+#tip.show{opacity:1;transform:translateY(0)}
+@media (max-width:640px){
+  main{padding:0 14px 30px}.top{padding:16px 14px 10px}.kpi-value{font-size:20px}
+}
+@media print{
+  body{background:#fff;color:#111}
+  .panel,.kpi,.vcard{background:#fff;border-color:#ddd}
+  .top-meta{color:#444}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="dot"></span>mini-vllm<span class="sub">CPU 性能看板</span></div>
+  <div class="top-meta">
+    <span class="badge"><span class="live"></span><b>prerelease</b> 唯一数据源</span>
+    <span class="badge">20261130-004831 · ×1.0969 · 截至第 1 轮</span>
+    <span class="badge">生成于 <b>2026-11-30T09:56:25+0800</b></span>
+  </div>
+</header>
+<main>
+  <section class="kpis"><div class="kpi"><div class="kpi-label">累计加速</div><div class="kpi-value">1.097×</div><div class="kpi-note">accepted 几何链乘 · 1 次合入</div></div><div class="kpi"><div class="kpi-label">B1 decode</div><div class="kpi-value">5.50 tok/s<span class="delta up">+0.0% vs #1</span></div><div class="kpi-note">单请求解码吞吐</div></div><div class="kpi"><div class="kpi-label">B8 decode</div><div class="kpi-value">38.2 tok/s<span class="delta up">+0.0% vs #1</span></div><div class="kpi-note">8 路并发解码吞吐</div></div><div class="kpi"><div class="kpi-label">prefill 512</div><div class="kpi-value">1388 ms<span class="delta down">+0.0% vs #1</span></div><div class="kpi-note">TTFT p50 · 512 token prompt</div></div><div class="kpi"><div class="kpi-label">合入 / 总轮次</div><div class="kpi-value">1 / 1</div><div class="kpi-note">门禁 perf_index ≥ 1.03 · 单变量</div></div><div class="kpi"><div class="kpi-label">当前 prerelease</div><div class="kpi-value">92163193</div><div class="kpi-note">chore(bench): record cycle 094009 (no merge: 8</div></div></section>
+
+  <h2>性能优化曲线</h2>
+  <section class="panel">
+    <div class="head">
+      <h3>每个周期的 perf_index（相对当轮 baseline）</h3>
+      <span class="hint">1 个周期 · 失败轮次同样入图，不挑数据</span>
+    </div>
+    <div class="legend"><span class="legend-item"><i class="sw dot" style="--c:#34d399"></i>合入</span><span class="legend-item"><i class="sw dot" style="--c:#f87171"></i>否决</span><span class="legend-item"><i class="sw dot" style="--c:#fbbf24"></i>不确定</span><span class="legend-item"><i class="sw line" style="--c:#fbbf24"></i>门禁线</span><span class="legend-item"><i class="sw band" style="--c:#94a3b8"></i>A/A 噪声带</span></div>
+    <div class="chart-wrap"><svg class="chart" viewBox="0 0 880 340" role="img" aria-label="" font-size="11"><rect x="0" y="0" width="880" height="340" fill="transparent"/><rect x="58" y="198.0" width="804" height="75.8" fill="#94a3b8" opacity="0.10"/><text x="856" y="211.0" text-anchor="end" fill="#94a3b8" opacity="0.85" font-size="10">A/A 噪声带 0.98–1.02</text><line x1="58" y1="254.9" x2="862" y2="254.9" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="258.9" text-anchor="end" fill="currentColor" opacity="0.55">0.99</text><line x1="58" y1="198.0" x2="862" y2="198.0" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="202.0" text-anchor="end" fill="currentColor" opacity="0.55">1.02</text><line x1="58" y1="141.1" x2="862" y2="141.1" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="145.1" text-anchor="end" fill="currentColor" opacity="0.55">1.05</text><line x1="58" y1="84.2" x2="862" y2="84.2" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="88.2" text-anchor="end" fill="currentColor" opacity="0.55">1.08</text><line x1="58" y1="179.0" x2="862" y2="179.0" stroke="#fbbf24" stroke-width="1.2" stroke-dasharray="6 3" opacity="0.85"/><text x="64" y="173.0" fill="#fbbf24" font-size="10" font-weight="600" opacity="0.95">门禁 G3 ≥ 1.03</text><line x1="58" y1="235.9" x2="862" y2="235.9" stroke="#475569" stroke-width="1.2" stroke-dasharray="2 4" opacity="0.85"/><text x="64" y="229.9" fill="#475569" font-size="10" font-weight="600" opacity="0.95">持平 1.00</text><text x="460.0" y="315" text-anchor="middle" fill="currentColor" opacity="0.5">1</text><text x="460" y="334" text-anchor="middle" fill="currentColor" opacity="0.6" font-size="10">优化周期 (cycle #)</text><text transform="translate(14,163) rotate(-90)" text-anchor="middle" fill="currentColor" opacity="0.6" font-size="10">perf_index vs 当轮 baseline</text><circle cx="460.0" cy="52.2" r="2.2" fill="#334155" opacity="0.75"/><circle class="pt" cx="460.0" cy="52.2" r="4.2" fill="#334155" stroke="#0b1016" stroke-width="1" data-tip="#1: 1.10"><title>#1: 1.10</title></circle><circle class="hit" cx="460.0" cy="52.2" r="11" fill="transparent" data-tip="#1: 1.10"/><circle class="pt" cx="460.0" cy="52.2" r="4.8" fill="#34d399" stroke="#0b1016" stroke-width="1" data-tip="#1 20261130-004831 · 合入 · perf_index 1.0969 · 11-30 00:55"><title>#1 20261130-004831 · 合入 · perf_index 1.0969 · 11-30 00:55</title></circle><circle class="hit" cx="460.0" cy="52.2" r="11" fill="transparent" data-tip="#1 20261130-004831 · 合入 · perf_index 1.0969 · 11-30 00:55"/></svg></div>
+    <p class="hint">读数：每个点都是<strong>当轮 ABBA 成对比较</strong>的比值，不是跨历史绝对值的比较；
+      perf_index 为 B1 / B8 / prefill 三项几何平均，单项刷分会被其他项抵消。灰色折线只连接测得的比值，缺口表示该轮未烧门禁。</p>
+  </section>
+
+  <section class="grid2" style="margin-top:14px">
+    <div class="panel"><div class="chart-wrap"><svg class="chart" viewBox="0 0 880 250" role="img" aria-label="B1 decode" font-size="11"><rect x="0" y="0" width="880" height="250" fill="transparent"/><line x1="58" y1="196.9" x2="862" y2="196.9" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="200.9" text-anchor="end" fill="currentColor" opacity="0.55">5.4</text><line x1="58" y1="156.2" x2="862" y2="156.2" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="160.2" text-anchor="end" fill="currentColor" opacity="0.55">5.5</text><line x1="58" y1="115.5" x2="862" y2="115.5" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="119.5" text-anchor="end" fill="currentColor" opacity="0.55">5.5</text><line x1="58" y1="74.8" x2="862" y2="74.8" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="78.8" text-anchor="end" fill="currentColor" opacity="0.55">5.5</text><line x1="58" y1="34.0" x2="862" y2="34.0" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="38.0" text-anchor="end" fill="currentColor" opacity="0.55">5.5</text><text x="460.0" y="225" text-anchor="middle" fill="currentColor" opacity="0.5">1</text><text x="460" y="244" text-anchor="middle" fill="currentColor" opacity="0.6" font-size="10">cycle #</text><text transform="translate(14,118) rotate(-90)" text-anchor="middle" fill="currentColor" opacity="0.6" font-size="10">tok/s</text><text x="58" y="20" fill="currentColor" opacity="0.85" font-size="12" font-weight="600">B1 decode</text><circle class="pt" cx="460.0" cy="191.3" r="2.0" fill="#475569" stroke="#0b1016" stroke-width="1" data-tip="#1 baseline 5.45"><title>#1 baseline 5.45</title></circle><circle class="hit" cx="460.0" cy="191.3" r="11" fill="transparent" data-tip="#1 baseline 5.45"/><circle cx="460.0" cy="44.7" r="2.2" fill="#38bdf8" opacity="0.75"/><circle class="pt" cx="460.0" cy="44.7" r="4.0" fill="#34d399" stroke="#0b1016" stroke-width="1" data-tip="#1 20261130-004831 合入 · B1 decode · 5.45 → 5.50 tok/s (×1.010)"><title>#1 20261130-004831 合入 · B1 decode · 5.45 → 5.50 tok/s (×1.010)</title></circle><circle class="hit" cx="460.0" cy="44.7" r="11" fill="transparent" data-tip="#1 20261130-004831 合入 · B1 decode · 5.45 → 5.50 tok/s (×1.010)"/></svg></div></div>
+    <div class="panel"><div class="chart-wrap"><svg class="chart" viewBox="0 0 880 250" role="img" aria-label="B8 decode" font-size="11"><rect x="0" y="0" width="880" height="250" fill="transparent"/><line x1="58" y1="186.1" x2="862" y2="186.1" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="190.1" text-anchor="end" fill="currentColor" opacity="0.55">30.0</text><line x1="58" y1="143.0" x2="862" y2="143.0" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="147.0" text-anchor="end" fill="currentColor" opacity="0.55">32.5</text><line x1="58" y1="99.9" x2="862" y2="99.9" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="103.9" text-anchor="end" fill="currentColor" opacity="0.55">35.0</text><line x1="58" y1="56.9" x2="862" y2="56.9" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="60.9" text-anchor="end" fill="currentColor" opacity="0.55">37.5</text><text x="460.0" y="225" text-anchor="middle" fill="currentColor" opacity="0.5">1</text><text x="460" y="244" text-anchor="middle" fill="currentColor" opacity="0.6" font-size="10">cycle #</text><text transform="translate(14,118) rotate(-90)" text-anchor="middle" fill="currentColor" opacity="0.6" font-size="10">tok/s</text><text x="58" y="20" fill="currentColor" opacity="0.85" font-size="12" font-weight="600">B8 decode</text><circle class="pt" cx="460.0" cy="191.3" r="2.0" fill="#475569" stroke="#0b1016" stroke-width="1" data-tip="#1 baseline 29.69"><title>#1 baseline 29.69</title></circle><circle class="hit" cx="460.0" cy="191.3" r="11" fill="transparent" data-tip="#1 baseline 29.69"/><circle cx="460.0" cy="44.7" r="2.2" fill="#a78bfa" opacity="0.75"/><circle class="pt" cx="460.0" cy="44.7" r="4.0" fill="#34d399" stroke="#0b1016" stroke-width="1" data-tip="#1 20261130-004831 合入 · B8 decode · 29.69 → 38.21 tok/s (×1.287)"><title>#1 20261130-004831 合入 · B8 decode · 29.69 → 38.21 tok/s (×1.287)</title></circle><circle class="hit" cx="460.0" cy="44.7" r="11" fill="transparent" data-tip="#1 20261130-004831 合入 · B8 decode · 29.69 → 38.21 tok/s (×1.287)"/></svg></div></div>
+  </section>
+
+  <section class="grid2" style="margin-top:14px">
+    <div class="panel"><div class="chart-wrap"><svg class="chart" viewBox="0 0 880 250" role="img" aria-label="prefill 512 TTFT" font-size="11"><rect x="0" y="0" width="880" height="250" fill="transparent"/><line x1="58" y1="203.1" x2="862" y2="203.1" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="207.1" text-anchor="end" fill="currentColor" opacity="0.55">1386</text><line x1="58" y1="162.5" x2="862" y2="162.5" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="166.5" text-anchor="end" fill="currentColor" opacity="0.55">1392</text><line x1="58" y1="121.9" x2="862" y2="121.9" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="125.9" text-anchor="end" fill="currentColor" opacity="0.55">1398</text><line x1="58" y1="81.3" x2="862" y2="81.3" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="85.3" text-anchor="end" fill="currentColor" opacity="0.55">1404</text><line x1="58" y1="40.7" x2="862" y2="40.7" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="44.7" text-anchor="end" fill="currentColor" opacity="0.55">1410</text><text x="460.0" y="225" text-anchor="middle" fill="currentColor" opacity="0.5">1</text><text x="460" y="244" text-anchor="middle" fill="currentColor" opacity="0.6" font-size="10">cycle #</text><text transform="translate(14,118) rotate(-90)" text-anchor="middle" fill="currentColor" opacity="0.6" font-size="10">TTFT p50 (ms)</text><text x="58" y="20" fill="currentColor" opacity="0.85" font-size="12" font-weight="600">prefill 512 TTFT</text><circle class="pt" cx="460.0" cy="44.7" r="2.0" fill="#475569" stroke="#0b1016" stroke-width="1" data-tip="#1 baseline 1409.41"><title>#1 baseline 1409.41</title></circle><circle class="hit" cx="460.0" cy="44.7" r="11" fill="transparent" data-tip="#1 baseline 1409.41"/><circle cx="460.0" cy="191.3" r="2.2" fill="#f472b6" opacity="0.75"/><circle class="pt" cx="460.0" cy="191.3" r="4.0" fill="#34d399" stroke="#0b1016" stroke-width="1" data-tip="#1 20261130-004831 合入 · prefill 512 TTFT · 1409.41 → 1387.74 (×1.016)"><title>#1 20261130-004831 合入 · prefill 512 TTFT · 1409.41 → 1387.74 (×1.016)</title></circle><circle class="hit" cx="460.0" cy="191.3" r="11" fill="transparent" data-tip="#1 20261130-004831 合入 · prefill 512 TTFT · 1409.41 → 1387.74 (×1.016)"/></svg></div></div>
+    <div class="panel"><div class="chart-wrap"><svg class="chart" viewBox="0 0 880 260" role="img" aria-label="accepted 累计加速（几何链乘）" font-size="11"><rect x="0" y="0" width="880" height="260" fill="transparent"/><line x1="58" y1="216.0" x2="862" y2="216.0" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="220.0" text-anchor="end" fill="currentColor" opacity="0.55">0.00</text><line x1="58" y1="174.0" x2="862" y2="174.0" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="178.0" text-anchor="end" fill="currentColor" opacity="0.55">0.25</text><line x1="58" y1="132.1" x2="862" y2="132.1" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="136.1" text-anchor="end" fill="currentColor" opacity="0.55">0.50</text><line x1="58" y1="90.1" x2="862" y2="90.1" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="94.1" text-anchor="end" fill="currentColor" opacity="0.55">0.75</text><line x1="58" y1="48.1" x2="862" y2="48.1" stroke="currentColor" stroke-opacity="0.10" stroke-width="1"/><text x="49" y="52.1" text-anchor="end" fill="currentColor" opacity="0.55">1.00</text><text x="460.0" y="235" text-anchor="middle" fill="currentColor" opacity="0.5">1</text><text x="460" y="254" text-anchor="middle" fill="currentColor" opacity="0.6" font-size="10">cycle #</text><text transform="translate(14,123) rotate(-90)" text-anchor="middle" fill="currentColor" opacity="0.6" font-size="10">×</text><text x="58" y="20" fill="currentColor" opacity="0.85" font-size="12" font-weight="600">accepted 累计加速（几何链乘）</text><circle cx="460.0" cy="31.8" r="2.2" fill="#2dd4bf" opacity="0.75"/><circle class="pt" cx="460.0" cy="31.8" r="4.2" fill="#2dd4bf" stroke="#0b1016" stroke-width="1" data-tip="#1 累计 1.0969×"><title>#1 累计 1.0969×</title></circle><circle class="hit" cx="460.0" cy="31.8" r="11" fill="transparent" data-tip="#1 累计 1.0969×"/></svg></div></div>
+  </section>
+
+  <h2>逐项比值热力（最近 40 轮）</h2>
+  <section class="panel">
+    <div class="head"><h3>B1 / B8 / prefill 的 candidate ÷ baseline</h3>
+      <span class="hint">绿 ≥1.03 过门禁 · 黄 0.97–1.00 · 红 &lt;0.97</span></div>
+    <div class="heat-wrap"><table class="heat"><thead><tr><th></th><th title="20261130-004831 · 11-30 00:55">#1</th></tr></thead><tbody><tr><th class="rowhead">B1 decode</th><td style="background:rgba(45,212,191,0.16)" data-tip="#1 20261130-004831 · B1 decode · 5.447051556022358 → 5.50108804930078">1.01</td></tr><tr><th class="rowhead">B8 decode</th><td style="background:rgba(52,211,153,0.55)" data-tip="#1 20261130-004831 · B8 decode · 29.69353691994182 → 38.209077102901965">1.29</td></tr><tr><th class="rowhead">prefill 512 TTFT</th><td style="background:rgba(45,212,191,0.16)" data-tip="#1 20261130-004831 · prefill 512 TTFT · 1409.4080701470375 → 1387.7380080521107">1.02</td></tr><tr><th class="rowhead">决策</th><td><span class="mini-dot" style="--c:#34d399" title="合入"></span></td></tr></tbody></table></div>
+  </section>
+
+  <h2>周期时间轴</h2>
+  <section class="panel">
+    <div class="head"><h3>每轮 run_id 与 perf_index</h3><span class="hint">点击跳到明细行</span></div>
+    <div class="chips"><a class="chip accepted" href="#cycle-20261130-004831" data-tip="#1 20261130-004831 · 合入 · perf_index 1.097" style="--c:#34d399"><b>20261130-004831</b><span>1.097</span></a></div>
+  </section>
+
+  <h2>版本性能产物（prerelease）</h2>
+  <section class="panel">
+    <div class="head"><h3>每次合入的版本快照</h3>
+      <span class="hint">benchmarks/results/versions/&lt;version&gt;/ · 最新 v001 (20261130-004831)</span></div>
+    <div class="vcards"><article class="vcard"><header><span class="vtag">v001</span><span class="vsha">d99e4405</span></header><h3>20261130-004831 · ×1.097</h3><p class="vsub">2026-11-30 00:55 · 累计 1.097×</p><div class="vcases"><div class="vcase"><span>B1 decode</span><b>5.5</b><i style="color:#34d399">×1.010</i></div><div class="vcase"><span>B8 decode</span><b>38.2</b><i style="color:#34d399">×1.287</i></div><div class="vcase"><span>prefill 512 TTFT</span><b>1388</b><i style="color:#34d399">×1.016</i></div></div><footer><a href="../versions/v001/dashboard.html">版本快照 →</a><span>P-0001</span></footer></article></div>
+  </section>
+
+  <h2>周期明细</h2>
+  <section class="panel">
+    <div class="head">
+      <h3>全部轮次（含否决与未烧门禁）</h3>
+      <div class="filters">
+        <button class="active" data-filter="all">全部</button>
+        <button data-filter="accepted">合入</button>
+        <button data-filter="rejected">否决</button>
+        <button data-filter="inconclusive">不确定</button>
+      </div>
+    </div>
+    <div class="table-wrap"><table class="cycles"><thead><tr><th>#</th><th>cycle</th><th>时间</th><th>决策</th><th>perf_index</th><th>B1 tok/s</th><th>B8 tok/s</th><th>prefill TTFT</th><th>max CV</th><th>精度</th><th>原因</th></tr></thead><tbody><tr id="cycle-20261130-004831" class="row accepted" data-decision="accepted"><td class="num">1</td><td class="mono"><a href="#cycle-20261130-004831">20261130-004831</a></td><td class="mono muted">11-30 00:55</td><td><span class="pill" style="--c:#34d399">合入</span></td><td class="num ok">1.097</td><td class="num"><span class="muted">5.45</span> → <span class="up">5.50</span></td><td class="num"><span class="muted">29.7</span> → <span class="up">38.2</span></td><td class="num"><span class="muted">1409</span> → <span class="up">1388</span></td><td class="num ">2.6%</td><td class="num">12/12</td><td class="reason" title="perf_index=1.097">perf_index=1.097</td></tr></tbody></table></div>
+  </section>
+
+  <footer class="page">
+    <span>数据源：benchmarks/ledger/*.json（append-only）+ benchmarks/results/versions/*/manifest.json · 由 <code>python benchmarks/make_dashboard.py</code> 生成</span>
+    <span>门禁：perf_index ≥ 1.03 · accuracy 12/12 · CV ≤ 8% · 单变量 · main 永不触碰</span>
+  </footer>
+</main>
+<div id="tip"></div>
+<script>
+(function(){
+  var tip = document.getElementById('tip');
+  function move(e){
+    var pad = 14, x = e.clientX + pad, y = e.clientY + pad;
+    var w = tip.offsetWidth, h = tip.offsetHeight;
+    if (x + w > window.innerWidth - 8) x = e.clientX - w - pad;
+    if (y + h > window.innerHeight - 8) y = e.clientY - h - pad;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  document.querySelectorAll('[data-tip]').forEach(function(el){
+    el.addEventListener('mouseenter', function(e){
+      tip.textContent = el.getAttribute('data-tip');
+      tip.classList.add('show'); move(e);
+    });
+    el.addEventListener('mousemove', move);
+    el.addEventListener('mouseleave', function(){ tip.classList.remove('show'); });
+  });
+
+  // decision filter on the cycle table
+  var buttons = document.querySelectorAll('.filters button');
+  buttons.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var want = btn.getAttribute('data-filter');
+      buttons.forEach(function(b){ b.classList.toggle('active', b === btn); });
+      document.querySelectorAll('table.cycles tbody tr').forEach(function(row){
+        var show = want === 'all' || row.getAttribute('data-decision') === want;
+        row.style.display = show ? '' : 'none';
+      });
+    });
+  });
+
+  // auto refresh when served over http (file:// keeps the static snapshot)
+  if (location.protocol === 'http:' || location.protocol === 'https:') {
+    setTimeout(function(){ location.reload(); }, 120000);
+  }
+})();
+</script>
+</body>
+</html>

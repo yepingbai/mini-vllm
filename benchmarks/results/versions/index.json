@@ -1,0 +1,197 @@
+{
+ "schema_version": 1,
+ "updated_at": "2026-11-30T09:57:09+0800",
+ "count": 7,
+ "latest": "v007",
+ "versions": [
+  {
+   "version": "v001",
+   "run_id": "20261130-004831",
+   "created_at": "2026-11-30T00:55:53+0800",
+   "cycle": 1,
+   "perf_index": 1.0969167441521719,
+   "cumulative": 1.0969167441521719,
+   "candidate_sha": "d99e4405",
+   "proposal_id": "P-0001",
+   "cases": {
+    "decode_b1": {
+     "baseline": 5.447051556022358,
+     "candidate": 5.50108804930078,
+     "ratio": 1.0099203197771605
+    },
+    "decode_b8": {
+     "baseline": 29.69353691994182,
+     "candidate": 38.209077102901965,
+     "ratio": 1.286780931686222
+    },
+    "prefill_512": {
+     "baseline": 1409.4080701470375,
+     "candidate": 1387.7380080521107,
+     "ratio": 1.0156153841497386
+    }
+   }
+  },
+  {
+   "version": "v002",
+   "run_id": "011820",
+   "created_at": "2026-11-30T01:41:24+0800",
+   "cycle": 3,
+   "perf_index": 1.130756377762904,
+   "cumulative": 1.2403456043249879,
+   "candidate_sha": "5410fe31",
+   "proposal_id": "P-0002",
+   "cases": {
+    "decode_b1": {
+     "baseline": 5.503171309264717,
+     "candidate": 8.21421332600838,
+     "ratio": 1.4926326774853549
+    },
+    "decode_b8": {
+     "baseline": 44.77594632944064,
+     "candidate": 43.9118626856763,
+     "ratio": 0.9807020573634152
+    },
+    "prefill_512": {
+     "baseline": 1373.220327310264,
+     "candidate": 1390.3467217460275,
+     "ratio": 0.9876819255456972
+    }
+   }
+  },
+  {
+   "version": "v003",
+   "run_id": "031005",
+   "created_at": "2026-11-30T03:24:35+0800",
+   "cycle": 8,
+   "perf_index": 1.2775983032600229,
+   "cumulative": 1.5846634395416321,
+   "candidate_sha": "2499f0df",
+   "proposal_id": "gemm-linear-031005",
+   "cases": {
+    "decode_b1": {
+     "baseline": 7.099546982426451,
+     "candidate": 10.008373505952186,
+     "ratio": 1.4097200188583818
+    },
+    "decode_b8": {
+     "baseline": 39.56970737777796,
+     "candidate": 57.264537978752614,
+     "ratio": 1.4471812346763002
+    },
+    "prefill_512": {
+     "baseline": 1393.9496371895075,
+     "candidate": 1363.7033067643642,
+     "ratio": 1.0221795534814007
+    }
+   }
+  },
+  {
+   "version": "v004",
+   "run_id": "040006",
+   "created_at": "2026-11-30T04:12:36+0800",
+   "cycle": 11,
+   "perf_index": 1.057303704257758,
+   "cumulative": 1.6754705246292074,
+   "candidate_sha": "d6f88296",
+   "proposal_id": "gemm-linear-040006",
+   "cases": {
+    "decode_b1": {
+     "baseline": 9.981229208959844,
+     "candidate": 10.604024416852635,
+     "ratio": 1.062396644226317
+    },
+    "decode_b8": {
+     "baseline": 55.070386628986626,
+     "candidate": 60.25682047790872,
+     "ratio": 1.0941782719606363
+    },
+    "prefill_512": {
+     "baseline": 1381.4733130857348,
+     "candidate": 1358.6826045066118,
+     "ratio": 1.0167741225975284
+    }
+   }
+  },
+  {
+   "version": "v005",
+   "run_id": "042006",
+   "created_at": "2026-11-30T04:33:04+0800",
+   "cycle": 12,
+   "perf_index": 1.0461577537118592,
+   "cumulative": 1.7528064804565218,
+   "candidate_sha": "ed46880d",
+   "proposal_id": "gemm-linear-042006",
+   "cases": {
+    "decode_b1": {
+     "baseline": 10.727062550501124,
+     "candidate": 12.206772880346143,
+     "ratio": 1.1379418012040858
+    },
+    "decode_b8": {
+     "baseline": 62.854056602922576,
+     "candidate": 61.6218024253069,
+     "ratio": 0.9803949936692172
+    },
+    "prefill_512": {
+     "baseline": 1362.7304024994373,
+     "candidate": 1327.821041457355,
+     "ratio": 1.0262907123416025
+    }
+   }
+  },
+  {
+   "version": "v006",
+   "run_id": "044012",
+   "created_at": "2026-11-30T04:49:19+0800",
+   "cycle": 13,
+   "perf_index": 1.1152877849240952,
+   "cumulative": 1.9548836569889536,
+   "candidate_sha": "e0917978",
+   "proposal_id": "decode-sampling-044012",
+   "cases": {
+    "decode_b1": {
+     "baseline": 12.512471546330502,
+     "candidate": 15.160450639695757,
+     "ratio": 1.211627182012799
+    },
+    "decode_b8": {
+     "baseline": 62.45156484965953,
+     "candidate": 70.81945639514177,
+     "ratio": 1.133990102019483
+    },
+    "prefill_512": {
+     "baseline": 1354.554041288793,
+     "candidate": 1341.571337543428,
+     "ratio": 1.009677236969849
+    }
+   }
+  },
+  {
+   "version": "v007",
+   "run_id": "081008",
+   "created_at": "2026-11-30T08:20:58+0800",
+   "cycle": 29,
+   "perf_index": 1.0351848503047913,
+   "cumulative": 2.023665945823393,
+   "candidate_sha": "622c4159",
+   "proposal_id": "attn-kv-081008",
+   "cases": {
+    "decode_b1": {
+     "baseline": 15.229265214911237,
+     "candidate": 16.265930282141497,
+     "ratio": 1.0680705899202045
+    },
+    "decode_b8": {
+     "baseline": 70.18321939623891,
+     "candidate": 72.15030182300771,
+     "ratio": 1.028027816958112
+    },
+    "prefill_512": {
+     "baseline": 1350.1884872093797,
+     "candidate": 1336.4277984946966,
+     "ratio": 1.0102966196379501
+    }
+   }
+  }
+ ]
+}
