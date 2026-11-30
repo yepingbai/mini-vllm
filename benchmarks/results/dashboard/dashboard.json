@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T00:51:42+0800",
+ "generated_at": "2026-12-01T01:17:56+0800",
  "git": {
-  "branch": "bench-dev-improved-003730-agent1",
-  "head_sha": "ff836575",
-  "head_subject": "wip(release-state): refuse an accepted row whose accuracy is not a clean sweep"
+  "branch": "bench-dev-improved-005237-agent1",
+  "head_sha": "65c5ed38",
+  "head_subject": "bench(003730): no_gate ledger + dashboard for the accuracy clean-sweep check"
  },
  "summary": {
-  "cycles": 115,
+  "cycles": 116,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1391,6 +1391,18 @@
    "n": 115,
    "run_id": "003730",
    "created_at": "2026-12-01T00:51:42+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 116,
+   "run_id": "005237",
+   "created_at": "2026-12-01T01:17:53+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
