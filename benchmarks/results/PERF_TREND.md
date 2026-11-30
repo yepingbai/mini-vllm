@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘）：**2.112×**
-- accepted / 总轮次：**8 / 90**
+- accepted / 总轮次：**8 / 91**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -112,6 +112,7 @@
 | 88 | `193007` | 2026-11-30T19:37:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | detokenizer floor scan memoised: O(min_tokens) per token becomes O(1) amortised (244->0.9 us/step at min_tokens=2048); zero effect on every gate case because the gate runs min_tokens=0, so not gated |
 | 89 | `194006` | 2026-11-30T19:43:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | corrects four factual defects in row 14 and the README KV-fit claim, fixes 192001's prose/field contradictions, and lands the first tests for allocate_kv_mirror; docs/test-only, no gate |
 | 90 | `200001` | 2026-11-30T20:04:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | gate-inert by construction: no seed on the gate path, sampler takes the unchanged multinomial branch; added host cost 1.3us/step = 0.0021% of the b1 step |
+| 91 | `201005` | 2026-11-30T20:16:14 | rejected | 1.000 | — → — | — → — | — → — | None/None | gate-inert: no file under mini_vllm/ changed. Fixed the documented fallback command that exited 1, two stale README test counts, and run 192001's self-contradicting fields; landed a 200-line evidence validator wired into the cycle contract with an empty grandfather baseline |
 
 ## 读图规则
 

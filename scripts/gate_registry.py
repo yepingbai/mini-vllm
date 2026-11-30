@@ -377,7 +377,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     out_json.parent.mkdir(parents=True, exist_ok=True)
-    out_json.write_text(payload)
+    out_json.write_text(payload["gate_registry.json"])
     out_md.write_text(markdown)
     s = registry["summary"]
     print(

@@ -36,7 +36,9 @@ CV 会飙到 10%+，好改动会被噪声否决。动员阶段也不要做长时
    并打印含 sparkline 的终端摘要。产物只落在 prerelease 工作区，**不要**让它自己 commit（本步末尾统一 commit）。
    ledger 是只追加的，所以**每轮记账都会让登记表过期**；重建是发布步骤的一部分，不能靠“记得再跑一次”。
    若该命令不可用，退化为 `python scripts/gate_registry.py && python benchmarks/make_trend.py && python benchmarks/make_dashboard.py && python benchmarks/make_live_dashboard.py`。
-   最后 `git add -A && git commit -m "bench(<id>): ledger + vNNN + dashboard"`，视情况 `git push origin prerelease`。
+   提交前跑 `python scripts/check_evidence.py`：只读校验本轮证据——必填键、`decision` 与 `passed`、散文里的
+   `perf_index`/比值与字段、`test_suite` 计数与 `pytest.json`。非零就先把证据改对再提交，别把自相矛盾的
+   记录写进历史（192001 的「14 fewer / 392 per step」与 1.037 比值就是这样混过两轮审计的）。
 10) 释放锁：`python scripts/cycle_guard.py release --run-id <id>`。
 11) 最后只输出一行：`cycle <id> | <accepted/rejected> | perf_index=<x> | B8 <a>→<b> tok/s | acc <n>/12 | ver=<vNNN 或 -> | branch <name> | <证据路径>`。若被锁占用则输出 `cycle skipped: lock_busy`。
 

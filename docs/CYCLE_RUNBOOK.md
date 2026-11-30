@@ -152,6 +152,7 @@ python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.j
 ## 7. 记录与趋势（P7，≤1min）
 
 ```bash
+python scripts/check_evidence.py          # 只读；非零则先修证据
 python scripts/prelease_publish.py --run-id <run_id>
 git add -A
 git commit -m "chore(bench): record cycle <run_id>"

@@ -1,0 +1,200 @@
+#!/usr/bin/env python3
+"""Read-only validator for benchmarks/results/gates/<cycle>/.
+Required keys per modern dir (cycle >= 180002, the schema generation):
+cycle, kind, reason, decision, perf_index, changed_files,
+timed_path_untouched, test_suite. Older dirs predate the schema and get
+identity plus pytest arithmetic only, so no history is rewritten.
+Checks: A schema/identity; B decision vs passed; C prose perf_index / range vs
+perf_index / perf_index_range; D prose dispatch counts vs delta / per_step; E
+test_suite.result and pytest.json.summary vs pytest.json.passed; G prose ratios
+(advisory). Usage: python scripts/check_evidence.py [--since CYCLE] [PATH ...]
+Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
+"""
+import argparse, json, os, re, sys
+GEN2, BAR = "180002", 1.03
+REQUIRED = ("cycle", "kind", "reason", "decision", "perf_index", "changed_files",
+            "timed_path_untouched", "test_suite")
+HERE = os.path.dirname(os.path.abspath(__file__))
+BASELINE = os.path.join(HERE, "evidence_baseline.json")
+_LINES = {}
+def loc(path, *needles):
+    try:
+        if path not in _LINES:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                _LINES[path] = f.read().splitlines()
+        for n, line in enumerate(_LINES[path], 1):
+            if all(x in line for x in needles):
+                return f":{n}"
+    except OSError:
+        pass
+    return ""
+def num(x): return isinstance(x, (int, float)) and not isinstance(x, bool)
+def add(rep, cyc, level, check, msg, path="", line=""):
+    rep.append(dict(cycle=cyc, level=level, check=check, msg=msg, path=path, line=line))
+def check_dir(dp, cyc, rep):
+    ng, gf = (os.path.join(dp, n) for n in ("no_gate.json", "gate.json"))
+    if not (os.path.exists(ng) or os.path.exists(gf)):
+        return False
+    fp = gf if os.path.exists(gf) else ng
+    kind = os.path.basename(fp)[:-5]
+    try:
+        with open(fp, encoding="utf-8") as f:
+            d = json.load(f)
+    except (OSError, ValueError) as e:
+        add(rep, cyc, "ERROR", "A0-json", str(e), fp)
+        return True
+    modern = cyc >= GEN2
+    # A. identity and required keys
+    if d.get("kind") != kind:
+        add(rep, cyc, "ERROR", "A1-kind", f"kind={d.get('kind')!r} != {kind!r}", fp, loc(fp, '"kind"'))
+    ident = d.get("cycle", d.get("run_id"))
+    if str(ident) != cyc:
+        add(rep, cyc, "ERROR", "A2-identity", f"identity={ident!r} != dir {cyc!r}",
+            fp, loc(fp, '"cycle"') or loc(fp, '"run_id"'))
+    if modern:
+        missing = [k for k in REQUIRED if k not in d]
+        if missing:
+            add(rep, cyc, "ERROR", "A3-required", f"missing {missing}", fp, ":1")
+        if not str(d.get("reason") or "").strip():
+            add(rep, cyc, "ERROR", "A4-reason", "empty reason", fp, loc(fp, '"reason"'))
+        for k, typ in (("timed_path_untouched", bool), ("changed_files", list)):
+            if not isinstance(d.get(k), typ):
+                add(rep, cyc, "ERROR", "A5-" + k, f"{k}={d.get(k)!r}", fp, loc(fp, f'"{k}"'))
+    # B. decision vs passed
+    raw = str(d.get("decision") or "")
+    m = re.match(r"\s*(passed|rejected)\b", raw, re.I)
+    verdict = m.group(1).lower() if m else None
+    if modern and d.get("decision") is not None and verdict is None:
+        add(rep, cyc, "ERROR", "B1-verdict", f"decision={raw!r} unparseable", fp, loc(fp, '"decision"'))
+    if "passed" in d:
+        passed = d.get("passed")
+        if not isinstance(passed, bool):
+            add(rep, cyc, "ERROR", "B2-passed-type", f"passed={passed!r}", fp, loc(fp, '"passed"'))
+        elif verdict and (verdict == "passed") != passed:
+            add(rep, cyc, "ERROR", "B3-decision-vs-passed",
+                f"decision={raw!r} but passed={passed}", fp, loc(fp, '"passed"'))
+    if verdict == "passed" and num(d.get("perf_index")) and d["perf_index"] < BAR \
+            and d.get("gate_invoked") is not False:
+        add(rep, cyc, "ERROR", "B4-passed-below-bar",
+            f"decision=passed but perf_index={d['perf_index']} < {BAR}", fp, loc(fp, '"perf_index"'))
+    # C. prose perf_index / range vs recorded fields
+    reason = str(d.get("reason") or "")
+    q = loc(fp, '"reason"')
+    cm = d.get("ceiling_measurements") if isinstance(d.get("ceiling_measurements"), dict) else {}
+    rng = cm.get("perf_index_range")
+    m = re.search(r"perf_index[^\n]{0,140}?=\s*(\d\.\d{3,4})\s*[-\u2013]\s*(\d\.\d{3,4})", reason)
+    if m:
+        lo, hi = float(m.group(1)), float(m.group(2))
+        if isinstance(rng, list) and len(rng) == 2:
+            if abs(lo - rng[0]) > 5e-4 or abs(hi - rng[1]) > 5e-4:
+                add(rep, cyc, "ERROR", "C1-index-range",
+                    f"prose perf_index={lo}-{hi} but field perf_index_range={rng}", fp, q)
+        else:
+            add(rep, cyc, "WARN", "C1-index-range-unbacked",
+                f"prose quotes perf_index range {lo}-{hi} with no recorded range", fp, q)
+    else:
+        m = re.search(r"perf_index\s*(?:=|:|of)\s*(\d\.\d{3,4})\b", reason)
+        pi = d.get("perf_index")
+        if m and num(pi) and not (pi == 1.0 and d.get("gate_invoked") is not True) \
+                and abs(float(m.group(1)) - pi) > 5e-4:
+            add(rep, cyc, "ERROR", "C2-index-value",
+                f"prose perf_index={m.group(1)} but field perf_index={pi}", fp, q)
+    # D. prose dispatch counts vs structured counts
+    dcp = cm.get("dispatch_count_per_layer") if isinstance(cm.get("dispatch_count_per_layer"), dict) else {}
+    for pat, fld in ((r"(\d+)\s+fewer\s+dispatches?", "delta"), (r"(\d+)\s*/\s*step", "per_step")):
+        for m in re.finditer(pat, reason, re.I):
+            if num(dcp.get(fld)) and int(m.group(1)) != abs(dcp[fld]):
+                add(rep, cyc, "ERROR", "D1-" + fld,
+                    f"prose {m.group(0)!r} but field {fld}={dcp[fld]}", fp, q)
+    # E. pytest count vs pytest.json
+    pt, ptp = None, os.path.join(dp, "pytest.json")
+    if os.path.exists(ptp):
+        try:
+            with open(ptp, encoding="utf-8") as f:
+                p = json.load(f)
+        except (OSError, ValueError) as e:
+            add(rep, cyc, "ERROR", "E0-pytest-json", str(e), ptp)
+            p = {}
+        pt = p.get("passed")
+        if not isinstance(pt, int) or isinstance(pt, bool):
+            add(rep, cyc, "ERROR" if modern else "WARN", "E1-pytest-int",
+                f"pytest.passed={pt!r} is not an int", ptp, loc(ptp, '"passed"'))
+            pt = None
+        else:
+            m = re.search(r"(\d+)\s+passed", str(p.get("summary") or ""))
+            if m and int(m.group(1)) != pt:
+                add(rep, cyc, "ERROR", "E2-pytest-summary",
+                    f"pytest.passed={pt} but summary says {m.group(1)}", ptp, loc(ptp, '"summary"'))
+    ts = d.get("test_suite") if isinstance(d.get("test_suite"), dict) else {}
+    m = re.search(r"(\d+)\s+passed", str(ts.get("result") or ""))
+    if m and pt is not None and int(m.group(1)) != pt:
+        add(rep, cyc, "ERROR", "E3-test-count",
+            f"test_suite.result says {m.group(1)} passed but pytest.json says {pt}", fp, loc(fp, '"result"'))
+    # G. advisory: prose ratio list vs recorded ratio
+    ratios = cm.get("ratios") if isinstance(cm.get("ratios"), dict) else {}
+    for m in re.finditer(r"(decode_b[18])[^\n]{0,90}?ratios?\s+([\d.]+(?:/[\d.]+)*)", reason, re.I):
+        field = ratios.get(m.group(1).lower())
+        quoted = [float(x) for x in m.group(2).split("/")]
+        if num(field) and not any(abs(x - field) < 5e-4 for x in quoted):
+            add(rep, cyc, "WARN", "G1-ratio",
+                f"prose {m.group(1)} ratios {quoted} omit recorded {field}", fp, q)
+    return True
+def find_gates():
+    env = os.environ.get("MINI_VLLM_GATES")
+    if env:
+        return env
+    for b in (os.getcwd(), HERE, os.path.dirname(HERE), os.path.dirname(os.path.dirname(HERE))):
+        if os.path.isdir(os.path.join(b, "benchmarks/results/gates")):
+            return os.path.join(b, "benchmarks/results/gates")
+    return None
+def load_baseline(path):
+    if not path or not os.path.exists(path): return set(), "none"
+    with open(path, encoding="utf-8") as f: b = json.load(f)
+    return set(b.get("known", [])), str(b.get("frozen_at", ""))
+def run(paths=None, since=None, baseline=BASELINE):
+    known, frozen = load_baseline(baseline)
+    paths, rep, dirs = paths or [find_gates()], [], []
+    for p in paths:
+        if not p:
+            raise SystemExit("error: no gate dir found; pass PATH or set MINI_VLLM_GATES")
+        if os.path.isfile(p):
+            dirs.append(os.path.dirname(os.path.abspath(p)))
+        elif os.path.isdir(p):
+            if any(os.path.exists(os.path.join(p, n)) for n in ("no_gate.json", "gate.json")):
+                dirs.append(p)
+            else:
+                dirs += [os.path.join(p, x) for x in sorted(os.listdir(p))
+                         if os.path.isdir(os.path.join(p, x))]
+    scanned = skipped = 0
+    for dp in sorted(set(dirs)):
+        cyc = os.path.basename(dp.rstrip("/"))
+        if since and cyc < since:
+            skipped += 1
+            continue
+        scanned += bool(check_dir(dp, cyc, rep))
+    for k in known:
+        if frozen and k.split(":", 1)[0] > frozen:
+            add(rep, k.split(":", 1)[0], "ERROR", "Z1-baseline-freeze",
+                f"entry {k!r} postdates frozen_at={frozen}", baseline, ":1")
+    hard = [f for f in rep if f["level"] == "ERROR"]
+    bad = [f for f in hard if f"{f['cycle']}:{f['check']}" not in known]
+    return rep, scanned, skipped, known, frozen, bad
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("paths", nargs="*", help="gate dirs (default: all under benchmarks/results/gates)")
+    ap.add_argument("--since", metavar="CYCLE", help="only check cycles >= CYCLE")
+    ap.add_argument("--baseline", default=BASELINE)
+    a = ap.parse_args(argv)
+    rep, scanned, skipped, known, frozen, bad = run(a.paths or None, a.since, a.baseline)
+    print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
+          f"baseline frozen_at={frozen}")
+    hard = [f for f in rep if f["level"] == "ERROR"]
+    print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
+          f"WARNINGS: {len(rep) - len(hard)}")
+    for f in sorted(rep, key=lambda x: (x["cycle"], x["check"])):
+        mark = "KNOWN" if f["level"] == "ERROR" and f"{f['cycle']}:{f['check']}" in known else f["level"]
+        print(f"  {f['cycle']:8s} {mark:5s} {f['check']:22s} {f['path']}{f['line']}: {f['msg']}")
+    print("\nRESULT: " + (f"FAIL ({len(bad)} new error(s))" if bad else "PASS"))
+    return 1 if bad else 0
+if __name__ == "__main__":
+    sys.exit(main())

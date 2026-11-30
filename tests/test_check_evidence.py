@@ -1,0 +1,125 @@
+"""Tests for scripts/check_evidence.py (no network, no subprocess)."""
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "scripts" / "check_evidence.py"
+GATES = ROOT / "benchmarks" / "results" / "gates"
+BASELINE = ROOT / "scripts" / "evidence_baseline.json"
+
+spec = importlib.util.spec_from_file_location("check_evidence", SCRIPT)
+ce = importlib.util.module_from_spec(spec)
+sys.modules["check_evidence"] = ce
+spec.loader.exec_module(ce)
+
+
+def make_gate(root, cycle, reason, *, perf_index=1.0, decision="rejected",
+              passed=False, delta=-13, per_step=-364, pytest_passed=10,
+              pytest_summary="10 passed", result="10 passed",
+              index_range=None, ratios=None):
+    d = {
+        "cycle": cycle,
+        "kind": "no_gate",
+        "reason": reason,
+        "decision": decision,
+        "perf_index": perf_index,
+        "changed_files": ["mini_vllm/foo.py"],
+        "timed_path_untouched": True,
+        "timed_path_proof": {"hot_path_files_changed": []},
+        "test_suite": {"result": result},
+        "ceiling_measurements": {"dispatch_count_per_layer": {
+            "delta": delta, "per_step": per_step}},
+        "passed": passed,
+    }
+    if index_range is not None:
+        d["ceiling_measurements"]["perf_index_range"] = index_range
+    if ratios is not None:
+        d["ceiling_measurements"]["ratios"] = ratios
+    gate = root / cycle
+    gate.mkdir(parents=True)
+    (gate / "no_gate.json").write_text(json.dumps(d), encoding="utf-8")
+    if pytest_passed is not None:
+        (gate / "pytest.json").write_text(json.dumps({
+            "passed": pytest_passed, "summary": pytest_summary}), encoding="utf-8")
+    return gate
+
+
+def scan(path):
+    report, scanned, _, _, _, bad = ce.run([str(path)], baseline=str(BASELINE))
+    return report, scanned, bad
+
+
+def errors(report):
+    return [f for f in report if f["level"] == "ERROR"]
+
+
+def test_repo_gate_dirs_pass():
+    report, scanned, bad = scan(GATES)
+    assert scanned >= 40
+    assert bad == []
+    assert all(f["cycle"] == "192001" for f in errors(report))
+
+
+def test_repo_gate_dirs_exit_zero(capsys):
+    assert ce.main([str(GATES), "--baseline", str(BASELINE)]) == 0
+    assert "RESULT: PASS" in capsys.readouterr().out
+
+
+def test_dispatch_count_contradiction_fails(tmp_path):
+    gate = make_gate(tmp_path, "990001",
+                     "merged the calls (14 fewer dispatches per layer, 392/step), "
+                     "bit-exact and sub-bar.",
+                     perf_index=1.0, index_range=[1.019, 1.026])
+    report, _, bad = scan(gate.parent)
+    checks = {f["check"] for f in bad}
+    assert checks == {"D1-delta", "D1-per_step"}, checks
+    assert all(f["path"].endswith("no_gate.json") for f in bad)
+
+
+def test_prose_perf_index_contradiction_fails(tmp_path):
+    gate = make_gate(tmp_path, "990002",
+                     "measured ceiling: perf_index = 1.1200 across three runs, "
+                     "so the lever was held back.",
+                     perf_index=1.0100)
+    report, _, bad = scan(gate.parent)
+    assert [f["check"] for f in bad] == ["C2-index-value"]
+    assert "1.12" in bad[0]["msg"] and "1.01" in bad[0]["msg"]
+
+
+def test_well_formed_dir_passes(tmp_path):
+    gate = make_gate(tmp_path, "990003",
+                     "measured ceiling: perf_index = 1.0500 on the final code, "
+                     "so the change merged.",
+                     perf_index=1.05, decision="passed", passed=True,
+                     delta=-7, per_step=-196, pytest_passed=10,
+                     pytest_summary="10 passed", result="10 passed")
+    report, scanned, bad = scan(gate.parent)
+    assert scanned == 1
+    assert errors(report) == [] and bad == []
+
+
+def test_pytest_count_contradiction_fails(tmp_path):
+    make_gate(tmp_path, "990004", "nothing on a timed path changed.",
+              pytest_passed=468, pytest_summary="468 passed",
+              result="472 passed")
+    _, _, bad = scan(tmp_path)
+    assert [f["check"] for f in bad] == ["E3-test-count"]
+
+
+def test_decision_vs_passed_contradiction_fails(tmp_path):
+    make_gate(tmp_path, "990005", "sub-bar escape clause.",
+              decision="passed", passed=False, perf_index=1.01)
+    _, _, bad = scan(tmp_path)
+    assert "B3-decision-vs-passed" in {f["check"] for f in bad}
+
+
+def test_baseline_cannot_grandfather_future_cycles(tmp_path):
+    path = tmp_path / "baseline.json"
+    path.write_text(json.dumps({"frozen_at": "194006",
+                                "known": ["999999:E3-test-count"]}), encoding="utf-8")
+    make_gate(tmp_path, "990006", "clean.")
+    report, _, _, _, _, bad = ce.run([str(tmp_path)], baseline=str(path))
+    assert "Z1-baseline-freeze" in {f["check"] for f in report}
+    assert any(f["check"] == "Z1-baseline-freeze" for f in bad)

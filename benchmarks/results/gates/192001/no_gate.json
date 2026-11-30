@@ -35,17 +35,43 @@
   },
   "ceiling_measurements": {
     "method": "interleaved A/B, min of 9 repeats per arm, alternating order; real Qwen3Attention with the attention module stubbed so only the qkv_proj -> q/k norm -> RoPE prologue is timed, scaled by 28 layers",
-    "dispatch_count_per_layer": { "decode_split": 49, "decode_merged": 36, "delta": -13, "per_step": -364 },
-    "wall_per_step_ms": {
-      "T=1": { "split": null, "merged": null, "saved": 1.769 },
-      "T=8": { "saved": 2.357 },
-      "T=128": { "saved": -0.042, "note": "merge is not worth it above decode" },
-      "T=512": { "saved": -51.666, "note": "strided-view penalty; would breach the 0.95 prefill floor" }
+    "dispatch_count_per_layer": {
+      "decode_split": 49,
+      "decode_merged": 36,
+      "delta": -13,
+      "per_step": -364
     },
-    "ratios": { "decode_b1": 1.037, "decode_b8": 1.022, "prefill_512": 1.0001 },
-    "perf_index_range": [1.019, 1.026],
-    "bar_arithmetic": "prefill pinned at 1.0001, so index >= 1.03 requires b1*b8 >= 1.0927; achieved 1.059-1.087",
-    "cross_run_spread_note": "three independent timing runs gave b1/b8 savings of 1.77/2.36, 2.80/2.80 and 3.28/3.66 ms; the top of the range still yields index 1.0241, below the bar, so the verdict is robust to the spread"
+    "wall_per_step_ms": {
+      "T=1": {
+        "split": null,
+        "merged": null,
+        "saved": 1.769
+      },
+      "T=8": {
+        "saved": 2.357
+      },
+      "T=128": {
+        "saved": -0.042,
+        "note": "merge is not worth it above decode"
+      },
+      "T=512": {
+        "saved": -51.666,
+        "note": "strided-view penalty; would breach the 0.95 prefill floor"
+      }
+    },
+    "ratios": {
+      "decode_b1": "1.029 / 1.047 / 1.056 (three runs: +1.77 / +2.80 / +3.28 ms on a 61.95 ms step)",
+      "decode_b8": "1.021 / 1.026 / 1.034 (three runs: +2.36 / +2.80 / +3.66 ms on a 112.3 ms step)",
+      "prefill_512": "1.0001 (timing noise, not a measurement)",
+      "form": "step/(step - saving); the earlier 1.037 / 1.022 were first-order 1 + saving/step and are withdrawn"
+    },
+    "perf_index_range": [
+      1.017,
+      1.03
+    ],
+    "bar_arithmetic": "prefill pinned at 1.0001, so index >= 1.03 requires b1*b8 >= 1.03**3/1.0001 = 1.0926; the three runs reached 1.051 / 1.074 / 1.0915, i.e. index 1.017 / 1.024 / 1.030 -- the best run is short by 0.1%",
+    "cross_run_spread_note": "three independent timing runs gave b1/b8 savings of 1.77/2.36, 2.80/2.80 and 3.28/3.66 ms; the top of the range still yields index 1.0241, below the bar, so the verdict is robust to the spread",
+    "perf_index_range_note": "the [1.019, 1.026] this field carried came from the withdrawn first-order ratios; recomputed from the three measured ms deltas with step/(step - saving) it is [1.017, 1.030]"
   },
   "gate_shape": {
     "would_have_run": "scripts/run_gate.py --baseline-ref prerelease --candidate-repo . --model <Qwen3-0.6B> --reps 1 --rounds 4 --accuracy",
@@ -53,7 +79,8 @@
   },
   "test_suite": {
     "result": "468 passed",
-    "duration_s": 14.17
+    "duration_s": 14.17,
+    "result_note": "468 is this run's own count. The pytest.json beside it claimed 472, which is 468 + the 4 candidate pins added later in run 200001-era work; that file has been corrected to 468. Run 193007 then added 7 tests (475) and 194006 added 2 (477), which is why later dirs legitimately carry larger counts."
   },
   "perf_index": 1.0,
   "decision": "rejected",
