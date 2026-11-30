@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T02:21:51+0800",
+ "generated_at": "2026-12-01T03:06:48+0800",
  "git": {
-  "branch": "bench-dev-improved-014602-agent1",
-  "head_sha": "2234713d",
-  "head_subject": "cycle 011824: record rejected no-gate round (release-011824 A7) + snapshot"
+  "branch": "bench-dev-improved-022241-agent1",
+  "head_sha": "fe7a905c",
+  "head_subject": "fix(gate): fail closed when one round cannot enforce the consistency rule"
  },
  "summary": {
-  "cycles": 118,
+  "cycles": 119,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1427,6 +1427,18 @@
    "n": 118,
    "run_id": "014602",
    "created_at": "2026-12-01T02:21:48+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 119,
+   "run_id": "022241",
+   "created_at": "2026-12-01T03:06:41+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
