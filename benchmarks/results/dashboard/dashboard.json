@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T04:11:44+0800",
+ "generated_at": "2026-12-01T05:02:25+0800",
  "git": {
-  "branch": "bench-dev-improved-035759-agent1",
-  "head_sha": "40755f16",
-  "head_subject": "chore(cycle): record 034350 ledger, gate artifacts and dashboard snapshot"
+  "branch": "bench-dev-improved-041205-agent1",
+  "head_sha": "4ee0ff33",
+  "head_subject": "fix(evidence): E4 refuses a green claim that carries failing pytest counts"
  },
  "summary": {
-  "cycles": 122,
+  "cycles": 123,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1475,6 +1475,18 @@
    "n": 122,
    "run_id": "035759",
    "created_at": "2026-12-01T04:11:42+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 123,
+   "run_id": "041205",
+   "created_at": "2026-12-01T05:02:22+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
