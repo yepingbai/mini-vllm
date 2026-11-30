@@ -134,6 +134,7 @@ def main() -> None:
         # only in the free-form reason prose).
         "kind": comparison.get("kind"),
         "config": comparison.get("config"),
+        "provenance": comparison.get("provenance"),
         "rounds": comparison.get("rounds"),
         "model": {"path": comparison.get("model"), "sha256": comparison.get("model_sha256")},
         "gate_artifact": str(args.comparison),

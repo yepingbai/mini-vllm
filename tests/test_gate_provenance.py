@@ -100,6 +100,14 @@ def test_record_ledger_carries_kind_config_rounds_model_and_artifact(tmp_path):
             "max_cv": 0.08,
             "sentinel_cases": ["decode_b8"],
         },
+        "provenance": {
+            "argv": ["--min-perf-index", "1.03"],
+            "gate_script_sha256": "a" * 64,
+            "python": "3.11.9",
+            "torch": "2.5.0",
+            "platform": "Linux-x86_64",
+            "cpu_count": 8,
+        },
         "rounds": [{"perf_index": 1.05}],
         "metrics": {},
         "perf_index": 1.05,
@@ -133,6 +141,12 @@ def test_record_ledger_carries_kind_config_rounds_model_and_artifact(tmp_path):
     assert entry["kind"] == "gate_comparison"
     assert entry["config"]["min_perf_index"] == 1.03
     assert entry["config"]["sentinel_cases"] == ["decode_b8"]
+    # run_gate.py computes this block and comparison.json carries it; the ledger
+    # used to drop it, so no archived entry could say which interpreter, torch
+    # build or command line actually produced its number.
+    assert entry["provenance"]["argv"] == ["--min-perf-index", "1.03"]
+    assert entry["provenance"]["gate_script_sha256"] == "a" * 64
+    assert entry["provenance"]["cpu_count"] == 8
     assert entry["rounds"] == [{"perf_index": 1.05}]
     assert entry["model"] == {"path": "/models/synthetic", "sha256": "0" * 64}
     # The artifact path is what makes ledger <-> evidence join unambiguous: nine
