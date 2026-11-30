@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """Read-only validator for benchmarks/results/gates/<cycle>/.
-Required keys per modern dir (cycle >= 180002, the schema generation):
+Required keys per schema-era record. A dir is schema-era when its cycle id is
+>= 180002 (the schema generation) OR when the record itself carries a cycle or
+test_suite claim: post-midnight ids sort below 180002 as strings, so the
+record's shape, not the id's order, decides which generation it belongs to.
+Fields:
 cycle, kind, reason, decision, perf_index, changed_files,
 timed_path_untouched, test_suite. Older dirs predate the schema and get
 identity plus pytest arithmetic only, so no history is rewritten.
@@ -92,6 +96,13 @@ def check_dir(dp, cyc, rep):
         add(rep, cyc, "ERROR", "A0-json", str(e), fp)
         return True
     modern = is_modern(cyc)
+    # The schema generation is a record shape, not a string order. is_modern()
+    # keeps the pre-schema no-record dirs skipped, but a published post-midnight
+    # record (002252, 003730, 005237, 011824, 014602) sorts below GEN2 and used
+    # to escape every `modern`-gated check; `era` makes the required-field
+    # family (A3/A4/A5/B1/B5, A7 and E1) agree on which records they cover.
+    schema_era = "cycle" in d or "test_suite" in d
+    era = modern or schema_era
     # A. identity and required keys
     if d.get("kind") != kind:
         add(rep, cyc, "ERROR", "A1-kind", f"kind={d.get('kind')!r} != {kind!r}", fp, loc(fp, '"kind"'))
@@ -99,7 +110,7 @@ def check_dir(dp, cyc, rep):
     if str(ident) != cyc:
         add(rep, cyc, "ERROR", "A2-identity", f"identity={ident!r} != dir {cyc!r}",
             fp, loc(fp, '"cycle"') or loc(fp, '"run_id"'))
-    if modern:
+    if era:
         missing = [k for k in REQUIRED if k not in d]
         if missing:
             add(rep, cyc, "ERROR", "A3-required", f"missing {missing}", fp, ":1")
@@ -127,11 +138,10 @@ def check_dir(dp, cyc, rep):
     # test_suite.result="N passed" with nothing to corroborate it. Gated on the
     # record shape, not on is_modern: the post-midnight ids (002252, 003730,
     # 005237) are schema-era but sort below GEN2, and is_modern() would exempt
-    # exactly the newest evidence. The four pre-schema dirs (110009, 113036,
-    # 114011, 175001) carry neither a cycle nor a test_suite and stay untouched,
-    # so no history is rewritten.
-    schema_era = "cycle" in d or "test_suite" in d
-    if (modern or schema_era) and not os.path.exists(os.path.join(dp, "pytest.json")):
+    # exactly the newest evidence. Every pre-schema record (110009 through
+    # 175001) carries neither a cycle nor a test_suite and stays untouched, so
+    # no history is rewritten.
+    if era and not os.path.exists(os.path.join(dp, "pytest.json")):
         add(rep, cyc, "ERROR", "A7-pytest-json-missing",
             "record claims test_suite/cycle evidence but pytest.json is absent; "
             "E0-E3 cannot run, so the claimed pass count is unverifiable",
@@ -140,7 +150,7 @@ def check_dir(dp, cyc, rep):
     raw = str(d.get("decision") or "")
     m = re.match(r"\s*(passed|rejected)\b", raw, re.I)
     verdict = m.group(1).lower() if m else None
-    if modern and d.get("decision") is not None and verdict is None:
+    if era and d.get("decision") is not None and verdict is None:
         add(rep, cyc, "ERROR", "B1-verdict", f"decision={raw!r} unparseable", fp, loc(fp, '"decision"'))
     if "passed" in d:
         passed = d.get("passed")
@@ -157,7 +167,7 @@ def check_dir(dp, cyc, rep):
     # num() rejects null/str/list/dict/bool outright and every comparison
     # against NaN is False, so a row claiming to have passed while carrying no
     # usable number slipped through every check and the run ended PASS.
-    if modern and verdict == "passed" and d.get("gate_invoked") is not False:
+    if era and verdict == "passed" and d.get("gate_invoked") is not False:
         pi = d.get("perf_index")
         if not (num(pi) and math.isfinite(pi)):
             add(rep, cyc, "ERROR", "B5-perf-index-not-finite",
@@ -212,10 +222,10 @@ def check_dir(dp, cyc, rep):
             # the file was erased. Gated on the same schema-era predicate as A7
             # rather than on `modern`: the post-midnight ids (002252, 003730,
             # 005237, 011824) sort below GEN2 and are precisely the records a
-            # `modern` gate would exempt. The four pre-schema dirs carry no
+            # `modern` gate would exempt. The pre-schema records carry no
             # cycle/test_suite claim and keep the advisory WARN their legacy
             # "passed": true payloads need, so no history is rewritten.
-            add(rep, cyc, "ERROR" if (modern or schema_era) else "WARN",
+            add(rep, cyc, "ERROR" if era else "WARN",
                 "E1-pytest-int",
                 f"pytest.passed={pt!r} is not an int", ptp, loc(ptp, '"passed"'))
             pt = None

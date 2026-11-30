@@ -237,11 +237,17 @@ def test_the_no_gate_escape_also_excuses_a_missing_perf_index(tmp_path):
 
 
 def test_pre_schema_dirs_are_exempt_from_the_perf_index_type_rule(tmp_path):
-    # 120804 predates the schema: it carries no perf_index and must stay
-    # skipped by the modern-only rule rather than retro-error.
-    make_gate(tmp_path, "120804", "legacy dir.",
-              perf_index=None, decision="passed", passed=True)
-    _, _, bad = scan(tmp_path / "120804")
+    # 120804 predates the schema: a real pre-schema record (run_id, no
+    # cycle/test_suite claim) carries no perf_index and must stay skipped by
+    # the record-shape era rule rather than retro-error.  A make_gate fixture
+    # would carry a cycle/test_suite claim and is schema-era by definition.
+    gate = tmp_path / "120804"
+    gate.mkdir()
+    (gate / "no_gate.json").write_text(json.dumps({
+        "run_id": "120804", "kind": "no_gate", "reason": "legacy dir.",
+        "decision": "passed", "passed": True, "perf_index": None,
+        "schema_version": 1}), encoding="utf-8")
+    _, _, bad = scan(gate)
     assert bad == []
 
 
@@ -429,3 +435,77 @@ def test_legacy_bool_passed_stays_advisory(tmp_path):
     assert bad == []
     assert [f["level"] for f in report if f["check"] == "E1-pytest-int"] == ["WARN"]
     assert ce.main([str(gate.parent), "--baseline", str(BASELINE)]) == 0
+
+
+# --- The schema era is a record shape, not a cycle-id string order. A3/A4/A5/
+# --- B1/B5 were still gated on is_modern(cyc), so the five published
+# --- post-midnight records (002252/003730/005237/011824/014602) -- the same
+# --- ids A7 and E1 already cover -- could drop `reason`, empty it, mistype
+# --- changed_files/timed_path_untouched, carry an unparseable decision, or
+# --- claim "passed" with no finite perf_index and still exit 0 PASS.
+
+def rewrite(gate, **fields):
+    payload = json.loads((gate / "no_gate.json").read_text())
+    for key, value in fields.items():
+        if value is _DELETE:
+            payload.pop(key, None)
+        else:
+            payload[key] = value
+    (gate / "no_gate.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+_DELETE = object()
+
+
+def test_post_midnight_record_missing_required_key_fails(tmp_path):
+    gate = make_gate(tmp_path, "003730", "clean.")
+    rewrite(gate, reason=_DELETE)
+    _, _, bad = scan(gate)
+    checks = {f["check"] for f in bad}
+    assert "A3-required" in checks, checks
+    assert "A4-reason" in checks, checks
+    assert ce.main([str(gate), "--baseline", str(BASELINE)]) == 1
+
+
+def test_post_midnight_record_empty_reason_fails(tmp_path):
+    gate = make_gate(tmp_path, "005237", "clean.")
+    rewrite(gate, reason="   ")
+    _, _, bad = scan(gate)
+    assert [f["check"] for f in bad] == ["A4-reason"]
+    assert ce.main([str(gate), "--baseline", str(BASELINE)]) == 1
+
+
+def test_post_midnight_record_non_list_changed_files_fails(tmp_path):
+    gate = make_gate(tmp_path, "011824", "clean.")
+    rewrite(gate, changed_files="mini_vllm/foo.py")
+    _, _, bad = scan(gate)
+    assert [f["check"] for f in bad] == ["A5-changed_files"]
+
+
+def test_post_midnight_record_non_bool_timed_path_untouched_fails(tmp_path):
+    gate = make_gate(tmp_path, "002252", "clean.")
+    rewrite(gate, timed_path_untouched="yes")
+    _, _, bad = scan(gate)
+    assert [f["check"] for f in bad] == ["A5-timed_path_untouched"]
+
+
+def test_post_midnight_record_unparseable_decision_fails(tmp_path):
+    gate = make_gate(tmp_path, "014602", "clean.")
+    rewrite(gate, decision="maybe")
+    _, _, bad = scan(gate)
+    assert [f["check"] for f in bad] == ["B1-verdict"]
+    assert ce.main([str(gate), "--baseline", str(BASELINE)]) == 1
+
+
+def test_post_midnight_passed_record_needs_a_finite_perf_index(tmp_path):
+    gate = make_gate(tmp_path, "003730", "merged it.",
+                     perf_index=None, decision="passed", passed=True)
+    _, _, bad = scan(gate)
+    assert [f["check"] for f in bad] == ["B5-perf-index-not-finite"]
+
+
+def test_post_midnight_well_formed_record_stays_green(tmp_path):
+    gate = make_gate(tmp_path, "003730", "clean.")
+    report, _, bad = scan(gate)
+    assert bad == [] and errors(report) == []
+    assert ce.main([str(gate), "--baseline", str(BASELINE)]) == 0
