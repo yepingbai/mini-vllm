@@ -62,8 +62,107 @@ def lock_age_s() -> float:
         return 0.0
 
 
-def release_lock() -> None:
-    shutil.rmtree(LOCK, ignore_errors=True)
+def _owner_of(lock_dir: Path) -> dict | None:
+    """Read owner.json from an already-detached lock directory."""
+    try:
+        return json.loads((lock_dir / "owner.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+
+
+def _detach_lock() -> tuple[Path | None, dict]:
+    """Atomically take the live lock dir out of the way.
+
+    ``rename`` is atomic, so exactly one process can win it: whoever wins
+    becomes the sole holder of the tree and is the only one allowed to delete
+    it.  Nobody can be looking at a directory that is deleted underneath them,
+    because the deletion target is a private name, not ``LOCK``.
+    """
+    if not LOCK.exists():
+        return None, {"released": True, "note": "no_lock"}
+    aside = STATE / f".releasing-{os.getpid()}-{time.time_ns()}"
+    try:
+        LOCK.rename(aside)
+    except FileNotFoundError:  # lost the race to another release
+        return None, {"released": True, "note": "already_released"}
+    except OSError as exc:  # e.g. LOCK is a stray regular file
+        return None, {"released": False, "reason": "detach_failed", "error": str(exc)}
+    return aside, {}
+
+
+def _drop(path: Path) -> None:
+    """Delete a detached lock tree without ever raising."""
+    if path.is_dir() and not path.is_symlink():
+        shutil.rmtree(path, ignore_errors=True)
+        return
+    try:
+        path.unlink()
+    except OSError:
+        pass
+
+
+def _reattach(aside: Path) -> bool:
+    """Put a detached lock back, never replacing a dir someone re-acquired.
+
+    ``mkdir`` is the atomic claim: if it raises, another owner already holds
+    ``LOCK`` and we leave their directory alone (our copy stays on disk as
+    ``aside`` for forensics instead of being destroyed).
+    """
+    try:
+        LOCK.mkdir()
+    except OSError:
+        return False
+    try:
+        for child in aside.iterdir():
+            child.rename(LOCK / child.name)
+        aside.rmdir()
+    except OSError:
+        return False
+    return True
+
+
+def release_checked(expected_run_id: str | None = None, *, force: bool = False) -> dict:
+    """Release only the lock this run owns; verify ownership *after* detaching.
+
+    The old code read OWNER, compared run_id and then deleted ``LOCK`` as a
+    separate step, so an owner that acquired in between had its fresh lock
+    deleted.  Here the comparison happens on the directory we have already
+    moved aside: if it turns out to belong to someone else, it is put back and
+    nothing is deleted.
+    """
+    aside, info = _detach_lock()
+    if aside is None:
+        return info
+
+    owner = _owner_of(aside)
+    if force:
+        ok = True
+    elif expected_run_id is None:
+        # start()'s failure paths: we own an ownerless lock dir, so an
+        # owner.json appearing here means someone else now holds the lock.
+        ok = owner is None
+    else:
+        ok = owner is not None and owner.get("run_id") == expected_run_id
+
+    if not ok:
+        restored = _reattach(aside)
+        payload = {
+            "released": False,
+            "reason": "run_id_mismatch" if owner else "owner_unverifiable",
+            "holder": owner,
+            "restored": restored,
+        }
+        if not restored:
+            payload["held_as"] = str(aside)
+        return payload
+
+    _drop(aside)
+    return {"released": True, "run_id": (owner or {}).get("run_id")}
+
+
+def release_lock() -> dict:
+    """Unconditional recovery release (no ownership proof). Rename-first only."""
+    return release_checked(force=True)
 
 
 def acquire(ttl_min: int) -> tuple[bool, dict | None]:
@@ -88,6 +187,12 @@ def acquire(ttl_min: int) -> tuple[bool, dict | None]:
         return False, read_owner()
 
 
+def _release_failed_start() -> dict | None:
+    """Release the ownerless lock we took, or report why it was not ours."""
+    res = release_checked(None)
+    return None if res.get("released") else res
+
+
 def cmd_start(args: argparse.Namespace) -> None:
     acquired, owner = acquire(args.ttl_min)
     if not acquired:
@@ -98,27 +203,36 @@ def cmd_start(args: argparse.Namespace) -> None:
     try:
         status = git("status", "--porcelain=v1")
         if status:
-            release_lock()
-            emit({
+            warn = _release_failed_start()
+            payload = {
                 "acquired": False,
                 "reason": "dirty_worktree",
                 "files": status.splitlines(),
                 "hint": "commit/stash manually; the cycle will not touch your changes",
-            })
+            }
+            if warn:
+                payload["lock_warning"] = warn
+            emit(payload)
             return
 
         try:
             git("rev-parse", "--verify", "prerelease")
         except RuntimeError:
-            release_lock()
-            emit({"acquired": False, "reason": "missing_prerelease_branch"})
+            warn = _release_failed_start()
+            payload = {"acquired": False, "reason": "missing_prerelease_branch"}
+            if warn:
+                payload["lock_warning"] = warn
+            emit(payload)
             return
 
         git("checkout", "prerelease")
         ensure_branch(args.agent, args.run_id)
     except Exception as exc:  # noqa: BLE001
-        release_lock()
-        emit({"acquired": False, "reason": "bootstrap_failed", "error": str(exc)})
+        warn = _release_failed_start()
+        payload = {"acquired": False, "reason": "bootstrap_failed", "error": str(exc)}
+        if warn:
+            payload["lock_warning"] = warn
+        emit(payload)
         return
 
 
@@ -156,16 +270,16 @@ def ensure_branch(agent: str, run_id: str | None) -> None:
 
 
 def cmd_release(args: argparse.Namespace) -> None:
-    owner = read_owner()
-    if owner is None:
-        release_lock()
+    # No --run-id keeps the documented break-glass behaviour (unconditional
+    # release); with --run-id the check happens after the atomic detach.
+    res = release_checked(args.run_id, force=args.run_id is None)
+    if not res.get("released"):
+        emit(res)
+        return
+    if res.get("run_id") is None:
         emit({"released": True, "note": "no owner.json; removed lock dir"})
         return
-    if args.run_id and owner.get("run_id") != args.run_id:
-        emit({"released": False, "reason": "run_id_mismatch", "holder": owner})
-        return
-    release_lock()
-    emit({"released": True, "run_id": owner.get("run_id")})
+    emit({"released": True, "run_id": res.get("run_id")})
 
 
 def cmd_heartbeat(args: argparse.Namespace) -> None:
