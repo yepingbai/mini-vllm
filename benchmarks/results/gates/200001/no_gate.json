@@ -51,7 +51,7 @@
     "passed": 504,
     "baseline": 493,
     "added": 11,
-    "result": "493 is the prerelease count after the two dashboard commits (477 + 16 live-dashboard tests).",
+    "result": "504 passed, 1 warning in 15.56s",
     "baseline_note": "493 is the prerelease count after the two dashboard commits (477 + 16 live-dashboard tests)."
   },
   "proposals": {
