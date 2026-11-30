@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 45**
+- accepted / 总轮次：**7 / 46**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -67,6 +67,7 @@
 | 43 | `111014` | 2026-11-30T11:18:46 | rejected | 1.005 | 14.52 → 13.47 | 66.25 → 68.80 | 1387 → 1316 | 12/12 | decode_b1_regressed:0.928 below 0.98 floor; perf_index=1.005<1.03 (b8 1.048, prefill 1.031 real gains, b1 -7.2%) |
 | 44 | `112001` | 2026-11-30T11:30:12 | rejected | 1.000 | 14.59 → 13.91 | 65.22 → 65.35 | 1368 → 1308 | 12/12 | decode_b1_regressed:0.953 below 0.98 floor; perf_index=0.9996<1.03; run also much noisier than 111014 (b8 rounds 0.924-1.117) |
 | 45 | `113036` | 2026-11-30T11:34:26 | rejected | — | — → — | — → — | — → — | None/None | no landable proposal: every lane abstained with a measured ceiling below 1.03; pack-on-demand is net -371 ms because the panel pack is a transposing copy, not a memcpy |
+| 46 | `114011` | 2026-11-30T11:45:55 | rejected | — | — → — | — → — | — → — | None/None | no perf construction: 6/8 abstain, 2 non-gate deliverables; approved the docs paragraph recording the G2 exactness/admissibility wall (no executable path changed) |
 
 ## 读图规则
 
