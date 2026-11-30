@@ -372,3 +372,60 @@ def test_pre_schema_dir_without_pytest_stays_green(tmp_path):
     report, _, bad = scan(gate.parent)
     assert bad == []
     assert "A7-pytest-json-missing" not in {f["check"] for f in report}
+
+
+# --- A7 makes a schema-era record *ship* pytest.json; E1 must make that file
+# --- mean something. Measured on 2234713: {} in gates/011824/pytest.json (a
+# --- non-modern, schema-era dir) left E1 advisory, so exit 0 with
+# --- test_suite.result rewritten to "9999 passed" -- the exact unverifiable
+# --- pass count A7 was landed to prevent, reached without deleting any key.
+
+
+def test_empty_pytest_json_cannot_corroborate_the_claim(tmp_path):
+    """An empty payload parses, so E0 passes and E2/E3 have nothing to compare."""
+    gate = make_gate(tmp_path, "003730", "clean.", result="9999 passed")
+    (gate / "pytest.json").write_text("{}", encoding="utf-8")
+    report, _, bad = scan(gate)
+    assert [f["check"] for f in bad] == ["E1-pytest-int"]
+    assert "passed=None" in bad[0]["msg"]
+    assert ce.main([str(gate), "--baseline", str(BASELINE)]) == 1
+
+
+def test_non_int_pytest_payload_on_a_wrapped_cycle_fails(tmp_path):
+    """`null` and "671" are just as unverifiable as {} and must not be advisory."""
+    assert ce.is_modern("005237") is False
+    for payload in ({"passed": None}, {"passed": "671"}, {"passed": 671.0},
+                    {"passed": True}):
+        root = tmp_path / f"p{abs(hash(str(payload)))}"
+        root.mkdir()
+        gate = make_gate(root, "005237", "clean.", result="668 passed")
+        (gate / "pytest.json").write_text(json.dumps(payload), encoding="utf-8")
+        _, _, bad = scan(gate)
+        assert [f["check"] for f in bad] == ["E1-pytest-int"], payload
+
+
+def test_int_pytest_payload_on_a_wrapped_cycle_stays_green(tmp_path):
+    """Positive control: the four real post-midnight dirs all carry an int."""
+    gate = make_gate(tmp_path, "011824", "clean.", result="671 passed",
+                     pytest_passed=671, pytest_summary="671 passed")
+    _, _, bad = scan(gate)
+    assert bad == []
+
+
+def test_legacy_bool_passed_stays_advisory(tmp_path):
+    """Pre-schema dirs 115006/125347/130009/131730 ship "passed": true.
+
+    They make no cycle/test_suite claim, so the widened E1 must not turn four
+    pieces of grandfathering into new hard errors -- no history is rewritten.
+    """
+    gate = tmp_path / "115006"
+    gate.mkdir()
+    (gate / "no_gate.json").write_text(json.dumps({
+        "run_id": "115006", "kind": "no_gate", "passed": False,
+        "perf_index": 1.0, "schema_version": 1}), encoding="utf-8")
+    (gate / "pytest.json").write_text(json.dumps({"passed": True}),
+                                      encoding="utf-8")
+    report, _, bad = scan(gate.parent)
+    assert bad == []
+    assert [f["level"] for f in report if f["check"] == "E1-pytest-int"] == ["WARN"]
+    assert ce.main([str(gate.parent), "--baseline", str(BASELINE)]) == 0

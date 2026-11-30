@@ -10,7 +10,9 @@ and (A7) the pytest.json that A6 can only see when it is cited, which every
 schema-era record claiming a test result must carry;
 B decision vs passed; C prose perf_index / range vs
 perf_index / perf_index_range; D prose dispatch counts vs delta / per_step; E
-test_suite.result and pytest.json.summary vs pytest.json.passed; G prose ratios
+test_suite.result and pytest.json.summary vs pytest.json.passed (E1 treats a
+payload with no integer as a hard error for the same schema-era records A7
+makes ship the file, so the artifact cannot be present and empty); G prose ratios
 (advisory). Usage: python scripts/check_evidence.py [--since CYCLE] [PATH ...]
 Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 """
@@ -201,7 +203,20 @@ def check_dir(dp, cyc, rep):
             p = {}
         pt = p.get("passed")
         if not isinstance(pt, int) or isinstance(pt, bool):
-            add(rep, cyc, "ERROR" if modern else "WARN", "E1-pytest-int",
+            # E1 is the other half of A7. A7 makes a schema-era record *ship*
+            # pytest.json, but an empty {} / null / "671" / true payload parses
+            # cleanly: E0 passes, E2 finds no summary to compare, E3 finds no
+            # int to compare against, and the record's claimed "N passed" is
+            # still uncorroborated -- so the required artifact can be present
+            # and empty and the pass count is exactly as unverifiable as when
+            # the file was erased. Gated on the same schema-era predicate as A7
+            # rather than on `modern`: the post-midnight ids (002252, 003730,
+            # 005237, 011824) sort below GEN2 and are precisely the records a
+            # `modern` gate would exempt. The four pre-schema dirs carry no
+            # cycle/test_suite claim and keep the advisory WARN their legacy
+            # "passed": true payloads need, so no history is rewritten.
+            add(rep, cyc, "ERROR" if (modern or schema_era) else "WARN",
+                "E1-pytest-int",
                 f"pytest.passed={pt!r} is not an int", ptp, loc(ptp, '"passed"'))
             pt = None
         else:
