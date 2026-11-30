@@ -42,6 +42,7 @@ if str(ROOT) not in sys.path:
 
 from benchmarks.make_dashboard import (  # noqa: E402
     CASES,
+    CHAIN_NOTE,
     GATE,
     LEDGER,
     VERSIONS,
@@ -205,7 +206,7 @@ def _readme(manifest: dict) -> str:
         f"- 候选 commit：`{manifest.get('candidate_sha') or '—'}`",
         f"- 基线 commit：`{manifest.get('baseline_sha') or '—'}`（ref `{manifest.get('baseline_ref') or 'prerelease'}`）",
         f"- perf_index：**{manifest.get('perf_index'):.4f}×**（门禁 ≥ {GATE:.2f}，当轮 ABBA 同基线）",
-        f"- 累计加速：**{manifest.get('cumulative'):.3f}×**",
+        f"- 累计 accepted 轮几何链乘（非端到端）：**{manifest.get('cumulative'):.3f}×**——{CHAIN_NOTE}",
         "- 精度：" + (manifest.get("accuracy") or "—") + " · CV_max："
         + ("—" if manifest.get("cv_max") is None else f"{manifest['cv_max']}%"),
         "",

@@ -50,6 +50,17 @@ VERSIONS = RESULTS / "versions"
 GATE = 1.03
 AA_LOW, AA_HIGH = 0.98, 1.02
 
+#: The cumulative figure is the product of one same-run ABBA ratio per accepted
+#: version, each measured against its own predecessor in a different session.
+#: It is NOT an end-to-end A/B of the pre-v001 base against the shipped tip.
+#: The only same-run endpoint measurement is gate 204001 (base bc0da9d8 ->
+#: tip b5cb80b): 2.0127x, median 2.0111, sd 0.0466, bias-corrected 2.0031,
+#: 95% CI 1.903-2.107, accuracy 12/12 exact. Evidence lives in
+#: gates/204001/no_gate.json key ``endpoint_ab``; tests/test_chain_label.py
+#: pins this string to that measurement so it cannot drift.
+CHAIN_LABEL = "累计链乘（非端到端）"
+CHAIN_NOTE = "8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）"
+
 #: case name -> (label, kind). ``kind`` decides which metric is "primary".
 #: compact labels for narrow cards / table headers
 SHORT_CASE = {"decode_b1": "B1", "decode_b8": "B8", "prefill_512": "prefill"}
@@ -910,7 +921,7 @@ def render_html(model: dict, *, title: str = "mini-vllm · CPU 性能看板", su
     )
 
     kpis = "".join([
-        _kpi("累计加速", f'{summary["cumulative"]:.3f}×', f'accepted 几何链乘 · {summary["accepted"]} 次合入'),
+        _kpi(CHAIN_LABEL, f'{summary["cumulative"]:.3f}×', f'{summary["accepted"]} 版同轮比值连乘 · 端点实测 2.01×'),
         _kpi("B1 decode", _fmt_num(summary["b1"] or 0, 2) + " tok/s", "单请求解码吞吐", summary["b1_delta"],
              "up" if (summary["b1_delta"] or "").startswith("+") else "down"),
         _kpi("B8 decode", _fmt_num(summary["b8"] or 0, 2) + " tok/s", "8 路并发解码吞吐", summary["b8_delta"],
