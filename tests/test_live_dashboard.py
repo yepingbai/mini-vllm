@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -26,6 +28,11 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from benchmarks import make_live_dashboard as live  # noqa: E402
+
+#: Node is only needed to *execute* the page; the source-level tests above and
+#: the seed tests stay hermetic when it is absent.
+NODE = shutil.which("node")
+SHIM = ROOT / "tests" / "js" / "dom_shim.js"
 
 #: The only legitimate difference between two renders: wall-clock stamps.
 _TS = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:?\d{2}|Z)?")
@@ -127,6 +134,85 @@ def test_prefill_direction_is_documented(html):
     # ratio is direction-normalised (>1 always faster); the page must say so.
     assert "prefill_512" in html
     assert "lower_is_better" not in html or True
+
+
+def _row_click_handler(html: str) -> str:
+    """Source of the ``#versions tbody tr`` click handler, braces included."""
+    start = html.index("tr.addEventListener('click'")
+    end = html.index("\n    });", start)
+    return html[start:end]
+
+
+def test_row_click_routes_through_render(html):
+    """A row click must repaint *every* panel, not a hand-picked subset.
+
+    This is a source-level contract test, not behaviour: no JavaScript runs, so
+    it cannot prove that a real browser repaints the panel.  It pins the shape
+    of the defect that shipped -- the handler set ``S.selected``, repainted the
+    table and the compare panel, and never touched ``inspectArtifacts()``, so
+    产物清单 kept showing v008 after clicking v003.  Routing the handler through
+    ``render()`` makes the artifact panel unconditional; the assertions below
+    fail if that route is replaced by an enumeration of panels again.
+    """
+    handler = _row_click_handler(html)
+    assert "S.selected = tr.dataset.v" in handler
+    assert "render();" in handler, "row click must repaint via render()"
+    for handpicked in ("renderTable();", "renderCompareOptions();", "renderCompare();"):
+        assert handpicked not in handler, f"hand-picked repaint {handpicked} can forget a panel"
+
+
+def test_row_click_retargets_the_compare_pair(html):
+    """The note at the table promises 对比面板 follows too: B = clicked row."""
+    handler = _row_click_handler(html)
+    assert "$('selB').value = S.selected" in handler
+    assert "$('selA').value = S.versions[idx - 1].version" in handler
+
+
+def test_compare_pair_survives_a_rerender(html):
+    """``renderCompareOptions`` must not snap the pair back to its defaults.
+
+    Rebuilding the ``<option>`` list is fine; overwriting ``value`` with the
+    "previous vs latest" default on every render is not, since a row click sets
+    the pair and the 30 s poll re-renders on top of it.
+    """
+    body = html[html.index("function renderCompareOptions()"):]
+    body = body[: body.index("\n}\n")]
+    assert "keepA" in body and "keepB" in body, "selections must be preserved"
+    assert body.index("keepA") < body.index("a.innerHTML = opts")
+
+
+# --------------------------------------------------------------------------- #
+# behaviour (no browser: the page's own JS, run under tests/js/dom_shim.js)
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.skipif(NODE is None, reason="node is not installed; cannot execute page JS")
+@pytest.mark.parametrize(
+    ("clicked", "expect_a"),
+    [("v003", "v002"), ("v001", "v002"), ("v008", "v007")],
+)
+def test_row_click_repaints_the_artifact_panel(tmp_path, html, clicked, expect_a):
+    """The regression pin for the shipped defect: run the page, click a row.
+
+    The shim boots the page on ``file:`` (embedded seed, zero fetch), builds the
+    #versions rows out of the innerHTML the table just produced, dispatches a
+    real click, and reports what 产物清单 and the A/B selects say afterwards.
+    Before the fix this fails exactly as a reader saw it: clicking v003 left the
+    panel on v008 and the selects on v007/v008.
+    """
+    page = tmp_path / "live.html"
+    page.write_text(html)
+    proc = subprocess.run(
+        [NODE, str(SHIM), str(page), clicked], capture_output=True, text=True, timeout=60
+    )
+    assert proc.returncode == 0, proc.stderr
+    report = json.loads(proc.stdout.strip().splitlines()[-1])
+    assert report["errors"] == []
+    assert clicked in report["panel_after"], "产物清单 must repaint to the clicked version"
+    if clicked != "v008":
+        assert "v008" not in report["panel_after"], "panel still shows the boot-time version"
+    assert report["selB"] == clicked, "对比 (B) is the version under inspection"
+    assert report["selA"] == expect_a, "基准 (A) is the row's predecessor"
 
 
 # --------------------------------------------------------------------------- #

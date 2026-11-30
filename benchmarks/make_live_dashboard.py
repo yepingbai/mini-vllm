@@ -361,6 +361,9 @@ function setStatus(message) {
 }
 
 /* ---------------------------------------------------------------- render */
+/* Contract: every panel below is a pure function of S.selected and the A/B
+   selects.  Anything that changes one of them calls render(); never refresh a
+   hand-picked subset of panels, because the one you forget is the bug. */
 function render() {
   renderKpis();
   renderCurve();
@@ -535,9 +538,15 @@ function renderTable() {
   document.querySelectorAll('#versions tbody tr').forEach((tr) => {
     tr.addEventListener('click', () => {
       S.selected = tr.dataset.v;
-      renderTable();
-      renderCompareOptions();
-      renderCompare();
+      /* The note above promises both panels follow the click, so 对比 (B, the
+         version being inspected) becomes the clicked row and 基准 (A, its
+         reference) the version just before it; the oldest row has no
+         predecessor, so it compares against the next one. */
+      const idx = S.versions.findIndex((v) => v.version === S.selected);
+      if (idx > 0) $('selA').value = S.versions[idx - 1].version;
+      else if (idx === 0) $('selA').value = S.versions[Math.min(1, S.versions.length - 1)].version;
+      $('selB').value = S.selected;
+      render();
     });
   });
 }
@@ -545,11 +554,17 @@ function renderTable() {
 function renderCompareOptions() {
   const opts = S.versions.map((v) => `<option value="${esc(v.version)}">${esc(v.version)} · ${esc(v.proposal_id || v.run_id || '')}</option>`).join('');
   const a = $('selA'), b = $('selB');
+  /* Preserve the pair the user (or a row click) chose; only seed it the first
+     time and re-seed a value that no longer exists.  Unconditionally rewriting
+     them here is what used to snap A/B back to "previous vs latest" on every
+     render, including on each poll. */
+  const keepA = getVersion(a.value) ? a.value : null;
+  const keepB = getVersion(b.value) ? b.value : null;
   a.innerHTML = opts; b.innerHTML = opts;
   const vs = S.versions;
   if (vs.length) {
-    a.value = vs.length >= 2 ? vs[vs.length - 2].version : vs[0].version;
-    b.value = vs[vs.length - 1].version;
+    a.value = keepA || (vs.length >= 2 ? vs[vs.length - 2].version : vs[0].version);
+    b.value = keepB || vs[vs.length - 1].version;
   }
 }
 
