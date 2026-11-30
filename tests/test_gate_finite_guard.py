@@ -239,14 +239,14 @@ def test_legitimately_missing_value_is_not_called_corrupt():
     assert run_gate.verdict(reasons) is True
 
 
-def test_sample_reasons_never_contain_the_ledger_g4_token():
-    """record_ledger.py:48 derives G4 from ``"cv" in reason``; keep it out."""
+def test_sample_reasons_carry_the_structural_g4_signal():
+    """G4 now keys on the ``unusable_sample:`` prefix, not on the letters "cv"."""
     bad = run_gate.sample_failure_reasons(
         _raw([_rep()], [_rep(out=float("nan"), decode=float("inf"), ttft=0.0)])
     )
     assert bad
     for reason in bad:
-        assert "cv" not in reason
+        assert reason.startswith("unusable_sample:")
 
 
 # --------------------------------------------------------------------------- #

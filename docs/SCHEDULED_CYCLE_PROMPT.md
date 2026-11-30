@@ -86,7 +86,7 @@ candidate `a4b89dd` ≠ baseline `07ce192`）与 **1.0146**（提交前、同 sh
 | --- | --- | --- | --- |
 | 删掉 b8 attention+KV **全部**（绝对上限，非收益） | — | **1.0397** | 115006：12.2/110.9 ms |
 | THP 权重+KV（已烧，不可再提） | — | 1.0240 | `ledger/074008` |
-| LM head rows==1 换 8/16 panel（bit-exact） | b1 +2.5~4.3% | 1.0085–1.0147 | 115006、122800 |
+| LM head rows==1 换 8/16 panel（bit-exact） | b1 +2.5~4.3% | 1.0085–1.0147 | 115006、122800；130009 真交错 B/A 1.1963（125347 分块微基准作废，见 CLOSED_DOORS 作废登记） |
 | packed bmm 操作数（prefill） | +4.5~5.4% | 1.015–1.017 | `gates/111014`、`112001` |
 | b8 KV/attention 密排镜像（实测下限） | +1.7~2.5% | 1.017–1.025 | 115006 |
 
@@ -131,7 +131,9 @@ margin/2 = 2.19e-3 之下不可能翻 token）、rows=512 的直落路径，以�
 （同进程只读复扫同一 0.6223 GB 是 67.5 GB/s ⇒ panel 路径已 ~97–100% 读墙），8/16/32 是平台、
 64/128 失去 bit-exact；2.0–3.42 ms 按产生 3.42 ms 那次同 run 的 79.74 ms step 归一，只值
 b1 +2.5~4.3%、index 1.0085–1.0147（把 115006 的 3.42 ms 除以更快的 63.4455 ms step 会虚高到
-1.019，属跨负载拼接，作废；见 `docs/CLOSED_DOORS.md` #5）；
+1.019，属跨负载拼接，作废；见 `docs/CLOSED_DOORS.md` #5）。130009 记录的真交错 A/B（每对交替、8 次/臂）
+复现了同向：B/A=1.1963，4p/8p 最小值 11.275/9.231 ms（bit-exact；另一个 loadavg 点，只比值可比）；
+125347 的 4<8 微基准是 4→8→16 连续分块、臂内漂移 +12.5%，已作废（见 #5 作废登记）；
 body 在 rows==1 已是 8 panel = 8 线程饱和，
 换 16/24/32 panel 的差值低于可分辨下限（原“0.11 ms”由作废的 0.311 ms/层 推得，见 #6）；b8 linear 的 33–35 GB/s 是 M=8 sgemm 的效率（同一份代码 rows=1 达
 0.82–0.89 流墙、rows=8 只有 0.50–0.57），换 panel / oneDNN / 转置全在 ±3% 噪声内。
@@ -143,7 +145,9 @@ body 在 rows==1 已是 8 panel = 8 线程饱和，
 
 - ~~**非有限值不会失败**~~ **已修（120804，commit a4b89dd）**：`collect()` 现在只收有限正值样本，
   非有限/非正样本由 `sample_failure_reasons()` 逐条写进 `failure_reasons`
-  （`unusable_sample:<case>.<side>.<field>_<i>=<v>`，刻意不含 `cv` 字样以免污染 G4），
+  （`unusable_sample:<case>.<side>.<field>_<i>=<v>`；G4 由 `scripts/record_ledger.py` 的
+  `reproducibility()` 按结构判定：`no_gate` 记 `null`，缺 `metrics` 的 `gate_comparison`、
+  CV 违约、样本不可用、CV 字段缺失/非有限记 `false`，措辞不再影响 G4），
   非有限 `perf_index` 本身直接判失败。对全有限输入判决逐字节不变（10 份归档 gate、
   12 万随机场景、8 个参数化用例）；`tests/test_gate_finite_guard.py` 18 条，在未修的 HEAD 上 18/18 失败。
   原缺陷记录：`run_gate.py:105-107` 只滤 `is not None`，NaN/Inf 会进 `statistics.median`；

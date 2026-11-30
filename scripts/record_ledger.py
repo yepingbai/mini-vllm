@@ -8,10 +8,70 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import re
 import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+#: The exact shape ``run_gate.decide`` emits for a CV breach
+#: (``f"{case}.{side}.{key}={value:.3f}>{limit}"``).  Anchored so that the
+#: letters "cv" appearing anywhere else in prose cannot zero the gate.
+CV_FAILURE = re.compile(
+    r"^[A-Za-z0-9_]+\.(baseline|candidate)\.(primary_tok_s_cv|ttft_cv)="
+)
+UNUSABLE_SAMPLE = re.compile(r"^unusable_sample:")
+
+
+def reproducibility(comparison: dict) -> bool | None:
+    """G4: was run-to-run stability actually measured, and did it hold?
+
+    ``None``
+        *not assessed*: a ``no_gate`` cycle, or a legacy entry that carries no
+        ``kind`` and no ``metrics`` at all.  Recording a pass here would be a
+        fabricated green square, and a failure would claim a measured breach
+        that never happened.
+    ``False``
+        measured and not reproducible: an anchored CV-breach reason, a dropped
+        (NaN/Inf/non-positive) sample, an invalid gate comparison that never
+        emitted ``metrics``, or a case/side without a finite
+        ``primary_tok_s_cv``/``ttft_cv``.
+    ``True``
+        only for a complete, clean measurement.
+
+    The limits themselves are not re-derived here: ``CV_FAILURE`` reads the
+    reason ``run_gate.decide`` already produced from ``--max-cv`` and the
+    sentinel limit, so a declared sentinel (``RELEASE_STANDARD`` section 4.3)
+    stays green.  Thresholding the raw CV here would wrongly fail it.
+    """
+    kind = comparison.get("kind")
+    if kind == "no_gate":
+        return None
+    metrics = comparison.get("metrics")
+    if not isinstance(metrics, dict) or not metrics:
+        # A gate that ran but crashed before emitting metrics is invalid, not
+        # merely unassessed; only the legacy no-proposal shapes are unmeasured.
+        return False if kind == "gate_comparison" else None
+    for reason in comparison.get("failure_reasons") or []:
+        if not isinstance(reason, str):
+            continue
+        if CV_FAILURE.match(reason) or UNUSABLE_SAMPLE.match(reason):
+            return False
+    for item in metrics.values():
+        if not isinstance(item, dict):
+            return False
+        for side in ("baseline", "candidate"):
+            values = item.get(side)
+            if not isinstance(values, dict):
+                return False
+            for key in ("primary_tok_s_cv", "ttft_cv"):
+                value = values.get(key)
+                # A present-but-null CV is an unmeasured CV (all samples
+                # unusable), never a pass.
+                if not isinstance(value, (int, float)) or not math.isfinite(value):
+                    return False
+    return True
 
 
 def main() -> None:
@@ -45,7 +105,7 @@ def main() -> None:
         "G1_tests": None,  # filled by ci_local.sh / caller if available
         "G2_accuracy": accuracy_ok,
         "G3_performance": perf_ok,
-        "G4_reproducibility": not any("cv" in r for r in comparison.get("failure_reasons", [])),
+        "G4_reproducibility": reproducibility(comparison),
         "G5_review": bool(args.tl_signoff) if accepted else False,
         "G6_merge": False,
     }
