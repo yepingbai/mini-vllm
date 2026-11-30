@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘）：**2.112×**
-- accepted / 总轮次：**8 / 92**
+- accepted / 总轮次：**8 / 93**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -114,6 +114,7 @@
 | 90 | `200001` | 2026-11-30T20:04:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | gate-inert by construction: no seed on the gate path, sampler takes the unchanged multinomial branch; added host cost 1.3us/step = 0.0021% of the b1 step |
 | 91 | `201005` | 2026-11-30T20:16:14 | rejected | 1.000 | — → — | — → — | — → — | None/None | gate-inert: no file under mini_vllm/ changed. Fixed the documented fallback command that exited 1, two stale README test counts, and run 192001's self-contradicting fields; landed a 200-line evidence validator wired into the cycle contract with an empty grandfather baseline |
 | 92 | `203001` | 2026-11-30T20:31:03 | rejected | 1.000 | — → — | — → — | — → — | None/None | gate-inert: dashboard-only. Version-row click left the artifact panel showing the previously selected version; now sets the compare pair and calls render(). New node-vm DOM shim test fails 5/20 without the fix |
+| 93 | `204001` | 2026-11-30T20:50:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf variable changed (all four perf lanes empty, bar needs b1*b8>=1.0926); landed the dashboard broken-index fix instead, plus an auxiliary base-to-tip measurement |
 
 ## 读图规则
 
