@@ -244,7 +244,14 @@ def _readme(manifest: dict) -> str:
 
 def _version_dashboard(cycles: list[dict], cycle: dict, manifest: dict) -> str:
     prefix = [c for c in cycles if c["n"] <= cycle["n"]]
-    model = build_model(prefix, [manifest], git_meta())
+    # The page must describe the version it belongs to, not today's HEAD.
+    meta = {
+        "branch": "prerelease",
+        "head_sha": manifest.get("candidate_sha") or "",
+        "head_subject": f"{manifest['version']} · {manifest['run_id']} · 已合入",
+        "dirty": False,
+    }
+    model = build_model(prefix, [manifest], meta)
     title = f"mini-vllm {manifest['version']} · 版本快照"
     subtitle = f"{manifest['run_id']} · ×{manifest['perf_index']:.4f} · 截至第 {cycle['n']} 轮"
     return render_html(model, title=title, subtitle=subtitle)
@@ -337,6 +344,7 @@ def snapshot(
     versions_dir: Path = VERSIONS,
     latest_only: bool = False,
     dry_run: bool = False,
+    refresh_dashboards: bool = False,
 ) -> dict:
     cycles = load_cycles(ledger_dir)
     accepted = [c for c in cycles if c["accepted"]]
@@ -346,6 +354,16 @@ def snapshot(
     pending = [c for c in accepted if c["run_id"] not in known]
     if latest_only and pending:
         pending = [pending[-1]]
+
+    refreshed = 0
+    if refresh_dashboards and not dry_run:
+        for manifest in known.values():
+            match = next((c for c in accepted if c["run_id"] == manifest["run_id"]), None)
+            if match is None:
+                continue
+            html = _version_dashboard(cycles, match, manifest)
+            (versions_dir / manifest["_dir"] / "dashboard.html").write_text(html)
+            refreshed += 1
 
     created: list[dict] = []
     manifests = list(known.values())
@@ -371,6 +389,7 @@ def snapshot(
         "existing": len(known),
         "created": created,
         "index": index,
+        "refreshed": refreshed,
         "skipped": len(accepted) - len(pending),
     }
 
@@ -382,6 +401,11 @@ def main() -> int:
     parser.add_argument("--backfill", action="store_true", help="snapshot every accepted cycle")
     parser.add_argument("--latest", action="store_true", help="snapshot only the newest accepted cycle")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--refresh-dashboards",
+        action="store_true",
+        help="rewrite dashboard.html inside existing bundles (template fixes only)",
+    )
     args = parser.parse_args()
 
     if not (args.backfill or args.latest):
@@ -392,7 +416,11 @@ def main() -> int:
         versions_dir=Path(args.versions_dir),
         latest_only=args.latest and not args.backfill,
         dry_run=args.dry_run,
+        refresh_dashboards=args.refresh_dashboards,
     )
+
+    if result.get("refreshed"):
+        print(f"  ~ refreshed {result['refreshed']} 个快照的 dashboard.html（manifest/metrics 未动）")
 
     made = result["created"]
     if not made:

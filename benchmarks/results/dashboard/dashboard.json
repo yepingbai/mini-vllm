@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-11-30T09:59:23+0800",
+ "generated_at": "2026-11-30T10:00:10+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "92163193",
-  "head_subject": "chore(bench): record cycle 094009 (no merge: 8/8 measured abstain, no gate burned)"
+  "head_sha": "f83d2aa2",
+  "head_subject": "bench(dashboard): 性能看板 + 版本快照 + 一键发布"
  },
  "summary": {
   "cycles": 35,
