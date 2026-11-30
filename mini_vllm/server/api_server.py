@@ -203,7 +203,13 @@ def create_app(
 
     @app.get("/health")
     async def health():
-        return {"status": "ok", "uptime": round(time.time() - START_TIME, 1)}
+        uptime = round(time.time() - START_TIME, 1)
+        if engine.is_fatal():
+            return JSONResponse(
+                status_code=503,
+                content={"status": "error", "uptime": uptime, "detail": str(engine.fatal_error)},
+            )
+        return {"status": "ok", "uptime": uptime}
 
     @app.get("/version")
     async def version():

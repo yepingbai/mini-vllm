@@ -320,6 +320,31 @@ def test_metrics_exposes_counters(client):
             assert int(line.split()[1]) >= 1
 
 
+def test_health_reports_a_dead_engine(tiny_model):
+    """/health is a liveness probe: it must not say "ok" once the step loop died."""
+    engine = make_engine(tiny_model)
+    app = create_app(engine, engine.tokenizer, served_model_name="tiny", default_max_tokens=8)
+    # raise_server_exceptions=False so the unhandled engine error surfaces as a
+    # response instead of being re-raised into the test by Starlette.
+    with TestClient(app, raise_server_exceptions=False) as probe_client:
+        healthy = probe_client.get("/health")
+        assert healthy.status_code == 200
+        assert healthy.json()["status"] == "ok"
+
+        # Same state the step-thread crash handler records.
+        engine._fatal = RuntimeError("step loop exploded")
+        dead = probe_client.get("/health")
+        assert dead.status_code == 503
+        body = dead.json()
+        assert body["status"] == "error"
+        assert "step loop exploded" in body["detail"]
+        assert body["uptime"] >= 0
+
+        # Requests are refused instead of queueing for a thread that is gone.
+        refused = probe_client.post("/v1/completions", json={"prompt": "w3", "max_tokens": 2})
+        assert refused.status_code == 500
+
+
 def test_api_key_is_enforced(tiny_model):
     engine = make_engine(tiny_model)
     app = create_app(

@@ -15,6 +15,7 @@ continuous batching、分块 prefill、前缀缓存、请求抢占分别如何�
 
 - **Paged KV cache**：按 block 分配，哈希去重做前缀缓存，支持跨请求共享。
 - **启动即校验**：`num_kvcache_blocks` 必须能装下一条 `max_model_len` 的序列（`>= ceil(max_model_len / kvcache_block_size)`），否则配置阶段就报错并给出补救项；引擎也会在 `add_request` 直接拒绝 `>= max_model_len` 的 prompt。
+- **死线程不再静默**：异步引擎的 step 线程一旦因异常退出，`generate()`/`abort()` 立刻抛 `RuntimeError`（原始异常挂在 `__cause__` 上），已在飞的请求同样收到错误而不是空 `abort` 结果，`/health` 转为 503；不会再出现"进程活着、请求永久挂起"。
 - **Continuous batching**：每一步重新组 batch，prefill 与 decode 分别成批。
 - **Chunked prefill**：长 prompt 按 token 预算切成多步，避免饿死短请求。
 - **请求抢占与重算**：KV block 不够时抢占队尾请求，释放 block 后重新 prefill。
@@ -159,7 +160,7 @@ mini-vllm generate --model /path/to/Qwen3-0.6B --device cpu --dtype float32 \
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/` | 服务信息 |
-| GET | `/health` | 存活探针（不需要 API key） |
+| GET | `/health` | 存活探针（不需要 API key）；引擎 step 线程死亡后返回 503 `{"status":"error","detail":...}` |
 | GET | `/version` | 版本与模型名 |
 | GET | `/v1/models`、`/v1/models/{id}` | 模型列表 / 详情 |
 | POST | `/v1/tokenize` | 文本 → token id（支持批量） |
@@ -245,7 +246,7 @@ curl -s http://127.0.0.1:8000/v1/chat/completions \
 | 前缀缓存 | 有 | 有，另可在 `--no-prefix-caching` 关闭以便对比 |
 | 指标 | 无 | `/metrics` Prometheus 文本 + `engine.stats()` |
 | KV 不足 | `assert` 直接崩 | 抢占并重算；彻底放不下时抛可读的 `RuntimeError` |
-| 测试 | 无 | 384 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |
+| 测试 | 无 | 390 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |
 | 压测 | 无 | `benchmarks/`：10 个场景（S0–S9）+ 一键出 SVG 图表与 RESULTS.md |
 | CI | 无 | GitHub Actions：PR 与合并各跑一次，3 个 Python 版本 + CLI/压测链路冒烟 |
 
@@ -277,7 +278,7 @@ pytest -q
   （`S6on`→`S6`）、空数据降级、刻度与 SVG 结构、roofline/MFU/线程效率/前缀缓存
   收益的计算、SLO 判定、章节编号连续、`main()` 端到端。
 
-共 384 个；`pytest -q` 整套约 13 秒跑完（不加载真权重；单文件仍是秒级）。
+共 390 个；`pytest -q` 整套约 13 秒跑完（不加载真权重；单文件仍是秒级）。
 
 ## 持续集成
 
