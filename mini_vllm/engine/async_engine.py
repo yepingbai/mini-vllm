@@ -180,9 +180,11 @@ class AsyncLLMEngine:
                     return
         finally:
             if not state.finished:
-                # The client disconnected or stopped iterating.
+                # The client disconnected or stopped iterating.  The engine
+                # thread owns ``state`` from here on: ``_abort_request`` looks it
+                # up by id, so popping it here would turn the abort into a silent
+                # no-op and leave the sequence decoding to max_tokens.
                 self._control.put(("abort", request_id))
-            self._requests.pop(request_id, None)
 
     async def abort(self, request_id: str) -> None:
         self._raise_if_fatal()
@@ -307,7 +309,7 @@ class AsyncLLMEngine:
             token_ids = list(seq.completion_token_ids)
             prompt_token_ids = list(seq.prompt_token_ids)
             usage = self._usage(seq)
-        else:  # pragma: no cover - only for requests aborted before admission
+        else:  # a request aborted before it was ever admitted
             text, token_ids, prompt_token_ids, usage = "", [], [], UsageInfo()
         state.finished = True
         self._emit(
