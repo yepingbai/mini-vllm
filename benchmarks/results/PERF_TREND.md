@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 96**
+- accepted / 总轮次：**8 / 97**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -118,6 +118,7 @@
 | 94 | `205057` | 2026-11-30T20:55:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | no perf variable changed (four perf lanes empty again); relabelled the 2.112x chain product as a chain product and attached the measured endpoint 2.01x |
 | 95 | `210002` | 2026-11-30T21:04:46 | rejected | 1.000 | — → — | — → — | — → — | None/None | load_versions() guarded the manifest loop but not the index.json tail; a malformed auxiliary index aborted the whole static dashboard build. Fixed to mirror the sibling loader; no performance variable changed. |
 | 96 | `211001` | 2026-11-30T21:14:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | generate() silently truncated a short per-prompt SamplingParams list, returning fewer results than prompts; now raises ValueError. No performance variable changed. |
+| 97 | `212002` | 2026-11-30T21:23:20 | rejected | 1.000 | — → — | — → — | — → — | None/None | Register erratum GOV-E1: the b8_tok_s 71.2455 carried by six no_gate files is 172002's baseline, not the accepted 79.2357 (11.2% low). No performance variable changed. |
 
 ## 读图规则
 

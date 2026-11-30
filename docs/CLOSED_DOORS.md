@@ -58,6 +58,24 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
   ABBA（n=16，4p 59.845 / 8p 58.330）方向与 #5 **相同**；130009 记录的真交错 A/B（B/A=1.1963）
   复现 #5（其 11.275/9.231 是 `bench.py` 分块最小值，勿与交错比值混为同一次配对）。#5 仍关，
   ceiling **1.0085–1.0147 不变**。
+- **GOV-E1：六个 `no_gate` 的 `b8_tok_s` 71.2455 是 172002 的 BASELINE，不是被接受的 79.2357（低 11.2%）；203001 引用的 192001 无任何 b8 测量**：
+  `benchmarks/results/gates/{200001,201005,203001,204001,205057,210002}/no_gate.json` 的 `b8_tok_s` 全是 `71.2455`，
+  而 `ledger/172002.json` 的 `metrics.decode_b8.baseline.primary_tok_s` 正是 `71.2454897290686`；该条目
+  `decision` = `accepted`、`perf_index` = 1.0436，其 **candidate**（本表口径的 accepted v008 级，已并入 prerelease）
+  是 `79.23574815981877`。即这六个字段抄的是**被比较的基线**，不是**被接受的候选**：
+  79.2357/71.2455 = **1.1122**，真值比它高 **11.2%**（以真值为分母则是低 10.1%；1.1122 与
+  `benchmarks/results/versions/v008/metrics.csv` 的 `decode_b8` 比值列一致）。
+  口径并不统一，不能当成同一句话引：只有 204001 写 “last accept-era b8 (run 172002)”，
+  200001/201005/203001 写的是 “last measured b8 (run 192001)”，205057/210002 根本没写 run。
+  而 `ledger/192001.json` 是 `kind: no_gate`、`metrics: null`、`perf_index: 1.0`、`decision: rejected`，
+  **没有任何 b8 测量**，故那三处对 192001 的引用无源可依。**没有改变任何门判定**：六轮都是
+  `no_gate`/`rejected`，`perf_index` 恒为 1.0 哨兵，`b8_tok_s` 不进判定路径；ledger 与 no_gate
+  原样保留，冲突以本表为准。`versions/v008/metrics.csv:3` 里的 71.2455 是**基线列**，正确，不作废。
+  211001 起已改：`gates/211001/no_gate.json` 记 78.7567（`gates/204001/endpoint_ab.comparison.json`
+  候选臂）并注明 172002 的候选是 79.2357。**此后各轮必须写**：`b8_tok_s` 取该轮所引 accepted 候选的
+  实测值，`b8_basis` 同时写明来源 `ledger/<run>` 与 baseline/candidate 角色；没有新测量就写
+  “未改动；沿用 accepted v008 的 79.2357（`ledger/172002` candidate）”，不得再抄 baseline，也不得
+  引用 `metrics: null` 的轮次充当依据。
 
 ### 141216 新登记
 
