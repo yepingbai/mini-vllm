@@ -121,15 +121,30 @@ def _existing(versions_dir: Path) -> dict[str, dict]:
     return found
 
 
-def _ledger_path(run_id: str) -> Path | None:
-    for path in LEDGER.glob(f"*{run_id}*.json"):
-        return path
+def _ledger_path(run_id: str, ledger_dir: Path = LEDGER) -> Path | None:
+    """The ledger file this cycle came from, or ``None`` if it is not there.
+
+    ``snapshot(ledger_dir=...)`` can point at any directory, so the lookup must
+    glob that directory rather than the module default: otherwise the bundle
+    freezes evidence from the wrong tree (or fabricates it) while the manifest
+    still claims the run it was told to snapshot.  The binding is by exact stem
+    ``<run_id>.json``, because a substring glob silently picks whichever file
+    sorts first when one run id is a prefix of another.
+    """
+    exact = ledger_dir / f"{run_id}.json"
+    if exact.is_file():
+        return exact
     return None
 
 
-def _ledger_entry(run_id: str) -> str:
-    path = _ledger_path(run_id)
-    return str(path.relative_to(ROOT)) if path else ""
+def _ledger_entry(run_id: str, ledger_dir: Path = LEDGER) -> str:
+    path = _ledger_path(run_id, ledger_dir)
+    if path is None:
+        return ""
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:  # a --ledger-dir outside this checkout
+        return str(path)
 
 
 def _accuracy_text(accuracy) -> str:
@@ -258,7 +273,24 @@ def _version_dashboard(cycles: list[dict], cycle: dict, manifest: dict) -> str:
     return render_html(model, title=title, subtitle=subtitle)
 
 
-def build_bundle(cycle: dict, cycles: list[dict], version: str, versions_dir: Path) -> dict:
+def build_bundle(
+    cycle: dict,
+    cycles: list[dict],
+    version: str,
+    versions_dir: Path,
+    ledger_dir: Path = LEDGER,
+) -> dict:
+    # Resolve the evidence before creating the bundle: a version directory is
+    # immutable, so a bundle must never be left on disk whose ledger.jsonl is a
+    # re-serialization of the loaded cycle instead of the file the cycle came
+    # from.  Failing here keeps the cycle pending (``_existing`` needs a
+    # manifest) and lets the next run retry against a repaired ledger.
+    source = _ledger_path(cycle["run_id"], ledger_dir)
+    if source is None:
+        raise FileNotFoundError(
+            f"no ledger file for run {cycle['run_id']!r} in {ledger_dir}; "
+            "refusing to freeze a version bundle whose evidence is not on disk"
+        )
     metrics = cycle["cases"]
     manifest = {
         "schema_version": 1,
@@ -288,22 +320,20 @@ def build_bundle(cycle: dict, cycles: list[dict], version: str, versions_dir: Pa
         },
         "gate": GATE,
         "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8},
-        "ledger_entry": _ledger_entry(cycle["run_id"]),
+        "ledger_entry": _ledger_entry(cycle["run_id"], ledger_dir),
         "files": list(BUNDLE_FILES),
     }
 
     target = versions_dir / version
     target.mkdir(parents=True, exist_ok=True)
+    # The evidence goes down first: if a later write fails, the directory has no
+    # manifest.json, so ``_existing`` ignores it and the cycle is retried.
+    shutil.copyfile(source, target / "ledger.jsonl")
     (target / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
     (target / "metrics.csv").write_text(_metrics_csv(cycle))
     (target / "trend.json").write_text(_trend_json(cycles, cycle))
     (target / "README.md").write_text(_readme(manifest))
     (target / "dashboard.html").write_text(_version_dashboard(cycles, cycle, manifest))
-    source = _ledger_path(cycle["run_id"])
-    if source is not None:
-        shutil.copyfile(source, target / "ledger.jsonl")
-    else:  # pragma: no cover - ledger files always exist for a loaded cycle
-        (target / "ledger.jsonl").write_text(json.dumps(cycle, ensure_ascii=False) + "\n")
     return manifest
 
 
@@ -383,7 +413,7 @@ def snapshot(
             created.append({"version": version, "run_id": cycle["run_id"], "dry_run": True})
             used.add(version)
             continue
-        manifest = build_bundle(cycle, cycles, version, versions_dir)
+        manifest = build_bundle(cycle, cycles, version, versions_dir, ledger_dir)
         used.add(version)
         manifests.append(manifest)
         created.append(manifest)
