@@ -82,6 +82,66 @@ def test_a_skipped_accuracy_block_is_not_green():
     assert rl.accuracy_gate({"passed": True}) is False
 
 
+# --- G2 must name the candidate G3 timed ----------------------------------
+
+def timed(acc, sha="a" * 40, model="b" * 64):
+    """A comparison shaped like the one ``run_gate.py`` actually writes."""
+    return comparison(acc, candidate={"repo": "/r", "sha": sha, "branch": "b", "dirty": False},
+                      model_sha256=model)
+
+
+def test_a_payload_from_another_commit_cannot_certify_this_candidate():
+    row = timed(full(12, git_commit="c" * 40, model_sha256="b" * 64))
+    assert rl.accuracy_identity_mismatches(row) == ["accuracy_unbound:git_commit"]
+    assert rl.accuracy_gate(row) is False
+
+
+def test_a_payload_from_another_checkpoint_cannot_certify_this_model():
+    row = timed(full(12, git_commit="a" * 40, model_sha256="d" * 64))
+    assert rl.accuracy_identity_mismatches(row) == ["accuracy_unbound:model_sha256"]
+    assert rl.accuracy_gate(row) is False
+
+
+def test_both_identities_are_reported_when_both_are_wrong():
+    row = timed(full(12, git_commit="c" * 40, model_sha256="d" * 64))
+    assert rl.accuracy_identity_mismatches(row) == [
+        "accuracy_unbound:git_commit", "accuracy_unbound:model_sha256"]
+    assert rl.accuracy_gate(row) is False
+
+
+def test_a_matching_identity_still_passes():
+    row = timed(full(12, git_commit="a" * 40, model_sha256="b" * 64))
+    assert rl.accuracy_identity_mismatches(row) == []
+    assert rl.accuracy_gate(row) is True
+
+
+def test_absence_on_either_side_stays_legal():
+    # a legacy payload that predates the identity fields
+    assert rl.accuracy_gate(timed(full(12))) is True
+    # a comparison with no candidate block at all (the cafe fixture's shape)
+    assert rl.accuracy_gate(comparison(full(12, git_commit="cafe", model_sha256="m"))) is True
+    # an older comparison with no model digest: the git pair still binds
+    legacy = comparison(full(12, git_commit="a" * 40, model_sha256="m"),
+                        candidate={"sha": "a" * 40})
+    assert rl.accuracy_identity_mismatches(legacy) == []
+    # empty strings are absence, not contradiction
+    assert rl.accuracy_gate(timed(full(12, git_commit="", model_sha256=""))) is True
+
+
+def test_a_non_string_identity_is_ignored_rather_than_crashing():
+    assert rl.accuracy_identity_mismatches(timed(full(12, git_commit=None, model_sha256=7))) == []
+
+
+def test_the_real_gate_artifact_is_bound_and_a_stale_commit_breaks_it():
+    real = json.loads((ROOT / "benchmarks/results/gates/172002/comparison.json").read_text())
+    assert rl.accuracy_identity_mismatches(real) == []
+    assert rl.accuracy_gate(real) is True
+    stale = json.loads(json.dumps(real))
+    stale["accuracy"]["git_commit"] = "0" * 40
+    assert rl.accuracy_identity_mismatches(stale) == ["accuracy_unbound:git_commit"]
+    assert rl.accuracy_gate(stale) is False
+
+
 # --- the refusal really refuses -------------------------------------------
 
 def _run(tmp_path, acc, decision="accepted", reasons=()):
@@ -128,3 +188,45 @@ def test_run_gate_drops_the_payload_before_the_check_and_binds_it_after():
     run = src.index("proc = subprocess.run(cmd)")
     bind = src.index('if proc.returncode == 0 and acc_path.exists():')
     assert unlink < run < bind, "a reused --out must be cleared before the check runs"
+
+
+def _run_payload(tmp_path, payload, decision="accepted"):
+    cmp_path = tmp_path / "comparison.json"
+    cmp_path.write_text(json.dumps(payload))
+    return subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "record_ledger.py"),
+         "--comparison", str(cmp_path), "--out-dir", str(tmp_path / "ledger"),
+         "--run-id", "990001", "--branch", "b", "--decision", decision,
+         "--tl-approval", "APPROVED:x", "--tl-signoff", "SIGNED:x", "--reason", "t"],
+        capture_output=True, text=True)
+
+
+def test_a_stale_payload_cannot_be_recorded_as_accepted(tmp_path):
+    real = json.loads((ROOT / "benchmarks/results/gates/172002/comparison.json").read_text())
+    real["accuracy"]["git_commit"] = "0" * 40  # measured on some other commit
+    real["failure_reasons"] = []
+    proc = _run_payload(tmp_path, real)
+    assert proc.returncode != 0
+    assert "accuracy" in (proc.stderr + proc.stdout)
+    assert not (tmp_path / "ledger" / "990001.json").exists()
+
+
+def test_a_rejected_row_records_which_identity_was_unbound(tmp_path):
+    real = json.loads((ROOT / "benchmarks/results/gates/172002/comparison.json").read_text())
+    real["accuracy"]["model_sha256"] = "0" * 64
+    real["failure_reasons"] = []
+    proc = _run_payload(tmp_path, real, decision="rejected")
+    assert proc.returncode == 0, proc.stderr
+    entry = json.loads((tmp_path / "ledger" / "990001.json").read_text())
+    assert entry["gates"]["G2_accuracy"] is False
+    assert "accuracy_unbound:model_sha256" in entry["failure_reasons"]
+
+
+def test_a_matching_real_payload_still_records_accepted(tmp_path):
+    real = json.loads((ROOT / "benchmarks/results/gates/172002/comparison.json").read_text())
+    real["failure_reasons"] = []
+    proc = _run_payload(tmp_path, real)
+    assert proc.returncode == 0, proc.stderr
+    entry = json.loads((tmp_path / "ledger" / "990001.json").read_text())
+    assert entry["gates"]["G2_accuracy"] is True
+    assert "accuracy_unbound" not in " ".join(entry["failure_reasons"])

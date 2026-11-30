@@ -106,8 +106,45 @@ def tests_passed(payload) -> bool | None:
     return passed if isinstance(passed, bool) else None
 
 
+def accuracy_identity_mismatches(comparison) -> list:
+    """G2 binding: the accuracy payload must name the run that G3 timed.
+
+    ``accuracy_gate`` used to certify whatever payload happened to sit in the
+    comparison, so a stale ``accuracy.json`` left in a reused ``--out`` (or a
+    hand-assembled comparison) could carry a 12/12 square into an accepted row
+    for a candidate it never measured.  Both producers already record the
+    identity -- ``check_accuracy.py`` writes ``git_commit``/``model_sha256`` and
+    ``run_gate.py`` writes ``candidate.sha``/``model_sha256`` -- but nothing
+    compared them.
+
+    Absence is legal: legacy payloads and unit fixtures predate the fields, and
+    a comparison built by hand may carry no candidate block at all.  The check
+    therefore fires only when both sides are present and disagree, which is the
+    only case where the payload cannot belong to the timed run.
+    """
+    acc = comparison.get("accuracy")
+    if not isinstance(acc, dict):
+        return []
+    candidate = comparison.get("candidate")
+    candidate = candidate if isinstance(candidate, dict) else {}
+    pairs = (
+        ("git_commit", acc.get("git_commit"), candidate.get("sha")),
+        ("model_sha256", acc.get("model_sha256"), comparison.get("model_sha256")),
+    )
+    reasons = []
+    for field, recorded, timed in pairs:
+        if not isinstance(recorded, str) or not isinstance(timed, str):
+            continue
+        if not recorded or not timed:
+            continue
+        if recorded != timed:
+            reasons.append("accuracy_unbound:" + field)
+    return reasons
+
+
 def accuracy_gate(comparison) -> bool:
-    """G2: an accuracy square may only be green on a bound, exact, run-local payload.
+    """G2: an accuracy square may only be green on a bound, exact, run-local payload
+    that also names the run ``G3`` timed.
 
     ``bool(payload.get("passed"))`` used to answer this, which certifies
     ``{"passed": true, "total": 0}`` (nothing was compared), ``{"passed":
@@ -118,6 +155,8 @@ def accuracy_gate(comparison) -> bool:
     """
     acc = comparison.get("accuracy")
     if not isinstance(acc, dict):
+        return False
+    if accuracy_identity_mismatches(comparison):  # payload names another run
         return False
     if acc.get("passed") is not True:  # only the bool True is a pass
         return False
@@ -161,6 +200,9 @@ def main() -> None:
     args = parser.parse_args()
 
     comparison = json.loads(Path(args.comparison).read_text())
+    unbound = accuracy_identity_mismatches(comparison)
+    if unbound:  # surface the contradiction as a reason, so the row records why
+        comparison["failure_reasons"] = list(comparison.get("failure_reasons") or []) + unbound
     accuracy = comparison.get("accuracy") or {}
     perf_ok = bool(comparison.get("passed"))
     accuracy_ok = accuracy_gate(comparison)
