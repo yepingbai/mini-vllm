@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T23:28:04+0800",
+ "generated_at": "2026-11-30T23:34:25+0800",
  "git": {
-  "branch": "bench-dev-improved-231811-agent1",
-  "head_sha": "c91264c5",
-  "head_subject": "fix(prelease_publish): refuse --run-id without its own ledger row"
+  "branch": "prerelease",
+  "head_sha": "ce81bee5",
+  "head_subject": "fix(evidence): a modern gate dir with no evidence file is an error, not an invisible pass"
  },
  "summary": {
-  "cycles": 109,
+  "cycles": 110,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1319,6 +1319,18 @@
    "n": 109,
    "run_id": "231811",
    "created_at": "2026-11-30T23:28:01+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 110,
+   "run_id": "232819",
+   "created_at": "2026-11-30T23:34:23+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
