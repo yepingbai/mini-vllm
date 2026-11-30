@@ -172,6 +172,22 @@ def _existing(versions_dir: Path) -> dict[str, dict]:
                 f"{path}: manifest declares version {version!r} but the directory is "
                 f"{directory.name!r}; refusing a bundle that lies about its slot"
             )
+        # build_bundle writes ledger.jsonl and manifest.json, then the other four
+        # files, so an interrupted snapshot (or a deleted/corrupted artifact) can
+        # leave a manifest that parses and names a run while the bundle it
+        # describes is not all there.  Accepting it made `--backfill` report
+        # "N 个快照已是最新" and catalogue the next accepted cycle beside a
+        # version whose manifest["files"] claims a file the directory does not
+        # hold -- exit 0, so prelease_publish committed the gap.  A vNNN is
+        # evidence: a partial one is a refusal, not a complete snapshot.
+        missing = [name for name in BUNDLE_FILES if not (directory / name).is_file()]
+        if missing:
+            raise BundleError(
+                f"{path}: bundle is incomplete, missing {missing}; the manifest "
+                f"declares {manifest.get('files') or list(BUNDLE_FILES)} but the "
+                "directory does not hold them all, refusing to catalogue or "
+                "overwrite a partial immutable version directory"
+            )
         claimed[version] = directory
         owners[run_id] = directory
         manifest["_dir"] = directory.name

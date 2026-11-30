@@ -57,6 +57,11 @@ def _bundle(versions: Path, version: str, run_id: str, *, manifest: dict | None 
     directory = versions / version
     directory.mkdir(parents=True)
     (directory / "ledger.jsonl").write_text(json.dumps(_row(run_id)))
+    # build_bundle writes every BUNDLE_FILES entry; a fixture used to fill in
+    # only the two files the manifest reader looked at, which is exactly the
+    # partial bundle _existing() must now refuse.
+    for name in ("metrics.csv", "trend.json", "dashboard.html", "README.md"):
+        (directory / name).write_text("")
     if manifest is not False:
         payload = manifest or {
             "schema_version": 1,
@@ -168,6 +173,50 @@ def test_directory_without_manifest_is_refused_never_reused(tmp_path):
     assert "holds" in str(excinfo.value) or "hold" in str(excinfo.value)
     assert _fingerprint(versions) == before
     assert (orphan / "ledger.jsonl").exists()
+
+
+def test_incomplete_bundle_is_refused_instead_of_catalogued(tmp_path):
+    """A vNNN whose manifest parses but whose declared files are gone is not complete.
+
+    ``build_bundle`` writes ``manifest.json`` before ``metrics.csv`` /
+    ``trend.json`` / ``README.md`` / ``dashboard.html``, so a crash after the
+    manifest (or a deleted/corrupt artifact) leaves a directory that
+    ``_existing`` used to accept as a finished snapshot: ``--backfill`` printed
+    "8 个快照已是最新" and the next accepted cycle was minted beside it, exit 0,
+    while ``manifest["files"]`` named a file the directory did not hold.
+    """
+    ledger = _ledger_dir(tmp_path, "900001", "900002")
+    versions = tmp_path / "versions"
+    broken = _bundle(versions, "v001", "900001")
+    (broken / "metrics.csv").unlink()
+
+    before = _fingerprint(versions)
+    with pytest.raises(snap.BundleError) as excinfo:
+        _snapshot(tmp_path, ledger, versions)
+    message = str(excinfo.value)
+    assert "incomplete" in message
+    assert "metrics.csv" in message
+    assert str(broken / "manifest.json") in message  # the refusal names the bundle
+    assert _fingerprint(versions) == before  # nothing written, no next version
+    assert not (versions / "v002").exists()
+
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "scripts/version_snapshot.py",
+            "--backfill",
+            "--ledger-dir",
+            str(ledger),
+            "--versions-dir",
+            str(versions),
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 1, proc.stdout + proc.stderr
+    assert "metrics.csv" in proc.stderr
+    assert not (versions / "v002").exists()
 
 
 def test_refusal_leaves_the_committed_index_untouched(tmp_path):
