@@ -329,7 +329,16 @@ def update_index(versions_dir: Path, manifests: list[dict]) -> dict:
             for m in ordered
         ],
     }
-    (versions_dir / INDEX).write_text(json.dumps(index, indent=1, ensure_ascii=False) + "\n")
+    path = versions_dir / INDEX
+    payload = {k: v for k, v in index.items() if k != "updated_at"}
+    if path.exists():
+        try:
+            previous = json.loads(path.read_text())
+        except json.JSONDecodeError:
+            previous = {}
+        if {k: v for k, v in previous.items() if k != "updated_at"} == payload:
+            return previous  # nothing changed: do not dirty the tree every cycle
+    path.write_text(json.dumps(index, indent=1, ensure_ascii=False) + "\n")
     return index
 
 
