@@ -215,7 +215,7 @@ TL 必须检查：
 branch: bench-dev-improved-113000-agent1
 commit: abc1234
 accuracy: 12/12 exact
-tests: 214 passed
+tests: 332 passed
 ledger: benchmarks/ledger/20261130-113000.json
 trend: benchmarks/results/PERF_TREND.md
 next: merged to prerelease; main untouched

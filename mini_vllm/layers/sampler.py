@@ -8,13 +8,19 @@ from mini_vllm.platform import maybe_compile
 
 
 def _apply_top_k(logits: torch.Tensor, top_k: torch.Tensor) -> torch.Tensor:
-    if bool((top_k <= 0).all()):
+    # ``top_k <= 0`` (-1 = disabled) means "keep the whole row".  The mask below
+    # is per row: a disabled row sharing the batch with enabled rows must stay a
+    # no-op instead of being clamped to k=1 (which would silently make it greedy).
+    active = top_k > 0
+    if not bool(active.any()):
         return logits
     max_k = min(int(top_k.max().item()), logits.size(-1))
+    # ``clamp`` only guarantees a valid gather index for the inactive rows; the
+    # ``active`` mask, not the clamped k, decides whether a row is filtered.
     k = top_k.clamp(min=1, max=max_k).unsqueeze(1)
     # The k-th largest value is the cut-off; ties are kept, which is harmless.
     thresholds = torch.topk(logits, max_k, dim=-1).values.gather(1, (k - 1).long())
-    return logits.masked_fill(logits < thresholds, float("-inf"))
+    return logits.masked_fill((logits < thresholds) & active.unsqueeze(1), float("-inf"))
 
 
 def _apply_repetition_penalty(
