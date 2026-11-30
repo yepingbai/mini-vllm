@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 38**
+- accepted / 总轮次：**7 / 39**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -60,6 +60,7 @@
 | 36 | `100041` | 2026-11-30T10:03:02 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: 8/8 lanes abstained with code evidence; G3 needs b1*b8>=1.03^3=1.0927 with prefill pinned ~1.00 (~+9.3% on one decode case), while the measured ceiling population is b1 attention 2.25-3.2%, b1 LM-head retune +2.7% (duplicate of gated 051009/080007), b8 dense KV gather 1.011-1.026, b1 linear at 92% of the 62.7 GB/s read wall, host-side lanes <=0.23%/step, api-server structurally off the gate path, prefill 77% sgemm at 90-96% of same-shape peak. No gate burned. |
 | 37 | `101004` | 2026-11-30T10:13:17 | rejected | — | — → — | — → — | — → — | None/None | no approved proposal: 7/8 lanes abstained with code evidence; the sole proposal (per-seq zero-copy KV views for b>1 decode) was rejected before construction because it reverts v001/P-0001 batched decode attention (decode_b8 29.69->38.21 tok/s, ratio 1.287) and its 264MB/step copy premise was already falsified by the 094009 A/B (112.6-121.9ms, all inside the 3.3% A/A drift). |
 | 38 | `102001` | 2026-11-30T10:26:12 | rejected | — | — → — | — → — | — → — | None/None | no approved proposal: 8/8 lanes abstained with measured ceilings - attention 1.019, gemm 1.019 (single form), memory 1.024 (THP, gated 074008), host/runtime 1.005, scheduler 1.0034, api 1.0004, sampling 1.0007. The only >=1.03 config, the two-tier panel stack (1.039x1.059=1.032), is two variables in one diff and is the bundle rejected in 083006/084008. |
+| 39 | `103009` | 2026-11-30T10:37:52 | rejected | — | — → — | — → — | — → — | None/None | no approved proposal: all lanes abstained. Measured single-variable ceilings: b8 KV gather is already at the read wall (293.6MB padded read + 293.6MB write in 4.17ms = 141 GB/s effective, so the write is L3-hot; realistic 1.006, free gather 1.039, gather+SDPA 1.083); blocked-causal prefill realistically saves 21-35ms of 1356.6ms TTFT (prefill 1.016-1.027) with an absolute ceiling of 84.25ms -> index 1.0216; THP best case 1.0253; host/runtime 1.006-1.009; sampling 0.38%; api 1.0004; the panel policy is two variables (gated b1 1.0373 x in-engine b8 1.019 => central 1.022). |
 
 ## 读图规则
 
