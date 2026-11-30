@@ -270,6 +270,14 @@ class AsyncLLMEngine:
             self._requests.pop(state.request_id, None)
             return
         state.seq = seq
+        if state.cancelled:
+            # The client left while add_request was running. The contract is that
+            # an abandoned request is never stepped, so drop the Sequence here
+            # instead of waiting for the next control drain: that drain arrives
+            # after the scheduler has already batched and decoded it once.
+            self.engine.abort_request(seq.seq_id)
+            self._finish(state, "abort")
+            return
         state.detokenizer = IncrementalDetokenizer(
             self.engine.tokenizer,
             stop=state.params.stop,
