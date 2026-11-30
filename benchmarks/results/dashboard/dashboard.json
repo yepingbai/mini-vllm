@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-11-30T15:01:58+0800",
+ "generated_at": "2026-11-30T15:11:33+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "2b007399",
-  "head_subject": "release: 145008 validate KV pool at config and admit prompts at the engine boundary (rejected cycle, no gate)"
+  "head_sha": "2cb469ba",
+  "head_subject": "release: 150354 fail fast when the async engine step thread dies (rejected cycle, no gate)"
  },
  "summary": {
-  "cycles": 61,
+  "cycles": 62,
   "accepted": 7,
   "cumulative": 2.023665945823393,
   "latest_perf_index": 1.0036807340155929,
@@ -743,6 +743,18 @@
    "n": 61,
    "run_id": "145008",
    "created_at": "2026-11-30T15:00:30+0800",
+   "decision": "rejected",
+   "perf_index": null,
+   "cumulative": 2.023665945823393,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 62,
+   "run_id": "150354",
+   "created_at": "2026-11-30T15:11:30+0800",
    "decision": "rejected",
    "perf_index": null,
    "cumulative": 2.023665945823393,
