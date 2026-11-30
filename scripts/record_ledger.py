@@ -7,13 +7,81 @@ The ledger is append-only in spirit: each run gets its own JSON file under
 from __future__ import annotations
 
 import argparse
+import errno
 import json
 import math
+import os
 import re
 import time
+import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def _fsync_dir(directory: Path) -> None:
+    """Persist the new directory entry, so the publish survives a power cut.
+
+    Best effort by design: the guarantee is only available where the filesystem
+    can fsync a directory, and a filesystem that cannot is not a reason to fail
+    a row that is already published under its final name (that would turn a
+    recorded cycle into a non-zero exit the caller cannot retry).
+    """
+    fd = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    except OSError as exc:
+        if exc.errno not in (errno.EINVAL, errno.EOPNOTSUPP, errno.ENOSYS):
+            raise
+    finally:
+        os.close(fd)
+
+
+def _write_entry(out: Path, payload: str) -> None:
+    """Publish ``payload`` at ``out``: complete row or no row, never a prefix.
+
+    ``out.write_text`` truncates and then writes in place, so a crash, SIGKILL,
+    ENOSPC or a full disk mid-write leaves the truncated JSON that
+    ``ledger_integrity.py`` -- correctly -- refuses to read, which aborts every
+    derived artifact and the next publish until a human repairs the file.  The
+    bytes are therefore staged in a temporary file in the *same* directory
+    (same filesystem, so the publish is one atomic step), flushed and fsynced,
+    and only then published under the final name.
+
+    The publish is ``os.link``, not ``os.replace``: the ledger is append-only,
+    so a second record for an existing run id must be refused, never silently
+    overwritten.  ``link`` is atomic *and* fails with ``EEXIST`` when the name
+    is taken, which closes the check-then-write race that the pre-existing
+    ``out.exists()`` guard leaves open; ``replace`` would clobber the other
+    writer's row.  On a filesystem that cannot hard-link, fall back to a
+    re-check plus ``os.replace`` (still atomic, just not race-free).
+    """
+    tmp = out.with_name(f".{out.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+    try:
+        with open(tmp, "w") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.link(tmp, out)
+        except FileExistsError:
+            raise SystemExit(f"{out} already exists; ledger entries are immutable") from None
+        except OSError as exc:
+            if exc.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS, errno.EXDEV):
+                raise
+            if out.exists():
+                raise SystemExit(f"{out} already exists; ledger entries are immutable") from None
+            os.replace(tmp, out)
+        _fsync_dir(out.parent)
+    finally:
+        # The staged name never outlives this call, on success or on failure;
+        # a killed process can leave one behind, and it is invisible to every
+        # reader (they glob ``*.json``, and this name does not end in .json).
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+
 
 #: The exact shape ``run_gate.decide`` emits for a CV breach
 #: (``f"{case}.{side}.{key}={value:.3f}>{limit}"``).  Anchored so that the
@@ -284,7 +352,7 @@ def main() -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists():
         raise SystemExit(f"{out} already exists; ledger entries are immutable")
-    out.write_text(json.dumps(entry, indent=2, ensure_ascii=False) + "\n")
+    _write_entry(out, json.dumps(entry, indent=2, ensure_ascii=False) + "\n")
     print(f"wrote {out}")
 
 
