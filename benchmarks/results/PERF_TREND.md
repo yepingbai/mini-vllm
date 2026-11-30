@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 66**
+- accepted / 总轮次：**7 / 67**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -88,6 +88,7 @@
 | 64 | `152002` | 2026-11-30T15:31:20 | rejected | — | — → — | — → — | — → — | None/None | gate-inert correctness landing, no gate burned: min_tokens ban entered only when min_tokens>0, unreachable in the three gate cases |
 | 65 | `153137` | 2026-11-30T15:43:05 | rejected | — | — → — | — → — | — → — | None/None | gate-inert correctness landing: a client disconnect now actually aborts its sequence (one deleted pop in generate()'s finally); plus a pure-test supplement pinning BlockManager.can_allocate's free-pool refusal. No src path reachable from bench_gate.py moved, so no gate was burned. |
 | 66 | `154326` | 2026-11-30T15:51:18 | rejected | — | — → — | — → — | — → — | None/None | gate-inert correctness landing: block_size 1 now allocates one KV block per decode token (BlockManager._needs_new_block), so a legal config stops raising IndexError with prefix caching on and stops silently overwriting the previous token's KV with it off. The gate pins block_size 32 with 128/512-token prompts where the new predicate is identical to the old one, so no gate was burned. |
+| 67 | `155137` | 2026-11-30T15:57:31 | rejected | — | — → — | — → — | — → — | None/None | load_model routed tensors by substring and never verified shard completeness, so a checkpoint holding only mlp.gate_proj.weight loaded silently with uninitialized gate_up_proj rows 8:15 (NaN downstream); now planned and validated before any byte is copied |
 
 ## 读图规则
 
