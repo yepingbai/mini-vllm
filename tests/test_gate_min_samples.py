@@ -1,0 +1,121 @@
+"""Regression tests: G4-FLOOR-1, a gate verdict must not rest on one sample.
+
+``cv()`` needs two finite positive values, so it returns ``None`` for a single
+surviving sample (``run_gate.py:113-118``).  ``run_gate.collect`` still reports
+that single value as ``primary_tok_s``, and ``decide`` only inspected CVs that
+were *not* ``None`` -- so a case whose repetitions all stalled except one sailed
+through every threshold: the median *is* the fused sample, the CV is silently
+absent, and ``perf_index`` is computed from it.  A stalled repetition is not
+even counted as corrupt, because ``sample_failure_reasons`` skips a ``None``
+sample field by design (that rule is unchanged: ``None`` also means "not
+measurable here", e.g. decode throughput on prefill_512).
+
+These tests are synthetic: no model, no server, no git, no real gate run.
+Both go through ``collect``/``decide``, never through a hand-built metrics dict,
+so the ``samples`` field they assert on is the one production actually records.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from scripts import run_gate
+
+CASES = run_gate.CASES
+RATIO_KEY = {
+    "decode_b8": "ratio_tok_s",
+    "decode_b1": "ratio_tok_s",
+    "prefill_512": "ratio_ttft_base_over_candidate",
+}
+STALLED = {"out_tok_s": None, "decode_tok_s": None, "ttft_p50_ms": None}
+
+
+def _args(**overrides) -> object:
+    base = dict(max_cv=0.08, sentinel_max_cv=0.20, sentinel_min_ratio=0.90,
+                min_perf_index=1.03, min_samples=2, no_consistency=False, rounds=4)
+    base.update(overrides)
+    return type("A", (), base)()
+
+
+def _rep(decode: float = 5.5, out: float = 5.75, ttft: float | None = 430.0) -> dict:
+    return {"out_tok_s": out, "decode_tok_s": decode, "ttft_p50_ms": ttft}
+
+
+def _raw(base: list[dict], cand: list[dict]) -> dict:
+    return {"baseline": {c: [dict(r) for r in base] for c in CASES},
+            "candidate": {c: [dict(r) for r in cand] for c in CASES}}
+
+
+def _metrics_from_raw(raw: dict) -> dict:
+    """The assembly ``main()`` performs at ``run_gate.py:448-454``, but pure."""
+    metrics = {}
+    for case in CASES:
+        base = run_gate.collect(raw["baseline"][case])
+        cand = run_gate.collect(raw["candidate"][case])
+        metrics[case] = {"baseline": base, "candidate": cand,
+                         RATIO_KEY[case]: run_gate.case_ratio(case, base, cand)}
+    return metrics
+
+
+# --------------------------------------------------------------------------- #
+# (a) one surviving sample out of eight: the gate must refuse the run
+# --------------------------------------------------------------------------- #
+
+
+def test_one_surviving_sample_cannot_carry_a_passing_gate():
+    # 7 stalled repetitions + 1 healthy one, on a byte-identical-looking run:
+    # candidate 8.7 vs baseline 5.5 tok/s => ratio 1.58, perf_index ~1.58.
+    raw = _raw([_rep() for _ in range(8)],
+               [dict(STALLED) for _ in range(7)] + [_rep(decode=8.7, out=9.1, ttft=272.0)])
+
+    # The pre-existing rule is untouched and the stall is still not "corrupt":
+    # a None field means "not measurable", which is also how prefill_512
+    # legitimately reports no decode throughput.
+    assert run_gate.sample_failure_reasons(raw) == []
+
+    metrics = _metrics_from_raw(raw)
+    for case in CASES:
+        assert metrics[case]["candidate"]["samples"] == 1
+        assert metrics[case]["candidate"]["primary_tok_s_cv"] is None
+
+    index, reasons = run_gate.decide(metrics, [], _args(), set())
+    # The estimator still computes the same number; the verdict refuses it.
+    assert index == pytest.approx(1.5815, abs=1e-3)
+    for case in CASES:
+        assert f"{case}.candidate.insufficient_samples=1<2" in reasons
+        assert f"{case}.candidate.primary_tok_s_cv_missing" in reasons
+        assert f"{case}.candidate.ttft_cv_missing" in reasons
+    assert run_gate.verdict(reasons) is False
+
+    # A sentinel declaration (the documented carve-out for provably untouched
+    # cases) relaxes thresholds only, not the sample floor: the case still
+    # reports its CV, but the sentinel band applies instead of failing here.
+    _, sentinel_reasons = run_gate.decide(metrics, [], _args(), set(CASES))
+    assert not any("insufficient_samples" in r for r in sentinel_reasons)
+
+
+# --------------------------------------------------------------------------- #
+# (b) a CV that cannot be computed must fail even with enough samples
+# --------------------------------------------------------------------------- #
+
+
+def test_uncomputable_cv_fails_even_when_samples_are_sufficient():
+    # 3 usable decode samples per side, but only 1 usable TTFT each: the
+    # throughput CV is real (0.0) while the TTFT CV does not exist.  A missing
+    # TTFT is a None field, so sample_failure_reasons stays silent by design.
+    base = [_rep(ttft=430.0), _rep(ttft=None, decode=5.6), _rep(ttft=None, decode=5.4)]
+    cand = [_rep(decode=8.7, ttft=272.0), _rep(decode=8.8, ttft=None), _rep(decode=8.6, ttft=None)]
+    raw = _raw(base, cand)
+    assert run_gate.sample_failure_reasons(raw) == []
+
+    metrics = _metrics_from_raw(raw)
+    for case in CASES:
+        assert metrics[case]["candidate"]["samples"] == 3      # floor satisfied
+        assert metrics[case]["candidate"]["ttft_cv"] is None   # but no CV exists
+
+    _, reasons = run_gate.decide(metrics, [], _args(), set())
+    for case in CASES:
+        for side in ("baseline", "candidate"):
+            assert f"{case}.{side}.ttft_cv_missing" in reasons
+            assert not any(f"{case}.{side}.insufficient_samples" in r for r in reasons)
+    assert run_gate.verdict(reasons) is False

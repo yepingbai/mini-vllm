@@ -45,6 +45,7 @@ def _args(**overrides) -> SimpleNamespace:
         sentinel_max_cv=0.20,
         sentinel_min_ratio=0.90,
         min_perf_index=1.03,
+        min_samples=2,  # G4-FLOOR-1: a CV needs >=2 samples to be a measurement
         no_consistency=False,
         rounds=4,
     )
@@ -83,8 +84,8 @@ def _metrics(ratios: tuple, cvs: tuple[float, float] = (0.01, 0.01)) -> dict:
     metrics = {}
     for case, ratio in zip(CASES, ratios):
         metrics[case] = {
-            "baseline": {"primary_tok_s_cv": base_cv, "ttft_cv": base_cv},
-            "candidate": {"primary_tok_s_cv": cand_cv, "ttft_cv": cand_cv},
+            "baseline": {"primary_tok_s_cv": base_cv, "ttft_cv": base_cv, "samples": 8},
+            "candidate": {"primary_tok_s_cv": cand_cv, "ttft_cv": cand_cv, "samples": 8},
             RATIO_KEY[case]: ratio,
         }
     return metrics
@@ -262,23 +263,23 @@ def _recorded_112001():
     metrics = {
         "decode_b8": {
             "baseline": {"primary_tok_s_cv": 0.03099482110378441,
-                         "ttft_cv": 0.05123971583398678},
+                         "samples": 8, "ttft_cv": 0.05123971583398678},
             "candidate": {"primary_tok_s_cv": 0.06151774959576389,
-                          "ttft_cv": 0.015701994854038066},
+                          "samples": 8, "ttft_cv": 0.015701994854038066},
             "ratio_tok_s": 1.002089321104325,
         },
         "decode_b1": {
             "baseline": {"primary_tok_s_cv": 0.07803408773546343,
-                         "ttft_cv": 0.04112898842658534},
+                         "samples": 8, "ttft_cv": 0.04112898842658534},
             "candidate": {"primary_tok_s_cv": 0.03858189526866813,
-                          "ttft_cv": 0.012829072609487981},
+                          "samples": 8, "ttft_cv": 0.012829072609487981},
             "ratio_tok_s": 0.9534560582172712,
         },
         "prefill_512": {
             "baseline": {"primary_tok_s_cv": 0.01903873004380218,
-                         "ttft_cv": 0.019099910290802123},
+                         "samples": 8, "ttft_cv": 0.019099910290802123},
             "candidate": {"primary_tok_s_cv": 0.014070858639828505,
-                          "ttft_cv": 0.013895809349367376},
+                          "samples": 8, "ttft_cv": 0.013895809349367376},
             "ratio_ttft_base_over_candidate": 1.0453914602136043,
         },
     }

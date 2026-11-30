@@ -77,6 +77,9 @@ def parse_args() -> argparse.Namespace:
                         help="comma list of cases whose code path this change provably does "
                              "not touch; they stay in perf_index but use a wider regression "
                              "band and do not fail the gate on CV alone")
+    parser.add_argument("--min-samples", type=int, default=2,
+                        help="paired samples per case and side needed before a CV counts "
+                             "as a measurement; a case below it fails (G4-FLOOR-1)")
     parser.add_argument("--sentinel-min-ratio", type=float, default=0.90)
     parser.add_argument("--sentinel-max-cv", type=float, default=0.20)
     parser.add_argument("--no-consistency", action="store_true",
@@ -200,10 +203,19 @@ def decide(
     # but only a severe breach fails, because the change cannot affect them.
     for case, item in metrics.items():
         limit = args.sentinel_max_cv if case in sentinel_cases else args.max_cv
+        exempt = case in sentinel_cases
         for side in ("baseline", "candidate"):
+            samples = item[side].get("samples", 0)
+            if samples < args.min_samples and not exempt:
+                reasons.append(
+                    f"{case}.{side}.insufficient_samples={samples}<{args.min_samples}"
+                )
             for key in ("primary_tok_s_cv", "ttft_cv"):
                 value = item[side].get(key)
-                if value is not None and value > limit:
+                if value is None:  # cv() cannot be computed from <2 samples
+                    if not exempt:
+                        reasons.append(f"{case}.{side}.{key}_missing")
+                elif value > limit:
                     reasons.append(f"{case}.{side}.{key}={value:.3f}>{limit}")
 
     ratios = {
@@ -361,6 +373,7 @@ def main() -> None:
             # cannot tell which thresholds judged it (an undeclared sentinel or
             # a lax --min-perf-index used to survive only in prose).
             "min_perf_index": args.min_perf_index,
+            "min_samples": args.min_samples,
             "max_cv": args.max_cv,
             "sentinel_min_ratio": args.sentinel_min_ratio,
             "sentinel_max_cv": args.sentinel_max_cv,
