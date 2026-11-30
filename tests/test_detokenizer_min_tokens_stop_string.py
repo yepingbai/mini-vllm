@@ -151,3 +151,73 @@ def test_engine_honours_min_tokens_against_a_string_stop(tiny_model):
         f"a stop string ended the request after {len(result['token_ids'])} tokens "
         f"despite min_tokens=6 (finish_reason={result['finish_reason']!r})"
     )
+
+
+class CleanupTokenizer:
+    """Mimics HF ``clean_up_tokenization_spaces=True``: ``" ."`` decodes as ``"."``.
+
+    ``decode(["hello", " world", " "])`` really does end with a space, but
+    ``decode(["hello", " world", " ", "."])`` does not -- the tokenizer rewrites
+    text it has already produced, so it is not prefix-stable across that step.
+    """
+
+    PIECES = {0: "hello", 1: " world", 2: " ", 3: ".", 4: " again"}
+
+    def decode(self, token_ids, skip_special_tokens=True):
+        return "".join(self.PIECES[i] for i in token_ids).replace(" .", ".")
+
+
+def test_isolated_prefix_decode_must_not_hide_a_later_stop():
+    """The floor is derived from an isolated decode, the search runs on the real text.
+
+    The isolated ``decode(ids[:3])`` ends with a space that the real text does not
+    have, so a floor of ``len(prefix)`` lands one character past the ``"."`` that
+    token 3 produced -- a legal stop, suppressed for the rest of the request.
+    """
+    ids = [0, 1, 2, 3]
+    detok = IncrementalDetokenizer(CleanupTokenizer(), stop=["."], min_tokens=3)
+
+    for i in range(len(ids)):
+        detok.update(ids[:i + 1])
+
+    assert detok.finished_by_stop, "the stop string after the window was suppressed"
+    assert detok.emitted == "hello world"
+
+
+def test_isolated_prefix_decode_must_not_hide_a_later_stop_at_finalize():
+    """Same defect on the ``finalize`` call site, which recomputes the floor too."""
+    ids = [1, 2, 3]
+    detok = IncrementalDetokenizer(CleanupTokenizer(), stop=["."], min_tokens=2)
+
+    detok.update(ids[:1])
+    detok.finalize(ids)
+
+    assert detok.finished_by_stop
+    assert detok.emitted == " world"
+
+
+class StableTokenizer:
+    """Prefix-stable: every decode of a prefix is a prefix of the next."""
+
+    PIECES = {0: "w3", 1: " w4", 2: " w5", 3: " w6"}
+
+    def decode(self, token_ids, skip_special_tokens=True):
+        return "".join(self.PIECES[i] for i in token_ids)
+
+
+def test_prefix_stable_tokenizer_keeps_protecting_the_window():
+    """The common-prefix floor must equal ``len(prefix)`` when the tokenizer is stable."""
+    detok = IncrementalDetokenizer(StableTokenizer(), stop=["w4"], min_tokens=3)
+
+    assert detok._floor_prefix is None
+    detok.update([0, 1])
+    # inside the window: everything is protected and no prefix decode has happened
+    assert detok._floor_prefix is None
+    # one character is held back so the stop string can never leak
+    assert detok.emitted == "w3 w"
+
+    detok.update([0, 1, 2, 3])
+    assert detok._floor_prefix == "w3 w4 w5"
+    # the stop is inside the protected window, so it still does not end the request
+    assert not detok.finished_by_stop
+    assert detok.emitted == "w3 w4 w5 w"

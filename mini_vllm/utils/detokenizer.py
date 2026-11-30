@@ -39,9 +39,10 @@ class IncrementalDetokenizer:
         #: the same guard here a stop string in the model's first few tokens
         #: ended a ``min_tokens=20`` request after two.
         self.min_tokens = int(min_tokens or 0)
-        #: cached character offset of the ``min_tokens``-th token, computed once
-        #: per request (never on the ``min_tokens == 0`` path)
-        self._floor_cache: int | None = None
+        #: ``decode(completion_token_ids[:min_tokens])``, decoded once per request
+        #: and *in isolation*; the offset that protects is recomputed from it on
+        #: every step (never touched on the ``min_tokens == 0`` path)
+        self._floor_prefix: str | None = None
         self._holdback = max(max((len(s) for s in self.stop), default=0) - 1, 0)
         #: text already handed to the caller
         self.emitted = ""
@@ -72,13 +73,25 @@ class IncrementalDetokenizer:
             # is protected: ``text.find(s, len(text))`` can only match at the
             # very end, which no non-empty stop string does.
             return len(text)
-        if self._floor_cache is None:
-            prefix = self.decode(token_ids[: self.min_tokens])
-            self._floor_cache = len(prefix.rstrip(_REPLACEMENT_CHAR))
-        # ``_text`` can lag the isolated decode when a trailing U+FFFD is held
-        # back, so clamp: a short floor errs toward stopping one character early,
-        # a long one would suppress a legal stop entirely.
-        return min(self._floor_cache, len(text))
+        if self._floor_prefix is None:
+            self._floor_prefix = self.decode(token_ids[: self.min_tokens]).rstrip(_REPLACEMENT_CHAR)
+        # ``_floor_prefix`` is decoded *in isolation*, but the search runs on
+        # ``text``, which is accumulated from context windows. A tokenizer that
+        # rewrites text at the boundary (``clean_up_tokenization_spaces`` turns
+        # ``" ."`` into ``"."``) can make the isolated decode *longer* than the
+        # same span inside the real text. Taking ``len(prefix)`` would then point
+        # past a stop string that a token after the window produced, suppressing
+        # a legal stop for the rest of the request -- and the offset has to be
+        # recomputed as ``text`` grows, because the divergence only appears when
+        # the rewriting token arrives. Only the characters the two decodings
+        # agree on are protected, so the floor is their common prefix. On a
+        # prefix-stable tokenizer ``prefix`` is a prefix of ``text``, so this is
+        # exactly ``len(prefix)``.
+        limit = min(len(self._floor_prefix), len(text))
+        floor = 0
+        while floor < limit and self._floor_prefix[floor] == text[floor]:
+            floor += 1
+        return floor
 
     def _first_stop(self, text: str, floor: int = 0) -> int:
         positions = [p for p in (text.find(s, floor) for s in self.stop if s) if p >= 0]
