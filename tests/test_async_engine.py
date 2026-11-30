@@ -453,3 +453,51 @@ def test_repeated_client_close_leaks_no_bookkeeping(tiny_model):
         asyncio.run(asyncio.wait_for(repeated_close(engine, calls), TIMEOUT))
     finally:
         asyncio.run(engine.shutdown())
+
+
+async def close_inside_add_request(engine, request_id, expected_requests):
+    """Client leaves while ``add_request`` runs: the Sequence may exist, but must
+    never be stepped.
+
+    The 164007 guard runs before ``add_request``; this window is one frame later,
+    so the Sequence is created and then has to be dropped inside ``_submit``.
+    """
+    drained = arm_drain_probe(engine)
+    gate = _Gate(engine.engine.add_request, lambda prompt, params: True)
+    engine.engine.add_request = gate
+    try:
+        stream = engine.generate(PROMPT, SamplingParams(max_tokens=64, ignore_eos=True), request_id)
+        task = asyncio.ensure_future(stream.__anext__())
+        await wait_event(gate.entered, f"reached add_request for {request_id}")
+
+        state = engine._requests[request_id]
+        assert state.seq is None, "the request was admitted before the gate opened"
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        drained.clear()                # the worker is inside add_request
+        gate.release.set()
+        await wait_event(gate.left, "left add_request")
+        await wait_event(drained, "drained the control queue")
+
+        assert engine.stats()["requests"] == expected_requests, (
+            f"the abandoned request was registered ({engine.stats()['requests']} admissions)"
+        )
+        assert request_id not in engine._requests
+        assert request_id not in engine._seq_to_request.values()
+        scheduler = engine.engine.scheduler.stats()
+        assert scheduler["num_free_kvcache_blocks"] == scheduler["num_kvcache_blocks"], (
+            "the Sequence created inside add_request kept its KV blocks"
+        )
+    finally:
+        engine.engine.add_request = gate._real
+
+
+def test_client_close_inside_add_request_admits_nothing(tiny_model):
+    engine = make_engine(tiny_model)
+    try:
+        asyncio.run(asyncio.wait_for(close_inside_add_request(engine, "add-request-window", 0), TIMEOUT))
+    finally:
+        asyncio.run(engine.shutdown())
