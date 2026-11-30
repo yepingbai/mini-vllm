@@ -43,7 +43,10 @@ def test_cumulative_only_grows_on_accepted():
     cycles = dash.load_cycles()
     running = 1.0
     for cycle in cycles:
-        if cycle["accepted"]:
+        # non-circular: the flag must equal the re-derived verdict, not itself
+        derived = dash.accepted_cycle(cycle)
+        assert cycle["accepted"] is derived, f"cycle {cycle['n']}: accepted must be derived"
+        if derived:
             running *= cycle["perf_index"]
         assert cycle["cumulative"] == pytest.approx(running, rel=1e-9)
 

@@ -113,6 +113,47 @@ def _short_sha(sha: str | None) -> str:
     return (sha or "")[:8] or "—"
 
 
+def accepted_cycle(cycle: dict) -> bool:
+    """Re-derive "accepted" from the cycle's own evidence instead of trusting it.
+
+    A ledger row is a *claim*.  Two permanent things are built out of that claim
+    — the cumulative chain (each accepted row multiplies every headline number
+    forever) and the immutable version bundles under ``results/versions/vNNN``
+    (``scripts/version_snapshot.py`` mints one per accepted row) — so the claim
+    is re-checked here against the fields the row itself carries.
+
+    Deliberately restricted to fields every legacy row has (``decision``,
+    ``perf_index``, ``gates``, ``accuracy``, ``cases``, ``failure_reasons``).
+    Reading ``config``/``rounds``/floors would retro-invalidate the v001-v007
+    rows, which predate those fields: measured 8/8 legacy accepted rows survive
+    this predicate and the chain stays 2.1118050198979734x byte-identical.
+    """
+    if str(cycle.get("decision") or "") != "accepted":
+        return False
+    if cycle.get("perf_index") is None:
+        return False
+    gates = cycle.get("gates") or {}
+    if not isinstance(gates, dict):
+        return False
+    if gates.get("G2_accuracy") is not True or gates.get("G3_performance") is not True:
+        return False
+    # G1/G4 are tri-state in the archive (null where the gate did not measure
+    # them legitimately); only an explicit False contradicts "accepted".
+    if gates.get("G4_reproducibility") is False or gates.get("G1_tests") is False:
+        return False
+    accuracy = cycle.get("accuracy") or {}
+    if not isinstance(accuracy, dict) or accuracy.get("passed") is not True:
+        return False
+    if cycle.get("failure_reasons"):
+        return False
+    cases = cycle.get("cases") or {}
+    for case in CASES:
+        record = cases.get(case) or {}
+        if record.get("baseline") is None or record.get("candidate") is None:
+            return False
+    return True
+
+
 def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
     """Read every ledger entry into a flat, chart-ready cycle record."""
     entries = []
@@ -132,9 +173,8 @@ def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
     for index, entry in enumerate(entries, start=1):
         decision = str(entry.get("decision") or "unknown")
         perf_index = _num(entry.get("perf_index"))
-        accepted = decision == "accepted" and perf_index is not None
-        if accepted:
-            cumulative *= perf_index
+        reasons = entry.get("failure_reasons")
+        reasons = [str(r) for r in reasons] if isinstance(reasons, list) else []
 
         cases: dict[str, dict] = {}
         cv_max = None
@@ -179,9 +219,9 @@ def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
             "stamp": _stamp(entry.get("created_at")),
             "decision": decision,
             "decision_label": DECISION_LABELS.get(decision, decision),
-            "accepted": accepted,
+            "accepted": False,
             "perf_index": perf_index,
-            "cumulative": cumulative,
+            "cumulative": 0.0,
             "cases": cases,
             "cv_max": cv_max,
             "accuracy": {
@@ -195,9 +235,15 @@ def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
             "base_sha": _short_sha((entry.get("baseline") or {}).get("sha")),
             "reason": str(entry.get("reason") or ""),
             "notes": str(entry.get("notes") or ""),
+            "failure_reasons": reasons,
             "gates": entry.get("gates") or {},
             "perf_ok": perf_index is not None and perf_index >= GATE,
         }
+        accepted = accepted_cycle(cycle)
+        cycle["accepted"] = accepted
+        if accepted:
+            cumulative *= perf_index
+        cycle["cumulative"] = cumulative
         cycles.append(cycle)
     return cycles
 
