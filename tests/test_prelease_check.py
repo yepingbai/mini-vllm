@@ -296,3 +296,67 @@ def test_cli_refuses_to_publish_over_a_rewritten_ledger_row(
         pp, "ledger_history_violations", lambda: ["benchmarks/ledger/120804.json"]
     )
     assert pp.main() == 1
+
+
+# --------------------------------------------------------------------------- #
+# --run-id must name a ledger row that exists, exactly
+# --------------------------------------------------------------------------- #
+# The publisher used to accept any ``--run-id``: the absence of a matching row
+# was printed by ``summarise`` but never raised, so ``--check`` certified the
+# tree and ``--commit`` would commit artifacts for a cycle that was never
+# recorded.  Every published artifact is later read back as that cycle's
+# evidence, so the binding has to be fail-closed, by exact filename *and* by
+# the ``run_id`` field inside the file.
+
+
+def _write_row(directory: Path, name: str, row: object) -> Path:
+    path = directory / name
+    path.write_text(json.dumps(row, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def test_unrecorded_run_refuses_an_id_with_no_ledger_file(tmp_path):
+    assert pp.unrecorded_run("999999", tmp_path) == f"no ledger file at {tmp_path / '999999.json'}"
+
+
+def test_unrecorded_run_accepts_an_exact_stem_with_a_matching_field(tmp_path):
+    _write_row(tmp_path, "231811.json", {"run_id": "231811", "decision": "rejected"})
+    assert pp.unrecorded_run("231811", tmp_path) is None
+
+
+def test_unrecorded_run_is_bound_by_exact_stem_not_substring(tmp_path):
+    # A neighbouring file whose name merely contains the id is another cycle.
+    _write_row(tmp_path, "172002-late.json", {"run_id": "172002-late"})
+    assert pp.unrecorded_run("172002", tmp_path) is not None
+    assert pp.unrecorded_run("172002-late", tmp_path) is None
+
+
+def test_unrecorded_run_refuses_a_file_whose_body_names_another_cycle(tmp_path):
+    _write_row(tmp_path, "888536.json", {"run_id": "777536"})
+    assert "records run_id '777536'" in (pp.unrecorded_run("888536", tmp_path) or "")
+
+
+def test_unrecorded_run_refuses_an_unparseable_file(tmp_path):
+    (tmp_path / "555536.json").write_text("{not json", encoding="utf-8")
+    assert "unreadable" in (pp.unrecorded_run("555536", tmp_path) or "")
+
+
+def test_unrecorded_run_refuses_a_non_object_row(tmp_path):
+    _write_row(tmp_path, "444536.json", ["run_id", "444536"])
+    assert "not a JSON object" in (pp.unrecorded_run("444536", tmp_path) or "")
+
+
+def test_cli_refuses_an_unrecorded_run_id_before_writing(dashboard_copy, registry_copy, monkeypatch):
+    before = {name: (dashboard_copy / name).read_bytes() for name in (*pp.DASHBOARD_FILES, *pp.LIVE_FILES)}
+    monkeypatch.setattr(sys, "argv", ["prelease_publish.py", "--check", "--run-id", "999999"])
+
+    assert pp.main() == 1
+
+    after = {name: (dashboard_copy / name).read_bytes() for name in (*pp.DASHBOARD_FILES, *pp.LIVE_FILES)}
+    assert after == before
+
+
+def test_cli_still_accepts_a_recorded_run_id(dashboard_copy, registry_copy, monkeypatch):
+    # Positive control: a real cycle must not be wedged by the new guard.
+    monkeypatch.setattr(sys, "argv", ["prelease_publish.py", "--check", "--run-id", "230536"])
+    assert pp.main() == 0

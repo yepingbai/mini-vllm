@@ -297,6 +297,40 @@ def read_ledger() -> list[dict]:
     return load_cycles(LEDGER)
 
 
+def unrecorded_run(run_id: str, ledger_dir: Path | None = None) -> str | None:
+    """Why ``run_id`` cannot be published, or ``None`` when its row is on disk.
+
+    Everything published under a run id is read back later as that cycle's
+    evidence: the gate registry, ``PERF_TREND.md``, the dashboard index and any
+    frozen ``versions/vNNN`` bundle all name it.  Publishing for an id that has
+    no ledger row therefore records work that never happened, and the absence
+    used to be only a line of prose (``summarise``) behind exit 0 -- so
+    ``--check`` certified the tree and ``--commit`` would commit artifacts for
+    a nonexistent cycle.
+
+    The binding is by exact filename ``<run_id>.json`` and by the ``run_id``
+    field inside it, not by substring: a file that happens to contain the id
+    (``172002-late.json``) is another cycle's evidence, and copying it under
+    this run id is the substitution ``version_snapshot._ledger_path`` closed
+    for the copier.  Both halves are refusals, never repairs.
+    """
+    directory = LEDGER if ledger_dir is None else ledger_dir
+    path = directory / f"{run_id}.json"
+    shown = f"{path.relative_to(ROOT)}" if path.is_relative_to(ROOT) else str(path)
+    if not path.is_file():
+        return f"no ledger file at {shown}"
+    try:
+        row = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return f"ledger file {shown} is unreadable: {exc}"
+    if not isinstance(row, dict):
+        return f"ledger file {shown} is not a JSON object"
+    recorded = row.get("run_id")
+    if recorded != run_id:
+        return f"ledger file {shown} records run_id {recorded!r}, not {run_id!r}"
+    return None
+
+
 def summarise(entries: list[dict], run_id: str | None) -> str:
     if not entries:
         return "ledger 为空：还没有任何优化轮次。"
@@ -356,6 +390,14 @@ def main() -> int:
         say(f"! 当前分支是 {branch or '?'}，不是 prerelease；产物应只落在 prerelease 上")
 
     entries = read_ledger()
+
+    # 0) bind --run-id to its own ledger row before anything is written ------ #
+    if args.run_id:
+        problem = unrecorded_run(args.run_id)
+        if problem is not None:
+            say(f"run {args.run_id}: {problem}（本轮可能未记账）")
+            say("refusing to publish: artifacts are this cycle's evidence and its ledger row is missing")
+            return 1
 
     # 1) version bundle --------------------------------------------------- #
     if args.check:
