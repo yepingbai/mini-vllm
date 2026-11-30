@@ -31,6 +31,7 @@ import argparse
 import csv
 import io
 import json
+import os
 import re
 import shutil
 import sys
@@ -403,17 +404,32 @@ def build_bundle(
         # ``_existing`` already refuses occupied slots; this is the last line of
         # defence against overwriting an immutable bundle.
         raise BundleError(f"{target}: version directory already exists; refusing to overwrite it")
-    target.mkdir(parents=True)
-    # The evidence goes down first: if a later write fails, the directory has no
-    # manifest.json.  That state now STOPS the next publish (``_existing`` raises)
-    # instead of being silently reused, so an interrupted snapshot has to be
-    # cleared by hand rather than overwritten by the next accepted cycle.
-    shutil.copyfile(source, target / "ledger.jsonl")
-    (target / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
-    (target / "metrics.csv").write_text(_metrics_csv(cycle))
-    (target / "trend.json").write_text(_trend_json(cycles, cycle))
-    (target / "README.md").write_text(_readme(manifest))
-    (target / "dashboard.html").write_text(_version_dashboard(cycles, cycle, manifest))
+    # Stage the whole bundle in a hidden sibling directory and publish it with a
+    # single rename.  The six files used to be written straight into the final
+    # vNNN, so an interruption (or a full disk) left a directory with no
+    # manifest.json -- a state ``_existing`` refuses forever: every later
+    # ``--backfill`` and every ``prelease_publish.py --run-id`` exits 1 while
+    # ``--check`` still prints "up to date" and exits 0, the unit suite stays
+    # green, and the cycle's own ``git add -A`` commits the half-built slot into
+    # prerelease.  Because a vNNN must never be rewritten, the only repair is a
+    # manual ``rm -rf`` of an already-pushed directory.  A POSIX rename is
+    # atomic: after it, the slot is either absent or complete, and a crash can
+    # only leave the hidden staging directory that ``snapshot()`` sweeps.
+    staging = versions_dir / f".tmp-{version}-{os.getpid()}"
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
+    try:
+        shutil.copyfile(source, staging / "ledger.jsonl")
+        (staging / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
+        (staging / "metrics.csv").write_text(_metrics_csv(cycle))
+        (staging / "trend.json").write_text(_trend_json(cycles, cycle))
+        (staging / "README.md").write_text(_readme(manifest))
+        (staging / "dashboard.html").write_text(_version_dashboard(cycles, cycle, manifest))
+        os.rename(staging, target)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
     return manifest
 
 
@@ -468,6 +484,14 @@ def snapshot(
 ) -> dict:
     cycles = load_cycles(ledger_dir)
     accepted = [c for c in cycles if c["accepted"]]
+    # Blocking a bad publish is not enough if its leftovers persist: a crashed
+    # build leaves only its hidden staging directory now (never a partial vNNN),
+    # but ``git add -A`` would still commit it and the next clone would inherit
+    # it, so every real run removes them before reading the archive.
+    if not dry_run and versions_dir.is_dir():
+        for stale in sorted(versions_dir.glob(".tmp-v*")):
+            if stale.is_dir():
+                shutil.rmtree(stale, ignore_errors=True)
     known = _existing(versions_dir)
     used = {m["version"] for m in known.values() if m.get("version")}
 
