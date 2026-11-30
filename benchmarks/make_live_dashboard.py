@@ -462,7 +462,7 @@ function caseScale(versions) {
       .map((r) => Math.abs(r - 1))
       .sort((a, b) => a - b);
     const p75 = devs.length ? devs[Math.min(devs.length - 1, Math.floor(devs.length * 0.75))] : 0;
-    scales[c.key] = Math.min(Math.max(p75 * 1.3, 0.02), 0.30);
+    scales[c.key] = Math.min(Math.max(p75 * 1.3, 0.02), 0.15);
   });
   return scales;
 }
@@ -503,7 +503,8 @@ function renderBars() {
       </div>
       <p class="note">条形从 1.00 出发：向右是变快，向左是变慢。每列独立刻度（见表头的「满格」值），
         所以同一列内可比、跨列不可比。ratio 已按方向归一（>1 一律更快，prefill 亦然）。
-        悬停看 baseline→candidate 绝对值；最小 1.5% 保证噪声级变化也看得见。</p>
+        悬停看 baseline→candidate 绝对值；最小 1.5% 保证噪声级变化也看得见，
+        超过满格的早期大改动会被截断（准确倍数看 badge）。</p>
     </div>`;
 }
 
