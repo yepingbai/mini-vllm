@@ -7,7 +7,7 @@
 
 - 最近 accepted：`081008`，perf_index **1.035**
 - 累计 accepted 倍数（几何链乘）：**2.024×**
-- accepted / 总轮次：**7 / 29**
+- accepted / 总轮次：**7 / 30**
 - 最新 B1：**16.27 tok/s**；B8：**72.15 tok/s**；prefill512 TTFT：**1336 ms**
 
 ## perf_index 曲线
@@ -51,6 +51,7 @@
 | 27 | `074008` | 2026-11-30T07:51:24 | rejected | 1.024 | 14.96 → 14.89 | 69.62 → 74.07 | 1350 → 1332 | 12/12 | perf_index=1.024<1.03: decode_b8 69.62->74.07 tok/s (1.064), decode_b1 flat (0.996), prefill 1.013; all CV<=4.8%, rounds 1.052/1.022/1.042/0.998 so not all >1.0; accuracy 12/12 exact (THP hint is bit-exact); real but sub-threshold - kept as a stack candidate |
 | 28 | `080007` | 2026-11-30T08:08:49 | rejected | 1.024 | 14.83 → 15.48 | 69.93 → 70.86 | 1362 → 1340 | 12/12 | perf_index=1.024<1.03 |
 | 29 | `081008` | 2026-11-30T08:20:58 | accepted | 1.035 | 15.23 → 16.27 | 70.18 → 72.15 | 1350 → 1336 | 12/12 | perf_index=1.0352>=1.03: decode_b1 15.229->16.266 tok/s (1.068), decode_b8 70.18->72.15 (1.028), prefill_512 TTFT 1350->1336ms (1.010); CV 1.5-4.2% all <=8%; all 4 rounds >1.0 (1.064/1.020/1.045/1.013); accuracy 12/12 exact; pytest 225 passed; merged to prerelease, main untouched |
+| 30 | `083006` | 2026-11-30T08:36:10 | rejected | — | — → — | — → — | — → — | None/None | no_approved_proposal: 7/8 lanes measured abstain and the 8th (verification rows-aware bmm panels) is self-declared 1.021-1.025; its domain owner gemm-linear measured the same lever at 1.044 B1 x 1.019 B8 => ~1.021 on a real ABBA slice, it bundles two tiers (head P8 is a re-run of gated 051009/080007), and the B8 non-head GEMM already runs at ~410 GFLOPS vs a 435 GFLOPS same-shape sgemm peak so the residual panel headroom is ~6%. Strongest new attention lever (flat token-index gather) measured B8 1.0176 => perf_index ~1.008; the B>1 zero-copy view was gated at 065006 (1.011). No gate burned, per 060012/061009/065006 precedent. |
 
 ## 读图规则
 
