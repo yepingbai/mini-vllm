@@ -3,7 +3,7 @@
  "kind": "no_gate",
  "branch": "bench-dev-improved-233439-agent1",
  "base_sha": "2736790",
- "approved_proposal": "c3",
+ "approved_proposal": "correctness-233439",
  "decision": "rejected",
  "passed": false,
  "perf_index": 1.0,
