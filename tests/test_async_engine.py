@@ -154,3 +154,97 @@ def test_request_error_is_not_fatal(tiny_model):
         asyncio.run(scenario())
     finally:
         asyncio.run(engine.shutdown())
+
+
+async def wait_idle(engine, deadline=5.0):
+    """Poll until the worker thread has no live sequence left."""
+    step = 0.01
+    waited = 0.0
+    while waited < deadline:
+        if engine.engine.is_finished():
+            return
+        await asyncio.sleep(step)
+        waited += step
+    raise AssertionError("the engine never went idle")
+
+
+def test_client_disconnect_aborts_sequence(tiny_model):
+    """A dropped stream must abort its sequence, not let it run to max_tokens.
+
+    ``generate``'s finally used to pop the ``_ActiveRequest`` right after
+    queueing ``("abort", request_id)``, so the engine thread's ``_abort_request``
+    found no state and returned -- the sequence kept decoding to the cap while
+    holding its KV blocks, and ``_seq_to_request`` never dropped the entry.
+    """
+    from mini_vllm.engine.sequence import SequenceStatus
+
+    engine = make_engine(tiny_model)
+    try:
+        async def scenario():
+            stream = engine.generate("w3 w4 w5", SamplingParams(max_tokens=64, ignore_eos=True), "disc-1")
+            await asyncio.wait_for(stream.__anext__(), TIMEOUT)
+            for _ in range(500):
+                if "disc-1" in engine._requests:
+                    break
+                await asyncio.sleep(0.01)
+            seq = engine._requests["disc-1"].seq
+            await stream.aclose()
+            await asyncio.wait_for(wait_idle(engine), TIMEOUT)
+
+            assert seq.num_completion_tokens < 64
+            assert seq.status is SequenceStatus.FINISHED
+            assert seq.finish_reason == "abort"
+            assert engine._requests == {}
+            assert engine._seq_to_request == {}
+
+        asyncio.run(scenario())
+    finally:
+        asyncio.run(engine.shutdown())
+
+
+def test_disconnect_before_admission_is_not_run(tiny_model):
+    """Cancelling a request still sitting in the inbound queue must not run it."""
+    import threading
+
+    engine = make_engine(tiny_model)
+    gate = threading.Event()
+    real_step = engine.engine.step
+
+    def stalled_step():
+        gate.wait(10.0)
+        return real_step()
+
+    engine.engine.step = stalled_step
+    try:
+        async def scenario():
+            blocker = asyncio.ensure_future(engine.generate("w3 w4", SamplingParams(max_tokens=8, ignore_eos=True), "blocker").__anext__())
+            await asyncio.sleep(0.2)  # blocker admitted, engine thread parked in step()
+
+            stream = engine.generate("w5 w6", SamplingParams(max_tokens=32, ignore_eos=True), "early-1")
+            task = asyncio.ensure_future(stream.__anext__())
+            await asyncio.sleep(0.1)  # early-1 registered but not yet submitted
+            assert "early-1" in engine._requests
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
+
+            gate.set()
+            await asyncio.wait_for(wait_idle(engine), TIMEOUT)
+            await asyncio.sleep(0.1)
+
+            assert engine._requests == {}
+            assert engine._seq_to_request == {}
+            assert len(engine.engine.scheduler.waiting) == 0
+            assert len(engine.engine.scheduler.running) == 0
+            blocker.cancel()
+            try:
+                await blocker
+            except (asyncio.CancelledError, StopAsyncIteration):
+                pass
+
+        asyncio.run(scenario())
+    finally:
+        gate.set()
+        asyncio.run(engine.shutdown())
