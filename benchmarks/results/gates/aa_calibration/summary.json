@@ -1,0 +1,53 @@
+{
+ "schema_version": 1,
+ "kind": "aa_calibration",
+ "note": "Every run here has the SAME commit on both sides, so every number is pure harness bias. The 1.03 acceptance bar sits inside this envelope.",
+ "runs": [
+  {
+   "run": "gate_aa",
+   "perf_index": 0.9694504025481641,
+   "sha": "b2533b00",
+   "same_sha": true,
+   "rounds": 3,
+   "decode_b1": 1.0049,
+   "decode_b8": 0.9013,
+   "prefill_512": 1.0059
+  },
+  {
+   "run": "gate_aa105009",
+   "perf_index": 1.0290213670611388,
+   "sha": "04e20bd3",
+   "same_sha": true,
+   "rounds": 4,
+   "decode_b1": 1.0344,
+   "decode_b8": 1.0541,
+   "prefill_512": 0.9993
+  },
+  {
+   "run": "gate_aa3",
+   "perf_index": 1.018932026867865,
+   "sha": "75c9800f",
+   "same_sha": true,
+   "rounds": 2,
+   "decode_b1": 1.027,
+   "decode_b8": 1.0271,
+   "prefill_512": 1.0029
+  },
+  {
+   "run": "gate_aa4",
+   "perf_index": 1.0074437353449233,
+   "sha": "dc5e8a28",
+   "same_sha": true,
+   "rounds": 4,
+   "decode_b1": 1.023,
+   "decode_b8": 1.0,
+   "prefill_512": 0.9995
+  }
+ ],
+ "envelope": {
+  "min": 0.9694504025481641,
+  "max": 1.0290213670611388,
+  "n": 4
+ },
+ "supersedes": "the single A/A value 1.007 quoted in docs/SCHEDULED_CYCLE_PROMPT.md and docs/RELEASE_STANDARD.md, which is the gate_aa4 draw only"
+}
