@@ -10,10 +10,12 @@ Endpoints
 """
 
 import asyncio
+import functools
 import json
 import logging
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from typing import Any
@@ -36,6 +38,33 @@ from mini_vllm.server.protocol import (
 logger = logging.getLogger(__name__)
 
 START_TIME = time.time()
+
+#: ``tokenizer.encode`` / ``apply_chat_template`` on a large prompt is pure CPU
+#: work measured in hundreds of milliseconds per megabyte.  Run inline in an
+#: ``async def`` handler it stops the event loop -- every other request,
+#: including ``/health`` and an already-open SSE stream, waits for it.  All
+#: request-path tokenization is therefore handed to ONE dedicated worker thread.
+#: A single worker keeps today's semantics: the server's tokenizer is a private
+#: copy (``cli._serve`` builds it precisely so it never races the engine's
+#: copy), and every API-side call on it still runs one at a time, just not on
+#: the loop.  Validation order, status codes and the engine are untouched.
+_TOKENIZER_EXECUTOR = ThreadPoolExecutor(
+    max_workers=1, thread_name_prefix="mini-vllm-api-tokenizer"
+)
+
+
+async def _run_tokenizer(fn, *args, **kwargs):
+    """Run a blocking tokenizer call on the API tokenizer thread."""
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        _TOKENIZER_EXECUTOR, functools.partial(fn, *args, **kwargs)
+    )
+
+
+def _measure_chat_prompt(tokenizer, messages, template_kwargs):
+    """Render the chat template and tokenize it, off the event loop."""
+    text = _apply_chat_template(tokenizer, messages, template_kwargs)
+    return text, tokenizer.encode(text, add_special_tokens=False)
 
 
 # --------------------------------------------------------------------------- #
@@ -330,7 +359,11 @@ def create_app(
     async def tokenize(body: TokenizeRequest):
         batch = not isinstance(body.prompt, str)
         prompts = list(body.prompt) if batch else [body.prompt]
-        encoded = [tokenizer.encode(p, add_special_tokens=body.add_special_tokens) for p in prompts]
+        encoded = await _run_tokenizer(
+            lambda: [
+                tokenizer.encode(p, add_special_tokens=body.add_special_tokens) for p in prompts
+            ]
+        )
         # The response shape follows the request shape, not the prompt count: a
         # one-element batch must stay a batch, otherwise it is indistinguishable
         # from the single-string form and a client iterating `tokens` gets ints.
@@ -358,7 +391,19 @@ def create_app(
                 "cannot validate prompt token ids: the model vocabulary size is unavailable",
                 type_="server_error",
             )
-        for prompt in prompts:
+        # ``len(tokenizer.encode(...))`` is O(prompt bytes) of pure CPU work: on a
+        # multi-megabyte prompt it blocks the event loop -- and with it /health
+        # and every already-open SSE stream -- for seconds, *before* the length
+        # guard below can reject the body.  Measure every prompt on the tokenizer
+        # thread first, then validate with the numbers, so the status codes and
+        # their order are exactly what they were.
+        lengths = await _run_tokenizer(
+            lambda: [
+                len(prompt) if isinstance(prompt, list) else len(tokenizer.encode(prompt))
+                for prompt in prompts
+            ]
+        )
+        for prompt, length in zip(prompts, lengths):
             if isinstance(prompt, list):
                 bad_id = _first_invalid_token_id(prompt, vocab_size)
                 if bad_id is not None:
@@ -369,7 +414,6 @@ def create_app(
                             f"[0, {vocab_size})"
                         ),
                     )
-            length = len(prompt) if isinstance(prompt, list) else len(tokenizer.encode(prompt))
             # A zero-token prompt can only fail later, inside the engine, after
             # StreamingResponse has already sent a 200 status line.  Refuse it
             # here instead, with the engine's own message, so both transports
@@ -521,10 +565,12 @@ def create_app(
         if not body.messages:
             raise HTTPException(status_code=400, detail="messages must not be empty")
 
-        prompt_text = _apply_chat_template(
-            tokenizer, body.messages, body.chat_template_kwargs
+        # Both the template render and the token count are O(prompt bytes); they
+        # are measured before the length guard so an oversized -- even rejected
+        # -- body cannot freeze the loop, /health or an open SSE stream.
+        _, prompt_ids = await _run_tokenizer(
+            _measure_chat_prompt, tokenizer, body.messages, body.chat_template_kwargs
         )
-        prompt_ids = tokenizer.encode(prompt_text, add_special_tokens=False)
         if not prompt_ids:
             raise HTTPException(status_code=400, detail="the chat template produced an empty prompt")
         if len(prompt_ids) >= max_model_len:
