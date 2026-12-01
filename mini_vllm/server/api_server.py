@@ -234,6 +234,19 @@ def create_app(
     app.state.engine = engine
     app.state.tokenizer = tokenizer
 
+    # One predicate for "is this model name served here?".  GET /v1/models/{id}
+    # and every request body must agree: a name that 404s on the metadata
+    # endpoint but still tokenizes, detokenizes or generates silently answers
+    # with the wrong model's weights, which is the one thing an
+    # OpenAI-compatible client cannot detect from a 200.  An absent or empty
+    # field keeps the pre-existing "use the served model" fallback, so no
+    # current client changes behaviour.
+    def _check_model_name(name: str | None) -> None:
+        if not name:
+            return
+        if name not in (served_model_name, engine.model_path, "default"):
+            raise HTTPException(status_code=404, detail=f"model {name!r} not found")
+
     @app.middleware("http")
     async def log_requests(request: Request, call_next):
         start = time.perf_counter()
@@ -289,8 +302,7 @@ def create_app(
 
     @app.get("/v1/models/{model_id}")
     async def get_model(model_id: str):
-        if model_id not in (served_model_name, engine.model_path, "default"):
-            raise HTTPException(status_code=404, detail=f"model {model_id!r} not found")
+        _check_model_name(model_id)
         return {
             "id": served_model_name,
             "object": "model",
@@ -328,6 +340,7 @@ def create_app(
     # -------------------------------------------------------------- tokenizers
     @app.post("/v1/tokenize")
     async def tokenize(body: TokenizeRequest):
+        _check_model_name(body.model)
         batch = not isinstance(body.prompt, str)
         prompts = list(body.prompt) if batch else [body.prompt]
         encoded = [tokenizer.encode(p, add_special_tokens=body.add_special_tokens) for p in prompts]
@@ -340,11 +353,13 @@ def create_app(
 
     @app.post("/v1/detokenize")
     async def detokenize(body: DetokenizeRequest):
+        _check_model_name(body.model)
         return {"text": tokenizer.decode(body.tokens, skip_special_tokens=body.skip_special_tokens)}
 
     # -------------------------------------------------------------- completions
     @app.post("/v1/completions")
     async def create_completion(body: CompletionRequest):
+        _check_model_name(body.model)
         prompts = _normalize_prompts(body.prompt)
         if not prompts:
             raise HTTPException(status_code=400, detail="prompt must not be empty")
@@ -518,6 +533,7 @@ def create_app(
     # ----------------------------------------------------------- chat interface
     @app.post("/v1/chat/completions")
     async def create_chat_completion(body: ChatCompletionRequest):
+        _check_model_name(body.model)
         if not body.messages:
             raise HTTPException(status_code=400, detail="messages must not be empty")
 
