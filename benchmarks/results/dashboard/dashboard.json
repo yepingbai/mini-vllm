@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T19:22:00+0800",
+ "generated_at": "2026-12-01T20:06:05+0800",
  "git": {
-  "branch": "bench-dev-improved-185431-agent1",
-  "head_sha": "757b52dd",
-  "head_subject": "test(platform): freeze MemAvailable once per cgroup test instead of racing two live reads"
+  "branch": "bench-dev-improved-192243-agent1",
+  "head_sha": "aa9cfb69",
+  "head_subject": "cycle(185431): evidence + ledger + dashboard (no_gate, rejected) — freeze MemAvailable per cgroup test"
  },
  "summary": {
-  "cycles": 175,
+  "cycles": 176,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0277828306106862,
@@ -2111,6 +2111,18 @@
    "n": 175,
    "run_id": "185431",
    "created_at": "2026-12-01T19:21:58+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 176,
+   "run_id": "192243",
+   "created_at": "2026-12-01T20:05:12+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
