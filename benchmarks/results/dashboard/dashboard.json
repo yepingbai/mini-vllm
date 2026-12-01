@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T14:25:49+0800",
+ "generated_at": "2026-12-01T14:39:33+0800",
  "git": {
-  "branch": "bench-dev-improved-140620-agent1",
-  "head_sha": "5a78f452",
-  "head_subject": "engine: batch admission in generate() is all-or-nothing (pfs-140620)"
+  "branch": "bench-dev-improved-142609-agent1",
+  "head_sha": "9be56a82",
+  "head_subject": "test(142609): A11 exact ledger replay + advisory dispersion (check_evidence)"
  },
  "summary": {
-  "cycles": 159,
+  "cycles": 160,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 0.992630839088761,
@@ -1919,6 +1919,18 @@
    "n": 159,
    "run_id": "140620",
    "created_at": "2026-12-01T14:25:47+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 160,
+   "run_id": "142609",
+   "created_at": "2026-12-01T14:39:28+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
