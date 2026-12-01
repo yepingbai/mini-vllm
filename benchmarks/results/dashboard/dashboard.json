@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T21:02:14+0800",
+ "generated_at": "2026-12-01T21:16:33+0800",
  "git": {
-  "branch": "bench-dev-improved-204426-agent1",
-  "head_sha": "34ad88e7",
-  "head_subject": "perf(204426): take 8 narrow bmm panels at rows==1, keep 4 wide panels for rows>1"
+  "branch": "bench-dev-improved-210328-agent1",
+  "head_sha": "8e5d1155",
+  "head_subject": "fix(210328): check_evidence must refuse an accepted ledger row below the 1.03 bar"
  },
  "summary": {
-  "cycles": 179,
+  "cycles": 180,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0099012193282082,
@@ -2165,6 +2165,18 @@
    "b1": 16.376729384443586,
    "b8": 79.9002434275522,
    "prefill_ms": 1308.2285393029451,
+   "perf_ok": false
+  },
+  {
+   "n": 180,
+   "run_id": "210328",
+   "created_at": "2026-12-01T21:16:32+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
    "perf_ok": false
   }
  ],
