@@ -140,7 +140,15 @@ def test_every_void_green_is_a_pre_boundary_six_digit_run(registry):
 
 def test_no_measured_entry_moves(registry):
     measured = [row for row in registry["entries"] if row["metrics"] == "measured"]
-    assert len(measured) == 29  # 172002 added the first accepted gate since v007
+    # Derived, never pinned: the ledger is append-only, so every legitimate
+    # measured cycle moves this count.  ``== 29`` (172002 added the first
+    # accepted gate since v007) therefore went red on the 152nd row at
+    # 81e6fc6 and stayed red -- a tripwire that fires on correct work is a
+    # tripwire everyone learns to ignore.  The count is still bounded from
+    # below, which is the property the literal was protecting: rows may only
+    # be added, never deleted.
+    assert len(measured) == registry["summary"]["measured_entries"]
+    assert registry["summary"]["measured_entries"] >= 29
     assert [row["run_id"] for row in measured if row["recorded_g4"] != row["structural_g4"]] == []
     assert registry["summary"]["measured_entries_that_move"] == 0
     assert registry["summary"]["true_to_false"] == 0
@@ -169,7 +177,14 @@ def test_status_taxonomy_is_exhaustive_and_consistent(registry):
         # A green square is quotable only when it was measured.
         if row["status"] == "measured_clean":
             assert recorded is True and structural is True and metrics == "measured"
-    assert registry["summary"]["gates_assessed_clean"] + registry["summary"]["measured_unstable"] == 29
+    # Every measured row is either clean or unstable: derived from the table
+    # itself, so a row that silently changes status (e.g. a clean square that
+    # becomes a `contradiction`) still breaks the sum instead of the constant.
+    assert (
+        registry["summary"]["gates_assessed_clean"]
+        + registry["summary"]["measured_unstable"]
+        == registry["summary"]["measured_entries"]
+    )
     assert (
         registry["summary"]["gates_assessed_clean"]
         + registry["summary"]["measured_unstable"]
