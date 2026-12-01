@@ -326,6 +326,31 @@ def create_app(
 
     @app.post("/v1/detokenize")
     async def detokenize(body: DetokenizeRequest):
+        # A token id outside [0, vocab_size) is a client fault, but the HF
+        # decoder reports it three different ways: a single negative id raises
+        # inside decode (a 500 server_error plus a full traceback for what is a
+        # bad request), while an id >= vocab_size is silently dropped and the
+        # response text no longer matches the tokens that were sent.  Neither is
+        # acceptable when /v1/completions already refuses the same ids with a
+        # 400 naming the id and the valid range, so apply that identical bound
+        # and error contract to the second token entry point.
+        if body.tokens:
+            vocab_size = _model_vocab_size(engine)
+            if vocab_size is None:
+                return error_response(
+                    500,
+                    "cannot validate token ids: the model vocabulary size is unavailable",
+                    type_="server_error",
+                )
+            bad_id = _first_invalid_token_id(body.tokens, vocab_size)
+            if bad_id is not None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        f"token id {bad_id} is outside the model vocabulary "
+                        f"[0, {vocab_size})"
+                    ),
+                )
         return {"text": tokenizer.decode(body.tokens, skip_special_tokens=body.skip_special_tokens)}
 
     # -------------------------------------------------------------- completions

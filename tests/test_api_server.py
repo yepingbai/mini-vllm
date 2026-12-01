@@ -578,3 +578,30 @@ def test_min_tokens_is_forwarded_from_the_request_body(client):
     # ``min_tokens > max_tokens`` is still rejected, now as a shaped 400.
     conflict = client.post("/v1/completions", json={"prompt": "w1", "max_tokens": 4, "min_tokens": 9})
     assert conflict.status_code == 400
+
+
+def test_detokenize_rejects_out_of_vocabulary_ids(client, tokenizer):
+    """A bad id is a client fault, not a 500 and not silently dropped text.
+
+    The HF decoder raises on some out-of-range ids (500 server_error plus a
+    traceback per request) and silently skips others (200 with text that does
+    not match the tokens sent). /v1/completions already refuses the same ids
+    with a 400 naming the id and the range, so both token routes must agree.
+    """
+    vocab_size = int(client.app.state.engine.config.vocab_size)
+    for bad_id in (-1, vocab_size, vocab_size + 151936):
+        response = client.post("/v1/detokenize", json={"tokens": [bad_id]})
+        assert response.status_code == 400, bad_id
+        error = response.json()["error"]
+        assert error["type"] == "invalid_request_error"
+        assert str(bad_id) in error["message"]
+        assert f"[0, {vocab_size})" in error["message"]
+
+    mixed = client.post("/v1/detokenize", json={"tokens": [0, vocab_size]})
+    assert mixed.status_code == 400
+    assert str(vocab_size) in mixed.json()["error"]["message"]
+
+    # Valid ids and an empty list keep their previous behaviour byte for byte.
+    ids = tokenizer.encode("w3 w4 w5", add_special_tokens=False)
+    assert client.post("/v1/detokenize", json={"tokens": ids}).json()["text"] == "w3 w4 w5"
+    assert client.post("/v1/detokenize", json={"tokens": []}).json()["text"] == ""
