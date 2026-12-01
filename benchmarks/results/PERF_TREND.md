@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 195**
+- accepted / 总轮次：**8 / 196**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -217,6 +217,7 @@
 | 193 | `010139` | 2026-12-02T02:25:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness round: min_tokens permanently vetoed a stop string first seen inside the window, so 74/252 HTTP responses echoed the client's stop text and ran to max_tokens; 0/252 patched. Timed path untouched, perf_index recorded honestly as 1.0. |
 | 194 | `022616` | 2026-12-02T03:22:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness round: a non-streaming completion whose client hangs up is decoded to the last token and pins the decode slots (base 100/100/100 tokens and 4.7-5.2 s of blocked canary behind one closed tab; 0/0 tokens and <=2 ms after the fix). Timed path untouched, perf_index recorded honestly as 1.0. |
 | 195 | `032309` | 2026-12-02T03:39:33 | rejected | 1.000 | — → — | — → — | — → — | None/None | CPU KV sizer fail-fast message recommends two remedies that do not work: raising gpu_memory_utilization is inert (budget = available * min(0.5, util), default 0.9), and an explicit num_kvcache_blocks >= 16 bypasses the budget and converts the clean RuntimeError into a measured OOM kill (2800 MiB scope: exit 137, oom_kill 9 -> 10, no traceback). Message-only fix (+5/-2), sizing and guard untouched, 1 red -> 1 green, suite 989 -> 990, accuracy 12/12. |
+| 196 | `034015` | 2026-12-02T03:49:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | /v1/completions tokenized string prompts inline on the uvicorn event loop over an unbounded body, so one oversized -- even rejected -- prompt froze /health, /metrics and all in-flight SSE for the encode: real Qwen3 tokenizer 1 MB = 0.73 s 400 with a 724 ms loop stall (500 KB: 329 ms), linear in body size (18 MB = 19.4 s on real uvicorn, 2 health samples in 19.9 s). Moved the same measurement to asyncio.to_thread: identical 400s, worst loop gap 14-22 ms at 1 MB, health p95 1.7 ms. 1 red (1004 ms) -> 1 green, suite 989 -> 990, accuracy 12/12. |
 
 ## 读图规则
 

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T03:39:35+0800",
+ "generated_at": "2026-12-02T03:49:59+0800",
  "git": {
-  "branch": "bench-dev-improved-032309-agent1",
-  "head_sha": "523c790e",
-  "head_subject": "cycle 032309: mem-032309 stop recommending a remedy that OOM-kills"
+  "branch": "bench-dev-improved-034015-agent1",
+  "head_sha": "b83e0968",
+  "head_subject": "cycle 034015: api-034015 measure prompt length off the event loop"
  },
  "summary": {
-  "cycles": 195,
+  "cycles": 196,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0176993577395392,
@@ -2351,6 +2351,18 @@
    "n": 195,
    "run_id": "032309",
    "created_at": "2026-12-02T03:39:33+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 196,
+   "run_id": "034015",
+   "created_at": "2026-12-02T03:49:55+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
