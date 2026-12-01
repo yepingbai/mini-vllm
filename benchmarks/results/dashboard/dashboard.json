@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-02T05:35:26+0800",
+ "generated_at": "2026-12-02T05:54:52+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "9637800e",
-  "head_subject": "cycle 051250: ledger + regenerated derived artifacts (evidence only)"
+  "head_sha": "f22ada96",
+  "head_subject": "cycle 052121: ledger + regenerated derived artifacts (evidence only)"
  },
  "summary": {
-  "cycles": 204,
+  "cycles": 205,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
-  "latest_perf_index": 1.0032172898475764,
-  "latest_cycle": "052121",
-  "b1": 16.307938920255296,
-  "b8": 81.27989507326622,
-  "prefill_ms": 1311.2316317856312,
-  "b1_delta": "+196.4% vs #1",
-  "b8_delta": "+112.7% vs #1",
-  "prefill_delta": "-5.5% vs #1"
+  "latest_perf_index": 1.0236994404798927,
+  "latest_cycle": "053641",
+  "b1": 16.471781336042916,
+  "b8": 81.58499852950591,
+  "prefill_ms": 1320.432886481285,
+  "b1_delta": "+199.4% vs #1",
+  "b8_delta": "+113.5% vs #1",
+  "prefill_delta": "-4.8% vs #1"
  },
  "cycles": [
   {
@@ -2465,6 +2465,18 @@
    "b1": 16.307938920255296,
    "b8": 81.27989507326622,
    "prefill_ms": 1311.2316317856312,
+   "perf_ok": false
+  },
+  {
+   "n": 205,
+   "run_id": "053641",
+   "created_at": "2026-12-02T05:54:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0236994404798927,
+   "cumulative": 2.1118050198979734,
+   "b1": 16.471781336042916,
+   "b8": 81.58499852950591,
+   "prefill_ms": 1320.432886481285,
    "perf_ok": false
   }
  ],
