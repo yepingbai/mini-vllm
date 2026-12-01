@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T10:09:14+0800",
+ "generated_at": "2026-12-01T10:20:27+0800",
  "git": {
-  "branch": "bench-dev-improved-095921-agent1",
-  "head_sha": "9dfb2899",
-  "head_subject": "loader: refuse a checkpoint tensor that copy_ would broadcast"
+  "branch": "bench-dev-improved-101021-agent1",
+  "head_sha": "b034c31a",
+  "head_subject": "detokenizer: a stop token id must not leak its own text"
  },
  "summary": {
-  "cycles": 143,
+  "cycles": 144,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1727,6 +1727,18 @@
    "n": 143,
    "run_id": "095921",
    "created_at": "2026-12-01T10:09:11+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 144,
+   "run_id": "101021",
+   "created_at": "2026-12-01T10:20:27+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
