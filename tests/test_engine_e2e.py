@@ -280,7 +280,7 @@ def test_model_runner_rejects_a_pool_that_auto_sizes_below_the_floor(monkeypatch
 
     # The auto-size path is the only production route into the re-check: nudge
     # the memory budget down until it can only afford 2 of the 64 required blocks.
-    runner = _bare_model_runner(num_kvcache_blocks=0)
+    runner = _bare_model_runner(num_kvcache_blocks=-1)
     block_bytes = runner._kv_block_bytes()
     monkeypatch.setattr(model_runner, "available_memory_bytes", lambda: 4 * block_bytes)
     with pytest.raises(RuntimeError, match="needs at least 64 blocks"):
@@ -292,7 +292,7 @@ def test_cpu_auto_size_honours_gpu_memory_utilization(monkeypatch):
 
     # CPU auto-size used to hardcode 0.5 * available and ignore the knob, so
     # `--gpu-memory-utilization 0.05` reserved the same pool as 0.9 (10x over).
-    runner = _bare_model_runner(num_kvcache_blocks=0, max_num_seqs=32)
+    runner = _bare_model_runner(num_kvcache_blocks=-1, max_num_seqs=32)
     from types import SimpleNamespace
 
     runner.model = SimpleNamespace(modules=lambda: [])
@@ -303,7 +303,7 @@ def test_cpu_auto_size_honours_gpu_memory_utilization(monkeypatch):
     monkeypatch.setattr(model_runner, "available_memory_bytes", lambda: available)
 
     for util, expected in ((0.05, 100), (0.2, 400), (0.5, 1000), (0.9, 1000), (1.0, 1000)):
-        runner.config.num_kvcache_blocks = 0
+        runner.config.num_kvcache_blocks = -1
         runner.config.gpu_memory_utilization = util
         runner.allocate_kv_cache()
         blocks = runner.config.num_kvcache_blocks
@@ -312,7 +312,7 @@ def test_cpu_auto_size_honours_gpu_memory_utilization(monkeypatch):
         assert blocks * block_bytes <= util * available
 
     # The shipped default (0.9) must resolve to exactly the pre-change pool.
-    runner.config.num_kvcache_blocks = 0
+    runner.config.num_kvcache_blocks = -1
     runner.config.gpu_memory_utilization = 0.9
     runner.allocate_kv_cache()
     assert runner.config.num_kvcache_blocks == int(available * 0.5) // block_bytes
@@ -409,3 +409,39 @@ def test_num_kvcache_blocks_below_the_auto_sentinel_is_rejected(tiny_model):
     for sentinel in (-1, 0):
         auto = Config(tiny_model, max_model_len=128, kvcache_block_size=4, num_kvcache_blocks=sentinel)
         assert auto.num_kvcache_blocks == sentinel
+
+
+def test_zero_blocks_sizes_the_pool_exactly_from_max_model_len(monkeypatch):
+    """``0`` must be a fixed pool, not a second ``-1``.
+
+    Documented at config.py:88-89 ("0 means size the pool exactly from
+    max_model_len").  The allocator branched on ``<= 0``, so 0 fell into the
+    auto-size path and the pool tracked MemAvailable: on the real 0.6B,
+    183 blocks / 10248 MiB at 20.5 GiB free and 625 / 17500 MiB at 35.0 GiB,
+    against a documented 160 blocks / 8960 MiB.
+    """
+    import mini_vllm.engine.model_runner as model_runner
+    from types import SimpleNamespace
+
+    runner = _bare_model_runner(num_kvcache_blocks=0)
+    runner.model = SimpleNamespace(modules=lambda: [])
+    runner.enforce_eager = False  # skip the dense mirror; not under test here
+    block_bytes = runner._kv_block_bytes()
+    min_blocks = (runner.config.max_model_len + runner.block_size - 1) // runner.block_size
+
+    # Free memory must not move a 0-pool: 100 blocks offered, 1e6 blocks offered.
+    for available in (100 * block_bytes, 10**6 * block_bytes):
+        monkeypatch.setattr(model_runner, "available_memory_bytes", lambda a=available: a)
+        runner.config.num_kvcache_blocks = 0
+        runner.allocate_kv_cache()
+        assert runner.config.num_kvcache_blocks == min_blocks
+
+    # ... while -1 still auto-sizes from that same budget (bounded by the
+    # worst-case batch, which for one sequence is exactly min_blocks).
+    monkeypatch.setattr(model_runner, "available_memory_bytes", lambda: 4000 * block_bytes)
+    runner.config.num_kvcache_blocks = -1
+    runner.allocate_kv_cache()
+    worst_case = min_blocks * runner.config.max_num_seqs
+    assert runner.config.num_kvcache_blocks == min(
+        worst_case, int(4000 * block_bytes * 0.5) // block_bytes
+    )

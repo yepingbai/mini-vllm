@@ -22,8 +22,10 @@ _STR_DTYPE_TO_TORCH = {
 class Config:
     """Static engine configuration.
 
-    Only ``model`` is required. ``num_kvcache_blocks`` is computed from the
-    available memory when left at ``-1``.
+    Only ``model`` is required. ``num_kvcache_blocks=-1`` (the default) is
+    computed from the available memory; ``num_kvcache_blocks=0`` sizes the pool
+    exactly from ``max_model_len`` (one full-length sequence) and therefore does
+    not depend on free memory; ``> 0`` is used verbatim.
     """
 
     model: str
@@ -77,7 +79,9 @@ class Config:
         # A pool that cannot hold one full-length sequence can never serve a
         # request: the scheduler preempts its only sequence and then has nowhere
         # to put it.  Reject that up front instead of failing at the first step.
-        # ``0`` means "size the pool from available memory", so it is exempt.
+        # ``-1`` means "size the pool from available memory", so it is exempt;
+        # ``0`` is exempt for the opposite reason -- it is a fixed, exact pool
+        # of one max_model_len sequence and cannot be below that floor.
         if self.max_model_len < 1:
             raise ValueError(f"max_model_len must be positive, got {self.max_model_len}")
         if self.max_num_seqs < 1:

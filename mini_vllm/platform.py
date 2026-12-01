@@ -135,7 +135,7 @@ def _cgroup_int(directory: str, name: str):
         return None
 
 
-def cgroup_memory_headroom_bytes():
+def _cgroup_v2_memory_headroom_bytes():
     """Bytes still available under the tightest enclosing cgroup v2 memory limit.
 
     Returns ``None`` when no numeric limit applies (unlimited container/host, or
@@ -165,13 +165,101 @@ def cgroup_memory_headroom_bytes():
     return max(0, tightest)
 
 
+def _cgroup_v1_root() -> str:
+    """Mount point of the cgroup v1 memory controller (overridable for tests)."""
+    return os.environ.get("MINI_VLLM_CGROUP_V1_ROOT", "/sys/fs/cgroup/memory")
+
+
+def _cgroup_v1_self_path() -> str:
+    """This process's cgroup path in the v1 memory hierarchy.
+
+    v1 spells the controller in the middle field: ``5:memory:/docker/<id>``.
+    Returns ``""`` when the host has no v1 memory controller (pure unified host),
+    in which case the caller keeps whatever the v2 probe found.
+    """
+    try:
+        with open("/proc/self/cgroup", "r", encoding="utf-8") as f:
+            for line in f:
+                parts = line.strip().split(":", 2)
+                if len(parts) == 3 and parts[1] == "memory" and parts[0].isdigit():
+                    return parts[2] or "/"
+    except OSError:
+        pass
+    return ""
+
+
+# cgroup v1 writes the "unlimited" sentinel as ~2**63-4096 rather than "max";
+# treating that as a number would make headroom absurd but harmless, and treating
+# a real huge limit as unlimited is the only safe reading of it.
+_CGROUP_V1_UNLIMITED = 1 << 60
+
+
+def _cgroup_v1_limit(directory: str, name: str):
+    value = _cgroup_int(directory, name)
+    if value is None or value >= _CGROUP_V1_UNLIMITED:
+        return None
+    return value
+
+
+def cgroup_v1_memory_headroom_bytes():
+    """Bytes still available under the tightest enclosing cgroup **v1** limit.
+
+    The v2 reader only understands the ``0::`` unified line and ``memory.max``.
+    A v1-only host has no ``0::`` line at all and a hybrid host puts the memory
+    controller on the v1 hierarchy, so in both cases ``memory.max`` is absent and
+    the v2 probe returns ``None`` -- the budget then silently falls back to
+    host-wide ``MemAvailable`` and the pool is sized against memory the cgroup
+    will not let the process touch. This reads ``memory.limit_in_bytes`` /
+    ``memory.usage_in_bytes`` from the mount point and every ancestor, exactly
+    like the v2 reader, and returns ``None`` when no numeric limit applies.
+    """
+    rel = _cgroup_v1_self_path()
+    if not rel:
+        return None
+    root = _cgroup_v1_root()
+    parts = [p for p in rel.split("/") if p]
+    tightest = None
+    for depth in range(len(parts), -1, -1):
+        directory = os.path.join(root, *parts[:depth]) if depth else root
+        limit = _cgroup_v1_limit(directory, "memory.limit_in_bytes")
+        if limit is None:
+            continue
+        usage = _cgroup_int(directory, "memory.usage_in_bytes") or 0
+        headroom = limit - usage
+        if tightest is None or headroom < tightest:
+            tightest = headroom
+    if tightest is None:
+        return None
+    return max(0, tightest)
+
+
+def cgroup_memory_headroom_bytes():
+    """Tightest headroom over both cgroup versions; ``None`` if neither limits.
+
+    v2 (unified) and v1 (or hybrid, where the memory controller stays on v1) are
+    both probed and the smaller headroom wins, so a host that exposes only one of
+    the two can no longer be mistaken for an unlimited host.
+    """
+    values = [
+        value
+        for value in (
+            _cgroup_v2_memory_headroom_bytes(),
+            cgroup_v1_memory_headroom_bytes(),
+        )
+        if value is not None
+    ]
+    return min(values) if values else None
+
+
 def available_memory_bytes() -> int:
     """Best-effort amount of memory we may still use.
 
-    On CPU hosts this is ``min(MemAvailable, cgroup headroom)``: ``MemAvailable``
-    is host-wide and therefore blind to a container or systemd-scope limit, so a
-    job inside ``MemoryMax=1G`` would otherwise size its KV cache against ~45 GiB
-    and be OOM-killed instead of failing fast with a usable error.
+    On CPU hosts this is ``min(MemAvailable, cgroup headroom)``, where the cgroup
+    headroom is taken over **both** cgroup versions: ``MemAvailable`` is host-wide
+    and therefore blind to a container or systemd-scope limit, so a job inside
+    ``MemoryMax=1G`` (v2) or ``memory.limit_in_bytes=1G`` (v1/hybrid) would
+    otherwise size its KV cache against ~50 GiB and be OOM-killed instead of
+    failing fast with a usable error.
     """
     if is_cuda():
         free, _ = torch.cuda.mem_get_info()

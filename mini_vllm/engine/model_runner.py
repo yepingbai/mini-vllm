@@ -220,7 +220,19 @@ class ModelRunner:
         )
         block_bytes = self._kv_block_bytes()
 
-        if config.num_kvcache_blocks <= 0:
+        # ``0`` is its own documented contract: size the pool exactly for one
+        # max_model_len sequence, independent of how much RAM happens to be free
+        # at launch.  ``< 0`` (the -1 sentinel) is the only auto-size spelling.
+        # Branching on ``<= 0`` here made 0 a second -1, so a supposedly fixed
+        # pool tracked MemAvailable instead: measured on the real 0.6B it
+        # reserved 183 blocks / 10248 MiB at 20.5 GiB free and 625 blocks /
+        # 17500 MiB at 35.0 GiB free, where the documented contract is a fixed
+        # 160 blocks / 8960 MiB.
+        if config.num_kvcache_blocks == 0:
+            config.num_kvcache_blocks = (
+                config.max_model_len + self.block_size - 1
+            ) // self.block_size
+        elif config.num_kvcache_blocks < 0:
             if is_cuda(self.device):
                 free, total = torch.cuda.mem_get_info()
                 used = total - free
