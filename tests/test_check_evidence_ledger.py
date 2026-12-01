@@ -172,7 +172,10 @@ def test_an_accepted_row_that_names_no_artifact_is_only_advisory(tmp_path):
     add_cycle(ledger, gates, "990171", gate_artifact="", decision="accepted")
     report, _, bad = scan(gates)
     assert bad == []
-    assert checks(report, "WARN") == ["A10-artifact-undeclared"]
+    # A11 also speaks here: an accepted row with no metrics block multiplies the
+    # chain and cannot be replayed, so it is disclosed as unverifiable rather
+    # than left silently green (see test_an_unreplayable_row_is_unverifiable).
+    assert checks(report, "WARN") == ["A10-artifact-undeclared", "A11-unverifiable"]
 
 
 # --- the real archive -------------------------------------------------------
@@ -187,3 +190,185 @@ def test_the_real_ledger_resolves_every_in_archive_citation():
                ("124848", "130141")]
     assert len(outside) == 2, "both /tmp-citing rows stay advisory, not errors"
     assert ce.main([str(GATES), "--baseline", str(BASELINE)]) == 0
+
+
+# --- A11: an accepted row must reproduce its own index ---------------------
+#
+# ``perf_index`` is the chain multiplier and, for 7 of the 8 accepted rows, the
+# ledger's stored samples are the only surviving evidence (their gate dirs are
+# gone). Replaying the index from those samples reproduces all 8 recorded values
+# at 0.0e+00, so a mismatch is an exact ERROR with no threshold to argue about.
+
+
+def metrics_of(cycle="172002"):
+    """The real stored metrics/perf_index of an accepted row, to replay."""
+    row = json.loads((ROOT / "benchmarks" / "ledger" / f"{cycle}.json")
+                     .read_text(encoding="utf-8"))
+    return row["metrics"], row["perf_index"]
+
+
+def write_envelope(repo, max_value=1.0290213670611388):
+    """The A/A envelope record the dispersion cut is read from."""
+    p = (repo / "benchmarks" / "results" / "gates" / "aa_calibration"
+         / "summary.json")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"envelope": {"min": 0.9694504025481641,
+                                          "max": max_value, "n": 4}}),
+                 encoding="utf-8")
+    return p
+
+
+def add_accepted(ledger, gates, cycle, *, metrics=None, perf_index=1.0,
+                 created_at="2026-11-30T00:00:00+0800"):
+    gate = gates / cycle
+    gate.mkdir()
+    (gate / "no_gate.json").write_text(
+        json.dumps(dict(RECORD, cycle=cycle)), encoding="utf-8")
+    (gate / "pytest.json").write_text(
+        json.dumps({"passed": 10, "summary": "10 passed"}), encoding="utf-8")
+    row = {"run_id": cycle, "decision": "accepted", "gate_artifact": "",
+           "perf_index": perf_index}
+    if metrics is not None:
+        row["metrics"] = metrics
+    if created_at is not None:
+        row["created_at"] = created_at
+    (ledger / f"{cycle}.json").write_text(json.dumps(row), encoding="utf-8")
+    return row
+
+
+def a11(report, level=None):
+    return [f for f in report if f["check"].startswith("A11-")
+            and (level is None or f["level"] == level)]
+
+
+def test_a_sample_vector_that_does_not_reproduce_the_index_is_an_error(tmp_path):
+    """Rescaling one side's samples moves the replayed index, not the recorded one.
+
+    The recorded perf_index 1.043554161820279 is quoted in the message, so the
+    operator can see both numbers; a row whose evidence no longer supports its
+    own multiplier is an exact ERROR, not a threshold judgement.
+    """
+    repo, ledger, gates = archive(tmp_path)
+    write_envelope(repo)
+    metrics, recorded = metrics_of()
+    metrics["decode_b1"]["candidate"]["primary_tok_s_values"] = [
+        v * 1.10 for v in metrics["decode_b1"]["candidate"]["primary_tok_s_values"]]
+    add_accepted(ledger, gates, "990181", metrics=metrics, perf_index=recorded)
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A11-index-not-reproduced"], bad
+    assert "1.0772402106488101" in bad[0]["msg"], bad[0]["msg"]
+    assert "1.043554161820279" in bad[0]["msg"], bad[0]["msg"]
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+
+def test_a_faithful_row_replays_with_no_error(tmp_path):
+    """The real 172002 samples still support their recorded index exactly."""
+    repo, ledger, gates = archive(tmp_path)
+    write_envelope(repo)
+    metrics, recorded = metrics_of()
+    add_accepted(ledger, gates, "990191", metrics=metrics, perf_index=recorded)
+    report, _, bad = scan(gates)
+    assert bad == [], bad
+    assert a11(report, "ERROR") == []
+    # 172002's own dispersion is the borderline case, so it still warns.
+    assert [f["check"] for f in a11(report, "WARN")] == ["A11-accepted-within-null"]
+
+
+def test_a_rejected_row_is_not_replayed(tmp_path):
+    """A rejected row multiplies nothing, so its numbers are not the chain's."""
+    repo, ledger, gates = archive(tmp_path)
+    write_envelope(repo)
+    metrics, _ = metrics_of()
+    metrics["decode_b1"]["candidate"]["primary_tok_s_values"] = [
+        v * 1.10 for v in metrics["decode_b1"]["candidate"]["primary_tok_s_values"]]
+    add_cycle(ledger, gates, "990201", gate_artifact="")
+    (ledger / "990201.json").write_text(json.dumps({
+        "run_id": "990201", "decision": "rejected", "gate_artifact": "",
+        "perf_index": 1.043554161820279, "metrics": metrics}), encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert bad == [], bad
+    assert a11(report) == []
+
+
+def test_an_unreplayable_accepted_row_is_disclosed_not_green(tmp_path):
+    """One sample per side cannot support a median, so it is a WARN, not trust."""
+    repo, ledger, gates = archive(tmp_path)
+    write_envelope(repo)
+    metrics, recorded = metrics_of()
+    metrics["decode_b8"]["baseline"]["primary_tok_s_values"] = [
+        metrics["decode_b8"]["baseline"]["primary_tok_s_values"][0]]
+    add_accepted(ledger, gates, "990211", metrics=metrics, perf_index=recorded)
+    report, _, bad = scan(gates)
+    assert bad == [], bad
+    assert [f["check"] for f in a11(report)] == ["A11-unverifiable"]
+    assert "fewer than 2 usable" in a11(report)[0]["msg"]
+
+
+def test_the_dispersion_half_is_advisory_on_the_real_archive():
+    """The intact archive stays exit 0 / 0 errors, with 3 new WARNs and no more."""
+    report, _, bad = scan(GATES)
+    assert bad == []
+    assert not a11(report, "ERROR")
+    warned = a11(report, "WARN")
+    assert sorted(f["cycle"] for f in warned) == ["042006", "081008", "172002"]
+    assert all(f["check"] == "A11-accepted-within-null" for f in warned)
+    # The honest limit travels with every one of them.
+    assert all("NON-FINDING, not a certificate" in f["msg"] for f in warned)
+    assert all("1.054" in f["msg"] for f in warned)
+    assert ce.main([str(GATES), "--baseline", str(BASELINE)]) == 0
+
+
+def test_the_cutover_promotes_only_rows_created_after_it(tmp_path, monkeypatch):
+    """One labelled constant; created_at decides, and nothing older is touched."""
+    repo, ledger, gates = archive(tmp_path)
+    write_envelope(repo)
+    metrics, recorded = metrics_of()
+    add_accepted(ledger, gates, "990221", metrics=metrics, perf_index=recorded,
+                 created_at="2026-11-30T04:33:04+0800")
+    add_accepted(ledger, gates, "990231", metrics=metrics, perf_index=recorded,
+                 created_at="2026-12-01T09:00:00+0800")
+    assert ce.A11_ENFORCE_FROM is None, "the shipped default must be advisory-only"
+    monkeypatch.setattr(ce, "A11_ENFORCE_FROM", "2026-12-01T00:00:00+0800")
+    report, _, bad = scan(gates)
+    assert [f["cycle"] for f in bad] == ["990231"], bad
+    assert [f["check"] for f in bad] == ["A11-accepted-within-null"]
+    assert "Enforced from A11_ENFORCE_FROM" in bad[0]["msg"]
+    # A row with no created_at cannot be ordered against the cutover, so it is
+    # never promoted: fail-open on a missing timestamp would be a new ERROR path.
+    add_accepted(ledger, gates, "990235", metrics=metrics, perf_index=recorded,
+                 created_at=None)
+    report, _, bad = scan(gates)
+    assert [(f["cycle"], f["level"]) for f in a11(report)] == [
+        ("990221", "WARN"), ("990231", "ERROR"), ("990235", "WARN")]
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+
+def test_a_missing_envelope_is_warned_but_never_a_pass(tmp_path):
+    """No recorded A/A envelope: the cut is skipped, the exact replay is not."""
+    _, ledger, gates = archive(tmp_path)  # no summary.json written
+    metrics, recorded = metrics_of()
+    add_accepted(ledger, gates, "990241", metrics=metrics, perf_index=recorded)
+    report, _, bad = scan(gates)
+    assert bad == [], bad
+    assert [f["check"] for f in a11(report)] == ["A11-envelope-missing"]
+    assert "still enforced" in a11(report)[0]["msg"]
+    assert a11(report)[0]["cycle"] == "-", "reported once, not once per row"
+    # ... and a tampered row is still refused while the envelope is missing.
+    metrics["decode_b1"]["candidate"]["primary_tok_s_values"] = [
+        v * 1.10 for v in metrics["decode_b1"]["candidate"]["primary_tok_s_values"]]
+    add_accepted(ledger, gates, "990251", metrics=metrics, perf_index=recorded)
+    report, _, bad = scan(gates)
+    assert [f["cycle"] for f in bad] == ["990251"], bad
+    assert [f["check"] for f in bad] == ["A11-index-not-reproduced"]
+
+
+def test_the_report_is_byte_identical_across_runs(tmp_path):
+    """Seeded per row, so the same archive yields the same bytes twice."""
+    repo, ledger, gates = archive(tmp_path)
+    write_envelope(repo)
+    for cycle in ("990261", "990271", "990281"):
+        metrics, recorded = metrics_of()
+        add_accepted(ledger, gates, cycle, metrics=metrics, perf_index=recorded)
+    first, second = scan(gates)[0], scan(gates)[0]
+    assert a11(first) == a11(second)
+    assert a11(first), "the fixture must actually produce findings"

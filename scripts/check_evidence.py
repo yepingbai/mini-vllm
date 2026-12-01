@@ -20,12 +20,19 @@ makes ship the file, so the artifact cannot be present and empty); E4 refuses a
 green claim whose own failed/errors count is non-zero; (G prose ratios,
 advisory) and (A10) the ``gate_artifact`` every ledger row names, which nothing
 opened: the ledger is the archive's index, so a row whose cited evidence has
-been erased must fail here. Usage: python scripts/check_evidence.py [--since CYCLE] [PATH ...]
+been erased must fail here. (A11) every accepted row's ``perf_index`` must be
+reproduced exactly from that row's OWN stored ``primary_tok_s_values`` /
+``ttft_values`` -- an unconditional, threshold-free ERROR -- and a seeded 95%
+bootstrap whose CI does not clear the recorded A/A envelope max is reported as
+a WARN (or as an ERROR only for rows at/after ``A11_ENFORCE_FROM``, which is
+None today); the bootstrap under-covers (it covers 1.0 in only 2 of 4 A/A
+artifacts and gate_aa3's CI contains 1.03), so a PASS is a non-finding, never a
+certificate. Usage: python scripts/check_evidence.py [--since CYCLE] [PATH ...]
 Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 A8 refuses a named path that does not exist and A9 a whole-archive root that
 yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
-import argparse, json, math, os, re, sys
+import argparse, json, math, os, random, re, statistics, sys
 GEN2, BAR = "180002", 1.03
 REQUIRED = ("cycle", "kind", "reason", "decision", "perf_index", "changed_files",
             "timed_path_untouched", "test_suite")
@@ -35,6 +42,22 @@ ROOT = os.path.dirname(HERE)
 # it is a claim about evidence rather than ordinary code history.
 ARTIFACT_ROOTS = ("benchmarks/results/gates/", "benchmarks/ledger/")
 BASELINE = os.path.join(HERE, "evidence_baseline.json")
+# A11: an accepted row's perf_index multiplies the release chain, so it is
+# re-derived from the row's OWN stored samples and a mismatch is an ERROR. That
+# half is unconditional: no threshold, no switch, no opt-in.
+#
+# Dispersion is the advisory half: a seeded 95% bootstrap whose CI does not
+# clear the recorded A/A envelope max is a WARN while A11_ENFORCE_FROM is None.
+# Set it to an ISO-8601 ``created_at`` timestamp (with offset), e.g.
+# "2026-12-01T00:00:00+0800", to turn exactly that finding into an ERROR for
+# accepted rows created at/after it. It compares ``created_at``, NOT ``run_id``:
+# cycle ids are HHMMSS time-of-day only and do not order across days, so
+# "172002" > "142609" lexically even though 172002 was recorded a day earlier.
+# Default None keeps every existing accepted row (all dated 2026-11-30) at WARN.
+A11_ENFORCE_FROM = None
+A11_BOOTSTRAP_DRAWS = 2000
+A11_CASES = ("decode_b1", "decode_b8", "prefill_512")
+A11_ENVELOPE = "benchmarks/results/gates/aa_calibration/summary.json"
 _LINES = {}
 def loc(path, *needles):
     try:
@@ -394,6 +417,193 @@ def check_ledger(rep, paths):
     return rows, declared, resolved
 
 
+def _a11_samples(values):
+    """The usable stored samples for one side, or None when they cannot be replayed.
+
+    The gate keeps only finite positive samples (``run_gate.collect``), so a
+    vector holding anything else is not the vector the index was computed from.
+    Fewer than two samples cannot support a median or a bootstrap, so it is
+    refused rather than given the benefit of the doubt.
+    """
+    if not isinstance(values, list) or len(values) < 2:
+        return None
+    out = [v for v in values if num(v) and math.isfinite(v) and v > 0]
+    return out if len(out) == len(values) else None
+
+
+def _a11_case_ratio(case, block):
+    """One case's ratio from the stored vectors, in ``run_gate.case_ratio``'s direction."""
+    if not isinstance(block, dict):
+        return None
+    base = block.get("baseline") if isinstance(block.get("baseline"), dict) else {}
+    cand = block.get("candidate") if isinstance(block.get("candidate"), dict) else {}
+    key = "ttft_values" if case == "prefill_512" else "primary_tok_s_values"
+    bv, cv = _a11_samples(base.get(key)), _a11_samples(cand.get(key))
+    if not bv or not cv:
+        return None
+    if case == "prefill_512":
+        return statistics.median(bv) / statistics.median(cv)
+    return statistics.median(cv) / statistics.median(bv)
+
+
+def _a11_replay(metrics):
+    """``(case ratios, perf_index)`` re-derived from a row's own samples, or None."""
+    if not isinstance(metrics, dict):
+        return None
+    ratios = []
+    for case in A11_CASES:
+        ratio = _a11_case_ratio(case, metrics.get(case))
+        if ratio is None:
+            return None
+        ratios.append(ratio)
+    return ratios, (ratios[0] * ratios[1] * ratios[2]) ** (1.0 / 3.0)
+
+
+def _a11_bootstrap(metrics, run_id):
+    """Seeded 95% percentile CI of the same index, resampling each side's samples.
+
+    Seeded from the run id so the report is byte-identical across runs. This is
+    the pooled-median bootstrap, not the per-round geomean the standard prefers:
+    7 of the 8 accepted rows store no per-round values, so the pooled vectors are
+    the only dispersion the ledger preserves.
+    """
+    rnd = random.Random("a11:" + str(run_id))
+    draws = []
+    for _ in range(A11_BOOTSTRAP_DRAWS):
+        ratios = []
+        for case in A11_CASES:
+            block = metrics[case]
+            key = "ttft_values" if case == "prefill_512" else "primary_tok_s_values"
+            base, cand = block["baseline"][key], block["candidate"][key]
+            rb = [rnd.choice(base) for _ in base]
+            rc = [rnd.choice(cand) for _ in cand]
+            ratios.append(
+                statistics.median(rb) / statistics.median(rc) if case == "prefill_512"
+                else statistics.median(rc) / statistics.median(rb))
+        draws.append((ratios[0] * ratios[1] * ratios[2]) ** (1.0 / 3.0))
+    draws.sort()
+    return (draws[int(0.025 * A11_BOOTSTRAP_DRAWS)],
+            draws[int(0.975 * A11_BOOTSTRAP_DRAWS) - 1])
+
+
+def _a11_envelope(repo):
+    """The recorded A/A envelope max under `repo`, or None when unreadable."""
+    try:
+        with open(os.path.join(repo, A11_ENVELOPE), encoding="utf-8") as f:
+            envelope = (json.load(f) or {}).get("envelope") or {}
+    except (OSError, ValueError):
+        return None
+    value = envelope.get("max")
+    return float(value) if num(value) and math.isfinite(value) else None
+
+
+def _a11_enforced(row):
+    """Whether the dispersion finding is an ERROR for this row.
+
+    One switch, one comparison: ``created_at`` is an ISO-8601 timestamp that
+    sorts correctly, while ``run_id`` is HHMMSS time-of-day and does not order
+    across days. A row without ``created_at`` is never promoted (it stays WARN).
+    """
+    if A11_ENFORCE_FROM is None:
+        return False
+    created = row.get("created_at")
+    return isinstance(created, str) and created >= A11_ENFORCE_FROM
+
+
+def check_ledger_replay(rep, paths):
+    """A11: an accepted row must reproduce its own perf_index from its own samples.
+
+    ``perf_index`` is the release chain's multiplier, and for 7 of the 8 accepted
+    rows the ledger's metrics are the only surviving evidence (their gate dirs
+    are gone and no gate_artifact is named). Recomputing the index from each
+    row's stored ``primary_tok_s_values`` / ``ttft_values`` with
+    ``run_gate.case_ratio``'s directions (decode = candidate/base primary;
+    prefill = base/candidate ttft) reproduces all 8 recorded values at 0.0e+00,
+    so a mismatch is an exact ERROR -- no threshold, no switch, no opt-in. A row
+    that cannot be replayed (no metrics, <2 usable samples, non-finite) is a
+    WARN, never silently green.
+
+    The second half is dispersion and is ADVISORY: a seeded bootstrap whose 95%
+    CI does not clear the recorded A/A envelope max 1.0290213670611388 is a WARN
+    for every existing row. The single constant ``A11_ENFORCE_FROM`` promotes
+    exactly that finding to ERROR for accepted rows created at/after it, and
+    nothing else; it is None today.
+
+    Honest limit, and why this is advisory: the within-run bootstrap under-covers
+    (it covers 1.0 in only 2 of the 4 archived A/A artifacts, and gate_aa3's CI
+    contains 1.03). At the observed 8-samples/side spread a borderline row needs
+    perf_index ~1.054 to clear the envelope, so a CI that clears it is necessary,
+    not sufficient: a PASS here is a NON-FINDING, not a certificate.
+    """
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return  # A10 already refuses an index that cannot be read
+    envelope = _a11_envelope(repo)
+    envelope_reported = False
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        fp = os.path.join(root, name)
+        try:
+            with open(fp, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue  # ledger_integrity.py owns unreadable rows
+        if not isinstance(row, dict) or str(row.get("decision") or "") != "accepted":
+            continue
+        cyc = str(row.get("run_id") or name[:-5])
+        replay = _a11_replay(row.get("metrics"))
+        recorded = row.get("perf_index")
+        if replay is None or not num(recorded) or not math.isfinite(float(recorded)):
+            add(rep, cyc, "WARN", "A11-unverifiable",
+                "an accepted row multiplies the chain but cannot be replayed from "
+                "its own stored samples (no metrics block, fewer than 2 usable "
+                "primary_tok_s_values/ttft_values per side, or no finite "
+                "perf_index); it is not silently green", fp, loc(fp, '"decision"'))
+            continue
+        ratios, derived = replay
+        if not math.isclose(derived, float(recorded), rel_tol=1e-9, abs_tol=1e-12):
+            add(rep, cyc, "ERROR", "A11-index-not-reproduced",
+                f"perf_index {recorded!r} is not reproduced by this row's own "
+                f"stored samples: replaying the medians of "
+                f"primary_tok_s_values/ttft_values gives {derived!r} (decode_b1 "
+                f"{ratios[0]:.6f}, decode_b8 {ratios[1]:.6f}, prefill_512 "
+                f"{ratios[2]:.6f}); the chain multiplies the recorded value, so "
+                f"this row is not auditable", fp, loc(fp, '"perf_index"'))
+            continue
+        if envelope is None:
+            if not envelope_reported:
+                add(rep, "-", "WARN", "A11-envelope-missing",
+                    f"the A/A calibration {A11_ENVELOPE!r} is missing or "
+                    f"unreadable under {repo!r}, so the dispersion cut cannot be "
+                    f"evaluated; the exact replay above is still enforced, and no "
+                    f"row is certified by its absence",
+                    os.path.join(repo, A11_ENVELOPE), "")
+                envelope_reported = True
+            continue
+        lo, hi = _a11_bootstrap(row["metrics"], cyc)
+        if lo <= envelope:
+            enforced = _a11_enforced(row)
+            add(rep, cyc, "ERROR" if enforced else "WARN", "A11-accepted-within-null",
+                f"95% bootstrap CI [{lo:.4f}, {hi:.4f}] over this row's own "
+                f"samples does not clear the recorded A/A envelope max "
+                f"{envelope:.5f}; the 1.03 bar sits inside that envelope, and a "
+                f"borderline row needs perf_index ~1.054 at 8 samples/side. "
+                f"Advisory: the within-run bootstrap covers 1.0 in only 2 of the "
+                f"4 archived A/A runs and gate_aa3's CI contains 1.03, so a PASS "
+                f"is a NON-FINDING, not a certificate."
+                + (f" Enforced from A11_ENFORCE_FROM={A11_ENFORCE_FROM!r} "
+                   f"(created_at={row.get('created_at')!r}); re-measure with more "
+                   f"rounds (dispersion falls as 1/sqrt(n)) to separate it."
+                   if enforced else ""),
+                fp, loc(fp, '"perf_index"'))
+
+
 def find_gates():
     env = os.environ.get("MINI_VLLM_GATES")
     if env:
@@ -446,6 +656,10 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # the whole archive, and an explicit PATH is exactly how the release check is
     # pinned to one cycle while the rest of the archive is gone.
     ledger_counts[:] = check_ledger(rep, paths)
+    # A11 re-reads the same accepted rows to replay their perf_index and to bound
+    # their dispersion, for the same reason: the rows multiply the release chain
+    # wherever the archive lives, so the PATH argument must not narrow them away.
+    check_ledger_replay(rep, paths)
     scanned = skipped = 0
     for dp in sorted(set(dirs)):
         cyc = os.path.basename(dp.rstrip("/"))
