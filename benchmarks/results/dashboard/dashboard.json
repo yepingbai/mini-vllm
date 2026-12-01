@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T05:15:50+0800",
+ "generated_at": "2026-12-02T05:20:56+0800",
  "git": {
   "branch": "bench-dev-improved-051250-agent1",
-  "head_sha": "28712054",
-  "head_subject": "cycle 050157: ledger + regenerated derived artifacts (evidence only)"
+  "head_sha": "84928696",
+  "head_subject": "cycle 051250: dashboard headline must come from a shipped cycle, not the newest row"
  },
  "summary": {
-  "cycles": 202,
+  "cycles": 203,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -2443,6 +2443,18 @@
    "b1": 16.07683948300159,
    "b8": 81.66679894266125,
    "prefill_ms": 1331.47431910038,
+   "perf_ok": false
+  },
+  {
+   "n": 203,
+   "run_id": "051250",
+   "created_at": "2026-12-02T05:20:54+0800",
+   "decision": "rejected",
+   "perf_index": 0.9986794836529613,
+   "cumulative": 2.1118050198979734,
+   "b1": 16.615287493109136,
+   "b8": 81.20467978565159,
+   "prefill_ms": 1311.1737947911024,
    "perf_ok": false
   }
  ],
