@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T17:53:10+0800",
+ "generated_at": "2026-12-01T18:06:16+0800",
  "git": {
-  "branch": "bench-dev-improved-173425-agent1",
-  "head_sha": "727e1b7f",
-  "head_subject": "cycle 173425: prove an accepted ledger row actually landed on prerelease"
+  "branch": "bench-dev-improved-175339-agent1",
+  "head_sha": "822f1994",
+  "head_subject": "fix(block-manager): guard double allocation with a RuntimeError, not an assert"
  },
  "summary": {
-  "cycles": 170,
+  "cycles": 171,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0277828306106862,
@@ -2051,6 +2051,18 @@
    "n": 170,
    "run_id": "173425",
    "created_at": "2026-12-01T17:53:07+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 171,
+   "run_id": "175339",
+   "created_at": "2026-12-01T18:06:01+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,

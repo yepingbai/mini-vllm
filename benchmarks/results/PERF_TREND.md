@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 170**
+- accepted / 总轮次：**8 / 171**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -192,6 +192,7 @@
 | 168 | `170725` | 2026-12-01T17:26:51 | rejected | 1.028 | 15.78 → 16.33 | 78.57 → 80.80 | 1332 → 1306 | 12/12 | perf_index=1.028<1.03: the rows-aware panel table moved both decode cases in all four rounds and every round is above 1.0, but pooled medians give 1.028 (required product 1.092727, delivered 1.08586) -- about half of the isolated 3.37/6.14 ms GEMM saving survives the engine; accuracy 12/12 exact, pytest 1031 passed, not merged |
 | 169 | `172746` | 2026-12-01T17:33:51 | rejected | 1.000 | — → — | — → — | — → — | None/None | No-gate round: the approved change is an admission-boundary integrality check, not a lever. perf_index=0.999994668 (r_b1=r_b8=1.0 exactly; r_pre=0.999984004 from the measured 21.309 us per-token scan of 512 ids inside the 1332.1135183796287 ms prefill_512 window), so it is 0.00053% below 1.0 and ~5600x inside the A/A half-width 0.029785 (n=4 null band 0.9694504025481641-1.0290213670611388) and no pairing could resolve it. The round is priced as risk retired per line: it closes the type half of the admission door that 163446 deliberately left open, whose blast radius was demonstrated end-to-end (nan/1.5/True each strand a sequence and leak a KV block, pool 64->60, and every later healthy request re-raises forever). |
 | 170 | `173425` | 2026-12-01T17:53:07 | rejected | 1.000 | — → — | — → — | — → — | None/None | no-gate: approved change is confined to scripts/ so perf_index = 1.0 by construction, 9.27% short of the 1.092727 product the bar requires; every perf lane is a measured closure (attention+KV lane deleted = 1.0184, RMSNorm fusion ~1.013, allocator 1.0087, linear residue 1.0005, host scheduling 1.0001) and prefill is pinned ~1.000, so a pass would need ~9.3% off one decode case |
+| 171 | `175339` | 2026-12-01T18:06:01 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | No-gate correctness round, rejected under the release standard because there is no gate pass (perf_index is a declared sentinel, not a measurement). Every perf lane is a measured closure this cycle: attention+KV deleted = index 1.02349 at loadavg 7.0-8.0, linear/GEMM bounded by the retired 1.027783 panel lane plus 1.0005 non-panel residue, host scheduling <= 1.0001, and the only live lever (decode-sampling B==1 KV mirror) priced at r_b1=1.082 -> index 1.0266, below the 1.092727 product. |
 
 ## 读图规则
 
