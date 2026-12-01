@@ -94,6 +94,20 @@ def _unauthorized(detail: str = "invalid or missing API key") -> JSONResponse:
     )
 
 
+def _refuse_fatal_stream(engine) -> None:
+    """Refuse a fatal engine BEFORE the stream's status line is committed.
+
+    ``StreamingResponse`` sends its status line and headers before the first
+    body byte, so a check inside the event generator can only ever produce a
+    200 -- an empty-looking success for a request that will never be served.
+    Raising here, in the handler, keeps a fatal engine on the same code path as
+    the non-streaming refusal (``unhandled_error_handler`` below): one
+    ``server_error`` body whether the client asked for a stream or not.
+    """
+    if engine.is_fatal():
+        raise RuntimeError(f"engine is in a fatal state: {engine.fatal_error}")
+
+
 def _authorize(request: Request, api_key: str | None) -> bool:
     """Return True when the request may proceed."""
     if not api_key:
@@ -375,6 +389,7 @@ def create_app(
         ]
 
         if body.stream:
+            _refuse_fatal_stream(engine)
             return StreamingResponse(
                 _stream_completions(
                     engine, jobs, request_id, model_name, created, include_usage, body.n
@@ -442,6 +457,12 @@ def create_app(
                     continue
                 if isinstance(output, BaseException):
                     yield _sse({"error": {"message": str(output), "type": "engine_error"}})
+                    if engine.is_fatal():
+                        # The sequence can never finish: stop here so the client
+                        # gets one error frame and NO success terminator.  A
+                        # per-request error on a live engine (140620's rejected
+                        # prompt) must keep streaming its siblings to [DONE].
+                        return
                     continue
                 completion = output.outputs[0]
                 delta = completion.delta
@@ -515,6 +536,7 @@ def create_app(
         include_usage = bool((body.stream_options or {}).get("include_usage"))
 
         if body.stream:
+            _refuse_fatal_stream(engine)
             return StreamingResponse(
                 _stream_chat(engine, prompt_ids, body.n, params, request_id, model_name, created, include_usage),
                 media_type="text/event-stream",
@@ -591,6 +613,10 @@ def create_app(
                     continue
                 if isinstance(output, BaseException):
                     yield _sse({"error": {"message": str(output), "type": "engine_error"}})
+                    if engine.is_fatal():
+                        # Same rule as the completions sibling: a dead engine is
+                        # terminal, a rejected request on a live engine is not.
+                        return
                     continue
                 completion = output.outputs[0]
                 if not output.finished:
