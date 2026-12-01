@@ -193,6 +193,84 @@ async def _collect(engine: AsyncLLMEngine, prompt, params: SamplingParams, reque
     return last
 
 
+#: How often a non-streaming handler asks the transport whether its client is
+#: still there.  One wakeup per request per 50 ms costs nothing measurable and
+#: puts the abort latency in the same range the streaming path already has.
+_DISCONNECT_POLL_S = 0.05
+
+
+class ClientDisconnected(Exception):
+    """The client closed the connection before its response was ready."""
+
+
+async def _client_gone(request: Request) -> bool:
+    """True once the transport has delivered an ``http.disconnect`` message.
+
+    ``Request.is_disconnected()`` cannot answer this here: it wraps the receive
+    call in an already-cancelled anyio scope, and the ``BaseHTTPMiddleware``
+    this app installs for request logging turns each of those polls into a
+    ``receive_or_disconnect`` task group that is cancelled before the queued
+    message is read.  Measured on a real socket (same route, same server): bare
+    FastAPI reports the disconnect in 0.30 s, behind this app's logging
+    middleware it reports it 0 out of 200 polls.  Reading ``receive`` directly
+    with a short timeout sees it in 0.30 s in both cases, and the message is
+    idempotent (uvicorn re-delivers ``http.disconnect`` to every later call), so
+    a poll cancelled on the timeout loses nothing.
+    """
+    try:
+        message = await asyncio.wait_for(request.receive(), timeout=_DISCONNECT_POLL_S)
+    except asyncio.TimeoutError:
+        return False
+    return message.get("type") == "http.disconnect"
+
+
+async def _await_or_disconnect(request: Request, work):
+    """Await ``work``, but drop it as soon as the client has gone away.
+
+    ``StreamingResponse`` learns about a disconnect for free: the next body
+    write fails and the generator is closed, which aborts the sequence.  A
+    non-streaming handler writes nothing until its last byte, so nothing ever
+    asks the transport whether the caller is still there.  Without this watcher
+    the engine decodes the whole ``max_tokens`` for a socket nobody reads
+    (measured on the real server: 100/100 tokens and 8.3 s of engine time after
+    the client left, where the streaming form of the same request produced 0
+    tokens and freed the slot at once).
+
+    Cancelling the awaiting task closes ``AsyncLLMEngine.generate`` at its
+    ``await``; the ``finally`` there queues the engine-side abort, so the
+    sequence stops within one poll interval.
+    """
+    task = asyncio.ensure_future(work)
+    try:
+        while True:
+            done, _ = await asyncio.wait({task}, timeout=_DISCONNECT_POLL_S)
+            if done:
+                return task.result()
+            if await _client_gone(request):
+                raise ClientDisconnected
+    finally:
+        if not task.done():
+            task.cancel()
+            try:
+                await task
+            except BaseException:  # noqa: BLE001 - our own cancellation wins
+                pass
+
+
+def _client_disconnected() -> JSONResponse:
+    """499 (nginx's "client closed request"); there is no socket left to read it."""
+    return JSONResponse(
+        status_code=499,
+        content={
+            "error": {
+                "message": "client disconnected before the response was ready",
+                "type": "client_error",
+                "code": "client_disconnected",
+            }
+        },
+    )
+
+
 def _usage_dict(usage) -> dict:
     return {
         "prompt_tokens": usage.prompt_tokens,
@@ -344,7 +422,7 @@ def create_app(
 
     # -------------------------------------------------------------- completions
     @app.post("/v1/completions")
-    async def create_completion(body: CompletionRequest):
+    async def create_completion(body: CompletionRequest, request: Request):
         prompts = _normalize_prompts(body.prompt)
         if not prompts:
             raise HTTPException(status_code=400, detail="prompt must not be empty")
@@ -407,9 +485,15 @@ def create_app(
                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
             )
 
-        results = await asyncio.gather(
-            *[_collect(engine, prompt, p, rid) for _, prompt, rid, p in jobs]
-        )
+        try:
+            results = await _await_or_disconnect(
+                request,
+                asyncio.gather(
+                    *[_collect(engine, prompt, p, rid) for _, prompt, rid, p in jobs]
+                ),
+            )
+        except ClientDisconnected:
+            return _client_disconnected()
         choices = []
         prompt_tokens = completion_tokens = 0
         for (index, _, _, _), result in zip(jobs, results):
@@ -517,7 +601,7 @@ def create_app(
 
     # ----------------------------------------------------------- chat interface
     @app.post("/v1/chat/completions")
-    async def create_chat_completion(body: ChatCompletionRequest):
+    async def create_chat_completion(body: ChatCompletionRequest, request: Request):
         if not body.messages:
             raise HTTPException(status_code=400, detail="messages must not be empty")
 
@@ -552,12 +636,18 @@ def create_app(
                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
             )
 
-        results = await asyncio.gather(
-            *[
-                _collect(engine, prompt_ids, _candidate_params(params, j), f"{request_id}-{j}")
-                for j in range(body.n)
-            ]
-        )
+        try:
+            results = await _await_or_disconnect(
+                request,
+                asyncio.gather(
+                    *[
+                        _collect(engine, prompt_ids, _candidate_params(params, j), f"{request_id}-{j}")
+                        for j in range(body.n)
+                    ]
+                ),
+            )
+        except ClientDisconnected:
+            return _client_disconnected()
         choices = []
         completion_tokens = 0
         for index, output in enumerate(results):
