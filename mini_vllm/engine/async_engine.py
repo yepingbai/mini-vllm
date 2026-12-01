@@ -392,6 +392,12 @@ class AsyncLLMEngine:
         else:  # a request aborted before it was ever admitted
             text, token_ids, prompt_token_ids, usage = "", [], [], UsageInfo()
         state.finished = True
+        # Same ordering as the terminal branch of ``_process``: drop the
+        # reservation first so an abort/stop-string retry with the same
+        # request_id in the same loop slice is not refused by ``_claim``.
+        if seq is not None:
+            self._seq_to_request.pop(seq.seq_id, None)
+        self._requests.pop(state.request_id, None)
         self._emit(
             state,
             RequestOutput(
@@ -404,9 +410,6 @@ class AsyncLLMEngine:
             ),
         )
         self._emit(state, _DONE)
-        if seq is not None:
-            self._seq_to_request.pop(seq.seq_id, None)
-        self._requests.pop(state.request_id, None)
 
     def _process(self, outputs) -> None:
         for output in outputs:
@@ -460,6 +463,15 @@ class AsyncLLMEngine:
             self._totals["prompt_tokens"] += usage.prompt_tokens
             self._totals["generation_tokens"] += usage.completion_tokens
             state.finished = True
+            # Release the reservation BEFORE publishing the terminal output.
+            # ``_claim`` refuses an id that is still in ``_requests``, and the
+            # consumer resumes as soon as the item is published -- with no
+            # ``await`` in between when the next call is the same coroutine, so
+            # a legal "stream it, then retry with the same id" idiom was refused
+            # with ValueError('request_id ... is already in flight') whenever
+            # the worker lost this two-instruction race.
+            self._seq_to_request.pop(seq.seq_id, None)
+            self._requests.pop(state.request_id, None)
             self._emit(
                 state,
                 RequestOutput(
@@ -480,8 +492,6 @@ class AsyncLLMEngine:
                 ),
             )
             self._emit(state, _DONE)
-            self._seq_to_request.pop(seq.seq_id, None)
-            self._requests.pop(state.request_id, None)
 
     @staticmethod
     def _usage(seq) -> UsageInfo:
