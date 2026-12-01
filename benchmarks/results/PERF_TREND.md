@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 197**
+- accepted / 总轮次：**8 / 198**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -219,6 +219,7 @@
 | 195 | `032309` | 2026-12-02T03:39:33 | rejected | 1.000 | — → — | — → — | — → — | None/None | CPU KV sizer fail-fast message recommends two remedies that do not work: raising gpu_memory_utilization is inert (budget = available * min(0.5, util), default 0.9), and an explicit num_kvcache_blocks >= 16 bypasses the budget and converts the clean RuntimeError into a measured OOM kill (2800 MiB scope: exit 137, oom_kill 9 -> 10, no traceback). Message-only fix (+5/-2), sizing and guard untouched, 1 red -> 1 green, suite 989 -> 990, accuracy 12/12. |
 | 196 | `034015` | 2026-12-02T03:49:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | /v1/completions tokenized string prompts inline on the uvicorn event loop over an unbounded body, so one oversized -- even rejected -- prompt froze /health, /metrics and all in-flight SSE for the encode: real Qwen3 tokenizer 1 MB = 0.73 s 400 with a 724 ms loop stall (500 KB: 329 ms), linear in body size (18 MB = 19.4 s on real uvicorn, 2 health samples in 19.9 s). Moved the same measurement to asyncio.to_thread: identical 400s, worst loop gap 14-22 ms at 1 MB, health p95 1.7 ms. 1 red (1004 ms) -> 1 green, suite 989 -> 990, accuracy 12/12. |
 | 197 | `035026` | 2026-12-02T04:17:26 | rejected | 1.000 | — → — | — → — | — → — | None/None | Request-path prompt tokenization ran on the uvicorn event loop over an unbounded body: 2 MB chat body stalled the loop 1691 ms (real uvicorn, /health sampled from a separate process), /v1/completions 1499 ms, /v1/tokenize 1532 ms, 0.25 MB chat 118 ms, and the chat/completions stalls precede the max_model_len guard so a to-be-refused 400 froze the server. Fixed by moving three sites onto one dedicated single-worker thread (43 / 137 / 560 / 3 ms after). No perf_index is claimed and none is possible: the change is in the FastAPI layer and bench_gate.py never constructs the app. |
+| 198 | `041759` | 2026-12-02T04:25:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate sentinel: the accepted change (api-041759, model-name validation on /v1/completions and /v1/chat/completions) is confined to mini_vllm/server/api_server.py and one new test; benchmarks/bench_gate.py drives LLMEngine/AsyncLLMEngine directly and never constructs the FastAPI app, so the timed path cannot observe it. perf_index records 1.0 by definition, not by measurement. |
 
 ## 读图规则
 
