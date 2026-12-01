@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T09:26:35+0800",
+ "generated_at": "2026-12-01T09:59:04+0800",
  "git": {
-  "branch": "bench-dev-improved-090436-agent1",
-  "head_sha": "7407a313",
-  "head_subject": "api-server: a token id outside the vocabulary must not kill the engine"
+  "branch": "bench-dev-improved-092654-agent1",
+  "head_sha": "771f076f",
+  "head_subject": "sampling: a top_k that cannot be an int32 must not brick the engine"
  },
  "summary": {
-  "cycles": 141,
+  "cycles": 142,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1703,6 +1703,18 @@
    "n": 141,
    "run_id": "090436",
    "created_at": "2026-12-01T09:26:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 142,
+   "run_id": "092654",
+   "created_at": "2026-12-01T09:59:04+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,

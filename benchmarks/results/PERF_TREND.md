@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 141**
+- accepted / 总轮次：**8 / 142**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -163,6 +163,7 @@
 | 139 | `082843` | 2026-12-01T08:40:11 | rejected | 1.000 | — → — | — → — | — → — | None/None | The 081107 degenerate-row fallback re-admitted ids that min_tokens had banned: an empty-support row drew uniformly over the whole vocabulary (58/400 fixed-seed draws were the banned id, drawn set covered all 8 ids), and the patch draws uniformly over the unbanned ids instead (0/400, drawn set {0,2,3,4,5,6,7}) for all-NaN, all-+inf and NaN-with-banned--inf rows. Silent wrong-token emission in code that shipped one cycle ago; healthy digests identical, accuracy 12/12, suite 838 to 839. |
 | 140 | `084118` | 2026-12-01T09:03:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | The published report contradicted the ledger that generates it, on the ordinary path, every cycle: CPU 0.46 vs 0.883/0.914, throughput falling 23 to 13 vs 10.12 to 13.46 (a 33 percent rise), in-batch TTFT within 1 percent vs an 8.2x move in the same S6 cell with no S7 row, prefill single-digit percent vs 35.5 percent. The renderer re-emitted those fourteen literals verbatim and prelease_publish --check never reads RESULTS.md, so the defect was undetected, committed and self-reproducing. Each number is now derived from the row it names and an absent row fails closed to 未验证. |
 | 141 | `090436` | 2026-12-01T09:26:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | One schema-legal POST kills the server: an out-of-vocabulary or negative prompt token id passes request validation, raises IndexError on the engine thread at embed_head.py:35, and every later request returns 500 with /health 200 -> 503 until restart. Undetected, unrecoverable and self-propagating, on the ordinary remote request path. Ids are now validated against engine.config.vocab_size before admission, negatives rejected, unknown bound fails closed. |
+| 142 | `092654` | 2026-12-01T09:59:04 | rejected | 1.000 | — → — | — → — | — → — | None/None | A schema-legal top_k = 2**31 kills the engine: the sequence is admitted, its KV blocks are charged, and only then does the int32 sampler tensor raise, leaving the poisoned row in Scheduler.running so every later step re-raises for unrelated healthy requests (running/free 1/63, 2/62, 3/61, 4/60; restart only). Refuse top_k above 2**31-1 at construction; nothing the sampler could honour is refused. |
 
 ## 读图规则
 
