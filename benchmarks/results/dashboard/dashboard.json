@@ -1,22 +1,24 @@
 {
- "generated_at": "2026-12-02T06:20:06+0800",
+ "generated_at": "2026-12-02T06:24:30+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "28eeaa0b",
-  "head_subject": "cycle 055510: publish ledger + derived artifacts on prerelease"
+  "branch": "bench-dev-improved-062041-agent1",
+  "head_sha": "c55dab50",
+  "head_subject": "cycle 060435: publish ledger + derived artifacts on prerelease"
  },
  "summary": {
   "cycles": 207,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
-  "latest_perf_index": 1.016652347528514,
-  "latest_cycle": "060435",
-  "b1": 16.467904063289147,
-  "b8": 81.45680780889617,
-  "prefill_ms": 1307.4331330135465,
-  "b1_delta": "+199.4% vs #1",
-  "b8_delta": "+113.2% vs #1",
-  "prefill_delta": "-5.8% vs #1"
+  "latest_perf_index": 1.043554161820279,
+  "latest_cycle": "172002",
+  "latest_cycle_decision": "accepted",
+  "latest_cycle_n": 76,
+  "b1": 16.231463287187903,
+  "b8": 79.23574815981877,
+  "prefill_ms": 1328.4919932484627,
+  "b1_delta": "+195.1% vs #1",
+  "b8_delta": "+107.4% vs #1",
+  "prefill_delta": "-4.3% vs #1"
  },
  "cycles": [
   {

@@ -283,6 +283,19 @@ def load_versions(versions_dir: Path = VERSIONS) -> list[dict]:
 
 
 def latest_measured(cycles: list[dict]) -> dict | None:
+    """The cycle whose throughput is "current": the newest one that SHIPPED.
+
+    ``perf_index``/``metrics`` say whether a row *has* numbers; they say
+    nothing about whether that branch was merged.  Reading the newest row that
+    merely carries a number published rejected 060435 (perf_index 1.0167,
+    ``perf_index=1.017<1.03``) as the board headline while ``PERF_TREND.md``
+    reported accepted 172002 (1.043554).  Ship status decides, not the recency
+    of a number; the newest sampled row is only a fallback for an archive that
+    has no accepted sample at all.
+    """
+    for cycle in reversed(cycles):
+        if cycle["accepted"] and any(cycle["cases"][c]["candidate"] for c in CASES):
+            return cycle
     for cycle in reversed(cycles):
         if any(cycle["cases"][c]["candidate"] for c in CASES):
             return cycle
@@ -840,6 +853,8 @@ def build_model(cycles: list[dict], versions: list[dict], meta: dict) -> dict:
             "cumulative": cumulative,
             "latest_perf_index": measured["perf_index"] if measured else None,
             "latest_cycle": measured["run_id"] if measured else None,
+            "latest_cycle_decision": measured["decision"] if measured else None,
+            "latest_cycle_n": measured["n"] if measured else None,
             "b1": case_value(measured, "decode_b1"),
             "b8": case_value(measured, "decode_b8"),
             "prefill_ms": case_value(measured, "prefill_512"),

@@ -275,3 +275,83 @@ def test_load_versions_reads_the_real_index(tmp_path):
     (root / "v001" / "manifest.json").write_text(json.dumps({"version": "v001"}))
     (root / "index.json").write_text(json.dumps({"versions": [{"version": "v002"}]}))
     assert [v["version"] for v in dash.load_versions(root)] == ["v001", "v002"]
+
+
+# --------------------------------------------------------------------------- #
+# headline provenance -- the board must publish a shipped cycle, not the
+# newest cycle that happens to carry numbers
+# --------------------------------------------------------------------------- #
+
+
+def _summary() -> dict:
+    return dash.build_model(dash.load_cycles(), [], dash.git_meta())["summary"]
+
+
+def _synthetic(run_id: str, accepted: bool, candidate: float | None = 1.0) -> dict:
+    return {
+        "run_id": run_id,
+        "accepted": accepted,
+        "cases": {case: {"candidate": candidate} for case in dash.CASES},
+    }
+
+
+def test_headline_kpi_is_the_newest_accepted_sample():
+    """The board must never publish a rejected row as current performance.
+
+    RED before the fix: ``latest_measured`` returned the newest row carrying a
+    candidate number regardless of ``decision``, so rejected 060435 (perf_index
+    1.0167, failure_reasons ``perf_index=1.017<1.03``) was published as the
+    board headline while ``PERF_TREND.md`` reported accepted 172002 (1.043554).
+    The two committed artifacts disagreed about what "current" means, and the
+    public KPI page advertised an unshipped measurement as the shipped state.
+    """
+    cycles = dash.load_cycles()
+    summary = _summary()
+    published = next(c for c in cycles if c["run_id"] == summary["latest_cycle"])
+    assert published["accepted"], (
+        f"board headline is {published['run_id']} ({published['decision']}, "
+        f"perf_index {published['perf_index']}); a rejected row must never be "
+        "published as current performance"
+    )
+    accepted_samples = [
+        c for c in cycles
+        if c["accepted"] and any(c["cases"][k]["candidate"] for k in dash.CASES)
+    ]
+    newest = max(accepted_samples, key=lambda c: (c["created_at"], c["run_id"]))
+    assert published["run_id"] == newest["run_id"]
+    assert summary["latest_perf_index"] == pytest.approx(newest["perf_index"])
+
+
+def test_summary_names_the_cycle_decision_and_index():
+    """The board must say *why* that cycle is the current one."""
+    cycles = dash.load_cycles()
+    summary = _summary()
+    published = next(c for c in cycles if c["run_id"] == summary["latest_cycle"])
+    assert summary["latest_cycle_decision"] == published["decision"] == "accepted"
+    assert summary["latest_cycle_n"] == published["n"]
+
+
+def test_latest_measured_prefers_the_newest_accepted_sample():
+    """A newer rejected row must not evict an older accepted headline."""
+    cycles = [
+        _synthetic("100001", accepted=True, candidate=1.044),
+        _synthetic("120002", accepted=False, candidate=1.017),
+    ]
+    chosen = dash.latest_measured(cycles)
+    assert chosen is not None and chosen["run_id"] == "100001"
+
+
+def test_latest_measured_falls_back_to_the_newest_sample():
+    """An archive with no accepted sample must still publish something.
+
+    The accepted-first rule may not turn a legacy all-rejected archive into a
+    null headline: the newest sampled row is the fallback, so the board keeps
+    rendering instead of blanking out.
+    """
+    cycles = [
+        _synthetic("100001", accepted=False, candidate=1.010),
+        _synthetic("120002", accepted=False, candidate=0.994),
+        _synthetic("130003", accepted=False, candidate=None),
+    ]
+    chosen = dash.latest_measured(cycles)
+    assert chosen is not None and chosen["run_id"] == "120002"
