@@ -8,7 +8,7 @@ import torch.distributed as dist
 from multiprocessing.synchronize import Event
 from multiprocessing.shared_memory import SharedMemory
 
-from mini_vllm.config import Config
+from mini_vllm.config import Config, kv_block_bytes
 from mini_vllm.engine.sequence import Sequence
 from mini_vllm.layers.sampler import Sampler
 from mini_vllm.models import get_model_class
@@ -197,18 +197,13 @@ class ModelRunner:
             torch.cuda.empty_cache()
 
     def _kv_block_bytes(self) -> int:
-        hf_config = self.hf_config
-        num_kv_heads = hf_config.num_key_value_heads // self.world_size
-        head_dim = getattr(hf_config, "head_dim", None) or (
-            hf_config.hidden_size // hf_config.num_attention_heads
-        )
-        return (
-            2
-            * hf_config.num_hidden_layers
-            * self.block_size
-            * num_kv_heads
-            * head_dim
-            * self.config.dtype.itemsize
+        # Delegates to the shared helper so the Config-time bound and the real
+        # allocation can never disagree about the geometry.
+        return kv_block_bytes(
+            self.hf_config,
+            block_size=self.block_size,
+            dtype=self.config.dtype,
+            tensor_parallel_size=self.world_size,
         )
 
     def allocate_kv_cache(self) -> None:

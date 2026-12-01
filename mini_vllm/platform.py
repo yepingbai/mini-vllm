@@ -165,15 +165,22 @@ def cgroup_memory_headroom_bytes():
     return max(0, tightest)
 
 
-def available_memory_bytes() -> int:
-    """Best-effort amount of memory we may still use.
+def available_memory_bytes(device=None) -> int:
+    """Best-effort amount of memory still usable for an allocation on ``device``.
 
-    On CPU hosts this is ``min(MemAvailable, cgroup headroom)``: ``MemAvailable``
-    is host-wide and therefore blind to a container or systemd-scope limit, so a
-    job inside ``MemoryMax=1G`` would otherwise size its KV cache against ~45 GiB
-    and be OOM-killed instead of failing fast with a usable error.
+    ``device=None`` means this host's RAM: ``min(MemAvailable, cgroup headroom)``.
+    ``MemAvailable`` is host-wide and therefore blind to a container or
+    systemd-scope limit, so a job inside ``MemoryMax=1G`` would otherwise size its
+    KV cache against ~45 GiB and be OOM-killed instead of failing fast with a
+    usable error.  A CUDA device reports that GPU's free VRAM instead.
+
+    The device is an explicit argument because there is no safe default: the
+    engine may run on CPU inside a GPU host (``--device cpu``), where reporting
+    VRAM would be the larger error of the two, and ``is_cuda()`` with no argument
+    is always False (``str(None)`` does not start with "cuda") -- which made the
+    CUDA branch below unreachable until a caller passed a device.
     """
-    if is_cuda():
+    if is_cuda(device):
         free, _ = torch.cuda.mem_get_info()
         return int(free)
     mem_available = _mem_available_bytes()
