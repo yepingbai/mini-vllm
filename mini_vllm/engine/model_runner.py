@@ -405,6 +405,16 @@ class ModelRunner:
             # charge the step a write it can never repay.  The row is rebuilt
             # from the paged cache if this sequence later joins a batch.
             return
+        if not is_prefill and len({len(seq) for seq in seqs}) > 1:
+            # Mixed-length decode: the dense read is masked by ``context_lens``,
+            # but a row shorter than the longest leaves positions past its own
+            # length holding another generation's tokens, and the batched SDPA
+            # does not exclude them reliably on this backend (cycle 130141:
+            # three prompts of length 16/6/18 decoded to [15,0,0,0] vs the
+            # reference [15,21,80,44], with the paged gather exact).  The mirror
+            # is only a bandwidth win when every row reads the same length, so
+            # ragged batches take the paged gather.
+            return
         self._mirror_step += 1
         stride = self.mirror_stride
         plan: dict[int, tuple[int, int, int]] = {}
