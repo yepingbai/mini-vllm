@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 163**
+- accepted / 总轮次：**8 / 164**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -185,6 +185,7 @@
 | 161 | `150015` | 2026-12-01T15:16:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | No perf claim; spent on the live ordinary-path defect at the head of the queue since 140620: a dead engine answered stream=true with HTTP 200 and a terminal data: [DONE] while /health said 503 and stream=false said 500, so a cheap status-plus-terminator check recorded success. A fatal engine is now refused before the status line is committed, through the same handler as the non-stream 500, and a fatal mid-stream stops after one error frame with no usage chunk and no [DONE]. |
 | 162 | `151625` | 2026-12-01T15:33:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | No perf claim; the cycle was spent on the archive's own record, which is what the release standard asks the evidence chain to protect. A11 replays an accepted row against itself, so a coherent forgery - edit a stored sample and rewrite perf_index to match - passes today and, on 172002, even silences its own advisory. A12 opens the one independent in-archive witness the row itself cites and compares it leaf-for-leaf, fails closed on an emptied witness, leaves A10's jurisdiction intact, and keeps the intact archive at exit 0 / 0 errors / 16 byte-identical WARNs. No gate was run because no proposal requested one and none could pass one: every candidate this round was a read-only validator change, an HTTP-surface refusal, an init-time memory-oracle no-op, a test-only pin, a retirement memo or registry prose - so a 4-round gate could only sample the 0.97-1.03 A/A null band. |
 | 163 | `153348` | 2026-12-01T15:48:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | No perf claim; the one slot went to a live client-facing defect. The approved change is a single /v1/completions pre-flight branch that refuses a zero-token prompt before the status line, so stream=false (400 invalid_request_error) and stream=true (HTTP 200 + engine_error frame + [DONE]) stop disagreeing about the same request; it reuses the engine's own message text and error_response path so the bodies are byte-identical, and covers all zero-token spellings including a batch member. No gate: every candidate priced its variable at exactly 1.000 (pre-flight branch unreachable from the timed program, a clamp that never binds at the pinned block count, a dead predicate, test/validator files, two registry rows and a retirement memo), so a 4-round gate could only sample the 0.9694-1.0290 A/A null band. |
+| 164 | `154905` | 2026-12-01T16:06:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | No perf claim; A13 closes the last unopened witness: the frozen versions/vNNN bundle for 7 of 8 accepted rows. No gate requested or possible (all eight proposals priced 1.000). |
 
 ## 读图规则
 

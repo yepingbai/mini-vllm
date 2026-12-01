@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T15:48:41+0800",
+ "generated_at": "2026-12-01T16:06:36+0800",
  "git": {
-  "branch": "bench-dev-improved-153348-agent1",
-  "head_sha": "59dedede",
-  "head_subject": "fix(153348): refuse zero-token /v1/completions prompts in the pre-flight loop"
+  "branch": "bench-dev-improved-154905-agent1",
+  "head_sha": "25a692f0",
+  "head_subject": "feat(154905): A13 binds each accepted row to its frozen versions/vNNN bundle"
  },
  "summary": {
-  "cycles": 163,
+  "cycles": 164,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 0.992630839088761,
@@ -1967,6 +1967,18 @@
    "n": 163,
    "run_id": "153348",
    "created_at": "2026-12-01T15:48:40+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 164,
+   "run_id": "154905",
+   "created_at": "2026-12-01T16:06:34+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
