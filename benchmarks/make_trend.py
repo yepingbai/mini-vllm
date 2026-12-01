@@ -3,7 +3,8 @@
 Usage::
 
     python benchmarks/make_trend.py
-    # writes benchmarks/results/PERF_TREND.md and figs/perf_trend.svg
+    python benchmarks/make_trend.py --out-dir /tmp/trend
+    # writes PERF_TREND.md and figs/{perf_trend,perf_abs}.svg
 """
 
 from __future__ import annotations
@@ -74,10 +75,15 @@ def throughput(entry: dict, case: str, side: str):
     return metric(entry, case, side, "decode_tok_s") or metric(entry, case, side, "out_tok_s")
 
 
-def main() -> None:
+def main(out_dir: Path | None = None) -> None:
+    # ``--out-dir`` exists so ``prelease_publish.py --check`` can render the
+    # report and its figures into a temp dir and byte-compare them; the default
+    # keeps the module-level paths the tests monkeypatch.
+    results = Path(out_dir) if out_dir is not None else RESULTS
+    figs = results / "figs"
     entries = load()
-    RESULTS.mkdir(parents=True, exist_ok=True)
-    FIGS.mkdir(parents=True, exist_ok=True)
+    results.mkdir(parents=True, exist_ok=True)
+    figs.mkdir(parents=True, exist_ok=True)
 
     accepted = [e for e in entries if e.get("decision") == "accepted" and e.get("perf_index")]
     cumulative = 1.0
@@ -107,7 +113,7 @@ def main() -> None:
         title="mini-vllm CPU perf_index by optimization cycle",
         height=360,
     )
-    (FIGS / "perf_trend.svg").write_text(perf_svg)
+    (figs / "perf_trend.svg").write_text(perf_svg)
 
     b1_base = [throughput(e, "decode_b1", "baseline") for e in entries]
     b8_base = [throughput(e, "decode_b8", "baseline") for e in entries]
@@ -127,7 +133,7 @@ def main() -> None:
         title="Absolute decode throughput (B=1 / B=8)",
         height=360,
     )
-    (FIGS / "perf_abs.svg").write_text(abs_svg)
+    (figs / "perf_abs.svg").write_text(abs_svg)
 
     latest = accepted[-1] if accepted else None
     lines = [
@@ -194,9 +200,19 @@ def main() -> None:
         "- 累计倍数只乘 accepted 的 perf_index，用于看长期方向，不替代逐轮门禁。",
         "",
     ]
-    (RESULTS / "PERF_TREND.md").write_text("\n".join(lines) + "\n")
-    print(f"wrote {RESULTS / 'PERF_TREND.md'} ({len(entries)} cycles)")
+    (results / "PERF_TREND.md").write_text("\n".join(lines) + "\n")
+    print(f"wrote {results / 'PERF_TREND.md'} ({len(entries)} cycles)")
+
+
+def _cli(argv: list[str] | None = None) -> int:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="render PERF_TREND.md and figs/*.svg from the ledger")
+    parser.add_argument("--out-dir", default="", help="write here instead of benchmarks/results")
+    args = parser.parse_args(argv)
+    main(Path(args.out_dir) if args.out_dir else None)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(_cli())

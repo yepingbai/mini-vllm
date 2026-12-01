@@ -20,8 +20,10 @@ Outputs::
 
     benchmarks/results/dashboard/index.html    # the board
     benchmarks/results/dashboard/dashboard.json
-    benchmarks/results/figs/perf_trend.svg     # same curve, for RESULTS.md embeds
-    benchmarks/results/figs/perf_abs.svg
+
+``benchmarks/results/figs/*.svg`` are owned by ``benchmarks/make_trend.py`` only:
+that report embeds them, and two renderers of the same path is how the committed
+SVG silently became the dashboard's variant instead of the trend's.
 """
 
 from __future__ import annotations
@@ -1070,10 +1072,9 @@ def write_dashboard(
     }
     (out_dir / "dashboard.json").write_text(json.dumps(compact, ensure_ascii=False, indent=1) + "\n")
 
-    if figs:
-        FIGS.mkdir(parents=True, exist_ok=True)
-        (FIGS / "perf_trend.svg").write_text(_standalone(perf_figure(model)))
-        (FIGS / "perf_abs.svg").write_text(_standalone(absolute_figure(model)))
+    # ``figs`` is kept for CLI compatibility but no longer writes anything:
+    # ``benchmarks/results/figs/*.svg`` has exactly one owner, make_trend.py.
+    # The dashboard embeds its own SVG inline in index.html instead.
 
     return {
         "cycles": len(cycles),

@@ -10,7 +10,9 @@ It performs, in order:
    run was an accepted merge (idempotent, so re-running is safe);
 2. ``scripts/gate_registry.py``      — rewrite ``results/gate_registry.json`` and
    ``results/GATE_REGISTRY.md`` from the ledger (see below);
-3. ``benchmarks/make_trend.py``      — refresh ``PERF_TREND.md`` + ``figs/*.svg``;
+3. ``benchmarks/make_trend.py``      — refresh ``PERF_TREND.md`` + ``figs/*.svg``
+   (the sole writer of those three files; ``make_dashboard.py`` no longer
+   overwrites the figures with its own renderer);
 4. ``benchmarks/make_dashboard.py``  — refresh ``results/dashboard/index.html``
    and ``dashboard.json``;
 4b. ``benchmarks/make_live_dashboard.py`` and ``benchmarks/make_live_cycles.py``
@@ -77,6 +79,13 @@ LIVE_CYCLES_FILE = "live-cycles.html"
 LIVE_CYCLES_DATA_FILE = "live-cycles-data.js"
 LEDGER_INDEX_FILE = "ledger-index.json"
 LIVE_FILES = (LIVE_FILE, LIVE_CYCLES_FILE, LIVE_CYCLES_DATA_FILE, LEDGER_INDEX_FILE)
+
+#: The trend report and its figures are written by ``make_trend.py`` and by
+#: nothing else.  They are anchored at import (like ``DASHBOARD``) so tests that
+#: monkeypatch ``RESULTS`` for the registry do not redirect this check.
+PERF_TREND = RESULTS / "PERF_TREND.md"
+FIG_DIR = RESULTS / "figs"
+FIG_FILES = ("perf_trend.svg", "perf_abs.svg")
 
 #: Gate-registry artifacts, both written by ``gate_registry.write_registry``.
 REGISTRY_FILES = ("gate_registry.json", "GATE_REGISTRY.md")
@@ -258,9 +267,48 @@ def stale_registry_paths() -> list[str]:
     return stale
 
 
+def stale_trend_paths() -> list[str]:
+    """Render the trend report + figures into a temp dir and byte-compare.
+
+    ``make_trend.py`` is the single writer of ``PERF_TREND.md`` and
+    ``figs/perf_{trend,abs}.svg``; ``make_dashboard.py`` used to overwrite the
+    last two with a different renderer, so ``--check`` compared neither and
+    called a dashboard-rendered SVG "up to date".  Nothing is masked here: the
+    report has no clock and no git provenance, so every differing byte is real
+    staleness.  A mismatch reports both sizes instead of a bare path.
+    """
+    targets = [
+        ("benchmarks/results/PERF_TREND.md", PERF_TREND, Path("PERF_TREND.md")),
+        *(
+            (f"benchmarks/results/figs/{name}", FIG_DIR / name, Path("figs") / name)
+            for name in FIG_FILES
+        ),
+    ]
+    stale: list[str] = []
+    with tempfile.TemporaryDirectory(prefix="prelease-trend-") as tmp:
+        run([sys.executable, "benchmarks/make_trend.py", "--out-dir", tmp])
+        for rel, committed, fresh_rel in targets:
+            fresh = Path(tmp) / fresh_rel
+            if not committed.exists():
+                stale.append(f"{rel} (missing)")
+                continue
+            fresh_bytes = fresh.read_bytes()
+            committed_bytes = committed.read_bytes()
+            if fresh_bytes != committed_bytes:
+                stale.append(
+                    f"{rel} (committed {len(committed_bytes)} B, renderer produces {len(fresh_bytes)} B)"
+                )
+    return stale
+
+
 def stale_derived_paths(provenances: list[tuple[str, str, str]]) -> list[str]:
     """Every committed artifact that no longer matches its inputs."""
-    return [*stale_live_paths(provenances), *stale_dashboard_paths(provenances), *stale_registry_paths()]
+    return [
+        *stale_live_paths(provenances),
+        *stale_dashboard_paths(provenances),
+        *stale_registry_paths(),
+        *stale_trend_paths(),
+    ]
 
 
 def registry_blocks_publish(run_id: str, registry: dict) -> bool:
