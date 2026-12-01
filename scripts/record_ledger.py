@@ -171,7 +171,20 @@ def tests_passed(payload) -> bool | None:
     if not isinstance(payload, dict):
         return None
     passed = payload.get("passed")
-    return passed if isinstance(passed, bool) else None
+    if isinstance(passed, bool):
+        return passed
+    # The count shape ``{"passed": N, "failed": M, ...}`` is what every gate
+    # directory shipped since 002252 carries (105 of 106 on this tree) and what
+    # ``scripts/check_evidence.py`` already adjudicates (E1/E4).  Reading only a
+    # bool made G1 ``None`` -- *not assessed* -- for all of them, so a red suite
+    # could not refuse ``accepted`` and the recorder stored an unassessed square
+    # for a suite that demonstrably ran.  Judged only when BOTH counts are ints,
+    # so a bare ``{"passed": 0}`` (no ``failed``) stays an unknown shape and the
+    # tri-state is preserved.
+    failed = payload.get("failed")
+    if isinstance(passed, int) and isinstance(failed, int):
+        return failed == 0
+    return None
 
 
 def accuracy_identity_mismatches(comparison) -> list:
