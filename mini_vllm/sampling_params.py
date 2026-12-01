@@ -15,6 +15,23 @@ _MAX_SEED = 2**63 - 1
 # or above the vocabulary already means "keep the whole row", so the bound
 # refuses nothing the sampler could have honoured.
 _MAX_TOP_K = 2**31 - 1
+# ``stop``/``stop_token_ids`` are the cheapest fields in the schema to make
+# expensive: their cost is *per generated token*, not per request.  Nothing
+# refused a long list, and every length-N entry is re-scanned by three different
+# hot paths -- a linear ``token_id in params.stop_token_ids`` on every step
+# (``Scheduler._finish_reason``), a ``set(params.stop_token_ids)`` rebuild per row
+# per step (``ModelRunner.prepare_bans``), and one ``str.find`` per stop string
+# over the accumulated text per token (``Detokenizer._first_stop``).  Measured on
+# this tree: 8.5 ms/token at N=1e6 for the list scan alone, 85 ms/step for the
+# set rebuild with ``min_tokens=5``, and ~270 ms/token for the detokenizer.  The
+# field arrives straight off the wire on both ``/v1/completions`` and
+# ``/v1/chat/completions``, so any client can turn one small JSON body into a
+# permanent throughput collapse.  The bounds are the documented OpenAI behaviour
+# ("up to 4 sequences" for ``stop``) plus generous headroom for the id list; the
+# cap is checked *after* the empty-string filter, so whitespace-only entries
+# cannot be used to trip it.
+_MAX_STOP_SEQUENCES = 4
+_MAX_STOP_TOKEN_IDS = 128
 
 
 def _require_finite(name: str, value: float) -> None:
@@ -132,6 +149,18 @@ class SamplingParams:
         # Empty stop strings would match immediately at position 0; drop them.
         self.stop = [s for s in (self.stop or []) if s]
         self.stop_token_ids = [int(t) for t in (self.stop_token_ids or [])]
+        # Bounded *after* the filter above: an all-blank list must still be free,
+        # otherwise a request that stops on nothing would pay a 400.
+        if len(self.stop) > _MAX_STOP_SEQUENCES:
+            raise ValueError(
+                f"stop must contain at most {_MAX_STOP_SEQUENCES} sequences, "
+                f"got {len(self.stop)}"
+            )
+        if len(self.stop_token_ids) > _MAX_STOP_TOKEN_IDS:
+            raise ValueError(
+                f"stop_token_ids must contain at most {_MAX_STOP_TOKEN_IDS} ids, "
+                f"got {len(self.stop_token_ids)}"
+            )
 
     @property
     def greedy(self) -> bool:

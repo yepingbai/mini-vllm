@@ -578,3 +578,47 @@ def test_min_tokens_is_forwarded_from_the_request_body(client):
     # ``min_tokens > max_tokens`` is still rejected, now as a shaped 400.
     conflict = client.post("/v1/completions", json={"prompt": "w1", "max_tokens": 4, "min_tokens": 9})
     assert conflict.status_code == 400
+
+
+def test_stop_cap_is_enforced_on_both_endpoints(client):
+    """A runaway ``stop``/``stop_token_ids`` list is refused with the shaped 400.
+
+    Both request models carry the fields (``protocol.py``), and both handlers
+    funnel into ``_build_sampling_params``, so the cap must be reported
+    identically on the completions and the chat door -- as a client error, not
+    as a 500 from inside the engine.
+    """
+    too_many_stops = [f"w{i} " for i in range(5)]
+    too_many_ids = list(range(129))
+    for path, base in (
+        ("/v1/completions", {"prompt": "w1 w2"}),
+        ("/v1/chat/completions", {"messages": [{"role": "user", "content": "w1 w2"}]}),
+    ):
+        for field, value in (("stop", too_many_stops), ("stop_token_ids", too_many_ids)):
+            body = {**base, "max_tokens": 2, "temperature": 0, field: value}
+            response = client.post(path, json=body)
+            assert response.status_code == 400, (path, field, response.text)
+            error = response.json()["error"]
+            assert error["type"] == "invalid_request_error"
+            assert "at most" in error["message"]
+
+
+def test_stop_within_the_cap_still_finishes(client):
+    """Back-compat: four sequences is the documented OpenAI limit and must work."""
+    prompt = "w3 w4 w5 w6 w7 w8 w9 w10 w11 w12"
+    greedy = client.post(
+        "/v1/completions", json={"prompt": prompt, "max_tokens": 8, "temperature": 0}
+    ).json()["choices"][0]["text"]
+    stop = greedy[:4]
+
+    body = client.post(
+        "/v1/completions",
+        json={
+            "prompt": prompt,
+            "max_tokens": 8,
+            "temperature": 0,
+            "stop": [stop, "zzz", "qqq", "yyy"],
+        },
+    ).json()
+    assert body["choices"][0]["finish_reason"] == "stop"
+    assert stop not in body["choices"][0]["text"]
