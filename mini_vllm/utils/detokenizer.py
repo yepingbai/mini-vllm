@@ -29,6 +29,7 @@ class IncrementalDetokenizer:
         stop: list[str] | None = None,
         skip_special_tokens: bool = True,
         min_tokens: int = 0,
+        stop_token_ids: list[int] | None = None,
     ):
         self.tokenizer = tokenizer
         self.stop = list(stop or [])
@@ -39,6 +40,12 @@ class IncrementalDetokenizer:
         #: the same guard here a stop string in the model's first few tokens
         #: ended a ``min_tokens=20`` request after two.
         self.min_tokens = int(min_tokens or 0)
+        #: ``stop_token_ids`` are decoded like ordinary tokens by the tokenizer,
+        #: so without this the stop token's own text ("###", "\n\n", "```") is
+        #: part of the returned completion, while the *same* stop written as a
+        #: ``stop`` string is trimmed.  Only ``finalize`` can trim it: the id is
+        #: known to be a stop only once the scheduler has already appended it.
+        self.stop_token_ids = set(int(t) for t in (stop_token_ids or []))
         #: ``decode(completion_token_ids[:min_tokens])``, decoded once per request
         #: and *in isolation*; the offset that protects is recomputed from it on
         #: every step (never touched on the ``min_tokens == 0`` path)
@@ -195,6 +202,19 @@ class IncrementalDetokenizer:
             return ""
         self._commit(token_ids, final=True)
         text = self._text
+        # A stop *token id* has no string form to search for: the id itself is
+        # the marker.  Decode the sequence without it (a stop id that ends the
+        # request must not contribute text, mirroring the ``stop`` string path);
+        # only the tail is removed, so the rest of the completion is unchanged.
+        if (
+            self.stop_token_ids
+            and token_ids
+            and token_ids[-1] in self.stop_token_ids
+            and not self.finished_by_stop
+        ):
+            trimmed = self.decode(token_ids[:-1]).rstrip(_REPLACEMENT_CHAR)
+            if text.startswith(trimmed):
+                text = trimmed
         if self.stop:
             # A request that finished for another reason (length, max_model_len)
             # before reaching ``min_tokens`` keeps the legacy truncation: the

@@ -1,0 +1,127 @@
+{
+ "cycle": "101021",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-101021-agent1",
+ "base_sha": "d558ab8",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == d558ab8c097ceaa00fb7d0d47247b1144fc5ded7; admitted by cycle_guard's base_ref_refusal().",
+ "approved_proposal": "decode-sampling-101021-stop-token-id-text-leak",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether a stop token id contributes its own text to the returned completion. Only a finalize-time trim of the trailing stop id is added; stop strings, the min_tokens floor, length stops and the sampler are untouched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff d558ab8 --stat: detokenizer.py +20, llm_engine.py +1, async_engine.py +1, tests +74. The sampler, scheduler, model_runner, attention and the timed loop have empty diffs.",
+  "the gate was not invoked as a timing gate: no timing was burned, so perf_index is recorded 1.0 and b8_tok_s is the carried accepted level 79.23574815981877",
+  "the new branch is dead on the gate path: the gate is greedy with no stop strings and no stop_token_ids, so it cannot change a gate token id",
+  "the accuracy bar is untouched and re-measured: 12/12 exact, token_agreement 1.0000, invalid 0"
+ ],
+ "reason": "The completion text was wrong for a documented, ordinary input. stop_token_ids=[14374] (the token form of stop='###') returned 'The answer is###'; the identical stop written as a string returned 'The answer is'. The scheduler appends the drawn token before deciding finish_reason='stop', so the stop id stays in completion_token_ids and the detokenizer, which only knows how to search for stop strings, decoded it as ordinary text. Undetected (the text is fluent and the request reports a normal stop), unrecoverable for non-streaming callers (the returned body is what gets stored, logged and scored), and reachable by any client using the OpenAI stop_token_ids field rather than stop. It also makes one stop yield two different answers depending on spelling, so a regression can never be caught by comparing outputs. The patch decodes the sequence without the trailing stop id at finalize and only when the last id is a configured stop, so the trim is opt-in per request and cannot touch a length stop, the min_tokens floor, or the stop-string path.",
+ "defect_provenance": [
+  "mini_vllm/engine/scheduler.py:154 decides stop_token_ids after seq.append_token, so the stop id is part of completion_token_ids",
+  "mini_vllm/utils/detokenizer.py finalize only trims via stop-string search (_first_stop); there was no token-id path and the constructor had no stop_token_ids argument",
+  "mini_vllm/engine/llm_engine.py:157 and async_engine.py:341 constructed the detokenizer without stop_token_ids, so the class could not see them even in principle",
+  "the stop-string path was correct, which is what made the mismatch invisible: the same stop, two spellings, two answers"
+ ],
+ "correctness_evidence": {
+  "bite": "Real Qwen3-0.6B tokenizer, ids = encode('The answer is') + [14374]: unpatched final emitted 'The answer is###' (step trace shows '###' emitted at step 4), patched final emitted 'The answer is'. stop=['###'] gives 'The answer is' on both trees; length-stop and min_tokens controls unchanged.",
+  "no_false_positive": "Suite 867 -> 873 (6 new pins: id trimmed, both spellings agree, multi-newline stop, length stop, min_tokens, unknown id); accuracy PASS 12/12 exact, 1.0000 agreement, 0 invalid; targeted detokenizer+scheduler 37 passed.",
+  "tests_added": "tests/test_detokenizer_stop_token_ids.py (74 lines, 6 tests). 5 of them pass on the unpatched tree; the trim test fails there ('The answer is###').",
+  "residual": "streaming callers still receive already-sent bytes: update() emits the stop token's text at the step it is drawn, before finish is known. Measured and recorded as a deferred finding; un-sending needs a one-token holdback."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "873 passed, 1 warning in 24.26s",
+  "passed": 873,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 867,
+  "delta": 6,
+  "flake_note": "The pre-existing order-dependent failure tests/test_models.py::test_llama_batched_generation_is_consistent appears in some runs on pristine and patched trees alike and passes in isolation; it did not appear in this run."
+ },
+ "proposals": [
+  {
+   "id": "decode-sampling-101021-stop-token-id-text-leak",
+   "lane": "decode-sampling",
+   "verdict": "approved",
+   "gist": "stop_token_ids=[14374] returns 'The answer is###' while stop=['###'] returns 'The answer is'; the id stays in completion_token_ids and the detokenizer has no token-id trim. Measured on the real tokenizer; patched final emitted text is trimmed, 6 new pins, suite 867->873, accuracy 12/12."
+  },
+  {
+   "id": "memory-capacity-101021-util-cap-ignored",
+   "lane": "memory-capacity",
+   "verdict": "rejected",
+   "gist": "CPU KV auto-size hardcodes 0.5*available and ignores Config.gpu_memory_utilization: util=0.05 still yields 2048 blocks, 10x the declared cap. Real and measured, but it duplicates runtime-threads-101021-cpu-kv-util (same line, model_runner.py:211) and its damage is a loud OOM kill, not silent corruption: rejected this round for duplication plus recoverable failure mode, not for lack of evidence."
+  },
+  {
+   "id": "runtime-threads-101021-cpu-kv-util",
+   "lane": "runtime-threads",
+   "verdict": "rejected",
+   "gist": "Same defect as the memory-capacity lane, wider scope (config.py, cli.py default None, dead CUDA branch of available_memory_bytes). Rejected this round: it is the same variable as the memory-capacity proposal (one variable per round), and the wider scope (a CLI default change that turns an explicit 0.9 into 1.8x the pool) is more blast radius than a correctness round should carry."
+  },
+  {
+   "id": "attn-kv-101021-interior-block-hole",
+   "lane": "attn-kv",
+   "verdict": "rejected",
+   "gist": "A -1 before a still-valid block entry re-indexes later blocks, so decode reads another sequence's KV: measured (96,2,4)->(64,2,4), 32/32 rows wrong, maxdiff 0.1432, no error. Deferred, not dismissed: no path in today's block_manager creates an interior hole (it appends sequentially and pads only the tail), so this is a validation gate on a bound nothing currently violates. It also collides with a pinned behaviour (tests/test_attention_kv.py:51 treats [0,1,2,-1] as accepted padding). Reachability must be demonstrated before it can outrank a defect on the ordinary path."
+  },
+  {
+   "id": "prefill-sched-101021-decode-starvation",
+   "lane": "prefill-sched",
+   "verdict": "rejected",
+   "gist": "Chunked prefill returns before the decode loop, so a resident request gets zero decode steps while any long prompt chunks: measured longest zero-progress run 39 steps -> 2 steps, gate scheduling plan byte-identical. Real liveness defect, but its damage is unbounded latency the client observes and can time out, not a wrong answer; deferred."
+  },
+  {
+   "id": "api-server-101021-detokenize-vocab-bound",
+   "lane": "api-server",
+   "verdict": "rejected",
+   "gist": "/v1/detokenize has no vocabulary bound: [-1] -> 500 server_error (client fault logged as a server crash), [10**9] and [0,151936] -> 200 with silently dropped ids. Measured 200/500 -> 400/400. Real, but it is a utility endpoint whose damage is a wrong status code; deferred behind output corruption."
+  },
+  {
+   "id": "verification-101021-round-claim-check",
+   "lane": "verification",
+   "verdict": "rejected",
+   "gist": "check_evidence validates prose perf_index but never the rounds[] array next to it; ledger 172002 claims '4/4 rounds >= 1.03' while rounds[] is [1.0520,1.0347,1.0477,1.0271] = 3/4 (median still 1.0412 > 1.0, so no decision changes). A genuine evidence-integrity hole (+136/-2, 4 tests) but zero decision impact: deferred."
+  },
+  {
+   "id": "gemm-linear-101021-loader-nonfloat-dtype",
+   "lane": "gemm-linear",
+   "verdict": "rejected",
+   "gist": "An exact-shape int8 checkpoint tensor is cast into the float parameter (codes not dequantized): measured param [-98,127] vs true [-0.1577,0.2051], logits std 63.2 vs 0.102, exit 0. Rejected on policy, not evidence: dtype policy is a closed door (docs/CLOSED_DOORS.md), and the previous two rounds closed the shape arm; reopening the dtype arm needs a design decision, not a cycle."
+  }
+ ],
+ "deferred_findings": [
+  "decode-sampling: streaming still emits a stop token's bytes before finish is known (measured: update() returns '###' as a delta at the step it is drawn); un-sending needs a one-token holdback in the async stream, out of scope this round.",
+  "memory-capacity + runtime-threads: Config.gpu_memory_utilization is validated and then dropped on CPU (model_runner.py:211 hardcodes 0.5). Both lanes independently measured a 10x overshoot at util=0.05; one converged fix should land next round with a single owner and a CLI-default decision.",
+  "runtime-threads: platform.available_memory_bytes() CUDA branch is dead (is_cuda() with no arg -> str(None).startswith('cuda') is always False) even with mem_get_info monkeypatched to 999 GiB.",
+  "attn-kv: interior-hole refusal needs a reachability argument from block_manager (append-only + tail padding) and must reconcile with the pinned padding acceptance in tests/test_attention_kv.py:51.",
+  "prefill-sched: unbounded decode starvation under sustained arrivals (39 steps measured); a one-step alternation is ready at /tmp/pfs-101021/prefill-sched.patch.",
+  "api-server: /v1/detokenize out-of-vocabulary ids (500 on negative, silent drop on large) while /v1/completions already refuses; ready patch /tmp/as-101021/api-server.patch.",
+  "verification: ledger 172002 '4/4 rounds >= 1.03' prose disagrees with its own rounds[] (3/4) and with its CV range; check_evidence has no rounds[] check.",
+  "gemm-linear: dtype arm stays closed; the tp_rank-0 truncation residual from 095921 is unchanged.",
+  "repo hygiene: two lanes (gl, ak) used git stash in a shared worktree and popped a foreign shared stash entry; content preserved at /tmp/gl-101021/foreign-attention-recovered.patch and /tmp/ak-101021/foreign_loader.diff, entries recreated. Future lanes must not use git stash in worktrees that share refs/stash."
+ ],
+ "main_touched": false,
+ "notes": "no_gate cycle: output-correctness only, no timing burned. Gate artifacts here: no_gate.json, pytest.json, accuracy.json.",
+ "changed_files": [
+  "mini_vllm/utils/detokenizer.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "tests/test_detokenizer_stop_token_ids.py",
+  "benchmarks/results/gates/101021/no_gate.json",
+  "benchmarks/results/gates/101021/pytest.json",
+  "benchmarks/results/gates/101021/accuracy.json",
+  "benchmarks/ledger/101021.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js"
+ ]
+}

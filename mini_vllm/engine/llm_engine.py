@@ -156,6 +156,7 @@ class LLMEngine:
                 stop=params.stop,
                 skip_special_tokens=params.skip_special_tokens,
                 min_tokens=params.min_tokens,
+                stop_token_ids=params.stop_token_ids,
             )
 
         results: dict[int, dict] = {}
