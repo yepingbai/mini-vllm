@@ -723,3 +723,97 @@ def test_main_publishes_when_both_files_present(tmp_path):
     assert "硬件探针与 roofline" in report
     assert "0.00 GB" not in report
     assert "每 token KV 读取约 0 KB" not in report
+
+
+# --------------------------------------------------------------------------- #
+# Recommendation prose must be read off *this* run, never hard-coded
+# --------------------------------------------------------------------------- #
+
+
+def test_r1_symptom_reports_this_runs_mfu_and_itl():
+    """R1 used to assert "MFU single-digit, ITL ~200 ms" whatever the ledger said."""
+    rows = [
+        row(scenario="S2", batch=1, out_tok_s=10.0, itl_p50_ms=90.0),
+        row(scenario="S8", batch=8, out_tok_s=10.0, itl_p50_ms=95.0, kv_usage_peak=0.2),
+    ]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "12.0%" in report  # 2 * 6e8 * 10 / 1e9 / 100
+    assert "90 ms" in report
+    assert "个位数百分比" not in report
+    assert "近 200 ms" not in report
+
+
+def test_r2_symptom_follows_measured_thread_scaling():
+    """R2 used to assert "32 threads are 20-40% slower" even when 32 was fastest."""
+    rows = [
+        row(scenario="S1", threads=8, batch=1, out_tok_s=40.0, cpu_util=12.0),
+        row(scenario="S1", threads=16, batch=1, out_tok_s=41.0, cpu_util=20.0),
+        row(scenario="S1", threads=32, batch=1, out_tok_s=50.0, cpu_util=22.0),
+    ]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "不慢反快 22%" in report
+    assert "慢 20–40%" not in report
+    assert "0.46" not in report
+
+
+def test_r3_symptom_is_explicitly_unverified_when_kv_never_saturates():
+    """R3 used to assert "128 blocks, saturated at concurrency 8, TTFT 37 s"."""
+    rows = [row(scenario="S8", batch=8, out_tok_s=60.0, kv_usage_peak=0.3)]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "37 s" not in report
+    assert "kv_usage_peak` 打满" in report
+
+
+def test_r3_symptom_reports_measured_ttft_and_drop():
+    rows = [
+        row(scenario="S8", batch=8, out_tok_s=60.0, kv_usage_peak=0.99),
+        row(scenario="S8", batch=32, out_tok_s=13.0, ttft_p50_ms=3000.0, kv_usage_peak=1.0),
+    ]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "并发 32 时 TTFT 涨到 3.0 s" in report
+    assert "60 tok/s 掉到 13 tok/s" in report
+    assert "37 s" not in report
+
+
+def test_r5_symptom_reports_measured_prefill_ttft():
+    """R5 used to assert "L_in=2048 takes 4 s, L_in=128 also 0.35 s"."""
+    rows = [
+        row(scenario="S3", prompt_len=128, ttft_p50_ms=120.0),
+        row(scenario="S3", prompt_len=2048, ttft_p50_ms=3100.0),
+    ]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "0.12 s" in report
+    assert "3.10 s" in report
+    assert "要 4 s" not in report
+
+
+def test_findings_degrade_to_unverified_without_the_rows_they_cite():
+    """Fail closed: absent inputs must never be rendered as measurements."""
+    found = mr.measured_findings([row()], hw={}, env={})
+    assert set(found) == {"R1", "R2", "R3", "R5"}
+    assert all(text.startswith("未验证") for text in found.values())
+
+
+def test_r4_does_not_invent_an_on_off_gap_from_the_warmup_ratio():
+    """R4's "on/off only differ by 1%" is about same-batch duplicates, not S6's 8x."""
+    rows = [
+        row(scenario="S6off", batch=4, ttft_p50_ms=3848.94, kv_usage_peak=0.531),
+        row(scenario="S6on", batch=4, ttft_p50_ms=466.72, kv_usage_peak=0.18),
+    ]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "只差 1%" not in report
+    assert "只差 725%" not in report
+    assert "未验证" in report
+
+
+def test_s6_setup_note_is_derived_or_explicitly_unverified():
+    """The setup note used to hard-code "the first S6 run differed by only 1%"."""
+    with_rows = [
+        row(scenario="S6off", batch=4, ttft_p50_ms=3848.94, kv_usage_peak=0.531),
+        row(scenario="S6on", batch=4, ttft_p50_ms=466.72, kv_usage_peak=0.18),
+    ]
+    report = mr.render_report(with_rows, hw=HW, env=ENV)
+    assert "on/off TTFT 为 8.2×" in report
+    without = mr.render_report([row()], hw=HW, env=ENV)
+    assert "只差 1%" not in without
+    assert "未验证" in without

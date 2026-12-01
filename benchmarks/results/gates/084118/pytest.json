@@ -1,0 +1,10 @@
+{
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "result": "847 passed, 1 warning in 23.48s",
+ "passed": 847,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 839,
+ "delta": 8
+}
