@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "084118",
+  "created_at": "2026-12-01T09:03:28+0800",
+  "branch": "bench-dev-improved-084118-agent1",
+  "proposal_id": "084118-verification-report-claims-derived",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:084118-verification-report-claims-derived",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "The published report contradicted the ledger that generates it, on the ordinary path, every cycle: CPU 0.46 vs 0.883/0.914, throughput falling 23 to 13 vs 10.12 to 13.46 (a 33 percent rise), in-batch TTFT within 1 percent vs an 8.2x move in the same S6 cell with no S7 row, prefill single-digit percent vs 35.5 percent. The renderer re-emitted those fourteen literals verbatim and prelease_publish --check never reads RESULTS.md, so the defect was undetected, committed and self-reproducing. Each number is now derived from the row it names and an absent row fails closed to 未验证.",
+  "notes": "no_gate cycle: documentation/generator derivation only, no timing burned, perf_index recorded 1.0 and b8 carried at the v008 accepted level 79.2357 tok/s. Oracle /tmp/vf-084118/check_report_claims.py exit 1 with 9 findings unpatched to exit 0 patched; missing S1 rows render 未验证 and oracle reports INPUT MISSING; render idempotent at sha256 23f9d772; suite 839 to 847 passed; accuracy 12/12 exact.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/084118/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
