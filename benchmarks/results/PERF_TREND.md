@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 205**
+- accepted / 总轮次：**8 / 206**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -227,6 +227,7 @@
 | 203 | `051250` | 2026-12-02T05:20:54 | rejected | 0.999 | 16.52 → 16.62 | 80.43 → 81.20 | 1286 → 1311 | 12/12 | perf_index 0.9987 < 1.03; display-only change (benchmarks/make_dashboard.py is never imported by mini_vllm/), rounds 0.996/1.001/1.003/0.992 straddle 1.0 -> a clean A/A null, not a regression |
 | 204 | `052121` | 2026-12-02T05:34:30 | rejected | 1.003 | 16.34 → 16.31 | 80.60 → 81.28 | 1315 → 1311 | 12/12 | perf_index 1.0032 < 1.03; _finish_reason is bookkeeping off the timed path, so this is an honest A/A null (rounds 1.0159/1.0188/0.9890/0.9938, median 1.0049, inside the archived 0.9695-1.0290 band); accuracy 12/12; suite 995 |
 | 205 | `053641` | 2026-12-02T05:54:35 | rejected | 1.024 | 15.81 → 16.47 | 80.54 → 81.58 | 1343 → 1320 | 12/12 | perf_index=1.0237<1.03 (construction-time validation only; no timed-path bytes) |
+| 206 | `055510` | 2026-12-02T06:03:37 | rejected | 0.999 | 16.36 → 16.52 | 81.33 → 80.81 | 1321 → 1328 | 12/12 | perf_index=0.999<1.03 and rounds 0.994/0.992/0.993/1.000 not consistent (close-path bookkeeping only, no timed-path bytes) |
 
 ## 读图规则
 
