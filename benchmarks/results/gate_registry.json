@@ -20,7 +20,7 @@
       "contradiction": 0,
       "measured_clean": 26,
       "measured_unstable": 1,
-      "not_assessed": 132,
+      "not_assessed": 133,
       "recorded_false_unmeasured": 0,
       "recorded_true_unmeasured": 23
     }
@@ -29,7 +29,7 @@
     "contradiction": 0,
     "measured_clean": 35,
     "measured_unstable": 4,
-    "not_assessed": 132,
+    "not_assessed": 133,
     "recorded_false_unmeasured": 0,
     "recorded_true_unmeasured": 23
   },
@@ -2167,6 +2167,17 @@
       "run_id": "022616",
       "status": "not_assessed",
       "structural_g4": null
+    },
+    {
+      "created_at": "2026-12-02T03:39:33+0800",
+      "decision": "rejected",
+      "evidence": "no_gate.json",
+      "exempt": false,
+      "metrics": "null",
+      "recorded_g4": null,
+      "run_id": "032309",
+      "status": "not_assessed",
+      "structural_g4": null
     }
   ],
   "invariant": {
@@ -2199,18 +2210,18 @@
     "rule": "no ledger entry recorded after 131730 may have G4_reproducibility=true with empty metrics",
     "violations": []
   },
-  "ledger_digest": "sha256:4aa96018cdf647af2ec361795b92abf4eaae7fcf7efbb589a5a26f19af160bc7",
+  "ledger_digest": "sha256:08377c6e0fada99cedcd73ed247a7fa1f40d8da6e944e77361167fbd8af3804b",
   "rule": "scripts.record_ledger.reproducibility",
   "schema_version": 1,
   "source": "benchmarks/ledger/*.json",
   "summary": {
-    "entries": 194,
+    "entries": 195,
     "gates_assessed_clean": 35,
     "measured_entries": 39,
     "measured_entries_that_move": 0,
     "measured_unstable": 4,
     "moves": 23,
-    "not_assessed": 132,
+    "not_assessed": 133,
     "recorded_true_unmeasured": 23,
     "true_to_false": 0
   }
