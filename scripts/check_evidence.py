@@ -58,6 +58,19 @@ A11_ENFORCE_FROM = None
 A11_BOOTSTRAP_DRAWS = 2000
 A11_CASES = ("decode_b1", "decode_b8", "prefill_512")
 A11_ENVELOPE = "benchmarks/results/gates/aa_calibration/summary.json"
+# A12: an accepted row that names a gate_artifact which still resolves is bound
+# to it, field for field. A11 replays a row against itself, so a coherent forgery
+# passes; the artifact is the only in-archive witness of what the gate measured.
+# COVERAGE LIMIT: exactly 1 of the 8 accepted rows is bindable today (172002).
+# The 7 legacy v001-v007 rows name no gate_artifact and their gate dirs are gone,
+# so A12 buys coherence between two in-archive documents, not provenance: a
+# forger who rewrites the row and its artifact together still passes, and nothing
+# hashes the artifact (provenance.gate_script_sha256 covers run_gate.py only).
+A12_COPIED = ("kind", "config", "rounds", "metrics", "failure_reasons",
+              "candidate", "baseline", "provenance")
+A12_REQUIRED = ("kind", "metrics", "perf_index", "config", "rounds")
+A12_TOL = (1e-12, 0.0)          # copied floats: 1e-12 relative, no absolute
+A12_INDEX_TOL = (1e-9, 1e-12)   # perf_index: A11's own replay tolerance (:570)
 _LINES = {}
 def loc(path, *needles):
     try:
@@ -604,6 +617,138 @@ def check_ledger_replay(rep, paths):
                 fp, loc(fp, '"perf_index"'))
 
 
+def _a12_view(row, art):
+    """The labelled fields a row claims it copied from its artifact."""
+    rv, av = {}, {}
+    for k in A12_COPIED:
+        if k in art or k in row:
+            rv[k], av[k] = row.get(k), art.get(k)
+    rv["perf_index"], av["perf_index"] = row.get("perf_index"), art.get("perf_index")
+    model = row.get("model") if isinstance(row.get("model"), dict) else {}
+    rv["model.path"], av["model.path"] = model.get("path"), art.get("model")
+    rv["model.sha256"], av["model.sha256"] = model.get("sha256"), art.get("model_sha256")
+    ra = row.get("accuracy") if isinstance(row.get("accuracy"), dict) else {}
+    aa = art.get("accuracy") if isinstance(art.get("accuracy"), dict) else {}
+    for k in ("passed", "exact", "total", "token_agreement"):
+        rv["accuracy." + k], av["accuracy." + k] = ra.get(k), aa.get(k)
+    return rv, av
+
+
+def _a12_walk(rv, av, path, out, tol):
+    """Collect every leaf where the row departs from the artifact it cites."""
+    rel, abs_ = tol
+    if isinstance(av, dict):
+        if not isinstance(rv, dict):
+            out.append(f"{path}: row has {type(rv).__name__}, artifact has an object")
+            return
+        for k in sorted(set(av) - set(rv)):
+            out.append(f"{path}.{k}: cited by the artifact, absent from the row")
+        for k in sorted(set(rv) - set(av)):
+            out.append(f"{path}.{k}: written by the row, absent from the artifact")
+        for k in sorted(set(av) & set(rv)):
+            _a12_walk(rv[k], av[k], f"{path}.{k}", out, tol)
+        return
+    if isinstance(av, list):
+        if not isinstance(rv, list):
+            out.append(f"{path}: row has {type(rv).__name__}, artifact has a list")
+            return
+        if len(rv) != len(av):
+            out.append(f"{path}: row has {len(rv)} entries, artifact has {len(av)}")
+            return
+        for i, (x, y) in enumerate(zip(rv, av)):
+            _a12_walk(x, y, f"{path}[{i}]", out, tol)
+        return
+    if num(av) and num(rv):
+        if not math.isclose(float(rv), float(av), rel_tol=rel, abs_tol=abs_):
+            out.append(f"{path}: row {rv!r} vs artifact {av!r}")
+        return
+    if rv != av or type(rv) is not type(av):
+        out.append(f"{path}: row {rv!r} vs artifact {av!r}")
+
+
+def check_ledger_bind(rep, paths, bind_counts=None):
+    """A12: an accepted row's cited artifact must still say what the row says.
+
+    A11 re-derives perf_index from the row's own vectors, so a forgery that edits
+    a stored sample AND rewrites perf_index to match replays exactly and is green.
+    The artifact the row itself cites is the one witness A11 never opens: A10 only
+    asserts the path resolves, and a pre-schema cycle dir (172002 < 180002, no
+    cycle/test_suite) is skipped by check_dir, so nothing compares the numbers.
+
+    Disjoint from A10 by construction: this function runs only where A10 found a
+    citation AND it resolves inside ARTIFACT_ROOTS, i.e. the exact complement of
+    A10-artifact-undeclared (:385), A10-artifact-outside (:396) and
+    A10-artifact-missing (:407). One row can never carry both findings.
+
+    Severity is ERROR on an accepted row for the same reason A10-artifact-missing
+    and A11-index-not-reproduced are: the artifact is present, so the archive is
+    claiming two in-archive documents that contradict each other, and the row
+    multiplies the release chain. An artifact that resolves but is not a
+    comparison record (empty, wrong shape, unparseable) is reported rather than
+    skipped, so replacing it with {} cannot downgrade the check to a pass.
+    """
+    bind_counts = bind_counts if bind_counts is not None else []
+    bind_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return  # A10 already refuses an index that cannot be read
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        fp = os.path.join(root, name)
+        try:
+            with open(fp, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue  # ledger_integrity.py owns unreadable rows
+        if not isinstance(row, dict) or str(row.get("decision") or "") != "accepted":
+            continue
+        cyc = str(row.get("run_id") or name[:-5])
+        ga = row.get("gate_artifact")
+        if not isinstance(ga, str) or not ga.strip():
+            continue  # A10-artifact-undeclared owns every row with no citation
+        ap = artifact_root(ga)
+        if ap is None:
+            continue  # A10-artifact-outside owns out-of-archive citations
+        apath = os.path.join(repo, ap)
+        if not os.path.exists(apath):
+            continue  # A10-artifact-missing owns an erased witness
+        try:
+            with open(apath, encoding="utf-8") as f:
+                art = json.load(f)
+        except (OSError, ValueError) as e:
+            add(rep, cyc, "ERROR", "A12-artifact-unreadable",
+                f"{ap!r} resolves but cannot be parsed ({e}); the witness this "
+                f"accepted row cites is present and empty, so A11's self-replay "
+                f"is once again the only evidence", apath, "")
+            bind_counts[2] += 1
+            continue
+        if not isinstance(art, dict) or any(k not in art for k in A12_REQUIRED):
+            add(rep, cyc, "ERROR", "A12-artifact-unreadable",
+                f"{ap!r} resolves but is not a comparison record (not an object, "
+                f"or missing one of {A12_REQUIRED}); an emptied artifact must not "
+                f"silence the binding", apath, "")
+            bind_counts[2] += 1
+            continue
+        bind_counts[0] += 1
+        rv, av = _a12_view(row, art)
+        out = []
+        for k in sorted(av):
+            _a12_walk(rv[k], av[k], k, out, A12_INDEX_TOL if k == "perf_index" else A12_TOL)
+        if out:
+            bind_counts[1] += 1
+            add(rep, cyc, "ERROR", "A12-row-vs-artifact",
+                f"this accepted row and the artifact it cites ({ap}) disagree on "
+                f"{len(out)} field(s): " + "; ".join(out[:5])
+                + (f"; +{len(out) - 5} more" if len(out) > 5 else ""),
+                fp, loc(fp, '"gate_artifact"'))
+
+
 def find_gates():
     env = os.environ.get("MINI_VLLM_GATES")
     if env:
@@ -617,12 +762,14 @@ def load_baseline(path):
     with open(path, encoding="utf-8") as f: b = json.load(f)
     return set(b.get("known", [])), str(b.get("frozen_at", ""))
 def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
-        ledger_counts=None):
+        ledger_counts=None, bind_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
     ledger_counts = ledger_counts if ledger_counts is not None else []
     ledger_counts[:] = [0, 0, 0]
+    bind_counts = bind_counts if bind_counts is not None else []
+    bind_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -660,6 +807,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # their dispersion, for the same reason: the rows multiply the release chain
     # wherever the archive lives, so the PATH argument must not narrow them away.
     check_ledger_replay(rep, paths)
+    # A12 re-reads the same rows once more, against the artifact each one cites.
+    check_ledger_bind(rep, paths, bind_counts)
     scanned = skipped = 0
     for dp in sorted(set(dirs)):
         cyc = os.path.basename(dp.rstrip("/"))
@@ -690,14 +839,17 @@ def main(argv=None):
     ap.add_argument("--since", metavar="CYCLE", help="only check cycles >= CYCLE")
     ap.add_argument("--baseline", default=BASELINE)
     a = ap.parse_args(argv)
-    ledger_counts = []
+    ledger_counts, bind_counts = [], []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
-        ledger_counts=ledger_counts)
+        ledger_counts=ledger_counts, bind_counts=bind_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
           f"gate_artifact(s) declared, {ledger_counts[2]} inside the archive")
+    print(f"bind: {bind_counts[0]} accepted row(s) re-read against their cited "
+          f"artifact, {bind_counts[1]} disagreement(s), "
+          f"{bind_counts[2]} unreadable")
     hard = [f for f in rep if f["level"] == "ERROR"]
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")
