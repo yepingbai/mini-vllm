@@ -1,0 +1,170 @@
+{
+ "kind": "gate",
+ "schema_version": 1,
+ "cycle": "065907",
+ "run_id": "065907",
+ "base_sha": "33834dc5202d5390e9bc9dfbf53004df78bcf3bf",
+ "branch": "bench-dev-improved-065907-agent1",
+ "commit": "b4e21c4d67168609c93062128f570779c26f4822",
+ "approved_proposal": "corr-065907-fail-releases-seq",
+ "decision": "rejected",
+ "perf_index": 0.9955435994382039,
+ "min_perf_index": 1.03,
+ "passed": false,
+ "failure_reasons": [
+  "perf_index=0.996<1.03",
+  "rounds_not_consistent:0.998,1.002,0.986,0.991"
+ ],
+ "reason": "Correctness fix, not a performance lever: the patch touches only the two retirement paths (_fail for a fatal step error, _abort_all for a clean shutdown), neither of which runs inside the timed step loop. perf_index 0.9955 with all three cases inside paired noise (b8 0.9889, b1 0.9918, prefill 1.0061) is the expected null; it is NOT a regression and the branch stays unmerged per the contract because the bar is 1.03.",
+ "one_variable": "Release the admitted Sequence when the facade retires a request: add self.engine.abort_request(state.seq.seq_id) at exactly two call sites -- _fail (async_engine.py, next to the _seq_to_request.pop) and _abort_all (inside the 'if not state.finished' arm, before _finish). _fail_with and _abort_request already aborted; _finish stays abort-free because tests/test_async_engine.py:396 pins exactly one abort per client abort, so the abort cannot move into the shared helper.",
+ "timed_path_untouched": true,
+ "timed_path_evidence": "The two edited functions are only reached from the worker's finally block (async_engine.py:299-300) or from the inbound/queued retirement path; neither is on the decode/prefill step path. The gate itself measured the null: b1 and b8 sit below 1.0 and prefill above, which is the ordinary noise pattern of an identical-hot-path candidate.",
+ "perf": {
+  "perf_index": 0.9955435994382039,
+  "decode_b8": {
+   "baseline_tok_s": 82.31528774131561,
+   "candidate_tok_s": 81.39970351818218,
+   "ratio": 0.9888771059634663,
+   "cv_baseline": 0.007474723235432115,
+   "cv_candidate": 0.008299044932247543,
+   "samples_per_side": 8
+  },
+  "decode_b1": {
+   "baseline_tok_s": 16.619449890840755,
+   "candidate_tok_s": 16.482657651120604,
+   "ratio": 0.9917691475579141,
+   "cv_baseline": 0.030344042284932603,
+   "cv_candidate": 0.03611817656519683,
+   "samples_per_side": 8
+  },
+  "prefill_512": {
+   "baseline_ttft_p50_ms": 1312.4686488881707,
+   "candidate_ttft_p50_ms": 1304.5508163049817,
+   "ratio_base_over_candidate": 1.0060693937593137,
+   "cv_baseline": 0.015671825176012354,
+   "cv_candidate": 0.01895916629889164,
+   "samples_per_side": 8
+  },
+  "rounds": [
+   0.9984109359128343,
+   1.0022535786350368,
+   0.9863765707373834,
+   0.9914973989875062
+  ],
+  "rounds_median": 0.9949541678251703,
+  "accuracy": {
+   "mode": "exact",
+   "exact": 12,
+   "total": 12,
+   "token_agreement": 1.0,
+   "invalid_token_ids": [],
+   "passed": true
+  },
+  "loadavg_at_gate_end": [
+   7.4912109375,
+   4.57421875,
+   3.6962890625
+  ],
+  "duration_s": 228.23598504066467
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "mode": "exact",
+  "token_agreement": 1.0,
+  "artifact": "benchmarks/results/gates/065907/accuracy.json"
+ },
+ "pytest": {
+  "passed": 992,
+  "failed": 0,
+  "errors": 0,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "artifact": "benchmarks/results/gates/065907/pytest.json"
+ },
+ "test_suite": {
+  "baseline_passed": 989,
+  "new_tests": 3,
+  "red_first": "3 failed in 0.36s",
+  "red_first_detail": "With tests/test_async_engine_sequence_release.py added and mini_vllm/ untouched at 33834dc, all three tests fail on scheduler state, e.g. 'assert [5] == []' for scheduler.waiting and the same for running/blocks. A direct probe on base showed the exact damage after a fatal step error: waiting [], running [1], status RUNNING, block_table [0], 63/64 blocks free, is_finished() False, _requests {}.",
+  "green_after": "992 passed, 1 warning in 34.28s"
+ },
+ "changed_files": [
+  "mini_vllm/engine/async_engine.py",
+  "tests/test_async_engine_sequence_release.py"
+ ],
+ "lane_proposals": {
+  "lin": {
+   "proposal_id": "lin-065907-no-lever-norm-and-epilogue-ceilings",
+   "verdict": "no_lever",
+   "summary": "Both live handoffs are closed by measurement. F.rms_norm on torch 2.15.0+cpu dispatches to aten::_fused_rms_norm, which is a *composite* of exactly the ops layernorm.py:15-22 already writes plus two extra copies: bit-identical over 240 seed/shape cases and 1.8% SLOWER at rows=1, 2.8% faster at rows=8, 1.3% slower at rows=512 -- net zero. The linear.py:82-83 epilogue is real but is 0.86 ms/step on b1 (9.33 us qkv, 7.82 o_proj, 9.23 gate_up, 4.28 down, x28), not the handed-off 3.19 ms; its only concrete removal (bmm out= into a strided preallocated buffer) is value-identical but regresses rows=8 from 80.64 to 161.11 ms/step. Prefill GEMMs are at 435 GFLOPS vs a measured 496-502 GFLOPS square-GEMM peak (87%) and every alternative is slower. Lane ceiling (1.0152*1.018*1.000)^(1/3) = 1.0110."
+  },
+  "attn": {
+   "proposal_id": "attn-065907-mirror-double-write",
+   "verdict": "no_lever",
+   "summary": "The 112 index_copy_/step are 28x4 (paged + dense mirror). The mirror write is 50.7% of store_kvcache (2.34 ms at b8) but it is the sole producer for the zero-copy read at attention.py:255-276, so deleting it is a revert to the closed 0.973 regime, not a saving. Handoff ceiling 1.0080; an entirely attention-free b8 still only reaches 1.0170."
+  },
+  "sched": {
+   "proposal_id": "sched-065907-no-scaling-per-step-work",
+   "verdict": "no_lever",
+   "summary": "No per-step work in the scheduler/runner scales with max_num_seqs. The sampler is a single aten::argmax over 607,744 B at 2.3 GiB/s (91% of 0.2507 ms), and logits.float() returns self for fp32. Whole lane ceiling 1.0083 on b1."
+  },
+  "mem": {
+   "proposal_id": "mem-065907-prefault-not-worth-a-gate",
+   "verdict": "no_lever",
+   "summary": "The '1792 faults on the first decode step' figure is a 32-token prefill chunk, not a decode step: b1 decode is exactly 56 pages by model_runner.py:521-537. Prefill first-touch is 0.000% of graded decode seconds and only prefill_512 sees its burst (1.353% of ttft). Prefaulting everything costs 332 ms and 2.02 GiB RSS for perf_index 1.0066 -- priced, below the bar."
+  },
+  "samp": {
+   "proposal_id": "samp-065907-stop-token-id-vocab-bounds",
+   "verdict": "propose",
+   "summary": "Out-of-vocabulary stop_token_ids silently never match (scheduler.py:154, model_runner.py:624-629 filter but never clamp) while prompt ids get a shaped HTTP 400 (api_server.py:63-86,363-374); widen _model_vocab_size/_first_invalid_token_id to both endpoints. Gate-inert. Negative result: temperature/top_p/top_k validation is already committed (23c7474)."
+  },
+  "meth": {
+   "proposal_id": "meth-065907-paired-estimator-is-not-a-power-lever",
+   "verdict": "no_lever",
+   "summary": "The paired estimators E2/E3 are anti-power (sd 1.161/1.139 pp vs E1's 1.133 pp over 34 gates) because pairing removes only the 18% of variance that is within-round. The documented 0.9% false-pass rate is a selection artifact of the +/-5/5/3% near-neutral filter (which keeps 53.6% of pure-A/A draws and shrinks sd 2.26pp -> 1.02pp); the honest null sd is 1.3-1.7pp and P(pass|null) = 5.9-12.9%, i.e. about 1 in 8-17. The real defect is the absolute rule: 1.03 is a true +2.61% effect. Requires human ratification; the numbers at docs/SCHEDULED_CYCLE_PROMPT.md:171-174 and :73-74 are wrong."
+  },
+  "corr": {
+   "proposal_id": "corr-065907-fail-releases-seq",
+   "verdict": "propose",
+   "summary": "Two retirement paths drop the facade's request maps without aborting the admitted sequence: _fail (fatal step error) and _abort_all (clean shutdown). The sequence stays in scheduler.running with block_table charged, the KV pool stays short and is_finished() is false forever; a client that never closes leaves it stranded on a normal stop. Minimal repair is two abort calls at the two callers, not in _finish (_abort_request already aborts and tests/test_async_engine.py:396 pins one abort per client abort)."
+  },
+  "rel": {
+   "proposal_id": "rel-065907-accuracy-dirty-tracked-only",
+   "verdict": "propose",
+   "summary": "benchmarks/check_accuracy.py:171 stamps git_dirty from a full 'git status --porcelain', so every accuracy artifact taken with untracked lane scratch present claims the tree was dirty: 39 of 75 archived accuracy runs, 11 of which self-contradict their own comparison.json (candidate.dirty=false). One-token fix to '--untracked-files=no'; the file is unclaimed by every branch; reproduced red/green with a negative control; ~12 s per run and gate-inert."
+  }
+ },
+ "harness_finding": "The performance bar, not the search, is the binding constraint, and the harness now knows the size of the error. Across 34 archived gates the honest null sd of the pooled perf_index is 1.3-1.7 pp, so P(pass|null) is 5.9-12.9% (about 1 in 8-17), not the 0.9% that 064432's gate.json quoted: that figure came from filtering A/A runs to +/-5/5/3% near-neutral, which is a selection on the outcome and nearly halves the observed sd. This cycle's own null (0.9955, all three cases inside noise) is exactly what a hot-path-identical candidate produces. Every one of the 8 lanes independently priced its ceiling below the +9.27% that a single case needs, and the aggregate linear-lane ceiling is 1.0110. The blocker is now 7 consecutive cycles (053641, 055510, 060435, 062041, 063119, 064432, 065907) and cannot be attributed to proposal quality: the decode linear path is at 0.92-1.01x of the achievable read band, prefill GEMMs at 87% of the measured fp32 peak, and 87.6% of a b8 step is outside attention. The cycle therefore spent its one variable on the highest-value landable defect instead, which is the only thing a 10-minute budget can still buy.",
+ "errata": [
+  {
+   "target": "benchmarks/results/gates/064432/gate.json (harness_finding)",
+   "error": "It reports a 0.9% false-pass probability for a no-effect candidate, derived from the 21 near-neutral archived gates.",
+   "correction": "That 21-gate set is selected on the outcome (+/-5/5/3% band keeps 53.6% of pure-A/A draws and shrinks sd from 2.26 pp to 1.02 pp). The unbiased figure over 30-34 gates is sd 1.3-1.7 pp and P(pass|null) 5.9-12.9%. The 1.03 bar corresponds to a true +2.61% effect."
+  },
+  {
+   "target": "benchmarks/results/gates/065907/accuracy.json (git_dirty)",
+   "error": "It records git_dirty=true although comparison.json records candidate.dirty=false for the same tree at the same commit.",
+   "correction": "benchmarks/check_accuracy.py:171 uses a bare 'git status --porcelain', which is true whenever any untracked file exists (lane scratch under dsh_output/ is outside the repo, but the gate's own temp artifacts are not). rel-065907 proposes the one-token fix; it is not part of this cycle's variable. Read git_dirty from comparison.json, not from accuracy.json."
+  },
+  {
+   "target": "lin handoff from cycle 064432 (linear epilogue = 3.19 ms/step = 4.0% of b1)",
+   "error": "The 25.5-28.5 us/call figure was measured once and is not reproducible; it also implied an out= rewrite that 'only' needed a preallocated buffer.",
+   "correction": "Isolated epilogue cost is 9.33 us qkv / 7.82 o_proj / 9.23 gate_up / 4.28 down = 0.86 ms/step (1.5% of b1). The out= implementation is value-identical but regresses rows=8 from 80.64 to 161.11 ms/step because strided stores defeat the kernel."
+  }
+ ],
+ "cycle_notes": [
+  "Lock taken at 06:59:07 (run_id 065907, base_sha 33834dc) after cycle_guard.py start; pre-gate loadavg 1.11 3.24 3.99, gate-end 7.49 4.57 3.70.",
+  "8 read-only lanes ran; 3 submitted a proposal (corr, rel, samp), 5 returned a measured no_lever with arithmetic (lin, attn, sched, mem, meth). Nothing in the repo was edited by a lane.",
+  "Only corr-065907 was approved. Rationale: it is the only proposal that repairs a real resource leak on BOTH the crash and the clean-shutdown path, it is deterministic and red-first testable, and it is a two-line change at two call sites with no behaviour change on any live path. samp and rel are both genuine defects but are lower-consequence (a silent never-matching stop id; a wrong dirty bit in an artifact), and the single-variable rule means only one can be built.",
+  "The rejected gate is not evidence of a bad proposal: the proposal never claimed a speedup, and the branch is kept unmerged so a later cycle (or a human) can land the fix on its merits."
+ ],
+ "deferred_next": [
+  "corr-065907 follow-on race: _process publishes the terminal output and _DONE (async_engine.py:482) BEFORE popping _seq_to_request/_requests (:483-484), so a client that immediately reissues the same request_id can hit a spurious ValueError('... already in flight') and stats() over-reports active_requests for a window. Higher value than the leak for a real server, but it is a second variable and was deliberately not bundled.",
+  "rel-065907: the one-token check_accuracy.py:171 fix (--untracked-files=no). Unclaimed by every branch, red/green reproducible, gate-inert. It should be landed as its own variable.",
+  "samp-065907: widen the vocabulary bounds check to stop_token_ids so an out-of-vocabulary stop id is rejected at the HTTP edge instead of silently never matching.",
+  "meth-065907 needs a human decision, not another cycle: either lower min_perf_index to something the machine can demonstrate (the measured headroom on every remaining lane is ~1.01) or raise the round count until the honest null sd is small enough that 1.03 means what it says. Also correct docs/SCHEDULED_CYCLE_PROMPT.md:73-74 and :171-174.",
+  "lin: a real CPU RMSNorm fusion needs MINI_VLLM_COMPILE=1 + inductor (platform.py:70 maybe_compile), a multi-file behaviour change with a large compile time; re-open only if a torch release ships a vectorised CPU rms_norm kernel, and re-run the 240-case bit-identity sweep first.",
+  "Non-linear decode budget is the only remaining pool: 8.6 ms of the b1 step after 48.2 ms of linear holds 113 norms (3.17 ms, 7 dispatch-bound ops each), paged attention, rotary, SiluAndMul, residuals, sampler and engine python."
+ ]
+}

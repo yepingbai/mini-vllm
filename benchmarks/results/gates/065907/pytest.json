@@ -1,0 +1,15 @@
+{
+ "baseline": 989,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "errors": 0,
+ "failed": 0,
+ "green_after": "992 passed, 1 warning in 34.28s",
+ "new_tests": [
+  "tests/test_async_engine_sequence_release.py::test_crash_releases_the_admitted_sequence",
+  "tests/test_async_engine_sequence_release.py::test_shutdown_releases_the_admitted_sequence",
+  "tests/test_async_engine_sequence_release.py::test_crash_during_chunked_prefill_releases_the_queued_sequence"
+ ],
+ "note": "989 on base 33834dc (inherited from 064432, which re-verified tests/ + mini_vllm/ byte-identical to 062041's fresh detached-worktree count) -> 992. Three new tests in tests/test_async_engine_sequence_release.py, all three red before the hunk: '3 failed in 0.36s' with the test file added and mini_vllm/engine/async_engine.py left at 33834dc, each failing on scheduler state (e.g. \"assert [5] == []\" for scheduler.waiting, the stranded sequence still charged). Green after the two-line hunk: 'tests/test_async_engine_sequence_release.py tests/test_async_engine.py 20 passed in 1.67s' then the full suite '992 passed, 1 warning in 34.28s'. The pre-existing flakes (test_duplicate_live_request_id_is_refused_and_survivor_completes, test_unlimited_host_is_bit_identical_to_memavailable) did not fire in this run.",
+ "passed": 992,
+ "red_first": "3 failed in 0.36s (test file present, mini_vllm/engine/async_engine.py at base 33834dc)"
+}
