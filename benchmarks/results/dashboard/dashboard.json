@@ -1,21 +1,21 @@
 {
- "generated_at": "2026-12-02T05:21:02+0800",
+ "generated_at": "2026-12-02T05:34:36+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "28712054",
-  "head_subject": "cycle 050157: ledger + regenerated derived artifacts (evidence only)"
+  "branch": "bench-dev-improved-052121-agent1",
+  "head_sha": "9a0a5f2e",
+  "head_subject": "cycle 052121: report \"stop\" when a stop token lands on the length cap"
  },
  "summary": {
-  "cycles": 203,
+  "cycles": 204,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
-  "latest_perf_index": 0.9986794836529613,
-  "latest_cycle": "051250",
-  "b1": 16.615287493109136,
-  "b8": 81.20467978565159,
-  "prefill_ms": 1311.1737947911024,
-  "b1_delta": "+202.0% vs #1",
-  "b8_delta": "+112.5% vs #1",
+  "latest_perf_index": 1.0032172898475764,
+  "latest_cycle": "052121",
+  "b1": 16.307938920255296,
+  "b8": 81.27989507326622,
+  "prefill_ms": 1311.2316317856312,
+  "b1_delta": "+196.4% vs #1",
+  "b8_delta": "+112.7% vs #1",
   "prefill_delta": "-5.5% vs #1"
  },
  "cycles": [
@@ -2453,6 +2453,18 @@
    "b1": 16.615287493109136,
    "b8": 81.20467978565159,
    "prefill_ms": 1311.1737947911024,
+   "perf_ok": false
+  },
+  {
+   "n": 204,
+   "run_id": "052121",
+   "created_at": "2026-12-02T05:34:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0032172898475764,
+   "cumulative": 2.1118050198979734,
+   "b1": 16.307938920255296,
+   "b8": 81.27989507326622,
+   "prefill_ms": 1311.2316317856312,
    "perf_ok": false
   }
  ],
