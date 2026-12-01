@@ -254,8 +254,11 @@ class ModelRunner:
                 "not enough memory for the KV cache: "
                 f"{config.num_kvcache_blocks} blocks x {self.block_size} tokens cannot hold a "
                 f"single sequence of max_model_len={config.max_model_len} tokens "
-                f"(needs at least {min_blocks} blocks): raise gpu_memory_utilization, lower "
-                f"max_model_len, or pass num_kvcache_blocks >= {min_blocks}"
+                f"(needs at least {min_blocks} blocks, i.e. "
+                f"{min_blocks * block_bytes / 2**20:.0f} MiB): lower max_model_len or raise the "
+                "memory limit.  On CPU the budget is capped at 0.5x available memory, so raising "
+                "gpu_memory_utilization cannot enlarge it, and passing num_kvcache_blocks "
+                "explicitly bypasses the budget and can get the process OOM-killed instead."
             )
 
         self.kv_cache = torch.empty(

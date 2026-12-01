@@ -287,6 +287,30 @@ def test_model_runner_rejects_a_pool_that_auto_sizes_below_the_floor(monkeypatch
         runner.allocate_kv_cache()
 
 
+def test_kv_cache_shortage_message_does_not_recommend_a_dead_override(monkeypatch):
+    import mini_vllm.engine.model_runner as model_runner
+
+    # On CPU the budget is min(0.5, gpu_memory_utilization) * available, so the
+    # shipped default (0.9) is already pinned at the 0.5 cap: "raise
+    # gpu_memory_utilization" cannot enlarge the budget, and "pass
+    # num_kvcache_blocks >= N" skips the budget check entirely -- measured on a
+    # real 2800 MiB cgroup, following that advice turns this clean fail-fast into
+    # an OOM kill (exit 137, no Python traceback).  The message must name only
+    # remedies that actually work.
+    runner = _bare_model_runner(num_kvcache_blocks=0)
+    block_bytes = runner._kv_block_bytes()
+    monkeypatch.setattr(model_runner, "available_memory_bytes", lambda: 4 * block_bytes)
+    with pytest.raises(RuntimeError) as excinfo:
+        runner.allocate_kv_cache()
+    message = str(excinfo.value)
+    assert "needs at least 64 blocks" in message
+    assert "lower max_model_len or raise the memory limit" in message
+    assert "MiB)" in message
+    assert "raise gpu_memory_utilization, lower" not in message
+    assert "or pass num_kvcache_blocks" not in message
+    assert "OOM-killed" in message
+
+
 def test_cpu_auto_size_honours_gpu_memory_utilization(monkeypatch):
     import mini_vllm.engine.model_runner as model_runner
 
