@@ -148,16 +148,33 @@ class LLMEngine:
 
         order: list[int] = []
         detokenizers: dict[int, IncrementalDetokenizer] = {}
-        for prompt, params in zip(prompts, sampling_params):
-            seq = self.add_request(prompt, params)
-            order.append(seq.seq_id)
-            detokenizers[seq.seq_id] = IncrementalDetokenizer(
-                self.tokenizer,
-                stop=params.stop,
-                skip_special_tokens=params.skip_special_tokens,
-                min_tokens=params.min_tokens,
-                stop_token_ids=params.stop_token_ids,
-            )
+        admitted: list[Sequence] = []
+        try:
+            for prompt, params in zip(prompts, sampling_params):
+                seq = self.add_request(prompt, params)
+                admitted.append(seq)
+                order.append(seq.seq_id)
+                detokenizers[seq.seq_id] = IncrementalDetokenizer(
+                    self.tokenizer,
+                    stop=params.stop,
+                    skip_special_tokens=params.skip_special_tokens,
+                    min_tokens=params.min_tokens,
+                    stop_token_ids=params.stop_token_ids,
+                )
+        except BaseException:
+            # Admission is all-or-nothing.  ``detokenizers`` is per call but the
+            # Sequences outlive it: an orphan left in ``scheduler.waiting`` is
+            # stepped by the next ``generate()``, which has no detokenizer for it
+            # and dies at the ``detokenizers[seq.seq_id]`` lookup below -- and
+            # because nothing ever dequeues it, every later call dies the same
+            # way.  Roll back through the scheduler's own abort path so a
+            # rejected batch leaves the engine exactly as it found it.
+            for seq in admitted:
+                try:
+                    self.scheduler.abort(seq)
+                except Exception:  # pragma: no cover - never mask the real error
+                    pass
+            raise
 
         results: dict[int, dict] = {}
         prefill_throughput = decode_throughput = 0.0
