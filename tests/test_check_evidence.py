@@ -37,6 +37,17 @@ def make_gate(root, cycle, reason, *, perf_index=1.0, decision="rejected",
         d["ceiling_measurements"]["perf_index_range"] = index_range
     if ratios is not None:
         d["ceiling_measurements"]["ratios"] = ratios
+    # A16: a record that claims the bar also carries the accuracy square a
+    # ``run_gate.py --accuracy`` round writes.  Defaulted here, not in the
+    # validator, so these fixtures keep describing a real gate round; the A16
+    # tests below build their own broken squares with make_gate_record.
+    d["candidate"] = {"sha": "a" * 40, "dirty": False}
+    if decision == "passed" and d.get("gate_invoked") is not False:
+        d["accuracy"] = {"passed": True, "exact": 12, "total": 12,
+                         "token_agreement": 1.0, "git_commit": "a" * 40,
+                         "git_dirty": False}
+    else:
+        d["accuracy"] = None
     gate = root / cycle
     gate.mkdir(parents=True)
     (gate / "no_gate.json").write_text(json.dumps(d), encoding="utf-8")
@@ -671,3 +682,122 @@ def test_pre_schema_green_claim_with_failing_tests_is_still_refused(tmp_path):
     _, _, bad = scan(gate)
     assert [f["check"] for f in bad] == ["E4-pytest-not-green"]
     assert "failed=3" in bad[0]["msg"]
+
+
+# --- A16: a pass claim must carry the accuracy square the bar is defined on ---
+#
+# ``run_gate.py`` pastes ``accuracy.json`` into the comparison only under
+# ``--accuracy`` (:560-580) and its verdict is ``not failure_reasons`` (:196-198),
+# so a run without the flag has accuracy=null, config.accuracy=false and still
+# reports passed=true at perf_index >= 1.03. ``record_ledger``'s G2 refuses such
+# a row *when the row is created*; the gate record itself -- the artifact a cycle
+# dir is -- was never asked for the square. ``git_dirty`` was written by
+# benchmarks/check_accuracy.py:171 and read by NOBODY. Every case below passed
+# on dbd7442 and is red here.
+
+ACC = {
+    "passed": True, "exact": 12, "total": 12, "token_agreement": 1.0,
+    "git_commit": "a" * 40, "git_dirty": False,
+    "model_sha256": "b" * 64,
+}
+
+
+def make_gate_record(root, cycle, *, accuracy="absent", decision="passed",
+                     passed=True, gate_invoked=None, candidate=None,
+                     git_dirty=None, git_commit=None, config=None):
+    """A ``gate.json`` claiming the bar, with the accuracy square as told."""
+    d = {
+        "cycle": cycle, "kind": "gate", "decision": decision, "passed": passed,
+        "reason": "perf_index 1.0512, decode_b1 1.0203, decode_b8 1.0901.",
+        "perf_index": 1.0512, "changed_files": ["mini_vllm/foo.py"],
+        "timed_path_untouched": False,
+        "test_suite": {"passed": 443, "failed": 0, "result": "443 passed"},
+        "candidate": candidate if candidate is not None else {"sha": "a" * 40},
+        "model_sha256": "b" * 64,
+        "config": config if config is not None else {"accuracy": True},
+    }
+    if gate_invoked is not None:
+        d["gate_invoked"] = gate_invoked
+    if accuracy is None:
+        d["accuracy"] = None            # the run_gate.py no-flag shape
+    elif accuracy != "absent":
+        acc = dict(ACC)
+        if git_commit is not None:
+            acc["git_commit"] = git_commit
+        if git_dirty is not None:
+            acc["git_dirty"] = git_dirty
+        d["accuracy"] = acc
+    gate = root / cycle
+    gate.mkdir(parents=True)
+    (gate / "gate.json").write_text(json.dumps(d), encoding="utf-8")
+    (gate / "pytest.json").write_text(
+        json.dumps({"passed": 443, "failed": 0, "summary": "443 passed"}),
+        encoding="utf-8")
+    return gate
+
+
+def test_a_passed_gate_with_no_accuracy_square_is_refused(tmp_path):
+    """The --accuracy-less run: honest, sub-standard, and green until A16."""
+    make_gate_record(tmp_path, "990101", accuracy=None,
+                     config={"accuracy": False})
+    _, _, bad = scan(tmp_path)
+    assert [f["check"] for f in bad] == ["A16-accuracy-not-green"], bad
+    assert "no accuracy payload at all" in bad[0]["msg"]
+    assert ce.main([str(tmp_path), "--baseline", str(BASELINE)]) == 1
+
+
+def test_a_passed_gate_whose_square_names_another_commit_is_refused(tmp_path):
+    """git_commit was compared only at record_ledger time, never in the archive."""
+    make_gate_record(tmp_path, "990102", accuracy="present", git_commit="f" * 40)
+    _, _, bad = scan(tmp_path)
+    assert [f["check"] for f in bad] == ["A16-accuracy-unbound"], bad
+    assert "accuracy.git_commit" in bad[0]["msg"]
+    assert repr("f" * 40) in bad[0]["msg"] and repr("a" * 40) in bad[0]["msg"]
+
+
+def test_a_passed_gate_measured_on_a_dirty_worktree_is_refused(tmp_path):
+    """check_accuracy.py:171 writes git_dirty; nothing in the repo read it."""
+    make_gate_record(tmp_path, "990103", accuracy="present", git_dirty=True)
+    _, _, bad = scan(tmp_path)
+    assert [f["check"] for f in bad] == ["A16-accuracy-unbound"], bad
+    assert "git_dirty=true" in bad[0]["msg"]
+    assert "uncommitted edits" in bad[0]["msg"]
+
+
+def test_a_passed_gate_with_a_green_bound_clean_square_passes(tmp_path):
+    """The complementary direction: a real --accuracy run must stay green."""
+    make_gate_record(tmp_path, "990104", accuracy="present")
+    _, _, bad = scan(tmp_path)
+    assert bad == [], bad
+    assert ce.main([str(tmp_path), "--baseline", str(BASELINE)]) == 0
+
+
+def test_a_non_exact_square_is_not_a_pass(tmp_path):
+    """11/12 is --allow-approx: RELEASE_STANDARD 3.2 wants all-exact."""
+    gate = make_gate_record(tmp_path, "990105", accuracy="present")
+    d = json.loads((gate / "gate.json").read_text(encoding="utf-8"))
+    d["accuracy"]["exact"] = 11
+    (gate / "gate.json").write_text(json.dumps(d), encoding="utf-8")
+    _, _, bad = scan(tmp_path)
+    assert [f["check"] for f in bad] == ["A16-accuracy-not-green"], bad
+    assert "exact=11/total=12" in bad[0]["msg"]
+
+
+def test_a_sentinel_round_owes_no_accuracy_square(tmp_path):
+    """B4's own escape: a no_gate round burns no gate, so it has no square."""
+    make_gate_record(tmp_path, "990106", accuracy=None, gate_invoked=False,
+                     config={"accuracy": False})
+    _, _, bad = scan(tmp_path)
+    assert bad == [], bad
+
+
+def test_a_rejected_gate_records_square_stays_silent(tmp_path):
+    """A10's severity split: a rejected record's square multiplies nothing.
+
+    All 8 gate.json records on this tree are rejected, so this is also what
+    keeps A16 from rewriting any history.
+    """
+    make_gate_record(tmp_path, "990107", accuracy="present", git_dirty=True,
+                     decision="rejected", passed=False)
+    _, _, bad = scan(tmp_path)
+    assert bad == [], bad

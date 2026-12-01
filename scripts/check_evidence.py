@@ -123,6 +123,65 @@ def loc(path, *needles):
 def num(x): return isinstance(x, (int, float)) and not isinstance(x, bool)
 def add(rep, cyc, level, check, msg, path="", line=""):
     rep.append(dict(cycle=cyc, level=level, check=check, msg=msg, path=path, line=line))
+def accuracy_square_verdict(acc):
+    """Why an accuracy payload is not an all-exact green square, or None.
+
+    Transcribes ``record_ledger.accuracy_gate``'s rules (:222-262) rather than
+    importing them: check_evidence.py is the archive's read-only validator and
+    must not acquire a dependency on the writer it audits.
+
+    ``record_ledger`` applies them only when a row is *created*.  A gate record
+    that was never recorded -- the normal case for a cycle dir before the TL
+    signs off -- carried its accuracy square to no reader at all, so the rules
+    are re-applied here against the record itself.
+    """
+    if not isinstance(acc, dict):
+        return "no accuracy payload at all (accuracy=%r)" % (acc,)
+    if acc.get("passed") is not True:
+        return "accuracy.passed=%r, not the bool True" % (acc.get("passed"),)
+    total, exact = acc.get("total"), acc.get("exact")
+    for v in (total, exact):
+        if not isinstance(v, int) or isinstance(v, bool):
+            return "accuracy exact/total are not ints (%r/%r)" % (exact, total)
+    if not 0 < total == exact:
+        return "accuracy exact=%d/total=%d is not an all-exact comparison" % (exact, total)
+    agree = acc.get("token_agreement")
+    if num(agree) and agree < 1.0:
+        return "accuracy.token_agreement=%r < 1.0" % (agree,)
+    return None
+def accuracy_square_unbound(acc, holder):
+    """Identity fields of an accuracy payload that name a run other than itself.
+
+    ``check_accuracy.py`` stamps the payload with ``git_commit``/``git_dirty``
+    (:169, :171) and ``run_gate.py`` stamps the record it is pasted into with
+    ``candidate.sha``/``model_sha256`` (:394, :399).  Both sides already recorded
+    the identity and nothing compared them outside ``record_ledger``'s own
+    write-time gate, so a 12/12 measured on some other commit, or on a worktree
+    carrying uncommitted edits, was a green square here.
+
+    Absence is legal (legacy payloads predate the fields, and the 8 gate records
+    on this tree carry no ``candidate`` block at all), so a pair is compared only
+    when both sides are non-empty strings -- the only case in which the payload
+    cannot belong to the run the record claims.
+    """
+    if not isinstance(acc, dict):
+        return []
+    cand = holder.get("candidate") if isinstance(holder.get("candidate"), dict) else {}
+    out = []
+    for field, recorded, timed in (
+            ("git_commit", acc.get("git_commit"), cand.get("sha")),
+            ("model_sha256", acc.get("model_sha256"), holder.get("model_sha256"))):
+        if not isinstance(recorded, str) or not isinstance(timed, str):
+            continue
+        if not recorded or not timed or recorded == timed:
+            continue
+        out.append("accuracy.%s=%r names a run this record is not (%r)"
+                   % (field, recorded, timed))
+    if acc.get("git_dirty") is True:
+        out.append("accuracy.git_dirty=true: the square was measured on a "
+                   "worktree carrying uncommitted edits, so the commit it names "
+                   "did not produce these tokens")
+    return out
 def is_modern(cyc):
     """A dir that must carry an evidence file: a numeric cycle id >= GEN2.
 
@@ -256,6 +315,45 @@ def check_dir(dp, cyc, rep):
             add(rep, cyc, "ERROR", "B5-perf-index-not-finite",
                 f"decision=passed but perf_index={pi!r} is not a finite number",
                 fp, loc(fp, '"perf_index"'))
+    # A16: a record that claims the bar must carry the accuracy square that the
+    # bar is defined against, and that square must be green, all-exact and
+    # BOUND to the run the record timed.
+    #
+    # Nothing read it here.  ``run_gate.py`` pastes ``accuracy.json`` into the
+    # comparison only under ``--accuracy`` (:560-580), and its own verdict is
+    # ``not failure_reasons`` (:196-198): a run without the flag has
+    # ``accuracy=null`` and ``config.accuracy=false`` and still reports
+    # ``passed: true`` when ``perf_index >= 1.03``.  ``record_ledger``'s G2
+    # refuses such a row, but G2 runs when a row is *created*: the gate record
+    # itself -- the artifact a cycle dir is, and the only one every reader opens
+    # -- was never asked for the square at all.  Measured on dbd7442: a forged
+    # gates/236000/gate.json claiming decision=passed at perf_index 1.0512 with
+    # ``accuracy: null`` and ``config.accuracy: false`` scanned PASS/0 errors.
+    # The same record with a green square that named another commit, or that
+    # carried ``git_dirty: true``, also passed: ``git_dirty`` had NO reader
+    # anywhere in the repo (grep: only check_accuracy.py:171 writes it).
+    #
+    # Scope is the pass claim, for B4/B5's reason and with B4's ``gate_invoked``
+    # escape: a ``no_gate`` sentinel round burns no gate and is judged by
+    # ``timed_path_untouched`` instead, and a rejected gate record's square
+    # multiplies nothing (the same severity split A10-artifact-outside makes).
+    # All 8 gate.json records on this tree are rejected, so this rewrites no
+    # history.
+    if era and verdict == "passed" and d.get("gate_invoked") is not False:
+        why = accuracy_square_verdict(d.get("accuracy"))
+        if why:
+            add(rep, cyc, "ERROR", "A16-accuracy-not-green",
+                f"decision=passed but the record carries no green all-exact "
+                f"accuracy square: {why}; the bar is perf_index AND accuracy, "
+                f"and run_gate.py reports passed without --accuracy",
+                fp, loc(fp, '"accuracy"'))
+        else:
+            unbound = accuracy_square_unbound(d.get("accuracy"), d)
+            if unbound:
+                add(rep, cyc, "ERROR", "A16-accuracy-unbound",
+                    "decision=passed but the accuracy square is not bound to the "
+                    "run this record timed: " + "; ".join(unbound),
+                    fp, loc(fp, '"git_commit"') or loc(fp, '"accuracy"'))
     # C. prose perf_index / range vs recorded fields
     reason = str(d.get("reason") or "")
     q = loc(fp, '"reason"')
@@ -784,6 +882,21 @@ def check_ledger_bind(rep, paths, bind_counts=None):
                 f"{len(out)} field(s): " + "; ".join(out[:5])
                 + (f"; +{len(out) - 5} more" if len(out) > 5 else ""),
                 fp, loc(fp, '"gate_artifact"'))
+        # A16's second site: the artifact's own accuracy square, judged against
+        # the artifact's own candidate.  This is the only place in the archive
+        # where a real accuracy payload is bound to a real timed run --
+        # 172002/comparison.json carries git_commit 28873c6... and candidate.sha
+        # 28873c6..., and git_dirty false, so the arm is exercised and green.
+        # The row cannot carry this binding: record_ledger.py:397 keeps only the
+        # four counting fields of the payload, so A12's row-vs-artifact walk
+        # never sees git_commit/git_dirty.
+        unbound = accuracy_square_unbound(art.get("accuracy"), art)
+        if unbound:
+            bind_counts[1] += 1
+            add(rep, cyc, "ERROR", "A16-accuracy-unbound",
+                f"the accuracy square in {ap} is not bound to the run the same "
+                f"artifact timed: " + "; ".join(unbound), apath,
+                loc(apath, '"git_commit"') or loc(apath, '"accuracy"'))
 
 
 def versions_root(paths):

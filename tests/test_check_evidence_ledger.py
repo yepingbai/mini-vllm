@@ -748,6 +748,10 @@ def test_sha_prefix_drift_is_caught_in_both_directions(tmp_path):
     art = json.loads((gates / BUNDLE_RUN / "comparison.json")
                      .read_text(encoding="utf-8"))
     art["candidate"]["sha"] = new_sha
+    # A16 binds the artifact's accuracy square to its own candidate, so a
+    # co-rewrite that left git_commit behind would (correctly) be an A16
+    # finding instead of the A13 one this test is about.
+    art["accuracy"]["git_commit"] = new_sha
     (gates / BUNDLE_RUN / "comparison.json").write_text(json.dumps(art),
                                                        encoding="utf-8")
     report, _, bad = scan(gates)
@@ -952,3 +956,54 @@ def test_the_identity_line_reports_the_real_archive(capsys):
     assert match is not None, out
     assert int(match.group(1)) > 1, out
     assert int(match.group(2)) == 0, out
+
+
+# --- A16: the cited artifact's accuracy square is bound to its own run -------
+#
+# The row cannot carry this binding: record_ledger.py:397 keeps only the four
+# counting fields of the payload, so A12's row-vs-artifact walk never sees
+# git_commit/git_dirty. The artifact's own two halves -- ``accuracy.git_commit``
+# / ``git_dirty`` written by benchmarks/check_accuracy.py:169-171, and
+# ``candidate.sha``/``model_sha256`` written by run_gate.py:394-399 -- were
+# never compared, so a 12/12 measured on another commit, or on a dirty tree,
+# was a green square in the one artifact the archive can bind.
+
+
+def a16(report, level=None):
+    return [f for f in report if f["check"].startswith("A16-")
+            and (level is None or f["level"] == level)]
+
+
+def test_a_cited_artifact_square_naming_another_commit_is_an_error(tmp_path):
+    _, ledger, gates = archive(tmp_path)
+    _, art = bind_cycle(ledger, gates, "090401", real_artifact())
+    art["accuracy"]["git_commit"] = "0" * 40
+    (gates / "090401" / "comparison.json").write_text(json.dumps(art),
+                                                      encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert a12(report, "ERROR") == [], "the row never carried git_commit"
+    assert [f["check"] for f in bad] == ["A16-accuracy-unbound"], bad
+    assert "accuracy.git_commit" in bad[0]["msg"]
+    assert bad[0]["path"].endswith("comparison.json")
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+
+def test_a_cited_artifact_square_measured_on_a_dirty_tree_is_an_error(tmp_path):
+    _, ledger, gates = archive(tmp_path)
+    _, art = bind_cycle(ledger, gates, "090402", real_artifact())
+    art["accuracy"]["git_dirty"] = True
+    (gates / "090402" / "comparison.json").write_text(json.dumps(art),
+                                                      encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert a12(report, "ERROR") == []
+    assert [f["check"] for f in bad] == ["A16-accuracy-unbound"], bad
+    assert "git_dirty=true" in bad[0]["msg"]
+
+
+def test_the_real_archive_binds_its_accuracy_square():
+    """Positive control on the one artifact A12 reaches: 172002 is clean."""
+    report, _, bad = scan(GATES)
+    assert a16(report) == [], a16(report)
+    art = real_artifact()
+    assert art["accuracy"]["git_commit"] == art["candidate"]["sha"]
+    assert art["accuracy"]["git_dirty"] is False
