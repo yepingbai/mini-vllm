@@ -437,9 +437,25 @@ def main() -> int:
     if branch != "prerelease":
         say(f"! 当前分支是 {branch or '?'}，不是 prerelease；产物应只落在 prerelease 上")
 
+    # 0) the ledger is append-only: a rewritten *tracked* row refuses here, before
+    #    anything is frozen or rewritten.  This check used to sit at step 5, so
+    #    version_snapshot had already minted an immutable vNNN from the poisoned
+    #    chain and the registry / PERF_TREND / figures / dashboards had already
+    #    been republished: the refusal arrived after the publication it refused.
+    ledger_history = ledger_history_violations()
+    if ledger_history:
+        for path in ledger_history[:3]:
+            say(f"! ledger 行被改写（应为只追加）：{path}")
+        say("")
+        say(
+            f"ledger history: {len(ledger_history)} tracked row(s) modified/deleted -- "
+            "the ledger is append-only, refusing to publish"
+        )
+        return 1
+
     entries = read_ledger()
 
-    # 0) bind --run-id to its own ledger row before anything is written ------ #
+    # 0b) bind --run-id to its own ledger row before anything is written ----- #
     if args.run_id:
         problem = unrecorded_run(args.run_id)
         if problem is not None:
@@ -499,11 +515,6 @@ def main() -> int:
                 proc = run([sys.executable, script])
                 say(proc.stdout.strip())
 
-    # 5) sanity: the ledger is append-only, so nothing tracked may be modified
-    ledger_history = ledger_history_violations()
-    for path in ledger_history[:3]:
-        say(f"! ledger 行被改写（应为只追加）：{path}")
-
     # 6) summary ---------------------------------------------------------- #
     latest = None
     if VERSIONS.exists():
@@ -558,13 +569,7 @@ def main() -> int:
     if stale:
         say("")
         say(f"--check: {len(stale)} derived artifact(s) are STALE; re-run without --check to republish")
-    if ledger_history:
-        say("")
-        say(
-            f"ledger history: {len(ledger_history)} tracked row(s) modified/deleted -- "
-            "the ledger is append-only, refusing to publish"
-        )
-    if stale or blocked or ledger_history:
+    if stale or blocked:
         return 1
     return 0
 
