@@ -12,6 +12,7 @@ Endpoints
 import asyncio
 import json
 import logging
+import os
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -36,6 +37,13 @@ from mini_vllm.server.protocol import (
 logger = logging.getLogger(__name__)
 
 START_TIME = time.time()
+
+#: How long the step loop may go without finishing a step, with requests in
+#: flight, before ``/health`` stops claiming the server can serve.  A forward
+#: that never returns leaves the worker thread alive, so death-based liveness
+#: (``is_fatal``) answers 200 forever while every request -- including the ones
+#: queued behind the wedged step -- waits for a reply that will never come.
+STALL_SECONDS = float(os.environ.get("MINI_VLLM_STALL_SECONDS", "10"))
 
 
 # --------------------------------------------------------------------------- #
@@ -265,7 +273,25 @@ def create_app(
                 status_code=503,
                 content={"status": "error", "uptime": uptime, "detail": str(engine.fatal_error)},
             )
-        return {"status": "ok", "uptime": uptime}
+        # Liveness is not progress: a wedged step loop must fail the probe too,
+        # otherwise an orchestrator never restarts the pod and a load balancer
+        # keeps sending traffic to a server that cannot answer any of it.
+        age = round(engine.progress_age(), 1)
+        if engine.is_stalled(STALL_SECONDS):
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "status": "stalled",
+                    "uptime": uptime,
+                    "detail": (
+                        f"engine step loop completed no step for {age}s "
+                        f"with requests in flight (threshold {STALL_SECONDS}s)"
+                    ),
+                    "no_progress_seconds": age,
+                    "threshold_seconds": STALL_SECONDS,
+                },
+            )
+        return {"status": "ok", "uptime": uptime, "no_progress_seconds": age}
 
     @app.get("/version")
     async def version():
@@ -303,6 +329,8 @@ def create_app(
     @app.get("/metrics")
     async def metrics():
         stats = engine.stats()
+        no_progress = round(engine.progress_age(), 3)
+        stalled = 1 if engine.is_stalled(STALL_SECONDS) else 0
         lines = [
             "# HELP mini_vllm_requests_total Requests admitted since start",
             "# TYPE mini_vllm_requests_total counter",
@@ -322,6 +350,12 @@ def create_app(
             "# HELP mini_vllm_kv_cache_usage_ratio Fraction of KV blocks in use",
             "# TYPE mini_vllm_kv_cache_usage_ratio gauge",
             f"mini_vllm_kv_cache_usage_ratio {stats.get('kv_cache_usage', 0.0)}",
+            "# HELP mini_vllm_engine_no_progress_seconds Seconds since the step loop last completed a step",
+            "# TYPE mini_vllm_engine_no_progress_seconds gauge",
+            f"mini_vllm_engine_no_progress_seconds {no_progress}",
+            "# HELP mini_vllm_engine_stalled 1 while requests are in flight and the step loop makes no progress",
+            "# TYPE mini_vllm_engine_stalled gauge",
+            f"mini_vllm_engine_stalled {stalled}",
         ]
         return PlainTextResponse("\n".join(lines) + "\n")
 

@@ -9,6 +9,7 @@ import asyncio
 import logging
 import queue
 import threading
+import time
 import uuid
 from dataclasses import dataclass
 
@@ -58,6 +59,13 @@ class AsyncLLMEngine:
         #: set when the worker thread dies; every later call fails instead of hanging
         self._fatal: BaseException | None = None
 
+        #: monotonic timestamp of the last step the worker thread completed.  A
+        #: thread blocked inside ``LLMEngine.step`` (hung kernel, swapped-out
+        #: weight page, stalled mmap) is alive but makes no progress, and that
+        #: state is invisible to :meth:`is_fatal` -- which is why the facade
+        #: exposes progress separately instead of equating liveness with death.
+        self._last_progress = time.monotonic()
+
         self._thread = threading.Thread(target=self._engine_loop, name="mini-vllm-engine", daemon=True)
         self._thread.start()
         self._ready.wait()
@@ -92,6 +100,21 @@ class AsyncLLMEngine:
     def is_fatal(self) -> bool:
         """True once the worker thread has died; no request can be served after."""
         return self._fatal is not None
+
+    def progress_age(self) -> float:
+        """Seconds since the worker thread last finished a step."""
+        return max(0.0, time.monotonic() - self._last_progress)
+
+    def is_stalled(self, threshold: float) -> bool:
+        """True when requests are in flight and no step has completed for ``threshold`` s.
+
+        An idle engine is never stalled: with nothing owed to a caller there is
+        no progress to be late with, so the stall clock is only meaningful while
+        ``self._requests`` is non-empty.
+        """
+        if self._fatal is not None or self._shutdown.is_set():
+            return False
+        return bool(self._requests) and self.progress_age() > threshold
 
     def _fatal_runtime_error(self) -> RuntimeError:
         """One shape for every fatal report: a RuntimeError chained to the cause.
@@ -277,6 +300,10 @@ class AsyncLLMEngine:
                 if self._shutdown.is_set():
                     break
                 self._drain_requests()
+                if not self._requests and self._engine.is_finished():
+                    # Idle with nothing owed: keep the stall clock fresh so a
+                    # quiet server never reports itself as stalled.
+                    self._last_progress = time.monotonic()
                 if self._engine.is_finished():
                     # Idle: block briefly for the next request instead of spinning.
                     try:
@@ -288,6 +315,7 @@ class AsyncLLMEngine:
                 outputs, _ = self._engine.step()
                 self._process(outputs)
                 self._refresh_stats()
+                self._last_progress = time.monotonic()
         except BaseException as exc:  # pragma: no cover - crash inside the step loop
             logger.exception("engine step loop crashed")
             self._fatal = exc
