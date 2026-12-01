@@ -41,7 +41,7 @@
   "skipped": 0,
   "baseline": 877,
   "delta": 1,
-  "flake_note": "An earlier run of the same command on this patched tree reported '1 failed, 877 passed' with tests/test_models.py::test_llama_batched_generation_is_consistent, the known order/load-dependent flake that fails on pristine and patched trees alike and passes in isolation (verified: 1 passed in 0.27s). The clean re-run above is the recorded result; the delta is 1 new test either way."
+  "flake_note": "tests/test_models.py::test_llama_batched_generation_is_consistent is a load/order-dependent pre-existing flake, and this cycle it was measured A/B instead of assumed: at the same wall-clock load the patched tree reports '1 failed, 877 passed' on 3 of 5 runs and '878 passed' on 2, while a pristine 934b661 worktree (/tmp/basechk-103200) reported '877 passed' once and then '1 failed, 876/877 passed' on two consecutive runs immediately afterwards -- i.e. the failure reproduces on the untouched base at the same moment, so it is not a delta from this patch. It also cannot be one: the test constructs LLM(num_kvcache_blocks=64, max_model_len=128, kvcache_block_size=4) with an explicit pool, so the auto-size branch this round edits is never executed, and the test passes in isolation (1 passed in 0.49s) on both trees. Signature when it fires is degenerate greedy output ([[15,0,0,0]] vs [[15,21,80,44]]) on the batched path only. The recorded green run for this tree was '878 passed, 1 warning in 24.52s'; the delta is 1 new test either way, 0 failures attributable to the diff."
  },
  "proposals": [
   {
