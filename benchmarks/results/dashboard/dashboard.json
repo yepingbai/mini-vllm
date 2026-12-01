@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T18:06:16+0800",
+ "generated_at": "2026-12-01T18:23:50+0800",
  "git": {
-  "branch": "bench-dev-improved-175339-agent1",
-  "head_sha": "822f1994",
-  "head_subject": "fix(block-manager): guard double allocation with a RuntimeError, not an assert"
+  "branch": "bench-dev-improved-180643-agent1",
+  "head_sha": "13977ed8",
+  "head_subject": "fix(kv): charge the paged pool before sizing the dense mirror"
  },
  "summary": {
-  "cycles": 171,
+  "cycles": 172,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0277828306106862,
@@ -2063,6 +2063,18 @@
    "n": 171,
    "run_id": "175339",
    "created_at": "2026-12-01T18:06:01+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 172,
+   "run_id": "180643",
+   "created_at": "2026-12-01T18:23:49+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
