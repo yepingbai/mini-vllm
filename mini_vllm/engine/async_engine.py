@@ -406,7 +406,14 @@ class AsyncLLMEngine:
         self._emit(state, _DONE)
         if seq is not None:
             self._seq_to_request.pop(seq.seq_id, None)
+        # Settle the same bookkeeping the normal terminal branch in ``_process``
+        # performs: an aborted request was admitted, prefilled its prompt, held
+        # KV blocks and generated real tokens, so it must be billed here too --
+        # and the cached gauges must be refreshed, because no later step will.
+        self._totals["prompt_tokens"] += usage.prompt_tokens
+        self._totals["generation_tokens"] += usage.completion_tokens
         self._requests.pop(state.request_id, None)
+        self._refresh_stats()
 
     def _process(self, outputs) -> None:
         for output in outputs:
