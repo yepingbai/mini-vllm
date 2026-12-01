@@ -20,7 +20,15 @@ makes ship the file, so the artifact cannot be present and empty); E4 refuses a
 green claim whose own failed/errors count is non-zero; (G prose ratios,
 advisory) and (A10) the ``gate_artifact`` every ledger row names, which nothing
 opened: the ledger is the archive's index, so a row whose cited evidence has
-been erased must fail here. (A11) every accepted row's ``perf_index`` must be
+been erased must fail here. (A12) the one artifact an accepted row cites, re-read
+against the row itself. (A13) the frozen bundle an accepted row was published
+into -- ``versions/vNNN/manifest.json``'s copied scalars and case triples,
+``ledger.jsonl`` as BYTES, and ``metrics.csv`` against the manifest beside it:
+A12 binds a row to what the row cites (one row in this archive), A13 to what
+the publish chain froze from it (all of them), and neither document is read by
+any other check. It reports COHERENCE between two in-archive documents, never
+provenance: a row and its frozen copy rewritten together pass. (A11) every
+accepted row's ``perf_index`` must be
 reproduced exactly from that row's OWN stored ``primary_tok_s_values`` /
 ``ttft_values`` -- an unconditional, threshold-free ERROR -- and a seeded 95%
 bootstrap whose CI does not clear the recorded A/A envelope max is reported as
@@ -32,7 +40,7 @@ Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 A8 refuses a named path that does not exist and A9 a whole-archive root that
 yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
-import argparse, json, math, os, random, re, statistics, sys
+import argparse, csv, json, math, os, random, re, statistics, sys
 GEN2, BAR = "180002", 1.03
 REQUIRED = ("cycle", "kind", "reason", "decision", "perf_index", "changed_files",
             "timed_path_untouched", "test_suite")
@@ -71,6 +79,35 @@ A12_COPIED = ("kind", "config", "rounds", "metrics", "failure_reasons",
 A12_REQUIRED = ("kind", "metrics", "perf_index", "config", "rounds")
 A12_TOL = (1e-12, 0.0)          # copied floats: 1e-12 relative, no absolute
 A12_INDEX_TOL = (1e-9, 1e-12)   # perf_index: A11's own replay tolerance (:570)
+# A13: the frozen ``benchmarks/results/versions/vNNN`` bundle is the only
+# in-archive witness for 7 of the 8 accepted rows (A12 reaches 1).  The publish
+# chain wrote it from the row: ``version_snapshot.py:423`` copies the ledger row
+# byte for byte (``shutil.copyfile``, not a re-serialization) and :370-399 copies
+# nine row scalars plus the three case triples into ``manifest.json``, while
+# ``metrics.csv`` restates the same triples at 4dp (:246-260).  Nothing re-reads
+# any of the three: ``check_release_state.py`` compares only run_id membership,
+# cumulative and the bundle count (:173-222), ``prelease_publish.py --check``
+# never byte-compares a bundle payload (:304-311; the versions/index.json entry
+# at :516-521 is a dead list deleted at :553), ``gate_registry.py`` hashes the
+# ledger only (:134-142), and ``ARTIFACT_ROOTS`` (:43) excludes versions/, so A10
+# and A12 cannot resolve into a bundle at all.
+#
+# The row-to-bundle map is the WRITER'S, not the intuitive one:
+# ``make_dashboard.load_cycles`` (:191-201) takes a tok_s case's
+# ``primary_tok_s`` (falling back to ``out_tok_s``) but prefill_512's
+# ``ttft_p50_ms``, and derives the ttft ratio by division when the recorded key
+# is absent.  Using the intuitive map (primary_tok_s for prefill) reddens all 8
+# real bundles: v001 prefill baseline is 1409.4081, its primary_tok_s 0.7095.
+# ``agent`` is the second trap: :384 reads a key ``load_cycles`` never sets
+# (:211-237), so every real manifest carries "" while the rows say agent1/lead;
+# a literal copy comparison would report 8/8 bundles as drift.  It is therefore
+# compared as "'' or equal", which still catches a forged non-empty value.
+A13_BUNDLE_CASES = (("decode_b1", "tok_s"), ("decode_b8", "tok_s"),
+                    ("prefill_512", "ttft"))
+A13_TOL = A12_TOL        # a copied float: same 1e-12 relative, 0 absolute
+A13_CSV_TOL = 5e-05      # half-ulp of f"{value:.4f}" (version_snapshot.py:246-260)
+A13_CSV_COLS = ("baseline", "candidate", "ratio_vs_baseline")
+A13_VERSION_RE = re.compile(r"^v\d{3,}$")
 _LINES = {}
 def loc(path, *needles):
     try:
@@ -749,6 +786,388 @@ def check_ledger_bind(rep, paths, bind_counts=None):
                 fp, loc(fp, '"gate_artifact"'))
 
 
+def versions_root(paths):
+    """The ``benchmarks/results/versions`` beside the ledger that indexes `paths`.
+
+    Found by ancestry from the ledger (exactly like ``ledger_root``), never from
+    this module's ROOT, so a copied tree is judged against its own bundles and a
+    tmp tree in a test resolves its own versions/ directory.
+
+    ``None`` means this tree has no frozen-version layer to re-read: a bare tmp
+    gates root, or an archive whose versions/ directory is absent.  A13 is
+    deliberately SILENT there rather than failing closed, because the bundle
+    count and the run_id of every manifest are ``check_release_state.py``'s
+    (:201 ``len(bundles) == accepted``, :209-222 ``a bundle whose run_id is not an
+    accepted cycle`` and ``no manifest for accepted cycle``).  Re-emitting them
+    here would report one defect under two ids and would also redden every
+    synthetic test archive that builds no versions/ tree.
+    """
+    root = ledger_root(paths)
+    if root is None:
+        return None
+    vroot = os.path.join(os.path.dirname(root), "results", "versions")
+    return vroot if os.path.isdir(vroot) else None
+
+
+def _a13_float(value):
+    """The writer's own numeric coercion, transcribed from make_dashboard._num.
+
+    ``float()`` rather than an ``isinstance`` test, because the writer accepts
+    anything float() accepts and drops NaN; anything it would have dropped must
+    not be invented here.
+    """
+    if value is None:
+        return None
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    return out if out == out else None
+
+
+def _a13_triple(case, kind, block):
+    """One case's ``(baseline, candidate, ratio)`` as the writer flattened it.
+
+    ``make_dashboard.load_cycles`` :191-201 is the only supported row-to-cycle
+    map, and it is not the intuitive one: a ``tok_s`` case takes
+    ``primary_tok_s`` (falling back to ``out_tok_s``) while prefill_512's copied
+    value is ``ttft_p50_ms``, a latency, not a token rate.  The ratio comes from
+    the recorded ``ratio_*`` key with the writer's own division fallback
+    (:198-201), which never fires on today's archive (all 8 rows carry both
+    keys) but must be replicated or a future row without the key would be
+    reported as drift that the writer itself produced.
+    """
+    if not isinstance(block, dict):
+        return None
+    base = block.get("baseline") if isinstance(block.get("baseline"), dict) else {}
+    cand = block.get("candidate") if isinstance(block.get("candidate"), dict) else {}
+    if kind == "ttft":
+        b = _a13_float(base.get("ttft_p50_ms"))
+        c = _a13_float(cand.get("ttft_p50_ms"))
+        r = _a13_float(block.get("ratio_ttft_base_over_candidate"))
+        if r is None and b and c:
+            r = b / c
+        return b, c, r
+    b = _a13_float(base.get("primary_tok_s")) or _a13_float(base.get("out_tok_s"))
+    c = _a13_float(cand.get("primary_tok_s")) or _a13_float(cand.get("out_tok_s"))
+    return b, c, _a13_float(block.get("ratio_tok_s"))
+
+
+def _a13_short(sha):
+    """``(sha or '')[:8] or '—'``: make_dashboard._short_sha, which the writer froze."""
+    return (str(sha) if sha is not None else "")[:8] or "—"
+
+
+def _a13_scalars(row, run_id):
+    """The row-side values the manifest copied, as the writer built each one."""
+    acc = row.get("accuracy") if isinstance(row.get("accuracy"), dict) else {}
+    exact, total = _a13_float(acc.get("exact")), _a13_float(acc.get("total"))
+    cand = row.get("candidate") if isinstance(row.get("candidate"), dict) else {}
+    base = row.get("baseline") if isinstance(row.get("baseline"), dict) else {}
+    return {
+        "created_at": str(row.get("created_at") or ""),
+        "decision": str(row.get("decision") or "unknown"),
+        "perf_index": _a13_float(row.get("perf_index")),
+        "proposal_id": str(row.get("proposal_id") or ""),
+        "accuracy": (f"{int(exact)}/{int(total)}"
+                     if exact is not None and total is not None else ""),
+        "candidate_sha": _a13_short(cand.get("sha")),
+        "baseline_sha": _a13_short(base.get("sha")),
+        "ledger_entry": f"benchmarks/ledger/{run_id}.json",
+    }
+
+
+def _a13_case_block(manifest, case):
+    """``manifest['cases'][case]`` when it is an object, else None."""
+    cases = manifest.get("cases") if isinstance(manifest.get("cases"), dict) else {}
+    block = cases.get(case)
+    return block if isinstance(block, dict) else None
+
+
+def _a13_manifest_drift(row, manifest, run_id):
+    """Every manifest field that no longer matches the row it was copied from."""
+    exp = _a13_scalars(row, run_id)
+    out = []
+    for key in ("created_at", "decision", "proposal_id"):
+        if manifest.get(key) != exp[key]:
+            out.append(f"{key}: bundle {manifest.get(key)!r} vs row {exp[key]!r}")
+    pi_got = _a13_float(manifest.get("perf_index"))
+    if pi_got is None or exp["perf_index"] is None:
+        if manifest.get("perf_index") != row.get("perf_index"):
+            out.append(f"perf_index: bundle {manifest.get('perf_index')!r} vs row "
+                       f"{row.get('perf_index')!r}")
+    elif not math.isclose(pi_got, exp["perf_index"], rel_tol=A13_TOL[0],
+                          abs_tol=A13_TOL[1]):
+        out.append(f"perf_index: bundle {pi_got!r} vs row {exp['perf_index']!r}")
+    if manifest.get("accuracy") != exp["accuracy"]:
+        out.append(f"accuracy: bundle {manifest.get('accuracy')!r} vs row "
+                   f"{exp['accuracy']!r}")
+    for key in ("candidate_sha", "baseline_sha"):
+        if manifest.get(key) != exp[key]:
+            out.append(f"{key}: bundle {manifest.get(key)!r} vs row {exp[key]!r}")
+    # ``agent``: "'' or equal".  version_snapshot.py:384 reads cycle.get("agent"),
+    # and load_cycles (:211-237) never sets that key, so all 8 real manifests
+    # carry "" while the rows carry agent1/lead.  Literal equality would report
+    # the writer's own cosiness as 8/8 drift; "" oracle-of-the-writer is accepted
+    # and any other value must still equal the row's.
+    agent_got = manifest.get("agent")
+    if agent_got != "" and agent_got != str(row.get("agent") or ""):
+        out.append(f"agent: bundle {agent_got!r} vs row {str(row.get('agent') or '')!r}")
+    entry = manifest.get("ledger_entry")
+    if not isinstance(entry, str) or not entry.replace("\\", "/").endswith(exp["ledger_entry"]):
+        out.append(f"ledger_entry: bundle {entry!r} does not name {exp['ledger_entry']!r}")
+    metrics = row.get("metrics") if isinstance(row.get("metrics"), dict) else {}
+    for case, kind in A13_BUNDLE_CASES:
+        triple = _a13_triple(case, kind, metrics.get(case))
+        if triple is None or any(v is None for v in triple):
+            # A11-unverifiable already speaks about a row that cannot be
+            # flattened; turning that advisory into an A13 error would be
+            # relabelling another check's finding, not reading a witness.
+            continue
+        block = _a13_case_block(manifest, case)
+        if block is None:
+            out.append(f"cases.{case}: written by the row, absent from the bundle")
+            continue
+        for field, want in zip(("baseline", "candidate", "ratio"), triple):
+            had = _a13_float(block.get(field))
+            if had is None or not math.isclose(had, want, rel_tol=A13_TOL[0],
+                                               abs_tol=A13_TOL[1]):
+                out.append(f"cases.{case}.{field}: bundle {block.get(field)!r} "
+                           f"vs row {want!r}")
+    return out
+
+
+def _a13_csv_drift(manifest, csv_rows):
+    """Every metrics.csv cell that disagrees with the manifest beside it.
+
+    The two documents are CROSS-checked, not each compared to itself: the CSV is
+    bound to the manifest's copied value at the writer's own 4dp resolution, so
+    moving either one alone is visible while an untouched pair is exact.
+    """
+    by_case = {r.get("case"): r for r in csv_rows if isinstance(r, dict)}
+    out = []
+    for case, _kind in A13_BUNDLE_CASES:
+        rec = by_case.get(case)
+        if rec is None:
+            out.append(f"{case}: present in the manifest, absent from metrics.csv")
+            continue
+        block = _a13_case_block(manifest, case) or {}
+        for col in A13_CSV_COLS:
+            field = "ratio" if col == "ratio_vs_baseline" else col
+            want = _a13_float(block.get(field))
+            had = _a13_float(rec.get(col))
+            if want is None or had is None:
+                out.append(f"{case}.{col}: csv {rec.get(col)!r} vs manifest "
+                           f"{block.get(field)!r}")
+            elif abs(had - want) > A13_CSV_TOL:
+                out.append(f"{case}.{col}: csv {had!r} vs manifest {want!r} "
+                           f"(4dp half-ulp is {A13_CSV_TOL:g})")
+    return out
+
+
+def check_ledger_bundles(rep, paths, bundle_counts=None):
+    """A13: an accepted row must still be what its frozen bundle says it was.
+
+    A12 binds a row to the artifact the row *cites*, and only 172002 cites one
+    that survives.  The other 7 accepted rows were frozen into
+    ``benchmarks/results/versions/vNNN/`` by the publish chain itself, and that
+    bundle is the only in-archive witness they have: ``ledger.jsonl`` is a byte
+    copy of the row (:423) and ``manifest.json`` carries nine copied scalars plus
+    the three case triples (:370-399).  No checker re-reads either document, so a
+    one-byte edit to any ``vNNN/ledger.jsonl``, or a rewritten manifest
+    ``perf_index``, leaves every existing verdict untouched -- and because the
+    ledger and the version slots are both append-only
+    (``record_ledger.py:66-68``, ``version_snapshot.py:403-406``), such an edit can
+    never be repaired, only multiplied into every later cumulative reading.
+
+    Disjoint from A10/A11/A12 by document: this function opens only
+    ``versions/vNNN/{manifest.json,ledger.jsonl,metrics.csv}``, none of which the
+    other three touch, and it skips every case the other checks own (a missing
+    bundle slot, a bundle run_id outside the accepted set, cumulative) because
+    ``check_release_state.py`` re-derives those (:201, :209-222).
+
+    Severity is ERROR on an accepted row for A10-artifact-missing's reason: the
+    witness is present and contradicts the row it froze, and the row multiplies
+    the release chain.  Fail-closed direction: an emptied, truncated or
+    wrong-type witness is an ERROR, never a skip, because deleting a bundle's
+    contents is exactly how a forger would silence the comparison.
+
+    COVERAGE LIMIT, stated rather than implied: A13 buys COHERENCE between two
+    in-archive documents, never provenance. A row and its frozen copy rewritten
+    together pass (for 172002 a third document, its gate artifact, is A12's
+    defence). Nothing hashes a bundle payload, so a re-published tamper that
+    regenerates the bundle is invisible, the model sha256 is not a manifest field
+    (it is caught only through the byte arm), and the three payload files A13
+    does not compare (trend.json, README.md, dashboard.html) plus index.json are
+    derived/freshness artifacts. It reaches only the accepted rows that exist.
+    """
+    bundle_counts = bundle_counts if bundle_counts is not None else []
+    bundle_counts[:] = [0, 0, 0, 0]
+    vroot = versions_root(paths)
+    if vroot is None:
+        return
+    # Index every bundle by the run_id its manifest names.  A manifest that
+    # cannot be read cannot be joined to a row, so it is reported under its own
+    # directory name instead: an unreadable witness is never a skip.
+    by_run = {}
+    try:
+        names = sorted(os.listdir(vroot))
+    except OSError as e:
+        add(rep, "-", "ERROR", "A13-unscanned",
+            f"the frozen-version root {vroot!r} cannot be read ({e}); the bundles "
+            f"that witness accepted rows must not vanish from the report",
+            vroot, "")
+        return
+    for name in names:
+        dpath = os.path.join(vroot, name)
+        if not (A13_VERSION_RE.match(name) and os.path.isdir(dpath)):
+            continue
+        mpath = os.path.join(dpath, "manifest.json")
+        try:
+            with open(mpath, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError) as e:
+            add(rep, name, "ERROR", "A13-bundle-unreadable",
+                f"{name}/manifest.json cannot be read as JSON ({e}); the frozen "
+                f"copy of an accepted row is present-but-empty, and an unreadable "
+                f"witness must not become a pass", mpath, "")
+            bundle_counts[2] += 1
+            continue
+        if not isinstance(manifest, dict) or not manifest:
+            add(rep, name, "ERROR", "A13-bundle-unreadable",
+                f"{name}/manifest.json is not a non-empty JSON object "
+                f"({type(manifest).__name__}); emptying the manifest must not "
+                f"silence the binding", mpath, "")
+            bundle_counts[2] += 1
+            continue
+        if manifest.get("version") != name:
+            add(rep, name, "ERROR", "A13-bundle-layout",
+                f"{name}/manifest.json says version {manifest.get('version')!r} "
+                f"but the bundle directory is {name!r}; a slot renamed or a bundle "
+                f"copied over another does not claim the version it holds",
+                mpath, loc(mpath, '"version"'))
+        rid = manifest.get("run_id")
+        if isinstance(rid, str) and rid.strip():
+            by_run.setdefault(rid, []).append((name, dpath, manifest))
+    root = ledger_root(paths)
+    if root is None:
+        return  # A10-unscanned already refuses an index that cannot be read
+    try:
+        rows = sorted(os.listdir(root))
+    except OSError:
+        return  # A10-unscanned speaks for an index that cannot be listed
+    for name in rows:
+        if not name.endswith(".json"):
+            continue
+        fp = os.path.join(root, name)
+        try:
+            with open(fp, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue  # ledger_integrity.py owns unreadable rows
+        if not isinstance(row, dict) or str(row.get("decision") or "") != "accepted":
+            continue
+        cyc = str(row.get("run_id") or name[:-5])
+        hits = by_run.get(cyc)
+        if not hits:
+            # check_release_state.py:201/:222 owns a missing slot, a wrong run_id
+            # and the cumulative chain. A13 counts the skip and says nothing.
+            bundle_counts[3] += 1
+            continue
+        try:
+            with open(fp, "rb") as f:
+                row_bytes = f.read()
+        except OSError:
+            row_bytes = None
+        for bname, dpath, manifest in hits:
+            bundle_counts[0] += 1
+            drift = False
+            # (1) the byte arm: ledger.jsonl is the row, copied, not re-serialized.
+            lpath = os.path.join(dpath, "ledger.jsonl")
+            try:
+                with open(lpath, "rb") as f:
+                    frozen = f.read()
+            except OSError as e:
+                add(rep, cyc, "ERROR", "A13-bundle-unreadable",
+                    f"{cyc}: {bname}/ledger.jsonl cannot be read ({e}); the byte "
+                    f"copy of the row is the one arm no other check makes, so its "
+                    f"absence is an ERROR and not a skip", lpath, "")
+                bundle_counts[2] += 1
+                frozen = None
+            if frozen is not None:
+                if not frozen.strip():
+                    add(rep, cyc, "ERROR", "A13-bundle-unreadable",
+                        f"{cyc}: {bname}/ledger.jsonl is empty (0 byte(s)); a frozen "
+                        f"copy that was emptied would silence the byte comparison, "
+                        f"so it cannot pass", lpath, "")
+                    bundle_counts[2] += 1
+                else:
+                    try:
+                        parsed = json.loads(frozen)
+                    except ValueError as e:
+                        add(rep, cyc, "ERROR", "A13-bundle-unreadable",
+                            f"{cyc}: {bname}/ledger.jsonl does not parse as one JSON "
+                            f"object ({e}); the row's frozen copy is no longer the "
+                            f"row", lpath, "")
+                        bundle_counts[2] += 1
+                    else:
+                        if not isinstance(parsed, dict):
+                            add(rep, cyc, "ERROR", "A13-bundle-unreadable",
+                                f"{cyc}: {bname}/ledger.jsonl holds a "
+                                f"{type(parsed).__name__}, not a ledger row object",
+                                lpath, "")
+                            bundle_counts[2] += 1
+                        elif row_bytes is not None and frozen != row_bytes:
+                            add(rep, cyc, "ERROR", "A13-ledger-bytes",
+                                f"{cyc}: {bname}/ledger.jsonl is not a byte-for-byte "
+                                f"copy of benchmarks/ledger/{cyc}.json "
+                                f"({len(frozen)} vs {len(row_bytes)} byte(s)); "
+                                f"version_snapshot.py:423 copies the row with "
+                                f"shutil.copyfile, so any difference is a rewrite "
+                                f"and not a re-serialization", lpath, "")
+                            drift = True
+            # (2) the manifest arm: nine copied scalars plus the case triples.
+            out = _a13_manifest_drift(row, manifest, cyc)
+            if out:
+                add(rep, cyc, "ERROR", "A13-bundle-drift",
+                    f"{cyc}: this accepted row and the frozen bundle that copied it "
+                    f"({bname}) disagree on {len(out)} field(s): "
+                    + "; ".join(out[:5])
+                    + (f"; +{len(out) - 5} more" if len(out) > 5 else ""),
+                    fp, loc(fp, '"perf_index"') or loc(fp, '"decision"'))
+                drift = True
+            # (3) the payload arm: metrics.csv against the manifest beside it.
+            cpath = os.path.join(dpath, "metrics.csv")
+            try:
+                with open(cpath, newline="", encoding="utf-8") as f:
+                    csv_rows = list(csv.DictReader(f))
+            except OSError as e:
+                add(rep, cyc, "ERROR", "A13-payload-drift",
+                    f"{cyc}: {bname}/metrics.csv cannot be read ({e}); the bundle "
+                    f"declares it in manifest['files']", cpath, "")
+                drift = True
+                csv_rows = None
+            if csv_rows is not None:
+                if not csv_rows:
+                    add(rep, cyc, "ERROR", "A13-payload-drift",
+                        f"{cyc}: {bname}/metrics.csv holds no data row (header only); "
+                        f"an emptied payload must not pass while the manifest still "
+                        f"declares the file", cpath, "")
+                    drift = True
+                else:
+                    cells = _a13_csv_drift(manifest, csv_rows)
+                    if cells:
+                        add(rep, cyc, "ERROR", "A13-csv-drift",
+                            f"{cyc}: {bname}/metrics.csv disagrees with the manifest "
+                            f"beside it on {len(cells)} cell(s): "
+                            + "; ".join(cells[:5])
+                            + (f"; +{len(cells) - 5} more" if len(cells) > 5 else ""),
+                            cpath, "")
+                        drift = True
+            if drift:
+                bundle_counts[1] += 1
+
+
 def find_gates():
     env = os.environ.get("MINI_VLLM_GATES")
     if env:
@@ -762,7 +1181,7 @@ def load_baseline(path):
     with open(path, encoding="utf-8") as f: b = json.load(f)
     return set(b.get("known", [])), str(b.get("frozen_at", ""))
 def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
-        ledger_counts=None, bind_counts=None):
+        ledger_counts=None, bind_counts=None, bundle_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -770,6 +1189,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     ledger_counts[:] = [0, 0, 0]
     bind_counts = bind_counts if bind_counts is not None else []
     bind_counts[:] = [0, 0, 0]
+    bundle_counts = bundle_counts if bundle_counts is not None else []
+    bundle_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -809,6 +1230,11 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ledger_replay(rep, paths)
     # A12 re-reads the same rows once more, against the artifact each one cites.
     check_ledger_bind(rep, paths, bind_counts)
+    # A13 re-reads those rows once more, against the frozen bundle each one was
+    # published into. It opens only versions/vNNN/{manifest.json,ledger.jsonl,
+    # metrics.csv}, so it is additive to the three checks above rather than a
+    # restatement of them.
+    check_ledger_bundles(rep, paths, bundle_counts)
     scanned = skipped = 0
     for dp in sorted(set(dirs)):
         cyc = os.path.basename(dp.rstrip("/"))
@@ -839,10 +1265,11 @@ def main(argv=None):
     ap.add_argument("--since", metavar="CYCLE", help="only check cycles >= CYCLE")
     ap.add_argument("--baseline", default=BASELINE)
     a = ap.parse_args(argv)
-    ledger_counts, bind_counts = [], []
+    ledger_counts, bind_counts, bundle_counts = [], [], []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
-        ledger_counts=ledger_counts, bind_counts=bind_counts)
+        ledger_counts=ledger_counts, bind_counts=bind_counts,
+        bundle_counts=bundle_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -850,6 +1277,9 @@ def main(argv=None):
     print(f"bind: {bind_counts[0]} accepted row(s) re-read against their cited "
           f"artifact, {bind_counts[1]} disagreement(s), "
           f"{bind_counts[2]} unreadable")
+    print(f"bundle: {bundle_counts[0]} accepted row(s) re-read against their frozen "
+          f"bundle, {bundle_counts[1]} disagreement(s), "
+          f"{bundle_counts[2]} unreadable, {bundle_counts[3]} missing")
     hard = [f for f in rep if f["level"] == "ERROR"]
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")
