@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T11:23:17+0800",
+ "generated_at": "2026-12-01T11:33:09+0800",
  "git": {
-  "branch": "bench-dev-improved-110939-agent1",
-  "head_sha": "c8dd839b",
-  "head_subject": "105920: clamp available_memory_bytes() by cgroup v2 headroom"
+  "branch": "bench-dev-improved-112435-agent1",
+  "head_sha": "261d0643",
+  "head_subject": "wip(sampling): re-record the two goldens that encoded the re-seeding collapse"
  },
  "summary": {
-  "cycles": 149,
+  "cycles": 150,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1799,6 +1799,18 @@
    "n": 149,
    "run_id": "110939",
    "created_at": "2026-12-01T11:23:16+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 150,
+   "run_id": "112435",
+   "created_at": "2026-12-01T11:33:07+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
