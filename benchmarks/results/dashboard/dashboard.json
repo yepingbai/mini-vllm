@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T22:00:09+0800",
+ "generated_at": "2026-12-01T22:11:59+0800",
  "git": {
-  "branch": "bench-dev-improved-215201-agent1",
-  "head_sha": "deb5a4b5",
-  "head_subject": "prelease_publish: refuse a G4-violating run before any writer or --commit"
+  "branch": "bench-dev-improved-220218-agent1",
+  "head_sha": "ff3ac02f",
+  "head_subject": "prelease_publish: refuse a rewritten ledger row before any writer"
  },
  "summary": {
-  "cycles": 183,
+  "cycles": 184,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0099012193282082,
@@ -2207,6 +2207,18 @@
    "n": 183,
    "run_id": "215201",
    "created_at": "2026-12-01T22:00:07+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 184,
+   "run_id": "220218",
+   "created_at": "2026-12-01T22:11:59+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
