@@ -157,6 +157,21 @@ def accepted_cycle(cycle: dict) -> bool:
     return True
 
 
+def has_measurement(entry: dict) -> bool:
+    """True only when the row carries a non-empty ``metrics`` block.
+
+    ``perf_index`` is *recorded* on every row: ``scripts/record_ledger.py``
+    writes the ``1.0`` sentinel when a cycle claims no timing at all
+    (``kind == "no_gate"``, governance-only rounds).  So ``perf_index is not
+    None`` is **not** the same question as "this row has a sample".  Every
+    renderer that publishes or aggregates a number must ask this predicate
+    instead, or sentinel rows are published as measurements (rel-035026:
+    196 rows, 39 with a sample, 146 with ``perf_index``).
+    """
+    metrics = entry.get("metrics")
+    return isinstance(metrics, dict) and bool(metrics)
+
+
 def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
     """Read every ledger entry into a flat, chart-ready cycle record."""
     # Fail closed on a corrupt row: the ledger is append-only, so an
@@ -217,6 +232,7 @@ def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
             "decision_label": DECISION_LABELS.get(decision, decision),
             "accepted": False,
             "perf_index": perf_index,
+            "measured": has_measurement(entry),
             "cumulative": 0.0,
             "cases": cases,
             "cv_max": cv_max,
@@ -858,7 +874,10 @@ def render_html(model: dict, *, title: str = "mini-vllm · CPU 性能看板", su
 
     accepted_points, rejected_points, inconclusive_points = [], [], []
     for cycle in cycles:
-        if cycle["perf_index"] is None:
+        # A sentinel ``perf_index`` (1.0 with ``metrics: null``) is not a
+        # measurement; plotting it here made the board's 146 dots disagree
+        # with its own "measured" count and tail-gap note (rel-035026).
+        if not cycle["measured"]:
             continue
         tip = (
             f'#{cycle["n"]} {cycle["run_id"]} · {cycle["decision_label"]} · '
@@ -1050,6 +1069,11 @@ def write_dashboard(
                 "created_at": c["created_at"],
                 "decision": c["decision"],
                 "perf_index": c["perf_index"],
+                # A sentinel perf_index (1.0 with no metrics) is recorded, not
+                # measured.  Export the predicate so a machine consumer of
+                # dashboard.json can tell a constructed 1.0 from a sample
+                # instead of summing/reporting 147 measurements (rel-041759).
+                "measured": c["measured"],
                 "cumulative": c["cumulative"],
                 "b1": c["cases"]["decode_b1"]["candidate"],
                 "b8": c["cases"]["decode_b8"]["candidate"],

@@ -264,6 +264,8 @@ function fromLedger(entry) {
     stamp: stamp(entry.created_at),
     decision: String(entry.decision || 'unknown'),
     perf_index: num(entry.perf_index),
+    measured: !!(entry.metrics && typeof entry.metrics === 'object'
+      && Object.keys(entry.metrics).length),
     cases,
     cv_max: cvMax,
     accuracy: {exact: num(acc.exact), total: num(acc.total)},
@@ -484,7 +486,7 @@ function render() {
   renderTable();
 }
 
-const measured = () => S.cycles.filter((c) => c.perf_index != null);
+const measured = () => S.cycles.filter((c) => c.measured === true);
 const accepted = () => S.cycles.filter((c) => c.accepted);
 
 function median(values) {
@@ -507,9 +509,9 @@ function renderKpis() {
   const cells = [
     {label: '总轮次', value: String(all.length), hint: `${all[0].stamp} → ${last.stamp}`},
     {label: '合入', value: String(acc.length), hint: `占比 ${share(acc.length, all.length)}`},
-    {label: '否决 / 未测', value: `${all.filter((c) => c.decision === 'rejected').length} / ${all.filter((c) => c.perf_index == null).length}`, hint: '未测=无 perf_index'},
+    {label: '否决 / 未测', value: `${all.filter((c) => c.decision === 'rejected').length} / ${all.filter((c) => !c.measured).length}`, hint: '未测=无 metrics 样本（记录 1.0 哨兵的行不算）'},
     {label: '当前累计', value: `×${fmt(last.cumulative, 3)}`, hint: 'accepted 几何链乘', tone: 'acc'},
-    {label: '近 10 轮中位', value: fmt(median(recent), 3), hint: `门禁 ${GATE.toFixed(2)}`, tone: cls(median(recent))},
+    {label: '近 10 个实测中位', value: fmt(median(recent), 3), hint: `门禁 ${GATE.toFixed(2)}`, tone: cls(median(recent))},
     {label: '未测缺口', value: String(gaps.length), hint: gaps.length ? `最长 ${gaps[0].length} 轮` : '无', tone: gaps.length ? 'warn' : ''},
     {label: '最新一轮', value: last.stamp, hint: `${last.run_id} · ${DECISION[last.decision] || last.decision}`},
   ];
@@ -519,12 +521,12 @@ function renderKpis() {
       <i>${esc(c.hint)}</i></div>`).join('');
 }
 
-/** Runs of consecutive cycles with no perf_index — the "we stopped measuring" holes. */
+/** Runs of consecutive cycles with no sample — the "we stopped measuring" holes. */
 function gapRuns(cycles) {
   const runs = [];
   let start = null;
   cycles.forEach((c, i) => {
-    if (c.perf_index == null) {
+    if (!c.measured) {
       if (start == null) start = i;
     } else if (start != null) {
       runs.push({from: cycles[start].n, to: cycles[i - 1].n, length: i - start});
@@ -691,12 +693,12 @@ function panelHtml(title, meta, body) {
     ${body}</div>`;
 }
 
-/** The trailing run of cycles with no perf_index, as a chart annotation. */
+/** The trailing run of cycles with no sample, as a chart annotation. */
 function trailingGap() {
   const all = S.cycles;
-  if (!all.length || all[all.length - 1].perf_index != null) return null;
+  if (!all.length || all[all.length - 1].measured) return null;
   let start = all.length - 1;
-  while (start > 0 && all[start - 1].perf_index == null) start -= 1;
+  while (start > 0 && !all[start - 1].measured) start -= 1;
   return {after: all[start - 1] ? all[start - 1].n : all[start].n, count: all.length - start};
 }
 
@@ -785,7 +787,7 @@ function renderDecisions() {
     key, label: DECISION[key] || key,
     n: S.cycles.filter((c) => (c.decision || 'unknown') === key).length,
   })).filter((row) => row.n);
-  const unmeasured = S.cycles.filter((c) => c.perf_index == null).length;
+  const unmeasured = S.cycles.filter((c) => !c.measured).length;
   const bar = (n, color) => `<div style="position:relative;height:8px;background:#0d1620;
       border-radius:5px;overflow:hidden">
       <div style="position:absolute;inset:0 auto 0 0;width:${(n / total * 100).toFixed(1)}%;
@@ -804,7 +806,7 @@ function renderDecisions() {
           <td class="num muted">${share(unmeasured, total)}</td>
           <td style="width:46%">${bar(unmeasured, '#64748b')}</td></tr>
       </tbody></table>
-    <p class="note">未测是另一个维度：它按「有没有 perf_index」统计，和决策列会重叠（比如 rejected 但没测到数）。</p>`);
+    <p class="note">未测是另一个维度：它按「本轮有没有 metrics 样本」统计，和决策列会重叠（比如 rejected 但没测到数）。记录 1.0 哨兵的行（metrics 为空）算未测。</p>`);
 }
 
 /* ------------------------------------------------------------------ table */
@@ -814,7 +816,7 @@ function visibleCycles() {
     if (S.filter === 'all') return true;
     if (S.filter === 'accepted') return c.accepted;
     if (S.filter === 'rejected') return c.decision === 'rejected';
-    if (S.filter === 'unmeasured') return c.perf_index == null;
+    if (S.filter === 'unmeasured') return !c.measured;
     return true;
   });
   return S.window === 0 ? byFilter : byFilter.slice(0, S.window);
@@ -831,7 +833,7 @@ function renderTable() {
       <td class="tag">${esc(c.run_id)}</td>
       <td class="mono muted">${esc(c.stamp)}</td>
       <td><span class="badge ${c.accepted ? 'good' : c.decision === 'rejected' ? 'bad' : c.decision === 'unknown' ? 'none' : 'mid'}">${esc(DECISION[c.decision] || c.decision)}</span></td>
-      <td class="num ${c.perf_index == null ? 'muted' : cls(c.perf_index)}">${c.perf_index == null ? '未测' : fmt(c.perf_index, 4)}</td>
+      <td class="num ${c.measured && c.perf_index != null ? cls(c.perf_index) : 'muted'}">${c.measured && c.perf_index != null ? fmt(c.perf_index, 4) : '未测'}</td>
       <td class="num mono">${b8.candidate == null ? '—' : `${fmt(b8.baseline, 1)} → ${fmt(b8.candidate, 1)}`}</td>
       <td class="num muted">${acc.exact == null ? '—' : `${acc.exact}/${acc.total ?? '?'}`}</td>
       <td class="num muted">${c.cv_max == null ? '—' : fmt(c.cv_max * 100, 1) + '%'}</td>

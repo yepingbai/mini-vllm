@@ -388,10 +388,12 @@ def summarise(entries: list[dict], run_id: str | None) -> str:
         value = entry.get("perf_index")
         if entry.get("accepted") and value:
             cumulative *= float(value)
-        perf.append(float(value) if value else None)
+        perf.append(float(value) if entry.get("measured") else None)
 
     accepted = sum(1 for e in entries if e.get("accepted"))
-    measured = sum(1 for e in entries if e.get("perf_index"))
+    # A sentinel ``perf_index`` (1.0 with ``metrics: null``) is not a sample;
+    # ``load_cycles`` flattens the predicate into ``measured`` (rel-035026).
+    measured = sum(1 for e in entries if e.get("measured"))
     latest = entries[-1]
     lines = [
         f"cycles {len(entries)} · accepted {accepted} · measured {measured} · 累计 {cumulative:.3f}×",

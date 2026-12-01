@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from benchmarks.make_dashboard import CHAIN_NOTE  # noqa: E402
+from benchmarks.make_dashboard import CHAIN_NOTE, has_measurement  # noqa: E402
 from scripts import ledger_integrity  # noqa: E402
 from benchmarks.make_report import line_chart  # noqa: E402
 
@@ -85,10 +85,10 @@ def main(out_dir: Path | None = None) -> None:
     results.mkdir(parents=True, exist_ok=True)
     figs.mkdir(parents=True, exist_ok=True)
 
-    accepted = [e for e in entries if e.get("decision") == "accepted" and e.get("perf_index")]
+    accepted = [e for e in entries if e.get("decision") == "accepted" and has_measurement(e)]
     cumulative = 1.0
     for entry in entries:
-        if entry.get("decision") == "accepted" and entry.get("perf_index"):
+        if entry.get("decision") == "accepted" and has_measurement(entry):
             cumulative *= float(entry["perf_index"])
         entry["_cumulative"] = cumulative
 
@@ -96,12 +96,12 @@ def main(out_dir: Path | None = None) -> None:
     accepted_points = [
         (x, e.get("perf_index"))
         for x, e in zip(xs, entries)
-        if e.get("decision") == "accepted" and e.get("perf_index")
+        if e.get("decision") == "accepted" and has_measurement(e)
     ]
     rejected_points = [
         (x, e.get("perf_index"))
         for x, e in zip(xs, entries)
-        if e.get("decision") != "accepted" and e.get("perf_index")
+        if e.get("decision") != "accepted" and has_measurement(e)
     ]
     perf_svg = line_chart(
         [
@@ -184,7 +184,7 @@ def main(out_dir: Path | None = None) -> None:
         reason = (entry.get("reason") or "").replace("|", "\\|")
         lines.append(
             f"| {x} | `{entry.get('run_id')}` | {entry.get('created_at', '')[:19]} | "
-            f"{entry.get('decision')} | {fmt(entry.get('perf_index'))} | "
+            f"{entry.get('decision')} | {fmt(entry.get('perf_index') if has_measurement(entry) else None)} | "
             f"{fmt(b1b, 2)} → {fmt(b1c, 2)} | {fmt(b8b, 2)} → {fmt(b8c, 2)} | "
             f"{fmt(pfb, 0)} → {fmt(pfc, 0)} | {acc_text} | {reason} |"
         )
