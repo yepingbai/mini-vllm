@@ -10,8 +10,10 @@ Endpoints
 """
 
 import asyncio
+import hashlib
 import json
 import logging
+import os
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -36,6 +38,40 @@ from mini_vllm.server.protocol import (
 logger = logging.getLogger(__name__)
 
 START_TIME = time.time()
+
+
+def _package_dir() -> str:
+    return os.path.dirname(os.path.abspath(mini_vllm.__file__))
+
+
+def _source_sha256(package_dir: str) -> str:
+    """Content hash of every ``*.py`` under the *loaded* package directory.
+
+    The served tree, not the caller's cwd, is what answers requests; hashing the
+    files that were actually imported is the only identity that survives
+    ``pip install -e`` (whose console script bypasses cwd) and stale
+    ``__pycache__`` reuse.
+    """
+    digest = hashlib.sha256()
+    for root, dirs, files in os.walk(package_dir):
+        dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+        for name in sorted(files):
+            if not name.endswith(".py"):
+                continue
+            path = os.path.join(root, name)
+            rel = os.path.relpath(path, package_dir).replace(os.sep, "/")
+            digest.update(rel.encode())
+            digest.update(b"\0")
+            with open(path, "rb") as handle:
+                digest.update(handle.read())
+            digest.update(b"\0")
+    return digest.hexdigest()
+
+
+SERVED_BUILD = {
+    "package_path": _package_dir(),
+    "source_sha256": _source_sha256(_package_dir()),
+}
 
 
 # --------------------------------------------------------------------------- #
@@ -218,7 +254,13 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        logger.info("mini-vllm API server ready (model=%s, max_model_len=%d)", served_model_name, max_model_len)
+        logger.info(
+            "mini-vllm API server ready (model=%s, max_model_len=%d, package_path=%s, source_sha256=%s)",
+            served_model_name,
+            max_model_len,
+            SERVED_BUILD["package_path"],
+            SERVED_BUILD["source_sha256"],
+        )
         try:
             yield
         finally:
@@ -269,7 +311,17 @@ def create_app(
 
     @app.get("/version")
     async def version():
-        return {"version": mini_vllm.__version__, "model": served_model_name}
+        return {
+            "version": mini_vllm.__version__,
+            "model": served_model_name,
+            # Build identity.  Two processes that answer ``/version`` identically
+            # must be the same code; without these fields a server launched
+            # through the installed console script (which resolves
+            # ``mini_vllm`` from the editable install, not from cwd) is
+            # indistinguishable from the working tree it was launched beside.
+            "package_path": SERVED_BUILD["package_path"],
+            "source_sha256": SERVED_BUILD["source_sha256"],
+        }
 
     @app.get("/v1/models")
     async def list_models():
@@ -322,6 +374,13 @@ def create_app(
             "# HELP mini_vllm_kv_cache_usage_ratio Fraction of KV blocks in use",
             "# TYPE mini_vllm_kv_cache_usage_ratio gauge",
             f"mini_vllm_kv_cache_usage_ratio {stats.get('kv_cache_usage', 0.0)}",
+            "# HELP mini_vllm_build_info Served package path and source hash (value is always 1)",
+            "# TYPE mini_vllm_build_info gauge",
+            'mini_vllm_build_info{package_path="%s",source_sha256="%s"} 1'
+            % (
+                SERVED_BUILD["package_path"].replace("\\", "\\\\").replace('"', '\\"'),
+                SERVED_BUILD["source_sha256"],
+            ),
         ]
         return PlainTextResponse("\n".join(lines) + "\n")
 
