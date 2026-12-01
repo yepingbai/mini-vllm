@@ -447,6 +447,20 @@ def main() -> int:
             say("refusing to publish: artifacts are this cycle's evidence and its ledger row is missing")
             return 1
 
+    # 0b) a run whose own ledger row is a G4 violation never reaches a writer - #
+    # The registry is built (in memory) before *any* writer runs, so a refusing
+    # publish cannot rewrite gate_registry.json -- the very file that names the
+    # violation -- or freeze a version, and ``--commit`` cannot commit first and
+    # refuse afterwards.  Same message and exit code as the old late check.
+    registry: dict = {}
+    if not args.no_registry:
+        registry = gate_registry.build_registry()
+        if registry_blocks_publish(args.run_id, registry):
+            say(f"! invariant violated by THIS run: {args.run_id}")
+            say("")
+            say(f"invariant: run {args.run_id} would be published as a G4 violation; refusing to publish")
+            return 1
+
     # 1) version bundle --------------------------------------------------- #
     if args.check:
         proc = run([sys.executable, "scripts/version_snapshot.py", "--latest", "--dry-run"], check=False)
@@ -460,21 +474,14 @@ def main() -> int:
                     say(line.strip())
 
     # 2) gate registry ---------------------------------------------------- #
-    registry: dict = {}
     if not args.no_registry:
         if args.check:
-            registry = gate_registry.build_registry()
             say(f"gate_registry: {registry['summary']['entries']} entries (in memory, nothing written)")
         else:
             registry = gate_registry.write_registry()
             say(f"gate_registry: {registry['summary']['entries']} entries — {len(REGISTRY_FILES)} files written")
-        violations = registry["invariant"]["violations"]
-        blocking = registry_blocks_publish(args.run_id, registry)
-        for run_id in violations:
-            if run_id == args.run_id and blocking:
-                say(f"! invariant violated by THIS run: {run_id}")
-            else:
-                say(f"! 既有 invariant 违规（历史条目，无法修复）: {run_id}")
+        for run_id in registry["invariant"]["violations"]:
+            say(f"! 既有 invariant 违规（历史条目，无法修复）: {run_id}")
 
     # 3) trend figures ---------------------------------------------------- #
     if not args.no_trend and not args.check:
@@ -551,10 +558,6 @@ def main() -> int:
                 say("pushed: origin/prerelease")
 
     del files
-    blocked = registry_blocks_publish(args.run_id, registry)
-    if blocked:
-        say("")
-        say(f"invariant: run {args.run_id} would be published as a G4 violation; refusing to publish")
     if stale:
         say("")
         say(f"--check: {len(stale)} derived artifact(s) are STALE; re-run without --check to republish")
@@ -564,7 +567,7 @@ def main() -> int:
             f"ledger history: {len(ledger_history)} tracked row(s) modified/deleted -- "
             "the ledger is append-only, refusing to publish"
         )
-    if stale or blocked or ledger_history:
+    if stale or ledger_history:
         return 1
     return 0
 
