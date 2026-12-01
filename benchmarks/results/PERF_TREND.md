@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 208**
+- accepted / 总轮次：**8 / 209**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -230,6 +230,7 @@
 | 206 | `055510` | 2026-12-02T06:03:37 | rejected | 0.999 | 16.36 → 16.52 | 81.33 → 80.81 | 1321 → 1328 | 12/12 | perf_index=0.999<1.03 and rounds 0.994/0.992/0.993/1.000 not consistent (close-path bookkeeping only, no timed-path bytes) |
 | 207 | `060435` | 2026-12-02T06:19:51 | rejected | 1.017 | 15.66 → 16.47 | 81.42 → 81.46 | 1306 → 1307 | 12/12 | perf_index=1.017<1.03; b8 1.0004 and prefill 0.9986 are the null, the whole index is a +5.19% decode_b1 channel on a patch unreachable from decode_b1 |
 | 208 | `062041` | 2026-12-02T06:30:36 | rejected | 0.994 | 16.49 → 16.29 | 81.00 → 81.19 | 1309 → 1321 | 12/12 | perf_index=0.9938<1.03 (rounds 0.996/0.984/0.999/0.989). Release/accounting fix: dashboard headline must come from a shipped cycle. Timed path untouched (0 lines under mini_vllm/), so the index is an A/A control reading 1.0 to within the archive envelope; no throughput claimed, none achieved. |
+| 209 | `063119` | 2026-12-02T06:44:00 | rejected | 1.012 | 15.43 → 16.03 | 81.13 → 80.66 | 1331 → 1328 | 12/12 | perf_index=1.012<1.03 |
 
 ## 读图规则
 
