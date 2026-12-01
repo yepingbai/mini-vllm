@@ -1,0 +1,195 @@
+{
+  "kind": "gate",
+  "schema_version": 1,
+  "cycle": "064432",
+  "run_id": "064432",
+  "base_sha": "2b693955f4000df37c02aa24f729236f614908a5",
+  "branch": "bench-dev-improved-064432-agent1",
+  "commit": "d31ce08036000729adea1c50741a217511f91e96",
+  "approved_proposal": "corr-064432-detokenizer-construction-rollback",
+  "decision": "rejected",
+  "perf_index": 1.0149857837160443,
+  "min_perf_index": 1.03,
+  "passed": false,
+  "failure_reasons": [
+    "perf_index=1.015<1.03"
+  ],
+  "reason": "A request-lifecycle containment fix that cannot execute anywhere on the gate's timed path was priced by the throughput gate and read 1.0150 against a 1.03 bar -- a rejection that carries no performance signal about the patch in either direction. The diff is `25 7 mini_vllm/engine/async_engine.py` and `138 0 tests/...`: it wraps the construction of `IncrementalDetokenizer` in `AsyncLLMEngine._submit` so a raising detokenizer becomes a per-request failure instead of a process-fatal one via the existing `_fail_with`. `benchmarks/bench_gate.py` measures the synchronous `LLMEngine` and does not import `AsyncLLMEngine` at all, so decode_b1, decode_b8 and prefill_512 are executed by byte-identical code on both sides. The index is therefore an A/A measurement, and its 1.5% is the harness, not the patch: the archived near-null cycles have mean 1.00384 and sd 0.01105, putting this run at +1.0 sigma. Debiased for the one case that moved (b1 1.0441), the patch's own arithmetic is 1.00048. Rejected on the bar, kept on the branch, not merged.",
+  "one_variable": "One request's failure handling in `AsyncLLMEngine._submit`: the `state.detokenizer = IncrementalDetokenizer(...)` assignment is enclosed in `try/except BaseException` that calls the pre-existing `_fail_with(state, seq, exc)` and returns, so a detokenizer constructor that raises fails that request (and only that request) with its own exception. 25 added / 7 removed lines in one method, 138 added test lines in one new file; no other module, no engine, scheduler, sampler, KV or kernel change.",
+  "timed_path_untouched": true,
+  "timed_path_evidence": "`git diff --numstat 2b69395..d31ce08` is `25 7 mini_vllm/engine/async_engine.py` and `138 0 tests/test_async_engine_detokenizer_construction_rollback.py`. `benchmarks/bench_gate.py` imports `mini_vllm.llm_engine` and builds the synchronous `LLMEngine`; `grep -rn 'AsyncLLMEngine|async_engine' benchmarks/` matches no benchmark source (only historical ledger notes), so the changed module is never imported by the measured process. Model weights, KV pool geometry, `ModelRunner.prepare_*`, the panel-bmm decode linears, SDPA attention, the sampler and the detokenizer used by the gate's own path are unchanged. The work the hunk adds executes only when a detokenizer constructor raises, which cannot happen in any of the three timed cases.",
+  "perf": {
+    "decode_b8": {
+      "baseline_tok_s": 81.65293016837003,
+      "candidate_tok_s": 80.48852218197936,
+      "ratio": 0.9857395443863479,
+      "baseline_cv": 0.013562243879122438,
+      "candidate_cv": 0.014026602932297872,
+      "samples_per_side": 8
+    },
+    "decode_b1": {
+      "baseline_tok_s": 15.627167068827173,
+      "candidate_tok_s": 16.316693468531504,
+      "ratio": 1.0441235699770426,
+      "baseline_cv": 0.05510540351221883,
+      "candidate_cv": 0.036322293365882274,
+      "samples_per_side": 8
+    },
+    "prefill_512": {
+      "baseline_ttft_p50_ms": 1322.3314629867673,
+      "candidate_ttft_p50_ms": 1301.5909856185317,
+      "ratio": 1.0159347119005895,
+      "baseline_cv": 0.02041477521688035,
+      "candidate_cv": 0.017622712552987713,
+      "samples_per_side": 8,
+      "note": "ratio is baseline_ttft_p50_ms / candidate_ttft_p50_ms (higher is better); prefill's throughput field is not the scored metric."
+    },
+    "per_round": [
+      {
+        "round": 1,
+        "order": "ABBA",
+        "start_order": "baseline-first",
+        "decode_b8": 0.9634505666625234,
+        "decode_b1": 1.0156016413897142,
+        "prefill_512": 1.0050440524333053,
+        "perf_index": 0.9944416591882962
+      },
+      {
+        "round": 2,
+        "order": "BAAB",
+        "start_order": "baseline-first",
+        "decode_b8": 1.0005773927354005,
+        "decode_b1": 1.056779273680879,
+        "prefill_512": 0.9992034054862778,
+        "perf_index": 1.018504517324297
+      },
+      {
+        "round": 3,
+        "order": "ABBA",
+        "start_order": "candidate-first",
+        "decode_b8": 0.9838085900533429,
+        "decode_b1": 1.0112289485612325,
+        "prefill_512": 1.0060369094922534,
+        "perf_index": 1.0002871109199296
+      },
+      {
+        "round": 4,
+        "order": "BAAB",
+        "start_order": "candidate-first",
+        "decode_b8": 0.9886723904251674,
+        "decode_b1": 1.0375282325357265,
+        "prefill_512": 1.0022215467974624,
+        "perf_index": 1.0092653305551555
+      }
+    ],
+    "median_per_round_perf_index": 1.004776,
+    "consistency_passed": true,
+    "debiased_if_b1_is_neutral": 1.000482,
+    "debiased_arithmetic": "(0.9857395443863479 * 1.0159347119005895) ** (1/3) = 1.000482 -- the index this patch must produce if b1's 1.0441 is harness noise, which is what the 30-run b1 distribution says it is. Setting b1 and b8 neutral and keeping prefill's 1.0159 gives 1.005284; setting all three neutral gives 1.0000 by construction.",
+    "loadavg_recorded_by_gate": [
+      7.1337890625,
+      5.43408203125,
+      4.71923828125
+    ],
+    "loadavg_note": "`comparison.json.loadavg` is sampled at the END of the gate (`scripts/run_gate.py:533`), so 7.13/5.43/4.72 describes the gate's own load, not the load it ran under. The true pre-gate reading was `/proc/loadavg` = 1.85 3.80 4.15, i.e. this was one of the quietest gates of the session."
+  },
+  "harness_finding": {
+    "claim": "A timed-path-neutral 4-round gate is not centered at 1.0000, and this cycle is inside that null. Over the 21 archived gates whose three pooled ratios are all within +-5% (decode_b8 and decode_b1) and +-3% (prefill) -- i.e. no admitted real effect -- the pooled perf_index has mean 1.00384 and sd 0.01105 (n=21: 045005, 050157, 051250, 052121, 053641, 055510, 062041, 063006, 063119, 064432, 114408, 120420, 120804, 122800, 123215, 123839, 130141, 132037, 170725, 204426, 231304). 064432 read 1.0150, which is +1.0 sigma, and 063119 read 1.0115, +0.7 sigma. The two consecutive 'b1 excursions' that the 063119 and 064432 reports record are therefore not a new drift; they are two draws from a distribution whose 1-sigma is 1.1 index points, not the 0.3 points a 3.5pp minimum certifiable effect implies.",
+    "why_it_matters": "It converts the standing rule 'a b1-only index move is not evidence' into arithmetic, and it sizes the bar. 1.03 sits at +2.37 sigma above the null mean, so P(pass | zero true effect) = 0.9 percent: a provably timed-path-neutral fix has roughly a 1-in-111 chance of admission under the current rule. That is the quantified form of the blocker every lane has now hit for six consecutive cycles (053641, 055510, 060435, 062041, 063119, 064432) -- not an unlucky streak but the bar's design point.",
+    "supporting_measurement": "Across all 30 archived gates with a full metric block, the pooled decode_b1 ratio is mean 1.0052, sd 0.0290, median 1.0054, and sits above 1.0 in 17/30 runs (binomial p=0.29) -- so there is no candidate-side bias in b1, and 064432's 1.0441 is +1.3 sigma on that wider set. Meanwhile b1 is the noisiest of the three cases: sd 2.90% against 1.73% for prefill and 1.09% for b8 in the null subset, which is why a single b1 draw can move the cubed-mean index by up to 1.5% on its own -- b1 contributes ln(1.0441)/3 = +1.44% of this cycle's 1.49%.",
+    "consequence": "Recorded as a rejection with no verdict on the patch. The patch is not merged, the branch is kept, and the harness statement is that this cycle's index must not be cited as evidence either for or against the change: the change is unreachable from the timed path by construction, and the measured 1.5% is within 1 sigma of a zero effect.",
+    "caveat_that_weakens_this": "The null sample is heterogeneous in load -- the archived gates span end-of-gate loadavg 0.5 to 19.8 -- so 1.1% is an upper-ish bound on the quiet-host null, which makes P(pass|null) of 0.9 percent an over- not under-estimate. The sample also mixes revisions of the gate script, so the sd is not a single-harness measurement; it is the best available estimate until a controlled A/A block is run on the current revision."
+  },
+  "accuracy": {
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "invalid_token_ids": 0,
+    "artifact": "benchmarks/results/gates/064432/accuracy.json",
+    "note": "12/12 exact, as expected: the diff cannot be reached from decoding, so any non-exact case would have been a harness or determinism defect. `accuracy.json` records `git_dirty: true` -- see errata[1]: that flag is the gate's own untracked output files, not uncommitted code, and it is true for 39 of 75 archived accuracy runs."
+  },
+  "pytest": {
+    "passed": 991,
+    "failed": 0,
+    "baseline": 989,
+    "artifact": "benchmarks/results/gates/064432/pytest.json",
+    "note": "989 on base 2b69395 (tests/ and mini_vllm/ re-verified byte-identical to 062041's detached-worktree base c55dab5) -> 991: two new tests in tests/test_async_engine_detokenizer_construction_rollback.py, one red before the hunk ('1 failed, 1 passed in 0.28s', failing with RuntimeError('engine is in a fatal state') instead of the client's TypeError), green after ('2 passed in 0.41s'). The second test is a value-preservation guard, green before and after by design. Full suite 991 passed, 1 warning in 34.63s; no pre-existing test changed behaviour."
+  },
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/064432/pytest.json",
+    "baseline": 989,
+    "command": "python -m pytest tests/ -q -p no:cacheprovider",
+    "errors": 0,
+    "failed": 0,
+    "passed": 991,
+    "result": "991 passed, 1 warning in 34.63s"
+  },
+  "changed_files": [
+    "mini_vllm/engine/async_engine.py",
+    "tests/test_async_engine_detokenizer_construction_rollback.py"
+  ],
+  "cycle_notes": {
+    "proposals_received": 8,
+    "lanes": "lin, attn, sched, mem, samp, meth, corr, rel -- all eight delivered exactly one proposal.json; read-only throughout.",
+    "verdicts": {
+      "corr": "propose -- APPROVED. Bound detokenizer construction to the request that caused it via the existing `_fail_with`. It also falsified the premise the lane has been carrying since 063119: there is no client hang and no `_ActiveRequest` leak (`_fail_pending` does clean both maps). The real damage is engine-fatal: the worker thread dies at async_engine.py:291, every concurrent request fails, and all later requests are refused at `_raise_if_closed` -- a permanent DoS from one malformed request -- plus the admitted Sequence is stranded in `scheduler.waiting` because `_fail` never aborts it and `_abort_all` walks the already-emptied `_requests`.",
+      "lin": "no_lever. b1 body residual is not a linear call: 112 panel-bmms already read at 0.93-1.01x of what a read-only `sum()` achieves on this box (38.5/36.8/40.5/37.9 GB/s per projection vs 40.17 reference), so the 12.0-14.6 ms residual is non-stream work spread over >=112 call sites. Also issued the erratum that closed the inherited 3.5 ms target: the 42.60 ms pure-stream floor covers body+head (2.3843 GB), so subtracting it from the body-only 46.1 ms was a scope error. Deferred the one bounded piece: the `_linear` epilogue (linear.py:82-83) costs 25.5-28.5 us/call because it materialises a [rows, C*panels] copy through a non-contiguous transpose+reshape -- 3.19 ms/step, a 4.0% b1 ceiling.",
+      "attn": "no_lever. Attention+KV is 5.93 ms of a 56.8 ms b1 step (9.92%) and 12.84 ms of a 98.4 ms b8 step (12.44%); of the b1 share only 1.54 ms is removable non-kernel residual (2.57%), and materialising contiguous KV nets +0.5 ms worse. Deferred the b8 KV write: `store_kvcache` is 4.61 ms/step and pays a double write over 112 `index_copy_` calls.",
+      "sched": "no_lever. The whole scheduler+runner Python layer is 0.425 ms (b1) and 0.552 ms (b8) per step -- 0.75% / 0.56% -- with the largest single call at 0.089/0.120 ms; permanently closed. Handed off the one real item it found on the way: RMSNorm is decomposed into four separate reduction kernels (layernorm.py:17-25: pow, mean, +eps, rsqrt, mul, to, mul) and Qwen3 runs 113 norms per step, ~900 of 5738 aten calls, 1.54 ms/step = 2.7% of b1.",
+      "mem": "no_lever. The KV pool is lazily first-touched on the decode path, but the bill is 56 faults/step (b1, 0.06%) and 448 (b8, 0.29%) at 0.626 us each; a single `fill_(0)` takes minflt to 0 for 16 straight steps, proving the attribution is complete and closed. 0 majflt ever, weights never re-faulted, VmData/VmSize byte-constant per step (the timed path allocates no page-backed memory), and THP is `always [madvise] never` so khugepaged cannot collapse the anon heap anyway.",
+      "samp": "propose (deferred) -- a duplicate of stranded 845e003 on bench-dev-improved-063119-agent1; its only novel delta is the scalar form `stop=123`, which raises a raw TypeError instead of a named one. Seed determinism and the HTTP edge were re-verified clean (protocol.py:24,68), so the lane is additive but the work already exists unmerged.",
+      "meth": "propose (deferred, governance) -- an execution-based admission path for provably timed-path-neutral fixes: `scripts/timed_path_proof.py` counts *executed* simple statements and compound bodies rather than diff lines (063119's `for` headers do execute inside the prefill TTFT window while their bodies never do), and admits at `perf_index >= 0.985` + accuracy + pytest + floors, with round consistency waived and recorded. 0.985 is the mirror of 1.03 about the A/A null centre 1.00795 +- 1.263*0.017459 = 0.9859, and also the lower edge of [0.96^(1/3), 1.04^(1/3)]. It needs a human to ratify a new RELEASE_STANDARD.md section; its admitted failure mode is a patch that is work-free on the gate's three inputs yet costly on real inputs.",
+      "rel": "propose (deferred) -- the dashboard generator fix, a duplicate of stranded e351df1 on bench-dev-improved-062041-agent1 (`benchmarks/make_dashboard.py:285` `latest_measured()` picks the newest row regardless of decision, so the dashboard headlines rejected 063119). Verified red today / green after one hunk. Preferred over the checker-assertion alternative, which would red the trunk on every cycle and block the publish step itself."
+    },
+    "approval_reason": "Only lane with a defect that is both real and landable in one variable. samp and rel re-propose work that already exists on unmerged branches and would have produced a second copy of the same fix; meth is governance and must travel as its own change to RELEASE_STANDARD.md, not as a code cycle; lin, attn, sched and mem all closed their levers with measurement. corr's hunk is 25 lines in one method, red-first verified, value-preserving on the happy path (identical token_ids, text, finish_reason, delta count), and contained to the module the gate never imports -- so the cycle pays for its own honesty in gate time rather than risking a merge on a noise read.",
+    "scouting_do_not_repropose": [
+      "samp-064432 stop element types -> already implemented on bench-dev-improved-063119-agent1 (845e003), rejected, unmerged",
+      "rel-064432 dashboard headline -> already implemented on bench-dev-improved-062041-agent1 (e351df1), unmerged; predecessor 8492869",
+      "the 063119/064432 b1 excursions are null draws (mean 1.0052, sd 0.0290 over 30 archived gates); do not read them as drift",
+      "b1 body residual has no single linear call left to remove (bmms already at 0.93-1.01x of the box's own read-only ceiling)",
+      "b8 store_kvcache double write is real but bounded at 4.47% of a b8 step and needs its own cycle"
+    ],
+    "gate_environment": {
+      "loadavg_at_end_recorded_by_gate": [
+        7.1337890625,
+        5.43408203125,
+        4.71923828125
+      ],
+      "loadavg_at_start_measured_by_tl": [
+        1.85,
+        3.8,
+        4.15
+      ],
+      "duration_s": 229.4320643749088,
+      "candidate_dirty": false,
+      "accuracy_git_dirty": true,
+      "provenance_present": true,
+      "caveat": "The index was produced at a genuinely low pre-gate load (1.85 on 32 CPUs), so load cannot be used to explain the b1 movement this time -- which is exactly why the null-distribution finding above, and not load, is the right explanation."
+    }
+  },
+  "errata": [
+    {
+      "what": "`comparison.json.loadavg` is an END-of-gate sample, not a start-of-gate sample.",
+      "evidence": "scripts/run_gate.py:533 reads /proc/loadavg after the measurement loop; the field therefore describes the gate's own load. 064432 records 7.13/5.43/4.72 while the true pre-gate reading was 1.85/3.80/4.15.",
+      "fixes": "This supersedes the loadavg claim in benchmarks/results/gates/063119/gate.json (cycle_notes.gate_environment.loadavg_at_start = 7.02/5.00/4.43, described there as 'at gate start') and the same claim in its harness_finding.caveat_that_weakens_this. Load was low in both cycles; load is not the explanation for either b1 excursion. Anyone re-reading 063119 should replace that number with 'unknown; end-of-gate sample was 7.02'."
+    },
+    {
+      "what": "`accuracy.json.git_dirty: true` is structural, not a provenance defect of 063119 (or of this cycle).",
+      "evidence": "run_gate.py writes raw.json and the per-pass server logs into the output directory at :527, then invokes benchmarks/check_accuracy.py at :560, then writes comparison.json at :588. Both dirty flags come from `git status --porcelain` (run_gate.py:394 vs check_accuracy.py:171), which counts untracked files, and the gate's own outputs are untracked at that moment. The census confirms it: git_dirty is true for 39 of 75 archived accuracy runs.",
+      "fixes": "meth-064432's ERRATUM-2 against 063119 is correct as a description and wrong as an attribution: the 12/12 in 063119 was measured on a tree whose only dirt was the gate's own raw.json and logs, exactly as in every other cycle. The repair belongs in the harness (write gate outputs outside the repo, or compute the flag from tracked files -- `git status --porcelain --untracked-files=no`), not in a cycle verdict."
+    },
+    {
+      "what": "The 063119 contract premise was false: a raising detokenizer constructor does not hang the client and does not leak `_ActiveRequest`.",
+      "evidence": "corr-064432 read `_fail_pending` (async_engine.py:170) and `_abort_all` (:300) instead of assuming: both maps are cleaned. What actually happens is worse and different -- the worker thread dies at :291, `_raise_if_closed` refuses every later request permanently, and the admitted Sequence is stranded in `scheduler.waiting` because `_fail` (:144) never calls `abort_request`.",
+      "fixes": "Recorded so the next cycle does not inherit the hang/leak framing. The teardown-stranding half is explicitly NOT fixed by this cycle's hunk and is carried in deferred_next."
+    }
+  ],
+  "deferred_next": [
+    "Engine-fatal teardown still strands Sequences: `_fail` (async_engine.py:144-153) removes a state from `_requests` without `abort_request`, and the loop's `finally` `_abort_all` (:300) only sees what is still in `_requests`. One variable, next corr cycle.",
+    "`F.rms_norm` to replace the 113-per-step decomposed norm chain (layernorm.py:17-25; four reduction kernels = 1.54 ms/step = 2.7% of b1). Handed from sched to lin, needs a bit-exactness check against golden 12/12.",
+    "`_linear` epilogue write-into-preallocated-out (linear.py:82-83; 3.19 ms/step, 4.0% b1 ceiling) -- bounded but the largest single identified b1 item left.",
+    "b8 `store_kvcache` double write over 112 `index_copy_` (4.61 ms/step = 4.47% of a 103.2 ms b8 step).",
+    "meth-064432's proof-gated neutral admission path (RELEASE_STANDARD.md new section + scripts/timed_path_proof.py + a 0.985 screen): governance, needs human ratification, and is the only route by which the 14 stranded correctness branches can ever be merged.",
+    "rel-064432 / e351df1 dashboard headline fix and samp-064432 / 845e003 stop-element types: both already written, both unmerged, both re-proposed this cycle because no admission path exists for them."
+  ]
+}
