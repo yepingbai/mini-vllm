@@ -671,3 +671,81 @@ def test_pre_schema_green_claim_with_failing_tests_is_still_refused(tmp_path):
     _, _, bad = scan(gate)
     assert [f["check"] for f in bad] == ["E4-pytest-not-green"]
     assert "failed=3" in bad[0]["msg"]
+
+
+# --- E5: the accuracy artifact is the clean-sweep claim's only witness.
+# --- A6 resolved the path and stopped; an emptied {} or a payload saying
+# --- passed=false/exact=5 corroborated a record claiming 12/12.
+
+SWEEP = {"passed": True, "exact": 12, "total": 12, "token_agreement": 1.0}
+ACC = "benchmarks/results/gates/990070/accuracy.json"
+
+
+def _cite_accuracy(gate, claim, artifact=ACC):
+    payload = json.loads((gate / "no_gate.json").read_text())
+    payload["accuracy"] = dict(claim, artifact=artifact)
+    payload["changed_files"] = [artifact]
+    (gate / "no_gate.json").write_text(json.dumps(payload), encoding="utf-8")
+
+
+def _accuracy_file(root, payload):
+    art = root / ACC
+    art.parent.mkdir(parents=True, exist_ok=True)
+    art.write_text(payload if isinstance(payload, str) else json.dumps(payload),
+                   encoding="utf-8")
+    return art
+
+
+def test_accuracy_claim_rests_on_the_artifact_it_cites(tmp_path, monkeypatch):
+    monkeypatch.setattr(ce, "ROOT", str(tmp_path))
+    gate = make_gate(tmp_path, "990070", "clean.")
+    _accuracy_file(tmp_path, SWEEP)
+    _cite_accuracy(gate, SWEEP)
+    _, _, bad = scan(gate.parent)
+    assert bad == []
+    assert ce.main([str(gate.parent), "--baseline", str(BASELINE)]) == 0
+
+
+def test_empty_accuracy_artifact_cannot_corroborate_a_clean_sweep(tmp_path, monkeypatch):
+    monkeypatch.setattr(ce, "ROOT", str(tmp_path))
+    gate = make_gate(tmp_path, "990070", "clean.")
+    _accuracy_file(tmp_path, {})
+    _cite_accuracy(gate, SWEEP)
+    _, _, bad = scan(gate.parent)
+    assert [f["check"] for f in bad] == ["E5-accuracy-drift"]
+    assert "passed: record True vs artifact None" in bad[0]["msg"]
+    assert ce.main([str(gate.parent), "--baseline", str(BASELINE)]) == 1
+
+
+def test_unparseable_accuracy_artifact_is_one_error_not_two(tmp_path, monkeypatch):
+    monkeypatch.setattr(ce, "ROOT", str(tmp_path))
+    gate = make_gate(tmp_path, "990070", "clean.")
+    _accuracy_file(tmp_path, "{not json")
+    _cite_accuracy(gate, SWEEP)
+    _, _, bad = scan(gate.parent)
+    assert [f["check"] for f in bad] == ["E5-accuracy-artifact"]
+    _accuracy_file(tmp_path, ["not", "an", "object"])
+    _, _, bad = scan(gate.parent)
+    assert [f["check"] for f in bad] == ["E5-accuracy-artifact"]
+
+
+def test_accuracy_artifact_that_contradicts_the_claim_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(ce, "ROOT", str(tmp_path))
+    gate = make_gate(tmp_path, "990070", "clean.")
+    _accuracy_file(tmp_path, dict(SWEEP, token_agreement=0.5))
+    _cite_accuracy(gate, SWEEP)
+    _, _, bad = scan(gate.parent)
+    assert [f["check"] for f in bad] == ["E5-accuracy-drift"]
+    assert "token_agreement: record 1.0 vs artifact 0.5" in bad[0]["msg"]
+
+
+def test_named_but_absent_accuracy_artifact_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(ce, "ROOT", str(tmp_path))
+    gate = make_gate(tmp_path, "990070", "clean.")
+    _cite_accuracy(gate, SWEEP)
+    payload = json.loads((gate / "no_gate.json").read_text())
+    payload["changed_files"] = ["mini_vllm/foo.py"]  # isolate E5 from A6
+    (gate / "no_gate.json").write_text(json.dumps(payload), encoding="utf-8")
+    _, _, bad = scan(gate.parent)
+    assert [f["check"] for f in bad] == ["E5-accuracy-artifact"]
+    assert "missing/unparseable" in bad[0]["msg"]

@@ -342,6 +342,31 @@ def check_dir(dp, cyc, rep):
                     add(rep, cyc, "ERROR", "E4-pytest-not-green",
                         f"record claims a pass but {label} {fld}={n}",
                         where, loc(where, f'"{fld}"'))
+    # E5: the ``accuracy`` block's only witness is the ``artifact`` it names and
+    # A6 stops at resolving it, so a missing, emptied or lying payload left a
+    # 12/12 sweep uncorroborated -- E1's reason, wherever it appears (E4's).
+    acc = d.get("accuracy") if isinstance(d.get("accuracy"), dict) else {}
+    arp = artifact_root(acc.get("artifact"))
+    apath = os.path.join(ROOT, arp) if arp else ""
+    art = None
+    if apath:
+        try:
+            with open(apath, encoding="utf-8") as f:
+                art = json.load(f)
+            if not isinstance(art, dict): raise ValueError("not a JSON object")
+        except (OSError, ValueError) as e:
+            add(rep, cyc, "ERROR", "E5-accuracy-artifact",
+                f"accuracy.artifact {arp!r} is named as the clean-sweep witness "
+                f"but is missing/unparseable ({e})", apath, "")
+    if isinstance(art, dict):
+        drift = [f"{k}: record {acc.get(k)!r} vs artifact {art.get(k)!r}" for k in
+                 ("passed", "exact", "total", "token_agreement") if k in acc
+                 and not (math.isclose(acc[k], art.get(k), rel_tol=1e-9, abs_tol=0.0)
+                          if num(acc[k]) and num(art.get(k)) else acc[k] == art.get(k))]
+        if drift:
+            add(rep, cyc, "ERROR", "E5-accuracy-drift",
+                f"accuracy block vs cited artifact {arp}: " + "; ".join(drift),
+                fp, loc(fp, '"accuracy"'))
     # G. advisory: prose ratio list vs recorded ratio
     ratios = cm.get("ratios") if isinstance(cm.get("ratios"), dict) else {}
     for m in re.finditer(r"(decode_b[18])[^\n]{0,90}?ratios?\s+([\d.]+(?:/[\d.]+)*)", reason, re.I):
