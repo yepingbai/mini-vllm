@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T18:54:07+0800",
+ "generated_at": "2026-12-01T19:22:00+0800",
  "git": {
-  "branch": "bench-dev-improved-183626-agent1",
-  "head_sha": "ddb58e09",
-  "head_subject": "fix(platform): credit reclaimable clean page cache in the cgroup KV headroom"
+  "branch": "bench-dev-improved-185431-agent1",
+  "head_sha": "757b52dd",
+  "head_subject": "test(platform): freeze MemAvailable once per cgroup test instead of racing two live reads"
  },
  "summary": {
-  "cycles": 174,
+  "cycles": 175,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0277828306106862,
@@ -2099,6 +2099,18 @@
    "n": 174,
    "run_id": "183626",
    "created_at": "2026-12-01T18:54:05+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 175,
+   "run_id": "185431",
+   "created_at": "2026-12-01T19:21:58+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
