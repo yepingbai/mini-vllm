@@ -287,6 +287,37 @@ def test_model_runner_rejects_a_pool_that_auto_sizes_below_the_floor(monkeypatch
         runner.allocate_kv_cache()
 
 
+def test_cpu_auto_size_honours_gpu_memory_utilization(monkeypatch):
+    import mini_vllm.engine.model_runner as model_runner
+
+    # CPU auto-size used to hardcode 0.5 * available and ignore the knob, so
+    # `--gpu-memory-utilization 0.05` reserved the same pool as 0.9 (10x over).
+    runner = _bare_model_runner(num_kvcache_blocks=0, max_num_seqs=32)
+    from types import SimpleNamespace
+
+    runner.model = SimpleNamespace(modules=lambda: [])
+    runner.enforce_eager = False  # skip the dense mirror; not under test here
+    block_bytes = runner._kv_block_bytes()
+    # 0.05 -> 100 blocks, 0.5 -> 1000 blocks; worst case (2048) never binds.
+    available = 2000 * block_bytes
+    monkeypatch.setattr(model_runner, "available_memory_bytes", lambda: available)
+
+    for util, expected in ((0.05, 100), (0.2, 400), (0.5, 1000), (0.9, 1000), (1.0, 1000)):
+        runner.config.num_kvcache_blocks = 0
+        runner.config.gpu_memory_utilization = util
+        runner.allocate_kv_cache()
+        blocks = runner.config.num_kvcache_blocks
+        assert blocks == expected, f"util={util} reserved {blocks} blocks, want {expected}"
+        # The budget must stay inside the requested fraction of available memory.
+        assert blocks * block_bytes <= util * available
+
+    # The shipped default (0.9) must resolve to exactly the pre-change pool.
+    runner.config.num_kvcache_blocks = 0
+    runner.config.gpu_memory_utilization = 0.9
+    runner.allocate_kv_cache()
+    assert runner.config.num_kvcache_blocks == int(available * 0.5) // block_bytes
+
+
 def test_repetition_penalty_changes_greedy_output(tiny_model, prompt_ids):
     plain = build_llm(tiny_model)
     try:

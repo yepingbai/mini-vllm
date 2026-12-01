@@ -204,11 +204,15 @@ class ModelRunner:
                     total * config.gpu_memory_utilization - used - peak + current
                 ) // block_bytes
             else:
-                # CPU: size the cache for the worst case batch, bounded by RAM.
+                # CPU: size the cache for the worst case batch, bounded by RAM
+                # and by the same utilization knob the CUDA path honours.  The
+                # 0.5 cap keeps the shipped default (0.9) bit-for-bit identical
+                # to the previous behaviour; util below 0.5 shrinks the budget.
+                # Invariant: num_kvcache_blocks * block_bytes <= util * available.
                 worst_case = (
                     (config.max_model_len + self.block_size - 1) // self.block_size
                 ) * config.max_num_seqs
-                budget = int(available_memory_bytes() * 0.5)
+                budget = int(available_memory_bytes() * min(0.5, config.gpu_memory_utilization))
                 config.num_kvcache_blocks = min(worst_case, budget // block_bytes)
         if config.num_kvcache_blocks <= 0:
             raise RuntimeError(

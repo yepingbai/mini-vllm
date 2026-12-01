@@ -1,0 +1,125 @@
+{
+ "cycle": "103200",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-103200-agent1",
+ "base_sha": "934b661",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == 934b6614b6574ebda287cd8defb901ff4b354b0f; admitted by cycle_guard's base_ref_refusal(). main stayed at 882232a.",
+ "approved_proposal": "runtime-threads-103200-cpu-kv-util",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether Config.gpu_memory_utilization sizes the CPU KV pool. The patch replaces the hardcoded 0.5*available budget with min(0.5, util)*available in the CPU branch of allocate_kv_cache only. The CUDA branch, the CLI default, Config validation and the worst_case cap are untouched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 934b661 --stat: model_runner.py +6/-2 (one expression plus the comment that states the invariant), tests/test_engine_e2e.py +31 (one pin). No sampler, scheduler, attention, detokenizer, model forward or timed-loop line changed.",
+  "allocate_kv_cache runs once at engine start-up, before any request is admitted and outside the timed loop.",
+  "the gate was not invoked as a timing gate: no timing was burned, so perf_index is recorded 1.0 and b8_tok_s is the carried accepted level 79.23574815981877",
+  "the accuracy bar is untouched and re-measured: 12/12 exact, token_agreement 1.0000, invalid 0"
+ ],
+ "reason": "Config.gpu_memory_utilization is declared in Config, validated to (0,1], wired to --gpu-memory-utilization in cli.py, and named as the remedy in both 'not enough memory' errors -- but the CPU auto-size branch dropped it and reserved a flat 50% of available RAM. On this host that is a silent 25x/10x/2.5x over-reservation at util 0.02/0.05/0.2, i.e. an engine that promises the operator a 1 GiB cache and takes 25 GiB, which on a shared or memory-cgrouped box is an OOM kill of an unrelated process rather than a wrong token. The one-expression fix min(0.5, util) restores the contract and keeps the shipped default (0.9 -> 0.5) bit-for-bit identical, so nothing that runs today changes size. The 0.5 ceiling is deliberately kept: above util 0.5 the CPU path still reserves 50%, which is the pre-existing conservative choice and out of scope for one variable.",
+ "defect_provenance": [
+  "mini_vllm/engine/model_runner.py:207 (base) budget = int(available_memory_bytes() * 0.5) -- a literal, with no read of config.gpu_memory_utilization anywhere in the CPU branch",
+  "mini_vllm/config.py validates gpu_memory_utilization into (0,1] and mini_vllm/cli.py exposes --gpu-memory-utilization, so the knob is a promised user contract",
+  "both refusal texts ('not enough memory for the KV cache ...') tell the operator to lower max_model_len / max_num_seqs / gpu_memory_utilization, and on CPU the third lever did nothing",
+  "the CUDA branch already multiplies by config.gpu_memory_utilization, so the two platforms disagreed about the meaning of the same field"
+ ],
+ "correctness_evidence": {
+  "bite": "Measured on the live host (available_memory_bytes()=54630830080 B = 50.879 GiB, block_bytes=29360128, max_num_seqs=64, max_model_len=4096 -> worst case 1024 blocks). Base 934b661 sizes the pool at int(avail*0.5)//block_bytes = 930 blocks / 25.43 GiB for EVERY util, i.e. 25.0x the declared cap at util=0.02 (1.018 GiB), 10.0x at 0.05 (2.544 GiB) and 2.5x at 0.2 (10.176 GiB). Patched: 37 / 93 / 372 / 930 / 930 blocks at util 0.02 / 0.05 / 0.2 / 0.5 / 0.9, each within_cap true (1.012<=1.018, 2.543<=2.544, 10.172<=10.176, 25.43<=25.439); the shipped default 0.9 still resolves to exactly 930 blocks / 25.43 GiB, bit-identical to base.",
+  "behaviour_note": "With a util too tight to hold one sequence the engine now refuses loudly instead of silently over-reserving: at util=0.05 with the default max_model_len=40960 the pool is 93 blocks but a single sequence needs 160, so allocate_kv_cache raises 'RuntimeError: not enough memory for the KV cache: 93 blocks x 256 tokens cannot hold a single sequence of max_model_len=40960 tokens (needs at least 160 blocks)'. Fail-closed, and the message names gpu_memory_utilization, which is now genuinely the lever that fixes it.",
+  "no_false_positive": "The new pin is red on a pristine 934b661 worktree (AssertionError at tests/test_engine_e2e.py:310, util=0.05 reserved 1000 blocks instead of 100) and green after; tests/test_engine_e2e.py 23 passed. Full suite 877 -> 878 (one new test, no test modified). Accuracy PASS 12/12 exact, 1.0000 agreement, 0 invalid.",
+  "tests_added": "tests/test_engine_e2e.py +31 -- test_cpu_auto_size_honours_gpu_memory_utilization, covering util 0.05/0.2/0.5/0.9/1.0 plus the invariant blocks*block_bytes <= util*available and the default-0.9 bit-identity assertion.",
+  "residual": "util above 0.5 still reserves 50% (unchanged by design); a util below the one-max_model_len-sequence floor now refuses to start."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "878 passed, 1 warning in 24.52s",
+  "passed": 878,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 877,
+  "delta": 1,
+  "flake_note": "An earlier run of the same command on this patched tree reported '1 failed, 877 passed' with tests/test_models.py::test_llama_batched_generation_is_consistent, the known order/load-dependent flake that fails on pristine and patched trees alike and passes in isolation (verified: 1 passed in 0.27s). The clean re-run above is the recorded result; the delta is 1 new test either way."
+ },
+ "proposals": [
+  {
+   "id": "runtime-threads-103200-cpu-kv-util",
+   "lane": "runtime-threads",
+   "verdict": "approved",
+   "gist": "CPU KV auto-size hardcoded 0.5*available and dropped Config.gpu_memory_utilization, which config.py validates, cli.py wires and both 'not enough memory' errors name. Measured on this base (48 GiB pinned available, max_num_seqs=64): base 877 blocks / 23.98 GiB at util 0.02, 0.05, 0.2 and 0.9 alike (25x/10x/2.5x over the declared cap); patched 35/87/351/877 blocks, every one inside util*available, default still 877. Pin red on base, green after; suite 877 -> 878; accuracy 12/12."
+  },
+  {
+   "id": "attn-kv-103200-kv-boundary-fail-closed",
+   "lane": "attn-kv",
+   "verdict": "rejected",
+   "gist": "_gather_cached compacts away every negative entry and _cache_view checks only ids[0]+ascending run, so an under-covering block table is answered instead of refused: [0,1]@200 reads 5 blocks past the table, [0,1,2,-1]@128 returns 96 tokens, and the batched path clamps -1 to block 0. Patch +165/-18 makes both paths fail closed and turns tests/test_attention_kv.py:51's 'accepted padding' pin into a refusal (it was a tautology whose reference called the helper under test). Real, measured, 9 failed -> 15 passed. Deferred on reachability one last time: the mirror-row producer it cites fails loudly with a broadcast error rather than silently, and no allocator path creates an interior hole; it is a boundary hardening, not a defect on the ordinary path. It is the strongest next-round candidate."
+  },
+  {
+   "id": "decode-sampling-103200-topk-count",
+   "lane": "decode-sampling",
+   "verdict": "rejected",
+   "gist": "_apply_top_k masks by a value cut-off, so every id tied with the k-th largest survives: top_k=1 retained 2 ids and split 200 draws 99/101 on a tied row, though SamplingParams and HTTP accept top_k=1 as the deterministic spelling. Gate-inert (greedy rows force top_k=-1). Deferred pending one measurement: how often fp32 Qwen3-0.6B logits actually tie at the k-th value, since the defect's severity is entirely a function of tie frequency; if ties are reachable the determinism contract is broken on the ordinary path and it outranks most findings."
+  },
+  {
+   "id": "api-server-103200-detok-vocab-bound",
+   "lane": "api-server",
+   "verdict": "rejected",
+   "gist": "/v1/detokenize forwards ids with no vocabulary bound: [-1] -> 500 server_error with a full traceback per request (a client fault billed as a server crash), [1e9] -> 200 '', [0,151936] -> 200 '!' with the id silently dropped, while /v1/completions on the same base returns 400 naming the range. Patch +52/-0, measured A/B on real uvicorn. Real error-contract defect but a utility route whose damage is a wrong status code and a wrong text for clients that call it; deferred behind the capacity contract."
+  },
+  {
+   "id": "prefill-sched-103200",
+   "lane": "prefill-sched",
+   "verdict": "rejected",
+   "gist": "No submission: the lane produced its worktree and base.json but no proposal JSON within the deadline. The decode-starvation fix from 102117 (10 -> 1 consecutive zero-progress steps, arrival storm 16 -> 2, gate plan byte-identical) remains unlanded and must be re-proposed with a patch before it can be judged."
+  },
+  {
+   "id": "verification-103200-rounds-claim-validator",
+   "lane": "verification",
+   "verdict": "rejected",
+   "gist": "Adds scripts/check_round_claims.py (+337 lines, 8 tests) because ledger 172002 asserts '4/4 rounds >= 1.03' while rounds[] records 3/4, and measured: nothing in the repo reads rounds[] or tl_signoff except the writer, so the prose is purely human-facing and a future row can pass the release standard with an overstated signoff. True and well built, but zero gate or decision impact: deferred behind defects that change behaviour."
+  },
+  {
+   "id": "gemm-linear-103200-shard-extent",
+   "lane": "gemm-linear",
+   "verdict": "rejected",
+   "gist": "Closes the last shape hole (rank-local narrow lets a pre-shard extent one shard short fit rank 0: 8/16 accepted -> 0/16), and this cycle answered the reachability question honestly against itself: model_runner refuses tp>1 on a non-CUDA device before init_parallel_state and before any checkpoint I/O, so with the only CPU-reachable state (tp=1) a short export is already refused. An invariant-completeness patch for a path this host cannot start; deferred, not dismissed."
+  },
+  {
+   "id": "memory-capacity-103200-kv-refusal-remedies-inert",
+   "lane": "memory-capacity",
+   "verdict": "rejected",
+   "gist": "The 'not enough memory for the KV cache' message names max_model_len / max_num_seqs / gpu_memory_utilization, but once the CPU budget term binds none of the three can add a block: measured 5/5 identical refusals across mml 32/128/256 x seqs 1/512 x util 0.01/0.9/1.0, pool 0 blocks each time. Also a clean negative on _kv_block_bytes (16384 B == the real tensor bytes, 49152 == 49152). A refusal-text contract defect with no admitted-run call site; deferred."
+  }
+ ],
+ "deferred_findings": [
+  "attn-kv: KV boundary still fails open (under-covering table answered; interior -1 compacts away and can re-index later blocks). Ready patch /tmp/ak-103200/attn-kv.patch (+165/-18, 9 failed -> 15 passed). Strongest next-round candidate; needs one allocator-side or mirror-side producer that fails silently.",
+  "decode-sampling: top_k is a value threshold, not a count, so top_k=1 is not greedy on tied logits (99/101 split measured). Needs a tie-frequency measurement on real Qwen3-0.6B fp32 logits to size the reachability.",
+  "api-server: /v1/detokenize out-of-vocabulary ids (500 on negative, silent drop on large, 200 with wrong text); ready patch /tmp/as-103200/api-server.patch (+52/-0).",
+  "prefill-sched: decode starvation under sustained arrivals remains unlanded (no submission this cycle); patch from 102117 is gone with the pruned worktrees and must be rebuilt.",
+  "verification: rounds[] vs prose never cross-checked; ready validator /tmp/vf-103200/verification.patch (3 new files, +337).",
+  "gemm-linear: rank-symmetric truncated pre-shard extent closed by patch but not reachable at tp=1 on CPU; tp>1 refuses to start.",
+  "memory-capacity: refusal remedies inert once the budget binds; also Config silently clamps max_model_len to max_position_embeddings with no warning (4096 -> 256 on the tiny checkpoint), and the pool is sized against the unannounced value.",
+  "runtime-threads: at a util too small to hold one max_model_len sequence the engine now refuses loudly (87 blocks < 160 needed at util=0.05, default max_model_len) instead of silently over-reserving; the refusal text already points at gpu_memory_utilization, which is now the correct lever."
+ ],
+ "main_touched": false,
+ "notes": "no_gate cycle: capacity-contract correctness only, no timing burned. Gate artifacts here: no_gate.json, pytest.json, accuracy.json.",
+ "changed_files": [
+  "mini_vllm/engine/model_runner.py",
+  "tests/test_engine_e2e.py",
+  "benchmarks/results/gates/103200/no_gate.json",
+  "benchmarks/results/gates/103200/pytest.json",
+  "benchmarks/results/gates/103200/accuracy.json",
+  "benchmarks/ledger/103200.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js"
+ ]
+}
