@@ -90,6 +90,7 @@
  },
  "changed_files": [
   "benchmarks/ledger/112435.json",
+  "benchmarks/results/GATE_REGISTRY.md",
   "benchmarks/results/PERF_TREND.md",
   "benchmarks/results/dashboard/dashboard.json",
   "benchmarks/results/dashboard/index.html",
@@ -98,10 +99,15 @@
   "benchmarks/results/dashboard/live.html",
   "benchmarks/results/figs/perf_trend.svg",
   "benchmarks/results/gate_registry.json",
-  "enchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gates/112435/accuracy.json",
   "benchmarks/results/gates/112435/no_gate.json",
   "benchmarks/results/gates/112435/pytest.json",
-  "benchmarks/results/gates/112435/accuracy.json"
+  "mini_vllm/engine/model_runner.py",
+  "tests/test_sampler_degenerate_row_fallback.py",
+  "tests/test_sampler_seed.py",
+  "tests/test_sampler_seed_step.py",
+  "tests/test_sampling_params_top_k_range.py"
  ],
- "main_touched": false
+ "main_touched": false,
+ "changed_files_repair": "Repaired in cycle 113341: the committed list had been built from `git status --porcelain` after the artifacts were staged, so it listed a truncated path (\"enchmarks/results/GATE_REGISTRY.md\") and omitted all five code/test files the cycle changed. Replaced with `git diff --name-only f653001 db73837`. Found by verification-113341 (CHANGED_FILES_MISMATCH, the first of that class)."
 }
