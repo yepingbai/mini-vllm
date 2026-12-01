@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T16:33:52+0800",
+ "generated_at": "2026-12-01T17:06:59+0800",
  "git": {
-  "branch": "bench-dev-improved-161911-agent1",
-  "head_sha": "d2938aa4",
-  "head_subject": "evidence(161911): no-gate record for api-server-161911 (stop/stop_token_ids cap)"
+  "branch": "bench-dev-improved-163446-agent1",
+  "head_sha": "4f84fcdb",
+  "head_subject": "fix(engine): refuse out-of-vocabulary prompt ids at admission"
  },
  "summary": {
-  "cycles": 166,
+  "cycles": 167,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 0.992630839088761,
@@ -2005,6 +2005,18 @@
    "created_at": "2026-12-01T16:33:50+0800",
    "decision": "rejected",
    "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 167,
+   "run_id": "163446",
+   "created_at": "2026-12-01T17:06:55+0800",
+   "decision": "rejected",
+   "perf_index": 0.999997235957,
    "cumulative": 2.1118050198979734,
    "b1": null,
    "b8": null,

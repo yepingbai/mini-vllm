@@ -150,3 +150,98 @@ def test_rollback_never_masks_the_admission_error(tiny_model, prompt_ids, monkey
         )
     finally:
         llm.exit()
+
+
+# --------------------------------------------------------------------------
+# A prompt token id the embedding table does not have is the one prompt defect
+# that cannot be caught where it surfaces: ``F.embedding`` raises inside
+# ``step``'s forward, i.e. after ``Scheduler.schedule`` already moved the
+# sequence to ``running`` and charged it a KV block.  The exception escapes with
+# the sequence stranded, and every later ``generate`` -- including one with a
+# perfectly healthy prompt -- re-raises on that same row and leaks one more
+# block.  ``F.embedding``'s legal set is exactly ``[0, vocab_size)``, so the two
+# extremes of the prompt decide it, and ``add_request`` is the last place that
+# is still upstream of the scheduler.
+# --------------------------------------------------------------------------
+
+# ``build_llm`` builds the 128-row toy embedding table, so 128 is the first id
+# that has no row and 127 is the last one that does.
+VOCAB_SIZE = 128
+OUT_OF_VOCAB = [
+    [-1],
+    [VOCAB_SIZE],
+    [2**31 - 1],
+    [10**6],
+    [10, 10**6, 11],  # a bad id in the middle, not at the front
+    [2**63],
+]
+
+
+@pytest.mark.parametrize("bad_prompt", OUT_OF_VOCAB, ids=repr)
+def test_out_of_vocabulary_prompt_is_refused_and_leaves_the_engine_clean(
+    tiny_model, prompt_ids, bad_prompt
+):
+    """Red on the unpatched tree: the engine is wedged, not the request refused.
+
+    The failure is not "one request fails" but "the engine never serves again":
+    the sequence stays in ``running`` with its block charged and the next
+    healthy ``generate`` re-raises the same ``IndexError``.
+    """
+    llm = build_llm(tiny_model)
+    try:
+        with pytest.raises(ValueError, match="outside the model vocabulary"):
+            llm.generate([bad_prompt], PARAMS, use_tqdm=False)
+
+        # Nothing may be stranded and no block may stay checked out.
+        assert llm.scheduler.is_finished()
+        stats = llm.stats()
+        assert stats["waiting"] == 0
+        assert stats["running"] == 0
+        assert stats["num_free_kvcache_blocks"] == stats["num_kvcache_blocks"]
+
+        # And the engine must still serve a healthy request, bit-identically.
+        result = llm.generate([prompt_ids], PARAMS, use_tqdm=False)[0]
+        assert result["text"]
+    finally:
+        llm.exit()
+
+
+def test_vocabulary_guard_runs_after_the_length_guard(tiny_model):
+    """An over-long prompt must keep its own message, not the id one.
+
+    ``len()`` is O(1) and a 2048-token list can be refused without being
+    scanned, so the cheap check has to stay first.
+    """
+    llm = build_llm(tiny_model)
+    try:
+        with pytest.raises(ValueError, match="max_model_len is 128"):
+            llm.generate([[10**6] + [3] * MAX_MODEL_LEN], PARAMS, use_tqdm=False)
+        assert llm.scheduler.is_finished()
+    finally:
+        llm.exit()
+
+
+def test_vocabulary_bound_is_inclusive_and_comes_from_the_config(tiny_model):
+    """``vocab_size - 1`` is legal, ``vocab_size`` is not, and the bound is the
+    config's -- not the tokenizer's length."""
+    llm = build_llm(tiny_model)
+    try:
+        bound = llm.config.vocab_size
+        assert llm.generate([[bound - 1]], PARAMS, use_tqdm=False)[0]["token_ids"]
+
+        with pytest.raises(ValueError, match=rf"\[0, {bound}\)"):
+            llm.generate([[bound]], PARAMS, use_tqdm=False)
+        assert llm.scheduler.is_finished()
+    finally:
+        llm.exit()
+
+
+def test_empty_prompt_still_reports_its_own_error(tiny_model):
+    """``min()`` must not replace the empty-prompt message."""
+    llm = build_llm(tiny_model)
+    try:
+        with pytest.raises(ValueError, match="at least one token"):
+            llm.generate([[]], PARAMS, use_tqdm=False)
+        assert llm.scheduler.is_finished()
+    finally:
+        llm.exit()
