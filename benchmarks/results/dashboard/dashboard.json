@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-01T23:10:30+0800",
+ "generated_at": "2026-12-01T23:31:25+0800",
  "git": {
-  "branch": "bench-dev-improved-224801-agent1",
-  "head_sha": "360b88b1",
-  "head_subject": "check_release_state: verify the frozen bundle still describes its ledger row"
+  "branch": "bench-dev-improved-231304-agent1",
+  "head_sha": "70d98807",
+  "head_subject": "perf(loader): hoist the fp32 weight payload into one huge-page arena (gem-231304)"
  },
  "summary": {
-  "cycles": 187,
+  "cycles": 188,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
-  "latest_perf_index": 1.0099012193282082,
-  "latest_cycle": "204426",
-  "b1": 16.376729384443586,
-  "b8": 79.9002434275522,
-  "prefill_ms": 1308.2285393029451,
-  "b1_delta": "+197.7% vs #1",
-  "b8_delta": "+109.1% vs #1",
-  "prefill_delta": "-5.7% vs #1"
+  "latest_perf_index": 1.0176993577395392,
+  "latest_cycle": "231304",
+  "b1": 16.75702800012426,
+  "b8": 81.84079153856023,
+  "prefill_ms": 1330.6695334613323,
+  "b1_delta": "+204.6% vs #1",
+  "b8_delta": "+114.2% vs #1",
+  "prefill_delta": "-4.1% vs #1"
  },
  "cycles": [
   {
@@ -2261,6 +2261,18 @@
    "b1": null,
    "b8": null,
    "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 188,
+   "run_id": "231304",
+   "created_at": "2026-12-01T23:31:23+0800",
+   "decision": "rejected",
+   "perf_index": 1.0176993577395392,
+   "cumulative": 2.1118050198979734,
+   "b1": 16.75702800012426,
+   "b8": 81.84079153856023,
+   "prefill_ms": 1330.6695334613323,
    "perf_ok": false
   }
  ],

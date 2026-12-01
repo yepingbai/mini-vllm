@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 187**
+- accepted / 总轮次：**8 / 188**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -209,6 +209,7 @@
 | 185 | `221308` | 2026-12-01T22:24:35 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | no gate: rel version-gap guard is release tooling off the timed path; perf_index 1.0 sentinel < 1.03 by construction, kept on branch |
 | 186 | `222644` | 2026-12-01T22:45:48 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | no gate: A16 accuracy-square coherence arms are validator-only, off the timed path; perf_index 1.0 sentinel < 1.03 by construction, kept on branch |
 | 187 | `224801` | 2026-12-01T23:10:28 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | perf_index=1.0 sentinel round: check_release_state.py now verifies each versions/vNNN bundle against the ledger row it claims to freeze (frozen ledger.jsonl byte-identical to benchmarks/ledger/<run_id>.json, manifest perf_index/decision/accuracy agreeing with the row). No engine bytes; the gate bar 1.03 is unreachable by construction, so the change stays on the branch. |
+| 188 | `231304` | 2026-12-01T23:31:23 | rejected | 1.018 | 16.22 → 16.76 | 79.87 → 81.84 | 1325 → 1331 | 12/12 | perf_index 1.0177 < 1.03 (decode_b1 +3.29%, decode_b8 +2.47%, prefill_512 -0.41%); huge-page weight arena is a real ~2.5% weight-stream gain but the bar is 3%, so no merge |
 
 ## 读图规则
 
