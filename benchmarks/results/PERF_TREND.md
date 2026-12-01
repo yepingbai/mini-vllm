@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 201**
+- accepted / 总轮次：**8 / 202**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -223,6 +223,7 @@
 | 199 | `042613` | 2026-12-02T04:39:36 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | no_gate sentinel: the accepted change (rel-042613, one measured-evidence predicate across the four archive renderers) touches only benchmarks/make_dashboard.py, make_trend.py, make_live_cycles.py and scripts/prelease_publish.py; benchmarks/bench_gate.py imports none of them, so the timed path cannot observe it. perf_index records 1.0 by definition, not by measurement. |
 | 200 | `044045` | 2026-12-02T04:44:25 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | no_gate: mini_vllm/utils/detokenizer.py IS on the timed path (it runs once per generated token), so this change cannot be merged without a gate run, and the expected movement (+1.10 to +4.48 us/step, partly offset by deleting a 1.5-167.7 us prefix decode) is far below this host's 0.97-1.03 noise envelope; perf_index records 1.0 as a definition, not a measurement. |
 | 201 | `045005` | 2026-12-02T05:00:55 | rejected | 0.995 | 16.40 → 16.09 | 81.26 → 82.03 | 1309 → 1317 | 12/12 | perf_index=0.9947<1.03 and the four ABBA rounds are not self-consistent (1.006,1.004,0.967,0.989); the change is gate-neutral by construction (benchmarks/bench_gate.py never imports the server) so it cannot produce the only number the merger reads |
+| 202 | `050157` | 2026-12-02T05:12:08 | rejected | 0.994 | 16.56 → 16.08 | 80.97 → 81.67 | 1334 → 1331 | 12/12 | perf_index 0.9936 < 1.03; change is gate-neutral by construction (request validation only, timed path byte-identical), and decode_b1's -2.9% is inside its 4.4%/4.6% own CV on a host at loadavg 6.2 |
 
 ## 读图规则
 

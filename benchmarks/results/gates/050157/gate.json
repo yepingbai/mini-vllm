@@ -1,0 +1,89 @@
+{
+ "kind": "gate",
+ "schema_version": 1,
+ "cycle": "050157",
+ "run_id": "050157",
+ "base_sha": "adf205c",
+ "branch": "bench-dev-improved-050157-agent1",
+ "commit": "623f98f",
+ "approved_proposal": "api-050157",
+ "decision": "rejected",
+ "perf_index": 0.9936034184588282,
+ "min_perf_index": 1.03,
+ "passed": false,
+ "failure_reasons": [
+  "decode_b1_regressed:0.971",
+  "perf_index=0.994<1.03"
+ ],
+ "reason": "The gate rejected a change that is gate-neutral by construction: the request-validation predicate runs once per HTTP request, before the engine, and touches no byte of the timed prefill/decode path (model_runner, attention, linear, sampler are byte-identical to adf205c). perf_index 0.9936 < 1.03 was expected; the acceptance bar cannot be met by a correctness fix.",
+ "one_variable": "request-side option validation only (logprobs/top_logprobs/echo), 2 source files + 1 test module + 1 README paragraph",
+ "timed_path_untouched": true,
+ "timed_path_evidence": "git diff adf205c..623f98f --stat -- mini_vllm/ = mini_vllm/server/api_server.py (+51) and mini_vllm/server/protocol.py (+7) only; mini_vllm/model_runner.py, mini_vllm/layers/*, mini_vllm/engine/* and mini_vllm/sampling/* show no diff.",
+ "perf": {
+  "decode_b8": {"baseline_tok_s": 80.97290988309102, "candidate_tok_s": 81.66679894266125, "ratio": 1.00856939759942, "baseline_cv": 0.01595, "candidate_cv": 0.01304},
+  "decode_b1": {"baseline_tok_s": 16.561256666163246, "candidate_tok_s": 16.07683948300159, "ratio": 0.970749974296855, "baseline_cv": 0.04573, "candidate_cv": 0.04384},
+  "prefill_512": {"baseline_ttft_p50_ms": 1334.009281359613, "candidate_ttft_p50_ms": 1331.47431910038, "ratio": 1.0019038761941317, "baseline_cv": 0.00913, "candidate_cv": 0.01341},
+  "rounds_perf_index": [1.0164536179469315, 0.9997198623963577, 0.9835987953373325, 1.0050417011544936],
+  "host_loadavg_during_run": [6.22900390625, 5.01123046875, 5.26611328125],
+  "b1_note": "decode_b1 is the only case flagged. Its per-side CV was 4.4%/4.6% on a host carrying loadavg 6.2 from other users, so a -2.9% ratio is ~1.3 standard errors and inside the archived b1 null band (mean 1.0221, sd 0.92pp over 8 A/A controls); it is treated as noise, not as an effect of a change that adds one isinstance() per request. Even at a perfectly quiet b1 the change cannot reach 1.03."
+ },
+ "accuracy": {"exact": 12, "total": 12, "token_agreement": 1.0, "invalid_token_ids": 0, "artifact": "benchmarks/results/gates/050157/accuracy.json"},
+ "pytest": {"passed": 997, "failed": 0, "baseline": 989, "artifact": "benchmarks/results/gates/050157/pytest.json"},
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/050157/pytest.json",
+  "baseline": 989,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "errors": 0,
+  "failed": 0,
+  "passed": 997,
+  "result": "997 passed, 1 warning in 34.85s",
+  "skipped": 0
+ },
+ "changed_files": [
+  "README.md",
+  "mini_vllm/server/api_server.py",
+  "mini_vllm/server/protocol.py",
+  "tests/test_api_server_logprobs_echo_rejected.py",
+  "benchmarks/ledger/050157.json",
+  "benchmarks/results/gates/050157/gate.json",
+  "benchmarks/results/gates/050157/comparison.json",
+  "benchmarks/results/gates/050157/accuracy.json",
+  "benchmarks/results/gates/050157/pytest.json"
+ ],
+ "defect_provenance": [
+  "mini_vllm/server/protocol.py:30 (base) CompletionRequest model_config = _LENIENT (extra=\"allow\") -- 'logprobs' and 'echo' were dropped without a trace",
+  "mini_vllm/server/protocol.py:76 (base) ChatCompletionRequest model_config = _LENIENT -- 'logprobs' and 'top_logprobs' were dropped without a trace",
+  "mini_vllm/server/api_server.py:421,488 (base) the completion choice hardcodes \"logprobs\": null, so a dropped request is byte-identical to a request that asked for nothing",
+  "mini_vllm/server/api_server.py:348,521 (base) both handlers read only the fields they implement, with no pre-flight refusal for options they cannot honour"
+ ],
+ "defect_evidence": {
+  "before_after": "before: POST /v1/completions {\"prompt\":\"w3 w4\",\"logprobs\":5} -> 200 with choices[0].logprobs == null and no logprobs payload; echo=true -> 200 with only the generated text; POST /v1/chat/completions {\"top_logprobs\":2} -> 200. after: all three -> 400 {\"error\":{\"message\":\"<option> is not supported: ...\",\"type\":\"invalid_request_error\"}} with Content-Type application/json and no SSE frame, on both stream=false and stream=true.",
+  "bite": "A client that asks for logprobs and parses the response cannot distinguish 'this server ignored my request' from 'this model produced no logprobs' -- both are a 200 with logprobs:null. That is a well-formed lie rather than a missing feature, and it is invisible to the client's own error handling. echo=true is the same class: the client's prompt is silently absent from text.",
+  "cost": "one isinstance() and at most three attribute reads per request, before the engine; 0 us on the timed path.",
+  "positive_control": "every falsy spelling still serves: completions logprobs=null and echo=false -> 200 with the response field still exactly \"logprobs\": null; chat logprobs=false/null/0 and top_logprobs=null -> 200. The lenient schema is untouched, so presence_penalty and logit_bias still return 200 on both doors. 8/8 new tests and 997/997 suite.",
+  "red_first": "6 failed / 2 passed with the two source files checked back out to adf205c; 8 passed with them."
+ },
+ "proposals": {
+  "api-050157": "approved and built: _reject_unsupported_options at api_server.py:111, called as the first statement of create_completion and create_chat_completion so the refusal precedes the status line; protocol.py declares the 3 option names (4 fields, logprobs is int on /completions and bool on /chat); 8 tests; README 已知限制 updated.",
+  "gem-b": "no_lever: pre-transposed panel weights measure 1.089x (head M=8), 1.118x (b8 head), 1.245x (M=1), 0.953x (MLP M=8) against the current panel path, and the head M=8 case is bit-exact -- roughly 1.02x on the 61 ms step for a second layout flag plus a load-time copy.",
+  "mem-b": "deferred, fully built and verified on a scratch copy (H1-H5: config.py:104 ValueError bound on num_kvcache_blocks, module-level kv_block_bytes, model_runner.py:199-212 delegation to it, 6 new tests in tests/test_config_kvcache_upper_bound.py; 995 passed vs 989 on the copy; reproduces num_kvcache_blocks=10_000_000 -> a 1220.7 GiB promise at block_bytes 131072). Next cycle's variable.",
+  "rel-b": "deferred: fd93808 applies with zero drift onto adf205c (git apply --check clean on all five files) and needs 6 literal/docstring refreshes; separately make_dashboard.latest_measured (~L285, latest_cycle at L842) publishes the four headline KPIs from the newest row rather than the newest accepted one, so the board currently advertises rejected row #201/045005 (perf_index 0.9947) as current.",
+  "ver-b": "deferred: _a15_aux patch (51 lines between scripts/check_evidence.py:967 and def check_ledger_bundles:968, call at :1049) is byte-intact on adf205c and a forged ledger still PASSes; needs tests/test_check_evidence_ledger.py:704 updated to [\"A15-bundle-aux-drift\",\"A13-bundle-drift\"].",
+  "smp-b": "no_lever: the strict-prefix stop-token path is correct over 10,922 exhaustive cases.",
+  "sched-b": "no_lever: git diff 6efab73..adf205c -- mini_vllm/ tests/ is empty; nothing new to find.",
+  "kv-b": "no_lever: git diff 6efab73..adf205c -- mini_vllm/ tests/ is empty; nothing new to find."
+ },
+ "deferred_findings": [
+  "Seven approved correctness fixes are now stranded on branches because none of them can produce a perf_index: api 035026, smp 010139, smp 044045, rel 042613, rel 035026, api 045005, api 050157. This cycle's own code is not on prerelease; only its evidence is. The loop approves work it structurally cannot ship, and each cycle adds one more branch. This is a policy decision for a human, not a benchmark result.",
+  "mem-b's KV upper-bound fix is paste-ready and verified (995 passed on a copy) and was deferred only because this cycle spent its one variable on the server contract.",
+  "rel-b measured that the ledger premise used by previous cycles is stale: on adf205c the 201-row ledger has measured=40, non-null=151, sentinel=111 (not 39/150/111), because row #201/050157's predecessor 045005 carries a real metrics block.",
+  "The host carried loadavg 6.2 from other users during this gate; decode_b1's 4.4% CV is the visible consequence. Any cycle that needs a definitive b1 ratio should re-check loadavg before starting."
+ ],
+ "repo_state": {
+  "prerelease_before": "adf205c",
+  "main_sha": "882232a",
+  "main_touched": false,
+  "ahead_of_main": 346,
+  "ledger_cycles_before": 201
+ }
+}
