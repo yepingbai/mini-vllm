@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T08:27:53+0800",
+ "generated_at": "2026-12-01T08:40:13+0800",
  "git": {
-  "branch": "bench-dev-improved-081107-agent1",
-  "head_sha": "e04cd15b",
-  "head_subject": "sampler: a degenerate probability row must cost one token, not the engine"
+  "branch": "bench-dev-improved-082843-agent1",
+  "head_sha": "4b045af2",
+  "head_subject": "sampler: a row with no admissible token must still honour the ban"
  },
  "summary": {
-  "cycles": 138,
+  "cycles": 139,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1667,6 +1667,18 @@
    "n": 138,
    "run_id": "081107",
    "created_at": "2026-12-01T08:27:48+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 139,
+   "run_id": "082843",
+   "created_at": "2026-12-01T08:40:11+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
