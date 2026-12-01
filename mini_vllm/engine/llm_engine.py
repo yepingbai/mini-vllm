@@ -79,6 +79,25 @@ class LLMEngine:
             raise ValueError(
                 f"prompt has {len(prompt)} tokens, max_model_len is {self.config.max_model_len}"
             )
+        # A token id outside the embedding table is the one prompt defect that
+        # cannot be caught where it surfaces: ``F.embedding`` raises inside
+        # ``step``'s forward, i.e. *after* ``Scheduler.schedule`` moved the
+        # sequence to ``running`` and charged it a KV block, and the admission
+        # rollback in ``generate`` wraps only the ``add_request`` loop.  The
+        # exception therefore escapes with the sequence stranded, and every
+        # later ``generate`` -- including one with a healthy prompt -- re-raises
+        # on the same row and leaks one more block, so a single bad id plus a
+        # retry loop drains the whole pool.  ``F.embedding``'s legal set is
+        # exactly the contiguous interval ``[0, vocab_size)``, so the two
+        # extremes decide it exactly, and the last chance to do so is here.
+        if prompt:
+            low, high = min(prompt), max(prompt)
+            vocab_size = self.config.vocab_size
+            if low < 0 or high >= vocab_size:
+                raise ValueError(
+                    f"prompt token id {low if low < 0 else high} is outside the "
+                    f"model vocabulary [0, {vocab_size})"
+                )
         seq = Sequence(prompt, sampling_params or SamplingParams())
         self.scheduler.add(seq)
         return seq
