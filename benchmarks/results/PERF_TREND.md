@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 206**
+- accepted / 总轮次：**8 / 207**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -228,6 +228,7 @@
 | 204 | `052121` | 2026-12-02T05:34:30 | rejected | 1.003 | 16.34 → 16.31 | 80.60 → 81.28 | 1315 → 1311 | 12/12 | perf_index 1.0032 < 1.03; _finish_reason is bookkeeping off the timed path, so this is an honest A/A null (rounds 1.0159/1.0188/0.9890/0.9938, median 1.0049, inside the archived 0.9695-1.0290 band); accuracy 12/12; suite 995 |
 | 205 | `053641` | 2026-12-02T05:54:35 | rejected | 1.024 | 15.81 → 16.47 | 80.54 → 81.58 | 1343 → 1320 | 12/12 | perf_index=1.0237<1.03 (construction-time validation only; no timed-path bytes) |
 | 206 | `055510` | 2026-12-02T06:03:37 | rejected | 0.999 | 16.36 → 16.52 | 81.33 → 80.81 | 1321 → 1328 | 12/12 | perf_index=0.999<1.03 and rounds 0.994/0.992/0.993/1.000 not consistent (close-path bookkeeping only, no timed-path bytes) |
+| 207 | `060435` | 2026-12-02T06:19:51 | rejected | 1.017 | 15.66 → 16.47 | 81.42 → 81.46 | 1306 → 1307 | 12/12 | perf_index=1.017<1.03; b8 1.0004 and prefill 0.9986 are the null, the whole index is a +5.19% decode_b1 channel on a patch unreachable from decode_b1 |
 
 ## 读图规则
 
