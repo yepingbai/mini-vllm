@@ -116,13 +116,21 @@ def test_small_weights_rows_5_6_7_stay_within_greedy_safe_bound(name, out_f, in_
 
 
 @pytest.mark.parametrize("name,out_f,in_f", SMALL_SHAPES, ids=[s[0] for s in SMALL_SHAPES])
-def test_prefill_rows_512_falls_through_unchanged(name, out_f, in_f, bmm_batches):
+def test_prefill_rows_512_use_the_measured_panel_table(name, out_f, in_f, bmm_batches):
+    """A 512-row prefill now splits into the panel count measured for its shape.
+
+    These four are exactly the layer GEMMs the table covers, and the split is a
+    pure view over rows, so the output must still be bit-identical to the slow
+    reference.  Shapes outside the table keep falling through -- that half of
+    the old contract lives in ``tests/test_linear_prefill_panels.py``.
+    """
+    panels = linear_mod._PREFILL_PANELS[(out_f, in_f)]
     weight = _small_weight(out_f, in_f)
     x = _randn(512, in_f, SEED + 512)
     bmm_batches.clear()
     got = linear_mod._linear(x, weight)
     ref = _slow(x, weight)
-    assert bmm_batches == [], (name, bmm_batches)
+    assert bmm_batches == [panels], (name, bmm_batches)
     assert got.shape == (512, out_f)
     assert torch.equal(got, ref), (name, (got - ref).abs().max().item())
 

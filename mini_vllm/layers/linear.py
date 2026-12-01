@@ -28,6 +28,34 @@ _BMM_PANELS = 8
 _LARGE_WEIGHT_ELEMS = 64_000_000
 _BMM_PANELS_LARGE = 4
 
+# Prefill panels, keyed on ``(out_features, in_features)``.  Above the decode
+# guard (``rows > _BMM_PANELS``) a 512-row prefill GEMM used to fall through to
+# a single ``F.linear``, which reaches only ~51% of this host's AVX2 fp32 peak
+# (412-442 GFLOPS measured at M=512, EPYC 7K62).  The same pure-view panel split
+# that serves decode rides ``bmm``'s batch dimension here too, but the best
+# count is *shape-dependent*, so it is a table and not a raised threshold:
+# measured min-of-9 at M=512, 8 threads, bit-identical to ``F.linear``
+# (maxdiff exactly 0.0) -- qkv [4096,1024] 1.09x at 16, o_proj [1024,2048]
+# 1.08x at 4, down [1024,3072] 1.10x at 4, gate_up [6144,1024] 1.10x at 32 but
+# 0.88-0.92x at 8 (which is why a single raised count would regress it).
+# Shapes absent from the table keep the plain path, so this cannot silently
+# change a GEMM nobody measured.
+_PREFILL_PANELS = {
+    (4096, 1024): 16,
+    (1024, 2048): 4,
+    (1024, 3072): 4,
+    (6144, 1024): 32,
+}
+
+# Smallest prefill row count the panel split is used at.  ``bmm`` is bit-exact
+# with ``F.linear`` for every row count measured at or above 12 (maxdiff exactly
+# 0.0 up to M=512), but at M=9..11 the batched kernel takes a different
+# small-M blocking and rounds differently (max abs diff ~1e-4).  Those three
+# row counts keep the plain path so the branch is bit-identical *everywhere it
+# runs*, which is what makes the gate's 12/12 accuracy a check of the rest of
+# the change rather than of this one.
+_PREFILL_MIN_ROWS = 12
+
 
 def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = None) -> torch.Tensor:
     """``F.linear`` tuned for the small-M decode shapes on CPU.
@@ -52,28 +80,36 @@ def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = N
        0.133/63 vs 0.175/48, head ``[151936, 1024]`` 15.85/39 vs 17.75/35
        (qkv ``[4096, 1024]`` is a wash).  ~10.5 ms of a 94.3 ms batch-1 step.
 
-    ``M > _BMM_PANELS`` (prefill), non-2D inputs and biased weights fall through
-    to plain ``F.linear`` unchanged.
+    ``M > _BMM_PANELS`` (prefill) uses the same panel split, but only for the
+    ``(out, in)`` shapes in ``_PREFILL_PANELS`` and only from
+    ``_PREFILL_MIN_ROWS`` rows up, where ``bmm`` is bit-identical to
+    ``F.linear``.  Biased weights and non-2D inputs always fall through.
     """
-    if x.dim() == 2 and 0 < x.size(0) <= _BMM_PANELS:
+    if x.dim() == 2 and 0 < x.size(0):
         rows = x.size(0)
-        use_panels = (
-            bias is None
-            and weight.dim() == 2
-            and weight.is_contiguous()
-            and weight.size(0) % _BMM_PANELS == 0
-        )
+        biasless = bias is None and weight.dim() == 2 and weight.is_contiguous()
+        if rows <= _BMM_PANELS:
+            n_panels = (
+                _BMM_PANELS_LARGE
+                if weight.numel() >= _LARGE_WEIGHT_ELEMS
+                and weight.size(0) % _BMM_PANELS_LARGE == 0
+                else _BMM_PANELS
+            )
+            use_panels = biasless and weight.size(0) % n_panels == 0
+        elif rows >= _PREFILL_MIN_ROWS:
+            # Prefill: only the shapes whose panel count was measured.
+            n_panels = _PREFILL_PANELS.get((weight.size(0), weight.size(1)))
+            use_panels = (
+                biasless and n_panels is not None and weight.size(0) % n_panels == 0
+            )
+        else:
+            use_panels = False
         padded = x
         if rows == 1 and not use_panels:
             padded = x.expand(2, -1)
             if not padded.is_contiguous():
                 padded = padded.contiguous()
         if use_panels:
-            n_panels = (
-                _BMM_PANELS_LARGE
-                if weight.numel() >= _LARGE_WEIGHT_ELEMS and weight.size(0) % _BMM_PANELS_LARGE == 0
-                else _BMM_PANELS
-            )
             panels = weight.size(0) // n_panels
             weight_panels = weight.view(n_panels, panels, weight.size(1)).transpose(1, 2)
             out = torch.bmm(padded.expand(n_panels, -1, -1), weight_panels)

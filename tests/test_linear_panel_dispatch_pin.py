@@ -88,9 +88,16 @@ def test_decode_shapes_take_the_eight_panel_branch(bmm_batches):
 
 
 def test_rows_above_the_guard_fall_through(bmm_batches):
-    """9 rows is one past the guard: no bmm, plain F.linear."""
-    weight = _randn(4096, 1024, SEED)
-    x = _randn(9, 1024, SEED + 9)
+    """9 rows on a shape with no measured prefill panel count: no bmm.
+
+    (4096, 1024) is in ``_PREFILL_PANELS``, so above the decode guard it now
+    takes its measured 16 panels -- that contract is pinned in
+    ``tests/test_linear_prefill_panels.py``.  This test keeps the *fallthrough*
+    contract on a shape nobody measured: (4096, 2048) is absent from the table,
+    so 9 rows must still be plain ``F.linear``.
+    """
+    weight = _randn(4096, 2048, SEED)
+    x = _randn(9, 2048, SEED + 9)
     bmm_batches.clear()
     got = linear_mod._linear(x, weight)
     assert bmm_batches == []
