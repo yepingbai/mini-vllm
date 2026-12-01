@@ -85,7 +85,15 @@ def _publish(repo: Path, run_id: str, version: str, accepted: int, cumulative: f
     """Add a version bundle + dashboard whose counts and chain agree."""
     _write(repo / f"benchmarks/results/versions/{version}/manifest.json",
            {"version": version, "run_id": run_id, "perf_index": PERF,
-            "cumulative": cumulative})
+            "cumulative": cumulative, "decision": "accepted", "accuracy": "8/8"})
+    # A real bundle also freezes the raw row verbatim; ``build_bundle`` copies it
+    # and the verifier now compares the two copies, so the fixture has to model
+    # the bundle it claims to be.
+    source = repo / "benchmarks/ledger" / f"{run_id}.json"
+    if source.is_file():
+        frozen = repo / f"benchmarks/results/versions/{version}/ledger.jsonl"
+        frozen.parent.mkdir(parents=True, exist_ok=True)
+        frozen.write_bytes(source.read_bytes())
     _write(repo / "benchmarks/results/versions/index.json",
            {"schema_version": 1, "count": accepted, "latest": version})
     _write(repo / "benchmarks/results/dashboard/dashboard.json",

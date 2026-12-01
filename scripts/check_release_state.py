@@ -90,6 +90,70 @@ def _index_from_ratios(cases: dict) -> "float | None":
         product *= r
     return product ** (1.0 / 3.0)
 
+def bundle_evidence_problems(bundle: Path, ledger_path: Path, manifest: dict,
+                             cycle: dict) -> list:
+    """Does a frozen ``versions/vNNN`` bundle still describe the row it names?
+
+    This is the only tool that joins the ledger to ``versions/``, and it used to
+    compare exactly one number per bundle: ``cumulative``.  The bundle's other
+    permanent claims -- the headline ``perf_index``, the ``decision``, the
+    ``accuracy`` sweep, and ``ledger.jsonl`` (``README.md`` calls it a
+    byte-for-byte copy of the raw row) -- were unread, so a bundle could be
+    edited after the fact and every release check still said ``ok``.  Measured
+    on the archive at dbd7442: rewriting ``versions/v008/ledger.jsonl``'s
+    ``perf_index`` to 1.35, or ``versions/v008/manifest.json``'s to 1.35 plus one
+    ordinary ``prelease_publish.py`` to refresh the boards, left
+    ``check_release_state.py`` at ``ok: true`` (exit 0), ``prelease_publish
+    --check`` at exit 0, and the live board quoting 1.35 for a row whose own
+    ledger row records 1.0436.
+
+    The frozen copy is also the only witness that survives a *committed* ledger
+    rewrite: ``ledger_history_violations()`` diffs the worktree against HEAD, so
+    a rewritten row that the cycle's own ``git add -A`` committed is invisible
+    to it, while the bundle still holds the bytes it froze.  Comparing the two
+    is what turns that silent rewrite into a refusal.
+
+    Fields are compared only when the manifest carries them: bundles written
+    before a field existed are not retroactively invalid (the same rule the
+    chain check already follows for ``cumulative``).
+    """
+    name = bundle.name
+    run_id = str(cycle.get("run_id") or "")
+    problems: list = []
+    frozen = bundle / "ledger.jsonl"
+    if not frozen.is_file():
+        problems.append(f"versions/{name}: no ledger.jsonl frozen beside the manifest; "
+                        "the row this bundle claims to preserve is not in it")
+    else:
+        try:
+            identical = frozen.read_bytes() == ledger_path.read_bytes()
+        except OSError as exc:
+            problems.append(f"versions/{name}: cannot read the frozen ledger copy: {exc}")
+        else:
+            if not identical:
+                problems.append(f"versions/{name}: ledger.jsonl is not a byte copy of "
+                                f"benchmarks/ledger/{run_id}.json -- one of the two copies "
+                                "was rewritten after the bundle was frozen")
+    perf = manifest.get("perf_index")
+    if perf is not None and not _close(perf, cycle.get("perf_index")):
+        problems.append(f"versions/{name}: manifest perf_index {_text(perf)} != "
+                        f"{_text(cycle.get('perf_index'))} recorded by its ledger row")
+    decision = manifest.get("decision")
+    if decision is not None and str(decision) != str(cycle.get("decision") or ""):
+        problems.append(f"versions/{name}: manifest decision {decision!r} != "
+                        f"{cycle.get('decision')!r} recorded by its ledger row")
+    frozen_sweep = manifest.get("accuracy")
+    accuracy = cycle.get("accuracy") if isinstance(cycle.get("accuracy"), dict) else {}
+    exact, total = accuracy.get("exact"), accuracy.get("total")
+    if (frozen_sweep is not None
+            and isinstance(exact, int) and not isinstance(exact, bool)
+            and isinstance(total, int) and not isinstance(total, bool)
+            and str(frozen_sweep) != f"{exact}/{total}"):
+        problems.append(f"versions/{name}: manifest accuracy {frozen_sweep!r} != "
+                        f"{exact}/{total} recorded by its ledger row")
+    return problems
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="assert the publish actually landed")
     ap.add_argument("--run-id", default="")
@@ -214,6 +278,10 @@ def main() -> int:
                 checks.append((False, f"versions/{name}: cumulative "
                                       f"{_text(manifest.get('cumulative'))} != re-derived chain "
                                       f"{_text(expected)}"))
+            for problem in bundle_evidence_problems(
+                versions / name, ledger / f"{run}.json", manifest, by_run[run]
+            ):
+                checks.append((False, problem))
         else:
             checks.append((False, f"versions/{name}: run_id {run!r} is not a canonically "
                                   f"accepted cycle"))
