@@ -358,7 +358,19 @@ def create_app(
                 "cannot validate prompt token ids: the model vocabulary size is unavailable",
                 type_="server_error",
             )
-        for prompt in prompts:
+        # String prompts are tokenized here only to compare against max_model_len,
+        # and that encode is unbounded CPU work on the event loop: one 18 MB prompt
+        # (4.0 M tokens, 16 s of tokenizer work) froze /health for 19.8 s *while it
+        # was being rejected with a 400*.  The engine tokenizes the same string
+        # again on its own thread, so moving this count to a worker thread changes
+        # no observable behaviour except that the loop keeps serving other clients.
+        lengths = await asyncio.to_thread(
+            lambda: [
+                len(prompt) if isinstance(prompt, list) else len(tokenizer.encode(prompt))
+                for prompt in prompts
+            ]
+        )
+        for prompt, length in zip(prompts, lengths):
             if isinstance(prompt, list):
                 bad_id = _first_invalid_token_id(prompt, vocab_size)
                 if bad_id is not None:
@@ -369,7 +381,6 @@ def create_app(
                             f"[0, {vocab_size})"
                         ),
                     )
-            length = len(prompt) if isinstance(prompt, list) else len(tokenizer.encode(prompt))
             # A zero-token prompt can only fail later, inside the engine, after
             # StreamingResponse has already sent a 200 status line.  Refuse it
             # here instead, with the engine's own message, so both transports
