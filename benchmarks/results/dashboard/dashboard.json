@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T08:10:14+0800",
+ "generated_at": "2026-12-01T08:27:53+0800",
  "git": {
-  "branch": "bench-dev-improved-075002-agent1",
-  "head_sha": "036a28cd",
-  "head_subject": "figs: make make_trend.py the sole writer of figs/*.svg"
+  "branch": "bench-dev-improved-081107-agent1",
+  "head_sha": "e04cd15b",
+  "head_subject": "sampler: a degenerate probability row must cost one token, not the engine"
  },
  "summary": {
-  "cycles": 137,
+  "cycles": 138,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1655,6 +1655,18 @@
    "n": 137,
    "run_id": "075002",
    "created_at": "2026-12-01T08:10:13+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 138,
+   "run_id": "081107",
+   "created_at": "2026-12-01T08:27:48+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
