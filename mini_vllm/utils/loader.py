@@ -131,7 +131,26 @@ def _plan_one(model, weight_name: str, file: str, packed_modules_mapping: dict,
     if owner in packed_modules_mapping:
         fused_name, shard_id = packed_modules_mapping[owner]
         parts[-2] = fused_name
-        return "packed", ".".join(parts), shard_id
+        destination = ".".join(parts)
+        # Resolve the fused destination HERE, in phase 1, exactly as the plain
+        # branch below does.  Returning it unchecked defers the discovery to the
+        # copy loop, which by then has written every earlier tensor: a stale or
+        # short export (one extra layer) warned-and-skipped its plain weights and
+        # then died with ``AttributeError: ModuleList has no attribute '2'``
+        # after most parameters already held checkpoint values.  A half-loaded
+        # model is not an error the caller can recover from by retrying.
+        try:
+            model.get_parameter(destination)
+        except AttributeError:
+            raise ValueError(
+                f"checkpoint tensor {weight_name!r} in {base} is a shard of the "
+                f"packed projection {fused_name!r}, but {type(model).__name__} has "
+                f"no destination parameter {destination!r} for it: the checkpoint "
+                f"declares a layer/module the model does not have. Refusing to "
+                f"load, rather than skipping the shard and leaving "
+                f"{destination!r} as uninitialised memory."
+            ) from None
+        return "packed", destination, shard_id
 
     if owner in fused:
         raise ValueError(
