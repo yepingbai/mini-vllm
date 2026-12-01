@@ -117,8 +117,9 @@ def test_candidates_of_one_request_get_distinct_seeds():
 
 
 class _StubSeq:
-    def __init__(self, seed):
+    def __init__(self, seed, num_completion_tokens=0):
         self.sampling_params = SamplingParams(seed=seed)
+        self.num_completion_tokens = num_completion_tokens
 
 
 def test_prepare_seeds_returns_a_tensor_or_none_never_a_tuple():

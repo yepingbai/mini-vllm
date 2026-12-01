@@ -18,6 +18,32 @@ from mini_vllm.utils.loader import load_model
 from mini_vllm.utils.parallel import init_parallel_state
 
 
+#: Mask that keeps a derived seed inside torch's accepted non-negative int64
+#: range (``SamplingParams`` rejects negatives; ``-1`` is the "unseeded" marker).
+_SEED_MASK = (1 << 63) - 1
+
+
+def mix_seed_with_step(seed: int, step: int) -> int:
+    """Advance a seeded row's generator seed by one decode step.
+
+    ``Sampler._seeded_multinomial`` builds a fresh ``torch.Generator`` for every
+    draw and calls ``manual_seed(seed)``.  Handing it the request seed unchanged
+    restarts that stream at the *same* state on every step, so a seeded row
+    repeats the same draw for as long as its row of probabilities is stable --
+    a ``temperature > 0`` request degenerates into a fixed token instead of
+    sampling.  Mixing the completion-token index into the seed keeps each draw a
+    pure function of ``(seed, step, that row's probs)`` -- reproducible, still
+    independent of what else shares the batch -- while making successive steps
+    independent.  Step 0 keeps the request seed, so the first token of a seeded
+    request is unchanged, and the map is a bijection in ``seed`` for a fixed
+    step, so distinct request seeds (``_candidate_params`` uses ``seed + j``)
+    stay distinct.
+    """
+    if step == 0:
+        return seed
+    return (seed * 6364136223846793005 + step * 1442695040888963407) & _SEED_MASK
+
+
 class ModelRunner:
     #: Default token window of the dense decode mirror, and its memory budget.
     #: 160 tokens covers a 128-token prompt plus 32 greedy steps, i.e. the whole
@@ -557,7 +583,13 @@ class ModelRunner:
         ``None`` for a wholly unseeded batch means no allocation and no sampler
         branch change for existing callers.
         """
-        values = [-1 if seq.sampling_params.seed is None else seq.sampling_params.seed for seq in seqs]
+        values = []
+        for seq in seqs:
+            seed = seq.sampling_params.seed
+            if seed is None:
+                values.append(-1)
+            else:
+                values.append(mix_seed_with_step(seed, seq.num_completion_tokens))
         if all(value < 0 for value in values):
             return None
         return self._to_device(values, torch.int64)
