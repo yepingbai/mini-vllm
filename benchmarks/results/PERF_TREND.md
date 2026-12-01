@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 165**
+- accepted / 总轮次：**8 / 166**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -187,6 +187,7 @@
 | 163 | `153348` | 2026-12-01T15:48:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | No perf claim; the one slot went to a live client-facing defect. The approved change is a single /v1/completions pre-flight branch that refuses a zero-token prompt before the status line, so stream=false (400 invalid_request_error) and stream=true (HTTP 200 + engine_error frame + [DONE]) stop disagreeing about the same request; it reuses the engine's own message text and error_response path so the bodies are byte-identical, and covers all zero-token spellings including a batch member. No gate: every candidate priced its variable at exactly 1.000 (pre-flight branch unreachable from the timed program, a clamp that never binds at the pinned block count, a dead predicate, test/validator files, two registry rows and a retirement memo), so a 4-round gate could only sample the 0.9694-1.0290 A/A null band. |
 | 164 | `154905` | 2026-12-01T16:06:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | No perf claim; A13 closes the last unopened witness: the frozen versions/vNNN bundle for 7 of 8 accepted rows. No gate requested or possible (all eight proposals priced 1.000). |
 | 165 | `160658` | 2026-12-01T16:18:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | No perf claim; closed the last unbound identity in the evidence chain (A14). Before it, a ledger row's stamped run_id and the artifact it cites were written by the same function and never compared, so --comparison gates/172002/comparison.json --run-id 160658 produced a row whose only witness measured another cycle; A10 resolves the path, A12 compares the row with the artifact it cites (a copied row agrees by construction), A11 replays the row against itself, A13 joins by a run_id written from the row. The ledger is append-only and the row freezes into versions/vNNN, so the substitution is unrecoverable; the publish chain already refuses it (prelease_publish.py:365-379), so the fix is the same binding at creation time. Coverage 103 cited rows vs A12's 1 and A13's 8. No gate: all eight proposals priced their variable at 1.000 and A14 lives in scripts no timed path imports. |
+| 166 | `161911` | 2026-12-01T16:33:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | Nothing in this round can pay the bar, so no gate was run and nothing was merged as an improvement: docs/SCHEDULED_CYCLE_PROMPT.md:8 fails a run that invokes run_gate.py inside a no-gate round, all 8 proposals self-price at <=1.0000, and the arithmetic is not close -- perf_index >= 1.03 needs a product > 1.092727, a single-case change needs -8.48%, the A/A null band is 0.9694504025481641-1.0290213670611388, and 0 of the 115 artifacted rows have ever cleared 1.03 (best regime-scoped 1.01382). The TL therefore spent the round on the queue head of the robustness list -- an unbounded, remotely reachable per-token amplification -- and records an honest 1.0 rather than a measured-but-unpayable run. |
 
 ## 读图规则
 

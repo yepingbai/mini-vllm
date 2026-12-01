@@ -10,6 +10,7 @@ A9 refuses only a root that yields no dir at all.
 """
 import importlib.util
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -932,9 +933,22 @@ def test_a_faithful_row_carries_no_identity_finding(tmp_path):
 
 
 def test_the_identity_line_reports_the_real_archive(capsys):
-    """The coverage is printed, and it is not the one accepted row A12 binds."""
+    """The coverage is printed, and it is not the one accepted row A12 binds.
+
+    The count itself is *derived* from the live archive, so pinning it turned
+    this test red on every append: it read 103 rows until cycle 161911 added
+    ``benchmarks/results/gates/161911``, which is a drift in the test, not in
+    the arm.  Assert the shape (a coverage count, strictly more than the single
+    row A12 binds, and zero mismatches) instead of the number.
+    """
     rc = ce.main([str(GATES), "--baseline", str(BASELINE)])
     out = capsys.readouterr().out
     assert rc == 0
-    assert ("identity: 103 cited row(s) checked against their own cycle, "
-            "0 mismatch(es)") in out, out
+    match = re.search(
+        r"identity: (\d+) cited row\(s\) checked against their own cycle, "
+        r"(\d+) mismatch\(es\)",
+        out,
+    )
+    assert match is not None, out
+    assert int(match.group(1)) > 1, out
+    assert int(match.group(2)) == 0, out

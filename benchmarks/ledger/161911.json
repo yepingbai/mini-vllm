@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "161911",
+  "created_at": "2026-12-01T16:33:50+0800",
+  "branch": "bench-dev-improved-161911-agent1",
+  "proposal_id": "api-server-161911",
+  "agent": "api-server",
+  "tl_approval": "APPROVED:api-server-161911",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "Nothing in this round can pay the bar, so no gate was run and nothing was merged as an improvement: docs/SCHEDULED_CYCLE_PROMPT.md:8 fails a run that invokes run_gate.py inside a no-gate round, all 8 proposals self-price at <=1.0000, and the arithmetic is not close -- perf_index >= 1.03 needs a product > 1.092727, a single-case change needs -8.48%, the A/A null band is 0.9694504025481641-1.0290213670611388, and 0 of the 115 artifacted rows have ever cleared 1.03 (best regime-scoped 1.01382). The TL therefore spent the round on the queue head of the robustness list -- an unbounded, remotely reachable per-token amplification -- and records an honest 1.0 rather than a measured-but-unpayable run.",
+  "notes": "Applied exactly as approved: two module constants beside _MAX_TOP_K (sampling_params.py) and two len() checks after the existing empty-string filter, ValueError raised from __post_init__ so the HTTP layer's pre-existing handler shapes the 400 on both endpoints. Chosen over rank 2 and rank 3 on reachability only (unauthenticated remote client vs an in-process caller); rank 2 stays queue head and rank 3 is a disjoint 6-line edit that can land in the same cycle as this one. Deliberately NOT done, and why: the deferred set-based rewrites of scheduler.py:154 / model_runner.py:624 are redundant at N<=128 (1.253 us membership, 2.414 us set rebuild) so bounding is the right variable, not an O(1) probe; and there is no O(1) probe for stop STRINGS in any case (earliest-of-N substring matching inside the holdback window needs a multi-pattern automaton). Correction carried into the record: scheduler.py:154 IS reached at min_tokens=0 -- the test at :152-153 only returns None when num_completion_tokens < min_tokens -- it merely costs O(1) at N=0; only model_runner.py:621-622 short-circuits. Two housekeeping notes: docs/brief_161911.md was moved out of the working tree to dsh_output/cycle-161911/ (briefs are not tracked in this repo; a copy is kept in .orchestrator/reports/), and the pre-existing red test pinned to a live archive count was repaired as a separate test-only commit so the merge lands green. prerelease stays at 59f16db for every measurement in this record; main was never touched.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/161911/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
