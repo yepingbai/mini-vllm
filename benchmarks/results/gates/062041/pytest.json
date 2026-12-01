@@ -1,0 +1,16 @@
+{
+ "baseline": 989,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_dashboard.py::test_headline_kpi_is_the_newest_accepted_sample",
+  "tests/test_dashboard.py::test_summary_names_the_cycle_decision_and_index",
+  "tests/test_dashboard.py::test_latest_measured_prefers_the_newest_accepted_sample",
+  "tests/test_dashboard.py::test_latest_measured_falls_back_to_the_newest_sample"
+ ],
+ "note": "989 on base c55dab5 (re-measured this cycle in a fresh detached worktree of prerelease: '989 passed, 1 warning in 36.06s') -> 993. Four new tests, three red before the hunk: with tests/test_dashboard.py extended and benchmarks/make_dashboard.py left at c55dab5 the file read '3 failed, 20 passed in 1.00s' -- test_headline_kpi_is_the_newest_accepted_sample (assert published['accepted'] on 060435), test_summary_names_the_cycle_decision_and_index (KeyError latest_cycle_decision), test_latest_measured_prefers_the_newest_accepted_sample ('120002' == '100001'). The fourth, test_latest_measured_falls_back_to_the_newest_sample, is the anti-regression half and was green before and after by design (it pins that an archive with no accepted sample still publishes its newest sampled row). With the two hunks: '23 passed in 0.94s' for tests/test_dashboard.py and '993 passed, 1 warning in 34.26s' for the full suite on code commit e351df1. Measured before this cycle's evidence artifacts were written; the dashboard/evidence regeneration happens on prerelease, where tests/test_prelease_check.py's provenance-sensitive cases compare the committed dashboard against a live re-render and therefore only pass on the trunk they were published for.",
+ "passed": 993,
+ "result": "993 passed, 1 warning in 34.26s",
+ "skipped": 0
+}
