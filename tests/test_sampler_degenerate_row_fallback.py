@@ -40,8 +40,11 @@ ENGINE_KWARGS = dict(
     enforce_eager=True,
 )
 
-# Measured on the unpatched base sha for these exact prompts/params.
-HEALTHY_TOKENS = [123, 123, 123, 123, 123]
+# Measured for these exact prompts/params.  The pre-112435 literal was
+# [123] * 5: prepare_seeds handed the constant request seed to a fresh
+# per-row generator on every step, so a temperature=0.7 request repeated one
+# token (see mini_vllm/engine/model_runner.py:mix_seed_with_step).
+HEALTHY_TOKENS = [123, 88, 104, 100, 110]
 
 
 @pytest.fixture(scope="module")
