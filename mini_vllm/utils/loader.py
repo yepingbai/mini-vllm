@@ -5,6 +5,7 @@ import os
 from glob import glob
 
 from safetensors import safe_open
+import torch
 from torch import nn
 
 logger = logging.getLogger(__name__)
@@ -20,6 +21,94 @@ def _fused_names(packed_modules_mapping: dict) -> dict[str, set]:
     for fused_name, shard_id in packed_modules_mapping.values():
         expected.setdefault(fused_name, set()).add(shard_id)
     return expected
+
+
+def _refuse_shape(weight_name: str, param_name: str, base: str, src_shape, dst_shape,
+                  param_shape, detail: str) -> None:
+    """Name both shapes and refuse: a mismatched tensor is not the weight's value."""
+    shard = ""
+    if tuple(param_shape) != tuple(dst_shape):
+        shard = f", a shard view of parameter {param_name!r} with shape {tuple(param_shape)}"
+    raise ValueError(
+        f"checkpoint tensor {weight_name!r} in {base} has shape {tuple(src_shape)}, but "
+        f"the destination is shape {tuple(dst_shape)}{shard}: {detail}. Refusing to "
+        f"load, because copy_ would right-align the tensor and repeat its size-1 "
+        f"dimensions across the parameter, filling it with duplicated values at "
+        f"exit code 0 instead of with its own value."
+    )
+
+
+def _require_exact_shape(dst, src, weight_name: str, param_name: str, base: str,
+                         checkpoint_shape, param_shape) -> None:
+    """Refuse a destination/source pair that ``copy_`` would not fill verbatim.
+
+    Shape only: dtype is deliberately not policed here, so the loader keeps
+    accepting every cast it accepted before.  ``Tensor.copy_`` right-aligns a
+    lower-rank source and repeats every size-1 dimension, so ``[1, 1024]`` fills
+    a ``[2048, 1024]`` qkv shard with 2048 identical rows at exit code 0, and a
+    ``[1024]`` vector fills it with 2048 identical rows too.  After the loader
+    has applied its own ``narrow``/``chunk`` a correct load always has
+    ``src.shape == dst.shape``, so any other shape is a broadcast and is refused.
+    """
+    if tuple(src.shape) == tuple(dst.shape):
+        return
+    if src.dim() != dst.dim():
+        detail = f"it is {src.dim()}-D but the destination is {dst.dim()}-D"
+    else:
+        differing = ", ".join(
+            str(i) for i, (s, d) in enumerate(zip(src.shape, dst.shape)) if s != d
+        )
+        detail = f"the sizes differ at dimension(s) {differing}"
+    if tuple(checkpoint_shape) != tuple(src.shape):
+        detail += (
+            f", and the loader had already narrowed the checkpoint tensor from "
+            f"shape {tuple(checkpoint_shape)}"
+        )
+    _refuse_shape(weight_name, param_name, base, src.shape, dst.shape, param_shape, detail)
+
+
+def _admit(param: nn.Parameter, param_name: str, tensor, loader, shard_id: str | None,
+           weight_name: str, base: str) -> None:
+    """Run the weight loader with ``copy_`` disarmed, then judge the pair it chose.
+
+    Asking the loader itself for the ``(destination, source)`` pair keeps the
+    shape check correct for every sharding scheme (``ColumnParallelLinear``,
+    ``MergedColumnParallelLinear``, ``QKVParallelLinear``, ``RowParallelLinear``,
+    ``VocabParallelEmbedding``) and for any loader added later, without
+    reimplementing their offsets: a legal shard narrows to exactly the
+    destination's shape, while a broadcastable tensor does not.  Nothing is
+    written by this call: the stand-in ``copy_`` records the pair and returns the
+    destination untouched, so a refused tensor leaves the parameter (and its
+    packed shard view) untouched as well.
+    """
+    pairs: list[tuple[torch.Tensor, torch.Tensor]] = []
+    original = torch.Tensor.copy_
+
+    def _record(dst, src, *args, **kwargs):
+        pairs.append((dst, src))
+        return dst
+
+    torch.Tensor.copy_ = _record
+    try:
+        if shard_id is None:
+            loader(param, tensor)
+        else:
+            loader(param, tensor, shard_id)
+    except Exception as exc:  # noqa: BLE001 - reported as a checkpoint mismatch
+        raise ValueError(
+            f"checkpoint tensor {weight_name!r} in {base} has shape "
+            f"{tuple(tensor.shape)}, but parameter {param_name!r} has shape "
+            f"{tuple(param.shape)}: the weight loader cannot map it onto the "
+            f"parameter ({type(exc).__name__}: {exc}). Refusing to load, because a "
+            f"tensor that does not fit its parameter is not that parameter's value."
+        ) from exc
+    finally:
+        torch.Tensor.copy_ = original
+    if not pairs:
+        pairs = [(param.data, tensor)]
+    for dst, src in pairs:
+        _require_exact_shape(dst, src, weight_name, param_name, base,
+                             tuple(tensor.shape), tuple(param.shape))
 
 
 def _plan_one(model, weight_name: str, file: str, packed_modules_mapping: dict,
@@ -134,10 +223,18 @@ def load_model(model: nn.Module, path: str) -> None:
                 tensor = f.get_tensor(weight_name)
                 param = model.get_parameter(param_name)
                 if kind == "packed":
-                    param.weight_loader(param, tensor, shard_id)
+                    loader, shard = param.weight_loader, shard_id
                 else:
-                    weight_loader = getattr(param, "weight_loader", default_weight_loader)
-                    weight_loader(param, tensor)
+                    loader, shard = getattr(param, "weight_loader", default_weight_loader), None
+                # The only place that sees both sides: a tensor that copy_ would
+                # broadcast across the parameter is refused here, before a byte of
+                # it is written to the parameter (or to its packed shard view).
+                _admit(param, param_name, tensor, loader, shard, weight_name,
+                       os.path.basename(file))
+                if shard is None:
+                    loader(param, tensor)
+                else:
+                    loader(param, tensor, shard)
                 loaded.add(param_name)
 
     loaded_ptrs = {model.get_parameter(name).data_ptr() for name in loaded}
