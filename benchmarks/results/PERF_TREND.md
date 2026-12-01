@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 181**
+- accepted / 总轮次：**8 / 182**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -203,6 +203,7 @@
 | 179 | `204426` | 2026-12-01T21:01:04 | rejected | 1.010 | 16.19 → 16.38 | 79.55 → 79.90 | 1326 → 1308 | 12/12 | perf_index=1.010<1.03 (decode_b1 +1.1%, decode_b8 +0.4%, prefill_512 -1.4%); the lever is real and on the right side on every round but a single decode case at +1% cannot supply the 1.0927 one-case bar |
 | 180 | `210328` | 2026-12-01T21:16:32 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | perf_index=1.0 sentinel (validator-only change, timed path untouched, gate not run) < 1.03; the guard refuses an accepted ledger row below the release bar and the real archive report is byte-identical |
 | 181 | `211737` | 2026-12-01T21:28:37 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | perf_index=1.0 sentinel (publish-ordering fix, timed path untouched, gate not run) < 1.03; a refusing publish now refuses before freezing a version and rewriting registry/trend/figs/dashboards |
+| 182 | `212955` | 2026-12-01T21:48:53 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | rejected on the performance bar: perf_index=1.0 (sentinel, timed path untouched) < 1.03 by construction. The change closes a claim-vs-artifact gap in the accuracy half of the gate: a ledger row could assert the 12/12 sweep while its cited accuracy.json was empty, missing, or belonged to another cycle, and check_evidence reported PASS. Kept on the branch, not merged. |
 
 ## 读图规则
 
