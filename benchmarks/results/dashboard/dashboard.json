@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-01T17:06:59+0800",
+ "generated_at": "2026-12-01T17:27:01+0800",
  "git": {
-  "branch": "bench-dev-improved-163446-agent1",
-  "head_sha": "4f84fcdb",
-  "head_subject": "fix(engine): refuse out-of-vocabulary prompt ids at admission"
+  "branch": "prerelease",
+  "head_sha": "1dca331e",
+  "head_subject": "merge(bench): cycle 163446 rejected (no_gate, perf_index 0.99999724) -- refuse out-of-vocabulary prompt ids at admission"
  },
  "summary": {
-  "cycles": 167,
+  "cycles": 168,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
-  "latest_perf_index": 0.992630839088761,
-  "latest_cycle": "132037",
-  "b1": 15.939943319100909,
-  "b8": 80.26884930351034,
-  "prefill_ms": 1325.8855063468218,
-  "b1_delta": "+189.8% vs #1",
-  "b8_delta": "+110.1% vs #1",
-  "prefill_delta": "-4.5% vs #1"
+  "latest_perf_index": 1.0277828306106862,
+  "latest_cycle": "170725",
+  "b1": 16.334112545145317,
+  "b8": 80.79972328143035,
+  "prefill_ms": 1306.1160640791059,
+  "b1_delta": "+196.9% vs #1",
+  "b8_delta": "+111.5% vs #1",
+  "prefill_delta": "-5.9% vs #1"
  },
  "cycles": [
   {
@@ -2021,6 +2021,18 @@
    "b1": null,
    "b8": null,
    "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 168,
+   "run_id": "170725",
+   "created_at": "2026-12-01T17:26:51+0800",
+   "decision": "rejected",
+   "perf_index": 1.0277828306106862,
+   "cumulative": 2.1118050198979734,
+   "b1": 16.334112545145317,
+   "b8": 80.79972328143035,
+   "prefill_ms": 1306.1160640791059,
    "perf_ok": false
   }
  ],
