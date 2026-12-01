@@ -147,6 +147,11 @@ class AsyncLLMEngine:
             return
         state.finished = True
         if state.seq is not None:
+            # The sequence is the scheduler's, not the facade's: dropping the
+            # request maps alone left it in ``running`` with its block table
+            # charged, and ``is_finished()`` false forever.  A fatal error is
+            # engine-wide, so there is no later abort that would free it.
+            self.engine.abort_request(state.seq.seq_id)
             self._seq_to_request.pop(state.seq.seq_id, None)
         self._requests.pop(state.request_id, None)
         self._emit(state, self._fatal_runtime_error())
@@ -366,8 +371,17 @@ class AsyncLLMEngine:
         self._finish(state, "abort")
 
     def _abort_all(self, reason: str) -> None:
+        """Retire every live request when the loop is leaving.
+
+        Unlike ``_abort_request`` this is not a per-request abort: the caller did
+        not release anything, so each sequence still has to be handed back.  A
+        clean ``shutdown()`` reaches here with a healthy engine, and skipping the
+        abort leaked the sequence (and its KV blocks) exactly like a crash did.
+        """
         for state in list(self._requests.values()):
             if not state.finished:
+                if state.seq is not None:
+                    self.engine.abort_request(state.seq.seq_id)
                 self._finish(state, reason)
 
     def _refresh_stats(self) -> None:
