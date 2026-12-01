@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-01T10:44:17+0800",
+ "generated_at": "2026-12-01T10:45:46+0800",
  "git": {
   "branch": "bench-dev-improved-103200-agent1",
-  "head_sha": "1f81d721",
-  "head_subject": "runtime: honour gpu_memory_utilization in the CPU KV auto-size"
+  "head_sha": "83e4a0aa",
+  "head_subject": "ledger: run 103200 (no_gate, rejected) runtime-threads cpu kv util"
  },
  "summary": {
   "cycles": 146,

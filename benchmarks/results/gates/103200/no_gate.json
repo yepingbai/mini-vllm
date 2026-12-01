@@ -72,7 +72,7 @@
    "id": "prefill-sched-103200",
    "lane": "prefill-sched",
    "verdict": "rejected",
-   "gist": "No submission: the lane produced its worktree and base.json but no proposal JSON within the deadline. The decode-starvation fix from 102117 (10 -> 1 consecutive zero-progress steps, arrival storm 16 -> 2, gate plan byte-identical) remains unlanded and must be re-proposed with a patch before it can be judged."
+   "gist": "Submitted LATE (proposal.json written 10:45, after the 10:41 adjudication window closed and after this cycle's variable was already constructed and measured), so it was not admitted this round; the patch was preserved and reviewed. Contents: _schedule() returns from the chunked-prefill pass before the decode loop, so every step that admits or advances a chunked head gives all residents zero progress -- unbounded TPOT, measured longest resident zero-progress run 13 -> 1 on a long head and 80 -> 1 under an arrival storm (resident tokens 0 -> 40) with the bound MAX_CONSECUTIVE_PREFILL_STEPS=1; it also closes two latent holes on the same line (decode of a sequence whose block_table is empty after preemption; preempt() leaving the sequence in running and waiting). Honest cost stated by the lane: prefill throughput halves under a resident (1072 -> 536 tokens/80 steps), and one step defers admission by one step (still 4 of 4 admitted, same order). 14 files untouched, +139/-3, suite 880 passed. This is the third resubmission and the strongest liveness candidate for the next round."
   },
   {
    "id": "verification-103200-rounds-claim-validator",
@@ -97,11 +97,12 @@
   "attn-kv: KV boundary still fails open (under-covering table answered; interior -1 compacts away and can re-index later blocks). Ready patch /tmp/ak-103200/attn-kv.patch (+165/-18, 9 failed -> 15 passed). Strongest next-round candidate; needs one allocator-side or mirror-side producer that fails silently.",
   "decode-sampling: top_k is a value threshold, not a count, so top_k=1 is not greedy on tied logits (99/101 split measured). Needs a tie-frequency measurement on real Qwen3-0.6B fp32 logits to size the reachability.",
   "api-server: /v1/detokenize out-of-vocabulary ids (500 on negative, silent drop on large, 200 with wrong text); ready patch /tmp/as-103200/api-server.patch (+52/-0).",
-  "prefill-sched: decode starvation under sustained arrivals remains unlanded (no submission this cycle); patch from 102117 is gone with the pruned worktrees and must be rebuilt.",
+  "prefill-sched: decode starvation under sustained arrivals (measured 13 -> 1 and 80 -> 1 longest resident zero-progress run with MAX_CONSECUTIVE_PREFILL_STEPS=1) submitted AFTER the deadline; ready patch .orchestrator/deferred/103200/prefill-sched.patch (+139/-3, scheduler.py + test_scheduler.py, 3 new contract pins) and proposal.json beside it. Cost: prefill throughput halves under a resident. Strongest next-round candidate on liveness.",
   "verification: rounds[] vs prose never cross-checked; ready validator /tmp/vf-103200/verification.patch (3 new files, +337).",
   "gemm-linear: rank-symmetric truncated pre-shard extent closed by patch but not reachable at tp=1 on CPU; tp>1 refuses to start.",
   "memory-capacity: refusal remedies inert once the budget binds; also Config silently clamps max_model_len to max_position_embeddings with no warning (4096 -> 256 on the tiny checkpoint), and the pool is sized against the unannounced value.",
-  "runtime-threads: at a util too small to hold one max_model_len sequence the engine now refuses loudly (87 blocks < 160 needed at util=0.05, default max_model_len) instead of silently over-reserving; the refusal text already points at gpu_memory_utilization, which is now the correct lever."
+  "runtime-threads: at a util too small to hold one max_model_len sequence the engine now refuses loudly (87 blocks < 160 needed at util=0.05, default max_model_len) instead of silently over-reserving; the refusal text already points at gpu_memory_utilization, which is now the correct lever.",
+  "process: every carried patch from 101021/102117 was lost when its /tmp worktree was pruned; the patches for this cycle are now kept under .orchestrator/deferred/103200/ (attn-kv, decode-sampling, api-server, gemm-linear, verification, memory-capacity, prefill-sched) so the next round can apply them instead of rebuilding."
  ],
  "main_touched": false,
  "notes": "no_gate cycle: capacity-contract correctness only, no timing burned. Gate artifacts here: no_gate.json, pytest.json, accuracy.json.",
