@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 190**
+- accepted / 总轮次：**8 / 191**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -212,6 +212,7 @@
 | 188 | `231304` | 2026-12-01T23:31:23 | rejected | 1.018 | 16.22 → 16.76 | 79.87 → 81.84 | 1325 → 1331 | 12/12 | perf_index 1.0177 < 1.03 (decode_b1 +3.29%, decode_b8 +2.47%, prefill_512 -0.41%); huge-page weight arena is a real ~2.5% weight-stream gain but the bar is 3%, so no merge |
 | 189 | `233337` | 2026-12-01T23:43:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | cgroup v1 blind spot + num_kvcache_blocks=0 correctness round: sentinel, perf_index 1.0 by construction, so it cannot meet the 1.03 bar and does not merge. The defect is real and fatal: on a v1/hybrid-capped host the KV budget fell back to host MemAvailable (768 MiB real headroom -> 51006.4 MiB -> 433 blocks / 24248 MiB, 31.6x over-commit) and the kernel SIGKILLed the process at the first block touch with an empty log; num_kvcache_blocks=0 was a second spelling of auto and minted 407 blocks. |
 | 190 | `234419` | 2026-12-01T23:58:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | build identity round: sentinel, perf_index 1.0 by construction, cannot meet the 1.03 bar and does not merge. The served process resolved mini_vllm from the editable install, so a server launched beside a patched checkout ran the upstream tree and still answered the same /version; proven on three real sockets (same patched directory: released /metrics at 0.26 s from the clone, frozen 60/60 samples for 60 s through the console script, zero diagnostic lines). /version and /metrics now publish package_path and source_sha256 of the loaded package. |
+| 191 | `235932` | 2026-12-02T00:14:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | health-stall probe: 503 past MINI_VLLM_STALL_SECONDS and two new gauges; async engine is not in bench_gate.py's timed path (grep -c AsyncLLMEngine benchmarks/bench_gate.py = 0), accuracy 12/12 |
 
 ## 读图规则
 

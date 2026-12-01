@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T23:58:23+0800",
+ "generated_at": "2026-12-02T00:14:22+0800",
  "git": {
-  "branch": "bench-dev-improved-234419-agent1",
-  "head_sha": "7b899fb8",
-  "head_subject": "cycle 234419: publish the served build identity on /version and /metrics (api-234419)"
+  "branch": "bench-dev-improved-235932-agent1",
+  "head_sha": "617acd8e",
+  "head_subject": "api-235932: /health must probe engine progress, not just a live thread"
  },
  "summary": {
-  "cycles": 190,
+  "cycles": 191,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0176993577395392,
@@ -2291,6 +2291,18 @@
    "n": 190,
    "run_id": "234419",
    "created_at": "2026-12-01T23:58:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 191,
+   "run_id": "235932",
+   "created_at": "2026-12-02T00:14:22+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
