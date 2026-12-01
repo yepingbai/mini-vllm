@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-01T12:03:29+0800",
+ "generated_at": "2026-12-01T12:31:49+0800",
  "git": {
-  "branch": "bench-dev-improved-114408-agent1",
-  "head_sha": "e8a8e557",
-  "head_subject": "wip(api-server): bound /v1/detokenize token ids to the model vocabulary"
+  "branch": "bench-dev-improved-120420-agent1",
+  "head_sha": "574bff3e",
+  "head_subject": "test(ledger): read the G1 verdict the recorder cannot see"
  },
  "summary": {
-  "cycles": 152,
+  "cycles": 153,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
-  "latest_perf_index": 1.0072415836022457,
-  "latest_cycle": "114408",
-  "b1": 16.560240677838316,
-  "b8": 82.03303902576324,
-  "prefill_ms": 1317.5793122500181,
-  "b1_delta": "+201.0% vs #1",
-  "b8_delta": "+114.7% vs #1",
-  "prefill_delta": "-5.1% vs #1"
+  "latest_perf_index": 0.9929759880882917,
+  "latest_cycle": "120420",
+  "b1": 16.475126708319145,
+  "b8": 80.86048416473957,
+  "prefill_ms": 1332.4664775282145,
+  "b1_delta": "+199.5% vs #1",
+  "b8_delta": "+111.6% vs #1",
+  "prefill_delta": "-4.0% vs #1"
  },
  "cycles": [
   {
@@ -1841,6 +1841,18 @@
    "b1": 16.560240677838316,
    "b8": 82.03303902576324,
    "prefill_ms": 1317.5793122500181,
+   "perf_ok": false
+  },
+  {
+   "n": 153,
+   "run_id": "120420",
+   "created_at": "2026-12-01T12:31:47+0800",
+   "decision": "rejected",
+   "perf_index": 0.9929759880882917,
+   "cumulative": 2.1118050198979734,
+   "b1": 16.475126708319145,
+   "b8": 80.86048416473957,
+   "prefill_ms": 1332.4664775282145,
    "perf_ok": false
   }
  ],
