@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T04:39:47+0800",
+ "generated_at": "2026-12-02T04:44:25+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "57deece7",
-  "head_subject": "cycle 041759: gate artifacts (no_gate sentinel, perf_index 1.0, rejected)"
+  "branch": "bench-dev-improved-044045-agent1",
+  "head_sha": "f5214550",
+  "head_subject": "detokenizer: make min_tokens a delay, not a veto, on stop strings"
  },
  "summary": {
-  "cycles": 199,
+  "cycles": 200,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0176993577395392,
@@ -2399,6 +2399,18 @@
    "n": 199,
    "run_id": "042613",
    "created_at": "2026-12-02T04:39:36+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 200,
+   "run_id": "044045",
+   "created_at": "2026-12-02T04:44:25+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
