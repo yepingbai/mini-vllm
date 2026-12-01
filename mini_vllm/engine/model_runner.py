@@ -238,7 +238,14 @@ class ModelRunner:
                 worst_case = (
                     (config.max_model_len + self.block_size - 1) // self.block_size
                 ) * config.max_num_seqs
+                # Invariant: the *sum* of everything this method and
+                # allocate_kv_mirror() reserve stays inside util * available.
+                # The mirror is a sibling heap allocation of up to
+                # MIRROR_BUDGET_MB_DEFAULT (300) MiB that used to be handed out
+                # on top of this budget, so a tight MemoryMax scope could be
+                # sized past its limit and OOM-killed instead of failing fast.
                 budget = int(available_memory_bytes() * min(0.5, config.gpu_memory_utilization))
+                budget = max(0, budget - self._kv_mirror_plan(num_kv_heads, head_dim)[2])
                 config.num_kvcache_blocks = min(worst_case, budget // block_bytes)
         if config.num_kvcache_blocks <= 0:
             raise RuntimeError(
@@ -277,20 +284,21 @@ class ModelRunner:
         self.allocate_kv_mirror(num_kv_heads, head_dim)
 
     # ------------------------------------------------------- dense KV mirror
-    def allocate_kv_mirror(self, num_kv_heads: int, head_dim: int) -> None:
-        """Allocate the bounded dense mirror and hand per-layer views to attention.
+    def _kv_mirror_plan(self, num_kv_heads: int, head_dim: int) -> tuple[int, int, int]:
+        """``(stride, rows, bytes)`` the dense mirror will allocate, or ``(0, 0, 0)``.
 
-        Bytes are ``2 (K,V) * num_hidden_layers * rows * stride * num_kv_heads *
-        head_dim * dtype.itemsize``; ``rows`` is whatever fits the budget at the
-        requested window, so the mirror can never grow with ``max_model_len``.
+        Kept as a pure function so the KV-cache sizer can charge the mirror to
+        the same memory budget *before* it divides by ``block_bytes``; the two
+        allocations are siblings on the heap and only the paged pool used to be
+        charged.
         """
-        if not self.enforce_eager:
+        if not getattr(self, "enforce_eager", False):
             # A captured CUDA graph would freeze ``mirror_index`` at capture time
             # and replay a stale read, so the mirror is eager-decode only.
-            return
+            return 0, 0, 0
         budget_mb = int(os.environ.get("MINI_VLLM_KV_MIRROR_MB", self.MIRROR_BUDGET_MB_DEFAULT))
         if budget_mb <= 0:
-            return
+            return 0, 0, 0
         stride = int(os.environ.get("MINI_VLLM_KV_MIRROR_MAXLEN", "0")) or self.MIRROR_MAX_LEN_DEFAULT
         stride = max(1, min(stride, self.config.max_model_len))
         per_token = (
@@ -302,8 +310,21 @@ class ModelRunner:
         )
         rows = min(self.config.max_num_seqs, (budget_mb * 2**20) // (stride * per_token))
         if rows < 2:
-            # A one-row mirror only serves batch 1, which already reads the paged
-            # cache zero-copy through ``_cache_view``.
+            return 0, 0, 0
+        # The tensor is (2, layers, rows, stride, kv_heads, head_dim) and
+        # ``per_token`` already carries the 2 * layers * kv_heads * head_dim
+        # factor, so one row costs exactly ``stride * per_token`` bytes.
+        return stride, rows, rows * stride * per_token
+
+    def allocate_kv_mirror(self, num_kv_heads: int, head_dim: int) -> None:
+        """Allocate the bounded dense mirror and hand per-layer views to attention.
+
+        Bytes are ``2 (K,V) * num_hidden_layers * rows * stride * num_kv_heads *
+        head_dim * dtype.itemsize``; ``rows`` is whatever fits the budget at the
+        requested window, so the mirror can never grow with ``max_model_len``.
+        """
+        stride, rows, _ = self._kv_mirror_plan(num_kv_heads, head_dim)
+        if rows < 2:
             return
         self.mirror_stride, self.mirror_seqs = stride, rows
         self.kv_mirror = torch.empty(
