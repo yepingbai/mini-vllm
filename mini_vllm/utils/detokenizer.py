@@ -43,8 +43,11 @@ class IncrementalDetokenizer:
         #: ``stop_token_ids`` are decoded like ordinary tokens by the tokenizer,
         #: so without this the stop token's own text ("###", "\n\n", "```") is
         #: part of the returned completion, while the *same* stop written as a
-        #: ``stop`` string is trimmed.  Only ``finalize`` can trim it: the id is
-        #: known to be a stop only once the scheduler has already appended it.
+        #: ``stop`` string is trimmed.  The id alone is not proof of a stop: the
+        #: scheduler checks ``max_tokens``/``max_model_len`` *before*
+        #: ``stop_token_ids``, so a length-limited request can also end on a
+        #: configured stop id.  Trimming is therefore gated on the finish
+        #: ``reason`` handed to ``finalize`` (``"stop"`` only).
         self.stop_token_ids = set(int(t) for t in (stop_token_ids or []))
         #: ``decode(completion_token_ids[:min_tokens])``, decoded once per request
         #: and *in isolation*; the offset that protects is recomputed from it on
@@ -187,17 +190,32 @@ class IncrementalDetokenizer:
         """Return the newly available text for the current token list."""
         if self._frozen:
             return ""
-        self._commit(token_ids, final=False)
+        # A trailing stop *token id* may have ended the request on this very
+        # step, but the caller learns the finish reason only afterwards.  Do not
+        # fold it into the stream: on a stop the text would leak as a delta
+        # (``"The answer is###"``), on a length finish it is ordinary content.
+        # Withholding is provisional and self-healing: the next ``update`` (or
+        # ``finalize``) passes the full list and commits the held token, so a
+        # legitimate token is delayed by at most one step and is never lost.
+        pending = token_ids[:-1] if (self.stop_token_ids and token_ids and token_ids[-1] in self.stop_token_ids) else token_ids
+        self._commit(pending, final=False)
         if self.stop:
-            index = self._first_stop(self._text, self._floor(self._text, token_ids))
+            index = self._first_stop(self._text, self._floor(self._text, pending))
             if index >= 0:
                 self._frozen = True
                 self.finished_by_stop = True
                 return self._emit(self._text[:index])
         return self._emit(self._safe_prefix(self._text))
 
-    def finalize(self, token_ids: list[int]) -> str:
-        """Flush everything left, honouring a stop string if present."""
+    def finalize(self, token_ids: list[int], reason: str | None = None) -> str:
+        """Flush everything left, honouring a stop string if present.
+
+        ``reason`` is the engine's finish reason (``"stop"``, ``"length"``,
+        ``"abort"``, ...).  A trailing stop *token id* is trimmed only when the
+        request actually stopped on it; a length limit can land on the same id,
+        and there the token is ordinary content that must be kept.  ``None``
+        keeps the legacy trim for callers that cannot know the reason.
+        """
         if self._frozen:
             return ""
         self._commit(token_ids, final=True)
@@ -206,11 +224,14 @@ class IncrementalDetokenizer:
         # the marker.  Decode the sequence without it (a stop id that ends the
         # request must not contribute text, mirroring the ``stop`` string path);
         # only the tail is removed, so the rest of the completion is unchanged.
+        # Gated on the reason: ``_finish_reason`` checks the length limit first,
+        # so ``"length"`` + trailing stop id is a length finish, not a stop.
         if (
             self.stop_token_ids
             and token_ids
             and token_ids[-1] in self.stop_token_ids
             and not self.finished_by_stop
+            and reason in (None, "stop")
         ):
             trimmed = self.decode(token_ids[:-1]).rstrip(_REPLACEMENT_CHAR)
             if text.startswith(trimmed):

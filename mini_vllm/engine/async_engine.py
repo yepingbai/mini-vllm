@@ -384,7 +384,7 @@ class AsyncLLMEngine:
         """Close a request without going through the step loop (abort/error)."""
         detokenizer, seq = state.detokenizer, state.seq
         if detokenizer is not None and seq is not None:
-            detokenizer.finalize(seq.completion_token_ids)
+            detokenizer.finalize(seq.completion_token_ids, reason)
             text = detokenizer.emitted
             token_ids = list(seq.completion_token_ids)
             prompt_token_ids = list(seq.prompt_token_ids)
@@ -454,7 +454,7 @@ class AsyncLLMEngine:
                 )
                 continue
 
-            delta += detokenizer.finalize(seq.completion_token_ids)
+            delta += detokenizer.finalize(seq.completion_token_ids, output.finish_reason)
             reason = "stop" if detokenizer.finished_by_stop else (output.finish_reason or "stop")
             usage = self._usage(seq)
             self._totals["prompt_tokens"] += usage.prompt_tokens

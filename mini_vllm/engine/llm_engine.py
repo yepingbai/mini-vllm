@@ -186,7 +186,7 @@ class LLMEngine:
                     output.finished = True
                     output.finish_reason = "stop"
                 if output.finished:
-                    detokenizer.finalize(seq.completion_token_ids)
+                    detokenizer.finalize(seq.completion_token_ids, output.finish_reason)
                     reason = "stop" if detokenizer.finished_by_stop else (output.finish_reason or "stop")
                     results[seq.seq_id] = {
                         "text": detokenizer.emitted,
