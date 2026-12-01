@@ -379,7 +379,9 @@ python benchmarks/make_report.py                                            # �
 ## 已知限制
 
 - 只实现了 Llama 系结构（Qwen3 / Llama / Qwen2 / Mistral）；MoE、MLA 等需要另写模型文件。
-- 不支持 logprobs、beam search、presence/frequency penalty（repetition penalty 有）。
+- 不支持 logprobs / echo / beam search / presence-frequency penalty（repetition penalty 有）：
+  `logprobs`、`top_logprobs`、`echo` 会以 400 `invalid_request_error` 显式拒绝，不会静默返回
+  `"logprobs": null`。
 - 增量反解每步会解码「4 个上下文 token + 新 token」，总量是线性的；若 tokenizer
   不是前缀稳定的，会退化成整段重解码（有日志可查，实际很少发生）。
 - CPU 后端是 fp32 的朴素实现，只用于验证正确性，不追求吞吐。

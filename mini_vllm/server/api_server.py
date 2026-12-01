@@ -108,6 +108,55 @@ def _refuse_fatal_stream(engine) -> None:
         raise RuntimeError(f"engine is in a fatal state: {engine.fatal_error}")
 
 
+def _reject_unsupported_options(body) -> None:
+    """Refuse generation options this server cannot honour, before any status line.
+
+    ``_LENIENT`` (protocol.py) sets ``extra="allow"`` so a client's unknown
+    parameter is dropped on the floor rather than reported; the response then
+    says ``"logprobs": null`` and ``echo`` returns only the completion, both
+    indistinguishable from "the server was asked for nothing".  Declaring the
+    fields and refusing them here -- in the handler, before ``if body.stream``
+    -- keeps the streaming and non-streaming transports on one code path, for
+    the same reason ``_refuse_fatal_stream`` exists: one 400 envelope, never a
+    200 SSE whose first frame already denied the request.
+
+    The two doors spell ``logprobs`` differently, and the ``0`` case differs:
+    ``/v1/completions`` takes an int where ``0`` still asks for the chosen
+    token's own logprob (so the test is ``is not None``), while chat takes a
+    boolean where ``false``/``null``/``0`` mean "not requested" (truthiness).
+    """
+    if isinstance(body, ChatCompletionRequest):
+        if body.logprobs:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "logprobs is not supported: this server does not compute token "
+                    "log probabilities, so logprobs must be false, null or omitted"
+                ),
+            )
+        if body.top_logprobs:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "top_logprobs is not supported: this server does not compute "
+                    "token log probabilities; omit the parameter"
+                ),
+            )
+    elif body.logprobs is not None:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "logprobs is not supported: this server does not compute token log "
+                "probabilities, so logprobs must be null or omitted"
+            ),
+        )
+    if getattr(body, "echo", None):
+        raise HTTPException(
+            status_code=400,
+            detail="echo is not supported: only the generated text is returned",
+        )
+
+
 def _authorize(request: Request, api_key: str | None) -> bool:
     """Return True when the request may proceed."""
     if not api_key:
@@ -345,6 +394,7 @@ def create_app(
     # -------------------------------------------------------------- completions
     @app.post("/v1/completions")
     async def create_completion(body: CompletionRequest):
+        _reject_unsupported_options(body)
         prompts = _normalize_prompts(body.prompt)
         if not prompts:
             raise HTTPException(status_code=400, detail="prompt must not be empty")
@@ -518,6 +568,7 @@ def create_app(
     # ----------------------------------------------------------- chat interface
     @app.post("/v1/chat/completions")
     async def create_chat_completion(body: ChatCompletionRequest):
+        _reject_unsupported_options(body)
         if not body.messages:
             raise HTTPException(status_code=400, detail="messages must not be empty")
 

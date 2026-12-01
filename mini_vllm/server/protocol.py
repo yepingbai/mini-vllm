@@ -26,6 +26,10 @@ class CompletionRequest(BaseModel):
     ignore_eos: bool = False
     skip_special_tokens: bool = True
     stream_options: dict[str, Any] | None = None
+    # Declared only so they can be refused: extra="allow" would otherwise
+    # swallow them and the response would claim nothing was requested.
+    logprobs: int | None = None
+    echo: bool | None = None
 
     model_config = _LENIENT
 
@@ -72,6 +76,9 @@ class ChatCompletionRequest(BaseModel):
     stream_options: dict[str, Any] | None = None
     # Forwarded to tokenizer.apply_chat_template, e.g. {"enable_thinking": False}.
     chat_template_kwargs: dict[str, Any] | None = None
+    # Declared only so they can be refused (see _reject_unsupported_options).
+    logprobs: bool | None = None
+    top_logprobs: int | None = None
 
     model_config = _LENIENT
 
