@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T14:39:33+0800",
+ "generated_at": "2026-12-01T15:16:09+0800",
  "git": {
-  "branch": "bench-dev-improved-142609-agent1",
-  "head_sha": "9be56a82",
-  "head_subject": "test(142609): A11 exact ledger replay + advisory dispersion (check_evidence)"
+  "branch": "bench-dev-improved-150015-agent1",
+  "head_sha": "961d2d04",
+  "head_subject": "server(150015): a fatal engine is a terminal 500 on the streaming surface"
  },
  "summary": {
-  "cycles": 160,
+  "cycles": 161,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 0.992630839088761,
@@ -1931,6 +1931,18 @@
    "n": 160,
    "run_id": "142609",
    "created_at": "2026-12-01T14:39:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 161,
+   "run_id": "150015",
+   "created_at": "2026-12-01T15:16:06+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
