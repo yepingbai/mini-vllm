@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T04:29:36+0800",
+ "generated_at": "2026-12-02T04:39:39+0800",
  "git": {
   "branch": "bench-dev-improved-042613-agent1",
-  "head_sha": "57deece7",
-  "head_subject": "cycle 041759: gate artifacts (no_gate sentinel, perf_index 1.0, rejected)"
+  "head_sha": "fd938087",
+  "head_subject": "rel: publish a measurement only where the ledger carries a sample"
  },
  "summary": {
-  "cycles": 198,
+  "cycles": 199,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0176993577395392,
@@ -2584,6 +2584,19 @@
    "n": 198,
    "run_id": "041759",
    "created_at": "2026-12-02T04:25:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "measured": false,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 199,
+   "run_id": "042613",
+   "created_at": "2026-12-02T04:39:36+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "measured": false,
