@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T17:33:53+0800",
+ "generated_at": "2026-12-01T17:53:10+0800",
  "git": {
-  "branch": "bench-dev-improved-172746-agent1",
-  "head_sha": "3930eb59",
-  "head_subject": "wip(engine): judge token-id integrality, not only ordering, at admission"
+  "branch": "bench-dev-improved-173425-agent1",
+  "head_sha": "727e1b7f",
+  "head_subject": "cycle 173425: prove an accepted ledger row actually landed on prerelease"
  },
  "summary": {
-  "cycles": 169,
+  "cycles": 170,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0277828306106862,
@@ -2041,6 +2041,18 @@
    "created_at": "2026-12-01T17:33:51+0800",
    "decision": "rejected",
    "perf_index": 0.9999946680136543,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 170,
+   "run_id": "173425",
+   "created_at": "2026-12-01T17:53:07+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
    "b1": null,
    "b8": null,
