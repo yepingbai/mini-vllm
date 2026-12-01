@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T13:43:49+0800",
+ "generated_at": "2026-12-01T14:05:21+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "bca00557",
-  "head_subject": "bench(130141): ledger + dashboard (rejected, mirror guard green)"
+  "branch": "bench-dev-improved-134408-agent1",
+  "head_sha": "352165d1",
+  "head_subject": "chore(bench): record cycle 132037"
  },
  "summary": {
-  "cycles": 157,
+  "cycles": 158,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 0.992630839088761,
@@ -1901,6 +1901,18 @@
    "b1": 15.939943319100909,
    "b8": 80.26884930351034,
    "prefill_ms": 1325.8855063468218,
+   "perf_ok": false
+  },
+  {
+   "n": 158,
+   "run_id": "134408",
+   "created_at": "2026-12-01T14:05:19+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
    "perf_ok": false
   }
  ],

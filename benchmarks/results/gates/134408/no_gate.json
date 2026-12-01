@@ -1,0 +1,68 @@
+{
+ "cycle": "134408",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-134408-agent1",
+ "base_sha": "352165d1462dcf95c5f8fec193220f39405ebd3e",
+ "approved_proposal": "vf-134408",
+ "tl_approval": "APPROVED:vf-134408",
+ "tl_verdict": ".orchestrator/tl/134408.json",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.36798849153291,
+ "b8_basis": "unchanged; no timing was run this cycle. The reference is the last paired gate measurement on this base, cycle 132037's decode_b8 baseline side (ledger/132037.json metrics.decode_b8.baseline.primary_tok_s = 80.36799), and the round's diff cannot move it: `git diff --stat 352165d -- mini_vllm/ benchmarks/bench_gate.py` is empty.",
+ "one_variable": "Whether the gate_artifact cited by an immutable ledger row is resolved and validated. check_evidence.py never opened benchmarks/ledger/ and never resolved the cited path, so a recorded cycle's evidence could be deleted with the validator still printing RESULT: PASS; A10 now resolves every citation, errors on an in-archive citation that is missing, warns on one that points outside the archive, errors on a schema-era numeric cycle with no evidence file, and advises on an accepted row that cites nothing. No benchmark measurement, threshold, golden file or timed path is touched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --stat 352165d -- mini_vllm/ benchmarks/bench_gate.py` is empty: the round changes scripts/check_evidence.py and adds tests/test_check_evidence_ledger.py, nothing else.",
+  "The validator is read-only over benchmarks/results/gates/** and benchmarks/ledger/**; it writes no gate artifact, ledger row, versions/ bundle, PERF_TREND.md or dashboard, so nothing it does can reach the timed loop.",
+  "benchmarks/golden/**, benchmarks/bench_gate.py, benchmarks/check_accuracy.py, scripts/run_gate.py and every threshold are byte-identical to 352165d.",
+  "Measured consequence on the real tree: intact base 110 dirs -> RESULT: PASS, and intact patched also RESULT: PASS with 0 errors and 13 warnings (11 pre-existing)."
+ ],
+ "defect_provenance": {
+  "symptom": "Deleting the gate directory of an accepted cycle leaves the evidence validator green.",
+  "reproduction": "On a copy of 352165d: `python3 scripts/check_evidence.py` -> exit 0, RESULT: PASS, scanned 110. Then `rm -rf benchmarks/results/gates/172002` -> exit 0, RESULT: PASS, stdout byte-identical, scanned 110. Erasing every in-archive citation -> exit 0, RESULT: PASS, scanned 110 -> 15.",
+  "cause": "check_evidence.py never opened benchmarks/ledger/ and never resolved the gate_artifact that 98 of 157 rows declare; the ARTIFACT_ROOTS reference was a string only.",
+  "laundering": "Nothing else speaks: check_release_state.py exits 0 with problems [], gate_registry.py regenerates the 192 evidence cells to a dash and then --check exits 0, and prelease_publish.py --check reports no change after a commit on the copy.",
+  "already_live": "2 of the 98 citations (124848, 130141) point at /tmp/gate*/comparison.json and both files are gone today.",
+  "fix": "A10 resolves every citation: in-archive missing -> ERROR, outside-archive -> WARN (ERROR only for an accepted row), numeric schema-era cycle with no evidence file -> ERROR, accepted row naming nothing -> advisory WARN.",
+  "why_it_matters": "The archive is append-only, so absence cannot be legitimate history: one rm -rf on the ordinary path silently destroys the proof of what was accepted, and the damage is not repairable in place."
+ },
+ "correctness_evidence": {
+  "causal_before_after": "Re-run this cycle on a copy of the patched tree: intact -> exit 0 RESULT: PASS; after `rm -rf benchmarks/results/gates/172002` -> exit 1 RESULT: FAIL (1 new error(s)). On the unpatched base the same deletion leaves exit 0 RESULT: PASS.",
+  "new_tests": "tests/test_check_evidence_ledger.py, 11 tests, 11 passed patched and 11/11 failing on the unpatched script.",
+  "no_wedge": "The intact tree stays exit 0 with 0 errors, so the fail-closed direction cannot block a release: the 7 historical gate dirs that ship failed>0 (104950, 105920, 110939, 112435, 113341, 114408, 120420) are all rejected rows citing present files, and A10 asks only whether the path exists, never how many tests failed."
+ },
+ "test_suite": {
+  "command": "python -m pytest -q",
+  "result": "920 passed, 1 warning",
+  "passed": 920,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "green": true,
+  "detail": "benchmarks/results/gates/134408/pytest.json",
+  "new_tests": 11,
+  "pre_fix_control": "base 352165d: 909 collected, 909 passed; the new file alone is 11 failed on the unpatched validator and 11 passed patched."
+ },
+ "main_touched": false,
+ "changed_files": [
+  "benchmarks/ledger/134408.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/134408/no_gate.json",
+  "benchmarks/results/gates/134408/pytest.json",
+  "benchmarks/results/gates/134408/pytest.log",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger.py"
+ ],
+ "reason": "No perf claim: the bar has not been cleared in 30+ cycles and this round's only surviving Linear lever measured 1.007, so the round is spent on the most severe defect on the board. The evidence validator never resolved the gate_artifact that 98 of 157 immutable ledger rows declare, so `rm -rf benchmarks/results/gates/172002` left it printing RESULT: PASS with exit 0 and byte-identical stdout, and erasing all 96 in-archive citations dropped the scan from 110 dirs to 15 while it still passed -- undetected by check_release_state, gate_registry regeneration and prelease_publish --check alike, unrecoverable in place, self-propagating, one rm -rf on the ordinary path, and already live (2 /tmp citations are dead today). A10 now resolves every citation and turns that deletion into exit 1 / RESULT: FAIL while the intact tree stays PASS with 0 errors. Read-only validator plus its tests: empty diff on mini_vllm/ and benchmarks/bench_gate.py, so no gate was burned on an A/A null band."
+}

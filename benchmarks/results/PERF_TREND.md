@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 157**
+- accepted / 总轮次：**8 / 158**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -179,6 +179,7 @@
 | 155 | `124848` | 2026-12-01T13:01:04 | rejected | 1.014 | 16.50 → 16.43 | 81.35 → 81.38 | 1312 → 1254 | 12/12 | perf_index 1.01382 < 1.03: prefill_512 measured 1.038-1.058 (the panel table works) but decode_b8 0.980-1.017 and decode_b1 0.983-1.004 stayed noise, so rounds read 1.015/1.013/1.001/1.025; accuracy 12/12. |
 | 156 | `130141` | 2026-12-01T13:20:00 | rejected | 0.987 | 16.47 → 16.07 | 81.72 → 80.94 | 1310 → 1317 | 12/12 | perf_index 0.98681 < 1.03 and decode_b1_regressed 0.975 (rounds 1.010/0.990/0.968/0.971); the round buys correctness, not throughput: it stops the dense KV mirror from being read on ragged decode batches, which was silently corrupting tokens and keeping the full suite red. |
 | 157 | `132037` | 2026-12-01T13:43:47 | rejected | 0.993 | 16.29 → 15.94 | 80.37 → 80.27 | 1327 → 1326 | 12/12 | perf_index 0.99263 < 1.03 and decode_b1_regressed 0.979 (rounds 1.000/0.982/0.976/0.997, inconsistent); the round buys nothing, but it does falsify a measured claim: the bit-exact F.rms_norm swap removes ~113 dispatches per b1 decode step and did not move the cross-process step clock, so small-op dispatch is not the lever the offline paired probe said it was. |
+| 158 | `134408` | 2026-12-01T14:05:19 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate round, no perf claim: the evidence validator never resolved the gate_artifact that 98 of 157 immutable ledger rows declare, so deleting an accepted cycle's gate dir still printed RESULT: PASS (exit 0, byte-identical stdout) and erasing all 96 in-archive citations still passed; A10 resolves every citation now and turns that deletion into exit 1. |
 
 ## 读图规则
 

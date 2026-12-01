@@ -17,8 +17,10 @@ perf_index / perf_index_range; D prose dispatch counts vs delta / per_step; E
 test_suite.result and pytest.json.summary vs pytest.json.passed (E1 treats a
 payload with no integer as a hard error for the same schema-era records A7
 makes ship the file, so the artifact cannot be present and empty); E4 refuses a
-green claim whose own failed/errors count is non-zero; G prose ratios
-(advisory). Usage: python scripts/check_evidence.py [--since CYCLE] [PATH ...]
+green claim whose own failed/errors count is non-zero; (G prose ratios,
+advisory) and (A10) the ``gate_artifact`` every ledger row names, which nothing
+opened: the ledger is the archive's index, so a row whose cited evidence has
+been erased must fail here. Usage: python scripts/check_evidence.py [--since CYCLE] [PATH ...]
 Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 A8 refuses a named path that does not exist and A9 a whole-archive root that
 yields no evidence dir: a scan that examined nothing cannot report PASS.
@@ -276,6 +278,122 @@ def check_dir(dp, cyc, rep):
             add(rep, cyc, "WARN", "G1-ratio",
                 f"prose {m.group(1)} ratios {quoted} omit recorded {field}", fp, q)
     return True
+def ledger_root(paths):
+    """The ``benchmarks/ledger`` directory that indexes the archive under `paths`.
+
+    Found by ancestry rather than by this module's ROOT, so a copied tree is
+    validated against its own ledger and a tmp tree in a test resolves its own
+    rows. ``None`` means the paths name no archive at all (a bare tmp dir), which
+    is not an error; an archive whose ledger dir is *gone* is caught by A10.
+    """
+    for p in paths:
+        if not p:
+            continue
+        q = os.path.abspath(p)
+        while True:
+            if os.path.basename(q) == "benchmarks":
+                return os.path.join(q, "ledger")
+            parent = os.path.dirname(q)
+            if parent == q:
+                break
+            q = parent
+    return None
+
+
+def check_ledger(rep, paths):
+    """A10: the artifact a ledger row names must still be on disk.
+
+    This validator never opened ``benchmarks/ledger/``.  Those rows are the
+    archive's index -- ``record_ledger.py`` writes one per cycle and the
+    dashboard, ``PERF_TREND.md``, the gate registry, every ``versions/vNNN``
+    bundle and ``check_release_state.py`` are all rebuilt from them -- and 98 of
+    them name their evidence in ``gate_artifact``, a path no reader resolved.
+    Measured on 352165d: erasing the gate dir of 172002, the only accepted row
+    that cites one, left "scanned 110 ... RESULT: PASS" exit 0 byte-identical,
+    and erasing all 97 cited dirs only moved the scanned count 110 -> 15 and
+    still ended PASS -- a deleted dir is simply never enumerated, and A9 only
+    refuses a root that yields no dir at all.  A6 does not cover it either: A6
+    resolves the gate *record*'s changed_files, and the accepting row is here.
+
+    Severity is by where the citation points, because only one of the two cases
+    is repairable.  An in-archive citation is a file the archive claims to own,
+    and the ledger is append-only, so its absence cannot be history being tidy:
+    that is fail-closed (ERROR), for A6/A7's reason.  A citation *outside* the
+    archive is advisory (WARN): it is a dead pointer its row cannot be corrected
+    for, the two rows that do it (124848, 130141, both /tmp paths already gone
+    while the archive's own copy survives) stay immutable, and refusing them
+    would wedge every release on evidence this validator can neither repair nor
+    grandfather -- except on an accepted row, where the missing file is the
+    chain's only evidence and the same loss is an ERROR.
+    """
+    root = ledger_root(paths)
+    if root is None:
+        return 0, 0, 0
+    # Citations are repo-relative; resolve them against the archive this ledger
+    # indexes, so a copy under /tmp is judged against itself.
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    try:
+        names = sorted(os.listdir(root))
+    except OSError as e:
+        add(rep, "-", "ERROR", "A10-unscanned",
+            f"the ledger {root!r} that indexes the archived evidence cannot be "
+            f"read ({e}); an index nothing was read from cannot report PASS",
+            root, "")
+        return 0, 0, 0
+    rows = declared = resolved = 0
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        fp = os.path.join(root, name)
+        try:
+            with open(fp, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            # An unreadable row is ledger_integrity.py's verdict, raised before
+            # any derived artifact is written.  It is not re-decided here.
+            continue
+        if not isinstance(row, dict):
+            continue
+        cyc = str(row.get("run_id") or name[:-5])
+        rows += 1
+        ga = row.get("gate_artifact")
+        if not isinstance(ga, str) or not ga.strip():
+            if str(row.get("decision") or "") == "accepted":
+                add(rep, cyc, "WARN", "A10-artifact-undeclared",
+                    "an accepted row names no gate_artifact, so the cycle it "
+                    "multiplies the chain by has nothing citable; the legacy "
+                    "v001-v007 rows are immutable, so this stays advisory",
+                    fp, loc(fp, '"decision"'))
+            continue
+        declared += 1
+        accepted = str(row.get("decision") or "") == "accepted"
+        ap = artifact_root(ga)
+        if ap is None:
+            gone = not os.path.exists(os.path.abspath(ga))
+            add(rep, cyc, "ERROR" if (accepted and gone) else "WARN",
+                "A10-artifact-outside",
+                f"gate_artifact={ga!r} is outside {ARTIFACT_ROOTS}; a path out "
+                f"there is not part of the archive and does not survive /tmp "
+                f"being cleared"
+                + ("; it is gone, so this accepted row's only evidence is lost"
+                   if accepted and gone else ""),
+                fp, loc(fp, '"gate_artifact"'))
+            continue
+        resolved += 1
+        if not os.path.exists(os.path.join(repo, ap)):
+            add(rep, cyc, "ERROR", "A10-artifact-missing",
+                f"gate_artifact cites {ap!r} but it is not in the tree; the "
+                f"evidence this row is the index entry for has been erased and "
+                f"no other check resolves the path", fp,
+                loc(fp, '"gate_artifact"'))
+    if not rows:
+        add(rep, "-", "ERROR", "A10-unscanned",
+            f"{root!r} holds no ledger row, so the index of the archived "
+            f"evidence was erased or emptied; a scan of no index cannot report "
+            f"PASS", root, "")
+    return rows, declared, resolved
+
+
 def find_gates():
     env = os.environ.get("MINI_VLLM_GATES")
     if env:
@@ -288,7 +406,13 @@ def load_baseline(path):
     if not path or not os.path.exists(path): return set(), "none"
     with open(path, encoding="utf-8") as f: b = json.load(f)
     return set(b.get("known", [])), str(b.get("frozen_at", ""))
-def run(paths=None, since=None, baseline=BASELINE, require_scan=False):
+def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
+        ledger_counts=None):
+    """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
+    (rows, declared, resolved) so main() can report that the index was actually
+    read without widening the return tuple every caller unpacks."""
+    ledger_counts = ledger_counts if ledger_counts is not None else []
+    ledger_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -318,6 +442,10 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False):
             else:
                 dirs += [os.path.join(p, x) for x in sorted(os.listdir(p))
                          if os.path.isdir(os.path.join(p, x))]
+    # The ledger is scanned whatever the PATH arguments were: it is the index of
+    # the whole archive, and an explicit PATH is exactly how the release check is
+    # pinned to one cycle while the rest of the archive is gone.
+    ledger_counts[:] = check_ledger(rep, paths)
     scanned = skipped = 0
     for dp in sorted(set(dirs)):
         cyc = os.path.basename(dp.rstrip("/"))
@@ -348,10 +476,14 @@ def main(argv=None):
     ap.add_argument("--since", metavar="CYCLE", help="only check cycles >= CYCLE")
     ap.add_argument("--baseline", default=BASELINE)
     a = ap.parse_args(argv)
+    ledger_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
-        a.paths or None, a.since, a.baseline, require_scan=not a.paths)
+        a.paths or None, a.since, a.baseline, require_scan=not a.paths,
+        ledger_counts=ledger_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
+    print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
+          f"gate_artifact(s) declared, {ledger_counts[2]} inside the archive")
     hard = [f for f in rep if f["level"] == "ERROR"]
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")
