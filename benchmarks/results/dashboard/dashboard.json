@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T04:17:29+0800",
+ "generated_at": "2026-12-02T04:25:37+0800",
  "git": {
-  "branch": "bench-dev-improved-035026-agent1",
-  "head_sha": "0cc24cd4",
-  "head_subject": "cycle 035026: api-035026 run request-path prompt tokenization off the loop"
+  "branch": "bench-dev-improved-041759-agent1",
+  "head_sha": "5882717b",
+  "head_subject": "cycle 041759: api-041759 refuse a model name the server does not serve"
  },
  "summary": {
-  "cycles": 197,
+  "cycles": 198,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0176993577395392,
@@ -2375,6 +2375,18 @@
    "n": 197,
    "run_id": "035026",
    "created_at": "2026-12-02T04:17:26+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 198,
+   "run_id": "041759",
+   "created_at": "2026-12-02T04:25:35+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
