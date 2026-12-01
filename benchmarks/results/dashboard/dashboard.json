@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T18:23:50+0800",
+ "generated_at": "2026-12-01T18:36:00+0800",
  "git": {
-  "branch": "bench-dev-improved-180643-agent1",
-  "head_sha": "13977ed8",
-  "head_subject": "fix(kv): charge the paged pool before sizing the dense mirror"
+  "branch": "bench-dev-improved-182416-agent1",
+  "head_sha": "3093c9bb",
+  "head_subject": "fix(eos): normalise the tokenizer's eos declaration at its single write point"
  },
  "summary": {
-  "cycles": 172,
+  "cycles": 173,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0277828306106862,
@@ -2075,6 +2075,18 @@
    "n": 172,
    "run_id": "180643",
    "created_at": "2026-12-01T18:23:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 173,
+   "run_id": "182416",
+   "created_at": "2026-12-01T18:35:58+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,

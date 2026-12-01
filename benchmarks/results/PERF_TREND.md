@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 172**
+- accepted / 总轮次：**8 / 173**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -194,6 +194,7 @@
 | 170 | `173425` | 2026-12-01T17:53:07 | rejected | 1.000 | — → — | — → — | — → — | None/None | no-gate: approved change is confined to scripts/ so perf_index = 1.0 by construction, 9.27% short of the 1.092727 product the bar requires; every perf lane is a measured closure (attention+KV lane deleted = 1.0184, RMSNorm fusion ~1.013, allocator 1.0087, linear residue 1.0005, host scheduling 1.0001) and prefill is pinned ~1.000, so a pass would need ~9.3% off one decode case |
 | 171 | `175339` | 2026-12-01T18:06:01 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | No-gate correctness round, rejected under the release standard because there is no gate pass (perf_index is a declared sentinel, not a measurement). Every perf lane is a measured closure this cycle: attention+KV deleted = index 1.02349 at loadavg 7.0-8.0, linear/GEMM bounded by the retired 1.027783 panel lane plus 1.0005 non-panel residue, host scheduling <= 1.0001, and the only live lever (decode-sampling B==1 KV mirror) priced at r_b1=1.082 -> index 1.0266, below the 1.092727 product. |
 | 172 | `180643` | 2026-12-01T18:23:49 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | No-gate correctness round, rejected under the release standard because there is no gate pass (perf_index is a declared sentinel, not a measurement). Every perf lane remains a measured closure: attention+KV deleted = index 1.0184-1.0235, linear/GEMM bounded by the retired 1.027783 panel lane plus 1.0005 residue, host scheduling <= 1.0001, allocator 1.0087, and the only live single lever (decode-sampling B==1 KV mirror) prices at 1.0266 -- no single-variable compute change reaches the 1.092727 product. |
+| 173 | `182416` | 2026-12-01T18:35:58 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | No-gate correctness round, rejected under the release standard because there is no gate pass (perf_index is a declared sentinel, not a measurement). Every perf lane remains a measured closure: attention+KV whole lane deleted = 1.0184-1.0235, linear/GEMM bounded by the retired 1.027783 panel lane plus 1.0005 residue, host scheduling <= 1.0001, allocator 1.0087, and the only live single lever (decode-sampling B==1 KV mirror) prices at 1.0266 -- no single-variable compute change reaches the 1.092727 product. Two domains were closed as honest NO-OPs this round, so the open-lever set is now empty except the banned two-variable stack. |
 
 ## 读图规则
 
