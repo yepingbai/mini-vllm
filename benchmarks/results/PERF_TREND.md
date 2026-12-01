@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 186**
+- accepted / 总轮次：**8 / 187**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -208,6 +208,7 @@
 | 184 | `220218` | 2026-12-01T22:11:59 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | rejected on the performance bar: perf_index=1.0 (sentinel, timed path untouched) < 1.03 by construction. The change closes the last post-publication refusal in the release tool: a run whose ledger row was rewritten minted a version from the poisoned chain, republished the registry, trend, figures and all dashboards, and with --commit created a publish commit, before exiting 1 saying it refused to publish. Kept on the branch, not merged. |
 | 185 | `221308` | 2026-12-01T22:24:35 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | no gate: rel version-gap guard is release tooling off the timed path; perf_index 1.0 sentinel < 1.03 by construction, kept on branch |
 | 186 | `222644` | 2026-12-01T22:45:48 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | no gate: A16 accuracy-square coherence arms are validator-only, off the timed path; perf_index 1.0 sentinel < 1.03 by construction, kept on branch |
+| 187 | `224801` | 2026-12-01T23:10:28 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | perf_index=1.0 sentinel round: check_release_state.py now verifies each versions/vNNN bundle against the ledger row it claims to freeze (frozen ledger.jsonl byte-identical to benchmarks/ledger/<run_id>.json, manifest perf_index/decision/accuracy agreeing with the row). No engine bytes; the gate bar 1.03 is unreachable by construction, so the change stays on the branch. |
 
 ## 读图规则
 
