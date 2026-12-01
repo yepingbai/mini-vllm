@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 178**
+- accepted / 总轮次：**8 / 179**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -200,6 +200,7 @@
 | 176 | `192243` | 2026-12-01T20:05:12 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | Harness evidence-integrity round: check_evidence.py --since could scan zero evidence dirs and still report RESULT: PASS (A9 read the pre-filter dir list). Rejected under the release standard because no gate pass exists (perf_index is a declared 1.0 sentinel, not a measurement); the change is harness-only and inert on every timed path. |
 | 177 | `200739` | 2026-12-01T20:32:32 | rejected | 1.027 | 14.62 → 14.70 | 77.50 → 83.51 | 1349 → 1347 | 12/12 | perf_index 1.02736 < 1.03: decode_b8 77.50 -> 83.51 tok/s (+7.76%, all four rounds positive, CV 1.54%) carried the round, but batch-1 decode (1.0053) and prefill (1.0010) were flat, so the geometric mean stopped 0.26 pp short; accuracy 12/12 exact, suite 1009 passed, branch kept unmerged. |
 | 178 | `203302` | 2026-12-01T20:42:26 | rejected | 1.000 | — → — | — → — | — → — | None/None | v5: cycle_guard.py heartbeat proves and refreshes ownership through one directory fd instead of a path snapshot followed by Path.touch(); a release landing in that window used to resurrect a released lock (acquiring cycle then blocked for the full TTL) or extend a foreign run's TTL while reporting ok:true, and now reports ownership_lost. no_gate cycle, perf_index 1.0 sentinel: the heartbeat is not on the timed path, so no case was measured. |
+| 179 | `204426` | 2026-12-01T21:01:04 | rejected | 1.010 | 16.19 → 16.38 | 79.55 → 79.90 | 1326 → 1308 | 12/12 | perf_index=1.010<1.03 (decode_b1 +1.1%, decode_b8 +0.4%, prefill_512 -1.4%); the lever is real and on the right side on every round but a single decode case at +1% cannot supply the 1.0927 one-case bar |
 
 ## 读图规则
 
