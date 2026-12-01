@@ -1,22 +1,24 @@
 {
- "generated_at": "2026-12-02T05:12:32+0800",
+ "generated_at": "2026-12-02T05:15:50+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "adf205c0",
-  "head_subject": "cycle 045005: ledger + regenerated derived artifacts (evidence only)"
+  "branch": "bench-dev-improved-051250-agent1",
+  "head_sha": "28712054",
+  "head_subject": "cycle 050157: ledger + regenerated derived artifacts (evidence only)"
  },
  "summary": {
   "cycles": 202,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
-  "latest_perf_index": 0.9936034184588282,
-  "latest_cycle": "050157",
-  "b1": 16.07683948300159,
-  "b8": 81.66679894266125,
-  "prefill_ms": 1331.47431910038,
-  "b1_delta": "+192.2% vs #1",
-  "b8_delta": "+113.7% vs #1",
-  "prefill_delta": "-4.1% vs #1"
+  "latest_perf_index": 1.043554161820279,
+  "latest_cycle": "172002",
+  "latest_cycle_decision": "accepted",
+  "latest_cycle_n": 76,
+  "b1": 16.231463287187903,
+  "b8": 79.23574815981877,
+  "prefill_ms": 1328.4919932484627,
+  "b1_delta": "+195.1% vs #1",
+  "b8_delta": "+107.4% vs #1",
+  "prefill_delta": "-4.3% vs #1"
  },
  "cycles": [
   {

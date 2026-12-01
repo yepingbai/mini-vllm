@@ -275,3 +275,45 @@ def test_load_versions_reads_the_real_index(tmp_path):
     (root / "v001" / "manifest.json").write_text(json.dumps({"version": "v001"}))
     (root / "index.json").write_text(json.dumps({"versions": [{"version": "v002"}]}))
     assert [v["version"] for v in dash.load_versions(root)] == ["v001", "v002"]
+
+
+# --------------------------------------------------------------------------- #
+# headline provenance -- the board must publish a shipped cycle, not the
+# newest cycle that happens to have numbers
+# --------------------------------------------------------------------------- #
+def _summary() -> dict:
+    return dash.build_model(dash.load_cycles(), [], dash.git_meta())["summary"]
+
+
+def test_headline_kpi_is_the_newest_accepted_sample():
+    """The board must never publish a rejected row as current performance.
+
+    RED before the fix: ``latest_measured`` returned rejected 050157
+    (perf_index 0.9936) while ``PERF_TREND.md`` reported accepted 172002
+    (1.043554) -- the two published artifacts disagreed about what "current"
+    means, and the board advertised a regression as the shipped state.
+    """
+    cycles = dash.load_cycles()
+    summary = _summary()
+    published = next(c for c in cycles if c["run_id"] == summary["latest_cycle"])
+    assert published["accepted"], (
+        f"board headline is {published['run_id']} ({published['decision']}, "
+        f"perf_index {published['perf_index']}); a rejected row must never be "
+        "published as current performance"
+    )
+    accepted_samples = [
+        c for c in cycles
+        if c["accepted"] and any(c["cases"][k]["candidate"] for k in dash.CASES)
+    ]
+    newest = max(accepted_samples, key=lambda c: (c["created_at"], c["run_id"]))
+    assert published["run_id"] == newest["run_id"]
+    assert summary["latest_perf_index"] == pytest.approx(newest["perf_index"])
+
+
+def test_summary_names_the_cycle_decision_and_index():
+    """The board must say *why* that cycle is the current one."""
+    cycles = dash.load_cycles()
+    summary = _summary()
+    published = next(c for c in cycles if c["run_id"] == summary["latest_cycle"])
+    assert summary["latest_cycle_decision"] == published["decision"] == "accepted"
+    assert summary["latest_cycle_n"] == published["n"]
