@@ -148,6 +148,25 @@ class SamplingParams:
             self.stop = [self.stop]
         # Empty stop strings would match immediately at position 0; drop them.
         self.stop = [s for s in (self.stop or []) if s]
+        # Type-check *after* the truthiness filter: ``None``/``""`` never reached
+        # the detokenizer either, so dropping them stays value-preserving, while
+        # every element that does reach it must be a real ``str`` -- otherwise
+        # ``max(len(s) ...)`` in ``IncrementalDetokenizer.__init__``
+        # (utils/detokenizer.py:60) and ``text.find(s)`` in ``_first_stop``
+        # (utils/detokenizer.py:122) raise a bare ``TypeError`` from the decode
+        # path instead of a 400 here, and ``max_stop_len`` below is not total.
+        for s in self.stop:
+            if not isinstance(s, str):
+                raise ValueError(f"stop must contain only strings, got {s!r}")
+        # Reject before ``int()``: ``int(None)`` raises a bare ``TypeError`` and
+        # ``int(1.9)``/``int(True)`` silently truncate to the wrong token id.
+        # ``bool`` is an ``int`` subclass, so it is rejected explicitly, as
+        # ``_require_int`` and ``seed`` above already do.
+        for t in self.stop_token_ids or []:
+            if isinstance(t, bool) or not isinstance(t, int):
+                raise ValueError(
+                    f"stop_token_ids must contain only integers, got {t!r}"
+                )
         self.stop_token_ids = [int(t) for t in (self.stop_token_ids or [])]
         # Bounded *after* the filter above: an all-blank list must still be free,
         # otherwise a request that stops on nothing would pay a 400.
