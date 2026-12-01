@@ -9,6 +9,13 @@ Usage::
 Exit code is 0 only when the gate passes.  Default is exact for every token;
 the explicit ``--allow-approx`` mode exists for separately approved numerical
 work and still enforces the higher-level thresholds.
+
+Two arms must both pass.  The sequential arm generates each golden case on its
+own (batch == 1); the batched arm drives all of them through one request, so it
+is the only arm that executes the b>1 attention/runner branch and the only one
+that exercises mixed prompt lengths in a single chunked prefill.  Before the
+batched arm existed a candidate could break batched decode -- the exact path a
+b8 throughput win comes from -- and still score 12/12.
 """
 
 from __future__ import annotations
@@ -77,6 +84,31 @@ def first_mismatch(expected: list[int], actual: list[int]) -> int | None:
     if len(expected) != len(actual):
         return min(len(expected), len(actual))
     return None
+
+
+def compare_batched(case: dict, result: dict, vocab_size: int) -> dict:
+    """Compare one batched result against its golden single-sequence tokens.
+
+    The batched arm drives every golden prompt through one request, so the
+    engine admits them together and the b>1 branch of the attention/runner is
+    the one that runs.  Greedy decoding has no cross-sequence dependency, so a
+    sequence must produce exactly the tokens it produced alone; the comparison
+    stays strict about length (``first_mismatch`` reports the shorter length
+    when one list is a prefix of the other).
+    """
+    expected = list(case["expected_token_ids"])
+    actual = [int(tok) for tok in result["token_ids"]]
+    mismatch = first_mismatch(expected, actual)
+    return {
+        "id": case["id"],
+        "prompt": case["prompt"],
+        "prompt_len": len(case["prompt_token_ids"]),
+        "expected_token_ids": expected,
+        "actual_token_ids": actual,
+        "exact": mismatch is None,
+        "first_mismatch": mismatch,
+        "invalid_token_ids": [tok for tok in actual if not (0 <= tok < vocab_size)],
+    }
 
 
 def main() -> None:
@@ -150,15 +182,59 @@ def main() -> None:
                 }
             )
             print(f"{case['id']}: {'exact' if is_exact else f'MISMATCH at {mismatch}'}")
+
+        # Batched-invariance arm.  Every case above is generated one at a time,
+        # so the whole gate only ever runs batch == 1: the b>1 gather/mirror
+        # branch of the attention path (and the runner's mirror setup) is never
+        # executed, even though b8 throughput is what the perf gate buys.  Run
+        # the same cases as ONE batched request and require identical tokens.
+        # The prompt lengths are deliberately mixed (4..17), so this also
+        # exercises chunked-prefill padding that 12 single-sequence runs cannot
+        # reach.  A candidate that speeds up b8 by breaking b>1 attention passes
+        # the sequential arm 12/12 and fails here.
+        batched_prompts = [list(case["prompt_token_ids"]) for case in golden["accuracy_cases"]]
+        batched_max_new = max(len(case["expected_token_ids"]) for case in golden["accuracy_cases"])
+        batched_results = engine.generate(
+            batched_prompts,
+            SamplingParams(
+                temperature=0.0,
+                max_tokens=batched_max_new,
+                ignore_eos=True,
+            ),
+            use_tqdm=False,
+        )
+        batched_cases = [
+            compare_batched(case, result, vocab_size)
+            for case, result in zip(golden["accuracy_cases"], batched_results)
+        ]
+        for row in batched_cases:
+            verdict = "exact" if row["exact"] else f"MISMATCH at {row['first_mismatch']}"
+            print(f"{row['id']} (batched): {verdict}")
     finally:
         engine.exit()
 
     total = len(cases)
     agreement = matched_tokens / total_tokens if total_tokens else 0.0
+    batched_total = len(batched_cases)
+    batched_exact = sum(1 for row in batched_cases if row["exact"])
+    batched_matched = sum(
+        1
+        for row in batched_cases
+        for want, got in zip(row["expected_token_ids"], row["actual_token_ids"])
+        if want == got
+    )
+    batched_tokens = sum(
+        max(len(row["expected_token_ids"]), len(row["actual_token_ids"])) for row in batched_cases
+    )
+    batched_agreement = batched_matched / batched_tokens if batched_tokens else 0.0
+    batched_invalid = [{"id": row["id"], "tokens": row["invalid_token_ids"]} for row in batched_cases if row["invalid_token_ids"]]
     if ARGS.allow_approx:
-        passed = exact >= ARGS.min_exact and agreement >= ARGS.min_token_agreement and not invalid
+        sequential_passed = exact >= ARGS.min_exact and agreement >= ARGS.min_token_agreement and not invalid
+        batched_passed = batched_exact >= ARGS.min_exact and batched_agreement >= ARGS.min_token_agreement and not batched_invalid
     else:
-        passed = exact == total and agreement == 1.0 and not invalid
+        sequential_passed = exact == total and agreement == 1.0 and not invalid
+        batched_passed = batched_exact == batched_total and batched_agreement == 1.0 and not batched_invalid
+    passed = sequential_passed and batched_passed
 
     payload = {
         "schema_version": 1,
@@ -178,6 +254,19 @@ def main() -> None:
         "token_agreement": agreement,
         "invalid_token_ids": invalid,
         "passed": passed,
+        "arms": ["sequential", "batched"],
+        "sequential_passed": sequential_passed,
+        "batched_passed": batched_passed,
+        "batched": {
+            "batch_size": batched_total,
+            "max_new_tokens": batched_max_new,
+            "exact": batched_exact,
+            "total": batched_total,
+            "token_agreement": batched_agreement,
+            "invalid_token_ids": batched_invalid,
+            "passed": batched_passed,
+            "cases": batched_cases,
+        },
         "cases": cases,
     }
     out = Path(ARGS.out)
@@ -185,7 +274,8 @@ def main() -> None:
     out.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n")
     print(
         f"{'PASS' if passed else 'FAIL'}: exact={exact}/{total}, "
-        f"token_agreement={agreement:.4f}, invalid={len(invalid)} -> {out}"
+        f"token_agreement={agreement:.4f}, invalid={len(invalid)}, "
+        f"batched={batched_exact}/{batched_total} -> {out}"
     )
     if not passed:
         raise SystemExit(1)
