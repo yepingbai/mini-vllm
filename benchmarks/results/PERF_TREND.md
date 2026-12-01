@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 193**
+- accepted / 总轮次：**8 / 194**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -215,6 +215,7 @@
 | 191 | `235932` | 2026-12-02T00:14:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | health-stall probe: 503 past MINI_VLLM_STALL_SECONDS and two new gauges; async engine is not in bench_gate.py's timed path (grep -c AsyncLLMEngine benchmarks/bench_gate.py = 0), accuracy 12/12 |
 | 192 | `001511` | 2026-12-02T01:01:04 | rejected | 1.000 | — → — | — → — | — → — | None/None | CPU KV sizer charges the paged pool but not the 280 MiB mirror it allocates next: real 3 GiB cgroup v2 scope OOM-kills the base tree (exit 137, dmesg) while the patch raises a named RuntimeError; auto-size branch is off the gate path (bench_gate pins num_kvcache_blocks=256), accuracy 12/12 |
 | 193 | `010139` | 2026-12-02T02:25:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness round: min_tokens permanently vetoed a stop string first seen inside the window, so 74/252 HTTP responses echoed the client's stop text and ran to max_tokens; 0/252 patched. Timed path untouched, perf_index recorded honestly as 1.0. |
+| 194 | `022616` | 2026-12-02T03:22:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness round: a non-streaming completion whose client hangs up is decoded to the last token and pins the decode slots (base 100/100/100 tokens and 4.7-5.2 s of blocked canary behind one closed tab; 0/0 tokens and <=2 ms after the fix). Timed path untouched, perf_index recorded honestly as 1.0. |
 
 ## 读图规则
 
