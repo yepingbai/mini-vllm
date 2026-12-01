@@ -336,13 +336,31 @@ class AsyncLLMEngine:
             self.engine.abort_request(seq.seq_id)
             self._finish(state, "abort")
             return
-        state.detokenizer = IncrementalDetokenizer(
-            self.engine.tokenizer,
-            stop=state.params.stop,
-            skip_special_tokens=state.params.skip_special_tokens,
-            min_tokens=state.params.min_tokens,
-            stop_token_ids=state.params.stop_token_ids,
-        )
+        # Construction is the one thing that can still fail *after* the Sequence
+        # was admitted (:323) and *before* it is bound to this request (:346).
+        # Left outside a boundary the exception escaped ``_submit`` ->
+        # ``_drain_requests`` -> the step loop's own ``except BaseException``
+        # (:291), which is strictly worse than a per-request failure: the worker
+        # thread dies (every concurrent and later request then fails with
+        # "engine is in a fatal state") and the admitted Sequence is stranded in
+        # ``scheduler.waiting`` -- ``_fail`` does not abort it, and ``_abort_all``
+        # only walks ``_requests``, which ``_fail_pending`` has already emptied.
+        # ``_fail_with`` is the existing bound-a-single-request path: abort the
+        # Sequence, drop the bookkeeping, hand this caller the real cause.
+        try:
+            state.detokenizer = IncrementalDetokenizer(
+                self.engine.tokenizer,
+                stop=state.params.stop,
+                skip_special_tokens=state.params.skip_special_tokens,
+                min_tokens=state.params.min_tokens,
+                stop_token_ids=state.params.stop_token_ids,
+            )
+        except BaseException as exc:
+            # ``seq`` is owned by this state alone: the cancelled branch above
+            # already returned, and ``add_request``'s failure branch never made
+            # a Sequence.  Exactly one abort, here.
+            self._fail_with(state, seq, exc)
+            return
         self._seq_to_request[seq.seq_id] = state.request_id
         self._totals["requests"] += 1
 
