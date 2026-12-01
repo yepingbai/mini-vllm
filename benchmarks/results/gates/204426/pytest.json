@@ -1,0 +1,7 @@
+{
+  "passed": 989,
+  "failed": 0,
+  "raw": "989 passed, 1 warning in 33.96s",
+  "baseline": 985,
+  "note": "full suite on branch bench-dev-improved-204426-agent1 with the rows>1 panel condition applied (commit 34ad88e) and all four panel-dispatch pins updated in the same commit. baseline 985 is the same tree with only linear.py reverted and the pins left as committed: that run is red by construction (4 failed: test_linear_layout::test_forced_four_panel_path_on_a_small_weight, test_lm_head_last_token::test_forced_large_panel_path_also_takes_one_row, test_models::test_linear_panel_count_switches_only_for_large_weights, test_linear_panel_dispatch_pin::test_large_weight_selects_panels_by_rows -> each reports [8] where it pinned [4] at rows==1). The 5th test that needed updating (test_linear_layout::test_head_rows_1_and_8_are_bit_exact) still passed torch.equal at rows==1 on the real 622 MB head, differing only on the panel-count assertion. Not a weakened suite: every updated test now pins BOTH halves (rows==1 -> _BMM_PANELS, rows>1 -> _BMM_PANELS_LARGE) plus the arithmetic equality, so a silent re-tune in either direction still fails. Transient note: a suite run made while benchmarks/results/gates/204426 existed but held no gate record shows 9 failed / 980 passed in the check_evidence scan-scope + prelease tests, because the real-archive walk requires every gate dir to carry gate.json or no_gate.json; that resolves once the 204426 record below is written and published, and the post-publish run is recorded in the ledger row."
+}

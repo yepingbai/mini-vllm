@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-01T20:43:15+0800",
+ "generated_at": "2026-12-01T21:02:14+0800",
  "git": {
-  "branch": "bench-dev-improved-203302-agent1",
-  "head_sha": "f40ab77d",
-  "head_subject": "evidence(200739): measured sub-threshold gate, ledger + snapshot + dashboard"
+  "branch": "bench-dev-improved-204426-agent1",
+  "head_sha": "34ad88e7",
+  "head_subject": "perf(204426): take 8 narrow bmm panels at rows==1, keep 4 wide panels for rows>1"
  },
  "summary": {
-  "cycles": 178,
+  "cycles": 179,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
-  "latest_perf_index": 1.027357705087405,
-  "latest_cycle": "200739",
-  "b1": 14.698422413414818,
-  "b8": 83.51209033673928,
-  "prefill_ms": 1347.3635027185082,
-  "b1_delta": "+167.2% vs #1",
-  "b8_delta": "+118.6% vs #1",
-  "prefill_delta": "-2.9% vs #1"
+  "latest_perf_index": 1.0099012193282082,
+  "latest_cycle": "204426",
+  "b1": 16.376729384443586,
+  "b8": 79.9002434275522,
+  "prefill_ms": 1308.2285393029451,
+  "b1_delta": "+197.7% vs #1",
+  "b8_delta": "+109.1% vs #1",
+  "prefill_delta": "-5.7% vs #1"
  },
  "cycles": [
   {
@@ -2153,6 +2153,18 @@
    "b1": null,
    "b8": null,
    "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 179,
+   "run_id": "204426",
+   "created_at": "2026-12-01T21:01:04+0800",
+   "decision": "rejected",
+   "perf_index": 1.0099012193282082,
+   "cumulative": 2.1118050198979734,
+   "b1": 16.376729384443586,
+   "b8": 79.9002434275522,
+   "prefill_ms": 1308.2285393029451,
    "perf_ok": false
   }
  ],
