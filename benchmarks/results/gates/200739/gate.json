@@ -1,0 +1,131 @@
+{
+ "cycle": "200739",
+ "kind": "gate",
+ "branch": "bench-dev-improved-200739-agent1",
+ "base_sha": "dc9b11b1639e939ceb4e764bd79f95bd1174624d",
+ "candidate_sha": "7c3f962e7af06f54a3559e041b148ed172aae612",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == dc9b11b; main stayed at 882232a and was never touched. The branch was cut from that tip. The gate measured the pre-commit worktree (comparison provenance dirty=true, which is why failure_reasons carries candidate_worktree_dirty); the measured content was committed unchanged as 7c3f962 immediately afterwards, so the diff between the measured tree and that commit is empty.",
+ "approved_proposal": "gemm-linear-200739",
+ "tl_approval": "SIGNED:gemm-linear-200739",
+ "tl_verdict": ".orchestrator/tl/200739.json",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.027357705087405,
+ "b8_tok_s": 83.51209033673928,
+ "b8_baseline_tok_s": 77.50095421866969,
+ "b8_basis": "Measured this cycle, paired ABBA over 4 rounds and two passes with opposite start order, 8 samples per side: decode_b8 primary_tok_s 77.50 -> 83.51 tok/s (ratio 1.07756, CV 1.80% / 1.54%). This is the case the change is aimed at and the one that moved.",
+ "b1_basis": "decode_b1 primary_tok_s 14.62 -> 14.70 tok/s (ratio 1.00531, CV 4.80% / 4.83%): inside the noise band, so the packed operand is neutral at batch 1 -- the row-1 GEMM was already reading the strided view at full speed and only the extra copy's cache behaviour changed.",
+ "prefill_basis": "prefill_512 ttft 1.3487 s baseline vs 1.3474 s candidate (ratio 1.000978, CV 1.32% / 1.03%): untouched, as designed -- prefill takes M=512 and falls through to plain F.linear.",
+ "one_variable": "The operand layout of the decode GEMMs: one contiguous [C, in, out/C] panel copy per weight, built once in ModelRunner after load, used by _linear instead of the [C, out/C, in].transpose(1,2) strided view. Panel counts, panel order, arithmetic order, thresholds, kernels and the prefill path are unchanged.",
+ "timed_path_untouched": false,
+ "timed_path_proof": [
+  "This round changes a timed path on purpose (mini_vllm/layers/linear.py +68/-12, mini_vllm/layers/embed_head.py +27/-2, mini_vllm/engine/model_runner.py +8/-0), so the comparison was measured rather than skipped: 4 rounds, warm engines, two passes with opposite start order, 8 samples per side, run alone on the host.",
+  "The copy is built outside any timed step: ModelRunner.__init__ walks the model once after load_model and calls pack_panels() before eval()/warmup, so no timed decode step contains the .contiguous().",
+  "The packed operand is the same GEMM: torch.equal against F.linear at rows 8 for the four 0.6B decode shapes and the 151,936-row head, and <=4.12e-4 absolute (2e-6 relative) at rows 1/2, where a contiguous operand lets BLAS pick a different kernel. That is far inside the 4.38e-3 minimum golden top-1/top-2 margin, and accuracy re-measured 12/12 exact token-for-token.",
+  "benchmarks/golden/**, benchmarks/bench_gate.py, benchmarks/check_accuracy.py, scripts/run_gate.py and every threshold are byte-identical to dc9b11b.",
+  "The contract is pinned by tests/test_linear_panel_pack.py (20 tests): bit-identity at rows 8, the tolerance at rows 1/2, the panel counts 8 and 4, the contiguous-vs-strided operand proven by recorded torch.bmm strides, the skip rules for biased/unaligned weights, the panel_weight=None fall-through, and pack_panels being idempotent and parameter-preserving.",
+  "Two repairs were required on top of the approved patch and are part of this commit: embed_head.py referenced _BMM_PANELS without importing it (NameError on the first pack_panels call, i.e. at every engine start), and the ModelRunner walk now tolerates a stand-in model object without .modules() (6 tests/test_seq_block_size.py cases build one). Neither changes what is measured."
+ ],
+ "why_not_accepted": "perf_index 1.02736 < 1.03. The change is real where it was aimed -- decode_b8 77.50 -> 83.51 tok/s, +7.76%, rounds 1.0788/1.0712/1.0843/1.0506 all in the same direction, the tightest CV of any case -- but batch-1 decode (1.0053) and prefill (1.0010) are flat, and perf_index is the geometric mean of all three, so a single-case win needs ~8.49% off one decode case to clear the bar and this delivers 7.76% on B8. The remaining ~0.7 pp is the difference between the offline pair measurement (head 1.1034x, decode GEMM 1.0598x, predicted index 1.0157) and what the cross-process gate resolves; it is not a missing lever but a short one.",
+ "defect_measured": "None in the measured path. The two defects found were in the approved patch itself and are fixed in this commit (missing _BMM_PANELS import; unguarded self.model.modules()). tests/test_linear_panel_pack.py would have caught both: 20 failed on dc9b11b and the head cases fail with the NameError on the un-repaired patch.",
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "1009 passed, 1 warning",
+  "passed": 1009,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "green": true,
+  "detail": "benchmarks/results/gates/200739/pytest.json",
+  "new_tests": 20,
+  "new_test_file": "tests/test_linear_panel_pack.py (new; red 20 failed on dc9b11b, green 20 passed on this tree)"
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "dc9b11b1639e939ceb4e764bd79f95bd1174624d"
+ },
+ "main_touched": false,
+ "rounds": [
+  1.017661835733415,
+  1.0284576535318106,
+  1.0250365090630764,
+  1.0222061028327238
+ ],
+ "round_details": [
+  {
+   "round": 1,
+   "order": "ABBA",
+   "start_order": "baseline-first",
+   "decode_b8": 1.0788059126578566,
+   "decode_b1": 0.9907751161241614,
+   "prefill_512": 0.9860343745002543,
+   "perf_index": 1.017661835733415
+  },
+  {
+   "round": 2,
+   "order": "BAAB",
+   "start_order": "baseline-first",
+   "decode_b8": 1.0712475884749575,
+   "decode_b1": 1.0026164407798146,
+   "prefill_512": 1.0128253533539906,
+   "perf_index": 1.0284576535318106
+  },
+  {
+   "round": 3,
+   "order": "ABBA",
+   "start_order": "candidate-first",
+   "decode_b8": 1.0842788910258594,
+   "decode_b1": 0.9990623581950432,
+   "prefill_512": 0.99422436732455,
+   "perf_index": 1.0250365090630764
+  },
+  {
+   "round": 4,
+   "order": "BAAB",
+   "start_order": "candidate-first",
+   "decode_b8": 1.0505945891636348,
+   "decode_b1": 1.0177221330565738,
+   "prefill_512": 0.998966740675617,
+   "perf_index": 1.0222061028327238
+  }
+ ],
+ "candidate_changed_files": [
+  "mini_vllm/layers/linear.py",
+  "mini_vllm/layers/embed_head.py",
+  "mini_vllm/engine/model_runner.py",
+  "tests/test_linear_panel_pack.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/200739.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/200739/accuracy.json",
+  "benchmarks/results/gates/200739/baseline_server_p1.log",
+  "benchmarks/results/gates/200739/baseline_server_p2.log",
+  "benchmarks/results/gates/200739/candidate_server_p1.log",
+  "benchmarks/results/gates/200739/candidate_server_p2.log",
+  "benchmarks/results/gates/200739/comparison.json",
+  "benchmarks/results/gates/200739/gate.json",
+  "benchmarks/results/gates/200739/pytest.json",
+  "benchmarks/results/gates/200739/pytest.log",
+  "benchmarks/results/gates/200739/raw.json",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/layers/embed_head.py",
+  "mini_vllm/layers/linear.py",
+  "tests/test_linear_panel_pack.py"
+ ],
+ "reason": "Gate ran and did not clear the bar, so no perf claim is made and the dev branch stays unmerged: perf_index 1.02736 < 1.03, while accuracy stayed 12/12 exact and the suite stayed green at 1009 passed, 0 failed. The approved change materialises the decode panel view as one contiguous [C, in, out/C] copy per weight at load time, replacing a transposed-descriptor GEMM over the 622 MB head. It moved exactly the case it targets -- decode_b8 77.50 -> 83.51 tok/s (+7.76%), every round in the same direction, CV 1.54% -- and left batch-1 decode (1.0053) and prefill (1.0010) where they were, which is 7.76% instead of the ~8.49% a single decode case needs to carry the geometric mean past 1.03. The branch is kept as the evidence trail; prerelease keeps dc9b11b's code and this row is the measured record of a real, sub-threshold lever."
+}
