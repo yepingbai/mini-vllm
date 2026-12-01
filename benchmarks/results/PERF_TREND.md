@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 153**
+- accepted / 总轮次：**8 / 154**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -175,6 +175,7 @@
 | 151 | `113341` | 2026-12-01T11:43:47 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | The packed branch of the weight loader returned its fused destination without resolving it, so a checkpoint declaring a missing layer was rejected inside the copy loop as AttributeError after every earlier parameter had been overwritten. It now resolves in phase 1 and raises the loader's named ValueError before any byte is copied; accuracy re-measured 12/12, gate checkpoint provably unaffected (311 keys, 0 orphans). |
 | 152 | `114408` | 2026-12-01T12:03:24 | rejected | 1.007 | 16.21 → 16.56 | 81.86 → 82.03 | 1315 → 1318 | 12/12 | /v1/detokenize had no vocabulary bound: [-1] returned 500 plus an OverflowError traceback, and ids at or above vocab_size returned 200 with the id silently dropped, so [3,128,4] answered 'w3 w4' for three ids sent, while /v1/completions already refused the same ids with a shaped 400. Fix reuses the in-module helpers and lands with a pin that is red on pristine 3015d8a (1 failed) and green patched (36 passed). Gate ran clean-tree at sha e8a8e55: perf_index 1.00724 < 1.03, the only failure reason, i.e. measured perf-neutral (A/A band centre 1.008); accuracy 12/12 exact; suite 905 passed with only the documented load-dependent llama flake, which also fails on pristine 3015d8a under the same load. Not merged; branch kept with the wip commit. |
 | 153 | `120420` | 2026-12-01T12:31:47 | rejected | 0.993 | 16.55 → 16.48 | 81.05 → 80.86 | 1314 → 1332 | 12/12 | perf_index=0.993<1.03 (rounds_not_consistent 0.987/0.995/0.981/0.990); accuracy 12/12. Read-only G1-binding audit cannot move timing. Suite red only on PRE-EXISTING base failures: test_gate_registry.py hardcodes 29 measured gates while 81e6fc6 moved the registry to 30 (fails identically on a pristine archive of 81e6fc6), plus the documented llama load flake. |
+| 154 | `123215` | 2026-12-01T12:47:40 | rejected | 0.991 | 16.68 → 16.33 | 81.13 → 81.61 | 1313 → 1327 | 12/12 | perf_index=0.9913<1.03 (b1 trough 0.979, b8 +0.58%; rounds 1.004/1.008/0.981/0.994); accuracy 12/12; suite GREEN 905 passed. Tooling round: G1 now reads the shipped counts (7 red dirs were filed as null) and the registry tripwire derives from measured_entries (prerelease had been deterministically red since 81e6fc6). |
 
 ## 读图规则
 
