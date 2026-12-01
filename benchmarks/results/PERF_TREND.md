@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 161**
+- accepted / 总轮次：**8 / 162**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -183,6 +183,7 @@
 | 159 | `140620` | 2026-12-01T14:25:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | No perf claim; spent on the round's most severe live defect: one over-long prompt in a multi-prompt generate() orphans the sequences already admitted and every later generate() for any caller dies at the detokenizers lookup until restart (undetected, unrecoverable in-process, self-propagating, ordinary input). Batch admission is now all-or-nothing via Scheduler.abort(); the rollback branch is unreachable in all three gate cases, so no gate was burned. |
 | 160 | `142609` | 2026-12-01T14:39:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | No perf claim; spent on the archive's own audit trail, the highest-priority recorded carry-over from 140620. Every accepted ledger row's perf_index is now replayed exactly from that row's own stored samples, and a mismatch is an unconditional, threshold-free ERROR (8/8 reproduce at 0.0e+00; a x1.10 tamper on 172002 fails the validator). The dispersion half stays advisory behind one constant keyed on created_at, so all existing rows remain WARN (13 -> 16) and the intact tree still exits 0 with 0 errors. |
 | 161 | `150015` | 2026-12-01T15:16:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | No perf claim; spent on the live ordinary-path defect at the head of the queue since 140620: a dead engine answered stream=true with HTTP 200 and a terminal data: [DONE] while /health said 503 and stream=false said 500, so a cheap status-plus-terminator check recorded success. A fatal engine is now refused before the status line is committed, through the same handler as the non-stream 500, and a fatal mid-stream stops after one error frame with no usage chunk and no [DONE]. |
+| 162 | `151625` | 2026-12-01T15:33:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | No perf claim; the cycle was spent on the archive's own record, which is what the release standard asks the evidence chain to protect. A11 replays an accepted row against itself, so a coherent forgery - edit a stored sample and rewrite perf_index to match - passes today and, on 172002, even silences its own advisory. A12 opens the one independent in-archive witness the row itself cites and compares it leaf-for-leaf, fails closed on an emptied witness, leaves A10's jurisdiction intact, and keeps the intact archive at exit 0 / 0 errors / 16 byte-identical WARNs. No gate was run because no proposal requested one and none could pass one: every candidate this round was a read-only validator change, an HTTP-surface refusal, an init-time memory-oracle no-op, a test-only pin, a retirement memo or registry prose - so a 4-round gate could only sample the 0.97-1.03 A/A null band. |
 
 ## 读图规则
 
