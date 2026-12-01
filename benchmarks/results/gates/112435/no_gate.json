@@ -1,0 +1,78 @@
+{
+ "cycle": "112435",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-112435-agent1",
+ "base_sha": "f653001",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == f65300109d184260fdfc8e896946af38c89321f9; main stayed at 882232a. The dev branch was cut from that tip.",
+ "approved_proposal": "ds-112435",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "How the per-step seed of a seeded row is derived. ModelRunner.prepare_seeds used to hand Sampler._seeded_multinomial the constant request seed, and that function builds a fresh torch.Generator and calls manual_seed() on every step, so the stream restarted at the same state each step. The new mix_seed_with_step() advances the seed with seq.num_completion_tokens (step 0 left at the request seed). Nothing else changes: the greedy short-circuit, the unseeded global-stream fallback, the temperature/top-k/top-p/penalty arithmetic, distributions per step and the gate's greedy workload are untouched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff f653001 --stat:  5 files changed, 161 insertions(+), 5 deletions(-)",
+  "prepare_seeds returns None for a wholly unseeded batch (model_runner.py), so the greedy gate batch allocates nothing and enters no sampler branch; the added arithmetic runs once per seeded row per step and never on the gate path.",
+  "the gate was not invoked as a timing gate: no timing was burned, so perf_index is recorded 1.0 and b8_tok_s is the carried accepted level 79.23574815981877",
+  "the accuracy bar is untouched and re-measured on the patched tree: 12/12 exact, token_agreement 1.0000, invalid 0 (benchmarks/results/gates/112435/accuracy.json)"
+ ],
+ "reason": "A seeded, temperature>0 request re-seeded its per-row generator to the SAME state at every decode step, so the draw repeated for as long as the row probabilities were stable: the request did not sample. Measured on pristine f653001 with the real Sampler (uniform row 5 x 0.2, T=0.7, seed=7, 12 steps): [1,1,1,1,1,1,1,1,1,1,1,1], while advancing the seed per step gives [1,2,4,1,0,3,2,4,4,0,3,1]. End to end through LLM.generate the token ids were [123,123,123,123,123]. Nothing detects it: no error, no log, no counter; the gate/accuracy workload is greedy (temperature 0) so 12/12 stays green on the broken tree; tests/test_sampler_seed.py only compared runs at the same step, and two existing goldens (tests/test_sampler_degenerate_row_fallback.py HEALTHY_TOKENS and tests/test_sampling_params_top_k_range.py SEEDED_TOKENS) had the collapse itself written down as the expected healthy output, so the suite was actively green on the defect. The damage is unrecoverable (the emitted tokens are the product, and a caller that asked for a seed got a degenerate sequence) and self-propagating (every seeded sampling request on the ordinary path, with no way for the operator to notice).",
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "mode": "exact",
+  "git_commit": "075d847ab5aa20beaae9f7965d6cf2241462824e",
+  "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+  "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+  "invalid_token_ids": []
+ },
+ "red_on_base": {
+  "how": "python /tmp/probe_base_seed.py against a git archive of f653001 with PYTHONPATH pinned to that tree",
+  "constant_seed_12_steps": [
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1,
+   1
+  ],
+  "advancing_seed_12_steps": [
+   1,
+   2,
+   4,
+   1,
+   0,
+   3,
+   2,
+   4,
+   4,
+   0,
+   3,
+   1
+  ],
+  "end_to_end_before": [
+   123,
+   123,
+   123,
+   123,
+   123
+  ],
+  "end_to_end_after": [
+   123,
+   88,
+   104,
+   100,
+   110
+  ]
+ }
+}

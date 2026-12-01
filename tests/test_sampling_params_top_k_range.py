@@ -39,7 +39,10 @@ ENGINE_KWARGS = dict(
 
 # Measured on the unpatched base sha e921f6c for this exact prompt/params.
 GREEDY_TOKENS = [5, 93, 100]
-SEEDED_TOKENS = [123, 123, 123, 123, 123]
+# SEEDED_TOKENS was [123] * 5 before 112435: that literal recorded the
+# per-step re-seeding collapse (constant seed -> same draw every step), not
+# healthy sampling.  Re-recorded on the patched tree.
+SEEDED_TOKENS = [123, 88, 104, 100, 110]
 
 
 @pytest.fixture(scope="module")
