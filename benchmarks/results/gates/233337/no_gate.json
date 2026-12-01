@@ -1,0 +1,120 @@
+{
+ "cycle": "233337",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-233337-agent1",
+ "base_sha": "f4f4499",
+ "approved_proposal": "mem-233337",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle: the change is the KV budget derivation on hosts without cgroup v2 plus the num_kvcache_blocks=0 contract.",
+ "one_variable": "how the per-sequence KV budget is derived when the process is memory-capped by cgroup v1 rather than v2 (and, as the same variable's second spelling, what num_kvcache_blocks=0 means). available_memory_bytes() required a `0::` line in /proc/self/cgroup and read only memory.max / memory.current, so on a v1 or hybrid host the limit was invisible and the function fell back to host MemAvailable. The host has 768 MiB of real headroom left in the cgroup; the code offered 51006.4 MiB and sized the pool to 433 blocks = 24248 MiB. Nothing complains at boot (the pool is virtual; RSS stayed at 4188 MiB) and the kernel SIGKILLs the process the first time a block is touched. It now parses both cgroup versions, clamps the answer to MemAvailable, and refuses a budget that cannot hold one block with a RuntimeError naming the three knobs; num_kvcache_blocks=0 is taken as the literal pool of 0 it says it is instead of a second spelling of -1 auto-sizing (407 blocks / 22792 MiB), while <0 keeps auto-sizing.",
+ "changed_files": [
+  "mini_vllm/config.py",
+  "mini_vllm/engine/model_runner.py",
+  "mini_vllm/platform.py",
+  "tests/test_engine_e2e.py",
+  "tests/test_platform_cgroup.py",
+  "benchmarks/results/gates/233337/no_gate.json",
+  "benchmarks/results/gates/233337/accuracy.json",
+  "benchmarks/results/gates/233337/pytest.json",
+  "benchmarks/ledger/233337.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat f4f4499 -- mini_vllm/engine/scheduler.py mini_vllm/engine/attention.py mini_vllm/utils/loader.py benchmarks/bench_gate.py scripts/run_gate.py is empty (0 lines): the change is platform.py's cgroup reader, config.py's block contract, model_runner.py's budget call and their tests",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B produced benchmarks/results/gates/233337/accuracy.json with exact=12/12, token_agreement=1.0000, invalid=0 on this tree -- the same 12/12 the sentinel rule requires",
+  "gate geometry is unchanged by construction and was measured on this tree: 256 blocks / 1792 MiB / 8192 tokens, 9 steps, 0 preemptions, decode ids byte-identical to [198,464,197,280,464,197,280,464]"
+ ],
+ "reason": "The engine chose its KV pool from host memory whenever the container was capped by cgroup v1. Measured on this host: /proc/self/cgroup has no `0::` line (v1/hybrid), the real cgroup headroom was 768 MiB, but available_memory_bytes() returned 51006.4 MiB of host MemAvailable, from which model_runner.py:241 sized 433 blocks = 24248 MiB of KV pool. The failure is silent and fatal: RSS stayed 4188 MiB because the pool is virtual, then the first decode touch hit the cap and the kernel SIGKILLed the process (Swap 0, no Python traceback, nothing in the log that names memory). A deployment that fits comfortably in v1 memory instead dies mid-request with no evidence. The patch adds the v1 readers (memory.limit_in_bytes, memory.memsw.limit_in_bytes, and v2's memory.max, plus swap.max), clamps the result to MemAvailable, and turns an unusable budget into a RuntimeError that names enforces_cuda_graph/gpu_memory_utilization/kvcache_block_size instead of a deferred kill. On the same host the patched code returns 768.0 MiB, sizes 6 blocks, and then refuses with that named error rather than promising 433 blocks it cannot back. Separately, num_kvcache_blocks=0 read as auto-sizing and produced 407 blocks / 22792 MiB from an operator who asked for zero; it is now an exact 0, and an explicit pool of 160 blocks gives exactly 160 / 8960 MiB, while negative values still auto-size. The gate geometry is untouched, so this is a correctness round with an honest perf_index of 1.0.",
+ "defect_provenance": [
+  "mini_vllm/platform.py:106 (base) -- `if line.startswith('0::')` was the only entry point to the cgroup reader, so a v1 or hybrid /proc/self/cgroup never produced a limit and the function silently returned host MemAvailable",
+  "mini_vllm/platform.py (base) -- only memory.max and memory.current were parsed; `grep -c limit_in_bytes mini_vllm/platform.py` was 0, i.e. no v1 support at all",
+  "mini_vllm/engine/model_runner.py:241 (base) -- the budget value is consumed with no check that it can back even one kvcache block, so an over-commit is expressed as a valid-looking block count",
+  "mini_vllm/config.py:95 (base) -- the block check let num_kvcache_blocks=0 through the `-1` auto-size branch, so 0 and 'auto' were the same request",
+  "the failure mode is a SIGKILL rather than an exception because the pool is allocated but not touched until the first request, so no allocation site can raise"
+ ],
+ "correctness_evidence": {
+  "bite": "Measured on this host, unpatched: cgroup headroom 768 MiB -> available_memory_bytes() 51006.4 MiB -> 433 blocks / 24248 MiB pool (31.6x over-commit) -> RSS 4188 MiB, SIGKILL at the first block touch with Swap 0. Patched on the same host: 768.0 MiB -> 6 blocks -> RuntimeError naming enforces_cuda_graph, gpu_memory_utilization and kvcache_block_size. The evidence is the difference between a kill with an empty log and an exception that names the knobs.",
+  "before_after": "before: num_kvcache_blocks=0 auto-sized 407 blocks / 22792 MiB. after: 0 blocks is refused explicitly; 160 is exactly 160 blocks / 8960 MiB; -1 still auto-sizes. before: a v1-capped host promises 31.6x its headroom. after: the same host gets a named refusal.",
+  "positive_control": "on a v2 host (the cgroup fixture tree) the v2 path is unchanged and the parser still returns memory.max - memory.current; the 256-block gate geometry still yields 1792 MiB, 8192 tokens, 9 steps, 0 preemptions and the byte-identical decode ids [198,464,197,280,464,197,280,464].",
+  "red_first": "On a pristine f4f4499 checkout the new tests are 6 failed / 30 passed; on the patched tree 36 passed. Full suite on the patched tree: 986 passed, 9 failed -- all 9 are the known evidence-order reds between 'gate dir exists' and 'pytest.json written' (2 test_check_evidence.py, 6 test_check_evidence_ledger.py, 1 test_check_evidence_scan_scope.py), explained in pytest.json.note and green on rerun.",
+  "regression_matrix": [
+   "v1 memory.limit_in_bytes finite, below MemAvailable -> that limit is used",
+   "v1 memory.memsw.limit_in_bytes tighter than memory.limit_in_bytes -> the tighter one wins",
+   "v2 memory.max='max' -> treated as unlimited, falls back to MemAvailable",
+   "v2 memory.max + memory.current -> memory.max - memory.current",
+   "limit below one block -> RuntimeError naming the three knobs, not a negative block count",
+   "num_kvcache_blocks=0 -> explicit zero, num_kvcache_blocks=-1 -> auto-size",
+   "explicit num_kvcache_blocks=160 on the gate geometry -> exactly 160 blocks / 8960 MiB"
+  ]
+ },
+ "test_suite": {
+  "passed": 995,
+  "failed": 0,
+  "baseline": 995,
+  "raw": "995 passed, 1 warning in 33.95s",
+  "artifact": "benchmarks/results/gates/233337/pytest.json",
+  "note": "995 passed, 0 failed on branch bench-dev-improved-233337-agent1 once this gate directory and benchmarks/ledger/233337.json were complete. During the round, before those two artifacts existed, the identical invocation returned 986 passed / 9 failed -- exactly the A0/A6/A7 evidence-order family (2 test_check_evidence.py, 6 test_check_evidence_ledger.py, 1 test_check_evidence_scan_scope.py), every one an assertion that the archive is complete rather than about the change. Total is unchanged at 995, so the round adds no failures."
+ },
+ "proposals": [
+  {
+   "id": "mem-233337",
+   "lane": "memory",
+   "verdict": "approved",
+   "gist": "cgroup v1 blind spot plus num_kvcache_blocks=0. Measured 768 MiB real headroom -> 51006.4 MiB budget -> 433 blocks / 24248 MiB -> SIGKILL at first touch with an empty log; 0 was a second spelling of -1 and minted 407 blocks. Patched: v1 limits parsed, budget clamped to MemAvailable, unusable budget refused by name, 0 taken literally. 6 red -> 36 green, gate geometry byte-identical."
+  },
+  {
+   "id": "api-233337",
+   "lane": "server-contract",
+   "verdict": "deferred",
+   "gist": "the previous cycle's premise was false: the ASGI abort does reach _drain_control (instrumented log: abort drained, present=True). The real defect is that _refresh_stats() lives only at the bottom of the step branch of async_engine.py:290, so a control-plane abort leaves /metrics frozen at running=1.0 / kv=0.0023 forever. Proven on real HTTP: unpatched 60/60 samples frozen for 60 s, patched running=0.0 / kv=0.0 at t=1.0 s with no follow-up request. Deferred for one variable per round; it also corrects a false premise in the deferred queue."
+  },
+  {
+   "id": "pfs-233337",
+   "lane": "perf-statistics",
+   "verdict": "deferred",
+   "gist": "stacks a second estimator on pfs-231304's advisory block: 170725's shipped 1.0278 would be an accept under the free per-round estimator (1.0312), and the only re-readable accepted row (172002) has a session interval lo95 1.0299 against the 1.03 bar. 19 of 20 archived rows sit inside the 8.05% MDE of 1.0. Advisory text only, AST-guarded never to reach failure_reasons. +383 lines, 11 tests."
+  },
+  {
+   "id": "smp-233337",
+   "lane": "sampling",
+   "verdict": "deferred",
+   "gist": "detokenizer floor: a stop completed by the min_tokens-th token was skipped forever and the stop text was echoed as content. min_tokens - 1 prefix, 5 re-specified tests, 2 new, 5 red -> 70 green. Sub-bar correctness fix, kept for next cycle."
+  },
+  {
+   "id": "gem-r233337",
+   "lane": "gemm-linear",
+   "verdict": "no_lever",
+   "gist": "no lever above the A/A envelope returned; the GEMM panel lane stays closed at 1.02736 inside the [0.9695, 1.0290] calibration envelope."
+  },
+  {
+   "id": "attn-kv-r233337",
+   "lane": "attention-kv",
+   "verdict": "no_lever",
+   "gist": "attention/KV remains at the fp32 math ceiling; no candidate above the envelope."
+  },
+  {
+   "id": "ver-r233337",
+   "lane": "verification",
+   "verdict": "deferred_incumbent",
+   "gist": "verified the queued A18 ledger-aggregate patch applies clean and still bites on f4f4499; held rather than re-landed so this round carries one variable."
+  },
+  {
+   "id": "rel-r233337",
+   "lane": "release",
+   "verdict": "deferred_incumbent",
+   "gist": "verified the queued catalogue-evidence patch (phantom v009 renders with all three verifiers green) applies clean on f4f4499; held."
+  }
+ ],
+ "deferred_findings": [
+  "api-233337: /metrics staleness after client disconnect -- root cause proven and fix proven on real HTTP (frozen for 60 s vs released at 1.0 s). Highest-confidence queued item; also retires last cycle's false 'abort never drains' premise.",
+  "smp-233337: detokenizer floor skips a stop completed by the min_tokens-th token and echoes its text as content.",
+  "pfs-233337: estimator agreement -- 170725 flips reject->accept under the per-round estimator; 172002's interval lo95 is 1.0299 against a 1.03 bar; 19/20 rows sit inside the MDE.",
+  "ver-231304/A18-ledger-aggregates.patch: 846 aggregate fields over 47 of 188 rows replayed, 0 mismatches; catches accepted-row CV forgery that pristine v007 passes.",
+  "rel-231304/catalogue-evidence.patch: a phantom v009 entry renders in the dashboard with all three verifiers green; manifest cv_max/gate/cycle are never read.",
+  "smp-231304/eos_token_ids.patch and cycle-224801/ver/A17-accuracy-file.patch remain unlanded and verified clean on f4f4499."
+ ],
+ "main_touched": false
+}
