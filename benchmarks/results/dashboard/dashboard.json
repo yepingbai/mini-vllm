@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T16:18:52+0800",
+ "generated_at": "2026-12-01T16:33:52+0800",
  "git": {
-  "branch": "bench-dev-improved-160658-agent1",
-  "head_sha": "c7354119",
-  "head_subject": "feat(160658): A14 binds each ledger row's citation to its own cycle"
+  "branch": "bench-dev-improved-161911-agent1",
+  "head_sha": "d2938aa4",
+  "head_subject": "evidence(161911): no-gate record for api-server-161911 (stop/stop_token_ids cap)"
  },
  "summary": {
-  "cycles": 165,
+  "cycles": 166,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 0.992630839088761,
@@ -1991,6 +1991,18 @@
    "n": 165,
    "run_id": "160658",
    "created_at": "2026-12-01T16:18:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 166,
+   "run_id": "161911",
+   "created_at": "2026-12-01T16:33:50+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
