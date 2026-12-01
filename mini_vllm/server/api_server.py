@@ -60,6 +60,32 @@ def _normalize_prompts(prompt) -> list:
     raise HTTPException(status_code=400, detail="prompt must be a string, token list or a list of them")
 
 
+def _model_vocab_size(engine) -> int | None:
+    """The embedding table's row count, or ``None`` when it cannot be trusted.
+
+    A prompt token id outside ``[0, vocab_size)`` passes the request schema as a
+    plain ``int`` and is only detected by ``F.embedding`` on the engine thread,
+    where the resulting ``IndexError`` kills the step loop and with it every
+    later request.  The bound must therefore be known before the engine sees the
+    prompt; an unknown bound fails closed instead of skipping the check.
+    """
+    try:
+        vocab_size = engine.config.vocab_size
+    except Exception:  # noqa: BLE001 - any failure means "cannot determine"
+        return None
+    if isinstance(vocab_size, bool) or not isinstance(vocab_size, int) or vocab_size <= 0:
+        return None
+    return vocab_size
+
+
+def _first_invalid_token_id(prompt: list[int], vocab_size: int) -> int | None:
+    """The first id in ``prompt`` that the embedding table cannot represent."""
+    for token_id in prompt:
+        if token_id < 0 or token_id >= vocab_size:
+            return token_id
+    return None
+
+
 def _unauthorized(detail: str = "invalid or missing API key") -> JSONResponse:
     return JSONResponse(
         status_code=401,
@@ -308,7 +334,27 @@ def create_app(
         prompts = _normalize_prompts(body.prompt)
         if not prompts:
             raise HTTPException(status_code=400, detail="prompt must not be empty")
+        token_prompts = [prompt for prompt in prompts if isinstance(prompt, list)]
+        vocab_size = _model_vocab_size(engine) if token_prompts else None
+        if token_prompts and vocab_size is None:
+            # Without the vocabulary bound the ids cannot be checked, and one
+            # unchecked id is fatal to the whole engine; refuse the request.
+            return error_response(
+                500,
+                "cannot validate prompt token ids: the model vocabulary size is unavailable",
+                type_="server_error",
+            )
         for prompt in prompts:
+            if isinstance(prompt, list):
+                bad_id = _first_invalid_token_id(prompt, vocab_size)
+                if bad_id is not None:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=(
+                            f"prompt token id {bad_id} is outside the model vocabulary "
+                            f"[0, {vocab_size})"
+                        ),
+                    )
             length = len(prompt) if isinstance(prompt, list) else len(tokenizer.encode(prompt))
             if length >= max_model_len:
                 raise HTTPException(
