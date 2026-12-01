@@ -372,3 +372,253 @@ def test_the_report_is_byte_identical_across_runs(tmp_path):
     first, second = scan(gates)[0], scan(gates)[0]
     assert a11(first) == a11(second)
     assert a11(first), "the fixture must actually produce findings"
+
+
+# --- A12: an accepted row is bound to the artifact it cites -----------------
+#
+# A11 replays a row against itself: edit a stored sample AND rewrite perf_index
+# to whatever the edited medians now produce, and the forgery reproduces its own
+# number exactly. The ``gate_artifact`` the row itself names is the only
+# in-archive witness of what the gate measured, so A12 re-reads it and compares
+# leaf for leaf -- one more existing document per accepted row, no threshold.
+#
+# Honest limit, and it is a COVERAGE limit, not a tolerance one: only 1 of the 8
+# accepted rows in this archive names a witness that still exists in the tree
+# (172002); the seven legacy v001-v007 rows declare no gate_artifact at all, so
+# A12 buys COHERENCE between two in-archive documents, never provenance. A
+# forger who edits the row and its artifact together -- or who simply re-runs the
+# gate on a different tree -- is untouched by it, and nothing hashes the artifact.
+
+def a12(report, level=None):
+    return [f for f in report if f["check"].startswith("A12-")
+            and (level is None or f["level"] == level)]
+
+
+def real_artifact(cycle="172002"):
+    """The one cited comparison record that survives in this archive."""
+    return json.loads((ROOT / "benchmarks" / "results" / "gates" / cycle
+                       / "comparison.json").read_text(encoding="utf-8"))
+
+
+def bind_cycle(ledger, gates, cycle, art, **row_over):
+    """Write a cited artifact plus the row record_ledger.py would copy from it."""
+    art = json.loads(json.dumps(art))          # deep copy: tamper one, not both
+    gate = gates / cycle
+    gate.mkdir(parents=True, exist_ok=True)
+    (gate / "comparison.json").write_text(json.dumps(art), encoding="utf-8")
+    row = {
+        "run_id": cycle, "decision": "accepted",
+        "gate_artifact": f"benchmarks/results/gates/{cycle}/comparison.json",
+        "kind": art["kind"], "config": art["config"], "rounds": art["rounds"],
+        "metrics": art["metrics"], "failure_reasons": art["failure_reasons"],
+        "candidate": art["candidate"], "baseline": art["baseline"],
+        "provenance": art["provenance"], "perf_index": art["perf_index"],
+        "model": {"path": art["model"], "sha256": art["model_sha256"]},
+        "accuracy": {k: art["accuracy"][k]
+                     for k in ("passed", "exact", "total", "token_agreement")},
+    }
+    row.update(row_over)
+    (ledger / f"{cycle}.json").write_text(json.dumps(row), encoding="utf-8")
+    return row, art
+
+
+def test_a_coherent_forgery_is_caught_by_the_artifact_it_cites(tmp_path):
+    """A11's blind spot: the row still reproduces its own rewritten index.
+
+    One stored sample is scaled by 1.10 and perf_index is rewritten to exactly
+    what the edited medians replay to, so A11 -- which only compares the row with
+    itself -- has nothing to say; the untouched artifact still holds the truth.
+    """
+    _, ledger, gates = archive(tmp_path)
+    row, art = bind_cycle(ledger, gates, "090301", real_artifact())
+    vals = row["metrics"]["decode_b8"]["candidate"]["primary_tok_s_values"]
+    vals[3] = vals[3] * 1.10
+    _, replayed = ce._a11_replay(row["metrics"])
+    assert replayed != art["perf_index"], "the fixture must actually move the index"
+    row["perf_index"] = replayed
+    (ledger / "090301.json").write_text(json.dumps(row), encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert a11(report, "ERROR") == [], "A11 is self-consistent by construction"
+    assert [f["check"] for f in bad] == ["A12-row-vs-artifact"], bad
+    assert "metrics.decode_b8.candidate.primary_tok_s_values" in bad[0]["msg"]
+    assert repr(replayed) in bad[0]["msg"] and repr(art["perf_index"]) in bad[0]["msg"]
+    assert bad[0]["path"].endswith("090301.json")
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+
+def test_editing_only_the_cited_artifact_is_an_error(tmp_path):
+    """The symmetric direction: the row is pristine, its witness was rewritten."""
+    _, ledger, gates = archive(tmp_path)
+    row, art = bind_cycle(ledger, gates, "090311", real_artifact())
+    art["perf_index"] = 1.0772402106488101   # the artifact alone is rewritten
+    (gates / "090311" / "comparison.json").write_text(json.dumps(art),
+                                                      encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A12-row-vs-artifact"], bad
+    assert bad[0]["msg"].startswith(
+        "this accepted row and the artifact it cites")
+    assert f"perf_index: row {row['perf_index']!r} vs artifact 1.0772402106488101" \
+        in bad[0]["msg"], bad[0]["msg"]
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+
+def test_an_emptied_artifact_cannot_silence_the_binding(tmp_path):
+    """A10 proves the path resolves; {} and [] must not turn that into a pass."""
+    _, ledger, gates = archive(tmp_path)
+    bind_cycle(ledger, gates, "090321", real_artifact())
+    for cycle, payload in (("090322", "{}"), ("090323", "[]")):
+        # The row is a copy of 172002's projection; only its witness is emptied.
+        bind_cycle(ledger, gates, cycle, real_artifact())
+        (gates / cycle / "comparison.json").write_text(payload, encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A12-artifact-unreadable"] * 2, bad
+    assert sorted(f["cycle"] for f in bad) == ["090322", "090323"]
+    assert all("not a comparison record" in f["msg"] for f in bad)
+    # 090321 is intact and still binds, so the check is not simply refusing all.
+    assert not [f for f in report if f["cycle"] == "090321"]
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+
+def test_a_truncated_witness_reports_both_counts(tmp_path):
+    """Different shape inside the subtree: say what each side holds."""
+    _, ledger, gates = archive(tmp_path)
+    row, art = bind_cycle(ledger, gates, "090331", real_artifact())
+    art["metrics"]["decode_b8"]["candidate"]["primary_tok_s_values"].pop()
+    (gates / "090331" / "comparison.json").write_text(json.dumps(art),
+                                                      encoding="utf-8")
+    _, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A12-row-vs-artifact"], bad
+    assert "metrics.decode_b8.candidate.primary_tok_s_values: row has 8 " \
+           "entries, artifact has 7" in bad[0]["msg"], bad[0]["msg"]
+
+
+def test_a_stale_witness_from_another_cycle_is_an_error(tmp_path):
+    """A foreign comparison record copied into the cited path cannot witness."""
+    _, ledger, gates = archive(tmp_path)
+    bind_cycle(ledger, gates, "090341", real_artifact())
+    other = json.loads((ROOT / "benchmarks" / "results" / "gates" / "120804"
+                        / "comparison.json").read_text(encoding="utf-8"))
+    (gates / "090341" / "comparison.json").write_text(json.dumps(other),
+                                                      encoding="utf-8")
+    _, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A12-row-vs-artifact"], bad
+    assert "baseline.sha" in bad[0]["msg"], bad[0]["msg"]
+
+
+def test_a_faithful_row_binds_with_no_finding_and_the_report_is_stable(tmp_path):
+    """The false-positive guard: a verbatim copy must stay silent, twice."""
+    _, ledger, gates = archive(tmp_path)
+    bind_cycle(ledger, gates, "090351", real_artifact())
+    first, second = scan(gates)[0], scan(gates)[0]
+    assert a12(first) == [] and a12(second) == []
+    assert first == second, "the report must be byte-identical across runs"
+    assert not [f for f in first if f["level"] == "ERROR"], first
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 0
+
+
+def test_perf_index_agrees_at_a11s_band(tmp_path):
+    """1e-10 relative is inside A11's 1e-9; 1e-6 is not."""
+    _, ledger, gates = archive(tmp_path)
+    _, art = bind_cycle(ledger, gates, "090361", real_artifact())
+    base = art["perf_index"]
+    art["perf_index"] = base * (1.0 + 1e-10)
+    (gates / "090361" / "comparison.json").write_text(json.dumps(art),
+                                                      encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert a12(report) == [], "1e-10 relative is A11's own replay slack"
+    _, art = bind_cycle(ledger, gates, "090362", real_artifact())
+    art["perf_index"] = base * (1.0 + 1e-6)
+    (gates / "090362" / "comparison.json").write_text(json.dumps(art),
+                                                      encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert [f["cycle"] for f in bad] == ["090362"], bad
+    assert [f["check"] for f in bad] == ["A12-row-vs-artifact"]
+
+
+def test_stored_samples_agree_at_1e_12(tmp_path):
+    """Samples are a copy, so the band is a thousand times tighter than A11's."""
+    _, ledger, gates = archive(tmp_path)
+    _, art = bind_cycle(ledger, gates, "090371", real_artifact())
+    vals = art["metrics"]["decode_b1"]["baseline"]["primary_tok_s_values"]
+    vals[0] = vals[0] * (1.0 + 1e-13)
+    (gates / "090371" / "comparison.json").write_text(json.dumps(art),
+                                                      encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert a12(report) == [], "a JSON round-trip ulp must not fail a row"
+    _, art = bind_cycle(ledger, gates, "090372", real_artifact())
+    vals = art["metrics"]["decode_b1"]["baseline"]["primary_tok_s_values"]
+    vals[0] = vals[0] * (1.0 + 1e-5)
+    (gates / "090372" / "comparison.json").write_text(json.dumps(art),
+                                                      encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert [f["cycle"] for f in bad] == ["090372"], bad
+    assert [f["check"] for f in bad] == ["A12-row-vs-artifact"], bad
+
+
+def test_a12_does_not_steal_a10s_jurisdiction(tmp_path):
+    """Every citation defect stays A10's, exactly once, with no A12 echo."""
+    _, ledger, gates = archive(tmp_path)
+    # (a) an accepted row that names no artifact at all (the 7 legacy rows)
+    add_cycle(ledger, gates, "090381", gate_artifact="", decision="accepted")
+    # (b) a citation outside the archive that is gone
+    add_cycle(ledger, gates, "090382",
+              gate_artifact="/tmp/gate090382/comparison.json", decision="accepted")
+    # (c) an in-archive citation whose file was erased
+    add_cycle(ledger, gates, "090383",
+              gate_artifact="benchmarks/results/gates/090383/comparison.json",
+              decision="accepted")
+    shutil.rmtree(gates / "090383")
+    report, _, bad = scan(gates)
+    assert a12(report) == [], "A12 must stay out of A10's three cases"
+    assert sorted(f["check"] for f in bad) == [
+        "A10-artifact-missing", "A10-artifact-outside"], bad
+    assert sorted(f["cycle"] for f in bad) == ["090382", "090383"]
+    # (d) a rejected row multiplies nothing and is not bound
+    _, art = bind_cycle(ledger, gates, "090384", real_artifact())
+    art["perf_index"] = 1.0772402106488101
+    (gates / "090384" / "comparison.json").write_text(json.dumps(art),
+                                                      encoding="utf-8")
+    row = json.loads((ledger / "090384.json").read_text(encoding="utf-8"))
+    row["decision"] = "rejected"
+    (ledger / "090384.json").write_text(json.dumps(row), encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert a12(report) == [], "a rejected row is out of scope"
+
+
+def test_the_real_archive_binds_its_one_cited_row():
+    """Exactly one accepted row has an in-archive witness, and it agrees."""
+    report, scanned, bad = scan(GATES)
+    assert scanned >= 40
+    counts = []
+    ce.check_ledger_bind(report, [str(GATES)], counts)
+    assert counts == [1, 0, 0], counts
+    assert a12(report) == []
+    assert ce.main([str(GATES), "--baseline", str(BASELINE)]) == 0
+
+
+def test_coverage_is_one_of_eight_accepted_rows():
+    """The limitation, asserted against the archive rather than promised.
+
+    A12 buys coherence between two documents, not provenance: seven of the eight
+    accepted rows are legacy v001-v007 with no gate_artifact to bind, so their
+    contribution to the chain stays unwitnessed whatever this check does.
+    """
+    rows = [json.loads(p.read_text(encoding="utf-8"))
+            for p in sorted((ROOT / "benchmarks" / "ledger").glob("*.json"))]
+    accepted = [r for r in rows if r.get("decision") == "accepted"]
+    bindable = [r["run_id"] for r in accepted
+                if isinstance(r.get("gate_artifact"), str)
+                and r["gate_artifact"].strip()
+                and (ROOT / r["gate_artifact"]).exists()]
+    assert len(accepted) == 8
+    assert bindable == ["172002"], bindable
+    assert len(accepted) - len(bindable) == 7, "v001-v007 have nothing to bind"
+
+
+def test_the_bind_line_reports_the_real_archive(capsys):
+    """The count is printed, so a shrinking coverage cannot go unnoticed."""
+    rc = ce.main([str(GATES), "--baseline", str(BASELINE)])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert ("bind: 1 accepted row(s) re-read against their cited artifact, "
+            "0 disagreement(s), 0 unreadable") in out, out
