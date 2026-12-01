@@ -496,6 +496,24 @@ def snapshot(
     used = {m["version"] for m in known.values() if m.get("version")}
 
     pending = [c for c in accepted if c["run_id"] not in known]
+    # ``--latest`` minted the newest accepted cycle even when an *older* accepted
+    # cycle had no bundle yet, and ``_next_version`` then handed that older
+    # cycle's number to it.  Cycle A's publish dies before the mint (its ledger
+    # row is already committed by the cycle's ``git add -A``); cycle B's ordinary
+    # publish mints B into A's freed slot and exits 0 -- ``check_release_state``
+    # is the only artifact that notices ("versions: no manifest for accepted
+    # cycle A"), and by then the mis-numbered bundle is pushed and immutable.
+    # ``--backfill`` is the one mode that fills a gap in order, so refuse here,
+    # before any write, exactly like the release-state check it hoists.
+    if latest_only and len(pending) > 1:
+        raise BundleError(
+            f"{len(pending)} accepted cycles have no version bundle "
+            f"(oldest {pending[0]['run_id']}, newest {pending[-1]['run_id']}); "
+            f"--latest would give the next free vNNN to {pending[-1]['run_id']} and leave "
+            f"{pending[0]['run_id']} permanently unbundled, so the archive would have one "
+            "bundle per accepted cycle while naming the wrong cycle. Run "
+            "`python scripts/version_snapshot.py --backfill` first"
+        )
     if latest_only and pending:
         pending = [pending[-1]]
 
