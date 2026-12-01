@@ -234,6 +234,17 @@ def create_app(
     app.state.engine = engine
     app.state.tokenizer = tokenizer
 
+    # One predicate for "is this model name served here?".  GET /v1/models/{id}
+    # and every request body must agree: a name that 404s on the metadata
+    # endpoint but generates text on /v1/completions silently answers with the
+    # wrong model's weights, which is the one thing an OpenAI-compatible client
+    # cannot detect from a 200.
+    def _check_model_name(name: str | None) -> None:
+        if name is None:
+            return
+        if name not in (served_model_name, engine.model_path, "default"):
+            raise HTTPException(status_code=404, detail=f"model {name!r} not found")
+
     @app.middleware("http")
     async def log_requests(request: Request, call_next):
         start = time.perf_counter()
@@ -289,8 +300,7 @@ def create_app(
 
     @app.get("/v1/models/{model_id}")
     async def get_model(model_id: str):
-        if model_id not in (served_model_name, engine.model_path, "default"):
-            raise HTTPException(status_code=404, detail=f"model {model_id!r} not found")
+        _check_model_name(model_id)
         return {
             "id": served_model_name,
             "object": "model",
@@ -345,6 +355,7 @@ def create_app(
     # -------------------------------------------------------------- completions
     @app.post("/v1/completions")
     async def create_completion(body: CompletionRequest):
+        _check_model_name(body.model)
         prompts = _normalize_prompts(body.prompt)
         if not prompts:
             raise HTTPException(status_code=400, detail="prompt must not be empty")
@@ -518,6 +529,7 @@ def create_app(
     # ----------------------------------------------------------- chat interface
     @app.post("/v1/chat/completions")
     async def create_chat_completion(body: ChatCompletionRequest):
+        _check_model_name(body.model)
         if not body.messages:
             raise HTTPException(status_code=400, detail="messages must not be empty")
 
