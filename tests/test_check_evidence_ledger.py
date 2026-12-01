@@ -622,3 +622,241 @@ def test_the_bind_line_reports_the_real_archive(capsys):
     assert rc == 0
     assert ("bind: 1 accepted row(s) re-read against their cited artifact, "
             "0 disagreement(s), 0 unreadable") in out, out
+
+
+# --- A13: an accepted row is bound to the bundle it was frozen into ---------
+#
+# A12 binds a row to the artifact the row CITES, and only one of the eight
+# accepted rows cites one that survives. All eight were also frozen into
+# ``benchmarks/results/versions/vNNN/`` by the publish chain, and nothing re-read
+# the result: version_snapshot.py:423 copies the row to ``ledger.jsonl`` with
+# ``shutil.copyfile``, and :370-399 copies nine scalars plus the three case
+# triples into ``manifest.json``. A one-byte edit to either document therefore
+# leaves every other check green -- and because the ledger and the version slots
+# are both append-only (record_ledger.py:66-68, version_snapshot.py:403-406),
+# such an edit can never be repaired, only multiplied into every later cumulative
+# reading.
+#
+# Honest limit, and it is a COVERAGE limit: A13 buys COHERENCE between two
+# in-archive documents, never provenance. A row and its frozen copy rewritten
+# together pass, nothing hashes a bundle payload, and the model sha256 is
+# invisible except through the byte arm.
+
+BUNDLE_RUN = "172002"
+BUNDLE_VERSION = "v008"
+
+
+def a13(report, level=None):
+    return [f for f in report if f["check"].startswith("A13-")
+            and (level is None or f["level"] == level)]
+
+
+def bundle_archive(tmp_path):
+    """A mini checkout: one accepted row, the artifact it cites, its frozen bundle.
+
+    Assembled from the real 172002 cycle rather than hand-written, so the fixture
+    is the writer's own output shape and cannot drift from it.
+    """
+    repo, ledger, gates = archive(tmp_path)
+    src = ROOT / "benchmarks"
+    versions = repo / "benchmarks" / "results" / "versions"
+    versions.mkdir(parents=True)
+    shutil.copytree(src / "results" / "gates" / BUNDLE_RUN, gates / BUNDLE_RUN)
+    shutil.copytree(src / "results" / "versions" / BUNDLE_VERSION,
+                    versions / BUNDLE_VERSION)
+    shutil.copyfile(src / "ledger" / f"{BUNDLE_RUN}.json",
+                    ledger / f"{BUNDLE_RUN}.json")
+    return ledger, gates, versions / BUNDLE_VERSION
+
+
+def edit_json(path, fn):
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    fn(doc)
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def frozen_perf_index():
+    return json.loads((ROOT / "benchmarks" / "results" / "versions"
+                       / BUNDLE_VERSION / "manifest.json")
+                      .read_text(encoding="utf-8"))["perf_index"]
+
+
+def test_a_bundle_that_still_matches_its_row_is_a_pass(tmp_path):
+    """T1 guard: the binding must be silent on the state the writer produced."""
+    _, gates, _ = bundle_archive(tmp_path)
+    report, _, bad = scan(gates)
+    assert bad == [], [f["check"] for f in bad]
+    assert a13(report) == [], a13(report)
+    counts = []
+    ce.check_ledger_bundles([], [str(gates)], counts)
+    assert counts == [1, 0, 0, 0], counts
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 0
+
+
+def test_moving_the_manifests_index_by_a_thousandth_names_both_values(tmp_path):
+    """T2: the copied scalar no other check reads."""
+    _, gates, bundle = bundle_archive(tmp_path)
+    want = frozen_perf_index()
+    edit_json(bundle / "manifest.json",
+              lambda m: m.__setitem__("perf_index", m["perf_index"] * 1.001))
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A13-bundle-drift"], bad
+    assert "perf_index" in bad[0]["msg"]
+    assert repr(want * 1.001) in bad[0]["msg"], bad[0]["msg"]
+    assert repr(want) in bad[0]["msg"], bad[0]["msg"]
+    assert a11(report, "ERROR") == [], "the row itself is untouched"
+    assert bad[0]["path"].endswith(f"{BUNDLE_RUN}.json")
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+
+def test_sha_prefix_drift_is_caught_in_both_directions(tmp_path):
+    """T3: the bundle's copy of the row's sha, and the row's copy of its own.
+
+    The prefix is compared as make_dashboard._short_sha wrote it
+    (``(sha or '')[:8] or '—'``), so the first eight characters are the field;
+    moving either side must name both prefixes.
+    """
+    _, gates, bundle = bundle_archive(tmp_path)
+    edit_json(bundle / "manifest.json",
+              lambda m: m.__setitem__("candidate_sha", "deadbeef"))
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A13-bundle-drift"], bad
+    assert "candidate_sha" in bad[0]["msg"]
+    assert "deadbeef" in bad[0]["msg"] and "28873c66" in bad[0]["msg"], bad[0]["msg"]
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+    # The other direction, made hard: the row AND the artifact it cites are
+    # rewritten together (so A12 has nothing to say), and the frozen byte copy is
+    # regenerated to match -- only the bundle still remembers the old prefix.
+    _, ledger, gates = archive(tmp_path / "rowside")
+    versions = tmp_path / "rowside" / "repo" / "benchmarks" / "results" / "versions"
+    versions.mkdir(parents=True)
+    src = ROOT / "benchmarks"
+    gates.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(src / "results" / "gates" / BUNDLE_RUN, gates / BUNDLE_RUN)
+    shutil.copytree(src / "results" / "versions" / BUNDLE_VERSION,
+                    versions / BUNDLE_VERSION)
+    shutil.copyfile(src / "ledger" / f"{BUNDLE_RUN}.json",
+                    ledger / f"{BUNDLE_RUN}.json")
+    new_sha = "abcdef1234567890abcdef1234567890abcdef12"
+    row = json.loads((ledger / f"{BUNDLE_RUN}.json").read_text(encoding="utf-8"))
+    row["candidate"]["sha"] = new_sha
+    blob = json.dumps(row).encode("utf-8")
+    (ledger / f"{BUNDLE_RUN}.json").write_bytes(blob)
+    (versions / BUNDLE_VERSION / "ledger.jsonl").write_bytes(blob)
+    art = json.loads((gates / BUNDLE_RUN / "comparison.json")
+                     .read_text(encoding="utf-8"))
+    art["candidate"]["sha"] = new_sha
+    (gates / BUNDLE_RUN / "comparison.json").write_text(json.dumps(art),
+                                                       encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A13-bundle-drift"], bad
+    assert a12(report) == [], "the artifact was rewritten with the row, by design"
+    assert "abcdef12" in bad[0]["msg"] and "28873c66" in bad[0]["msg"], bad[0]["msg"]
+
+
+def test_one_extra_byte_in_the_frozen_copy_is_a_drift(tmp_path):
+    """T4: ledger.jsonl is a byte copy, so re-serialization is not an excuse."""
+    _, gates, bundle = bundle_archive(tmp_path)
+    before, _, _ = scan(gates)
+    assert a11(before, "ERROR") == []
+    lpath = bundle / "ledger.jsonl"
+    lpath.write_bytes(lpath.read_bytes() + b" ")
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A13-ledger-bytes"], bad
+    assert a11(report, "ERROR") == [], "A11 reads the row, which was not touched"
+    assert a12(report) == [], "the cited artifact was not touched"
+    assert BUNDLE_RUN in bad[0]["msg"]
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+
+def test_a_last_digit_in_metrics_csv_and_a_nudge_in_the_manifest(tmp_path):
+    """T5: the payload is cross-checked against the manifest beside it."""
+    _, gates, bundle = bundle_archive(tmp_path)
+    cpath = bundle / "metrics.csv"
+    text = cpath.read_text(encoding="utf-8")
+    assert "decode_b1,B1 decode,tok/s,16.1424,16.2315,1.0055" in text, text
+    cpath.write_text(text.replace("16.1424,16.2315", "16.1424,16.2314"),
+                     encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A13-csv-drift"], bad
+    assert "decode_b1.candidate" in bad[0]["msg"], bad[0]["msg"]
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+    # The mirror image: the manifest is nudged past the 4dp resolution the CSV is
+    # written at, while the CSV is left exactly as the writer wrote it.
+    _, gates, bundle = bundle_archive(tmp_path / "manifestside")
+    edit_json(bundle / "manifest.json",
+              lambda m: m["cases"]["decode_b1"].__setitem__(
+                  "ratio", m["cases"]["decode_b1"]["ratio"] + 1e-9))
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A13-bundle-drift"], bad
+    assert "cases.decode_b1.ratio" in bad[0]["msg"], bad[0]["msg"]
+    assert [f["check"] for f in bad if "csv" in f["check"]] == [], \
+        "1e-9 is inside the writer's own 4dp rounding, so the CSV still agrees"
+
+
+def test_disjoint_from_the_checks_that_own_missing_and_orphan_slots(tmp_path):
+    """T6: both directions of the boundary, asserted rather than promised.
+
+    A bundle whose run_id no accepted row claims, and an accepted row with no
+    bundle at all, are ``check_release_state.py``'s (:201 `len(bundles) ==
+    accepted`, :209-222 ``a bundle whose run_id is not an accepted cycle`` and
+    ``no manifest for accepted cycle``). A13 must count them and stay silent, or
+    one defect would be reported under two ids.
+    """
+    _, gates, bundle = bundle_archive(tmp_path)
+    versions = bundle.parent
+    shutil.copytree(bundle, versions / "v099")
+    edit_json(versions / "v099" / "manifest.json",
+              lambda m: (m.__setitem__("version", "v099"),
+                         m.__setitem__("run_id", "090999")))
+    report, _, bad = scan(gates)
+    assert a13(report) == [], "an orphan bundle belongs to check_release_state"
+    assert bad == [], [f["check"] for f in bad]
+
+    # The other direction: the slot is gone, the row is still accepted.
+    shutil.rmtree(bundle)
+    report, _, bad = scan(gates)
+    assert a13(report) == [], "a missing slot is check_release_state.py:201's"
+    counts = []
+    ce.check_ledger_bundles([], [str(gates)], counts)
+    assert counts == [0, 0, 0, 1], counts
+
+
+def test_an_emptied_bundle_witness_fails_closed(tmp_path):
+    """T7: deleting a witness is how a forger silences a comparison."""
+    cases = [
+        ("empty-object", lambda b: (b / "manifest.json").write_text("{}", encoding="utf-8"),
+         "A13-bundle-unreadable"),
+        ("empty-list", lambda b: (b / "manifest.json").write_text("[]", encoding="utf-8"),
+         "A13-bundle-unreadable"),
+        ("not-json", lambda b: (b / "manifest.json").write_text("{oops", encoding="utf-8"),
+         "A13-bundle-unreadable"),
+        ("empty-bytes", lambda b: (b / "ledger.jsonl").write_bytes(b""),
+         "A13-bundle-unreadable"),
+        ("not-an-object", lambda b: (b / "ledger.jsonl").write_text("[]", encoding="utf-8"),
+         "A13-bundle-unreadable"),
+        ("deleted", lambda b: (b / "ledger.jsonl").unlink(), "A13-bundle-unreadable"),
+        ("version-mismatch", lambda b: edit_json(
+            b / "manifest.json", lambda m: m.__setitem__("version", "v007")),
+         "A13-bundle-layout"),
+    ]
+    for name, mutate, expected in cases:
+        _, gates, bundle = bundle_archive(tmp_path / name)
+        mutate(bundle)
+        report, _, bad = scan(gates)
+        assert len(bad) == 1, (name, [f["check"] for f in bad])
+        assert bad[0]["check"] == expected, (name, bad[0]["check"])
+        assert bad[0]["level"] == "ERROR"
+        assert a13(report) != []
+        assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+
+def test_the_bundle_line_reports_the_real_archive(capsys):
+    """The count is printed, so a shrinking coverage cannot go unnoticed."""
+    rc = ce.main([str(GATES), "--baseline", str(BASELINE)])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert ("bundle: 8 accepted row(s) re-read against their frozen bundle, "
+            "0 disagreement(s), 0 unreadable, 0 missing") in out, out
