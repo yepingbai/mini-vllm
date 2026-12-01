@@ -161,9 +161,15 @@ def test_linear_panel_count_switches_only_for_large_weights(monkeypatch):
 
     big = torch.randn(2048, 8)  # 16384 elems -> large weight
     small = torch.randn(1024, 8)  # 8192 elems -> normal weight
-    x = torch.randn(1, 8)
 
-    for weight, expected_panels in ((big, linear_mod._BMM_PANELS_LARGE), (small, linear_mod._BMM_PANELS)):
+    # The large-weight override is rows-conditional: rows==1 keeps _BMM_PANELS and
+    # only rows>1 takes _BMM_PANELS_LARGE, so this pins both halves of the guard.
+    for rows, weight, expected_panels in (
+        (2, big, linear_mod._BMM_PANELS_LARGE),
+        (2, small, linear_mod._BMM_PANELS),
+        (1, big, linear_mod._BMM_PANELS),
+    ):
+        x = torch.randn(rows, 8)
         out = linear_mod._linear(x, weight)
         torch.testing.assert_close(out, torch.nn.functional.linear(x, weight))
-        assert batches[-1] == expected_panels
+        assert batches[-1] == expected_panels, (rows, batches[-1], expected_panels)

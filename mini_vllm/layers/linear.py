@@ -71,7 +71,9 @@ def _linear(x: torch.Tensor, weight: torch.Tensor, bias: torch.Tensor | None = N
         if use_panels:
             n_panels = (
                 _BMM_PANELS_LARGE
-                if weight.numel() >= _LARGE_WEIGHT_ELEMS and weight.size(0) % _BMM_PANELS_LARGE == 0
+                if rows > 1
+                and weight.numel() >= _LARGE_WEIGHT_ELEMS
+                and weight.size(0) % _BMM_PANELS_LARGE == 0
                 else _BMM_PANELS
             )
             panels = weight.size(0) // n_panels

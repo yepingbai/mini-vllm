@@ -137,7 +137,8 @@ def test_head_rows_1_and_8_are_bit_exact(bmm_batches):
         bmm_batches.clear()
         got = linear_mod._linear(x, weight)
         ref = _slow(x, weight)
-        assert bmm_batches == [linear_mod._BMM_PANELS_LARGE], (rows, bmm_batches)
+        want = linear_mod._BMM_PANELS if rows == 1 else linear_mod._BMM_PANELS_LARGE
+        assert bmm_batches == [want], (rows, bmm_batches)
         assert torch.equal(got, ref), (rows, (got - ref).abs().max().item())
 
 
@@ -154,7 +155,10 @@ def test_forced_four_panel_path_on_a_small_weight(monkeypatch, bmm_batches):
         bmm_batches.clear()
         got = linear_mod._linear(x, weight)
         ref = _slow(x, weight)
-        assert bmm_batches == [linear_mod._BMM_PANELS_LARGE], (rows, bmm_batches)
+        assert bmm_batches == [linear_mod._BMM_PANELS if rows == 1 else linear_mod._BMM_PANELS_LARGE], (
+            rows,
+            bmm_batches,
+        )
         assert torch.equal(got, ref), (rows, (got - ref).abs().max().item())
 
 

@@ -193,7 +193,7 @@ def test_prefill_then_decode_of_the_same_token_agree(head):
 
 
 def test_forced_large_panel_path_also_takes_one_row(head, bmm_shapes, monkeypatch):
-    """M1 under the 4-panel large-weight branch, without a 622 MB allocation."""
+    """M1 under the large-weight branch takes the narrow panels, without a 622 MB allocation."""
     monkeypatch.setattr(linear_mod, "_LARGE_WEIGHT_ELEMS", 1_000_000)
     assert head.weight.numel() >= linear_mod._LARGE_WEIGHT_ELEMS
     assert head.weight.size(0) % linear_mod._BMM_PANELS_LARGE == 0
@@ -202,7 +202,7 @@ def test_forced_large_panel_path_also_takes_one_row(head, bmm_shapes, monkeypatc
     bmm_shapes.clear()
     logits = head(x)
 
-    assert bmm_shapes == [(linear_mod._BMM_PANELS_LARGE, 1, HIDDEN)], bmm_shapes
+    assert bmm_shapes == [(linear_mod._BMM_PANELS, 1, HIDDEN)], bmm_shapes
     last = x[PREFILL_LEN - 1 : PREFILL_LEN]
     assert torch.equal(logits, F.linear(last, head.weight))
 

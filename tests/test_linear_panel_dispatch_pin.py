@@ -98,16 +98,29 @@ def test_rows_above_the_guard_fall_through(bmm_batches):
     assert torch.equal(got, F.linear(x, weight))
 
 
-def test_large_weight_threshold_selects_four_panels(monkeypatch, bmm_batches):
-    """The LM-head branch is chosen by an element threshold, not a row count."""
+def test_large_weight_selects_panels_by_rows(monkeypatch, bmm_batches):
+    """The LM-head panel width is chosen by the element threshold AND the row count."""
     monkeypatch.setattr(linear_mod, "_LARGE_WEIGHT_ELEMS", 10_000)
 
     big = _randn(*_BIG_PROXY, SEED)
+    # rows == 1 (batch-1 decode, i.e. the LM head) must take the NARROW panels:
+    # the large-weight 4-panel choice was tuned on M=2/M=8 only, and at M=1 the
+    # same 622 MB is better streamed by 8 narrower panels (204426: 14.42 -> 13.38
+    # ms on the real head, 8 vs 4; 203302 in-step: 17.55 -> 13.26 ms).
     x_big = _randn(1, _BIG_PROXY[1], SEED)
     bmm_batches.clear()
     got = linear_mod._linear(x_big, big)
-    assert bmm_batches == [PANELS_LARGE], bmm_batches
+    assert bmm_batches == [PANELS], bmm_batches
     assert torch.equal(got, F.linear(x_big, big))
+    assert torch.equal(got, linear_mod._linear(x_big, big))
+
+    # rows > 1 keeps the tuned 4 wide panels (rows=8: 4 panels 21.2 ms vs
+    # 8 panels 38.0 ms on the real head in 204426, i.e. the ordering inverts).
+    x_big2 = _randn(2, _BIG_PROXY[1], SEED + 2)
+    bmm_batches.clear()
+    got2 = linear_mod._linear(x_big2, big)
+    assert bmm_batches == [PANELS_LARGE], bmm_batches
+    assert torch.equal(got2, F.linear(x_big2, big))
 
     small = _randn(*_SMALL_PROXY, SEED)
     x_small = _randn(1, _SMALL_PROXY[1], SEED)
