@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T21:28:40+0800",
+ "generated_at": "2026-12-01T21:50:46+0800",
  "git": {
-  "branch": "bench-dev-improved-211737-agent1",
-  "head_sha": "46d8eb2a",
-  "head_subject": "fix(211737): prelease_publish must refuse before it writes, not after"
+  "branch": "bench-dev-improved-212955-agent1",
+  "head_sha": "185c27f5",
+  "head_subject": "check_evidence: E5 — the accuracy clean-sweep claim must match the artifact it cites"
  },
  "summary": {
-  "cycles": 181,
+  "cycles": 182,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0099012193282082,
@@ -2183,6 +2183,18 @@
    "n": 181,
    "run_id": "211737",
    "created_at": "2026-12-01T21:28:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 182,
+   "run_id": "212955",
+   "created_at": "2026-12-01T21:48:53+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
