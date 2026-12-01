@@ -142,8 +142,39 @@ class Sampler(nn.Module):
             scaled = _apply_top_p(scaled, top_ps)
         probs = F.softmax(scaled, dim=-1)
         if not bool(torch.isfinite(probs).all()):  # pragma: no cover - degenerate logits
+            # A row can be wholly non-finite from *legal* parameters alone: a
+            # finite ``repetition_penalty`` below ~1e-38 overflows fp32
+            # (``positive_logit / penalty == inf``), so ``softmax`` sees
+            # ``inf - inf`` and returns NaN for the whole row.  ``nan_to_num``
+            # then scrubs it to all zeros and the clamp turns the zero sum into
+            # 1e-20, leaving an all-zero row; ``torch.multinomial`` raises
+            # "invalid multinomial distribution (sum of probabilities <= 0)"
+            # for the WHOLE batch, after ``Scheduler.schedule`` already
+            # allocated the step's KV blocks, so the sequence stays running and
+            # every later step re-raises: the engine is bricked.
+            #
+            # A row that cannot normalise must cost one token, not the engine.
+            # Fail closed inside the row's own support: mask the finite
+            # (admissible) logits and draw uniformly among them, so a banned /
+            # top-k / top-p masked id stays out; only a row with no admissible
+            # token at all falls back to uniform over the whole vocabulary.
             probs = torch.nan_to_num(probs)
-            probs = probs / probs.sum(dim=-1, keepdim=True).clamp_min_(1e-20)
+            row_sums = probs.sum(dim=-1, keepdim=True)
+            degenerate = ~torch.isfinite(row_sums) | (row_sums <= 0)
+            if bool(degenerate.any()):
+                support = torch.isfinite(scaled).to(probs.dtype)
+                counts = support.sum(dim=-1, keepdim=True)
+                uniform = support / counts.clamp_min(1.0)
+                empty = counts.squeeze(-1) <= 0
+                if bool(empty.any()):
+                    uniform = torch.where(
+                        empty.unsqueeze(1),
+                        torch.full_like(probs, 1.0 / probs.size(-1)),
+                        uniform,
+                    )
+                probs = torch.where(degenerate, uniform, probs / row_sums.clamp_min(1e-20))
+            else:
+                probs = probs / row_sums.clamp_min(1e-20)
         # Static, host-side branch: `seeds is None` is a fact about the argument,
         # never a tensor test, so the unseeded hot path keeps today's exact global
         # stream and pays no sync / graph break.  Only the opt-in seeded path
