@@ -14,7 +14,7 @@ from mini_vllm.layers.sampler import Sampler
 from mini_vllm.models import get_model_class
 from mini_vllm.platform import attention_backend, available_memory_bytes, is_cuda
 from mini_vllm.utils.context import get_context, reset_context, set_context
-from mini_vllm.utils.loader import load_model
+from mini_vllm.utils.loader import hoist_weights_into_arena, load_model
 from mini_vllm.utils.parallel import init_parallel_state
 
 
@@ -105,6 +105,7 @@ class ModelRunner:
             model_cls = get_model_class(self.hf_config)
             self.model = model_cls(self.hf_config, backend=self.backend)
             load_model(self.model, config.model)
+            hoist_weights_into_arena(self.model)
             self.model.eval()
             self.sampler = Sampler()
             self.warmup_model()
