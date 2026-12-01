@@ -1,0 +1,19 @@
+{
+ "baseline": 989,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "errors": 0,
+ "failed": 0,
+ "green_after": "995 passed, 1 warning in 34.94s",
+ "new_tests": [
+  "tests/test_accuracy_batched_arm.py::test_identical_batched_output_is_exact",
+  "tests/test_accuracy_batched_arm.py::test_a_single_flipped_token_is_a_mismatch_at_its_index",
+  "tests/test_accuracy_batched_arm.py::test_a_truncated_batched_output_is_a_mismatch",
+  "tests/test_accuracy_batched_arm.py::test_overlong_batched_output_is_a_mismatch",
+  "tests/test_accuracy_batched_arm.py::test_out_of_vocabulary_token_is_flagged",
+  "tests/test_accuracy_batched_arm.py::test_gate_requires_both_arms"
+ ],
+ "note": "989 on base 84d5ed2 -> 995. Six new tests import benchmarks/check_accuracy.py with a patched sys.argv (no model load) and pin compare_batched plus the both-arms verdict. The accuracy pass costs 14.35 s inside the gate (11.7 s before the arm; the batched generate is ~3.5 s). The pre-existing flakes (test_duplicate_live_request_id_is_refused_and_survivor_completes, test_unlimited_host_is_bit_identical_to_memavailable) did not fire in this run.",
+ "passed": 995,
+ "red_first": "6 failed in 0.09s (tests/test_accuracy_batched_arm.py present, benchmarks/check_accuracy.py restored to base 84d5ed2)",
+ "red_first_detail": "With the base checker the module has no compare_batched at all, so every case fails on AttributeError('module ... has no attribute compare_batched'); with the new checker 6 passed in 0.05s. The stronger, end-to-end red is the fault injection: a one-line mutation in the b>1 branch of _naive_decode (q[1:] *= 1.5, applied to a scratch copy of mini_vllm only) leaves the OLD checker at 'PASS: exact=12/12, token_agreement=1.0000' while the NEW checker reports 'FAIL: exact=12/12, ..., batched=2/12' and exits non-zero. That is a false accept the old gate would have merged."
+}
