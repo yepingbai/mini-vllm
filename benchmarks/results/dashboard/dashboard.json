@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-01T13:01:06+0800",
+ "generated_at": "2026-12-01T13:20:14+0800",
  "git": {
-  "branch": "bench-dev-improved-124848-agent1",
-  "head_sha": "861a0791",
-  "head_subject": "perf(linear): shape-tabled prefill panels above the decode guard"
+  "branch": "bench-dev-improved-130141-agent1",
+  "head_sha": "554fefc2",
+  "head_subject": "fix(kv-mirror): ragged decode batches must not read the dense mirror"
  },
  "summary": {
-  "cycles": 155,
+  "cycles": 156,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
-  "latest_perf_index": 1.0138238779977857,
-  "latest_cycle": "124848",
-  "b1": 16.427690237515915,
-  "b8": 81.38180235512753,
-  "prefill_ms": 1253.6849062889814,
-  "b1_delta": "+198.6% vs #1",
-  "b8_delta": "+113.0% vs #1",
-  "prefill_delta": "-9.7% vs #1"
+  "latest_perf_index": 0.9868057013152691,
+  "latest_cycle": "130141",
+  "b1": 16.06708281929297,
+  "b8": 80.94455874968682,
+  "prefill_ms": 1316.7626755312085,
+  "b1_delta": "+192.1% vs #1",
+  "b8_delta": "+111.8% vs #1",
+  "prefill_delta": "-5.1% vs #1"
  },
  "cycles": [
   {
@@ -1877,6 +1877,18 @@
    "b1": 16.427690237515915,
    "b8": 81.38180235512753,
    "prefill_ms": 1253.6849062889814,
+   "perf_ok": false
+  },
+  {
+   "n": 156,
+   "run_id": "130141",
+   "created_at": "2026-12-01T13:20:00+0800",
+   "decision": "rejected",
+   "perf_index": 0.9868057013152691,
+   "cumulative": 2.1118050198979734,
+   "b1": 16.06708281929297,
+   "b8": 80.94455874968682,
+   "prefill_ms": 1316.7626755312085,
    "perf_ok": false
   }
  ],
