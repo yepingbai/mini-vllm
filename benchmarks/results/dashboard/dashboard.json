@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T07:46:25+0800",
+ "generated_at": "2026-12-01T08:10:14+0800",
  "git": {
-  "branch": "bench-dev-improved-074006-agent1",
-  "head_sha": "ed6ca3d1",
-  "head_subject": "cycle_guard: refuse start unless local prerelease equals origin/prerelease"
+  "branch": "bench-dev-improved-075002-agent1",
+  "head_sha": "036a28cd",
+  "head_subject": "figs: make make_trend.py the sole writer of figs/*.svg"
  },
  "summary": {
-  "cycles": 136,
+  "cycles": 137,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1643,6 +1643,18 @@
    "n": 136,
    "run_id": "074006",
    "created_at": "2026-12-01T07:46:23+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 137,
+   "run_id": "075002",
+   "created_at": "2026-12-01T08:10:13+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,

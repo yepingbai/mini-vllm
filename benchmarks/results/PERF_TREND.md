@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 136**
+- accepted / 总轮次：**8 / 137**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -158,6 +158,7 @@
 | 134 | `072002` | 2026-12-01T07:25:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | load_model raised when a packed projection received only some shards, because the untouched rows keep torch.empty() data, but only logged a warning when an entire plain parameter never arrived: a truncated or stale checkpoint booted and served confident garbage with rc 0. Measured on c684538, b.weight pre-filled with NaN and a one-tensor checkpoint loads normally with only a WARNING. Patched, the unloaded names are partitioned by data_ptr, a tied lm_head alias still loads, and anything else raises ValueError naming the checkpoint and up to 8 parameters. Suite 776 -> 780 with a 1 failed / 3 passed control. |
 | 135 | `073003` | 2026-12-01T07:34:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | SamplingParams accepted temperature=nan/inf and max_tokens=nan, and the sampler then raised RuntimeError 'invalid multinomial distribution' at sampler.py:152 after the scheduler had allocated the step's KV blocks: the sequence stayed resident and leaked one block per retry, and the async engine went fatal for every in-flight request. Non-finite floats and non-int counts are now refused in __post_init__ by name, before the request is admitted; the legal range is pinned unchanged. Suite 780 -> 820 with a 24 failed / 16 passed control. |
 | 136 | `074006` | 2026-12-01T07:46:23 | rejected | 1.000 | — → — | — → — | — → — | None/None | cycle_guard start refused to cut a cycle from a stale prerelease: base_ref_refusal() compares refs/heads/prerelease to refs/remotes/origin/prerelease for exact-sha equality before acquire(). Two-repo CLI A/B on a 2-commit-stale base: unpatched acquired rc 0 with base_sha 7ffb057 and created lock+branch, patched refused rc 1 with reason prerelease_stale/behind_by 2 and left no lock and no branch; equal refs still acquire at the published tip. No perf variable and no timing measured, so perf_index stays 1.0. |
+| 137 | `075002` | 2026-12-01T08:10:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | figs/*.svg had two renderers on one path: make_trend.py wrote the light 620x360 trend chart and make_dashboard.py wrote a dark 880x340 dashboard variant to the same two files, so the committed figure was whichever ran last, and prelease_publish.py --check certified those bytes as fresh without rendering them (it skipped make_trend, ran the dashboard with --no-figs, and never listed PERF_TREND.md or figs/*.svg in stale_derived_paths). Re-run by me as a CLI A/B on pristine 7f3999d worktrees: unpatched, after printf 'x' > figs/perf_trend.svg, --check exits 0 and names the file only as a generic changed entry; patched, the same command exits 1 with 'stale: benchmarks/results/figs/perf_trend.svg (committed 1 B, renderer produces 7208 B)'; the intact patched tree exits 0. No perf variable and no timing measured, so perf_index stays 1.0. |
 
 ## 读图规则
 
