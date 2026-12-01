@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T10:58:47+0800",
+ "generated_at": "2026-12-01T11:08:25+0800",
  "git": {
-  "branch": "bench-dev-improved-104950-agent1",
-  "head_sha": "2a87c65f",
-  "head_subject": "loader: refuse a tied alias whose checkpoint tensors disagree"
+  "branch": "bench-dev-improved-105920-agent1",
+  "head_sha": "7649a3e3",
+  "head_subject": "ledger: run 104950 (no_gate, rejected) loader tied-alias refusal"
  },
  "summary": {
-  "cycles": 147,
+  "cycles": 148,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1775,6 +1775,18 @@
    "n": 147,
    "run_id": "104950",
    "created_at": "2026-12-01T10:58:46+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 148,
+   "run_id": "105920",
+   "created_at": "2026-12-01T11:08:24+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
