@@ -4,6 +4,17 @@ import math
 from dataclasses import dataclass, field
 
 _MAX_SEED = 2**63 - 1
+# ``top_k`` is materialised as a per-row int32 tensor: ``ModelRunner.prepare_sample``
+# builds it with ``_to_device([p.top_k ...], torch.int32)`` and ``torch.tensor``
+# raises ``value cannot be converted to type int32 without overflow`` for anything
+# larger.  That raise happens inside ``ModelRunner.run``, i.e. *after*
+# ``Scheduler.schedule`` already allocated the step's KV blocks, so the sequence
+# stays in ``Scheduler.running`` with its blocks charged and every later step --
+# including one for an unrelated healthy request -- re-raises on the same row:
+# a single schema-legal request permanently bricks the engine.  Any ``top_k`` at
+# or above the vocabulary already means "keep the whole row", so the bound
+# refuses nothing the sampler could have honoured.
+_MAX_TOP_K = 2**31 - 1
 
 
 def _require_finite(name: str, value: float) -> None:
@@ -97,6 +108,11 @@ class SamplingParams:
             self.top_k = -1
         if self.top_k < -1:
             raise ValueError("top_k must be -1/0 (disabled) or a positive integer")
+        if self.top_k > _MAX_TOP_K:
+            raise ValueError(
+                f"top_k must be <= {_MAX_TOP_K} (the per-row sampler tensor is int32), "
+                f"got {self.top_k}"
+            )
         if self.repetition_penalty <= 0:
             raise ValueError("repetition_penalty must be > 0")
         # `None` is the only "no seed" value: it keeps the historical
