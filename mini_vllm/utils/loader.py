@@ -68,7 +68,7 @@ def _require_exact_shape(dst, src, weight_name: str, param_name: str, base: str,
 
 
 def _admit(param: nn.Parameter, param_name: str, tensor, loader, shard_id: str | None,
-           weight_name: str, base: str) -> None:
+           weight_name: str, base: str) -> list[tuple[torch.Tensor, torch.Tensor]]:
     """Run the weight loader with ``copy_`` disarmed, then judge the pair it chose.
 
     Asking the loader itself for the ``(destination, source)`` pair keeps the
@@ -109,6 +109,7 @@ def _admit(param: nn.Parameter, param_name: str, tensor, loader, shard_id: str |
     for dst, src in pairs:
         _require_exact_shape(dst, src, weight_name, param_name, base,
                              tuple(tensor.shape), tuple(param.shape))
+    return pairs
 
 
 def _plan_one(model, weight_name: str, file: str, packed_modules_mapping: dict,
@@ -214,6 +215,10 @@ def load_model(model: nn.Module, path: str) -> None:
     # Phase 2: nothing can fail on a known-good plan, so apply it.  One open per
     # file, so a 300-tensor checkpoint is still mapped a handful of times.
     loaded: set[str] = set()
+    # Storage already filled in this pass, keyed by the parameter data_ptr: every
+    # name that shares one storage is a tied alias, and a tied alias may only be
+    # re-filled with the *same* value.
+    filled: dict[int, str] = {}
     by_file: dict[str, list] = {}
     for entry in plan:
         by_file.setdefault(entry[1], []).append(entry)
@@ -229,13 +234,31 @@ def load_model(model: nn.Module, path: str) -> None:
                 # The only place that sees both sides: a tensor that copy_ would
                 # broadcast across the parameter is refused here, before a byte of
                 # it is written to the parameter (or to its packed shard view).
-                _admit(param, param_name, tensor, loader, shard, weight_name,
-                       os.path.basename(file))
+                pairs = _admit(param, param_name, tensor, loader, shard, weight_name,
+                               os.path.basename(file))
+                for dst, src in pairs:
+                    owner = filled.get(param.data_ptr())
+                    if owner is not None and owner != param_name:
+                        same = torch.equal(dst, src.to(dst.dtype))
+                        if not same:
+                            raise ValueError(
+                                f"checkpoint tensors for {owner!r} and {param_name!r} in "
+                                f"{os.path.basename(file)} both target the same storage "
+                                f"because {param_name!r} is a tied alias, but they carry "
+                                f"different values (mismatch at the largest element: "
+                                f"{(dst - src.to(dst.dtype)).abs().max().item():.6g}). "
+                                f"Loading would let whichever key safetensors lists last "
+                                f"silently overwrite the other, so one of the two "
+                                f"checkpoint tensors would never take effect. Refusing to "
+                                f"load; the checkpoint must agree with "
+                                f"config.tie_word_embeddings."
+                            )
                 if shard is None:
                     loader(param, tensor)
                 else:
                     loader(param, tensor, shard)
                 loaded.add(param_name)
+                filled.setdefault(param.data_ptr(), param_name)
 
     loaded_ptrs = {model.get_parameter(name).data_ptr() for name in loaded}
     missing = [name for name, _ in model.named_parameters() if name not in loaded]
