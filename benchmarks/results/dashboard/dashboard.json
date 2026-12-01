@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T10:45:46+0800",
+ "generated_at": "2026-12-01T10:58:47+0800",
  "git": {
-  "branch": "bench-dev-improved-103200-agent1",
-  "head_sha": "83e4a0aa",
-  "head_subject": "ledger: run 103200 (no_gate, rejected) runtime-threads cpu kv util"
+  "branch": "bench-dev-improved-104950-agent1",
+  "head_sha": "2a87c65f",
+  "head_subject": "loader: refuse a tied alias whose checkpoint tensors disagree"
  },
  "summary": {
-  "cycles": 146,
+  "cycles": 147,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1763,6 +1763,18 @@
    "n": 146,
    "run_id": "103200",
    "created_at": "2026-12-01T10:44:16+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 147,
+   "run_id": "104950",
+   "created_at": "2026-12-01T10:58:46+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
