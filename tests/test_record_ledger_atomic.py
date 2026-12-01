@@ -260,3 +260,47 @@ def test_a_stray_staged_file_is_invisible_to_every_reader(tmp_path):
     staged.write_text('{"run_id": "9990', encoding="utf-8")
     assert staged.suffix == ".tmp"
     assert li.load_entries(ledger) == []
+
+
+# --------------------------------------------------------------------------- #
+# the citation must belong to the cycle the row names
+# --------------------------------------------------------------------------- #
+
+def test_recording_another_cycles_comparison_is_refused(tmp_path, monkeypatch):
+    """--run-id 160658 with gates/172002's comparison measures another cycle.
+
+    The row would be legal in every other respect (the comparison passes and the
+    accepted path accepts it), and no reader could detect the substitution
+    afterwards, so the writer is the only place the identity can be checked.
+    """
+    foreign = ROOT / "benchmarks" / "results" / "gates" / "172002" / "comparison.json"
+    monkeypatch.setattr(sys, "argv", [
+        str(RECORD),
+        "--comparison", str(foreign),
+        "--out-dir", str(tmp_path / "ledger"),
+        "--run-id", "160658",
+        "--branch", "bench-dev",
+        "--decision", "rejected",
+        "--reason", "synthetic",
+    ])
+    with pytest.raises(SystemExit) as exc:
+        record_ledger.main()
+    assert "gates/172002/" in str(exc.value)
+    assert "160658" in str(exc.value)
+    assert _ledger_files(tmp_path) == []
+
+
+def test_the_rows_own_comparison_is_accepted(tmp_path, monkeypatch):
+    """Green guard: the same file recorded under its own cycle id goes through."""
+    own = ROOT / "benchmarks" / "results" / "gates" / "172002" / "comparison.json"
+    monkeypatch.setattr(sys, "argv", [
+        str(RECORD),
+        "--comparison", str(own),
+        "--out-dir", str(tmp_path / "ledger"),
+        "--run-id", "172002",
+        "--branch", "bench-dev",
+        "--decision", "rejected",
+        "--reason", "synthetic",
+    ])
+    record_ledger.main()
+    assert _ledger_files(tmp_path) == ["172002.json"]

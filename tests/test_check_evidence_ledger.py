@@ -860,3 +860,81 @@ def test_the_bundle_line_reports_the_real_archive(capsys):
     assert rc == 0
     assert ("bundle: 8 accepted row(s) re-read against their frozen bundle, "
             "0 disagreement(s), 0 unreadable, 0 missing") in out, out
+
+
+# --- A14: the cited artifact must belong to the cycle the row names ---------
+#
+# record_ledger.py stamps ``run_id`` from argv (:322) and copies the comparison
+# verbatim, writing ``gate_artifact: str(args.comparison)`` (:341).  Nothing
+# relates the two, and no reader could: A10 only resolves the path, A12 compares
+# a row with the artifact it cites (so a row *copied from* a foreign artifact
+# agrees by construction), A11 replays the row against itself, and A13 joins the
+# bundle by a manifest run_id that was itself written from the row.  A row
+# mis-filed from another cycle's measurement therefore passes every arm, and
+# because the ledger is append-only and the row is frozen into versions/vNNN, the
+# substitution can never be repaired afterwards -- only multiplied.
+#
+# The witness is the citation's own directory plus the cited record's ``cycle``,
+# both written anyway (comparison.json currently carries no ``cycle``, so the
+# path is the arm that fires on the real archive).
+
+def identity(report):
+    return [f for f in report if f["check"].startswith("A14-")]
+
+
+def test_a_row_citing_another_cycles_artifact_is_an_error(tmp_path):
+    """The substitution record_ledger.py allowed: 090372's row, 090371's number.
+
+    The artifact is real (the archive's own 172002 comparison, copied under a
+    throw-away dir), the row is exactly the row record_ledger.py projects from
+    it, and only the stamped run_id differs -- so every other arm stays green
+    and the row is the shape a mis-invoked ``--comparison`` produces.
+    """
+    _, ledger, gates = archive(tmp_path)
+    bind_cycle(ledger, gates, "090371", real_artifact(), run_id="090372")
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A14-row-cites-another-cycle"], bad
+    assert bad[0]["cycle"] == "090372"
+    assert "090371" in bad[0]["msg"]
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+
+def test_a_cited_record_whose_cycle_contradicts_its_directory_is_an_error(tmp_path):
+    """The second arm: the directory is right and the record disagrees."""
+    _, ledger, gates = archive(tmp_path)
+    art = real_artifact()
+    art["cycle"] = "090373"
+    bind_cycle(ledger, gates, "090371", art)
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A14-row-cites-another-cycle"], bad
+    assert "090373" in bad[0]["msg"]
+
+
+def test_a_rejected_row_is_advisory_not_fatal(tmp_path):
+    """A rejected row's number multiplies nothing, so it warns (A10's split)."""
+    _, ledger, gates = archive(tmp_path)
+    bind_cycle(ledger, gates, "090371", real_artifact(),
+               run_id="090372", decision="rejected")
+    report, _, bad = scan(gates)
+    assert bad == [], bad
+    assert [f["check"] for f in identity(report)] == ["A14-row-cites-another-cycle"]
+    assert identity(report)[0]["level"] == "WARN"
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 0
+
+
+def test_a_faithful_row_carries_no_identity_finding(tmp_path):
+    """Green guard: the shape record_ledger.py writes on a correct invocation."""
+    _, ledger, gates = archive(tmp_path)
+    bind_cycle(ledger, gates, "090371", real_artifact())
+    report, _, bad = scan(gates)
+    assert bad == [], bad
+    assert identity(report) == []
+
+
+def test_the_identity_line_reports_the_real_archive(capsys):
+    """The coverage is printed, and it is not the one accepted row A12 binds."""
+    rc = ce.main([str(GATES), "--baseline", str(BASELINE)])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert ("identity: 103 cited row(s) checked against their own cycle, "
+            "0 mismatch(es)") in out, out

@@ -17,6 +17,7 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+GATE_EVIDENCE_ROOT = ROOT / "benchmarks" / "results" / "gates"
 
 
 def _fsync_dir(directory: Path) -> None:
@@ -264,6 +265,44 @@ def accuracy_gate(comparison) -> bool:
     return acc.get("mode") in (None, "exact")
 
 
+def citation_identity_mismatch(comparison, comparison_path, run_id):
+    """Refuse a comparison that belongs to a different cycle than this row.
+
+    The row stamps ``--run-id`` and copies the comparison verbatim: the path is
+    parsed at :283, the id comes from argv at :322, and :341 writes
+    ``"gate_artifact": str(args.comparison)``. Nothing relates the two, so
+    ``--comparison benchmarks/results/gates/172002/comparison.json --run-id
+    160658`` writes a row for 160658 whose only witness measured 172002. No
+    reader can tell afterwards: A10 only resolves the path, A12 compares a row
+    with the artifact it cites (a row *copied from* a foreign artifact agrees by
+    construction), A11 replays the row against itself and A13 joins the bundle by
+    a run_id derived from the row. The comparison's own directory and its
+    ``cycle`` field are witnesses that are written anyway, so check them here,
+    where the row is created, rather than relying on the ledger's readers to
+    reconstruct an identity the writer never recorded.
+
+    Only citations inside ``benchmarks/results/gates/`` are checked: a /tmp
+    comparison has no directory naming a cycle, and A10 already reports it as
+    outside the archive. An absent ``cycle`` field is skipped, never guessed
+    (24 archived comparisons carry none). Return None when the pair is coherent,
+    else the refusal message.
+    """
+    try:
+        path = Path(comparison_path).resolve()
+        path.relative_to(GATE_EVIDENCE_ROOT.resolve())
+    except (OSError, ValueError):
+        return None
+    parent = path.parent.name
+    if parent != run_id:
+        return (f"refusing to record: {comparison_path} sits in gates/{parent}/, "
+                f"which names cycle {parent}, not --run-id {run_id}")
+    cycle = comparison.get("cycle") if isinstance(comparison, dict) else None
+    if cycle is not None and str(cycle) != run_id:
+        return (f"refusing to record: {comparison_path} names cycle {cycle}, "
+                f"not --run-id {run_id}")
+    return None
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--comparison", required=True)
@@ -281,6 +320,10 @@ def main() -> None:
     args = parser.parse_args()
 
     comparison = json.loads(Path(args.comparison).read_text())
+    citation_mismatch = citation_identity_mismatch(
+        comparison, Path(args.comparison), args.run_id)
+    if citation_mismatch:
+        raise SystemExit(citation_mismatch)
     unbound = accuracy_identity_mismatches(comparison)
     if unbound:  # surface the contradiction as a reason, so the row records why
         comparison["failure_reasons"] = list(comparison.get("failure_reasons") or []) + unbound
