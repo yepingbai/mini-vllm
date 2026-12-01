@@ -219,6 +219,16 @@ def load_model(model: nn.Module, path: str) -> None:
     # name that shares one storage is a tied alias, and a tied alias may only be
     # re-filled with the *same* value.
     filled: dict[int, str] = {}
+    # Destination *slots* already filled, keyed by ``(data_ptr, shard_id)``: the
+    # same parameter reached twice through one shard id is the same slot, so a
+    # second write into it may only repeat the value it already holds.  Keying
+    # the write-once record on the shard as well as the pointer is what makes a
+    # duplicate checkpoint key detectable: the same key listed in two shard files
+    # maps to one ``(param, shard)`` slot, while the legal packed load maps
+    # ``q``/``k``/``v`` of ``qkv_proj`` to three distinct shard ids and therefore
+    # three distinct slots.  ``filled`` above stays pointer-only so the tied-alias
+    # rule keeps covering cross-name aliases (including a packed/plain pair).
+    slots: dict[tuple[int, object], tuple[str, str]] = {}
     by_file: dict[str, list] = {}
     for entry in plan:
         by_file.setdefault(entry[1], []).append(entry)
@@ -236,6 +246,7 @@ def load_model(model: nn.Module, path: str) -> None:
                 # it is written to the parameter (or to its packed shard view).
                 pairs = _admit(param, param_name, tensor, loader, shard, weight_name,
                                os.path.basename(file))
+                base = os.path.basename(file)
                 for dst, src in pairs:
                     owner = filled.get(param.data_ptr())
                     if owner is not None and owner != param_name:
@@ -243,7 +254,7 @@ def load_model(model: nn.Module, path: str) -> None:
                         if not same:
                             raise ValueError(
                                 f"checkpoint tensors for {owner!r} and {param_name!r} in "
-                                f"{os.path.basename(file)} both target the same storage "
+                                f"{base} both target the same storage "
                                 f"because {param_name!r} is a tied alias, but they carry "
                                 f"different values (mismatch at the largest element: "
                                 f"{(dst - src.to(dst.dtype)).abs().max().item():.6g}). "
@@ -253,12 +264,34 @@ def load_model(model: nn.Module, path: str) -> None:
                                 f"load; the checkpoint must agree with "
                                 f"config.tie_word_embeddings."
                             )
+                    slot = slots.get((param.data_ptr(), shard))
+                    if slot is not None:
+                        first_base, first_name = slot
+                        same = torch.equal(dst, src.to(dst.dtype))
+                        if not same:
+                            raise ValueError(
+                                f"checkpoint key {weight_name!r} appears in both "
+                                f"{first_base} and {base} of {path}, and the two copies "
+                                f"target one destination slot (parameter {first_name!r}, "
+                                f"shard {shard!r}) with different values (mismatch at the "
+                                f"largest element: "
+                                f"{(dst - src.to(dst.dtype)).abs().max().item():.6g}). "
+                                f"Both copies are mapped and copy_ would let whichever "
+                                f"file safetensors lists last silently overwrite the "
+                                f"other, so one of the two checkpoint tensors would never "
+                                f"take effect at exit code 0. Refusing to load; a "
+                                f"duplicate key in a split checkpoint must repeat the "
+                                f"same value, or the export is ambiguous and must be "
+                                f"re-sharded."
+                            )
                 if shard is None:
                     loader(param, tensor)
                 else:
                     loader(param, tensor, shard)
                 loaded.add(param_name)
                 filled.setdefault(param.data_ptr(), param_name)
+                for _dst, _src in pairs:
+                    slots.setdefault((param.data_ptr(), shard), (base, param_name))
 
     loaded_ptrs = {model.get_parameter(name).data_ptr() for name in loaded}
     missing = [name for name, _ in model.named_parameters() if name not in loaded]
