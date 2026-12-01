@@ -49,14 +49,6 @@ class IncrementalDetokenizer:
         #: configured stop id.  Trimming is therefore gated on the finish
         #: ``reason`` handed to ``finalize`` (``"stop"`` only).
         self.stop_token_ids = set(int(t) for t in (stop_token_ids or []))
-        #: ``decode(completion_token_ids[:min_tokens])``, decoded once per request
-        #: and *in isolation*; the offset that protects is recomputed from it on
-        #: every step (never touched on the ``min_tokens == 0`` path)
-        self._floor_prefix: str | None = None
-        #: agreement length cached from the previous ``_floor`` call.  ``_text``
-        #: only ever grows by appending, so this never has to shrink; it is
-        #: reset wherever ``_text`` is rewritten instead of extended.
-        self._floor_len: int | None = None
         self._holdback = max(max((len(s) for s in self.stop), default=0) - 1, 0)
         #: text already handed to the caller
         self.emitted = ""
@@ -75,48 +67,24 @@ class IncrementalDetokenizer:
     def _floor(self, text: str, token_ids: list[int]) -> int:
         """Character offset below which a stop string may not end the request.
 
-        The search starts *at* the floor rather than looking for the earliest
-        match anywhere and rejecting it: a match inside the protected window must
-        not shadow a later legal one, which is what a filter-the-minimum gate
-        does (the request then never stops at all).
+        ``min_tokens`` is a *delay*, not a veto.  While fewer than ``min_tokens``
+        completion tokens exist, nothing may stop the request; once the window is
+        satisfied every occurrence of a stop string is honoured -- including one
+        that *started* inside the window.  Making the search start at the end of
+        the window instead suppressed such an occurrence forever: the client's
+        stop string came back as ordinary completion text and the request ran on
+        to ``max_tokens``, which contradicts ``README.md`` ("stop ... 不会出现在
+        输出里") and the OpenAI contract.
+
+        The offset is still ``len(text)`` inside the window, because
+        ``text.find(s, len(text))`` can only match at the very end, which no
+        non-empty stop string does.
         """
         if self.min_tokens <= 0:
             return 0
         if len(token_ids) < self.min_tokens:
-            # Nothing has been generated past the window yet, so the whole text
-            # is protected: ``text.find(s, len(text))`` can only match at the
-            # very end, which no non-empty stop string does.
             return len(text)
-        if self._floor_prefix is None:
-            self._floor_prefix = self.decode(token_ids[: self.min_tokens]).rstrip(_REPLACEMENT_CHAR)
-            self._floor_len = None
-        # ``_floor_prefix`` is decoded *in isolation*, but the search runs on
-        # ``text``, which is accumulated from context windows. A tokenizer that
-        # rewrites text at the boundary (``clean_up_tokenization_spaces`` turns
-        # ``" ."`` into ``"."``) can make the isolated decode *longer* than the
-        # same span inside the real text. Taking ``len(prefix)`` would then point
-        # past a stop string that a token after the window produced, suppressing
-        # a legal stop for the rest of the request -- and the offset has to be
-        # recomputed as ``text`` grows, because the divergence only appears when
-        # the rewriting token arrives. Only the characters the two decodings
-        # agree on are protected, so the floor is their common prefix. On a
-        # prefix-stable tokenizer ``prefix`` is a prefix of ``text``, so this is
-        # exactly ``len(prefix)``.
-        # ``text`` is rewritten only in ``_commit``'s full re-decode fallback,
-        # which resets ``_floor_len``; every other update appends to it, so the
-        # agreement length is non-decreasing and the scan can resume instead of
-        # restarting.  Recomputing from zero made this O(min_tokens) per token,
-        # which dominated constrained-request latency (0.78 ms/step at
-        # ``min_tokens=2048``) for a value that never had to shrink.
-        limit = min(len(self._floor_prefix), len(text))
-        floor = 0
-        if text is self._text and self._floor_len is not None:
-            floor = min(self._floor_len, limit)
-        while floor < limit and self._floor_prefix[floor] == text[floor]:
-            floor += 1
-        if text is self._text:
-            self._floor_len = floor
-        return floor
+        return 0
 
     def _first_stop(self, text: str, floor: int = 0) -> int:
         positions = [p for p in (text.find(s, floor) for s in self.stop if s) if p >= 0]
@@ -158,9 +126,6 @@ class IncrementalDetokenizer:
         text = self._decode_pending(token_ids)
         if text is None:  # pragma: no cover - tokenizer dependent fallback
             self._text = self.decode(token_ids)
-            # ``_text`` was replaced rather than extended: the cached agreement
-            # length may point past a character this decoding changed.
-            self._floor_len = None
             self._committed = len(token_ids)
             return
         if not final and text.endswith(_REPLACEMENT_CHAR):
@@ -200,11 +165,24 @@ class IncrementalDetokenizer:
         pending = token_ids[:-1] if (self.stop_token_ids and token_ids and token_ids[-1] in self.stop_token_ids) else token_ids
         self._commit(pending, final=False)
         if self.stop:
-            index = self._first_stop(self._text, self._floor(self._text, pending))
+            floor = self._floor(self._text, pending)
+            index = self._first_stop(self._text, floor)
             if index >= 0:
                 self._frozen = True
                 self.finished_by_stop = True
                 return self._emit(self._text[:index])
+            if floor:
+                # Still inside the window: the request may not finish yet, but an
+                # occurrence that already started must not be *partially*
+                # emitted either.  The holdback only covers ``len(stop) - 1``
+                # characters, so a stop deep inside the window would otherwise
+                # stream its first characters and then finish with a shorter
+                # final body -- the client would receive a fragment of its own
+                # stop sequence.  Cap the streaming prefix at the match instead;
+                # the occurrence is honoured (same index) once the window is met.
+                index = self._first_stop(self._text, 0)
+                if index >= 0:
+                    return self._emit(self._text[:index])
         return self._emit(self._safe_prefix(self._text))
 
     def finalize(self, token_ids: list[int], reason: str | None = None) -> str:
