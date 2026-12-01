@@ -1168,6 +1168,102 @@ def check_ledger_bundles(rep, paths, bundle_counts=None):
                 bundle_counts[1] += 1
 
 
+A14_CITATION_ROOT = "benchmarks/results/gates/"
+
+
+def check_ledger_identity(rep, paths, identity_counts=None):
+    """A14: a cited gate artifact must belong to the cycle the row names.
+
+    ``record_ledger.py`` stamps ``run_id`` from ``--run-id`` and copies the
+    comparison verbatim: :283 parses the path, :322 takes the id from argv, :341
+    writes ``"gate_artifact": str(args.comparison)``.  Nothing relates the two,
+    so ``--comparison benchmarks/results/gates/172002/comparison.json --run-id
+    160658`` writes a row for 160658 whose only witness measured 172002, and no
+    existing arm objects: A10 only calls ``os.path.exists``, A12 compares a row
+    with the artifact it cites -- a row *copied from* a foreign artifact agrees
+    by construction, because ``A12_COPIED`` carries no cycle -- and A11 replays
+    the row against itself while A13 joins the bundle by a manifest run_id that
+    ``version_snapshot`` wrote from the row, so both inherit the identity instead
+    of checking it.  ``prelease_publish.py:365-379`` already refuses a
+    ``--run-id`` that does not match ``ledger/<run_id>.json`` and that file's own
+    ``run_id``: the same binding is missing where the row is created.
+
+    The witness is the citation's own location plus the cited record's ``cycle``,
+    both of which are written anyway: A2-identity (:187-190) already binds a gate
+    dir's ``cycle`` to its directory name, and ``record_ledger.py`` now refuses
+    to create such a row at all.  The check keys on path and ``cycle``, NOT on
+    the artifact's ``run_id``: ``gates/172002/comparison.json`` records
+    ``run_id = "20261130-172115"``, a gate timestamp, and 24 archived comparisons
+    carry no ``cycle`` field at all, so an absent field is skipped rather than
+    guessed.
+
+    Disjoint from A10 by construction: this arms only where A10 found a citation
+    AND it resolved inside ``ARTIFACT_ROOTS`` AND it is still on disk.  Scoped to
+    gate dirs, exactly as A10 is scoped to ``ARTIFACT_ROOTS``; a ledger-dir or
+    ``/tmp`` citation is A10's finding, not this one's.
+
+    Severity: ERROR on an accepted row (the chain multiplies by that number and
+    it is frozen into ``versions/vNNN``, so the mis-filing can never be repaired,
+    only propagated), WARN otherwise (a rejected row's number multiplies nothing;
+    the row is still immutable, so it is advisory for A10-artifact-outside's
+    reason).
+    """
+    identity_counts = identity_counts if identity_counts is not None else []
+    identity_counts[:] = [0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return  # A10 already refuses an index that cannot be read
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        fp = os.path.join(root, name)
+        try:
+            with open(fp, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue  # ledger_integrity.py owns unreadable rows
+        if not isinstance(row, dict):
+            continue
+        ap = artifact_root(row.get("gate_artifact"))
+        if ap is None or not ap.startswith(A14_CITATION_ROOT):
+            continue  # A10-artifact-outside/undeclared owns every other citation
+        apath = os.path.join(repo, ap)
+        if not os.path.exists(apath):
+            continue  # A10-artifact-missing owns an erased witness
+        cyc = str(row.get("run_id") or name[:-5])
+        accepted = str(row.get("decision") or "") == "accepted"
+        level = "ERROR" if accepted else "WARN"
+        identity_counts[0] += 1
+        parent = os.path.basename(os.path.dirname(ap))
+        if parent != cyc:
+            identity_counts[1] += 1
+            add(rep, cyc, level, "A14-row-cites-another-cycle",
+                f"gate_artifact cites {ap!r}, which sits in gates/{parent}/, so the "
+                f"evidence it names measures cycle {parent}, not this row's {cyc}; "
+                f"the row is append-only, so the substitution can never be "
+                f"repaired, only multiplied", fp, loc(fp, '"gate_artifact"'))
+            continue
+        try:
+            with open(apath, encoding="utf-8") as f:
+                art = json.load(f)
+        except (OSError, ValueError):
+            continue  # A12 owns a witness that cannot be parsed
+        if not isinstance(art, dict) or "cycle" not in art:
+            continue  # absent field: nothing to contradict, never guessed
+        if str(art.get("cycle")) != cyc:
+            identity_counts[1] += 1
+            add(rep, cyc, level, "A14-row-cites-another-cycle",
+                f"gate_artifact cites {ap!r}, whose own record names cycle "
+                f"{art.get('cycle')!r}, not this row's {cyc}; the row is "
+                f"append-only, so the substitution can never be repaired, only "
+                f"multiplied", fp, loc(fp, '"gate_artifact"'))
+
+
 def find_gates():
     env = os.environ.get("MINI_VLLM_GATES")
     if env:
@@ -1181,7 +1277,8 @@ def load_baseline(path):
     with open(path, encoding="utf-8") as f: b = json.load(f)
     return set(b.get("known", [])), str(b.get("frozen_at", ""))
 def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
-        ledger_counts=None, bind_counts=None, bundle_counts=None):
+        ledger_counts=None, bind_counts=None, bundle_counts=None,
+        identity_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -1191,6 +1288,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     bind_counts[:] = [0, 0, 0]
     bundle_counts = bundle_counts if bundle_counts is not None else []
     bundle_counts[:] = [0, 0, 0, 0]
+    identity_counts = identity_counts if identity_counts is not None else []
+    identity_counts[:] = [0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -1235,6 +1334,11 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # metrics.csv}, so it is additive to the three checks above rather than a
     # restatement of them.
     check_ledger_bundles(rep, paths, bundle_counts)
+    # A14 finally relates the two halves every row above already carries: the
+    # run_id it stamps and the artifact it cites. They are written by the same
+    # function (record_ledger.py:322, :341) and were never compared, so a row
+    # could cite another cycle's measurement and pass every arm here.
+    check_ledger_identity(rep, paths, identity_counts)
     scanned = skipped = 0
     for dp in sorted(set(dirs)):
         cyc = os.path.basename(dp.rstrip("/"))
@@ -1265,11 +1369,11 @@ def main(argv=None):
     ap.add_argument("--since", metavar="CYCLE", help="only check cycles >= CYCLE")
     ap.add_argument("--baseline", default=BASELINE)
     a = ap.parse_args(argv)
-    ledger_counts, bind_counts, bundle_counts = [], [], []
+    ledger_counts, bind_counts, bundle_counts, identity_counts = [], [], [], []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
-        bundle_counts=bundle_counts)
+        bundle_counts=bundle_counts, identity_counts=identity_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -1280,6 +1384,8 @@ def main(argv=None):
     print(f"bundle: {bundle_counts[0]} accepted row(s) re-read against their frozen "
           f"bundle, {bundle_counts[1]} disagreement(s), "
           f"{bundle_counts[2]} unreadable, {bundle_counts[3]} missing")
+    print(f"identity: {identity_counts[0]} cited row(s) checked against their "
+          f"own cycle, {identity_counts[1]} mismatch(es)")
     hard = [f for f in rep if f["level"] == "ERROR"]
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")
