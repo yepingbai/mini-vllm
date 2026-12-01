@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 140**
+- accepted / 总轮次：**8 / 141**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -162,6 +162,7 @@
 | 138 | `081107` | 2026-12-01T08:27:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | A schema-legal repetition_penalty inside (0,1] overflows fp32 to +inf in _apply_repetition_penalty (positive_logit / 1e-40), softmax of inf-inf returns an all-NaN row, nan_to_num + the 1e-20 renormalise clamp leave an all-zero row, and torch.multinomial raises 'invalid multinomial distribution (sum of probabilities <= 0)' for the whole batch after Scheduler.schedule already charged that step's KV blocks: the sequence stays running, every later step re-raises, and the engine is bricked while the error message names nothing about the parameter. Re-run by me end to end through LLM.generate on a tiny checkpoint (CPU, no injected tensor): unpatched KV 64->63, running [2], the NEXT LEGAL greedy generate also raises, KV 63->62; patched returns [80,80,80,80], KV 64, running [], next greedy [5,93,100,96]. The patch completes the existing  branch (uniform over the row's own finite-logit support, whole-vocabulary fallback only when no token is admissible), so it adds no policy and no threshold. No perf variable and no timing measured, so perf_index stays 1.0. |
 | 139 | `082843` | 2026-12-01T08:40:11 | rejected | 1.000 | — → — | — → — | — → — | None/None | The 081107 degenerate-row fallback re-admitted ids that min_tokens had banned: an empty-support row drew uniformly over the whole vocabulary (58/400 fixed-seed draws were the banned id, drawn set covered all 8 ids), and the patch draws uniformly over the unbanned ids instead (0/400, drawn set {0,2,3,4,5,6,7}) for all-NaN, all-+inf and NaN-with-banned--inf rows. Silent wrong-token emission in code that shipped one cycle ago; healthy digests identical, accuracy 12/12, suite 838 to 839. |
 | 140 | `084118` | 2026-12-01T09:03:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | The published report contradicted the ledger that generates it, on the ordinary path, every cycle: CPU 0.46 vs 0.883/0.914, throughput falling 23 to 13 vs 10.12 to 13.46 (a 33 percent rise), in-batch TTFT within 1 percent vs an 8.2x move in the same S6 cell with no S7 row, prefill single-digit percent vs 35.5 percent. The renderer re-emitted those fourteen literals verbatim and prelease_publish --check never reads RESULTS.md, so the defect was undetected, committed and self-reproducing. Each number is now derived from the row it names and an absent row fails closed to 未验证. |
+| 141 | `090436` | 2026-12-01T09:26:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | One schema-legal POST kills the server: an out-of-vocabulary or negative prompt token id passes request validation, raises IndexError on the engine thread at embed_head.py:35, and every later request returns 500 with /health 200 -> 503 until restart. Undetected, unrecoverable and self-propagating, on the ordinary remote request path. Ids are now validated against engine.config.vocab_size before admission, negatives rejected, unknown bound fails closed. |
 
 ## 读图规则
 

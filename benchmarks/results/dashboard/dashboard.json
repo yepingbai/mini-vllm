@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T09:03:31+0800",
+ "generated_at": "2026-12-01T09:26:35+0800",
  "git": {
-  "branch": "bench-dev-improved-084118-agent1",
-  "head_sha": "6f6b900a",
-  "head_subject": "report: every number in the recommendations is derived, or says it is not"
+  "branch": "bench-dev-improved-090436-agent1",
+  "head_sha": "7407a313",
+  "head_subject": "api-server: a token id outside the vocabulary must not kill the engine"
  },
  "summary": {
-  "cycles": 140,
+  "cycles": 141,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1691,6 +1691,18 @@
    "n": 140,
    "run_id": "084118",
    "created_at": "2026-12-01T09:03:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 141,
+   "run_id": "090436",
+   "created_at": "2026-12-01T09:26:35+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
