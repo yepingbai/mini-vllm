@@ -579,6 +579,17 @@ def check_ledger_replay(rep, paths):
     exactly that finding to ERROR for accepted rows created at/after it, and
     nothing else; it is None today.
 
+    A third finding is not advisory and has no switch: ``perf_index`` is the
+    multiplier the release chain ships, so an accepted row below the release bar
+    ``BAR`` (:44) is refused outright.  B4 (:245) already refuses that number on a
+    gate *record* that says ``decision=passed``; nothing applied it to the ledger
+    row that actually multiplies, and 7 of the 8 accepted rows name no artifact
+    for A12 to read.  It is deliberately not gated on ``gate_artifact`` (a
+    citation does not change the number) nor on ``A11_ENFORCE_FROM`` (that switch
+    promotes only the dispersion finding), and it is decided BEFORE the replay
+    branch so an accepted row whose samples cannot be replayed cannot use A11's
+    own disclosure gap to escape the bar.
+
     Honest limit, and why this is advisory: the within-run bootstrap under-covers
     (it covers 1.0 in only 2 of the 4 archived A/A artifacts, and gate_aa3's CI
     contains 1.03). At the observed 8-samples/side spread a borderline row needs
@@ -609,6 +620,21 @@ def check_ledger_replay(rep, paths):
         cyc = str(row.get("run_id") or name[:-5])
         replay = _a11_replay(row.get("metrics"))
         recorded = row.get("perf_index")
+        if num(recorded) and math.isfinite(float(recorded)) and float(recorded) < BAR:
+            add(rep, cyc, "ERROR", "A11-accepted-below-bar",
+                f"decision=accepted but perf_index {recorded!r} is below the "
+                f"{BAR} release bar; an accepted row is the multiplier the chain "
+                f"ships, so it asserts the release passed under the threshold the "
+                f"contract names. B4 refuses exactly this number on a gate record "
+                f"that says decision=passed, but nothing applied it to the ledger "
+                f"row that actually multiplies, and 7 of the 8 accepted rows name "
+                f"no artifact for A12 to read; the citation is not what makes the "
+                f"number acceptable, so this is not gated on gate_artifact, nor on "
+                f"A11_ENFORCE_FROM (which promotes only the dispersion finding), "
+                f"and it is decided before the replay branch so an unreplayable "
+                f"row cannot use that gap to escape the bar", fp,
+                loc(fp, '"perf_index"'))
+            continue
         if replay is None or not num(recorded) or not math.isfinite(float(recorded)):
             add(rep, cyc, "WARN", "A11-unverifiable",
                 "an accepted row multiplies the chain but cannot be replayed from "

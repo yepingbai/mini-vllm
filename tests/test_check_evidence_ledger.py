@@ -375,6 +375,83 @@ def test_the_report_is_byte_identical_across_runs(tmp_path):
     assert a11(first), "the fixture must actually produce findings"
 
 
+# --- A11, third finding: an accepted row below the release bar --------------
+#
+# ``perf_index`` is the multiplier the chain ships and ``BAR`` (:44) is the bar
+# the release contract names. B4 (:245) refuses a gate *record* whose
+# decision=passed sits below it, but nothing applied that to the ledger row that
+# actually multiplies, so a forged accepted row at 1.01 exits 0 in every shape
+# below -- including the one whose samples replay to exactly 1.01 and whose
+# cited artifact agrees with it field for field.
+
+def below_bar_metrics(metrics, target):
+    """Rewrite one side so A11's own replay lands on `target` exactly."""
+    factor = (target / ce._a11_replay(metrics)[1]) ** 3
+    metrics["decode_b1"]["candidate"]["primary_tok_s_values"] = [
+        v * factor for v in
+        metrics["decode_b1"]["candidate"]["primary_tok_s_values"]]
+    return ce._a11_replay(metrics)[1]
+
+
+def test_an_accepted_row_below_the_bar_is_an_error_without_any_samples(tmp_path):
+    """No metrics and no citation: A11-unverifiable is a WARN, the bar is not."""
+    _, ledger, gates = archive(tmp_path)
+    add_accepted(ledger, gates, "990291", perf_index=1.01)  # no metrics block
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A11-accepted-below-bar"], bad
+    assert "1.01" in bad[0]["msg"], bad[0]["msg"]
+    assert ce.BAR == 1.03, "the bar is the contract's own constant, not a new one"
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+
+def test_a_coherent_row_below_the_bar_is_refused_before_its_replay(tmp_path):
+    """Samples rewritten to replay to exactly 1.01: replay agrees, the bar does not."""
+    _, ledger, gates = archive(tmp_path)
+    metrics, _ = metrics_of()
+    derived = below_bar_metrics(metrics, 1.01)
+    add_accepted(ledger, gates, "990292", metrics=metrics, perf_index=derived)
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A11-accepted-below-bar"], bad
+    assert "A11-index-not-reproduced" not in checks(report), checks(report)
+
+
+def test_a_row_at_the_bar_is_not_below_it(tmp_path):
+    """BAR itself passes, so the comparator stays B4's ``< BAR`` and not ``<=``."""
+    _, ledger, gates = archive(tmp_path)
+    metrics, _ = metrics_of()
+    below_bar_metrics(metrics, ce.BAR)  # replay lands on BAR, inside A11's band
+    add_accepted(ledger, gates, "990294", metrics=metrics, perf_index=ce.BAR)
+    report, _, bad = scan(gates)
+    assert bad == [], bad
+    assert a11(report, "ERROR") == [], a11(report, "ERROR")
+
+
+def test_an_accepted_below_bar_row_bound_to_an_agreeing_artifact_is_still_an_error(
+        tmp_path):
+    """A citation does not make the number acceptable: A12 binds it at 1.01."""
+    repo, ledger, gates = archive(tmp_path)
+    write_envelope(repo)
+    art = json.loads((GATES / "172002" / "comparison.json").read_text(encoding="utf-8"))
+    art["metrics"] = json.loads(json.dumps(art["metrics"]))
+    derived = below_bar_metrics(art["metrics"], 1.01)
+    art["perf_index"] = derived
+    cycle = "990293"
+    add_accepted(ledger, gates, cycle, metrics=art["metrics"], perf_index=derived)
+    (gates / cycle / "comparison.json").write_text(json.dumps(art), encoding="utf-8")
+    row_path = ledger / f"{cycle}.json"
+    row = json.loads(row_path.read_text(encoding="utf-8"))
+    row.update({k: art[k] for k in ce.A12_COPIED if k in art})
+    row["gate_artifact"] = f"benchmarks/results/gates/{cycle}/comparison.json"
+    acc = art.get("accuracy") if isinstance(art.get("accuracy"), dict) else {}
+    row["accuracy"] = {k: acc.get(k) for k in
+                       ("passed", "exact", "total", "token_agreement")}
+    row["model"] = {"path": art.get("model"), "sha256": art.get("model_sha256")}
+    row_path.write_text(json.dumps(row), encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A11-accepted-below-bar"], bad
+    assert "A12-row-vs-artifact" not in checks(report), checks(report)
+
+
 # --- A12: an accepted row is bound to the artifact it cites -----------------
 #
 # A11 replays a row against itself: edit a stored sample AND rewrite perf_index
