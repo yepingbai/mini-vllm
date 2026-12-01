@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 150**
+- accepted / 总轮次：**8 / 151**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -172,6 +172,7 @@
 | 148 | `105920` | 2026-12-01T11:08:24 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 149 | `110939` | 2026-12-01T11:23:16 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 150 | `112435` | 2026-12-01T11:33:07 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | Seeded temperature>0 requests re-seeded the per-row generator to the same state every decode step, so the draw repeated instead of sampling (measured: 12 identical tokens; two existing goldens had recorded that collapse as the expected healthy output). Fixed by mixing the completion index into the per-step seed; greedy and unseeded paths byte-identical, accuracy re-measured 12/12. |
+| 151 | `113341` | 2026-12-01T11:43:47 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | The packed branch of the weight loader returned its fused destination without resolving it, so a checkpoint declaring a missing layer was rejected inside the copy loop as AttributeError after every earlier parameter had been overwritten. It now resolves in phase 1 and raises the loader's named ValueError before any byte is copied; accuracy re-measured 12/12, gate checkpoint provably unaffected (311 keys, 0 orphans). |
 
 ## 读图规则
 
