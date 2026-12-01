@@ -1,0 +1,18 @@
+{
+ "schema_version": 1,
+ "kind": "pytest",
+ "command": "python -m pytest tests/ -q",
+ "passed": 1003,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "summary": "1003 passed, 1 warning in 33.71s",
+ "base_passed": 989,
+ "new_tests": 14,
+ "new_test_file": "tests/test_platform_cgroup_reclaimable.py (14 tests: credited-once arithmetic, per-scope credit, never-exceeds-limit clamp, absent/unreadable/valueless/non-integer/negative/missing-key no-ops, unlimited-stays-None, ancestor min with per-scope credit, the shipped 53-key memory.stat layout, the CUDA short-circuit, and no-cgroup-v2 fallback)",
+ "red_before": "Against the base tree at a9fab45 (dsh_output/cycle-183626/red/red_headroom.py): a fake 8 GiB scope with 512 MiB memory.current and 6 GiB inactive_file reports cgroup_memory_headroom_bytes()=536870912 where 7516192768 is free, available_memory_bytes()=536870912, and allocate_kv_cache() raises 'not enough memory for the KV cache: 36 blocks x 32 tokens ... needs at least 64 blocks' -> RED, 2 assertions failed, exit 1. Same script against the patched tree: 7516192768 / 64 blocks -> GREEN, exit 0.",
+ "mutants": "M1 credit not applied at all -> 5 failed. M2 clamp removed (a bogus cache larger than usage can push headroom above memory.max) -> 1 failed. M3 reads active_file instead of inactive_file -> 6 failed. Each run in a throwaway copy at dsh_output/cycle-183626/verify/mut183626/<M>; the repo's own test file passed 14/14 again afterwards.",
+ "note": "No gate was run (kind=no_gate). The golden sweep was still executed: 12/12 exact, token_agreement 1.0000 (benchmarks/results/gates/183626/accuracy.json).",
+ "flake_note": "Run at the finished state, with benchmarks/results/gates/183626/ already holding no_gate.json, pytest.json and accuracy.json: 1003 passed, 33.71 s, exit 0 (the same 1003 passed / 33.54 s was measured once before the artifact directory was created, so the archive-state flake of cycle 182416 did not occur this round). As in 182416 the archive is a live input to tests/test_check_evidence*.py, so a suite run made between mkdir benchmarks/results/gates/183626/ and the no_gate.json write reports A0-no-evidence failures for this cycle; they clear as soon as no_gate.json exists.",
+ "recorded_at": "2026-12-01T18:56:00+08:00"
+}
