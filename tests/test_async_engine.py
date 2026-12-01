@@ -700,3 +700,87 @@ def test_client_close_inside_add_request_admits_nothing(tiny_model):
         asyncio.run(asyncio.wait_for(close_inside_add_request(engine, "add-request-window", 0), TIMEOUT))
     finally:
         asyncio.run(engine.shutdown())
+
+
+# --------------------------------------------------------------------- metrics
+# Retirement is a stats boundary.  ``api_server.metrics`` projects ``stats()``
+# verbatim, so a snapshot that is never republished after the last request
+# retires keeps reporting a phantom running sequence and a non-zero KV ratio
+# forever -- even though every block is free and nothing is decoding.
+
+IDLE_PROMPT = "w3 w4 w5 w6 w7 w8 w9 w10 w11 w12"
+
+
+async def _wait_until(predicate, what, timeout=10.0):
+    step = 0.005
+    waited = 0.0
+    while waited < timeout:
+        if predicate():
+            return
+        await asyncio.sleep(step)
+        waited += step
+    raise AssertionError(f"timed out waiting for {what}")
+
+
+async def _drain(stream):
+    """Consume a generate() stream to its end, discarding chunks."""
+    async for _ in stream:
+        pass
+
+
+def test_metrics_return_to_idle_after_abort(tiny_model):
+    async def scenario():
+        engine = make_engine(tiny_model)
+        try:
+            stream = engine.generate(
+                IDLE_PROMPT, SamplingParams(max_tokens=64, ignore_eos=True), "abort-me"
+            )
+            consumer = asyncio.ensure_future(_drain(stream))
+            await _wait_until(lambda: engine.stats()["running"] == 1, "a busy snapshot")
+            assert engine.stats()["kv_cache_usage"] > 0, "precondition: KV in use"
+
+            consumer.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await consumer
+            await engine.abort("abort-me")
+            await _wait_until(lambda: engine.stats()["active_requests"] == 0, "the abort to retire it")
+
+            # The abort is retired; the engine is idle and will never step again.
+            await _wait_until(
+                lambda: (engine.stats()["running"], engine.stats()["kv_cache_usage"]) == (0, 0.0),
+                f"stats to return to idle, still {engine.stats()}",
+            )
+            assert engine.stats()["num_free_kvcache_blocks"] == engine.stats()["num_kvcache_blocks"]
+        finally:
+            await engine.shutdown()
+
+    asyncio.run(scenario())
+
+
+def test_metrics_return_to_idle_after_fatal_worker_exit(tiny_model):
+    """Worst case: a busy snapshot was published, then the worker died."""
+
+    async def scenario():
+        engine = make_engine(tiny_model)
+        try:
+            stream = engine.generate(
+                IDLE_PROMPT, SamplingParams(max_tokens=64, ignore_eos=True), "fatal-me"
+            )
+            consumer = asyncio.ensure_future(_drain(stream))
+            await _wait_until(lambda: engine.stats()["running"] == 1, "a busy snapshot")
+            assert engine.stats()["kv_cache_usage"] > 0, "precondition: busy snapshot published"
+
+            crash_engine(engine, "kernel died during decode")
+            with pytest.raises(RuntimeError):
+                await consumer
+            await wait_for_fatal(engine, "kernel died during decode")
+
+            # A dead worker decodes nothing and holds nothing: report idle.
+            await _wait_until(
+                lambda: (engine.stats()["running"], engine.stats()["kv_cache_usage"]) == (0, 0.0),
+                f"stats to return to idle, still {engine.stats()}",
+            )
+        finally:
+            await engine.shutdown()
+
+    asyncio.run(scenario())

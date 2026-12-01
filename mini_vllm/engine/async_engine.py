@@ -298,6 +298,14 @@ class AsyncLLMEngine:
                 self._fatal = RuntimeError("engine step thread exited unexpectedly")
             self._fail_pending()
             self._abort_all("abort")
+            if self._fatal is not None:
+                # A plain refresh cannot help here: the sequence that crashed the
+                # worker is still in ``scheduler.running`` (``_fail`` deliberately
+                # does not touch the dead engine), so re-reading live stats would
+                # republish the same lie.  A dead worker decodes nothing and
+                # ``exit()`` would drop the blocks anyway, so publish the truth
+                # the gauges are defined to report.
+                self._publish_idle_stats()
             try:
                 self._engine.exit()
             except Exception:  # pragma: no cover
@@ -370,6 +378,15 @@ class AsyncLLMEngine:
             if not state.finished:
                 self._finish(state, reason)
 
+    def _publish_idle_stats(self) -> None:
+        """Publish an all-idle snapshot without asking the (dead) engine."""
+        self._stats.update(
+            waiting=0,
+            running=0,
+            kv_cache_usage=0.0,
+            num_free_kvcache_blocks=self._stats["num_kvcache_blocks"],
+        )
+
     def _refresh_stats(self) -> None:
         stats = self.engine.stats()
         self._stats.update(
@@ -407,6 +424,14 @@ class AsyncLLMEngine:
         if seq is not None:
             self._seq_to_request.pop(seq.seq_id, None)
         self._requests.pop(state.request_id, None)
+        # Retirement is a stats boundary: after this pop the engine may be idle
+        # and the loop will block on ``_inbound`` without ever stepping again,
+        # so the busy snapshot from the last step would be the last one ever
+        # published.  Safe from here because every ``_finish`` caller
+        # (``_abort_request``, the ``_submit`` guards, ``_abort_all``) runs on
+        # the engine thread; the one cross-thread retirer, ``_fail_pending``,
+        # uses ``_fail`` and never lands here.
+        self._refresh_stats()
 
     def _process(self, outputs) -> None:
         for output in outputs:
