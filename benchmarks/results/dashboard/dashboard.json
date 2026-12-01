@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T22:24:36+0800",
+ "generated_at": "2026-12-01T22:47:31+0800",
  "git": {
-  "branch": "bench-dev-improved-221308-agent1",
-  "head_sha": "81c1e76e",
-  "head_subject": "version_snapshot: --latest must not hand an unbundled cycle's vNNN to a newer one"
+  "branch": "bench-dev-improved-222644-agent1",
+  "head_sha": "91db525d",
+  "head_subject": "check_evidence: a passed gate must carry a bound accuracy square (A16)"
  },
  "summary": {
-  "cycles": 185,
+  "cycles": 186,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0099012193282082,
@@ -2231,6 +2231,18 @@
    "n": 185,
    "run_id": "221308",
    "created_at": "2026-12-01T22:24:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 186,
+   "run_id": "222644",
+   "created_at": "2026-12-01T22:45:48+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
