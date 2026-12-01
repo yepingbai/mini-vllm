@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T15:33:26+0800",
+ "generated_at": "2026-12-01T15:48:41+0800",
  "git": {
-  "branch": "bench-dev-improved-151625-agent1",
-  "head_sha": "7fb498d6",
-  "head_subject": "feat(evidence): A12 binds an accepted ledger row to the artifact it cites"
+  "branch": "bench-dev-improved-153348-agent1",
+  "head_sha": "59dedede",
+  "head_subject": "fix(153348): refuse zero-token /v1/completions prompts in the pre-flight loop"
  },
  "summary": {
-  "cycles": 162,
+  "cycles": 163,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 0.992630839088761,
@@ -1955,6 +1955,18 @@
    "n": 162,
    "run_id": "151625",
    "created_at": "2026-12-01T15:33:21+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 163,
+   "run_id": "153348",
+   "created_at": "2026-12-01T15:48:40+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,

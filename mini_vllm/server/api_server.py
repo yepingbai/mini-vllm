@@ -370,6 +370,15 @@ def create_app(
                         ),
                     )
             length = len(prompt) if isinstance(prompt, list) else len(tokenizer.encode(prompt))
+            # A zero-token prompt can only fail later, inside the engine, after
+            # StreamingResponse has already sent a 200 status line.  Refuse it
+            # here instead, with the engine's own message, so both transports
+            # answer identically.
+            if length == 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail="prompt must contain at least one token",
+                )
             if length >= max_model_len:
                 raise HTTPException(
                     status_code=400,
