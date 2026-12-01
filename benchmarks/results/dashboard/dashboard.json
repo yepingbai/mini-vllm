@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T09:59:04+0800",
+ "generated_at": "2026-12-01T10:09:14+0800",
  "git": {
-  "branch": "bench-dev-improved-092654-agent1",
-  "head_sha": "771f076f",
-  "head_subject": "sampling: a top_k that cannot be an int32 must not brick the engine"
+  "branch": "bench-dev-improved-095921-agent1",
+  "head_sha": "9dfb2899",
+  "head_subject": "loader: refuse a checkpoint tensor that copy_ would broadcast"
  },
  "summary": {
-  "cycles": 142,
+  "cycles": 143,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.043554161820279,
@@ -1715,6 +1715,18 @@
    "n": 142,
    "run_id": "092654",
    "created_at": "2026-12-01T09:59:04+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 143,
+   "run_id": "095921",
+   "created_at": "2026-12-01T10:09:11+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
