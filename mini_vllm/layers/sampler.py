@@ -167,11 +167,22 @@ class Sampler(nn.Module):
                 uniform = support / counts.clamp_min(1.0)
                 empty = counts.squeeze(-1) <= 0
                 if bool(empty.any()):
-                    uniform = torch.where(
-                        empty.unsqueeze(1),
-                        torch.full_like(probs, 1.0 / probs.size(-1)),
-                        uniform,
-                    )
+                    # A row with no finite logit at all has no admissible
+                    # support; falling back to the whole vocabulary would
+                    # resurrect an id a ban deliberately removed (min_tokens
+                    # bans eos/stop), so the fallback is uniform over the
+                    # *unbanned* ids and only a row whose ban covers the whole
+                    # vocabulary may use the whole vocabulary.
+                    fallback = torch.full_like(probs, 1.0 / probs.size(-1))
+                    if ban_ids is not None:
+                        blocked = torch.zeros_like(probs, dtype=torch.bool)
+                        blocked[ban_rows, ban_ids] = True
+                        allowed = (~blocked).to(probs.dtype)
+                        allowed_count = allowed.sum(dim=-1, keepdim=True)
+                        fallback = torch.where(
+                            allowed_count > 0, allowed / allowed_count.clamp_min(1.0), fallback
+                        )
+                    uniform = torch.where(empty.unsqueeze(1), fallback, uniform)
                 probs = torch.where(degenerate, uniform, probs / row_sums.clamp_min(1e-20))
             else:
                 probs = probs / row_sums.clamp_min(1e-20)

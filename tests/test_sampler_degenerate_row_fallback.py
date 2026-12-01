@@ -150,3 +150,42 @@ def test_kv_ledger_is_balanced_across_repeated_failures(model_path):
         )
     assert eng.scheduler.stats()["num_free_kvcache_blocks"] == before
     assert eng.scheduler.stats()["preemptions"] == 0
+
+
+VOCAB_BAN = 8
+
+
+def _all_nonfinite_rows():
+    """Rows with no finite logit at all: the shape the penalty overflow makes."""
+    return {
+        "all_nan": [float("nan")] * VOCAB_BAN,
+        "all_pos_inf": [float("inf")] * VOCAB_BAN,
+        "nan_plus_banned_minus_inf": [float("nan"), float("-inf")] + [float("nan")] * (VOCAB_BAN - 2),
+    }
+
+
+def test_empty_support_fallback_never_draws_a_banned_id():
+    # A row with no admissible (finite) logit must still honour the ban: the
+    # whole-vocabulary fallback would resurrect the eos that min_tokens removed.
+    banned_ids = {1}
+    logits = torch.tensor([[0.0] * VOCAB_BAN], dtype=torch.float32)
+    temps = torch.tensor([0.7])
+    ban_ids = torch.tensor(sorted(banned_ids))
+    ban_rows = torch.tensor([0])
+    allowed = sorted(set(range(VOCAB_BAN)) - banned_ids)
+    for name, row in _all_nonfinite_rows().items():
+        drawn = set()
+        for seed in range(200):
+            torch.manual_seed(seed)
+            drawn.add(
+                int(
+                    Sampler()(
+                        torch.tensor([row], dtype=torch.float32),
+                        temps.clone(),
+                        ban_ids=ban_ids.clone(),
+                        ban_rows=ban_rows.clone(),
+                    ).item()
+                )
+            )
+        assert 1 not in drawn, f"{name}: banned eos was drawn"
+        assert drawn <= set(allowed), f"{name}: drew outside the allowed set: {sorted(drawn)}"
