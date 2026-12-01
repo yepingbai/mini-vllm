@@ -7,7 +7,7 @@
 
 - 最近 accepted：`172002`，perf_index **1.044**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.112×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**8 / 182**
+- accepted / 总轮次：**8 / 183**
 - 最新 B1：**16.23 tok/s**；B8：**79.24 tok/s**；prefill512 TTFT：**1328 ms**
 
 ## perf_index 曲线
@@ -204,6 +204,7 @@
 | 180 | `210328` | 2026-12-01T21:16:32 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | perf_index=1.0 sentinel (validator-only change, timed path untouched, gate not run) < 1.03; the guard refuses an accepted ledger row below the release bar and the real archive report is byte-identical |
 | 181 | `211737` | 2026-12-01T21:28:37 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | perf_index=1.0 sentinel (publish-ordering fix, timed path untouched, gate not run) < 1.03; a refusing publish now refuses before freezing a version and rewriting registry/trend/figs/dashboards |
 | 182 | `212955` | 2026-12-01T21:48:53 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | rejected on the performance bar: perf_index=1.0 (sentinel, timed path untouched) < 1.03 by construction. The change closes a claim-vs-artifact gap in the accuracy half of the gate: a ledger row could assert the 12/12 sweep while its cited accuracy.json was empty, missing, or belonged to another cycle, and check_evidence reported PASS. Kept on the branch, not merged. |
+| 183 | `215201` | 2026-12-01T22:00:07 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | rejected on the performance bar: perf_index=1.0 (sentinel, timed path untouched) < 1.03 by construction. The change closes an irreversible-write defect in the release tool that writes this archive's version of record: a G4-violating run rewrote the very gate_registry.json/GATE_REGISTRY.md that then name its violation and, with --commit, moved HEAD before exiting 1 claiming it had refused to publish. Kept on the branch, not merged. |
 
 ## 读图规则
 
