@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T20:32:36+0800",
+ "generated_at": "2026-12-01T20:43:15+0800",
  "git": {
-  "branch": "bench-dev-improved-200739-agent1",
-  "head_sha": "7c3f962e",
-  "head_subject": "linear: contiguous panel copies built once at load (200739)"
+  "branch": "bench-dev-improved-203302-agent1",
+  "head_sha": "f40ab77d",
+  "head_subject": "evidence(200739): measured sub-threshold gate, ledger + snapshot + dashboard"
  },
  "summary": {
-  "cycles": 177,
+  "cycles": 178,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.027357705087405,
@@ -2141,6 +2141,18 @@
    "b1": 14.698422413414818,
    "b8": 83.51209033673928,
    "prefill_ms": 1347.3635027185082,
+   "perf_ok": false
+  },
+  {
+   "n": 178,
+   "run_id": "203302",
+   "created_at": "2026-12-01T20:42:26+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
    "perf_ok": false
   }
  ],
