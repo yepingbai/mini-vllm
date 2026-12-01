@@ -147,14 +147,23 @@ class Scheduler:
     def _finish_reason(self, seq: Sequence, token_id: int) -> str | None:
         params = seq.sampling_params
         length_limit = min(params.max_tokens, self.max_model_len - seq.num_prompt_tokens)
-        if seq.num_completion_tokens >= length_limit or seq.num_tokens >= self.max_model_len:
+        at_length = seq.num_completion_tokens >= length_limit
+        at_model_len = seq.num_tokens >= self.max_model_len
+        # A stop condition that lands on the same token as a length cap is a
+        # STOP: that token was emitted and is part of the completion, so the
+        # model ended its answer and the cap merely coincided with it.
+        # Reporting "length" tells an OpenAI client the text was truncated and
+        # invites a retry with a larger max_tokens, duplicating the answer.
+        # `min_tokens` keeps its window unchanged (it still suppresses a stop),
+        # and both hard caps still override it because they are tested after
+        # this block.
+        if seq.num_completion_tokens >= params.min_tokens:
+            if token_id in params.stop_token_ids:
+                return "stop"
+            if not params.ignore_eos and token_id == self.eos:
+                return "stop"
+        if at_length or at_model_len:
             return "length"
-        if seq.num_completion_tokens < params.min_tokens:
-            return None
-        if token_id in params.stop_token_ids:
-            return "stop"
-        if not params.ignore_eos and token_id == self.eos:
-            return "stop"
         return None
 
     def postprocess(self, seqs: list[Sequence], token_ids: list[int], is_prefill: bool) -> list[StepOutput]:
