@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T02:25:41+0800",
+ "generated_at": "2026-12-02T03:22:39+0800",
  "git": {
-  "branch": "bench-dev-improved-010139-agent1",
-  "head_sha": "3cfc627c",
-  "head_subject": "detokenizer: make min_tokens a delay, not a veto, on stop strings"
+  "branch": "bench-dev-improved-022616-agent1",
+  "head_sha": "816f6e50",
+  "head_subject": "api_server: cancel a non-streaming completion when its client hangs up"
  },
  "summary": {
-  "cycles": 193,
+  "cycles": 194,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0176993577395392,
@@ -2327,6 +2327,18 @@
    "n": 193,
    "run_id": "010139",
    "created_at": "2026-12-02T02:25:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 194,
+   "run_id": "022616",
+   "created_at": "2026-12-02T03:22:37+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
