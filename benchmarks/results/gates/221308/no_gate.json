@@ -1,0 +1,82 @@
+{
+ "cycle": "221308",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-221308-agent1",
+ "base_sha": "6365f7f883c7ce57e6b2e86f9ad2bc590e40f98c",
+ "candidate_sha": "81c1e76",
+ "approved_proposal": "rel-221308",
+ "tl_approval": "APPROVED:rel-221308",
+ "tl_verdict": ".orchestrator/tl/221308.json",
+ "proposals_received": 8,
+ "proposals_expected": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.23574815981877,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run: the change adds a preflight refusal to scripts/version_snapshot.py, a release CLI that neither mini_vllm/ nor benchmarks/bench_gate.py nor scripts/run_gate.py imports, so a 4-round ABBA would measure host noise and the honest reading is the sentinel 1.0.",
+ "one_variable": "Whether version_snapshot.py --latest refuses to mint while more than one accepted cycle is unbundled. Before: `pending` was truncated to pending[-1] (:498-500) and _next_version() (:234-238) reuses the lowest free number, so with two unbundled accepted cycles the older cycle's freed vNNN was bound to the newer one. After: an 18-line preflight raises BundleError before any write, naming both cycles and pointing at --backfill; --latest with zero or one pending cycle is unchanged, and --backfill (the mode that fills gaps in order) is untouched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 6365f7f -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py is empty (0 lines): the change is scripts/version_snapshot.py plus one new test file.",
+  "Neither file is on the timed path: version_snapshot.py copies tracked artifacts into benchmarks/results/versions/vNNN and is invoked once by the operator's publish, after the gate directory exists; nothing under mini_vllm/ imports it.",
+  "The guard is reachable only when two or more accepted ledger rows lack a bundle; the live archive has 8 accepted rows and 8 bundles, so `version_snapshot.py --latest --dry-run` reports '8 个快照已是最新（accepted 8 轮）' and the refusal cannot fire on ordinary cycles.",
+  "On the normal single-pending path the only new work is a list-length comparison; the minted bundle, its manifest and its immutable directory name are produced by the same code as before."
+ ],
+ "reason": "rejected on the performance bar: perf_index=1.0 (sentinel, timed path untouched) < 1.03 by construction. The change closes a silent mis-binding of the one truly immutable artifact in this repo: whenever two accepted cycles were unbundled, --latest handed the older cycle's freed vNNN to the newer one, rebuilt index.json with one bundle per accepted cycle, and exited 0 - so the archive looked complete while an accepted, merged cycle had no evidence at all and a directory name was permanently bound to the wrong cycle. Kept on the branch, not merged.",
+ "defect_provenance": "measured-now on 6365f7f in a scratch clone with two accepted-but-unbundled cycles: `python scripts/version_snapshot.py --latest --run-id 172002` exited 0, minted the next free v007 with 172002's manifest while cycle 081008 lost its slot, and check_release_state then reported ok=False (7 bundles for 8 accepted cycles). With the guard: exit 1, nothing written, both cycles still unbundled; running `--backfill` first heals the archive (v007=081008, v008=172002, check_release_state ok=True), and the normal single-pending path mints byte-identically.",
+ "correctness_evidence": {
+  "red_first": "tests/test_version_snapshot_gap_preflight.py holds 6 tests: on the pristine 6365f7f script 3 failed / 3 passed; on this tree 6 passed. The three controls pin the two paths that must not change (a single pending cycle still mints the next number; a fully bundled archive stays a no-op) and the refusal's exit code.",
+  "adjacent_suite": "77 passed on this tree across test_version_snapshot_gap_preflight, test_version_snapshot_provenance, test_version_snapshot_immutable, test_version_snapshot_bundle_atomic, test_prelease_check and test_release_state; the lane's wider run was 235 passed across the same 16 related files.",
+  "real_state_check": "the live archive is not in the refusal state: 8 accepted rows and 8 bundles, and this cycle's own publish minted no version (decision rejected), so the guard was exercised only by its tests.",
+  "why_irreversible": "vNNN directories are immutable by contract and version_snapshot only ever adds; a mis-numbered bundle is committed and pushed before check_release_state is read, and no existing mode renumbers it - --backfill fills gaps but cannot move a bundle that already occupies the wrong name."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "995 passed, 1 warning",
+  "passed": 995,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "green": true,
+  "detail": "benchmarks/results/gates/221308/pytest.json",
+  "new_tests": 6,
+  "new_test_file": "tests/test_version_snapshot_gap_preflight.py"
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "81c1e76",
+  "artifact": "benchmarks/results/gates/221308/accuracy.json"
+ },
+ "changed_files": [
+  "scripts/version_snapshot.py",
+  "tests/test_version_snapshot_gap_preflight.py"
+ ],
+ "main_touched": false,
+ "proposals": {
+  "approved": "rel-221308",
+  "rejected": [
+   "ver-221308",
+   "api-221308",
+   "smp-221308",
+   "mem-221308",
+   "gem-221308",
+   "akv-221308",
+   "pfs-221308"
+  ],
+  "late": []
+ },
+ "tl_rationale": "Four lanes filed adoptable defects and four closed their own lanes with measurement. rel was approved over ver and api because its defect silently mis-binds the only immutable name in the archive and exits 0 while doing it: two unbundled accepted cycles are enough (one publish that dies before the mint leaves its ledger row committed by the cycle's own git add -A, so the next ordinary publish completes the damage), and afterwards index.json has one bundle per accepted cycle, so nothing looks wrong. Its code change is 18 lines - the rest of the diff is tests - and it refuses before any write, which is the same shape as the two release-publish fixes already approved. ver's A15b (the no_gate sentinel licence is only bool-checked; a record can claim perf_index 1.0 while editing mini_vllm/) is the strongest runner-up and the next round's candidate: +68/-1, zero-red over 128 no_gate rows, report md5 identical. api found a clean new wrong-success (unknown `model` echoed back on both generation endpoints while GET /v1/models says 404, +23/-1) and smp found 13 protocol fields silently ignored.",
+ "deferred_findings": [
+  "ver-221308 (carried, fully specified, third round of work on it): a no_gate row's `timed_path_untouched: true` + perf_index 1.0 is only bool-type-checked at scripts/check_evidence.py:197, `base_sha` is never validated, and the ~51 executable `git diff ... is empty` proof strings are read by no code. Exploit re-proved on this base: a forged gates/236000 record claiming untouched while a comment was committed to mini_vllm/layers/sampler.py scans PASS/0 errors today and FAIL/2 errors (A15-proof-false + A15-self-refuting) with A15b. A15b is +68/-1 with a 3-line gitless guard that turned the first draft's 51-ERROR gitless failure into a byte-identical PASS; zero-red over 128 no_gate rows (51/51 anchors resolve, are ancestors, and execute empty; 77 prose-only rows skipped); report md5 a4fa512560a6b1e098950773e23ea9a7 identical live/copy/patched; tests 123 passed both ways. Residuals to record as WARNs: 77 prose-only rows, narrow self-consistent citations, `base_sha` field still unread.",
+  "api-221308 (new, queued): an unknown `model` is accepted on both generation endpoints. `model` is read only to echo it (api_server.py:391, :544 -> :432/:486/:507/:578/:593/:654), so {\"model\":\"gpt-4o\"} returns 200 with \"model\":\"gpt-4o\" and this server's tokens, stream=True returns 200 plus 4 SSE frames labelled gpt-4o, while GET /v1/models/gpt-4o is 404. Fix +23/-1 reuses GET's model tuple and the existing HTTPException envelope (JSON 404 before SSE); 4 failed/6 passed -> 10 passed, server suite 64 passed, 13-request normal-path digest byte-identical. The earlier detokenize patch (+42/-0, bound len(tokenizer)=151669) remains valid and orthogonal.",
+  "smp-221308 (new, queued): 13 protocol fields are accepted and silently ignored because the request model is `extra=\"allow\"` (protocol.py:9) - presence_penalty, frequency_penalty, logit_bias, min_p, typical_p, best_of, logprobs, top_logprobs, guided_json, allowed_token_ids, bad_words, use_beam_search. Each returns 200 with choices byte-identical to baseline: logit_bias={tok:-100} (a hard ban) still generates the banned token, best_of=4 returns one candidate, logprobs=true returns \"logprobs\": null. Fix is one guard in _build_sampling_params reusing the ValueError->400 envelope, filtering no-op spellings: 13/13 probes 200->400, legal params BIT_IDENTICAL (greedy, seeded t=0.8/top_p/top_k, rep_penalty+min_tokens, n=3, no-op defaults), pytest 122 passed both ways. Note the sampler CORE is already honest - t<0/NaN/inf, top_p outside (0,1], rep_penalty<=0, junk seeds all 400 today.",
+  "mem-221308 (would need a real gate, not a sentinel): the engine's numeric env is invisible in every artifact because bench_gate.py builds its config+env envelope only in the non-serve path (main() returns at :318-321) and run_gate copies per-case samples only. Proposed +76/-0 adding a \"kv_mirror\" key (raw env, resolved ints, engine-imported defaults, mirror_requested, non-raising parse errors) to run_gate.py's own config literal; 7 schema consumers checked, 0 key-set-exact, archives still PASS; 8 failed/81 passed -> 89 passed. It is NOT landable as a no_gate sentinel round because it edits scripts/run_gate.py, which the sentinel proof calls untouched - it needs a measured gate round.",
+  "gem-221308 (no_lever, and it killed the per-sequence lm_head hypothesis): compute_logits runs once per step on the whole batch (model_runner.py:643) and ParallelLMHead.forward issues one _linear(x[8,1024], w[151936,1024]) (embed_head.py:55), a single 4-panel bmm of ~16.7 ms - there is no 8x5.49 ms per-sequence GEMM. The b8-vs-b1 40 ms gap closes to ~0.3 ms: 24.0 ms GEMM efficiency (b8 streams the same 2.3842 GB at 27.9 GB/s / 112 GFLOP/s vs b1's 38.9 GB/s / 19 GFLOP/s, i.e. b8 has crossed from memory-bound into GEMM-throughput-bound) + 15.7 ms b8-only attention/mirror. Not removable: at M=8 the fp32 micro-kernel delivers 29.3 GFLOP/s vs 88.4 at M=128 for the same bytes, and panel counts, TN-contiguous weight, bmm-vs-F.linear and M-padding 8->32 were all measured within +-3% or worse (1.95x). perf_index 1.0000; the 1.094 ceiling needs a bf16 or faster-GEMM path, which is outside the numerics policy.",
+  "pfs-221308 (no_lever, independent confirmation): the step budget now closes at both shapes - b1 has 0.0 ms of residual (61.7 ms = 2.3839 GB at the measured 38.65 GB/s 8-thread wall, with attention and metadata hidden under a purely bandwidth-bound step) and b8 leaves 27.4 ms, owned by the body GEMM at M=8 (1.7616 GB / 72.6 ms = 24.3 GB/s and 7.05 GFLOP / 72.6 ms = 97 GFLOPS, the same roof as the whole step). Every bookkeeping item at b8 is far below the 4.38 ms/step needed: schedule 0.027, postprocess 0.052, plan_mirror 0.02, prepare_decode 0.13, prepare_sample 0.04, sampler <=0.2, mirror store 2.07 ms. It also flagged the double counts that inflate earlier ledgers: lm_head 5.49x8 is already inside the 2.3839 GB stream (+4.7 ms at M=8, not 43.9), and the 2.6 ms mirror sits inside attention's 10.95 ms.",
+  "akv-221308 (no_lever, closest miss so far, one real defect banked): attention/KV issues 1736 ATen records per b8 step (112 index_copy_, 28 SDPA, 28 min, 56 int32->int64 casts, 896 view/transpose/as_strided), the store writes only 1.75 MiB/step at 0.34 GB/s with cache-line amplification exactly 1.0 (a 4096 B slot row is one page), the store is one call per layer over all 8 rows and SDPA one batched call per layer - so no per-sequence loop exists. Removable at b8 is 4.33 ms/step, of which 2.85 ms is lazy-allocation page faults (448 fresh 4 KiB pages per step; cold 4.93 vs pre-touched 2.09 ms), 0.59 index hoisting, 0.89 same-position mirror slicing; b1 0.29 ms. Honest perf_index 1.021 (r_b8 1.0401, r_b1 1.0047, r_pre 1.0196) - below the bar, and even a free store bill gives only 1.0304. The page-fault finding is the only genuinely fixable defect left in this lane and is worth a later cycle."
+ ]
+}
