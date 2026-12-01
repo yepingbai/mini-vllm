@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-01T23:43:11+0800",
+ "generated_at": "2026-12-01T23:58:23+0800",
  "git": {
-  "branch": "bench-dev-improved-233337-agent1",
-  "head_sha": "14bbd2e0",
-  "head_subject": "cycle 233337: platform/mem cgroup v1 + zero-blocks KV sizing guard (mem-233337)"
+  "branch": "bench-dev-improved-234419-agent1",
+  "head_sha": "7b899fb8",
+  "head_subject": "cycle 234419: publish the served build identity on /version and /metrics (api-234419)"
  },
  "summary": {
-  "cycles": 189,
+  "cycles": 190,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0176993577395392,
@@ -2279,6 +2279,18 @@
    "n": 189,
    "run_id": "233337",
    "created_at": "2026-12-01T23:43:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 190,
+   "run_id": "234419",
+   "created_at": "2026-12-01T23:58:22+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
