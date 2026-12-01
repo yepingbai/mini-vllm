@@ -52,7 +52,16 @@ class AsyncLLMEngine:
         self._requests: dict[str, _ActiveRequest] = {}
         self._seq_to_request: dict[int, str] = {}
         self._shutdown = threading.Event()
-        self._stats: dict = {"waiting": 0, "running": 0, "kv_cache_usage": 0.0}
+        # Mirror of ``Scheduler.stats()``; a key missing here is a key the async
+        # facade can never report, so the initialiser lists the full set.
+        self._stats: dict = {
+            "waiting": 0,
+            "running": 0,
+            "kv_cache_usage": 0.0,
+            "num_kvcache_blocks": 0,
+            "num_free_kvcache_blocks": 0,
+            "preemptions": 0,
+        }
         self._totals = {"requests": 0, "prompt_tokens": 0, "generation_tokens": 0}
 
         #: set when the worker thread dies; every later call fails instead of hanging
@@ -372,13 +381,11 @@ class AsyncLLMEngine:
 
     def _refresh_stats(self) -> None:
         stats = self.engine.stats()
-        self._stats.update(
-            waiting=stats["waiting"],
-            running=stats["running"],
-            kv_cache_usage=stats["kv_cache_usage"],
-            num_kvcache_blocks=stats["num_kvcache_blocks"],
-            num_free_kvcache_blocks=stats["num_free_kvcache_blocks"],
-        )
+        # Copy every key the scheduler publishes.  Listing them one by one is
+        # what dropped ``preemptions`` -- the counter ``make_report.py`` renders
+        # as 抢占 -- from the facade the HTTP server runs on, so a KV-thrashing
+        # workload was indistinguishable from a healthy one.
+        self._stats.update(stats)
 
     def _finish(self, state: _ActiveRequest, reason: str) -> None:
         """Close a request without going through the step loop (abort/error)."""
