@@ -1,0 +1,18 @@
+{
+ "passed": 991,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 989,
+ "raw": "991 passed, 1 warning in 34.22s",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_detokenizer_min_tokens_stop_string.py::test_stop_string_inside_min_tokens_window_is_delayed_not_dropped",
+  "tests/test_detokenizer_min_tokens_stop_string.py::test_earliest_in_window_match_wins_once_the_window_is_met",
+  "tests/test_detokenizer_min_tokens_stop_string.py::test_floor_is_a_token_count_gate_not_a_character_prefix",
+  "tests/test_detokenizer_min_tokens_stop_string.py::test_prefix_stable_tokenizer_honours_the_delayed_stop",
+  "tests/test_detokenizer_min_tokens_stop_string.py::test_streaming_never_emits_part_of_a_delayed_stop",
+  "tests/test_detokenizer_min_tokens_stop_string.py::test_engine_never_returns_the_stop_string_with_min_tokens"
+ ],
+ "note": "989 on base c1709a1. The candidate deletes tests/test_detokenizer_floor_growth.py (4 tests that pinned the veto as intended behaviour) and rewrites tests/test_detokenizer_min_tokens_stop_string.py from 9 to 18 tests; net 991. On the base source with the new tests in place: 9 failed, 9 passed (recorded in the smp lane logs and re-verified by the lead)."
+}

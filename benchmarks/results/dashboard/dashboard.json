@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T01:01:05+0800",
+ "generated_at": "2026-12-02T02:25:41+0800",
  "git": {
-  "branch": "bench-dev-improved-001511-agent1",
-  "head_sha": "ebd04ecf",
-  "head_subject": "mem-001511: charge the dense KV mirror to the CPU auto-size budget"
+  "branch": "bench-dev-improved-010139-agent1",
+  "head_sha": "3cfc627c",
+  "head_subject": "detokenizer: make min_tokens a delay, not a veto, on stop strings"
  },
  "summary": {
-  "cycles": 192,
+  "cycles": 193,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
   "latest_perf_index": 1.0176993577395392,
@@ -2315,6 +2315,18 @@
    "n": 192,
    "run_id": "001511",
    "created_at": "2026-12-02T01:01:04+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.1118050198979734,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 193,
+   "run_id": "010139",
+   "created_at": "2026-12-02T02:25:37+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.1118050198979734,
