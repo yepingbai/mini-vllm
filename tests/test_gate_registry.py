@@ -292,3 +292,21 @@ def test_closed_doors_void_register_points_at_the_registry():
 def test_the_structural_rule_is_reused_not_reimplemented():
     """The registry must call the shipped rule, not a copy that can drift."""
     assert reg.reproducibility is record_ledger.reproducibility
+
+
+def test_integer_one_is_not_a_true_verdict():
+    """A non-boolean G4 verdict must not borrow the green it looks like.
+
+    ``1 == True`` in Python, so a value comparison in ``_status`` published an
+    integer ``1`` as ``measured_clean`` while the same file's violation reader
+    (``is True``) refused to count it.  The row and the summary disagreed about
+    the same entry: the registry must read the type, not the value.
+    """
+    # (a) the integer is refused, and lands on the honest non-boolean verdict
+    assert reg._status(1, True, "measured") != "measured_clean"
+    assert reg._status(1, True, "measured") == "contradiction"
+    assert reg._status(0, False, "measured") == "contradiction"
+    # (b) real booleans are untouched
+    assert reg._status(True, True, "measured") == "measured_clean"
+    assert reg._status(False, False, "measured") == "measured_unstable"
+    assert reg._status(None, None, "null") == "not_assessed"

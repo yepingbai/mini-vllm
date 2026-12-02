@@ -110,7 +110,7 @@ def _metrics_state(metrics: object) -> str:
 
 
 def _status(recorded: bool | None, structural: bool | None, metrics: str) -> str:
-    if recorded is not None and recorded == structural and metrics == "measured":
+    if isinstance(recorded, bool) and recorded == structural and metrics == "measured":
         return "measured_clean" if structural is True else "measured_unstable"
     if structural is None and metrics != "measured":
         if recorded is True:
