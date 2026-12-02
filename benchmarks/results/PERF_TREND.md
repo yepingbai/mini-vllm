@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 219**
+- accepted / 总轮次：**10 / 220**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -241,6 +241,7 @@
 | 217 | `085813` | 2026-12-02T09:15:39 | rejected | 1.001 | 16.90 → 16.71 | 81.79 → 81.67 | 1354 → 1334 | 12/12 | perf_index 1.0007 < 1.03: the mechanism reproduced exactly where predicted (prefill_512 ttft 1353.9->1334.4 ms = +1.47%, matching the 28,672 removed first-touch faults) and nowhere else (b8 -0.14%, b1 -1.10%); a prefill-only 1.5% is one third of an index point, and rounds decayed 1.0146/1.0033/0.9964/0.9919 |
 | 218 | `091641` | 2026-12-02T09:58:30 | accepted | 1.166 | 15.99 → 16.59 | 80.02 → 80.25 | 1335 → 877 | 12/12 | perf_index 1.1659 vs the 1.03 bar, driven by one variable: the process-wide intra-op pool was created once at --threads=8, which is the decode working point, and prefill (a compute-bound GEMM phase) keeps scaling past it. Raising torch.set_num_threads to min(cpu_count//2,16)=16 only around the prefill forward, and restoring the configured count in a finally, moved prefill_512 ttft 1335.4 -> 876.6 ms (1.523x, all four rounds 1.40-1.55) and left decode alone: decode_b8 80.02 -> 80.25 tok/s (1.0029), decode_b1 15.99 -> 16.59 tok/s (1.0375). Accuracy exact 12/12 on the release golden (sha 654aaf2a...), suite 994 passed / 0 failed. |
 | 219 | `095948` | 2026-12-02T10:11:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | Tests-only cycle: the only proposal worth approving pins the accepted 091641 widened-prefill contract at engine level (token identity + pool restore), and no lane found a lever above the bar (measured ceilings: sched 1.0059, samp 1.0044, mem 1.0153, kv 1.012, lin sign-inconsistent). No gate burned: the change cannot move the timed path, so the honest expectation is 1.000 inside the 0.97-1.03 null band. |
+| 220 | `101136` | 2026-12-02T10:23:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | No lane produced a lever above the bar (highest ceiling 1.0296) and the cycle's headline hypothesis was falsified before a proposal was written: embed_head.py:47-52 already slices the LM head to the last prefill token, so prefill pays M=1 logits (14.4 ms) not M=512 (306.8 ms). No gate was burned on an unchanged tree. |
 
 ## 读图规则
 

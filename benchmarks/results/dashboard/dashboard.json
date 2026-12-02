@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T10:11:13+0800",
+ "generated_at": "2026-12-02T10:23:38+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "095e67f0",
-  "head_subject": "merge cycle 091641: phase-aware prefill thread count (perf_index 1.1659, acc 12/12, suite 994)"
+  "branch": "bench-dev-improved-101136-agent1",
+  "head_sha": "0ba5707f",
+  "head_subject": "bench(095948): no_gate ledger + dashboard (tests-only, rejected, perf_index n/a)"
  },
  "summary": {
-  "cycles": 219,
+  "cycles": 220,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.1659242746272722,
@@ -2639,6 +2639,18 @@
    "n": 219,
    "run_id": "095948",
    "created_at": "2026-12-02T10:11:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 220,
+   "run_id": "101136",
+   "created_at": "2026-12-02T10:23:37+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
