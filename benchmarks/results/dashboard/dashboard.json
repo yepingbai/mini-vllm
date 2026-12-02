@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T17:25:20+0800",
+ "generated_at": "2026-12-02T17:35:30+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "91a08b58",
-  "head_subject": "bench: publish artifacts for 172001"
+  "head_sha": "11f421c0",
+  "head_subject": "fix(server): gate every route with --api-key, not just /v1"
  },
  "summary": {
-  "cycles": 262,
+  "cycles": 263,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3155,6 +3155,18 @@
    "n": 262,
    "run_id": "172001",
    "created_at": "2026-12-02T17:24:18+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 263,
+   "run_id": "173001",
+   "created_at": "2026-12-02T17:35:28+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
