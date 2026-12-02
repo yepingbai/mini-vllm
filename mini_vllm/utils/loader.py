@@ -38,12 +38,38 @@ def _refuse_shape(weight_name: str, param_name: str, base: str, src_shape, dst_s
     )
 
 
+def _require_float_kind(dst, src, weight_name: str, param_name: str, base: str,
+                        param_shape) -> None:
+    """Refuse a checkpoint tensor whose dtype is not a float at all.
+
+    Shape is not the only way a tensor can fail to be the parameter's value.
+    ``copy_`` also casts, so an int8 quantisation *code* (an offset/scaled
+    integer, meaningless without its scale) with the exact destination shape is
+    copied as the integer itself: a 622 MB head of ``[-127, 127]`` lands in a
+    float32 parameter at exit code 0 and multiplies every logit by ~600.  Same
+    failure class as the shape broadcast above, so it gets the same answer.
+    Float-family casts stay accepted on purpose, which is what
+    ``--dtype float16|bfloat16`` relies on: only a *non-floating-point* source
+    into a floating-point parameter is refused.
+    """
+    if src.is_floating_point() or not dst.is_floating_point():
+        return
+    raise ValueError(
+        f"checkpoint tensor {weight_name!r} in {base} has dtype {src.dtype}, which is not a "
+        f"floating-point weight, but parameter {param_name!r} (shape {tuple(param_shape)}) is "
+        f"{dst.dtype}. Refusing to load: copy_ would cast the integer codes themselves in as "
+        f"the weight values. A quantized checkpoint needs its scale/zero-point applied first, "
+        f"or an explicit dequantising loader."
+    )
+
+
 def _require_exact_shape(dst, src, weight_name: str, param_name: str, base: str,
                          checkpoint_shape, param_shape) -> None:
     """Refuse a destination/source pair that ``copy_`` would not fill verbatim.
 
-    Shape only: dtype is deliberately not policed here, so the loader keeps
-    accepting every cast it accepted before.  ``Tensor.copy_`` right-aligns a
+    Shape and dtype *kind*: a float-family cast (``--dtype float16``) is still
+    accepted, but a non-floating-point source is refused -- an int8 quantisation
+    code is not a value of a float parameter at all.  ``Tensor.copy_`` right-aligns a
     lower-rank source and repeats every size-1 dimension, so ``[1, 1024]`` fills
     a ``[2048, 1024]`` qkv shard with 2048 identical rows at exit code 0, and a
     ``[1024]`` vector fills it with 2048 identical rows too.  After the loader
@@ -51,6 +77,7 @@ def _require_exact_shape(dst, src, weight_name: str, param_name: str, base: str,
     ``src.shape == dst.shape``, so any other shape is a broadcast and is refused.
     """
     if tuple(src.shape) == tuple(dst.shape):
+        _require_float_kind(dst, src, weight_name, param_name, base, param_shape)
         return
     if src.dim() != dst.dim():
         detail = f"it is {src.dim()}-D but the destination is {dst.dim()}-D"
