@@ -5,8 +5,8 @@
   "failed": 0,
   "errors": 0,
   "baseline": 1227,
-  "summary": "1232 passed, 1 warning in 46.32s",
-  "tree": "3b8cbaf",
+  "summary": "1232 passed, 1 warning in 44.77s",
+  "tree": "08145a0",
   "command": "python3 -m pytest -q",
   "new_tests": [
     "tests/test_vocab_table_row_mismatch.py::test_a_longer_table_is_refused_instead_of_truncated",
@@ -17,5 +17,5 @@
   ],
   "red_first": "with mini_vllm/layers/embed_head.py at the base revision (457ff71) and only the new test file added: `python3 -m pytest tests/test_vocab_table_row_mismatch.py -q` -> 4 failed, 1 passed in 0.11s. The biting case is silent truncation: a 32-row table loaded into a 16-row embedding raised nothing at all (the assertion 'a ValueError was raised' failed), so the checkpoint loaded OK with its tail dropped and token ids 16..31 unaddressable. The exact-table control passes on both trees by design.",
   "green_after": "patch: `python3 -m pytest tests/test_vocab_table_row_mismatch.py -q` -> 5 passed in 0.06s; the loader/head cluster (`test_lm_head_last_token.py test_loader_duplicate_key.py test_loader_packed_orphan.py test_loader_refuses_nonfloat_dtype.py test_loader_refuses_shape_broadcast.py test_loader_shard_integrity.py test_loader_tied_alias.py test_loader_unloaded_params.py test_linear_layout.py`) -> 48 passed in 2.37s; the engine cluster (`test_engine_e2e.py test_models.py test_llm_engine_admission.py test_async_engine.py`) -> 63 passed in 3.85s, so the tiny-model checkpoints loaded through the real loader still satisfy the exact-row rule.",
-  "note": "full suite on the prerelease tree after the cherry-pick (3b8cbaf): 1232 passed, 0 failed -- the base 1227 plus the five new cases."
+  "note": "full suite on the prerelease tree after both cherry-picks (3b8cbaf the guard, 08145a0 the NaN-safe control fix): 1232 passed, 0 failed -- the base 1227 plus the five new cases. The first suite run after 3b8cbaf reported 1 failed / 1231 passed in tests/test_vocab_table_row_mismatch.py::test_a_longer_table_is_refused_instead_of_truncated: the no-copy control compared a refused load against `embedding.weight.data.clone()`, and the weight is `torch.empty`, so NaN garbage made `torch.equal` False against an identical NaN tensor (True for a non-NaN slab, which is why the case passed standalone). Fixed by zeroing the table before the refused load and asserting it is still all zeros -- same product behaviour, hygiene-only test commit."
 }

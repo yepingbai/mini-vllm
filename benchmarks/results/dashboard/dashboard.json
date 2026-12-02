@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T20:07:49+0800",
+ "generated_at": "2026-12-02T20:11:38+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "3b8cbaf0",
-  "head_subject": "wip(embed-head): refuse a vocabulary table whose rows disagree with num_embeddings"
+  "head_sha": "08145a0a",
+  "head_subject": "test(embed-head): seed the vocabulary table so the no-copy control survives NaN garbage"
  },
  "summary": {
   "cycles": 277,
