@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T19:26:49+0800",
+ "generated_at": "2026-12-02T19:36:50+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "9e436831",
-  "head_subject": "wip(sampler): cut top_k by rank so a tie cannot widen the candidate set"
+  "head_sha": "7f5ad9cf",
+  "head_subject": "wip(version-snapshot): refuse a ledger row id that is a path, not a stem"
  },
  "summary": {
-  "cycles": 273,
+  "cycles": 274,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3287,6 +3287,18 @@
    "n": 273,
    "run_id": "192030",
    "created_at": "2026-12-02T19:26:45+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 274,
+   "run_id": "193004",
+   "created_at": "2026-12-02T19:36:40+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
