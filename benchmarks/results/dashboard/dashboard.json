@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-02T21:56:38+0800",
+ "generated_at": "2026-12-02T22:07:38+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "39c930e9",
-  "head_subject": "bench: publish artifacts for 214206 (no_gate, g214206)"
+  "branch": "bench-dev-improved-215701-agent1",
+  "head_sha": "a40026f0",
+  "head_subject": "wip(threads): widen prefill to 1.5x physical cores (24 on 16c/32t)"
  },
  "summary": {
-  "cycles": 285,
+  "cycles": 286,
   "accepted": 10,
   "cumulative": 2.580304890857378,
-  "latest_perf_index": 0.9738011237857664,
-  "latest_cycle": "212458",
-  "b1": 14.845101165334068,
-  "b8": 77.22849611188003,
-  "prefill_ms": 1156.8123009055853,
-  "b1_delta": "+169.9% vs #1",
-  "b8_delta": "+102.1% vs #1",
-  "prefill_delta": "-16.6% vs #1"
+  "latest_perf_index": 1.0609380240182062,
+  "latest_cycle": "215701",
+  "b1": 15.148224304800603,
+  "b8": 74.68325739268741,
+  "prefill_ms": 907.3236305266619,
+  "b1_delta": "+175.4% vs #1",
+  "b8_delta": "+95.5% vs #1",
+  "prefill_delta": "-34.6% vs #1"
  },
  "cycles": [
   {
@@ -3438,6 +3438,18 @@
    "b8": null,
    "prefill_ms": null,
    "perf_ok": false
+  },
+  {
+   "n": 286,
+   "run_id": "215701",
+   "created_at": "2026-12-02T22:07:33+0800",
+   "decision": "rejected",
+   "perf_index": 1.0609380240182062,
+   "cumulative": 2.580304890857378,
+   "b1": 15.148224304800603,
+   "b8": 74.68325739268741,
+   "prefill_ms": 907.3236305266619,
+   "perf_ok": true
   }
  ],
  "versions": [

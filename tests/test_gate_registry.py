@@ -70,10 +70,17 @@ HISTORICAL_VOID_GREENS = (
 #: (prefill_512) came back flat at ratio 0.9976, with three CV guards at
 #: 8.12-8.73% and rounds 0.992/1.025/0.946/0.968.  The list growing by one a
 #: cycle is itself the measurement history: at 8 samples per side this harness
-#: cannot resolve the size of change the remaining levers produce.
+#: cannot resolve the size of change the remaining levers produce.  215701 is
+#: the second member whose perf_index cleared the bar and was still refused for
+#: a reason other than the index alone: 1.06094 with the targeted case
+#: (prefill_512) moving 1.2005, refused on decode_b8 0.9764 against its 0.98
+#: floor -- a floor breach the four round ratios 0.9637/0.9586/0.9596/0.9809
+#: agree on, unlike 210135's CV-only refusal -- plus a baseline ttft CV of
+#: 8.3%.  It is a member because the consistency rule is what the member
+#: predicate measures, and G4 is false for any run the harness cannot certify.
 MEASURED_UNSTABLE = (
     "010008", "015004", "021011", "023005", "113627", "122003", "210135",
-    "212458",
+    "212458", "215701",
 )
 
 
