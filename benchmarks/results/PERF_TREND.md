@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 282**
+- accepted / 总轮次：**10 / 283**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -304,6 +304,7 @@
 | 280 | `203002` | 2026-12-02T20:39:55 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 281 | `204130` | 2026-12-02T20:50:58 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 282 | `205315` | 2026-12-02T21:00:04 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
+| 283 | `210135` | 2026-12-02T21:20:57 | rejected | 1.031 | 14.73 → 16.01 | 75.69 → 77.25 | 1145 → 1158 | 12/12 | perf_index 1.03113 clears the 1.03 bar but the gate refused the draw on its own noise contract: prefill_512 primary_tok_s CV 8.42% baseline / 8.17% candidate and ttft CV 8.09% / 7.38% are all above the 0.08 ceiling, and the four round perf_index values 1.0076 / 0.9718 / 1.0693 / 0.9921 disagree in sign (median 1.0001). A +8.7% decode_b1 reading next to a -1.2% prefill_512 reading in one draw is noise, not a speedup. The change itself is sound and bit-exact (in-place SwiGLU gate: two fewer [T, I] fp32 allocations per layer, accuracy 12/12 exact, pytest 1309 green) so it is kept on the branch and NOT merged; prerelease stays 3ad1df7. |
 
 ## 读图规则
 
