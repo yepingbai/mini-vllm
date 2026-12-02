@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T22:19:10+0800",
+ "generated_at": "2026-12-02T22:28:30+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "0c2fd45c",
-  "head_subject": "bench: publish artifacts for 220932 (rejected, detokenizer stop straddle; no_gate evidence)"
+  "branch": "bench-dev-improved-222029-agent1",
+  "head_sha": "e5c6f39c",
+  "head_subject": "wip(server): refuse a client max_tokens the prompt budget cannot honour"
  },
  "summary": {
-  "cycles": 287,
+  "cycles": 288,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0609380240182062,
@@ -3455,6 +3455,18 @@
    "n": 287,
    "run_id": "220932",
    "created_at": "2026-12-02T22:17:47+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 288,
+   "run_id": "222029",
+   "created_at": "2026-12-02T22:27:18+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,

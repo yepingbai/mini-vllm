@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 287**
+- accepted / 总轮次：**10 / 288**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -309,6 +309,7 @@
 | 285 | `214206` | 2026-12-02T21:54:24 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness/harness round: the gate could pass on 2 of its 8 judged samples (decode 2-of-8 -> 1.29744 passed; prefill 2-of-8 TTFT -> samples=8 passed), now counted and named; timed path byte-identical, perf_index recorded honestly as 1.0. |
 | 286 | `215701` | 2026-12-02T22:07:33 | rejected | 1.061 | 14.87 → 15.15 | 76.48 → 74.68 | 1089 → 907 | 12/12 | perf_index=1.06094 > 1.03 and prefill_512 moved 1.2005 (ttft 1089.2 -> 907.3 ms), but decode_b8 fell to 0.9764 against its 0.98 floor in three of four rounds and decode_b8's baseline ttft CV breached the 0.08 noise ceiling; passed=false, so not merged. |
 | 287 | `220932` | 2026-12-02T22:17:47 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | stop string straddling the min_tokens floor was missed by _first_stop and streamed verbatim; floor is an upper bound on where a stop ends, so the scan now starts len(s)-1 earlier. 1387/1917 probed straddles recovered, 0 missed, 6635 non-straddling unchanged; red on base, green on candidate; provably inert at the gate geometry (min_tokens=0 => floor=0), so no timing is claimed and perf_index is recorded at parity. |
+| 288 | `222029` | 2026-12-02T22:27:18 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | client max_tokens larger than the remaining context was answered 200 with a silent truncation and finish_reason=length; both request paths now refuse it with 400 naming the real budget, while an unspecified default and a legitimate budget exhaustion keep their unchanged 200. Six new tests red on base, green on candidate; suite 1297 (1291 at v010 + 6); accuracy 12/12. No timing claimed: the timed engine, layers, bench driver and gate harness are byte-identical to the base. |
 
 ## 读图规则
 
