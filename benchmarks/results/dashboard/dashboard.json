@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T06:16:14+0800",
+ "generated_at": "2026-12-03T06:23:21+0800",
  "git": {
-  "branch": "bench-dev-improved-061001-agent1",
-  "head_sha": "17b6ea17",
-  "head_subject": "perf(linear): pick head panels by row count (8 at M=1, 4 at M=8)"
+  "branch": "bench-dev-improved-062016-agent1",
+  "head_sha": "9ef3fdd2",
+  "head_subject": "chore(ledger): 061001 head panels by rows -- isolated +2.9 ms, in-situ b1 +1.6%, rejected at 1.0016"
  },
  "summary": {
-  "cycles": 332,
+  "cycles": 333,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4001,6 +4001,18 @@
    "b1": 17.735797781778764,
    "b8": 83.74297484891986,
    "prefill_ms": 882.0609031245112,
+   "perf_ok": false
+  },
+  {
+   "n": 333,
+   "run_id": "062016",
+   "created_at": "2026-12-03T06:23:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
    "perf_ok": false
   }
  ],
