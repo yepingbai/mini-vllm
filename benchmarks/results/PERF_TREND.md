@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 310**
+- accepted / 总轮次：**10 / 311**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -332,6 +332,7 @@
 | 308 | `021313` | 2026-12-03T02:21:49 | rejected | 1.081 | 16.03 → 16.16 | 79.22 → 78.75 | 1148 → 910 | 12/12 | CV-only: 3 validity bounds >0.08 (decode_b8.candidate.ttft_cv=0.085, decode_b1.baseline.ttft_cv=0.081, prefill_512.baseline.primary_tok_s_cv=0.081); zero floor breaches, perf_index=1.0813>=1.03, accuracy 12/12 |
 | 309 | `022341` | 2026-12-03T02:30:14 | inconclusive | 0.995 | 15.74 → 15.28 | 79.35 → 80.33 | 1037 → 1035 | 12/12 | Null A/A control: candidate arm is the identical tree (no patch). Refused for 6 CV bounds >0.08 plus a fabricated decode_b1_regressed:0.971 on identical code; perf_index=0.995<1.03 is expected for A/A and is not a finding. Round ratios 1.0642/0.9493/1.0061/0.9528 = 7.5% within-run drift on one binary. |
 | 310 | `023149` | 2026-12-03T02:38:07 | inconclusive | 0.989 | 16.49 → 16.10 | 80.56 → 79.46 | 1141 → 1135 | 12/12 | A/A replication (n=2): identical code again refused - 3 CV bounds (decode_b8.baseline.ttft_cv=0.132, prefill_512.candidate.primary_tok_s_cv=0.105, prefill_512.candidate.ttft_cv=0.095) and again a fabricated decode_b1_regressed:0.976 on zero code difference; perf_index=0.989 is the expected A/A value, not a finding. |
+| 311 | `024007` | 2026-12-03T02:44:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | Desk audit, no gate spent: the 022341/023149 A/A decode_b1 deficit is noise, not an arm bias (7 archived A/A runs; b1 grand mean 1.0056 over n=55, 1.0070 over A/A; 0.971/0.976 are 10.9th/14.5th percentile on the two highest-loadavg A/A runs). Real defect: identical-code spread (b1 sd 2.59-3.44%, A/A b8 0.901-1.054) is wider than the 0.98 floors. |
 
 ## 读图规则
 
