@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from benchmarks.make_dashboard import CHAIN_NOTE  # noqa: E402
+from benchmarks.make_dashboard import CHAIN_NOTE, load_cycles  # noqa: E402
 from scripts import ledger_integrity  # noqa: E402
 from benchmarks.make_report import line_chart  # noqa: E402
 
@@ -32,6 +32,20 @@ def load() -> list[dict]:
     # row aborts the render instead of dropping its cycle from the trend.
     entries = ledger_integrity.load_entries(LEDGER)
     entries.sort(key=lambda e: (e.get("created_at") or "", e.get("run_id") or ""))
+    # A ledger row is a *claim*: record_ledger copies the gate's own
+    # ``passed`` into ``gates.G3_performance``, so the row's ``decision`` can
+    # say "accepted" while the evidence it carries does not support it.  Every
+    # other reader re-derives the verdict with the canonical predicate
+    # (``make_dashboard.accepted_cycle``: G2/G3 true, G4/G1 not false, accuracy
+    # passed, no failure_reasons, both sides present per case) -- the dashboard
+    # summary, the versions/vNNN chain and ``check_release_state`` all do.  This
+    # report used the raw string instead, so it could name a refused cycle as
+    # 最近 accepted and multiply it into its own cumulative chain.  Read the
+    # canonical record once and carry its verdict.
+    canonical = {str(c.get("run_id") or ""): c for c in load_cycles(LEDGER)}
+    for entry in entries:
+        record = canonical.get(str(entry.get("run_id") or ""))
+        entry["_accepted"] = bool(record and record.get("accepted"))
     return entries
 
 
@@ -85,10 +99,10 @@ def main(out_dir: Path | None = None) -> None:
     results.mkdir(parents=True, exist_ok=True)
     figs.mkdir(parents=True, exist_ok=True)
 
-    accepted = [e for e in entries if e.get("decision") == "accepted" and e.get("perf_index")]
+    accepted = [e for e in entries if e.get("_accepted") and e.get("perf_index")]
     cumulative = 1.0
     for entry in entries:
-        if entry.get("decision") == "accepted" and entry.get("perf_index"):
+        if entry.get("_accepted") and entry.get("perf_index"):
             cumulative *= float(entry["perf_index"])
         entry["_cumulative"] = cumulative
 
@@ -96,12 +110,12 @@ def main(out_dir: Path | None = None) -> None:
     accepted_points = [
         (x, e.get("perf_index"))
         for x, e in zip(xs, entries)
-        if e.get("decision") == "accepted" and e.get("perf_index")
+        if e.get("_accepted") and e.get("perf_index")
     ]
     rejected_points = [
         (x, e.get("perf_index"))
         for x, e in zip(xs, entries)
-        if e.get("decision") != "accepted" and e.get("perf_index")
+        if not e.get("_accepted") and e.get("perf_index")
     ]
     perf_svg = line_chart(
         [
@@ -182,9 +196,15 @@ def main(out_dir: Path | None = None) -> None:
         acc = entry.get("accuracy") or {}
         acc_text = f"{acc.get('exact')}/{acc.get('total')}"
         reason = (entry.get("reason") or "").replace("|", "\\|")
+        # The column shows the row's claim, and says so when the canonical
+        # predicate disagrees, so a rejected-but-claimed cycle is visible here
+        # instead of being silently counted as accepted above.
+        decision_text = str(entry.get("decision"))
+        if decision_text == "accepted" and not entry.get("_accepted"):
+            decision_text = "accepted（canonical 判定不通过）"
         lines.append(
             f"| {x} | `{entry.get('run_id')}` | {entry.get('created_at', '')[:19]} | "
-            f"{entry.get('decision')} | {fmt(entry.get('perf_index'))} | "
+            f"{decision_text} | {fmt(entry.get('perf_index'))} | "
             f"{fmt(b1b, 2)} → {fmt(b1c, 2)} | {fmt(b8b, 2)} → {fmt(b8c, 2)} | "
             f"{fmt(pfb, 0)} → {fmt(pfc, 0)} | {acc_text} | {reason} |"
         )
