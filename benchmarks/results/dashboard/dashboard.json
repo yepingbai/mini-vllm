@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T22:42:14+0800",
+ "generated_at": "2026-12-02T22:47:43+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "3af83740",
-  "head_subject": "bench: record cycle 223004 (rejected, no_gate evidence; single-sourced gate judged field)"
+  "branch": "bench-dev-improved-224237-agent1",
+  "head_sha": "e50478f9",
+  "head_subject": "wip(detok): make the min_tokens stop search start-aware so a straddling stop is honoured"
  },
  "summary": {
-  "cycles": 289,
+  "cycles": 290,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0609380240182062,
@@ -3479,6 +3479,18 @@
    "n": 289,
    "run_id": "223004",
    "created_at": "2026-12-02T22:40:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 290,
+   "run_id": "224237",
+   "created_at": "2026-12-02T22:47:36+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
