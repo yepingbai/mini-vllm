@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-02T08:57:32+0800",
+ "generated_at": "2026-12-02T09:15:49+0800",
  "git": {
-  "branch": "bench-dev-improved-082254-agent1",
-  "head_sha": "710c06d1",
-  "head_subject": "cycle 082254: hoist per-step decode metadata and per-module panel plans"
+  "branch": "bench-dev-improved-085813-agent1",
+  "head_sha": "b0aeb971",
+  "head_subject": "cycle 085813: record rejected gate (prefault, perf_index 1.0007, acc 12/12)"
  },
  "summary": {
-  "cycles": 216,
+  "cycles": 217,
   "accepted": 9,
   "cumulative": 2.21309818056774,
-  "latest_perf_index": 1.047965204985951,
-  "latest_cycle": "082254",
-  "b1": 17.17142932899277,
-  "b8": 82.4001935632188,
-  "prefill_ms": 1330.5425345897675,
-  "b1_delta": "+212.1% vs #1",
-  "b8_delta": "+115.7% vs #1",
-  "prefill_delta": "-4.1% vs #1"
+  "latest_perf_index": 1.000682358623734,
+  "latest_cycle": "085813",
+  "b1": 16.71144997395268,
+  "b8": 81.67266878617626,
+  "prefill_ms": 1334.4017257913947,
+  "b1_delta": "+203.8% vs #1",
+  "b8_delta": "+113.8% vs #1",
+  "prefill_delta": "-3.8% vs #1"
  },
  "cycles": [
   {
@@ -2610,6 +2610,18 @@
    "b8": 82.4001935632188,
    "prefill_ms": 1330.5425345897675,
    "perf_ok": true
+  },
+  {
+   "n": 217,
+   "run_id": "085813",
+   "created_at": "2026-12-02T09:15:39+0800",
+   "decision": "rejected",
+   "perf_index": 1.000682358623734,
+   "cumulative": 2.21309818056774,
+   "b1": 16.71144997395268,
+   "b8": 81.67266878617626,
+   "prefill_ms": 1334.4017257913947,
+   "perf_ok": false
   }
  ],
  "versions": [

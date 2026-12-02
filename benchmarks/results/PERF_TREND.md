@@ -7,7 +7,7 @@
 
 - 最近 accepted：`082254`，perf_index **1.048**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.213×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**9 / 216**
+- accepted / 总轮次：**9 / 217**
 - 最新 B1：**17.17 tok/s**；B8：**82.40 tok/s**；prefill512 TTFT：**1331 ms**
 
 ## perf_index 曲线
@@ -238,6 +238,7 @@
 | 214 | `075357` | 2026-12-02T08:04:18 | rejected | 0.996 | 16.44 → 16.22 | 81.05 → 82.08 | 1308 → 1322 | 12/12 | perf_index=0.9961<1.03, gate-inert correctness fix |
 | 215 | `080448` | 2026-12-02T08:22:32 | rejected | 1.008 | 16.14 → 16.54 | 82.05 → 81.40 | 1315 → 1306 | 12/12 | perf_index=1.008<1.03, gate-inert correctness fix |
 | 216 | `082254` | 2026-12-02T08:57:29 | accepted | 1.048 | 15.64 → 17.17 | 79.23 → 82.40 | 1341 → 1331 | 12/12 | perf_index 1.0480 >= 1.03 with all four rounds above 1.0 (median 1.0339), every case above its floor (b8 1.0400, b1 1.0976, prefill 1.0082), accuracy exact 12/12, suite 989 green |
+| 217 | `085813` | 2026-12-02T09:15:39 | rejected | 1.001 | 16.90 → 16.71 | 81.79 → 81.67 | 1354 → 1334 | 12/12 | perf_index 1.0007 < 1.03: the mechanism reproduced exactly where predicted (prefill_512 ttft 1353.9->1334.4 ms = +1.47%, matching the 28,672 removed first-touch faults) and nowhere else (b8 -0.14%, b1 -1.10%); a prefill-only 1.5% is one third of an index point, and rounds decayed 1.0146/1.0033/0.9964/0.9919 |
 
 ## 读图规则
 
