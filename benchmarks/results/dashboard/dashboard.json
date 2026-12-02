@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T06:43:54+0800",
+ "generated_at": "2026-12-03T06:54:18+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "93f8a649",
-  "head_subject": "chore(ledger): 063015 b1 headroom closed -- 70.3 GB/s ceiling, ~6 us/dispatch, 1.0277* ceiling"
+  "head_sha": "133d1ae9",
+  "head_subject": "chore(ledger): 064018 b1 small-op class is environment tax (BC1-E1 correction)"
  },
  "summary": {
-  "cycles": 335,
+  "cycles": 336,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4031,6 +4031,18 @@
    "n": 335,
    "run_id": "064018",
    "created_at": "2026-12-03T06:42:45+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 336,
+   "run_id": "065005",
+   "created_at": "2026-12-03T06:53:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

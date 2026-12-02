@@ -1,0 +1,98 @@
+{
+ "cycle": "065005",
+ "question": "the bar is perf_index >= 1.03 on a median of 4 ABBA rounds; what is the gate's own resolution?",
+ "noise_model": {
+  "source": "archived A/A null runs' own per-round perf_index (no new benchmark)",
+  "per_run_log_sd": {
+   "035008": 0.0249,
+   "113627": 0.0232,
+   "122003": 0.0266
+  },
+  "pooled_log_sd": 0.0259,
+  "pooled_pct_sd_per_round": 2.63,
+  "single_run_pct_sd": 2.52
+ },
+ "decision_rule": "median(round perf_index) > 1.0 AND perf_index >= 1.03, plus case floors and CV<=0.08",
+ "observed_null": {
+  "035008": {
+   "median": 0.9747,
+   "passed": false
+  },
+  "113627": {
+   "median": 0.9831,
+   "passed": false
+  },
+  "122003": {
+   "median": 1.0058,
+   "passed": false
+  }
+ },
+ "monte_carlo": {
+  "draws_per_cell": 200000,
+  "rows": [
+   {
+    "true_effect": 1.0,
+    "p_pass_4_rounds": 0.0186,
+    "p_pass_8_rounds": 0.003
+   },
+   {
+    "true_effect": 1.005,
+    "p_pass_4_rounds": 0.0413,
+    "p_pass_8_rounds": 0.0104
+   },
+   {
+    "true_effect": 1.01,
+    "p_pass_4_rounds": 0.083,
+    "p_pass_8_rounds": 0.0327
+   },
+   {
+    "true_effect": 1.014,
+    "p_pass_4_rounds": 0.1349,
+    "p_pass_8_rounds": 0.0706
+   },
+   {
+    "true_effect": 1.02,
+    "p_pass_4_rounds": 0.2439,
+    "p_pass_8_rounds": 0.1792
+   },
+   {
+    "true_effect": 1.025,
+    "p_pass_4_rounds": 0.3658,
+    "p_pass_8_rounds": 0.3256
+   },
+   {
+    "true_effect": 1.03,
+    "p_pass_4_rounds": 0.5014,
+    "p_pass_8_rounds": 0.4981
+   },
+   {
+    "true_effect": 1.04,
+    "p_pass_4_rounds": 0.7537,
+    "p_pass_8_rounds": 0.8183
+   },
+   {
+    "true_effect": 1.05,
+    "p_pass_4_rounds": 0.9132,
+    "p_pass_8_rounds": 0.9647
+   },
+   {
+    "true_effect": 1.054,
+    "p_pass_4_rounds": 0.9487,
+    "p_pass_8_rounds": 0.9844
+   },
+   {
+    "true_effect": 1.06,
+    "p_pass_4_rounds": 0.9784,
+    "p_pass_8_rounds": 0.9965
+   },
+   {
+    "true_effect": 1.08,
+    "p_pass_4_rounds": 0.9996,
+    "p_pass_8_rounds": 1.0
+   }
+  ],
+  "mde_at_80pct_power_4_rounds": 1.0423,
+  "mde_at_80pct_power_8_rounds": 1.0393
+ },
+ "verdict": "with the harness's own per-round spread the 4-round gate needs a true effect of roughly the printed MDE before it can certify 1.03 at 80% power; every lever this project has measured on b1/b8/prefill is an order of magnitude below it. The bar is inside the noise."
+}

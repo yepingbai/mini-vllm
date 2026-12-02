@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 335**
+- accepted / 总轮次：**11 / 336**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -357,6 +357,7 @@
 | 333 | `062016` | 2026-12-03T06:23:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | 第一次给出 b1 的在位相位图（55.9 ms）：4 个小 linear 28.2 ms（1.76 GB -> 62 GB/s）、head 10.8 ms（622 MB -> 58 GB/s）、attention 5.3、rmsnorm 4.9、rope 2.5、silu 0.7、未计入 3.5 ms；即 70% 是权重读取地板、30% 是小算子开销。attention 再拆为 sdpa 2.67（95 us/次）、store_kvcache 1.42（51 us/次）、cache_view 0.47 ms。在位/孤立差约 2 倍（sdpa 95 vs 26 us、rmsnorm 43 vs 23 us），解释了 061001 孤立 2.9 ms 只兑现 0.9 ms。同时关闭面板数路线（M=8 panel16 仅省 1.3%；head M=8 panel2 16.59/panel4 16.73/panel8 28.15）。本轮无候选代码，不跑门禁、不合并、无新版本。 |
 | 334 | `063015` | 2026-12-03T06:35:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | 把 b1 的两条剩余路线同时用测量关闭。(1) 读取上界：同进程 8 线程 1.76 GB sum = 70.3 GB/s（25.0 ms），0.6223 GB head 的 panel8 bmm = 69.4 GB/s（8.97 ms，上界 99%）；b1 在位 linear_small 62 GB/s（88%）、head 58 GB/s（83%）。单层 25 MB 的 273 GB/s 是 L3 驻留，一步流 2.38 GB 用不上 ⇒ 39 ms 权重地板只剩 12% 余量。(2) 16.9 ms 小算子类 = dispatch 计数 × ≈6 µs：RMSNorm 36.7 µs/次（6 次 dispatch），单个 mul 在位 9.7 µs vs 孤立 2.6 µs，empty_like 4.0 µs；排除线程唤醒（bmm 后 tiny op 3.7 µs；tiny op 在 1/2/4/8 线程下均 2.4-2.6 µs，mv 均 5.4 ms）。换写法实测：F.rms_norm 省 0.5 ms（4.84→4.33/113 次），去 cat 的 RoPE 反而慢 0.4 ms，均在 0.65 ms 轮间噪声内。算术：perf_index 1.03 要求 b1 ≤51.16 ms（砍 4.74 ms = 小算子类的 28.1%），单变量最好 2.9 ms → 1.0179；再加 rope（4.4 ms、两变量）也只 1.0277。本轮无候选代码，不跑门禁、不合并、无新版本。 |
 | 335 | `064018` | 2026-12-03T06:42:45 | rejected | 1.000 | — → — | — → — | — → — | None/None | 钉住 16.9 ms 小算子类的成因是在位环境而非代码，并排除 co-tenant（loadavg 0.65）。把解码步真实张量抓出回放：同一个 mul_ 在位 10.24 us、回放同一张量 4.21 us、新张量 4.31（inference_mode）/4.94（普通）；张量 contiguous fp32、strides 正常。empty_like 孤立 1.76 vs 在位 3.95 us，仅占一次 norm 调用（35.86 us）的 6.1%。减 op 数是反方向：#14 实测每层 dispatch 49→36 反而 b1 +1.77 ms、b8 +2.36 ms（bit-exact）。故 16.9 ms ≈ 2800 op × 约 5-6 us 环境税，代码侧不可施工；已在作废登记新增 BC1-E1 更正 #15 的因果句（ceiling 不变）。TL 撤下上轮批准的 RMSNorm dispatch 合并（F.rms_norm 在位仅 0.5 ms）。本轮无候选代码，不跑门禁、不合并、无新版本。 |
+| 336 | `065005` | 2026-12-03T06:53:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | 量化 4 轮门禁自身的分辨率：用归档三次 A/A 空跑（035008/113627/122003）的逐轮 perf_index 估噪声，pooled 逐轮 log-sd 2.59%；按现行判决规则（median>1.0 且 >=1.03）20 万抽蒙特卡洛，真实 1.030 时 P(pass)=0.5014、1.020→0.2439、1.010→0.0830、null→0.003；80% power 的 MDE=1.0423（4 轮）/1.0393（8 轮）。三次 A/A 的 median 0.9747/0.9831/1.0058 全不 pass。结合本轮复核的三个 case 天花板（b1 1.0277*、b8 1.0278 且线性层已在实测 M=8 sgemm 峰值、prefill 1.0280*+TTFT 876.6 ms），结论是阈值落在仪器噪声内、所有实测杠杆都在 MDE 之下 ⇒ 阈值重标定为人类决策项。已在 docs/CLOSED_DOORS.md 测量口径登记新增该条。本轮无候选代码，不跑门禁、不合并、无新版本。 |
 
 ## 读图规则
 
