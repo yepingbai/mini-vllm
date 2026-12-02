@@ -256,9 +256,26 @@ class AsyncLLMEngine:
         self._control.put(("abort", request_id))
 
     async def shutdown(self) -> None:
+        # Close the door *before* handing the message to the worker.  The event
+        # used to be set only by the worker, in ``_drain_control``, so between
+        # this call and that drain the facade still admitted requests: the
+        # caller passed ``_raise_if_closed``, claimed its slot, enqueued, and
+        # then the worker either served it after shutdown had begun or resolved
+        # it as an abort the client never asked for.  Setting it here makes the
+        # refusal happen at admission, on this thread, with no window at all.
+        self._shutdown.set()
         self._control.put(("shutdown", None))
         loop = asyncio.get_running_loop()
         await loop.run_in_executor(None, self._thread.join, 30.0)
+        # The worker can now leave its loop on the event alone, before it ever
+        # drains the message that told it to.  Nothing is left to read it, and
+        # an undrained control queue is exactly what the shutdown test forbids
+        # (it would grow with every abandoned request), so empty it here.
+        while True:
+            try:
+                self._control.get_nowait()
+            except queue.Empty:
+                break
 
     # ----------------------------------------------------------- worker thread
     def _engine_loop(self) -> None:
