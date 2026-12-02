@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-03T05:23:18+0800",
+ "generated_at": "2026-12-03T05:36:29+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "60fa9589",
-  "head_subject": "chore(ledger): 051007 the b1 mirror claim was wrong — the cost is the prefix-cache gather"
+  "head_sha": "a4b262ba",
+  "head_subject": "chore(ledger): 052002 the prefix-cache gather is a free-list order bug, not unfixable fragmentation"
  },
  "summary": {
-  "cycles": 327,
+  "cycles": 328,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
-  "latest_perf_index": 0.9965074430283454,
-  "latest_cycle": "041002",
-  "b1": 15.674043098891168,
-  "b8": 75.39975163983945,
-  "prefill_ms": 898.0611395090818,
-  "b1_delta": "+184.9% vs #1",
-  "b8_delta": "+97.3% vs #1",
-  "prefill_delta": "-35.3% vs #1"
+  "latest_perf_index": 1.0105251270036624,
+  "latest_cycle": "053002",
+  "b1": 16.9026287497172,
+  "b8": 80.01476033094744,
+  "prefill_ms": 894.3042065948248,
+  "b1_delta": "+207.3% vs #1",
+  "b8_delta": "+109.4% vs #1",
+  "prefill_delta": "-35.6% vs #1"
  },
  "cycles": [
   {
@@ -3941,6 +3941,18 @@
    "b1": null,
    "b8": null,
    "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 328,
+   "run_id": "053002",
+   "created_at": "2026-12-03T05:36:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0105251270036624,
+   "cumulative": 2.8371683108159402,
+   "b1": 16.9026287497172,
+   "b8": 80.01476033094744,
+   "prefill_ms": 894.3042065948248,
    "perf_ok": false
   }
  ],

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 327**
+- accepted / 总轮次：**11 / 328**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -349,6 +349,7 @@
 | 325 | `050006` | 2026-12-03T05:03:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | Apportioned the gate's own b1 step. engine.step() - runner.run = 0.1 ms over 48 steps, so there is no engine-side bookkeeping to reclaim and 100% of the step is run_model. The dense KV mirror is written at b1 and never read there (the batch==1 branch reads the paged cache), costing 5.2 ms of the 65.3 ms forward -- not built, because suppressing it is only correct with a re-sync rule when a sequence later joins a batch. With the mirror off the engine forward is still 60.1 ms vs 50.8 ms for the LLM construction path, so 9.3 ms remains a construction/config difference (num_kvcache_blocks=256 pins ~1.17 GB). This reverses 044001's roofline verdict: 65.3 ms for 2.38 GB is 36.4 GB/s, below the 47 GB/s the LLM path already achieves. |
 | 326 | `051007` | 2026-12-03T05:13:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | Corrected 050006: plan_kv_mirror already returns early for batch-1 decode, so no mirror write happens at b1 and the 5.2 ms attributed to it is really the paged gather. Call counting settles it -- with the gate's config _cache_view returns None 1260/1260 times and _gather_cached runs 1428 times, copying ~14.7 MB per step; with prefix caching off the view succeeds 1260/1260 and the gather never runs. Config sweep: 256->64 KV blocks buys 0.9 ms (so the 1.17 GB hypothesis is worth <1 ms) and block_size 32->16 buys 3.6 ms but block_size is the gate's fixed config, not a lever. ~6.3 ms of b1 remains construction-dependent and unexplained. |
 | 327 | `052002` | 2026-12-03T05:25:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | 把 051007 的粗结论下到块号层：带 prefix cache 时 _cache_view 并非 1260/1260 失败，而是第 1 个请求 420/420 成功、第 2 个请求起全失败，失败表为 [0,1,2,5,6] —— 缓存前缀块在低位、新块从 FIFO 空闲队列尾部取到 5、6，中间 3、4 被排到队尾之后，形成两段游程加缺口。不带 prefix cache 的对照臂 1260/1260 成功且每次都是 [0,1,2,3,4]。因此可修的是块发放顺序（最小块号优先），不是 attention 视图代码，也不需要引用计数论证。本轮按规则 7 超时未施工、未跑门禁、未合并。 |
+| 328 | `053002` | 2026-12-03T05:36:12 | rejected | 1.011 | 16.61 → 16.90 | 79.68 → 80.01 | 903 → 894 | 12/12 | 块发放顺序改为最小块号优先（自由队列 FIFO -> 升序，popleft/append -> pop(0)/insort），使前缀缓存命中后的 block table 保持单段上升游程：探针从 420/1260 视图成功变为 1260/1260，_gather_cached 在 b1 decode 不再执行。门禁 perf_index 1.0105 < 1.03（四轮 1.039/0.999/1.023/1.029，中位数 1.026 > 1.0），decode_b1 四轮 1.068/0.986/1.037/1.125 均值约 1.054 方向正确但被 decode_b8 第 4 轮 0.963 与 prefill 噪声拉回；同时 baseline 臂 ttft_cv 0.084/0.085 与 candidate 臂 0.100 触发了 0.08 的 CV 否决（基线侧也触发，属仪器抖动）。精度 12/12 exact，pytest 1295 passed。未达门槛，不合并，分支保留。 |
 
 ## 读图规则
 
