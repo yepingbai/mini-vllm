@@ -44,6 +44,32 @@ def mix_seed_with_step(seed: int, step: int) -> int:
     return (seed * 6364136223846793005 + step * 1442695040888963407) & _SEED_MASK
 
 
+#: Page size the kernel faults anonymous memory in at.  ``torch.empty`` of the
+#: KV pool is one big ``mmap`` (well past glibc's mmap threshold), so its pages
+#: are backed lazily and the *first write* to each page pays a minor fault.  On
+#: CPU the pool is 1.9 GB at the gate geometry, i.e. ~459k faults waiting to
+#: happen on whichever step touches them first.
+_PAGE_BYTES = 4096
+
+
+def prefault_pages(tensor: torch.Tensor) -> None:
+    """Back every page of ``tensor`` with memory now instead of on first write.
+
+    Touching one element per page is enough to fault the whole mapping in; the
+    value written is irrelevant because the KV pool is write-before-read (a
+    slot is only ever gathered after the block table has placed a token there,
+    and every placement goes through ``store_kvcache``).  Doing this once at
+    allocation moves the fault cost out of the measured windows: the gate's
+    warmup does *not* absorb it, because the FIFO block free list hands out
+    fresh blocks on every repetition, so the first scored prefill step pays the
+    full 512-token footprint (28,672 faults, identical over repeated fresh
+    processes) inside the ttft it is measured on.
+    """
+    flat = tensor.view(-1)
+    stride = max(1, _PAGE_BYTES // max(1, tensor.element_size()))
+    flat[::stride] = 0.0
+
+
 class ModelRunner:
     #: Default token window of the dense decode mirror, and its memory budget.
     #: 160 tokens covers a 128-token prompt plus 32 greedy steps, i.e. the whole
@@ -268,6 +294,11 @@ class ModelRunner:
             dtype=config.dtype,
             device=self.device,
         )
+        if not is_cuda(self.device):
+            # Move the pool's first-touch faults out of the timed steps; see
+            # ``prefault_pages``.  No-op on CUDA, where the allocator already
+            # owns the residency of the mapping.
+            prefault_pages(self.kv_cache)
         layer_id = 0
         for module in self.model.modules():
             if hasattr(module, "k_cache") and hasattr(module, "v_cache"):
