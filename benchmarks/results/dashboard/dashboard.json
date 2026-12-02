@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T14:34:52+0800",
+ "generated_at": "2026-12-02T14:46:16+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "ea77fdee",
-  "head_subject": "wip(tests): the cgroup headroom cases bracket MemAvailable instead of re-reading a point"
+  "head_sha": "d15e4bff",
+  "head_subject": "wip(cycle-guard): resolve the run id against the ledger and gate archive, not just the branch"
  },
  "summary": {
-  "cycles": 245,
+  "cycles": 246,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -2951,6 +2951,18 @@
    "n": 245,
    "run_id": "143001-r2",
    "created_at": "2026-12-02T14:34:48+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 246,
+   "run_id": "144002",
+   "created_at": "2026-12-02T14:46:08+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
