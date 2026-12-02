@@ -197,40 +197,57 @@ class LLMEngine:
 
         results: dict[int, dict] = {}
         prefill_throughput = decode_throughput = 0.0
-        while not self.is_finished():
-            start = perf_counter()
-            outputs, num_tokens = self.step()
-            elapsed = perf_counter() - start
-            if num_tokens > 0:
-                prefill_throughput = num_tokens / elapsed
-            else:
-                decode_throughput = -num_tokens / elapsed
-            pbar.set_postfix(
-                {
-                    "Prefill": f"{int(prefill_throughput)}tok/s",
-                    "Decode": f"{int(decode_throughput)}tok/s",
-                }
-            )
-            for output in outputs:
-                seq = output.seq
-                detokenizer = detokenizers[seq.seq_id]
-                if output.token_id is not None:
-                    detokenizer.update(seq.completion_token_ids)
-                if detokenizer.finished_by_stop and not output.finished:
-                    # A stop string was produced: drop the rest of the request.
-                    self.scheduler.abort(seq)
-                    output.finished = True
-                    output.finish_reason = "stop"
-                if output.finished:
-                    detokenizer.finalize(seq.completion_token_ids, output.finish_reason)
-                    reason = "stop" if detokenizer.finished_by_stop else (output.finish_reason or "stop")
-                    results[seq.seq_id] = {
-                        "text": detokenizer.emitted,
-                        "token_ids": list(seq.completion_token_ids),
-                        "finish_reason": reason,
-                        "prompt_token_ids": list(seq.prompt_token_ids),
+        try:
+            while not self.is_finished():
+                start = perf_counter()
+                outputs, num_tokens = self.step()
+                elapsed = perf_counter() - start
+                if num_tokens > 0:
+                    prefill_throughput = num_tokens / elapsed
+                else:
+                    decode_throughput = -num_tokens / elapsed
+                pbar.set_postfix(
+                    {
+                        "Prefill": f"{int(prefill_throughput)}tok/s",
+                        "Decode": f"{int(decode_throughput)}tok/s",
                     }
-                    pbar.update(1)
+                )
+                for output in outputs:
+                    seq = output.seq
+                    detokenizer = detokenizers[seq.seq_id]
+                    if output.token_id is not None:
+                        detokenizer.update(seq.completion_token_ids)
+                    if detokenizer.finished_by_stop and not output.finished:
+                        # A stop string was produced: drop the rest of the request.
+                        self.scheduler.abort(seq)
+                        output.finished = True
+                        output.finish_reason = "stop"
+                    if output.finished:
+                        detokenizer.finalize(seq.completion_token_ids, output.finish_reason)
+                        reason = "stop" if detokenizer.finished_by_stop else (output.finish_reason or "stop")
+                        results[seq.seq_id] = {
+                            "text": detokenizer.emitted,
+                            "token_ids": list(seq.completion_token_ids),
+                            "finish_reason": reason,
+                            "prompt_token_ids": list(seq.prompt_token_ids),
+                        }
+                        pbar.update(1)
+        except BaseException:
+            # A failure inside the stepping loop leaves the sequences it was
+            # stepping in ``scheduler.waiting``/``scheduler.running``.  The
+            # detokenizer table above is per call, so an orphan would be
+            # stepped by the next ``generate()`` and kill *that* call at the
+            # ``detokenizers[seq.seq_id]`` lookup -- and because nothing ever
+            # dequeues it, every later call would die the same way.  Roll the
+            # whole batch back through the scheduler's own abort path, then
+            # let the original error through.
+            for seq in list(self.scheduler.waiting) + list(self.scheduler.running):
+                try:
+                    self.scheduler.abort(seq)
+                except Exception:  # pragma: no cover - never mask the real error
+                    pass
+            pbar.close()
+            raise
         pbar.close()
         return [results[seq_id] for seq_id in order]
 
