@@ -327,3 +327,32 @@ def test_accepted_row_with_non_count_accuracy_pair_fails_closed(tmp_path):
         assert code == 1, accuracy
         assert any("accuracy block is not a clean sweep" in p for p in report["problems"]), \
             (accuracy, report["problems"])
+
+
+def test_manifest_lying_about_its_slot_fails(tmp_path):
+    """A ``vNNN`` manifest that declares another slot must not publish green.
+
+    ``scripts/version_snapshot.py`` refuses this on the producer side
+    ("refusing a bundle that lies about its slot") and ``update_index``
+    catalogues by the declared field, so the verifier is the last gate that
+    can catch a hand-edited or mis-generated bundle before it ships.
+    """
+    repo = make_repo(tmp_path)
+    path = repo / "benchmarks/results/versions/v001/manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest["version"] = "v009"
+    _write(path, manifest)
+    code, report = run(repo)
+    assert code == 1
+    assert any("lie about its slot" in p for p in report["problems"]), report["problems"]
+
+
+def test_manifest_without_a_declared_version_fails_closed(tmp_path):
+    repo = make_repo(tmp_path)
+    path = repo / "benchmarks/results/versions/v001/manifest.json"
+    manifest = json.loads(path.read_text())
+    manifest.pop("version")
+    _write(path, manifest)
+    code, report = run(repo)
+    assert code == 1
+    assert any("lie about its slot" in p for p in report["problems"]), report["problems"]

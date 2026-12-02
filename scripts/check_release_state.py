@@ -207,6 +207,14 @@ def main() -> int:
     ]
     seen: set[str] = set()
     for name, run, manifest in bundles:
+        # A bundle must not lie about its slot: ``version_snapshot`` refuses
+        # exactly this on the producer side and ``update_index`` catalogues by
+        # the declared field, so an unchecked manifest publishes green while
+        # naming a ``vNNN`` that does not exist.
+        if str(manifest.get("version") or "") != name:
+            checks.append((False, f"versions/{name}: manifest declares version "
+                                  f"{_text(manifest.get('version'))}, not its own "
+                                  f"directory {name} -- a bundle must not lie about its slot"))
         if run in accepted_set:
             seen.add(run)
             expected = by_run[run]["cumulative"]
