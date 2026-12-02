@@ -1,0 +1,13 @@
+{
+ "passed": 1295,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1294,
+ "raw": "1295 passed, 1 warning in 46.02s",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_prefill_threads.py::test_a_batched_prefill_keeps_the_shipped_thread_count"
+ ],
+ "note": "1294 on prerelease 738679e + 1 E1 predicate test = 1295, run on the merged tree (b345d6a). Green before and after the merge."
+}

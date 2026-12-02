@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-03T03:23:35+0800",
+ "generated_at": "2026-12-03T03:37:08+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "1745023e",
-  "head_subject": "fix(gate-provenance): record the window-open and window-close loadavg, as G4 already requires"
+  "head_sha": "b345d6a5",
+  "head_subject": "merge cycle 033005: widen prefill only for one long single sequence (perf_index 1.0995)"
  },
  "summary": {
-  "cycles": 315,
-  "accepted": 10,
-  "cumulative": 2.580304890857378,
-  "latest_perf_index": 1.0993840196544895,
-  "latest_cycle": "031012",
-  "b1": 16.030449497651155,
-  "b8": 79.76526084885671,
-  "prefill_ms": 911.1546305939555,
-  "b1_delta": "+191.4% vs #1",
-  "b8_delta": "+108.8% vs #1",
-  "prefill_delta": "-34.3% vs #1"
+  "cycles": 316,
+  "accepted": 11,
+  "cumulative": 2.8371683108159402,
+  "latest_perf_index": 1.0995477010754384,
+  "latest_cycle": "033005",
+  "b1": 15.93615381587703,
+  "b8": 78.7643590802359,
+  "prefill_ms": 901.6266828402877,
+  "b1_delta": "+189.7% vs #1",
+  "b8_delta": "+106.1% vs #1",
+  "prefill_delta": "-35.0% vs #1"
  },
  "cycles": [
   {
@@ -3798,6 +3798,18 @@
    "b8": null,
    "prefill_ms": null,
    "perf_ok": false
+  },
+  {
+   "n": 316,
+   "run_id": "033005",
+   "created_at": "2026-12-03T03:37:06+0800",
+   "decision": "accepted",
+   "perf_index": 1.0995477010754384,
+   "cumulative": 2.8371683108159402,
+   "b1": 15.93615381587703,
+   "b8": 78.7643590802359,
+   "prefill_ms": 901.6266828402877,
+   "perf_ok": true
   }
  ],
  "versions": [
@@ -3880,6 +3892,14 @@
    "perf_index": 1.1659242746272722,
    "cumulative": 2.580304890857378,
    "candidate_sha": "2753a9a1"
+  },
+  {
+   "version": "v011",
+   "run_id": "033005",
+   "created_at": "2026-12-03T03:37:06+0800",
+   "perf_index": 1.0995477010754384,
+   "cumulative": 2.8371683108159402,
+   "candidate_sha": "324e09d6"
   }
  ]
 }
