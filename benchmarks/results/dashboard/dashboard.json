@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T21:41:34+0800",
+ "generated_at": "2026-12-02T21:55:19+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "bc151464",
-  "head_subject": "bench: record 212458 gate artifacts (rejected, targeted case flat)"
+  "branch": "bench-dev-improved-214206-agent1",
+  "head_sha": "3f474aca",
+  "head_subject": "wip(gate): judge every case on its own field, not the longest vector"
  },
  "summary": {
-  "cycles": 284,
+  "cycles": 285,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 0.9738011237857664,
@@ -3425,6 +3425,18 @@
    "b1": 14.845101165334068,
    "b8": 77.22849611188003,
    "prefill_ms": 1156.8123009055853,
+   "perf_ok": false
+  },
+  {
+   "n": 285,
+   "run_id": "214206",
+   "created_at": "2026-12-02T21:54:24+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
    "perf_ok": false
   }
  ],
