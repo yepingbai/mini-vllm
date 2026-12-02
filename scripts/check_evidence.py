@@ -583,7 +583,10 @@ def _a11_envelope(repo):
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
     except FileNotFoundError:
-        return None                       # absent: A11-envelope-missing (WARN)
+        # Absence is the only benign state. open() raises ENOENT through a
+        # dangling symlink too, but the directory entry exists there, so
+        # that is damage (A11-envelope-malformed), not absence.
+        return None if not os.path.lexists(path) else A11_MALFORMED
     except (OSError, ValueError):
         return A11_MALFORMED              # present, not readable as JSON
     if not isinstance(data, dict):

@@ -1152,3 +1152,28 @@ def test_the_artifacts_own_verdict_is_bound_not_just_its_accuracy_block(tmp_path
     assert [f["check"] for f in bad] == ["A12-row-vs-artifact"], bad
     assert "gate_passed: row True vs artifact False" in bad[0]["msg"], bad[0]["msg"]
     assert bad[0]["level"] == "ERROR"
+
+
+def test_a_dangling_symlink_envelope_is_damage_not_an_absence(tmp_path):
+    """A probed path that has a dirent but cannot be opened is damaged, not gone.
+
+    ``os.path.exists`` is False through a dangling symlink and ``open`` raises
+    FileNotFoundError, so ``_a11_envelope`` took the ABSENT branch: one advisory
+    A11-envelope-missing WARN and the run still printed RESULT: PASS, exit 0,
+    while the A/A dispersion guard was unreadable. Measured in a /tmp copy with
+    the archive's own summary.json replaced by a dangling symlink: before
+    ``ERRORS: 0 ... RESULT: PASS``, after ``ERRORS: 1 (1 new) ... RESULT: FAIL``.
+    """
+    repo, ledger, gates = archive(tmp_path)
+    damaged = (repo / "benchmarks" / "results" / "gates" / "aa_calibration"
+               / "summary.json")
+    damaged.parent.mkdir(parents=True, exist_ok=True)
+    damaged.symlink_to(damaged.parent / "summary.json.not-here")
+    assert not damaged.exists() and damaged.is_symlink()
+    assert ce._a11_envelope(str(repo)) is ce.A11_MALFORMED
+    metrics, recorded = metrics_of()
+    add_accepted(ledger, gates, "990295", metrics=metrics, perf_index=recorded)
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in a11(report)] == ["A11-envelope-malformed"]
+    assert [(f["cycle"], f["check"]) for f in bad] == [
+        ("-", "A11-envelope-malformed")], bad
