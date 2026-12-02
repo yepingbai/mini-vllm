@@ -74,12 +74,31 @@ class BlockManager:
     def kv_cache_usage(self) -> float:
         return 1.0 - len(self.free_block_ids) / len(self.blocks)
 
+    def _retract_hash(self, block: Block) -> None:
+        """Drop ``block``'s prefix hash, unless another *live* block holds it.
+
+        ``hash_to_block_id`` keeps one entry per prefix hash, so when two
+        identical prompts are resident the later registration owns the entry.
+        Recycling the owner therefore does not mean the prefix is gone: a live
+        twin may still hold the same tokens under the same hash, and deleting
+        the entry would make ``can_allocate`` report the prefix as uncached --
+        which shows up as a spurious "KV cache is too small" refusal for a
+        request whose whole prefix is already resident.  Hand the entry to a
+        surviving holder first; drop it only when the last one is recycled.
+        """
+        if block.hash == -1 or self.hash_to_block_id.get(block.hash) != block.block_id:
+            return
+        for other in self.blocks:
+            if other is not block and other.hash == block.hash and other.ref_count > 0:
+                self.hash_to_block_id[block.hash] = other.block_id
+                return
+        del self.hash_to_block_id[block.hash]
+
     def _allocate_block(self) -> int:
         block_id = self.free_block_ids.popleft()
         block = self.blocks[block_id]
         assert block.ref_count == 0
-        if block.hash != -1 and self.hash_to_block_id.get(block.hash) == block_id:
-            del self.hash_to_block_id[block.hash]
+        self._retract_hash(block)
         block.reset()
         self.used_block_ids.add(block_id)
         return block_id
