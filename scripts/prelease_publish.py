@@ -567,19 +567,10 @@ def main() -> int:
     print(f"elapsed   : {time.time() - started:.1f}s")
     print(f"commit    : {'已提交' if args.commit else '未提交（由本轮 git add -A 负责）'}")
 
-    if args.commit:
-        if not changed:
-            say("nothing to commit")
-        else:
-            git("add", "-A", "benchmarks")
-            message = args.message or f"bench: publish artifacts for {args.run_id or 'cycle'} ({latest or 'no-version'})"
-            git("commit", "-m", message)
-            say(f"committed: {message}")
-            if args.push:
-                git("push", "origin", "prerelease")
-                say("pushed: origin/prerelease")
-
-    del files
+    # A blocking refusal must be decided BEFORE the irreversible git writes:
+    # `--commit --push` used to commit and push origin/prerelease and only then
+    # report "refusing to publish" with exit 1 -- the tree the tool refused to
+    # publish was already on the remote, and re-running cannot undo it.
     blocked = registry_blocks_publish(args.run_id, registry)
     if blocked:
         say("")
@@ -595,6 +586,20 @@ def main() -> int:
         )
     if stale or blocked or ledger_history:
         return 1
+
+    if args.commit:
+        if not changed:
+            say("nothing to commit")
+        else:
+            git("add", "-A", "benchmarks")
+            message = args.message or f"bench: publish artifacts for {args.run_id or 'cycle'} ({latest or 'no-version'})"
+            git("commit", "-m", message)
+            say(f"committed: {message}")
+            if args.push:
+                git("push", "origin", "prerelease")
+                say("pushed: origin/prerelease")
+
+    del files
     return 0
 
 
