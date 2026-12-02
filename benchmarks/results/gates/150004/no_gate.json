@@ -1,0 +1,105 @@
+{
+ "cycle": "150004",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-150004-agent1",
+ "base_sha": "6c1f3cb",
+ "approved_proposal": "rel-150004-push-before-refusal: decide a blocking publish refusal before the git writes, so --commit --push can no longer push to origin/prerelease and then report 'refusing to publish'",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "one variable in the release tooling: where scripts/prelease_publish.py decides that a publish must be refused. The three blocking predicates (stale artifact, registry_blocks_publish, ledger_history_violations) were evaluated only AFTER the `if args.commit:` block, so `--commit --push` on a checkout whose run violates a predicate committed the artifacts and pushed origin/prerelease and only then printed 'refusing to publish' and exited 1 -- the tree the tool refused to publish was already on the remote and re-running cannot undo it. The decision block now sits immediately before `if args.commit:`, so no git write happens on a refusal. Pure code move: the predicates, their wording and the exit codes are untouched. No engine, server, benchmark, gate, golden or measurement-convention source changed.",
+ "changed_files": [
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_refusal_before_commit.py",
+  "benchmarks/results/gates/150004/no_gate.json",
+  "benchmarks/results/gates/150004/pytest.json",
+  "benchmarks/ledger/150004.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "the construction commit e5de4eb (cherry-picked to prerelease as e4022fe) touches exactly two files: scripts/prelease_publish.py and the new tests/test_prelease_refusal_before_commit.py.",
+  "scripts/prelease_publish.py is the post-gate publishing tool invoked by the operator after a cycle decision; nothing under mini_vllm/, benchmarks/bench_gate.py or scripts/run_gate.py imports it, so it cannot execute inside a timed measurement.",
+  "`git diff 6c1f3cb HEAD -- mini_vllm/ benchmarks/` is empty: no engine, server, benchmark input, golden, threshold or measurement convention was touched.",
+  "the moved block is three already-computed booleans and a return: no new I/O, no new subprocess, no new import."
+ ],
+ "reason": "A release-path safety landing, so the 1.03 bar is not in play and no gate was burned. TL approved exactly one of the eight lane proposals: rel-150004-push-before-refusal. The defect is the ordering of the refusal itself: `prelease_publish.py --run-id <id> --commit --push` ran `git add -A benchmarks`, `git commit` and `git push origin prerelease` and THEN tested `stale or blocked or ledger_history`, printing 'refusing to publish' and exiting 1. On a prerelease checkout -- exactly the state the operator is required to publish from -- that means the very tree the tool declared unpublishable had already been pushed, with exit code 1 as the only trace, and no re-run can retract it. Moving the decision above the write makes the refusal total: the two behavioural cases now exit 1 with an untouched tree. Proven red first in-repo: the new file gives 3 failed / 1 passed on the unpatched source and 4 passed after it. perf_index is exactly 1.0 because nothing on the timed path changed.",
+ "correctness_evidence": {
+  "bite": "In-repo: tests/test_prelease_refusal_before_commit.py drives the real main() of scripts/prelease_publish.py with a stub git recorder, a stubbed read_ledger/unrecorded_run/registry_blocks_publish/ledger_history_violations, and sys.argv pinned to `--run-id 150004 --commit --push --no-registry --no-trend --no-dashboard --quiet`. Pre-patch the two refusal cases exit 1 having already recorded `add`, `commit` and `push`; post-patch they exit 1 with `writes == []`. The positive control (clean run) still commits and pushes in that order, so the fix cannot be satisfied by refusing everything.",
+  "red_first": "`python3 -m pytest tests/test_prelease_refusal_before_commit.py -q` with the base file swapped in (`git checkout 6c1f3cb -- scripts/prelease_publish.py`): 3 failed / 1 passed in 0.09s -- both behavioural refusals and the source-order pin. Restoring the landed file: 4 passed. A fifth case, test_the_script_still_calls_main_when_executed, runs the script with --help and pins the trailing `if __name__ == \"__main__\": raise SystemExit(main())`: the first version of this commit dropped that trailer while moving the block, so the tool imported cleanly and passed every in-process test while doing nothing at exit 0; the pin is red on that variant (1 failed) and green on the landed file (5 passed). Note the first draft of the source-order pin anchored on a registry_blocks_publish(...) call and therefore passed on the unpatched source too (there is an earlier preflight call site); it now anchors on `if stale or blocked or ledger_history:` and is part of the 3-red count.",
+  "positive_control": "test_a_clean_run_still_commits_and_pushes asserts the recorded git verbs are exactly ['add', 'commit', 'push'] with ('push', 'origin', 'prerelease') among them and rc 0, so the guard is not a blanket refusal.",
+  "adjacent_regression": "adjacent publish set (test_prelease_publish_push_guard.py, test_prelease_check.py, test_prelease_trend_check.py, test_ledger_integrity.py, test_gate_registry.py, test_live_cycles.py): green after the derived artifacts were regenerated for run 150004. Full suite: 1081 passed, 1 warning."
+ },
+ "rule7_note": "T0 15:00:04. First construction commit 15:05:04 = T+5:00, inside the T+6 box, after the new file went red then green. Two amendments followed, both before the note was written and before any record work: one corrected a source-order pin that had passed on the unpatched tree, one restored the __main__ trailer the block move had dropped. The final construction commit d4edfcb was cherry-picked to prerelease as ddf093f before the artifacts were recorded. Full suite green on the landed tree. No gate existed to start, so the T+7 gate-launch clause is moot.",
+ "proposals": [
+  {
+   "id": "rel-150004-push-before-refusal",
+   "lane": "release engineering",
+   "verdict": "ACCEPTED and landed",
+   "gist": "the blocking refusal (stale / registry / ledger-history) was evaluated after `git add`/`commit`/`push`, so --commit --push pushed origin/prerelease and then said 'refusing to publish' with exit 1. The decision now precedes the write. 3 red -> 4 green."
+  },
+  {
+   "id": "lin-150004-loader-nonfloat-cast",
+   "lane": "linear/GEMM/weight loading",
+   "verdict": "real defect, deferred (red->green on a /tmp copy)",
+   "gist": "loader._require_exact_shape never checks dtype *kind*, so an int8 quantisation code with the exact destination shape is copy_()-cast into a float32 parameter at exit 0 (a 622 MB head of [-127,127] multiplies every logit by ~600). Guard refuses non-float src into float dst; fp16/bf16 casts keep loading. 2 red, 1 float control green. Deferred because it is a behaviour change on the load path and the lane flagged a near-identical 'unapproved leftover' guard on a non-ancestor branch; lead verified the guard is absent from this tree and nothing here pins it."
+  },
+  {
+   "id": "corr-150004-chat-content-nonstr",
+   "lane": "correctness/tests",
+   "verdict": "proven red->green, deferred",
+   "gist": "protocol.ChatMessage.text() does `\"\".join(part.get(\"text\",\"\") or \"\")` for type in (None,'text'), so content=[{'type':'text','text':5}] raises TypeError -> HTTP 500 instead of 400. isinstance(text, str) guard turns it into a client error. 1 red executed."
+  },
+  {
+   "id": "samp-150004-chat-stream-role-n",
+   "lane": "sampling/tokenizer",
+   "verdict": "proven red->green, deferred (spec ambiguous)",
+   "gist": "_stream_chat emits the assistant role frame only when index == 0, so an n>1 stream tags one choice; loop `for index in range(n)` fixes it, but OpenAI/vLLM disagree on whether per-choice role frames belong in one stream, so land with the contract written down."
+  },
+  {
+   "id": "meth-150004",
+   "lane": "methodology/measurement",
+   "verdict": "proven red->green, deferred",
+   "gist": "--sentinel-cases is validated at run_gate.py:695-697, after raw.json is written at :674, so a typo burns a full gate run and leaves in_flight.json behind; parse_sentinel_cases as an argparse `type=` moves it before any I/O. Also falsified three backlog leads (no `timeout` alternative at check_evidence.py:255; no dangling-symlink mislabels on this tree; dashboard head_sha staleness is the documented build-then-commit offset) and argued A11 enforcement would be a policy change."
+  },
+  {
+   "id": "sched-150004-hol-admission",
+   "lane": "scheduler/batching",
+   "verdict": "real defect, blocked (timed path)",
+   "gist": "a prefill-length admission check makes a long-prompt head-of-line block a schedulable batch even though shorter waiting sequences fit; the fix lives in Scheduler._schedule, on the timed path, so it cannot land in a no-gate cycle."
+  },
+  {
+   "id": "attn-150004-kv-hash-anchor",
+   "lane": "attention/KV cache",
+   "verdict": "real inconsistency, blocked (reachability unproven)",
+   "gist": "BlockManager.hash_blocks takes the previous block's stored hash without asserting it is not -1, so an unhashed anchor would poison the chain; 2 hand-derived red cases, but no in-repo call sequence reaches a -1 anchor."
+  },
+  {
+   "id": "mem-150004-mirror-env-parse",
+   "lane": "memory/allocator",
+   "verdict": "duplicate, deferred",
+   "gist": "MINI_VLLM_KV_MIRROR_MB='-1' silently disables the dense mirror (indistinguishable from the documented 0) and MAXLEN='-3' is coerced to stride 1 while still allocating a full mirror; a strict named-ValueError reader is the fix. The identical single variable and red spec already exist as .orchestrator/proposals/210328/mem-210328.json, so landing it here would double-land another lane's cycle."
+  }
+ ],
+ "deferred_findings": [
+  "lin-150004: refuse a non-floating-point checkpoint tensor copied into a floating-point parameter in mini_vllm/utils/loader.py (also recover the popped working-tree copy preserved as stash 'lin-150004 recovered: loader non-float dtype guard'). Secondary, separate cycle: load_model raises IndexError at loader.py:220 for a parameter name with no dot.",
+  "corr-150004: ChatMessage.text() must reject a non-str `text` part with a client error instead of a TypeError -> 500.",
+  "samp-150004: per-choice role frames in _stream_chat for n>1, with the stream contract stated in the docstring.",
+  "meth-150004: move --sentinel-cases validation into argparse so a typo cannot leave raw.json plus a stale in_flight.json.",
+  "sched-150004: prefill-length head-of-line admission in Scheduler._schedule (timed path, needs a gate cycle).",
+  "attn-150004: assert the hash anchor is not -1 in BlockManager.hash_blocks once a reachable call sequence is exhibited.",
+  "mem-150004: the strict mirror-knob reader is already written up in .orchestrator/proposals/210328/mem-210328.json; land that, not a second copy.",
+  "Still open from earlier cycles: samp _check_context_budget 400, sched _round_window + exact rep check, lin GENERATION_DTYPE fail-closed check, attn covered-window invariant at attention.py:172, mem cpu_kv_budget_bytes mirror charge, corr script shebangs, meth RELEASE_STANDARD.md:175 median wording."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1081,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/150004/pytest.json",
+  "result": "1081 passed, 1 warning in 39.72s",
+  "note": "full suite on the patched prerelease tree: `python3 -m pytest -q` -> 1081 passed, 0 failed. That is the base commit's 1076 plus the five new cases in tests/test_prelease_refusal_before_commit.py, written red first (3 failed / 1 passed with the base scripts/prelease_publish.py swapped in; the fifth case pins the __main__ trailer after an intermediate edit of this commit dropped it and left the tool a silent no-op). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+ }
+}

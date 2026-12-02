@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T14:55:01+0800",
+ "generated_at": "2026-12-02T15:10:56+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "0374c4b1",
-  "head_subject": "wip(release): refuse --push unless HEAD is prerelease, before any write"
+  "head_sha": "ddf093fb",
+  "head_subject": "wip(release): refuse a blocked publish before the git writes, not after"
  },
  "summary": {
-  "cycles": 247,
+  "cycles": 248,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -2975,6 +2975,18 @@
    "n": 247,
    "run_id": "145002",
    "created_at": "2026-12-02T14:54:53+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 248,
+   "run_id": "150004",
+   "created_at": "2026-12-02T15:07:14+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
