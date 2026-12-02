@@ -1,6 +1,7 @@
 """Per-request sampling configuration."""
 
 import math
+import numbers
 from dataclasses import dataclass, field
 
 _MAX_SEED = 2**63 - 1
@@ -170,7 +171,32 @@ class SamplingParams:
                 )
         # Empty stop strings would match immediately at position 0; drop them.
         self.stop = [s for s in (self.stop or []) if s]
-        self.stop_token_ids = [int(t) for t in (self.stop_token_ids or [])]
+        # ``stop_token_ids`` was *coerced*, not validated: ``int()`` rewrites
+        # 1.9 -> 1, True -> 1 and "7" -> 7 without a word, so the id the caller
+        # asked for is not the id ``Scheduler._finish_reason``'s
+        # ``token_id in params.stop_token_ids`` compares against nor the one the
+        # detokenizer withholds and trims.  The other failures are not even
+        # ``ValueError``: ``[None]`` and ``[{"a": 1}]`` raise TypeError and
+        # ``[float("inf")]`` raises OverflowError, so the documented
+        # ``ValueError -> 400`` handler cannot name the field.  Validate with the
+        # same doctrine the rest of the schema uses (``numbers.Integral``, as
+        # ``Sequence.__init__`` does for prompt ids; ``bool`` refused as
+        # ``_require_int`` does), then keep ``int()`` to normalise numpy ints.
+        stop_id_entries = (
+            self.stop_token_ids if self.stop_token_ids is not None else []
+        )
+        if not isinstance(stop_id_entries, (list, tuple)):
+            raise ValueError(
+                f"stop_token_ids must be a list of integers, got "
+                f"{type(stop_id_entries).__name__}"
+            )
+        for entry in stop_id_entries:
+            if isinstance(entry, bool) or not isinstance(entry, numbers.Integral):
+                raise ValueError(
+                    f"stop_token_ids entries must be integers, got {entry!r} "
+                    f"({type(entry).__name__})"
+                )
+        self.stop_token_ids = [int(t) for t in stop_id_entries]
         # Bounded *after* the filter above: an all-blank list must still be free,
         # otherwise a request that stops on nothing would pay a 400.
         if len(self.stop) > _MAX_STOP_SEQUENCES:
