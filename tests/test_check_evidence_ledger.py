@@ -588,6 +588,7 @@ def bind_cycle(ledger, gates, cycle, art, **row_over):
         "model": {"path": art["model"], "sha256": art["model_sha256"]},
         "accuracy": {k: art["accuracy"][k]
                      for k in ("passed", "exact", "total", "token_agreement")},
+        "gates": {"G3_performance": art["passed"]},
     }
     row.update(row_over)
     (ledger / f"{cycle}.json").write_text(json.dumps(row), encoding="utf-8")
@@ -1128,3 +1129,26 @@ def test_the_identity_line_reports_the_real_archive(capsys):
     assert match is not None, out
     assert int(match.group(1)) > 1, out
     assert int(match.group(2)) == 0, out
+
+
+def test_the_artifacts_own_verdict_is_bound_not_just_its_accuracy_block(tmp_path):
+    """Only the comparison record's top-level ``passed`` moves; the row does not.
+
+    ``record_ledger.py:331`` derives ``G3_performance`` from
+    ``comparison["passed"]`` and copies it into the row's ``gates``, so a row
+    that cites an artifact whose verdict is False is claiming a rejected gate as
+    accepted. A12 compared only the nested ``accuracy`` block, so flipping the
+    top-level verdict alone left the row green.
+    """
+    _, ledger, gates = archive(tmp_path)
+    row, art = bind_cycle(ledger, gates, "090371", real_artifact())
+    assert art["passed"] is True and row["gates"]["G3_performance"] is True
+    report, _, bad = scan(gates)
+    assert a12(report) == [], "the faithful pair must stay silent"
+    art["passed"] = False          # the artifact's verdict, and nothing else
+    (gates / "090371" / "comparison.json").write_text(json.dumps(art),
+                                                      encoding="utf-8")
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in bad] == ["A12-row-vs-artifact"], bad
+    assert "gate_passed: row True vs artifact False" in bad[0]["msg"], bad[0]["msg"]
+    assert bad[0]["level"] == "ERROR"

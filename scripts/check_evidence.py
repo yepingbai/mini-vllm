@@ -749,6 +749,8 @@ def _a12_view(row, art):
     aa = art.get("accuracy") if isinstance(art.get("accuracy"), dict) else {}
     for k in ("passed", "exact", "total", "token_agreement"):
         rv["accuracy." + k], av["accuracy." + k] = ra.get(k), aa.get(k)
+    rg = row.get("gates") if isinstance(row.get("gates"), dict) else {}
+    rv["gate_passed"], av["gate_passed"] = rg.get("G3_performance"), art.get("passed")
     return rv, av
 
 
