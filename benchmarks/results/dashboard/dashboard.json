@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T22:18:55+0800",
+ "generated_at": "2026-12-02T22:19:10+0800",
  "git": {
-  "branch": "bench-dev-improved-220932-agent1",
-  "head_sha": "7e155f2f",
-  "head_subject": "wip(detok): make the min_tokens stop search start-aware so a straddling stop is honoured"
+  "branch": "prerelease",
+  "head_sha": "0c2fd45c",
+  "head_subject": "bench: publish artifacts for 220932 (rejected, detokenizer stop straddle; no_gate evidence)"
  },
  "summary": {
   "cycles": 287,
