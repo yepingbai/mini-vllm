@@ -15,12 +15,12 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
 | 6 | b1 body 换 16/24/32 panel | 逐层 0.311→0.307 ms 作废（0.311 ms/层 折算 ≈202 GB/s，是实测 50–63 GB/s 读墙的 3.2–4×）；同一 115006 复测只支持 8 panel 已 8 线程饱和、8 ≥ 16 ≥ 32，差值低于该 lane 可分辨下限 | 无 index 价值（8 panel 已饱和；原 0.11 ms 由作废的逐层值推得） | 115006 sampling_head.body_half |
 | 7 | b1 head 权重作 A（W@xᵀ 方向） | b1 1.044、b8 1.013、prefill 1.000；maxdiff 7e-5 | 1.024（080007 gate rejected） | `080007.json` |
 | 8 | b1 attention/SDPA 与 `_cache_view` | SDPA 占 step 3.45%，33 MB/62.7 GB/s = 0.53 ms 地板 → 收益 ≤2.6%；`_cache_view` 门禁 812/812 命中 = 0 ms | ≤2.6%；0 ms | `110009.json`、115006 b1_correction |
-| 9 | THP 2 MB 大页（权重+KV） | 归档 1.0240；忠实复跑 2 MB 仅快 1.021x，负载下 +0.4%（1.0041）；基线 AnonHugePages=0 | 1.004（复跑），不可再提 | `074008.json`、115006 thp_today |
+| 9 | **THP 2 MB 大页（权重+KV）**（errata：1.004 是复跑值，不是本变量最好实测） | 归档 1.0240；忠实复跑 2 MB 仅快 1.021x，负载下 +0.4%（1.0041）；基线 AnonHugePages=0。**同一变量在 231304 的大页权重 arena 上实测 index 1.0177**（b1 1.0329 / b8 1.0247 / prefill 0.9959，12/12 exact，989 green），按候选侧 +0.736 pp bias 折算 **1.0103** | **1.0177 raw / 1.0103 de-biased（231304 实测）；1.004（074008/115006 复跑）降为该变量的下界读数，不再是本行 ceiling。两者都 < 1.03，门仍关** | 231304（arena 实测）；`074008.json`、115006 thp_today（复跑）；101136/102416/103024 `no_gate.json` deferred_findings（errata 三次上报） |
 | 10 | torch.compile / 整图融合 | 1.006–1.009；每步 ≥28 次 graph break（tolist()/item()/int(min)），CPU 上 `platform.compile_enabled()` 关闭 | 1.009 | `110009.json`、115006 structural_block |
 | 11 | 主机侧：调度/后处理/采样/分配器/API/NUMA | schedule 0.0082–0.0117 + postprocess 0.0177–0.0280 ms = step 的 0.015%；**连整个 LM head 之后的尾巴一起删**（prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + tolist 0.006 + schedule 0.024 = 0.504 ms，其中 argmax 0.217 不可省）也只值 1.0081*；API 不在门禁路径；NUMA 单节点 | 1.0081*；各 lane ≤1 ms | `110009.json`、`091006.json`、122800 sampling-tail 实测 |
 | 12 | prefill 非 GEMM（107.7 ms）与手写分块 causal attention | 非 GEMM 全删 1.0280*；手写 causal −6.2% TTFT → 1.020*；packed 算子 +5.4% → ceiling 1.017* | 1.0280*（仍 < 1.03） | `093004.json`、`102001.json`、`113036.json` |
 | 13 | 删 key_mask / 死分支清理 | 门禁 8 条 prompt 全 128 token，mask 恒真；删 0.0 ms | 0.0 ms（只算正确性清理） | 115006 attention_kv.key_mask |
-| 14 | **解码前缀 ATen dispatch 削减（`Qwen3Attention` 前导 q/k RMSNorm+RoPE 合并成一次调用；b1 每层 `block_tables[0].tolist()`/`context_lens[0].item()` 提前取出）** | 合并后每层 dispatch 49→36（−13，×28 = −364/step），交错 min-of-9：T=1 **+1.77 ms/step**、T=8 **+2.36 ms/step**（另两轮 2.80/2.80、3.28/3.66），T=128 合并无益（−0.04 ms），**T=512 合并路径反向 −51.7 ms/step**（每层 17.25→19.10 ms）：q\|k 是 32 头缓冲区里的跨步视图，长 prefill 上跨步读代价超过省下的 dispatch，TTFT 379→431 ms 会**破 0.95 地板**，故必须按 T≤8 加护栏（加护栏后 T=128/512 的 dispatch 39→39 不再变化；逐位性只在 T=1/2/8 上验过 6/6，T=128/512 没有逐位探针）。正确性：合并路径与拆分路径 q/k/v/out **逐位相同**（T=1/2/8 × use_qk_norm 真/假，共 6/6，maxdiff 0.0），真实 Qwen3-0.6B 上 12/12 exact、token_agreement 1.0000，468 项基线测试绿（加 4 项候选 pin 后 472） | b1 1.029–1.056、b8 1.021–1.034（三轮 1.77/2.80/3.28 ms 与 2.36/2.80/3.66 ms；比值取 `step/(step−Δ)`，step 用同轮实测 61.95/112.3 ms；按 reopen 规则 #2 的 63.4455 ms 归一得 1.029–1.055，结论不变）⇒ **index 1.017–1.030\* < 1.03**，最有利的一轮 b1·b8 = 1.0915 距 1.0926 仍差 0.1%；prefill 实测比值 1.0001 是**计时噪声**，不等于护栏路径的逐位值；1.03 要求 **b1·b8 ≥ 1.03³/1.0001 = 1.0926**，本杠杆三轮都够不着。leverage 天然只作用于解码，与本表 #13 同属"门由测量关闭"：要重开须先改仪器（perf_index 的 prefill 项使纯解码收益不可测），不是重测本杠杆 | `gates/192001`（`probe_merge_ceiling.py` 交错 min-of-9 + `probe_bit_exactness.py` + `probe_prefill_crossover.py`；可用补丁与 pin 测试存于同目录 `candidate_dispatch_merge.patch`/`candidate_pin_test.py`，`git apply --check` 通过） |
+| 14 | **解码前缀 ATen dispatch 削减（`Qwen3Attention` 前导 q/k RMSNorm+RoPE 合并成一次调用；b1 每层 `block_tables[0].tolist()`/`context_lens[0].item()` 提前取出）** | 合并后每层 dispatch 49→36（−13，×28 = −364/step），交错 min-of-9：T=1 **+1.77 ms/step**、T=8 **+2.36 ms/step**（另两轮 2.80/2.80、3.28/3.66），T=128 合并无益（−0.04 ms），**T=512 合并路径反向 −51.7 ms/step**（每层 17.25→19.10 ms）：q\|k 是 32 头缓冲区里的跨步视图，长 prefill 上跨步读代价超过省下的 dispatch，TTFT 379→431 ms 会**破 0.95 地板**，故必须按 T≤8 加护栏（加护栏后 T=128/512 的 dispatch 39→39 不再变化；逐位性只在 T=1/2/8 上验过 6/6，T=128/512 没有逐位探针）。正确性：合并路径与拆分路径 q/k/v/out **逐位相同**（T=1/2/8 × use_qk_norm 真/假，共 6/6，maxdiff 0.0），真实 Qwen3-0.6B 上 12/12 exact、token_agreement 1.0000，468 项基线测试绿（加 4 项候选 pin 后 472） | b1 1.029–1.056、b8 1.021–1.034（三轮 1.77/2.80/3.28 ms 与 2.36/2.80/3.66 ms；比值取 `step/(step−Δ)`；**分母口径已按 103024 corr 更正：记录值 1.0296 用的是同轮 61.95/112.3 ms，按门禁自己的 63.4455/99.69 ms 重算是 1.03066 raw、去 +0.736 pp bias 后 ~1.025，仍 < 1.03；61.95/112.3 只作该轮 in-run step，不再作归一化分母**）⇒ **index 1.017–1.03066\* raw（~1.025 de-biased）< 1.03；1.030 不是“接近 1.03”的读数，勿引**，最有利的一轮 b1·b8 = 1.0915 距 1.0926 仍差 0.1%；prefill 实测比值 1.0001 是**计时噪声**，不等于护栏路径的逐位值；1.03 要求 **b1·b8 ≥ 1.03³/1.0001 = 1.0926**，本杠杆三轮都够不着。leverage 天然只作用于解码，与本表 #13 同属"门由测量关闭"：要重开须先改仪器（perf_index 的 prefill 项使纯解码收益不可测），不是重测本杠杆 | `gates/192001`（`probe_merge_ceiling.py` 交错 min-of-9 + `probe_bit_exactness.py` + `probe_prefill_crossover.py`；可用补丁与 pin 测试存于同目录 `candidate_dispatch_merge.patch`/`candidate_pin_test.py`；**`git apply --check` 已不再通过**（2026-12-02 实测 `error: patch failed: mini_vllm/layers/layernorm.py:21` / `patch does not apply` / `error: patch failed: mini_vllm/models/qwen3.py:64`，exit 1；与 103024 corr 的“082254 之后失效”一致），重开需先重做补丁） |
 
 不占行但同样关闭：低精度/量化（bf16 权重、低精度 KV）不是被实测否决，而是被
 `docs/RELEASE_STANDARD.md` §3.3 与门禁资格挡在门外（`docs/SCHEDULED_CYCLE_PROMPT.md` 109–119 行）；
@@ -116,6 +116,17 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
   `6eaf74f25fb79ff5eb32b1ab332a366560d96b096634a6e14149a232860cc09e`
   （141216 时记的 `f1d5aa7d… / 822e9d09…` 不是同一快照，后者在 200 个历史 rev 里零命中）。
   门禁惰性（门禁从不构造 API server）。
+
+- **pre-091641 的 prefill 基准锚点（`132037` 的 1326.672 ms / `231304` 的 1325.240 ms；作废，勿再用作分母）**：
+  这两个 gate 建于 `091641` **之前**（`132037` created_at `2026-12-01T13:39:07`；`091641` created_at
+  `2026-12-02T09:58:30`）。`091641`（accepted，perf_index 1.1659）把 prefill forward 期间的
+  `torch.set_num_threads` 抬到 16（`mini_vllm/engine/model_runner.py:686`/`:690`，finally 复原），
+  ledger 原文记 `prefill_512 ttft 1335.4 -> 876.6 ms（1.523x）`。当前树上的 prefill TTFT 是
+  **≈876.6 ms**，不是 1326。故：任何以 1326/1325 ms 为分母的 Amdahl 表都是 8 线程/pre-091641 口径，
+  **绝对 ms 与由其推得的 index 一律作废**（同一份额在该锚点上被高估 ≈1.51×）；只有按 TTFT 份额
+  归一到 876 ms 的**比值**可用。104154 meth lane 的"门禁自身 prefill 基准是 1326.672 ms"即此错，
+  其 1.0123/1.0310/1.0650 与它自己重算的"非 GEMM 全删 1.0280"全表随之作废（#12 的 1.0280 是另一条独立记录，
+  **不**因本条作废）；份额本身可留，须与 `104154` sched lane 的 876 归一分解对照使用。
 
 ## 重开规则（唯一入口）
 
