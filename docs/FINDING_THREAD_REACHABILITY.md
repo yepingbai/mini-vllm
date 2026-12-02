@@ -146,3 +146,56 @@ vB 对 51 个历史 `comparison.json` 的统计：
 ## 12. 本轮为什么不烧门禁
 
 第 10 节已完成 10 次加宽 + 2 次 A/A；A/A 的样本在档内有 7 个，问题（"同代码会不会被判不合格"）已经被回答到 n=7。再烧一次加宽门禁只会复现已知的 CV 拒绝，不产生新信息，也不会产生可合入版本（A/A `perf_index` 恒约 1.0）。因此本轮只做审计与更正，账本记 `inconclusive` + `kind: no_gate`。
+
+## 13. 更正："十次全是 CV 拒绝"是错的；以及加宽在 decode 用例里到底改了什么（025020 普查）
+
+第 10 节把十次加宽拒绝概括为"CV 拒绝、零地板破线"。对归档里**全部 65 份** `comparison*.json`（12 次同臂 A/A、13 份产物）逐条解析 `failure_reasons` 后，这句话**不成立**，必须更正。
+
+### 13.1 拒绝理由普查（147 条）
+
+| 类别 | 条数 | 占比 |
+| --- | --- | --- |
+| **零权重**（`decode_b1/b8.*.ttft_cv` 22 条、`prefill_512.*.primary_tok_s_cv` 14 条） | **36** | 24.5% |
+| **权重内**（`perf_index<1.03` 45、`rounds_not_consistent` 20、`*_regressed` 地板 24、计分指标 CV 18） | **107** | 72.8% |
+| 非指标（`candidate_worktree_dirty`） | 4 | 2.7% |
+
+"零权重"的定义来自 `scripts/run_gate.py:394-404`：`perf_index` 只用 decode 的 tok/s 与 prefill 的 `ttft_p50`；而 `:366` 对**三个 case、两条臂**的 `primary_tok_s_cv` **和** `ttft_cv` 都执行 `--max-cv 0.08`。所以 decode 的 `ttft_cv`、prefill 的 `primary_tok_s_cv` 是**判死但进不了目标函数**的指标。
+
+### 13.2 十次加宽的真实拒绝构成
+
+| 构成 | 目录 |
+| --- | --- |
+| **仅零权重理由**（忽略即可通过） | `011837`（两次产物，pi 1.0800 / 1.1006，唯一理由 `decode_b8.baseline.ttft_cv`）、`021313`（pi 1.0813，3 条零权重）—— **2/10** |
+| **decode 地板破线** `*_regressed` | `001005` b8 0.952 / b1 0.977、`002004` b8 0.971、`003246` b8 0.975、`004224` b1 0.954/0.960、`010202` b1 0.948 b8 0.973、`013045` b8 0.980 —— **6/10** |
+| **计分指标 CV** | `014232` b1 `primary_tok_s_cv=0.101`、`015313` b1 `=0.085` —— **2/10** |
+
+所以"十次全是 CV"应更正为：**6 次由 decode 地板拒绝，2 次由 decode 计分指标 CV 拒绝，2 次由零权重指标拒绝**。前八次都不是"CV 噪声"，而是**实打实的 decode 侧读数偏低**——问题因此从"仪器乱杀"变成"decode 侧读数为什么会低"，这是本节第 13.4 节的题目。
+
+### 13.3 同臂空分布：判据与地板都在噪声里
+
+12 次**不同**的同臂 A/A 的 `perf_index` = 0.9695 / 0.9891 / 0.9950 / 1.0017 / 1.0037 / 1.0037 / 1.0074 / 1.0076 / 1.0177 / 1.0189 / 1.0274 / 1.0290 —— **0/12 达到 1.03**，均值 **1.0059**（本轮现算；`120804` 提交前的 1.0146 是第 13 份产物、同一 run_id 的另一次测量，未计入这 12 个）。同一批产物里 **4 份**在**完全相同的代码**上打穿 decode 地板，最低 `decode_b8_regressed:0.901`（`aa_calibration/gate_aa`），另有 `022341` b1 0.971、`023149` b1 0.976、`114408`（提交前）b1 0.970。
+
+这两件事同时成立，才构成对门禁的正确描述：**判据 1.03 在同臂空分布之外（0/12），而 0.98 地板在同臂空分布之内（4/13 打穿，最低 0.901）**。前者说明 1.03 不是"噪声线"，后者说明地板是"噪声线"。第十节的"两者都在噪声里"对 `perf_index` 说过头了，对地板是对的。
+
+### 13.4 代码事实：加宽在 decode 用例里没有合法收益通道
+
+`mini_vllm/engine/model_runner.py:645-650` 在 `enforce_eager=True`（门禁恒真）下把 **decode 步骤**直接送到 `compute_logits(self.model(...))`，**不调用任何线程 API**；`torch.set_num_threads` 的两个调用点（`:686`、`:690`，restore 在 `finally`）都在 `_run_prefill` 内。所以对 `decode_b1` / `decode_b8`：
+
+- decode 步本身两臂**完全同码同线程**；
+- 加宽唯一能造成的差别是**每个样本那一次 128-token prefill 上的 8→24→8 重建**，而这段 prefill 的时间**不进** `decode_tok_s`（`:436-439` 用 `decode_tok_s` 判 decode case）；
+- 因此 decode 侧比值**没有承载该改动的合法通道**，却承担了 8/10 次拒绝。
+
+`_run_prefill` 在 `54cb5cf` 上**没有长度谓词**（`prefill_threads()` 无条件调用），所以 128-token 的 prefill 也会加宽——这正是"decode 用例被 decode 侧理由拒绝"的机制来源，也解释了 `003246` 记账里那句"20 线程 0.9747、24 线程 0.9709"的宽度依赖：如果它是线程池残留而不是噪声，那么**缩小加宽触发范围**（只对长 prefill 加宽）就能把它去掉，而 `prefill_512` 仍是 512 token、仍然加宽。
+
+这条分歧（线程池残留 vs 仪器噪声）已被写成本轮预注册的判别实验：`.orchestrator/prereg/025020.json`（`wide = total_q >= 256`，单变量；预测 P1 解码比值回到 1.00、P2 仍 0.95–1.02）。它**不需要改门禁**，是当前唯一还能把这件事判清楚的合法实验。
+
+### 13.5 顺带更正四条过期的结转项
+
+对 `54cb5cf` 逐条核对后，结转队列里这四项已经不成立，不应再被当作待办：
+
+1. `tests/test_gate_registry.py` 的 `MEASURED_UNSTABLE` 已经是 **20** 个 id，且与 `reg.build_registry()` 的派生集合、顺序**完全一致**——"手工 19 个、需改为派生"过期。
+2. `tests/test_models.py::test_only_a_long_single_sequence_widens` **不存在**；只有 `tests/test_prefill_threads.py`，且它用 `monkeypatch` 做了环境隔离。
+3. `mini_vllm/platform.py:74-79` 已经**优先读 `MINI_VLLM_PREFILL_THREADS` 且对非整数抛错**——"env 覆盖只在 wide 分支、fail-fast 被削弱"过期。
+4. `mini_vllm/engine/model_runner.py:669/674` 注释里的 `--threads` **就是** `scripts/run_gate.py:96` 的真实开关（`benchmarks/bench_gate.py` 同名），不是"凭空发明的 flag"。
+
+另外第 10 节引用的 023149 记账里"候选臂 ~2.5% 结构性惩罚"一句已被第 11 节撤回，但 `benchmarks/ledger/023149.json` 的 `reason` 文本仍在库里被后续 lane 当作现状引用（025020 的 `prefill-sched` 就引用了它）。账本行不可改，**以本节 13.3 的 12 次同臂普查为准**。
