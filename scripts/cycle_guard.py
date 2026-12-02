@@ -29,6 +29,12 @@ STATE = ROOT / ".orchestrator"
 LOCK = STATE / "cycle.lock"
 OWNER = LOCK / "owner.json"
 
+MAX_RUN_ID_SUFFIX = 32
+
+
+class NoFreeRunId(RuntimeError):
+    """No identifier is free in the ledger, the gate archive and the branches."""
+
 
 def now_iso() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S%z")
@@ -294,6 +300,16 @@ def cmd_start(args: argparse.Namespace) -> None:
 
         git("checkout", "prerelease")
         ensure_branch(args.agent, args.run_id)
+    except NoFreeRunId as exc:
+        # No identifier is provably free: refuse loudly instead of reusing an
+        # archived one.  Release the lock taken above so the next cycle can run,
+        # and let a shell that only checks $? see a failure.
+        warn = _release_failed_start()
+        payload = {"acquired": False, "reason": "run_id_exhausted", "error": str(exc)}
+        if warn:
+            payload["lock_warning"] = warn
+        emit(payload)
+        sys.exit(1)
     except Exception as exc:  # noqa: BLE001
         warn = _release_failed_start()
         payload = {"acquired": False, "reason": "bootstrap_failed", "error": str(exc)}
@@ -303,17 +319,55 @@ def cmd_start(args: argparse.Namespace) -> None:
         return
 
 
+def ledger_path(run_id: str) -> Path:
+    """Archived ledger entry for ``run_id`` (immutable once written)."""
+    return ROOT / "benchmarks" / "ledger" / f"{run_id}.json"
+
+
+def gate_dir(run_id: str) -> Path:
+    """Archived gate-evidence directory for ``run_id``."""
+    return ROOT / "benchmarks" / "results" / "gates" / run_id
+
+
+def archive_taken(run_id: str) -> bool:
+    """True when an immutable archive already owns ``run_id``.
+
+    Both halves are checked.  Cycle 143001 found the *branch* taken but neither
+    archive, so it reused the id and overwrote the archived ``no_gate.json`` /
+    ``pytest.json`` under ``gates/143001/``.  A branch-only check cannot see that
+    the evidence directory was already published.
+    """
+    return ledger_path(run_id).exists() or gate_dir(run_id).exists()
+
+
+def resolve_run_id(base_run_id: str | None, agent: str, limit: int = MAX_RUN_ID_SUFFIX) -> str:
+    """Return the single id used by the branch, receipt, lock owner and files.
+
+    ``base_run_id`` defaults to the clock (``HHMMSS``).  A candidate is accepted
+    only when the ledger, the gate archive *and* the branch are all free;
+    otherwise it grows the same ``-rN`` suffix the branch used to grow alone, so
+    the branch can never again say ``-r2`` while the receipt and the artifacts
+    still say the base id.  Exhaustion is a hard failure: callers must not fall
+    back to an archived identifier.
+    """
+    if not base_run_id:
+        base_run_id = time.strftime("%H%M%S")
+    for suffix in range(1, limit + 1):
+        run_id = base_run_id if suffix == 1 else f"{base_run_id}-r{suffix}"
+        if archive_taken(run_id):
+            continue
+        if git("branch", "--list", f"bench-dev-improved-{run_id}-{agent}").strip():
+            continue
+        return run_id
+    raise NoFreeRunId(
+        f"no free run id after {limit} suffixes for {base_run_id!r}"
+    )
+
+
 def ensure_branch(agent: str, run_id: str | None) -> None:
-    if not run_id:
-        run_id = time.strftime("%H%M%S")
+    run_id = resolve_run_id(run_id, agent)
     base_sha = git("rev-parse", "HEAD")
     branch = f"bench-dev-improved-{run_id}-{agent}"
-    existing = git("branch", "--list", branch).strip()
-    if existing:
-        suffix = 2
-        while git("branch", "--list", f"{branch}-r{suffix}").strip():
-            suffix += 1
-        branch = f"{branch}-r{suffix}"
     git("checkout", "-b", branch, base_sha)
     owner = {
         "run_id": run_id,
