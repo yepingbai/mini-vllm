@@ -44,11 +44,22 @@ GATES = {"G0_scope", "G1_tests", "G2_accuracy", "G3_performance", "G4_reproducib
          "G5_review", "G6_merge"}
 
 def load(src: "str | Path") -> dict:
-    """Parse JSON from a path or ``git show`` output; {} when unusable."""
+    """Parse JSON from a path or ``git show`` output; {} when unusable.
+
+    Every input of the release verifier goes through this one reader, and every
+    caller does ``.get()`` on what it returns.  A document can be valid JSON and
+    still be the wrong shape -- ``[]``, ``[1]``, ``"x"``, ``3``, ``null`` -- and
+    that is exactly the corruption ``ledger_integrity`` refuses as a list-shaped
+    row.  Returning it verbatim used to raise ``AttributeError`` three call
+    sites later, which aborted main() before it printed the report, i.e. the
+    go/no-go signal for a push became an unhandled crash with no verdict.  Bad
+    shape is a reported problem, not a reason to lose the report.
+    """
     try:
-        return json.loads(src.read_text() if isinstance(src, Path) else src)
+        data = json.loads(src.read_text() if isinstance(src, Path) else src)
     except (json.JSONDecodeError, OSError):
         return {}
+    return data if isinstance(data, dict) else {}
 
 def git(root: Path, *args: str) -> tuple[int, str]:
     proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
