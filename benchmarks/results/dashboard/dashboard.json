@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T16:05:48+0800",
+ "generated_at": "2026-12-02T16:14:12+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "da7c02ec",
-  "head_subject": "wip(engine): refuse a non-integer prompt token id before it reaches the scheduler"
+  "head_sha": "d525249d",
+  "head_subject": "wip(server): refuse an api_key that cannot authenticate"
  },
  "summary": {
-  "cycles": 254,
+  "cycles": 255,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3059,6 +3059,18 @@
    "n": 254,
    "run_id": "160003-r2",
    "created_at": "2026-12-02T16:04:45+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 255,
+   "run_id": "161020",
+   "created_at": "2026-12-02T16:13:55+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
