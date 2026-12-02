@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T17:35:30+0800",
+ "generated_at": "2026-12-02T17:36:24+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "11f421c0",
-  "head_subject": "fix(server): gate every route with --api-key, not just /v1"
+  "head_sha": "02ebbe27",
+  "head_subject": "bench: publish artifacts for 173001"
  },
  "summary": {
   "cycles": 263,
