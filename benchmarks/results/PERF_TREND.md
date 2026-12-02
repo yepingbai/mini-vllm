@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 298**
+- accepted / 总轮次：**10 / 299**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -320,6 +320,7 @@
 | 296 | `234625` | 2026-12-02T23:50:12 | inconclusive | — | — → — | — → — | — → — | None/12 | no construction: all eight lanes returned either an abstention with a sub-noise ceiling or a re-derivation of an already-rejected archived fix (ledger 114408); round closed on evidence, no code changed, no gate run |
 | 297 | `235159` | 2026-12-02T23:55:43 | inconclusive | 1.000 | — → — | — → — | — → — | None/12 | no construction: the round's one carried lead (non-contiguous K/V transpose forcing a copy inside CPU SDPA) was refuted three independent ways -- no aten::copy_, a free transposed view on the flash-for-cpu dispatch, and an explicit contiguous() costing 8.30 ms against a 0.215 ms penalty; the gather is at the 45.7 GB/s read wall, the mirror already serves the gate's b8 shape, and the gate needs +12.8-17.5% decode_b8 for 90% acceptance; round closed on evidence, no code changed, no gate run |
 | 298 | `000002` | 2026-12-03T00:04:42 | inconclusive | 1.000 | — → — | — → — | — → — | None/12 | no construction: the prefill non-GEMM block was measured at the current geometry (GEMM 66.5%, attention 9.9%, all other ops 7.5%) and deleting 100% of it caps prefill_512 at 1.0813x against the 1.0927x bar, so the queue head is closed; GEMM is within 4% of raw matmul, the mask/last-token-slice/KV-store are already optimal, there is no chunk to re-measure and no max-shaped waste; the round's real finding is that bench-dev-improved-215701-agent1 @ a40026f (prefill_threads 24, 32 lines) already measured perf_index 1.060938 with prefill 1.2005 and was rejected only on a baseline CV violation (0.083 > 0.08) plus a 0.44-sigma decode reading -- reviving it needs a solo 231 s gate and rule 7 had expired, so no code changed and no gate ran |
+| 299 | `001005` | 2026-12-03T00:16:22 | rejected | 1.059 | 16.15 → 15.77 | 79.23 → 75.43 | 1149 → 898 | 12/12 | perf_index 1.0594 and accuracy 12/12 exact, but the gate failed on the per-case decode floors: prefill_512 ttft 1148.66 -> 898.44 ms (1.2786) and the widened 24-thread prefill costs decode_b8 4.8% (79.23 -> 75.43 tok/s) and decode_b1 2.3%; the decode_b1 baseline arm also breached the gate's own validity bound (ttft_cv 0.098 > 0.08). No merge; branch kept at 31b1b4e so the OMP-restore mechanism can be attacked next. |
 
 ## 读图规则
 

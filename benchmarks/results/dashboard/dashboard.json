@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-03T00:04:45+0800",
+ "generated_at": "2026-12-03T00:16:25+0800",
  "git": {
-  "branch": "bench-dev-improved-000002-agent1",
-  "head_sha": "9506a3b4",
-  "head_subject": "bench(235159): ledger + registry + dashboard (inconclusive, no construction)"
+  "branch": "bench-dev-improved-001005-agent1",
+  "head_sha": "31b1b4e7",
+  "head_subject": "wip(threads): widen prefill to 1.5x physical cores (24 on 16c/32t)"
  },
  "summary": {
-  "cycles": 298,
+  "cycles": 299,
   "accepted": 10,
   "cumulative": 2.580304890857378,
-  "latest_perf_index": 1.0609380240182062,
-  "latest_cycle": "215701",
-  "b1": 15.148224304800603,
-  "b8": 74.68325739268741,
-  "prefill_ms": 907.3236305266619,
-  "b1_delta": "+175.4% vs #1",
-  "b8_delta": "+95.5% vs #1",
-  "prefill_delta": "-34.6% vs #1"
+  "latest_perf_index": 1.0594105828245086,
+  "latest_cycle": "001005",
+  "b1": 15.773700392752295,
+  "b8": 75.42767773030016,
+  "prefill_ms": 898.4437640756369,
+  "b1_delta": "+186.7% vs #1",
+  "b8_delta": "+97.4% vs #1",
+  "prefill_delta": "-35.3% vs #1"
  },
  "cycles": [
   {
@@ -3594,6 +3594,18 @@
    "b8": null,
    "prefill_ms": null,
    "perf_ok": false
+  },
+  {
+   "n": 299,
+   "run_id": "001005",
+   "created_at": "2026-12-03T00:16:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0594105828245086,
+   "cumulative": 2.580304890857378,
+   "b1": 15.773700392752295,
+   "b8": 75.42767773030016,
+   "prefill_ms": 898.4437640756369,
+   "perf_ok": true
   }
  ],
  "versions": [

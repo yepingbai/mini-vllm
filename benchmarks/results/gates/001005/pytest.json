@@ -1,0 +1,12 @@
+{
+ "cycle": "001005",
+ "run_id": "001005",
+ "passed": 1291,
+ "baseline": 1291,
+ "delta": 0,
+ "new_tests": [],
+ "raw": "1291 passed, 1 warning in 46.28s",
+ "command": "python3 -m pytest -q",
+ "base_sha": "52457ece319a5f1d88b5e4769c1123604ceb27d5",
+ "note": "candidate tree (a40026f cherry-picked onto 52457ec): mini_vllm/platform.py prefill_threads 16 -> 24, tests/test_prefill_threads.py updated to pin 24. Suite green, no new test added beyond the adapted pin."
+}
