@@ -1,0 +1,369 @@
+{
+  "schema_version": 1,
+  "run_id": "113627",
+  "created_at": "2026-12-02T11:44:41+0800",
+  "branch": "prerelease",
+  "proposal_id": "meth-113627-quiet-box-no-gate",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:meth-113627-quiet-box-no-gate",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "A/A null measurement round: no candidate diff (both sides 390eae1), perf_index 1.0017, rejected by the 1.03 bar and by the prefill CV guard; recorded as the archive's 9th null sample.",
+  "notes": "MEASUREMENT ROUND, NOT A CANDIDATE. This cycle approved no performance variable: all 8 lanes returned no_proposal with arithmetic that leaves nothing at or above the gate-worthiness threshold (best honest lever in the archive is the b8 KV/attention mirror at 1.0278, measured in-situ; THP 1.0240 is burned; panel 1.0085-1.0147; packed prefill 1.015-1.017; whole host tail 1.00557; sampler 1.0020). The TL therefore approved meth-113627's prepared measurement instead: the archive's 9th A/A null, taken on a genuinely quiet start (loadavg 0.90/1.95/3.77 at 11:39, the first null sample the archive has with a load tag) with both sides at the same sha 390eae1, so no signature and no merge is possible by construction. RESULT: perf_index 1.0017 (1.0016785379884938) in 177.7 s; per-case ratios b1 1.0253, b8 0.9991, prefill 0.9811; rounds 0.999 / 1.009 / 0.963 / 0.967. That is the 9th point of the null envelope and it sits on the archive's centre (mean 1.0080), so the null has not moved on the current commit. READ-OUT AGAINST THE PRE-REGISTERED RULE (meth-113627): the rule asked whether b8's pooled CV prices the CV false-kill tax. This run answers it by refuting the premise: b8 CV was 1.73%/1.45% (baseline/candidate) against the archived 8.62%/8.99%, i.e. b8 was the CLEANEST case, and the CV guard fired on PREFILL (candidate primary CV 8.16%, ttft CV 9.48%, both over the 0.08 bound) - the first archived null in which prefill, not b8, is the binding CV case. The gate is therefore rejected for three independent reasons: perf_index=1.0017<1.03, prefill CV over bound, and rounds_not_consistent (0.999,1.009,0.963,0.967). The two candidate-first rounds (3 and 4) fell together while loadavg rose to 10.1 during the run, which is a time trend inside the window, not an order effect - the ABBA structure cannot remove a monotone drift, and that is the failure mode to attack next. SECONDARY, AND THE MORE USEFUL ONE: this was also the first REAL gate to exercise the A15 marker writer landed last cycle. in_flight.json appeared at 11:39 with the expected payload and was gone after the run because comparison.json had been written - the delete-iff-record rule verified end-to-end on a real gate, not only in the seam tests. WHY NOT BURN THE BOX ON A LEVER INSTEAD: at the best honest lever (1.0278) a pass would be a false accept with probability ~0.42, i.e. strictly worse than the ~0.13 this null gives away, and the null is the only measurement that can still move a decision the archive depends on (the CV tax and the estimator floor). NOT DONE, DELIBERATELY: no merge (nothing to merge), no version minted, no change to the acceptance line, the estimator or the accuracy clause - all three are forbidden this round and need their own proposal plus a fresh A/A envelope.",
+  "kind": "gate_comparison",
+  "config": {
+    "threads": 8,
+    "reps": 1,
+    "rounds": 4,
+    "order": "warm engines, ABBA x rounds, two passes with opposite start order",
+    "prefix_cache": false,
+    "cases": [
+      "decode_b8",
+      "decode_b1",
+      "prefill_512"
+    ],
+    "min_perf_index": 1.03,
+    "min_samples": 2,
+    "max_cv": 0.08,
+    "sentinel_min_ratio": 0.9,
+    "sentinel_max_cv": 0.2,
+    "floors": {
+      "decode_b1": 0.98,
+      "decode_b8": 0.98,
+      "prefill_512": 0.95
+    },
+    "consistency": {
+      "enforced": true,
+      "enabled": true,
+      "rule": "median",
+      "threshold": 1.0
+    },
+    "burn_in": 1,
+    "cooldown": 2.0,
+    "golden": "/data/home/lucasbai/code/mini-vllm/benchmarks/golden/golden.json",
+    "accuracy": false,
+    "sentinel_cases": []
+  },
+  "provenance": {
+    "argv": [
+      "/data/home/lucasbai/code/mini-vllm/scripts/run_gate.py",
+      "--baseline-ref",
+      "prerelease",
+      "--candidate-repo",
+      ".",
+      "--model",
+      "/data/home/lucasbai/models/Qwen3-0.6B",
+      "--reps",
+      "1",
+      "--rounds",
+      "4",
+      "--out",
+      "/tmp/aa9_113627",
+      "--run-id",
+      "aa9_113627"
+    ],
+    "gate_script_sha256": "150bb2f575a6ac85d18da06d8c26f53426587edfb09245ffa1d34a5602280a3d",
+    "python_version": "3.11.6",
+    "torch_version": "2.15.0+cpu",
+    "platform": "Linux-6.6.119-49.27.tl4.x86_64-x86_64-with-glibc2.38",
+    "cpu_count": 32
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "order": "ABBA",
+      "start_order": "baseline-first",
+      "decode_b8": 1.0219676384943952,
+      "decode_b1": 1.0017936006351253,
+      "prefill_512": 0.9736021722018631,
+      "perf_index": 0.9989236843928743
+    },
+    {
+      "round": 2,
+      "order": "BAAB",
+      "start_order": "baseline-first",
+      "decode_b8": 1.0084675596675567,
+      "decode_b1": 0.9800224292279379,
+      "prefill_512": 1.039964394914306,
+      "perf_index": 1.009188143289199
+    },
+    {
+      "round": 3,
+      "order": "ABBA",
+      "start_order": "candidate-first",
+      "decode_b8": 0.9965265482966328,
+      "decode_b1": 1.0237372752211562,
+      "prefill_512": 0.8761397782225122,
+      "perf_index": 0.9632749415057195
+    },
+    {
+      "round": 4,
+      "order": "BAAB",
+      "start_order": "candidate-first",
+      "decode_b8": 0.970938206770949,
+      "decode_b1": 0.9844404672929772,
+      "prefill_512": 0.9465483826614399,
+      "perf_index": 0.9671814436910188
+    }
+  ],
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"
+  },
+  "gate_artifact": "benchmarks/results/gates/113627/comparison.json",
+  "perf_index": 1.0016785379884938,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "390eae1016a1f434ed8d95a5e71d24ed8bcaf2b1",
+    "branch": "prerelease",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "390eae1016a1f434ed8d95a5e71d24ed8bcaf2b1",
+    "worktree": "/tmp/mini-vllm-baseline-b3b5flkh/repo"
+  },
+  "metrics": {
+    "decode_b8": {
+      "baseline": {
+        "out_tok_s": 38.003459210932206,
+        "decode_tok_s": 80.29630497008012,
+        "primary_tok_s": 80.29630497008012,
+        "primary_tok_s_values": [
+          80.25553117204188,
+          80.33707876811835,
+          79.27154953713959,
+          80.74222381606559,
+          78.95518487842608,
+          80.16473558644904,
+          81.24988382628482,
+          83.79494154473043
+        ],
+        "primary_tok_s_cv": 0.01726915599234226,
+        "ttft_p50_ms": 1895.5054078251123,
+        "ttft_values": [
+          1877.2091250866652,
+          1853.1160186976194,
+          1850.0078581273556,
+          1819.5209428668022,
+          1961.06162853539,
+          1988.6362198740244,
+          1939.554987475276,
+          1913.8016905635595
+        ],
+        "ttft_cv": 0.029435463804483714,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 37.078344598324406,
+        "decode_tok_s": 80.2215584063338,
+        "primary_tok_s": 80.2215584063338,
+        "primary_tok_s_values": [
+          82.1247096482205,
+          81.9957406919766,
+          81.65418066827895,
+          79.71451885842541,
+          79.11724606538895,
+          79.44997904070779,
+          79.51972882831579,
+          80.72859795424218
+        ],
+        "primary_tok_s_cv": 0.014454791055804495,
+        "ttft_p50_ms": 1954.4951189309359,
+        "ttft_values": [
+          1937.6743081957102,
+          1918.7602866441011,
+          1905.7582430541515,
+          2160.5893038213253,
+          1975.0092644244432,
+          1965.892568230629,
+          1963.0288742482662,
+          1945.9613636136055
+        ],
+        "ttft_cv": 0.03794316926574724,
+        "samples": 8
+      },
+      "ratio_tok_s": 0.9990691157734573
+    },
+    "decode_b1": {
+      "baseline": {
+        "out_tok_s": 12.914445106288468,
+        "decode_tok_s": 16.445524628700337,
+        "primary_tok_s": 16.445524628700337,
+        "primary_tok_s_values": [
+          17.63084988746777,
+          17.416330338749532,
+          16.35497833185597,
+          16.24551557315126,
+          16.536070925544703,
+          17.988913859369898,
+          16.265979911235352,
+          16.27016143549588
+        ],
+        "primary_tok_s_cv": 0.03990919656912664,
+        "ttft_p50_ms": 332.45415426790714,
+        "ttft_values": [
+          336.32082119584084,
+          346.47330455482006,
+          338.27789314091206,
+          324.6414437890053,
+          328.58748733997345,
+          318.83289106190205,
+          343.1176282465458,
+          320.22438384592533
+        ],
+        "ttft_cv": 0.029525128219923848,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 13.03072324454747,
+        "decode_tok_s": 16.86198501369401,
+        "primary_tok_s": 16.86198501369401,
+        "primary_tok_s_values": [
+          17.377704685203177,
+          17.732336185727227,
+          15.602949888630926,
+          16.346265342184843,
+          17.655886343523484,
+          17.688627507236866,
+          16.136119015786598,
+          15.893775175499847
+        ],
+        "primary_tok_s_cv": 0.049903447908459124,
+        "ttft_p50_ms": 341.9593283906579,
+        "ttft_values": [
+          328.8994040340185,
+          342.7457995712757,
+          397.93695509433746,
+          343.69311667978764,
+          346.5469628572464,
+          333.2124277949333,
+          341.1728572100401,
+          326.2732531875372
+        ],
+        "ttft_cv": 0.06126290900583265,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0253236302517754
+    },
+    "prefill_512": {
+      "baseline": {
+        "out_tok_s": 1.1647042061526,
+        "decode_tok_s": null,
+        "primary_tok_s": 1.1647042061526,
+        "primary_tok_s_values": [
+          1.1871656534620365,
+          1.1781739467658081,
+          1.1036728375791602,
+          1.185633495287409,
+          1.1519726359039162,
+          1.136709936882799,
+          1.1283884488932685,
+          1.177435776401284
+        ],
+        "primary_tok_s_cv": 0.02501114911955337,
+        "ttft_p50_ms": 858.6768144741654,
+        "ttft_values": [
+          842.3380125313997,
+          848.7673047930002,
+          906.0613196343184,
+          843.4268347918987,
+          868.0720273405313,
+          879.7275293618441,
+          886.2155470997095,
+          849.2816016077995
+        ],
+        "ttft_cv": 0.025347290836530024,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 1.1426081401474044,
+        "decode_tok_s": null,
+        "primary_tok_s": 1.1426081401474044,
+        "primary_tok_s_values": [
+          1.1412517107267548,
+          1.161798664522202,
+          1.180372880933947,
+          1.1974953633072574,
+          0.8922655875472822,
+          1.1439645695680543,
+          1.1042432486830143,
+          1.0776885457692014
+        ],
+        "primary_tok_s_cv": 0.08156696050047069,
+        "ttft_p50_ms": 875.1875497400761,
+        "ttft_values": [
+          876.226719468832,
+          860.7304953038692,
+          847.1858873963356,
+          835.0718542933464,
+          1120.7382809370756,
+          874.1483800113201,
+          905.5931996554136,
+          927.9075283557177
+        ],
+        "ttft_cv": 0.09481944219089948,
+        "samples": 8
+      },
+      "ratio_ttft_base_over_candidate": 0.9811346319188222
+    }
+  },
+  "accuracy": null,
+  "failure_reasons": [
+    "prefill_512.candidate.primary_tok_s_cv=0.082>0.08",
+    "prefill_512.candidate.ttft_cv=0.095>0.08",
+    "perf_index=1.002<1.03",
+    "rounds_not_consistent:0.999,1.009,0.963,0.967"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": false,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 177.70243738032877,
+  "timed_path_untouched": true,
+  "changed_files_note": "No source file changed. The only additions are this ledger row and benchmarks/results/gates/113627/{comparison.json,raw.json,pytest.json}. git diff against prerelease 390eae1 is empty for every tracked file.",
+  "loadavg": {
+    "at_start": "0.90/1.95/3.77 at 11:39",
+    "at_gate_end": "10.14/5.65/4.63 recorded inside comparison.json"
+  },
+  "aa_sample": {
+    "n_index": 9,
+    "perf_index": 1.0016785379884938,
+    "rounds": [
+      0.9989236843928743,
+      1.009188143289199,
+      0.9632749415057195,
+      0.9671814436910188
+    ],
+    "per_case_ratio": {
+      "decode_b1": 1.0253236302517754,
+      "decode_b8": 0.9990691157734573,
+      "prefill_512": 0.981078
+    },
+    "cv": {
+      "b8_pooled_doc": [
+        0.0862,
+        0.0899
+      ],
+      "b8_this_run": [
+        0.0173,
+        0.0145
+      ],
+      "prefill_this_run": [
+        0.025,
+        0.0816
+      ],
+      "prefill_ttft_this_run": [
+        0.029,
+        0.0948
+      ]
+    },
+    "readout": "b8 is the cleanest case at this load; prefill is the binding CV case; the doc's 25% CV tax is not b8-specific and is load- and time-dependent."
+  }
+}

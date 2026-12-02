@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-02T11:35:59+0800",
+ "generated_at": "2026-12-02T11:44:52+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "26f250b2",
-  "head_subject": "bench(111041): no_gate ledger (rejected; A15 in_flight.json writer parked, amended spec)"
+  "head_sha": "390eae10",
+  "head_subject": "bench(112453): no_gate ledger + A15 in_flight.json writer (rejected, perf_index 1.0000)"
  },
  "summary": {
-  "cycles": 226,
+  "cycles": 227,
   "accepted": 10,
   "cumulative": 2.580304890857378,
-  "latest_perf_index": 1.1659242746272722,
-  "latest_cycle": "091641",
-  "b1": 16.589015756827106,
-  "b8": 80.25020714912088,
-  "prefill_ms": 876.6541769728065,
-  "b1_delta": "+201.6% vs #1",
+  "latest_perf_index": 1.0016785379884938,
+  "latest_cycle": "113627",
+  "b1": 16.86198501369401,
+  "b8": 80.2215584063338,
+  "prefill_ms": 875.1875497400761,
+  "b1_delta": "+206.5% vs #1",
   "b8_delta": "+110.0% vs #1",
-  "prefill_delta": "-36.8% vs #1"
+  "prefill_delta": "-36.9% vs #1"
  },
  "cycles": [
   {
@@ -2729,6 +2729,18 @@
    "b1": null,
    "b8": null,
    "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 227,
+   "run_id": "113627",
+   "created_at": "2026-12-02T11:44:41+0800",
+   "decision": "rejected",
+   "perf_index": 1.0016785379884938,
+   "cumulative": 2.580304890857378,
+   "b1": 16.86198501369401,
+   "b8": 80.2215584063338,
+   "prefill_ms": 875.1875497400761,
    "perf_ok": false
   }
  ],
