@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T16:14:12+0800",
+ "generated_at": "2026-12-02T16:22:41+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "d525249d",
-  "head_subject": "wip(server): refuse an api_key that cannot authenticate"
+  "head_sha": "b6657c74",
+  "head_subject": "wip(sequence): pin each request's KV block geometry at admission"
  },
  "summary": {
-  "cycles": 255,
+  "cycles": 256,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3071,6 +3071,18 @@
    "n": 255,
    "run_id": "161020",
    "created_at": "2026-12-02T16:13:55+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 256,
+   "run_id": "162001",
+   "created_at": "2026-12-02T16:22:33+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
