@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 292**
+- accepted / 总轮次：**10 / 293**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -314,6 +314,7 @@
 | 290 | `224237` | 2026-12-02T22:47:36 | rejected | 1.000 | — → — | — → — | — → — | 12/12 |  |
 | 291 | `225002` | 2026-12-02T22:56:44 | rejected | 1.000 | — → — | — → — | — → — | 12/12 |  |
 | 292 | `230001` | 2026-12-02T23:06:39 | rejected | 1.000 | — → — | — → — | — → — | 12/12 |  |
+| 293 | `231008` | 2026-12-02T23:18:26 | rejected | 1.000 | — → — | — → — | — → — | None/None | Rule 7 of docs/SCHEDULED_CYCLE_PROMPT.md fired as a timeout: the branch reached the T+6min commit deadline (23:16:08) with zero commits and an empty git status, so construction was stopped, no candidate was built and nothing was merged. Eight lanes reported (a,b,g,h measured ABSTAINs; c,d,e,f construction-ready PROPOSEs) but c and f landed at/after the deadline, d's report also arrived after it, and e -- the only PROPOSE in hand before the deadline -- is unbuildable under this round's rules because it would relax the per-case regression floor that tests/test_gate_finite_guard.py::_sentinel_wide_band pins verbatim (an 评测口径 change). perf_index is recorded at parity 1.0 with an empty candidate diff; the gate and accuracy were deliberately not run, because the candidate tree is the base tree that v010 already certified, and claiming a fresh measurement of it would imply a candidate was evaluated. |
 
 ## 读图规则
 

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T23:07:50+0800",
+ "generated_at": "2026-12-02T23:18:39+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "8279511a",
+  "branch": "bench-dev-improved-231008-agent1",
+  "head_sha": "773b1825",
   "head_subject": "bench: publish artifacts for 230001 (v010)"
  },
  "summary": {
-  "cycles": 292,
+  "cycles": 293,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0609380240182062,
@@ -3515,6 +3515,18 @@
    "n": 292,
    "run_id": "230001",
    "created_at": "2026-12-02T23:06:39+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 293,
+   "run_id": "231008",
+   "created_at": "2026-12-02T23:18:26+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
