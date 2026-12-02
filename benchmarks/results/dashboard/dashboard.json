@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T05:36:29+0800",
+ "generated_at": "2026-12-03T05:43:45+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "a4b262ba",
-  "head_subject": "chore(ledger): 052002 the prefix-cache gather is a free-list order bug, not unfixable fragmentation"
+  "head_sha": "16217ff4",
+  "head_subject": "chore(ledger): 053002 min-first block allocation is sub-threshold (1.0105) but b1 correct-direction"
  },
  "summary": {
-  "cycles": 328,
+  "cycles": 329,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0105251270036624,
@@ -3953,6 +3953,18 @@
    "b1": 16.9026287497172,
    "b8": 80.01476033094744,
    "prefill_ms": 894.3042065948248,
+   "perf_ok": false
+  },
+  {
+   "n": 329,
+   "run_id": "054006",
+   "created_at": "2026-12-03T05:47:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
    "perf_ok": false
   }
  ],

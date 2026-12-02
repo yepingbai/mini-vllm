@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "054006",
+ "created_at": "2026-12-03T05:47:00+0800",
+ "branch": "bench-dev-improved-054006-agent1",
+ "proposal_id": "prefill-sched",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "两个排队假设同轮证伪。(a) b8 无拷贝可删：门禁 b8 形态（8 序列）实测 _cache_view 0、_gather_cached 0、mirror 规划 0，batch>1 直接稠密读取；24 序列超订时 gather 才 448 次/轮（阳性对照）。(b) b1 无 6.3 ms 构造开销：trace 实测 schedule 0.012 + postprocess 0.022 ms，plan_kv_mirror 上界 0.236 ms、prepare_* 上界 0.017 ms，壳层合计 0.034 ms/step，99.95% 在 run_model；该差值来自 LLM.generate 与门禁 engine.step 的跨口径比较（045010 已证两口径不同）。",
+ "notes": "证据：benchmarks/results/gates/054006/b8_and_construction.json 与两个探针。无候选代码、未跑门禁、未合并、无新版本。carry 项 (8)(9) 一并移除。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/054006/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}
