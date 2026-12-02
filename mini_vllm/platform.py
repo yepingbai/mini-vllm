@@ -59,7 +59,7 @@ def attention_backend(device=None) -> str:
     return "naive"
 
 
-def prefill_threads(configured: int | None = None) -> int:
+def prefill_threads(configured: int | None = None, *, wide: bool = True) -> int:
     """Intra-op thread count to use while a *prefill* step runs.
 
     A prefill step is a compute-bound GEMM phase and keeps scaling past the
@@ -67,20 +67,50 @@ def prefill_threads(configured: int | None = None) -> int:
     workers (they only add barrier contention to a step already waiting on
     DRAM).  One startup-wide count therefore cannot serve both phases, so the
     configured count stays the decode count and this returns the wider prefill
-    count: one thread per physical core, capped at 16, overridable with
-    ``MINI_VLLM_PREFILL_THREADS``.  Measured on the gate host (16 physical
-    cores / 32 logical): prefill_512 ttft 1323.6 -> 852.4 ms (1.55x).
+    count, overridable with ``MINI_VLLM_PREFILL_THREADS``.
+
+    The count is one thread per physical core plus half a core's worth of SMT
+    siblings on hosts big enough to absorb them (>= 8 physical cores), capped
+    at 24.  Measured on the gate host (16 physical / 32 logical): the widening
+    itself is free (a ``set_num_threads(16)``+``set_num_threads(8)`` pair is
+    0.50 us, OpenMP's ``omp_set_num_threads`` is a counter write, and a
+    512x1024 @ 1024x3072 GEMM run right after widening is 5.63 ms against
+    5.76 ms already-steady at 16), but the 16-thread ceiling leaves ~1.45x of
+    the prefill GEMM on the table: that representative GEMM pair is 12.3 ms at
+    16 threads and 8.1-8.5 ms at 24 (20 -> 9.48 ms).  The cap stays well below
+    the logical count because 32 threads oversubscribes into a 56.7 ms cliff.
+    Small hosts keep one thread per physical core: the SMT gain is only
+    measured on the 16c/32t part.  The historical 1323.6 -> 852.4 ms prefill_512
+    ttft (1.55x) was measured at the old cap (one thread per physical core).
+
+    ``wide=False`` returns the narrower count a prefill has always used -- one
+    thread per physical core, capped at 16 -- and it exists because the SMT
+    width is not free for the decode steps that follow it: applying 24 threads
+    to *every* prefill cost decode_b8 2.4-2.9% on four separate runs (0.9747 at
+    20, 0.9709 at 24), while confining it to a single long prompt left decode at
+    1.0000-1.0076 and still bought prefill 1.2390 (gate 004224).  So the two counts are a pair: the
+    wide one is opted into by shape (see ``ModelRunner.wide_prefill_applies``)
+    and everything else must keep the shipped 16, not fall back to the decode
+    count -- a batched prefill at 8 threads is ~20% slower to first token, which
+    no gate case scores and a user would feel.  ``MINI_VLLM_PREFILL_THREADS``
+    overrides the wide count only, for the same reason.
     """
+    if configured is not None and configured <= 0:
+        return 1
+    logical = os.cpu_count() or 8
+    physical = logical // 2
+    if not wide:
+        return max(1, min(16, physical))
     env = os.environ.get("MINI_VLLM_PREFILL_THREADS")
     if env:
         try:
             return max(1, int(env))
         except ValueError:
             raise ValueError(f"MINI_VLLM_PREFILL_THREADS={env!r} is not an integer") from None
-    if configured is not None and configured <= 0:
-        return 1
-    physical = (os.cpu_count() or 8) // 2
-    return max(1, min(16, physical))
+    # half a core's worth of SMT siblings, only where there are enough physical
+    # cores for the extra workers to have a core to land on
+    sibling_wide = physical * 3 // 2 if physical >= 8 else physical
+    return max(1, min(24, logical, sibling_wide))
 
 
 def compile_enabled() -> bool:

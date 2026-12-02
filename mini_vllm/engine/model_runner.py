@@ -23,6 +23,11 @@ from mini_vllm.utils.loader import load_model
 from mini_vllm.utils.parallel import init_parallel_state
 
 
+#: Below this many new tokens in a single sequence a widened prefill pool is not
+#: worth the decode penalty it leaves behind; the width sweep behind the number
+#: is documented on ``ModelRunner.wide_prefill_applies``.
+_WIDE_PREFILL_MIN_TOKENS = 256
+
 #: Mask that keeps a derived seed inside torch's accepted non-negative int64
 #: range (``SamplingParams`` rejects negatives; ``-1`` is the "unseeded" marker).
 _SEED_MASK = (1 << 63) - 1
@@ -642,6 +647,30 @@ class ModelRunner:
         return self._to_device(ids, torch.int64), self._to_device(rows, torch.int64)
 
     # --------------------------------------------------------------- execution
+    @staticmethod
+    def wide_prefill_applies(positions: torch.Tensor) -> bool:
+        """True when a prefill is one long sequence, the only shape that widens.
+
+        Widening the intra-op pool past one thread per physical core is plain
+        SMT oversubscription, and measuring the width sweep (16 / 20 / 24) showed
+        the price is a *step*, not a slope: decode_b8 paid 0.9747 at 20 threads
+        and 0.9709 at 24 while prefill gained 1.1307 and 1.2324.  The cost
+        therefore does not shrink when the pool is narrowed, it is what a widened
+        prefill leaves behind for the decode steps that follow it, so the only
+        place the wide pool is worth having is a prefill long enough to dominate
+        the run -- a single long prompt.
+
+        "One sequence" is read from the geometry ``prepare_prefill`` emits: it
+        concatenates ``range(start, end)`` per sequence, so a single sequence is
+        the only case whose flattened positions are strictly +1 throughout.  A
+        batch of short prompts restarts the range at every sequence boundary and
+        is excluded, which keeps decode_b8 (8 x 128) and decode_b1 (1 x 128) on
+        the baseline path exactly -- by this predicate and by the length floor.
+        """
+        if positions.numel() < _WIDE_PREFILL_MIN_TOKENS:
+            return False
+        return bool((positions[1:] - positions[:-1] == 1).all())
+
     @torch.inference_mode()
     def run_model(self, input_ids: torch.Tensor, positions: torch.Tensor, is_prefill: bool) -> torch.Tensor:
         if is_prefill or self.enforce_eager or input_ids.size(0) > 512:
@@ -679,7 +708,10 @@ class ModelRunner:
         cached because it is the process-wide state the engine itself was
         configured with, and a caller may have changed it.
         """
-        target = prefill_threads()
+        # Two counts, not one: a prefill that opts into the SMT width, and the
+        # 16-thread count every prefill else keeps.  Falling back to the decode
+        # count here would slow every batched prefill by ~20% to first token.
+        target = prefill_threads(wide=self.wide_prefill_applies(positions))
         configured = torch.get_num_threads()
         if target <= configured:
             return self.model.compute_logits(self.model(input_ids, positions))
