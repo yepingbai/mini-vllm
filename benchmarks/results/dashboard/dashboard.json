@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T17:14:31+0800",
+ "generated_at": "2026-12-02T17:24:20+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "f5adf8e8",
-  "head_subject": "wip(detokenizer): resync finalize() to the authoritative decode before trimming a stop token id"
+  "head_sha": "8f31fa35",
+  "head_subject": "fix(cycle_guard): a refused start must not exit 0"
  },
  "summary": {
-  "cycles": 261,
+  "cycles": 262,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3143,6 +3143,18 @@
    "n": 261,
    "run_id": "171001",
    "created_at": "2026-12-02T17:13:31+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 262,
+   "run_id": "172001",
+   "created_at": "2026-12-02T17:24:18+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,

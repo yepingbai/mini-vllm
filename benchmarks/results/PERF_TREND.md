@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 261**
+- accepted / 总轮次：**10 / 262**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -283,6 +283,7 @@
 | 259 | `165002` | 2026-12-02T16:52:15 | rejected | 1.000 | — → — | — → — | — → — | None/None | stop_token_ids is validated with the in-tree numbers.Integral doctrine (bool refused) instead of silently coerced by int(); 8 red / 3 control-green on the unpatched tree, 11 passed patched, full suite 1152 passed |
 | 260 | `170001` | 2026-12-02T17:04:19 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate correctness/tooling landing: check_release_state never bound a version bundle's declared slot to its own directory, so a manifest lying about vNNN published green while version_snapshot refuses exactly that and update_index catalogues by the declared field. Landed on prerelease as 906e2fe; the 1.03 bar is not in play and no gate was burned. |
 | 261 | `171001` | 2026-12-02T17:13:31 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate correctness landing: Detokenizer.finalize() compared the incrementally grown buffer against a fresh decode of token_ids[:-1], so a tokenizer that rewrites an earlier character made the trim silently no-op and served the stop token's own text; it now resyncs to the authoritative decode and cuts to the agreed prefix. Landed on prerelease as f5adf8e; the 1.03 bar is not in play and no gate was burned. |
+| 262 | `172001` | 2026-12-02T17:24:18 | rejected | 1.000 | — → — | — → — | — → — | None/None | A refused cycle start now fails closed: cmd_start's dirty_worktree and bootstrap_failed branches returned None, so main's sys.exit(args.func(args) or 0) reported exit 0 for a start that printed its refusal, released the lock and cut no branch. Both return 1 now; lock_busy stays 0 as the documented skip. No timed path, no gate. |
 
 ## 读图规则
 
