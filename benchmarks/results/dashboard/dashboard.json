@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T21:40:33+0800",
+ "generated_at": "2026-12-02T21:41:34+0800",
  "git": {
-  "branch": "bench-dev-improved-212458-agent1",
-  "head_sha": "b75dee48",
-  "head_subject": "perf(layernorm): fold the residual add and the weight scale into their buffers"
+  "branch": "prerelease",
+  "head_sha": "bc151464",
+  "head_subject": "bench: record 212458 gate artifacts (rejected, targeted case flat)"
  },
  "summary": {
   "cycles": 284,
