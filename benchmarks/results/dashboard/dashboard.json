@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T21:21:00+0800",
+ "generated_at": "2026-12-02T21:24:29+0800",
  "git": {
-  "branch": "bench-dev-improved-210135-agent1",
-  "head_sha": "5da0d2eb",
-  "head_subject": "perf(activation): activate the SwiGLU gate in place in the fused gate_up buffer"
+  "branch": "prerelease",
+  "head_sha": "19d7816b",
+  "head_subject": "bench: record 210135 gate artifacts (rejected, unstable draw)"
  },
  "summary": {
   "cycles": 283,
