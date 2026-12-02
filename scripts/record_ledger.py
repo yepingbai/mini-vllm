@@ -328,7 +328,7 @@ def main() -> None:
     if unbound:  # surface the contradiction as a reason, so the row records why
         comparison["failure_reasons"] = list(comparison.get("failure_reasons") or []) + unbound
     accuracy = comparison.get("accuracy") or {}
-    perf_ok = bool(comparison.get("passed"))
+    perf_ok = comparison.get("passed") is True
     accuracy_ok = accuracy_gate(comparison)
     accepted = args.decision == "accepted"
     if accepted and not (perf_ok and accuracy_ok):
