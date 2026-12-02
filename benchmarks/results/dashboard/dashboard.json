@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T19:51:04+0800",
+ "generated_at": "2026-12-02T20:01:03+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "1257d591",
-  "head_subject": "wip(sampler): cut top_k by value and fill the tie group by index so a row cannot depend on its batch"
+  "head_sha": "eac89de2",
+  "head_subject": "wip(block-manager): hand a freed block's prefix hash to a live twin"
  },
  "summary": {
-  "cycles": 275,
+  "cycles": 276,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3311,6 +3311,18 @@
    "n": 275,
    "run_id": "194006-r2",
    "created_at": "2026-12-02T19:50:59+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 276,
+   "run_id": "195117",
+   "created_at": "2026-12-02T19:59:56+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
