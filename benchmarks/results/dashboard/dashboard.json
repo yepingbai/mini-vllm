@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T22:29:30+0800",
+ "generated_at": "2026-12-02T22:41:00+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "2081e4c1",
-  "head_subject": "bench: publish artifacts for 222029 (rejected, over-budget max_tokens refusal; no_gate evidence)"
+  "branch": "bench-dev-improved-223004-agent1",
+  "head_sha": "cef1622c",
+  "head_subject": "wip(gate): single-source the judged-field map and record metrics[case].judged"
  },
  "summary": {
-  "cycles": 288,
+  "cycles": 289,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0609380240182062,
@@ -3467,6 +3467,18 @@
    "n": 288,
    "run_id": "222029",
    "created_at": "2026-12-02T22:27:18+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 289,
+   "run_id": "223004",
+   "created_at": "2026-12-02T22:40:50+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
