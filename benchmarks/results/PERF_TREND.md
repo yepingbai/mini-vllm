@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 233**
+- accepted / 总轮次：**10 / 234**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -255,6 +255,7 @@
 | 231 | `121236` | 2026-12-02T12:18:42 | rejected | 1.000 | — → — | — → — | — → — | None/None | Archive round: landed the post_freeze_same_sha block approved-but-unbuilt at 120335 (additive, frozen envelope untouched, checker output byte-identical); 7 lanes again found no timed lever, highest surviving ceiling 1.0129 legal and every one below the 1.0376 threshold, so no candidate patch and no gate. |
 | 232 | `122003` | 2026-12-02T12:32:07 | rejected | 1.004 | 16.39 → 16.46 | 81.67 → 82.48 | 896 → 898 | None/None | A/A null measurement round, not a candidate: no diff exists (both sides e88e3a9, candidate dirty=false). perf_index 1.0037 against truth 1.000, so bias is +0.37pp and the draw is rejected by the 1.03 bar and by the decode_b1 ttft CV guard (0.085>0.08). Purpose was to test whether dispersion is host-contention or estimator-intrinsic: it is estimator-intrinsic. |
 | 233 | `123320` | 2026-12-02T12:41:46 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
+| 234 | `124249` | 2026-12-02T12:46:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | timeout: rule 7 stop, no construction committed |
 
 ## 读图规则
 
