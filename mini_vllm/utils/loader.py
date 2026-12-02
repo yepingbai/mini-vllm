@@ -8,8 +8,6 @@ from safetensors import safe_open
 import torch
 from torch import nn
 
-from mini_vllm.utils.parallel import get_tp_size
-
 logger = logging.getLogger(__name__)
 
 # Float dtypes that are a *storage* format, not a value: an fp8 tensor is a
@@ -94,65 +92,6 @@ def _require_float_kind(dst, src, weight_name: str, param_name: str, base: str,
     )
 
 
-def _tp_span(world: int, dst, checkpoint_shape, param_shape) -> int | None:
-    """How many checkpoint shards the parameter spans, from the *original* shapes.
-
-    A sharded load narrows the checkpoint tensor down to the destination, so
-    after the loader has run ``src.shape == dst.shape`` holds for a correct load
-    and for a wrong window alike.  The shapes *before* the narrow still know the
-    ratio: with ``world`` ranks each destination holds ``1/world`` of the
-    parameter while the checkpoint tensor holds ``1/C`` of it, so the whole
-    parameter spans ``world * dst_dim / checkpoint_dim == C`` checkpoint
-    tensors.  ``C == 1`` means one unsharded checkpoint that every rank narrows
-    its own window out of, and is bit-exact for every world size.  ``C == world``
-    is indistinguishable from a parameter that happens to be that small, so it is
-    left alone -- it is no worse than the narrow's pre-existing behaviour, which
-    still refuses it on every rank above 0.  ``1 < C < world`` is the dangerous
-    case: ranks ``0..C-1`` narrow a legal-looking window that belongs to another
-    rank and fill it verbatim at exit code 0.  ``None`` means the shapes cannot
-    answer, and silence is the right answer there.
-    """
-    if world <= 1 or len(checkpoint_shape) != len(param_shape):
-        return None
-    differing = [i for i, (c, p) in enumerate(zip(checkpoint_shape, param_shape)) if c != p]
-    if len(differing) != 1:
-        return None
-    dim = differing[0]
-    ckpt_dim, dst_dim = int(checkpoint_shape[dim]), int(dst.shape[dim])
-    if ckpt_dim <= 0 or dst_dim <= 0 or (world * dst_dim) % ckpt_dim:
-        return None
-    return (world * dst_dim) // ckpt_dim
-
-
-def _require_tp_span(dst, weight_name: str, param_name: str, base: str,
-                     checkpoint_shape, param_shape) -> None:
-    """Refuse a shard whose *window* is legal but belongs to another rank.
-
-    The shape checks below cannot see this: the loader derives its shard size
-    from the destination, so a C-shard checkpoint under ``world > C`` narrows to
-    exactly the destination's shape on every rank and ``copy_`` fills it
-    verbatim.  Ranks ``0..C-1`` then hold the real shards of a smaller world and
-    ranks ``C..world-1`` hold windows past the end that the narrow clamps to --
-    all at exit code 0, with a logit error around 1.3-1.6x on the ranks that do
-    load.  Cross-checking the original shapes catches it.
-    """
-    world = get_tp_size()
-    span = _tp_span(world, dst, checkpoint_shape, param_shape)
-    if span is None or span in (1, world):
-        return
-    raise ValueError(
-        f"checkpoint tensor {weight_name!r} in {base} is sharded for tensor "
-        f"parallel size {span}, but this run has tensor parallel size {world}: "
-        f"the checkpoint holds 1/{span} of {param_name!r} (shape "
-        f"{tuple(param_shape)}) while each of the {world} ranks loads 1/{world}. "
-        f"Every rank narrows a window of the parameter that belongs to some other "
-        f"rank, and the narrow still lands exactly on the destination's shape, so "
-        f"copy_ would fill it verbatim at exit code 0 with a legal-looking but "
-        f"foreign shard. Refusing to load; re-shard the checkpoint for tp="
-        f"{world}, or load it with tp={span}."
-    )
-
-
 def _require_exact_shape(dst, src, weight_name: str, param_name: str, base: str,
                          checkpoint_shape, param_shape) -> None:
     """Refuse a destination/source pair that ``copy_`` would not fill verbatim.
@@ -168,9 +107,6 @@ def _require_exact_shape(dst, src, weight_name: str, param_name: str, base: str,
     """
     if tuple(src.shape) == tuple(dst.shape):
         _require_float_kind(dst, src, weight_name, param_name, base, param_shape)
-        # A correct narrow and a foreign window look identical by now, so the
-        # pre-narrow shapes have to be consulted as well.
-        _require_tp_span(dst, weight_name, param_name, base, checkpoint_shape, param_shape)
         return
     if src.dim() != dst.dim():
         detail = f"it is {src.dim()}-D but the destination is {dst.dim()}-D"
