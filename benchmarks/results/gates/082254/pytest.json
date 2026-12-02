@@ -1,0 +1,16 @@
+{
+ "baseline": 989,
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "passed": 989,
+ "delta": 0,
+ "result": "green",
+ "summary": "989 passed, 1 warning in 34.76s",
+ "green_after": "989 passed, 1 warning in 34.76s",
+ "new_tests": [],
+ "red_first": null,
+ "red_first_detail": "No new test file this cycle (pure-perf round, no behaviour changed). The existing suite found two real defects in the first draft of the lane's patch, both fixed before the gate: (a) module-level aliases of torch.bmm / F.linear broke the 26 monkeypatch-spy tests that pin the panel/GEMV dispatch, so the aliases were dropped and the call sites keep the attribute lookups; (b) memoising decode metadata as new Context dataclass fields broke the duck-typed stand-in contexts in tests/test_attention_{kv,ragged_decode}.py, so the memo became one lazily created `decode_memo` dict with a getattr/setattr fallback. Red evidence: 26 failed / 963 passed, then 4 failed / 985 passed, then 989 passed.",
+ "note": "989 -> 989 (no test added, none touched). All 989 green on commit 710c06d before the gate and again after it."
+}

@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-02T08:22:39+0800",
+ "generated_at": "2026-12-02T08:57:32+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "188e3435",
-  "head_subject": "cycle 075357: publish ledger + derived artifacts on prerelease"
+  "branch": "bench-dev-improved-082254-agent1",
+  "head_sha": "710c06d1",
+  "head_subject": "cycle 082254: hoist per-step decode metadata and per-module panel plans"
  },
  "summary": {
-  "cycles": 215,
-  "accepted": 8,
-  "cumulative": 2.1118050198979734,
-  "latest_perf_index": 1.0079545745420084,
-  "latest_cycle": "080448",
-  "b1": 16.54309589990816,
-  "b8": 81.39589031773775,
-  "prefill_ms": 1305.7955680415034,
-  "b1_delta": "+200.7% vs #1",
-  "b8_delta": "+113.0% vs #1",
-  "prefill_delta": "-5.9% vs #1"
+  "cycles": 216,
+  "accepted": 9,
+  "cumulative": 2.21309818056774,
+  "latest_perf_index": 1.047965204985951,
+  "latest_cycle": "082254",
+  "b1": 17.17142932899277,
+  "b8": 82.4001935632188,
+  "prefill_ms": 1330.5425345897675,
+  "b1_delta": "+212.1% vs #1",
+  "b8_delta": "+115.7% vs #1",
+  "prefill_delta": "-4.1% vs #1"
  },
  "cycles": [
   {
@@ -2598,6 +2598,18 @@
    "b8": 81.39589031773775,
    "prefill_ms": 1305.7955680415034,
    "perf_ok": false
+  },
+  {
+   "n": 216,
+   "run_id": "082254",
+   "created_at": "2026-12-02T08:57:29+0800",
+   "decision": "accepted",
+   "perf_index": 1.047965204985951,
+   "cumulative": 2.21309818056774,
+   "b1": 17.17142932899277,
+   "b8": 82.4001935632188,
+   "prefill_ms": 1330.5425345897675,
+   "perf_ok": true
   }
  ],
  "versions": [
@@ -2664,6 +2676,14 @@
    "perf_index": 1.043554161820279,
    "cumulative": 2.1118050198979734,
    "candidate_sha": "28873c66"
+  },
+  {
+   "version": "v009",
+   "run_id": "082254",
+   "created_at": "2026-12-02T08:57:29+0800",
+   "perf_index": 1.047965204985951,
+   "cumulative": 2.21309818056774,
+   "candidate_sha": "710c06d1"
   }
  ]
 }
