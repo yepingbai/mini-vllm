@@ -82,7 +82,19 @@ def test_trend_keeps_rejected_cycles_and_chains_only_accepted(tmp_path, monkeypa
             "decision": decision,
             "perf_index": index,
             "reason": "unit test | reason",
-            "accuracy": {"exact": 12, "total": 12},
+            # A real row carries the gate verdicts and the accuracy verdict
+            # because record_ledger copies them from comparison.json; the trend
+            # now re-derives "accepted" with the canonical predicate
+            # (make_dashboard.accepted_cycle), so a fixture without them would
+            # be describing a row the dashboard and the version chain already
+            # refuse.  The assertion below is unchanged.
+            "gates": {
+                "G1_tests": True,
+                "G2_accuracy": True,
+                "G3_performance": True,
+                "G4_reproducibility": True,
+            },
+            "accuracy": {"exact": 12, "total": 12, "passed": True},
             "metrics": {
                 "decode_b1": {
                     "baseline": {"out_tok_s": 5.0},
