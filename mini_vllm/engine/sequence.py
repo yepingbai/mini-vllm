@@ -51,6 +51,14 @@ class Sequence:
         self.last_token: int = token_ids[-1]
         self.num_tokens: int = len(self.token_ids)
         self.num_prompt_tokens: int = len(token_ids)
+        # The KV block geometry belongs to the engine that admitted this request,
+        # not to the process.  ``set_block_size`` publishes to the class, so
+        # resolving ``block_size`` through the class at every property access
+        # lets a second engine (or a later reconfigure) silently re-decompose a
+        # live sequence: ``num_blocks`` shrinks, ``block(i)`` returns a longer
+        # prefix -- the exact token list fed to ``compute_hash`` -- and the tail
+        # of its block table becomes unindexable.  Capture it once, here.
+        self.block_size: int = Sequence.block_size
         self.num_cached_tokens: int = 0
         self.num_scheduled_tokens: int = 0
         self.is_prefill: bool = True
