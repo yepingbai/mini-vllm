@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T09:58:34+0800",
+ "generated_at": "2026-12-02T10:11:13+0800",
  "git": {
-  "branch": "bench-dev-improved-091641-agent1",
-  "head_sha": "2753a9a1",
-  "head_subject": "cycle 091641: run prefill steps at one thread per physical core (+ green the stale archive fixtures)"
+  "branch": "prerelease",
+  "head_sha": "095e67f0",
+  "head_subject": "merge cycle 091641: phase-aware prefill thread count (perf_index 1.1659, acc 12/12, suite 994)"
  },
  "summary": {
-  "cycles": 218,
+  "cycles": 219,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.1659242746272722,
@@ -2634,6 +2634,18 @@
    "b8": 80.25020714912088,
    "prefill_ms": 876.6541769728065,
    "perf_ok": true
+  },
+  {
+   "n": 219,
+   "run_id": "095948",
+   "created_at": "2026-12-02T10:11:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
   }
  ],
  "versions": [
