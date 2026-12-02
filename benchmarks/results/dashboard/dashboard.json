@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-03T01:01:10+0800",
+ "generated_at": "2026-12-03T01:18:03+0800",
  "git": {
-  "branch": "bench-dev-improved-004224-agent1",
-  "head_sha": "5e8f7667",
+  "branch": "bench-dev-improved-010202-agent1",
+  "head_sha": "56058ae1",
   "head_subject": "fix(threads): hand non-wide prefills the shipped 16, not the decode count"
  },
  "summary": {
-  "cycles": 302,
+  "cycles": 303,
   "accepted": 10,
   "cumulative": 2.580304890857378,
-  "latest_perf_index": 1.067224848940142,
-  "latest_cycle": "004224",
-  "b1": 15.559864853150767,
-  "b8": 79.0029494565093,
-  "prefill_ms": 909.7375422716141,
-  "b1_delta": "+182.9% vs #1",
-  "b8_delta": "+106.8% vs #1",
-  "prefill_delta": "-34.4% vs #1"
+  "latest_perf_index": 1.052857442754835,
+  "latest_cycle": "010202",
+  "b1": 15.469608774052823,
+  "b8": 79.47134398749378,
+  "prefill_ms": 912.3483141884208,
+  "b1_delta": "+181.2% vs #1",
+  "b8_delta": "+108.0% vs #1",
+  "prefill_delta": "-34.3% vs #1"
  },
  "cycles": [
   {
@@ -3641,6 +3641,18 @@
    "b1": 15.559864853150767,
    "b8": 79.0029494565093,
    "prefill_ms": 909.7375422716141,
+   "perf_ok": true
+  },
+  {
+   "n": 303,
+   "run_id": "010202",
+   "created_at": "2026-12-03T01:17:05+0800",
+   "decision": "rejected",
+   "perf_index": 1.052857442754835,
+   "cumulative": 2.580304890857378,
+   "b1": 15.469608774052823,
+   "b8": 79.47134398749378,
+   "prefill_ms": 912.3483141884208,
    "perf_ok": true
   }
  ],
