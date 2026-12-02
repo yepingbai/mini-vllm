@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T14:18:01+0800",
+ "generated_at": "2026-12-02T14:25:18+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "4a462a5b",
-  "head_subject": "wip(registry): G4 status reads a verdict type, not a truthy integer"
+  "head_sha": "bfabe905",
+  "head_subject": "wip(memory): cgroup headroom honours memory.high when no memory.max is armed"
  },
  "summary": {
-  "cycles": 243,
+  "cycles": 244,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -2927,6 +2927,18 @@
    "n": 243,
    "run_id": "141035",
    "created_at": "2026-12-02T14:17:55+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 244,
+   "run_id": "142003",
+   "created_at": "2026-12-02T14:25:06+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,

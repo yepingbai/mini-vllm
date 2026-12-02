@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 243**
+- accepted / 总轮次：**10 / 244**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -265,6 +265,7 @@
 | 241 | `135001` | 2026-12-02T13:56:08 | rejected | 1.000 | — → — | — → — | — → — | None/None | evidence-integrity landing only; no performance variable can clear 1.03 (ceiling 1.0214), so no gate was burned |
 | 242 | `140002` | 2026-12-02T14:05:04 | rejected | 1.000 | — → — | — → — | — → — | None/None | evidence-integrity landing only; no performance variable can clear 1.03 (ceiling 1.0214), so no gate was burned |
 | 243 | `141035` | 2026-12-02T14:17:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | evidence-integrity landing only; no performance variable can clear 1.03 (ceiling 1.0214), so no gate was burned |
+| 244 | `142003` | 2026-12-02T14:25:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | Correctness-only landing on the startup memory sizer; the 1.03 bar is not in play and no gate was burned. cgroup_memory_headroom_bytes() read only memory.max, so a MemoryHigh-only scope reported 'no limit' and the KV sizer budgeted against host MemAvailable (~45 GiB) instead of the throttle that would actually slow it; ceiling is now memory.max if numeric else memory.high, a level with both absent is skipped, case E skips a high-only level already exceeded so an ancestor memory.max still decides, and memory.max keeps priority where both exist. Red first: 3 failed, 14 passed against the unpatched module; 17 passed after. Changed files: mini_vllm/platform.py, tests/test_platform_cgroup.py. |
 
 ## 读图规则
 
