@@ -126,6 +126,10 @@ class Config:
     def vocab_size(self) -> int:
         return int(self.hf_config.vocab_size)
 
+    @property
+    def num_hidden_layers(self) -> int:
+        return int(self.hf_config.num_hidden_layers)
+
 
 def token_id_upper_bound(vocab_size: int, tokenizer: object | None = None) -> int:
     """The exclusive upper bound on token ids that are addressable end to end.
@@ -154,6 +158,3 @@ def token_id_upper_bound(vocab_size: int, tokenizer: object | None = None) -> in
             limit = named
     return limit
 
-    @property
-    def num_hidden_layers(self) -> int:
-        return int(self.hf_config.num_hidden_layers)
