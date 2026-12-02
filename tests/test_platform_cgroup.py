@@ -25,6 +25,37 @@ def _mem_available() -> int:
     pytest.skip("/proc/meminfo has no MemAvailable on this host")
 
 
+def _assert_available(ceiling=None, *, read=_mem_available) -> int:
+    """Compare ``available_memory_bytes()`` to MemAvailable without a point race.
+
+    The old assertions read ``/proc/meminfo`` a second time and demanded bit
+    equality with the value the module had read a moment earlier.  MemAvailable
+    moves under load (cycle 141035 saw ~1 MiB of drift: two different cases
+    failed on two attempts, then a third run passed although nothing changed),
+    so those tests failed at random while the code was right.  MemAvailable is
+    measured *around* the call here and the result must land inside that window;
+    a zero-width window is allowed, both reads can land in the same jiffy.
+
+    ``ceiling`` is the cgroup headroom a fixture armed.  When it sits below the
+    whole window it binds, so ``available_memory_bytes()`` must return it
+    exactly -- that contract stays a point assertion.  When it sits above the
+    window (or no limit is armed) the function returns the live reading and the
+    window is the assertion.  A window that straddles the ceiling accepts
+    either edge.
+    """
+    before = read()
+    value = platform_mod.available_memory_bytes()
+    after = read()
+    low, high = min(before, after), max(before, after)
+    if ceiling is None or high <= ceiling:
+        assert low <= value <= high, (low, value, high)
+    elif ceiling <= low:
+        assert value == ceiling, (value, ceiling)
+    else:
+        assert value == ceiling or low <= value <= high, (low, value, high)
+    return value
+
+
 def _make_cgroup(tmp_path, path, *, limit, current=0, ancestors=None):
     """Build a fake cgroup v2 tree and point the module at it.
 
@@ -54,8 +85,7 @@ def test_scope_limit_caps_host_wide_memavailable(cgroup_root, monkeypatch):
     _make_cgroup(cgroup_root, "/user.slice/run-x.scope", limit=1024 * MiB, current=256 * MiB)
     monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "/user.slice/run-x.scope")
 
-    value = platform_mod.available_memory_bytes()
-    assert value == min(_mem_available(), 768 * MiB)
+    value = _assert_available(ceiling=768 * MiB)
     assert value <= 1024 * MiB
 
 
@@ -75,22 +105,22 @@ def test_tightest_ancestor_limit_wins(cgroup_root, monkeypatch):
         platform_mod, "_cgroup_self_path", lambda: "/user.slice/app.slice/child.scope"
     )
 
-    assert platform_mod.available_memory_bytes() == min(_mem_available(), 896 * MiB)
+    _assert_available(ceiling=896 * MiB)
 
 
 def test_unlimited_host_is_bit_identical_to_memavailable(cgroup_root, monkeypatch):
-    """``max`` everywhere -> exactly the old MemAvailable value, bit for bit."""
+    """``max`` everywhere -> the old MemAvailable value, read inside a window."""
     _make_cgroup(cgroup_root, "/user.slice/run-y.scope", limit=None, current=123 * MiB)
     monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "/user.slice/run-y.scope")
 
-    assert platform_mod.available_memory_bytes() == _mem_available()
+    _assert_available()
 
 
 def test_absent_cgroup_v2_falls_back_to_memavailable(cgroup_root, monkeypatch):
     """No v2 line in /proc/self/cgroup (v1/container) -> graceful fallback, no crash."""
     monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "")
 
-    assert platform_mod.available_memory_bytes() == _mem_available()
+    _assert_available()
 
 
 def test_missing_memory_max_falls_back_to_memavailable(cgroup_root, monkeypatch):
@@ -98,7 +128,27 @@ def test_missing_memory_max_falls_back_to_memavailable(cgroup_root, monkeypatch)
     _make_cgroup(cgroup_root, "/user.slice/no-limit.scope", limit=None, current=0)
     monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "/user.slice/no-limit.scope")
 
-    assert platform_mod.available_memory_bytes() == _mem_available()
+    _assert_available()
+
+
+def test_one_mib_drift_between_the_two_reads_is_not_a_failure(cgroup_root, monkeypatch):
+    """Regression: the old double read demanded bit equality across a live drift.
+
+    MemAvailable moved ~1 MiB between two consecutive reads on a loaded host,
+    and the module's single read landed in the middle of that window.  Equality
+    against either edge is the bug; the window is the contract.
+    """
+    monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "")
+    monkeypatch.setattr(platform_mod, "_mem_available_bytes", lambda: 513 * MiB)
+    edges = iter([512 * MiB, 514 * MiB])
+
+    def read() -> int:
+        return next(edges, 514 * MiB)
+
+    # The old assertion in every fallback test was exactly this pair-wise
+    # equality, and it fails against both edges (513 != 512 and 513 != 514).
+    assert platform_mod.available_memory_bytes() not in (512 * MiB, 514 * MiB)
+    _assert_available(read=read)
 
 
 def test_limit_below_usage_clamps_to_zero_not_negative(cgroup_root, monkeypatch):
