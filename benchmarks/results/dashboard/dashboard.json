@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T22:28:30+0800",
+ "generated_at": "2026-12-02T22:29:30+0800",
  "git": {
-  "branch": "bench-dev-improved-222029-agent1",
-  "head_sha": "e5c6f39c",
-  "head_subject": "wip(server): refuse a client max_tokens the prompt budget cannot honour"
+  "branch": "prerelease",
+  "head_sha": "2081e4c1",
+  "head_subject": "bench: publish artifacts for 222029 (rejected, over-budget max_tokens refusal; no_gate evidence)"
  },
  "summary": {
   "cycles": 288,
