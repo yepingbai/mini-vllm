@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 308**
+- accepted / 总轮次：**10 / 309**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -330,6 +330,7 @@
 | 306 | `014232` | 2026-12-03T01:51:31 | rejected | 1.072 | 16.49 → 16.68 | 80.53 → 80.00 | 1097 → 896 | 12/12 | fifth measurement of the carried scoped prefill widen (b454f53+80d7a17, tree identical to 56058ae, no new construction): perf_index 1.0717 with every per-case ratio clean (b8 0.9935, b1 1.0116, prefill 1.2246) and accuracy 12/12 -- no floor breach and no perf_index failure at all -- but four CV breaches, two of them on the candidate arm including a scored metric (decode_b1.candidate.primary_tok_s_cv 0.1011); the pre-registered retry rule (candidate-only breaches -> reject, err against the candidate) forbids a retry, so one gate spent and nothing merged |
 | 307 | `015313` | 2026-12-03T02:11:03 | rejected | 1.094 | 15.10 → 15.82 | 80.79 → 81.34 | 1115 → 900 | 12/12 | CV-only: 6 validity bounds >0.08 on both arms, zero scored-ratio floor breaches, perf_index=1.0935>=1.03, accuracy 12/12 |
 | 308 | `021313` | 2026-12-03T02:21:49 | rejected | 1.081 | 16.03 → 16.16 | 79.22 → 78.75 | 1148 → 910 | 12/12 | CV-only: 3 validity bounds >0.08 (decode_b8.candidate.ttft_cv=0.085, decode_b1.baseline.ttft_cv=0.081, prefill_512.baseline.primary_tok_s_cv=0.081); zero floor breaches, perf_index=1.0813>=1.03, accuracy 12/12 |
+| 309 | `022341` | 2026-12-03T02:30:14 | inconclusive | 0.995 | 15.74 → 15.28 | 79.35 → 80.33 | 1037 → 1035 | 12/12 | Null A/A control: candidate arm is the identical tree (no patch). Refused for 6 CV bounds >0.08 plus a fabricated decode_b1_regressed:0.971 on identical code; perf_index=0.995<1.03 is expected for A/A and is not a finding. Round ratios 1.0642/0.9493/1.0061/0.9528 = 7.5% within-run drift on one binary. |
 
 ## 读图规则
 
