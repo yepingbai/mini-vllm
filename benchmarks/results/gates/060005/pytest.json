@@ -1,0 +1,11 @@
+{
+ "cycle": "060005",
+ "command": "python -m pytest -q",
+ "cwd": "/data/home/lucasbai/code/mini-vllm",
+ "tree": "branch bench-dev-improved-060005-agent1 @ 9423c8e with the 06:01 construction attempt reverted (git status: only the 060005 artifact dir)",
+ "passed": 1295,
+ "failed": 0,
+ "baseline": 1295,
+ "exit_code": 0,
+ "raw": "1295 passed, 1 warning in 47.30s"
+}

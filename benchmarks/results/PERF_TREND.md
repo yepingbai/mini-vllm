@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 330**
+- accepted / 总轮次：**11 / 331**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -352,6 +352,7 @@
 | 328 | `053002` | 2026-12-03T05:36:12 | rejected | 1.011 | 16.61 → 16.90 | 79.68 → 80.01 | 903 → 894 | 12/12 | 块发放顺序改为最小块号优先（自由队列 FIFO -> 升序，popleft/append -> pop(0)/insort），使前缀缓存命中后的 block table 保持单段上升游程：探针从 420/1260 视图成功变为 1260/1260，_gather_cached 在 b1 decode 不再执行。门禁 perf_index 1.0105 < 1.03（四轮 1.039/0.999/1.023/1.029，中位数 1.026 > 1.0），decode_b1 四轮 1.068/0.986/1.037/1.125 均值约 1.054 方向正确但被 decode_b8 第 4 轮 0.963 与 prefill 噪声拉回；同时 baseline 臂 ttft_cv 0.084/0.085 与 candidate 臂 0.100 触发了 0.08 的 CV 否决（基线侧也触发，属仪器抖动）。精度 12/12 exact，pytest 1295 passed。未达门槛，不合并，分支保留。 |
 | 329 | `054006` | 2026-12-03T05:47:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | 两个排队假设同轮证伪。(a) b8 无拷贝可删：门禁 b8 形态（8 序列）实测 _cache_view 0、_gather_cached 0、mirror 规划 0，batch>1 直接稠密读取；24 序列超订时 gather 才 448 次/轮（阳性对照）。(b) b1 无 6.3 ms 构造开销：trace 实测 schedule 0.012 + postprocess 0.022 ms，plan_kv_mirror 上界 0.236 ms、prepare_* 上界 0.017 ms，壳层合计 0.034 ms/step，99.95% 在 run_model；该差值来自 LLM.generate 与门禁 engine.step 的跨口径比较（045010 已证两口径不同）。 |
 | 330 | `055007` | 2026-12-03T06:03:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | 量化 b8 成本结构：108.4 ms/step 中 linear 57.79 ms（gate_up 23.76/qkv 15.73/down 10.59/o_proj 7.72，M=8 约 30 GB/s），其余 50.6 ms 含 LM head 与 attention。孤立微基准证明 panel8 在 M=8 已最优（plain 更慢、panel16 持平略差），改面板数不是杠杆；孤立合计约 41 ms 与 in-situ 57.79 ms 差约 17 ms 是连续小 GEMM 与 attention 的干扰。确认 b8 无逐层 KV 拷贝（8 序列 mirrored 420/paged 0，mirror [8,160,8,128]），并修正 054006 的探针错误（plan_kv_mirror 返回 None）。下一变量定为 _linear 输出写出用 out= 视图，去掉转置后 reshape 的整份复制。 |
+| 331 | `060005` | 2026-12-03T06:08:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | 关闭 055007 定下的 out= 视图杠杆（bit-identical 但 M=8 慢 73-82%，stride 输出离开 BLAS 快路径）；同批微基准量化出 head 面板随 rows 变化的真杠杆（M=1 8 面板 10.88 vs 4 面板 13.79 ms，约 2.9 ms/步；M=8 仍 4 面板最优）。施工尝试已实现并验证逐元素相等，但 5 处实现 pin 测试需随契约更新，未能按规则 7 在 T+6min 前收敛，已于 06:03:49 还原源文件、存档补丁，未跑门禁、未合并、无新版本。 |
 
 ## 读图规则
 
