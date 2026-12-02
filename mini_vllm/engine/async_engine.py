@@ -409,6 +409,15 @@ class AsyncLLMEngine:
         else:  # a request aborted before it was ever admitted
             text, token_ids, prompt_token_ids, usage = "", [], [], UsageInfo()
         state.finished = True
+        # Drop the claim *before* the terminal output becomes visible, the way
+        # ``_fail``/``_fail_with`` already do: ``_emit`` is
+        # ``call_soon_threadsafe``, so the client can see "finished" and reuse
+        # this ``request_id`` while the worker is still between the two lines.
+        # ``_claim`` promises that reuse is safe, so the reservation must end no
+        # later than the hand-over.
+        if seq is not None:
+            self._seq_to_request.pop(seq.seq_id, None)
+        self._requests.pop(state.request_id, None)
         self._emit(
             state,
             RequestOutput(
@@ -421,9 +430,6 @@ class AsyncLLMEngine:
             ),
         )
         self._emit(state, _DONE)
-        if seq is not None:
-            self._seq_to_request.pop(seq.seq_id, None)
-        self._requests.pop(state.request_id, None)
 
     def _process(self, outputs) -> None:
         for output in outputs:
@@ -477,6 +483,10 @@ class AsyncLLMEngine:
             self._totals["prompt_tokens"] += usage.prompt_tokens
             self._totals["generation_tokens"] += usage.completion_tokens
             state.finished = True
+            # Same ordering as ``_finish``: release before the hand-over, so a
+            # client that reuses the id at "finished" is not refused.
+            self._seq_to_request.pop(seq.seq_id, None)
+            self._requests.pop(state.request_id, None)
             self._emit(
                 state,
                 RequestOutput(
@@ -497,8 +507,6 @@ class AsyncLLMEngine:
                 ),
             )
             self._emit(state, _DONE)
-            self._seq_to_request.pop(seq.seq_id, None)
-            self._requests.pop(state.request_id, None)
 
     @staticmethod
     def _usage(seq) -> UsageInfo:
