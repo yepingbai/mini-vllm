@@ -1,8 +1,8 @@
 {
  "schema_version": 1,
- "updated_at": "2026-12-02T08:57:32+0800",
- "count": 9,
- "latest": "v009",
+ "updated_at": "2026-12-02T09:58:33+0800",
+ "count": 10,
+ "latest": "v010",
  "versions": [
   {
    "version": "v001",
@@ -244,6 +244,33 @@
      "baseline": 1341.458972543478,
      "candidate": 1330.5425345897675,
      "ratio": 1.008204501299221
+    }
+   }
+  },
+  {
+   "version": "v010",
+   "run_id": "091641",
+   "created_at": "2026-12-02T09:58:30+0800",
+   "cycle": 218,
+   "perf_index": 1.1659242746272722,
+   "cumulative": 2.580304890857378,
+   "candidate_sha": "2753a9a1",
+   "proposal_id": "thd-091641-prefill-threads",
+   "cases": {
+    "decode_b1": {
+     "baseline": 15.989747916106566,
+     "candidate": 16.589015756827106,
+     "ratio": 1.037478254433073
+    },
+    "decode_b8": {
+     "baseline": 80.01933683319845,
+     "candidate": 80.25020714912088,
+     "ratio": 1.0028851815705957
+    },
+    "prefill_512": {
+     "baseline": 1335.3930842131376,
+     "candidate": 876.6541769728065,
+     "ratio": 1.5232837751648118
     }
    }
   }

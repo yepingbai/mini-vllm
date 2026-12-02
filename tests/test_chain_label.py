@@ -52,7 +52,14 @@ def test_trend_carries_the_note_beside_the_cumulative_line():
         pytest.skip("PERF_TREND.md not generated yet")
     line = next(l for l in TREND.read_text().splitlines() if "几何链乘" in l)
     assert "非端到端" in line and "204001" in line
-    assert "2.112" in line, "correcting the label must not drop the number"
+    # The number must survive the relabelling, but it is the archive's own
+    # cumulative chain and moves on every accepted cycle: compare it with the
+    # cumulative the dashboard re-derives from the ledger instead of re-pinning
+    # a literal that goes stale on the next accept.
+    from benchmarks import make_dashboard as dash
+
+    cumulative = dash.load_cycles()[-1]["cumulative"]
+    assert f"{cumulative:.3f}×" in line, "correcting the label must not drop the number"
 
 
 def test_dashboard_kpi_is_labelled_as_a_chain_not_a_speedup():

@@ -19,6 +19,7 @@ predate ``config``/``rounds``/floors.
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -31,8 +32,18 @@ if str(ROOT) not in sys.path:
 from benchmarks import make_dashboard as dash  # noqa: E402
 from scripts import version_snapshot as snap  # noqa: E402
 
-ARCHIVE_ACCEPTED = 8
-ARCHIVE_CHAIN = 2.1118050198979734
+LEDGER = ROOT / "benchmarks" / "ledger"
+
+
+def _ledger_accepted() -> list[dict]:
+    """The archive's accepted rows, straight from the append-only ledger.
+
+    The counts live here rather than in a pinned literal: every accepted cycle
+    moves them, and a fixture that has to be edited on each accept is a fixture
+    that gets edited without being read.
+    """
+    rows = [json.loads(path.read_text()) for path in sorted(LEDGER.glob("*.json"))]
+    return [row for row in rows if row.get("decision") == "accepted"]
 
 
 def _side(tok_s: float, ttft_ms: float) -> dict:
@@ -217,9 +228,17 @@ def test_failure_reasons_are_surfaced_on_the_record(tmp_path):
 
 
 def test_the_real_archive_keeps_eight_accepted_rows_and_its_chain():
+    """Name kept: an archived gate record cites this test id (the count is now
+    derived, because the archive keeps growing)."""
     cycles = dash.load_cycles()
     accepted = [c for c in cycles if c["accepted"]]
+    rows = _ledger_accepted()
     assert len(cycles) >= 105
-    assert len(accepted) == ARCHIVE_ACCEPTED
-    assert accepted[-1]["cumulative"] == pytest.approx(ARCHIVE_CHAIN, rel=1e-12)
+    # The predicate may drop a row that contradicts its own evidence, so this is
+    # the strongest form of the old count assertion: every accepted ledger row
+    # is still accepted, and nothing else is.
+    assert sorted(c["run_id"] for c in accepted) == sorted(row["run_id"] for row in rows)
+    assert accepted[-1]["cumulative"] == pytest.approx(
+        math.prod(row["perf_index"] for row in rows), rel=1e-12
+    )
     assert all(not c["failure_reasons"] for c in accepted)

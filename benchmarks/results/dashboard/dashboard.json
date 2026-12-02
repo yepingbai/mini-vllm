@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-02T09:15:49+0800",
+ "generated_at": "2026-12-02T09:58:34+0800",
  "git": {
-  "branch": "bench-dev-improved-085813-agent1",
-  "head_sha": "b0aeb971",
-  "head_subject": "cycle 085813: record rejected gate (prefault, perf_index 1.0007, acc 12/12)"
+  "branch": "bench-dev-improved-091641-agent1",
+  "head_sha": "2753a9a1",
+  "head_subject": "cycle 091641: run prefill steps at one thread per physical core (+ green the stale archive fixtures)"
  },
  "summary": {
-  "cycles": 217,
-  "accepted": 9,
-  "cumulative": 2.21309818056774,
-  "latest_perf_index": 1.000682358623734,
-  "latest_cycle": "085813",
-  "b1": 16.71144997395268,
-  "b8": 81.67266878617626,
-  "prefill_ms": 1334.4017257913947,
-  "b1_delta": "+203.8% vs #1",
-  "b8_delta": "+113.8% vs #1",
-  "prefill_delta": "-3.8% vs #1"
+  "cycles": 218,
+  "accepted": 10,
+  "cumulative": 2.580304890857378,
+  "latest_perf_index": 1.1659242746272722,
+  "latest_cycle": "091641",
+  "b1": 16.589015756827106,
+  "b8": 80.25020714912088,
+  "prefill_ms": 876.6541769728065,
+  "b1_delta": "+201.6% vs #1",
+  "b8_delta": "+110.0% vs #1",
+  "prefill_delta": "-36.8% vs #1"
  },
  "cycles": [
   {
@@ -2622,6 +2622,18 @@
    "b8": 81.67266878617626,
    "prefill_ms": 1334.4017257913947,
    "perf_ok": false
+  },
+  {
+   "n": 218,
+   "run_id": "091641",
+   "created_at": "2026-12-02T09:58:30+0800",
+   "decision": "accepted",
+   "perf_index": 1.1659242746272722,
+   "cumulative": 2.580304890857378,
+   "b1": 16.589015756827106,
+   "b8": 80.25020714912088,
+   "prefill_ms": 876.6541769728065,
+   "perf_ok": true
   }
  ],
  "versions": [
@@ -2696,6 +2708,14 @@
    "perf_index": 1.047965204985951,
    "cumulative": 2.21309818056774,
    "candidate_sha": "710c06d1"
+  },
+  {
+   "version": "v010",
+   "run_id": "091641",
+   "created_at": "2026-12-02T09:58:30+0800",
+   "perf_index": 1.1659242746272722,
+   "cumulative": 2.580304890857378,
+   "candidate_sha": "2753a9a1"
   }
  ]
 }

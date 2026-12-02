@@ -18,7 +18,29 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "check_evidence.py"
 GATES = ROOT / "benchmarks" / "results" / "gates"
+VERSIONS = ROOT / "benchmarks" / "results" / "versions"
+LEDGER = ROOT / "benchmarks" / "ledger"
 BASELINE = ROOT / "scripts" / "evidence_baseline.json"
+
+
+def _accepted_rows():
+    """The archive's accepted rows, so the coverage counts are re-derived.
+
+    Pinning them as literals means every accepted cycle needs a fixture edit
+    that no reviewer can check against the archive in front of them.
+    """
+    rows = [json.loads(path.read_text(encoding="utf-8"))
+            for path in sorted(LEDGER.glob("*.json"))]
+    return [row for row in rows if row.get("decision") == "accepted"]
+
+
+def _bindable(rows):
+    """Accepted rows whose cited gate_artifact still resolves in the archive."""
+    return [row["run_id"] for row in rows
+            if isinstance(row.get("gate_artifact"), str)
+            and row["gate_artifact"].strip()
+            and (ROOT / row["gate_artifact"]).exists()]
+
 
 spec = importlib.util.spec_from_file_location("check_evidence", SCRIPT)
 ce = importlib.util.module_from_spec(spec)
@@ -311,7 +333,14 @@ def test_the_dispersion_half_is_advisory_on_the_real_archive():
     assert bad == []
     assert not a11(report, "ERROR")
     warned = a11(report, "WARN")
-    assert sorted(f["cycle"] for f in warned) == ["042006", "081008", "172002"]
+    cycles = [f["cycle"] for f in warned]
+    accepted = {row["run_id"] for row in _accepted_rows()}
+    # The three legacy disclosures must never disappear...
+    assert {"042006", "081008", "172002"} <= set(cycles), cycles
+    # ...and every WARN must belong to an accepted archive row.  Which later
+    # accepted rows join them moves with each accept, so it is derived.
+    assert set(cycles) <= accepted, cycles
+    assert len(cycles) == len(set(cycles)), cycles
     assert all(f["check"] == "A11-accepted-within-null" for f in warned)
     # The honest limit travels with every one of them.
     assert all("NON-FINDING, not a certificate" in f["msg"] for f in warned)
@@ -592,7 +621,7 @@ def test_the_real_archive_binds_its_one_cited_row():
     assert scanned >= 40
     counts = []
     ce.check_ledger_bind(report, [str(GATES)], counts)
-    assert counts == [1, 0, 0], counts
+    assert counts == [len(_bindable(_accepted_rows())), 0, 0], counts
     assert a12(report) == []
     assert ce.main([str(GATES), "--baseline", str(BASELINE)]) == 0
 
@@ -604,16 +633,19 @@ def test_coverage_is_one_of_eight_accepted_rows():
     accepted rows are legacy v001-v007 with no gate_artifact to bind, so their
     contribution to the chain stays unwitnessed whatever this check does.
     """
-    rows = [json.loads(p.read_text(encoding="utf-8"))
-            for p in sorted((ROOT / "benchmarks" / "ledger").glob("*.json"))]
-    accepted = [r for r in rows if r.get("decision") == "accepted"]
-    bindable = [r["run_id"] for r in accepted
-                if isinstance(r.get("gate_artifact"), str)
-                and r["gate_artifact"].strip()
-                and (ROOT / r["gate_artifact"]).exists()]
-    assert len(accepted) == 8
-    assert bindable == ["172002"], bindable
-    assert len(accepted) - len(bindable) == 7, "v001-v007 have nothing to bind"
+    accepted = _accepted_rows()
+    bindable = _bindable(accepted)
+    uncited = [r["run_id"] for r in accepted
+               if not (isinstance(r.get("gate_artifact"), str)
+                       and r["gate_artifact"].strip())]
+    # The count is derived (the archive grows), the *shape* is not: every cited
+    # row must still resolve, the row this test was written for must still be
+    # one of them, and the uncited legacy rows must still outnumber them -- a
+    # fully bindable archive would make A12 look like provenance it does not buy.
+    assert len(bindable) == len(accepted) - len(uncited), (bindable, uncited)
+    assert "172002" in bindable, bindable
+    assert len(uncited) >= 7, uncited
+    assert len(bindable) < len(accepted), "A12 must stay partial coverage"
 
 
 def test_the_bind_line_reports_the_real_archive(capsys):
@@ -621,7 +653,8 @@ def test_the_bind_line_reports_the_real_archive(capsys):
     rc = ce.main([str(GATES), "--baseline", str(BASELINE)])
     out = capsys.readouterr().out
     assert rc == 0
-    assert ("bind: 1 accepted row(s) re-read against their cited artifact, "
+    expected = len(_bindable(_accepted_rows()))
+    assert (f"bind: {expected} accepted row(s) re-read against their cited artifact, "
             "0 disagreement(s), 0 unreadable") in out, out
 
 
@@ -859,7 +892,8 @@ def test_the_bundle_line_reports_the_real_archive(capsys):
     rc = ce.main([str(GATES), "--baseline", str(BASELINE)])
     out = capsys.readouterr().out
     assert rc == 0
-    assert ("bundle: 8 accepted row(s) re-read against their frozen bundle, "
+    bundles = len(list(VERSIONS.glob("v*/manifest.json")))
+    assert (f"bundle: {bundles} accepted row(s) re-read against their frozen bundle, "
             "0 disagreement(s), 0 unreadable, 0 missing") in out, out
 
 

@@ -5,10 +5,10 @@
 
 ## 摘要
 
-- 最近 accepted：`082254`，perf_index **1.048**
-- 累计 accepted 倍数（几何链乘，非端到端）：**2.213×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**9 / 217**
-- 最新 B1：**17.17 tok/s**；B8：**82.40 tok/s**；prefill512 TTFT：**1331 ms**
+- 最近 accepted：`091641`，perf_index **1.166**
+- 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
+- accepted / 总轮次：**10 / 218**
+- 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
 
@@ -239,6 +239,7 @@
 | 215 | `080448` | 2026-12-02T08:22:32 | rejected | 1.008 | 16.14 → 16.54 | 82.05 → 81.40 | 1315 → 1306 | 12/12 | perf_index=1.008<1.03, gate-inert correctness fix |
 | 216 | `082254` | 2026-12-02T08:57:29 | accepted | 1.048 | 15.64 → 17.17 | 79.23 → 82.40 | 1341 → 1331 | 12/12 | perf_index 1.0480 >= 1.03 with all four rounds above 1.0 (median 1.0339), every case above its floor (b8 1.0400, b1 1.0976, prefill 1.0082), accuracy exact 12/12, suite 989 green |
 | 217 | `085813` | 2026-12-02T09:15:39 | rejected | 1.001 | 16.90 → 16.71 | 81.79 → 81.67 | 1354 → 1334 | 12/12 | perf_index 1.0007 < 1.03: the mechanism reproduced exactly where predicted (prefill_512 ttft 1353.9->1334.4 ms = +1.47%, matching the 28,672 removed first-touch faults) and nowhere else (b8 -0.14%, b1 -1.10%); a prefill-only 1.5% is one third of an index point, and rounds decayed 1.0146/1.0033/0.9964/0.9919 |
+| 218 | `091641` | 2026-12-02T09:58:30 | accepted | 1.166 | 15.99 → 16.59 | 80.02 → 80.25 | 1335 → 877 | 12/12 | perf_index 1.1659 vs the 1.03 bar, driven by one variable: the process-wide intra-op pool was created once at --threads=8, which is the decode working point, and prefill (a compute-bound GEMM phase) keeps scaling past it. Raising torch.set_num_threads to min(cpu_count//2,16)=16 only around the prefill forward, and restoring the configured count in a finally, moved prefill_512 ttft 1335.4 -> 876.6 ms (1.523x, all four rounds 1.40-1.55) and left decode alone: decode_b8 80.02 -> 80.25 tok/s (1.0029), decode_b1 15.99 -> 16.59 tok/s (1.0375). Accuracy exact 12/12 on the release golden (sha 654aaf2a...), suite 994 passed / 0 failed. |
 
 ## 读图规则
 
