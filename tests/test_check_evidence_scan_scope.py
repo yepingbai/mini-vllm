@@ -219,3 +219,44 @@ def test_a_certificate_with_a_duplicate_passed_key_fails_a16(tmp_path, capsys):
     ce.main([str(gate), "--baseline", str(BASELINE)])
     out = capsys.readouterr().out
     assert "A16-accuracy-unreadable" in "".join(_a16_lines(out))
+
+
+
+def _write_cert(gate, cert):
+    (gate / "accuracy.json").write_text(json.dumps(cert), encoding="utf-8")
+
+
+@pytest.mark.parametrize("cert,why", [
+    ({"exact": 0, "total": 0, "passed": True, "mode": "exact"},
+     "compares nothing"),
+    ({"exact": 12, "total": 12, "passed": True,
+      "token_agreement": 0.5, "mode": "approx"}, "not 1.0"),
+    ({"exact": "12", "total": "12", "passed": True, "mode": "exact"},
+     "is not an int"),
+])
+def test_a_certificate_the_writer_would_refuse_fails_a17(tmp_path, capsys, cert, why):
+    """A17: A16's 12/12 square must also clear record_ledger.accuracy_gate().
+
+    A16 compares the two counters with each other, so 0/0, ``"12"``/``"12"``
+    and a 12/12 square carrying ``token_agreement: 0.5`` or ``mode: "approx"``
+    all read as exactness while the row's own producer would refuse them.
+    """
+    gate = _a16_archive(tmp_path, exact=12, total=12, passed=True)
+    _write_cert(gate, cert)
+    assert ce.main([str(gate), "--baseline", str(BASELINE)]) == 1
+    out = capsys.readouterr().out
+    assert "A17-accuracy-unadmitted" in out and why in out
+    assert _a16_lines(out) == []
+    assert ("1 certificate(s) re-read, 0 skipped as uncited legacy, "
+            "1 not admitted as exact") in out
+
+
+def test_an_admissible_certificate_passes_a17(tmp_path, capsys):
+    """The 082254/091641/172002 shape stays silent: A17 is not a new A16."""
+    gate = _a16_archive(tmp_path, exact=12, total=12, passed=True)
+    _write_cert(gate, {"exact": 12, "total": 12, "passed": True,
+                       "token_agreement": 1.0, "mode": "exact"})
+    ce.main([str(gate), "--baseline", str(BASELINE)])
+    out = capsys.readouterr().out
+    assert "A17-" not in out and _a16_lines(out) == []
+    assert "0 not admitted as exact" in out

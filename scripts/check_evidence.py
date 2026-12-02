@@ -1365,6 +1365,50 @@ def check_ledger_identity(rep, paths, identity_counts=None):
 # benchmarks/results/gates and none carries an ``ok`` key, so reading it would
 # fire A16 on all 85 instead of on the 3 rows that have a certificate at all.
 A16_CERT_NAME = "accuracy.json"
+# A17 re-applies the admission predicate record_ledger.accuracy_gate() uses
+# (scripts/record_ledger.py:255-266), rather than a second copy of A16's
+# summary-vs-summary comparison.  A17 deliberately does NOT re-test
+# exact == total: that comparison is A16's, so an 11/12 square is reported
+# once, by A16, and never twice.
+A17_EXACT_MODES = (None, "exact")
+A17_AGREEMENT = 1.0
+A17_AGREEMENT_EPS = 1e-9
+
+
+def accuracy_admission(acc):
+    """A17: whether the certificate clears the predicate that admitted the row.
+
+    ``record_ledger.accuracy_gate()`` refuses ``{"passed": true, "total": 0}``
+    ("nothing was compared"), a non-int or bool count, ``token_agreement``
+    other than 1.0, and a mode outside ``(None, "exact")``.  That is the
+    contract the row was admitted under.  A16 re-reads the very same file but
+    asks only whether two self-reported counters equal *each other* and
+    whether ``passed`` is the bool True, so an emptied square (0/0), a
+    ``"12"``/``"12"`` string pair, ``token_agreement: 0.5`` or
+    ``mode: "approx"`` still reads as a certificate of exactness.  Returns a
+    list of reasons; empty means admissible.
+
+    ``exact == total`` is intentionally not checked here -- A16 owns that
+    comparison, so one certificate is never reported under two ids.
+    """
+    reasons = []
+    total, exact = acc.get("total"), acc.get("exact")
+    for name, val in (("total", total), ("exact", exact)):
+        if not isinstance(val, int) or isinstance(val, bool):
+            reasons.append(f"{name}={val!r} is not an int")
+    if not reasons and not 0 < total:
+        reasons.append(f"total={total!r} compares nothing")
+    agree = acc.get("token_agreement")
+    if agree is not None:
+        try:
+            if abs(float(agree) - A17_AGREEMENT) > A17_AGREEMENT_EPS:
+                reasons.append(f"token_agreement={agree!r} is not 1.0")
+        except (TypeError, ValueError):
+            reasons.append(f"token_agreement={agree!r} is not a number")
+    mode = acc.get("mode")
+    if mode not in A17_EXACT_MODES:
+        reasons.append(f"mode={mode!r} is not exact")
+    return reasons
 
 
 def _no_duplicate_keys(pairs):
@@ -1400,7 +1444,7 @@ def check_ledger_accuracy(rep, paths, accuracy_counts=None):
     non-exact certificate must not be read as exact.
     """
     accuracy_counts = accuracy_counts if accuracy_counts is not None else []
-    accuracy_counts[:] = [0, 0, 0]
+    accuracy_counts[:] = [0, 0, 0, 0]
     root = ledger_root(paths)
     if root is None:
         return
@@ -1461,6 +1505,20 @@ def check_ledger_accuracy(rep, paths, accuracy_counts=None):
                 f"total={got.get('total', '<absent>')!r}, "
                 f"passed={got.get('passed', '<absent>')!r}; this accepted row "
                 f"multiplies the release chain", cert, "")
+
+        poor = accuracy_admission(got)
+        if poor:
+            # One row, one id: A16 above owns a summary that contradicts
+            # itself or carries no booleans; A17 owns a summary that is merely
+            # vacuous or non-exact, which the writer already refuses.
+            accuracy_counts[3] += 1
+            add(rep, cyc, "ERROR", "A17-accuracy-unadmitted",
+                f"{A16_CERT_NAME} beside {ap!r} carries an "
+                f"exact={got.get('exact')!r}/total={got.get('total')!r} square "
+                f"that record_ledger.accuracy_gate() would refuse to admit: "
+                f"{'; '.join(poor)}; the counters only agree with each other, "
+                f"so the row is multiplied by an accuracy claim its own "
+                f"producer would not accept", cert, "")
 
 
 def pid_is_ours(payload):
@@ -1643,7 +1701,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     identity_counts = identity_counts if identity_counts is not None else []
     identity_counts[:] = [0, 0]
     accuracy_counts = accuracy_counts if accuracy_counts is not None else []
-    accuracy_counts[:] = [0, 0, 0]
+    accuracy_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -1780,7 +1838,8 @@ def main(argv=None):
           f"own cycle, {identity_counts[1]} mismatch(es)")
     print(f"accuracy: {accuracy_counts[0]} accepted row(s) considered, "
           f"{accuracy_counts[1]} certificate(s) re-read, "
-          f"{accuracy_counts[2]} skipped as uncited legacy")
+          f"{accuracy_counts[2]} skipped as uncited legacy, "
+          f"{accuracy_counts[3]} not admitted as exact")
     hard = [f for f in rep if f["level"] == "ERROR"]
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")
