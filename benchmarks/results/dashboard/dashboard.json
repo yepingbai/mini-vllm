@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T15:48:36+0800",
+ "generated_at": "2026-12-02T15:58:40+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "3244b0d9",
-  "head_subject": "wip(release): prelease_publish --check must fail when an accepted cycle has no frozen vNNN bundle"
+  "head_sha": "e7d412f2",
+  "head_subject": "wip(ledger): a zero-collection pytest payload is not a green G1 square"
  },
  "summary": {
-  "cycles": 252,
+  "cycles": 253,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3035,6 +3035,18 @@
    "n": 252,
    "run_id": "154122",
    "created_at": "2026-12-02T15:47:27+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 253,
+   "run_id": "155012",
+   "created_at": "2026-12-02T15:57:26+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
