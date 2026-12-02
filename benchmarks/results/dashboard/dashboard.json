@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-03T02:57:55+0800",
+ "generated_at": "2026-12-03T03:07:48+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "54cb5cf7",
-  "head_subject": "chore(ledger): desk audit 024007 - withdraw the candidate-arm penalty claim"
+  "head_sha": "437ae6d9",
+  "head_subject": "chore(ledger): 025020 record the late attention-kv abstain"
  },
  "summary": {
-  "cycles": 312,
+  "cycles": 313,
   "accepted": 10,
   "cumulative": 2.580304890857378,
-  "latest_perf_index": 0.989106275452103,
-  "latest_cycle": "023149",
-  "b1": 16.09519894964147,
-  "b8": 79.46469258265041,
-  "prefill_ms": 1135.0113917142153,
-  "b1_delta": "+192.6% vs #1",
-  "b8_delta": "+108.0% vs #1",
-  "prefill_delta": "-18.2% vs #1"
+  "latest_perf_index": 1.0794708632554868,
+  "latest_cycle": "030001",
+  "b1": 15.197778518715277,
+  "b8": 79.27537663629167,
+  "prefill_ms": 901.2642540037632,
+  "b1_delta": "+176.3% vs #1",
+  "b8_delta": "+107.5% vs #1",
+  "prefill_delta": "-35.1% vs #1"
  },
  "cycles": [
   {
@@ -3762,6 +3762,18 @@
    "b8": null,
    "prefill_ms": null,
    "perf_ok": false
+  },
+  {
+   "n": 313,
+   "run_id": "030001",
+   "created_at": "2026-12-03T03:07:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0794708632554868,
+   "cumulative": 2.580304890857378,
+   "b1": 15.197778518715277,
+   "b8": 79.27537663629167,
+   "prefill_ms": 901.2642540037632,
+   "perf_ok": true
   }
  ],
  "versions": [
