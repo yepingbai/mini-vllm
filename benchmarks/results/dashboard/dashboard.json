@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T04:34:29+0800",
+ "generated_at": "2026-12-03T04:43:58+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "8af2d9aa",
-  "head_subject": "chore(ledger): 042106 opens a 26% residual on decode_b1 (51.7 ms warm vs 63-65 ms at the gate)"
+  "head_sha": "738198cc",
+  "head_subject": "chore(ledger): 043003 retracts the 26% decode_b1 residual as environment, not code"
  },
  "summary": {
-  "cycles": 322,
+  "cycles": 323,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9965074430283454,
@@ -3875,6 +3875,18 @@
    "n": 322,
    "run_id": "043003",
    "created_at": "2026-12-03T04:33:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 323,
+   "run_id": "044001",
+   "created_at": "2026-12-03T04:44:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

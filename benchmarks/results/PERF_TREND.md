@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 322**
+- accepted / 总轮次：**11 / 323**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -344,6 +344,7 @@
 | 320 | `041002` | 2026-12-03T04:18:31 | rejected | 0.997 | 15.44 → 15.67 | 78.39 → 75.40 | 910 → 898 | 12/12 | x |
 | 321 | `042106` | 2026-12-03T04:22:33 | rejected | 1.000 | — → — | — → — | — → — | None/None | No lane above the archive null; round charged to profiling decode_b1. The probe's instrumentation is invalid (leaf sum 155 ms vs 52 ms step) but the step-time gap survives: warm in-process b1 = 51.7 ms / 19.35 tok/s vs the gate's 15.4-15.9 tok/s, a 26% unexplained residual on the highest-leverage case. |
 | 322 | `043003` | 2026-12-03T04:33:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | Read-only instrument round: 042106's '26% decode_b1 residual' is measurement environment, not code. Quiet in-process b1 is 50.5 ms/step (18.37 tok/s), a no-warmup cold run is 50.8-53.7 ms (17.92 tok/s, refuting first-touch cost), and a single concurrent peer instance takes the same unmodified tree to 70.2 ms/step (13.9 tok/s) with its partner at 52.1 ms. Identical code spans 1.39x in step time; the gate's 63-65 ms level and its env_end readings (035008 [12.384,8.331,6.211], 033005 [13.995,8.419,6.298]) sit in the peer regime, not the quiet one, and 035008 A/A already swung b1 4.9% on one commit. No code change follows. |
+| 323 | `044001` | 2026-12-03T04:44:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | Read-only roofline round: the b1 decode step has no reclaimable host overhead. 2.38 GB of fp32 weights stream in 50.8 ms (46.9 GB/s); ablating the LM head saves 9.5 ms (65.5 GB/s for its 0.622 GB), ablating head+attention leaves 37.4 ms for 1.76 GB (47.1 GB/s) -- every slice sits on the same bandwidth wall. Two banked negatives: cProfile inflates this harness 3.55x (180.6 vs 50.8 ms/step), and b1 attention math is 24 us/layer with enable_gqa SDPA while a hand-written GQA bmm is 1.94x slower. |
 
 ## 读图规则
 
