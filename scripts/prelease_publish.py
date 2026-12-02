@@ -513,6 +513,16 @@ def main() -> int:
             say(f"stale: {path}")
     else:
         py("scripts/version_snapshot.py", "--latest")
+        # --latest freezes at most the newest pending bundle, so an older
+        # accepted cycle whose bundle was never written stays missing after the
+        # freeze.  The refusal further down used to read this only in --check
+        # mode, which made it dead code on every writing run: --commit staged
+        # and committed (and --push pushed) a tree with accepted=10, versions=9
+        # and exit 0, and check_release_state rejected it only afterwards.  The
+        # verdict has to be about the tree that is actually being published.
+        unfrozen = unfrozen_bundles()
+        for path in unfrozen:
+            say(f"stale: {path}")
         if args.run_id:
             proc = run([sys.executable, "scripts/version_snapshot.py", "--backfill", "--dry-run"], check=False)
             for line in proc.stdout.splitlines():
@@ -609,7 +619,13 @@ def main() -> int:
     stale = stale + unfrozen
     if stale:
         say("")
-        say(f"--check: {len(stale)} derived artifact(s) are STALE; re-run without --check to republish")
+        if args.check:
+            say(f"--check: {len(stale)} derived artifact(s) are STALE; re-run without --check to republish")
+        else:
+            say(
+                f"publish: {len(stale)} derived artifact(s) are STALE; "
+                "freezing the newest bundle cannot repair an older one -- refusing to publish"
+            )
     if ledger_history:
         say("")
         say(
