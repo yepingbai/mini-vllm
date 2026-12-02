@@ -40,7 +40,7 @@ Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 A8 refuses a named path that does not exist and A9 a whole-archive root that
 yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
-import argparse, csv, datetime, json, math, os, random, re, statistics, sys, time
+import argparse, csv, datetime, json, math, os, platform, random, re, statistics, sys, time
 GEN2, BAR = "180002", 1.03
 # A15: the sentinel an operator/run_gate writes while a gate dir is being staged.
 # It is a DECLARATION that the dir is not evidence yet; it is only honoured when no
@@ -61,6 +61,13 @@ IN_FLIGHT = "in_flight.json"
 # declare its own ``ttl_s`` but never more than the hard cap.
 IN_FLIGHT_TTL_S = 1800
 IN_FLIGHT_MAX_TTL_S = 7200
+# A2: the host that is running THIS scan.  A marker copied from another machine
+# carries that machine's pid, and a local process may now own the number: a
+# ``kill(pid, 0)`` on it answers about the wrong process entirely.  So pid
+# evidence is admissible only for a marker this host wrote; a legacy marker with
+# no ``host`` keeps the old rule (compat), because refusing to read it would
+# leave a real leftover with no staleness evidence at all.
+HOST = platform.node()
 REQUIRED = ("cycle", "kind", "reason", "decision", "perf_index", "changed_files",
             "timed_path_untouched", "test_suite")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1283,6 +1290,24 @@ def check_ledger_identity(rep, paths, identity_counts=None):
                 f"multiplied", fp, loc(fp, '"gate_artifact"'))
 
 
+def pid_is_ours(payload):
+    """Whether ``payload``'s ``pid`` is even admissible evidence on this host (A2).
+
+    Three states, and only the first licenses a death claim: same host (a
+    ``kill`` on that number asks about the process that wrote the marker),
+    legacy with no ``host`` (assume ours, or a real leftover becomes
+    unjudgeable), or another host (the number may be a completely unrelated
+    local process -- a reused pid would then read as LIVE and pin a stale marker
+    for the whole ttl, or a dead foreign pid would read as OURS and delete a
+    live gate's declaration).  Never manufactures a staleness claim, only
+    suppresses one, so it stays one-way safe.
+    """
+    if not isinstance(payload, dict):
+        return False
+    host = payload.get("host")
+    return host is None or host == HOST
+
+
 def pid_alive(pid):
     """True/False for a recorded pid, ``None`` when the payload carries none.
 
@@ -1372,7 +1397,7 @@ def in_flight_state(dp):
     age = time.time() - start
     who = (f"pid {payload.get('pid')!r}, run_id {payload.get('run_id')!r}, "
            f"age {age:.0f}s from {source}, bound {bound:.0f}s")
-    if pid_alive(payload.get("pid")) is False:
+    if pid_is_ours(payload) and pid_alive(payload.get("pid")) is False:
         return "stale", f"the process that declared it is gone ({who})"
     if age < -60:
         return "stale", f"its start time is {-age:.0f}s in the future ({who})"

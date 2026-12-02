@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T11:55:38+0800",
+ "generated_at": "2026-12-02T12:03:13+0800",
  "git": {
-  "branch": "bench-dev-improved-114552-agent1",
-  "head_sha": "807c5133",
-  "head_subject": "bench(113627): restore canonical null accuracy block in ledger (check_release_state ok)"
+  "branch": "bench-dev-improved-115705-agent1",
+  "head_sha": "db8a0e64",
+  "head_subject": "fix(A15): sweep a stale in_flight marker before the dirty sample (A1) + repair stale registry (114552)"
  },
  "summary": {
-  "cycles": 228,
+  "cycles": 229,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0016785379884938,
@@ -2747,6 +2747,18 @@
    "n": 228,
    "run_id": "114552",
    "created_at": "2026-12-02T11:55:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 229,
+   "run_id": "115705",
+   "created_at": "2026-12-02T12:03:11+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,

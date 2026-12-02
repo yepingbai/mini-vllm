@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 228**
+- accepted / 总轮次：**10 / 229**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -250,6 +250,7 @@
 | 226 | `112453` | 2026-12-02T11:35:57 | rejected | 1.000 | — → — | — → — | — → — | None/None | Tooling round: the A15 in_flight.json writer landed on prerelease at perf_index 1.0000 with gate_invoked=false (scripts/ + tests/ only, no timed-path delta). No gate by construction. |
 | 227 | `113627` | 2026-12-02T11:44:41 | rejected | 1.002 | 16.45 → 16.86 | 80.30 → 80.22 | 859 → 875 | None/None | A/A null measurement round: no candidate diff (both sides 390eae1), perf_index 1.0017, rejected by the 1.03 bar and by the prefill CV guard; recorded as the archive's 9th null sample. |
 | 228 | `114552` | 2026-12-02T11:55:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | Tooling round: A15 A1 sweep closes the crash edge in the in_flight marker lifecycle; no timed-path byte changed, no gate invoked (index 1.0 declared, not measured). |
+| 229 | `115705` | 2026-12-02T12:03:11 | rejected | 1.000 | — → — | — → — | — → — | None/None | Tooling round: A15 A2 makes pid evidence host-scoped, closing the foreign-marker delete and the pid-collision fail-open; no timed-path byte changed, no gate invoked (index 1.0 declared). |
 
 ## 读图规则
 

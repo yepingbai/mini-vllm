@@ -148,13 +148,16 @@ def _mark_in_flight(out_dir: Path, run_id: str) -> bool:
     leftover one after a ``SIGKILL``: ``created_at`` (the start time, and the
     only authoritative one -- ``st_mtime`` is reset by ``git checkout``/
     ``clone``), ``ttl_s`` (the age bound this marker declares, capped by the
-    reader), ``pid`` (dead means gone; alive proves nothing) and the ``run_id``
-    echo.  Written once and never refreshed.
+    reader), ``pid`` (dead means gone; alive proves nothing) and the ``host``
+    that pid belongs to (A2: a copied marker's number may name an unrelated
+    local process, so pid evidence only counts on the host that wrote it), and
+    the ``run_id`` echo.  Written once and never refreshed.
     """
     if _record_present(out_dir):
         return False
     (out_dir / IN_FLIGHT).write_text(json.dumps({
         "pid": os.getpid(),
+        "host": platform.node(),
         "run_id": run_id,
         "record": "comparison.json",
         "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
@@ -245,7 +248,8 @@ def _sweep_stale_in_flight(out_dir: Path) -> bool:
         except (OSError, ValueError):
             payload = {}
         pid = payload.get("pid") if isinstance(payload, dict) else None
-        if reader.pid_alive(pid) is True:
+        # A2: the pid veto is only evidence about a marker THIS host wrote.
+        if reader.pid_is_ours(payload) and reader.pid_alive(pid) is True:
             return False            # a live writer's marker is not ours to delete
     except Exception:
         return False                # no reader, no sweep: fail closed, keep the file

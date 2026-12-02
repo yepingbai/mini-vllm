@@ -445,6 +445,85 @@ def test_the_sweep_verdict_follows_check_evidence(tmp_path, payload):
 
 
 # --------------------------------------------------------------------------- #
+# rule 6: a pid only counts on the host that wrote it (A2)
+# --------------------------------------------------------------------------- #
+
+
+def _foreign_payload(*, pid=None, age_s=0.0, host="some-other-box"):
+    """A marker copied from another machine: its pid means nothing here."""
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%S%z",
+                          time.localtime(time.time() - age_s))
+    return {"host": host, "pid": _dead_pid() if pid is None else pid,
+            "run_id": "20261201-120000", "record": "comparison.json",
+            "created_at": stamp, "ttl_s": 1800}
+
+
+def test_the_marker_payload_declares_the_host_that_wrote_it(tmp_path):
+    """A2: without the host stamp, a copied pid is indistinguishable from ours."""
+    d = tmp_path / "20261202-115705"
+    d.mkdir()
+    assert run_gate._mark_in_flight(d, "20261202-115705") is True
+    payload = json.loads((d / SENTINEL).read_text(encoding="utf-8"))
+    assert payload["host"] == ce.HOST, (
+        f"the writer stamped {payload.get('host')!r} but this scan is {ce.HOST!r}; "
+        "a pid is only admissible evidence on the host that wrote the marker"
+    )
+
+
+def test_a_foreign_host_marker_is_not_provably_dead(tmp_path):
+    """A dead-looking pid from another box says nothing about our processes."""
+    d = tmp_path / "gate-out"
+    d.mkdir()
+    (d / SENTINEL).write_text(json.dumps(_foreign_payload()), encoding="utf-8")
+    state, why = ce.in_flight_state(str(d))
+    assert state == "live", (
+        "a foreign marker was called stale on a pid this host never ran: " + why
+    )
+
+
+def test_a_live_foreign_gate_is_not_swept_by_our_pid_table(tmp_path):
+    """The irreversible half: deleting another machine's declaration (A2)."""
+    d = tmp_path / "gate-out"
+    d.mkdir()
+    (d / SENTINEL).write_text(json.dumps(_foreign_payload()), encoding="utf-8")
+    assert run_gate._sweep_stale_in_flight(d) is False
+    assert (d / SENTINEL).is_file(), (
+        "the sweep unlinked a foreign live gate's declaration because the pid "
+        "happened to be free on this host"
+    )
+
+
+def test_an_aged_foreign_marker_is_swept_by_its_age(tmp_path):
+    """A2 must not make foreign leftovers immortal: the age bound still rules.
+
+    This is also the pid-collision case: the payload carries THIS process's pid,
+    which would read as alive and veto the sweep forever.  Because the marker is
+    foreign, the pid is inadmissible, the age bound decides, and the leftover is
+    swept like any other.
+    """
+    d = tmp_path / "gate-out"
+    d.mkdir()
+    (d / SENTINEL).write_text(json.dumps(
+        _foreign_payload(pid=os.getpid(), age_s=7000.0)), encoding="utf-8")
+    state, _why = ce.in_flight_state(str(d))
+    assert state == "stale"
+    assert run_gate._sweep_stale_in_flight(d) is True
+    assert not (d / SENTINEL).exists()
+
+
+def test_a_legacy_marker_without_a_host_keeps_todays_rule(tmp_path):
+    """Compat: no host stamp means "assume ours", or old leftovers are unjudgeable."""
+    d = tmp_path / "gate-out"
+    d.mkdir()
+    (d / SENTINEL).write_text(json.dumps({
+        "pid": _dead_pid(), "run_id": "20261201-120000",
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "ttl_s": 1800,
+    }), encoding="utf-8")
+    assert ce.in_flight_state(str(d))[0] == "stale"
+    assert run_gate._sweep_stale_in_flight(d) is True
+
+
+# --------------------------------------------------------------------------- #
 # rule 4: the reader must not honour a leftover (D2)
 # --------------------------------------------------------------------------- #
 
