@@ -160,8 +160,9 @@ def tests_passed(payload) -> bool | None:
 
     ``None``
         *not assessed*: no ``pytest.json`` beside the comparison, a
-        ``skipped`` suite (``passed: null``), or a shape this reader does not
-        understand.  Recording a pass here would fabricate a green square; a
+        ``skipped`` suite (``passed: null``), a zero-collection suite
+        (``{"passed": 0, "failed": 0}`` -- nothing was measured, so nothing can
+        be certified), or a shape this reader does not understand.  Recording a pass here would fabricate a green square; a
         failure would claim a measured breach that never happened.
     ``True``
         only for an explicit ``"passed": true``.
@@ -184,7 +185,15 @@ def tests_passed(payload) -> bool | None:
     # tri-state is preserved.
     failed = payload.get("failed")
     if isinstance(passed, int) and isinstance(failed, int):
-        return failed == 0
+        if failed:
+            return False
+        # Green also needs at least one measured test.  ``{"passed": 0,
+        # "failed": 0}`` is what pytest leaves behind when it collects or runs
+        # nothing (exit 5, or every test skipped); reading that as green
+        # certified a square for a suite that never ran.  Nothing measured is
+        # *not assessed*, not a measured failure, so it stays ``None``:
+        # ``accuracy_gate`` demands ``0 < total`` for the same reason.
+        return True if passed > 0 else None
     return None
 
 
