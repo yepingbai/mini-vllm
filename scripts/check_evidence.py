@@ -42,6 +42,11 @@ yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
 import argparse, csv, json, math, os, random, re, statistics, sys
 GEN2, BAR = "180002", 1.03
+# A15: the sentinel an operator/run_gate writes while a gate dir is being staged.
+# It is a DECLARATION that the dir is not evidence yet; it is only honoured when no
+# ledger row already claims the cycle (a row means the dir IS evidence, so a marker
+# left on top of it is a stale artifact and must fail closed).
+IN_FLIGHT = "in_flight.json"
 REQUIRED = ("cycle", "kind", "reason", "decision", "perf_index", "changed_files",
             "timed_path_untouched", "test_suite")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1264,6 +1269,34 @@ def check_ledger_identity(rep, paths, identity_counts=None):
                 f"multiplied", fp, loc(fp, '"gate_artifact"'))
 
 
+def recorded_cycles(paths):
+    """Cycles a ledger row already claims (run_id, or the dir its gate_artifact names).
+
+    A15 uses this single fact to tell "in flight" from "already evidence": the
+    marker is honoured only for a cycle no row mentions.
+    """
+    root = ledger_root(paths)
+    seen = set()
+    if not root or not os.path.isdir(root):
+        return seen
+    for name in sorted(os.listdir(root)):
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, name), encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        if d.get("run_id"):
+            seen.add(str(d["run_id"]))
+        m = re.search(r"/gates/([^/]+)/", str(d.get("gate_artifact") or "").replace("\\", "/"))
+        if m:
+            seen.add(m.group(1))
+    return seen
+
+
 def find_gates():
     env = os.environ.get("MINI_VLLM_GATES")
     if env:
@@ -1312,7 +1345,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         if os.path.isfile(p):
             dirs.append(os.path.dirname(os.path.abspath(p)))
         elif os.path.isdir(p):
-            if any(os.path.exists(os.path.join(p, n)) for n in ("no_gate.json", "gate.json")):
+            if any(os.path.exists(os.path.join(p, n)) for n in ("no_gate.json", "gate.json", IN_FLIGHT)):
                 dirs.append(p)
             elif is_modern(os.path.basename(p.rstrip("/"))):
                 dirs.append(p)
@@ -1340,8 +1373,26 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # could cite another cycle's measurement and pass every arm here.
     check_ledger_identity(rep, paths, identity_counts)
     scanned = skipped = 0
+    recorded = (recorded_cycles(paths)
+                if any(os.path.exists(os.path.join(dp, IN_FLIGHT)) for dp in dirs)
+                else set())
     for dp in sorted(set(dirs)):
         cyc = os.path.basename(dp.rstrip("/"))
+        marker = os.path.join(dp, IN_FLIGHT)
+        if os.path.exists(marker):
+            if cyc in recorded:
+                add(rep, cyc, "ERROR", "A15-inflight-recorded",
+                    f"{IN_FLIGHT} is present on a cycle a ledger row already claims, so "
+                    f"the marker is stale: the dir is evidence now, and a marker left on "
+                    f"it would silently excuse the next scan. Delete it in the same commit "
+                    f"that records the row.", marker, ":1")
+                scanned += bool(check_dir(dp, cyc, rep))
+            else:
+                add(rep, cyc, "WARN", "A15-inflight-skip",
+                    f"{IN_FLIGHT} declares this dir in flight and no ledger row claims "
+                    f"cycle {cyc}, so its half-written record is skipped rather than judged "
+                    f"(A8/A9 stay for a scan that examined nothing)", marker, ":1")
+            continue
         if since and cyc < since:
             skipped += 1
             continue

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T10:29:51+0800",
+ "generated_at": "2026-12-02T10:41:20+0800",
  "git": {
-  "branch": "bench-dev-improved-102416-agent1",
-  "head_sha": "fe3d599f",
-  "head_subject": "bench(101136): no_gate ledger + dashboard (no qualifying proposal, rejected, perf_index n/a)"
+  "branch": "bench-dev-improved-103024-agent1",
+  "head_sha": "076a85a0",
+  "head_subject": "bench(102416): no_gate ledger + dashboard (no qualifying proposal, rejected, perf_index n/a)"
  },
  "summary": {
-  "cycles": 221,
+  "cycles": 222,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.1659242746272722,
@@ -2663,6 +2663,18 @@
    "n": 221,
    "run_id": "102416",
    "created_at": "2026-12-02T10:29:48+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 222,
+   "run_id": "103024",
+   "created_at": "2026-12-02T10:41:17+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,

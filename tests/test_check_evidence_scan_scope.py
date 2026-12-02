@@ -12,6 +12,7 @@ whole-archive root yielded no evidence dir" (A9), not on scanned == 0 alone:
 an explicitly named pre-schema dir exists, was examined, and stays green.
 """
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -78,6 +79,54 @@ def test_a_named_pre_schema_dir_is_still_examined_and_green(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "scanned 0 evidence dir(s)" in out
     assert "RESULT: PASS" in out
+
+
+def _staged(tmp_path, cyc="999999"):
+    """A gate dir that holds an in-flight marker and a half-written record."""
+    d = tmp_path / "benchmarks" / "results" / "gates" / cyc
+    d.mkdir(parents=True)
+    ledger = tmp_path / "benchmarks" / "ledger"
+    ledger.mkdir()
+    # A10 refuses an index that holds no row at all, so the tree needs one
+    # unrelated row for the scan to reach A15 at all.
+    (ledger / "999998.json").write_text('{"run_id": "999998", "decision": "rejected"}',
+                                        encoding="utf-8")
+    (d / "in_flight.json").write_text('{"pid": 1}', encoding="utf-8")
+    (d / "no_gate.json").write_text('{"cycle": "%s"}' % cyc, encoding="utf-8")
+    return d
+
+
+def test_an_in_flight_marker_skips_a_half_written_dir(tmp_path, capsys):
+    """A15: the dir is a declaration, not evidence, so it is not judged yet.
+
+    run_gate/publish stage a gate dir before the record is complete; judging it
+    mid-write produces a permanent ERROR for a cycle that has no ledger row.
+    """
+    d = _staged(tmp_path)
+    assert ce.main([str(d), "--baseline", str(BASELINE)]) == 0
+    out = capsys.readouterr().out
+    assert "A15-inflight-skip" in out
+    assert "scanned 0 evidence dir(s)" in out
+    assert "RESULT: PASS" in out
+
+
+def test_an_in_flight_marker_on_a_recorded_cycle_fails_closed(tmp_path, capsys):
+    """A15 must not excuse a dir that is already evidence.
+
+    Once a ledger row claims the cycle the marker is a stale artifact left on
+    top of real evidence, and honouring it would silence the next scan.
+    """
+    d = _staged(tmp_path)
+    ledger = tmp_path / "benchmarks" / "ledger"
+    (ledger / "999999.json").write_text(json.dumps({
+        "schema_version": 2, "run_id": "999999", "decision": "rejected",
+        "gate_artifact": "benchmarks/results/gates/999999/no_gate.json",
+    }), encoding="utf-8")
+    assert ce.main([str(d), "--baseline", str(BASELINE)]) == 1
+    out = capsys.readouterr().out
+    assert "A15-inflight-recorded" in out
+    assert "A15-inflight-skip" not in out
+    assert "RESULT: FAIL" in out
 
 
 if __name__ == "__main__":

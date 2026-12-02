@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 221**
+- accepted / 总轮次：**10 / 222**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -243,6 +243,7 @@
 | 219 | `095948` | 2026-12-02T10:11:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | Tests-only cycle: the only proposal worth approving pins the accepted 091641 widened-prefill contract at engine level (token identity + pool restore), and no lane found a lever above the bar (measured ceilings: sched 1.0059, samp 1.0044, mem 1.0153, kv 1.012, lin sign-inconsistent). No gate burned: the change cannot move the timed path, so the honest expectation is 1.000 inside the 0.97-1.03 null band. |
 | 220 | `101136` | 2026-12-02T10:23:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | No lane produced a lever above the bar (highest ceiling 1.0296) and the cycle's headline hypothesis was falsified before a proposal was written: embed_head.py:47-52 already slices the LM head to the last prefill token, so prefill pays M=1 logits (14.4 ms) not M=512 (306.8 ms). No gate was burned on an unchanged tree. |
 | 221 | `102416` | 2026-12-02T10:29:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | No single variable clears perf_index >= 1.03. The refused bundle measured 1.0177 (huge-page arena, gate 231304) x 1.0153 (LM head panels 4->8 on rows==1, bit-exact at M=1 but 1.76x slower at M=8); bias-corrected the arena is 1.0103, inside the <1.02 noise rule, so no gate was burned on a known sub-threshold edit (060012/061009/065006/083006 precedent). Highest surviving ceiling is corr 1.0296, 0.1044% short. |
+| 222 | `103024` | 2026-12-02T10:41:17 | rejected | 1.000 | — → — | — → — | — → — | None/None | No admissible performance variable: the falsification round shrank the map instead of promoting a lever. sched 1.00557 (full per-callable census, 0.000 ms unaccounted), kv 1.0157 (200.7 us/layer was a high-load figure; 162.1 quiet -> 4.54 ms of 99.69), lin 1.0148-1.0159 (P4->P8 = 1.2563, P8 at the 63.0 GB/s read wall; 1.0927 needs 88.5 GB/s), mem 1.010242 (offset is cbrt(1.022312); most-favourable reading 1.019088), samp 1.0020 (whole-argmax deletion), corr 1.03066 raw for #14 on the gate's own denominators (recorded 1.0296 used in-run ones; ~1.025 de-biased; patch no longer applies), meth sd 0.900 pp -> P 1.43%, threshold mu ~ 1.039. Highest surviving ceiling 1.019 vs a 1.039 threshold, so no gate. perf_index 1.0000 is a declaration, not a measurement: the diff touches only scripts/ and tests/, the runtime is byte-identical to 076a85a. |
 
 ## 读图规则
 
