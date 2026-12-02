@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T22:58:08+0800",
+ "generated_at": "2026-12-02T23:06:47+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "3d0e6090",
-  "head_subject": "bench: publish artifacts for 225002 (v010)"
+  "branch": "bench-dev-improved-230001-agent1",
+  "head_sha": "78b43a57",
+  "head_subject": "wip(gate): floor the judged field's usable sample count, not only the throughput count"
  },
  "summary": {
-  "cycles": 291,
+  "cycles": 292,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0609380240182062,
@@ -3503,6 +3503,18 @@
    "n": 291,
    "run_id": "225002",
    "created_at": "2026-12-02T22:56:44+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 292,
+   "run_id": "230001",
+   "created_at": "2026-12-02T23:06:39+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
