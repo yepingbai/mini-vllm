@@ -126,6 +126,34 @@ class Config:
     def vocab_size(self) -> int:
         return int(self.hf_config.vocab_size)
 
+
+def token_id_upper_bound(vocab_size: int, tokenizer: object | None = None) -> int:
+    """The exclusive upper bound on token ids that are addressable end to end.
+
+    ``vocab_size`` is the embedding table's row count, i.e. the ids the model can
+    *represent* as vectors.  It is not the ids it can *name*: Qwen3-0.6B ships a
+    151936-row table while its tokenizer names 151669 tokens, so 267 ids in
+    ``[151669, 151936)`` embed fine but ``convert_ids_to_tokens`` maps them to
+    ``None`` and ``decode`` returns the empty string.  A token id arriving as a
+    plain ``list[int]`` therefore passes every existing check (the HTTP schema
+    only wants ``int``, the engine only asks whether the id fits the table), gets
+    prefilled, and produces an empty completion with no error at all -- silent
+    data loss for anyone streaming token ids.  Bounding the domain by the smaller
+    of the two turns that into an ordinary refusal.
+
+    A tokenizer that reports no usable length (or no tokenizer at all) leaves the
+    table bound in force, which is the pre-existing behaviour.
+    """
+    limit = int(vocab_size)
+    if tokenizer is not None:
+        try:
+            named = len(tokenizer)
+        except TypeError:  # a tokenizer that is not sized cannot narrow anything
+            named = 0
+        if isinstance(named, int) and 0 < named < limit:
+            limit = named
+    return limit
+
     @property
     def num_hidden_layers(self) -> int:
         return int(self.hf_config.num_hidden_layers)

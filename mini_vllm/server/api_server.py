@@ -23,6 +23,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
 import mini_vllm
+from mini_vllm.config import token_id_upper_bound
 from mini_vllm.engine.async_engine import AsyncLLMEngine
 from mini_vllm.sampling_params import SamplingParams, check_seed_overflow
 from mini_vllm.server.protocol import (
@@ -75,7 +76,13 @@ def _model_vocab_size(engine) -> int | None:
         return None
     if isinstance(vocab_size, bool) or not isinstance(vocab_size, int) or vocab_size <= 0:
         return None
-    return vocab_size
+    # The table is wider than the tokenizer on real checkpoints (Qwen3-0.6B: 151936
+    # rows vs 151669 named tokens), and an id in the gap embeds but decodes to ''.
+    try:
+        tokenizer = engine.tokenizer
+    except Exception:  # noqa: BLE001 - fall back to the table bound
+        tokenizer = None
+    return token_id_upper_bound(vocab_size, tokenizer)
 
 
 def _first_invalid_token_id(prompt: list[int], vocab_size: int) -> int | None:

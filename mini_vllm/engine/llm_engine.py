@@ -9,7 +9,7 @@ import torch.multiprocessing as mp
 from transformers import AutoTokenizer
 from tqdm.auto import tqdm
 
-from mini_vllm.config import Config
+from mini_vllm.config import Config, token_id_upper_bound
 from mini_vllm.engine.model_runner import ModelRunner
 from mini_vllm.engine.outputs import StepOutput
 from mini_vllm.engine.scheduler import Scheduler
@@ -92,7 +92,11 @@ class LLMEngine:
         # extremes decide it exactly, and the last chance to do so is here.
         if prompt:
             low, high = min(prompt), max(prompt)
-            vocab_size = self.config.vocab_size
+            # The table bound alone is too generous: an id between the tokenizer's
+            # vocabulary and the table's row count embeds happily and decodes to
+            # ``''``, so the request would succeed with empty text (filed as
+            # l200128). A tokenizer that cannot be sized keeps the wider bound.
+            vocab_size = token_id_upper_bound(self.config.vocab_size, self.tokenizer)
             if low < 0 or high >= vocab_size:
                 raise ValueError(
                     f"prompt token id {low if low < 0 else high} is outside the "
