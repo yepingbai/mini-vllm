@@ -20,12 +20,12 @@
 
 | 项 | 数量 |
 | --- | --- |
-| ledger 条目总数 | 216 |
-| 可引用的 G4 绿点（`measured_clean`） | **51** |
+| ledger 条目总数 | 217 |
+| 可引用的 G4 绿点（`measured_clean`） | **52** |
 | 已实测但不稳定（`measured_unstable`） | 4 |
 | 记录 true 但结构上未测（`recorded_true_unmeasured`） | **23** |
 | 未评估（`not_assessed`） | 138 |
-| 有 metrics 的条目 | 55 |
+| 有 metrics 的条目 | 56 |
 | 有 metrics 却改变判定的条目 | **0** |
 | true → false（把实测干净误判成失败） | **0** |
 | `recorded_g4 != structural_g4` 的条目 | 23 |
@@ -36,7 +36,7 @@
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | accepted | 9 | 0 | 0 | 0 | 0 | 0 | 9 |
 | inconclusive | 1 | 3 | 0 | 0 | 0 | 0 | 4 |
-| rejected | 41 | 1 | 23 | 0 | 138 | 0 | 203 |
+| rejected | 42 | 1 | 23 | 0 | 138 | 0 | 204 |
 
 ### 不变量（历史条目豁免，之后一条都不许再犯）
 
@@ -265,5 +265,6 @@
 | 075357 | rejected | true | true | measured | 已实测·干净 | comparison.json |
 | 080448 | rejected | true | true | measured | 已实测·干净 | comparison.json |
 | 082254 | accepted | true | true | measured | 已实测·干净 | comparison.json |
+| 085813 | rejected | true | true | measured | 已实测·干净 | comparison.json |
 
-ledger digest: `sha256:3cab36c72872e24f3031b0492cceebf38b64851c4d9f05d0ef09d8bbda633acc`
+ledger digest: `sha256:ca089e21c30037111545d26b816005728c7e3795ff6d89537db77241b5c201a5`
