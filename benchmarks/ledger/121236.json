@@ -45,5 +45,14 @@
     "G6_merge": false
   },
   "main_touched": false,
-  "gate_duration_s": null
+  "gate_duration_s": null,
+  "errata": [
+    {
+      "target": "this row's own reason/notes strings, as rendered in benchmarks/results/PERF_TREND.md row 231",
+      "claim": "'landed the post_freeze_same_sha block approved-but-unbuilt at 120335 (additive, frozen envelope untouched, checker output byte-identical)'",
+      "defect": "FALSE. The block did not land: commit e88e3a9 (the commit this row describes) changed 12 files and benchmarks/results/gates/aa_calibration/summary.json was not among them; `git show e88e3a9:benchmarks/results/gates/aa_calibration/summary.json | grep -c post_freeze` == 0. The block survived only in dsh_output/cycle-120335/meth/inserted_block.json. gates/121236/pytest.json:note repeats the same false claim with a fabricated +12/-0 diff.",
+      "correction": "actually landed in cycle 122003 (see benchmarks/ledger/122003.json errata and the post_freeze_same_sha block in summary.json, now 4 draws incl. 122003)",
+      "policy": "superseded, not rewritten: the historical reason/notes strings above are left intact so the published trend keeps its history; this field is the correction of record."
+    }
+  ]
 }
