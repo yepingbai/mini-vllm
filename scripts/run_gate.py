@@ -509,6 +509,33 @@ class BenchServer:
                 self.log.close()
 
 
+def pass_windows(rounds: int) -> list[tuple[str, int, int, tuple[str, str]]]:
+    """Split ``rounds`` into the two opposite-start-order passes.
+
+    A/A calibration showed that the *second* server started is ~2% faster even
+    with identical code (page-cache/hugepage/clock order effects), so the round
+    range is cut in two passes that start the servers in opposite order and let
+    the pooled medians cancel that bias.
+
+    The cancellation is only exact when the two passes are the same length.
+    ``(rounds + 1) // 2`` -- the previous form -- hands the extra round of an
+    odd ``rounds`` to the baseline-first pass, and in that pass the *candidate*
+    is the second server, so the leftover of the bias lands on the candidate:
+    ~+0.67% at ``--rounds 3``, in the direction that can turn a failing gate
+    into a passing one.  Floor division keeps the documented even geometry
+    (``--rounds 4`` -> 2 + 2) byte-identical and gives the leftover round to
+    the candidate-first pass, where the baseline is the second server, so an
+    odd run errs against the candidate instead of for it.
+    """
+    if rounds < 1:
+        raise ValueError(f"rounds must be >= 1, got {rounds}")
+    first = rounds // 2
+    return [
+        ("baseline-first", 0, first, ("baseline", "candidate")),
+        ("candidate-first", first, rounds, ("candidate", "baseline")),
+    ]
+
+
 def main() -> None:
     args = parse_args()
     if args.rounds < MIN_ROUNDS_FOR_CONSISTENCY and not args.no_consistency:
@@ -607,15 +634,9 @@ def main() -> None:
             "baseline": {case: [] for case in CASES},
             "candidate": {case: [] for case in CASES},
         }
-        # A/A calibration showed that the *second* server started is ~2% faster
-        # even with identical code (page-cache/hugepage/clock order effects).
-        # Split the rounds into two passes with opposite start order and let the
-        # pooled medians cancel that bias.  Each pass restarts both engines.
-        first = (args.rounds + 1) // 2
-        passes = [
-            ("baseline-first", 0, first, ("baseline", "candidate")),
-            ("candidate-first", first, args.rounds, ("candidate", "baseline")),
-        ]
+        # Both passes restart both engines; see pass_windows() for why the split
+        # has to be equal length to cancel the second-server bias.
+        passes = pass_windows(args.rounds)
         abba = [("baseline", 0), ("candidate", 0), ("candidate", 1), ("baseline", 1)]
         baab = [("candidate", 0), ("baseline", 0), ("baseline", 1), ("candidate", 1)]
         for pass_index, (label, lo, hi, start_order) in enumerate(passes):
