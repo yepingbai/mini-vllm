@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T16:22:41+0800",
+ "generated_at": "2026-12-02T16:35:22+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "b6657c74",
-  "head_subject": "wip(sequence): pin each request's KV block geometry at admission"
+  "head_sha": "1500b630",
+  "head_subject": "wip(sampling): refuse non-string stop entries at admission"
  },
  "summary": {
-  "cycles": 256,
+  "cycles": 257,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3083,6 +3083,18 @@
    "n": 256,
    "run_id": "162001",
    "created_at": "2026-12-02T16:22:33+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 257,
+   "run_id": "163002",
+   "created_at": "2026-12-02T16:34:14+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,

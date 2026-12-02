@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 256**
+- accepted / 总轮次：**10 / 257**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -278,6 +278,7 @@
 | 254 | `160003-r2` | 2026-12-02T16:04:45 | rejected | 1.000 | — → — | — → — | — → — | None/None | Correctness landing at the request boundary (no_gate, no gate burned): prompt token ids were never checked for integrality, so a fractional id was silently truncated by torch.tensor(dtype=torch.int64) -- the engine answered the completion for a prompt the caller never sent -- and one NaN id passed the range guard, raised inside prepare_prefill after the scheduler charged its blocks, and left a sequence stranded with no detokenizer, wedging every later generate() with KeyError. Now refused with a named ValueError in Sequence.__init__. Red first: 4 failed / 1 passed unpatched, 5 passed patched; full suite 1112 passed. perf_index 1.0: one isinstance loop per admitted request, off the decode loop. |
 | 255 | `161020` | 2026-12-02T16:13:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | api_key that cannot authenticate is refused at create_app instead of being handed to a fail-open _authorize; 7 red / 2 control-green on the unpatched tree, 9 passed patched, full suite 1121 passed |
 | 256 | `162001` | 2026-12-02T16:22:33 | rejected | 1.000 | — → — | — → — | — → — | None/None | Sequence captures its block size at admission instead of resolving it through process-global class state; 4 red / 1 control-green on the unpatched tree, 5 passed patched, adjacency 43 passed, full suite 1126 passed |
+| 257 | `163002` | 2026-12-02T16:34:14 | rejected | 1.000 | — → — | — → — | — → — | None/None | SamplingParams refuses a non-string stop (and a bare scalar) by name at admission instead of letting the detokenizer's len() kill the engine thread; 6 red / 4 control-green on the unpatched tree, 10 passed patched, adjacency 38 passed, full suite 1136 passed |
 
 ## 读图规则
 
