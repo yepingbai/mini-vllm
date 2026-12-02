@@ -355,6 +355,6 @@
 | 011837 | rejected | false | false | measured | 已实测·不稳定 | comparison.json |
 | 013045 | rejected | false | false | measured | 已实测·不稳定 | comparison.json |
 | 014232 | rejected | false | false | measured | 已实测·不稳定 | comparison.json |
-| 015313 | rejected | false | false | measured | 已实测·不稳定 | — |
+| 015313 | rejected | false | false | measured | 已实测·不稳定 | comparison.json |
 
-ledger digest: `sha256:67f9497836477af8ae57698172be179f3c868b94e417b478a5c9969a6d84555e`
+ledger digest: `sha256:bde5037dbc12597d03d33184429decdda0958164d08acc8e4c85b8ddd19e05fc`

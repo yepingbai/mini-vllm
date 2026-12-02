@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T02:11:22+0800",
+ "generated_at": "2026-12-03T02:12:48+0800",
  "git": {
-  "branch": "bench-dev-improved-015313-agent1",
-  "head_sha": "114a54a6",
-  "head_subject": "wip(threads): widen prefill only for a long single-sequence prefill"
+  "branch": "prerelease",
+  "head_sha": "1e037ce7",
+  "head_subject": "chore(ledger): record 015313 rejected (CV-only) and file the thread-reachability finding"
  },
  "summary": {
   "cycles": 307,
