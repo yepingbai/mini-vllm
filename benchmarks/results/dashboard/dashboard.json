@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T17:24:20+0800",
+ "generated_at": "2026-12-02T17:25:20+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "8f31fa35",
-  "head_subject": "fix(cycle_guard): a refused start must not exit 0"
+  "head_sha": "91a08b58",
+  "head_subject": "bench: publish artifacts for 172001"
  },
  "summary": {
   "cycles": 262,
