@@ -415,6 +415,28 @@ def summarise(entries: list[dict], run_id: str | None) -> str:
     return "\n".join(lines)
 
 
+def push_branch_refusal(current_branch: str | None) -> str | None:
+    """Why ``--push`` must be refused on this branch, or ``None`` when allowed.
+
+    ``--push`` runs ``git push origin prerelease``, which pushes whatever *SHA*
+    HEAD is: from a cycle branch that fast-forwards ``origin/prerelease`` onto a
+    ``bench-dev-improved-*`` commit, silently publishing an unmerged candidate.
+    Only a literal ``prerelease`` checkout may push; a detached HEAD and an empty
+    probe are refused too, because neither can be shown to be prerelease.
+    """
+    if current_branch == "prerelease":
+        return None
+    if not current_branch or current_branch == "HEAD":
+        shown = "detached HEAD"
+    else:
+        shown = f"branch {current_branch}"
+    return (
+        f"refusing to push: HEAD is on {shown}, not prerelease. --push would "
+        "fast-forward origin/prerelease onto these commits; merge to prerelease "
+        "first, or drop --push to publish locally."
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="publish bench artifacts for the current cycle")
     parser.add_argument("--run-id", default="", help="cycle run_id to freeze as a version")
@@ -434,6 +456,13 @@ def main() -> int:
 
     started = time.time()
     branch = git("rev-parse", "--abbrev-ref", "HEAD", check=False)
+    if args.push:
+        # Before any file is written or committed: a wrong-branch push is not
+        # recoverable by re-running, and it publishes an unmerged candidate.
+        refusal = push_branch_refusal(branch)
+        if refusal is not None:
+            say(refusal)
+            return 2
     if branch != "prerelease":
         say(f"! 当前分支是 {branch or '?'}，不是 prerelease；产物应只落在 prerelease 上")
 
