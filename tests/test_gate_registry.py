@@ -80,7 +80,7 @@ HISTORICAL_VOID_GREENS = (
 #: predicate measures, and G4 is false for any run the harness cannot certify.
 MEASURED_UNSTABLE = (
     "010008", "015004", "021011", "023005", "113627", "122003", "210135",
-    "212458", "215701", "001005",
+    "212458", "215701", "001005", "002004",
 )
 
 
