@@ -74,25 +74,42 @@ class BlockManager:
     def kv_cache_usage(self) -> float:
         return 1.0 - len(self.free_block_ids) / len(self.blocks)
 
-    def _retract_hash(self, block: Block) -> None:
-        """Drop ``block``'s prefix hash, unless another *live* block holds it.
+    def _handoff_hash(self, block: Block) -> bool:
+        """Point the index at a live twin of ``block``; True if the entry moved.
 
         ``hash_to_block_id`` keeps one entry per prefix hash, so when two
         identical prompts are resident the later registration owns the entry.
-        Recycling the owner therefore does not mean the prefix is gone: a live
-        twin may still hold the same tokens under the same hash, and deleting
-        the entry would make ``can_allocate`` report the prefix as uncached --
-        which shows up as a spurious "KV cache is too small" refusal for a
-        request whose whole prefix is already resident.  Hand the entry to a
-        surviving holder first; drop it only when the last one is recycled.
+        That is fine while both live, but an owner heading for the free list
+        should leave the entry with the *live* twin: ``can_allocate`` only
+        discounts a cached block whose owner is still in ``used_block_ids``, so
+        an entry pointing at a free block charges a fresh block for a prefix
+        that is resident, and can refuse a request that would otherwise fit.
+
+        Unlike :meth:`_retract_hash` this never deletes: a freed block keeps its
+        KV on purpose (that is what makes a finished prompt's cache reusable),
+        so with no live holder the entry must stay where it is.
         """
         if block.hash == -1 or self.hash_to_block_id.get(block.hash) != block.block_id:
-            return
+            return False
         for other in self.blocks:
             if other is not block and other.hash == block.hash and other.ref_count > 0:
                 self.hash_to_block_id[block.hash] = other.block_id
-                return
-        del self.hash_to_block_id[block.hash]
+                return True
+        return False
+
+    def _retract_hash(self, block: Block) -> None:
+        """Drop ``block``'s prefix hash, unless another *live* block holds it.
+
+        Called on the recycling path, where the block's KV is about to be
+        overwritten: the index must stop describing it.  Recycling the owner
+        does not mean the prefix is gone -- a live twin may still hold the same
+        tokens under the same hash -- so hand the entry over first and drop it
+        only when the last holder is recycled.
+        """
+        if self._handoff_hash(block):
+            return
+        if block.hash != -1 and self.hash_to_block_id.get(block.hash) == block.block_id:
+            del self.hash_to_block_id[block.hash]
 
     def _allocate_block(self) -> int:
         block_id = self.free_block_ids.popleft()
@@ -105,6 +122,18 @@ class BlockManager:
 
     def _deallocate_block(self, block_id: int) -> None:
         assert self.blocks[block_id].ref_count == 0
+        # A finished sequence rarely has its blocks recycled by ``_allocate_block``
+        # first, so this is the path that actually retires most owners.  The block
+        # still holds its ``hash`` and its ``token_ids`` here, and if it owns the
+        # index entry the twin that shares that prefix must inherit it *now*:
+        # after the block reaches the free list ``can_allocate`` would read its id,
+        # match the token ids, count a cached block, and then charge a fresh block
+        # for the same prefix anyway (only owners in ``used_block_ids`` are
+        # discounted) -- a spurious "KV cache is too small" refusal for a request
+        # whose prefix is fully resident.  The entry is not deleted: the freed
+        # block's KV is still valid and reusable, and ``_allocate_block`` retracts
+        # it for real once the block is actually recycled.
+        self._handoff_hash(self.blocks[block_id])
         self.used_block_ids.discard(block_id)
         self.free_block_ids.append(block_id)
 
