@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 220**
+- accepted / 总轮次：**10 / 221**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -242,6 +242,7 @@
 | 218 | `091641` | 2026-12-02T09:58:30 | accepted | 1.166 | 15.99 → 16.59 | 80.02 → 80.25 | 1335 → 877 | 12/12 | perf_index 1.1659 vs the 1.03 bar, driven by one variable: the process-wide intra-op pool was created once at --threads=8, which is the decode working point, and prefill (a compute-bound GEMM phase) keeps scaling past it. Raising torch.set_num_threads to min(cpu_count//2,16)=16 only around the prefill forward, and restoring the configured count in a finally, moved prefill_512 ttft 1335.4 -> 876.6 ms (1.523x, all four rounds 1.40-1.55) and left decode alone: decode_b8 80.02 -> 80.25 tok/s (1.0029), decode_b1 15.99 -> 16.59 tok/s (1.0375). Accuracy exact 12/12 on the release golden (sha 654aaf2a...), suite 994 passed / 0 failed. |
 | 219 | `095948` | 2026-12-02T10:11:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | Tests-only cycle: the only proposal worth approving pins the accepted 091641 widened-prefill contract at engine level (token identity + pool restore), and no lane found a lever above the bar (measured ceilings: sched 1.0059, samp 1.0044, mem 1.0153, kv 1.012, lin sign-inconsistent). No gate burned: the change cannot move the timed path, so the honest expectation is 1.000 inside the 0.97-1.03 null band. |
 | 220 | `101136` | 2026-12-02T10:23:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | No lane produced a lever above the bar (highest ceiling 1.0296) and the cycle's headline hypothesis was falsified before a proposal was written: embed_head.py:47-52 already slices the LM head to the last prefill token, so prefill pays M=1 logits (14.4 ms) not M=512 (306.8 ms). No gate was burned on an unchanged tree. |
+| 221 | `102416` | 2026-12-02T10:29:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | No single variable clears perf_index >= 1.03. The refused bundle measured 1.0177 (huge-page arena, gate 231304) x 1.0153 (LM head panels 4->8 on rows==1, bit-exact at M=1 but 1.76x slower at M=8); bias-corrected the arena is 1.0103, inside the <1.02 noise rule, so no gate was burned on a known sub-threshold edit (060012/061009/065006/083006 precedent). Highest surviving ceiling is corr 1.0296, 0.1044% short. |
 
 ## 读图规则
 
