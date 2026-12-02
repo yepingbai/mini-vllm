@@ -1,0 +1,11 @@
+{
+ "passed": 1295,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1295,
+ "raw": "1295 passed, 1 warning in 46.8s",
+ "command": "python -m pytest -q",
+ "new_tests": [],
+ "note": "Row-keyed panel plan changes no test count: the three pin tests and the lm-head test were updated in place rather than added."
+}
