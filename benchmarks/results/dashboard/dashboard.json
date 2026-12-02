@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T10:49:58+0800",
+ "generated_at": "2026-12-02T11:09:53+0800",
  "git": {
-  "branch": "bench-dev-improved-104154-agent1",
-  "head_sha": "b137fa3a",
-  "head_subject": "bench(103024): no_gate ledger + A15 in-flight sentinel (rejected, perf_index 1.0000)"
+  "branch": "bench-dev-improved-105040-agent1",
+  "head_sha": "d5ccac2e",
+  "head_subject": "bench(104154): no_gate ledger + CLOSED_DOORS errata (rejected, perf_index 1.0000)"
  },
  "summary": {
-  "cycles": 223,
+  "cycles": 224,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.1659242746272722,
@@ -2687,6 +2687,18 @@
    "n": 223,
    "run_id": "104154",
    "created_at": "2026-12-02T10:49:56+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 224,
+   "run_id": "105040",
+   "created_at": "2026-12-02T11:09:51+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
