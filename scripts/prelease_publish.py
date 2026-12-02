@@ -439,6 +439,48 @@ def summarise(entries: list[dict], run_id: str | None) -> str:
     return "\n".join(lines)
 
 
+#: Paths ``--commit`` is allowed to stage: the derived artifacts this tool renders.
+#: Anything else under ``benchmarks/`` is source (``make_trend.py``,
+#: ``make_live_dashboard.py``, ``bench_gate.py``, ``golden/`` ...) and a cycle that
+#: edits it must say so in its own commit.
+DERIVED_ROOTS = ("benchmarks/results/", "benchmarks/ledger/", "benchmarks/figs/")
+DERIVED_FILES = ("benchmarks/PERF_TREND.md",)
+
+
+def is_derived_artifact(path: str) -> bool:
+    return path.startswith(DERIVED_ROOTS) or path in DERIVED_FILES
+
+
+def commit_sweep_violations(porcelain: str) -> list[str]:
+    """Dirty paths that ``--commit`` would sweep but does not own.
+
+    ``--commit`` stages with ``git add -A benchmarks``, i.e. the whole subtree.  A
+    working tree that also carries an in-progress edit to a *source* file under
+    ``benchmarks/`` therefore ends up inside the "publish artifacts" commit: run
+    209999's publish commit swept a half-written ``benchmarks/make_trend.py``, and
+    the commit message gives a reader no reason to look at it.  The tool knows
+    exactly which paths it renders, so anything else dirty is refused instead of
+    silently adopted -- a publish commit should contain artifacts and nothing else.
+
+    ``porcelain`` is ``git status --porcelain`` output: ``XY <path>``, with renames
+    as ``XY <old> -> <new>`` (both sides are judged) and paths possibly quoted.
+    """
+    foreign: set[str] = set()
+    for line in porcelain.splitlines():
+        if len(line) < 4 or line[2] != " ":
+            continue
+        body = line[3:]
+        if " -> " in body:
+            candidates = body.split(" -> ", 1)
+        else:
+            candidates = [body]
+        for candidate in candidates:
+            path = candidate.strip().strip('"')
+            if path and not is_derived_artifact(path):
+                foreign.add(path)
+    return sorted(foreign)
+
+
 def push_branch_refusal(current_branch: str | None) -> str | None:
     """Why ``--push`` must be refused on this branch, or ``None`` when allowed.
 
@@ -636,6 +678,16 @@ def main() -> int:
         return 1
 
     if args.commit:
+        swept = commit_sweep_violations(git("status", "--porcelain", check=False))
+        if swept:
+            say("")
+            say(
+                f"--commit: {len(swept)} dirty path(s) are not artifacts this tool renders; "
+                "refusing to sweep them into the publish commit:"
+            )
+            for path in swept:
+                say(f"  {path}")
+            return 3
         if not changed:
             say("nothing to commit")
         else:

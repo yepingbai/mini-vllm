@@ -105,7 +105,10 @@ def test_refusal_block_is_above_the_commit_block():
     # there is an earlier preflight call site, so anchoring on the call name made
     # this pin pass on the unpatched source as well.
     refusal = source.index("if stale or blocked or ledger_history:")
-    commit = source.index("if args.commit:\n        if not changed:")
+    # Anchor on the commit *branch*, not on its first statement: the block gained a
+    # precondition (``--commit`` must not sweep non-artifact paths), and pinning
+    # `if not changed` made an unrelated, later hardening look like a regression.
+    commit = source.index("if args.commit:")
     assert refusal < commit, "the blocking refusal is below the git writes again"
 
 
