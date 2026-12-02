@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T23:18:39+0800",
+ "generated_at": "2026-12-02T23:19:22+0800",
  "git": {
-  "branch": "bench-dev-improved-231008-agent1",
-  "head_sha": "773b1825",
-  "head_subject": "bench: publish artifacts for 230001 (v010)"
+  "branch": "prerelease",
+  "head_sha": "56d4d46e",
+  "head_subject": "bench: record cycle 231008 artifacts (no_gate, rule-7 timeout)"
  },
  "summary": {
   "cycles": 293,
