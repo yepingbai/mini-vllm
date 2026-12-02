@@ -597,9 +597,20 @@ def _a11_envelope(repo):
     # must not escape as an exception here: this function's whole job is to
     # report damage, and an uncaught raise would abort the run unlabelled.
     try:
-        usable = bool(num(value)) and math.isfinite(value)
+        usable = bool(num(value)) and math.isfinite(value) and value >= 1.0
     except (TypeError, OverflowError):
         usable = False
+    # ``max`` is the LARGEST perf_index ever observed between two runs of the
+    # same commit, so it is a noise ceiling and cannot be below 1.0: an A/A pair
+    # that both came out slower every time is not an envelope, it is a broken
+    # tree (or a damaged file). Without the ``>= 1.0`` half, max=-1.0 parsed as
+    # a perfectly good number, so a corrupted calibration was accepted as the
+    # dispersion reference instead of being reported as malformed -- and every
+    # accepted row's A11 half then compared its CI against -1.0, i.e. against
+    # nothing. Damage must land in A11_MALFORMED, not in the silent branch.
+    # (Deliberately NOT applied to ``envelope["min"]``, which is legitimately
+    # below 1.0: it is the slowest same-commit draw and the whole point of a
+    # null is that it can be either side of parity.)
     if not usable:
         return A11_MALFORMED              # present but no usable max
     return float(value)
@@ -1489,7 +1500,16 @@ def find_gates():
 def load_baseline(path):
     if not path or not os.path.exists(path): return set(), "none"
     with open(path, encoding="utf-8") as f: b = json.load(f)
-    return set(b.get("known", [])), str(b.get("frozen_at", ""))
+    # A finding has a cycle, except the whole-archive ones, which are reported
+    # once at cycle "-" (A9-nothing-scanned, A11-envelope-malformed/-missing).
+    # Those keys cannot be baselined: the freeze guard above compares the cycle
+    # part lexically against an ISO ``frozen_at``, and "-" sorts below every
+    # date, so a "-:<check>" entry never trips Z1 and, once accepted, silences
+    # that check for good -- the one class of finding that must stay loud,
+    # because "the calibration is damaged" has no expiry. Filtering here makes
+    # the guarantee structural instead of relying on nobody ever editing the
+    # baseline; it is a no-op against the shipped empty baseline.
+    return {k for k in b.get("known", []) if k.split(":", 1)[0] != "-"}, str(b.get("frozen_at", ""))
 def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ledger_counts=None, bind_counts=None, bundle_counts=None,
         identity_counts=None):

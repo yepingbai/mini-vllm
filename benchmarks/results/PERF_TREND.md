@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 235**
+- accepted / 总轮次：**10 / 236**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -257,6 +257,7 @@
 | 233 | `123320` | 2026-12-02T12:41:46 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 234 | `124249` | 2026-12-02T12:46:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | timeout: rule 7 stop, no construction committed |
 | 235 | `125019` | 2026-12-02T12:54:46 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness landing only (platform.py memory.current fail-closed); no performance variable, so no gate |
+| 236 | `130003` | 2026-12-02T13:03:29 | rejected | 1.000 | — → — | — → — | — → — | None/None | evidence-validator correctness landing only; no performance variable, so no gate |
 
 ## 读图规则
 

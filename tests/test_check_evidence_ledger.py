@@ -447,6 +447,75 @@ def test_unusable_envelope_shapes_are_malformed_not_absent(tmp_path):
             ("-", "A11-envelope-malformed")], body
 
 
+def test_a_sub_unity_envelope_max_is_malformed_not_a_reference(tmp_path):
+    """``max`` is a noise CEILING, so a value below parity cannot be one.
+
+    It is the largest perf_index ever seen between two runs of the same commit.
+    A calibration claiming -1.0 (or 0.5, or 0.0) is damaged, not
+    conservative: before the ``>= 1.0`` half of the validity test it parsed as a
+    perfectly good float, so the damaged file was accepted as the dispersion
+    reference and every accepted row compared its CI against a number the
+    arithmetic had already decided -- a silent fail-open in exactly the place
+    that is supposed to catch noise.
+    """
+    for i, body in enumerate(['{"envelope": {"max": -1.0}}',
+                              '{"envelope": {"max": 0.5}}',
+                              '{"envelope": {"max": 0.0}}']):
+        repo, ledger, gates = archive(tmp_path / f"low{i}")
+        damaged = (repo / "benchmarks" / "results" / "gates" / "aa_calibration"
+                   / "summary.json")
+        damaged.parent.mkdir(parents=True, exist_ok=True)
+        damaged.write_text(body, encoding="utf-8")
+        metrics, recorded = metrics_of()
+        add_accepted(ledger, gates, "990293", metrics=metrics,
+                     perf_index=recorded)
+        report, _, bad = scan(gates)
+        assert [f["check"] for f in a11(report)] == [
+            "A11-envelope-malformed"], body
+        assert [(f["cycle"], f["check"]) for f in bad] == [
+            ("-", "A11-envelope-malformed")], body
+    # Positive control: ``min`` is legitimately below 1.0 (it is the slowest
+    # same-commit draw, and a null that can only ever be faster is not a null),
+    # so the new half must be applied to ``max`` alone.
+    repo, ledger, gates = archive(tmp_path / "min")
+    write_envelope(repo)
+    assert ce._a11_envelope(str(repo)) == 1.0290213670611388
+    damaged = (repo / "benchmarks" / "results" / "gates" / "aa_calibration"
+               / "summary.json")
+    damaged.write_text(json.dumps({"envelope": {"min": -1.0, "max": 1.029}}),
+                       encoding="utf-8")
+    assert ce._a11_envelope(str(repo)) == 1.029
+
+
+def test_a_cycle_less_baseline_entry_cannot_baseline_a_whole_archive_finding(tmp_path):
+    """The findings reported at cycle "-" are the ones that must never expire.
+
+    A baseline silences a finding by key ``<cycle>:<check>``, and the freeze
+    guard refuses an entry that postdates ``frozen_at`` -- but it compares the
+    cycle part lexically against an ISO date, and "-" sorts below every date. So
+    a ``-:<check>`` entry is accepted once and then immortal: no frozen_at can
+    ever retire it, and "the A/A calibration is damaged" is precisely the class
+    that has no expiry. The filter is a no-op against the shipped empty
+    baseline, and a normal dated entry still baselines as before.
+    """
+    repo, ledger, gates = archive(tmp_path)
+    damaged = (repo / "benchmarks" / "results" / "gates" / "aa_calibration"
+               / "summary.json")
+    damaged.parent.mkdir(parents=True, exist_ok=True)
+    damaged.write_text('{"envelope": {"max": ', encoding="utf-8")
+    metrics, recorded = metrics_of()
+    add_accepted(ledger, gates, "990294", metrics=metrics, perf_index=recorded)
+    baseline = tmp_path / "baseline.json"
+    baseline.write_text(json.dumps({"frozen_at": "2099-01-01T00:00:00+0800",
+                                    "known": ["-:A11-envelope-malformed",
+                                              "990294:A11-index-not-reproduced"]}),
+                        encoding="utf-8")
+    known, frozen = ce.load_baseline(str(baseline))
+    assert known == {"990294:A11-index-not-reproduced"}, known
+    assert frozen == "2099-01-01T00:00:00+0800"
+    assert ce.main([str(gates), "--baseline", str(baseline)]) == 1
+
+
 def test_the_report_is_byte_identical_across_runs(tmp_path):
     """Seeded per row, so the same archive yields the same bytes twice."""
     repo, ledger, gates = archive(tmp_path)
