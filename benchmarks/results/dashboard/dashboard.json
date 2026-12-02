@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T06:23:21+0800",
+ "generated_at": "2026-12-03T06:36:35+0800",
  "git": {
-  "branch": "bench-dev-improved-062016-agent1",
-  "head_sha": "9ef3fdd2",
-  "head_subject": "chore(ledger): 061001 head panels by rows -- isolated +2.9 ms, in-situ b1 +1.6%, rejected at 1.0016"
+  "branch": "prerelease",
+  "head_sha": "283d1104",
+  "head_subject": "chore(ledger): 062016 b1 phase map -- 39 ms weight streaming, 16.9 ms small-op overhead"
  },
  "summary": {
-  "cycles": 333,
+  "cycles": 334,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4007,6 +4007,18 @@
    "n": 333,
    "run_id": "062016",
    "created_at": "2026-12-03T06:23:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 334,
+   "run_id": "063015",
+   "created_at": "2026-12-03T06:35:30+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

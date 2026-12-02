@@ -1,0 +1,11 @@
+{
+ "tiny_only_us": 2.6,
+ "big_only_ms": 0.091,
+ "big_plus_tiny_ms": 0.085,
+ "tiny_after_big_us": {
+  "median": 3.7,
+  "p90": 4.0
+ },
+ "big_plus_10tiny_ms": 0.108,
+ "derived_transition_us": -8.6
+}
