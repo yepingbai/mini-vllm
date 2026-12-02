@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T18:36:28+0800",
+ "generated_at": "2026-12-02T18:47:26+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "43d77ab3",
-  "head_subject": "wip(verify): report a wrong-shaped input instead of crashing before the verdict"
+  "head_sha": "99efb63c",
+  "head_subject": "wip(engine): roll a failed step back so generate() cannot wedge the engine"
  },
  "summary": {
-  "cycles": 268,
+  "cycles": 269,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3227,6 +3227,18 @@
    "n": 268,
    "run_id": "182245",
    "created_at": "2026-12-02T18:30:48+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 269,
+   "run_id": "183646",
+   "created_at": "2026-12-02T18:47:12+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 268**
+- accepted / 总轮次：**10 / 269**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -290,6 +290,7 @@
 | 266 | `180159` | 2026-12-02T18:13:15 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling/correctness landing off the timed path: prelease_publish.py re-derived unfrozen_bundles() only under --check, so the writing path froze at most the newest bundle via version_snapshot --latest and then committed and pushed a tree with accepted=2, versions=1 while check_release_state rejects the same tree afterwards; the refusal now runs on the writing path before any git write. no gate burned, perf_index 1.0 |
 | 267 | `181440` | 2026-12-02T18:21:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling landing off the timed path: run_gate.py split an odd --rounds with (rounds+1)//2, giving the baseline-first pass the extra round; since the second server started is ~2% faster and the candidate is the second server in that pass, the leftover bias landed on the candidate (~+0.67% at --rounds 3), the direction that can pass a failing gate. floor division is byte-identical at --rounds 4 and conservative for odd runs. no gate burned, perf_index 1.0 |
 | 268 | `182245` | 2026-12-02T18:30:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | load() normalised syntax but not shape, so a valid-JSON non-object document crashed check_release_state at the first .get() and the go/no-go report was never printed; fix normalises the shape so bad input is a named problem with the report still printed. Tooling off the timed path: no gate burned, perf_index 1.0. |
+| 269 | `183646` | 2026-12-02T18:47:12 | rejected | 1.000 | — → — | — → — | — → — | None/None | a step-time failure inside LLMEngine.generate aborted the call but left the admitted Sequence queued, so every later generate() died with KeyError on the orphan and the engine was permanently wedged; the stepping loop now uses the same all-or-nothing rollback as admission and re-raises the original error. Correctness off the timed path: no gate burned, perf_index 1.0. |
 
 ## 读图规则
 
