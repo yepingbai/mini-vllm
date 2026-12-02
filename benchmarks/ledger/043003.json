@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "043003",
+ "created_at": "2026-12-03T04:33:00+0800",
+ "branch": "bench-dev-improved-043003-agent1",
+ "proposal_id": "verification",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "Read-only instrument round: 042106's '26% decode_b1 residual' is measurement environment, not code. Quiet in-process b1 is 50.5 ms/step (18.37 tok/s), a no-warmup cold run is 50.8-53.7 ms (17.92 tok/s, refuting first-touch cost), and a single concurrent peer instance takes the same unmodified tree to 70.2 ms/step (13.9 tok/s) with its partner at 52.1 ms. Identical code spans 1.39x in step time; the gate's 63-65 ms level and its env_end readings (035008 [12.384,8.331,6.211], 033005 [13.995,8.419,6.298]) sit in the peer regime, not the quiet one, and 035008 A/A already swung b1 4.9% on one commit. No code change follows.",
+ "notes": "Evidence: benchmarks/results/gates/043003/quiet_vs_pair.json with both scripts kept alongside. The per-phase counter build pre-registered in .orchestrator/prereg/042106.json is WITHDRAWN, not deferred -- it was designed to explain a residual this probe attributes to co-resident load. Carry item 1 (recalibrate 1.03 / 0.98 floor / zero-weight CV veto) is now backed by three independent observations and remains the highest-value change available. No gate, no version, no merge; main untouched.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/043003/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}
