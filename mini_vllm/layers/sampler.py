@@ -17,10 +17,15 @@ def _apply_top_k(logits: torch.Tensor, top_k: torch.Tensor) -> torch.Tensor:
     max_k = min(int(top_k.max().item()), logits.size(-1))
     # ``clamp`` only guarantees a valid gather index for the inactive rows; the
     # ``active`` mask, not the clamped k, decides whether a row is filtered.
-    k = top_k.clamp(min=1, max=max_k).unsqueeze(1)
-    # The k-th largest value is the cut-off; ties are kept, which is harmless.
-    thresholds = torch.topk(logits, max_k, dim=-1).values.gather(1, (k - 1).long())
-    return logits.masked_fill((logits < thresholds) & active.unsqueeze(1), float("-inf"))
+    k = top_k.clamp(min=1, max=max_k)
+    # The cut is by RANK, not by value: masking with a value threshold kept every
+    # token tied with the k-th largest, so ``top_k == 1`` was not greedy and the
+    # buffer held more than k candidates.  ``topk`` gives each row's ranked
+    # indices; a position survives iff its rank is below that row's k.
+    ranked = torch.topk(logits, max_k, dim=-1).indices
+    keep = torch.arange(max_k, device=logits.device).unsqueeze(0) < k.unsqueeze(1)
+    mask = torch.zeros_like(logits, dtype=torch.bool).scatter_(1, ranked, keep)
+    return logits.masked_fill(~mask & active.unsqueeze(1), float("-inf"))
 
 
 def _apply_repetition_penalty(
