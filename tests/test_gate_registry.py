@@ -94,6 +94,11 @@ MEASURED_UNSTABLE = (
     "031012",
     "035008",
     "053002",
+    # 061001: perf_index 1.0016 with the targeted case (decode_b1) at a 1.016
+    # median over rounds 1.059/1.020/1.017/1.012 -- a real, if small, b1 move
+    # the 1.03 bar cannot see -- plus a *baseline-arm* decode_b1 ttft_cv=0.090
+    # veto, the same self-inflicted refusal 053002 recorded.
+    "061001",
 )
 
 
