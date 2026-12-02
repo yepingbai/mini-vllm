@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 244**
+- accepted / 总轮次：**10 / 245**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -266,6 +266,7 @@
 | 242 | `140002` | 2026-12-02T14:05:04 | rejected | 1.000 | — → — | — → — | — → — | None/None | evidence-integrity landing only; no performance variable can clear 1.03 (ceiling 1.0214), so no gate was burned |
 | 243 | `141035` | 2026-12-02T14:17:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | evidence-integrity landing only; no performance variable can clear 1.03 (ceiling 1.0214), so no gate was burned |
 | 244 | `142003` | 2026-12-02T14:25:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | Correctness-only landing on the startup memory sizer; the 1.03 bar is not in play and no gate was burned. cgroup_memory_headroom_bytes() read only memory.max, so a MemoryHigh-only scope reported 'no limit' and the KV sizer budgeted against host MemAvailable (~45 GiB) instead of the throttle that would actually slow it; ceiling is now memory.max if numeric else memory.high, a level with both absent is skipped, case E skips a high-only level already exceeded so an ancestor memory.max still decides, and memory.max keeps priority where both exist. Red first: 3 failed, 14 passed against the unpatched module; 17 passed after. Changed files: mini_vllm/platform.py, tests/test_platform_cgroup.py. |
+| 245 | `143001-r2` | 2026-12-02T14:34:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | Test-only evidence-integrity landing; the 1.03 bar is not in play and no gate was burned. Five tests/test_platform_cgroup.py cases compared available_memory_bytes() against a second live /proc/meminfo read for bit equality, so a ~1 MiB drift under full-suite load produced false reds (two different cases on two attempts in cycle 141035). _assert_available measures the MemAvailable window around the call and asserts membership, keeping exact equality where an armed fixture ceiling binds. Red first: 1 failed, 17 passed; after the helper 18 passed. Only tests/test_platform_cgroup.py changed. run_id is 143001-r2 because the HHMMSS run_id 143001 already belongs to the 2026-11-30 cycle, and ledgers are immutable. |
 
 ## 读图规则
 

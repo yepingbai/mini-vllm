@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T14:25:18+0800",
+ "generated_at": "2026-12-02T14:34:52+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "bfabe905",
-  "head_subject": "wip(memory): cgroup headroom honours memory.high when no memory.max is armed"
+  "head_sha": "ea77fdee",
+  "head_subject": "wip(tests): the cgroup headroom cases bracket MemAvailable instead of re-reading a point"
  },
  "summary": {
-  "cycles": 244,
+  "cycles": 245,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -2939,6 +2939,18 @@
    "n": 244,
    "run_id": "142003",
    "created_at": "2026-12-02T14:25:06+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 245,
+   "run_id": "143001-r2",
+   "created_at": "2026-12-02T14:34:48+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,

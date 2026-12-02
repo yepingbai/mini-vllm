@@ -1,0 +1,104 @@
+{
+ "cycle": "143001-r2",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-143001-agent1-r2",
+ "base_sha": "d41f883",
+ "approved_proposal": "corr143001-memavailable-bracket-window: the cgroup headroom cases must bracket live MemAvailable around the call instead of demanding bit equality with a second /proc read, keeping a point assertion only where a fixture ceiling binds",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "one test-only variable in tests/test_platform_cgroup.py: how a live /proc/meminfo reading is compared. Five assertions that read MemAvailable a second time and demanded bit equality now call a _assert_available(ceiling=None, *, read=_mem_available) helper that measures the window around the call and asserts membership (exact equality is kept wherever the fixture ceiling binds). No production code changed: mini_vllm/platform.py is untouched this cycle.",
+ "changed_files": [
+  "tests/test_platform_cgroup.py",
+  "benchmarks/results/gates/143001-r2/no_gate.json",
+  "benchmarks/results/gates/143001-r2/pytest.json",
+  "benchmarks/ledger/143001-r2.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "the diff is `tests/test_platform_cgroup.py` only (57 insertions, 7 deletions): `git show --stat 4e9dad5` lists one file, so no engine, server, benchmark or gate source was touched at all.",
+  "the file is a pytest module; it is never imported by mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py or the server, so it cannot run on any timed path.",
+  "no benchmark input, golden file, threshold or measurement convention was touched; the assertions pin the same platform contract they did before, only without the second-read race.",
+  "the change is byte-inert for production: `git diff d41f883 HEAD -- mini_vllm/` is empty."
+ ],
+ "reason": "A test-only evidence-integrity landing, so the 1.03 bar is not in play and no gate was burned. TL approved exactly one of the eight proposals: corr143001-memavailable-bracket-window. The defect is in the evidence, not the engine: five cgroup cases asserted `platform_mod.available_memory_bytes() == _mem_available()`, i.e. they read live /proc/meminfo a second time and demanded bit equality with a value sampled a moment earlier. MemAvailable moves under load -- cycle 141035 saw ~1 MiB of drift, and two consecutive full-suite attempts failed two DIFFERENT cases on an otherwise-clean tree, while the same file passed 11/11 in isolation and the untouched base passed 1053/1053. That is a false red in G1: it can invalidate a legitimate landing and it trains the operator to re-run until green, which is exactly the habit this project's measurement standard forbids. The fix is a before/after MemAvailable window around the call, with the point assertion kept wherever an armed fixture ceiling binds (768 MiB, 896 MiB) so the real contract is still pinned hard; a window that straddles the ceiling accepts either edge, and a zero-width window is legal because two reads can land in the same jiffy. Two exact comparisons were deliberately left alone because they never read live /proc (the clamped 0 cases), and two more because they compare against a monkeypatched 45 GiB reading. Proven in-repo: with the file at the base commit and the new case written as the old equality shape, the file gives '1 failed, 17 passed in 0.15s'; after the helper it is '18 passed in 0.39s'. perf_index is exactly 1.0 because nothing on the timed path changed.",
+ "correctness_evidence": {
+  "bite": "In-repo: tests/test_platform_cgroup.py::test_one_mib_drift_between_the_two_reads_is_not_a_failure injects _mem_available_bytes = 513 MiB with a before/after reader of 512 MiB then 514 MiB and asserts the value is NOT equal to either edge (the old assertion shape fails on both) while _assert_available(read=read) accepts the middle reading.",
+  "red_first": "`python3 -m pytest -q tests/test_platform_cgroup.py` with the file at base d41f883 and the new case written as the old pair-wise equality: 1 failed, 17 passed in 0.15s, failing exactly on that case. After the helper: 18 passed in 0.39s. Both runs on this tree.",
+  "positive_control": "The two binding-ceiling cases still demand exact equality (768 MiB and 896 MiB), so a regression that returns anything but the armed ceiling still fails; the three fallback cases still require the value to be a genuine MemAvailable reading from inside the measured window, so a hard-coded or clamped answer outside the window still fails.",
+  "adjacent_regression": "tests/test_platform_cgroup.py + tests/test_engine_e2e.py: 41 passed in 1.12s; full suite: 1061 passed, 1 warning in 39.51s."
+ },
+ "rule7_note": "T0 14:30:03. All eight lane proposals were in and TL approved corr143001-memavailable-bracket-window; the construction commit 4e9dad5 was made at 14:33:25 = T+3:22, inside the T+6 box, after the file's own suite (18 passed) and a focused pair run (41 passed). It was cherry-picked to prerelease as ea77fde before any record work. Full suite green at 14:3x (1061 passed, 39.51s) on the landed tree. No gate existed to start, so the T+7 gate-launch clause is moot.",
+ "proposals": [
+  {
+   "id": "corr143001-memavailable-bracket-window",
+   "lane": "correctness/tests",
+   "verdict": "ACCEPTED and landed",
+   "gist": "five cgroup cases compared available_memory_bytes() against a second live /proc read for bit equality and flaked twice under load in 141035; _assert_available brackets MemAvailable around the call and keeps the point assertion where a fixture ceiling binds. 1 failed/17 passed -> 18 passed."
+  },
+  {
+   "id": "api-context-budget-143001",
+   "lane": "tokenizer/sampling",
+   "verdict": "proven red->green, deferred",
+   "gist": "an explicit max_tokens that cannot fit beside the prompt is silently clamped by Scheduler._finish_reason, so the client gets 200 and a short completion; _check_context_budget raises 400 at both endpoints and early-returns when the client omitted the field. 5 cases, 3 red (chat + completions, stream and not)."
+  },
+  {
+   "id": "rel143001-push-guard-prerelease-only",
+   "lane": "release-engineering",
+   "verdict": "proven red->green, deferred",
+   "gist": "prelease_publish --commit --push never checks HEAD's branch, so a publish from a cycle branch fast-forwards origin/prerelease to a bench commit. Refuse with rc 2 inside `if args.push:`; --push without --commit stays a no-op. 4 logical cases, 2 red."
+  },
+  {
+   "id": "sched143001-round-window-v1",
+   "lane": "scheduler/batching",
+   "verdict": "proven red->green, deferred",
+   "gist": "the per-round window is a fixed tail slice raw[tag][case][-2*reps:] while run_case returns line['reps'] unvalidated, so a short reply recycles the previous round's samples. _round_window(samples, anchor, reps) plus a rep-count check in run_case; happy path byte-identical. 5 cases, 3 red."
+  },
+  {
+   "id": "acc-golden-dtype-binding-143001",
+   "lane": "accuracy/golden",
+   "verdict": "real detection gap, deferred",
+   "gist": "benchmarks/check_accuracy.py:106 hardcodes dtype='float32' and never reads the golden's recorded payload['generation']['dtype'] that make_golden.py:164 writes, so a bf16 golden sharing model_sha256 could pass the fp32 token-identical gate. GENERATION_DTYPE + fail-closed check + payload record; 6 cases, 6 red. Can only reject."
+  },
+  {
+   "id": "mem143001",
+   "lane": "memory/allocator",
+   "verdict": "real double-charge, deferred (behaviour change)",
+   "gist": "the CPU paged pool is sized against util*available while the dense KV mirror spends a separate fixed 300 MiB (MINI_VLLM_KV_MIRROR_MB) that never reads available_memory_bytes(); two allocations charged against one measurement. cpu_kv_budget_bytes() charges the mirror reserve; 6 cases, 5 red. Confirms 142003's platform.py is correct at every level."
+  },
+  {
+   "id": "meth143001-aa-null-recalibration-docblock",
+   "lane": "methodology/statistics",
+   "verdict": "real doc defect, deferred",
+   "gist": "docs/RELEASE_STANDARD.md:167-175 still carries CV 2.0165% and the barred 10.30%/4.5714/4.3951 family; replace with mean 1.0079487 / sd 0.0174595 / CV 1.73% / z 1.2629983 / tail 0.1033, the 1.0214 ceiling, and the single post-run gate-wide loadavg rule (+20/-9); line 250 stays a separate follow-up."
+  },
+  {
+   "id": "attn143001-covered-window-invariant",
+   "lane": "attention/kv-cache",
+   "verdict": "landable, deferred",
+   "gist": "attention.py:172 filters negative block ids instead of proving coverage, so an under-covering table yields a short K/V read and _cache_view fabricates a view over blocks the sequence never owned. Raise inside block_ids[:ceil(length/block_size)] only, keep tail -1 legal; 2 red. Confirmed landable_now with no in-repo blocker."
+  }
+ ],
+ "deferred_findings": [
+  "api-context-budget-143001: land the _check_context_budget 400 at both endpoints, firing only when the client set max_tokens explicitly; the clamp at engine/scheduler.py:149 stays the internal backstop.",
+  "rel143001: prelease_publish --push must refuse (rc 2) when HEAD is not prerelease; today a publish from a cycle branch is a clean fast-forward onto origin/prerelease.",
+  "sched143001: anchor-based round windows plus a rep-count check in BenchServer.run_case, so a short reply cannot recycle the previous round's samples.",
+  "acc-golden-dtype-binding-143001: bind benchmarks/check_accuracy.py to the golden's recorded payload['generation']['dtype'] (fail closed) and ship the bf16 negative control.",
+  "mem143001: charge the dense KV mirror's fixed reserve against the CPU paged-pool budget (cpu_kv_budget_bytes), and note it is a deliberate behaviour change on small-headroom scopes.",
+  "meth143001: docs/RELEASE_STANDARD.md:167-175 corrections (CV 1.73%, barred family, 1.0214 ceiling, single loadavg rule).",
+  "attn143001: the covered-window invariant at mini_vllm/layers/attention.py:172, including the two existing tests whose tables do not cover their length (test_cache_view_contiguous_returns_view passes [3,4,5,6] for 130 tokens; test_decode_batch1_matches_gather_for_every_layout passes [0,1,2,-1] for 128).",
+  "Still open: dangling-symlink 'missing' labels at check_evidence.py:482/:839/:1319/:1415/:1727, the timeout regex at :255, the envelope max upper bound, run_gate.py 0755 without a shebang, the dashboard head_sha one commit stale, and RELEASE_STANDARD.md:250's start/end loadavg wording."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1061,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/143001-r2/pytest.json",
+  "result": "1061 passed, 1 warning in 39.51s",
+  "note": "full suite on the patched prerelease tree: `python3 -m pytest -q` -> 1061 passed, 0 failed. That is the base commit's 1060 plus the one new drift case, which was written red first in the old equality shape (1 failed, 17 passed). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+ }
+}
