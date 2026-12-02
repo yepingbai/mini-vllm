@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T17:05:15+0800",
+ "generated_at": "2026-12-02T17:14:31+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "906e2feb",
-  "head_subject": "wip(tooling): bind a version manifest's declared slot to its own directory in check_release_state"
+  "head_sha": "f5adf8e8",
+  "head_subject": "wip(detokenizer): resync finalize() to the authoritative decode before trimming a stop token id"
  },
  "summary": {
-  "cycles": 260,
+  "cycles": 261,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3131,6 +3131,18 @@
    "n": 260,
    "run_id": "170001",
    "created_at": "2026-12-02T17:04:19+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 261,
+   "run_id": "171001",
+   "created_at": "2026-12-02T17:13:31+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
