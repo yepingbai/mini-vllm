@@ -358,7 +358,13 @@ def main() -> None:
     if tests_path.exists():
         try:
             gates["G1_tests"] = tests_passed(json.loads(tests_path.read_text()))
-        except json.JSONDecodeError:
+        except (OSError, ValueError):
+            # A missing/unreadable/undecodable stamp is "not assessed", the same
+            # as a parse error: ``UnicodeDecodeError`` is a ``ValueError`` and a
+            # directory named ``pytest.json`` raises ``IsADirectoryError``, and
+            # neither is a ``JSONDecodeError``, so catching only that let both
+            # kill the recorder before any row was written.  Every other aux-JSON
+            # reader in this tooling already normalises ``(OSError, ValueError)``.
             gates["G1_tests"] = None
     # G1 is a gate, not a decoration: an entry that claims ``accepted`` while
     # carrying an explicit unit-test failure would freeze a red suite into an
