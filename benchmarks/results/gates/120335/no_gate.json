@@ -1,0 +1,55 @@
+{
+  "cycle": "120335",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-120335-agent1",
+  "base_sha": "919b986",
+  "landed_sha": null,
+  "approved_proposal": "120335-meth-post-freeze-draws (meth-120335): append an additive `post_freeze_same_sha` block to benchmarks/results/gates/aa_calibration/summary.json recording the three post-freeze same-sha draws (n=3, mean 1.01558, sample sd 1.297 pp, all inside the frozen bounds) with an explicit caveat that the population is not a pool and two of the three are dirty-tree. APPROVED on merit and NOT BUILT: the T+6 construction box expired before the eighth lane reported, so per the runbook's timeout rule the cycle stops construction and keeps the proposal for the next round.",
+  "decision": "rejected",
+  "timeout": true,
+  "timeout_stage": "construction",
+  "timeout_note": "Recorded as `rejected` + timeout:true because scripts/record_ledger.py accepts --decision timeout but scripts/check_evidence.py's B1 verdict parser is re.match(r'(passed|rejected)'), so a literal timeout decision is unrepresentable in the archive (zero timeout rows exist). The substantive outcome is the runbook's: construction stopped, nothing merged, WIP carried forward. One-line fix deferred: extend B1 to (passed|rejected|timeout) and map timeout -> passed=false.",
+  "passed": false,
+  "perf_index": 1.0,
+  "perf_index_note": "1.0000 is a declaration, not a measurement. The tree is byte-identical to prerelease 919b986 and no gate was invoked; no candidate patch was written at all.",
+  "gate_invoked": false,
+  "b8_tok_s": 80.222,
+  "b8_basis": "No timing was run this cycle. The value is the last B8 this archive actually measured (113627 candidate, 80.222 tok/s against 80.296 baseline), repeated only for result-line format compliance.",
+  "one_variable": "None was built. The single variable that would have been built is the additive `post_freeze_same_sha` archive key - a data addition to an already-frozen calibration summary, not a code path, so it could not move a timed measurement even had the box allowed it.",
+  "reason": "Timeout on the construction box, not on the ledger. All eight lanes returned read-only and, for the seventh consecutive measurable round, seven of them returned no_proposal: the ceiling map did not move. The eighth (meth) submitted a verified, archive-only fold-in and was approved as the cycle's single proposal, but its report - and the last two lanes' - landed after T+6 (12:03:35 + 6 min), so SCHEDULED_CYCLE_PROMPT.md rule 7 applies literally: stop construction, record timeout, release the lock, do not merge. Nothing in mini_vllm/ or benchmarks/bench_gate.py differs from 919b986; the working tree's only additions are this cycle's two evidence files. The approved fold-in is carried in deferred_findings with its exact insertion point so the next round can land it in its first two minutes instead of paying a second discovery round for it.",
+  "why_no_timed_variable": {
+    "sched": "All four structural ideas are already shipped or forbidden: one engine for b1+b8 (run_gate.py:77, bench_gate.py:273-294), the warm second engine (burn_in=1, :632-636), process churn (both arms run the same `str(BENCH)`, so a harness delta d gives (b+d)/(c+d) -> 1), and folding b1 into b8's batch (break-even +2.944 ms against a measured +2.909 ms of KV/attention for a ninth sequence, before M=9 GEMM; also evaluation semantics plus golden/). Mapped ceilings stay at 1.000075 / 1.00650 / 1.004452.",
+    "attn": "Both suggested arithmetics fail: SDPA output plus scores is 4.0 MB/step = 1.5% of 264.2 MB, at most 0.08 ms, and the wall is already 68.09 GB/s at 8 threads (17.43 at 1). The real gap is chunk composition: cold reads of the same 264,241,152 B run at 67.3 GB/s as one chunk, 58.4 as 28x9.2 MB and 54.8 as 56x4.6 MB, and the step is structurally 56 layer-ordered chunks of 4,718,592 B, so the pattern wall is 4.82 ms against 5.11 measured - recoverable 0.29 ms, index 1.0014. The head-major mirror is bit-identical but 4.5% slower cold and costs +3.5 ms/step in the store.",
+    "lin": "The 1.02939 near-miss is a coincidence of denominators, not a near-miss: 35.23 ms is the body only, all b1 linear is 46.73 ms = 73.65% of the step (tied lm_head weight counted once), and a literal zero-cost linear would give index 1.576. M=1 is memory-bound by construction (AI 0.5 FLOP/B against a 2.07-2.70 ridge) and the b8 wall argument needs 278 GB/s = 4.13x the measured 67.4 GB/s. Pricing the closed b8 head lever at its measured rate leaves the real shortfall at 0.0083, not 0.0006.",
+    "mem": "The 4.8522 ms 'unaccounted' b1 gap is a two-round splice, not a missing budget line: 58.5933 is 103024/130141's in-run step which self-closed at unaccounted 0.000, and 63.4455 is gate 120804's ITL window. The same census is 7.65% faster than the gate on b1 and 1.63% slower on b8, and a missing line must be positive in both. Reading run() end to end, every statement between the first kernel and tolist() is a forward/logits kernel, one of the ten named allocations, python glue already inside the host bracket, or the separately measured tolist. Real residual 0.095 ms b1 = index 1.00067.",
+    "samp": "Classification (a), measurement: inside one gate run the eight b1 reps are bimodal at 59.2 ms and 63.3-64.9 ms with itl_p50 == tpot and cpu_util flat at 0.250, so whole steps are uniformly slower and 63.4455 is simply that sample's median (15.7616 tok/s). compute_logits 11.6264 ms is b1's head, not b8's (b8 17.4683 ms, 35.63 GB/s); argmax (0.3389 ms) is already inside the 0.5867 host line. Sampling side is 0.4073 ms = 0.64%, 4.5x under the 2.9% trigger.",
+    "meth": "this round's approved proposal (archive-only, unbuilt - see approved_proposal)",
+    "corr": "A2 does not change A4: in_flight_state:1400-1405 tests pid_alive(...) is False, so a live pid only skips the death arm while the age>bound arm is host-blind and byte-identical before and after 919b986, and the sweep's veto keeps A4 warn-only. The ttl formula fix is testable but declined a third time: all 39 archived comparison.json are reps=1/rounds=4 at 62.1 s per (round x rep), so a reps=11 breach is a config no archived gate has ever run, and honouring a longer declared ttl widens the fail-open window for a SIGKILLed long gate. Host enumeration adds nothing: legacy no-host is documented compat, a changed hostname is bounded fail-open <= ttl, and the root-writer PermissionError path fails closed.",
+    "rel": "Nothing load-bearing broke, but nine sites still state the pre-A2 rule as current (scripts/check_evidence.py:56-61, :1369-1372 + :1398 without the host qualifier so an age-only 'live' prints identically to a pid-confirmed one, scripts/run_gate.py:229-234 'both must hold' against three terms since :251-252, two .orchestrator/tl rows, and the dashboard showing db8a0e64 as prerelease). Anchor drift is unchanged at 14 anchors / 8 sites / 5 files. Proposed one variable (name `host` and the veto outcome in in_flight_state's `why`) - deferred, not built."
+  },
+  "test_suite": {
+    "command": "python -m pytest -q",
+    "passed": 1028,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "duration_s": 37.89,
+    "result": "1028 passed, 1 warning in 37.89s",
+    "baseline": 1028,
+    "artifact": "benchmarks/results/gates/120335/pytest.json"
+  },
+  "changed_files": [],
+  "timed_path_untouched": true,
+  "record_artifacts": [
+    "benchmarks/results/gates/120335/no_gate.json",
+    "benchmarks/results/gates/120335/pytest.json",
+    "benchmarks/ledger/120335.json"
+  ],
+  "deferred_findings": [
+    "APPROVED-BUT-UNBUILT, land first next round: append `post_freeze_same_sha` to benchmarks/results/gates/aa_calibration/summary.json immediately after line 51 (the ` },` closing `envelope`), before `supersedes`. Verified read-only at 919b986: frozen keys byte-identical (envelope :47-51, runs :5-46, estimator_comparison :214-227, findings :248-255), 256 -> 268 lines, and A11 reads only envelope.max, so the checker's stdout and _a11_envelope = 1.0290213670611388 are unchanged. Ready-made file: /data/home/lucasbai/dsh_output/cycle-120335/meth/summary.patched.json (inserted_block.json holds the exact block). Never pool these three into envelope{}; never read their mean/sd against the 1.03 bar.",
+    "Second-ranked proposal, unbuilt: name `host` in in_flight_state's `why` and report the sweep-veto outcome, so an age-only 'live' is distinguishable from a pid-confirmed one (rel-120335). Touches scripts/check_evidence.py only; needs a red-first pin on the why string.",
+    "The b1 denominator question is now settled as measurement, not bookkeeping: the 7.6% census-vs-gate difference is rep bimodality inside a single gate run (59.2 vs 63.3-64.9 ms/step, cpu_util flat). Do not re-derive it as a missing budget line - CLOSED_DOORS #5 already voids the subtraction, and any future decomposition must be taken from the same window it is compared against.",
+    "sched-120335 nit for the archive: the accepted-streak counter is 11 (last accept 091641), not 10. Check whether PERF_TREND/dashboard derive it rather than hard-coding it.",
+    "Tooling gap exposed by this cycle: `record_ledger.py --decision timeout` is accepted (argparse choices) but `check_evidence.py` B1 parses only 'passed|rejected', so the only timeout row this archive could ever write fails its own evidence check - which is why all 230 cycles have zero timeout rows even though the runbook prescribes the label. One-line fix: B1 regex -> (passed|rejected|timeout) with timeout mapping to passed=false, plus a pin that a timeout row passes check_evidence."
+  ]
+}

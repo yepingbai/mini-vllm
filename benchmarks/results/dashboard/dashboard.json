@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T12:03:13+0800",
+ "generated_at": "2026-12-02T12:12:10+0800",
  "git": {
-  "branch": "bench-dev-improved-115705-agent1",
-  "head_sha": "db8a0e64",
-  "head_subject": "fix(A15): sweep a stale in_flight marker before the dirty sample (A1) + repair stale registry (114552)"
+  "branch": "bench-dev-improved-120335-agent1",
+  "head_sha": "919b986c",
+  "head_subject": "fix(A15): host-scope pid evidence in the in_flight marker (A2, 115705)"
  },
  "summary": {
-  "cycles": 229,
+  "cycles": 230,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0016785379884938,
@@ -2759,6 +2759,18 @@
    "n": 229,
    "run_id": "115705",
    "created_at": "2026-12-02T12:03:11+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 230,
+   "run_id": "120335",
+   "created_at": "2026-12-02T12:12:08+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
