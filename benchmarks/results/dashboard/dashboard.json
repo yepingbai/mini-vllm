@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T07:39:26+0800",
+ "generated_at": "2026-12-03T07:43:19+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "8d023821",
-  "head_subject": "wip(gate): re-measure today's A/A noise (2.02pp/round) to validate the 2.59pp calibration model"
+  "head_sha": "cf409814",
+  "head_subject": "wip(gate): decompose gate noise into sample scatter vs cell drift; retire the b1-sampling lead"
  },
  "summary": {
-  "cycles": 340,
+  "cycles": 341,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4091,6 +4091,18 @@
    "n": 340,
    "run_id": "073009",
    "created_at": "2026-12-03T07:37:02+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 341,
+   "run_id": "074047",
+   "created_at": "2026-12-03T07:42:04+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
