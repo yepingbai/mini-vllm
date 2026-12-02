@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 259**
+- accepted / 总轮次：**10 / 260**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -281,6 +281,7 @@
 | 257 | `163002` | 2026-12-02T16:34:14 | rejected | 1.000 | — → — | — → — | — → — | None/None | SamplingParams refuses a non-string stop (and a bare scalar) by name at admission instead of letting the detokenizer's len() kill the engine thread; 6 red / 4 control-green on the unpatched tree, 10 passed patched, adjacency 38 passed, full suite 1136 passed |
 | 258 | `164001` | 2026-12-02T16:42:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | Sequence transports block_size and is_prefill across the worker pickle instead of letting __setstate__ fall back to the class attribute; 5 red on the unpatched tree, 5 passed patched, neighbourhood 48 passed, full suite 1141 passed |
 | 259 | `165002` | 2026-12-02T16:52:15 | rejected | 1.000 | — → — | — → — | — → — | None/None | stop_token_ids is validated with the in-tree numbers.Integral doctrine (bool refused) instead of silently coerced by int(); 8 red / 3 control-green on the unpatched tree, 11 passed patched, full suite 1152 passed |
+| 260 | `170001` | 2026-12-02T17:04:19 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate correctness/tooling landing: check_release_state never bound a version bundle's declared slot to its own directory, so a manifest lying about vNNN published green while version_snapshot refuses exactly that and update_index catalogues by the declared field. Landed on prerelease as 906e2fe; the 1.03 bar is not in play and no gate was burned. |
 
 ## 读图规则
 
