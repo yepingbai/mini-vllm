@@ -206,6 +206,14 @@ def _ledger_path(run_id: str, ledger_dir: Path = LEDGER) -> Path | None:
     ``<run_id>.json``, because a substring glob silently picks whichever file
     sorts first when one run id is a prefix of another.
     """
+    # A run id is user input (``record_ledger.py --run-id``) and
+    # ``ledger_integrity`` only requires a non-empty string, so the join below
+    # must not follow it out of the ledger directory: an absolute id rebases the
+    # path outright and ``..`` walks up one level, and ``snapshot()`` would then
+    # freeze that unrelated file into the immutable bundle as the cycle's "raw
+    # ledger entry, byte-for-byte".  Only a plain filename stem is a row id.
+    if not isinstance(run_id, str) or run_id in ("", ".", "..") or Path(run_id).name != run_id:
+        return None
     exact = ledger_dir / f"{run_id}.json"
     if exact.is_file():
         return exact
