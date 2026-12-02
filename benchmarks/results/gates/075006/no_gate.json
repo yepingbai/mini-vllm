@@ -1,0 +1,53 @@
+{
+ "cycle": "075006",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-075006-agent1",
+ "base_sha": "f2156e3",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 84.57,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、未启动 run_gate。",
+ "one_variable": "none built。本轮是流程审计轮：把「不烧门禁就落地源码」这条已经在用的路径盘点清楚，并写成 docs/PROPOSAL_NON_PERF_LANDING.md（DRAFT，等人类裁决）。",
+ "nonperf_landing_inventory": {
+  "path": "benchmarks/results/gates/075006/nonperf_landing_inventory.json",
+  "method": "扫 benchmarks/ledger/*.json 288 条，对每条在 prerelease 上找 `release: <run_id>` 单亲提交，再看它是否改到 mini_vllm/ 或 scripts/run_gate.py",
+  "ledger_rows_scanned": 288,
+  "rows_with_release_commit": 13,
+  "rows_whose_release_commit_touched_timed_path": 12,
+  "no_gate_rows_that_changed_the_timed_path": 10,
+  "examples": [
+   "144001 5a11d95 -> scripts/run_gate.py（只加验收函数/provenance 记录，判决逻辑未动），ledger reason 为空",
+   "161533 c71cb77 -> mini_vllm/engine/model_runner.py 的 __init__（每次门禁都会执行），准入论证只有散文",
+   "155137 5502532 -> utils/loader.py（缺分片会静默留下未初始化行）",
+   "143001 0b7dcbf -> sampling_params.py / protocol.py / api_server.py"
+  ]
+ },
+ "changed_files": [
+  "docs/PROPOSAL_NON_PERF_LANDING.md",
+  "benchmarks/results/gates/075006/nonperf_landing_inventory.json",
+  "benchmarks/results/gates/075006/nonperf_landing_inventory.py",
+  "benchmarks/results/gates/075006/no_gate.json",
+  "benchmarks/results/gates/075006/pytest.json",
+  "benchmarks/ledger/075006.json",
+  ".orchestrator/proposals/075006/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/075006/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat f2156e3 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/075006/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值、脚本默认值、ledger schema 一字未改（提案 §4 只给 diff 草图）"
+ ],
+ "reason": "SCHEDULED_CYCLE_PROMPT:76 允许「有量测上限就放弃烧门禁」，但没说跳过门禁之后可以落地什么。本轮用 git 盘点这条路径的实际使用情况：288 条 ledger 里 13 条带 release: 单亲提交、12 条改到了 mini_vllm/ 或 scripts/run_gate.py，其中 10 条 ledger 记 kind=no_gate/decision=rejected——也就是说一个改了 engine/ 或 sampler.py 的轮次，在 registry/trend/dashboard 里看起来和空轮一样，准入理由只活在那行 reason 的散文里。其中 144001 的 reason 是空的，161533 改的是 ModelRunner.__init__（每次门禁都会执行），155137 修的是 loader 分片完整性（缺分片会静默留下未初始化行导致 NaN）。这些修复本身大多有可检查的构造性论证（如 152002 的 min_tokens>0 在三个门禁 case 里不可达），但没有一条被校验，而本项目刚在 BC1-E1/BC1-E2 上连着两次踩到『按机制推断与实际相反』。提案给出的规则：新增 kind=fix，要求 gate_inert_argument 必填、reason 非空；与计时路径相交时必须附一次 A/A（同一树，|perf_index−1| 落在噪声内）作为准入证据；registry/trend 把 fix 类单独计数、不并入性能序列。未改任何阈值/脚本/schema：不合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "我一直把「不烧门禁」当成理所当然的逃生门，却从没查过它被用了多少次、以及落地了什么。查出来是 12 次改到源码、10 次记成 no_gate，其中一次把 reason 留空、一次改的是每次门禁都会跑的 __init__。这条路径没有被任何规则约束。",
+  "before_after": "before: '有量测上限就放弃烧门禁，理由写进 ledger，正确性修复照常落地。' after: '跳过门禁这条路径已经落地了 12 次源码改动、其中 10 次在产物里显示为空轮；需要一条 kind=fix 的准入规则（计时路径相交时必须附 A/A），否则静默漂移无处归因。'"
+ },
+ "next_variable": "无代码变量可派；两份 DRAFT 提案（docs/PROPOSAL_GATE_CALIBRATION.md 的门禁标定、docs/PROPOSAL_NON_PERF_LANDING.md 的 fix 落地路径）都在等人类裁决。下一轮若仍无裁决：把 ~172 个未合并分支做成可清理清单（只读盘点，不删），或对 161533 那类「每次门禁都执行」的历史改动补一次 A/A 复核。",
+ "extra": "流程审计轮；无 --no-ff 合并；无新版本；阈值/脚本默认值/schema 未改；盘点脚本可复跑（python benchmarks/results/gates/075006/nonperf_landing_inventory.py）。"
+}
