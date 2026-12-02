@@ -57,8 +57,10 @@ HISTORICAL_VOID_GREENS = (
 #: with ``metrics == "measured"``).  Append-only: a new member must be a gate
 #: that ran and failed the consistency rule, never a guessed failure -- 113627
 #: is the 9th same-sha A/A null and its rounds 3-4 fell together (0.963/0.967)
-#: as the box loaded up inside the window.
-MEASURED_UNSTABLE = ("010008", "015004", "021011", "023005", "113627")
+#: as the box loaded up inside the window.  122003 is the low-load null: it ran
+#: alone on a quiet box and still moved 1.0394/0.9668 between rounds, which is
+#: why the contention hypothesis was retired rather than re-tested.
+MEASURED_UNSTABLE = ("010008", "015004", "021011", "023005", "113627", "122003")
 
 
 @pytest.fixture(scope="module")

@@ -562,15 +562,47 @@ def _a11_bootstrap(metrics, run_id):
             draws[int(0.975 * A11_BOOTSTRAP_DRAWS) - 1])
 
 
+#: ``_a11_envelope``'s third outcome: the calibration file EXISTS but does
+#: not yield an envelope. A distinct sentinel, never ``None``, because a
+#: damaged guard must not be reported as "no envelope recorded".
+A11_MALFORMED = object()
+
+
 def _a11_envelope(repo):
-    """The recorded A/A envelope max under `repo`, or None when unreadable."""
+    """The recorded A/A envelope max under `repo`, or one of two state sentinels.
+
+    ``None`` means the calibration is ABSENT (a disclosed non-finding, WARN).
+    ``A11_MALFORMED`` means it is PRESENT but damaged: unparseable/truncated
+    JSON, a non-object top level, a non-dict ``envelope``, or no finite numeric
+    ``max``. Collapsing the two into ``None`` was a fail-open hole -- one
+    advisory WARN and the cycle still PASSed with exit 0 while the dispersion
+    guard was unreadable.
+    """
+    path = os.path.join(repo, A11_ENVELOPE)
     try:
-        with open(os.path.join(repo, A11_ENVELOPE), encoding="utf-8") as f:
-            envelope = (json.load(f) or {}).get("envelope") or {}
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return None                       # absent: A11-envelope-missing (WARN)
     except (OSError, ValueError):
-        return None
+        return A11_MALFORMED              # present, not readable as JSON
+    if not isinstance(data, dict):
+        return A11_MALFORMED              # a JSON array/scalar is no envelope
+    envelope = data.get("envelope")
+    if not isinstance(envelope, dict):
+        return A11_MALFORMED              # `.get` here used to raise AttributeError
     value = envelope.get("max")
-    return float(value) if num(value) and math.isfinite(value) else None
+    # ``math.isfinite`` coerces to float, so a JSON integer too large for a
+    # double raises OverflowError rather than answering "not finite".  Damage
+    # must not escape as an exception here: this function's whole job is to
+    # report damage, and an uncaught raise would abort the run unlabelled.
+    try:
+        usable = bool(num(value)) and math.isfinite(value)
+    except (TypeError, OverflowError):
+        usable = False
+    if not usable:
+        return A11_MALFORMED              # present but no usable max
+    return float(value)
 
 
 def _a11_enforced(row):
@@ -651,6 +683,18 @@ def check_ledger_replay(rep, paths):
                 f"{ratios[0]:.6f}, decode_b8 {ratios[1]:.6f}, prefill_512 "
                 f"{ratios[2]:.6f}); the chain multiplies the recorded value, so "
                 f"this row is not auditable", fp, loc(fp, '"perf_index"'))
+            continue
+        if envelope is A11_MALFORMED:
+            if not envelope_reported:
+                add(rep, "-", "ERROR", "A11-envelope-malformed",
+                    f"the A/A calibration {A11_ENVELOPE!r} exists under {repo!r} but "
+                    f"is not a readable envelope (unparseable JSON, a non-object "
+                    f"top level, a non-dict 'envelope', or no finite numeric "
+                    f"'max'), so the dispersion cut cannot be evaluated and the "
+                    f"guard itself is broken; a damaged envelope is not 'no "
+                    f"envelope recorded'",
+                    os.path.join(repo, A11_ENVELOPE), "")
+                envelope_reported = True
             continue
         if envelope is None:
             if not envelope_reported:

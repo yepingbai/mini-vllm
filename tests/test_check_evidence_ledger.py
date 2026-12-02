@@ -392,6 +392,61 @@ def test_a_missing_envelope_is_warned_but_never_a_pass(tmp_path):
     assert [f["check"] for f in bad] == ["A11-index-not-reproduced"]
 
 
+def test_a_damaged_envelope_is_an_error_not_an_absence(tmp_path):
+    """A corrupted calibration must not read as "no envelope recorded".
+
+    It took the missing-file branch before (``except (OSError, ValueError):
+    return None``), so one advisory WARN was emitted and the cycle PASSed while
+    the dispersion guard was unreadable. The file exists, so it is a hard finding
+    and main() must refuse the tree.
+    """
+    repo, ledger, gates = archive(tmp_path)
+    damaged = (repo / "benchmarks" / "results" / "gates" / "aa_calibration"
+               / "summary.json")
+    damaged.parent.mkdir(parents=True, exist_ok=True)
+    damaged.write_text('{"envelope": {"max": 1.029, ', encoding="utf-8")
+    metrics, recorded = metrics_of()
+    add_accepted(ledger, gates, "990291", metrics=metrics, perf_index=recorded)
+    report, _, bad = scan(gates)
+    assert [f["check"] for f in a11(report)] == ["A11-envelope-malformed"]
+    assert a11(report)[0]["cycle"] == "-", "reported once, not once per row"
+    assert a11(report)[0]["path"] == str(damaged), a11(report)[0]
+    assert [(f["cycle"], f["check"]) for f in bad] == [
+        ("-", "A11-envelope-malformed")], bad
+    assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
+
+
+def test_unusable_envelope_shapes_are_malformed_not_absent(tmp_path):
+    """Every way ``max`` can fail to be a finite number lands in one place.
+
+    The huge integer is the interesting one: ``math.isfinite`` coerces to float
+    and raises ``OverflowError`` there, so a bare ``and`` let the damage escape
+    as an exception instead of a labelled finding.
+    """
+    shapes = [
+        '{"envelope": {"max": 1' + "0" * 400 + '}}',   # integer too big for a double
+        '{"envelope": {"max": "1.029"}}',              # a string is not a number
+        '{"envelope": {"max": null}}',
+        '{"envelope": null}',
+        "[]",
+        '"1.029"',
+    ]
+    for i, body in enumerate(shapes):
+        repo, ledger, gates = archive(tmp_path / f"shape{i}")
+        damaged = (repo / "benchmarks" / "results" / "gates" / "aa_calibration"
+                   / "summary.json")
+        damaged.parent.mkdir(parents=True, exist_ok=True)
+        damaged.write_text(body, encoding="utf-8")
+        metrics, recorded = metrics_of()
+        add_accepted(ledger, gates, "990292", metrics=metrics,
+                     perf_index=recorded)
+        report, _, bad = scan(gates)
+        assert [f["check"] for f in a11(report)] == [
+            "A11-envelope-malformed"], body
+        assert [(f["cycle"], f["check"]) for f in bad] == [
+            ("-", "A11-envelope-malformed")], body
+
+
 def test_the_report_is_byte_identical_across_runs(tmp_path):
     """Seeded per row, so the same archive yields the same bytes twice."""
     repo, ledger, gates = archive(tmp_path)
