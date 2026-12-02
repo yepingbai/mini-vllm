@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 248**
+- accepted / 总轮次：**10 / 249**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -270,6 +270,7 @@
 | 246 | `144002` | 2026-12-02T14:46:08 | rejected | 1.000 | — → — | — → — | — → — | None/None | Tooling-integrity landing; the 1.03 bar is not in play and no gate was burned. Cycle 143001's clock id was already archived (ledger/143001.json plus gates/143001/) but ensure_branch() checked only the branch, renamed the branch to ...-agent1-r2 and kept run_id 143001, so the new cycle overwrote the archived no_gate.json/pytest.json and record_ledger refused the immutable ledger. resolve_run_id() now checks ledger + gate archive + branch, and branch/receipt/owner/hint all use the resolved id; exhaustion raises NoFreeRunId, releases the lock and exits 1. Red first: 8 failed in 0.12s; guard quartet 27 passed in 0.74s. Only scripts/cycle_guard.py and one new test file changed. |
 | 247 | `145002` | 2026-12-02T14:54:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | Release-path safety landing; the 1.03 bar is not in play and no gate was burned. prelease_publish.py printed only a warning for a non-prerelease branch and then still published and pushed, so --commit --push on a cycle branch could fast-forward origin/prerelease onto commits that never passed the gate or the prerelease merge. push_branch_refusal() now returns a message naming the branch (or detached HEAD) unless HEAD is exactly prerelease, and main() exits 2 before read_ledger() or any write. Red first: 7 failed / 1 passed on the unpatched source, 8 passed after. Only scripts/prelease_publish.py and one new test file changed. |
 | 248 | `150004` | 2026-12-02T15:07:14 | rejected | 1.000 | — → — | — → — | — → — | None/None | Release-path safety landing; the 1.03 bar is not in play and no gate was burned. The three blocking predicates (stale, registry_blocks_publish, ledger_history_violations) were evaluated AFTER the if-args.commit block, so --commit --push committed the artifacts and pushed origin/prerelease and only then printed 'refusing to publish' and exited 1 -- the tree the tool refused to publish was already on the remote. The decision block now sits immediately before the write. Red first: 3 failed / 1 passed with the base script swapped in, 4 passed after. Only scripts/prelease_publish.py and one new test file changed. |
+| 249 | `151114` | 2026-12-02T15:16:01 | rejected | 1.000 | — → — | — → — | — → — | None/None | Correctness landing on the load path: refused a non-floating-point checkpoint tensor under an exact-shape match ( |
 
 ## 读图规则
 
