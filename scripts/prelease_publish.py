@@ -55,7 +55,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from benchmarks.make_dashboard import load_cycles  # noqa: E402
-from scripts import gate_registry  # noqa: E402
+from scripts import gate_registry, version_snapshot  # noqa: E402
 
 LEDGER = ROOT / "benchmarks" / "ledger"
 RESULTS = ROOT / "benchmarks" / "results"
@@ -340,6 +340,30 @@ def sparkline(values: list[float]) -> str:
     return "".join(out)
 
 
+def unfrozen_bundles() -> list[str]:
+    """Accepted cycles whose immutable ``versions/vNNN`` bundle is missing.
+
+    ``--check`` used to shell out to ``version_snapshot.py --dry-run`` and only
+    *print* what it said: a pending ``would create v011`` or a ``BundleError``
+    refusal left the exit status at 0, so ``--check`` certified a tree green
+    whose accepted cycle had no frozen evidence yet.  The gate re-derives the
+    dry-run in process -- the subprocess output stays the human summary, never
+    the verdict -- and reports one stale path per missing bundle.
+    """
+    try:
+        result = version_snapshot.snapshot(
+            ledger_dir=LEDGER, versions_dir=VERSIONS, latest_only=False, dry_run=True
+        )
+    except version_snapshot.BundleError as exc:
+        detail = str(exc).replace(f"{VERSIONS}/", "").replace(f"{ROOT}/", "")
+        return [f"benchmarks/results/versions (freeze refused: {detail})"]
+    return [
+        f"benchmarks/results/versions/{item['version']} "
+        f"(missing: accepted run {item['run_id']} was never frozen)"
+        for item in result["created"]
+    ]
+
+
 def read_ledger() -> list[dict]:
     """Chronological cycle records (same loader as the dashboard)."""
     return load_cycles(LEDGER)
@@ -477,9 +501,16 @@ def main() -> int:
             return 1
 
     # 1) version bundle --------------------------------------------------- #
+    unfrozen: list[str] = []
+    # Same layer the gate below re-derives, so the printed summary and the
+    # verdict can never be about two different archives.
+    dirs = ["--ledger-dir", str(LEDGER), "--versions-dir", str(VERSIONS)]
     if args.check:
-        proc = run([sys.executable, "scripts/version_snapshot.py", "--latest", "--dry-run"], check=False)
+        proc = run([sys.executable, "scripts/version_snapshot.py", "--latest", "--dry-run", *dirs], check=False)
         say(proc.stdout.strip() or proc.stderr.strip())
+        unfrozen = unfrozen_bundles()
+        for path in unfrozen:
+            say(f"stale: {path}")
     else:
         py("scripts/version_snapshot.py", "--latest")
         if args.run_id:
@@ -575,6 +606,7 @@ def main() -> int:
     if blocked:
         say("")
         say(f"invariant: run {args.run_id} would be published as a G4 violation; refusing to publish")
+    stale = stale + unfrozen
     if stale:
         say("")
         say(f"--check: {len(stale)} derived artifact(s) are STALE; re-run without --check to republish")
