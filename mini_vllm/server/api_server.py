@@ -24,7 +24,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
 import mini_vllm
 from mini_vllm.engine.async_engine import AsyncLLMEngine
-from mini_vllm.sampling_params import SamplingParams, check_seed_overflow
+from mini_vllm.sampling_params import SamplingParams, check_seed_overflow, check_stop_token_ids
 from mini_vllm.server.protocol import (
     ChatCompletionRequest,
     ChatMessage,
@@ -83,6 +83,33 @@ def _first_invalid_token_id(prompt: list[int], vocab_size: int) -> int | None:
     for token_id in prompt:
         if token_id < 0 or token_id >= vocab_size:
             return token_id
+    return None
+
+
+def _stop_token_ids_refusal(engine, stop_token_ids) -> str | None:
+    """Refuse a stop id the model can never draw -- before any SSE status line.
+
+    ``stop_token_ids`` is the last token-id list in the schema with no bound.
+    An id outside ``[0, vocab_size)`` is not a crash but a silent no-op:
+    ``Scheduler._finish_reason`` only tests equality against a drawn token and
+    ``ModelRunner.prepare_bans`` filters the id out, so the request answers 200
+    and runs to ``max_tokens`` while the caller believes it asked for an early
+    stop.  The bound is the model's, so it is checked here for the same reason
+    the prompt ids are (:func:`_first_invalid_token_id`); ``SamplingParams`` is
+    left to the vocabulary-free half (type and sign).
+
+    Returns the message for a 500 when the bound itself is unavailable (fail
+    closed, exactly like the prompt path), else ``None``; a bad id raises the
+    ``ValueError`` that ``value_error_handler`` already turns into the shaped
+    400.  Called from the handlers, not from an event generator: a check inside
+    a ``StreamingResponse`` can only ever produce a 200.
+    """
+    if not stop_token_ids:
+        return None
+    vocab_size = _model_vocab_size(engine)
+    if vocab_size is None:
+        return "cannot validate stop_token_ids: the model vocabulary size is unavailable"
+    check_stop_token_ids(stop_token_ids, vocab_size)
     return None
 
 
@@ -386,6 +413,11 @@ def create_app(
                 )
 
         params = _build_sampling_params(body, default_max_tokens, body.stop, body.stop_token_ids)
+        # After the schema caps in ``SamplingParams`` (an over-long list keeps its
+        # "at most N" 400) and before the first SSE byte.
+        stop_vocab_error = _stop_token_ids_refusal(engine, body.stop_token_ids)
+        if stop_vocab_error is not None:
+            return error_response(500, stop_vocab_error, type_="server_error")
         request_id = f"cmpl-{uuid.uuid4().hex}"
         created = int(time.time())
         model_name = body.model or served_model_name
@@ -539,6 +571,9 @@ def create_app(
             body.stop,
             body.stop_token_ids,
         )
+        stop_vocab_error = _stop_token_ids_refusal(engine, body.stop_token_ids)
+        if stop_vocab_error is not None:
+            return error_response(500, stop_vocab_error, type_="server_error")
         request_id = f"chatcmpl-{uuid.uuid4().hex}"
         created = int(time.time())
         model_name = body.model or served_model_name

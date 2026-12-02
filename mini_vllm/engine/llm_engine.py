@@ -15,7 +15,7 @@ from mini_vllm.engine.outputs import StepOutput
 from mini_vllm.engine.scheduler import Scheduler
 from mini_vllm.engine.sequence import Sequence
 from mini_vllm.platform import is_cuda, resolve_device
-from mini_vllm.sampling_params import SamplingParams
+from mini_vllm.sampling_params import SamplingParams, check_stop_token_ids
 from mini_vllm.utils.detokenizer import IncrementalDetokenizer
 
 
@@ -98,7 +98,18 @@ class LLMEngine:
                     f"prompt token id {low if low < 0 else high} is outside the "
                     f"model vocabulary [0, {vocab_size})"
                 )
-        seq = Sequence(prompt, sampling_params or SamplingParams())
+        params = sampling_params or SamplingParams()
+        # ``stop_token_ids`` needs the same vocabulary bound as the prompt ids
+        # above, for a different reason: an id outside ``[0, vocab_size)`` cannot
+        # be drawn, so ``Scheduler._finish_reason``'s equality test never fires
+        # and ``prepare_bans`` drops it -- the request runs to ``max_tokens``
+        # while the caller believes it asked for an early stop.  The engine is
+        # the only door that owns ``config.vocab_size`` for library/CLI callers,
+        # and the check runs before ``Scheduler.add``, so a rejected request
+        # leaves no sequence and no KV block behind.
+        if params.stop_token_ids:
+            check_stop_token_ids(params.stop_token_ids, self.config.vocab_size)
+        seq = Sequence(prompt, params)
         self.scheduler.add(seq)
         return seq
 

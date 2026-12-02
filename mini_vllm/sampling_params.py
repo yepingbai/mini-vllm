@@ -81,6 +81,28 @@ def check_seed_overflow(seed: int | None, n: int) -> None:
         raise ValueError(f"seed + n - 1 must be <= {_MAX_SEED}")
 
 
+def check_stop_token_ids(stop_token_ids: list[int], vocab_size: int) -> None:
+    """Reject a stop id the model can never draw.
+
+    Same shape as :func:`check_seed_overflow`: the bound needs a value
+    ``SamplingParams`` does not own (``vocab_size`` lives on ``Config``), so the
+    doors that do own it call this instead of ``__post_init__`` duplicating it.
+    A ``stop_token_ids`` entry outside ``[0, vocab_size)`` is not a crash -- it is
+    worse: ``Scheduler._finish_reason`` only compares equality against a drawn
+    token, and ``ModelRunner.prepare_bans`` filters the id out, so nothing ever
+    fires and the request silently runs to ``max_tokens`` with
+    ``finish_reason="length"`` while the client believes it asked for an early
+    stop.  ``F.embedding``'s / the sampler's legal set is exactly that interval,
+    so the check refuses nothing the model could have honoured.
+    """
+    for token_id in stop_token_ids:
+        if token_id < 0 or token_id >= vocab_size:
+            raise ValueError(
+                f"stop_token_ids contains {token_id}, outside the model "
+                f"vocabulary [0, {vocab_size})"
+            )
+
+
 @dataclass(slots=True)
 class SamplingParams:
     """Sampling parameters for one request.
@@ -148,7 +170,24 @@ class SamplingParams:
             self.stop = [self.stop]
         # Empty stop strings would match immediately at position 0; drop them.
         self.stop = [s for s in (self.stop or []) if s]
-        self.stop_token_ids = [int(t) for t in (self.stop_token_ids or [])]
+        # ``int(t)`` did not refuse a wrong element, it rewrote it onto a
+        # *different* token: ``151645.9 -> 151645``, ``True -> 1`` (``<eos>``),
+        # ``"7" -> 7`` and ``"42" -> [4, 2]`` (a bare string is iterated per
+        # character).  Every one of those answered 200 with plausible text while
+        # the stop condition moved to another token, and the negative ids
+        # ``int()`` accepted untouched never matched at all, so the request ran
+        # to ``max_tokens``.  Token ids are JSON integers, so each element is
+        # checked with the ``_require_int`` that already guards
+        # ``top_k``/``max_tokens``/``seed``; a legal id passes through unchanged.
+        # The ``[0, vocab_size)`` bound needs model geometry this dataclass does
+        # not have, so it is ``check_stop_token_ids`` below.
+        self.stop_token_ids = list(self.stop_token_ids or [])
+        for index, token_id in enumerate(self.stop_token_ids):
+            _require_int(f"stop_token_ids[{index}]", token_id)
+            if token_id < 0:
+                raise ValueError(
+                    f"stop_token_ids[{index}] must be a non-negative token id, got {token_id}"
+                )
         # Bounded *after* the filter above: an all-blank list must still be free,
         # otherwise a request that stops on nothing would pay a 400.
         if len(self.stop) > _MAX_STOP_SEQUENCES:
