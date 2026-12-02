@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T23:26:25+0800",
+ "generated_at": "2026-12-02T23:26:44+0800",
  "git": {
-  "branch": "bench-dev-improved-232002-agent1",
-  "head_sha": "914fb3dd",
-  "head_subject": "fix(api): refuse a model string the server does not serve"
+  "branch": "prerelease",
+  "head_sha": "ab68b7f0",
+  "head_subject": "bench: publish artifacts for 232002 (v010)"
  },
  "summary": {
   "cycles": 294,
