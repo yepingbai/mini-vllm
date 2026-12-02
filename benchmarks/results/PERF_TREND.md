@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 301**
+- accepted / 总轮次：**10 / 302**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -323,6 +323,7 @@
 | 299 | `001005` | 2026-12-03T00:16:22 | rejected | 1.059 | 16.15 → 15.77 | 79.23 → 75.43 | 1149 → 898 | 12/12 | perf_index 1.0594 and accuracy 12/12 exact, but the gate failed on the per-case decode floors: prefill_512 ttft 1148.66 -> 898.44 ms (1.2786) and the widened 24-thread prefill costs decode_b8 4.8% (79.23 -> 75.43 tok/s) and decode_b1 2.3%; the decode_b1 baseline arm also breached the gate's own validity bound (ttft_cv 0.098 > 0.08). No merge; branch kept at 31b1b4e so the OMP-restore mechanism can be attacked next. |
 | 300 | `002004` | 2026-12-03T00:30:52 | rejected | 1.063 | 15.88 → 15.94 | 80.39 → 78.06 | 1144 → 928 | 12/12 | perf_index 1.0629 clears 1.03 (third independent time) with accuracy 12/12, but decode_b8_regressed 0.9709 < 0.98 floor; the two CV reasons are host-load artefacts (loadavg 15.9) that moved arms versus the two prior runs |
 | 301 | `003246` | 2026-12-03T00:40:18 | rejected | 1.051 | 15.35 → 16.16 | 79.68 → 77.66 | 1141 → 1009 | 12/12 | perf_index 1.0507 clears 1.03 and the run had zero CV breaches (loadavg 14.0), but decode_b8_regressed:0.9747 < 0.98 floor. 20 threads is dominated: prefill 1.1307 vs 1.2324 at 24, while the decode_b8 cost is nearly width-independent (0.9747 at 20, 0.9709 at 24), so the cost is not SMT competition and a narrower widen buys nothing. |
+| 302 | `004224` | 2026-12-03T00:59:56 | rejected | 1.067 | 16.20 → 15.56 | 78.16 → 79.00 | 1139 → 910 | 12/12 | prefill widen scoped to a long single sequence at 24 threads, with the shipped-16 fallback: perf_index 1.0672 (attempt 1: 1.0436) but the run did not pass -- decode_b8 candidate ttft_cv 0.118, prefill_512 baseline tok_s CV 0.090, decode_b1 0.960 under external loadavg ~12; not merged |
 
 ## 读图规则
 
