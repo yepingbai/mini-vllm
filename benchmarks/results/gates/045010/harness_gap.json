@@ -1,0 +1,92 @@
+{
+ "cycle": "045010",
+ "kind": "instrument_probe",
+ "title": "The probe harness is not the gate harness, and the decode thread widen is dead on the gate's own case.",
+ "findings": [
+  {
+   "id": "F1",
+   "claim": "decode thread widen is DEAD at the case it was meant to help",
+   "method": "bench_gate.py in --serve mode (the gate's own case machinery, its own prompt ids, its own decode_tok_s formula), case decode_b8, 2 reps, one fresh process per thread count, same tree.",
+   "data": {
+    "threads_8": {
+     "decode_tok_s": [
+      78.78,
+      79.06
+     ],
+     "itl_p50_ms": [
+      102.4,
+      101.5
+     ]
+    },
+    "threads_16": {
+     "decode_tok_s": [
+      75.93,
+      78.13
+     ],
+     "itl_p50_ms": [
+      106.0,
+      102.5
+     ]
+    }
+   },
+   "verdict": "16 threads -- one per physical core, not SMT -- is 1.2% WORSE than the shipped 8 (best-of 78.13 vs 79.06, itl 102.5 vs 101.5 ms). b8 decode is not thread-starved at 8; the archive's 78.98 tok/s baseline is reproduced exactly by both arms, so this is a real A/B and not a level artefact. No build."
+  },
+  {
+   "id": "F2",
+   "claim": "LLM.generate() is NOT a stand-in for the gate's engine.step() and never was",
+   "method": "same tree, same 8x128-token / 16-token workload, minutes apart at the same loadavg (7.3): (a) LLM.generate with a trace hook, (b) bench_gate.py --serve case decode_b8.",
+   "data": {
+    "llm_generate": {
+     "median_step_ms": 251.6,
+     "wall_ms": 15590,
+     "sum_traced_step_ms": 3783,
+     "n_steps": 15,
+     "loadavg": [
+      "7.30",
+      "4.60",
+      "4.74"
+     ]
+    },
+    "bench_gate_serve": {
+     "itl_p50_ms": [
+      102.4,
+      101.5
+     ],
+     "decode_tok_s": [
+      78.78,
+      79.06
+     ],
+     "loadavg": [
+      "7.3x"
+     ]
+    }
+   },
+   "verdict": "b8 is 2.5x slower through LLM.generate (251.6 vs ~101.5 ms/step) and 11.8 s of its 15.6 s wall time falls OUTSIDE the traced decode steps. b1 differs too but by less: 50.8 ms/step through LLM.generate vs 64.7-73.8 ms/step through bench_gate. Any archive number taken with LLM.generate is therefore a different workload from the gate's, and comparisons ACROSS the two harnesses are invalid."
+  },
+  {
+   "id": "F3",
+   "claim": "043003's 'the 26% residual is co-tenant load' is not supported and is retracted",
+   "method": "re-run the gate's own decode_b1 case three times through bench_gate --serve on the same tree that 043003 called quiet.",
+   "data": {
+    "decode_tok_s": [
+     14.93,
+     14.74,
+     13.52
+    ],
+    "itl_p50_ms": [
+     64.7,
+     67.7,
+     73.8
+    ],
+    "loadavg": [
+     "11.55",
+     "8.03",
+     "6.08"
+    ]
+   },
+   "verdict": "The gate harness reproduces the gate's own b1 level (13.5-14.9 tok/s, 64.7-73.8 ms/step) without any gate running, while LLM.generate on the same tree reports 50.8 ms/step. So the 26% residual is NOT something a 'quiet' LLM.generate run can refute; 043003 compared a different harness against the gate and attributed the difference to load. The residual is either co-tenant load or the engine path's own per-step cost, and this round does not settle which -- the loadavg at the three reps (11.55) was itself high, so the sample is not quiet either."
+  }
+ ],
+ "what_settles_it": "A quiet-host bench_gate --serve decode_b1 series (loadavg < 3 at every rep) would separate load from engine cost in ~40 s per rep, with no gate and no build. That is the cheapest decisive experiment available and it is pre-registered for the next round.",
+ "instrument_rule": "Pre-gate probes must go through `benchmarks/results/gates/045010/serve_probe.sh <case> <threads> <reps>`; LLM.generate probes are only valid for relative A/B inside one LLM.generate process, never against a gate level."
+}
