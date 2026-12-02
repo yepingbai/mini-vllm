@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 286**
+- accepted / 总轮次：**10 / 287**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -308,6 +308,7 @@
 | 284 | `212458` | 2026-12-02T21:37:12 | rejected | 0.974 | 16.03 → 14.85 | 77.27 → 77.23 | 1154 → 1157 | 12/12 | perf_index 0.97380 < 1.03 and the targeted case did not move: prefill_512 ttft 1154.0 -> 1156.8 ms (ratio 0.9976), decode_b8 flat (0.9994), decode_b1 0.926 but with candidate CV 8.12% and baseline ttft CV 8.33% (both over the 0.08 ceiling) so that reading is noise, not a regression; rounds 0.992/1.025/0.946/0.968 disagree. The change is bit-exact and removes three [T,H] fp32 allocations per RMSNorm call (13 new tests, red-first 4 failed/9 passed in 0.23 s), but at the gate's 512-token geometry the buffers are 4 MB instead of 16 MB and the page-fault churn it removes is not the bottleneck. Kept on the branch, not merged; prerelease stays 98ae86a. |
 | 285 | `214206` | 2026-12-02T21:54:24 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness/harness round: the gate could pass on 2 of its 8 judged samples (decode 2-of-8 -> 1.29744 passed; prefill 2-of-8 TTFT -> samples=8 passed), now counted and named; timed path byte-identical, perf_index recorded honestly as 1.0. |
 | 286 | `215701` | 2026-12-02T22:07:33 | rejected | 1.061 | 14.87 → 15.15 | 76.48 → 74.68 | 1089 → 907 | 12/12 | perf_index=1.06094 > 1.03 and prefill_512 moved 1.2005 (ttft 1089.2 -> 907.3 ms), but decode_b8 fell to 0.9764 against its 0.98 floor in three of four rounds and decode_b8's baseline ttft CV breached the 0.08 noise ceiling; passed=false, so not merged. |
+| 287 | `220932` | 2026-12-02T22:17:47 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | stop string straddling the min_tokens floor was missed by _first_stop and streamed verbatim; floor is an upper bound on where a stop ends, so the scan now starts len(s)-1 earlier. 1387/1917 probed straddles recovered, 0 missed, 6635 non-straddling unchanged; red on base, green on candidate; provably inert at the gate geometry (min_tokens=0 => floor=0), so no timing is claimed and perf_index is recorded at parity. |
 
 ## 读图规则
 
