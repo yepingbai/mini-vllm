@@ -88,6 +88,14 @@
    "gist": "the only per-step Python is 0.504 ms (prepare_decode 0.082 + prepare_sample 0.035 + sampler 0.357 + schedule 0.024), which is CLOSED_DOORS #11 with a 1.0081 index ceiling even if fully deleted; prefix caching, chunking and fairness cannot pay at 1 prefill + ~15 decode steps per case."
   },
   {
+   "id": "attention-kv-025020",
+   "lane": "attention-kv",
+   "verdict": "no_lever",
+   "late": true,
+   "gist": "arrived after the TL decision and did not change it. The strongest remaining candidate -- collapsing the per-layer RoPE (chunk + 4 mul + 2 add/sub + cat) and the two pre-attention RMSNorm dispatches into one pre-laid-out [cos,cos]/[-sin,sin] table call -- is bit-exact but is CLOSED_DOORS #14 (b1 1.029-1.056, b8 1.021-1.034, closed for index<1.03, perturbs prefill). Per-op cost is ~6-8 us (from the dead K/V index_copy_ merge measuring 0.9967 at gate 063006), so the ~350+ dispatches/step a 2.7 ms b1 win needs do not exist. b8 body GEMM closed by #3/#6; the KV path is at its floor (dense mirror shipped, measured 1.0278 in situ; deleting gather+store entirely is an unimplementable 1.052 bound; paged gather executes 0 times at the gate; b1 SDPA 3.45% of the step). Remaining nits -- int32->int64 slot conversion ~0.7-0.9 ms at b8, host tail 1.0081, torch.compile 1.009, THP, prefill non-GEMM 1.028 -- are all <=1%.",
+   "note": "the ledger reason for this cycle says 'seven code lanes abstained' counting the seven proposals the TL ruled on; with this late eighth lane the accurate statement is six code lanes abstained (gemm-linear, runtime-threads, decode-sampling, memory-capacity, prefill-sched, attention-kv) and release-engineering was deferred as a harness change with no performance variable."
+  },
+  {
    "id": "release-engineering-025020",
    "lane": "release-engineering",
    "verdict": "deferred",
