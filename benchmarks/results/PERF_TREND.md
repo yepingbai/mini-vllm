@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 270**
+- accepted / 总轮次：**10 / 271**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -292,6 +292,7 @@
 | 268 | `182245` | 2026-12-02T18:30:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | load() normalised syntax but not shape, so a valid-JSON non-object document crashed check_release_state at the first .get() and the go/no-go report was never printed; fix normalises the shape so bad input is a named problem with the report still printed. Tooling off the timed path: no gate burned, perf_index 1.0. |
 | 269 | `183646` | 2026-12-02T18:47:12 | rejected | 1.000 | — → — | — → — | — → — | None/None | a step-time failure inside LLMEngine.generate aborted the call but left the admitted Sequence queued, so every later generate() died with KeyError on the orphan and the engine was permanently wedged; the stepping loop now uses the same all-or-nothing rollback as admission and re-raises the original error. Correctness off the timed path: no gate burned, perf_index 1.0. |
 | 270 | `184740` | 2026-12-02T19:00:01 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
+| 271 | `190035` | 2026-12-02T19:11:34 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 
 ## 读图规则
 
