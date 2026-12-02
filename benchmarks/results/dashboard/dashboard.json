@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T22:41:00+0800",
+ "generated_at": "2026-12-02T22:42:14+0800",
  "git": {
-  "branch": "bench-dev-improved-223004-agent1",
-  "head_sha": "cef1622c",
-  "head_subject": "wip(gate): single-source the judged-field map and record metrics[case].judged"
+  "branch": "prerelease",
+  "head_sha": "3af83740",
+  "head_subject": "bench: record cycle 223004 (rejected, no_gate evidence; single-sourced gate judged field)"
  },
  "summary": {
   "cycles": 289,
