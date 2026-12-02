@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T03:55:26+0800",
+ "generated_at": "2026-12-03T04:04:07+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "ed604529",
-  "head_subject": "chore(ledger): 034002 no gate charged — E1 activation audit confirms wide=24 only for one long single sequence"
+  "head_sha": "5a2cdcd5",
+  "head_subject": "chore(ledger): 035008 instrumented A/A control — identical bytes score 0.986, the null is in decode_b1"
  },
  "summary": {
-  "cycles": 318,
+  "cycles": 319,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9862457525887077,
@@ -3833,6 +3833,18 @@
    "b1": 14.861155465187707,
    "b8": 78.98313452716411,
    "prefill_ms": 903.2963151112199,
+   "perf_ok": false
+  },
+  {
+   "n": 319,
+   "run_id": "040005",
+   "created_at": "2026-12-03T04:03:04+0800",
+   "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
    "perf_ok": false
   }
  ],

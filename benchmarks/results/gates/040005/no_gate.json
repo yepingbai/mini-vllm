@@ -1,0 +1,45 @@
+{
+ "cycle": "040005",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-040005-agent1",
+ "base_sha": "5a2cdcd",
+ "approved_proposal": "gemm-linear",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.98,
+ "b8_basis": "unchanged; the 035008 A/A candidate level = benchmarks/ledger/035008.json metrics.decode_b8.candidate.primary_tok_s 78.98. No timing was run this cycle: Rule 7 fired while the row-count measurement was still being taken, so no WIP commit and no gate.",
+ "one_variable": "approved and pre-registered but not built: the large LM head's panel count as a function of the activation row count (rows==1 -> 16 panels, rows>1 -> 4 panels), in mini_vllm/layers/linear.py.",
+ "changed_files": [
+  "benchmarks/results/gates/040005/no_gate.json",
+  "benchmarks/results/gates/040005/panel_microbench.json",
+  "benchmarks/results/gates/040005/pytest.json",
+  "benchmarks/ledger/040005.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning in 47.7s",
+  "artifact": "benchmarks/results/gates/040005/pytest.json",
+  "note": "Full suite on the branch tree, which is 5a2cdcd with no edit; equals the base count."
+ },
+ "timed_path_proof": [
+  "git diff --stat 5a2cdcd -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "no gate was launched: pgrep -f scripts/run_gate.py was empty for the whole round and benchmarks/results/gates/040005/ contains no comparison*.json",
+  "the suite on this tree is 1295 passed, equal to the base count because no runtime or test file changed"
+ ],
+ "reason": "Rule 7 fired on construction, and the round is recorded as a timeout rather than as a rejection of the idea, because the idea is the best-supported one in several rounds and it would be wrong to lose it. The 622 MB LM head is the only weight large enough to be DRAM-bound in a standalone panel sweep, and it is the only one whose shipped panel count is off the plateau: at M=1 the shipped 4 panels give 56.2 GB/s (11.08 ms) while 16 panels give 67.7 GB/s (9.19 ms), and at M=8 16 panels collapse to 21.9 GB/s while 4 stays at 36.7 GB/s (16.95 ms). The plan therefore has to be keyed on rows, which is a one-line generalisation of the existing _panel_plan/_BMM_PANELS_LARGE logic and value-preserving (the panels are a pure view; each logit stays the same K-ordered dot product). Expected in situ: the head is 15.85 ms of a ~64 ms batch-1 step at 4 panels, so M=1 gives back ~1.9-2.8 ms, i.e. +3-4% on decode_b1. That is ~1.01-1.013 on perf_index on its own -- not enough to certify on a bad instrument day, which is why the acceptance rule is pre-registered with P1/P2/P3 and why nothing was merged on a measurement that was cut short.",
+ "correctness_evidence": {
+  "bite": "The two rows that decide the plan are the same weight at the same thread count: M=1 4 panels 11.08 ms vs 16 panels 9.19 ms (so the shipped plan leaves 17% on the table where the gate's smallest case lives), and M=8 4 panels 16.95 ms vs 16 panels 28.44 ms (so a blanket increase would be a 1.68x regression where the gate's largest case lives). A plan that ignores rows cannot satisfy both, which is exactly the variable.",
+  "before_after": "before: one panel count per weight (4 for the 622 MB head, 8 for everything else), chosen from a sweep that only varied panels at fixed M. after (proposed): the count keyed on rows for the large head, so the M=1 branch rides the 67.7 GB/s point and the M=8 branch keeps the 36.7 GB/s point.",
+  "positive_control": "The small-weight rows are the control for the method: gate_up/down/o_proj are already on the plateau at the shipped 8 panels (0.092/0.044/0.036 ms at M=1; 16 panels moves them by <5% or hurts), so the sweep is capable of saying 'leave it alone' and does say it there.",
+  "regression_matrix": [
+   "not built this round, so nothing to regress; the suite is unchanged at 1295 passed",
+   "pre-registered guardrails: default _BMM_PANELS (8) and the prefill fall-through untouched; panel plan must remain a pure view; prefill_512 ttft must stay within 0.3% of 903 ms"
+  ]
+ },
+ "carry_queue_note": "(2) derive MEASURED_UNSTABLE from reg.build_registry() -- now 035008 was appended by hand again, which is the third hand-append; (3) document the fix(scope) landing path; (4) linear panel rows 9-16; (5) MKL_NUM_THREADS struck (torch.set_num_threads already drives MKL); (6) docs fixes. New: (7) panel count keyed on rows for the large head, pre-registered in .orchestrator/prereg/040005.json.",
+ "outcome_detail": "timeout: Rule 7 fired (no construction commit by T+6min), so no gate was charged"
+}

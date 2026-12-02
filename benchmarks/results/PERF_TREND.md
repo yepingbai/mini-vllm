@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 318**
+- accepted / 总轮次：**11 / 319**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -340,6 +340,7 @@
 | 316 | `033005` | 2026-12-03T03:37:06 | accepted | 1.100 | 15.09 → 15.94 | 80.30 → 78.76 | 1157 → 902 | 12/12 |  |
 | 317 | `034002` | 2026-12-03T03:42:14 | rejected | 1.000 | — → — | — → — | — → — | None/None | No lane filed a variable above the archive null (0/12 identical-arm runs reach 1.03; decode-only lever needs b1*b8>=1.0926 vs 1.019 best measured); round charged to a read-only activation audit of the landed E1 predicate instead of a gate. |
 | 318 | `035008` | 2026-12-03T03:55:20 | rejected | 0.986 | 15.59 → 14.86 | 78.41 → 78.98 | 902 → 903 | 12/12 | Instrumented A/A control on byte-identical arms (both ed60452): perf_index 0.986 with rounds 1.010/0.970/0.952/0.979, decode_b1 floor breach 0.953 and a zero-weight baseline CV 0.091 — identical code refuses itself again, now with env_start 2.9-4.4 (idle) and env_end 12.4 recorded. |
+| 319 | `040005` | 2026-12-03T04:03:04 | timeout | 1.000 | — → — | — → — | — → — | None/None | Rule 7 fired: the row-keyed panel measurement was still running at T+6min, so construction never started and no gate was charged. Idea retained and pre-registered (.orchestrator/prereg/040005.json), not rejected on merit. |
 
 ## 读图规则
 
