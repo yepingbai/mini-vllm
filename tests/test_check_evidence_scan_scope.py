@@ -201,3 +201,21 @@ def test_an_unreadable_certificate_fails_a16(tmp_path, capsys):
     ce.main([str(gate), "--baseline", str(BASELINE)])
     out = capsys.readouterr().out
     assert "A16-accuracy-unreadable" in out
+
+
+def test_a_certificate_with_a_duplicate_passed_key_fails_a16(tmp_path, capsys):
+    """A verdict-bearing JSON document that answers twice has no answer.
+
+    ``json.load`` is last-wins, so ``"passed": false, "passed": true`` was
+    re-read as a certificate of exactness and the cycle PASSed while the
+    evidence file on disk also said the run did not pass.  A strict reader (or
+    a human, or a first-wins parser) sees the opposite verdict, so the gate's
+    answer is not reproducible from its own artifact.
+    """
+    gate = _a16_archive(tmp_path, exact=12, total=12, passed=True)
+    (gate / "accuracy.json").write_text(
+        '{"exact": 12, "total": 12, "passed": false, "passed": true,'
+        ' "mode": "exact"}', encoding="utf-8")
+    ce.main([str(gate), "--baseline", str(BASELINE)])
+    out = capsys.readouterr().out
+    assert "A16-accuracy-unreadable" in "".join(_a16_lines(out))

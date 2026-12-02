@@ -1367,6 +1367,22 @@ def check_ledger_identity(rep, paths, identity_counts=None):
 A16_CERT_NAME = "accuracy.json"
 
 
+def _no_duplicate_keys(pairs):
+    """``object_pairs_hook`` refusing a document that carries a key twice.
+
+    ``json.load`` without this hook is last-wins, so a certificate saying
+    ``"passed": false, "passed": true`` re-reads as exact. A verdict-bearing
+    document with two answers has no answer: raise ValueError so the existing
+    ``except (OSError, ValueError)`` reports it as unreadable.
+    """
+    seen = {}
+    for key, value in pairs:
+        if key in seen:
+            raise ValueError(f"duplicate object key {key!r}")
+        seen[key] = value
+    return seen
+
+
 def check_ledger_accuracy(rep, paths, accuracy_counts=None):
     """A16: an accepted row's certificate must certify exactness.
 
@@ -1428,7 +1444,7 @@ def check_ledger_accuracy(rep, paths, accuracy_counts=None):
             continue
         try:
             with open(cert, encoding="utf-8") as f:
-                acc = json.load(f)
+                acc = json.load(f, object_pairs_hook=_no_duplicate_keys)
         except (OSError, ValueError) as e:
             add(rep, cyc, "ERROR", "A16-accuracy-unreadable",
                 f"{A16_CERT_NAME} beside {ap!r} cannot be parsed ({e}); an "
