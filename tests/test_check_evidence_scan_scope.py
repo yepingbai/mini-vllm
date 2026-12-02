@@ -131,3 +131,73 @@ def test_an_in_flight_marker_on_a_recorded_cycle_fails_closed(tmp_path, capsys):
 
 if __name__ == "__main__":
     raise SystemExit(pytest.main([__file__]))
+
+
+def _a16_archive(tmp_path, *, exact, total, passed):
+    """benchmarks/{ledger,gates/000001}: one accepted row citing its own gate dir.
+
+    ledger_root() resolves by ancestry from the path handed to main(), so this
+    tmp tree needs no monkeypatch.  000001 is below GEN2, so check_dir() judges
+    it as pre-schema and A0/A1/A2 stay quiet about the deliberately minimal
+    no_gate.json.
+    """
+    gate = tmp_path / "benchmarks" / "results" / "gates" / "000001"
+    gate.mkdir(parents=True)
+    ledger = tmp_path / "benchmarks" / "ledger"
+    ledger.mkdir(parents=True)
+    (gate / "no_gate.json").write_text('{"kind": "no_gate"}', encoding="utf-8")
+    (gate / "accuracy.json").write_text(json.dumps({
+        "exact": exact, "total": total, "passed": passed,
+        "mode": "exact", "token_agreement": 1.0}), encoding="utf-8")
+    (ledger / "000001.json").write_text(json.dumps({
+        "run_id": "000001", "decision": "accepted",
+        "gate_artifact": "benchmarks/results/gates/000001/no_gate.json"}),
+        encoding="utf-8")
+    return gate
+
+
+def _a16_lines(out):
+    """Only A16's own findings.
+
+    The minimal tree also fails A1-kind, A2-identity and A12-artifact-unreadable
+    (no_gate.json is not a comparison record), so main() returns 1 in BOTH
+    halves and the exit code cannot isolate A16.  Filter the report by the check
+    prefix instead; run() also hands back rep if a structural assertion is
+    preferred.
+    """
+    return [ln for ln in out.splitlines() if "A16-" in ln]
+
+
+def test_a_certificate_that_is_not_exact_fails_a16(tmp_path, capsys):
+    gate = _a16_archive(tmp_path, exact=11, total=12, passed=False)
+    assert ce.main([str(gate), "--baseline", str(BASELINE)]) == 1
+    out = capsys.readouterr().out
+    assert "A16-accuracy-not-exact" in out
+    assert "exact=11" in out and "total=12" in out and "passed=False" in out
+
+
+def test_an_exact_certificate_does_not_fire_a16(tmp_path, capsys):
+    gate = _a16_archive(tmp_path, exact=12, total=12, passed=True)
+    ce.main([str(gate), "--baseline", str(BASELINE)])
+    out = capsys.readouterr().out
+    assert _a16_lines(out) == []
+    assert "accuracy: 1 accepted row(s) considered, 1 certificate(s) re-read" in out
+
+
+def test_a_deleted_certificate_fails_a16(tmp_path, capsys):
+    """An accepted row whose certificate was removed must not read as exact."""
+    gate = _a16_archive(tmp_path, exact=12, total=12, passed=True)
+    (gate / "accuracy.json").unlink()
+    ce.main([str(gate), "--baseline", str(BASELINE)])
+    out = capsys.readouterr().out
+    assert "A16-accuracy-missing" in out
+    assert "accuracy: 1 accepted row(s) considered, 1 certificate(s) re-read" in out
+
+
+def test_an_unreadable_certificate_fails_a16(tmp_path, capsys):
+    """A truncated certificate is a damaged input, never a silent absence."""
+    gate = _a16_archive(tmp_path, exact=12, total=12, passed=True)
+    (gate / "accuracy.json").write_text('{"exact": 12,', encoding="utf-8")
+    ce.main([str(gate), "--baseline", str(BASELINE)])
+    out = capsys.readouterr().out
+    assert "A16-accuracy-unreadable" in out

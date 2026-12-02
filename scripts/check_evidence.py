@@ -1345,6 +1345,103 @@ def check_ledger_identity(rep, paths, identity_counts=None):
                 f"multiplied", fp, loc(fp, '"gate_artifact"'))
 
 
+# A16: an accepted row's witness must carry an accuracy certificate that is
+# exact.  check_ledger_bind re-reads the cited comparison (A12) and
+# check_ledger_identity relates its cycle (A14), but this file never opens
+# accuracy.json at all.  The certificate is the only document proving the
+# compared tokens were identical, and it sits in the gate dir the row already
+# cites, so no new path resolution is needed.  Coverage is bounded by that
+# citation, exactly as A14/A12 are: only an accepted row whose gate_artifact
+# resolves inside ARTIFACT_ROOTS can be judged (3 of the 10 accepted rows
+# today); the other 7 are the legacy v001-v007 rows with no citation, already
+# reported by A10-artifact-undeclared, and are counted here only so the printed
+# coverage line cannot claim more than was read.  The certificate's own ``ok``
+# key is deliberately NOT probed: 85 accuracy.json files exist under
+# benchmarks/results/gates and none carries an ``ok`` key, so reading it would
+# fire A16 on all 85 instead of on the 3 rows that have a certificate at all.
+A16_CERT_NAME = "accuracy.json"
+
+
+def check_ledger_accuracy(rep, paths, accuracy_counts=None):
+    """A16: an accepted row's certificate must certify exactness.
+
+    Every accepted row's gate dir carries accuracy.json (082254, 091641 and
+    172002 all record exact == total == 12, passed is True, mode == "exact"),
+    yet nothing compares it with the row: a certificate can be deleted, emptied
+    or regressed to exact 11/12 and A10-A15 stay green, because the comparison
+    record A12 binds to does not contain the token counts.
+
+    Silent where the citation itself is unusable (no gate_artifact, outside
+    ARTIFACT_ROOTS, erased) -- A10 owns those and a second id for one defect is
+    noise -- but the skip is counted so main() reports 3/7 coverage instead of
+    implying the whole ledger was certified.  Severity is ERROR: the row is
+    accepted, append-only and multiplies the release chain, and an unreadable or
+    non-exact certificate must not be read as exact.
+    """
+    accuracy_counts = accuracy_counts if accuracy_counts is not None else []
+    accuracy_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return  # A10 already refuses an index that cannot be read
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        fp = os.path.join(root, name)
+        try:
+            with open(fp, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue  # ledger_integrity.py owns unreadable rows
+        if not isinstance(row, dict) or str(row.get("decision") or "") != "accepted":
+            continue
+        cyc = str(row.get("run_id") or name[:-5])
+        accuracy_counts[0] += 1
+        ga = row.get("gate_artifact")
+        if not isinstance(ga, str) or not ga.strip():
+            accuracy_counts[2] += 1
+            continue  # A10-artifact-undeclared: legacy row, nothing to open
+        ap = artifact_root(ga)
+        if ap is None or not ap.startswith(A14_CITATION_ROOT):
+            accuracy_counts[2] += 1
+            continue  # A10-artifact-outside owns out-of-archive citations
+        apath = os.path.join(repo, ap)
+        if not os.path.exists(apath):
+            accuracy_counts[2] += 1
+            continue  # A10-artifact-missing owns an erased witness
+        accuracy_counts[1] += 1
+        cert = os.path.join(os.path.dirname(apath), A16_CERT_NAME)
+        if not os.path.exists(cert):
+            add(rep, cyc, "ERROR", "A16-accuracy-missing",
+                f"gate_artifact {ap!r} resolves but its directory carries no "
+                f"{A16_CERT_NAME}; the comparison is cited as proof of exactness "
+                f"and there is no certificate to re-read", cert, "")
+            continue
+        try:
+            with open(cert, encoding="utf-8") as f:
+                acc = json.load(f)
+        except (OSError, ValueError) as e:
+            add(rep, cyc, "ERROR", "A16-accuracy-unreadable",
+                f"{A16_CERT_NAME} beside {ap!r} cannot be parsed ({e}); an "
+                f"unreadable certificate must not be read as exact", cert, "")
+            continue
+        got = acc if isinstance(acc, dict) else {}
+        if (not isinstance(acc, dict)
+                or any(k not in got for k in ("exact", "total", "passed"))
+                or got.get("exact") != got.get("total")
+                or got.get("passed") is not True):
+            add(rep, cyc, "ERROR", "A16-accuracy-not-exact",
+                f"{A16_CERT_NAME} beside {ap!r} does not certify exactness: "
+                f"exact={got.get('exact', '<absent>')!r}, "
+                f"total={got.get('total', '<absent>')!r}, "
+                f"passed={got.get('passed', '<absent>')!r}; this accepted row "
+                f"multiplies the release chain", cert, "")
+
+
 def pid_is_ours(payload):
     """Whether ``payload``'s ``pid`` is even admissible evidence on this host (A2).
 
@@ -1512,7 +1609,7 @@ def load_baseline(path):
     return {k for k in b.get("known", []) if k.split(":", 1)[0] != "-"}, str(b.get("frozen_at", ""))
 def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ledger_counts=None, bind_counts=None, bundle_counts=None,
-        identity_counts=None):
+        identity_counts=None, accuracy_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -1524,6 +1621,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     bundle_counts[:] = [0, 0, 0, 0]
     identity_counts = identity_counts if identity_counts is not None else []
     identity_counts[:] = [0, 0]
+    accuracy_counts = accuracy_counts if accuracy_counts is not None else []
+    accuracy_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -1573,6 +1672,9 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # function (record_ledger.py:322, :341) and were never compared, so a row
     # could cite another cycle's measurement and pass every arm here.
     check_ledger_identity(rep, paths, identity_counts)
+    # A16 opens the one document every accepted row's witness already carries
+    # and no arm above reads: the accuracy certificate in the cited gate dir.
+    check_ledger_accuracy(rep, paths, accuracy_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -1637,11 +1739,12 @@ def main(argv=None):
     ap.add_argument("--since", metavar="CYCLE", help="only check cycles >= CYCLE")
     ap.add_argument("--baseline", default=BASELINE)
     a = ap.parse_args(argv)
-    ledger_counts, bind_counts, bundle_counts, identity_counts = [], [], [], []
+    ledger_counts, bind_counts, bundle_counts, identity_counts, accuracy_counts = [], [], [], [], []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
-        bundle_counts=bundle_counts, identity_counts=identity_counts)
+        bundle_counts=bundle_counts, identity_counts=identity_counts,
+        accuracy_counts=accuracy_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -1654,6 +1757,9 @@ def main(argv=None):
           f"{bundle_counts[2]} unreadable, {bundle_counts[3]} missing")
     print(f"identity: {identity_counts[0]} cited row(s) checked against their "
           f"own cycle, {identity_counts[1]} mismatch(es)")
+    print(f"accuracy: {accuracy_counts[0]} accepted row(s) considered, "
+          f"{accuracy_counts[1]} certificate(s) re-read, "
+          f"{accuracy_counts[2]} skipped as uncited legacy")
     hard = [f for f in rep if f["level"] == "ERROR"]
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")

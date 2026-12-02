@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T13:03:32+0800",
+ "generated_at": "2026-12-02T13:21:08+0800",
  "git": {
-  "branch": "bench-dev-improved-130003-agent1",
-  "head_sha": "7b41b83c",
-  "head_subject": "fix(125019): an unreadable memory.current fails closed, not \"zero bytes used\""
+  "branch": "bench-dev-improved-131001-agent1",
+  "head_sha": "0c09e03f",
+  "head_subject": "fix(130003): a damaged A11 reference is malformed, and \"-\" cannot be baselined"
  },
  "summary": {
-  "cycles": 236,
+  "cycles": 237,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -2843,6 +2843,18 @@
    "n": 236,
    "run_id": "130003",
    "created_at": "2026-12-02T13:03:29+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 237,
+   "run_id": "131001",
+   "created_at": "2026-12-02T13:21:05+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,

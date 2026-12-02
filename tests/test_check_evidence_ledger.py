@@ -241,6 +241,22 @@ def write_envelope(repo, max_value=1.0290213670611388):
     return p
 
 
+def write_cert(gate, **over):
+    """The accuracy certificate every accepted row's gate dir carries.
+
+    A16 re-reads ``accuracy.json`` beside the cited artifact, so a fixture that
+    builds a *faithful* accepted row has to supply the document the real ones
+    all have (082254, 091641 and 172002 each record exact == total == 12).  The
+    archive() fixtures that predate A16 omitted it, which made their minimal
+    trees look like rows whose certificate had been deleted.
+    """
+    cert = {"exact": 12, "total": 12, "passed": True,
+            "mode": "exact", "token_agreement": 1.0}
+    cert.update(over)
+    (gate / "accuracy.json").write_text(json.dumps(cert), encoding="utf-8")
+    return cert
+
+
 def add_accepted(ledger, gates, cycle, *, metrics=None, perf_index=1.0,
                  created_at="2026-11-30T00:00:00+0800"):
     gate = gates / cycle
@@ -249,6 +265,7 @@ def add_accepted(ledger, gates, cycle, *, metrics=None, perf_index=1.0,
         json.dumps(dict(RECORD, cycle=cycle)), encoding="utf-8")
     (gate / "pytest.json").write_text(
         json.dumps({"passed": 10, "summary": "10 passed"}), encoding="utf-8")
+    write_cert(gate)
     row = {"run_id": cycle, "decision": "accepted", "gate_artifact": "",
            "perf_index": perf_index}
     if metrics is not None:
@@ -560,6 +577,7 @@ def bind_cycle(ledger, gates, cycle, art, **row_over):
     gate = gates / cycle
     gate.mkdir(parents=True, exist_ok=True)
     (gate / "comparison.json").write_text(json.dumps(art), encoding="utf-8")
+    write_cert(gate)
     row = {
         "run_id": cycle, "decision": "accepted",
         "gate_artifact": f"benchmarks/results/gates/{cycle}/comparison.json",
