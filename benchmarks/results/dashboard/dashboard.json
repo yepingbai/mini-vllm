@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-03T03:42:25+0800",
+ "generated_at": "2026-12-03T03:55:26+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "1124e04c",
-  "head_subject": "docs(threads): 033005 accepts E1 and shifts the diagnosis from structural to window-load drift"
+  "head_sha": "ed604529",
+  "head_subject": "chore(ledger): 034002 no gate charged — E1 activation audit confirms wide=24 only for one long single sequence"
  },
  "summary": {
-  "cycles": 317,
+  "cycles": 318,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
-  "latest_perf_index": 1.0995477010754384,
-  "latest_cycle": "033005",
-  "b1": 15.93615381587703,
-  "b8": 78.7643590802359,
-  "prefill_ms": 901.6266828402877,
-  "b1_delta": "+189.7% vs #1",
-  "b8_delta": "+106.1% vs #1",
-  "prefill_delta": "-35.0% vs #1"
+  "latest_perf_index": 0.9862457525887077,
+  "latest_cycle": "035008",
+  "b1": 14.861155465187707,
+  "b8": 78.98313452716411,
+  "prefill_ms": 903.2963151112199,
+  "b1_delta": "+170.1% vs #1",
+  "b8_delta": "+106.7% vs #1",
+  "prefill_delta": "-34.9% vs #1"
  },
  "cycles": [
   {
@@ -3821,6 +3821,18 @@
    "b1": null,
    "b8": null,
    "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 318,
+   "run_id": "035008",
+   "created_at": "2026-12-03T03:55:20+0800",
+   "decision": "rejected",
+   "perf_index": 0.9862457525887077,
+   "cumulative": 2.8371683108159402,
+   "b1": 14.861155465187707,
+   "b8": 78.98313452716411,
+   "prefill_ms": 903.2963151112199,
    "perf_ok": false
   }
  ],
