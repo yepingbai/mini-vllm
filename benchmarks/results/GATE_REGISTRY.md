@@ -107,7 +107,7 @@
 | 140001 | rejected | — | — | null | 未评估 | no_gate.json |
 | 141216 | rejected | — | — | null | 未评估 | no_gate.json |
 | 142146 | rejected | — | — | null | 未评估 | no_gate.json |
-| 143001 | rejected | — | — | null | 未评估 | — |
+| 143001 | rejected | — | — | null | 未评估 | no_gate.json |
 | 144001 | rejected | — | — | null | 未评估 | no_gate.json |
 | 145008 | rejected | — | — | null | 未评估 | no_gate.json |
 | 150354 | rejected | — | — | null | 未评估 | no_gate.json |
