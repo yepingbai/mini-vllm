@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-03T03:07:48+0800",
+ "generated_at": "2026-12-03T03:16:34+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "437ae6d9",
-  "head_subject": "chore(ledger): 025020 record the late attention-kv abstain"
+  "head_sha": "4769701b",
+  "head_subject": "chore(ledger): 030001 E1 predicate clears the bar, refused by two zero-weight CVs (one on the baseline arm)"
  },
  "summary": {
-  "cycles": 313,
+  "cycles": 314,
   "accepted": 10,
   "cumulative": 2.580304890857378,
-  "latest_perf_index": 1.0794708632554868,
-  "latest_cycle": "030001",
-  "b1": 15.197778518715277,
-  "b8": 79.27537663629167,
-  "prefill_ms": 901.2642540037632,
-  "b1_delta": "+176.3% vs #1",
-  "b8_delta": "+107.5% vs #1",
-  "prefill_delta": "-35.1% vs #1"
+  "latest_perf_index": 1.0993840196544895,
+  "latest_cycle": "031012",
+  "b1": 16.030449497651155,
+  "b8": 79.76526084885671,
+  "prefill_ms": 911.1546305939555,
+  "b1_delta": "+191.4% vs #1",
+  "b8_delta": "+108.8% vs #1",
+  "prefill_delta": "-34.3% vs #1"
  },
  "cycles": [
   {
@@ -3773,6 +3773,18 @@
    "b1": 15.197778518715277,
    "b8": 79.27537663629167,
    "prefill_ms": 901.2642540037632,
+   "perf_ok": true
+  },
+  {
+   "n": 314,
+   "run_id": "031012",
+   "created_at": "2026-12-03T03:16:19+0800",
+   "decision": "rejected",
+   "perf_index": 1.0993840196544895,
+   "cumulative": 2.580304890857378,
+   "b1": 16.030449497651155,
+   "b8": 79.76526084885671,
+   "prefill_ms": 911.1546305939555,
    "perf_ok": true
   }
  ],
