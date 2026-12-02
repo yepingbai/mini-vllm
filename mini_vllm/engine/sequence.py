@@ -1,5 +1,6 @@
 """Request state: prompt + generated tokens + KV-cache block table."""
 
+import numbers
 from copy import copy
 from enum import Enum, auto
 from itertools import count
@@ -31,6 +32,17 @@ class Sequence:
     def __init__(self, token_ids: list[int], sampling_params: "SamplingParams | None" = None):
         if not token_ids:
             raise ValueError("prompt must contain at least one token")
+        # ``add_request``'s range guard is exact only for integers: a fractional
+        # id is silently truncated by ``torch.tensor(..., dtype=torch.int64)``
+        # (serving a prompt the caller never sent) and a NaN id passes every
+        # comparison, then raises inside ``prepare_prefill`` -- after the
+        # scheduler already charged its blocks, leaving the sequence stranded and
+        # wedging every later ``generate()``.  Refuse it here, before any of that.
+        for token in token_ids:
+            if not isinstance(token, numbers.Integral):
+                raise ValueError(
+                    f"prompt token id {token!r} ({type(token).__name__}) is not an integer"
+                )
         from mini_vllm.sampling_params import SamplingParams
 
         self.seq_id: int = next(Sequence.counter)
