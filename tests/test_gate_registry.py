@@ -65,9 +65,15 @@ HISTORICAL_VOID_GREENS = (
 #: 0.08 ceiling on both sides and the rounds ran 1.0076/0.9718/1.0693/0.9921,
 #: so the draw certified nothing.  The member predicate is unchanged -- a gate
 #: that ran and failed the consistency rule -- and this row is the clearest
-#: illustration of why the rule exists.
+#: illustration of why the rule exists.  212458 is the steady-state case: a
+#: bit-exact, red-first-proven allocation removal whose targeted case
+#: (prefill_512) came back flat at ratio 0.9976, with three CV guards at
+#: 8.12-8.73% and rounds 0.992/1.025/0.946/0.968.  The list growing by one a
+#: cycle is itself the measurement history: at 8 samples per side this harness
+#: cannot resolve the size of change the remaining levers produce.
 MEASURED_UNSTABLE = (
     "010008", "015004", "021011", "023005", "113627", "122003", "210135",
+    "212458",
 )
 
 

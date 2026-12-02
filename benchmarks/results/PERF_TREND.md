@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 283**
+- accepted / 总轮次：**10 / 284**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -305,6 +305,7 @@
 | 281 | `204130` | 2026-12-02T20:50:58 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 282 | `205315` | 2026-12-02T21:00:04 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 283 | `210135` | 2026-12-02T21:20:57 | rejected | 1.031 | 14.73 → 16.01 | 75.69 → 77.25 | 1145 → 1158 | 12/12 | perf_index 1.03113 clears the 1.03 bar but the gate refused the draw on its own noise contract: prefill_512 primary_tok_s CV 8.42% baseline / 8.17% candidate and ttft CV 8.09% / 7.38% are all above the 0.08 ceiling, and the four round perf_index values 1.0076 / 0.9718 / 1.0693 / 0.9921 disagree in sign (median 1.0001). A +8.7% decode_b1 reading next to a -1.2% prefill_512 reading in one draw is noise, not a speedup. The change itself is sound and bit-exact (in-place SwiGLU gate: two fewer [T, I] fp32 allocations per layer, accuracy 12/12 exact, pytest 1309 green) so it is kept on the branch and NOT merged; prerelease stays 3ad1df7. |
+| 284 | `212458` | 2026-12-02T21:37:12 | rejected | 0.974 | 16.03 → 14.85 | 77.27 → 77.23 | 1154 → 1157 | 12/12 | perf_index 0.97380 < 1.03 and the targeted case did not move: prefill_512 ttft 1154.0 -> 1156.8 ms (ratio 0.9976), decode_b8 flat (0.9994), decode_b1 0.926 but with candidate CV 8.12% and baseline ttft CV 8.33% (both over the 0.08 ceiling) so that reading is noise, not a regression; rounds 0.992/1.025/0.946/0.968 disagree. The change is bit-exact and removes three [T,H] fp32 allocations per RMSNorm call (13 new tests, red-first 4 failed/9 passed in 0.23 s), but at the gate's 512-token geometry the buffers are 4 MB instead of 16 MB and the page-fault churn it removes is not the bottleneck. Kept on the branch, not merged; prerelease stays 98ae86a. |
 
 ## 读图规则
 

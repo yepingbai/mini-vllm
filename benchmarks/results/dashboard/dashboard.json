@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-02T21:24:29+0800",
+ "generated_at": "2026-12-02T21:40:33+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "19d7816b",
-  "head_subject": "bench: record 210135 gate artifacts (rejected, unstable draw)"
+  "branch": "bench-dev-improved-212458-agent1",
+  "head_sha": "b75dee48",
+  "head_subject": "perf(layernorm): fold the residual add and the weight scale into their buffers"
  },
  "summary": {
-  "cycles": 283,
+  "cycles": 284,
   "accepted": 10,
   "cumulative": 2.580304890857378,
-  "latest_perf_index": 1.0311317773611344,
-  "latest_cycle": "210135",
-  "b1": 16.013452265388235,
-  "b8": 77.25249071778006,
-  "prefill_ms": 1158.2468692213297,
-  "b1_delta": "+191.1% vs #1",
-  "b8_delta": "+102.2% vs #1",
-  "prefill_delta": "-16.5% vs #1"
+  "latest_perf_index": 0.9738011237857664,
+  "latest_cycle": "212458",
+  "b1": 14.845101165334068,
+  "b8": 77.22849611188003,
+  "prefill_ms": 1156.8123009055853,
+  "b1_delta": "+169.9% vs #1",
+  "b8_delta": "+102.1% vs #1",
+  "prefill_delta": "-16.6% vs #1"
  },
  "cycles": [
   {
@@ -3414,6 +3414,18 @@
    "b8": 77.25249071778006,
    "prefill_ms": 1158.2468692213297,
    "perf_ok": true
+  },
+  {
+   "n": 284,
+   "run_id": "212458",
+   "created_at": "2026-12-02T21:37:12+0800",
+   "decision": "rejected",
+   "perf_index": 0.9738011237857664,
+   "cumulative": 2.580304890857378,
+   "b1": 14.845101165334068,
+   "b8": 77.22849611188003,
+   "prefill_ms": 1156.8123009055853,
+   "perf_ok": false
   }
  ],
  "versions": [
