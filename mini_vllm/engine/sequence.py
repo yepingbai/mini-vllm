@@ -120,17 +120,40 @@ class Sequence:
             self.num_scheduled_tokens,
             self.block_table,
             last_state,
+            # Transported, not recomputed: ``__setstate__`` never runs
+            # ``__init__``, and the class attribute is the *last* value any
+            # engine published.  A worker that unpickled a bs=4 request after
+            # another engine published bs=8 would otherwise re-decompose it
+            # (num_blocks shrinks, ``block(i)`` -- the ``compute_hash`` input --
+            # grows) and, because ``last_state`` is an int on the decode path,
+            # lose ``is_prefill`` entirely and raise on the next pickle.
+            self.block_size,
+            self.is_prefill,
         )
 
     def __setstate__(self, state):
-        (
-            self.num_tokens,
-            self.num_prompt_tokens,
-            self.num_cached_tokens,
-            self.num_scheduled_tokens,
-            self.block_table,
-            last_state,
-        ) = state
+        if len(state) == 6:  # payload from before the geometry was transported
+            (
+                self.num_tokens,
+                self.num_prompt_tokens,
+                self.num_cached_tokens,
+                self.num_scheduled_tokens,
+                self.block_table,
+                last_state,
+            ) = state
+            self.block_size = Sequence.block_size
+            self.is_prefill = isinstance(last_state, list)
+        else:
+            (
+                self.num_tokens,
+                self.num_prompt_tokens,
+                self.num_cached_tokens,
+                self.num_scheduled_tokens,
+                self.block_table,
+                last_state,
+                self.block_size,
+                self.is_prefill,
+            ) = state
         if isinstance(last_state, list):
             self.token_ids = last_state
             self.last_token = self.token_ids[-1]
