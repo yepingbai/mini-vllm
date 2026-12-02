@@ -1,0 +1,45 @@
+{
+ "cycle": "042106",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-042106-agent1",
+ "base_sha": "509d1c6",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 75.4,
+ "b8_basis": "unchanged; last measured candidate level = benchmarks/ledger/041002.json metrics.decode_b8.candidate.primary_tok_s. No timing was run this cycle.",
+ "one_variable": "none built: approved scope was a read-only profile of the decode_b1 step (no code change).",
+ "changed_files": [
+  "benchmarks/results/gates/042106/no_gate.json",
+  "benchmarks/results/gates/042106/decode_b1_profile.json",
+  "benchmarks/results/gates/042106/profile_b1_leaf.py",
+  "benchmarks/results/gates/042106/pytest.json",
+  "benchmarks/ledger/042106.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning in 47.6s",
+  "artifact": "benchmarks/results/gates/042106/pytest.json",
+  "note": "No runtime or test file changed this cycle."
+ },
+ "timed_path_proof": [
+  "git diff --stat 509d1c6 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "no gate was launched: benchmarks/results/gates/042106/ contains no comparison*.json",
+  "suite equals the base count because no test file changed"
+ ],
+ "reason": "No lane could propose a variable above the archive's null, so the round was charged to the one measurement that could change what gets proposed next: where the decode_b1 step's 63-65 ms actually goes. The probe produced a negative result for its instrumentation (external timers around _linear double count, miss the 622 MB head, and report a leaf sum 3x the step time) but a positive result for the question: a warmed in-process batch-1 decode step is 51.7 ms / 19.35 tok/s against the gate's 15.4-15.9 tok/s, a 26% gap on the case that enters perf_index. That gap is larger than any lever the archive has left, and it is now pre-registered as the next build (in-engine per-phase counters behind a default-off env flag, then the gate's exact case). Nothing was merged and no version was cut.",
+ "correctness_evidence": {
+  "bite": "The gap is reproducible from two independent harnesses: the engine's own trace hook reports 51.69 ms as the median of 15 decode steps for a warm batch-1 request, while scripts/run_gate.py reports 15.4-15.9 tok/s (63-65 ms) for decode_b1. Same engine, same host, same 8 threads, same model.",
+  "before_after": "before: the archive treated decode_b1's step as weight-read bound and closed it. after: a 13 ms residual is measured between two ways of running the same step, which is 3x the size of the effect any recent lever produced.",
+  "positive_control": "The probe's own failure is the control on its method: because the leaf sum (155.4 ms) exceeds the step time (51.7 ms) on the same run, the instrumentation is provably invalid rather than merely imprecise, so the step-time number is reported alone and the component split is discarded.",
+  "regression_matrix": [
+   "no runtime file touched; suite 1295 passed",
+   "profiling scripts are stored under the gate dir and are never imported by the package",
+   "the runner was invoked with enforce_eager=True and 8 threads, matching the gate's configuration"
+  ]
+ }
+}

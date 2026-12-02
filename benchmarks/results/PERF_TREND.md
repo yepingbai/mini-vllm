@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 320**
+- accepted / 总轮次：**11 / 321**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -342,6 +342,7 @@
 | 318 | `035008` | 2026-12-03T03:55:20 | rejected | 0.986 | 15.59 → 14.86 | 78.41 → 78.98 | 902 → 903 | 12/12 | Instrumented A/A control on byte-identical arms (both ed60452): perf_index 0.986 with rounds 1.010/0.970/0.952/0.979, decode_b1 floor breach 0.953 and a zero-weight baseline CV 0.091 — identical code refuses itself again, now with env_start 2.9-4.4 (idle) and env_end 12.4 recorded. |
 | 319 | `040005` | 2026-12-03T04:03:04 | timeout | 1.000 | — → — | — → — | — → — | None/None | Rule 7 fired: the row-keyed panel measurement was still running at T+6min, so construction never started and no gate was charged. Idea retained and pre-registered (.orchestrator/prereg/040005.json), not rejected on merit. |
 | 320 | `041002` | 2026-12-03T04:18:31 | rejected | 0.997 | 15.44 → 15.67 | 78.39 → 75.40 | 910 → 898 | 12/12 | x |
+| 321 | `042106` | 2026-12-03T04:22:33 | rejected | 1.000 | — → — | — → — | — → — | None/None | No lane above the archive null; round charged to profiling decode_b1. The probe's instrumentation is invalid (leaf sum 155 ms vs 52 ms step) but the step-time gap survives: warm in-process b1 = 51.7 ms / 19.35 tok/s vs the gate's 15.4-15.9 tok/s, a 26% unexplained residual on the highest-leverage case. |
 
 ## 读图规则
 
