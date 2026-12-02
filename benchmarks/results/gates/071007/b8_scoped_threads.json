@@ -1,0 +1,62 @@
+{
+ "cycle": "071007",
+ "case": "decode_b8",
+ "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+ "design": "same process, 6 arms in order B A B A B A (both orderings) so a cold-start trend cannot fake the sign",
+ "gemm_threads": 16,
+ "arms": [
+  {
+   "tok_s": 79.06,
+   "step_ms": 101.18,
+   "forward_ms": 101.13,
+   "steps": 28,
+   "arm": "shipped8",
+   "pair": 0
+  },
+  {
+   "tok_s": 69.13,
+   "step_ms": 115.73,
+   "forward_ms": 115.67,
+   "steps": 28,
+   "arm": "scoped16",
+   "pair": 1
+  },
+  {
+   "tok_s": 81.75,
+   "step_ms": 97.86,
+   "forward_ms": 97.81,
+   "steps": 28,
+   "arm": "shipped8",
+   "pair": 2
+  },
+  {
+   "tok_s": 77.37,
+   "step_ms": 103.4,
+   "forward_ms": 103.35,
+   "steps": 28,
+   "arm": "scoped16",
+   "pair": 3
+  },
+  {
+   "tok_s": 77.58,
+   "step_ms": 103.12,
+   "forward_ms": 103.07,
+   "steps": 28,
+   "arm": "scoped16",
+   "pair": 4
+  },
+  {
+   "tok_s": 81.94,
+   "step_ms": 97.63,
+   "forward_ms": 97.58,
+   "steps": 28,
+   "arm": "shipped8",
+   "pair": 5
+  }
+ ],
+ "ratio_b8": 0.9206,
+ "perf_index_if_only_b8_moves": 0.9728,
+ "verdict": "16 threads scoped to the GEMM calls only is 8% SLOWER in situ (step 107.42 vs 98.89 ms, ratio 0.9206, index-if-only-b8 0.9728), in both arm orderings (scoped 115.7/103.4/103.1 vs shipped 101.2/97.9/97.6). Yet the same kernel is 1.28-1.76x faster at 16 threads in isolation (b8_gemm_ceiling.json). The isolated win does not survive in situ -- precisely the in-situ-vs-isolated rule -- so the kernel-level speedup is not a lever.",
+ "confound_control": "6 arms in order B A B A B A; both orderings show the same sign, so the cold-start trend cannot explain it.",
+ "switch_cost_ms_per_step": 0.63
+}

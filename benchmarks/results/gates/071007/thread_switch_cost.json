@@ -1,0 +1,13 @@
+{
+ "8t_gemm_only_us": 430.97,
+ "8t_gemm_plus_switch_us": 438.43,
+ "8t_switch_us": 7.46,
+ "16t_gemm_only_us": 418.47,
+ "16t_gemm_plus_switch_us": 450.74,
+ "16t_switch_us": 32.27,
+ "gemm_calls_per_b8_step": 85,
+ "switch_overhead_ms_per_step": 0.63,
+ "b8_step_ms_measured": 101.3,
+ "verdict": "REFUTED as the explanation: a switch pair costs only 7.5 us (8->16) / 32 us (16->8), i.e. 85 switches/step = 0.63 ms/step, far below the ~16 ms a 1.3x faster GEMM would return. So the -8% of the scoped arm is the GEMMs themselves running slower in situ at 16 threads, not the switching cost; 'switch overhead' must not be cited as the mechanism.",
+ "why_recorded": "kept because a wrong hypothesis that is priced out is still evidence: it eliminates the cheap explanation."
+}
