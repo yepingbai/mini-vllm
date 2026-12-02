@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 314**
+- accepted / 总轮次：**10 / 315**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -336,6 +336,7 @@
 | 312 | `025020` | 2026-12-03T02:57:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | failure_reason census over 65 artifacts (147 reasons): only 2 of 10 widen refusals were on zero-weight metrics; 6 carry a decode floor breach and 2 scored-metric CV, so the standing CV-only claim is false. Identical-arm null: 0/12 runs reach 1.03 (0.9695-1.0290, mean 1.0059) and the 0.98 decode floor fires on identical code as low as 0.901. |
 | 313 | `030001` | 2026-12-03T03:07:37 | rejected | 1.079 | 15.41 → 15.20 | 79.09 → 79.28 | 1147 → 901 | 12/12 | The E1 predicate cleared the objective and was refused by two zero-weight CVs: perf_index 1.0795, all four rounds above 1.0 (1.1023/1.0694/1.0396/1.0743), decode_b8 1.0023 and decode_b1 0.9861 both above the 0.98 floor, prefill_512 1.27, accuracy 12/12 exact, pytest 1294 green. failure_reasons is exactly two entries, decode_b8.baseline.ttft_cv=0.082 and decode_b8.candidate.ttft_cv=0.094, and neither metric can enter perf_index: run_gate.py:436-439 scores decode cases on decode_tok_s only. One of the two belongs to the BASELINE arm, so the run is refused because the reference itself was noisy. Rejected and not merged per contract. |
 | 314 | `031012` | 2026-12-03T03:16:19 | rejected | 1.099 | 15.63 → 16.03 | 78.26 → 79.77 | 1158 → 911 | 12/12 | Second gate of the E1 predicate, higher margin, refused entirely on the BASELINE arm: perf_index 1.0994, rounds 1.0672/1.0388/1.0746/1.1271 all above 1.0, decode_b8 78.256->79.765 (+1.93%), decode_b1 15.634->16.030 (+2.53%), prefill_512 ttft 1158.5->911.2 ms (1.2715x), accuracy 12/12 exact. All three failure_reasons are baseline-arm and every candidate-arm CV is within limits (max cand CV 0.074 on decode_b1 tok/s): decode_b1.baseline.primary_tok_s_cv=0.080, prefill_512.baseline.primary_tok_s_cv=0.091, prefill_512.baseline.ttft_cv=0.084. The candidate arm satisfies every criterion in the gate; the run is refused because the reference implementation was noisy. |
+| 315 | `032007` | 2026-12-03T03:23:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | No performance variable: the E1 question is closed pending human recalibration (five above-bar artifacts, 031012 refused on three BASELINE-arm CVs with a clean candidate arm), so a sixth perf round would be a draw on the gate's false-positive rate. The round landed the G4 compliance fix instead: the gate now records loadavg at both ends of the measured window (env_start before the first sample, env_end after the last) inside comparison.provenance, which RELEASE_STANDARD.md:250,:253 already required and which is the field that would attribute a CV refusal to the host. |
 
 ## 读图规则
 

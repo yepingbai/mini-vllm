@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T03:16:34+0800",
+ "generated_at": "2026-12-03T03:23:35+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "4769701b",
-  "head_subject": "chore(ledger): 030001 E1 predicate clears the bar, refused by two zero-weight CVs (one on the baseline arm)"
+  "head_sha": "1745023e",
+  "head_subject": "fix(gate-provenance): record the window-open and window-close loadavg, as G4 already requires"
  },
  "summary": {
-  "cycles": 314,
+  "cycles": 315,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0993840196544895,
@@ -3786,6 +3786,18 @@
    "b8": 79.76526084885671,
    "prefill_ms": 911.1546305939555,
    "perf_ok": true
+  },
+  {
+   "n": 315,
+   "run_id": "032007",
+   "created_at": "2026-12-03T03:23:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
   }
  ],
  "versions": [
