@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T15:58:40+0800",
+ "generated_at": "2026-12-02T16:05:48+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "e7d412f2",
-  "head_subject": "wip(ledger): a zero-collection pytest payload is not a green G1 square"
+  "head_sha": "da7c02ec",
+  "head_subject": "wip(engine): refuse a non-integer prompt token id before it reaches the scheduler"
  },
  "summary": {
-  "cycles": 253,
+  "cycles": 254,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3047,6 +3047,18 @@
    "n": 253,
    "run_id": "155012",
    "created_at": "2026-12-02T15:57:26+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 254,
+   "run_id": "160003-r2",
+   "created_at": "2026-12-02T16:04:45+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,

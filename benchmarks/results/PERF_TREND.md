@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 253**
+- accepted / 总轮次：**10 / 254**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -275,6 +275,7 @@
 | 251 | `153001` | 2026-12-02T15:40:03 | rejected | 1.000 | — → — | — → — | — → — | None/None | PERF_TREND.md keyed accepted on the ledger row's own decision string while the dashboard, version chain and check_release_state all re-derive it, so a refused cycle could be published as accepted on the times. |
 | 252 | `154122` | 2026-12-02T15:47:27 | rejected | 1.000 | — → — | — → — | — → — | None/None | prelease_publish.py --check printed the version-freeze dry-run and never let it reach the exit status, so the last pre-merge gate certified a tree whose accepted cycle had no frozen vNNN bundle (two measured false-greens: pending v011 with exit 0, BundleError refusal with exit 0). Re-derived in process and appended to the existing stale -> exit 1 path. no_gate cycle, perf_index 1.0 by construction |
 | 253 | `155012` | 2026-12-02T15:57:26 | rejected | 1.000 | — → — | — → — | — → — | None/None | Evidence-gate correctness landing (no_gate, no gate burned): record_ledger.tests_passed() read a green G1 square from failed == 0 alone, so a zero-collection pytest.json ({"passed": 0, "failed": 0}, exit 5 or all-skipped) recorded gates.G1_tests: true and the accepted-path guard could not refuse it. Now zero measured is None (not assessed), red is False, measured is True. Red first: 4 failed / 8 passed unpatched, 12 passed patched; full suite 1107 passed. perf_index 1.0: scripts/record_ledger.py is offline tooling, off the timed path. |
+| 254 | `160003-r2` | 2026-12-02T16:04:45 | rejected | 1.000 | — → — | — → — | — → — | None/None | Correctness landing at the request boundary (no_gate, no gate burned): prompt token ids were never checked for integrality, so a fractional id was silently truncated by torch.tensor(dtype=torch.int64) -- the engine answered the completion for a prompt the caller never sent -- and one NaN id passed the range guard, raised inside prepare_prefill after the scheduler charged its blocks, and left a sequence stranded with no detokenizer, wedging every later generate() with KeyError. Now refused with a named ValueError in Sequence.__init__. Red first: 4 failed / 1 passed unpatched, 5 passed patched; full suite 1112 passed. perf_index 1.0: one isinstance loop per admitted request, off the decode loop. |
 
 ## 读图规则
 
