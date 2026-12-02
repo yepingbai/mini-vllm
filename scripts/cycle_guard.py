@@ -390,17 +390,34 @@ def ensure_branch(agent: str, run_id: str | None) -> None:
     })
 
 
-def cmd_release(args: argparse.Namespace) -> None:
+def cmd_release(args: argparse.Namespace) -> int:
+    """Release the lock, failing closed when the ownership proof is refused.
+
+    ``release_checked`` already restores the lock on both refusals
+    (``run_id_mismatch`` / ``owner_unverifiable``) and says so in the payload,
+    but this command used to emit that payload and fall through to exit 0 --
+    the only refusal in this CLI that a ``$?``-checking wrapper could not see.
+    ``cmd_start`` exits 1 for the same reason ("a shell that only checks $?
+    must not see 0") and ``cmd_heartbeat`` exits 1 on both refusals.  A no-op
+    release is not cosmetic: the lock stays held for the full TTL, every
+    subsequent ``start`` answers ``lock_busy``, and the runbook's "lock busy ->
+    exit immediately, do not queue" rule turns one silent success into three
+    dead cycles.
+
+    Deliberately returns the code instead of raising ``SystemExit`` here: the
+    release tests call ``cmd_release`` directly and inspect the payload.
+    """
     # No --run-id keeps the documented break-glass behaviour (unconditional
     # release); with --run-id the check happens after the atomic detach.
     res = release_checked(args.run_id, force=args.run_id is None)
     if not res.get("released"):
         emit(res)
-        return
+        return 1
     if res.get("run_id") is None:
         emit({"released": True, "note": "no owner.json; removed lock dir"})
-        return
+        return 0
     emit({"released": True, "run_id": res.get("run_id")})
+    return 0
 
 
 def cmd_heartbeat(args: argparse.Namespace) -> None:
@@ -459,7 +476,9 @@ def main() -> None:
 
     args = parser.parse_args()
     try:
-        args.func(args)
+        # ``release`` returns its refusal code rather than exiting inside the
+        # handler; every other handler returns None (or raises SystemExit).
+        sys.exit(args.func(args) or 0)
     except Exception as exc:  # noqa: BLE001
         print(json.dumps({"ok": False, "error": str(exc)}))
         sys.exit(1)
