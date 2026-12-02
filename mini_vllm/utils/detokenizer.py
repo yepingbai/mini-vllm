@@ -123,11 +123,17 @@ class IncrementalDetokenizer:
         return min(positions) if positions else -1
 
     def _safe_prefix(self, text: str) -> str:
+        # The partial-character strip decides how much of ``text`` is emittable
+        # at all; the stop holdback is then charged to *that* end.  Charging it
+        # to ``len(text)`` instead spent one holdback character on the U+FFFD
+        # that is not being emitted, releasing one real character too many --
+        # the first character of a stop string whose earlier characters were
+        # still held.  With no trailing U+FFFD the two arithmetics are equal.
         end = len(text)
         if text.endswith(_REPLACEMENT_CHAR):
             end = len(text.rstrip(_REPLACEMENT_CHAR))
         if self._holdback:
-            end = max(0, min(end, len(text) - self._holdback))
+            end = max(0, end - self._holdback)
         return text[:end]
 
     def _decode_pending(self, token_ids: list[int]) -> str | None:
