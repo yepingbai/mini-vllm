@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 227**
+- accepted / 总轮次：**10 / 228**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -249,6 +249,7 @@
 | 225 | `111041` | 2026-12-02T11:23:59 | rejected | 1.000 | — → — | — → — | — → — | None/None | Tooling round parked before construction; no gate by construction. corr-111041's A15 staging-marker writer (220-line patch, git apply --check clean, patched suite 1002 passed; test-111041's 5 red-first tests 5 failed -> 5 passed, 996 -> 1001) was withdrawn after verify-111041 measured four defects against the real validator: D1 the marker is written before candidate_dirty is sampled (patched :390 vs today's :394) so any in-repo --out trips candidate_worktree_dirty - and in-repo --out is the only configuration where the marker ever reaches benchmarks/results/gates/<cycle>/ to be scanned, so the patch breaks its own use case; D2 the finally at :599 only covers exceptions inside the try at :457, so setup-region failures, KeyboardInterrupt before :457 and any SIGTERM/SIGKILL leave a stale marker that the existence-only validator (no pid, no TTL) reads as either a permanent fail-open WARN A15-inflight-skip (exit 0, dir never judged) or a permanent exit-1 A15-inflight-recorded; D4 a rerun into a recorded dir is misreported for its whole window; D3 the benefit is evening-only (A0-no-evidence exists only for ids >= 180002) and the documented --out targets are /tmp where no scan looks. With the only implementable variable withdrawn and T+6 (11:16:41) already elapsed there was no honest path to a commit, so per 宁可不合入 the cycle closes rejected and unmerged. Both perf lanes re-confirmed the bar is out of reach: perf measured the b1 non-GEMM budget at 18.5-19.4 ms of 63.4455 ms (29-31%, >=96% ATen dispatch, 2597.9 dispatches/step) with the closest legal variable (bit-exact cos_sin_cache hoist, -54 dispatches) worth only index 1.0013-1.0039; lin showed M=8 threads are a non-variable (16 threads 1.224x on large-M sgemm but 0.960-1.025x on the decode panel GEMM) and the panel-width lever lands at index about 1.023 (range 1.007-1.045), at or below door #3's 1.019. Measured population 1.0013-1.045 vs de-biased threshold 1.03757. |
 | 226 | `112453` | 2026-12-02T11:35:57 | rejected | 1.000 | — → — | — → — | — → — | None/None | Tooling round: the A15 in_flight.json writer landed on prerelease at perf_index 1.0000 with gate_invoked=false (scripts/ + tests/ only, no timed-path delta). No gate by construction. |
 | 227 | `113627` | 2026-12-02T11:44:41 | rejected | 1.002 | 16.45 → 16.86 | 80.30 → 80.22 | 859 → 875 | None/None | A/A null measurement round: no candidate diff (both sides 390eae1), perf_index 1.0017, rejected by the 1.03 bar and by the prefill CV guard; recorded as the archive's 9th null sample. |
+| 228 | `114552` | 2026-12-02T11:55:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | Tooling round: A15 A1 sweep closes the crash edge in the in_flight marker lifecycle; no timed-path byte changed, no gate invoked (index 1.0 declared, not measured). |
 
 ## 读图规则
 

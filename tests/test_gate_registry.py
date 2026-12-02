@@ -53,7 +53,12 @@ HISTORICAL_VOID_GREENS = (
     "125347", "130009",
 )
 
-MEASURED_UNSTABLE = ("010008", "015004", "021011", "023005")
+#: Cycles that really did measure an unstable verdict (``structural_g4 is False``
+#: with ``metrics == "measured"``).  Append-only: a new member must be a gate
+#: that ran and failed the consistency rule, never a guessed failure -- 113627
+#: is the 9th same-sha A/A null and its rounds 3-4 fell together (0.963/0.967)
+#: as the box loaded up inside the window.
+MEASURED_UNSTABLE = ("010008", "015004", "021011", "023005", "113627")
 
 
 @pytest.fixture(scope="module")

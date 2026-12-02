@@ -28,6 +28,7 @@ import importlib.util
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -78,7 +79,7 @@ class _Harness(SimpleNamespace):
 
 
 def _install(tmp_path, monkeypatch, *, decide=None, run_case_hook=None,
-             pre_record=None) -> _Harness:
+             pre_record=None, pre_marker=None) -> _Harness:
     """Replace the gate's I/O seams with observers; return the recorded trace.
 
     ``pre_record`` seeds ``--out`` with a finished record before the run, i.e.
@@ -89,6 +90,9 @@ def _install(tmp_path, monkeypatch, *, decide=None, run_case_hook=None,
     if pre_record:
         (out_dir / pre_record).write_text('{"seeded": true}', encoding="utf-8")
     marker = out_dir / getattr(run_gate, "IN_FLIGHT", SENTINEL)
+    if pre_marker is not None:
+        # A dead predecessor's leftover, exactly as a SIGKILL leaves it.
+        marker.write_text(json.dumps(pre_marker), encoding="utf-8")
     trace: list[tuple[str, bool]] = []
 
     def observe(seam: str) -> bool:
@@ -319,6 +323,125 @@ def test_a_foreign_marker_is_not_ours_to_delete(tmp_path):
     assert (d / SENTINEL).is_file(), "a foreign marker is not this run's to clear"
     assert run_gate._clear_in_flight(d, d / "comparison.json", "20261202-235959") is True
     assert not (d / SENTINEL).exists()
+
+
+# --------------------------------------------------------------------------- #
+# rule 5: a crashed predecessor must not poison the next gate (A1)
+# --------------------------------------------------------------------------- #
+
+
+def _stale_payload(*, pid="dead", age_s=0.0, run_id="20261202-010101"):
+    """A marker a crashed gate leaves behind: gone process or expired age."""
+    return {
+        "pid": _dead_pid() if pid == "dead" else pid,
+        "run_id": run_id,
+        "record": "comparison.json",
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z",
+                                    time.localtime(time.time() - age_s)),
+        "ttl_s": 1800,
+    }
+
+
+def test_a_stale_marker_is_swept_before_the_dirty_sample(tmp_path, monkeypatch):
+    """A1: the predecessor's untracked marker is OUR dirty file at that seam.
+
+    ``git status --porcelain`` is what decides ``candidate_worktree_dirty``; an
+    in-repo ``--out`` holding a dead run's ``in_flight.json`` is reported there
+    and the gate dies before running a case.  Sweeping before the sample is the
+    only ordering that makes a retry possible at all.
+    """
+    h = _install(tmp_path, monkeypatch, pre_marker=_stale_payload())
+    assert run_gate.main() is None
+    sample = h.index_of("git status --porcelain")
+    assert h.trace[sample][1] is False, (
+        "the predecessor's marker was still on disk when git status ran, so the "
+        "gate would have failed with candidate_worktree_dirty"
+    )
+    # The marker this run arms afterwards must still exist for the whole window.
+    later = [present for seam, present in h.trace[sample + 1:]
+             if seam.startswith("rep:")]
+    assert later and all(later), f"our own marker vanished during the run: {h.trace}"
+
+
+def test_a_crashed_gate_does_not_poison_the_next_gate(tmp_path, monkeypatch):
+    """The end-to-end shape of A1: crash leftover, then a full judged run."""
+    h = _install(tmp_path, monkeypatch, pre_marker=_stale_payload(pid="dead"))
+    assert run_gate.main() is None
+    assert (h.out_dir / "comparison.json").is_file(), (
+        "the retry never produced a record; the sweep did not free the tree"
+    )
+    assert not h.marker.exists(), "the record was written, so the marker must be gone"
+
+
+@pytest.mark.parametrize("age_s,pid", [(0.0, "alive"), (7200.0, "alive")])
+def test_a_live_marker_is_not_swept(tmp_path, monkeypatch, age_s, pid):
+    """The sweep may only ever KEEP a file that might be live (A2/A3).
+
+    ``in_flight_state`` calls an over-age marker stale even while its pid is
+    alive, because the age bound has to carry the positive side.  The sweeper
+    must not: ``pid_alive`` returning ``True`` is no information, and deleting
+    another gate's declaration mid-run would make its dir look like evidence in
+    progress.  A fresh live marker is unambiguous.
+    """
+    d = tmp_path / "gate-out"
+    d.mkdir()
+    payload = _stale_payload(pid=os.getpid(), age_s=age_s)
+    (d / SENTINEL).write_text(json.dumps(payload), encoding="utf-8")
+    assert run_gate._sweep_stale_in_flight(d) is False
+    assert (d / SENTINEL).is_file()
+    assert json.loads((d / SENTINEL).read_text(encoding="utf-8")) == payload
+
+
+def test_a_foreign_marker_with_a_live_writer_is_not_ours_to_delete(tmp_path):
+    """Ownership in the sweep is liveness, not ``run_id`` (A3)."""
+    d = tmp_path / "gate-out"
+    d.mkdir()
+    (d / SENTINEL).write_text(json.dumps(
+        _stale_payload(pid=os.getpid(), age_s=10_000, run_id="20261201-235900")),
+        encoding="utf-8")
+    assert run_gate._sweep_stale_in_flight(d) is False
+    assert (d / SENTINEL).is_file()
+
+
+@pytest.mark.parametrize("payload", [
+    {"pid": "dead", "age_s": 0.0},
+    {"pid": "dead", "age_s": 7200.0},
+    {"pid": "none", "age_s": 0.0},
+    {"pid": "none", "age_s": 7200.0},
+    {"truncated": True, "age_s": 7200.0},
+])
+def test_the_sweep_verdict_follows_check_evidence(tmp_path, payload):
+    """Delegation, not a second rule: the gate must ask the reader, verbatim.
+
+    If ``run_gate`` ever grows its own ttl/age arithmetic, the two halves drift
+    and a marker can be "stale" to one and "live" to the other -- the exact
+    failure mode A15 exists to remove.  ``ce`` is the same file the scan runs.
+    """
+    age_s = payload.pop("age_s")
+    if payload.get("truncated"):
+        body = '{"pid": '
+    elif payload.get("pid") == "none":
+        body = json.dumps({"created_at": _stale_payload(age_s=age_s)["created_at"],
+                           "ttl_s": 1800})
+    else:
+        body = json.dumps(_stale_payload(pid=payload["pid"], age_s=age_s))
+    d = tmp_path / "gate-out"
+    d.mkdir()
+    (d / SENTINEL).write_text(body, encoding="utf-8")
+    if age_s:
+        stamp = (d / SENTINEL).stat().st_mtime - age_s
+        os.utime(d / SENTINEL, (stamp, stamp))
+
+    state, _why = ce.in_flight_state(str(d))
+    declared = {}
+    try:
+        declared = json.loads(body)
+    except ValueError:
+        pass
+    live_writer = ce.pid_alive(declared.get("pid")) is True if isinstance(declared, dict) else False
+    expected = (state == "stale") and not live_writer
+    assert run_gate._sweep_stale_in_flight(d) is expected
+    assert (d / SENTINEL).is_file() is (not expected)
 
 
 # --------------------------------------------------------------------------- #

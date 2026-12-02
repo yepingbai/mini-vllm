@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T11:44:52+0800",
+ "generated_at": "2026-12-02T11:55:38+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "390eae10",
-  "head_subject": "bench(112453): no_gate ledger + A15 in_flight.json writer (rejected, perf_index 1.0000)"
+  "branch": "bench-dev-improved-114552-agent1",
+  "head_sha": "807c5133",
+  "head_subject": "bench(113627): restore canonical null accuracy block in ledger (check_release_state ok)"
  },
  "summary": {
-  "cycles": 227,
+  "cycles": 228,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0016785379884938,
@@ -2741,6 +2741,18 @@
    "b1": 16.86198501369401,
    "b8": 80.2215584063338,
    "prefill_ms": 875.1875497400761,
+   "perf_ok": false
+  },
+  {
+   "n": 228,
+   "run_id": "114552",
+   "created_at": "2026-12-02T11:55:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
    "perf_ok": false
   }
  ],

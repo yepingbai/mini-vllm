@@ -196,6 +196,62 @@ def _clear_in_flight(out_dir: Path, record: Path | None = None,
     return True
 
 
+def _evidence_reader():
+    """The module that owns the single "provably stale" rule (A15/A1).
+
+    ``scripts/check_evidence.py`` already decides what a leftover marker means
+    (``in_flight_state``); the gate must not grow a second, subtly different
+    definition of the same word.  Imported lazily so a broken/absent reader can
+    only disable the sweep, never the gate.
+    """
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import check_evidence
+
+    return check_evidence
+
+
+def _sweep_stale_in_flight(out_dir: Path) -> bool:
+    """Unlink a PREDECESSOR's provably-stale marker before sampling the tree (A1).
+
+    The ordering rule (D1) says the marker may only be armed *after*
+    ``git status --porcelain``; it says nothing about a marker an earlier run
+    left behind.  When ``--out`` lives inside the repo, a gate that died after
+    arming leaves an untracked ``in_flight.json`` and the NEXT gate reports it as
+    a dirty worktree -- ``candidate_worktree_dirty`` before a single case runs,
+    so one crash poisons that out dir for every later gate.
+
+    The delete predicate is deliberately STRICTER than the reader's ``stale``:
+    both must hold, and the second is one-way safe.  Age alone is only an upper
+    bound (a live gate may outlive the ttl it declared), and ``pid_alive`` is
+    one-way the other way (``False`` proves death, ``True`` proves nothing), so
+    the conjunction can only ever keep a file that might be live -- today's
+    behaviour.  Ownership here is liveness, not ``run_id``: a crashed
+    predecessor's id can never match this run's.
+
+    Nothing here touches ``RECORD_NAMES``, and the sweep runs before arming, so a
+    swept dir still has no record: the scan still exits 1 as ``A0-no-evidence``
+    until this run writes one.  It can turn a self-inflicted skip into a
+    judgement; it cannot turn a red into a green.
+    """
+    try:
+        reader = _evidence_reader()
+        state, _why = reader.in_flight_state(str(out_dir))
+        if state != "stale":
+            return False
+        try:
+            payload = json.loads((out_dir / IN_FLIGHT).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            payload = {}
+        pid = payload.get("pid") if isinstance(payload, dict) else None
+        if reader.pid_alive(pid) is True:
+            return False            # a live writer's marker is not ours to delete
+    except Exception:
+        return False                # no reader, no sweep: fail closed, keep the file
+    return _clear_in_flight(out_dir, None, None)
+
+
 def finite(value: float | None) -> bool:
     """True only for a real, finite number; ``None``/NaN/Inf are not measurements."""
     return isinstance(value, (int, float)) and math.isfinite(value)
@@ -465,6 +521,10 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     run_id = args.run_id or time.strftime("%Y%m%d-%H%M%S")
     args.run_id = run_id
+    # A1: a crashed predecessor's marker would be sampled as OUR dirty file.
+    # Sweep it here -- after the mkdir, before the worktree sample and before
+    # arming -- so a dead run's leftovers cannot fail this one.
+    _sweep_stale_in_flight(out_dir)
 
     candidate_repo = Path(args.candidate_repo).resolve()
     candidate_sha = git(candidate_repo, "rev-parse", "HEAD")
