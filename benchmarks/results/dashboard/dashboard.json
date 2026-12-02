@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T22:07:38+0800",
+ "generated_at": "2026-12-02T22:09:07+0800",
  "git": {
-  "branch": "bench-dev-improved-215701-agent1",
-  "head_sha": "a40026f0",
-  "head_subject": "wip(threads): widen prefill to 1.5x physical cores (24 on 16c/32t)"
+  "branch": "prerelease",
+  "head_sha": "c8eab3e1",
+  "head_subject": "bench: publish artifacts for 215701 (rejected, prefill 24 threads)"
  },
  "summary": {
   "cycles": 286,
