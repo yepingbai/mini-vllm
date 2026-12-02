@@ -108,6 +108,16 @@ def _refuse_fatal_stream(engine) -> None:
         raise RuntimeError(f"engine is in a fatal state: {engine.fatal_error}")
 
 
+#: Routes that stay reachable without a credential while ``--api-key`` is set.
+#: ``/health`` must, because the probe that decides whether to restart the
+#: process cannot carry a bearer token.  Everything else -- including the
+#: framework's own ``/docs``, ``/redoc`` and ``/openapi.json`` -- is gated:
+#: a *guard* that only covers the ``/v1`` prefix is not a guard, it is a
+#: convention, and ``/metrics`` and ``/version`` leak the model name, the
+#: build and the traffic pattern to an anonymous caller.
+PUBLIC_PATHS = frozenset({"/health"})
+
+
 def _authorize(request: Request, api_key: str | None) -> bool:
     """Return True when the request may proceed."""
     if not api_key:
@@ -256,12 +266,12 @@ def create_app(
     @app.middleware("http")
     async def log_requests(request: Request, call_next):
         start = time.perf_counter()
-        if request.url.path.startswith("/v1") and not _authorize(request, api_key):
+        if request.url.path not in PUBLIC_PATHS and not _authorize(request, api_key):
             response = _unauthorized()
         else:
             response = await call_next(request)
         elapsed = (time.perf_counter() - start) * 1000
-        if request.url.path != "/health":
+        if request.url.path not in PUBLIC_PATHS:
             logger.info("%s %s -> %d (%.1f ms)", request.method, request.url.path, response.status_code, elapsed)
         return response
 
