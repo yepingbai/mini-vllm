@@ -142,3 +142,80 @@ def test_a_readable_memory_current_is_still_subtracted(cgroup_root, monkeypatch)
     monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "/user.slice/readable.scope")
 
     assert platform_mod.cgroup_memory_headroom_bytes() == 22 * MiB
+
+
+# --------------------------------------------------------------------------- #
+# memory.high: the ceiling a scope has when it has no memory.max
+# --------------------------------------------------------------------------- #
+
+
+def _write_high(directory, value):
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "memory.high").write_text(f"{value}\n", encoding="utf-8")
+
+
+def test_memory_high_without_memory_max_is_a_ceiling(cgroup_root, monkeypatch):
+    """MemoryHigh=512M and no MemoryMax -> 22 MiB left, not "no limit"."""
+    _make_cgroup(cgroup_root, "/user.slice/throttled.scope", limit=None, current=490 * MiB)
+    _write_high(cgroup_root / "user.slice/throttled.scope", 512 * MiB)
+    monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "/user.slice/throttled.scope")
+
+    assert platform_mod.cgroup_memory_headroom_bytes() == 22 * MiB
+
+
+def test_memory_high_caps_host_wide_memavailable(cgroup_root, monkeypatch):
+    """The consumer: a throttled scope must not budget against the whole host."""
+    _make_cgroup(cgroup_root, "/user.slice/throttled.scope", limit=None, current=256 * MiB)
+    _write_high(cgroup_root / "user.slice/throttled.scope", 1024 * MiB)
+    monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "/user.slice/throttled.scope")
+    monkeypatch.setattr(platform_mod, "_mem_available_bytes", lambda: 45 * 1024 * MiB)
+
+    assert platform_mod.available_memory_bytes() == 768 * MiB
+
+
+def test_memory_max_wins_where_it_is_also_present(cgroup_root, monkeypatch):
+    """A hard max is the ceiling; high is only consulted in its absence."""
+    _make_cgroup(cgroup_root, "/user.slice/both.scope", limit=2048 * MiB, current=256 * MiB)
+    _write_high(cgroup_root / "user.slice/both.scope", 512 * MiB)
+    monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "/user.slice/both.scope")
+
+    assert platform_mod.cgroup_memory_headroom_bytes() == 1792 * MiB
+
+
+def test_memory_max_below_memory_high_is_not_inflated(cgroup_root, monkeypatch):
+    """The if/else direction: a loose high must not widen a tight max."""
+    _make_cgroup(cgroup_root, "/user.slice/tight.scope", limit=256 * MiB, current=128 * MiB)
+    _write_high(cgroup_root / "user.slice/tight.scope", 1024 * MiB)
+    monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "/user.slice/tight.scope")
+
+    assert platform_mod.cgroup_memory_headroom_bytes() == 128 * MiB
+
+
+def test_case_e_high_alone_exceeded_is_skipped(cgroup_root, monkeypatch):
+    """Already over a high with no max -> throttled, not hard-refused.
+
+    Reporting 0 headroom here would turn a live, throttled process into a hard
+    startup refusal; the honest reading is "no hard limit is armed".
+    """
+    _make_cgroup(cgroup_root, "/user.slice/already.scope", limit=None, current=512 * MiB)
+    _write_high(cgroup_root / "user.slice/already.scope", 256 * MiB)
+    monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "/user.slice/already.scope")
+    monkeypatch.setattr(platform_mod, "_mem_available_bytes", lambda: 45 * 1024 * MiB)
+
+    assert platform_mod.cgroup_memory_headroom_bytes() is None
+    assert platform_mod.available_memory_bytes() == 45 * 1024 * MiB
+
+
+def test_case_e_does_not_shadow_an_ancestor_memory_max(cgroup_root, monkeypatch):
+    """A skipped throttled level must defer to a real max above it."""
+    _make_cgroup(
+        cgroup_root,
+        "/user.slice/throttled.scope",
+        limit=None,
+        current=128 * MiB,
+        ancestors={"/user.slice": (1024 * MiB, 256 * MiB)},
+    )
+    _write_high(cgroup_root / "user.slice/throttled.scope", 64 * MiB)
+    monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "/user.slice/throttled.scope")
+
+    assert platform_mod.cgroup_memory_headroom_bytes() == 768 * MiB

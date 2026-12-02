@@ -165,7 +165,9 @@ def cgroup_memory_headroom_bytes():
     Returns ``None`` when no numeric limit applies (unlimited container/host, or
     no cgroup v2 at all). The process's own cgroup and every ancestor are
     inspected because a limit is frequently set only on an ancestor scope, and
-    the tightest ``memory.max - memory.current`` wins. The result is clamped at
+    the tightest ``ceiling - memory.current`` wins, where the ceiling is
+    ``memory.max`` if numeric else ``memory.high`` (a forced-reclaim
+    throttle that is the only bound in some scopes). The result is clamped at
     ``0``: a limit below current usage means "no headroom", never a negative
     budget (a negative budget would invert the KV-cache arithmetic downstream).
     """
@@ -178,7 +180,15 @@ def cgroup_memory_headroom_bytes():
     for depth in range(len(parts), -1, -1):
         directory = os.path.join(root, *parts[:depth]) if depth else root
         limit = _cgroup_int(directory, "memory.max")
-        if limit is None:
+        high = _cgroup_int(directory, "memory.high")
+        # ``memory.high`` is a forced-reclaim throttle, not a kill switch: the
+        # kernel slows the allocating task instead of OOM-killing it. It is a
+        # real ceiling but not a hard one. Reading only ``memory.max`` dropped
+        # it entirely: inside a scope with ``MemoryHigh=512M`` and no
+        # ``MemoryMax``, the sizer saw "no limit", budgeted against the whole
+        # host (~45 GiB), and the throttle became a stall and then a kill
+        # instead of the named "not enough memory" error.
+        if limit is None and high is None:
             continue
         usage = _cgroup_int(directory, "memory.current")
         # An unreadable ``memory.current`` is NOT "zero bytes in use". ``or 0``
@@ -187,7 +197,16 @@ def cgroup_memory_headroom_bytes():
         # against a budget the process had already spent -- the kernel then kills
         # it instead of the caller seeing the named "not enough memory" error.
         # Usage we cannot prove is usage we must assume: fail closed.
-        headroom = 0 if usage is None else limit - usage
+        # Case E: ``memory.high`` alone and already exceeded. No hard limit is
+        # armed, so the kernel is throttling us right now rather than about to
+        # kill us; reporting 0 headroom would convert a live, throttled process
+        # into a hard startup refusal. Skip this level and let a real
+        # ``memory.max`` on an ancestor decide -- that is the only signal that
+        # can actually be violated.
+        if limit is None and usage is not None and usage > high:
+            continue
+        ceiling = limit if limit is not None else high
+        headroom = 0 if usage is None else ceiling - usage
         if tightest is None or headroom < tightest:
             tightest = headroom
     if tightest is None:
