@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 305**
+- accepted / 总轮次：**10 / 306**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -327,6 +327,7 @@
 | 303 | `010202` | 2026-12-03T01:17:05 | rejected | 1.053 | 16.31 → 15.47 | 81.67 → 79.47 | 1154 → 912 | 12/12 | scoped prefill widen (24 for one >=256-token sequence, shipped 16 otherwise) re-landed as b3563e5+56058ae with no new construction: perf_index 1.0529 but the run failed -- decode_b8 candidate ttft_cv 0.092, prefill_512 baseline tok_s CV 0.088, decode_b1 0.948, decode_b8 0.973; not merged |
 | 304 | `011837` | 2026-12-03T01:28:06 | rejected | 1.101 | 14.97 → 15.53 | 76.47 → 77.71 | 1147 → 907 | 12/12 | scoped prefill widen carried again (b454f53+80d7a17, no new construction): perf_index 1.1006 on the recorded run (attempt 1: 1.0800), decode floors held in both runs and prefill_512 read 1.2484/1.2255, but the row cannot be accepted -- the only failure reason is decode_b8.baseline.ttft_cv 0.082 on the unpatched baseline arm, a metric not scored for that case; not merged |
 | 305 | `013045` | 2026-12-03T01:40:51 | rejected | 1.069 | 16.21 → 16.33 | 79.82 → 78.18 | 1140 → 920 | 12/12 | third re-run of the carried scoped prefill widen (b454f53+80d7a17, tree identical to 56058ae, no new construction): perf_index 1.0694 and prefill_512 1.2395, but decode_b8 pooled 0.9796 fell 0.0004 under the 0.98 floor and both arms of every case were bimodal on this run (baseline prefill primary_tok_s_cv 0.0922, candidate b8 ttft_cv 0.0906); pre-registered rule (no retry for a scored-metric failure) applied, one gate spent, nothing merged |
+| 306 | `014232` | 2026-12-03T01:51:31 | rejected | 1.072 | 16.49 → 16.68 | 80.53 → 80.00 | 1097 → 896 | 12/12 | fifth measurement of the carried scoped prefill widen (b454f53+80d7a17, tree identical to 56058ae, no new construction): perf_index 1.0717 with every per-case ratio clean (b8 0.9935, b1 1.0116, prefill 1.2246) and accuracy 12/12 -- no floor breach and no perf_index failure at all -- but four CV breaches, two of them on the candidate arm including a scored metric (decode_b1.candidate.primary_tok_s_cv 0.1011); the pre-registered retry rule (candidate-only breaches -> reject, err against the candidate) forbids a retry, so one gate spent and nothing merged |
 
 ## 读图规则
 
