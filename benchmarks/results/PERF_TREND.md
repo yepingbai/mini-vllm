@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 239**
+- accepted / 总轮次：**10 / 240**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -261,6 +261,7 @@
 | 237 | `131001` | 2026-12-02T13:21:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | A16 accuracy-certificate arm landed as a correctness variable; no gate burned, 1.03 not in play |
 | 238 | `132240` | 2026-12-02T13:30:07 | rejected | 1.000 | — → — | — → — | — → — | None/None | A12 compares every labelled row field to the cited comparison record except its top-level passed, so an accepted row citing a gate whose own verdict is False stayed green; 2-line binding, zero blast radius, off the timed path. |
 | 239 | `133041` | 2026-12-02T13:35:01 | rejected | 1.000 | — → — | — → — | — → — | None/None | A dangling symlink at the A/A calibration path raised FileNotFoundError and was mapped to the benign ABSENT sentinel, so a damaged dispersion guard read as 'no envelope' and the run PASSed; one lexists line, zero clean-archive diff, off the timed path. |
+| 240 | `134002` | 2026-12-02T13:45:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | evidence-integrity landing only; no performance variable can clear 1.03 (ceiling 1.0214), so no gate was burned |
 
 ## 读图规则
 
