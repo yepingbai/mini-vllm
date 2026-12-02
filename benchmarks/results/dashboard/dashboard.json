@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T23:44:19+0800",
+ "generated_at": "2026-12-02T23:50:48+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "7993c421",
-  "head_subject": "fix(loader): refuse a shard window that belongs to another rank"
+  "branch": "bench-dev-improved-234625-agent1",
+  "head_sha": "ea845bdd",
+  "head_subject": "revert: keep the loader tp-span fix on its cycle branch"
  },
  "summary": {
-  "cycles": 295,
+  "cycles": 296,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0609380240182062,
@@ -3553,6 +3553,18 @@
    "created_at": "2026-12-02T23:38:32+0800",
    "decision": "rejected",
    "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 296,
+   "run_id": "234625",
+   "created_at": "2026-12-02T23:50:12+0800",
+   "decision": "inconclusive",
+   "perf_index": null,
    "cumulative": 2.580304890857378,
    "b1": null,
    "b8": null,
