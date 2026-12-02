@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T07:43:19+0800",
+ "generated_at": "2026-12-03T07:52:15+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "cf409814",
-  "head_subject": "wip(gate): decompose gate noise into sample scatter vs cell drift; retire the b1-sampling lead"
+  "head_sha": "737f34c3",
+  "head_subject": "wip(gate): inventory the 12 no-gate source landings; propose an admission rule for gate-inert fixes"
  },
  "summary": {
-  "cycles": 341,
+  "cycles": 342,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4103,6 +4103,18 @@
    "n": 341,
    "run_id": "074047",
    "created_at": "2026-12-03T07:42:04+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 342,
+   "run_id": "075006",
+   "created_at": "2026-12-03T07:51:15+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
