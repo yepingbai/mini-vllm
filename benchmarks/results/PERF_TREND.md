@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 265**
+- accepted / 总轮次：**10 / 266**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -287,6 +287,7 @@
 | 263 | `173001` | 2026-12-02T17:35:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | The api-key gate covered only paths starting with /v1, so /, /version, /metrics and the FastAPI /docs, /redoc, /openapi.json served 200 to an anonymous client. An explicit PUBLIC_PATHS = frozenset({'/health'}) is now the only exception and the request log uses the same predicate. No timed path, no gate. |
 | 264 | `174001` | 2026-12-02T17:45:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness landing off the timed path: a scheduler step that never reached postprocess stranded the sequence in running with a stale num_scheduled_tokens and its blocks deallocated, and the next schedule decoded it from uninitialized KV. perf_index 1.0, no gate burned. |
 | 265 | `175001-r2` | 2026-12-02T17:59:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness landing off the timed path: shutdown() only published 'closed' through the worker's control drain, so a request issued after shutdown() was called passed both guards and was admitted into a thread that was leaving. perf_index 1.0, no gate burned. |
+| 266 | `180159` | 2026-12-02T18:13:15 | rejected | 1.000 | — → — | — → — | — → — | None/None | tooling/correctness landing off the timed path: prelease_publish.py re-derived unfrozen_bundles() only under --check, so the writing path froze at most the newest bundle via version_snapshot --latest and then committed and pushed a tree with accepted=2, versions=1 while check_release_state rejects the same tree afterwards; the refusal now runs on the writing path before any git write. no gate burned, perf_index 1.0 |
 
 ## 读图规则
 
