@@ -46,6 +46,19 @@ CONSISTENCY_THRESHOLD = 1.0
 #: The consistency rule is a median over per-round ``perf_index`` values, so it
 #: needs at least this many rounds to have anything to judge.
 MIN_ROUNDS_FOR_CONSISTENCY = 2
+#: A15: the sentinel ``scripts/check_evidence.py`` honours while a gate dir holds
+#: no record yet.  One spelling in two files: the validator keys on this exact
+#: filename, so a writer that invents its own name silently declares nothing.
+IN_FLIGHT = "in_flight.json"
+#: A15: how long a marker may claim "a gate is running" before the reader is
+#: entitled to call it a leftover.  The longest gate in the archive measured
+#: 248 s end to end, so this is ~7x the worst observed run: generous for a cold
+#: model load plus ``--accuracy``, short enough that a SIGKILLed gate's dir is
+#: judged again on the next scan instead of being skipped forever.
+IN_FLIGHT_TTL_S = 1800
+#: A15: a dir that already holds one of these IS evidence, so a marker staged on
+#: top of it would be a stale artifact for the whole rerun (D4): never write one.
+RECORD_NAMES = ("comparison.json", "gate.json", "no_gate.json")
 
 
 def consistency_enforced(args: argparse.Namespace) -> bool:
@@ -116,6 +129,71 @@ def git(repo: Path, *args: str) -> str:
     if out.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {out.stderr.strip()}")
     return out.stdout.strip()
+
+
+def _record_present(out_dir: Path) -> bool:
+    """True when ``out_dir`` already holds a finished gate record (A15/D4)."""
+    return any((out_dir / name).exists() for name in RECORD_NAMES)
+
+
+def _mark_in_flight(out_dir: Path, run_id: str) -> bool:
+    """Declare ``out_dir`` not-yet-evidence for the staging window (A15).
+
+    Returns whether a marker was written; the caller clears only the marker it
+    armed.  A dir that already holds a record is left untouched: reruns and
+    archived dirs are not "in flight", and a marker there would fail the next
+    scan closed as ``A15-inflight-recorded`` for the whole rerun window (D4).
+
+    The payload is what lets the reader distinguish a live declaration from a
+    leftover one after a ``SIGKILL``: ``created_at`` (the start time, and the
+    only authoritative one -- ``st_mtime`` is reset by ``git checkout``/
+    ``clone``), ``ttl_s`` (the age bound this marker declares, capped by the
+    reader), ``pid`` (dead means gone; alive proves nothing) and the ``run_id``
+    echo.  Written once and never refreshed.
+    """
+    if _record_present(out_dir):
+        return False
+    (out_dir / IN_FLIGHT).write_text(json.dumps({
+        "pid": os.getpid(),
+        "run_id": run_id,
+        "record": "comparison.json",
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "ttl_s": IN_FLIGHT_TTL_S,
+    }, indent=2) + "\n")
+    return True
+
+
+def _clear_in_flight(out_dir: Path, record: Path | None = None,
+                     run_id: str | None = None) -> bool:
+    """Unlink the marker iff the record it deferred to was actually written.
+
+    Delete-iff-record, never unconditionally.  A marker that survives a crashed
+    run must keep meaning "this dir has no record": deleting it on the crash
+    path would erase the one thing the reader's staleness rule needs, and the
+    dir would silently regress to "no marker, no record" with no trace of why.
+
+    Two gates can target the same ``--out`` dir (a rerun, or two operators on a
+    shared box), so the unlink is a COMPARE-and-delete: when the marker names a
+    ``run_id`` and it is not ours, the marker declares another, possibly live,
+    run and is left alone.  An unreadable or run_id-less marker is ours by
+    default, because the alternative is a marker nothing can ever clear.
+    """
+    if record is not None and not record.exists():
+        return False
+    marker = out_dir / IN_FLIGHT
+    if run_id is not None:
+        try:
+            with open(marker, encoding="utf-8") as f:
+                other = json.load(f).get("run_id")
+        except (OSError, ValueError, AttributeError):
+            other = None
+        if isinstance(other, str) and other != run_id:
+            return False
+    try:
+        marker.unlink()
+    except FileNotFoundError:
+        return False
+    return True
 
 
 def finite(value: float | None) -> bool:
@@ -392,6 +470,11 @@ def main() -> None:
     candidate_sha = git(candidate_repo, "rev-parse", "HEAD")
     candidate_branch = git(candidate_repo, "rev-parse", "--abbrev-ref", "HEAD")
     candidate_dirty = bool(git(candidate_repo, "status", "--porcelain"))
+    # A15: the marker may only appear once the worktree sample above is taken.
+    # Written any earlier, an in-repo ``--out`` makes ``git status --porcelain``
+    # report the marker itself and the gate fails with candidate_worktree_dirty
+    # (D1).  It must still precede the measured window, which opens at ``start``.
+    in_flight = _mark_in_flight(out_dir, run_id)
     baseline_sha = git(candidate_repo, "rev-parse", f"{args.baseline_ref}^{{commit}}")
 
     model_sha = subprocess.run(
@@ -597,6 +680,13 @@ def main() -> None:
         if not comparison["passed"]:
             raise SystemExit(1)
     finally:
+        # A15: first, and outside the worktree teardown that can raise.  Cleared
+        # only when ``comparison.json`` was actually written: a marker that
+        # outlives a crashed gate is the reader's evidence that this dir has no
+        # record, and the reader (dead pid / age > ttl) turns it into a judged
+        # dir instead of a permanent A15-inflight-skip.
+        if in_flight:
+            _clear_in_flight(out_dir, out_dir / "comparison.json", run_id)
         try:
             git(candidate_repo, "worktree", "remove", "--force", str(worktree))
         except Exception:

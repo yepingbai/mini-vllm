@@ -40,13 +40,27 @@ Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 A8 refuses a named path that does not exist and A9 a whole-archive root that
 yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
-import argparse, csv, json, math, os, random, re, statistics, sys
+import argparse, csv, datetime, json, math, os, random, re, statistics, sys, time
 GEN2, BAR = "180002", 1.03
 # A15: the sentinel an operator/run_gate writes while a gate dir is being staged.
 # It is a DECLARATION that the dir is not evidence yet; it is only honoured when no
 # ledger row already claims the cycle (a row means the dir IS evidence, so a marker
 # left on top of it is a stale artifact and must fail closed).
 IN_FLIGHT = "in_flight.json"
+# A15: a marker is a DECLARATION only while it can still be a live gate, never
+# a leftover.  Existence alone cannot say which: run_gate.py cannot unlink after
+# a SIGKILL, and honouring such a marker forever either silences the dir as a
+# permanent exit-0 WARN (fail-open: check_dir is never called again) or, once a
+# row claims the cycle, reds the archive permanently as A15-inflight-recorded
+# for a file no doc tells anyone to delete (D2).  Staleness therefore needs a
+# bound, but only an UPPER one can be positive: a pid may be reused or belong to
+# another host/namespace, so a live pid proves nothing and a dead one is merely
+# a shortcut.  The age bound carries the decision and is what a truncated or
+# absent payload still satisfies.  The longest gate in the archive measured
+# 248 s (n=42: p50 231, p99 245), so 1800 s is ~7x the worst run; a marker may
+# declare its own ``ttl_s`` but never more than the hard cap.
+IN_FLIGHT_TTL_S = 1800
+IN_FLIGHT_MAX_TTL_S = 7200
 REQUIRED = ("cycle", "kind", "reason", "decision", "perf_index", "changed_files",
             "timed_path_untouched", "test_suite")
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1269,6 +1283,104 @@ def check_ledger_identity(rep, paths, identity_counts=None):
                 f"multiplied", fp, loc(fp, '"gate_artifact"'))
 
 
+def pid_alive(pid):
+    """True/False for a recorded pid, ``None`` when the payload carries none.
+
+    ONE-WAY evidence only: ``False`` is proof the gate is gone, ``True`` is not
+    proof it is alive.  A pid can be reused (another process now owns it), the
+    marker can have been written on a different host or inside a different pid
+    namespace (an unrelated local process answers ``kill(pid, 0)``), and
+    ``PermissionError`` only says "someone else's process".  So this can only
+    ever ADD staleness; the age bound has to carry the positive side.
+    """
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return None
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except (PermissionError, OSError):
+        return True
+    return True
+
+
+def in_flight_start(payload):
+    """The gate's start time from the marker's own bytes, ``None`` if unusable.
+
+    ``created_at`` is authoritative because the bytes survive a copy: a marker
+    that was committed, cloned or ``git checkout``-ed gets a FRESH ``st_mtime``
+    and would otherwise look like a live gate forever -- exactly the permanent
+    fail-open A15 exists to remove.  mtime stays the fallback for a payload a
+    crash truncated.  A payload may carry the stamp as the ISO string
+    ``run_gate.py`` writes (``%Y-%m-%dT%H:%M:%S%z``, also parsing Python's
+    ``fromisoformat`` spellings with and without the offset colon) or as an
+    epoch number; anything else returns ``None`` rather than raising, because a
+    scan must never die on a malformed artifact it is supposed to classify.
+    """
+    raw = payload.get("created_at")
+    if num(raw):
+        return float(raw)
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    text = raw.strip()
+    try:
+        return datetime.datetime.fromisoformat(text).timestamp()
+    except ValueError:
+        pass
+    for fmt in ("%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%S.%f%z",
+                "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S"):
+        try:
+            return time.mktime(time.strptime(text, fmt))
+        except ValueError:
+            continue
+    return None
+
+
+def in_flight_state(dp):
+    """Whether ``dp``'s A15 marker is a live declaration or a leftover (D2).
+
+    Returns ``(state, why)`` with state ``"absent"``, ``"live"`` or ``"stale"``.
+    The bounds come from the marker ``run_gate.py`` writes (``created_at`` for
+    the start time, ``ttl_s`` for the age this marker declares) with the file's
+    own mtime as the fallback start, and a recorded pid may only ever prove
+    death, never life.  ``why`` is the operator-facing detail.
+    """
+    path = os.path.join(dp, IN_FLIGHT)
+    try:
+        st = os.stat(path)
+    except OSError:
+        return "absent", ""
+    try:
+        with open(path, encoding="utf-8") as f:
+            payload = json.load(f)
+    except (OSError, ValueError):
+        payload = {}          # truncated by a crash: the age bound still holds
+    if not isinstance(payload, dict):
+        payload = {}
+    declared = payload.get("ttl_s")
+    bound = IN_FLIGHT_TTL_S
+    if num(declared) and declared > 0:
+        bound = min(declared, IN_FLIGHT_MAX_TTL_S)
+    # The START TIME must come from the marker's own bytes when it carries one:
+    # ``st_mtime`` is reset by ``git checkout``/``clone`` and a committed marker
+    # would then look fresh forever, i.e. the permanent fail-open D2 exists to
+    # remove.  mtime stays as the fallback for a truncated payload.
+    start = in_flight_start(payload)
+    source = "created_at" if start is not None else "mtime"
+    if start is None:
+        start = st.st_mtime
+    age = time.time() - start
+    who = (f"pid {payload.get('pid')!r}, run_id {payload.get('run_id')!r}, "
+           f"age {age:.0f}s from {source}, bound {bound:.0f}s")
+    if pid_alive(payload.get("pid")) is False:
+        return "stale", f"the process that declared it is gone ({who})"
+    if age < -60:
+        return "stale", f"its start time is {-age:.0f}s in the future ({who})"
+    if age > bound:
+        return "stale", f"it is older than the age bound ({who})"
+    return "live", who
+
+
 def recorded_cycles(paths):
     """Cycles a ledger row already claims (run_id, or the dir its gate_artifact names).
 
@@ -1373,13 +1485,28 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # could cite another cycle's measurement and pass every arm here.
     check_ledger_identity(rep, paths, identity_counts)
     scanned = skipped = 0
+    # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
+    # ledger index, so the index is read on the same condition that honours one.
+    states = {dp: in_flight_state(dp) for dp in set(dirs)
+              if os.path.exists(os.path.join(dp, IN_FLIGHT))}
     recorded = (recorded_cycles(paths)
-                if any(os.path.exists(os.path.join(dp, IN_FLIGHT)) for dp in dirs)
+                if any(state == "live" for state, _ in states.values())
                 else set())
     for dp in sorted(set(dirs)):
         cyc = os.path.basename(dp.rstrip("/"))
         marker = os.path.join(dp, IN_FLIGHT)
-        if os.path.exists(marker):
+        state, why = states.get(dp, ("absent", ""))
+        if state == "stale":
+            # Not excused and not fatal: the dir is judged exactly as if the
+            # marker were absent, and the leftover is named so an operator can
+            # delete it.  Neither a permanent skip (fail-open) nor a permanent
+            # A15-inflight-recorded (a manual rm nobody documents) is honest
+            # once the gate that wrote it is provably gone.
+            add(rep, cyc, "WARN", "A15-inflight-stale",
+                f"{IN_FLIGHT} is a leftover rather than a live gate: {why}. The "
+                f"dir is judged instead of skipped; delete the marker to silence "
+                f"this", marker, ":1")
+        elif state == "live":
             if cyc in recorded:
                 add(rep, cyc, "ERROR", "A15-inflight-recorded",
                     f"{IN_FLIGHT} is present on a cycle a ledger row already claims, so "
@@ -1391,7 +1518,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
                 add(rep, cyc, "WARN", "A15-inflight-skip",
                     f"{IN_FLIGHT} declares this dir in flight and no ledger row claims "
                     f"cycle {cyc}, so its half-written record is skipped rather than judged "
-                    f"(A8/A9 stay for a scan that examined nothing)", marker, ":1")
+                    f"(A8/A9 stay for a scan that examined nothing); it is treated as live "
+                    f"because {why}", marker, ":1")
             continue
         if since and cyc < since:
             skipped += 1
