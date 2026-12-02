@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T23:06:47+0800",
+ "generated_at": "2026-12-02T23:07:50+0800",
  "git": {
-  "branch": "bench-dev-improved-230001-agent1",
-  "head_sha": "78b43a57",
-  "head_subject": "wip(gate): floor the judged field's usable sample count, not only the throughput count"
+  "branch": "prerelease",
+  "head_sha": "8279511a",
+  "head_subject": "bench: publish artifacts for 230001 (v010)"
  },
  "summary": {
   "cycles": 292,
