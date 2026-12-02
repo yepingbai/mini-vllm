@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 230**
+- accepted / 总轮次：**10 / 231**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -252,6 +252,7 @@
 | 228 | `114552` | 2026-12-02T11:55:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | Tooling round: A15 A1 sweep closes the crash edge in the in_flight marker lifecycle; no timed-path byte changed, no gate invoked (index 1.0 declared, not measured). |
 | 229 | `115705` | 2026-12-02T12:03:11 | rejected | 1.000 | — → — | — → — | — → — | None/None | Tooling round: A15 A2 makes pid evidence host-scoped, closing the foreign-marker delete and the pid-collision fail-open; no timed-path byte changed, no gate invoked (index 1.0 declared). |
 | 230 | `120335` | 2026-12-02T12:12:08 | rejected | 1.000 | — → — | — → — | — → — | None/None | Timeout on the construction box: T+6 expired before the 8th lane reported, so the one approved (archive-only) proposal - meth's additive post_freeze_same_sha - was not built and is carried forward; 7 of 8 lanes returned no_proposal and the ceiling map did not move; tree byte-identical to 919b986, no gate invoked, no merge. |
+| 231 | `121236` | 2026-12-02T12:18:42 | rejected | 1.000 | — → — | — → — | — → — | None/None | Archive round: landed the post_freeze_same_sha block approved-but-unbuilt at 120335 (additive, frozen envelope untouched, checker output byte-identical); 7 lanes again found no timed lever, highest surviving ceiling 1.0129 legal and every one below the 1.0376 threshold, so no candidate patch and no gate. |
 
 ## 读图规则
 

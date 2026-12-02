@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T12:12:10+0800",
+ "generated_at": "2026-12-02T12:18:43+0800",
  "git": {
-  "branch": "bench-dev-improved-120335-agent1",
-  "head_sha": "919b986c",
-  "head_subject": "fix(A15): host-scope pid evidence in the in_flight marker (A2, 115705)"
+  "branch": "bench-dev-improved-121236-agent1",
+  "head_sha": "ee57ec37",
+  "head_subject": "wip(archive): add post_freeze_same_sha to A/A calibration summary (121236-meth)"
  },
  "summary": {
-  "cycles": 230,
+  "cycles": 231,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0016785379884938,
@@ -2771,6 +2771,18 @@
    "n": 230,
    "run_id": "120335",
    "created_at": "2026-12-02T12:12:08+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 231,
+   "run_id": "121236",
+   "created_at": "2026-12-02T12:18:42+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
