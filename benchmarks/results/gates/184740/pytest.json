@@ -1,0 +1,23 @@
+{
+  "cycle": "184740",
+  "kind": "pytest",
+  "branch": "bench-dev-improved-184740-agent1",
+  "tree": "7f33c1e",
+  "command": "python3 -m pytest tests -q",
+  "passed": 1197,
+  "failed": 0,
+  "errors": 0,
+  "warnings": 1,
+  "baseline": 1194,
+  "summary": "1197 passed, 1 warning in 44.39s",
+  "baseline_note": "prerelease 6331e0f (before this cycle's cherry-pick 7f33c1e) ran 1194 passed; the patched tree adds the three cases in tests/test_ledger_g1_unreadable.py and changes no existing test.",
+  "new_tests": [
+    "tests/test_ledger_g1_unreadable.py::test_a_non_utf8_pytest_json_is_unassessed_not_fatal",
+    "tests/test_ledger_g1_unreadable.py::test_a_directory_named_pytest_json_is_unassessed_not_fatal",
+    "tests/test_ledger_g1_unreadable.py::test_a_readable_passing_stamp_still_records_true"
+  ],
+  "red_then_green": {
+    "base": "2 failed, 1 passed in 0.22s (unpatched scripts/record_ledger.py)",
+    "patched": "30 passed in 0.61s across tests/test_ledger_g1_unreadable.py + test_ledger_g1_gate.py + test_ledger_g1_zero_collection.py"
+  }
+}
