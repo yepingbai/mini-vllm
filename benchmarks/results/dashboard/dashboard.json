@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-02T08:04:34+0800",
+ "generated_at": "2026-12-02T08:22:35+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "a5e1d43c",
-  "head_subject": "cycle 073351: publish ledger + derived artifacts on prerelease"
+  "branch": "bench-dev-improved-080448-agent1",
+  "head_sha": "2c30f2fd",
+  "head_subject": "cycle 080448: refuse stop_token_ids the model can never draw"
  },
  "summary": {
-  "cycles": 214,
+  "cycles": 215,
   "accepted": 8,
   "cumulative": 2.1118050198979734,
-  "latest_perf_index": 0.9961462044311886,
-  "latest_cycle": "075357",
-  "b1": 16.217160628785805,
-  "b8": 82.07804803206555,
-  "prefill_ms": 1321.6512436047196,
-  "b1_delta": "+194.8% vs #1",
-  "b8_delta": "+114.8% vs #1",
-  "prefill_delta": "-4.8% vs #1"
+  "latest_perf_index": 1.0079545745420084,
+  "latest_cycle": "080448",
+  "b1": 16.54309589990816,
+  "b8": 81.39589031773775,
+  "prefill_ms": 1305.7955680415034,
+  "b1_delta": "+200.7% vs #1",
+  "b8_delta": "+113.0% vs #1",
+  "prefill_delta": "-5.9% vs #1"
  },
  "cycles": [
   {
@@ -2585,6 +2585,18 @@
    "b1": 16.217160628785805,
    "b8": 82.07804803206555,
    "prefill_ms": 1321.6512436047196,
+   "perf_ok": false
+  },
+  {
+   "n": 215,
+   "run_id": "080448",
+   "created_at": "2026-12-02T08:22:32+0800",
+   "decision": "rejected",
+   "perf_index": 1.0079545745420084,
+   "cumulative": 2.1118050198979734,
+   "b1": 16.54309589990816,
+   "b8": 81.39589031773775,
+   "prefill_ms": 1305.7955680415034,
    "perf_ok": false
   }
  ],
