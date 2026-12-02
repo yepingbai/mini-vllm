@@ -17,6 +17,12 @@ _STR_DTYPE_TO_TORCH = {
     "float32": torch.float32,
 }
 
+#: Dtypes the runtime can build a model in.  ``ModelRunner.__init__`` calls
+#: ``torch.set_default_dtype(config.dtype)`` and that call -- not any check in
+#: ``Config`` -- is currently what rejects an integer dtype, so the allow-list
+#: here has to stay a subset of what it accepts.
+_RUNTIME_DTYPES = (torch.float16, torch.bfloat16, torch.float32, torch.float64)
+
 
 @dataclass(slots=True)
 class Config:
@@ -106,13 +112,36 @@ class Config:
             self.served_model_name = os.path.basename(os.path.normpath(self.model))
 
     def _resolve_dtype(self) -> torch.dtype:
-        if not isinstance(self.dtype, str) or self.dtype.lower() != "auto":
-            if isinstance(self.dtype, torch.dtype):
-                return self.dtype
-            if self.dtype in _STR_DTYPE_TO_TORCH:
-                return _STR_DTYPE_TO_TORCH[self.dtype]
-            raise ValueError(f"unsupported dtype: {self.dtype!r}")
+        """Resolve ``dtype``, then refuse anything the runtime cannot build in.
 
+        Both sources go through the same check.  The string spellings were
+        already validated (an unknown name raised here), but an explicit
+        ``torch.dtype`` and a *checkpoint-declared* one were returned as-is, so
+        ``dtype=torch.int8`` -- or a ``config.json`` saying ``"dtype": "int8"``
+        with ``dtype="auto"`` -- reached ``ModelRunner.__init__`` and failed at
+        ``torch.set_default_dtype`` with "only floating-point types are
+        supported as the default type", which names neither the field nor the
+        model.  ``float8`` needs the allow-list rather than an
+        ``is_floating_point`` test: it is floating point, and still refused.
+        """
+        if isinstance(self.dtype, str) and self.dtype.lower() == "auto":
+            dtype, source = self._checkpoint_dtype(), f"checkpoint {self.model!r}"
+        elif isinstance(self.dtype, torch.dtype):
+            dtype, source = self.dtype, "dtype"
+        else:
+            if self.dtype not in _STR_DTYPE_TO_TORCH:
+                raise ValueError(f"unsupported dtype: {self.dtype!r}")
+            dtype, source = _STR_DTYPE_TO_TORCH[self.dtype], "dtype"
+        if dtype not in _RUNTIME_DTYPES:
+            supported = ", ".join(str(candidate) for candidate in _RUNTIME_DTYPES)
+            raise ValueError(
+                f"unsupported dtype from {source}: {dtype} (mini-vllm can only run "
+                f"{supported}; torch.set_default_dtype refuses integer and float8 "
+                f"types, so accepting this would fail later in the model runner)"
+            )
+        return dtype
+
+    def _checkpoint_dtype(self) -> torch.dtype:
         hf_dtype = getattr(self.hf_config, "dtype", None) or getattr(self.hf_config, "torch_dtype", None)
         if isinstance(hf_dtype, torch.dtype):
             return hf_dtype
