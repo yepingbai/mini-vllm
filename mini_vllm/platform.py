@@ -180,8 +180,14 @@ def cgroup_memory_headroom_bytes():
         limit = _cgroup_int(directory, "memory.max")
         if limit is None:
             continue
-        usage = _cgroup_int(directory, "memory.current") or 0
-        headroom = limit - usage
+        usage = _cgroup_int(directory, "memory.current")
+        # An unreadable ``memory.current`` is NOT "zero bytes in use". ``or 0``
+        # collapsed absent, unreadable, malformed and "max" into zero usage, so
+        # headroom became the whole ``memory.max`` and the KV cache was sized
+        # against a budget the process had already spent -- the kernel then kills
+        # it instead of the caller seeing the named "not enough memory" error.
+        # Usage we cannot prove is usage we must assume: fail closed.
+        headroom = 0 if usage is None else limit - usage
         if tightest is None or headroom < tightest:
             tightest = headroom
     if tightest is None:

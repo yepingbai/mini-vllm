@@ -115,3 +115,30 @@ def test_headroom_is_none_when_no_limit_applies(tmp_path, monkeypatch):
     monkeypatch.setenv("MINI_VLLM_CGROUP_ROOT", str(tmp_path))
     monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "")
     assert platform_mod.cgroup_memory_headroom_bytes() is None
+
+
+@pytest.mark.parametrize("current", [None, "garbage\n", "max\n"])
+def test_unreadable_memory_current_fails_closed(cgroup_root, monkeypatch, current):
+    """Usage we cannot read must not become "nothing is used".
+
+    ``memory.current`` is read with the same helper as ``memory.max``, so it can
+    be absent, malformed, or literally "max". ``or 0`` turned all three into zero
+    usage, headroom became the entire ``memory.max``, and the KV-cache sizer
+    happily allocated 36 blocks against a 512 MiB scope that had 22 MiB left --
+    the process was then OOM-killed instead of raising the named
+    "not enough memory for the KV cache" error. Failing closed keeps the promise
+    the docstring of ``available_memory_bytes`` makes.
+    """
+    _make_cgroup(cgroup_root, "/user.slice/blind.scope", limit=512 * MiB, current=current)
+    monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "/user.slice/blind.scope")
+
+    assert platform_mod.cgroup_memory_headroom_bytes() == 0
+    assert platform_mod.available_memory_bytes() == 0
+
+
+def test_a_readable_memory_current_is_still_subtracted(cgroup_root, monkeypatch):
+    """Positive control: the fix must not throw away a readable usage figure."""
+    _make_cgroup(cgroup_root, "/user.slice/readable.scope", limit=512 * MiB, current=490 * MiB)
+    monkeypatch.setattr(platform_mod, "_cgroup_self_path", lambda: "/user.slice/readable.scope")
+
+    assert platform_mod.cgroup_memory_headroom_bytes() == 22 * MiB
