@@ -1,0 +1,62 @@
+{
+ "cycle": "055007",
+ "probes": [
+  "b8_branch.py（batch>1 实际走哪条分支）",
+  "b8_linear.py（逐形状线性层成本 in-situ）",
+  "m8_bench.py（同形状孤立微基准，panel 4/8/16 vs plain）"
+ ],
+ "correction_of_054006": {
+  "what_was_wrong": "054006 用 r=plan_kv_mirror(...); key='mirror' if r is not None else 'none' 判断 mirror 是否规划，但 plan_kv_mirror 返回类型就是 None（它写 self._mirror_plan）。那 15 次 decode_none 是探针错误，不是引擎行为。",
+  "what_still_holds": "054006 的结论（b8 没有逐层 KV 拷贝）成立，但需要正确证据：本轮直接数 batch>1 分支选择，8 序列下 mirrored 420 / paged 0，mirror 张量 [8,160,8,128]、stride 160（MIRROR_MAX_LEN_DEFAULT=160，budget 300 MB -> rows=8）。k_cache[ids] 那条拷贝路径在 8 序列下不执行。",
+  "lesson": "plan_kv_mirror 是副作用式 API，任何用返回值判断的探针都会得到“永远没规划”。"
+ },
+ "b8_cost_breakdown": {
+  "method": "门禁 b8 形态 8 序列 x 16 decode 步，8 线程，包装 layers.linear._linear 逐 (权重形状, M) 累计。",
+  "forward_ms_per_step": 108.4,
+  "linear_total_ms_per_step": 57.79,
+  "by_shape": [
+   {
+    "weight": "[6144,1024] gate_up",
+    "M": 8,
+    "ms_per_step": 23.762,
+    "calls_per_step": 28,
+    "gb_s": 29.7
+   },
+   {
+    "weight": "[4096,1024] qkv",
+    "M": 8,
+    "ms_per_step": 15.73,
+    "calls_per_step": 28,
+    "gb_s": 29.9
+   },
+   {
+    "weight": "[1024,3072] down",
+    "M": 8,
+    "ms_per_step": 10.586,
+    "calls_per_step": 28,
+    "gb_s": 33.3
+   },
+   {
+    "weight": "[1024,2048] o_proj",
+    "M": 8,
+    "ms_per_step": 7.715,
+    "calls_per_step": 28,
+    "gb_s": 30.4
+   }
+  ],
+  "isolated_projection": "同形状同线程、权重常驻、M=8 单独计时（best of 5）：panel8 在四个形状上都优于 plain F.linear（[1024,2048] 0.208 vs 0.327 ms；[1024,3072] 0.283 vs 0.356），panel16 与 panel8 持平或略差。所以面板数在 M=8 已最优，改面板数不是杠杆；但孤立合计约 41 ms/step，in-situ 实测 57.79 ms/step，差约 17 ms（16% of step）是连续小 GEMM 与 attention 的相互干扰。"
+ },
+ "next_lever_candidates": [
+  {
+   "id": "bmm_out_view",
+   "what": "_linear 中 torch.bmm(...).transpose(0,1).reshape(rows,out) 的 reshape 在转置后必然复制输出；改为 out=torch.empty(rows,n_panels,out//n_panels) 并 torch.bmm(..., out=out.transpose(0,1)) 直接写目标布局。",
+   "why_one_variable": "只改输出写出方式，数值完全一致（同一 bmm、同一 K 顺序）",
+   "size": "b8 每步约 20 MB 输出复制（4 个 linear x 28 层），b1 约 2.5 MB/步"
+  },
+  {
+   "id": "interference",
+   "what": "17 ms/step 的 in-situ 干扰需单独定位（线程池唤醒次数 / attention 与 GEMM 交替），本轮未做。"
+  }
+ ],
+ "round_status": "只读诊断轮，无候选代码、未跑门禁、未合并；同时修正 054006 的探针口径错误（结论不变）。"
+}

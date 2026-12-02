@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T05:43:45+0800",
+ "generated_at": "2026-12-03T05:52:34+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "16217ff4",
-  "head_subject": "chore(ledger): 053002 min-first block allocation is sub-threshold (1.0105) but b1 correct-direction"
+  "head_sha": "8e37f86d",
+  "head_subject": "chore(ledger): 054006 b8 has no gather to delete and the 6.3 ms b1 gap was cross-harness"
  },
  "summary": {
-  "cycles": 329,
+  "cycles": 330,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0105251270036624,
@@ -3959,6 +3959,18 @@
    "n": 329,
    "run_id": "054006",
    "created_at": "2026-12-03T05:47:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 330,
+   "run_id": "055007",
+   "created_at": "2026-12-03T06:03:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
