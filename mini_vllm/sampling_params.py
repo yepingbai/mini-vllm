@@ -146,6 +146,28 @@ class SamplingParams:
 
         if isinstance(self.stop, str):
             self.stop = [self.stop]
+        # A non-string entry is a *type* error, not an empty string: the truthiness
+        # filter below keeps any truthy object, and the first thing that then fails
+        # is ``len(s)`` in ``IncrementalDetokenizer.__init__`` (``utils/detokenizer.py``,
+        # ``_holdback``).  That constructor runs in ``AsyncEngine._submit`` *outside*
+        # the admission ``try`` and after ``add_request`` already produced a
+        # Sequence, so the client's type mistake unwinds into ``_engine_loop`` and
+        # latches ``self._fatal`` -- one bad ``stop`` entry kills the whole worker
+        # thread instead of one 400.  Refusing it here keeps the failure where the
+        # rest of the schema is checked: before a Sequence or a KV block exists.
+        stop_entries = self.stop if self.stop is not None else []
+        if not isinstance(stop_entries, (list, tuple)):
+            # A bare scalar reaches the comprehension below and dies there with a
+            # ``TypeError`` that says nothing about the field; name it instead.
+            raise ValueError(
+                f"stop must be a string or a list of strings, got "
+                f"{type(stop_entries).__name__}"
+            )
+        for entry in stop_entries:
+            if not isinstance(entry, str):
+                raise ValueError(
+                    f"stop entries must be strings, got {type(entry).__name__}"
+                )
         # Empty stop strings would match immediately at position 0; drop them.
         self.stop = [s for s in (self.stop or []) if s]
         self.stop_token_ids = [int(t) for t in (self.stop_token_ids or [])]
