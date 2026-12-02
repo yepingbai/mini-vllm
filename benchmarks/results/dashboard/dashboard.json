@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T23:19:22+0800",
+ "generated_at": "2026-12-02T23:26:25+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "56d4d46e",
-  "head_subject": "bench: record cycle 231008 artifacts (no_gate, rule-7 timeout)"
+  "branch": "bench-dev-improved-232002-agent1",
+  "head_sha": "914fb3dd",
+  "head_subject": "fix(api): refuse a model string the server does not serve"
  },
  "summary": {
-  "cycles": 293,
+  "cycles": 294,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0609380240182062,
@@ -3527,6 +3527,18 @@
    "n": 293,
    "run_id": "231008",
    "created_at": "2026-12-02T23:18:26+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 294,
+   "run_id": "232002",
+   "created_at": "2026-12-02T23:25:59+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,

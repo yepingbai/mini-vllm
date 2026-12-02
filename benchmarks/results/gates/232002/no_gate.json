@@ -1,0 +1,105 @@
+{
+ "schema_version": 2,
+ "cycle": "232002",
+ "run_id": "232002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-232002-agent1",
+ "base_sha": "b961cce8b90bedaeb633afa034bcf87683d17dc3",
+ "candidate_sha": "914fb3ddb41d2137e317e81fbe79235494e87035",
+ "approved_proposal": "c232002",
+ "tl_approval": "APPROVED:c232002",
+ "approval_note": "c232002 was approved because it is the only item on the carry queue that is both a REGRESSION of previously accepted work and construction-ready with a verified design. benchmarks/ledger/041759.json records accepted change api-041759, which validated the request 'model' field on these same handlers; at base b961cce the field is unvalidated again, so this round restores a property the project already accepted once. The lane confirmed at b961cce (not from the carry-over): both POST handlers reach prompt work with body.model untouched (create_completion:383/:384, create_chat_completion:556/:557) and only consume it at :427 and :580; get_model:327 carries the only name test in the file. Approved with the lane's semantics (one shared tuple, 404 in GET's envelope, None/'' = unspecified) and the echo canonicalised to served_model_name.",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "min_perf_index": 1.03,
+ "b8_tok_s": 77.2714,
+ "b8_basis": "unchanged; accepted v010 level = ledger/212458.json metrics.decode_b8.candidate.primary_tok_s 77.27144111523819. No timing is claimed and the gate was deliberately not run: the only source change is in mini_vllm/server/api_server.py, which the gate cannot reach. Verified rather than asserted: `grep -rn api_server benchmarks/bench_gate.py scripts/run_gate.py` returns nothing, so the gate drives the engine directly and never imports the HTTP layer -- a 4-round gate over this diff would re-measure byte-identical model code and record its own noise. That is the same reason gate 045005 rejected the sibling api-045005 at perf_index 0.994729 (rounds 1.006/1.004/0.967/0.989): a pure-noise verdict on code outside the timed path.",
+ "one_variable": "the served-model identity contract: 'model' is validated once against the set of names this server actually answers to, and the echoed name is the canonical one. At base, body.model was accepted, echoed and never checked, so POST /v1/completions returned 200 with \"model\": \"gpt-4\" (in the body and in every SSE chunk) while GET /v1/models/gpt-4 returned 404 on the same server. The change adds one shared tuple served_model_names = (served_model_name, engine.model_path, 'default') built once per app, one helper _check_model_name(name) that returns served_model_name for None/'' and raises HTTPException(404, \"model {name!r} not found\") otherwise, calls it as the first statement of both POST handlers, and has get_model test the same tuple. Nothing else in the file changed: sampling params, prompt validation, streaming, error envelopes and the timed engine path are untouched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "grep -rn api_server benchmarks/bench_gate.py scripts/run_gate.py  # no match: the gate never imports the HTTP layer",
+  "git diff --stat b961cce..914fb3d  # mini_vllm/server/api_server.py (+32/-3) and tests/test_api_server_model_identity.py (+171); nothing under mini_vllm/engine, layers, models or platform, no bench, no golden, no threshold",
+  "python -m pytest -q -p no:cacheprovider  # 1309 passed, 1 warning in 45.26s",
+  "python3 benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/232002/accuracy.json  # exact=12/12, token_agreement=1.0000, invalid=0, git_dirty=false on 914fb3d"
+ ],
+ "reason": "A server that answers a request with THIS checkpoint must not echo a model name it does not serve. At base 773b1825->b961cce the field was accepted and echoed unchecked: a completions or chat request naming 'gpt-4' returned 200 with 'gpt-4' in the response body and in every SSE chunk, while GET /v1/models/gpt-4 answered 404 on the very same server. That is a self-contradicting contract, and it is a REGRESSION: benchmarks/ledger/041759.json records accepted api-041759, which validated this field on these handlers, and the validation is absent at this base. The fix restores it with one shared name tuple so the read path (GET /v1/models/{id}) and both write paths cannot drift again; the refusal is a 404 in GET's own error envelope, raised before any prompt work, so streaming and non-streaming transports agree (18 new tests, 12 of which are red on base). perf_index is recorded at parity 1.0 because nothing in the timed path changed and, per the api-045005/045005 precedent, a perf gate over this code can only return noise.",
+ "defect_provenance": "Regression of accepted api-041759 (benchmarks/ledger/041759.json). Carried from cycle 231008's lane c231008, which re-derived it at 773b1825 with a 24-test file; re-verified at b961cce by lane c232002 before this build. Sibling precedent that governs routing: api-045005 was rejected by gate 045005 with perf_index 0.994729 and rounds 1.006/1.004/0.967/0.989 -- pure noise, because bench_gate.py drives the engine directly and never imports api_server. Also carried: gate 045005's record itself, and ledger 231008's notes.",
+ "correctness_evidence": {
+  "red_on_base": "tests/test_api_server_model_identity.py -- 12 of 18 failed at b961cce with the source file stashed (the 6 that pass are the 'unspecified model' and 'served name' acceptance cases, which are supposed to pass on both trees); the four foreign-model rows returned 200 instead of 404 and the four alias rows echoed the alias instead of the canonical name",
+  "green_on_candidate": "18 passed on 914fb3d; full suite 1309 passed, 0 failed (1291 at v010 + 18)",
+  "sibling_suites": "python -m pytest -q  # 1309 passed includes every existing api_server test: the module-scope 'tiny' client in tests/test_api_server.py, the fatal-stream SSE assertions, the error-envelope, api-key admission, token-range and chat-length-guard suites all stay green, so the new guard does not disturb the served-name path they exercise",
+  "probe": "/data/home/lucasbai/dsh_output/probe-232002-c/ (lane c232002: base-state verification, patch sketch); construction and the 18-test file are this cycle's own work",
+  "known_follow_ups": [
+   "wire-visible behaviour change that must be stated to operators: a client that relied on the server echoing a cosmetic model string now gets 404 for a name the server does not serve, and gets the canonical served name (not its alias) echoed when it uses an accepted alias such as the model path",
+   "'default' is kept as an accepted alias because get_model already accepted it; it is not advertised by /v1/models, so a stricter follow-up could drop it -- that would be a separate variable",
+   "the same unchecked-echo pattern is not present on /v1/tokenize or /v1/detokenize (they carry no model field), so the guard covers the whole surface that has one"
+  ]
+ },
+ "rule7": {
+  "t0": "23:20:02",
+  "deadline_commit": "23:26:02",
+  "construction_commit_at": "23:23:54",
+  "overrun_s": 0,
+  "note": "Committed at T+3:52, inside the T+6min budget -- the first round in five to do so. The reason is a change in how the lanes were briefed: they were told to return a verdict within 150 s (ABSTAIN or PROPOSE, measurements as support) instead of measuring first and reporting at T+5..T+7, and the approved project was the one already carried at construction-ready detail from the previous cycle. Accuracy finished at T+5:10; the gate guidance (start by T+7) did not apply because this change cannot be reached by the gate."
+ },
+ "test_suite": {
+  "passed": 1309,
+  "failed": 0,
+  "baseline": 1291,
+  "raw": "1309 passed, 1 warning in 45.26s",
+  "artifact": "benchmarks/results/gates/232002/pytest.json",
+  "note": "1291 on the published prerelease at v010; the candidate adds the 18 tests in tests/test_api_server_model_identity.py, so the total is 1309. Run on 914fb3d with a clean tree."
+ },
+ "accuracy": {
+  "artifact": "benchmarks/results/gates/232002/accuracy.json",
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0,
+  "passed": true,
+  "note": "Run on candidate 914fb3d (git_dirty false). Meaningful here even though the change is HTTP-only: the golden prompts go through the HTTP path's request models in some harnesses, so a template/prompt regression would show up; 12/12 exact confirms the wire-level change did not alter generation."
+ },
+ "proposals": {
+  "received": 8,
+  "approved": [
+   "c232002"
+  ],
+  "abstained": [
+   "a232002",
+   "e232002",
+   "g232002"
+  ],
+  "deferred": [
+   "b232002",
+   "d232002",
+   "f232002",
+   "h232002"
+  ]
+ },
+ "deferred_findings": [
+  "d232002 (PROPOSE, construction-ready, SECOND priority -- silent cross-tp corruption): the loader still accepts a checkpoint whose tensor-parallel span is neither 1 nor the world size. Re-verified at b961cce: loader.py:108 is the shape-equal early return of _require_exact_shape and greps clean for any world/tp test (0 hits in loader.py); the narrow sites are linear.py:159-160 (column) and :229-230 (row), both deriving shard_size from the destination parameter. Lane's repro drives the real classes: at tp=4 with a tp=2 checkpoint, row rank0 exits 0 with relerr 0.0000 (right by luck), rank1 exits 0 with relerr 1.4119 (file rows 768..1023 written into global slots 256..511), rank2 raises RuntimeError from narrow, rank3 IndexError. The lane's proposed form stamps tp_dim/tp_size on the parameter in LinearBase.__init__ and rejects extent != dst*tp in _admit; NOTE FOR WHOEVER BUILDS IT: cycle 231008's lane d231008 verified an equivalent, smaller form entirely inside _require_exact_shape's shape-equal branch (span = world*dst_dim/ckpt_dim from the checkpoint shape the function already receives, accept 1 or world), which needs no metadata on parameters, does not touch linear.py, keeps pre-sharded span==world files loadable at rank 0, and was tested against a real Qwen3-0.6B at tp=1 and tp=4 with 37 loader tests green. Prefer that form; it is the same variable with a smaller blast radius.",
+  "f232002 (PROPOSE, purely additive gate rule, construction-ready): the gate has no cross-metric corroboration on the decode cases. decode_b1/decode_b8 are judged on throughput only (run_gate.py:436-439), while ttft_p50_ms is collected for every case (:283-306) and CV-gated (:366-372) but never compared across sides -- so a change that doubles first-token latency while leaving steady-state tok/s flat yields perf_index 1.05 with reasons [] (reproduced). The proposed block appends ttft_regressed:{case}=<ratio><<floor> after the 221001 decode_tok_s identity guard, reusing the already-declared sentinel_min_ratio (0.90) as the outer floor, and skips field-absent metrics and sentinel cases. Additivity was checked against all 8 pinned scenarios of test_finite_runs_keep_todays_exact_verdict plus the finite-raw fixture (identical reasons and perf_index, new rule adds []), and the 30 archived comparison.json decode-TTFT ratios span 0.953..1.519, so a 0.90 floor has zero historical false positives. This is the same shape as the accepted 221001 guard and does not touch any threshold; it is next after d232002.",
+  "h232002 (PROPOSE, construction-ready): api_server.py:145-162 swallows EVERY exception from apply_chat_template and substitutes a hand-built 'role: content' transcript, returning HTTP 200 for a request whose template actually crashed (unrenderable role/shape, Jinja error, missing variable) -- a case OpenAI-compatible servers answer 400. The fallback must distinguish 'this tokenizer has no chat template' (keep the fallback, pinned by tests/test_api_server.py:446) from 'the template ran and failed' (raise 400 in the standard envelope before StreamingResponse commits). ~18 lines plus a regression test with a raising tokenizer. Distinct from the carried items (still broken at b961cce, both re-confirmed by this lane: chat messages rebuilt at api_server.py:143 drop tool_calls/tool_call_id/name; body.model was unvalidated -- now fixed by this cycle).",
+  "b232002 (PROPOSE, LANDING DECISION not an experiment, and the only archived perf lever above the 3% prefill bar): a shape-tabled N-panelisation of the prefill F.linear fallthrough. Today linear.py:81 gates panels to x.size(0) <= _BMM_PANELS, so M=512 falls through to plain F.linear at :109; the proposal adds _PREFILL_PANELS keyed on (out_features, in_features) plus _PREFILL_MIN_ROWS=12 and routes rows>=12 through the pure-view bmm split the decode path already uses. The mechanism is not speculative: gate 124848 measured prefill_basis ratios 1.0583/1.0385/1.0416/1.0540 in 4/4 rounds (+3.8..+5.8% = +33..51 ms at 876 ms) and was rejected only because prefill is one of three cube-root cases (perf_index 1.01382 vs the 1.03 bar). TWO CAVEATS before landing: (1) bit-exactness is proven at token level (12/12 exact) but NOT at logit level for prefill shapes -- that probe must be run first, and any bit difference kills it under this program's rules; (2) it cannot clear the bar alone (1.0138), so it only pays off co-landed with a decode lever, and the decode programme is measured out (lane a232002 this cycle: the whole decode-attention union ceiling is <=1.04 and only by deleting 100% of SDPA math; b8 GEMMs are occupancy-bound at 21-27 GB/s with M=1 GEMV at 139.8 GB/s). Treat as a standing decision about whether the 1.03 bar admits a 1.4% real win."
+ ],
+ "other_lane_results": [
+  "a232002 (ABSTAIN): the decode attention/KV layout angle is closed. Measured at the exact b8 decode shape q[8,16,1,128] x k/v[8,8,16,128] with enable_gqa, uniform L=16: 43.7 us/layer with the current transposed view vs 42.4 us/layer fully contiguous -- 1.03x on SDPA only, i.e. 0.04 ms/step or 0.03% of a 130 ms step, ~100x under the bar. The 28-layer SDPA total is 1.22 ms/step (0.9%); even the pessimistic 184.6 us/layer prior is 4.0% and that is the absolute ceiling for ALL decode attention math. The path is already maximally collapsed (one batched SDPA per layer, length/block-id/uniformity/slot memo, zero-copy mirror, zero-copy _cache_view for b1, one fused index_copy_ for paged store+mirror), and the b8 KV working set is only 1.05 MB/layer, so SDPA is dispatch-bound at one call per layer. Recorded risk for anyone tempted by the head-major mirror: it converts the mirror write's single fused index_copy_ into 8 per-head scatters and can silently switch torch CPU SDPA kernel selection.",
+  "e232002 (ABSTAIN): scheduler/engine accounting is closed for this surface. 400 randomized scheduler-only trials over the real Scheduler/BlockManager/Sequence with a stubbed forward (bs 1/2/4/8, mml 16/24/32, token budgets 4/8/16/64, max_num_seqs 1/2/4, minimal-to-large KV pools, prefix caching on, max_tokens 1/2/3/8/64) plus 86 existing tests: 0 issues on per-step invariant checks (budget, batch size, duplicate seq, decode num_scheduled==1 and num_cached==num_tokens-1, block-table geometry, completion length). The one apparent hit was harness aliasing and was replayed to prove it. Residual risk, stated rather than hidden: the fuzz uses a constant sampler, so stop/EOS/min_tokens termination and the cudagraph+mirror decode path were reasoned about, not executed.",
+  "g232002 (ABSTAIN): memory/allocator and KV capacity are clean at b961cce. Verified by code reading with the predicate each guard uses: can_allocate's fresh-slot count is exact because allocate() removes a cached-but-free block from free_block_ids; can_append/may_append cannot over-subscribe because scheduler.py:111 interleaves per sequence rather than doing a batch-wide check-then-act; _needs_new_block derives from the block table so block_size==1 and chunked prefill are correct; _kv_block_bytes() and the torch.empty allocation use byte-identical expressions with the same head_dim fallback; both the <=0 guard and the min_blocks re-check fire before allocation; attention dtype/device fast paths are guarded and fall back to a cast. Only residual is perf-side and already-adjacent to a closed lane (_handoff_hash scans all blocks per retirement, O(64) = noise)."
+ ],
+ "main_touched": false,
+ "changed_files": [
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_model_identity.py",
+  "benchmarks/results/gates/232002/no_gate.json",
+  "benchmarks/results/gates/232002/accuracy.json",
+  "benchmarks/results/gates/232002/pytest.json",
+  "benchmarks/ledger/232002.json"
+ ],
+ "candidate_changed_files": [
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_model_identity.py"
+ ]
+}
