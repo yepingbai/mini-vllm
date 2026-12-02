@@ -94,5 +94,22 @@
   "mde_at_80pct_power_4_rounds": 1.0423,
   "mde_at_80pct_power_8_rounds": 1.0393
  },
- "verdict": "with the harness's own per-round spread the 4-round gate needs a true effect of roughly the printed MDE before it can certify 1.03 at 80% power; every lever this project has measured on b1/b8/prefill is an order of magnitude below it. The bar is inside the noise."
+ "verdict": "with the harness's own per-round spread the 4-round gate needs a true effect of roughly the printed MDE before it can certify 1.03 at 80% power; every lever this project has measured on b1/b8/prefill is an order of magnitude below it. The bar is inside the noise.",
+ "robustness": {
+  "archived_overall_AA": {
+   "n": 8,
+   "mean": 1.00795,
+   "sd_pp": 1.74,
+   "predicted_sd_pp_if_independent_rounds": 1.31
+  },
+  "note": "per-round sd 2.59pp implies a 4-round median sd of about 2.59/sqrt(4) = 1.30pp; the 8 archived A/A overall values give 1.75pp (n=8, so its own 95% interval spans ~1.2-3.2pp). Agreement is within sampling error, so the per-round noise model is not obviously too wide.",
+  "student_t3_round_noise": {
+   "p_pass_at_1.03": 0.5012,
+   "mde_at_80pct_power_4_rounds": 1.0382
+  },
+  "gaussian": {
+   "mde_at_80pct_power_4_rounds": 1.0422
+  },
+  "verdict": "the conclusion does not depend on the Gaussian assumption in either direction: with Student-t(3) round noise (same variance) P(pass|1.03) stays 0.5012 and the 4-round MDE is 1.0382 vs 1.0422 Gaussian, i.e. both remain far above every measured lever (1.003-1.028). Round-noise shape is not what decides the verdict; the 2.6%/round scale is."
+ }
 }

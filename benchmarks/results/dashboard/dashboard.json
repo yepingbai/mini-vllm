@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T06:54:18+0800",
+ "generated_at": "2026-12-03T07:05:13+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "133d1ae9",
-  "head_subject": "chore(ledger): 064018 b1 small-op class is environment tax (BC1-E1 correction)"
+  "head_sha": "62a77cf2",
+  "head_subject": "chore(ledger): 065005 gate resolution -- MDE 1.0423, P(pass|1.03)=0.50 (no_gate)"
  },
  "summary": {
-  "cycles": 336,
+  "cycles": 337,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4043,6 +4043,18 @@
    "n": 336,
    "run_id": "065005",
    "created_at": "2026-12-03T06:53:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 337,
+   "run_id": "070002",
+   "created_at": "2026-12-03T07:04:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

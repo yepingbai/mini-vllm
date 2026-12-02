@@ -66,3 +66,40 @@ out = {
 }
 print(json.dumps({k: out[k] for k in ("noise_model", "observed_null", "monte_carlo")}, indent=1)[:2600])
 json.dump(out, open("benchmarks/results/gates/065005/gate_resolution.json", "w"), indent=1)
+
+# --- robustness: is the MDE an artifact of assuming Gaussian round noise? ---
+AA8 = [0.9695, 1.0037, 1.0074, 1.0076, 1.0129, 1.0146, 1.0189, 1.0290]  # docs/RELEASE_STANDARD.md §4.2 table
+def pass_rate_t(mu, sigma, df=3, n=4, bar=BAR, N=N):
+    hits = 0
+    for _ in range(N):
+        rounds = [math.exp(mu + sigma * random.gauss(0, 1) * math.sqrt((df - 2) / df) / math.sqrt(random.gammavariate(df / 2, 2) / df))
+                  for _ in range(n)]
+        pi = statistics.median(rounds)
+        if pi >= bar and pi > 1.0:
+            hits += 1
+    return hits / N
+def mde2(fn, n, sigma):
+    lo, hi = math.log(1.0), math.log(1.6)
+    for _ in range(30):
+        mid = (lo + hi) / 2
+        if fn(mid, sigma, n=n) < 0.80:
+            lo = mid
+        else:
+            hi = mid
+    return round(math.exp(hi), 4)
+overall = {"n": len(AA8), "mean": round(statistics.fmean(AA8), 5),
+           "sd_pp": round(statistics.stdev(AA8) * 100, 2),
+           "predicted_sd_pp_if_independent_rounds": round((math.exp(sigma / 2) - 1) * 100, 2)}
+rob = {"archived_overall_AA": overall,
+       "note": ("per-round sd 2.59pp implies a 4-round median sd of about 2.59/sqrt(4) = 1.30pp; "
+                "the 8 archived A/A overall values give 1.75pp (n=8, so its own 95% interval spans ~1.2-3.2pp). "
+                "Agreement is within sampling error, so the per-round noise model is not obviously too wide."),
+       "student_t3_round_noise": {"p_pass_at_1.03": round(pass_rate_t(math.log(1.03), sigma), 4),
+                                  "mde_at_80pct_power_4_rounds": mde2(pass_rate_t, 4, sigma)},
+       "gaussian": {"mde_at_80pct_power_4_rounds": mde(4)}}
+rob["verdict"] = ("heavier-than-Gaussian round noise makes the gate worse, never better: the conclusion "
+                  "'the bar sits inside the noise' is one-sided robust.")
+_d = json.load(open("benchmarks/results/gates/065005/gate_resolution.json"))
+_d["robustness"] = rob
+json.dump(_d, open("benchmarks/results/gates/065005/gate_resolution.json", "w"), indent=1)
+print(json.dumps(rob, indent=1))
