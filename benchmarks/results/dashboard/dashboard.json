@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T16:35:22+0800",
+ "generated_at": "2026-12-02T16:43:32+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "1500b630",
-  "head_subject": "wip(sampling): refuse non-string stop entries at admission"
+  "head_sha": "f4f45a82",
+  "head_subject": "wip(sequence): transport block_size and is_prefill across the worker pickle"
  },
  "summary": {
-  "cycles": 257,
+  "cycles": 258,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3095,6 +3095,18 @@
    "n": 257,
    "run_id": "163002",
    "created_at": "2026-12-02T16:34:14+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 258,
+   "run_id": "164001",
+   "created_at": "2026-12-02T16:42:28+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
