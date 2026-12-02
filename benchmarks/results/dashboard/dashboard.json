@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T03:37:08+0800",
+ "generated_at": "2026-12-03T03:42:25+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "b345d6a5",
-  "head_subject": "merge cycle 033005: widen prefill only for one long single sequence (perf_index 1.0995)"
+  "head_sha": "1124e04c",
+  "head_subject": "docs(threads): 033005 accepts E1 and shifts the diagnosis from structural to window-load drift"
  },
  "summary": {
-  "cycles": 316,
+  "cycles": 317,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -3810,6 +3810,18 @@
    "b8": 78.7643590802359,
    "prefill_ms": 901.6266828402877,
    "perf_ok": true
+  },
+  {
+   "n": 317,
+   "run_id": "034002",
+   "created_at": "2026-12-03T03:42:14+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
   }
  ],
  "versions": [

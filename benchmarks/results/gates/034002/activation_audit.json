@@ -1,0 +1,43 @@
+{
+ "host": {
+  "logical": 32,
+  "physical": 16
+ },
+ "prefill_threads": {
+  "wide": 24,
+  "narrow": 16
+ },
+ "predicate": {
+  "decode_b1_prefill_128": {
+   "numel": 128,
+   "wide": false,
+   "threads": 16
+  },
+  "decode_b8_prefill_8x128": {
+   "numel": 1024,
+   "wide": false,
+   "threads": 16
+  },
+  "prefill_512": {
+   "numel": 512,
+   "wide": true,
+   "threads": 24
+  },
+  "prefill_255": {
+   "numel": 255,
+   "wide": false,
+   "threads": 16
+  },
+  "prefill_256": {
+   "numel": 256,
+   "wide": true,
+   "threads": 24
+  },
+  "prefill_512_batched_2x256": {
+   "numel": 512,
+   "wide": false,
+   "threads": 16
+  }
+ },
+ "command": "python -c 'ModelRunner.wide_prefill_applies(positions) + platform.prefill_threads(wide=...)' on prerelease 1124e04"
+}

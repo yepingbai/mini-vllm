@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 316**
+- accepted / 总轮次：**11 / 317**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -338,6 +338,7 @@
 | 314 | `031012` | 2026-12-03T03:16:19 | rejected | 1.099 | 15.63 → 16.03 | 78.26 → 79.77 | 1158 → 911 | 12/12 | Second gate of the E1 predicate, higher margin, refused entirely on the BASELINE arm: perf_index 1.0994, rounds 1.0672/1.0388/1.0746/1.1271 all above 1.0, decode_b8 78.256->79.765 (+1.93%), decode_b1 15.634->16.030 (+2.53%), prefill_512 ttft 1158.5->911.2 ms (1.2715x), accuracy 12/12 exact. All three failure_reasons are baseline-arm and every candidate-arm CV is within limits (max cand CV 0.074 on decode_b1 tok/s): decode_b1.baseline.primary_tok_s_cv=0.080, prefill_512.baseline.primary_tok_s_cv=0.091, prefill_512.baseline.ttft_cv=0.084. The candidate arm satisfies every criterion in the gate; the run is refused because the reference implementation was noisy. |
 | 315 | `032007` | 2026-12-03T03:23:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | No performance variable: the E1 question is closed pending human recalibration (five above-bar artifacts, 031012 refused on three BASELINE-arm CVs with a clean candidate arm), so a sixth perf round would be a draw on the gate's false-positive rate. The round landed the G4 compliance fix instead: the gate now records loadavg at both ends of the measured window (env_start before the first sample, env_end after the last) inside comparison.provenance, which RELEASE_STANDARD.md:250,:253 already required and which is the field that would attribute a CV refusal to the host. |
 | 316 | `033005` | 2026-12-03T03:37:06 | accepted | 1.100 | 15.09 → 15.94 | 80.30 → 78.76 | 1157 → 902 | 12/12 |  |
+| 317 | `034002` | 2026-12-03T03:42:14 | rejected | 1.000 | — → — | — → — | — → — | None/None | No lane filed a variable above the archive null (0/12 identical-arm runs reach 1.03; decode-only lever needs b1*b8>=1.0926 vs 1.019 best measured); round charged to a read-only activation audit of the landed E1 predicate instead of a gate. |
 
 ## 读图规则
 
