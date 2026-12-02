@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T07:15:47+0800",
+ "generated_at": "2026-12-03T07:27:29+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "0e6bc595",
-  "head_subject": "chore(ledger): 070002 gate power written into RELEASE_STANDARD (no_gate)"
+  "head_sha": "4cc835fc",
+  "head_subject": "chore(ledger): 071007 b8 step attribution + GEMM-scoped threads closed (no_gate)"
  },
  "summary": {
-  "cycles": 338,
+  "cycles": 339,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4067,6 +4067,18 @@
    "n": 338,
    "run_id": "071007",
    "created_at": "2026-12-03T07:14:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 339,
+   "run_id": "072010",
+   "created_at": "2026-12-03T07:26:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
