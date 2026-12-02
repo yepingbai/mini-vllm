@@ -18,13 +18,18 @@ def _apply_top_k(logits: torch.Tensor, top_k: torch.Tensor) -> torch.Tensor:
     # ``clamp`` only guarantees a valid gather index for the inactive rows; the
     # ``active`` mask, not the clamped k, decides whether a row is filtered.
     k = top_k.clamp(min=1, max=max_k)
-    # The cut is by RANK, not by value: masking with a value threshold kept every
-    # token tied with the k-th largest, so ``top_k == 1`` was not greedy and the
-    # buffer held more than k candidates.  ``topk`` gives each row's ranked
-    # indices; a position survives iff its rank is below that row's k.
-    ranked = torch.topk(logits, max_k, dim=-1).indices
-    keep = torch.arange(max_k, device=logits.device).unsqueeze(0) < k.unsqueeze(1)
-    mask = torch.zeros_like(logits, dtype=torch.bool).scatter_(1, ranked, keep)
+    # The cut has two jobs: keep exactly k tokens (a pure value threshold keeps
+    # every tie at the cut-off, so top_k == 1 would not be greedy) and keep the
+    # choice INDEPENDENT of the batch.  ``topk``'s tie order is unspecified and
+    # depends on the k it is asked for, so ranking by index made a row's kept set
+    # follow the batch-wide max_k -- the same request sampled a different token
+    # depending on its neighbours.  So: cut by VALUE, then fill the tie group at
+    # the cut-off in ascending index order until the row holds exactly k.
+    cut = torch.topk(logits, max_k, dim=-1).values.gather(1, (k - 1).unsqueeze(1))
+    above = logits > cut
+    tied = logits == cut
+    room = (k.unsqueeze(1) - above.sum(dim=-1, keepdim=True)).clamp(min=0)
+    mask = above | (tied & (tied.long().cumsum(dim=-1) <= room))
     return logits.masked_fill(~mask & active.unsqueeze(1), float("-inf"))
 
 
