@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-03T00:31:01+0800",
+ "generated_at": "2026-12-03T00:40:42+0800",
  "git": {
-  "branch": "bench-dev-improved-002004-agent1",
-  "head_sha": "ffa5a93d",
-  "head_subject": "wip(threads): widen prefill threads to 1.5x physical cores"
+  "branch": "bench-dev-improved-003246-agent1",
+  "head_sha": "db95a622",
+  "head_subject": "wip(threads): widen prefill to physical + a quarter SMT siblings (20 on 16c/32t)"
  },
  "summary": {
-  "cycles": 300,
+  "cycles": 301,
   "accepted": 10,
   "cumulative": 2.580304890857378,
-  "latest_perf_index": 1.0629370875813806,
-  "latest_cycle": "002004",
-  "b1": 15.941669304205982,
-  "b8": 78.055968663375,
-  "prefill_ms": 928.110889159143,
-  "b1_delta": "+189.8% vs #1",
-  "b8_delta": "+104.3% vs #1",
-  "prefill_delta": "-33.1% vs #1"
+  "latest_perf_index": 1.050712366139944,
+  "latest_cycle": "003246",
+  "b1": 16.158858575439577,
+  "b8": 77.66152556532214,
+  "prefill_ms": 1009.1233998537064,
+  "b1_delta": "+193.7% vs #1",
+  "b8_delta": "+103.3% vs #1",
+  "prefill_delta": "-27.3% vs #1"
  },
  "cycles": [
   {
@@ -3617,6 +3617,18 @@
    "b1": 15.941669304205982,
    "b8": 78.055968663375,
    "prefill_ms": 928.110889159143,
+   "perf_ok": true
+  },
+  {
+   "n": 301,
+   "run_id": "003246",
+   "created_at": "2026-12-03T00:40:18+0800",
+   "decision": "rejected",
+   "perf_index": 1.050712366139944,
+   "cumulative": 2.580304890857378,
+   "b1": 16.158858575439577,
+   "b8": 77.66152556532214,
+   "prefill_ms": 1009.1233998537064,
    "perf_ok": true
   }
  ],
