@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T23:50:48+0800",
+ "generated_at": "2026-12-02T23:55:47+0800",
  "git": {
-  "branch": "bench-dev-improved-234625-agent1",
-  "head_sha": "ea845bdd",
-  "head_subject": "revert: keep the loader tp-span fix on its cycle branch"
+  "branch": "bench-dev-improved-235159-agent1",
+  "head_sha": "5a8aa716",
+  "head_subject": "bench(234625): ledger + registry + dashboard (inconclusive, no construction)"
  },
  "summary": {
-  "cycles": 296,
+  "cycles": 297,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0609380240182062,
@@ -3565,6 +3565,18 @@
    "created_at": "2026-12-02T23:50:12+0800",
    "decision": "inconclusive",
    "perf_index": null,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 297,
+   "run_id": "235159",
+   "created_at": "2026-12-02T23:55:43+0800",
+   "decision": "inconclusive",
+   "perf_index": 1.0,
    "cumulative": 2.580304890857378,
    "b1": null,
    "b8": null,
