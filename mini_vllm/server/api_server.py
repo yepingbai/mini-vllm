@@ -216,6 +216,25 @@ def create_app(
 ) -> FastAPI:
     max_model_len = int(engine.config.max_model_len)
 
+    # The key is an admission decision, not a default.  ``_authorize`` opens
+    # with ``if not api_key: return True``, so a falsy key -- most often an
+    # unset ``$MINI_VLLM_API_KEY`` that expanded to "" -- silently serves every
+    # ``/v1`` route unauthenticated instead of refusing to start.  The same
+    # function trims the client credential before comparing, so a padded key
+    # can never match any client: the server would 401 every request forever.
+    # Refuse both here, where the operator still sees the reason.
+    if api_key is not None:
+        if not api_key.strip():
+            raise ValueError(
+                "api_key must be a non-empty string; pass None to disable authentication"
+            )
+        if api_key != api_key.strip():
+            raise ValueError(
+                "api_key must not have leading or trailing whitespace: the client "
+                "credential is trimmed before comparison, so a padded key could "
+                "never authenticate any request"
+            )
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         logger.info("mini-vllm API server ready (model=%s, max_model_len=%d)", served_model_name, max_model_len)
