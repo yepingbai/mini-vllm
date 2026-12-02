@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T20:11:38+0800",
+ "generated_at": "2026-12-02T20:17:42+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "08145a0a",
-  "head_subject": "test(embed-head): seed the vocabulary table so the no-copy control survives NaN garbage"
+  "head_sha": "9bb152e9",
+  "head_subject": "wip(token-ids): bound admitted token ids by the tokenizer's vocabulary, not just the embedding table"
  },
  "summary": {
-  "cycles": 277,
+  "cycles": 278,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3335,6 +3335,18 @@
    "n": 277,
    "run_id": "200128",
    "created_at": "2026-12-02T20:07:46+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 278,
+   "run_id": "201159",
+   "created_at": "2026-12-02T20:17:38+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
