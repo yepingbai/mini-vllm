@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T15:16:54+0800",
+ "generated_at": "2026-12-02T15:28:41+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "67463127",
-  "head_subject": "wip(loader): refuse a non-float checkpoint tensor copied into a float parameter"
+  "head_sha": "667b14a8",
+  "head_subject": "wip(cycle-guard): fail closed when release refuses the ownership proof"
  },
  "summary": {
-  "cycles": 249,
+  "cycles": 250,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -2999,6 +2999,18 @@
    "n": 249,
    "run_id": "151114",
    "created_at": "2026-12-02T15:16:01+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 250,
+   "run_id": "152001",
+   "created_at": "2026-12-02T15:27:46+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
