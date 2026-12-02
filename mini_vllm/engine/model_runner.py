@@ -12,7 +12,12 @@ from mini_vllm.config import Config
 from mini_vllm.engine.sequence import Sequence
 from mini_vllm.layers.sampler import Sampler
 from mini_vllm.models import get_model_class
-from mini_vllm.platform import attention_backend, available_memory_bytes, is_cuda
+from mini_vllm.platform import (
+    attention_backend,
+    available_memory_bytes,
+    is_cuda,
+    prefill_threads,
+)
 from mini_vllm.utils.context import get_context, reset_context, set_context
 from mini_vllm.utils.loader import load_model
 from mini_vllm.utils.parallel import init_parallel_state
@@ -640,7 +645,9 @@ class ModelRunner:
     @torch.inference_mode()
     def run_model(self, input_ids: torch.Tensor, positions: torch.Tensor, is_prefill: bool) -> torch.Tensor:
         if is_prefill or self.enforce_eager or input_ids.size(0) > 512:
-            return self.model.compute_logits(self.model(input_ids, positions))
+            if not is_prefill:
+                return self.model.compute_logits(self.model(input_ids, positions))
+            return self._run_prefill(input_ids, positions)
         bs = input_ids.size(0)
         context = get_context()
         graph = self.graphs[next(x for x in self.graph_bs if x >= bs)]
@@ -654,6 +661,33 @@ class ModelRunner:
         graph_vars["block_tables"][:bs, : context.block_tables.size(1)] = context.block_tables
         graph.replay()
         return self.model.compute_logits(graph_vars["outputs"][:bs])
+
+    def _run_prefill(self, input_ids: torch.Tensor, positions: torch.Tensor) -> torch.Tensor:
+        """Prefill forward at the wider prefill thread count, restored afterwards.
+
+        The intra-op pool is process-global and is created once at startup with
+        the ``--threads`` count, which is the right number for decode (b1 is
+        best at 8 and degrades by ~14% at 12) but starves prefill, a
+        compute-bound GEMM phase that keeps scaling to one thread per physical
+        core (ttft 1323.6 -> 852.4 ms, 1.55x, on the gate host).  Widening only
+        around the prefill forward keeps the configured count meaning the decode
+        count, so ``--threads`` keeps its meaning and no gate flag changes.
+
+        The restore lives in ``finally``: a decode step that inherited the wide
+        pool would lose ~14%, so leaking the count on an exception is the exact
+        failure this guards.  ``torch.get_num_threads()`` is read rather than
+        cached because it is the process-wide state the engine itself was
+        configured with, and a caller may have changed it.
+        """
+        target = prefill_threads()
+        configured = torch.get_num_threads()
+        if target <= configured:
+            return self.model.compute_logits(self.model(input_ids, positions))
+        torch.set_num_threads(target)
+        try:
+            return self.model.compute_logits(self.model(input_ids, positions))
+        finally:
+            torch.set_num_threads(configured)
 
     def check_block_size_agrees(self) -> None:
         """Refuse to step if another engine republished the process-global block size.

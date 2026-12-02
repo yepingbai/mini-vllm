@@ -290,4 +290,9 @@ def test_archive_catalogue_reads_every_committed_bundle():
     existing = snap._existing(snap.VERSIONS)
     directories = {path.name for path in snap._bundle_dirs(snap.VERSIONS)}
     assert set(manifest["version"] for manifest in existing.values()) == directories
-    assert snap._next_version({manifest["version"] for manifest in existing.values()}) == "v009"
+    # The next number is one past the catalogue, not a pinned literal: the
+    # archive mints v010 when the ninth row lands, and this test must not be the
+    # thing that has to be edited for it.
+    assert snap._next_version({manifest["version"] for manifest in existing.values()}) == (
+        "v%03d" % (len(directories) + 1)
+    )
