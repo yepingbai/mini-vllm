@@ -234,8 +234,28 @@ class IncrementalDetokenizer:
             and reason in (None, "stop")
         ):
             trimmed = self.decode(token_ids[:-1]).rstrip(_REPLACEMENT_CHAR)
+            if not text.startswith(trimmed):
+                # ``text`` was grown from context-window appends, so it is not
+                # the same decoding as ``trimmed``: when the window was not
+                # prefix-stable, ``_decode_pending`` already replaced the buffer
+                # with a full re-decode, and a tokenizer that rewrites an
+                # earlier character (``decode(["a", " "])`` is ``"a "`` but
+                # ``decode(["a", " ", "."])`` is ``"a."``) makes the test
+                # below compare two different decodings and silently skip the
+                # trim, serving the stop token's own text.  Resync to the
+                # authoritative decoding first; ``_emit`` reports the difference
+                # against what was already emitted.
+                text = self.decode(token_ids)
             if text.startswith(trimmed):
                 text = trimmed
+            else:
+                # The tokenizer still disagrees: keep only the text both
+                # decodings agree on, which is where the stop id's own text
+                # begins, mirroring the unconditional ``stop`` string cut.
+                common = 0
+                while common < min(len(text), len(trimmed)) and text[common] == trimmed[common]:
+                    common += 1
+                text = text[:common]
         if self.stop:
             # A request that finished for another reason (length, max_model_len)
             # before reaching ``min_tokens`` keeps the legacy truncation: the
