@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T17:36:24+0800",
+ "generated_at": "2026-12-02T17:45:40+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "02ebbe27",
-  "head_subject": "bench: publish artifacts for 173001"
+  "head_sha": "600d5047",
+  "head_subject": "fix(scheduler): requeue a sequence whose step was dropped before the next schedule"
  },
  "summary": {
-  "cycles": 263,
+  "cycles": 264,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3167,6 +3167,18 @@
    "n": 263,
    "run_id": "173001",
    "created_at": "2026-12-02T17:35:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 264,
+   "run_id": "174001",
+   "created_at": "2026-12-02T17:45:34+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`091641`，perf_index **1.166**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.580×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**10 / 263**
+- accepted / 总轮次：**10 / 264**
 - 最新 B1：**16.59 tok/s**；B8：**80.25 tok/s**；prefill512 TTFT：**877 ms**
 
 ## perf_index 曲线
@@ -285,6 +285,7 @@
 | 261 | `171001` | 2026-12-02T17:13:31 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate correctness landing: Detokenizer.finalize() compared the incrementally grown buffer against a fresh decode of token_ids[:-1], so a tokenizer that rewrites an earlier character made the trim silently no-op and served the stop token's own text; it now resyncs to the authoritative decode and cuts to the agreed prefix. Landed on prerelease as f5adf8e; the 1.03 bar is not in play and no gate was burned. |
 | 262 | `172001` | 2026-12-02T17:24:18 | rejected | 1.000 | — → — | — → — | — → — | None/None | A refused cycle start now fails closed: cmd_start's dirty_worktree and bootstrap_failed branches returned None, so main's sys.exit(args.func(args) or 0) reported exit 0 for a start that printed its refusal, released the lock and cut no branch. Both return 1 now; lock_busy stays 0 as the documented skip. No timed path, no gate. |
 | 263 | `173001` | 2026-12-02T17:35:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | The api-key gate covered only paths starting with /v1, so /, /version, /metrics and the FastAPI /docs, /redoc, /openapi.json served 200 to an anonymous client. An explicit PUBLIC_PATHS = frozenset({'/health'}) is now the only exception and the request log uses the same predicate. No timed path, no gate. |
+| 264 | `174001` | 2026-12-02T17:45:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness landing off the timed path: a scheduler step that never reached postprocess stranded the sequence in running with a stale num_scheduled_tokens and its blocks deallocated, and the next schedule decoded it from uninitialized KV. perf_index 1.0, no gate burned. |
 
 ## 读图规则
 
