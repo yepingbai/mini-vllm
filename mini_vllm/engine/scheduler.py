@@ -65,6 +65,8 @@ class Scheduler:
         scheduled_seqs: list[Sequence] = []
         num_batched_tokens = 0
 
+        self._requeue_unaccounted()
+
         # 1. prefill: admit waiting requests, filling up the token budget
         # scheduled_seqs is local to this call, so gating on it alone ignores the
         # sequences already resident from earlier decode steps: with requests
@@ -135,6 +137,31 @@ class Scheduler:
 
         self.running.extendleft(reversed(scheduled_seqs))
         return scheduled_seqs, False
+
+    def _requeue_unaccounted(self) -> None:
+        """Send back to ``waiting`` any resident sequence whose step was dropped.
+
+        ``schedule`` hands out work by setting ``num_scheduled_tokens`` and the
+        token only becomes cached in ``postprocess``.  A step that never reaches
+        ``postprocess`` -- the forward raised, or the caller abandoned it --
+        therefore leaves the sequence in ``running`` with a non-zero counter and
+        no KV written for it.  The next pass would skip the prefill branch (that
+        branch only reads ``waiting``) and decode it one token at a time, so a
+        prompt with zero prefilled tokens would be stepped as a decode, no prompt
+        block would ever be hashed, and ``num_tokens`` would advance past the KV
+        that exists -- poisoning every later ``generate()`` on the same engine.
+
+        Requeueing is the honest repair: the same three mutations ``preempt``
+        makes, minus the preemption counter, because nothing was preempted.  It
+        costs one re-prefill of a sequence whose output was already lost.
+        """
+        for seq in [s for s in self.running if s.num_scheduled_tokens]:
+            self.running.remove(seq)
+            seq.status = SequenceStatus.WAITING
+            seq.is_prefill = True
+            seq.num_scheduled_tokens = 0
+            self.block_manager.deallocate(seq)
+            self.waiting.appendleft(seq)
 
     def preempt(self, seq: Sequence) -> None:
         self.num_preemptions += 1
