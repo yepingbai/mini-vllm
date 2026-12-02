@@ -77,6 +77,21 @@ def consistency_enforced(args: argparse.Namespace) -> bool:
 CASES = ("decode_b8", "decode_b1", "prefill_512")
 
 
+def _loadavg() -> list[float] | None:
+    """The 1/5/15-minute load average, or ``None`` where the OS cannot report it.
+
+    G4 requires BOTH a window-open and a window-close sample: one number taken
+    after the last round cannot say whether the box was already busy when the
+    first sample was drawn, and that is the question a CV failure raises.  A
+    missing sample is recorded as ``None`` rather than omitted, so an artifact
+    can never look compliant by absence.
+    """
+    try:
+        return list(os.getloadavg())
+    except OSError:  # pragma: no cover - every supported host reports it
+        return None
+
+
 def _torch_version() -> str | None:
     """Best-effort torch version for the provenance block (no torch import at module load)."""
     try:
@@ -575,6 +590,10 @@ def main() -> None:
 
     tmp = Path(tempfile.mkdtemp(prefix="mini-vllm-baseline-"))
     worktree = tmp / "repo"
+    # Sampled BEFORE the first sample of the first round: the close sample alone
+    # (see `comparison["loadavg"]`) cannot separate "the box was already loaded"
+    # from "the box became loaded inside the window".
+    env_start = _loadavg()
     start = time.perf_counter()
     comparison: dict = {
         "schema_version": 2,
@@ -697,10 +716,7 @@ def main() -> None:
         if candidate_dirty:
             comparison["failure_reasons"].append("candidate_worktree_dirty")
 
-        try:
-            comparison["loadavg"] = os.getloadavg()
-        except OSError:
-            comparison["loadavg"] = None
+        comparison["loadavg"] = _loadavg()
 
         # Provenance: ``argv`` alone captures every CLI override, so the config
         # block above can be audited against what was actually typed.
@@ -711,6 +727,11 @@ def main() -> None:
             "torch_version": _torch_version(),
             "platform": platform.platform(),
             "cpu_count": os.cpu_count(),
+            # G4 field list (RELEASE_STANDARD.md "开始/结束 loadavg") -- the same
+            # pair, taken at the two ends of the measured window, kept inside
+            # provenance so record_ledger.py copies it verbatim into the ledger.
+            "env_start": env_start,
+            "env_end": comparison["loadavg"],
         }
 
         sentinel_cases = {c.strip() for c in args.sentinel_cases.split(",") if c.strip()}

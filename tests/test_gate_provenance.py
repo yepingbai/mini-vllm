@@ -52,6 +52,8 @@ PROVENANCE_KEYS = (
     "torch_version",
     "platform",
     "cpu_count",
+    "env_start",
+    "env_end",
 )
 
 
@@ -73,6 +75,22 @@ def test_run_gate_records_provenance():
     assert '"provenance"' in source
     for key in PROVENANCE_KEYS:
         assert f'"{key}"' in source, f"provenance block is missing {key!r}"
+
+
+def test_loadavg_is_sampled_at_both_ends_of_the_window():
+    """G4 needs a start AND an end sample; one post-hoc number cannot answer a CV failure.
+
+    Positional pin: `env_start` must be captured before the comparison dict is
+    built (i.e. before any round runs) and `env_end` must be read after the
+    rounds, so an artifact can distinguish "already loaded" from "became loaded".
+    """
+    source = (ROOT / "scripts" / "run_gate.py").read_text()
+    open_at = source.index("env_start = _loadavg()")
+    window_at = source.index('"rounds": []')
+    close_at = source.index('"env_end":')
+    assert open_at < window_at < close_at, "loadavg is not sampled at both ends of the window"
+    assert source.count("_loadavg()") >= 3, "the helper must be the single sampling path"
+    assert 'comparison["loadavg"] = _loadavg()' in source, "the close sample must be recorded too"
 
 
 def test_decide_uses_the_recorded_floor_table():
