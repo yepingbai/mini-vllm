@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T21:55:19+0800",
+ "generated_at": "2026-12-02T21:56:38+0800",
  "git": {
-  "branch": "bench-dev-improved-214206-agent1",
-  "head_sha": "3f474aca",
-  "head_subject": "wip(gate): judge every case on its own field, not the longest vector"
+  "branch": "prerelease",
+  "head_sha": "39c930e9",
+  "head_subject": "bench: publish artifacts for 214206 (no_gate, g214206)"
  },
  "summary": {
   "cycles": 285,
