@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T07:27:29+0800",
+ "generated_at": "2026-12-03T07:39:26+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "4cc835fc",
-  "head_subject": "chore(ledger): 071007 b8 step attribution + GEMM-scoped threads closed (no_gate)"
+  "head_sha": "8d023821",
+  "head_subject": "wip(gate): re-measure today's A/A noise (2.02pp/round) to validate the 2.59pp calibration model"
  },
  "summary": {
-  "cycles": 339,
+  "cycles": 340,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4079,6 +4079,18 @@
    "n": 339,
    "run_id": "072010",
    "created_at": "2026-12-03T07:26:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 340,
+   "run_id": "073009",
+   "created_at": "2026-12-03T07:37:02+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
