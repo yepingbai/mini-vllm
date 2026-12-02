@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-03T02:12:48+0800",
+ "generated_at": "2026-12-03T02:21:56+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "1e037ce7",
-  "head_subject": "chore(ledger): record 015313 rejected (CV-only) and file the thread-reachability finding"
+  "branch": "bench-dev-improved-021313-agent1",
+  "head_sha": "b85dfe6b",
+  "head_subject": "wip(threads): widen prefill only for a long single-sequence prefill"
  },
  "summary": {
-  "cycles": 307,
+  "cycles": 308,
   "accepted": 10,
   "cumulative": 2.580304890857378,
-  "latest_perf_index": 1.0935306200357056,
-  "latest_cycle": "015313",
-  "b1": 15.821570381875937,
-  "b8": 81.34277131872206,
-  "prefill_ms": 899.5988359674811,
-  "b1_delta": "+187.6% vs #1",
-  "b8_delta": "+112.9% vs #1",
-  "prefill_delta": "-35.2% vs #1"
+  "latest_perf_index": 1.0812932309784713,
+  "latest_cycle": "021313",
+  "b1": 16.162607144555814,
+  "b8": 78.7455818910548,
+  "prefill_ms": 910.2457212284207,
+  "b1_delta": "+193.8% vs #1",
+  "b8_delta": "+106.1% vs #1",
+  "prefill_delta": "-34.4% vs #1"
  },
  "cycles": [
   {
@@ -3701,6 +3701,18 @@
    "b1": 15.821570381875937,
    "b8": 81.34277131872206,
    "prefill_ms": 899.5988359674811,
+   "perf_ok": true
+  },
+  {
+   "n": 308,
+   "run_id": "021313",
+   "created_at": "2026-12-03T02:21:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0812932309784713,
+   "cumulative": 2.580304890857378,
+   "b1": 16.162607144555814,
+   "b8": 78.7455818910548,
+   "prefill_ms": 910.2457212284207,
    "perf_ok": true
   }
  ],
