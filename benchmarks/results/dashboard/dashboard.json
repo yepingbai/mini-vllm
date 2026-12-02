@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T15:40:57+0800",
+ "generated_at": "2026-12-02T15:48:36+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "5484e65a",
-  "head_subject": "wip(trend): give the tooling fixture the gate verdicts a real row carries"
+  "head_sha": "3244b0d9",
+  "head_subject": "wip(release): prelease_publish --check must fail when an accepted cycle has no frozen vNNN bundle"
  },
  "summary": {
-  "cycles": 251,
+  "cycles": 252,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -3023,6 +3023,18 @@
    "n": 251,
    "run_id": "153001",
    "created_at": "2026-12-02T15:40:03+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 252,
+   "run_id": "154122",
+   "created_at": "2026-12-02T15:47:27+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
