@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "051007",
+ "created_at": "2026-12-03T05:13:00+0800",
+ "branch": "bench-dev-improved-051007-agent1",
+ "proposal_id": "release-engineering",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "Corrected 050006: plan_kv_mirror already returns early for batch-1 decode, so no mirror write happens at b1 and the 5.2 ms attributed to it is really the paged gather. Call counting settles it -- with the gate's config _cache_view returns None 1260/1260 times and _gather_cached runs 1428 times, copying ~14.7 MB per step; with prefix caching off the view succeeds 1260/1260 and the gather never runs. Config sweep: 256->64 KV blocks buys 0.9 ms (so the 1.17 GB hypothesis is worth <1 ms) and block_size 32->16 buys 3.6 ms but block_size is the gate's fixed config, not a lever. ~6.3 ms of b1 remains construction-dependent and unexplained.",
+ "notes": "Evidence: benchmarks/results/gates/051007/cache_view_gap.json plus both probe scripts. Mirror-suppression build withdrawn; the surviving attention lever is making _cache_view survive prefix-cached block tables (up to 5 ms at b1, needs a refcounted-block correctness argument). No gate, no version, no merge; main untouched.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/051007/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

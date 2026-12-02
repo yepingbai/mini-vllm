@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 325**
+- accepted / 总轮次：**11 / 326**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -347,6 +347,7 @@
 | 323 | `044001` | 2026-12-03T04:44:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | Read-only roofline round: the b1 decode step has no reclaimable host overhead. 2.38 GB of fp32 weights stream in 50.8 ms (46.9 GB/s); ablating the LM head saves 9.5 ms (65.5 GB/s for its 0.622 GB), ablating head+attention leaves 37.4 ms for 1.76 GB (47.1 GB/s) -- every slice sits on the same bandwidth wall. Two banked negatives: cProfile inflates this harness 3.55x (180.6 vs 50.8 ms/step), and b1 attention math is 24 us/layer with enable_gqa SDPA while a hand-written GQA bmm is 1.94x slower. |
 | 324 | `045010` | 2026-12-03T04:58:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | Read-only instrument round with one measured refusal and one retraction. Refusal: decode thread widen was measured on the gate's own decode_b8 case -- 16 threads is 1.2% worse than the shipped 8 (best-of 78.13 vs 79.06 tok/s), so it is closed without a build. Retraction: LLM.generate is a different and 2.5x slower path than the gate's engine.step() (b8 251.6 vs 101.5 ms/step, same tree, same loadavg), which unsupports 043003's 'the 26% b1 residual is co-tenant load' -- bench_gate --serve reproduces the gate's b1 level (13.5-14.9 tok/s, 64.7-73.8 ms/step) with no gate running, so that residual is open again. |
 | 325 | `050006` | 2026-12-03T05:03:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | Apportioned the gate's own b1 step. engine.step() - runner.run = 0.1 ms over 48 steps, so there is no engine-side bookkeeping to reclaim and 100% of the step is run_model. The dense KV mirror is written at b1 and never read there (the batch==1 branch reads the paged cache), costing 5.2 ms of the 65.3 ms forward -- not built, because suppressing it is only correct with a re-sync rule when a sequence later joins a batch. With the mirror off the engine forward is still 60.1 ms vs 50.8 ms for the LLM construction path, so 9.3 ms remains a construction/config difference (num_kvcache_blocks=256 pins ~1.17 GB). This reverses 044001's roofline verdict: 65.3 ms for 2.38 GB is 36.4 GB/s, below the 47 GB/s the LLM path already achieves. |
+| 326 | `051007` | 2026-12-03T05:13:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | Corrected 050006: plan_kv_mirror already returns early for batch-1 decode, so no mirror write happens at b1 and the 5.2 ms attributed to it is really the paged gather. Call counting settles it -- with the gate's config _cache_view returns None 1260/1260 times and _gather_cached runs 1428 times, copying ~14.7 MB per step; with prefix caching off the view succeeds 1260/1260 and the gather never runs. Config sweep: 256->64 KV blocks buys 0.9 ms (so the 1.17 GB hypothesis is worth <1 ms) and block_size 32->16 buys 3.6 ms but block_size is the gate's fixed config, not a lever. ~6.3 ms of b1 remains construction-dependent and unexplained. |
 
 ## 读图规则
 
