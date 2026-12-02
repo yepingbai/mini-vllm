@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 324**
+- accepted / 总轮次：**11 / 325**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -346,6 +346,7 @@
 | 322 | `043003` | 2026-12-03T04:33:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | Read-only instrument round: 042106's '26% decode_b1 residual' is measurement environment, not code. Quiet in-process b1 is 50.5 ms/step (18.37 tok/s), a no-warmup cold run is 50.8-53.7 ms (17.92 tok/s, refuting first-touch cost), and a single concurrent peer instance takes the same unmodified tree to 70.2 ms/step (13.9 tok/s) with its partner at 52.1 ms. Identical code spans 1.39x in step time; the gate's 63-65 ms level and its env_end readings (035008 [12.384,8.331,6.211], 033005 [13.995,8.419,6.298]) sit in the peer regime, not the quiet one, and 035008 A/A already swung b1 4.9% on one commit. No code change follows. |
 | 323 | `044001` | 2026-12-03T04:44:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | Read-only roofline round: the b1 decode step has no reclaimable host overhead. 2.38 GB of fp32 weights stream in 50.8 ms (46.9 GB/s); ablating the LM head saves 9.5 ms (65.5 GB/s for its 0.622 GB), ablating head+attention leaves 37.4 ms for 1.76 GB (47.1 GB/s) -- every slice sits on the same bandwidth wall. Two banked negatives: cProfile inflates this harness 3.55x (180.6 vs 50.8 ms/step), and b1 attention math is 24 us/layer with enable_gqa SDPA while a hand-written GQA bmm is 1.94x slower. |
 | 324 | `045010` | 2026-12-03T04:58:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | Read-only instrument round with one measured refusal and one retraction. Refusal: decode thread widen was measured on the gate's own decode_b8 case -- 16 threads is 1.2% worse than the shipped 8 (best-of 78.13 vs 79.06 tok/s), so it is closed without a build. Retraction: LLM.generate is a different and 2.5x slower path than the gate's engine.step() (b8 251.6 vs 101.5 ms/step, same tree, same loadavg), which unsupports 043003's 'the 26% b1 residual is co-tenant load' -- bench_gate --serve reproduces the gate's b1 level (13.5-14.9 tok/s, 64.7-73.8 ms/step) with no gate running, so that residual is open again. |
+| 325 | `050006` | 2026-12-03T05:03:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | Apportioned the gate's own b1 step. engine.step() - runner.run = 0.1 ms over 48 steps, so there is no engine-side bookkeeping to reclaim and 100% of the step is run_model. The dense KV mirror is written at b1 and never read there (the batch==1 branch reads the paged cache), costing 5.2 ms of the 65.3 ms forward -- not built, because suppressing it is only correct with a re-sync rule when a sequence later joins a batch. With the mirror off the engine forward is still 60.1 ms vs 50.8 ms for the LLM construction path, so 9.3 ms remains a construction/config difference (num_kvcache_blocks=256 pins ~1.17 GB). This reverses 044001's roofline verdict: 65.3 ms for 2.38 GB is 36.4 GB/s, below the 47 GB/s the LLM path already achieves. |
 
 ## 读图规则
 

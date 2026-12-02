@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T04:56:08+0800",
+ "generated_at": "2026-12-03T05:02:31+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "4a70e512",
-  "head_subject": "chore(ledger): 044001 b1 decode is at the DRAM roofline; cProfile and the GQA-bmm rewrite are closed"
+  "head_sha": "e6019225",
+  "head_subject": "chore(ledger): 045010 probe harness was not the gate harness; decode thread widen measured worse"
  },
  "summary": {
-  "cycles": 324,
+  "cycles": 325,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9965074430283454,
@@ -3899,6 +3899,18 @@
    "n": 324,
    "run_id": "045010",
    "created_at": "2026-12-03T04:58:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 325,
+   "run_id": "050006",
+   "created_at": "2026-12-03T05:03:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
