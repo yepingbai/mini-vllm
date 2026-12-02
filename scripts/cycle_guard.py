@@ -270,7 +270,14 @@ def base_ref_refusal() -> dict | None:
     }
 
 
-def cmd_start(args: argparse.Namespace) -> None:
+def cmd_start(args: argparse.Namespace) -> int:
+    """Take the lock and cut the cycle branch.
+
+    Returns 0 only when the cycle really started.  Every refusal path returns a
+    non-zero code: ``main`` does ``sys.exit(args.func(args) or 0)``, so a bare
+    ``return`` here would make a *refused* start exit 0 and a ``&&``-style
+    shell would happily run the rest of the cycle on no branch at all.
+    """
     refusal = base_ref_refusal()
     if refusal is not None:
         # Fail closed and loud: a shell that only checks $? must not see "0".
@@ -279,9 +286,10 @@ def cmd_start(args: argparse.Namespace) -> None:
 
     acquired, owner = acquire(args.ttl_min)
     if not acquired:
+        # A busy lock is the documented "skip this cycle" answer, not a failure.
         emit({"acquired": False, "reason": "lock_busy", "holder": owner,
               "age_s": round(lock_age_s(), 1)})
-        return
+        return 0
 
     try:
         status = git("status", "--porcelain=v1")
@@ -296,7 +304,7 @@ def cmd_start(args: argparse.Namespace) -> None:
             if warn:
                 payload["lock_warning"] = warn
             emit(payload)
-            return
+            return 1
 
         git("checkout", "prerelease")
         ensure_branch(args.agent, args.run_id)
@@ -316,7 +324,7 @@ def cmd_start(args: argparse.Namespace) -> None:
         if warn:
             payload["lock_warning"] = warn
         emit(payload)
-        return
+        return 1
 
 
 def ledger_path(run_id: str) -> Path:
