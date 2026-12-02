@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-02T14:46:16+0800",
+ "generated_at": "2026-12-02T14:55:01+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "d15e4bff",
-  "head_subject": "wip(cycle-guard): resolve the run id against the ledger and gate archive, not just the branch"
+  "head_sha": "0374c4b1",
+  "head_subject": "wip(release): refuse --push unless HEAD is prerelease, before any write"
  },
  "summary": {
-  "cycles": 246,
+  "cycles": 247,
   "accepted": 10,
   "cumulative": 2.580304890857378,
   "latest_perf_index": 1.0037112836897006,
@@ -2963,6 +2963,18 @@
    "n": 246,
    "run_id": "144002",
    "created_at": "2026-12-02T14:46:08+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.580304890857378,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 247,
+   "run_id": "145002",
+   "created_at": "2026-12-02T14:54:53+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.580304890857378,
