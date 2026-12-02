@@ -5,6 +5,14 @@ from torch import nn
 
 from mini_vllm.platform import maybe_compile
 
+_rsqrt = torch.rsqrt
+_f32 = torch.float32
+
+
+def _norm(x: torch.Tensor, eps: float) -> torch.Tensor:
+    variance = x.pow(2).mean(dim=-1, keepdim=True)
+    return x * _rsqrt(variance + eps)
+
 
 class RMSNorm(nn.Module):
     def __init__(self, hidden_size: int, eps: float = 1e-6):
@@ -13,20 +21,30 @@ class RMSNorm(nn.Module):
         self.weight = nn.Parameter(torch.ones(hidden_size))
 
     def _norm(self, x: torch.Tensor) -> torch.Tensor:
-        variance = x.pow(2).mean(dim=-1, keepdim=True)
-        return x * torch.rsqrt(variance + self.eps)
+        return _norm(x, self.eps)
 
     @maybe_compile
     def rms_forward(self, x: torch.Tensor) -> torch.Tensor:
         orig_dtype = x.dtype
-        return (self._norm(x.float()).to(orig_dtype)) * self.weight
+        xf = x if orig_dtype is _f32 else x.float()
+        out = self._norm(xf)
+        if out.dtype is not orig_dtype:
+            out = out.to(orig_dtype)
+        return out * self.weight
 
     @maybe_compile
     def add_rms_forward(self, x: torch.Tensor, residual: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         orig_dtype = x.dtype
-        total = x.float() + residual.float()
-        residual = total.to(orig_dtype)
-        return (self._norm(total).to(orig_dtype)) * self.weight, residual
+        if orig_dtype is _f32:
+            total = x + residual
+            residual = total
+        else:
+            total = x.float() + residual.float()
+            residual = total.to(orig_dtype)
+        out = self._norm(total)
+        if out.dtype is not orig_dtype:
+            out = out.to(orig_dtype)
+        return out * self.weight, residual
 
     def forward(
         self,

@@ -35,6 +35,11 @@ class Context:
     # ``0..batch-1`` in batch order and decode can slice the mirror directly,
     # a tensor means the rows must be gathered in that order.
     mirror_rows: torch.Tensor | None = None
+    # Lazily filled memo for decode metadata that is constant within one step
+    # (the per-sequence lengths, their max, the uniform-length predicate and the
+    # batch-1 block ids).  A fresh Context is built by every set_context() call,
+    # so the memo is step-scoped by construction and cannot leak across steps.
+    decode_memo: dict | None = None
 
 
 _CONTEXT = Context()

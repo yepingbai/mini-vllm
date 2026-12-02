@@ -13,6 +13,8 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
+_chunk = torch.chunk
+
 from mini_vllm.platform import triton_available
 from mini_vllm.utils.context import get_context
 
@@ -56,11 +58,16 @@ def _get_store_kvcache_kernel():
     return _TRITON_KERNEL
 
 
-def _store_kvcache_torch(key, value, k_cache, v_cache, slot_mapping):
+def _store_kvcache_torch(key, value, k_cache, v_cache, slot_mapping, slots_nonneg=None):
     # [N, H, D] and [num_blocks, block_size, H, D] -> flat slot view
     flat_k = k_cache.view(-1, k_cache.size(-2), k_cache.size(-1))
     flat_v = v_cache.view(-1, v_cache.size(-2), v_cache.size(-1))
-    if key.dtype == flat_k.dtype and int(slot_mapping.min()) >= 0:
+    # ``slots_nonneg`` is the same ``min() >= 0`` test already evaluated once
+    # for this step by Attention.forward; the reduction is identical, it is
+    # just not re-run for all 28 layers.
+    if slots_nonneg is None:
+        slots_nonneg = int(slot_mapping.min()) >= 0
+    if key.dtype == flat_k.dtype and slots_nonneg:
         # Fast path (the normal decode/prefill case): every token owns a slot,
         # so the bool mask, its ``any()`` reduction and the boolean indexing of
         # ``key``/``value`` are all no-ops.  Values written are identical to the
@@ -98,7 +105,15 @@ def _store_kvcache_mirror(key, value, k_mirror, v_mirror, mirror_index) -> None:
 
 
 def store_kvcache(
-    key, value, k_cache, v_cache, slot_mapping, k_mirror=None, v_mirror=None, mirror_index=None
+    key,
+    value,
+    k_cache,
+    v_cache,
+    slot_mapping,
+    k_mirror=None,
+    v_mirror=None,
+    mirror_index=None,
+    slots_nonneg=None,
 ) -> None:
     """Scatter the newly computed keys/values into the paged cache.
 
@@ -123,7 +138,7 @@ def store_kvcache(
             dim,
         )
     else:
-        _store_kvcache_torch(key, value, k_cache, v_cache, slot_mapping)
+        _store_kvcache_torch(key, value, k_cache, v_cache, slot_mapping, slots_nonneg)
     if mirror_index is not None and mirror_index.numel() == key.size(0) and k_mirror.numel() > 0:
         _store_kvcache_mirror(key, value, k_mirror, v_mirror, mirror_index)
 
@@ -219,6 +234,24 @@ def _naive_prefill(q, k, v, k_cache, v_cache, context, scale):
     return out
 
 
+def _step_memo(context) -> dict:
+    """Step-scoped memo for decode metadata that only changes between steps.
+
+    ``set_context`` builds a fresh ``Context`` per step, so anything memoised
+    here dies with the step.  Duck-typed contexts that cannot hold the dict
+    (tests pass minimal stand-ins) get a throwaway one: they recompute and stay
+    correct, just without the saving.
+    """
+    memo = getattr(context, "decode_memo", None)
+    if memo is None:
+        memo = {}
+        try:
+            context.decode_memo = memo
+        except AttributeError:
+            pass
+    return memo
+
+
 def _naive_decode(q, k_cache, v_cache, context, k_mirror=None, v_mirror=None):
     """Decode attention with one batched SDPA per layer instead of one per request.
 
@@ -236,9 +269,17 @@ def _naive_decode(q, k_cache, v_cache, context, k_mirror=None, v_mirror=None):
     context_lens = context.context_lens
     block_tables = context.block_tables
     batch = q.size(0)
+    memo = _step_memo(context)
     if batch == 1:
-        block_ids = block_tables[0].tolist()
-        length = context_lens[0].item()
+        # ``.tolist()``/``.item()`` are pure-metadata round-trips that only
+        # change when the step does; one decode step runs every layer, so they
+        # are computed once per step instead of once per layer.
+        block_ids = memo.get("block_ids")
+        if block_ids is None:
+            block_ids = memo["block_ids"] = block_tables[0].tolist()
+        length = memo.get("len0")
+        if length is None:
+            length = memo["len0"] = context_lens[0].item()
         cached = _cache_view(k_cache, v_cache, block_ids, length)
         if cached is None:  # fragmented / -1 padded table: copy as before
             cached = _gather_cached(k_cache, v_cache, block_ids, length)
@@ -250,8 +291,12 @@ def _naive_decode(q, k_cache, v_cache, context, k_mirror=None, v_mirror=None):
         )
         return o.squeeze(0).transpose(0, 1)
 
-    lengths = context_lens.tolist()
-    max_len = max(lengths)
+    lengths = memo.get("lens")
+    if lengths is None:
+        lengths = memo["lens"] = context_lens.tolist()
+    max_len = memo.get("max_len")
+    if max_len is None:
+        max_len = memo["max_len"] = max(lengths)
     mirrored = (
         k_mirror is not None
         and k_mirror.numel() > 0
@@ -284,7 +329,9 @@ def _naive_decode(q, k_cache, v_cache, context, k_mirror=None, v_mirror=None):
     q_b = q.unsqueeze(2)  # [B, H_q, 1, D]
     k_b = k.transpose(1, 2)  # [B, H_kv, L, D]
     v_b = v.transpose(1, 2)
-    if all(length == max_len for length in lengths):
+    if "uniform" not in memo:
+        memo["uniform"] = all(length == max_len for length in lengths)
+    if memo["uniform"]:
         o = _sdpa(q_b, k_b, v_b)
     else:
         key_mask = torch.arange(max_len, device=q.device).unsqueeze(0) < context_lens.unsqueeze(1)
@@ -341,6 +388,15 @@ class Attention(nn.Module):
         k_cache, v_cache = self.k_cache, self.v_cache
         cache_ready = k_cache.numel() > 0 and v_cache.numel() > 0
         mirror_index = context.mirror_index
+        step_memo = _step_memo(context)
+        if "slots_nonneg" not in step_memo:
+            slot_mapping = context.slot_mapping
+            step_memo["slots_nonneg"] = bool(
+                slot_mapping is not None
+                and slot_mapping.numel() > 0
+                and int(slot_mapping.min()) >= 0
+            )
+        slots_nonneg = step_memo["slots_nonneg"]
         if cache_ready:
             store_kvcache(
                 k,
@@ -351,6 +407,7 @@ class Attention(nn.Module):
                 k_mirror=self.k_mirror,
                 v_mirror=self.v_mirror,
                 mirror_index=mirror_index,
+                slots_nonneg=slots_nonneg,
             )
         # Prefill also works without a cache (that is how the warmup runs), so
         # the flash path is chosen on device/backend alone for prefill.
