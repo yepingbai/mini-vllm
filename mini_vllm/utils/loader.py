@@ -10,6 +10,17 @@ from torch import nn
 
 logger = logging.getLogger(__name__)
 
+# Float dtypes that are a *storage* format, not a value: an fp8 tensor is a
+# scaled code and is meaningless without its ``*_scale_inv`` sidecar.  They pass
+# ``is_floating_point()``, so kind alone cannot reject them; ``itemsize < 2`` is
+# what separates them from every dtype that can hold a weight verbatim.
+_SUB_BYTE_FLOAT_KINDS = frozenset(
+    d for d in (getattr(torch, name, None) for name in (
+        "float8_e4m3fn", "float8_e5m2", "float8_e4m3fnuz", "float8_e5m2fnuz",
+        "float8_e8m0fnu",
+    )) if isinstance(d, torch.dtype) and d.itemsize < 2
+)
+
 
 def default_weight_loader(param: nn.Parameter, loaded_weight) -> None:
     param.data.copy_(loaded_weight)
@@ -49,9 +60,27 @@ def _require_float_kind(dst, src, weight_name: str, param_name: str, base: str,
     float32 parameter at exit code 0 and multiplies every logit by ~600.  Same
     failure class as the shape broadcast above, so it gets the same answer.
     Float-family casts stay accepted on purpose, which is what
-    ``--dtype float16|bfloat16`` relies on: only a *non-floating-point* source
-    into a floating-point parameter is refused.
+    ``--dtype float16|bfloat16`` relies on: a two-byte-or-wider float into a
+    floating-point parameter is a cast, and is allowed.
+
+    A *sub-byte* float is not a float in this sense: fp8 is a scaled code whose
+    ``*_scale_inv`` sidecars this loader never reads, so ``copy_`` would land the
+    one-byte codes in a float32 parameter as if they were values -- magnitudes up
+    to ~448 at exit code 0, no warning.  Kind alone cannot catch that
+    (``is_floating_point()`` is True), so itemsize does.
     """
+    if dst.is_floating_point() and src.dtype in _SUB_BYTE_FLOAT_KINDS:
+        raise ValueError(
+            f"checkpoint tensor {weight_name!r} in {base} has dtype {src.dtype}, which is a "
+            f"sub-byte floating-point *storage* format, not a weight value: an fp8/fp4 "
+            f"tensor is a scaled code that is only meaningful together with its "
+            f"per-tensor/per-block scale (usually shipped as a '*_scale_inv' sidecar, which "
+            f"this loader does not read), but parameter {param_name!r} (shape "
+            f"{tuple(param_shape)}) is {dst.dtype}. Refusing to load: copy_ would interpret "
+            f"the one-byte codes themselves as weights and fill the parameter with "
+            f"magnitudes up to ~448 at exit code 0, with no diagnostic. A quantized "
+            f"checkpoint needs its scale applied first, or an explicit dequantising loader."
+        )
     if src.is_floating_point() or not dst.is_floating_point():
         return
     raise ValueError(
