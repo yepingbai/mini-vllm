@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-02T22:47:43+0800",
+ "generated_at": "2026-12-02T22:48:53+0800",
  "git": {
-  "branch": "bench-dev-improved-224237-agent1",
-  "head_sha": "e50478f9",
-  "head_subject": "wip(detok): make the min_tokens stop search start-aware so a straddling stop is honoured"
+  "branch": "prerelease",
+  "head_sha": "20237905",
+  "head_subject": "bench: record cycle 224237 (rejected, no_gate evidence; detok stop-straddle fix promoted)"
  },
  "summary": {
   "cycles": 290,
