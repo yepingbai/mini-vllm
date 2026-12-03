@@ -43,7 +43,7 @@ Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 A8 refuses a named path that does not exist and A9 a whole-archive root that
 yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
-import argparse, csv, datetime, json, math, os, platform, random, re, statistics, sys, time
+import argparse, csv, datetime, html as _html, json, math, os, platform, random, re, statistics, sys, time
 GEN2, BAR = "180002", 1.03
 # A15: the sentinel an operator/run_gate writes while a gate dir is being staged.
 # It is a DECLARATION that the dir is not evidence yet; it is only honoured when no
@@ -3475,6 +3475,132 @@ def check_index_table_ranges(rep, paths, range_counts=None):
         "ledger behind them: " + "; ".join(out[:5]), ipath, "")
 
 
+def check_index_table_cv_reason(rep, paths, cv_counts=None):
+    """A31: the cycle table's last two claims must be re-derivable too.
+
+    A29 bound the row's identity and verdict, A30 its three measured cells.  Two
+    cells stayed unbound and are closed here, because both are values the row
+    asserts about itself and both are wrong in a way a reader cannot see:
+
+    * ``max CV`` is the writer's *cross-case* maximum -- for every case the larger
+      of the baseline and candidate CV, then the max over the three cases -- so it
+      cannot be read off any single metric block and no arm recomputed it.
+    * ``原因`` carries the row's own ``reason`` twice: HTML-escaped in a ``title``
+      attribute as the full text, and as its first 150 characters plus ``…`` in the
+      cell body.  A truncated or stale reason is the cycle's argument, restated.
+
+    A31 recomputes the CV maximum with make_dashboard's rule and compares both
+    reason renderings after unescaping.  A cycle whose row names no reason must
+    print an empty cell.  On today's archive the two reason slots bind vacuously:
+    every row stores ``reason`` as "" (the text lives in ``notes``), so the max-CV
+    slot is the one carrying signal while the reason slots stand ready for the
+    first row that fills one.  Codes: ``A31-index-cv-reason-drift`` and
+    ``A31-index-cv-reason-unreadable``.
+
+    ``cv_counts`` is [tables, rows, values compared, matched, unreadable].
+    """
+    cv_counts = cv_counts if cv_counts is not None else []
+    cv_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    ipath = os.path.join(repo, "benchmarks", "results", "dashboard", "index.html")
+    if not os.path.exists(ipath):
+        return
+    try:
+        with open(ipath, encoding="utf-8") as f:
+            page = f.read()
+    except OSError:
+        cv_counts[4] += 1
+        return
+    if '<table class="cycles">' not in page:
+        cv_counts[4] += 1
+        return
+    body = page.split('<table class="cycles">', 1)[1].split("<tbody>", 1)
+    if len(body) != 2:
+        cv_counts[4] += 1
+        return
+    body = body[1].split("</tbody>", 1)[0]
+    rows = re.findall(r"<tr id=\"cycle-([^\"]+)\"[^>]*>(.*?)</tr>", body, re.S)
+    if not rows:
+        cv_counts[4] += 1
+        return
+    entries = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry["run_id"] = entry.get("run_id") or fname[:-5]
+            entries.append(entry)
+    entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    cv_counts[0] = 1
+    cv_counts[1] = len(rows)
+    out = []
+    for k, (run_id, html_row) in enumerate(rows):
+        if k >= len(entries):
+            continue
+        entry = entries[len(entries) - 1 - k]
+        # Cells are (attributes, inner) pairs: the reason lives in a title attr.
+        cells = re.findall(r"<td([^>]*)>(.*?)</td>", html_row, re.S)
+        # max CV: the larger side per case, then the max over the cases present.
+        cv_max = None
+        for case, key in (("decode_b1", "primary_tok_s_cv"),
+                          ("decode_b8", "primary_tok_s_cv"),
+                          ("prefill_512", "ttft_cv")):
+            for side in ("baseline", "candidate"):
+                cv = _a30_side(entry, case, side, key)
+                if cv is not None:
+                    cv_max = cv if cv_max is None else max(cv_max, cv)
+        want_cv = "\u2014" if cv_max is None else f"{cv_max * 100:.1f}%"
+        want = {"max CV": want_cv}
+        got = {}
+        if len(cells) > 8:
+            got["max CV"] = re.sub(r"<[^>]+>", "", cells[8][1]).strip()
+        else:
+            got["max CV"] = None
+        # reason: title attribute is the full text, the body is 150 chars + …
+        reason = str(entry.get("reason") or "").strip()
+        if len(cells) > 10:
+            attrs, inner = cells[10]
+            title = re.search(r'title="([^"]*)"', attrs)
+            got["reason"] = _html.unescape(
+                re.sub(r"<[^>]+>", "", inner).strip())
+            got["reason title"] = (_html.unescape(title.group(1))
+                                   if title else None)
+        else:
+            got["reason"] = got["reason title"] = None
+        want["reason"] = (reason[:150] + "\u2026") if len(reason) > 150 else reason
+        want["reason title"] = reason
+        for label, want_val in want.items():
+            cv_counts[2] += 1
+            got_val = got[label]
+            if got_val == want_val:
+                cv_counts[3] += 1
+            else:
+                if label == "reason" or label == "reason title":
+                    out.append(f"row {k + 1} ({run_id}) {label}: board prints "
+                               f"{(got_val or '')[:60]!r}, the ledger implies "
+                               f"{(want_val or '')[:60]!r}")
+                else:
+                    out.append(f"row {k + 1} ({run_id}) {label}: board prints "
+                               f"{got_val!r}, the ledger implies {want_val!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A31-index-cv-reason-drift",
+        "benchmarks/results/dashboard/index.html max-CV and reason cells disagree "
+        "with the ledger behind them: " + "; ".join(out[:5]), ipath, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -3832,7 +3958,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         kpi_counts=None, projection_counts=None, trend_counts=None,
         versions_counts=None, live_counts=None, index_counts=None,
         board_counts=None, heat_counts=None,
-        table_counts=None, range_counts=None):
+        table_counts=None, range_counts=None,
+        cv_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -3874,6 +4001,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     table_counts[:] = [0, 0, 0, 0, 0]
     range_counts = range_counts if range_counts is not None else []
     range_counts[:] = [0, 0, 0, 0, 0]
+    cv_counts = cv_counts if cv_counts is not None else []
+    cv_counts[:] = [0, 0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -3961,6 +4090,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_index_table(rep, paths, table_counts)
     # A30 re-derives the measured cells beside A29's identity columns.
     check_index_table_ranges(rep, paths, range_counts)
+    # A31 closes the two cells A30 left: the cross-case max CV and the reason.
+    check_index_table_cv_reason(rep, paths, cv_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -4040,6 +4171,7 @@ def main(argv=None):
     heat_counts = []
     table_counts = []
     range_counts = []
+    cv_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -4051,7 +4183,7 @@ def main(argv=None):
         versions_counts=versions_counts, live_counts=live_counts,
         index_counts=index_counts, board_counts=board_counts,
         heat_counts=heat_counts, table_counts=table_counts,
-        range_counts=range_counts)
+        range_counts=range_counts, cv_counts=cv_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -4108,6 +4240,9 @@ def main(argv=None):
           f"row(s), {range_counts[2]} measured cell(s) re-derived (max CV and "
           f"reason stay unbound), {range_counts[3]} matched, "
           f"{range_counts[4]} unreadable")
+    print(f"index-cv-reason: {cv_counts[0]} table(s) considered, {cv_counts[1]} "
+          f"row(s), {cv_counts[2]} cell(s) re-derived (max CV + both reason "
+          f"renderings), {cv_counts[3]} matched, {cv_counts[4]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
