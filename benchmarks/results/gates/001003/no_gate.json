@@ -1,0 +1,48 @@
+{
+ "cycle": "001003",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-001003-agent1",
+ "base_sha": "fc419da",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a frozen dashboard's CV cell and its bad-mark must be the row's own cases",
+ "one_variable": "whether the max-CV cell of a versions/vNNN/dashboard.html row (and the red mark above the 8% ceiling) is re-derived from the row's per-case CVs, or trusted because the writer typed it -- three tests covering text, mark and dash, no measurement.",
+ "reason": "A41 bound a frozen row's decision, gate index and accuracy cell and left the max-CV cell unread, although the 8% ceiling it reports against decides admissibility. The arm re-derives the writer's own aggregation over the row's per-case CVs and requires both the printed value and the red mark to match. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "001003-dashboard-cv-cell"
+  ],
+  "approved": "001003-dashboard-cv-cell",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/001003/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_dashboard.py",
+  "benchmarks/results/gates/001003/proposals_decision.json",
+  "benchmarks/results/gates/001003/pytest.json",
+  "benchmarks/results/gates/001003/no_gate.json",
+  ".orchestrator/proposals/001003/",
+  "benchmarks/ledger/001003.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/001003/pytest.json",
+  "baseline": 1621,
+  "passed": 1623,
+  "failed": 0,
+  "delta": 2,
+  "raw": "1623 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-001003-agent1 with the dashboard CV arm in place (1623 = 1621 baseline + 2 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/001003/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether the max-CV cell of a frozen dashboard row is its own row's aggregate. A41 already bound each row's decision, gate index and accuracy cell; the CV cell sat between them and was read by nothing, even though the same 8% ceiling decides whether a draw may be believed. The arm re-derives the writer's aggregation -- for each gate case the larger of the two sides' CV under that case's own key, then the largest of the three -- formats it at one decimal of a percent, and requires the printed text and the red mark to agree, with a dash exactly where no case recorded a CV. Measured after publish, on 439 rows: 22 artifacts state a row count, 22 compared with the archive order, 18 matched, 4 reported and 0 unresolved; version-dashboard 11 bundles, 4551 values compared with the archive rows, 4551 matched, 0 unreadable (up from 3648 before this cycle); artifact counts and metrics-identity unchanged. The four WARNs are the immutable artifact row counts A42 already reported (205005, 220003-r2, 232400, 233455). Honest boundary: the arm binds one cell and its class; the three per-case cells at one significant digit and the reason string stay unread, and a frozen bundle can be reported but never repaired. A page whose rows the archive does not hold counts unreadable rather than accused. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}
