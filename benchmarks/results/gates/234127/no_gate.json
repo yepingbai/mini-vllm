@@ -1,0 +1,48 @@
+{
+ "cycle": "234127",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-234127-agent1",
+ "base_sha": "4fbb4e6",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a cycle's artifact states which archive its numbers were measured on, and that count is re-read",
+ "one_variable": "whether the 'on N rows' sentence in a cycle artifact is re-derived against the row's place in the archive, or trusted because the writer typed it -- three tests, no measurement.",
+ "reason": "Every recent no_gate.json says 'Measured after publish, on N rows'. Nothing re-read that number, and the last two cycles each typed the count from before their own row was written. A42 resolves the artifact's cycle to its row and compares N with the row's 1-based place in the (created_at, run_id) order; a mismatch is advisory because a ledger row is immutable. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "234127-artifact-row-claim"
+  ],
+  "approved": "234127-artifact-row-claim",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/234127/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_artifact_row_claim.py",
+  "benchmarks/results/gates/234127/proposals_decision.json",
+  "benchmarks/results/gates/234127/pytest.json",
+  "benchmarks/results/gates/234127/no_gate.json",
+  ".orchestrator/proposals/234127/",
+  "benchmarks/ledger/234127.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/234127/pytest.json",
+  "baseline": 1613,
+  "passed": 1616,
+  "failed": 0,
+  "delta": 3,
+  "raw": "1616 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-234127-agent1 with the artifact-row-claim arm in place (1616 = 1613 baseline + 3 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/234127/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether the sentence that says which archive a cycle's figures were measured on is true. A42 reads each gate artifact's 'Measured after publish, on N rows', resolves its cycle (cycle, else run_id, else directory name) to the ledger row, and compares N with that row's 1-based place in the archive order (created_at, run_id). Measured after publish, on 436 rows: 18 artifacts state a row count, 18 compared with the archive order, 14 matched, 4 reported and 0 unresolved. The four are 205005 (says 421, sits at 420), 220003-r2 (says 426, sits at 427), 232400 (says 433, sits at 434) and 233455 (says 434, sits at 435) -- the last two written by this agent in the two preceding cycles, which is exactly how an unchecked sentence drifts. Severity is WARN on purpose: a ledger row is immutable and record_ledger.py refuses to rewrite one, so a wrong count can never be repaired, only reported; the enforcement is timing, because the arm runs before git add -A, so a cycle that wants a clean archive must state the count its own publish will produce. This artifact states 436 and A42 matches it. Honest boundary: the arm reads only that one sentence pattern; other prose in an artifact (the lane count, the deviation note, the honest-boundary clauses) stays unread, and a claim on a cycle the ledger does not hold is counted unresolved rather than accused. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}
