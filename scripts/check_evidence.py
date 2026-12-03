@@ -3721,6 +3721,107 @@ def check_index_heat_cells(rep, paths, cell_counts=None):
         "benchmarks/results/dashboard/index.html heat cells disagree with the "
         "ledger behind them: " + "; ".join(out[:5]), ipath, "")
 
+A33_GATE = 1.03
+
+
+def check_dashboard_chain(rep, paths, chain_counts=None):
+    """A33: dashboard.json's per-row cumulative chain is a product of its own rows.
+
+    ``summary.cumulative`` is the release's headline -- "11 versions multiplied,
+    2.84x" -- and ``check_release_state.py`` reads it as the release's account of
+    itself.  A22 ties that one number to the newest frozen bundle, so the endpoint
+    has a witness.  The 425 per-row ``cumulative`` cells that produce it did not:
+    each row states "this is the chain after me", ``n`` states "this is my
+    position", and ``perf_ok`` states "this row cleared the bar", all written by
+    ``build_model`` in one pass.
+
+    The chain is checked without re-implementing ``accepted_cycle`` -- a copy of
+    the writer's predicate would witness only that the copy still matches it.
+    Each step must be either no change or exactly ``previous * perf_index``, and
+    a step that multiplies must be a row whose ``decision`` says accepted.  That
+    is what the chain *means*: some subset of the rows, all of them accepted,
+    multiplied in board order.  A chain carried over from another ledger, a row
+    multiplied twice, or an unaccepted row folded in breaks it; the endpoint
+    stays reachable either way.  ``perf_ok`` is the same row's claim about the
+    bar, re-derived at the writer's 1.03.
+
+    Codes: ``A33-dashboard-chain-drift`` and ``A33-dashboard-chain-unreadable``.
+
+    ``chain_counts`` is [boards, rows, values, matched, unreadable].
+    """
+    chain_counts = chain_counts if chain_counts is not None else []
+    chain_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    bpath = os.path.join(repo, "benchmarks", "results", "dashboard", "dashboard.json")
+    if not os.path.exists(bpath):
+        return
+    try:
+        with open(bpath, encoding="utf-8") as f:
+            board = json.load(f)
+    except (OSError, ValueError):
+        chain_counts[4] += 1
+        return
+    rows = board.get("cycles") if isinstance(board, dict) else None
+    if not isinstance(rows, list) or not rows:
+        chain_counts[4] += 1
+        return
+    chain_counts[0] = 1
+    out = []
+    previous = 1.0
+    for position, row in enumerate(rows, start=1):
+        if not isinstance(row, dict):
+            chain_counts[4] += 1
+            continue
+        chain_counts[1] += 1
+        run_id = row.get("run_id")
+        got = row.get("cumulative")
+        perf_index = _a22_num(row.get("perf_index"))
+        step = 1.0
+        if perf_index is not None:
+            step = perf_index
+        # Which of the two legitimate continuations does this row claim?
+        if got == previous:
+            want = previous
+        elif perf_index is not None and got == previous * perf_index:
+            want = previous * perf_index
+            if str(row.get("decision") or "") != "accepted":
+                out.append(f"{run_id}: the chain multiplies by {perf_index!r} but the "
+                           f"row's decision is {row.get('decision')!r}, not 'accepted'")
+        else:
+            want = previous if perf_index is None else previous * perf_index
+            out.append(f"{run_id}: cumulative is {got!r}; the row above implies "
+                       f"{previous!r} and this row's perf_index implies "
+                       f"{previous!r} or {previous * perf_index!r}"
+                       if perf_index is not None else
+                       f"{run_id}: cumulative is {got!r}; the row above implies {previous!r}")
+        for what, value, expected in (("n", row.get("n"), position),
+                                      ("cumulative", got, want),
+                                      ("perf_ok", row.get("perf_ok"),
+                                       perf_index is not None and perf_index >= A33_GATE)):
+            chain_counts[2] += 1
+            if value == expected:
+                chain_counts[3] += 1
+            elif what != "cumulative" or got == want:
+                out.append(f"{run_id}: {what} is {value!r}, the board's own rows imply "
+                           f"{expected!r}")
+        previous = got if isinstance(got, (int, float)) else previous
+    summary = board.get("summary") if isinstance(board.get("summary"), dict) else {}
+    final = rows[-1].get("cumulative") if isinstance(rows[-1], dict) else None
+    chain_counts[2] += 1
+    if summary.get("cumulative") == final:
+        chain_counts[3] += 1
+    else:
+        out.append(f"summary.cumulative is {summary.get('cumulative')!r} but the last "
+                   f"row ends the chain at {final!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A33-dashboard-chain-drift",
+        "benchmarks/results/dashboard/dashboard.json's cumulative chain disagrees "
+        "with its own rows: " + "; ".join(out[:5]), bpath, "")
+
 
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
@@ -4080,7 +4181,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         versions_counts=None, live_counts=None, index_counts=None,
         board_counts=None, heat_counts=None,
         table_counts=None, range_counts=None,
-        cv_counts=None, cell_counts=None):
+        cv_counts=None, cell_counts=None, chain_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -4126,6 +4227,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     cv_counts[:] = [0, 0, 0, 0, 0]
     cell_counts = cell_counts if cell_counts is not None else []
     cell_counts[:] = [0, 0, 0, 0, 0]
+    chain_counts = chain_counts if chain_counts is not None else []
+    chain_counts[:] = [0, 0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -4217,6 +4320,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_index_table_cv_reason(rep, paths, cv_counts)
     # A32 re-derives the heat body's ratio and tip values under A28's axis.
     check_index_heat_cells(rep, paths, cell_counts)
+    # A33 re-derives the board's cumulative chain from the rows that build it.
+    check_dashboard_chain(rep, paths, chain_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -4298,6 +4403,7 @@ def main(argv=None):
     range_counts = []
     cv_counts = []
     cell_counts = []
+    chain_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -4310,7 +4416,7 @@ def main(argv=None):
         index_counts=index_counts, board_counts=board_counts,
         heat_counts=heat_counts, table_counts=table_counts,
         range_counts=range_counts, cv_counts=cv_counts,
-        cell_counts=cell_counts)
+        cell_counts=cell_counts, chain_counts=chain_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -4373,6 +4479,10 @@ def main(argv=None):
     print(f"index-heat-cells: {cell_counts[0]} table(s) considered, "
           f"{cell_counts[1]} cell(s), {cell_counts[2]} value(s) re-derived from "
           f"the ledger, {cell_counts[3]} matched, {cell_counts[4]} unreadable")
+    print(f"dashboard-chain: {chain_counts[0]} board(s) considered, "
+          f"{chain_counts[1]} row(s), {chain_counts[2]} value(s) re-derived from "
+          f"the board's own rows, {chain_counts[3]} matched, "
+          f"{chain_counts[4]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
