@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T14:40:27+0800",
+ "generated_at": "2026-12-03T14:41:28+0800",
  "git": {
-  "branch": "bench-dev-improved-144009-agent1",
-  "head_sha": "3bf1de83",
-  "head_subject": "prerelease: publish cycle 143007 artifacts"
+  "branch": "prerelease",
+  "head_sha": "c4a5ab59",
+  "head_subject": "cycle 144009: independent draws buy precision, not speed (no gate)"
  },
  "summary": {
   "cycles": 383,
