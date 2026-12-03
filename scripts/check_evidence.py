@@ -5449,6 +5449,93 @@ A47_TALLIES = (
 )
 
 
+def check_registry_evidence(rep, paths, regev_counts=None):
+    """A49: the registry names the artifact it read for a row; it must be there.
+
+    Every entry carries ``evidence`` -- the file inside ``gates/<run_id>/`` whose
+    G4 columns the registry claims to have re-derived -- and the ``invariant``
+    block states the boundary before which an exemption is allowed.  Both are
+    claims about the archive the registry sits in, and neither was re-read: the
+    evidence string is a bare filename that only makes sense against the gate
+    directory, and the exemption list is applied without ever being compared to
+    the boundary the same block states.  An entry could point at an artifact
+    that no longer exists (the claim becomes unfalsifiable, which is how a
+    registry stops being evidence), and an exemption could silently cover a row
+    recorded long after the rule was tightened.  A44/A45/A46/A47 pin the bytes,
+    the rows, the tallies and the G4 numbers; this pins what the rows point at.
+
+    ``regev_counts`` is [registries, values compared, matched, unreadable].
+    """
+    regev_counts = regev_counts if regev_counts is not None else []
+    regev_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    path = os.path.join(os.path.dirname(root), "results", "gate_registry.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            payload = json.load(f) or {}
+    except (OSError, ValueError, AttributeError):
+        regev_counts[3] += 1
+        return
+    entries = payload.get("entries")
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        regev_counts[3] += 1
+        return
+    regev_counts[0] = 1
+    rows = {str(e.get("run_id")): e for e in entries}
+    out = []
+    for entry in entries:
+        run_id = str(entry.get("run_id"))
+        evidence = entry.get("evidence")
+        if evidence in (None, "", "—", "-"):
+            continue
+        for part in str(evidence).split("+"):
+            part = part.strip()
+            if not part:
+                continue
+            regev_counts[1] += 1
+            if os.path.exists(os.path.join(gates, run_id, part)):
+                regev_counts[2] += 1
+            else:
+                out.append(f"{run_id} names evidence {part!r} that is not in "
+                           f"gates/{run_id}/")
+    inv = payload.get("invariant")
+    inv = inv if isinstance(inv, dict) else {}
+    boundary = str(inv.get("boundary_run_id") or "")
+    regev_counts[1] += 1
+    if boundary and boundary in rows:
+        regev_counts[2] += 1
+    else:
+        out.append(f"invariant boundary {boundary or '(blank)'} is not a row of this "
+                   f"registry")
+    boundary_at = str(rows.get(boundary, {}).get("created_at") or "")
+    exempt = inv.get("exempt_run_ids")
+    exempt = [str(x) for x in exempt] if isinstance(exempt, list) else []
+    for run_id in exempt:
+        regev_counts[1] += 1
+        row = rows.get(run_id)
+        if row is None:
+            out.append(f"invariant exempts {run_id}, which is not a row")
+            continue
+        recorded_at = str(row.get("created_at") or "")
+        if not boundary_at or not recorded_at:
+            out.append(f"invariant exempts {run_id} but its created_at or the "
+                       f"boundary's is missing, so the exemption cannot be dated")
+        elif recorded_at <= boundary_at:
+            regev_counts[2] += 1
+        else:
+            out.append(f"invariant exempts {run_id} ({recorded_at}), which is recorded "
+                       f"after the boundary {boundary} ({boundary_at})")
+    if not out:
+        return
+    add(rep, "gate_registry", "ERROR", "A49-registry-evidence-unbound",
+        f"benchmarks/results/gate_registry.json points at evidence the archive does "
+        f"not hold: {'; '.join(out[:5])}")
+
+
 def check_registry_g4_tallies(rep, paths, regg4_counts=None):
     """A47: the registry's G4 headline numbers must count its own rows.
 
@@ -6088,7 +6175,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vtrend_counts=None, vreadme_counts=None, vdash_counts=None,
         rowclaim_counts=None, csvid_counts=None, regdigest_counts=None,
         regproj_counts=None, regtally_counts=None, regg4_counts=None,
-        tsarith_counts=None):
+        tsarith_counts=None, regev_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -6166,6 +6253,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     regg4_counts[:] = [0, 0, 0, 0]
     tsarith_counts = tsarith_counts if tsarith_counts is not None else []
     tsarith_counts[:] = [0, 0, 0, 0]
+    regev_counts = regev_counts if regev_counts is not None else []
+    regev_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -6289,6 +6378,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_registry_tallies(rep, paths, regtally_counts)
     # A47 binds the registry's G4 headlines and violation list to its own rows.
     check_registry_g4_tallies(rep, paths, regg4_counts)
+    # A49 binds the evidence each registry row names, and its exemptions' dates.
+    check_registry_evidence(rep, paths, regev_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -6386,6 +6477,7 @@ def main(argv=None):
     regtally_counts = []
     regg4_counts = []
     tsarith_counts = []
+    regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -6406,7 +6498,7 @@ def main(argv=None):
         rowclaim_counts=rowclaim_counts, csvid_counts=csvid_counts,
         regdigest_counts=regdigest_counts, regproj_counts=regproj_counts,
         regtally_counts=regtally_counts, regg4_counts=regg4_counts,
-        tsarith_counts=tsarith_counts)
+        tsarith_counts=tsarith_counts, regev_counts=regev_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -6501,6 +6593,9 @@ def main(argv=None):
     print(f"version-dashboard: {vdash_counts[0]} bundle(s), "
           f"{vdash_counts[1]} value(s) compared with the archive rows, "
           f"{vdash_counts[2]} matched, {vdash_counts[3]} unreadable")
+    print(f"registry-evidence: {regev_counts[0]} registr(y/ies), "
+          f"{regev_counts[1]} evidence value(s) compared with the archive they point "
+          f"at, {regev_counts[2]} matched, {regev_counts[3]} unreadable")
     print(f"suite-arithmetic: {tsarith_counts[0]} artifact(s) state suite numbers, "
           f"{tsarith_counts[1]} value(s) compared with the record's own counts, "
           f"{tsarith_counts[2]} matched, {tsarith_counts[3]} unreadable")
