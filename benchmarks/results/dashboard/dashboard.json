@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T23:33:04+0800",
+ "generated_at": "2026-12-03T23:36:58+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "6c6e9885",
-  "head_subject": "bench: publish artifacts for 232400 (v011)"
+  "branch": "bench-dev-improved-233455-agent1",
+  "head_sha": "b5f4f0eb",
+  "head_subject": "check_evidence: A40 also binds the README's accuracy line to the row"
  },
  "summary": {
-  "cycles": 434,
+  "cycles": 435,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5219,6 +5219,18 @@
    "n": 434,
    "run_id": "232400",
    "created_at": "2026-12-03T23:29:04+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 435,
+   "run_id": "233455",
+   "created_at": "2026-12-03T23:36:46+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
