@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T00:38:07+0800",
+ "generated_at": "2026-12-04T00:40:56+0800",
  "git": {
-  "branch": "bench-dev-improved-003409-agent1",
-  "head_sha": "8d7279b8",
-  "head_subject": "check_evidence: A41 binds each frozen row's reason body and title to the row's own prose"
+  "branch": "prerelease",
+  "head_sha": "32e84387",
+  "head_subject": "cycle 003409: ledger row, gate artifacts and regenerated dashboards (dashboard reason arm)"
  },
  "summary": {
   "cycles": 441,
