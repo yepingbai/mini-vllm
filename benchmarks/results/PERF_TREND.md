@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 373**
+- accepted / 总轮次：**11 / 374**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -395,6 +395,7 @@
 | 371 | `124004` | 2026-12-03T12:41:29 | rejected | 1.000 | — → — | — → — | — → — | None/None | Desk forensics, no gate spent: decomposed the per-cell CV rule that rejects 46% of same-code draws by recomputing all 78 CV cells from the archived raw.json with run_gate's own estimator - every value reproduces exactly. The 10 triggering cells are not i.i.d. noise but within-draw drift (median \|Spearman\| = 0.45, 6 of 10 >= 0.5): single outside spikes (one 0.89 among 1.08-1.20 tok/s, one 1121 ms among 835-928), a mid-draw level shift on BOTH sides of the same sha (frozen-aa-4 b8 ~47 then ~38-40), and slow ramps (draw-11 b1 ttft 350->307). Counterfactuals on the same 8 samples: dropping one sample clears 9 of 10 cells, a trimmed 7-of-8 CV cuts the false-reject rate from 46.2% to 15.4%, and raising --max-cv to 0.09 also lands at 15.4%, while MAD does not help at all (46.2%, and it inflates 111224 from 0.0895 to 0.1056). But all of those fixes release 111224, the zero-delta no-op at 1.0316 whose ttft cv 0.0895 trims to 0.0730: the archive's only true catch was luck, not signal, so the trigger rate cannot be fixed by changing the statistic or the threshold - only samples-per-cell or the multi-draw median (the pending vote) moves it. |
 | 372 | `125002` | 2026-12-03T12:56:37 | rejected | 1.012 | 15.74 → 16.49 | 82.46 → 82.95 | 885 → 900 | 12/12 |  |
 | 373 | `130001` | 2026-12-03T13:06:00 | rejected | 0.989 | 16.96 → 16.44 | 81.87 → 82.38 | 894 → 902 | 12/12 |  |
+| 374 | `131004` | 2026-12-03T13:12:32 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 
 ## 读图规则
 

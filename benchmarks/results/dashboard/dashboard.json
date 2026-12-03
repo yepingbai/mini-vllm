@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T13:07:44+0800",
+ "generated_at": "2026-12-03T13:12:35+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "07474937",
-  "head_subject": "cycle 130001: A/A draw 13 -- P_r4's p=0.044 did not survive one draw"
+  "branch": "bench-dev-improved-131004-agent1",
+  "head_sha": "0ce55798",
+  "head_subject": "chore(bench): publish cycle 130001 dashboard diff"
  },
  "summary": {
-  "cycles": 373,
+  "cycles": 374,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -4493,6 +4493,18 @@
    "b1": 16.440464888395013,
    "b8": 82.38294163625608,
    "prefill_ms": 901.7326915636659,
+   "perf_ok": false
+  },
+  {
+   "n": 374,
+   "run_id": "131004",
+   "created_at": "2026-12-03T13:12:32+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
    "perf_ok": false
   }
  ],
