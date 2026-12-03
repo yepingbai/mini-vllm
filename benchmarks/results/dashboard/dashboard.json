@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T02:19:17+0800",
+ "generated_at": "2026-12-04T02:22:22+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "ec5e998f",
-  "head_subject": "bench: publish artifacts for 021335 (v011)"
+  "branch": "bench-dev-improved-022102-agent1",
+  "head_sha": "301a6afe",
+  "head_subject": "evidence: bind a ledger row's verdict to the artifact it cites (A52)"
  },
  "summary": {
-  "cycles": 451,
+  "cycles": 452,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5423,6 +5423,18 @@
    "n": 451,
    "run_id": "021335",
    "created_at": "2026-12-04T02:15:57+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 452,
+   "run_id": "022102",
+   "created_at": "2026-12-04T02:22:19+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
