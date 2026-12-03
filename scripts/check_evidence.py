@@ -2677,6 +2677,134 @@ def check_dashboard_projection(rep, paths, projection_counts=None):
         "benchmarks/results/dashboard/dashboard.json disagrees with the ledger it "
         "is projected from: " + "; ".join(out[:5]), bpath, "")
 
+def check_dashboard_versions(rep, paths, versions_counts=None):
+    """A24: the board's frozen-version inventory is a projection of the bundles.
+
+    ``dashboard.json``'s ``versions[]`` is the release's own list of frozen
+    snapshots -- one row per ``benchmarks/results/versions/vNNN/manifest.json``
+    -- and, like the per-cycle series A22 binds, every cell in it is derived
+    from a manifest on disk.  Nothing re-derived them: a dropped version, a
+    version whose row still names an older candidate, or a summary "latest"
+    pointing at a cycle the board itself does not show all read as a coherent
+    inventory.
+
+    A24 requires one row per bundle directory, matched by ``version`` name, and
+    compares ``run_id``, ``created_at``, ``perf_index``, ``cumulative`` and
+    ``candidate_sha`` with the manifest that names it.  Three summary numbers
+    get a witness the board cannot supply itself: ``summary.latest_cycle`` and
+    ``latest_perf_index`` against the last ``cycles[]`` row that measured any
+    case (``make_dashboard.latest_measured``), and the latest ``b1``/``b8``/
+    ``prefill_ms`` against that same row.  Codes:
+    ``A24-dashboard-versions-drift`` and ``A24-dashboard-versions-unreadable``.
+
+    ``versions_counts`` is [boards, values compared, matched, unreadable].
+    """
+    versions_counts = versions_counts if versions_counts is not None else []
+    versions_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    bpath = os.path.join(repo, "benchmarks", "results", "dashboard", "dashboard.json")
+    if not os.path.exists(bpath):
+        return
+    try:
+        with open(bpath, encoding="utf-8") as f:
+            board = json.load(f)
+    except (OSError, ValueError):
+        versions_counts[3] += 1
+        return
+    if not isinstance(board, dict):
+        versions_counts[3] += 1
+        return
+    rows = board.get("versions")
+    cycles = board.get("cycles")
+    summary = board.get("summary") if isinstance(board.get("summary"), dict) else {}
+    if not isinstance(rows, list) or not isinstance(summary, dict):
+        versions_counts[3] += 1
+        return
+    versions_counts[0] = 1
+    out = []
+
+    def compare(where, got, want):
+        versions_counts[1] += 1
+        if got == want:
+            versions_counts[2] += 1
+        else:
+            out.append(f"{where}: board prints {got!r}, bundle implies {want!r}")
+
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    bundles = {}
+    try:
+        names = sorted(n for n in os.listdir(vroot)
+                       if os.path.exists(os.path.join(vroot, n, "manifest.json")))
+    except OSError:
+        names = []
+    for name in names:
+        try:
+            with open(os.path.join(vroot, name, "manifest.json"), encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(manifest, dict):
+            bundles[name] = manifest
+    seen = set()
+    for row in rows:
+        if not isinstance(row, dict):
+            versions_counts[3] += 1
+            continue
+        name = str(row.get("version") or "")
+        manifest = bundles.get(name)
+        if manifest is None:
+            versions_counts[1] += 1
+            out.append(f"versions[{name or '?'}]: board names a version with no frozen bundle on disk")
+            continue
+        seen.add(name)
+        compare(f"{name}.run_id", str(row.get("run_id") or ""),
+                str(manifest.get("run_id") or ""))
+        compare(f"{name}.created_at", str(row.get("created_at") or ""),
+                str(manifest.get("created_at") or ""))
+        for field in ("perf_index", "cumulative"):
+            got = _a22_num(row.get(field))
+            want = _a22_num(manifest.get(field))
+            versions_counts[1] += 1
+            if got is not None and want is not None and abs(got - want) <= 1e-9 * max(1.0, abs(want)):
+                versions_counts[2] += 1
+            else:
+                out.append(f"{name}.{field}: board prints {got!r}, bundle implies {want!r}")
+        got = str(row.get("candidate_sha") or "")
+        want = str(manifest.get("candidate_sha") or manifest.get("candidate_sha_full") or "")
+        versions_counts[1] += 1
+        if got and want and (got == want or want.startswith(got) or got.startswith(want)):
+            versions_counts[2] += 1
+        else:
+            out.append(f"{name}.candidate_sha: board prints {got!r}, bundle implies {want!r}")
+    missing = sorted(set(bundles) - seen)
+    if missing:
+        versions_counts[1] += len(missing)
+        out.append("versions[] omits frozen bundle(s) on disk: " + ", ".join(missing[:5]))
+
+    latest = None
+    if isinstance(cycles, list):
+        for row in cycles:
+            if not isinstance(row, dict):
+                continue
+            if any(_a22_num(row.get(k)) is not None for k in ("b1", "b8", "prefill_ms")):
+                latest = row
+    if latest is not None:
+        compare("summary.latest_cycle", str(summary.get("latest_cycle") or ""),
+                str(latest.get("run_id") or ""))
+        compare("summary.latest_perf_index", _a22_num(summary.get("latest_perf_index")),
+                _a22_num(latest.get("perf_index")))
+        for field in ("b1", "b8", "prefill_ms"):
+            compare(f"summary.{field}", _a22_num(summary.get(field)), _a22_num(latest.get(field)))
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A24-dashboard-versions-drift",
+        "benchmarks/results/dashboard/dashboard.json version inventory disagrees with "
+        "the frozen bundles it lists: " + "; ".join(out[:5]), bpath, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -3031,7 +3159,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ledger_counts=None, bind_counts=None, bundle_counts=None,
         identity_counts=None, accuracy_counts=None, approval_counts=None,
         gate_counts=None, landed_counts=None, contract_counts=None,
-        kpi_counts=None, projection_counts=None, trend_counts=None):
+        kpi_counts=None, projection_counts=None, trend_counts=None,
+        versions_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -3059,6 +3188,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     projection_counts[:] = [0, 0, 0, 0]
     trend_counts = trend_counts if trend_counts is not None else []
     trend_counts[:] = [0, 0, 0, 0]
+    versions_counts = versions_counts if versions_counts is not None else []
+    versions_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -3132,6 +3263,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_dashboard_projection(rep, paths, projection_counts)
     # A23 re-derives PERF_TREND.md, the one page that shows the whole history.
     check_trend_report(rep, paths, trend_counts)
+    # A24 re-derives the board's frozen-version inventory from the bundles.
+    check_dashboard_versions(rep, paths, versions_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -3204,6 +3337,7 @@ def main(argv=None):
     kpi_counts = []
     projection_counts = []
     trend_counts = []
+    versions_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -3211,7 +3345,8 @@ def main(argv=None):
         accuracy_counts=accuracy_counts, approval_counts=approval_counts,
         gate_counts=gate_counts, landed_counts=landed_counts,
         contract_counts=contract_counts, kpi_counts=kpi_counts,
-        projection_counts=projection_counts, trend_counts=trend_counts)
+        projection_counts=projection_counts, trend_counts=trend_counts,
+        versions_counts=versions_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -3245,6 +3380,9 @@ def main(argv=None):
     print(f"trend-report: {trend_counts[0]} report(s) considered, "
           f"{trend_counts[1]} value(s) re-derived from the ledger, "
           f"{trend_counts[2]} matched, {trend_counts[3]} unreadable")
+    print(f"dashboard-versions: {versions_counts[0]} board(s) considered, "
+          f"{versions_counts[1]} value(s) re-derived from the bundles, "
+          f"{versions_counts[2]} matched, {versions_counts[3]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
