@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T12:05:00+0800",
+ "generated_at": "2026-12-03T12:08:51+0800",
  "git": {
-  "branch": "bench-dev-improved-120009-agent1",
-  "head_sha": "442b0cdf",
-  "head_subject": "publish(115006-r2): gate decision packet row, dashboard/trend refresh"
+  "branch": "prerelease",
+  "head_sha": "f97fc21b",
+  "head_subject": "wip(bench): record cycle 120009 (desk audit: the archive holds no retryable near-miss)"
  },
  "summary": {
   "cycles": 367,
