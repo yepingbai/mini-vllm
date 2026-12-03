@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T02:25:18+0800",
+ "generated_at": "2026-12-04T02:32:27+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "a52dab39",
-  "head_subject": "bench: publish artifacts for 022102 (v011)"
+  "branch": "bench-dev-improved-023001-agent1",
+  "head_sha": "61361640",
+  "head_subject": "evidence: require an artifact to declare the pytest.json it cites (A53)"
  },
  "summary": {
-  "cycles": 452,
+  "cycles": 453,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5435,6 +5435,18 @@
    "n": 452,
    "run_id": "022102",
    "created_at": "2026-12-04T02:22:19+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 453,
+   "run_id": "023001",
+   "created_at": "2026-12-04T02:32:26+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
