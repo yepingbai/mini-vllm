@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T14:30:34+0800",
+ "generated_at": "2026-12-03T14:31:45+0800",
  "git": {
-  "branch": "bench-dev-improved-143007-agent1",
-  "head_sha": "ce40fb30",
-  "head_subject": "prerelease: publish cycle 142005 artifacts"
+  "branch": "prerelease",
+  "head_sha": "a717dc8c",
+  "head_subject": "cycle 143007: gate options costed in cycles-to-landing vs false accepts (no gate)"
  },
  "summary": {
   "cycles": 382,
