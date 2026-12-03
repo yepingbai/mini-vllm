@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T20:32:12+0800",
+ "generated_at": "2026-12-03T20:36:40+0800",
  "git": {
-  "branch": "bench-dev-improved-203024-agent1",
-  "head_sha": "8864b2a4",
-  "head_subject": "check_evidence: bind the static live page's cycle bundle to the ledger (A25)"
+  "branch": "prerelease",
+  "head_sha": "ca5275a3",
+  "head_subject": "cycle 203024: A25 live-cycles bundle projection (rejected, no_gate)"
  },
  "summary": {
   "cycles": 418,
