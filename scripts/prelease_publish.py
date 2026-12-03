@@ -62,6 +62,25 @@ RESULTS = ROOT / "benchmarks" / "results"
 DASHBOARD = RESULTS / "dashboard"
 VERSIONS = RESULTS / "versions"
 
+GATES = RESULTS / "gates"
+
+#: A gate directory counts as *evidence* only when it holds the record
+#: ``run_gate`` writes when it finishes (``run_gate.RECORD_NAMES``).  ``raw.json``
+#: alone and an empty directory are not evidence: three such directories exist
+#: (``082001``, ``083007``, ``084007``) and they are untracked, so git cannot
+#: even carry them into a fresh clone.
+GATE_EVIDENCE = ("comparison.json", "gate.json", "no_gate.json")
+
+#: Written before a gate starts and removed in its ``finally`` block *after*
+#: ``comparison.json`` lands, so a live directory legitimately holds both.
+IN_FLIGHT = "in_flight.json"
+
+#: ``run_gate`` names a directory either ``--run-id`` or ``%Y%m%d-%H%M%S`` when
+#: none is given (``benchmarks/ledger/20261130-004831.json`` is such a cycle), so
+#: a digits-only shape would be fail-open for every timestamp-form gate dir.
+#: Re-gates are ``<id>-r2`` and *are* recorded, so the shape stays strict.
+RUN_DIR_RE = re.compile(r"\d{6}|\d{8}-\d{6}")
+
 SPARK = "▁▂▃▄▅▆▇█"
 
 #: Dashboard files that ``--check`` compares.  ``make_dashboard.py`` writes
@@ -403,6 +422,37 @@ def unrecorded_run(run_id: str, ledger_dir: Path | None = None) -> str | None:
     return None
 
 
+def unrecorded_gate_dir(gates_dir: Path | None = None) -> str | None:
+    """First archived gate directory whose cycle has no ledger row, or ``None``.
+
+    Publishing derives the registry, the trend, the dashboard and any frozen
+    ``versions/vNNN`` bundle *from the ledger*, so a gate directory the ledger
+    never heard of is evidence that silently drops out of every artifact --
+    the same "evidence for a cycle that does not exist" ``unrecorded_run``
+    refuses for ``--run-id``, only on disk instead of in argv.  Order matters:
+    ``record_ledger.py`` writes the row first, so the refusal points at the one
+    command that fixes it.
+
+    Direct children only: ``gates/aa_calibration/gate_aa3/comparison.json`` is
+    calibration, not a cycle.  A directory still carrying ``in_flight.json`` is
+    a gate that is running right now, and refusing a publish because a
+    colleague's gate is in flight would be a false alarm.
+    """
+    directory = GATES if gates_dir is None else gates_dir
+    if not directory.is_dir():
+        return None
+    for path in sorted(directory.iterdir()):
+        if not path.is_dir() or RUN_DIR_RE.fullmatch(path.name) is None:
+            continue
+        if (path / IN_FLIGHT).exists():
+            continue
+        if not any((path / name).is_file() for name in GATE_EVIDENCE):
+            continue
+        if unrecorded_run(path.name) is not None:
+            return path.name
+    return None
+
+
 def summarise(entries: list[dict], run_id: str | None) -> str:
     if not entries:
         return "ledger 为空：还没有任何优化轮次。"
@@ -534,7 +584,19 @@ def main() -> int:
 
     entries = read_ledger()
 
-    # 0) bind --run-id to its own ledger row before anything is written ------ #
+    # 0) every archived gate dir must already have its ledger row ----------- #
+    # Before the --run-id check, so this also refuses a bare ``--check``, and
+    # before the first write below, so a refused publish leaves no artifact for
+    # a cycle the ledger does not know about.
+    orphan = unrecorded_gate_dir()
+    if orphan is not None:
+        say(f"gate dir benchmarks/results/gates/{orphan} has no benchmarks/ledger/{orphan}.json")
+        say("refusing to publish: run scripts/record_ledger.py first -- the registry, trend, "
+            "dashboard and any vNNN bundle are derived from the ledger, so this gate's evidence "
+            "would be dropped from all of them")
+        return 1
+
+    # 0b) bind --run-id to its own ledger row before anything is written ------ #
     if args.run_id:
         problem = unrecorded_run(args.run_id)
         if problem is not None:

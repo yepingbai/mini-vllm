@@ -1,5 +1,6 @@
 import os
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -35,3 +36,20 @@ def tokenizer(tiny_model):
 @pytest.fixture(scope="session")
 def prompt_ids(tokenizer) -> list[int]:
     return tokenizer.encode("w3 w4 w5 w6 w7 w8 w9 w10 w11 w12", add_special_tokens=False)
+
+
+@pytest.fixture(autouse=True)
+def _no_live_gate_archive(monkeypatch):
+    """Keep every test off the real ``benchmarks/results/gates/`` archive.
+
+    ``prelease_publish.unrecorded_gate_dir`` reads that directory, and the
+    tests that drive its ``main()`` stub everything *except* the archive, so
+    they were green only because this checkout happens to contain no orphan
+    gate dir.  A full-suite run taken between a gate and ``record_ledger.py``
+    -- the exact state the guard exists for -- would have flipped them.  Point
+    the constant at a path that does not exist; the tests that assert on the
+    guard build their own archive and re-patch it.
+    """
+    from scripts import prelease_publish as pp
+
+    monkeypatch.setattr(pp, "GATES", Path("/nonexistent/dsh-tests/gates"))
