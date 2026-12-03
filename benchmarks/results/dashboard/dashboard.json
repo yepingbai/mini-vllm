@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T01:56:16+0800",
+ "generated_at": "2026-12-04T01:56:21+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "7a62dc1f",
-  "head_subject": "bench: record cycle 015003 as a construction timeout (no lane charged)"
+  "head_sha": "d8875a43",
+  "head_subject": "bench: publish artifacts for 015003 (v011)"
  },
  "summary": {
   "cycles": 449,
