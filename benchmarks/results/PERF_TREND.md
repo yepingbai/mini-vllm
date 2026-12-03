@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 398**
+- accepted / 总轮次：**11 / 399**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -420,6 +420,7 @@
 | 396 | `165004` | 2026-12-03T16:51:57 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: 164007-r2 bound only the row being published; sweeping the archive found 151003 cites 'profile-attribution' where its decision file approved '151003-profile-attribution', unreported since it was written. main() now reports every archived mismatch before step 1 -- reported, not refused, because the ledger is append-only and a refusal with no remedy would wedge every publish (7c70f7a). No engine, gate, threshold or golden case changed; run_gate never started. |
 | 397 | `170004` | 2026-12-03T17:01:24 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: proposal_approval_mismatch read the decision file and the ledger row in one except and returned None for both, so a corrupt proposals_decision.json satisfied the approval binding -- the last silent branch in a guard 155005/160004/163054 closed everywhere else. Absent/unparseable/non-object are now three distinct answers, with the row's tolerance kept for ledger_integrity (78df41e). No engine, gate, threshold or golden case changed; run_gate never started. |
 | 398 | `171026` | 2026-12-03T17:14:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | An immutable vNNN manifest copied the em-dash sentinel that _short_sha substitutes for an absent sha, and A13 re-applies the same substitution to the row, so a bundle naming no code at all matched forever; the freeze now refuses it. |
+| 399 | `172202` | 2026-12-03T17:23:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | An immutable vNNN manifest froze cycle['proposal_id'] as the empty string that load_cycles substitutes for a missing value; for an accepted row that is a release citing no approval, and the directory can never be rewritten. The freeze now refuses an empty citation. |
 
 ## 读图规则
 
