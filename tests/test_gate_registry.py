@@ -99,6 +99,13 @@ MEASURED_UNSTABLE = (
     # the 1.03 bar cannot see -- plus a *baseline-arm* decode_b1 ttft_cv=0.090
     # veto, the same self-inflicted refusal 053002 recorded.
     "061001",
+    # 111224: the second quiet-host same-sha A/A. perf_index 1.0316 with a
+    # 1.0205 round median cleared both the bar and the consistency rule on a
+    # tree with *no code change*; the sole veto was decode_b1.baseline
+    # ttft_cv=0.090. It is a member because the harness refused it and G4 is
+    # false for any run the harness cannot certify -- and because it is the
+    # clearest recorded case that the 1.03 bar sits inside the null band.
+    "111224",
 )
 
 
