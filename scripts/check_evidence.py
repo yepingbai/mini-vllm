@@ -4365,6 +4365,187 @@ def check_live_cycles_chain(rep, paths, livechain_counts=None):
         + "; ".join(out[:5]), dpath, "")
 
 
+def check_version_trend(rep, paths, vtrend_counts=None):
+    """A39: each frozen version's ``trend.json`` must be the archive prefix it froze.
+
+    ``version_snapshot.py`` writes, beside the manifest, a ``trend.json``: the
+    ledger as it stood at the cut, one point per cycle with the running
+    ``cumulative``, plus the scalars the version README quotes.  A13 binds the
+    manifest's copied scalars, the case triples and the README's numbers; its
+    ``A13_UNOWNED_FILES`` says outright that ``trend.json`` and
+    ``dashboard.html`` are never opened by any arm.  ``trend.json`` is the one
+    that carries numbers: a reader comparing two versions' curves is reading a
+    document nothing re-derives, so a snapshot taken after a re-decision, or one
+    whose chain was accumulated with a different rule, still draws a curve.
+
+    A39 walks every ``versions/vNNN`` bundle, requires ``points`` to be the
+    ledger's first ``manifest["cycle"]`` rows in the writer's order, binds each
+    point's ``run_id``/``created_at``/``decision``/``perf_index`` to that row and
+    its ``cumulative`` to the chain the checker re-accumulates over those same
+    points (a row multiplies only when it was accepted), and binds the bundle's
+    ``gate``, ``this_version_perf_index`` and ``cumulative`` to the bar and to
+    the manifest it sits beside.  Codes: ``A39-version-trend-drift`` and
+    ``A39-version-trend-unreadable``.
+
+    ``vtrend_counts`` is [bundles, values compared, matched, unreadable].
+    """
+    vtrend_counts = vtrend_counts if vtrend_counts is not None else []
+    vtrend_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    entries = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry["run_id"] = entry.get("run_id") or fname[:-5]
+            entries.append(entry)
+    entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    out = []
+    for version in sorted(os.listdir(vroot)):
+        vdir = os.path.join(vroot, version)
+        man_path = os.path.join(vdir, "manifest.json")
+        tr_path = os.path.join(vdir, "trend.json")
+        if not os.path.isdir(vdir) or not os.path.exists(tr_path):
+            continue
+        if not os.path.exists(man_path):
+            vtrend_counts[3] += 1
+            out.append(f"{version}: no manifest beside its trend.json")
+            continue
+        try:
+            with open(tr_path, encoding="utf-8") as f:
+                trend = json.load(f)
+        except (OSError, ValueError):
+            vtrend_counts[3] += 1
+            out.append(f"{version}: trend.json will not parse")
+            continue
+        try:
+            with open(man_path, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            # A13 already names a manifest that will not parse; the trend beside it
+            # cannot be judged without the prefix the manifest states.
+            vtrend_counts[3] += 1
+            continue
+        if not isinstance(trend, dict):
+            vtrend_counts[3] += 1
+            out.append(f"{version}: trend.json is not an object")
+            continue
+        if not isinstance(manifest, dict):
+            vtrend_counts[3] += 1
+            continue
+        points = trend.get("points")
+        if not isinstance(points, list):
+            vtrend_counts[3] += 1
+            out.append(f"{version}: trend.json has no points list")
+            continue
+        vtrend_counts[0] += 1
+        cut = _a22_num(manifest.get("cycle"))
+        if cut is None:
+            # A manifest that no longer states how many cycles it froze cannot say
+            # which prefix its trend claims to be; A13 owns the manifest's own
+            # readability, so this bundle is counted unreadable rather than accused.
+            vtrend_counts[3] += 1
+            continue
+        vtrend_counts[1] += 1
+        if len(points) == int(cut):
+            vtrend_counts[2] += 1
+        else:
+            out.append(f"{version}: trend.json holds {len(points)} point(s) but the "
+                       f"manifest froze the archive at cycle {manifest.get('cycle')!r}")
+        vtrend_counts[1] += 1
+        if _a22_num(trend.get("gate")) == BAR:
+            vtrend_counts[2] += 1
+        else:
+            out.append(f"{version}: trend.json gate is {trend.get('gate')!r}, the "
+                       f"archived bar is {BAR!r}")
+        by_run = {str(e["run_id"]): e for e in entries}
+        anchor = by_run.get(str(manifest.get("run_id") or ""))
+        if anchor is None:
+            vtrend_counts[3] += 1
+            continue
+        # The version's headline index is the row the manifest names, not the
+        # manifest's own copy of it -- A13 already binds that copy, and reading it
+        # here would report the same edit twice under two ids.
+        got = _a22_num(trend.get("this_version_perf_index"))
+        want = _a22_num(anchor.get("perf_index"))
+        vtrend_counts[1] += 1
+        if (got is None and want is None) or (
+                got is not None and want is not None
+                and abs(got - want) <= 1e-9 * max(1.0, abs(want))):
+            vtrend_counts[2] += 1
+        else:
+            out.append(f"{version}: trend.json this_version_perf_index is {got!r}, "
+                       f"row {anchor['run_id']} says {want!r}")
+        unbound = [p for p in points
+                   if not isinstance(p, dict) or str(p.get("run_id") or "") not in by_run]
+        if unbound:
+            # A bundle copied into a partial checkout (or frozen when its prefix
+            # included rows this archive no longer holds) cannot be judged: the
+            # chain cannot be re-accumulated and the point's row cannot be named.
+            # Counting it unreadable is the honest answer; inventing a mismatch by
+            # comparing against whatever row happens to sit at that position is not.
+            vtrend_counts[3] += 1
+            continue
+        chain = 1.0
+        for index, point in enumerate(points):
+            entry = by_run[str(point.get("run_id") or "")]
+            rid = str(entry["run_id"])
+            for field in ("run_id", "created_at", "decision"):
+                got = str(point.get(field) or "") if isinstance(point, dict) else ""
+                vtrend_counts[1] += 1
+                if got == str(entry.get(field) or ""):
+                    vtrend_counts[2] += 1
+                else:
+                    out.append(f"{version}: point {index + 1} {field} is {got!r}, "
+                               f"row {rid} says {entry.get(field)!r}")
+            index_perf = _a22_num(entry.get("perf_index"))
+            if str(entry.get("decision")) == "accepted" and index_perf:
+                chain *= index_perf
+            got = _a22_num(point.get("perf_index")) if isinstance(point, dict) else None
+            want = index_perf
+            vtrend_counts[1] += 1
+            if (got is None and want is None) or (
+                    got is not None and want is not None
+                    and abs(got - want) <= 1e-9 * max(1.0, abs(want))):
+                vtrend_counts[2] += 1
+            else:
+                out.append(f"{version}: point {index + 1} ({rid}) perf_index is "
+                           f"{got!r}, the row says {want!r}")
+            got = _a22_num(point.get("cumulative")) if isinstance(point, dict) else None
+            vtrend_counts[1] += 1
+            if got is not None and abs(got - chain) <= 1e-9 * max(1.0, abs(chain)):
+                vtrend_counts[2] += 1
+            else:
+                out.append(f"{version}: point {index + 1} ({rid}) cumulative is "
+                           f"{got!r}, the accepted points re-accumulate to {chain!r}")
+        got = _a22_num(trend.get("cumulative"))
+        vtrend_counts[1] += 1
+        if got is not None and abs(got - chain) <= 1e-9 * max(1.0, abs(chain)):
+            vtrend_counts[2] += 1
+        else:
+            out.append(f"{version}: trend.json cumulative is {got!r}, the accepted "
+                       f"points re-accumulate to {chain!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A39-version-trend-drift",
+        "a frozen version's trend.json is not the archive prefix it froze: "
+        + "; ".join(out[:5]), vroot, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -4725,7 +4906,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         table_counts=None, range_counts=None,
         cv_counts=None, cell_counts=None, chain_counts=None,
         summary_counts=None, timeline_counts=None,
-        endpoint_counts=None, dot_counts=None, livechain_counts=None):
+        endpoint_counts=None, dot_counts=None, livechain_counts=None,
+        vtrend_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -4783,6 +4965,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     dot_counts[:] = [0, 0, 0, 0, 0]
     livechain_counts = livechain_counts if livechain_counts is not None else []
     livechain_counts[:] = [0, 0, 0, 0]
+    vtrend_counts = vtrend_counts if vtrend_counts is not None else []
+    vtrend_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -4886,6 +5070,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_index_heat_decisions(rep, paths, dot_counts)
     # A38 binds the live bundle's chain, decisions and stamps to the board.
     check_live_cycles_chain(rep, paths, livechain_counts)
+    # A39 binds each frozen version's trend.json to the archive prefix it froze.
+    check_version_trend(rep, paths, vtrend_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -4973,6 +5159,7 @@ def main(argv=None):
     endpoint_counts = []
     dot_counts = []
     livechain_counts = []
+    vtrend_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -4988,7 +5175,7 @@ def main(argv=None):
         cell_counts=cell_counts, chain_counts=chain_counts,
         summary_counts=summary_counts, timeline_counts=timeline_counts,
         endpoint_counts=endpoint_counts, dot_counts=dot_counts,
-        livechain_counts=livechain_counts)
+        livechain_counts=livechain_counts, vtrend_counts=vtrend_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -5071,6 +5258,9 @@ def main(argv=None):
     print(f"live-chain: {livechain_counts[0]} bundle(s), "
           f"{livechain_counts[1]} value(s) compared with the board, "
           f"{livechain_counts[2]} matched, {livechain_counts[3]} unreadable")
+    print(f"version-trend: {vtrend_counts[0]} bundle(s), "
+          f"{vtrend_counts[1]} value(s) compared with the frozen prefix, "
+          f"{vtrend_counts[2]} matched, {vtrend_counts[3]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
