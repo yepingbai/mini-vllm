@@ -2532,6 +2532,151 @@ def check_dashboard_kpi(rep, paths, kpi_counts=None):
             dpath, "")
 
 
+def _a22_num(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _a22_case(entry, case, key, alt=None):
+    """The candidate value make_dashboard projects into the compact board."""
+    metrics = entry.get("metrics") if isinstance(entry.get("metrics"), dict) else {}
+    block = metrics.get(case) if isinstance(metrics.get(case), dict) else {}
+    cand = block.get("candidate") if isinstance(block.get("candidate"), dict) else {}
+    value = _a22_num(cand.get(key))
+    if value is None and alt is not None:
+        value = _a22_num(cand.get(alt))
+    return value
+
+
+def check_dashboard_projection(rep, paths, projection_counts=None):
+    """A22: the machine-readable board must be a projection of the ledger.
+
+    ``benchmarks/results/dashboard/dashboard.json`` is what the tooling reads --
+    ``check_release_state.py:180`` takes its ``summary`` as the release's own
+    account of itself -- and every one of its numbers is derived from the ledger
+    rows by ``make_dashboard.build_model``.  Nothing re-derived them: a board
+    whose per-cycle series was written from a different ledger (or edited, or
+    left behind by a failed publish) still summed to a plausible page.
+
+    A22 walks ``cycles[]`` and matches each row to the ledger entry that names
+    the same ``run_id`` -- by name, not by position, because the board's order
+    is ``(created_at, run_id)`` and a re-sort is not a defect -- and compares
+    ``decision``, ``perf_index``, ``b1``, ``b8`` and ``prefill_ms`` with that
+    entry's own fields.  Three summary numbers get an independent witness:
+    ``summary.cycles`` against the number of ledger rows, ``summary.accepted``
+    against the number of frozen bundles (only accepted cycles get one), and
+    ``summary.cumulative`` against the newest bundle's ``cumulative``.
+    Codes: ``A22-dashboard-drift`` and ``A22-dashboard-unreadable``.
+
+    ``projection_counts`` is [boards, values compared, matched, unreadable].
+    """
+    projection_counts = projection_counts if projection_counts is not None else []
+    projection_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    bpath = os.path.join(repo, "benchmarks", "results", "dashboard", "dashboard.json")
+    if not os.path.exists(bpath):
+        return
+    entries = {}
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(entry, dict):
+            continue
+        rid = entry.get("run_id") or fname[:-5]
+        entries[str(rid)] = entry
+    try:
+        with open(bpath, encoding="utf-8") as f:
+            board = json.load(f)
+    except (OSError, ValueError):
+        projection_counts[3] += 1
+        return
+    if not isinstance(board, dict):
+        projection_counts[3] += 1
+        return
+    rows = board.get("cycles")
+    summary = board.get("summary") if isinstance(board.get("summary"), dict) else {}
+    if not isinstance(rows, list) or not isinstance(summary, dict):
+        projection_counts[3] += 1
+        return
+    projection_counts[0] = 1
+    out = []
+
+    def compare(where, got, want, fmt="{!r}"):
+        projection_counts[1] += 1
+        if got == want:
+            projection_counts[2] += 1
+        else:
+            out.append(f"{where}: board prints {fmt.format(got)}, ledger implies {fmt.format(want)}")
+
+    for row in rows:
+        if not isinstance(row, dict):
+            projection_counts[3] += 1
+            continue
+        rid = str(row.get("run_id") or "")
+        entry = entries.get(rid)
+        if entry is None:
+            projection_counts[1] += 1
+            out.append(f"cycles[{rid or '?'}]: board names a cycle the ledger does not have")
+            continue
+        compare(f"{rid}.decision", str(row.get("decision") or "unknown"),
+                str(entry.get("decision") or "unknown"))
+        for field, case, key, alt in (("perf_index", None, "perf_index", None),
+                                      ("b1", "decode_b1", "primary_tok_s", "out_tok_s"),
+                                      ("b8", "decode_b8", "primary_tok_s", "out_tok_s"),
+                                      ("prefill_ms", "prefill_512", "ttft_p50_ms", None)):
+            got = _a22_num(row.get(field))
+            want = _a22_num(entry.get(key)) if case is None else _a22_case(entry, case, key, alt)
+            projection_counts[1] += 1
+            if got is None and want is None:
+                projection_counts[2] += 1
+            elif got is not None and want is not None and abs(got - want) <= 1e-9 * max(1.0, abs(want)):
+                projection_counts[2] += 1
+            else:
+                out.append(f"{rid}.{field}: board prints {got!r}, ledger row implies {want!r}")
+
+    compare("summary.cycles", _a22_num(summary.get("cycles")), float(len(entries)), "{:g}")
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    bundles = []
+    try:
+        bundles = sorted(n for n in os.listdir(vroot)
+                         if os.path.exists(os.path.join(vroot, n, "manifest.json")))
+    except OSError:
+        pass
+    if bundles:
+        compare("summary.accepted", _a22_num(summary.get("accepted")), float(len(bundles)), "{:g}")
+        try:
+            with open(os.path.join(vroot, bundles[-1], "manifest.json"), encoding="utf-8") as f:
+                newest = json.load(f)
+        except (OSError, ValueError):
+            newest = {}
+        want = _a22_num(newest.get("cumulative")) if isinstance(newest, dict) else None
+        got = _a22_num(summary.get("cumulative"))
+        projection_counts[1] += 1
+        if got is not None and want is not None and abs(got - want) <= 1e-9 * max(1.0, abs(want)):
+            projection_counts[2] += 1
+        else:
+            out.append(f"summary.cumulative: board prints {got!r}, "
+                       f"newest bundle ({bundles[-1]}) implies {want!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A22-dashboard-drift",
+        "benchmarks/results/dashboard/dashboard.json disagrees with the ledger it "
+        "is projected from: " + "; ".join(out[:5]), bpath, "")
+
 def _a13_looks_sha(text):
     return bool(re.fullmatch(r"[0-9a-f]{7,40}", (text or "").strip()))
 
@@ -2705,7 +2850,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ledger_counts=None, bind_counts=None, bundle_counts=None,
         identity_counts=None, accuracy_counts=None, approval_counts=None,
         gate_counts=None, landed_counts=None, contract_counts=None,
-        kpi_counts=None):
+        kpi_counts=None, projection_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -2729,6 +2874,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     contract_counts[:] = [0, 0, 0, 0]
     kpi_counts = kpi_counts if kpi_counts is not None else []
     kpi_counts[:] = [0, 0, 0, 0]
+    projection_counts = projection_counts if projection_counts is not None else []
+    projection_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -2797,6 +2944,9 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # A21 reads the six numbers a reader meets first, which A13's
     # per-release card and badge do not cover.
     check_dashboard_kpi(rep, paths, kpi_counts)
+    # A22 re-derives the machine-readable board from the ledger rows it
+    # projects, including the three summary numbers other tools read.
+    check_dashboard_projection(rep, paths, projection_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -2867,13 +3017,15 @@ def main(argv=None):
     landed_counts = []
     contract_counts = []
     kpi_counts = []
+    projection_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
         bundle_counts=bundle_counts, identity_counts=identity_counts,
         accuracy_counts=accuracy_counts, approval_counts=approval_counts,
         gate_counts=gate_counts, landed_counts=landed_counts,
-        contract_counts=contract_counts, kpi_counts=kpi_counts)
+        contract_counts=contract_counts, kpi_counts=kpi_counts,
+        projection_counts=projection_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -2901,6 +3053,9 @@ def main(argv=None):
           f"in changed_files, {landed_counts[3]} legacy skipped")
     print(f"kpi: {kpi_counts[0]} board(s) considered, {kpi_counts[1]} headline "
           f"value(s) compared, {kpi_counts[2]} matched, {kpi_counts[3]} unreadable")
+    print(f"dashboard-projection: {projection_counts[0]} board(s) considered, "
+          f"{projection_counts[1]} value(s) re-derived from the ledger, "
+          f"{projection_counts[2]} matched, {projection_counts[3]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
