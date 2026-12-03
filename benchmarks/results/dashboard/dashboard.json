@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T19:30:14+0800",
+ "generated_at": "2026-12-03T19:30:15+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "5191b3b2",
-  "head_subject": "cycle 192004: rejected (no_gate) -- A18 binds a gate's approval record to its artifact"
+  "head_sha": "878a2c40",
+  "head_subject": "bench: publish artifacts for 192004 (v011)"
  },
  "summary": {
   "cycles": 411,
