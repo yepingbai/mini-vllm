@@ -4015,6 +4015,128 @@ def check_index_timeline(rep, paths, timeline_counts=None):
         "ledger behind it: " + "; ".join(out[:5]), ipath, "")
 
 
+A36_QUOTE = re.compile(r"(\d\.\d{2})\u00d7")
+A36_CI = re.compile(r"95% CI\s*(\d\.\d{2})\s*[\u2013\u2014~\-]\s*(\d\.\d{2})")
+A36_GATE = re.compile(r"gates/(\d{6})")
+
+
+def check_endpoint_claim(rep, counts=None, root=None):
+    """A36: the endpoint sentence above the trend table is bound to its measurement.
+
+    ``CHAIN_NOTE`` tells the reader the 8-version chain product is not an
+    end-to-end number, and offers gate ``204001`` as the one run that measured
+    the base against the tip.  That sentence is prose: a reader has no way to
+    tell whether 2.01x and the 1.90-2.11 interval still describe the run they
+    cite.  ``tests/test_chain_label.py`` re-asserts the same literals, so it
+    pins the note to itself.  This arm reads the rendered ``PERF_TREND.md``
+    line, the gate's own ``endpoint_ab.comparison.json`` and the record's
+    ``endpoint_ab`` block, and requires the three to agree: the quoted ratio
+    rounds from the measured ``perf_index`` (not from the record's restatement
+    of it), the interval is the record's ``ci95`` rounded the way the note
+    rounds, the interval brackets the measurement, and the gate the sentence
+    names exists, is a gate comparison, and measured the commit the record
+    says it did.
+
+    ``counts`` is [documents, values compared, matched, unreadable].
+    """
+    counts = counts if counts is not None else []
+    counts[:] = [0, 0, 0, 0]
+    base = root if root is not None else ROOT
+    trend = os.path.join(base, "benchmarks", "results", "PERF_TREND.md")
+    if not os.path.exists(trend):
+        return
+    with open(trend, "r", encoding="utf-8") as fh:
+        lines = [ln for ln in fh.read().splitlines() if "\u7aef\u70b9\u5b9e\u6d4b" in ln]
+    if not lines:
+        return
+    note = lines[0]
+    counts[0] += 1
+    quoted = A36_QUOTE.findall(note)
+    interval = A36_CI.search(note)
+    gate_id = A36_GATE.search(note)
+    out = []
+    if not quoted or interval is None or gate_id is None:
+        counts[3] += 1
+        add(rep, "dashboard", "ERROR", "A36-endpoint-claim-unreadable",
+            "PERF_TREND.md's endpoint sentence no longer states a ratio, a 95% "
+            "interval and the gate it comes from, so nothing below can be "
+            "checked against it: " + note[:180], trend, "")
+        return
+    gdir = os.path.join(base, "benchmarks", "results", "gates", gate_id.group(1))
+    cmp_path = os.path.join(gdir, "endpoint_ab.comparison.json")
+    rec_path = os.path.join(gdir, "no_gate.json")
+    payload = record = None
+    try:
+        with open(cmp_path, "r", encoding="utf-8") as fh:
+            payload = json.load(fh)
+        counts[0] += 1
+    except Exception:
+        counts[3] += 1
+        out.append(f"gates/{gate_id.group(1)}/endpoint_ab.comparison.json is "
+                   f"unreadable or absent, so the sentence's own citation cannot "
+                   f"be audited")
+    try:
+        with open(rec_path, "r", encoding="utf-8") as fh:
+            record = (json.load(fh) or {}).get("endpoint_ab") or {}
+        counts[0] += 1
+    except Exception:
+        counts[3] += 1
+        out.append(f"gates/{gate_id.group(1)}/no_gate.json has no readable "
+                   f"endpoint_ab block")
+    if payload is None or not record:
+        add(rep, "dashboard", "ERROR", "A36-endpoint-claim-unreadable",
+            "PERF_TREND.md's endpoint sentence cites evidence that is not there: "
+            + "; ".join(out[:3]), trend, "")
+        return
+    measured = _a22_num(payload.get("perf_index"))
+    stated = _a22_num(record.get("chain_ratio"))
+    ci = record.get("ci95") or []
+    lo = _a22_num(ci[0]) if len(ci) > 0 else None
+    hi = _a22_num(ci[1]) if len(ci) > 1 else None
+    want_ratio = f"{measured:.2f}" if measured is not None else None
+    want_lo = f"{lo:.2f}" if lo is not None else None
+    want_hi = f"{hi:.2f}" if hi is not None else None
+    checks = [
+        ("ratio", quoted[0], want_ratio,
+         f"the note quotes {quoted[0]}x but gates/{gate_id.group(1)} measured "
+         f"perf_index {measured!r}"),
+        ("lo", interval.group(1), want_lo,
+         f"the note quotes a lower bound of {interval.group(1)} but the record's "
+         f"ci95 starts at {lo!r}"),
+        ("hi", interval.group(2), want_hi,
+         f"the note quotes an upper bound of {interval.group(2)} but the record's "
+         f"ci95 ends at {hi!r}"),
+        ("brackets", True,
+         bool(measured is not None and lo is not None and hi is not None
+              and lo < measured < hi),
+         f"gates/{gate_id.group(1)}'s measured perf_index {measured!r} is not "
+         f"inside its own ci95 {ci!r}"),
+        ("restated", f"{stated:.3f}" if stated is not None else None,
+         f"{measured:.3f}" if measured is not None else None,
+         f"the record's endpoint_ab.chain_ratio restates {stated!r} but the "
+         f"comparison file measured {measured!r}"),
+        ("kind", str(payload.get("kind") or ""), "gate_comparison",
+         f"gates/{gate_id.group(1)}/endpoint_ab.comparison.json is not a gate "
+         f"comparison"),
+    ]
+    candidate = (record.get("candidate_sha") or "").strip()
+    seen = ((payload.get("candidate") or {}).get("sha") or "").strip()
+    checks.append(("candidate", seen[:12], candidate[:12],
+                   f"the record says the endpoint gate measured {candidate[:12]!r} "
+                   f"but its comparison file measured {seen[:12]!r}"))
+    for what, got, want, msg in checks:
+        counts[1] += 1
+        if got == want:
+            counts[2] += 1
+        else:
+            out.append(f"{what}: {msg}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A36-endpoint-claim-drift",
+        "PERF_TREND.md's endpoint sentence no longer matches the run it cites: "
+        + "; ".join(out[:5]), trend, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -4374,7 +4496,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         board_counts=None, heat_counts=None,
         table_counts=None, range_counts=None,
         cv_counts=None, cell_counts=None, chain_counts=None,
-        summary_counts=None, timeline_counts=None):
+        summary_counts=None, timeline_counts=None,
+        endpoint_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -4426,6 +4549,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     summary_counts[:] = [0, 0, 0, 0]
     timeline_counts = timeline_counts if timeline_counts is not None else []
     timeline_counts[:] = [0, 0, 0, 0, 0]
+    endpoint_counts = endpoint_counts if endpoint_counts is not None else []
+    endpoint_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -4523,6 +4648,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_dashboard_summary(rep, paths, summary_counts)
     # A35 binds the timeline strip between the table and the heat axis.
     check_index_timeline(rep, paths, timeline_counts)
+    # A36 binds the endpoint sentence above the trend table to its measurement.
+    check_endpoint_claim(rep, endpoint_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -4607,6 +4734,7 @@ def main(argv=None):
     chain_counts = []
     summary_counts = []
     timeline_counts = []
+    endpoint_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -4620,7 +4748,8 @@ def main(argv=None):
         heat_counts=heat_counts, table_counts=table_counts,
         range_counts=range_counts, cv_counts=cv_counts,
         cell_counts=cell_counts, chain_counts=chain_counts,
-        summary_counts=summary_counts, timeline_counts=timeline_counts)
+        summary_counts=summary_counts, timeline_counts=timeline_counts,
+        endpoint_counts=endpoint_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -4694,6 +4823,9 @@ def main(argv=None):
           f"{timeline_counts[1]} chip(s), {timeline_counts[2]} value(s) re-derived "
           f"from the ledger, {timeline_counts[3]} matched, "
           f"{timeline_counts[4]} unreadable")
+    print(f"trend-endpoint: {endpoint_counts[0]} document(s) read, "
+          f"{endpoint_counts[1]} value(s) compared with the cited gate, "
+          f"{endpoint_counts[2]} matched, {endpoint_counts[3]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
