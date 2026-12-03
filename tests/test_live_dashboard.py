@@ -104,12 +104,42 @@ def test_seed_board_survives_a_broken_index(tmp_path):
     assert report["selB"] == newest
 
 
-def test_collect_seed_skips_junk_manifests(tmp_path):
-    (tmp_path / "v001").mkdir()
-    (tmp_path / "v001" / "manifest.json").write_text("[]")  # valid JSON, wrong shape
+def test_a_junk_manifest_stops_the_seed(tmp_path):
+    """The seed must not embed a board that lists one release fewer.
+
+    155005 made ``make_dashboard.load_versions`` raise on a manifest it cannot
+    read; this is the same artifact read by the second board.  Skipping kept the
+    build green while ``live.html`` froze a missing release into its embedded
+    seed, and ``--check`` would then report a stale board instead of the file
+    that caused it.  A missing manifest is still legitimate -- the glob finds
+    nothing -- so only present-but-unusable raises.
+    """
     (tmp_path / "v002").mkdir()
     (tmp_path / "v002" / "manifest.json").write_text('{"version": "v002"}')
     assert list(live.collect_seed(tmp_path)["manifests"]) == ["v002"]
+
+    (tmp_path / "v001").mkdir()
+    (tmp_path / "v001" / "manifest.json").write_text("[]")  # valid JSON, wrong shape
+    with pytest.raises(ValueError, match="v001/manifest.json"):
+        live.collect_seed(tmp_path)
+
+    (tmp_path / "v001" / "manifest.json").write_text('{"version": "v001"')  # truncated
+    with pytest.raises(ValueError, match="present but unreadable"):
+        live.collect_seed(tmp_path)
+
+    (tmp_path / "v001" / "manifest.json").write_text("{}")  # parses, no version
+    with pytest.raises(ValueError, match="carrying a version"):
+        live.collect_seed(tmp_path)
+
+
+def test_a_broken_index_is_still_tolerated(tmp_path):
+    """The auxiliary index keeps its tolerance; only the manifest is load-bearing."""
+    (tmp_path / "v001").mkdir()
+    (tmp_path / "v001" / "manifest.json").write_text(json.dumps({"version": "v001"}))
+    (tmp_path / "index.json").write_text("{not json")
+    seed = live.collect_seed(tmp_path)
+    assert list(seed["manifests"]) == ["v001"]
+    assert seed["index"] == {"versions": []}
 
 
 # --------------------------------------------------------------------------- #

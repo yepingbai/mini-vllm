@@ -70,12 +70,26 @@ def collect_seed(versions_dir: Path = VERSIONS) -> dict:
             index = {"versions": []}
     manifests: dict[str, dict] = {}
     for path in sorted(versions_dir.glob("*/manifest.json")):
+        # Same predicate as ``make_dashboard.load_versions``: the glob decides
+        # existence (a fresh clone has no manifests at all), but a manifest that
+        # is found and cannot be used is a shipped release the page would list
+        # one short -- and the seed is embedded, so the loss would be frozen into
+        # live.html until the next build.  ``--check`` compares that file too, so
+        # the disagreement would show up as a stale board rather than as the
+        # corrupt artifact that caused it.
         try:
             manifest = json.loads(path.read_text())
-        except (OSError, json.JSONDecodeError):
-            continue
-        if isinstance(manifest, dict) and manifest.get("version"):
-            manifests[manifest["version"]] = manifest
+        except (OSError, json.JSONDecodeError) as exc:
+            raise ValueError(
+                f"version manifest {path} is present but unreadable: {exc}; "
+                "refusing to embed a board that silently drops a release"
+            ) from exc
+        if not isinstance(manifest, dict) or not manifest.get("version"):
+            raise ValueError(
+                f"version manifest {path} is not an object carrying a version; "
+                "refusing to embed a board that silently drops a release"
+            )
+        manifests[manifest["version"]] = manifest
     return {
         "built_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "versions_dir": "benchmarks/results/versions",
