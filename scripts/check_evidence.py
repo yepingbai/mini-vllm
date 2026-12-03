@@ -2321,6 +2321,96 @@ def check_landed_files(rep, paths, landed_counts=None):
             dpath, "")
 
 
+def check_bundle_contract(rep, paths, contract_counts=None):
+    """A20: a bundle's ``contract`` must match the row's recorded environment.
+
+    Every frozen bundle carries ``contract`` -- model, dtype, device, threads --
+    and every one of those four values is a writer constant: ``version_snapshot``
+    types them in.  The accepted row beside it does record the environment the
+    gate actually ran in: ``model.path``, ``config.threads`` and
+    ``provenance.torch_version`` (a wheel tagged ``+cpu`` is the CPU build).  No
+    arm read them together, so a bundle could claim eight threads over a row
+    that ran with four, or name a model the gate never loaded.
+
+    Bound here: ``contract.model`` against the basename of the row's model path,
+    ``contract.threads`` against ``config.threads``, and ``contract.device``
+    against the device tag on ``provenance.torch_version``.  STATED LIMIT:
+    ``contract.dtype`` stays unbound -- the row records no dtype at all, so it
+    remains the writer's assertion and this arm does not pretend otherwise.  A
+    row predating ``config``/``provenance`` (v001-v007) is counted as legacy
+    rather than accused.  Code: ``A20-contract-drift``.
+
+    ``contract_counts`` is [bundles, bindable, matched, legacy skipped].
+    """
+    contract_counts = contract_counts if contract_counts is not None else []
+    contract_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    try:
+        names = sorted(os.listdir(vroot))
+    except OSError:
+        return
+    for name in names:
+        dpath = os.path.join(vroot, name, "manifest.json")
+        if not os.path.exists(dpath):
+            continue
+        contract_counts[0] += 1
+        try:
+            with open(dpath, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            continue  # A13 owns an unreadable manifest
+        if not isinstance(manifest, dict):
+            continue
+        contract = manifest.get("contract")
+        run_id = manifest.get("run_id")
+        if not isinstance(contract, dict) or not run_id:
+            contract_counts[3] += 1
+            continue
+        rpath = os.path.join(root, f"{run_id}.json")
+        try:
+            with open(rpath, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        cfg = row.get("config") if isinstance(row.get("config"), dict) else None
+        prov = row.get("provenance") if isinstance(row.get("provenance"), dict) else None
+        if not cfg and not prov:
+            contract_counts[3] += 1
+            continue  # the era that predates config/provenance (v001-v007)
+        contract_counts[1] += 1
+        out = []
+        model = row.get("model") if isinstance(row.get("model"), dict) else {}
+        base = os.path.basename(str(model.get("path") or ""))
+        if base and base != contract.get("model"):
+            out.append(f"contract.model {contract.get('model')!r} != row "
+                       f"model.path basename {base!r}")
+        if cfg is not None and cfg.get("threads") is not None:
+            if cfg.get("threads") != contract.get("threads"):
+                out.append(f"contract.threads {contract.get('threads')!r} != "
+                           f"row config.threads {cfg.get('threads')!r}")
+        if prov is not None:
+            tag = str(prov.get("torch_version") or "")
+            wheel = tag.split("+", 1)[1] if "+" in tag else ""
+            if wheel:
+                want_dev = "cpu" if "cpu" in wheel else None
+                if want_dev and want_dev != contract.get("device"):
+                    out.append(f"contract.device {contract.get('device')!r} != "
+                               f"{want_dev!r} implied by torch_version {tag!r}")
+        if not out:
+            contract_counts[2] += 1
+            continue
+        add(rep, str(run_id), "ERROR", "A20-contract-drift",
+            f"versions/{name}/manifest.json contract disagrees with its row: "
+            + "; ".join(out),
+            dpath, "")
+    # dtype is deliberately absent above; say so where a reader will see it.
+    return
+
+
 def pid_is_ours(payload):
     """Whether ``payload``'s ``pid`` is even admissible evidence on this host (A2).
 
@@ -2489,7 +2579,7 @@ def load_baseline(path):
 def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ledger_counts=None, bind_counts=None, bundle_counts=None,
         identity_counts=None, accuracy_counts=None, approval_counts=None,
-        gate_counts=None, landed_counts=None):
+        gate_counts=None, landed_counts=None, contract_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -2509,6 +2599,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     gate_counts[:] = [0, 0, 0, 0]
     landed_counts = landed_counts if landed_counts is not None else []
     landed_counts[:] = [0, 0, 0, 0]
+    contract_counts = contract_counts if contract_counts is not None else []
+    contract_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -2571,6 +2663,9 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # A19 reads the same pair one field further out: the work the
     # decision says landed, against the cycle's changed_files.
     check_landed_files(rep, paths, landed_counts)
+    # A20 binds the bundle's typed contract to the environment the
+    # accepted row actually recorded.
+    check_bundle_contract(rep, paths, contract_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -2639,12 +2734,14 @@ def main(argv=None):
     approval_counts = []
     gate_counts = []
     landed_counts = []
+    contract_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
         bundle_counts=bundle_counts, identity_counts=identity_counts,
         accuracy_counts=accuracy_counts, approval_counts=approval_counts,
-        gate_counts=gate_counts, landed_counts=landed_counts)
+        gate_counts=gate_counts, landed_counts=landed_counts,
+        contract_counts=contract_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -2670,6 +2767,10 @@ def main(argv=None):
     print(f"landed-files: {landed_counts[0]} decision dir(s) considered, "
           f"{landed_counts[1]} claim landed file(s), {landed_counts[2]} all listed "
           f"in changed_files, {landed_counts[3]} legacy skipped")
+    print(f"contract: {contract_counts[0]} bundle(s) considered, "
+          f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
+          f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
+          f"not bound)")
     hard = [f for f in rep if f["level"] == "ERROR"]
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")
