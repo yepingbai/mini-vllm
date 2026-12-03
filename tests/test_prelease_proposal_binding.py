@@ -89,3 +89,22 @@ def test_a_bound_archive_reports_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(pp, "GATES", gates)
     monkeypatch.setattr(pp, "LEDGER", ledger)
     assert pp.archive_proposal_mismatches() == []
+
+
+def test_an_unreadable_decision_file_is_not_silence(tmp_path, monkeypatch):
+    """A corrupt record used to make the binding check pass by not parsing."""
+    gates, ledger = _tree(tmp_path)
+    (gates / "164007-r2" / "proposals_decision.json").write_text('{"approved": {"id": "lane-a"')
+    monkeypatch.setattr(pp, "GATES", gates)
+    monkeypatch.setattr(pp, "LEDGER", ledger)
+    message = pp.proposal_approval_mismatch("164007-r2")
+    assert message is not None and "cannot be read" in message
+
+
+def test_a_decision_file_that_is_not_an_object_is_refused(tmp_path, monkeypatch):
+    gates, ledger = _tree(tmp_path)
+    (gates / "164007-r2" / "proposals_decision.json").write_text("[]")
+    monkeypatch.setattr(pp, "GATES", gates)
+    monkeypatch.setattr(pp, "LEDGER", ledger)
+    message = pp.proposal_approval_mismatch("164007-r2")
+    assert message is not None and "not a decision record" in message

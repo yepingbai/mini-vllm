@@ -407,10 +407,19 @@ def proposal_approval_mismatch(run_id: str) -> str | None:
         return None
     try:
         decision = json.loads(decision_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        # Present but unreadable is not "nothing to bind": the evidence that the
+        # cited approval was granted is gone, and the row would be published as
+        # approved on the strength of a file nobody can open.  Same reading the
+        # release loaders take (155005/160004) and the evidence column now takes.
+        return f"gates/{run_id}/proposals_decision.json cannot be read ({exc})"
+    if not isinstance(decision, dict):
+        return f"gates/{run_id}/proposals_decision.json is not a decision record"
+    try:
         row = json.loads(row_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return None
-    if not isinstance(decision, dict) or not isinstance(row, dict):
+        return None  # ledger_integrity owns an unreadable row
+    if not isinstance(row, dict):
         return None
     approved = (decision.get("approved") or {}).get("id")
     if not isinstance(approved, str) or not approved:
