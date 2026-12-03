@@ -1,0 +1,48 @@
+{
+ "cycle": "014012",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-014012-agent1",
+ "base_sha": "e461c75",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the evidence each registry row names must exist, and its exemptions must predate the boundary it states",
+ "one_variable": "whether the evidence file each benchmarks/results/gate_registry.json entry names is still in gates/<run_id>/, and whether each run id the invariant exempts is a row recorded at or before the boundary the same block states -- five tests covering a clean registry, missing evidence, an exemption recorded after the boundary, a boundary that is not a row and a missing registry, no measurement.",
+ "reason": "whether the evidence file each benchmarks/results/gate_registry.json entry names is still in gates/<run_id>/, and whether each run id the invariant exempts is a row recorded at or before the boundary the same block states -- five tests covering a clean registry, missing evidence, an exemption recorded after the boundary, a boundary that is not a row and a missing registry, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "014012-registry-evidence"
+  ],
+  "approved": "014012-registry-evidence",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/014012/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_registry_evidence.py",
+  "benchmarks/results/gates/014012/proposals_decision.json",
+  "benchmarks/results/gates/014012/pytest.json",
+  "benchmarks/results/gates/014012/no_gate.json",
+  ".orchestrator/proposals/014012/",
+  "benchmarks/ledger/014012.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/014012/pytest.json",
+  "baseline": 1653,
+  "passed": 1658,
+  "failed": 0,
+  "delta": 5,
+  "raw": "1658 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-014012-agent1 with the registry-evidence arm in place (1658 = 1653 baseline + 5 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/014012/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether the registry's rows point at evidence the archive still holds, and whether its exemptions predate the boundary it states. A44 pins the registry's bytes, A45 its rows, A46 its status tallies and A47 its G4 tallies; the evidence string on every row and the invariant's exemption list were read by nothing. The arm resolves each '+'-separated evidence part against gates/<run_id>/, requires the boundary to be a row, and requires every exempt row's created_at to be at or before the boundary's. Read back against the archive after publish, at 448 rows: 1 registry, 439 evidence values compared with the archive they point at (415 evidence parts + 1 boundary + 23 exemptions), 439 matched, 0 unreadable; registry-g4 30/30; registry-tallies 36/36; registry-projection 1346/1346; registry-digest 1/1; suite-arithmetic 236 artifacts, 450 values, 445 matched, 5 pre-existing advisory contradictions. check_evidence RESULT: PASS, 0 errors, 26 warnings (unchanged). Honest boundary: this binds presence, not content -- a comparison.json emptied after the fact still satisfies the arm (A44's digest covers the ledger bytes, not the gate artifacts), and an exemption is checked for its date, not for whether it is deserved. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

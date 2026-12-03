@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T01:38:17+0800",
+ "generated_at": "2026-12-04T01:43:17+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "426f2ae0",
-  "head_subject": "bench: publish artifacts for 013006 (v011)"
+  "branch": "bench-dev-improved-014012-agent1",
+  "head_sha": "4bccb941",
+  "head_subject": "check_evidence: A49 binds the evidence each registry row names"
  },
  "summary": {
-  "cycles": 447,
+  "cycles": 448,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5375,6 +5375,18 @@
    "n": 447,
    "run_id": "013006",
    "created_at": "2026-12-04T01:34:25+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 448,
+   "run_id": "014012",
+   "created_at": "2026-12-04T01:43:16+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
