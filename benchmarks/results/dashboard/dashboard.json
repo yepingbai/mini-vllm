@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T21:46:50+0800",
+ "generated_at": "2026-12-03T21:51:51+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "76c68922",
-  "head_subject": "bench: publish artifacts for 214003 (v011)"
+  "branch": "bench-dev-improved-215001-agent1",
+  "head_sha": "c3a9c760",
+  "head_subject": "check_evidence: bind dashboard.json's cumulative chain (A33)"
  },
  "summary": {
-  "cycles": 425,
+  "cycles": 426,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5111,6 +5111,18 @@
    "n": 425,
    "run_id": "214003",
    "created_at": "2026-12-03T21:43:39+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 426,
+   "run_id": "215001",
+   "created_at": "2026-12-03T21:51:50+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
