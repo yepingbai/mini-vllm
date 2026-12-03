@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T22:11:47+0800",
+ "generated_at": "2026-12-03T22:13:37+0800",
  "git": {
-  "branch": "bench-dev-improved-221002-agent1",
-  "head_sha": "871590f5",
-  "head_subject": "check_evidence: bind the timeline strip's chips and their links (A35)"
+  "branch": "prerelease",
+  "head_sha": "f25bbc4b",
+  "head_subject": "bench: record cycle 221002 -- A35 binds the timeline strip and its links"
  },
  "summary": {
   "cycles": 428,
