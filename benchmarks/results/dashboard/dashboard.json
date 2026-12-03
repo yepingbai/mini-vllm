@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T23:09:51+0800",
+ "generated_at": "2026-12-03T23:22:11+0800",
  "git": {
-  "branch": "bench-dev-improved-230657-agent1",
-  "head_sha": "447751dd",
-  "head_subject": "check_evidence: add A40 version-readme arm (README numbers vs manifest)"
+  "branch": "prerelease",
+  "head_sha": "1072785f",
+  "head_subject": "bench: cycle 230657 artifacts (A40 version-readme, rejected/no_gate)"
  },
  "summary": {
   "cycles": 433,
