@@ -4932,6 +4932,95 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
         + "; ".join(out[:5]), vroot, "")
 
 
+A42_CLAIM = re.compile(r"Measured after publish, on (\d+) rows")
+
+
+def check_artifact_row_claim(rep, paths, rowclaim_counts=None):
+    """A42: a cycle's own artifact must state the row count the archive held.
+
+    Every recent artifact opens its measurement sentence with "Measured after
+    publish, on N rows", and N is a claim about the archive at that moment: the
+    ledger rows up to and including this cycle's own.  Nothing re-read it -- the
+    sentence is prose, so no arm touched it, and the two most recent cycles each
+    stated the count from *before* their own row was written (433 where the
+    archive held 434, then 434 where it held 435).  The number is not decoration:
+    it is how a reader knows which archive the numbers beside it were measured
+    on, and an off-by-one there makes every following figure ambiguous.
+
+    A42 resolves each artifact's cycle (``cycle``, else ``run_id``, else the
+    directory name) to its row and compares N with that row's 1-based place in
+    the archive order ``(created_at, run_id)`` -- the same order A39/A41 read.
+    An artifact whose cycle has no row, or that states no such sentence, is
+    skipped rather than accused (A10/A16 own a missing row).
+
+    Severity: WARN.  A ledger row is immutable -- ``record_ledger.py`` refuses to
+    rewrite one -- so a wrong count can never be repaired, only reported.  The
+    enforcement is timing: this arm runs before ``git add -A``, so a writer that
+    wants a clean archive has to state the count its own publish will produce.
+
+    ``rowclaim_counts`` is [artifacts with a claim, values compared, matched,
+    unresolved].
+    """
+    rowclaim_counts = rowclaim_counts if rowclaim_counts is not None else []
+    rowclaim_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    entries = _version_rows(root)
+    place = {str(e["run_id"]): i + 1 for i, e in enumerate(entries)}
+    gate_dirs = []
+    for given in paths:
+        if not given or not os.path.isdir(given):
+            continue
+        if any(os.path.exists(os.path.join(given, c))
+               for c in ("no_gate.json", "comparison.json")):
+            gate_dirs.append(given)
+            continue
+        try:
+            gate_dirs += [os.path.join(given, n) for n in sorted(os.listdir(given))
+                          if os.path.isdir(os.path.join(given, n))]
+        except OSError:
+            continue
+    for gdir in gate_dirs:
+        payload, name = None, None
+        for cand in ("no_gate.json", "comparison.json"):
+            path = os.path.join(gdir, cand)
+            if not os.path.exists(path):
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    loaded = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if isinstance(loaded, dict):
+                payload, name = loaded, cand
+                break
+        if payload is None:
+            continue
+        text = " ".join(str(payload.get(k) or "")
+                        for k in ("notes", "reason", "approved_proposal"))
+        claim = A42_CLAIM.search(text)
+        if claim is None:
+            continue
+        cycle = str(payload.get("cycle") or payload.get("run_id")
+                    or os.path.basename(gdir))
+        truth = place.get(cycle)
+        if truth is None:
+            rowclaim_counts[3] += 1
+            continue
+        rowclaim_counts[0] += 1
+        rowclaim_counts[1] += 1
+        claimed = int(claim.group(1))
+        if claimed == truth:
+            rowclaim_counts[2] += 1
+            continue
+        add(rep, cycle, "WARN", "A42-artifact-row-count",
+            f"{os.path.basename(gdir)}/{name} says its numbers were measured after "
+            f"publish on {claimed} rows; this cycle's own row is number {truth} in the "
+            f"archive order, so the statement is off by {truth - claimed:+d} -- the "
+            f"row is immutable, so it stays advisory", gdir, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -5293,7 +5382,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cv_counts=None, cell_counts=None, chain_counts=None,
         summary_counts=None, timeline_counts=None,
         endpoint_counts=None, dot_counts=None, livechain_counts=None,
-        vtrend_counts=None, vreadme_counts=None, vdash_counts=None):
+        vtrend_counts=None, vreadme_counts=None, vdash_counts=None,
+        rowclaim_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -5357,6 +5447,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     vtrend_counts[:] = [0, 0, 0, 0]
     vdash_counts = vdash_counts if vdash_counts is not None else []
     vdash_counts[:] = [0, 0, 0, 0]
+    rowclaim_counts = rowclaim_counts if rowclaim_counts is not None else []
+    rowclaim_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -5466,6 +5558,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_readme(rep, paths, vreadme_counts)
     # A41 binds each bundle's frozen board to the rows it claims to summarise.
     check_version_dashboard(rep, paths, vdash_counts)
+    # A42 binds a cycle's own artifact to the row count the archive held then.
+    check_artifact_row_claim(rep, paths, rowclaim_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -5556,6 +5650,7 @@ def main(argv=None):
     vtrend_counts = []
     vreadme_counts = []
     vdash_counts = []
+    rowclaim_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -5572,7 +5667,8 @@ def main(argv=None):
         summary_counts=summary_counts, timeline_counts=timeline_counts,
         endpoint_counts=endpoint_counts, dot_counts=dot_counts,
         livechain_counts=livechain_counts, vtrend_counts=vtrend_counts,
-        vreadme_counts=vreadme_counts, vdash_counts=vdash_counts)
+        vreadme_counts=vreadme_counts, vdash_counts=vdash_counts,
+        rowclaim_counts=rowclaim_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -5658,6 +5754,9 @@ def main(argv=None):
     print(f"version-readme: {vreadme_counts[0]} bundle(s), "
           f"{vreadme_counts[1]} value(s) compared with the ledger row, "
           f"{vreadme_counts[2]} matched, {vreadme_counts[3]} unreadable")
+    print(f"artifact-row-claim: {rowclaim_counts[0]} artifact(s) state the row "
+          f"count, {rowclaim_counts[1]} compared with the archive order, "
+          f"{rowclaim_counts[2]} matched, {rowclaim_counts[3]} unresolved")
     print(f"version-dashboard: {vdash_counts[0]} bundle(s), "
           f"{vdash_counts[1]} value(s) compared with the archive rows, "
           f"{vdash_counts[2]} matched, {vdash_counts[3]} unreadable")
