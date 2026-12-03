@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T18:42:59+0800",
+ "generated_at": "2026-12-03T18:44:06+0800",
  "git": {
-  "branch": "bench-dev-improved-184006-agent1",
-  "head_sha": "edcbb25a",
-  "head_subject": "publish: the bundle's inventory is compared with what it shipped"
+  "branch": "prerelease",
+  "head_sha": "c210e140",
+  "head_subject": "bench: publish artifacts for 184006"
  },
  "summary": {
   "cycles": 407,
