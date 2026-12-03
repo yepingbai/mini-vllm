@@ -19,6 +19,10 @@
    "decision": "REJECTED",
    "reason": "280-560 us on a 16.9 ms step = 1.7-3.3% only if 112-168 tiny dispatches each cost 2.4-2.6 us, and that per-op cost was measured on isolated empty kernels; the honest central estimate lands at or under the noise floor, and it would add a per-step memo to the hot path for an unjudgeable gain."
   },
+  "150001-sched": {
+   "decision": "REJECTED",
+   "reason": "filed late (after the decision record was written) and recommends its own rejection: skipping the paged KV scatter for mirror-covered rows gives b1 exactly 0.000, leaves prefill untouched, and its best case is index 1.053^(1/3) = 1.017 (realistic ~1.007), inside the 0.97-1.03 A/A envelope; it also carries a real stale-block hazard through hash_blocks, which the gate would not catch because it runs with prefix caching off."
+  },
   "150001-tests": {
    "decision": "REJECTED",
    "reason": "also strong and cheap (a logits pin catching 'wrong but argmax-identical' drift, zero timing effect) but construction is ~120 lines plus a mutation control, past the T+6min timebox. Carried to the next cycle as the top candidate."
@@ -32,12 +36,10 @@
    "reason": "the strongest change on the table (a prelease_publish guard against publishing an unrecorded gate dir) but it edits the publication path, and the timebox T+6min for construction has passed; landing a guard in the same cycle that must use that path is the wrong order of operations. Carried to the next cycle."
   }
  },
- "filed_count": 7,
+ "filed_count": 8,
  "gate_run": false,
- "not_filed": [
-  "sched"
- ],
- "not_filed_note": "the scheduler/batching lane did not file before the timebox closed; nothing was built from it.",
+ "not_filed": [],
+ "not_filed_note": "all eight lanes filed; sched/150001 arrived after this record was first written and after benchmarks/results/gates/150001/no_gate.json and benchmarks/ledger/150001.json were recorded, so those two files still say the scheduler lane had not filed. The verdict is unchanged (the proposal argues for its own rejection); this note is the correction of record.",
  "run_id": "150001",
  "signed": "REJECTED"
 }
