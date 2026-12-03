@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T22:52:59+0800",
+ "generated_at": "2026-12-03T23:05:03+0800",
  "git": {
-  "branch": "bench-dev-improved-225004-agent1",
-  "head_sha": "f631257b",
-  "head_subject": "check_evidence: add A39 version-trend arm (vNNN trend.json vs ledger prefix)"
+  "branch": "prerelease",
+  "head_sha": "93ebee95",
+  "head_subject": "cycle 225004: frozen version trend bound to the archive (rejected, no gate)"
  },
  "summary": {
   "cycles": 432,
