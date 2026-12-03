@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T02:03:18+0800",
+ "generated_at": "2026-12-04T02:11:43+0800",
  "git": {
-  "branch": "bench-dev-improved-020001-agent1",
-  "head_sha": "c7f6762e",
-  "head_subject": "evidence: bind an artifact's changed_files to paths that exist (A50)"
+  "branch": "prerelease",
+  "head_sha": "45f6d9d2",
+  "head_subject": "bench: record cycle 020001 (A50 changed-files existence, rejected)"
  },
  "summary": {
   "cycles": 450,
