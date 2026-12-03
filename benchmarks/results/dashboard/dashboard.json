@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T09:28:35+0800",
+ "generated_at": "2026-12-03T09:34:09+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "3b19453f",
-  "head_subject": "wip(instr): load widens CV but does not bias perf_index; host-admission table survives corrected classification"
+  "head_sha": "bed828cf",
+  "head_subject": "wip(instr): triage the 82 unlanded-code branches — 35 levers, 37 pieces judged by the wrong criterion"
  },
  "summary": {
-  "cycles": 351,
+  "cycles": 352,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4223,6 +4223,18 @@
    "n": 351,
    "run_id": "092358",
    "created_at": "2026-12-03T09:28:15+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 352,
+   "run_id": "093001",
+   "created_at": "2026-12-03T09:34:04+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
