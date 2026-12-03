@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T00:55:22+0800",
+ "generated_at": "2026-12-04T00:55:24+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "61245750",
-  "head_subject": "cycle 005001: ledger row, gate artifacts and regenerated registry (registry-digest arm)"
+  "head_sha": "6ee2db47",
+  "head_subject": "bench: publish artifacts for 005001 (v011)"
  },
  "summary": {
   "cycles": 443,
