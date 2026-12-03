@@ -1,8 +1,8 @@
 {
- "generated_at": "2026-12-03T19:58:22+0800",
+ "generated_at": "2026-12-03T19:58:31+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "176d9804",
+  "head_sha": "45de085e",
   "head_subject": "bench: publish artifacts for 195002 (v011)"
  },
  "summary": {
