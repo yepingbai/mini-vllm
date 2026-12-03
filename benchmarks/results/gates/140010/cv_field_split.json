@@ -1,0 +1,273 @@
+{
+ "accept_rate_by_rule": {
+  "no_cv_at_all": 1.0,
+  "shipped_all_fields": 0.4545454545454546,
+  "tok_s_and_ttft_only_ttft_dropped": 0.8181818181818181,
+  "ttft_only_tok_s_dropped": 0.4545454545454546
+ },
+ "breach_cv_max": 0.1052,
+ "breach_cv_median": 0.0881,
+ "breach_draws_by_rule": {
+  "no_cv_at_all": 0,
+  "shipped_all_fields": 6,
+  "tok_s_and_ttft_only_ttft_dropped": 2,
+  "ttft_only_tok_s_dropped": 6
+ },
+ "cv_limit": 0.08,
+ "draws": [
+  {
+   "breach_any": false,
+   "breach_cells": [],
+   "breach_tok_s": false,
+   "breach_ttft": false,
+   "cells": 12,
+   "id": "110003",
+   "max_cv_by_field": {
+    "primary_tok_s": 0.0577,
+    "ttft": 0.0692
+   }
+  },
+  {
+   "breach_any": true,
+   "breach_cells": [
+    {
+     "case": "decode_b1",
+     "cv": 0.0895,
+     "field": "ttft",
+     "side": "baseline"
+    }
+   ],
+   "breach_tok_s": false,
+   "breach_ttft": true,
+   "cells": 12,
+   "id": "111224",
+   "max_cv_by_field": {
+    "primary_tok_s": 0.0427,
+    "ttft": 0.0895
+   }
+  },
+  {
+   "breach_any": true,
+   "breach_cells": [
+    {
+     "case": "prefill_512",
+     "cv": 0.0816,
+     "field": "primary_tok_s",
+     "side": "candidate"
+    },
+    {
+     "case": "prefill_512",
+     "cv": 0.0948,
+     "field": "ttft",
+     "side": "candidate"
+    }
+   ],
+   "breach_tok_s": true,
+   "breach_ttft": true,
+   "cells": 12,
+   "id": "113627",
+   "max_cv_by_field": {
+    "primary_tok_s": 0.0816,
+    "ttft": 0.0948
+   }
+  },
+  {
+   "breach_any": true,
+   "breach_cells": [
+    {
+     "case": "decode_b1",
+     "cv": 0.0852,
+     "field": "ttft",
+     "side": "baseline"
+    }
+   ],
+   "breach_tok_s": false,
+   "breach_ttft": true,
+   "cells": 12,
+   "id": "122003",
+   "max_cv_by_field": {
+    "primary_tok_s": 0.054,
+    "ttft": 0.0852
+   }
+  },
+  {
+   "breach_any": false,
+   "breach_cells": [],
+   "breach_tok_s": false,
+   "breach_ttft": false,
+   "cells": 12,
+   "id": "200739",
+   "max_cv_by_field": {
+    "primary_tok_s": 0.0483,
+    "ttft": 0.0704
+   }
+  },
+  {
+   "breach_any": false,
+   "breach_cells": [],
+   "breach_tok_s": false,
+   "breach_ttft": false,
+   "cells": 12,
+   "id": "231304",
+   "max_cv_by_field": {
+    "primary_tok_s": 0.0583,
+    "ttft": 0.0455
+   }
+  },
+  {
+   "breach_any": false,
+   "breach_cells": [],
+   "breach_tok_s": false,
+   "breach_ttft": false,
+   "cells": 12,
+   "id": "114004",
+   "max_cv_by_field": {
+    "primary_tok_s": 0.0379,
+    "ttft": 0.0753
+   }
+  },
+  {
+   "breach_any": true,
+   "breach_cells": [
+    {
+     "case": "decode_b1",
+     "cv": 0.0812,
+     "field": "ttft",
+     "side": "baseline"
+    }
+   ],
+   "breach_tok_s": false,
+   "breach_ttft": true,
+   "cells": 12,
+   "id": "122008",
+   "max_cv_by_field": {
+    "primary_tok_s": 0.0546,
+    "ttft": 0.0812
+   }
+  },
+  {
+   "breach_any": true,
+   "breach_cells": [
+    {
+     "case": "decode_b1",
+     "cv": 0.0855,
+     "field": "primary_tok_s",
+     "side": "baseline"
+    },
+    {
+     "case": "decode_b1",
+     "cv": 0.0881,
+     "field": "ttft",
+     "side": "baseline"
+    },
+    {
+     "case": "decode_b1",
+     "cv": 0.1052,
+     "field": "primary_tok_s",
+     "side": "candidate"
+    }
+   ],
+   "breach_tok_s": true,
+   "breach_ttft": true,
+   "cells": 12,
+   "id": "123009",
+   "max_cv_by_field": {
+    "primary_tok_s": 0.1052,
+    "ttft": 0.0881
+   }
+  },
+  {
+   "breach_any": true,
+   "breach_cells": [
+    {
+     "case": "decode_b1",
+     "cv": 0.092,
+     "field": "ttft",
+     "side": "baseline"
+    }
+   ],
+   "breach_tok_s": false,
+   "breach_ttft": true,
+   "cells": 12,
+   "id": "125002",
+   "max_cv_by_field": {
+    "primary_tok_s": 0.0587,
+    "ttft": 0.092
+   }
+  },
+  {
+   "breach_any": false,
+   "breach_cells": [],
+   "breach_tok_s": false,
+   "breach_ttft": false,
+   "cells": 12,
+   "id": "130001",
+   "max_cv_by_field": {
+    "primary_tok_s": 0.0548,
+    "ttft": 0.0777
+   }
+  }
+ ],
+ "hot_cells": [
+  {
+   "case": "decode_b1",
+   "draws": 5,
+   "field": "ttft",
+   "side": "baseline"
+  },
+  {
+   "case": "prefill_512",
+   "draws": 1,
+   "field": "primary_tok_s",
+   "side": "candidate"
+  },
+  {
+   "case": "prefill_512",
+   "draws": 1,
+   "field": "ttft",
+   "side": "candidate"
+  },
+  {
+   "case": "decode_b1",
+   "draws": 1,
+   "field": "primary_tok_s",
+   "side": "baseline"
+  },
+  {
+   "case": "decode_b1",
+   "draws": 1,
+   "field": "primary_tok_s",
+   "side": "candidate"
+  }
+ ],
+ "n_breach_cells": 9,
+ "n_draws": 11,
+ "note": "power is an upper bound: it models the perf_index bar and the CV rule only, not the case floors, rounds_not_consistent or the accuracy set",
+ "p_pass_bar_given_effect_2pct": {
+  "1.015": 0.6314875848345516,
+  "1.02": 0.5,
+  "1.03": 0.2509218406615349
+ },
+ "realized_power_2pct_by_rule": {
+  "no_cv_at_all": {
+   "1.015": 0.6315,
+   "1.020": 0.5,
+   "1.030": 0.2509
+  },
+  "shipped_all_fields": {
+   "1.015": 0.287,
+   "1.020": 0.2273,
+   "1.030": 0.1141
+  },
+  "tok_s_and_ttft_only_ttft_dropped": {
+   "1.015": 0.5167,
+   "1.020": 0.4091,
+   "1.030": 0.2053
+  },
+  "ttft_only_tok_s_dropped": {
+   "1.015": 0.287,
+   "1.020": 0.2273,
+   "1.030": 0.1141
+  }
+ }
+}
