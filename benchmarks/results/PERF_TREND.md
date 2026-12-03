@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 394**
+- accepted / 总轮次：**11 / 395**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -416,6 +416,7 @@
 | 392 | `161004` | 2026-12-03T16:14:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: the release-manifest refusal sat at step 4, after the bundle, registry and trend were written, so it left half a publish on disk. main() now has a step 0c that asks both board loaders before the first write and returns 1 naming the loader that refused (31549f9). --check hits it and --no-dashboard does not bypass it. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 393 | `162026` | 2026-12-03T16:23:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: the G4 invariant verdict gated --commit only after version_snapshot --latest had frozen a bundle, and the freeze target (pending[-1]) need not be the run --run-id names; step 0d now builds the registry in memory, dry-runs the identical latest-only snapshot to learn the target, and refuses before the allocator hands out an immutable vNNN (b5170d7). --check hits it and --no-registry does not bypass it. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 394 | `163054` | 2026-12-03T16:32:07 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: the registry's evidence column was built from names only, so a truncated or emptied comparison.json / no_gate.json was published as archived evidence for a gate whose proof is gone; _evidence now marks unreadable artifacts instead of vouching for them, with no change to the committed table (all 359 artifacts parse) (d342b55). No engine, gate, threshold or golden case changed; run_gate never started. |
+| 395 | `164007-r2` | 2026-12-03T16:41:26 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: a published row cites its TL approval in proposal_id while gates/<run_id>/proposals_decision.json records approved.id, and nothing compared them -- the publish that should catch a mismatch was the one copying it into the registry, trend and dashboard. main() now refuses a non-empty disagreement at step 0e, before any write (75e0427). No engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 
