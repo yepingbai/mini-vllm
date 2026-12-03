@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T22:45:11+0800",
+ "generated_at": "2026-12-03T22:45:12+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "10d9e22a",
-  "head_subject": "cycle 224006: live bundle chain bound to the board (rejected, no gate)"
+  "head_sha": "a0306d4e",
+  "head_subject": "bench: publish artifacts for 224006 (v011)"
  },
  "summary": {
   "cycles": 431,
