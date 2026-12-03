@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T02:25:17+0800",
+ "generated_at": "2026-12-04T02:25:18+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "a59a5fae",
-  "head_subject": "bench: record cycle 022102 (A52 ledger/artifact verdict, rejected)"
+  "head_sha": "a52dab39",
+  "head_subject": "bench: publish artifacts for 022102 (v011)"
  },
  "summary": {
   "cycles": 452,
