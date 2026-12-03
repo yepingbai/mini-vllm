@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T20:25:07+0800",
+ "generated_at": "2026-12-03T20:25:08+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "d0c76132",
-  "head_subject": "cycle 202001: A24 dashboard version inventory projection (rejected, no_gate)"
+  "head_sha": "bb28a6de",
+  "head_subject": "bench: publish artifacts for 202001 (v011)"
  },
  "summary": {
   "cycles": 417,
