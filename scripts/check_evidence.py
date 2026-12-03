@@ -27,7 +27,10 @@ into -- ``versions/vNNN/manifest.json``'s copied scalars and case triples,
 A12 binds a row to what the row cites (one row in this archive), A13 to what
 the publish chain froze from it (all of them), and neither document is read by
 any other check. It reports COHERENCE between two in-archive documents, never
-provenance: a row and its frozen copy rewritten together pass. (A11) every
+provenance: a row and its frozen copy rewritten together pass. (A17) the
+approval each row cites, re-read against the ``approved.id`` in its own cycle's
+``proposals_decision.json`` -- the binding that used to exist only as a line of
+publish output, where it reported the archive instead of judging it. (A11) every
 accepted row's ``perf_index`` must be
 reproduced exactly from that row's OWN stored ``primary_tok_s_values`` /
 ``ttft_values`` -- an unconditional, threshold-free ERROR -- and a seeded 95%
@@ -1688,6 +1691,81 @@ def check_ledger_accuracy(rep, paths, accuracy_counts=None):
                 f"producer would not accept", cert, "")
 
 
+def check_ledger_approval(rep, paths, approval_counts=None):
+    """A17: a row's cited approval must be the one its decision file recorded.
+
+    Every row states ``proposal_id`` -- the proposal the TL approved before
+    construction -- and the release chain repeats it, but the only comparison in
+    the tree lived in ``prelease_publish.proposal_approval_mismatch``, which
+    refuses the row being published and then merely *reports* the archive on
+    every later run.  A report in publish output is not a witness: the ledger is
+    append-only, so a row that cites an approval its decision file never granted
+    survives every green ``check_evidence``, which is how 151003 sat in the
+    archive as a mismatch that nothing judged.
+
+    Re-read here for every row: ``gates/<run_id>/proposals_decision.json``'s
+    ``approved.id`` against the row's ``proposal_id``.  The legacy era names an
+    approval ``<proposal>`` in the row and ``<run_id>-<proposal>`` in the file --
+    151003 is exactly that pair -- so one prefix convention is accepted rather
+    than reported as a defect of the row.  Under it the archive binds 20 rows and
+    mismatches none.
+
+    COVERAGE LIMIT, stated rather than implied: 339 rows cite a proposal whose
+    ``gates/<run_id>/proposals_decision.json`` does not exist (the dirs predate
+    the record, or the cycle filed none), and one decision file names no approved
+    id.  Those rows are counted, not accused: there is nothing to bind them to,
+    and inventing an error would blame the row for a document the archive never
+    kept.  ``approval_counts`` is [rows, bindable, matched, mismatched].
+    """
+    approval_counts = approval_counts if approval_counts is not None else []
+    approval_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return  # A10 already refuses an index that cannot be read
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        fp = os.path.join(root, name)
+        try:
+            with open(fp, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue  # ledger_integrity.py owns unreadable rows
+        if not isinstance(row, dict):
+            continue
+        cyc = str(row.get("run_id") or name[:-5])
+        approval_counts[0] += 1
+        decision_path = os.path.join(gates, cyc, "proposals_decision.json")
+        if not os.path.exists(decision_path):
+            continue
+        try:
+            with open(decision_path, encoding="utf-8") as f:
+                decision = json.load(f)
+        except (OSError, ValueError):
+            continue  # A10 owns an unreadable artifact
+        approved = (decision.get("approved") or {}).get("id") \
+            if isinstance(decision.get("approved"), dict) else None
+        if not isinstance(approved, str) or not approved:
+            continue
+        approval_counts[1] += 1
+        cited = str(row.get("proposal_id") or "")
+        if cited == approved or approved == f"{cyc}-{cited}":
+            approval_counts[2] += 1
+            continue
+        approval_counts[3] += 1
+        add(rep, cyc, "ERROR", "A17-approval-unbound",
+            f"row cites proposal {cited or '(blank)'} but "
+            f"gates/{cyc}/proposals_decision.json approved {approved}; the ledger "
+            f"is append-only, so this row would carry an approval nobody granted",
+            decision_path, "")
+
+
 def pid_is_ours(payload):
     """Whether ``payload``'s ``pid`` is even admissible evidence on this host (A2).
 
@@ -1855,7 +1933,7 @@ def load_baseline(path):
     return {k for k in b.get("known", []) if k.split(":", 1)[0] != "-"}, str(b.get("frozen_at", ""))
 def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ledger_counts=None, bind_counts=None, bundle_counts=None,
-        identity_counts=None, accuracy_counts=None):
+        identity_counts=None, accuracy_counts=None, approval_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -1869,6 +1947,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     identity_counts[:] = [0, 0]
     accuracy_counts = accuracy_counts if accuracy_counts is not None else []
     accuracy_counts[:] = [0, 0, 0, 0]
+    approval_counts = approval_counts if approval_counts is not None else []
+    approval_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -1921,6 +2001,10 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # A16 opens the one document every accepted row's witness already carries
     # and no arm above reads: the accuracy certificate in the cited gate dir.
     check_ledger_accuracy(rep, paths, accuracy_counts)
+    # A17 binds each row's cited approval to the decision file that granted it:
+    # the only comparison used to live in the publish tool's summary, where it
+    # reported the archive instead of judging it.
+    check_ledger_approval(rep, paths, approval_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -1986,11 +2070,12 @@ def main(argv=None):
     ap.add_argument("--baseline", default=BASELINE)
     a = ap.parse_args(argv)
     ledger_counts, bind_counts, bundle_counts, identity_counts, accuracy_counts = [], [], [], [], []
+    approval_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
         bundle_counts=bundle_counts, identity_counts=identity_counts,
-        accuracy_counts=accuracy_counts)
+        accuracy_counts=accuracy_counts, approval_counts=approval_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -2007,6 +2092,9 @@ def main(argv=None):
           f"{accuracy_counts[1]} certificate(s) re-read, "
           f"{accuracy_counts[2]} skipped as uncited legacy, "
           f"{accuracy_counts[3]} not admitted as exact")
+    print(f"approval: {approval_counts[0]} row(s) considered, "
+          f"{approval_counts[1]} bindable to a decision file, "
+          f"{approval_counts[2]} matched, {approval_counts[3]} unbound")
     hard = [f for f in rep if f["level"] == "ERROR"]
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")
