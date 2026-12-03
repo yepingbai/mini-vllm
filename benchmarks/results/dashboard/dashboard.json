@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T16:14:33+0800",
+ "generated_at": "2026-12-03T16:14:39+0800",
  "git": {
-  "branch": "bench-dev-improved-161004-agent1",
-  "head_sha": "31549f92",
-  "head_subject": "publish: refuse an unreadable release manifest before the first write"
+  "branch": "prerelease",
+  "head_sha": "bc6a5c7c",
+  "head_subject": "bench: record cycle 161004 (rejected, no-gate) and publish artifacts"
  },
  "summary": {
   "cycles": 392,
