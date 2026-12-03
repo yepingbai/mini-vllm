@@ -3822,6 +3822,88 @@ def check_dashboard_chain(rep, paths, chain_counts=None):
         "benchmarks/results/dashboard/dashboard.json's cumulative chain disagrees "
         "with its own rows: " + "; ".join(out[:5]), bpath, "")
 
+def _a34_delta(now, before):
+    """The board's own delta text, '%+.1f%% vs #1', or '' when either side is null."""
+    if not now or not before:
+        return ""
+    return f"{(now / before - 1.0) * 100:+.1f}% vs #1"
+
+
+def check_dashboard_summary(rep, paths, summary_counts=None):
+    """A34: dashboard.json's summary names the row it summarises, and how far it came.
+
+    ``build_model`` picks ``measured`` by walking the board backwards to the newest
+    row where *any* case has a candidate value -- a different row from the newest
+    row, and from the newest accepted one -- then quotes that row's ``perf_index``,
+    its ``run_id``, its three candidate values, and three deltas computed against
+    the *first* row in board order (``+198.9% vs #1``).  A22 binds the summary's
+    counts and A27 the KPI cells above them, but nothing re-derived which row the
+    summary was speaking about or the deltas it reports: a board summarising its
+    previous publish would still look complete, and the delta text is the page's
+    only claim about how far the release has travelled.
+
+    A34 re-walks the board for ``measured`` with the writer's rule, ties
+    ``latest_cycle``/``latest_perf_index``/``b1``/``b8``/``prefill_ms`` to that row,
+    and recomputes each delta at the writer's ``%+.1f%% vs #1`` against the board's
+    own first row -- an empty string when either side is unmeasured.
+    Codes: ``A34-dashboard-summary-drift`` and ``A34-dashboard-summary-unreadable``.
+
+    ``summary_counts`` is [boards, values, matched, unreadable].
+    """
+    summary_counts = summary_counts if summary_counts is not None else []
+    summary_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    bpath = os.path.join(repo, "benchmarks", "results", "dashboard", "dashboard.json")
+    if not os.path.exists(bpath):
+        return
+    try:
+        with open(bpath, encoding="utf-8") as f:
+            board = json.load(f)
+    except (OSError, ValueError):
+        summary_counts[3] += 1
+        return
+    rows = board.get("cycles") if isinstance(board, dict) else None
+    summary = board.get("summary") if isinstance(board, dict) else None
+    if not isinstance(rows, list) or not rows or not isinstance(summary, dict):
+        summary_counts[3] += 1
+        return
+    summary_counts[0] = 1
+    measured = None
+    for row in reversed(rows):
+        if not isinstance(row, dict):
+            continue
+        if any(_a22_num(row.get(key)) is not None
+               for key in ("b1", "b8", "prefill_ms")):
+            measured = row
+            break
+    first = rows[0] if isinstance(rows[0], dict) else {}
+    out = []
+    wants = [("latest_cycle", measured.get("run_id") if measured else None),
+             ("latest_perf_index", measured.get("perf_index") if measured else None)]
+    for key, delta_key in (("b1", "b1_delta"), ("b8", "b8_delta"),
+                           ("prefill_ms", "prefill_delta")):
+        now = measured.get(key) if measured else None
+        before = first.get(key)
+        wants.append((key, now))
+        wants.append((delta_key, _a34_delta(now, before)))
+    for key, want in wants:
+        summary_counts[1] += 1
+        got = summary.get(key)
+        if got == want:
+            summary_counts[2] += 1
+        else:
+            where = (f"row {measured.get('run_id')!r}" if measured and key in
+                     ("latest_cycle", "latest_perf_index") else "the board's own rows")
+            out.append(f"summary.{key} is {got!r}; {where} imply {want!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A34-dashboard-summary-drift",
+        "benchmarks/results/dashboard/dashboard.json's summary disagrees with the "
+        "row it summarises: " + "; ".join(out[:5]), bpath, "")
+
 
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
@@ -4181,7 +4263,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         versions_counts=None, live_counts=None, index_counts=None,
         board_counts=None, heat_counts=None,
         table_counts=None, range_counts=None,
-        cv_counts=None, cell_counts=None, chain_counts=None):
+        cv_counts=None, cell_counts=None, chain_counts=None,
+        summary_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -4229,6 +4312,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     cell_counts[:] = [0, 0, 0, 0, 0]
     chain_counts = chain_counts if chain_counts is not None else []
     chain_counts[:] = [0, 0, 0, 0, 0]
+    summary_counts = summary_counts if summary_counts is not None else []
+    summary_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -4322,6 +4407,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_index_heat_cells(rep, paths, cell_counts)
     # A33 re-derives the board's cumulative chain from the rows that build it.
     check_dashboard_chain(rep, paths, chain_counts)
+    # A34 re-derives which row the summary speaks about, and its deltas.
+    check_dashboard_summary(rep, paths, summary_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -4404,6 +4491,7 @@ def main(argv=None):
     cv_counts = []
     cell_counts = []
     chain_counts = []
+    summary_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -4416,7 +4504,8 @@ def main(argv=None):
         index_counts=index_counts, board_counts=board_counts,
         heat_counts=heat_counts, table_counts=table_counts,
         range_counts=range_counts, cv_counts=cv_counts,
-        cell_counts=cell_counts, chain_counts=chain_counts)
+        cell_counts=cell_counts, chain_counts=chain_counts,
+        summary_counts=summary_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -4483,6 +4572,9 @@ def main(argv=None):
           f"{chain_counts[1]} row(s), {chain_counts[2]} value(s) re-derived from "
           f"the board's own rows, {chain_counts[3]} matched, "
           f"{chain_counts[4]} unreadable")
+    print(f"dashboard-summary: {summary_counts[0]} board(s) considered, "
+          f"{summary_counts[1]} value(s) re-derived from the board's own rows, "
+          f"{summary_counts[2]} matched, {summary_counts[3]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
