@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T08:44:36+0800",
+ "generated_at": "2026-12-03T08:51:43+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "c560bfaa",
-  "head_subject": "wip(gate-instrument): pinning route closed; passive wait costs 30% (084003)"
+  "head_sha": "ee0fefeb",
+  "head_subject": "wip(gate-instrument): archive rejects the b1 episode reading (085003)"
  },
  "summary": {
-  "cycles": 347,
+  "cycles": 348,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4175,6 +4175,18 @@
    "n": 347,
    "run_id": "084003",
    "created_at": "2026-12-03T08:43:41+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 348,
+   "run_id": "085003",
+   "created_at": "2026-12-03T08:50:49+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
