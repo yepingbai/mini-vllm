@@ -65,3 +65,27 @@ def test_a_cycle_without_a_decision_file_has_nothing_to_bind(tmp_path, monkeypat
     monkeypatch.setattr(pp, "GATES", tmp_path / "gates")
     monkeypatch.setattr(pp, "LEDGER", ledger)
     assert pp.proposal_approval_mismatch("164007-r2") is None
+
+
+def test_the_archive_reports_the_one_known_disagreement(monkeypatch):
+    """The autouse conftest redirects pp.GATES, so point it back at the archive."""
+    """Append-only history: 151003 cites a profile its decision file never approved.
+
+    Pinned on purpose -- this is the audit contract, not a convenience. The
+    report exists because no publish can repair the row, and a buried defect is
+    indistinguishable from no defect.
+    """
+    root = Path(__file__).resolve().parent.parent
+    monkeypatch.setattr(pp, "GATES", root / "benchmarks" / "results" / "gates")
+    monkeypatch.setattr(pp, "LEDGER", root / "benchmarks" / "ledger")
+    messages = pp.archive_proposal_mismatches()
+    assert len(messages) == 1
+    assert "151003" in messages[0]
+    assert "profile-attribution" in messages[0] and "151003-profile-attribution" in messages[0]
+
+
+def test_a_bound_archive_reports_nothing(tmp_path, monkeypatch):
+    gates, ledger = _tree(tmp_path)
+    monkeypatch.setattr(pp, "GATES", gates)
+    monkeypatch.setattr(pp, "LEDGER", ledger)
+    assert pp.archive_proposal_mismatches() == []

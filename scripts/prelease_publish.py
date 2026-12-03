@@ -424,6 +424,21 @@ def proposal_approval_mismatch(run_id: str) -> str | None:
     )
 
 
+def archive_proposal_mismatches() -> list[str]:
+    """Every archived row whose cited approval its decision file never recorded.
+
+    0e refuses this for the row being published.  The archive itself can already
+    hold one -- 151003 cites ``profile-attribution`` where its decision file
+    approved ``151003-profile-attribution`` -- and the ledger is append-only, so
+    no publish can repair it.  Reporting it on every run is what keeps the defect
+    visible instead of buried in a row nothing re-reads; it is deliberately not a
+    refusal, because a ledger that cannot be corrected must not wedge the cycle.
+    """
+    if not LEDGER.is_dir():
+        return []
+    return [msg for msg in (proposal_approval_mismatch(p.stem) for p in sorted(LEDGER.glob("*.json"))) if msg]
+
+
 def unfrozen_bundles() -> list[str]:
     """Accepted cycles whose immutable ``versions/vNNN`` bundle is missing.
 
@@ -768,6 +783,16 @@ def main() -> int:
             say("refusing to publish: record_ledger.py must cite the proposal the TL approved, "
                 "because this row is the approval every later reader repeats")
             return 1
+
+    # the archive's own binding, reported rather than refused --------------- #
+    mismatches = archive_proposal_mismatches()
+    if mismatches:
+        say(f"! proposal binding: {len(mismatches)} archived row(s) cite an approval their "
+            "decision file never recorded (append-only ledger, reported not repaired):")
+        for message in mismatches[:3]:
+            say(f"  {message}")
+        if len(mismatches) > 3:
+            say(f"  ... {len(mismatches) - 3} more")
 
     # 1) version bundle --------------------------------------------------- #
     unfrozen: list[str] = []
