@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T10:21:26+0800",
+ "generated_at": "2026-12-03T10:31:23+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "fcd81678",
-  "head_subject": "wip(verification): pairing decomposition — b1 carries common-mode drift (rho 0.70) but b8 does not (0.11), so re-drawing on a quiet host cannot fix b8 jitter; reps and rounds are the same currency"
+  "head_sha": "0ea4d765",
+  "head_subject": "wip(verification): 18 draws cleared the bar, 4 landed — aux rules reject 78% of bar-clearers whose true effect is 1.067; buying samples lowers yield per hour"
  },
  "summary": {
-  "cycles": 357,
+  "cycles": 358,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4295,6 +4295,18 @@
    "n": 357,
    "run_id": "102001-r2",
    "created_at": "2026-12-03T10:21:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 358,
+   "run_id": "103001",
+   "created_at": "2026-12-03T10:31:19+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
