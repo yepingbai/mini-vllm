@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T21:51:51+0800",
+ "generated_at": "2026-12-03T21:53:42+0800",
  "git": {
-  "branch": "bench-dev-improved-215001-agent1",
-  "head_sha": "c3a9c760",
-  "head_subject": "check_evidence: bind dashboard.json's cumulative chain (A33)"
+  "branch": "prerelease",
+  "head_sha": "82dcebcc",
+  "head_subject": "bench: record cycle 215001 -- A33 binds the board's cumulative chain"
  },
  "summary": {
   "cycles": 426,
