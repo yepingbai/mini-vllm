@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T21:43:41+0800",
+ "generated_at": "2026-12-03T21:46:49+0800",
  "git": {
-  "branch": "bench-dev-improved-214003-agent1",
-  "head_sha": "6297c02c",
-  "head_subject": "check_evidence: bind the heat table's ratio cells and metric tips (A32)"
+  "branch": "prerelease",
+  "head_sha": "0e78fb15",
+  "head_subject": "bench: record cycle 214003 -- A32 binds the heat body's ratios and tips"
  },
  "summary": {
   "cycles": 425,
