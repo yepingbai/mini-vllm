@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T15:08:38+0800",
+ "generated_at": "2026-12-03T15:16:55+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "b22c8673",
-  "head_subject": "docs(analysis): CV refusals are draw-local, not a waitable episode (150001)"
+  "branch": "bench-dev-improved-151003-agent1",
+  "head_sha": "31c172ee",
+  "head_subject": "prerelease: publish cycle 150001 artifacts"
  },
  "summary": {
-  "cycles": 385,
+  "cycles": 386,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -4631,6 +4631,18 @@
    "n": 385,
    "run_id": "150001",
    "created_at": "2026-12-03T15:07:13+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 386,
+   "run_id": "151003",
+   "created_at": "2026-12-03T15:16:53+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
