@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T14:53:32+0800",
+ "generated_at": "2026-12-03T14:55:50+0800",
  "git": {
-  "branch": "bench-dev-improved-145007-agent1",
-  "head_sha": "268b8927",
-  "head_subject": "prerelease: publish cycle 144009 artifacts"
+  "branch": "prerelease",
+  "head_sha": "1a3e3461",
+  "head_subject": "docs(analysis): host load is a regime marker, not an admission signal (145007)"
  },
  "summary": {
   "cycles": 384,
