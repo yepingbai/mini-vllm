@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T13:32:01+0800",
+ "generated_at": "2026-12-03T13:33:09+0800",
  "git": {
-  "branch": "bench-dev-improved-133009-agent1",
-  "head_sha": "847ef37d",
-  "head_subject": "chore(bench): publish cycle 132013 dashboard diff"
+  "branch": "prerelease",
+  "head_sha": "8638d83e",
+  "head_subject": "cycle 133009: allocator tuning is not a lever (no gate)"
  },
  "summary": {
   "cycles": 376,
