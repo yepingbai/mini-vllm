@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T20:54:18+0800",
+ "generated_at": "2026-12-03T20:57:07+0800",
  "git": {
-  "branch": "bench-dev-improved-205005-agent1",
-  "head_sha": "c1808192",
-  "head_subject": "feat(evidence): A27 binds the front board's headline KPI strip"
+  "branch": "prerelease",
+  "head_sha": "1f1d82f3",
+  "head_subject": "bench: cycle 205005 artifacts (A27 index-board strip, no_gate)"
  },
  "summary": {
   "cycles": 420,
