@@ -5268,6 +5268,77 @@ def check_registry_digest(rep, paths, regdigest_counts=None):
         f"summarises and every table derived from it is a row short")
 
 
+def check_registry_projection(rep, paths, regproj_counts=None):
+    """A45: every row of the committed gate registry must be a ledger row.
+
+    A44 pins the registry's digest to the ledger *bytes*, which says only that
+    the registry was built from this archive.  It says nothing about the
+    projection itself: the registry's table states, per cycle, the run id, the
+    decision and the timestamp of the row it summarises, and those three are what
+    every reader takes from it.  A registry whose entries were edited, reordered
+    or truncated keeps its digest valid, so the published table could disagree
+    with the archive it claims to project and check_evidence would still pass.
+    This arm re-derives the projection from the rows: the entry set must be the
+    row set, and each entry's run_id, decision and created_at must be its row's.
+
+    ``regproj_counts`` is [registries, values compared, matched, unreadable].
+    """
+    regproj_counts = regproj_counts if regproj_counts is not None else []
+    regproj_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    path = os.path.join(os.path.dirname(root), "results", "gate_registry.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            entries = (json.load(f) or {}).get("entries")
+    except (OSError, ValueError, AttributeError):
+        regproj_counts[3] += 1
+        return
+    if not isinstance(entries, list):
+        regproj_counts[3] += 1
+        return
+    rows = {str(e["run_id"]): e for e in _version_rows(root)}
+    regproj_counts[0] = 1
+    out = []
+    seen = []
+    for n, entry in enumerate(entries, 1):
+        if not isinstance(entry, dict):
+            regproj_counts[1] += 3
+            out.append(f"entry {n} is not an object")
+            continue
+        run_id = str(entry.get("run_id") or "")
+        seen.append(run_id)
+        row = rows.get(run_id)
+        for label, seen_val, key in (("run id", run_id, None),
+                                     ("decision", entry.get("decision"), "decision"),
+                                     ("created at", entry.get("created_at"), "created_at")):
+            regproj_counts[1] += 1
+            want = run_id if key is None else str(row.get(key) or "") if row else None
+            if row is not None and seen_val == want:
+                regproj_counts[2] += 1
+            else:
+                out.append(f"registry entry {n} {label} is {seen_val!r}, "
+                           f"{'the ledger has no run ' + run_id if row is None else 'the row says ' + repr(want)}")
+    missing = [r for r in rows if r not in seen]
+    dupes = sorted({r for r in seen if seen.count(r) > 1})
+    regproj_counts[1] += 2
+    if not missing:
+        regproj_counts[2] += 1
+    else:
+        out.append(f"{len(missing)} ledger row(s) are missing from the registry: "
+                   f"{', '.join(sorted(missing)[:5])}")
+    if not dupes:
+        regproj_counts[2] += 1
+    else:
+        out.append(f"the registry lists {', '.join(dupes[:5])} more than once")
+    if not out:
+        return
+    add(rep, "gate_registry", "ERROR", "A45-registry-projection-drift",
+        f"benchmarks/results/gate_registry.json no longer projects the ledger: "
+        f"{'; '.join(out[:5])}")
+
+
 def check_version_metrics_identity(rep, paths, csvid_counts=None):
     """A43: a bundle's metrics.csv must label, unit and direct each case as itself.
 
@@ -5701,7 +5772,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         summary_counts=None, timeline_counts=None,
         endpoint_counts=None, dot_counts=None, livechain_counts=None,
         vtrend_counts=None, vreadme_counts=None, vdash_counts=None,
-        rowclaim_counts=None, csvid_counts=None, regdigest_counts=None):
+        rowclaim_counts=None, csvid_counts=None, regdigest_counts=None,
+        regproj_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -5771,6 +5843,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     csvid_counts[:] = [0, 0, 0, 0]
     regdigest_counts = regdigest_counts if regdigest_counts is not None else []
     regdigest_counts[:] = [0, 0, 0, 0]
+    regproj_counts = regproj_counts if regproj_counts is not None else []
+    regproj_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -5886,6 +5960,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_metrics_identity(rep, paths, csvid_counts)
     # A44 binds the committed gate registry to the archive it pins.
     check_registry_digest(rep, paths, regdigest_counts)
+    # A45 binds the registry's own rows to the rows it projects.
+    check_registry_projection(rep, paths, regproj_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -5979,6 +6055,7 @@ def main(argv=None):
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
+    regproj_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -5997,7 +6074,7 @@ def main(argv=None):
         livechain_counts=livechain_counts, vtrend_counts=vtrend_counts,
         vreadme_counts=vreadme_counts, vdash_counts=vdash_counts,
         rowclaim_counts=rowclaim_counts, csvid_counts=csvid_counts,
-        regdigest_counts=regdigest_counts)
+        regdigest_counts=regdigest_counts, regproj_counts=regproj_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -6092,6 +6169,9 @@ def main(argv=None):
     print(f"version-dashboard: {vdash_counts[0]} bundle(s), "
           f"{vdash_counts[1]} value(s) compared with the archive rows, "
           f"{vdash_counts[2]} matched, {vdash_counts[3]} unreadable")
+    print(f"registry-projection: {regproj_counts[0]} registr(y/ies), "
+          f"{regproj_counts[1]} value(s) compared with the rows they project, "
+          f"{regproj_counts[2]} matched, {regproj_counts[3]} unreadable")
     print(f"registry-digest: {regdigest_counts[0]} registr(y/ies), "
           f"{regdigest_counts[1]} value(s) compared with the ledger bytes, "
           f"{regdigest_counts[2]} matched, {regdigest_counts[3]} unreadable")
