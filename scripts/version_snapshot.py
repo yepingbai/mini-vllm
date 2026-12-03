@@ -271,6 +271,49 @@ def _gate_bar(cycle: dict) -> float:
     return GATE if recorded is None else recorded
 
 
+def _model_arg(cycle: dict):
+    """The ``--model`` the row's own gate argv recorded, or ``None``."""
+    provenance = cycle.get("provenance") if isinstance(cycle.get("provenance"), dict) else {}
+    argv = provenance.get("argv")
+    if not isinstance(argv, list):
+        return None
+    for index, item in enumerate(argv):
+        text = str(item)
+        if text == "--model" and index + 1 < len(argv):
+            return str(argv[index + 1])
+        if text.startswith("--model="):
+            return text.split("=", 1)[1]
+    return None
+
+
+def _contract(cycle: dict) -> dict:
+    """What the bundle claims it measured, taken from the row where the row says.
+
+    ``manifest["contract"]`` was a literal: model ``Qwen3-0.6B``, fp32, cpu, 8
+    threads.  It is the release's statement of the conditions every ratio in the
+    bundle was produced under, and nothing on disk disputed it -- not the row,
+    not a checker.  The row records two of the four: ``provenance.argv`` names
+    the ``--model`` the gate was pointed at, and ``config.threads`` the thread
+    count.  Both are copied when present, so a run against another checkpoint or
+    another thread count freezes what it ran, not what this writer was compiled
+    with.  ``dtype`` and ``device`` are recorded nowhere in the archive and stay
+    constants; the seven legacy bundles (v001-v007) predate ``provenance`` and
+    ``config`` entirely, so the literal remains the fallback rather than a
+    refusal.
+    """
+    contract = {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}
+    model = _model_arg(cycle)
+    if model:
+        name = os.path.basename(model.rstrip("/")) or os.path.basename(model)
+        if name:
+            contract["model"] = name
+    config = cycle.get("config") if isinstance(cycle.get("config"), dict) else {}
+    threads = _num(config.get("threads"))
+    if threads is not None:
+        contract["threads"] = int(threads)
+    return contract
+
+
 def _accuracy_text(accuracy) -> str:
     if not isinstance(accuracy, dict):
         return ""
@@ -477,7 +520,7 @@ def build_bundle(
             for case in CASES
         },
         "gate": _gate_bar(cycle),
-        "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8},
+        "contract": _contract(cycle),
         "ledger_entry": _ledger_entry(cycle["run_id"], ledger_dir),
         "files": list(BUNDLE_FILES),
     }

@@ -1000,6 +1000,41 @@ def _a13_gate(row):
     return _a13_float(config.get("min_perf_index"))
 
 
+def _a13_contract(row):
+    """The two ``manifest["contract"]`` keys the row itself records.
+
+    ``version_snapshot._contract`` used to stamp a literal -- model
+    ``Qwen3-0.6B``, fp32, cpu, 8 threads -- as the conditions every ratio in the
+    bundle was produced under, and no checker read it.  The row records two of
+    the four: ``provenance.argv``'s ``--model`` (copied as its basename) and
+    ``config.threads``.  Those are re-derived here; ``dtype`` and ``device`` are
+    recorded nowhere in the archive and are left to the writer.  A row that
+    records neither (the seven v001-v007 bundles) yields nothing and is skipped
+    rather than accused, because the literal was the writer's only input there.
+    """
+    out = {}
+    provenance = row.get("provenance") if isinstance(row.get("provenance"), dict) else {}
+    argv = provenance.get("argv")
+    if isinstance(argv, list):
+        for index, item in enumerate(argv):
+            text = str(item)
+            value = None
+            if text == "--model" and index + 1 < len(argv):
+                value = str(argv[index + 1])
+            elif text.startswith("--model="):
+                value = text.split("=", 1)[1]
+            if value:
+                name = os.path.basename(value.rstrip("/")) or os.path.basename(value)
+                if name:
+                    out["model"] = name
+                    break
+    config = row.get("config") if isinstance(row.get("config"), dict) else {}
+    threads = _a13_float(config.get("threads"))
+    if threads is not None:
+        out["threads"] = int(threads)
+    return out
+
+
 def _a13_scalars(row, run_id):
     """The row-side values the manifest copied, as the writer built each one."""
     acc = row.get("accuracy") if isinstance(row.get("accuracy"), dict) else {}
@@ -1084,6 +1119,20 @@ def _a13_manifest_drift(row, manifest, run_id):
     elif cv_got is not None and abs(cv_got - cv_want) > A13_CV_TOL:
         out.append(f"cv_max: bundle {cv_got!r} vs row {cv_want!r} "
                    f"(2dp half-ulp is {A13_CV_TOL:g})")
+    # What the bundle says it measured.  ``contract`` is the conditions under
+    # which every ratio in the bundle was produced; the row's argv names the
+    # checkpoint and ``config.threads`` the thread count, so those two are
+    # re-read rather than taken on the writer's word.  dtype/device are recorded
+    # nowhere and stay unchecked.
+    contract = manifest.get("contract")
+    contract = contract if isinstance(contract, dict) else {}
+    for key, want in _a13_contract(row).items():
+        got = contract.get(key)
+        if key == "threads":
+            if _a13_float(got) != float(want):
+                out.append(f"contract.threads: bundle {got!r} vs row {want!r}")
+        elif got != want:
+            out.append(f"contract.{key}: bundle {got!r} vs row {want!r}")
     for key in ("candidate_sha", "baseline_sha"):
         if manifest.get(key) != exp[key]:
             out.append(f"{key}: bundle {manifest.get(key)!r} vs row {exp[key]!r}")
