@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T21:22:23+0800",
+ "generated_at": "2026-12-03T21:25:35+0800",
  "git": {
-  "branch": "bench-dev-improved-212001-agent1",
-  "head_sha": "6e37bcc7",
-  "head_subject": "feat(evidence): A30 binds the cycle table's measured cells"
+  "branch": "prerelease",
+  "head_sha": "757341c6",
+  "head_subject": "bench: cycle 212001 artifacts, measured counts after publish (423 rows, 1269 cells)"
  },
  "summary": {
   "cycles": 423,
