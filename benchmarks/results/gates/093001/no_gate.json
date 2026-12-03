@@ -1,0 +1,68 @@
+{
+ "cycle": "093001",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-093001-agent1",
+ "base_sha": "0cba505",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、零新测量（只读档案：82 条带未落地代码的分支干了什么、被什么判据否决）。",
+ "one_variable": "none built。本轮把 090007 的『83 条分支带未落地代码』拆成可执行的清单：哪些是可以删的死杠杆、哪些是被错位判据埋掉的工程活、哪一条是真正没量过的杠杆。",
+ "branch_triage": {
+  "path": "benchmarks/results/gates/093001/branch_triage.json",
+  "doc": "docs/BRANCH_TRIAGE.md",
+  "base": "prerelease",
+  "n_branches": 356,
+  "n_with_unlanded_code": 82,
+  "n_clusters": 54,
+  "buckets": {
+   "perf_lever": 35,
+   "gate_tool": 5,
+   "correctness_fix": 19,
+   "api": 13,
+   "bookkeeping": 10
+  },
+  "registered_lever_branches": 34,
+  "unregistered_lever_branches": [
+   {
+    "run_id": "025005",
+    "lever": "wip(embed_head): pad batch-1 LM head to 2-row GEMM (skip serial GEMV)"
+   }
+  ],
+  "judged_by_wrong_criterion": 37,
+  "conclusions": [
+   "82 条带代码的分支里只有 35 条是性能杠杆，其中 34 条能对上 CLOSED_DOORS 的已关闭门",
+   "37 条（19 正确性修复 + 13 API + 5 门禁工具）是被 perf_index 这个判据否决的，而门禁对它们没有分辨率——按现状永远不会落地",
+   "唯一未登记的杠杆 025005（b1 head 由 M=1 GEMV 补成 M=2 GEMM）在算术上只能值 ~1.01，不值得再烧门禁，只值得一次微基准",
+   "同一门被反复重提的次数可以量化（cd#3/cd#16/cd#15 是重灾区），这是『重开规则』真正该看的输入"
+  ]
+ },
+ "changed_files": [
+  "docs/BRANCH_TRIAGE.md",
+  "benchmarks/results/gates/093001/branch_triage.py",
+  "benchmarks/results/gates/093001/branch_triage.json",
+  "benchmarks/results/gates/093001/no_gate.json",
+  "benchmarks/results/gates/093001/pytest.json",
+  "benchmarks/ledger/093001.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/093001/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat 0cba505 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/093001/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改；分析脚本只读 git plumbing 与 benchmarks/ledger/*.json",
+  "新提案（fixes 通道）是 DRAFT，未改 CYCLE_RUNBOOK.md、未改任何判定"
+ ],
+ "reason": "090007 数出『83 条分支仍带未落地代码』，但没回答那 83 条在干什么；合同不许删分支，所以这个堆只会长，人类无法动手。本轮用 git cherry patch-id 取未落地补丁，按 diff hunk 的 (文件, 所在 def) 签名聚成 54 簇，关联台账判决与 pi，再用逐条对应 CLOSED_DOORS #1-#16 的关键字表判是否已关闭，并按提交主题分五类：性能杠杆 35、门禁工具 5、正确性修复 19、API 13、纯记账残留 10。主要发现是这堆不是 82 次失败实验，而是 35 次失败实验 + 37 件被错位判据否决的工程活：eos 归一化(182416)、min_tokens 未满足时 eos/stop 泄漏进补全(152002)、block_size=1 的按 token 分块(154326)、关闭的 top_k 被钳到 1(135205)、repetition_penalty<1(140001)、客户端断连不中止序列(153137/022616)、detokenizer 遇改写 stop 冻住(160003/220932)、拒绝服务不了的 model 串(232002) 等，门禁的 perf_index 对它们没有分辨率，跑一百次也还是 rejected。据此写 DRAFT 提案：单开 fixes 通道（pytest + 行为测试，不跑门禁、不占版本号、pi 记 -），并写明被用来偷渡性能改动的缓解。性能杠杆侧 34 条都对得上已关闭门（cd#3/cd#16/cd#15 是重灾区，可量化），唯一未登记的 025005 是把 b1 head 从 M=1 GEMV 补成 M=2 GEMM，补行不减字节、同族已测收益 ±3%，折算 ~1.01，不值得再烧门禁，只值得一次微基准。未合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "上一轮我把『83 条分支带未落地代码』当结论交了出去，却从没打开看过其中任何一条的 diff——如果里面躺着的是用户可见的 bug，那这个循环在过去几百轮里一直在用性能尺子量正确性，还把量出来是 rejected 当成结论。",
+  "before_after": "before: '83 of 355 cycle branches still carry unlanded code; the contract forbids deleting them.' after: '82 条带代码分支 = 35 性能杠杆（34 条已登记死路，1 条算术上只值 ~1.01）+ 5 门禁工具 + 19 正确性修复 + 13 API，后 37 件被 perf_index 否决而门禁对其无分辨率，按现状永不落地；清单与 fixes 通道提案已写成 DRAFT。'"
+ },
+ "next_variable": "若人类批 fixes 通道：下一轮先挑 182416（eos 归一化）或 152002（min_tokens 泄漏）落地，判据 pytest + 新增行为测试。若人类不批：下一轮做 093001 §5 留下的两件事之一——(a) 用 git log --all --source 的补丁等价性追那 10 条『纯记账残留』是否吞掉了代码改动；(b) 把 cd#3/cd#16/cd#15 上 34 条重试按『当时 pi 与 ceiling 的距离』排序，给出如果重开规则放宽到 1.02 时的翻案成本清单。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；triage 脚本可复跑（约 35 s，356 次 git cherry + 82 次 diff）。"
+}
