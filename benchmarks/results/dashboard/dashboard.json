@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T12:36:17+0800",
+ "generated_at": "2026-12-03T12:36:35+0800",
  "git": {
-  "branch": "bench-dev-improved-123009-agent1",
-  "head_sha": "8eedfe9b",
-  "head_subject": "chore(bench): publish cycle 122008 dashboard diff"
+  "branch": "prerelease",
+  "head_sha": "afb7bdfb",
+  "head_subject": "wip(bench): cycle 123009 - quiet-host draw kills the 'wait for an idle box' hypothesis"
  },
  "summary": {
   "cycles": 370,
