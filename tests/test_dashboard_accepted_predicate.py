@@ -75,6 +75,11 @@ def _row(run_id: str = "900001", **over) -> dict:
             for case in dash.CASES
         },
         "accuracy": {"exact": 12, "total": 12, "passed": True},
+        # A real accepted row names the code it measured; version_snapshot now
+        # refuses to freeze a bundle whose candidate/base sha is absent or the
+        # em-dash sentinel load_cycles substitutes for one.
+        "candidate": {"sha": "a" * 40, "branch": "bench-dev-improved-225001-agent1", "dirty": False},
+        "baseline": {"sha": "b" * 40, "branch": "prerelease", "dirty": False},
         "gates": {
             "G0_scope": True,
             "G1_tests": None,
