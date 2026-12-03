@@ -1041,6 +1041,25 @@ def _a13_manifest_drift(row, manifest, run_id):
     elif not math.isclose(pi_got, exp["perf_index"], rel_tol=A13_TOL[0],
                           abs_tol=A13_TOL[1]):
         out.append(f"perf_index: bundle {pi_got!r} vs row {exp['perf_index']!r}")
+    # The bundle's full commit, when it records one.  The 8-char prefix above
+    # cannot distinguish two commits that share it, so the full value is compared
+    # to the row directly and required to agree with the prefix beside it.  The
+    # eleven v001-v011 bundles predate the key and are skipped, not accused.
+    for key, prefix_key, block_key in (
+        ("candidate_sha_full", "candidate_sha", "candidate"),
+        ("baseline_sha_full", "baseline_sha", "baseline"),
+    ):
+        full = str(manifest.get(key) or "").strip()
+        if not full:
+            continue
+        prefix = str(manifest.get(prefix_key) or "")
+        if not full.startswith(prefix):
+            out.append(f"{key}: bundle {full!r} does not start with its own "
+                       f"{prefix_key} {prefix!r}")
+        block = row.get(block_key) if isinstance(row.get(block_key), dict) else {}
+        row_full = str(block.get("sha") or "").strip()
+        if row_full != full:
+            out.append(f"{key}: bundle {full!r} vs row {row_full!r}")
     if manifest.get("accuracy") != exp["accuracy"]:
         out.append(f"accuracy: bundle {manifest.get('accuracy')!r} vs row "
                    f"{exp['accuracy']!r}")

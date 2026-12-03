@@ -456,6 +456,12 @@ def build_bundle(
         "cumulative": cycle["cumulative"],
         "candidate_sha": cycle.get("sha") or "",
         "baseline_sha": cycle.get("base_sha") or "",
+        # The full commit, beside the 8-char display prefix the older bundles
+        # froze.  ``load_cycles`` keeps the truncated form for the dashboard, and
+        # a bundle that records only that prefix can never be checked past it --
+        # so the identity is recorded twice and A13 requires the two to agree.
+        "candidate_sha_full": cycle.get("sha_full") or "",
+        "baseline_sha_full": cycle.get("base_sha_full") or "",
         "baseline_ref": _baseline_ref(cycle),
         "proposal_id": cycle.get("proposal_id") or "",
         "agent": cycle.get("agent") or "",

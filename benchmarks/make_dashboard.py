@@ -241,7 +241,12 @@ def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
             # still froze a manifest claiming prerelease.
             "provenance": entry.get("provenance") if isinstance(entry.get("provenance"), dict) else {},
             "sha": _short_sha((entry.get("candidate") or {}).get("sha")),
+            # Carried for version_snapshot: the bundle only ever recorded the
+            # 8-char display prefix, so which commit was measured could not be
+            # established beyond its first four bytes of hex.
+            "sha_full": str((entry.get("candidate") or {}).get("sha") or "").strip(),
             "base_sha": _short_sha((entry.get("baseline") or {}).get("sha")),
+            "base_sha_full": str((entry.get("baseline") or {}).get("sha") or "").strip(),
             "reason": str(entry.get("reason") or ""),
             "notes": str(entry.get("notes") or ""),
             "failure_reasons": reasons,
