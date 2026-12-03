@@ -5339,6 +5339,103 @@ def check_registry_projection(rep, paths, regproj_counts=None):
         f"{'; '.join(out[:5])}")
 
 
+A46_SUMMARY = (
+    ("entries", None),
+    ("gates_assessed_clean", ("measured_clean",)),
+    ("measured_entries", ("measured_clean", "measured_unstable")),
+    ("measured_unstable", ("measured_unstable",)),
+    ("not_assessed", ("not_assessed",)),
+    ("recorded_true_unmeasured", ("recorded_true_unmeasured",)),
+)
+
+
+def check_registry_tallies(rep, paths, regtally_counts=None):
+    """A46: the registry's tallies must be a count of its own rows.
+
+    The registry's tables are the release's own summary of itself: ``by_decision``
+    counts its entries by (decision, status), ``by_status`` collapses the same
+    counts by status, and ``summary`` restates six of them as headline numbers.
+    Neither table is re-derived from the entries beneath it, and nothing else
+    re-reads them either -- A45 binds each entry to its ledger row and stops
+    there.  So a registry could list the right rows and still print tallies that
+    count a different table: the one number a reader quotes without opening the
+    rows.  This arm recomputes every tally from the entries in the same file and
+    requires the printed numbers to agree, so a summary that drifted from its own
+    body fails the gate instead of being quoted.
+
+    ``regtally_counts`` is [registries, values compared, matched, unreadable].
+    """
+    regtally_counts = regtally_counts if regtally_counts is not None else []
+    regtally_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    path = os.path.join(os.path.dirname(root), "results", "gate_registry.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            payload = json.load(f) or {}
+    except (OSError, ValueError, AttributeError):
+        regtally_counts[3] += 1
+        return
+    entries = payload.get("entries")
+    if not isinstance(entries, list):
+        regtally_counts[3] += 1
+        return
+    regtally_counts[0] = 1
+    out = []
+    counts = {}
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        key = (str(entry.get("decision") or ""), str(entry.get("status") or ""))
+        counts[key] = counts.get(key, 0) + 1
+    by_decision = payload.get("by_decision")
+    by_decision = by_decision if isinstance(by_decision, dict) else {}
+    for decision, row in sorted(by_decision.items()):
+        if not isinstance(row, dict):
+            regtally_counts[1] += 1
+            out.append(f"by_decision[{decision!r}] is not an object")
+            continue
+        for status, claimed in sorted(row.items()):
+            regtally_counts[1] += 1
+            want = counts.get((str(decision), str(status)), 0)
+            if claimed == want:
+                regtally_counts[2] += 1
+            else:
+                out.append(f"by_decision[{decision!r}][{status!r}] prints {claimed!r}, "
+                           f"the entries count {want}")
+    by_status = payload.get("by_status")
+    by_status = by_status if isinstance(by_status, dict) else {}
+    for status, claimed in sorted(by_status.items()):
+        regtally_counts[1] += 1
+        want = sum(row.get(status, 0) for row in by_decision.values()
+                   if isinstance(row, dict))
+        if claimed == want:
+            regtally_counts[2] += 1
+        else:
+            out.append(f"by_status[{status!r}] prints {claimed!r}, the per-decision "
+                       f"column sums to {want}")
+    summary = payload.get("summary")
+    summary = summary if isinstance(summary, dict) else {}
+    for label, statuses in A46_SUMMARY:
+        regtally_counts[1] += 1
+        if label not in summary:
+            out.append(f"summary prints no {label!r}")
+            continue
+        want = len(entries) if statuses is None else sum(
+            by_status.get(s, 0) for s in statuses)
+        if summary[label] == want:
+            regtally_counts[2] += 1
+        else:
+            out.append(f"summary[{label!r}] prints {summary[label]!r}, its own tables "
+                       f"give {want}")
+    if not out:
+        return
+    add(rep, "gate_registry", "ERROR", "A46-registry-tally-drift",
+        f"benchmarks/results/gate_registry.json tallies what its own rows do not say: "
+        f"{'; '.join(out[:5])}")
+
+
 def check_version_metrics_identity(rep, paths, csvid_counts=None):
     """A43: a bundle's metrics.csv must label, unit and direct each case as itself.
 
@@ -5773,7 +5870,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         endpoint_counts=None, dot_counts=None, livechain_counts=None,
         vtrend_counts=None, vreadme_counts=None, vdash_counts=None,
         rowclaim_counts=None, csvid_counts=None, regdigest_counts=None,
-        regproj_counts=None):
+        regproj_counts=None, regtally_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -5845,6 +5942,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     regdigest_counts[:] = [0, 0, 0, 0]
     regproj_counts = regproj_counts if regproj_counts is not None else []
     regproj_counts[:] = [0, 0, 0, 0]
+    regtally_counts = regtally_counts if regtally_counts is not None else []
+    regtally_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -5962,6 +6061,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_registry_digest(rep, paths, regdigest_counts)
     # A45 binds the registry's own rows to the rows it projects.
     check_registry_projection(rep, paths, regproj_counts)
+    # A46 binds the registry's tallies to a count of its own rows.
+    check_registry_tallies(rep, paths, regtally_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -6056,6 +6157,7 @@ def main(argv=None):
     csvid_counts = []
     regdigest_counts = []
     regproj_counts = []
+    regtally_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -6074,7 +6176,8 @@ def main(argv=None):
         livechain_counts=livechain_counts, vtrend_counts=vtrend_counts,
         vreadme_counts=vreadme_counts, vdash_counts=vdash_counts,
         rowclaim_counts=rowclaim_counts, csvid_counts=csvid_counts,
-        regdigest_counts=regdigest_counts, regproj_counts=regproj_counts)
+        regdigest_counts=regdigest_counts, regproj_counts=regproj_counts,
+        regtally_counts=regtally_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -6169,6 +6272,9 @@ def main(argv=None):
     print(f"version-dashboard: {vdash_counts[0]} bundle(s), "
           f"{vdash_counts[1]} value(s) compared with the archive rows, "
           f"{vdash_counts[2]} matched, {vdash_counts[3]} unreadable")
+    print(f"registry-tallies: {regtally_counts[0]} registr(y/ies), "
+          f"{regtally_counts[1]} tally value(s) compared with the entries beneath "
+          f"them, {regtally_counts[2]} matched, {regtally_counts[3]} unreadable")
     print(f"registry-projection: {regproj_counts[0]} registr(y/ies), "
           f"{regproj_counts[1]} value(s) compared with the rows they project, "
           f"{regproj_counts[2]} matched, {regproj_counts[3]} unreadable")
