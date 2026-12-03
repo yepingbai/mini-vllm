@@ -1388,6 +1388,66 @@ def _a13_readme_drift(manifest, text):
     return out
 
 
+def _a13_dashboard_drift(manifest, text):
+    """Why the bundle's rendered dashboard disagrees with the manifest beside it.
+
+    ``dashboard.html`` is the bundle's snapshot of the whole board frozen at its
+    own release, and it is the last artifact 184006 only proved present.  Its
+    header badge and its version card are the two places the page states this
+    version's identity -- ``run · ×perf_index · 截至第 N 轮`` and
+    ``vNNN / <sha> / run · ×perf_index / 累计 X×`` -- and both are rendered from
+    values the manifest also froze.  A board rendered for another release, or a
+    card whose multiplier was written by hand, shipped with no reader.
+
+    Numbers are compared at the precision the page prints them (the badge shows
+    four decimals, the card three), and the short sha as a prefix of the frozen
+    candidate commit, because a card may print fewer characters than the
+    manifest stores.
+    """
+    if not isinstance(text, str) or not text.strip():
+        return ["dashboard.html is empty, so it renders nothing"]
+    out = []
+    badge = re.search(r'<span class="badge">([^<·]+?) · ×([0-9.]+) · 截至第 '
+                      r'(\d+) 轮</span>', text)
+    if badge is None:
+        out.append("dashboard.html carries no 'run · ×perf_index · 截至第 N 轮' badge")
+    else:
+        if badge.group(1) != str(manifest.get("run_id")):
+            out.append(f"badge run {badge.group(1)!r} != manifest run_id "
+                       f"{manifest.get('run_id')!r}")
+        problem = _a13_printed(badge.group(2), _a13_float(manifest.get("perf_index")),
+                               "badge perf_index")
+        if problem:
+            out.append(problem)
+        want_cycle = manifest.get("cycle")
+        if isinstance(want_cycle, int) and badge.group(3) != str(want_cycle):
+            out.append(f"badge cycle {badge.group(3)!r} != manifest cycle "
+                       f"{want_cycle!r}")
+    ver = str(manifest.get("version"))
+    card = re.search(r'<span class="vtag">' + re.escape(ver)
+                     + r'</span><span class="vsha">([0-9a-f]+)</span></header>'
+                       r'<h3>([^<·]+?) · ×([0-9.]+)</h3><p class="vsub">[^<]*?'
+                       r'累计 ([0-9.]+)×</p>', text)
+    if card is None:
+        out.append(f"dashboard.html renders no vcard for {ver}, so the version it "
+                   f"snapshots appears nowhere on the board")
+    else:
+        sha = str(manifest.get("candidate_sha") or "")
+        printed = card.group(1)
+        if sha and not (sha.startswith(printed) or printed.startswith(sha)):
+            out.append(f"vcard sha {printed!r} is not the manifest's candidate "
+                       f"{sha!r}")
+        if card.group(2) != str(manifest.get("run_id")):
+            out.append(f"vcard run {card.group(2)!r} != manifest run_id "
+                       f"{manifest.get('run_id')!r}")
+        for printed_value, field, what in ((card.group(3), "perf_index", "vcard perf_index"),
+                                           (card.group(4), "cumulative", "vcard cumulative")):
+            problem = _a13_printed(printed_value, _a13_float(manifest.get(field)), what)
+            if problem:
+                out.append(problem)
+    return out
+
+
 def _a13_close(got, want):
     """Numeric agreement at the precision the writer stored, else literal equality."""
     a, b = _a13_float(got), _a13_float(want)
@@ -1695,6 +1755,28 @@ def check_ledger_bundles(rep, paths, bundle_counts=None):
                             + "; ".join(rdrift[:5])
                             + (f"; +{len(rdrift) - 5} more" if len(rdrift) > 5 else ""),
                             rpath, "")
+                        drift = True
+                # (2e) the render arm: dashboard.html against the manifest beside it.
+                hpath = os.path.join(dpath, "dashboard.html")
+                try:
+                    with open(hpath, encoding="utf-8", errors="replace") as f:
+                        board_text = f.read()
+                except OSError as e:
+                    add(rep, cyc, "ERROR", "A13-dashboard-unreadable",
+                        f"{cyc}: {bname}/dashboard.html cannot be read ({e}); it is "
+                        f"the bundle's frozen board and the inventory arm only proves "
+                        f"it is present", hpath, "")
+                    drift = True
+                    board_text = None
+                if board_text is not None:
+                    hdrift = _a13_dashboard_drift(manifest, board_text)
+                    if hdrift:
+                        add(rep, cyc, "ERROR", "A13-dashboard-drift",
+                            f"{cyc}: {bname}/dashboard.html disagrees with the "
+                            f"manifest beside it on {len(hdrift)} value(s): "
+                            + "; ".join(hdrift[:5])
+                            + (f"; +{len(hdrift) - 5} more" if len(hdrift) > 5 else ""),
+                            hpath, "")
                         drift = True
             if drift:
                 bundle_counts[1] += 1
