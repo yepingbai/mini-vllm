@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T23:46:41+0800",
+ "generated_at": "2026-12-03T23:46:43+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "e187fc9a",
-  "head_subject": "bench: cycle 234127 artifacts (A42 artifact row-count claim, rejected/no_gate)"
+  "head_sha": "60b01dea",
+  "head_subject": "bench: publish artifacts for 234127 (v011)"
  },
  "summary": {
   "cycles": 436,
