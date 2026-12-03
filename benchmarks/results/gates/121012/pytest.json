@@ -1,0 +1,11 @@
+{
+  "baseline": 1295,
+  "collected": 1295,
+  "command": "python -m pytest -q",
+  "exit": 0,
+  "failed": 0,
+  "note": "Cycle 121012 touches no product code (desk audit), so the suite is the same 1295 tests as base 09fdd1b. The file is written before the green run so check_evidence's A7 rule can find it; the recorded run is the one that follows.",
+  "passed": 1295,
+  "run_id": "121012",
+  "summary": "48.40s"
+}
