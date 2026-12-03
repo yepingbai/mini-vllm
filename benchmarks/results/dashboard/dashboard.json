@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T23:22:11+0800",
+ "generated_at": "2026-12-03T23:22:15+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "1072785f",
-  "head_subject": "bench: cycle 230657 artifacts (A40 version-readme, rejected/no_gate)"
+  "head_sha": "4ba4facf",
+  "head_subject": "bench: publish artifacts for 230657 (v011)"
  },
  "summary": {
   "cycles": 433,
