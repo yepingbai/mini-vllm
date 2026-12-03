@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T19:35:18+0800",
+ "generated_at": "2026-12-03T19:35:19+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "54b301cc",
-  "head_subject": "cycle 193152: rejected (no_gate) -- A19 binds a decision's landed files to the cycle's changed_files"
+  "head_sha": "74a65225",
+  "head_subject": "bench: publish artifacts for 193152 (v011)"
  },
  "summary": {
   "cycles": 412,
