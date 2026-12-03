@@ -5698,6 +5698,105 @@ def check_doc_line_citations(rep, paths, doccite_counts=None):
                     doccite_counts[2] += 1
 
 
+def _git_refs(repo):
+    """Every local branch name under `repo`'s git dir, or None when there is none."""
+    git = os.path.join(repo, ".git")
+    if os.path.isfile(git):
+        try:
+            with open(git, encoding="utf-8") as f:
+                line = f.read().strip()
+        except OSError:
+            return None
+        if not line.startswith("gitdir:"):
+            return None
+        git = line.split(":", 1)[1].strip()
+        if not os.path.isabs(git):
+            git = os.path.join(repo, git)
+    if not os.path.isdir(git):
+        return None
+    names = set()
+    heads = os.path.join(git, "refs", "heads")
+    for base, dirs, files in os.walk(heads):
+        for name in files:
+            full = os.path.join(base, name)
+            names.add(os.path.relpath(full, heads).replace(os.sep, "/"))
+    packed = os.path.join(git, "packed-refs")
+    if os.path.exists(packed):
+        try:
+            with open(packed, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith(("#", "^")):
+                        continue
+                    parts = line.split(None, 1)
+                    if len(parts) == 2 and parts[1].startswith("refs/heads/"):
+                        names.add(parts[1][len("refs/heads/"):])
+        except OSError:
+            pass
+    return names
+
+
+def check_ledger_branch_exists(rep, paths, brcount_counts=None):
+    """A55: a row that names the branch it worked on must name one that exists.
+
+    Every row records ``branch``, and the cycle contract's promise to a failed
+    round is that the branch is *kept*: the work stays reviewable even when the
+    gate refuses it.  Nothing re-reads that field -- A19 reads the row's landed
+    files, A22 reads its numbers, the dashboards print its id -- so a branch can
+    be deleted, or recorded under the wrong name, and the archive still tells a
+    reader to fetch something that is not there.  This arm resolves each cited
+    ``bench-dev-improved-*`` branch against the repository's local refs and
+    reports the names no ref carries.  The rows are immutable and a branch may
+    legitimately have been dropped by a human, so every miss is advisory.
+
+    ``brcount_counts`` is [rows stating a branch, cycle branches cited, present,
+    missing].
+    """
+    brcount_counts = brcount_counts if brcount_counts is not None else []
+    brcount_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    refs = _git_refs(repo)
+    if refs is None:
+        return
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        row = os.path.join(root, name)
+        try:
+            with open(row, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        branch = d.get("branch")
+        if not isinstance(branch, str) or not branch.strip():
+            continue
+        brcount_counts[0] += 1
+        branch = branch.strip()
+        if not branch.startswith("bench-dev-improved-"):
+            continue
+        brcount_counts[1] += 1
+        if branch in refs:
+            brcount_counts[2] += 1
+            continue
+        brcount_counts[3] += 1
+        add(rep, str(d.get("run_id") or name[:-5]), "WARN",
+            "A55-branch-missing",
+            f"{name[:-5]} records branch {branch!r}, but no local ref carries it; "
+            f"the contract keeps a failed cycle's branch so its work stays "
+            f"reviewable, so a name that resolves to nothing sends the reader "
+            f"nowhere -- the row is immutable, so the miss stays advisory",
+            row, loc(row, '"branch"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -6564,7 +6663,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         regproj_counts=None, regtally_counts=None, regg4_counts=None,
         tsarith_counts=None, regev_counts=None, cfexist_counts=None,
         laperf_counts=None, ladec_counts=None, sudecl_counts=None,
-        doccite_counts=None):
+        doccite_counts=None, brcount_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -6654,6 +6753,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     sudecl_counts[:] = [0, 0, 0, 0]
     doccite_counts = doccite_counts if doccite_counts is not None else []
     doccite_counts[:] = [0, 0, 0, 0]
+    brcount_counts = brcount_counts if brcount_counts is not None else []
+    brcount_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -6775,6 +6876,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_suite_artifact_declared(rep, paths, sudecl_counts)
     # A54 binds a document's line-number citations to the code they point at.
     check_doc_line_citations(rep, paths, doccite_counts)
+    # A55 binds a row's branch name to a ref that still exists.
+    check_ledger_branch_exists(rep, paths, brcount_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -6891,6 +6994,7 @@ def main(argv=None):
     ladec_counts = []
     sudecl_counts = []
     doccite_counts = []
+    brcount_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -6915,7 +7019,7 @@ def main(argv=None):
         tsarith_counts=tsarith_counts, regev_counts=regev_counts,
         cfexist_counts=cfexist_counts, laperf_counts=laperf_counts,
         ladec_counts=ladec_counts, sudecl_counts=sudecl_counts,
-        doccite_counts=doccite_counts)
+        doccite_counts=doccite_counts, brcount_counts=brcount_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -7031,6 +7135,9 @@ def main(argv=None):
     print(f"doc-citations: {doccite_counts[0]} document(s) cite code by line, "
           f"{doccite_counts[1]} citation(s) resolved against the tree, "
           f"{doccite_counts[2]} inside the file, {doccite_counts[3]} unresolved")
+    print(f"ledger-branch: {brcount_counts[0]} row(s) state a branch, "
+          f"{brcount_counts[1]} cycle branch(es) cited, {brcount_counts[2]} exist "
+          f"as local refs, {brcount_counts[3]} missing")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
