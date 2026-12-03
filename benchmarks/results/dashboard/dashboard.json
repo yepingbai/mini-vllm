@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T01:25:42+0800",
+ "generated_at": "2026-12-04T01:25:44+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "525ef598",
-  "head_subject": "bench: record 012001 -- A47 binds the registry's G4 headlines to its own rows"
+  "head_sha": "0cb314c3",
+  "head_subject": "bench: publish artifacts for 012001 (v011)"
  },
  "summary": {
   "cycles": 446,
