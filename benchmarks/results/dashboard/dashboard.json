@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T14:21:29+0800",
+ "generated_at": "2026-12-03T14:30:34+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "507c3fe0",
-  "head_subject": "cycle 142005: shipped cell centre is already the median; estimator swap closed (no gate)"
+  "branch": "bench-dev-improved-143007-agent1",
+  "head_sha": "ce40fb30",
+  "head_subject": "prerelease: publish cycle 142005 artifacts"
  },
  "summary": {
-  "cycles": 381,
+  "cycles": 382,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -4583,6 +4583,18 @@
    "n": 381,
    "run_id": "142005",
    "created_at": "2026-12-03T14:20:25+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 382,
+   "run_id": "143007",
+   "created_at": "2026-12-03T14:30:34+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
