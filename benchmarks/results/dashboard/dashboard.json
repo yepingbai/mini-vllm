@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T15:36:18+0800",
+ "generated_at": "2026-12-03T15:37:56+0800",
  "git": {
-  "branch": "bench-dev-improved-153003-agent1",
-  "head_sha": "35932ff0",
-  "head_subject": "manifest: freeze the agent the ledger row names, not an empty default"
+  "branch": "prerelease",
+  "head_sha": "9ffc5351",
+  "head_subject": "bench: record cycle 153003 (rejected, no-gate) and publish artifacts"
  },
  "summary": {
   "cycles": 388,
