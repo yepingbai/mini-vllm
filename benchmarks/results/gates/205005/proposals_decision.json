@@ -1,0 +1,42 @@
+{
+ "approved": {
+  "id": "205005-index-board-strip",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "1 board considered, 5 headline values re-derived, 5 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_index_kpis.py"
+   ],
+   "predicate": "index.html's six-cell strip inside <section class=\"kpis\"> must agree with the newest bundle's cumulative, the bundle/ledger counts, and the newest measured ledger row's B1/B8/prefill under make_dashboard's number rule",
+   "tests_added": 6
+  },
+  "single_variable": "whether the front board's headline strip is re-derived from the archive, or trusted as a page the reader can only read back",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (5/5), one code, and it closes the last page in the reader's path whose numbers had no witness.",
+  "why": "index.html is the front board; make_dashboard writes its six cells from the same model as dashboard.json, and no arm parsed it."
+ },
+ "base_sha": "ec0cc3b",
+ "branch": "bench-dev-improved-205005-agent1",
+ "carried": {
+  "index-sha-cell-unbound": "index.html's publish-commit cell stays unbound by design; its witness is git, not the archive.",
+  "accepted-rederived-not-bound": "dashboard.json's per-row 'cumulative' chain and its accepted/pending classification stay unbound rather than duplicating make_dashboard's re-derivation.",
+  "bundle-derived-fields-not-bound": "the live bundle's cumulative/cv_max/sha cells stay unbound; A25 binds the ledger's own fields.",
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive.",
+  "unread-board-body": "index.html's panels, curve and per-cycle table below the strip stay unparsed; dashboard.html's per-case panels and charts likewise.",
+  "unread-trend-prose": "A23 binds the summary block and every table row; the report's prose sections above the table are not parsed."
+ },
+ "cycle": "205005",
+ "filed": [
+  "205005-index-board-strip"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "205005",
+ "tl_signoff": "agent1 (TL)"
+}
