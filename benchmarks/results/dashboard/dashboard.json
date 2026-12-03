@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T23:57:11+0800",
+ "generated_at": "2026-12-03T23:59:01+0800",
  "git": {
-  "branch": "bench-dev-improved-235003-agent1",
-  "head_sha": "853d159e",
-  "head_subject": "check_evidence: A43 binds metrics.csv label/unit/note to the case each row names"
+  "branch": "prerelease",
+  "head_sha": "7c1696f6",
+  "head_subject": "cycle 235003: metrics-identity lane, artifacts and ledger"
  },
  "summary": {
   "cycles": 437,
