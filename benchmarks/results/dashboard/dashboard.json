@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T18:56:02+0800",
+ "generated_at": "2026-12-03T18:57:34+0800",
  "git": {
-  "branch": "bench-dev-improved-185007-agent1",
-  "head_sha": "74283445",
-  "head_subject": "check_evidence: A13 reads trend.json against the manifest beside it"
+  "branch": "prerelease",
+  "head_sha": "2455d973",
+  "head_subject": "chore(bench): record cycle 185007"
  },
  "summary": {
   "cycles": 408,
