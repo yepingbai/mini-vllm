@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-03T10:56:02+0800",
+ "generated_at": "2026-12-03T11:06:25+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "8032c334",
-  "head_subject": "verify(gate): replay the real judge over 62 draws; CV demotion rescues 6 but admits the non-reproducible widen batch"
+  "head_sha": "fb78b621",
+  "head_subject": "bench(110003): quiet-host same-sha A/A - pi 0.990, b1 floor tripped, noise is not load-driven"
  },
  "summary": {
-  "cycles": 360,
+  "cycles": 361,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
-  "latest_perf_index": 1.0015505976362118,
-  "latest_cycle": "061001",
-  "b1": 17.735797781778764,
-  "b8": 83.74297484891986,
-  "prefill_ms": 882.0609031245112,
-  "b1_delta": "+222.4% vs #1",
-  "b8_delta": "+119.2% vs #1",
-  "prefill_delta": "-36.4% vs #1"
+  "latest_perf_index": 0.990223875984318,
+  "latest_cycle": "110003",
+  "b1": 15.877395599793436,
+  "b8": 80.73827282279304,
+  "prefill_ms": 909.94568541646,
+  "b1_delta": "+188.6% vs #1",
+  "b8_delta": "+111.3% vs #1",
+  "prefill_delta": "-34.4% vs #1"
  },
  "cycles": [
   {
@@ -4337,6 +4337,18 @@
    "b1": null,
    "b8": null,
    "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 361,
+   "run_id": "110003",
+   "created_at": "2026-12-03T11:06:11+0800",
+   "decision": "rejected",
+   "perf_index": 0.990223875984318,
+   "cumulative": 2.8371683108159402,
+   "b1": 15.877395599793436,
+   "b8": 80.73827282279304,
+   "prefill_ms": 909.94568541646,
    "perf_ok": false
   }
  ],
