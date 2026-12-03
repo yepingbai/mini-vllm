@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T02:16:07+0800",
+ "generated_at": "2026-12-04T02:19:16+0800",
  "git": {
-  "branch": "bench-dev-improved-021335-agent1",
-  "head_sha": "b6d13974",
-  "head_subject": "evidence: bind a ledger row's perf_index to the artifact it cites (A51)"
+  "branch": "prerelease",
+  "head_sha": "c96150d8",
+  "head_subject": "bench: record cycle 021335 (A51 ledger/artifact perf_index, rejected)"
  },
  "summary": {
   "cycles": 451,
