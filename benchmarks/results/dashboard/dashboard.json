@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T22:24:33+0800",
+ "generated_at": "2026-12-03T22:29:06+0800",
  "git": {
-  "branch": "bench-dev-improved-222003-agent1",
-  "head_sha": "b4e62a1a",
-  "head_subject": "check_evidence: A36 binds the trend endpoint sentence to gate 204001's measurement"
+  "branch": "prerelease",
+  "head_sha": "e002b404",
+  "head_subject": "cycle 222003: endpoint sentence bound to gate 204001 (rejected, no gate)"
  },
  "summary": {
   "cycles": 429,
