@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-03T11:32:22+0800",
+ "generated_at": "2026-12-03T11:45:47+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "7edb7ba0",
-  "head_subject": "verify(gate): rounds buy 5%, independent draws buy 29% -- and MDE floor is the bar's own 3% offset"
+  "head_sha": "6636f2d0",
+  "head_subject": "bench(114004): 9th same-sha A/A draw lands in the null band and confirms the model"
  },
  "summary": {
-  "cycles": 364,
+  "cycles": 365,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
-  "latest_perf_index": 1.0316442212805603,
-  "latest_cycle": "111224",
-  "b1": 16.68238484874554,
-  "b8": 79.89711969289047,
-  "prefill_ms": 907.2807356715202,
-  "b1_delta": "+203.3% vs #1",
-  "b8_delta": "+109.1% vs #1",
-  "prefill_delta": "-34.6% vs #1"
+  "latest_perf_index": 0.9920686714359063,
+  "latest_cycle": "114004",
+  "b1": 16.205958946455237,
+  "b8": 80.58270580723504,
+  "prefill_ms": 895.8292221650481,
+  "b1_delta": "+194.6% vs #1",
+  "b8_delta": "+110.9% vs #1",
+  "prefill_delta": "-35.4% vs #1"
  },
  "cycles": [
   {
@@ -4385,6 +4385,18 @@
    "b1": null,
    "b8": null,
    "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 365,
+   "run_id": "114004",
+   "created_at": "2026-12-03T11:45:31+0800",
+   "decision": "rejected",
+   "perf_index": 0.9920686714359063,
+   "cumulative": 2.8371683108159402,
+   "b1": 16.205958946455237,
+   "b8": 80.58270580723504,
+   "prefill_ms": 895.8292221650481,
    "perf_ok": false
   }
  ],
