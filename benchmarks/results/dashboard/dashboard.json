@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T20:22:41+0800",
+ "generated_at": "2026-12-03T20:25:07+0800",
  "git": {
-  "branch": "bench-dev-improved-202001-agent1",
-  "head_sha": "bf8a2adf",
-  "head_subject": "check_evidence: bind dashboard.json versions[] and latest summary to the bundles (A24)"
+  "branch": "prerelease",
+  "head_sha": "d0c76132",
+  "head_subject": "cycle 202001: A24 dashboard version inventory projection (rejected, no_gate)"
  },
  "summary": {
   "cycles": 417,
