@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T19:05:35+0800",
+ "generated_at": "2026-12-03T19:07:43+0800",
  "git": {
-  "branch": "bench-dev-improved-190001-agent1",
-  "head_sha": "26de9372",
-  "head_subject": "check_evidence: A13 reads README.md against the manifest beside it"
+  "branch": "prerelease",
+  "head_sha": "b4884ec2",
+  "head_subject": "chore(bench): record cycle 190001"
  },
  "summary": {
   "cycles": 409,
