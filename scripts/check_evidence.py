@@ -43,7 +43,7 @@ Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 A8 refuses a named path that does not exist and A9 a whole-archive root that
 yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
-import argparse, csv, datetime, html as _html, json, math, os, platform, random, re, statistics, sys, time
+import argparse, csv, datetime, hashlib, html as _html, json, math, os, platform, random, re, statistics, sys, time
 GEN2, BAR = "180002", 1.03
 # A15: the sentinel an operator/run_gate writes while a gate dir is being staged.
 # It is a DECLARATION that the dir is not evidence yet; it is only honoured when no
@@ -5209,6 +5209,65 @@ A43_CASES = {
 }
 
 
+def check_registry_digest(rep, paths, regdigest_counts=None):
+    """A44: the committed gate registry must pin the archive it is committed with.
+
+    ``gate_registry.json`` is a derived artifact: publish step 2 rebuilds it from
+    the ledger and writes ``ledger_digest`` -- a SHA-256 over (filename, bytes) of
+    every ledger row -- as the registry's own statement of which archive it
+    summarises.  That statement is exactly the one a reader needs, and nothing
+    re-read it: ``gate_registry.py --check`` re-derives it with the writer's own
+    code, so a registry left behind by a ledger that gained a row keeps its old
+    digest and every published table stays one row short, silently.  This arm
+    recomputes the pin over the ledger as committed and requires the registry to
+    carry it, so a stale registry fails the release gate instead of ageing into
+    the archive.  A registry that is absent or unparseable is counted unreadable
+    rather than accused.
+
+    ``regdigest_counts`` is [registries, values compared, matched, unreadable].
+    """
+    regdigest_counts = regdigest_counts if regdigest_counts is not None else []
+    regdigest_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    path = os.path.join(os.path.dirname(root), "results", "gate_registry.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            claimed = str((json.load(f) or {}).get("ledger_digest") or "")
+    except (OSError, ValueError, AttributeError):
+        regdigest_counts[3] += 1
+        return
+    try:
+        names = sorted(n for n in os.listdir(root) if n.endswith(".json"))
+    except OSError:
+        regdigest_counts[3] += 1
+        return
+    sha = hashlib.sha256()
+    for name in names:
+        try:
+            with open(os.path.join(root, name), "rb") as f:
+                body = f.read()
+        except OSError:
+            regdigest_counts[3] += 1
+            return
+        sha.update(name.encode("utf-8"))
+        sha.update(b"\0")
+        sha.update(body)
+        sha.update(b"\0")
+    want = "sha256:" + sha.hexdigest()
+    regdigest_counts[0] = 1
+    regdigest_counts[1] = 1
+    if claimed == want:
+        regdigest_counts[2] = 1
+        return
+    add(rep, "gate_registry", "ERROR", "A44-registry-digest-drift",
+        f"benchmarks/results/gate_registry.json pins the archive at "
+        f"{claimed or '(no digest)'}, but the ledger as committed hashes to {want} "
+        f"over {len(names)} row(s); the registry is one rebuild behind the rows it "
+        f"summarises and every table derived from it is a row short")
+
+
 def check_version_metrics_identity(rep, paths, csvid_counts=None):
     """A43: a bundle's metrics.csv must label, unit and direct each case as itself.
 
@@ -5642,7 +5701,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         summary_counts=None, timeline_counts=None,
         endpoint_counts=None, dot_counts=None, livechain_counts=None,
         vtrend_counts=None, vreadme_counts=None, vdash_counts=None,
-        rowclaim_counts=None, csvid_counts=None):
+        rowclaim_counts=None, csvid_counts=None, regdigest_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -5710,6 +5769,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     rowclaim_counts[:] = [0, 0, 0, 0]
     csvid_counts = csvid_counts if csvid_counts is not None else []
     csvid_counts[:] = [0, 0, 0, 0]
+    regdigest_counts = regdigest_counts if regdigest_counts is not None else []
+    regdigest_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -5823,6 +5884,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
     check_version_metrics_identity(rep, paths, csvid_counts)
+    # A44 binds the committed gate registry to the archive it pins.
+    check_registry_digest(rep, paths, regdigest_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -5915,6 +5978,7 @@ def main(argv=None):
     vdash_counts = []
     rowclaim_counts = []
     csvid_counts = []
+    regdigest_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -5932,7 +5996,8 @@ def main(argv=None):
         endpoint_counts=endpoint_counts, dot_counts=dot_counts,
         livechain_counts=livechain_counts, vtrend_counts=vtrend_counts,
         vreadme_counts=vreadme_counts, vdash_counts=vdash_counts,
-        rowclaim_counts=rowclaim_counts, csvid_counts=csvid_counts)
+        rowclaim_counts=rowclaim_counts, csvid_counts=csvid_counts,
+        regdigest_counts=regdigest_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -6027,6 +6092,9 @@ def main(argv=None):
     print(f"version-dashboard: {vdash_counts[0]} bundle(s), "
           f"{vdash_counts[1]} value(s) compared with the archive rows, "
           f"{vdash_counts[2]} matched, {vdash_counts[3]} unreadable")
+    print(f"registry-digest: {regdigest_counts[0]} registr(y/ies), "
+          f"{regdigest_counts[1]} value(s) compared with the ledger bytes, "
+          f"{regdigest_counts[2]} matched, {regdigest_counts[3]} unreadable")
     print(f"version-trend: {vtrend_counts[0]} bundle(s), "
           f"{vtrend_counts[1]} value(s) compared with the frozen prefix, "
           f"{vtrend_counts[2]} matched, {vtrend_counts[3]} unreadable")
