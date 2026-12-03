@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T08:26:26+0800",
+ "generated_at": "2026-12-03T08:35:29+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "f4e517d8",
-  "head_subject": "wip(gate-instrument): b1 episode, not a state step; option J retired (082007)"
+  "head_sha": "13194209",
+  "head_subject": "wip(gate-instrument): naive thread pinning is a livelock, not a fix (083004)"
  },
  "summary": {
-  "cycles": 345,
+  "cycles": 346,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4151,6 +4151,18 @@
    "n": 345,
    "run_id": "082007",
    "created_at": "2026-12-03T08:25:33+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 346,
+   "run_id": "083004",
+   "created_at": "2026-12-03T08:34:36+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
