@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T14:01:02+0800",
+ "generated_at": "2026-12-03T14:02:10+0800",
  "git": {
-  "branch": "bench-dev-improved-140010-agent1",
-  "head_sha": "b49f83fb",
-  "head_subject": "prerelease: publish cycle 135001-r2 artifacts"
+  "branch": "prerelease",
+  "head_sha": "d5e62f17",
+  "head_subject": "cycle 140010: CV refusals are one decode ttft cell that does not enter perf_index (no gate)"
  },
  "summary": {
   "cycles": 379,
