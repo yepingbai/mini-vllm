@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T12:28:32+0800",
+ "generated_at": "2026-12-03T12:28:48+0800",
  "git": {
-  "branch": "bench-dev-improved-122008-agent1",
-  "head_sha": "d7508a22",
-  "head_subject": "publish(121012): dashboard refresh, affinity + option-replay row"
+  "branch": "prerelease",
+  "head_sha": "ce6617d3",
+  "head_subject": "wip(bench): cycle 122008 - 10th A/A draw and the 41.7% CV false-reject rate"
  },
  "summary": {
   "cycles": 369,
