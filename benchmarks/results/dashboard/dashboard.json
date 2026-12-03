@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T00:40:58+0800",
+ "generated_at": "2026-12-04T00:44:59+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "7c30796d",
-  "head_subject": "bench: publish artifacts for 003409 (v011)"
+  "branch": "bench-dev-improved-004244-agent1",
+  "head_sha": "16906db2",
+  "head_subject": "check_evidence: A41 binds each frozen row's own number to its place in the archive order"
  },
  "summary": {
-  "cycles": 441,
+  "cycles": 442,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5303,6 +5303,18 @@
    "n": 441,
    "run_id": "003409",
    "created_at": "2026-12-04T00:38:06+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 442,
+   "run_id": "004244",
+   "created_at": "2026-12-04T00:44:58+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
