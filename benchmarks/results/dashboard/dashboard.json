@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T23:36:58+0800",
+ "generated_at": "2026-12-03T23:39:26+0800",
  "git": {
-  "branch": "bench-dev-improved-233455-agent1",
-  "head_sha": "b5f4f0eb",
-  "head_subject": "check_evidence: A40 also binds the README's accuracy line to the row"
+  "branch": "prerelease",
+  "head_sha": "a25315b5",
+  "head_subject": "bench: cycle 233455 artifacts (A40 accuracy binding, rejected/no_gate)"
  },
  "summary": {
   "cycles": 435,
