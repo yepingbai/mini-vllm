@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T10:11:31+0800",
+ "generated_at": "2026-12-03T10:21:26+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "ee6897b0",
-  "head_subject": "wip(verification): gate power analysis — 4-round SE is 1.08%, MDE(90%) 3.16%, so the 1.03 bar sits at the detection limit; a true +2% candidate passes only 17.7% of the time"
+  "head_sha": "fcd81678",
+  "head_subject": "wip(verification): pairing decomposition — b1 carries common-mode drift (rho 0.70) but b8 does not (0.11), so re-drawing on a quiet host cannot fix b8 jitter; reps and rounds are the same currency"
  },
  "summary": {
-  "cycles": 356,
+  "cycles": 357,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4283,6 +4283,18 @@
    "n": 356,
    "run_id": "101001",
    "created_at": "2026-12-03T10:11:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 357,
+   "run_id": "102001-r2",
+   "created_at": "2026-12-03T10:21:22+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
