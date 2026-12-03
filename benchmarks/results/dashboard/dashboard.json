@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T22:36:42+0800",
+ "generated_at": "2026-12-03T22:36:43+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "f46b8a90",
-  "head_subject": "cycle 223109: heat decision row bound to the ledger (rejected, no gate)"
+  "head_sha": "caba45ba",
+  "head_subject": "bench: publish artifacts for 223109 (v011)"
  },
  "summary": {
   "cycles": 430,
