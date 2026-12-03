@@ -2677,6 +2677,187 @@ def check_dashboard_projection(rep, paths, projection_counts=None):
         "benchmarks/results/dashboard/dashboard.json disagrees with the ledger it "
         "is projected from: " + "; ".join(out[:5]), bpath, "")
 
+def _a23_fmt(value, digits=3):
+    """make_trend.fmt: em dash for a missing number, else fixed digits."""
+    if value is None:
+        return "\u2014"
+    try:
+        return f"{float(value):.{digits}f}"
+    except (TypeError, ValueError):
+        return str(value)
+
+
+def _a23_metric(entry, case, side, key, alt=None):
+    metrics = entry.get("metrics") if isinstance(entry.get("metrics"), dict) else {}
+    block = metrics.get(case) if isinstance(metrics.get(case), dict) else {}
+    arm = block.get(side) if isinstance(block.get(side), dict) else {}
+    value = _a22_num(arm.get(key))
+    if value is None and alt is not None:
+        value = _a22_num(arm.get(alt))
+    return value
+
+
+def check_trend_report(rep, paths, trend_counts=None):
+    """A23: ``PERF_TREND.md`` is a projection of the ledger, row for row.
+
+    ``make_trend.py`` is the single writer and ``prelease_publish`` refreshes it
+    on every publish, but no arm ever read it back: the file is the one place a
+    reader can see the whole history at once, and every cell in it is a
+    formatted projection of a ledger row.  A stale or edited report would look
+    exactly like a correct one, including its summary block.
+
+    A23 selects the ``| # | run_id | ...`` table by its header, requires one row
+    per ledger entry in the writer's order (created_at, run_id), and compares
+    each row's number, run_id, timestamp, decision, ``perf_index`` (3dp), the
+    B1/B8 ``base->cand`` pairs (2dp), the prefill pair (0dp) and the accuracy
+    text.  The summary block gets three independent witnesses: ``accepted /
+    total`` against the bundle count and the ledger row count, the cumulative
+    chain against the newest bundle's ``cumulative``, and the latest B1/B8/
+    prefill against the last row that measured them.  A decision cell may carry
+    the writer's ``(canonical ...)`` suffix, so it is matched by its prefix.
+    Codes: ``A23-trend-report-drift`` and ``A23-trend-report-unreadable``.
+
+    ``trend_counts`` is [reports, values compared, matched, unreadable].
+    """
+    trend_counts = trend_counts if trend_counts is not None else []
+    trend_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    tpath = os.path.join(repo, "benchmarks", "results", "PERF_TREND.md")
+    if not os.path.exists(tpath):
+        return
+    entries = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry.setdefault("run_id", fname[:-5])
+            entries.append(entry)
+    entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e.get("run_id") or "")))
+    try:
+        with open(tpath, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        trend_counts[3] += 1
+        return
+    rows = []
+    header_seen = False
+    for line in text.splitlines():
+        if line.startswith("| # | run_id |"):
+            header_seen = True
+            continue
+        if header_seen and line.startswith("| ---"):
+            continue
+        if header_seen and line.startswith("|"):
+            rows.append([c.strip() for c in line.split("|")])
+        elif header_seen and rows:
+            break
+    if not header_seen or len(rows) != len(entries):
+        trend_counts[3] += 1
+        return
+    trend_counts[0] = 1
+    out = []
+
+    def compare(where, got, want):
+        trend_counts[1] += 1
+        if got == want:
+            trend_counts[2] += 1
+        else:
+            out.append(f"{where}: report prints {got!r}, ledger implies {want!r}")
+
+    for index, (cells, entry) in enumerate(zip(rows, entries), start=1):
+        if len(cells) < 11:
+            trend_counts[3] += 1
+            continue
+        rid = str(entry.get("run_id") or "")
+        compare(f"row {index} number", cells[1], str(index))
+        compare(f"{rid} run_id", cells[2].strip("`"), rid)
+        compare(f"{rid} created_at", cells[3], str(entry.get("created_at") or "")[:19])
+        want_decision = str(entry.get("decision"))
+        trend_counts[1] += 1
+        if cells[4] == want_decision or cells[4].startswith(want_decision + "\uff08"):
+            trend_counts[2] += 1
+        else:
+            out.append(f"{rid} decision: report prints {cells[4]!r}, ledger implies {want_decision!r}")
+        compare(f"{rid} perf_index", cells[5], _a23_fmt(_a22_num(entry.get("perf_index"))))
+        acc = entry.get("accuracy") if isinstance(entry.get("accuracy"), dict) else {}
+        want_acc = f"{acc.get('exact')}/{acc.get('total')}"
+        compare(f"{rid} accuracy", cells[9], want_acc)
+        for column, case, digits, key, alt in (
+                (6, "decode_b1", 2, "decode_tok_s", "out_tok_s"),
+                (7, "decode_b8", 2, "decode_tok_s", "out_tok_s"),
+                (8, "prefill_512", 0, "ttft_p50_ms", None)):
+            base = _a23_metric(entry, case, "baseline", key, alt)
+            cand = _a23_metric(entry, case, "candidate", key, alt)
+            want = f"{_a23_fmt(base, digits)} \u2192 {_a23_fmt(cand, digits)}"
+            compare(f"{rid} {case}", cells[column], want)
+
+    summary = {}
+    for line in text.splitlines():
+        if "accepted / \u603b\u8f6e\u6b21" in line:
+            found = re.search(r"\*\*(\d+) / (\d+)\*\*", line)
+            if found:
+                summary["pair"] = (found.group(1), found.group(2))
+        elif "\u7d2f\u8ba1 accepted" in line:
+            found = re.search(r"\*\*([-0-9.]+)\u00d7\*\*", line)
+            if found:
+                summary["cumulative"] = found.group(1)
+        elif "\u6700\u65b0 B1" in line:
+            found = re.search(r"B1\uff1a\*\*([-0-9.]+) tok/s\*\*.*?B8\uff1a\*\*([-0-9.]+) "
+                              r"tok/s\*\*.*?TTFT\uff1a\*\*([-0-9.]+) ms\*\*", line)
+            if found:
+                summary["latest"] = found.groups()
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    try:
+        bundles = sorted(n for n in os.listdir(vroot)
+                         if os.path.exists(os.path.join(vroot, n, "manifest.json")))
+    except OSError:
+        bundles = []
+    if summary.get("pair"):
+        compare("summary accepted", summary["pair"][0], str(len(bundles)))
+        compare("summary cycles", summary["pair"][1], str(len(entries)))
+    newest = {}
+    if bundles:
+        try:
+            with open(os.path.join(vroot, bundles[-1], "manifest.json"), encoding="utf-8") as f:
+                newest = json.load(f)
+        except (OSError, ValueError):
+            newest = {}
+        newest = newest if isinstance(newest, dict) else {}
+    if summary.get("cumulative") and newest:
+        compare("summary cumulative", summary["cumulative"],
+                _a23_fmt(_a22_num(newest.get("cumulative"))))
+    if summary.get("latest") and bundles:
+        # "latest" is the newest *accepted* cycle, so its witness is the frozen
+        # bundle that cycle produced -- not the newest ledger row, which may be
+        # a later failed round that measured different numbers.
+        cases = newest.get("cases") if isinstance(newest, dict) else {}
+        cases = cases if isinstance(cases, dict) else {}
+        for name, label, digits in (("decode_b1", "B1", 2),
+                                    ("decode_b8", "B8", 2),
+                                    ("prefill_512", "prefill", 0)):
+            cand = (cases.get(name) or {}).get("candidate") if isinstance(
+                cases.get(name), dict) else None
+            compare(f"summary latest {label}", summary["latest"][
+                ("B1", "B8", "prefill").index(label)],
+                _a23_fmt(_a22_num(cand), digits))
+    if not out:
+        return
+    add(rep, "trend", "ERROR", "A23-trend-report-drift",
+        "benchmarks/results/PERF_TREND.md disagrees with the ledger it projects: "
+        + "; ".join(out[:5]), tpath, "")
+
 def _a13_looks_sha(text):
     return bool(re.fullmatch(r"[0-9a-f]{7,40}", (text or "").strip()))
 
@@ -2850,7 +3031,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ledger_counts=None, bind_counts=None, bundle_counts=None,
         identity_counts=None, accuracy_counts=None, approval_counts=None,
         gate_counts=None, landed_counts=None, contract_counts=None,
-        kpi_counts=None, projection_counts=None):
+        kpi_counts=None, projection_counts=None, trend_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -2876,6 +3057,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     kpi_counts[:] = [0, 0, 0, 0]
     projection_counts = projection_counts if projection_counts is not None else []
     projection_counts[:] = [0, 0, 0, 0]
+    trend_counts = trend_counts if trend_counts is not None else []
+    trend_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -2947,6 +3130,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # A22 re-derives the machine-readable board from the ledger rows it
     # projects, including the three summary numbers other tools read.
     check_dashboard_projection(rep, paths, projection_counts)
+    # A23 re-derives PERF_TREND.md, the one page that shows the whole history.
+    check_trend_report(rep, paths, trend_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -3018,6 +3203,7 @@ def main(argv=None):
     contract_counts = []
     kpi_counts = []
     projection_counts = []
+    trend_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -3025,7 +3211,7 @@ def main(argv=None):
         accuracy_counts=accuracy_counts, approval_counts=approval_counts,
         gate_counts=gate_counts, landed_counts=landed_counts,
         contract_counts=contract_counts, kpi_counts=kpi_counts,
-        projection_counts=projection_counts)
+        projection_counts=projection_counts, trend_counts=trend_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -3056,6 +3242,9 @@ def main(argv=None):
     print(f"dashboard-projection: {projection_counts[0]} board(s) considered, "
           f"{projection_counts[1]} value(s) re-derived from the ledger, "
           f"{projection_counts[2]} matched, {projection_counts[3]} unreadable")
+    print(f"trend-report: {trend_counts[0]} report(s) considered, "
+          f"{trend_counts[1]} value(s) re-derived from the ledger, "
+          f"{trend_counts[2]} matched, {trend_counts[3]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
