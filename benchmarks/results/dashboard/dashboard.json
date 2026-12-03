@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T23:59:01+0800",
+ "generated_at": "2026-12-03T23:59:02+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "7c1696f6",
-  "head_subject": "cycle 235003: metrics-identity lane, artifacts and ledger"
+  "head_sha": "de9bcb10",
+  "head_subject": "bench: publish artifacts for 235003 (v011)"
  },
  "summary": {
   "cycles": 437,
