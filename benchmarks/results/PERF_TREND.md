@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 454**
+- accepted / 总轮次：**11 / 455**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -476,6 +476,7 @@
 | 452 | `022102` | 2026-12-04T02:22:19 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 453 | `023001` | 2026-12-04T02:32:26 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 454 | `024003` | 2026-12-04T02:44:03 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
+| 455 | `025204` | 2026-12-04T02:54:51 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction timeout: no proposal approved and no code written. Four candidate lanes were measured and refused -- the manifest/ledger pairing A13 already owns, the accepted-set/bundle identity check_release_state.py derives, the cumulative product (exact 11/11, bound by A13/A22), and a row-reason arm that would add 99 advisories about immutable rows. |
 
 ## 读图规则
 
