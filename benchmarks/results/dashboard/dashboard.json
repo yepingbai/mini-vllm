@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T23:39:26+0800",
+ "generated_at": "2026-12-03T23:39:28+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "a25315b5",
-  "head_subject": "bench: cycle 233455 artifacts (A40 accuracy binding, rejected/no_gate)"
+  "head_sha": "baead5b1",
+  "head_subject": "bench: publish artifacts for 233455 (v011)"
  },
  "summary": {
   "cycles": 435,
