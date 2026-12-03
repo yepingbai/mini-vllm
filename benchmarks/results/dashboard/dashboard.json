@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T01:15:26+0800",
+ "generated_at": "2026-12-04T01:15:27+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "455583f1",
-  "head_subject": "bench: record 011001 -- A46 binds the registry's tallies to its own rows"
+  "head_sha": "dc6ad98d",
+  "head_subject": "bench: publish artifacts for 011001 (v011)"
  },
  "summary": {
   "cycles": 445,
