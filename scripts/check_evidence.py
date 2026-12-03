@@ -4253,6 +4253,118 @@ def check_index_heat_decisions(rep, paths, dot_counts=None):
         "the ledger or with the page's own chips: " + "; ".join(out[:5]), ipath, "")
 
 
+def check_live_cycles_chain(rep, paths, livechain_counts=None):
+    """A38: the live bundle's per-cycle chain and stamps agree with the board.
+
+    A25 compares the ``live-cycles-data.js`` payload with the ledger field by
+    field, but stops at the numbers a row *carries*: ``perf_index``, the case
+    values, accuracy and the identifiers.  Three fields it never reads are the
+    ones the live page navigates by.  ``cumulative`` is a second, independent
+    computation of the release chain -- the static board derives the same
+    figure in ``build_model`` and A33 re-derives it there -- so the two
+    artifacts can disagree about what the archive multiplies to while each is
+    internally coherent.  ``accepted`` is a boolean that restates ``decision``
+    and can be left behind when a row is re-decided.  ``stamp`` is the
+    ``MM-DD HH:MM`` the page labels a cycle with, formatted from ``created_at``.
+
+    A38 reads the same payload and the board's ``dashboard.json``, and binds,
+    per cycle, ``accepted`` to ``decision == "accepted"``, ``stamp`` to
+    ``created_at[5:16]``, and ``cumulative`` to the figure the board prints for
+    that same ``run_id``.  Codes: ``A38-live-chain-drift`` and
+    ``A38-live-chain-unreadable``.
+
+    ``livechain_counts`` is [bundles, values compared, matched, unreadable].
+    """
+    livechain_counts = livechain_counts if livechain_counts is not None else []
+    livechain_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    dpath = os.path.join(repo, "benchmarks", "results", "dashboard",
+                         "live-cycles-data.js")
+    bpath = os.path.join(repo, "benchmarks", "results", "dashboard",
+                         "dashboard.json")
+    if not os.path.exists(dpath) or not os.path.exists(bpath):
+        return
+    try:
+        with open(dpath, encoding="utf-8") as f:
+            text = f.read()
+        with open(bpath, encoding="utf-8") as f:
+            board = json.load(f)
+    except (OSError, ValueError):
+        livechain_counts[3] += 1
+        return
+    start = text.find("window.__CYCLES__")
+    if start < 0:
+        livechain_counts[3] += 1
+        return
+    start = text.find("{", start)
+    if start < 0:
+        livechain_counts[3] += 1
+        return
+    body = text[start:].rstrip()
+    while body.endswith(";"):
+        body = body[:-1].rstrip()
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        livechain_counts[3] += 1
+        return
+    rows = payload.get("cycles") if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        livechain_counts[3] += 1
+        return
+    known = {}
+    for row in (board.get("cycles") or []) if isinstance(board, dict) else []:
+        if isinstance(row, dict) and row.get("run_id"):
+            known[str(row["run_id"])] = row
+    livechain_counts[0] = 1
+    out = []
+    for row in rows:
+        if not isinstance(row, dict):
+            livechain_counts[3] += 1
+            continue
+        rid = str(row.get("run_id") or "")
+        decision = str(row.get("decision") or "unknown")
+        accepted = row.get("accepted")
+        livechain_counts[1] += 1
+        if accepted is (decision == "accepted"):
+            livechain_counts[2] += 1
+        else:
+            out.append(f"{rid}.accepted prints {accepted!r} while the same row's "
+                       f"decision is {decision!r}")
+        created = str(row.get("created_at") or "")
+        want_stamp = created[5:16].replace("T", " ") if len(created) >= 16 else ""
+        livechain_counts[1] += 1
+        if str(row.get("stamp") or "") == want_stamp:
+            livechain_counts[2] += 1
+        else:
+            out.append(f"{rid}.stamp prints {row.get('stamp')!r} but created_at "
+                       f"{created!r} labels the cycle {want_stamp!r}")
+        board_row = known.get(rid)
+        if board_row is None:
+            livechain_counts[1] += 1
+            out.append(f"{rid} is in the live bundle but the board has no row for it")
+            continue
+        got = _a22_num(row.get("cumulative"))
+        want = _a22_num(board_row.get("cumulative"))
+        livechain_counts[1] += 1
+        if (got is None and want is None) or (
+                got is not None and want is not None
+                and abs(got - want) <= 1e-9 * max(1.0, abs(want))):
+            livechain_counts[2] += 1
+        else:
+            out.append(f"{rid}.cumulative: the live bundle prints {got!r}, the "
+                       f"board prints {want!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A38-live-chain-drift",
+        "benchmarks/results/dashboard/live-cycles-data.js disagrees with the board "
+        "about the chain, the decisions or the stamps it publishes: "
+        + "; ".join(out[:5]), dpath, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -4613,7 +4725,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         table_counts=None, range_counts=None,
         cv_counts=None, cell_counts=None, chain_counts=None,
         summary_counts=None, timeline_counts=None,
-        endpoint_counts=None, dot_counts=None):
+        endpoint_counts=None, dot_counts=None, livechain_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -4669,6 +4781,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     endpoint_counts[:] = [0, 0, 0, 0]
     dot_counts = dot_counts if dot_counts is not None else []
     dot_counts[:] = [0, 0, 0, 0, 0]
+    livechain_counts = livechain_counts if livechain_counts is not None else []
+    livechain_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -4770,6 +4884,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_endpoint_claim(rep, endpoint_counts)
     # A37 binds the heat table's decision row to the decisions it colours.
     check_index_heat_decisions(rep, paths, dot_counts)
+    # A38 binds the live bundle's chain, decisions and stamps to the board.
+    check_live_cycles_chain(rep, paths, livechain_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -4856,6 +4972,7 @@ def main(argv=None):
     timeline_counts = []
     endpoint_counts = []
     dot_counts = []
+    livechain_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -4870,7 +4987,8 @@ def main(argv=None):
         range_counts=range_counts, cv_counts=cv_counts,
         cell_counts=cell_counts, chain_counts=chain_counts,
         summary_counts=summary_counts, timeline_counts=timeline_counts,
-        endpoint_counts=endpoint_counts, dot_counts=dot_counts)
+        endpoint_counts=endpoint_counts, dot_counts=dot_counts,
+        livechain_counts=livechain_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -4950,6 +5068,9 @@ def main(argv=None):
     print(f"index-heat-decisions: {dot_counts[0]} page(s), {dot_counts[1]} dot(s), "
           f"{dot_counts[2]} value(s) compared (label + chip colour), "
           f"{dot_counts[3]} matched, {dot_counts[4]} unreadable")
+    print(f"live-chain: {livechain_counts[0]} bundle(s), "
+          f"{livechain_counts[1]} value(s) compared with the board, "
+          f"{livechain_counts[2]} matched, {livechain_counts[3]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
