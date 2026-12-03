@@ -1,0 +1,48 @@
+{
+ "cycle": "010001",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-010001-agent1",
+ "base_sha": "1fdb07a",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the registry's own rows must be the ledger rows it projects",
+ "one_variable": "whether each entry of the committed benchmarks/results/gate_registry.json -- run id, decision, timestamp -- is re-derived from the ledger row it names, or trusted because the digest says the file was built from this archive -- five tests covering a clean projection, a moved decision, a dropped row, a duplicated row and a missing registry, no measurement.",
+ "reason": "A44 pins the registry's digest to the ledger bytes, which proves only that the file was built from this archive; the table itself -- per cycle its run id, decision and timestamp -- was read by nothing. An edited decision, a dropped row or a duplicated row all leave the digest valid, so the one published per-cycle table could disagree with the archive it projects. The arm re-derives the projection from the rows. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "010001-registry-projection"
+  ],
+  "approved": "010001-registry-projection",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/010001/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_registry_projection.py",
+  "benchmarks/results/gates/010001/proposals_decision.json",
+  "benchmarks/results/gates/010001/pytest.json",
+  "benchmarks/results/gates/010001/no_gate.json",
+  ".orchestrator/proposals/010001/",
+  "benchmarks/ledger/010001.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/010001/pytest.json",
+  "baseline": 1632,
+  "passed": 1637,
+  "failed": 0,
+  "delta": 5,
+  "raw": "1637 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-010001-agent1 with the registry-projection arm in place (1637 = 1632 baseline + 5 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/010001/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether the gate registry's table is the ledger it projects. A44 had pinned the registry's digest to the ledger bytes -- proof that the file was built from this archive, not that the table still says what the archive says. The entries are what readers use (per cycle: run id, decision, timestamp), and an edited decision, a dropped row or a duplicated row all leave the digest valid. The arm re-derives the projection: entry set equals row set, no duplicates, and each entry's three identity fields equal its row's. Measured after publish, on 444 rows: 27 artifacts state a row count, 27 compared with the archive order, 23 matched, 4 reported and 0 unresolved; registry-projection 1 registry, 1334 values compared with the rows they project, 1334 matched, 0 unreadable; registry-digest 1/1; version-dashboard unchanged at 9969/9969. The four WARNs are the immutable artifact row counts A42 already reported (205005, 220003-r2, 232400, 233455). Honest boundary: the arm binds identity, not the status column -- measured_clean/measured_unstable/not_assessed stays the writer's own derivation -- and a registry whose rows and statuses were corrupted together is out of scope. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

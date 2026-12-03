@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T00:55:24+0800",
+ "generated_at": "2026-12-04T01:01:36+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "6ee2db47",
-  "head_subject": "bench: publish artifacts for 005001 (v011)"
+  "branch": "bench-dev-improved-010001-agent1",
+  "head_sha": "86748349",
+  "head_subject": "check_evidence: A45 requires the registry's own rows to be the ledger rows it projects"
  },
  "summary": {
-  "cycles": 443,
+  "cycles": 444,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5327,6 +5327,18 @@
    "n": 443,
    "run_id": "005001",
    "created_at": "2026-12-04T00:52:27+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 444,
+   "run_id": "010001",
+   "created_at": "2026-12-04T01:01:35+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
