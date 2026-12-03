@@ -137,6 +137,16 @@ A13_TOL = A12_TOL        # a copied float: same 1e-12 relative, 0 absolute
 # ``cv_max`` is frozen as a 2dp percentage (version_snapshot.py:422), so the
 # comparison is at the writer's own resolution: 0.005 is the rounding half-ulp.
 A13_CV_TOL = 0.005 + 1e-9
+#: The six artifacts ``version_snapshot.BUNDLE_FILES`` writes into every vNNN.
+#: ``manifest["files"]`` restates that list from the writer's constant, and the
+#: directory is what actually shipped; neither was ever compared to the other.
+A13_BUNDLE_FILES = ("manifest.json", "ledger.jsonl", "metrics.csv",
+                    "trend.json", "dashboard.html", "README.md")
+#: The three the arms above never open.  A missing README/trend/dashboard has no
+#: other owner, so the inventory arm reports it; a missing manifest.json,
+#: ledger.jsonl or metrics.csv already has one (layout / byte / payload) and
+#: reporting it twice would be two ids for one defect.
+A13_UNOWNED_FILES = ("trend.json", "dashboard.html", "README.md")
 A13_CSV_TOL = 5e-05      # half-ulp of f"{value:.4f}" (version_snapshot.py:246-260)
 A13_CSV_COLS = ("baseline", "candidate", "ratio_vs_baseline")
 A13_VERSION_RE = re.compile(r"^v\d{3,}$")
@@ -1221,6 +1231,46 @@ def _a13_csv_drift(manifest, csv_rows):
     return out
 
 
+def _a13_bundle_files(manifest, dpath):
+    """Why the bundle's declared contents are not its contents (A13 layout).
+
+    ``manifest["files"]`` is the bundle's own inventory, written from
+    ``version_snapshot.BUNDLE_FILES``.  No arm compared it with the directory,
+    so a bundle could ship without README.md, trend.json or dashboard.html --
+    the three files A13 never opens -- or declare a name that is not there,
+    and every check stayed green because only manifest.json, ledger.jsonl and
+    metrics.csv have readers.  The declaration is compared as a SET (the writer
+    emits its own order), and the directory must hold exactly those six names.
+    """
+    declared = manifest.get("files")
+    if not isinstance(declared, list) or not declared:
+        return [f"manifest['files'] is {declared!r}, not a non-empty list of the "
+                f"six bundle artifacts"]
+    out = []
+    want = set(A13_BUNDLE_FILES)
+    have = {str(x) for x in declared}
+    if have != want:
+        missing = sorted(want - have)
+        extra = sorted(have - want)
+        if missing:
+            out.append(f"manifest['files'] omits {missing}")
+        if extra:
+            out.append(f"manifest['files'] declares {extra}, which is not a "
+                       f"bundle artifact")
+    try:
+        on_disk = {x for x in os.listdir(dpath) if not x.startswith(".")}
+    except OSError as exc:
+        return out + [f"the bundle directory cannot be listed ({exc})"]
+    gone = sorted(set(A13_UNOWNED_FILES) & (want - on_disk))
+    if gone:
+        out.append(f"the bundle directory is missing {gone}")
+    undeclared = sorted(on_disk - want)
+    if undeclared:
+        out.append(f"the bundle directory holds {undeclared}, which no bundle "
+                   f"artifact names")
+    return out
+
+
 def check_ledger_bundles(rep, paths, bundle_counts=None):
     """A13: an accepted row must still be what its frozen bundle says it was.
 
@@ -1382,6 +1432,15 @@ def check_ledger_bundles(rep, paths, bundle_counts=None):
                                 f"shutil.copyfile, so any difference is a rewrite "
                                 f"and not a re-serialization", lpath, "")
                             drift = True
+            # (2b) the inventory arm: the manifest's own file list against the
+            # directory.  This runs before the payload arm so a bundle that is
+            # missing README.md is named as an incomplete bundle rather than as a
+            # metrics.csv problem it may not have.
+            for problem in _a13_bundle_files(manifest, dpath):
+                add(rep, cyc, "ERROR", "A13-bundle-incomplete",
+                    f"{cyc}: {bname} is not the bundle its manifest declares: "
+                    f"{problem}", os.path.join(dpath, "manifest.json"), "")
+                drift = True
             # (2) the manifest arm: nine copied scalars plus the case triples.
             out = _a13_manifest_drift(row, manifest, cyc)
             if out:
