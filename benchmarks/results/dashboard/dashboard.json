@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T10:02:18+0800",
+ "generated_at": "2026-12-03T10:11:31+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "7e10fa38",
-  "head_subject": "wip(verification): redraw cost audit — 47 rejected draws consume 89% of gate time; bar (not CV) is the binding criterion, 17 near-miss draws sit inside the A/A envelope"
+  "head_sha": "ee6897b0",
+  "head_subject": "wip(verification): gate power analysis — 4-round SE is 1.08%, MDE(90%) 3.16%, so the 1.03 bar sits at the detection limit; a true +2% candidate passes only 17.7% of the time"
  },
  "summary": {
-  "cycles": 355,
+  "cycles": 356,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4271,6 +4271,18 @@
    "n": 355,
    "run_id": "100002",
    "created_at": "2026-12-03T10:02:14+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 356,
+   "run_id": "101001",
+   "created_at": "2026-12-03T10:11:28+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
