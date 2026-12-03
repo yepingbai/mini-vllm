@@ -2411,6 +2411,131 @@ def check_bundle_contract(rep, paths, contract_counts=None):
     return
 
 
+def _a21_fmt(value, digits=2):
+    """The board's own number rule, copied from make_dashboard._fmt_num."""
+    if abs(value) >= 100:
+        return f"{value:.0f}"
+    if abs(value) >= 10:
+        return f"{value:.1f}"
+    return f"{value:.{digits}f}"
+
+
+def _a21_cells(text):
+    """The KPI block's value cells, keyed by their own label when present."""
+    out = {}
+    marker = '<div class="kpi-value">'
+    for chunk in text.split(marker)[1:]:
+        cell = chunk.split("</div>", 1)[0]
+        cell = cell.split("<span", 1)[0].strip()
+        out.setdefault("cells", []).append(cell)
+    return out.get("cells", [])
+
+
+def check_dashboard_kpi(rep, paths, kpi_counts=None):
+    """A21: the board's headline KPI block must restate the latest bundle.
+
+    A13 reads the *version card* and the header badge, which are per-release.
+    The block a reader meets first -- B1 decode, B8 decode, prefill 512, the
+    cumulative chain, merged/cycles and the current prerelease sha -- is
+    regenerated from ``summary`` on every publish and was read by nothing, so
+    the six numbers a human actually quotes could drift from the manifest the
+    same page carries without a single arm speaking.
+
+    Every value is compared at the precision the page prints, using the board's
+    own rule (``_fmt_num``: 0dp at >=100, 1dp at >=10, else 2dp; the chain at
+    3dp) against the newest bundle's manifest and its trend's last point:
+    ``cases.<case>.candidate`` for the three case cells, ``cumulative`` for the
+    chain, ``int(version[1:])`` and the last point's ``n`` for merged/cycles,
+    and ``candidate_sha`` for the current prerelease.  The chain cell is found
+    by its ``x`` suffix rather than by label, because the label was renamed
+    once and the eight boards that predate the rename are not wrong.  Codes:
+    ``A21-kpi-unreadable`` (a cell is missing) and ``A21-kpi-drift``.
+
+    ``kpi_counts`` is [boards, cells compared, matched, unreadable].
+    """
+    kpi_counts = kpi_counts if kpi_counts is not None else []
+    kpi_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    try:
+        names = sorted(n for n in os.listdir(vroot)
+                       if os.path.exists(os.path.join(vroot, n, "manifest.json")))
+    except OSError:
+        return
+    for name in names:
+        dpath = os.path.join(vroot, name, "dashboard.html")
+        mpath = os.path.join(vroot, name, "manifest.json")
+        if not os.path.exists(dpath):
+            continue
+        kpi_counts[0] += 1
+        try:
+            with open(dpath, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            with open(mpath, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            continue  # A13 speaks for an unreadable bundle
+        if not isinstance(manifest, dict):
+            continue  # a truncated or overwritten manifest is A13's finding
+        cases = manifest.get("cases") if isinstance(manifest.get("cases"), dict) else {}
+        try:
+            with open(os.path.join(vroot, name, "trend.json"), encoding="utf-8") as f:
+                trend = json.load(f)
+        except (OSError, ValueError):
+            trend = {}
+        points = trend.get("points") if isinstance(trend.get("points"), list) else []
+        n = points[-1].get("n") if points and isinstance(points[-1], dict) else None
+        try:
+            index = int(str(manifest.get("version", ""))[1:])
+        except ValueError:
+            index = None
+        want = []
+        for case, label, unit, digits in (("decode_b1", "B1 decode", " tok/s", 2),
+                                          ("decode_b8", "B8 decode", " tok/s", 2),
+                                          ("prefill_512", "prefill 512", " ms", 0)):
+            cand = (cases.get(case) or {}).get("candidate")
+            if isinstance(cand, (int, float)):
+                want.append((label, _a21_fmt(float(cand), digits) + unit))
+        cum = manifest.get("cumulative")
+        if isinstance(cum, (int, float)):
+            want.append(("cumulative", f"{float(cum):.3f}\u00d7"))
+        if index is not None and isinstance(n, int):
+            want.append(("merged/cycles", f"{index} / {n}"))
+        sha = manifest.get("candidate_sha")
+        if isinstance(sha, str) and sha:
+            want.append(("prerelease", sha))
+        cells = _a21_cells(text)
+        if len(cells) != 6 or len(want) < 4:
+            kpi_counts[3] += 1
+            continue
+        # The block's order is fixed by the writer: chain, B1, B8, prefill,
+        # merged/cycles, current prerelease.  Compare by position so a wrong
+        # number is a *drift*, never "a cell we could not find".
+        slot = {"cumulative": 0, "B1 decode": 1, "B8 decode": 2,
+                "prefill 512": 3, "merged/cycles": 4, "prerelease": 5}
+        out = []
+        for label, value in want:
+            got = cells[slot[label]]
+            kpi_counts[1] += 1
+            if got != value:
+                out.append(f"{label}: board prints {got!r}, manifest implies {value!r}")
+            else:
+                kpi_counts[2] += 1
+        if not out:
+            continue
+        add(rep, name, "ERROR", "A21-kpi-drift",
+            f"versions/{name}/dashboard.html headline KPIs disagree with the "
+            f"manifest beside it: " + "; ".join(out[:5]),
+            dpath, "")
+
+
+def _a13_looks_sha(text):
+    return bool(re.fullmatch(r"[0-9a-f]{7,40}", (text or "").strip()))
+
+
 def pid_is_ours(payload):
     """Whether ``payload``'s ``pid`` is even admissible evidence on this host (A2).
 
@@ -2579,7 +2704,8 @@ def load_baseline(path):
 def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ledger_counts=None, bind_counts=None, bundle_counts=None,
         identity_counts=None, accuracy_counts=None, approval_counts=None,
-        gate_counts=None, landed_counts=None, contract_counts=None):
+        gate_counts=None, landed_counts=None, contract_counts=None,
+        kpi_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -2601,6 +2727,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     landed_counts[:] = [0, 0, 0, 0]
     contract_counts = contract_counts if contract_counts is not None else []
     contract_counts[:] = [0, 0, 0, 0]
+    kpi_counts = kpi_counts if kpi_counts is not None else []
+    kpi_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -2666,6 +2794,9 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # A20 binds the bundle's typed contract to the environment the
     # accepted row actually recorded.
     check_bundle_contract(rep, paths, contract_counts)
+    # A21 reads the six numbers a reader meets first, which A13's
+    # per-release card and badge do not cover.
+    check_dashboard_kpi(rep, paths, kpi_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -2735,13 +2866,14 @@ def main(argv=None):
     gate_counts = []
     landed_counts = []
     contract_counts = []
+    kpi_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
         bundle_counts=bundle_counts, identity_counts=identity_counts,
         accuracy_counts=accuracy_counts, approval_counts=approval_counts,
         gate_counts=gate_counts, landed_counts=landed_counts,
-        contract_counts=contract_counts)
+        contract_counts=contract_counts, kpi_counts=kpi_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -2767,6 +2899,8 @@ def main(argv=None):
     print(f"landed-files: {landed_counts[0]} decision dir(s) considered, "
           f"{landed_counts[1]} claim landed file(s), {landed_counts[2]} all listed "
           f"in changed_files, {landed_counts[3]} legacy skipped")
+    print(f"kpi: {kpi_counts[0]} board(s) considered, {kpi_counts[1]} headline "
+          f"value(s) compared, {kpi_counts[2]} matched, {kpi_counts[3]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "

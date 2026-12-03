@@ -897,7 +897,8 @@ def test_sha_prefix_drift_is_caught_in_both_directions(tmp_path):
     edit_json(bundle / "manifest.json",
               lambda m: m.__setitem__("candidate_sha", "deadbeef"))
     report, _, bad = scan(gates)
-    assert [f["check"] for f in bad] == ["A13-bundle-drift"], bad
+    # A21 restates the same sha in the board's headline block, so it speaks too.
+    assert [f["check"] for f in bad] == ["A13-bundle-drift", "A21-kpi-drift"], bad
     assert "candidate_sha" in bad[0]["msg"]
     assert "deadbeef" in bad[0]["msg"] and "28873c66" in bad[0]["msg"], bad[0]["msg"]
     assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
@@ -990,12 +991,15 @@ def test_disjoint_from_the_checks_that_own_missing_and_orphan_slots(tmp_path):
                          m.__setitem__("run_id", "090999")))
     report, _, bad = scan(gates)
     assert a13(report) == [], "an orphan bundle belongs to check_release_state"
-    assert bad == [], [f["check"] for f in bad]
+    # v099's board still prints the version it was built at ('8 / 76'), so A21
+    # names the rename; A13 is what must stay silent here.
+    assert [f["check"] for f in bad] == ["A21-kpi-drift"], bad
 
     # The other direction: the slot is gone, the row is still accepted.
     shutil.rmtree(bundle)
     report, _, bad = scan(gates)
     assert a13(report) == [], "a missing slot is check_release_state.py:201's"
+    assert [f["check"] for f in bad if f["check"] != "A21-kpi-drift"] == [], bad
     counts = []
     ce.check_ledger_bundles([], [str(gates)], counts)
     assert counts == [0, 0, 0, 1], counts
@@ -1023,9 +1027,12 @@ def test_an_emptied_bundle_witness_fails_closed(tmp_path):
         _, gates, bundle = bundle_archive(tmp_path / name)
         mutate(bundle)
         report, _, bad = scan(gates)
-        assert len(bad) == 1, (name, [f["check"] for f in bad])
-        assert bad[0]["check"] == expected, (name, bad[0]["check"])
-        assert bad[0]["level"] == "ERROR"
+        # A21 may restate the version the board was built at alongside the A13
+        # finding; the point is that the named arm speaks, not that it is alone.
+        checks = [f["check"] for f in bad]
+        assert set(checks) <= {expected, "A21-kpi-drift"}, (name, checks)
+        assert expected in checks, (name, checks)
+        assert bad[checks.index(expected)]["level"] == "ERROR"
         assert a13(report) != []
         assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
 
