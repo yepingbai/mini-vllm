@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T02:35:51+0800",
+ "generated_at": "2026-12-04T02:47:51+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "786fd396",
-  "head_subject": "bench: publish artifacts for 023001 (v011)"
+  "branch": "bench-dev-improved-024003-agent1",
+  "head_sha": "bbe50ed6",
+  "head_subject": "check_evidence: A54 binds a document's line-number citations to the code"
  },
  "summary": {
-  "cycles": 453,
+  "cycles": 454,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5447,6 +5447,18 @@
    "n": 453,
    "run_id": "023001",
    "created_at": "2026-12-04T02:32:26+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 454,
+   "run_id": "024003",
+   "created_at": "2026-12-04T02:44:03+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
