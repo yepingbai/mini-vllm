@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T02:35:50+0800",
+ "generated_at": "2026-12-04T02:35:51+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "d0ce85c5",
-  "head_subject": "bench: record cycle 023001 (A53 suite citation declared, rejected)"
+  "head_sha": "786fd396",
+  "head_subject": "bench: publish artifacts for 023001 (v011)"
  },
  "summary": {
   "cycles": 453,
