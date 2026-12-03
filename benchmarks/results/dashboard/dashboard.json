@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T01:13:28+0800",
+ "generated_at": "2026-12-04T01:15:26+0800",
  "git": {
-  "branch": "bench-dev-improved-011001-agent1",
-  "head_sha": "2f0f5021",
-  "head_subject": "check_evidence: A46 binds the registry's tallies to a count of its own rows"
+  "branch": "prerelease",
+  "head_sha": "455583f1",
+  "head_subject": "bench: record 011001 -- A46 binds the registry's tallies to its own rows"
  },
  "summary": {
   "cycles": 445,
