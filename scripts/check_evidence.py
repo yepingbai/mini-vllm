@@ -5339,6 +5339,121 @@ def check_registry_projection(rep, paths, regproj_counts=None):
         f"{'; '.join(out[:5])}")
 
 
+A47_TALLIES = (
+    ("measured_entries", "entries whose metrics say measured"),
+    ("measured_entries_that_move", "measured entries whose recorded and structural G4 differ"),
+    ("moves", "entries whose recorded and structural G4 differ"),
+    ("true_to_false", "entries recorded true whose structural G4 is false"),
+)
+
+
+def check_registry_g4_tallies(rep, paths, regg4_counts=None):
+    """A47: the registry's G4 headline numbers must count its own rows.
+
+    A46 binds the tallies that follow from (decision, status).  Four headline
+    numbers in the same ``summary`` follow from the two G4 columns instead --
+    how many rows are measured, how many of those change verdict, how many rows
+    change at all, and how many move true -> false -- and the ``invariant``
+    block publishes a list of rows it says break its rule, together with the
+    exemption list that excuses them.  All of those are arithmetic over the
+    entries, and the entries carry the columns, but nothing re-derives either:
+    ``--check`` compares the file to a rebuild with the writer's own code.  A
+    registry that listed every row correctly could still print a violation list
+    or a headline count that its own body does not support.  This arm recounts
+    each number, and each listed violation, from the entries in the same file
+    -- using the file's own exemption list, not a fresh one.
+
+    ``regg4_counts`` is [registries, values compared, matched, unreadable].
+    """
+    regg4_counts = regg4_counts if regg4_counts is not None else []
+    regg4_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    path = os.path.join(os.path.dirname(root), "results", "gate_registry.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            payload = json.load(f) or {}
+    except (OSError, ValueError, AttributeError):
+        regg4_counts[3] += 1
+        return
+    entries = payload.get("entries")
+    if not isinstance(entries, list) or not all(isinstance(e, dict) for e in entries):
+        regg4_counts[3] += 1
+        return
+    regg4_counts[0] = 1
+    summary = payload.get("summary")
+    summary = summary if isinstance(summary, dict) else {}
+    out = []
+    measured = [e for e in entries if e.get("metrics") == "measured"]
+    moves = [e for e in entries if e.get("recorded_g4") != e.get("structural_g4")]
+    want = {
+        "measured_entries": len(measured),
+        "measured_entries_that_move": sum(
+            1 for e in measured if e.get("recorded_g4") != e.get("structural_g4")),
+        "moves": len(moves),
+        "true_to_false": sum(1 for e in moves if e.get("recorded_g4") is True
+                             and e.get("structural_g4") is False),
+    }
+    for label, phrase in A47_TALLIES:
+        regg4_counts[1] += 1
+        if summary.get(label) == want[label]:
+            regg4_counts[2] += 1
+        else:
+            out.append(f"summary[{label!r}] prints {summary.get(label)!r}, the entries "
+                       f"count {want[label]} ({phrase})")
+    inv = payload.get("invariant")
+    inv = inv if isinstance(inv, dict) else {}
+    exempt = inv.get("exempt_run_ids")
+    exempt = {str(x) for x in exempt} if isinstance(exempt, list) else set()
+    rows = {}
+    for entry in entries:
+        rows.setdefault(str(entry.get("run_id")), []).append(entry)
+    expected = [run_id for run_id, row in rows.items()
+                if run_id not in exempt and row[0].get("recorded_g4") is True
+                and row[0].get("metrics") != "measured"]
+    listed = inv.get("violations")
+    listed = [str(x) for x in listed] if isinstance(listed, list) else []
+    for run_id in listed:
+        for label, ok in (
+            ("is a row of this registry", run_id in rows),
+            ("is recorded true", run_id in rows and rows[run_id][0].get("recorded_g4") is True),
+            ("has empty metrics", run_id in rows and rows[run_id][0].get("metrics") != "measured"),
+        ):
+            regg4_counts[1] += 1
+            if ok:
+                regg4_counts[2] += 1
+            else:
+                out.append(f"invariant lists {run_id}, which {label} is not")
+    for label, bad in (
+        ("an entry that breaks the invariant is missing from the list",
+         [r for r in expected if r not in listed]),
+        ("the list names a row the entries do not mark as a violation",
+         [r for r in listed if r not in expected]),
+    ):
+        regg4_counts[1] += 1
+        if not bad:
+            regg4_counts[2] += 1
+        else:
+            out.append(f"{label}: {', '.join(sorted(set(bad))[:4])}")
+    regg4_counts[1] += 1
+    if len(exempt) == len(inv.get("exempt_run_ids") or []):
+        regg4_counts[2] += 1
+    else:
+        out.append("invariant.exempt_run_ids lists the same run id twice")
+    for run_id in sorted(exempt):
+        regg4_counts[1] += 1
+        if run_id in rows:
+            regg4_counts[2] += 1
+        else:
+            out.append(f"invariant exempts {run_id}, which is not a row of this registry")
+    if not out:
+        return
+    add(rep, "gate_registry", "ERROR", "A47-registry-g4-tally-drift",
+        f"benchmarks/results/gate_registry.json states G4 numbers its own rows do not "
+        f"support: {'; '.join(out[:5])}")
+
+
 A46_SUMMARY = (
     ("entries", None),
     ("gates_assessed_clean", ("measured_clean",)),
@@ -5870,7 +5985,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         endpoint_counts=None, dot_counts=None, livechain_counts=None,
         vtrend_counts=None, vreadme_counts=None, vdash_counts=None,
         rowclaim_counts=None, csvid_counts=None, regdigest_counts=None,
-        regproj_counts=None, regtally_counts=None):
+        regproj_counts=None, regtally_counts=None, regg4_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -5944,6 +6059,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     regproj_counts[:] = [0, 0, 0, 0]
     regtally_counts = regtally_counts if regtally_counts is not None else []
     regtally_counts[:] = [0, 0, 0, 0]
+    regg4_counts = regg4_counts if regg4_counts is not None else []
+    regg4_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -6063,6 +6180,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_registry_projection(rep, paths, regproj_counts)
     # A46 binds the registry's tallies to a count of its own rows.
     check_registry_tallies(rep, paths, regtally_counts)
+    # A47 binds the registry's G4 headlines and violation list to its own rows.
+    check_registry_g4_tallies(rep, paths, regg4_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -6158,6 +6277,7 @@ def main(argv=None):
     regdigest_counts = []
     regproj_counts = []
     regtally_counts = []
+    regg4_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -6177,7 +6297,7 @@ def main(argv=None):
         vreadme_counts=vreadme_counts, vdash_counts=vdash_counts,
         rowclaim_counts=rowclaim_counts, csvid_counts=csvid_counts,
         regdigest_counts=regdigest_counts, regproj_counts=regproj_counts,
-        regtally_counts=regtally_counts)
+        regtally_counts=regtally_counts, regg4_counts=regg4_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -6272,6 +6392,9 @@ def main(argv=None):
     print(f"version-dashboard: {vdash_counts[0]} bundle(s), "
           f"{vdash_counts[1]} value(s) compared with the archive rows, "
           f"{vdash_counts[2]} matched, {vdash_counts[3]} unreadable")
+    print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
+          f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
+          f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
     print(f"registry-tallies: {regtally_counts[0]} registr(y/ies), "
           f"{regtally_counts[1]} tally value(s) compared with the entries beneath "
           f"them, {regtally_counts[2]} matched, {regtally_counts[3]} unreadable")
