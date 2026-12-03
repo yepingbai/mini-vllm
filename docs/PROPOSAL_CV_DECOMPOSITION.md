@@ -105,3 +105,22 @@ TTFT 也一起不稳。反过来，有 8 次吞吐稳如磐石（CV 全在 0.08 
 ```bash
 python benchmarks/results/gates/094005/cv_attribution.py   # ~1 s，只读 62 个 comparison.json
 ```
+
+---
+
+## 证据附注（cycle `144009` 追加；**状态仍是 DRAFT，未生效**）
+
+本提案要求"按字段拆 `--max-cv`"。档案上已经把它定价完了，请投票时一并看：
+
+1. **谁在触发**（`ANALYSIS_CV_FIELD_ATTRIBUTION.md`，`140010`）：11 次带 `comparison.json` 的同码
+   A/A 里 6 次被拒，其中 **4 次只因 `decode_b1 / baseline / ttft`**（CV 0.0812–0.0920）；
+   而 `run_gate.py:451` 显示 **decode 的 ttft 不进 `perf_index`**。所以本提案对"字段"的观察是对的。
+2. **拆了能买到什么**（同上）：接受率 45.5% → 81.8%，且剩下的 2 次拒绝都落在判决字段上。
+3. **代价**（`ANALYSIS_CV_SPLIT_COST.md`，`141004`）：回放 11 次归档判决，**恰好 1 次翻转**——
+   同码 A/A 的 `111224`，`perf_index` **1.0316**，在 `bar 1.030` 下会被接受；它现行的唯一拒绝
+   理由正是 `decode_b1.baseline.ttft_cv=0.090`。即"多放行 4 条零效应"换"误放 1 条 +3.16%"。
+4. **换估计量兜不住**（`ANALYSIS_CELL_CENTRE.md`，`142005`）：格内中心**已经是中位数**
+   （11/11 复现记录的 `perf_index`），而 `111224` 的 1.0316 正是中位数中心算出来的（均值中心给 1.0247）。
+
+**因此本提案单独立法不成立**：它的收益与代价实测相等。若人类仍要按字段拆，必须同时
+决定"1.0316 这类假通过由谁复核"，或同时改 bar / draw 数（`BALLOT_GATE.md` §2、§5 已定价）。
