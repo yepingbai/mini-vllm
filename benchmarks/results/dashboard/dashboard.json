@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T17:23:40+0800",
+ "generated_at": "2026-12-03T17:24:55+0800",
  "git": {
-  "branch": "bench-dev-improved-172202-agent1",
-  "head_sha": "e9ed92a4",
-  "head_subject": "publish: a frozen release bundle must name the approval it cites"
+  "branch": "prerelease",
+  "head_sha": "4e3db595",
+  "head_subject": "bench: record cycle 172202 (rejected, no-gate) and publish artifacts"
  },
  "summary": {
   "cycles": 399,
