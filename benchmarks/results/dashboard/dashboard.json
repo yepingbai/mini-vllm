@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T17:15:01+0800",
+ "generated_at": "2026-12-03T17:20:31+0800",
  "git": {
-  "branch": "bench-dev-improved-171026-agent1",
-  "head_sha": "99bd7daa",
-  "head_subject": "publish: a frozen bundle must name the code it measured"
+  "branch": "prerelease",
+  "head_sha": "fec8b3e6",
+  "head_subject": "bench: record cycle 171026 (rejected, no-gate) and publish artifacts"
  },
  "summary": {
   "cycles": 398,
