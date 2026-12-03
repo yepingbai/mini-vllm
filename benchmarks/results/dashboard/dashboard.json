@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T22:13:37+0800",
+ "generated_at": "2026-12-03T22:13:38+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "f25bbc4b",
-  "head_subject": "bench: record cycle 221002 -- A35 binds the timeline strip and its links"
+  "head_sha": "23a02305",
+  "head_subject": "bench: publish artifacts for 221002 (v011)"
  },
  "summary": {
   "cycles": 428,
