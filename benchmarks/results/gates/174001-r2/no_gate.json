@@ -1,0 +1,58 @@
+{
+  "approved_proposal": "The frozen release bundle records the perf bar its own row was judged against, measured 2026-12-03",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "9b50337",
+  "branch": "bench-dev-improved-174001-r2-agent1",
+  "changed_files": [
+    "benchmarks/make_dashboard.py",
+    "scripts/version_snapshot.py",
+    "scripts/check_evidence.py",
+    "tests/test_version_snapshot_gate_bar.py",
+    "benchmarks/results/gates/174001-r2/proposals_decision.json",
+    "benchmarks/results/gates/174001-r2/pytest.json",
+    "benchmarks/results/gates/174001-r2/no_gate.json",
+    ".orchestrator/proposals/174001-r2/",
+    "benchmarks/ledger/174001-r2.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "174001-r2",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: the bar the frozen release says it cleared. version_snapshot stamped the module constant GATE into manifest.gate (and trend.json's gate), which is a claim about the checkout that froze the bundle rather than about the cycle -- move the threshold and a release frozen under the stricter bar still records that it cleared the looser one, and no checker read the field at all. The writer now prefers config.min_perf_index, the value the row itself recorded, and falls back to the constant only for the seven legacy accepted rows that predate config (refusing there would strand rows whose bar was never recorded). load_cycles carries the row's config for the writer, exactly as it already carries agent. A13 re-derives the bar with _a13_gate(row) and reports a bundle claiming a different one, skipping rows that recorded none. Measured: 4 of 11 accepted rows carry config.min_perf_index = 1.03 (v008-v011) and agree with what their bundles already say; the other seven predate it, so no frozen manifest is rewritten and check_evidence stays RESULT: PASS. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether the frozen bundle's gate bar is the one its row was judged against (and A13 re-reads it), instead of the threshold compiled into whichever checkout happened to freeze it -- six tests, no measurement.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "174001-gatebar",
+    "approved_round": "release-safety",
+    "filed": [
+      "174001-gatebar"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/174001-r2/proposals_decision.json"
+  },
+  "reason": "The immutable bundle asserted a checkout constant as the bar the release cleared, and nothing re-read it; the row's own config.min_perf_index is the only witness, so the writer now records that and A13 verifies it. Every recorded row agrees with 1.03 and the seven legacy rows fall back to the constant, so no archived manifest moves and the archive still passes. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/174001-r2/pytest.json",
+    "baseline": 1348,
+    "delta": 6,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-174001-r2-agent1 with the row-sourced gate bar in place (1354 = 1348 baseline + 6 new tests).",
+    "passed": 1354,
+    "raw": "1354 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only benchmarks/make_dashboard.py, scripts/version_snapshot.py, scripts/check_evidence.py and tests/test_version_snapshot_gate_bar.py, committed at efcc665; git status --porcelain otherwise shows only .orchestrator/proposals/174001-r2/, benchmarks/results/gates/174001-r2/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

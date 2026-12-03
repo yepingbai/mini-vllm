@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 400**
+- accepted / 总轮次：**11 / 401**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -422,6 +422,7 @@
 | 398 | `171026` | 2026-12-03T17:14:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | An immutable vNNN manifest copied the em-dash sentinel that _short_sha substitutes for an absent sha, and A13 re-applies the same substitution to the row, so a bundle naming no code at all matched forever; the freeze now refuses it. |
 | 399 | `172202` | 2026-12-03T17:23:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | An immutable vNNN manifest froze cycle['proposal_id'] as the empty string that load_cycles substitutes for a missing value; for an accepted row that is a release citing no approval, and the directory can never be rewritten. The freeze now refuses an empty citation. |
 | 400 | `173001-r2` | 2026-12-03T17:31:38 | rejected | 1.000 | — → — | — → — | — → — | None/None | The frozen bundle's CV ceiling was the one copied scalar A13 never re-read, so a rewritten cv_max survived every verdict although it is the number that refuses a draw; A13 now re-derives it from the row at the writer's 2dp resolution and all 11 bundles match. |
+| 401 | `174001-r2` | 2026-12-03T17:42:01 | rejected | 1.000 | — → — | — → — | — → — | None/None | The frozen bundle stamped the module constant GATE as the bar the release cleared, a claim about the freezing checkout rather than the cycle, and no checker read it; the writer now records the row's config.min_perf_index and A13 verifies it. |
 
 ## 读图规则
 
