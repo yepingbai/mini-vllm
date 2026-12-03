@@ -4798,6 +4798,58 @@ A41_CHAIN = re.compile(r'累计链乘（非端到端）</div><div class="kpi-val
                        r'([0-9.]+)×')
 
 
+def _a41_fmt(value, digits=2):
+    """The writer's number format: two decimals below 10, one below 100, none above."""
+    if abs(value) >= 100:
+        return f"{value:.0f}"
+    if abs(value) >= 10:
+        return f"{value:.1f}"
+    return f"{value:.{digits}f}"
+
+
+A41_CASE_CELLS = (("decode_b1", "tok_s", 2), ("decode_b8", "tok_s", 2),
+                  ("prefill_512", "ttft", 0))
+
+
+def _a41_range(row, case, kind, digits):
+    """The 'before → after' cell a frozen row prints for one gate case."""
+    metrics = row.get("metrics") if isinstance(row.get("metrics"), dict) else {}
+    block = metrics.get(case) if isinstance(metrics.get(case), dict) else {}
+    base = block.get("baseline") if isinstance(block.get("baseline"), dict) else {}
+    cand = block.get("candidate") if isinstance(block.get("candidate"), dict) else {}
+    if kind == "tok_s":
+        before = _a13_float(base.get("primary_tok_s")) or _a13_float(base.get("out_tok_s"))
+        after = _a13_float(cand.get("primary_tok_s")) or _a13_float(cand.get("out_tok_s"))
+        ratio = _a13_float(block.get("ratio_tok_s"))
+    else:
+        before = _a13_float(base.get("ttft_p50_ms"))
+        after = _a13_float(cand.get("ttft_p50_ms"))
+        ratio = _a13_float(block.get("ratio_ttft_base_over_candidate"))
+        if ratio is None and before and after:
+            ratio = before / after
+    if before is None or after is None:
+        return "\u2014"
+    cls = "" if ratio is None else ("up" if ratio > 1.001 else
+                                    ("down" if ratio < 0.999 else ""))
+    return (f'<span class="muted">{_a41_fmt(before, digits)}</span> \u2192 '
+            f'<span class="{cls}">{_a41_fmt(after, digits)}</span>')
+
+
+def _a41_case_cells(cells):
+    """The three 'before → after' cells, found just before the CV and accuracy cells.
+
+    A frozen row's columns before the CV cell have changed shape across bundles
+    (the ordinal, the run link and the stamp were added once), so the cells are
+    located from the right -- the last two cells are the CV and accuracy pair --
+    rather than by a fixed offset from the left.
+    """
+    for i in range(len(cells) - 2, 2, -1):
+        if (re.fullmatch(r"[0-9.]+%|\u2014", cells[i].strip())
+                and re.fullmatch(r"[0-9]+/[0-9]+|\u2014", cells[i + 1].strip())):
+            return cells[i - 3:i]
+    return None
+
+
 def _a41_cv_max(row):
     """The CV ceiling the writer printed in a frozen row, re-derived.
 
@@ -4882,15 +4934,17 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
             perf = A41_PERF.search(chunk)
             acc = A41_ACC.search(chunk)
             cv = A41_CV.search(chunk)
+            cells = [m.group(1) for m in re.finditer(r"<td[^>]*>(.*?)</td>", chunk, re.S)]
             rows.append((m.group(1), m.group(2), m.group(3),
                          perf.group(1) if perf else None,
                          acc.group(1) if acc else None,
-                         (cv.group(1), cv.group(2)) if cv else None))
+                         (cv.group(1), cv.group(2)) if cv else None,
+                         _a41_case_cells(cells)))
         if [r[0] for r in rows if r[0] not in index]:
             vdash_counts[3] += 1
             continue
         vdash_counts[0] += 1
-        for run_id, cls, dec, perf, acc, cv in rows:
+        for run_id, cls, dec, perf, acc, cv, cells in rows:
             row = index[run_id]
             truth = str(row.get("decision") or "")
             for name, seen in (("row class", cls), ("data-decision", dec)):
@@ -4936,6 +4990,17 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
             cw = _a41_cv_max(row)
             cv_want = "\u2014" if cw is None else f"{cw * 100:.1f}%"
             cv_cls_want = "bad" if cw is not None and cw > 0.08 else ""
+            # The three 'before → after' cells are the values a reader actually
+            # reads off the page: each is the row's own baseline and candidate in
+            # the writer's format, with the arrow coloured by the row's ratio.
+            for (case, kind, digits), seen in zip(A41_CASE_CELLS, cells or [None] * 3):
+                want = _a41_range(row, case, kind, digits)
+                vdash_counts[1] += 1
+                if seen == want:
+                    vdash_counts[2] += 1
+                else:
+                    out.append(f"{version}: {run_id} prints {case} as {seen!r}, the row "
+                               f"says {want!r}")
             vdash_counts[1] += 1
             if cv is None:
                 out.append(f"{version}: {run_id} prints no CV cell, the row's cases say "
