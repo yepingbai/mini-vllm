@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T12:43:35+0800",
+ "generated_at": "2026-12-03T12:43:51+0800",
  "git": {
-  "branch": "bench-dev-improved-124004-agent1",
-  "head_sha": "a47a7fae",
-  "head_subject": "chore(bench): publish cycle 123009 dashboard diff"
+  "branch": "prerelease",
+  "head_sha": "c3e81b39",
+  "head_subject": "wip(bench): cycle 124004 - what the CV rule actually measures"
  },
  "summary": {
   "cycles": 371,
