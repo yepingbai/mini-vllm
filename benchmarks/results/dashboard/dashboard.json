@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T15:54:11+0800",
+ "generated_at": "2026-12-03T15:54:41+0800",
  "git": {
-  "branch": "bench-dev-improved-155005-agent1",
-  "head_sha": "f278e680",
-  "head_subject": "dashboard: refuse to build when a shipped version manifest is unreadable"
+  "branch": "prerelease",
+  "head_sha": "605de061",
+  "head_subject": "bench: record cycle 155005 (rejected, no-gate) and publish artifacts"
  },
  "summary": {
   "cycles": 390,
