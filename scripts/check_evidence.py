@@ -3600,6 +3600,127 @@ def check_index_table_cv_reason(rep, paths, cv_counts=None):
         "benchmarks/results/dashboard/index.html max-CV and reason cells disagree "
         "with the ledger behind them: " + "; ".join(out[:5]), ipath, "")
 
+def _a32_case(entry, case):
+    """The heat cell's (ratio, baseline, candidate) triple, as make_dashboard reads it."""
+    metrics = entry.get("metrics") if isinstance(entry.get("metrics"), dict) else {}
+    block = metrics.get(case) if isinstance(metrics.get(case), dict) else {}
+    base = block.get("baseline") if isinstance(block.get("baseline"), dict) else {}
+    cand = block.get("candidate") if isinstance(block.get("candidate"), dict) else {}
+    if case == "prefill_512":
+        low = _a22_num(base.get("ttft_p50_ms"))
+        high = _a22_num(cand.get("ttft_p50_ms"))
+        ratio = _a22_num(block.get("ratio_ttft_base_over_candidate"))
+        if ratio is None and low and high:
+            ratio = low / high
+        return ratio, low, high
+    low = _a22_num(base.get("primary_tok_s")) or _a22_num(base.get("out_tok_s"))
+    high = _a22_num(cand.get("primary_tok_s")) or _a22_num(cand.get("out_tok_s"))
+    return _a22_num(block.get("ratio_tok_s")), low, high
+
+
+CASE_LABELS = {"decode_b1": "B1 decode", "decode_b8": "B8 decode",
+               "prefill_512": "prefill 512 TTFT"}
+
+
+def check_index_heat_cells(rep, paths, cell_counts=None):
+    """A32: the heat table's coloured cells must restate the ledger's triples.
+
+    A28 bound the axis above the heat table -- the column ordinals, ids and
+    stamps.  The body underneath is the board's actual comparison: one row per
+    case, one coloured cell per cycle, each carrying the ratio at 2dp and a
+    ``data-tip`` that restates the metric pair
+    (``#n <run_id> \u00b7 <case> \u00b7 <base> \u2192 <candidate>``).
+    ``make_dashboard`` builds the tip from raw floats including ``None`` for a
+    cycle that measured nothing, so the tip is a claim about the row; nothing read
+    it.  A rewritten ratio or a tip left over from a different row kept its colour
+    and still read as the comparison.  The trailing decision-dot row is skipped:
+    its claim is a colour and a label, not a number.
+
+    Codes: ``A32-index-heat-cell-drift`` and ``A32-index-heat-cell-unreadable``.
+
+    ``cell_counts`` is [tables, cells, values compared, matched, unreadable].
+    """
+    cell_counts = cell_counts if cell_counts is not None else []
+    cell_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    ipath = os.path.join(repo, "benchmarks", "results", "dashboard", "index.html")
+    if not os.path.exists(ipath):
+        return
+    try:
+        with open(ipath, encoding="utf-8") as f:
+            page = f.read()
+    except OSError:
+        cell_counts[4] += 1
+        return
+    if '<table class="heat">' not in page:
+        cell_counts[4] += 1
+        return
+    table = page.split('<table class="heat">', 1)[1].split("</table>", 1)[0]
+    if "<tbody>" not in table:
+        cell_counts[4] += 1
+        return
+    body = table.split("<tbody>", 1)[1]
+    rows = re.findall(r"<tr>(.*?)</tr>", body, re.S)
+    case_rows = []
+    for html_row in rows:
+        head = re.search(r'<th class="rowhead">([^<]*)</th>', html_row)
+        if head and head.group(1) in CASE_LABELS.values():
+            case_rows.append((head.group(1), html_row))
+    if not case_rows:
+        cell_counts[4] += 1
+        return
+    entries = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry["run_id"] = entry.get("run_id") or fname[:-5]
+            entries.append(entry)
+    entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    shown = entries[-40:]
+    label_to_case = {v: k for k, v in CASE_LABELS.items()}
+    cell_counts[0] = 1
+    out = []
+    for label, html_row in case_rows:
+        case = label_to_case[label]
+        cells = re.findall(r'<td[^>]*data-tip="([^"]*)"[^>]*>(.*?)</td>', html_row, re.S)
+        for k, (tip, inner) in enumerate(cells):
+            if k >= len(shown):
+                continue
+            entry = shown[k]
+            cell_counts[1] += 1
+            ratio, low, high = _a32_case(entry, case)
+            want_text = "\u2014" if ratio is None else f"{ratio:.2f}"
+            got_text = re.sub(r"<[^>]+>", "", inner).strip()
+            n = len(entries) - len(shown) + k + 1
+            want_tip = (f"#{n} {entry['run_id']} \u00b7 {label} \u00b7 "
+                        f"{low} \u2192 {high}")
+            for what, got, want in (("ratio", got_text, want_text),
+                                    ("tip", _html.unescape(tip), want_tip)):
+                cell_counts[2] += 1
+                if got == want:
+                    cell_counts[3] += 1
+                else:
+                    out.append(f"{case} column {k + 1} {what}: board prints {got!r}, "
+                               f"the ledger implies {want!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A32-index-heat-cell-drift",
+        "benchmarks/results/dashboard/index.html heat cells disagree with the "
+        "ledger behind them: " + "; ".join(out[:5]), ipath, "")
+
 
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
@@ -3959,7 +4080,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         versions_counts=None, live_counts=None, index_counts=None,
         board_counts=None, heat_counts=None,
         table_counts=None, range_counts=None,
-        cv_counts=None):
+        cv_counts=None, cell_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -4003,6 +4124,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     range_counts[:] = [0, 0, 0, 0, 0]
     cv_counts = cv_counts if cv_counts is not None else []
     cv_counts[:] = [0, 0, 0, 0, 0]
+    cell_counts = cell_counts if cell_counts is not None else []
+    cell_counts[:] = [0, 0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -4092,6 +4215,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_index_table_ranges(rep, paths, range_counts)
     # A31 closes the two cells A30 left: the cross-case max CV and the reason.
     check_index_table_cv_reason(rep, paths, cv_counts)
+    # A32 re-derives the heat body's ratio and tip values under A28's axis.
+    check_index_heat_cells(rep, paths, cell_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -4172,6 +4297,7 @@ def main(argv=None):
     table_counts = []
     range_counts = []
     cv_counts = []
+    cell_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -4183,7 +4309,8 @@ def main(argv=None):
         versions_counts=versions_counts, live_counts=live_counts,
         index_counts=index_counts, board_counts=board_counts,
         heat_counts=heat_counts, table_counts=table_counts,
-        range_counts=range_counts, cv_counts=cv_counts)
+        range_counts=range_counts, cv_counts=cv_counts,
+        cell_counts=cell_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -4243,6 +4370,9 @@ def main(argv=None):
     print(f"index-cv-reason: {cv_counts[0]} table(s) considered, {cv_counts[1]} "
           f"row(s), {cv_counts[2]} cell(s) re-derived (max CV + both reason "
           f"renderings), {cv_counts[3]} matched, {cv_counts[4]} unreadable")
+    print(f"index-heat-cells: {cell_counts[0]} table(s) considered, "
+          f"{cell_counts[1]} cell(s), {cell_counts[2]} value(s) re-derived from "
+          f"the ledger, {cell_counts[3]} matched, {cell_counts[4]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
