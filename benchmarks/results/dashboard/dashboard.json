@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T16:41:29+0800",
+ "generated_at": "2026-12-03T16:42:55+0800",
  "git": {
-  "branch": "bench-dev-improved-164007-r2-agent1",
-  "head_sha": "75e04273",
-  "head_subject": "publish: refuse a ledger row that cites a proposal its decision file never approved"
+  "branch": "prerelease",
+  "head_sha": "d2276921",
+  "head_subject": "bench: record cycle 164007-r2 (rejected, no-gate) and publish artifacts"
  },
  "summary": {
   "cycles": 395,
