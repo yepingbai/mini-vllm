@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T13:41:14+0800",
+ "generated_at": "2026-12-03T13:42:15+0800",
  "git": {
-  "branch": "bench-dev-improved-134001-agent1",
-  "head_sha": "886ea7a7",
-  "head_subject": "prerelease: publish cycle 133009 artifacts"
+  "branch": "prerelease",
+  "head_sha": "dacc797f",
+  "head_subject": "cycle 134001: refresh decision frontier with the CV refusal cap (no gate)"
  },
  "summary": {
   "cycles": 377,
