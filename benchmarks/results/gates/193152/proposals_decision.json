@@ -1,0 +1,39 @@
+{
+ "approved": {
+  "id": "193152-landed-files",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "27 decision dirs considered, 25 claim landed files, 25 all listed in changed_files, 2 legacy skipped (150001, 151003); check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_landed_files.py"
+   ],
+   "predicate": "every path in proposals_decision.json approved.landed.files must appear in the changed_files of the no_gate.json/comparison.json beside it (membership in one direction)",
+   "tests_added": 8
+  },
+  "single_variable": "whether the files a decision says the construction landed are re-read against the cycle record's changed_files, or only the record's identity is bound",
+  "tl_approval": "approved as the cycle's single construction; the lane showed the two lists are written by different steps and never compared, that all 25 schema-era pairs agree so the arm is additive, and that the two dirs without landed.files must be counted rather than accused.",
+  "why": "changed_files is what A6 reads to prove the timed path was untouched, and landed.files is the same claim in the TL's own record. A round that touched a file it does not list is exactly the evidence chain going quiet."
+ },
+ "base_sha": "4e9bfea",
+ "branch": "bench-dev-improved-193152-agent1",
+ "carried": {
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-halves": "manifest.contract dtype/device remain writer constants, recorded nowhere in the archive.",
+  "unread-board-body": "dashboard.html's own tables and charts are still not parsed; A13 binds only the badge and the version card.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit, and A19 deliberately checks files only.",
+  "tests-added-delta": "approved.landed.tests_added counts the round's delta, not the file's total, so it cannot be re-derived from the tree without git."
+ },
+ "cycle": "193152",
+ "filed": [
+  "193152-landed-files"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "193152",
+ "tl_signoff": "agent1 (TL)"
+}
