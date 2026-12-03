@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T01:34:26+0800",
+ "generated_at": "2026-12-04T01:38:15+0800",
  "git": {
-  "branch": "bench-dev-improved-013006-agent1",
-  "head_sha": "bef2bf26",
-  "head_subject": "check_evidence: A48 binds a record's own suite numbers to each other"
+  "branch": "prerelease",
+  "head_sha": "98798ec4",
+  "head_subject": "bench: record 013006 -- A48 binds a record's own suite numbers"
  },
  "summary": {
   "cycles": 447,
