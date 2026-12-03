@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T21:25:35+0800",
+ "generated_at": "2026-12-03T21:25:36+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "757341c6",
-  "head_subject": "bench: cycle 212001 artifacts, measured counts after publish (423 rows, 1269 cells)"
+  "head_sha": "2596233e",
+  "head_subject": "bench: publish artifacts for 212001 (v011)"
  },
  "summary": {
   "cycles": 423,
