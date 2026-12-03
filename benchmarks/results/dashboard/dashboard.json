@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T01:25:44+0800",
+ "generated_at": "2026-12-04T01:34:26+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "0cb314c3",
-  "head_subject": "bench: publish artifacts for 012001 (v011)"
+  "branch": "bench-dev-improved-013006-agent1",
+  "head_sha": "bef2bf26",
+  "head_subject": "check_evidence: A48 binds a record's own suite numbers to each other"
  },
  "summary": {
-  "cycles": 446,
+  "cycles": 447,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5363,6 +5363,18 @@
    "n": 446,
    "run_id": "012001",
    "created_at": "2026-12-04T01:23:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 447,
+   "run_id": "013006",
+   "created_at": "2026-12-04T01:34:25+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
