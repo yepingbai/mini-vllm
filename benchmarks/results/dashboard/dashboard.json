@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T00:47:48+0800",
+ "generated_at": "2026-12-04T00:52:28+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "ea3eca4a",
-  "head_subject": "bench: publish artifacts for 004244 (v011)"
+  "branch": "bench-dev-improved-005001-agent1",
+  "head_sha": "be7274eb",
+  "head_subject": "check_evidence: A44 requires the committed gate registry to pin the ledger it summarises"
  },
  "summary": {
-  "cycles": 442,
+  "cycles": 443,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5315,6 +5315,18 @@
    "n": 442,
    "run_id": "004244",
    "created_at": "2026-12-04T00:44:58+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 443,
+   "run_id": "005001",
+   "created_at": "2026-12-04T00:52:27+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
