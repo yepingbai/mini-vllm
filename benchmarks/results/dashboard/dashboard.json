@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T23:22:15+0800",
+ "generated_at": "2026-12-03T23:29:11+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "4ba4facf",
-  "head_subject": "bench: publish artifacts for 230657 (v011)"
+  "branch": "bench-dev-improved-232400-agent1",
+  "head_sha": "a9b6da27",
+  "head_subject": "check_evidence: add A41 version-dashboard arm (frozen board vs archive rows)"
  },
  "summary": {
-  "cycles": 433,
+  "cycles": 434,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5207,6 +5207,18 @@
    "n": 433,
    "run_id": "230657",
    "created_at": "2026-12-03T23:09:40+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 434,
+   "run_id": "232400",
+   "created_at": "2026-12-03T23:29:04+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
