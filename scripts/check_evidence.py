@@ -5386,6 +5386,70 @@ def check_artifact_changed_files(rep, paths, cfexist_counts=None):
                 f"so the miss stays advisory", rec, loc(rec, '"changed_files"'))
 
 
+def check_ledger_artifact_perf_index(rep, paths, laperf_counts=None):
+    """A51: the number a ledger row reports must be the one its artifact reports.
+
+    ``perf_index`` is the archive's headline number: every trend line, every
+    version snapshot and the cumulative multiplier read it off the ledger row.
+    The row is written from the artifact at record time and the artifact is kept
+    beside it for exactly this reason, yet no arm ever put the two side by side.
+    A10 binds the citation to a file that exists, A13 to a bundle that owns it,
+    A19 to the files the cycle declares -- none reads the number itself, so a row
+    can carry 1.0 while the artifact it cites carries a real measurement, or the
+    reverse, and both stay green.  This arm compares the row's ``perf_index``
+    with its artifact's, treating ``null`` and a number as different claims: an
+    artifact that measured nothing and a row that records a multiplier cannot
+    both be true.  Rows are immutable, so a disagreement is advisory.
+
+    ``laperf_counts`` is [rows resolved to an artifact, values compared, matched,
+    unreadable].
+    """
+    laperf_counts = laperf_counts if laperf_counts is not None else []
+    laperf_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    try:
+        names = sorted(n for n in os.listdir(root) if n.endswith(".json"))
+    except OSError:
+        laperf_counts[3] += 1
+        return
+    for name in names:
+        try:
+            with open(os.path.join(root, name), encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError, AttributeError):
+            laperf_counts[3] += 1
+            continue
+        if not isinstance(row, dict):
+            continue
+        cited = row.get("gate_artifact")
+        if not isinstance(cited, str) or not cited.strip():
+            continue
+        target = cited if os.path.isabs(cited) else os.path.join(repo, cited)
+        try:
+            with open(target, encoding="utf-8") as f:
+                art = json.load(f)
+        except (OSError, ValueError, AttributeError):
+            continue
+        if not isinstance(art, dict):
+            continue
+        laperf_counts[0] += 1
+        laperf_counts[1] += 1
+        claimed = row.get("perf_index")
+        stated = art.get("perf_index")
+        if (claimed is None and stated is None) or (
+                num(claimed) and num(stated) and abs(claimed - stated) <= 1e-9):
+            laperf_counts[2] += 1
+            continue
+        cyc = str(row.get("run_id") or name[:-5])
+        add(rep, cyc, "WARN", "A51-ledger-artifact-perf-index",
+            f"the ledger row records perf_index={claimed!r} but the artifact it "
+            f"cites ({cited}) states {stated!r}; the row is immutable, so the "
+            f"disagreement stays advisory", target, loc(target, '"perf_index"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -6250,7 +6314,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vtrend_counts=None, vreadme_counts=None, vdash_counts=None,
         rowclaim_counts=None, csvid_counts=None, regdigest_counts=None,
         regproj_counts=None, regtally_counts=None, regg4_counts=None,
-        tsarith_counts=None, regev_counts=None, cfexist_counts=None):
+        tsarith_counts=None, regev_counts=None, cfexist_counts=None,
+        laperf_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -6332,6 +6397,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     regev_counts[:] = [0, 0, 0, 0]
     cfexist_counts = cfexist_counts if cfexist_counts is not None else []
     cfexist_counts[:] = [0, 0, 0, 0]
+    laperf_counts = laperf_counts if laperf_counts is not None else []
+    laperf_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -6445,6 +6512,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_test_suite_arithmetic(rep, paths, tsarith_counts)
     # A50 binds a record's changed_files to paths that still exist.
     check_artifact_changed_files(rep, paths, cfexist_counts)
+    # A51 binds a ledger row's headline number to the artifact it cites.
+    check_ledger_artifact_perf_index(rep, paths, laperf_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -6557,6 +6626,7 @@ def main(argv=None):
     regg4_counts = []
     tsarith_counts = []
     cfexist_counts = []
+    laperf_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -6579,7 +6649,7 @@ def main(argv=None):
         regdigest_counts=regdigest_counts, regproj_counts=regproj_counts,
         regtally_counts=regtally_counts, regg4_counts=regg4_counts,
         tsarith_counts=tsarith_counts, regev_counts=regev_counts,
-        cfexist_counts=cfexist_counts)
+        cfexist_counts=cfexist_counts, laperf_counts=laperf_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -6683,6 +6753,9 @@ def main(argv=None):
     print(f"changed-files: {cfexist_counts[0]} artifact(s) list changed file(s), "
           f"{cfexist_counts[1]} path(s) resolved against the tree, "
           f"{cfexist_counts[2]} present, {cfexist_counts[3]} unreadable")
+    print(f"ledger-perf-index: {laperf_counts[0]} row(s) resolved to an artifact, "
+          f"{laperf_counts[1]} headline value(s) compared with it, "
+          f"{laperf_counts[2]} matched, {laperf_counts[3]} unreadable")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
