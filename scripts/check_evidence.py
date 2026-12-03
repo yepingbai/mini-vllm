@@ -4751,6 +4751,178 @@ def check_version_readme(rep, paths, vreadme_counts=None):
         + "; ".join(out[:5]), vroot, "")
 
 
+def _version_rows(root):
+    """The ledger rows the version arms read, sorted the way the archive orders them."""
+    entries = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return []
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry["run_id"] = entry.get("run_id") or fname[:-5]
+            entries.append(entry)
+    entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    return entries
+
+
+A41_ROW = re.compile(r'<tr id="cycle-([^"]+)" class="row ([a-z]+)" '
+                     r'data-decision="([a-z]+)"')
+A41_PERF = re.compile(r'<td class="num (?:ok|bad|na)?">([0-9]+\.[0-9]+|\u2014)</td>')
+A41_TOTAL = re.compile(r'合入 / 总轮次</div><div class="kpi-value">([0-9]+)\s*/\s*'
+                       r'([0-9]+)</div>')
+A41_BADGE = re.compile(r'<span class="badge">([0-9A-Za-z_-]+) · ×([0-9.]+) · '
+                       r'截至第 ([0-9]+) 轮</span>')
+A41_CHAIN = re.compile(r'累计链乘（非端到端）</div><div class="kpi-value">'
+                       r'([0-9.]+)×')
+
+
+def check_version_dashboard(rep, paths, vdash_counts=None):
+    """A41: each bundle's frozen dashboard must restate the archive rows it froze.
+
+    ``versions/vNNN/dashboard.html`` is the whole board as it looked when vNNN was
+    cut: 300-odd table rows, one per cycle, each naming its run_id, its decision
+    and its gate index, plus the header badge and the cumulative KPI.  A13 owns
+    the manifest, A39 the trend, A40 the README, and ``A13_UNOWNED_FILES`` still
+    named this file as opened by no arm -- the largest frozen document in a bundle
+    was the one nothing re-read, so a page regenerated from a different window (or
+    edited by hand) could disagree with the very rows it claims to summarise.
+
+    A41 resolves every row it lists by run_id -- never by position -- and checks
+    the decision it prints (both the CSS class and data-decision) and the gate
+    index at its three printed digits against the archive row.  It then binds the
+    page's own summary to its own body: the "合入 / 总轮次" KPI to the counts of the
+    rows it prints, the header badge's run, four-digit index and cycle count to the
+    newest row it prints, and the three-digit cumulative chain to the product over
+    the accepted rows it lists.  A page whose rows the archive cannot resolve (a
+    partial checkout, a pruned ledger) is counted unreadable rather than accused.
+
+    ``vdash_counts`` is [bundles, values compared, matched, unreadable].
+    """
+    vdash_counts = vdash_counts if vdash_counts is not None else []
+    vdash_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    index = {str(e["run_id"]): e for e in _version_rows(root)}
+    try:
+        versions = sorted(os.listdir(vroot))
+    except OSError:
+        return
+    out = []
+    for version in versions:
+        vdir = os.path.join(vroot, version)
+        page = os.path.join(vdir, "dashboard.html")
+        if not os.path.isdir(vdir) or not os.path.exists(page):
+            continue
+        try:
+            with open(page, encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            vdash_counts[3] += 1
+            continue
+        found = list(A41_ROW.finditer(text))
+        if not found:
+            vdash_counts[3] += 1
+            continue
+        rows = []
+        for i, m in enumerate(found):
+            tail = found[i + 1].start() if i + 1 < len(found) else len(text)
+            perf = A41_PERF.search(text, m.start(), tail)
+            rows.append((m.group(1), m.group(2), m.group(3),
+                         perf.group(1) if perf else None))
+        if [r[0] for r in rows if r[0] not in index]:
+            vdash_counts[3] += 1
+            continue
+        vdash_counts[0] += 1
+        for run_id, cls, dec, perf in rows:
+            row = index[run_id]
+            truth = str(row.get("decision") or "")
+            for name, seen in (("row class", cls), ("data-decision", dec)):
+                vdash_counts[1] += 1
+                if seen == truth:
+                    vdash_counts[2] += 1
+                else:
+                    out.append(f"{version}: {run_id} {name} is {seen!r}, the row says "
+                               f"{truth!r}")
+            want = _a22_num(row.get("perf_index"))
+            vdash_counts[1] += 1
+            # The writer prints an em dash for a cycle that measured nothing, so a
+            # row without a gate index must print a dash and a dash must not hide one.
+            if perf is None:
+                out.append(f"{version}: {run_id} prints no gate index, the row says "
+                           f"{want!r}")
+            elif want is None:
+                if perf == "\u2014":
+                    vdash_counts[2] += 1
+                else:
+                    out.append(f"{version}: {run_id} prints {perf!r}, the row measured "
+                               f"no gate index")
+            elif perf == "\u2014":
+                out.append(f"{version}: {run_id} prints a dash, the row says "
+                           f"{round(want, 3)!r}")
+            elif abs(float(perf) - round(want, 3)) <= 1e-9:
+                vdash_counts[2] += 1
+            else:
+                out.append(f"{version}: {run_id} prints {perf!r}, the row says "
+                           f"{round(want, 3)!r}")
+        accepted = [r[0] for r in rows if index[r[0]].get("decision") == "accepted"]
+        total = A41_TOTAL.search(text)
+        for name, seen, truth in (
+                ("accepted count", _a22_num(total.group(1)) if total else None,
+                 len(accepted)),
+                ("cycle count", _a22_num(total.group(2)) if total else None,
+                 len(rows))):
+            vdash_counts[1] += 1
+            if seen is not None and int(seen) == truth:
+                vdash_counts[2] += 1
+            else:
+                out.append(f"{version}: KPI {name} is {seen!r}, the page prints "
+                           f"{truth} such row(s)")
+        badge = A41_BADGE.search(text)
+        vdash_counts[1] += 1
+        by = _a22_num(index[rows[0][0]].get("perf_index"))
+        if (badge is not None and badge.group(1) == rows[0][0]
+                and _a22_num(badge.group(3)) == len(rows) and by is not None
+                and abs(_a22_num(badge.group(2)) - round(by, 4)) <= 1e-9):
+            vdash_counts[2] += 1
+        else:
+            out.append(f"{version}: header badge says "
+                       f"{badge.groups() if badge else None}, its newest row is "
+                       f"{rows[0][0]} at \u00d7{round(by, 4) if by is not None else None} "
+                       f"of {len(rows)} rows")
+        # v001-v008 predate the cumulative KPI (a layout era, not a finding), so
+        # the chain is only read where the page prints one.
+        printed = A41_CHAIN.search(text)
+        if printed is not None:
+            chain = 1.0
+            for run_id in accepted:
+                value = _a22_num(index[run_id].get("perf_index"))
+                chain *= value if value is not None else 1.0
+            vdash_counts[1] += 1
+            if abs(_a22_num(printed.group(1)) - round(chain, 3)) <= 1e-9:
+                vdash_counts[2] += 1
+            else:
+                out.append(f"{version}: KPI cumulative chain prints "
+                           f"{printed.group(1)!r}, its accepted rows multiply to "
+                           f"{round(chain, 3)!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A41-version-dashboard-drift",
+        "a frozen version's dashboard is not the archive it froze: "
+        + "; ".join(out[:5]), vroot, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -5112,7 +5284,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cv_counts=None, cell_counts=None, chain_counts=None,
         summary_counts=None, timeline_counts=None,
         endpoint_counts=None, dot_counts=None, livechain_counts=None,
-        vtrend_counts=None, vreadme_counts=None):
+        vtrend_counts=None, vreadme_counts=None, vdash_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -5174,6 +5346,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     vreadme_counts[:] = [0, 0, 0, 0]
     vtrend_counts = vtrend_counts if vtrend_counts is not None else []
     vtrend_counts[:] = [0, 0, 0, 0]
+    vdash_counts = vdash_counts if vdash_counts is not None else []
+    vdash_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -5281,6 +5455,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_trend(rep, paths, vtrend_counts)
     # A40 binds each bundle's README numbers to the manifest beside it.
     check_version_readme(rep, paths, vreadme_counts)
+    # A41 binds each bundle's frozen board to the rows it claims to summarise.
+    check_version_dashboard(rep, paths, vdash_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -5370,6 +5546,7 @@ def main(argv=None):
     livechain_counts = []
     vtrend_counts = []
     vreadme_counts = []
+    vdash_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -5386,7 +5563,7 @@ def main(argv=None):
         summary_counts=summary_counts, timeline_counts=timeline_counts,
         endpoint_counts=endpoint_counts, dot_counts=dot_counts,
         livechain_counts=livechain_counts, vtrend_counts=vtrend_counts,
-        vreadme_counts=vreadme_counts)
+        vreadme_counts=vreadme_counts, vdash_counts=vdash_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -5470,8 +5647,11 @@ def main(argv=None):
           f"{livechain_counts[1]} value(s) compared with the board, "
           f"{livechain_counts[2]} matched, {livechain_counts[3]} unreadable")
     print(f"version-readme: {vreadme_counts[0]} bundle(s), "
-          f"{vreadme_counts[1]} value(s) compared with the manifest, "
+          f"{vreadme_counts[1]} value(s) compared with the ledger row, "
           f"{vreadme_counts[2]} matched, {vreadme_counts[3]} unreadable")
+    print(f"version-dashboard: {vdash_counts[0]} bundle(s), "
+          f"{vdash_counts[1]} value(s) compared with the archive rows, "
+          f"{vdash_counts[2]} matched, {vdash_counts[3]} unreadable")
     print(f"version-trend: {vtrend_counts[0]} bundle(s), "
           f"{vtrend_counts[1]} value(s) compared with the frozen prefix, "
           f"{vtrend_counts[2]} matched, {vtrend_counts[3]} unreadable")

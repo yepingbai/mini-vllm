@@ -1,0 +1,72 @@
+"""A41: a frozen version's dashboard against the archive rows it summarises."""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import check_evidence as ce  # noqa: E402
+
+
+ROW_A = {"run_id": "211111", "created_at": "2026-12-01T00:00:00+0800",
+         "decision": "accepted", "perf_index": 1.0503}
+ROW_B = {"run_id": "200001", "created_at": "2026-11-30T23:00:00+0800",
+         "decision": "rejected", "perf_index": None}
+
+CYCLE_A = ('<tr id="cycle-211111" class="row accepted" data-decision="accepted">'
+           '<td class="num">2</td><td class="num ok">1.050</td></tr>')
+CYCLE_B = ('<tr id="cycle-200001" class="row rejected" data-decision="rejected">'
+           '<td class="num">1</td><td class="num na">\u2014</td></tr>')
+
+PAGE = ('<span class="badge">211111 · \u00d71.0503 · 截至第 2 轮</span>'
+        '<div class="kpi-label">\u5408\u5165 / \u603b\u8f6e\u6b21</div>'
+        '<div class="kpi-value">1 / 2</div>'
+        '<div class="kpi-label">\u7d2f\u8ba1\u94fe\u4e58\uff08\u975e\u7aef\u5230\u7aef\uff09</div>'
+        '<div class="kpi-value">1.050\u00d7</div>'
+        '<table><tbody>' + CYCLE_A + CYCLE_B + '</tbody></table>')
+
+
+def _scan(tmp_path, page=None):
+    base = tmp_path / "repo" / "benchmarks"
+    vdir = base / "results" / "versions" / "v001"
+    vdir.mkdir(parents=True)
+    ledger = base / "ledger"
+    ledger.mkdir()
+    (ledger / "211111.json").write_text(json.dumps(ROW_A))
+    (ledger / "200001.json").write_text(json.dumps(ROW_B))
+    (vdir / "dashboard.html").write_text(page if page is not None else PAGE)
+    rep, counts = [], []
+    ce.check_version_dashboard(rep, [str(base / "results" / "gates" / "1")], counts)
+    return rep, counts
+
+
+def test_the_writers_own_page_passes(tmp_path):
+    rep, counts = _scan(tmp_path)
+    assert rep == []
+    assert counts == [1, 10, 10, 0]
+
+
+def test_a_gate_index_the_row_never_measured_is_caught(tmp_path):
+    rep, _ = _scan(tmp_path, page=PAGE.replace('class="num na">\u2014<',
+                                               'class="num na">1.004<'))
+    assert [r["check"] for r in rep] == ["A41-version-dashboard-drift"]
+    assert "measured no gate index" in rep[0]["msg"]
+
+
+def test_a_row_whose_decision_moved_is_caught(tmp_path):
+    rep, _ = _scan(tmp_path, page=PAGE.replace('class="row accepted" data-decision="accepted"',
+                                               'class="row rejected" data-decision="rejected"'))
+    assert [r["check"] for r in rep] == ["A41-version-dashboard-drift"]
+    assert "row class" in rep[0]["msg"] and "data-decision" in rep[0]["msg"]
+
+
+def test_a_summary_that_does_not_match_its_own_body_is_caught(tmp_path):
+    rep, _ = _scan(tmp_path, page=PAGE.replace("1.050\u00d7", "1.097\u00d7"))
+    assert [r["check"] for r in rep] == ["A41-version-dashboard-drift"]
+    assert "cumulative chain" in rep[0]["msg"]
+
+
+def test_a_page_listing_a_row_the_archive_lost_is_unreadable(tmp_path):
+    rep, counts = _scan(tmp_path, page=PAGE.replace("cycle-200001", "cycle-299999"))
+    assert rep == []
+    assert counts == [0, 0, 0, 1]
