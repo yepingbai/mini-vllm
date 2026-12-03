@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T01:45:18+0800",
+ "generated_at": "2026-12-04T01:54:18+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "c009e6e9",
+  "branch": "bench-dev-improved-015003-agent1",
+  "head_sha": "e4d27103",
   "head_subject": "bench: publish artifacts for 014012 (v011)"
  },
  "summary": {
-  "cycles": 448,
+  "cycles": 449,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5388,6 +5388,18 @@
    "run_id": "014012",
    "created_at": "2026-12-04T01:43:16+0800",
    "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 449,
+   "run_id": "015003",
+   "created_at": "2026-12-04T01:52:38+0800",
+   "decision": "timeout",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
    "b1": null,
