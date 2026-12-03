@@ -40,6 +40,10 @@ SOURCES = [
     # quietest host in the archive, and it produced the worst CV yet (b1
     # candidate tok_s cv 0.105), so CV is not a load artefact.
     ("123009", "draw-11", True),
+    # 12th 4-round draw: clean tree, 12/12 exact, start loadavg 0.89 -- the
+    # quietest host in the archive, and it breached CV again (b1 baseline
+    # ttft 0.092).  Quiet draws now breach 3 of 3.
+    ("125002", "draw-12", True),
 ]
 
 BAR = 1.03

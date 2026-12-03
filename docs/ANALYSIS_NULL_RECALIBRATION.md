@@ -293,3 +293,57 @@ python benchmarks/results/gates/112156/null_recalibration.py \
 ```
 
 `SOURCES` 末尾现在是 `("122008","draw-10",True), ("123009","draw-11",True)`。
+
+---
+
+## 11. 第 12 发 draw（cycle `125002`）+ 一处记账口径更正
+
+### 11.1 更正：§10 用的"loadavg"是门禁自己
+
+§10 说 `123009` 是"最安静的一发（loadavg 1.30）"。这个 1.30 是循环启动时 `uptime` 的读数，
+不是门禁记录的 `provenance.env_start`（`123009` 实际是 **1.19**）。更要紧的是：
+`comparison.loadavg`（= `env_end`）在每发里都是 6–12，那是门禁自己的两个 8 线程 server 压出来的，
+**不是主机背景负载**。有记录的 6 发 `env_start` 是 0.60 / 0.69 / 0.81 / 0.90 / 0.98 / 1.19 ——
+主机一直是空的。
+
+所以 §10 的结论要换个理由保留：**不是"安静机器也触发 CV"，而是根本没有安静/繁忙这条轴**。
+`ANALYSIS_OPTION_REPLAY` §1 把"钉核更慢"解释成"共享机器抢核"也一并撤回解释（测量不变）。
+详见 `ANALYSIS_LOAD_PROVENANCE.md`。
+
+### 11.2 这一发
+
+| 量 | 值 |
+|---|---|
+| run_id / sha | `125002` / `2200aa9`（同 `prerelease`，`dirty: False`） |
+| `env_start` / `env_end` | 0.98 / 11.66 |
+| `perf_index` | 1.01238 |
+| 四轮 | 0.996 / 1.015 / 0.995 / 0.990 |
+| 准确率 | 12/12 精确匹配 |
+| 失败原因 | `decode_b1.baseline.ttft_cv=0.092>0.08`、`perf_index<1.03`、`rounds_not_consistent` |
+
+### 11.3 池子（n = 14）与第一次 t > 2
+
+| 池 | n | 均值 | 样本 SD | ≥1.03 | 零效应越线概率 | MDE90 |
+|---|---|---|---|---|---|---|
+| `P_all` | 14 | 1.00723 | **0.01729** | 1 (7.1%) | 4.14% | **5.06%** |
+| `P_clean` | 11 | 1.00583 | **0.01767** | 1 (9.1%) | 4.48% | **5.17%** |
+| **`P_r4`** | **12** | **1.00941** | **0.01436** | 1 (8.3%) | **1.83%** | **4.20%** |
+| `P_r4_clean` | 9 | 1.00842 | **0.01400** | 1 (11.1%) | 1.60% | **4.10%** |
+
+`P_r4`：t = 2.27，双侧 p ≈ 0.044 —— **第一次越过 5%**。三发新 draw 把中心从 1.0112 拉到 1.00941，
+同时 SD 从 1.58% 降到 1.44%，所以 t 反而上升。这仍不足以定论（`P_all` 只有 t = 1.57，且样本小），
+但"中心恰好在 1.0"这个前提正在变弱。
+
+### 11.4 CV 触发率 7/14 = 50.0%
+
+`cv_clear_rate` 降到 **0.5000**。三个投票选项在 +2% 的实现功效随之降到
+A 12.2% / B 41.8% / C 36.3%，任何选项在 +5% 下也只有 **50.0%**。
+尺度类修法（trimmed/MAD/抬阈值）在 `ANALYSIS_CV_MECHANISM` 里已经算过：它们都会放过 `111224`。
+
+### 11.5 复现
+
+```bash
+cd /data/home/lucasbai/code/mini-vllm
+python benchmarks/results/gates/112156/null_recalibration.py > benchmarks/results/gates/112156/null_recalibration.json
+python benchmarks/results/gates/125002/quiet_draws.py
+```

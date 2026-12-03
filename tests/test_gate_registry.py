@@ -99,9 +99,10 @@ MEASURED_UNSTABLE = (
     # the 1.03 bar cannot see -- plus a *baseline-arm* decode_b1 ttft_cv=0.090
     # veto, the same self-inflicted refusal 053002 recorded.
     "061001",
-    # 111224: the second quiet-host same-sha A/A. perf_index 1.0316 with a
-    # 1.0205 round median cleared both the bar and the consistency rule on a
-    # tree with *no code change*; the sole veto was decode_b1.baseline
+    # 111224: the same-sha A/A that cleared the bar with no code change.
+    # perf_index 1.0316 with a 1.0205 round median cleared both the bar and the
+    # consistency rule on a tree with *no code change*; the sole veto was
+    # decode_b1.baseline
     # ttft_cv=0.090. It is a member because the harness refused it and G4 is
     # false for any run the harness cannot certify -- and because it is the
     # clearest recorded case that the 1.03 bar sits inside the null band.
@@ -112,12 +113,18 @@ MEASURED_UNSTABLE = (
     # decode_b1 ttft_cv=0.081 -- the same self-inflicted refusal 061001/111224
     # recorded, and the draw that made the CV census 5-of-12.
     "122008",
-    # 123009: the eleventh same-code A/A, run on the quietest host in the
-    # archive (start loadavg 1.30) and it produced the *worst* CV yet --
+    # 123009: the eleventh same-code A/A and it produced the *worst* CV yet --
     # decode_b1 candidate tok_s cv 0.105 with baseline 0.086 on the same sha,
     # which is impossible except as 8-sample noise. perf_index 1.00432, acc
-    # 12/12. It is the draw that finished off "wait for a quiet machine".
+    # 12/12. (Earlier text called this "the quietest host in the archive, start
+    # loadavg 1.30"; that loadavg came from the gate's own end-of-run reading,
+    # not from provenance.env_start -- see docs/ANALYSIS_LOAD_PROVENANCE. The
+    # point stands differently: there is no quiet/busy axis at all.)
     "123009",
+    # 125002: the twelfth same-code A/A, refused by baseline-arm
+    # decode_b1.ttft_cv=0.092 (perf_index 1.0124, acc 12/12). It is the draw
+    # that made the CV census 7-of-14 = 50% -- see docs/ANALYSIS_CV_FALSE_REJECT.
+    "125002",
 )
 
 

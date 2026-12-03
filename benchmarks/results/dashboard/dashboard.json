@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-03T12:43:51+0800",
+ "generated_at": "2026-12-03T12:56:39+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "c3e81b39",
-  "head_subject": "wip(bench): cycle 124004 - what the CV rule actually measures"
+  "branch": "bench-dev-improved-125002-agent1",
+  "head_sha": "2200aa95",
+  "head_subject": "chore(bench): publish cycle 124004 dashboard diff"
  },
  "summary": {
-  "cycles": 371,
+  "cycles": 372,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
-  "latest_perf_index": 1.0043238042062472,
-  "latest_cycle": "123009",
-  "b1": 17.400058348786246,
-  "b8": 82.34158218611685,
-  "prefill_ms": 882.7664405107498,
-  "b1_delta": "+216.3% vs #1",
-  "b8_delta": "+115.5% vs #1",
-  "prefill_delta": "-36.4% vs #1"
+  "latest_perf_index": 1.0123789448933134,
+  "latest_cycle": "125002",
+  "b1": 16.491281631532495,
+  "b8": 82.94920644110738,
+  "prefill_ms": 899.5495764538646,
+  "b1_delta": "+199.8% vs #1",
+  "b8_delta": "+117.1% vs #1",
+  "prefill_delta": "-35.2% vs #1"
  },
  "cycles": [
   {
@@ -4469,6 +4469,18 @@
    "b1": null,
    "b8": null,
    "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 372,
+   "run_id": "125002",
+   "created_at": "2026-12-03T12:56:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0123789448933134,
+   "cumulative": 2.8371683108159402,
+   "b1": 16.491281631532495,
+   "b8": 82.94920644110738,
+   "prefill_ms": 899.5495764538646,
    "perf_ok": false
   }
  ],

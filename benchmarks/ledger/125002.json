@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "run_id": "125002",
+  "created_at": "2026-12-03T12:56:37+0800",
+  "branch": "bench-dev-improved-125002-agent1",
+  "proposal_id": "",
+  "agent": "",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "",
+  "notes": "",
+  "kind": "gate_comparison",
+  "config": {
+    "threads": 8,
+    "reps": 1,
+    "rounds": 4,
+    "order": "warm engines, ABBA x rounds, two passes with opposite start order",
+    "prefix_cache": false,
+    "cases": [
+      "decode_b8",
+      "decode_b1",
+      "prefill_512"
+    ],
+    "min_perf_index": 1.03,
+    "min_samples": 2,
+    "max_cv": 0.08,
+    "sentinel_min_ratio": 0.9,
+    "sentinel_max_cv": 0.2,
+    "floors": {
+      "decode_b1": 0.98,
+      "decode_b8": 0.98,
+      "prefill_512": 0.95
+    },
+    "consistency": {
+      "enforced": true,
+      "enabled": true,
+      "rule": "median",
+      "threshold": 1.0
+    },
+    "burn_in": 1,
+    "cooldown": 2.0,
+    "golden": "/data/home/lucasbai/code/mini-vllm/benchmarks/golden/golden.json",
+    "accuracy": true,
+    "sentinel_cases": []
+  },
+  "provenance": {
+    "argv": [
+      "/data/home/lucasbai/code/mini-vllm/scripts/run_gate.py",
+      "--baseline-ref",
+      "prerelease",
+      "--candidate-repo",
+      ".",
+      "--model",
+      "/data/home/lucasbai/models/Qwen3-0.6B",
+      "--reps",
+      "1",
+      "--rounds",
+      "4",
+      "--accuracy",
+      "--out",
+      "benchmarks/results/gates/125002",
+      "--run-id",
+      "125002"
+    ],
+    "gate_script_sha256": "a25e61a9fb10fdc7ddc1bbd575bdd0bcc88d315800f827a66531c220abab5b8d",
+    "python_version": "3.11.6",
+    "torch_version": "2.15.0+cpu",
+    "platform": "Linux-6.6.119-49.27.tl4.x86_64-x86_64-with-glibc2.38",
+    "cpu_count": 32,
+    "env_start": [
+      0.97900390625,
+      1.24951171875,
+      2.20361328125
+    ],
+    "env_end": [
+      11.66064453125,
+      6.32568359375,
+      4.0244140625
+    ]
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "order": "ABBA",
+      "start_order": "baseline-first",
+      "decode_b8": 1.002255473455662,
+      "decode_b1": 0.9882781890011823,
+      "prefill_512": 0.9982762363329825,
+      "perf_index": 0.9962525823555838
+    },
+    {
+      "round": 2,
+      "order": "BAAB",
+      "start_order": "baseline-first",
+      "decode_b8": 1.0141670748350684,
+      "decode_b1": 1.0308569812007917,
+      "prefill_512": 1.0007754833902933,
+      "perf_index": 1.0151920162177264
+    },
+    {
+      "round": 3,
+      "order": "ABBA",
+      "start_order": "candidate-first",
+      "decode_b8": 0.985771284522882,
+      "decode_b1": 1.0207230517804808,
+      "prefill_512": 0.9792760544923215,
+      "perf_index": 0.9950916309404229
+    },
+    {
+      "round": 4,
+      "order": "BAAB",
+      "start_order": "candidate-first",
+      "decode_b8": 1.0136171822401752,
+      "decode_b1": 1.0237273325969458,
+      "prefill_512": 0.9354147388705285,
+      "perf_index": 0.9901192185160773
+    }
+  ],
+  "model": {
+    "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+    "sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"
+  },
+  "gate_artifact": "benchmarks/results/gates/125002/comparison.json",
+  "perf_index": 1.0123789448933134,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "2200aa95b45edeeebb753cbb65c8e5befd20e50c",
+    "branch": "bench-dev-improved-125002-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "2200aa95b45edeeebb753cbb65c8e5befd20e50c",
+    "worktree": "/tmp/mini-vllm-baseline-ik3g23n1/repo"
+  },
+  "metrics": {
+    "decode_b8": {
+      "baseline": {
+        "out_tok_s": 37.68669559443108,
+        "decode_tok_s": 82.4564918935301,
+        "primary_tok_s": 82.4564918935301,
+        "primary_tok_s_values": [
+          82.23461648483118,
+          81.81131158283846,
+          82.50799420183832,
+          83.24588596861864,
+          82.40498958522188,
+          82.95291735792371,
+          81.17473201824528,
+          83.54637088296819
+        ],
+        "primary_tok_s_cv": 0.008747254510405353,
+        "ttft_p50_ms": 1948.6401192843914,
+        "ttft_values": [
+          1942.126428708434,
+          1867.316721007228,
+          1791.03004001081,
+          1808.4394671022892,
+          1969.5247001945972,
+          2070.717830210924,
+          1996.4511394500732,
+          1955.1538098603487
+        ],
+        "ttft_cv": 0.046601198630398404,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 37.109511707407606,
+        "decode_tok_s": 82.94920644110738,
+        "primary_tok_s": 82.94920644110738,
+        "primary_tok_s_values": [
+          81.69263156600539,
+          82.72329773793028,
+          83.9422873402636,
+          84.15984045477119,
+          81.68789677622452,
+          81.3171795571353,
+          83.17511514428448,
+          83.78902503393745
+        ],
+        "primary_tok_s_cv": 0.012765162865771831,
+        "ttft_p50_ms": 1990.0547303259373,
+        "ttft_values": [
+          1962.6195095479488,
+          1898.8152593374252,
+          2036.8099510669708,
+          2134.2235822230577,
+          1956.6328432410955,
+          1962.8188274800777,
+          2017.2906331717968,
+          2398.0078026652336
+        ],
+        "ttft_cv": 0.07252334842844471,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0059754488247388
+    },
+    "decode_b1": {
+      "baseline": {
+        "out_tok_s": 12.368163997830216,
+        "decode_tok_s": 15.73620688850086,
+        "primary_tok_s": 15.73620688850086,
+        "primary_tok_s_values": [
+          16.994384800421773,
+          16.85507884436072,
+          15.440089989186884,
+          15.767416974863258,
+          18.09368451552926,
+          15.704996802138462,
+          15.361576216419484,
+          15.268399186074298
+        ],
+        "primary_tok_s_cv": 0.058714236480027535,
+        "ttft_p50_ms": 349.313092418015,
+        "ttft_values": [
+          374.41002018749714,
+          334.76732671260834,
+          381.58343359827995,
+          325.62118023633957,
+          316.84468872845173,
+          420.59555649757385,
+          334.3085069209337,
+          363.85885812342167
+        ],
+        "ttft_cv": 0.09198690181520419,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 12.90508662742496,
+        "decode_tok_s": 16.491281631532495,
+        "primary_tok_s": 16.491281631532495,
+        "primary_tok_s_values": [
+          16.470629876840444,
+          16.982056752686546,
+          16.51193338622455,
+          15.658543033538862,
+          17.04312536287385,
+          17.45596777785187,
+          16.43501089399134,
+          14.921732122313685
+        ],
+        "primary_tok_s_cv": 0.04619664766405964,
+        "ttft_p50_ms": 345.4399397596717,
+        "ttft_values": [
+          338.91359716653824,
+          346.8752037733793,
+          318.7523391097784,
+          352.8362400829792,
+          344.00467574596405,
+          322.37996719777584,
+          375.39500929415226,
+          347.7896377444267
+        ],
+        "ttft_cv": 0.04844780642299578,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0479832750282028
+    },
+    "prefill_512": {
+      "baseline": {
+        "out_tok_s": 1.1295183619594313,
+        "decode_tok_s": null,
+        "primary_tok_s": 1.1295183619594313,
+        "primary_tok_s_values": [
+          1.1402406810427452,
+          1.1103877097408315,
+          1.1117426209314167,
+          1.1344358864168216,
+          1.149792148978029,
+          1.1010003578291228,
+          1.1246008375020409,
+          1.160010621424415
+        ],
+        "primary_tok_s_cv": 0.017144540135837973,
+        "ttft_p50_ms": 885.3452932089567,
+        "ttft_values": [
+          877.0036362111568,
+          900.5821291357279,
+          899.48445931077,
+          881.4911879599094,
+          869.7174321860075,
+          908.2596711814404,
+          889.199398458004,
+          862.0560318231583
+        ],
+        "ttft_cv": 0.017117097954734734,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 1.111662318275823,
+        "decode_tok_s": null,
+        "primary_tok_s": 1.111662318275823,
+        "primary_tok_s_values": [
+          1.1125676283332726,
+          1.1339885873970386,
+          1.133428447115349,
+          1.114423092321733,
+          1.09250660380629,
+          1.1107570082183735,
+          1.0704592926927365,
+          1.0660967969607356
+        ],
+        "primary_tok_s_cv": 0.021917197286536107,
+        "ttft_p50_ms": 899.5495764538646,
+        "ttft_values": [
+          898.8169357180595,
+          881.8382583558559,
+          882.2748102247715,
+          897.3207902163267,
+          915.3213556855917,
+          900.2822171896696,
+          934.1735281050205,
+          937.9964917898178
+        ],
+        "ttft_cv": 0.022111868065455904,
+        "samples": 8
+      },
+      "ratio_ttft_base_over_candidate": 0.9842095604103301
+    }
+  },
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": "2200aa95b45edeeebb753cbb65c8e5befd20e50c",
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "invalid_token_ids": []
+  },
+  "failure_reasons": [
+    "decode_b1.baseline.ttft_cv=0.092>0.08",
+    "perf_index=1.012<1.03",
+    "rounds_not_consistent:0.996,1.015,0.995,0.990"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": false,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 197.7115809544921
+}
