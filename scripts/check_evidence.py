@@ -2949,6 +2949,98 @@ def check_live_cycles_data(rep, paths, live_counts=None):
         "it is projected from: " + "; ".join(out[:5]), dpath, "")
 
 
+def check_ledger_index(rep, paths, index_counts=None):
+    """A26: the board's directory listing is a projection of the ledger.
+
+    ``benchmarks/results/dashboard/ledger-index.json`` is the listing the live
+    page fetches over http before it reads a single row: ``make_live_cycles.py``
+    writes ``count`` and ``runs`` from the same model that builds the page, and
+    ``runs`` decides which ledgers the page fetches at all.  Nothing re-read it,
+    so an index left behind by a failed publish -- or edited -- silently drops
+    rows from the page or claims cycles that are not on disk, and the page still
+    renders.
+
+    A26 requires ``count`` to equal the number of ledger rows, ``runs`` to equal
+    the run_ids in the writer's ``(created_at, run_id)`` order (the same order
+    the cycles themselves use -- a listing is read by name, but the writer's
+    order is what the page fingerprints), and ``gate`` to equal the archived
+    1.03 bar.  Codes: ``A26-ledger-index-drift`` and
+    ``A26-ledger-index-unreadable``.
+
+    ``index_counts`` is [indexes, values compared, matched, unreadable].
+    """
+    index_counts = index_counts if index_counts is not None else []
+    index_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    ipath = os.path.join(repo, "benchmarks", "results", "dashboard", "ledger-index.json")
+    if not os.path.exists(ipath):
+        return
+    try:
+        with open(ipath, encoding="utf-8") as f:
+            index = json.load(f)
+    except (OSError, ValueError):
+        index_counts[3] += 1
+        return
+    if not isinstance(index, dict):
+        index_counts[3] += 1
+        return
+    found = []
+    try:
+        names = os.listdir(root)
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry["run_id"] = entry.get("run_id") or fname[:-5]
+            found.append(entry)
+    found.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    want_runs = [str(e["run_id"]) for e in found]
+    index_counts[0] = 1
+    out = []
+    got_runs = index.get("runs")
+    if not isinstance(got_runs, list):
+        index_counts[3] += 1
+        return
+    id_bad = 0
+    for i in range(max(len(got_runs), len(want_runs))):
+        got = got_runs[i] if i < len(got_runs) else None
+        want = want_runs[i] if i < len(want_runs) else None
+        index_counts[1] += 1
+        if got == want:
+            index_counts[2] += 1
+        elif id_bad < 3:
+            id_bad += 1
+            out.append(f"runs[{i}]: index lists {got!r}, the ledger's order has {want!r}")
+    if len(got_runs) != len(want_runs):
+        out.append(f"runs: index lists {len(got_runs)} run_id(s) for "
+                   f"{len(want_runs)} ledger row(s)")
+    index_counts[1] += 1
+    if _a22_num(index.get("count")) == float(len(found)):
+        index_counts[2] += 1
+    else:
+        out.append(f"count: index claims {index.get('count')!r}, the ledger has {len(found)}")
+    index_counts[1] += 1
+    if _a22_num(index.get("gate")) == BAR:
+        index_counts[2] += 1
+    else:
+        out.append(f"gate: index claims {index.get('gate')!r}, the archived bar is {BAR!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A26-ledger-index-drift",
+        "benchmarks/results/dashboard/ledger-index.json disagrees with the ledger it "
+        "lists: " + "; ".join(out[:5]), ipath, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -3304,7 +3396,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         identity_counts=None, accuracy_counts=None, approval_counts=None,
         gate_counts=None, landed_counts=None, contract_counts=None,
         kpi_counts=None, projection_counts=None, trend_counts=None,
-        versions_counts=None, live_counts=None):
+        versions_counts=None, live_counts=None, index_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -3336,6 +3428,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     versions_counts[:] = [0, 0, 0, 0]
     live_counts = live_counts if live_counts is not None else []
     live_counts[:] = [0, 0, 0, 0]
+    index_counts = index_counts if index_counts is not None else []
+    index_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -3413,6 +3507,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_dashboard_versions(rep, paths, versions_counts)
     # A25 re-derives the static live page's inlined cycle bundle.
     check_live_cycles_data(rep, paths, live_counts)
+    # A26 re-derives the listing the live page fetches before it reads a row.
+    check_ledger_index(rep, paths, index_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -3487,6 +3583,7 @@ def main(argv=None):
     trend_counts = []
     versions_counts = []
     live_counts = []
+    index_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -3495,7 +3592,8 @@ def main(argv=None):
         gate_counts=gate_counts, landed_counts=landed_counts,
         contract_counts=contract_counts, kpi_counts=kpi_counts,
         projection_counts=projection_counts, trend_counts=trend_counts,
-        versions_counts=versions_counts, live_counts=live_counts)
+        versions_counts=versions_counts, live_counts=live_counts,
+        index_counts=index_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -3535,6 +3633,9 @@ def main(argv=None):
     print(f"live-cycles-data: {live_counts[0]} bundle(s) considered, "
           f"{live_counts[1]} value(s) re-derived from the ledger, "
           f"{live_counts[2]} matched, {live_counts[3]} unreadable")
+    print(f"ledger-index: {index_counts[0]} index(es) considered, "
+          f"{index_counts[1]} value(s) re-derived from the ledger, "
+          f"{index_counts[2]} matched, {index_counts[3]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
