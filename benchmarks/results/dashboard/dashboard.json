@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T00:32:02+0800",
+ "generated_at": "2026-12-04T00:38:07+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "96956215",
-  "head_subject": "bench: publish artifacts for 002002 (v011)"
+  "branch": "bench-dev-improved-003409-agent1",
+  "head_sha": "8d7279b8",
+  "head_subject": "check_evidence: A41 binds each frozen row's reason body and title to the row's own prose"
  },
  "summary": {
-  "cycles": 440,
+  "cycles": 441,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5291,6 +5291,18 @@
    "n": 440,
    "run_id": "002002",
    "created_at": "2026-12-04T00:25:09+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 441,
+   "run_id": "003409",
+   "created_at": "2026-12-04T00:38:06+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
