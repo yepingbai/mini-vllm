@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T16:24:25+0800",
+ "generated_at": "2026-12-03T16:29:14+0800",
  "git": {
-  "branch": "bench-dev-improved-162026-agent1",
-  "head_sha": "b5170d7f",
-  "head_subject": "publish: refuse a G4-violating freeze target before version_snapshot writes"
+  "branch": "prerelease",
+  "head_sha": "93117c0f",
+  "head_subject": "bench: record cycle 162026 (rejected, no-gate) and publish artifacts"
  },
  "summary": {
   "cycles": 393,
