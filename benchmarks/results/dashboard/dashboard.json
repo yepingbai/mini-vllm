@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T12:56:39+0800",
+ "generated_at": "2026-12-03T12:58:00+0800",
  "git": {
-  "branch": "bench-dev-improved-125002-agent1",
-  "head_sha": "2200aa95",
-  "head_subject": "chore(bench): publish cycle 124004 dashboard diff"
+  "branch": "prerelease",
+  "head_sha": "38dd9923",
+  "head_subject": "cycle 125002: A/A draw 12 -- CV hard-fail 7/14, no load axis, P_r4 at p=0.044"
  },
  "summary": {
   "cycles": 372,
