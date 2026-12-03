@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T13:12:35+0800",
+ "generated_at": "2026-12-03T13:14:52+0800",
  "git": {
-  "branch": "bench-dev-improved-131004-agent1",
-  "head_sha": "0ce55798",
-  "head_subject": "chore(bench): publish cycle 130001 dashboard diff"
+  "branch": "prerelease",
+  "head_sha": "bf99c45e",
+  "head_subject": "cycle 131004: --rounds 4 is 2 blocks, not 4 samples (pass step -1.65%)"
  },
  "summary": {
   "cycles": 374,
