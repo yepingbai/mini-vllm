@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T00:06:02+0800",
+ "generated_at": "2026-12-04T00:06:03+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "295b6dbc",
-  "head_subject": "cycle 000053: dashboard accuracy cell lane, artifacts and ledger"
+  "head_sha": "00899c80",
+  "head_subject": "bench: publish artifacts for 000053 (v011)"
  },
  "summary": {
   "cycles": 438,
