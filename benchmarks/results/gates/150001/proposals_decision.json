@@ -1,0 +1,43 @@
+{
+ "approval_note": "No candidate reaches the bar on its own arithmetic, and the two changes worth landing (r150001, 150001-tests) both miss the T+6min construction timebox. Following the 144009 precedent, the approved single work item this round is a verification round: benchmarks/results/gates/150001/refusal_persistence.py, which answers the question 145007 left open (are CV refusals a persistent machine episode one can wait out, or draw-local).",
+ "approved": null,
+ "approved_round": "verification",
+ "decisions": {
+  "150001-attn": {
+   "decision": "REJECTED",
+   "reason": "per its own arithmetic the ceiling is perf_index ~1.013: the qkv+o_proj block is 38.2% of the body stream and the only measured panel datum (CLOSED_DOORS #3, P8->P32 = 10.4% of body time) caps it at ~2.2 ms = 2.1% of b8. Below the 1.03 bar before any noise; a panel sweep is a 2-min micro-benchmark, not a gate round."
+  },
+  "150001-bench": {
+   "decision": "REJECTED",
+   "reason": "proposes no change (option d) and argues every in-scope methodology knob is closed; agreeing with its conclusion means there is nothing to build, so it cannot be the approved one."
+  },
+  "150001-linear": {
+   "decision": "REJECTED",
+   "reason": "a bespoke AVX2/FMA fp32 packed-B GEMM for four shapes is a multi-hundred-line kernel rewrite of the hot path with a 12/12 golden-accuracy risk, and its own note concedes the measured neighbour (#3, panel/layout/backend toggles) closed at 1.019; a from-scratch GEMM in a 10-minute cycle cannot be built, tested and gated honestly."
+  },
+  "150001-mem": {
+   "decision": "REJECTED",
+   "reason": "280-560 us on a 16.9 ms step = 1.7-3.3% only if 112-168 tiny dispatches each cost 2.4-2.6 us, and that per-op cost was measured on isolated empty kernels; the honest central estimate lands at or under the noise floor, and it would add a per-step memo to the hot path for an unjudgeable gain."
+  },
+  "150001-tests": {
+   "decision": "REJECTED",
+   "reason": "also strong and cheap (a logits pin catching 'wrong but argmax-identical' drift, zero timing effect) but construction is ~120 lines plus a mutation control, past the T+6min timebox. Carried to the next cycle as the top candidate."
+  },
+  "150001-tok": {
+   "decision": "REJECTED",
+   "reason": "its own audit closes the lane: ~60-100 us of Python per step = 0.35-0.6% of 16.9 ms, and the single named variable saves 20-30 us (0.12-0.18%). Correctly recommends not spending a gate."
+  },
+  "r150001": {
+   "decision": "REJECTED",
+   "reason": "the strongest change on the table (a prelease_publish guard against publishing an unrecorded gate dir) but it edits the publication path, and the timebox T+6min for construction has passed; landing a guard in the same cycle that must use that path is the wrong order of operations. Carried to the next cycle."
+  }
+ },
+ "filed_count": 7,
+ "gate_run": false,
+ "not_filed": [
+  "sched"
+ ],
+ "not_filed_note": "the scheduler/batching lane did not file before the timebox closed; nothing was built from it.",
+ "run_id": "150001",
+ "signed": "REJECTED"
+}

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T14:55:50+0800",
+ "generated_at": "2026-12-03T15:07:13+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "1a3e3461",
-  "head_subject": "docs(analysis): host load is a regime marker, not an admission signal (145007)"
+  "branch": "bench-dev-improved-150001-agent1",
+  "head_sha": "e469e62e",
+  "head_subject": "prerelease: publish cycle 145007 artifacts"
  },
  "summary": {
-  "cycles": 384,
+  "cycles": 385,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -4619,6 +4619,18 @@
    "n": 384,
    "run_id": "145007",
    "created_at": "2026-12-03T14:53:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 385,
+   "run_id": "150001",
+   "created_at": "2026-12-03T15:07:13+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
