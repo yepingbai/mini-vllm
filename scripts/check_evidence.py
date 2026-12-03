@@ -5209,6 +5209,106 @@ A43_CASES = {
 }
 
 
+def check_test_suite_arithmetic(rep, paths, tsarith_counts=None):
+    """A48: a record's own suite numbers must agree with each other.
+
+    A modern artifact states its suite result four ways in ``test_suite``: the
+    integer ``passed``, the integer ``baseline`` it was measured against, the
+    ``delta`` between them, and the prose ``raw`` ("N passed").  E1-E4 read the
+    legacy ``result`` string and the ``failed``/``errors`` counts, so on the
+    schema the last two hundred cycles actually use -- int ``passed``, no
+    ``result`` -- the prose and the arithmetic were read by nothing.  A record
+    could print ``delta`` that is not its own subtraction, or ``raw`` that says
+    a different number than the ``passed`` beside it, and the run ended PASS.
+    These are the record's claims about its own run: they need no benchmark and
+    no bar, only its own arithmetic, so any contradiction is refused.
+
+    The same block also restates ``pytest.json``'s ``passed`` count from the
+    other side.  That pair disagreed four times in the archive -- three rows
+    that recorded ``passed: 0`` with ``raw: PENDING`` beside a real run, and one
+    that recorded 1291 where its shipped pytest.json says 1278.  Those rows are
+    immutable, so the cross-document comparison is advisory; the intra-document
+    ones are errors.  An artifact with ``passed: 0`` and no stated count in
+    ``raw`` claims nothing and is skipped, the same way A17 skips a row with no
+    decision file to bind.
+
+    ``tsarith_counts`` is [artifacts stating suite numbers, values compared,
+    matched, unreadable].
+    """
+    tsarith_counts = tsarith_counts if tsarith_counts is not None else []
+    tsarith_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    gate_dirs = []
+    for given in paths:
+        if not given or not os.path.isdir(given):
+            continue
+        if any(os.path.exists(os.path.join(given, c))
+               for c in ("no_gate.json", "comparison.json")):
+            gate_dirs.append(given)
+            continue
+        try:
+            gate_dirs += [os.path.join(given, n) for n in sorted(os.listdir(given))
+                          if os.path.isdir(os.path.join(given, n))]
+        except OSError:
+            continue
+    for gate_dir in gate_dirs:
+        rec = os.path.join(gate_dir, "no_gate.json")
+        if not os.path.exists(rec):
+            rec = os.path.join(gate_dir, "comparison.json")
+        try:
+            with open(rec, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError, AttributeError):
+            continue
+        ts = d.get("test_suite") if isinstance(d.get("test_suite"), dict) else {}
+        passed = ts.get("passed")
+        if not num(passed):
+            continue
+        cyc = str(d.get("cycle") or d.get("run_id") or os.path.basename(gate_dir))
+        tsarith_counts[0] += 1
+        out = []
+        base = ts.get("baseline")
+        delta = ts.get("delta")
+        if num(base) and num(delta):
+            tsarith_counts[1] += 1
+            if passed - base == delta:
+                tsarith_counts[2] += 1
+            else:
+                add(rep, cyc, "WARN", "A48-suite-delta",
+                    f"test_suite.delta says {delta!r} but passed-baseline "
+                    f"({passed!r}-{base!r}) is {passed - base}; the row is immutable, "
+                    f"so the arithmetic stays advisory", rec, loc(rec, '"delta"'))
+        m = re.search(r"(\d+)\s+passed", str(ts.get("raw") or ""))
+        if m:
+            tsarith_counts[1] += 1
+            if int(m.group(1)) == passed:
+                tsarith_counts[2] += 1
+            else:
+                out.append(f"test_suite.raw says {m.group(1)} passed but "
+                           f"test_suite.passed is {passed!r}")
+        shipped = os.path.join(gate_dir, "pytest.json")
+        try:
+            with open(shipped, encoding="utf-8") as f:
+                pt = json.load(f)
+        except (OSError, ValueError, AttributeError):
+            pt = None
+        if isinstance(pt, dict) and num(pt.get("passed")):
+            tsarith_counts[1] += 1
+            if pt.get("passed") == passed:
+                tsarith_counts[2] += 1
+            else:
+                add(rep, cyc, "WARN", "A48-suite-pair",
+                    f"test_suite.passed is {passed!r} but the pytest.json beside it "
+                    f"says {pt.get('passed')!r}; the row is immutable, so the pair "
+                    f"stays advisory", rec, loc(rec, '"passed"'))
+        if out:
+            add(rep, cyc, "ERROR", "A48-suite-arithmetic",
+                f"{os.path.basename(gate_dir)}: " + "; ".join(out), rec,
+                loc(rec, '"test_suite"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -5985,7 +6085,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         endpoint_counts=None, dot_counts=None, livechain_counts=None,
         vtrend_counts=None, vreadme_counts=None, vdash_counts=None,
         rowclaim_counts=None, csvid_counts=None, regdigest_counts=None,
-        regproj_counts=None, regtally_counts=None, regg4_counts=None):
+        regproj_counts=None, regtally_counts=None, regg4_counts=None,
+        tsarith_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -6061,6 +6162,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     regtally_counts[:] = [0, 0, 0, 0]
     regg4_counts = regg4_counts if regg4_counts is not None else []
     regg4_counts[:] = [0, 0, 0, 0]
+    tsarith_counts = tsarith_counts if tsarith_counts is not None else []
+    tsarith_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -6170,6 +6273,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_readme(rep, paths, vreadme_counts)
     # A41 binds each bundle's frozen board to the rows it claims to summarise.
     check_version_dashboard(rep, paths, vdash_counts)
+    # A48 binds a record's own suite numbers to each other.
+    check_test_suite_arithmetic(rep, paths, tsarith_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -6278,6 +6383,7 @@ def main(argv=None):
     regproj_counts = []
     regtally_counts = []
     regg4_counts = []
+    tsarith_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -6297,7 +6403,8 @@ def main(argv=None):
         vreadme_counts=vreadme_counts, vdash_counts=vdash_counts,
         rowclaim_counts=rowclaim_counts, csvid_counts=csvid_counts,
         regdigest_counts=regdigest_counts, regproj_counts=regproj_counts,
-        regtally_counts=regtally_counts, regg4_counts=regg4_counts)
+        regtally_counts=regtally_counts, regg4_counts=regg4_counts,
+        tsarith_counts=tsarith_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -6392,6 +6499,9 @@ def main(argv=None):
     print(f"version-dashboard: {vdash_counts[0]} bundle(s), "
           f"{vdash_counts[1]} value(s) compared with the archive rows, "
           f"{vdash_counts[2]} matched, {vdash_counts[3]} unreadable")
+    print(f"suite-arithmetic: {tsarith_counts[0]} artifact(s) state suite numbers, "
+          f"{tsarith_counts[1]} value(s) compared with the record's own counts, "
+          f"{tsarith_counts[2]} matched, {tsarith_counts[3]} unreadable")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
