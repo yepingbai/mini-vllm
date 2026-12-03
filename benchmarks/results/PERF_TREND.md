@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 388**
+- accepted / 总轮次：**11 / 389**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -410,6 +410,7 @@
 | 386 | `151003` | 2026-12-03T15:16:53 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 387 | `152040` | 2026-12-03T15:26:07 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 388 | `153003` | 2026-12-03T15:36:12 | rejected | 1.000 | — → — | — → — | — → — | None/None | bookkeeping: version_snapshot froze agent='' into all 11 shipped manifests; make_dashboard.load_cycles now passes the ledger row's agent through (35932ff). No engine, gate, threshold or golden case changed; run_gate never started. |
+| 389 | `154001` | 2026-12-03T15:45:18 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: prelease_publish skipped a gate dir whenever in_flight.json existed, with no age bound, so a runner killed between run_gate:777 and the finally left a finished record the ledger never heard of and the guard could never refuse again. gate_in_flight() now skips only a marker that parses, carries created_at and reads live via check_evidence.in_flight_state (6d7bf7e). No engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 
