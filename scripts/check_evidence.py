@@ -5311,6 +5311,81 @@ def check_test_suite_arithmetic(rep, paths, tsarith_counts=None):
                 loc(rec, '"test_suite"'))
 
 
+def check_artifact_changed_files(rep, paths, cfexist_counts=None):
+    """A50: a record's changed_files must name paths that are really there.
+
+    ``changed_files`` is the record's statement of what it touched: A19 reads it
+    to prove the landed files are listed, A10 to find the gate artifact, and the
+    cycle contract reads it to prove no timed path was touched.  All three read
+    the list as a claim; none re-reads the list against the tree.  An artifact
+    can therefore list a module or a test file that was never created -- or was
+    created on a branch that was later discarded -- and every arm stays green,
+    because a listed path is only ever compared with other lists.  This arm
+    resolves each listed path against the repository and reports the ones that
+    no longer exist, so an unlandable claim cannot outlive the tree it describes.
+    The rows are immutable, so a miss is advisory: a path pruned by a later
+    refactor is history, not a live defect.
+
+    ``cfexist_counts`` is [artifacts stating changed_files, paths listed,
+    resolved on disk, unreadable].
+    """
+    cfexist_counts = cfexist_counts if cfexist_counts is not None else []
+    cfexist_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gate_dirs = []
+    for given in paths:
+        if not given or not os.path.isdir(given):
+            continue
+        if any(os.path.exists(os.path.join(given, c))
+               for c in ("no_gate.json", "comparison.json")):
+            gate_dirs.append(given)
+            continue
+        try:
+            gate_dirs += [os.path.join(given, n) for n in sorted(os.listdir(given))
+                          if os.path.isdir(os.path.join(given, n))]
+        except OSError:
+            continue
+    for gate_dir in gate_dirs:
+        rec = os.path.join(gate_dir, "no_gate.json")
+        if not os.path.exists(rec):
+            rec = os.path.join(gate_dir, "comparison.json")
+        if not os.path.exists(rec):
+            rec = os.path.join(gate_dir, "gate.json")
+        if not os.path.exists(rec):
+            continue
+        try:
+            with open(rec, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError, AttributeError):
+            cfexist_counts[3] += 1
+            continue
+        if not isinstance(d, dict):
+            continue
+        listed = d.get("changed_files")
+        if not isinstance(listed, list):
+            continue
+        cfexist_counts[0] += 1
+        cyc = str(d.get("cycle") or d.get("run_id") or os.path.basename(gate_dir))
+        for entry in listed:
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            name = entry.strip()
+            if any(ch in name for ch in "*?["):
+                continue
+            cfexist_counts[1] += 1
+            target = name if os.path.isabs(name) else os.path.join(repo, name)
+            if os.path.exists(target):
+                cfexist_counts[2] += 1
+                continue
+            add(rep, cyc, "WARN", "A50-changed-file-missing",
+                f"{os.path.basename(gate_dir)} lists {name!r} among the files it "
+                f"changed, but no such path is in the tree; the row is immutable, "
+                f"so the miss stays advisory", rec, loc(rec, '"changed_files"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -6175,7 +6250,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vtrend_counts=None, vreadme_counts=None, vdash_counts=None,
         rowclaim_counts=None, csvid_counts=None, regdigest_counts=None,
         regproj_counts=None, regtally_counts=None, regg4_counts=None,
-        tsarith_counts=None, regev_counts=None):
+        tsarith_counts=None, regev_counts=None, cfexist_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -6255,6 +6330,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     tsarith_counts[:] = [0, 0, 0, 0]
     regev_counts = regev_counts if regev_counts is not None else []
     regev_counts[:] = [0, 0, 0, 0]
+    cfexist_counts = cfexist_counts if cfexist_counts is not None else []
+    cfexist_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -6366,6 +6443,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_dashboard(rep, paths, vdash_counts)
     # A48 binds a record's own suite numbers to each other.
     check_test_suite_arithmetic(rep, paths, tsarith_counts)
+    # A50 binds a record's changed_files to paths that still exist.
+    check_artifact_changed_files(rep, paths, cfexist_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -6477,6 +6556,7 @@ def main(argv=None):
     regtally_counts = []
     regg4_counts = []
     tsarith_counts = []
+    cfexist_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -6498,7 +6578,8 @@ def main(argv=None):
         rowclaim_counts=rowclaim_counts, csvid_counts=csvid_counts,
         regdigest_counts=regdigest_counts, regproj_counts=regproj_counts,
         regtally_counts=regtally_counts, regg4_counts=regg4_counts,
-        tsarith_counts=tsarith_counts, regev_counts=regev_counts)
+        tsarith_counts=tsarith_counts, regev_counts=regev_counts,
+        cfexist_counts=cfexist_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -6599,6 +6680,9 @@ def main(argv=None):
     print(f"suite-arithmetic: {tsarith_counts[0]} artifact(s) state suite numbers, "
           f"{tsarith_counts[1]} value(s) compared with the record's own counts, "
           f"{tsarith_counts[2]} matched, {tsarith_counts[3]} unreadable")
+    print(f"changed-files: {cfexist_counts[0]} artifact(s) list changed file(s), "
+          f"{cfexist_counts[1]} path(s) resolved against the tree, "
+          f"{cfexist_counts[2]} present, {cfexist_counts[3]} unreadable")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
