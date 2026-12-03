@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T13:51:48+0800",
+ "generated_at": "2026-12-03T13:52:52+0800",
  "git": {
-  "branch": "bench-dev-improved-135001-r2-agent1",
-  "head_sha": "c1563c7a",
-  "head_subject": "prerelease: publish cycle 134001 artifacts"
+  "branch": "prerelease",
+  "head_sha": "9af6403c",
+  "head_subject": "cycle 135001-r2: current b8 step attribution matches 071007 (no new lever, no gate)"
  },
  "summary": {
   "cycles": 378,
