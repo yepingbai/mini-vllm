@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T13:06:01+0800",
+ "generated_at": "2026-12-03T13:07:44+0800",
  "git": {
-  "branch": "bench-dev-improved-130001-agent1",
-  "head_sha": "5a7872ac",
-  "head_subject": "chore(bench): publish cycle 125002 dashboard diff"
+  "branch": "prerelease",
+  "head_sha": "07474937",
+  "head_subject": "cycle 130001: A/A draw 13 -- P_r4's p=0.044 did not survive one draw"
  },
  "summary": {
   "cycles": 373,
