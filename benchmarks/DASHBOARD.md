@@ -154,6 +154,21 @@ chip）、累计加速阶梯图、三 case 绝对值曲线、决策分布表、�
 约定：未测轮次**不插值**，曲线在该处断开并标注缺口；拒绝轮次仍然画点（红），只是不进
 累计链；`perf_index` 永远是同一轮自己的 baseline 配对结果，不跨轮比较。
 
+### 单文件快照：`--static`
+
+要一个能直接发出去的文件（截图、贴邮件、离线看、扔进文档附件）时，按需导出：
+
+```bash
+python benchmarks/make_live_cycles.py --static                      # 写到 dashboard/live-cycles-static.html
+python benchmarks/make_live_cycles.py --static /tmp/board.html      # 或者指定路径
+```
+
+产物是**一张自包含 HTML**：同一套外壳 + 内嵌的 `window.__CYCLES__`，约 400 KB / 400+ 轮。
+页头标 `static · 单文件快照`，隐藏"ledger 目录 / 重新加载"，不起 30s 轮询——数字在生成那
+一刻就定住了，刷新也不会变。它**不进发布流程**（`prelease_publish.py` 不重建它），所以不
+会随每轮发布提交，也不会过期报警：要新的就再导一次。口径与动态页完全一致（同一个
+`collect_seed()`）。
+
 ## 实现约束（改代码前先读）
 
 - 只用标准库：图表是手写 SVG（`chart()`），不引 matplotlib，保证在 bench 机器上能跑。

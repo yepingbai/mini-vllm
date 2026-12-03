@@ -48,6 +48,7 @@ LEDGER = ROOT / "benchmarks" / "ledger"
 
 PAGE = "live-cycles.html"
 DATA = "live-cycles-data.js"
+STATIC = "live-cycles-static.html"
 INDEX = "ledger-index.json"
 PAGE_TITLE = "mini-vllm · 轮次实况"
 REFRESH_MS = 30000
@@ -458,10 +459,24 @@ async function loadDataFile({announce = true} = {}) {
   return true;
 }
 
+/** The single-file build bakes the numbers in; there is nothing to fetch. */
+function adoptEmbedded() {
+  const payload = window.__CYCLES__;
+  if (!payload || !Array.isArray(payload.cycles)) return false;
+  S.mode = 'static';
+  S.errors = [];
+  S.builtAt = String(payload.built_at || '');
+  S.cycles = finalize(payload.cycles);
+  S.loadedAt = Date.now();
+  S.fingerprint = fingerprintOf(S.cycles);
+  return true;
+}
+
 const fingerprintOf = (cycles) => `${cycles.length}:${cycles.length ? cycles[cycles.length - 1].run_id : ''}`;
 
 /* ----------------------------------------------------------------- status */
 const SOURCE_LABEL = {
+  static: 'static · 单文件快照',
   data: 'data · 本地产物',
   ledger: 'ledger · 逐轮读取',
   listing: 'ledger · 目录列表',
@@ -470,7 +485,8 @@ const SOURCE_LABEL = {
 };
 
 function setStatus(message) {
-  const ok = S.mode === 'data' || S.mode === 'ledger' || S.mode === 'listing';
+  const ok = S.mode === 'static' || S.mode === 'data' || S.mode === 'ledger'
+    || S.mode === 'listing';
   $('dot').className = 'dot ' + (S.errors.length ? 'err' : ok ? 'live' : S.mode === 'board' ? 'seed' : 'err');
   $('source').textContent = SOURCE_LABEL[S.mode] || S.mode;
   $('loaded').textContent = S.loadedAt
@@ -487,7 +503,7 @@ function setStatus(message) {
     banner.innerHTML = message;
     return;
   }
-  if (S.mode === 'data') {
+  if (S.mode === 'static' || S.mode === 'data') {
     // the normal case: the footer already explains where the numbers come from,
     // a banner here would read like a warning.
     banner.style.display = 'none';
@@ -880,7 +896,8 @@ function renderTable() {
       <td class="num muted">${c.cv_max == null ? '—' : fmt(c.cv_max * 100, 1) + '%'}</td>
       <td class="mono">${esc(c.sha || '—')}</td>
       <td class="muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${esc(c.proposal_id || '')}</td>
-      <td class="muted" style="max-width:340px;overflow:hidden;text-overflow:ellipsis" title="${esc(c.reason)}">${esc(c.reason || '')}</td>
+      <td class="muted" style="max-width:340px;overflow:hidden;text-overflow:ellipsis"${
+        c.reason ? ` title="${esc(c.reason)}"` : ''}>${c.reason ? esc(c.reason) : '—'}</td>
     </tr>`;
   }).join('');
   $('cycles').innerHTML = panelHtml(
@@ -919,6 +936,14 @@ function refresh(opts = {}) {
 }
 
 (async function boot() {
+  if (window.__STATIC__ && adoptEmbedded()) {
+    // snapshot: no polling, no directory input — the numbers cannot change
+    const row = $('dir').closest('.sel-row');
+    if (row) row.style.display = 'none';
+    render();
+    setStatus();
+    return;
+  }
   // no data is baked into this page: it is a static shell, the numbers live in
   // the generated bundle (or, over http, straight in the ledger).
   if (location.protocol !== 'file:') {
@@ -1020,35 +1045,54 @@ _PAGE = """<!doctype html>
   </div>
   <div id="cycles"></div>
 
-  <div class="footer">
-    <span>静态页，不含任何数字：打开或刷新时读同目录的 <code>live-cycles-data.js</code>（由 <code>ledger/</code> 生成）。</span>
-    <span>用 http 打开则直读 <code>ledger-index.json</code> → 目录列表 → <code>dashboard.json</code>。</span>
-    <span>两种方式每 @@refresh_s@@ 秒比对一次轮次指纹。</span>
-    <span>口径见 <a href="../../DASHBOARD.md">benchmarks/DASHBOARD.md</a>。</span>
-  </div>
+  <div class="footer">@@footer@@</div>
 </div>
-<script>@@js@@</script>
+@@data@@<script>@@js@@</script>
 </body>
 </html>
 """
 
 
-def build_page() -> str:
-    """The static shell — byte-identical for every cycle, no data inside."""
+FOOTER_RUNTIME = """    <span>静态页，不含任何数字：打开或刷新时读同目录的 <code>live-cycles-data.js</code>（由 <code>ledger/</code> 生成）。</span>
+    <span>用 http 打开则直读 <code>ledger-index.json</code> → 目录列表 → <code>dashboard.json</code>。</span>
+    <span>两种方式每 {seconds} 秒比对一次轮次指纹。</span>
+    <span>口径见 <a href="../../DASHBOARD.md">benchmarks/DASHBOARD.md</a>。</span>"""
+
+FOOTER_STATIC = """    <span>单文件快照：数字在生成时内嵌在这张页里，打开即看，不联网、不读 <code>ledger/</code>。</span>
+    <span>它不会自己更新；要最新轮次用同目录的 <code>live-cycles.html</code>。</span>
+    <span>口径见 <code>benchmarks/DASHBOARD.md</code>。</span>"""
+
+
+def build_page(seed: dict | None = None) -> str:
+    """The shell — no data inside, unless a seed is passed (single-file build)."""
     js = (
         _JS.replace("__REFRESH_MS__", str(REFRESH_MS))
         .replace("__GATE__", f"{GATE:.2f}")
         .replace("__DATA_FILE__", json.dumps(DATA))
     )
+    if seed is None:
+        data_block = ""
+        footer = FOOTER_RUNTIME.format(seconds=REFRESH_MS // 1000)
+    else:
+        payload = build_data(seed).replace("</", "<\\/")  # never close the tag early
+        data_block = f"<script>\n{payload}window.__STATIC__ = true;\n</script>\n"
+        footer = FOOTER_STATIC
     html = _PAGE
     for key, value in (
         ("@@title@@", PAGE_TITLE),
         ("@@css@@", _CSS),
         ("@@js@@", js),
+        ("@@data@@", data_block),
+        ("@@footer@@", footer),
         ("@@refresh_s@@", str(REFRESH_MS // 1000)),
     ):
         html = html.replace(key, value)
     return html
+
+
+def build_static(seed: dict) -> str:
+    """One portable file: the same board with the cycles baked in."""
+    return build_page(seed)
 
 
 def build_data(seed: dict) -> str:
@@ -1069,11 +1113,33 @@ def write(out_dir: Path = DASHBOARD, ledger_dir: Path = LEDGER) -> list[Path]:
     return [page, data, index]
 
 
+def write_static(path: Path, ledger_dir: Path = LEDGER) -> Path:
+    """Write the single-file snapshot (no sibling data file, no refresh)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    seed = collect_seed(ledger_dir)
+    path.write_text(build_static(seed))
+    return path
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="build the runtime-loading per-cycle board")
     parser.add_argument("--out-dir", default=str(DASHBOARD))
     parser.add_argument("--ledger-dir", default=str(LEDGER))
+    parser.add_argument(
+        "--static", nargs="?", const="", default=None, metavar="PATH",
+        help="also/instead write one self-contained html with the cycles baked in",
+    )
     args = parser.parse_args()
+    if args.static is not None:
+        target = Path(args.static) if args.static else Path(args.out_dir) / STATIC
+        out = write_static(target, Path(args.ledger_dir))
+        seed = collect_seed(Path(args.ledger_dir))
+        print(
+            f"live snapshot: {out}  (single file, {len(seed['cycles'])} cycles, "
+            f"{out.stat().st_size / 1024:.0f} KB)"
+        )
+        return 0
+
     page, data, index = write(Path(args.out_dir), Path(args.ledger_dir))
     seed = collect_seed(Path(args.ledger_dir))
     kb = lambda p: p.stat().st_size / 1024  # noqa: E731

@@ -188,12 +188,10 @@ svg text.t{fill:#a9bccd;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",
   </div>
   <div id="cycles"></div>
 
-  <div class="footer">
-    <span>静态页，不含任何数字：打开或刷新时读同目录的 <code>live-cycles-data.js</code>（由 <code>ledger/</code> 生成）。</span>
+  <div class="footer">    <span>静态页，不含任何数字：打开或刷新时读同目录的 <code>live-cycles-data.js</code>（由 <code>ledger/</code> 生成）。</span>
     <span>用 http 打开则直读 <code>ledger-index.json</code> → 目录列表 → <code>dashboard.json</code>。</span>
     <span>两种方式每 30 秒比对一次轮次指纹。</span>
-    <span>口径见 <a href="../../DASHBOARD.md">benchmarks/DASHBOARD.md</a>。</span>
-  </div>
+    <span>口径见 <a href="../../DASHBOARD.md">benchmarks/DASHBOARD.md</a>。</span></div>
 </div>
 <script>
 const CASES = [
@@ -415,10 +413,24 @@ async function loadDataFile({announce = true} = {}) {
   return true;
 }
 
+/** The single-file build bakes the numbers in; there is nothing to fetch. */
+function adoptEmbedded() {
+  const payload = window.__CYCLES__;
+  if (!payload || !Array.isArray(payload.cycles)) return false;
+  S.mode = 'static';
+  S.errors = [];
+  S.builtAt = String(payload.built_at || '');
+  S.cycles = finalize(payload.cycles);
+  S.loadedAt = Date.now();
+  S.fingerprint = fingerprintOf(S.cycles);
+  return true;
+}
+
 const fingerprintOf = (cycles) => `${cycles.length}:${cycles.length ? cycles[cycles.length - 1].run_id : ''}`;
 
 /* ----------------------------------------------------------------- status */
 const SOURCE_LABEL = {
+  static: 'static · 单文件快照',
   data: 'data · 本地产物',
   ledger: 'ledger · 逐轮读取',
   listing: 'ledger · 目录列表',
@@ -427,7 +439,8 @@ const SOURCE_LABEL = {
 };
 
 function setStatus(message) {
-  const ok = S.mode === 'data' || S.mode === 'ledger' || S.mode === 'listing';
+  const ok = S.mode === 'static' || S.mode === 'data' || S.mode === 'ledger'
+    || S.mode === 'listing';
   $('dot').className = 'dot ' + (S.errors.length ? 'err' : ok ? 'live' : S.mode === 'board' ? 'seed' : 'err');
   $('source').textContent = SOURCE_LABEL[S.mode] || S.mode;
   $('loaded').textContent = S.loadedAt
@@ -444,7 +457,7 @@ function setStatus(message) {
     banner.innerHTML = message;
     return;
   }
-  if (S.mode === 'data') {
+  if (S.mode === 'static' || S.mode === 'data') {
     // the normal case: the footer already explains where the numbers come from,
     // a banner here would read like a warning.
     banner.style.display = 'none';
@@ -837,7 +850,8 @@ function renderTable() {
       <td class="num muted">${c.cv_max == null ? '—' : fmt(c.cv_max * 100, 1) + '%'}</td>
       <td class="mono">${esc(c.sha || '—')}</td>
       <td class="muted" style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${esc(c.proposal_id || '')}</td>
-      <td class="muted" style="max-width:340px;overflow:hidden;text-overflow:ellipsis" title="${esc(c.reason)}">${esc(c.reason || '')}</td>
+      <td class="muted" style="max-width:340px;overflow:hidden;text-overflow:ellipsis"${
+        c.reason ? ` title="${esc(c.reason)}"` : ''}>${c.reason ? esc(c.reason) : '—'}</td>
     </tr>`;
   }).join('');
   $('cycles').innerHTML = panelHtml(
@@ -876,6 +890,14 @@ function refresh(opts = {}) {
 }
 
 (async function boot() {
+  if (window.__STATIC__ && adoptEmbedded()) {
+    // snapshot: no polling, no directory input — the numbers cannot change
+    const row = $('dir').closest('.sel-row');
+    if (row) row.style.display = 'none';
+    render();
+    setStatus();
+    return;
+  }
   // no data is baked into this page: it is a static shell, the numbers live in
   // the generated bundle (or, over http, straight in the ledger).
   if (location.protocol !== 'file:') {

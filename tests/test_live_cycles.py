@@ -11,6 +11,9 @@ The deliverable is two files with different lifetimes:
 So the things worth pinning are: the payload matches the ledger and the static
 board (``load_cycles``), the shell stays data-free and dependency-free, and the
 loader keeps the documented fallback order.
+
+``live-cycles-static.html`` is an **on-demand export** (``--static``), not part of
+the publish flow: the same board with the payload baked in, one portable file.
 """
 
 from __future__ import annotations
@@ -38,9 +41,12 @@ def _mask(text: str) -> str:
 
 
 def _payload(text: str) -> dict:
-    match = _PAYLOAD.search(text)
-    assert match, "live-cycles-data.js must assign window.__CYCLES__"
-    return json.loads(match.group(1))
+    """Read the ``window.__CYCLES__`` payload, which may carry a trailing statement."""
+    marker = "window.__CYCLES__ = "
+    at = text.index(marker)
+    assert at >= 0, "the artifact must assign window.__CYCLES__"
+    value, _ = json.JSONDecoder().raw_decode(text, at + len(marker))
+    return value
 
 
 # --------------------------------------------------------------------------- #
@@ -214,3 +220,42 @@ def test_committed_artifacts_are_up_to_date():
     assert _mask(index.read_text()) == _mask(
         json.dumps(live.build_index(seed), ensure_ascii=False, indent=1) + "\n"
     ), "ledger-index.json is stale"
+
+
+# --------------------------------------------------------------------------- #
+# single-file snapshot
+# --------------------------------------------------------------------------- #
+
+
+def test_static_build_bakes_the_payload_in():
+    seed = live.collect_seed()
+    html = live.build_static(seed)
+    assert html.startswith("<!doctype html>")
+    assert len(_payload(html)["cycles"]) == len(seed["cycles"])
+    assert "window.__STATIC__ = true" in html
+
+
+def test_static_build_says_it_does_not_refresh():
+    html = live.build_static(live.collect_seed())
+    assert "单文件快照" in html
+    assert "live-cycles.html" in html  # points at the live page
+    assert "@@" not in html
+
+
+def test_static_boot_returns_before_the_poller():
+    html = live.build_static(live.collect_seed())
+    boot = html[html.index("(async function boot()"):html.index("function fingerprintLoose")]
+    assert "adoptEmbedded()" in boot, "static build must take the baked seed"
+    assert boot.index("return;") < boot.index("setInterval"), "static build must not poll"
+
+
+def test_plain_shell_still_has_no_payload():
+    html = live.build_page()
+    assert "window.__CYCLES__ = {" not in html
+    assert "__STATIC__ = true" not in html
+
+
+def test_write_static_writes_one_file(tmp_path):
+    out = live.write_static(tmp_path / "snap.html")
+    assert [p.name for p in tmp_path.iterdir()] == ["snap.html"]
+    assert len(_payload(out.read_text())["cycles"]) == len(live.collect_seed()["cycles"])
