@@ -2239,6 +2239,88 @@ def check_gate_approval(rep, paths, gate_counts=None):
             dpath, "")
 
 
+def check_landed_files(rep, paths, landed_counts=None):
+    """A19: the files a decision says landed must appear in the cycle's record.
+
+    ``proposals_decision.json`` closes with ``approved.landed.files`` -- the
+    construction's own list of touched files -- and the cycle record beside it
+    (``no_gate.json`` or ``comparison.json``) keeps ``changed_files``, the list
+    the release check reads to prove the timed path was not touched.  Both
+    describe the same commit and neither is written from the other, so a
+    decision record could claim it landed a test file the cycle never lists, and
+    the two accounts of what the round changed never met.  This is the same
+    family as A18 one field further out: A18 compares the record's identity,
+    A19 compares the work.
+
+    Membership only, in one direction: every file the decision claims landed
+    must appear in ``changed_files``.  A dir whose decision predates
+    ``landed.files`` (150001, 151003) or whose cycle record keeps no
+    ``changed_files`` is counted as legacy rather than accused -- the older
+    records never made the claim, and inventing an error would blame them for a
+    field they did not have.  Code: ``A19-landed-files-unlisted``.
+    ``landed_counts`` is [dirs, bindable, matched, legacy skipped].
+    """
+    landed_counts = landed_counts if landed_counts is not None else []
+    landed_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that cannot be listed
+    for name in names:
+        gdir = os.path.join(gates, name)
+        dpath = os.path.join(gdir, "proposals_decision.json")
+        if not os.path.isdir(gdir) or not os.path.exists(dpath):
+            continue
+        landed_counts[0] += 1
+        artifact = None
+        for cand in ("no_gate.json", "comparison.json"):
+            apath = os.path.join(gdir, cand)
+            if os.path.exists(apath):
+                try:
+                    with open(apath, encoding="utf-8") as f:
+                        loaded = json.load(f)
+                except (OSError, ValueError):
+                    loaded = None
+                if isinstance(loaded, dict):
+                    artifact = (cand, loaded)
+                break
+        if artifact is None:
+            continue  # A18 reports a pair it cannot read
+        cand, art = artifact
+        try:
+            with open(dpath, encoding="utf-8") as f:
+                decision = json.load(f)
+        except (OSError, ValueError):
+            continue  # A10 owns an unreadable artifact
+        approved = decision.get("approved")
+        landed = approved.get("landed") if isinstance(approved, dict) else None
+        claimed = landed.get("files") if isinstance(landed, dict) else None
+        changed = art.get("changed_files")
+        if not isinstance(claimed, list) or not claimed or not isinstance(changed, list):
+            landed_counts[3] += 1
+            continue  # a record from before the claim, or no changed-file list
+        landed_counts[1] += 1
+        changed_set = {str(x) for x in changed}
+        missing = [str(f) for f in claimed if str(f) not in changed_set]
+        if not missing:
+            landed_counts[2] += 1
+            continue
+        add(rep, name, "ERROR", "A19-landed-files-unlisted",
+            f"gates/{name}/proposals_decision.json says the construction landed "
+            f"{len(missing)} file(s) its {cand} does not list in changed_files: "
+            + ", ".join(repr(m) for m in missing[:5])
+            + (f" (+{len(missing) - 5} more)" if len(missing) > 5 else "")
+            + "; the release check reads changed_files to prove the timed path "
+              "was not touched, so a file missing there is work the round does "
+              "not admit it did",
+            dpath, "")
+
+
 def pid_is_ours(payload):
     """Whether ``payload``'s ``pid`` is even admissible evidence on this host (A2).
 
@@ -2407,7 +2489,7 @@ def load_baseline(path):
 def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ledger_counts=None, bind_counts=None, bundle_counts=None,
         identity_counts=None, accuracy_counts=None, approval_counts=None,
-        gate_counts=None):
+        gate_counts=None, landed_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -2425,6 +2507,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     approval_counts[:] = [0, 0, 0, 0]
     gate_counts = gate_counts if gate_counts is not None else []
     gate_counts[:] = [0, 0, 0, 0]
+    landed_counts = landed_counts if landed_counts is not None else []
+    landed_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -2484,6 +2568,9 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # A18 reads the other document in that same directory: the TL's
     # decision record against the gate artifact it approved.
     check_gate_approval(rep, paths, gate_counts)
+    # A19 reads the same pair one field further out: the work the
+    # decision says landed, against the cycle's changed_files.
+    check_landed_files(rep, paths, landed_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -2551,12 +2638,13 @@ def main(argv=None):
     ledger_counts, bind_counts, bundle_counts, identity_counts, accuracy_counts = [], [], [], [], []
     approval_counts = []
     gate_counts = []
+    landed_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
         bundle_counts=bundle_counts, identity_counts=identity_counts,
         accuracy_counts=accuracy_counts, approval_counts=approval_counts,
-        gate_counts=gate_counts)
+        gate_counts=gate_counts, landed_counts=landed_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -2579,6 +2667,9 @@ def main(argv=None):
     print(f"gate-approval: {gate_counts[0]} decision dir(s) considered, "
           f"{gate_counts[1]} bindable to an artifact, {gate_counts[2]} matched, "
           f"{gate_counts[3]} legacy schema skipped")
+    print(f"landed-files: {landed_counts[0]} decision dir(s) considered, "
+          f"{landed_counts[1]} claim landed file(s), {landed_counts[2]} all listed "
+          f"in changed_files, {landed_counts[3]} legacy skipped")
     hard = [f for f in rep if f["level"] == "ERROR"]
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")
