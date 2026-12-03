@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T19:28:39+0800",
+ "generated_at": "2026-12-03T19:30:14+0800",
  "git": {
-  "branch": "bench-dev-improved-192004-agent1",
-  "head_sha": "ebbc3b17",
-  "head_subject": "check_evidence: A18 binds a gate's approval record to the artifact it approved"
+  "branch": "prerelease",
+  "head_sha": "5191b3b2",
+  "head_subject": "cycle 192004: rejected (no_gate) -- A18 binds a gate's approval record to its artifact"
  },
  "summary": {
   "cycles": 411,
