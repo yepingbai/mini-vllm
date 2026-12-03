@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T10:31:23+0800",
+ "generated_at": "2026-12-03T10:42:22+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "0ea4d765",
-  "head_subject": "wip(verification): 18 draws cleared the bar, 4 landed — aux rules reject 78% of bar-clearers whose true effect is 1.067; buying samples lowers yield per hour"
+  "head_sha": "f8b4c676",
+  "head_subject": "analyze(gate): price each auxiliary rule separately; dropping all six CV cells rescues 6/14 zero-cost"
  },
  "summary": {
-  "cycles": 358,
+  "cycles": 359,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4307,6 +4307,18 @@
    "n": 358,
    "run_id": "103001",
    "created_at": "2026-12-03T10:31:19+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 359,
+   "run_id": "104001",
+   "created_at": "2026-12-03T10:42:14+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
