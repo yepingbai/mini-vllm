@@ -4546,6 +4546,211 @@ def check_version_trend(rep, paths, vtrend_counts=None):
         + "; ".join(out[:5]), vroot, "")
 
 
+def _snapshot_copies_row(manifest, row):
+    """True when the manifest still restates the row, so its README may be read."""
+    if str(manifest.get("created_at") or "") != str(row.get("created_at") or ""):
+        return False
+    got, want = _a22_num(manifest.get("perf_index")), _a22_num(row.get("perf_index"))
+    if got is None or want is None or abs(got - want) > 1e-9 * max(1.0, abs(want)):
+        return False
+    cand = row.get("candidate") if isinstance(row.get("candidate"), dict) else {}
+    base = row.get("baseline") if isinstance(row.get("baseline"), dict) else {}
+    for key, blob in (("candidate_sha", cand), ("baseline_sha", base)):
+        sha = manifest.get(key)
+        if isinstance(sha, str) and sha and isinstance(blob.get("sha"), str):
+            if blob["sha"][:len(sha)] != sha:
+                return False
+    mcases = manifest.get("cases") if isinstance(manifest.get("cases"), dict) else {}
+    rcases = row.get("metrics") if isinstance(row.get("metrics"), dict) else {}
+    for key, field in (("decode_b1", "primary_tok_s"), ("decode_b8", "primary_tok_s"),
+                       ("prefill_512", "ttft_p50_ms")):
+        mcase = mcases.get(key) if isinstance(mcases.get(key), dict) else {}
+        rcase = rcases.get(key) if isinstance(rcases.get(key), dict) else {}
+        for side in ("baseline", "candidate"):
+            block = rcase.get(side) if isinstance(rcase.get(side), dict) else {}
+            a = _a22_num(mcase.get(side))
+            b = _a22_num(block.get(field))
+            if a is not None and b is not None and abs(a - b) > 1e-9 * max(1.0, abs(b)):
+                return False
+    return True
+
+
+def check_version_readme(rep, paths, vreadme_counts=None):
+    """A40: each bundle's README must restate the archive row it froze.
+
+    ``versions/vNNN/README.md`` is what a reader opens first: the version, the run,
+    both commits, the gate index, the cumulative chain and a three-case table,
+    each printed to a fixed number of digits.  A13 owns the manifest, A39 the
+    trend; ``A13_UNOWNED_FILES`` says the README and ``dashboard.html`` are opened
+    by no arm at all, so a hand-readable page could keep a superseded index, name
+    yesterday's commit, or print a case value the snapshot never measured and
+    still read perfectly.  Nothing re-derived a single number on it.
+
+    A40 binds the page to the row, not to the manifest's copy of it: the title's
+    version to the directory it sits in and its run to the row, the landing time,
+    both commit prefixes and the baseline ref, the four-digit gate index, the
+    three-digit cumulative chain (re-accumulated here over the accepted rows up to
+    that cycle, so the page and the archive must agree rather than the page and
+    one file), and each case's baseline/candidate (two digits) and ratio (four
+    digits).  A value the archive does not carry, or a line the page stopped
+    printing, counts unreadable instead of passing.
+
+    ``vreadme_counts`` is [bundles, values compared, matched, unreadable].
+    """
+    vreadme_counts = vreadme_counts if vreadme_counts is not None else []
+    vreadme_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    entries = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry["run_id"] = entry.get("run_id") or fname[:-5]
+            entries.append(entry)
+    entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    out = []
+    for version in sorted(os.listdir(vroot)):
+        vdir = os.path.join(vroot, version)
+        rm_path = os.path.join(vdir, "README.md")
+        if not os.path.isdir(vdir) or not os.path.exists(rm_path):
+            continue
+        try:
+            with open(rm_path, encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            vreadme_counts[3] += 1
+            continue
+        brand = re.search(r"#\s*mini-vllm\s+(\S+)\s*·\s*run\s+`([^`]+)`", text)
+        run_id = brand.group(2) if brand else None
+        row = next((e for e in entries if str(e["run_id"]) == str(run_id)), None)
+        if row is None:
+            vreadme_counts[3] += 1
+            continue
+        try:
+            with open(os.path.join(vdir, "manifest.json"), encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            manifest = None
+        # An orphan bundle (its manifest names another run) or a snapshot whose own
+        # copies already disagree with the row is A13's and check_release_state's
+        # finding; reading the page against a disputed row would report one defect
+        # under two ids.
+        if (not isinstance(manifest, dict)
+                or str(manifest.get("run_id") or "") != str(run_id)
+                or not _snapshot_copies_row(manifest, row)):
+            vreadme_counts[3] += 1
+            continue
+        vreadme_counts[0] += 1
+
+        def take(pattern):
+            m = re.search(pattern, text)
+            return m.group(1) if m else None
+
+        def num(pattern):
+            return _a22_num(take(pattern))
+
+        checked = [("title version", brand.group(1) if brand else None, version),
+                   ("title run", run_id, row["run_id"]),
+                   ("landing time", take(r"合入时间：(\S+)"),
+                    str(row.get("created_at") or "")),
+                   ("gate index", num(r"门禁 ≥ ([0-9.]+)"), BAR)]
+        cand = row.get("candidate") if isinstance(row.get("candidate"), dict) else {}
+        base = row.get("baseline") if isinstance(row.get("baseline"), dict) else {}
+        sha = cand.get("sha")
+        checked.append(("candidate commit", take(r"候选 commit：`([^`]+)`"),
+                        sha[:8] if isinstance(sha, str) else None))
+        bsha = base.get("sha")
+        checked.append(("baseline commit", take(r"基线 commit：`([^`]+)`"),
+                        bsha[:8] if isinstance(bsha, str) else None))
+        # The very first accepted row was cut from a worktree named prerelease~1;
+        # the page prints the ref the round was measured against, so the worktree
+        # suffix is a naming era, not a disagreement.
+        ref = base.get("ref")
+        checked.append(("baseline ref", take(r"基线 commit：`[^`]+`（ref `([^`]+)`）"),
+                        ref.split("~")[0] if isinstance(ref, str) else None))
+        want = _a22_num(row.get("perf_index"))
+        checked.append(("perf_index 4dp", num(r"perf_index：\*\*([0-9.]+)×\*\*"),
+                        round(want, 4) if want is not None else None))
+        # The chain is only re-derivable over the rows the bundle froze: a bundle
+        # copied into a partial checkout (or read beside a pruned ledger) cannot
+        # have its cumulative judged, so it is counted unreadable rather than
+        # accused of printing whatever the remaining rows multiply to.
+        chain, cut, cycle = 1.0, str(row.get("created_at") or ""), None
+        man_path = os.path.join(vdir, "manifest.json")
+        try:
+            with open(man_path, encoding="utf-8") as f:
+                cycle = _a22_num((json.load(f) or {}).get("cycle"))
+        except (OSError, ValueError, AttributeError):
+            cycle = None
+        frozen = int(cycle) if cycle is not None else 0
+        for entry in entries:
+            if str(entry.get("created_at") or "") > cut:
+                break
+            value = _a22_num(entry.get("perf_index"))
+            if str(entry.get("decision")) == "accepted" and value:
+                chain *= value
+        checked.append(("cumulative 3dp", num(r"累计[^*]*：\*\*([0-9.]+)×\*\*"),
+                        round(chain, 3) if frozen and len(entries) >= frozen else None))
+        metrics = row.get("metrics") if isinstance(row.get("metrics"), dict) else {}
+        for label, key, field in (("B1 decode", "decode_b1", "primary_tok_s"),
+                                  ("B8 decode", "decode_b8", "primary_tok_s"),
+                                  ("prefill 512 TTFT", "prefill_512", "ttft_p50_ms")):
+            case = metrics.get(key) if isinstance(metrics.get(key), dict) else {}
+            mbase = case.get("baseline") if isinstance(case.get("baseline"), dict) else {}
+            mcand = case.get("candidate") if isinstance(case.get("candidate"), dict) else {}
+            b = _a22_num(mbase.get(field))
+            c = _a22_num(mcand.get(field))
+            pat = (r"\| " + re.escape(label) +
+                   r" \| ([0-9.]+) (?:tok/s|ms) \| ([0-9.]+) (?:tok/s|ms) \| ×([0-9.]+) \|")
+            m = re.search(pat, text)
+            got = m.groups() if m else (None, None, None)
+            # TTFT is a latency: the page prints baseline/candidate so the ratio
+            # stays "above 1 means faster" for all three cases.
+            ratio = None
+            if b and c:
+                ratio = (b / c) if key == "prefill_512" else (c / b)
+            for slot, seen, truth in (
+                    ("baseline 2dp", got[0], round(b, 2) if b is not None else None),
+                    ("candidate 2dp", got[1], round(c, 2) if c is not None else None),
+                    ("ratio 4dp", got[2], round(ratio, 4) if ratio is not None else None)):
+                checked.append((f"{label} {slot}", _a22_num(seen), truth))
+        for name, seen, truth in checked:
+            if truth is None or seen is None:
+                vreadme_counts[3] += 1
+                continue
+            vreadme_counts[1] += 1
+            if isinstance(truth, str) or isinstance(seen, str):
+                if str(seen) == str(truth):
+                    vreadme_counts[2] += 1
+                else:
+                    out.append(f"{version}: README {name} is {seen!r}, the row says "
+                               f"{truth!r}")
+            elif abs(float(seen) - float(truth)) <= 1e-9 * max(1.0, abs(float(truth))):
+                vreadme_counts[2] += 1
+            else:
+                out.append(f"{version}: README {name} prints {seen!r}, the row says "
+                           f"{truth!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A40-version-readme-drift",
+        "a frozen version's README is not the row it froze: "
+        + "; ".join(out[:5]), vroot, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -4907,7 +5112,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cv_counts=None, cell_counts=None, chain_counts=None,
         summary_counts=None, timeline_counts=None,
         endpoint_counts=None, dot_counts=None, livechain_counts=None,
-        vtrend_counts=None):
+        vtrend_counts=None, vreadme_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -4965,6 +5170,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     dot_counts[:] = [0, 0, 0, 0, 0]
     livechain_counts = livechain_counts if livechain_counts is not None else []
     livechain_counts[:] = [0, 0, 0, 0]
+    vreadme_counts = vreadme_counts if vreadme_counts is not None else []
+    vreadme_counts[:] = [0, 0, 0, 0]
     vtrend_counts = vtrend_counts if vtrend_counts is not None else []
     vtrend_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
@@ -5072,6 +5279,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_live_cycles_chain(rep, paths, livechain_counts)
     # A39 binds each frozen version's trend.json to the archive prefix it froze.
     check_version_trend(rep, paths, vtrend_counts)
+    # A40 binds each bundle's README numbers to the manifest beside it.
+    check_version_readme(rep, paths, vreadme_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -5160,6 +5369,7 @@ def main(argv=None):
     dot_counts = []
     livechain_counts = []
     vtrend_counts = []
+    vreadme_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -5175,7 +5385,8 @@ def main(argv=None):
         cell_counts=cell_counts, chain_counts=chain_counts,
         summary_counts=summary_counts, timeline_counts=timeline_counts,
         endpoint_counts=endpoint_counts, dot_counts=dot_counts,
-        livechain_counts=livechain_counts, vtrend_counts=vtrend_counts)
+        livechain_counts=livechain_counts, vtrend_counts=vtrend_counts,
+        vreadme_counts=vreadme_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -5258,6 +5469,9 @@ def main(argv=None):
     print(f"live-chain: {livechain_counts[0]} bundle(s), "
           f"{livechain_counts[1]} value(s) compared with the board, "
           f"{livechain_counts[2]} matched, {livechain_counts[3]} unreadable")
+    print(f"version-readme: {vreadme_counts[0]} bundle(s), "
+          f"{vreadme_counts[1]} value(s) compared with the manifest, "
+          f"{vreadme_counts[2]} matched, {vreadme_counts[3]} unreadable")
     print(f"version-trend: {vtrend_counts[0]} bundle(s), "
           f"{vtrend_counts[1]} value(s) compared with the frozen prefix, "
           f"{vtrend_counts[2]} matched, {vtrend_counts[3]} unreadable")
