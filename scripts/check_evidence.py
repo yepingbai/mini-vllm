@@ -3366,6 +3366,115 @@ def check_index_table(rep, paths, table_counts=None):
         "the ledger behind it: " + "; ".join(out[:5]), ipath, "")
 
 
+def _a30_side(entry, case, side, key, alt=None):
+    """One side of a metric triple, read the way make_dashboard reads it."""
+    metrics = entry.get("metrics") if isinstance(entry.get("metrics"), dict) else {}
+    block = metrics.get(case) if isinstance(metrics.get(case), dict) else {}
+    half = block.get(side) if isinstance(block.get(side), dict) else {}
+    value = _a22_num(half.get(key))
+    if value is None and alt is not None:
+        value = _a22_num(half.get(alt))
+    return value
+
+
+def check_index_table_ranges(rep, paths, range_counts=None):
+    """A30: the per-cycle table's measured cells must be re-derivable too.
+
+    A29 binds the identity and verdict columns of ``index.html``'s cycle table.
+    The three cells beside them -- ``B1 tok/s``, ``B8 tok/s`` and ``prefill TTFT``
+    -- are the row's measurement, written by ``_range`` as
+    ``<muted>baseline</muted> → <span>candidate</span>`` at 2dp (0dp for TTFT) and
+    ``—`` when either side is missing.  No arm read them, so a row could keep its
+    correct cycle id and verdict while showing a number the ledger never held.
+
+    A30 re-derives each cell from ``metrics.<case>.{baseline,candidate}`` using
+    make_dashboard's own number rule.  The row's ``max CV`` and ``原因`` cells stay
+    unbound: CV needs the writer's cross-case max and the reason cell is HTML
+    -escaped and truncated at 150 chars, and that exception is stated here rather
+    than silently skipped.  Codes: ``A30-index-range-drift`` and
+    ``A30-index-range-unreadable``.
+
+    ``range_counts`` is [tables, rows, values compared, matched, unreadable].
+    """
+    range_counts = range_counts if range_counts is not None else []
+    range_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    ipath = os.path.join(repo, "benchmarks", "results", "dashboard", "index.html")
+    if not os.path.exists(ipath):
+        return
+    try:
+        with open(ipath, encoding="utf-8") as f:
+            page = f.read()
+    except OSError:
+        range_counts[4] += 1
+        return
+    if '<table class="cycles">' not in page:
+        range_counts[4] += 1
+        return
+    body = page.split('<table class="cycles">', 1)[1].split("<tbody>", 1)
+    if len(body) != 2:
+        range_counts[4] += 1
+        return
+    body = body[1].split("</tbody>", 1)[0]
+    rows = re.findall(r"<tr id=\"cycle-([^\"]+)\"[^>]*>(.*?)</tr>", body, re.S)
+    if not rows:
+        range_counts[4] += 1
+        return
+    entries = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry["run_id"] = entry.get("run_id") or fname[:-5]
+            entries.append(entry)
+    entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    range_counts[0] = 1
+    range_counts[1] = len(rows)
+    out = []
+    spec = (("B1 tok/s", "decode_b1", "primary_tok_s", "out_tok_s", 2, 5),
+            ("B8 tok/s", "decode_b8", "primary_tok_s", "out_tok_s", 2, 6),
+            ("prefill TTFT", "prefill_512", "ttft_p50_ms", None, 0, 7))
+    for k, (run_id, html_row) in enumerate(rows):
+        if k >= len(entries):
+            continue
+        entry = entries[len(entries) - 1 - k]
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", html_row, re.S)
+        for label, case, key, alt, digits, idx in spec:
+            range_counts[2] += 1
+            if idx >= len(cells):
+                out.append(f"row {k + 1} ({run_id}) {label}: cell is missing")
+                continue
+            got = re.sub(r"<[^>]+>", "", cells[idx]).strip()
+            base = _a30_side(entry, case, "baseline", key, alt)
+            cand = _a30_side(entry, case, "candidate", key, alt)
+            if base is None or cand is None:
+                want = "\u2014"
+            else:
+                want = f"{_a21_fmt(base, digits)} \u2192 {_a21_fmt(cand, digits)}"
+            if got == want:
+                range_counts[3] += 1
+            else:
+                out.append(f"row {k + 1} ({run_id}) {label}: board prints {got!r}, "
+                           f"the ledger implies {want!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A30-index-range-drift",
+        "benchmarks/results/dashboard/index.html measured cells disagree with the "
+        "ledger behind them: " + "; ".join(out[:5]), ipath, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -3723,7 +3832,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         kpi_counts=None, projection_counts=None, trend_counts=None,
         versions_counts=None, live_counts=None, index_counts=None,
         board_counts=None, heat_counts=None,
-        table_counts=None):
+        table_counts=None, range_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -3763,6 +3872,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     heat_counts[:] = [0, 0, 0, 0, 0]
     table_counts = table_counts if table_counts is not None else []
     table_counts[:] = [0, 0, 0, 0, 0]
+    range_counts = range_counts if range_counts is not None else []
+    range_counts[:] = [0, 0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -3848,6 +3959,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_index_heat(rep, paths, heat_counts)
     # A29 re-derives the per-cycle table every reader scrolls to.
     check_index_table(rep, paths, table_counts)
+    # A30 re-derives the measured cells beside A29's identity columns.
+    check_index_table_ranges(rep, paths, range_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -3926,6 +4039,7 @@ def main(argv=None):
     board_counts = []
     heat_counts = []
     table_counts = []
+    range_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -3936,7 +4050,8 @@ def main(argv=None):
         projection_counts=projection_counts, trend_counts=trend_counts,
         versions_counts=versions_counts, live_counts=live_counts,
         index_counts=index_counts, board_counts=board_counts,
-        heat_counts=heat_counts, table_counts=table_counts)
+        heat_counts=heat_counts, table_counts=table_counts,
+        range_counts=range_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -3989,6 +4104,10 @@ def main(argv=None):
     print(f"index-table: {table_counts[0]} table(s) considered, {table_counts[1]} "
           f"row(s), {table_counts[2]} value(s) re-derived from the ledger, "
           f"{table_counts[3]} matched, {table_counts[4]} unreadable")
+    print(f"index-ranges: {range_counts[0]} table(s) considered, {range_counts[1]} "
+          f"row(s), {range_counts[2]} measured cell(s) re-derived (max CV and "
+          f"reason stay unbound), {range_counts[3]} matched, "
+          f"{range_counts[4]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
