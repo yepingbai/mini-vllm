@@ -1231,6 +1231,55 @@ def _a13_csv_drift(manifest, csv_rows):
     return out
 
 
+def _a13_trend_drift(manifest, trend):
+    """Why the bundle's trend payload disagrees with the manifest beside it.
+
+    ``trend.json`` is the version's point on the global curve: it restates this
+    cycle's ``perf_index``, the ``cumulative`` chain, the ``gate`` bar and the
+    run's own entry as the last point.  It sits in the same immutable directory
+    as the manifest, it is what the trend chart renders, and nothing compared the
+    two -- the inventory arm only proves the file is present.  A bundle could
+    carry a trend payload naming another bar or another multiplier and every arm
+    stayed green.
+
+    Returns [] for a bundle whose payload matches; a non-object or a payload
+    without ``points`` is the reader's problem, not a drift, so those come back
+    as a single explicit message instead of a silent pass.
+    """
+    if not isinstance(trend, dict):
+        return [f"trend.json is {type(trend).__name__}, not an object"]
+    out = []
+    for key, manifest_key in (("this_version_perf_index", "perf_index"),
+                              ("cumulative", "cumulative"), ("gate", "gate")):
+        want = manifest.get(manifest_key)
+        got = trend.get(key)
+        if not _a13_close(got, want):
+            out.append(f"trend.json {key} {got!r} != manifest {want!r}")
+    points = trend.get("points")
+    if not isinstance(points, list) or not points:
+        return out + ["trend.json carries no points, so it places the version "
+                      "nowhere on the curve it claims to draw"]
+    last = points[-1] if isinstance(points[-1], dict) else {}
+    for key, manifest_key in (("run_id", "run_id"), ("decision", "decision"),
+                              ("n", "cycle")):
+        if key in last and last.get(key) != manifest.get(manifest_key):
+            out.append(f"trend.json last point {key} {last.get(key)!r} != manifest "
+                       f"{manifest_key} {manifest.get(manifest_key)!r}")
+    for key in ("perf_index", "cumulative"):
+        if key in last and not _a13_close(last.get(key), manifest.get(key)):
+            out.append(f"trend.json last point {key} {last.get(key)!r} != manifest "
+                       f"{key} {manifest.get(key)!r}")
+    return out
+
+
+def _a13_close(got, want):
+    """Numeric agreement at the precision the writer stored, else literal equality."""
+    a, b = _a13_float(got), _a13_float(want)
+    if a is None or b is None:
+        return got == want
+    return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-12)
+
+
 def _a13_bundle_files(manifest, dpath):
     """Why the bundle's declared contents are not its contents (A13 layout).
 
@@ -1441,6 +1490,26 @@ def check_ledger_bundles(rep, paths, bundle_counts=None):
                     f"{cyc}: {bname} is not the bundle its manifest declares: "
                     f"{problem}", os.path.join(dpath, "manifest.json"), "")
                 drift = True
+            # (2c) the curve arm: trend.json against the manifest it sits beside.
+            tpath = os.path.join(dpath, "trend.json")
+            try:
+                with open(tpath, encoding="utf-8") as f:
+                    trend_payload = json.load(f, object_pairs_hook=_no_duplicate_keys)
+            except (OSError, ValueError) as e:
+                add(rep, cyc, "ERROR", "A13-trend-unreadable",
+                    f"{cyc}: {bname}/trend.json cannot be read ({e}); it is the "
+                    f"version's place on the curve and the inventory arm only "
+                    f"proves it is present", tpath, "")
+                drift = True
+                trend_payload = None
+            if trend_payload is not None:
+                tdrift = _a13_trend_drift(manifest, trend_payload)
+                if tdrift:
+                    add(rep, cyc, "ERROR", "A13-trend-drift",
+                        f"{cyc}: {bname}/trend.json disagrees with the manifest "
+                        f"beside it on {len(tdrift)} value(s): "
+                        + "; ".join(tdrift[:5]), tpath, "")
+                    drift = True
             # (2) the manifest arm: nine copied scalars plus the case triples.
             out = _a13_manifest_drift(row, manifest, cyc)
             if out:

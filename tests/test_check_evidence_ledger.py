@@ -871,18 +871,25 @@ def test_a_bundle_that_still_matches_its_row_is_a_pass(tmp_path):
 
 
 def test_moving_the_manifests_index_by_a_thousandth_names_both_values(tmp_path):
-    """T2: the copied scalar no other check reads."""
+    """T2: the copied scalar no other check reads.
+
+    The manifest is also what its own ``trend.json`` restates, so this mutation is
+    now witnessed twice: the manifest arm names the row that disagrees with it and
+    the curve arm names the payload that disagrees with it.  Both are the same
+    defect from the two sides of the same directory.
+    """
     _, gates, bundle = bundle_archive(tmp_path)
     want = frozen_perf_index()
     edit_json(bundle / "manifest.json",
               lambda m: m.__setitem__("perf_index", m["perf_index"] * 1.001))
     report, _, bad = scan(gates)
-    assert [f["check"] for f in bad] == ["A13-bundle-drift"], bad
-    assert "perf_index" in bad[0]["msg"]
-    assert repr(want * 1.001) in bad[0]["msg"], bad[0]["msg"]
-    assert repr(want) in bad[0]["msg"], bad[0]["msg"]
+    assert {f["check"] for f in bad} == {"A13-bundle-drift", "A13-trend-drift"}, bad
+    drift = [f for f in bad if f["check"] == "A13-bundle-drift"][0]
+    assert "perf_index" in drift["msg"]
+    assert repr(want * 1.001) in drift["msg"], drift["msg"]
+    assert repr(want) in drift["msg"], drift["msg"]
     assert a11(report, "ERROR") == [], "the row itself is untouched"
-    assert bad[0]["path"].endswith(f"{BUNDLE_RUN}.json")
+    assert drift["path"].endswith(f"{BUNDLE_RUN}.json")
     assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 1
 
 
