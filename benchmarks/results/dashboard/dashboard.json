@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T18:44:06+0800",
+ "generated_at": "2026-12-03T18:44:07+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "c210e140",
-  "head_subject": "bench: publish artifacts for 184006"
+  "head_sha": "6b62199b",
+  "head_subject": "bench: publish artifacts for 184006 (v011)"
  },
  "summary": {
   "cycles": 407,
