@@ -1,0 +1,48 @@
+{
+ "cycle": "002002",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-002002-agent1",
+ "base_sha": "1012d89",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a frozen dashboard row's three before/after cells must be that row's own measurements",
+ "one_variable": "whether the three 'baseline -> candidate' cells of a versions/vNNN/dashboard.html row are re-derived from the row's own metrics, or trusted because the writer's formatter typed them -- two tests covering a wrong value and an arrow coloured against its ratio, no measurement.",
+ "reason": "A41 bound a frozen row's decision, gate index, accuracy and max-CV and left the three per-case range cells unread, although they are the only place the page shows what moved. The arm re-derives the writer's own formatter, its inverted prefill ratio and its 0.1% dead band over the row's own metrics and requires all three cells to match. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "002002-dashboard-case-cells"
+  ],
+  "approved": "002002-dashboard-case-cells",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/002002/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_dashboard.py",
+  "benchmarks/results/gates/002002/proposals_decision.json",
+  "benchmarks/results/gates/002002/pytest.json",
+  "benchmarks/results/gates/002002/no_gate.json",
+  ".orchestrator/proposals/002002/",
+  "benchmarks/ledger/002002.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/002002/pytest.json",
+  "baseline": 1623,
+  "passed": 1625,
+  "failed": 0,
+  "delta": 2,
+  "raw": "1625 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-002002-agent1 with the dashboard range-cell arm in place (1625 = 1623 baseline + 2 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/002002/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether the three before/after cells of a frozen dashboard row are that row's own measurements. A41 already bound each row's decision, gate index, accuracy cell and max-CV cell; the three per-case cells sat between them and were read by nothing, even though they are the only place the page shows what moved. The arm re-derives the writer's formatting -- two decimals for tok/s from primary_tok_s or out_tok_s, none for TTFT from ttft_p50_ms, prefill's ratio inverted as baseline/candidate -- and its dead band: an arrow is coloured up only above 1.001 and down only below 0.999, and a missing side prints a dash. Measured after publish, on 440 rows: 23 artifacts state a row count, 23 compared with the archive order, 19 matched, 4 reported and 0 unresolved; version-dashboard 11 bundles, 7260 values compared with the archive rows, 7260 matched, 0 unreadable (up from 4551 before this cycle); artifact counts and metrics-identity unchanged. The four WARNs are the immutable artifact row counts A42 already reported (205005, 220003-r2, 232400, 233455). Honest boundary: the arm re-derives the writer's own formatting rather than an independent statistic, so it catches transposition, truncation and a stale window but not a bundle whose metrics and cells were corrupted together; a frozen bundle can be reported but never repaired; the reason string stays unread. A page whose rows the archive does not hold counts unreadable rather than accused. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}
