@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T21:11:04+0800",
+ "generated_at": "2026-12-03T21:13:54+0800",
  "git": {
-  "branch": "bench-dev-improved-211001-r2-agent1",
-  "head_sha": "61ac42fd",
-  "head_subject": "feat(evidence): A29 binds the front board's per-cycle table"
+  "branch": "prerelease",
+  "head_sha": "3cfd95e5",
+  "head_subject": "bench: cycle 211001-r2 artifacts (A29 index cycle table, no_gate)"
  },
  "summary": {
   "cycles": 422,
