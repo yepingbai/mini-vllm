@@ -177,7 +177,10 @@ def test_a_citation_outside_the_archive_is_advisory(tmp_path):
               gate_artifact="/tmp/gate990151/comparison.json")
     report, _, bad = scan(gates)
     assert bad == []
-    assert checks(report, "WARN") == ["A10-artifact-outside"]
+    # A50 also speaks: the synthetic changed_files name paths this tmp tree
+    # does not hold, so the arm reports them beside the citation.
+    assert checks(report, "WARN") == ["A10-artifact-outside",
+                                      "A50-changed-file-missing"]
     assert ce.main([str(gates), "--baseline", str(BASELINE)]) == 0
 
 
@@ -198,7 +201,9 @@ def test_an_accepted_row_that_names_no_artifact_is_only_advisory(tmp_path):
     # A11 also speaks here: an accepted row with no metrics block multiplies the
     # chain and cannot be replayed, so it is disclosed as unverifiable rather
     # than left silently green (see test_an_unreplayable_row_is_unverifiable).
-    assert checks(report, "WARN") == ["A10-artifact-undeclared", "A11-unverifiable"]
+    assert checks(report, "WARN") == ["A10-artifact-undeclared",
+                                      "A11-unverifiable",
+                                      "A50-changed-file-missing"]
 
 
 # --- the real archive -------------------------------------------------------
