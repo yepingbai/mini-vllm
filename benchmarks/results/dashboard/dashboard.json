@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T12:14:20+0800",
+ "generated_at": "2026-12-03T12:17:15+0800",
  "git": {
-  "branch": "bench-dev-improved-121012-agent1",
-  "head_sha": "09fdd1bb",
-  "head_subject": "publish(120009): dashboard refresh, archive-retry audit row"
+  "branch": "prerelease",
+  "head_sha": "606822c1",
+  "head_subject": "wip(bench): record cycle 121012 (affinity closed; A/B/C replay on the measured null)"
  },
  "summary": {
   "cycles": 368,
