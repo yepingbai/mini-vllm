@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T21:13:54+0800",
+ "generated_at": "2026-12-03T21:13:55+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "3cfd95e5",
-  "head_subject": "bench: cycle 211001-r2 artifacts (A29 index cycle table, no_gate)"
+  "head_sha": "e6b37963",
+  "head_subject": "bench: publish artifacts for 211001-r2 (v011)"
  },
  "summary": {
   "cycles": 422,
