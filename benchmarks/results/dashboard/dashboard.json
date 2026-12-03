@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T23:33:03+0800",
+ "generated_at": "2026-12-03T23:33:04+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "5fd02f69",
-  "head_subject": "bench: cycle 232400 artifacts (A41 version-dashboard, rejected/no_gate)"
+  "head_sha": "6c6e9885",
+  "head_subject": "bench: publish artifacts for 232400 (v011)"
  },
  "summary": {
   "cycles": 434,
