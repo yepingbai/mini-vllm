@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T19:57:31+0800",
+ "generated_at": "2026-12-03T19:58:15+0800",
  "git": {
-  "branch": "bench-dev-improved-195002-agent1",
-  "head_sha": "7677e2a2",
-  "head_subject": "check_evidence: bind the dashboard headline KPI block to the bundle (A21)"
+  "branch": "prerelease",
+  "head_sha": "29dd2af8",
+  "head_subject": "bench: publish artifacts for 195002 (v011)"
  },
  "summary": {
   "cycles": 414,
