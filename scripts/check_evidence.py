@@ -2805,6 +2805,150 @@ def check_dashboard_versions(rep, paths, versions_counts=None):
         "the frozen bundles it lists: " + "; ".join(out[:5]), bpath, "")
 
 
+def check_live_cycles_data(rep, paths, live_counts=None):
+    """A25: the static live page's data bundle is a projection of the ledger.
+
+    ``benchmarks/results/dashboard/live-cycles-data.js`` is what the static
+    per-cycle board renders: ``window.__CYCLES__`` inlines every cycle, with the
+    numbers a reader sees for each one.  ``make_live_cycles.py`` derives it from
+    ``ledger/*.json`` on every publish, and nothing re-read it -- a bundle left
+    behind by a failed publish, or one hand-edited, still rendered a coherent
+    history because the page has no second opinion.
+
+    A25 parses the payload (no JS evaluation: the JSON after the assignment),
+    requires one cycle per ledger row in the writer's ``(created_at, run_id)``
+    order, and compares ``n``, ``run_id``, ``created_at``, ``decision``,
+    ``perf_index``, ``proposal_id``, ``accuracy.exact/total`` and each case's
+    ``baseline``/``candidate`` with the row that names it.  The payload's
+    ``gate`` must equal the gate bar and ``ledger_dir`` must name the ledger
+    directory actually scanned.  Codes: ``A25-live-cycles-drift`` and
+    ``A25-live-cycles-unreadable``.
+
+    ``live_counts`` is [bundles, values compared, matched, unreadable].
+    """
+    live_counts = live_counts if live_counts is not None else []
+    live_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    dpath = os.path.join(repo, "benchmarks", "results", "dashboard",
+                         "live-cycles-data.js")
+    if not os.path.exists(dpath):
+        return
+    try:
+        with open(dpath, encoding="utf-8") as f:
+            text = f.read()
+    except OSError:
+        live_counts[3] += 1
+        return
+    start = text.find("window.__CYCLES__")
+    if start < 0:
+        live_counts[3] += 1
+        return
+    start = text.find("{", start)
+    if start < 0:
+        live_counts[3] += 1
+        return
+    body = text[start:].rstrip()
+    while body.endswith(";"):
+        body = body[:-1].rstrip()
+    try:
+        payload = json.loads(body)
+    except ValueError:
+        live_counts[3] += 1
+        return
+    if not isinstance(payload, dict) or not isinstance(payload.get("cycles"), list):
+        live_counts[3] += 1
+        return
+    entries = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry["run_id"] = entry.get("run_id") or fname[:-5]
+            entries.append(entry)
+    entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    live_counts[0] = 1
+    out = []
+
+    def same(got, want):
+        live_counts[1] += 1
+        if got == want:
+            live_counts[2] += 1
+            return True
+        return False
+
+    rows = payload["cycles"]
+    if len(rows) != len(entries):
+        live_counts[1] += 1
+        out.append(f"payload inlines {len(rows)} cycle(s), the ledger has {len(entries)}")
+    gate = _a22_num(payload.get("gate"))
+    live_counts[1] += 1
+    if gate == BAR:
+        live_counts[2] += 1
+    else:
+        out.append(f"payload gate: prints {gate!r}, the archived bar is {BAR!r}")
+    ldir = str(payload.get("ledger_dir") or "")
+    live_counts[1] += 1
+    if os.path.basename(os.path.abspath(root)) == os.path.basename(ldir.rstrip("/")):
+        live_counts[2] += 1
+    else:
+        out.append(f"payload ledger_dir: prints {ldir!r}, scanned {root!r}")
+    for row, entry in zip(rows, entries):
+        if not isinstance(row, dict):
+            live_counts[3] += 1
+            continue
+        rid = str(entry["run_id"])
+        if not same(str(row.get("run_id") or ""), rid):
+            out.append(f"{rid}: payload names run_id {row.get('run_id')!r}")
+            continue
+        for field in ("created_at", "decision", "proposal_id"):
+            same(str(row.get(field) or ""), str(entry.get(field) or ""))
+        got, want = _a22_num(row.get("perf_index")), _a22_num(entry.get("perf_index"))
+        live_counts[1] += 1
+        if (got is None and want is None) or (
+                got is not None and want is not None
+                and abs(got - want) <= 1e-9 * max(1.0, abs(want))):
+            live_counts[2] += 1
+        else:
+            out.append(f"{rid}.perf_index: payload prints {got!r}, row implies {want!r}")
+        acc = row.get("accuracy") if isinstance(row.get("accuracy"), dict) else {}
+        want_acc = entry.get("accuracy") if isinstance(entry.get("accuracy"), dict) else {}
+        for key in ("exact", "total"):
+            same(_a22_num(acc.get(key)), _a22_num(want_acc.get(key)))
+        cases = row.get("cases") if isinstance(row.get("cases"), dict) else {}
+        for case, key in (("decode_b1", "primary_tok_s"), ("decode_b8", "primary_tok_s"),
+                          ("prefill_512", "ttft_p50_ms")):
+            block = cases.get(case) if isinstance(cases.get(case), dict) else {}
+            for side in ("baseline", "candidate"):
+                got = _a22_num(block.get(side))
+                want = _a23_metric(entry, case, side, key, "out_tok_s"
+                                   if key == "primary_tok_s" else None)
+                live_counts[1] += 1
+                if (got is None and want is None) or (
+                        got is not None and want is not None
+                        and abs(got - want) <= 1e-9 * max(1.0, abs(want))):
+                    live_counts[2] += 1
+                else:
+                    out.append(f"{rid}.{case}.{side}: payload prints {got!r}, "
+                               f"row implies {want!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A25-live-cycles-drift",
+        "benchmarks/results/dashboard/live-cycles-data.js disagrees with the ledger "
+        "it is projected from: " + "; ".join(out[:5]), dpath, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -3160,7 +3304,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         identity_counts=None, accuracy_counts=None, approval_counts=None,
         gate_counts=None, landed_counts=None, contract_counts=None,
         kpi_counts=None, projection_counts=None, trend_counts=None,
-        versions_counts=None):
+        versions_counts=None, live_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -3190,6 +3334,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     trend_counts[:] = [0, 0, 0, 0]
     versions_counts = versions_counts if versions_counts is not None else []
     versions_counts[:] = [0, 0, 0, 0]
+    live_counts = live_counts if live_counts is not None else []
+    live_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -3265,6 +3411,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_trend_report(rep, paths, trend_counts)
     # A24 re-derives the board's frozen-version inventory from the bundles.
     check_dashboard_versions(rep, paths, versions_counts)
+    # A25 re-derives the static live page's inlined cycle bundle.
+    check_live_cycles_data(rep, paths, live_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -3338,6 +3486,7 @@ def main(argv=None):
     projection_counts = []
     trend_counts = []
     versions_counts = []
+    live_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -3346,7 +3495,7 @@ def main(argv=None):
         gate_counts=gate_counts, landed_counts=landed_counts,
         contract_counts=contract_counts, kpi_counts=kpi_counts,
         projection_counts=projection_counts, trend_counts=trend_counts,
-        versions_counts=versions_counts)
+        versions_counts=versions_counts, live_counts=live_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -3383,6 +3532,9 @@ def main(argv=None):
     print(f"dashboard-versions: {versions_counts[0]} board(s) considered, "
           f"{versions_counts[1]} value(s) re-derived from the bundles, "
           f"{versions_counts[2]} matched, {versions_counts[3]} unreadable")
+    print(f"live-cycles-data: {live_counts[0]} bundle(s) considered, "
+          f"{live_counts[1]} value(s) re-derived from the ledger, "
+          f"{live_counts[2]} matched, {live_counts[3]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
