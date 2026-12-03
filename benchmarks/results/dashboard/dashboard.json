@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T15:26:15+0800",
+ "generated_at": "2026-12-03T15:26:31+0800",
  "git": {
-  "branch": "bench-dev-improved-152040-agent1",
-  "head_sha": "aaf4abcf",
-  "head_subject": "prelease: refuse to publish a gate dir the ledger never heard of"
+  "branch": "prerelease",
+  "head_sha": "2791797c",
+  "head_subject": "bench: publish artifacts for 152040 (v011)"
  },
  "summary": {
   "cycles": 387,
