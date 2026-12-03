@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T20:41:47+0800",
+ "generated_at": "2026-12-03T20:44:04+0800",
  "git": {
-  "branch": "bench-dev-improved-204007-agent1",
-  "head_sha": "7e1acc00",
-  "head_subject": "check_evidence: bind the board's ledger-index listing to the ledger (A26)"
+  "branch": "prerelease",
+  "head_sha": "05f6c22b",
+  "head_subject": "cycle 204007: A26 ledger-index listing projection (rejected, no_gate)"
  },
  "summary": {
   "cycles": 419,
