@@ -44,6 +44,7 @@ SOURCES = [
     # quietest host in the archive, and it breached CV again (b1 baseline
     # ttft 0.092).  Quiet draws now breach 3 of 3.
     ("125002", "draw-12", True),
+    ("130001", "draw-13", True),
 ]
 
 BAR = 1.03

@@ -468,6 +468,39 @@
     "perf_index=1.012<1.03",
     "rounds_not_consistent:0.996,1.015,0.995,0.990"
    ]
+  },
+  {
+   "label": "draw-13",
+   "path": "benchmarks/results/gates/130001/comparison.json",
+   "run_id": "130001",
+   "perf_index": 0.9887597382090458,
+   "config_rounds": 4,
+   "n_rounds": 4,
+   "round_pis": [
+    1.000240641222745,
+    1.0061069799458435,
+    1.0112265657861794,
+    0.9695974351581943
+   ],
+   "clean_tree": true,
+   "same_sha": true,
+   "accuracy": true,
+   "duration_s": 198.11503815092146,
+   "loadavg": [
+    11.95068359375,
+    7.14404296875,
+    4.83154296875
+   ],
+   "ratio": {
+    "decode_b1": 0.9693842374137944,
+    "decode_b8": 1.006226376617873,
+    "prefill_512": 0.991016009600341
+   },
+   "passed": false,
+   "failure_reasons": [
+    "decode_b1_regressed:0.969",
+    "perf_index=0.989<1.03"
+   ]
   }
  ],
  "cv_breach": {
@@ -574,6 +607,12 @@
     "breaches": {
      "decode_b1.baseline.ttft_cv": 0.09198690181520419
     }
+   },
+   {
+    "label": "draw-13",
+    "run_id": "130001",
+    "max_cv": 0.0776668527238855,
+    "breaches": {}
    }
   ],
   "draws_with_breach": [
@@ -585,20 +624,20 @@
    "draw-11",
    "draw-12"
   ],
-  "draws_measured": 14,
-  "rate": 0.5,
+  "draws_measured": 15,
+  "rate": 0.4666666666666667,
   "note": "A breach here is on SAME-CODE data, so it cannot be caused by the candidate: it is the rule rejecting a draw for its own noise. Every breach in the archive so far is on the baseline side."
  },
  "pools": {
   "P_all": {
-   "n": 14,
-   "mean": 1.0072339994399937,
-   "sample_sd": 0.01729492082515313,
+   "n": 15,
+   "mean": 1.0060023820245971,
+   "sample_sd": 0.017334999338021295,
    "min": 0.9694504025481641,
    "max": 1.0316442212805603,
-   "median": 1.0058837697755854,
+   "median": 1.0043238042062472,
    "at_or_above_bar": 1,
-   "frac_at_or_above_bar": 0.07142857142857142,
+   "frac_at_or_above_bar": 0.06666666666666667,
    "max_round_span": null,
    "draws": [
     "frozen-aa-1",
@@ -614,50 +653,52 @@
     "draw-9",
     "draw-10",
     "draw-11",
-    "draw-12"
+    "draw-12",
+    "draw-13"
    ],
-   "true_zero_tail_prob": 0.041404659457664694,
-   "mde_90": 0.05062223325522322,
-   "bar_minus_mean_in_sd": 1.3163402590948117
+   "true_zero_tail_prob": 0.041761307704140105,
+   "mde_90": 0.05073954306238833,
+   "bar_minus_mean_in_sd": 1.3843449029022061
   },
   "P_clean": {
-   "n": 11,
-   "mean": 1.0058318416270056,
-   "sample_sd": 0.017670271033227707,
+   "n": 12,
+   "mean": 1.0044091663421755,
+   "sample_sd": 0.017553951742085107,
    "min": 0.9694504025481641,
    "max": 1.0316442212805603,
-   "median": 1.0043238042062472,
-   "at_or_above_bar": 1,
-   "frac_at_or_above_bar": 0.09090909090909091,
-   "max_round_span": null,
-   "draws": [
-    "frozen-aa-1",
-    "frozen-aa-2",
-    "frozen-aa-3",
-    "frozen-aa-4",
-    "quiet-1",
-    "quiet-2",
-    "post-freeze-1",
-    "post-freeze-2",
-    "draw-10",
-    "draw-11",
-    "draw-12"
-   ],
-   "true_zero_tail_prob": 0.04477588953918954,
-   "mde_90": 0.0517208833142575,
-   "bar_minus_mean_in_sd": 1.3677299192269283
-  },
-  "P_r4": {
-   "n": 12,
-   "mean": 1.0094077968953235,
-   "sample_sd": 0.01435693351095881,
-   "min": 0.990223875984318,
-   "max": 1.0316442212805603,
-   "median": 1.0058837697755854,
+   "median": 1.004017543947974,
    "at_or_above_bar": 1,
    "frac_at_or_above_bar": 0.08333333333333333,
    "max_round_span": null,
    "draws": [
+    "frozen-aa-1",
+    "frozen-aa-2",
+    "frozen-aa-3",
+    "frozen-aa-4",
+    "quiet-1",
+    "quiet-2",
+    "post-freeze-1",
+    "post-freeze-2",
+    "draw-10",
+    "draw-11",
+    "draw-12",
+    "draw-13"
+   ],
+   "true_zero_tail_prob": 0.043723910526612064,
+   "mde_90": 0.051380416749083106,
+   "bar_minus_mean_in_sd": 1.457838897692264
+  },
+  "P_r4": {
+   "n": 13,
+   "mean": 1.0078194846886868,
+   "sample_sd": 0.01489094719977044,
+   "min": 0.9887597382090458,
+   "max": 1.0316442212805603,
+   "median": 1.0043238042062472,
+   "at_or_above_bar": 1,
+   "frac_at_or_above_bar": 0.07692307692307693,
+   "max_round_span": null,
+   "draws": [
     "frozen-aa-2",
     "frozen-aa-4",
     "quiet-1",
@@ -669,21 +710,22 @@
     "draw-9",
     "draw-10",
     "draw-11",
-    "draw-12"
+    "draw-12",
+    "draw-13"
    ],
-   "true_zero_tail_prob": 0.01832765061553754,
-   "mde_90": 0.04202274438657644,
-   "bar_minus_mean_in_sd": 1.4343037173612536
+   "true_zero_tail_prob": 0.021970831978206817,
+   "mde_90": 0.043585802453728076,
+   "bar_minus_mean_in_sd": 1.4895301832549108
   },
   "P_r4_clean": {
-   "n": 9,
-   "mean": 1.0084186476090036,
-   "sample_sd": 0.01399525247355541,
-   "min": 0.990223875984318,
+   "n": 10,
+   "mean": 1.0064527566690078,
+   "sample_sd": 0.014585998542379384,
+   "min": 0.9887597382090458,
    "max": 1.0316442212805603,
-   "median": 1.0043238042062472,
+   "median": 1.004017543947974,
    "at_or_above_bar": 1,
-   "frac_at_or_above_bar": 0.1111111111111111,
+   "frac_at_or_above_bar": 0.1,
    "max_round_span": null,
    "draws": [
     "frozen-aa-2",
@@ -694,11 +736,12 @@
     "post-freeze-2",
     "draw-10",
     "draw-11",
-    "draw-12"
+    "draw-12",
+    "draw-13"
    ],
-   "true_zero_tail_prob": 0.01603311489207948,
-   "mde_90": 0.04096410399009669,
-   "bar_minus_mean_in_sd": 1.5420480932212752
+   "true_zero_tail_prob": 0.019854323442921262,
+   "mde_90": 0.04269321773354446,
+   "bar_minus_mean_in_sd": 1.6143730758354387
   }
  },
  "round_level": {
@@ -814,41 +857,49 @@
     "span": 0.025072797701649052,
     "max_round_pi": 1.0151920162177264,
     "rounds_above_bar": 0
+   },
+   {
+    "label": "draw-13",
+    "n_rounds": 4,
+    "round_sd": 0.018677642791721814,
+    "span": 0.04162913062798512,
+    "max_round_pi": 1.0112265657861794,
+    "rounds_above_bar": 0
    }
   ],
-  "pooled_within_draw_round_sd": 0.015701490361122443,
+  "pooled_within_draw_round_sd": 0.015932520055670123,
   "note": "pooled_within_draw_round_sd is the SD a single round would have; the gate's estimator is the 4-round median, whose realised SD is measured directly by pools.*.sample_sd (that is the number that matters for false accepts)."
  },
  "per_case_clean": {
   "decode_b1": {
-   "n": 11,
-   "mean": 1.0200300365833226,
-   "sample_sd": 0.03140023858811304,
-   "min": 0.971470618371655,
+   "n": 12,
+   "mean": 1.015809553319195,
+   "sample_sd": 0.03331802277723937,
+   "min": 0.9693842374137944,
    "max": 1.0878871204383003,
-   "median": 1.0230014283947968,
+   "median": 1.0163163858696085,
    "at_or_above_bar": 3,
-   "frac_at_or_above_bar": 0.2727272727272727,
+   "frac_at_or_above_bar": 0.25,
    "max_round_span": null
   },
   "decode_b8": {
-   "n": 11,
-   "mean": 1.0025944074225575,
-   "sample_sd": 0.03702289281492057,
+   "n": 12,
+   "mean": 1.002897071522167,
+   "sample_sd": 0.035315510186937286,
    "min": 0.9013495004694082,
    "max": 1.0540968061705949,
-   "median": 1.0064012279014998,
+   "median": 1.0063138022596863,
    "at_or_above_bar": 1,
-   "frac_at_or_above_bar": 0.09090909090909091,
+   "frac_at_or_above_bar": 0.08333333333333333,
    "max_round_span": null
   },
   "prefill_512": {
-   "n": 11,
-   "mean": 0.9957088668774775,
-   "sample_sd": 0.007421460706839953,
+   "n": 12,
+   "mean": 0.9953177954377161,
+   "sample_sd": 0.007204597378210555,
    "min": 0.9811346319188222,
    "max": 1.0059454697447576,
-   "median": 0.9975358080762965,
+   "median": 0.9963863593077957,
    "at_or_above_bar": 0,
    "frac_at_or_above_bar": 0.0,
    "max_round_span": null
@@ -861,8 +912,8 @@
    "mde_90": 0.0316,
    "source": "docs/ANALYSIS_GATE_POWER.md"
   },
-  "measured_here_se_p_clean": 0.017670271033227707,
-  "measured_here_mde_90_p_clean": 0.0517208833142575,
+  "measured_here_se_p_clean": 0.017553951742085107,
+  "measured_here_mde_90_p_clean": 0.051380416749083106,
   "verdict": "The 1.08% SE in the power doc treats the 4-round median as if it averaged four independent round estimates. It does not: ABBA pairing makes rounds positively correlated within a draw, so the realised SD of a draw is the honest SE. Measured here it is larger, so MDE is larger."
  }
 }

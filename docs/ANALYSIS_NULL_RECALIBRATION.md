@@ -347,3 +347,47 @@ cd /data/home/lucasbai/code/mini-vllm
 python benchmarks/results/gates/112156/null_recalibration.py > benchmarks/results/gates/112156/null_recalibration.json
 python benchmarks/results/gates/125002/quiet_draws.py
 ```
+
+## 12. draw-13（`130001`）：`P_r4` 那个"显著"没扛住一发 draw
+
+第 13 发同代码 A/A，跑在**档案里主机起始负载最高**的一发上（`provenance.env_start` 1.696），
+做法与前两发完全一致（同一模型、同一 4 轮、同一 A/A 口径），全程无代码改动。
+
+### 12.1 读数
+
+| 项 | 值 |
+|---|---|
+| `perf_index` | **0.98876**（档案第 3 低，仅次于 `114004` 0.9921、`122008` 0.9953） |
+| 四轮 | 1.000 / 1.006 / 1.011 / **0.970** |
+| 准确率 | 12/12 精确匹配 |
+| 最大 CV | 0.0777（`decode_b8.candidate.ttft_cv`）——**没触发** 0.08 限，只差 0.0023 |
+| 失败原因 | `decode_b1_regressed:0.969`、`perf_index=0.989<1.03` |
+| 主机负载 | `env_start` 1.696 / `env_end` 11.95（后者仍是门禁自己 16 线程） |
+
+### 12.2 两个直接的后果
+
+1. **`P_r4` 的 t 从 2.27 掉回 1.89（p ≈ 0.044 → 0.081）。** 中心 1.00941 → 1.00782。
+   上一节说"第一次越过 5%"，这一发就把它推回 8%——所以那个结果的正确用法是
+   "中心偏高仍未排除，也仍未证实"，**不能**据此把 bar 移到 1.013。
+2. **CV 触发率 7/15 = 46.7%**（`cv_clear_rate` 0.5333）。这一发是**没触发**的那一侧，
+   且它恰好是起始负载最高的一发——进一步支持 `ANALYSIS_LOAD_PROVENANCE` 的结论：
+   触发 CV 的不是主机繁忙。
+
+### 12.3 池子（n = 15）
+
+| 池 | n | 均值 | 样本 SD | ≥1.03 | 零效应越线概率 | MDE90 |
+|---|---|---|---|---|---|---|
+| `P_all` | 15 | 1.00600 | **0.01733** | 1 (6.7%) | 4.14% | **5.07%** |
+| `P_clean` | 12 | 1.00441 | **0.01755** | 1 (8.3%) | 4.45% | **5.14%** |
+| **`P_r4`** | **13** | **1.00782** | **0.01489** | 1 (7.7%) | **2.20%** | **4.35%** |
+| `P_r4_clean` | 10 | 1.00645 | **0.01459** | 1 (10.0%) | 1.93% | **4.27%** |
+
+三个投票选项在 +2% 的实现功效：A 13.4% / B 44.1% / C 38.4%，上限 `cv_clear_rate = 0.5333`。
+
+### 12.4 复现
+
+```bash
+cd /data/home/lucasbai/code/mini-vllm
+python benchmarks/results/gates/112156/null_recalibration.py > benchmarks/results/gates/112156/null_recalibration.json
+python benchmarks/results/gates/121012/option_replay.py
+```
