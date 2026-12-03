@@ -972,6 +972,19 @@ def _a13_cv_max(row):
     return None if cv is None else round(cv * 100, 2)
 
 
+def _a13_gate(row):
+    """``config.min_perf_index`` as the row recorded it, or ``None``.
+
+    The manifest's ``gate`` is the bar the release claims to have cleared.  The
+    writer stamps the row's own value when it has one and the module constant
+    otherwise, so the checker can only re-read the recorded case; a legacy row
+    without ``config`` is skipped rather than accused, because the constant was
+    the writer's only input there.
+    """
+    config = row.get("config") if isinstance(row.get("config"), dict) else {}
+    return _a13_float(config.get("min_perf_index"))
+
+
 def _a13_scalars(row, run_id):
     """The row-side values the manifest copied, as the writer built each one."""
     acc = row.get("accuracy") if isinstance(row.get("accuracy"), dict) else {}
@@ -1016,6 +1029,11 @@ def _a13_manifest_drift(row, manifest, run_id):
     if manifest.get("accuracy") != exp["accuracy"]:
         out.append(f"accuracy: bundle {manifest.get('accuracy')!r} vs row "
                    f"{exp['accuracy']!r}")
+    # The bar the release claims to have cleared: re-read from the row when the
+    # row recorded one, so a bundle cannot quietly claim a looser threshold.
+    gate_want = _a13_gate(row)
+    if gate_want is not None and _a13_float(manifest.get("gate")) != gate_want:
+        out.append(f"gate: bundle {manifest.get('gate')!r} vs row {gate_want!r}")
     # ``cv_max`` is the ninth copied scalar and the only one this function did
     # not re-read: the bundle is the sole witness of the dispersion the gate was
     # judged on, so a rewritten ceiling left every verdict untouched.  The

@@ -230,6 +230,22 @@ def _ledger_entry(run_id: str, ledger_dir: Path = LEDGER) -> str:
         return str(path)
 
 
+def _gate_bar(cycle: dict) -> float:
+    """The perf bar the row itself recorded, or the module constant if it did not.
+
+    ``manifest["gate"]`` used to be ``GATE`` -- the threshold compiled into this
+    writer at freeze time.  That is a claim about *this* checkout, not about the
+    cycle: if the bar moves, a bundle frozen under a stricter threshold would
+    still say it cleared the looser one.  Four of the eleven accepted rows carry
+    ``config.min_perf_index``; the seven legacy rows predate ``config`` and the
+    constant is then the only value available, which is why it stays the
+    fallback rather than becoming a refusal.
+    """
+    config = cycle.get("config") if isinstance(cycle.get("config"), dict) else {}
+    recorded = _num(config.get("min_perf_index"))
+    return GATE if recorded is None else recorded
+
+
 def _accuracy_text(accuracy) -> str:
     if not isinstance(accuracy, dict):
         return ""
@@ -288,7 +304,7 @@ def _trend_json(cycles: list[dict], cycle: dict) -> str:
     payload = {
         "this_version_perf_index": cycle["perf_index"],
         "cumulative": cycle["cumulative"],
-        "gate": GATE,
+        "gate": _gate_bar(cycle),
         "points": history,
     }
     return json.dumps(payload, indent=1, ensure_ascii=False) + "\n"
@@ -429,7 +445,7 @@ def build_bundle(
             }
             for case in CASES
         },
-        "gate": GATE,
+        "gate": _gate_bar(cycle),
         "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8},
         "ledger_entry": _ledger_entry(cycle["run_id"], ledger_dir),
         "files": list(BUNDLE_FILES),
