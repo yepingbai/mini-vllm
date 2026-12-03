@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T19:41:49+0800",
+ "generated_at": "2026-12-03T19:43:01+0800",
  "git": {
-  "branch": "bench-dev-improved-194001-agent1",
-  "head_sha": "277573a9",
-  "head_subject": "check_evidence: A20 binds a bundle's typed contract to the environment its row recorded"
+  "branch": "prerelease",
+  "head_sha": "e460a747",
+  "head_subject": "cycle 194001: rejected (no_gate) -- A20 binds a bundle's contract to its row's environment"
  },
  "summary": {
   "cycles": 413,
