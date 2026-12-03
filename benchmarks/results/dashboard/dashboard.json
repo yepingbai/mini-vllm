@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T16:42:55+0800",
+ "generated_at": "2026-12-03T16:42:56+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "d2276921",
-  "head_subject": "bench: record cycle 164007-r2 (rejected, no-gate) and publish artifacts"
+  "head_sha": "fc827484",
+  "head_subject": "bench: publish artifacts for 164007-r2 (v011)"
  },
  "summary": {
   "cycles": 395,
