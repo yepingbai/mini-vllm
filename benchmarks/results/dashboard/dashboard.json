@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T22:29:08+0800",
+ "generated_at": "2026-12-03T22:33:51+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "ab497718",
-  "head_subject": "bench: publish artifacts for 222003 (v011)"
+  "branch": "bench-dev-improved-223109-agent1",
+  "head_sha": "09560d60",
+  "head_subject": "check_evidence: A37 binds the heat decision row to the decisions it colours"
  },
  "summary": {
-  "cycles": 429,
+  "cycles": 430,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5159,6 +5159,18 @@
    "n": 429,
    "run_id": "222003",
    "created_at": "2026-12-03T22:24:26+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 430,
+   "run_id": "223109",
+   "created_at": "2026-12-03T22:33:50+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
