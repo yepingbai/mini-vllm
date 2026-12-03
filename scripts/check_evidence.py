@@ -3904,6 +3904,116 @@ def check_dashboard_summary(rep, paths, summary_counts=None):
         "benchmarks/results/dashboard/dashboard.json's summary disagrees with the "
         "row it summarises: " + "; ".join(out[:5]), bpath, "")
 
+A35_LABELS = {
+    "accepted": "\u5408\u5165",
+    "rejected": "\u5426\u51b3",
+    "inconclusive": "\u4e0d\u786e\u5b9a",
+    "timeout": "\u8d85\u65f6",
+    "skipped": "\u8df3\u8fc7",
+}
+
+A35_CHIP = re.compile(
+    r'<a class="chip ([^"]*)" href="([^"]*)" data-tip="([^"]*)" style="[^"]*">'
+    r"<b>([^<]*)</b><span>([^<]*)</span></a>")
+
+
+def check_index_timeline(rep, paths, timeline_counts=None):
+    """A35: the timeline chips are one pass over the ledger, newest first, and link home.
+
+    ``make_dashboard._timeline`` renders the whole history as a strip of chips,
+    one per cycle, ``reversed(cycles)``.  Each chip is a link: its ``href`` is
+    ``#cycle-<run_id>`` and the row it points at is the only place the cycle's
+    numbers live -- the panel header promises "click to jump to the detail row".
+    The chip's own text is the cycle name and its perf_index at 3dp, and its
+    ``data-tip`` restates the ordinal, the run_id, the decision label and the
+    same perf_index.
+
+    A29 binds the table's rows and A28 the heat table's axis; nothing read the
+    strip between them.  A chip pointing at a renamed or dropped row is a dead
+    link the reader only discovers by clicking, and a stale strip still renders
+    as a timeline.  A35 walks the strip in the writer's order, requires one chip
+    per ledger row, binds the class, the href, the id the href names, the two
+    text runs and the tip, and re-derives the label from the row's decision.
+    Codes: ``A35-index-timeline-drift`` and ``A35-index-timeline-unreadable``.
+
+    ``timeline_counts`` is [pages, chips, values compared, matched, unreadable].
+    """
+    timeline_counts = timeline_counts if timeline_counts is not None else []
+    timeline_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    ipath = os.path.join(repo, "benchmarks", "results", "dashboard", "index.html")
+    if not os.path.exists(ipath):
+        return
+    try:
+        with open(ipath, encoding="utf-8") as f:
+            page = f.read()
+    except OSError:
+        timeline_counts[4] += 1
+        return
+    if '<div class="chips">' not in page:
+        timeline_counts[4] += 1
+        return
+    strip = page.split('<div class="chips">', 1)[1].split("</div>", 1)[0]
+    chips = A35_CHIP.findall(strip)
+    entries = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry["run_id"] = entry.get("run_id") or fname[:-5]
+            entries.append(entry)
+    entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    defined = set(re.findall(r'id="([^"]+)"', page))
+    timeline_counts[0] = 1
+    timeline_counts[1] = len(chips)
+    out = []
+    if len(chips) != len(entries):
+        out.append(f"the strip has {len(chips)} chip(s) for {len(entries)} ledger row(s)")
+    for position, chip in enumerate(chips):
+        css, href, tip, name, perf_text = chip
+        if position >= len(entries):
+            break
+        entry = entries[len(entries) - 1 - position]
+        run_id = str(entry["run_id"])
+        decision = str(entry.get("decision") or "unknown")
+        label = A35_LABELS.get(decision, decision)
+        index = _a22_num(entry.get("perf_index"))
+        perf = "\u2014" if index is None else f"{index:.3f}"
+        href = _html.unescape(href)
+        want_href = f"#cycle-{run_id}"
+        for what, got, want in (
+                ("class", css, decision),
+                ("href", href, want_href),
+                ("id", want_href[1:] in defined, True),
+                ("name", _html.unescape(name), run_id),
+                ("perf", _html.unescape(perf_text), perf),
+                ("tip", _html.unescape(tip),
+                 f"#{len(entries) - position} {run_id} \u00b7 {label} \u00b7 "
+                 f"perf_index {perf}")):
+            timeline_counts[2] += 1
+            if got == want:
+                timeline_counts[3] += 1
+            else:
+                out.append(f"chip {position + 1} ({run_id}) {what}: board prints "
+                           f"{got!r}, the ledger implies {want!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A35-index-timeline-drift",
+        "benchmarks/results/dashboard/index.html's timeline strip disagrees with the "
+        "ledger behind it: " + "; ".join(out[:5]), ipath, "")
+
 
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
@@ -4264,7 +4374,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         board_counts=None, heat_counts=None,
         table_counts=None, range_counts=None,
         cv_counts=None, cell_counts=None, chain_counts=None,
-        summary_counts=None):
+        summary_counts=None, timeline_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -4314,6 +4424,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     chain_counts[:] = [0, 0, 0, 0, 0]
     summary_counts = summary_counts if summary_counts is not None else []
     summary_counts[:] = [0, 0, 0, 0]
+    timeline_counts = timeline_counts if timeline_counts is not None else []
+    timeline_counts[:] = [0, 0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -4409,6 +4521,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_dashboard_chain(rep, paths, chain_counts)
     # A34 re-derives which row the summary speaks about, and its deltas.
     check_dashboard_summary(rep, paths, summary_counts)
+    # A35 binds the timeline strip between the table and the heat axis.
+    check_index_timeline(rep, paths, timeline_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -4492,6 +4606,7 @@ def main(argv=None):
     cell_counts = []
     chain_counts = []
     summary_counts = []
+    timeline_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -4505,7 +4620,7 @@ def main(argv=None):
         heat_counts=heat_counts, table_counts=table_counts,
         range_counts=range_counts, cv_counts=cv_counts,
         cell_counts=cell_counts, chain_counts=chain_counts,
-        summary_counts=summary_counts)
+        summary_counts=summary_counts, timeline_counts=timeline_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -4575,6 +4690,10 @@ def main(argv=None):
     print(f"dashboard-summary: {summary_counts[0]} board(s) considered, "
           f"{summary_counts[1]} value(s) re-derived from the board's own rows, "
           f"{summary_counts[2]} matched, {summary_counts[3]} unreadable")
+    print(f"index-timeline: {timeline_counts[0]} strip(s) considered, "
+          f"{timeline_counts[1]} chip(s), {timeline_counts[2]} value(s) re-derived "
+          f"from the ledger, {timeline_counts[3]} matched, "
+          f"{timeline_counts[4]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
