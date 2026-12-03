@@ -387,6 +387,43 @@ def violation_before_freeze(registry: dict) -> str | None:
     return None
 
 
+def proposal_approval_mismatch(run_id: str) -> str | None:
+    """Why the row's proposal is not the one its decision file approved.
+
+    The ledger row is what the archive cites as the TL's approval -- registry,
+    trend, dashboard and every later audit repeat its ``proposal_id`` -- while
+    ``gates/<run_id>/proposals_decision.json`` is the record of what was actually
+    approved.  Nothing compared the two, so a row could name a proposal the
+    decision file never approved and the publication would still certify it.
+
+    Only a mismatch is an answer: a cycle that filed no decision file (a
+    bookkeeping round), or one whose file records no approved id, has nothing to
+    bind, and an artifact this tool cannot parse is ledger_integrity's and
+    check_evidence's turf rather than a second, quieter refusal here.
+    """
+    decision_path = GATES / run_id / "proposals_decision.json"
+    row_path = LEDGER / f"{run_id}.json"
+    if not decision_path.is_file():
+        return None
+    try:
+        decision = json.loads(decision_path.read_text(encoding="utf-8"))
+        row = json.loads(row_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(decision, dict) or not isinstance(row, dict):
+        return None
+    approved = (decision.get("approved") or {}).get("id")
+    if not isinstance(approved, str) or not approved:
+        return None
+    cited = str(row.get("proposal_id") or "")
+    if cited == approved:
+        return None
+    return (
+        f"ledger row {run_id} cites proposal {cited or '(blank)'} but "
+        f"gates/{run_id}/proposals_decision.json approved {approved}"
+    )
+
+
 def unfrozen_bundles() -> list[str]:
     """Accepted cycles whose immutable ``versions/vNNN`` bundle is missing.
 
@@ -718,6 +755,19 @@ def main() -> int:
         say("refusing to publish: a frozen vNNN bundle is immutable and its version number "
             "cannot be given back, so this would ship a version for a row the registry calls broken")
         return 1
+
+    # 0e) the approval the row cites must be the one on file ----------------- #
+    # The row is what the registry, trend and dashboard repeat as this cycle's
+    # TL approval, so publishing a row that names a proposal the decision file
+    # never approved certifies an approval that did not happen.  Read-only, and
+    # before step 1 like 0c/0d.
+    if args.run_id:
+        mismatch = proposal_approval_mismatch(args.run_id)
+        if mismatch is not None:
+            say(mismatch)
+            say("refusing to publish: record_ledger.py must cite the proposal the TL approved, "
+                "because this row is the approval every later reader repeats")
+            return 1
 
     # 1) version bundle --------------------------------------------------- #
     unfrozen: list[str] = []
