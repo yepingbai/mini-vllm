@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T21:04:23+0800",
+ "generated_at": "2026-12-03T21:04:24+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "68efacb4",
-  "head_subject": "bench: cycle 210001 artifacts (A28 index-heat axis, no_gate)"
+  "head_sha": "c938acea",
+  "head_subject": "bench: publish artifacts for 210001 (v011)"
  },
  "summary": {
   "cycles": 421,
