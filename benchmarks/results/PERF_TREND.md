@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 353**
+- accepted / 总轮次：**11 / 354**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -375,6 +375,7 @@
 | 351 | `092358` | 2026-12-03T09:28:15 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 352 | `093001` | 2026-12-03T09:34:04 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 353 | `094005` | 2026-12-03T09:42:43 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
+| 354 | `095007` | 2026-12-03T09:52:42 | rejected | 1.000 | — → — | — → — | — → — | None/None | 094005 拆开了 CV 触顶的字段级来源，但没回答一个更基本的问题：判决本身能否复现。本轮把台账里 scoped prefill widen 的 12 次重抽排在一起：perf_index 1.0507–1.1659，12 次全部清过 1.03，判决却是 2 accepted / 9 rejected / 1 inconclusive，且没有一次否决写的是 bar 没过——全部是 ttft_cv/primary_tok_s_cv 触顶或候选不针对的 case 上的点估计地板；011837 的唯一理由是 decode_b8.baseline.ttft_cv=0.082，台账原文自己写着 'a metric not scored for that case'，而候选无法影响基线臂的排队抖动；003246 零 CV 触顶，仅 decode_b8_regressed:0.975 一条就判死，同批样本的池化 CV 可到 0.10。为防过度声称，我做了对象级对照：53 个真跑过门禁的候选分支按 tree oid 分组，53 个互不相同、0 组重复，所以『同一补丁』只能是补丁内容级（git cherry/patch-id），本文件不宣称 bit-identical 重抽——这个反面结果已写进提案 §1.1。另跑 chain_audit：11/11 已接受版本携带的代码都仍在 HEAD，gone_from_HEAD=0。据此写 DRAFT：A 基线臂 CV 触顶不得否决候选（记 inconclusive:baseline_dispersion 并重抽一次）、B per-case 地板要带可判性门、C 台账记同补丁重抽的 accept 率作为仪器指标；三条都不改 perf_index 定义、不改 1.03、不改 --max-cv 0.08。未合并、无新版本（v011）。 |
 
 ## 读图规则
 
