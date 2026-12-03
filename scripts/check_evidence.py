@@ -5450,6 +5450,73 @@ def check_ledger_artifact_perf_index(rep, paths, laperf_counts=None):
             f"disagreement stays advisory", target, loc(target, '"perf_index"'))
 
 
+def check_ledger_artifact_decision(rep, paths, ladec_counts=None):
+    """A52: the verdict a ledger row records must be the verdict its artifact states.
+
+    ``decision`` is what the archive says the cycle concluded, and it is stored
+    twice for every row that cites a gate artifact: once in the artifact, as the
+    record the cycle wrote at the time, and once in the ledger row, as what the
+    archive files it under.  A10 binds the citation to a file that exists, A19 to
+    the files the cycle declares, A51 to the measured number -- the verdict itself
+    was never compared, so a row can file as ``rejected`` an artifact that says
+    ``inconclusive``, or as ``timeout`` one that says ``rejected``, and the two
+    documents disagree in silence.  Rows written by hand annotate the verdict in
+    the row alone (``rejected (gate-inert correctness landing, no gate burned)``),
+    so only the leading word is compared: the first token, lower-cased, is the
+    claim.  Rows are immutable, so a disagreement is advisory.
+
+    ``ladec_counts`` is [rows resolved to an artifact, verdicts compared, matched,
+    unreadable].
+    """
+    ladec_counts = ladec_counts if ladec_counts is not None else []
+    ladec_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    try:
+        names = sorted(n for n in os.listdir(root) if n.endswith(".json"))
+    except OSError:
+        ladec_counts[3] += 1
+        return
+    for name in names:
+        try:
+            with open(os.path.join(root, name), encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError, AttributeError):
+            ladec_counts[3] += 1
+            continue
+        if not isinstance(row, dict):
+            continue
+        cited = row.get("gate_artifact")
+        if not isinstance(cited, str) or not cited.strip():
+            continue
+        target = cited if os.path.isabs(cited) else os.path.join(repo, cited)
+        try:
+            with open(target, encoding="utf-8") as f:
+                art = json.load(f)
+        except (OSError, ValueError, AttributeError):
+            continue
+        if not isinstance(art, dict):
+            continue
+        filed = row.get("decision")
+        stated = art.get("decision")
+        if not isinstance(filed, str) or not isinstance(stated, str):
+            continue
+        ladec_counts[0] += 1
+        ladec_counts[1] += 1
+        head = filed.strip().split()[0].lower() if filed.strip() else ""
+        said = stated.strip().split()[0].lower() if stated.strip() else ""
+        if head == said:
+            ladec_counts[2] += 1
+            continue
+        cyc = str(row.get("run_id") or name[:-5])
+        add(rep, cyc, "WARN", "A52-ledger-artifact-decision",
+            f"the ledger row files this cycle as {filed!r} but the artifact it "
+            f"cites ({cited}) states {stated!r}; the row is immutable, so the "
+            f"disagreement stays advisory", target, loc(target, '"decision"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -6315,7 +6382,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rowclaim_counts=None, csvid_counts=None, regdigest_counts=None,
         regproj_counts=None, regtally_counts=None, regg4_counts=None,
         tsarith_counts=None, regev_counts=None, cfexist_counts=None,
-        laperf_counts=None):
+        laperf_counts=None, ladec_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -6399,6 +6466,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     cfexist_counts[:] = [0, 0, 0, 0]
     laperf_counts = laperf_counts if laperf_counts is not None else []
     laperf_counts[:] = [0, 0, 0, 0]
+    ladec_counts = ladec_counts if ladec_counts is not None else []
+    ladec_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -6514,6 +6583,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_artifact_changed_files(rep, paths, cfexist_counts)
     # A51 binds a ledger row's headline number to the artifact it cites.
     check_ledger_artifact_perf_index(rep, paths, laperf_counts)
+    # A52 binds a ledger row's verdict to the artifact it cites.
+    check_ledger_artifact_decision(rep, paths, ladec_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -6627,6 +6698,7 @@ def main(argv=None):
     tsarith_counts = []
     cfexist_counts = []
     laperf_counts = []
+    ladec_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -6649,7 +6721,8 @@ def main(argv=None):
         regdigest_counts=regdigest_counts, regproj_counts=regproj_counts,
         regtally_counts=regtally_counts, regg4_counts=regg4_counts,
         tsarith_counts=tsarith_counts, regev_counts=regev_counts,
-        cfexist_counts=cfexist_counts, laperf_counts=laperf_counts)
+        cfexist_counts=cfexist_counts, laperf_counts=laperf_counts,
+        ladec_counts=ladec_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -6756,6 +6829,9 @@ def main(argv=None):
     print(f"ledger-perf-index: {laperf_counts[0]} row(s) resolved to an artifact, "
           f"{laperf_counts[1]} headline value(s) compared with it, "
           f"{laperf_counts[2]} matched, {laperf_counts[3]} unreadable")
+    print(f"ledger-decision: {ladec_counts[0]} row(s) resolved to an artifact, "
+          f"{ladec_counts[1]} verdict(s) compared with it, "
+          f"{ladec_counts[2]} matched, {ladec_counts[3]} unreadable")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
