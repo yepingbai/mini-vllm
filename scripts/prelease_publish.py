@@ -360,6 +360,33 @@ def sparkline(values: list[float]) -> str:
     return "".join(out)
 
 
+def violation_before_freeze(registry: dict) -> str | None:
+    """Name the cycle ``version_snapshot --latest`` is about to freeze, when its
+    ledger row is a G4 invariant violation, else ``None``.
+
+    ``registry_blocks_publish`` decides on the row ``--run-id`` names, but the
+    freeze picks its own target: the newest accepted cycle that has no bundle.
+    Those are usually the same cycle and need not be, so a violating row could be
+    handed an immutable ``vNNN`` that no later run can take back -- and
+    ``--no-registry`` would skip the only check that would have seen it.  The
+    dry run is the same call step 1 makes, so the verdict is about the bundle
+    that is actually about to be written.
+    """
+    violations = registry.get("invariant", {}).get("violations", [])
+    if not violations:
+        return None
+    try:
+        result = version_snapshot.snapshot(
+            ledger_dir=LEDGER, versions_dir=VERSIONS, latest_only=True, dry_run=True
+        )
+    except version_snapshot.BundleError:
+        return None  # step 1 and unfrozen_bundles() already refuse this archive
+    for item in result["created"]:
+        if item["run_id"] in violations:
+            return item["run_id"]
+    return None
+
+
 def unfrozen_bundles() -> list[str]:
     """Accepted cycles whose immutable ``versions/vNNN`` bundle is missing.
 
@@ -673,6 +700,23 @@ def main() -> int:
         say(problem)
         say("refusing to publish: both boards would drop that release, and the bundle, "
             "registry and trend are written before they run")
+        return 1
+
+    # 0d) the cycle the freeze would pick must not be a G4 violation -------- #
+    # Ahead of step 1, which hands out an immutable vNNN.  --no-registry skips
+    # the artifacts, not the invariant they record, so the registry is built in
+    # memory either way; an archive whose rows cannot be parsed is left to
+    # ledger_integrity and the step 2 fail-closed build.
+    try:
+        preflight = gate_registry.build_registry(LEDGER, GATES)
+    except ValueError:
+        preflight = {}
+    frozen_violation = violation_before_freeze(preflight)
+    if frozen_violation is not None:
+        say(f"invariant: run {frozen_violation} recorded G4=true with no metrics, and "
+            "version_snapshot --latest would freeze it next")
+        say("refusing to publish: a frozen vNNN bundle is immutable and its version number "
+            "cannot be given back, so this would ship a version for a row the registry calls broken")
         return 1
 
     # 1) version bundle --------------------------------------------------- #
