@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T23:43:55+0800",
+ "generated_at": "2026-12-03T23:46:41+0800",
  "git": {
-  "branch": "bench-dev-improved-234127-agent1",
-  "head_sha": "60fa4688",
-  "head_subject": "check_evidence: add A42 arm (an artifact's own row-count claim vs the archive order)"
+  "branch": "prerelease",
+  "head_sha": "e187fc9a",
+  "head_subject": "bench: cycle 234127 artifacts (A42 artifact row-count claim, rejected/no_gate)"
  },
  "summary": {
   "cycles": 436,
