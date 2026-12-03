@@ -389,6 +389,19 @@ def build_bundle(
                 f"refusing to freeze {version}: run {cycle['run_id']!r} carries no "
                 f"{field}; a frozen bundle must name the code it measured"
             )
+    # Same reason as the shas above, one fact further: the manifest's
+    # ``proposal_id`` is what the release cites as the TL's approval, and every
+    # later reader (registry, trend, dashboard, A13) repeats it.  ``load_cycles``
+    # turns a missing value into "", so a row recorded without the flag freezes a
+    # release whose approval cannot be named -- permanently, and with nothing on
+    # disk that contradicts it.  46 archived rows are blank, all of them
+    # rejected; every accepted row names its proposal.
+    proposal_id = str(cycle.get("proposal_id") or "").strip()
+    if not proposal_id:
+        raise BundleError(
+            f"refusing to freeze {version}: run {cycle['run_id']!r} names no "
+            "proposal_id; a frozen release bundle must name the approval it cites"
+        )
     metrics = cycle["cases"]
     manifest = {
         "schema_version": 1,
