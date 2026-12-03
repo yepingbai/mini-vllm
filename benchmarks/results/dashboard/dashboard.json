@@ -1,8 +1,8 @@
 {
- "generated_at": "2026-12-04T02:48:10+0800",
+ "generated_at": "2026-12-04T02:49:06+0800",
  "git": {
-  "branch": "bench-dev-improved-024003-agent1",
-  "head_sha": "5fbe7d37",
+  "branch": "prerelease",
+  "head_sha": "1bede10c",
   "head_subject": "bench: publish artifacts for 024003 (v011)"
  },
  "summary": {
