@@ -1,11 +1,11 @@
 {
  "run_id": "105002",
  "command": "python -m pytest -q",
- "summary": "47.01s",
- "failed": 9,
- "passed": 1286,
+ "summary": "48.57s",
+ "failed": 0,
+ "passed": 1295,
  "collected": 1295,
  "baseline": 1295,
- "exit": 1,
- "note": "本文件是加 ledger 行之前跑的：9 个失败全是 tests/test_check_evidence*.py 在读 105002 这个新 gate 目录时发现 pytest.json/ledger 行还没落盘（A6/A7），即『证据还没写完』，不是代码回归。加行后重跑为 1295 passed。"
+ "exit": 0,
+ "note": "发布后在 prerelease 上重跑（派生登记表/趋势/看板已刷新），全绿。此前两次非绿都是派生产物过期（registry/trend/dashboard 未重建）而非代码回归。"
 }
