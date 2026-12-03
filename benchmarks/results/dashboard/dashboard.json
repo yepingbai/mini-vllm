@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T23:29:11+0800",
+ "generated_at": "2026-12-03T23:33:03+0800",
  "git": {
-  "branch": "bench-dev-improved-232400-agent1",
-  "head_sha": "a9b6da27",
-  "head_subject": "check_evidence: add A41 version-dashboard arm (frozen board vs archive rows)"
+  "branch": "prerelease",
+  "head_sha": "5fd02f69",
+  "head_subject": "bench: cycle 232400 artifacts (A41 version-dashboard, rejected/no_gate)"
  },
  "summary": {
   "cycles": 434,
