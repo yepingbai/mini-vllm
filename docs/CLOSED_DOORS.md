@@ -157,6 +157,16 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
   任何「加长 b1 窗口 / 轮内加采样」的降噪提案不得再提。证据
   `benchmarks/results/gates/080017/{b1_window_drift.py,b1_window_drift.json}`（10 圈、无 `run_gate`）。
 
+- **BC1-E4：「b1 的噪声是 Python GC / 分配抖动，`gc.disable()` 或 `gc.freeze()` 能压」——`081007` 用 `gc.callbacks` 直接否掉**：
+  一个 engine 进程跑 18 个门禁 case 窗口 / 120 s，**一次 `start` 事件都没有**（三代皆 0），稳态解码
+  不触发任何代际回收，故 `gc.disable()`/`gc.freeze()` 对计时路径是空操作。同一轮还把 b1 的
+  「慢游走」（§2.7）看清形状：b1 在进程活了 **22.7 s / 22.8 s**（两个独立进程）处从 18.04/18.09 阶跃
+  到 16.05/16.40（**−11.0% / −9.3%**），段内 sd 仅 0.4–2.6%，而同一时刻 b8 与 prefill **无**对应变化
+  （+0.9% / +1.2%，方向相反）⇒ 不是频率/整机 boost 掉档，是 b1 路径自己进入第二态；「相关时间 11 s
+  的慢游走」是单次阶跃在 10 点序列上造出的假象。方法学附注：同轮 A-B-A 的 B 臂是空操作，仍造出
+  3.3% 均值差与 5.5× sd 差 ⇒ 对 b1 **禁止**用单块前后对比证明任何降噪/提速。证据
+  `benchmarks/results/gates/081007/{b1_gc_probe.py,b1_gc_probe.json,b1_gc_probe_summary.json}`。
+
 ## 重开规则（唯一入口）
 
 1. 新的**成对**测量（同形状、8 线程、同门禁参数，或同进程 interleaved A/B）必须**超过**该行
