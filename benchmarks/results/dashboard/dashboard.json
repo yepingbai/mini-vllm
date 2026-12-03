@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T00:04:17+0800",
+ "generated_at": "2026-12-04T00:06:02+0800",
  "git": {
-  "branch": "bench-dev-improved-000053-agent1",
-  "head_sha": "64f2d833",
-  "head_subject": "check_evidence: A41 binds the dashboard accuracy cell to the row it froze"
+  "branch": "prerelease",
+  "head_sha": "295b6dbc",
+  "head_subject": "cycle 000053: dashboard accuracy cell lane, artifacts and ledger"
  },
  "summary": {
   "cycles": 438,
