@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T20:36:41+0800",
+ "generated_at": "2026-12-03T20:38:09+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "cb7e1448",
-  "head_subject": "bench: publish artifacts for 203024 (v011)"
+  "head_sha": "49a35cc9",
+  "head_subject": "cycle 203024: record the post-rebase suite (1514 passed)"
  },
  "summary": {
   "cycles": 418,
