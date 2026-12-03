@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T13:21:10+0800",
+ "generated_at": "2026-12-03T13:22:16+0800",
  "git": {
-  "branch": "bench-dev-improved-132013-agent1",
-  "head_sha": "cbfb85dc",
-  "head_subject": "chore(bench): publish cycle 131004 dashboard diff"
+  "branch": "prerelease",
+  "head_sha": "d24f4380",
+  "head_subject": "cycle 132013: variance budget -- draws beat rounds, and by how much"
  },
  "summary": {
   "cycles": 375,
