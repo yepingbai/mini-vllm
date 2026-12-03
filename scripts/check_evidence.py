@@ -1272,6 +1272,122 @@ def _a13_trend_drift(manifest, trend):
     return out
 
 
+#: The three case rows the README restates, in the labels and units the writer
+#: prints for them (version_snapshot.py's README template, not the CSV header).
+A13_README_ROWS = (("decode_b1", "B1 decode", "tok/s"),
+                   ("decode_b8", "B8 decode", "tok/s"),
+                   ("prefill_512", "prefill 512 TTFT", "ms"))
+
+
+def _a13_printed(text, want, what):
+    """One README number against the value the manifest froze.
+
+    The prose prints fewer digits than the manifest holds -- ``1.0995``, ``2.837``,
+    ``7.58`` -- so a literal comparison would accuse every bundle.  The witness is
+    the *printed* value: it must land within half a unit of the last digit it shows
+    (the writer rounds, so that half-ulp is the whole interval the text can name).
+    A number in the wrong place, from another version or another bar, misses by
+    orders of magnitude more than that.
+    """
+    if not isinstance(text, str) or not text.strip():
+        return f"{what}: README prints nothing"
+    try:
+        got = float(text)
+    except ValueError:
+        return f"{what}: README prints {text!r}, which is not a number"
+    frac = text.split(".", 1)[1] if "." in text else ""
+    tol = 0.5 * (10.0 ** -len(frac)) + 1e-12
+    if want is None:
+        return f"{what}: the manifest does not freeze a value this line restates"
+    if not math.isclose(got, float(want), rel_tol=0.0, abs_tol=tol):
+        return (f"{what}: README prints {text}, manifest holds {want!r}; half a "
+                f"unit of the last printed digit is {tol:g}")
+    return None
+
+
+def _a13_readme_drift(manifest, text):
+    """Why the bundle's README disagrees with the manifest beside it.
+
+    ``README.md`` is the human-readable face of a frozen bundle: it names the
+    version and the cycle, restates ``perf_index``, the gate bar and the
+    cumulative chain, states the accuracy and the worst CV, and reprints the three
+    case triples.  The inventory arm added in 184006 proved only that the file was
+    present.  A README prepared for another release -- the numbers of the previous
+    version, or of a rejected draw pasted into an accepted one -- shipped with no
+    reader and no verdict.
+
+    Returns [] for a README that agrees; a missing line is reported rather than
+    skipped, because a prose file that dropped its own summary is exactly the
+    state the arm must not pass in silence.
+    """
+    if not isinstance(text, str) or not text.strip():
+        return ["README.md is empty, so it restates nothing"]
+    out = []
+    head = re.search(r"^# mini-vllm (v\d{3,}) · run `([^`]+)`", text, re.M)
+    if head is None:
+        out.append("README.md carries no 'vNNN · run `<id>`' heading, so it names "
+                   "no version and no cycle")
+    else:
+        if head.group(1) != str(manifest.get("version")):
+            out.append(f"heading version {head.group(1)!r} != manifest "
+                       f"version {manifest.get('version')!r}")
+        if head.group(2) != str(manifest.get("run_id")):
+            out.append(f"heading run {head.group(2)!r} != manifest run_id "
+                       f"{manifest.get('run_id')!r}")
+    pi = re.search(r"perf_index：\*\*([0-9.]+)×\*\*（门禁 ≥ ([0-9.]+)", text)
+    if pi is None:
+        out.append("README.md states no 'perf_index：**X×**（门禁 ≥ Y' line")
+    else:
+        for problem in (_a13_printed(pi.group(1), _a13_float(manifest.get("perf_index")),
+                                     "perf_index"),
+                        _a13_printed(pi.group(2), _a13_float(manifest.get("gate")),
+                                     "gate")):
+            if problem:
+                out.append(problem)
+    cum = re.search(r"累计[^：\n]*：\*\*([0-9.]+)×\*\*", text)
+    if cum is None:
+        out.append("README.md states no '累计…：**X×**' line")
+    else:
+        problem = _a13_printed(cum.group(1), _a13_float(manifest.get("cumulative")),
+                               "cumulative")
+        if problem:
+            out.append(problem)
+    acc = re.search(r"精度：([0-9]+/[0-9]+)", text)
+    if acc is None:
+        out.append("README.md states no '精度：n/m' line")
+    elif acc.group(1) != str(manifest.get("accuracy")):
+        out.append(f"accuracy: README {acc.group(1)!r} != manifest "
+                   f"{manifest.get('accuracy')!r}")
+    cv = re.search(r"CV_max：([0-9.]+)%", text)
+    if cv is None:
+        out.append("README.md states no 'CV_max：X%' line")
+    else:
+        problem = _a13_printed(cv.group(1), _a13_float(manifest.get("cv_max")),
+                               "cv_max")
+        if problem:
+            out.append(problem)
+    for case, label, unit in A13_README_ROWS:
+        row = re.search(r"^\| " + re.escape(label)
+                        + r" \| ([0-9.]+) (\S+) \| ([0-9.]+) (\S+) \| ×([0-9.]+) \|",
+                        text, re.M)
+        block = _a13_case_block(manifest, case) or {}
+        if row is None:
+            out.append(f"{case}: no '| {label} | … |' row in README.md")
+            continue
+        for printed, field, what in ((row.group(1), "baseline", "baseline"),
+                                    (row.group(3), "candidate", "candidate"),
+                                    (row.group(5), "ratio", "ratio")):
+            problem = _a13_printed(printed, _a13_float(block.get(field)),
+                                   f"{case}.{what}")
+            if problem:
+                out.append(problem)
+        for got, want, what in ((row.group(2), unit, "baseline unit"),
+                                (row.group(4), unit, "candidate unit")):
+            if got != want:
+                out.append(f"{case}.{what}: README {got!r} != {want!r}")
+    return out
+
+
 def _a13_close(got, want):
     """Numeric agreement at the precision the writer stored, else literal equality."""
     a, b = _a13_float(got), _a13_float(want)
@@ -1365,6 +1481,7 @@ def check_ledger_bundles(rep, paths, bundle_counts=None):
     # cannot be read cannot be joined to a row, so it is reported under its own
     # directory name instead: an unreadable witness is never a skip.
     by_run = {}
+    mislabelled = set()
     try:
         names = sorted(os.listdir(vroot))
     except OSError as e:
@@ -1396,6 +1513,7 @@ def check_ledger_bundles(rep, paths, bundle_counts=None):
             bundle_counts[2] += 1
             continue
         if manifest.get("version") != name:
+            mislabelled.add(name)
             add(rep, name, "ERROR", "A13-bundle-layout",
                 f"{name}/manifest.json says version {manifest.get('version')!r} "
                 f"but the bundle directory is {name!r}; a slot renamed or a bundle "
@@ -1490,26 +1608,6 @@ def check_ledger_bundles(rep, paths, bundle_counts=None):
                     f"{cyc}: {bname} is not the bundle its manifest declares: "
                     f"{problem}", os.path.join(dpath, "manifest.json"), "")
                 drift = True
-            # (2c) the curve arm: trend.json against the manifest it sits beside.
-            tpath = os.path.join(dpath, "trend.json")
-            try:
-                with open(tpath, encoding="utf-8") as f:
-                    trend_payload = json.load(f, object_pairs_hook=_no_duplicate_keys)
-            except (OSError, ValueError) as e:
-                add(rep, cyc, "ERROR", "A13-trend-unreadable",
-                    f"{cyc}: {bname}/trend.json cannot be read ({e}); it is the "
-                    f"version's place on the curve and the inventory arm only "
-                    f"proves it is present", tpath, "")
-                drift = True
-                trend_payload = None
-            if trend_payload is not None:
-                tdrift = _a13_trend_drift(manifest, trend_payload)
-                if tdrift:
-                    add(rep, cyc, "ERROR", "A13-trend-drift",
-                        f"{cyc}: {bname}/trend.json disagrees with the manifest "
-                        f"beside it on {len(tdrift)} value(s): "
-                        + "; ".join(tdrift[:5]), tpath, "")
-                    drift = True
             # (2) the manifest arm: nine copied scalars plus the case triples.
             out = _a13_manifest_drift(row, manifest, cyc)
             if out:
@@ -1547,6 +1645,56 @@ def check_ledger_bundles(rep, paths, bundle_counts=None):
                             + "; ".join(cells[:5])
                             + (f"; +{len(cells) - 5} more" if len(cells) > 5 else ""),
                             cpath, "")
+                        drift = True
+            # (2c/2d) the copy arms: trend.json and README.md are judged
+            # against the *manifest*, and only when the manifest itself still
+            # agrees with the row it was copied from.  A manifest that already
+            # drifted makes every document beside it stale by construction, and
+            # reporting that fan-out would be three ids for one defect -- the
+            # bundle arm below owns it, and the layout arm owns a manifest whose
+            # own version is not the directory it sits in.
+            if not drift and bname not in mislabelled:
+                # (2c) the curve arm: trend.json against the manifest it sits beside.
+                tpath = os.path.join(dpath, "trend.json")
+                try:
+                    with open(tpath, encoding="utf-8") as f:
+                        trend_payload = json.load(f, object_pairs_hook=_no_duplicate_keys)
+                except (OSError, ValueError) as e:
+                    add(rep, cyc, "ERROR", "A13-trend-unreadable",
+                        f"{cyc}: {bname}/trend.json cannot be read ({e}); it is the "
+                        f"version's place on the curve and the inventory arm only "
+                        f"proves it is present", tpath, "")
+                    drift = True
+                    trend_payload = None
+                if trend_payload is not None:
+                    tdrift = _a13_trend_drift(manifest, trend_payload)
+                    if tdrift:
+                        add(rep, cyc, "ERROR", "A13-trend-drift",
+                            f"{cyc}: {bname}/trend.json disagrees with the manifest "
+                            f"beside it on {len(tdrift)} value(s): "
+                            + "; ".join(tdrift[:5]), tpath, "")
+                        drift = True
+                # (2d) the prose arm: README.md against the manifest beside it.
+                rpath = os.path.join(dpath, "README.md")
+                try:
+                    with open(rpath, encoding="utf-8") as f:
+                        readme_text = f.read()
+                except (OSError, ValueError) as e:
+                    add(rep, cyc, "ERROR", "A13-readme-unreadable",
+                        f"{cyc}: {bname}/README.md cannot be read ({e}); it is the "
+                        f"bundle's own summary and the inventory arm only proves it is "
+                        f"present", rpath, "")
+                    drift = True
+                    readme_text = None
+                if readme_text is not None:
+                    rdrift = _a13_readme_drift(manifest, readme_text)
+                    if rdrift:
+                        add(rep, cyc, "ERROR", "A13-readme-drift",
+                            f"{cyc}: {bname}/README.md disagrees with the manifest "
+                            f"beside it on {len(rdrift)} value(s): "
+                            + "; ".join(rdrift[:5])
+                            + (f"; +{len(rdrift) - 5} more" if len(rdrift) > 5 else ""),
+                            rpath, "")
                         drift = True
             if drift:
                 bundle_counts[1] += 1
