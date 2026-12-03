@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T14:10:46+0800",
+ "generated_at": "2026-12-03T14:11:51+0800",
  "git": {
-  "branch": "bench-dev-improved-141004-agent1",
-  "head_sha": "146fe6a1",
-  "head_subject": "prerelease: publish cycle 140010 artifacts"
+  "branch": "prerelease",
+  "head_sha": "9354839b",
+  "head_subject": "cycle 141004: per-field CV split costs one same-code 1.0316 accept (no gate)"
  },
  "summary": {
   "cycles": 380,
