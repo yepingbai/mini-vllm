@@ -2124,6 +2124,121 @@ def check_ledger_approval(rep, paths, approval_counts=None):
             decision_path, "")
 
 
+def check_gate_approval(rep, paths, gate_counts=None):
+    """A18: the TL's decision record must describe the artifact it approved.
+
+    A17 binds a *row* to its approval.  It does not read the second document in
+    the same gate directory: ``proposals_decision.json`` also freezes the base
+    commit, the branch, the approved proposal id, the lanes filed and how many
+    lanes there were, and the gate artifact beside it (``no_gate.json`` or
+    ``comparison.json``) restates the same shape from the other side.  Neither
+    file is written by the other's code, so nothing compared them: a decision
+    record could name eight filed lanes over an artifact that filed one, or a
+    different base commit than the one the work was built on, and every arm
+    stayed green while the archive's account of "one variable per round" rested
+    on two documents that never met.
+
+    Compared here: ``run_id`` (against the directory and the artifact's
+    ``cycle``), ``base_sha``, ``branch``, ``approved.id``,
+    ``proposals.filed`` as a set, ``lane_count`` against the number of lanes it
+    lists, and the artifact's ``proposals.record`` pointer back at this file.
+    A decision file that predates the schema (no ``run_id`` or no ``filed``) is
+    counted as legacy rather than accused -- 150001 is that case.  A directory
+    with a decision file but no artifact is skipped: the gate never wrote one,
+    so there is nothing to bind.
+
+    ``gate_counts`` is [decision dirs, bindable, matched, legacy skipped].
+    """
+    gate_counts = gate_counts if gate_counts is not None else []
+    gate_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that cannot be listed
+    for name in names:
+        gdir = os.path.join(gates, name)
+        dpath = os.path.join(gdir, "proposals_decision.json")
+        if not os.path.isdir(gdir) or not os.path.exists(dpath):
+            continue
+        gate_counts[0] += 1
+        try:
+            with open(dpath, encoding="utf-8") as f:
+                decision = json.load(f)
+        except (OSError, ValueError):
+            continue  # A10 owns an unreadable artifact
+        if not isinstance(decision, dict):
+            continue
+        artifact = None
+        for cand in ("no_gate.json", "comparison.json"):
+            apath = os.path.join(gdir, cand)
+            if os.path.exists(apath):
+                try:
+                    with open(apath, encoding="utf-8") as f:
+                        loaded = json.load(f)
+                except (OSError, ValueError):
+                    loaded = None
+                artifact = (cand, apath, loaded if isinstance(loaded, dict) else None)
+                break
+        if artifact is None or artifact[2] is None:
+            continue
+        cand, apath, art = artifact
+        if not decision.get("run_id") or "filed" not in decision:
+            gate_counts[3] += 1
+            continue  # a decision record from before the schema
+        gate_counts[1] += 1
+        filed = decision.get("filed") or []
+        filed = [str(x) for x in filed] if isinstance(filed, list) else None
+        approved = decision.get("approved")
+        approved = approved.get("id") if isinstance(approved, dict) else None
+        props = art.get("proposals") if isinstance(art.get("proposals"), dict) else {}
+        out = []
+        if decision.get("run_id") != name:
+            out.append(f"run_id {decision.get('run_id')!r} != gate dir {name!r}")
+        if art.get("cycle") != name:
+            out.append(f"{cand} cycle {art.get('cycle')!r} != gate dir {name!r}")
+        if decision.get("base_sha") != art.get("base_sha"):
+            out.append(f"base_sha {decision.get('base_sha')!r} != {cand} "
+                       f"{art.get('base_sha')!r}")
+        if decision.get("branch") != art.get("branch"):
+            out.append(f"branch {decision.get('branch')!r} != {cand} "
+                       f"{art.get('branch')!r}")
+        if approved != props.get("approved"):
+            out.append(f"approved {approved!r} != {cand} proposals.approved "
+                       f"{props.get('approved')!r}")
+        if filed is None:
+            out.append("filed is not a list")
+        else:
+            want = props.get("filed")
+            want = sorted(str(x) for x in want) if isinstance(want, list) else None
+            if want is None:
+                out.append(f"{cand} lists no proposals.filed, so the lanes it "
+                           f"approved cannot be compared")
+            elif sorted(filed) != want:
+                out.append(f"filed {sorted(filed)!r} != {cand} {want!r}")
+            if decision.get("lane_count") != len(filed):
+                out.append(f"lane_count {decision.get('lane_count')!r} != "
+                           f"{len(filed)} filed lane(s)")
+        record = str(props.get("record") or "")
+        want_record = os.path.join("benchmarks", "results", "gates", name,
+                                   "proposals_decision.json")
+        if record.replace("\\", "/") != want_record.replace("\\", "/"):
+            out.append(f"{cand} proposals.record {record!r} does not point at "
+                       f"{want_record!r}")
+        if not out:
+            gate_counts[2] += 1
+            continue
+        add(rep, name, "ERROR", "A18-gate-approval-drift",
+            f"gates/{name}/proposals_decision.json and its {cand} disagree on "
+            f"{len(out)} field(s): " + "; ".join(out[:5])
+            + (f"; +{len(out) - 5} more" if len(out) > 5 else ""),
+            dpath, "")
+
+
 def pid_is_ours(payload):
     """Whether ``payload``'s ``pid`` is even admissible evidence on this host (A2).
 
@@ -2291,7 +2406,8 @@ def load_baseline(path):
     return {k for k in b.get("known", []) if k.split(":", 1)[0] != "-"}, str(b.get("frozen_at", ""))
 def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ledger_counts=None, bind_counts=None, bundle_counts=None,
-        identity_counts=None, accuracy_counts=None, approval_counts=None):
+        identity_counts=None, accuracy_counts=None, approval_counts=None,
+        gate_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -2307,6 +2423,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     accuracy_counts[:] = [0, 0, 0, 0]
     approval_counts = approval_counts if approval_counts is not None else []
     approval_counts[:] = [0, 0, 0, 0]
+    gate_counts = gate_counts if gate_counts is not None else []
+    gate_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -2363,6 +2481,9 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # the only comparison used to live in the publish tool's summary, where it
     # reported the archive instead of judging it.
     check_ledger_approval(rep, paths, approval_counts)
+    # A18 reads the other document in that same directory: the TL's
+    # decision record against the gate artifact it approved.
+    check_gate_approval(rep, paths, gate_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -2429,11 +2550,13 @@ def main(argv=None):
     a = ap.parse_args(argv)
     ledger_counts, bind_counts, bundle_counts, identity_counts, accuracy_counts = [], [], [], [], []
     approval_counts = []
+    gate_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
         bundle_counts=bundle_counts, identity_counts=identity_counts,
-        accuracy_counts=accuracy_counts, approval_counts=approval_counts)
+        accuracy_counts=accuracy_counts, approval_counts=approval_counts,
+        gate_counts=gate_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -2453,6 +2576,9 @@ def main(argv=None):
     print(f"approval: {approval_counts[0]} row(s) considered, "
           f"{approval_counts[1]} bindable to a decision file, "
           f"{approval_counts[2]} matched, {approval_counts[3]} unbound")
+    print(f"gate-approval: {gate_counts[0]} decision dir(s) considered, "
+          f"{gate_counts[1]} bindable to an artifact, {gate_counts[2]} matched, "
+          f"{gate_counts[3]} legacy schema skipped")
     hard = [f for f in rep if f["level"] == "ERROR"]
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")
