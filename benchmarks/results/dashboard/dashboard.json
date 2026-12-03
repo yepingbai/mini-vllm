@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T22:36:43+0800",
+ "generated_at": "2026-12-03T22:43:25+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "caba45ba",
-  "head_subject": "bench: publish artifacts for 223109 (v011)"
+  "branch": "bench-dev-improved-224006-agent1",
+  "head_sha": "a00fbf03",
+  "head_subject": "check_evidence: A38 binds the live bundle's chain, decisions and stamps to the board"
  },
  "summary": {
-  "cycles": 430,
+  "cycles": 431,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5171,6 +5171,18 @@
    "n": 430,
    "run_id": "223109",
    "created_at": "2026-12-03T22:33:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 431,
+   "run_id": "224006",
+   "created_at": "2026-12-03T22:43:25+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
