@@ -4137,6 +4137,122 @@ def check_endpoint_claim(rep, counts=None, root=None):
         + "; ".join(out[:5]), trend, "")
 
 
+A37_DOT = re.compile(
+    r'<span class="mini-dot" style="--c:([^"]*)" title="([^"]*)"')
+A37_CHIP = re.compile(
+    r'<a class="chip [^"]*" href="[^"]*" data-tip="[^"]*" style="--c:([^"]*)">'
+    r"<b>([^<]*)</b>")
+
+
+def check_index_heat_decisions(rep, paths, dot_counts=None):
+    """A37: the heat table's decision row is bound to the decisions it colours.
+
+    ``_heatmap`` renders the last 40 cycles as three ratio rows plus a trailing
+    row of one dot per cycle, each carrying the decision's colour and its label
+    as a ``title``.  A28 binds the axis, A32 every ratio cell; the dot row was
+    left as "a colour and a label, not a number", so a row that was re-decided,
+    or a decision that lost its palette entry and fell back to neutral grey,
+    still renders as a decision row.  The point of the row is that a reader
+    reads a decision off it, which is exactly a claim about the ledger.
+
+    A37 takes the dot row in the writer's order (the same newest-40 window the
+    axis and the ratio rows cover), requires one dot per axis column, and binds
+    each dot's ``title`` to the label the ledger's ``decision`` implies and its
+    colour to the colour the page's own timeline chip uses for that same
+    ``run_id``.  That second half needs no palette: it only asks the page to
+    agree with itself about which colour stands for which decision.
+
+    ``dot_counts`` is [pages, cells, values compared, matched, unreadable].
+    """
+    dot_counts = dot_counts if dot_counts is not None else []
+    dot_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    ipath = os.path.join(repo, "benchmarks", "results", "dashboard", "index.html")
+    if not os.path.exists(ipath):
+        return
+    try:
+        with open(ipath, encoding="utf-8") as f:
+            page = f.read()
+    except OSError:
+        dot_counts[4] += 1
+        return
+    if '<table class="heat">' not in page:
+        return
+    heat = page.split('<table class="heat">', 1)[1].split("</table>", 1)[0]
+    thead = heat.split("</thead>", 1)[0]
+    columns = len(re.findall(r'<th title="', thead))
+    body = heat.split("<tbody>", 1)[1] if "<tbody>" in heat else heat
+    tail = [tr for tr in body.split("</tr>") if 'class="rowhead">\u51b3\u7b56</th>' in tr]
+    if not tail:
+        dot_counts[4] += 1
+        return
+    dots = A37_DOT.findall(tail[-1])
+    dot_counts[0] = 1
+    dot_counts[1] = len(dots)
+    entries = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry["run_id"] = entry.get("run_id") or fname[:-5]
+            entries.append(entry)
+    entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    # The chip's colour is its ``style``; A35_CHIP does not capture it, so the
+    # raw anchors are read again here rather than re-matching the stripped list.
+    chip_colour = {}
+    if '<div class="chips">' in page:
+        strip = page.split('<div class="chips">', 1)[1].split("</div>", 1)[0]
+        for colour, name in A37_CHIP.findall(strip):
+            chip_colour[_html.unescape(name)] = colour
+    out = []
+    if columns and len(dots) != columns:
+        out.append(f"the decision row has {len(dots)} dot(s) for {columns} axis "
+                   f"column(s), so some cycle is drawn with no decision or the "
+                   f"window and the axis disagree")
+    window = entries[len(entries) - len(dots):] if len(dots) <= len(entries) else entries
+    dot_counts[2] += 2
+    if len(dots) == columns:
+        dot_counts[3] += 1
+    if len(window) == len(dots):
+        dot_counts[3] += 1
+    for position, (colour, title) in enumerate(dots):
+        if position >= len(window):
+            break
+        entry = window[position]
+        run_id = str(entry["run_id"])
+        decision = str(entry.get("decision") or "unknown")
+        want_title = A35_LABELS.get(decision, decision)
+        for what, got, want, msg in (
+                ("label", _html.unescape(title), want_title,
+                 f"dot {position + 1} ({run_id}) is titled {_html.unescape(title)!r} "
+                 f"but the ledger says the cycle is {decision!r}"),
+                ("colour", colour, chip_colour.get(run_id),
+                 f"dot {position + 1} ({run_id}) is drawn {colour!r} while the "
+                 f"page's own chip for that cycle is {chip_colour.get(run_id)!r}")):
+            dot_counts[2] += 1
+            if got == want:
+                dot_counts[3] += 1
+            else:
+                out.append(msg)
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A37-index-heat-decision-drift",
+        "benchmarks/results/dashboard/index.html's heat decision row disagrees with "
+        "the ledger or with the page's own chips: " + "; ".join(out[:5]), ipath, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -4497,7 +4613,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         table_counts=None, range_counts=None,
         cv_counts=None, cell_counts=None, chain_counts=None,
         summary_counts=None, timeline_counts=None,
-        endpoint_counts=None):
+        endpoint_counts=None, dot_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -4551,6 +4667,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     timeline_counts[:] = [0, 0, 0, 0, 0]
     endpoint_counts = endpoint_counts if endpoint_counts is not None else []
     endpoint_counts[:] = [0, 0, 0, 0]
+    dot_counts = dot_counts if dot_counts is not None else []
+    dot_counts[:] = [0, 0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -4650,6 +4768,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_index_timeline(rep, paths, timeline_counts)
     # A36 binds the endpoint sentence above the trend table to its measurement.
     check_endpoint_claim(rep, endpoint_counts)
+    # A37 binds the heat table's decision row to the decisions it colours.
+    check_index_heat_decisions(rep, paths, dot_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -4735,6 +4855,7 @@ def main(argv=None):
     summary_counts = []
     timeline_counts = []
     endpoint_counts = []
+    dot_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -4749,7 +4870,7 @@ def main(argv=None):
         range_counts=range_counts, cv_counts=cv_counts,
         cell_counts=cell_counts, chain_counts=chain_counts,
         summary_counts=summary_counts, timeline_counts=timeline_counts,
-        endpoint_counts=endpoint_counts)
+        endpoint_counts=endpoint_counts, dot_counts=dot_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -4826,6 +4947,9 @@ def main(argv=None):
     print(f"trend-endpoint: {endpoint_counts[0]} document(s) read, "
           f"{endpoint_counts[1]} value(s) compared with the cited gate, "
           f"{endpoint_counts[2]} matched, {endpoint_counts[3]} unreadable")
+    print(f"index-heat-decisions: {dot_counts[0]} page(s), {dot_counts[1]} dot(s), "
+          f"{dot_counts[2]} value(s) compared (label + chip colour), "
+          f"{dot_counts[3]} matched, {dot_counts[4]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
