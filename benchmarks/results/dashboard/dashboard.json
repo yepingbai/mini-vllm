@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T17:01:25+0800",
+ "generated_at": "2026-12-03T17:02:38+0800",
  "git": {
-  "branch": "bench-dev-improved-170004-agent1",
-  "head_sha": "78df41ed",
-  "head_subject": "publish: an unreadable decision record is not an absent approval"
+  "branch": "prerelease",
+  "head_sha": "00e2900b",
+  "head_subject": "bench: record cycle 170004 (rejected, no-gate) and publish artifacts"
  },
  "summary": {
   "cycles": 397,
