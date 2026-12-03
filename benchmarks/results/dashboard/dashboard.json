@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T14:41:28+0800",
+ "generated_at": "2026-12-03T14:53:32+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "c4a5ab59",
-  "head_subject": "cycle 144009: independent draws buy precision, not speed (no gate)"
+  "branch": "bench-dev-improved-145007-agent1",
+  "head_sha": "268b8927",
+  "head_subject": "prerelease: publish cycle 144009 artifacts"
  },
  "summary": {
-  "cycles": 383,
+  "cycles": 384,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -4607,6 +4607,18 @@
    "n": 383,
    "run_id": "144009",
    "created_at": "2026-12-03T14:40:26+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 384,
+   "run_id": "145007",
+   "created_at": "2026-12-03T14:53:30+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
