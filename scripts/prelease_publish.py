@@ -55,7 +55,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from benchmarks.make_dashboard import load_cycles  # noqa: E402
-from scripts import gate_registry, version_snapshot  # noqa: E402
+from scripts import check_evidence, gate_registry, version_snapshot  # noqa: E402
 
 LEDGER = ROOT / "benchmarks" / "ledger"
 RESULTS = ROOT / "benchmarks" / "results"
@@ -422,6 +422,42 @@ def unrecorded_run(run_id: str, ledger_dir: Path | None = None) -> str | None:
     return None
 
 
+def gate_in_flight(path: Path) -> bool:
+    """Whether ``path``'s marker declares a gate that is running *now*.
+
+    ``run_gate`` writes ``in_flight.json`` before the gate starts and removes it
+    in its ``finally`` *after* ``comparison.json`` lands, so a live directory
+    legitimately holds both.  A directory whose runner died between those two
+    points keeps the marker forever -- and if the crash came after the record
+    was written but before the marker was cleared, the directory holds a
+    finished gate record the ledger never heard of.  Skipping on ``.exists()``
+    therefore turns that one crash into a permanent hole: the evidence is on
+    disk, publication is the only thing that would have refused it, and the
+    guard stays silent for good.
+
+    ``check_evidence.in_flight_state`` owns the semantics -- a same-host pid
+    that is gone proves death, ``min(ttl_s, 7200)`` bounds the positive side --
+    and it degrades an unparseable payload to *mtime-live*.  That default is
+    right for a scan that must never die on an artifact it classifies, but wrong
+    here: a marker a crash truncated would still suppress the refusal for up to
+    half an hour.  A marker ``run_gate`` writes always carries ``created_at``,
+    so a payload without one is not evidence of a running gate.
+
+    Death and ``created_at`` are the only evidence used; ``ttl_s`` alone cannot
+    keep a marker alive past the reader's cap.  The import is one-way on
+    purpose: ``check_evidence`` imports nothing from this repo, so there is no
+    cycle to create.
+    """
+    marker = path / IN_FLIGHT
+    try:
+        payload = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    if not isinstance(payload, dict) or not payload.get("created_at"):
+        return False
+    return check_evidence.in_flight_state(str(path))[0] == "live"
+
+
 def unrecorded_gate_dir(gates_dir: Path | None = None) -> str | None:
     """First archived gate directory whose cycle has no ledger row, or ``None``.
 
@@ -434,9 +470,10 @@ def unrecorded_gate_dir(gates_dir: Path | None = None) -> str | None:
     command that fixes it.
 
     Direct children only: ``gates/aa_calibration/gate_aa3/comparison.json`` is
-    calibration, not a cycle.  A directory still carrying ``in_flight.json`` is
-    a gate that is running right now, and refusing a publish because a
-    colleague's gate is in flight would be a false alarm.
+    calibration, not a cycle.  A directory whose marker declares a gate that is
+    running *right now* is skipped -- refusing a publish because a colleague's
+    gate is in flight would be a false alarm -- but only a live marker earns
+    that, see :func:`gate_in_flight`.
     """
     directory = GATES if gates_dir is None else gates_dir
     if not directory.is_dir():
@@ -444,7 +481,7 @@ def unrecorded_gate_dir(gates_dir: Path | None = None) -> str | None:
     for path in sorted(directory.iterdir()):
         if not path.is_dir() or RUN_DIR_RE.fullmatch(path.name) is None:
             continue
-        if (path / IN_FLIGHT).exists():
+        if gate_in_flight(path):
             continue
         if not any((path / name).is_file() for name in GATE_EVIDENCE):
             continue

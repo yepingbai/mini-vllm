@@ -15,7 +15,12 @@ an empty directory, a run still in flight, and calibration output nested under
 
 from __future__ import annotations
 
+import json
+import os
+import platform
+import subprocess
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -24,6 +29,25 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from scripts import prelease_publish as pp  # noqa: E402
+
+
+def _marker(pid=None, host=None, created_at=None, ttl_s=1800):
+    """A marker shaped like the one ``run_gate`` writes, alive by default."""
+    return json.dumps({
+        "pid": os.getpid() if pid is None else pid,
+        "host": platform.node() if host is None else host,
+        "run_id": "999001",
+        "record": "comparison.json",
+        "created_at": created_at or time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "ttl_s": ttl_s,
+    })
+
+
+def _dead_pid():
+    """A pid that certainly ran and certainly exited."""
+    proc = subprocess.Popen([sys.executable, "-c", "pass"])
+    proc.wait()
+    return proc.pid
 
 
 def _archive(tmp_path, monkeypatch, cycles: dict[str, tuple[str, ...]], *, in_flight=()):
@@ -36,7 +60,7 @@ def _archive(tmp_path, monkeypatch, cycles: dict[str, tuple[str, ...]], *, in_fl
         for record in records:
             (gates / name / record).write_text("{}")
     for name in in_flight:
-        (gates / name / pp.IN_FLIGHT).write_text("{}")
+        (gates / name / pp.IN_FLIGHT).write_text(_marker())
     for name in cycles:
         if name in in_flight:
             continue
@@ -117,3 +141,35 @@ def test_the_refusal_precedes_every_write(tmp_path, monkeypatch):
     monkeypatch.setattr(pp, "gate_registry", SimpleNamespace())
     monkeypatch.setattr(sys, "argv", ["prelease_publish.py", "--run-id", "999001", "--commit"])
     assert pp.main() == 1
+
+# 1b -- a marker is not permanent: a dead runner must not hide a finished record.
+def test_a_dead_runner_does_not_hide_a_finished_record(tmp_path, monkeypatch):
+    gates = _archive(tmp_path, monkeypatch, {"999001": ("comparison.json",)}, in_flight=("999001",))
+    (gates / "999001" / pp.IN_FLIGHT).write_text(_marker(pid=_dead_pid()))
+    assert pp.unrecorded_gate_dir() == "999001"
+
+
+def test_a_truncated_marker_is_not_a_live_gate(tmp_path, monkeypatch):
+    gates = _archive(tmp_path, monkeypatch, {"999001": ("comparison.json",)}, in_flight=("999001",))
+    (gates / "999001" / pp.IN_FLIGHT).write_text('{"pid": 12, "created_at": "2026-')
+    assert pp.unrecorded_gate_dir() == "999001"
+
+
+def test_a_marker_without_created_at_is_not_live(tmp_path, monkeypatch):
+    # ``run_gate`` always stamps created_at; without it in_flight_state would
+    # fall back to mtime and call a checkout-fresh marker live for half an hour.
+    gates = _archive(tmp_path, monkeypatch, {"999001": ("comparison.json",)}, in_flight=("999001",))
+    (gates / "999001" / pp.IN_FLIGHT).write_text(json.dumps({"pid": os.getpid(), "host": platform.node()}))
+    assert pp.unrecorded_gate_dir() == "999001"
+
+
+def test_a_marker_past_its_own_ttl_is_not_live(tmp_path, monkeypatch):
+    gates = _archive(tmp_path, monkeypatch, {"999001": ("comparison.json",)}, in_flight=("999001",))
+    old = time.strftime("%Y-%m-%dT%H:%M:%S%z", time.localtime(time.time() - 3 * 3600))
+    (gates / "999001" / pp.IN_FLIGHT).write_text(_marker(created_at=old, ttl_s=60))
+    assert pp.unrecorded_gate_dir() == "999001"
+
+
+def test_a_live_marker_does_not_block_a_recorded_cycle(tmp_path, monkeypatch):
+    _archive(tmp_path, monkeypatch, {"999001": ("comparison.json",)}, in_flight=("999001",))
+    assert pp.unrecorded_gate_dir() is None
