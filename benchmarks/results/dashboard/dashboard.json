@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T01:43:17+0800",
+ "generated_at": "2026-12-04T01:45:17+0800",
  "git": {
-  "branch": "bench-dev-improved-014012-agent1",
-  "head_sha": "4bccb941",
-  "head_subject": "check_evidence: A49 binds the evidence each registry row names"
+  "branch": "prerelease",
+  "head_sha": "dac946a7",
+  "head_subject": "bench: record 014012 -- A49 binds the evidence each registry row names"
  },
  "summary": {
   "cycles": 448,
