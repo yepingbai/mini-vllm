@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T02:47:51+0800",
+ "generated_at": "2026-12-04T02:48:10+0800",
  "git": {
   "branch": "bench-dev-improved-024003-agent1",
-  "head_sha": "bbe50ed6",
-  "head_subject": "check_evidence: A54 binds a document's line-number citations to the code"
+  "head_sha": "5fbe7d37",
+  "head_subject": "bench: publish artifacts for 024003 (v011)"
  },
  "summary": {
   "cycles": 454,
