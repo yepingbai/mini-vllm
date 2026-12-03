@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T20:13:30+0800",
+ "generated_at": "2026-12-03T20:16:13+0800",
  "git": {
-  "branch": "bench-dev-improved-201001-agent1",
-  "head_sha": "758d42d1",
-  "head_subject": "check_evidence: bind PERF_TREND.md to the ledger and newest bundle (A23)"
+  "branch": "prerelease",
+  "head_sha": "7d19142c",
+  "head_subject": "cycle 201001: A23 trend-report projection (rejected, no_gate)"
  },
  "summary": {
   "cycles": 416,
