@@ -1,0 +1,47 @@
+{
+ "approved": {
+  "id": "225004-version-trend",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "11 bundles, 4559 values compared with the frozen prefix, 4559 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_trend.py"
+   ],
+   "predicate": "per bundle, len(trend.points) == manifest.cycle, trend.gate == 1.03, and trend.this_version_perf_index == the perf_index of the ledger row the manifest names; per point (resolved by run_id) run_id/created_at/decision/perf_index equal that row and cumulative equals the chain the checker re-accumulates (multiplying only accepted rounds); trend.cumulative equals the same chain; a point naming a row the archive does not hold, or a manifest that will not parse or states no cycle, counts unreadable instead of drifting",
+   "tests_added": 6
+  },
+  "single_variable": "whether each frozen versions/vNNN snapshot is re-derived against the ledger rows, or trusted because make_dashboard wrote it",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (4559/4559), one code, and versions/vNNN was the last publish-time artifact no arm read.",
+  "why": "a snapshot that stopped agreeing with the archive it summarises is exactly the class of defect the ledger cannot see from the inside."
+ },
+ "base_sha": "2e1ed78",
+ "branch": "bench-dev-improved-225004-agent1",
+ "carried": {
+  "chain-copy-direction": "A38 binds the bundle's cumulative to the board's figure; an error made identically in both writers still passes, which is why A33 re-derives the board's chain from the rows that build it.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95 and checks the measurement lies inside it; the bootstrap behind 1.903/2.107 is not re-run.",
+  "delta-inherits-row-one": "the summary deltas compare against the board's first row, so they inherit that row's provenance; A22 binds every row's b1/b8/prefill to the ledger.",
+  "index-sha-cell-unbound": "index.html's publish-commit cell stays unbound by design; its witness is git, not the archive.",
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "link-target-contents": "A35 checks that each chip's target id exists, not that the target row holds the cycle's numbers -- A29/A30/A31 already bind that row.",
+  "palette-not-rederived": "A37 requires the heat dot and the timeline chip to agree with each other, not with a palette.",
+  "prose-elsewhere-unread": "A36 binds the one sentence naming gates/<id>; the rest of the report's prose above the table stays unread (A23 binds the table).",
+  "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically in the same commit still passes, and a bundle whose rows this archive does not hold is only counted unreadable.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive.",
+  "version-bundle-readme": "versions/vNNN/README.md and metrics.csv stay outside this arm; it binds manifest.json and trend.json only.",
+  "version-scalar-vs-manifest": "trend.this_version_perf_index is read against the row the manifest names, not against the manifest's own copy; A13 binds that copy, so a nudged manifest is reported once, under A13."
+ },
+ "cycle": "225004",
+ "filed": [
+  "225004-version-trend"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "225004",
+ "tl_signoff": "agent1 (TL)"
+}

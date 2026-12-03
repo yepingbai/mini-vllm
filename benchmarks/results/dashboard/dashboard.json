@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T22:45:12+0800",
+ "generated_at": "2026-12-03T22:52:59+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "a0306d4e",
-  "head_subject": "bench: publish artifacts for 224006 (v011)"
+  "branch": "bench-dev-improved-225004-agent1",
+  "head_sha": "f631257b",
+  "head_subject": "check_evidence: add A39 version-trend arm (vNNN trend.json vs ledger prefix)"
  },
  "summary": {
-  "cycles": 431,
+  "cycles": 432,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5183,6 +5183,18 @@
    "n": 431,
    "run_id": "224006",
    "created_at": "2026-12-03T22:43:25+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 432,
+   "run_id": "225004",
+   "created_at": "2026-12-03T22:52:57+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
