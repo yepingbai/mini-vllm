@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T14:20:26+0800",
+ "generated_at": "2026-12-03T14:21:29+0800",
  "git": {
-  "branch": "bench-dev-improved-142005-agent1",
-  "head_sha": "3bd0da2f",
-  "head_subject": "prerelease: publish cycle 141004 artifacts"
+  "branch": "prerelease",
+  "head_sha": "507c3fe0",
+  "head_subject": "cycle 142005: shipped cell centre is already the median; estimator swap closed (no gate)"
  },
  "summary": {
   "cycles": 381,
