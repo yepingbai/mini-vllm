@@ -121,13 +121,35 @@ def _status(recorded: bool | None, structural: bool | None, metrics: str) -> str
     return "contradiction"
 
 
+def _readable_artifact(path: Path) -> bool:
+    """Would this file still prove anything if someone opened it?
+
+    Same predicate the release loaders refuse on (155005, 160004): a present but
+    unparseable artifact, or one that parses to something other than a non-empty
+    object, is not evidence.  ``{}`` parses and carries nothing, which is the
+    shape a truncated write or a hurried ``echo`` leaves behind.
+    """
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(payload, dict) and bool(payload)
+
+
 def _evidence(gate_dir: Path) -> str:
-    """Archived evidence names, or ``—`` when only the ledger entry survives."""
+    """Archived evidence names, or ``—`` when only the ledger entry survives.
+
+    A name is only listed as evidence when the file behind it can still be read:
+    listing an empty or truncated ``comparison.json`` would have the registry
+    vouch for a gate whose proof is gone.  Damaged names are kept and marked,
+    because the alternative -- dropping them -- would hide the damage instead.
+    """
     if not gate_dir.is_dir():
         return "—"
-    names = sorted(p.name for p in gate_dir.glob("comparison*.json"))
+    paths = sorted(gate_dir.glob("comparison*.json"), key=lambda p: p.name)
     if (gate_dir / "no_gate.json").is_file():
-        names.append("no_gate.json")
+        paths.append(gate_dir / "no_gate.json")
+    names = [p.name if _readable_artifact(p) else f"{p.name} (unreadable)" for p in paths]
     return "+".join(sorted(names)) if names else "—"
 
 

@@ -375,3 +375,38 @@ def test_integer_one_is_not_a_true_verdict():
     assert reg._status(True, True, "measured") == "measured_clean"
     assert reg._status(False, False, "measured") == "measured_unstable"
     assert reg._status(None, None, "null") == "not_assessed"
+
+
+# --- the evidence column must only vouch for what it can still read -------- #
+
+def _gate(tmp_path: Path, comparison: str | None = None, no_gate: str | None = None) -> Path:
+    gate = tmp_path / "123456"
+    gate.mkdir()
+    if comparison is not None:
+        (gate / "comparison.json").write_text(comparison)
+    if no_gate is not None:
+        (gate / "no_gate.json").write_text(no_gate)
+    return gate
+
+
+def test_a_readable_artifact_is_listed_plainly(tmp_path: Path):
+    gate = _gate(tmp_path, comparison='{"run_id": "123456"}')
+    assert reg._evidence(gate) == "comparison.json"
+
+
+def test_a_truncated_artifact_is_marked_not_vouched_for(tmp_path: Path):
+    """A half-written comparison.json used to be printed as archived evidence."""
+    gate = _gate(tmp_path, comparison='{"run_id": "123456"', no_gate='{"kind": "no_gate"}')
+    assert reg._evidence(gate) == "comparison.json (unreadable)+no_gate.json"
+
+
+def test_an_empty_object_is_not_evidence(tmp_path: Path):
+    """``echo {} > comparison.json`` parses and carries nothing."""
+    gate = _gate(tmp_path, comparison="{}", no_gate="[]")
+    assert reg._evidence(gate) == "comparison.json (unreadable)+no_gate.json (unreadable)"
+
+
+def test_a_missing_record_is_still_only_a_dash(tmp_path: Path):
+    gate = tmp_path / "123456"
+    gate.mkdir()
+    assert reg._evidence(gate) == "—"
