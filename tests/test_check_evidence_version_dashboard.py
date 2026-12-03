@@ -9,14 +9,15 @@ import check_evidence as ce  # noqa: E402
 
 
 ROW_A = {"run_id": "211111", "created_at": "2026-12-01T00:00:00+0800",
-         "decision": "accepted", "perf_index": 1.0503}
+         "decision": "accepted", "perf_index": 1.0503,
+         "accuracy": {"exact": 12, "total": 12}}
 ROW_B = {"run_id": "200001", "created_at": "2026-11-30T23:00:00+0800",
          "decision": "rejected", "perf_index": None}
 
 CYCLE_A = ('<tr id="cycle-211111" class="row accepted" data-decision="accepted">'
-           '<td class="num">2</td><td class="num ok">1.050</td></tr>')
+           '<td class="num">2</td><td class="num ok">1.050</td><td class="num">12/12</td></tr>')
 CYCLE_B = ('<tr id="cycle-200001" class="row rejected" data-decision="rejected">'
-           '<td class="num">1</td><td class="num na">\u2014</td></tr>')
+           '<td class="num">1</td><td class="num na">\u2014</td><td class="num na">\u2014</td></tr>')
 
 PAGE = ('<span class="badge">211111 · \u00d71.0503 · 截至第 2 轮</span>'
         '<div class="kpi-label">\u5408\u5165 / \u603b\u8f6e\u6b21</div>'
@@ -43,7 +44,7 @@ def _scan(tmp_path, page=None):
 def test_the_writers_own_page_passes(tmp_path):
     rep, counts = _scan(tmp_path)
     assert rep == []
-    assert counts == [1, 10, 10, 0]
+    assert counts == [1, 12, 12, 0]
 
 
 def test_a_gate_index_the_row_never_measured_is_caught(tmp_path):
@@ -51,6 +52,12 @@ def test_a_gate_index_the_row_never_measured_is_caught(tmp_path):
                                                'class="num na">1.004<'))
     assert [r["check"] for r in rep] == ["A41-version-dashboard-drift"]
     assert "measured no gate index" in rep[0]["msg"]
+
+
+def test_an_accuracy_cell_the_row_contradicts_is_caught(tmp_path):
+    rep, counts = _scan(tmp_path, page=PAGE.replace("12/12", "11/12"))
+    assert [r["check"] for r in rep] == ["A41-version-dashboard-drift"]
+    assert "accuracy" in rep[0]["msg"] and counts == [1, 12, 11, 0]
 
 
 def test_a_row_whose_decision_moved_is_caught(tmp_path):

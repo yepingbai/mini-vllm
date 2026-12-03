@@ -4785,6 +4785,8 @@ def _version_rows(root):
 A41_ROW = re.compile(r'<tr id="cycle-([^"]+)" class="row ([a-z]+)" '
                      r'data-decision="([a-z]+)"')
 A41_PERF = re.compile(r'<td class="num (?:ok|bad|na)?">([0-9]+\.[0-9]+|\u2014)</td>')
+A41_ACC = re.compile(r'<td class="num[^"]*">([0-9]+/[0-9]+|\u2014)</td>'
+                     r'(?=<td class="reason"|</tr>)')
 A41_TOTAL = re.compile(r'合入 / 总轮次</div><div class="kpi-value">([0-9]+)\s*/\s*'
                        r'([0-9]+)</div>')
 A41_BADGE = re.compile(r'<span class="badge">([0-9A-Za-z_-]+) · ×([0-9.]+) · '
@@ -4847,14 +4849,17 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
         rows = []
         for i, m in enumerate(found):
             tail = found[i + 1].start() if i + 1 < len(found) else len(text)
-            perf = A41_PERF.search(text, m.start(), tail)
+            chunk = text[m.start():tail]
+            perf = A41_PERF.search(chunk)
+            acc = A41_ACC.search(chunk)
             rows.append((m.group(1), m.group(2), m.group(3),
-                         perf.group(1) if perf else None))
+                         perf.group(1) if perf else None,
+                         acc.group(1) if acc else None))
         if [r[0] for r in rows if r[0] not in index]:
             vdash_counts[3] += 1
             continue
         vdash_counts[0] += 1
-        for run_id, cls, dec, perf in rows:
+        for run_id, cls, dec, perf, acc in rows:
             row = index[run_id]
             truth = str(row.get("decision") or "")
             for name, seen in (("row class", cls), ("data-decision", dec)):
@@ -4885,6 +4890,29 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
             else:
                 out.append(f"{version}: {run_id} prints {perf!r}, the row says "
                            f"{round(want, 3)!r}")
+            # The accuracy cell is the tenth frozen value in the row and the last
+            # one this arm leaves unread: the page prints the exact/total pair the
+            # row recorded, or a dash where the row measured no accuracy.
+            ainfo = row.get("accuracy")
+            acc_want = None
+            if isinstance(ainfo, dict) and ainfo.get("exact") is not None \
+                    and ainfo.get("total") is not None:
+                acc_want = f"{ainfo['exact']}/{ainfo['total']}"
+            vdash_counts[1] += 1
+            if acc is None:
+                out.append(f"{version}: {run_id} prints no accuracy cell, the row says "
+                           f"{acc_want!r}")
+            elif acc_want is None:
+                if acc == "\u2014":
+                    vdash_counts[2] += 1
+                else:
+                    out.append(f"{version}: {run_id} prints accuracy {acc!r}, the row "
+                               f"measured none")
+            elif acc == acc_want:
+                vdash_counts[2] += 1
+            else:
+                out.append(f"{version}: {run_id} prints accuracy {acc!r}, the row says "
+                           f"{acc_want!r}")
         accepted = [r[0] for r in rows if index[r[0]].get("decision") == "accepted"]
         total = A41_TOTAL.search(text)
         for name, seen, truth in (
