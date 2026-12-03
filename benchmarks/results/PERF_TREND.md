@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 404**
+- accepted / 总轮次：**11 / 405**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -426,6 +426,7 @@
 | 402 | `175001-r3` | 2026-12-03T17:51:25 | rejected | 1.000 | — → — | — → — | — → — | None/None | The frozen bundle named its comparison baseline with a writer literal no checker re-read; the row's provenance.argv records the actual --baseline-ref, so the writer copies it and A13 verifies it, with the literal kept for rows that recorded none. |
 | 403 | `180001` | 2026-12-03T18:01:31 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 404 | `181001-r2` | 2026-12-03T18:12:58 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
+| 405 | `182004` | 2026-12-03T18:21:43 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 
 ## 读图规则
 

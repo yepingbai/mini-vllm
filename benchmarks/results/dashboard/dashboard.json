@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T18:15:06+0800",
+ "generated_at": "2026-12-03T18:21:44+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "ab8d1ada",
-  "head_subject": "bench: publish artifacts for 181001-r2 (v011)"
+  "branch": "bench-dev-improved-182004-agent1",
+  "head_sha": "2be0ab9d",
+  "head_subject": "publish: the frozen bundle records that it cut the reason"
  },
  "summary": {
-  "cycles": 404,
+  "cycles": 405,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -4859,6 +4859,18 @@
    "n": 404,
    "run_id": "181001-r2",
    "created_at": "2026-12-03T18:12:58+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 405,
+   "run_id": "182004",
+   "created_at": "2026-12-03T18:21:43+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
