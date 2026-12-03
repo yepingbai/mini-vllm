@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T02:22:22+0800",
+ "generated_at": "2026-12-04T02:25:17+0800",
  "git": {
-  "branch": "bench-dev-improved-022102-agent1",
-  "head_sha": "301a6afe",
-  "head_subject": "evidence: bind a ledger row's verdict to the artifact it cites (A52)"
+  "branch": "prerelease",
+  "head_sha": "a59a5fae",
+  "head_subject": "bench: record cycle 022102 (A52 ledger/artifact verdict, rejected)"
  },
  "summary": {
   "cycles": 452,
