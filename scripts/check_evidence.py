@@ -5021,6 +5021,84 @@ def check_artifact_row_claim(rep, paths, rowclaim_counts=None):
             f"row is immutable, so it stays advisory", gdir, "")
 
 
+A43_CASES = {
+    "decode_b1": ("B1 decode", "tok/s", "higher_is_better"),
+    "decode_b8": ("B8 decode", "tok/s", "higher_is_better"),
+    "prefill_512": ("prefill 512 TTFT", "ms", "lower_is_better"),
+}
+
+
+def check_version_metrics_identity(rep, paths, csvid_counts=None):
+    """A43: a bundle's metrics.csv must label, unit and direct each case as itself.
+
+    A13's payload arm binds ``baseline``, ``candidate`` and ``ratio_vs_baseline``
+    against the manifest, so the numbers in ``versions/vNNN/metrics.csv`` are
+    cross-checked -- but the three columns that say what those numbers *mean* are
+    read by nothing: ``label``, ``unit`` and ``note``.  A latency case printed
+    with ``unit=ms`` and ``note=higher_is_better`` would tell a reader to read a
+    TTFT ratio the wrong way round, and a tok/s column relabelled ``ms`` would
+    put a milliseconds value under a throughput header.  The file is frozen with
+    every accepted version, so the mistake would ship.
+
+    A43 binds each row's ``case`` to its canonical identity: ``decode_b1`` is
+    ``B1 decode`` in ``tok/s``, ``decode_b8`` is ``B8 decode`` in ``tok/s``, both
+    ``higher_is_better``; ``prefill_512`` is ``prefill 512 TTFT`` in ``ms`` and
+    ``lower_is_better``, because the ratio in that column is printed
+    baseline/candidate.  A row for a case the arm does not know, a missing column,
+    or a file that cannot be parsed counts unreadable rather than passing; a case
+    whose rows are duplicated (the writer emits two ``decode_b8`` lines when the
+    pooled and single-request measurements both exist) is judged on every row it
+    prints.
+
+    ``csvid_counts`` is [bundles, values compared, matched, unreadable].
+    """
+    csvid_counts = csvid_counts if csvid_counts is not None else []
+    csvid_counts[:] = [0, 0, 0, 0]
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    out = []
+    try:
+        versions = sorted(os.listdir(vroot))
+    except OSError:
+        return
+    for version in versions:
+        vdir = os.path.join(vroot, version)
+        fp = os.path.join(vdir, "metrics.csv")
+        if not os.path.isdir(vdir) or not os.path.exists(fp):
+            continue
+        try:
+            with open(fp, encoding="utf-8", newline="") as f:
+                rows = [dict(r) for r in csv.DictReader(f)]
+        except (OSError, ValueError, csv.Error):
+            csvid_counts[3] += 1
+            continue
+        rows = [r for r in rows if isinstance(r, dict) and r.get("case")]
+        if not rows:
+            csvid_counts[3] += 1
+            continue
+        unknown = [r.get("case") for r in rows if r.get("case") not in A43_CASES]
+        if unknown or any(col not in rows[0] for col in ("label", "unit", "note")):
+            csvid_counts[3] += 1
+            continue
+        csvid_counts[0] += 1
+        for row in rows:
+            label, unit, note = A43_CASES[row["case"]]
+            for col, want in (("label", label), ("unit", unit), ("note", note)):
+                seen = str(row.get(col) or "")
+                csvid_counts[1] += 1
+                if seen == want:
+                    csvid_counts[2] += 1
+                else:
+                    out.append(f"{version}: {row['case']}.{col} is {seen!r}, the case "
+                               f"is {want!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A43-metrics-identity-drift",
+        "a frozen metrics.csv does not say what its numbers are: "
+        + "; ".join(out[:5]), vroot, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -5383,7 +5461,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         summary_counts=None, timeline_counts=None,
         endpoint_counts=None, dot_counts=None, livechain_counts=None,
         vtrend_counts=None, vreadme_counts=None, vdash_counts=None,
-        rowclaim_counts=None):
+        rowclaim_counts=None, csvid_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -5449,6 +5527,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     vdash_counts[:] = [0, 0, 0, 0]
     rowclaim_counts = rowclaim_counts if rowclaim_counts is not None else []
     rowclaim_counts[:] = [0, 0, 0, 0]
+    csvid_counts = csvid_counts if csvid_counts is not None else []
+    csvid_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -5560,6 +5640,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_dashboard(rep, paths, vdash_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
+    # A43 binds each frozen metrics.csv row to the case it names.
+    check_version_metrics_identity(rep, paths, csvid_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -5651,6 +5733,7 @@ def main(argv=None):
     vreadme_counts = []
     vdash_counts = []
     rowclaim_counts = []
+    csvid_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -5668,7 +5751,7 @@ def main(argv=None):
         endpoint_counts=endpoint_counts, dot_counts=dot_counts,
         livechain_counts=livechain_counts, vtrend_counts=vtrend_counts,
         vreadme_counts=vreadme_counts, vdash_counts=vdash_counts,
-        rowclaim_counts=rowclaim_counts)
+        rowclaim_counts=rowclaim_counts, csvid_counts=csvid_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -5754,6 +5837,9 @@ def main(argv=None):
     print(f"version-readme: {vreadme_counts[0]} bundle(s), "
           f"{vreadme_counts[1]} value(s) compared with the ledger row, "
           f"{vreadme_counts[2]} matched, {vreadme_counts[3]} unreadable")
+    print(f"metrics-identity: {csvid_counts[0]} bundle(s), "
+          f"{csvid_counts[1]} value(s) compared with the case each row names, "
+          f"{csvid_counts[2]} matched, {csvid_counts[3]} unreadable")
     print(f"artifact-row-claim: {rowclaim_counts[0]} artifact(s) state the row "
           f"count, {rowclaim_counts[1]} compared with the archive order, "
           f"{rowclaim_counts[2]} matched, {rowclaim_counts[3]} unresolved")
