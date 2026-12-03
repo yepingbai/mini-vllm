@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T20:36:40+0800",
+ "generated_at": "2026-12-03T20:36:41+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "ca5275a3",
-  "head_subject": "cycle 203024: A25 live-cycles bundle projection (rejected, no_gate)"
+  "head_sha": "cb7e1448",
+  "head_subject": "bench: publish artifacts for 203024 (v011)"
  },
  "summary": {
   "cycles": 418,
