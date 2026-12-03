@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 387**
+- accepted / 总轮次：**11 / 388**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -409,6 +409,7 @@
 | 385 | `150001` | 2026-12-03T15:07:13 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 386 | `151003` | 2026-12-03T15:16:53 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 387 | `152040` | 2026-12-03T15:26:07 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
+| 388 | `153003` | 2026-12-03T15:36:12 | rejected | 1.000 | — → — | — → — | — → — | None/None | bookkeeping: version_snapshot froze agent='' into all 11 shipped manifests; make_dashboard.load_cycles now passes the ledger row's agent through (35932ff). No engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 

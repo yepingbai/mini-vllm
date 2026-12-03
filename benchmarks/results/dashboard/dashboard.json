@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T15:26:31+0800",
+ "generated_at": "2026-12-03T15:36:18+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "2791797c",
-  "head_subject": "bench: publish artifacts for 152040 (v011)"
+  "branch": "bench-dev-improved-153003-agent1",
+  "head_sha": "35932ff0",
+  "head_subject": "manifest: freeze the agent the ledger row names, not an empty default"
  },
  "summary": {
-  "cycles": 387,
+  "cycles": 388,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -4655,6 +4655,18 @@
    "n": 387,
    "run_id": "152040",
    "created_at": "2026-12-03T15:26:07+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 388,
+   "run_id": "153003",
+   "created_at": "2026-12-03T15:36:12+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
