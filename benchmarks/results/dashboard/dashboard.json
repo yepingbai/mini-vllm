@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T23:05:03+0800",
+ "generated_at": "2026-12-03T23:05:04+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "93ebee95",
-  "head_subject": "cycle 225004: frozen version trend bound to the archive (rejected, no gate)"
+  "head_sha": "8ecc4cfc",
+  "head_subject": "bench: publish artifacts for 225004 (v011)"
  },
  "summary": {
   "cycles": 432,
