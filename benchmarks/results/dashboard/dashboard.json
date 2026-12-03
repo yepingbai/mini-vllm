@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T20:03:26+0800",
+ "generated_at": "2026-12-03T20:05:03+0800",
  "git": {
-  "branch": "bench-dev-improved-200017-agent1",
-  "head_sha": "f6caff01",
-  "head_subject": "check_evidence: re-derive the machine-readable board from the ledger (A22)"
+  "branch": "prerelease",
+  "head_sha": "e8db5eeb",
+  "head_subject": "bench: publish artifacts for 200017 (v011)"
  },
  "summary": {
   "cycles": 415,
