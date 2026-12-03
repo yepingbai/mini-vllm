@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T21:34:17+0800",
+ "generated_at": "2026-12-03T21:34:19+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "4afc3a81",
-  "head_subject": "bench: cycle 213001 artifacts (A31 index max-CV and reason cells, no_gate)"
+  "head_sha": "2ae6ad5f",
+  "head_subject": "bench: publish artifacts for 213001 (v011)"
  },
  "summary": {
   "cycles": 424,
