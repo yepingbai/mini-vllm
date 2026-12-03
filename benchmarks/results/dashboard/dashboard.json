@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T02:55:35+0800",
+ "generated_at": "2026-12-04T02:59:57+0800",
  "git": {
-  "branch": "bench-dev-improved-025204-agent1",
-  "head_sha": "c93c3ab5",
-  "head_subject": "bench: publish artifacts for 024003 (v011)"
+  "branch": "prerelease",
+  "head_sha": "7812b090",
+  "head_subject": "bench: record 025204 (timeout -- no lane survived measurement)"
  },
  "summary": {
   "cycles": 455,
