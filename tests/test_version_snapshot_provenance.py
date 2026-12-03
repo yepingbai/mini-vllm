@@ -152,3 +152,28 @@ def test_every_archive_row_binds_to_its_own_filename():
         run_id = str(json.loads(path.read_text()).get("run_id") or "")
         assert run_id and path.stem == run_id, f"{path.name} is not bound by stem"
         assert snap._ledger_path(run_id, dash.LEDGER) == path
+
+
+# --------------------------------------------------------------------------- #
+# the manifest inherits the ledger's provenance fields, not empty defaults
+# --------------------------------------------------------------------------- #
+
+
+def test_manifest_records_the_agent_the_ledger_row_names(tmp_path):
+    """``agent`` must come from the row, not from a ``.get()`` default.
+
+    ``snapshot`` built the manifest with ``cycle.get("agent") or ""``, but the
+    flat record it is handed comes from ``make_dashboard.load_cycles``, which
+    carried ``proposal_id``/``branch``/``reason`` and simply never had an
+    ``agent`` key.  A cycle that recorded ``"agent": "agent1"`` therefore froze
+    ``agent: ""`` into an immutable bundle -- silently, at exit 0, for every
+    one of the eleven bundles shipped before this test existed.
+    """
+    row = _row(run_id="153003", agent="agent1")
+    ledger = _ledger_dir(tmp_path, {"153003": row})
+
+    _snapshot(ledger, tmp_path)
+
+    manifest = json.loads((tmp_path / "versions" / "v001" / "manifest.json").read_text())
+    assert manifest["agent"] == "agent1", "the manifest must not default a field the row has"
+    assert manifest["proposal_id"] == row.get("proposal_id") or ""

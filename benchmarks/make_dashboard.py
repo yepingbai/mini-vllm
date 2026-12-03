@@ -226,6 +226,11 @@ def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
                 "passed": accuracy.get("passed"),
             },
             "proposal_id": str(entry.get("proposal_id") or ""),
+            # Carried through for version_snapshot: the manifest used to
+            # read cycle.get("agent") off this record, which never had the
+            # key, so every frozen bundle recorded agent="" while the
+            # ledger row it was frozen from named one.
+            "agent": str(entry.get("agent") or ""),
             "branch": str(entry.get("branch") or ""),
             "sha": _short_sha((entry.get("candidate") or {}).get("sha")),
             "base_sha": _short_sha((entry.get("baseline") or {}).get("sha")),
