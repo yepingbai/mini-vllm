@@ -1,0 +1,44 @@
+{
+ "run_id": "235003",
+ "cycle": "235003",
+ "branch": "bench-dev-improved-235003-agent1",
+ "base_sha": "a5e7161",
+ "lane_count": 1,
+ "filed": [
+  "235003-metrics-identity"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "235003-metrics-identity",
+  "kind": "release-safety",
+  "single_variable": "whether the label/unit/note columns of versions/vNNN/metrics.csv are bound to the case each row names, or trusted because the writer typed them",
+  "why": "A13's payload arm binds baseline, candidate and ratio_vs_baseline against the manifest, so the numbers are cross-checked; the three columns that say what those numbers mean are read by nothing. prefill_512's ratio is printed baseline/candidate -- a row whose note said higher_is_better would tell a reader to read a TTFT regression as an improvement, and a tok/s column relabelled ms would put milliseconds under a throughput header. The file ships frozen with every accepted version.",
+  "tl_approval": "approved as the cycle's single construction; it binds three frozen columns no arm re-reads, with the direction of a latency ratio the concrete stake.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_metrics_identity.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 4,
+   "predicate": "for every versions/vNNN/metrics.csv row: case must be known (decode_b1 B1 decode tok/s higher_is_better; decode_b8 B8 decode tok/s higher_is_better; prefill_512 prefill 512 TTFT ms lower_is_better), columns label/unit/note must exist, and each of the three values must equal the canonical identity; unknown case, missing column or unparseable file counts unreadable; every printed row including a duplicated decode_b8 line is judged",
+   "archive": "11 bundles, 99 values compared (3 cases x 3 columns x 11), 99 matched, 0 unreadable; check_evidence RESULT: PASS, 0 errors, 21 warnings (unchanged)"
+  }
+ },
+ "carried": {
+  "metrics-identity-frozen": "A43 cannot repair a bundle it reports: each versions/vNNN/ is frozen at accept time, so its leverage is the same as A42's -- it runs before the next bundle is written.",
+  "metrics-csv-prose": "A43 reads the seven columns of metrics.csv; a bundle's other prose -- the note column's wording beyond the direction, headers, title -- stays unread.",
+  "artifact-prose-unread": "A42 reads one sentence pattern; an artifact's other prose -- the lane count, the deviation note, the honest-boundary clauses -- stays unread.",
+  "bundle-dashboard-cases": "A41 reads each frozen row's decision and gate index, not its per-case cells at one significant digit, its CV cell or its reason string.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+  "cv-max-unread": "A40 reads the README's accuracy line but not the CV_max beside it.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "rowclaim-immutable": "A42 can only WARN: ledger rows are immutable.",
+  "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically still passes.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant."
+ },
+ "tl_signoff": "agent1 (TL)"
+}
