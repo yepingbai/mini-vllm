@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T00:13:23+0800",
+ "generated_at": "2026-12-04T00:15:04+0800",
  "git": {
-  "branch": "bench-dev-improved-001003-agent1",
-  "head_sha": "3f42ca8f",
-  "head_subject": "check_evidence: A41 binds the dashboard CV cell and its bad-mark to the row's cases"
+  "branch": "prerelease",
+  "head_sha": "1573f3db",
+  "head_subject": "cycle 001003: dashboard CV cell lane, artifacts and ledger"
  },
  "summary": {
   "cycles": 439,
