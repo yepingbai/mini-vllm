@@ -131,6 +131,9 @@ A12_INDEX_TOL = (1e-9, 1e-12)   # perf_index: A11's own replay tolerance (:570)
 A13_BUNDLE_CASES = (("decode_b1", "tok_s"), ("decode_b8", "tok_s"),
                     ("prefill_512", "ttft"))
 A13_TOL = A12_TOL        # a copied float: same 1e-12 relative, 0 absolute
+# ``cv_max`` is frozen as a 2dp percentage (version_snapshot.py:422), so the
+# comparison is at the writer's own resolution: 0.005 is the rounding half-ulp.
+A13_CV_TOL = 0.005 + 1e-9
 A13_CSV_TOL = 5e-05      # half-ulp of f"{value:.4f}" (version_snapshot.py:246-260)
 A13_CSV_COLS = ("baseline", "candidate", "ratio_vs_baseline")
 A13_VERSION_RE = re.compile(r"^v\d{3,}$")
@@ -944,6 +947,31 @@ def _a13_short(sha):
     return (str(sha) if sha is not None else "")[:8] or "—"
 
 
+def _a13_cv_max(row):
+    """The CV ceiling the writer froze, re-derived from the row's own cases.
+
+    ``version_snapshot`` stores ``round(max_cv * 100, 2)`` (``:422``), with the
+    max taken over both sides of every gate case: ``primary_tok_s_cv`` for the
+    two token-rate cases and ``ttft_cv`` for ``prefill_512``.  The manifest's
+    other eight scalars are re-read by :func:`_a13_manifest_drift`; this one was
+    not, so a rewritten ``cv_max`` had no witness anywhere in the archive.
+    """
+    metrics = row.get("metrics") if isinstance(row.get("metrics"), dict) else {}
+    cv = None
+    for case, kind in A13_BUNDLE_CASES:
+        block = metrics.get(case)
+        if not isinstance(block, dict):
+            continue
+        base = block.get("baseline") if isinstance(block.get("baseline"), dict) else {}
+        cand = block.get("candidate") if isinstance(block.get("candidate"), dict) else {}
+        key = "primary_tok_s_cv" if kind == "tok_s" else "ttft_cv"
+        for side in (base, cand):
+            value = _a13_float(side.get(key))
+            if value is not None and (cv is None or value > cv):
+                cv = value
+    return None if cv is None else round(cv * 100, 2)
+
+
 def _a13_scalars(row, run_id):
     """The row-side values the manifest copied, as the writer built each one."""
     acc = row.get("accuracy") if isinstance(row.get("accuracy"), dict) else {}
@@ -988,6 +1016,17 @@ def _a13_manifest_drift(row, manifest, run_id):
     if manifest.get("accuracy") != exp["accuracy"]:
         out.append(f"accuracy: bundle {manifest.get('accuracy')!r} vs row "
                    f"{exp['accuracy']!r}")
+    # ``cv_max`` is the ninth copied scalar and the only one this function did
+    # not re-read: the bundle is the sole witness of the dispersion the gate was
+    # judged on, so a rewritten ceiling left every verdict untouched.  The
+    # writer rounds to 2dp of a percentage, hence the half-ulp tolerance.
+    cv_got = _a13_float(manifest.get("cv_max"))
+    cv_want = _a13_cv_max(row)
+    if (cv_got is None) != (cv_want is None):
+        out.append(f"cv_max: bundle {manifest.get('cv_max')!r} vs row {cv_want!r}")
+    elif cv_got is not None and abs(cv_got - cv_want) > A13_CV_TOL:
+        out.append(f"cv_max: bundle {cv_got!r} vs row {cv_want!r} "
+                   f"(2dp half-ulp is {A13_CV_TOL:g})")
     for key in ("candidate_sha", "baseline_sha"):
         if manifest.get(key) != exp[key]:
             out.append(f"{key}: bundle {manifest.get(key)!r} vs row {exp[key]!r}")
