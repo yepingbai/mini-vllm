@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T08:35:29+0800",
+ "generated_at": "2026-12-03T08:44:36+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "13194209",
-  "head_subject": "wip(gate-instrument): naive thread pinning is a livelock, not a fix (083004)"
+  "head_sha": "c560bfaa",
+  "head_subject": "wip(gate-instrument): pinning route closed; passive wait costs 30% (084003)"
  },
  "summary": {
-  "cycles": 346,
+  "cycles": 347,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4163,6 +4163,18 @@
    "n": 346,
    "run_id": "083004",
    "created_at": "2026-12-03T08:34:36+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 347,
+   "run_id": "084003",
+   "created_at": "2026-12-03T08:43:41+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
