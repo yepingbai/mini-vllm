@@ -1,0 +1,11 @@
+{
+ "run_id": "105002",
+ "command": "python -m pytest -q",
+ "summary": "47.01s",
+ "failed": 9,
+ "passed": 1286,
+ "collected": 1295,
+ "baseline": 1295,
+ "exit": 1,
+ "note": "本文件是加 ledger 行之前跑的：9 个失败全是 tests/test_check_evidence*.py 在读 105002 这个新 gate 目录时发现 pytest.json/ledger 行还没落盘（A6/A7），即『证据还没写完』，不是代码回归。加行后重跑为 1295 passed。"
+}

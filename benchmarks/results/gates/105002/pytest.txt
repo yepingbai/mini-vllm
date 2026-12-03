@@ -1,0 +1,429 @@
+........................................................................ [  5%]
+........................................................................ [ 11%]
+........................................................................ [ 16%]
+........................................................................ [ 22%]
+........................................................................ [ 27%]
+........................................................................ [ 33%]
+...............................................................F..F..... [ 38%]
+........................................................................ [ 44%]
+.....................................................................F.. [ 50%]
+......................................F................................. [ 55%]
+........................................................................ [ 61%]
+........................................................................ [ 66%]
+.........................................FF.FFFF.F.FF.F..F...........F.. [ 72%]
+...............................F........................................ [ 77%]
+........................................................................ [ 83%]
+........................................................................ [ 88%]
+........................................................................ [ 94%]
+.......................................................................  [100%]
+=================================== FAILURES ===================================
+__________________ test_regeneration_matches_committed_bytes ___________________
+
+tmp_path = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_regeneration_matches_comm0')
+
+    def test_regeneration_matches_committed_bytes(tmp_path: Path):
+        reg.write_registry(
+            out_json=tmp_path / "gate_registry.json",
+            out_md=tmp_path / "GATE_REGISTRY.md",
+        )
+>       assert (tmp_path / "gate_registry.json").read_bytes() == COMMITTED_JSON.read_bytes()
+E       assert b'{\n  "by_de...: 0\n  }\n}\n' == b'{\n  "by_de...: 0\n  }\n}\n'
+E         
+E         At index 567 diff: b'2' != b'1'
+E         Use -v to get more diff
+
+tests/test_gate_registry.py:137: AssertionError
+_______________ test_check_mode_passes_on_the_committed_artifact _______________
+
+capsys = <_pytest.capture.CaptureFixture object at 0x7f40301cc910>
+
+    def test_check_mode_passes_on_the_committed_artifact(capsys):
+>       assert reg.main(["--check"]) == 0
+E       AssertionError: assert 1 == 0
+E        +  where 1 = <function main at 0x7f406df3f2e0>(['--check'])
+E        +    where <function main at 0x7f406df3f2e0> = reg.main
+
+tests/test_gate_registry.py:157: AssertionError
+----------------------------- Captured stdout call -----------------------------
+stale: /data/home/lucasbai/code/mini-vllm/benchmarks/results/gate_registry.json
+stale: /data/home/lucasbai/code/mini-vllm/benchmarks/results/GATE_REGISTRY.md
+run: python scripts/gate_registry.py
+________ test_registry_artifacts_are_byte_identical_on_the_intact_tree _________
+
+    def test_registry_artifacts_are_byte_identical_on_the_intact_tree():
+        payload = reg.render_artifacts(reg.build_registry())
+        for name in ("gate_registry.json", "GATE_REGISTRY.md"):
+            committed = ROOT / "benchmarks" / "results" / name
+>           assert payload[name] == committed.read_text(encoding="utf-8")
+E           assert '{\n  "by_dec...: 0\n  }\n}\n' == '{\n  "by_dec...: 0\n  }\n}\n'
+E             
+E             Skipping 557 identical leading characters in diff, use -v to show
+E             - essed": 251,
+E             ?           ^
+E             + essed": 252,
+E             ?           ^
+E                     "recorded_false_unmeasured": 0,...
+E             
+E             ...Full output truncated, use '-vv' to show
+
+tests/test_ledger_integrity.py:156: AssertionError
+___________________ test_committed_artifacts_are_up_to_date ____________________
+
+    def test_committed_artifacts_are_up_to_date():
+        for name in (live.PAGE, live.DATA, live.INDEX):
+            if not (live.DASHBOARD / name).exists():
+                pytest.skip(f"{name} not generated yet")
+        seed = live.collect_seed()
+        page = live.DASHBOARD / live.PAGE
+        assert page.read_text() == live.build_page(), (
+            "live-cycles.html is stale: run python benchmarks/make_live_cycles.py"
+        )
+        data = live.DASHBOARD / live.DATA
+>       assert _mask(data.read_text()) == _mask(live.build_data(seed)), (
+            "live-cycles-data.js is stale: run python benchmarks/make_live_cycles.py"
+        )
+E       AssertionError: live-cycles-data.js is stale: run python benchmarks/make_live_cycles.py
+E       assert '/* generated...:null}}}]};\n' == '/* generated...:null}}}]};\n'
+E         
+E         Skipping 300731 identical leading characters in diff, use -v to show
+E         - v":null}}},{"n":360,"run_id":"105002","created_at":"T","stamp":"12-03 10:54","decision":"rejected","accepted":false,"perf_index":1.0,"cumulative":2.8371683108159402,"cv_max":null,"proposal_id":"verification","sha":"—","reason":"8 份提案 7 份明确 none：w1 调度块只占 step 0.015%、w2 建议的 SDPA 就是已发布代码、w3 新测的 panel 输出装配≤1.8% 且只能走已关闭的 #14/#15、w4 的 flush_denormal 上限 ≤1.01、w5 采样尾 0.504 ms、w6 指出 bar 已在仪器检测限上（MDE90 3.16%）、w7 证明 FTZ 在 12/12 贪心路径上是 no-op、w8 的 provenanc","accuracy":{"exact":null,"total":null,"passed":null},"ca...
+E         
+E         ...Full output truncated, use '-vv' to show
+
+tests/test_live_cycles.py:210: AssertionError
+__________________ test_fresh_dashboard_is_not_reported_stale __________________
+
+dashboard_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_fresh_dashboard_is_not_re0')
+
+    def test_fresh_dashboard_is_not_reported_stale(dashboard_copy):
+        # The committed artifacts are exactly what the ledger's render produces, so
+        # only the (masked) provenance header may differ.
+>       assert pp.stale_dashboard_paths([pp.git_provenance()]) == []
+E       AssertionError: assert ['benchmarks/...d/index.html'] == []
+E         
+E         Left contains 2 more items, first extra item: 'benchmarks/results/dashboard/dashboard.json'
+E         Use -v to get more diff
+
+tests/test_prelease_check.py:83: AssertionError
+__________________ test_a_drifted_dashboard_is_reported_stale __________________
+
+dashboard_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_a_drifted_dashboard_is_re0')
+
+    def test_a_drifted_dashboard_is_reported_stale(dashboard_copy):
+        path = dashboard_copy / "dashboard.json"
+        data = json.loads(path.read_text())
+        data.setdefault("summary", {})["cumulative_speedup"] = 9.99
+        path.write_text(json.dumps(data, indent=1, ensure_ascii=False))
+    
+        stale = pp.stale_dashboard_paths([pp.git_provenance()])
+    
+>       assert stale == ["benchmarks/results/dashboard/dashboard.json"]
+E       AssertionError: assert ['benchmarks/...d/index.html'] == ['benchmarks/...shboard.json']
+E         
+E         Left contains one more item: 'benchmarks/results/dashboard/index.html'
+E         Use -v to get more diff
+
+tests/test_prelease_check.py:94: AssertionError
+____________ test_cli_exits_zero_on_a_clean_tree_and_one_when_stale ____________
+
+dashboard_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_cli_exits_zero_on_a_clean0')
+registry_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_cli_exits_zero_on_a_clean0/results')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f402856b650>
+
+    def test_cli_exits_zero_on_a_clean_tree_and_one_when_stale(dashboard_copy, registry_copy, monkeypatch):
+        monkeypatch.setattr(sys, "argv", ["prelease_publish.py", "--check"])
+    
+>       assert pp.main() == 0
+E       assert 1 == 0
+E        +  where 1 = <function main at 0x7f406de80e00>()
+E        +    where <function main at 0x7f406de80e00> = pp.main
+
+tests/test_prelease_check.py:112: AssertionError
+----------------------------- Captured stdout call -----------------------------
+! 当前分支是 bench-dev-improved-105002-agent1，不是 prerelease；产物应只落在 prerelease 上
+versions: 11 个快照已是最新（accepted 11 轮）
+gate_registry: 360 entries (in memory, nothing written)
+stale: benchmarks/results/dashboard/live-cycles-data.js
+stale: benchmarks/results/dashboard/ledger-index.json
+stale: benchmarks/results/dashboard/dashboard.json
+stale: benchmarks/results/dashboard/index.html
+stale: benchmarks/results/gate_registry.json
+stale: benchmarks/results/GATE_REGISTRY.md
+stale: benchmarks/results/PERF_TREND.md (committed 186224 B, renderer produces 187885 B)
+stale: benchmarks/results/figs/perf_trend.svg (committed 21445 B, renderer produces 21509 B)
+
+cycles 360 · accepted 11 · measured 309 · 累计 2.837×
+perf_index  ▅▅▅▃▂▄▂█▃▃▄▄▅▁▃·▃▁··▃·····▃▃▄··········▃▃·▃▃···▃▃▃·························▄···▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▄▃▆▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▂▃▄▃▃▃▃▃▃▃▃▃·▃▃▄▄▄▄▄▅▄▄▅▄▃▃▃▃▄▅▃▅▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃   (0.900–1.278)
+latest: #360 105002 · rejected · 12-03 10:54
+
+dashboard : benchmarks/results/dashboard/index.html
+live      : benchmarks/results/dashboard/live.html  (运行时读 versions/ 目录)
+live-cyc  : benchmarks/results/dashboard/live-cycles.html  (静态页，刷新读本地产物)
+            benchmarks/results/dashboard/live-cycles-data.js  (刷新时被读的那份数据)
+versions  : v011  (11 个快照)
+changed   :
+  ?? benchmarks/ledger/105002.json
+  ?? benchmarks/results/gates/105002/
+elapsed   : 0.8s
+commit    : 未提交（由本轮 git add -A 负责）
+
+--check: 8 derived artifact(s) are STALE; re-run without --check to republish
+__________________ test_fresh_registry_is_not_reported_stale ___________________
+
+registry_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_fresh_registry_is_not_rep0/results')
+
+    def test_fresh_registry_is_not_reported_stale(registry_copy):
+        # No provenance and no clock in the registry: identical inputs, identical bytes.
+>       assert pp.stale_registry_paths() == []
+E       AssertionError: assert ['benchmarks/..._REGISTRY.md'] == []
+E         
+E         Left contains 2 more items, first extra item: 'benchmarks/results/gate_registry.json'
+E         Use -v to get more diff
+
+tests/test_prelease_check.py:124: AssertionError
+__________________ test_a_drifted_registry_is_reported_stale ___________________
+
+registry_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_a_drifted_registry_is_rep0/results')
+
+    def test_a_drifted_registry_is_reported_stale(registry_copy):
+        path = registry_copy / "GATE_REGISTRY.md"
+        path.write_text(path.read_text() + "\n")  # a single stray byte is staleness
+    
+>       assert pp.stale_registry_paths() == ["benchmarks/results/GATE_REGISTRY.md"]
+E       AssertionError: assert ['benchmarks/..._REGISTRY.md'] == ['benchmarks/..._REGISTRY.md']
+E         
+E         At index 0 diff: 'benchmarks/results/gate_registry.json' != 'benchmarks/results/GATE_REGISTRY.md'
+E         Left contains one more item: 'benchmarks/results/GATE_REGISTRY.md'
+E         Use -v to get more diff
+
+tests/test_prelease_check.py:131: AssertionError
+______________ test_a_missing_registry_artifact_is_reported_stale ______________
+
+registry_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_a_missing_registry_artifa0/results')
+
+    def test_a_missing_registry_artifact_is_reported_stale(registry_copy):
+        (registry_copy / "gate_registry.json").unlink()
+    
+>       assert pp.stale_registry_paths() == ["benchmarks/results/gate_registry.json (missing)"]
+E       AssertionError: assert ['benchmarks/..._REGISTRY.md'] == ['benchmarks/...on (missing)']
+E         
+E         Left contains one more item: 'benchmarks/results/GATE_REGISTRY.md'
+E         Use -v to get more diff
+
+tests/test_prelease_check.py:137: AssertionError
+__________________ test_a_drifted_live_page_is_reported_stale __________________
+
+dashboard_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_a_drifted_live_page_is_re0')
+
+    def test_a_drifted_live_page_is_reported_stale(dashboard_copy):
+        path = dashboard_copy / pp.LIVE_FILE
+        path.write_text(path.read_text().replace("</body>", "<!-- drifted --></body>"))
+    
+>       assert pp.stale_live_paths([pp.git_provenance()]) == [
+            f"benchmarks/results/dashboard/{pp.LIVE_FILE}"
+        ]
+E       AssertionError: assert ['benchmarks/...r-index.json'] == ['benchmarks/...rd/live.html']
+E         
+E         Left contains 2 more items, first extra item: 'benchmarks/results/dashboard/live-cycles-data.js'
+E         Use -v to get more diff
+
+tests/test_prelease_check.py:152: AssertionError
+________________ test_a_drifted_cycle_bundle_is_reported_stale _________________
+
+dashboard_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_a_drifted_cycle_bundle_is0')
+
+    def test_a_drifted_cycle_bundle_is_reported_stale(dashboard_copy):
+        """The shell is static, so the bundle is what carries the ledger's numbers."""
+        path = dashboard_copy / pp.LIVE_CYCLES_DATA_FILE
+        path.write_text(path.read_text().replace('"gate":1.03', '"gate":1.5'))
+    
+>       assert pp.stale_live_paths([pp.git_provenance()]) == [
+            f"benchmarks/results/dashboard/{pp.LIVE_CYCLES_DATA_FILE}"
+        ]
+E       AssertionError: assert ['benchmarks/...r-index.json'] == ['benchmarks/...cles-data.js']
+E         
+E         Left contains one more item: 'benchmarks/results/dashboard/ledger-index.json'
+E         Use -v to get more diff
+
+tests/test_prelease_check.py:170: AssertionError
+_________________ test_a_drifted_cycle_index_is_reported_stale _________________
+
+dashboard_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_a_drifted_cycle_index_is_0')
+
+    def test_a_drifted_cycle_index_is_reported_stale(dashboard_copy):
+        path = dashboard_copy / pp.LEDGER_INDEX_FILE
+        payload = json.loads(path.read_text())
+        payload["runs"] = payload["runs"][:-1]
+        path.write_text(json.dumps(payload, ensure_ascii=False, indent=1) + "\n")
+    
+>       assert pp.stale_live_paths([pp.git_provenance()]) == [
+            f"benchmarks/results/dashboard/{pp.LEDGER_INDEX_FILE}"
+        ]
+E       AssertionError: assert ['benchmarks/...r-index.json'] == ['benchmarks/...r-index.json']
+E         
+E         At index 0 diff: 'benchmarks/results/dashboard/live-cycles-data.js' != 'benchmarks/results/dashboard/ledger-index.json'
+E         Left contains one more item: 'benchmarks/results/dashboard/ledger-index.json'
+E         Use -v to get more diff
+
+tests/test_prelease_check.py:181: AssertionError
+________ test_stale_derived_paths_covers_the_dashboard_and_the_registry ________
+
+dashboard_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_stale_derived_paths_cover0')
+registry_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_stale_derived_paths_cover0/results')
+
+    def test_stale_derived_paths_covers_the_dashboard_and_the_registry(dashboard_copy, registry_copy):
+        (registry_copy / "gate_registry.json").write_text("{}\n")
+        path = dashboard_copy / "dashboard.json"
+        data = json.loads(path.read_text())
+        data["summary"]["accepted"] = -1
+        path.write_text(json.dumps(data, indent=1, ensure_ascii=False))
+    
+        stale = pp.stale_derived_paths([pp.git_provenance()])
+    
+>       assert stale == [
+            "benchmarks/results/dashboard/dashboard.json",
+            "benchmarks/results/gate_registry.json",
+        ]
+E       AssertionError: assert ['benchmarks/...STRY.md', ...] == ['benchmarks/...egistry.json']
+E         
+E         At index 0 diff: 'benchmarks/results/dashboard/live-cycles-data.js' != 'benchmarks/results/dashboard/dashboard.json'
+E         Left contains 6 more items, first extra item: 'benchmarks/results/dashboard/dashboard.json'
+E         Use -v to get more diff
+
+tests/test_prelease_check.py:208: AssertionError
+______________ test_cli_exits_one_when_only_the_registry_is_stale ______________
+
+dashboard_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_cli_exits_one_when_only_t0')
+registry_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_cli_exits_one_when_only_t0/results')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f40283d1350>
+
+    def test_cli_exits_one_when_only_the_registry_is_stale(dashboard_copy, registry_copy, monkeypatch):
+        monkeypatch.setattr(sys, "argv", ["prelease_publish.py", "--check", "--quiet"])
+>       assert pp.main() == 0
+E       assert 1 == 0
+E        +  where 1 = <function main at 0x7f406de80e00>()
+E        +    where <function main at 0x7f406de80e00> = pp.main
+
+tests/test_prelease_check.py:232: AssertionError
+----------------------------- Captured stdout call -----------------------------
+
+cycles 360 · accepted 11 · measured 309 · 累计 2.837×
+perf_index  ▅▅▅▃▂▄▂█▃▃▄▄▅▁▃·▃▁··▃·····▃▃▄··········▃▃·▃▃···▃▃▃·························▄···▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▄▃▆▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▂▃▄▃▃▃▃▃▃▃▃▃·▃▃▄▄▄▄▄▅▄▄▅▄▃▃▃▃▄▅▃▅▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃   (0.900–1.278)
+latest: #360 105002 · rejected · 12-03 10:54
+
+dashboard : benchmarks/results/dashboard/index.html
+live      : benchmarks/results/dashboard/live.html  (运行时读 versions/ 目录)
+live-cyc  : benchmarks/results/dashboard/live-cycles.html  (静态页，刷新读本地产物)
+            benchmarks/results/dashboard/live-cycles-data.js  (刷新时被读的那份数据)
+versions  : v011  (11 个快照)
+changed   :
+  ?? benchmarks/ledger/105002.json
+  ?? benchmarks/results/gates/105002/
+elapsed   : 0.8s
+commit    : 未提交（由本轮 git add -A 负责）
+___________________ test_cli_still_accepts_a_recorded_run_id ___________________
+
+dashboard_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_cli_still_accepts_a_recor0')
+registry_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_cli_still_accepts_a_recor0/results')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7f40287081d0>
+
+    def test_cli_still_accepts_a_recorded_run_id(dashboard_copy, registry_copy, monkeypatch):
+        # Positive control: a real cycle must not be wedged by the new guard.
+        monkeypatch.setattr(sys, "argv", ["prelease_publish.py", "--check", "--run-id", "230536"])
+>       assert pp.main() == 0
+E       assert 1 == 0
+E        +  where 1 = <function main at 0x7f406de80e00>()
+E        +    where <function main at 0x7f406de80e00> = pp.main
+
+tests/test_prelease_check.py:362: AssertionError
+----------------------------- Captured stdout call -----------------------------
+! 当前分支是 bench-dev-improved-105002-agent1，不是 prerelease；产物应只落在 prerelease 上
+versions: 11 个快照已是最新（accepted 11 轮）
+gate_registry: 360 entries (in memory, nothing written)
+stale: benchmarks/results/dashboard/live-cycles-data.js
+stale: benchmarks/results/dashboard/ledger-index.json
+stale: benchmarks/results/dashboard/dashboard.json
+stale: benchmarks/results/dashboard/index.html
+stale: benchmarks/results/gate_registry.json
+stale: benchmarks/results/GATE_REGISTRY.md
+stale: benchmarks/results/PERF_TREND.md (committed 186224 B, renderer produces 187885 B)
+stale: benchmarks/results/figs/perf_trend.svg (committed 21445 B, renderer produces 21509 B)
+
+cycles 360 · accepted 11 · measured 309 · 累计 2.837×
+perf_index  ▅▅▅▃▂▄▂█▃▃▄▄▅▁▃·▃▁··▃·····▃▃▄··········▃▃·▃▃···▃▃▃·························▄···▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▄▃▆▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▂▃▄▃▃▃▃▃▃▃▃▃·▃▃▄▄▄▄▄▅▄▄▅▄▃▃▃▃▄▅▃▅▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃   (0.900–1.278)
+run 230536: #108 rejected · perf_index 1.0000 · r230536
+latest: #360 105002 · rejected · 12-03 10:54
+
+dashboard : benchmarks/results/dashboard/index.html
+live      : benchmarks/results/dashboard/live.html  (运行时读 versions/ 目录)
+live-cyc  : benchmarks/results/dashboard/live-cycles.html  (静态页，刷新读本地产物)
+            benchmarks/results/dashboard/live-cycles-data.js  (刷新时被读的那份数据)
+versions  : v011  (11 个快照)
+changed   :
+  ?? benchmarks/ledger/105002.json
+  ?? benchmarks/results/gates/105002/
+elapsed   : 1.0s
+commit    : 未提交（由本轮 git add -A 负责）
+
+--check: 8 derived artifact(s) are STALE; re-run without --check to republish
+___________ test_an_intact_tree_reports_the_trend_outputs_up_to_date ___________
+
+trend_copy = PosixPath('/tmp/pytest-of-lucasbai/pytest-7794/test_an_intact_tree_reports_th0')
+capsys = <_pytest.capture.CaptureFixture object at 0x7f4028781bd0>
+
+    def test_an_intact_tree_reports_the_trend_outputs_up_to_date(trend_copy, capsys):
+>       assert pp.main() == 0
+E       assert 1 == 0
+E        +  where 1 = <function main at 0x7f406de80e00>()
+E        +    where <function main at 0x7f406de80e00> = pp.main
+
+tests/test_prelease_trend_check.py:50: AssertionError
+----------------------------- Captured stdout call -----------------------------
+! 当前分支是 bench-dev-improved-105002-agent1，不是 prerelease；产物应只落在 prerelease 上
+versions: 11 个快照已是最新（accepted 11 轮）
+gate_registry: 360 entries (in memory, nothing written)
+stale: benchmarks/results/PERF_TREND.md (committed 186224 B, renderer produces 187885 B)
+stale: benchmarks/results/figs/perf_trend.svg (committed 21445 B, renderer produces 21509 B)
+
+cycles 360 · accepted 11 · measured 309 · 累计 2.837×
+perf_index  ▅▅▅▃▂▄▂█▃▃▄▄▅▁▃·▃▁··▃·····▃▃▄··········▃▃·▃▃···▃▃▃·························▄···▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▄▃▆▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▂▃▄▃▃▃▃▃▃▃▃▃·▃▃▄▄▄▄▄▅▄▄▅▄▃▃▃▃▄▅▃▅▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃▃   (0.900–1.278)
+latest: #360 105002 · rejected · 12-03 10:54
+
+dashboard : benchmarks/results/dashboard/index.html
+live      : benchmarks/results/dashboard/live.html  (运行时读 versions/ 目录)
+live-cyc  : benchmarks/results/dashboard/live-cycles.html  (静态页，刷新读本地产物)
+            benchmarks/results/dashboard/live-cycles-data.js  (刷新时被读的那份数据)
+versions  : v011  (11 个快照)
+changed   :
+  ?? benchmarks/ledger/105002.json
+  ?? benchmarks/results/gates/105002/
+elapsed   : 0.4s
+commit    : 未提交（由本轮 git add -A 负责）
+
+--check: 2 derived artifact(s) are STALE; re-run without --check to republish
+=============================== warnings summary ===============================
+../../.local/lib/python3.11/site-packages/fastapi/testclient.py:1
+  /data/home/lucasbai/.local/lib/python3.11/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_gate_registry.py::test_regeneration_matches_committed_bytes
+FAILED tests/test_gate_registry.py::test_check_mode_passes_on_the_committed_artifact
+FAILED tests/test_ledger_integrity.py::test_registry_artifacts_are_byte_identical_on_the_intact_tree
+FAILED tests/test_live_cycles.py::test_committed_artifacts_are_up_to_date - A...
+FAILED tests/test_prelease_check.py::test_fresh_dashboard_is_not_reported_stale
+FAILED tests/test_prelease_check.py::test_a_drifted_dashboard_is_reported_stale
+FAILED tests/test_prelease_check.py::test_cli_exits_zero_on_a_clean_tree_and_one_when_stale
+FAILED tests/test_prelease_check.py::test_fresh_registry_is_not_reported_stale
+FAILED tests/test_prelease_check.py::test_a_drifted_registry_is_reported_stale
+FAILED tests/test_prelease_check.py::test_a_missing_registry_artifact_is_reported_stale
+FAILED tests/test_prelease_check.py::test_a_drifted_live_page_is_reported_stale
+FAILED tests/test_prelease_check.py::test_a_drifted_cycle_bundle_is_reported_stale
+FAILED tests/test_prelease_check.py::test_a_drifted_cycle_index_is_reported_stale
+FAILED tests/test_prelease_check.py::test_stale_derived_paths_covers_the_dashboard_and_the_registry
+FAILED tests/test_prelease_check.py::test_cli_exits_one_when_only_the_registry_is_stale
+FAILED tests/test_prelease_check.py::test_cli_still_accepts_a_recorded_run_id
+FAILED tests/test_prelease_trend_check.py::test_an_intact_tree_reports_the_trend_outputs_up_to_date
+17 failed, 1278 passed, 1 warning in 47.82s
+exit=1
