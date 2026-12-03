@@ -74,6 +74,19 @@ def test_a_cv_cell_the_rows_own_cases_contradict_is_caught(tmp_path):
     assert "CV" in rep[0]["msg"] and counts == [1, 20, 19, 0]
 
 
+def test_a_case_cell_the_row_did_not_measure_is_caught(tmp_path):
+    rep, counts = _scan(tmp_path, page=PAGE.replace("15.2", "15.1"))
+    assert [r["check"] for r in rep] == ["A41-version-dashboard-drift"]
+    assert "decode_b1" in rep[0]["msg"] and counts == [1, 20, 19, 0]
+
+
+def test_an_arrow_coloured_against_its_own_ratio_is_caught(tmp_path):
+    rep, _ = _scan(tmp_path, page=PAGE.replace(
+        '<span class="down">70.4</span>', '<span class="up">70.4</span>'))
+    assert [r["check"] for r in rep] == ["A41-version-dashboard-drift"]
+    assert "decode_b8" in rep[0]["msg"]
+
+
 def test_a_cv_over_the_frozen_ceiling_must_be_marked_bad(tmp_path):
     rep, counts = _scan(tmp_path, page=PAGE.replace('<td class="num ">2.7%</td>',
                                                     '<td class="num bad">2.7%</td>'))
