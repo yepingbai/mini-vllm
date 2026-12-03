@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T19:12:30+0800",
+ "generated_at": "2026-12-03T19:14:51+0800",
  "git": {
-  "branch": "bench-dev-improved-191001-r2-agent1",
-  "head_sha": "d43ab7fa",
-  "head_subject": "check_evidence: A13 reads dashboard.html against the manifest beside it"
+  "branch": "prerelease",
+  "head_sha": "c96c397c",
+  "head_subject": "chore(bench): record cycle 191001-r2"
  },
  "summary": {
   "cycles": 410,
