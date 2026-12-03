@@ -374,6 +374,21 @@ def build_bundle(
             f"no ledger file for run {cycle['run_id']!r} in {ledger_dir}; "
             "refusing to freeze a version bundle whose evidence is not on disk"
         )
+    # A bundle is immutable and only the freeze can still refuse it.  A row with
+    # no sha is not a blank field by the time it reaches here: ``load_cycles``
+    # derives ``sha``/``base_sha`` through ``_short_sha``, which substitutes the
+    # em dash for an empty, missing or non-string sha.  Writing that sentinel into
+    # ``manifest.json`` used to be *invisible* rather than wrong-looking, because
+    # ``check_evidence._a13_short`` re-applies the same substitution to the row it
+    # compares against -- so a bundle that named no code at all matched forever.
+    # Every accepted row in the archive carries both fields; the dash never is one.
+    for field, key in (("candidate_sha", "sha"), ("baseline_sha", "base_sha")):
+        identity = str(cycle.get(key) or "").strip()
+        if not identity or identity == "—":
+            raise BundleError(
+                f"refusing to freeze {version}: run {cycle['run_id']!r} carries no "
+                f"{field}; a frozen bundle must name the code it measured"
+            )
     metrics = cycle["cases"]
     manifest = {
         "schema_version": 1,
