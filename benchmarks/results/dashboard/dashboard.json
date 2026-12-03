@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T00:25:11+0800",
+ "generated_at": "2026-12-04T00:32:01+0800",
  "git": {
-  "branch": "bench-dev-improved-002002-agent1",
-  "head_sha": "232dbbeb",
-  "head_subject": "check_evidence: A41 binds each frozen row's three before/after case cells to the row"
+  "branch": "prerelease",
+  "head_sha": "05c70128",
+  "head_subject": "cycle 002002: ledger row, gate artifacts and regenerated dashboards (dashboard range-cell arm)"
  },
  "summary": {
   "cycles": 440,
