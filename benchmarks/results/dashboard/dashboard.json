@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T16:32:10+0800",
+ "generated_at": "2026-12-03T16:33:41+0800",
  "git": {
-  "branch": "bench-dev-improved-163054-agent1",
-  "head_sha": "d342b556",
-  "head_subject": "registry: only list gate evidence the file behind the name can still prove"
+  "branch": "prerelease",
+  "head_sha": "31edf2d9",
+  "head_subject": "bench: record cycle 163054 (rejected, no-gate) and publish artifacts"
  },
  "summary": {
   "cycles": 394,
