@@ -275,3 +275,42 @@ def test_load_versions_reads_the_real_index(tmp_path):
     (root / "v001" / "manifest.json").write_text(json.dumps({"version": "v001"}))
     (root / "index.json").write_text(json.dumps({"versions": [{"version": "v002"}]}))
     assert [v["version"] for v in dash.load_versions(root)] == ["v001", "v002"]
+
+
+def test_a_corrupt_manifest_stops_the_build(tmp_path):
+    """A shipped release must never be dropped from the board in silence.
+
+    ``versions/vNNN/manifest.json`` is the ground truth for that version, so a
+    manifest that is present but unreadable is not "a version to skip": the
+    board, the live bundle and the release surface a human reads would all lose
+    a release with nothing printed.  A *missing* manifest stays legitimate (a
+    fresh clone has no versions dir at all), which is why the glob -- not an
+    exception -- carries that case.
+    """
+    root = tmp_path / "v"
+    for name in ("v001", "v002"):
+        (root / name).mkdir(parents=True)
+        (root / name / "manifest.json").write_text(json.dumps({"version": name}))
+    assert [v["version"] for v in dash.load_versions(root)] == ["v001", "v002"]
+
+    (root / "v002" / "manifest.json").write_text('{"version": "v002", "perf_index": 1.0')
+    with pytest.raises(ValueError, match="v002/manifest.json"):
+        dash.load_versions(root)
+
+    (root / "v002" / "manifest.json").write_text('["v002"]')
+    with pytest.raises(ValueError, match="not a JSON object"):
+        dash.load_versions(root)
+
+
+def test_an_unreadable_index_is_still_tolerated(tmp_path):
+    """The auxiliary index keeps its old trade-off: junk loses only index-only rows.
+
+    ``index.json`` is a convenience list, not ground truth -- every version's
+    record is its own ``manifest.json`` -- so a junk index must not abort a build
+    whose manifests are all readable.  Only the *manifest* half is load-bearing.
+    """
+    root = tmp_path / "v"
+    (root / "v001").mkdir(parents=True)
+    (root / "v001" / "manifest.json").write_text(json.dumps({"version": "v001"}))
+    (root / "index.json").write_text("not json at all")
+    assert [v["version"] for v in dash.load_versions(root)] == ["v001"]

@@ -259,12 +259,23 @@ def _stamp(created_at) -> str:
 def load_versions(versions_dir: Path = VERSIONS) -> list[dict]:
     versions = []
     for path in sorted(versions_dir.glob("*/manifest.json")):
+        # A manifest that is present but unreadable is not "a version we skip":
+        # it is a shipped release that would vanish from the board, the live
+        # bundle and the release surface a human reads, with nothing printed.
+        # Missing (a fresh clone, a test fixture) stays legitimate and simply
+        # yields no versions -- the glob finds nothing.
         try:
             manifest = json.loads(path.read_text())
-        except (json.JSONDecodeError, OSError):
-            continue
+        except (json.JSONDecodeError, OSError) as exc:
+            raise ValueError(
+                f"version manifest {path} is present but unreadable: {exc}; "
+                "refusing to build a dashboard that silently drops a release"
+            ) from exc
         if not isinstance(manifest, dict):
-            continue
+            raise ValueError(
+                f"version manifest {path} is not a JSON object; refusing to build "
+                "a dashboard that silently drops a release"
+            )
         manifest["_dir"] = path.parent.name
         versions.append(manifest)
     versions.sort(key=lambda v: (v.get("version") or "", v.get("created_at") or ""))
