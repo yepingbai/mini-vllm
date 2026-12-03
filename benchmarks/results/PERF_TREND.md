@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 391**
+- accepted / 总轮次：**11 / 392**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -413,6 +413,7 @@
 | 389 | `154001` | 2026-12-03T15:45:18 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: prelease_publish skipped a gate dir whenever in_flight.json existed, with no age bound, so a runner killed between run_gate:777 and the finally left a finished record the ledger never heard of and the guard could never refuse again. gate_in_flight() now skips only a marker that parses, carries created_at and reads live via check_evidence.in_flight_state (6d7bf7e). No engine, gate, threshold or golden case changed; run_gate never started. |
 | 390 | `155005` | 2026-12-03T15:54:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-surface: load_versions() skipped a shipped version manifest it could not parse, so a corrupt vNNN vanished from the dashboard, the live bundle and the release surface with a successful build. It now raises ValueError naming the path (f278e68). Only the manifest half: versions/index.json keeps its pinned auxiliary tolerance. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 391 | `160004` | 2026-12-03T16:03:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-surface follow-up: collect_seed still skipped a version manifest it could not use, and its output is embedded into live.html, so a corrupt vNNN froze a board listing one release fewer and surfaced as a stale-board mismatch instead of the corrupt file. It now raises ValueError naming the path, same predicate as 155005 (53b4197). index.json keeps its pinned tolerance. No engine, gate, threshold or golden case changed; run_gate never started. |
+| 392 | `161004` | 2026-12-03T16:14:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: the release-manifest refusal sat at step 4, after the bundle, registry and trend were written, so it left half a publish on disk. main() now has a step 0c that asks both board loaders before the first write and returns 1 naming the loader that refused (31549f9). --check hits it and --no-dashboard does not bypass it. No engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 
