@@ -1,0 +1,37 @@
+{
+  "approved": {
+    "id": "163054-evidence",
+    "kind": "release-safety",
+    "landed": {
+      "commit": "d342b55",
+      "files": [
+        "scripts/gate_registry.py",
+        "tests/test_gate_registry.py"
+      ],
+      "no_churn": "359 archived artifacts parse, so --check still reports up to date and neither committed artifact changes",
+      "predicate": "_readable_artifact: parses to a non-empty dict; else `<name> (unreadable)`",
+      "tests_added": 4
+    },
+    "single_variable": "does the registry's evidence column distinguish an artifact it can still read from a name it only sees on disk",
+    "tl_approval": "approved as the cycle's single construction; the lane re-established that only rejected/no_gate rows fall through A12, that the real archive has 0 unreadable artifacts so the committed table is byte-identical, and that a refusal here would have no remedy.",
+    "why": "The registry is the published answer to 'was this gate really run'. 161004 and 162026 both carried this item as display-level; it is the only place left where a name is accepted as proof, and the rows it covers -- rejected and no_gate -- are exactly the ones no other checker re-reads. The fix has to be honest rather than loud: keep the name, mark it unreadable, because a refusal would wedge an archive whose damage no script can repair."
+  },
+  "base_sha": "5ab8b92",
+  "branch": "bench-dev-improved-163054-agent1",
+  "carried": {
+    "full-candidate-sha": "the full candidate sha is not in the ledger at all (150001 candidate/baseline are null), so storing it needs a decision between git rev-parse at freeze time and the comparison record.",
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish.py's step 0 and left to check_evidence A15/A0; reopening it needs a refusal whose remedy is not record_ledger, so it stays carried rather than closed by a wedge.",
+    "proposal-decision-vs-ledger": "not yet checked anywhere: the ledger row's proposal_id / tl_approval are not compared against the approved id in the row's proposals_decision.json, so a row can name a proposal the decision file never approved. Needs a check_evidence id and a count contract, so it is carried rather than rushed.",
+    "record-ledger-blank-proposal": "scripts/record_ledger.py:321 defaults --proposal-id to \"\", the source of 46 blank rows; a hard-fail would reject legitimate no-construction cycles, so the honest fix is an explicit sentinel, which changes what A13 compares."
+  },
+  "cycle": "163054",
+  "filed": [
+    "163054-evidence"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. The variable is the one column of the published registry that could vouch for a proof that no longer exists. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "163054",
+  "tl_signoff": "agent1 (TL)"
+}
