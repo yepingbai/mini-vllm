@@ -56,6 +56,11 @@ def main() -> dict:
         for name in ("P_all", "P_clean", "P_r4", "P_r4_clean")
     }
 
+    # The per-cell CV rule is a hard failure independent of perf_index, and on
+    # same-code draws it fires at a measurable rate.  A candidate has to clear it
+    # too, so every option's power is multiplied by the CV-clear rate.
+    cv_rate = (calib.get("cv_breach") or {}).get("rate")
+
     rng = np.random.default_rng(SEED)
     grid = []
     for name, pool in pools.items():
@@ -80,6 +85,16 @@ def main() -> dict:
                         "+3.5%": float(sf((bar - 1.035) / se)),
                     },
                     "cost_s": 200.0 * m,
+                    "cv_clear_rate": (1.0 - cv_rate) if cv_rate is not None else None,
+                    "realized_power": {
+                        k: v * (1.0 - cv_rate) if cv_rate is not None else None
+                        for k, v in (
+                            ("+1%", float(sf((bar - 1.01) / se))),
+                            ("+2%", float(sf((bar - 1.02) / se))),
+                            ("+3.5%", float(sf((bar - 1.035) / se))),
+                            ("+5%", float(sf((bar - 1.05) / se))),
+                        )
+                    },
                 }
                 grid.append(cell)
 
@@ -128,6 +143,7 @@ def main() -> dict:
         ),
         "reps": REPS,
         "seed": SEED,
+        "cv_breach_rate": cv_rate,
         "pool_stats": {k: {"n": int(v.size), "mean": float(v.mean()), "sd": float(v.std(ddof=1))} for k, v in pools.items()},
         "shortlist": {k: {"bar": v[0], "draws": v[1]} for k, v in SHORTLIST.items()},
         "headline": headline,

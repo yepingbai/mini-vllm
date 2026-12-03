@@ -106,6 +106,12 @@ MEASURED_UNSTABLE = (
     # false for any run the harness cannot certify -- and because it is the
     # clearest recorded case that the 1.03 bar sits inside the null band.
     "111224",
+    # 122008: the tenth same-code A/A, spent deliberately instead of a doomed
+    # candidate. perf_index 0.99534 (rounds 1.0079/1.0097/0.9961/0.9955) with
+    # 12/12 exact accuracy; refused on perf_index < 1.03 and a *baseline-arm*
+    # decode_b1 ttft_cv=0.081 -- the same self-inflicted refusal 061001/111224
+    # recorded, and the draw that made the CV census 5-of-12.
+    "122008",
 )
 
 

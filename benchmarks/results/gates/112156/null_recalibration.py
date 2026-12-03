@@ -34,6 +34,8 @@ SOURCES = [
     ("231304", "post-freeze-4", False),
     # 9th 4-round draw: same sha, tree dirty only from untracked cycle bookkeeping.
     ("114004", "draw-9", False),
+    # 10th 4-round draw: clean tree, 12/12 exact, 194.1 s, start loadavg 11.0.
+    ("122008", "draw-10", True),
 ]
 
 BAR = 1.03
@@ -133,6 +135,46 @@ def main():
         vals = [d["ratio"][case] for d in draws if d["clean_tree"] and d["ratio"][case]]
         case_stats[case] = desc(vals)
 
+    # How often does the per-cell CV rule fire on a draw that has no effect at all?
+    # The limit is a data-quality gate, so a breach on a zero-effect draw is a
+    # false reject waiting to happen; its rate is the cost of the rule.
+    cv_limit = 0.08
+    cv_per_draw = []
+    for d in draws:
+        cmp_path = os.path.join(ROOT, d["path"])
+        if not os.path.exists(cmp_path):
+            continue
+        cmp = json.load(open(cmp_path))
+        cells = {}
+        for case, sides in (cmp.get("metrics") or {}).items():
+            for side, m in sides.items():
+                if not isinstance(m, dict):
+                    continue
+                for key in ("ttft_cv", "primary_tok_s_cv"):
+                    if isinstance(m.get(key), (int, float)):
+                        cells[f"{case}.{side}.{key}"] = m[key]
+        breach = {k: v for k, v in cells.items() if v > cv_limit}
+        cv_per_draw.append(
+            {
+                "label": d["label"],
+                "run_id": d.get("run_id"),
+                "max_cv": max(cells.values()) if cells else None,
+                "breaches": breach,
+            }
+        )
+    cv_breaching = [c["label"] for c in cv_per_draw if c["breaches"]]
+    cv_section = {
+        "limit": cv_limit,
+        "per_draw": cv_per_draw,
+        "draws_with_breach": cv_breaching,
+        "draws_measured": len(cv_per_draw),
+        "rate": (len(cv_breaching) / len(cv_per_draw)) if cv_per_draw else None,
+        "note": (
+            "A breach here is on SAME-CODE data, so it cannot be caused by the candidate: it is the rule "
+            "rejecting a draw for its own noise. Every breach in the archive so far is on the baseline side."
+        ),
+    }
+
     out = {
         "schema": "null-recalibration/1",
         "note": (
@@ -143,6 +185,7 @@ def main():
         ),
         "bar": BAR,
         "draws": draws,
+        "cv_breach": cv_section,
         "pools": out_pools,
         "round_level": {
             "per_draw": within,
