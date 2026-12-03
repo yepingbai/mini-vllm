@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T15:16:55+0800",
+ "generated_at": "2026-12-03T15:17:16+0800",
  "git": {
-  "branch": "bench-dev-improved-151003-agent1",
-  "head_sha": "31c172ee",
-  "head_subject": "prerelease: publish cycle 150001 artifacts"
+  "branch": "prerelease",
+  "head_sha": "fe22bb73",
+  "head_subject": "prerelease: publish cycle 151003 artifacts"
  },
  "summary": {
   "cycles": 386,
