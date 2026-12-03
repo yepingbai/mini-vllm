@@ -3041,6 +3041,124 @@ def check_ledger_index(rep, paths, index_counts=None):
         "lists: " + "; ".join(out[:5]), ipath, "")
 
 
+def check_index_board(rep, paths, board_counts=None):
+    """A27: the front board's six headline cells must be re-derivable.
+
+    ``benchmarks/results/dashboard/index.html`` is the page a reader opens
+    first, and ``make_dashboard`` fills its KPI strip from the same build model
+    that writes ``dashboard.json``.  A21 binds the same six cells on each
+    *version* card page (``versions/vNNN/dashboard.html``) but nothing read the
+    front board, so the page a reader meets first was the one page whose numbers
+    had no witness -- a stale publish, or an edit, still read as a correct board.
+
+    A27 extracts the ``kpi-value`` cells inside ``<section class="kpis">`` and
+    re-derives five of them from the archive itself: the cumulative chain from
+    the newest bundle (``:.3f`` + ``×``), the accepted/total pair from the
+    bundle count and the ledger row count, and B1/B8/prefill from the newest
+    *measured* ledger row using make_dashboard's own number rule.  The sixth
+    cell names the publish commit and is deliberately not bound (its witness is
+    git, not the archive); it is stated in the print line.  Codes:
+    ``A27-index-board-drift`` and ``A27-index-board-unreadable``.
+
+    ``board_counts`` is [boards, values compared, matched, unreadable].
+    """
+    board_counts = board_counts if board_counts is not None else []
+    board_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    ipath = os.path.join(repo, "benchmarks", "results", "dashboard", "index.html")
+    if not os.path.exists(ipath):
+        return
+    try:
+        with open(ipath, encoding="utf-8") as f:
+            page = f.read()
+    except OSError:
+        board_counts[3] += 1
+        return
+    section = page.split('<section class="kpis">', 1)
+    if len(section) != 2:
+        board_counts[3] += 1
+        return
+    cells = re.findall(r'<div class="kpi-value">(.*?)</div>',
+                       section[1].split("</section>", 1)[0], re.S)
+    if len(cells) < 5:
+        board_counts[3] += 1
+        return
+    # Each cell may carry a trailing <span class="delta ..."> badge; the drift
+    # witness is the headline figure, not the comparison badge.
+    plain = [re.sub(r"<[^>]+>", "", re.sub(
+        r'<span class="delta[^"]*">.*?</span>', "", c, flags=re.S)).strip()
+        for c in cells]
+    entries = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry["run_id"] = entry.get("run_id") or fname[:-5]
+            entries.append(entry)
+    entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    bundles = []
+    try:
+        bundles = sorted(n for n in os.listdir(vroot)
+                         if os.path.exists(os.path.join(vroot, n, "manifest.json")))
+    except OSError:
+        bundles = []
+    board_counts[0] = 1
+    out = []
+
+    def compare(where, got, want):
+        board_counts[1] += 1
+        if got == want:
+            board_counts[2] += 1
+        else:
+            out.append(f"{where}: board prints {got!r}, the archive implies {want!r}")
+
+    newest = {}
+    if bundles:
+        try:
+            with open(os.path.join(vroot, bundles[-1], "manifest.json"), encoding="utf-8") as f:
+                newest = json.load(f)
+        except (OSError, ValueError):
+            newest = {}
+    cum = _a22_num(newest.get("cumulative")) if isinstance(newest, dict) else None
+    compare("cumulative", plain[0], "\u2014" if cum is None else f"{cum:.3f}\u00d7")
+    compare("accepted / total", plain[4], f"{len(bundles)} / {len(entries)}")
+    latest = None
+    for entry in entries:
+        if any(_a22_case(entry, c, k, "out_tok_s" if k == "primary_tok_s" else None)
+               is not None for c, k in (("decode_b1", "primary_tok_s"),
+                                        ("decode_b8", "primary_tok_s"),
+                                        ("prefill_512", "ttft_p50_ms"))):
+            latest = entry
+    if latest is not None:
+        b1 = _a22_case(latest, "decode_b1", "primary_tok_s", "out_tok_s")
+        b8 = _a22_case(latest, "decode_b8", "primary_tok_s", "out_tok_s")
+        pf = _a22_case(latest, "prefill_512", "ttft_p50_ms")
+        compare("B1 decode", plain[1],
+                "\u2014" if b1 is None else _a21_fmt(b1, 2) + " tok/s")
+        compare("B8 decode", plain[2],
+                "\u2014" if b8 is None else _a21_fmt(b8, 2) + " tok/s")
+        compare("prefill 512", plain[3],
+                "\u2014" if pf is None else _a21_fmt(pf, 0) + " ms")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A27-index-board-drift",
+        "benchmarks/results/dashboard/index.html headline KPIs disagree with the "
+        "archive behind them: " + "; ".join(out[:5]), ipath, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -3396,7 +3514,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         identity_counts=None, accuracy_counts=None, approval_counts=None,
         gate_counts=None, landed_counts=None, contract_counts=None,
         kpi_counts=None, projection_counts=None, trend_counts=None,
-        versions_counts=None, live_counts=None, index_counts=None):
+        versions_counts=None, live_counts=None, index_counts=None,
+        board_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -3430,6 +3549,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     live_counts[:] = [0, 0, 0, 0]
     index_counts = index_counts if index_counts is not None else []
     index_counts[:] = [0, 0, 0, 0]
+    board_counts = board_counts if board_counts is not None else []
+    board_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -3509,6 +3630,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_live_cycles_data(rep, paths, live_counts)
     # A26 re-derives the listing the live page fetches before it reads a row.
     check_ledger_index(rep, paths, index_counts)
+    # A27 re-derives the front board's headline strip, which A21 never read.
+    check_index_board(rep, paths, board_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -3584,6 +3707,7 @@ def main(argv=None):
     versions_counts = []
     live_counts = []
     index_counts = []
+    board_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -3593,7 +3717,7 @@ def main(argv=None):
         contract_counts=contract_counts, kpi_counts=kpi_counts,
         projection_counts=projection_counts, trend_counts=trend_counts,
         versions_counts=versions_counts, live_counts=live_counts,
-        index_counts=index_counts)
+        index_counts=index_counts, board_counts=board_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -3636,6 +3760,10 @@ def main(argv=None):
     print(f"ledger-index: {index_counts[0]} index(es) considered, "
           f"{index_counts[1]} value(s) re-derived from the ledger, "
           f"{index_counts[2]} matched, {index_counts[3]} unreadable")
+    print(f"index-board: {board_counts[0]} board(s) considered, "
+          f"{board_counts[1]} headline value(s) re-derived (the publish-commit "
+          f"cell is not bound), {board_counts[2]} matched, "
+          f"{board_counts[3]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
