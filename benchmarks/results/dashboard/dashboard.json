@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T02:32:27+0800",
+ "generated_at": "2026-12-04T02:35:50+0800",
  "git": {
-  "branch": "bench-dev-improved-023001-agent1",
-  "head_sha": "61361640",
-  "head_subject": "evidence: require an artifact to declare the pytest.json it cites (A53)"
+  "branch": "prerelease",
+  "head_sha": "d0ce85c5",
+  "head_subject": "bench: record cycle 023001 (A53 suite citation declared, rejected)"
  },
  "summary": {
   "cycles": 453,
