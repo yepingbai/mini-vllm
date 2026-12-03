@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T18:33:38+0800",
+ "generated_at": "2026-12-03T18:42:59+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "75193dc0",
-  "head_subject": "bench: publish artifacts for 183006 (v011)"
+  "branch": "bench-dev-improved-184006-agent1",
+  "head_sha": "edcbb25a",
+  "head_subject": "publish: the bundle's inventory is compared with what it shipped"
  },
  "summary": {
-  "cycles": 406,
+  "cycles": 407,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -4883,6 +4883,18 @@
    "n": 406,
    "run_id": "183006",
    "created_at": "2026-12-03T18:32:25+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 407,
+   "run_id": "184006",
+   "created_at": "2026-12-03T18:42:59+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

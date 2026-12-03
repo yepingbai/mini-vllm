@@ -1,0 +1,35 @@
+{
+  "approved": {
+    "id": "184006-inventory",
+    "kind": "release-safety",
+    "landed": {
+      "archive": "11/11 bundles declare the canonical six and hold exactly them; check_evidence RESULT: PASS with no new ids",
+      "commit": "PENDING",
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_bundle_files.py"
+      ],
+      "predicate": "manifest['files'] must equal the canonical six as a set, the directory must hold exactly them, and a missing file is reported only where no other arm owns it",
+      "tests_added": 8
+    },
+    "single_variable": "whether a bundle's declared inventory is compared with what it actually shipped, or only the three files with readers are ever opened",
+    "tl_approval": "approved as the cycle's single construction; the lane showed three of the six artifacts have no reader at all, that all 11 archived bundles are complete so the arm is additive, and that 87 check_evidence tests stay green once the gap report is scoped to unowned files.",
+    "why": "A bundle is the archive's only immutable artifact, and its self-description was the last unread field with a mechanical truth behind it. The arm turns 'the bundle says it holds six files' into a verdict, and keeps one id per defect rather than double-reporting a deleted payload."
+  },
+  "base_sha": "00cb630",
+  "branch": "bench-dev-improved-184006-agent1",
+  "carried": {
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+    "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+    "unchecked-contract-halves": "manifest.contract dtype/device remain writer constants, recorded nowhere in the archive.",
+    "unread-bundle-prose": "README.md and dashboard.html are still never parsed -- the inventory arm only proves they are present, not that their rendered numbers match the manifest."
+  },
+  "cycle": "184006",
+  "filed": ["184006-inventory"],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "184006",
+  "tl_signoff": "agent1 (TL)"
+}
