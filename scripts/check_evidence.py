@@ -5517,6 +5517,80 @@ def check_ledger_artifact_decision(rep, paths, ladec_counts=None):
             f"disagreement stays advisory", target, loc(target, '"decision"'))
 
 
+def check_suite_artifact_declared(rep, paths, sudecl_counts=None):
+    """A53: an artifact that names a pytest.json must list it as a file it changed.
+
+    A modern artifact ships its suite result beside it and points at it with
+    ``test_suite.artifact``; the same artifact also enumerates what the cycle
+    touched in ``changed_files``, which A19 reads to prove the landed files are
+    listed and A50 to prove the listed paths exist.  Nothing connects the two:
+    an artifact can cite a pytest.json it does not declare, so the one file that
+    carries the numbers the release gate reads is the one file missing from the
+    cycle's own account of what it wrote.  The arm resolves the citation and
+    accepts a declared entry for the file itself or for a directory that contains
+    it, since declaring ``benchmarks/results/gates/<id>/`` is how several rows
+    name the whole gate directory.  Rows are immutable, so a miss is advisory.
+
+    ``sudecl_counts`` is [artifacts naming a suite artifact, citations resolved,
+    declared, unreadable].
+    """
+    sudecl_counts = sudecl_counts if sudecl_counts is not None else []
+    sudecl_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gate_dirs = []
+    for given in paths:
+        if not given or not os.path.isdir(given):
+            continue
+        if any(os.path.exists(os.path.join(given, c))
+               for c in ("no_gate.json", "comparison.json")):
+            gate_dirs.append(given)
+            continue
+        try:
+            gate_dirs += [os.path.join(given, n) for n in sorted(os.listdir(given))
+                          if os.path.isdir(os.path.join(given, n))]
+        except OSError:
+            continue
+    for gate_dir in gate_dirs:
+        rec = None
+        for cand in ("no_gate.json", "comparison.json", "gate.json"):
+            if os.path.exists(os.path.join(gate_dir, cand)):
+                rec = os.path.join(gate_dir, cand)
+                break
+        if rec is None:
+            continue
+        try:
+            with open(rec, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError, AttributeError):
+            sudecl_counts[3] += 1
+            continue
+        if not isinstance(d, dict):
+            continue
+        ts = d.get("test_suite")
+        if not isinstance(ts, dict):
+            continue
+        cited = ts.get("artifact")
+        if not isinstance(cited, str) or not cited.strip():
+            continue
+        name = os.path.normpath(cited.strip())
+        listed = [os.path.normpath(e.strip().rstrip("/"))
+                  for e in (d.get("changed_files") or []) if isinstance(e, str) and e.strip()]
+        sudecl_counts[0] += 1
+        sudecl_counts[1] += 1
+        if any(name == e or name.startswith(e + os.sep) for e in listed):
+            sudecl_counts[2] += 1
+            continue
+        cyc = str(d.get("cycle") or d.get("run_id") or os.path.basename(gate_dir))
+        add(rep, cyc, "WARN", "A53-suite-artifact-undeclared",
+            f"{os.path.basename(gate_dir)} names {cited} as the pytest.json its "
+            f"test_suite was read from, but changed_files does not declare that "
+            f"file or a directory containing it; the row is immutable, so the miss "
+            f"stays advisory", rec, loc(rec, '"test_suite"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -6382,7 +6456,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rowclaim_counts=None, csvid_counts=None, regdigest_counts=None,
         regproj_counts=None, regtally_counts=None, regg4_counts=None,
         tsarith_counts=None, regev_counts=None, cfexist_counts=None,
-        laperf_counts=None, ladec_counts=None):
+        laperf_counts=None, ladec_counts=None, sudecl_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -6468,6 +6542,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     laperf_counts[:] = [0, 0, 0, 0]
     ladec_counts = ladec_counts if ladec_counts is not None else []
     ladec_counts[:] = [0, 0, 0, 0]
+    sudecl_counts = sudecl_counts if sudecl_counts is not None else []
+    sudecl_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -6585,6 +6661,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ledger_artifact_perf_index(rep, paths, laperf_counts)
     # A52 binds a ledger row's verdict to the artifact it cites.
     check_ledger_artifact_decision(rep, paths, ladec_counts)
+    # A53 binds an artifact's suite citation to the files it says it changed.
+    check_suite_artifact_declared(rep, paths, sudecl_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -6699,6 +6777,7 @@ def main(argv=None):
     cfexist_counts = []
     laperf_counts = []
     ladec_counts = []
+    sudecl_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -6722,7 +6801,7 @@ def main(argv=None):
         regtally_counts=regtally_counts, regg4_counts=regg4_counts,
         tsarith_counts=tsarith_counts, regev_counts=regev_counts,
         cfexist_counts=cfexist_counts, laperf_counts=laperf_counts,
-        ladec_counts=ladec_counts)
+        ladec_counts=ladec_counts, sudecl_counts=sudecl_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -6832,6 +6911,9 @@ def main(argv=None):
     print(f"ledger-decision: {ladec_counts[0]} row(s) resolved to an artifact, "
           f"{ladec_counts[1]} verdict(s) compared with it, "
           f"{ladec_counts[2]} matched, {ladec_counts[3]} unreadable")
+    print(f"suite-artifact-declared: {sudecl_counts[0]} artifact(s) name a suite "
+          f"artifact, {sudecl_counts[1]} citation(s) resolved against changed_files, "
+          f"{sudecl_counts[2]} declared, {sudecl_counts[3]} unreadable")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
