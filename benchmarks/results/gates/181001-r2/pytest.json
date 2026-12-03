@@ -1,0 +1,9 @@
+{
+  "summary": "1377 passed, 1 warning in 52.4s",
+  "passed": 1377,
+  "failed": 0,
+  "elapsed_s": 52.4,
+  "command": "python -m pytest -q",
+  "run_id": "181001-r2",
+  "note": "Full suite on bench-dev-improved-181001-r2-agent1 with the row-sourced contract in place: 1367 baseline + 10 new tests."
+}
