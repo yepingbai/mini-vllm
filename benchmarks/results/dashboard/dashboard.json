@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T16:03:44+0800",
+ "generated_at": "2026-12-03T16:03:52+0800",
  "git": {
-  "branch": "bench-dev-improved-160004-agent1",
-  "head_sha": "53b41973",
-  "head_subject": "live dash: refuse to embed a seed that silently drops a release"
+  "branch": "prerelease",
+  "head_sha": "10ff3030",
+  "head_subject": "bench: record cycle 160004 (rejected, no-gate) and publish artifacts"
  },
  "summary": {
   "cycles": 391,
