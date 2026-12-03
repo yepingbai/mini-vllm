@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T20:16:13+0800",
+ "generated_at": "2026-12-03T20:16:14+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "7d19142c",
-  "head_subject": "cycle 201001: A23 trend-report projection (rejected, no_gate)"
+  "head_sha": "da09d903",
+  "head_subject": "bench: publish artifacts for 201001 (v011)"
  },
  "summary": {
   "cycles": 416,
