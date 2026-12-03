@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T11:45:47+0800",
+ "generated_at": "2026-12-03T11:52:34+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "6636f2d0",
-  "head_subject": "bench(114004): 9th same-sha A/A draw lands in the null band and confirms the model"
+  "head_sha": "b96ff6e1",
+  "head_subject": "decide(gate): one table to vote on -- bar x independent draws, and what the shipped rule is actually worth"
  },
  "summary": {
-  "cycles": 365,
+  "cycles": 366,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9920686714359063,
@@ -4397,6 +4397,18 @@
    "b1": 16.205958946455237,
    "b8": 80.58270580723504,
    "prefill_ms": 895.8292221650481,
+   "perf_ok": false
+  },
+  {
+   "n": 366,
+   "run_id": "115006-r2",
+   "created_at": "2026-12-03T11:52:23+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
    "perf_ok": false
   }
  ],
