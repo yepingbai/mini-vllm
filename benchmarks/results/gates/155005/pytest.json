@@ -1,0 +1,9 @@
+{
+  "summary": "1309 passed, 1 warning",
+  "passed": 1309,
+  "failed": 0,
+  "elapsed_s": 50.2,
+  "command": "python -m pytest -q",
+  "run_id": "155005",
+  "note": "full suite green on branch bench-dev-improved-155005-agent1 with load_versions() raising on a present-but-unreadable manifest and two new tests in tests/test_dashboard.py; 1307 baseline + 2 new tests, no engine file touched"
+}
