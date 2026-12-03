@@ -37,11 +37,11 @@
  "test_suite": {
   "artifact": "benchmarks/results/gates/203024/pytest.json",
   "baseline": 1503,
-  "delta": 6,
+  "delta": 11,
   "failed": 0,
-  "note": "full suite on branch bench-dev-improved-203024-agent1 with the live-bundle arm in place (1509 = 1503 baseline + 6 new tests).",
-  "passed": 1509,
-  "raw": "1509 passed, 1 warning"
+  "note": "full suite on prerelease after this cycle was rebased onto 78b8c01 (a concurrent --static feature that landed on prerelease mid-cycle and added 5 tests): 1503 baseline + 5 from 78b8c01 + 6 new A25 tests = 1514.",
+  "passed": 1514,
+  "raw": "1514 passed, 1 warning"
  },
  "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file, committed at 8864b2a; git status --porcelain otherwise shows only benchmarks/results/gates/203024/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
  "timed_path_untouched": true
