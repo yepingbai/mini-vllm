@@ -5591,6 +5591,113 @@ def check_suite_artifact_declared(rep, paths, sudecl_counts=None):
             f"stays advisory", rec, loc(rec, '"test_suite"'))
 
 
+_DOC_CITE = re.compile(
+    r"([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:py|md|json|sh)):(\d+)(?:\s*[-\u2013]\s*(\d+))?")
+_DOC_SKIP = {".git", "__pycache__", "node_modules", ".orchestrator", ".venv",
+             "dsh_output", ".dsh-ppt", ".mypy_cache", ".pytest_cache", "htmlcov"}
+
+
+def _doc_basename_index(repo):
+    """Every source file under `repo` keyed by basename, for bare citations."""
+    index = {}
+    for base, dirs, files in os.walk(repo):
+        dirs[:] = [d for d in dirs if d not in _DOC_SKIP]
+        for name in files:
+            if name.endswith((".py", ".md", ".json", ".sh")):
+                index.setdefault(name, []).append(os.path.join(base, name))
+    return index
+
+
+def _doc_line_count(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return sum(1 for _ in f)
+    except OSError:
+        return 0
+
+
+def check_doc_line_citations(rep, paths, doccite_counts=None):
+    """A54: a document's ``file.py:NNN`` must point at lines that are there.
+
+    The runbook argues its own rules by citing the code by line number -- the
+    cube root at ``run_gate.py:235``, the consistency window at ``:501-511``, the
+    sentinel filter at ``:105-107``.  Those citations are the reason a reader
+    trusts the prose, and nothing re-reads them: an arm that checks numbers
+    checks the *archive*, never the docs, and a refactor that shifts
+    ``run_gate.py`` by sixty lines leaves every citation pointing at unrelated
+    code while the whole suite stays green.  This arm resolves each citation in
+    ``docs/**/*.md`` against the tree -- a bare basename only when exactly one
+    file carries that name -- and reports the ones whose file cannot be found
+    unambiguously or whose line range runs past the end of the file.  It reads
+    only line counts, so it cannot judge whether the cited line still *says* what
+    the prose claims; it catches the citation that no longer addresses the file
+    at all, which is the failure a moved line produces.
+
+    ``doccite_counts`` is [documents citing code, citations found, resolved
+    inside the file, unresolved or out of range].
+    """
+    doccite_counts = doccite_counts if doccite_counts is not None else []
+    doccite_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    docs = os.path.join(repo, "docs")
+    if not os.path.isdir(docs):
+        return
+    index = None
+    for base, dirs, files in os.walk(docs):
+        dirs[:] = [d for d in dirs if d not in _DOC_SKIP]
+        for name in sorted(files):
+            if not name.endswith(".md"):
+                continue
+            doc = os.path.join(base, name)
+            try:
+                with open(doc, encoding="utf-8", errors="replace") as f:
+                    lines = f.read().splitlines()
+            except OSError:
+                continue
+            if not any(_DOC_CITE.search(line) for line in lines):
+                continue
+            doccite_counts[0] += 1
+            for lineno, text in enumerate(lines, 1):
+                for m in _DOC_CITE.finditer(text):
+                    cited = m.group(1)
+                    first = int(m.group(2))
+                    doccite_counts[1] += 1
+                    target = cited if os.path.isabs(cited) else os.path.join(repo, cited)
+                    if not os.path.exists(target):
+                        if index is None:
+                            index = _doc_basename_index(repo)
+                        cands = index.get(os.path.basename(cited)) or []
+                        if len(cands) != 1:
+                            doccite_counts[3] += 1
+                            add(rep, os.path.basename(doc), "WARN",
+                                "A54-citation-unresolved",
+                                f"{os.path.relpath(doc, repo)} cites {m.group(0)!r} "
+                                f"at line {lineno}, but {cited!r} is not in the tree "
+                                f"and {len(cands)} file(s) carry that basename, so "
+                                f"the reader is sent nowhere; documentation is not "
+                                f"frozen evidence, so the miss stays advisory",
+                                doc, f":{lineno}")
+                            continue
+                        target = cands[0]
+                    hi = int(m.group(3)) if m.group(3) else first
+                    have = _doc_line_count(target)
+                    if first < 1 or hi > have:
+                        doccite_counts[3] += 1
+                        add(rep, os.path.basename(doc), "WARN",
+                            "A54-citation-out-of-range",
+                            f"{os.path.relpath(doc, repo)} line {lineno} cites "
+                            f"{m.group(0)!r}, but "
+                            f"{os.path.relpath(target, repo)} has only {have} "
+                            f"line(s), so the citation addresses code that moved; "
+                            f"documentation is not frozen evidence, so the miss "
+                            f"stays advisory", doc, f":{lineno}")
+                        continue
+                    doccite_counts[2] += 1
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -6456,7 +6563,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rowclaim_counts=None, csvid_counts=None, regdigest_counts=None,
         regproj_counts=None, regtally_counts=None, regg4_counts=None,
         tsarith_counts=None, regev_counts=None, cfexist_counts=None,
-        laperf_counts=None, ladec_counts=None, sudecl_counts=None):
+        laperf_counts=None, ladec_counts=None, sudecl_counts=None,
+        doccite_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -6544,6 +6652,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     ladec_counts[:] = [0, 0, 0, 0]
     sudecl_counts = sudecl_counts if sudecl_counts is not None else []
     sudecl_counts[:] = [0, 0, 0, 0]
+    doccite_counts = doccite_counts if doccite_counts is not None else []
+    doccite_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -6663,6 +6773,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ledger_artifact_decision(rep, paths, ladec_counts)
     # A53 binds an artifact's suite citation to the files it says it changed.
     check_suite_artifact_declared(rep, paths, sudecl_counts)
+    # A54 binds a document's line-number citations to the code they point at.
+    check_doc_line_citations(rep, paths, doccite_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -6778,6 +6890,7 @@ def main(argv=None):
     laperf_counts = []
     ladec_counts = []
     sudecl_counts = []
+    doccite_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -6801,7 +6914,8 @@ def main(argv=None):
         regtally_counts=regtally_counts, regg4_counts=regg4_counts,
         tsarith_counts=tsarith_counts, regev_counts=regev_counts,
         cfexist_counts=cfexist_counts, laperf_counts=laperf_counts,
-        ladec_counts=ladec_counts, sudecl_counts=sudecl_counts)
+        ladec_counts=ladec_counts, sudecl_counts=sudecl_counts,
+        doccite_counts=doccite_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -6914,6 +7028,9 @@ def main(argv=None):
     print(f"suite-artifact-declared: {sudecl_counts[0]} artifact(s) name a suite "
           f"artifact, {sudecl_counts[1]} citation(s) resolved against changed_files, "
           f"{sudecl_counts[2]} declared, {sudecl_counts[3]} unreadable")
+    print(f"doc-citations: {doccite_counts[0]} document(s) cite code by line, "
+          f"{doccite_counts[1]} citation(s) resolved against the tree, "
+          f"{doccite_counts[2]} inside the file, {doccite_counts[3]} unresolved")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
