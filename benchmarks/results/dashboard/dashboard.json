@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T00:32:01+0800",
+ "generated_at": "2026-12-04T00:32:02+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "05c70128",
-  "head_subject": "cycle 002002: ledger row, gate artifacts and regenerated dashboards (dashboard range-cell arm)"
+  "head_sha": "96956215",
+  "head_subject": "bench: publish artifacts for 002002 (v011)"
  },
  "summary": {
   "cycles": 440,
