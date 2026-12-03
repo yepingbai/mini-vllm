@@ -230,6 +230,31 @@ def _ledger_entry(run_id: str, ledger_dir: Path = LEDGER) -> str:
         return str(path)
 
 
+def _baseline_ref(cycle: dict) -> str:
+    """The ``--baseline-ref`` the row's own gate argv recorded, else ``prerelease``.
+
+    ``manifest["baseline_ref"]`` used to be the string literal "prerelease".  That
+    is right whenever the gate ran against prerelease -- which every archived
+    cycle does -- but it is a claim the writer cannot check, so a gate measured
+    against another ref would freeze a manifest naming the wrong comparison.  The
+    row's ``provenance.argv`` is the record: two of the eleven accepted rows carry
+    the flag (the others predate provenance or omitted it, and
+    ``run_gate.py --baseline-ref`` defaults to prerelease), so the literal stays
+    as the fallback rather than becoming a refusal.
+    """
+    provenance = cycle.get("provenance") if isinstance(cycle.get("provenance"), dict) else {}
+    argv = provenance.get("argv")
+    if not isinstance(argv, list):
+        return "prerelease"
+    for index, item in enumerate(argv):
+        text = str(item)
+        if text == "--baseline-ref" and index + 1 < len(argv):
+            return str(argv[index + 1])
+        if text.startswith("--baseline-ref="):
+            return text.split("=", 1)[1]
+    return "prerelease"
+
+
 def _gate_bar(cycle: dict) -> float:
     """The perf bar the row itself recorded, or the module constant if it did not.
 
@@ -431,7 +456,7 @@ def build_bundle(
         "cumulative": cycle["cumulative"],
         "candidate_sha": cycle.get("sha") or "",
         "baseline_sha": cycle.get("base_sha") or "",
-        "baseline_ref": "prerelease",
+        "baseline_ref": _baseline_ref(cycle),
         "proposal_id": cycle.get("proposal_id") or "",
         "agent": cycle.get("agent") or "",
         "accuracy": _accuracy_text(cycle.get("accuracy")),

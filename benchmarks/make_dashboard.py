@@ -236,6 +236,10 @@ def load_cycles(ledger_dir: Path = LEDGER) -> list[dict]:
             # module constant GATE as the bar the release cleared, so the record
             # cited today's threshold instead of the one the row was judged on.
             "config": entry.get("config") if isinstance(entry.get("config"), dict) else {},
+            # Carried for version_snapshot: the frozen bundle used to hardcode
+            # baseline_ref="prerelease", so a gate measured against any other ref
+            # still froze a manifest claiming prerelease.
+            "provenance": entry.get("provenance") if isinstance(entry.get("provenance"), dict) else {},
             "sha": _short_sha((entry.get("candidate") or {}).get("sha")),
             "base_sha": _short_sha((entry.get("baseline") or {}).get("sha")),
             "reason": str(entry.get("reason") or ""),

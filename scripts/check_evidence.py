@@ -972,6 +972,21 @@ def _a13_cv_max(row):
     return None if cv is None else round(cv * 100, 2)
 
 
+def _a13_baseline_ref(row):
+    """``provenance.argv``'s ``--baseline-ref``, or ``None`` when the row did not record one."""
+    provenance = row.get("provenance") if isinstance(row.get("provenance"), dict) else {}
+    argv = provenance.get("argv")
+    if not isinstance(argv, list):
+        return None
+    for index, item in enumerate(argv):
+        text = str(item)
+        if text == "--baseline-ref" and index + 1 < len(argv):
+            return str(argv[index + 1])
+        if text.startswith("--baseline-ref="):
+            return text.split("=", 1)[1]
+    return None
+
+
 def _a13_gate(row):
     """``config.min_perf_index`` as the row recorded it, or ``None``.
 
@@ -1029,6 +1044,11 @@ def _a13_manifest_drift(row, manifest, run_id):
     if manifest.get("accuracy") != exp["accuracy"]:
         out.append(f"accuracy: bundle {manifest.get('accuracy')!r} vs row "
                    f"{exp['accuracy']!r}")
+    # Which baseline the ratios compare against: a literal in the writer, a
+    # recorded flag in the row's argv.  Compared only where the row recorded it.
+    ref_want = _a13_baseline_ref(row)
+    if ref_want is not None and manifest.get("baseline_ref") != ref_want:
+        out.append(f"baseline_ref: bundle {manifest.get('baseline_ref')!r} vs row {ref_want!r}")
     # The bar the release claims to have cleared: re-read from the row when the
     # row recorded one, so a bundle cannot quietly claim a looser threshold.
     gate_want = _a13_gate(row)
