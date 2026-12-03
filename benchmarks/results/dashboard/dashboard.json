@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T21:46:49+0800",
+ "generated_at": "2026-12-03T21:46:50+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "0e78fb15",
-  "head_subject": "bench: record cycle 214003 -- A32 binds the heat body's ratios and tips"
+  "head_sha": "76c68922",
+  "head_subject": "bench: publish artifacts for 214003 (v011)"
  },
  "summary": {
   "cycles": 425,
