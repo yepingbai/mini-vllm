@@ -4785,6 +4785,9 @@ def _version_rows(root):
 A41_ROW = re.compile(r'<tr id="cycle-([^"]+)" class="row ([a-z]+)" '
                      r'data-decision="([a-z]+)"')
 A41_PERF = re.compile(r'<td class="num (?:ok|bad|na)?">([0-9]+\.[0-9]+|\u2014)</td>')
+A41_CV = re.compile(r'<td class="num([^"]*)">([0-9.]+%|\u2014)</td>'
+                     r'(?=<td class="num[^"]*">(?:[0-9]+/[0-9]+|\u2014)</td>'
+                     r'(?=<td class="reason"|</tr>))')
 A41_ACC = re.compile(r'<td class="num[^"]*">([0-9]+/[0-9]+|\u2014)</td>'
                      r'(?=<td class="reason"|</tr>)')
 A41_TOTAL = re.compile(r'合入 / 总轮次</div><div class="kpi-value">([0-9]+)\s*/\s*'
@@ -4793,6 +4796,32 @@ A41_BADGE = re.compile(r'<span class="badge">([0-9A-Za-z_-]+) · ×([0-9.]+) · 
                        r'截至第 ([0-9]+) 轮</span>')
 A41_CHAIN = re.compile(r'累计链乘（非端到端）</div><div class="kpi-value">'
                        r'([0-9.]+)×')
+
+
+def _a41_cv_max(row):
+    """The CV ceiling the writer printed in a frozen row, re-derived.
+
+    ``make_dashboard`` takes, for each gate case, the larger of the two sides'
+    CV under that case's own key (``primary_tok_s_cv`` for the token-rate cases,
+    ``ttft_cv`` for prefill) and then the largest of those three, printing it at
+    one decimal of a percent, or a dash when no case recorded one.  A41 read the
+    decision, the gate index and the accuracy cell; this cell sat between the
+    last two and was read by nothing.
+    """
+    metrics = row.get("metrics") if isinstance(row.get("metrics"), dict) else {}
+    cv = None
+    for case, kind in A13_BUNDLE_CASES:
+        block = metrics.get(case)
+        if not isinstance(block, dict):
+            continue
+        key = "primary_tok_s_cv" if kind == "tok_s" else "ttft_cv"
+        for side in (block.get("baseline"), block.get("candidate")):
+            if not isinstance(side, dict):
+                continue
+            value = _a13_float(side.get(key))
+            if value is not None and (cv is None or value > cv):
+                cv = value
+    return cv
 
 
 def check_version_dashboard(rep, paths, vdash_counts=None):
@@ -4852,14 +4881,16 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
             chunk = text[m.start():tail]
             perf = A41_PERF.search(chunk)
             acc = A41_ACC.search(chunk)
+            cv = A41_CV.search(chunk)
             rows.append((m.group(1), m.group(2), m.group(3),
                          perf.group(1) if perf else None,
-                         acc.group(1) if acc else None))
+                         acc.group(1) if acc else None,
+                         (cv.group(1), cv.group(2)) if cv else None))
         if [r[0] for r in rows if r[0] not in index]:
             vdash_counts[3] += 1
             continue
         vdash_counts[0] += 1
-        for run_id, cls, dec, perf, acc in rows:
+        for run_id, cls, dec, perf, acc, cv in rows:
             row = index[run_id]
             truth = str(row.get("decision") or "")
             for name, seen in (("row class", cls), ("data-decision", dec)):
@@ -4898,6 +4929,22 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
             if isinstance(ainfo, dict) and ainfo.get("exact") is not None \
                     and ainfo.get("total") is not None:
                 acc_want = f"{ainfo['exact']}/{ainfo['total']}"
+            # The CV cell is the ninth value of the row and the last numeric one:
+            # the writer prints the largest per-case CV at one decimal of a
+            # percent, marks it bad above the frozen 8% ceiling, and prints a dash
+            # where no case recorded a CV.
+            cw = _a41_cv_max(row)
+            cv_want = "\u2014" if cw is None else f"{cw * 100:.1f}%"
+            cv_cls_want = "bad" if cw is not None and cw > 0.08 else ""
+            vdash_counts[1] += 1
+            if cv is None:
+                out.append(f"{version}: {run_id} prints no CV cell, the row's cases say "
+                           f"{cv_want!r}")
+            elif cv[1] == cv_want and cv[0].strip() == cv_cls_want:
+                vdash_counts[2] += 1
+            else:
+                out.append(f"{version}: {run_id} prints CV {cv[1]!r} class {cv[0].strip()!r}, the "
+                           f"row's cases say {cv_want!r} class {cv_cls_want!r}")
             vdash_counts[1] += 1
             if acc is None:
                 out.append(f"{version}: {run_id} prints no accuracy cell, the row says "
