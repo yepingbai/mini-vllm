@@ -4790,6 +4790,9 @@ A41_CV = re.compile(r'<td class="num([^"]*)">([0-9.]+%|\u2014)</td>'
                      r'(?=<td class="reason"|</tr>))')
 A41_ACC = re.compile(r'<td class="num[^"]*">([0-9]+/[0-9]+|\u2014)</td>'
                      r'(?=<td class="reason"|</tr>)')
+# The reason cell carries the row's own prose twice: the full text in the title
+# and the first 150 characters (plus an ellipsis) in the body.
+A41_REASON = re.compile(r'<td class="reason"(?: title="([^"]*)")?>(.*?)</td>', re.S)
 A41_TOTAL = re.compile(r'合入 / 总轮次</div><div class="kpi-value">([0-9]+)\s*/\s*'
                        r'([0-9]+)</div>')
 A41_BADGE = re.compile(r'<span class="badge">([0-9A-Za-z_-]+) · ×([0-9.]+) · '
@@ -4833,6 +4836,12 @@ def _a41_range(row, case, kind, digits):
                                     ("down" if ratio < 0.999 else ""))
     return (f'<span class="muted">{_a41_fmt(before, digits)}</span> \u2192 '
             f'<span class="{cls}">{_a41_fmt(after, digits)}</span>')
+
+
+def _a41_reason(row):
+    """The prose a frozen row prints for itself: body at 150 chars, full title."""
+    reason = str(row.get("reason") or "").strip()
+    return (reason[:150] + "\u2026" if len(reason) > 150 else reason), reason
 
 
 def _a41_case_cells(cells):
@@ -4935,16 +4944,18 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
             acc = A41_ACC.search(chunk)
             cv = A41_CV.search(chunk)
             cells = [m.group(1) for m in re.finditer(r"<td[^>]*>(.*?)</td>", chunk, re.S)]
+            rc = A41_REASON.search(chunk)
             rows.append((m.group(1), m.group(2), m.group(3),
                          perf.group(1) if perf else None,
                          acc.group(1) if acc else None,
                          (cv.group(1), cv.group(2)) if cv else None,
-                         _a41_case_cells(cells)))
+                         _a41_case_cells(cells),
+                         (rc.group(1) or "", rc.group(2)) if rc else None))
         if [r[0] for r in rows if r[0] not in index]:
             vdash_counts[3] += 1
             continue
         vdash_counts[0] += 1
-        for run_id, cls, dec, perf, acc, cv, cells in rows:
+        for run_id, cls, dec, perf, acc, cv, cells, reason_cell in rows:
             row = index[run_id]
             truth = str(row.get("decision") or "")
             for name, seen in (("row class", cls), ("data-decision", dec)):
@@ -5001,6 +5012,23 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
                 else:
                     out.append(f"{version}: {run_id} prints {case} as {seen!r}, the row "
                                f"says {want!r}")
+            # The reason cell is the row's own prose, printed twice: the body
+            # truncates at 150 characters with an ellipsis, the title keeps it all.
+            want_short, want_full = _a41_reason(row)
+            if reason_cell is None:
+                vdash_counts[1] += 2
+                out.append(f"{version}: {run_id} prints no reason cell, the row's own "
+                           f"reason is {want_full[:60]!r}")
+            else:
+                for label, seen, want_text in (
+                        ("reason", _html.unescape(reason_cell[1]).strip(), want_short),
+                        ("reason title", _html.unescape(reason_cell[0]), want_full)):
+                    vdash_counts[1] += 1
+                    if seen == want_text:
+                        vdash_counts[2] += 1
+                    else:
+                        out.append(f"{version}: {run_id} prints {label} {seen[:60]!r}, "
+                                   f"the row says {want_text[:60]!r}")
             vdash_counts[1] += 1
             if cv is None:
                 out.append(f"{version}: {run_id} prints no CV cell, the row's cases say "
