@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T22:01:23+0800",
+ "generated_at": "2026-12-03T22:02:59+0800",
  "git": {
-  "branch": "bench-dev-improved-220003-r2-agent1",
-  "head_sha": "aaaee009",
-  "head_subject": "check_evidence: bind dashboard.json's summary row and its deltas (A34)"
+  "branch": "prerelease",
+  "head_sha": "c7384aaf",
+  "head_subject": "bench: record cycle 220003-r2 -- A34 binds the board summary's row and deltas"
  },
  "summary": {
   "cycles": 427,
