@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T21:53:42+0800",
+ "generated_at": "2026-12-03T21:53:43+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "82dcebcc",
-  "head_subject": "bench: record cycle 215001 -- A33 binds the board's cumulative chain"
+  "head_sha": "6a306606",
+  "head_subject": "bench: publish artifacts for 215001 (v011)"
  },
  "summary": {
   "cycles": 426,
