@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T19:43:03+0800",
+ "generated_at": "2026-12-03T19:57:31+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "cebb8615",
-  "head_subject": "bench: publish artifacts for 194001 (v011)"
+  "branch": "bench-dev-improved-195002-agent1",
+  "head_sha": "7677e2a2",
+  "head_subject": "check_evidence: bind the dashboard headline KPI block to the bundle (A21)"
  },
  "summary": {
-  "cycles": 413,
+  "cycles": 414,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -4967,6 +4967,18 @@
    "n": 413,
    "run_id": "194001",
    "created_at": "2026-12-03T19:41:36+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 414,
+   "run_id": "195002",
+   "created_at": "2026-12-03T19:57:26+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
