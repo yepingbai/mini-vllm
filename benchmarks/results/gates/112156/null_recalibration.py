@@ -32,6 +32,8 @@ SOURCES = [
     ("122003", "post-freeze-2", True),
     ("200739", "post-freeze-3", False),
     ("231304", "post-freeze-4", False),
+    # 9th 4-round draw: same sha, tree dirty only from untracked cycle bookkeeping.
+    ("114004", "draw-9", False),
 ]
 
 BAR = 1.03
