@@ -5262,6 +5262,8 @@ def check_test_suite_arithmetic(rep, paths, tsarith_counts=None):
                 d = json.load(f)
         except (OSError, ValueError, AttributeError):
             continue
+        if not isinstance(d, dict):
+            continue
         ts = d.get("test_suite") if isinstance(d.get("test_suite"), dict) else {}
         passed = ts.get("passed")
         if not num(passed):
