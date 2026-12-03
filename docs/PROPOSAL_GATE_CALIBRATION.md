@@ -214,7 +214,10 @@ sd 只有 1.35%。这与 BC1-E1 的「每 op 约 5 µs 环境税」同构：搬�
 被超时砍掉，故「钉核能否消除发作期」**没有结论**；下一轮第一件事是把它跑完（并记录钉核后
 是否还有搬核/发作期）。
 
-证据 `benchmarks/results/gates/082007/{b1_step_placement.py,b1_step_placement_unpinned.json,b1_step_placement_summary.json}`。
+**`083004` 补记**：同一脚本 12 窗口未钉核 sd 4.2%、最大窗口间跌幅 −8.69% 之后净变化 −0.52%
+（再次无持久阶跃）；钉核支两次（`0-7` = 4 物理核、`0,2,4,…,14` = 8 物理核各取一逻辑）都 **>200 s
+未完成**，即 8 线程钉在恰好 8 个 CPU 上会让引擎灾难性变慢（疑 OMP 自旋饿死驱动线程）。故「钉核」
+这条仪器路线在**朴素形式下**已作废（BC1-E6），要重试必须给余量或关自旋。证据 `benchmarks/results/gates/082007/{b1_step_placement.py,b1_step_placement_unpinned.json,b1_step_placement_summary.json}`。
 
 ## 3. 建议
 
