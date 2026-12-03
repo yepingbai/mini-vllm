@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T01:45:17+0800",
+ "generated_at": "2026-12-04T01:45:18+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "dac946a7",
-  "head_subject": "bench: record 014012 -- A49 binds the evidence each registry row names"
+  "head_sha": "c009e6e9",
+  "head_subject": "bench: publish artifacts for 014012 (v011)"
  },
  "summary": {
   "cycles": 448,
