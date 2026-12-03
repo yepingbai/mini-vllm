@@ -1108,6 +1108,28 @@ def _a13_manifest_drift(row, manifest, run_id):
     gate_want = _a13_gate(row)
     if gate_want is not None and _a13_float(manifest.get("gate")) != gate_want:
         out.append(f"gate: bundle {manifest.get('gate')!r} vs row {gate_want!r}")
+    # ``reason``: the bundle states why the release was cut, cut to 600 chars by
+    # a bare slice with nothing to mark the cut -- so a reader could not tell a
+    # whole reason from half of one, and the ledger keeps the whole string.  What
+    # is checkable without rewriting an archived bundle is that the frozen text
+    # is a prefix of the row's (a rewrite that is not a prefix is drift, in every
+    # era), and -- where the key exists -- that the recorded length and the
+    # truncation flag agree with the row.  v001-v011 predate the keys.
+    row_reason = str(row.get("reason") or "")
+    frozen_reason = manifest.get("reason")
+    frozen_reason = frozen_reason if isinstance(frozen_reason, str) else ""
+    if not row_reason.startswith(frozen_reason):
+        out.append(f"reason: bundle {frozen_reason!r} is not a prefix of row "
+                   f"{row_reason!r}")
+    if "reason_chars" in manifest:
+        chars = manifest.get("reason_chars")
+        if chars != len(row_reason):
+            out.append(f"reason_chars: bundle {chars!r} vs row {len(row_reason)!r}")
+    if "reason_truncated" in manifest:
+        cut = frozen_reason != row_reason
+        if manifest.get("reason_truncated") is not cut:
+            out.append(f"reason_truncated: bundle {manifest.get('reason_truncated')!r} "
+                       f"vs row {cut!r}")
     # ``cv_max`` is the ninth copied scalar and the only one this function did
     # not re-read: the bundle is the sole witness of the dispersion the gate was
     # judged on, so a rewritten ceiling left every verdict untouched.  The

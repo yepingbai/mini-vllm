@@ -55,6 +55,10 @@ from benchmarks.make_dashboard import (  # noqa: E402
 )
 
 INDEX = "index.json"
+# ``manifest["reason"]`` is capped for display.  The cap used to be a bare
+# ``[:600]`` with no marker, so a long reason was frozen as a partial sentence
+# that nothing on disk distinguished from a complete one.
+REASON_LIMIT = 600
 BUNDLE_FILES = (
     "manifest.json",
     "ledger.jsonl",
@@ -314,6 +318,26 @@ def _contract(cycle: dict) -> dict:
     return contract
 
 
+def _reason_full(cycle: dict) -> str:
+    """The row's whole ``reason``, before the display cap."""
+    return str(cycle.get("reason") or "")
+
+
+def _reason(cycle: dict) -> str:
+    """The reason as frozen: at most ``REASON_LIMIT`` chars.
+
+    The bundle states why the release was cut, and the ledger keeps the whole
+    sentence.  The manifest used to cut at 600 with nothing to say it had, so a
+    reader could not tell half a reason from a whole one -- nine of the eleven
+    archived reasons fit, and v010's does not (600 of 634 chars, frozen that
+    way).  The cap stays, because the bundle is immutable and the text is for
+    display; what changes is that the writer now records the original length and
+    whether it cut, so the truncation is a fact in the bundle instead of a
+    silence.
+    """
+    return _reason_full(cycle)[:REASON_LIMIT]
+
+
 def _accuracy_text(accuracy) -> str:
     if not isinstance(accuracy, dict):
         return ""
@@ -510,7 +534,9 @@ def build_bundle(
         "agent": cycle.get("agent") or "",
         "accuracy": _accuracy_text(cycle.get("accuracy")),
         "cv_max": round(cycle["cv_max"] * 100, 2) if _num(cycle.get("cv_max")) else None,
-        "reason": (cycle.get("reason") or "")[:600],
+        "reason": _reason(cycle),
+        "reason_chars": len(_reason_full(cycle)),
+        "reason_truncated": len(_reason_full(cycle)) > REASON_LIMIT,
         "cases": {
             case: {
                 "baseline": _num(metrics[case]["baseline"]),
