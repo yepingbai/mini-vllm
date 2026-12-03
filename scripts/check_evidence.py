@@ -4728,6 +4728,15 @@ def check_version_readme(rep, paths, vreadme_counts=None):
                     ("candidate 2dp", got[1], round(c, 2) if c is not None else None),
                     ("ratio 4dp", got[2], round(ratio, 4) if ratio is not None else None)):
                 checked.append((f"{label} {slot}", _a22_num(seen), truth))
+        # The accuracy line is the page's own claim that the candidate was
+        # checked, and it was read by nothing: a frozen version could print 12/12
+        # beside a row that recorded 9/12 and still ship.
+        acc = row.get("accuracy") if isinstance(row.get("accuracy"), dict) else {}
+        a_exact, a_total = _a22_num(acc.get("exact")), _a22_num(acc.get("total"))
+        checked.append(("accuracy",
+                        take(r"\u7cbe\u5ea6\uff1a([0-9]+/[0-9]+)"),
+                        (f"{int(a_exact)}/{int(a_total)}"
+                         if a_exact is not None and a_total is not None else None)))
         for name, seen, truth in checked:
             if truth is None or seen is None:
                 vreadme_counts[3] += 1

@@ -12,6 +12,7 @@ ROW = {
     "run_id": "111111", "created_at": "2026-11-30T00:55:53+0800",
     "decision": "accepted", "perf_index": 1.043554161820279,
     "candidate": {"sha": "abcdef0123456789"},
+    "accuracy": {"exact": 12, "total": 12},
     "baseline": {"sha": "0123456789abcdef", "ref": "prerelease"},
     "metrics": {
         "decode_b1": {"baseline": {"primary_tok_s": 12.345},
@@ -75,7 +76,14 @@ def _scan(tmp_path, **kw):
 def test_the_writers_own_page_passes(tmp_path):
     rep, counts = _scan(tmp_path)
     assert rep == []
-    assert counts == [1, 18, 18, 0]
+    assert counts == [1, 19, 19, 0]
+
+
+def test_an_accuracy_line_the_row_contradicts_is_caught(tmp_path):
+    rep, _ = _scan(tmp_path, readme=README.replace("\u7cbe\u5ea6\uff1a12/12",
+                                                   "\u7cbe\u5ea6\uff1a9/12"))
+    assert [r["check"] for r in rep] == ["A40-version-readme-drift"]
+    assert "accuracy" in rep[0]["msg"]
 
 
 def test_a_superseded_index_is_caught(tmp_path):
