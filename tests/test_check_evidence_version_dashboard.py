@@ -55,7 +55,7 @@ def _scan(tmp_path, page=None):
 def test_the_writers_own_page_passes(tmp_path):
     rep, counts = _scan(tmp_path)
     assert rep == []
-    assert counts == [1, 24, 24, 0]
+    assert counts == [1, 26, 26, 0]
 
 
 def test_a_gate_index_the_row_never_measured_is_caught(tmp_path):
@@ -68,19 +68,19 @@ def test_a_gate_index_the_row_never_measured_is_caught(tmp_path):
 def test_an_accuracy_cell_the_row_contradicts_is_caught(tmp_path):
     rep, counts = _scan(tmp_path, page=PAGE.replace("12/12", "11/12"))
     assert [r["check"] for r in rep] == ["A41-version-dashboard-drift"]
-    assert "accuracy" in rep[0]["msg"] and counts == [1, 24, 23, 0]
+    assert "accuracy" in rep[0]["msg"] and counts == [1, 26, 25, 0]
 
 
 def test_a_cv_cell_the_rows_own_cases_contradict_is_caught(tmp_path):
     rep, counts = _scan(tmp_path, page=PAGE.replace("2.7%", "7.2%"))
     assert [r["check"] for r in rep] == ["A41-version-dashboard-drift"]
-    assert "CV" in rep[0]["msg"] and counts == [1, 24, 23, 0]
+    assert "CV" in rep[0]["msg"] and counts == [1, 26, 25, 0]
 
 
 def test_a_case_cell_the_row_did_not_measure_is_caught(tmp_path):
     rep, counts = _scan(tmp_path, page=PAGE.replace("15.2", "15.1"))
     assert [r["check"] for r in rep] == ["A41-version-dashboard-drift"]
-    assert "decode_b1" in rep[0]["msg"] and counts == [1, 24, 23, 0]
+    assert "decode_b1" in rep[0]["msg"] and counts == [1, 26, 25, 0]
 
 
 def test_an_arrow_coloured_against_its_own_ratio_is_caught(tmp_path):
@@ -90,10 +90,17 @@ def test_an_arrow_coloured_against_its_own_ratio_is_caught(tmp_path):
     assert "decode_b8" in rep[0]["msg"]
 
 
+def test_a_row_numbered_against_the_archive_order_is_caught(tmp_path):
+    rep, counts = _scan(tmp_path, page=PAGE.replace('<td class="num">2</td><td class="num ok">1.050</td>',
+                                                    '<td class="num">5</td><td class="num ok">1.050</td>'))
+    assert [r["check"] for r in rep] == ["A41-version-dashboard-drift"]
+    assert "numbered" in rep[0]["msg"] and counts == [1, 26, 25, 0]
+
+
 def test_a_reason_body_that_is_not_the_rows_own_prefix_is_caught(tmp_path):
     rep, counts = _scan(tmp_path, page=PAGE.replace("A release-safety round", "A perf round"))
     assert [r["check"] for r in rep] == ["A41-version-dashboard-drift"]
-    assert "reason" in rep[0]["msg"] and counts == [1, 24, 22, 0]
+    assert "reason" in rep[0]["msg"] and counts == [1, 26, 24, 0]
 
 
 def test_a_reason_title_that_dropped_the_full_text_is_caught(tmp_path):

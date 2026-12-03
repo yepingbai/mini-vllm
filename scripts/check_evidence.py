@@ -4793,6 +4793,8 @@ A41_ACC = re.compile(r'<td class="num[^"]*">([0-9]+/[0-9]+|\u2014)</td>'
 # The reason cell carries the row's own prose twice: the full text in the title
 # and the first 150 characters (plus an ellipsis) in the body.
 A41_REASON = re.compile(r'<td class="reason"(?: title="([^"]*)")?>(.*?)</td>', re.S)
+# The first cell is the row's ordinal: its 1-based place in the archive order.
+A41_N = re.compile(r'<td class="num">([0-9]+)</td>')
 A41_TOTAL = re.compile(r'合入 / 总轮次</div><div class="kpi-value">([0-9]+)\s*/\s*'
                        r'([0-9]+)</div>')
 A41_BADGE = re.compile(r'<span class="badge">([0-9A-Za-z_-]+) · ×([0-9.]+) · '
@@ -4916,6 +4918,7 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
     if vroot is None or not os.path.isdir(vroot):
         return
     index = {str(e["run_id"]): e for e in _version_rows(root)}
+    order = {run_id: k + 1 for k, run_id in enumerate(index)}
     try:
         versions = sorted(os.listdir(vroot))
     except OSError:
@@ -4945,7 +4948,9 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
             cv = A41_CV.search(chunk)
             cells = [m.group(1) for m in re.finditer(r"<td[^>]*>(.*?)</td>", chunk, re.S)]
             rc = A41_REASON.search(chunk)
+            ordinal = A41_N.search(chunk)
             rows.append((m.group(1), m.group(2), m.group(3),
+                         ordinal.group(1) if ordinal else None,
                          perf.group(1) if perf else None,
                          acc.group(1) if acc else None,
                          (cv.group(1), cv.group(2)) if cv else None,
@@ -4955,7 +4960,7 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
             vdash_counts[3] += 1
             continue
         vdash_counts[0] += 1
-        for run_id, cls, dec, perf, acc, cv, cells, reason_cell in rows:
+        for run_id, cls, dec, ordinal, perf, acc, cv, cells, reason_cell in rows:
             row = index[run_id]
             truth = str(row.get("decision") or "")
             for name, seen in (("row class", cls), ("data-decision", dec)):
@@ -4965,6 +4970,14 @@ def check_version_dashboard(rep, paths, vdash_counts=None):
                 else:
                     out.append(f"{version}: {run_id} {name} is {seen!r}, the row says "
                                f"{truth!r}")
+            # The row's number is a claim about its own place in the archive.
+            want_n = order.get(run_id)
+            vdash_counts[1] += 1
+            if ordinal is not None and want_n is not None and int(ordinal) == want_n:
+                vdash_counts[2] += 1
+            else:
+                out.append(f"{version}: {run_id} is numbered {ordinal!r}, the archive "
+                           f"orders it {want_n}")
             want = _a22_num(row.get("perf_index"))
             vdash_counts[1] += 1
             # The writer prints an em dash for a cycle that measured nothing, so a
