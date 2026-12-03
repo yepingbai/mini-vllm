@@ -3159,6 +3159,95 @@ def check_index_board(rep, paths, board_counts=None):
         "archive behind them: " + "; ".join(out[:5]), ipath, "")
 
 
+def check_index_heat(rep, paths, heat_counts=None):
+    """A28: the front board's cycle axis must be a projection of the ledger.
+
+    Below the headline strip, ``index.html`` opens with a heat table whose column
+    headers are the board's cycle axis: ``<th title="<run_id> · <MM-DD HH:MM>">#<n></th>``
+    for the last 40 cycles.  ``make_dashboard`` derives all three parts -- the
+    ordinal from ``enumerate(entries, start=1)``, the stamp from ``_stamp`` on the
+    row's ``created_at``, the id from the row itself -- and nothing re-read them,
+    so a board built from a shorter or reordered run of the ledger could still
+    render: every cell would keep its colour, and the axis would quietly relabel
+    which cycle each column belongs to.
+
+    A28 binds the shown window length (``min(40, rows)``), every header's run_id,
+    its ``_stamp`` and its 1-based global ordinal.  Codes:
+    ``A28-index-heat-drift`` and ``A28-index-heat-unreadable``.
+
+    ``heat_counts`` is [tables, headers, values compared, matched, unreadable].
+    """
+    heat_counts = heat_counts if heat_counts is not None else []
+    heat_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    ipath = os.path.join(repo, "benchmarks", "results", "dashboard", "index.html")
+    if not os.path.exists(ipath):
+        return
+    try:
+        with open(ipath, encoding="utf-8") as f:
+            page = f.read()
+    except OSError:
+        heat_counts[4] += 1
+        return
+    if '<table class="heat">' not in page:
+        heat_counts[4] += 1
+        return
+    head = page.split('<table class="heat">', 1)[1].split("</thead>", 1)[0]
+    heads = re.findall(
+        r'<th title="([^"]*)">#(\d+)</th>', head)
+    if not heads:
+        heat_counts[4] += 1
+        return
+    entries = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry["run_id"] = entry.get("run_id") or fname[:-5]
+            entries.append(entry)
+    entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    shown = entries[-40:]
+    heat_counts[0] = 1
+    heat_counts[1] = len(heads)
+    out = []
+    if len(heads) != len(shown):
+        out.append(f"board shows {len(heads)} column(s), the ledger implies {len(shown)}")
+    offset = len(entries) - len(shown)
+    for k, (title, ordinal) in enumerate(heads):
+        heat_counts[2] += 1
+        if k >= len(shown):
+            continue
+        entry = shown[k]
+        run_id = str(entry["run_id"])
+        stamp = str(entry.get("created_at") or "")
+        stamp = stamp[5:16].replace("T", " ") if len(stamp) >= 16 else (stamp or "\u2014")
+        want_n = offset + k + 1
+        got_title = title.split(" \u00b7 ")[0] if " \u00b7 " in title else title
+        got_stamp = title.split(" \u00b7 ", 1)[1] if " \u00b7 " in title else ""
+        if got_title == run_id and got_stamp == stamp and int(ordinal) == want_n:
+            heat_counts[3] += 1
+            continue
+        out.append(f"column {k + 1}: board prints #{ordinal} {got_title!r} {got_stamp!r}, "
+                   f"the ledger implies #{want_n} {run_id!r} {stamp!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A28-index-heat-drift",
+        "benchmarks/results/dashboard/index.html cycle axis disagrees with the "
+        "ledger behind it: " + "; ".join(out[:5]), ipath, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -3515,7 +3604,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gate_counts=None, landed_counts=None, contract_counts=None,
         kpi_counts=None, projection_counts=None, trend_counts=None,
         versions_counts=None, live_counts=None, index_counts=None,
-        board_counts=None):
+        board_counts=None, heat_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -3551,6 +3640,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     index_counts[:] = [0, 0, 0, 0]
     board_counts = board_counts if board_counts is not None else []
     board_counts[:] = [0, 0, 0, 0]
+    heat_counts = heat_counts if heat_counts is not None else []
+    heat_counts[:] = [0, 0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -3632,6 +3723,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ledger_index(rep, paths, index_counts)
     # A27 re-derives the front board's headline strip, which A21 never read.
     check_index_board(rep, paths, board_counts)
+    # A28 re-derives the cycle axis (header ordinals, ids, stamps) below it.
+    check_index_heat(rep, paths, heat_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -3708,6 +3801,7 @@ def main(argv=None):
     live_counts = []
     index_counts = []
     board_counts = []
+    heat_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -3717,7 +3811,8 @@ def main(argv=None):
         contract_counts=contract_counts, kpi_counts=kpi_counts,
         projection_counts=projection_counts, trend_counts=trend_counts,
         versions_counts=versions_counts, live_counts=live_counts,
-        index_counts=index_counts, board_counts=board_counts)
+        index_counts=index_counts, board_counts=board_counts,
+        heat_counts=heat_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -3764,6 +3859,9 @@ def main(argv=None):
           f"{board_counts[1]} headline value(s) re-derived (the publish-commit "
           f"cell is not bound), {board_counts[2]} matched, "
           f"{board_counts[3]} unreadable")
+    print(f"index-heat: {heat_counts[0]} table(s) considered, {heat_counts[1]} "
+          f"column(s) re-derived from the ledger ({heat_counts[2]} ordinal/id/stamp "
+          f"triples), {heat_counts[3]} matched, {heat_counts[4]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
