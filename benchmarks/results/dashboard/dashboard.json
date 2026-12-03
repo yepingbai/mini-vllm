@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T17:51:26+0800",
+ "generated_at": "2026-12-03T17:52:34+0800",
  "git": {
-  "branch": "bench-dev-improved-175001-r3-agent1",
-  "head_sha": "18f8369f",
-  "head_subject": "publish: the frozen bundle names the baseline it measured against"
+  "branch": "prerelease",
+  "head_sha": "9b21a0de",
+  "head_subject": "bench: record cycle 175001-r3 (rejected, no-gate) and publish artifacts"
  },
  "summary": {
   "cycles": 402,
