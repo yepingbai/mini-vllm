@@ -3248,6 +3248,124 @@ def check_index_heat(rep, paths, heat_counts=None):
         "ledger behind it: " + "; ".join(out[:5]), ipath, "")
 
 
+def check_index_table(rep, paths, table_counts=None):
+    """A29: the front board's per-cycle table must be a projection of the ledger.
+
+    ``index.html`` carries the table a reader scrolls to when the strip and the
+    heat axis are not enough: one row per cycle, newest first, with ``#``,
+    ``cycle``, ``时间``, ``决策``, ``perf_index`` and ``精度``.  ``make_dashboard``
+    writes every cell from ``reversed(cycles)`` -- the ordinal from
+    ``enumerate(entries, start=1)``, the stamp from ``_stamp``, the decision from
+    the row's own field, ``perf_index`` at 3dp and accuracy as ``exact/total`` --
+    and no arm read a single cell of it.  A board rebuilt over a shorter run, or
+    edited, would keep its shape and its colours while asserting the wrong cycle,
+    the wrong verdict or the wrong number for every row it shows.
+
+    A29 binds the row count, the newest-first order, and each row's ordinal,
+    run_id, ``_stamp``, ``perf_index`` and accuracy cell.  Codes:
+    ``A29-index-table-drift`` and ``A29-index-table-unreadable``.
+
+    ``table_counts`` is [tables, rows, values compared, matched, unreadable].
+    """
+    table_counts = table_counts if table_counts is not None else []
+    table_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    ipath = os.path.join(repo, "benchmarks", "results", "dashboard", "index.html")
+    if not os.path.exists(ipath):
+        return
+    try:
+        with open(ipath, encoding="utf-8") as f:
+            page = f.read()
+    except OSError:
+        table_counts[4] += 1
+        return
+    if '<table class="cycles">' not in page:
+        table_counts[4] += 1
+        return
+    body = page.split('<table class="cycles">', 1)[1].split("<tbody>", 1)
+    if len(body) != 2:
+        table_counts[4] += 1
+        return
+    body = body[1].split("</tbody>", 1)[0]
+    rows = re.findall(r"<tr id=\"cycle-([^\"]+)\"[^>]*>(.*?)</tr>", body, re.S)
+    if not rows:
+        table_counts[4] += 1
+        return
+    entries = []
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for fname in names:
+        if not fname.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, fname), encoding="utf-8") as f:
+                entry = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(entry, dict):
+            entry["run_id"] = entry.get("run_id") or fname[:-5]
+            entries.append(entry)
+    entries.sort(key=lambda e: (str(e.get("created_at") or ""), str(e["run_id"])))
+    table_counts[0] = 1
+    table_counts[1] = len(rows)
+    table_counts[2] += 1
+    if len(rows) == len(entries):
+        table_counts[3] += 1
+    out = []
+    if len(rows) != len(entries):
+        out.append(f"board lists {len(rows)} row(s), the ledger holds {len(entries)}")
+    for k, (run_id, html_row) in enumerate(rows):
+        if k >= len(entries):
+            continue
+        entry = entries[len(entries) - 1 - k]
+        want_id = str(entry["run_id"])
+        cells = re.findall(r"<td[^>]*>(.*?)</td>", html_row, re.S)
+
+        def plain(idx):
+            if idx >= len(cells):
+                return None
+            text = re.sub(r"<[^>]+>", "", cells[idx])
+            return text.strip()
+
+        stamp = str(entry.get("created_at") or "")
+        stamp = stamp[5:16].replace("T", " ") if len(stamp) >= 16 else (stamp or "\u2014")
+        perf = _a22_num(entry.get("perf_index"))
+        acc = entry.get("accuracy") if isinstance(entry.get("accuracy"), dict) else {}
+        exact, total = _a22_num(acc.get("exact")), _a22_num(acc.get("total"))
+        want = {
+            "ordinal": str(len(entries) - k),
+            "run_id": want_id,
+            "stamp": stamp,
+            "perf_index": "\u2014" if perf is None else f"{perf:.3f}",
+            "accuracy": "\u2014" if exact is None else f"{int(exact)}/{int(total or 0)}",
+        }
+        got = {
+            "ordinal": plain(0),
+            "run_id": run_id,
+            "stamp": plain(2),
+            "perf_index": plain(4),
+            "accuracy": plain(9),
+        }
+        for key, want_val in want.items():
+            table_counts[2] += 1
+            got_val = got[key]
+            if got_val == want_val:
+                table_counts[3] += 1
+            else:
+                out.append(f"row {k + 1} ({want_id}) {key}: board prints {got_val!r}, "
+                           f"the ledger implies {want_val!r}")
+    if not out:
+        return
+    add(rep, "dashboard", "ERROR", "A29-index-table-drift",
+        "benchmarks/results/dashboard/index.html per-cycle table disagrees with "
+        "the ledger behind it: " + "; ".join(out[:5]), ipath, "")
+
+
 def _a23_fmt(value, digits=3):
     """make_trend.fmt: em dash for a missing number, else fixed digits."""
     if value is None:
@@ -3604,7 +3722,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gate_counts=None, landed_counts=None, contract_counts=None,
         kpi_counts=None, projection_counts=None, trend_counts=None,
         versions_counts=None, live_counts=None, index_counts=None,
-        board_counts=None, heat_counts=None):
+        board_counts=None, heat_counts=None,
+        table_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -3642,6 +3761,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     board_counts[:] = [0, 0, 0, 0]
     heat_counts = heat_counts if heat_counts is not None else []
     heat_counts[:] = [0, 0, 0, 0, 0]
+    table_counts = table_counts if table_counts is not None else []
+    table_counts[:] = [0, 0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -3725,6 +3846,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_index_board(rep, paths, board_counts)
     # A28 re-derives the cycle axis (header ordinals, ids, stamps) below it.
     check_index_heat(rep, paths, heat_counts)
+    # A29 re-derives the per-cycle table every reader scrolls to.
+    check_index_table(rep, paths, table_counts)
     scanned = skipped = 0
     # A15: only a LIVE marker can excuse a dir, and only a live marker needs the
     # ledger index, so the index is read on the same condition that honours one.
@@ -3802,6 +3925,7 @@ def main(argv=None):
     index_counts = []
     board_counts = []
     heat_counts = []
+    table_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
         ledger_counts=ledger_counts, bind_counts=bind_counts,
@@ -3812,7 +3936,7 @@ def main(argv=None):
         projection_counts=projection_counts, trend_counts=trend_counts,
         versions_counts=versions_counts, live_counts=live_counts,
         index_counts=index_counts, board_counts=board_counts,
-        heat_counts=heat_counts)
+        heat_counts=heat_counts, table_counts=table_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -3862,6 +3986,9 @@ def main(argv=None):
     print(f"index-heat: {heat_counts[0]} table(s) considered, {heat_counts[1]} "
           f"column(s) re-derived from the ledger ({heat_counts[2]} ordinal/id/stamp "
           f"triples), {heat_counts[3]} matched, {heat_counts[4]} unreadable")
+    print(f"index-table: {table_counts[0]} table(s) considered, {table_counts[1]} "
+          f"row(s), {table_counts[2]} value(s) re-derived from the ledger, "
+          f"{table_counts[3]} matched, {table_counts[4]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
