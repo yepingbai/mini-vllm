@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T20:57:07+0800",
+ "generated_at": "2026-12-03T20:57:09+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "1f1d82f3",
-  "head_subject": "bench: cycle 205005 artifacts (A27 index-board strip, no_gate)"
+  "head_sha": "96fd9fa8",
+  "head_subject": "bench: publish artifacts for 205005 (v011)"
  },
  "summary": {
   "cycles": 420,
