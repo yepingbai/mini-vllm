@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T17:52:35+0800",
+ "generated_at": "2026-12-03T18:01:34+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "1ba8d09c",
-  "head_subject": "bench: publish artifacts for 175001-r3 (v011)"
+  "branch": "bench-dev-improved-180001-agent1",
+  "head_sha": "e5368d14",
+  "head_subject": "publish: the frozen bundle records the full commit it measured"
  },
  "summary": {
-  "cycles": 402,
+  "cycles": 403,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -4835,6 +4835,18 @@
    "n": 402,
    "run_id": "175001-r3",
    "created_at": "2026-12-03T17:51:25+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 403,
+   "run_id": "180001",
+   "created_at": "2026-12-03T18:01:31+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
