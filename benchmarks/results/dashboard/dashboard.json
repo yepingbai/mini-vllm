@@ -1,22 +1,22 @@
 {
- "generated_at": "2026-12-03T12:28:48+0800",
+ "generated_at": "2026-12-03T12:36:17+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "ce6617d3",
-  "head_subject": "wip(bench): cycle 122008 - 10th A/A draw and the 41.7% CV false-reject rate"
+  "branch": "bench-dev-improved-123009-agent1",
+  "head_sha": "8eedfe9b",
+  "head_subject": "chore(bench): publish cycle 122008 dashboard diff"
  },
  "summary": {
-  "cycles": 369,
+  "cycles": 370,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
-  "latest_perf_index": 0.9953420580323363,
-  "latest_cycle": "122008",
-  "b1": 17.106566197896626,
-  "b8": 83.29975953864323,
-  "prefill_ms": 885.4474481195211,
-  "b1_delta": "+211.0% vs #1",
-  "b8_delta": "+118.0% vs #1",
-  "prefill_delta": "-36.2% vs #1"
+  "latest_perf_index": 1.0043238042062472,
+  "latest_cycle": "123009",
+  "b1": 17.400058348786246,
+  "b8": 82.34158218611685,
+  "prefill_ms": 882.7664405107498,
+  "b1_delta": "+216.3% vs #1",
+  "b8_delta": "+115.5% vs #1",
+  "prefill_delta": "-36.4% vs #1"
  },
  "cycles": [
   {
@@ -4445,6 +4445,18 @@
    "b1": 17.106566197896626,
    "b8": 83.29975953864323,
    "prefill_ms": 885.4474481195211,
+   "perf_ok": false
+  },
+  {
+   "n": 370,
+   "run_id": "123009",
+   "created_at": "2026-12-03T12:35:15+0800",
+   "decision": "rejected",
+   "perf_index": 1.0043238042062472,
+   "cumulative": 2.8371683108159402,
+   "b1": 17.400058348786246,
+   "b8": 82.34158218611685,
+   "prefill_ms": 882.7664405107498,
    "perf_ok": false
   }
  ],

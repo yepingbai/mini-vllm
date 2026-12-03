@@ -112,6 +112,12 @@ MEASURED_UNSTABLE = (
     # decode_b1 ttft_cv=0.081 -- the same self-inflicted refusal 061001/111224
     # recorded, and the draw that made the CV census 5-of-12.
     "122008",
+    # 123009: the eleventh same-code A/A, run on the quietest host in the
+    # archive (start loadavg 1.30) and it produced the *worst* CV yet --
+    # decode_b1 candidate tok_s cv 0.105 with baseline 0.086 on the same sha,
+    # which is impossible except as 8-sample noise. perf_index 1.00432, acc
+    # 12/12. It is the draw that finished off "wait for a quiet machine".
+    "123009",
 )
 
 

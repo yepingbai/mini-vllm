@@ -36,6 +36,10 @@ SOURCES = [
     ("114004", "draw-9", False),
     # 10th 4-round draw: clean tree, 12/12 exact, 194.1 s, start loadavg 11.0.
     ("122008", "draw-10", True),
+    # 11th 4-round draw: clean tree, 12/12 exact, start loadavg 1.30 -- the
+    # quietest host in the archive, and it produced the worst CV yet (b1
+    # candidate tok_s cv 0.105), so CV is not a load artefact.
+    ("123009", "draw-11", True),
 ]
 
 BAR = 1.03
