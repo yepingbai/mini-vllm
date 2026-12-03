@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T18:32:26+0800",
+ "generated_at": "2026-12-03T18:33:37+0800",
  "git": {
-  "branch": "bench-dev-improved-183006-agent1",
-  "head_sha": "725e501d",
-  "head_subject": "publish: the archive re-reads the approval every row cites"
+  "branch": "prerelease",
+  "head_sha": "cd9bd939",
+  "head_subject": "bench: publish artifacts for 183006"
  },
  "summary": {
   "cycles": 406,
