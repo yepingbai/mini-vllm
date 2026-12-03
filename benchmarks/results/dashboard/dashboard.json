@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T00:52:28+0800",
+ "generated_at": "2026-12-04T00:55:22+0800",
  "git": {
-  "branch": "bench-dev-improved-005001-agent1",
-  "head_sha": "be7274eb",
-  "head_subject": "check_evidence: A44 requires the committed gate registry to pin the ledger it summarises"
+  "branch": "prerelease",
+  "head_sha": "61245750",
+  "head_subject": "cycle 005001: ledger row, gate artifacts and regenerated registry (registry-digest arm)"
  },
  "summary": {
   "cycles": 443,
