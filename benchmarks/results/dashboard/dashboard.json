@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T22:33:51+0800",
+ "generated_at": "2026-12-03T22:36:42+0800",
  "git": {
-  "branch": "bench-dev-improved-223109-agent1",
-  "head_sha": "09560d60",
-  "head_subject": "check_evidence: A37 binds the heat decision row to the decisions it colours"
+  "branch": "prerelease",
+  "head_sha": "f46b8a90",
+  "head_subject": "cycle 223109: heat decision row bound to the ledger (rejected, no gate)"
  },
  "summary": {
   "cycles": 430,
