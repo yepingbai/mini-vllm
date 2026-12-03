@@ -1,0 +1,252 @@
+{
+ "draws": 53,
+ "bar_clearers_not_accepted": 14,
+ "reason_count_histogram": {
+  "1": 2,
+  "2": 2,
+  "3": 5,
+  "4": 4,
+  "6": 1
+ },
+ "family_count": {
+  "1": 3,
+  "2": 6,
+  "3": 5
+ },
+ "per_clearer": {
+  "210135": {
+   "perf_index": 1.0311317773611344,
+   "n_reasons": 4,
+   "families": [
+    "cv_tok_s",
+    "cv_ttft",
+    "rounds"
+   ],
+   "n_families": 3,
+   "reasons": [
+    "prefill_512.baseline.primary_tok_s_cv=0.084>0.08",
+    "prefill_512.baseline.ttft_cv=0.081>0.08",
+    "prefill_512.candidate.primary_tok_s_cv=0.082>0.08",
+    "rounds_not_consistent:1.008,0.972,1.069,0.992"
+   ]
+  },
+  "013045": {
+   "perf_index": 1.069382867368737,
+   "n_reasons": 4,
+   "families": [
+    "cv_tok_s",
+    "cv_ttft",
+    "floor"
+   ],
+   "n_families": 3,
+   "reasons": [
+    "decode_b8.candidate.ttft_cv=0.091>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.092>0.08",
+    "prefill_512.baseline.ttft_cv=0.084>0.08",
+    "decode_b8_regressed:0.980"
+   ]
+  },
+  "004224": {
+   "perf_index": 1.067224848940142,
+   "n_reasons": 3,
+   "families": [
+    "cv_tok_s",
+    "cv_ttft",
+    "floor"
+   ],
+   "n_families": 3,
+   "reasons": [
+    "decode_b8.candidate.ttft_cv=0.118>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.090>0.08",
+    "decode_b1_regressed:0.960"
+   ]
+  },
+  "001005": {
+   "perf_index": 1.0594105828245086,
+   "n_reasons": 3,
+   "families": [
+    "cv_ttft",
+    "floor"
+   ],
+   "n_families": 2,
+   "reasons": [
+    "decode_b1.baseline.ttft_cv=0.098>0.08",
+    "decode_b1_regressed:0.977",
+    "decode_b8_regressed:0.952"
+   ]
+  },
+  "003246": {
+   "perf_index": 1.050712366139944,
+   "n_reasons": 1,
+   "families": [
+    "floor"
+   ],
+   "n_families": 1,
+   "reasons": [
+    "decode_b8_regressed:0.975"
+   ]
+  },
+  "015313": {
+   "perf_index": 1.0935306200357056,
+   "n_reasons": 6,
+   "families": [
+    "cv_tok_s",
+    "cv_ttft"
+   ],
+   "n_families": 2,
+   "reasons": [
+    "decode_b8.baseline.ttft_cv=0.095>0.08",
+    "decode_b8.candidate.ttft_cv=0.093>0.08",
+    "decode_b1.baseline.primary_tok_s_cv=0.085>0.08",
+    "decode_b1.baseline.ttft_cv=0.088>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.093>0.08",
+    "prefill_512.baseline.ttft_cv=0.086>0.08"
+   ]
+  },
+  "030001": {
+   "perf_index": 1.0794708632554868,
+   "n_reasons": 2,
+   "families": [
+    "cv_ttft"
+   ],
+   "n_families": 1,
+   "reasons": [
+    "decode_b8.baseline.ttft_cv=0.082>0.08",
+    "decode_b8.candidate.ttft_cv=0.094>0.08"
+   ]
+  },
+  "014232": {
+   "perf_index": 1.0717130865363265,
+   "n_reasons": 4,
+   "families": [
+    "cv_tok_s",
+    "cv_ttft"
+   ],
+   "n_families": 2,
+   "reasons": [
+    "decode_b1.candidate.primary_tok_s_cv=0.101>0.08",
+    "decode_b1.candidate.ttft_cv=0.081>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.089>0.08",
+    "prefill_512.baseline.ttft_cv=0.086>0.08"
+   ]
+  },
+  "031012": {
+   "perf_index": 1.0993840196544895,
+   "n_reasons": 3,
+   "families": [
+    "cv_tok_s",
+    "cv_ttft"
+   ],
+   "n_families": 2,
+   "reasons": [
+    "decode_b1.baseline.primary_tok_s_cv=0.080>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.091>0.08",
+    "prefill_512.baseline.ttft_cv=0.084>0.08"
+   ]
+  },
+  "010202": {
+   "perf_index": 1.052857442754835,
+   "n_reasons": 4,
+   "families": [
+    "cv_tok_s",
+    "cv_ttft",
+    "floor"
+   ],
+   "n_families": 3,
+   "reasons": [
+    "decode_b8.candidate.ttft_cv=0.092>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.088>0.08",
+    "decode_b1_regressed:0.948",
+    "decode_b8_regressed:0.973"
+   ]
+  },
+  "215701": {
+   "perf_index": 1.0609380240182062,
+   "n_reasons": 2,
+   "families": [
+    "cv_ttft",
+    "floor"
+   ],
+   "n_families": 2,
+   "reasons": [
+    "decode_b8.baseline.ttft_cv=0.083>0.08",
+    "decode_b8_regressed:0.976"
+   ]
+  },
+  "002004": {
+   "perf_index": 1.0629370875813806,
+   "n_reasons": 3,
+   "families": [
+    "cv_tok_s",
+    "cv_ttft",
+    "floor"
+   ],
+   "n_families": 3,
+   "reasons": [
+    "decode_b8.candidate.ttft_cv=0.126>0.08",
+    "decode_b1.candidate.primary_tok_s_cv=0.129>0.08",
+    "decode_b8_regressed:0.971"
+   ]
+  },
+  "011837": {
+   "perf_index": 1.1006016331462727,
+   "n_reasons": 1,
+   "families": [
+    "cv_ttft"
+   ],
+   "n_families": 1,
+   "reasons": [
+    "decode_b8.baseline.ttft_cv=0.082>0.08"
+   ]
+  },
+  "021313": {
+   "perf_index": 1.0812932309784713,
+   "n_reasons": 3,
+   "families": [
+    "cv_tok_s",
+    "cv_ttft"
+   ],
+   "n_families": 2,
+   "reasons": [
+    "decode_b8.candidate.ttft_cv=0.085>0.08",
+    "decode_b1.baseline.ttft_cv=0.081>0.08",
+    "prefill_512.baseline.primary_tok_s_cv=0.081>0.08"
+   ]
+  }
+ },
+ "corroboration_sweep": {
+  "K1": {
+   "rescued_clearers": 0,
+   "rescued_ids": [],
+   "total_accepts_if_bar_kept": 4,
+   "nulls_passing_aux_but_below_bar": 0
+  },
+  "K2": {
+   "rescued_clearers": 3,
+   "rescued_ids": [
+    "003246",
+    "011837",
+    "030001"
+   ],
+   "total_accepts_if_bar_kept": 7,
+   "nulls_passing_aux_but_below_bar": 13
+  },
+  "K3": {
+   "rescued_clearers": 9,
+   "rescued_ids": [
+    "001005",
+    "003246",
+    "011837",
+    "014232",
+    "015313",
+    "021313",
+    "030001",
+    "031012",
+    "215701"
+   ],
+   "total_accepts_if_bar_kept": 13,
+   "nulls_passing_aux_but_below_bar": 16
+  }
+ },
+ "note": "族归并显示同一抖动被多个 CV 单元重复记录，故单族微调收益小；K>=2 的『多族才否决』在保留 1.03 bar 后救回 3 次（K2）/9 次（K3），但同时也放行了 14/27 次不过 bar 的空跑，说明族数不是可靠信号。"
+}
