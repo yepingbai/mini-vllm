@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T22:02:59+0800",
+ "generated_at": "2026-12-03T22:03:00+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "c7384aaf",
-  "head_subject": "bench: record cycle 220003-r2 -- A34 binds the board summary's row and deltas"
+  "head_sha": "ce9019cf",
+  "head_subject": "bench: publish artifacts for 220003-r2 (v011)"
  },
  "summary": {
   "cycles": 427,
