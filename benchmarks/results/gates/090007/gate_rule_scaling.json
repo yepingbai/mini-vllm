@@ -1,0 +1,772 @@
+{
+ "n_runs": 58,
+ "n_aa": 4,
+ "n_real": 54,
+ "runs": [
+  {
+   "run_id": "001005",
+   "perf_index": 1.0594105828245086,
+   "passed": false,
+   "loadavg_end": [
+    14.78759765625,
+    9.2216796875,
+    7.2109375
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "002004",
+   "perf_index": 1.0629370875813806,
+   "passed": false,
+   "loadavg_end": [
+    15.9169921875,
+    10.2900390625,
+    7.6943359375
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "003246",
+   "perf_index": 1.050712366139944,
+   "passed": false,
+   "loadavg_end": [
+    14.033203125,
+    10.24462890625,
+    8.07666015625
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261203-005603",
+   "perf_index": 1.067224848940142,
+   "passed": false,
+   "loadavg_end": [
+    14.23583984375,
+    11.72607421875,
+    9.2802734375
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261203-011232",
+   "perf_index": 1.052857442754835,
+   "passed": false,
+   "loadavg_end": [
+    16.3544921875,
+    22.3994140625,
+    17.4619140625
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261203-012417",
+   "perf_index": 1.1006016331462727,
+   "passed": false,
+   "loadavg_end": [
+    12.7412109375,
+    12.439453125,
+    13.60302734375
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261203-013635",
+   "perf_index": 1.069382867368737,
+   "passed": false,
+   "loadavg_end": [
+    12.8125,
+    9.5390625,
+    10.1982421875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261203-014653",
+   "perf_index": 1.0717130865363265,
+   "passed": false,
+   "loadavg_end": [
+    14.97314453125,
+    9.6240234375,
+    9.1455078125
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261203-020455",
+   "perf_index": 1.0935306200357056,
+   "passed": false,
+   "loadavg_end": [
+    11.83251953125,
+    7.927734375,
+    6.93994140625
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261203-030207",
+   "perf_index": 1.0794708632554868,
+   "passed": false,
+   "loadavg_end": [
+    11.349609375,
+    7.541015625,
+    5.857421875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261203-031036",
+   "perf_index": 1.0993840196544895,
+   "passed": false,
+   "loadavg_end": [
+    14.39404296875,
+    9.30029296875,
+    6.86328125
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261203-033022",
+   "perf_index": 1.0995477010754384,
+   "passed": true,
+   "loadavg_end": [
+    13.9951171875,
+    8.4189453125,
+    6.2978515625
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261203-035023",
+   "perf_index": 0.9862457525887077,
+   "passed": false,
+   "loadavg_end": [
+    12.38427734375,
+    8.33056640625,
+    6.21142578125
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261203-041343",
+   "perf_index": 0.9965074430283454,
+   "passed": false,
+   "loadavg_end": [
+    15.72607421875,
+    9.6591796875,
+    6.62451171875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "050157",
+   "perf_index": 0.9936034184588282,
+   "passed": false,
+   "loadavg_end": [
+    6.22900390625,
+    5.01123046875,
+    5.26611328125
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "051250",
+   "perf_index": 0.9986794836529613,
+   "passed": false,
+   "loadavg_end": [
+    7.130859375,
+    5.0283203125,
+    4.79833984375
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "052121",
+   "perf_index": 1.0032172898475764,
+   "passed": false,
+   "loadavg_end": [
+    6.93212890625,
+    5.2900390625,
+    4.720703125
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261203-053142",
+   "perf_index": 1.0105251270036624,
+   "passed": false,
+   "loadavg_end": [
+    16.556640625,
+    9.44189453125,
+    5.97998046875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "053641",
+   "perf_index": 1.0236994404798927,
+   "passed": false,
+   "loadavg_end": [
+    7.982421875,
+    5.3984375,
+    3.955078125
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261130-055043",
+   "perf_index": 0.8996326148071762,
+   "passed": false,
+   "loadavg_end": [
+    7.3623046875,
+    7.07568359375,
+    5.40234375
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "055510",
+   "perf_index": 0.9993126724475884,
+   "passed": false,
+   "loadavg_end": [
+    6.2333984375,
+    4.60107421875,
+    3.82666015625
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "060435",
+   "perf_index": 1.016652347528514,
+   "passed": false,
+   "loadavg_end": [
+    6.69189453125,
+    6.71533203125,
+    5.5625
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261203-061214",
+   "perf_index": 1.0015505976362118,
+   "passed": false,
+   "loadavg_end": [
+    10.76953125,
+    6.18115234375,
+    4.21826171875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "062041",
+   "perf_index": 0.9937912225516558,
+   "passed": false,
+   "loadavg_end": [
+    6.52392578125,
+    5.3671875,
+    4.99072265625
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "063006",
+   "perf_index": 0.9966576457861805,
+   "passed": false,
+   "loadavg_end": [
+    6.7666015625,
+    6.92626953125,
+    5.54150390625
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "063119",
+   "perf_index": 1.0115245564685014,
+   "passed": false,
+   "loadavg_end": [
+    7.0244140625,
+    5.00390625,
+    4.43408203125
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "064432",
+   "perf_index": 1.0149857837160443,
+   "passed": false,
+   "loadavg_end": [
+    7.1337890625,
+    5.43408203125,
+    4.71923828125
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "065907",
+   "perf_index": 0.9955435994382039,
+   "passed": false,
+   "loadavg_end": [
+    7.4912109375,
+    4.57421875,
+    3.6962890625
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "072201",
+   "perf_index": 0.9945981523510091,
+   "passed": false,
+   "loadavg_end": [
+    6.46826171875,
+    4.4501953125,
+    3.56982421875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "073351",
+   "perf_index": 0.9923065184863648,
+   "passed": false,
+   "loadavg_end": [
+    7.09130859375,
+    8.5947265625,
+    9.62060546875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "075357",
+   "perf_index": 0.9961462044311886,
+   "passed": false,
+   "loadavg_end": [
+    6.96240234375,
+    5.87109375,
+    7.32763671875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "080448",
+   "perf_index": 1.0079545745420084,
+   "passed": false,
+   "loadavg_end": [
+    7.2568359375,
+    6.7880859375,
+    6.90185546875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "082254",
+   "perf_index": 1.047965204985951,
+   "passed": true,
+   "loadavg_end": [
+    6.99072265625,
+    12.86669921875,
+    18.47216796875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "085813",
+   "perf_index": 1.000682358623734,
+   "passed": false,
+   "loadavg_end": [
+    6.72265625,
+    6.724609375,
+    11.05859375
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "091641",
+   "perf_index": 1.1659242746272722,
+   "passed": true,
+   "loadavg_end": [
+    9.01171875,
+    7.4677734375,
+    9.32861328125
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "repro-v007",
+   "perf_index": 1.0187904330204491,
+   "passed": false,
+   "loadavg_end": [
+    7.724609375,
+    5.33837890625,
+    3.10009765625
+   ],
+   "aa": true
+  },
+  {
+   "run_id": "aa-105009",
+   "perf_index": 1.0290213670611388,
+   "passed": false,
+   "loadavg_end": [
+    9.11328125,
+    6.2900390625,
+    4.0732421875
+   ],
+   "aa": true
+  },
+  {
+   "run_id": "20261130-111416",
+   "perf_index": 1.0051162737807882,
+   "passed": false,
+   "loadavg_end": [
+    8.95751953125,
+    6.4482421875,
+    4.64697265625
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261130-112538",
+   "perf_index": 0.9996056178318475,
+   "passed": false,
+   "loadavg_end": [
+    9.181640625,
+    7.0615234375,
+    5.40966796875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "aa9_113627",
+   "perf_index": 1.0016785379884938,
+   "passed": false,
+   "loadavg_end": [
+    10.14453125,
+    5.65380859375,
+    4.6298828125
+   ],
+   "aa": true
+  },
+  {
+   "run_id": "114408",
+   "perf_index": 1.0072415836022457,
+   "passed": false,
+   "loadavg_end": [
+    6.33154296875,
+    5.62158203125,
+    4.4609375
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261201-122526",
+   "perf_index": 0.9929759880882917,
+   "passed": false,
+   "loadavg_end": [
+    7.06640625,
+    4.18798828125,
+    3.16064453125
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261130-122218",
+   "perf_index": 1.0075922083176303,
+   "passed": false,
+   "loadavg_end": [
+    7.29931640625,
+    6.5390625,
+    6.5771484375
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "aa10_122003",
+   "perf_index": 1.0037112836897006,
+   "passed": false,
+   "loadavg_end": [
+    9.79638671875,
+    5.32763671875,
+    3.06640625
+   ],
+   "aa": true
+  },
+  {
+   "run_id": "20261130-123405",
+   "perf_index": 1.0128756843559223,
+   "passed": false,
+   "loadavg_end": [
+    7.53173828125,
+    6.490234375,
+    6.1904296875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261201-124255",
+   "perf_index": 0.9913032364430616,
+   "passed": false,
+   "loadavg_end": [
+    6.75537109375,
+    5.85595703125,
+    4.74755859375
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261130-124811",
+   "perf_index": 1.0036807340155929,
+   "passed": false,
+   "loadavg_end": [
+    9.3662109375,
+    7.5029296875,
+    6.5263671875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261201-125622",
+   "perf_index": 1.0138238779977857,
+   "passed": false,
+   "loadavg_end": [
+    6.33203125,
+    4.70068359375,
+    4.064453125
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261201-131531",
+   "perf_index": 0.9868057013152691,
+   "passed": false,
+   "loadavg_end": [
+    7.259765625,
+    6.72998046875,
+    7.8671875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261201-133906",
+   "perf_index": 0.992630839088761,
+   "passed": false,
+   "loadavg_end": [
+    6.37890625,
+    5.44921875,
+    7.20068359375
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "170725",
+   "perf_index": 1.0277828306106862,
+   "passed": false,
+   "loadavg_end": [
+    6.81201171875,
+    5.91357421875,
+    5.1748046875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261130-172115",
+   "perf_index": 1.043554161820279,
+   "passed": true,
+   "loadavg_end": [
+    6.376953125,
+    12.77197265625,
+    48.935546875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "200739",
+   "perf_index": 1.027357705087405,
+   "passed": false,
+   "loadavg_end": [
+    6.2568359375,
+    4.2060546875,
+    3.33447265625
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "204426",
+   "perf_index": 1.0099012193282082,
+   "passed": false,
+   "loadavg_end": [
+    6.68896484375,
+    6.28759765625,
+    5.70361328125
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261202-211047",
+   "perf_index": 1.0311317773611344,
+   "passed": false,
+   "loadavg_end": [
+    13.00048828125,
+    9.9228515625,
+    7.552734375
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261202-213032",
+   "perf_index": 0.9738011237857664,
+   "passed": false,
+   "loadavg_end": [
+    14.97998046875,
+    9.341796875,
+    7.13720703125
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "20261202-220126",
+   "perf_index": 1.0609380240182062,
+   "passed": false,
+   "loadavg_end": [
+    11.6923828125,
+    8.501953125,
+    6.6669921875
+   ],
+   "aa": false
+  },
+  {
+   "run_id": "231304",
+   "perf_index": 1.0176993577395392,
+   "passed": false,
+   "loadavg_end": [
+    6.775390625,
+    7.51220703125,
+    13.2041015625
+   ],
+   "aa": false
+  }
+ ],
+ "real_candidates": {
+  "R4_bar1.03": {
+   "R": 4,
+   "bar": 1.03,
+   "n": 10800,
+   "p_cv_breach": 0.2942,
+   "p_bar_fail": 0.7027,
+   "p_consistency_fail": 0.3158,
+   "p_pass": 0.1154,
+   "pi_mean": 1.01993,
+   "pi_sd": 0.04021,
+   "pi_p05": 0.9789,
+   "pi_p95": 1.0913
+  },
+  "R8_bar1.03": {
+   "R": 8,
+   "bar": 1.03,
+   "n": 10800,
+   "p_cv_breach": 0.3004,
+   "p_bar_fail": 0.7039,
+   "p_consistency_fail": 0.316,
+   "p_pass": 0.1112,
+   "pi_mean": 1.01995,
+   "pi_sd": 0.04,
+   "pi_p05": 0.9789,
+   "pi_p95": 1.0906
+  },
+  "R16_bar1.03": {
+   "R": 16,
+   "bar": 1.03,
+   "n": 10800,
+   "p_cv_breach": 0.3052,
+   "p_bar_fail": 0.7031,
+   "p_consistency_fail": 0.3103,
+   "p_pass": 0.1103,
+   "pi_mean": 1.01996,
+   "pi_sd": 0.03981,
+   "pi_p05": 0.9789,
+   "pi_p95": 1.0906
+  }
+ },
+ "aa_null": {
+  "R4_bar1.03": {
+   "R": 4,
+   "bar": 1.03,
+   "n": 6480,
+   "p_cv_breach": 0.3082,
+   "p_bar_fail": 0.9633,
+   "p_consistency_fail": 0.5591,
+   "p_pass": 0.0117,
+   "pi_mean": 1.00026,
+   "pi_sd": 0.01603,
+   "pi_p05": 0.9753,
+   "pi_p95": 1.0259
+  },
+  "R8_bar1.03": {
+   "R": 8,
+   "bar": 1.03,
+   "n": 6480,
+   "p_cv_breach": 0.3025,
+   "p_bar_fail": 0.9819,
+   "p_consistency_fail": 0.66,
+   "p_pass": 0.0043,
+   "pi_mean": 1.00005,
+   "pi_sd": 0.01188,
+   "pi_p05": 0.9816,
+   "pi_p95": 1.0184
+  },
+  "R16_bar1.03": {
+   "R": 16,
+   "bar": 1.03,
+   "n": 6480,
+   "p_cv_breach": 0.298,
+   "p_bar_fail": 0.9935,
+   "p_consistency_fail": 0.7861,
+   "p_pass": 0.0019,
+   "pi_mean": 0.99991,
+   "pi_sd": 0.00718,
+   "pi_p05": 0.9891,
+   "pi_p95": 1.0101
+  },
+  "R4_bar1.02": {
+   "R": 4,
+   "bar": 1.02,
+   "n": 6480,
+   "p_cv_breach": 0.3063,
+   "p_bar_fail": 0.9187,
+   "p_consistency_fail": 0.5645,
+   "p_pass": 0.0349,
+   "pi_mean": 1.00015,
+   "pi_sd": 0.01634,
+   "pi_p05": 0.9743,
+   "pi_p95": 1.0266
+  },
+  "R8_bar1.02": {
+   "R": 8,
+   "bar": 1.02,
+   "n": 6480,
+   "p_cv_breach": 0.3011,
+   "p_bar_fail": 0.9586,
+   "p_consistency_fail": 0.6573,
+   "p_pass": 0.0176,
+   "pi_mean": 1.00023,
+   "pi_sd": 0.01163,
+   "pi_p05": 0.9823,
+   "pi_p95": 1.0184
+  },
+  "R16_bar1.02": {
+   "R": 16,
+   "bar": 1.02,
+   "n": 6480,
+   "p_cv_breach": 0.2991,
+   "p_bar_fail": 0.9829,
+   "p_consistency_fail": 0.7897,
+   "p_pass": 0.0063,
+   "pi_mean": 1.00003,
+   "pi_sd": 0.00718,
+   "pi_p05": 0.99,
+   "pi_p95": 1.0107
+  }
+ },
+ "notes": [
+  "resampling with replacement from the 4 observed round-blocks: R=8/16 columns scale the RULES with R, they do not add new round states, so between-round spread from unobserved load regimes is understated",
+  "the A/A null draws the two sides' round-blocks independently, an upper bound on null dispersion (real arms share the round's host state within a round)",
+  "CV ceiling uses --max-cv 0.08 on primary_tok_s_cv and ttft_cv of every case and side, exactly as decide()",
+  "consistency rule is median(per-round perf_index) > 1.0, as decide()"
+ ]
+}
