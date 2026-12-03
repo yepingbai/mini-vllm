@@ -1,0 +1,56 @@
+{
+  "approved_proposal": "A13 re-reads the CV ceiling the release bundle froze, measured 2026-12-03",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "88d9db6",
+  "branch": "bench-dev-improved-173001-r2-agent1",
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_cv_max.py",
+    "benchmarks/results/gates/173001-r2/proposals_decision.json",
+    "benchmarks/results/gates/173001-r2/pytest.json",
+    "benchmarks/results/gates/173001-r2/no_gate.json",
+    ".orchestrator/proposals/173001-r2/",
+    "benchmarks/ledger/173001-r2.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "173001-r2",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: the one frozen scalar no checker re-read. version_snapshot copies nine scalars into the immutable versions/vNNN/manifest.json; A13 compared eight and skipped cv_max, which is the dispersion the gate was judged on and therefore the number that refuses a draw. The bundle is that number's only in-archive witness, so a rewritten ceiling left every verdict untouched. A13 now re-derives it from the row's own cases -- max over both sides of every gate case of primary_tok_s_cv for the token-rate cases and ttft_cv for prefill_512, then round(x*100, 2) -- and compares at the writer's 2dp half-ulp (0.005): a rewritten value is drift, a dropped value is drift when the row has one, and inventing a ceiling for a row that never measured CV is drift too. All 11 frozen bundles match the re-derived value exactly, so no archived verdict moves and check_evidence stays RESULT: PASS. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether A13 re-reads the bundle's ninth copied scalar (the CV ceiling the gate was judged on) instead of leaving cv_max the one frozen number with no witness -- five tests, no measurement.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "173001-cvmax",
+    "approved_round": "release-safety",
+    "filed": [
+      "173001-cvmax"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/173001-r2/proposals_decision.json"
+  },
+  "reason": "The immutable bundle's CV ceiling had no witness: A13 re-read eight of its nine copied scalars, so a rewritten cv_max survived every verdict even though that number is what refuses a draw. A13 now re-derives it from the row's cases and compares at the writer's 2dp resolution; all 11 archived bundles match exactly and the archive still passes. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/173001-r2/pytest.json",
+    "baseline": 1343,
+    "delta": 5,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-173001-r2-agent1 with the cv_max re-read in place (1348 = 1343 baseline + 5 new tests).",
+    "passed": 1348,
+    "raw": "1348 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only scripts/check_evidence.py and tests/test_check_evidence_cv_max.py, committed at 8796d98; git status --porcelain otherwise shows only .orchestrator/proposals/173001-r2/, benchmarks/results/gates/173001-r2/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}
