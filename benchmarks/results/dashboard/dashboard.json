@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-03T09:22:41+0800",
+ "generated_at": "2026-12-03T09:28:35+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "2f723281",
-  "head_subject": "wip(analysis): CV ceiling trips are host-load, not noise (L1<8: 0/32; L1>=10: 19/21) + host-admission DRAFT"
+  "head_sha": "3b19453f",
+  "head_subject": "wip(instr): load widens CV but does not bias perf_index; host-admission table survives corrected classification"
  },
  "summary": {
-  "cycles": 350,
+  "cycles": 351,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0015505976362118,
@@ -4211,6 +4211,18 @@
    "n": 350,
    "run_id": "091850",
    "created_at": "2026-12-03T09:22:01+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 351,
+   "run_id": "092358",
+   "created_at": "2026-12-03T09:28:15+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
