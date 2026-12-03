@@ -54,7 +54,8 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from benchmarks.make_dashboard import load_cycles  # noqa: E402
+from benchmarks import make_live_dashboard  # noqa: E402
+from benchmarks.make_dashboard import load_cycles, load_versions  # noqa: E402
 from scripts import check_evidence, gate_registry, version_snapshot  # noqa: E402
 
 LEDGER = ROOT / "benchmarks" / "ledger"
@@ -458,6 +459,28 @@ def gate_in_flight(path: Path) -> bool:
     return check_evidence.in_flight_state(str(path))[0] == "live"
 
 
+def unreadable_release_manifest(versions_dir: Path | None = None) -> str | None:
+    """The first release manifest either board would refuse, or ``None``.
+
+    ``make_dashboard.load_versions`` and ``make_live_dashboard.collect_seed``
+    both read ``versions/vNNN/manifest.json`` and both now refuse one that is
+    present but unusable, because a shipped release that cannot be read would
+    otherwise vanish from the board and from the seed embedded in ``live.html``.
+    Publication has to ask the same question *before* it writes: steps 1-3
+    freeze the bundle, rewrite the registry and redraw the trend, and the boards
+    only run as step 4, so the refusal used to arrive with half a publish
+    already on disk.  Both calls are pure reads over a handful of small files,
+    and neither prints on success.
+    """
+    directory = VERSIONS if versions_dir is None else versions_dir
+    for read in (load_versions, make_live_dashboard.collect_seed):
+        try:
+            read(directory)
+        except ValueError as exc:
+            return f"{read.__module__}.{read.__name__}: {exc}"
+    return None
+
+
 def unrecorded_gate_dir(gates_dir: Path | None = None) -> str | None:
     """First archived gate directory whose cycle has no ledger row, or ``None``.
 
@@ -640,6 +663,17 @@ def main() -> int:
             say(f"run {args.run_id}: {problem}（本轮可能未记账）")
             say("refusing to publish: artifacts are this cycle's evidence and its ledger row is missing")
             return 1
+
+    # 0c) the release manifests both boards read must be loadable ----------- #
+    # Ahead of the first write (version_snapshot --latest, step 1).  A corrupt
+    # manifest is refused here rather than after the bundle, registry and trend
+    # have been written, which is what "half a publish" used to mean.
+    problem = unreadable_release_manifest()
+    if problem is not None:
+        say(problem)
+        say("refusing to publish: both boards would drop that release, and the bundle, "
+            "registry and trend are written before they run")
+        return 1
 
     # 1) version bundle --------------------------------------------------- #
     unfrozen: list[str] = []
