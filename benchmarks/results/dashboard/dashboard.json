@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-03T18:12:59+0800",
+ "generated_at": "2026-12-03T18:15:05+0800",
  "git": {
-  "branch": "bench-dev-improved-181001-r2-agent1",
-  "head_sha": "bc002ae5",
-  "head_subject": "publish: the frozen bundle names the conditions it measured"
+  "branch": "prerelease",
+  "head_sha": "a283b751",
+  "head_subject": "bench: publish artifacts for 181001-r2"
  },
  "summary": {
   "cycles": 404,
