@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "102001-r2",
+  "created_at": "2026-12-03T10:21:22+0800",
+  "branch": "bench-dev-improved-102001-r2-agent1",
+  "proposal_id": "verification",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "101001 量到 4 轮 pi 的 SE=1.08%、MDE(90%)=3.16%，并留下一个问题：既然 ABBA 是配对设计，为什么配对没把 SE 压下去、reps 又能买到多少。本轮取 62 个 comparison.json 两侧各 8 个样本，在 log 空间把方差拆成不配对/配对/共同成分：结论按 case 分裂。decode_b1 的 rho=0.704、配对抵掉 2.69x——单流解码跟主机负载同呼吸，负载污染是共同成分，所以安静机器重抽对 b1 有效；decode_b8 的 rho 只有 0.108、只抵 1.31x——8 路并发的散布来自样本自身竞争抖动，两臂不同步，换安静机器不解决、重抽只是重掷骰子，这与 094005 的 8 次纯 TTFT 触顶几乎都在 b8 上完全一致，也说明 HOST_ADMISSION 的收益只能在 b1 上声称；prefill 居中（rho=0.267）且单样本 SD 5.5% 最大。配对差分的 lag-1 自相关全部约 0，说明残差逐样本独立、无漂移结构可学，因此样本可加、SE ∝ 1/sqrt(总样本数)。按池化单样本 SD 4.62% 折算：reps=1/2/4/8 对应单 case SE 1.63/1.15/0.82/0.58%，即 E(8 轮)/H(16 轮) 在数学上等价于 --reps 2/4——轮与 rep 是同一种货币，这个等价此前没人写下。据此：要 90% 确认 +2% 需约 4x 样本（226s -> 约 15min），超过 10 分钟预算，所以真正的约束是预算不是 bar 的位置。交叉校验：本表单样本 SD 推 pi 的 SE=0.96%，101001 独立量到 1.08%，两条路径一致。本轮只钉数、不改判定。未合并、无新版本（v011）。",
+  "notes": "只读轮：pairing_analysis.py 拆 62 份 comparison.json 的成对样本方差（b1 rho=0.70 / b8 0.11 / prefill 0.27）。pytest 1295 passed 在加行前跑。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/102001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
