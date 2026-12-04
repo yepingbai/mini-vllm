@@ -9914,6 +9914,82 @@ def _a97_same(a, b):
     return str(a) == str(b)
 
 
+def check_bundle_dashboard(rep, paths, dboard_counts=None):
+    """A98: a frozen bundle's dashboard.html must still show that bundle.
+
+    ``versions/vNNN/dashboard.html`` is the third of the three bundle files A13
+    records as "never opened" by any arm.  It is an 800 KB self-contained board
+    frozen "as of this version": its title names the version, its body names the
+    run, and its headline repeats the release's perf_index and the three case
+    numbers.  ``version_snapshot.py --refresh-dashboards`` rewrites these files
+    from the template alone, so a stale or hand-edited board can show another
+    release's numbers while every JSON beside it still agrees -- and nothing
+    compares the two.  This arm requires each bundle's board to name its own
+    version in ``<title>``, to contain its own ``run_id``, and to state its
+    manifest's ``perf_index`` (4dp, or 2dp) and each case's ``candidate`` (2dp,
+    the unit the board prints).
+    """
+    dboard_counts = dboard_counts if dboard_counts is not None else []
+    dboard_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None or not os.path.isdir(root):
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    versions = os.path.join(repo, 'benchmarks', 'results', 'versions')
+    if not os.path.isdir(versions):
+        return
+    for name in sorted(os.listdir(versions)):
+        bundle = os.path.join(versions, name)
+        html_path = os.path.join(bundle, 'dashboard.html')
+        manifest_path = os.path.join(bundle, 'manifest.json')
+        if not (os.path.isfile(html_path) and os.path.isfile(manifest_path)):
+            continue
+        dboard_counts[0] += 1
+        try:
+            with open(html_path, encoding='utf-8') as f:
+                page = f.read()
+            with open(manifest_path, encoding='utf-8') as f:
+                manifest = json.load(f)
+        except (OSError, ValueError, UnicodeDecodeError):
+            dboard_counts[2] += 1
+            add(rep, name, 'WARN', 'A98-bundle-dashboard-drift',
+                f"benchmarks/results/versions/{name}/dashboard.html (or the manifest beside it) cannot be "
+                f"read, so the board this release froze cannot be re-read against it", html_path)
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        version = str(manifest.get('version') or '')
+        run_id = str(manifest.get('run_id') or '')
+        claims = []
+        title = A98_TITLE.search(page)
+        claims.append((f"its <title> names {version!r}",
+                       bool(version) and bool(title) and version in title.group(1)))
+        claims.append((f"the board names run {run_id!r}", bool(run_id) and run_id in page))
+        perf_index = manifest.get('perf_index')
+        if isinstance(perf_index, (int, float)):
+            claims.append((f"the board states perf_index {perf_index:.4f}",
+                           (f"{perf_index:.4f}" in page) or (f"{perf_index:.2f}" in page)))
+        for case, block in sorted((manifest.get('cases') or {}).items()):
+            candidate = block.get('candidate') if isinstance(block, dict) else None
+            if not isinstance(candidate, (int, float)):
+                continue
+            claims.append((f"the board states {case} candidate {candidate:.2f}",
+                           f"{candidate:.2f}" in page))
+        for what, ok in claims:
+            dboard_counts[1] += 1
+            if ok:
+                continue
+            dboard_counts[2] += 1
+            add(rep, name, 'WARN', 'A98-bundle-dashboard-drift',
+                f"benchmarks/results/versions/{name}/dashboard.html does not show that {what}; the board "
+                f"is the release's human face and --refresh-dashboards rewrites it from the template "
+                f"alone, so it can display another release while its manifest still agrees", html_path)
+
+
+A98_TITLE = re.compile(r'<title>(.*?)</title>', re.S)
+
+
+
 def check_bundle_trend(rep, paths, trendp_counts=None):
     """A97: a frozen bundle's trend.json must still be the archive's own curve.
 
@@ -11012,7 +11088,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         catfresh_counts=None,
         ledid_counts=None,
         regcon_counts=None,
-        trendp_counts=None):
+        trendp_counts=None,
+        dboard_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -11186,6 +11263,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     regcon_counts[:] = [0, 0, 0]
     trendp_counts = trendp_counts if trendp_counts is not None else []
     trendp_counts[:] = [0, 0, 0]
+    dboard_counts = dboard_counts if dboard_counts is not None else []
+    dboard_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -11375,6 +11454,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ledger_identities(rep, paths, ledid_counts)
     check_registry_contract(rep, paths, regcon_counts)
     check_bundle_trend(rep, paths, trendp_counts)
+    check_bundle_dashboard(rep, paths, dboard_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -11533,6 +11613,7 @@ def main(argv=None):
     ledid_counts = []
     regcon_counts = []
     trendp_counts = []
+    dboard_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -11582,7 +11663,8 @@ def main(argv=None):
         catfresh_counts=catfresh_counts,
         ledid_counts=ledid_counts,
         regcon_counts=regcon_counts,
-        trendp_counts=trendp_counts)
+        trendp_counts=trendp_counts,
+        dboard_counts=dboard_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -11791,6 +11873,9 @@ def main(argv=None):
     print(f"bundle-trend: {trendp_counts[0]} bundle(s) read, "
           f"{trendp_counts[1]} curve claim(s) re-derived from the ledger, "
           f"{trendp_counts[2]} drift")
+    print(f"bundle-dashboard: {dboard_counts[0]} board(s) read, "
+          f"{dboard_counts[1]} claim(s) compared with the manifest beside them, "
+          f"{dboard_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
