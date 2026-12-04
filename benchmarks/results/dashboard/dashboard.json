@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T12:10:50+0800",
+ "generated_at": "2026-12-04T12:12:29+0800",
  "git": {
-  "branch": "bench-dev-improved-121001-agent1",
-  "head_sha": "243e67ba",
-  "head_subject": "check_evidence A58: a new-test node id must name a test its file still defines"
+  "branch": "prerelease",
+  "head_sha": "d83af9ec",
+  "head_subject": "bench: record 121001"
  },
  "summary": {
   "cycles": 459,
