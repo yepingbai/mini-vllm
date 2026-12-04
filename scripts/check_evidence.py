@@ -9914,6 +9914,87 @@ def _a97_same(a, b):
     return str(a) == str(b)
 
 
+A100_DOC = os.path.join('docs', 'CYCLE_RUNBOOK.md')
+A100_ROOT = 'docs/CYCLE_RUNBOOK.md'
+A100_FENCE = re.compile(r'(?m)^```(\w*)\n(.*?)^```', re.S)
+A100_CALL = re.compile(r'((?:scripts|benchmarks)/[\w./-]+\.py)\b([^\n;&|]*)')
+A100_FLAG = re.compile(r'(--[\w-]+)')
+A100_ARG = re.compile(r'add_argument\(\s*"(--[\w-]+)"')
+
+
+def _a100_calls(path):
+    """Map script -> set of flags the runbook's bash blocks invoke it with."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = f.read()
+    except OSError:
+        return None
+    calls = {}
+    for lang, body in A100_FENCE.findall(doc):
+        if lang not in ('bash', 'sh', 'shell', ''):
+            continue
+        joined = body.replace('\\\n', ' ')
+        for script, rest in A100_CALL.findall(joined):
+            calls.setdefault(script, set()).update(A100_FLAG.findall(rest))
+    return calls
+
+
+def check_runbook_commands(rep, paths, rbook_counts=None):
+    """A100: the runbook's documented commands must still be runnable.
+
+    ``docs/CYCLE_RUNBOOK.md`` is the document every cycle is told to follow: its
+    bash blocks spell out the exact invocations (``run_gate.py --reps 1 --rounds
+    4 --accuracy``, ``prelease_publish.py --run-id``, ...).  No arm read that
+    file at all, so a renamed or removed flag leaves the runbook instructing the
+    operator to run a command the script now rejects, and nothing notices until a
+    live cycle fails.  This arm collects every ``scripts/*.py`` or
+    ``benchmarks/*.py`` invocation in the runbook's bash blocks (continuations
+    joined), requires the script to exist, and requires each ``--flag`` it is
+    invoked with to appear among that script's ``add_argument("--flag")`` calls.
+    """
+    rbook_counts = rbook_counts if rbook_counts is not None else []
+    rbook_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    doc = os.path.join(repo, A100_DOC)
+    if not os.path.isfile(doc):
+        return
+    calls = _a100_calls(doc)
+    if calls is None:
+        rbook_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A100-runbook-command-drift',
+            f'{A100_ROOT} cannot be read, so the commands every cycle is told to run are unchecked', doc)
+        return
+    for script in sorted(calls):
+        flags = calls[script]
+        rbook_counts[0] += 1
+        target = os.path.join(repo, script)
+        if not os.path.isfile(target):
+            rbook_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A100-runbook-command-drift',
+                f'{A100_ROOT} tells the operator to run {script}, but this tree holds no such script',
+                doc)
+            continue
+        try:
+            with open(target, encoding='utf-8') as f:
+                source = f.read()
+        except OSError:
+            continue
+        accepted = set(A100_ARG.findall(source))
+        for flag in sorted(flags):
+            rbook_counts[1] += 1
+            if flag in accepted:
+                continue
+            rbook_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A100-runbook-command-drift',
+                f'{A100_ROOT} invokes {script} with {flag}, but that script defines no such argument; '
+                f'the runbook is the instruction set for every cycle, and a command it documents that the '
+                f'script rejects fails only when someone runs it', doc)
+
+
+
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
     """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
 
@@ -11151,7 +11232,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         regcon_counts=None,
         trendp_counts=None,
         dboard_counts=None,
-        dirid_counts=None):
+        dirid_counts=None,
+        rbook_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -11329,6 +11411,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     dboard_counts[:] = [0, 0, 0]
     dirid_counts = dirid_counts if dirid_counts is not None else []
     dirid_counts[:] = [0, 0, 0]
+    rbook_counts = rbook_counts if rbook_counts is not None else []
+    rbook_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -11520,6 +11604,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_bundle_trend(rep, paths, trendp_counts)
     check_bundle_dashboard(rep, paths, dboard_counts)
     check_gate_dir_identity(rep, paths, dirid_counts)
+    check_runbook_commands(rep, paths, rbook_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -11680,6 +11765,7 @@ def main(argv=None):
     trendp_counts = []
     dboard_counts = []
     dirid_counts = []
+    rbook_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -11731,7 +11817,8 @@ def main(argv=None):
         regcon_counts=regcon_counts,
         trendp_counts=trendp_counts,
         dboard_counts=dboard_counts,
-        dirid_counts=dirid_counts)
+        dirid_counts=dirid_counts,
+        rbook_counts=rbook_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -11946,6 +12033,9 @@ def main(argv=None):
     print(f"gate-dir-identity: {dirid_counts[0]} gate dir(s) read, "
           f"{dirid_counts[1]} in-directory cycle claim(s) checked against the dir name, "
           f"{dirid_counts[2]} drift")
+    print(f"runbook-commands: {rbook_counts[0]} documented script(s) read, "
+          f"{rbook_counts[1]} documented flag(s) checked against their argparse, "
+          f"{rbook_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
