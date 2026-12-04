@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T17:31:52+0800",
+ "generated_at": "2026-12-04T17:33:57+0800",
  "git": {
-  "branch": "bench-dev-improved-173002-agent1",
-  "head_sha": "e9b674c0",
-  "head_subject": "check: A89 replay the G4 page headline counts"
+  "branch": "prerelease",
+  "head_sha": "59f7d741",
+  "head_subject": "bench: record cycle 173002 evidence (A89 registry-headline)"
  },
  "summary": {
   "cycles": 491,
