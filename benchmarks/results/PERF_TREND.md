@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 573**
+- accepted / 总轮次：**11 / 574**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -595,6 +595,7 @@
 | 571 | `065002` | 2026-12-05T06:53:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | A165 pairs a comparison's measured scalars with its ledger row; 2760 scalars, 0 drifted, advisory only |
 | 572 | `070003-r2` | 2026-12-05T07:01:46 | rejected | 1.000 | — → — | — → — | — → — | None/None | A166 pairs a comparison's gate config with its ledger row; 1140 leaves, 0 drifted, advisory only |
 | 573 | `071002-r2` | 2026-12-05T07:11:14 | rejected | 1.000 | — → — | — → — | — → — | None/None | A167 pairs a comparison's pass blocks with its ledger row; 240 passes, 0 drifted, advisory only |
+| 574 | `072013` | 2026-12-05T07:21:26 | rejected | 1.000 | — → — | — → — | — → — | None/None | A168 pairs a comparison's provenance block with its ledger row; 384 values, 0 drifted, advisory only |
 
 ## 读图规则
 
