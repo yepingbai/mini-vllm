@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-05T00:41:25+0800",
+ "generated_at": "2026-12-05T00:43:33+0800",
  "git": {
-  "branch": "bench-dev-improved-004002-agent1",
-  "head_sha": "be3bad95",
-  "head_subject": "check_evidence(A130): the two throughputs a decode comparison publishes must agree"
+  "branch": "prerelease",
+  "head_sha": "6dd5f015",
+  "head_subject": "bench: record cycle 004002 (no_gate, rejected) -- A130 decode dual throughput"
  },
  "summary": {
   "cycles": 534,
