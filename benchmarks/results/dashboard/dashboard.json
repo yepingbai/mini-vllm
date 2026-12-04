@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T06:31:11+0800",
+ "generated_at": "2026-12-05T06:41:02+0800",
  "git": {
-  "branch": "bench-dev-improved-063001-agent1",
-  "head_sha": "b337fdd9",
-  "head_subject": "wip(check): A163 binds a comparison's baseline block to its ledger row"
+  "branch": "bench-dev-improved-064003-agent1",
+  "head_sha": "e58d8c1f",
+  "head_subject": "wip(check): A164 pairs a comparison's dirty flag with its ledger row"
  },
  "summary": {
-  "cycles": 569,
+  "cycles": 570,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6839,6 +6839,18 @@
    "n": 569,
    "run_id": "063001",
    "created_at": "2026-12-05T06:31:06+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 570,
+   "run_id": "064003",
+   "created_at": "2026-12-05T06:40:57+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
