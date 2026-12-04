@@ -10721,6 +10721,94 @@ def check_document_references(rep, paths, docref_counts=None):
                 f'following the reference lands on nothing', path)
 
 
+A111_DOCS = ('docs/DECISION_PACKET_GATE.md', 'docs/BALLOT_GATE.md')
+A111_PROPOSAL = re.compile(r'\b(PROPOSAL_[A-Z0-9_]+\.md)\b')
+
+
+def _a111_docs(repo):
+    """Map basename -> set of .md files that name it, across the whole tree."""
+    named = {}
+    pattern = A110_REF
+    for here, dirs, files in os.walk(repo):
+        dirs[:] = [d for d in dirs if d not in A110_PRUNE]
+        for name in files:
+            if not name.endswith('.md'):
+                continue
+            path = os.path.join(here, name)
+            try:
+                with open(path, encoding='utf-8', errors='replace') as f:
+                    text = f.read()
+            except OSError:
+                continue
+            for ref in pattern.findall(text):
+                if ref == name:
+                    continue
+                named.setdefault(ref, set()).add(os.path.relpath(path, repo))
+    return named
+
+
+def check_decision_references(rep, paths, dref_counts=None):
+    """A111: the documents the gate decision rests on must resolve both ways.
+
+    ``docs/DECISION_PACKET_GATE.md`` is the packet that prices the gate options
+    and ``docs/BALLOT_GATE.md`` is the ballot a human votes on; both name the
+    analyses and proposals their numbers come from, and both are named by the
+    five ``docs/PROPOSAL_*.md`` files they decide.  A110 resolves the *cycle*
+    documents' references only, so these two can cite a removed analysis -- or a
+    proposal can sit in the tree that no document anywhere cites, invisible to
+    the vote -- without a checker saying so.  This arm resolves every ``.md`` the
+    two decision documents name, and requires every ``docs/PROPOSAL_*.md`` to be
+    cited by at least one other document.
+    """
+    dref_counts = dref_counts if dref_counts is not None else []
+    dref_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    named = _a111_docs(repo)
+    present = set()
+    for here, dirs, files in os.walk(repo):
+        dirs[:] = [d for d in dirs if d not in A110_PRUNE]
+        for name in files:
+            if name.endswith('.md'):
+                present.add(name)
+    for rel in A111_DOCS:
+        path = os.path.join(repo, rel)
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding='utf-8') as f:
+                text = f.read()
+        except OSError:
+            continue
+        for ref in sorted(set(A110_REF.findall(text))):
+            dref_counts[0] += 1
+            if ref in present:
+                dref_counts[1] += 1
+                continue
+            dref_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A111-decision-reference',
+                f'{rel} names {ref}, but no file of that name is in the tree; the packet or ballot '
+                f'cites evidence a reader cannot open', path)
+    proposals = os.path.join(repo, 'docs')
+    if not os.path.isdir(proposals):
+        return
+    for name in sorted(os.listdir(proposals)):
+        if not (name.startswith('PROPOSAL_') and name.endswith('.md')):
+            continue
+        dref_counts[0] += 1
+        cited_by = named.get(name) or set()
+        if cited_by:
+            dref_counts[1] += 1
+            continue
+        dref_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A111-decision-reference',
+            f'docs/{name} is cited by no other document in the tree; a proposal nobody references '
+            f'cannot reach the ballot or the decision packet that price it',
+            os.path.join(proposals, name))
+
+
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
     """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
 
@@ -11969,7 +12057,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rbval_counts=None,
         prdb_counts=None,
         roster_counts=None,
-        docref_counts=None):
+        docref_counts=None,
+        dref_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -12169,6 +12258,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     roster_counts[:] = [0, 0, 0]
     docref_counts = docref_counts if docref_counts is not None else []
     docref_counts[:] = [0, 0, 0]
+    dref_counts = dref_counts if dref_counts is not None else []
+    dref_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -12371,6 +12462,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_proposal_decision_binding(rep, paths, prdb_counts)
     check_specialist_roster(rep, paths, roster_counts)
     check_document_references(rep, paths, docref_counts)
+    check_decision_references(rep, paths, dref_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -12542,6 +12634,7 @@ def main(argv=None):
     prdb_counts = []
     roster_counts = []
     docref_counts = []
+    dref_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -12604,7 +12697,8 @@ def main(argv=None):
         rbval_counts=rbval_counts,
         prdb_counts=prdb_counts,
         roster_counts=roster_counts,
-        docref_counts=docref_counts)
+        docref_counts=docref_counts,
+        dref_counts=dref_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -12851,6 +12945,8 @@ def main(argv=None):
           f"{roster_counts[2]} drift")
     print(f"document-references: {docref_counts[0]} name(s) read in the four cycle documents, "
           f"{docref_counts[1]} resolving to a file in the tree, {docref_counts[2]} drift")
+    print(f"decision-references: {dref_counts[0]} claim(s) read in the ballot and decision packet, "
+          f"{dref_counts[1]} resolving to a file or a citing document, {dref_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
