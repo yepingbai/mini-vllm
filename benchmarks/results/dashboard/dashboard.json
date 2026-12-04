@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T18:12:57+0800",
+ "generated_at": "2026-12-04T18:12:59+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "3f569697",
-  "head_subject": "bench: record cycle 181001-r3 evidence (A94 catalogue-clock)"
+  "head_sha": "c86f7487",
+  "head_subject": "bench: publish artifacts for 181001-r3 (v011)"
  },
  "summary": {
   "cycles": 495,
