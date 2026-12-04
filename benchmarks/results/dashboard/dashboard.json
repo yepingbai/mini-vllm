@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T11:52:40+0800",
+ "generated_at": "2026-12-04T11:52:54+0800",
  "git": {
-  "branch": "bench-dev-improved-115004-agent1",
-  "head_sha": "b7e3e788",
-  "head_subject": "check_evidence: A56 binds a decision's landed commit to a resolvable SHA"
+  "branch": "prerelease",
+  "head_sha": "33e64e89",
+  "head_subject": "bench: record 115004"
  },
  "summary": {
   "cycles": 457,
