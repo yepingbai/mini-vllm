@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T21:36:14+0800",
+ "generated_at": "2026-12-04T21:41:09+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "7421e93d",
-  "head_subject": "cycle 213044: artifacts, ledger row, A113 basis-citations arm"
+  "branch": "bench-dev-improved-214003-r2-agent1",
+  "head_sha": "ffd8a32a",
+  "head_subject": "cycle 214003-r2: A114 doc-gate-ids arm (docs' gates/<id> citations must resolve)"
  },
  "summary": {
-  "cycles": 515,
+  "cycles": 516,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6191,6 +6191,18 @@
    "n": 515,
    "run_id": "213044",
    "created_at": "2026-12-04T21:34:18+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 516,
+   "run_id": "214003-r2",
+   "created_at": "2026-12-04T21:41:08+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
