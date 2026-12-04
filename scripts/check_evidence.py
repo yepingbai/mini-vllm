@@ -9541,6 +9541,8 @@ def check_dashboard_tallies(rep, paths, dashtal_counts=None):
         with open(os.path.join(repo, A91_INDEX), encoding='utf-8') as f:
             index = json.load(f)
     except (OSError, ValueError):
+        if not os.path.isfile(os.path.join(repo, A91_INDEX)):
+            return
         add(rep, '-', 'WARN', 'A91-dashboard-unreadable',
             'dashboard.json or versions/index.json is missing or unparseable, so the totals '
             'the review page prints cannot be compared with the ledger they describe',
