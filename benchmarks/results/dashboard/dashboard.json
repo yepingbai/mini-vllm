@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T14:01:00+0800",
+ "generated_at": "2026-12-04T14:02:44+0800",
  "git": {
-  "branch": "bench-dev-improved-140001-r2-agent1",
-  "head_sha": "1ed4acbe",
-  "head_subject": "wip(audit): A68 binds each accuracy verdict to the committed golden"
+  "branch": "prerelease",
+  "head_sha": "51e5841a",
+  "head_subject": "bench(140001-r2): ledger + accuracy-ground-truth artifacts + dashboard"
  },
  "summary": {
   "cycles": 470,
