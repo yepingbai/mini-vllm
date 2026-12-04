@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T15:33:22+0800",
+ "generated_at": "2026-12-04T15:42:57+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "84d1126b",
-  "head_subject": "bench: publish artifacts for 153003-r2 (v011)"
+  "branch": "bench-dev-improved-154001-r2-agent1",
+  "head_sha": "91434e28",
+  "head_subject": "check_evidence: A78 recomputes each row's throughput from its own samples"
  },
  "summary": {
-  "cycles": 479,
+  "cycles": 480,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5759,6 +5759,18 @@
    "n": 479,
    "run_id": "153003-r2",
    "created_at": "2026-12-04T15:31:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 480,
+   "run_id": "154001-r2",
+   "created_at": "2026-12-04T15:42:56+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
