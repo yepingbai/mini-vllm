@@ -12260,6 +12260,91 @@ def check_embedded_accuracy(rep, paths, embacc_counts=None):
             artifact)
 
 
+def check_accuracy_case_coverage(rep, paths, acccov_counts=None):
+    """A139: a 12/12 verdict must have measured all twelve golden cases.
+
+    A68 reads ``accuracy.json``'s per-case rows and asks each one whether its
+    prompt and expected ids are the golden's -- but it looks cases up *from the
+    artifact*, so a case the artifact simply omits is never asked about: the
+    golden defines twelve questions and an eleven-row report would be checked
+    eleven times and pass.  A67 recounts ``total`` from the rows it is given, so
+    a report that dropped a case would also record ``total=11``, ``exact=11``
+    and still be internally consistent, while the row it feeds claims 12/12.
+
+    The arm compares the case ids the artifact reports with the ids the
+    committed golden defines, as sets: a missing id, an id the golden does not
+    define, or a duplicate id is a drift.  A file with no ``cases`` list, a
+    golden that will not parse, or a case without a string id is skipped rather
+    than guessed.  Advisory: artifacts are immutable history.
+
+    ``acccov_counts`` is [accuracy files read, reports compared, drifted].
+    """
+    acccov_counts = acccov_counts if acccov_counts is not None else []
+    acccov_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    found = _a68_golden(repo)
+    if found is None:
+        return
+    want = []
+    for case in found[1].get("accuracy_cases") or []:
+        if isinstance(case, dict) and isinstance(case.get("id"), str):
+            want.append(case["id"])
+    if not want:
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "accuracy.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        rows = data.get("cases")
+        if not isinstance(rows, list):
+            continue
+        acccov_counts[0] += 1
+        got = []
+        for row in rows:
+            if isinstance(row, dict) and isinstance(row.get("id"), str):
+                got.append(row["id"])
+        if not got:
+            continue
+        acccov_counts[1] += 1
+        missing = [cid for cid in want if cid not in got]
+        extra = [cid for cid in got if cid not in want]
+        dupes = sorted({cid for cid in got if got.count(cid) > 1})
+        problems = []
+        if missing:
+            problems.append("%d golden case(s) never measured: %s"
+                            % (len(missing), ", ".join(missing[:4])
+                               + (", ..." if len(missing) > 4 else "")))
+        if extra:
+            problems.append("%d case(s) the golden does not define: %s"
+                            % (len(extra), ", ".join(extra[:4])
+                               + (", ..." if len(extra) > 4 else "")))
+        if dupes:
+            problems.append("case(s) reported twice: %s" % ", ".join(dupes[:4]))
+        if not problems:
+            continue
+        acccov_counts[2] += 1
+        add(rep, "gates", "WARN", "A139-accuracy-case-coverage",
+            "%s/accuracy.json reports %d case(s) where benchmarks/golden/golden.json "
+            "defines %d: %s; the 12/12 verdict is recounted from the rows the file "
+            "itself carries, so a report that dropped a question can still certify "
+            "the gate -- the artifact is immutable, so the drift stays advisory"
+            % (name, len(got), len(want), "; ".join(problems)),
+            path, loc(path, '"cases"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -14331,7 +14416,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         frnum_counts=None,
         pairing_counts=None,
         cellratio_counts=None, gatecfg_counts=None, fmis_counts=None,
-        accprov_counts=None, embacc_counts=None):
+        accprov_counts=None, embacc_counts=None, acccov_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -14763,6 +14848,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_first_mismatch(rep, paths, fmis_counts)
     check_accuracy_branch(rep, paths, accprov_counts)
     check_embedded_accuracy(rep, paths, embacc_counts)
+    check_accuracy_case_coverage(rep, paths, acccov_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -14962,6 +15048,7 @@ def main(argv=None):
     fmis_counts = []
     accprov_counts = []
     embacc_counts = []
+    acccov_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -15050,7 +15137,8 @@ def main(argv=None):
         pairing_counts=pairing_counts,
         cellratio_counts=cellratio_counts, gatecfg_counts=gatecfg_counts,
         fmis_counts=fmis_counts, accprov_counts=accprov_counts,
-        embacc_counts=embacc_counts)
+        embacc_counts=embacc_counts,
+        acccov_counts=acccov_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -15361,6 +15449,9 @@ def main(argv=None):
     print(f"embedded-accuracy: {embacc_counts[0]} gate artifact(s) embed a report, "
           f"{embacc_counts[1]} value(s) compared with the sibling accuracy.json, "
           f"{embacc_counts[2]} contradicted")
+    print(f"accuracy-case-coverage: {acccov_counts[0]} accuracy report(s) read, "
+          f"{acccov_counts[1]} compared with the golden's case list, "
+          f"{acccov_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
