@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 473**
+- accepted / 总轮次：**11 / 474**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -495,6 +495,7 @@
 | 471 | `141001` | 2026-12-04T14:10:52 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether every sample a gate keeps in comparison.json's metrics block appears in the raw.json archived beside it, as a multiset; 65 comparisons and 6240 kept values traced, 0 not found. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 472 | `142553` | 2026-12-04T14:28:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the command line a ledger row recorded describes the same run as the config block beside it; 60 rows, 215 identities, 0 drift. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 473 | `143210` | 2026-12-04T14:34:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the acceptance function a ledger row recorded in config is the one scripts/run_gate.py still states; 60 rows, 720 values, 0 drift. No engine, gate, threshold or golden case changed; run_gate never started. |
+| 474 | `144001-r2` | 2026-12-04T14:42:51 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the sampling contract the standard states is the one the two runners and the golden make; 2 runners, 10 values, 0 drift. No engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 
