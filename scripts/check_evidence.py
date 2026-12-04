@@ -9248,6 +9248,88 @@ def check_results_report(rep, paths, resrep_counts=None):
             f"print is a measurement no row supports", md_path, f':{n}')
 
 
+A89_REGISTRY_MD = 'benchmarks/results/GATE_REGISTRY.md'
+A89_REGISTRY_JSON = 'benchmarks/results/gate_registry.json'
+A89_HEADLINES = {
+    'g4-e1': ('作废编号', r'(\d+) 条'),
+    'measured-clean': ('可引用的 G4 绿点', r'\*\*(\d+)\*\*'),
+    'exempt': ('豁免集', r'固定的 (\d+) 个'),
+    'violations': ('当前违规', r'(\d+) 条'),
+}
+
+
+def check_registry_headline(rep, paths, reghead_counts=None):
+    """A89: the G4 page's headline counts must be the JSON's tallies.
+
+    The page opens with four numbers a reviewer reads before any row: how many
+    green squares the G4-E1 rule voids, how many are still quotable as
+    ``measured_clean``, how large the fixed exemption set is, and how many rows
+    violate the invariant today.  A86 reads the table and the digest below them
+    but never these sentences, and ``gate_registry.py --check`` compares the
+    file with a freshly rendered string -- which proves the page is what the
+    writer would print, not that the print is what the JSON counts.  A header
+    that says 59 quotable squares while the JSON holds 58 would be the first
+    number a reader quotes and the only one nothing re-derived.
+
+    A89 parses each of the four sentences and compares its number with
+    ``summary``/``by_status``/``invariant`` in ``gate_registry.json``.  It writes
+    nothing; a missing page or a sentence it cannot find is skipped, never
+    silently passed as agreement.
+
+    ``reghead_counts`` is [lines read, count claims compared, drift].
+    """
+    reghead_counts = reghead_counts if reghead_counts is not None else []
+    reghead_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    md_path = os.path.join(repo, A89_REGISTRY_MD)
+    try:
+        with open(md_path, encoding='utf-8') as f:
+            text = f.read()
+        with open(os.path.join(repo, A89_REGISTRY_JSON), encoding='utf-8') as f:
+            registry = json.load(f)
+    except (OSError, ValueError):
+        return
+    if not isinstance(registry, dict):
+        return
+    lines = text.splitlines()
+    reghead_counts[0] = len(lines)
+    summary = registry.get('summary') if isinstance(registry.get('summary'), dict) else {}
+    by_status = registry.get('by_status') if isinstance(registry.get('by_status'), dict) else {}
+    invariant = registry.get('invariant') if isinstance(registry.get('invariant'), dict) else {}
+    want = {
+        'g4-e1': summary.get('recorded_true_unmeasured'),
+        'measured-clean': by_status.get('measured_clean'),
+        'exempt': len(invariant.get('exempt_run_ids') or []),
+        'violations': len(invariant.get('violations') or []),
+    }
+    for key, (needle, pattern) in A89_HEADLINES.items():
+        line = next((n for n, l in enumerate(lines, 1) if needle in l), None)
+        if line is None:
+            continue
+        m = re.search(pattern, lines[line - 1])
+        if m is None:
+            continue
+        reghead_counts[1] += 1
+        said = int(m.group(1))
+        if want[key] is None:
+            reghead_counts[2] += 1
+            add(rep, '-', 'WARN', 'A89-registry-headline-drift',
+                f"benchmarks/results/GATE_REGISTRY.md's {key} headline states {said} but "
+                f"gate_registry.json carries no tally for it; the sentence then quotes a count the "
+                f"machine record does not hold", md_path, f':{line}')
+            continue
+        if said != want[key]:
+            reghead_counts[2] += 1
+            add(rep, '-', 'WARN', 'A89-registry-headline-drift',
+                f"benchmarks/results/GATE_REGISTRY.md's {key} headline states {said} but "
+                f"gate_registry.json's own tally is {want[key]}; the header is the first number a "
+                f"reviewer quotes off the G4 page, so it has to be the count the JSON holds",
+                md_path, f':{line}')
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -10126,7 +10208,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         aacal_counts=None, pfappend_counts=None, ratio_counts=None,
         restab_counts=None,
         vidx_counts=None,
-        resrep_counts=None):
+        resrep_counts=None,
+        reghead_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -10280,8 +10363,12 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     ratio_counts[:] = [0, 0, 0]
     restab_counts = restab_counts if restab_counts is not None else []
     restab_counts[:] = [0, 0, 0]
+    vidx_counts = vidx_counts if vidx_counts is not None else []
+    vidx_counts[:] = [0, 0, 0]
     resrep_counts = resrep_counts if resrep_counts is not None else []
     resrep_counts[:] = [0, 0, 0]
+    reghead_counts = reghead_counts if reghead_counts is not None else []
+    reghead_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -10462,6 +10549,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_versions_index(rep, paths, vidx_counts)
     # A88 binds the published report to what its own writer renders.
     check_results_report(rep, paths, resrep_counts)
+    # A89 binds the G4 page header counts to the JSON tallies.
+    check_registry_headline(rep, paths, reghead_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -10612,6 +10701,7 @@ def main(argv=None):
     restab_counts = []
     vidx_counts = []
     resrep_counts = []
+    reghead_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -10653,7 +10743,8 @@ def main(argv=None):
         rcomp_counts=rcomp_counts, gdesign_counts=gdesign_counts,
         aacal_counts=aacal_counts, pfappend_counts=pfappend_counts,
         ratio_counts=ratio_counts, restab_counts=restab_counts,
-        vidx_counts=vidx_counts, resrep_counts=resrep_counts)
+        vidx_counts=vidx_counts, resrep_counts=resrep_counts,
+        reghead_counts=reghead_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -10838,6 +10929,9 @@ def main(argv=None):
     print(f"results-report: {resrep_counts[0]} line(s) read, "
           f"{resrep_counts[1]} line(s) compared with the writer's render, "
           f"{resrep_counts[2]} drift")
+    print(f"registry-headline: {reghead_counts[0]} line(s) read, "
+          f"{reghead_counts[1]} count claim(s) compared with gate_registry.json, "
+          f"{reghead_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
