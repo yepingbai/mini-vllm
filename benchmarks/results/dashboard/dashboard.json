@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-05T00:34:37+0800",
+ "generated_at": "2026-12-05T00:34:59+0800",
  "git": {
-  "branch": "bench-dev-improved-003003-agent1",
-  "head_sha": "81cf3086",
-  "head_subject": "check_evidence(A129): require ttft_p50_ms to be the median of its own sample"
+  "branch": "prerelease",
+  "head_sha": "4c7e055b",
+  "head_subject": "bench: record cycle 003003 (no_gate, rejected) -- A129 ttft-p50 median"
  },
  "summary": {
   "cycles": 533,
