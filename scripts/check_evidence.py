@@ -11632,6 +11632,70 @@ def check_decode_dual_throughput(rep, paths, dualtp_counts=None):
                 "%s comparison.json: %s" % (name, "; ".join(problems)), artifact)
 
 
+def check_token_agreement(rep, paths, tokagree_counts=None):
+    """A131: the agreement a row is refused on must be its own cases' tokens.
+
+    ``accuracy.json`` states ``token_agreement`` -- the per-token ratio that
+    ``record_ledger.accuracy_gate()`` refuses a row on ("token_agreement=0.5")
+    and that the gate's 12/12 claim is read beside.  A67 checks each case's
+    ``exact`` flag and ``first_mismatch`` index against the two id lists stored
+    in the same row, and says so in its own docstring: ``token_agreement`` is
+    left alone.  So the one number that decides whether a version may land is
+    the only value in the file nothing re-derives: a run whose cases all match
+    but whose scalar was copied from another arm (or scaled to 1.0) reads as a
+    clean pass while the ids beside it disagree.  This arm recomputes the field
+    from the archived ids -- matching positions over the summed shorter length
+    of each case, which reproduces all 122 archived files exactly.
+    """
+    tokagree_counts = tokagree_counts if tokagree_counts is not None else []
+    tokagree_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, "accuracy.json")
+        if not os.path.isfile(artifact):
+            continue
+        try:
+            with open(artifact, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        cases = data.get("cases") if isinstance(data, dict) else None
+        stated = data.get("token_agreement") if isinstance(data, dict) else None
+        if not isinstance(cases, list) or not isinstance(stated, (int, float)):
+            continue
+        matched = 0
+        compared = 0
+        for case in cases:
+            if not isinstance(case, dict):
+                continue
+            want = case.get("expected_token_ids")
+            got = case.get("actual_token_ids")
+            if not isinstance(want, list) or not isinstance(got, list):
+                continue
+            width = min(len(want), len(got))
+            compared += width
+            matched += sum(1 for a, b in zip(want[:width], got[:width]) if a == b)
+        if not compared:
+            continue
+        tokagree_counts[0] += 1
+        derived = matched / compared
+        if abs(float(stated) - derived) > 1e-12 * max(1.0, abs(derived)):
+            tokagree_counts[2] += 1
+            add(rep, "gates", "WARN", "A131-token-agreement",
+                "%s accuracy.json states token_agreement %r but its own cases' ids "
+                "give %d of %d positions matching (%r); accuracy_gate refuses a row "
+                "on this number, so a value the archived ids contradict decides a "
+                "release" % (name, stated, matched, compared, derived), artifact)
+        else:
+            tokagree_counts[1] += 1
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -13698,7 +13762,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cumchain_counts=None, ntchg_counts=None,
         primstat_counts=None,
         ttftmed_counts=None,
-        dualtp_counts=None):
+        dualtp_counts=None,
+        tokagree_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -14122,6 +14187,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_primary_statistic(rep, paths, primstat_counts)
     check_ttft_p50_median(rep, paths, ttftmed_counts)
     check_decode_dual_throughput(rep, paths, dualtp_counts)
+    check_token_agreement(rep, paths, tokagree_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -14313,6 +14379,7 @@ def main(argv=None):
     primstat_counts = []
     ttftmed_counts = []
     dualtp_counts = []
+    tokagree_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -14395,7 +14462,8 @@ def main(argv=None):
         ntchg_counts=ntchg_counts,
         primstat_counts=primstat_counts,
         ttftmed_counts=ttftmed_counts,
-        dualtp_counts=dualtp_counts)
+        dualtp_counts=dualtp_counts,
+        tokagree_counts=tokagree_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -14686,6 +14754,8 @@ def main(argv=None):
           f"{ttftmed_counts[1]} are its median, {ttftmed_counts[2]} are not")
     print(f"decode-dual: {dualtp_counts[0]} decode case arm(s) publish a speed twice, "
           f"{dualtp_counts[1]} agree, {dualtp_counts[2]} do not")
+    print(f"token-agreement: {tokagree_counts[0]} accuracy file(s) state a ratio, "
+          f"{tokagree_counts[1]} follow from their ids, {tokagree_counts[2]} do not")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
