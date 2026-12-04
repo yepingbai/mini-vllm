@@ -13621,6 +13621,66 @@ def check_comparison_sample_pairing(rep, paths, cmpsamp_counts=None):
                 path, loc(path, '"samples"'))
 
 
+def check_dirty_candidate_verdict(rep, paths, dirtyv_counts=None):
+    """A156: a comparison may not certify a tree it admits was modified.
+
+    ``comparison.candidate`` records the four facts a reader needs to attribute
+    the measurement: the repo, the branch, the ``sha`` and whether the worktree
+    was ``dirty`` when the gate ran.  Nothing re-reads the last one -- the field
+    appears in no arm -- so an artifact can state ``dirty: true`` beside
+    ``passed: true`` and the release chain, which consumes ``passed`` and the
+    ``sha``, would freeze a version whose numbers belong to code that no commit
+    contains.  A refusal carries no such risk: the run is rejected on its own
+    numbers, so an uncommitted tree cannot promote anything.
+
+    The arm therefore asks only that a comparison not *pass* on a dirty
+    candidate.  A file with no boolean ``candidate.dirty`` predates the field and
+    is skipped rather than accused.
+
+    ``dirtyv_counts`` is [comparisons read, dirty flags compared, drifted].
+    """
+    dirtyv_counts = dirtyv_counts if dirtyv_counts is not None else []
+    dirtyv_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        cand = data.get("candidate")
+        if not isinstance(cand, dict):
+            continue
+        dirty = cand.get("dirty")
+        if not isinstance(dirty, bool):
+            continue
+        dirtyv_counts[0] += 1
+        dirtyv_counts[1] += 1
+        if not dirty or data.get("passed") is not True:
+            continue
+        dirtyv_counts[2] += 1
+        add(rep, name, "WARN", "A156-dirty-candidate-verdict",
+            "%s records candidate.dirty=true beside passed=true; the gate names sha "
+            "%r as the code it measured, but its own field says the worktree was "
+            "modified, so the numbers belong to no commit -- the release chain reads "
+            "passed and the sha and would freeze a version from uncommitted code. No "
+            "arm reads this flag, and the artifact is immutable, so the drift stays "
+            "advisory"
+            % (name, cand.get("sha")),
+            path, loc(path, '"dirty"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -15702,7 +15762,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cmpinv_counts=None,
         loadw_counts=None,
         cmpcov_counts=None,
-        cmpsamp_counts=None):
+        cmpsamp_counts=None,
+        dirtyv_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -16151,6 +16212,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_load_witness_shape(rep, paths, loadw_counts)
     check_comparison_case_coverage(rep, paths, cmpcov_counts)
     check_comparison_sample_pairing(rep, paths, cmpsamp_counts)
+    check_dirty_candidate_verdict(rep, paths, dirtyv_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -16367,6 +16429,7 @@ def main(argv=None):
     loadw_counts = []
     cmpcov_counts = []
     cmpsamp_counts = []
+    dirtyv_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -16472,7 +16535,8 @@ def main(argv=None):
         cmpinv_counts=cmpinv_counts,
         loadw_counts=loadw_counts,
         cmpcov_counts=cmpcov_counts,
-        cmpsamp_counts=cmpsamp_counts)
+        cmpsamp_counts=cmpsamp_counts,
+        dirtyv_counts=dirtyv_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -16833,6 +16897,9 @@ def main(argv=None):
     print(f"comparison-sample-pairing: {cmpsamp_counts[0]} case block(s) read, "
           f"{cmpsamp_counts[1]} identit(ies) compared with the repetition budget "
           f"stated, {cmpsamp_counts[2]} drifted")
+    print(f"dirty-candidate-verdict: {dirtyv_counts[0]} comparison(s) with a "
+          f"dirty flag, {dirtyv_counts[1]} flag(s) compared with the verdict the "
+          f"release chain reads, {dirtyv_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
