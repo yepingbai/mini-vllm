@@ -1,0 +1,52 @@
+{
+ "approved_proposal": "the defaults README publishes must equal the code's defaults",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "1ebc73d",
+ "branch": "bench-dev-improved-221001-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_documented_defaults.py",
+  "benchmarks/results/gates/221001-r2/proposals_decision.json",
+  "benchmarks/results/gates/221001-r2/pytest.json",
+  "benchmarks/results/gates/221001-r2/no_gate.json",
+  ".orchestrator/proposals/221001-r2/",
+  "benchmarks/ledger/221001-r2.json"
+ ],
+ "cycle": "221001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: every default README.md states about the sampling knobs, the API cap, --reps and the scenario set matches the code -- 15 defaults, 15 matching, 0 drift.",
+ "one_variable": "whether the defaults README.md publishes still equal the defaults the code uses: the page prints the sampling knobs as a table with a 默认 column (temperature 1.0, max_tokens 64, top_k -1, and the API's 256 in parentheses), states that --reps defaults to 2, and states the harness has 10 个场景（S0–S9）; those are claims about code, so when SamplingParams, default_max_tokens, add_argument or SCENARIOS change the table keeps advertising a value the code no longer uses and a reader configures the server from a stale number; the arm normalises each documented default and each code-side default to one token and requires them to agree; 15 defaults read, 15 matching, 0 drift; 8 tests; no measurement",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "221001-r2-documented-defaults",
+  "approved_round": "release-safety",
+  "filed": [
+   "221001-r2-documented-defaults"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "test_suite.artifact path / sibling pytest.json agreement: already owned -- A34/A48/A59 read the sibling artifact, and the three PENDING dirs (001511, 010139, 214206) are already advisories.",
+   "trend.json and the frozen dashboard vs the manifest: already bound by A13/A87.",
+   "the .github/workflows/ci.yml bench smoke command: it runs bench_cpu.py, not run_gate.py, so it carries no gate setting (perf-gate.yml is bound by A115).",
+   "A113 numeric extension and gate paths in b8_basis: REFUSED again -- 12 quotes, the single tolerant-set miss names a different source in the sentence, and the 18 gate paths all resolve."
+  ],
+  "record": "benchmarks/results/gates/221001-r2/proposals_decision.json"
+ },
+ "reason": "whether the defaults README.md publishes still equal the defaults the code uses: the page prints the sampling knobs as a table with a 默认 column (temperature 1.0, max_tokens 64, top_k -1, and the API's 256 in parentheses), states that --reps defaults to 2, and states the harness has 10 个场景（S0–S9）; those are claims about code, so when SamplingParams, default_max_tokens, add_argument or SCENARIOS change the table keeps advertising a value the code no longer uses and a reader configures the server from a stale number; the arm normalises each documented default and each code-side default to one token and requires them to agree; 15 defaults read, 15 matching, 0 drift; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/221001-r2/pytest.json",
+  "baseline": 2152,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-221001-r2-agent1 with the documented-defaults arm in place (2160 = 2152 baseline, which already carries A77-A116, + 8 new tests).",
+  "passed": 2160,
+  "raw": "2160 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. README.md, the dataclass, the schema and the harness were read, never written.",
+ "timed_path_untouched": true
+}
