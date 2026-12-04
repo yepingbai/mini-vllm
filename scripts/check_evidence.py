@@ -12619,6 +12619,77 @@ def check_version_case_coverage(rep, paths, csvcov_counts=None):
             path, loc(path, '"case"'))
 
 
+def check_bundle_case_coverage(rep, paths, mancov_counts=None):
+    """A144: a bundle's manifest must carry the three cases its index divides.
+
+    The manifest's ``cases`` block is what A13 binds against the payload and what
+    the bundle's ratios are recomputed from, but each of those arms walks the
+    cases the block happens to hold -- none of them asks whether the block holds
+    all three.  A bundle whose manifest had lost ``prefill_512`` would report a
+    ``perf_index`` that multiplied three limbs while the manifest beside it
+    showed two, and the csv's own rows (A143) would not be compared with the
+    manifest at all.
+
+    The arm requires every ``versions/vNNN/manifest.json`` to carry exactly
+    ``decode_b1``, ``decode_b8`` and ``prefill_512`` in ``cases``, and to agree
+    with the case rows its sibling ``metrics.csv`` prints.  A bundle with no
+    manifest, or a manifest whose ``cases`` is not an object, is left to the arms
+    that already refuse it.
+
+    ``mancov_counts`` is [bundles read, case sets compared, drifted].
+    """
+    mancov_counts = mancov_counts if mancov_counts is not None else []
+    mancov_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    versions = os.path.join(repo, "benchmarks", "results", "versions")
+    if not os.path.isdir(versions):
+        return
+    want = set(A11_CASES)
+    for name in sorted(os.listdir(versions)):
+        path = os.path.join(versions, name, "manifest.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        cases = data.get("cases") if isinstance(data, dict) else None
+        if not isinstance(cases, dict) or not cases:
+            continue
+        mancov_counts[0] += 1
+        problems = []
+        got = set(str(k) for k in cases)
+        mancov_counts[1] += 1
+        if got != want:
+            problems.append("manifest cases carry %s" % _a140_case_diff(got, want))
+        csv_path = os.path.join(versions, name, "metrics.csv")
+        if os.path.isfile(csv_path):
+            try:
+                with open(csv_path, encoding="utf-8", newline="") as f:
+                    rows = list(csv.DictReader(f))
+            except (OSError, ValueError, csv.Error):
+                rows = []
+            printed = set(str(r.get("case")) for r in rows if isinstance(r, dict))
+            mancov_counts[1] += 1
+            if printed and printed != got:
+                problems.append("metrics.csv prints %s"
+                                % _a140_case_diff(printed, got))
+        if not problems:
+            continue
+        mancov_counts[2] += 1
+        add(rep, name, "WARN", "A144-bundle-case-coverage",
+            "%s/manifest.json: %s; the bundle's perf_index is the cube root over "
+            "three cases and A13/A43 read only the cases the bundle happens to "
+            "hold, so a manifest missing a case is certified on the subset it kept "
+            "-- the bundle is frozen, so the drift stays advisory"
+            % (name, "; ".join(problems)),
+            path, loc(path, '"cases"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -14692,7 +14763,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cellratio_counts=None, gatecfg_counts=None, fmis_counts=None,
         accprov_counts=None, embacc_counts=None, acccov_counts=None,
         perfcov_counts=None, goldptr_counts=None, rowcov_counts=None,
-        csvcov_counts=None):
+        csvcov_counts=None, mancov_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -15129,6 +15200,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_golden_pointer(rep, paths, goldptr_counts)
     check_row_case_coverage(rep, paths, rowcov_counts)
     check_version_case_coverage(rep, paths, csvcov_counts)
+    check_bundle_case_coverage(rep, paths, mancov_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -15333,6 +15405,7 @@ def main(argv=None):
     goldptr_counts = []
     rowcov_counts = []
     csvcov_counts = []
+    mancov_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -15426,7 +15499,8 @@ def main(argv=None):
         perfcov_counts=perfcov_counts,
         goldptr_counts=goldptr_counts,
         rowcov_counts=rowcov_counts,
-        csvcov_counts=csvcov_counts)
+        csvcov_counts=csvcov_counts,
+        mancov_counts=mancov_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -15752,6 +15826,8 @@ def main(argv=None):
     print(f"version-case-coverage: {csvcov_counts[0]} version bundle(s) read, "
           f"{csvcov_counts[1]} metrics.csv case set(s) compared with the frozen three, "
           f"{csvcov_counts[2]} drifted")
+    print(f"bundle-case-coverage: {mancov_counts[0]} manifest(s) read, "
+          f"{mancov_counts[1]} case set(s) compared, {mancov_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
