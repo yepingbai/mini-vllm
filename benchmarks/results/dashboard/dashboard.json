@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T13:02:30+0800",
+ "generated_at": "2026-12-04T13:05:41+0800",
  "git": {
-  "branch": "bench-dev-improved-130001-r2-agent1",
-  "head_sha": "92f5229e",
-  "head_subject": "bench: publish artifacts for 125017 (v011)"
+  "branch": "prerelease",
+  "head_sha": "6c834a6d",
+  "head_subject": "cycle 130001-r2: construction timeout, no lane charged, no version"
  },
  "summary": {
   "cycles": 464,
