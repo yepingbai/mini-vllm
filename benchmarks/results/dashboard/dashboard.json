@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T17:23:47+0800",
+ "generated_at": "2026-12-04T17:23:49+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "ff71b24b",
-  "head_subject": "bench: 172002-r2 release-safety record (no gate, results report arm)"
+  "head_sha": "7dc53419",
+  "head_subject": "bench: publish artifacts for 172002-r2 (v011)"
  },
  "summary": {
   "cycles": 490,
