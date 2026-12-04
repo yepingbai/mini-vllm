@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T18:12:59+0800",
+ "generated_at": "2026-12-04T18:24:13+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "c86f7487",
-  "head_subject": "bench: publish artifacts for 181001-r3 (v011)"
+  "branch": "bench-dev-improved-182001-agent1",
+  "head_sha": "f0670c32",
+  "head_subject": "check_evidence: A95 stays silent on an erased archive"
  },
  "summary": {
-  "cycles": 495,
+  "cycles": 496,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5951,6 +5951,18 @@
    "n": 495,
    "run_id": "181001-r3",
    "created_at": "2026-12-04T18:11:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 496,
+   "run_id": "182001",
+   "created_at": "2026-12-04T18:24:12+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

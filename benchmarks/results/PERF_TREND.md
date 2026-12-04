@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 495**
+- accepted / 总轮次：**11 / 496**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -517,6 +517,7 @@
 | 493 | `175002` | 2026-12-04T17:51:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | dashboard.json's 9 totals match the ledger and versions/index.json: 0 drift; no measurement, run_gate never started. |
 | 494 | `180002-r2` | 2026-12-04T18:00:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | all 11 catalogued versions join their ledger rows on 55 fields: 0 drift; no measurement, run_gate never started. |
 | 495 | `181001-r3` | 2026-12-04T18:11:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | the catalogue's updated_at covers its newest entry: 0 drift; no measurement, run_gate never started. |
+| 496 | `182001` | 2026-12-04T18:24:12 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether every benchmarks/ledger/*.json row's run_id equals its own file name and is unique across the archive: 496 files, 992 identity checks, 0 drift as committed; 7 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 
