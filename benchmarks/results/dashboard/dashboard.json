@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T21:26:43+0800",
+ "generated_at": "2026-12-04T21:28:37+0800",
  "git": {
-  "branch": "bench-dev-improved-212002-r2-agent1",
-  "head_sha": "5a46d142",
-  "head_subject": "bench: publish artifacts for 211003 (v011)"
+  "branch": "prerelease",
+  "head_sha": "e39f06f8",
+  "head_subject": "cycle 212002-r2: timeout artifacts and ledger row (measurements only)"
  },
  "summary": {
   "cycles": 514,
