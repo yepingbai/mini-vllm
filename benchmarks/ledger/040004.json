@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "040004",
+  "created_at": "2026-12-05T04:01:29+0800",
+  "branch": "bench-dev-improved-040004-agent1",
+  "proposal_id": "040004-comparison-metric-shape",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:040004-comparison-metric-shape",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: a pooled case block's own shape is now checked. A148 requires every comparison.json case block to state exactly baseline, candidate and that case's ratio key (ratio_tok_s for decode_b1 and decode_b8, ratio_ttft_base_over_candidate for prefill_512), the ratio to be a finite positive number, and the two sides to be blocks that agree on their measurements and each report a positive integer samples. No threshold, no golden byte and no measurement path changed.",
+  "notes": "A148 continues the set-coverage lane into the gate's pooled numbers: 207 blocks over 69 comparisons, one shape per case, 0 drifted.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/040004/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

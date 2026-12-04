@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T03:51:02+0800",
+ "generated_at": "2026-12-05T04:01:30+0800",
  "git": {
-  "branch": "bench-dev-improved-035003-agent1",
-  "head_sha": "6c8f0276",
-  "head_subject": "check: A147 require a case's exact flag to follow from its stored token ids"
+  "branch": "bench-dev-improved-040004-agent1",
+  "head_sha": "bb12c617",
+  "head_subject": "check: A148 require a pooled case block to state its case's ratio and comparable sides"
  },
  "summary": {
-  "cycles": 553,
+  "cycles": 554,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6647,6 +6647,18 @@
    "n": 553,
    "run_id": "035003",
    "created_at": "2026-12-05T03:51:01+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 554,
+   "run_id": "040004",
+   "created_at": "2026-12-05T04:01:29+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
