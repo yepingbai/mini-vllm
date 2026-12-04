@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "211003",
+  "created_at": "2026-12-04T21:13:42+0800",
+  "branch": "bench-dev-improved-211003-agent1",
+  "proposal_id": "211003-ballot-evidence",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:211003-ballot-evidence",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "whether the five options in docs/BALLOT_GATE.md are priced by the numbers its own committed evidence benchmarks/results/gates/143007/ballot_cost.json measured: the arm parses the ballot's §1 bar column and its §2 six-column reading table (CV pass rate, +3% landing rate, cycles per landing, wall clock, +2% pass rate, false accepts per 100 draws) plus the three inputs stated in prose (CV clear 0.4545 / 0.8182, draw 200 s), and binds each cell to the JSON field it came from at the precision the ballot displays; A111 only resolves the names the ballot cites, so nothing re-reads the numbers a human is asked to choose between -- a hand-edited table, or a re-run of ballot_cost.py that moves a field, would leave the vote priced from evidence the file no longer holds; 38 claims, 38 matching, 0 drift; 9 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "Post-publish archive is 513 rows. The ballot's 38 priced cells are all re-read against ballot_cost.json, 0 drift; this row adds no measurement.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/211003/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

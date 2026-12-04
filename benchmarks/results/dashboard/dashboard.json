@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T21:03:17+0800",
+ "generated_at": "2026-12-04T21:13:45+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "b515100f",
-  "head_subject": "bench: publish artifacts for 210005 (v011)"
+  "branch": "bench-dev-improved-211003-agent1",
+  "head_sha": "a5a2b8b3",
+  "head_subject": "cycle 211003: A112 ballot-evidence arm (ballot's priced cells vs ballot_cost.json)"
  },
  "summary": {
-  "cycles": 512,
+  "cycles": 513,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6155,6 +6155,18 @@
    "n": 512,
    "run_id": "210005",
    "created_at": "2026-12-04T21:01:21+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 513,
+   "run_id": "211003",
+   "created_at": "2026-12-04T21:13:42+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
