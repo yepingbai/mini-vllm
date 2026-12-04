@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T16:10:53+0800",
+ "generated_at": "2026-12-04T16:12:47+0800",
  "git": {
-  "branch": "bench-dev-improved-161001-agent1",
-  "head_sha": "b8c6d2e5",
-  "head_subject": "check_evidence: A81 every stored round must carry the declared cases"
+  "branch": "prerelease",
+  "head_sha": "9bc41aeb",
+  "head_subject": "cycle 161001: A81 every stored round must carry the declared cases"
  },
  "summary": {
   "cycles": 483,
