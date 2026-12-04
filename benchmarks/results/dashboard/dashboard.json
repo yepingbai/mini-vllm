@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T17:33:57+0800",
+ "generated_at": "2026-12-04T17:33:58+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "59f7d741",
-  "head_subject": "bench: record cycle 173002 evidence (A89 registry-headline)"
+  "head_sha": "0573541b",
+  "head_subject": "bench: publish artifacts for 173002 (v011)"
  },
  "summary": {
   "cycles": 491,
