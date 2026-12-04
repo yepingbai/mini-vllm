@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T21:52:44+0800",
+ "generated_at": "2026-12-04T21:54:49+0800",
  "git": {
-  "branch": "bench-dev-improved-215002-r2-agent1",
-  "head_sha": "970d1e7b",
-  "head_subject": "check_evidence: bind the CI workflow's gate settings to run_gate defaults (A115)"
+  "branch": "prerelease",
+  "head_sha": "e9ed2bb7",
+  "head_subject": "cycle 215002-r2: record workflow-gate-settings cycle (no gate)"
  },
  "summary": {
   "cycles": 517,
