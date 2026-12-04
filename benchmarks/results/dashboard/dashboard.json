@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T19:20:48+0800",
+ "generated_at": "2026-12-04T19:24:14+0800",
  "git": {
-  "branch": "bench-dev-improved-192001-r2-agent1",
-  "head_sha": "07856ae5",
-  "head_subject": "evidence: A101 the cycle prompt's inline commands must still run (12 scripts, 18 flags, 0 drift)"
+  "branch": "prerelease",
+  "head_sha": "43c962a0",
+  "head_subject": "cycle 192001-r2: artifacts, ledger row, A101 prompt-commands arm"
  },
  "summary": {
   "cycles": 502,
