@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T17:55:29+0800",
+ "generated_at": "2026-12-04T18:00:42+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "5d87099d",
-  "head_subject": "bench: publish artifacts for 175002 (v011)"
+  "branch": "bench-dev-improved-180002-r2-agent1",
+  "head_sha": "52863905",
+  "head_subject": "check: A92 join every version catalogue entry to its ledger row"
  },
  "summary": {
-  "cycles": 493,
+  "cycles": 494,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5927,6 +5927,18 @@
    "n": 493,
    "run_id": "175002",
    "created_at": "2026-12-04T17:51:06+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 494,
+   "run_id": "180002-r2",
+   "created_at": "2026-12-04T18:00:41+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
