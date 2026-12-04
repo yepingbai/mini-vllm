@@ -11428,6 +11428,72 @@ def check_new_tests_changed(rep, paths, ntchg_counts=None):
                 artifact)
 
 
+def check_primary_statistic(rep, paths, primstat_counts=None):
+    """A128: the statistic the gate compares must be the median of its sample.
+
+    ``comparison.json`` stores, per case and arm, the sample it took
+    (``primary_tok_s_values``) and the single number the gate compares
+    (``primary_tok_s``).  Every reader -- the ledger row, the ratio, the
+    ``perf_index``, the frozen bundle -- consumes the scalar; A? reads the CV of
+    the sample beside it.  Nothing re-derives the scalar from the sample, so a
+    comparison carrying a hand-edited or stale ``primary_tok_s`` (say the mean of
+    one round, or a value from the other arm) states a performance the samples it
+    ships do not support while every checker stays green.  This arm requires the
+    scalar to be the median of the values stored beside it.
+    """
+    primstat_counts = primstat_counts if primstat_counts is not None else []
+    primstat_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(artifact):
+            continue
+        try:
+            with open(artifact, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        metrics = data.get("metrics") if isinstance(data, dict) else None
+        if not isinstance(metrics, dict):
+            continue
+        problems = []
+        for case in sorted(metrics):
+            cell = metrics[case]
+            if not isinstance(cell, dict):
+                continue
+            for arm in ("baseline", "candidate"):
+                side = cell.get(arm)
+                if not isinstance(side, dict):
+                    continue
+                values = side.get("primary_tok_s_values")
+                stated = side.get("primary_tok_s")
+                if not isinstance(values, list) or not values:
+                    continue
+                if not isinstance(stated, (int, float)):
+                    continue
+                sample = [float(v) for v in values if isinstance(v, (int, float))]
+                if not sample:
+                    continue
+                primstat_counts[0] += 1
+                want = statistics.median(sample)
+                if abs(float(stated) - want) > 1e-6 * max(1.0, abs(want)):
+                    primstat_counts[2] += 1
+                    problems.append("%s/%s states primary_tok_s %.6f but the median "
+                                    "of its %d samples is %.6f"
+                                    % (case, arm, float(stated), len(sample), want))
+                else:
+                    primstat_counts[1] += 1
+        if problems:
+            add(rep, "gates", "WARN", "A128-primary-statistic",
+                "%s comparison.json: %s" % (name, "; ".join(problems)), artifact)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -13491,7 +13557,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rref_counts=None, tcount_counts=None, cih_counts=None, b8prov_counts=None,
         rawpy_counts=None, suitenote_counts=None,
         sibdec_counts=None, bratio_counts=None,
-        cumchain_counts=None, ntchg_counts=None):
+        cumchain_counts=None, ntchg_counts=None,
+        primstat_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -13912,6 +13979,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_bundle_ratio_arithmetic(rep, paths, bratio_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     check_new_tests_changed(rep, paths, ntchg_counts)
+    check_primary_statistic(rep, paths, primstat_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -14100,6 +14168,7 @@ def main(argv=None):
     bratio_counts = []
     cumchain_counts = []
     ntchg_counts = []
+    primstat_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -14179,7 +14248,8 @@ def main(argv=None):
         sibdec_counts=sibdec_counts,
         bratio_counts=bratio_counts,
         cumchain_counts=cumchain_counts,
-        ntchg_counts=ntchg_counts)
+        ntchg_counts=ntchg_counts,
+        primstat_counts=primstat_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -14464,6 +14534,8 @@ def main(argv=None):
     print(f"new-tests-changed: {ntchg_counts[0]} new_test path(s), "
           f"{ntchg_counts[1]} listed by the row that added them, "
           f"{ntchg_counts[2]} not")
+    print(f"primary-statistic: {primstat_counts[0]} case arm(s) carry a scalar beside "
+          f"their sample, {primstat_counts[1]} are its median, {primstat_counts[2]} are not")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
