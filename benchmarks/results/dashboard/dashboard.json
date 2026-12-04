@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T03:12:00+0800",
+ "generated_at": "2026-12-05T03:20:59+0800",
  "git": {
-  "branch": "bench-dev-improved-031107-agent1",
-  "head_sha": "ace837f6",
-  "head_subject": "check: A144 require every bundle manifest's case block to carry the three cases and match its csv"
+  "branch": "bench-dev-improved-032001-agent1",
+  "head_sha": "55ffa2f0",
+  "head_subject": "bench: 031107 gate artifacts, ledger row and derived refreshes (A144 bundle case coverage)"
  },
  "summary": {
-  "cycles": 549,
+  "cycles": 550,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6599,6 +6599,18 @@
    "n": 549,
    "run_id": "031107",
    "created_at": "2026-12-05T03:11:59+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 550,
+   "run_id": "032001",
+   "created_at": "2026-12-05T03:20:56+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
