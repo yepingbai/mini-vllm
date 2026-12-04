@@ -5916,6 +5916,77 @@ def check_pytest_new_tests(rep, paths, newt_counts=None):
                 f"stays advisory", rec, loc(rec, '"new_tests"'))
 
 
+def check_new_test_names(rep, paths, newtn_counts=None):
+    """A58: the test a cycle says it added must still be defined in its file.
+
+    A57 asks whether the file a ``pytest.json`` ``new_tests`` entry names is
+    still in the tree; it stops at the path.  The node id carries the other
+    half of the claim -- which test was added -- and nothing read it: 288
+    entries point into a file that exists and 33 name a ``def`` that file no
+    longer has (``..._is_delayed_not_dropped`` where the file now defines
+    ``..._is_ignored``, ``test_headline_kpi_is_the_newest_accepted_sample``
+    after the dashboard tests were rewritten).  The arm strips a parametrize
+    suffix, takes the last ``::`` segment and asks whether the file contains
+    ``def <name>``; a miss is advisory, since a later cycle may legitimately
+    rename a test and rows are immutable.
+
+    ``newtn_counts`` is [entries naming a file and a node, file present, name
+    defined there, name absent].
+    """
+    newtn_counts = newtn_counts if newtn_counts is not None else []
+    newtn_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        rec = os.path.join(gates, name, 'pytest.json')
+        if not os.path.isfile(rec):
+            continue
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        new_tests = d.get('new_tests')
+        if not isinstance(new_tests, list):
+            continue
+        for entry in new_tests:
+            if not isinstance(entry, str) or '::' not in entry:
+                continue
+            path, _, node = entry.partition('::')
+            path = path.strip()
+            test = node.split('[')[0].split('::')[-1].strip()
+            if not path or not test:
+                continue
+            newtn_counts[0] += 1
+            full = os.path.join(repo, path)
+            if not os.path.isfile(full):
+                continue
+            newtn_counts[1] += 1
+            try:
+                with open(full, encoding='utf-8', errors='replace') as f:
+                    src = f.read()
+            except OSError:
+                continue
+            if f'def {test}' in src:
+                newtn_counts[2] += 1
+                continue
+            newtn_counts[3] += 1
+            add(rep, name, 'WARN', 'A58-new-test-name-absent',
+                f"{name}/pytest.json credits its suite growth to {entry!r}, but "
+                f"{path} no longer defines {test}; the artifact records the "
+                f"tests it added as evidence, so a node id that names a "
+                f"renamed or retired test leaves that evidence unreadable -- "
+                f"the row is immutable, so the miss stays advisory",
+                rec, loc(rec, '"new_tests"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -6783,7 +6854,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tsarith_counts=None, regev_counts=None, cfexist_counts=None,
         laperf_counts=None, ladec_counts=None, sudecl_counts=None,
         doccite_counts=None, brcount_counts=None, landc_counts=None,
-        newt_counts=None):
+        newt_counts=None, newtn_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -6879,6 +6950,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     landc_counts[:] = [0, 0, 0, 0]
     newt_counts = newt_counts if newt_counts is not None else []
     newt_counts[:] = [0, 0, 0, 0]
+    newtn_counts = newtn_counts if newtn_counts is not None else []
+    newtn_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -7006,6 +7079,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_decision_landed_commit(rep, paths, landc_counts)
     # A57 binds a suite artifact's new-test list to files that exist.
     check_pytest_new_tests(rep, paths, newt_counts)
+    # A58 binds that list's node id to a def the file still has.
+    check_new_test_names(rep, paths, newtn_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -7125,6 +7200,7 @@ def main(argv=None):
     brcount_counts = []
     landc_counts = []
     newt_counts = []
+    newtn_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -7150,7 +7226,8 @@ def main(argv=None):
         cfexist_counts=cfexist_counts, laperf_counts=laperf_counts,
         ladec_counts=ladec_counts, sudecl_counts=sudecl_counts,
         doccite_counts=doccite_counts, brcount_counts=brcount_counts,
-        landc_counts=landc_counts, newt_counts=newt_counts)
+        landc_counts=landc_counts, newt_counts=newt_counts,
+        newtn_counts=newtn_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -7275,6 +7352,9 @@ def main(argv=None):
     print(f"new-tests: {newt_counts[0]} suite artifact(s) name new tests, "
           f"{newt_counts[1]} entries, {newt_counts[2]} resolve to a file in the "
           f"tree, {newt_counts[3]} missing")
+    print(f"new-test-names: {newtn_counts[0]} node id(s) name a file and a "
+          f"test, {newtn_counts[1]} file(s) present, {newtn_counts[2]} still "
+          f"define the test, {newtn_counts[3]} do not")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
