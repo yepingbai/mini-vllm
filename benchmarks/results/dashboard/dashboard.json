@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T20:42:47+0800",
+ "generated_at": "2026-12-04T20:42:48+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "1b1e257d",
-  "head_subject": "cycle 204005: artifacts, ledger row, A109 specialist-roster arm"
+  "head_sha": "a95eb5f0",
+  "head_subject": "bench: publish artifacts for 204005 (v011)"
  },
  "summary": {
   "cycles": 510,
