@@ -12111,6 +12111,65 @@ def check_first_mismatch(rep, paths, fmis_counts=None):
                              if len(problems) > 4 else "")), artifact)
 
 
+def check_accuracy_provenance(rep, paths, accprov_counts=None):
+    """A137: the branch an accuracy artifact ran on must be its row's branch.
+
+    ``accuracy.json`` records ``git_branch`` -- the branch the twelve answers were
+    produced on -- and ``record_ledger.py`` records the branch the cycle was built
+    on in the row beside it.  A67 already pairs the two files on the accuracy
+    digest, including ``git_commit``, but neither of them read ``git_branch``: an
+    accuracy run taken on another cycle's branch (a stale checkout, a reused
+    terminal) would still certify this cycle's 12/12 while the row and the
+    artifact quietly name different branches, and every count in both files would
+    agree.  The branch is the artifact's own claim about where the measurement
+    happened, so it is the kind of value this lane re-reads.
+
+    The arm pairs each gate directory's ``accuracy.json`` with the row of the same
+    run id and compares ``git_branch`` with ``branch``.  A row that records no
+    branch, or an artifact without a string branch, is skipped.  Advisory: both
+    files are immutable history, so a drift is reported, never rewritten.
+
+    ``accprov_counts`` is [artifacts paired, branches compared, contradicted].
+    """
+    accprov_counts = accprov_counts if accprov_counts is not None else []
+    accprov_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    ledger = os.path.join(repo, "benchmarks", "ledger")
+    if not os.path.isdir(gates) or not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, "accuracy.json")
+        row_path = os.path.join(ledger, name + ".json")
+        if not os.path.isfile(artifact) or not os.path.isfile(row_path):
+            continue
+        try:
+            with open(artifact, encoding="utf-8") as f:
+                data = json.load(f)
+            with open(row_path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or not isinstance(row, dict):
+            continue
+        branch, said = row.get("branch"), data.get("git_branch")
+        if not isinstance(branch, str) or not isinstance(said, str):
+            continue
+        accprov_counts[0] += 1
+        accprov_counts[1] += 1
+        if said == branch:
+            continue
+        accprov_counts[2] += 1
+        add(rep, "gates", "WARN", "A137-accuracy-provenance",
+            "%s accuracy.json says it ran on branch %r but its row names %r; the "
+            "artifact's 12/12 is a claim about where the code was measured, and "
+            "the two files never met on it -- the artifact is immutable, so the "
+            "drift stays advisory" % (name, said, branch), artifact)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -14181,7 +14240,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tokagree_counts=None,
         frnum_counts=None,
         pairing_counts=None,
-        cellratio_counts=None, gatecfg_counts=None, fmis_counts=None):
+        cellratio_counts=None, gatecfg_counts=None, fmis_counts=None,
+        accprov_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -14611,6 +14671,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_cell_ratio(rep, paths, cellratio_counts)
     check_gate_config_frozen(rep, paths, gatecfg_counts)
     check_first_mismatch(rep, paths, fmis_counts)
+    check_accuracy_provenance(rep, paths, accprov_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -14808,6 +14869,7 @@ def main(argv=None):
     cellratio_counts = []
     gatecfg_counts = []
     fmis_counts = []
+    accprov_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -14895,7 +14957,7 @@ def main(argv=None):
         frnum_counts=frnum_counts,
         pairing_counts=pairing_counts,
         cellratio_counts=cellratio_counts, gatecfg_counts=gatecfg_counts,
-        fmis_counts=fmis_counts)
+        fmis_counts=fmis_counts, accprov_counts=accprov_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -15200,6 +15262,9 @@ def main(argv=None):
     print(f"first-mismatch: {fmis_counts[0]} accuracy case(s) name a first "
           f"mismatch, {fmis_counts[1]} recomputed from the tokens, "
           f"{fmis_counts[2]} contradicted")
+    print(f"accuracy-branch: {accprov_counts[0]} accuracy artifact(s) paired with "
+          f"their row, {accprov_counts[1]} branch(es) compared, "
+          f"{accprov_counts[2]} contradicted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
