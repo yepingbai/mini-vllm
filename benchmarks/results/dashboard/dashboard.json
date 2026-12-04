@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T13:12:27+0800",
+ "generated_at": "2026-12-04T13:14:04+0800",
  "git": {
-  "branch": "bench-dev-improved-131004-r2-agent1",
-  "head_sha": "b2b5e659",
-  "head_subject": "evidence: bind the release standard's frozen benchmark to the gates (A63)"
+  "branch": "prerelease",
+  "head_sha": "41255dad",
+  "head_subject": "cycle 131004-r2: A63 standard-contract arm; no gate run (release-safety lane)"
  },
  "summary": {
   "cycles": 465,
