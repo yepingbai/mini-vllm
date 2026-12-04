@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 457**
+- accepted / 总轮次：**11 / 458**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -479,6 +479,7 @@
 | 455 | `025204` | 2026-12-04T02:54:51 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction timeout: no proposal approved and no code written. Four candidate lanes were measured and refused -- the manifest/ledger pairing A13 already owns, the accepted-set/bundle identity check_release_state.py derives, the cumulative product (exact 11/11, bound by A13/A22), and a row-reason arm that would add 99 advisories about immutable rows. |
 | 456 | `030253` | 2026-12-04T03:04:27 | rejected | 1.000 | — → — | — → — | — → — | None/None |  |
 | 457 | `115004` | 2026-12-04T11:52:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety lane: approved.landed.commit must spell a full 40-hex SHA; nothing measured, run_gate never started |
+| 458 | `120002` | 2026-12-04T12:03:07 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether every file a cycle's pytest.json lists under new_tests still exists in the tree; 126 of 422 entries name a path absent from the tree. No engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 
