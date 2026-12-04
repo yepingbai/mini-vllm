@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T15:52:42+0800",
+ "generated_at": "2026-12-04T15:52:43+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "95a63f55",
-  "head_subject": "cycle 155001: A79 sample count must equal the samples kept"
+  "head_sha": "2640cac0",
+  "head_subject": "bench: publish artifacts for 155001 (v011)"
  },
  "summary": {
   "cycles": 481,
