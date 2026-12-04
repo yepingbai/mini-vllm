@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T17:47:55+0800",
+ "generated_at": "2026-12-04T17:47:57+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "6d15312f",
-  "head_subject": "bench: record cycle 174001-r3 evidence (A90 benchmark-doc)"
+  "head_sha": "fce9f559",
+  "head_subject": "bench: publish artifacts for 174001-r3 (v011)"
  },
  "summary": {
   "cycles": 492,
