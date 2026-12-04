@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 503**
+- accepted / 总轮次：**11 / 504**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -525,6 +525,7 @@
 | 501 | `191001-r3` | 2026-12-04T19:11:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | the runbook's documented commands must still be runnable; A100 reads docs/CYCLE_RUNBOOK.md's bash blocks and checks each scripts/*.py flag against its argparse: 5 scripts, 13 flags, 0 drift; nothing measured |
 | 502 | `192001-r2` | 2026-12-04T19:20:46 | rejected | 1.000 | — → — | — → — | — → — | None/None | the cycle prompt's inline commands must still be runnable; A101 reads docs/SCHEDULED_CYCLE_PROMPT.md and docs/TEAM_PROTOCOL.md spans and checks each scripts/*.py flag against its argparse: 12 scripts, 18 flags, 0 drift; nothing measured |
 | 503 | `193002` | 2026-12-04T19:30:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | every remaining docs/*.md command must still be runnable; A102 covers docs/*.md beyond the three files A100/A101 read, checking each scripts/*.py flag against its argparse: 63 references, 12 flags, 0 drift; nothing measured |
+| 504 | `194001-r2` | 2026-12-04T19:40:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | the release standard's threshold table must equal the gate code; A103 compares §4.4's five stated thresholds with run_gate's CASE_FLOORS and argparse defaults: 5 stated, 5 compared, 0 drift; nothing measured |
 
 ## 读图规则
 
