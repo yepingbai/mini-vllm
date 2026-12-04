@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T13:24:32+0800",
+ "generated_at": "2026-12-04T13:31:58+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "36365555",
-  "head_subject": "bench: publish artifacts for 132005 (v011)"
+  "branch": "bench-dev-improved-133019-agent1",
+  "head_sha": "e583c665",
+  "head_subject": "wip(audit): A65 re-derives each gate's perf_index from its own ratios"
  },
  "summary": {
-  "cycles": 466,
+  "cycles": 467,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5603,6 +5603,18 @@
    "n": 466,
    "run_id": "132005",
    "created_at": "2026-12-04T13:22:52+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 467,
+   "run_id": "133019",
+   "created_at": "2026-12-04T13:31:56+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 466**
+- accepted / 总轮次：**11 / 467**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -488,6 +488,7 @@
 | 464 | `130001-r2` | 2026-12-04T13:02:29 | timeout | 1.000 | — → — | — → — | — → — | None/None | Rule 7 fired: no construction commit by T+6 min. Three candidate bindings measured were already owned by A23/A13; no unowned defect-bearing lane survived the timebox. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 465 | `131004-r2` | 2026-12-04T13:12:26 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the frozen benchmark docs/RELEASE_STANDARD.md 4.1 states (model, dtype, threads, three cases) is what every gate ran and every bundle declares; 69 comparisons + 11 bundles compared, 0 drift. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 466 | `132005` | 2026-12-04T13:22:52 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the acceptance thresholds docs/RELEASE_STANDARD.md states are the ones scripts/run_gate.py applies; 5 values compared, 0 drift. No engine, gate, threshold or golden case changed; run_gate never started. |
+| 467 | `133019` | 2026-12-04T13:31:56 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether each gate artifact's stated perf_index (per round and at top level) is the cube root of the product of the case ratios the same file records; 69 comparisons and 345 identities re-derived, 0 contradicted. No engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 
