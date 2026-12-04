@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 548**
+- accepted / 总轮次：**11 / 549**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -570,6 +570,7 @@
 | 546 | `024003-r2` | 2026-12-05T02:44:08 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety lane: A141 binds the golden pointer a gate records in config.golden to the file the archive freezes, so an artifact can no longer name a ground truth A68 never hashed. No perf variable, no gate run, 60 pointers compared, 0 drifted. |
 | 547 | `025004` | 2026-12-05T02:50:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety lane: A142 binds a ledger row's metrics case set to the three cases perf_index divides, so a row that dropped a case can no longer be judged against the subset it kept. No perf variable, no gate run, 88 rows and 148 case lists compared, 0 drifted. |
 | 548 | `030003` | 2026-12-05T03:01:02 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety lane: A143 requires every version bundle's metrics.csv to print all three cases, so a frozen bundle can no longer be certified on the subset it kept. No perf variable, no gate run, 11 bundles compared, 0 drifted. |
+| 549 | `031107` | 2026-12-05T03:11:59 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety lane: A144 binds a bundle manifest's case block to the three cases and to its sibling metrics.csv, so a frozen bundle can no longer report an index over three cases while showing two. No perf variable, no gate run, 11 manifests and 22 case sets compared, 0 drifted. |
 
 ## 读图规则
 
