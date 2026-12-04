@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T00:43:33+0800",
+ "generated_at": "2026-12-05T00:51:11+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "6dd5f015",
-  "head_subject": "bench: record cycle 004002 (no_gate, rejected) -- A130 decode dual throughput"
+  "branch": "bench-dev-improved-005001-r2-agent1",
+  "head_sha": "638b3bc2",
+  "head_subject": "check_evidence(A131): the agreement a row is refused on must be its own cases' tokens"
  },
  "summary": {
-  "cycles": 534,
+  "cycles": 535,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6419,6 +6419,18 @@
    "n": 534,
    "run_id": "004002",
    "created_at": "2026-12-05T00:41:24+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 535,
+   "run_id": "005001-r2",
+   "created_at": "2026-12-05T00:51:10+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
