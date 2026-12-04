@@ -12345,6 +12345,94 @@ def check_accuracy_case_coverage(rep, paths, acccov_counts=None):
             path, loc(path, '"cases"'))
 
 
+def check_perf_case_coverage(rep, paths, perfcov_counts=None):
+    """A140: a gate comparison must carry all three frozen cases.
+
+    ``perf_index`` is the cube root of a product over exactly three cases --
+    ``decode_b1``, ``decode_b8`` and ``prefill_512``.  A81 does ask whether each
+    stored round carries "the cases the row declares", but it takes that list
+    from ``config.cases`` and falls back to the pooled ``metrics`` keys, so a
+    comparison that dropped ``prefill_512`` from *both* would be judged against
+    the two cases it kept and pass.  A11's replay and A65's per-round division
+    both skip a case they cannot find, so they go quiet in exactly the same way.
+    Nothing in the archive compares the case set with the three names the
+    ``perf_index`` formula is defined over, so an artifact could report an index
+    computed over whichever subset happened to look best while every arm read
+    the artifact's own reduced declaration.
+
+    The arm asks each ``comparison.json`` to carry exactly the three frozen case
+    names in ``metrics`` and, when it records one, in ``config.cases``.  A
+    missing name, an extra name, or the two lists disagreeing is a drift.  A
+    file with no ``metrics`` object is skipped rather than accused.
+
+    ``perfcov_counts`` is [comparisons read, case lists compared, drifted].
+    """
+    perfcov_counts = perfcov_counts if perfcov_counts is not None else []
+    perfcov_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    want = set(A11_CASES)
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        metrics = data.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        perfcov_counts[0] += 1
+        problems = []
+        got = set(str(k) for k in metrics)
+        perfcov_counts[1] += 1
+        if got != want:
+            problems.append("metrics carry %s" % _a140_case_diff(got, want))
+        config = data.get("config") if isinstance(data.get("config"), dict) else {}
+        declared = config.get("cases")
+        if isinstance(declared, list):
+            perfcov_counts[1] += 1
+            said = set(str(c) for c in declared)
+            if said != want:
+                problems.append("config.cases name %s"
+                                % _a140_case_diff(said, want))
+            elif got != said:
+                problems.append("config.cases and metrics disagree")
+        if not problems:
+            continue
+        perfcov_counts[2] += 1
+        add(rep, "gates", "WARN", "A140-perf-case-coverage",
+            "%s/comparison.json: %s; perf_index is the cube root over exactly "
+            "decode_b1, decode_b8 and prefill_512, and A81/A11/A65 all take the "
+            "case list from the artifact itself, so a comparison missing a case is "
+            "judged against the subset it kept -- the artifact is immutable, so the "
+            "drift stays advisory" % (name, "; ".join(problems)),
+            path, loc(path, '"metrics"'))
+
+
+def _a140_case_diff(got, want):
+    """A one-line account of how a case set differs from the frozen three."""
+    missing = sorted(want - got)
+    extra = sorted(got - want)
+    parts = []
+    if missing:
+        parts.append("no " + ", ".join(missing))
+    if extra:
+        parts.append("extra " + ", ".join(extra))
+    if not parts:
+        return "the frozen three" if got == want else "a different set"
+    return "; ".join(parts)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -14416,7 +14504,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         frnum_counts=None,
         pairing_counts=None,
         cellratio_counts=None, gatecfg_counts=None, fmis_counts=None,
-        accprov_counts=None, embacc_counts=None, acccov_counts=None):
+        accprov_counts=None, embacc_counts=None, acccov_counts=None,
+        perfcov_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -14849,6 +14938,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_accuracy_branch(rep, paths, accprov_counts)
     check_embedded_accuracy(rep, paths, embacc_counts)
     check_accuracy_case_coverage(rep, paths, acccov_counts)
+    check_perf_case_coverage(rep, paths, perfcov_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -15049,6 +15139,7 @@ def main(argv=None):
     accprov_counts = []
     embacc_counts = []
     acccov_counts = []
+    perfcov_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -15138,7 +15229,8 @@ def main(argv=None):
         cellratio_counts=cellratio_counts, gatecfg_counts=gatecfg_counts,
         fmis_counts=fmis_counts, accprov_counts=accprov_counts,
         embacc_counts=embacc_counts,
-        acccov_counts=acccov_counts)
+        acccov_counts=acccov_counts,
+        perfcov_counts=perfcov_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -15452,6 +15544,9 @@ def main(argv=None):
     print(f"accuracy-case-coverage: {acccov_counts[0]} accuracy report(s) read, "
           f"{acccov_counts[1]} compared with the golden's case list, "
           f"{acccov_counts[2]} drifted")
+    print(f"perf-case-coverage: {perfcov_counts[0]} comparison(s) read, "
+          f"{perfcov_counts[1]} case list(s) compared with the frozen three, "
+          f"{perfcov_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
