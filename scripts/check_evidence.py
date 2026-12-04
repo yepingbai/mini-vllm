@@ -7166,6 +7166,169 @@ def check_gate_command(rep, paths, cmd_counts=None):
             rec, loc(rec, '"provenance"'))
 
 
+A71_FLOOR_CASES = ("decode_b1", "decode_b8", "prefill_512")
+#: (config path, the source pattern run_gate.py states it with, its kind)
+A71_CONDITIONS = (
+    (("min_perf_index",), r'"--min-perf-index",\s*type=float,\s*default=([0-9.]+)', 'float'),
+    (("max_cv",), r'"--max-cv",\s*type=float,\s*default=([0-9.]+)', 'float'),
+    (("min_samples",), r'"--min-samples",\s*type=int,\s*default=([0-9]+)', 'int'),
+    (("cooldown",), r'"--cooldown",\s*type=float,\s*default=([0-9.]+)', 'float'),
+    (("burn_in",), r'"--burn-in",\s*type=int,\s*default=([0-9]+)', 'int'),
+    (("sentinel_min_ratio",), r'"--sentinel-min-ratio",\s*type=float,\s*default=([0-9.]+)', 'float'),
+    (("sentinel_max_cv",), r'"--sentinel-max-cv",\s*type=float,\s*default=([0-9.]+)', 'float'),
+    (("consistency", "rule"), r'CONSISTENCY_RULE\s*=\s*"([a-z]+)"', 'text'),
+    (("consistency", "threshold"), r'CONSISTENCY_THRESHOLD\s*=\s*([0-9.]+)', 'float'),
+)
+A71_TOL = 1e-9
+
+
+def _a71_source_conditions(src):
+    """The acceptance function ``run_gate.py`` states, as ``{"a.b": value}``.
+
+    Read out of the source text rather than by importing the module: the gate
+    script pulls in torch through its imports, and this arm runs beside the
+    archive, not inside a benchmark.  A pattern that stops matching yields no
+    value, and the arm then skips that key instead of guessing -- the checker
+    degrades with the source it reads.
+    """
+    out = {}
+    m = re.search(r"CASE_FLOORS\s*=\s*\{([^}]*)\}", src)
+    if m:
+        for case, value in re.findall(r'"([a-z0-9_]+)"\s*:\s*([0-9.]+)', m.group(1)):
+            out['floors.' + case] = float(value)
+    for keys, pattern, kind in A71_CONDITIONS:
+        m = re.search(pattern, src)
+        if not m:
+            continue
+        text = m.group(1)
+        if kind == 'float':
+            try:
+                out['.'.join(keys)] = float(text)
+            except ValueError:
+                continue
+        elif kind == 'int':
+            try:
+                out['.'.join(keys)] = int(text)
+            except ValueError:
+                continue
+        else:
+            out['.'.join(keys)] = text
+    return out
+
+
+def _a71_same(said, want, kind):
+    if kind == 'float':
+        try:
+            return abs(float(said) - float(want)) < A71_TOL
+        except (TypeError, ValueError):
+            return False
+    if kind == 'int':
+        try:
+            return int(said) == int(want)
+        except (TypeError, ValueError):
+            return False
+    return str(said) == str(want)
+
+
+def check_gate_conditions(rep, paths, gcond_counts=None):
+    """A71: the acceptance function a row recorded must be the one still enforced.
+
+    Every gate writes the thresholds it was judged by into ``comparison.json``'s
+    ``config`` -- the per-case floors, the perf-index bar, the CV ceiling, the
+    consistency rule, the sentinel limits, the burn-in and cooldown -- precisely
+    so the verdict travels with the measurement.  ``run_gate.py`` states the same
+    numbers as ``CASE_FLOORS`` and its argparse defaults, and A64 compares those
+    with ``docs/RELEASE_STANDARD.md``.  Nothing compared the *recorded* config
+    with the source: a row whose config carried a looser floor than the script
+    holds would report a pass the script would no longer grant, and every arm
+    would agree with it, because the artifact is internally consistent.  The
+    archive's bar is the thing a release rests on, and it was only ever checked
+    in the two documents that describe it.
+
+    The arm reads ``run_gate.py``'s source, then asks of every row that carries
+    a ``config`` whether each of the twelve recorded values is the one the source
+    states.  A key the row does not record, or a pattern the source no longer
+    matches, is skipped rather than accused.  The comparison is advisory: the
+    rows are immutable, so a historical run under a different bar is reported,
+    never rewritten.
+
+    ``gcond_counts`` is [rows with a config, values compared, drift].
+    """
+    gcond_counts = gcond_counts if gcond_counts is not None else []
+    gcond_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    code = os.path.join(repo, 'scripts', 'run_gate.py')
+    if not os.path.isdir(ledger) or not os.path.isfile(code):
+        return
+    try:
+        with open(code, encoding='utf-8') as f:
+            src = f.read()
+    except OSError:
+        return
+    want = _a71_source_conditions(src)
+    if not want:
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        run_id = d.get('run_id')
+        config = d.get('config')
+        if not isinstance(run_id, str) or not run_id or not isinstance(config, dict):
+            continue
+        gcond_counts[0] += 1
+        bad = []
+        for keys, _pattern, kind in A71_CONDITIONS:
+            node, missing = config, False
+            for key in keys:
+                if not isinstance(node, dict) or key not in node:
+                    missing = True
+                    break
+                node = node[key]
+            if missing:
+                continue
+            target = want.get('.'.join(keys))
+            if target is None:
+                continue
+            gcond_counts[1] += 1
+            if not _a71_same(node, target, kind):
+                bad.append(f"{'.'.join(keys)}: config={node!r} run_gate={target!r}")
+        floors = config.get('floors')
+        if isinstance(floors, dict):
+            for case in A71_FLOOR_CASES:
+                if case not in floors:
+                    continue
+                target = want.get('floors.' + case)
+                if target is None:
+                    continue
+                gcond_counts[1] += 1
+                if not _a71_same(floors[case], target, 'float'):
+                    bad.append(f"floors.{case}: config={floors[case]!r} "
+                               f"run_gate={target!r}")
+        if not bad:
+            continue
+        gcond_counts[2] += len(bad)
+        add(rep, run_id, 'WARN', 'A71-gate-condition-drift',
+            f"{run_id} was judged by an acceptance function scripts/run_gate.py no "
+            f"longer states: {'; '.join(bad)}; the config is the artifact's own "
+            f"record of the bar its verdict was measured against, so a bar the "
+            f"source has moved away from leaves the decision resting on a "
+            f"threshold nobody enforces -- the row is immutable, so the drift "
+            f"stays advisory",
+            rec, loc(rec, '"config"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -8036,7 +8199,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         newt_counts=None, newtn_counts=None, suitec_counts=None, accb_counts=None,
         perfb_counts=None, accc_counts=None, stdc_counts=None, stdt_counts=None,
         gatr_counts=None, dispr_counts=None, accr_counts=None,
-        accg_counts=None, surv_counts=None, cmd_counts=None):
+        accg_counts=None, surv_counts=None, cmd_counts=None,
+        gcond_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -8158,6 +8322,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     surv_counts[:] = [0, 0, 0]
     cmd_counts = cmd_counts if cmd_counts is not None else []
     cmd_counts[:] = [0, 0, 0]
+    gcond_counts = gcond_counts if gcond_counts is not None else []
+    gcond_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -8311,6 +8477,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_surviving_samples(rep, paths, surv_counts)
     # A70 binds the recorded command line to the config that describes the run.
     check_gate_command(rep, paths, cmd_counts)
+    # A71 binds each row's recorded acceptance function to the one run_gate.py states.
+    check_gate_conditions(rep, paths, gcond_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -8443,6 +8611,7 @@ def main(argv=None):
     accg_counts = []
     surv_counts = []
     cmd_counts = []
+    gcond_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -8474,7 +8643,8 @@ def main(argv=None):
         accc_counts=accc_counts, stdc_counts=stdc_counts, stdt_counts=stdt_counts,
         gatr_counts=gatr_counts, dispr_counts=dispr_counts,
         accr_counts=accr_counts, accg_counts=accg_counts,
-        surv_counts=surv_counts, cmd_counts=cmd_counts)
+        surv_counts=surv_counts, cmd_counts=cmd_counts,
+        gcond_counts=gcond_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -8618,6 +8788,9 @@ def main(argv=None):
           f"{stdt_counts[2]} drift")
     print(f"surviving-samples: {surv_counts[0]} comparison(s) with a raw.json, "
           f"{surv_counts[1]} kept value(s) traced into it, {surv_counts[2]} not found")
+    print(f"gate-conditions: {gcond_counts[0]} row(s) with a recorded config, "
+          f"{gcond_counts[1]} value(s) compared with scripts/run_gate.py, "
+          f"{gcond_counts[2]} drift")
     print(f"gate-command: {cmd_counts[0]} row(s) with a recorded command line, "
           f"{cmd_counts[1]} identit(ies) compared with the config beside it, "
           f"{cmd_counts[2]} drift")
