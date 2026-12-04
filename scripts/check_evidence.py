@@ -43,7 +43,7 @@ Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 A8 refuses a named path that does not exist and A9 a whole-archive root that
 yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
-import argparse, csv, datetime, hashlib, html as _html, json, math, os, platform, random, re, statistics, sys, time
+import argparse, csv, datetime, hashlib, html as _html, json, math, os, platform, random, re, statistics, subprocess, sys, time
 GEN2, BAR = "180002", 1.03
 # A15: the sentinel an operator/run_gate writes while a gate dir is being staged.
 # It is a DECLARATION that the dir is not evidence yet; it is only honoured when no
@@ -7506,6 +7506,135 @@ def check_sampling_contract(rep, paths, sample_counts=None):
                     golden, loc(golden, '"generation"'))
 
 
+def _a73_gate_script_digests(repo):
+    """Every ``scripts/run_gate.py`` content the repository has ever committed.
+
+    The gate stamps its own file's SHA-256 into every row it writes, so the row
+    can say which script measured it.  Nothing re-read it, and there is no copy
+    of the script in the archive: the only witness is the history itself.  The
+    walk is one ``git log`` for the commits that touched the file plus one
+    ``git cat-file --batch`` for their contents, so a full scan costs a handful
+    of subprocesses rather than one per row.  A repository without git, or a
+    git that fails, yields ``None`` and the arm then says nothing -- it never
+    accuses a row because the checker could not look.
+    """
+    try:
+        log = subprocess.run(
+            ['git', '-C', repo, 'log', '--all', '--format=%H', '--',
+             'scripts/run_gate.py'],
+            capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if log.returncode != 0:
+        return None
+    commits = [line.strip() for line in log.stdout.splitlines() if line.strip()]
+    if not commits:
+        return None
+    specs = ('\n'.join(f"{c}:scripts/run_gate.py" for c in commits) + '\n').encode()
+    try:
+        batch = subprocess.run(['git', '-C', repo, 'cat-file', '--batch'],
+                               input=specs, capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if batch.returncode != 0:
+        return None
+    out = batch.stdout
+    digests = set()
+    index = 0
+    while index < len(out):
+        end = out.find(b'\n', index)
+        if end < 0:
+            break
+        header = out[index:end].decode('utf-8', 'replace').split()
+        index = end + 1
+        if len(header) != 3 or not header[2].isdigit():
+            # "<spec> missing": the file is absent in that commit
+            continue
+        size = int(header[2])
+        digests.add(hashlib.sha256(out[index:index + size]).hexdigest())
+        index += size + 1
+    return digests
+
+
+def check_gate_script_identity(rep, paths, script_counts=None):
+    """A73: the script a row says measured it must be one the repository kept.
+
+    ``provenance.gate_script_sha256`` is written by ``run_gate.py`` hashing its
+    own bytes (``run_gate.py:725``), and it is the archive's only statement that
+    a particular revision of the gate produced a particular row -- the comment at
+    A12 already leans on it while noting that nothing hashes the *artifact*.  No
+    arm read the field at all.  It cannot be checked against the working tree,
+    because the script keeps changing: 6 distinct digests appear across the 60
+    rows that record one, and only one of them is today's file.  What can be
+    checked is whether the digest is a content the repository ever committed: a
+    digest no revision of ``scripts/run_gate.py`` ever had would mean the row
+    names a measuring script that does not exist, leaving its whole verdict
+    unattributable.
+
+    The arm collects every committed content of the file (plus the working-tree
+    file, which the next gate stamps before anyone commits it) and reports any
+    recorded digest that is not among them.  A row that records no digest is
+    skipped, and a repository the arm cannot read through git is not judged.
+
+    ``script_counts`` is [rows with a digest, digest(s) resolved, unresolved].
+    """
+    script_counts = script_counts if script_counts is not None else []
+    script_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    if not os.path.isdir(ledger):
+        return
+    recorded = {}
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        run_id = d.get('run_id')
+        provenance = d.get('provenance')
+        if not isinstance(run_id, str) or not run_id or not isinstance(provenance, dict):
+            continue
+        digest = provenance.get('gate_script_sha256')
+        if not isinstance(digest, str) or len(digest) != 64:
+            continue
+        recorded.setdefault(digest, []).append((run_id, rec))
+    if not recorded:
+        return
+    known = _a73_gate_script_digests(repo)
+    if known is None:
+        return
+    live = os.path.join(repo, 'scripts', 'run_gate.py')
+    if os.path.isfile(live):
+        try:
+            with open(live, 'rb') as f:
+                known.add(hashlib.sha256(f.read()).hexdigest())
+        except OSError:
+            pass
+    for digest in sorted(recorded):
+        for run_id, rec in recorded[digest]:
+            script_counts[0] += 1
+            if digest in known:
+                script_counts[1] += 1
+                continue
+            script_counts[2] += 1
+            add(rep, run_id, 'WARN', 'A73-gate-script-unresolved',
+                f"{run_id} says scripts/run_gate.py at sha256 {digest} measured it, but "
+                f"no commit in this repository ever held that content; the digest is "
+                f"the row's only attribution of its numbers to a measuring script, so "
+                f"one that resolves to nothing leaves the verdict unattributable -- the "
+                f"row is immutable, so the miss stays advisory",
+                rec, loc(rec, '"gate_script_sha256"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -8377,7 +8506,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         perfb_counts=None, accc_counts=None, stdc_counts=None, stdt_counts=None,
         gatr_counts=None, dispr_counts=None, accr_counts=None,
         accg_counts=None, surv_counts=None, cmd_counts=None,
-        gcond_counts=None, sample_counts=None):
+        gcond_counts=None, sample_counts=None, script_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -8503,6 +8632,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     gcond_counts[:] = [0, 0, 0]
     sample_counts = sample_counts if sample_counts is not None else []
     sample_counts[:] = [0, 0, 0]
+    script_counts = script_counts if script_counts is not None else []
+    script_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -8660,6 +8791,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_conditions(rep, paths, gcond_counts)
     # A72 binds the standard's sampling line to the runners and the golden.
     check_sampling_contract(rep, paths, sample_counts)
+    # A73 resolves the gate-script digest each row records against the history.
+    check_gate_script_identity(rep, paths, script_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -8794,6 +8927,7 @@ def main(argv=None):
     cmd_counts = []
     gcond_counts = []
     sample_counts = []
+    script_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -8826,7 +8960,8 @@ def main(argv=None):
         gatr_counts=gatr_counts, dispr_counts=dispr_counts,
         accr_counts=accr_counts, accg_counts=accg_counts,
         surv_counts=surv_counts, cmd_counts=cmd_counts,
-        gcond_counts=gcond_counts, sample_counts=sample_counts)
+        gcond_counts=gcond_counts, sample_counts=sample_counts,
+        script_counts=script_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -8973,6 +9108,9 @@ def main(argv=None):
     print(f"gate-conditions: {gcond_counts[0]} row(s) with a recorded config, "
           f"{gcond_counts[1]} value(s) compared with scripts/run_gate.py, "
           f"{gcond_counts[2]} drift")
+    print(f"gate-script-identity: {script_counts[0]} row(s) with a gate-script "
+          f"digest, {script_counts[1]} resolved to a committed revision, "
+          f"{script_counts[2]} unresolved")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
