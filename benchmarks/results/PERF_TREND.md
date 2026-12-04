@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 499**
+- accepted / 总轮次：**11 / 500**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -521,6 +521,7 @@
 | 497 | `183002` | 2026-12-04T18:31:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether benchmarks/results/gate_registry.json still repeats the schema_version, source and rule its writer scripts/gate_registry.py emits, and whether the rule it names still exists: 1 registry, 4 fields, 0 drift; 6 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
 | 498 | `184002` | 2026-12-04T18:41:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether every frozen bundle's trend.json still plots the archive's own curve: 11 bundles, 936 claims, 0 drift; 7 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
 | 499 | `185002` | 2026-12-04T18:51:29 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether every frozen bundle's dashboard.html still shows that bundle: 11 boards, 66 claims, 0 drift; 7 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
+| 500 | `190001-r2` | 2026-12-04T19:02:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether every *.json inside benchmarks/results/gates/<cycle>/ that states a cycle states that directory's own name: 468 dirs, 571 claims, 0 drift as committed; 7 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 

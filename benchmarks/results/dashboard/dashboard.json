@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T18:53:21+0800",
+ "generated_at": "2026-12-04T19:02:06+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "a38f10d4",
-  "head_subject": "bench: publish artifacts for 185002 (v011)"
+  "branch": "bench-dev-improved-190001-r2-agent1",
+  "head_sha": "cf069059",
+  "head_subject": "check_evidence: A99 binds each gate directory's own records to its name"
  },
  "summary": {
-  "cycles": 499,
+  "cycles": 500,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5999,6 +5999,18 @@
    "n": 499,
    "run_id": "185002",
    "created_at": "2026-12-04T18:51:29+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 500,
+   "run_id": "190001-r2",
+   "created_at": "2026-12-04T19:02:05+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
