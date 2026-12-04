@@ -1,8 +1,8 @@
 {
- "generated_at": "2026-12-04T22:31:25+0800",
+ "generated_at": "2026-12-04T22:34:35+0800",
  "git": {
-  "branch": "bench-dev-improved-223001-agent1",
-  "head_sha": "b4477c24",
+  "branch": "prerelease",
+  "head_sha": "be347b6b",
   "head_subject": "check_evidence: A119 hold README's advertised test count to the collected count"
  },
  "summary": {
