@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T07:01:50+0800",
+ "generated_at": "2026-12-05T07:11:18+0800",
  "git": {
-  "branch": "bench-dev-improved-070003-r2-agent1",
-  "head_sha": "d674934b",
-  "head_subject": "wip(check): A166 pairs a comparison's gate config with its ledger row"
+  "branch": "bench-dev-improved-071002-r2-agent1",
+  "head_sha": "509603c8",
+  "head_subject": "wip(check): A167 pairs a comparison's pass blocks with its ledger row"
  },
  "summary": {
-  "cycles": 572,
+  "cycles": 573,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6875,6 +6875,18 @@
    "n": 572,
    "run_id": "070003-r2",
    "created_at": "2026-12-05T07:01:46+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 573,
+   "run_id": "071002-r2",
+   "created_at": "2026-12-05T07:11:14+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
