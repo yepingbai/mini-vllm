@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 525**
+- accepted / 总轮次：**11 / 526**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -547,6 +547,7 @@
 | 523 | `225001-r2` | 2026-12-04T22:50:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether a row's self-identified B8 provenance is true: 90 no_gate rows state `X is vNNN's decode_b8 candidate`, and A113 resolves only the row ids those bases name -- its docstring records that it leaves quoted numbers alone. Nothing compared the sentence, or the b8_tok_s beside it, with the frozen candidate cell of versions/vNNN/metrics.csv, so a republished version or a copied basis keeps a provenance no checker recomputes. The arm reads only the self-identifying form (the looser prose that merely mentions a version makes no claim) and requires both the quoted number and the artifact's own field to equal the frozen candidate within the half-unit the two-decimal print rounds; 90 claims read, 90 matching, 0 drifted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
 | 524 | `230001-r2` | 2026-12-04T23:00:43 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether each shipped pytest.json agrees with itself: the artifact records structured passed/failed/skipped/errors beside a human `raw` summary written by different code, and A48 compares only the row's test_suite.raw with the row's passed and the row's passed with the artifact's -- never the artifact's summary with the artifact's own tallies. An artifact whose line read `2160 passed, 1 warning` beside `passed: 8` would satisfy every checker, because each reads exactly one of the two claims. The arm requires the summary line to state the passed count and to agree with each non-zero tally (a silent summary describes no failures); 236 tally claims read, 236 agreeing, 0 contradicting; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
 | 525 | `231001` | 2026-12-04T23:10:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | the arithmetic a row states in test_suite.note must be the row's own |
+| 526 | `232002-r2` | 2026-12-04T23:21:08 | rejected | 1.000 | — → — | — → — | — → — | None/None | the two records of one cycle's decision must state the same decision |
 
 ## 读图规则
 
