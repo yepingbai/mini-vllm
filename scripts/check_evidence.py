@@ -5857,6 +5857,65 @@ def check_decision_landed_commit(rep, paths, landc_counts=None):
             f"the miss stays advisory", rec, loc(rec, '"landed"'))
 
 
+def check_pytest_new_tests(rep, paths, newt_counts=None):
+    """A57: the test files a cycle says it added must still be in the tree.
+
+    ``pytest.json`` carries the numbers the release gate reads and, beside
+    them, ``new_tests`` -- the files and node ids the cycle claims it added.
+    A53 binds the artifact's citation of this file and A48 its arithmetic, but
+    nothing re-reads ``new_tests``: 101 files name 422 entries and 126 of the
+    paths they spell are not in the tree at all, so an artifact can credit its
+    suite growth to tests a reader cannot find.  The arm reads the path part
+    before ``::`` and asks only whether that file exists; a missing one is
+    advisory, since a later cycle may legitimately rename or retire a test file
+    and rows are immutable.
+
+    ``newt_counts`` is [pytest.json files naming new tests, entries, present,
+    missing].
+    """
+    newt_counts = newt_counts if newt_counts is not None else []
+    newt_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        rec = os.path.join(gates, name, 'pytest.json')
+        if not os.path.isfile(rec):
+            continue
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        new_tests = d.get('new_tests')
+        if not isinstance(new_tests, list) or not new_tests:
+            continue
+        newt_counts[0] += 1
+        for entry in new_tests:
+            if not isinstance(entry, str) or not entry.strip():
+                continue
+            path = entry.split('::')[0].strip()
+            if not path:
+                continue
+            newt_counts[1] += 1
+            if os.path.exists(os.path.join(repo, path)):
+                newt_counts[2] += 1
+                continue
+            newt_counts[3] += 1
+            add(rep, name, 'WARN', 'A57-new-test-file-missing',
+                f"{name}/pytest.json credits its suite growth to {entry!r}, but "
+                f"{path} is not in the tree; the artifact records the tests it "
+                f"added as evidence, so a path that resolves to nothing leaves "
+                f"that evidence unreadable -- the row is immutable, so the miss "
+                f"stays advisory", rec, loc(rec, '"new_tests"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -6723,7 +6782,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         regproj_counts=None, regtally_counts=None, regg4_counts=None,
         tsarith_counts=None, regev_counts=None, cfexist_counts=None,
         laperf_counts=None, ladec_counts=None, sudecl_counts=None,
-        doccite_counts=None, brcount_counts=None, landc_counts=None):
+        doccite_counts=None, brcount_counts=None, landc_counts=None,
+        newt_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -6817,6 +6877,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     brcount_counts[:] = [0, 0, 0, 0]
     landc_counts = landc_counts if landc_counts is not None else []
     landc_counts[:] = [0, 0, 0, 0]
+    newt_counts = newt_counts if newt_counts is not None else []
+    newt_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -6942,6 +7004,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ledger_branch_exists(rep, paths, brcount_counts)
     # A56 binds a decision's landed commit to a SHA a reader can resolve.
     check_decision_landed_commit(rep, paths, landc_counts)
+    # A57 binds a suite artifact's new-test list to files that exist.
+    check_pytest_new_tests(rep, paths, newt_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -7060,6 +7124,7 @@ def main(argv=None):
     doccite_counts = []
     brcount_counts = []
     landc_counts = []
+    newt_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -7085,7 +7150,7 @@ def main(argv=None):
         cfexist_counts=cfexist_counts, laperf_counts=laperf_counts,
         ladec_counts=ladec_counts, sudecl_counts=sudecl_counts,
         doccite_counts=doccite_counts, brcount_counts=brcount_counts,
-        landc_counts=landc_counts)
+        landc_counts=landc_counts, newt_counts=newt_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -7207,6 +7272,9 @@ def main(argv=None):
     print(f"decision-landed: {landc_counts[0]} decision file(s) carry an approved "
           f"block, {landc_counts[1]} state a landed commit, {landc_counts[2]} spell "
           f"a full SHA, {landc_counts[3]} unresolvable")
+    print(f"new-tests: {newt_counts[0]} suite artifact(s) name new tests, "
+          f"{newt_counts[1]} entries, {newt_counts[2]} resolve to a file in the "
+          f"tree, {newt_counts[3]} missing")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
