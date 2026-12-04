@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T18:33:28+0800",
+ "generated_at": "2026-12-04T18:41:50+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "e1636a53",
-  "head_subject": "bench: publish artifacts for 183002 (v011)"
+  "branch": "bench-dev-improved-184002-agent1",
+  "head_sha": "321ae200",
+  "head_subject": "check_evidence: A97 re-derives each frozen bundle's trend.json from the ledger"
  },
  "summary": {
-  "cycles": 497,
+  "cycles": 498,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5975,6 +5975,18 @@
    "n": 497,
    "run_id": "183002",
    "created_at": "2026-12-04T18:31:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 498,
+   "run_id": "184002",
+   "created_at": "2026-12-04T18:41:49+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
