@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T22:01:28+0800",
+ "generated_at": "2026-12-04T22:03:27+0800",
  "git": {
-  "branch": "bench-dev-improved-220001-agent1",
-  "head_sha": "9df283d7",
-  "head_subject": "check_evidence: resolve the file:line citations documents make (A116)"
+  "branch": "prerelease",
+  "head_sha": "baf1eafa",
+  "head_subject": "cycle 220001: record code-line-citations cycle (no gate)"
  },
  "summary": {
   "cycles": 518,
