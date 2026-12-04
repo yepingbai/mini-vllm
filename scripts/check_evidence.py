@@ -8428,6 +8428,161 @@ def check_golden_design(rep, paths, gdesign_counts=None):
                     f"number is taken over a different workload than it reports",
                     path, loc(path, '"perf_cases"'))
 
+A83_AA_CASES = ('decode_b1', 'decode_b8', 'prefill_512')
+A83_TOL = 1e-9
+#: ``runs[i]`` displays each pooled case ratio at 4dp; half an ulp is 5e-5.
+A83_DISPLAY_TOL = 5e-05 + 1e-12
+
+
+def _a83_number(value):
+    if not num(value):
+        return None
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    return out if math.isfinite(out) else None
+
+
+def _a83_geomean(values):
+    if not values or any(v is None or v <= 0 for v in values):
+        return None
+    return math.exp(sum(math.log(v) for v in values) / len(values))
+
+
+def check_aa_calibration(rep, paths, aacal_counts=None):
+    """A83: the A/A calibration's envelope must be the max of its own draws.
+
+    ``benchmarks/results/gates/aa_calibration/summary.json`` is the file that sets
+    the dispersion bar: A11 reads ``envelope.max`` (1.0290213670611388) as the
+    noise ceiling a bootstrap CI has to clear, and the runbook quotes the same
+    number as the A/A envelope.  Nothing re-read anything else in it.  A11 only
+    validates that ``max`` is a finite number >= 1.0, so a summary whose
+    ``envelope`` was hand-edited -- or whose ``runs`` lost a draw -- would leave
+    the bar set by a number that is not the maximum of the file's own experiments
+    while every downstream arm kept trusting it.
+
+    A83 replays the block's own arithmetic: ``envelope.n``/``min``/``max`` against
+    the ``runs`` perf_index list, each ``runs[i].perf_index`` against the same
+    run's ``runs_detail[i].pooled_perf_index``, each pooled index against the cube
+    root of its three ``pooled_case_ratio`` values, each case's ``rho`` against the
+    geometric mean of its ``per_round_ratio`` list, and the 4dp case value shown in
+    ``runs[i]`` against the pooled ratio it summarises.  It never re-runs a gate
+    and never edits the calibration; an unreadable or block-less file is skipped
+    because A11 already reports a damaged envelope as an ERROR.
+
+    ``aacal_counts`` is [files read, identities compared, drift].
+    """
+    aacal_counts = aacal_counts if aacal_counts is not None else []
+    aacal_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    path = os.path.join(repo, A11_ENVELOPE)
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return
+    if not isinstance(data, dict):
+        return
+    envelope = data.get('envelope')
+    runs = data.get('runs')
+    detail = data.get('runs_detail')
+    if not isinstance(envelope, dict) or not isinstance(runs, list) or not runs:
+        return
+    aacal_counts[0] += 1
+    said_pis = [_a83_number(r.get('perf_index')) for r in runs if isinstance(r, dict)]
+    said_pis = [v for v in said_pis if v is not None]
+    if not said_pis:
+        return
+
+    def wrong(kind, msg):
+        aacal_counts[2] += 1
+        add(rep, '-', 'WARN', 'A83-aa-calibration-drift', msg, path,
+            loc(path, '"envelope"'))
+
+    for key, want in (('n', float(len(runs))), ('min', min(said_pis)),
+                      ('max', max(said_pis))):
+        have = _a83_number(envelope.get(key))
+        aacal_counts[1] += 1
+        if have is not None and abs(have - want) <= max(A83_TOL, abs(want) * A83_TOL):
+            continue
+        wrong(key,
+              f"benchmarks/results/gates/aa_calibration/summary.json states "
+              f"envelope.{key}={envelope.get(key)!r} but its own runs -- {len(runs)} "
+              f"draw(s), perf_index from {min(said_pis)!r} to {max(said_pis)!r} -- give "
+              f"{want!r}; A11 reads envelope.max as the noise ceiling every bootstrap "
+              f"CI must clear, so a bar that is not the maximum of these experiments "
+              f"sets the dispersion policy from a number no draw produced")
+
+    if not isinstance(detail, list):
+        return
+    details = {str(d.get('run')): d for d in detail if isinstance(d, dict)}
+    for run in runs:
+        if not isinstance(run, dict):
+            continue
+        name = str(run.get('run'))
+        block = details.get(name)
+        said = _a83_number(run.get('perf_index'))
+        if block is None or said is None:
+            continue
+        pooled = _a83_number(block.get('pooled_perf_index'))
+        aacal_counts[1] += 1
+        if pooled is not None and abs(pooled - said) <= max(A83_TOL, abs(said) * A83_TOL):
+            pass
+        else:
+            wrong(name,
+                  f"the A/A calibration's run {name!r} states perf_index={said!r} in "
+                  f"runs but its own runs_detail entry pools to {block.get('pooled_perf_index')!r}; "
+                  f"the envelope is taken over the first list while the per-round "
+                  f"evidence is in the second, so the two must name one number")
+        cases = block.get('cases') if isinstance(block.get('cases'), dict) else {}
+        pooled_ratios = []
+        for case in A83_AA_CASES:
+            cell = cases.get(case) if isinstance(cases.get(case), dict) else {}
+            pooled_ratios.append(_a83_number(cell.get('pooled_case_ratio')))
+        derived = _a83_geomean(pooled_ratios)
+        aacal_counts[1] += 1
+        if derived is not None and pooled is not None \
+                and abs(derived - pooled) <= max(A83_TOL, abs(pooled) * A83_TOL):
+            pass
+        else:
+            wrong(name,
+                  f"the A/A calibration's run {name!r} pools perf_index={block.get('pooled_perf_index')!r} "
+                  f"but its three pooled case ratios {pooled_ratios!r} give {derived!r}; "
+                  f"a run's index is the cube root of its case ratios, so a calibration "
+                  f"whose index does not follow from its own cases is not a measurement "
+                  f"of the same thing the gate computes")
+        for case in A83_AA_CASES:
+            cell = cases.get(case) if isinstance(cases.get(case), dict) else {}
+            series = cell.get('per_round_ratio')
+            rho = _a83_number(cell.get('rho'))
+            shown = _a83_number(run.get(case))
+            pooled_case = _a83_number(cell.get('pooled_case_ratio'))
+            if isinstance(series, list) and rho is not None:
+                geo = _a83_geomean([_a83_number(v) for v in series])
+                aacal_counts[1] += 1
+                if geo is not None and abs(geo - rho) <= max(A83_TOL, abs(rho) * A83_TOL):
+                    pass
+                else:
+                    wrong(name,
+                          f"the A/A calibration's run {name!r} {case} states rho={rho!r} "
+                          f"but the geometric mean of its {len(series)} per-round ratio(s) "
+                          f"is {geo!r}; rho is the one-number summary of that series, and "
+                          f"the findings quote it as the case's bias")
+            if shown is not None and pooled_case is not None:
+                aacal_counts[1] += 1
+                if abs(shown - pooled_case) <= A83_DISPLAY_TOL:
+                    pass
+                else:
+                    wrong(name,
+                          f"the A/A calibration's run {name!r} displays {case} as "
+                          f"{shown!r} but its own runs_detail pools that case to "
+                          f"{pooled_case!r}; the display is what a reader compares with "
+                          f"the 4pp spread quoted in the findings")
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -9302,7 +9457,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gcond_counts=None, sample_counts=None, script_counts=None,
         prov_counts=None, argv_counts=None, matrix_counts=None,
         ttft_counts=None, tput_counts=None, scount_counts=None,
-        rounds_counts=None, rcomp_counts=None, gdesign_counts=None):
+        rounds_counts=None, rcomp_counts=None, gdesign_counts=None,
+        aacal_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -9448,6 +9604,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     rcomp_counts[:] = [0, 0, 0]
     gdesign_counts = gdesign_counts if gdesign_counts is not None else []
     gdesign_counts[:] = [0, 0, 0]
+    aacal_counts = aacal_counts if aacal_counts is not None else []
+    aacal_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -9620,6 +9778,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_round_inventory(rep, paths, rounds_counts)
     check_round_completeness(rep, paths, rcomp_counts)
     check_golden_design(rep, paths, gdesign_counts)
+    check_aa_calibration(rep, paths, aacal_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -9764,6 +9923,7 @@ def main(argv=None):
     rounds_counts = []
     rcomp_counts = []
     gdesign_counts = []
+    aacal_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -9802,7 +9962,8 @@ def main(argv=None):
         matrix_counts=matrix_counts,
         ttft_counts=ttft_counts, tput_counts=tput_counts,
         scount_counts=scount_counts, rounds_counts=rounds_counts,
-        rcomp_counts=rcomp_counts, gdesign_counts=gdesign_counts)
+        rcomp_counts=rcomp_counts, gdesign_counts=gdesign_counts,
+        aacal_counts=aacal_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -9973,6 +10134,8 @@ def main(argv=None):
     print(f"golden-design: {gdesign_counts[0]} golden file(s) read, "
           f"{gdesign_counts[1]} design identit(ies) recounted, "
           f"{gdesign_counts[2]} drift")
+    print(f"aa-calibration: {aacal_counts[0]} calibration file(s) read, "
+          f"{aacal_counts[1]} identit(ies) replayed, {aacal_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
