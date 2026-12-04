@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 476**
+- accepted / 总轮次：**11 / 477**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -498,6 +498,7 @@
 | 474 | `144001-r2` | 2026-12-04T14:42:51 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the sampling contract the standard states is the one the two runners and the golden make; 2 runners, 10 values, 0 drift. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 475 | `145001` | 2026-12-04T14:53:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether provenance.gate_script_sha256 resolves to a content scripts/run_gate.py actually had in this repository's history; 60 rows, 6 distinct digests, 60 resolved, 0 unresolved. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 476 | `150002` | 2026-12-04T15:01:57 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: whether an accuracy block's own code and model digests name the row's candidate.sha and model.sha256 -- accuracy.git_commit had no reader at all and accuracy.model_sha256 only a golden-side one. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
+| 477 | `151005` | 2026-12-04T15:14:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: whether provenance.argv's --baseline-ref, --model and --candidate-repo name the row's own baseline.ref, model.path and candidate.repo. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 
