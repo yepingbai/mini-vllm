@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T23:23:39+0800",
+ "generated_at": "2026-12-04T23:23:49+0800",
  "git": {
-  "branch": "bench-dev-improved-232002-r2-agent1",
-  "head_sha": "1b12ca17",
-  "head_subject": "check_evidence: A124 hold the two records of one decision to each other"
+  "branch": "prerelease",
+  "head_sha": "7a37d36a",
+  "head_subject": "bench: record cycle 232002-r2 (A124 sibling decision agreement, no_gate)"
  },
  "summary": {
   "cycles": 526,
