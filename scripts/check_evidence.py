@@ -14547,6 +14547,93 @@ def check_config_identity(rep, paths, cfgid_counts=None):
             path, loc(path, '"config"'))
 
 
+def check_rounds_identity(rep, paths, rndid_counts=None):
+    """A167: the passes a comparison reports are the passes its row files.
+
+    ``comparison.rounds`` is the raw evidence behind every number the release
+    chain consumes: one block per timed pass, each carrying the pass's case and
+    side order and the samples it took.  The ledger row keeps its own copy of the
+    same list, and arms read each copy separately -- A157 checks the artifact's
+    ``order`` is a mirror image of the pass before it, A152 counts the passes and
+    A81 checks the row's rounds are all present -- but no arm compares the two
+    copies, so a re-generated or hand-edited row can file different samples for
+    the same pass while both files keep a coherent, complete-looking list.
+
+    The arm walks gate directories that have both files, requires the two lists
+    to be the same length, and compares each pass leaf by leaf (numbers within
+    ``1e-9`` relative).  A pair that states no list, or lists of different
+    lengths, is left to A81 and A152 rather than compared.
+
+    ``rndid_counts`` is [comparison(s) with a row, pass(es) compared, drifted].
+    """
+    rndid_counts = rndid_counts if rndid_counts is not None else []
+    rndid_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    ledger = os.path.join(repo, "benchmarks", "ledger")
+    if not os.path.isdir(gates) or not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        row_path = os.path.join(ledger, name + ".json")
+        if not os.path.isfile(path) or not os.path.isfile(row_path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            with open(row_path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or not isinstance(row, dict):
+            continue
+        rndid_counts[0] += 1
+        seen = data.get("rounds")
+        named = row.get("rounds")
+        if not isinstance(seen, list) or not isinstance(named, list):
+            continue
+        if len(seen) != len(named):
+            continue
+        problems = []
+        for index, (mine, theirs) in enumerate(zip(seen, named)):
+            if not isinstance(mine, dict) or not isinstance(theirs, dict):
+                continue
+            rndid_counts[1] += 1
+            other = dict(_a166_leaves(theirs))
+            drifted = []
+            for field, value in _a166_leaves(mine):
+                if field not in other:
+                    continue
+                want = other[field]
+                if isinstance(value, bool) or isinstance(want, bool):
+                    continue
+                if num(value) and num(want):
+                    if abs(value - want) <= 1e-9 * max(1.0, abs(value), abs(want)):
+                        continue
+                elif type(value) is type(want) and value == want:
+                    continue
+                drifted.append("%s: artifact %r, row %r" % (field, value, want))
+            if not drifted:
+                continue
+            rndid_counts[2] += 1
+            problems.append("round %d: %s" % (index + 1, "; ".join(drifted)))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A167-rounds-identity",
+            "%s: %s; the comparison and its ledger row keep two copies of the raw "
+            "pass blocks every number in the cycle is derived from -- A157 reads the "
+            "artifact's pass order against the pass before it, A152 counts the passes "
+            "and A81 checks the row's are all present, but the copies were never "
+            "compared, so a re-generated row can file different samples for the same "
+            "pass while both lists look complete -- both records are immutable, so "
+            "the drift stays advisory"
+            % (name, "; ".join(problems)),
+            path, loc(path, '"rounds"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -16639,7 +16726,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         basid_counts=None,
         dirtyp_counts=None,
         metid_counts=None,
-        cfgid_counts=None):
+        cfgid_counts=None,
+        rndid_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -17099,6 +17187,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_dirty_flag_pairing(rep, paths, dirtyp_counts)
     check_metrics_identity(rep, paths, metid_counts)
     check_config_identity(rep, paths, cfgid_counts)
+    check_rounds_identity(rep, paths, rndid_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -17326,6 +17415,7 @@ def main(argv=None):
     dirtyp_counts = []
     metid_counts = []
     cfgid_counts = []
+    rndid_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -17442,7 +17532,8 @@ def main(argv=None):
         basid_counts=basid_counts,
         dirtyp_counts=dirtyp_counts,
         metid_counts=metid_counts,
-        cfgid_counts=cfgid_counts)
+        cfgid_counts=cfgid_counts,
+        rndid_counts=rndid_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -17836,6 +17927,9 @@ def main(argv=None):
     print(f"config-identity: {cfgid_counts[0]} comparison(s) with a ledger row, "
           f"{cfgid_counts[1]} config value(s) compared, "
           f"{cfgid_counts[2]} disagreeing with the row")
+    print(f"rounds-identity: {rndid_counts[0]} comparison(s) with a ledger row, "
+          f"{rndid_counts[1]} pass(es) compared, "
+          f"{rndid_counts[2]} disagreeing with the row")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
