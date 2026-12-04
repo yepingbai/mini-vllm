@@ -6376,6 +6376,82 @@ def check_standard_contract(rep, paths, stdc_counts=None):
                 rec, loc(rec, '"contract"'))
 
 
+STD_THRESHOLD_PATTERNS = (
+    ("perf_index", r"`perf_index`\s*\|\s*\*\*\u2265\s*([0-9.]+)\*\*"),
+    ("decode_b1", r"`T_b1`\s*\u6bd4\u503c\s*\|\s*\u2265\s*([0-9.]+)"),
+    ("decode_b8", r"`T_b8`\s*\u6bd4\u503c\s*\|\s*\u2265\s*([0-9.]+)"),
+    ("prefill_512", r"`P_512`\s*\u6bd4\u503c[^|]*\|\s*\u2265\s*([0-9.]+)"),
+    ("max_cv", r"CV\uff08\u6bcf\u4e2a\u6307\u6807\uff09\s*\|\s*\u2264\s*([0-9.]+)"),
+)
+
+
+def check_standard_thresholds(rep, paths, stdt_counts=None):
+    """A64: the documented gate thresholds must be the ones run_gate.py holds.
+
+    ``docs/RELEASE_STANDARD.md`` states the acceptance thresholds twice -- the
+    G3 row of the summary table and section 8's decision table -- and
+    ``run_gate.py`` holds the same five numbers as ``CASE_FLOORS`` plus the
+    ``--min-perf-index``/``--max-cv`` defaults.  The document is the thing a
+    reviewer reads before approving a merge, and no arm compared it with the
+    code: A54 resolves the line numbers a document cites, never the values a
+    document states.  The arm reads both statements, asks the live module for
+    its defaults, and reports any value the two spell differently.  A
+    threshold the document stops stating is skipped rather than guessed, and
+    the arm never edits either side.
+
+    ``stdt_counts`` is [values compared, agreeing, contradicted].
+    """
+    stdt_counts = stdt_counts if stdt_counts is not None else []
+    stdt_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    doc = os.path.join(repo, 'docs', 'RELEASE_STANDARD.md')
+    code = os.path.join(repo, 'scripts', 'run_gate.py')
+    if not os.path.isfile(doc) or not os.path.isfile(code):
+        return
+    try:
+        with open(doc, encoding='utf-8') as f:
+            text = f.read()
+    except OSError:
+        return
+    try:
+        with open(code, encoding='utf-8') as f:
+            src = f.read()
+    except OSError:
+        return
+    want = {}
+    m = re.search(r"\"--min-perf-index\",\s*type=float,\s*default=([0-9.]+)", src)
+    if m:
+        want['perf_index'] = float(m.group(1))
+    m = re.search(r"\"--max-cv\",\s*type=float,\s*default=([0-9.]+)", src)
+    if m:
+        want['max_cv'] = float(m.group(1))
+    m = re.search(r"CASE_FLOORS\s*=\s*\{([^}]*)\}", src)
+    if m:
+        for case, value in re.findall(r"\"([a-z0-9_]+)\"\s*:\s*([0-9.]+)", m.group(1)):
+            want[case] = float(value)
+    for key, pattern in STD_THRESHOLD_PATTERNS:
+        m = re.search(pattern, text)
+        target = want.get(key)
+        if not m or target is None:
+            continue
+        said = float(m.group(1))
+        stdt_counts[0] += 1
+        if abs(said - float(target)) < 1e-9:
+            stdt_counts[1] += 1
+            continue
+        stdt_counts[2] += 1
+        add(rep, 'RELEASE_STANDARD', 'WARN', 'A64-standard-threshold-drift',
+            f"docs/RELEASE_STANDARD.md states {key} = {said}, but scripts/run_gate.py "
+            f"holds {float(target)!r}; the threshold a reviewer reads is not the "
+            f"threshold the gate applies, so a merge could be judged by a number "
+            f"the standard does not state -- neither side is changed here, the "
+            f"drift is advisory",
+            doc, loc(doc, m.group(0)[:40]))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -7244,7 +7320,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         laperf_counts=None, ladec_counts=None, sudecl_counts=None,
         doccite_counts=None, brcount_counts=None, landc_counts=None,
         newt_counts=None, newtn_counts=None, suitec_counts=None, accb_counts=None,
-        perfb_counts=None, accc_counts=None, stdc_counts=None):
+        perfb_counts=None, accc_counts=None, stdc_counts=None, stdt_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -7348,6 +7424,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     accb_counts[:] = [0, 0, 0]
     perfb_counts = perfb_counts if perfb_counts is not None else []
     perfb_counts[:] = [0, 0, 0]
+    stdt_counts = stdt_counts if stdt_counts is not None else []
+    stdt_counts[:] = [0, 0, 0]
     stdc_counts = stdc_counts if stdc_counts is not None else []
     stdc_counts[:] = [0, 0, 0]
     accc_counts = accc_counts if accc_counts is not None else []
@@ -7489,6 +7567,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_perf_claim_backed(rep, paths, perfb_counts)
     # A62 binds a row's accuracy claim to the record's own fields.
     check_accuracy_claim_content(rep, paths, accc_counts)
+    # A64 binds the documented thresholds to run_gate.py's own numbers.
+    check_standard_thresholds(rep, paths, stdt_counts)
     # A63 binds the release standard's frozen benchmark to what gates ran.
     check_standard_contract(rep, paths, stdc_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -7615,6 +7695,7 @@ def main(argv=None):
     accb_counts = []
     perfb_counts = []
     accc_counts = []
+    stdt_counts = []
     stdc_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
@@ -7644,7 +7725,7 @@ def main(argv=None):
         landc_counts=landc_counts, newt_counts=newt_counts,
         newtn_counts=newtn_counts, suitec_counts=suitec_counts,
         accb_counts=accb_counts, perfb_counts=perfb_counts,
-        accc_counts=accc_counts, stdc_counts=stdc_counts)
+        accc_counts=accc_counts, stdc_counts=stdc_counts, stdt_counts=stdt_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -7783,6 +7864,9 @@ def main(argv=None):
     print(f"accuracy-content: {accc_counts[0]} row(s) compared with their "
           f"accuracy.json, {accc_counts[1]} field(s) asserted, "
           f"{accc_counts[2]} contradicted")
+    print(f"standard-thresholds: {stdt_counts[0]} documented threshold(s) "
+          f"compared with scripts/run_gate.py, {stdt_counts[1]} agree, "
+          f"{stdt_counts[2]} drift")
     print(f"standard-contract: {stdc_counts[0]} comparison(s) and "
           f"{stdc_counts[1]} bundle(s) compared with docs/RELEASE_STANDARD.md "
           f"4.1, {stdc_counts[2]} drift(s)")
