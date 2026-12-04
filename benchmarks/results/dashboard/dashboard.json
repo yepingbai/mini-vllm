@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T13:52:33+0800",
+ "generated_at": "2026-12-04T14:01:00+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "557d9c34",
-  "head_subject": "bench: publish artifacts for 135001-r3 (v011)"
+  "branch": "bench-dev-improved-140001-r2-agent1",
+  "head_sha": "1ed4acbe",
+  "head_subject": "wip(audit): A68 binds each accuracy verdict to the committed golden"
  },
  "summary": {
-  "cycles": 469,
+  "cycles": 470,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5639,6 +5639,18 @@
    "n": 469,
    "run_id": "135001-r3",
    "created_at": "2026-12-04T13:50:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 470,
+   "run_id": "140001-r2",
+   "created_at": "2026-12-04T14:00:59+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
