@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T15:42:57+0800",
+ "generated_at": "2026-12-04T15:43:11+0800",
  "git": {
-  "branch": "bench-dev-improved-154001-r2-agent1",
-  "head_sha": "91434e28",
-  "head_subject": "check_evidence: A78 recomputes each row's throughput from its own samples"
+  "branch": "prerelease",
+  "head_sha": "c032d03a",
+  "head_subject": "cycle 154001-r2: A78 throughput must be the median of its own samples"
  },
  "summary": {
   "cycles": 480,
