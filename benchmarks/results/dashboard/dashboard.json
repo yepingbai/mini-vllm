@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T17:15:19+0800",
+ "generated_at": "2026-12-04T17:15:21+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "f22f16b8",
-  "head_subject": "bench: 171001-r2 release-safety record (no gate, versions catalogue arm)"
+  "head_sha": "8c87a4e2",
+  "head_subject": "bench: publish artifacts for 171001-r2 (v011)"
  },
  "summary": {
   "cycles": 489,
