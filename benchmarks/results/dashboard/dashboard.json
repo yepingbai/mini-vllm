@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T12:12:30+0800",
+ "generated_at": "2026-12-04T12:22:06+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "ce418fcf",
-  "head_subject": "bench: publish artifacts for 121001 (v011)"
+  "branch": "bench-dev-improved-122004-agent1",
+  "head_sha": "70ba5fa5",
+  "head_subject": "check_evidence A59: a gate's stated suite count must match its pytest.json"
  },
  "summary": {
-  "cycles": 459,
+  "cycles": 460,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5519,6 +5519,18 @@
    "n": 459,
    "run_id": "121001",
    "created_at": "2026-12-04T12:10:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 460,
+   "run_id": "122004",
+   "created_at": "2026-12-04T12:22:05+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
