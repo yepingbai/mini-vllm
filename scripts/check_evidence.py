@@ -14720,6 +14720,99 @@ def check_provenance_identity(rep, paths, provid_counts=None):
             path, loc(path, '"provenance"'))
 
 
+A169_FIELDS = ("cycle", "run_id", "branch", "base_sha", "decision", "kind", "passed",
+               "perf_index", "b8_tok_s", "approved_proposal", "one_variable",
+               "main_touched", "failure_reasons", "proposals")
+
+
+def check_gate_dir_copy_pairing(rep, paths, gatedup_counts=None):
+    """A169: a gate directory states its verdict twice and the two copies never met.
+
+    A cycle records its decision in two files that sit side by side in the same
+    ``benchmarks/results/gates/<id>/`` directory: ``no_gate.json``, the artifact the
+    gate suite writes, and ``proposals_decision.json``, the transcript of what the TL
+    approved.  Both carry the same decision block -- the cycle id, the branch and base,
+    the decision word, ``passed``, ``perf_index``, ``b8_tok_s``, the approved proposal,
+    the ``one_variable`` sentence, ``main_touched``, ``failure_reasons`` and the
+    ``proposals`` record.  Arms read each file for what only it holds (A6/A7 the
+    artifact's shape, A183 the approval a row cites against the decision file, A26 the
+    ledger index) but no arm ever read the second copy of the decision itself, so a
+    regenerated or hand-edited copy keeps a coherent directory that states one cycle
+    made two different calls.
+
+    The arm compares the duplicated decision fields: same key, same value, numbers to
+    floating-point noise (``1e-9`` relative), lists and mappings whole.  A field either
+    file omits, or records as null, is not a claim the directory makes twice and is
+    skipped -- the older directories that predate the field or record the approval as
+    prose are therefore left alone rather than accused.
+
+    ``gatedup_counts`` is [gate dir with both files, field claim(s) compared, disagreeing].
+    """
+    gatedup_counts = gatedup_counts if gatedup_counts is not None else []
+    gatedup_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        directory = os.path.join(gates, name)
+        side = os.path.join(directory, "no_gate.json")
+        other = os.path.join(directory, "proposals_decision.json")
+        if not os.path.isfile(side) or not os.path.isfile(other):
+            continue
+        try:
+            with open(side, encoding="utf-8") as f:
+                mine = json.load(f)
+            with open(other, encoding="utf-8") as f:
+                theirs = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(mine, dict) or not isinstance(theirs, dict):
+            continue
+        gatedup_counts[0] += 1
+        problems = []
+        for field in A169_FIELDS:
+            one = mine.get(field)
+            two = theirs.get(field)
+            if one is None or two is None:
+                continue
+            if isinstance(one, bool) or isinstance(two, bool):
+                gatedup_counts[1] += 1
+                if one == two:
+                    continue
+                gatedup_counts[2] += 1
+                problems.append("%s: no_gate %r, proposals_decision %r" % (field, one, two))
+                continue
+            if num(one) and num(two):
+                gatedup_counts[1] += 1
+                if abs(one - two) <= 1e-9 * max(1.0, abs(one), abs(two)):
+                    continue
+                gatedup_counts[2] += 1
+                problems.append("%s: no_gate %r, proposals_decision %r" % (field, one, two))
+                continue
+            if type(one) is not type(two):
+                continue
+            gatedup_counts[1] += 1
+            if one == two:
+                continue
+            gatedup_counts[2] += 1
+            problems.append("%s: no_gate %r, proposals_decision %r" % (field, one, two))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A169-gate-dir-copy-pairing",
+            "%s: %s; a gate directory keeps two copies of its own decision -- "
+            "no_gate.json from the gate suite and proposals_decision.json from the TL "
+            "transcript -- and A6/A7/A183 each read one file for what only it holds, so "
+            "the duplicated decision was never compared and a regenerated or edited copy "
+            "leaves the directory stating two different verdicts while every other claim "
+            "in it still adds up -- both files are immutable archive, so the drift stays "
+            "advisory" % (name, "; ".join(problems)),
+            side, loc(side, '"%s"' % A169_FIELDS[0]))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -16814,7 +16907,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         metid_counts=None,
         cfgid_counts=None,
         rndid_counts=None,
-        provid_counts=None):
+        provid_counts=None,
+        gatedup_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -17276,6 +17370,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_config_identity(rep, paths, cfgid_counts)
     check_rounds_identity(rep, paths, rndid_counts)
     check_provenance_identity(rep, paths, provid_counts)
+    check_gate_dir_copy_pairing(rep, paths, gatedup_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -17505,6 +17600,7 @@ def main(argv=None):
     cfgid_counts = []
     rndid_counts = []
     provid_counts = []
+    gatedup_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -17623,7 +17719,8 @@ def main(argv=None):
         metid_counts=metid_counts,
         cfgid_counts=cfgid_counts,
         rndid_counts=rndid_counts,
-        provid_counts=provid_counts)
+        provid_counts=provid_counts,
+        gatedup_counts=gatedup_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -18023,6 +18120,9 @@ def main(argv=None):
     print(f"provenance-identity: {provid_counts[0]} comparison(s) with a ledger row, "
           f"{provid_counts[1]} provenance value(s) compared, "
           f"{provid_counts[2]} disagreeing with the row")
+    print(f"gate-dir-copy-pairing: {gatedup_counts[0]} gate dir(s) with both files, "
+          f"{gatedup_counts[1]} decision claim(s) recorded twice, "
+          f"{gatedup_counts[2]} with the two copies disagreeing")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
