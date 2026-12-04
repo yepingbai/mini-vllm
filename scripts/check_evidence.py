@@ -12565,6 +12565,60 @@ def check_row_case_coverage(rep, paths, rowcov_counts=None):
             path, loc(path, '"metrics"'))
 
 
+def check_version_case_coverage(rep, paths, csvcov_counts=None):
+    """A143: a bundle's metrics.csv must carry every case the release divides.
+
+    ``versions/vNNN/metrics.csv`` is the frozen account of a version's three
+    cases, and both arms that read it walk the rows *the file prints*: A43 binds
+    each row's label, unit and direction, A13 binds each row's numbers against
+    the manifest.  Neither asks that the three cases be there at all, so a bundle
+    whose csv had lost ``prefill_512`` would be checked on the two rows it kept
+    while its manifest and its ``perf_index`` still multiplied three -- the
+    release's headline number would rest on a file that no longer shows one of
+    its limbs.
+
+    The arm requires each bundle's ``metrics.csv`` to print at least one row for
+    ``decode_b1``, ``decode_b8`` and ``prefill_512`` (duplicate rows are allowed:
+    the writer emits two ``decode_b8`` lines when pooled and single-request
+    measurements both exist).  A bundle with no csv is left to the arms that
+    already refuse a missing file.
+
+    ``csvcov_counts`` is [bundles read, case sets compared, drifted].
+    """
+    csvcov_counts = csvcov_counts if csvcov_counts is not None else []
+    csvcov_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    versions = os.path.join(repo, "benchmarks", "results", "versions")
+    if not os.path.isdir(versions):
+        return
+    want = set(A11_CASES)
+    for name in sorted(os.listdir(versions)):
+        path = os.path.join(versions, name, "metrics.csv")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8", newline="") as f:
+                rows = list(csv.DictReader(f))
+        except (OSError, ValueError, csv.Error):
+            continue
+        csvcov_counts[0] += 1
+        got = set(str(r.get("case")) for r in rows if isinstance(r, dict))
+        csvcov_counts[1] += 1
+        if got == want:
+            continue
+        csvcov_counts[2] += 1
+        add(rep, name, "WARN", "A143-version-case-coverage",
+            "%s/metrics.csv prints %s; the bundle's manifest and the release's "
+            "perf_index both multiply decode_b1, decode_b8 and prefill_512, and A43 "
+            "and A13 judge only the rows the file prints, so a bundle missing a case "
+            "is certified on the subset it kept -- the bundle is frozen, so the drift "
+            "stays advisory" % (name, _a140_case_diff(got, want)),
+            path, loc(path, '"case"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -14637,7 +14691,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         pairing_counts=None,
         cellratio_counts=None, gatecfg_counts=None, fmis_counts=None,
         accprov_counts=None, embacc_counts=None, acccov_counts=None,
-        perfcov_counts=None, goldptr_counts=None, rowcov_counts=None):
+        perfcov_counts=None, goldptr_counts=None, rowcov_counts=None,
+        csvcov_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -15073,6 +15128,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_perf_case_coverage(rep, paths, perfcov_counts)
     check_gate_golden_pointer(rep, paths, goldptr_counts)
     check_row_case_coverage(rep, paths, rowcov_counts)
+    check_version_case_coverage(rep, paths, csvcov_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -15276,6 +15332,7 @@ def main(argv=None):
     perfcov_counts = []
     goldptr_counts = []
     rowcov_counts = []
+    csvcov_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -15368,7 +15425,8 @@ def main(argv=None):
         acccov_counts=acccov_counts,
         perfcov_counts=perfcov_counts,
         goldptr_counts=goldptr_counts,
-        rowcov_counts=rowcov_counts)
+        rowcov_counts=rowcov_counts,
+        csvcov_counts=csvcov_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -15691,6 +15749,9 @@ def main(argv=None):
     print(f"row-case-coverage: {rowcov_counts[0]} row(s) with a metrics block, "
           f"{rowcov_counts[1]} case list(s) compared with the frozen three, "
           f"{rowcov_counts[2]} drifted")
+    print(f"version-case-coverage: {csvcov_counts[0]} version bundle(s) read, "
+          f"{csvcov_counts[1]} metrics.csv case set(s) compared with the frozen three, "
+          f"{csvcov_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
