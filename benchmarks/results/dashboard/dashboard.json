@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T18:43:38+0800",
+ "generated_at": "2026-12-04T18:51:30+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "15663a8a",
-  "head_subject": "bench: publish artifacts for 184002 (v011)"
+  "branch": "bench-dev-improved-185002-agent1",
+  "head_sha": "a9267bf5",
+  "head_subject": "check_evidence: A98 binds each frozen bundle's dashboard.html to its manifest"
  },
  "summary": {
-  "cycles": 498,
+  "cycles": 499,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5987,6 +5987,18 @@
    "n": 498,
    "run_id": "184002",
    "created_at": "2026-12-04T18:41:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 499,
+   "run_id": "185002",
+   "created_at": "2026-12-04T18:51:29+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
