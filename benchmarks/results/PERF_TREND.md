@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 567**
+- accepted / 总轮次：**11 / 568**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -589,6 +589,7 @@
 | 565 | `055001` | 2026-12-05T05:53:39 | rejected | 1.000 | — → — | — → — | — → — | None/None | advisory release-safety arm only: A159 binds a comparison's top-level model path and digest to the committed golden; no threshold, golden byte or measurement path changed, so no gate was run |
 | 566 | `060001` | 2026-12-05T06:03:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | advisory release-safety arm only: A160 contains a gate's accuracy pass inside the gate's own duration; no threshold, golden byte or measurement path changed, so no gate was run |
 | 567 | `061002` | 2026-12-05T06:13:11 | rejected | 1.000 | — → — | — → — | — → — | None/None | advisory release-safety arm only: A161 orders a gate's verdict clock before the accuracy pass it embeds; no threshold, golden byte or measurement path changed, so no gate was run |
+| 568 | `062002` | 2026-12-05T06:21:38 | rejected | 1.000 | — → — | — → — | — → — | None/None | A162 binds a comparison's candidate block to its ledger row; 207 field claims, 0 drifted, advisory only |
 
 ## 读图规则
 

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T06:13:12+0800",
+ "generated_at": "2026-12-05T06:21:42+0800",
  "git": {
-  "branch": "bench-dev-improved-061002-agent1",
-  "head_sha": "d0087f7e",
-  "head_subject": "perf: A161 order a gate's verdict clock before its accuracy pass"
+  "branch": "bench-dev-improved-062002-agent1",
+  "head_sha": "fe098649",
+  "head_subject": "wip(check): A162 binds a comparison's candidate block to its ledger row"
  },
  "summary": {
-  "cycles": 567,
+  "cycles": 568,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6815,6 +6815,18 @@
    "n": 567,
    "run_id": "061002",
    "created_at": "2026-12-05T06:13:11+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 568,
+   "run_id": "062002",
+   "created_at": "2026-12-05T06:21:38+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
