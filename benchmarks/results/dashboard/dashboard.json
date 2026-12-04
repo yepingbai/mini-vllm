@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T20:30:55+0800",
+ "generated_at": "2026-12-04T20:32:46+0800",
  "git": {
-  "branch": "bench-dev-improved-203003-agent1",
-  "head_sha": "17b6a63f",
-  "head_subject": "check_evidence: A108 proposal-decision-binding arm (artifact approved vs filed and ledger proposal_id)"
+  "branch": "prerelease",
+  "head_sha": "26c87aa4",
+  "head_subject": "cycle 203003: artifacts, ledger row, A108 proposal-decision-binding arm"
  },
  "summary": {
   "cycles": 509,
