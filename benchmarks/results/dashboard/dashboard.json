@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T13:42:11+0800",
+ "generated_at": "2026-12-04T13:43:50+0800",
  "git": {
-  "branch": "bench-dev-improved-134001-r2-agent1",
-  "head_sha": "1dbdbb01",
-  "head_subject": "wip(audit): A66 re-derives each gate's sample count and CV from its own samples"
+  "branch": "prerelease",
+  "head_sha": "37160157",
+  "head_subject": "bench(134001-r2): ledger + sample-dispersion artifacts + dashboard"
  },
  "summary": {
   "cycles": 468,
