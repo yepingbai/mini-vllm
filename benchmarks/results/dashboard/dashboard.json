@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T16:02:48+0800",
+ "generated_at": "2026-12-04T16:02:50+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "ef0f2160",
-  "head_subject": "cycle 160002: A80 a row must keep the rounds its config declares"
+  "head_sha": "131a9f24",
+  "head_subject": "bench: publish artifacts for 160002 (v011)"
  },
  "summary": {
   "cycles": 482,
