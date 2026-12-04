@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T22:50:59+0800",
+ "generated_at": "2026-12-04T22:53:30+0800",
  "git": {
-  "branch": "bench-dev-improved-225001-r2-agent1",
-  "head_sha": "aefeb572",
-  "head_subject": "check_evidence: A121 hold a self-identified B8 to the frozen candidate"
+  "branch": "prerelease",
+  "head_sha": "47439c05",
+  "head_subject": "gate: 225001-r2 no-gate row (B8 provenance holds, 91/91)"
  },
  "summary": {
   "cycles": 523,
