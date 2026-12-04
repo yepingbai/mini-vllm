@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T14:28:38+0800",
+ "generated_at": "2026-12-04T14:30:23+0800",
  "git": {
-  "branch": "bench-dev-improved-142553-agent1",
-  "head_sha": "c2ff364e",
-  "head_subject": "wip(audit): A70 binds each gate's recorded command line to the config beside it"
+  "branch": "prerelease",
+  "head_sha": "cd681a1e",
+  "head_subject": "docs(gate): 142553 release-safety lane -- command line vs the config it describes"
  },
  "summary": {
   "cycles": 472,
