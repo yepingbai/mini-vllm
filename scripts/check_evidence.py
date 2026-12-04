@@ -10515,6 +10515,83 @@ def check_runbook_gate_values(rep, paths, rbval_counts=None):
             f'path the runbook prints', doc)
 
 
+A108_DECISION = 'proposals_decision.json'
+A108_LEDGER = 'benchmarks/ledger'
+
+
+def check_proposal_decision_binding(rep, paths, prdb_counts=None):
+    """A108: the proposal a gate dir reports approved must be the row's proposal.
+
+    ``benchmarks/results/gates/<cycle>/proposals_decision.json`` records which
+    specialist proposal the TL approved (``proposals.filed`` /
+    ``proposals.approved``), and the ledger row records the same choice as
+    ``proposal_id``.  A10 walks the row to the artifact path and A6 checks the
+    paths resolve; nothing re-reads the *identity* the artifact commits to, so a
+    dir could credit proposal A while its row files proposal B -- or credit an id
+    it never listed as filed -- and both documents still pass every checker.
+    This arm requires ``approved`` to be one of ``filed`` and to equal the
+    ``proposal_id`` of the row for that cycle; dirs in the older format, which
+    state no approved proposal, are skipped.
+    """
+    prdb_counts = prdb_counts if prdb_counts is not None else []
+    prdb_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    ledger = os.path.join(repo, A108_LEDGER)
+    if not (os.path.isdir(gates) and os.path.isdir(ledger)):
+        return
+    for name in sorted(os.listdir(gates)):
+        art_path = os.path.join(gates, name, A108_DECISION)
+        if not os.path.isfile(art_path):
+            continue
+        try:
+            with open(art_path, encoding='utf-8') as f:
+                art = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(art, dict):
+            continue
+        props = art.get('proposals')
+        if not isinstance(props, dict):
+            continue
+        approved = props.get('approved')
+        if not approved or not isinstance(approved, str):
+            continue
+        filed = props.get('filed') if isinstance(props.get('filed'), list) else []
+        cycle = art.get('cycle') if isinstance(art.get('cycle'), str) else name
+        row_path = os.path.join(ledger, cycle + '.json')
+        try:
+            with open(row_path, encoding='utf-8') as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            row = None
+        prdb_counts[0] += 1
+        if approved in filed:
+            prdb_counts[1] += 1
+        else:
+            prdb_counts[2] += 1
+            add(rep, 'artifacts', 'WARN', 'A108-proposal-decision-binding',
+                f'{cycle}/{A108_DECISION} credits {approved} as the approved proposal, but '
+                f'`proposals.filed` never lists it ({", ".join(str(x) for x in filed) or "empty"}); '
+                f'the gate dir reports a decision its own filing record cannot support',
+                art_path)
+        if not isinstance(row, dict):
+            continue
+        prdb_counts[0] += 1
+        pid = row.get('proposal_id')
+        if pid == approved:
+            prdb_counts[1] += 1
+        else:
+            prdb_counts[2] += 1
+            add(rep, 'artifacts', 'WARN', 'A108-proposal-decision-binding',
+                f'{cycle}/{A108_DECISION} credits {approved} as the approved proposal, but '
+                f'benchmarks/ledger/{cycle}.json files proposal_id {pid!r}; the artifact and the '
+                f'row disagree about which proposal this cycle approved', art_path)
+
+
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
     """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
 
@@ -11760,7 +11837,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         lclaim_counts=None,
         relpar_counts=None,
         prq_counts=None,
-        rbval_counts=None):
+        rbval_counts=None,
+        prdb_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -11954,6 +12032,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     prq_counts[:] = [0, 0, 0]
     rbval_counts = rbval_counts if rbval_counts is not None else []
     rbval_counts[:] = [0, 0, 0]
+    prdb_counts = prdb_counts if prdb_counts is not None else []
+    prdb_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -12153,6 +12233,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_release_parameters(rep, paths, relpar_counts)
     check_prompt_requirements(rep, paths, prq_counts)
     check_runbook_gate_values(rep, paths, rbval_counts)
+    check_proposal_decision_binding(rep, paths, prdb_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -12321,6 +12402,7 @@ def main(argv=None):
     relpar_counts = []
     prq_counts = []
     rbval_counts = []
+    prdb_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -12380,7 +12462,8 @@ def main(argv=None):
         lclaim_counts=lclaim_counts,
         relpar_counts=relpar_counts,
         prq_counts=prq_counts,
-        rbval_counts=rbval_counts)
+        rbval_counts=rbval_counts,
+        prdb_counts=prdb_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -12619,6 +12702,9 @@ def main(argv=None):
     print(f"runbook-gate-values: {rbval_counts[0]} requirement(s) read, "
           f"{rbval_counts[1]} stated value(s) compared with the gate defaults, "
           f"{rbval_counts[2]} drift")
+    print(f"proposal-decision-binding: {prdb_counts[0]} claim(s) read, "
+          f"{prdb_counts[1]} matching the artifact's own filing record and its ledger row, "
+          f"{prdb_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
