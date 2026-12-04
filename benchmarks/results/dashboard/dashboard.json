@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T12:22:06+0800",
+ "generated_at": "2026-12-04T12:23:45+0800",
  "git": {
-  "branch": "bench-dev-improved-122004-agent1",
-  "head_sha": "70ba5fa5",
-  "head_subject": "check_evidence A59: a gate's stated suite count must match its pytest.json"
+  "branch": "prerelease",
+  "head_sha": "99c59d32",
+  "head_subject": "bench: record 122004"
  },
  "summary": {
   "cycles": 460,
