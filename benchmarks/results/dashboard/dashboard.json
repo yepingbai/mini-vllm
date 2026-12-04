@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T17:55:28+0800",
+ "generated_at": "2026-12-04T17:55:29+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "bfb0d1e5",
-  "head_subject": "bench: record cycle 175002 evidence (A91 dashboard-tallies)"
+  "head_sha": "5d87099d",
+  "head_subject": "bench: publish artifacts for 175002 (v011)"
  },
  "summary": {
   "cycles": 493,
