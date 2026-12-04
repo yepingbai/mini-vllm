@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T21:13:45+0800",
+ "generated_at": "2026-12-04T21:14:00+0800",
  "git": {
-  "branch": "bench-dev-improved-211003-agent1",
-  "head_sha": "a5a2b8b3",
-  "head_subject": "cycle 211003: A112 ballot-evidence arm (ballot's priced cells vs ballot_cost.json)"
+  "branch": "prerelease",
+  "head_sha": "453f8639",
+  "head_subject": "cycle 211003: artifacts, ledger row, A112 ballot-evidence arm"
  },
  "summary": {
   "cycles": 513,
