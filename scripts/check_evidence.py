@@ -5987,6 +5987,67 @@ def check_new_test_names(rep, paths, newtn_counts=None):
                 rec, loc(rec, '"new_tests"'))
 
 
+def check_suite_count_matches_artifact(rep, paths, suitec_counts=None):
+    """A59: the suite count a gate states must be the one its pytest.json holds.
+
+    A48 binds the arithmetic inside ``pytest.json`` and A53 proves the artifact
+    is declared among the changed files, but the two artifacts a gate writes
+    were never compared: ``no_gate.json`` repeats the passing count in
+    ``test_suite.passed`` and nothing asked whether the ``pytest.json`` in the
+    same directory says the same number.  247 gate directories state both, 243
+    agree and 4 do not (001511 and 010139 say 0 beside 992 and 991; 024007 says
+    1291 beside 1278; 214206 says 0 beside 1295), so a reader can be given two
+    different answers for the same run inside one directory.
+
+    ``suitec_counts`` is [gate dirs stating both counts, agree, disagree].
+    """
+    suitec_counts = suitec_counts if suitec_counts is not None else []
+    suitec_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        gate = os.path.join(gates, name)
+        stated = os.path.join(gate, 'no_gate.json')
+        held = os.path.join(gate, 'pytest.json')
+        if not os.path.isfile(stated) or not os.path.isfile(held):
+            continue
+        try:
+            with open(stated, encoding='utf-8') as f:
+                d = json.load(f)
+            with open(held, encoding='utf-8') as f:
+                a = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict) or not isinstance(a, dict):
+            continue
+        ts = d.get('test_suite')
+        if not isinstance(ts, dict):
+            continue
+        said = ts.get('passed')
+        if not isinstance(said, int) or isinstance(said, bool):
+            continue
+        kept = a.get('passed')
+        if not isinstance(kept, int) or isinstance(kept, bool):
+            continue
+        suitec_counts[0] += 1
+        if said == kept:
+            suitec_counts[1] += 1
+            continue
+        suitec_counts[2] += 1
+        add(rep, name, 'WARN', 'A59-suite-count-mismatch',
+            f"{name}/no_gate.json states test_suite.passed={said}, but "
+            f"{name}/pytest.json records passed={kept}; the two artifacts a "
+            f"gate writes disagree about the same run, and the release gate "
+            f"reads whichever one its check happens to open -- the row is "
+            f"immutable, so the disagreement stays advisory",
+            stated, loc(stated, '"test_suite"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -6854,7 +6915,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tsarith_counts=None, regev_counts=None, cfexist_counts=None,
         laperf_counts=None, ladec_counts=None, sudecl_counts=None,
         doccite_counts=None, brcount_counts=None, landc_counts=None,
-        newt_counts=None, newtn_counts=None):
+        newt_counts=None, newtn_counts=None, suitec_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -6952,6 +7013,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     newt_counts[:] = [0, 0, 0, 0]
     newtn_counts = newtn_counts if newtn_counts is not None else []
     newtn_counts[:] = [0, 0, 0, 0]
+    suitec_counts = suitec_counts if suitec_counts is not None else []
+    suitec_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -7081,6 +7144,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_pytest_new_tests(rep, paths, newt_counts)
     # A58 binds that list's node id to a def the file still has.
     check_new_test_names(rep, paths, newtn_counts)
+    # A59 binds a gate's stated suite count to the artifact beside it.
+    check_suite_count_matches_artifact(rep, paths, suitec_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -7201,6 +7266,7 @@ def main(argv=None):
     landc_counts = []
     newt_counts = []
     newtn_counts = []
+    suitec_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -7227,7 +7293,7 @@ def main(argv=None):
         ladec_counts=ladec_counts, sudecl_counts=sudecl_counts,
         doccite_counts=doccite_counts, brcount_counts=brcount_counts,
         landc_counts=landc_counts, newt_counts=newt_counts,
-        newtn_counts=newtn_counts)
+        newtn_counts=newtn_counts, suitec_counts=suitec_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -7355,6 +7421,8 @@ def main(argv=None):
     print(f"new-test-names: {newtn_counts[0]} node id(s) name a file and a "
           f"test, {newtn_counts[1]} file(s) present, {newtn_counts[2]} still "
           f"define the test, {newtn_counts[3]} do not")
+    print(f"suite-count: {suitec_counts[0]} gate dir(s) state both counts, "
+          f"{suitec_counts[1]} agree, {suitec_counts[2]} disagree")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
