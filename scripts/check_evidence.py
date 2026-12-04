@@ -8722,6 +8722,104 @@ def check_post_freeze_append(rep, paths, pfappend_counts=None):
                   f"{(row or {}).get('run_id')!r}; a draw that names another cycle's row "
                   f"is not the experiment it claims")
 
+A85_RATIO_KEYS = {'ratio_tok_s': 'primary_tok_s',
+                   'ratio_ttft_base_over_candidate': 'ttft_p50_ms'}
+A85_TOL = 1e-12
+
+
+def _a85_number(value):
+    if not num(value):
+        return None
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    return out if math.isfinite(out) else None
+
+
+def check_ratio_arithmetic(rep, paths, ratio_counts=None):
+    """A85: a row's published ratio must be the division of its own two scalars.
+
+    ``run_gate.case_ratio`` freezes one ratio per case beside the two floats it
+    divided: ``candidate.primary_tok_s / baseline.primary_tok_s`` for the decode
+    cases, and ``baseline.ttft_p50_ms / candidate.ttft_p50_ms`` for
+    ``prefill_512`` (``scripts/run_gate.py:451-454``, called at :706-711).  That
+    ratio is what the archive prints -- it is the per-case number a reader
+    compares against 1.0 to decide a case won or lost, and A65 multiplies the
+    three of them to rebuild ``perf_index``.  Nothing ever divided them again:
+    A11 replays an *accepted* row's index from its sample vectors, A65 divides the
+    *stated* ratios without recomputing any ("never recomputes a ratio from
+    samples"), A12/A13 bind an accepted row's recorded ratio to its artifact and
+    bundle without touching the arithmetic, and A40 derives a ratio only to read
+    one README cell.  A ratio that stopped being the quotient of the scalars beside
+    it would leave the case verdict and the index built from it wrong while every
+    number still parsed.
+
+    A85 recomputes the quotient for every case block that carries a ratio key and
+    both scalars, on both sides of the row's ``metrics``, at a relative tolerance
+    of 1e-12.  A block that omits the ratio or either scalar is skipped rather
+    than accused, because a legacy row only records what its writer knew, and a
+    row with an empty metrics block is skipped entirely.
+
+    ``ratio_counts`` is [rows with a ratio, identities compared, drift].
+    """
+    ratio_counts = ratio_counts if ratio_counts is not None else []
+    ratio_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    if not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        run_id = d.get('run_id')
+        metrics = d.get('metrics')
+        if not isinstance(run_id, str) or not run_id or not isinstance(metrics, dict):
+            continue
+        seen = False
+        for case in sorted(metrics):
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                continue
+            sides = block.get('candidate'), block.get('baseline')
+            if not all(isinstance(side, dict) for side in sides):
+                continue
+            cand, base = sides
+            for key, field in A85_RATIO_KEYS.items():
+                said = _a85_number(block.get(key))
+                if said is None:
+                    continue
+                cval = _a85_number(cand.get(field))
+                bval = _a85_number(base.get(field))
+                if cval is None or bval is None or bval == 0.0:
+                    continue
+                want = (bval / cval) if key == 'ratio_ttft_base_over_candidate' else (cval / bval)
+                seen = True
+                ratio_counts[1] += 1
+                if abs(said - want) <= max(A85_TOL, abs(want) * A85_TOL):
+                    continue
+                ratio_counts[2] += 1
+                add(rep, run_id, 'WARN', 'A85-ratio-arithmetic-drift',
+                    f"row {run_id!r} publishes {case}.{key}={said!r} but the two scalars "
+                    f"frozen beside it ({field} candidate {cval!r}, baseline {bval!r}) divide "
+                    f"to {want!r}; that ratio is the per-case number a reader compares against "
+                    f"1.0 and the factor A65 multiplies into perf_index, so a quotient that no "
+                    f"longer follows from its own operands misstates whether the case won",
+                    rec, loc(rec, f'["metrics"]["{case}"]["{key}"]'))
+        if seen:
+            ratio_counts[0] += 1
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -9597,7 +9695,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         prov_counts=None, argv_counts=None, matrix_counts=None,
         ttft_counts=None, tput_counts=None, scount_counts=None,
         rounds_counts=None, rcomp_counts=None, gdesign_counts=None,
-        aacal_counts=None, pfappend_counts=None):
+        aacal_counts=None, pfappend_counts=None, ratio_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -9747,6 +9845,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     aacal_counts[:] = [0, 0, 0]
     pfappend_counts = pfappend_counts if pfappend_counts is not None else []
     pfappend_counts[:] = [0, 0, 0]
+    ratio_counts = ratio_counts if ratio_counts is not None else []
+    ratio_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -9921,6 +10021,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_golden_design(rep, paths, gdesign_counts)
     check_aa_calibration(rep, paths, aacal_counts)
     check_post_freeze_append(rep, paths, pfappend_counts)
+    check_ratio_arithmetic(rep, paths, ratio_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -10067,6 +10168,7 @@ def main(argv=None):
     gdesign_counts = []
     aacal_counts = []
     pfappend_counts = []
+    ratio_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -10106,7 +10208,8 @@ def main(argv=None):
         ttft_counts=ttft_counts, tput_counts=tput_counts,
         scount_counts=scount_counts, rounds_counts=rounds_counts,
         rcomp_counts=rcomp_counts, gdesign_counts=gdesign_counts,
-        aacal_counts=aacal_counts, pfappend_counts=pfappend_counts)
+        aacal_counts=aacal_counts, pfappend_counts=pfappend_counts,
+        ratio_counts=ratio_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -10281,6 +10384,8 @@ def main(argv=None):
           f"{aacal_counts[1]} identit(ies) replayed, {aacal_counts[2]} drift")
     print(f"post-freeze-append: {pfappend_counts[0]} calibration file(s) read, "
           f"{pfappend_counts[1]} identit(ies) replayed, {pfappend_counts[2]} drift")
+    print(f"ratio-arithmetic: {ratio_counts[0]} row(s) with a ratio, "
+          f"{ratio_counts[1]} quotient(s) replayed, {ratio_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
