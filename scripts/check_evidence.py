@@ -11634,6 +11634,124 @@ def check_readme_test_count(rep, paths, tcount_counts=None):
                 f'the page claims tests the tree does not hold', readme)
 
 
+A120_WF = os.path.join('.github', 'workflows', 'ci.yml')
+A120_PYPROJECT = 'pyproject.toml'
+#: The three headings the CI harness job asserts in the report it renders.
+A120_NEEDLES = ('\u7ed3\u8bba\u6458\u8981', '\u786c\u4ef6\u63a2\u9488', '\u74f6\u9888\u5b9a\u4f4d')
+A120_CALL = re.compile(r'python3?\s+([\w./-]+\.py)([^\n;&|`]*)')
+A120_ARG = re.compile(r'(?<![\w-])(--[\w-]+)')
+A120_SCRIPT = re.compile(r'^(mini-vllm|mini_vllm)\s+(\w+)')
+A120_ENTRY = re.compile(r'(?m)^([\w-]+)\s*=\s*"([\w.]+):(\w+)"')
+A120_ART = re.compile(r'(?m)^\s*for f in (.+?); do')
+
+
+def check_ci_harness_claims(rep, paths, cih_counts=None):
+    """A120: what the CI harness job asserts must be what the tree emits.
+
+    ``.github/workflows/ci.yml`` runs the real entry points -- the installed
+    console script, the bench harness, the report renderer -- and asserts
+    named files and headings from them.  Nothing re-reads those assertions
+    against the tree: rename a CLI flag, drop a subcommand or rename a report
+    heading and the workflow turns red on every push while the repository's
+    own checkers stay green, because CI is the only reader of the contract.
+    This arm resolves each script and flag the workflow invokes against the
+    file that defines it, the console-script mapping against pyproject and the
+    module it names, and the report headings the workflow greps for against
+    the renderer's source.
+    """
+    cih_counts = cih_counts if cih_counts is not None else []
+    cih_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    wf = os.path.join(repo, A120_WF)
+    if not os.path.isfile(wf):
+        return
+    try:
+        with open(wf, encoding='utf-8') as f:
+            raw = f.read().replace('\\\n', ' ')
+    except OSError:
+        return
+
+    def add_pair(ok, msg, path=wf):
+        cih_counts[0] += 1
+        if ok:
+            cih_counts[1] += 1
+        else:
+            cih_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A120-ci-harness-claim', msg, path)
+
+    for script, tail in A120_CALL.findall(raw):
+        target = os.path.join(repo, script)
+        exists = os.path.isfile(target)
+        add_pair(exists, f'.github/workflows/ci.yml runs {script}, but no such file is in '
+                        f'the tree; the workflow would fail on its first step')
+        if not exists:
+            continue
+        try:
+            with open(target, encoding='utf-8') as f:
+                body = f.read()
+        except OSError:
+            continue
+        for flag in sorted(set(A120_ARG.findall(tail))):
+            add_pair('"%s"' % flag in body,
+                     f'.github/workflows/ci.yml passes {flag} to {script}, which defines '
+                     f'no such option; the workflow would exit on an unrecognised argument')
+
+    pj = os.path.join(repo, A120_PYPROJECT)
+    entries = {}
+    if os.path.isfile(pj):
+        with open(pj, encoding='utf-8') as f:
+            entries = {name: '%s:%s' % (mod, func)
+                       for name, mod, func in A120_ENTRY.findall(f.read())}
+    invocations = []
+    lines = raw.splitlines()
+    for k, line in enumerate(lines):
+        hit = A120_SCRIPT.match(line.strip())
+        if not hit:
+            continue
+        chunk, m = line, k
+        while chunk.rstrip().endswith('\\') and m + 1 < len(lines):
+            m += 1
+            chunk = chunk.rstrip()[:-1] + ' ' + lines[m]
+        invocations.append((hit.group(1), hit.group(2), chunk))
+    for name, sub, chunk in invocations:
+        if name in entries:
+            module, func = entries[name].split(':', 1)
+        else:
+            module, func = 'mini_vllm.server.cli', 'main'
+        mod_path = os.path.join(repo, module.replace('.', os.sep) + '.py')
+        ok = os.path.isfile(mod_path)
+        if ok and func:
+            with open(mod_path, encoding='utf-8') as f:
+                ok = re.search(r'(?m)^def %s[(]' % func, f.read()) is not None
+        add_pair(ok, f'.github/workflows/ci.yml invokes `{name} {sub}`, but '
+                     f'{A120_PYPROJECT} maps the console script to {module}, which is not '
+                     f'a callable in the tree')
+        if os.path.isfile(mod_path):
+            with open(mod_path, encoding='utf-8') as f:
+                cli_src = f.read()
+            add_pair(re.search(r'add_parser[(]"%s"' % sub, cli_src) is not None,
+                     f'.github/workflows/ci.yml invokes `mini-vllm {sub}`, but {module} '
+                     f'defines no such subcommand')
+            for flag in sorted(set(A120_ARG.findall(chunk))):
+                add_pair('"%s"' % flag in cli_src,
+                         f'.github/workflows/ci.yml passes {flag} to `mini-vllm {sub}`, '
+                         f'but {module} defines no such option; the smoke step would exit '
+                         f'on an unrecognised argument')
+
+    report = os.path.join(repo, 'benchmarks', 'make_report.py')
+    if os.path.isfile(report):
+        with open(report, encoding='utf-8') as f:
+            src = f.read()
+        for needle in A120_NEEDLES:
+            add_pair(needle in src,
+                     f'.github/workflows/ci.yml asserts the rendered report contains '
+                     f'{needle!r}, but benchmarks/make_report.py never emits that heading; '
+                     f'the workflow would fail its artifact assertion', report)
+
+
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
     """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
 
@@ -12890,7 +13008,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         wfset_counts=None,
         linec_counts=None,
         dflt_counts=None,
-        rref_counts=None, tcount_counts=None):
+        rref_counts=None, tcount_counts=None, cih_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -13303,6 +13421,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_documented_defaults(rep, paths, dflt_counts)
     check_readme_references(rep, paths, rref_counts)
     check_readme_test_count(rep, paths, tcount_counts)
+    check_ci_harness_claims(rep, paths, cih_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -13483,6 +13602,7 @@ def main(argv=None):
     dflt_counts = []
     rref_counts = []
     tcount_counts = []
+    cih_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -13554,7 +13674,8 @@ def main(argv=None):
         linec_counts=linec_counts,
         dflt_counts=dflt_counts,
         rref_counts=rref_counts,
-        tcount_counts=tcount_counts)
+        tcount_counts=tcount_counts,
+        cih_counts=cih_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -13821,6 +13942,8 @@ def main(argv=None):
           f"{rref_counts[1]} resolving, {rref_counts[2]} missing")
     print(f"readme-test-count: {tcount_counts[0]} test-count claim(s) in README.md, "
           f"{tcount_counts[1]} matching the collected count, {tcount_counts[2]} off")
+    print(f"ci-harness-claims: {cih_counts[0]} claim(s) in .github/workflows/ci.yml, "
+          f"{cih_counts[1]} holding, {cih_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
