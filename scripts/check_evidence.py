@@ -11779,6 +11779,81 @@ def check_failure_reason_numbers(rep, paths, frnum_counts=None):
                 artifact)
 
 
+def check_sample_pairing(rep, paths, pairing_counts=None):
+    """A133: a cell's latency sample and throughput sample must be one run.
+
+    A ``comparison.json`` cell keeps two vectors taken in the same rounds: the
+    token rates (``primary_tok_s_values``) and the latencies (``ttft_values``),
+    and every scalar the gate divides is condensed from one of them -- the
+    medians A128/A129 check, the CVs A66 checks.  A66 ties ``samples`` to the
+    *primary* vector only, so nothing ties the two vectors to each other: a cell
+    that kept eight throughput samples and three latency samples states a
+    ``ttft_p50_ms``/``ttft_cv`` condensed from a shorter, different run than the
+    throughput it is pooled with for ``perf_index``.  Both numbers look
+    self-consistent in isolation; the pool they form is not a measurement.
+
+    The arm requires ``len(ttft_values) == len(primary_tok_s_values)`` and
+    ``samples == len(ttft_values)`` whenever the cell carries a sample count
+    beside both vectors.  A cell missing either vector or the count makes no
+    claim.
+
+    ``pairing_counts`` is [cells read, counts compared, contradicted].
+    """
+    pairing_counts = pairing_counts if pairing_counts is not None else []
+    pairing_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(artifact):
+            continue
+        try:
+            with open(artifact, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        metrics = data.get("metrics") if isinstance(data, dict) else None
+        if not isinstance(metrics, dict):
+            continue
+        problems = []
+        for case in sorted(metrics):
+            cell = metrics[case]
+            if not isinstance(cell, dict):
+                continue
+            for arm in ("baseline", "candidate"):
+                side = cell.get(arm)
+                if not isinstance(side, dict):
+                    continue
+                rates = side.get("primary_tok_s_values")
+                latencies = side.get("ttft_values")
+                if not isinstance(rates, list) or not isinstance(latencies, list):
+                    continue
+                pairing_counts[0] += 1
+                problems_here = []
+                if len(rates) != len(latencies):
+                    problems_here.append("keeps %d token-rate sample(s) but %d "
+                                         "latency sample(s)"
+                                         % (len(rates), len(latencies)))
+                count = side.get("samples")
+                if isinstance(count, int) and count != len(latencies):
+                    problems_here.append("states samples=%d but keeps %d latency "
+                                         "sample(s)" % (count, len(latencies)))
+                pairing_counts[1] += 1
+                if problems_here:
+                    pairing_counts[2] += 1
+                    problems.append("%s/%s %s" % (case, arm, "; ".join(problems_here)))
+        if problems:
+            add(rep, "gates", "WARN", "A133-sample-pairing",
+                "%s comparison.json: %s -- the two vectors of a cell are one run, "
+                "so a shorter latency sample condenses a different run than the "
+                "throughput it is pooled with" % (name, "; ".join(problems)), artifact)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -13847,7 +13922,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ttftmed_counts=None,
         dualtp_counts=None,
         tokagree_counts=None,
-        frnum_counts=None):
+        frnum_counts=None,
+        pairing_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -14273,6 +14349,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_decode_dual_throughput(rep, paths, dualtp_counts)
     check_token_agreement(rep, paths, tokagree_counts)
     check_failure_reason_numbers(rep, paths, frnum_counts)
+    check_sample_pairing(rep, paths, pairing_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -14466,6 +14543,7 @@ def main(argv=None):
     dualtp_counts = []
     tokagree_counts = []
     frnum_counts = []
+    pairing_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -14550,7 +14628,8 @@ def main(argv=None):
         ttftmed_counts=ttftmed_counts,
         dualtp_counts=dualtp_counts,
         tokagree_counts=tokagree_counts,
-        frnum_counts=frnum_counts)
+        frnum_counts=frnum_counts,
+        pairing_counts=pairing_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -14845,6 +14924,8 @@ def main(argv=None):
           f"{tokagree_counts[1]} follow from their ids, {tokagree_counts[2]} do not")
     print(f"failure-reason-numbers: {frnum_counts[0]} gate reason line(s) quote a pair, "
           f"{frnum_counts[1]} numbers compared, {frnum_counts[2]} contradicted")
+    print(f"sample-pairing: {pairing_counts[0]} cell(s) keep both vectors, "
+          f"{pairing_counts[1]} pairing(s) compared, {pairing_counts[2]} contradicted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
