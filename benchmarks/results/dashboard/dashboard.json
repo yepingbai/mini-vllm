@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T16:45:12+0800",
+ "generated_at": "2026-12-04T16:47:16+0800",
  "git": {
-  "branch": "bench-dev-improved-164218-agent1",
-  "head_sha": "46f10e7d",
-  "head_subject": "check: A84 replay the A/A post-freeze append"
+  "branch": "prerelease",
+  "head_sha": "ffd44a38",
+  "head_subject": "bench: publish artifacts for 164218 (rejected, release-safety)"
  },
  "summary": {
   "cycles": 486,
