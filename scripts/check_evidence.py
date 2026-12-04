@@ -14634,6 +14634,92 @@ def check_rounds_identity(rep, paths, rndid_counts=None):
             path, loc(path, '"rounds"'))
 
 
+def check_provenance_identity(rep, paths, provid_counts=None):
+    """A168: the machine and command a gate ran under are recorded twice.
+
+    ``comparison.provenance`` is the run's witness: the argv the gate was invoked
+    with, the CPU count, the load average before and after, the interpreter and
+    torch versions.  The ledger row keeps its own copy of the same block.  Arms
+    read each copy in isolation -- A73/A74/A75 read the artifact's argv flags
+    against the fields they should reproduce, A156-era arms read the row's
+    ``env_start`` witnesses -- but the copies are never compared, so a
+    re-generated row can describe a machine or a command line the artifact does
+    not claim while both blocks remain internally consistent.
+
+    The arm flattens both blocks to leaf paths (lists compared whole, so ``argv``
+    is one claim) and requires every shared leaf to agree, allowing only
+    floating-point noise (``1e-9`` relative) on numbers.  A leaf either side
+    omits, or that changes type, is not a comparable claim and is left to the arms
+    that own it; the nine legacy comparisons that record no provenance at all are
+    therefore skipped rather than accused.
+
+    ``provid_counts`` is [comparison(s) with a row, leaf value(s) compared, drifted].
+    """
+    provid_counts = provid_counts if provid_counts is not None else []
+    provid_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    ledger = os.path.join(repo, "benchmarks", "ledger")
+    if not os.path.isdir(gates) or not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        row_path = os.path.join(ledger, name + ".json")
+        if not os.path.isfile(path) or not os.path.isfile(row_path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            with open(row_path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or not isinstance(row, dict):
+            continue
+        provid_counts[0] += 1
+        seen = data.get("provenance")
+        named = row.get("provenance")
+        if not isinstance(seen, dict) or not isinstance(named, dict):
+            continue
+        theirs = dict(_a166_leaves(named))
+        problems = []
+        for field, mine in _a166_leaves(seen):
+            if field not in theirs:
+                continue
+            other = theirs[field]
+            if isinstance(mine, bool) or isinstance(other, bool):
+                continue
+            if num(mine) and num(other):
+                provid_counts[1] += 1
+                if abs(mine - other) <= 1e-9 * max(1.0, abs(mine), abs(other)):
+                    continue
+                provid_counts[2] += 1
+                problems.append("%s: artifact %r, row %r" % (field, mine, other))
+                continue
+            if type(mine) is not type(other):
+                continue
+            provid_counts[1] += 1
+            if mine == other:
+                continue
+            provid_counts[2] += 1
+            problems.append("%s: artifact %r, row %r" % (field, mine, other))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A168-provenance-identity",
+            "%s: %s; the comparison and its ledger row keep two copies of the witness "
+            "that says what machine and command line produced the numbers -- A73/A75 "
+            "read the artifact's argv against the fields it should reproduce and the "
+            "row's env witnesses are read in isolation, but the copies were never "
+            "compared, so a re-generated row can describe a machine or a command the "
+            "artifact does not claim while both blocks stay coherent -- both records "
+            "are immutable, so the drift stays advisory"
+            % (name, "; ".join(problems)),
+            path, loc(path, '"provenance"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -16727,7 +16813,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         dirtyp_counts=None,
         metid_counts=None,
         cfgid_counts=None,
-        rndid_counts=None):
+        rndid_counts=None,
+        provid_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -17188,6 +17275,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_metrics_identity(rep, paths, metid_counts)
     check_config_identity(rep, paths, cfgid_counts)
     check_rounds_identity(rep, paths, rndid_counts)
+    check_provenance_identity(rep, paths, provid_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -17416,6 +17504,7 @@ def main(argv=None):
     metid_counts = []
     cfgid_counts = []
     rndid_counts = []
+    provid_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -17533,7 +17622,8 @@ def main(argv=None):
         dirtyp_counts=dirtyp_counts,
         metid_counts=metid_counts,
         cfgid_counts=cfgid_counts,
-        rndid_counts=rndid_counts)
+        rndid_counts=rndid_counts,
+        provid_counts=provid_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -17930,6 +18020,9 @@ def main(argv=None):
     print(f"rounds-identity: {rndid_counts[0]} comparison(s) with a ledger row, "
           f"{rndid_counts[1]} pass(es) compared, "
           f"{rndid_counts[2]} disagreeing with the row")
+    print(f"provenance-identity: {provid_counts[0]} comparison(s) with a ledger row, "
+          f"{provid_counts[1]} provenance value(s) compared, "
+          f"{provid_counts[2]} disagreeing with the row")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
