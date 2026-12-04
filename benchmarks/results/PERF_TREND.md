@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 546**
+- accepted / 总轮次：**11 / 547**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -568,6 +568,7 @@
 | 544 | `022001` | 2026-12-05T02:24:01 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety lane: A139 compares an accuracy report's case list with the golden's, so a report that dropped a case can no longer keep a 12/12 verdict. No perf variable, no gate run, no threshold or golden change; 122 reports compared, 0 drifted. |
 | 545 | `023003` | 2026-12-05T02:33:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety lane: A140 binds every comparison.json's case set to the three cases perf_index is defined over, so a gate that dropped a case can no longer be judged against the subset it kept. No perf variable, no gate run, 69 comparisons and 138 case lists compared, 0 drifted. |
 | 546 | `024003-r2` | 2026-12-05T02:44:08 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety lane: A141 binds the golden pointer a gate records in config.golden to the file the archive freezes, so an artifact can no longer name a ground truth A68 never hashed. No perf variable, no gate run, 60 pointers compared, 0 drifted. |
+| 547 | `025004` | 2026-12-05T02:50:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety lane: A142 binds a ledger row's metrics case set to the three cases perf_index divides, so a row that dropped a case can no longer be judged against the subset it kept. No perf variable, no gate run, 88 rows and 148 case lists compared, 0 drifted. |
 
 ## 读图规则
 
