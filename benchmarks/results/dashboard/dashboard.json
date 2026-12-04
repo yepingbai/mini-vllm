@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T13:33:27+0800",
+ "generated_at": "2026-12-04T13:33:29+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "35892b5f",
-  "head_subject": "bench(133019): ledger + gate-arithmetic artifacts + dashboard"
+  "head_sha": "0ed50ec1",
+  "head_subject": "bench: publish artifacts for 133019 (v011)"
  },
  "summary": {
   "cycles": 467,
