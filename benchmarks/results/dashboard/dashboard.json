@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T21:01:25+0800",
+ "generated_at": "2026-12-04T21:03:15+0800",
  "git": {
-  "branch": "bench-dev-improved-210005-agent1",
-  "head_sha": "33850623",
-  "head_subject": "check_evidence: A111 decision-references arm (ballot/packet references and orphan proposals)"
+  "branch": "prerelease",
+  "head_sha": "8f6c8c72",
+  "head_subject": "cycle 210005: artifacts, ledger row, A111 decision-references arm"
  },
  "summary": {
   "cycles": 512,
