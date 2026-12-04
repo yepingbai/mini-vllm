@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T16:40:08+0800",
+ "generated_at": "2026-12-04T16:40:11+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "b3acf819",
-  "head_subject": "bench: publish artifacts for 163002-r2 (rejected, release-safety)"
+  "head_sha": "16694438",
+  "head_subject": "bench: publish artifacts for 163002-r2 (v011)"
  },
  "summary": {
   "cycles": 485,
