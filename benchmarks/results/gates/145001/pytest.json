@@ -1,0 +1,13 @@
+{
+ "passed": 1806,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1799,
+ "raw": "1806 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_gate_script_identity.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-145001-agent1: 1806 = 1799 baseline + 7 new tests for the gate-script identity arm."
+}

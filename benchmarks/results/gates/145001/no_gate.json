@@ -1,0 +1,48 @@
+{
+ "cycle": "145001",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-145001-agent1",
+ "base_sha": "765e000",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a row's gate-script digest must be a revision the repository kept",
+ "one_variable": "whether provenance.gate_script_sha256 -- the digest run_gate.py stamps of its own bytes, the row's only attribution of its numbers to a measuring script -- resolves to a content scripts/run_gate.py actually had in this repository's history; 60 rows, 6 distinct digests, all 60 resolving; 7 tests covering a committed digest, an older revision, an invented digest, a row with no digest, a repository without git, an uncommitted working-tree digest and two rows sharing one digest, no measurement",
+ "reason": "whether provenance.gate_script_sha256 -- the digest run_gate.py stamps of its own bytes, the row's only attribution of its numbers to a measuring script -- resolves to a content scripts/run_gate.py actually had in this repository's history; 60 rows, 6 distinct digests, all 60 resolving; 7 tests covering a committed digest, an older revision, an invented digest, a row with no digest, a repository without git, an uncommitted working-tree digest and two rows sharing one digest, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "145001-gate-script-identity"
+  ],
+  "approved": "145001-gate-script-identity",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/145001/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_script_identity.py",
+  "benchmarks/results/gates/145001/proposals_decision.json",
+  "benchmarks/results/gates/145001/pytest.json",
+  "benchmarks/results/gates/145001/no_gate.json",
+  ".orchestrator/proposals/145001/",
+  "benchmarks/ledger/145001.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/145001/pytest.json",
+  "baseline": 1799,
+  "passed": 1806,
+  "failed": 0,
+  "delta": 7,
+  "raw": "1806 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-145001-agent1 with the gate-script identity arm in place (1806 = 1799 baseline + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: the digest that attributes each row to a revision of the gate resolved 60/60 across 6 distinct revisions, 0 unresolved."
+}
