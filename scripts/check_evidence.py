@@ -9914,6 +9914,67 @@ def _a97_same(a, b):
     return str(a) == str(b)
 
 
+def check_gate_dir_identity(rep, paths, dirid_counts=None):
+    """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
+
+    A10 walks the ledger to the ``gate_artifact`` a row cites and A6 checks that
+    the paths a row lists resolve; both go row-to-file.  Nothing went
+    file-to-name, so ``cp -r benchmarks/results/gates/185002 186001`` -- the
+    obvious way to "reuse" a cycle by hand -- leaves a directory the archive
+    counts as evidence whose own JSON still says it is cycle 185002, and every
+    reader that lists the directory by name and the record by ``cycle`` keeps
+    two different answers.  This arm requires every ``*.json`` inside a gate
+    directory that states a ``cycle`` to state the directory's own name.  The
+    ``run_id`` a comparison carries is the runner's invocation id, a different
+    namespace, so it is not a claim about the directory.  Files that are not
+    objects, and objects that state no ``cycle``, are not claims and are not
+    counted.
+    """
+    dirid_counts = dirid_counts if dirid_counts is not None else []
+    dirid_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        directory = os.path.join(gates, name)
+        if not os.path.isdir(directory):
+            continue
+        dirid_counts[0] += 1
+        for entry in sorted(os.listdir(directory)):
+            if not entry.endswith('.json'):
+                continue
+            artifact = os.path.join(directory, entry)
+            try:
+                with open(artifact, encoding='utf-8') as f:
+                    payload = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(payload, dict):
+                continue
+            # Only ``cycle``: the ``run_id`` a comparison carries is the
+            # runner's own invocation id (a timestamp, or an ``aa9_...`` label),
+            # not the cycle the directory is named after -- the two are
+            # different namespaces and 46 legacy dirs would flag every time.
+            for field in ('cycle',):
+                if field not in payload:
+                    continue
+                stated = payload.get(field)
+                dirid_counts[1] += 1
+                if str(stated) == name:
+                    continue
+                dirid_counts[2] += 1
+                add(rep, name, 'WARN', 'A99-gate-dir-identity-drift',
+                    f"benchmarks/results/gates/{name}/{entry} states {field} {stated!r}, but it lives in "
+                    f"the directory named {name!r}; a copied gate directory is evidence the archive lists "
+                    f"under one cycle while the record inside it names another, and nothing else reads "
+                    f"this direction", artifact)
+
+
+
 def check_bundle_dashboard(rep, paths, dboard_counts=None):
     """A98: a frozen bundle's dashboard.html must still show that bundle.
 
@@ -11089,7 +11150,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ledid_counts=None,
         regcon_counts=None,
         trendp_counts=None,
-        dboard_counts=None):
+        dboard_counts=None,
+        dirid_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -11265,6 +11327,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     trendp_counts[:] = [0, 0, 0]
     dboard_counts = dboard_counts if dboard_counts is not None else []
     dboard_counts[:] = [0, 0, 0]
+    dirid_counts = dirid_counts if dirid_counts is not None else []
+    dirid_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -11455,6 +11519,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_registry_contract(rep, paths, regcon_counts)
     check_bundle_trend(rep, paths, trendp_counts)
     check_bundle_dashboard(rep, paths, dboard_counts)
+    check_gate_dir_identity(rep, paths, dirid_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -11614,6 +11679,7 @@ def main(argv=None):
     regcon_counts = []
     trendp_counts = []
     dboard_counts = []
+    dirid_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -11664,7 +11730,8 @@ def main(argv=None):
         ledid_counts=ledid_counts,
         regcon_counts=regcon_counts,
         trendp_counts=trendp_counts,
-        dboard_counts=dboard_counts)
+        dboard_counts=dboard_counts,
+        dirid_counts=dirid_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -11876,6 +11943,9 @@ def main(argv=None):
     print(f"bundle-dashboard: {dboard_counts[0]} board(s) read, "
           f"{dboard_counts[1]} claim(s) compared with the manifest beside them, "
           f"{dboard_counts[2]} drift")
+    print(f"gate-dir-identity: {dirid_counts[0]} gate dir(s) read, "
+          f"{dirid_counts[1]} in-directory cycle claim(s) checked against the dir name, "
+          f"{dirid_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
