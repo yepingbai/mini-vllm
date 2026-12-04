@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T20:23:03+0800",
+ "generated_at": "2026-12-04T20:30:55+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "1e6f0265",
-  "head_subject": "bench: publish artifacts for 202001-r2 (v011)"
+  "branch": "bench-dev-improved-203003-agent1",
+  "head_sha": "17b6a63f",
+  "head_subject": "check_evidence: A108 proposal-decision-binding arm (artifact approved vs filed and ledger proposal_id)"
  },
  "summary": {
-  "cycles": 508,
+  "cycles": 509,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6107,6 +6107,18 @@
    "n": 508,
    "run_id": "202001-r2",
    "created_at": "2026-12-04T20:21:06+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 509,
+   "run_id": "203003",
+   "created_at": "2026-12-04T20:30:52+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

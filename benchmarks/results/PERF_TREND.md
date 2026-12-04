@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 508**
+- accepted / 总轮次：**11 / 509**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -530,6 +530,7 @@
 | 506 | `200002` | 2026-12-04T20:01:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | the gate settings the standard documents must equal its defaults; A105 compares the sentinel pair, burn-in, rounds and samples the standard states with run_gate's argparse defaults: 5 settings, 5 stated values, 0 drift; nothing measured |
 | 507 | `201001-r2` | 2026-12-04T20:11:56 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the numbers docs/SCHEDULED_CYCLE_PROMPT.md orders a scheduled cycle to hit (perf_index>=1.03, the gate command's --rounds 4, accuracy 12/12) equal the values that enforce them: scripts/run_gate.py's --min-perf-index default, its --rounds default, and len(benchmarks/golden/golden.json.accuracy_cases); the arm reads the prompt's stated bar, its --rounds value and its accuracy fraction and compares each with the gate and the golden, flagging a requirement either side stopped stating; A100/A101 re-read the prompt's flags but never its numbers, A103/A105 compare docs/RELEASE_STANDARD.md rather than the prompt, and A72 only the sampling contract, so the text that orders a cycle could state a bar no tool applies; 3 requirements, 3 stated values, 0 drift; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
 | 508 | `202001-r2` | 2026-12-04T20:21:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the gate command docs/CYCLE_RUNBOOK.md prints (--reps 1 --rounds 4 --accuracy) carries the gate's own defaults: the arm extracts the reps and round counts from the fenced run_gate.py invocation and requires them to equal scripts/run_gate.py's --reps/--rounds defaults, and requires --accuracy on both sides; A100 re-reads that block's script and flags but never the values it passes, A103/A105/A106 read docs/RELEASE_STANDARD.md and the cycle prompt rather than the runbook, so the command an operator copies could measure under settings the archive does not use; 4 requirements, 3 stated values, 0 drift; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
+| 509 | `203003` | 2026-12-04T20:30:52 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the proposal a gate dir reports approved is the proposal its own filing record lists and the proposal its ledger row files: the arm reads benchmarks/results/gates/<cycle>/proposals_decision.json's proposals.filed / proposals.approved and requires approved to be one of filed and to equal benchmarks/ledger/<cycle>.json's proposal_id, skipping dirs in the older format that state no approved id; A10 walks a row to the artifact path and A6 checks the paths resolve, but nothing re-reads the identity the artifact commits to, so a dir could credit one proposal while its row files another; 34 claims, 34 matching, 0 drift; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 
