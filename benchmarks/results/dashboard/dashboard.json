@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T19:24:14+0800",
+ "generated_at": "2026-12-04T19:24:15+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "43c962a0",
-  "head_subject": "cycle 192001-r2: artifacts, ledger row, A101 prompt-commands arm"
+  "head_sha": "569d1d02",
+  "head_subject": "bench: publish artifacts for 192001-r2 (v011)"
  },
  "summary": {
   "cycles": 502,
