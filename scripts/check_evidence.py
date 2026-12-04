@@ -9628,6 +9628,112 @@ def check_dashboard_tallies(rep, paths, dashtal_counts=None):
                                             if want_ver - said_ver else ''))
 
 
+
+A92_INDEX = 'benchmarks/results/versions/index.json'
+A92_TOL = 1e-9
+
+
+def check_version_provenance(rep, paths, verprov_counts=None):
+    """A92: every catalogue entry must name a run the ledger still calls accepted.
+
+    ``benchmarks/results/versions/index.json`` is the version ladder a release
+    note quotes: each entry pins a ``vNNN`` to one ``run_id`` and restates that
+    run's ``perf_index``, ``candidate_sha``, ``proposal_id`` and ``created_at``.
+    A87 already checks these numbers against the snapshot written beside them --
+    but both of those are outputs of the same publish step, so an entry can be
+    perfectly self-consistent while naming a run the ledger records as rejected,
+    or carrying a perf_index/proposal the row never had.  The ledger row is the
+    source of truth for what a run was and what was decided about it.  This arm
+    joins every catalogue entry to ``benchmarks/ledger/<run_id>.json`` and
+    requires the row to exist, to be ``accepted``, and to agree on those four
+    fields (the ledger keeps the full 40-char sha, so the catalogue's short form
+    is accepted as a prefix, never as an equal string).  Nothing deletes a
+    version entry when a row is re-decided, so this is the join that notices.
+    """
+    verprov_counts = verprov_counts if verprov_counts is not None else []
+    verprov_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    index_path = os.path.join(repo, A92_INDEX)
+    try:
+        with open(index_path, encoding='utf-8') as f:
+            index = json.load(f)
+    except (OSError, ValueError):
+        return
+    entries = index.get('versions') if isinstance(index, dict) else None
+    if not isinstance(entries, list):
+        return
+
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        run_id = entry.get('run_id')
+        if not isinstance(run_id, str):
+            continue
+        verprov_counts[0] += 1
+        row_path = os.path.join(root, run_id + '.json')
+        try:
+            with open(row_path, encoding='utf-8') as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            verprov_counts[2] += 1
+            add(rep, '-', 'WARN', 'A92-version-provenance-drift',
+                f"{A92_INDEX} lists version {entry.get('version')!r} against run "
+                f"{run_id!r} but benchmarks/ledger/{run_id}.json does not exist or is "
+                f"unparseable; a version ladder entry has to name a row a reader can open",
+                index_path)
+            continue
+        if not isinstance(row, dict):
+            continue
+
+        candidate = row.get('candidate')
+        full_sha = candidate.get('sha') if isinstance(candidate, dict) else candidate
+
+        def check(field, said, want, note=''):
+            verprov_counts[1] += 1
+            if said == want:
+                return
+            verprov_counts[2] += 1
+            add(rep, '-', 'WARN', 'A92-version-provenance-drift',
+                f"{A92_INDEX}'s entry for {entry.get('version')!r} states {field} as "
+                f"{said!r} but the ledger row {run_id!r} holds {want!r}{note}; the "
+                f"catalogue is what a release note quotes, so it has to restate the row",
+                index_path)
+
+        said_pi = entry.get('perf_index')
+        want_pi = row.get('perf_index')
+        if isinstance(said_pi, (int, float)) and isinstance(want_pi, (int, float)):
+            check('perf_index', round(float(said_pi), 9), round(float(want_pi), 9))
+        else:
+            check('perf_index', said_pi, want_pi)
+
+        said_sha = entry.get('candidate_sha')
+        if isinstance(said_sha, str) and isinstance(full_sha, str) and len(said_sha) >= 7:
+            verprov_counts[1] += 1
+            if not full_sha.startswith(said_sha):
+                verprov_counts[2] += 1
+                add(rep, '-', 'WARN', 'A92-version-provenance-drift',
+                    f"{A92_INDEX}'s entry for {entry.get('version')!r} pins candidate_sha "
+                    f"{said_sha!r} but run {run_id!r} was measured on {full_sha!r}; a "
+                    f"catalogue that points at a different tree than the gate did cannot be "
+                    f"used to reproduce the number it quotes", index_path)
+        else:
+            check('candidate_sha', said_sha, full_sha)
+
+        check('proposal_id', entry.get('proposal_id'), row.get('proposal_id'))
+        check('created_at', entry.get('created_at'), row.get('created_at'))
+        verprov_counts[1] += 1
+        if row.get('decision') != 'accepted':
+            verprov_counts[2] += 1
+            add(rep, '-', 'WARN', 'A92-version-provenance-drift',
+                f"{A92_INDEX} still ships {entry.get('version')!r} for run {run_id!r} but "
+                f"that row's decision is {row.get('decision')!r}, not 'accepted'; a version "
+                f"number is only allocated on acceptance, so the ladder is quoting a run the "
+                f"archive no longer accepts", index_path)
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -10509,7 +10615,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         resrep_counts=None,
         reghead_counts=None,
         bmdoc_counts=None,
-        dashtal_counts=None):
+        dashtal_counts=None,
+        verprov_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -10673,6 +10780,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     bmdoc_counts[:] = [0, 0, 0]
     dashtal_counts = dashtal_counts if dashtal_counts is not None else []
     dashtal_counts[:] = [0, 0, 0]
+    verprov_counts = verprov_counts if verprov_counts is not None else []
+    verprov_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -10857,6 +10966,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_registry_headline(rep, paths, reghead_counts)
     check_benchmark_doc(rep, paths, bmdoc_counts)
     check_dashboard_tallies(rep, paths, dashtal_counts)
+    check_version_provenance(rep, paths, verprov_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -11010,6 +11120,7 @@ def main(argv=None):
     reghead_counts = []
     bmdoc_counts = []
     dashtal_counts = []
+    verprov_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -11054,7 +11165,8 @@ def main(argv=None):
         vidx_counts=vidx_counts, resrep_counts=resrep_counts,
         reghead_counts=reghead_counts,
         bmdoc_counts=bmdoc_counts,
-        dashtal_counts=dashtal_counts)
+        dashtal_counts=dashtal_counts,
+        verprov_counts=verprov_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -11248,6 +11360,9 @@ def main(argv=None):
     print(f"dashboard-tallies: {dashtal_counts[0]} ledger row(s) read, "
           f"{dashtal_counts[1]} total(s) compared with dashboard.json, "
           f"{dashtal_counts[2]} drift")
+    print(f"version-provenance: {verprov_counts[0]} catalogued version(s) read, "
+          f"{verprov_counts[1]} field(s) joined with the ledger row, "
+          f"{verprov_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
