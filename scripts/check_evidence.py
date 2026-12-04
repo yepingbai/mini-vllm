@@ -13798,6 +13798,98 @@ def check_comparison_round_order(rep, paths, cmpord_counts=None):
             path, loc(path, '"rounds"'))
 
 
+def check_decode_overall_rate(rep, paths, decrate_counts=None):
+    """A158: a decode arm's overall rate may not beat its decode-phase rate.
+
+    A decode cell publishes the same run's token rate twice: ``decode_tok_s``,
+    the rate over the decoding phase alone, and ``out_tok_s``, the rate over the
+    whole request -- the same output tokens divided by a strictly longer wall
+    time, because the wall includes the prefill and the wait for the first
+    token.  The two are therefore ordered by construction, and the order is the
+    only thing that binds ``out_tok_s``: A130 compares ``decode_tok_s`` with
+    ``primary_tok_s``, but ``out_tok_s`` is never checked -- it is only *used*,
+    as the fallback the arms that divide a speed reach for when a cell has no
+    ``primary_tok_s`` (A13's side reading, A30's ``_a22_case``, A23's metric
+    lookup).  A cell that had stored the two fields swapped, or an
+    ``out_tok_s`` copied from the decode phase, would publish a request that
+    finished faster than it decoded, and any arm falling back to it would divide
+    an impossible rate while every checker stayed green.
+
+    The arm requires, for every decode case's side that records both rates,
+    that both be positive and that ``out_tok_s <= decode_tok_s`` within a 1e-9
+    relative slack.  ``prefill_512`` records no ``decode_tok_s`` -- the two
+    quantities are not the same pair there -- so its sides are skipped rather
+    than accused.
+
+    ``decrate_counts`` is [comparisons read, side(s) compared, drifted].
+    """
+    decrate_counts = decrate_counts if decrate_counts is not None else []
+    decrate_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        metrics = data.get("metrics")
+        if not isinstance(metrics, dict) or not metrics:
+            continue
+        decrate_counts[0] += 1
+        for case in sorted(metrics):
+            if not str(case).startswith("decode"):
+                continue
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                continue
+            for side in ("baseline", "candidate"):
+                arm = block.get(side)
+                if not isinstance(arm, dict):
+                    continue
+                overall = arm.get("out_tok_s")
+                decode = arm.get("decode_tok_s")
+                if not num(overall) or not num(decode):
+                    continue
+                decrate_counts[1] += 1
+                if overall <= 0 or decode <= 0:
+                    decrate_counts[2] += 1
+                    add(rep, name, "WARN", "A158-decode-overall-rate",
+                        "%s's %s %s arm records out_tok_s=%r and decode_tok_s=%r; a "
+                        "rate over a measured window is positive, so a zero or "
+                        "negative one is not a speed the run could have produced, "
+                        "and the fallback arms that divide ``primary_tok_s`` or "
+                        "``out_tok_s`` would divide it as though it were -- the "
+                        "artifact is immutable, so the drift stays advisory"
+                        % (name, case, side, overall, decode),
+                        path, loc(path, '"metrics"'))
+                    continue
+                if overall <= decode * (1 + 1e-9):
+                    continue
+                decrate_counts[2] += 1
+                add(rep, name, "WARN", "A158-decode-overall-rate",
+                    "%s's %s %s arm records out_tok_s=%r above its own "
+                    "decode_tok_s=%r; the overall rate is the same tokens over a "
+                    "wall that includes the prefill and the first-token wait, so it "
+                    "cannot exceed the decode-phase rate -- either the pair is "
+                    "swapped or the overall rate was copied from the phase, and the "
+                    "arms that fall back to it divide a speed the run never "
+                    "delivered -- the artifact is immutable, so the drift stays "
+                    "advisory"
+                    % (name, case, side, overall, decode),
+                    path, loc(path, '"metrics"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -15881,7 +15973,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cmpcov_counts=None,
         cmpsamp_counts=None,
         dirtyv_counts=None,
-        cmpord_counts=None):
+        cmpord_counts=None,
+        decrate_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -16332,6 +16425,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_comparison_sample_pairing(rep, paths, cmpsamp_counts)
     check_dirty_candidate_verdict(rep, paths, dirtyv_counts)
     check_comparison_round_order(rep, paths, cmpord_counts)
+    check_decode_overall_rate(rep, paths, decrate_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -16550,6 +16644,7 @@ def main(argv=None):
     cmpsamp_counts = []
     dirtyv_counts = []
     cmpord_counts = []
+    decrate_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -16657,7 +16752,8 @@ def main(argv=None):
         cmpcov_counts=cmpcov_counts,
         cmpsamp_counts=cmpsamp_counts,
         dirtyv_counts=dirtyv_counts,
-        cmpord_counts=cmpord_counts)
+        cmpord_counts=cmpord_counts,
+        decrate_counts=decrate_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -17024,6 +17120,9 @@ def main(argv=None):
     print(f"comparison-round-order: {cmpord_counts[0]} comparison(s) with a "
           f"measurement order, {cmpord_counts[1]} claim(s) re-read, "
           f"{cmpord_counts[2]} not what the record asserts")
+    print(f"decode-overall-rate: {decrate_counts[0]} comparison(s) with a "
+          f"decode cell, {decrate_counts[1]} arm(s) publishing both rates, "
+          f"{decrate_counts[2]} with the overall rate above the phase")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
