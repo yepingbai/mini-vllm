@@ -11854,6 +11854,93 @@ def check_sample_pairing(rep, paths, pairing_counts=None):
                 "throughput it is pooled with" % (name, "; ".join(problems)), artifact)
 
 
+def check_cell_ratio(rep, paths, cellratio_counts=None):
+    """A134: a cell's stored ratio must be the ratio of the arms beside it.
+
+    ``comparison.json`` stores each case's ratio twice: once as ``ratio_tok_s``
+    (``ratio_ttft_base_over_candidate`` for the prefill case) and once implicitly
+    as the two scalars -- ``baseline``/``candidate`` -- that ratio was formed
+    from.  The stored ratio is the only part the index uses: A65 divides those
+    three numbers into ``perf_index`` and the round rows, and A128/A129 keep each
+    scalar honest against its own sample.  Nothing joins the two: a cell whose
+    ``ratio_tok_s`` was edited (or copied with the arms from another case) gives
+    A65 a self-consistent product of the wrong ratios -- the index, the round
+    rows and the decision all agree with a ratio neither arm supports, and every
+    arm stays green.
+
+    The arm re-divides the two scalars in ``run_gate.case_ratio``'s direction
+    (decode: candidate/base; prefill: base/candidate of the latency) and compares
+    the result with the ratio stored in the same cell.  A cell missing a ratio
+    key or a usable scalar makes no claim.
+
+    ``cellratio_counts`` is [cells read, ratios compared, contradicted].
+    """
+    cellratio_counts = cellratio_counts if cellratio_counts is not None else []
+    cellratio_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(artifact):
+            continue
+        try:
+            with open(artifact, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        metrics = data.get("metrics") if isinstance(data, dict) else None
+        if not isinstance(metrics, dict):
+            continue
+        problems = []
+        for case in sorted(metrics):
+            cell = metrics[case]
+            if not isinstance(cell, dict):
+                continue
+            if case == "prefill_512":
+                key = "ratio_ttft_base_over_candidate"
+                field = "ttft_p50_ms"
+                base_first = True
+            else:
+                key = "ratio_tok_s"
+                field = "primary_tok_s"
+                base_first = False
+            stated = cell.get(key)
+            if not isinstance(stated, (int, float)):
+                continue
+            base = cell.get("baseline")
+            cand = cell.get("candidate")
+            if not isinstance(base, dict) or not isinstance(cand, dict):
+                continue
+            low = base.get(field)
+            high = cand.get(field)
+            if not isinstance(low, (int, float)) or not isinstance(high, (int, float)):
+                continue
+            low = float(low)
+            high = float(high)
+            if low <= 0 or high <= 0:
+                continue
+            cellratio_counts[0] += 1
+            want = low / high if base_first else high / low
+            cellratio_counts[1] += 1
+            if abs(float(stated) - want) > 1e-12 * max(1.0, abs(want)):
+                cellratio_counts[2] += 1
+                problems.append("%s %s=%.12f but its own arms give %.12f "
+                                "(%s=%.6f, %s=%.6f)"
+                                % (case, key, float(stated), want,
+                                   "baseline " + field, low,
+                                   "candidate " + field, high))
+        if problems:
+            add(rep, "gates", "WARN", "A134-cell-ratio",
+                "%s comparison.json: %s -- the index is divided from these ratios, "
+                "so a ratio neither arm supports makes the whole verdict "
+                "self-consistent and wrong" % (name, "; ".join(problems)), artifact)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -13923,7 +14010,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         dualtp_counts=None,
         tokagree_counts=None,
         frnum_counts=None,
-        pairing_counts=None):
+        pairing_counts=None,
+        cellratio_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -14350,6 +14438,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_token_agreement(rep, paths, tokagree_counts)
     check_failure_reason_numbers(rep, paths, frnum_counts)
     check_sample_pairing(rep, paths, pairing_counts)
+    check_cell_ratio(rep, paths, cellratio_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -14544,6 +14633,7 @@ def main(argv=None):
     tokagree_counts = []
     frnum_counts = []
     pairing_counts = []
+    cellratio_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -14629,7 +14719,8 @@ def main(argv=None):
         dualtp_counts=dualtp_counts,
         tokagree_counts=tokagree_counts,
         frnum_counts=frnum_counts,
-        pairing_counts=pairing_counts)
+        pairing_counts=pairing_counts,
+        cellratio_counts=cellratio_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -14926,6 +15017,8 @@ def main(argv=None):
           f"{frnum_counts[1]} numbers compared, {frnum_counts[2]} contradicted")
     print(f"sample-pairing: {pairing_counts[0]} cell(s) keep both vectors, "
           f"{pairing_counts[1]} pairing(s) compared, {pairing_counts[2]} contradicted")
+    print(f"cell-ratio: {cellratio_counts[0]} case cell(s) store a ratio, "
+          f"{cellratio_counts[1]} re-divided, {cellratio_counts[2]} contradicted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
