@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T12:06:31+0800",
+ "generated_at": "2026-12-04T12:10:50+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "d577eb06",
-  "head_subject": "bench: publish artifacts for 120002 (v011)"
+  "branch": "bench-dev-improved-121001-agent1",
+  "head_sha": "243e67ba",
+  "head_subject": "check_evidence A58: a new-test node id must name a test its file still defines"
  },
  "summary": {
-  "cycles": 458,
+  "cycles": 459,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5507,6 +5507,18 @@
    "n": 458,
    "run_id": "120002",
    "created_at": "2026-12-04T12:03:07+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 459,
+   "run_id": "121001",
+   "created_at": "2026-12-04T12:10:49+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
