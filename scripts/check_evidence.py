@@ -13531,6 +13531,96 @@ def check_comparison_case_coverage(rep, paths, cmpcov_counts=None):
             path, loc(path, '"cases"'))
 
 
+def check_comparison_sample_pairing(rep, paths, cmpsamp_counts=None):
+    """A155: a pooled side must hold as many measurements as it claims samples.
+
+    Each pooled case side states ``samples`` beside the two vectors a reader would
+    re-derive from: ``primary_tok_s_values`` (the throughputs) and ``ttft_values``
+    (the latencies).  A66 owns that identity for the *ledger row*, and only for the
+    primary vector; A148 asks a side for a positive integer ``samples`` but never
+    divides it into the vectors, and A149 asks the vectors to be non-empty lists.
+    A comparison side whose ``ttft_values`` had lost a repetition would therefore
+    keep ``samples: 4`` while A65's pooled ratios, A128's median and A129's latency
+    were recomputed from three numbers the file still calls four -- a mean over the
+    wrong denominator, with every arm green.
+
+    The arm also requires the two sides of a block to state the same count: a gate
+    runs both servers for the same number of passes, so an unequal pair means the
+    comparison was taken over different repetition budgets while its ratio treats
+    them as one draw.
+
+    ``cmpsamp_counts`` is [case block(s) read, identit(ies) compared, drifted].
+    """
+    cmpsamp_counts = cmpsamp_counts if cmpsamp_counts is not None else []
+    cmpsamp_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        metrics = data.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        for case in sorted(metrics):
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                continue
+            cmpsamp_counts[0] += 1
+            sides = {}
+            for side in ("baseline", "candidate"):
+                sdict = block.get(side)
+                if not isinstance(sdict, dict):
+                    continue
+                samples = sdict.get("samples")
+                if not isinstance(samples, int) or isinstance(samples, bool):
+                    continue
+                sides[side] = samples
+                for field in ("primary_tok_s_values", "ttft_values"):
+                    series = sdict.get(field)
+                    if not isinstance(series, list):
+                        continue
+                    cmpsamp_counts[1] += 1
+                    if len(series) == samples:
+                        continue
+                    cmpsamp_counts[2] += 1
+                    add(rep, name, "WARN", "A155-comparison-sample-pairing",
+                        "%s/%s/%s states samples=%d but %s holds %d measurement(s); "
+                        "A66 holds that identity for the ledger row's primary vector "
+                        "only, so a comparison side can under-report its repetitions "
+                        "while every number derived from it (A65's ratio, A128's "
+                        "median, A129's latency) is taken over the wrong denominator "
+                        "-- the artifact is immutable, so the drift stays advisory"
+                        % (name, case, side, samples, field, len(series)),
+                        path, loc(path, '"' + field + '"'))
+            if len(sides) < 2:
+                continue
+            cmpsamp_counts[1] += 1
+            if sides["baseline"] == sides["candidate"]:
+                continue
+            cmpsamp_counts[2] += 1
+            add(rep, name, "WARN", "A155-comparison-sample-pairing",
+                "%s/%s pools baseline samples=%d against candidate samples=%d; a gate "
+                "runs both servers for the same number of passes, so the pair was "
+                "taken over different repetition budgets while the ratio beside them "
+                "treats the two as one draw -- the artifact is immutable, so the drift "
+                "stays advisory"
+                % (name, case, sides["baseline"], sides["candidate"]),
+                path, loc(path, '"samples"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -15611,7 +15701,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cmprnd_counts=None,
         cmpinv_counts=None,
         loadw_counts=None,
-        cmpcov_counts=None):
+        cmpcov_counts=None,
+        cmpsamp_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -16059,6 +16150,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_comparison_round_inventory(rep, paths, cmpinv_counts)
     check_load_witness_shape(rep, paths, loadw_counts)
     check_comparison_case_coverage(rep, paths, cmpcov_counts)
+    check_comparison_sample_pairing(rep, paths, cmpsamp_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -16274,6 +16366,7 @@ def main(argv=None):
     cmpinv_counts = []
     loadw_counts = []
     cmpcov_counts = []
+    cmpsamp_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -16378,7 +16471,8 @@ def main(argv=None):
         cmprnd_counts=cmprnd_counts,
         cmpinv_counts=cmpinv_counts,
         loadw_counts=loadw_counts,
-        cmpcov_counts=cmpcov_counts)
+        cmpcov_counts=cmpcov_counts,
+        cmpsamp_counts=cmpsamp_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -16736,6 +16830,9 @@ def main(argv=None):
     print(f"comparison-case-coverage: {cmpcov_counts[0]} comparison(s) with a "
           f"metrics block, {cmpcov_counts[1]} case set(s) compared with the three "
           f"the index divides, {cmpcov_counts[2]} drifted")
+    print(f"comparison-sample-pairing: {cmpsamp_counts[0]} case block(s) read, "
+          f"{cmpsamp_counts[1]} identit(ies) compared with the repetition budget "
+          f"stated, {cmpsamp_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
