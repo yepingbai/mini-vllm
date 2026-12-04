@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T23:53:42+0800",
+ "generated_at": "2026-12-04T23:54:02+0800",
  "git": {
-  "branch": "bench-dev-improved-235001-agent1",
-  "head_sha": "9be774fa",
-  "head_subject": "bench: refresh derived artifacts for 234001"
+  "branch": "prerelease",
+  "head_sha": "ab866ab1",
+  "head_subject": "bench: record cycle 235001 (construction timeout, no_gate)"
  },
  "summary": {
   "cycles": 529,
