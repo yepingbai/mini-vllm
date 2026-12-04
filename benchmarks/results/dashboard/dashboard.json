@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T23:00:44+0800",
+ "generated_at": "2026-12-04T23:06:49+0800",
  "git": {
-  "branch": "bench-dev-improved-230001-r2-agent1",
-  "head_sha": "34d1e0f4",
-  "head_subject": "check_evidence: A122 hold a pytest.json summary line to its own tallies"
+  "branch": "prerelease",
+  "head_sha": "ddc86ae8",
+  "head_subject": "gate: 230001-r2 no-gate row (pytest.json self-agreement, 237/237)"
  },
  "summary": {
   "cycles": 524,
