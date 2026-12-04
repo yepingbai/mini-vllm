@@ -10725,6 +10725,7 @@ A111_DOCS = ('docs/DECISION_PACKET_GATE.md', 'docs/BALLOT_GATE.md')
 A111_PROPOSAL = re.compile(r'\b(PROPOSAL_[A-Z0-9_]+\.md)\b')
 
 A113_BASIS = re.compile(r'(?:ledger/|row\s+)(\d{6})')
+A114_GATE_ID = re.compile(r'\bgates/(\d{6}(?:-r\d+)?)(?![\w-])')
 A112_BALLOT = 'docs/BALLOT_GATE.md'
 A112_COST = 'benchmarks/results/gates/143007/ballot_cost.json'
 A112_ROW = re.compile(r'^\|\s*\*{0,2}([A-E])(?:（[^）]*）)?\*{0,2}\s*\|')
@@ -10980,6 +10981,49 @@ def check_basis_citations(rep, paths, basiscit_counts=None):
                 f'{name}/no_gate.json cites ledger/{cited}.json as the source of its B8, but that '
                 f'row is not in the archive; the artifact states a provenance a reader cannot open',
                 artifact)
+
+
+def check_doc_gate_ids(rep, paths, docgid_counts=None):
+    """A114: a document that points at ``gates/<id>/`` must point at a real cycle.
+
+    The analyses and proposals under ``docs/`` send a reader to the gate directory
+    that measured a number (``benchmarks/results/gates/142005/``).  A110 resolves
+    the ``*.md`` names those documents cite and A111 the names in the decision
+    documents, but a path that carries a *cycle id* is a different kind of
+    reference: the directory is named by a six-digit run id, not by a file, and
+    nothing resolved one.  A cycle id typed one digit off -- or cited after the
+    directory was folded into another run -- leaves a reader at a path that was
+    never there, with no checker saying so.  This arm resolves every six-digit
+    gate id (optionally with the ``-rN`` rerun suffix) the docs cite.
+    """
+    docgid_counts = docgid_counts if docgid_counts is not None else []
+    docgid_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    docs = os.path.join(repo, 'docs')
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not (os.path.isdir(docs) and os.path.isdir(gates)):
+        return
+    for name in sorted(os.listdir(docs)):
+        if not name.endswith('.md'):
+            continue
+        path = os.path.join(docs, name)
+        try:
+            with open(path, encoding='utf-8') as f:
+                text = f.read()
+        except OSError:
+            continue
+        for cited in sorted(set(A114_GATE_ID.findall(text))):
+            docgid_counts[0] += 1
+            if os.path.isdir(os.path.join(gates, cited)):
+                docgid_counts[1] += 1
+                continue
+            docgid_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A114-doc-gate-id',
+                f'{name} points a reader at gates/{cited}/, but no such gate directory is in the '
+                f'archive; the analysis cites a measurement that cannot be opened', path)
 
 
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
@@ -12233,7 +12277,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         docref_counts=None,
         dref_counts=None,
         ballot_counts=None,
-        basiscit_counts=None):
+        basiscit_counts=None,
+        docgid_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -12640,6 +12685,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_decision_references(rep, paths, dref_counts)
     check_ballot_evidence(rep, paths, ballot_counts)
     check_basis_citations(rep, paths, basiscit_counts)
+    check_doc_gate_ids(rep, paths, docgid_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -12814,6 +12860,7 @@ def main(argv=None):
     dref_counts = []
     ballot_counts = []
     basiscit_counts = []
+    docgid_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -12879,7 +12926,8 @@ def main(argv=None):
         docref_counts=docref_counts,
         dref_counts=dref_counts,
         ballot_counts=ballot_counts,
-        basiscit_counts=basiscit_counts)
+        basiscit_counts=basiscit_counts,
+        docgid_counts=docgid_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -13133,6 +13181,8 @@ def main(argv=None):
           f"{ballot_counts[2]} drift")
     print(f"basis-citations: {basiscit_counts[0]} row id(s) named in a gate artifact's b8_basis, "
           f"{basiscit_counts[1]} resolving to a ledger row in the archive, {basiscit_counts[2]} missing")
+    print(f"doc-gate-ids: {docgid_counts[0]} gate id(s) cited by a document under docs/, "
+          f"{docgid_counts[1]} resolving to a gate directory, {docgid_counts[2]} missing")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
