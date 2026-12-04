@@ -12690,6 +12690,79 @@ def check_bundle_case_coverage(rep, paths, mancov_counts=None):
             path, loc(path, '"cases"'))
 
 
+def check_raw_case_coverage(rep, paths, rawcov_counts=None):
+    """A145: a raw.json side must still carry the three cases the gate divided.
+
+    ``raw.json`` keeps the unfiltered per-case samples a gate's pooled numbers
+    were drawn from, and every reader of it looks cases up *by name*: the
+    round-trace arm follows a single comparison field into the block it names and
+    stops when the lookup misses, A66 reads the dispersion of whatever samples it
+    finds, A128/A129 take their medians from the sample lists.  A81's
+    completeness test reads the ledger row's stored rounds instead, so nothing
+    asks the raw store itself whether a side still holds ``decode_b1``,
+    ``decode_b8`` and ``prefill_512``.  A side that lost a case would leave every
+    pooled number in the gate's comparison resting on samples no arm can trace
+    back, while the row's ``perf_index`` still multiplies three limbs.
+
+    The arm asks every ``gates/<id>/raw.json`` to carry both the ``baseline`` and
+    the ``candidate`` block, and each block it does carry to hold exactly the
+    three frozen cases, each with at least one stored sample.  A ``raw.json``
+    that is not an object is left to the arms that refuse an unreadable artifact.
+
+    ``rawcov_counts`` is [sides read, case lists compared, drifted].
+    """
+    rawcov_counts = rawcov_counts if rawcov_counts is not None else []
+    rawcov_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    want = set(A11_CASES)
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "raw.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        problems = []
+        for side in ("baseline", "candidate"):
+            block = data.get(side)
+            if not isinstance(block, dict) or not block:
+                problems.append("the %s block is absent" % side)
+                continue
+            rawcov_counts[0] += 1
+            got = set(str(k) for k in block)
+            rawcov_counts[1] += 1
+            if got != want:
+                problems.append("%s carries %s"
+                                % (side, _a140_case_diff(got, want)))
+                continue
+            empty = [c for c in A11_CASES
+                     if not isinstance(block.get(c), list) or not block.get(c)]
+            rawcov_counts[1] += 1
+            if empty:
+                problems.append("%s stores no sample for %s" % (side, empty))
+        if not problems:
+            continue
+        rawcov_counts[2] += 1
+        add(rep, name, "WARN", "A145-raw-case-coverage",
+            "%s/raw.json: %s; the gate's pooled numbers are drawn from these "
+            "samples and A66/A128/A129 all read the cases the block happens to "
+            "hold, so a side missing a case leaves the comparison resting on "
+            "samples no arm reads -- the artifact is immutable, so the drift "
+            "stays advisory"
+            % (name, "; ".join(problems)),
+            path, loc(path, '"baseline"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -14763,7 +14836,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cellratio_counts=None, gatecfg_counts=None, fmis_counts=None,
         accprov_counts=None, embacc_counts=None, acccov_counts=None,
         perfcov_counts=None, goldptr_counts=None, rowcov_counts=None,
-        csvcov_counts=None, mancov_counts=None):
+        csvcov_counts=None, mancov_counts=None, rawcov_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -15201,6 +15274,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_row_case_coverage(rep, paths, rowcov_counts)
     check_version_case_coverage(rep, paths, csvcov_counts)
     check_bundle_case_coverage(rep, paths, mancov_counts)
+    check_raw_case_coverage(rep, paths, rawcov_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -15406,6 +15480,7 @@ def main(argv=None):
     rowcov_counts = []
     csvcov_counts = []
     mancov_counts = []
+    rawcov_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -15500,7 +15575,8 @@ def main(argv=None):
         goldptr_counts=goldptr_counts,
         rowcov_counts=rowcov_counts,
         csvcov_counts=csvcov_counts,
-        mancov_counts=mancov_counts)
+        mancov_counts=mancov_counts,
+        rawcov_counts=rawcov_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -15828,6 +15904,9 @@ def main(argv=None):
           f"{csvcov_counts[2]} drifted")
     print(f"bundle-case-coverage: {mancov_counts[0]} manifest(s) read, "
           f"{mancov_counts[1]} case set(s) compared, {mancov_counts[2]} drifted")
+    print(f"raw-case-coverage: {rawcov_counts[0]} raw side(s) read, "
+          f"{rawcov_counts[1]} case list(s) compared with the frozen three, "
+          f"{rawcov_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
