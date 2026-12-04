@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T23:33:26+0800",
+ "generated_at": "2026-12-04T23:40:41+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "c5b88aa7",
-  "head_subject": "bench: record cycle 233001 (A125 bundle ratio, no_gate)"
+  "branch": "bench-dev-improved-234001-agent1",
+  "head_sha": "4a5509e1",
+  "head_subject": "check_evidence: A126 re-multiply the cumulative chain"
  },
  "summary": {
-  "cycles": 527,
+  "cycles": 528,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6335,6 +6335,18 @@
    "n": 527,
    "run_id": "233001",
    "created_at": "2026-12-04T23:30:54+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 528,
+   "run_id": "234001",
+   "created_at": "2026-12-04T23:40:40+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

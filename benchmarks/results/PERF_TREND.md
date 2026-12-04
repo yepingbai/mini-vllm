@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 527**
+- accepted / 总轮次：**11 / 528**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -549,6 +549,7 @@
 | 525 | `231001` | 2026-12-04T23:10:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | the arithmetic a row states in test_suite.note must be the row's own |
 | 526 | `232002-r2` | 2026-12-04T23:21:08 | rejected | 1.000 | — → — | — → — | — → — | None/None | the two records of one cycle's decision must state the same decision |
 | 527 | `233001` | 2026-12-04T23:30:54 | rejected | 1.000 | — → — | — → — | — → — | None/None | a bundle's stored ratio must be the ratio of its own two numbers |
+| 528 | `234001` | 2026-12-04T23:40:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | each bundle's cumulative must be the previous cumulative times its own gain |
 
 ## 读图规则
 
