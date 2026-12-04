@@ -8583,6 +8583,145 @@ def check_aa_calibration(rep, paths, aacal_counts=None):
                           f"{pooled_case!r}; the display is what a reader compares with "
                           f"the 4pp spread quoted in the findings")
 
+A84_TOL = 1e-12
+
+
+def _a84_number(value):
+    if not num(value):
+        return None
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    return out if math.isfinite(out) else None
+
+
+def check_post_freeze_append(rep, paths, pfappend_counts=None):
+    """A84: the post-freeze append must be the draws its own summary describes.
+
+    ``summary.json``'s ``post_freeze_same_sha`` block is an additive append to the
+    frozen A/A calibration: four later same-sha draws, deliberately *not* pooled
+    into ``envelope``, carrying a caveat the runbook repeats -- "n=4 is not a
+    pool", only 113627 and 122003 are clean-tree, and the block's mean/sd must
+    never be read against the 1.03 bar.  A83 replays the envelope's arithmetic;
+    nothing recomputed this block, so a draw appended without updating n, mean,
+    sample_sd, min and max would leave a four-draw summary over three numbers,
+    and ``all_inside_frozen_bounds`` could stay true with a draw outside the
+    frozen envelope -- the exact claim that lets an appendix draw be called
+    "same-sha noise" when it is not inside the frozen bounds at all.
+
+    A84 recomputes those six scalars from ``draws``, compares
+    ``all_inside_frozen_bounds`` with the file's own ``envelope``, checks each
+    draw's ``same_sha`` flag against its ``sha_pair``, and checks that the ledger
+    row each draw names exists and reports that cycle's own ``run_id``.  It never
+    re-runs a gate and never edits the calibration; a missing or block-less file
+    is skipped because A11 already reports a damaged envelope as an ERROR.
+
+    ``pfappend_counts`` is [files read, identities compared, drift].
+    """
+    pfappend_counts = pfappend_counts if pfappend_counts is not None else []
+    pfappend_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    path = os.path.join(repo, A11_ENVELOPE)
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return
+    if not isinstance(data, dict):
+        return
+    block = data.get('post_freeze_same_sha')
+    envelope = data.get('envelope')
+    if not isinstance(block, dict) or not isinstance(block.get('draws'), list):
+        return
+    draws = [d for d in block['draws'] if isinstance(d, dict)]
+    pis = [_a84_number(d.get('perf_index')) for d in draws]
+    pis = [v for v in pis if v is not None]
+    if not pis:
+        return
+    pfappend_counts[0] += 1
+
+    def wrong(msg):
+        pfappend_counts[2] += 1
+        add(rep, '-', 'WARN', 'A84-post-freeze-append-drift', msg, path,
+            loc(path, '"post_freeze_same_sha"'))
+
+    def close(have, want):
+        return have is not None and abs(have - want) <= max(A84_TOL, abs(want) * A84_TOL)
+
+    said_n = _a84_number(block.get('n'))
+    pfappend_counts[1] += 1
+    if said_n is None or int(said_n) != len(draws):
+        wrong(f"benchmarks/results/gates/aa_calibration/summary.json states "
+              f"post_freeze_same_sha.n={block.get('n')!r} but appends {len(draws)} draw(s); "
+              f"the caveat tells a reader these are four separate experiments, so the count "
+              f"is the block's identity")
+
+    for key, want in (('mean', statistics.fmean(pis)), ('min', min(pis)), ('max', max(pis))):
+        said = _a84_number(block.get(key))
+        pfappend_counts[1] += 1
+        if not close(said, want):
+            wrong(f"the A/A calibration's post_freeze_same_sha.{key} is {block.get(key)!r} but "
+                  f"its {len(pis)} appended draw(s) give {want!r}; the caveat forbids reading "
+                  f"this block against the 1.03 bar, which means the block is only usable if its "
+                  f"numbers are the draws it lists")
+
+    if len(pis) >= 2:
+        said = _a84_number(block.get('sample_sd'))
+        want = statistics.stdev(pis)
+        pfappend_counts[1] += 1
+        if not close(said, want):
+            wrong(f"the A/A calibration's post_freeze_same_sha.sample_sd is {block.get('sample_sd')!r} "
+                  f"but the sample standard deviation of its {len(pis)} appended draw(s) is {want!r}; "
+                  f"an sd that does not follow from the draws is the one number a reader would quote "
+                  f"as the post-freeze spread")
+
+    if isinstance(envelope, dict):
+        lo = _a84_number(envelope.get('min'))
+        hi = _a84_number(envelope.get('max'))
+        flag = block.get('all_inside_frozen_bounds')
+        if lo is not None and hi is not None and isinstance(flag, bool):
+            outside = [d.get('cycle') for d in draws
+                       if (v := _a84_number(d.get('perf_index'))) is None or not lo <= v <= hi]
+            pfappend_counts[1] += 1
+            if flag != (not outside):
+                wrong(f"the A/A calibration's post_freeze_same_sha.all_inside_frozen_bounds is "
+                      f"{flag!r} but the frozen envelope [{lo!r}, {hi!r}] excludes "
+                      f"{outside or 'no draw'}; that flag is what lets an appendix draw be called "
+                      f"same-sha noise, so it may not claim a containment its own draws break")
+
+    for draw in draws:
+        pair = draw.get('sha_pair')
+        flag = draw.get('same_sha')
+        if isinstance(pair, list) and len(pair) == 2 and isinstance(flag, bool):
+            same = str(pair[0]) == str(pair[1])
+            pfappend_counts[1] += 1
+            if flag != same:
+                wrong(f"the A/A calibration's draw {draw.get('cycle')!r} claims same_sha="
+                      f"{flag!r} but its sha_pair is {pair!r}; the entire append is only "
+                      f"interpretable as same-code noise if each draw really ran one sha")
+        cycle = draw.get('cycle')
+        if cycle is None:
+            continue
+        row_path = os.path.join(repo, 'benchmarks', 'ledger', f'{cycle}.json')
+        pfappend_counts[1] += 1
+        try:
+            with open(row_path, encoding='utf-8') as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            wrong(f"the A/A calibration's post-freeze draw {cycle!r} names the ledger row "
+                  f"benchmarks/ledger/{cycle}.json, which cannot be read; an appended draw "
+                  f"whose row is gone is a number with no provenance")
+            continue
+        if not isinstance(row, dict) or str(row.get('run_id')) != str(cycle):
+            wrong(f"the A/A calibration's post-freeze draw {cycle!r} resolves to "
+                  f"benchmarks/ledger/{cycle}.json, whose run_id is "
+                  f"{(row or {}).get('run_id')!r}; a draw that names another cycle's row "
+                  f"is not the experiment it claims")
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -9458,7 +9597,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         prov_counts=None, argv_counts=None, matrix_counts=None,
         ttft_counts=None, tput_counts=None, scount_counts=None,
         rounds_counts=None, rcomp_counts=None, gdesign_counts=None,
-        aacal_counts=None):
+        aacal_counts=None, pfappend_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -9606,6 +9745,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     gdesign_counts[:] = [0, 0, 0]
     aacal_counts = aacal_counts if aacal_counts is not None else []
     aacal_counts[:] = [0, 0, 0]
+    pfappend_counts = pfappend_counts if pfappend_counts is not None else []
+    pfappend_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -9779,6 +9920,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_round_completeness(rep, paths, rcomp_counts)
     check_golden_design(rep, paths, gdesign_counts)
     check_aa_calibration(rep, paths, aacal_counts)
+    check_post_freeze_append(rep, paths, pfappend_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -9924,6 +10066,7 @@ def main(argv=None):
     rcomp_counts = []
     gdesign_counts = []
     aacal_counts = []
+    pfappend_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -9963,7 +10106,7 @@ def main(argv=None):
         ttft_counts=ttft_counts, tput_counts=tput_counts,
         scount_counts=scount_counts, rounds_counts=rounds_counts,
         rcomp_counts=rcomp_counts, gdesign_counts=gdesign_counts,
-        aacal_counts=aacal_counts)
+        aacal_counts=aacal_counts, pfappend_counts=pfappend_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -10136,6 +10279,8 @@ def main(argv=None):
           f"{gdesign_counts[2]} drift")
     print(f"aa-calibration: {aacal_counts[0]} calibration file(s) read, "
           f"{aacal_counts[1]} identit(ies) replayed, {aacal_counts[2]} drift")
+    print(f"post-freeze-append: {pfappend_counts[0]} calibration file(s) read, "
+          f"{pfappend_counts[1]} identit(ies) replayed, {pfappend_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
