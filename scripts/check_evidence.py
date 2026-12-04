@@ -13372,6 +13372,89 @@ def check_comparison_round_inventory(rep, paths, cmpinv_counts=None):
             path, loc(path, '"rounds"'))
 
 
+def check_load_witness_shape(rep, paths, loadw_counts=None):
+    """A153: the machine-load witnesses a comparison records must be triples.
+
+    ``run_gate`` records the box's load twice over: ``comparison.loadavg`` (the
+    reading taken when the verdict was written) and, in the provenance era,
+    ``provenance.env_start``/``env_end`` -- the pair the standard's "start/end
+    loadavg" asks for, so that a reader can tell a slow measurement from a busy
+    machine.  No arm reads any of the three: A75 reads ``provenance.argv``,
+    A71 reads ``torch_version``, and the rest of the archive never mentions a
+    load average at all.  A file that had stored ``loadavg: 6.7`` instead of
+    ``[6.7, ...]``, or kept ``env_start`` without ``env_end``, would therefore
+    pass every arm while its only record of the measurement's conditions had
+    stopped being the ``os.getloadavg()`` triple the writer writes.
+
+    The arm requires every recorded witness -- ``loadavg`` when present, and
+    ``env_start``/``env_end`` when the provenance block carries either -- to be a
+    list of exactly three finite non-negative numbers, and requires the two env
+    snapshots to be present as a pair.  A file that records no witness at all is
+    the era that predates them and is skipped rather than accused.
+
+    ``loadw_counts`` is [comparisons read, witness(es) compared, drifted].
+    """
+    loadw_counts = loadw_counts if loadw_counts is not None else []
+    loadw_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        prov = data.get("provenance") if isinstance(data.get("provenance"), dict) else {}
+        said = []
+        if "loadavg" in data:
+            said.append(("loadavg", data.get("loadavg")))
+        has_start = "env_start" in prov
+        has_end = "env_end" in prov
+        if has_start or has_end:
+            if has_start and has_end:
+                said.append(("env_start", prov.get("env_start")))
+                said.append(("env_end", prov.get("env_end")))
+            else:
+                said.append(("env_start/env_end", None))
+        if not said:
+            continue
+        loadw_counts[0] += 1
+        for label, value in said:
+            loadw_counts[1] += 1
+            if value is None and label == "env_start/env_end":
+                loadw_counts[2] += 1
+                add(rep, name, "WARN", "A153-load-witness-shape",
+                    "%s records only one of provenance.env_start/env_end; the pair is "
+                    "the standard's start/end loadavg, and no arm reads either, so a "
+                    "record that kept the start and dropped the end still passes while "
+                    "the conditions the measurement ended under are gone -- the "
+                    "artifact is immutable, so the drift stays advisory"
+                    % name, path, loc(path, '"provenance"'))
+                continue
+            if isinstance(value, list) and len(value) == 3 and all(
+                    isinstance(x, (int, float)) and not isinstance(x, bool)
+                    and math.isfinite(x) and x >= 0 for x in value):
+                continue
+            loadw_counts[2] += 1
+            add(rep, name, "WARN", "A153-load-witness-shape",
+                "%s records %s=%r; run_gate writes the os.getloadavg() triple (1, 5 "
+                "and 15 minute averages), and no arm reads it, so a witness that is no "
+                "longer three non-negative numbers leaves the artifact's only record "
+                "of the machine's load unreadable while every arm stays green -- the "
+                "artifact is immutable, so the drift stays advisory"
+                % (name, label, value), path, loc(path, '"' + label.split("/")[0] + '"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -15450,7 +15533,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cmpside_counts=None,
         decgate_counts=None,
         cmprnd_counts=None,
-        cmpinv_counts=None):
+        cmpinv_counts=None,
+        loadw_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -15896,6 +15980,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_row_decision_gate(rep, paths, decgate_counts)
     check_comparison_round_cases(rep, paths, cmprnd_counts)
     check_comparison_round_inventory(rep, paths, cmpinv_counts)
+    check_load_witness_shape(rep, paths, loadw_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -16109,6 +16194,7 @@ def main(argv=None):
     decgate_counts = []
     cmprnd_counts = []
     cmpinv_counts = []
+    loadw_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -16211,7 +16297,8 @@ def main(argv=None):
         cmpside_counts=cmpside_counts,
         decgate_counts=decgate_counts,
         cmprnd_counts=cmprnd_counts,
-        cmpinv_counts=cmpinv_counts)
+        cmpinv_counts=cmpinv_counts,
+        loadw_counts=loadw_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -16563,6 +16650,9 @@ def main(argv=None):
     print(f"comparison-round-inventory: {cmpinv_counts[0]} comparison(s) read, "
           f"{cmpinv_counts[1]} identit(ies) compared with the sequence the run "
           f"performed, {cmpinv_counts[2]} drifted")
+    print(f"load-witness-shape: {loadw_counts[0]} comparison(s) read, "
+          f"{loadw_counts[1]} machine-load witnes(es) compared with the "
+          f"os.getloadavg() triple, {loadw_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
