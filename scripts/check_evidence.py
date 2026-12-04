@@ -10592,6 +10592,84 @@ def check_proposal_decision_binding(rep, paths, prdb_counts=None):
                 f'row disagree about which proposal this cycle approved', art_path)
 
 
+A109_ROSTER = 'docs/TEAM_PROTOCOL.md'
+A109_DOCS = ('docs/SCHEDULED_CYCLE_PROMPT.md', 'docs/CYCLE_RUNBOOK.md', A109_ROSTER)
+A109_ROLE = re.compile(r'(?m)^\|\s*(\d+)\s*\|\s*`([a-z0-9-]+)`\s*\|')
+A109_STATED = re.compile(r'(\d+)\s*个\s*(?:只读\s*)?(?:specialist|agent|worker)')
+
+
+def check_specialist_roster(rep, paths, roster_counts=None):
+    """A109: the parallel roster size the documents state must be the roster.
+
+    ``docs/TEAM_PROTOCOL.md`` §1.3 lists the specialist roles in a numbered
+    table, and all three cycle documents instruct the operator to start "8 个只读
+    specialist/agent".  Nothing re-counts the table against those numbers: the
+    heading says 八个, the prose says 8, and the rows say 1..8, and if a role is
+    added or the numbering skips, every document still reads correctly while the
+    instruction to parallelise the wrong number of workers stays in force.  This
+    arm requires the table's index column to run 1..N without gaps or repeats and
+    requires every stated roster size in the three documents to equal N.
+    """
+    roster_counts = roster_counts if roster_counts is not None else []
+    roster_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    roster_path = os.path.join(repo, A109_ROSTER)
+    if not os.path.isfile(roster_path):
+        return
+    try:
+        with open(roster_path, encoding='utf-8') as f:
+            roster_text = f.read()
+    except OSError:
+        return
+    rows = A109_ROLE.findall(roster_text)
+    size = len(rows)
+    roster_counts[0] += 1
+    index = [int(n) for n, _ in rows]
+    if size and index == list(range(1, size + 1)):
+        roster_counts[1] += 1
+    elif size:
+        roster_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A109-roster-drift',
+            f'{A109_ROSTER} numbers its specialist roles {index}, which is not the contiguous '
+            f'1..{size} the section claims; a reader counting the roster and a reader reading the '
+            f'index column get different sizes', roster_path)
+    else:
+        roster_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A109-roster-drift',
+            f'{A109_ROSTER} no longer lists the numbered specialist roster (§1.3), so the parallel '
+            f'worker count every cycle document states cannot be re-counted', roster_path)
+    for rel in A109_DOCS:
+        path = os.path.join(repo, rel)
+        roster_counts[0] += 1
+        try:
+            with open(path, encoding='utf-8') as f:
+                text = f.read()
+        except OSError:
+            roster_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A109-roster-drift',
+                f'{rel} is gone, so the roster size it states cannot be compared with {A109_ROSTER}; '
+                f'the instruction to start the specialists in parallel is unreadable', rel)
+            continue
+        stated = A109_STATED.findall(text)
+        if not stated:
+            roster_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A109-roster-drift',
+                f'{rel} no longer states how many read-only specialists to start in parallel, while '
+                f'{A109_ROSTER} lists {size}; the cycle instruction and the roster drifted apart', path)
+            continue
+        if size and all(int(v) == size for v in stated):
+            roster_counts[1] += 1
+            continue
+        roster_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A109-roster-drift',
+            f'{rel} says {"/".join(sorted(set(stated)))} specialist(s) in parallel, but {A109_ROSTER} '
+            f'lists {size} role(s); a cycle following the instruction would start a roster that does '
+            f'not exist', path)
+
+
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
     """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
 
@@ -11838,7 +11916,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         relpar_counts=None,
         prq_counts=None,
         rbval_counts=None,
-        prdb_counts=None):
+        prdb_counts=None,
+        roster_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -12034,6 +12113,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     rbval_counts[:] = [0, 0, 0]
     prdb_counts = prdb_counts if prdb_counts is not None else []
     prdb_counts[:] = [0, 0, 0]
+    roster_counts = roster_counts if roster_counts is not None else []
+    roster_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -12234,6 +12315,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_prompt_requirements(rep, paths, prq_counts)
     check_runbook_gate_values(rep, paths, rbval_counts)
     check_proposal_decision_binding(rep, paths, prdb_counts)
+    check_specialist_roster(rep, paths, roster_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -12403,6 +12485,7 @@ def main(argv=None):
     prq_counts = []
     rbval_counts = []
     prdb_counts = []
+    roster_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -12463,7 +12546,8 @@ def main(argv=None):
         relpar_counts=relpar_counts,
         prq_counts=prq_counts,
         rbval_counts=rbval_counts,
-        prdb_counts=prdb_counts)
+        prdb_counts=prdb_counts,
+        roster_counts=roster_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -12705,6 +12789,9 @@ def main(argv=None):
     print(f"proposal-decision-binding: {prdb_counts[0]} claim(s) read, "
           f"{prdb_counts[1]} matching the artifact's own filing record and its ledger row, "
           f"{prdb_counts[2]} drift")
+    print(f"specialist-roster: {roster_counts[0]} claim(s) read, "
+          f"{roster_counts[1]} matching the numbered roster in docs/TEAM_PROTOCOL.md, "
+          f"{roster_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
