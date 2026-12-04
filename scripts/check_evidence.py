@@ -12494,6 +12494,77 @@ def check_gate_golden_pointer(rep, paths, goldptr_counts=None):
             path, loc(path, '"golden"'))
 
 
+def check_row_case_coverage(rep, paths, rowcov_counts=None):
+    """A142: a row's metrics must carry the three cases its index divides.
+
+    The ledger row restates the gate's case blocks under ``metrics``, and every
+    reader of those blocks -- A11's replay, A65's round division, A66's
+    dispersion, A128's median, A129's latency -- looks cases up *by name* and
+    skips the ones it cannot find.  A81's completeness test asks a round for
+    "the cases the row declares", taking that list from ``config.cases`` with the
+    pooled ``metrics`` keys as its fallback, so a row that lost a case in both
+    places is judged against the two it kept, while the ``perf_index`` it reports
+    is the cube root over three.  Nothing compares the row's case set with the
+    three names the index is defined over.
+
+    The arm asks every row that stores a non-empty ``metrics`` block to carry
+    exactly ``decode_b1``, ``decode_b8`` and ``prefill_512`` there and, when the
+    row records one, in ``config.cases``.  A row whose ``metrics`` is an empty
+    object is the pre-rounds admitted shape (11 of the archive's rows) and is
+    skipped rather than accused, as is a row that records no metrics at all.
+
+    ``rowcov_counts`` is [rows with a metrics block, case lists compared,
+    drifted].
+    """
+    rowcov_counts = rowcov_counts if rowcov_counts is not None else []
+    rowcov_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    ledger = root
+    if not os.path.isdir(ledger):
+        return
+    want = set(A11_CASES)
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(ledger, name)
+        try:
+            with open(path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        metrics = row.get("metrics")
+        if not isinstance(metrics, dict) or not metrics:
+            continue
+        rowcov_counts[0] += 1
+        got = set(str(k) for k in metrics)
+        problems = []
+        rowcov_counts[1] += 1
+        if got != want:
+            problems.append("metrics carry %s" % _a140_case_diff(got, want))
+        config = row.get("config") if isinstance(row.get("config"), dict) else {}
+        declared = config.get("cases")
+        if isinstance(declared, list):
+            rowcov_counts[1] += 1
+            said = set(str(c) for c in declared)
+            if said != want:
+                problems.append("config.cases name %s"
+                                % _a140_case_diff(said, want))
+        if not problems:
+            continue
+        rowcov_counts[2] += 1
+        add(rep, row.get("run_id") or name, "WARN", "A142-row-case-coverage",
+            "%s: %s; the row's perf_index is the cube root over exactly decode_b1, "
+            "decode_b8 and prefill_512, and A11/A65/A66/A81 all read the case set the "
+            "row itself declares, so a row missing a case is judged against the subset "
+            "it kept -- the row is immutable, so the drift stays advisory"
+            % (name, "; ".join(problems)),
+            path, loc(path, '"metrics"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -14566,7 +14637,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         pairing_counts=None,
         cellratio_counts=None, gatecfg_counts=None, fmis_counts=None,
         accprov_counts=None, embacc_counts=None, acccov_counts=None,
-        perfcov_counts=None, goldptr_counts=None):
+        perfcov_counts=None, goldptr_counts=None, rowcov_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -15001,6 +15072,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_accuracy_case_coverage(rep, paths, acccov_counts)
     check_perf_case_coverage(rep, paths, perfcov_counts)
     check_gate_golden_pointer(rep, paths, goldptr_counts)
+    check_row_case_coverage(rep, paths, rowcov_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -15203,6 +15275,7 @@ def main(argv=None):
     acccov_counts = []
     perfcov_counts = []
     goldptr_counts = []
+    rowcov_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -15294,7 +15367,8 @@ def main(argv=None):
         embacc_counts=embacc_counts,
         acccov_counts=acccov_counts,
         perfcov_counts=perfcov_counts,
-        goldptr_counts=goldptr_counts)
+        goldptr_counts=goldptr_counts,
+        rowcov_counts=rowcov_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -15614,6 +15688,9 @@ def main(argv=None):
     print(f"gate-golden-pointer: {goldptr_counts[0]} comparison(s) read, "
           f"{goldptr_counts[1]} recorded golden pointer(s) compared with the frozen "
           f"file, {goldptr_counts[2]} drifted")
+    print(f"row-case-coverage: {rowcov_counts[0]} row(s) with a metrics block, "
+          f"{rowcov_counts[1]} case list(s) compared with the frozen three, "
+          f"{rowcov_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
