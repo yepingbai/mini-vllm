@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 463**
+- accepted / 总轮次：**11 / 464**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -485,6 +485,7 @@
 | 461 | `123001` | 2026-12-04T12:31:25 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether every ledger row stating an accuracy result has the gates/<run_id>/accuracy.json that recorded it; 19 of 116 rows are unbacked. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 462 | `124002` | 2026-12-04T12:40:44 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether every ledger row stating a measured perf_index has the gates/<run_id>/comparison.json that produced it; 21 of 90 rows are unbacked, 7 of them accepted. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 463 | `125017` | 2026-12-04T12:52:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether every ledger row that states an accuracy result matches the mode/exact/total its gates/<run_id>/accuracy.json records; 97 rows carry the record, 259 fields asserted, 0 contradicted. No engine, gate, threshold or golden case changed; run_gate never started. |
+| 464 | `130001-r2` | 2026-12-04T13:02:29 | timeout | 1.000 | — → — | — → — | — → — | None/None | Rule 7 fired: no construction commit by T+6 min. Three candidate bindings measured were already owned by A23/A13; no unowned defect-bearing lane survived the timebox. No engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 
