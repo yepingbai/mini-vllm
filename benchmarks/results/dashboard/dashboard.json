@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-05T01:01:40+0800",
+ "generated_at": "2026-12-05T01:03:55+0800",
  "git": {
-  "branch": "bench-dev-improved-010003-agent1",
-  "head_sha": "3b1fdbac",
-  "head_subject": "check_evidence(A132): a gate's failure reason must quote the gate's own numbers"
+  "branch": "prerelease",
+  "head_sha": "85999f9e",
+  "head_subject": "bench: record cycle 010003 (no_gate, rejected) -- A132 failure-reason numbers"
  },
  "summary": {
   "cycles": 536,
