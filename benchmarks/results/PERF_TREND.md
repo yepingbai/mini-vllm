@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 554**
+- accepted / 总轮次：**11 / 555**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -576,6 +576,7 @@
 | 552 | `034003` | 2026-12-05T03:40:52 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a raw sample's own measurement shape is now checked. A146 requires every stored sample of a frozen case to state exactly the twelve fields, to leave null exactly the four a prefill_512 sample cannot measure (decode_tok_s, itl_p50_ms, itl_p99_ms, tpot_p50_ms), and to hold a finite number everywhere else. No threshold, no golden byte and no measurement path changed. |
 | 553 | `035003` | 2026-12-05T03:51:01 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: an accuracy case's own verdict is now recomputed. A147 requires every case entry that stores both token id lists to carry a boolean exact flag equal to the comparison of those lists, element-wise and in length. No threshold, no golden byte and no measurement path changed. |
 | 554 | `040004` | 2026-12-05T04:01:29 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a pooled case block's own shape is now checked. A148 requires every comparison.json case block to state exactly baseline, candidate and that case's ratio key (ratio_tok_s for decode_b1 and decode_b8, ratio_ttft_base_over_candidate for prefill_512), the ratio to be a finite positive number, and the two sides to be blocks that agree on their measurements and each report a positive integer samples. No threshold, no golden byte and no measurement path changed. |
+| 555 | `041003` | 2026-12-05T04:11:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a pooled side's own measurement shape is now checked. A149 requires every comparison.json case side to state exactly the nine measurements, decode_tok_s null exactly for prefill_512, finite numbers in the remaining scalars, non-empty lists of finite numbers in primary_tok_s_values and ttft_values, and a positive integer samples. No threshold, no golden byte and no measurement path changed. |
 
 ## 读图规则
 
