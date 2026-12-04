@@ -1,0 +1,40 @@
+{
+ "cycle": "125017",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-125017-agent1",
+ "base_sha": "d33911b",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a row's accuracy claim must match the fields accuracy.json records",
+ "one_variable": "whether every ledger row that states an accuracy result matches the mode/exact/total its gates/<run_id>/accuracy.json records -- six tests covering a contradicted exact count, an agreeing row, a contradicted mode, a row whose fields are null, a missing artifact and a tree without a ledger directory, no measurement.",
+ "reason": "whether every ledger row that states an accuracy result matches the mode/exact/total its gates/<run_id>/accuracy.json records -- six tests covering a contradicted exact count, an agreeing row, a contradicted mode, a row whose fields are null, a missing artifact and a tree without a ledger directory, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "125017-accuracy-claim-content"
+  ],
+  "approved": "125017-accuracy-claim-content",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/125017/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_accuracy_content.py",
+  "benchmarks/results/gates/125017/proposals_decision.json",
+  "benchmarks/results/gates/125017/pytest.json",
+  "benchmarks/results/gates/125017/no_gate.json",
+  ".orchestrator/proposals/125017/",
+  "benchmarks/ledger/125017.json"
+ ],
+ "test_suite": {},
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/125017 artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "Release-safety lane: a row can state 12/12 while the accuracy.json it cites says 11/12 and no arm re-read the record. A62 closes that; 97 rows / 259 asserted fields / 0 contradictions today."
+}
