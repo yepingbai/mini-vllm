@@ -1,0 +1,50 @@
+{
+ "cycle": "183002",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-183002-agent1",
+ "base_sha": "955f2c1",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the gate registry's self-description must still be its writer's",
+ "one_variable": "whether benchmarks/results/gate_registry.json still repeats the schema_version, source and rule its writer scripts/gate_registry.py emits, and whether the rule it names still exists: the arm parses the writer's own literals, compares all three against the committed header, and requires the named module to define the named binding; 1 registry, 4 fields, 0 drift; 6 tests; no measurement",
+ "reason": "whether benchmarks/results/gate_registry.json still repeats the schema_version, source and rule its writer scripts/gate_registry.py emits, and whether the rule it names still exists: the arm parses the writer's own literals, compares all three against the committed header, and requires the named module to define the named binding; 1 registry, 4 fields, 0 drift; 6 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "183002-registry-contract"
+  ],
+  "approved": "183002-registry-contract",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "summary.csv vs the per-rep medians in benchmarks/results/raw/*.jsonl: still REFUSED (148 of 266 cells disagree, S1/B1/T8 ttft_p50 430.82 vs raw median 326.58); the CSV's aggregation must be read out of bench_cpu.py first.",
+   "root README.md's '504 tests' vs the 1992-test suite: real drift and cheap to arm, but only one variable may be built per round."
+  ],
+  "record": "benchmarks/results/gates/183002/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_registry_contract.py",
+  "benchmarks/results/gates/183002/proposals_decision.json",
+  "benchmarks/results/gates/183002/pytest.json",
+  "benchmarks/results/gates/183002/no_gate.json",
+  ".orchestrator/proposals/183002/",
+  "benchmarks/ledger/183002.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/183002/pytest.json",
+  "baseline": 1992,
+  "passed": 1998,
+  "failed": 0,
+  "delta": 6,
+  "raw": "1998 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-183002-agent1 with the registry-contract arm in place (1998 = 1992 baseline, which already carries A77-A95, + 6 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. gate_registry.json was read, never written by the arm.",
+ "note": "release-safety lane: the registry's own schema/source/rule still match the writer and the rule it names still exists -- 0 drift."
+}

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T18:26:01+0800",
+ "generated_at": "2026-12-04T18:31:36+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "782ed2bc",
-  "head_subject": "bench: publish artifacts for 182001 (v011)"
+  "branch": "bench-dev-improved-183002-agent1",
+  "head_sha": "99c55204",
+  "head_subject": "check_evidence: A96 binds the gate registry's self-description to its writer"
  },
  "summary": {
-  "cycles": 496,
+  "cycles": 497,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5963,6 +5963,18 @@
    "n": 496,
    "run_id": "182001",
    "created_at": "2026-12-04T18:24:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 497,
+   "run_id": "183002",
+   "created_at": "2026-12-04T18:31:35+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
