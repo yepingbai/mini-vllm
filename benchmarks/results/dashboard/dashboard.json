@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T16:01:00+0800",
+ "generated_at": "2026-12-04T16:02:48+0800",
  "git": {
-  "branch": "bench-dev-improved-160002-agent1",
-  "head_sha": "53c7a84a",
-  "head_subject": "check_evidence: A80 a row must keep the rounds its config declares"
+  "branch": "prerelease",
+  "head_sha": "ef0f2160",
+  "head_subject": "cycle 160002: A80 a row must keep the rounds its config declares"
  },
  "summary": {
   "cycles": 482,
