@@ -11696,6 +11696,89 @@ def check_token_agreement(rep, paths, tokagree_counts=None):
             tokagree_counts[1] += 1
 
 
+A132_REASON = re.compile(r"perf_index=([0-9]+\.[0-9]+)<([0-9]+\.[0-9]+)")
+
+
+def check_failure_reason_numbers(rep, paths, frnum_counts=None):
+    """A132: a gate's failure reason must quote the gate's own numbers.
+
+    ``gate.json`` records a ``decision``, a ``perf_index`` and -- for the runs
+    the gate refused -- a ``failure_reasons`` list such as
+    ``"perf_index=0.994<1.03"``.  That sentence is the artifact's own voice:
+    it is what the ledger prose, the dashboard and every post-mortem repeat,
+    and what a reader checks the decision against.  Nothing re-reads it: A65
+    recomputes a *stored* ``perf_index`` from the ratios in the same file and
+    the verdict arm parses the decision, but the numbers embedded in the
+    reason text are never compared with the fields beside them, so a reason
+    line that quotes a friendlier index (or a threshold from an older gate
+    rule) would document a refusal the file's own numbers do not support.
+
+    The arm extracts every ``perf_index=<quoted><<`` pair, requires the quoted
+    index to be the recorded ``perf_index`` rounded to the printed number of
+    decimals (the writer formats it, so the tolerance is half a unit in the
+    last place), and requires the printed threshold to be ``min_perf_index``
+    when that field exists.  Files that quote no such pair, or record no finite
+    index, make no claim.
+
+    ``frnum_counts`` is [reason lines read, numbers compared, contradicted].
+    """
+    frnum_counts = frnum_counts if frnum_counts is not None else []
+    frnum_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, "gate.json")
+        if not os.path.isfile(artifact):
+            continue
+        try:
+            with open(artifact, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        reasons = data.get("failure_reasons")
+        if not isinstance(reasons, list):
+            continue
+        text = "; ".join(str(r) for r in reasons)
+        match = A132_REASON.search(text)
+        if match is None:
+            continue
+        frnum_counts[0] += 1
+        quoted = float(match.group(1))
+        threshold = float(match.group(2))
+        stated = data.get("perf_index")
+        if not isinstance(stated, (int, float)):
+            continue
+        decimals = len(match.group(1).split(".")[1])
+        frnum_counts[1] += 1
+        want = float(stated)
+        if abs(want - quoted) > 0.5 * (10.0 ** -decimals) + 1e-12:
+            frnum_counts[2] += 1
+            add(rep, "gates", "WARN", "A132-failure-reason-number",
+                "%s gate.json quotes perf_index=%s in its failure_reasons but "
+                "records perf_index %r; the sentence is what every post-mortem "
+                "repeats, and the file's own number contradicts it"
+                % (name, match.group(1), want), artifact)
+            continue
+        bar = data.get("min_perf_index")
+        if not isinstance(bar, (int, float)):
+            continue
+        frnum_counts[1] += 1
+        if abs(float(bar) - threshold) > 1e-12 * max(1.0, abs(float(bar))):
+            frnum_counts[2] += 1
+            add(rep, "gates", "WARN", "A132-failure-reason-number",
+                "%s gate.json quotes the bar as %s in its failure_reasons but "
+                "records min_perf_index %r; the refusal is explained against a "
+                "threshold the file does not apply" % (name, match.group(2), bar),
+                artifact)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -13763,7 +13846,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         primstat_counts=None,
         ttftmed_counts=None,
         dualtp_counts=None,
-        tokagree_counts=None):
+        tokagree_counts=None,
+        frnum_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -14188,6 +14272,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ttft_p50_median(rep, paths, ttftmed_counts)
     check_decode_dual_throughput(rep, paths, dualtp_counts)
     check_token_agreement(rep, paths, tokagree_counts)
+    check_failure_reason_numbers(rep, paths, frnum_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -14380,6 +14465,7 @@ def main(argv=None):
     ttftmed_counts = []
     dualtp_counts = []
     tokagree_counts = []
+    frnum_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -14463,7 +14549,8 @@ def main(argv=None):
         primstat_counts=primstat_counts,
         ttftmed_counts=ttftmed_counts,
         dualtp_counts=dualtp_counts,
-        tokagree_counts=tokagree_counts)
+        tokagree_counts=tokagree_counts,
+        frnum_counts=frnum_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -14756,6 +14843,8 @@ def main(argv=None):
           f"{dualtp_counts[1]} agree, {dualtp_counts[2]} do not")
     print(f"token-agreement: {tokagree_counts[0]} accuracy file(s) state a ratio, "
           f"{tokagree_counts[1]} follow from their ids, {tokagree_counts[2]} do not")
+    print(f"failure-reason-numbers: {frnum_counts[0]} gate reason line(s) quote a pair, "
+          f"{frnum_counts[1]} numbers compared, {frnum_counts[2]} contradicted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
