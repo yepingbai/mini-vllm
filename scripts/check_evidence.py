@@ -7635,6 +7635,81 @@ def check_gate_script_identity(rep, paths, script_counts=None):
                 rec, loc(rec, '"gate_script_sha256"'))
 
 
+
+def check_accuracy_provenance(rep, paths, prov_counts=None):
+    """A74: an accuracy block's own digests must name the row's candidate.
+
+    ``accuracy.git_commit`` and ``accuracy.model_sha256`` are written by
+    ``check_accuracy.py`` into the accuracy payload, copied into the gate's
+    ``comparison.json`` and then into the ledger row; A12 binds the block's
+    ``passed``/``exact``/``total``/``token_agreement`` to the artifact, A67 the
+    per-row case results, A68 the artifact's ``golden_sha256`` and
+    ``model_sha256`` to the golden's own ground truth.  Nothing compares the two
+    digests in the block back to the row that carries both: ``git_commit`` is
+    read by no arm at all, and ``model_sha256`` only against the golden.  So a
+    row can credit 12/12 to candidate X while its accuracy payload says the
+    tokens were produced by commit Y, or by a model file with a different
+    digest, and every check stays green -- the mis-attribution is what a reader
+    of the row would rely on when re-running the accuracy limb.
+
+    A74 compares each row's ``accuracy.git_commit`` with ``candidate.sha`` and
+    its ``accuracy.model_sha256`` with ``model.sha256``, as recorded and only
+    when both sides are present: a legacy row that recorded neither is skipped
+    rather than accused.  Digests are matched case-insensitively after stripping.
+
+    ``prov_counts`` is [rows with a provenance digest, identities compared,
+    disagreements].
+    """
+    prov_counts = prov_counts if prov_counts is not None else []
+    prov_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    if not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        run_id = d.get('run_id')
+        accuracy = d.get('accuracy')
+        if not isinstance(run_id, str) or not run_id or not isinstance(accuracy, dict):
+            continue
+        candidate = d.get('candidate') if isinstance(d.get('candidate'), dict) else {}
+        model = d.get('model') if isinstance(d.get('model'), dict) else {}
+        claims = (
+            ('git_commit', 'candidate.sha', accuracy.get('git_commit'), candidate.get('sha')),
+            ('model_sha256', 'model.sha256', accuracy.get('model_sha256'), model.get('sha256')),
+        )
+        mine = [c for c in claims if isinstance(c[2], str) and c[2].strip()]
+        if not mine:
+            continue
+        prov_counts[0] += 1
+        for said_key, want_key, said, want in mine:
+            if not isinstance(want, str) or not want.strip():
+                continue
+            prov_counts[1] += 1
+            if said.strip().lower() == want.strip().lower():
+                continue
+            prov_counts[2] += 1
+            add(rep, run_id, 'WARN', 'A74-accuracy-provenance-drift',
+                f"this row's accuracy.{said_key}={said.strip()[:12]!r} does not name "
+                f"the row's own {want_key}={want.strip()[:12]!r}; the accuracy block "
+                f"describes a run of different "
+                f"{'code' if said_key == 'git_commit' else 'model weights'}, so the "
+                f"pass/fail it records is credited to a candidate the payload did not "
+                f"measure -- the row is immutable, so the miss stays advisory",
+                rec, loc(rec, f'"{said_key}"'))
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -8506,7 +8581,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         perfb_counts=None, accc_counts=None, stdc_counts=None, stdt_counts=None,
         gatr_counts=None, dispr_counts=None, accr_counts=None,
         accg_counts=None, surv_counts=None, cmd_counts=None,
-        gcond_counts=None, sample_counts=None, script_counts=None):
+        gcond_counts=None, sample_counts=None, script_counts=None,
+        prov_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -8634,6 +8710,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     sample_counts[:] = [0, 0, 0]
     script_counts = script_counts if script_counts is not None else []
     script_counts[:] = [0, 0, 0]
+    prov_counts = prov_counts if prov_counts is not None else []
+    prov_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -8793,6 +8871,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_sampling_contract(rep, paths, sample_counts)
     # A73 resolves the gate-script digest each row records against the history.
     check_gate_script_identity(rep, paths, script_counts)
+    # A74 binds an accuracy block's own digests to the candidate it certifies.
+    check_accuracy_provenance(rep, paths, prov_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -8928,6 +9008,7 @@ def main(argv=None):
     gcond_counts = []
     sample_counts = []
     script_counts = []
+    prov_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -8961,7 +9042,7 @@ def main(argv=None):
         accr_counts=accr_counts, accg_counts=accg_counts,
         surv_counts=surv_counts, cmd_counts=cmd_counts,
         gcond_counts=gcond_counts, sample_counts=sample_counts,
-        script_counts=script_counts)
+        script_counts=script_counts, prov_counts=prov_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -9111,6 +9192,8 @@ def main(argv=None):
     print(f"gate-script-identity: {script_counts[0]} row(s) with a gate-script "
           f"digest, {script_counts[1]} resolved to a committed revision, "
           f"{script_counts[2]} unresolved")
+    print(f"accuracy-provenance: {prov_counts[0]} row(s) with an accuracy digest, "
+          f"{prov_counts[1]} identities compared, {prov_counts[2]} disagreement(s)")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
