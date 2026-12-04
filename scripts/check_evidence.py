@@ -10726,6 +10726,10 @@ A111_PROPOSAL = re.compile(r'\b(PROPOSAL_[A-Z0-9_]+\.md)\b')
 
 A113_BASIS = re.compile(r'(?:ledger/|row\s+)(\d{6})')
 A114_GATE_ID = re.compile(r'\bgates/(\d{6}(?:-r\d+)?)(?![\w-])')
+A115_WF = '.github/workflows/perf-gate.yml'
+A115_DOC = 'docs/RELEASE_STANDARD.md'
+A115_GATE = 'scripts/run_gate.py'
+A115_CALL = re.compile(r'python\s+scripts/run_gate\.py(.*?)(?:\n```|\n\n|\Z)', re.S)
 A112_BALLOT = 'docs/BALLOT_GATE.md'
 A112_COST = 'benchmarks/results/gates/143007/ballot_cost.json'
 A112_ROW = re.compile(r'^\|\s*\*{0,2}([A-E])(?:（[^）]*）)?\*{0,2}\s*\|')
@@ -11024,6 +11028,182 @@ def check_doc_gate_ids(rep, paths, docgid_counts=None):
             add(rep, 'docs', 'WARN', 'A114-doc-gate-id',
                 f'{name} points a reader at gates/{cited}/, but no such gate directory is in the '
                 f'archive; the analysis cites a measurement that cannot be opened', path)
+
+
+def _a115_input_defaults(flow):
+    """Map the ``workflow_dispatch`` input names to their declared defaults."""
+    out = {}
+    start = flow.find('\n    inputs:')
+    if start < 0:
+        return out
+    block = flow[start + 1:]
+    end = block.find('\npermissions:')
+    if end > 0:
+        block = block[:end]
+    name = None
+    for line in block.splitlines():
+        head = re.match(r'^      ([A-Za-z_][\w-]*):\s*$', line)
+        if head:
+            name = head.group(1)
+            continue
+        hit = re.match(r'^        default:\s*"?([^"\n]+?)"?\s*$', line)
+        if hit and name:
+            out[name] = hit.group(1).strip()
+    return out
+
+
+def _a115_flag(call, flag):
+    """Return the raw token ``--flag`` is given in a workflow gate call."""
+    hit = re.search(r'--' + re.escape(flag) + r'(?:\s+("[^"]*"|\S+))?', call)
+    if not hit:
+        return None
+    return hit.group(1)
+
+
+def _a115_resolve(raw, inputs):
+    """Resolve a ``${{ inputs.X }}`` token to that input's default."""
+    if not raw:
+        return None
+    token = raw.strip().strip('"')
+    if 'inputs.' in token:
+        named = re.search(r'inputs\.(\w+)', token)
+        if not named:
+            return None
+        return inputs.get(named.group(1))
+    return token
+
+
+def check_workflow_gate_settings(rep, paths, wfset_counts=None):
+    """A115: the gate the CI workflow dispatches must carry the gate's settings.
+
+    ``.github/workflows/perf-gate.yml`` is the only automated path that stamps a
+    real gate, and every value it hands ``scripts/run_gate.py`` lives in that
+    file: ``--reps 1``, ``--rounds "${{ inputs.rounds }}"`` and
+    ``--min-perf-index "${{ inputs.min_perf_index }}"``.  The ``rounds`` input
+    defaults to ``"2"`` while ``scripts/run_gate.py`` defaults ``--rounds`` to 4
+    and the four-round contract lives in ``docs/RELEASE_STANDARD.md``, so a
+    dispatch that leaves the field alone records a gate no release may land on.
+    A103/A105/A106/A107 re-read the documents and the tool, but nothing read the
+    workflow -- the artifact that actually decides what a dispatched run
+    measures.  This arm binds each dispatched value to the tool's own default and
+    to the command the release standard prints, and requires each input the
+    command interpolates to reach the command line.
+    """
+    wfset_counts = wfset_counts if wfset_counts is not None else []
+    wfset_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    workflow = os.path.join(repo, A115_WF)
+    doc = os.path.join(repo, A115_DOC)
+    writer = os.path.join(repo, A115_GATE)
+    if not (os.path.isfile(workflow) and os.path.isfile(doc) and os.path.isfile(writer)):
+        return
+    try:
+        with open(workflow, encoding='utf-8') as f:
+            flow = f.read()
+        with open(doc, encoding='utf-8') as f:
+            text = f.read()
+        with open(writer, encoding='utf-8') as f:
+            source = f.read()
+    except OSError:
+        return
+    m = A115_CALL.search(flow)
+    wfset_counts[0] += 1
+    if not m:
+        wfset_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A115-workflow-gate-setting',
+            f'{A115_WF} no longer dispatches scripts/run_gate.py, so the only automated gate '
+            f'path cannot be compared with the gate it is meant to run', workflow)
+        return
+    call = m.group(1)
+    inputs = _a115_input_defaults(flow)
+    documented = A115_CALL.search(text)
+    doc_call = documented.group(1) if documented else ''
+
+    def gate_default(flag):
+        hit = re.search(r'add_argument\("--' + re.escape(flag) + r'",[^)]*?default=([^,)\n]+)',
+                        source)
+        if not hit:
+            return None
+        return hit.group(1).strip().strip('"')
+
+    def numeric(a, b):
+        try:
+            return float(a) == float(b)
+        except (TypeError, ValueError):
+            return False
+
+    # Each dispatched value must equal the tool's own default.  ``rounds`` is
+    # the one the workflow currently undercuts; the rest agree.
+    for flag, label, input_name in (('rounds', 'rounds', 'rounds'),
+                                    ('reps', 'reps', None),
+                                    ('min-perf-index', 'min_perf_index', 'min_perf_index')):
+        wfset_counts[0] += 1
+        want = gate_default(flag)
+        got = _a115_resolve(_a115_flag(call, flag), inputs)
+        if want is None or got is None:
+            wfset_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A115-workflow-gate-setting',
+                f'{A115_WF} and {A115_GATE} no longer both state {label}; the gate CI '
+                f'dispatches cannot be compared with the gate the tool runs',
+                workflow if got is None else writer)
+            continue
+        wfset_counts[1] += 1
+        if numeric(got, want):
+            continue
+        wfset_counts[2] += 1
+        stated = inputs.get(input_name) if input_name else None
+        where = f' (its {input_name} input defaults to {stated!r})' if stated is not None else ''
+        add(rep, 'docs', 'WARN', 'A115-workflow-gate-setting',
+            f'{A115_WF} dispatches {label}={got}{where}, but {A115_GATE} defaults --{flag} to '
+            f'{want}; a dispatch that leaves the field alone records a gate under settings the '
+            f'release contract does not land on', workflow)
+
+    # The two inputs must actually reach the command line: an input an operator
+    # can raise is worthless if the step hard-codes a literal instead.
+    for flag, name in (('rounds', 'rounds'), ('min-perf-index', 'min_perf_index')):
+        wfset_counts[0] += 1
+        raw = _a115_flag(call, flag) or ''
+        if 'inputs.' in raw and name in inputs:
+            wfset_counts[1] += 1
+            continue
+        wfset_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A115-workflow-gate-setting',
+            f'{A115_WF} no longer interpolates its {name!r} input into --{flag}, so the value '
+            f'an operator selects in the Actions page never reaches the gate command', workflow)
+
+    wfset_counts[0] += 1
+    if '--accuracy' in call and re.search(r'add_argument\("--accuracy"', source):
+        wfset_counts[1] += 1
+    else:
+        wfset_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A115-workflow-gate-setting',
+            f'{A115_WF} no longer passes --accuracy, or {A115_GATE} no longer defines it, so a '
+            f'dispatched gate would stamp no 12/12 accuracy measurement', workflow)
+
+    # The reference and the model path the workflow measures against must be the
+    # ones the release standard documents.
+    for flag, label in (('baseline-ref', 'baseline ref'), ('model', 'model path')):
+        wfset_counts[0] += 1
+        want = _a115_flag(doc_call, flag)
+        got = _a115_flag(call, flag)
+        if want is None or got is None:
+            wfset_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A115-workflow-gate-setting',
+                f'{A115_WF} and {A115_DOC} no longer both state --{flag}; the gate CI '
+                f'dispatches cannot be compared with the command the standard prints',
+                workflow if got is None else doc)
+            continue
+        wfset_counts[1] += 1
+        if want.strip('"') == got.strip('"'):
+            continue
+        wfset_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A115-workflow-gate-setting',
+            f'{A115_WF} runs the gate against {label} {got} while {A115_DOC} prints {want}; a '
+            f'dispatched run would measure a different {label} than the release standard names',
+            workflow)
 
 
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
@@ -12278,7 +12458,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         dref_counts=None,
         ballot_counts=None,
         basiscit_counts=None,
-        docgid_counts=None):
+        docgid_counts=None,
+        wfset_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -12686,6 +12867,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ballot_evidence(rep, paths, ballot_counts)
     check_basis_citations(rep, paths, basiscit_counts)
     check_doc_gate_ids(rep, paths, docgid_counts)
+    check_workflow_gate_settings(rep, paths, wfset_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -12861,6 +13043,7 @@ def main(argv=None):
     ballot_counts = []
     basiscit_counts = []
     docgid_counts = []
+    wfset_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -12927,7 +13110,8 @@ def main(argv=None):
         dref_counts=dref_counts,
         ballot_counts=ballot_counts,
         basiscit_counts=basiscit_counts,
-        docgid_counts=docgid_counts)
+        docgid_counts=docgid_counts,
+        wfset_counts=wfset_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -13183,6 +13367,9 @@ def main(argv=None):
           f"{basiscit_counts[1]} resolving to a ledger row in the archive, {basiscit_counts[2]} missing")
     print(f"doc-gate-ids: {docgid_counts[0]} gate id(s) cited by a document under docs/, "
           f"{docgid_counts[1]} resolving to a gate directory, {docgid_counts[2]} missing")
+    print(f"workflow-gate-settings: {wfset_counts[0]} setting(s) read, "
+          f"{wfset_counts[1]} matching the gate tool and the release standard, "
+          f"{wfset_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
