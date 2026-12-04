@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T17:22:01+0800",
+ "generated_at": "2026-12-04T17:23:47+0800",
  "git": {
-  "branch": "bench-dev-improved-172002-r2-agent1",
-  "head_sha": "4952d337",
-  "head_subject": "check: A88 replay the published benchmark report from its writer"
+  "branch": "prerelease",
+  "head_sha": "ff71b24b",
+  "head_subject": "bench: 172002-r2 release-safety record (no gate, results report arm)"
  },
  "summary": {
   "cycles": 490,
