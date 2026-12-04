@@ -9806,6 +9806,67 @@ def _stamp_key(text):
     return datetime.datetime.min
 
 
+def check_ledger_identities(rep, paths, ledid_counts=None):
+    """A95: a ledger row's run id must be its own file name, and only its own.
+
+    Every join in this checker walks ``benchmarks/ledger/*.json`` and trusts the
+    ``run_id`` inside each row: the gate registry, the version catalogue, the
+    dashboard tallies and the ledger digest all key on it.  Nothing re-read the
+    file name, so a row copied to a second name (``cp 033005.json 033005-r2.json``,
+    the obvious way to "retry" a cycle by hand) adds a second row claiming the
+    same run: counts grow, the duplicate is invisible, and every tally that keys
+    on ``run_id`` silently counts one cycle twice.  This arm requires each row to
+    be a JSON object whose ``run_id`` equals its own file stem, and requires the
+    run ids to be unique across the archive.  Directory entries that are not
+    ``*.json`` are not rows and are not counted.
+    """
+    ledid_counts = ledid_counts if ledid_counts is not None else []
+    ledid_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    seen = {}
+    for name in sorted(os.listdir(root)):
+        if not name.endswith('.json'):
+            continue
+        path = os.path.join(root, name)
+        stem = name[:-5]
+        ledid_counts[0] += 1
+        try:
+            with open(path, encoding='utf-8') as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            ledid_counts[2] += 1
+            add(rep, '-', 'WARN', 'A95-ledger-identity-drift',
+                f"benchmarks/ledger/{name} is not readable JSON, so the run it claims to record "
+                f"cannot be identified; every join in this checker keys on that row", path)
+            continue
+        if not isinstance(row, dict):
+            ledid_counts[2] += 1
+            add(rep, '-', 'WARN', 'A95-ledger-identity-drift',
+                f"benchmarks/ledger/{name} holds a {type(row).__name__}, not a row object, so it "
+                f"carries no run id to join on", path)
+            continue
+        run_id = row.get('run_id')
+        ledid_counts[1] += 1
+        if run_id != stem:
+            ledid_counts[2] += 1
+            add(rep, '-', 'WARN', 'A95-ledger-identity-drift',
+                f"benchmarks/ledger/{name} records run_id {run_id!r}, not {stem!r}; a row that "
+                f"lives under one name and claims another is counted twice by every tally keyed "
+                f"on the id (or not at all by the ones keyed on the name)", path)
+        ledid_counts[1] += 1
+        if run_id in seen:
+            ledid_counts[2] += 1
+            add(rep, '-', 'WARN', 'A95-ledger-identity-drift',
+                f"run_id {run_id!r} appears in both benchmarks/ledger/{seen[run_id]} and "
+                f"benchmarks/ledger/{name}; two files claiming one run double every count in the "
+                f"archive, and no later check can tell which one the gate actually measured",
+                path)
+        else:
+            seen[run_id] = name
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -10689,7 +10750,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         bmdoc_counts=None,
         dashtal_counts=None,
         verprov_counts=None,
-        catfresh_counts=None):
+        catfresh_counts=None,
+        ledid_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -10857,6 +10919,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     verprov_counts[:] = [0, 0, 0]
     catfresh_counts = catfresh_counts if catfresh_counts is not None else []
     catfresh_counts[:] = [0, 0, 0]
+    ledid_counts = ledid_counts if ledid_counts is not None else []
+    ledid_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -11043,6 +11107,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_dashboard_tallies(rep, paths, dashtal_counts)
     check_version_provenance(rep, paths, verprov_counts)
     check_catalogue_freshness(rep, paths, catfresh_counts)
+    check_ledger_identities(rep, paths, ledid_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -11198,6 +11263,7 @@ def main(argv=None):
     dashtal_counts = []
     verprov_counts = []
     catfresh_counts = []
+    ledid_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -11244,7 +11310,8 @@ def main(argv=None):
         bmdoc_counts=bmdoc_counts,
         dashtal_counts=dashtal_counts,
         verprov_counts=verprov_counts,
-        catfresh_counts=catfresh_counts)
+        catfresh_counts=catfresh_counts,
+        ledid_counts=ledid_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -11444,6 +11511,9 @@ def main(argv=None):
     print(f"catalogue-clock: {catfresh_counts[0]} dated version(s) read, "
           f"updated_at compared with the newest entry, "
           f"{catfresh_counts[2]} drift")
+    print(f"ledger-identities: {ledid_counts[0]} ledger file(s) read, "
+          f"{ledid_counts[1]} identity check(s) against their own names, "
+          f"{ledid_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
