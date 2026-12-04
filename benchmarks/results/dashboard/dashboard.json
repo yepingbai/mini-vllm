@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T19:15:16+0800",
+ "generated_at": "2026-12-04T19:20:48+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "6343fdf4",
-  "head_subject": "bench: publish artifacts for 191001-r3 (v011)"
+  "branch": "bench-dev-improved-192001-r2-agent1",
+  "head_sha": "07856ae5",
+  "head_subject": "evidence: A101 the cycle prompt's inline commands must still run (12 scripts, 18 flags, 0 drift)"
  },
  "summary": {
-  "cycles": 501,
+  "cycles": 502,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6023,6 +6023,18 @@
    "n": 501,
    "run_id": "191001-r3",
    "created_at": "2026-12-04T19:11:47+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 502,
+   "run_id": "192001-r2",
+   "created_at": "2026-12-04T19:20:46+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
