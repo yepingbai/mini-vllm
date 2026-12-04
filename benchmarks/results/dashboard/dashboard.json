@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T19:40:48+0800",
+ "generated_at": "2026-12-04T19:44:08+0800",
  "git": {
-  "branch": "bench-dev-improved-194001-r2-agent1",
-  "head_sha": "2ce4e2a4",
-  "head_subject": "evidence: A103 the release standard's threshold table must equal the gate code (5 thresholds, 0 drift)"
+  "branch": "prerelease",
+  "head_sha": "686b58fc",
+  "head_subject": "cycle 194001-r2: artifacts, ledger row, A103 release-thresholds arm"
  },
  "summary": {
   "cycles": 504,
