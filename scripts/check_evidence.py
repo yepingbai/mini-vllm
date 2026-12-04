@@ -12947,6 +12947,110 @@ def check_accuracy_case_exact(rep, paths, accexact_counts=None):
             path, loc(path, '"exact"'))
 
 
+A148_CASE_RATIO = {
+    "decode_b1": "ratio_tok_s",
+    "decode_b8": "ratio_tok_s",
+    A82_PREFILL_PROMPT_NAME: "ratio_ttft_base_over_candidate",
+}
+
+
+def check_comparison_metric_shape(rep, paths, cmpshape_counts=None):
+    """A148: a case's pooled block must state the ratio its case is judged on.
+
+    ``comparison.json`` pools each case into one block, and every reader of that
+    block takes the fields it names: A11 replays ``baseline``/``candidate`` into
+    the row, A65 divides the per-case ratios into the round's ``perf_index``, and
+    the release gate compares the pooled ratio against its case floor.  A block
+    that stored a decode ratio under the prefill key -- or lost its ``ratio``
+    key altogether -- would leave the arms reading a field that is absent, and
+    each of them skips what it cannot find rather than reporting it.
+
+    The archive states exactly one shape per case: the two decode cases pool a
+    throughput ratio under ``ratio_tok_s``, while ``prefill_512`` pools a latency
+    ratio under ``ratio_ttft_base_over_candidate`` (207 blocks over 69
+    comparisons, no exception), and in every one of those blocks the two sides
+    are objects stating the same nine measurements.  The arm asks every pooled
+    frozen-case block to state exactly ``baseline``, ``candidate`` and that
+    case's ratio key, the ratio to be a finite positive number, and the two sides
+    to be blocks that agree on the measurements they state and each report a
+    positive integer ``samples``.  A comparison whose ``metrics`` is not an
+    object is left to A140, which already reports its case set.
+
+    ``cmpshape_counts`` is [case blocks read, blocks compared, drifted].
+    """
+    cmpshape_counts = cmpshape_counts if cmpshape_counts is not None else []
+    cmpshape_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        metrics = data.get("metrics") if isinstance(data, dict) else None
+        if not isinstance(metrics, dict):
+            continue
+        problems = []
+        for case in A11_CASES:
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                continue
+            cmpshape_counts[0] += 1
+            cmpshape_counts[1] += 1
+            ratio = A148_CASE_RATIO[case]
+            want = {"baseline", "candidate", ratio}
+            stated = set(str(k) for k in block)
+            if stated != want:
+                cmpshape_counts[2] += 1
+                problems.append("%s states %s"
+                                % (case, _a140_case_diff(stated, want)))
+                continue
+            bad = []
+            value = block.get(ratio)
+            if (isinstance(value, bool)
+                    or not isinstance(value, (int, float))
+                    or not math.isfinite(float(value))
+                    or float(value) <= 0.0):
+                bad.append("%s=%r" % (ratio, value))
+            sides = {}
+            for side in ("baseline", "candidate"):
+                stated_side = block.get(side)
+                if not isinstance(stated_side, dict) or not stated_side:
+                    bad.append("%s is not a block" % side)
+                    continue
+                sides[side] = set(str(k) for k in stated_side)
+                samples = stated_side.get("samples")
+                if (isinstance(samples, bool)
+                        or not isinstance(samples, int) or samples <= 0):
+                    bad.append("%s.samples=%r" % (side, samples))
+            if len(sides) == 2 and sides["baseline"] != sides["candidate"]:
+                bad.append("baseline states %s"
+                           % _a140_case_diff(sides["baseline"],
+                                             sides["candidate"]))
+            if bad:
+                cmpshape_counts[2] += 1
+                problems.append("%s states %s" % (case, ", ".join(bad)))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A148-comparison-metric-shape",
+            "%s/comparison.json pools a case in a shape its own ratio cannot be "
+            "read from: %s; A11/A65 and the release gate each look a field up by "
+            "name and skip what is missing, so a block that moved or lost its "
+            "ratio is judged on the fields it kept -- the artifact is immutable, "
+            "so the drift stays advisory"
+            % (name, "; ".join(problems)),
+            path, loc(path, '"metrics"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -15021,7 +15125,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         accprov_counts=None, embacc_counts=None, acccov_counts=None,
         perfcov_counts=None, goldptr_counts=None, rowcov_counts=None,
         csvcov_counts=None, mancov_counts=None, rawcov_counts=None,
-        rawshape_counts=None, accexact_counts=None):
+        rawshape_counts=None, accexact_counts=None, cmpshape_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -15462,6 +15566,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_raw_case_coverage(rep, paths, rawcov_counts)
     check_raw_sample_shape(rep, paths, rawshape_counts)
     check_accuracy_case_exact(rep, paths, accexact_counts)
+    check_comparison_metric_shape(rep, paths, cmpshape_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -15670,6 +15775,7 @@ def main(argv=None):
     rawcov_counts = []
     rawshape_counts = []
     accexact_counts = []
+    cmpshape_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -15767,7 +15873,8 @@ def main(argv=None):
         mancov_counts=mancov_counts,
         rawcov_counts=rawcov_counts,
         rawshape_counts=rawshape_counts,
-        accexact_counts=accexact_counts)
+        accexact_counts=accexact_counts,
+        cmpshape_counts=cmpshape_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -16104,6 +16211,9 @@ def main(argv=None):
     print(f"accuracy-case-exact: {accexact_counts[0]} case entry(s) with both id "
           f"lists, {accexact_counts[1]} flag(s) compared with the ids, "
           f"{accexact_counts[2]} drifted")
+    print(f"comparison-metric-shape: {cmpshape_counts[0]} pooled case block(s) "
+          f"read, {cmpshape_counts[1]} compared with its case's ratio shape, "
+          f"{cmpshape_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
