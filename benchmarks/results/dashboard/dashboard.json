@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T19:44:08+0800",
+ "generated_at": "2026-12-04T19:44:09+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "686b58fc",
-  "head_subject": "cycle 194001-r2: artifacts, ledger row, A103 release-thresholds arm"
+  "head_sha": "bc756bfe",
+  "head_subject": "bench: publish artifacts for 194001-r2 (v011)"
  },
  "summary": {
   "cycles": 504,
