@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T04:24:24+0800",
+ "generated_at": "2026-12-05T04:33:36+0800",
  "git": {
-  "branch": "bench-dev-improved-042002-agent1",
-  "head_sha": "6904484c",
-  "head_subject": "check_evidence: A150 binds a row's G3_performance bit to its own decision"
+  "branch": "bench-dev-improved-043001-agent1",
+  "head_sha": "0c18ef55",
+  "head_subject": "check_evidence: A151 requires a comparison round to state its three cases"
  },
  "summary": {
-  "cycles": 556,
+  "cycles": 557,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6683,6 +6683,18 @@
    "n": 556,
    "run_id": "042002",
    "created_at": "2026-12-05T04:24:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 557,
+   "run_id": "043001",
+   "created_at": "2026-12-05T04:33:35+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

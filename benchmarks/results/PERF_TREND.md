@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 556**
+- accepted / 总轮次：**11 / 557**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -578,6 +578,7 @@
 | 554 | `040004` | 2026-12-05T04:01:29 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a pooled case block's own shape is now checked. A148 requires every comparison.json case block to state exactly baseline, candidate and that case's ratio key (ratio_tok_s for decode_b1 and decode_b8, ratio_ttft_base_over_candidate for prefill_512), the ratio to be a finite positive number, and the two sides to be blocks that agree on their measurements and each report a positive integer samples. No threshold, no golden byte and no measurement path changed. |
 | 555 | `041003` | 2026-12-05T04:11:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a pooled side's own measurement shape is now checked. A149 requires every comparison.json case side to state exactly the nine measurements, decode_tok_s null exactly for prefill_512, finite numbers in the remaining scalars, non-empty lists of finite numbers in primary_tok_s_values and ttft_values, and a positive integer samples. No threshold, no golden byte and no measurement path changed. |
 | 556 | `042002` | 2026-12-05T04:24:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a row's own G3 bit is now checked against its decision. A150 requires every ledger row whose gates.G3_performance is a boolean to state true exactly when decision is 'accepted'; a null bit, a missing bit or a missing gates block is the 'not evaluated' shape and is skipped. No threshold, no golden byte and no measurement path changed. |
+| 557 | `043001` | 2026-12-05T04:33:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a comparison round's own case coverage is now checked. A151 requires every entry of comparison.json's rounds array to state a finite number for decode_b1, decode_b8 and prefill_512, the three ratios the round's index and the release's index divide. No threshold, no golden byte and no measurement path changed. |
 
 ## 读图规则
 
