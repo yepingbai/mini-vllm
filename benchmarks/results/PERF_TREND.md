@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 550**
+- accepted / 总轮次：**11 / 551**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -572,6 +572,7 @@
 | 548 | `030003` | 2026-12-05T03:01:02 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety lane: A143 requires every version bundle's metrics.csv to print all three cases, so a frozen bundle can no longer be certified on the subset it kept. No perf variable, no gate run, 11 bundles compared, 0 drifted. |
 | 549 | `031107` | 2026-12-05T03:11:59 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety lane: A144 binds a bundle manifest's case block to the three cases and to its sibling metrics.csv, so a frozen bundle can no longer report an index over three cases while showing two. No perf variable, no gate run, 11 manifests and 22 case sets compared, 0 drifted. |
 | 550 | `032001` | 2026-12-05T03:20:56 | rejected | 1.000 | — → — | — → — | — → — | None/None | construction timeout: no construction commit inside the T+6 window (acquired 19:20:01; the deadline passed at 19:26 while the candidate survey was still running). Measured and refused, in order: (1) a gate directory's companion-file completeness -- measured, the archive's 517 gate dirs hold 94 distinct file inventories (162 carry no_gate.json + proposals_decision.json + pytest.json, 142 carry only no_gate.json + pytest.json, 45 add accuracy.json), because older cycles legitimately stored subsets, so no single required set binds them; (2) a pytest.json new_tests node id must name a def its file still holds -- already owned by A58; (3) a ledger row's stored rounds must each carry every case the row declares -- already owned by A81; (4) comparison.json's metrics keys and config.cases against the frozen three -- landed as A140 in 023003; (5) versions/vNNN metrics.csv and manifest.json case blocks -- landed as A143/A144 in 030003 and 031107. The one live lane left open is raw.json: 65 gate dirs store a baseline/candidate block whose per-case coverage no arm asserts, deferred rather than refused. |
+| 551 | `033002` | 2026-12-05T03:31:18 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a gate's raw sample store is now bound to the three cases. A145 requires every gates/<id>/raw.json to carry both the baseline and the candidate block, and each block to hold exactly decode_b1, decode_b8 and prefill_512 with at least one stored sample per case. No threshold, no golden byte and no measurement path changed. |
 
 ## 读图规则
 
