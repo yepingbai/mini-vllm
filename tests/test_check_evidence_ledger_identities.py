@@ -64,3 +64,12 @@ def test_non_json_entries_are_not_rows(tmp_path):
     (repo / "benchmarks" / "ledger" / "notes.txt").write_text("x", encoding="utf-8")
     rep, counts = _scan(repo)
     assert rep == [] and counts[0] == 1
+
+
+def test_a_missing_archive_is_left_to_the_unscanned_error(tmp_path):
+    """A deleted ledger is A10's fail-closed error; this arm stays silent."""
+    repo = _repo(tmp_path, {"001.json": {"run_id": "001"}})
+    import shutil
+    shutil.rmtree(repo / "benchmarks" / "ledger")
+    rep, counts = _scan(repo)
+    assert rep == [] and counts == [0, 0, 0]

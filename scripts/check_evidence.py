@@ -9823,7 +9823,10 @@ def check_ledger_identities(rep, paths, ledid_counts=None):
     ledid_counts = ledid_counts if ledid_counts is not None else []
     ledid_counts[:] = [0, 0, 0]
     root = ledger_root(paths)
-    if root is None:
+    # An archive that is not there at all is A10's error to report, not this
+    # arm's: every ledger arm stays silent so the erased-archive test still sees
+    # exactly one failure.
+    if root is None or not os.path.isdir(root):
         return
     seen = {}
     for name in sorted(os.listdir(root)):
