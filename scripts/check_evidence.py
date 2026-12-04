@@ -10270,6 +10270,85 @@ def check_ledger_archive_claims(rep, paths, lclaim_counts=None):
 
 
 
+
+A105_DOC = 'docs/RELEASE_STANDARD.md'
+A105_WRITER = 'scripts/run_gate.py'
+#: label -> (regex over the standard, argparse flag, kind); every number the
+#: regex finds must equal the flag's default ('int' or 'float').
+A105_CLAIMS = (
+    ('sentinel-min-ratio', re.compile(r'--sentinel-min-ratio\s+([\d.]+)'), 'sentinel-min-ratio', float),
+    ('sentinel-max-cv', re.compile(r'--sentinel-max-cv\s+([\d.]+)'), 'sentinel-max-cv', float),
+    ('burn-in', re.compile(r'--burn-in`[^\n]*?默认\s*(\d+)'), 'burn-in', int),
+    ('rounds', re.compile(r'(\d+)\s*个\s*round'), 'rounds', int),
+    ('samples per round and side', re.compile(r'每轮每侧[^\n]{0,6}?(\d+)\s*个样本'), 'min-samples', int),
+)
+
+
+def _a105_defaults(source):
+    """Map flag name -> the default run_gate.py gives it."""
+    values = {}
+    for _label, _pattern, flag, cast in A105_CLAIMS:
+        m = re.search(r'add_argument\("--' + re.escape(flag) + r'",\s*type=(?:int|float),\s*default=([\d.]+)\s*[,)]',
+                      source)
+        if m:
+            values[flag] = cast(float(m.group(1))) if cast is int else cast(m.group(1))
+    return values
+
+
+def check_release_parameters(rep, paths, relpar_counts=None):
+    """A105: the gate settings the standard documents must equal their defaults.
+
+    Beyond the pass/fail bars A103 compares, ``docs/RELEASE_STANDARD.md`` also
+    spells the *operating* parameters a reviewer is told the gate used: the
+    sentinel pair (``--sentinel-min-ratio 0.90 --sentinel-max-cv 0.20``), the
+    ``--burn-in`` default of 1, "4 个 round" and "每轮每侧 2 个样本".  Those numbers
+    live in prose and in a fenced example, and nothing re-read them -- a default
+    changed in ``scripts/run_gate.py`` leaves the standard describing a sampling
+    protocol the gate no longer runs, which is exactly the kind of statement a
+    reviewer cannot check.  This arm extracts every stated value and requires it
+    to equal the argparse default that enforces it.
+    """
+    relpar_counts = relpar_counts if relpar_counts is not None else []
+    relpar_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    doc = os.path.join(repo, A105_DOC)
+    writer = os.path.join(repo, A105_WRITER)
+    if not os.path.isfile(doc) or not os.path.isfile(writer):
+        return
+    try:
+        with open(doc, encoding='utf-8') as f:
+            text = f.read()
+        with open(writer, encoding='utf-8') as f:
+            source = f.read()
+    except OSError:
+        return
+    defaults = _a105_defaults(source)
+    for label, pattern, flag, cast in A105_CLAIMS:
+        relpar_counts[0] += 1
+        stated = [cast(v) for v in pattern.findall(text)]
+        default = defaults.get(flag)
+        if not stated or default is None:
+            relpar_counts[2] += 1
+            missing = A105_DOC if not stated else A105_WRITER
+            add(rep, 'docs', 'WARN', 'A105-release-parameter-drift',
+                f'{missing} no longer states the {label} setting that the other side carries; a sampling '
+                f'protocol documented in one place and run in another cannot be checked by a reader of '
+                f'either', doc if not stated else writer)
+            continue
+        for value in sorted(set(stated)):
+            relpar_counts[1] += 1
+            if value == default:
+                continue
+            relpar_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A105-release-parameter-drift',
+                f'{A105_DOC} states {label} = {value:g}, but {A105_WRITER} defaults --{flag} to '
+                f'{default:g}; the standard describes a gate setting the gate does not use', doc)
+
+
+
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
     """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
 
@@ -11512,7 +11591,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         pcmd_counts=None,
         dcmd_counts=None,
         relth_counts=None,
-        lclaim_counts=None):
+        lclaim_counts=None,
+        relpar_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -11700,6 +11780,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     relth_counts[:] = [0, 0, 0]
     lclaim_counts = lclaim_counts if lclaim_counts is not None else []
     lclaim_counts[:] = [0, 0, 0]
+    relpar_counts = relpar_counts if relpar_counts is not None else []
+    relpar_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -11896,6 +11978,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_docs_commands(rep, paths, dcmd_counts)
     check_release_thresholds(rep, paths, relth_counts)
     check_ledger_archive_claims(rep, paths, lclaim_counts)
+    check_release_parameters(rep, paths, relpar_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -12061,6 +12144,7 @@ def main(argv=None):
     dcmd_counts = []
     relth_counts = []
     lclaim_counts = []
+    relpar_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -12117,7 +12201,8 @@ def main(argv=None):
         pcmd_counts=pcmd_counts,
         dcmd_counts=dcmd_counts,
         relth_counts=relth_counts,
-        lclaim_counts=lclaim_counts)
+        lclaim_counts=lclaim_counts,
+        relpar_counts=relpar_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -12347,6 +12432,9 @@ def main(argv=None):
     print(f"ledger-archive-claims: {lclaim_counts[0]} archive-count claim(s) read, "
           f"{lclaim_counts[1]} matching the row's own position, "
           f"{lclaim_counts[2]} drift")
+    print(f"release-parameters: {relpar_counts[0]} documented setting(s) read, "
+          f"{relpar_counts[1]} stated value(s) compared with the gate defaults, "
+          f"{relpar_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
