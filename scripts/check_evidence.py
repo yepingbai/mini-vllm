@@ -8231,6 +8231,111 @@ def check_round_inventory(rep, paths, rounds_counts=None):
             f"advisory",
             rec, loc(rec, '"rounds"'))
 
+def _a81_ratio(value):
+    """A usable ratio: a finite positive number, as ``decide`` requires."""
+    if not num(value):
+        return None
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(out) or out <= 0:
+        return None
+    return out
+
+
+def check_round_completeness(rep, paths, rcomp_counts=None):
+    """A81: every stored round must carry all the cases the row declares.
+
+    A65 divides a round's three case ratios to see whether the round's
+    ``perf_index`` follows from them -- but it *skips* a round that lost a case
+    (``if any(r is None for r in ratios): continue``), because a missing ratio
+    cannot be divided.  Nothing else asserts that a round entry is complete: A11
+    replays the pooled metrics of accepted rows, A80 checks how many entries a row
+    keeps and how they are numbered, and A65 only judges the ones that happen to
+    hold a usable number.  A round that dropped ``prefill_512`` would therefore be
+    the one round no arm reads, while the row still counts it toward the four
+    passes its verdict is drawn from -- it would feed the sample count, the A/A
+    dispersion and the reported index without ever being checked.
+
+    A81 asks of every stored round that each case the row declares in
+    ``config.cases`` (falling back to the pooled ``metrics`` keys) is present as a
+    finite positive number, and that the round carries a finite ``perf_index``.  A
+    row that declares no cases and stores no metrics is skipped rather than
+    accused.
+
+    ``rcomp_counts`` is [rows with rounds, identities compared, drift].
+    """
+    rcomp_counts = rcomp_counts if rcomp_counts is not None else []
+    rcomp_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    if not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        run_id = d.get('run_id')
+        stored = d.get('rounds')
+        if not isinstance(run_id, str) or not run_id:
+            continue
+        if not isinstance(stored, list) or not stored:
+            continue
+        config = d.get('config') if isinstance(d.get('config'), dict) else {}
+        cases = config.get('cases')
+        if not isinstance(cases, list) or not cases:
+            metrics = d.get('metrics')
+            cases = sorted(metrics) if isinstance(metrics, dict) else []
+        if not cases:
+            continue
+        rcomp_counts[0] += 1
+        for row in stored:
+            if not isinstance(row, dict):
+                rcomp_counts[1] += 1
+                rcomp_counts[2] += 1
+                add(rep, run_id, 'WARN', 'A81-round-incomplete',
+                    f"{run_id} stores a round entry that is not an object "
+                    f"({row!r}); a round no arm can read is still counted in the "
+                    f"row's sample size, so its passes are judged without being "
+                    f"checked -- the row is immutable, so the miss stays advisory",
+                    rec, loc(rec, '"rounds"'))
+                continue
+            missing = [c for c in cases if _a81_ratio(row.get(c)) is None]
+            rcomp_counts[1] += len(cases)
+            if missing:
+                rcomp_counts[2] += 1
+                add(rep, run_id, 'WARN', 'A81-round-incomplete',
+                    f"{run_id}'s round {row.get('round')!r} does not state a usable "
+                    f"ratio for {missing!r} though the row declares {list(cases)!r}; "
+                    f"A65 skips a round that lost a case, so this round's passes "
+                    f"count toward the sample size and the reported index while never "
+                    f"being divided -- the row is immutable, so the miss stays "
+                    f"advisory",
+                    rec, loc(rec, '"rounds"'))
+            rcomp_counts[1] += 1
+            index = row.get('perf_index')
+            if num(index) and math.isfinite(float(index)):
+                continue
+            rcomp_counts[2] += 1
+            add(rep, run_id, 'WARN', 'A81-round-incomplete',
+                f"{run_id}'s round {row.get('round')!r} carries no finite "
+                f"perf_index ({index!r}); A65 needs the round's own number to check "
+                f"that its ratios produce it, so an indexless round is a pass whose "
+                f"contribution to the verdict cannot be verified -- the row is "
+                f"immutable, so the miss stays advisory",
+                rec, loc(rec, '"rounds"'))
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -9105,7 +9210,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gcond_counts=None, sample_counts=None, script_counts=None,
         prov_counts=None, argv_counts=None, matrix_counts=None,
         ttft_counts=None, tput_counts=None, scount_counts=None,
-        rounds_counts=None):
+        rounds_counts=None, rcomp_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -9247,6 +9352,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     scount_counts[:] = [0, 0, 0]
     rounds_counts = rounds_counts if rounds_counts is not None else []
     rounds_counts[:] = [0, 0, 0]
+    rcomp_counts = rcomp_counts if rcomp_counts is not None else []
+    rcomp_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -9417,6 +9524,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_throughput_median(rep, paths, tput_counts)
     check_sample_count(rep, paths, scount_counts)
     check_round_inventory(rep, paths, rounds_counts)
+    check_round_completeness(rep, paths, rcomp_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -9559,6 +9667,7 @@ def main(argv=None):
     tput_counts = []
     scount_counts = []
     rounds_counts = []
+    rcomp_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -9596,7 +9705,8 @@ def main(argv=None):
         argv_counts=argv_counts,
         matrix_counts=matrix_counts,
         ttft_counts=ttft_counts, tput_counts=tput_counts,
-        scount_counts=scount_counts, rounds_counts=rounds_counts)
+        scount_counts=scount_counts, rounds_counts=rounds_counts,
+        rcomp_counts=rcomp_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -9761,6 +9871,9 @@ def main(argv=None):
     print(f"round-inventory: {rounds_counts[0]} row(s) with stored rounds, "
           f"{rounds_counts[1]} identit(ies) compared with config.rounds, "
           f"{rounds_counts[2]} drift")
+    print(f"round-completeness: {rcomp_counts[0]} row(s) with stored rounds, "
+          f"{rcomp_counts[1]} identit(ies) compared with the declared cases, "
+          f"{rcomp_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
