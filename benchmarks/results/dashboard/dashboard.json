@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T06:41:02+0800",
+ "generated_at": "2026-12-05T06:53:58+0800",
  "git": {
-  "branch": "bench-dev-improved-064003-agent1",
-  "head_sha": "e58d8c1f",
-  "head_subject": "wip(check): A164 pairs a comparison's dirty flag with its ledger row"
+  "branch": "bench-dev-improved-065002-agent1",
+  "head_sha": "49aca139",
+  "head_subject": "bookkeeping: align README test count with collection"
  },
  "summary": {
-  "cycles": 570,
+  "cycles": 571,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6851,6 +6851,18 @@
    "n": 570,
    "run_id": "064003",
    "created_at": "2026-12-05T06:40:57+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 571,
+   "run_id": "065002",
+   "created_at": "2026-12-05T06:53:53+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
