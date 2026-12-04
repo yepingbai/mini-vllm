@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T00:13:03+0800",
+ "generated_at": "2026-12-05T00:20:59+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "930e43a2",
-  "head_subject": "bench: record cycle 001001 (construction timeout, no_gate)"
+  "branch": "bench-dev-improved-002006-agent1",
+  "head_sha": "4bb22b0a",
+  "head_subject": "check_evidence: A128 the gate's scalar must be the median of its sample"
  },
  "summary": {
-  "cycles": 531,
+  "cycles": 532,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6383,6 +6383,18 @@
    "n": 531,
    "run_id": "001001",
    "created_at": "2026-12-05T00:10:33+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 532,
+   "run_id": "002006",
+   "created_at": "2026-12-05T00:20:58+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
