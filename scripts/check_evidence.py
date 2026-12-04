@@ -5797,6 +5797,66 @@ def check_ledger_branch_exists(rep, paths, brcount_counts=None):
             row, loc(row, '"branch"'))
 
 
+def check_decision_landed_commit(rep, paths, landc_counts=None):
+    """A56: a decision's landed.commit must be a commit a reader can resolve.
+
+    ``proposals_decision.json`` records what actually landed with
+    ``approved.landed.commit``.  A19 proves the landed *files* are among the
+    artifact's changed files, but nothing reads the commit: 52 rows park the
+    placeholder ``"PENDING"`` there and the rest spell a seven-character
+    abbreviation, so the one field that says "this is the object that carries
+    the work" is either empty of meaning or too short to hand to any tool.  The
+    arm therefore asks only what a reader can check without trusting the writer:
+    a full forty-character lowercase SHA.  Resolving that object against the
+    repository is left to the reader; a spelling that cannot even be looked up
+    is the defect.  Rows are immutable, so every miss stays advisory.
+
+    ``landc_counts`` is [decision files with an approved block, landed blocks
+    stating a commit, full SHAs, flagged].
+    """
+    landc_counts = landc_counts if landc_counts is not None else []
+    landc_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(gates):
+        return
+    sha = re.compile(r'[0-9a-f]{40}\Z')
+    for name in sorted(os.listdir(gates)):
+        rec = os.path.join(gates, name, 'proposals_decision.json')
+        if not os.path.isfile(rec):
+            continue
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        approved = d.get('approved')
+        if not isinstance(approved, dict):
+            continue
+        landc_counts[0] += 1
+        landed = approved.get('landed')
+        if not isinstance(landed, dict) or 'commit' not in landed:
+            continue
+        value = landed.get('commit')
+        landc_counts[1] += 1
+        if isinstance(value, str) and sha.match(value.strip()):
+            landc_counts[2] += 1
+            continue
+        landc_counts[3] += 1
+        spelled = value.strip() if isinstance(value, str) else value
+        add(rep, name, 'WARN', 'A56-landed-commit-unresolvable',
+            f"{name} records approved.landed.commit as {spelled!r}; a reader "
+            f"cannot resolve a placeholder or an abbreviation to the object "
+            f"that carried the work, so the decision's own account of what "
+            f"landed is unverifiable as spelled -- the row is immutable, so "
+            f"the miss stays advisory", rec, loc(rec, '"landed"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -6663,7 +6723,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         regproj_counts=None, regtally_counts=None, regg4_counts=None,
         tsarith_counts=None, regev_counts=None, cfexist_counts=None,
         laperf_counts=None, ladec_counts=None, sudecl_counts=None,
-        doccite_counts=None, brcount_counts=None):
+        doccite_counts=None, brcount_counts=None, landc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -6755,6 +6815,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     doccite_counts[:] = [0, 0, 0, 0]
     brcount_counts = brcount_counts if brcount_counts is not None else []
     brcount_counts[:] = [0, 0, 0, 0]
+    landc_counts = landc_counts if landc_counts is not None else []
+    landc_counts[:] = [0, 0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -6878,6 +6940,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_doc_line_citations(rep, paths, doccite_counts)
     # A55 binds a row's branch name to a ref that still exists.
     check_ledger_branch_exists(rep, paths, brcount_counts)
+    # A56 binds a decision's landed commit to a SHA a reader can resolve.
+    check_decision_landed_commit(rep, paths, landc_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -6995,6 +7059,7 @@ def main(argv=None):
     sudecl_counts = []
     doccite_counts = []
     brcount_counts = []
+    landc_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -7019,7 +7084,8 @@ def main(argv=None):
         tsarith_counts=tsarith_counts, regev_counts=regev_counts,
         cfexist_counts=cfexist_counts, laperf_counts=laperf_counts,
         ladec_counts=ladec_counts, sudecl_counts=sudecl_counts,
-        doccite_counts=doccite_counts, brcount_counts=brcount_counts)
+        doccite_counts=doccite_counts, brcount_counts=brcount_counts,
+        landc_counts=landc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -7138,6 +7204,9 @@ def main(argv=None):
     print(f"ledger-branch: {brcount_counts[0]} row(s) state a branch, "
           f"{brcount_counts[1]} cycle branch(es) cited, {brcount_counts[2]} exist "
           f"as local refs, {brcount_counts[3]} missing")
+    print(f"decision-landed: {landc_counts[0]} decision file(s) carry an approved "
+          f"block, {landc_counts[1]} state a landed commit, {landc_counts[2]} spell "
+          f"a full SHA, {landc_counts[3]} unresolvable")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
