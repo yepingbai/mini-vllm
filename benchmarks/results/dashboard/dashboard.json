@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T15:14:35+0800",
+ "generated_at": "2026-12-04T15:16:23+0800",
  "git": {
-  "branch": "bench-dev-improved-151005-agent1",
-  "head_sha": "9974dcbe",
-  "head_subject": "check_evidence: A75 binds a row's command line to the ref, model and repo it names"
+  "branch": "prerelease",
+  "head_sha": "4074106f",
+  "head_subject": "artifacts 151005: ledger row, gate dir, registry, dashboard, trend"
  },
  "summary": {
   "cycles": 477,
