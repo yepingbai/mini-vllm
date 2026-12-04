@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T22:13:56+0800",
+ "generated_at": "2026-12-04T22:21:51+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "fd59655b",
-  "head_subject": "cycle 221001-r2: record documented-defaults cycle (no gate)"
+  "branch": "bench-dev-improved-222002-r2-agent1",
+  "head_sha": "17075cb9",
+  "head_subject": "check_evidence: A118 resolve README command invocations and file-table paths"
  },
  "summary": {
-  "cycles": 519,
+  "cycles": 520,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6239,6 +6239,18 @@
    "n": 519,
    "run_id": "221001-r2",
    "created_at": "2026-12-04T22:11:48+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 520,
+   "run_id": "222002-r2",
+   "created_at": "2026-12-04T22:21:48+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

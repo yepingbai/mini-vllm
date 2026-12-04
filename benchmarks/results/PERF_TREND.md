@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 519**
+- accepted / 总轮次：**11 / 520**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -541,6 +541,7 @@
 | 517 | `215002-r2` | 2026-12-04T21:52:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the gate the CI workflow dispatches carries the gate's own settings: perf-gate.yml's rounds input defaults to 2 while run_gate.py and the release standard require 4; the arm binds each dispatched value and each interpolated input to the tool, the standard and the input declarations; 9 settings, 8 matching, 1 drift; 8 tests; no measurement. |
 | 518 | `220001` | 2026-12-04T22:01:24 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the file:line citations documents make still point inside the file they name: docs/*.md and README.md quote positions inside the code, nothing re-read the file, so a refactor leaves a citation past the end or at a renamed file; the arm resolves each path and each cited line/range end; 55 citations, 55 resolving, 0 past the end; 8 tests; no measurement. |
 | 519 | `221001-r2` | 2026-12-04T22:11:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the defaults README.md publishes still equal the code's defaults: the sampling table, the API cap, --reps and the scenario set are claims about code that nothing re-read; the arm normalises both sides and compares; 15 defaults, 15 matching, 0 drift; 8 tests; no measurement. |
+| 520 | `222002-r2` | 2026-12-04T22:21:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the 22 python invocations and \|`path`\| table rows in README.md still resolve: the page tells a reader to run `python benchmarks/bench_cpu.py --reps N`, `python -m mini_vllm.server.bench_serving`/`api_server` and to open twelve table paths, and no arm re-reads them -- A102 binds fenced commands in docs/*.md, A117 binds the numeric defaults in the README prose, A6 binds artifact paths a ledger row names, but the README's own command lines and file table were trusted; a renamed flag, a moved script or a deleted module leaves the page advertising a command that no longer runs. The arm resolves each `python <script>` / `python -m <module>` invocation to the file and each flag to that file's add_argument, and each \|`path`\| row to the tree; 22 references read, 22 resolving, 0 missing; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 
