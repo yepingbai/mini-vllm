@@ -6577,6 +6577,130 @@ def check_gate_arithmetic(rep, paths, gatr_counts=None):
             path, loc(path, '"perf_index"'))
 
 
+A66_DISPERSION_FIELDS = (
+    # (recorded cv field, the vector it must be the dispersion of)
+    ("primary_tok_s_cv", "primary_tok_s_values"),
+    ("ttft_cv", "ttft_values"),
+)
+A66_TOL = (1e-9, 1e-12)
+
+
+def _a66_cv(values):
+    """``run_gate.cv``: population stdev over the finite positive samples."""
+    if not isinstance(values, list):
+        return None
+    clean = [v for v in values
+             if isinstance(v, (int, float)) and not isinstance(v, bool)
+             and math.isfinite(v) and v > 0]
+    if len(clean) < 2:
+        return None
+    mean = statistics.fmean(clean)
+    return statistics.pstdev(clean) / mean if mean else None
+
+
+def check_sample_dispersion(rep, paths, dispr_counts=None):
+    """A66: the dispersion a gate hard-fails on must be its own samples'.
+
+    ``run_gate.decide`` refuses a run on two numbers it never re-derives:
+    ``samples < --min-samples`` and ``primary_tok_s_cv``/``ttft_cv`` above
+    ``--max-cv``.  Both are fields of the same block that stores the vectors
+    they summarise -- ``samples = len(primary)`` and
+    ``cv = pstdev(values)/mean(values)`` in ``collect`` -- so the artifact is
+    arithmetically self-checking, and the CV ceiling is the one that decides
+    most cycles: it refuses roughly 77% of same-code draw pairs, which is why a
+    change needs ~5% real effect to survive.  A file whose recorded CV was
+    smaller than the dispersion of its own samples would clear that ceiling
+    while the samples say it should not, and no arm would notice: A11 replays
+    *ratios* from the vectors and only for accepted rows, A12 compares the row
+    with the artifact it was copied from, A62 reads accuracy, A65 divides
+    ratios into the index.  The three numbers here have no other witness.
+
+    The arm recomputes each recorded claim from the vector stored beside it in
+    the same block, in ``run_gate.cv``'s own definition (population stdev over
+    finite positive samples; ``None`` when fewer than two survive).  A claim
+    that is ``None`` where the vector also yields ``None`` agrees -- a
+    one-sample run records no CV, and ``decide`` fails it separately on
+    ``samples``.
+
+    ``dispr_counts`` is [comparisons read, claims compared, contradicted].
+    """
+    dispr_counts = dispr_counts if dispr_counts is not None else []
+    dispr_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, 'comparison.json')
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        metrics = data.get('metrics')
+        if not isinstance(metrics, dict):
+            continue
+        dispr_counts[0] += 1
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in ('baseline', 'candidate'):
+                item = block.get(side)
+                if not isinstance(item, dict):
+                    continue
+                # The sample count the gate tests against --min-samples.
+                values = item.get('primary_tok_s_values')
+                if isinstance(values, list) and 'samples' in item:
+                    dispr_counts[1] += 1
+                    if item['samples'] != len(values):
+                        dispr_counts[2] += 1
+                        add(rep, name, 'WARN', 'A66-dispersion-drift',
+                            f"{name} {case}.{side} states samples={item['samples']!r} "
+                            f"but keeps {len(values)} primary sample(s); the sample "
+                            f"floor is checked against this field, so a count that "
+                            f"does not match the vector can clear it while the "
+                            f"measurement is short",
+                            path, loc(path, '"samples"'))
+                for field, key in A66_DISPERSION_FIELDS:
+                    if field not in item:
+                        continue
+                    derived = _a66_cv(item.get(key))
+                    stated = item[field]
+                    if stated is None and derived is None:
+                        dispr_counts[1] += 1
+                        continue
+                    dispr_counts[1] += 1
+                    if (stated is None) != (derived is None):
+                        dispr_counts[2] += 1
+                        add(rep, name, 'WARN', 'A66-dispersion-drift',
+                            f"{name} {case}.{side} records {field}={stated!r} but its "
+                            f"{key} give {derived!r}; the CV ceiling is a hard failure "
+                            f"and it reads this field, so the artifact could report a "
+                            f"quiet run over samples that are not quiet",
+                            path, loc(path, '"' + field + '"'))
+                        continue
+                    if stated is None:
+                        continue
+                    if math.isclose(float(stated), float(derived),
+                                    rel_tol=A66_TOL[0], abs_tol=A66_TOL[1]):
+                        continue
+                    dispr_counts[2] += 1
+                    add(rep, name, 'WARN', 'A66-dispersion-drift',
+                        f"{name} {case}.{side} records {field}={float(stated)!r} but its "
+                        f"{key} give {float(derived)!r}; the CV ceiling is a hard "
+                        f"failure and it reads this field, so the artifact could "
+                        f"report a quiet run over samples that are not quiet",
+                        path, loc(path, '"' + field + '"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -7446,7 +7570,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         doccite_counts=None, brcount_counts=None, landc_counts=None,
         newt_counts=None, newtn_counts=None, suitec_counts=None, accb_counts=None,
         perfb_counts=None, accc_counts=None, stdc_counts=None, stdt_counts=None,
-        gatr_counts=None):
+        gatr_counts=None, dispr_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -7558,6 +7682,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     accc_counts[:] = [0, 0, 0]
     gatr_counts = gatr_counts if gatr_counts is not None else []
     gatr_counts[:] = [0, 0, 0]
+    dispr_counts = dispr_counts if dispr_counts is not None else []
+    dispr_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -7701,6 +7827,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_standard_contract(rep, paths, stdc_counts)
     # A65 binds each gate's stated index to the ratios that produced it.
     check_gate_arithmetic(rep, paths, gatr_counts)
+    # A66 binds each gate's sample count and CV to the samples it kept.
+    check_sample_dispersion(rep, paths, dispr_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -7828,6 +7956,7 @@ def main(argv=None):
     stdt_counts = []
     stdc_counts = []
     gatr_counts = []
+    dispr_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -7857,7 +7986,7 @@ def main(argv=None):
         newtn_counts=newtn_counts, suitec_counts=suitec_counts,
         accb_counts=accb_counts, perfb_counts=perfb_counts,
         accc_counts=accc_counts, stdc_counts=stdc_counts, stdt_counts=stdt_counts,
-        gatr_counts=gatr_counts)
+        gatr_counts=gatr_counts, dispr_counts=dispr_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -7999,6 +8128,9 @@ def main(argv=None):
     print(f"standard-thresholds: {stdt_counts[0]} documented threshold(s) "
           f"compared with scripts/run_gate.py, {stdt_counts[1]} agree, "
           f"{stdt_counts[2]} drift")
+    print(f"sample-dispersion: {dispr_counts[0]} comparison(s) read, "
+          f"{dispr_counts[1]} sample/CV claim(s) re-derived from the vector beside "
+          f"them, {dispr_counts[2]} contradicted")
     print(f"gate-arithmetic: {gatr_counts[0]} comparison(s) read, "
           f"{gatr_counts[1]} index(es) re-derived from their own ratios, "
           f"{gatr_counts[2]} contradicted")
