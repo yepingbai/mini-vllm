@@ -11371,6 +11371,63 @@ def check_cumulative_chain(rep, paths, cumchain_counts=None):
         running = stated
 
 
+def check_new_tests_changed(rep, paths, ntchg_counts=None):
+    """A127: a cycle's ``new_tests`` must be files the cycle says it changed.
+
+    ``pytest.json`` credits suite growth to ``new_tests`` and ``no_gate.json``
+    lists the files the cycle touched in ``changed_files``.  A57 asks only
+    whether the named file still exists, A19 only that the landed files are a
+    subset of the row, so nothing ever opened the two lists of one cycle
+    together: an artifact can credit its growth to a file the same cycle's own
+    record does not claim to have written, and every checker stays green.
+    Only the leading path token is read (some entries carry a prose note after
+    the path, or a ``::node`` suffix); an entry naming no path makes no claim.
+    """
+    ntchg_counts = ntchg_counts if ntchg_counts is not None else []
+    ntchg_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, "pytest.json")
+        record = os.path.join(gates, name, "no_gate.json")
+        if not (os.path.isfile(artifact) and os.path.isfile(record)):
+            continue
+        try:
+            with open(artifact, encoding="utf-8") as f:
+                suite = json.load(f)
+            with open(record, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        entries = suite.get("new_tests") if isinstance(suite, dict) else None
+        changed = row.get("changed_files") if isinstance(row, dict) else None
+        if not isinstance(entries, list) or not isinstance(changed, list):
+            continue
+        set_changed = {str(c).strip() for c in changed}
+        problems = []
+        for entry in entries:
+            parts = str(entry).split()
+            token = str(entry).split("::")[0].split()[0] if parts else ""
+            if not token or not token.startswith("tests/"):
+                continue
+            ntchg_counts[0] += 1
+            if token in set_changed:
+                ntchg_counts[1] += 1
+            else:
+                ntchg_counts[2] += 1
+                problems.append(token)
+        if problems:
+            add(rep, "gates", "WARN", "A127-new-tests-changed",
+                "%s: pytest.json credits growth to %s, which this cycle's own "
+                "changed_files does not list" % (name, ", ".join(problems)),
+                artifact)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -13434,7 +13491,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rref_counts=None, tcount_counts=None, cih_counts=None, b8prov_counts=None,
         rawpy_counts=None, suitenote_counts=None,
         sibdec_counts=None, bratio_counts=None,
-        cumchain_counts=None):
+        cumchain_counts=None, ntchg_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -13854,6 +13911,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_sibling_decision_agreement(rep, paths, sibdec_counts)
     check_bundle_ratio_arithmetic(rep, paths, bratio_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
+    check_new_tests_changed(rep, paths, ntchg_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -14041,6 +14099,7 @@ def main(argv=None):
     sibdec_counts = []
     bratio_counts = []
     cumchain_counts = []
+    ntchg_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -14119,7 +14178,8 @@ def main(argv=None):
         suitenote_counts=suitenote_counts,
         sibdec_counts=sibdec_counts,
         bratio_counts=bratio_counts,
-        cumchain_counts=cumchain_counts)
+        cumchain_counts=cumchain_counts,
+        ntchg_counts=ntchg_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -14401,6 +14461,9 @@ def main(argv=None):
     print(f"cumulative-chain: {cumchain_counts[0]} bundle(s) carry a product, "
           f"{cumchain_counts[1]} re-multiplied, {cumchain_counts[2]} not the "
           f"product of the chain")
+    print(f"new-tests-changed: {ntchg_counts[0]} new_test path(s), "
+          f"{ntchg_counts[1]} listed by the row that added them, "
+          f"{ntchg_counts[2]} not")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
