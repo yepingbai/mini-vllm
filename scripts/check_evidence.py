@@ -7816,6 +7816,108 @@ def check_gate_invocation(rep, paths, argv_counts=None):
                 rec, loc(rec, f'"{field}"'))
 
 
+def check_sample_matrix(rep, paths, matrix_counts=None):
+    """A76: a row's sample matrix must hold the draws its own design describes.
+
+    ``run_gate`` runs ``reps`` repetitions of each case inside every round, with
+    two passes per round (one from each start order), and stores each pass's
+    throughput in ``metrics[case][side]["primary_tok_s_values"]``.  A65 replays
+    the ratios from those samples and A66 computes their coefficient of
+    variation, so every arm downstream *consumes* the vectors -- none asks
+    whether a vector still contains the number of passes the row says were run,
+    or whether the cases measured are the cases the row declared in
+    ``config.cases``.  A row that lost three of its eight passes would still
+    have a median, still have a dispersion, and still replay to its recorded
+    ``perf_index``; a case quietly added to ``metrics`` while missing from the
+    declaration (or dropped from ``metrics`` while still declared) would leave
+    the row's account of what it compared wrong, and the numbers in it
+    self-consistent.
+
+    A76 asks two things of every gated row: the set of case keys in ``metrics``
+    must be exactly ``config.cases``, and every stored vector must have
+    ``reps * rounds * 2`` entries -- ``config.reps`` repetitions over the stored
+    round rows, two passes each.  A legacy row that records no ``config.cases``,
+    no ``reps`` or no rounds is skipped rather than accused.
+
+    ``matrix_counts`` is [rows examined, identities compared, drift].
+    """
+    matrix_counts = matrix_counts if matrix_counts is not None else []
+    matrix_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    if not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        run_id = d.get('run_id')
+        metrics = d.get('metrics')
+        config = d.get('config') if isinstance(d.get('config'), dict) else {}
+        if not isinstance(run_id, str) or not run_id or not isinstance(metrics, dict) or not metrics:
+            continue
+        declared = config.get('cases')
+        have_declared = isinstance(declared, list) and bool(declared)
+        reps = config.get('reps')
+        rounds = d.get('rounds')
+        if isinstance(rounds, list) and rounds:
+            n_rounds = len(rounds)
+        else:
+            n_rounds = config.get('rounds')
+        expected = None
+        if num(reps) and num(n_rounds):
+            expected = int(reps * n_rounds * 2)
+        if not have_declared and expected is None:
+            continue
+        matrix_counts[0] += 1
+        if have_declared:
+            wanted = sorted(str(c) for c in declared)
+            measured = sorted(str(c) for c in metrics)
+            matrix_counts[1] += 1
+            if wanted != measured:
+                missing = [c for c in wanted if c not in measured]
+                extra = [c for c in measured if c not in wanted]
+                matrix_counts[2] += 1
+                add(rep, run_id, 'WARN', 'A76-sample-matrix-drift',
+                    f"this row declares cases {measured and wanted} but its metrics "
+                    f"hold {measured}"
+                    + (f"; declared but never measured: {missing}" if missing else "")
+                    + (f"; measured but never declared: {extra}" if extra else "")
+                    + " -- the row's account of what it compared disagrees with the "
+                    "samples it stores, and the row is immutable",
+                    rec, loc(rec, '"cases"'))
+        if expected is None:
+            continue
+        for case in sorted(metrics):
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                continue
+            for side in ('baseline', 'candidate'):
+                values = (block.get(side) or {}).get('primary_tok_s_values') \
+                    if isinstance(block.get(side), dict) else None
+                if not isinstance(values, list):
+                    continue
+                matrix_counts[1] += 1
+                if len(values) == expected:
+                    continue
+                matrix_counts[2] += 1
+                add(rep, run_id, 'WARN', 'A76-sample-matrix-drift',
+                    f"{run_id}'s {case} {side} stores {len(values)} sample(s) but "
+                    f"this row's own design -- reps={reps!r} over {n_rounds!r} round(s), "
+                    f"two passes each -- says {expected}; the median and the "
+                    f"coefficient of variation A65/A66 derive are computed over a "
+                    f"smaller draw than the row claims, and the row is immutable",
+                    rec, loc(rec, f'"{side}"'))
 
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
@@ -8689,7 +8791,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gatr_counts=None, dispr_counts=None, accr_counts=None,
         accg_counts=None, surv_counts=None, cmd_counts=None,
         gcond_counts=None, sample_counts=None, script_counts=None,
-        prov_counts=None, argv_counts=None):
+        prov_counts=None, argv_counts=None, matrix_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -8821,6 +8923,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     prov_counts[:] = [0, 0, 0]
     argv_counts = argv_counts if argv_counts is not None else []
     argv_counts[:] = [0, 0, 0]
+    matrix_counts = matrix_counts if matrix_counts is not None else []
+    matrix_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -8984,6 +9088,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_accuracy_provenance(rep, paths, prov_counts)
     # A75 binds the recorded command line to the ref, model and repo it names.
     check_gate_invocation(rep, paths, argv_counts)
+    # A76 binds each row's stored samples to the design it records.
+    check_sample_matrix(rep, paths, matrix_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -9121,6 +9227,7 @@ def main(argv=None):
     script_counts = []
     prov_counts = []
     argv_counts = []
+    matrix_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -9155,7 +9262,8 @@ def main(argv=None):
         surv_counts=surv_counts, cmd_counts=cmd_counts,
         gcond_counts=gcond_counts, sample_counts=sample_counts,
         script_counts=script_counts, prov_counts=prov_counts,
-        argv_counts=argv_counts)
+        argv_counts=argv_counts,
+        matrix_counts=matrix_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -9309,6 +9417,8 @@ def main(argv=None):
           f"{prov_counts[1]} identities compared, {prov_counts[2]} disagreement(s)")
     print(f"gate-invocation: {argv_counts[0]} row(s) with a command line, "
           f"{argv_counts[1]} identities compared, {argv_counts[2]} drift")
+    print(f"sample-matrix: {matrix_counts[0]} row(s) examined, "
+          f"{matrix_counts[1]} identities compared, {matrix_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
