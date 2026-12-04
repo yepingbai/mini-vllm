@@ -12170,6 +12170,96 @@ def check_accuracy_branch(rep, paths, accprov_counts=None):
             "drift stays advisory" % (name, said, branch), artifact)
 
 
+A138_ACC_FIELDS = ("mode", "exact", "total", "token_agreement",
+                   "invalid_token_ids", "passed", "git_commit", "git_branch",
+                   "model_sha256", "golden_sha256")
+
+
+def check_embedded_accuracy(rep, paths, embacc_counts=None):
+    """A138: the accuracy report a gate embeds must be its sibling artifact.
+
+    A gate run copies the whole accuracy report into ``comparison.json``'s
+    ``accuracy`` block and also writes it as ``accuracy.json`` beside the
+    artifact.  A67 binds the counts to the ledger row, A68 the expected tokens to
+    the golden cases, A131 the token agreement and A136 the first mismatch -- all
+    of them read the standalone file, and the embedded copy, which is what a
+    reader of the gate result actually sees, was read by nothing.  Two reports of
+    the same certification could then disagree inside one gate directory: the
+    artifact a release cites would carry one twelve-answer run while the file
+    beside it carried another, and every other arm would pass, because each file
+    is individually coherent.
+
+    The arm compares the certification-bearing fields of the embedded block with
+    the sibling ``accuracy.json`` -- mode, exact, total, token_agreement,
+    invalid_token_ids, passed, git_commit, git_branch, model_sha256 and
+    golden_sha256 -- plus each case's ``exact`` flag and ``first_mismatch`` index
+    for the case ids both copies carry.  A gate that embeds no accuracy block, or
+    has no sibling file, is skipped.  Advisory: artifacts are immutable history.
+
+    ``embacc_counts`` is [gate artifacts with an embedded report, values
+    compared, contradicted].
+    """
+    embacc_counts = embacc_counts if embacc_counts is not None else []
+    embacc_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, "comparison.json")
+        sibling = os.path.join(gates, name, "accuracy.json")
+        if not os.path.isfile(artifact) or not os.path.isfile(sibling):
+            continue
+        try:
+            with open(artifact, encoding="utf-8") as f:
+                data = json.load(f)
+            with open(sibling, encoding="utf-8") as f:
+                alone = json.load(f)
+        except (OSError, ValueError):
+            continue
+        embedded = data.get("accuracy") if isinstance(data, dict) else None
+        if not isinstance(embedded, dict) or not isinstance(alone, dict):
+            continue
+        embacc_counts[0] += 1
+        problems = []
+        for key in A138_ACC_FIELDS:
+            if key not in embedded or key not in alone:
+                continue
+            embacc_counts[1] += 1
+            if embedded[key] != alone[key]:
+                problems.append("%s: embedded %r != accuracy.json %r"
+                                % (key, embedded[key], alone[key]))
+        by_id = {}
+        for case in alone.get("cases") or []:
+            if isinstance(case, dict) and "id" in case:
+                by_id[case["id"]] = case
+        for case in embedded.get("cases") or []:
+            if not isinstance(case, dict) or case.get("id") not in by_id:
+                continue
+            other = by_id[case["id"]]
+            for key in ("exact", "first_mismatch"):
+                if key not in case or key not in other:
+                    continue
+                embacc_counts[1] += 1
+                if case[key] != other[key]:
+                    problems.append("%s %s: embedded %r != accuracy.json %r"
+                                    % (case.get("id"), key, case[key], other[key]))
+        if not problems:
+            continue
+        embacc_counts[2] += len(problems)
+        add(rep, "gates", "WARN", "A138-embedded-accuracy",
+            "%s comparison.json embeds an accuracy report its sibling does not "
+            "hold: %s; the release cites the artifact, so two runs inside one "
+            "gate directory leave the certification it rests on ambiguous -- the "
+            "artifact is immutable, so the drift stays advisory"
+            % (name, "; ".join(problems[:4])
+               + ("; +%d more" % (len(problems) - 4) if len(problems) > 4 else "")),
+            artifact)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -14241,7 +14331,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         frnum_counts=None,
         pairing_counts=None,
         cellratio_counts=None, gatecfg_counts=None, fmis_counts=None,
-        accprov_counts=None):
+        accprov_counts=None, embacc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -14672,6 +14762,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_config_frozen(rep, paths, gatecfg_counts)
     check_first_mismatch(rep, paths, fmis_counts)
     check_accuracy_branch(rep, paths, accprov_counts)
+    check_embedded_accuracy(rep, paths, embacc_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -14870,6 +14961,7 @@ def main(argv=None):
     gatecfg_counts = []
     fmis_counts = []
     accprov_counts = []
+    embacc_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -14957,7 +15049,8 @@ def main(argv=None):
         frnum_counts=frnum_counts,
         pairing_counts=pairing_counts,
         cellratio_counts=cellratio_counts, gatecfg_counts=gatecfg_counts,
-        fmis_counts=fmis_counts, accprov_counts=accprov_counts)
+        fmis_counts=fmis_counts, accprov_counts=accprov_counts,
+        embacc_counts=embacc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -15265,6 +15358,9 @@ def main(argv=None):
     print(f"accuracy-branch: {accprov_counts[0]} accuracy artifact(s) paired with "
           f"their row, {accprov_counts[1]} branch(es) compared, "
           f"{accprov_counts[2]} contradicted")
+    print(f"embedded-accuracy: {embacc_counts[0]} gate artifact(s) embed a report, "
+          f"{embacc_counts[1]} value(s) compared with the sibling accuracy.json, "
+          f"{embacc_counts[2]} contradicted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
