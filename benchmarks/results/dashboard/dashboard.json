@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T19:34:20+0800",
+ "generated_at": "2026-12-04T19:34:21+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "a15f09b2",
-  "head_subject": "cycle 193002: artifacts, ledger row, A102 docs-commands arm"
+  "head_sha": "becbf327",
+  "head_subject": "bench: publish artifacts for 193002 (v011)"
  },
  "summary": {
   "cycles": 503,
