@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T14:36:32+0800",
+ "generated_at": "2026-12-04T14:36:33+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "d58963d7",
-  "head_subject": "docs(gate): 143210 release-safety lane -- recorded bar vs run_gate.py"
+  "head_sha": "cb53e978",
+  "head_subject": "bench: publish artifacts for 143210 (v011)"
  },
  "summary": {
   "cycles": 473,
