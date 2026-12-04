@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-05T00:03:04+0800",
+ "generated_at": "2026-12-05T00:03:25+0800",
  "git": {
-  "branch": "bench-dev-improved-000001-agent1",
-  "head_sha": "246cfab7",
-  "head_subject": "check_evidence: A127 hold new_tests to the row that added them"
+  "branch": "prerelease",
+  "head_sha": "52ddd720",
+  "head_subject": "bench: record cycle 000001 (A127 new_tests vs changed_files, no_gate)"
  },
  "summary": {
   "cycles": 530,
