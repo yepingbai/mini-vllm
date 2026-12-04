@@ -7918,6 +7918,84 @@ def check_sample_matrix(rep, paths, matrix_counts=None):
                     f"coefficient of variation A65/A66 derive are computed over a "
                     f"smaller draw than the row claims, and the row is immutable",
                     rec, loc(rec, f'"{side}"'))
+def check_ttft_percentile(rep, paths, ttft_counts=None):
+    """A77: the TTFT a row publishes must be the median of the samples it keeps.
+
+    Every case block stores ``ttft_values`` -- one first-token latency per pass --
+    and beside it a scalar ``ttft_p50_ms``.  A65 replays the throughput ratios
+    and A66 the dispersion of ``primary_tok_s_values``, but no arm ever recomputed
+    ``ttft_p50_ms``: the percentile is written by the gate and then read by
+    ``version_snapshot``, ``make_trend`` and the dashboard as if it were derived
+    from the vector beside it.  For ``prefill_512`` that scalar *is* the measured
+    quantity the prefill limb's ratio is built on, so a vector edited (or a
+    percentile carried over from another pass) would leave the row's TTFT, its
+    prefill ratio and every page that prints them wrong while each stored number
+    still parses.
+
+    A77 recomputes the median of each ``ttft_values`` vector and compares it with
+    the ``ttft_p50_ms`` recorded beside it, for both sides of every case, at a
+    relative tolerance of 1e-9.  A side that records the scalar without a vector
+    (or a vector without the scalar) is skipped rather than accused, because a
+    legacy row only records what its writer knew.
+
+    ``ttft_counts`` is [rows with a vector, identities compared, drift].
+    """
+    ttft_counts = ttft_counts if ttft_counts is not None else []
+    ttft_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    if not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        run_id = d.get('run_id')
+        metrics = d.get('metrics')
+        if not isinstance(run_id, str) or not run_id or not isinstance(metrics, dict):
+            continue
+        seen = False
+        for case in sorted(metrics):
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                continue
+            for side in ('baseline', 'candidate'):
+                arm = block.get(side)
+                if not isinstance(arm, dict):
+                    continue
+                values = arm.get('ttft_values')
+                said = arm.get('ttft_p50_ms')
+                if not isinstance(values, list) or not values or not num(said):
+                    continue
+                floats = [v for v in values if num(v)]
+                if len(floats) != len(values):
+                    continue
+                if not seen:
+                    ttft_counts[0] += 1
+                    seen = True
+                ttft_counts[1] += 1
+                want = statistics.median(floats)
+                if abs(want - said) <= max(1e-9, abs(said) * 1e-9):
+                    continue
+                ttft_counts[2] += 1
+                add(rep, run_id, 'WARN', 'A77-ttft-percentile-drift',
+                    f"{run_id}'s {case} {side} publishes ttft_p50_ms={said!r} but the "
+                    f"median of the {len(floats)} ttft_values beside it is {want!r}; "
+                    f"the percentile is what the prefill limb and every page print, "
+                    f"so a row whose own vector no longer produces it misstates the "
+                    f"latency it measured -- the row is immutable, so the miss stays "
+                    f"advisory",
+                    rec, loc(rec, '"ttft_p50_ms"'))
 
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
@@ -8791,7 +8869,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gatr_counts=None, dispr_counts=None, accr_counts=None,
         accg_counts=None, surv_counts=None, cmd_counts=None,
         gcond_counts=None, sample_counts=None, script_counts=None,
-        prov_counts=None, argv_counts=None, matrix_counts=None):
+        prov_counts=None, argv_counts=None, matrix_counts=None,
+        ttft_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -8925,6 +9004,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     argv_counts[:] = [0, 0, 0]
     matrix_counts = matrix_counts if matrix_counts is not None else []
     matrix_counts[:] = [0, 0, 0]
+    ttft_counts = ttft_counts if ttft_counts is not None else []
+    ttft_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -9090,6 +9171,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_invocation(rep, paths, argv_counts)
     # A76 binds each row's stored samples to the design it records.
     check_sample_matrix(rep, paths, matrix_counts)
+    # A77 recomputes the TTFT percentile each row publishes from its own samples.
+    check_ttft_percentile(rep, paths, ttft_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -9228,6 +9311,7 @@ def main(argv=None):
     prov_counts = []
     argv_counts = []
     matrix_counts = []
+    ttft_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -9263,7 +9347,8 @@ def main(argv=None):
         gcond_counts=gcond_counts, sample_counts=sample_counts,
         script_counts=script_counts, prov_counts=prov_counts,
         argv_counts=argv_counts,
-        matrix_counts=matrix_counts)
+        matrix_counts=matrix_counts,
+        ttft_counts=ttft_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -9419,6 +9504,8 @@ def main(argv=None):
           f"{argv_counts[1]} identities compared, {argv_counts[2]} drift")
     print(f"sample-matrix: {matrix_counts[0]} row(s) examined, "
           f"{matrix_counts[1]} identities compared, {matrix_counts[2]} drift")
+    print(f"ttft-percentile: {ttft_counts[0]} row(s) with a TTFT vector, "
+          f"{ttft_counts[1]} identities compared, {ttft_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
