@@ -11551,6 +11551,89 @@ def check_readme_references(rep, paths, rref_counts=None):
             f'reader following the layout map lands on nothing', readme)
 
 
+A119_README = 'README.md'
+#: The one number README.md states about the suite itself.  README has no
+#: access to the suite, so the claim is only ever a copy of what someone typed.
+A119_CLAIM = re.compile(r'(\d[\d,]*)\s*个测试')
+_a119_collected = {}
+
+
+def _a119_collected_count(repo):
+    """How many tests the suite in *repo* collects, or None if it will not collect."""
+    if repo in _a119_collected:
+        return _a119_collected[repo]
+    count = None
+    try:
+        done = subprocess.run(
+            [sys.executable, '-m', 'pytest', '-q', '--collect-only'],
+            cwd=repo, capture_output=True, text=True, timeout=300)
+        found = re.search(r'(\d+)\s+tests? collected', done.stdout)
+        if found:
+            count = int(found.group(1))
+    except (OSError, subprocess.SubprocessError):
+        count = None
+    _a119_collected[repo] = count
+    return count
+
+
+def check_readme_test_count(rep, paths, tcount_counts=None):
+    """A119: the test count README advertises must be what the suite collects.
+
+    ``README.md`` tells a reader the harness runs ``N 个测试``, and nothing
+    re-reads that number: it is typed by hand and the suite it describes grew
+    from 504 to more than two thousand tests, so the page has advertised a
+    number the tree has not held for a long time.  The claim can only be
+    checked against the suite itself, so this arm collects the tests in this
+    repository and requires the advertised count not to exceed it -- an
+    understatement is stale prose, an overstatement is a claim about tests
+    that do not exist.  READMEs that state no count make no claim; a suite
+    that will not collect leaves the claim unread rather than passing it.
+    """
+    tcount_counts = tcount_counts if tcount_counts is not None else []
+    tcount_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    readme = os.path.join(repo, A119_README)
+    if not os.path.isfile(readme):
+        return
+    try:
+        with open(readme, encoding='utf-8') as f:
+            text = f.read()
+    except OSError:
+        return
+    claims = A119_CLAIM.findall(text)
+    if not claims:
+        return
+    collected = _a119_collected_count(repo)
+    for raw in claims:
+        try:
+            stated = int(raw.replace(',', ''))
+        except ValueError:
+            continue
+        tcount_counts[0] += 1
+        if collected is None:
+            tcount_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A119-readme-test-count',
+                f'README.md advertises {stated} 个测试, but this suite will not collect, '
+                f'so the number cannot be read', readme)
+            continue
+        if stated == collected:
+            tcount_counts[1] += 1
+            continue
+        tcount_counts[2] += 1
+        if stated < collected:
+            add(rep, 'docs', 'WARN', 'A119-readme-test-count',
+                f'README.md advertises {stated} 个测试, but the suite collects {collected}; '
+                f'the page has understated the harness for {collected - stated} tests and a '
+                f'reader cannot tell whether the number is current', readme)
+        else:
+            add(rep, 'docs', 'WARN', 'A119-readme-test-count',
+                f'README.md advertises {stated} 个测试, but the suite collects {collected}; '
+                f'the page claims tests the tree does not hold', readme)
+
+
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
     """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
 
@@ -12807,7 +12890,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         wfset_counts=None,
         linec_counts=None,
         dflt_counts=None,
-        rref_counts=None):
+        rref_counts=None, tcount_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -13219,6 +13302,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_code_line_citations(rep, paths, linec_counts)
     check_documented_defaults(rep, paths, dflt_counts)
     check_readme_references(rep, paths, rref_counts)
+    check_readme_test_count(rep, paths, tcount_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -13398,6 +13482,7 @@ def main(argv=None):
     linec_counts = []
     dflt_counts = []
     rref_counts = []
+    tcount_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -13468,7 +13553,8 @@ def main(argv=None):
         wfset_counts=wfset_counts,
         linec_counts=linec_counts,
         dflt_counts=dflt_counts,
-        rref_counts=rref_counts)
+        rref_counts=rref_counts,
+        tcount_counts=tcount_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -13733,6 +13819,8 @@ def main(argv=None):
           f"{dflt_counts[1]} matching the code, {dflt_counts[2]} drift")
     print(f"readme-references: {rref_counts[0]} command/file reference(s) in README.md, "
           f"{rref_counts[1]} resolving, {rref_counts[2]} missing")
+    print(f"readme-test-count: {tcount_counts[0]} test-count claim(s) in README.md, "
+          f"{tcount_counts[1]} matching the collected count, {tcount_counts[2]} off")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
