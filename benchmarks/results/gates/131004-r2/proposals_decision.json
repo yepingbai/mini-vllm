@@ -1,0 +1,38 @@
+{
+ "run_id": "131004-r2",
+ "cycle": "131004-r2",
+ "branch": "bench-dev-improved-131004-r2-agent1",
+ "base_sha": "1f4337e",
+ "lane_count": 1,
+ "filed": [
+  "131004-r2-standard-contract"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "131004-r2-standard-contract",
+  "kind": "release-safety",
+  "single_variable": "whether the frozen benchmark docs/RELEASE_STANDARD.md 4.1 states -- model, dtype, threads and the three cases -- is what every gate ran and every version bundle declares, six tests covering a matching gate, an altered case list, an altered thread count, a bundle with another dtype, a matching bundle and a document with no table, no measurement.",
+  "why": "docs/RELEASE_STANDARD.md 4.1 fixes the model, dtype, threads and cases every cycle is measured under, and no arm compared it with an artifact. contract.dtype was the carried gap: the ledger records no dtype, so nothing could contradict a bundle's claim. 69 comparisons and 11 manifests now answer to the document.",
+  "tl_approval": "approved as the cycle's single construction; the standard is the contract the gates claim to run and nothing re-read it.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_standard_contract.py"
+   ],
+   "commit": "b2b5e659bba40bc9d019d148f8cc7503b0c52c98",
+   "tests_added": 6,
+   "predicate": "a comparison must have run the standard's case list and thread count, and a bundle must declare the standard's dtype/threads/model; drift is advisory",
+   "archive": "69 comparisons + 11 bundles compared, 0 drift"
+  }
+ },
+ "carried": {
+  "still-unwitnessed": "the standard's own sampling paragraph (greedy, ignore_eos, seed=0) is not recorded in any gate artifact, so it stays unbound.",
+  "immutable-history": "a drift the arm finds in a legacy record stays advisory; it cannot be repaired in place.",
+  "commit-reachability": "A56 reads the spelling only; whether the cited SHA is reachable from prerelease is still unwitnessed (cherry-picks rewrite it)."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

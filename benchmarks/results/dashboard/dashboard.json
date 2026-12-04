@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T13:05:42+0800",
+ "generated_at": "2026-12-04T13:12:27+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "db9bbb46",
-  "head_subject": "bench: publish artifacts for 130001-r2 (v011)"
+  "branch": "bench-dev-improved-131004-r2-agent1",
+  "head_sha": "b2b5e659",
+  "head_subject": "evidence: bind the release standard's frozen benchmark to the gates (A63)"
  },
  "summary": {
-  "cycles": 464,
+  "cycles": 465,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5580,6 +5580,18 @@
    "run_id": "130001-r2",
    "created_at": "2026-12-04T13:02:29+0800",
    "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 465,
+   "run_id": "131004-r2",
+   "created_at": "2026-12-04T13:12:26+0800",
+   "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
    "b1": null,
