@@ -12763,6 +12763,120 @@ def check_raw_case_coverage(rep, paths, rawcov_counts=None):
             path, loc(path, '"baseline"'))
 
 
+A146_SAMPLE_FIELDS = (
+    "wall_s", "out_tokens", "out_tok_s", "decode_tok_s", "ttft_p50_ms",
+    "ttft_p99_ms", "itl_p50_ms", "itl_p99_ms", "tpot_p50_ms", "e2e_p50_ms",
+    "cpu_util", "peak_rss_mb",
+)
+A146_PREFILL_NULLS = frozenset(
+    ("decode_tok_s", "itl_p50_ms", "itl_p99_ms", "tpot_p50_ms"))
+
+
+def check_raw_sample_shape(rep, paths, rawshape_counts=None):
+    """A146: a stored sample must state the measurement shape its case has.
+
+    A sample carries twelve measurements, and the arms that read them look each
+    one up on its own: A66 takes the dispersion of the fields it names, A128 and
+    A129 take medians of ``ttft_p50_ms`` and the throughput pair, and the
+    dashboard's resource tiles read ``cpu_util`` and ``peak_rss_mb``.  None of
+    them asks whether a sample states all twelve, so a sample written without
+    ``cpu_util`` would leave a resource tile averaged over the samples that kept
+    it, and a decode sample whose ``itl_p50_ms`` came back ``null`` would be
+    dropped from a latency median without the drop being recorded anywhere.
+
+    The shape is not uniform, and the archive shows exactly one form per case:
+    a single-request decode sample measures every field, while a ``prefill_512``
+    sample cannot measure inter-token latency and stores ``decode_tok_s``,
+    ``itl_p50_ms``, ``itl_p99_ms`` and ``tpot_p50_ms`` as ``null`` (3120 stored
+    samples over 130 raw sides, no exception).  The arm asks every sample of a
+    frozen case to state exactly the twelve fields, to leave ``null`` exactly the
+    four a prefill sample cannot measure, and to hold a finite number in every
+    other field.  A sample under a case name outside the frozen three is left to
+    A145, which already reports the case set.
+
+    ``rawshape_counts`` is [samples read, samples compared, drifted].
+    """
+    rawshape_counts = rawshape_counts if rawshape_counts is not None else []
+    rawshape_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    want = set(A146_SAMPLE_FIELDS)
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "raw.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        problems = []
+        for side in ("baseline", "candidate"):
+            block = data.get(side)
+            if not isinstance(block, dict):
+                continue
+            for case in A11_CASES:
+                samples = block.get(case)
+                if not isinstance(samples, list):
+                    continue
+                expected_nulls = (A146_PREFILL_NULLS
+                                  if case == A82_PREFILL_PROMPT_NAME
+                                  else frozenset())
+                for index, sample in enumerate(samples):
+                    if not isinstance(sample, dict):
+                        rawshape_counts[0] += 1
+                        rawshape_counts[1] += 1
+                        rawshape_counts[2] += 1
+                        problems.append("%s.%s sample %d is not an object"
+                                        % (side, case, index))
+                        continue
+                    rawshape_counts[0] += 1
+                    rawshape_counts[1] += 1
+                    stated = set(str(k) for k in sample)
+                    if stated != want:
+                        rawshape_counts[2] += 1
+                        problems.append("%s.%s sample %d states %s"
+                                        % (side, case, index,
+                                           _a140_case_diff(stated, want)))
+                        continue
+                    nulls = frozenset(k for k, v in sample.items()
+                                      if v is None)
+                    if nulls != expected_nulls:
+                        rawshape_counts[2] += 1
+                        problems.append("%s.%s sample %d leaves %s null"
+                                        % (side, case, index,
+                                           sorted(nulls ^ expected_nulls)))
+                        continue
+                    unreadable = sorted(
+                        k for k, v in sample.items()
+                        if v is not None
+                        and (isinstance(v, bool)
+                             or not isinstance(v, (int, float))
+                             or not math.isfinite(float(v))))
+                    if unreadable:
+                        rawshape_counts[2] += 1
+                        problems.append("%s.%s sample %d states no finite number "
+                                        "for %s"
+                                        % (side, case, index, unreadable))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A146-raw-sample-shape",
+            "%s/raw.json: %s; every pooled number and every resource tile in the "
+            "gate is a function of these samples, and each arm reads only the "
+            "field it names, so a sample that drops a field or a measurement "
+            "leaves that statistic computed over the samples that kept it -- the "
+            "artifact is immutable, so the drift stays advisory"
+            % (name, "; ".join(problems[:4])),
+            path, loc(path, '"baseline"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -14836,7 +14950,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cellratio_counts=None, gatecfg_counts=None, fmis_counts=None,
         accprov_counts=None, embacc_counts=None, acccov_counts=None,
         perfcov_counts=None, goldptr_counts=None, rowcov_counts=None,
-        csvcov_counts=None, mancov_counts=None, rawcov_counts=None):
+        csvcov_counts=None, mancov_counts=None, rawcov_counts=None,
+        rawshape_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -15275,6 +15390,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_case_coverage(rep, paths, csvcov_counts)
     check_bundle_case_coverage(rep, paths, mancov_counts)
     check_raw_case_coverage(rep, paths, rawcov_counts)
+    check_raw_sample_shape(rep, paths, rawshape_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -15481,6 +15597,7 @@ def main(argv=None):
     csvcov_counts = []
     mancov_counts = []
     rawcov_counts = []
+    rawshape_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -15576,7 +15693,8 @@ def main(argv=None):
         rowcov_counts=rowcov_counts,
         csvcov_counts=csvcov_counts,
         mancov_counts=mancov_counts,
-        rawcov_counts=rawcov_counts)
+        rawcov_counts=rawcov_counts,
+        rawshape_counts=rawshape_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -15907,6 +16025,9 @@ def main(argv=None):
     print(f"raw-case-coverage: {rawcov_counts[0]} raw side(s) read, "
           f"{rawcov_counts[1]} case list(s) compared with the frozen three, "
           f"{rawcov_counts[2]} drifted")
+    print(f"raw-sample-shape: {rawshape_counts[0]} sample(s) read, "
+          f"{rawshape_counts[1]} compared with their case's measurement shape, "
+          f"{rawshape_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
