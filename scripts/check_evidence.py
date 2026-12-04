@@ -12111,7 +12111,7 @@ def check_first_mismatch(rep, paths, fmis_counts=None):
                              if len(problems) > 4 else "")), artifact)
 
 
-def check_accuracy_provenance(rep, paths, accprov_counts=None):
+def check_accuracy_branch(rep, paths, accprov_counts=None):
     """A137: the branch an accuracy artifact ran on must be its row's branch.
 
     ``accuracy.json`` records ``git_branch`` -- the branch the twelve answers were
@@ -14671,7 +14671,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_cell_ratio(rep, paths, cellratio_counts)
     check_gate_config_frozen(rep, paths, gatecfg_counts)
     check_first_mismatch(rep, paths, fmis_counts)
-    check_accuracy_provenance(rep, paths, accprov_counts)
+    check_accuracy_branch(rep, paths, accprov_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.

@@ -28,7 +28,7 @@ def _repo(tmp_path, artifact_branch=BRANCH, row_branch=BRANCH, accuracy=True):
 
 def _scan(repo):
     rep, counts = [], []
-    ce.check_accuracy_provenance(rep, [str(repo / "benchmarks" / "ledger")], counts)
+    ce.check_accuracy_branch(rep, [str(repo / "benchmarks" / "ledger")], counts)
     return rep, counts
 
 

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T01:41:23+0800",
+ "generated_at": "2026-12-05T01:51:27+0800",
  "git": {
-  "branch": "bench-dev-improved-014002-agent1",
-  "head_sha": "dcab428e",
-  "head_subject": "check: A136 recount each accuracy case's first_mismatch from its token vectors"
+  "branch": "bench-dev-improved-015001-agent1",
+  "head_sha": "69a41956",
+  "head_subject": "check: A137 pair an accuracy artifact's branch with the branch its row names"
  },
  "summary": {
-  "cycles": 540,
+  "cycles": 541,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6491,6 +6491,18 @@
    "n": 540,
    "run_id": "014002",
    "created_at": "2026-12-05T01:41:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 541,
+   "run_id": "015001",
+   "created_at": "2026-12-05T01:51:26+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
