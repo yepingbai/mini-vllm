@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T13:50:51+0800",
+ "generated_at": "2026-12-04T13:52:32+0800",
  "git": {
-  "branch": "bench-dev-improved-135001-r3-agent1",
-  "head_sha": "333ea310",
-  "head_subject": "wip(audit): A67 recounts each accuracy summary against its own case rows"
+  "branch": "prerelease",
+  "head_sha": "56de2dd9",
+  "head_subject": "bench(135001-r3): ledger + accuracy-rows artifacts + dashboard"
  },
  "summary": {
   "cycles": 469,
