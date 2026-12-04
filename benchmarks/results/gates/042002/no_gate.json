@@ -1,0 +1,45 @@
+{
+ "cycle": "042002",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-042002-agent1",
+ "base_sha": "83d529e",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "approved_proposal": "042002-row-decision-gate",
+ "proposals": {
+  "filed": [
+   "042002-row-decision-gate"
+  ],
+  "approved": "042002-row-decision-gate",
+  "record": "benchmarks/results/gates/042002/proposals_decision.json"
+ },
+ "one_variable": "one variable: a row's own G3 bit is now checked against its decision. A150 requires every ledger row whose gates.G3_performance is a boolean to state true exactly when decision is 'accepted'; a null bit, a missing bit or a missing gates block is the 'not evaluated' shape and is skipped. No threshold, no golden byte and no measurement path changed.",
+ "reason": "one variable: a row's own G3 bit is now checked against its decision. A150 requires every ledger row whose gates.G3_performance is a boolean to state true exactly when decision is 'accepted'; a null bit, a missing bit or a missing gates block is the 'not evaluated' shape and is skipped. No threshold, no golden byte and no measurement path changed.",
+ "changed_files": [
+  "benchmarks/results/gates/042002/proposals_decision.json",
+  "benchmarks/results/gates/042002/pytest.json",
+  "benchmarks/results/gates/042002/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_row_decision_gate.py",
+  "README.md",
+  ".orchestrator/proposals/042002/",
+  "benchmarks/ledger/042002.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/042002/pytest.json",
+  "baseline": 2416,
+  "passed": 2424,
+  "failed": 0,
+  "delta": 8,
+  "raw": "2424 passed, 1 warning",
+  "note": "8 new tests for A150 (a row's G3 bit against its own decision); the rest of the archive is unchanged."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_row_decision_gate.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "note": "A150 closes the row's own self-account: A81 asks a round for the cases the row declares and A66 owns the dispersion fields, but no arm re-read the boolean the row stores about whether the performance gate was cleared, so prose and bit could disagree in silence. 555 rows read, 554 bits compared, 0 drifted (432 rejected/false/... plus 97 accepted-path rows and the pre-rounds shape, 1 row with a null bit). Next unowned surface seen while measuring: comparison side series lengths against samples."
+}

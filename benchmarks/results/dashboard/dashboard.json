@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T04:11:14+0800",
+ "generated_at": "2026-12-05T04:24:24+0800",
  "git": {
-  "branch": "bench-dev-improved-041003-agent1",
-  "head_sha": "d0189198",
-  "head_subject": "check: A149 require a pooled side to state its nine measurements and series"
+  "branch": "bench-dev-improved-042002-agent1",
+  "head_sha": "6904484c",
+  "head_subject": "check_evidence: A150 binds a row's G3_performance bit to its own decision"
  },
  "summary": {
-  "cycles": 555,
+  "cycles": 556,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6671,6 +6671,18 @@
    "n": 555,
    "run_id": "041003",
    "created_at": "2026-12-05T04:11:13+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 556,
+   "run_id": "042002",
+   "created_at": "2026-12-05T04:24:22+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
