@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T14:02:45+0800",
+ "generated_at": "2026-12-04T14:10:53+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "9a1a5f06",
-  "head_subject": "bench: publish artifacts for 140001-r2 (v011)"
+  "branch": "bench-dev-improved-141001-agent1",
+  "head_sha": "343e9603",
+  "head_subject": "wip(audit): A69 traces each gate's kept samples into the raw run beside it"
  },
  "summary": {
-  "cycles": 470,
+  "cycles": 471,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5651,6 +5651,18 @@
    "n": 470,
    "run_id": "140001-r2",
    "created_at": "2026-12-04T14:00:59+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 471,
+   "run_id": "141001",
+   "created_at": "2026-12-04T14:10:52+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
