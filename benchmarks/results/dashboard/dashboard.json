@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T20:11:59+0800",
+ "generated_at": "2026-12-04T20:14:00+0800",
  "git": {
-  "branch": "bench-dev-improved-201001-r2-agent1",
-  "head_sha": "beb72d16",
-  "head_subject": "check_evidence: A106 prompt-requirements arm (cycle prompt bar vs gate defaults and golden)"
+  "branch": "prerelease",
+  "head_sha": "75689cfb",
+  "head_subject": "cycle 201001-r2: artifacts, ledger row, A106 prompt-requirements arm"
  },
  "summary": {
   "cycles": 507,
