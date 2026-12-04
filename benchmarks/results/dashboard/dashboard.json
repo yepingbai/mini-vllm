@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T19:15:15+0800",
+ "generated_at": "2026-12-04T19:15:16+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "01e42b7f",
-  "head_subject": "cycle 191001-r3: artifacts, ledger row, A100 runbook-commands arm"
+  "head_sha": "6343fdf4",
+  "head_subject": "bench: publish artifacts for 191001-r3 (v011)"
  },
  "summary": {
   "cycles": 501,
