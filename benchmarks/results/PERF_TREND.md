@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 565**
+- accepted / 总轮次：**11 / 566**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -587,6 +587,7 @@
 | 563 | `053001` | 2026-12-05T05:37:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | advisory release-safety arm only: A157 re-reads a comparison's per-pass measurement order (order/start_order); no threshold, golden byte or measurement path changed, so no gate was run |
 | 564 | `054045` | 2026-12-05T05:44:52 | rejected | 1.000 | — → — | — → — | — → — | None/None | advisory release-safety arm only: A158 binds a decode arm's out_tok_s to its decode-phase rate; no threshold, golden byte or measurement path changed, so no gate was run |
 | 565 | `055001` | 2026-12-05T05:53:39 | rejected | 1.000 | — → — | — → — | — → — | None/None | advisory release-safety arm only: A159 binds a comparison's top-level model path and digest to the committed golden; no threshold, golden byte or measurement path changed, so no gate was run |
+| 566 | `060001` | 2026-12-05T06:03:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | advisory release-safety arm only: A160 contains a gate's accuracy pass inside the gate's own duration; no threshold, golden byte or measurement path changed, so no gate was run |
 
 ## 读图规则
 
