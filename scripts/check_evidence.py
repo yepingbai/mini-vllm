@@ -9146,6 +9146,108 @@ def check_versions_index(rep, paths, vidx_counts=None):
                        f"it", 'cumulative-prefix')
 
 
+A88_RESULTS_MD = os.path.join('benchmarks', 'results', 'RESULTS.md')
+A88_MAKE_REPORT = os.path.join('benchmarks', 'make_report.py')
+
+
+def _a88_render(repo):
+    """The report ``benchmarks/make_report.py`` renders from this tree, or None.
+
+    Loaded by path into its own module object so the arm never depends on the
+    caller's import state, and so a tree without the writer reports rather than
+    raises.
+    """
+    import importlib.util
+    import pathlib
+    spec = importlib.util.spec_from_file_location(
+        '_a88_make_report', os.path.join(repo, A88_MAKE_REPORT))
+    if spec is None or spec.loader is None:
+        return None
+    mod = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(mod)
+        results = pathlib.Path(repo, 'benchmarks', 'results')
+        rows = mod.load_summary(results / 'summary.csv')
+        if not rows:
+            return None
+        return mod.render_report(rows, hw=mod.load_hw(results / 'hw.json'),
+                                 env=mod.load_env(results / 'env.json'),
+                                 steps=mod.load_raw_dir(results / 'raw'))
+    except (OSError, ValueError, AttributeError, ImportError, SyntaxError, TypeError):
+        return None
+
+
+def check_results_report(rep, paths, resrep_counts=None):
+    """A88: the published benchmark report must be what its writer renders.
+
+    ``benchmarks/results/RESULTS.md`` is the project's only published statement
+    of absolute CPU numbers: the roofline, the tier tables, the thread and batch
+    scans, the prefix-cache gain.  It says so itself -- "由
+    ``benchmarks/make_report.py`` 从 ``benchmarks/results/summary.csv`` 自动生成".
+    Nothing re-read it: no arm opens RESULTS.md or summary.csv at all (the
+    archive arms read the ledger, the gate dirs and the version bundles), and
+    ``make_report.main`` only writes it.  A hand-edited headline -- or a report
+    left behind by a summary.csv that was re-measured afterwards -- would keep
+    stating numbers no row supports, in the one document a reader quotes an
+    absolute tok/s from, with every other arm green.
+
+    A88 re-renders the report from the tree's own ``summary.csv``/``hw.json``/
+    ``env.json``/``raw`` through the writer's own ``render_report`` -- the arm
+    does not restate the formatting -- and compares it line for line with the
+    committed file, naming the first divergent line.  It writes nothing: the
+    writer's figure step is never called.  A missing report, a missing input or
+    a writer that cannot render is skipped or reported, never passed silently.
+
+    ``resrep_counts`` is [lines in the report, lines compared, drift].
+    """
+    resrep_counts = resrep_counts if resrep_counts is not None else []
+    resrep_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    md_path = os.path.join(repo, A88_RESULTS_MD)
+    try:
+        with open(md_path, encoding='utf-8') as f:
+            published = f.read()
+    except OSError:
+        return
+    resrep_counts[0] = len(published.splitlines())
+    rendered = _a88_render(repo)
+    if rendered is None:
+        resrep_counts[2] += 1
+        add(rep, '-', 'WARN', 'A88-results-report-unreadable',
+            f"benchmarks/results/RESULTS.md is published ({resrep_counts[0]} line(s)) but "
+            f"benchmarks/make_report.py cannot render a report from this tree's summary.csv/"
+            f"hw.json/env.json/raw; the document's own header says a script generates it, so a "
+            f"report that no longer has a writer behind it is a page of numbers nothing can "
+            f"reproduce", md_path, loc(md_path, 'make_report.py'))
+        return
+    want = rendered.splitlines()
+    got = published.splitlines()
+    resrep_counts[1] = min(len(want), len(got))
+    if len(got) != len(want):
+        resrep_counts[2] += 1
+        add(rep, '-', 'WARN', 'A88-results-report-drift',
+            f"benchmarks/results/RESULTS.md has {len(got)} line(s) but make_report.py renders "
+            f"{len(want)} from the same inputs; a report whose shape differs from its writer's "
+            f"output is one a re-run would overwrite, so every number below the divergence is "
+            f"already suspect", md_path, ':1')
+    shown = 0
+    for n, (a, b) in enumerate(zip(want, got), 1):
+        if a == b:
+            continue
+        resrep_counts[2] += 1
+        if shown >= 8:
+            continue
+        shown += 1
+        add(rep, '-', 'WARN', 'A88-results-report-drift',
+            f"benchmarks/results/RESULTS.md line {n} says {b.strip()[:160]!r} but "
+            f"make_report.py renders {a.strip()[:160]!r} from the tree's own summary.csv; the "
+            f"report states these numbers on its own authority, so a line the writer would not "
+            f"print is a measurement no row supports", md_path, f':{n}')
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -10023,7 +10125,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rounds_counts=None, rcomp_counts=None, gdesign_counts=None,
         aacal_counts=None, pfappend_counts=None, ratio_counts=None,
         restab_counts=None,
-        vidx_counts=None):
+        vidx_counts=None,
+        resrep_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -10177,8 +10280,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     ratio_counts[:] = [0, 0, 0]
     restab_counts = restab_counts if restab_counts is not None else []
     restab_counts[:] = [0, 0, 0]
-    vidx_counts = vidx_counts if vidx_counts is not None else []
-    vidx_counts[:] = [0, 0, 0]
+    resrep_counts = resrep_counts if resrep_counts is not None else []
+    resrep_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -10357,6 +10460,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_registry_table(rep, paths, restab_counts)
     # A87 binds the versions catalogue to the bundles it lists.
     check_versions_index(rep, paths, vidx_counts)
+    # A88 binds the published report to what its own writer renders.
+    check_results_report(rep, paths, resrep_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -10506,6 +10611,7 @@ def main(argv=None):
     ratio_counts = []
     restab_counts = []
     vidx_counts = []
+    resrep_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -10547,7 +10653,7 @@ def main(argv=None):
         rcomp_counts=rcomp_counts, gdesign_counts=gdesign_counts,
         aacal_counts=aacal_counts, pfappend_counts=pfappend_counts,
         ratio_counts=ratio_counts, restab_counts=restab_counts,
-        vidx_counts=vidx_counts)
+        vidx_counts=vidx_counts, resrep_counts=resrep_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -10729,6 +10835,9 @@ def main(argv=None):
     print(f"versions-index: {vidx_counts[0]} bundle(s) read, "
           f"{vidx_counts[1]} identit(ies) replayed from the manifests, "
           f"{vidx_counts[2]} drift")
+    print(f"results-report: {resrep_counts[0]} line(s) read, "
+          f"{resrep_counts[1]} line(s) compared with the writer's render, "
+          f"{resrep_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
