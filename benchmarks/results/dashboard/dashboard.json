@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T23:06:49+0800",
+ "generated_at": "2026-12-04T23:10:56+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "ddc86ae8",
-  "head_subject": "gate: 230001-r2 no-gate row (pytest.json self-agreement, 237/237)"
+  "branch": "bench-dev-improved-231001-agent1",
+  "head_sha": "0a63bdfa",
+  "head_subject": "check_evidence: A123 hold a test_suite note's arithmetic to the row"
  },
  "summary": {
-  "cycles": 524,
+  "cycles": 525,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6299,6 +6299,18 @@
    "n": 524,
    "run_id": "230001-r2",
    "created_at": "2026-12-04T23:00:43+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 525,
+   "run_id": "231001",
+   "created_at": "2026-12-04T23:10:53+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
