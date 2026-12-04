@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T12:03:12+0800",
+ "generated_at": "2026-12-04T12:06:30+0800",
  "git": {
-  "branch": "bench-dev-improved-120002-agent1",
-  "head_sha": "5733f4b6",
-  "head_subject": "check_evidence A57: a suite artifact's new-test list must name files in the tree"
+  "branch": "prerelease",
+  "head_sha": "6b9950b6",
+  "head_subject": "bench: record 120002"
  },
  "summary": {
   "cycles": 458,
