@@ -6452,6 +6452,131 @@ def check_standard_thresholds(rep, paths, stdt_counts=None):
             doc, loc(doc, m.group(0)[:40]))
 
 
+A65_CASES = ("decode_b1", "decode_b8", "prefill_512")
+#: The key each case's pooled ratio is stored under; ``decide()`` reads exactly
+#: these two names, and prefill's ratio runs baseline-over-candidate because it
+#: is a latency.
+A65_RATIO_KEYS = {
+    "decode_b1": "ratio_tok_s",
+    "decode_b8": "ratio_tok_s",
+    "prefill_512": "ratio_ttft_base_over_candidate",
+}
+A65_INDEX_TOL = (1e-9, 1e-12)   # same replay tolerance A11 gives a re-derived index
+
+
+def _a65_positive(value):
+    """``value`` as a finite float > 0, else ``None`` (a ratio must be usable)."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    value = float(value)
+    if not math.isfinite(value) or value <= 0.0:
+        return None
+    return value
+
+
+def _a65_geomean(values):
+    """The three-case index ``run_gate.py`` computes, from the ratios it used."""
+    return (values[0] * values[1] * values[2]) ** (1.0 / 3.0)
+
+
+def check_gate_arithmetic(rep, paths, gatr_counts=None):
+    """A65: a gate's stated index must be the product its own ratios give.
+
+    Every ``comparison.json`` states its verdict's number twice over: once per
+    round as ``rounds[i].perf_index`` beside that round's three case ratios, and
+    once at the top beside the pooled ratios in ``metrics``.  ``run_gate.decide``
+    forms both by one cube root of a product, so the artifact is arithmetically
+    self-checking -- yet nothing re-read it.  A11 replays a *ledger row's*
+    samples and only for accepted rows, A12 compares the row with the artifact
+    it was copied from (both sides move together if the copy is faithful), and
+    A51/A52 bind the row's number to the artifact's without dividing anything.
+    A file whose ratios and index disagree would therefore pass every arm: the
+    index decides the release, and the ratios are the only evidence for it.
+
+    The arm divides the ratios the file states and compares the result with the
+    index the file states; it never recomputes a ratio from samples (that is
+    A11's job and needs ``collect``'s exact windowing).  A round that lost a
+    case, or a ratio that is not a usable positive number, is skipped rather
+    than guessed -- ``decide`` records no index in that case either.
+
+    ``gatr_counts`` is [comparisons read, identities checked, contradicted].
+    """
+    gatr_counts = gatr_counts if gatr_counts is not None else []
+    gatr_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, 'comparison.json')
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        gatr_counts[0] += 1
+        # Per round: the round's own index vs the round's own three ratios.
+        rounds = data.get('rounds')
+        if isinstance(rounds, list):
+            for row in rounds:
+                if not isinstance(row, dict):
+                    continue
+                ratios = [_a65_positive(row.get(case)) for case in A65_CASES]
+                if any(r is None for r in ratios):
+                    continue
+                stated = _a65_positive(row.get('perf_index'))
+                if stated is None:
+                    continue
+                gatr_counts[1] += 1
+                derived = _a65_geomean(ratios)
+                if math.isclose(stated, derived, rel_tol=A65_INDEX_TOL[0],
+                                abs_tol=A65_INDEX_TOL[1]):
+                    continue
+                gatr_counts[2] += 1
+                add(rep, name, 'WARN', 'A65-gate-arithmetic-drift',
+                    f"{name} round {row.get('round')!r} states perf_index={stated!r} "
+                    f"but its own case ratios "
+                    f"({ratios[0]!r}, {ratios[1]!r}, {ratios[2]!r}) give "
+                    f"{derived!r}; the index is what a release is judged on, and "
+                    f"this one does not follow from the evidence beside it",
+                    path, loc(path, '"perf_index"'))
+        # Top level: the recorded verdict number vs the pooled case ratios.
+        metrics = data.get('metrics')
+        if not isinstance(metrics, dict):
+            continue
+        ratios = []
+        for case in A65_CASES:
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                ratios = []
+                break
+            ratios.append(_a65_positive(block.get(A65_RATIO_KEYS[case])))
+        if not ratios or any(r is None for r in ratios):
+            continue
+        stated = _a65_positive(data.get('perf_index'))
+        if stated is None:
+            continue
+        gatr_counts[1] += 1
+        derived = _a65_geomean(ratios)
+        if math.isclose(stated, derived, rel_tol=A65_INDEX_TOL[0],
+                        abs_tol=A65_INDEX_TOL[1]):
+            continue
+        gatr_counts[2] += 1
+        add(rep, name, 'WARN', 'A65-gate-arithmetic-drift',
+            f"{name} states perf_index={stated!r} but the pooled case ratios in "
+            f"its own metrics block ({ratios[0]!r}, {ratios[1]!r}, {ratios[2]!r}) "
+            f"give {derived!r}; every arm that reads this number trusts it, and "
+            f"the artifact's own evidence contradicts it",
+            path, loc(path, '"perf_index"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -7320,7 +7445,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         laperf_counts=None, ladec_counts=None, sudecl_counts=None,
         doccite_counts=None, brcount_counts=None, landc_counts=None,
         newt_counts=None, newtn_counts=None, suitec_counts=None, accb_counts=None,
-        perfb_counts=None, accc_counts=None, stdc_counts=None, stdt_counts=None):
+        perfb_counts=None, accc_counts=None, stdc_counts=None, stdt_counts=None,
+        gatr_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -7430,6 +7556,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     stdc_counts[:] = [0, 0, 0]
     accc_counts = accc_counts if accc_counts is not None else []
     accc_counts[:] = [0, 0, 0]
+    gatr_counts = gatr_counts if gatr_counts is not None else []
+    gatr_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -7571,6 +7699,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_standard_thresholds(rep, paths, stdt_counts)
     # A63 binds the release standard's frozen benchmark to what gates ran.
     check_standard_contract(rep, paths, stdc_counts)
+    # A65 binds each gate's stated index to the ratios that produced it.
+    check_gate_arithmetic(rep, paths, gatr_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -7697,6 +7827,7 @@ def main(argv=None):
     accc_counts = []
     stdt_counts = []
     stdc_counts = []
+    gatr_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -7725,7 +7856,8 @@ def main(argv=None):
         landc_counts=landc_counts, newt_counts=newt_counts,
         newtn_counts=newtn_counts, suitec_counts=suitec_counts,
         accb_counts=accb_counts, perfb_counts=perfb_counts,
-        accc_counts=accc_counts, stdc_counts=stdc_counts, stdt_counts=stdt_counts)
+        accc_counts=accc_counts, stdc_counts=stdc_counts, stdt_counts=stdt_counts,
+        gatr_counts=gatr_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -7867,6 +7999,9 @@ def main(argv=None):
     print(f"standard-thresholds: {stdt_counts[0]} documented threshold(s) "
           f"compared with scripts/run_gate.py, {stdt_counts[1]} agree, "
           f"{stdt_counts[2]} drift")
+    print(f"gate-arithmetic: {gatr_counts[0]} comparison(s) read, "
+          f"{gatr_counts[1]} index(es) re-derived from their own ratios, "
+          f"{gatr_counts[2]} contradicted")
     print(f"standard-contract: {stdc_counts[0]} comparison(s) and "
           f"{stdc_counts[1]} bundle(s) compared with docs/RELEASE_STANDARD.md "
           f"4.1, {stdc_counts[2]} drift(s)")
