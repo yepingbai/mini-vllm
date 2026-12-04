@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T00:34:59+0800",
+ "generated_at": "2026-12-05T00:41:25+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "4c7e055b",
-  "head_subject": "bench: record cycle 003003 (no_gate, rejected) -- A129 ttft-p50 median"
+  "branch": "bench-dev-improved-004002-agent1",
+  "head_sha": "be3bad95",
+  "head_subject": "check_evidence(A130): the two throughputs a decode comparison publishes must agree"
  },
  "summary": {
-  "cycles": 533,
+  "cycles": 534,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6407,6 +6407,18 @@
    "n": 533,
    "run_id": "003003",
    "created_at": "2026-12-05T00:34:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 534,
+   "run_id": "004002",
+   "created_at": "2026-12-05T00:41:24+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
