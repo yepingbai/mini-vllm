@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T15:43:12+0800",
+ "generated_at": "2026-12-04T15:50:56+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "880751c1",
-  "head_subject": "bench: publish artifacts for 154001-r2 (v011)"
+  "branch": "bench-dev-improved-155001-agent1",
+  "head_sha": "ef8f8bce",
+  "head_subject": "check_evidence: A79 recomputes each row's sample count from its own samples"
  },
  "summary": {
-  "cycles": 480,
+  "cycles": 481,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5771,6 +5771,18 @@
    "n": 480,
    "run_id": "154001-r2",
    "created_at": "2026-12-04T15:42:56+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 481,
+   "run_id": "155001",
+   "created_at": "2026-12-04T15:50:55+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
