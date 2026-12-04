@@ -6240,6 +6240,142 @@ def check_accuracy_claim_content(rep, paths, accc_counts=None):
             rec, loc(rec, '"accuracy"'))
 
 
+def _standard_contract(doc_text):
+    """Read the frozen-benchmark paragraph of RELEASE_STANDARD.md.
+
+    Returns ``(dtype, threads, cases, model_basename)`` with ``None`` for any
+    facet the document does not state, so an arm built on it degrades with the
+    document instead of guessing.
+    """
+    dtype = threads = model = None
+    cases = None
+    m = re.search(r"\|\s*dtype\s*\|\s*([A-Za-z0-9_.]+)\s*\|", doc_text)
+    if m:
+        dtype = m.group(1).strip()
+    m = re.search(r"\|\s*\u7ebf\u7a0b\s*\|[^|]*?torch\s*=\s*([0-9]+)", doc_text)
+    if m:
+        threads = int(m.group(1))
+    m = re.search(r"\|\s*\u6a21\u578b\s*\|\s*`([^`]+)`", doc_text)
+    if m:
+        model = os.path.basename(m.group(1).rstrip('/'))
+    m = re.search(r"\|\s*\u573a\u666f\s*\|([^\n]+)", doc_text)
+    if m:
+        cases = [c for c in ('decode_b1', 'decode_b8', 'prefill_512')
+                 if '`' + c + '`' in m.group(1)]
+        cases = cases or None
+    return dtype, threads, cases, model
+
+
+def check_standard_contract(rep, paths, stdc_counts=None):
+    """A63: the release standard's frozen benchmark must be what the gates ran.
+
+    ``docs/RELEASE_STANDARD.md`` section 4.1 is the contract every cycle claims
+    to measure under -- model, dtype, threads, the three cases -- and nothing
+    compared it with a single artifact.  ``contract.dtype`` in particular had no
+    witness anywhere: the ledger rows record no dtype, so a bundle could claim
+    one precision while the document promised another and both would look
+    right.  The arm reads the paragraph, then asks each ``comparison.json``
+    whether it ran the document's cases and thread count, and each version
+    bundle whether its ``contract`` declares the document's dtype, thread count
+    and model.  A facet the paragraph stops stating is skipped rather than
+    guessed, and a disagreement is advisory because the records predate the
+    arm.
+
+    ``stdc_counts`` is [comparisons compared, manifests compared, contradictions].
+    """
+    stdc_counts = stdc_counts if stdc_counts is not None else []
+    stdc_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    doc = os.path.join(repo, 'docs', 'RELEASE_STANDARD.md')
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    versions = os.path.join(repo, 'benchmarks', 'results', 'versions')
+    if not os.path.isfile(doc):
+        return
+    try:
+        with open(doc, encoding='utf-8') as f:
+            text = f.read()
+    except OSError:
+        return
+    dtype, threads, cases, model = _standard_contract(text)
+    if dtype is None and threads is None and cases is None and model is None:
+        return
+    if os.path.isdir(gates):
+        for name in sorted(os.listdir(gates)):
+            rec = os.path.join(gates, name, 'comparison.json')
+            if not os.path.isfile(rec):
+                continue
+            try:
+                with open(rec, encoding='utf-8') as f:
+                    d = json.load(f)
+            except (OSError, ValueError):
+                continue
+            cfg = (d or {}).get('config') if isinstance(d, dict) else None
+            if not isinstance(cfg, dict):
+                continue
+            said = []
+            if threads is not None and isinstance(cfg.get('threads'), int) \
+                    and cfg['threads'] != threads:
+                said.append(f"threads: gate={cfg['threads']} standard={threads}")
+            ran = cfg.get('cases')
+            if cases is not None and isinstance(ran, list) \
+                    and sorted(str(c) for c in ran) != sorted(cases):
+                said.append(f"cases: gate={sorted(str(c) for c in ran)} "
+                            f"standard={sorted(cases)}")
+            stdc_counts[0] += 1
+            if not said:
+                continue
+            stdc_counts[2] += len(said)
+            add(rep, name, 'WARN', 'A63-standard-contract-drift',
+                f"benchmarks/results/gates/{name}/comparison.json ran "
+                f"{'; '.join(said)}, but docs/RELEASE_STANDARD.md 4.1 fixes the "
+                f"benchmark every cycle is compared under; a gate that measured "
+                f"something else answers a different question than the one the "
+                f"standard asks -- the artifact is immutable, so the drift is "
+                f"advisory",
+                rec, loc(rec, '"config"'))
+    if os.path.isdir(versions):
+        for name in sorted(os.listdir(versions)):
+            rec = os.path.join(versions, name, 'manifest.json')
+            if not os.path.isfile(rec):
+                continue
+            try:
+                with open(rec, encoding='utf-8') as f:
+                    d = json.load(f)
+            except (OSError, ValueError):
+                continue
+            contract = (d or {}).get('contract') if isinstance(d, dict) else None
+            if not isinstance(contract, dict):
+                continue
+            said = []
+            if dtype is not None and contract.get('dtype') is not None \
+                    and contract['dtype'] != dtype:
+                said.append(f"dtype: bundle={contract['dtype']!r} "
+                            f"standard={dtype!r}")
+            if threads is not None and isinstance(contract.get('threads'), int) \
+                    and contract['threads'] != threads:
+                said.append(f"threads: bundle={contract['threads']} "
+                            f"standard={threads}")
+            if model is not None and isinstance(contract.get('model'), str) \
+                    and os.path.basename(contract['model'].rstrip('/')) != model:
+                said.append(f"model: bundle={contract['model']!r} "
+                            f"standard={model!r}")
+            stdc_counts[1] += 1
+            if not said:
+                continue
+            stdc_counts[2] += len(said)
+            add(rep, name, 'WARN', 'A63-standard-contract-drift',
+                f"benchmarks/results/versions/{name}/manifest.json declares "
+                f"{'; '.join(said)}, but docs/RELEASE_STANDARD.md 4.1 fixes the "
+                f"benchmark under which every version was measured; a snapshot "
+                f"taken under a different contract cannot be chained with the "
+                f"versions before it -- the bundle is immutable, so the drift "
+                f"is advisory",
+                rec, loc(rec, '"contract"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -7108,7 +7244,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         laperf_counts=None, ladec_counts=None, sudecl_counts=None,
         doccite_counts=None, brcount_counts=None, landc_counts=None,
         newt_counts=None, newtn_counts=None, suitec_counts=None, accb_counts=None,
-        perfb_counts=None, accc_counts=None):
+        perfb_counts=None, accc_counts=None, stdc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -7212,6 +7348,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     accb_counts[:] = [0, 0, 0]
     perfb_counts = perfb_counts if perfb_counts is not None else []
     perfb_counts[:] = [0, 0, 0]
+    stdc_counts = stdc_counts if stdc_counts is not None else []
+    stdc_counts[:] = [0, 0, 0]
     accc_counts = accc_counts if accc_counts is not None else []
     accc_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
@@ -7351,6 +7489,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_perf_claim_backed(rep, paths, perfb_counts)
     # A62 binds a row's accuracy claim to the record's own fields.
     check_accuracy_claim_content(rep, paths, accc_counts)
+    # A63 binds the release standard's frozen benchmark to what gates ran.
+    check_standard_contract(rep, paths, stdc_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -7475,6 +7615,7 @@ def main(argv=None):
     accb_counts = []
     perfb_counts = []
     accc_counts = []
+    stdc_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -7503,7 +7644,7 @@ def main(argv=None):
         landc_counts=landc_counts, newt_counts=newt_counts,
         newtn_counts=newtn_counts, suitec_counts=suitec_counts,
         accb_counts=accb_counts, perfb_counts=perfb_counts,
-        accc_counts=accc_counts)
+        accc_counts=accc_counts, stdc_counts=stdc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -7642,6 +7783,9 @@ def main(argv=None):
     print(f"accuracy-content: {accc_counts[0]} row(s) compared with their "
           f"accuracy.json, {accc_counts[1]} field(s) asserted, "
           f"{accc_counts[2]} contradicted")
+    print(f"standard-contract: {stdc_counts[0]} comparison(s) and "
+          f"{stdc_counts[1]} bundle(s) compared with docs/RELEASE_STANDARD.md "
+          f"4.1, {stdc_counts[2]} drift(s)")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
