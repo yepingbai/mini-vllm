@@ -10217,6 +10217,59 @@ def check_release_thresholds(rep, paths, relth_counts=None):
 
 
 
+
+A104_CLAIM = re.compile(r'archive is (\d+) rows?', re.I)
+A104_TEXT = ('notes', 'reason')
+
+
+def check_ledger_archive_claims(rep, paths, lclaim_counts=None):
+    """A104: a ledger row's prose about the archive must match the archive.
+
+    Rows recorded in this era end their ``notes`` with "Post-publish archive is
+    N rows" -- a claim about where the row sits in the archive, written into
+    prose.  Nothing re-read it: ``notes`` is free text, and the only numbers a
+    checker compares are the structured fields.  A row that miscounts itself (the
+    claim is copied forward, or a row is re-recorded after others land) states a
+    position that is simply false, and every reader of that row believes it.  This
+    arm sorts the archive by ``(created_at, run_id)`` -- the order the published
+    artifacts use -- and requires each row's stated count to equal its own 1-based
+    position.
+    """
+    lclaim_counts = lclaim_counts if lclaim_counts is not None else []
+    lclaim_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None or not os.path.isdir(root):
+        return
+    rows = []
+    for name in sorted(os.listdir(root)):
+        if not name.endswith('.json'):
+            continue
+        path = os.path.join(root, name)
+        try:
+            with open(path, encoding='utf-8') as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        rows.append((str(row.get('created_at') or ''), str(row.get('run_id') or name[:-5]), path, row))
+    rows.sort(key=lambda t: (t[0], t[1]))
+    for position, (_created, _rid, path, row) in enumerate(rows, 1):
+        blob = ' '.join(str(row.get(key) or '') for key in A104_TEXT)
+        for match in A104_CLAIM.finditer(blob):
+            lclaim_counts[0] += 1
+            stated = int(match.group(1))
+            if stated == position:
+                lclaim_counts[1] += 1
+                continue
+            lclaim_counts[2] += 1
+            add(rep, 'ledger', 'WARN', 'A104-ledger-archive-claim',
+                f"this row's prose says the post-publish archive holds {stated} rows, but the archive "
+                f"ordered by created_at holds this row at position {position}; the count is prose no "
+                f"checker recomputed, so it states a position that is false", path)
+
+
+
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
     """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
 
@@ -11458,7 +11511,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rbook_counts=None,
         pcmd_counts=None,
         dcmd_counts=None,
-        relth_counts=None):
+        relth_counts=None,
+        lclaim_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -11644,6 +11698,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     dcmd_counts[:] = [0, 0, 0]
     relth_counts = relth_counts if relth_counts is not None else []
     relth_counts[:] = [0, 0, 0]
+    lclaim_counts = lclaim_counts if lclaim_counts is not None else []
+    lclaim_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -11839,6 +11895,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_prompt_commands(rep, paths, pcmd_counts)
     check_docs_commands(rep, paths, dcmd_counts)
     check_release_thresholds(rep, paths, relth_counts)
+    check_ledger_archive_claims(rep, paths, lclaim_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -12003,6 +12060,7 @@ def main(argv=None):
     pcmd_counts = []
     dcmd_counts = []
     relth_counts = []
+    lclaim_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -12058,7 +12116,8 @@ def main(argv=None):
         rbook_counts=rbook_counts,
         pcmd_counts=pcmd_counts,
         dcmd_counts=dcmd_counts,
-        relth_counts=relth_counts)
+        relth_counts=relth_counts,
+        lclaim_counts=lclaim_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -12285,6 +12344,9 @@ def main(argv=None):
     print(f"release-thresholds: {relth_counts[0]} threshold(s) stated, "
           f"{relth_counts[1]} compared with the gate code, "
           f"{relth_counts[2]} drift")
+    print(f"ledger-archive-claims: {lclaim_counts[0]} archive-count claim(s) read, "
+          f"{lclaim_counts[1]} matching the row's own position, "
+          f"{lclaim_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
