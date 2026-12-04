@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T13:14:05+0800",
+ "generated_at": "2026-12-04T13:22:53+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "fc88b20f",
-  "head_subject": "bench: publish artifacts for 131004-r2 (v011)"
+  "branch": "bench-dev-improved-132005-agent1",
+  "head_sha": "dcf3715c",
+  "head_subject": "evidence: bind the documented gate thresholds to run_gate.py (A64)"
  },
  "summary": {
-  "cycles": 465,
+  "cycles": 466,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5591,6 +5591,18 @@
    "n": 465,
    "run_id": "131004-r2",
    "created_at": "2026-12-04T13:12:26+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 466,
+   "run_id": "132005",
+   "created_at": "2026-12-04T13:22:52+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
