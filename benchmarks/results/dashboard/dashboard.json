@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T14:02:44+0800",
+ "generated_at": "2026-12-04T14:02:45+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "51e5841a",
-  "head_subject": "bench(140001-r2): ledger + accuracy-ground-truth artifacts + dashboard"
+  "head_sha": "9a1a5f06",
+  "head_subject": "bench: publish artifacts for 140001-r2 (v011)"
  },
  "summary": {
   "cycles": 470,
