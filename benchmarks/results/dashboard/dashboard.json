@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-05T00:20:59+0800",
+ "generated_at": "2026-12-05T00:23:30+0800",
  "git": {
-  "branch": "bench-dev-improved-002006-agent1",
-  "head_sha": "4bb22b0a",
-  "head_subject": "check_evidence: A128 the gate's scalar must be the median of its sample"
+  "branch": "prerelease",
+  "head_sha": "99bfed03",
+  "head_subject": "bench: record cycle 002006 (A128 primary statistic, no_gate)"
  },
  "summary": {
   "cycles": 532,
