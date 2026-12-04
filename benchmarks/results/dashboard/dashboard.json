@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T22:44:15+0800",
+ "generated_at": "2026-12-04T22:50:59+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "9410770d",
-  "head_subject": "gate: 224001 no-gate row (CI harness claims hold, 25/25)"
+  "branch": "bench-dev-improved-225001-r2-agent1",
+  "head_sha": "aefeb572",
+  "head_subject": "check_evidence: A121 hold a self-identified B8 to the frozen candidate"
  },
  "summary": {
-  "cycles": 522,
+  "cycles": 523,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6275,6 +6275,18 @@
    "n": 522,
    "run_id": "224001",
    "created_at": "2026-12-04T22:41:45+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 523,
+   "run_id": "225001-r2",
+   "created_at": "2026-12-04T22:50:58+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
