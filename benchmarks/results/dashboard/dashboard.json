@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T18:02:28+0800",
+ "generated_at": "2026-12-04T18:02:30+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "41a73615",
-  "head_subject": "bench: record cycle 180002-r2 evidence (A92 version-provenance)"
+  "head_sha": "b2e65437",
+  "head_subject": "bench: publish artifacts for 180002-r2 (v011)"
  },
  "summary": {
   "cycles": 494,
