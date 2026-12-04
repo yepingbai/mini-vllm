@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T20:42:48+0800",
+ "generated_at": "2026-12-04T20:51:05+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "a95eb5f0",
-  "head_subject": "bench: publish artifacts for 204005 (v011)"
+  "branch": "bench-dev-improved-205004-agent1",
+  "head_sha": "472c16ed",
+  "head_subject": "check_evidence: A110 document-references arm (cycle documents must name files that exist)"
  },
  "summary": {
-  "cycles": 510,
+  "cycles": 511,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6131,6 +6131,18 @@
    "n": 510,
    "run_id": "204005",
    "created_at": "2026-12-04T20:40:55+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 511,
+   "run_id": "205004",
+   "created_at": "2026-12-04T20:51:01+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
