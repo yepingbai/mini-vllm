@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T20:04:48+0800",
+ "generated_at": "2026-12-04T20:11:59+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "a032181c",
-  "head_subject": "bench: publish artifacts for 200002 (v011)"
+  "branch": "bench-dev-improved-201001-r2-agent1",
+  "head_sha": "beb72d16",
+  "head_subject": "check_evidence: A106 prompt-requirements arm (cycle prompt bar vs gate defaults and golden)"
  },
  "summary": {
-  "cycles": 506,
+  "cycles": 507,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6083,6 +6083,18 @@
    "n": 506,
    "run_id": "200002",
    "created_at": "2026-12-04T20:01:21+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 507,
+   "run_id": "201001-r2",
+   "created_at": "2026-12-04T20:11:56+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
