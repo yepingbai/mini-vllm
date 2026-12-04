@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 541**
+- accepted / 总轮次：**11 / 542**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -563,6 +563,7 @@
 | 539 | `013001` | 2026-12-05T01:33:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable (gate artifact config vs run_gate.py), nothing measured: A71 binds the ledger copy of a run's config to the source and A64 binds the source to the docs, but the artifact copy a reader opens beside the numbers was read by nothing; all 69 archived artifacts match the source on all 720 comparable values, so the arm reports rather than rewrites. |
 | 540 | `014002` | 2026-12-05T01:41:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable (accuracy first_mismatch vs token vectors), nothing measured: A67 counts the answers, A68 checks the ground truth and A131 scores token agreement, but the index that diagnoses a near miss was read by nothing; all 1464 archived cases name the index their vectors show, so the arm reports rather than rewrites. |
 | 541 | `015001` | 2026-12-05T01:51:26 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable (accuracy git_branch vs row branch), nothing measured: A67 pairs the two files on the digest and git_commit but never reads the branch, so an accuracy run from another checkout would certify this cycle while both files agreed on every count; all 122 archived artifacts name the branch their row records, so the arm reports rather than rewrites. |
+| 542 | `020002` | 2026-12-05T02:01:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable (a gate's embedded accuracy report vs its sibling accuracy.json), nothing measured: every accuracy arm reads the standalone file, so the copy the gate result shows a reader was compared with nothing; 66 of 67 archived copies are identical and 231304 embeds a different run, which the arm reports rather than rewrites. |
 
 ## 读图规则
 
