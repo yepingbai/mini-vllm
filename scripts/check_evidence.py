@@ -10670,6 +10670,57 @@ def check_specialist_roster(rep, paths, roster_counts=None):
             f'not exist', path)
 
 
+A110_DOCS = ('docs/SCHEDULED_CYCLE_PROMPT.md', 'docs/CYCLE_RUNBOOK.md',
+             'docs/TEAM_PROTOCOL.md', 'docs/RELEASE_STANDARD.md')
+A110_REF = re.compile(r'\b([A-Z][A-Z0-9_]{2,}\.md)\b')
+A110_CREATED = frozenset(('RELEASE_NOTES.md',))
+A110_PRUNE = frozenset(('.git', '.orchestrator', 'node_modules', '.dsh-ppt', '__pycache__'))
+
+
+def check_document_references(rep, paths, docref_counts=None):
+    """A110: a document a cycle is handed must not name a file that is gone.
+
+    The four documents that govern a cycle (the prompt, the runbook, the team
+    protocol and the release standard) name each other and the supporting
+    analyses, proposals and reports by filename.  Nothing resolves those names:
+    A100/A101/A102 re-read *commands* and A106/A107/A109 re-read *numbers*, so a
+    document can cite an analysis that was renamed or removed and still be read
+    as authoritative.  This arm requires every ``SOMETHING.md`` a cycle document
+    names to exist somewhere in the tree by basename, except the release-notes
+    file the standard tells the operator to create at publish time.
+    """
+    docref_counts = docref_counts if docref_counts is not None else []
+    docref_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    names = set()
+    for here, dirs, files in os.walk(repo):
+        dirs[:] = [d for d in dirs if d not in A110_PRUNE]
+        for name in files:
+            if name.endswith('.md'):
+                names.add(name)
+    for rel in A110_DOCS:
+        path = os.path.join(repo, rel)
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding='utf-8') as f:
+                text = f.read()
+        except OSError:
+            continue
+        for ref in sorted(set(A110_REF.findall(text))):
+            docref_counts[0] += 1
+            if ref in names or ref in A110_CREATED:
+                docref_counts[1] += 1
+                continue
+            docref_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A110-document-reference',
+                f'{rel} names {ref}, but no file of that name is anywhere in the tree; a reader '
+                f'following the reference lands on nothing', path)
+
+
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
     """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
 
@@ -11917,7 +11968,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         prq_counts=None,
         rbval_counts=None,
         prdb_counts=None,
-        roster_counts=None):
+        roster_counts=None,
+        docref_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -12115,6 +12167,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     prdb_counts[:] = [0, 0, 0]
     roster_counts = roster_counts if roster_counts is not None else []
     roster_counts[:] = [0, 0, 0]
+    docref_counts = docref_counts if docref_counts is not None else []
+    docref_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -12316,6 +12370,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_runbook_gate_values(rep, paths, rbval_counts)
     check_proposal_decision_binding(rep, paths, prdb_counts)
     check_specialist_roster(rep, paths, roster_counts)
+    check_document_references(rep, paths, docref_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -12486,6 +12541,7 @@ def main(argv=None):
     rbval_counts = []
     prdb_counts = []
     roster_counts = []
+    docref_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -12547,7 +12603,8 @@ def main(argv=None):
         prq_counts=prq_counts,
         rbval_counts=rbval_counts,
         prdb_counts=prdb_counts,
-        roster_counts=roster_counts)
+        roster_counts=roster_counts,
+        docref_counts=docref_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -12792,6 +12849,8 @@ def main(argv=None):
     print(f"specialist-roster: {roster_counts[0]} claim(s) read, "
           f"{roster_counts[1]} matching the numbered roster in docs/TEAM_PROTOCOL.md, "
           f"{roster_counts[2]} drift")
+    print(f"document-references: {docref_counts[0]} name(s) read in the four cycle documents, "
+          f"{docref_counts[1]} resolving to a file in the tree, {docref_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
