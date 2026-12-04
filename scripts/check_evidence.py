@@ -13972,6 +13972,84 @@ def check_comparison_model(rep, paths, cmpmod_counts=None):
             path, loc(path, '"model_sha256"'))
 
 
+def check_gate_duration_containment(rep, paths, durc_counts=None):
+    """A160: a gate may not record an accuracy pass longer than the gate itself.
+
+    A gate's ``comparison.json`` timestamps the whole run in ``duration_s`` --
+    the wall the throughput figures are divided over -- and copies the accuracy
+    pass it ran inside that wall into ``accuracy.duration_s``.  The two are
+    therefore ordered by construction: the accuracy certification happens
+    between the gate's start and its verdict, so its share of the wall cannot
+    exceed the wall.  No arm reads either field: ``duration_s`` appears nowhere
+    else in this checker, and the accuracy copy is only compared field by field
+    with its sibling artifact (A138), which binds the two reports to each other
+    but never to the clock.  A gate that had recorded the accuracy pass as
+    longer than the whole run would be telling a reader that the certification
+    outlasted the measurement it was part of, and every figure A65/A66/A128/A129
+    derive would still be medianed as though the run's own duration described
+    it.
+
+    The arm requires, for every comparison that records both fields, that both
+    be positive finite numbers and that the accuracy duration not exceed the
+    gate's.  A gate that records only one of the two -- the era before the
+    accuracy pass was timed, or a gate run without accuracy -- is skipped rather
+    than accused.
+
+    ``durc_counts`` is [comparisons read, pair(s) compared, drifted].
+    """
+    durc_counts = durc_counts if durc_counts is not None else []
+    durc_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        durc_counts[0] += 1
+        total = data.get("duration_s")
+        accuracy = data.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        part = accuracy.get("duration_s")
+        if not num(total) or not num(part):
+            continue
+        durc_counts[1] += 1
+        if total <= 0 or part <= 0:
+            durc_counts[2] += 1
+            add(rep, name, "WARN", "A160-gate-duration-containment",
+                "%s records duration_s=%r with an accuracy pass timed at %r; a "
+                "wall clock over a measured run is positive, so a zero or "
+                "negative one does not describe the run whose figures the "
+                "archive divides -- the artifact is immutable, so the drift "
+                "stays advisory" % (name, total, part),
+                path, loc(path, '"duration_s"'))
+            continue
+        if part <= total * (1 + 1e-9):
+            continue
+        durc_counts[2] += 1
+        add(rep, name, "WARN", "A160-gate-duration-containment",
+            "%s records an accuracy pass of %rs inside a gate that lasted %rs; "
+            "the certification runs between the gate's start and its verdict, so "
+            "its share cannot exceed the wall the throughput figures are divided "
+            "over -- either the accuracy copy came from another run or the gate's "
+            "own clock was overwritten, and A138 only binds the copy to its "
+            "sibling file, never to the clock -- the artifact is immutable, so "
+            "the drift stays advisory" % (name, part, total),
+            path, loc(path, '"duration_s"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -16057,7 +16135,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         dirtyv_counts=None,
         cmpord_counts=None,
         decrate_counts=None,
-        cmpmod_counts=None):
+        cmpmod_counts=None,
+        durc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -16510,6 +16589,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_comparison_round_order(rep, paths, cmpord_counts)
     check_decode_overall_rate(rep, paths, decrate_counts)
     check_comparison_model(rep, paths, cmpmod_counts)
+    check_gate_duration_containment(rep, paths, durc_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -16730,6 +16810,7 @@ def main(argv=None):
     cmpord_counts = []
     decrate_counts = []
     cmpmod_counts = []
+    durc_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -16839,7 +16920,8 @@ def main(argv=None):
         dirtyv_counts=dirtyv_counts,
         cmpord_counts=cmpord_counts,
         decrate_counts=decrate_counts,
-        cmpmod_counts=cmpmod_counts)
+        cmpmod_counts=cmpmod_counts,
+        durc_counts=durc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -17212,6 +17294,9 @@ def main(argv=None):
     print(f"comparison-model: {cmpmod_counts[0]} comparison(s) name a model, "
           f"{cmpmod_counts[1]} claim(s) compared with the golden's, "
           f"{cmpmod_counts[2]} on other weights")
+    print(f"gate-duration: {durc_counts[0]} comparison(s) read, "
+          f"{durc_counts[1]} record both clocks, "
+          f"{durc_counts[2]} with the accuracy pass longer than the gate")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
