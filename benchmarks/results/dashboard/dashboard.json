@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T18:31:36+0800",
+ "generated_at": "2026-12-04T18:33:26+0800",
  "git": {
-  "branch": "bench-dev-improved-183002-agent1",
-  "head_sha": "99c55204",
-  "head_subject": "check_evidence: A96 binds the gate registry's self-description to its writer"
+  "branch": "prerelease",
+  "head_sha": "3db163fb",
+  "head_subject": "bench: record cycle 183002 (rejected, no gate) and publish artifacts"
  },
  "summary": {
   "cycles": 497,
