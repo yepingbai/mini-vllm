@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T19:44:09+0800",
+ "generated_at": "2026-12-04T19:51:06+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "bc756bfe",
-  "head_subject": "bench: publish artifacts for 194001-r2 (v011)"
+  "branch": "bench-dev-improved-195001-agent1",
+  "head_sha": "46cf1c28",
+  "head_subject": "evidence: A104 a ledger row's archive-count prose must match its position (9 claims, 0 drift)"
  },
  "summary": {
-  "cycles": 504,
+  "cycles": 505,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6059,6 +6059,18 @@
    "n": 504,
    "run_id": "194001-r2",
    "created_at": "2026-12-04T19:40:47+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 505,
+   "run_id": "195001",
+   "created_at": "2026-12-04T19:51:06+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
