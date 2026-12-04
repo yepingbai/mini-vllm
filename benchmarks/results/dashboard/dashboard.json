@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T05:23:24+0800",
+ "generated_at": "2026-12-05T05:37:37+0800",
  "git": {
-  "branch": "bench-dev-improved-052002-r2-agent1",
-  "head_sha": "87cc5f5a",
-  "head_subject": "check_evidence: A156 refuses a passing gate on a dirty candidate"
+  "branch": "bench-dev-improved-053001-agent1",
+  "head_sha": "8a166b2c",
+  "head_subject": "perf: A157 re-read a comparison's per-pass measurement order"
  },
  "summary": {
-  "cycles": 562,
+  "cycles": 563,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6755,6 +6755,18 @@
    "n": 562,
    "run_id": "052002-r2",
    "created_at": "2026-12-05T05:23:23+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 563,
+   "run_id": "053001",
+   "created_at": "2026-12-05T05:37:34+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
