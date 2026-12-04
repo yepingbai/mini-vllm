@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T07:31:33+0800",
+ "generated_at": "2026-12-05T07:41:17+0800",
  "git": {
-  "branch": "bench-dev-improved-073002-agent1",
-  "head_sha": "01539ca0",
-  "head_subject": "bench(073002): A169 compares the decision a gate dir records twice"
+  "branch": "bench-dev-improved-074001-agent1",
+  "head_sha": "a764cc1d",
+  "head_subject": "bench(074001): A170 pairs a no-gate artifact with its ledger row"
  },
  "summary": {
-  "cycles": 575,
+  "cycles": 576,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6911,6 +6911,18 @@
    "n": 575,
    "run_id": "073002",
    "created_at": "2026-12-05T07:31:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 576,
+   "run_id": "074001",
+   "created_at": "2026-12-05T07:41:14+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
