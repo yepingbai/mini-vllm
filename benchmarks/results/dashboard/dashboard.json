@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T17:13:35+0800",
+ "generated_at": "2026-12-04T17:15:19+0800",
  "git": {
-  "branch": "bench-dev-improved-171001-r2-agent1",
-  "head_sha": "ea448097",
-  "head_subject": "check: A87 replay the versions catalogue against its bundles"
+  "branch": "prerelease",
+  "head_sha": "f22f16b8",
+  "head_subject": "bench: 171001-r2 release-safety record (no gate, versions catalogue arm)"
  },
  "summary": {
   "cycles": 489,
