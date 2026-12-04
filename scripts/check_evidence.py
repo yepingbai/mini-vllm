@@ -9419,6 +9419,8 @@ def check_benchmark_doc(rep, paths, bmdoc_counts=None):
         with open(doc_path, encoding='utf-8') as f:
             doc = f.read()
     except OSError:
+        if not os.path.isfile(os.path.join(repo, A90_BENCH)):
+            return
         add(rep, '-', 'WARN', 'A90-benchmark-doc-unreadable',
             'benchmarks/BENCHMARK.md is missing or unreadable, so the harness contract it '
             'states (repetitions, KV pool, ITL budget, figure set) cannot be compared with '

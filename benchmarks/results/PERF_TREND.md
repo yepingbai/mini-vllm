@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 491**
+- accepted / 总轮次：**11 / 492**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -513,6 +513,7 @@
 | 489 | `171001-r2` | 2026-12-04T17:13:32 | rejected | 1.000 | — → — | — → — | — → — | None/None | no measured perf variable: release-safety arm only -- the versions catalogue is checked against the vNNN manifests it lists (11 bundles, 195 identities, 0 drift); no engine, gate, threshold or golden case changed, run_gate never started |
 | 490 | `172002-r2` | 2026-12-04T17:21:59 | rejected | 1.000 | — → — | — → — | — → — | None/None | no measured perf variable: release-safety arm only -- the published benchmark report is re-rendered from the tree's own summary.csv through make_report.render_report (168 lines, 0 drift); no engine, gate, threshold or golden case changed, run_gate never started |
 | 491 | `173002` | 2026-12-04T17:31:51 | rejected | 1.000 | — → — | — → — | — → — | None/None | no measured perf variable: release-safety arm only -- the G4 page's four headline counts are compared with gate_registry.json's own tallies (4 claims, 0 drift); no engine, gate, threshold or golden case changed, run_gate never started |
+| 492 | `174001-r3` | 2026-12-04T17:44:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | BENCHMARK.md's 6 harness claims match the code: 0 drift; no measurement, run_gate never started. |
 
 ## 读图规则
 
