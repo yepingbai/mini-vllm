@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 544**
+- accepted / 总轮次：**11 / 545**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -566,6 +566,7 @@
 | 542 | `020002` | 2026-12-05T02:01:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable (a gate's embedded accuracy report vs its sibling accuracy.json), nothing measured: every accuracy arm reads the standalone file, so the copy the gate result shows a reader was compared with nothing; 66 of 67 archived copies are identical and 231304 embeds a different run, which the arm reports rather than rewrites. |
 | 543 | `021001` | 2026-12-05T02:10:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | construction timeout: six candidate invariants measured, all owned, false or too thin (proposal_id encoding 386/541 breaks, not_filed prose vs lane list 96/110, version baseline_sha chain 0/10, manifest accuracy only 11 claims, accuracy git_commit owned by the digest arm, total/cases already A67), so no construction commit was made inside the T+6 window and the build stopped to honour the timebox. |
 | 544 | `022001` | 2026-12-05T02:24:01 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety lane: A139 compares an accuracy report's case list with the golden's, so a report that dropped a case can no longer keep a 12/12 verdict. No perf variable, no gate run, no threshold or golden change; 122 reports compared, 0 drifted. |
+| 545 | `023003` | 2026-12-05T02:33:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety lane: A140 binds every comparison.json's case set to the three cases perf_index is defined over, so a gate that dropped a case can no longer be judged against the subset it kept. No perf variable, no gate run, 69 comparisons and 138 case lists compared, 0 drifted. |
 
 ## 读图规则
 

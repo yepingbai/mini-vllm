@@ -1,0 +1,45 @@
+{
+  "cycle": "023003",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved--agent1",
+  "base_sha": "8cf4021",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+  "approved_proposal": "023003-perf-case-coverage",
+  "proposals": {
+    "filed": [
+      "023003-perf-case-coverage"
+    ],
+    "approved": "023003-perf-case-coverage",
+    "record": "benchmarks/results/gates/023003/proposals_decision.json"
+  },
+  "one_variable": "one variable: every comparison.json's case set is now bound to the three cases perf_index is defined over. A140 asks each artifact to carry exactly decode_b1, decode_b8 and prefill_512 in metrics and, when recorded, in config.cases. No threshold, no golden byte and no measurement path changed; the arm is advisory.",
+  "reason": "one variable: every comparison.json's case set is now bound to the three cases perf_index is defined over. A140 asks each artifact to carry exactly decode_b1, decode_b8 and prefill_512 in metrics and, when recorded, in config.cases. No threshold, no golden byte and no measurement path changed; the arm is advisory.",
+  "changed_files": [
+    "benchmarks/results/gates/023003/proposals_decision.json",
+    "benchmarks/results/gates/023003/pytest.json",
+    "benchmarks/results/gates/023003/no_gate.json",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_perf_case_coverage.py",
+    "README.md",
+    ".orchestrator/proposals/023003/",
+    "benchmarks/ledger/023003.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/023003/pytest.json",
+    "baseline": 2336,
+    "passed": 2344,
+    "failed": 0,
+    "delta": 8,
+    "raw": "2344 passed, 1 warning",
+    "note": "8 new tests for A140; the rest of the archive is unchanged."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_perf_case_coverage.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+  "note": "Release-safety lane, no perf variable: A140 adds a case-coverage check to check_evidence.py, 8 tests and the README test count. Measured over the archive: 69 comparisons read, 138 case lists compared, 0 drifted, so no existing verdict moves. The gap is real: A81's completeness test reads the row's own declared cases, so an artifact that dropped a case everywhere would be judged against the reduced set."
+}
