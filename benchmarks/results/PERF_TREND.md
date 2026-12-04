@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 537**
+- accepted / 总轮次：**11 / 538**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -559,6 +559,7 @@
 | 535 | `005001-r2` | 2026-12-05T00:51:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | the agreement a row is refused on must be its own cases' tokens: token_agreement is the number accuracy_gate refuses a row on and the number read beside the 12/12 claim, and A67 explicitly leaves it alone, so the one value that decides whether a version may land is the only one in accuracy.json nothing re-derives; 122 files state a ratio, 122 follow from their ids, 0 do not; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed. |
 | 536 | `010003` | 2026-12-05T01:01:39 | rejected | 1.000 | — → — | — → — | — → — | None/None | a gate's failure reason must quote the gate's own numbers: the failure_reasons sentence is what every post-mortem repeats and what a reader checks the decision against, and while A65 recomputes the stored perf_index from the file's ratios, the numbers embedded in the reason text were never compared with the fields beside them; 17 reason lines quote the pair, 33 numbers compared, 0 contradicted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed. |
 | 537 | `011001-r2` | 2026-12-05T01:11:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | a cell's latency sample and throughput sample must be one run: a comparison cell keeps the token rates and the latencies of the same rounds, and A66 ties samples to the primary vector only, so nothing ties the two vectors to each other -- a cell keeping eight throughput samples and three latency samples states a ttft_p50_ms/ttft_cv from a different, shorter run than the throughput it is pooled with, while each scalar stays self-consistent in isolation; 414 cells keep both vectors, 414 pairings compared, 0 contradicted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed. |
+| 538 | `012001-r2` | 2026-12-05T01:21:19 | rejected | 1.000 | — → — | — → — | — → — | None/None | a cell's stored ratio must be the ratio of the arms beside it: the stored ratio is the only part of a cell the index uses, and while A65 divides those three numbers into perf_index and A128/A129 keep each scalar honest against its own sample, nothing joins the ratio to the arms it was formed from, so an edited or cross-copied ratio hands A65 a self-consistent product of the wrong ratios; 207 case cells store a ratio, 207 re-divided, 0 contradicted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed. |
 
 ## 读图规则
 
