@@ -8080,6 +8080,81 @@ def check_throughput_median(rep, paths, tput_counts=None):
                     f"immutable, so the miss stays advisory",
                     rec, loc(rec, '"primary_tok_s"'))
 
+def check_sample_count(rep, paths, scount_counts=None):
+    """A79: the pass count a row publishes must be the number of samples it keeps.
+
+    Every case block states ``samples`` -- how many passes back the median beside
+    it -- and every arm downstream reads that number as the row's sample size: A66
+    divides by it when it reports a coefficient of variation, a reader uses it to
+    judge how thin a verdict was, and the gate's own floor ``--min-samples`` was
+    set against it.  No arm recomputed it.  A76 compares each vector's *length*
+    with the design (``reps * rounds * 2``) and skips a row that records no
+    design; A11 replays an accepted row's index; A77/A78 recompute the two scalars
+    the vectors produce.  A block that advertises ``samples=8`` over a vector of
+    six would therefore be counted as an eight-pass draw by every consumer while
+    the vector that is supposed to prove it holds six -- and when the design is
+    absent, A76 cannot see the vector at all.
+
+    A79 counts each stored ``primary_tok_s_values`` vector and compares its length
+    with the ``samples`` recorded beside it, for both sides of every case.  A block
+    that records the count without a vector (the only surviving evidence for a row
+    whose gate dir is gone) is skipped rather than accused, because there is
+    nothing to count.
+
+    ``scount_counts`` is [rows examined, counts compared, drift].
+    """
+    scount_counts = scount_counts if scount_counts is not None else []
+    scount_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    if not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        run_id = d.get('run_id')
+        metrics = d.get('metrics')
+        if not isinstance(run_id, str) or not run_id or not isinstance(metrics, dict):
+            continue
+        seen = False
+        for case in sorted(metrics):
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                continue
+            for side in ('baseline', 'candidate'):
+                arm = block.get(side)
+                if not isinstance(arm, dict):
+                    continue
+                values = arm.get('primary_tok_s_values')
+                said = arm.get('samples')
+                if not isinstance(values, list) or not num(said):
+                    continue
+                if not seen:
+                    scount_counts[0] += 1
+                    seen = True
+                scount_counts[1] += 1
+                if int(said) == len(values):
+                    continue
+                scount_counts[2] += 1
+                add(rep, run_id, 'WARN', 'A79-sample-count-drift',
+                    f"{run_id}'s {case} {side} advertises samples={said!r} but keeps "
+                    f"{len(values)} primary_tok_s_values; the count is the row's only "
+                    f"statement of how many passes back its median, so a row that "
+                    f"claims a larger draw than it stores misstates the strength of its "
+                    f"own verdict -- the row is immutable, so the miss stays advisory",
+                    rec, loc(rec, '"samples"'))
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -8953,7 +9028,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         accg_counts=None, surv_counts=None, cmd_counts=None,
         gcond_counts=None, sample_counts=None, script_counts=None,
         prov_counts=None, argv_counts=None, matrix_counts=None,
-        ttft_counts=None, tput_counts=None):
+        ttft_counts=None, tput_counts=None, scount_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -9091,6 +9166,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     ttft_counts[:] = [0, 0, 0]
     tput_counts = tput_counts if tput_counts is not None else []
     tput_counts[:] = [0, 0, 0]
+    scount_counts = scount_counts if scount_counts is not None else []
+    scount_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -9259,6 +9336,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # A77 recomputes the TTFT percentile each row publishes from its own samples.
     check_ttft_percentile(rep, paths, ttft_counts)
     check_throughput_median(rep, paths, tput_counts)
+    check_sample_count(rep, paths, scount_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -9399,6 +9477,7 @@ def main(argv=None):
     matrix_counts = []
     ttft_counts = []
     tput_counts = []
+    scount_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -9435,7 +9514,8 @@ def main(argv=None):
         script_counts=script_counts, prov_counts=prov_counts,
         argv_counts=argv_counts,
         matrix_counts=matrix_counts,
-        ttft_counts=ttft_counts, tput_counts=tput_counts)
+        ttft_counts=ttft_counts, tput_counts=tput_counts,
+        scount_counts=scount_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -9595,6 +9675,8 @@ def main(argv=None):
           f"{ttft_counts[1]} identities compared, {ttft_counts[2]} drift")
     print(f"throughput-median: {tput_counts[0]} row(s) with a throughput vector, "
           f"{tput_counts[1]} identities compared, {tput_counts[2]} drift")
+    print(f"sample-count: {scount_counts[0]} row(s) with a sample vector, "
+          f"{scount_counts[1]} count(s) compared, {scount_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
