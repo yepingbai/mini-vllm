@@ -9734,6 +9734,78 @@ def check_version_provenance(rep, paths, verprov_counts=None):
                 f"archive no longer accepts", index_path)
 
 
+
+A94_INDEX = 'benchmarks/results/versions/index.json'
+
+
+def check_catalogue_freshness(rep, paths, catfresh_counts=None):
+    """A94: the version catalogue's own timestamp must cover the versions it lists.
+
+    ``versions/index.json`` carries ``updated_at`` -- the moment the ladder was
+    last rebuilt -- beside the entries it rebuilt from.  A87 checks every entry
+    against its snapshot and the ordering of the list, but nothing read the
+    timestamp, so a catalogue whose ``updated_at`` predates the newest version it
+    lists (a hand-merged index, a publish that wrote the entries and kept an old
+    clock, a revert of the index alone) reads as "this ladder is older than vNNN"
+    while it already ships vNNN.  This arm parses both timestamps and requires
+    ``updated_at`` to be at least the newest entry's ``created_at``; equality is
+    allowed, because a publish that rebuilds within the same second is honest.
+    An unparseable timestamp is advisory, never a pass.
+    """
+    catfresh_counts = catfresh_counts if catfresh_counts is not None else []
+    catfresh_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    path = os.path.join(repo, A94_INDEX)
+    try:
+        with open(path, encoding='utf-8') as f:
+            index = json.load(f)
+    except (OSError, ValueError):
+        return
+    if not isinstance(index, dict):
+        return
+    entries = index.get('versions')
+    if not isinstance(entries, list) or not entries:
+        return
+    stamps = [e.get('created_at') for e in entries if isinstance(e, dict)]
+    stamps = [st for st in stamps if isinstance(st, str)]
+    if not stamps:
+        return
+
+    def parse(text):
+        return _stamp_key(text)
+
+    newest = max(stamps, key=parse)
+    updated = index.get('updated_at')
+    catfresh_counts[0] = len(stamps)
+    catfresh_counts[1] = 1
+    if not isinstance(updated, str):
+        catfresh_counts[2] += 1
+        add(rep, '-', 'WARN', 'A94-catalogue-clock-unreadable',
+            f"{A94_INDEX} carries no updated_at string, so a reader cannot tell whether the "
+            f"ladder was rebuilt after the newest version it lists ({newest!r})", path)
+        return
+    if parse(updated) < parse(newest):
+        catfresh_counts[2] += 1
+        add(rep, '-', 'WARN', 'A94-catalogue-clock-drift',
+            f"{A94_INDEX} says it was updated at {updated!r}, which is older than the newest "
+            f"version it lists ({newest!r}); a catalogue dated before its own newest entry "
+            f"cannot be trusted as the current ladder", path)
+
+
+def _stamp_key(text):
+    """Sort key for the archive's ``YYYY-MM-DDTHH:MM:SS(+0800)?`` stamps."""
+    import datetime
+    for fmt in ('%Y-%m-%dT%H:%M:%S%z', '%Y-%m-%dT%H:%M:%S'):
+        try:
+            return datetime.datetime.strptime(text.strip(), fmt).replace(tzinfo=None)
+        except (ValueError, TypeError):
+            continue
+    return datetime.datetime.min
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -10616,7 +10688,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         reghead_counts=None,
         bmdoc_counts=None,
         dashtal_counts=None,
-        verprov_counts=None):
+        verprov_counts=None,
+        catfresh_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -10782,6 +10855,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     dashtal_counts[:] = [0, 0, 0]
     verprov_counts = verprov_counts if verprov_counts is not None else []
     verprov_counts[:] = [0, 0, 0]
+    catfresh_counts = catfresh_counts if catfresh_counts is not None else []
+    catfresh_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -10967,6 +11042,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_benchmark_doc(rep, paths, bmdoc_counts)
     check_dashboard_tallies(rep, paths, dashtal_counts)
     check_version_provenance(rep, paths, verprov_counts)
+    check_catalogue_freshness(rep, paths, catfresh_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -11121,6 +11197,7 @@ def main(argv=None):
     bmdoc_counts = []
     dashtal_counts = []
     verprov_counts = []
+    catfresh_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -11166,7 +11243,8 @@ def main(argv=None):
         reghead_counts=reghead_counts,
         bmdoc_counts=bmdoc_counts,
         dashtal_counts=dashtal_counts,
-        verprov_counts=verprov_counts)
+        verprov_counts=verprov_counts,
+        catfresh_counts=catfresh_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -11363,6 +11441,9 @@ def main(argv=None):
     print(f"version-provenance: {verprov_counts[0]} catalogued version(s) read, "
           f"{verprov_counts[1]} field(s) joined with the ledger row, "
           f"{verprov_counts[2]} drift")
+    print(f"catalogue-clock: {catfresh_counts[0]} dated version(s) read, "
+          f"updated_at compared with the newest entry, "
+          f"{catfresh_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
