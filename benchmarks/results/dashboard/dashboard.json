@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T14:30:24+0800",
+ "generated_at": "2026-12-04T14:34:49+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "221244a1",
-  "head_subject": "bench: publish artifacts for 142553 (v011)"
+  "branch": "bench-dev-improved-143210-agent1",
+  "head_sha": "e1b936bb",
+  "head_subject": "wip(audit): A71 binds each row's recorded acceptance function to run_gate.py"
  },
  "summary": {
-  "cycles": 472,
+  "cycles": 473,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5675,6 +5675,18 @@
    "n": 472,
    "run_id": "142553",
    "created_at": "2026-12-04T14:28:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 473,
+   "run_id": "143210",
+   "created_at": "2026-12-04T14:34:48+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
