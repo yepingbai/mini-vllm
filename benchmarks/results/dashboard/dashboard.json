@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T22:21:51+0800",
+ "generated_at": "2026-12-04T22:23:58+0800",
  "git": {
-  "branch": "bench-dev-improved-222002-r2-agent1",
-  "head_sha": "17075cb9",
-  "head_subject": "check_evidence: A118 resolve README command invocations and file-table paths"
+  "branch": "prerelease",
+  "head_sha": "174701c6",
+  "head_subject": "gate: 222002-r2 no-gate row (README references resolve, 22/22)"
  },
  "summary": {
   "cycles": 520,
