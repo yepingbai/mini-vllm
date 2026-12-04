@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T15:16:23+0800",
+ "generated_at": "2026-12-04T15:16:24+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "4074106f",
-  "head_subject": "artifacts 151005: ledger row, gate dir, registry, dashboard, trend"
+  "head_sha": "1e9d698f",
+  "head_subject": "bench: publish artifacts for 151005 (v011)"
  },
  "summary": {
   "cycles": 477,
