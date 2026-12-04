@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T20:51:05+0800",
+ "generated_at": "2026-12-04T20:52:55+0800",
  "git": {
-  "branch": "bench-dev-improved-205004-agent1",
-  "head_sha": "472c16ed",
-  "head_subject": "check_evidence: A110 document-references arm (cycle documents must name files that exist)"
+  "branch": "prerelease",
+  "head_sha": "ecb00aa6",
+  "head_subject": "cycle 205004: artifacts, ledger row, A110 document-references arm"
  },
  "summary": {
   "cycles": 511,
