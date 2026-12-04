@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 576**
+- accepted / 总轮次：**11 / 577**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -598,6 +598,7 @@
 | 574 | `072013` | 2026-12-05T07:21:26 | rejected | 1.000 | — → — | — → — | — → — | None/None | A168 pairs a comparison's provenance block with its ledger row; 384 values, 0 drifted, advisory only |
 | 575 | `073002` | 2026-12-05T07:31:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the decision a gate directory records must be the same decision in both of the files that record it; A169 compares the 14 duplicated decision fields between no_gate.json and proposals_decision.json (189 dirs, 1323 claims, 0 drift), no threshold or measurement path changed. |
 | 576 | `074001` | 2026-12-05T07:41:14 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the verdict a no-gate artifact publishes must be the verdict its ledger row records; A170 compares decision-as-verdict, perf_index and main_touched across the 469 rows whose only artifact is no_gate.json (1273 claims, 0 drift), no threshold or measurement path changed. |
+| 577 | `075002-r2` | 2026-12-05T07:55:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | no construction inside the T+6 window; three candidate variables were measured and refused (accuracy-summary vs certificate, gate.json vs comparison.json, runbook commands already owned by A100/A101/A107), no code changed and no gate ran. |
 
 ## 读图规则
 
