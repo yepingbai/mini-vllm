@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T01:35:27+0800",
+ "generated_at": "2026-12-05T01:41:23+0800",
  "git": {
-  "branch": "bench-dev-improved-013001-agent1",
-  "head_sha": "112c318b",
-  "head_subject": "check: A135 bind a gate artifact's config to run_gate.py's frozen settings"
+  "branch": "bench-dev-improved-014002-agent1",
+  "head_sha": "dcab428e",
+  "head_subject": "check: A136 recount each accuracy case's first_mismatch from its token vectors"
  },
  "summary": {
-  "cycles": 539,
+  "cycles": 540,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6479,6 +6479,18 @@
    "n": 539,
    "run_id": "013001",
    "created_at": "2026-12-05T01:33:41+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 540,
+   "run_id": "014002",
+   "created_at": "2026-12-05T01:41:22+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
