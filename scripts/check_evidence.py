@@ -7709,6 +7709,113 @@ def check_accuracy_provenance(rep, paths, prov_counts=None):
                 f"pass/fail it records is credited to a candidate the payload did not "
                 f"measure -- the row is immutable, so the miss stays advisory",
                 rec, loc(rec, f'"{said_key}"'))
+def _a75_path(value, repo):
+    """A recorded path, made comparable: absolute stays, relative resolves."""
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    if not os.path.isabs(text):
+        return os.path.normpath(os.path.join(repo, text))
+    return os.path.normpath(text)
+
+
+def check_gate_invocation(rep, paths, argv_counts=None):
+    """A75: the command line a row records must name what the row credits.
+
+    ``provenance.argv`` is the row's own transcript of how the gate was started,
+    and A70 binds its ``--reps`` and ``--rounds`` to ``config``.  The three
+    arguments that say *what was compared* are bound by nothing: ``--baseline-ref``
+    is never read (the manifest's ``baseline_ref`` comes from ``baseline.ref``,
+    not from the command line), ``--model`` is read only for the ``Qwen3-0.6B``
+    basename that ``version_snapshot`` stamps into a bundle's ``contract``, and
+    ``--candidate-repo`` is read by no arm at all.  So a row can say it compared
+    ``prerelease`` against ``/models/other`` in ``/other/checkout`` while its
+    ``baseline.ref``, ``model.path`` and ``candidate.repo`` field record
+    something else, and every number in it still adds up -- the transcript is
+    what a reader would copy to reproduce the measurement.
+
+    A75 compares all three pairs where both sides are recorded: a row that
+    omits the flag, or a legacy row whose fields are ``PENDING``/absent, is
+    skipped rather than accused.  The two paths are compared after resolving a
+    relative form against the repository root -- the writer launched the gate
+    from there, so ``--candidate-repo .`` names the same tree as the row's
+    absolute ``candidate.repo``.  Git refs are compared as written.
+
+    ``argv_counts`` is [rows with a transcript, identities compared, drift].
+    STATED LIMIT: a relative flag is resolved against the archive's root, so when
+    the row records an absolute tree *outside* that root the archive is a copy of
+    another checkout and the pair is unjudgeable; it is skipped, not accused.
+    """
+    argv_counts = argv_counts if argv_counts is not None else []
+    argv_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    if not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        run_id = d.get('run_id')
+        provenance = d.get('provenance')
+        if not isinstance(run_id, str) or not run_id or not isinstance(provenance, dict):
+            continue
+        argv = provenance.get('argv')
+        if not isinstance(argv, list) or not argv:
+            continue
+        flags = _a70_flags(argv)
+        baseline = d.get('baseline') if isinstance(d.get('baseline'), dict) else {}
+        model = d.get('model') if isinstance(d.get('model'), dict) else {}
+        candidate = d.get('candidate') if isinstance(d.get('candidate'), dict) else {}
+        pairs = (
+            ('--baseline-ref', 'baseline.ref', flags.get('--baseline-ref'),
+             baseline.get('ref'), False),
+            ('--model', 'model.path', flags.get('--model'), model.get('path'), True),
+            ('--candidate-repo', 'candidate.repo', flags.get('--candidate-repo'),
+             candidate.get('repo'), True),
+        )
+        mine = [p for p in pairs if isinstance(p[2], str) and p[2].strip()
+                and isinstance(p[3], str) and p[3].strip()]
+        if not mine:
+            continue
+        argv_counts[0] += 1
+        for flag, field, said, want, is_path in mine:
+            if is_path:
+                resolved, recorded = _a75_path(said, repo), _a75_path(want, repo)
+                same = resolved == recorded
+            else:
+                resolved = recorded = None
+                same = said.strip() == want.strip()
+            if not same and is_path and not os.path.isabs(said.strip()) \
+                    and os.path.isabs(want.strip()) \
+                    and recorded != repo and not recorded.startswith(repo + os.sep):
+                # A relative flag can only be resolved against the archive's own
+                # root; when the row names an absolute tree outside it, the
+                # archive is a copy of another checkout and the pair cannot be
+                # resolved at all, so it is skipped rather than accused.
+                continue
+            argv_counts[1] += 1
+            if same:
+                continue
+            argv_counts[2] += 1
+            add(rep, run_id, 'WARN', 'A75-gate-invocation-drift',
+                f"this row's command line passes {flag} {said.strip()!r} but its own "
+                f"{field} records {want.strip()!r}; the transcript a reader would "
+                f"re-run compared something other than what the row credits -- the "
+                f"row is immutable, so the miss stays advisory",
+                rec, loc(rec, f'"{field}"'))
+
+
 
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
@@ -8582,7 +8689,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gatr_counts=None, dispr_counts=None, accr_counts=None,
         accg_counts=None, surv_counts=None, cmd_counts=None,
         gcond_counts=None, sample_counts=None, script_counts=None,
-        prov_counts=None):
+        prov_counts=None, argv_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -8712,6 +8819,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     script_counts[:] = [0, 0, 0]
     prov_counts = prov_counts if prov_counts is not None else []
     prov_counts[:] = [0, 0, 0]
+    argv_counts = argv_counts if argv_counts is not None else []
+    argv_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -8873,6 +8982,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_script_identity(rep, paths, script_counts)
     # A74 binds an accuracy block's own digests to the candidate it certifies.
     check_accuracy_provenance(rep, paths, prov_counts)
+    # A75 binds the recorded command line to the ref, model and repo it names.
+    check_gate_invocation(rep, paths, argv_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -9009,6 +9120,7 @@ def main(argv=None):
     sample_counts = []
     script_counts = []
     prov_counts = []
+    argv_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -9042,7 +9154,8 @@ def main(argv=None):
         accr_counts=accr_counts, accg_counts=accg_counts,
         surv_counts=surv_counts, cmd_counts=cmd_counts,
         gcond_counts=gcond_counts, sample_counts=sample_counts,
-        script_counts=script_counts, prov_counts=prov_counts)
+        script_counts=script_counts, prov_counts=prov_counts,
+        argv_counts=argv_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -9194,6 +9307,8 @@ def main(argv=None):
           f"{script_counts[2]} unresolved")
     print(f"accuracy-provenance: {prov_counts[0]} row(s) with an accuracy digest, "
           f"{prov_counts[1]} identities compared, {prov_counts[2]} disagreement(s)")
+    print(f"gate-invocation: {argv_counts[0]} row(s) with a command line, "
+          f"{argv_counts[1]} identities compared, {argv_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
