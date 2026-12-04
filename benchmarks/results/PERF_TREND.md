@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 486**
+- accepted / 总轮次：**11 / 487**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -508,6 +508,7 @@
 | 484 | `162003` | 2026-12-04T16:20:52 | rejected | 1.000 | — → — | — → — | — → — | None/None | the golden workload must match the design its own fields declare; 25 identities, 0 drift; 9 tests; nothing measured, perf lanes closed since 152040 |
 | 485 | `163002-r2` | 2026-12-04T16:33:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: the A/A calibration's own arithmetic holds -- envelope n/min/max are the max of its 4 draws (max 1.0290213670611388), every pooled index is the cube root of its three pooled case ratios, every case rho is the geomean of its per-round ratios, and each displayed 4dp case value matches its pooled ratio; 35 identities replayed, 0 drift. No engine, gate, threshold or golden change; nothing measured. |
 | 486 | `164218` | 2026-12-04T16:45:09 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: the A/A calibration's post-freeze append is its own four draws -- n=4, mean 1.0126117211262846, sample_sd 0.012139197795806862, min/max from the append, every draw inside the frozen envelope, every same_sha flag matching its sha_pair, every named ledger row reporting its own cycle; 14 identities replayed, 0 drift. No engine, gate, threshold or golden change; nothing measured. |
+| 487 | `165004-r2` | 2026-12-04T16:51:09 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: every published ratio is the quotient of the two scalars frozen beside it in the same case block -- 264 quotients across the 88 rows that carry a ratio, 0 drift at 1e-12 relative (decode ratio_tok_s = candidate/baseline primary_tok_s, prefill ratio_ttft_base_over_candidate = baseline/candidate ttft_p50_ms). No engine, gate, threshold or golden change; nothing measured. |
 
 ## 读图规则
 
