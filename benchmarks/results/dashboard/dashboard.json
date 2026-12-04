@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T17:46:11+0800",
+ "generated_at": "2026-12-04T17:47:55+0800",
  "git": {
-  "branch": "bench-dev-improved-174001-r3-agent1",
-  "head_sha": "e127a5d3",
-  "head_subject": "check: A90 replay BENCHMARK.md's harness contract from bench_cpu.py/make_report.py"
+  "branch": "prerelease",
+  "head_sha": "6d15312f",
+  "head_subject": "bench: record cycle 174001-r3 evidence (A90 benchmark-doc)"
  },
  "summary": {
   "cycles": 492,
