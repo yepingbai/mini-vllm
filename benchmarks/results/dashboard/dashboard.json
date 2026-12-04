@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T13:22:53+0800",
+ "generated_at": "2026-12-04T13:24:31+0800",
  "git": {
-  "branch": "bench-dev-improved-132005-agent1",
-  "head_sha": "dcf3715c",
-  "head_subject": "evidence: bind the documented gate thresholds to run_gate.py (A64)"
+  "branch": "prerelease",
+  "head_sha": "4c8c36de",
+  "head_subject": "cycle 132005: A64 standard-threshold arm; no gate run (release-safety lane)"
  },
  "summary": {
   "cycles": 466,
