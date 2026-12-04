@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T12:12:29+0800",
+ "generated_at": "2026-12-04T12:12:30+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "d83af9ec",
-  "head_subject": "bench: record 121001"
+  "head_sha": "ce418fcf",
+  "head_subject": "bench: publish artifacts for 121001 (v011)"
  },
  "summary": {
   "cycles": 459,
