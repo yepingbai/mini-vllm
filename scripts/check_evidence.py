@@ -11564,6 +11564,74 @@ def check_ttft_p50_median(rep, paths, ttftmed_counts=None):
                 "%s comparison.json: %s" % (name, "; ".join(problems)), artifact)
 
 
+def check_decode_dual_throughput(rep, paths, dualtp_counts=None):
+    """A130: the two throughputs a decode comparison publishes must agree.
+
+    A decode cell of ``comparison.json`` stores the same measured token rate
+    twice, under two names: ``decode_tok_s``, which is what the tables, the trend
+    plots and the human-facing summaries quote, and ``primary_tok_s``, which is
+    the scalar the gate divides and the ledger row records.  ``collect`` writes
+    both from one number, but no arm compares them: A128 requires
+    ``primary_tok_s`` to be the median of ``primary_tok_s_values`` and A66
+    requires the CV to be that vector's dispersion, so a ``decode_tok_s`` that
+    was edited, or copied from the other arm, makes the artifact publish two
+    different speeds for one run while every checker stays green -- and the
+    reader who quotes the number nobody gates is the one who is wrong.  For
+    ``prefill_512`` the two fields are genuinely different quantities (overall
+    versus decode-phase throughput), so the arm only speaks about the cases
+    whose name starts with ``decode``.
+    """
+    dualtp_counts = dualtp_counts if dualtp_counts is not None else []
+    dualtp_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(artifact):
+            continue
+        try:
+            with open(artifact, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        metrics = data.get("metrics") if isinstance(data, dict) else None
+        if not isinstance(metrics, dict):
+            continue
+        problems = []
+        for case in sorted(metrics):
+            if not case.startswith("decode"):
+                continue
+            cell = metrics[case]
+            if not isinstance(cell, dict):
+                continue
+            for arm in ("baseline", "candidate"):
+                side = cell.get(arm)
+                if not isinstance(side, dict):
+                    continue
+                primary = side.get("primary_tok_s")
+                decode = side.get("decode_tok_s")
+                if not isinstance(primary, (int, float)):
+                    continue
+                if not isinstance(decode, (int, float)):
+                    continue
+                dualtp_counts[0] += 1
+                if abs(float(decode) - float(primary)) > 1e-9 * max(1.0, abs(float(primary))):
+                    dualtp_counts[2] += 1
+                    problems.append("%s/%s publishes decode_tok_s %.6f but the gated "
+                                    "primary_tok_s is %.6f"
+                                    % (case, arm, float(decode), float(primary)))
+                else:
+                    dualtp_counts[1] += 1
+        if problems:
+            add(rep, "gates", "WARN", "A130-decode-dual-throughput",
+                "%s comparison.json: %s" % (name, "; ".join(problems)), artifact)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -13629,7 +13697,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         sibdec_counts=None, bratio_counts=None,
         cumchain_counts=None, ntchg_counts=None,
         primstat_counts=None,
-        ttftmed_counts=None):
+        ttftmed_counts=None,
+        dualtp_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -14052,6 +14121,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_new_tests_changed(rep, paths, ntchg_counts)
     check_primary_statistic(rep, paths, primstat_counts)
     check_ttft_p50_median(rep, paths, ttftmed_counts)
+    check_decode_dual_throughput(rep, paths, dualtp_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -14242,6 +14312,7 @@ def main(argv=None):
     ntchg_counts = []
     primstat_counts = []
     ttftmed_counts = []
+    dualtp_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -14323,7 +14394,8 @@ def main(argv=None):
         cumchain_counts=cumchain_counts,
         ntchg_counts=ntchg_counts,
         primstat_counts=primstat_counts,
-        ttftmed_counts=ttftmed_counts)
+        ttftmed_counts=ttftmed_counts,
+        dualtp_counts=dualtp_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -14612,6 +14684,8 @@ def main(argv=None):
           f"their sample, {primstat_counts[1]} are its median, {primstat_counts[2]} are not")
     print(f"ttft-p50: {ttftmed_counts[0]} case arm(s) carry a latency beside their sample, "
           f"{ttftmed_counts[1]} are its median, {ttftmed_counts[2]} are not")
+    print(f"decode-dual: {dualtp_counts[0]} decode case arm(s) publish a speed twice, "
+          f"{dualtp_counts[1]} agree, {dualtp_counts[2]} do not")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
