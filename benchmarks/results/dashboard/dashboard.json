@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T13:24:31+0800",
+ "generated_at": "2026-12-04T13:24:32+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "4c8c36de",
-  "head_subject": "cycle 132005: A64 standard-threshold arm; no gate run (release-safety lane)"
+  "head_sha": "36365555",
+  "head_subject": "bench: publish artifacts for 132005 (v011)"
  },
  "summary": {
   "cycles": 466,
