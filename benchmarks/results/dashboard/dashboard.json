@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T19:54:29+0800",
+ "generated_at": "2026-12-04T19:54:30+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "00a3a897",
-  "head_subject": "cycle 195001: artifacts, ledger row, A104 archive-claims arm"
+  "head_sha": "eb4d08ea",
+  "head_subject": "bench: publish artifacts for 195001 (v011)"
  },
  "summary": {
   "cycles": 505,
