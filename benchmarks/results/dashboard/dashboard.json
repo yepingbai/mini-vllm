@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T22:11:51+0800",
+ "generated_at": "2026-12-04T22:13:56+0800",
  "git": {
-  "branch": "bench-dev-improved-221001-r2-agent1",
-  "head_sha": "91a86a3f",
-  "head_subject": "check_evidence: bind README's stated defaults to the code's defaults (A117)"
+  "branch": "prerelease",
+  "head_sha": "fd59655b",
+  "head_subject": "cycle 221001-r2: record documented-defaults cycle (no gate)"
  },
  "summary": {
   "cycles": 519,
