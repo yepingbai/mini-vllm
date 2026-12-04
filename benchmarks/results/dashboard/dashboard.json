@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T12:52:50+0800",
+ "generated_at": "2026-12-04T12:54:30+0800",
  "git": {
-  "branch": "bench-dev-improved-125017-agent1",
-  "head_sha": "7af80a70",
-  "head_subject": "evidence: bind a row's accuracy claim to the fields accuracy.json records (A62)"
+  "branch": "prerelease",
+  "head_sha": "16a32d63",
+  "head_subject": "cycle 125017: A62 accuracy-claim content arm; no gate run (release-safety lane)"
  },
  "summary": {
   "cycles": 463,
