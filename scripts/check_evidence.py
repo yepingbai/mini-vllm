@@ -13455,6 +13455,82 @@ def check_load_witness_shape(rep, paths, loadw_counts=None):
                 % (name, label, value), path, loc(path, '"' + label.split("/")[0] + '"'))
 
 
+def check_comparison_case_coverage(rep, paths, cmpcov_counts=None):
+    """A154: a comparison must pool all three cases its index divides.
+
+    ``comparison.json`` restates the gate's verdict under ``metrics``, one block
+    per case, and every arm that reads the file walks the blocks *the file
+    holds*: A65 divides the top-level ratios it finds, A148 checks the shape of
+    each block it meets, A149/A151 read the sides and rounds beside them.  A65 is
+    explicit about the consequence -- it ``break``s and drops the identity when a
+    case is missing -- so a comparison whose ``metrics`` had lost
+    ``prefill_512`` would report a ``perf_index`` multiplied over three limbs
+    while no arm divided the two it kept, and the file's own ``config.cases``
+    would still name three.
+
+    The arm requires every ``comparison.json``'s ``metrics`` to carry exactly
+    ``decode_b1``, ``decode_b8`` and ``prefill_512``, and, when the file records
+    one, its ``config.cases`` to list exactly those three names.  A file with no
+    ``metrics`` object is left to A12's required-field check.
+
+    ``cmpcov_counts`` is [comparisons with a metrics block, case sets compared,
+    drifted].
+    """
+    cmpcov_counts = cmpcov_counts if cmpcov_counts is not None else []
+    cmpcov_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    want = set(A11_CASES)
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        metrics = data.get("metrics")
+        if not isinstance(metrics, dict) or not metrics:
+            continue
+        cmpcov_counts[0] += 1
+        got = set(str(k) for k in metrics)
+        cmpcov_counts[1] += 1
+        if got != want:
+            cmpcov_counts[2] += 1
+            add(rep, name, "WARN", "A154-comparison-case-coverage",
+                "%s/metrics pools %s; A65 breaks off its top-level identity when a "
+                "case is absent rather than dividing the rest, so a comparison that "
+                "lost a case keeps its perf_index and is checked on the blocks it kept "
+                "-- the artifact is immutable, so the drift stays advisory"
+                % (name, _a140_case_diff(got, want)),
+                path, loc(path, '"metrics"'))
+        config = data.get("config") if isinstance(data.get("config"), dict) else {}
+        said = config.get("cases")
+        if not isinstance(said, list):
+            continue
+        cmpcov_counts[1] += 1
+        listed = set(str(c) for c in said)
+        if listed == want:
+            continue
+        cmpcov_counts[2] += 1
+        add(rep, name, "WARN", "A154-comparison-case-coverage",
+            "%s/config.cases lists %s; the run is launched over the three cases the "
+            "index multiplies, and no arm re-reads this list, so a config that names a "
+            "case the gate never pooled (or omits one it did) still passes while the "
+            "artifact's design and its payload disagree -- the artifact is immutable, "
+            "so the drift stays advisory"
+            % (name, _a140_case_diff(listed, want)),
+            path, loc(path, '"cases"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -15534,7 +15610,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         decgate_counts=None,
         cmprnd_counts=None,
         cmpinv_counts=None,
-        loadw_counts=None):
+        loadw_counts=None,
+        cmpcov_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -15981,6 +16058,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_comparison_round_cases(rep, paths, cmprnd_counts)
     check_comparison_round_inventory(rep, paths, cmpinv_counts)
     check_load_witness_shape(rep, paths, loadw_counts)
+    check_comparison_case_coverage(rep, paths, cmpcov_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -16195,6 +16273,7 @@ def main(argv=None):
     cmprnd_counts = []
     cmpinv_counts = []
     loadw_counts = []
+    cmpcov_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -16298,7 +16377,8 @@ def main(argv=None):
         decgate_counts=decgate_counts,
         cmprnd_counts=cmprnd_counts,
         cmpinv_counts=cmpinv_counts,
-        loadw_counts=loadw_counts)
+        loadw_counts=loadw_counts,
+        cmpcov_counts=cmpcov_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -16653,6 +16733,9 @@ def main(argv=None):
     print(f"load-witness-shape: {loadw_counts[0]} comparison(s) read, "
           f"{loadw_counts[1]} machine-load witnes(es) compared with the "
           f"os.getloadavg() triple, {loadw_counts[2]} drifted")
+    print(f"comparison-case-coverage: {cmpcov_counts[0]} comparison(s) with a "
+          f"metrics block, {cmpcov_counts[1]} case set(s) compared with the three "
+          f"the index divides, {cmpcov_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
