@@ -8336,6 +8336,98 @@ def check_round_completeness(rep, paths, rcomp_counts=None):
                 f"immutable, so the miss stays advisory",
                 rec, loc(rec, '"rounds"'))
 
+A82_PREFILL_PROMPT_NAME = 'prefill_512'
+
+
+def check_golden_design(rep, paths, gdesign_counts=None):
+    """A82: the golden workload must be the design its own faces declare.
+
+    ``benchmarks/golden/golden.json`` is the truth every other arm measures
+    against -- A68 compares the accuracy claims with it, A67 recounts the case
+    rows against it, A72 reads its ``generation`` block as the sampling contract --
+    so nothing re-reads the golden's account of *itself*: a golden whose expected
+    token lists are shorter than the ``max_new_tokens`` it declares would make
+    every 12/12 accuracy claim compare fewer tokens than the contract says were
+    generated; a case id repeated would make one case silently count twice; and a
+    ``prefill_512`` prompt that is not 512 tokens long would leave the prefill limb
+    measuring a workload no row names.  Each of those is a value the file asserts
+    about itself, and each is cheap to recount.
+
+    A82 asks three things of the golden: every ``accuracy_cases[i].expected_token_ids``
+    has exactly ``generation.max_new_tokens`` entries, the accuracy case ids are
+    unique, and the ``prefill_512`` perf prompt holds 512 tokens (the length its
+    case name states, and the one every prefill ratio is drawn at).  A golden that
+    cannot be read, or that lacks a block, is skipped rather than accused: the
+    arms that consume it already refuse a missing file.
+
+    ``gdesign_counts`` is [golden read, identities compared, drift].
+    """
+    gdesign_counts = gdesign_counts if gdesign_counts is not None else []
+    gdesign_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    path = os.path.join(repo, 'benchmarks', 'golden', 'golden.json')
+    try:
+        with open(path, encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return
+    if not isinstance(data, dict):
+        return
+    gdesign_counts[0] += 1
+    generation = data.get('generation')
+    max_new = generation.get('max_new_tokens') if isinstance(generation, dict) else None
+    cases = data.get('accuracy_cases')
+    if isinstance(cases, list) and cases:
+        if num(max_new):
+            for i, case in enumerate(cases):
+                if not isinstance(case, dict):
+                    continue
+                expected = case.get('expected_token_ids')
+                if not isinstance(expected, list):
+                    continue
+                gdesign_counts[1] += 1
+                if len(expected) == int(max_new):
+                    continue
+                gdesign_counts[2] += 1
+                add(rep, '-', 'WARN', 'A82-golden-design-drift',
+                    f"benchmarks/golden/golden.json declares max_new_tokens="
+                    f"{max_new!r} but accuracy case {case.get('id')!r} keeps "
+                    f"{len(expected)} expected token(s); every accuracy claim compares "
+                    f"against this list, so a shorter one means the 12/12 gate covers "
+                    f"fewer tokens than the generation contract says a run produces",
+                    path, loc(path, '"accuracy_cases"'))
+        ids = [c.get('id') for c in cases if isinstance(c, dict)]
+        gdesign_counts[1] += len(ids)
+        if len(set(map(str, ids))) != len(ids):
+            gdesign_counts[2] += 1
+            add(rep, '-', 'WARN', 'A82-golden-design-drift',
+                f"benchmarks/golden/golden.json repeats an accuracy case id "
+                f"({ids!r}); a repeated id makes one case count twice and another "
+                f"unknown, so the 12/12 total would overstate how many distinct "
+                f"prompts agreed",
+                path, loc(path, '"accuracy_cases"'))
+    perf = data.get('perf_cases')
+    if isinstance(perf, dict):
+        case = perf.get(A82_PREFILL_PROMPT_NAME)
+        prompt = case.get('prompt_token_ids') if isinstance(case, dict) else None
+        if isinstance(prompt, list):
+            gdesign_counts[1] += 1
+            want = int(A82_PREFILL_PROMPT_NAME.rsplit('_', 1)[1])
+            if len(prompt) == want:
+                pass
+            else:
+                gdesign_counts[2] += 1
+                add(rep, '-', 'WARN', 'A82-golden-design-drift',
+                    f"benchmarks/golden/golden.json's {A82_PREFILL_PROMPT_NAME!r} "
+                    f"prompt holds {len(prompt)} token(s), not the {want} its case "
+                    f"name states; the prefill limb measures that prompt and every "
+                    f"row's prefill ratio is drawn at it, so the archive's prefill "
+                    f"number is taken over a different workload than it reports",
+                    path, loc(path, '"perf_cases"'))
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -9210,7 +9302,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gcond_counts=None, sample_counts=None, script_counts=None,
         prov_counts=None, argv_counts=None, matrix_counts=None,
         ttft_counts=None, tput_counts=None, scount_counts=None,
-        rounds_counts=None, rcomp_counts=None):
+        rounds_counts=None, rcomp_counts=None, gdesign_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -9354,6 +9446,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     rounds_counts[:] = [0, 0, 0]
     rcomp_counts = rcomp_counts if rcomp_counts is not None else []
     rcomp_counts[:] = [0, 0, 0]
+    gdesign_counts = gdesign_counts if gdesign_counts is not None else []
+    gdesign_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -9525,6 +9619,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_sample_count(rep, paths, scount_counts)
     check_round_inventory(rep, paths, rounds_counts)
     check_round_completeness(rep, paths, rcomp_counts)
+    check_golden_design(rep, paths, gdesign_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -9668,6 +9763,7 @@ def main(argv=None):
     scount_counts = []
     rounds_counts = []
     rcomp_counts = []
+    gdesign_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -9706,7 +9802,7 @@ def main(argv=None):
         matrix_counts=matrix_counts,
         ttft_counts=ttft_counts, tput_counts=tput_counts,
         scount_counts=scount_counts, rounds_counts=rounds_counts,
-        rcomp_counts=rcomp_counts)
+        rcomp_counts=rcomp_counts, gdesign_counts=gdesign_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -9874,6 +9970,9 @@ def main(argv=None):
     print(f"round-completeness: {rcomp_counts[0]} row(s) with stored rounds, "
           f"{rcomp_counts[1]} identit(ies) compared with the declared cases, "
           f"{rcomp_counts[2]} drift")
+    print(f"golden-design: {gdesign_counts[0]} golden file(s) read, "
+          f"{gdesign_counts[1]} design identit(ies) recounted, "
+          f"{gdesign_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
