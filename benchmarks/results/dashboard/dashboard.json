@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T23:54:02+0800",
+ "generated_at": "2026-12-05T00:03:04+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "ab866ab1",
-  "head_subject": "bench: record cycle 235001 (construction timeout, no_gate)"
+  "branch": "bench-dev-improved-000001-agent1",
+  "head_sha": "246cfab7",
+  "head_subject": "check_evidence: A127 hold new_tests to the row that added them"
  },
  "summary": {
-  "cycles": 529,
+  "cycles": 530,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6359,6 +6359,18 @@
    "n": 529,
    "run_id": "235001",
    "created_at": "2026-12-04T23:53:41+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 530,
+   "run_id": "000001",
+   "created_at": "2026-12-05T00:00:36+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
