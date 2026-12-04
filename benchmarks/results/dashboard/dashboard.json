@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T00:03:25+0800",
+ "generated_at": "2026-12-05T00:10:34+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "52ddd720",
-  "head_subject": "bench: record cycle 000001 (A127 new_tests vs changed_files, no_gate)"
+  "branch": "bench-dev-improved-001001-agent1",
+  "head_sha": "82d6c4d9",
+  "head_subject": "bench: refresh derived artifacts for 000001"
  },
  "summary": {
-  "cycles": 530,
+  "cycles": 531,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6371,6 +6371,18 @@
    "n": 530,
    "run_id": "000001",
    "created_at": "2026-12-05T00:00:36+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 531,
+   "run_id": "001001",
+   "created_at": "2026-12-05T00:10:33+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
