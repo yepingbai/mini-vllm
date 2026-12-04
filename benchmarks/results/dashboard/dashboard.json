@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T17:03:45+0800",
+ "generated_at": "2026-12-04T17:05:31+0800",
  "git": {
-  "branch": "bench-dev-improved-170002-agent1",
-  "head_sha": "0eb419e0",
-  "head_subject": "check: A86 replay the published G4 table"
+  "branch": "prerelease",
+  "head_sha": "f26440e5",
+  "head_subject": "bench: 170002 release-safety record (no gate, G4 table projection arm)"
  },
  "summary": {
   "cycles": 488,
