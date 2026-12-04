@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T15:43:11+0800",
+ "generated_at": "2026-12-04T15:43:12+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "c032d03a",
-  "head_subject": "cycle 154001-r2: A78 throughput must be the median of its own samples"
+  "head_sha": "880751c1",
+  "head_subject": "bench: publish artifacts for 154001-r2 (v011)"
  },
  "summary": {
   "cycles": 480,
