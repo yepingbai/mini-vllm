@@ -1,0 +1,45 @@
+{
+ "cycle": "052002-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-052002-r2-agent1",
+ "base_sha": "721e7a3",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "approved_proposal": "052002-r2-dirty-candidate-verdict",
+ "proposals": {
+  "filed": [
+   "052002-r2-dirty-candidate-verdict"
+  ],
+  "approved": "052002-r2-dirty-candidate-verdict",
+  "record": "benchmarks/results/gates/052002-r2/proposals_decision.json"
+ },
+ "one_variable": "one variable: a gate's own dirty flag is now bound to its verdict. A156 requires a comparison not to pass on a candidate whose worktree it records as dirty, since the release chain reads passed and the sha and the numbers would belong to uncommitted code. No threshold, no golden byte and no measurement path changed.",
+ "reason": "one variable: a gate's own dirty flag is now bound to its verdict. A156 requires a comparison not to pass on a candidate whose worktree it records as dirty, since the release chain reads passed and the sha and the numbers would belong to uncommitted code. No threshold, no golden byte and no measurement path changed.",
+ "changed_files": [
+  "benchmarks/results/gates/052002-r2/proposals_decision.json",
+  "benchmarks/results/gates/052002-r2/pytest.json",
+  "benchmarks/results/gates/052002-r2/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_dirty_candidate_verdict.py",
+  "README.md",
+  ".orchestrator/proposals/052002-r2/",
+  "benchmarks/ledger/052002-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/052002-r2/pytest.json",
+  "baseline": 2470,
+  "passed": 2478,
+  "failed": 0,
+  "delta": 8,
+  "raw": "2478 passed, 1 warning",
+  "note": "8 new tests for A156 (a dirty candidate may not pass); the rest of the archive is unchanged."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_dirty_candidate_verdict.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "note": "A156 binds a field nothing had read: comparison.candidate.dirty. Three of the archive's 69 comparisons record a dirty worktree and all three were rejected on their own numbers (114004 0.9921, 200739 1.0274, 231304 1.0177), so no accepted version rests on uncommitted code and the arm is quiet today. Next unowned surface seen while measuring: comparison.candidate.repo/branch against the gate dir's own branch naming, and baseline.worktree (a /tmp path) against baseline.sha."
+}

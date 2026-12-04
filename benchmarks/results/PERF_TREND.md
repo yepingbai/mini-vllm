@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 561**
+- accepted / 总轮次：**11 / 562**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -583,6 +583,7 @@
 | 559 | `045001` | 2026-12-05T04:53:16 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the machine-load witnesses a comparison records are now checked. A153 requires comparison.loadavg, and provenance.env_start/env_end when the block carries either, to be three finite non-negative numbers and the env pair to be present together. No threshold, no golden byte and no measurement path changed. |
 | 560 | `050002` | 2026-12-05T05:03:17 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a comparison's pooled case set is now checked. A154 requires comparison.metrics to carry exactly decode_b1, decode_b8 and prefill_512, and config.cases, when present, to list exactly those three. No threshold, no golden byte and no measurement path changed. |
 | 561 | `051001` | 2026-12-05T05:13:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a pooled side's repetition budget is now checked against its own vectors. A155 requires each pooled side stating samples to hold exactly that many entries in primary_tok_s_values and ttft_values, and both sides of a block to state the same count. No threshold, no golden byte and no measurement path changed. |
+| 562 | `052002-r2` | 2026-12-05T05:23:23 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a gate's own dirty flag is now bound to its verdict. A156 requires a comparison not to pass on a candidate whose worktree it records as dirty, since the release chain reads passed and the sha and the numbers would belong to uncommitted code. No threshold, no golden byte and no measurement path changed. |
 
 ## 读图规则
 
