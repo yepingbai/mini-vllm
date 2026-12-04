@@ -13890,6 +13890,88 @@ def check_decode_overall_rate(rep, paths, decrate_counts=None):
                     path, loc(path, '"metrics"'))
 
 
+def check_comparison_model(rep, paths, cmpmod_counts=None):
+    """A159: a comparison must name the golden's model, not just any model.
+
+    A gate's ``comparison.json`` states at top level which weights it measured:
+    a ``model`` path and a ``model_sha256`` digest, written beside the numbers a
+    release would freeze.  The archive's two arms that speak about a model read
+    the *accuracy* report instead -- A68 asks ``accuracy.json`` whether its
+    ``model_sha256`` is the golden's, and A138 only binds the copy embedded in
+    ``comparison.json`` to that sibling file -- so the top-level pair itself was
+    compared against nothing.  A run that had measured a different checkpoint,
+    or the same path re-exported, would keep a perf index over weights the
+    golden's 12/12 was never recorded on, and every arm would still pass: the
+    digest is a claim the artifact makes about its own inputs, and no reader
+    re-derives it.
+
+    The arm hashes nothing and clones nothing: it reads the committed golden,
+    takes the ``model`` block's ``path`` and ``model_sha256`` as the yardstick,
+    and requires every comparison that states either field to state the golden's
+    value.  A golden without a model block, or a comparison that predates the
+    field, is skipped rather than accused.
+
+    ``cmpmod_counts`` is [comparisons read, claim(s) compared, drifted].
+    """
+    cmpmod_counts = cmpmod_counts if cmpmod_counts is not None else []
+    cmpmod_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    found = _a68_golden(repo)
+    if found is None:
+        return
+    golden = found[1]
+    model = golden.get("model") if isinstance(golden.get("model"), dict) else {}
+    want_path = model.get("path")
+    want_digest = model.get("model_sha256")
+    if not want_path and not want_digest:
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        said_path = data.get("model")
+        said_digest = data.get("model_sha256")
+        if said_path is None and said_digest is None:
+            continue
+        cmpmod_counts[0] += 1
+        problems = []
+        if want_path and said_path is not None:
+            cmpmod_counts[1] += 1
+            if said_path != want_path:
+                problems.append("records model %r" % (said_path,))
+        if want_digest and said_digest is not None:
+            cmpmod_counts[1] += 1
+            if said_digest != want_digest:
+                problems.append("records model_sha256 %r"
+                                % (str(said_digest)[:12],))
+        if not problems:
+            continue
+        cmpmod_counts[2] += 1
+        add(rep, name, "WARN", "A159-comparison-model",
+            "%s's perf index was measured on a model the committed golden does "
+            "not name: the gate %s, while benchmarks/golden/golden.json records "
+            "path %r and digest %r.  The accuracy yardstick and these numbers "
+            "would belong to different weights -- A68 asks only the sibling "
+            "accuracy.json and A138 only the block embedded beside it, so the "
+            "top-level pair a release reads is re-derived by nobody -- the "
+            "artifact is immutable, so the drift stays advisory"
+            % (name, " and ".join(problems), want_path, str(want_digest)[:12]),
+            path, loc(path, '"model_sha256"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -15974,7 +16056,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cmpsamp_counts=None,
         dirtyv_counts=None,
         cmpord_counts=None,
-        decrate_counts=None):
+        decrate_counts=None,
+        cmpmod_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -16426,6 +16509,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_dirty_candidate_verdict(rep, paths, dirtyv_counts)
     check_comparison_round_order(rep, paths, cmpord_counts)
     check_decode_overall_rate(rep, paths, decrate_counts)
+    check_comparison_model(rep, paths, cmpmod_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -16645,6 +16729,7 @@ def main(argv=None):
     dirtyv_counts = []
     cmpord_counts = []
     decrate_counts = []
+    cmpmod_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -16753,7 +16838,8 @@ def main(argv=None):
         cmpsamp_counts=cmpsamp_counts,
         dirtyv_counts=dirtyv_counts,
         cmpord_counts=cmpord_counts,
-        decrate_counts=decrate_counts)
+        decrate_counts=decrate_counts,
+        cmpmod_counts=cmpmod_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -17123,6 +17209,9 @@ def main(argv=None):
     print(f"decode-overall-rate: {decrate_counts[0]} comparison(s) with a "
           f"decode cell, {decrate_counts[1]} arm(s) publishing both rates, "
           f"{decrate_counts[2]} with the overall rate above the phase")
+    print(f"comparison-model: {cmpmod_counts[0]} comparison(s) name a model, "
+          f"{cmpmod_counts[1]} claim(s) compared with the golden's, "
+          f"{cmpmod_counts[2]} on other weights")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
