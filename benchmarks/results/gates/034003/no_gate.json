@@ -1,0 +1,45 @@
+{
+  "cycle": "034003",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-034003-agent1",
+  "base_sha": "8434038",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+  "approved_proposal": "034003-raw-sample-shape",
+  "proposals": {
+    "filed": [
+      "034003-raw-sample-shape"
+    ],
+    "approved": "034003-raw-sample-shape",
+    "record": "benchmarks/results/gates/034003/proposals_decision.json"
+  },
+  "one_variable": "one variable: a raw sample's own measurement shape is now checked. A146 requires every stored sample of a frozen case to state exactly the twelve fields, to leave null exactly the four a prefill_512 sample cannot measure (decode_tok_s, itl_p50_ms, itl_p99_ms, tpot_p50_ms), and to hold a finite number everywhere else. No threshold, no golden byte and no measurement path changed.",
+  "reason": "one variable: a raw sample's own measurement shape is now checked. A146 requires every stored sample of a frozen case to state exactly the twelve fields, to leave null exactly the four a prefill_512 sample cannot measure (decode_tok_s, itl_p50_ms, itl_p99_ms, tpot_p50_ms), and to hold a finite number everywhere else. No threshold, no golden byte and no measurement path changed.",
+  "changed_files": [
+    "benchmarks/results/gates/034003/proposals_decision.json",
+    "benchmarks/results/gates/034003/pytest.json",
+    "benchmarks/results/gates/034003/no_gate.json",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_raw_sample_shape.py",
+    "README.md",
+    ".orchestrator/proposals/034003/",
+    "benchmarks/ledger/034003.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/034003/pytest.json",
+    "baseline": 2384,
+    "passed": 2392,
+    "failed": 0,
+    "delta": 8,
+    "raw": "2392 passed, 1 warning",
+    "note": "8 new tests for A146; the rest of the archive is unchanged."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_raw_sample_shape.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+  "note": "A146 continues the set-coverage lane: after the case set (A145) the sample's own field set is the next store that asserts a universe no arm re-read. 3120 samples over 130 raw sides, two shapes (decode: no nulls; prefill_512: those four nulls), 0 drifted. Next unowned surface seen while measuring: accuracy.json per-case mismatch lists carry character offsets nobody recomputes."
+}
