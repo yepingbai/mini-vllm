@@ -6701,6 +6701,118 @@ def check_sample_dispersion(rep, paths, dispr_counts=None):
                         path, loc(path, '"' + field + '"'))
 
 
+def _a67_first_mismatch(expected, actual):
+    """Index of the first token where two id lists part, or ``None`` if equal."""
+    for index in range(min(len(expected), len(actual))):
+        if expected[index] != actual[index]:
+            return index
+    if len(expected) != len(actual):
+        return min(len(expected), len(actual))
+    return None
+
+
+def check_accuracy_rows(rep, paths, accr_counts=None):
+    """A67: an accuracy verdict's summary must be the case rows beneath it.
+
+    ``gates/<run_id>/accuracy.json`` is the artifact that decides 12/12, and it
+    states its verdict twice: once as a summary (``total``, ``exact``,
+    ``passed``) and once as a row per case carrying the expected and actual
+    token ids, that row's own ``exact`` flag and a ``first_mismatch`` index.
+    Nothing re-read the summary against the rows.  A62 compares a *ledger row's*
+    accuracy claim with this file's top-level fields, so a file whose summary
+    said ``exact: 12`` while one of its rows kept unequal token ids would agree
+    with the record it produced and pass every arm -- the accuracy gate would
+    report a perfect run over its own contradicting evidence.
+
+    The arm recounts what the rows say: ``total`` must be the row count,
+    ``exact`` the number of rows flagged exact, ``passed`` must follow from
+    those two, and each row's ``exact``/``first_mismatch`` must follow from its
+    own two id lists.  Ids are compared as recorded -- the arm never re-runs the
+    model, and a row that keeps no id lists is skipped rather than guessed.
+    ``token_agreement`` is left alone: its definition is a per-token ratio this
+    arm does not re-derive.
+
+    ``accr_counts`` is [accuracy files read, case rows read, contradicted claims].
+    """
+    accr_counts = accr_counts if accr_counts is not None else []
+    accr_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, 'accuracy.json')
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        rows = data.get('cases')
+        if not isinstance(rows, list):
+            continue
+        accr_counts[0] += 1
+        exact_rows = [r for r in rows
+                      if isinstance(r, dict) and r.get('exact') is True]
+        # A row's flag must follow from the two id lists it keeps.
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            expected = row.get('expected_token_ids')
+            actual = row.get('actual_token_ids')
+            if not isinstance(expected, list) or not isinstance(actual, list):
+                continue
+            accr_counts[1] += 1
+            want_flag = expected == actual
+            want_index = _a67_first_mismatch(expected, actual)
+            if (row.get('exact') is True) != want_flag:
+                accr_counts[2] += 1
+                add(rep, name, 'WARN', 'A67-accuracy-row-drift',
+                    f"{name}/accuracy.json case {row.get('id')!r} records "
+                    f"exact={row.get('exact')!r} but its own expected and actual "
+                    f"token ids are {'equal' if want_flag else 'not equal'}; the "
+                    f"12/12 gate is counted from this flag, so a row can pass "
+                    f"while its own tokens disagree",
+                    path, loc(path, '"exact"'))
+            if row.get('first_mismatch') != want_index:
+                accr_counts[2] += 1
+                add(rep, name, 'WARN', 'A67-accuracy-row-drift',
+                    f"{name}/accuracy.json case {row.get('id')!r} records "
+                    f"first_mismatch={row.get('first_mismatch')!r} but its own id "
+                    f"lists part at {want_index!r}; the row's account of where it "
+                    f"diverged does not follow from the tokens it kept",
+                    path, loc(path, '"first_mismatch"'))
+        # The summary must be a count of those rows.
+        if 'total' in data and data['total'] != len(rows):
+            accr_counts[2] += 1
+            add(rep, name, 'WARN', 'A67-accuracy-row-drift',
+                f"{name}/accuracy.json states total={data['total']!r} but keeps "
+                f"{len(rows)} case row(s); the 12/12 gate divides by this number",
+                path, loc(path, '"total"'))
+        if 'exact' in data and data['exact'] != len(exact_rows):
+            accr_counts[2] += 1
+            add(rep, name, 'WARN', 'A67-accuracy-row-drift',
+                f"{name}/accuracy.json states exact={data['exact']!r} but only "
+                f"{len(exact_rows)} of its {len(rows)} case row(s) are flagged "
+                f"exact; the verdict is counted from this number, not from the rows",
+                path, loc(path, '"exact"'))
+        if 'passed' in data and 'exact' in data and 'total' in data:
+            want_passed = data['exact'] == data['total'] and data['total'] != 0
+            if data['passed'] is not want_passed:
+                accr_counts[2] += 1
+                add(rep, name, 'WARN', 'A67-accuracy-row-drift',
+                    f"{name}/accuracy.json states passed={data['passed']!r} with "
+                    f"exact={data['exact']!r} of total={data['total']!r}, which "
+                    f"does not follow; the merge gate reads this boolean",
+                    path, loc(path, '"passed"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -7570,7 +7682,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         doccite_counts=None, brcount_counts=None, landc_counts=None,
         newt_counts=None, newtn_counts=None, suitec_counts=None, accb_counts=None,
         perfb_counts=None, accc_counts=None, stdc_counts=None, stdt_counts=None,
-        gatr_counts=None, dispr_counts=None):
+        gatr_counts=None, dispr_counts=None, accr_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -7684,6 +7796,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     gatr_counts[:] = [0, 0, 0]
     dispr_counts = dispr_counts if dispr_counts is not None else []
     dispr_counts[:] = [0, 0, 0]
+    accr_counts = accr_counts if accr_counts is not None else []
+    accr_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -7829,6 +7943,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_arithmetic(rep, paths, gatr_counts)
     # A66 binds each gate's sample count and CV to the samples it kept.
     check_sample_dispersion(rep, paths, dispr_counts)
+    # A67 binds an accuracy verdict's summary to its own case rows.
+    check_accuracy_rows(rep, paths, accr_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -7957,6 +8073,7 @@ def main(argv=None):
     stdc_counts = []
     gatr_counts = []
     dispr_counts = []
+    accr_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -7986,7 +8103,8 @@ def main(argv=None):
         newtn_counts=newtn_counts, suitec_counts=suitec_counts,
         accb_counts=accb_counts, perfb_counts=perfb_counts,
         accc_counts=accc_counts, stdc_counts=stdc_counts, stdt_counts=stdt_counts,
-        gatr_counts=gatr_counts, dispr_counts=dispr_counts)
+        gatr_counts=gatr_counts, dispr_counts=dispr_counts,
+        accr_counts=accr_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -8128,6 +8246,9 @@ def main(argv=None):
     print(f"standard-thresholds: {stdt_counts[0]} documented threshold(s) "
           f"compared with scripts/run_gate.py, {stdt_counts[1]} agree, "
           f"{stdt_counts[2]} drift")
+    print(f"accuracy-rows: {accr_counts[0]} accuracy file(s) read, "
+          f"{accr_counts[1]} case row(s) recounted against their own token ids, "
+          f"{accr_counts[2]} contradicted claim(s)")
     print(f"sample-dispersion: {dispr_counts[0]} comparison(s) read, "
           f"{dispr_counts[1]} sample/CV claim(s) re-derived from the vector beside "
           f"them, {dispr_counts[2]} contradicted")
