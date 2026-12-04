@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T02:11:10+0800",
+ "generated_at": "2026-12-05T02:25:24+0800",
  "git": {
-  "branch": "bench-dev-improved-021001-agent1",
-  "head_sha": "ccb9cb32",
-  "head_subject": "bench: 020002 gate artifacts, ledger row and derived refreshes"
+  "branch": "bench-dev-improved-022001-agent1",
+  "head_sha": "7e2b981f",
+  "head_subject": "check: A139 compare an accuracy report's case list with the golden's, so a dropped case cannot keep a 12/12 verdict"
  },
  "summary": {
-  "cycles": 543,
+  "cycles": 544,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6527,6 +6527,18 @@
    "n": 543,
    "run_id": "021001",
    "created_at": "2026-12-05T02:10:47+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 544,
+   "run_id": "022001",
+   "created_at": "2026-12-05T02:24:01+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
