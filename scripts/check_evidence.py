@@ -10724,6 +10724,21 @@ def check_document_references(rep, paths, docref_counts=None):
 A111_DOCS = ('docs/DECISION_PACKET_GATE.md', 'docs/BALLOT_GATE.md')
 A111_PROPOSAL = re.compile(r'\b(PROPOSAL_[A-Z0-9_]+\.md)\b')
 
+A112_BALLOT = 'docs/BALLOT_GATE.md'
+A112_COST = 'benchmarks/results/gates/143007/ballot_cost.json'
+A112_ROW = re.compile(r'^\|\s*\*{0,2}([A-E])(?:（[^）]*）)?\*{0,2}\s*\|')
+A112_NUM = re.compile(r'-?\d+(?:\.\d+)?')
+# column -> (json field, display multiplier, tolerance)
+A112_FIELDS = (
+    ('cv_clear', 100.0, 0.051),
+    ('land_rate_true_3pct', 100.0, 0.051),
+    ('cycles_per_landing_3pct', 1.0, 0.0051),
+    ('cycle_cost_minutes_for_3pct', 1.0, 0.051),
+    ('p_pass_true_2pct', 100.0, 0.051),
+    ('false_accepts_per_100_draws', 1.0, 0.0051),
+)
+
+
 
 def _a111_docs(repo):
     """Map basename -> set of .md files that name it, across the whole tree."""
@@ -10807,6 +10822,105 @@ def check_decision_references(rep, paths, dref_counts=None):
             f'docs/{name} is cited by no other document in the tree; a proposal nobody references '
             f'cannot reach the ballot or the decision packet that price it',
             os.path.join(proposals, name))
+
+
+def _a112_rows(text):
+    """Parse the ballot's option tables: ``id -> (bar cells, reading cells)``."""
+    bars, readings = {}, {}
+    for line in text.splitlines():
+        if not line.startswith('|'):
+            continue
+        cells = [c.strip().strip('*').strip() for c in line.strip().strip('|').split('|')]
+        match = A112_ROW.match(line)
+        if not match:
+            continue
+        option = match.group(1)
+        if len(cells) == 4:
+            bars.setdefault(option, cells[1])
+        elif len(cells) == 7:
+            readings.setdefault(option, cells[1:7])
+    return bars, readings
+
+
+def check_ballot_evidence(rep, paths, ballot_counts=None):
+    """A112: the ballot's option tables must be the numbers its evidence measured.
+
+    ``docs/BALLOT_GATE.md`` prices five gate configurations for a human vote: per
+    option it states the bar, the CV pass rate, the landing rate, the cycles and
+    wall clock one real +3% needs, the +2% pass rate and the false accepts per 100
+    draws.  A111 only resolves the *names* the ballot cites; nothing re-reads the
+    numbers against ``ballot_cost.json``, the measurement the same cycle committed
+    beside it.  A ballot edited by hand, or a re-run of ``ballot_cost.py`` that
+    moves a field, leaves a vote priced from numbers the evidence no longer holds
+    -- and the human has no way to see it, because the table and its source are
+    two files that never meet.  This arm binds each stated table cell to the
+    field it came from, at the precision the ballot displays.
+    """
+    ballot_counts = ballot_counts if ballot_counts is not None else []
+    ballot_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    doc = os.path.join(repo, A112_BALLOT)
+    cost = os.path.join(repo, A112_COST)
+    if not (os.path.isfile(doc) and os.path.isfile(cost)):
+        return
+    try:
+        with open(doc, encoding='utf-8') as f:
+            text = f.read()
+    except OSError:
+        return
+    try:
+        with open(cost, encoding='utf-8') as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return
+    options = {o.get('id'): o for o in data.get('options') or [] if isinstance(o, dict)}
+    bars, readings = _a112_rows(text)
+
+    def claim(option, field, stated, expected, tol, where):
+        ballot_counts[0] += 1
+        if expected is not None and abs(stated - expected) <= tol:
+            ballot_counts[1] += 1
+            return
+        ballot_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A112-ballot-evidence',
+            f'{A112_BALLOT} prices option {option} at {stated:g} for {field}, but the evidence '
+            f'beside it measured {expected}; the vote would be cast on a number nothing recomputes',
+            f'{where} ({A112_COST})')
+
+    for option in sorted(bars):
+        entry = options.get(option) or {}
+        stated = A112_NUM.search(bars[option])
+        expected = entry.get('bar')
+        if stated is None or expected is None:
+            continue
+        claim(option, 'bar', float(stated.group()), float(expected), 0.00051,
+              f'{A112_BALLOT} §1 option table')
+    for option in sorted(readings):
+        entry = options.get(option) or {}
+        for cell, (field, scale, tol) in zip(readings[option], A112_FIELDS):
+            stated = A112_NUM.search(cell)
+            expected = entry.get(field)
+            if stated is None or expected is None:
+                continue
+            if '%' in cell:
+                expected = float(expected) * scale
+            claim(option, field, float(stated.group()), float(expected), tol,
+                  f'{A112_BALLOT} §2 option table')
+    prose = (
+        ('cv_clear_all_fields', r'CV 放行率\s*([\d.]+)', 1.0, 0.00051),
+        ('cv_clear_decision_fields', r'CV 放行率[^\n]*?/\s*([\d.]+)', 1.0, 0.00051),
+        ('draw_seconds', r'draw\s+(\d+(?:\.\d+)?)\s*s', 1.0, 0.051),
+    )
+    for field, pattern, scale, tol in prose:
+        expected = data.get(field)
+        stated = re.search(pattern, text)
+        if expected is None or stated is None:
+            continue
+        claim('(prose)', field, float(stated.group(1)), float(expected) * scale, tol,
+              f'{A112_BALLOT} §1 inputs')
 
 
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
@@ -12058,7 +12172,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         prdb_counts=None,
         roster_counts=None,
         docref_counts=None,
-        dref_counts=None):
+        dref_counts=None,
+        ballot_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -12463,6 +12578,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_specialist_roster(rep, paths, roster_counts)
     check_document_references(rep, paths, docref_counts)
     check_decision_references(rep, paths, dref_counts)
+    check_ballot_evidence(rep, paths, ballot_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -12635,6 +12751,7 @@ def main(argv=None):
     roster_counts = []
     docref_counts = []
     dref_counts = []
+    ballot_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -12698,7 +12815,8 @@ def main(argv=None):
         prdb_counts=prdb_counts,
         roster_counts=roster_counts,
         docref_counts=docref_counts,
-        dref_counts=dref_counts)
+        dref_counts=dref_counts,
+        ballot_counts=ballot_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -12947,6 +13065,9 @@ def main(argv=None):
           f"{docref_counts[1]} resolving to a file in the tree, {docref_counts[2]} drift")
     print(f"decision-references: {dref_counts[0]} claim(s) read in the ballot and decision packet, "
           f"{dref_counts[1]} resolving to a file or a citing document, {dref_counts[2]} drift")
+    print(f"ballot-evidence: {ballot_counts[0]} priced cell(s) read in docs/BALLOT_GATE.md, "
+          f"{ballot_counts[1]} matching benchmarks/results/gates/143007/ballot_cost.json, "
+          f"{ballot_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
