@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T16:20:53+0800",
+ "generated_at": "2026-12-04T16:22:41+0800",
  "git": {
-  "branch": "bench-dev-improved-162003-agent1",
-  "head_sha": "3d922a3f",
-  "head_subject": "check_evidence: A82 the golden workload must match its own declared design"
+  "branch": "prerelease",
+  "head_sha": "8e61e88f",
+  "head_subject": "cycle 162003: A82 golden workload must match its declared design"
  },
  "summary": {
   "cycles": 484,
