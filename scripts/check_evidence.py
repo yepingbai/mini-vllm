@@ -14452,6 +14452,101 @@ def check_metrics_identity(rep, paths, metid_counts=None):
             path, loc(path, '"metrics"'))
 
 
+def _a166_leaves(value, prefix=""):
+    """Flatten a config block to ``(path, leaf)`` pairs, keeping lists as leaves."""
+    out = []
+    if isinstance(value, dict):
+        for key in sorted(value):
+            out.extend(_a166_leaves(value[key], "%s.%s" % (prefix, key) if prefix else str(key)))
+        return out
+    out.append((prefix, value))
+    return out
+
+
+def check_config_identity(rep, paths, cfgid_counts=None):
+    """A166: the thresholds a comparison was judged by are the ones its row files.
+
+    ``comparison.json`` writes the whole gate configuration it ran under --
+    ``min_perf_index``, ``max_cv``, the per-case ``floors``, ``rounds``, ``reps``,
+    the case list, the golden path -- and the ledger row keeps its own copy of the
+    same block.  A135 re-derives the floors from the source and A142 reads which
+    cases the row declares, but nothing compares the artifact's configuration with
+    the row's, so the two records of the rule a cycle was judged by can disagree:
+    a re-generated row can file a looser floor, a lower CV ceiling or a smaller
+    round count than the gate actually applied, and every reader stays green
+    because each file states one coherent set of thresholds.
+
+    The arm flattens both blocks to leaf paths (lists compared whole, so the case
+    list is one claim) and requires each shared leaf to agree, allowing only
+    floating-point noise (``1e-9`` relative) on numbers.  A leaf either side omits,
+    or that changes type, is not a comparable claim and is left to A135 and A142.
+
+    ``cfgid_counts`` is [comparison(s) with a row, leaf value(s) compared, drifted].
+    """
+    cfgid_counts = cfgid_counts if cfgid_counts is not None else []
+    cfgid_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    ledger = os.path.join(repo, "benchmarks", "ledger")
+    if not os.path.isdir(gates) or not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        row_path = os.path.join(ledger, name + ".json")
+        if not os.path.isfile(path) or not os.path.isfile(row_path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            with open(row_path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or not isinstance(row, dict):
+            continue
+        cfgid_counts[0] += 1
+        seen = data.get("config")
+        named = row.get("config")
+        if not isinstance(seen, dict) or not isinstance(named, dict):
+            continue
+        theirs = dict(_a166_leaves(named))
+        problems = []
+        for field, mine in _a166_leaves(seen):
+            if field not in theirs:
+                continue
+            other = theirs[field]
+            if isinstance(mine, bool) or isinstance(other, bool):
+                continue
+            if num(mine) and num(other):
+                cfgid_counts[1] += 1
+                if abs(mine - other) <= 1e-9 * max(1.0, abs(mine), abs(other)):
+                    continue
+                cfgid_counts[2] += 1
+                problems.append("%s: artifact %r, row %r" % (field, mine, other))
+                continue
+            if type(mine) is not type(other):
+                continue
+            cfgid_counts[1] += 1
+            if mine == other:
+                continue
+            cfgid_counts[2] += 1
+            problems.append("%s: artifact %r, row %r" % (field, mine, other))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A166-config-identity",
+            "%s: %s; the comparison records the configuration the gate ran under and "
+            "its ledger row keeps a second copy -- A135 re-derives the floors from the "
+            "source and A142 reads the row's case list, but no arm compares the two "
+            "copies, so a re-generated row can file a looser floor, a wider CV ceiling "
+            "or a smaller round count than the gate applied while both files stay "
+            "coherent -- both records are immutable, so the drift stays advisory"
+            % (name, "; ".join(problems)),
+            path, loc(path, '"config"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -16543,7 +16638,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cmpid_counts=None,
         basid_counts=None,
         dirtyp_counts=None,
-        metid_counts=None):
+        metid_counts=None,
+        cfgid_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -17002,6 +17098,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_baseline_identity(rep, paths, basid_counts)
     check_dirty_flag_pairing(rep, paths, dirtyp_counts)
     check_metrics_identity(rep, paths, metid_counts)
+    check_config_identity(rep, paths, cfgid_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -17228,6 +17325,7 @@ def main(argv=None):
     basid_counts = []
     dirtyp_counts = []
     metid_counts = []
+    cfgid_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -17343,7 +17441,8 @@ def main(argv=None):
         cmpid_counts=cmpid_counts,
         basid_counts=basid_counts,
         dirtyp_counts=dirtyp_counts,
-        metid_counts=metid_counts)
+        metid_counts=metid_counts,
+        cfgid_counts=cfgid_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -17734,6 +17833,9 @@ def main(argv=None):
     print(f"row-metrics-identity: {metid_counts[0]} comparison(s) with a ledger row, "
           f"{metid_counts[1]} measured scalar(s) compared, "
           f"{metid_counts[2]} disagreeing with the row")
+    print(f"config-identity: {cfgid_counts[0]} comparison(s) with a ledger row, "
+          f"{cfgid_counts[1]} config value(s) compared, "
+          f"{cfgid_counts[2]} disagreeing with the row")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
