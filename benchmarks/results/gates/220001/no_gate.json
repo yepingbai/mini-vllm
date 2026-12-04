@@ -1,0 +1,37 @@
+{
+ "approved_proposal": "a document's file:line citations must point inside the file",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "c09a789",
+ "branch": "bench-dev-improved-220001-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_code_line_citations.py",
+  "benchmarks/results/gates/220001/proposals_decision.json",
+  "benchmarks/results/gates/220001/pytest.json",
+  "benchmarks/results/gates/220001/no_gate.json",
+  ".orchestrator/proposals/220001/",
+  "benchmarks/ledger/220001.json"
+ ],
+ "cycle": "220001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: every file:line citation in docs/*.md and README.md resolves inside the file it names -- 55 citations, 55 resolving, 0 past the end.",
+ "one_variable": "whether the file:line citations documents make still point inside the file they name: docs/*.md and README.md justify claims by quoting positions inside the code (scripts/run_gate.py:243-248 for the consistency rule, scripts/check_evidence.py:5998 for a known disagreement); A110 resolves the *.md names those documents cite and A114 resolves the gate directories, but a line number is a third kind of reference -- it names a position inside a file, and nothing re-read that file, so a refactor that moves or truncates the code leaves the citation pointing past the end (or at a renamed file) while the document still reads as sourced; the arm resolves each cited path (bare basenames through a tree index) and requires the cited line, or the end of the cited range, to exist; 55 citations read, 55 resolving, 0 past the end; 8 tests; no measurement",
+ "passed": false,
+ "perf_index": 1.0,
+ "reason": "whether the file:line citations documents make still point inside the file they name: docs/*.md and README.md justify claims by quoting positions inside the code (scripts/run_gate.py:243-248 for the consistency rule, scripts/check_evidence.py:5998 for a known disagreement); A110 resolves the *.md names those documents cite and A114 resolves the gate directories, but a line number is a third kind of reference -- it names a position inside a file, and nothing re-read that file, so a refactor that moves or truncates the code leaves the citation pointing past the end (or at a renamed file) while the document still reads as sourced; the arm resolves each cited path (bare basenames through a tree index) and requires the cited line, or the end of the cited range, to exist; 55 citations read, 55 resolving, 0 past the end; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/220001/pytest.json",
+  "baseline": 2144,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-220001-agent1 with the code-line-citations arm in place (2152 = 2144 baseline, which already carries A77-A115, + 8 new tests).",
+  "passed": 2152,
+  "raw": "2152 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. The documents and the code they cite were read, never written.",
+ "timed_path_untouched": true
+}

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T21:54:49+0800",
+ "generated_at": "2026-12-04T22:01:28+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "e9ed2bb7",
-  "head_subject": "cycle 215002-r2: record workflow-gate-settings cycle (no gate)"
+  "branch": "bench-dev-improved-220001-agent1",
+  "head_sha": "9df283d7",
+  "head_subject": "check_evidence: resolve the file:line citations documents make (A116)"
  },
  "summary": {
-  "cycles": 517,
+  "cycles": 518,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6215,6 +6215,18 @@
    "n": 517,
    "run_id": "215002-r2",
    "created_at": "2026-12-04T21:52:41+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 518,
+   "run_id": "220001",
+   "created_at": "2026-12-04T22:01:24+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
