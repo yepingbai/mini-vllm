@@ -11186,6 +11186,66 @@ def check_suite_note_arithmetic(rep, paths, suitenote_counts=None):
             break
 
 
+#: A124: the fields a cycle records twice -- once in the proposal record and
+#: once in the no-gate row -- must agree; nothing compared the two copies.
+A124_FIELDS = ("cycle", "kind", "decision", "branch", "base_sha", "passed",
+               "perf_index", "b8_tok_s", "main_touched")
+
+
+def check_sibling_decision_agreement(rep, paths, sibdec_counts=None):
+    """A124: the proposal record and the no-gate row must record one decision.
+
+    A release-safety cycle writes its decision twice: ``proposals_decision.json``
+    records what the TL approved and ``no_gate.json`` records what was decided,
+    and both carry ``decision``, ``perf_index``, ``b8_tok_s``, ``branch``,
+    ``base_sha`` and ``passed``.  A123 reads the note in whichever file it finds
+    first, A10 walks a row to its artifact, but no arm opened the two siblings
+    against each other: an artifact edited after the fact leaves one copy saying
+    ``rejected`` and the other ``accepted`` while every checker stays green.
+    This arm requires every field both copies carry to be equal.
+    """
+    sibdec_counts = sibdec_counts if sibdec_counts is not None else []
+    sibdec_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        record = os.path.join(gates, name, "proposals_decision.json")
+        row = os.path.join(gates, name, "no_gate.json")
+        if not (os.path.isfile(record) and os.path.isfile(row)):
+            continue
+        loaded = []
+        for artifact in (record, row):
+            try:
+                with open(artifact, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                data = None
+            loaded.append(data if isinstance(data, dict) else None)
+        if loaded[0] is None or loaded[1] is None:
+            continue
+        problems = []
+        for field in A124_FIELDS:
+            if field not in loaded[0] or field not in loaded[1]:
+                continue
+            sibdec_counts[0] += 1
+            left, right = loaded[0][field], loaded[1][field]
+            if left != right:
+                sibdec_counts[2] += 1
+                problems.append("%s is %r in the proposal record but %r in the row"
+                                % (field, left, right))
+            else:
+                sibdec_counts[1] += 1
+        if problems:
+            add(rep, "gates", "WARN", "A124-sibling-decision",
+                "%s: the two records of one decision disagree -- %s"
+                % (name, "; ".join(problems)), record)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -13247,7 +13307,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         linec_counts=None,
         dflt_counts=None,
         rref_counts=None, tcount_counts=None, cih_counts=None, b8prov_counts=None,
-        rawpy_counts=None, suitenote_counts=None):
+        rawpy_counts=None, suitenote_counts=None,
+        sibdec_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -13664,6 +13725,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_b8_provenance(rep, paths, b8prov_counts)
     check_pytest_raw_consistency(rep, paths, rawpy_counts)
     check_suite_note_arithmetic(rep, paths, suitenote_counts)
+    check_sibling_decision_agreement(rep, paths, sibdec_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -13848,6 +13910,7 @@ def main(argv=None):
     b8prov_counts = []
     rawpy_counts = []
     suitenote_counts = []
+    sibdec_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -13923,7 +13986,8 @@ def main(argv=None):
         cih_counts=cih_counts,
         b8prov_counts=b8prov_counts,
         rawpy_counts=rawpy_counts,
-        suitenote_counts=suitenote_counts)
+        suitenote_counts=suitenote_counts,
+        sibdec_counts=sibdec_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -14198,6 +14262,8 @@ def main(argv=None):
           f"{rawpy_counts[1]} agreeing with the summary line, {rawpy_counts[2]} contradicting it")
     print(f"suite-note: {suitenote_counts[0]} arithmetic claim(s) in test_suite notes, "
           f"{suitenote_counts[1]} holding, {suitenote_counts[2]} contradicted by the row")
+    print(f"sibling-decision: {sibdec_counts[0]} field(s) recorded by both copies, "
+          f"{sibdec_counts[1]} agreeing, {sibdec_counts[2]} disagreeing")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
