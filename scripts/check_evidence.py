@@ -10730,6 +10730,9 @@ A115_WF = '.github/workflows/perf-gate.yml'
 A115_DOC = 'docs/RELEASE_STANDARD.md'
 A115_GATE = 'scripts/run_gate.py'
 A115_CALL = re.compile(r'python\s+scripts/run_gate\.py(.*?)(?:\n```|\n\n|\Z)', re.S)
+A116_ROOTS = ('scripts', 'benchmarks', 'docs', 'tests', 'engine', 'mini_vllm', '.github')
+A116_REF = re.compile(r'([A-Za-z0-9_][\w./-]*\.(?:py|md|json)):(\d+)(?:[-–](\d+))?')
+A116_SKIP = frozenset(('.git', 'node_modules', '.orchestrator', '__pycache__'))
 A112_BALLOT = 'docs/BALLOT_GATE.md'
 A112_COST = 'benchmarks/results/gates/143007/ballot_cost.json'
 A112_ROW = re.compile(r'^\|\s*\*{0,2}([A-E])(?:（[^）]*）)?\*{0,2}\s*\|')
@@ -11204,6 +11207,97 @@ def check_workflow_gate_settings(rep, paths, wfset_counts=None):
             f'{A115_WF} runs the gate against {label} {got} while {A115_DOC} prints {want}; a '
             f'dispatched run would measure a different {label} than the release standard names',
             workflow)
+
+
+def _a116_line_count(path, cache):
+    if path in cache:
+        return cache[path]
+    try:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            total = sum(1 for _ in f)
+    except OSError:
+        total = None
+    cache[path] = total
+    return total
+
+
+def _a116_index(repo):
+    """Map every file name under the code roots to the paths that carry it."""
+    index = {}
+    for root in A116_ROOTS:
+        base = os.path.join(repo, root)
+        if not os.path.isdir(base):
+            continue
+        for dirpath, dirnames, filenames in os.walk(base):
+            dirnames[:] = [d for d in sorted(dirnames) if d not in A116_SKIP]
+            for name in sorted(filenames):
+                index.setdefault(name, []).append(os.path.join(dirpath, name))
+    return index
+
+
+def check_code_line_citations(rep, paths, linec_counts=None):
+    """A116: a document that quotes ``file.py:NNN`` must quote a line that exists.
+
+    The analyses and proposals under ``docs/`` justify their claims by pointing at
+    the code that implements them -- ``scripts/run_gate.py:243-248`` for the
+    consistency rule, ``scripts/check_evidence.py:5998`` for a known disagreement.
+    A110 resolves the ``*.md`` names documents cite and A114 the ``gates/<id>``
+    directories, but a line number is a third kind of reference: it names a
+    position inside a file, and nothing re-read the file to see that the position
+    is still there.  Lines move on every refactor, so a citation can point past
+    the end of the file it names -- or at a file that has since been renamed --
+    while the document still reads as sourced.  This arm resolves each cited path
+    (bare names are matched against the files of that name in the tree) and
+    requires the cited line -- or the end of the cited range -- to exist.
+    """
+    linec_counts = linec_counts if linec_counts is not None else []
+    linec_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    docs = os.path.join(repo, 'docs')
+    if not os.path.isdir(docs):
+        return
+    files = sorted(glob.glob(os.path.join(docs, '*.md')))
+    readme = os.path.join(repo, 'README.md')
+    if os.path.isfile(readme):
+        files.append(readme)
+    index = None
+    cache = {}
+    for path in files:
+        try:
+            with open(path, encoding='utf-8') as f:
+                text = f.read()
+        except OSError:
+            continue
+        for hit in A116_REF.finditer(text):
+            linec_counts[0] += 1
+            cited, low, high = hit.group(1), int(hit.group(2)), hit.group(3)
+            target = os.path.join(repo, cited)
+            if os.path.isfile(target):
+                targets = [target]
+            else:
+                if index is None:
+                    index = _a116_index(repo)
+                targets = index.get(os.path.basename(cited), [])
+            if not targets:
+                linec_counts[2] += 1
+                add(rep, 'docs', 'WARN', 'A116-code-line-citation',
+                    f'{os.path.basename(path)} cites {cited}:{low} as the code behind a claim, '
+                    f'but no file named {os.path.basename(cited)} is in the tree', path)
+                continue
+            want = int(high) if high else low
+            counts = [(name, _a116_line_count(name, cache)) for name in targets]
+            if any(total is not None and total >= want for _, total in counts):
+                linec_counts[1] += 1
+                continue
+            linec_counts[2] += 1
+            shown = max((total or 0) for _, total in counts)
+            add(rep, 'docs', 'WARN', 'A116-code-line-citation',
+                f'{os.path.basename(path)} cites {cited}:{low}{"-" + high if high else ""} as '
+                f'the code behind a claim, but the longest {os.path.basename(cited)} in the tree '
+                f'has {shown} line(s); the citation points past the end of the file', path)
 
 
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
@@ -12459,7 +12553,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ballot_counts=None,
         basiscit_counts=None,
         docgid_counts=None,
-        wfset_counts=None):
+        wfset_counts=None,
+        linec_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -12868,6 +12963,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_basis_citations(rep, paths, basiscit_counts)
     check_doc_gate_ids(rep, paths, docgid_counts)
     check_workflow_gate_settings(rep, paths, wfset_counts)
+    check_code_line_citations(rep, paths, linec_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -13044,6 +13140,7 @@ def main(argv=None):
     basiscit_counts = []
     docgid_counts = []
     wfset_counts = []
+    linec_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -13111,7 +13208,8 @@ def main(argv=None):
         ballot_counts=ballot_counts,
         basiscit_counts=basiscit_counts,
         docgid_counts=docgid_counts,
-        wfset_counts=wfset_counts)
+        wfset_counts=wfset_counts,
+        linec_counts=linec_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -13370,6 +13468,8 @@ def main(argv=None):
     print(f"workflow-gate-settings: {wfset_counts[0]} setting(s) read, "
           f"{wfset_counts[1]} matching the gate tool and the release standard, "
           f"{wfset_counts[2]} drift")
+    print(f"code-line-citations: {linec_counts[0]} file:line citation(s) in docs/, "
+          f"{linec_counts[1]} resolving to an existing line, {linec_counts[2]} past the end")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
