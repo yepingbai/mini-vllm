@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T18:00:42+0800",
+ "generated_at": "2026-12-04T18:02:28+0800",
  "git": {
-  "branch": "bench-dev-improved-180002-r2-agent1",
-  "head_sha": "52863905",
-  "head_subject": "check: A92 join every version catalogue entry to its ledger row"
+  "branch": "prerelease",
+  "head_sha": "41a73615",
+  "head_subject": "bench: record cycle 180002-r2 evidence (A92 version-provenance)"
  },
  "summary": {
   "cycles": 494,
