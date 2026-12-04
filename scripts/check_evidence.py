@@ -14148,6 +14148,79 @@ def check_gate_clock_order(rep, paths, clock_counts=None):
                 path, loc(path, '"started_at"'))
 
 
+def check_candidate_identity(rep, paths, cmpid_counts=None):
+    """A162: the tree a comparison measured is the tree its ledger row names.
+
+    Both a gate's ``comparison.json`` and the ledger row the same cycle writes
+    state where the timed code lived: the artifact in its ``candidate`` block
+    (``repo``, ``branch``, ``sha``) and the row in its own ``candidate`` block
+    with the same three keys.  A159 binds the comparison's *model* to the
+    golden, A73 binds its argv flags to ``candidate.repo``, A74 and A137 bind
+    the accuracy payload to ``candidate.sha`` and the row's ``branch`` -- but
+    nothing compares the artifact's ``candidate`` block against the row's, so
+    the pair that says "this verdict is about commit X on branch Y in checkout
+    Z" is never read as a pair.  A hand-copied or re-pointed comparison therefore
+    keeps two answers about which tree its numbers describe, and every arm stays
+    green because each file is internally coherent.
+
+    The arm walks gate directories that have both files, takes the three
+    identity fields, and requires them to agree once stripped.  A field either
+    file omits, or states as a non-string or an empty string, is not a claim and
+    is left to the arms that own existence.
+
+    ``cmpid_counts`` is [comparison(s) with a row, field(s) compared, drifted].
+    """
+    cmpid_counts = cmpid_counts if cmpid_counts is not None else []
+    cmpid_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    ledger = os.path.join(repo, "benchmarks", "ledger")
+    if not os.path.isdir(gates) or not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        row_path = os.path.join(ledger, name + ".json")
+        if not os.path.isfile(path) or not os.path.isfile(row_path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            with open(row_path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or not isinstance(row, dict):
+            continue
+        cmpid_counts[0] += 1
+        seen = data.get("candidate")
+        named = row.get("candidate")
+        if not isinstance(seen, dict) or not isinstance(named, dict):
+            continue
+        for field in ("repo", "branch", "sha"):
+            got, want = seen.get(field), named.get(field)
+            if not isinstance(got, str) or not isinstance(want, str):
+                continue
+            if not got.strip() or not want.strip():
+                continue
+            cmpid_counts[1] += 1
+            if got.strip() == want.strip():
+                continue
+            cmpid_counts[2] += 1
+            add(rep, name, "WARN", "A162-candidate-identity",
+                "%s says it measured candidate %s %r, but its ledger row names "
+                "%r for the same field; the artifact and the row are the two "
+                "statements of which tree the verdict describes, and A73/A74/"
+                "A137/A159 read each one against something else, never against "
+                "each other -- a copied or re-pointed comparison keeps two "
+                "answers about its own candidate and every arm stays green -- "
+                "the artifact is immutable, so the drift stays advisory"
+                % (name, field, got, want),
+                path, loc(path, '"candidate"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -16235,7 +16308,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         decrate_counts=None,
         cmpmod_counts=None,
         durc_counts=None,
-        clock_counts=None):
+        clock_counts=None,
+        cmpid_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -16690,6 +16764,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_comparison_model(rep, paths, cmpmod_counts)
     check_gate_duration_containment(rep, paths, durc_counts)
     check_gate_clock_order(rep, paths, clock_counts)
+    check_candidate_identity(rep, paths, cmpid_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -16912,6 +16987,7 @@ def main(argv=None):
     cmpmod_counts = []
     durc_counts = []
     clock_counts = []
+    cmpid_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -17023,7 +17099,8 @@ def main(argv=None):
         decrate_counts=decrate_counts,
         cmpmod_counts=cmpmod_counts,
         durc_counts=durc_counts,
-        clock_counts=clock_counts)
+        clock_counts=clock_counts,
+        cmpid_counts=cmpid_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -17402,6 +17479,9 @@ def main(argv=None):
     print(f"gate-clock-order: {clock_counts[0]} comparison(s) read, "
           f"{clock_counts[1]} clock claim(s) compared, "
           f"{clock_counts[2]} with the certification out of order")
+    print(f"candidate-identity: {cmpid_counts[0]} comparison(s) with a ledger row, "
+          f"{cmpid_counts[1]} candidate field(s) compared, "
+          f"{cmpid_counts[2]} disagreeing with the row")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
