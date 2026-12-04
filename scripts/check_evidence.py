@@ -10948,6 +10948,99 @@ def check_ballot_evidence(rep, paths, ballot_counts=None):
               f'{A112_BALLOT} §1 inputs')
 
 
+A121_CLAIM = re.compile(r"(\d+(?:\.\d+)?)\s+is\s+v(\d{3})'s decode_b8 candidate")
+A121_VERSIONS = os.path.join('benchmarks', 'results', 'versions')
+#: b8_tok_s is printed to two decimals while metrics.csv keeps four, so a row
+#: that rounds has to be accepted as agreeing with its source.
+A121_TOL = 0.0051
+
+
+def _a121_case_value(path, case):
+    """The ``candidate`` cell of *case* in a frozen metrics.csv, or None."""
+    try:
+        with open(path, encoding='utf-8', newline='') as f:
+            for row in csv.DictReader(f):
+                if row.get('case') != case:
+                    continue
+                try:
+                    return float(row.get('candidate'))
+                except (TypeError, ValueError):
+                    return None
+    except OSError:
+        return None
+    return None
+
+
+def check_b8_provenance(rep, paths, b8prov_counts=None):
+    """A121: a B8 stated as a version's candidate must be that version's candidate.
+
+    ``no_gate.json`` rows explain their ``b8_tok_s`` in prose, and many say the
+    number *is* a released version's ``decode_b8`` candidate.  A113 resolves the
+    row ids that prose names and deliberately leaves every quoted number alone,
+    so the sentence tying the row's headline number to a frozen bundle is read
+    by nothing: the version could be republished on other measurements, or the
+    prose copied from another cycle, and the B8 keeps its claimed provenance.
+    This arm reads only the self-identifying form ``X is vNNN's decode_b8
+    candidate`` -- the looser prose that merely mentions a version is left
+    alone, because it does not claim to quote it -- and requires both the
+    quoted number and the artifact's own ``b8_tok_s`` to equal the frozen
+    ``candidate`` cell, within the half-unit the two-decimal print rounds.
+    """
+    b8prov_counts = b8prov_counts if b8prov_counts is not None else []
+    b8prov_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, 'no_gate.json')
+        if not os.path.isfile(artifact):
+            continue
+        try:
+            with open(artifact, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        basis = data.get('b8_basis')
+        if not isinstance(basis, str) or not basis:
+            continue
+        claim = A121_CLAIM.search(basis)
+        if claim is None:
+            continue
+        quoted, version = float(claim.group(1)), 'v' + claim.group(2)
+        source = os.path.join(repo, A121_VERSIONS, version, 'metrics.csv')
+        frozen = _a121_case_value(source, 'decode_b8')
+        b8prov_counts[0] += 1
+        if frozen is None:
+            b8prov_counts[2] += 1
+            add(rep, 'gates', 'WARN', 'A121-b8-provenance',
+                f'{name}/no_gate.json says its B8 is the decode_b8 candidate of {version}, '
+                f'but {version} holds no candidate row for that case; the claimed provenance '
+                f'cannot be read', artifact)
+            continue
+        if abs(quoted - frozen) > A121_TOL:
+            b8prov_counts[2] += 1
+            add(rep, 'gates', 'WARN', 'A121-b8-provenance',
+                f'{name}/no_gate.json says its B8 is the decode_b8 candidate of {version}, '
+                f'but the frozen candidate is {frozen}; the prose quotes a number the bundle '
+                f'does not hold', artifact)
+            continue
+        field = data.get('b8_tok_s')
+        if isinstance(field, (int, float)) and abs(float(field) - quoted) > A121_TOL:
+            b8prov_counts[2] += 1
+            add(rep, 'gates', 'WARN', 'A121-b8-provenance',
+                f'{name}/no_gate.json states b8_tok_s={field} but its own basis quotes '
+                f'{quoted} as the candidate of {version}; the headline number and the '
+                f'provenance beside it disagree', artifact)
+            continue
+        b8prov_counts[1] += 1
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -13008,7 +13101,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         wfset_counts=None,
         linec_counts=None,
         dflt_counts=None,
-        rref_counts=None, tcount_counts=None, cih_counts=None):
+        rref_counts=None, tcount_counts=None, cih_counts=None, b8prov_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -13422,6 +13515,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_readme_references(rep, paths, rref_counts)
     check_readme_test_count(rep, paths, tcount_counts)
     check_ci_harness_claims(rep, paths, cih_counts)
+    check_b8_provenance(rep, paths, b8prov_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -13603,6 +13697,7 @@ def main(argv=None):
     rref_counts = []
     tcount_counts = []
     cih_counts = []
+    b8prov_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -13675,7 +13770,8 @@ def main(argv=None):
         dflt_counts=dflt_counts,
         rref_counts=rref_counts,
         tcount_counts=tcount_counts,
-        cih_counts=cih_counts)
+        cih_counts=cih_counts,
+        b8prov_counts=b8prov_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -13944,6 +14040,8 @@ def main(argv=None):
           f"{tcount_counts[1]} matching the collected count, {tcount_counts[2]} off")
     print(f"ci-harness-claims: {cih_counts[0]} claim(s) in .github/workflows/ci.yml, "
           f"{cih_counts[1]} holding, {cih_counts[2]} drifted")
+    print(f"b8-provenance: {b8prov_counts[0]} self-identified B8 source(s), "
+          f"{b8prov_counts[1]} matching the frozen candidate, {b8prov_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
