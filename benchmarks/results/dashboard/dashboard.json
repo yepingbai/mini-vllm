@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T17:05:33+0800",
+ "generated_at": "2026-12-04T17:13:35+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "bcd43be2",
-  "head_subject": "bench: publish artifacts for 170002 (v011)"
+  "branch": "bench-dev-improved-171001-r2-agent1",
+  "head_sha": "ea448097",
+  "head_subject": "check: A87 replay the versions catalogue against its bundles"
  },
  "summary": {
-  "cycles": 488,
+  "cycles": 489,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5867,6 +5867,18 @@
    "n": 488,
    "run_id": "170002",
    "created_at": "2026-12-04T17:03:43+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 489,
+   "run_id": "171001-r2",
+   "created_at": "2026-12-04T17:13:32+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
