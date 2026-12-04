@@ -1,0 +1,100 @@
+"""A161: a gate writes its verdict before it certifies the run."""
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+
+import check_evidence as ce  # noqa: E402
+
+VERDICT = "2026-12-03T00:11:23+0800"
+START = "2026-12-03T00:14:49+0800"
+
+
+def _repo(tmp_path, verdict=VERDICT, start=START, part=11.6, sub="repo"):
+    repo = tmp_path / sub
+    ledger = repo / "benchmarks" / "ledger"
+    ledger.mkdir(parents=True)
+    g = repo / "benchmarks" / "results" / "gates" / "001001"
+    g.mkdir(parents=True)
+    data = {"kind": "gate_comparison", "run_id": "001001", "passed": False}
+    if verdict is not _DROP:
+        data["created_at"] = verdict
+    accuracy = {}
+    if start is not _DROP:
+        accuracy["started_at"] = start
+    if part is not _DROP:
+        accuracy["duration_s"] = part
+    if accuracy:
+        data["accuracy"] = accuracy
+    (g / "comparison.json").write_text(json.dumps(data), encoding="utf-8")
+    return repo
+
+
+class _Drop(object):
+    pass
+
+
+_DROP = _Drop()
+
+
+def _scan(repo):
+    rep, counts = [], []
+    ce.check_gate_clock_order(rep, [str(repo / "benchmarks" / "ledger")], counts)
+    return rep, counts
+
+
+def test_a_pass_started_after_the_verdict_is_clean(tmp_path):
+    rep, counts = _scan(_repo(tmp_path))
+    assert rep == []
+    assert counts == [1, 2, 0]
+
+
+def test_a_pass_started_at_the_verdict_is_clean(tmp_path):
+    rep, counts = _scan(_repo(tmp_path, start=VERDICT))
+    assert rep == []
+    assert counts == [1, 2, 0]
+
+
+def test_a_pass_started_before_the_verdict_is_reported(tmp_path):
+    rep, counts = _scan(_repo(tmp_path, start="2026-12-03T00:09:00+0800"))
+    assert len(rep) == 1
+    assert "A161-gate-clock-order" in rep[0]["check"]
+    assert VERDICT in rep[0]["msg"]
+    assert counts == [1, 1, 1]
+
+
+def test_a_negative_pass_duration_is_skipped(tmp_path):
+    rep, counts = _scan(_repo(tmp_path, part=-5.0))
+    assert rep == []
+    assert counts == [1, 1, 0]
+
+
+def test_a_zero_pass_duration_is_clean(tmp_path):
+    rep, counts = _scan(_repo(tmp_path, part=0.0))
+    assert rep == []
+    assert counts == [1, 2, 0]
+
+
+def test_a_gate_without_a_verdict_clock_is_skipped(tmp_path):
+    rep, counts = _scan(_repo(tmp_path, verdict=_DROP))
+    assert rep == []
+    assert counts == [1, 0, 0]
+
+
+def test_a_gate_without_an_accuracy_block_is_skipped(tmp_path):
+    rep, counts = _scan(_repo(tmp_path, start=_DROP, part=_DROP))
+    assert rep == []
+    assert counts == [1, 0, 0]
+
+
+def test_an_unparseable_stamp_is_skipped(tmp_path):
+    rep, counts = _scan(_repo(tmp_path, start="not-a-time"))
+    assert rep == []
+    assert counts == [1, 0, 0]
+
+
+def test_the_finding_cites_the_verdict_clock(tmp_path):
+    rep, _ = _scan(_repo(tmp_path, start="2026-12-03T00:09:00+0800"))
+    assert rep[0]["path"].endswith("comparison.json")
+    assert rep[0]["line"]

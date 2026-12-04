@@ -14050,6 +14050,104 @@ def check_gate_duration_containment(rep, paths, durc_counts=None):
             path, loc(path, '"duration_s"'))
 
 
+def _a161_when(text):
+    """The datetime an ISO-8601 record states, or ``None`` when it will not parse."""
+    if not isinstance(text, str) or not text.strip():
+        return None
+    try:
+        return datetime.datetime.fromisoformat(text.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def check_gate_clock_order(rep, paths, clock_counts=None):
+    """A161: a gate writes its verdict before it certifies the run.
+
+    ``run_gate`` does two things in a fixed order: it measures the passes, writes
+    ``comparison.json`` with ``created_at`` as the verdict's clock, and only then
+    runs the twelve-case accuracy pass, which records its own ``started_at``
+    inside the ``accuracy`` block it copies back.  Both clocks therefore sit in
+    one artifact, and their order is the only evidence of which of the two ran
+    when: A160 binds the accuracy pass's *duration* into the gate's, and A138
+    binds the copy to its sibling file, but neither reads ``created_at`` or
+    ``started_at`` -- the words appear nowhere else in this checker.  A gate
+    whose accuracy pass had started before the verdict was written would be
+    carrying a certification taken out of order (an earlier run's, or one
+    started before the numbers it certifies), and every arm would stay green
+    because the block is internally coherent and its sibling agrees with it.
+
+    The arm parses both stamps and requires the accuracy pass to have started at
+    or after the verdict's clock, with the pass's own end (``started_at`` plus
+    ``duration_s``, when recorded) no earlier than its start.  A gate that
+    records only one of the two clocks, or a stamp that will not parse, is left
+    to the other arms rather than accused.
+
+    ``clock_counts`` is [comparisons read, pair(s) compared, drifted].
+    """
+    clock_counts = clock_counts if clock_counts is not None else []
+    clock_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        clock_counts[0] += 1
+        accuracy = data.get("accuracy")
+        if not isinstance(accuracy, dict):
+            continue
+        verdict_at = _a161_when(data.get("created_at"))
+        started_at = _a161_when(accuracy.get("started_at"))
+        if verdict_at is None or started_at is None:
+            continue
+        clock_counts[1] += 1
+        try:
+            ordered = started_at >= verdict_at
+        except TypeError:
+            continue
+        if not ordered:
+            clock_counts[2] += 1
+            add(rep, name, "WARN", "A161-gate-clock-order",
+                "%s records its verdict at %r but the accuracy pass it embeds "
+                "started at %r, earlier than the verdict; a gate measures the "
+                "passes, writes the artifact and only then certifies them, so a "
+                "certification stamped before the verdict belongs to another run "
+                "or to an order the gate did not perform -- A160 binds the pass's "
+                "duration into the gate's and A138 binds the copy to its sibling "
+                "file, but neither reads either clock -- the artifact is "
+                "immutable, so the drift stays advisory"
+                % (name, data.get("created_at"), accuracy.get("started_at")),
+                path, loc(path, '"created_at"'))
+            continue
+        part = accuracy.get("duration_s")
+        if not num(part) or part < 0:
+            continue
+        clock_counts[1] += 1
+        end = started_at + datetime.timedelta(seconds=part)
+        if end < started_at:
+            clock_counts[2] += 1
+            add(rep, name, "WARN", "A161-gate-clock-order",
+                "%s records an accuracy pass that starts at %r and lasts %rs, so "
+                "it would end before it began; the pass's clock and its duration "
+                "are recorded together and no arm reads either, so the block's "
+                "claim about when the certification happened is checked by "
+                "nothing -- the artifact is immutable, so the drift stays "
+                "advisory" % (name, accuracy.get("started_at"), part),
+                path, loc(path, '"started_at"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -16136,7 +16234,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cmpord_counts=None,
         decrate_counts=None,
         cmpmod_counts=None,
-        durc_counts=None):
+        durc_counts=None,
+        clock_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -16590,6 +16689,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_decode_overall_rate(rep, paths, decrate_counts)
     check_comparison_model(rep, paths, cmpmod_counts)
     check_gate_duration_containment(rep, paths, durc_counts)
+    check_gate_clock_order(rep, paths, clock_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -16811,6 +16911,7 @@ def main(argv=None):
     decrate_counts = []
     cmpmod_counts = []
     durc_counts = []
+    clock_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -16921,7 +17022,8 @@ def main(argv=None):
         cmpord_counts=cmpord_counts,
         decrate_counts=decrate_counts,
         cmpmod_counts=cmpmod_counts,
-        durc_counts=durc_counts)
+        durc_counts=durc_counts,
+        clock_counts=clock_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -17297,6 +17399,9 @@ def main(argv=None):
     print(f"gate-duration: {durc_counts[0]} comparison(s) read, "
           f"{durc_counts[1]} record both clocks, "
           f"{durc_counts[2]} with the accuracy pass longer than the gate")
+    print(f"gate-clock-order: {clock_counts[0]} comparison(s) read, "
+          f"{clock_counts[1]} clock claim(s) compared, "
+          f"{clock_counts[2]} with the certification out of order")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
