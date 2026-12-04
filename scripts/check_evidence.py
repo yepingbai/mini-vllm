@@ -11941,6 +11941,100 @@ def check_cell_ratio(rep, paths, cellratio_counts=None):
                 "self-consistent and wrong" % (name, "; ".join(problems)), artifact)
 
 
+def check_gate_config_frozen(rep, paths, gatecfg_counts=None):
+    """A135: the config a gate artifact records must be the one the script enforces.
+
+    Every gate writes the acceptance function it was judged by into its own
+    ``comparison.json`` ``config`` -- the per-case floors, the perf-index bar, the
+    CV ceiling, the sentinel limits, the burn-in and cooldown.  A71 compares the
+    same fields on the *ledger* copy of a run, and A64 compares the source with
+    the standard document; the artifact copy, which is the file a reader opens
+    next to the numbers it explains, was read by nothing.  A gate artifact whose
+    floors were looser than ``run_gate.py`` now holds would show a pass the script
+    would not grant, and every other arm would agree with it, because the
+    artifact is internally consistent and the index is divided from the ratios it
+    stores.  The bar is something the archive asserts about its own evidence, so
+    the artifact that carries the measurements has to carry the bar it met.
+
+    The arm reads ``run_gate.py``'s source rather than importing it (the gate
+    pulls in torch), asks every ``comparison.json`` that records a ``config``
+    whether each value is the one the source states, and skips a key the artifact
+    omits or a pattern the source no longer matches.  Advisory: the artifacts are
+    immutable history, so drift is reported, never rewritten.
+
+    ``gatecfg_counts`` is [artifacts with a config, values compared, drift].
+    """
+    gatecfg_counts = gatecfg_counts if gatecfg_counts is not None else []
+    gatecfg_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    code = os.path.join(repo, "scripts", "run_gate.py")
+    if not os.path.isdir(gates) or not os.path.isfile(code):
+        return
+    try:
+        with open(code, encoding="utf-8") as f:
+            src = f.read()
+    except OSError:
+        return
+    want = _a71_source_conditions(src)
+    if not want:
+        return
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(artifact):
+            continue
+        try:
+            with open(artifact, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        config = data.get("config") if isinstance(data, dict) else None
+        if not isinstance(config, dict):
+            continue
+        gatecfg_counts[0] += 1
+        problems = []
+        for keys, _pattern, kind in A71_CONDITIONS:
+            node, missing = config, False
+            for key in keys:
+                if not isinstance(node, dict) or key not in node:
+                    missing = True
+                    break
+                node = node[key]
+            if missing:
+                continue
+            target = want.get(".".join(keys))
+            if target is None:
+                continue
+            gatecfg_counts[1] += 1
+            if not _a71_same(node, target, kind):
+                problems.append("%s: artifact=%r run_gate=%r"
+                                % (".".join(keys), node, target))
+        floors = config.get("floors")
+        if isinstance(floors, dict):
+            for case in A71_FLOOR_CASES:
+                if case not in floors:
+                    continue
+                target = want.get("floors." + case)
+                if target is None:
+                    continue
+                gatecfg_counts[1] += 1
+                if not _a71_same(floors[case], target, "float"):
+                    problems.append("floors.%s: artifact=%r run_gate=%r"
+                                    % (case, floors[case], target))
+        if not problems:
+            continue
+        gatecfg_counts[2] += len(problems)
+        add(rep, "gates", "WARN", "A135-gate-config-frozen",
+            "%s comparison.json records an acceptance function the gate script "
+            "does not state: %s; the verdict beside it was produced under the "
+            "recorded bar, so a reader comparing the artifact with the current "
+            "gate is comparing two different tests -- the artifact is immutable, "
+            "so the drift stays advisory" % (name, "; ".join(problems)), artifact)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -14011,7 +14105,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tokagree_counts=None,
         frnum_counts=None,
         pairing_counts=None,
-        cellratio_counts=None):
+        cellratio_counts=None, gatecfg_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -14439,6 +14533,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_failure_reason_numbers(rep, paths, frnum_counts)
     check_sample_pairing(rep, paths, pairing_counts)
     check_cell_ratio(rep, paths, cellratio_counts)
+    check_gate_config_frozen(rep, paths, gatecfg_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -14634,6 +14729,7 @@ def main(argv=None):
     frnum_counts = []
     pairing_counts = []
     cellratio_counts = []
+    gatecfg_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -14720,7 +14816,7 @@ def main(argv=None):
         tokagree_counts=tokagree_counts,
         frnum_counts=frnum_counts,
         pairing_counts=pairing_counts,
-        cellratio_counts=cellratio_counts)
+        cellratio_counts=cellratio_counts, gatecfg_counts=gatecfg_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -15019,6 +15115,9 @@ def main(argv=None):
           f"{pairing_counts[1]} pairing(s) compared, {pairing_counts[2]} contradicted")
     print(f"cell-ratio: {cellratio_counts[0]} case cell(s) store a ratio, "
           f"{cellratio_counts[1]} re-divided, {cellratio_counts[2]} contradicted")
+    print(f"gate-config-frozen: {gatecfg_counts[0]} gate artifact(s) record a "
+          f"config, {gatecfg_counts[1]} value(s) compared with run_gate.py, "
+          f"{gatecfg_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
