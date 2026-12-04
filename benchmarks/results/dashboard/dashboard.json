@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T02:33:14+0800",
+ "generated_at": "2026-12-05T02:44:09+0800",
  "git": {
-  "branch": "bench-dev-improved-023003-agent1",
-  "head_sha": "0ea46d2b",
-  "head_subject": "check: A140 bind every gate comparison's case set to the three cases perf_index is defined over"
+  "branch": "bench-dev-improved-024003-r2-agent1",
+  "head_sha": "de8242d7",
+  "head_subject": "check: A141 bind a gate's recorded golden pointer to the file the archive freezes"
  },
  "summary": {
-  "cycles": 545,
+  "cycles": 546,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6551,6 +6551,18 @@
    "n": 545,
    "run_id": "023003",
    "created_at": "2026-12-05T02:33:13+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 546,
+   "run_id": "024003-r2",
+   "created_at": "2026-12-05T02:44:08+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
