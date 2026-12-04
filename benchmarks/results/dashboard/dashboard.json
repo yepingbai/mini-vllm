@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T15:33:19+0800",
+ "generated_at": "2026-12-04T15:33:22+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "742b9f36",
-  "head_subject": "cycle 153003-r2: A77 TTFT percentile must be the median of its own samples"
+  "head_sha": "84d1126b",
+  "head_subject": "bench: publish artifacts for 153003-r2 (v011)"
  },
  "summary": {
   "cycles": 479,
