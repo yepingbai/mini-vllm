@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T03:05:37+0800",
+ "generated_at": "2026-12-04T11:40:17+0800",
  "git": {
-  "branch": "bench-dev-improved-030253-agent1",
-  "head_sha": "6c7bd134",
-  "head_subject": "check_evidence: A55 binds a row's branch name to a ref that still exists"
+  "branch": "prerelease",
+  "head_sha": "42d6ed82",
+  "head_subject": "bench: record 030253"
  },
  "summary": {
   "cycles": 456,
