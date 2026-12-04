@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T22:41:46+0800",
+ "generated_at": "2026-12-04T22:44:15+0800",
  "git": {
-  "branch": "bench-dev-improved-224001-agent1",
-  "head_sha": "0a7e27ae",
-  "head_subject": "check_evidence: A120 bind the CI harness job's assertions to the tree"
+  "branch": "prerelease",
+  "head_sha": "9410770d",
+  "head_subject": "gate: 224001 no-gate row (CI harness claims hold, 25/25)"
  },
  "summary": {
   "cycles": 522,
