@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T04:33:36+0800",
+ "generated_at": "2026-12-05T04:43:13+0800",
  "git": {
-  "branch": "bench-dev-improved-043001-agent1",
-  "head_sha": "0c18ef55",
-  "head_subject": "check_evidence: A151 requires a comparison round to state its three cases"
+  "branch": "bench-dev-improved-044001-r2-agent1",
+  "head_sha": "d5130a3e",
+  "head_subject": "check_evidence: A152 applies A80's round identities to the comparison itself"
  },
  "summary": {
-  "cycles": 557,
+  "cycles": 558,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6695,6 +6695,18 @@
    "n": 557,
    "run_id": "043001",
    "created_at": "2026-12-05T04:33:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 558,
+   "run_id": "044001-r2",
+   "created_at": "2026-12-05T04:43:12+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
