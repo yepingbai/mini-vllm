@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T14:54:53+0800",
+ "generated_at": "2026-12-04T14:54:54+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "14c4bdf4",
-  "head_subject": "docs(gate): 145001 release-safety lane -- gate-script digest vs the history"
+  "head_sha": "06556217",
+  "head_subject": "bench: publish artifacts for 145001 (v011)"
  },
  "summary": {
   "cycles": 475,
