@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T12:23:47+0800",
+ "generated_at": "2026-12-04T12:31:25+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "d2021a76",
-  "head_subject": "bench: publish artifacts for 122004 (v011)"
+  "branch": "bench-dev-improved-123001-agent1",
+  "head_sha": "8ec83c02",
+  "head_subject": "check_evidence A60: a row's accuracy claim must be backed by accuracy.json"
  },
  "summary": {
-  "cycles": 460,
+  "cycles": 461,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5531,6 +5531,18 @@
    "n": 460,
    "run_id": "122004",
    "created_at": "2026-12-04T12:22:05+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 461,
+   "run_id": "123001",
+   "created_at": "2026-12-04T12:31:25+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 460**
+- accepted / 总轮次：**11 / 461**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -482,6 +482,7 @@
 | 458 | `120002` | 2026-12-04T12:03:07 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether every file a cycle's pytest.json lists under new_tests still exists in the tree; 126 of 422 entries name a path absent from the tree. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 459 | `121001` | 2026-12-04T12:10:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether every pytest.json new_tests node id still names a def its file defines; 33 of 408 entries name a test the file no longer defines. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 460 | `122004` | 2026-12-04T12:22:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the suite count a gate states in no_gate.json test_suite.passed equals the passed count its pytest.json records; 4 of 247 gate dirs disagree. No engine, gate, threshold or golden case changed; run_gate never started. |
+| 461 | `123001` | 2026-12-04T12:31:25 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether every ledger row stating an accuracy result has the gates/<run_id>/accuracy.json that recorded it; 19 of 116 rows are unbacked. No engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 
