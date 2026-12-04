@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T15:31:25+0800",
+ "generated_at": "2026-12-04T15:33:19+0800",
  "git": {
-  "branch": "bench-dev-improved-153003-r2-agent1",
-  "head_sha": "c32ca58d",
-  "head_subject": "check_evidence: A77 recomputes each row's TTFT percentile from its own samples"
+  "branch": "prerelease",
+  "head_sha": "742b9f36",
+  "head_subject": "cycle 153003-r2: A77 TTFT percentile must be the median of its own samples"
  },
  "summary": {
   "cycles": 479,
