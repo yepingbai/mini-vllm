@@ -10733,6 +10733,18 @@ A115_CALL = re.compile(r'python\s+scripts/run_gate\.py(.*?)(?:\n```|\n\n|\Z)', r
 A116_ROOTS = ('scripts', 'benchmarks', 'docs', 'tests', 'engine', 'mini_vllm', '.github')
 A116_REF = re.compile(r'([A-Za-z0-9_][\w./-]*\.(?:py|md|json)):(\d+)(?:[-–](\d+))?')
 A116_SKIP = frozenset(('.git', 'node_modules', '.orchestrator', '__pycache__'))
+A117_README = 'README.md'
+A117_SAMPLING = 'mini_vllm/sampling_params.py'
+A117_PROTOCOL = 'mini_vllm/server/protocol.py'
+A117_SERVER = 'mini_vllm/server/api_server.py'
+A117_BENCH = 'benchmarks/bench_cpu.py'
+A117_ROW = re.compile(r'(?m)^\|\s*`(\w+)`(?:（[^）]*）)?\s*\|\s*([^|]+?)\s*\|')
+A117_FIELD = re.compile(r'(?m)^    (\w+): [^=\n]+= (.+?)\s*$')
+A117_API = re.compile(r'API\s*默认\s*(\d+)')
+A117_N = re.compile(r'n: int = Field\(default=(\d+)')
+A117_REPS = re.compile(r'`--reps N`[^\n]*?默认\s*(\d+)')
+A117_BENCH_REPS = re.compile(r'"--reps", type=int, default=(\d+)')
+A117_SCEN = re.compile(r'(\d+)\s*个场景（S0[–-]S(\d+)）')
 A112_BALLOT = 'docs/BALLOT_GATE.md'
 A112_COST = 'benchmarks/results/gates/143007/ballot_cost.json'
 A112_ROW = re.compile(r'^\|\s*\*{0,2}([A-E])(?:（[^）]*）)?\*{0,2}\s*\|')
@@ -11298,6 +11310,163 @@ def check_code_line_citations(rep, paths, linec_counts=None):
                 f'{os.path.basename(path)} cites {cited}:{low}{"-" + high if high else ""} as '
                 f'the code behind a claim, but the longest {os.path.basename(cited)} in the tree '
                 f'has {shown} line(s); the citation points past the end of the file', path)
+
+
+def _a117_norm(text):
+    """Normalise a documented or code-side default to a comparable token."""
+    value = str(text).strip().strip('`')
+    value = re.sub(r'（[^）]*）$', '', value).strip()
+    if value in ('无', 'None', 'none', 'null'):
+        return 'none'
+    if value.startswith('field(default_factory='):
+        return 'none'
+    if value in ('True', 'False'):
+        return value.lower()
+    try:
+        return repr(float(value))
+    except ValueError:
+        return value
+
+
+def check_documented_defaults(rep, paths, dflt_counts=None):
+    """A117: a default a document states must equal the default the code has.
+
+    ``README.md`` publishes the sampling knobs as a table with a ``默认`` column
+    -- ``max_tokens`` 64, ``top_k`` -1, ``skip_special_tokens`` True -- and the
+    same page states the benchmark harness's ``--reps`` default and its
+    ``10 个场景（S0–S9）``.  Those are claims about code, not prose: when a dataclass
+    or an ``add_argument`` changes, the table keeps advertising the old value and
+    every reader configures the server from a number that is no longer true.  No
+    arm compared them.  This arm normalises each documented default and each
+    code-side default (``SamplingParams`` fields, the API's ``default_max_tokens``,
+    ``--reps``, the ``SCENARIOS`` table) to one token and requires them to agree.
+    """
+    dflt_counts = dflt_counts if dflt_counts is not None else []
+    dflt_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    readme = os.path.join(repo, A117_README)
+    sampling = os.path.join(repo, A117_SAMPLING)
+    if not (os.path.isfile(readme) and os.path.isfile(sampling)):
+        return
+    try:
+        with open(readme, encoding='utf-8') as f:
+            text = f.read()
+        with open(sampling, encoding='utf-8') as f:
+            params = f.read()
+    except OSError:
+        return
+    code = {}
+    for hit in A117_FIELD.finditer(params):
+        code[hit.group(1)] = _a117_norm(hit.group(2))
+    for hit in A117_ROW.finditer(text):
+        name = hit.group(1)
+        if name not in code:
+            continue
+        dflt_counts[0] += 1
+        stated = _a117_norm(hit.group(2))
+        if stated == code[name]:
+            dflt_counts[1] += 1
+            continue
+        dflt_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A117-documented-default',
+            f'{A117_README} documents {name} as {hit.group(2).strip()}, but '
+            f'{A117_SAMPLING} defaults it to {code[name]}; a reader configures the server '
+            f'from a number the code no longer uses', readme)
+
+    # The API-level default the max_tokens row names in parentheses.
+    api = A117_API.search(text)
+    if api:
+        dflt_counts[0] += 1
+        server = os.path.join(repo, A117_SERVER)
+        stated = api.group(1)
+        want = None
+        if os.path.isfile(server):
+            try:
+                with open(server, encoding='utf-8') as f:
+                    want = re.search(r'default_max_tokens: int = (\d+)', f.read())
+            except OSError:
+                want = None
+        if want and want.group(1) == stated:
+            dflt_counts[1] += 1
+        else:
+            dflt_counts[2] += 1
+            shown = want.group(1) if want else 'no default_max_tokens'
+            add(rep, 'docs', 'WARN', 'A117-documented-default',
+                f'{A117_README} says the API default max_tokens is {stated}, but '
+                f'{A117_SERVER} declares {shown}; the two server entry points would answer '
+                f'with a different cap than the page advertises', readme)
+
+    # ``n`` is API-only, so its default lives in the request schema.
+    row_n = re.search(r'(?m)^\|\s*`n`（[^）]*）\s*\|\s*(\d+)\s*\|', text)
+    if row_n:
+        dflt_counts[0] += 1
+        proto = os.path.join(repo, A117_PROTOCOL)
+        want = None
+        if os.path.isfile(proto):
+            try:
+                with open(proto, encoding='utf-8') as f:
+                    want = A117_N.search(f.read())
+            except OSError:
+                want = None
+        if want and want.group(1) == row_n.group(1):
+            dflt_counts[1] += 1
+        else:
+            dflt_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A117-documented-default',
+                f'{A117_README} documents n as {row_n.group(1)}, but {A117_PROTOCOL} '
+                f'declares n default {want.group(1) if want else "nothing"}', readme)
+
+    # The benchmark harness's repetition default.
+    stated = A117_REPS.search(text)
+    bench = os.path.join(repo, A117_BENCH)
+    if stated and os.path.isfile(bench):
+        dflt_counts[0] += 1
+        try:
+            with open(bench, encoding='utf-8') as f:
+                want = A117_BENCH_REPS.search(f.read())
+        except OSError:
+            want = None
+        if want and want.group(1) == stated.group(1):
+            dflt_counts[1] += 1
+        else:
+            dflt_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A117-documented-default',
+                f'{A117_README} documents --reps as defaulting to {stated.group(1)}, but '
+                f'{A117_BENCH} defaults it to {want.group(1) if want else "nothing"}; a '
+                f'reader sizing a run from the page gets a different repetition count',
+                readme)
+
+    # The harness's scenario count and span.
+    bench = os.path.join(repo, A117_BENCH)
+    if os.path.isfile(bench):
+        try:
+            with open(bench, encoding='utf-8') as f:
+                source = f.read()
+        except OSError:
+            source = ''
+        block = re.search(r'SCENARIOS = \{(.*?)\n\}', source, re.S)
+        keys = re.findall(r'"(S\d+)"\s*:', block.group(1)) if block else []
+        for hit in A117_SCEN.finditer(text):
+            dflt_counts[0] += 1
+            stated, top = int(hit.group(1)), hit.group(2)
+            if not keys:
+                dflt_counts[2] += 1
+                add(rep, 'docs', 'WARN', 'A117-documented-default',
+                    f'{A117_README} states {stated} scenarios up to S{top}, but '
+                    f'{A117_BENCH} no longer states a SCENARIOS table', readme)
+                continue
+            span = f'S{top}' in keys and 'S0' in keys
+            if stated == len(keys) and span:
+                dflt_counts[1] += 1
+                continue
+            dflt_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A117-documented-default',
+                f'{A117_README} states {stated} scenarios (S0-S{top}), but {A117_BENCH} '
+                f'declares {len(keys)} ({", ".join(keys)}); the harness map advertises a '
+                f'scenario set the page does not describe', readme)
 
 
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
@@ -12554,7 +12723,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         basiscit_counts=None,
         docgid_counts=None,
         wfset_counts=None,
-        linec_counts=None):
+        linec_counts=None,
+        dflt_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -12964,6 +13134,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_doc_gate_ids(rep, paths, docgid_counts)
     check_workflow_gate_settings(rep, paths, wfset_counts)
     check_code_line_citations(rep, paths, linec_counts)
+    check_documented_defaults(rep, paths, dflt_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -13141,6 +13312,7 @@ def main(argv=None):
     docgid_counts = []
     wfset_counts = []
     linec_counts = []
+    dflt_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -13209,7 +13381,8 @@ def main(argv=None):
         basiscit_counts=basiscit_counts,
         docgid_counts=docgid_counts,
         wfset_counts=wfset_counts,
-        linec_counts=linec_counts)
+        linec_counts=linec_counts,
+        dflt_counts=dflt_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -13470,6 +13643,8 @@ def main(argv=None):
           f"{wfset_counts[2]} drift")
     print(f"code-line-citations: {linec_counts[0]} file:line citation(s) in docs/, "
           f"{linec_counts[1]} resolving to an existing line, {linec_counts[2]} past the end")
+    print(f"documented-defaults: {dflt_counts[0]} default(s) stated by README.md, "
+          f"{dflt_counts[1]} matching the code, {dflt_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
