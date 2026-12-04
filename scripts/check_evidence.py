@@ -12433,6 +12433,67 @@ def _a140_case_diff(got, want):
     return "; ".join(parts)
 
 
+def check_gate_golden_pointer(rep, paths, goldptr_counts=None):
+    """A141: the golden a gate says it read must be the frozen one.
+
+    ``comparison.json``'s ``config.golden`` is the artifact's own statement of
+    which ground truth the run certified against.  A68 hashes
+    ``benchmarks/golden/golden.json`` and asks each ``accuracy.json`` whether its
+    digest is that file's -- but it tests the *digest*, never the pointer, so an
+    artifact can record ``config.golden: "../../elsewhere/golden.json"`` while
+    its accuracy block carries the frozen file's digest, and every arm stays
+    green.  The pointer is the one field a reader would follow to re-run the
+    certification, so it is worth binding to the file the archive freezes.
+
+    The arm resolves ``config.golden`` the way the writer did -- an absolute path
+    stays, a relative one resolves against the repository root, the directory the
+    gate was launched from -- and compares it with that root's
+    ``benchmarks/golden/golden.json``.  An artifact that records no pointer, or
+    whose golden is missing from the tree, is skipped rather than accused.
+
+    ``goldptr_counts`` is [comparisons read, pointers compared, drifted].
+    """
+    goldptr_counts = goldptr_counts if goldptr_counts is not None else []
+    goldptr_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    frozen = os.path.normpath(os.path.join(repo, A68_GOLDEN))
+    if not os.path.isdir(gates) or not os.path.isfile(frozen):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        goldptr_counts[0] += 1
+        config = data.get("config") if isinstance(data.get("config"), dict) else {}
+        said = config.get("golden")
+        if not isinstance(said, str) or not said.strip():
+            continue
+        goldptr_counts[1] += 1
+        resolved = _a75_path(said, repo)
+        if resolved == frozen:
+            continue
+        goldptr_counts[2] += 1
+        add(rep, "gates", "WARN", "A141-gate-golden-pointer",
+            "%s/comparison.json records config.golden=%r, which resolves to %r, not "
+            "the frozen %r; A68 tests the digest the accuracy block carries, not this "
+            "pointer, so a gate can name a ground truth the repository does not "
+            "freeze while its certification still hashes the frozen file -- the "
+            "artifact is immutable, so the drift stays advisory"
+            % (name, said, resolved, frozen),
+            path, loc(path, '"golden"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -14505,7 +14566,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         pairing_counts=None,
         cellratio_counts=None, gatecfg_counts=None, fmis_counts=None,
         accprov_counts=None, embacc_counts=None, acccov_counts=None,
-        perfcov_counts=None):
+        perfcov_counts=None, goldptr_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -14939,6 +15000,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_embedded_accuracy(rep, paths, embacc_counts)
     check_accuracy_case_coverage(rep, paths, acccov_counts)
     check_perf_case_coverage(rep, paths, perfcov_counts)
+    check_gate_golden_pointer(rep, paths, goldptr_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -15140,6 +15202,7 @@ def main(argv=None):
     embacc_counts = []
     acccov_counts = []
     perfcov_counts = []
+    goldptr_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -15230,7 +15293,8 @@ def main(argv=None):
         fmis_counts=fmis_counts, accprov_counts=accprov_counts,
         embacc_counts=embacc_counts,
         acccov_counts=acccov_counts,
-        perfcov_counts=perfcov_counts)
+        perfcov_counts=perfcov_counts,
+        goldptr_counts=goldptr_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -15547,6 +15611,9 @@ def main(argv=None):
     print(f"perf-case-coverage: {perfcov_counts[0]} comparison(s) read, "
           f"{perfcov_counts[1]} case list(s) compared with the frozen three, "
           f"{perfcov_counts[2]} drifted")
+    print(f"gate-golden-pointer: {goldptr_counts[0]} comparison(s) read, "
+          f"{goldptr_counts[1]} recorded golden pointer(s) compared with the frozen "
+          f"file, {goldptr_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
