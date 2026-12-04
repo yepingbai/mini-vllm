@@ -1,0 +1,13 @@
+{
+ "passed": 1985,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1980,
+ "raw": "1985 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_catalogue_clock.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-181001-r3-agent1: 1985 = 1980 baseline (A77-A92 included) + 5 new tests for the catalogue-clock arm."
+}

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 494**
+- accepted / 总轮次：**11 / 495**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -516,6 +516,7 @@
 | 492 | `174001-r3` | 2026-12-04T17:44:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | BENCHMARK.md's 6 harness claims match the code: 0 drift; no measurement, run_gate never started. |
 | 493 | `175002` | 2026-12-04T17:51:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | dashboard.json's 9 totals match the ledger and versions/index.json: 0 drift; no measurement, run_gate never started. |
 | 494 | `180002-r2` | 2026-12-04T18:00:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | all 11 catalogued versions join their ledger rows on 55 fields: 0 drift; no measurement, run_gate never started. |
+| 495 | `181001-r3` | 2026-12-04T18:11:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | the catalogue's updated_at covers its newest entry: 0 drift; no measurement, run_gate never started. |
 
 ## 读图规则
 
