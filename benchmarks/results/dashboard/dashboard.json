@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T21:41:09+0800",
+ "generated_at": "2026-12-04T21:43:10+0800",
  "git": {
-  "branch": "bench-dev-improved-214003-r2-agent1",
-  "head_sha": "ffd8a32a",
-  "head_subject": "cycle 214003-r2: A114 doc-gate-ids arm (docs' gates/<id> citations must resolve)"
+  "branch": "prerelease",
+  "head_sha": "cb34b1b8",
+  "head_subject": "cycle 214003-r2: artifacts, ledger row, A114 doc-gate-ids arm"
  },
  "summary": {
   "cycles": 516,
