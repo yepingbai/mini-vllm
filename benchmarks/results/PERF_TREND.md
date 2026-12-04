@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 526**
+- accepted / 总轮次：**11 / 527**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -548,6 +548,7 @@
 | 524 | `230001-r2` | 2026-12-04T23:00:43 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether each shipped pytest.json agrees with itself: the artifact records structured passed/failed/skipped/errors beside a human `raw` summary written by different code, and A48 compares only the row's test_suite.raw with the row's passed and the row's passed with the artifact's -- never the artifact's summary with the artifact's own tallies. An artifact whose line read `2160 passed, 1 warning` beside `passed: 8` would satisfy every checker, because each reads exactly one of the two claims. The arm requires the summary line to state the passed count and to agree with each non-zero tally (a silent summary describes no failures); 236 tally claims read, 236 agreeing, 0 contradicting; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started. |
 | 525 | `231001` | 2026-12-04T23:10:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | the arithmetic a row states in test_suite.note must be the row's own |
 | 526 | `232002-r2` | 2026-12-04T23:21:08 | rejected | 1.000 | — → — | — → — | — → — | None/None | the two records of one cycle's decision must state the same decision |
+| 527 | `233001` | 2026-12-04T23:30:54 | rejected | 1.000 | — → — | — → — | — → — | None/None | a bundle's stored ratio must be the ratio of its own two numbers |
 
 ## 读图规则
 
