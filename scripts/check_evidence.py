@@ -13294,6 +13294,84 @@ def check_comparison_round_cases(rep, paths, cmprnd_counts=None):
                 path, loc(path, '"rounds"'))
 
 
+def check_comparison_round_inventory(rep, paths, cmpinv_counts=None):
+    """A152: a comparison's rounds array must be the sequence its design claims.
+
+    A80 holds two identities over a gate's passes: ``config.rounds`` must equal
+    the number of stored entries, and the entries must be numbered 1..N.  It
+    holds them over the *ledger row*, though, and A12 -- the only arm that reads a
+    row against the artifact it cites -- reaches exactly one of the eight accepted
+    rows, so for the other 68 gate dirs nobody asks the artifact itself whether
+    its array is still the run's sequence: a ``comparison.json`` that had lost a
+    pass would keep ``config.rounds: 4`` beside three entries, and every arm that
+    reads the file (A65 dividing the ratios it finds, A66's dispersion, A128/A129
+    medians) would judge it on the passes it kept.
+
+    The arm applies A80's two identities to every ``comparison.json`` that keeps
+    a ``rounds`` array: the count agrees with ``config.rounds`` when the config
+    states one, and the entries are numbered 1..N without a gap or a repeat.  A
+    file with no usable ``config.rounds`` is judged on the numbering alone; a
+    file with no ``rounds`` array is left to A12's required-field check.
+
+    ``cmpinv_counts`` is [comparisons read, identit(ies) compared, drifted].
+    """
+    cmpinv_counts = cmpinv_counts if cmpinv_counts is not None else []
+    cmpinv_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        stored = data.get("rounds")
+        if not isinstance(stored, list) or not stored:
+            continue
+        cmpinv_counts[0] += 1
+        config = data.get("config") if isinstance(data.get("config"), dict) else {}
+        said = config.get("rounds")
+        if num(said):
+            cmpinv_counts[1] += 1
+            if int(said) != len(stored):
+                cmpinv_counts[2] += 1
+                add(rep, name, "WARN", "A152-comparison-round-inventory",
+                    "%s declares config.rounds=%r but keeps %d round entr(ies); A80 "
+                    "holds that identity over the ledger row and A12 reaches only the "
+                    "one row that cites a gate_artifact, so the artifact's own array is "
+                    "re-read by nobody -- a lost pass would still be divided and "
+                    "medianed as if the run had performed it -- the artifact is "
+                    "immutable, so the drift stays advisory"
+                    % (name, said, len(stored)),
+                    path, loc(path, '"rounds"'))
+        numbers = [e.get("round") for e in stored if isinstance(e, dict)]
+        cmpinv_counts[1] += 1
+        ok = (len(numbers) == len(stored)
+              and all(isinstance(n, int) and not isinstance(n, bool) for n in numbers)
+              and numbers == list(range(1, len(stored) + 1)))
+        if ok:
+            continue
+        cmpinv_counts[2] += 1
+        add(rep, name, "WARN", "A152-comparison-round-inventory",
+            "%s's %d round entr(ies) are numbered %r; a gate numbers its passes 1..N, "
+            "so a gap, a repeat or an unnumbered entry means the array is not the "
+            "sequence the run performed and every number derived from it (A65's "
+            "per-round ratios, A66's dispersion, A128/A129's medians) is taken over "
+            "the wrong passes -- the artifact is immutable, so the drift stays "
+            "advisory" % (name, len(stored), numbers),
+            path, loc(path, '"rounds"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -15371,7 +15449,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rawshape_counts=None, accexact_counts=None, cmpshape_counts=None,
         cmpside_counts=None,
         decgate_counts=None,
-        cmprnd_counts=None):
+        cmprnd_counts=None,
+        cmpinv_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -15816,6 +15895,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_comparison_side_shape(rep, paths, cmpside_counts)
     check_row_decision_gate(rep, paths, decgate_counts)
     check_comparison_round_cases(rep, paths, cmprnd_counts)
+    check_comparison_round_inventory(rep, paths, cmpinv_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -16028,6 +16108,7 @@ def main(argv=None):
     cmpside_counts = []
     decgate_counts = []
     cmprnd_counts = []
+    cmpinv_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -16129,7 +16210,8 @@ def main(argv=None):
         cmpshape_counts=cmpshape_counts,
         cmpside_counts=cmpside_counts,
         decgate_counts=decgate_counts,
-        cmprnd_counts=cmprnd_counts)
+        cmprnd_counts=cmprnd_counts,
+        cmpinv_counts=cmpinv_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -16478,6 +16560,9 @@ def main(argv=None):
     print(f"comparison-round-cases: {cmprnd_counts[0]} comparison(s) read, "
           f"{cmprnd_counts[1]} round entr(ies) compared with the three cases their "
           f"index divides, {cmprnd_counts[2]} drifted")
+    print(f"comparison-round-inventory: {cmpinv_counts[0]} comparison(s) read, "
+          f"{cmpinv_counts[1]} identit(ies) compared with the sequence the run "
+          f"performed, {cmpinv_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
