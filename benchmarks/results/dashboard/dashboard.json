@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T12:40:45+0800",
+ "generated_at": "2026-12-04T12:42:25+0800",
  "git": {
-  "branch": "bench-dev-improved-124002-agent1",
-  "head_sha": "edfe0dbd",
-  "head_subject": "check_evidence A61: a row's measured index must be backed by comparison.json"
+  "branch": "prerelease",
+  "head_sha": "cd0f3e46",
+  "head_subject": "bench: record 124002"
  },
  "summary": {
   "cycles": 462,
