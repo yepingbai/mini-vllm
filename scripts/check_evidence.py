@@ -14813,6 +14813,108 @@ def check_gate_dir_copy_pairing(rep, paths, gatedup_counts=None):
             side, loc(side, '"%s"' % A169_FIELDS[0]))
 
 
+def _a170_verdict(value):
+    """A170: the verdict word a record publishes, or None when it publishes none.
+
+    The archive's decision vocabulary spans eras -- ``rejected``, ``inconclusive``,
+    ``timeout`` and annotated forms such as ``rejected (gate-inert correctness
+    landing, no gate burned)`` -- all of which say the cycle was not accepted.  The
+    arm compares the verdict, not its spelling, so a difference of word or a
+    parenthetical note is never accused; only an accepted/not-accepted reversal is.
+    """
+    if not isinstance(value, str):
+        return None
+    word = value.strip().lower().split(" ")[0].strip("(),.:;")
+    if not word:
+        return None
+    return "accepted" if word == "accepted" else "not-accepted"
+
+
+def check_no_gate_row_pairing(rep, paths, ngrow_counts=None):
+    """A170: the verdict a no-gate artifact publishes is compared with its ledger row.
+
+    Most cycles in this archive are release-safety rounds: they build no performance
+    variable, so their gate directory holds ``no_gate.json`` and no
+    ``comparison.json``.  The ledger row is derived from that one file, and every
+    pairing arm (A162-A169) needs a ``comparison.json`` to open, so for these rows the
+    only evidence artifact in the archive was never read against the row that cites
+    it.  A regenerated or hand-edited artifact therefore states one verdict, a
+    ``perf_index`` and a ``main_touched`` flag while the row that is the record of
+    record states another, and no checker notices.
+
+    The arm reads the three claims both sides make -- the decision the cycle reached
+    (compared as a verdict, so the archive's older words and annotated spellings
+    agree), the ``perf_index`` the artifact publishes (numbers to ``1e-9`` relative)
+    and the ``main_touched`` flag -- and requires them to be the same claim.  A field
+    either side omits is not a claim made twice and is skipped rather than accused.
+
+    ``ngrow_counts`` is [row with a no-gate artifact, claim(s) compared, disagreeing].
+    """
+    ngrow_counts = ngrow_counts if ngrow_counts is not None else []
+    ngrow_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for row_path in sorted(glob.glob(os.path.join(root, "*.json"))):
+        name = os.path.basename(row_path)[:-len(".json")]
+        directory = os.path.join(gates, name)
+        artifact = os.path.join(directory, "no_gate.json")
+        if not os.path.isfile(artifact):
+            continue
+        if os.path.isfile(os.path.join(directory, "comparison.json")):
+            continue
+        try:
+            with open(row_path, encoding="utf-8") as f:
+                row = json.load(f)
+            with open(artifact, encoding="utf-8") as f:
+                said = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict) or not isinstance(said, dict):
+            continue
+        ngrow_counts[0] += 1
+        problems = []
+        mine = _a170_verdict(row.get("decision"))
+        theirs = _a170_verdict(said.get("decision"))
+        if mine is not None and theirs is not None:
+            ngrow_counts[1] += 1
+            if mine != theirs:
+                ngrow_counts[2] += 1
+                problems.append("decision: row %r, artifact %r"
+                                % (row.get("decision"), said.get("decision")))
+        one = row.get("perf_index")
+        two = said.get("perf_index")
+        if (isinstance(one, (int, float)) and not isinstance(one, bool)
+                and isinstance(two, (int, float)) and not isinstance(two, bool)):
+            ngrow_counts[1] += 1
+            if abs(one - two) > 1e-9 * max(1.0, abs(one), abs(two)):
+                ngrow_counts[2] += 1
+                problems.append("perf_index: row %r, artifact %r" % (one, two))
+        one = row.get("main_touched")
+        two = said.get("main_touched")
+        if isinstance(one, bool) and isinstance(two, bool):
+            ngrow_counts[1] += 1
+            if one != two:
+                ngrow_counts[2] += 1
+                problems.append("main_touched: row %r, artifact %r" % (one, two))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A170-no-gate-row-pairing",
+            "%s: %s; a release-safety cycle's only evidence artifact is the "
+            "no_gate.json beside its row, and every pairing arm needs a comparison.json "
+            "to open, so the verdict the artifact publishes and the verdict the row "
+            "records were never read together -- a regenerated or edited artifact can "
+            "state one decision, perf_index and main_touched while the row states "
+            "another, and both files stay internally coherent -- the row and the "
+            "artifact are immutable archive, so the drift stays advisory"
+            % (name, "; ".join(problems)),
+            artifact, loc(artifact, '"decision"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -16908,7 +17010,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         cfgid_counts=None,
         rndid_counts=None,
         provid_counts=None,
-        gatedup_counts=None):
+        gatedup_counts=None,
+        ngrow_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -17371,6 +17474,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_rounds_identity(rep, paths, rndid_counts)
     check_provenance_identity(rep, paths, provid_counts)
     check_gate_dir_copy_pairing(rep, paths, gatedup_counts)
+    check_no_gate_row_pairing(rep, paths, ngrow_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -17601,6 +17705,7 @@ def main(argv=None):
     rndid_counts = []
     provid_counts = []
     gatedup_counts = []
+    ngrow_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -17720,7 +17825,8 @@ def main(argv=None):
         cfgid_counts=cfgid_counts,
         rndid_counts=rndid_counts,
         provid_counts=provid_counts,
-        gatedup_counts=gatedup_counts)
+        gatedup_counts=gatedup_counts,
+        ngrow_counts=ngrow_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -18123,6 +18229,9 @@ def main(argv=None):
     print(f"gate-dir-copy-pairing: {gatedup_counts[0]} gate dir(s) with both files, "
           f"{gatedup_counts[1]} decision claim(s) recorded twice, "
           f"{gatedup_counts[2]} with the two copies disagreeing")
+    print(f"no-gate-row-pairing: {ngrow_counts[0]} row(s) whose only artifact is a "
+          f"no_gate.json, {ngrow_counts[1]} claim(s) compared with it, "
+          f"{ngrow_counts[2]} disagreeing with the row")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "

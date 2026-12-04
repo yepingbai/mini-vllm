@@ -201,8 +201,12 @@ def test_an_accepted_row_that_names_no_artifact_is_only_advisory(tmp_path):
     # A11 also speaks here: an accepted row with no metrics block multiplies the
     # chain and cannot be replayed, so it is disclosed as unverifiable rather
     # than left silently green (see test_an_unreplayable_row_is_unverifiable).
+    # A170 also speaks here: the fixture's row says accepted while the no_gate.json
+    # beside it says rejected, which is the drift A170 exists to report.  Real
+    # accepted rows cite a comparison.json, so the archive itself is unaffected.
     assert checks(report, "WARN") == ["A10-artifact-undeclared",
                                       "A11-unverifiable",
+                                      "A170-no-gate-row-pairing",
                                       "A50-changed-file-missing"]
 
 
