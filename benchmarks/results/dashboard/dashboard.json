@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T14:34:49+0800",
+ "generated_at": "2026-12-04T14:36:32+0800",
  "git": {
-  "branch": "bench-dev-improved-143210-agent1",
-  "head_sha": "e1b936bb",
-  "head_subject": "wip(audit): A71 binds each row's recorded acceptance function to run_gate.py"
+  "branch": "prerelease",
+  "head_sha": "d58963d7",
+  "head_subject": "docs(gate): 143210 release-safety lane -- recorded bar vs run_gate.py"
  },
  "summary": {
   "cycles": 473,
