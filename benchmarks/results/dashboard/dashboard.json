@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T20:21:09+0800",
+ "generated_at": "2026-12-04T20:23:01+0800",
  "git": {
-  "branch": "bench-dev-improved-202001-r2-agent1",
-  "head_sha": "3079968e",
-  "head_subject": "check_evidence: A107 runbook-gate-values arm (gate command reps/rounds/accuracy vs defaults)"
+  "branch": "prerelease",
+  "head_sha": "74343b57",
+  "head_subject": "cycle 202001-r2: artifacts, ledger row, A107 runbook-gate-values arm"
  },
  "summary": {
   "cycles": 508,
