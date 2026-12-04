@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T15:21:20+0800",
+ "generated_at": "2026-12-04T15:23:09+0800",
  "git": {
-  "branch": "bench-dev-improved-152006-agent1",
-  "head_sha": "316d0331",
-  "head_subject": "check_evidence: A76 binds each row's stored samples to the design it records"
+  "branch": "prerelease",
+  "head_sha": "2798d20b",
+  "head_subject": "artifacts 152006: ledger row, gate dir, registry, dashboard, trend"
  },
  "summary": {
   "cycles": 478,
