@@ -13165,6 +13165,67 @@ def check_comparison_side_shape(rep, paths, cmpside_counts=None):
             path, loc(path, '"baseline"'))
 
 
+def check_row_decision_gate(rep, paths, decgate_counts=None):
+    """A150: a row's G3 bit must agree with the decision it reports.
+
+    Every row stores ``gates.G3_performance`` -- the ledger's own statement of
+    whether the performance gate was cleared -- beside the ``decision`` the
+    cycle reached.  A11's replay, the publish step and the dashboard all branch
+    on ``decision``; nothing re-reads the bit, so a row can carry
+    ``G3_performance: true`` under a ``rejected`` decision, or an ``accepted``
+    decision with the gate marked false, and every arm stays quiet.  The two
+    fields are the row's account of the same event read two ways, and a reader
+    who trusts the bit instead of the prose would draw the opposite conclusion.
+
+    The arm requires ``gates.G3_performance`` to be true exactly when
+    ``decision`` is ``accepted``.  A row whose bit is absent or ``null`` is the
+    "not evaluated" shape and is skipped rather than accused, as is a row with
+    no ``gates`` block.
+
+    ``decgate_counts`` is [rows read, G3 bit(s) compared, drifted].
+    """
+    decgate_counts = decgate_counts if decgate_counts is not None else []
+    decgate_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    ledger = root
+    if not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(ledger, name)
+        try:
+            with open(path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        decgate_counts[0] += 1
+        gates = row.get("gates")
+        if not isinstance(gates, dict):
+            continue
+        bit = gates.get("G3_performance")
+        if not isinstance(bit, bool):
+            continue
+        decgate_counts[1] += 1
+        decision = row.get("decision")
+        decided = str(decision) == "accepted"
+        if bit == decided:
+            continue
+        decgate_counts[2] += 1
+        add(rep, name, "WARN", "A150-row-decision-gate",
+            "%s records decision=%r but gates.G3_performance=%r; the bit is the "
+            "row's own account of the same event and no arm re-reads it, so a row "
+            "whose prose and bit disagree is quoted one way by A11's replay and the "
+            "dashboard and the other way by any reader who trusts the bit -- the row "
+            "is append-only, so the drift stays advisory"
+            % (name, decision, bit),
+            path, loc(path, '"G3_performance"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -15240,7 +15301,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         perfcov_counts=None, goldptr_counts=None, rowcov_counts=None,
         csvcov_counts=None, mancov_counts=None, rawcov_counts=None,
         rawshape_counts=None, accexact_counts=None, cmpshape_counts=None,
-        cmpside_counts=None):
+        cmpside_counts=None,
+        decgate_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -15683,6 +15745,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_accuracy_case_exact(rep, paths, accexact_counts)
     check_comparison_metric_shape(rep, paths, cmpshape_counts)
     check_comparison_side_shape(rep, paths, cmpside_counts)
+    check_row_decision_gate(rep, paths, decgate_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -15893,6 +15956,7 @@ def main(argv=None):
     accexact_counts = []
     cmpshape_counts = []
     cmpside_counts = []
+    decgate_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -15992,7 +16056,8 @@ def main(argv=None):
         rawshape_counts=rawshape_counts,
         accexact_counts=accexact_counts,
         cmpshape_counts=cmpshape_counts,
-        cmpside_counts=cmpside_counts)
+        cmpside_counts=cmpside_counts,
+        decgate_counts=decgate_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -16335,6 +16400,9 @@ def main(argv=None):
     print(f"comparison-side-shape: {cmpside_counts[0]} pooled side(s) read, "
           f"{cmpside_counts[1]} compared with the nine measurements, "
           f"{cmpside_counts[2]} drifted")
+    print(f"row-decision-gate: {decgate_counts[0]} row(s) read, "
+          f"{decgate_counts[1]} G3 bit(s) compared with the row's own decision, "
+          f"{decgate_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
