@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T14:10:53+0800",
+ "generated_at": "2026-12-04T14:12:54+0800",
  "git": {
-  "branch": "bench-dev-improved-141001-agent1",
-  "head_sha": "343e9603",
-  "head_subject": "wip(audit): A69 traces each gate's kept samples into the raw run beside it"
+  "branch": "prerelease",
+  "head_sha": "253aabd0",
+  "head_subject": "docs(gate): 141001 release-safety lane -- kept samples traced into their raw run"
  },
  "summary": {
   "cycles": 471,
