@@ -6938,6 +6938,109 @@ def check_accuracy_ground_truth(rep, paths, accg_counts=None):
                     path, loc(path, '"expected_token_ids"'))
 
 
+A69_VECTORS = (
+    # (block field, the raw field collect copies it from; ``None`` means the
+    # primary vector, whose source is decode_tok_s when the case has it and
+    # out_tok_s otherwise -- exactly collect's own choice)
+    ("ttft_values", "ttft_p50_ms"),
+    ("primary_tok_s_values", None),
+)
+
+
+def _a69_multiset(values):
+    out = {}
+    for value in values:
+        out[value] = out.get(value, 0) + 1
+    return out
+
+
+def check_surviving_samples(rep, paths, surv_counts=None):
+    """A69: the samples a gate kept must come from the raw run it archived.
+
+    ``comparison.json``'s ``metrics`` block keeps a filtered view of the
+    measurement: ``collect`` drops non-finite and non-positive reps and then
+    records the survivors as ``primary_tok_s_values``/``ttft_values``.  The
+    unfiltered reps live beside it in ``raw.json``, and ``raw.json`` had no
+    reader at all -- no arm in this file mentions it.  Every downstream number
+    (the pooled ratios, the CV, the index, the verdict) is computed from the
+    kept vector, so the one thing that can be checked about that vector is
+    whether it is drawn from the run the archive kept: a vector carrying a
+    value the raw run never produced would make all of them unverifiable while
+    the file still looked complete.
+
+    The arm walks each ``comparison.json`` that has a ``raw.json`` beside it and
+    asks, per case and side, whether every kept value appears in the raw list
+    the vector claims to summarise -- as a multiset, so a duplicated value must
+    have been measured twice.  Values are compared as recorded; the arm never
+    recomputes a ratio and never reads a sample the run did not keep.  A
+    comparison with no ``raw.json`` (4 of the archive's 69 predate it) is
+    skipped, and a raw entry that keeps no numeric field is simply not a
+    candidate source.
+
+    ``surv_counts`` is [comparisons with raw.json, values traced, not found].
+    """
+    surv_counts = surv_counts if surv_counts is not None else []
+    surv_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, 'comparison.json')
+        raw_path = os.path.join(gates, name, 'raw.json')
+        if not os.path.isfile(path) or not os.path.isfile(raw_path):
+            continue
+        try:
+            with open(path, encoding='utf-8') as f:
+                data = json.load(f)
+            with open(raw_path, encoding='utf-8') as f:
+                raw = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or not isinstance(raw, dict):
+            continue
+        metrics = data.get('metrics')
+        if not isinstance(metrics, dict):
+            continue
+        surv_counts[0] += 1
+        for case in sorted(metrics):
+            block = metrics[case]
+            if not isinstance(block, dict):
+                continue
+            for side in ('baseline', 'candidate'):
+                item = block.get(side)
+                reps = (raw.get(side) or {}).get(case) if isinstance(raw.get(side), dict) else None
+                if not isinstance(item, dict) or not isinstance(reps, list):
+                    continue
+                rows = [r for r in reps if isinstance(r, dict)]
+                has_decode = any(_a65_positive(r.get('decode_tok_s')) is not None
+                                 for r in rows)
+                for field, source in A69_VECTORS:
+                    values = item.get(field)
+                    if not isinstance(values, list):
+                        continue
+                    if source is None:
+                        source = 'decode_tok_s' if has_decode else 'out_tok_s'
+                    pool = _a69_multiset(r.get(source) for r in rows
+                                         if _a65_positive(r.get(source)) is not None)
+                    for value in values:
+                        surv_counts[1] += 1
+                        if pool.get(value, 0) <= 0:
+                            surv_counts[2] += 1
+                            add(rep, name, 'WARN', 'A69-sample-not-in-raw',
+                                f"{name} {case}.{side} keeps {value!r} among its "
+                                f"{field}, but no {source} entry in the raw.json "
+                                f"beside it holds that value; every ratio and CV is "
+                                f"computed from this vector, so a survivor the run "
+                                f"never measured leaves all of them unverifiable",
+                                path, loc(path, '"' + field + '"'))
+                            break
+                        pool[value] -= 1
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -7808,7 +7911,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         newt_counts=None, newtn_counts=None, suitec_counts=None, accb_counts=None,
         perfb_counts=None, accc_counts=None, stdc_counts=None, stdt_counts=None,
         gatr_counts=None, dispr_counts=None, accr_counts=None,
-        accg_counts=None):
+        accg_counts=None, surv_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -7926,6 +8029,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     accr_counts[:] = [0, 0, 0]
     accg_counts = accg_counts if accg_counts is not None else []
     accg_counts[:] = [0, 0, 0]
+    surv_counts = surv_counts if surv_counts is not None else []
+    surv_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -8075,6 +8180,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_accuracy_rows(rep, paths, accr_counts)
     # A68 binds an accuracy verdict's expectations to the committed golden.
     check_accuracy_ground_truth(rep, paths, accg_counts)
+    # A69 binds each gate's kept samples to the raw run archived beside it.
+    check_surviving_samples(rep, paths, surv_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -8205,6 +8312,7 @@ def main(argv=None):
     dispr_counts = []
     accr_counts = []
     accg_counts = []
+    surv_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -8235,7 +8343,8 @@ def main(argv=None):
         accb_counts=accb_counts, perfb_counts=perfb_counts,
         accc_counts=accc_counts, stdc_counts=stdc_counts, stdt_counts=stdt_counts,
         gatr_counts=gatr_counts, dispr_counts=dispr_counts,
-        accr_counts=accr_counts, accg_counts=accg_counts)
+        accr_counts=accr_counts, accg_counts=accg_counts,
+        surv_counts=surv_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -8377,6 +8486,8 @@ def main(argv=None):
     print(f"standard-thresholds: {stdt_counts[0]} documented threshold(s) "
           f"compared with scripts/run_gate.py, {stdt_counts[1]} agree, "
           f"{stdt_counts[2]} drift")
+    print(f"surviving-samples: {surv_counts[0]} comparison(s) with a raw.json, "
+          f"{surv_counts[1]} kept value(s) traced into it, {surv_counts[2]} not found")
     print(f"accuracy-ground-truth: {accg_counts[0]} accuracy file(s) read, "
           f"{accg_counts[1]} claim(s) compared with benchmarks/golden/golden.json, "
           f"{accg_counts[2]} contradicted")
