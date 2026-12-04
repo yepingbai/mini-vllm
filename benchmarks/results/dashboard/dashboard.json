@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T14:12:55+0800",
+ "generated_at": "2026-12-04T14:28:38+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "20877bc6",
-  "head_subject": "bench: publish artifacts for 141001 (v011)"
+  "branch": "bench-dev-improved-142553-agent1",
+  "head_sha": "c2ff364e",
+  "head_subject": "wip(audit): A70 binds each gate's recorded command line to the config beside it"
  },
  "summary": {
-  "cycles": 471,
+  "cycles": 472,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5663,6 +5663,18 @@
    "n": 471,
    "run_id": "141001",
    "created_at": "2026-12-04T14:10:52+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 472,
+   "run_id": "142553",
+   "created_at": "2026-12-04T14:28:37+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

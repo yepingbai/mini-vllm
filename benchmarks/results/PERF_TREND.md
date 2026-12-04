@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 471**
+- accepted / 总轮次：**11 / 472**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -493,6 +493,7 @@
 | 469 | `135001-r3` | 2026-12-04T13:50:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether each gate's accuracy verdict (total, exact, passed and each case row's exact flag and first_mismatch) follows from the token ids the same file keeps; 122 files and 1464 case rows recounted, 0 contradicted. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 470 | `140001-r2` | 2026-12-04T14:00:59 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether each gate's accuracy verdict was measured against the committed golden -- golden_sha256, model_sha256, and each case row's prompt and expected token ids; 122 files and 3172 claims compared, 0 contradicted. No engine, gate, threshold or golden case changed; run_gate never started. |
 | 471 | `141001` | 2026-12-04T14:10:52 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether every sample a gate keeps in comparison.json's metrics block appears in the raw.json archived beside it, as a multiset; 65 comparisons and 6240 kept values traced, 0 not found. No engine, gate, threshold or golden case changed; run_gate never started. |
+| 472 | `142553` | 2026-12-04T14:28:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | whether the command line a ledger row recorded describes the same run as the config block beside it; 60 rows, 215 identities, 0 drift. No engine, gate, threshold or golden case changed; run_gate never started. |
 
 ## 读图规则
 
