@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T23:30:55+0800",
+ "generated_at": "2026-12-04T23:33:26+0800",
  "git": {
-  "branch": "bench-dev-improved-233001-agent1",
-  "head_sha": "ef6bdd79",
-  "head_subject": "check_evidence: A125 re-derive each bundle ratio from its own pair"
+  "branch": "prerelease",
+  "head_sha": "c5b88aa7",
+  "head_subject": "bench: record cycle 233001 (A125 bundle ratio, no_gate)"
  },
  "summary": {
   "cycles": 527,
