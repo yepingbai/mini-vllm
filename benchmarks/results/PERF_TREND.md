@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 558**
+- accepted / 总轮次：**11 / 559**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -580,6 +580,7 @@
 | 556 | `042002` | 2026-12-05T04:24:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a row's own G3 bit is now checked against its decision. A150 requires every ledger row whose gates.G3_performance is a boolean to state true exactly when decision is 'accepted'; a null bit, a missing bit or a missing gates block is the 'not evaluated' shape and is skipped. No threshold, no golden byte and no measurement path changed. |
 | 557 | `043001` | 2026-12-05T04:33:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a comparison round's own case coverage is now checked. A151 requires every entry of comparison.json's rounds array to state a finite number for decode_b1, decode_b8 and prefill_512, the three ratios the round's index and the release's index divide. No threshold, no golden byte and no measurement path changed. |
 | 558 | `044001-r2` | 2026-12-05T04:43:12 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a comparison's own rounds array is now checked against the sequence its design claims. A152 applies A80's two identities to comparison.json itself -- config.rounds must equal the number of stored entries and the entries must be numbered 1..N. No threshold, no golden byte and no measurement path changed. |
+| 559 | `045001` | 2026-12-05T04:53:16 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the machine-load witnesses a comparison records are now checked. A153 requires comparison.loadavg, and provenance.env_start/env_end when the block carries either, to be three finite non-negative numbers and the env pair to be present together. No threshold, no golden byte and no measurement path changed. |
 
 ## 读图规则
 

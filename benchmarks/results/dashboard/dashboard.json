@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T04:43:13+0800",
+ "generated_at": "2026-12-05T04:53:17+0800",
  "git": {
-  "branch": "bench-dev-improved-044001-r2-agent1",
-  "head_sha": "d5130a3e",
-  "head_subject": "check_evidence: A152 applies A80's round identities to the comparison itself"
+  "branch": "bench-dev-improved-045001-agent1",
+  "head_sha": "505220db",
+  "head_subject": "check_evidence: A153 requires the recorded machine-load witnesses to be triples"
  },
  "summary": {
-  "cycles": 558,
+  "cycles": 559,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6707,6 +6707,18 @@
    "n": 558,
    "run_id": "044001-r2",
    "created_at": "2026-12-05T04:43:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 559,
+   "run_id": "045001",
+   "created_at": "2026-12-05T04:53:16+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
