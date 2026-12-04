@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T16:35:35+0800",
+ "generated_at": "2026-12-04T16:40:08+0800",
  "git": {
-  "branch": "bench-dev-improved-163002-r2-agent1",
-  "head_sha": "1ba1a2fc",
-  "head_subject": "check: A83 replay the A/A calibration's own arithmetic"
+  "branch": "prerelease",
+  "head_sha": "b3acf819",
+  "head_subject": "bench: publish artifacts for 163002-r2 (rejected, release-safety)"
  },
  "summary": {
   "cycles": 485,
