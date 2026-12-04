@@ -9967,15 +9967,26 @@ def check_runbook_commands(rep, paths, rbook_counts=None):
         add(rep, 'docs', 'WARN', 'A100-runbook-command-drift',
             f'{A100_ROOT} cannot be read, so the commands every cycle is told to run are unchecked', doc)
         return
+    _doc_command_drift(rep, repo, A100_ROOT, calls, 'A100-runbook-command-drift', rbook_counts)
+
+
+
+
+A101_DOCS = ('docs/SCHEDULED_CYCLE_PROMPT.md', 'docs/TEAM_PROTOCOL.md')
+A101_SPAN = re.compile(r'`([^`\n]+)`')
+
+
+def _doc_command_drift(rep, repo, label, calls, check, counts):
+    """Shared verifier: every documented (script, flags) pair must still run."""
     for script in sorted(calls):
         flags = calls[script]
-        rbook_counts[0] += 1
+        counts[0] += 1
         target = os.path.join(repo, script)
         if not os.path.isfile(target):
-            rbook_counts[2] += 1
-            add(rep, 'docs', 'WARN', 'A100-runbook-command-drift',
-                f'{A100_ROOT} tells the operator to run {script}, but this tree holds no such script',
-                doc)
+            counts[2] += 1
+            add(rep, 'docs', 'WARN', check,
+                f'{label} tells the operator to run {script}, but this tree holds no such script',
+                os.path.join(repo, label))
             continue
         try:
             with open(target, encoding='utf-8') as f:
@@ -9984,15 +9995,65 @@ def check_runbook_commands(rep, paths, rbook_counts=None):
             continue
         accepted = set(A100_ARG.findall(source))
         for flag in sorted(flags):
-            rbook_counts[1] += 1
+            counts[1] += 1
             if flag in accepted:
                 continue
-            rbook_counts[2] += 1
-            add(rep, 'docs', 'WARN', 'A100-runbook-command-drift',
-                f'{A100_ROOT} invokes {script} with {flag}, but that script defines no such argument; '
-                f'the runbook is the instruction set for every cycle, and a command it documents that the '
-                f'script rejects fails only when someone runs it', doc)
+            counts[2] += 1
+            add(rep, 'docs', 'WARN', check,
+                f'{label} invokes {script} with {flag}, but that script defines no such argument; '
+                f'the document is read as the instruction set for every cycle, and a command it spells '
+                f'out that the script rejects fails only when someone runs it',
+                os.path.join(repo, label))
 
+
+def _a101_calls(path):
+    """Map script -> flags invoked inside a document's inline code spans.
+
+    ``SCHEDULED_CYCLE_PROMPT.md`` and ``TEAM_PROTOCOL.md`` spell their commands
+    in single-backtick spans rather than fenced blocks, so A100's block reader
+    never sees them.
+    """
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = f.read()
+    except OSError:
+        return None
+    calls = {}
+    for span in A101_SPAN.findall(doc):
+        for script, rest in A100_CALL.findall(span):
+            calls.setdefault(script, set()).update(A100_FLAG.findall(rest))
+    return calls
+
+
+def check_prompt_commands(rep, paths, pcmd_counts=None):
+    """A101: the cycle prompt's own inline commands must still be runnable.
+
+    ``docs/SCHEDULED_CYCLE_PROMPT.md`` is the text a scheduled cycle is handed:
+    it spells out ``cycle_guard.py start --agent agent1``, the full ``run_gate.py``
+    line, ``record_ledger.py`` with eight flags and ``prelease_publish.py``, but
+    it writes them as inline code spans, which A100's fenced-block reader skips.
+    A flag renamed in one of those scripts therefore leaves the prompt ordering a
+    command the script now rejects, and nothing notices until a live cycle runs
+    it. This arm reads each document's spans, collects ``(script, --flag)`` pairs
+    and checks each flag against that script's ``add_argument("--flag")``.
+    """
+    pcmd_counts = pcmd_counts if pcmd_counts is not None else []
+    pcmd_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    for label in A101_DOCS:
+        doc = os.path.join(repo, label)
+        if not os.path.isfile(doc):
+            continue
+        calls = _a101_calls(doc)
+        if calls is None:
+            pcmd_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A101-prompt-command-drift',
+                f'{label} cannot be read, so the commands the cycle prompt orders are unchecked', doc)
+            continue
+        _doc_command_drift(rep, repo, label, calls, 'A101-prompt-command-drift', pcmd_counts)
 
 
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
@@ -11233,7 +11294,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         trendp_counts=None,
         dboard_counts=None,
         dirid_counts=None,
-        rbook_counts=None):
+        rbook_counts=None,
+        pcmd_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -11413,6 +11475,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     dirid_counts[:] = [0, 0, 0]
     rbook_counts = rbook_counts if rbook_counts is not None else []
     rbook_counts[:] = [0, 0, 0]
+    pcmd_counts = pcmd_counts if pcmd_counts is not None else []
+    pcmd_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -11605,6 +11669,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_bundle_dashboard(rep, paths, dboard_counts)
     check_gate_dir_identity(rep, paths, dirid_counts)
     check_runbook_commands(rep, paths, rbook_counts)
+    check_prompt_commands(rep, paths, pcmd_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -11766,6 +11831,7 @@ def main(argv=None):
     dboard_counts = []
     dirid_counts = []
     rbook_counts = []
+    pcmd_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -11818,7 +11884,8 @@ def main(argv=None):
         trendp_counts=trendp_counts,
         dboard_counts=dboard_counts,
         dirid_counts=dirid_counts,
-        rbook_counts=rbook_counts)
+        rbook_counts=rbook_counts,
+        pcmd_counts=pcmd_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -12036,6 +12103,9 @@ def main(argv=None):
     print(f"runbook-commands: {rbook_counts[0]} documented script(s) read, "
           f"{rbook_counts[1]} documented flag(s) checked against their argparse, "
           f"{rbook_counts[2]} drift")
+    print(f"prompt-commands: {pcmd_counts[0]} documented script(s) read, "
+          f"{pcmd_counts[1]} documented flag(s) checked against their argparse, "
+          f"{pcmd_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
