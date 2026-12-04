@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T20:01:22+0800",
+ "generated_at": "2026-12-04T20:04:47+0800",
  "git": {
-  "branch": "bench-dev-improved-200002-agent1",
-  "head_sha": "087ff1b9",
-  "head_subject": "evidence: A105 the gate settings the standard documents must equal its defaults (5 settings, 0 drift)"
+  "branch": "prerelease",
+  "head_sha": "5bab4676",
+  "head_subject": "cycle 200002: artifacts, ledger row, A105 release-parameters arm"
  },
  "summary": {
   "cycles": 506,
