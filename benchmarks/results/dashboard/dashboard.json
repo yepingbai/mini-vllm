@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T20:40:58+0800",
+ "generated_at": "2026-12-04T20:42:47+0800",
  "git": {
-  "branch": "bench-dev-improved-204005-agent1",
-  "head_sha": "92e75a7e",
-  "head_subject": "check_evidence: A109 specialist-roster arm (stated parallel worker count vs the numbered roster)"
+  "branch": "prerelease",
+  "head_sha": "1b1e257d",
+  "head_subject": "cycle 204005: artifacts, ledger row, A109 specialist-roster arm"
  },
  "summary": {
   "cycles": 510,
