@@ -8155,6 +8155,82 @@ def check_sample_count(rep, paths, scount_counts=None):
                     f"own verdict -- the row is immutable, so the miss stays advisory",
                     rec, loc(rec, '"samples"'))
 
+def check_round_inventory(rep, paths, rounds_counts=None):
+    """A80: a row must keep exactly the rounds its own config declares.
+
+    ``run_gate`` runs ``--rounds`` passes and stores one ``rounds[i]`` entry per
+    pass, each numbered.  A76 derives the number of samples a vector must hold
+    from ``len(rounds)`` -- so a row that lost two round entries would lower its
+    own expectation to match the smaller vector and pass A76 clean, while its
+    ``config.rounds`` (the design it says it ran) still claimed four.  A76 reads
+    the array, A65 reads the ratios inside it, A70 compares the ``--rounds`` flag
+    with the config, and nothing compared the array with either.
+
+    A80 asks two things of every row that stores rounds: the number of entries
+    must equal ``config.rounds``, and the entries must be numbered 1..N in order,
+    so a dropped pass and a duplicated one are both visible.  A row that stores no
+    rounds, or no ``config.rounds``, is skipped rather than accused -- a legacy
+    row only records what its writer knew.
+
+    ``rounds_counts`` is [rows with rounds, identities compared, drift].
+    """
+    rounds_counts = rounds_counts if rounds_counts is not None else []
+    rounds_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    if not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        run_id = d.get('run_id')
+        stored = d.get('rounds')
+        config = d.get('config') if isinstance(d.get('config'), dict) else {}
+        if not isinstance(run_id, str) or not run_id:
+            continue
+        if not isinstance(stored, list) or not stored:
+            continue
+        said = config.get('rounds')
+        if not num(said):
+            continue
+        rounds_counts[0] += 1
+        rounds_counts[1] += 1
+        if int(said) != len(stored):
+            rounds_counts[2] += 1
+            add(rep, run_id, 'WARN', 'A80-round-inventory-drift',
+                f"{run_id} declares rounds={said!r} in its config but keeps "
+                f"{len(stored)} round entr(ies); A76 derives the sample count each "
+                f"vector must hold from the stored array, so a row that lost a pass "
+                f"lowers its own expectation and passes clean while its design still "
+                f"claims the missing round -- the row is immutable, so the miss stays "
+                f"advisory",
+                rec, loc(rec, '"rounds"'))
+        numbers = [r.get('round') for r in stored if isinstance(r, dict)]
+        rounds_counts[1] += 1
+        if len(numbers) == len(stored) and all(num(n) for n in numbers) \
+                and [int(n) for n in numbers] == list(range(1, len(stored) + 1)):
+            continue
+        rounds_counts[2] += 1
+        add(rep, run_id, 'WARN', 'A80-round-inventory-drift',
+            f"{run_id}'s {len(stored)} round entr(ies) are numbered {numbers!r}; a "
+            f"gate numbers its passes 1..N, so a gap, a repeat or an unnumbered entry "
+            f"means the array is not the sequence the run performed and every count "
+            f"derived from it (A76's expected samples, A65's per-round ratios) is "
+            f"taken over the wrong passes -- the row is immutable, so the miss stays "
+            f"advisory",
+            rec, loc(rec, '"rounds"'))
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -9028,7 +9104,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         accg_counts=None, surv_counts=None, cmd_counts=None,
         gcond_counts=None, sample_counts=None, script_counts=None,
         prov_counts=None, argv_counts=None, matrix_counts=None,
-        ttft_counts=None, tput_counts=None, scount_counts=None):
+        ttft_counts=None, tput_counts=None, scount_counts=None,
+        rounds_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -9168,6 +9245,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     tput_counts[:] = [0, 0, 0]
     scount_counts = scount_counts if scount_counts is not None else []
     scount_counts[:] = [0, 0, 0]
+    rounds_counts = rounds_counts if rounds_counts is not None else []
+    rounds_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -9337,6 +9416,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ttft_percentile(rep, paths, ttft_counts)
     check_throughput_median(rep, paths, tput_counts)
     check_sample_count(rep, paths, scount_counts)
+    check_round_inventory(rep, paths, rounds_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -9478,6 +9558,7 @@ def main(argv=None):
     ttft_counts = []
     tput_counts = []
     scount_counts = []
+    rounds_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -9515,7 +9596,7 @@ def main(argv=None):
         argv_counts=argv_counts,
         matrix_counts=matrix_counts,
         ttft_counts=ttft_counts, tput_counts=tput_counts,
-        scount_counts=scount_counts)
+        scount_counts=scount_counts, rounds_counts=rounds_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -9677,6 +9758,9 @@ def main(argv=None):
           f"{tput_counts[1]} identities compared, {tput_counts[2]} drift")
     print(f"sample-count: {scount_counts[0]} row(s) with a sample vector, "
           f"{scount_counts[1]} count(s) compared, {scount_counts[2]} drift")
+    print(f"round-inventory: {rounds_counts[0]} row(s) with stored rounds, "
+          f"{rounds_counts[1]} identit(ies) compared with config.rounds, "
+          f"{rounds_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
