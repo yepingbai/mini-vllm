@@ -6048,6 +6048,70 @@ def check_suite_count_matches_artifact(rep, paths, suitec_counts=None):
             stated, loc(stated, '"test_suite"'))
 
 
+def check_accuracy_claim_backed(rep, paths, accb_counts=None):
+    """A60: a row that states an accuracy result must be able to show it.
+
+    A ledger row carries ``accuracy.passed``/``accuracy.exact`` beside its
+    ``gate_artifact``, and A51/A52 bind the row's index and verdict to that
+    artifact -- but the accuracy claim itself was never traced to the file that
+    recorded it.  116 rows state an accuracy result and 19 of them have no
+    ``accuracy.json`` anywhere in their gate directory (011820, 015004, 021011,
+    023005, 025005, 031005, 033007, 034009 among them), so the archive can
+    report 12/12 for a run whose accuracy record no longer exists.  The arm
+    accepts either ``passed`` true or a positive ``exact`` as the claim and
+    asks only whether the artifact is there; a miss is advisory, since those
+    rows are immutable and their directories are long gone.
+
+    ``accb_counts`` is [rows claiming accuracy, backed, unbacked].
+    """
+    accb_counts = accb_counts if accb_counts is not None else []
+    accb_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        acc = d.get('accuracy')
+        if not isinstance(acc, dict):
+            continue
+        passed = acc.get('passed')
+        exact = acc.get('exact')
+        claims = passed is True or (isinstance(exact, int)
+                                    and not isinstance(exact, bool)
+                                    and exact > 0)
+        if not claims:
+            continue
+        run_id = d.get('run_id')
+        if not isinstance(run_id, str) or not run_id:
+            continue
+        accb_counts[0] += 1
+        if os.path.isfile(os.path.join(gates, run_id, 'accuracy.json')):
+            accb_counts[1] += 1
+            continue
+        accb_counts[2] += 1
+        add(rep, run_id, 'WARN', 'A60-accuracy-claim-unbacked',
+            f"{run_id} states an accuracy result (passed={passed!r}, "
+            f"exact={exact!r}) but benchmarks/results/gates/{run_id}/accuracy.json "
+            f"is not in the archive; the row reports the check it says it ran "
+            f"and the record that would let a reader confirm it is missing -- "
+            f"the row is immutable, so the miss stays advisory",
+            rec, loc(rec, '"accuracy"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -6915,7 +6979,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tsarith_counts=None, regev_counts=None, cfexist_counts=None,
         laperf_counts=None, ladec_counts=None, sudecl_counts=None,
         doccite_counts=None, brcount_counts=None, landc_counts=None,
-        newt_counts=None, newtn_counts=None, suitec_counts=None):
+        newt_counts=None, newtn_counts=None, suitec_counts=None, accb_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -7015,6 +7079,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     newtn_counts[:] = [0, 0, 0, 0]
     suitec_counts = suitec_counts if suitec_counts is not None else []
     suitec_counts[:] = [0, 0, 0]
+    accb_counts = accb_counts if accb_counts is not None else []
+    accb_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -7146,6 +7212,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_new_test_names(rep, paths, newtn_counts)
     # A59 binds a gate's stated suite count to the artifact beside it.
     check_suite_count_matches_artifact(rep, paths, suitec_counts)
+    # A60 binds a row's accuracy claim to the artifact that recorded it.
+    check_accuracy_claim_backed(rep, paths, accb_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -7267,6 +7335,7 @@ def main(argv=None):
     newt_counts = []
     newtn_counts = []
     suitec_counts = []
+    accb_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -7293,7 +7362,8 @@ def main(argv=None):
         ladec_counts=ladec_counts, sudecl_counts=sudecl_counts,
         doccite_counts=doccite_counts, brcount_counts=brcount_counts,
         landc_counts=landc_counts, newt_counts=newt_counts,
-        newtn_counts=newtn_counts, suitec_counts=suitec_counts)
+        newtn_counts=newtn_counts, suitec_counts=suitec_counts,
+        accb_counts=accb_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -7423,6 +7493,9 @@ def main(argv=None):
           f"define the test, {newtn_counts[3]} do not")
     print(f"suite-count: {suitec_counts[0]} gate dir(s) state both counts, "
           f"{suitec_counts[1]} agree, {suitec_counts[2]} disagree")
+    print(f"accuracy-backing: {accb_counts[0]} row(s) claim an accuracy "
+          f"result, {accb_counts[1]} backed by gates/<id>/accuracy.json, "
+          f"{accb_counts[2]} unbacked")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
