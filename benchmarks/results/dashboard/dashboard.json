@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T13:31:58+0800",
+ "generated_at": "2026-12-04T13:33:27+0800",
  "git": {
-  "branch": "bench-dev-improved-133019-agent1",
-  "head_sha": "e583c665",
-  "head_subject": "wip(audit): A65 re-derives each gate's perf_index from its own ratios"
+  "branch": "prerelease",
+  "head_sha": "35892b5f",
+  "head_subject": "bench(133019): ledger + gate-arithmetic artifacts + dashboard"
  },
  "summary": {
   "cycles": 467,
