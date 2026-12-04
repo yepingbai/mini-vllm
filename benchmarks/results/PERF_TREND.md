@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 505**
+- accepted / 总轮次：**11 / 506**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -527,6 +527,7 @@
 | 503 | `193002` | 2026-12-04T19:30:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | every remaining docs/*.md command must still be runnable; A102 covers docs/*.md beyond the three files A100/A101 read, checking each scripts/*.py flag against its argparse: 63 references, 12 flags, 0 drift; nothing measured |
 | 504 | `194001-r2` | 2026-12-04T19:40:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | the release standard's threshold table must equal the gate code; A103 compares §4.4's five stated thresholds with run_gate's CASE_FLOORS and argparse defaults: 5 stated, 5 compared, 0 drift; nothing measured |
 | 505 | `195001` | 2026-12-04T19:51:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | a ledger row's archive-count prose must match its position; A104 reads each row's notes/reason claim and compares it with the row's 1-based position in (created_at, run_id) order: 9 claims, 9 match, 0 drift; nothing measured |
+| 506 | `200002` | 2026-12-04T20:01:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | the gate settings the standard documents must equal its defaults; A105 compares the sentinel pair, burn-in, rounds and samples the standard states with run_gate's argparse defaults: 5 settings, 5 stated values, 0 drift; nothing measured |
 
 ## 读图规则
 
