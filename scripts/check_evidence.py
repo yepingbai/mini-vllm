@@ -9902,6 +9902,148 @@ def _a96_defines(path, attr):
     return False
 
 
+A97_FIELDS = ('created_at', 'decision', 'perf_index')
+
+
+def _a97_same(a, b):
+    """Equal, with the archive's "no measurement" (None) equal to itself."""
+    if a is None or b is None:
+        return a is None and b is None
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return abs(float(a) - float(b)) <= 1e-9
+    return str(a) == str(b)
+
+
+def check_bundle_trend(rep, paths, trendp_counts=None):
+    """A97: a frozen bundle's trend.json must still be the archive's own curve.
+
+    ``versions/vNNN/trend.json`` is the human-readable face of where a release
+    sat on the global curve: ``points[]`` is the archive as it stood when the
+    bundle was frozen, and ``this_version_perf_index`` is the bundle's own
+    number.  A13 lists trend.json among the three files "the arms above never
+    open", so nothing compared it with the ledger: a trend edited by hand, or
+    one written from a different row ordering, still renders a plausible curve
+    and no check notices.  This arm re-derives the expected prefix from
+    ``benchmarks/ledger/*.json`` in the dashboard's own sort order
+    (``created_at`` then ``run_id``), requires ``points`` to be exactly the rows
+    up to and including the bundle's own run, each point's ``n`` to be its
+    1-based position and its ``created_at``/``decision``/``perf_index`` to
+    repeat the row, and requires ``this_version_perf_index`` to equal the
+    manifest's own ``perf_index``.
+    """
+    trendp_counts = trendp_counts if trendp_counts is not None else []
+    trendp_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None or not os.path.isdir(root):
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    versions = os.path.join(repo, 'benchmarks', 'results', 'versions')
+    if not os.path.isdir(versions):
+        return
+    rows = []
+    for name in sorted(os.listdir(root)):
+        if not name.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(root, name), encoding='utf-8') as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        row = dict(row)
+        row.setdefault('run_id', name[:-5])
+        rows.append(row)
+    rows.sort(key=lambda e: (e.get('created_at') or '', e.get('run_id') or ''))
+    order = [str(r.get('run_id')) for r in rows]
+    for name in sorted(os.listdir(versions)):
+        bundle = os.path.join(versions, name)
+        trend_path = os.path.join(bundle, 'trend.json')
+        manifest_path = os.path.join(bundle, 'manifest.json')
+        if not (os.path.isfile(trend_path) and os.path.isfile(manifest_path)):
+            continue
+        trendp_counts[0] += 1
+        try:
+            with open(trend_path, encoding='utf-8') as f:
+                trend = json.load(f)
+            with open(manifest_path, encoding='utf-8') as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            trendp_counts[2] += 1
+            add(rep, name, 'WARN', 'A97-bundle-trend-drift',
+                f"benchmarks/results/versions/{name}/trend.json (or the manifest beside it) is not "
+                f"readable JSON, so the curve this release published cannot be re-derived", trend_path)
+            continue
+        if not isinstance(trend, dict) or not isinstance(manifest, dict):
+            trendp_counts[2] += 1
+            add(rep, name, 'WARN', 'A97-bundle-trend-drift',
+                f"benchmarks/results/versions/{name}/trend.json or manifest.json is not an object",
+                trend_path)
+            continue
+        run_id = str(manifest.get('run_id') or '')
+        trendp_counts[1] += 1
+        if run_id not in order:
+            trendp_counts[2] += 1
+            add(rep, name, 'WARN', 'A97-bundle-trend-drift',
+                f"benchmarks/results/versions/{name}/manifest.json names run {run_id!r}, which no "
+                f"benchmarks/ledger row holds; the bundle's curve cites a run the archive lost", trend_path)
+            continue
+        cut = order.index(run_id) + 1
+        points = trend.get('points')
+        points = points if isinstance(points, list) else None
+        trendp_counts[1] += 1
+        if points is None:
+            trendp_counts[2] += 1
+            add(rep, name, 'WARN', 'A97-bundle-trend-drift',
+                f"benchmarks/results/versions/{name}/trend.json carries no points[] list, so the curve "
+                f"this release published states nothing to re-derive", trend_path)
+            continue
+        if len(points) != cut:
+            trendp_counts[2] += 1
+            add(rep, name, 'WARN', 'A97-bundle-trend-drift',
+                f"benchmarks/results/versions/{name}/trend.json plots {len(points)} point(s), but the "
+                f"archive holds {cut} row(s) up to and including run {run_id}; a curve that is neither "
+                f"the archive's prefix nor an honest snapshot reads as history it never had", trend_path)
+        for position, point in enumerate(points, start=1):
+            trendp_counts[1] += 1
+            if not isinstance(point, dict):
+                trendp_counts[2] += 1
+                add(rep, name, 'WARN', 'A97-bundle-trend-drift',
+                    f"benchmarks/results/versions/{name}/trend.json point #{position} is a "
+                    f"{type(point).__name__}, not a curve point", trend_path)
+                break
+            row = rows[position - 1] if position <= len(rows) else None
+            if row is None:
+                trendp_counts[2] += 1
+                add(rep, name, 'WARN', 'A97-bundle-trend-drift',
+                    f"benchmarks/results/versions/{name}/trend.json plots point #{position}, past the "
+                    f"end of the archive it claims to summarise", trend_path)
+                break
+            drift = []
+            if point.get('n') != position:
+                drift.append('n %r != %d' % (point.get('n'), position))
+            if str(point.get('run_id')) != str(row.get('run_id')):
+                drift.append('run_id %r != %r' % (point.get('run_id'), row.get('run_id')))
+            for field in A97_FIELDS:
+                if not _a97_same(point.get(field), row.get(field)):
+                    drift.append('%s %r != %r' % (field, point.get(field), row.get(field)))
+            if drift:
+                trendp_counts[2] += 1
+                add(rep, name, 'WARN', 'A97-bundle-trend-drift',
+                    f"benchmarks/results/versions/{name}/trend.json point #{position} disagrees with "
+                    f"benchmarks/ledger/{row.get('run_id')}.json: " + '; '.join(drift) +
+                    '; the frozen curve and the archive it plots have parted', trend_path)
+                break
+        trendp_counts[1] += 1
+        if not _a97_same(trend.get('this_version_perf_index'), manifest.get('perf_index')):
+            trendp_counts[2] += 1
+            add(rep, name, 'WARN', 'A97-bundle-trend-drift',
+                f"benchmarks/results/versions/{name}/trend.json calls its own cycle "
+                f"{trend.get('this_version_perf_index')!r}, but manifest.json froze "
+                f"{manifest.get('perf_index')!r}", trend_path)
+
+
+
 def check_registry_contract(rep, paths, regcon_counts=None):
     """A96: the gate registry's self-description must still be its writer's.
 
@@ -10869,7 +11011,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         verprov_counts=None,
         catfresh_counts=None,
         ledid_counts=None,
-        regcon_counts=None):
+        regcon_counts=None,
+        trendp_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -11041,6 +11184,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     ledid_counts[:] = [0, 0, 0]
     regcon_counts = regcon_counts if regcon_counts is not None else []
     regcon_counts[:] = [0, 0, 0]
+    trendp_counts = trendp_counts if trendp_counts is not None else []
+    trendp_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -11229,6 +11374,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_catalogue_freshness(rep, paths, catfresh_counts)
     check_ledger_identities(rep, paths, ledid_counts)
     check_registry_contract(rep, paths, regcon_counts)
+    check_bundle_trend(rep, paths, trendp_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -11386,6 +11532,7 @@ def main(argv=None):
     catfresh_counts = []
     ledid_counts = []
     regcon_counts = []
+    trendp_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -11434,7 +11581,8 @@ def main(argv=None):
         verprov_counts=verprov_counts,
         catfresh_counts=catfresh_counts,
         ledid_counts=ledid_counts,
-        regcon_counts=regcon_counts)
+        regcon_counts=regcon_counts,
+        trendp_counts=trendp_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -11640,6 +11788,9 @@ def main(argv=None):
     print(f"registry-contract: {regcon_counts[0]} registry read, "
           f"{regcon_counts[1]} self-description field(s) compared with "
           f"scripts/gate_registry.py, {regcon_counts[2]} drift")
+    print(f"bundle-trend: {trendp_counts[0]} bundle(s) read, "
+          f"{trendp_counts[1]} curve claim(s) re-derived from the ledger, "
+          f"{trendp_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
