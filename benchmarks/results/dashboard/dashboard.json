@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T13:52:32+0800",
+ "generated_at": "2026-12-04T13:52:33+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "56de2dd9",
-  "head_subject": "bench(135001-r3): ledger + accuracy-rows artifacts + dashboard"
+  "head_sha": "557d9c34",
+  "head_subject": "bench: publish artifacts for 135001-r3 (v011)"
  },
  "summary": {
   "cycles": 469,
