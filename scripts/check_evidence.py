@@ -43,7 +43,7 @@ Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 A8 refuses a named path that does not exist and A9 a whole-archive root that
 yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
-import argparse, csv, datetime, glob, hashlib, html as _html, json, math, os, platform, random, re, statistics, subprocess, sys, time
+import argparse, ast, csv, datetime, glob, hashlib, html as _html, json, math, os, platform, random, re, statistics, subprocess, sys, time
 GEN2, BAR = "180002", 1.03
 # A15: the sentinel an operator/run_gate writes while a gate dir is being staged.
 # It is a DECLARATION that the dir is not evidence yet; it is only honoured when no
@@ -10114,6 +10114,109 @@ def check_docs_commands(rep, paths, dcmd_counts=None):
         _doc_command_drift(rep, repo, label, calls, 'A102-docs-command-drift', dcmd_counts)
 
 
+
+A103_DOC = 'docs/RELEASE_STANDARD.md'
+A103_WRITER = 'scripts/run_gate.py'
+A103_ROW = re.compile(r'(?m)^\|\s*(.*?)\s*\|\s*(?:\*\*)?[≥≤]\s*([\d.]+)')
+#: threshold key -> (kind, code name); kind 'floor' reads run_gate.CASE_FLOORS,
+#: 'default' reads the argparse default of that flag.
+A103_KEYS = (
+    ('perf_index', 'default', 'min-perf-index'),
+    ('T_b1', 'floor', 'decode_b1'),
+    ('T_b8', 'floor', 'decode_b8'),
+    ('P_512', 'floor', 'prefill_512'),
+    ('CV', 'default', 'max-cv'),
+)
+
+
+def _a103_doc_rows(text):
+    """Map threshold key -> the single number the release standard states."""
+    states = {}
+    for label, number in A103_ROW.findall(text):
+        for key, _kind, _name in A103_KEYS:
+            if key in label:
+                states.setdefault(key, []).append(float(number))
+                break
+    return {k: v[0] for k, v in states.items() if len(v) == 1}
+
+
+def _a103_code_values(source):
+    """Map threshold key -> the number run_gate.py actually enforces."""
+    values = {}
+    m = re.search(r'CASE_FLOORS\s*=\s*(\{[^}]*\})', source)
+    floors = {}
+    if m:
+        try:
+            floors = ast.literal_eval(m.group(1))
+        except (ValueError, SyntaxError):
+            floors = {}
+    for key, kind, name in A103_KEYS:
+        if kind == 'floor':
+            if isinstance(floors, dict) and isinstance(floors.get(name), (int, float)):
+                values[key] = float(floors[name])
+            continue
+        mm = re.search(r'add_argument\("--' + re.escape(name) + r'",\s*type=float,\s*default=([\d.]+)\)',
+                       source)
+        if mm:
+            values[key] = float(mm.group(1))
+    return values
+
+
+def check_release_thresholds(rep, paths, relth_counts=None):
+    """A103: the release standard's threshold table must equal the gate's code.
+
+    ``docs/RELEASE_STANDARD.md`` §4.4 is the table that defines what a release
+    requires -- ``perf_index >= 1.03``, ``T_b1``/``T_b8`` >= 0.98, ``P_512``
+    >= 0.95, ``CV`` <= 0.08 -- while the numbers actually enforced live in
+    ``scripts/run_gate.py`` (``CASE_FLOORS`` and the argparse defaults).  Nothing
+    re-read either side: a default changed in the gate, or a table edited in the
+    doc, leaves the document that reviewers cite stating a bar the code does not
+    apply (or vice versa).  This arm reads the table's rows, reads the gate's
+    ``CASE_FLOORS`` literal and its ``add_argument`` defaults, and requires the
+    two to agree on every threshold the table states.
+    """
+    relth_counts = relth_counts if relth_counts is not None else []
+    relth_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    doc = os.path.join(repo, A103_DOC)
+    writer = os.path.join(repo, A103_WRITER)
+    if not os.path.isfile(doc) or not os.path.isfile(writer):
+        return
+    try:
+        with open(doc, encoding='utf-8') as f:
+            text = f.read()
+        with open(writer, encoding='utf-8') as f:
+            source = f.read()
+    except OSError:
+        return
+    states = _a103_doc_rows(text)
+    code = _a103_code_values(source)
+    for key, _kind, name in A103_KEYS:
+        relth_counts[0] += 1
+        stated = states.get(key)
+        enforced = code.get(key)
+        if stated is None or enforced is None:
+            relth_counts[2] += 1
+            missing = A103_DOC if stated is None else A103_WRITER
+            add(rep, 'docs', 'WARN', 'A103-release-threshold-drift',
+                f'{missing} no longer states the {key} threshold {name} that the other side enforces; '
+                f'a threshold stated in one place and enforced in another cannot be checked by a reader '
+                f'of either', doc if stated is None else writer)
+            continue
+        relth_counts[1] += 1
+        if abs(stated - enforced) <= 1e-9:
+            continue
+        relth_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A103-release-threshold-drift',
+            f'{A103_DOC} states {key} = {stated:g}, but {A103_WRITER} enforces {enforced:g} '
+            f'({name}); the document that defines what a release requires and the code that decides it '
+            f'disagree, so one of them is wrong and neither re-reads the other', doc)
+
+
+
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
     """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
 
@@ -11354,7 +11457,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         dirid_counts=None,
         rbook_counts=None,
         pcmd_counts=None,
-        dcmd_counts=None):
+        dcmd_counts=None,
+        relth_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -11538,6 +11642,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     pcmd_counts[:] = [0, 0, 0]
     dcmd_counts = dcmd_counts if dcmd_counts is not None else []
     dcmd_counts[:] = [0, 0, 0]
+    relth_counts = relth_counts if relth_counts is not None else []
+    relth_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -11732,6 +11838,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_runbook_commands(rep, paths, rbook_counts)
     check_prompt_commands(rep, paths, pcmd_counts)
     check_docs_commands(rep, paths, dcmd_counts)
+    check_release_thresholds(rep, paths, relth_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -11895,6 +12002,7 @@ def main(argv=None):
     rbook_counts = []
     pcmd_counts = []
     dcmd_counts = []
+    relth_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -11949,7 +12057,8 @@ def main(argv=None):
         dirid_counts=dirid_counts,
         rbook_counts=rbook_counts,
         pcmd_counts=pcmd_counts,
-        dcmd_counts=dcmd_counts)
+        dcmd_counts=dcmd_counts,
+        relth_counts=relth_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -12173,6 +12282,9 @@ def main(argv=None):
     print(f"docs-commands: {dcmd_counts[0]} documented script(s) read, "
           f"{dcmd_counts[1]} documented flag(s) checked against their argparse, "
           f"{dcmd_counts[2]} drift")
+    print(f"release-thresholds: {relth_counts[0]} threshold(s) stated, "
+          f"{relth_counts[1]} compared with the gate code, "
+          f"{relth_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
