@@ -10745,6 +10745,10 @@ A117_N = re.compile(r'n: int = Field\(default=(\d+)')
 A117_REPS = re.compile(r'`--reps N`[^\n]*?默认\s*(\d+)')
 A117_BENCH_REPS = re.compile(r'"--reps", type=int, default=(\d+)')
 A117_SCEN = re.compile(r'(\d+)\s*个场景（S0[–-]S(\d+)）')
+A118_README = os.path.join('README.md')
+A118_CALL = re.compile(r'python3?\s+(?:-m\s+([\w.]+)|([\w./-]+\.py))([^\n;&|`]*)')
+A118_ARG = re.compile(r'"(--[\w-]+)"')
+A118_TABLE = re.compile(r'(?m)^\|\s*`([\w./-]+\.(?:py|md|json|csv))`')
 A112_BALLOT = 'docs/BALLOT_GATE.md'
 A112_COST = 'benchmarks/results/gates/143007/ballot_cost.json'
 A112_ROW = re.compile(r'^\|\s*\*{0,2}([A-E])(?:（[^）]*）)?\*{0,2}\s*\|')
@@ -11467,6 +11471,84 @@ def check_documented_defaults(rep, paths, dflt_counts=None):
                 f'{A117_README} states {stated} scenarios (S0-S{top}), but {A117_BENCH} '
                 f'declares {len(keys)} ({", ".join(keys)}); the harness map advertises a '
                 f'scenario set the page does not describe', readme)
+
+
+def check_readme_references(rep, paths, rref_counts=None):
+    """A118: the commands and file paths README publishes must still resolve.
+
+    ``README.md`` is the page a new reader follows: it prints the harness command
+    with ``--max-len 4096 --reps 1 --fresh``, the server start line, and a table
+    of files.  A100/A101/A102 re-read the commands in ``docs/`` but never the
+    README's, so a flag renamed in ``bench_cpu.py`` or a module that moved leaves
+    the first command anyone copies failing; the file table can name a path that
+    no longer exists.  This arm resolves every script/module the README invokes,
+    checks each ``--flag`` against that script's ``add_argument`` calls, and
+    requires every file the table names to exist.
+    """
+    rref_counts = rref_counts if rref_counts is not None else []
+    rref_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    readme = os.path.join(repo, A118_README)
+    if not os.path.isfile(readme):
+        return
+    try:
+        with open(readme, encoding='utf-8') as f:
+            text = f.read()
+    except OSError:
+        return
+    chunks = [body for lang, body in A100_FENCE.findall(text)
+              if lang in ('bash', 'sh', 'shell', '')]
+    chunks.extend(A101_SPAN.findall(text))
+    calls = {}
+    for chunk in chunks:
+        for hit in A118_CALL.finditer(chunk.replace('\\\n', ' ')):
+            module, script, rest = hit.group(1), hit.group(2), hit.group(3)
+            key = module or script
+            calls.setdefault(key, {'script': script, 'flags': set()})
+            calls[key]['flags'].update(A100_FLAG.findall(rest))
+    for key in sorted(calls):
+        script = calls[key]['script']
+        target = script if script else key.replace('.', '/') + '.py'
+        rref_counts[0] += 1
+        full = os.path.join(repo, target)
+        if not os.path.isfile(full):
+            rref_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A118-readme-reference',
+                f'README.md runs {target} as a documented example, but no such file is in the '
+                f'tree; the first command a reader copies fails', readme)
+            continue
+        rref_counts[1] += 1
+        try:
+            with open(full, encoding='utf-8') as f:
+                source = f.read()
+        except OSError:
+            continue
+        defined = set(A118_ARG.findall(source))
+        if not defined:
+            continue
+        for flag in sorted(calls[key]['flags']):
+            if flag in ('--help', '--version'):
+                continue
+            rref_counts[0] += 1
+            if flag in defined:
+                rref_counts[1] += 1
+                continue
+            rref_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A118-readme-reference',
+                f'README.md passes {flag} to {target}, which defines no such option; the '
+                f'documented example would exit on an unrecognised argument', readme)
+    for cited in sorted(set(A118_TABLE.findall(text))):
+        rref_counts[0] += 1
+        if os.path.exists(os.path.join(repo, cited)):
+            rref_counts[1] += 1
+            continue
+        rref_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A118-readme-reference',
+            f'README.md lists {cited} in its file table, but the path is not in the tree; a '
+            f'reader following the layout map lands on nothing', readme)
 
 
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
@@ -12724,7 +12806,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         docgid_counts=None,
         wfset_counts=None,
         linec_counts=None,
-        dflt_counts=None):
+        dflt_counts=None,
+        rref_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -13135,6 +13218,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_workflow_gate_settings(rep, paths, wfset_counts)
     check_code_line_citations(rep, paths, linec_counts)
     check_documented_defaults(rep, paths, dflt_counts)
+    check_readme_references(rep, paths, rref_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -13313,6 +13397,7 @@ def main(argv=None):
     wfset_counts = []
     linec_counts = []
     dflt_counts = []
+    rref_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -13382,7 +13467,8 @@ def main(argv=None):
         docgid_counts=docgid_counts,
         wfset_counts=wfset_counts,
         linec_counts=linec_counts,
-        dflt_counts=dflt_counts)
+        dflt_counts=dflt_counts,
+        rref_counts=rref_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -13645,6 +13731,8 @@ def main(argv=None):
           f"{linec_counts[1]} resolving to an existing line, {linec_counts[2]} past the end")
     print(f"documented-defaults: {dflt_counts[0]} default(s) stated by README.md, "
           f"{dflt_counts[1]} matching the code, {dflt_counts[2]} drift")
+    print(f"readme-references: {rref_counts[0]} command/file reference(s) in README.md, "
+          f"{rref_counts[1]} resolving, {rref_counts[2]} missing")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
