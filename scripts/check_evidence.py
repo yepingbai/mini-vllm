@@ -8820,6 +8820,152 @@ def check_ratio_arithmetic(rep, paths, ratio_counts=None):
         if seen:
             ratio_counts[0] += 1
 
+A86_REGISTRY_MD = 'benchmarks/results/GATE_REGISTRY.md'
+A86_REGISTRY_JSON = 'benchmarks/results/gate_registry.json'
+A86_STATUS_LABELS = {
+    "measured_clean": "已实测·干净",
+    "measured_unstable": "已实测·不稳定",
+    "recorded_true_unmeasured": "记录 true·未测（历史误记）",
+    "recorded_false_unmeasured": "记录 false·未测",
+    "not_assessed": "未评估",
+    "contradiction": "冲突（需人工）",
+}
+
+
+def _a86_cell(value):
+    if value is True:
+        return "true"
+    if value is False:
+        return "false"
+    return "—"
+
+
+def _a86_clean(cell):
+    return cell.replace("*", "").replace(" ", "").strip()
+
+
+def check_registry_table(rep, paths, restab_counts=None):
+    """A86: the published G4 table must be the projection of its own JSON.
+
+    ``GATE_REGISTRY.md`` is what a human reads: per run id, the decision, the
+    recorded G4 bit, the structural re-judgement, the metrics state, the status
+    label and the archived evidence name -- plus the ledger digest that pins the
+    whole archive.  ``scripts/gate_registry.py --check`` and
+    ``tests/test_gate_registry.py`` compare the file with a freshly *rendered*
+    string, which proves it is what the script would print but never proves the
+    print is what the JSON says; nothing in the evidence suite read the table at
+    all.  A hand-edited row, or a stale table shipped beside a fresh JSON, would
+    leave the page every reviewer quotes -- "only ``measured_clean`` counts",
+    "G4-E1 voids these N rows" -- telling a story the machine record does not
+    support, while every other arm kept reading the JSON.
+
+    A86 re-derives each row from ``gate_registry.json`` and compares the six
+    cells with the published table string for string, checks that every JSON
+    entry has a row and every row an entry, and compares the digest footer with
+    the JSON's ``ledger_digest``.  It writes nothing and re-renders nothing; a
+    missing table or a table without the "全表" section is skipped.
+
+    ``restab_counts`` is [md rows read, identities compared, drift].
+    """
+    restab_counts = restab_counts if restab_counts is not None else []
+    restab_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    md_path = os.path.join(repo, A86_REGISTRY_MD)
+    json_path = os.path.join(repo, A86_REGISTRY_JSON)
+    try:
+        with open(json_path, encoding='utf-8') as f:
+            registry = json.load(f)
+        with open(md_path, encoding='utf-8') as f:
+            text = f.read()
+    except (OSError, ValueError):
+        return
+    if not isinstance(registry, dict) or not isinstance(registry.get('entries'), list):
+        return
+
+    rows = {}
+    in_table = False
+    digest = None
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith('| run_id | decision |'):
+            in_table = True
+            continue
+        if in_table:
+            if not stripped.startswith('|'):
+                in_table = False
+            elif stripped.startswith('| ---'):
+                continue
+            else:
+                cells = [c.strip() for c in stripped.strip('|').split('|')]
+                if len(cells) == 7:
+                    rows[cells[0]] = cells[1:]
+        if stripped.startswith('ledger digest:'):
+            digest = stripped.split('`')[1] if '`' in stripped else None
+    if not rows and digest is None:
+        return
+
+    def wrong(run_id, msg, key):
+        restab_counts[2] += 1
+        add(rep, run_id, 'WARN', 'A86-registry-table-drift', msg, md_path,
+            loc(md_path, f'[run_id="{run_id}"]["{key}"]'))
+
+    restab_counts[0] = len(rows)
+    restab_counts[1] += 1
+    if len(rows) != len(registry['entries']):
+        wrong('-', f"benchmarks/results/GATE_REGISTRY.md publishes {len(rows)} table row(s) but "
+                   f"gate_registry.json holds {len(registry['entries'])} entr(ies); a row that "
+                   f"vanished from the page is a run whose G4 verdict a reader can no longer see, "
+                   f"and the page is the only place the digest's row count is legible", 'row-count')
+
+    for entry in registry['entries']:
+        if not isinstance(entry, dict):
+            continue
+        run_id = str(entry.get('run_id'))
+        cells = rows.get(run_id)
+        restab_counts[1] += 1
+        if cells is None:
+            wrong(run_id, f"gate_registry.json holds run {run_id!r} but "
+                          f"benchmarks/results/GATE_REGISTRY.md has no row for it; the JSON is the "
+                          f"machine record and the table is its published projection, so every "
+                          f"entry must be listed", 'row')
+            continue
+        status = entry.get('status')
+        if status == 'recorded_true_unmeasured':
+            recorded = 'true ⚠'
+        else:
+            recorded = _a86_cell(entry.get('recorded_g4'))
+        said = {
+            'decision': str(entry.get('decision')),
+            'recorded': recorded,
+            'structural': _a86_cell(entry.get('structural_g4')),
+            'metrics': str(entry.get('metrics')),
+            'status': A86_STATUS_LABELS.get(str(status), str(status)),
+            'evidence': str(entry.get('evidence')),
+        }
+        for key, want in said.items():
+            restab_counts[1] += 1
+            if _a86_clean(cells[{'decision': 0, 'recorded': 1, 'structural': 2,
+                                 'metrics': 3, 'status': 4, 'evidence': 5}[key]]) == _a86_clean(want):
+                continue
+            wrong(run_id,
+                  f"benchmarks/results/GATE_REGISTRY.md shows {key}={cells[{'decision': 0, 'recorded': 1, 'structural': 2, 'metrics': 3, 'status': 4, 'evidence': 5}[key]]!r} "
+                  f"for run {run_id!r} but gate_registry.json says {want!r}; the table is the page a "
+                  f"reviewer quotes G4 from, so a cell it states on its own authority has to be the "
+                  f"machine record's value", key)
+
+    if digest is not None:
+        restab_counts[1] += 1
+        want = str(registry.get('ledger_digest'))
+        if digest != want:
+            wrong('-', f"benchmarks/results/GATE_REGISTRY.md's footer pins {digest!r} but "
+                       f"gate_registry.json's ledger_digest is {want!r}; the digest is how the page "
+                       f"claims to describe one exact archive, so a footer that no longer matches "
+                       f"the file it summarises lets every row above it stand for another ledger",
+                  'digest')
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -9695,7 +9841,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         prov_counts=None, argv_counts=None, matrix_counts=None,
         ttft_counts=None, tput_counts=None, scount_counts=None,
         rounds_counts=None, rcomp_counts=None, gdesign_counts=None,
-        aacal_counts=None, pfappend_counts=None, ratio_counts=None):
+        aacal_counts=None, pfappend_counts=None, ratio_counts=None,
+        restab_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -9847,6 +9994,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     pfappend_counts[:] = [0, 0, 0]
     ratio_counts = ratio_counts if ratio_counts is not None else []
     ratio_counts[:] = [0, 0, 0]
+    restab_counts = restab_counts if restab_counts is not None else []
+    restab_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -10022,6 +10171,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_aa_calibration(rep, paths, aacal_counts)
     check_post_freeze_append(rep, paths, pfappend_counts)
     check_ratio_arithmetic(rep, paths, ratio_counts)
+    check_registry_table(rep, paths, restab_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -10169,6 +10319,7 @@ def main(argv=None):
     aacal_counts = []
     pfappend_counts = []
     ratio_counts = []
+    restab_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -10209,7 +10360,7 @@ def main(argv=None):
         scount_counts=scount_counts, rounds_counts=rounds_counts,
         rcomp_counts=rcomp_counts, gdesign_counts=gdesign_counts,
         aacal_counts=aacal_counts, pfappend_counts=pfappend_counts,
-        ratio_counts=ratio_counts)
+        ratio_counts=ratio_counts, restab_counts=restab_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -10386,6 +10537,8 @@ def main(argv=None):
           f"{pfappend_counts[1]} identit(ies) replayed, {pfappend_counts[2]} drift")
     print(f"ratio-arithmetic: {ratio_counts[0]} row(s) with a ratio, "
           f"{ratio_counts[1]} quotient(s) replayed, {ratio_counts[2]} drift")
+    print(f"registry-table: {restab_counts[0]} table row(s) read, "
+          f"{restab_counts[1]} cell(s) compared, {restab_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
