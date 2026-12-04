@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T14:12:54+0800",
+ "generated_at": "2026-12-04T14:12:55+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "253aabd0",
-  "head_subject": "docs(gate): 141001 release-safety lane -- kept samples traced into their raw run"
+  "head_sha": "20877bc6",
+  "head_subject": "bench: publish artifacts for 141001 (v011)"
  },
  "summary": {
   "cycles": 471,
