@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T20:23:01+0800",
+ "generated_at": "2026-12-04T20:23:03+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "74343b57",
-  "head_subject": "cycle 202001-r2: artifacts, ledger row, A107 runbook-gate-values arm"
+  "head_sha": "1e6f0265",
+  "head_subject": "bench: publish artifacts for 202001-r2 (v011)"
  },
  "summary": {
   "cycles": 508,
