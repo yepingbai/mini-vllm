@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 532**
+- accepted / 总轮次：**11 / 533**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -554,6 +554,7 @@
 | 530 | `000001` | 2026-12-05T00:00:36 | rejected | 1.000 | — → — | — → — | — → — | None/None | a cycle's new_tests must be files the cycle says it changed |
 | 531 | `001001` | 2026-12-05T00:10:33 | rejected | 1.000 | — → — | — → — | — → — | None/None | construction timeout: no construction commit inside the T+6 window |
 | 532 | `002006` | 2026-12-05T00:20:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | the scalar the gate compares must be the median of the sample stored beside it |
+| 533 | `003003` | 2026-12-05T00:34:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | the latency the ratio divides must be the median of the sample stored beside it: comparison.json keeps ttft_values and the single ttft_p50_ms that case_ratio divides for prefill_512 and that the ledger row and frozen bundle quote as latency, and nothing re-derives the scalar from the sample; A11 replays the medians to reproduce a row's perf_index but never compares the replay to the stored field. The arm requires the median; 414 case arms read, 414 are the median, 0 are not; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed. |
 
 ## 读图规则
 
