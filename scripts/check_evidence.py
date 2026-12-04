@@ -13051,6 +13051,120 @@ def check_comparison_metric_shape(rep, paths, cmpshape_counts=None):
             path, loc(path, '"metrics"'))
 
 
+A149_SIDE_FIELDS = (
+    "out_tok_s", "decode_tok_s", "primary_tok_s", "primary_tok_s_values",
+    "primary_tok_s_cv", "ttft_p50_ms", "ttft_values", "ttft_cv", "samples",
+)
+A149_SIDE_SERIES = ("primary_tok_s_values", "ttft_values")
+
+
+def check_comparison_side_shape(rep, paths, cmpside_counts=None):
+    """A149: a pooled side must state the nine measurements it is pooled from.
+
+    Each side of a pooled case block summarizes one run of that case, and the
+    arms read it one field at a time: A11 replays the pooled numbers into the
+    ledger row, A66 takes the dispersion from ``primary_tok_s_cv`` and
+    ``ttft_cv``, A128 and A129 take their medians from ``primary_tok_s`` and
+    ``ttft_p50_ms``, and the sample-count readers take ``samples``.  Every one of
+    them looks its field up and moves on when it misses, so a side written
+    without ``ttft_cv`` or with an empty ``ttft_values`` would leave the
+    dispersion and the median computed over the sides that kept them, with the
+    drop recorded nowhere.
+
+    The shape is uniform in the archive and differs only in one place: a decode
+    side measures every field, while a ``prefill_512`` side stores
+    ``decode_tok_s`` as ``null`` because a prefill run has no inter-token rate
+    (414 sides over 69 comparisons, no exception).  The arm asks every side of a
+    frozen case to state exactly the nine fields, to leave ``null`` exactly that
+    one field for ``prefill_512`` and nowhere else, to hold a finite number in
+    the remaining scalar fields, to carry a non-empty list of finite numbers in
+    the two series, and a positive integer ``samples``.
+
+    ``cmpside_counts`` is [sides read, sides compared, drifted].
+    """
+    cmpside_counts = cmpside_counts if cmpside_counts is not None else []
+    cmpside_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    want = set(A149_SIDE_FIELDS)
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        metrics = data.get("metrics") if isinstance(data, dict) else None
+        if not isinstance(metrics, dict):
+            continue
+        problems = []
+        for case in A11_CASES:
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                continue
+            expected_null = (A82_PREFILL_PROMPT_NAME == case)
+            for side in ("baseline", "candidate"):
+                stated_side = block.get(side)
+                if not isinstance(stated_side, dict):
+                    continue
+                cmpside_counts[0] += 1
+                cmpside_counts[1] += 1
+                stated = set(str(k) for k in stated_side)
+                if stated != want:
+                    cmpside_counts[2] += 1
+                    problems.append("%s %s states %s"
+                                    % (case, side,
+                                       _a140_case_diff(stated, want)))
+                    continue
+                bad = []
+                for field in A149_SIDE_FIELDS:
+                    value = stated_side.get(field)
+                    if field in A149_SIDE_SERIES:
+                        if (not isinstance(value, list) or not value
+                                or any(isinstance(v, bool)
+                                       or not isinstance(v, (int, float))
+                                       or not math.isfinite(float(v))
+                                       for v in value)):
+                            bad.append("%s is not a list of finite numbers"
+                                       % field)
+                        continue
+                    if field == "samples":
+                        if (isinstance(value, bool) or not isinstance(value, int)
+                                or value <= 0):
+                            bad.append("samples=%r" % (value,))
+                        continue
+                    if field == "decode_tok_s" and expected_null:
+                        if value is not None:
+                            bad.append("decode_tok_s=%r for a prefill side"
+                                       % (value,))
+                        continue
+                    if (isinstance(value, bool)
+                            or not isinstance(value, (int, float))
+                            or not math.isfinite(float(value))):
+                        bad.append("%s=%r" % (field, value))
+                if bad:
+                    cmpside_counts[2] += 1
+                    problems.append("%s %s: %s" % (case, side, ", ".join(bad)))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A149-comparison-side-shape",
+            "%s/comparison.json pools a side that does not state the nine "
+            "measurements it is summarized from: %s; A11/A66/A128/A129 each look "
+            "their own field up and skip what is absent or unreadable, so a side "
+            "missing a measurement leaves that statistic computed over the sides "
+            "that kept it -- the artifact is immutable, so the drift stays "
+            "advisory"
+            % (name, "; ".join(problems[:4])),
+            path, loc(path, '"baseline"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -15125,7 +15239,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         accprov_counts=None, embacc_counts=None, acccov_counts=None,
         perfcov_counts=None, goldptr_counts=None, rowcov_counts=None,
         csvcov_counts=None, mancov_counts=None, rawcov_counts=None,
-        rawshape_counts=None, accexact_counts=None, cmpshape_counts=None):
+        rawshape_counts=None, accexact_counts=None, cmpshape_counts=None,
+        cmpside_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -15567,6 +15682,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_raw_sample_shape(rep, paths, rawshape_counts)
     check_accuracy_case_exact(rep, paths, accexact_counts)
     check_comparison_metric_shape(rep, paths, cmpshape_counts)
+    check_comparison_side_shape(rep, paths, cmpside_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -15776,6 +15892,7 @@ def main(argv=None):
     rawshape_counts = []
     accexact_counts = []
     cmpshape_counts = []
+    cmpside_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -15874,7 +15991,8 @@ def main(argv=None):
         rawcov_counts=rawcov_counts,
         rawshape_counts=rawshape_counts,
         accexact_counts=accexact_counts,
-        cmpshape_counts=cmpshape_counts)
+        cmpshape_counts=cmpshape_counts,
+        cmpside_counts=cmpside_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -16214,6 +16332,9 @@ def main(argv=None):
     print(f"comparison-metric-shape: {cmpshape_counts[0]} pooled case block(s) "
           f"read, {cmpshape_counts[1]} compared with its case's ratio shape, "
           f"{cmpshape_counts[2]} drifted")
+    print(f"comparison-side-shape: {cmpside_counts[0]} pooled side(s) read, "
+          f"{cmpside_counts[1]} compared with the nine measurements, "
+          f"{cmpside_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
