@@ -14295,6 +14295,72 @@ def check_baseline_identity(rep, paths, basid_counts=None):
                 path, loc(path, '"baseline"'))
 
 
+def check_dirty_flag_pairing(rep, paths, dirtyp_counts=None):
+    """A164: whether the tree was modified is one fact, recorded twice.
+
+    ``candidate.dirty`` is the fourth field of the identity block A162 pairs: a
+    boolean saying whether the worktree held uncommitted changes when the timed
+    passes ran.  A156 reads the comparison's copy against its own verdict (a
+    dirty tree may not certify a pass), and A162 pairs the block's three string
+    fields with the ledger row -- but the boolean is skipped by both, since A162
+    takes only strings, so the artifact may say ``dirty: true`` while the row
+    filing it says ``false`` and the archive keeps two answers to a question it
+    asks once.  The pair is what a reader would use to decide whether the numbers
+    belong to a commit at all, so the two copies have to agree.
+
+    The arm walks gate directories that have both files and requires the two
+    booleans to match.  A file that omits the field, or states it as anything
+    other than a boolean, is not a claim and is left to A156.
+
+    ``dirtyp_counts`` is [comparison(s) with a row, flag(s) compared, drifted].
+    """
+    dirtyp_counts = dirtyp_counts if dirtyp_counts is not None else []
+    dirtyp_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    ledger = os.path.join(repo, "benchmarks", "ledger")
+    if not os.path.isdir(gates) or not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        row_path = os.path.join(ledger, name + ".json")
+        if not os.path.isfile(path) or not os.path.isfile(row_path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            with open(row_path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or not isinstance(row, dict):
+            continue
+        dirtyp_counts[0] += 1
+        seen = data.get("candidate")
+        named = row.get("candidate")
+        if not isinstance(seen, dict) or not isinstance(named, dict):
+            continue
+        got, want = seen.get("dirty"), named.get("dirty")
+        if not isinstance(got, bool) or not isinstance(want, bool):
+            continue
+        dirtyp_counts[1] += 1
+        if got is want:
+            continue
+        dirtyp_counts[2] += 1
+        add(rep, name, "WARN", "A164-dirty-flag-pairing",
+            "%s records candidate.dirty=%r, but its ledger row records %r for the "
+            "same fact; A156 reads the comparison's flag against its own verdict "
+            "and A162 pairs only the block's three string fields, so the two "
+            "copies of whether the timed tree was modified were never compared -- "
+            "a reader deciding whether these numbers belong to a commit gets two "
+            "answers, and the artifact is immutable, so the drift stays advisory"
+            % (name, got, want),
+            path, loc(path, '"candidate"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -16384,7 +16450,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         durc_counts=None,
         clock_counts=None,
         cmpid_counts=None,
-        basid_counts=None):
+        basid_counts=None,
+        dirtyp_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -16841,6 +16908,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_clock_order(rep, paths, clock_counts)
     check_candidate_identity(rep, paths, cmpid_counts)
     check_baseline_identity(rep, paths, basid_counts)
+    check_dirty_flag_pairing(rep, paths, dirtyp_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -17065,6 +17133,7 @@ def main(argv=None):
     clock_counts = []
     cmpid_counts = []
     basid_counts = []
+    dirtyp_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -17178,7 +17247,8 @@ def main(argv=None):
         durc_counts=durc_counts,
         clock_counts=clock_counts,
         cmpid_counts=cmpid_counts,
-        basid_counts=basid_counts)
+        basid_counts=basid_counts,
+        dirtyp_counts=dirtyp_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -17563,6 +17633,9 @@ def main(argv=None):
     print(f"baseline-identity: {basid_counts[0]} comparison(s) with a ledger row, "
           f"{basid_counts[1]} baseline field(s) compared, "
           f"{basid_counts[2]} disagreeing with the row")
+    print(f"dirty-flag-pairing: {dirtyp_counts[0]} comparison(s) with a ledger row, "
+          f"{dirtyp_counts[1]} dirty flag(s) compared, "
+          f"{dirtyp_counts[2]} disagreeing with the row")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
