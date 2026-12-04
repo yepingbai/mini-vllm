@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T18:41:50+0800",
+ "generated_at": "2026-12-04T18:43:37+0800",
  "git": {
-  "branch": "bench-dev-improved-184002-agent1",
-  "head_sha": "321ae200",
-  "head_subject": "check_evidence: A97 re-derives each frozen bundle's trend.json from the ledger"
+  "branch": "prerelease",
+  "head_sha": "d8e403fe",
+  "head_subject": "bench: record cycle 184002 (rejected, no gate) and publish artifacts"
  },
  "summary": {
   "cycles": 498,
