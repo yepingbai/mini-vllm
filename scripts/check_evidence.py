@@ -11246,6 +11246,80 @@ def check_sibling_decision_agreement(rep, paths, sibdec_counts=None):
                 % (name, "; ".join(problems)), record)
 
 
+#: A125: a bundle stores a case's ratio beside the two numbers it came from;
+#: the direction depends on the unit, and nothing re-divides them.
+A125_LATENCY = ("prefill", "ttft", "_ms")
+
+
+def _a125_latency(case):
+    name = str(case).lower()
+    return any(mark in name for mark in A125_LATENCY)
+
+
+def check_bundle_ratio_arithmetic(rep, paths, bratio_counts=None):
+    """A125: a bundle's ``ratio`` must be the ratio of its own two numbers.
+
+    ``versions/vNNN/manifest.json`` stores, per case, ``baseline``,
+    ``candidate`` and ``ratio``; ``metrics.csv`` restates the same triple.  A13
+    binds the CSV cell to the manifest cell and A13's payload arm binds both to
+    the ledger -- but every one of those readers compares one declaration with
+    another declaration, so nothing in the tree ever divides the two numbers to
+    see whether the ratio between them is the ratio that was written.  A ratio
+    retyped, or divided the wrong way round after a unit change, agrees with
+    itself everywhere while claiming a speedup the pair does not show.
+    This arm recomputes each ratio: candidate/baseline for throughput, and
+    baseline/candidate where smaller is better (prefill TTFT).
+    """
+    bratio_counts = bratio_counts if bratio_counts is not None else []
+    bratio_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    if not os.path.isdir(vroot):
+        return
+    for name in sorted(os.listdir(vroot)):
+        manifest = os.path.join(vroot, name, "manifest.json")
+        if not os.path.isfile(manifest):
+            continue
+        try:
+            with open(manifest, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        cases = data.get("cases") if isinstance(data, dict) else None
+        if not isinstance(cases, dict):
+            continue
+        problems = []
+        for case in sorted(cases):
+            cell = cases[case]
+            if not isinstance(cell, dict):
+                continue
+            try:
+                base = float(cell["baseline"])
+                cand = float(cell["candidate"])
+                stated = float(cell["ratio"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if base == 0 or cand == 0:
+                continue
+            bratio_counts[0] += 1
+            want = base / cand if _a125_latency(case) else cand / base
+            if abs(stated - want) > 1e-6 * max(1.0, abs(want)):
+                bratio_counts[2] += 1
+                problems.append("%s states ratio %.6f but %s/%s is %.6f"
+                                % (case, stated, "baseline" if _a125_latency(case)
+                                   else "candidate",
+                                   "candidate" if _a125_latency(case) else "baseline",
+                                   want))
+            else:
+                bratio_counts[1] += 1
+        if problems:
+            add(rep, "versions", "WARN", "A125-bundle-ratio",
+                "%s manifest.json: %s" % (name, "; ".join(problems)), manifest)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -13308,7 +13382,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         dflt_counts=None,
         rref_counts=None, tcount_counts=None, cih_counts=None, b8prov_counts=None,
         rawpy_counts=None, suitenote_counts=None,
-        sibdec_counts=None):
+        sibdec_counts=None, bratio_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -13726,6 +13800,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_pytest_raw_consistency(rep, paths, rawpy_counts)
     check_suite_note_arithmetic(rep, paths, suitenote_counts)
     check_sibling_decision_agreement(rep, paths, sibdec_counts)
+    check_bundle_ratio_arithmetic(rep, paths, bratio_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -13911,6 +13986,7 @@ def main(argv=None):
     rawpy_counts = []
     suitenote_counts = []
     sibdec_counts = []
+    bratio_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -13987,7 +14063,8 @@ def main(argv=None):
         b8prov_counts=b8prov_counts,
         rawpy_counts=rawpy_counts,
         suitenote_counts=suitenote_counts,
-        sibdec_counts=sibdec_counts)
+        sibdec_counts=sibdec_counts,
+        bratio_counts=bratio_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -14264,6 +14341,8 @@ def main(argv=None):
           f"{suitenote_counts[1]} holding, {suitenote_counts[2]} contradicted by the row")
     print(f"sibling-decision: {sibdec_counts[0]} field(s) recorded by both copies, "
           f"{sibdec_counts[1]} agreeing, {sibdec_counts[2]} disagreeing")
+    print(f"bundle-ratio: {bratio_counts[0]} ratio(s) stored beside their pair, "
+          f"{bratio_counts[1]} re-derived, {bratio_counts[2]} not the ratio of the pair")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
