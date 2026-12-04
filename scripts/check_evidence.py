@@ -11041,6 +11041,88 @@ def check_b8_provenance(rep, paths, b8prov_counts=None):
         b8prov_counts[1] += 1
 
 
+A122_RAW = os.path.join('benchmarks', 'results', 'gates')
+A122_PASSED = re.compile(r'(\d+)\s+passed')
+A122_TALLY = (
+    ('failed', re.compile(r'(\d+)\s+failed')),
+    ('skipped', re.compile(r'(\d+)\s+skipped')),
+    ('errors', re.compile(r'(\d+)\s+(?:error|errors)')),
+)
+
+
+def check_pytest_raw_consistency(rep, paths, rawpy_counts=None):
+    """A122: a pytest.json's ``raw`` line must agree with its own numbers.
+
+    A48 compares a row's ``test_suite.raw`` with the row's ``passed`` and the
+    row's ``passed`` with the artifact's, but never opens the artifact against
+    itself: ``pytest.json`` ships a human ``raw`` summary beside the structured
+    ``passed``/``failed``/``skipped``/``errors`` fields, and the two are written
+    by different code.  A row can therefore ship an artifact whose summary line
+    reads ``2160 passed, 1 warning`` beside ``passed: 8`` and every checker
+    stays green, because each one reads only one of the two claims.  This arm
+    requires the summary line to state the passed count and to agree with each
+    non-zero tally; a silent summary describes no failures, so a non-zero field
+    with nothing in the line is a disagreement too.
+    """
+    rawpy_counts = rawpy_counts if rawpy_counts is not None else []
+    rawpy_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, A122_RAW)
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, 'pytest.json')
+        if not os.path.isfile(artifact):
+            continue
+        try:
+            with open(artifact, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        raw = data.get('raw')
+        if not isinstance(raw, str) or not raw:
+            continue
+        passed = data.get('passed')
+        if isinstance(passed, int):
+            rawpy_counts[0] += 1
+            stated = A122_PASSED.search(raw)
+            if stated is None:
+                rawpy_counts[2] += 1
+                add(rep, 'gates', 'WARN', 'A122-pytest-raw',
+                    f'{name}/pytest.json records passed={passed} but its summary line '
+                    f'states no passed count, so the two claims cannot be compared',
+                    artifact)
+            elif int(stated.group(1)) != passed:
+                rawpy_counts[2] += 1
+                add(rep, 'gates', 'WARN', 'A122-pytest-raw',
+                    f'{name}/pytest.json records passed={passed} but its summary line '
+                    f'says {stated.group(1)} passed; the artifact disagrees with itself',
+                    artifact)
+            else:
+                rawpy_counts[1] += 1
+        for key, pattern in A122_TALLY:
+            value = data.get(key)
+            stated = pattern.search(raw)
+            if not isinstance(value, int):
+                continue
+            if value == 0 and stated is None:
+                continue
+            rawpy_counts[0] += 1
+            if stated is not None and int(stated.group(1)) == value:
+                rawpy_counts[1] += 1
+                continue
+            rawpy_counts[2] += 1
+            found = 'nothing' if stated is None else f'{stated.group(1)}'
+            add(rep, 'gates', 'WARN', 'A122-pytest-raw',
+                f'{name}/pytest.json records {key}={value} but its summary line states '
+                f'{found}; the artifact disagrees with itself', artifact)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -13101,7 +13183,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         wfset_counts=None,
         linec_counts=None,
         dflt_counts=None,
-        rref_counts=None, tcount_counts=None, cih_counts=None, b8prov_counts=None):
+        rref_counts=None, tcount_counts=None, cih_counts=None, b8prov_counts=None,
+        rawpy_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -13516,6 +13599,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_readme_test_count(rep, paths, tcount_counts)
     check_ci_harness_claims(rep, paths, cih_counts)
     check_b8_provenance(rep, paths, b8prov_counts)
+    check_pytest_raw_consistency(rep, paths, rawpy_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -13698,6 +13782,7 @@ def main(argv=None):
     tcount_counts = []
     cih_counts = []
     b8prov_counts = []
+    rawpy_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -13771,7 +13856,8 @@ def main(argv=None):
         rref_counts=rref_counts,
         tcount_counts=tcount_counts,
         cih_counts=cih_counts,
-        b8prov_counts=b8prov_counts)
+        b8prov_counts=b8prov_counts,
+        rawpy_counts=rawpy_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -14042,6 +14128,8 @@ def main(argv=None):
           f"{cih_counts[1]} holding, {cih_counts[2]} drifted")
     print(f"b8-provenance: {b8prov_counts[0]} self-identified B8 source(s), "
           f"{b8prov_counts[1]} matching the frozen candidate, {b8prov_counts[2]} drifted")
+    print(f"pytest-raw: {rawpy_counts[0]} tally claim(s) in shipped pytest.json files, "
+          f"{rawpy_counts[1]} agreeing with the summary line, {rawpy_counts[2]} contradicting it")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
