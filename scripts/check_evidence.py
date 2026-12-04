@@ -9505,6 +9505,127 @@ def check_benchmark_doc(rep, paths, bmdoc_counts=None):
                     path)
 
 
+
+A91_DASH = 'benchmarks/results/dashboard/dashboard.json'
+A91_INDEX = 'benchmarks/results/versions/index.json'
+A91_TOL = 1e-9
+
+
+def check_dashboard_tallies(rep, paths, dashtal_counts=None):
+    """A91: the dashboard the site loads must tally the archive it ships with.
+
+    ``benchmarks/results/dashboard/dashboard.json`` is what the review page reads
+    to print "N cycles / M accepted / cumulative X" and to draw the version
+    ladder.  It is rebuilt by ``prelease_publish.py`` from the ledger, and every
+    number in it is a claim about rows that live beside it: the cycle count, the
+    accepted count, the cumulative product, the latest version id, the set of
+    cycles it lists and the set of versions it draws.  A dashboard committed
+    without (or before) its publish step keeps the old totals while the ledger
+    moves on, and nothing re-read them -- the page is not a rendered artifact
+    like RESULTS.md, so no arm ever compared its tallies with the rows.  This arm
+    re-derives each total from ``benchmarks/ledger/*.json`` and from
+    ``versions/index.json`` and requires the JSON to carry it; sets are compared
+    as sets, because the dashboard lists cycles newest-first and row order is not
+    a claim.
+    """
+    dashtal_counts = dashtal_counts if dashtal_counts is not None else []
+    dashtal_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    dash_path = os.path.join(repo, A91_DASH)
+    try:
+        with open(dash_path, encoding='utf-8') as f:
+            dash = json.load(f)
+        with open(os.path.join(repo, A91_INDEX), encoding='utf-8') as f:
+            index = json.load(f)
+    except (OSError, ValueError):
+        add(rep, '-', 'WARN', 'A91-dashboard-unreadable',
+            'dashboard.json or versions/index.json is missing or unparseable, so the totals '
+            'the review page prints cannot be compared with the ledger they describe',
+            dash_path)
+        return
+    if not isinstance(dash, dict) or not isinstance(index, dict):
+        add(rep, '-', 'WARN', 'A91-dashboard-unreadable',
+            'dashboard.json or versions/index.json is not a JSON object, so the totals the '
+            'review page prints cannot be compared with the ledger', dash_path)
+        return
+
+    rows = []
+    for name in sorted(os.listdir(root)):
+        if not name.endswith('.json'):
+            continue
+        try:
+            with open(os.path.join(root, name), encoding='utf-8') as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict):
+            rows.append(row)
+    if not rows:
+        return
+    dashtal_counts[0] = len(rows)
+
+    summary = dash.get('summary') if isinstance(dash.get('summary'), dict) else {}
+    cycles = dash.get('cycles') if isinstance(dash.get('cycles'), list) else []
+    versions = dash.get('versions') if isinstance(dash.get('versions'), list) else []
+    index_versions = index.get('versions') if isinstance(index.get('versions'), list) else []
+    accepted = [r for r in rows if r.get('decision') == 'accepted']
+
+    def flag(key, said, want, where=None):
+        dashtal_counts[2] += 1
+        add(rep, '-', 'WARN', 'A91-dashboard-tally-drift',
+            f"{A91_DASH}'s {key} states {said!r} but the archive beside it holds {want!r}; "
+            f"the dashboard is what a reviewer reads before opening any single row, so a "
+            f"stale total misreports the whole ladder", where or dash_path)
+
+    def compare(key, said, want, where=None):
+        dashtal_counts[1] += 1
+        if said != want:
+            flag(key, said, want, where)
+
+    compare('summary.cycles', summary.get('cycles'), len(rows))
+    compare('cycles[] length', len(cycles), len(rows))
+    compare('summary.accepted', summary.get('accepted'), len(accepted))
+
+    dashtal_counts[1] += 1
+    if not (len(versions) == len(index_versions) == index.get('count')):
+        flag('versions[] length',
+             f"{len(versions)} drawn vs index {len(index_versions)} / count {index.get('count')}",
+             f"{len(index_versions)} bundles")
+
+    if index_versions:
+        last = index_versions[-1] if isinstance(index_versions[-1], dict) else {}
+        compare('summary.cumulative', summary.get('cumulative'), last.get('cumulative'))
+        compare('latest version id',
+                versions[-1].get('version') if versions and isinstance(versions[-1], dict) else None,
+                index.get('latest'))
+        compare('latest version run id',
+                versions[-1].get('run_id') if versions and isinstance(versions[-1], dict) else None,
+                last.get('run_id'))
+
+    dashtal_counts[1] += 1
+    said_ids = set(c.get('run_id') for c in cycles if isinstance(c, dict))
+    want_ids = set(r.get('run_id') for r in rows)
+    if said_ids != want_ids:
+        missing = sorted(want_ids - said_ids)[:3]
+        extra = sorted(said_ids - want_ids)[:3]
+        flag('cycle run ids',
+             f"{len(said_ids)} listed" + (f" (extra {extra})" if extra else ''),
+             f"{len(want_ids)} in the ledger" + (f" (unlisted {missing})" if missing else ''))
+
+    dashtal_counts[1] += 1
+    said_ver = set(v.get('run_id') for v in versions if isinstance(v, dict))
+    want_ver = set(r.get('run_id') for r in accepted)
+    if said_ver != want_ver:
+        flag('version run ids',
+             f"{len(said_ver)} drawn" + (f" (extra {sorted(said_ver - want_ver)[:3]})"
+                                        if said_ver - want_ver else ''),
+             f"{len(want_ver)} accepted" + (f" (undrawn {sorted(want_ver - said_ver)[:3]})"
+                                            if want_ver - said_ver else ''))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -10385,7 +10506,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vidx_counts=None,
         resrep_counts=None,
         reghead_counts=None,
-        bmdoc_counts=None):
+        bmdoc_counts=None,
+        dashtal_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -10547,6 +10669,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     reghead_counts[:] = [0, 0, 0]
     bmdoc_counts = bmdoc_counts if bmdoc_counts is not None else []
     bmdoc_counts[:] = [0, 0, 0]
+    dashtal_counts = dashtal_counts if dashtal_counts is not None else []
+    dashtal_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -10730,6 +10854,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # A89 binds the G4 page header counts to the JSON tallies.
     check_registry_headline(rep, paths, reghead_counts)
     check_benchmark_doc(rep, paths, bmdoc_counts)
+    check_dashboard_tallies(rep, paths, dashtal_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -10882,6 +11007,7 @@ def main(argv=None):
     resrep_counts = []
     reghead_counts = []
     bmdoc_counts = []
+    dashtal_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -10925,7 +11051,8 @@ def main(argv=None):
         ratio_counts=ratio_counts, restab_counts=restab_counts,
         vidx_counts=vidx_counts, resrep_counts=resrep_counts,
         reghead_counts=reghead_counts,
-        bmdoc_counts=bmdoc_counts)
+        bmdoc_counts=bmdoc_counts,
+        dashtal_counts=dashtal_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -11116,6 +11243,9 @@ def main(argv=None):
     print(f"benchmark-doc: {bmdoc_counts[0]} line(s) read, "
           f"{bmdoc_counts[1]} harness claim(s) compared with bench_cpu.py/make_report.py, "
           f"{bmdoc_counts[2]} drift")
+    print(f"dashboard-tallies: {dashtal_counts[0]} ledger row(s) read, "
+          f"{dashtal_counts[1]} total(s) compared with dashboard.json, "
+          f"{dashtal_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
