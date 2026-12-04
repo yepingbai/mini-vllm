@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T13:14:04+0800",
+ "generated_at": "2026-12-04T13:14:05+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "41255dad",
-  "head_subject": "cycle 131004-r2: A63 standard-contract arm; no gate run (release-safety lane)"
+  "head_sha": "fc88b20f",
+  "head_subject": "bench: publish artifacts for 131004-r2 (v011)"
  },
  "summary": {
   "cycles": 465,
