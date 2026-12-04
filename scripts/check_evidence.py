@@ -10439,6 +10439,82 @@ def check_prompt_requirements(rep, paths, prq_counts=None):
 
 
 
+A107_DOC = 'docs/CYCLE_RUNBOOK.md'
+A107_WRITER = 'scripts/run_gate.py'
+A107_CALL = re.compile(r'python\s+scripts/run_gate\.py(.*?)(?:\n```|\n\n|\Z)', re.S)
+A107_VALUE = re.compile(r'--(reps|rounds)\s+(\d+)')
+
+
+def check_runbook_gate_values(rep, paths, rbval_counts=None):
+    """A107: the gate command the runbook prints must carry the gate's defaults.
+
+    ``docs/CYCLE_RUNBOOK.md`` is the document every cycle is told to follow, and
+    its fenced gate invocation spells out ``--reps 1 --rounds 4 --accuracy``.
+    A100 re-reads that block's *script* and *flags* but never the values it
+    passes; A103/A105/A106 read ``docs/RELEASE_STANDARD.md`` and the cycle
+    prompt.  So the command an operator copies can pass a rep count or round
+    count the gate does not default to, or drop ``--accuracy``, and the runbook
+    still looks correct.  This arm extracts those values from the block and
+    requires them to equal ``--reps``/``--rounds`` in ``scripts/run_gate.py``,
+    and requires ``--accuracy`` on both sides.
+    """
+    rbval_counts = rbval_counts if rbval_counts is not None else []
+    rbval_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    doc = os.path.join(repo, A107_DOC)
+    writer = os.path.join(repo, A107_WRITER)
+    if not (os.path.isfile(doc) and os.path.isfile(writer)):
+        return
+    try:
+        with open(doc, encoding='utf-8') as f:
+            text = f.read()
+        with open(writer, encoding='utf-8') as f:
+            source = f.read()
+    except OSError:
+        return
+    m = A107_CALL.search(text)
+    rbval_counts[0] += 1
+    if not m:
+        rbval_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A107-runbook-gate-value-drift',
+            f'{A107_DOC} no longer shows a scripts/run_gate.py invocation, so the '
+            f'gate command an operator copies cannot be compared with the tool', doc)
+        return
+    cmd = m.group(1)
+    for flag in ('reps', 'rounds'):
+        rbval_counts[0] += 1
+        stated = re.search(r'--' + flag + r'\s+(\d+)', cmd)
+        default = re.search(r'add_argument\("--' + flag + r'",\s*type=int,\s*default=(\d+)\s*[,)]',
+                            source)
+        if not stated or not default:
+            rbval_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A107-runbook-gate-value-drift',
+                f'the runbook gate command and {A107_WRITER} no longer both state --{flag}; '
+                f'the command an operator runs and the tool it invokes cannot be compared',
+                doc if not stated else writer)
+            continue
+        rbval_counts[1] += 1
+        if int(stated.group(1)) == int(default.group(1)):
+            continue
+        rbval_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A107-runbook-gate-value-drift',
+            f'{A107_DOC} runs the gate with --{flag} {stated.group(1)}, but {A107_WRITER} '
+            f'defaults --{flag} to {default.group(1)}; a cycle following the runbook measures '
+            f'under settings the archived gate command does not use', doc)
+    rbval_counts[0] += 1
+    if '--accuracy' in cmd and re.search(r'add_argument\("--accuracy"', source):
+        rbval_counts[1] += 1
+    else:
+        rbval_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A107-runbook-gate-value-drift',
+            f'the runbook gate command no longer passes --accuracy, or {A107_WRITER} no longer '
+            f'defines it, so the 12/12 accuracy the release gate requires is not measured on the '
+            f'path the runbook prints', doc)
+
+
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
     """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
 
@@ -11683,7 +11759,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         relth_counts=None,
         lclaim_counts=None,
         relpar_counts=None,
-        prq_counts=None):
+        prq_counts=None,
+        rbval_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -11875,6 +11952,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     relpar_counts[:] = [0, 0, 0]
     prq_counts = prq_counts if prq_counts is not None else []
     prq_counts[:] = [0, 0, 0]
+    rbval_counts = rbval_counts if rbval_counts is not None else []
+    rbval_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -12073,6 +12152,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ledger_archive_claims(rep, paths, lclaim_counts)
     check_release_parameters(rep, paths, relpar_counts)
     check_prompt_requirements(rep, paths, prq_counts)
+    check_runbook_gate_values(rep, paths, rbval_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -12240,6 +12320,7 @@ def main(argv=None):
     lclaim_counts = []
     relpar_counts = []
     prq_counts = []
+    rbval_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -12298,7 +12379,8 @@ def main(argv=None):
         relth_counts=relth_counts,
         lclaim_counts=lclaim_counts,
         relpar_counts=relpar_counts,
-        prq_counts=prq_counts)
+        prq_counts=prq_counts,
+        rbval_counts=rbval_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -12534,6 +12616,9 @@ def main(argv=None):
     print(f"prompt-requirements: {prq_counts[0]} requirement(s) read, "
           f"{prq_counts[1]} stated value(s) compared with the gate and golden, "
           f"{prq_counts[2]} drift")
+    print(f"runbook-gate-values: {rbval_counts[0]} requirement(s) read, "
+          f"{rbval_counts[1]} stated value(s) compared with the gate defaults, "
+          f"{rbval_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
