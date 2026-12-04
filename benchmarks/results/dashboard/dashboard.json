@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T23:10:56+0800",
+ "generated_at": "2026-12-04T23:16:19+0800",
  "git": {
-  "branch": "bench-dev-improved-231001-agent1",
-  "head_sha": "0a63bdfa",
-  "head_subject": "check_evidence: A123 hold a test_suite note's arithmetic to the row"
+  "branch": "prerelease",
+  "head_sha": "6d26f51c",
+  "head_subject": "bench: record cycle 231001 (A123 suite-note arithmetic, no_gate)"
  },
  "summary": {
   "cycles": 525,
