@@ -10349,6 +10349,96 @@ def check_release_parameters(rep, paths, relpar_counts=None):
 
 
 
+
+A106_PROMPT = 'docs/SCHEDULED_CYCLE_PROMPT.md'
+A106_WRITER = 'scripts/run_gate.py'
+A106_GOLDEN = 'benchmarks/golden/golden.json'
+A106_BAR = re.compile(r'perf_index\s*(?:≥|>=)\s*([\d.]+)')
+A106_ROUNDS = re.compile(r'--rounds\s+(\d+)')
+A106_ACCURACY = re.compile(r'(?:accuracy|精度)[^\n\d]{0,4}(\d+)\s*/\s*(\d+)')
+
+
+def check_prompt_requirements(rep, paths, prq_counts=None):
+    """A106: the numbers the cycle prompt orders must equal what enforces them.
+
+    ``docs/SCHEDULED_CYCLE_PROMPT.md`` is the instruction a scheduled cycle is
+    handed, and it states its own numeric bar: ``perf_index ≥ 1.03``, the gate
+    command with ``--rounds 4``, and ``12/12`` accuracy.  A100/A101 re-read the
+    prompt's *flags* but never its numbers, and A103/A105 compare the release
+    standard rather than the prompt, so the text that orders a cycle can state a
+    bar the gate does not apply -- an agent obeying it would report a pass the
+    tooling never granted.  This arm reads the prompt's stated bar, its
+    ``--rounds`` value and its accuracy fraction, and requires them to equal the
+    gate's ``--min-perf-index``/``--rounds`` defaults and the number of frozen
+    accuracy cases in ``benchmarks/golden/golden.json``.
+    """
+    prq_counts = prq_counts if prq_counts is not None else []
+    prq_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    prompt = os.path.join(repo, A106_PROMPT)
+    writer = os.path.join(repo, A106_WRITER)
+    golden = os.path.join(repo, A106_GOLDEN)
+    if not (os.path.isfile(prompt) and os.path.isfile(writer) and os.path.isfile(golden)):
+        return
+    try:
+        with open(prompt, encoding='utf-8') as f:
+            text = f.read()
+        with open(writer, encoding='utf-8') as f:
+            source = f.read()
+        with open(golden, encoding='utf-8') as f:
+            gold = json.load(f)
+    except (OSError, ValueError):
+        return
+    cases = gold.get('accuracy_cases') if isinstance(gold, dict) else None
+    truth = {
+        'perf_index bar': (A106_BAR.findall(text), 'min-perf-index', float),
+        'gate rounds': (A106_ROUNDS.findall(text), 'rounds', int),
+    }
+    for label, (stated, flag, cast) in truth.items():
+        prq_counts[0] += 1
+        m = re.search(r'add_argument\("--' + re.escape(flag) + r'",\s*type=(?:int|float),\s*default=([\d.]+)\s*[,)]',
+                      source)
+        if not stated or not m:
+            prq_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A106-prompt-requirement-drift',
+                f'the cycle prompt and {A106_WRITER} no longer both state the {label}; the instruction a '
+                f'cycle obeys and the tool it runs cannot be compared', prompt if not stated else writer)
+            continue
+        enforced = cast(float(m.group(1))) if cast is int else cast(m.group(1))
+        for value in sorted({cast(v) for v in stated}):
+            prq_counts[1] += 1
+            if value == enforced:
+                continue
+            prq_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A106-prompt-requirement-drift',
+                f'{A106_PROMPT} states the {label} as {value:g}, but {A106_WRITER} defaults --{flag} to '
+                f'{enforced:g}; a cycle obeying the prompt is measuring against a bar the gate does not apply',
+                prompt)
+    prq_counts[0] += 1
+    stated_fractions = set()
+    for whole, part in A106_ACCURACY.findall(text):
+        stated_fractions.add((int(whole), int(part)))
+    if isinstance(cases, list) and stated_fractions:
+        for w, p in sorted(stated_fractions):
+            prq_counts[1] += 1
+            if p == len(cases) and w == len(cases):
+                continue
+            prq_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A106-prompt-requirement-drift',
+                f'{A106_PROMPT} requires accuracy {w}/{p}, but {A106_GOLDEN} freezes {len(cases)} accuracy '
+                f'case(s); a cycle told to hit a fraction the golden cannot produce reports a bar it cannot '
+                f'measure', prompt)
+    else:
+        prq_counts[2] += 1
+        add(rep, 'docs', 'WARN', 'A106-prompt-requirement-drift',
+            f'the cycle prompt no longer states an accuracy fraction, or {A106_GOLDEN} no longer lists its '
+            f'accuracy cases, so the 12/12 the prompt orders is unverifiable', prompt)
+
+
+
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
     """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
 
@@ -11592,7 +11682,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         dcmd_counts=None,
         relth_counts=None,
         lclaim_counts=None,
-        relpar_counts=None):
+        relpar_counts=None,
+        prq_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -11782,6 +11873,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     lclaim_counts[:] = [0, 0, 0]
     relpar_counts = relpar_counts if relpar_counts is not None else []
     relpar_counts[:] = [0, 0, 0]
+    prq_counts = prq_counts if prq_counts is not None else []
+    prq_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -11979,6 +12072,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_release_thresholds(rep, paths, relth_counts)
     check_ledger_archive_claims(rep, paths, lclaim_counts)
     check_release_parameters(rep, paths, relpar_counts)
+    check_prompt_requirements(rep, paths, prq_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -12145,6 +12239,7 @@ def main(argv=None):
     relth_counts = []
     lclaim_counts = []
     relpar_counts = []
+    prq_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -12202,7 +12297,8 @@ def main(argv=None):
         dcmd_counts=dcmd_counts,
         relth_counts=relth_counts,
         lclaim_counts=lclaim_counts,
-        relpar_counts=relpar_counts)
+        relpar_counts=relpar_counts,
+        prq_counts=prq_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -12435,6 +12531,9 @@ def main(argv=None):
     print(f"release-parameters: {relpar_counts[0]} documented setting(s) read, "
           f"{relpar_counts[1]} stated value(s) compared with the gate defaults, "
           f"{relpar_counts[2]} drift")
+    print(f"prompt-requirements: {prq_counts[0]} requirement(s) read, "
+          f"{prq_counts[1]} stated value(s) compared with the gate and golden, "
+          f"{prq_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
