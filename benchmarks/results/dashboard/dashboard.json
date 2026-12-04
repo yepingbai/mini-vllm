@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T21:34:19+0800",
+ "generated_at": "2026-12-04T21:36:14+0800",
  "git": {
-  "branch": "bench-dev-improved-213044-agent1",
-  "head_sha": "33df4822",
-  "head_subject": "cycle 213044: A113 basis-citations arm (a gate artifact's cited ledger rows must exist)"
+  "branch": "prerelease",
+  "head_sha": "7421e93d",
+  "head_subject": "cycle 213044: artifacts, ledger row, A113 basis-citations arm"
  },
  "summary": {
   "cycles": 515,
