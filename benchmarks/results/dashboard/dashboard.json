@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T12:31:25+0800",
+ "generated_at": "2026-12-04T12:33:07+0800",
  "git": {
-  "branch": "bench-dev-improved-123001-agent1",
-  "head_sha": "8ec83c02",
-  "head_subject": "check_evidence A60: a row's accuracy claim must be backed by accuracy.json"
+  "branch": "prerelease",
+  "head_sha": "7d58d796",
+  "head_subject": "bench: record 123001"
  },
  "summary": {
   "cycles": 461,
