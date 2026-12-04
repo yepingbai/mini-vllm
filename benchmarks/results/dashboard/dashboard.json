@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T16:51:10+0800",
+ "generated_at": "2026-12-04T16:53:18+0800",
  "git": {
-  "branch": "bench-dev-improved-165004-r2-agent1",
-  "head_sha": "c7f384fb",
-  "head_subject": "check: A85 replay each ledger row's published ratio"
+  "branch": "prerelease",
+  "head_sha": "528226be",
+  "head_subject": "bench: publish artifacts for 165004-r2 (rejected, release-safety)"
  },
  "summary": {
   "cycles": 487,
