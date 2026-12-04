@@ -12877,6 +12877,76 @@ def check_raw_sample_shape(rep, paths, rawshape_counts=None):
             path, loc(path, '"baseline"'))
 
 
+def check_accuracy_case_exact(rep, paths, accexact_counts=None):
+    """A147: a case's exact flag must follow from the ids it stores.
+
+    ``accuracy.json`` records, for every case, the expected and the actual token
+    ids and a one-bit verdict.  The arms that read the bit are A67, which counts
+    the cases it finds flagged ``exact`` into the report's ``exact`` total, and
+    the release gate, which refuses a row whose ``exact`` falls short of
+    ``total``.  A131 aligns the two id lists by their common width and A136
+    derives ``first_mismatch`` from them, but neither asks whether the case's own
+    flag follows from the ids beside it -- a case flagged ``exact`` whose ids
+    differ, or a divergent case flagged ``False`` though the ids agree, would
+    leave the count that decides the release resting on a bit no arm recomputes.
+
+    The arm asks every case entry that stores both id lists to carry a boolean
+    ``exact``, and that boolean to equal the comparison of the two lists --
+    element-wise and in length, which is what the flag claims.  An entry without
+    both lists is left to the arms that refuse an unreadable case.
+
+    ``accexact_counts`` is [cases with both id lists, flags compared, drifted].
+    """
+    accexact_counts = accexact_counts if accexact_counts is not None else []
+    accexact_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "accuracy.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        cases = data.get("cases") if isinstance(data, dict) else None
+        if not isinstance(cases, list):
+            continue
+        problems = []
+        for case in cases:
+            if not isinstance(case, dict):
+                continue
+            exp = case.get("expected_token_ids")
+            act = case.get("actual_token_ids")
+            if not isinstance(exp, list) or not isinstance(act, list):
+                continue
+            accexact_counts[0] += 1
+            accexact_counts[1] += 1
+            stated = case.get("exact")
+            derived = exp == act
+            if not isinstance(stated, bool) or stated is not derived:
+                accexact_counts[2] += 1
+                problems.append("%s: records exact=%r, its ids give %r"
+                                % (case.get("id"), stated, derived))
+        if not problems:
+            continue
+        add(rep, "gates", "WARN", "A147-accuracy-case-exact",
+            "%s accuracy.json states a per-case verdict its own ids contradict: %s; "
+            "A67 counts the flagged cases into the report's exact total and the "
+            "release gate refuses a row on that total, so a flag that does not "
+            "follow from the tokens decides a certification no arm recomputes -- "
+            "the artifact is immutable, so the drift stays advisory"
+            % (name, "; ".join(problems[:4])
+               + ("; +%d more" % (len(problems) - 4) if len(problems) > 4 else "")),
+            path, loc(path, '"exact"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -14951,7 +15021,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         accprov_counts=None, embacc_counts=None, acccov_counts=None,
         perfcov_counts=None, goldptr_counts=None, rowcov_counts=None,
         csvcov_counts=None, mancov_counts=None, rawcov_counts=None,
-        rawshape_counts=None):
+        rawshape_counts=None, accexact_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -15391,6 +15461,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_bundle_case_coverage(rep, paths, mancov_counts)
     check_raw_case_coverage(rep, paths, rawcov_counts)
     check_raw_sample_shape(rep, paths, rawshape_counts)
+    check_accuracy_case_exact(rep, paths, accexact_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -15598,6 +15669,7 @@ def main(argv=None):
     mancov_counts = []
     rawcov_counts = []
     rawshape_counts = []
+    accexact_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -15694,7 +15766,8 @@ def main(argv=None):
         csvcov_counts=csvcov_counts,
         mancov_counts=mancov_counts,
         rawcov_counts=rawcov_counts,
-        rawshape_counts=rawshape_counts)
+        rawshape_counts=rawshape_counts,
+        accexact_counts=accexact_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -16028,6 +16101,9 @@ def main(argv=None):
     print(f"raw-sample-shape: {rawshape_counts[0]} sample(s) read, "
           f"{rawshape_counts[1]} compared with their case's measurement shape, "
           f"{rawshape_counts[2]} drifted")
+    print(f"accuracy-case-exact: {accexact_counts[0]} case entry(s) with both id "
+          f"lists, {accexact_counts[1]} flag(s) compared with the ids, "
+          f"{accexact_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
