@@ -13681,6 +13681,123 @@ def check_dirty_candidate_verdict(rep, paths, dirtyv_counts=None):
             path, loc(path, '"dirty"'))
 
 
+def check_comparison_round_order(rep, paths, cmpord_counts=None):
+    """A157: a comparison's passes must keep the measurement order they claim.
+
+    ``run_gate`` counteracts drift three ways and writes each choice down:
+    inside a pass it measures the two sides in a mirror-image sequence, kept as
+    ``rounds[].order`` (``ABBA``/``BAAB`` -- each side once in each half, so the
+    pass's own endpoints are the same side); from pass to pass it alternates that
+    sequence; and it swaps which side goes first once, at the halfway point, kept
+    as ``rounds[].start_order``.  No arm reads either field: A151 pairs a pass's
+    cases with its pooled case blocks, A152 numbers the passes, A65/A66/A128/A129
+    derive every figure from the samples, and neither field is mentioned anywhere
+    else in this checker.  So a ``comparison.json`` whose passes had all kept one
+    order, or whose first-side swap had been dropped, would still be medianed
+    exactly as if the design it records had been performed: the archive's claim
+    that the two sides were exposed equally rests on values nobody re-reads.
+
+    The arm re-reads three claims.  Per pass, ``order`` is a non-empty even
+    sequence over exactly two side labels, each used half the time, and reads the
+    same reversed as forward.  Per file, the passes use exactly two such orders,
+    each for half of them, and never the same one twice in a row.  And
+    ``start_order`` takes exactly two values, each for half the passes, in one
+    contiguous block apiece -- the swap happens once, not per pass, and no side is
+    measured first throughout.  A file whose passes record neither field is the
+    era that predates them and is skipped rather than accused.
+
+    ``cmpord_counts`` is [comparisons read, claim(s) compared, drifted].
+    """
+    cmpord_counts = cmpord_counts if cmpord_counts is not None else []
+    cmpord_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        stored = data.get("rounds")
+        if not isinstance(stored, list) or not stored:
+            continue
+        entries = [e for e in stored if isinstance(e, dict)]
+        if not any(("order" in e or "start_order" in e) for e in entries):
+            continue
+        cmpord_counts[0] += 1
+        cmpord_counts[1] += 3
+        problems = []
+        orders, starts = [], []
+        for entry in entries:
+            order = entry.get("order")
+            number = entry.get("round")
+            if not isinstance(order, str) or len(order) < 2 or len(order) % 2:
+                problems.append("pass %r records order %r, which is not a side "
+                                "sequence" % (number, order))
+                continue
+            seen = {}
+            for label in order:
+                seen[label] = seen.get(label, 0) + 1
+            if len(seen) != 2 or any(c != len(order) // 2 for c in seen.values()):
+                problems.append("pass %r's order %r is not two sides used evenly"
+                                % (number, order))
+            elif order != order[::-1]:
+                problems.append("pass %r's order %r does not read the same "
+                                "reversed, so its endpoints are not the same "
+                                "side" % (number, order))
+            orders.append(order)
+            start = entry.get("start_order")
+            if not isinstance(start, str) or not start.strip():
+                problems.append("pass %r records start_order %r, not the side "
+                                "measured first" % (number, start))
+            else:
+                starts.append(start.strip())
+        half = len(entries) // 2
+        if len(set(orders)) != 2 or any(orders.count(o) != half
+                                       for o in set(orders)):
+            problems.append("the %d order(s) kept are %r; a run uses exactly two, "
+                            "each for half the passes"
+                            % (len(set(orders)), sorted(set(orders))))
+        elif any(orders[i] == orders[i + 1] for i in range(len(orders) - 1)):
+            problems.append("order %r repeats in consecutive passes, so the "
+                            "alternation it records was not performed"
+                            % (orders[0],))
+        if starts:
+            if len(set(starts)) != 2 or any(starts.count(s) != half
+                                            for s in set(starts)):
+                problems.append("start_order takes %r; a run swaps the first side "
+                                "once and each value holds half the passes"
+                                % (sorted(set(starts)),))
+            else:
+                blocks = [starts[0]]
+                for start in starts[1:]:
+                    if start != blocks[-1]:
+                        blocks.append(start)
+                if len(blocks) != 2:
+                    problems.append("start_order runs %r; the first side must be "
+                                    "swapped once, in two blocks" % (blocks,))
+        if not problems:
+            continue
+        cmpord_counts[2] += 1
+        add(rep, name, "WARN", "A157-comparison-round-order",
+            "%s keeps a measurement order no arm re-reads: %s.  Every figure "
+            "A65/A66/A128/A129 divide, disperse or median over these passes is "
+            "taken as though the record's own claim of balanced exposure held; "
+            "the artifact is immutable, so the drift stays advisory"
+            % (name, "; ".join(problems[:3])),
+            path, loc(path, '"rounds"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -15763,7 +15880,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         loadw_counts=None,
         cmpcov_counts=None,
         cmpsamp_counts=None,
-        dirtyv_counts=None):
+        dirtyv_counts=None,
+        cmpord_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -16213,6 +16331,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_comparison_case_coverage(rep, paths, cmpcov_counts)
     check_comparison_sample_pairing(rep, paths, cmpsamp_counts)
     check_dirty_candidate_verdict(rep, paths, dirtyv_counts)
+    check_comparison_round_order(rep, paths, cmpord_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -16430,6 +16549,7 @@ def main(argv=None):
     cmpcov_counts = []
     cmpsamp_counts = []
     dirtyv_counts = []
+    cmpord_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -16536,7 +16656,8 @@ def main(argv=None):
         loadw_counts=loadw_counts,
         cmpcov_counts=cmpcov_counts,
         cmpsamp_counts=cmpsamp_counts,
-        dirtyv_counts=dirtyv_counts)
+        dirtyv_counts=dirtyv_counts,
+        cmpord_counts=cmpord_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -16900,6 +17021,9 @@ def main(argv=None):
     print(f"dirty-candidate-verdict: {dirtyv_counts[0]} comparison(s) with a "
           f"dirty flag, {dirtyv_counts[1]} flag(s) compared with the verdict the "
           f"release chain reads, {dirtyv_counts[2]} drifted")
+    print(f"comparison-round-order: {cmpord_counts[0]} comparison(s) with a "
+          f"measurement order, {cmpord_counts[1]} claim(s) re-read, "
+          f"{cmpord_counts[2]} not what the record asserts")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
