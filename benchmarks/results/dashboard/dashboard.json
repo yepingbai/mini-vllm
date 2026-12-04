@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-05T00:51:11+0800",
+ "generated_at": "2026-12-05T00:53:22+0800",
  "git": {
-  "branch": "bench-dev-improved-005001-r2-agent1",
-  "head_sha": "638b3bc2",
-  "head_subject": "check_evidence(A131): the agreement a row is refused on must be its own cases' tokens"
+  "branch": "prerelease",
+  "head_sha": "bc15986c",
+  "head_subject": "bench: record cycle 005001-r2 (no_gate, rejected) -- A131 token agreement"
  },
  "summary": {
   "cycles": 535,
