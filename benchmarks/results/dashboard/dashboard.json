@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T17:51:07+0800",
+ "generated_at": "2026-12-04T17:55:28+0800",
  "git": {
-  "branch": "bench-dev-improved-175002-agent1",
-  "head_sha": "84f70dde",
-  "head_subject": "check: A91 replay the dashboard's totals from the ledger and version index"
+  "branch": "prerelease",
+  "head_sha": "bfb0d1e5",
+  "head_subject": "bench: record cycle 175002 evidence (A91 dashboard-tallies)"
  },
  "summary": {
   "cycles": 493,
