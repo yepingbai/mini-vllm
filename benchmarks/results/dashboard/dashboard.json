@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T03:40:55+0800",
+ "generated_at": "2026-12-05T03:51:02+0800",
  "git": {
-  "branch": "bench-dev-improved-034003-agent1",
-  "head_sha": "c10a958d",
-  "head_subject": "check: A146 require every raw sample to state its case's measurement shape"
+  "branch": "bench-dev-improved-035003-agent1",
+  "head_sha": "6c8f0276",
+  "head_subject": "check: A147 require a case's exact flag to follow from its stored token ids"
  },
  "summary": {
-  "cycles": 552,
+  "cycles": 553,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6635,6 +6635,18 @@
    "n": 552,
    "run_id": "034003",
    "created_at": "2026-12-05T03:40:52+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 553,
+   "run_id": "035003",
+   "created_at": "2026-12-05T03:51:01+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
