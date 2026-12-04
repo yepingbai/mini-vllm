@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T14:44:35+0800",
+ "generated_at": "2026-12-04T14:44:36+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "b7ce0aa9",
-  "head_subject": "docs(gate): 144001-r2 release-safety lane -- sampling line vs the runners"
+  "head_sha": "e76c2a2f",
+  "head_subject": "bench: publish artifacts for 144001-r2 (v011)"
  },
  "summary": {
   "cycles": 474,
