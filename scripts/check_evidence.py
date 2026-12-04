@@ -7329,6 +7329,183 @@ def check_gate_conditions(rep, paths, gcond_counts=None):
             rec, loc(rec, '"config"'))
 
 
+A72_RUNNERS = ("benchmarks/bench_gate.py", "benchmarks/check_accuracy.py")
+#: The doc's word for a zero-temperature draw, and the temperature it means.
+A72_GREEDY_TEMPERATURE = 0.0
+
+
+def _a72_calls(src):
+    """Every ``SamplingParams(...)`` call's argument text, parens balanced.
+
+    A non-greedy regex stops at the first ``)``, which lands inside
+    ``len(case["expected_token_ids"])`` in the accuracy runner and silently
+    hides the ``ignore_eos`` that follows it.  The scanner therefore walks the
+    source once, tracking depth from the opening paren, so a nested call is part
+    of the site rather than the end of it.
+    """
+    out = []
+    start = src.find("SamplingParams(")
+    while start >= 0:
+        index = start + len("SamplingParams(")
+        depth = 1
+        quote = None
+        while index < len(src) and depth:
+            ch = src[index]
+            if quote:
+                if ch == '\\':
+                    index += 2
+                    continue
+                if ch == quote:
+                    quote = None
+            elif ch in ('"', "'"):
+                quote = ch
+            elif ch == '(':
+                depth += 1
+            elif ch == ')':
+                depth -= 1
+            index += 1
+        out.append(src[start + len("SamplingParams("):index - 1])
+        start = src.find("SamplingParams(", index)
+    return out
+
+
+def check_sampling_contract(rep, paths, sample_counts=None):
+    """A72: the standard's sampling statement must be the one the runners make.
+
+    ``docs/RELEASE_STANDARD.md``'s frozen-benchmark table states how every
+    measured draw was produced -- ``greedy``, ``ignore_eos=True``, ``seed=0`` --
+    and that one line is the whole record of the sampling contract: it is what
+    makes a decode rate and an exact-match accuracy comparable across cycles.
+    A63 reads the same table for dtype, threads, model and cases, and stops
+    there; nothing compared the sampling claim with the code that samples.
+    ``benchmarks/bench_gate.py`` builds two ``SamplingParams`` (one per measured
+    draw, one in ``warm``), ``benchmarks/check_accuracy.py`` builds the third,
+    and ``benchmarks/golden/golden.json``'s ``generation`` block restates the
+    temperature and the eos flag for the frozen cases.  A runner sampling at
+    temperature 0.5, or a golden regenerated without ``ignore_eos``, would leave
+    every rate and every 12/12 in the archive measured under a contract the
+    standard does not state, and all of them would still agree with each other.
+
+    The arm parses the document once, then asks of each ``SamplingParams`` call
+    site whether its temperature is the zero the word ``greedy`` names and its
+    ``ignore_eos`` is the flag the document states; of each runner that seeds
+    torch whether the seed is the document's; and of the golden's ``generation``
+    block whether it restates the same two values.  A value a site does not
+    spell is skipped rather than guessed -- the arm degrades with the code it
+    reads.
+
+    STATED LIMIT: the document's ``seed=0`` is satisfied by the runners'
+    ``torch.manual_seed(0)``, which seeds torch rather than the sampler.  At
+    temperature zero the sampler's own RNG is unused except for tie-breaking, so
+    the arm binds the number the standard states to the only seed statement the
+    code makes; it does not prove a sampler RNG was seeded.
+
+    ``sample_counts`` is [runners read, values compared, drift].
+    """
+    sample_counts = sample_counts if sample_counts is not None else []
+    sample_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    doc = os.path.join(repo, 'docs', 'RELEASE_STANDARD.md')
+    golden = os.path.join(repo, 'benchmarks', 'golden', 'golden.json')
+    if not os.path.isfile(doc):
+        return
+    try:
+        with open(doc, encoding='utf-8') as f:
+            text = f.read()
+    except OSError:
+        return
+    m = re.search(r"\|\s*\u91c7\u6837\s*\|([^\n]*)", text)
+    if not m:
+        return
+    row = m.group(1)
+    greedy = 'greedy' in row
+    m = re.search(r"ignore_eos\s*=\s*(True|False)", row)
+    want_eos = None if not m else (m.group(1) == 'True')
+    m = re.search(r"seed\s*=\s*([0-9]+)", row)
+    want_seed = None if not m else int(m.group(1))
+    if not greedy and want_eos is None and want_seed is None:
+        return
+    for rel in A72_RUNNERS:
+        path = os.path.join(repo, rel)
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding='utf-8') as f:
+                src = f.read()
+        except OSError:
+            continue
+        sample_counts[0] += 1
+        bad = []
+        if greedy or want_eos is not None:
+            for call in _a72_calls(src):
+                if greedy:
+                    m = re.search(r"temperature\s*=\s*(-?[0-9.]+)", call)
+                    if m:
+                        sample_counts[1] += 1
+                        if abs(float(m.group(1)) - A72_GREEDY_TEMPERATURE) > 1e-9:
+                            bad.append(f"temperature={m.group(1)} at a SamplingParams "
+                                       f"site while the standard says greedy")
+                if want_eos is not None:
+                    m = re.search(r"ignore_eos\s*=\s*(True|False)", call)
+                    if m:
+                        sample_counts[1] += 1
+                        if (m.group(1) == 'True') != want_eos:
+                            bad.append(f"ignore_eos={m.group(1)} at a SamplingParams "
+                                       f"site while the standard says "
+                                       f"ignore_eos={want_eos}")
+        if want_seed is not None:
+            seeds = re.findall(r"torch\.manual_seed\(([0-9]+)\)", src)
+            for seed in seeds:
+                sample_counts[1] += 1
+                if int(seed) != want_seed:
+                    bad.append(f"torch.manual_seed({seed}) while the standard says "
+                               f"seed={want_seed}")
+        if not bad:
+            continue
+        sample_counts[2] += len(bad)
+        add(rep, rel, 'WARN', 'A72-sampling-contract-drift',
+            f"{rel} samples under a contract docs/RELEASE_STANDARD.md does not "
+            f"state: {'; '.join(bad)}; the sampling line is the archive's only "
+            f"record of how every rate and every exact match was produced, so a "
+            f"runner that departs from it leaves the whole archive measured under "
+            f"a contract nobody declared",
+            path, loc(path, 'SamplingParams'))
+    if os.path.isfile(golden) and (greedy or want_eos is not None):
+        try:
+            with open(golden, encoding='utf-8') as f:
+                frozen = json.load(f)
+        except (OSError, ValueError):
+            return
+        generation = frozen.get('generation') if isinstance(frozen, dict) else None
+        if isinstance(generation, dict):
+            bad = []
+            if greedy:
+                value = generation.get('temperature')
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    sample_counts[1] += 1
+                    if abs(float(value) - A72_GREEDY_TEMPERATURE) > 1e-9:
+                        bad.append(f"golden generation.temperature={value!r} while the "
+                                   f"standard says greedy")
+            if want_eos is not None and 'ignore_eos' in generation:
+                sample_counts[1] += 1
+                if bool(generation.get('ignore_eos')) != want_eos:
+                    bad.append(f"golden generation.ignore_eos="
+                               f"{generation.get('ignore_eos')!r} while the standard "
+                               f"says ignore_eos={want_eos}")
+            if bad:
+                sample_counts[2] += len(bad)
+                add(rep, 'golden', 'WARN', 'A72-sampling-contract-drift',
+                    f"benchmarks/golden/golden.json restates a sampling contract "
+                    f"docs/RELEASE_STANDARD.md does not state: {'; '.join(bad)}; the "
+                    f"frozen cases are what the accuracy gate compares against, so a "
+                    f"golden generated under other parameters certifies a match "
+                    f"nobody declared",
+                    golden, loc(golden, '"generation"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -8200,7 +8377,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         perfb_counts=None, accc_counts=None, stdc_counts=None, stdt_counts=None,
         gatr_counts=None, dispr_counts=None, accr_counts=None,
         accg_counts=None, surv_counts=None, cmd_counts=None,
-        gcond_counts=None):
+        gcond_counts=None, sample_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -8324,6 +8501,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     cmd_counts[:] = [0, 0, 0]
     gcond_counts = gcond_counts if gcond_counts is not None else []
     gcond_counts[:] = [0, 0, 0]
+    sample_counts = sample_counts if sample_counts is not None else []
+    sample_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -8479,6 +8658,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_command(rep, paths, cmd_counts)
     # A71 binds each row's recorded acceptance function to the one run_gate.py states.
     check_gate_conditions(rep, paths, gcond_counts)
+    # A72 binds the standard's sampling line to the runners and the golden.
+    check_sampling_contract(rep, paths, sample_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -8612,6 +8793,7 @@ def main(argv=None):
     surv_counts = []
     cmd_counts = []
     gcond_counts = []
+    sample_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -8644,7 +8826,7 @@ def main(argv=None):
         gatr_counts=gatr_counts, dispr_counts=dispr_counts,
         accr_counts=accr_counts, accg_counts=accg_counts,
         surv_counts=surv_counts, cmd_counts=cmd_counts,
-        gcond_counts=gcond_counts)
+        gcond_counts=gcond_counts, sample_counts=sample_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -8791,6 +8973,10 @@ def main(argv=None):
     print(f"gate-conditions: {gcond_counts[0]} row(s) with a recorded config, "
           f"{gcond_counts[1]} value(s) compared with scripts/run_gate.py, "
           f"{gcond_counts[2]} drift")
+    print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
+          f"{sample_counts[1]} sampling value(s) compared with "
+          f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
+          f"{sample_counts[2]} drift")
     print(f"gate-command: {cmd_counts[0]} row(s) with a recorded command line, "
           f"{cmd_counts[1]} identit(ies) compared with the config beside it, "
           f"{cmd_counts[2]} drift")
