@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 489**
+- accepted / 总轮次：**11 / 490**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -511,6 +511,7 @@
 | 487 | `165004-r2` | 2026-12-04T16:51:09 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: every published ratio is the quotient of the two scalars frozen beside it in the same case block -- 264 quotients across the 88 rows that carry a ratio, 0 drift at 1e-12 relative (decode ratio_tok_s = candidate/baseline primary_tok_s, prefill ratio_ttft_base_over_candidate = baseline/candidate ttft_p50_ms). No engine, gate, threshold or golden change; nothing measured. |
 | 488 | `170002` | 2026-12-04T17:03:43 | rejected | 1.000 | — → — | — → — | — → — | None/None | no measured perf variable: release-safety arm only -- the published G4 table is checked against its own JSON (487 rows / 3411 cells at construction, 488 / 3418 post-publish, 0 drift); no engine, gate, threshold or golden case changed, run_gate never started |
 | 489 | `171001-r2` | 2026-12-04T17:13:32 | rejected | 1.000 | — → — | — → — | — → — | None/None | no measured perf variable: release-safety arm only -- the versions catalogue is checked against the vNNN manifests it lists (11 bundles, 195 identities, 0 drift); no engine, gate, threshold or golden case changed, run_gate never started |
+| 490 | `172002-r2` | 2026-12-04T17:21:59 | rejected | 1.000 | — → — | — → — | — → — | None/None | no measured perf variable: release-safety arm only -- the published benchmark report is re-rendered from the tree's own summary.csv through make_report.render_report (168 lines, 0 drift); no engine, gate, threshold or golden case changed, run_gate never started |
 
 ## 读图规则
 
