@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T15:01:59+0800",
+ "generated_at": "2026-12-04T15:03:49+0800",
  "git": {
-  "branch": "bench-dev-improved-150002-agent1",
-  "head_sha": "4e1ada93",
-  "head_subject": "check_evidence: A74 binds an accuracy block's own digests to the row's candidate"
+  "branch": "prerelease",
+  "head_sha": "40fe066a",
+  "head_subject": "artifacts 150002: ledger row, gate dir, registry, dashboard, trend"
  },
  "summary": {
   "cycles": 476,
