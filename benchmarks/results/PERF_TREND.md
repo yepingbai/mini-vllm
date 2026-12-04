@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 482**
+- accepted / 总轮次：**11 / 483**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -504,6 +504,7 @@
 | 480 | `154001-r2` | 2026-12-04T15:42:56 | rejected | 1.000 | — → — | — → — | — → — | None/None | a row's published throughput must be the median of its own samples; 528 vectors, 528 identities, 0 drift; 9 tests; nothing measured, perf lanes closed since 152040 |
 | 481 | `155001` | 2026-12-04T15:50:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | a row's published sample count must be the number of samples it keeps; 528 vectors, 528 counts, 0 drift; 9 tests; nothing measured, perf lanes closed since 152040 |
 | 482 | `160002` | 2026-12-04T16:00:59 | rejected | 1.000 | — → — | — → — | — → — | None/None | a row must keep the rounds its own config declares, numbered 1..N; 60 rows, 120 identities, 0 drift; 9 tests; nothing measured, perf lanes closed since 152040 |
+| 483 | `161001` | 2026-12-04T16:10:52 | rejected | 1.000 | — → — | — → — | — → — | None/None | every stored round must carry each declared case and an index; 60 rows, 240 entries, 960 identities, 0 drift; 9 tests; nothing measured, perf lanes closed since 152040 |
 
 ## 读图规则
 
