@@ -1,4 +1,4 @@
-"""A43: a bundle's metrics.csv must say what its own numbers are."""
+"""A165: the numbers a comparison reports are the numbers its row files."""
 import json
 import sys
 from pathlib import Path
@@ -7,73 +7,131 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 import check_evidence as ce  # noqa: E402
 
-ROWS = [
-    # case,label,unit,baseline,candidate,ratio_vs_baseline,note
-    ("decode_b1", "B1 decode", "tok/s", "12.34", "12.51", "1.0138"),
-    ("decode_b8", "B8 decode", "tok/s", "78.90", "80.02", "1.0142"),
-    ("prefill_512", "prefill 512 TTFT", "ms", "41.20", "40.55", "1.0160"),
-]
+SIDE = {
+    "decode_tok_s": 78.76,
+    "out_tok_s": 60.11,
+    "primary_tok_s": 78.76,
+    "primary_tok_s_cv": 0.0123,
+    "primary_tok_s_values": [78.7, 78.8],
+    "samples": 4,
+    "ttft_cv": 0.033,
+    "ttft_p50_ms": 21.5,
+    "ttft_values": [21.4, 21.6],
+}
+METRICS = {
+    "decode_b1": {"baseline": dict(SIDE), "candidate": dict(SIDE)},
+    "decode_b8": {"baseline": dict(SIDE), "candidate": dict(SIDE)},
+    "prefill_512": {"baseline": dict(SIDE), "candidate": dict(SIDE)},
+}
 
 
-def _scan(tmp_path, mutate=None):
-    base = tmp_path / "repo" / "benchmarks"
-    gates = base / "results" / "gates"
-    ledger = base / "ledger"
-    vdir = base / "results" / "versions" / "v001"
-    for d in (gates, ledger, vdir):
-        d.mkdir(parents=True)
-    (ledger / "200001.json").write_text(json.dumps(
-        {"run_id": "200001", "created_at": "2026-12-01T00:00:00+0800",
-         "decision": "accepted", "perf_index": 1.0147}))
-    lines = ["case,label,unit,baseline,candidate,ratio_vs_baseline,note"]
-    for case, label, unit, b, c, ratio in ROWS:
-        note = ("lower_is_better" if case == "prefill_512" else "higher_is_better")
-        row = {"case": case, "label": label, "unit": unit, "baseline": b,
-               "candidate": c, "ratio_vs_baseline": ratio, "note": note}
-        if mutate:
-            mutate(row)
-        lines.append(",".join(row[k] for k in
-                             ("case", "label", "unit", "baseline", "candidate",
-                              "ratio_vs_baseline", "note")))
-    (vdir / "metrics.csv").write_text("\n".join(lines) + "\n")
+class _Drop(object):
+    pass
+
+
+_DROP = _Drop()
+
+
+def _metrics(changes=None):
+    metrics = {case: {side: dict(SIDE) for side in ("baseline", "candidate")}
+               for case in ("decode_b1", "decode_b8", "prefill_512")}
+    for (case, side, key), value in (changes or {}).items():
+        metrics[case][side][key] = value
+    return metrics
+
+
+def _repo(tmp_path, seen=None, named=None, row=True):
+    repo = tmp_path / "repo"
+    ledger = repo / "benchmarks" / "ledger"
+    ledger.mkdir(parents=True)
+    g = repo / "benchmarks" / "results" / "gates" / "001001"
+    g.mkdir(parents=True)
+    data = {"kind": "gate_comparison", "run_id": "001001", "passed": False}
+    if seen is not _DROP:
+        data["metrics"] = _metrics() if seen is None else seen
+    record = {"kind": "gate", "run_id": "001001", "decision": "rejected"}
+    if named is not _DROP:
+        record["metrics"] = _metrics() if named is None else named
+    (g / "comparison.json").write_text(json.dumps(data), encoding="utf-8")
+    if row:
+        (ledger / "001001.json").write_text(json.dumps(record), encoding="utf-8")
+    return repo
+
+
+def _scan(repo):
     rep, counts = [], []
-    ce.check_version_metrics_identity(rep, [str(gates)], counts)
+    ce.check_metrics_identity(rep, [str(repo / "benchmarks" / "ledger")], counts)
     return rep, counts
 
 
-def test_a_bundle_that_names_its_cases_correctly_passes(tmp_path):
-    rep, counts = _scan(tmp_path)
+def test_identical_metrics_are_clean(tmp_path):
+    rep, counts = _scan(_repo(tmp_path))
     assert rep == []
-    assert counts == [1, 9, 9, 0]
+    # three cases, two sides, seven scalar fields (two lists are not scalars)
+    assert counts == [1, 42, 0]
 
 
-def test_a_latency_row_told_to_be_read_as_higher_is_caught(tmp_path):
-    def flip(row):
-        if row["case"] == "prefill_512":
-            row["note"] = "higher_is_better"
-
-    rep, counts = _scan(tmp_path, flip)
-    assert counts == [1, 9, 8, 0]
+def test_a_drifted_rate_is_reported(tmp_path):
+    named = _metrics({("decode_b8", "candidate", "primary_tok_s"): 80.0})
+    rep, counts = _scan(_repo(tmp_path, named=named))
     assert len(rep) == 1
-    assert rep[0]["check"] == "A43-metrics-identity-drift"
-    assert "prefill_512.note" in rep[0]["msg"]
+    assert "A165-metrics-identity" in rep[0]["check"]
+    assert "decode_b8.candidate.primary_tok_s" in rep[0]["msg"]
+    assert counts == [1, 42, 1]
 
 
-def test_a_throughput_column_relabelled_as_latency_is_caught(tmp_path):
-    def relabel(row):
-        if row["case"] == "decode_b8":
-            row["unit"] = "ms"
-
-    rep, counts = _scan(tmp_path, relabel)
-    assert counts == [1, 9, 8, 0]
-    assert "decode_b8.unit" in rep[0]["msg"]
+def test_a_drifted_ttft_is_reported(tmp_path):
+    seen = _metrics({("prefill_512", "baseline", "ttft_p50_ms"): 19.0})
+    rep, counts = _scan(_repo(tmp_path, seen=seen))
+    assert len(rep) == 1
+    assert counts == [1, 42, 1]
 
 
-def test_a_case_the_arm_does_not_know_is_unreadable_not_passing(tmp_path):
-    def rename(row):
-        if row["case"] == "decode_b8":
-            row["case"] = "decode_b16"
-
-    rep, counts = _scan(tmp_path, rename)
+def test_floating_point_noise_is_not_drift(tmp_path):
+    named = _metrics({("decode_b1", "baseline", "decode_tok_s"): 78.76 + 1e-12})
+    rep, counts = _scan(_repo(tmp_path, named=named))
     assert rep == []
-    assert counts == [0, 0, 0, 1]
+    assert counts == [1, 42, 0]
+
+
+def test_several_drifted_scalars_are_one_finding(tmp_path):
+    named = _metrics({("decode_b1", "baseline", "decode_tok_s"): 1.0,
+                        ("decode_b1", "candidate", "samples"): 9})
+    rep, counts = _scan(_repo(tmp_path, named=named))
+    assert len(rep) == 1
+    assert counts == [1, 42, 2]
+
+
+def test_a_missing_case_on_one_side_is_skipped(tmp_path):
+    seen = _metrics()
+    seen["decode_b8"] = {"baseline": dict(SIDE), "candidate": dict(SIDE)}
+    named = _metrics()
+    del named["decode_b8"]
+    rep, counts = _scan(_repo(tmp_path, seen=seen, named=named))
+    assert rep == []
+    assert counts == [1, 28, 0]
+
+
+def test_a_non_numeric_scalar_is_not_a_claim(tmp_path):
+    named = _metrics({("decode_b1", "baseline", "samples"): "four"})
+    rep, counts = _scan(_repo(tmp_path, named=named))
+    assert rep == []
+    assert counts == [1, 41, 0]
+
+
+def test_a_comparison_without_metrics_is_skipped(tmp_path):
+    rep, counts = _scan(_repo(tmp_path, seen=_DROP))
+    assert rep == []
+    assert counts == [1, 0, 0]
+
+
+def test_a_row_without_metrics_is_skipped(tmp_path):
+    rep, counts = _scan(_repo(tmp_path, named=_DROP))
+    assert rep == []
+    assert counts == [1, 0, 0]
+
+
+def test_a_gate_without_a_ledger_row_is_not_counted(tmp_path):
+    rep, counts = _scan(_repo(tmp_path, row=False))
+    assert rep == []
+    assert counts == [0, 0, 0]

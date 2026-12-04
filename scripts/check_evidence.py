@@ -14361,6 +14361,97 @@ def check_dirty_flag_pairing(rep, paths, dirtyp_counts=None):
             path, loc(path, '"candidate"'))
 
 
+A165_CASES = ("decode_b1", "decode_b8", "prefill_512")
+A165_SIDES = ("baseline", "candidate")
+
+
+def check_metrics_identity(rep, paths, metid_counts=None):
+    """A165: the numbers a comparison reports are the numbers its row files.
+
+    ``run_gate`` writes ``comparison.json`` and then feeds the same three-case
+    block into the ledger row, so the two files carry an identical copy of every
+    measured scalar -- token rates, TTFTs, CVs, sample counts.  Arms read each
+    copy against something else: A145-A160 read the artifact against its
+    ``raw.json``, A13/A30 read the row's block into the bundle's ``metrics.csv``
+    and the dashboard's cards, A142 checks only which *cases* appear.  Nothing
+    compares the two copies with each other, so an edited or re-generated row can
+    file numbers the gate never produced (or vice versa) and every reader keeps
+    its own coherent answer, because each file is internally consistent and its
+    own consumers agree with it.
+
+    The arm walks gate directories that have a comparison and a ledger row, and
+    compares the three gate cases side by side and scalar by scalar, allowing
+    only floating-point noise (``1e-9`` relative).  A scalar either side omits,
+    or states as a non-number, is not a claim and is left to the arms that own
+    existence and shape.
+
+    ``metid_counts`` is [comparison(s) with a row, scalar(s) compared, drifted].
+    """
+    metid_counts = metid_counts if metid_counts is not None else []
+    metid_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    ledger = os.path.join(repo, "benchmarks", "ledger")
+    if not os.path.isdir(gates) or not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        row_path = os.path.join(ledger, name + ".json")
+        if not os.path.isfile(path) or not os.path.isfile(row_path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+            with open(row_path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or not isinstance(row, dict):
+            continue
+        metid_counts[0] += 1
+        seen = data.get("metrics")
+        named = row.get("metrics")
+        if not isinstance(seen, dict) or not isinstance(named, dict):
+            continue
+        problems = []
+        for case in A165_CASES:
+            got = seen.get(case)
+            want = named.get(case)
+            if not isinstance(got, dict) or not isinstance(want, dict):
+                continue
+            for side in A165_SIDES:
+                mine = got.get(side)
+                theirs = want.get(side)
+                if not isinstance(mine, dict) or not isinstance(theirs, dict):
+                    continue
+                for key in sorted(mine):
+                    a, b = mine.get(key), theirs.get(key)
+                    if isinstance(a, bool) or isinstance(b, bool):
+                        continue
+                    if not num(a) or not num(b):
+                        continue
+                    metid_counts[1] += 1
+                    if abs(a - b) <= 1e-9 * max(1.0, abs(a), abs(b)):
+                        continue
+                    metid_counts[2] += 1
+                    problems.append("%s.%s.%s: artifact %r, row %r" % (case, side, key, a, b))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A165-metrics-identity",
+            "%s: %s; the comparison and its ledger row are two copies of the "
+            "numbers the cycle is judged on -- A145-A160 read the artifact against "
+            "its raw samples and A13/A30 read the row into the bundle and the "
+            "dashboard, but no arm compares the copies with each other, so an "
+            "edited or re-generated row files numbers the gate never produced and "
+            "each reader keeps its own coherent answer -- both records are "
+            "immutable, so the drift stays advisory"
+            % (name, "; ".join(problems)),
+            path, loc(path, '"metrics"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -16451,7 +16542,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         clock_counts=None,
         cmpid_counts=None,
         basid_counts=None,
-        dirtyp_counts=None):
+        dirtyp_counts=None,
+        metid_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -16909,6 +17001,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_candidate_identity(rep, paths, cmpid_counts)
     check_baseline_identity(rep, paths, basid_counts)
     check_dirty_flag_pairing(rep, paths, dirtyp_counts)
+    check_metrics_identity(rep, paths, metid_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -17134,6 +17227,7 @@ def main(argv=None):
     cmpid_counts = []
     basid_counts = []
     dirtyp_counts = []
+    metid_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -17248,7 +17342,8 @@ def main(argv=None):
         clock_counts=clock_counts,
         cmpid_counts=cmpid_counts,
         basid_counts=basid_counts,
-        dirtyp_counts=dirtyp_counts)
+        dirtyp_counts=dirtyp_counts,
+        metid_counts=metid_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -17636,6 +17731,9 @@ def main(argv=None):
     print(f"dirty-flag-pairing: {dirtyp_counts[0]} comparison(s) with a ledger row, "
           f"{dirtyp_counts[1]} dirty flag(s) compared, "
           f"{dirtyp_counts[2]} disagreeing with the row")
+    print(f"row-metrics-identity: {metid_counts[0]} comparison(s) with a ledger row, "
+          f"{metid_counts[1]} measured scalar(s) compared, "
+          f"{metid_counts[2]} disagreeing with the row")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
