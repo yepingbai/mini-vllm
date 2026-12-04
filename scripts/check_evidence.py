@@ -11320,6 +11320,57 @@ def check_bundle_ratio_arithmetic(rep, paths, bratio_counts=None):
                 "%s manifest.json: %s" % (name, "; ".join(problems)), manifest)
 
 
+def check_cumulative_chain(rep, paths, cumchain_counts=None):
+    """A126: each bundle's ``cumulative`` must be the last one times its own gain.
+
+    ``cumulative`` is the release chain: every accepted cycle multiplies the
+    running product by its own ``perf_index`` and freezes the result in
+    ``versions/vNNN/manifest.json``.  A13 binds that number to the ledger row
+    and the dashboard reprints it, but every reader compares one declaration
+    with another declaration -- nothing multiplies the chain, so a bundle whose
+    ``perf_index`` was revised after the fact, or whose cumulative was retyped,
+    leaves a product no factor of the archive produces while all readers agree.
+    This arm re-multiplies the accepted bundles in version order.
+    """
+    cumchain_counts = cumchain_counts if cumchain_counts is not None else []
+    cumchain_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    if not os.path.isdir(vroot):
+        return
+    running = 1.0
+    for name in sorted(os.listdir(vroot)):
+        manifest = os.path.join(vroot, name, "manifest.json")
+        if not os.path.isfile(manifest):
+            continue
+        try:
+            with open(manifest, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        try:
+            stated = float(data["cumulative"])
+            gain = float(data["perf_index"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        cumchain_counts[0] += 1
+        want = running * gain
+        if abs(stated - want) > 1e-9 * max(1.0, abs(want)):
+            cumchain_counts[2] += 1
+            add(rep, "versions", "WARN", "A126-cumulative-chain",
+                "%s manifest.json states cumulative %.9f but %.9f x this "
+                "cycle's perf_index %.6f is %.9f"
+                % (name, stated, running, gain, want), manifest)
+        else:
+            cumchain_counts[1] += 1
+        running = stated
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -13382,7 +13433,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         dflt_counts=None,
         rref_counts=None, tcount_counts=None, cih_counts=None, b8prov_counts=None,
         rawpy_counts=None, suitenote_counts=None,
-        sibdec_counts=None, bratio_counts=None):
+        sibdec_counts=None, bratio_counts=None,
+        cumchain_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -13801,6 +13853,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_suite_note_arithmetic(rep, paths, suitenote_counts)
     check_sibling_decision_agreement(rep, paths, sibdec_counts)
     check_bundle_ratio_arithmetic(rep, paths, bratio_counts)
+    check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -13987,6 +14040,7 @@ def main(argv=None):
     suitenote_counts = []
     sibdec_counts = []
     bratio_counts = []
+    cumchain_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -14064,7 +14118,8 @@ def main(argv=None):
         rawpy_counts=rawpy_counts,
         suitenote_counts=suitenote_counts,
         sibdec_counts=sibdec_counts,
-        bratio_counts=bratio_counts)
+        bratio_counts=bratio_counts,
+        cumchain_counts=cumchain_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -14343,6 +14398,9 @@ def main(argv=None):
           f"{sibdec_counts[1]} agreeing, {sibdec_counts[2]} disagreeing")
     print(f"bundle-ratio: {bratio_counts[0]} ratio(s) stored beside their pair, "
           f"{bratio_counts[1]} re-derived, {bratio_counts[2]} not the ratio of the pair")
+    print(f"cumulative-chain: {cumchain_counts[0]} bundle(s) carry a product, "
+          f"{cumchain_counts[1]} re-multiplied, {cumchain_counts[2]} not the "
+          f"product of the chain")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
