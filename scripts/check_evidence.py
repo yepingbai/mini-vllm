@@ -12035,6 +12035,82 @@ def check_gate_config_frozen(rep, paths, gatecfg_counts=None):
             "so the drift stays advisory" % (name, "; ".join(problems)), artifact)
 
 
+def check_first_mismatch(rep, paths, fmis_counts=None):
+    """A136: the first mismatch a case records must be where its tokens differ.
+
+    ``accuracy.json`` writes, per case, the expected and actual token ids and a
+    ``first_mismatch`` index -- the position a reader trusts to see how wrong a
+    near miss was, and the field that tells a truncated answer from a divergent
+    one.  A67 recounts ``exact``/``total``/``passed`` and the per-case flags, A68
+    the ground truth and A131 the token agreement; the index itself was read by
+    nothing.  A case that says ``first_mismatch: 3`` over tokens that diverge at
+    0 would send a reader to the wrong token while every count around it stayed
+    right, and the accuracy verdict would rest on a diagnosis no arm checked.
+
+    The arm recomputes the index from the two token vectors: the smallest ``i``
+    with ``expected[i] != actual[i]``, or the first position past the shorter
+    vector when one is a prefix of the other, or ``null`` when they agree.  A
+    case whose vectors are not lists, or which records no ``first_mismatch``, is
+    skipped rather than accused.  Advisory: the artifacts are immutable history.
+
+    ``fmis_counts`` is [cases read, indices compared, contradicted].
+    """
+    fmis_counts = fmis_counts if fmis_counts is not None else []
+    fmis_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, "accuracy.json")
+        if not os.path.isfile(artifact):
+            continue
+        try:
+            with open(artifact, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        cases = data.get("cases") if isinstance(data, dict) else None
+        if not isinstance(cases, list):
+            continue
+        problems = []
+        for case in cases:
+            if not isinstance(case, dict):
+                continue
+            exp, act = case.get("expected_token_ids"), case.get("actual_token_ids")
+            if not isinstance(exp, list) or not isinstance(act, list):
+                continue
+            if "first_mismatch" not in case:
+                continue
+            fmis_counts[0] += 1
+            want = None
+            for i in range(min(len(exp), len(act))):
+                if exp[i] != act[i]:
+                    want = i
+                    break
+            if want is None and len(exp) != len(act):
+                want = min(len(exp), len(act))
+            stated = case.get("first_mismatch")
+            fmis_counts[1] += 1
+            if stated != want:
+                problems.append("%s: records %r, the tokens diverge at %r"
+                                % (case.get("id"), stated, want))
+        if not problems:
+            continue
+        fmis_counts[2] += len(problems)
+        add(rep, "gates", "WARN", "A136-first-mismatch",
+            "%s accuracy.json names a first mismatch the tokens do not show: %s; "
+            "the index is how a near miss is diagnosed -- truncation versus "
+            "divergence -- so a wrong one misreports the answer beside a correct "
+            "exact/total -- the artifact is immutable, so the drift stays "
+            "advisory" % (name, "; ".join(problems[:4])
+                          + ("; +%d more" % (len(problems) - 4)
+                             if len(problems) > 4 else "")), artifact)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -14105,7 +14181,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tokagree_counts=None,
         frnum_counts=None,
         pairing_counts=None,
-        cellratio_counts=None, gatecfg_counts=None):
+        cellratio_counts=None, gatecfg_counts=None, fmis_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -14534,6 +14610,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_sample_pairing(rep, paths, pairing_counts)
     check_cell_ratio(rep, paths, cellratio_counts)
     check_gate_config_frozen(rep, paths, gatecfg_counts)
+    check_first_mismatch(rep, paths, fmis_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -14730,6 +14807,7 @@ def main(argv=None):
     pairing_counts = []
     cellratio_counts = []
     gatecfg_counts = []
+    fmis_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -14816,7 +14894,8 @@ def main(argv=None):
         tokagree_counts=tokagree_counts,
         frnum_counts=frnum_counts,
         pairing_counts=pairing_counts,
-        cellratio_counts=cellratio_counts, gatecfg_counts=gatecfg_counts)
+        cellratio_counts=cellratio_counts, gatecfg_counts=gatecfg_counts,
+        fmis_counts=fmis_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -15118,6 +15197,9 @@ def main(argv=None):
     print(f"gate-config-frozen: {gatecfg_counts[0]} gate artifact(s) record a "
           f"config, {gatecfg_counts[1]} value(s) compared with run_gate.py, "
           f"{gatecfg_counts[2]} drifted")
+    print(f"first-mismatch: {fmis_counts[0]} accuracy case(s) name a first "
+          f"mismatch, {fmis_counts[1]} recomputed from the tokens, "
+          f"{fmis_counts[2]} contradicted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
