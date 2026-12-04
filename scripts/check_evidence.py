@@ -9330,6 +9330,179 @@ def check_registry_headline(rep, paths, reghead_counts=None):
                 md_path, f':{line}')
 
 
+
+A90_DOC = 'benchmarks/BENCHMARK.md'
+A90_BENCH = 'benchmarks/bench_cpu.py'
+A90_REPORT = 'benchmarks/make_report.py'
+A90_FIGS = 'benchmarks/results/figs'
+A90_FIGURES = ('s1_threads', 's2_batch', 's3_prompt')
+
+
+def _a90_arg_defaults(text):
+    """``add_argument('--flag', ..., default=X)`` -> {flag: literal X}."""
+    import ast
+    out = {}
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return out
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not (isinstance(func, ast.Attribute) and func.attr == 'add_argument'):
+            continue
+        if not node.args or not isinstance(node.args[0], ast.Constant):
+            continue
+        flag = node.args[0].value
+        if not isinstance(flag, str):
+            continue
+        for kw in node.keywords:
+            if kw.arg != 'default':
+                continue
+            try:
+                out[flag] = ast.literal_eval(kw.value)
+            except (ValueError, SyntaxError, TypeError):
+                pass
+    return out
+
+
+def _a90_func_defaults(text, func_name):
+    """Literal defaults declared on ``def func_name(...)`` -> {arg: literal}."""
+    import ast
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == func_name:
+            out = {}
+            args = node.args
+            positional = args.args[len(args.args) - len(args.defaults):]
+            pairs = list(zip(positional, args.defaults))
+            pairs += [(a, d) for a, d in zip(args.kwonlyargs, args.kw_defaults)
+                      if d is not None]
+            for arg, default in pairs:
+                try:
+                    out[arg.arg] = ast.literal_eval(default)
+                except (ValueError, SyntaxError, TypeError):
+                    pass
+            return out
+    return {}
+
+
+def check_benchmark_doc(rep, paths, bmdoc_counts=None):
+    """A90: the benchmark protocol page must still describe the code it documents.
+
+    ``benchmarks/BENCHMARK.md`` opens with the machine, the model and the
+    harness contract a reader needs to believe the numbers: how many repetitions
+    a point gets, what the KV pool is worth, which ITL budget the SLO section
+    uses, and which three figures the report draws.  Every one of those is a
+    literal in the code -- ``benchmarks/bench_cpu.py``'s argparse defaults, the
+    ``itl_slo_ms`` default of ``benchmarks/make_report.py``'s ``render_report``
+    -- and nothing re-read the prose after the constants moved, so the page a
+    reviewer reads first can quietly describe a harness that no longer exists.
+    This arm re-derives each documented value from the source text (parsed as an
+    AST, never imported) and requires the prose to match; a documented figure
+    whose SVG is gone, or an SVG that has grown a matplotlib header the page
+    promises is absent, is drift too.  A sentence that was deleted is skipped
+    rather than passed, so silence is never mistaken for agreement.
+    """
+    bmdoc_counts = bmdoc_counts if bmdoc_counts is not None else []
+    bmdoc_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    doc_path = os.path.join(repo, A90_DOC)
+    try:
+        with open(doc_path, encoding='utf-8') as f:
+            doc = f.read()
+    except OSError:
+        add(rep, '-', 'WARN', 'A90-benchmark-doc-unreadable',
+            'benchmarks/BENCHMARK.md is missing or unreadable, so the harness contract it '
+            'states (repetitions, KV pool, ITL budget, figure set) cannot be compared with '
+            'the code that now defines it', doc_path)
+        return
+    bmdoc_counts[0] = len(doc.splitlines())
+
+    flags, report = {}, {}
+    try:
+        with open(os.path.join(repo, A90_BENCH), encoding='utf-8') as f:
+            flags = _a90_arg_defaults(f.read())
+    except OSError:
+        flags = {}
+    try:
+        with open(os.path.join(repo, A90_REPORT), encoding='utf-8') as f:
+            report = _a90_func_defaults(f.read(), 'render_report')
+    except OSError:
+        report = {}
+
+    numeric = (
+        ('reps-default', r'`--reps N`[^\n]*?（默认 (\d+)）', flags.get('--reps'),
+         'how many repetitions a timing point gets'),
+        ('kvcache-blocks', r'`num_kvcache_blocks = (\d+)`',
+         flags.get('--num-kvcache-blocks'), 'the KV pool the stress matrix pins'),
+        ('kvcache-block-size', r'`block_size = (\d+)`',
+         flags.get('--kvcache-block-size'), 'the KV block size the stress matrix pins'),
+        ('itl-slo', r'ITL p99 ≤ (\d+) ms', report.get('itl_slo_ms'),
+         'the ITL budget the SLO verdict is computed against'),
+    )
+    for key, pattern, want, what in numeric:
+        m = re.search(pattern, doc)
+        if not m or want is None:
+            continue
+        bmdoc_counts[1] += 1
+        said = int(m.group(1))
+        if abs(float(said) - float(want)) > 1e-9:
+            bmdoc_counts[2] += 1
+            add(rep, '-', 'WARN', 'A90-benchmark-doc-drift',
+                f"benchmarks/BENCHMARK.md states {what} as {said} but the code that defines "
+                f"it now uses {want}; the protocol page is the contract a reader checks the "
+                f"published numbers against, so it has to carry the live value",
+                doc_path, f':{doc[:m.start()].count(chr(10)) + 1}')
+
+    m = re.search(r'`--threads N`[\s\S]{0,120}?默认跟随 torch', doc)
+    if m and flags.get('--threads') is not None:
+        bmdoc_counts[1] += 1
+        if flags.get('--threads') != 0:
+            bmdoc_counts[2] += 1
+            add(rep, '-', 'WARN', 'A90-benchmark-doc-drift',
+                "benchmarks/BENCHMARK.md says the --threads default follows torch, which is "
+                f"what a default of 0 means, but the parser now defaults to "
+                f"{flags.get('--threads')}; a page promising 'unset means torch decides' "
+                f"while the harness pins a thread count misreports every published sweep",
+                doc_path, f':{doc[:m.start()].count(chr(10)) + 1}')
+
+    m = re.search(r'图固定三张[^\n]*', doc)
+    if m:
+        bmdoc_counts[1] += 1
+        figs = os.path.join(repo, A90_FIGS)
+        for name in A90_FIGURES:
+            path = os.path.join(figs, name + '.svg')
+            if not os.path.isfile(path):
+                bmdoc_counts[2] += 1
+                add(rep, '-', 'WARN', 'A90-benchmark-doc-drift',
+                    f"benchmarks/BENCHMARK.md promises the fixed figure set "
+                    f"{', '.join(A90_FIGURES)} but {A90_FIGS}/{name}.svg is not in the tree, "
+                    f"so the page points a reader at a picture that no longer ships",
+                    doc_path, f':{doc[:m.start()].count(chr(10)) + 1}')
+                continue
+            try:
+                with open(path, encoding='utf-8', errors='replace') as f:
+                    svg = f.read(4096)
+            except OSError:
+                svg = ''
+            if 'matplotlib' in svg:
+                bmdoc_counts[2] += 1
+                add(rep, '-', 'WARN', 'A90-benchmark-doc-drift',
+                    f"benchmarks/BENCHMARK.md states the figures are hand-written SVG with no "
+                    f"matplotlib, but {A90_FIGS}/{name}.svg carries a matplotlib header; the "
+                    f"page's claim about how the pictures are produced is part of its "
+                    f"reproducibility story",
+                    path)
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -10209,7 +10382,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         restab_counts=None,
         vidx_counts=None,
         resrep_counts=None,
-        reghead_counts=None):
+        reghead_counts=None,
+        bmdoc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -10369,6 +10543,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     resrep_counts[:] = [0, 0, 0]
     reghead_counts = reghead_counts if reghead_counts is not None else []
     reghead_counts[:] = [0, 0, 0]
+    bmdoc_counts = bmdoc_counts if bmdoc_counts is not None else []
+    bmdoc_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -10551,6 +10727,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_results_report(rep, paths, resrep_counts)
     # A89 binds the G4 page header counts to the JSON tallies.
     check_registry_headline(rep, paths, reghead_counts)
+    check_benchmark_doc(rep, paths, bmdoc_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -10702,6 +10879,7 @@ def main(argv=None):
     vidx_counts = []
     resrep_counts = []
     reghead_counts = []
+    bmdoc_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -10744,7 +10922,8 @@ def main(argv=None):
         aacal_counts=aacal_counts, pfappend_counts=pfappend_counts,
         ratio_counts=ratio_counts, restab_counts=restab_counts,
         vidx_counts=vidx_counts, resrep_counts=resrep_counts,
-        reghead_counts=reghead_counts)
+        reghead_counts=reghead_counts,
+        bmdoc_counts=bmdoc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -10932,6 +11111,9 @@ def main(argv=None):
     print(f"registry-headline: {reghead_counts[0]} line(s) read, "
           f"{reghead_counts[1]} count claim(s) compared with gate_registry.json, "
           f"{reghead_counts[2]} drift")
+    print(f"benchmark-doc: {bmdoc_counts[0]} line(s) read, "
+          f"{bmdoc_counts[1]} harness claim(s) compared with bench_cpu.py/make_report.py, "
+          f"{bmdoc_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
