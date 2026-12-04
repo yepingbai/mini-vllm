@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 484**
+- accepted / 总轮次：**11 / 485**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -506,6 +506,7 @@
 | 482 | `160002` | 2026-12-04T16:00:59 | rejected | 1.000 | — → — | — → — | — → — | None/None | a row must keep the rounds its own config declares, numbered 1..N; 60 rows, 120 identities, 0 drift; 9 tests; nothing measured, perf lanes closed since 152040 |
 | 483 | `161001` | 2026-12-04T16:10:52 | rejected | 1.000 | — → — | — → — | — → — | None/None | every stored round must carry each declared case and an index; 60 rows, 240 entries, 960 identities, 0 drift; 9 tests; nothing measured, perf lanes closed since 152040 |
 | 484 | `162003` | 2026-12-04T16:20:52 | rejected | 1.000 | — → — | — → — | — → — | None/None | the golden workload must match the design its own fields declare; 25 identities, 0 drift; 9 tests; nothing measured, perf lanes closed since 152040 |
+| 485 | `163002-r2` | 2026-12-04T16:33:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety: the A/A calibration's own arithmetic holds -- envelope n/min/max are the max of its 4 draws (max 1.0290213670611388), every pooled index is the cube root of its three pooled case ratios, every case rho is the geomean of its per-round ratios, and each displayed 4dp case value matches its pooled ratio; 35 identities replayed, 0 drift. No engine, gate, threshold or golden change; nothing measured. |
 
 ## 读图规则
 

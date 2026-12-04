@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T16:22:42+0800",
+ "generated_at": "2026-12-04T16:35:35+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "2c221316",
-  "head_subject": "bench: publish artifacts for 162003 (v011)"
+  "branch": "bench-dev-improved-163002-r2-agent1",
+  "head_sha": "1ba1a2fc",
+  "head_subject": "check: A83 replay the A/A calibration's own arithmetic"
  },
  "summary": {
-  "cycles": 484,
+  "cycles": 485,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5819,6 +5819,18 @@
    "n": 484,
    "run_id": "162003",
    "created_at": "2026-12-04T16:20:52+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 485,
+   "run_id": "163002-r2",
+   "created_at": "2026-12-04T16:33:53+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
