@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T16:12:47+0800",
+ "generated_at": "2026-12-04T16:12:49+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "9bc41aeb",
-  "head_subject": "cycle 161001: A81 every stored round must carry the declared cases"
+  "head_sha": "63fd39ad",
+  "head_subject": "bench: publish artifacts for 161001 (v011)"
  },
  "summary": {
   "cycles": 483,
