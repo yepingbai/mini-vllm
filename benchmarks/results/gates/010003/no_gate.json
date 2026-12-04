@@ -1,0 +1,57 @@
+{
+ "approved_proposal": "a gate's failure reason must quote the gate's own numbers",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "a49c9b5",
+ "branch": "bench-dev-improved-010003-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "README.md",
+  "tests/test_check_evidence_failure_reason_numbers.py",
+  "benchmarks/results/gates/010003/proposals_decision.json",
+  "benchmarks/results/gates/010003/pytest.json",
+  "benchmarks/results/gates/010003/no_gate.json",
+  ".orchestrator/proposals/010003/",
+  "benchmarks/ledger/010003.json"
+ ],
+ "cycle": "010003",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: every gate reason line quotes its own index and bar -- 17 lines, 33 numbers, 0 contradicted.",
+ "one_variable": "whether the perf_index and threshold printed in gate.json failure_reasons equal the file's own perf_index (at the printed precision) and min_perf_index: the reason sentence is the artifact's own voice -- what the ledger prose, the dashboard and every post-mortem repeat, and what a reader checks the decision against -- and while A65 recomputes a stored perf_index from the same file's ratios and the verdict arm parses the decision, the numbers embedded in the reason text were never compared with the fields beside them, so a line quoting a friendlier index, or a bar from an older gate rule, documents a refusal the file's own numbers do not support. The arm requires the quoted index (rounded to its printed decimals) and the quoted bar; 17 reason lines quote the pair, 33 numbers compared, 0 contradicted; 8 tests; no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "010003-failure-reason-numbers",
+  "approved_round": "release-safety",
+  "filed": [
+   "010003-failure-reason-numbers"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "gate.json perf_index from its own metrics ratios: already owned by A65.",
+   "gate.json perf_index against the median of its rounds: measured, 10 of the 12 files that store a rounds array disagree, so the index is pooled rather than a median of round indexes and there is no identity to assert.",
+   "test_suite.delta against passed-baseline: already owned by A48.",
+   "passed-baseline against len(new_tests): measured, false by design (a row names a test file, not a test count), 91 of 175 disagree.",
+   "the sample's median on both axes, its CV, the decode dual throughput and the accuracy ratio: landed in 002006 (A128), 003003 (A129), 004002 (A130), 005001-r2 (A131) and earlier as A66.",
+   "comparison.json's out_tok_s: measured, no closed form reproduces it in any archived comparison.",
+   "a cycle's new_tests against its own changed_files: landed in 000001 as A127.",
+   "row created_at against the clock time in its run_id: measured in 001001, two midnight-crossing rows make it false."
+  ],
+  "record": "benchmarks/results/gates/010003/proposals_decision.json"
+ },
+ "reason": "whether the perf_index and threshold printed in gate.json failure_reasons equal the file's own perf_index (at the printed precision) and min_perf_index: the reason sentence is the artifact's own voice -- what the ledger prose, the dashboard and every post-mortem repeat, and what a reader checks the decision against -- and while A65 recomputes a stored perf_index from the same file's ratios and the verdict arm parses the decision, the numbers embedded in the reason text were never compared with the fields beside them, so a line quoting a friendlier index, or a bar from an older gate rule, documents a refusal the file's own numbers do not support. The arm requires the quoted index (rounded to its printed decimals) and the quoted bar; 17 reason lines quote the pair, 33 numbers compared, 0 contradicted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/010003/pytest.json",
+  "baseline": 2272,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-010003-agent1 with the failure-reason arm in place (2280 = 2272 baseline, which already carries A77-A131, + 8 new tests).",
+  "passed": 2280,
+  "raw": "2280 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched scripts/check_evidence.py and one new test file; the only other edit is one README number, which A119 requires to follow the collected count. git status --porcelain otherwise shows this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

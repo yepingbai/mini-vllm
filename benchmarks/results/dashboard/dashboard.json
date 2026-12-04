@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T00:53:22+0800",
+ "generated_at": "2026-12-05T01:01:40+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "bc15986c",
-  "head_subject": "bench: record cycle 005001-r2 (no_gate, rejected) -- A131 token agreement"
+  "branch": "bench-dev-improved-010003-agent1",
+  "head_sha": "3b1fdbac",
+  "head_subject": "check_evidence(A132): a gate's failure reason must quote the gate's own numbers"
  },
  "summary": {
-  "cycles": 535,
+  "cycles": 536,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6431,6 +6431,18 @@
    "n": 535,
    "run_id": "005001-r2",
    "created_at": "2026-12-05T00:51:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 536,
+   "run_id": "010003",
+   "created_at": "2026-12-05T01:01:39+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
