@@ -43,7 +43,7 @@ Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 A8 refuses a named path that does not exist and A9 a whole-archive root that
 yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
-import argparse, csv, datetime, hashlib, html as _html, json, math, os, platform, random, re, statistics, subprocess, sys, time
+import argparse, csv, datetime, glob, hashlib, html as _html, json, math, os, platform, random, re, statistics, subprocess, sys, time
 GEN2, BAR = "180002", 1.03
 # A15: the sentinel an operator/run_gate writes while a gate dir is being staged.
 # It is a DECLARATION that the dir is not evidence yet; it is only honoured when no
@@ -10056,6 +10056,64 @@ def check_prompt_commands(rep, paths, pcmd_counts=None):
         _doc_command_drift(rep, repo, label, calls, 'A101-prompt-command-drift', pcmd_counts)
 
 
+
+A102_DOCS_GLOB = 'docs/*.md'
+A102_COVERED = frozenset((A100_ROOT,) + A101_DOCS)
+
+
+def _a102_doc_call_map(path):
+    """Map script -> flags a document invokes, from its fences *and* its spans."""
+    try:
+        with open(path, encoding='utf-8') as f:
+            doc = f.read()
+    except OSError:
+        return None
+    chunks = [body for lang, body in A100_FENCE.findall(doc)
+              if lang in ('bash', 'sh', 'shell', '')]
+    chunks.extend(A101_SPAN.findall(doc))
+    calls = {}
+    for chunk in chunks:
+        for script, rest in A100_CALL.findall(chunk.replace('\\\n', ' ')):
+            calls.setdefault(script, set()).update(A100_FLAG.findall(rest))
+    return calls
+
+
+def check_docs_commands(rep, paths, dcmd_counts=None):
+    """A102: every remaining docs/*.md command must still be runnable.
+
+    A100 reads only ``CYCLE_RUNBOOK.md``'s fenced blocks and A101 only the two
+    instruction documents' inline spans, so the rest of ``docs/`` -- the release
+    standard among them -- spells commands no arm has ever re-read: a flag
+    renamed in ``bench_cpu.py`` or ``run_gate.py`` leaves the document that
+    defines the release procedure ordering a command the script now rejects.
+    This arm walks every ``docs/*.md`` those two do not cover, reads fences and
+    spans alike, and checks each ``--flag`` against the script's
+    ``add_argument("--flag")`` calls, so the union of A100/A101/A102 re-reads
+    every documented script invocation in ``docs/``.
+    """
+    dcmd_counts = dcmd_counts if dcmd_counts is not None else []
+    dcmd_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    docs = sorted(os.path.basename(p) for p in glob.glob(os.path.join(repo, A102_DOCS_GLOB)))
+    if not docs:
+        return
+    for name in docs:
+        label = 'docs/' + name
+        if label in A102_COVERED:
+            continue
+        doc = os.path.join(repo, label)
+        calls = _a102_doc_call_map(doc)
+        if calls is None:
+            dcmd_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A102-docs-command-drift',
+                f'{label} cannot be read, so the commands it documents are unchecked', doc)
+            continue
+        _doc_command_drift(rep, repo, label, calls, 'A102-docs-command-drift', dcmd_counts)
+
+
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
     """A99: evidence inside ``gates/<cycle>/`` must name that cycle, not another.
 
@@ -11295,7 +11353,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         dboard_counts=None,
         dirid_counts=None,
         rbook_counts=None,
-        pcmd_counts=None):
+        pcmd_counts=None,
+        dcmd_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -11477,6 +11536,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     rbook_counts[:] = [0, 0, 0]
     pcmd_counts = pcmd_counts if pcmd_counts is not None else []
     pcmd_counts[:] = [0, 0, 0]
+    dcmd_counts = dcmd_counts if dcmd_counts is not None else []
+    dcmd_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -11670,6 +11731,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_dir_identity(rep, paths, dirid_counts)
     check_runbook_commands(rep, paths, rbook_counts)
     check_prompt_commands(rep, paths, pcmd_counts)
+    check_docs_commands(rep, paths, dcmd_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -11832,6 +11894,7 @@ def main(argv=None):
     dirid_counts = []
     rbook_counts = []
     pcmd_counts = []
+    dcmd_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -11885,7 +11948,8 @@ def main(argv=None):
         dboard_counts=dboard_counts,
         dirid_counts=dirid_counts,
         rbook_counts=rbook_counts,
-        pcmd_counts=pcmd_counts)
+        pcmd_counts=pcmd_counts,
+        dcmd_counts=dcmd_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -12106,6 +12170,9 @@ def main(argv=None):
     print(f"prompt-commands: {pcmd_counts[0]} documented script(s) read, "
           f"{pcmd_counts[1]} documented flag(s) checked against their argparse, "
           f"{pcmd_counts[2]} drift")
+    print(f"docs-commands: {dcmd_counts[0]} documented script(s) read, "
+          f"{dcmd_counts[1]} documented flag(s) checked against their argparse, "
+          f"{dcmd_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
