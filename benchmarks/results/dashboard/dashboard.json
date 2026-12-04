@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-05T01:11:14+0800",
+ "generated_at": "2026-12-05T01:13:27+0800",
  "git": {
-  "branch": "bench-dev-improved-011001-r2-agent1",
-  "head_sha": "b9ab87e6",
-  "head_subject": "check_evidence(A133): a cell's latency sample and throughput sample must be one run"
+  "branch": "prerelease",
+  "head_sha": "189d5abc",
+  "head_subject": "bench: record cycle 011001-r2 (no_gate, rejected) -- A133 sample pairing"
  },
  "summary": {
   "cycles": 537,
