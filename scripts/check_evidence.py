@@ -8966,6 +8966,186 @@ def check_registry_table(rep, paths, restab_counts=None):
                        f"the file it summarises lets every row above it stand for another ledger",
                   'digest')
 
+A87_VERSIONS_DIR = os.path.join('benchmarks', 'results', 'versions')
+A87_VERSIONS_INDEX = os.path.join(A87_VERSIONS_DIR, 'index.json')
+A87_CASES = ('decode_b1', 'decode_b8', 'prefill_512')
+A87_STR_FIELDS = ('run_id', 'created_at', 'candidate_sha', 'proposal_id')
+A87_TOL = 1e-9
+
+
+def _a87_number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value)
+
+
+def _a87_same(want, got, tol=A87_TOL):
+    a, b = _a87_number(want), _a87_number(got)
+    if a is None or b is None:
+        return want == got
+    return abs(a - b) <= tol * max(1.0, abs(a), abs(b))
+
+
+def _a87_read(path):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def check_versions_index(rep, paths, vidx_counts=None):
+    """A87: the versions catalogue must be the projection of the bundles it lists.
+
+    ``benchmarks/results/versions/index.json`` is the listing the published live
+    dashboard fetches: per accepted version, the run id, the cycle, the perf
+    index, the running cumulative product and the three case triples, beside the
+    ``vNNN/manifest.json`` that publish wrote.  A13's own docstring lists
+    index.json among the derived artifacts it never opens, and no arm read it at
+    all -- ``prelease_publish --check``'s freshness set does not include it, and
+    the only ``index.json`` a checker opened was ``dashboard/ledger-index.json``
+    (A26's different file).  A hand-edited catalogue, or one left behind by a
+    bundle that was rewritten after it, would leave the page a reviewer reads
+    the accepted curve from disagreeing with the bundles beside it in silence.
+
+    A87 re-derives, per entry, the 7 catalogue scalars and the 9 case numbers
+    from the manifest in the same directory, replays the cumulative product of
+    the perf-index prefix against every entry's ``cumulative``, and checks the
+    catalogue's own shape: count == len(versions) == the bundle dirs on disk,
+    latest == the last entry == the newest dir, versions and run ids unique and
+    ordered, cycles strictly ascending, no phantom entry and no unlisted bundle.
+    It writes nothing; a missing index beside live bundles is reported, never
+    skipped silently.
+
+    ``vidx_counts`` is [bundles read, identities compared, drift].
+    """
+    vidx_counts = vidx_counts if vidx_counts is not None else []
+    vidx_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    vdir = os.path.join(repo, A87_VERSIONS_DIR)
+    ipath = os.path.join(repo, A87_VERSIONS_INDEX)
+    try:
+        bundles = sorted(d for d in os.listdir(vdir)
+                         if d.startswith('v') and d[1:].isdigit()
+                         and os.path.isdir(os.path.join(vdir, d)))
+    except OSError:
+        return
+    vidx_counts[0] = len(bundles)
+
+    def wrong(ver, msg, key):
+        vidx_counts[2] += 1
+        add(rep, ver, 'WARN', 'A87-versions-index-drift', msg, ipath,
+            loc(ipath, f'"version": "{ver}"', str(key)) or loc(ipath, '[', '"versions"'))
+
+    idx = _a87_read(ipath)
+    if not isinstance(idx, dict) or not isinstance(idx.get('versions'), list):
+        if bundles:
+            vidx_counts[2] += 1
+            add(rep, '-', 'WARN', 'A87-versions-index-unreadable',
+                f"benchmarks/results/versions/ holds {len(bundles)} bundle(s) but "
+                f"benchmarks/results/versions/index.json is absent, unreadable or carries no "
+                f"'versions' list; the catalogue is the listing the published dashboard fetches, "
+                f"so a catalogue that cannot be read leaves every bundle it should name unreachable "
+                f"with nothing to say so", ipath, loc(ipath, '"versions"'))
+        return
+    entries = idx['versions']
+
+    # the catalogue's own shape, before any entry is trusted
+    vidx_counts[1] += 1
+    if idx.get('count') != len(entries):
+        wrong('-', f"benchmarks/results/versions/index.json says count={idx.get('count')!r} but "
+                   f"lists {len(entries)} entr(ies); the count is the page's own statement of how "
+                   f"many accepted versions exist", 'count')
+    vidx_counts[1] += 1
+    if idx.get('count') != len(bundles):
+        wrong('-', f"benchmarks/results/versions/index.json says count={idx.get('count')!r} but "
+                   f"benchmarks/results/versions/ holds {len(bundles)} bundle dir(s); a catalogue "
+                   f"whose own total disagrees with the tree is not a projection of it", 'count-dirs')
+    names = [str(e.get('version')) for e in entries if isinstance(e, dict)]
+    vidx_counts[1] += 1
+    if names != bundles:
+        wrong('-', f"benchmarks/results/versions/index.json lists {names} but the bundle dirs on "
+                   f"disk are {bundles}; the catalogue must name exactly the bundles publish wrote, "
+                   f"in order", 'coverage')
+    vidx_counts[1] += 1
+    if len(set(names)) != len(names):
+        wrong('-', f"benchmarks/results/versions/index.json lists a version more than once ({names}); "
+                   f"the catalogue is an index, so a duplicated entry makes one bundle stand for two "
+                   f"accepted cycles", 'unique-version')
+    vidx_counts[1] += 1
+    if names != sorted(names):
+        wrong('-', f"benchmarks/results/versions/index.json is not in ascending version order "
+                   f"({names}); the dashboard plots the accepted curve in list order, so an unorderd "
+                   f"catalogue draws the curve out of sequence", 'order')
+    vidx_counts[1] += 1
+    last = names[-1] if names else None
+    if idx.get('latest') != last or (bundles and idx.get('latest') != bundles[-1]):
+        wrong('-', f"benchmarks/results/versions/index.json says latest={idx.get('latest')!r} but "
+                   f"its last entry is {last!r} and the newest bundle dir is "
+                   f"{(bundles[-1] if bundles else None)!r}; 'latest' is what the page shows as the "
+                   f"current accepted version", 'latest')
+    run_ids = [str(e.get('run_id')) for e in entries if isinstance(e, dict)]
+    vidx_counts[1] += 1
+    if len(set(run_ids)) != len(run_ids):
+        wrong('-', f"benchmarks/results/versions/index.json names a run id more than once "
+                   f"({run_ids}); one cycle cannot be two accepted versions", 'unique-run-id')
+    cycles = [e.get('cycle') for e in entries if isinstance(e, dict)]
+    vidx_counts[1] += 1
+    if not all(isinstance(c, int) and not isinstance(c, bool) for c in cycles) or             cycles != sorted(cycles) or len(set(cycles)) != len(cycles):
+        wrong('-', f"benchmarks/results/versions/index.json's cycles {cycles} are not strictly "
+                   f"ascending integers; an accepted version is one cycle, and the catalogue's order "
+                   f"is the release order", 'cycles')
+
+    prefix = 1.0
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        ver = str(entry.get('version'))
+        man = _a87_read(os.path.join(vdir, ver, 'manifest.json'))
+        if not isinstance(man, dict):
+            wrong(ver, f"benchmarks/results/versions/index.json lists {ver!r} but "
+                       f"{A87_VERSIONS_DIR}/{ver}/manifest.json is absent or unreadable; the entry "
+                       f"is then a claim with nothing behind it", 'manifest')
+            continue
+        for key in A87_STR_FIELDS:
+            vidx_counts[1] += 1
+            if str(entry.get(key)) != str(man.get(key)):
+                wrong(ver, f"benchmarks/results/versions/index.json says {key}="
+                           f"{entry.get(key)!r} for {ver} but its manifest.json says "
+                           f"{man.get(key)!r}; the catalogue restates the bundle, so a field it "
+                           f"asserts on its own authority has to be the bundle's value", key)
+        for key in ('cycle', 'perf_index', 'cumulative'):
+            vidx_counts[1] += 1
+            if not _a87_same(man.get(key), entry.get(key)):
+                wrong(ver, f"benchmarks/results/versions/index.json says {key}="
+                           f"{entry.get(key)!r} for {ver} but its manifest.json says "
+                           f"{man.get(key)!r}", key)
+        idx_cases = entry.get('cases') if isinstance(entry.get('cases'), dict) else {}
+        man_cases = man.get('cases') if isinstance(man.get('cases'), dict) else {}
+        for case in A87_CASES:
+            a = idx_cases.get(case) if isinstance(idx_cases.get(case), dict) else {}
+            b = man_cases.get(case) if isinstance(man_cases.get(case), dict) else {}
+            for field in ('baseline', 'candidate', 'ratio'):
+                vidx_counts[1] += 1
+                if not _a87_same(b.get(field), a.get(field)):
+                    wrong(ver, f"benchmarks/results/versions/index.json says "
+                               f"{case}.{field}={a.get(field)!r} for {ver} but its manifest.json "
+                               f"says {b.get(field)!r}; the catalogue is what the accepted curve is "
+                               f"drawn from", f'{case}.{field}')
+        index = _a87_number(entry.get('perf_index'))
+        prefix = prefix * index if index is not None else None
+        vidx_counts[1] += 1
+        if prefix is not None and not _a87_same(prefix, entry.get('cumulative')):
+            wrong(ver, f"benchmarks/results/versions/index.json says {ver}'s cumulative is "
+                       f"{entry.get('cumulative')!r}, but the product of the perf_index values up to "
+                       f"and including it is {prefix!r}; the cumulative is the chain multiplier the "
+                       f"dashboard headlines, so it must be the prefix product of the entries above "
+                       f"it", 'cumulative-prefix')
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -9842,7 +10022,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ttft_counts=None, tput_counts=None, scount_counts=None,
         rounds_counts=None, rcomp_counts=None, gdesign_counts=None,
         aacal_counts=None, pfappend_counts=None, ratio_counts=None,
-        restab_counts=None):
+        restab_counts=None,
+        vidx_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -9996,6 +10177,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     ratio_counts[:] = [0, 0, 0]
     restab_counts = restab_counts if restab_counts is not None else []
     restab_counts[:] = [0, 0, 0]
+    vidx_counts = vidx_counts if vidx_counts is not None else []
+    vidx_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -10172,6 +10355,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_post_freeze_append(rep, paths, pfappend_counts)
     check_ratio_arithmetic(rep, paths, ratio_counts)
     check_registry_table(rep, paths, restab_counts)
+    # A87 binds the versions catalogue to the bundles it lists.
+    check_versions_index(rep, paths, vidx_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -10320,6 +10505,7 @@ def main(argv=None):
     pfappend_counts = []
     ratio_counts = []
     restab_counts = []
+    vidx_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -10360,7 +10546,8 @@ def main(argv=None):
         scount_counts=scount_counts, rounds_counts=rounds_counts,
         rcomp_counts=rcomp_counts, gdesign_counts=gdesign_counts,
         aacal_counts=aacal_counts, pfappend_counts=pfappend_counts,
-        ratio_counts=ratio_counts, restab_counts=restab_counts)
+        ratio_counts=ratio_counts, restab_counts=restab_counts,
+        vidx_counts=vidx_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -10539,6 +10726,9 @@ def main(argv=None):
           f"{ratio_counts[1]} quotient(s) replayed, {ratio_counts[2]} drift")
     print(f"registry-table: {restab_counts[0]} table row(s) read, "
           f"{restab_counts[1]} cell(s) compared, {restab_counts[2]} drift")
+    print(f"versions-index: {vidx_counts[0]} bundle(s) read, "
+          f"{vidx_counts[1]} identit(ies) replayed from the manifests, "
+          f"{vidx_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
