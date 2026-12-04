@@ -13226,6 +13226,74 @@ def check_row_decision_gate(rep, paths, decgate_counts=None):
             path, loc(path, '"G3_performance"'))
 
 
+def check_comparison_round_cases(rep, paths, cmprnd_counts=None):
+    """A151: a comparison round must state the three ratios its index divides.
+
+    ``comparison.json`` states each pass twice: as one entry of ``rounds`` with
+    that pass's three case ratios and its own ``perf_index``, and again pooled in
+    ``metrics``.  A65 divides a round's ratios into the round's index, and its
+    docstring is explicit about the hole it leaves: "A round that lost a case, or
+    a ratio that is not a usable positive number, is skipped rather than guessed".
+    Nothing else walks those entries -- A80's inventory and count live in the
+    ledger and read the *row's* stored rounds, not the artifact's -- so a round
+    that had lost ``prefill_512`` would simply drop out of A65's arithmetic and
+    the file would keep claiming a four-pass run whose every pass was checked on
+    two limbs.
+
+    The arm requires every entry of a comparison's ``rounds`` array to state a
+    finite number for ``decode_b1``, ``decode_b8`` and ``prefill_512`` -- the
+    three cases the round's index and the release's index are defined over.  A
+    file with no ``rounds`` array, or a ``rounds`` that is not a list, is left to
+    A12's required-field check.
+
+    ``cmprnd_counts`` is [comparisons read, round entries compared, drifted].
+    """
+    cmprnd_counts = cmprnd_counts if cmprnd_counts is not None else []
+    cmprnd_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    want = A65_CASES
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        rounds = data.get("rounds")
+        if not isinstance(rounds, list):
+            continue
+        cmprnd_counts[0] += 1
+        for ent in rounds:
+            if not isinstance(ent, dict):
+                continue
+            cmprnd_counts[1] += 1
+            lost = [case for case in want
+                    if not isinstance(ent.get(case), (int, float))
+                    or isinstance(ent.get(case), bool)
+                    or not math.isfinite(ent.get(case))]
+            if not lost:
+                continue
+            cmprnd_counts[2] += 1
+            add(rep, name, "WARN", "A151-comparison-round-cases",
+                "%s round %r states no usable %s; A65 divides a round's three case "
+                "ratios into its index and skips a round that lost a case, so this "
+                "pass would leave the arithmetic without a word while the file still "
+                "claims the round -- the artifact is immutable, so the drift stays "
+                "advisory"
+                % (name, ent.get("round"), ", ".join(lost)),
+                path, loc(path, '"rounds"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -15302,7 +15370,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         csvcov_counts=None, mancov_counts=None, rawcov_counts=None,
         rawshape_counts=None, accexact_counts=None, cmpshape_counts=None,
         cmpside_counts=None,
-        decgate_counts=None):
+        decgate_counts=None,
+        cmprnd_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -15746,6 +15815,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_comparison_metric_shape(rep, paths, cmpshape_counts)
     check_comparison_side_shape(rep, paths, cmpside_counts)
     check_row_decision_gate(rep, paths, decgate_counts)
+    check_comparison_round_cases(rep, paths, cmprnd_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -15957,6 +16027,7 @@ def main(argv=None):
     cmpshape_counts = []
     cmpside_counts = []
     decgate_counts = []
+    cmprnd_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -16057,7 +16128,8 @@ def main(argv=None):
         accexact_counts=accexact_counts,
         cmpshape_counts=cmpshape_counts,
         cmpside_counts=cmpside_counts,
-        decgate_counts=decgate_counts)
+        decgate_counts=decgate_counts,
+        cmprnd_counts=cmprnd_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -16403,6 +16475,9 @@ def main(argv=None):
     print(f"row-decision-gate: {decgate_counts[0]} row(s) read, "
           f"{decgate_counts[1]} G3 bit(s) compared with the row's own decision, "
           f"{decgate_counts[2]} drifted")
+    print(f"comparison-round-cases: {cmprnd_counts[0]} comparison(s) read, "
+          f"{cmprnd_counts[1]} round entr(ies) compared with the three cases their "
+          f"index divides, {cmprnd_counts[2]} drifted")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
