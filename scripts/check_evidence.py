@@ -7041,6 +7041,131 @@ def check_surviving_samples(rep, paths, surv_counts=None):
                         pool[value] -= 1
 
 
+A70_FLAGS = (
+    # (the flag the command line recorded, the config key it should describe)
+    ("--reps", "reps"),
+    ("--rounds", "rounds"),
+)
+
+
+def _a70_flags(argv):
+    """``argv`` as a dict; a bare flag (``--accuracy``) keeps ``True``."""
+    out = {}
+    index = 0
+    while index < len(argv):
+        text = str(argv[index])
+        if not text.startswith('--'):
+            index += 1
+            continue
+        if '=' in text:
+            key, value = text.split('=', 1)
+            out[key] = value
+        elif index + 1 < len(argv) and not str(argv[index + 1]).startswith('--'):
+            out[text] = str(argv[index + 1])
+            index += 1
+        else:
+            out[text] = True
+        index += 1
+    return out
+
+
+def _a70_int(value):
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def check_gate_command(rep, paths, cmd_counts=None):
+    """A70: the command line a row recorded must be the run its config describes.
+
+    ``provenance.argv`` is the archive's only record of *how* a gate was
+    invoked, and ``config`` is the archive's only record of what that invocation
+    meant: reps, rounds and whether accuracy ran.  Two of the seventeen readers
+    of ``argv`` in this file take a single flag out of it -- ``--baseline-ref``
+    and ``--model`` -- and nothing compared the rest with ``config``.  A row
+    whose command line said ``--rounds 2`` while its config and its ``rounds``
+    array both said 4 would have a dispersion estimate and a consistency check
+    computed over a run of half the length the row claims, and every arm would
+    still pass, because each number is internally consistent with the record
+    that produced it.
+
+    The arm therefore asks four things of every row that keeps both a command
+    line and a config: ``--reps`` must be ``config.reps``, ``--rounds`` must be
+    ``config.rounds``, the presence of ``--accuracy`` must match
+    ``config.accuracy``, and ``config.rounds`` must be the number of round rows
+    the ledger actually stored.  Values are compared as recorded; a flag the
+    command line omits, or a config key the row does not carry, is skipped
+    rather than accused, because a legacy row only records what its writer knew.
+
+    ``cmd_counts`` is [rows with a command line, identities compared, drift].
+    """
+    cmd_counts = cmd_counts if cmd_counts is not None else []
+    cmd_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    if not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        run_id = d.get('run_id')
+        if not isinstance(run_id, str) or not run_id:
+            continue
+        provenance = d.get('provenance')
+        config = d.get('config')
+        if not isinstance(provenance, dict) or not isinstance(config, dict):
+            continue
+        argv = provenance.get('argv')
+        if not isinstance(argv, list):
+            continue
+        flags = _a70_flags(argv)
+        rounds = d.get('rounds')
+        cmd_counts[0] += 1
+        bad = []
+        for flag, key in A70_FLAGS:
+            said = _a70_int(flags.get(flag)) if flag in flags else None
+            want = _a70_int(config.get(key))
+            if said is None or want is None:
+                continue
+            cmd_counts[1] += 1
+            if said != want:
+                bad.append(f"{flag} {said} vs config.{key} {want}")
+        if '--accuracy' in flags or config.get('accuracy') is not None:
+            cmd_counts[1] += 1
+            if bool(flags.get('--accuracy')) != bool(config.get('accuracy')):
+                bad.append(f"--accuracy {'present' if flags.get('--accuracy') else 'absent'}"
+                           f" vs config.accuracy {config.get('accuracy')!r}")
+        if isinstance(rounds, list):
+            want = _a70_int(config.get('rounds'))
+            if want is not None:
+                cmd_counts[1] += 1
+                if len(rounds) != want:
+                    bad.append(f"config.rounds {want} vs {len(rounds)} stored round row(s)")
+        if not bad:
+            continue
+        cmd_counts[2] += len(bad)
+        add(rep, run_id, 'WARN', 'A70-gate-command-drift',
+            f"{run_id} records a command line and a config that disagree: "
+            f"{'; '.join(bad)}; the command line is the archive's only record of "
+            f"how the run was invoked, so a config the invocation does not "
+            f"describe leaves the rep count, the round count and the accuracy "
+            f"flag unverifiable -- the row is immutable, so the drift stays "
+            f"advisory",
+            rec, loc(rec, '"provenance"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -7911,7 +8036,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         newt_counts=None, newtn_counts=None, suitec_counts=None, accb_counts=None,
         perfb_counts=None, accc_counts=None, stdc_counts=None, stdt_counts=None,
         gatr_counts=None, dispr_counts=None, accr_counts=None,
-        accg_counts=None, surv_counts=None):
+        accg_counts=None, surv_counts=None, cmd_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -8031,6 +8156,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     accg_counts[:] = [0, 0, 0]
     surv_counts = surv_counts if surv_counts is not None else []
     surv_counts[:] = [0, 0, 0]
+    cmd_counts = cmd_counts if cmd_counts is not None else []
+    cmd_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -8182,6 +8309,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_accuracy_ground_truth(rep, paths, accg_counts)
     # A69 binds each gate's kept samples to the raw run archived beside it.
     check_surviving_samples(rep, paths, surv_counts)
+    # A70 binds the recorded command line to the config that describes the run.
+    check_gate_command(rep, paths, cmd_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -8313,6 +8442,7 @@ def main(argv=None):
     accr_counts = []
     accg_counts = []
     surv_counts = []
+    cmd_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -8344,7 +8474,7 @@ def main(argv=None):
         accc_counts=accc_counts, stdc_counts=stdc_counts, stdt_counts=stdt_counts,
         gatr_counts=gatr_counts, dispr_counts=dispr_counts,
         accr_counts=accr_counts, accg_counts=accg_counts,
-        surv_counts=surv_counts)
+        surv_counts=surv_counts, cmd_counts=cmd_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -8488,6 +8618,9 @@ def main(argv=None):
           f"{stdt_counts[2]} drift")
     print(f"surviving-samples: {surv_counts[0]} comparison(s) with a raw.json, "
           f"{surv_counts[1]} kept value(s) traced into it, {surv_counts[2]} not found")
+    print(f"gate-command: {cmd_counts[0]} row(s) with a recorded command line, "
+          f"{cmd_counts[1]} identit(ies) compared with the config beside it, "
+          f"{cmd_counts[2]} drift")
     print(f"accuracy-ground-truth: {accg_counts[0]} accuracy file(s) read, "
           f"{accg_counts[1]} claim(s) compared with benchmarks/golden/golden.json, "
           f"{accg_counts[2]} contradicted")
