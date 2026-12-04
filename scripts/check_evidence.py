@@ -10724,6 +10724,7 @@ def check_document_references(rep, paths, docref_counts=None):
 A111_DOCS = ('docs/DECISION_PACKET_GATE.md', 'docs/BALLOT_GATE.md')
 A111_PROPOSAL = re.compile(r'\b(PROPOSAL_[A-Z0-9_]+\.md)\b')
 
+A113_BASIS = re.compile(r'(?:ledger/|row\s+)(\d{6})')
 A112_BALLOT = 'docs/BALLOT_GATE.md'
 A112_COST = 'benchmarks/results/gates/143007/ballot_cost.json'
 A112_ROW = re.compile(r'^\|\s*\*{0,2}([A-E])(?:（[^）]*）)?\*{0,2}\s*\|')
@@ -10921,6 +10922,64 @@ def check_ballot_evidence(rep, paths, ballot_counts=None):
             continue
         claim('(prose)', field, float(stated.group(1)), float(expected) * scale, tol,
               f'{A112_BALLOT} §1 inputs')
+
+
+def check_basis_citations(rep, paths, basiscit_counts=None):
+    """A113: the ledger rows a gate artifact cites must exist in the archive.
+
+    A ``no_gate.json`` explains its ``b8_tok_s`` with ``b8_basis``, and that prose
+    names the row the number came from (``ledger/132037.json``, ``row 033005``).
+    Nothing reads those names: A6 resolves the paths a row lists in
+    ``changed_files``/``gate_artifact``, and A10 walks a row to its artifact, but
+    the citation inside the artifact's own prose is a string no checker opened, so
+    a row renamed or pruned after the fact leaves a B8 whose stated provenance
+    cannot be opened -- and the artifact still reads as evidence.  This arm
+    resolves every six-digit row id a ``no_gate.json``'s ``b8_basis`` names.
+    Only names of rows are claims here, not the numbers quoted beside them: the
+    prose sometimes quotes the median of a side's samples rather than the
+    ``primary_tok_s`` the label beside it names, so a numeric comparison would
+    need each writer's convention first (measured: 21 of 363 bases quote a value
+    a naive path read rejects).
+    """
+    basiscit_counts = basiscit_counts if basiscit_counts is not None else []
+    basiscit_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    if not (os.path.isdir(gates) and os.path.isdir(ledger)):
+        return
+    seen = set()
+    for name in sorted(os.listdir(gates)):
+        artifact = os.path.join(gates, name, 'no_gate.json')
+        if not os.path.isfile(artifact):
+            continue
+        try:
+            with open(artifact, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        basis = data.get('b8_basis')
+        if not isinstance(basis, str) or not basis:
+            continue
+        for cited in A113_BASIS.findall(basis):
+            basiscit_counts[0] += 1
+            if os.path.isfile(os.path.join(ledger, cited + '.json')):
+                basiscit_counts[1] += 1
+                continue
+            basiscit_counts[2] += 1
+            key = (name, cited)
+            if key in seen:
+                continue
+            seen.add(key)
+            add(rep, 'gates', 'WARN', 'A113-basis-citation',
+                f'{name}/no_gate.json cites ledger/{cited}.json as the source of its B8, but that '
+                f'row is not in the archive; the artifact states a provenance a reader cannot open',
+                artifact)
 
 
 def check_gate_dir_identity(rep, paths, dirid_counts=None):
@@ -12173,7 +12232,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         roster_counts=None,
         docref_counts=None,
         dref_counts=None,
-        ballot_counts=None):
+        ballot_counts=None,
+        basiscit_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -12579,6 +12639,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_document_references(rep, paths, docref_counts)
     check_decision_references(rep, paths, dref_counts)
     check_ballot_evidence(rep, paths, ballot_counts)
+    check_basis_citations(rep, paths, basiscit_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -12752,6 +12813,7 @@ def main(argv=None):
     docref_counts = []
     dref_counts = []
     ballot_counts = []
+    basiscit_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -12816,7 +12878,8 @@ def main(argv=None):
         roster_counts=roster_counts,
         docref_counts=docref_counts,
         dref_counts=dref_counts,
-        ballot_counts=ballot_counts)
+        ballot_counts=ballot_counts,
+        basiscit_counts=basiscit_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -13068,6 +13131,8 @@ def main(argv=None):
     print(f"ballot-evidence: {ballot_counts[0]} priced cell(s) read in docs/BALLOT_GATE.md, "
           f"{ballot_counts[1]} matching benchmarks/results/gates/143007/ballot_cost.json, "
           f"{ballot_counts[2]} drift")
+    print(f"basis-citations: {basiscit_counts[0]} row id(s) named in a gate artifact's b8_basis, "
+          f"{basiscit_counts[1]} resolving to a ledger row in the archive, {basiscit_counts[2]} missing")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
