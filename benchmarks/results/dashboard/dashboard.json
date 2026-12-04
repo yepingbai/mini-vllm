@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T14:30:23+0800",
+ "generated_at": "2026-12-04T14:30:24+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "cd681a1e",
-  "head_subject": "docs(gate): 142553 release-safety lane -- command line vs the config it describes"
+  "head_sha": "221244a1",
+  "head_subject": "bench: publish artifacts for 142553 (v011)"
  },
  "summary": {
   "cycles": 472,
