@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T12:54:30+0800",
+ "generated_at": "2026-12-04T12:54:32+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "16a32d63",
-  "head_subject": "cycle 125017: A62 accuracy-claim content arm; no gate run (release-safety lane)"
+  "head_sha": "dd39b88d",
+  "head_subject": "bench: publish artifacts for 125017 (v011)"
  },
  "summary": {
   "cycles": 463,
