@@ -9870,6 +9870,120 @@ def check_ledger_identities(rep, paths, ledid_counts=None):
             seen[run_id] = name
 
 
+A96_WRITER = 'scripts/gate_registry.py'
+
+
+def _a96_literal(text, key):
+    """Return the string literal the writer emits for ``"key": "value"``."""
+    match = re.search(r'"' + key + r'"\s*:\s*"([^"]*)"', text)
+    return match.group(1) if match else None
+
+
+def _a96_schema_version(text):
+    match = re.search(r'^SCHEMA_VERSION\s*=\s*(\d+)', text, re.M)
+    return int(match.group(1)) if match else None
+
+
+def _a96_defines(path, attr):
+    """True when ``path``'s source binds ``attr`` at module level."""
+    import ast
+    try:
+        with open(path, encoding='utf-8') as f:
+            tree = ast.parse(f.read(), filename=path)
+    except (OSError, SyntaxError):
+        return None
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and node.name == attr:
+            return True
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                if isinstance(target, ast.Name) and target.id == attr:
+                    return True
+    return False
+
+
+def check_registry_contract(rep, paths, regcon_counts=None):
+    """A96: the gate registry's self-description must still be its writer's.
+
+    ``benchmarks/results/gate_registry.json`` states three things about itself:
+    the ``schema_version`` it was written at, the ``source`` it was derived from
+    and the ``rule`` it was judged by.  Nothing re-read them: ``gate_registry.py
+    --check`` rebuilds the body and compares tallies, but the header it compares
+    against is the header it just wrote, so a stale or hand-edited header (a
+    bumped ``schema_version``, a ``source`` pointing at a directory the archive
+    no longer uses, a ``rule`` naming a function that has since been renamed)
+    survives every check.  This arm reads the literals out of the writer's own
+    source and requires the committed registry to repeat them, and requires the
+    claimed rule to name a module-level binding that ``scripts/<module>.py``
+    actually defines.
+    """
+    regcon_counts = regcon_counts if regcon_counts is not None else []
+    regcon_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    writer = os.path.join(repo, A96_WRITER)
+    if not os.path.isfile(writer):
+        return
+    registry = os.path.join(repo, 'benchmarks', 'results', 'gate_registry.json')
+    if not os.path.isfile(registry):
+        return
+    try:
+        with open(registry, encoding='utf-8') as f:
+            reg = json.load(f)
+    except (OSError, ValueError):
+        regcon_counts[2] += 1
+        add(rep, '-', 'WARN', 'A96-registry-contract-drift',
+            'benchmarks/results/gate_registry.json is not readable JSON, so the contract it states '
+            'about its own schema, source and rule cannot be re-read', registry)
+        return
+    if not isinstance(reg, dict):
+        regcon_counts[2] += 1
+        add(rep, '-', 'WARN', 'A96-registry-contract-drift',
+            'benchmarks/results/gate_registry.json holds a %s, not the registry object it claims to be'
+            % (type(reg).__name__,), registry)
+        return
+    try:
+        with open(writer, encoding='utf-8') as f:
+            text = f.read()
+    except OSError:
+        return
+    expected = {
+        'schema_version': _a96_schema_version(text),
+        'source': _a96_literal(text, 'source'),
+        'rule': _a96_literal(text, 'rule'),
+    }
+    regcon_counts[0] = 1
+    for key in ('schema_version', 'source', 'rule'):
+        want = expected[key]
+        if want is None:
+            continue
+        regcon_counts[1] += 1
+        got = reg.get(key)
+        if got != want:
+            regcon_counts[2] += 1
+            add(rep, '-', 'WARN', 'A96-registry-contract-drift',
+                'benchmarks/results/gate_registry.json states %s %r, but its writer emits %r; the '
+                'header is compared only against the header the writer just wrote, so it can disagree '
+                'with the code that produced it and no check notices' % (key, got, want), registry)
+    rule = reg.get('rule')
+    if isinstance(rule, str) and rule.count('.') >= 1:
+        module, attr = rule.rsplit('.', 1)
+        module_path = os.path.join(repo, 'scripts', module.rsplit('.', 1)[-1] + '.py')
+        if os.path.isfile(module_path):
+            regcon_counts[1] += 1
+            defined = _a96_defines(module_path, attr)
+            if defined is False:
+                regcon_counts[2] += 1
+                add(rep, '-', 'WARN', 'A96-registry-contract-drift',
+                    'benchmarks/results/gate_registry.json says every row was judged by %r, but '
+                    'scripts/%s.py defines no module-level %r; the rule the registry names has been '
+                    'renamed or removed and the registry still cites it'
+                    % (rule, module.rsplit('.', 1)[-1], attr), registry)
+
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -10754,7 +10868,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         dashtal_counts=None,
         verprov_counts=None,
         catfresh_counts=None,
-        ledid_counts=None):
+        ledid_counts=None,
+        regcon_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -10924,6 +11039,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     catfresh_counts[:] = [0, 0, 0]
     ledid_counts = ledid_counts if ledid_counts is not None else []
     ledid_counts[:] = [0, 0, 0]
+    regcon_counts = regcon_counts if regcon_counts is not None else []
+    regcon_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -11111,6 +11228,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_provenance(rep, paths, verprov_counts)
     check_catalogue_freshness(rep, paths, catfresh_counts)
     check_ledger_identities(rep, paths, ledid_counts)
+    check_registry_contract(rep, paths, regcon_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -11267,6 +11385,7 @@ def main(argv=None):
     verprov_counts = []
     catfresh_counts = []
     ledid_counts = []
+    regcon_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -11314,7 +11433,8 @@ def main(argv=None):
         dashtal_counts=dashtal_counts,
         verprov_counts=verprov_counts,
         catfresh_counts=catfresh_counts,
-        ledid_counts=ledid_counts)
+        ledid_counts=ledid_counts,
+        regcon_counts=regcon_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -11517,6 +11637,9 @@ def main(argv=None):
     print(f"ledger-identities: {ledid_counts[0]} ledger file(s) read, "
           f"{ledid_counts[1]} identity check(s) against their own names, "
           f"{ledid_counts[2]} drift")
+    print(f"registry-contract: {regcon_counts[0]} registry read, "
+          f"{regcon_counts[1]} self-description field(s) compared with "
+          f"scripts/gate_registry.py, {regcon_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
