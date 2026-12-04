@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T18:11:11+0800",
+ "generated_at": "2026-12-04T18:12:57+0800",
  "git": {
-  "branch": "bench-dev-improved-181001-r3-agent1",
-  "head_sha": "ba924d4c",
-  "head_subject": "check: A94 require the version catalogue to be dated after its newest entry"
+  "branch": "prerelease",
+  "head_sha": "3f569697",
+  "head_subject": "bench: record cycle 181001-r3 evidence (A94 catalogue-clock)"
  },
  "summary": {
   "cycles": 495,
