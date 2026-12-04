@@ -11123,6 +11123,69 @@ def check_pytest_raw_consistency(rep, paths, rawpy_counts=None):
                 f'{found}; the artifact disagrees with itself', artifact)
 
 
+A123_NOTE = re.compile(r'(\d+)\s*=\s*(\d+)\s+baseline[^+]*\+\s*(\d+)')
+
+
+def check_suite_note_arithmetic(rep, paths, suitenote_counts=None):
+    """A123: the arithmetic a row states in ``test_suite.note`` must be its own.
+
+    Rows explain their suite result in prose -- "2200 = 2192 baseline ... + 8
+    new tests" -- and A48 recomputes only the structured ``delta``, never the
+    sentence: the note is free text beside numbers nobody re-reads.  A row
+    whose note kept an older baseline, or whose growth was retyped, states an
+    arithmetic the row itself contradicts while every checker stays green.
+    This arm reads the three-number form and requires the result to be the
+    row's ``passed``, the minuend to be its ``baseline``, and the sum to hold.
+    """
+    suitenote_counts = suitenote_counts if suitenote_counts is not None else []
+    suitenote_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        for fname in ('no_gate.json', 'proposals_decision.json'):
+            artifact = os.path.join(gates, name, fname)
+            if not os.path.isfile(artifact):
+                continue
+            try:
+                with open(artifact, encoding='utf-8') as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            suite = data.get('test_suite')
+            if not isinstance(suite, dict):
+                continue
+            note = suite.get('note')
+            if not isinstance(note, str):
+                continue
+            claim = A123_NOTE.search(note)
+            if claim is None:
+                continue
+            total, base, grown = (int(x) for x in claim.groups())
+            suitenote_counts[0] += 1
+            problems = []
+            if isinstance(suite.get('passed'), int) and suite['passed'] != total:
+                problems.append(f'states {total} passed but records {suite["passed"]}')
+            if isinstance(suite.get('baseline'), int) and suite['baseline'] != base:
+                problems.append(f'states {base} baseline but records {suite["baseline"]}')
+            if total != base + grown:
+                problems.append(f'{total} is not {base} + {grown}')
+            if problems:
+                suitenote_counts[2] += 1
+                add(rep, 'gates', 'WARN', 'A123-suite-note',
+                    f'{name}/{fname} test_suite.note ' + '; '.join(problems) +
+                    '; the row contradicts the arithmetic it states', artifact)
+                break
+            suitenote_counts[1] += 1
+            break
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -13184,7 +13247,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         linec_counts=None,
         dflt_counts=None,
         rref_counts=None, tcount_counts=None, cih_counts=None, b8prov_counts=None,
-        rawpy_counts=None):
+        rawpy_counts=None, suitenote_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -13600,6 +13663,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ci_harness_claims(rep, paths, cih_counts)
     check_b8_provenance(rep, paths, b8prov_counts)
     check_pytest_raw_consistency(rep, paths, rawpy_counts)
+    check_suite_note_arithmetic(rep, paths, suitenote_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -13783,6 +13847,7 @@ def main(argv=None):
     cih_counts = []
     b8prov_counts = []
     rawpy_counts = []
+    suitenote_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -13857,7 +13922,8 @@ def main(argv=None):
         tcount_counts=tcount_counts,
         cih_counts=cih_counts,
         b8prov_counts=b8prov_counts,
-        rawpy_counts=rawpy_counts)
+        rawpy_counts=rawpy_counts,
+        suitenote_counts=suitenote_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -14130,6 +14196,8 @@ def main(argv=None):
           f"{b8prov_counts[1]} matching the frozen candidate, {b8prov_counts[2]} drifted")
     print(f"pytest-raw: {rawpy_counts[0]} tally claim(s) in shipped pytest.json files, "
           f"{rawpy_counts[1]} agreeing with the summary line, {rawpy_counts[2]} contradicting it")
+    print(f"suite-note: {suitenote_counts[0]} arithmetic claim(s) in test_suite notes, "
+          f"{suitenote_counts[1]} holding, {suitenote_counts[2]} contradicted by the row")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
