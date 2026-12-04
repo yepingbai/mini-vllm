@@ -6813,6 +6813,131 @@ def check_accuracy_rows(rep, paths, accr_counts=None):
                     path, loc(path, '"passed"'))
 
 
+#: The committed ground truth the accuracy gate certifies against. The standard
+#: forbids editing it, and no arm read it: every accuracy artifact restates its
+#: cases and pins its digest.
+A68_GOLDEN = os.path.join('benchmarks', 'golden', 'golden.json')
+
+
+def _a68_golden(repo):
+    """``(file sha256, golden dict)`` for the committed golden, or ``None``."""
+    path = os.path.join(repo, A68_GOLDEN)
+    if not os.path.isfile(path):
+        return None
+    try:
+        with open(path, 'rb') as f:
+            blob = f.read()
+    except OSError:
+        return None
+    try:
+        data = json.loads(blob.decode('utf-8'))
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    return hashlib.sha256(blob).hexdigest(), data
+
+
+def check_accuracy_ground_truth(rep, paths, accg_counts=None):
+    """A68: an accuracy verdict must be measured against the committed golden.
+
+    ``accuracy.json`` is where the 12/12 gate is decided, and it carries three
+    claims about the ground truth it used: a ``golden_sha256`` digest, the
+    ``model_sha256`` it ran, and a row per case with that case's ``prompt`` and
+    ``expected_token_ids`` copied from the golden.  A67 recounts the summary
+    from those rows and A62 compares a ledger row's claim with the summary, but
+    both trust the rows' expectations: nothing asked whether the expectation is
+    the golden's.  A run that certified against a privately regenerated
+    expectation -- or against a golden edited after the fact -- would look
+    perfect from the summary down.
+
+    The arm reads ``benchmarks/golden/golden.json`` (the path the standard
+    freezes), hashes the committed bytes, and asks each artifact whether its
+    digest is that hash, whether the model it ran is the golden's model, and
+    whether every case it names keeps the golden's prompt and expected ids.  A
+    case the golden does not define, or a golden that will not parse, is
+    skipped rather than guessed; the arm never writes either side.
+
+    ``accg_counts`` is [accuracy files read, claims compared, contradicted].
+    """
+    accg_counts = accg_counts if accg_counts is not None else []
+    accg_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(gates):
+        return
+    found = _a68_golden(repo)
+    if found is None:
+        return
+    digest, golden = found
+    cases = {}
+    for case in golden.get('accuracy_cases') or []:
+        if isinstance(case, dict) and isinstance(case.get('id'), str):
+            cases[case['id']] = case
+    model = golden.get('model') if isinstance(golden.get('model'), dict) else {}
+    want_model = model.get('model_sha256')
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, 'accuracy.json')
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding='utf-8') as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        accg_counts[0] += 1
+        if 'golden_sha256' in data:
+            accg_counts[1] += 1
+            if data['golden_sha256'] != digest:
+                accg_counts[2] += 1
+                add(rep, name, 'WARN', 'A68-accuracy-ground-truth',
+                    f"{name}/accuracy.json pins golden_sha256="
+                    f"{str(data['golden_sha256'])[:12]!r} but "
+                    f"benchmarks/golden/golden.json hashes to {digest[:12]!r}; the "
+                    f"verdict was certified against a ground truth the repository "
+                    f"does not contain",
+                    path, loc(path, '"golden_sha256"'))
+        if want_model and 'model_sha256' in data:
+            accg_counts[1] += 1
+            if data['model_sha256'] != want_model:
+                accg_counts[2] += 1
+                add(rep, name, 'WARN', 'A68-accuracy-ground-truth',
+                    f"{name}/accuracy.json ran model "
+                    f"{str(data['model_sha256'])[:12]!r} but the golden was recorded "
+                    f"on {want_model[:12]!r}; 12/12 against a different model says "
+                    f"nothing about this one",
+                    path, loc(path, '"model_sha256"'))
+        for row in data.get('cases') or []:
+            if not isinstance(row, dict):
+                continue
+            case = cases.get(row.get('id'))
+            if case is None:
+                continue
+            accg_counts[1] += 1
+            if row.get('prompt') != case.get('prompt'):
+                accg_counts[2] += 1
+                add(rep, name, 'WARN', 'A68-accuracy-ground-truth',
+                    f"{name}/accuracy.json case {row.get('id')!r} states a prompt the "
+                    f"golden does not: {str(row.get('prompt'))[:40]!r} vs "
+                    f"{str(case.get('prompt'))[:40]!r}; the run measured a different "
+                    f"question than the one the archive froze",
+                    path, loc(path, '"prompt"'))
+            accg_counts[1] += 1
+            if row.get('expected_token_ids') != case.get('expected_token_ids'):
+                accg_counts[2] += 1
+                add(rep, name, 'WARN', 'A68-accuracy-ground-truth',
+                    f"{name}/accuracy.json case {row.get('id')!r} expects token ids "
+                    f"the golden does not hold; the 12/12 flag is measured against "
+                    f"this expectation, so an expectation the repository never froze "
+                    f"can certify anything",
+                    path, loc(path, '"expected_token_ids"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -7682,7 +7807,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         doccite_counts=None, brcount_counts=None, landc_counts=None,
         newt_counts=None, newtn_counts=None, suitec_counts=None, accb_counts=None,
         perfb_counts=None, accc_counts=None, stdc_counts=None, stdt_counts=None,
-        gatr_counts=None, dispr_counts=None, accr_counts=None):
+        gatr_counts=None, dispr_counts=None, accr_counts=None,
+        accg_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -7798,6 +7924,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     dispr_counts[:] = [0, 0, 0]
     accr_counts = accr_counts if accr_counts is not None else []
     accr_counts[:] = [0, 0, 0]
+    accg_counts = accg_counts if accg_counts is not None else []
+    accg_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -7945,6 +8073,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_sample_dispersion(rep, paths, dispr_counts)
     # A67 binds an accuracy verdict's summary to its own case rows.
     check_accuracy_rows(rep, paths, accr_counts)
+    # A68 binds an accuracy verdict's expectations to the committed golden.
+    check_accuracy_ground_truth(rep, paths, accg_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -8074,6 +8204,7 @@ def main(argv=None):
     gatr_counts = []
     dispr_counts = []
     accr_counts = []
+    accg_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -8104,7 +8235,7 @@ def main(argv=None):
         accb_counts=accb_counts, perfb_counts=perfb_counts,
         accc_counts=accc_counts, stdc_counts=stdc_counts, stdt_counts=stdt_counts,
         gatr_counts=gatr_counts, dispr_counts=dispr_counts,
-        accr_counts=accr_counts)
+        accr_counts=accr_counts, accg_counts=accg_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -8246,6 +8377,9 @@ def main(argv=None):
     print(f"standard-thresholds: {stdt_counts[0]} documented threshold(s) "
           f"compared with scripts/run_gate.py, {stdt_counts[1]} agree, "
           f"{stdt_counts[2]} drift")
+    print(f"accuracy-ground-truth: {accg_counts[0]} accuracy file(s) read, "
+          f"{accg_counts[1]} claim(s) compared with benchmarks/golden/golden.json, "
+          f"{accg_counts[2]} contradicted")
     print(f"accuracy-rows: {accr_counts[0]} accuracy file(s) read, "
           f"{accr_counts[1]} case row(s) recounted against their own token ids, "
           f"{accr_counts[2]} contradicted claim(s)")
