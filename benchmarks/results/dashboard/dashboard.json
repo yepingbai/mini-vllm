@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T13:05:41+0800",
+ "generated_at": "2026-12-04T13:05:42+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "6c834a6d",
-  "head_subject": "cycle 130001-r2: construction timeout, no lane charged, no version"
+  "head_sha": "db9bbb46",
+  "head_subject": "bench: publish artifacts for 130001-r2 (v011)"
  },
  "summary": {
   "cycles": 464,
