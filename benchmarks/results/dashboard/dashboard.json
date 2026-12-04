@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T13:43:50+0800",
+ "generated_at": "2026-12-04T13:43:53+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "37160157",
-  "head_subject": "bench(134001-r2): ledger + sample-dispersion artifacts + dashboard"
+  "head_sha": "faa3b19b",
+  "head_subject": "bench: publish artifacts for 134001-r2 (v011)"
  },
  "summary": {
   "cycles": 468,
