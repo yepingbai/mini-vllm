@@ -1,0 +1,11 @@
+{
+ "baseline": 2487,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 9,
+ "note": "9 new tests for A158 (a decode arm's overall rate may not beat its decode-phase rate); the rest of the archive is unchanged.",
+ "passed": 2496,
+ "raw": "2496 passed, 1 warning",
+ "skipped": 0
+}
