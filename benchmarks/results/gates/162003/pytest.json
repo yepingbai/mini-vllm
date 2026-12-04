@@ -1,0 +1,13 @@
+{
+ "passed": 1887,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1878,
+ "raw": "1887 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_golden_design.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-162003-agent1: 1887 = 1878 baseline (A77-A81 included) + 9 new tests for the golden-design arm."
+}
