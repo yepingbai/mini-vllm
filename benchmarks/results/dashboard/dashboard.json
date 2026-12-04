@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T23:43:13+0800",
+ "generated_at": "2026-12-04T23:53:42+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "d6942e04",
-  "head_subject": "bench: record cycle 234001 (A126 cumulative chain, no_gate)"
+  "branch": "bench-dev-improved-235001-agent1",
+  "head_sha": "9be774fa",
+  "head_subject": "bench: refresh derived artifacts for 234001"
  },
  "summary": {
-  "cycles": 528,
+  "cycles": 529,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6347,6 +6347,18 @@
    "n": 528,
    "run_id": "234001",
    "created_at": "2026-12-04T23:40:40+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 529,
+   "run_id": "235001",
+   "created_at": "2026-12-04T23:53:41+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
