@@ -7997,6 +7997,89 @@ def check_ttft_percentile(rep, paths, ttft_counts=None):
                     f"advisory",
                     rec, loc(rec, '"ttft_p50_ms"'))
 
+def check_throughput_median(rep, paths, tput_counts=None):
+    """A78: the throughput a row publishes must be the median of the samples it keeps.
+
+    Every case block stores ``primary_tok_s_values`` -- one throughput per pass --
+    and beside it the scalar ``primary_tok_s``.  That scalar is the number the
+    archive actually prints: ``version_snapshot`` copies it into the bundle's
+    manifest and ``metrics.csv``, ``make_trend`` charts it, the dashboard shows it
+    and the release summary quotes B8 from it.  Nothing re-read it.  A11 replays an
+    *accepted* row's ``perf_index`` from the medians of the vectors but never
+    compares the scalar beside them (and reaches 11 rows), A65 divides the stated
+    ratios without recomputing any, A66 measures the dispersion of the same
+    vectors, A76 counts how many samples they hold, and A77 does this for
+    ``ttft_p50_ms`` only.  A scalar that stopped being the median of its own vector
+    would leave the headline throughput, the bundle, the trend and the dashboard
+    wrong while every stored number still parses and every other arm still passes.
+
+    A78 recomputes ``statistics.median`` of each ``primary_tok_s_values`` vector
+    and compares it with the ``primary_tok_s`` recorded beside it, for both sides
+    of every case, at a relative tolerance of 1e-9.  A side that records the scalar
+    without a vector (or a vector without the scalar) is skipped rather than
+    accused, because a legacy row only records what its writer knew; a vector
+    holding a non-finite or non-numeric sample is skipped too, since the gate never
+    writes one and the median of a damaged vector would be the arm's own guess.
+
+    ``tput_counts`` is [rows with a vector, identities compared, drift].
+    """
+    tput_counts = tput_counts if tput_counts is not None else []
+    tput_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    if not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        run_id = d.get('run_id')
+        metrics = d.get('metrics')
+        if not isinstance(run_id, str) or not run_id or not isinstance(metrics, dict):
+            continue
+        seen = False
+        for case in sorted(metrics):
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                continue
+            for side in ('baseline', 'candidate'):
+                arm = block.get(side)
+                if not isinstance(arm, dict):
+                    continue
+                values = arm.get('primary_tok_s_values')
+                said = arm.get('primary_tok_s')
+                if not isinstance(values, list) or not values or not num(said):
+                    continue
+                floats = [v for v in values if num(v)]
+                if len(floats) != len(values):
+                    continue
+                if not seen:
+                    tput_counts[0] += 1
+                    seen = True
+                tput_counts[1] += 1
+                want = statistics.median(floats)
+                if abs(want - said) <= max(1e-9, abs(said) * 1e-9):
+                    continue
+                tput_counts[2] += 1
+                add(rep, run_id, 'WARN', 'A78-throughput-median-drift',
+                    f"{run_id}'s {case} {side} publishes primary_tok_s={said!r} but the "
+                    f"median of the {len(floats)} primary_tok_s_values beside it is "
+                    f"{want!r}; that scalar is the throughput the bundle, the trend and "
+                    f"the dashboard print, so a row whose own vector no longer produces "
+                    f"it misstates the measurement every page quotes -- the row is "
+                    f"immutable, so the miss stays advisory",
+                    rec, loc(rec, '"primary_tok_s"'))
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -8870,7 +8953,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         accg_counts=None, surv_counts=None, cmd_counts=None,
         gcond_counts=None, sample_counts=None, script_counts=None,
         prov_counts=None, argv_counts=None, matrix_counts=None,
-        ttft_counts=None):
+        ttft_counts=None, tput_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -9006,6 +9089,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     matrix_counts[:] = [0, 0, 0]
     ttft_counts = ttft_counts if ttft_counts is not None else []
     ttft_counts[:] = [0, 0, 0]
+    tput_counts = tput_counts if tput_counts is not None else []
+    tput_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -9173,6 +9258,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_sample_matrix(rep, paths, matrix_counts)
     # A77 recomputes the TTFT percentile each row publishes from its own samples.
     check_ttft_percentile(rep, paths, ttft_counts)
+    check_throughput_median(rep, paths, tput_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -9312,6 +9398,7 @@ def main(argv=None):
     argv_counts = []
     matrix_counts = []
     ttft_counts = []
+    tput_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -9348,7 +9435,7 @@ def main(argv=None):
         script_counts=script_counts, prov_counts=prov_counts,
         argv_counts=argv_counts,
         matrix_counts=matrix_counts,
-        ttft_counts=ttft_counts)
+        ttft_counts=ttft_counts, tput_counts=tput_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -9506,6 +9593,8 @@ def main(argv=None):
           f"{matrix_counts[1]} identities compared, {matrix_counts[2]} drift")
     print(f"ttft-percentile: {ttft_counts[0]} row(s) with a TTFT vector, "
           f"{ttft_counts[1]} identities compared, {ttft_counts[2]} drift")
+    print(f"throughput-median: {tput_counts[0]} row(s) with a throughput vector, "
+          f"{tput_counts[1]} identities compared, {tput_counts[2]} drift")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
