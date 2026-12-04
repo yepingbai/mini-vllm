@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-04T16:53:20+0800",
+ "generated_at": "2026-12-04T17:03:45+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "106ae7a2",
-  "head_subject": "bench: publish artifacts for 165004-r2 (v011)"
+  "branch": "bench-dev-improved-170002-agent1",
+  "head_sha": "0eb419e0",
+  "head_subject": "check: A86 replay the published G4 table"
  },
  "summary": {
-  "cycles": 487,
+  "cycles": 488,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -5855,6 +5855,18 @@
    "n": 487,
    "run_id": "165004-r2",
    "created_at": "2026-12-04T16:51:09+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 488,
+   "run_id": "170002",
+   "created_at": "2026-12-04T17:03:43+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
