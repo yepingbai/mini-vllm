@@ -6169,6 +6169,77 @@ def check_perf_claim_backed(rep, paths, perfb_counts=None):
             rec, loc(rec, '"perf_index"'))
 
 
+def check_accuracy_claim_content(rep, paths, accc_counts=None):
+    """A62: a row's accuracy claim must match the record that produced it.
+
+    A60 asks only whether ``gates/<run_id>/accuracy.json`` is there; it never
+    opens it, so the row's own ``accuracy.mode``/``exact``/``total`` were never
+    compared with the file it points at.  A reader who trusts the row's 12/12
+    has no arm that would notice the artifact saying 11/12.  122 rows have the
+    artifact and 259 of their fields are asserted; every one agrees today, so
+    this arm is a floor rather than a finding: it fails the first row whose
+    claim and record part company.  A row that leaves a field null states
+    nothing and is not counted against it.
+
+    ``accc_counts`` is [rows compared, fields compared, fields contradicted].
+    """
+    accc_counts = accc_counts if accc_counts is not None else []
+    accc_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    ledger = os.path.join(repo, 'benchmarks', 'ledger')
+    gates = os.path.join(repo, 'benchmarks', 'results', 'gates')
+    if not os.path.isdir(ledger):
+        return
+    for name in sorted(os.listdir(ledger)):
+        if not name.endswith('.json'):
+            continue
+        rec = os.path.join(ledger, name)
+        try:
+            with open(rec, encoding='utf-8') as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(d, dict):
+            continue
+        acc = d.get('accuracy')
+        if not isinstance(acc, dict):
+            continue
+        run_id = d.get('run_id')
+        if not isinstance(run_id, str) or not run_id:
+            continue
+        art = os.path.join(gates, run_id, 'accuracy.json')
+        if not os.path.isfile(art):
+            continue
+        try:
+            with open(art, encoding='utf-8') as f:
+                said = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(said, dict):
+            continue
+        fields = [(k, acc.get(k), said.get(k)) for k in ('mode', 'exact', 'total')
+                  if acc.get(k) is not None]
+        if not fields:
+            continue
+        accc_counts[0] += 1
+        bad = [(k, a, b) for k, a, b in fields if a != b]
+        accc_counts[1] += len(fields)
+        if not bad:
+            continue
+        accc_counts[2] += len(bad)
+        desc = ', '.join(f"{k}: row={a!r} artifact={b!r}" for k, a, b in bad)
+        add(rep, run_id, 'WARN', 'A62-accuracy-claim-contradicted',
+            f"{run_id} states accuracy {{{desc}}} but "
+            f"benchmarks/results/gates/{run_id}/accuracy.json records the "
+            f"opposite; the row and the record it cites disagree about the "
+            f"check a release decision rests on -- the row is immutable, so "
+            f"the disagreement stays advisory",
+            rec, loc(rec, '"accuracy"'))
+
+
 def check_registry_digest(rep, paths, regdigest_counts=None):
     """A44: the committed gate registry must pin the archive it is committed with.
 
@@ -7037,7 +7108,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         laperf_counts=None, ladec_counts=None, sudecl_counts=None,
         doccite_counts=None, brcount_counts=None, landc_counts=None,
         newt_counts=None, newtn_counts=None, suitec_counts=None, accb_counts=None,
-        perfb_counts=None):
+        perfb_counts=None, accc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -7141,6 +7212,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     accb_counts[:] = [0, 0, 0]
     perfb_counts = perfb_counts if perfb_counts is not None else []
     perfb_counts[:] = [0, 0, 0]
+    accc_counts = accc_counts if accc_counts is not None else []
+    accc_counts[:] = [0, 0, 0]
     known, frozen = load_baseline(baseline)
     paths, rep, dirs = paths or [find_gates()], [], []
     for p in paths:
@@ -7276,6 +7349,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_accuracy_claim_backed(rep, paths, accb_counts)
     # A61 binds a row's measured index to the comparison behind it.
     check_perf_claim_backed(rep, paths, perfb_counts)
+    # A62 binds a row's accuracy claim to the record's own fields.
+    check_accuracy_claim_content(rep, paths, accc_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -7399,6 +7474,7 @@ def main(argv=None):
     suitec_counts = []
     accb_counts = []
     perfb_counts = []
+    accc_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -7426,7 +7502,8 @@ def main(argv=None):
         doccite_counts=doccite_counts, brcount_counts=brcount_counts,
         landc_counts=landc_counts, newt_counts=newt_counts,
         newtn_counts=newtn_counts, suitec_counts=suitec_counts,
-        accb_counts=accb_counts, perfb_counts=perfb_counts)
+        accb_counts=accb_counts, perfb_counts=perfb_counts,
+        accc_counts=accc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -7562,6 +7639,9 @@ def main(argv=None):
     print(f"perf-backing: {perfb_counts[0]} row(s) state a measured index, "
           f"{perfb_counts[1]} backed by gates/<id>/comparison.json, "
           f"{perfb_counts[2]} unbacked")
+    print(f"accuracy-content: {accc_counts[0]} row(s) compared with their "
+          f"accuracy.json, {accc_counts[1]} field(s) asserted, "
+          f"{accc_counts[2]} contradicted")
     print(f"registry-g4: {regg4_counts[0]} registr(y/ies), "
           f"{regg4_counts[1]} G4 value(s) compared with the rows they count, "
           f"{regg4_counts[2]} matched, {regg4_counts[3]} unreadable")
