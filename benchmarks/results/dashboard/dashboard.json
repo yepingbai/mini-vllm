@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T02:50:49+0800",
+ "generated_at": "2026-12-05T03:01:03+0800",
  "git": {
-  "branch": "bench-dev-improved-025004-agent1",
-  "head_sha": "9ce22356",
-  "head_subject": "check: A142 bind a ledger row's metrics case set to the three cases perf_index divides"
+  "branch": "bench-dev-improved-030003-agent1",
+  "head_sha": "ceaf2f47",
+  "head_subject": "check: A143 require every version bundle's metrics.csv to print the three cases the release multiplies"
  },
  "summary": {
-  "cycles": 547,
+  "cycles": 548,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6575,6 +6575,18 @@
    "n": 547,
    "run_id": "025004",
    "created_at": "2026-12-05T02:50:48+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 548,
+   "run_id": "030003",
+   "created_at": "2026-12-05T03:01:02+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
