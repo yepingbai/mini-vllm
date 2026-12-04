@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T19:30:58+0800",
+ "generated_at": "2026-12-04T19:34:20+0800",
  "git": {
-  "branch": "bench-dev-improved-193002-agent1",
-  "head_sha": "6243b80d",
-  "head_subject": "evidence: A102 every remaining docs/*.md command must still run (63 refs, 12 flags, 0 drift)"
+  "branch": "prerelease",
+  "head_sha": "a15f09b2",
+  "head_subject": "cycle 193002: artifacts, ledger row, A102 docs-commands arm"
  },
  "summary": {
   "cycles": 503,
