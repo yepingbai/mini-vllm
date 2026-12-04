@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T23:40:41+0800",
+ "generated_at": "2026-12-04T23:43:13+0800",
  "git": {
-  "branch": "bench-dev-improved-234001-agent1",
-  "head_sha": "4a5509e1",
-  "head_subject": "check_evidence: A126 re-multiply the cumulative chain"
+  "branch": "prerelease",
+  "head_sha": "d6942e04",
+  "head_subject": "bench: record cycle 234001 (A126 cumulative chain, no_gate)"
  },
  "summary": {
   "cycles": 528,
