@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-04T14:42:52+0800",
+ "generated_at": "2026-12-04T14:44:35+0800",
  "git": {
-  "branch": "bench-dev-improved-144001-r2-agent1",
-  "head_sha": "7e05831c",
-  "head_subject": "wip(audit): A72 binds the standard's sampling line to the runners and the golden"
+  "branch": "prerelease",
+  "head_sha": "b7ce0aa9",
+  "head_subject": "docs(gate): 144001-r2 release-safety lane -- sampling line vs the runners"
  },
  "summary": {
   "cycles": 474,
