@@ -17716,6 +17716,73 @@ def _a225_ratio(block):
     return None
 
 
+def check_row_gate_dir_identity(rep, paths, rgdid_counts=None):
+    """A228: a row citing a gate artifact must cite its own cycle's directory.
+
+    A row names the gate artifact it was projected from as
+    ``benchmarks/results/gates/<cycle>/<file>``, and the row's own ``run_id`` is
+    the cycle it was recorded for.  A12 proves an artifact resolves, A18 binds a
+    gate's decision to it, A223 re-reads the ``perf_index`` it carries -- but each
+    of them follows the path the row wrote, so a row that points at *another*
+    cycle's directory passes every one of them while attributing that cycle's
+    measurement to its own.  The two fields are recorded side by side and never
+    compared.
+
+    Only in-archive pointers are claims: a row citing an absolute path outside
+    ``benchmarks/results/gates/`` (a pre-archive run kept under ``/tmp``) records
+    no directory this arm can name, so it is skipped rather than guessed at.  A
+    tree with no readable ledger root is silent, so the archive stays portable.
+
+    ``rgdid_counts`` is [row(s) citing an in-archive gate artifact, such row(s)
+    filed under their own run_id, such row(s) filed under another cycle's dir].
+    """
+    rgdid_counts = rgdid_counts if rgdid_counts is not None else []
+    rgdid_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return  # A10 speaks for a ledger root that is gone
+    prefix = "benchmarks/results/gates/"
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        fp = os.path.join(root, name)
+        try:
+            with open(fp, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        said = row.get("gate_artifact")
+        if not isinstance(said, str):
+            continue
+        path = said.replace(os.sep, "/")
+        while path.startswith("./"):
+            path = path[2:]
+        if not path.startswith(prefix):
+            continue
+        parts = path.split("/")
+        if len(parts) < 4 or not parts[3]:
+            continue
+        rgdid_counts[0] += 1
+        want = str(row.get("run_id") or name[:-5])
+        if parts[3] == want:
+            rgdid_counts[1] += 1
+            continue
+        rgdid_counts[2] += 1
+        add(rep, name[:-5], "WARN", "A228-row-gate-dir-identity",
+            f"this row records run_id {want!r} but cites {said!r}, whose gate "
+            f"directory is {parts[3]!r}; A12/A18/A223 all follow the path the row "
+            "wrote, so a row pointing at another cycle's directory attributes that "
+            "cycle's measurement to its own and passes every arm above -- the row is "
+            "immutable, so the drift stays advisory",
+            fp, loc(fp, '"gate_artifact"'))
+
+
 def check_gate_pytest_coverage(rep, paths, gpycov_counts=None):
     """A227: a directory that files a timing comparison must file its test run.
 
@@ -22282,7 +22349,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rowpi_counts=None,
         piclose_counts=None,
         mset_counts=None,
-        gpycov_counts=None):
+        gpycov_counts=None,
+        rgdid_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -22818,6 +22886,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_comparison_perf_index_closure(rep, paths, piclose_counts)
     check_metric_case_set(rep, paths, mset_counts)
     check_gate_pytest_coverage(rep, paths, gpycov_counts)
+    check_row_gate_dir_identity(rep, paths, rgdid_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -22951,6 +23020,7 @@ def main(argv=None):
     piclose_counts = []
     mset_counts = []
     gpycov_counts = []
+    rgdid_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -23276,7 +23346,8 @@ def main(argv=None):
         rowpi_counts=rowpi_counts,
         piclose_counts=piclose_counts,
         mset_counts=mset_counts,
-        gpycov_counts=gpycov_counts)
+        gpycov_counts=gpycov_counts,
+        rgdid_counts=rgdid_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -23789,6 +23860,9 @@ def main(argv=None):
     print(f"gate-pytest-coverage: {gpycov_counts[0]} gate dir(s) read, "
           f"{gpycov_counts[1]} filing a comparison, {gpycov_counts[2]} that also "
           f"file pytest.json, {gpycov_counts[3]} that do not")
+    print(f"row-gate-dir-identity: {rgdid_counts[0]} row(s) citing an in-archive "
+          f"gate artifact, {rgdid_counts[1]} filed under their own run_id, "
+          f"{rgdid_counts[2]} filed under another cycle's directory")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
