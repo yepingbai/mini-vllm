@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 656**
+- accepted / 总轮次：**11 / 657**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -678,6 +678,7 @@
 | 654 | `204557` | 2026-12-05T20:47:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; the new arm A243 reads each no_gate.json that swears its timed path untouched and requires its perf_index to be exactly 1.0, closing 509 of 509 rows, so a row can no longer swear no engine file moved and publish an index no comparison produced; v011 decode_b8 78.76 tok/s stands as the latest measured perf number |
 | 655 | `205454` | 2026-12-05T20:55:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; the new arm A244 resolves the test_suite.artifact each gate record names against the directory the record lives in, closing 407 of 407 rows, so a row can no longer credit its numbers to a sibling cycle's artifact or to a path that never existed; v011 decode_b8 78.76 tok/s stands as the latest measured perf number |
 | 656 | `210057` | 2026-12-05T21:02:26 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; the new arm A245 sets the rounds list of gate.json against the rounds list of the comparison.json beside it, so the two copies of one run can no longer record a different number of rounds or a different sampling order; v011 decode_b8 78.76 tok/s stands as the latest measured perf number |
+| 657 | `211004` | 2026-12-05T21:11:15 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; the new arm A246 follows the gate_artifact pointer of each ledger row and requires the record it names to exist, to carry the row's kind and to describe the row's own run, closing 595 of 595 rows; v011 decode_b8 78.76 tok/s stands as the latest measured perf number |
 
 ## 读图规则
 

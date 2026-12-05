@@ -1,0 +1,39 @@
+{
+ "approved_proposal": "211004-ledger-gate-artifact-link",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "1166636d1712301c31081e82682ff3df73757250",
+ "branch": "bench-dev-improved-211004-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger_gate_artifact_link.py",
+  "benchmarks/results/gates/211004/pytest.json"
+ ],
+ "cycle": "211004",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved; the suite grew from 3537 to 3551 tests with the A246 arm, which follows the gate_artifact pointer of each ledger row",
+ "one_variable": "ledger-gate-artifact-link",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/211004/proposals.json"
+ },
+ "reason": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; the new arm A246 follows the gate_artifact pointer of each ledger row and requires the record it names to exist, to carry the row's kind and to describe the row's own run, closing 595 of 595 rows; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/211004/pytest.json",
+  "baseline": 3537,
+  "delta": 14,
+  "failed": 0,
+  "note": "A246 and its 14 tests",
+  "passed": 3551,
+  "raw": "3551 passed, 1 warning"
+ },
+ "timed_path_proof": "no file under benchmarks/, mini_vllm/ or scripts/run_gate.py was modified",
+ "timed_path_untouched": true
+}
