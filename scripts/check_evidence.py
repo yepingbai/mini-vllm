@@ -17698,6 +17698,103 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+def check_trend_point_curve(rep, paths, tcurve_counts=None):
+    """A207: a curve point's ordinal and cumulative must be what the series produces.
+
+    A ``trend.json`` point carries three coordinates besides the run it names: its
+    ``n`` (where it sits on the published curve) and its ``cumulative`` (the
+    multiplier every accepted release up to that point has built).  A13 compares
+    the cumulative of the *last* point with the manifest beside it and A206 checks
+    that each point's index and decision are its ledger row's, but no arm asks
+    whether the coordinates themselves follow from the series: a point inserted,
+    dropped or renumbered still names a real row with a real index, and a
+    cumulative frozen from another point still looks like a multiplier, so the
+    published curve can show a history whose shape the archive does not support.
+
+    The arm walks each snapshot's points in order, requires ``n`` to be the
+    point's 1-based position, and rebuilds the cumulative from the accepted ledger
+    rows in the prefix -- only an accepted row multiplies, because that is what
+    the release contract counts.  A point without an ordinal or a numeric
+    cumulative is skipped rather than accused; a snapshot with no points is
+    skipped; the archive is immutable history.
+
+    ``tcurve_counts`` is [point(s) read, ordinal(s) checked, cumulative(s)
+    recomputed, coordinate(s) the series does not produce].
+    """
+    tcurve_counts = tcurve_counts if tcurve_counts is not None else []
+    tcurve_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    if not os.path.isdir(vroot):
+        return
+    rows = {}
+    for name in sorted(os.listdir(root)):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(root, name)
+        try:
+            with open(path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict) and isinstance(row.get("run_id"), str):
+            rows[row["run_id"]] = row
+    for name in sorted(os.listdir(vroot)):
+        trend_path = os.path.join(vroot, name, "trend.json")
+        if not os.path.isfile(trend_path):
+            continue
+        try:
+            with open(trend_path, encoding="utf-8") as f:
+                trend = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(trend, dict):
+            continue
+        points = trend.get("points")
+        if not isinstance(points, list) or not points:
+            continue
+        problems = []
+        product = 1.0
+        for position, point in enumerate(points, start=1):
+            if not isinstance(point, dict):
+                continue
+            tcurve_counts[0] += 1
+            ordinal = point.get("n")
+            if isinstance(ordinal, int) and not isinstance(ordinal, bool):
+                tcurve_counts[1] += 1
+                if ordinal != position:
+                    tcurve_counts[3] += 1
+                    problems.append("point %r is %d on the curve but prints n=%r"
+                                    % (point.get("run_id"), position, ordinal))
+            row = rows.get(point.get("run_id"))
+            if isinstance(row, dict) and row.get("decision") == "accepted":
+                index = row.get("perf_index")
+                if isinstance(index, (int, float)) and not isinstance(index, bool) \
+                        and math.isfinite(index):
+                    product *= float(index)
+            stated = point.get("cumulative")
+            if not isinstance(stated, (int, float)) or isinstance(stated, bool):
+                continue
+            tcurve_counts[2] += 1
+            if abs(float(stated) - product) <= max(1e-9, abs(product) * 1e-9):
+                continue
+            tcurve_counts[3] += 1
+            problems.append("point %r prints cumulative=%r but the accepted rows up to it "
+                            "multiply to %.12f" % (point.get("run_id"), stated, product))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A207-trend-curve",
+            "benchmarks/results/versions/%s draws a curve the series and the ledger do not "
+            "produce -- %s; A13 reads only the last point and A206 only each point's row, so a "
+            "renumbered point or a transplanted multiplier still looks like history -- the "
+            "snapshot is immutable, so the drift stays advisory"
+            % (name, "; ".join(problems[:4])),
+            trend_path, loc(trend_path, '"points"'))
+
+
 def check_trend_point_rows(rep, paths, tpoint_counts=None):
     """A206: every point on a snapshot's trend curve must be the row it names.
 
@@ -20213,7 +20310,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tailpct_counts=None,
         vratio_counts=None,
         vcum_counts=None,
-        tpoint_counts=None):
+        tpoint_counts=None,
+        tcurve_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -20730,6 +20828,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_ratio_arithmetic(rep, paths, vratio_counts)
     check_version_cumulative_chain(rep, paths, vcum_counts)
     check_trend_point_rows(rep, paths, tpoint_counts)
+    check_trend_point_curve(rep, paths, tcurve_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -20858,6 +20957,7 @@ def main(argv=None):
     vratio_counts = []
     vcum_counts = []
     tpoint_counts = []
+    tcurve_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -21147,7 +21247,8 @@ def main(argv=None):
         tailpct_counts=tailpct_counts,
         vratio_counts=vratio_counts,
         vcum_counts=vcum_counts,
-        tpoint_counts=tpoint_counts)
+        tpoint_counts=tpoint_counts,
+        tcurve_counts=tcurve_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -21617,6 +21718,10 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"trend-curve: {tcurve_counts[0]} point(s) read, "
+          f"{tcurve_counts[1]} ordinal(s) checked, "
+          f"{tcurve_counts[2]} cumulative(s) recomputed, "
+          f"{tcurve_counts[3]} coordinate(s) the series does not produce")
     print(f"trend-points: {tpoint_counts[0]} point(s) read, "
           f"{tpoint_counts[1]} resolved to a ledger row, "
           f"{tpoint_counts[2] + tpoint_counts[3]} the row does not state")
