@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T06:20:09+0800",
+ "generated_at": "2026-12-06T06:33:48+0800",
  "git": {
-  "branch": "bench-dev-improved-060803-agent1",
-  "head_sha": "cd510ffa",
-  "head_subject": "evidence: A292 keep evidence from becoming code (argv only, no shell, no eval, no pickle)"
+  "branch": "bench-dev-improved-062103-agent1",
+  "head_sha": "e10d49b4",
+  "head_subject": "evidence: A293 reject a row that names the same member twice"
  },
  "summary": {
-  "cycles": 707,
+  "cycles": 708,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8495,6 +8495,18 @@
    "n": 707,
    "run_id": "060803",
    "created_at": "2026-12-06T06:10:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 708,
+   "run_id": "062103",
+   "created_at": "2026-12-06T06:24:20+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
