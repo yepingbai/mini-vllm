@@ -17794,6 +17794,58 @@ _A286_TAG = re.compile(r'"(A\d{2,3})-')
 _A287_DECL = re.compile(r"^(A\d{2,3})\b")
 
 
+def check_finally_exit(rep, paths, ffe_counts=None):
+    """A296: a finally block may not return, break, continue or raise.
+
+    ``finally`` runs while an exception may already be in flight, and a jump out of
+    it discards that exception: the caller sees the value the ``finally`` returned,
+    the failure that caused it disappears, and the traceback that explained the run
+    is gone with it.  A ``raise`` inside ``finally`` replaces the original exception
+    the same way, so the report names the cleanup instead of the cause.  The block
+    exists to release what the ``try`` took; it must not decide the outcome.  The
+    arm parses every script in ``scripts/`` and reports each jump out of a
+    ``finally``.
+
+    ``ffe_counts`` is [``try`` block(s) with a ``finally``, statement(s) read in
+    those blocks, jump(s) that leave the block].
+    """
+    ffe_counts = ffe_counts if ffe_counts is not None else []
+    ffe_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    folder = os.path.join(repo, "scripts")
+    if not os.path.isdir(folder):
+        return
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".py"):
+            continue
+        source = os.path.join(folder, name)
+        try:
+            with open(source, encoding="utf-8", errors="replace") as f:
+                tree = ast.parse(f.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Try) and node.finalbody):
+                continue
+            ffe_counts[0] += 1
+            for statement in node.finalbody:
+                ffe_counts[1] += 1
+            for inner in ast.walk(ast.Module(body=node.finalbody, type_ignores=[])):
+                if not isinstance(inner, (ast.Return, ast.Break, ast.Continue, ast.Raise)):
+                    continue
+                ffe_counts[2] += 1
+                kind = {ast.Return: "return", ast.Break: "break",
+                        ast.Continue: "continue", ast.Raise: "raise"}[type(inner)]
+                add(rep, "scripts", "WARN", "A296-finally-exit",
+                    "the %s at line %d leaves a finally block, and a jump out of finally "
+                    "discards whatever exception was already in flight: the run reports the "
+                    "cleanup instead of the cause -- let the block only release resources"
+                    % (kind, inner.lineno), source, ":%d" % inner.lineno)
+
+
 def check_assert_guard(rep, paths, fas_counts=None):
     """A295: a script may not guard itself with assert.
 
@@ -27263,7 +27315,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fsh_counts=None, fdj_counts=None,
         fbe_counts=None, foe_counts=None,
         fde_counts=None, fdk_counts=None,
-        fdi_counts=None, fas_counts=None):
+        fdi_counts=None, fas_counts=None,
+        ffe_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27872,6 +27925,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_duplicate_key(rep, paths, fdk_counts)
     check_dead_import(rep, paths, fdi_counts)
     check_assert_guard(rep, paths, fas_counts)
+    check_finally_exit(rep, paths, ffe_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -28074,6 +28128,7 @@ def main(argv=None):
     fdk_counts = []
     fdi_counts = []
     fas_counts = []
+    ffe_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -28468,7 +28523,8 @@ def main(argv=None):
         fde_counts=fde_counts,
         fdk_counts=fdk_counts,
         fdi_counts=fdi_counts,
-        fas_counts=fas_counts)
+        fas_counts=fas_counts,
+        ffe_counts=ffe_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -29151,6 +29207,8 @@ def main(argv=None):
           f"{fdi_counts[2]} never referenced")
     print(f"assert-guard: {fas_counts[0]} script(s) scanned, {fas_counts[1]} assert(s) found, "
           f"{fas_counts[2]} that vanish under -O")
+    print(f"finally-exit: {ffe_counts[0]} finally block(s), {ffe_counts[1]} statement(s), "
+          f"{ffe_counts[2]} jump(s) leaving one")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
