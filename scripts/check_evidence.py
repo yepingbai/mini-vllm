@@ -17783,6 +17783,71 @@ _A280_SPEC = re.compile(r"%(?!%)[#0 +\-]*(?:\d+|\*)?(?:\.(?:\d+|\*))?[hlL]?[diou
 _A282_CELLS = re.compile(r"is\s*\[([^\]]*)\]")
 
 
+_A283_COUNTER = re.compile(r"``(\w+_counts)``")
+
+
+def check_docstring_counter(rep, paths, fdn_counts=None):
+    """A283: a docstring must quote the counter the arm writes.
+
+    Every arm ends its docstring by naming the list it fills, then describing
+    its cells, and that name is how a reader connects the prose to the printed
+    line.  Nothing re-read it: an arm that
+    was given a differently named list (``..._cnt``, a copy-pasted sibling's
+    name) keeps a docstring pointing at a list it never touches, so the reader
+    looks up a counter whose cells this arm does not fill.  The arm parses this
+    module's own source and requires the quoted name to be the counter the arm
+    itself writes.
+
+    ``fdn_counts`` is [arm(s) quoting a counter, quoting the one they write,
+    quoting another].
+    """
+    fdn_counts = fdn_counts if fdn_counts is not None else []
+    fdn_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    for node in tree.body:
+        if not (isinstance(node, ast.FunctionDef) and node.name.startswith("check_")):
+            continue
+        match = _A283_COUNTER.search(ast.get_docstring(node) or "")
+        if match is None:
+            continue
+        owned = []
+        for sub in ast.walk(node):
+            target = None
+            if isinstance(sub, ast.Assign) and len(sub.targets) == 1:
+                target = sub.targets[0]
+            elif isinstance(sub, ast.AugAssign):
+                target = sub.target
+            if not isinstance(target, ast.Subscript):
+                continue
+            base = target.value
+            if isinstance(base, ast.Name) and base.id.endswith("_counts") and base.id not in owned:
+                owned.append(base.id)
+        if not owned:
+            continue
+        fdn_counts[0] += 1
+        if match.group(1) in owned:
+            fdn_counts[1] += 1
+            continue
+        fdn_counts[2] += 1
+        add(rep, "scripts", "WARN", "A283-docstring-counter",
+            "%s quotes %s but writes %s: the docstring points the reader at a counter this arm "
+            "never fills, so the cells the prose describes cannot be found where it says they "
+            "are -- the code is committed, so the finding stays advisory"
+            % (node.name, match.group(1), ", ".join(owned)),
+            source, loc(source, "def %s(" % node.name) or ":1")
+
+
 def check_docstring_cells(rep, paths, fdc_counts=None):
     """A282: the cells a docstring describes must be the cells the arm fills.
 
@@ -26447,7 +26512,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ccf_counts=None, tab_counts=None, tad_counts=None, aio_counts=None,
         floc_counts=None, flvl_counts=None, fmute_counts=None,
         find_counts=None, fdoc_counts=None, flocx_counts=None,
-        ffa_counts=None, fown_counts=None, fdc_counts=None):
+        ffa_counts=None, fown_counts=None, fdc_counts=None,
+        fdn_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27043,6 +27109,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_format_arity(rep, paths, ffa_counts)
     check_counter_owner(rep, paths, fown_counts)
     check_docstring_cells(rep, paths, fdc_counts)
+    check_docstring_counter(rep, paths, fdn_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27232,6 +27299,7 @@ def main(argv=None):
     ffa_counts = []
     fown_counts = []
     fdc_counts = []
+    fdn_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27613,7 +27681,8 @@ def main(argv=None):
         flocx_counts=flocx_counts,
         ffa_counts=ffa_counts,
         fown_counts=fown_counts,
-        fdc_counts=fdc_counts)
+        fdc_counts=fdc_counts,
+        fdn_counts=fdn_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -28270,6 +28339,8 @@ def main(argv=None):
           f"{fown_counts[1]} counter(s) owned by one, {fown_counts[2]} shared")
     print(f"docstring-cells: {fdc_counts[0]} arm(s) declaring their cells, "
           f"{fdc_counts[1]} matching the reset literal, {fdc_counts[2]} not")
+    print(f"docstring-counter: {fdn_counts[0]} arm(s) quoting a counter, "
+          f"{fdn_counts[1]} quoting the one they write, {fdn_counts[2]} quoting another")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
