@@ -17698,6 +17698,111 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+A204_NOTES = ("higher_is_better", "lower_is_better")
+
+
+def check_version_ratio_arithmetic(rep, paths, vratio_counts=None):
+    """A204: a snapshot's ratio must be the ratio of the two numbers beside it.
+
+    Every version snapshot ships a ``manifest.json`` whose cases each hold
+    ``baseline``, ``candidate`` and ``ratio``, and a ``metrics.csv`` whose rows
+    state the direction (``higher_is_better`` / ``lower_is_better``) those three
+    belong to.  A13 binds the manifest to its ledger row, A180 binds it to the
+    index and A181 checks that the CSV copies the manifest -- all three read
+    ``ratio`` as a token to be copied, so none of them recomputes it.  A snapshot
+    whose ratio was divided the wrong way round, or taken from another case, is
+    then copied faithfully into the table, the index and the published trend, and
+    a prefill regression reads as an improvement in every place a reader looks.
+
+    The arm recomputes the ratio from the manifest's own two numbers in the
+    direction the sibling CSV states for that case, and compares it to the
+    manifest's ratio and to the CSV's own ``ratio_vs_baseline`` cell at the
+    precision those documents print.  A case with no direction on the CSV side, a
+    non-numeric cell, or a zero denominator is skipped rather than accused: the
+    snapshot is immutable history.
+
+    ``vratio_counts`` is [snapshot(s) read, ratio(s) recomputed, ratio(s) the two
+    numbers do not produce].
+    """
+    vratio_counts = vratio_counts if vratio_counts is not None else []
+    vratio_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    if not os.path.isdir(vroot):
+        return
+    for name in sorted(os.listdir(vroot)):
+        manifest_path = os.path.join(vroot, name, "manifest.json")
+        table = os.path.join(vroot, name, "metrics.csv")
+        if not (os.path.isfile(manifest_path) and os.path.isfile(table)):
+            continue
+        try:
+            with open(manifest_path, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        cases = manifest.get("cases")
+        if not isinstance(cases, dict):
+            continue
+        try:
+            with open(table, encoding="utf-8", newline="") as f:
+                rows = {}
+                for row in csv.DictReader(f):
+                    key = row.get("case")
+                    if isinstance(key, str):
+                        rows[key] = row
+        except (OSError, ValueError, csv.Error):
+            continue
+        vratio_counts[0] += 1
+        problems = []
+        for case, block in sorted(cases.items()):
+            if not isinstance(block, dict):
+                continue
+            row = rows.get(case)
+            if not isinstance(row, dict):
+                continue
+            direction = (row.get("note") or "").strip()
+            if direction not in A204_NOTES:
+                continue
+            base, cand, stated = block.get("baseline"), block.get("candidate"), block.get("ratio")
+            if not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                       for v in (base, cand, stated)):
+                continue
+            base, cand = float(base), float(cand)
+            if base == 0 or cand == 0:
+                continue
+            vratio_counts[1] += 1
+            expected = cand / base if direction == "higher_is_better" else base / cand
+            slack = max(1e-9, abs(float(stated)) * 2e-4)
+            if abs(expected - float(stated)) > slack:
+                vratio_counts[2] += 1
+                problems.append("%s says ratio=%r but its own %r/%r as %s give %.6f"
+                                % (case, stated, base, cand, direction, expected))
+            quoted = row.get("ratio_vs_baseline")
+            try:
+                quoted = float(quoted)
+            except (TypeError, ValueError):
+                continue
+            if abs(expected - quoted) > slack:
+                vratio_counts[2] += 1
+                problems.append("%s table prints ratio_vs_baseline=%r but the manifest's own "
+                                "two numbers as %s give %.6f"
+                                % (case, row.get("ratio_vs_baseline"), direction, expected))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A204-version-ratio",
+            "benchmarks/results/versions/%s does not compute the ratio it publishes -- %s; "
+            "A13, A180 and A181 all copy that ratio rather than re-deriving it, so a ratio "
+            "divided the wrong way round reaches the table, the index and the trend -- the "
+            "snapshot is immutable, so the drift stays advisory"
+            % (name, "; ".join(problems[:4])),
+            manifest_path, loc(manifest_path, '"cases"'))
+
+
 A203_TAILS = (("ttft", "ttft_p50_ms", "ttft_p99_ms", "ttft_ms"),
               ("e2e", "e2e_p50_ms", "e2e_p99_ms", "e2e_ms"),
               ("itl", "itl_p50_ms", "itl_p99_ms", None))
@@ -19940,7 +20045,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ptr_counts=None,
         measym_counts=None,
         tmed_counts=None,
-        tailpct_counts=None):
+        tailpct_counts=None,
+        vratio_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -20454,6 +20560,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     # A202 recomputes the medians a trace summary prints.
     check_trace_median(rep, paths, tmed_counts)
     check_trace_tail_percentile(rep, paths, tailpct_counts)
+    check_version_ratio_arithmetic(rep, paths, vratio_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -20579,6 +20686,7 @@ def main(argv=None):
     measym_counts = []
     tmed_counts = []
     tailpct_counts = []
+    vratio_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -20865,7 +20973,8 @@ def main(argv=None):
         ptr_counts=ptr_counts,
         measym_counts=measym_counts,
         tmed_counts=tmed_counts,
-        tailpct_counts=tailpct_counts)
+        tailpct_counts=tailpct_counts,
+        vratio_counts=vratio_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -21335,6 +21444,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"version-ratio: {vratio_counts[0]} snapshot(s) read, "
+          f"{vratio_counts[1]} ratio(s) recomputed, "
+          f"{vratio_counts[2]} the two numbers do not produce")
     print(f"trace-tail: {tailpct_counts[0]} trace(s) read, "
           f"{tailpct_counts[1]} tail(s) bounded by the sample, "
           f"{tailpct_counts[3]} ordering(s) checked, "
