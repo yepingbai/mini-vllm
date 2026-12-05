@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T14:53:27+0800",
+ "generated_at": "2026-12-05T15:01:26+0800",
  "git": {
-  "branch": "bench-dev-improved-145001-r2-agent1",
-  "head_sha": "beb97d86",
-  "head_subject": "bench(145001-r2): A210 re-reads a snapshot board's KPI tiles against its own bundle"
+  "branch": "bench-dev-improved-150002-r2-agent1",
+  "head_sha": "02ca7f55",
+  "head_subject": "bench(150002-r2): A211 re-reads a snapshot bundle's metrics.csv against its own ledger row"
  },
  "summary": {
-  "cycles": 619,
+  "cycles": 620,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7439,6 +7439,18 @@
    "n": 619,
    "run_id": "145001-r2",
    "created_at": "2026-12-05T14:53:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 620,
+   "run_id": "150002-r2",
+   "created_at": "2026-12-05T15:01:22+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
