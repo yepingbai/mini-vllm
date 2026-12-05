@@ -249,7 +249,7 @@ curl -s http://127.0.0.1:8000/v1/chat/completions \
 | 前缀缓存 | 有 | 有，另可在 `--no-prefix-caching` 关闭以便对比 |
 | 指标 | 无 | `/metrics` Prometheus 文本 + `engine.stats()` |
 | KV 不足 | `assert` 直接崩 | 抢占并重算；彻底放不下时抛可读的 `RuntimeError` |
-| 测试 | 无 | 3394 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |
+| 测试 | 无 | 3408 个测试，含与 transformers 的逐 token 对齐、分块/前缀缓存一致性、HTTP 全链路、压测工具与报告 |
 | 压测 | 无 | `benchmarks/`：10 个场景（S0–S9）+ 一键出 SVG 图表与 RESULTS.md |
 | CI | 无 | GitHub Actions：PR 与合并各跑一次，3 个 Python 版本 + CLI/压测链路冒烟 |
 

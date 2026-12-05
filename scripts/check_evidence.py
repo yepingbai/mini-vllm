@@ -17732,6 +17732,82 @@ def _a230_round_cases(round_):
     return ratios
 
 
+_A236_PASSED = re.compile(r"(\d+)\s+passed")
+
+
+def check_pytest_log_pass_copy(rep, paths, pylog_counts=None):
+    """A236: a shipped pytest log must end on the pass count its artifact records.
+
+    Some gate directories keep the run's console log beside ``pytest.json``, and the
+    log's own last line states how many tests passed.  E1 reconciles the artifact's
+    ``passed`` with the row's ``test_suite``, A231 closes its ``delta`` and A234 its
+    ``collected`` total, but the log -- the primary witness a reader opens to see the
+    run happen -- is read by no arm, so a directory can ship a transcript that ends on
+    a different pass count than the artifact it sits beside, and the two disagree in
+    silence.
+
+    The arm reads each ``pytest.log``/``pytest.txt`` in a gate directory, takes the
+    last ``N passed`` its text names (the summary line) and requires ``N`` to equal the
+    sibling ``pytest.json``'s numeric ``passed``.  A log whose gate records no numeric
+    pass count, or whose text names none, makes no claim and is counted apart.  A tree
+    with no ledger root or no gate directory is silent, so the archive stays portable.
+
+    ``pylog_counts`` is [log(s) read, log(s) naming a pass count, that agree, that do
+    not, log(s) with no numeric artifact side].
+    """
+    pylog_counts = pylog_counts if pylog_counts is not None else []
+    pylog_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        gdir = os.path.join(gates, name)
+        for leaf in ("pytest.log", "pytest.txt"):
+            path = os.path.join(gdir, leaf)
+            if not os.path.isfile(path):
+                continue
+            pylog_counts[0] += 1
+            try:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    text = f.read()
+            except OSError:
+                continue
+            found = _A236_PASSED.findall(text)
+            if not found:
+                continue
+            pylog_counts[1] += 1
+            claimed = int(found[-1])
+            artifact = os.path.join(gdir, "pytest.json")
+            try:
+                with open(artifact, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                data = None
+            passed = data.get("passed") if isinstance(data, dict) else None
+            if not num(passed):
+                pylog_counts[4] += 1
+                continue
+            if int(passed) == claimed:
+                pylog_counts[2] += 1
+                continue
+            pylog_counts[3] += 1
+            add(rep, name, "WARN", "A236-pytest-log-pass-copy",
+                f"benchmarks/results/gates/{name}/{leaf} ends on \"{claimed} passed\" but "
+                f"the pytest.json beside it records passed={passed!r}; E1 reconciles the "
+                "artifact with the row and A231/A234 its own arithmetic, but the shipped "
+                "transcript was re-read by no arm -- a reader opening the log sees a run "
+                "the artifact does not record, and the artifact is immutable, so the "
+                "contradiction stays advisory", path, "")
+
+
 def check_manifest_snapshot_order(rep, paths, msnap_counts=None):
     """A235: a frozen version's snapshot cannot predate the version it froze.
 
@@ -22935,7 +23011,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         certtree_counts=None,
         rgdur_counts=None,
         pycol_counts=None,
-        msnap_counts=None):
+        msnap_counts=None,
+        pylog_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -23485,6 +23562,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_pytest_collected_closure(rep, paths, pycol_counts)
 
     check_manifest_snapshot_order(rep, paths, msnap_counts)
+
+    check_pytest_log_pass_copy(rep, paths, pylog_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -23626,6 +23705,7 @@ def main(argv=None):
     rgdur_counts = []
     pycol_counts = []
     msnap_counts = []
+    pylog_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -23959,7 +24039,8 @@ def main(argv=None):
         certtree_counts=certtree_counts,
         rgdur_counts=rgdur_counts,
         pycol_counts=pycol_counts,
-        msnap_counts=msnap_counts)
+        msnap_counts=msnap_counts,
+        pylog_counts=pylog_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -24497,6 +24578,9 @@ def main(argv=None):
           f"{msnap_counts[1]} carrying both stamps, {msnap_counts[2]} whose snapshot is "
           f"not earlier, {msnap_counts[3]} that predate the record, "
           f"{msnap_counts[4]} whose stamps do not parse")
+    print(f"pytest-log-pass-copy: {pylog_counts[0]} log(s) read, "
+          f"{pylog_counts[1]} naming a pass count, {pylog_counts[2]} that agree, "
+          f"{pylog_counts[3]} that do not, {pylog_counts[4]} with no numeric artifact side")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
