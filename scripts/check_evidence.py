@@ -17755,6 +17755,72 @@ def _a263_shows(shown, value, digits):
     return abs(shown - value) <= 0.5 * 10 ** -digits * 1.0001
 
 
+def check_counter_arity(rep, paths, car_counts=None):
+    """A268: an arm's documented counter tuple must match what it resets.
+
+    Each arm opens by documenting its counter and then resets that list to a
+    fixed number of cells with ``counts[:] = [0, 0, 0]``.  A267 requires the counter to
+    be rendered; nothing requires the *shape* the docstring promises to be the
+    shape the code resets, so an arm that gains a slot without restating its
+    docstring (or restates it without adding the slot) leaves the documented
+    contract and the implemented one disagreeing, and a reader sizing the summary
+    from the docstring reads fields the run does not produce.
+
+    The arm parses the module's own source, reads the ``[a, b, c]`` tuple each
+    check's docstring states for its counter, finds the slice assignment that
+    resets that same name, and requires the two arities to agree.  An arm that
+    documents no tuple makes no claim and is skipped; the source is committed
+    code, so a finding stays advisory.
+
+    ``car_counts`` is [arm(s) documenting a tuple, slot(s) documented, arm(s)
+    whose reset matches, arm(s) whose reset disagrees].
+    """
+    car_counts = car_counts if car_counts is not None else []
+    car_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    for node in tree.body:
+        if not (isinstance(node, ast.FunctionDef) and node.name.startswith("check_")):
+            continue
+        doc = ast.get_docstring(node) or ""
+        claimed = re.search(r"``(\w+_counts)`` is \[(.*?)\]", doc, re.S)
+        if not claimed:
+            continue
+        name = claimed.group(1)
+        slots = len([x for x in claimed.group(2).split(",") if x.strip()])
+        found = None
+        for inner in ast.walk(node):
+            if not isinstance(inner, ast.Assign):
+                continue
+            for target in inner.targets:
+                if (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name)
+                        and target.value.id == name and isinstance(inner.value, ast.List)):
+                    found = len(inner.value.elts)
+        car_counts[0] += 1
+        car_counts[1] += slots
+        if found == slots:
+            car_counts[2] += 1
+            continue
+        car_counts[3] += 1
+        add(rep, "scripts", "WARN", "A268-counter-arity",
+            "scripts/check_evidence.py documents %s in %s() as a %d-slot counter, but the arm "
+            "resets %s; the docstring sizes the summary a reader expects and the slice assignment "
+            "is what the run actually fills, so the documented contract and the implemented one "
+            "disagree -- the source is committed code, so the finding stays advisory"
+            % (name, node.name, slots,
+               "no such list at all" if found is None else "%d slot(s)" % found),
+            source, loc(source, "def %s(" % node.name) or 1)
+
 def check_counter_render(rep, paths, crr_counts=None):
     """A267: every counter ``main()`` collects must be rendered by a summary.
 
@@ -25437,7 +25503,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None,
         flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None,
         vrq_counts=None, ckr_counts=None, ctw_counts=None, aie_counts=None,
-        crr_counts=None):
+        crr_counts=None, car_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26018,6 +26084,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_counter_wiring(rep, paths, ctw_counts)
     check_arm_id_emission(rep, paths, aie_counts)
     check_counter_render(rep, paths, crr_counts)
+    check_counter_arity(rep, paths, car_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26193,6 +26260,7 @@ def main(argv=None):
     ctw_counts = []
     aie_counts = []
     crr_counts = []
+    car_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -26558,7 +26626,8 @@ def main(argv=None):
         ckr_counts=ckr_counts,
         ctw_counts=ctw_counts,
         aie_counts=aie_counts,
-        crr_counts=crr_counts)
+        crr_counts=crr_counts,
+        car_counts=car_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27182,6 +27251,9 @@ def main(argv=None):
           f"{aie_counts[2]} emitting their id, {aie_counts[3]} never doing so")
     print(f"counter-render: {crr_counts[0]} counter(s) collected in main(), "
           f"{crr_counts[1]} rendered by a print, {crr_counts[2]} never rendered")
+    print(f"counter-arity: {car_counts[0]} arm(s) documenting a counter tuple, "
+          f"{car_counts[1]} slot(s) documented, {car_counts[2]} resetting that many, "
+          f"{car_counts[3]} disagreeing")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
