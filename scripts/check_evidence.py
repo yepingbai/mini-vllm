@@ -17774,6 +17774,59 @@ def _a273_tags(node):
     return tags
 
 
+def check_finding_location(rep, paths, floc_counts=None):
+    """A274: every finding an arm reports names the artifact it was found in.
+
+    ``add`` defaults ``path`` and ``line`` to the empty string, so an ``add`` call
+    that passes only the tag and the sentence still renders a row -- without any
+    place to look.  The row then reads as an assertion about the whole repository,
+    which no arm can substantiate: a reader cannot open it, follow it to the file,
+    or tell whether a later fix landed.  The arm parses this module's own source
+    and requires every call to ``add`` to pass a location expression, and, when
+    that expression is a constant, requires it to be non-empty.
+
+    ``floc_counts`` is [call(s) to add, call(s) passing a location, call(s)
+    passing none or an empty one].
+    """
+    floc_counts = floc_counts if floc_counts is not None else []
+    floc_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not (isinstance(func, ast.Name) and func.id == "add"):
+            continue
+        floc_counts[0] += 1
+        when = node.args[5] if len(node.args) > 5 else None
+        for kw in node.keywords:
+            if kw.arg == "path":
+                when = kw.value
+        ok = when is not None
+        if ok and isinstance(when, ast.Constant) and when.value in ("", None):
+            ok = False
+        if ok:
+            floc_counts[1] += 1
+            continue
+        floc_counts[2] += 1
+        add(rep, "scripts", "WARN", "A274-finding-location",
+            "an add() call here reports a finding with no location; a row without a path reads as "
+            "a claim about the whole repository, so neither a reader nor a later cycle can open the "
+            "thing the finding is about -- the call is committed code, so the finding stays advisory",
+            source, loc(source, "add(rep,") or 1)
+
+
 def check_arm_id_ownership(rep, paths, aio_counts=None):
     """A273: a check function reports only under the arm it declares.
 
@@ -24925,7 +24978,7 @@ def check_registry_digest(rep, paths, regdigest_counts=None):
         f"benchmarks/results/gate_registry.json pins the archive at "
         f"{claimed or '(no digest)'}, but the ledger as committed hashes to {want} "
         f"over {len(names)} row(s); the registry is one rebuild behind the rows it "
-        f"summarises and every table derived from it is a row short")
+        f"summarises and every table derived from it is a row short", "benchmarks/results/gate_registry.json", 1)
 
 
 def check_registry_projection(rep, paths, regproj_counts=None):
@@ -24996,7 +25049,7 @@ def check_registry_projection(rep, paths, regproj_counts=None):
         return
     add(rep, "gate_registry", "ERROR", "A45-registry-projection-drift",
         f"benchmarks/results/gate_registry.json no longer projects the ledger: "
-        f"{'; '.join(out[:5])}")
+        f"{'; '.join(out[:5])}", "benchmarks/results/gate_registry.json", 1)
 
 
 A47_TALLIES = (
@@ -25091,7 +25144,7 @@ def check_registry_evidence(rep, paths, regev_counts=None):
         return
     add(rep, "gate_registry", "ERROR", "A49-registry-evidence-unbound",
         f"benchmarks/results/gate_registry.json points at evidence the archive does "
-        f"not hold: {'; '.join(out[:5])}")
+        f"not hold: {'; '.join(out[:5])}", "benchmarks/results/gate_registry.json", 1)
 
 
 def check_registry_g4_tallies(rep, paths, regg4_counts=None):
@@ -25198,7 +25251,7 @@ def check_registry_g4_tallies(rep, paths, regg4_counts=None):
         return
     add(rep, "gate_registry", "ERROR", "A47-registry-g4-tally-drift",
         f"benchmarks/results/gate_registry.json states G4 numbers its own rows do not "
-        f"support: {'; '.join(out[:5])}")
+        f"support: {'; '.join(out[:5])}", "benchmarks/results/gate_registry.json", 1)
 
 
 A46_SUMMARY = (
@@ -25295,7 +25348,7 @@ def check_registry_tallies(rep, paths, regtally_counts=None):
         return
     add(rep, "gate_registry", "ERROR", "A46-registry-tally-drift",
         f"benchmarks/results/gate_registry.json tallies what its own rows do not say: "
-        f"{'; '.join(out[:5])}")
+        f"{'; '.join(out[:5])}", "benchmarks/results/gate_registry.json", 1)
 
 
 def check_version_metrics_identity(rep, paths, csvid_counts=None):
@@ -25899,7 +25952,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None,
         vrq_counts=None, ckr_counts=None, ctw_counts=None, aie_counts=None,
         crr_counts=None, car_counts=None, cpr_counts=None,
-        ccf_counts=None, tab_counts=None, tad_counts=None, aio_counts=None):
+        ccf_counts=None, tab_counts=None, tad_counts=None, aio_counts=None,
+        floc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26486,6 +26540,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_test_arm_binding(rep, paths, tab_counts)
     check_test_arm_declared(rep, paths, tad_counts)
     check_arm_id_ownership(rep, paths, aio_counts)
+    check_finding_location(rep, paths, floc_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26666,6 +26721,7 @@ def main(argv=None):
     ccf_counts = []
     tab_counts = []
     aio_counts = []
+    floc_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27038,7 +27094,8 @@ def main(argv=None):
         ccf_counts=ccf_counts,
         tab_counts=tab_counts,
         tad_counts=tad_counts,
-        aio_counts=aio_counts)
+        aio_counts=aio_counts,
+        floc_counts=floc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27676,6 +27733,8 @@ def main(argv=None):
     print(f"arm-id-ownership: {aio_counts[0]} check function(s) declaring an arm, "
           f"{aio_counts[1]} emitting their own id, "
           f"{aio_counts[2]} reporting under another declared arm")
+    print(f"finding-location: {floc_counts[0]} add() call(s), {floc_counts[1]} passing a location, "
+          f"{floc_counts[2]} passing none")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
