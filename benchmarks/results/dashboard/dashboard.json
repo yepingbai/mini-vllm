@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T12:42:10+0800",
+ "generated_at": "2026-12-05T12:51:53+0800",
  "git": {
-  "branch": "bench-dev-improved-124020-agent1",
-  "head_sha": "996fe92a",
-  "head_subject": "bench(124020): A198 resolves documented command lines against their parsers"
+  "branch": "bench-dev-improved-125020-agent1",
+  "head_sha": "cb4d85da",
+  "head_subject": "check(evidence): A199 trace KV high-water mark must be the max of its own steps"
  },
  "summary": {
-  "cycles": 606,
+  "cycles": 607,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7283,6 +7283,18 @@
    "n": 606,
    "run_id": "124020",
    "created_at": "2026-12-05T12:42:09+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 607,
+   "run_id": "125020",
+   "created_at": "2026-12-05T12:51:50+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
