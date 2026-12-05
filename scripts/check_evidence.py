@@ -17794,6 +17794,57 @@ _A286_TAG = re.compile(r'"(A\d{2,3})-')
 _A287_DECL = re.compile(r"^(A\d{2,3})\b")
 
 
+def check_host_path(rep, paths, fhp_counts=None):
+    """A297: no script may name a path that only exists on this host.
+
+    The archive is meant to be reproducible from a checkout: the ledger rows, the
+    gate artifacts and the figures are built by these scripts wherever the clone
+    happens to be.  A literal that begins at the filesystem root ties the work to
+    the machine it was written on -- the run reads a model under one user's home, an
+    artifact lands in one host's temp dir, and every later run on another checkout
+    either fails or, worse, silently reads whatever sits at the same absolute path.
+    Paths must be derived from ``__file__`` or from the repository root, so the
+    spelling of the host never becomes part of the evidence.  The arm parses every
+    string literal in ``scripts/`` and reports the ones rooted at a top-level system
+    directory; a bare ``/``, a URL, a glob or a regex is not a path and stays clean.
+
+    ``fhp_counts`` is [script(s) scanned, string literal(s) read, host-rooted
+    literal(s)].
+    """
+    fhp_counts = fhp_counts if fhp_counts is not None else []
+    fhp_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    folder = os.path.join(repo, "scripts")
+    if not os.path.isdir(folder):
+        return
+    rooted = re.compile(r"^/(?:home|data|tmp|usr|var|opt|root|proc)/")
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".py"):
+            continue
+        source = os.path.join(folder, name)
+        try:
+            with open(source, encoding="utf-8", errors="replace") as f:
+                tree = ast.parse(f.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        fhp_counts[0] += 1
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
+                continue
+            fhp_counts[1] += 1
+            if not rooted.match(node.value):
+                continue
+            fhp_counts[2] += 1
+            add(rep, "scripts", "WARN", "A297-host-path",
+                "the string at line %d starts at the filesystem root (%r): the path exists on "
+                "the host this was written on, so another checkout either fails or reads whatever "
+                "sits there -- derive it from __file__ or the repository root instead"
+                % (node.lineno, node.value[:40]), source, ":%d" % node.lineno)
+
+
 def check_finally_exit(rep, paths, ffe_counts=None):
     """A296: a finally block may not return, break, continue or raise.
 
@@ -27316,7 +27367,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fbe_counts=None, foe_counts=None,
         fde_counts=None, fdk_counts=None,
         fdi_counts=None, fas_counts=None,
-        ffe_counts=None):
+        ffe_counts=None, fhp_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27926,6 +27977,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_dead_import(rep, paths, fdi_counts)
     check_assert_guard(rep, paths, fas_counts)
     check_finally_exit(rep, paths, ffe_counts)
+    check_host_path(rep, paths, fhp_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -28129,6 +28181,7 @@ def main(argv=None):
     fdi_counts = []
     fas_counts = []
     ffe_counts = []
+    fhp_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -28524,7 +28577,8 @@ def main(argv=None):
         fdk_counts=fdk_counts,
         fdi_counts=fdi_counts,
         fas_counts=fas_counts,
-        ffe_counts=ffe_counts)
+        ffe_counts=ffe_counts,
+        fhp_counts=fhp_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -29209,6 +29263,8 @@ def main(argv=None):
           f"{fas_counts[2]} that vanish under -O")
     print(f"finally-exit: {ffe_counts[0]} finally block(s), {ffe_counts[1]} statement(s), "
           f"{ffe_counts[2]} jump(s) leaving one")
+    print(f"host-path: {fhp_counts[0]} script(s) scanned, {fhp_counts[1]} string(s) read, "
+          f"{fhp_counts[2]} starting at a system root")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
