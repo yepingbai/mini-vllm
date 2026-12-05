@@ -15077,6 +15077,84 @@ def check_artifact_cycle_identity(rep, paths, artcyc_counts=None):
             loc(os.path.join(directory, A172_RECORDS[0]), '"cycle"'))
 
 
+A173_RECORDS = ("no_gate.json", "gate.json")
+
+
+def check_test_suite_artifact_pointer(rep, paths, tsaver_counts=None):
+    """A173: the suite evidence a gate record names must be the file beside it.
+
+    A gate record states where its test-suite evidence lives: ``test_suite.artifact``
+    is the path of the ``pytest.json`` the cycle wrote, and it is the only way a
+    reader -- or ``scripts/check_evidence.py`` itself -- learns which file the
+    numbers in the record come from.  The arms that read that evidence take the
+    sibling path for granted (A122 opens ``pytest.json`` because it is there, and
+    A16/A171 compare numbers once the file is found), so the pointer itself was
+    never resolved: a record could name a file that no longer exists, or name one
+    in another cycle's directory, and every check on it would still pass while the
+    evidence it points a reader at was somewhere else or gone.
+
+    Only the pointer is judged here, not the numbers behind it.  A record that
+    keeps no ``test_suite`` block, or one whose ``artifact`` is absent or empty,
+    belongs to an era that recorded its suite another way and is skipped.
+
+    ``tsaver_counts`` is [record(s) naming a suite artifact, pointer(s) checked,
+    not resolving to the file beside the record].
+    """
+    tsaver_counts = tsaver_counts if tsaver_counts is not None else []
+    tsaver_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        directory = os.path.join(gates, name)
+        if not os.path.isdir(directory):
+            continue
+        for record in A173_RECORDS:
+            path = os.path.join(directory, record)
+            if not os.path.isfile(path):
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            suite = data.get("test_suite")
+            if not isinstance(suite, dict):
+                continue
+            stated = suite.get("artifact")
+            if not isinstance(stated, str) or not stated.strip():
+                continue
+            tsaver_counts[0] += 1
+            tsaver_counts[1] += 1
+            target = stated if os.path.isabs(stated) else os.path.join(repo, stated)
+            target = os.path.normpath(target)
+            problems = []
+            if not os.path.isfile(target):
+                problems.append("names %r, which is not a file in the archive"
+                                % stated)
+            elif os.path.dirname(target) != os.path.normpath(directory):
+                problems.append("names %r, which sits in another directory"
+                                % stated)
+            if not problems:
+                continue
+            tsaver_counts[2] += 1
+            add(rep, name, "WARN", "A173-test-suite-artifact-pointer",
+                "%s: the record's own test_suite.artifact %s; the record says where its "
+                "suite evidence lives and nothing resolved that path -- the arms that "
+                "read the evidence follow the sibling file the schema implies, so a "
+                "record pointing elsewhere leaves a reader at the wrong file while the "
+                "numbers in it stay internally consistent -- the archive is immutable, "
+                "so the drift stays advisory"
+                % (record, problems[0]),
+                path, loc(path, '"test_suite"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -17175,7 +17253,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gatedup_counts=None,
         ngrow_counts=None,
         accsum_counts=None,
-        artcyc_counts=None):
+        artcyc_counts=None,
+        tsaver_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -17641,6 +17720,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_no_gate_row_pairing(rep, paths, ngrow_counts)
     check_accuracy_summary_pairing(rep, paths, accsum_counts)
     check_artifact_cycle_identity(rep, paths, artcyc_counts)
+    check_test_suite_artifact_pointer(rep, paths, tsaver_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -17874,6 +17954,7 @@ def main(argv=None):
     ngrow_counts = []
     accsum_counts = []
     artcyc_counts = []
+    tsaver_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -17996,7 +18077,7 @@ def main(argv=None):
         gatedup_counts=gatedup_counts,
         ngrow_counts=ngrow_counts,
         accsum_counts=accsum_counts,
-        artcyc_counts=artcyc_counts)
+        artcyc_counts=artcyc_counts, tsaver_counts=tsaver_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -18408,6 +18489,9 @@ def main(argv=None):
     print(f"artifact-cycle-identity: {artcyc_counts[0]} gate dir(s) read, "
           f"{artcyc_counts[1]} self-identified cycle(s) compared with the directory, "
           f"{artcyc_counts[2]} naming another cycle")
+    print(f"test-suite-artifact-pointer: {tsaver_counts[0]} record(s) naming a suite "
+          f"artifact, {tsaver_counts[1]} pointer(s) resolved, "
+          f"{tsaver_counts[2]} not naming the file beside the record")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
