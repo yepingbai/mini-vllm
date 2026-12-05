@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T04:10:20+0800",
+ "generated_at": "2026-12-06T04:19:46+0800",
  "git": {
-  "branch": "bench-dev-improved-040003-agent1",
-  "head_sha": "7bfd41ab",
-  "head_subject": "evidence: A283 require a docstring to quote the counter it writes"
+  "branch": "bench-dev-improved-041111-agent1",
+  "head_sha": "9a3ca23b",
+  "head_subject": "evidence: A284 require an arm to read every parameter it is handed"
  },
  "summary": {
-  "cycles": 698,
+  "cycles": 699,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8387,6 +8387,18 @@
    "n": 698,
    "run_id": "040003",
    "created_at": "2026-12-06T04:10:19+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 699,
+   "run_id": "041111",
+   "created_at": "2026-12-06T04:19:45+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
