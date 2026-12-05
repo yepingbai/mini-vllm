@@ -17716,6 +17716,64 @@ def _a225_ratio(block):
     return None
 
 
+def check_gate_pytest_coverage(rep, paths, gpycov_counts=None):
+    """A227: a directory that files a timing comparison must file its test run.
+
+    A gate rests on two records: the ``comparison.json`` that measured the
+    candidate, and the ``pytest.json`` that recorded the suite the cycle ran.
+    A18 binds a gate's decision boolean to its artifacts, A220 binds the approval
+    to the record it names, A223 binds a ledger row's ``perf_index`` to the
+    comparison it cites, A225/A226 bind the numbers inside that comparison -- but
+    none of them asks whether the directory that files a comparison files the
+    suite record at all.  So a perf gate can be filed, cited by a ledger row and
+    quoted as a baseline while no arm notices that the archive holds no evidence
+    the suite was ever run in that cycle.
+
+    Any file whose name starts with ``comparison`` is a timing comparison
+    (``comparison_attempt1.json`` and ``comparison_precommit_dirty.json`` are the
+    same measurement filed under a qualifying name).  Directories that file only
+    a decision -- every ``no_gate`` release-safety cycle -- make no claim here.
+    A tree with no gate directory is silent, so the archive stays portable.
+
+    ``gpycov_counts`` is [gate dir(s) read, dir(s) filing a comparison, such
+    dir(s) that also file ``pytest.json``, such dir(s) that do not].
+    """
+    gpycov_counts = gpycov_counts if gpycov_counts is not None else []
+    gpycov_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return
+    for name in names:
+        gdir = os.path.join(gates, name)
+        if not os.path.isdir(gdir):
+            continue
+        gpycov_counts[0] += 1
+        try:
+            files = sorted(os.listdir(gdir))
+        except OSError:
+            continue
+        if not any(f.startswith("comparison") and f.endswith(".json") for f in files):
+            continue
+        gpycov_counts[1] += 1
+        if "pytest.json" in files:
+            gpycov_counts[2] += 1
+            continue
+        gpycov_counts[3] += 1
+        add(rep, name, "WARN", "A227-gate-pytest-coverage",
+            "this gate directory files a timing comparison but no pytest.json, so "
+            "the archive holds no record of the suite this cycle ran; a ledger row "
+            "may cite the comparison and a later cycle may quote it as a baseline, "
+            "and no arm above reads the missing side at all -- the directory is "
+            "immutable, so the gap stays advisory",
+            gdir, "")
+
+
 def check_metric_case_set(rep, paths, mset_counts=None):
     """A226: a row's metrics must cover exactly the cases the golden defines.
 
@@ -22223,7 +22281,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         figabs_counts=None,
         rowpi_counts=None,
         piclose_counts=None,
-        mset_counts=None):
+        mset_counts=None,
+        gpycov_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -22758,6 +22817,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_row_artifact_perf_index(rep, paths, rowpi_counts)
     check_comparison_perf_index_closure(rep, paths, piclose_counts)
     check_metric_case_set(rep, paths, mset_counts)
+    check_gate_pytest_coverage(rep, paths, gpycov_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -22890,6 +22950,7 @@ def main(argv=None):
     rowpi_counts = []
     piclose_counts = []
     mset_counts = []
+    gpycov_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -23214,7 +23275,8 @@ def main(argv=None):
         figabs_counts=figabs_counts,
         rowpi_counts=rowpi_counts,
         piclose_counts=piclose_counts,
-        mset_counts=mset_counts)
+        mset_counts=mset_counts,
+        gpycov_counts=gpycov_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -23724,6 +23786,9 @@ def main(argv=None):
     print(f"metric-case-set: {mset_counts[0]} row(s) with a metrics block, "
           f"{mset_counts[1]} golden case(s), {mset_counts[2]} row(s) whose case set "
           f"matches, {mset_counts[3]} that it does not")
+    print(f"gate-pytest-coverage: {gpycov_counts[0]} gate dir(s) read, "
+          f"{gpycov_counts[1]} filing a comparison, {gpycov_counts[2]} that also "
+          f"file pytest.json, {gpycov_counts[3]} that do not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
