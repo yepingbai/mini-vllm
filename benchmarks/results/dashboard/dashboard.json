@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T04:29:04+0800",
+ "generated_at": "2026-12-06T04:54:02+0800",
  "git": {
-  "branch": "bench-dev-improved-042038-agent1",
-  "head_sha": "f5a2eeaa",
-  "head_subject": "evidence: A285 require a call to bind each counter to its own slot"
+  "branch": "bench-dev-improved-044622-agent1",
+  "head_sha": "2af133e3",
+  "head_subject": "evidence: A286 require every cited arm id to name an arm that exists"
  },
  "summary": {
-  "cycles": 700,
+  "cycles": 701,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8411,6 +8411,18 @@
    "n": 700,
    "run_id": "042038",
    "created_at": "2026-12-06T04:26:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 701,
+   "run_id": "044622",
+   "created_at": "2026-12-06T05:02:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
