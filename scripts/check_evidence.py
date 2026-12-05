@@ -17786,6 +17786,67 @@ _A282_CELLS = re.compile(r"is\s*\[([^\]]*)\]")
 _A283_COUNTER = re.compile(r"``(\w+_counts)``")
 
 
+_A286_ID = re.compile(r"\bA(\d{2,3})\b")
+_A286_DECL = re.compile(r'^\s*"""(A\d{2,3})\b')
+_A286_TAG = re.compile(r'"(A\d{2,3})-')
+
+
+def check_id_citation(rep, paths, fic_counts=None):
+    """A286: every arm id cited in this module must name an arm that exists.
+
+    The arm ids are the module's only contract with its readers: a finding opens
+    with ``A123-something``, the docstrings cross-reference each other, and the
+    comments explain decisions by id.  The ownership and reporting checks compare
+    the ids an arm declares against the ids it raises, but nothing reads the ids
+    the module merely mentions, so a renumbered or retired arm leaves citations
+    that land nowhere -- a reader following A225 to its rule arrives at an arm
+    that says something else, or at a docstring that was never rewritten.  The
+    arm collects the ids the arms declare and the ids they raise, then requires
+    every remaining mention of an arm id in this module's text to be one of them.
+
+    ``fic_counts`` is [id(s) known, citation(s) resolved, citation(s) dangling].
+    """
+    fic_counts = fic_counts if fic_counts is not None else []
+    fic_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            text = f.read()
+        tree = ast.parse(text)
+    except (OSError, SyntaxError, ValueError):
+        return
+    declared = set()
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef) or not node.name.startswith("check_"):
+            continue
+        doc = ast.get_docstring(node) or ""
+        declared.add(doc.strip().split(":")[0].strip())
+    declared = {name for name in declared if _A286_ID.fullmatch(name or "")}
+    known = declared | set(_A286_TAG.findall(text))
+    if not known:
+        return
+    fic_counts[0] = len(known)
+    for lineno, line in enumerate(text.splitlines(), 1):
+        for match in _A286_ID.finditer(line):
+            ident = "A" + match.group(1)
+            if ident in known:
+                fic_counts[1] += 1
+                continue
+            fic_counts[2] += 1
+            add(rep, "scripts", "ERROR", "A286-id-citation",
+                "this module cites %s but no arm declares it: an arm id is how a reader travels "
+                "from a finding back to the rule that raised it, so a stale citation sends the "
+                "reader to a rule that was renumbered or retired -- the source can be read, so "
+                "the finding stays advisory" % ident,
+                source, ":%d" % lineno)
+
+
 def check_call_binding(rep, paths, fcl_counts=None):
     """A285: a call must hand each arm the argument its parameter expects.
 
@@ -26650,7 +26711,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         floc_counts=None, flvl_counts=None, fmute_counts=None,
         find_counts=None, fdoc_counts=None, flocx_counts=None,
         ffa_counts=None, fown_counts=None, fdc_counts=None,
-        fdn_counts=None, fpr_counts=None, fcl_counts=None):
+        fdn_counts=None, fpr_counts=None, fcl_counts=None,
+        fic_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27249,6 +27311,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_docstring_counter(rep, paths, fdn_counts)
     check_param_read(rep, paths, fpr_counts)
     check_call_binding(rep, paths, fcl_counts)
+    check_id_citation(rep, paths, fic_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27441,6 +27504,7 @@ def main(argv=None):
     fdn_counts = []
     fpr_counts = []
     fcl_counts = []
+    fic_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27825,7 +27889,8 @@ def main(argv=None):
         fdc_counts=fdc_counts,
         fdn_counts=fdn_counts,
         fpr_counts=fpr_counts,
-        fcl_counts=fcl_counts)
+        fcl_counts=fcl_counts,
+        fic_counts=fic_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -28488,6 +28553,8 @@ def main(argv=None):
           f"{fpr_counts[1]} parameter(s) read by their arm, {fpr_counts[2]} never read")
     print(f"call-binding: {fcl_counts[0]} call(s) into an arm, "
           f"{fcl_counts[1]} bound argument by argument, {fcl_counts[2]} not")
+    print(f"id-citation: {fic_counts[0]} id(s) known, "
+          f"{fic_counts[1]} citation(s) resolved, {fic_counts[2]} dangling")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
