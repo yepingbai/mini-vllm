@@ -17786,6 +17786,81 @@ _A282_CELLS = re.compile(r"is\s*\[([^\]]*)\]")
 _A283_COUNTER = re.compile(r"``(\w+_counts)``")
 
 
+def check_call_binding(rep, paths, fcl_counts=None):
+    """A285: a call must hand each arm the argument its parameter expects.
+
+    ``run`` calls every arm once with the ledger root and that arm's counter.
+    The arity and wiring checks count the arguments; nothing compared the names,
+    so a call can pass a sibling's counter into the counter slot -- the right
+    number of arguments, the right types, and two summary lines silently
+    swapped while every cell stays filled and every print resolves.  The arm
+    parses this module's own source, pairs each call inside ``run`` with the
+    signature it calls, and requires a call that passes one arm's counter into a
+    slot declared for another counter to be reported, and every keyword to name
+    a parameter that exists.
+
+    ``fcl_counts`` is [call(s) into an arm, call(s) bound argument by argument,
+    call(s) whose binding disagrees].
+    """
+    fcl_counts = fcl_counts if fcl_counts is not None else []
+    fcl_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    funcs = {}
+    entry = None
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef):
+            funcs[node.name] = node
+            if node.name == "run":
+                entry = node
+    if entry is None:
+        return
+    for sub in ast.walk(entry):
+        if not (isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name)):
+            continue
+        target = funcs.get(sub.func.id)
+        if target is None or not sub.func.id.startswith("check_"):
+            continue
+        fcl_counts[0] += 1
+        names = [a.arg for a in target.args.args]
+        required = len(names) - len(target.args.defaults)
+        supplied = len(sub.args) + len([k for k in sub.keywords if k.arg is not None])
+        problem = ""
+        if supplied < required or supplied > len(names):
+            problem = "supplies %d argument(s) for %d parameters (%d required)" % (
+                supplied, len(names), required)
+        for kw in sub.keywords:
+            if kw.arg is not None and kw.arg not in names:
+                problem = "%s is not a parameter of %s" % (kw.arg, target.name)
+        for index, arg in enumerate(sub.args):
+            if index >= len(names):
+                break
+            if not isinstance(arg, ast.Name) or arg.id == names[index]:
+                continue
+            if arg.id.endswith("_counts") and names[index].endswith("_counts"):
+                problem = "passes %s into the slot of %s" % (arg.id, names[index])
+        if not problem:
+            fcl_counts[1] += 1
+            continue
+        fcl_counts[2] += 1
+        add(rep, "scripts", "ERROR", "A285-call-binding",
+            "run calls %s but %s: the arm reads the value under the name its signature declares, "
+            "so a shifted slot feeds it another arm's counter and the summary prints one arm's "
+            "cells under the other arm's label"
+            % (target.name, problem),
+            source, loc(source, "    %s(" % target.name) or loc(source, "def %s(" % target.name) or ":1")
+
+
 def check_param_read(rep, paths, fpr_counts=None):
     """A284: every parameter handed to an arm must be read by it.
 
@@ -26575,7 +26650,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         floc_counts=None, flvl_counts=None, fmute_counts=None,
         find_counts=None, fdoc_counts=None, flocx_counts=None,
         ffa_counts=None, fown_counts=None, fdc_counts=None,
-        fdn_counts=None, fpr_counts=None):
+        fdn_counts=None, fpr_counts=None, fcl_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27173,6 +27248,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_docstring_cells(rep, paths, fdc_counts)
     check_docstring_counter(rep, paths, fdn_counts)
     check_param_read(rep, paths, fpr_counts)
+    check_call_binding(rep, paths, fcl_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27364,6 +27440,7 @@ def main(argv=None):
     fdc_counts = []
     fdn_counts = []
     fpr_counts = []
+    fcl_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27747,7 +27824,8 @@ def main(argv=None):
         fown_counts=fown_counts,
         fdc_counts=fdc_counts,
         fdn_counts=fdn_counts,
-        fpr_counts=fpr_counts)
+        fpr_counts=fpr_counts,
+        fcl_counts=fcl_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -28408,6 +28486,8 @@ def main(argv=None):
           f"{fdn_counts[1]} quoting the one they write, {fdn_counts[2]} quoting another")
     print(f"param-read: {fpr_counts[0]} arm(s) scanned, "
           f"{fpr_counts[1]} parameter(s) read by their arm, {fpr_counts[2]} never read")
+    print(f"call-binding: {fcl_counts[0]} call(s) into an arm, "
+          f"{fcl_counts[1]} bound argument by argument, {fcl_counts[2]} not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
