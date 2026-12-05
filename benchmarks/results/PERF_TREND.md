@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 608**
+- accepted / 总轮次：**11 / 609**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -630,6 +630,7 @@
 | 606 | `124020` | 2026-12-05T12:42:09 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a documented command line must quote flags its parser accepts. A198 reads README.md and each docs/*.md line that cites scripts/<name>.py, requires the script to exist and every --flag on that line to be one of its add_argument options. A page that cites no script is not a claim. No threshold, no golden byte and no measurement path changed. |
 | 607 | `125020` | 2026-12-05T12:51:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a trace's summary high-water KV mark must equal the maximum kv_usage the trace's own steps line records. A199 compares the two within 1e-3 over each raw trace that carries both views; traces without a peak or without numeric marks are not claims. No threshold, no golden byte and no measurement path changed. |
 | 608 | `130001-r3` | 2026-12-05T13:03:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | no construction inside the T+6 window; three candidate variables measured and refused (argv carries 0 --threads/--min-perf-index claims, the 67 model-digest pairs are already owned by A74, documentation link targets number 12 and all resolve) |
+| 609 | `131031` | 2026-12-05T13:11:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a path a record points at must still resolve in the tree. A200 resolves each non-empty test_suite.artifact and proposals.record path from the repository root and requires it to stay inside the tree and exist. No threshold, no golden byte and no measurement path changed. |
 
 ## 读图规则
 
