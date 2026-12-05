@@ -17794,6 +17794,63 @@ _A286_TAG = re.compile(r'"(A\d{2,3})-')
 _A287_DECL = re.compile(r"^(A\d{2,3})\b")
 
 
+def check_definition_shadow(rep, paths, fsh_counts=None):
+    """A288: a module-level name must be defined once.
+
+    Python keeps the last definition of a name without a word of complaint, and
+    every reference then resolves to the survivor.  A second ``def check_alpha``
+    therefore retires the first arm silently -- the summary line still prints, the
+    counters still fill, and one rule stops running while its text stays in the
+    file as if it were live.  The same holds for a constant or a helper re-assigned
+    further down.  The arm parses this module's own top-level definitions and
+    requires each name to be bound once.
+
+    ``fsh_counts`` is [name(s) bound at module level, name(s) bound once, name(s)
+    bound more than once].
+    """
+    fsh_counts = fsh_counts if fsh_counts is not None else []
+    fsh_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    sites = {}
+    for node in tree.body:
+        names = []
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names = [node.name]
+        elif isinstance(node, ast.Assign):
+            names = [t.id for t in node.targets if isinstance(t, ast.Name)]
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            names = [node.target.id]
+        elif isinstance(node, ast.Import):
+            names = [a.asname or a.name.split(".")[0] for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            names = [a.asname or a.name for a in node.names if a.name != "*"]
+        for name in names:
+            sites.setdefault(name, []).append(node.lineno)
+    for name, lines in sites.items():
+        fsh_counts[0] += 1
+        if len(lines) == 1:
+            fsh_counts[1] += 1
+            continue
+        fsh_counts[2] += 1
+        add(rep, "scripts", "ERROR", "A288-definition-shadow",
+            "%s is bound at line(s) %s: Python keeps the last binding and every reference "
+            "resolves to it, so the earlier definition stays in the file as text that reads like "
+            "a live rule while nothing reaches it -- the code is committed, so the finding stays "
+            "advisory" % (name, ", ".join(str(n) for n in sorted(lines))),
+            source, ":%d" % min(lines))
+
+
 def check_id_uniqueness(rep, paths, fidu_counts=None):
     """A287: an arm id must be declared by exactly one arm.
 
@@ -26766,7 +26823,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         find_counts=None, fdoc_counts=None, flocx_counts=None,
         ffa_counts=None, fown_counts=None, fdc_counts=None,
         fdn_counts=None, fpr_counts=None, fcl_counts=None,
-        fic_counts=None, fidu_counts=None):
+        fic_counts=None, fidu_counts=None,
+        fsh_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27367,6 +27425,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_call_binding(rep, paths, fcl_counts)
     check_id_citation(rep, paths, fic_counts)
     check_id_uniqueness(rep, paths, fidu_counts)
+    check_definition_shadow(rep, paths, fsh_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27561,6 +27620,7 @@ def main(argv=None):
     fcl_counts = []
     fic_counts = []
     fidu_counts = []
+    fsh_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27947,7 +28007,8 @@ def main(argv=None):
         fpr_counts=fpr_counts,
         fcl_counts=fcl_counts,
         fic_counts=fic_counts,
-        fidu_counts=fidu_counts)
+        fidu_counts=fidu_counts,
+        fsh_counts=fsh_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -28614,6 +28675,8 @@ def main(argv=None):
           f"{fic_counts[1]} citation(s) resolved, {fic_counts[2]} dangling")
     print(f"id-uniqueness: {fidu_counts[0]} arm(s) declaring an id, "
           f"{fidu_counts[1]} id(s) claimed once, {fidu_counts[2]} claimed twice")
+    print(f"definition-shadow: {fsh_counts[0]} name(s) bound at module level, "
+          f"{fsh_counts[1]} bound once, {fsh_counts[2]} bound twice")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
