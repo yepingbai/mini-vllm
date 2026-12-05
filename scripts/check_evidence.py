@@ -17777,6 +17777,70 @@ def _a273_tags(node):
 A275_LEVELS = ("ERROR", "WARN")
 
 
+_A280_SPEC = re.compile(r"%(?!%)[#0 +\-]*(?:\d+|\*)?(?:\.(?:\d+|\*))?[hlL]?[diouxXeEfFgGcrs]")
+
+
+def check_format_arity(rep, paths, ffa_counts=None):
+    """A280: a formatted finding message must get the arguments it asks for.
+
+    Most findings are built as ``"..." % (a, b)``.  A placeholder added in the
+    text or an argument dropped from the tuple makes the arm raise ``TypeError``
+    in the middle of the report, so every row that arm would have filed -- the
+    real defect included -- disappears and the run looks clean.  Nothing re-read
+    the pair, so the arm parses this module's own source and requires each
+    literal format used as a finding message to declare exactly as many
+    placeholders as the tuple supplies.
+
+    ``ffa_counts`` is [add() call(s) with a formatted message, format(s) whose
+    placeholders match the arguments, format(s) that do not].
+    """
+    ffa_counts = ffa_counts if ffa_counts is not None else []
+    ffa_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        for sub in ast.walk(node):
+            if not isinstance(sub, ast.Call):
+                continue
+            func = sub.func
+            if not (isinstance(func, ast.Name) and func.id == "add") or len(sub.args) < 5:
+                continue
+            msg = sub.args[4]
+            if not (isinstance(msg, ast.BinOp) and isinstance(msg.op, ast.Mod)):
+                continue
+            text = msg.left
+            if not (isinstance(text, ast.Constant) and isinstance(text.value, str)):
+                continue
+            right = msg.right
+            if isinstance(right, ast.Dict):
+                continue
+            ffa_counts[0] += 1
+            wanted = len(_A280_SPEC.findall(text.value.replace("%%", "")))
+            given = len(right.elts) if isinstance(right, ast.Tuple) else 1
+            if wanted == given:
+                ffa_counts[1] += 1
+                continue
+            ffa_counts[2] += 1
+            add(rep, "scripts", "ERROR", "A280-format-arity",
+                "%s formats a finding message that declares %d placeholder(s) but supplies %d "
+                "argument(s): the arm raises TypeError while reporting, so its rows and the "
+                "defect they name are never filed"
+                % (node.name, wanted, given),
+                source, loc(source, "def %s(" % node.name) or ":1")
+
+
 def check_line_source(rep, paths, flocx_counts=None):
     """A279: a line number must be read out of the file the finding names.
 
@@ -26238,7 +26302,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         crr_counts=None, car_counts=None, cpr_counts=None,
         ccf_counts=None, tab_counts=None, tad_counts=None, aio_counts=None,
         floc_counts=None, flvl_counts=None, fmute_counts=None,
-        find_counts=None, fdoc_counts=None, flocx_counts=None):
+        find_counts=None, fdoc_counts=None, flocx_counts=None,
+        ffa_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26831,6 +26896,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_arm_independence(rep, paths, find_counts)
     check_arm_docstring_id(rep, paths, fdoc_counts)
     check_line_source(rep, paths, flocx_counts)
+    check_format_arity(rep, paths, ffa_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27017,6 +27083,7 @@ def main(argv=None):
     find_counts = []
     fdoc_counts = []
     flocx_counts = []
+    ffa_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27395,7 +27462,8 @@ def main(argv=None):
         fmute_counts=fmute_counts,
         find_counts=find_counts,
         fdoc_counts=fdoc_counts,
-        flocx_counts=flocx_counts)
+        flocx_counts=flocx_counts,
+        ffa_counts=ffa_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -28046,6 +28114,8 @@ def main(argv=None):
           f"{fdoc_counts[2]} naming none")
     print(f"line-source: {flocx_counts[0]} finding(s) with a loc, "
           f"{flocx_counts[1]} reading the file they name, {flocx_counts[2]} reading another")
+    print(f"format-arity: {ffa_counts[0]} formatted finding message(s), "
+          f"{ffa_counts[1]} matching their arguments, {ffa_counts[2]} not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
