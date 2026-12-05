@@ -17732,6 +17732,80 @@ def _a230_round_cases(round_):
     return ratios
 
 
+_A237_PASSED = re.compile(r"(\d+)\s+passed")
+
+
+def check_no_gate_suite_copy(rep, paths, ngsuite_counts=None):
+    """A237: a no-gate artifact's test_suite must end on the count it records.
+
+    Every ``no_gate.json``/``proposals_decision.json`` carries a ``test_suite`` block
+    whose ``raw`` field quotes the console's summary line and whose ``passed`` field
+    states the number that line reported.  E1 reconciles the block's numbers with the
+    row, A231 closes its ``delta``, A234 the sibling ``pytest.json``'s ``collected``
+    total and A236 the console log beside the artifact -- but the quoted line inside
+    the no-gate artifact itself is read by no arm, so a record can publish
+    ``passed: 447`` over a transcript that ends on a different number, and the copy
+    no reader recomputes is exactly the copy that drifts in silence.
+
+    The arm opens each gate directory that ships a no-gate artifact, takes the last
+    ``N passed`` in ``test_suite.raw`` and requires ``N`` to equal the block's numeric
+    ``passed``.  A block whose ``raw`` is absent or names no count, or whose ``passed``
+    is not a number, makes no claim and is counted apart.  A tree with no ledger root
+    or no gate directory is silent, so the archive stays portable.
+
+    ``ngsuite_counts`` is [artifact(s) carrying a suite, artifact(s) naming a pass
+    count, that agree, that do not, artifact(s) whose recorded parts are too thin].
+    """
+    ngsuite_counts = ngsuite_counts if ngsuite_counts is not None else []
+    ngsuite_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "no_gate.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        suite = data.get("test_suite") if isinstance(data, dict) else None
+        if not isinstance(suite, dict):
+            continue
+        ngsuite_counts[0] += 1
+        raw = suite.get("raw")
+        passed = suite.get("passed")
+        if not isinstance(raw, str) or not num(passed):
+            ngsuite_counts[4] += 1
+            continue
+        found = _A237_PASSED.findall(raw)
+        if not found:
+            ngsuite_counts[4] += 1
+            continue
+        ngsuite_counts[1] += 1
+        claimed = int(found[-1])
+        if claimed == int(passed):
+            ngsuite_counts[2] += 1
+            continue
+        ngsuite_counts[3] += 1
+        add(rep, name, "WARN", "A237-no-gate-suite-copy",
+            f"benchmarks/results/gates/{name}/no_gate.json quotes \"{found[-1]} passed\" "
+            f"in test_suite.raw but records passed={passed!r}; E1 reconciles that block "
+            "with the ledger row and A231/A234/A236 its arithmetic, the sibling artifact "
+            "and the console log, but the quoted line inside the no-gate record was "
+            "re-read by no arm -- the artifact shows a run its own number contradicts, "
+            "and the record is immutable, so the disagreement stays advisory", path, "")
+
+
 _A236_PASSED = re.compile(r"(\d+)\s+passed")
 
 
@@ -23012,7 +23086,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rgdur_counts=None,
         pycol_counts=None,
         msnap_counts=None,
-        pylog_counts=None):
+        pylog_counts=None,
+        ngsuite_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -23564,6 +23639,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_manifest_snapshot_order(rep, paths, msnap_counts)
 
     check_pytest_log_pass_copy(rep, paths, pylog_counts)
+    check_no_gate_suite_copy(rep, paths, ngsuite_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -23706,6 +23782,7 @@ def main(argv=None):
     pycol_counts = []
     msnap_counts = []
     pylog_counts = []
+    ngsuite_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -24040,7 +24117,8 @@ def main(argv=None):
         rgdur_counts=rgdur_counts,
         pycol_counts=pycol_counts,
         msnap_counts=msnap_counts,
-        pylog_counts=pylog_counts)
+        pylog_counts=pylog_counts,
+        ngsuite_counts=ngsuite_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -24581,6 +24659,9 @@ def main(argv=None):
     print(f"pytest-log-pass-copy: {pylog_counts[0]} log(s) read, "
           f"{pylog_counts[1]} naming a pass count, {pylog_counts[2]} that agree, "
           f"{pylog_counts[3]} that do not, {pylog_counts[4]} with no numeric artifact side")
+    print(f"no-gate-suite-copy: {ngsuite_counts[0]} artifact(s) carrying a suite, "
+          f"{ngsuite_counts[1]} naming a pass count, {ngsuite_counts[2]} that agree, "
+          f"{ngsuite_counts[3]} that do not, {ngsuite_counts[4]} whose recorded parts are too thin")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
