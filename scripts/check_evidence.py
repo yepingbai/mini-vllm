@@ -17732,6 +17732,74 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_accuracy_invalid_tokens(rep, paths, ait_counts=None):
+    """A251: a certification may not rest on token ids the model cannot emit.
+
+    ``accuracy.json`` records ``invalid_token_ids`` -- the ids a graded generation
+    produced that fall outside the vocabulary, the ones the harness had to replace before
+    it could score a case.  A138 compares the field against the copy embedded in
+    ``comparison.json`` and A67 reads the counts beside it, but nothing ever asks whether
+    the list is empty, so a certificate can publish ``invalid_token_ids: [151936]`` -- a
+    run that scored a case only after repairing its output -- and still read as twelve
+    clean answers, because the field is written by the producer and read only by a human.
+
+    The arm requires every certificate that publishes the field to publish an empty list;
+    a file without it makes no claim and is counted apart.  The finding is advisory
+    because the artifact is immutable and a reader can act on it.  A tree with no ledger
+    root stays silent, so the archive stays portable.
+
+    ``ait_counts`` is [certificate(s) publishing the field, publishing an empty list,
+    publishing some ids, publishing a value that is not a list].
+    """
+    ait_counts = ait_counts if ait_counts is not None else []
+    ait_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "accuracy.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or "invalid_token_ids" not in data:
+            continue
+        said = data.get("invalid_token_ids")
+        ait_counts[0] += 1
+        if not isinstance(said, list):
+            ait_counts[3] += 1
+            add(rep, name, "WARN", "A251-accuracy-invalid-tokens",
+                f"benchmarks/results/gates/{name}/accuracy.json publishes "
+                f"invalid_token_ids={said!r}, which is not the list of ids the run had to "
+                "repair; A138 compares the field against the embedded copy and never asks "
+                "what it holds, so the certificate's claim about its own output was never "
+                "read -- the record is immutable, so the finding stays advisory",
+                path, loc(path, '"invalid_token_ids"'))
+            continue
+        if not said:
+            ait_counts[1] += 1
+            continue
+        ait_counts[2] += 1
+        add(rep, name, "WARN", "A251-accuracy-invalid-tokens",
+            f"benchmarks/results/gates/{name}/accuracy.json publishes "
+            f"{len(said)} invalid token id(s) ({said[:3]!r}); a run that had to repair a "
+            "generation before it could score it is not the clean certification the same "
+            "file reports as passed, and no arm rereads the list -- the record is "
+            "immutable, so the finding stays advisory",
+            path, loc(path, '"invalid_token_ids"'))
+
+
 def check_suite_run_id_identity(rep, paths, srid_counts=None):
     """A250: a suite artifact that names a run_id must name its own cycle.
 
@@ -24080,7 +24148,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         grbr_counts=None,
         mtr_counts=None,
         ssz_counts=None,
-        srid_counts=None):
+        srid_counts=None,
+        ait_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -24646,6 +24715,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_main_touched_record(rep, paths, mtr_counts)
     check_suite_skip_zero(rep, paths, ssz_counts)
     check_suite_run_id_identity(rep, paths, srid_counts)
+    check_accuracy_invalid_tokens(rep, paths, ait_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -24802,6 +24872,7 @@ def main(argv=None):
     mtr_counts = []
     ssz_counts = []
     srid_counts = []
+    ait_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -25150,7 +25221,8 @@ def main(argv=None):
         grbr_counts=grbr_counts,
         mtr_counts=mtr_counts,
         ssz_counts=ssz_counts,
-        srid_counts=srid_counts)
+        srid_counts=srid_counts,
+        ait_counts=ait_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -25731,6 +25803,9 @@ def main(argv=None):
     print(f"suite-run-id-identity: {srid_counts[0]} artifact(s) naming a run_id, "
           f"{srid_counts[1]} that resolve to their own cycle, {srid_counts[2]} naming another, "
           f"{srid_counts[3]} that publish no id")
+    print(f"accuracy-invalid-tokens: {ait_counts[0]} certificate(s) publishing the list, "
+          f"{ait_counts[1]} publishing none, {ait_counts[2]} publishing some, "
+          f"{ait_counts[3]} publishing no list")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
