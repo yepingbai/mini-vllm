@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 650**
+- accepted / 总轮次：**11 / 651**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -672,6 +672,7 @@
 | 648 | `194003` | 2026-12-05T19:46:24 | rejected | 1.000 | — → — | — → — | — → — | None/None | a no-gate record may not quote a console pass count that its own passed field contradicts. The test_suite block inside every no_gate.json carries both a raw transcript line and the number that run reported; E1 reconciles the block with the ledger row, A231 closes its delta, A234 the sibling pytest.json's collected total and A236 the console log beside the artifact, but the quoted line inside the record was re-read by no arm. A237 reads 509 shipped no-gate artifacts carrying a suite: 315 quote a numeric pass count, 315 agree with the record's own passed, 0 disagree, 194 too thin to close. No threshold, no golden byte and no measurement path changed. |
 | 649 | `195001-r2` | 2026-12-05T19:55:39 | rejected | 1.000 | — → — | — → — | — → — | None/None | no accuracy certificate may print a per-case verdict its own token lists contradict. Each case row publishes expected_token_ids, actual_token_ids, exact and first_mismatch; A178 re-counts the booleans against the certificate's total and A67 reads the certificate-level verdict, so the row that decides the release was compared by no arm. A238 compares the lists each shipped row prints: 1500 rows publish a verdict beside both lists, 1500 close, 0 contradict, 0 name a wrong index. No threshold, no golden byte and no measurement path changed. |
 | 650 | `200001-r2` | 2026-12-05T20:05:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | a shipped pytest artifact may not keep a summary line its own passed field contradicts. Each pytest.json states the run twice -- as the numeric passed field and as the console raw line; A48 compares that number with the ledger row, A236 the console log file beside the artifact and A237 the quoted line inside a no-gate record, so the summary line inside the artifact itself was re-read by no arm. A239 reads 597 shipped pytest artifacts: 354 name a pass count, 354 agree, 0 disagree, 243 too thin. No threshold, no golden byte and no measurement path changed. |
+| 651 | `201001-r3` | 2026-12-05T20:15:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | a shipped pytest artifact may not credit a suite growth its own numbers do not show. Each pytest.json records baseline, passed and new_tests; A231 closes the ledger row's delta, A48 binds the row's numbers to this artifact, A234 its collected total and A239 its raw line, but the credit this artifact writes was compared by no arm. A240 reads 113 shipped pytest artifacts crediting a numeric count beside a numeric pair: 113 close to passed-baseline, 0 do not, 10 non-numeric. No threshold, no golden byte and no measurement path changed. |
 
 ## 读图规则
 
