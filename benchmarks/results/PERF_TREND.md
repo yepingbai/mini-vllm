@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 600**
+- accepted / 总轮次：**11 / 601**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -622,6 +622,7 @@
 | 598 | `112003` | 2026-12-05T11:21:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a published trace must report the environment the release pins (A190, 34 traces / 102 fields, 0 mismatched); release-safety only, no gate run |
 | 599 | `113001-r2` | 2026-12-05T11:31:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a published trace's declared repetition count must be the number of runs its cell kept. A191 groups benchmarks/results/raw/*_r<k>.jsonl by cell prefix and requires each summary's reps to equal the number of files in that cell. Names without the _r<k> suffix, single-run cells and summaries without a numeric reps are skipped. No threshold, no golden byte and no measurement path changed. |
 | 600 | `114001` | 2026-12-05T11:41:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the trend page's headline must be the table it prints. A192 re-derives benchmarks/results/PERF_TREND.md's accepted/total counts, latest accepted run_id and its perf_index from the page's own rows, and requires the row count to equal the ledger entry count. The perf_index is compared to 3 decimals; a page without the headline or without a table is skipped. No threshold, no golden byte and no measurement path changed. |
+| 601 | `115006-r3` | 2026-12-05T11:51:57 | rejected | 1.000 | — → — | — → — | — → — | None/None | no construction inside the T+6 window; three candidate invariants were probed read-only and all were already owned (A40 binds each version README's case table to its ledger row, A41 binds each frozen dashboard's header badge and cycle count to its own rows, and the versions index count/latest is re-derived by check_versions_index and A180); a fourth, manifest contract vs env.json, is not an identity (the env capture reports 16 torch threads and bf16 model metadata while the release contract pins 8 threads and float32) |
 
 ## 读图规则
 
