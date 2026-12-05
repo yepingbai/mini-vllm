@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T11:31:52+0800",
+ "generated_at": "2026-12-05T11:42:00+0800",
  "git": {
-  "branch": "bench-dev-improved-113001-r2-agent1",
-  "head_sha": "534a7930",
-  "head_subject": "check_evidence: a trace cell's declared reps must be the runs it kept (A191)"
+  "branch": "bench-dev-improved-114001-agent1",
+  "head_sha": "53859daa",
+  "head_subject": "check_evidence: the trend page's headline must be the table it prints (A192)"
  },
  "summary": {
-  "cycles": 599,
+  "cycles": 600,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7199,6 +7199,18 @@
    "n": 599,
    "run_id": "113001-r2",
    "created_at": "2026-12-05T11:31:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 600,
+   "run_id": "114001",
+   "created_at": "2026-12-05T11:41:58+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
