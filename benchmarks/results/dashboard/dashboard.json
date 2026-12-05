@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T15:12:58+0800",
+ "generated_at": "2026-12-05T15:21:16+0800",
  "git": {
-  "branch": "bench-dev-improved-151002-agent1",
-  "head_sha": "47d1e2b8",
-  "head_subject": "bench(151002): A212 re-reads a snapshot board's heat cells against their ledger rows"
+  "branch": "bench-dev-improved-152005-agent1",
+  "head_sha": "5867f33e",
+  "head_subject": "bench(152005): A213 re-reads a snapshot bundle's ledger copy against the master row"
  },
  "summary": {
-  "cycles": 621,
+  "cycles": 622,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7463,6 +7463,18 @@
    "n": 621,
    "run_id": "151002",
    "created_at": "2026-12-05T15:12:53+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 622,
+   "run_id": "152005",
+   "created_at": "2026-12-05T15:21:12+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
