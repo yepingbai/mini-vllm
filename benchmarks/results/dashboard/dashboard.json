@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T08:11:40+0800",
+ "generated_at": "2026-12-05T08:21:34+0800",
  "git": {
-  "branch": "bench-dev-improved-081001-agent1",
-  "head_sha": "bbc7f1b8",
-  "head_subject": "bench(081001): A172 compare a gate artifact's self-stated cycle with its directory"
+  "branch": "bench-dev-improved-082002-agent1",
+  "head_sha": "f4752d17",
+  "head_subject": "bench(082002): A173 resolve the suite evidence a gate record names"
  },
  "summary": {
-  "cycles": 579,
+  "cycles": 580,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6959,6 +6959,18 @@
    "n": 579,
    "run_id": "081001",
    "created_at": "2026-12-05T08:11:38+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 580,
+   "run_id": "082002",
+   "created_at": "2026-12-05T08:21:31+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
