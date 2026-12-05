@@ -16551,6 +16551,107 @@ def check_timeline_request_closure(rep, paths, tlreq_counts=None):
             path, loc(path, '"steps"'))
 
 
+_A189_NAMES = (
+    # S<scenario>_B<batch>_L<prompt>_out<out>_T<threads>_r<repeat>
+    (re.compile(r"^S(\d+)_B(\d+)_L(\d+)_out(\d+)_T(\d+)_r(\d+)$"),
+     (("scenario", lambda g: "S" + g[0]), ("batch", lambda g: int(g[1])),
+      ("prompt_len", lambda g: int(g[2])), ("output_len", lambda g: int(g[3])),
+      ("threads", lambda g: int(g[4])))),
+    # S<scenario><variant>_B<batch>_L<prompt>_out<out>_T<threads>_r<repeat>
+    (re.compile(r"^S(\d+)([A-Za-z]*)_B(\d+)_L(\d+)_out(\d+)_T(\d+)_r(\d+)$"),
+     (("scenario", lambda g: "S" + g[0] + g[1]), ("batch", lambda g: int(g[2])),
+      ("prompt_len", lambda g: int(g[3])), ("output_len", lambda g: int(g[4])),
+      ("threads", lambda g: int(g[5])))),
+    # S<scenario>_C<concurrency>
+    (re.compile(r"^S(\d+)_C(\d+)$"),
+     (("scenario", lambda g: "S" + g[0]), ("batch", lambda g: int(g[1])))),
+)
+
+
+def check_trace_filename(rep, paths, tracename_counts=None):
+    """A189: a trace file's name must be the configuration it reports.
+
+    ``benchmarks/results/raw/<name>.jsonl`` encodes the run in the file name --
+    ``S1_B8_L128_out32_T16_r0`` is scenario 1, batch 8, 128 prompt tokens, 32
+    output tokens, 16 threads, repeat 0 -- and every table, page and comparison
+    that cites a trace names it by that file.  Nothing re-read the name against
+    the summary inside it, so a renamed file, a copied run or a hand-written
+    filename leaves a table row whose label describes a configuration the run
+    never used; the summary stays correct and the citation becomes wrong.
+
+    A189 parses the name with the two shapes the archive uses and compares each
+    field it encodes with the summary's own value.  A name that matches neither
+    shape, or a file with no summary, is skipped rather than accused -- the
+    naming convention is the writer's, not the archive's contract.
+
+    ``tracename_counts`` is [trace(s) read, field(s) compared, field(s) the name
+    and the summary disagree on].
+    """
+    tracename_counts = tracename_counts if tracename_counts is not None else []
+    tracename_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    raw = os.path.join(repo, "benchmarks", "results", "raw")
+    if not os.path.isdir(raw):
+        return
+    for name in sorted(os.listdir(raw)):
+        if not name.endswith(".jsonl"):
+            continue
+        stem = name[:-len(".jsonl")]
+        parsed = None
+        for pattern, fields in _A189_NAMES:
+            match = pattern.match(stem)
+            if match:
+                parsed = (match.groups(), fields)
+                break
+        if parsed is None:
+            continue
+        path = os.path.join(raw, name)
+        summary = None
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        item = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(item, dict) and item.get("type") == "summary":
+                        summary = item
+                        break
+        except OSError:
+            continue
+        if not isinstance(summary, dict):
+            continue
+        groups, fields = parsed
+        tracename_counts[0] += 1
+        problems, claims = [], 0
+        for key, build in fields:
+            try:
+                want = build(groups)
+            except (TypeError, ValueError, IndexError):
+                continue
+            claims += 1
+            if summary.get(key) != want:
+                problems.append("the name says %s=%r but its summary reports %r"
+                                % (key, want, summary.get(key)))
+        tracename_counts[1] += claims
+        if not problems:
+            continue
+        tracename_counts[2] += len(problems)
+        add(rep, "raw", "WARN", "A189-trace-filename",
+            "benchmarks/results/raw/%s is named for a configuration its own summary does "
+            "not report -- %s; every table that cites this run cites it by this name, so a "
+            "label that is not the run leaves the citation describing a configuration the "
+            "engine never ran -- the drift stays advisory"
+            % (name, "; ".join(problems[:4])),
+            path, loc(path, '"summary"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -18665,7 +18766,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rawsum_counts=None,
         stepdec_counts=None,
         itlclose_counts=None,
-        tlreq_counts=None):
+        tlreq_counts=None,
+        tracename_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -19152,6 +19254,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_request_itl_closure(rep, paths, itlclose_counts)
     # A188 ties a trace's step timeline to the requests it reports.
     check_timeline_request_closure(rep, paths, tlreq_counts)
+    # A189 reads a trace file's name against the summary inside it.
+    check_trace_filename(rep, paths, tracename_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -19245,6 +19349,7 @@ def main(argv=None):
     stepdec_counts = []
     itlclose_counts = []
     tlreq_counts = []
+    tracename_counts = []
     versions_counts = []
     live_counts = []
     index_counts = []
@@ -19535,7 +19640,8 @@ def main(argv=None):
         rawsum_counts=rawsum_counts,
         stepdec_counts=stepdec_counts,
         itlclose_counts=itlclose_counts,
-        tlreq_counts=tlreq_counts)
+        tlreq_counts=tlreq_counts,
+        tracename_counts=tracename_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -19993,6 +20099,9 @@ def main(argv=None):
     print(f"timeline-request-closure: {tlreq_counts[0]} trace(s) read, "
           f"{tlreq_counts[1]} claim(s) recomputed, "
           f"{tlreq_counts[2]} the timeline and the requests disagree on")
+    print(f"trace-filename: {tracename_counts[0]} trace(s) read, "
+          f"{tracename_counts[1]} field(s) compared, "
+          f"{tracename_counts[2]} the name and the summary disagree on")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
