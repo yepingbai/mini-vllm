@@ -17732,6 +17732,79 @@ def _a230_round_cases(round_):
     return ratios
 
 
+A254_LANE_TOKENS = {"decode_b8": 128, "decode_b1": 16, "prefill_512": 1}
+
+
+def check_raw_lane_tokens(rep, paths, rlt_counts=None):
+    """A254: a raw sample must report the token count its frozen lane measures.
+
+    The three frozen cases the gate divides keep a fixed output budget -- 128 tokens for
+    the b8 decode lane, 16 for b1, one for the prefill lane -- and every pooled rate is a
+    median over samples of exactly that work.  A145 asks a ``raw.json`` to carry the three
+    lanes with at least one sample, the tracing arm matches the comparison's fields, A252
+    divides each sample's tokens by its own wall; nobody compares a sample's
+    ``out_tokens`` with the budget of the lane it sits in, so a sample taken with a
+    shorter run can sit in the b8 lane and its rate -- a different workload's rate -- is
+    averaged into the number the gate publishes.
+
+    The arm requires each sample's ``out_tokens`` to equal its lane's frozen count; a
+    sample without the field makes no claim, and a lane the arm does not know is left to
+    A145.  The finding is advisory because the artifact is immutable and a reader can act
+    on it.  A tree with no ledger root stays silent, so the archive stays portable.
+
+    ``rlt_counts`` is [sample(s) reporting a count, matching its lane, mismatching it].
+    """
+    rlt_counts = rlt_counts if rlt_counts is not None else []
+    rlt_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "raw.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        for side in ("baseline", "candidate"):
+            block_ = data.get(side)
+            if not isinstance(block_, dict):
+                continue
+            for lane, runs in block_.items():
+                want = A254_LANE_TOKENS.get(lane)
+                if want is None or not isinstance(runs, list):
+                    continue
+                for run in runs:
+                    if not isinstance(run, dict) or not num(run.get("out_tokens")):
+                        continue
+                    said = run.get("out_tokens")
+                    rlt_counts[0] += 1
+                    if said == want:
+                        rlt_counts[1] += 1
+                        continue
+                    rlt_counts[2] += 1
+                    add(rep, name, "WARN", "A254-raw-lane-tokens",
+                        f"benchmarks/results/gates/{name}/raw.json {side}.{lane} reports "
+                        f"out_tokens={said!r}, but the {lane} lane measures {want} output "
+                        "token(s); a sample taken with a different budget is a different "
+                        "workload riding in a lane whose pooled rate the gate publishes, and "
+                        "no arm compares the sample's count with its lane -- the record is "
+                        "immutable, so the finding stays advisory",
+                        path, loc(path, '"out_tokens"'))
+
+
 def check_raw_cpu_fraction(rep, paths, rcf_counts=None):
     """A253: a raw sample's cpu_util must be a fraction of the machine.
 
@@ -24294,7 +24367,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         srid_counts=None,
         ait_counts=None,
         rsr_counts=None,
-        rcf_counts=None):
+        rcf_counts=None,
+        rlt_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -24863,6 +24937,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_accuracy_invalid_tokens(rep, paths, ait_counts)
     check_raw_sample_rate(rep, paths, rsr_counts)
     check_raw_cpu_fraction(rep, paths, rcf_counts)
+    check_raw_lane_tokens(rep, paths, rlt_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -25022,6 +25097,7 @@ def main(argv=None):
     ait_counts = []
     rsr_counts = []
     rcf_counts = []
+    rlt_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -25373,7 +25449,8 @@ def main(argv=None):
         srid_counts=srid_counts,
         ait_counts=ait_counts,
         rsr_counts=rsr_counts,
-        rcf_counts=rcf_counts)
+        rcf_counts=rcf_counts,
+        rlt_counts=rlt_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -25961,6 +26038,8 @@ def main(argv=None):
           f"{rsr_counts[1]} that their own numbers produce, {rsr_counts[2]} that they do not")
     print(f"raw-cpu-fraction: {rcf_counts[0]} sample(s) publishing cpu_util, "
           f"{rcf_counts[1]} inside [0, 1], {rcf_counts[2]} outside it")
+    print(f"raw-lane-tokens: {rlt_counts[0]} sample(s) reporting a count, "
+          f"{rlt_counts[1]} matching their lane, {rlt_counts[2]} mismatching it")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
