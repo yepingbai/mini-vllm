@@ -17794,6 +17794,67 @@ _A286_TAG = re.compile(r'"(A\d{2,3})-')
 _A287_DECL = re.compile(r"^(A\d{2,3})\b")
 
 
+def check_open_encoding(rep, paths, foe_counts=None):
+    """A291: a text-mode open must name the encoding it reads or writes.
+
+    The archive is evidence: a ledger row, a gate artifact, a fixture.  Every arm
+    reads those files, and ``open`` without an encoding takes the locale default,
+    so the same file decodes one way on this host and another way under a different
+    ``LC_ALL`` -- or fails outright on a byte the locale cannot map, which the
+    caller's handler then swallows as "the file is unreadable".  The mode decides
+    whether this matters: a binary open has no encoding to name, a text open that
+    leaves it out has quietly made the locale part of the verdict.  The arm parses
+    every script in ``scripts/`` and requires each text-mode open to pass an
+    encoding.
+
+    ``foe_counts`` is [open(s) scanned, binary or encoded open(s), open(s) that
+    leave the encoding to the locale].
+    """
+    foe_counts = foe_counts if foe_counts is not None else []
+    foe_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    folder = os.path.join(repo, "scripts")
+    if not os.path.isdir(folder):
+        return
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".py"):
+            continue
+        source = os.path.join(folder, name)
+        try:
+            with open(source, encoding="utf-8", errors="replace") as f:
+                tree = ast.parse(f.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)):
+                continue
+            if node.func.id != "open":
+                continue
+            foe_counts[0] += 1
+            mode = "r"
+            if len(node.args) > 1 and isinstance(node.args[1], ast.Constant):
+                mode = node.args[1].value
+            for kw in node.keywords:
+                if kw.arg == "mode" and isinstance(kw.value, ast.Constant):
+                    mode = kw.value.value
+            if not isinstance(mode, str) or "b" in mode:
+                foe_counts[1] += 1
+                continue
+            if any(kw.arg == "encoding" for kw in node.keywords):
+                foe_counts[1] += 1
+                continue
+            foe_counts[2] += 1
+            add(rep, "scripts", "WARN", "A291-open-encoding",
+                "the open at line %d takes the locale default encoding: the same evidence "
+                "decodes one way under this locale and another under the next, and a byte the "
+                "locale cannot map turns into an unreadable file that the caller skips as if it "
+                "were absent -- name the encoding instead" % node.lineno,
+                source, ":%d" % node.lineno)
+
+
 def check_bare_except(rep, paths, fbe_counts=None):
     """A290: a handler must name the exceptions it is willing to lose.
 
@@ -26929,7 +26990,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fdn_counts=None, fpr_counts=None, fcl_counts=None,
         fic_counts=None, fidu_counts=None,
         fsh_counts=None, fdj_counts=None,
-        fbe_counts=None):
+        fbe_counts=None, foe_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27533,6 +27594,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_definition_shadow(rep, paths, fsh_counts)
     check_dead_statement(rep, paths, fdj_counts)
     check_bare_except(rep, paths, fbe_counts)
+    check_open_encoding(rep, paths, foe_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27730,6 +27792,7 @@ def main(argv=None):
     fsh_counts = []
     fdj_counts = []
     fbe_counts = []
+    foe_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -28119,7 +28182,8 @@ def main(argv=None):
         fidu_counts=fidu_counts,
         fsh_counts=fsh_counts,
         fdj_counts=fdj_counts,
-        fbe_counts=fbe_counts)
+        fbe_counts=fbe_counts,
+        foe_counts=foe_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -28792,6 +28856,8 @@ def main(argv=None):
           f"{fdj_counts[1]} ending at their jump, {fdj_counts[2]} with text after it")
     print(f"bare-except: {fbe_counts[0]} handler(s) scanned, "
           f"{fbe_counts[1]} naming their exceptions, {fbe_counts[2]} catching everything")
+    print(f"open-encoding: {foe_counts[0]} open(s), "
+          f"{foe_counts[1]} binary or encoded, {foe_counts[2]} left to the locale")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
