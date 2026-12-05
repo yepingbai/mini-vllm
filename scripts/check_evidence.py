@@ -15886,6 +15886,79 @@ def check_version_metrics_csv(rep, paths, vcsv_counts=None):
             table, loc(table, "case"))
 
 
+def check_trend_point_chain(rep, paths, tpchain_counts=None):
+    """A182: a version's ``trend.json`` curve must be the chain it draws.
+
+    ``trend.json`` is "该版本在全局曲线上的位置": one point per cycle with its decision,
+    ``perf_index`` and the ``cumulative`` in force after it.  The fence says the curve
+    is the complete series up to that version, and nothing walked it: a point can carry
+    a cumulative that no product of the accepted points produces, or a ``n`` that skips
+    a cycle, and the curve still looks like a series.  A126 multiplies the manifests and
+    A180 binds the index row to its manifest; the per-point curve the dashboard plots
+    was read by neither.
+
+    Each point's ``n`` must be its position and its ``cumulative`` must be the running
+    product of the accepted ``perf_index`` up to and including it.  A13 binds the
+    payload's three scalars and its last point to the manifest beside it, so the walk
+    over the earlier points is what this arm adds.
+    ``tpchain_counts`` is [curve(s) read, point/claim(s) recomputed, claim(s) the points
+    do not produce].
+    """
+    tpchain_counts = tpchain_counts if tpchain_counts is not None else []
+    tpchain_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    if not os.path.isdir(vroot):
+        return
+    for name in sorted(os.listdir(vroot)):
+        path = os.path.join(vroot, name, "trend.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or not isinstance(data.get("points"), list):
+            continue
+        tpchain_counts[0] += 1
+        problems, claims = [], 0
+        running = 1.0
+        for position, point in enumerate(data["points"], 1):
+            if not isinstance(point, dict):
+                continue
+            claims += 1
+            if point.get("n") != position:
+                problems.append("point %d states n=%r"
+                                % (position, point.get("n")))
+            if point.get("decision") == "accepted":
+                gain = point.get("perf_index")
+                if isinstance(gain, (int, float)) and not isinstance(gain, bool):
+                    running *= float(gain)
+            stated = point.get("cumulative")
+            if isinstance(stated, (int, float)) and not isinstance(stated, bool):
+                claims += 1
+                if abs(float(stated) - running) > 1e-9 * max(1.0, abs(running)):
+                    problems.append("point %d (%s) states cumulative %.9g but the accepted "
+                                    "points multiply to %.9g"
+                                    % (position, point.get("run_id"), float(stated),
+                                       running))
+        tpchain_counts[1] += claims
+        if not problems:
+            continue
+        tpchain_counts[2] += len(problems)
+        add(rep, name, "WARN", "A182-trend-point-chain",
+            "%s/trend.json is not the curve its own points draw -- %s; the fence says the "
+            "file is the complete series up to this version, and a point whose cumulative "
+            "no accepted product produces keeps the curve looking like a series, so the "
+            "drift stays advisory"
+            % (name, "; ".join(problems[:4])),
+            path, loc(path, '"cumulative"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -17993,7 +18066,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         acccase_counts=None,
         accquote_counts=None,
         idxman_counts=None,
-        vcsv_counts=None):
+        vcsv_counts=None,
+        tpchain_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -18467,6 +18541,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_quoted_accuracy_golden(rep, paths, accquote_counts)
     check_index_manifest_quote(rep, paths, idxman_counts)
     check_version_metrics_csv(rep, paths, vcsv_counts)
+    check_trend_point_chain(rep, paths, tpchain_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -18553,7 +18628,7 @@ def main(argv=None):
     contract_counts = []
     kpi_counts = []
     projection_counts = []
-    trend_counts = []
+    tpchain_counts = []
     versions_counts = []
     live_counts = []
     index_counts = []
@@ -18710,6 +18785,7 @@ def main(argv=None):
     accquote_counts = []
     idxman_counts = []
     vcsv_counts = []
+    trend_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -18836,7 +18912,8 @@ def main(argv=None):
         propwork_counts=propwork_counts, basesha_counts=basesha_counts,
         propcyc_counts=propcyc_counts, proptest_counts=proptest_counts,
         acccase_counts=acccase_counts, accquote_counts=accquote_counts,
-        idxman_counts=idxman_counts, vcsv_counts=vcsv_counts)
+        idxman_counts=idxman_counts, vcsv_counts=vcsv_counts,
+        tpchain_counts=tpchain_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -19273,6 +19350,9 @@ def main(argv=None):
           f"{idxman_counts[1]} field(s) compared, {idxman_counts[2]} disagreeing")
     print(f"version-metrics-csv: {vcsv_counts[0]} snapshot(s) with a table, "
           f"{vcsv_counts[1]} cell(s) compared, {vcsv_counts[2]} the manifest does not produce")
+    print(f"trend-point-chain: {tpchain_counts[0]} curve(s) read, "
+          f"{tpchain_counts[1]} point claim(s) recomputed, "
+          f"{tpchain_counts[2]} the curve's own points do not produce")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
