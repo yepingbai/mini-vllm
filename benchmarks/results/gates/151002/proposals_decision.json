@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "151002-dashboard-heat-cells",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "7ce1717c",
+ "branch": "bench-dev-improved-151002-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_dashboard_heat.py",
+  "README.md",
+  "benchmarks/results/gates/151002/no_gate.json",
+  "benchmarks/results/gates/151002/proposals_decision.json",
+  "benchmarks/results/gates/151002/pytest.json",
+  ".orchestrator/proposals/151002/",
+  "benchmarks/ledger/151002.json"
+ ],
+ "cycle": "151002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "each version board draws a heat table of raw per-cycle pairs; no arm read them, so a cell could quote another run's pair, hide a number behind an em dash, or print a ratio its own pair does not give. 11 bundles read, 474 cells read, 948 numbers compared, 0 disagreement between the cell and its row.",
+ "one_variable": "one variable: the numbers a snapshot board's heat cells quote must be the case numbers of the run the cell names. Under the curve each frozen board draws a heat table -- one row per gate case, one column per recent cycle -- and every cell carries the pair its ratio was taken from (#283 210135 · B1 decode · 14.733… → 16.013…) plus the two-decimal ratio it prints. A209 re-reads the cycle table and A210 the KPI strip, and A28 only the front board's column headers, so nobody opened the one place a version board shows raw per-cycle numbers: a cell can quote another run's pair, hide a number the run does hold behind an em dash, or print a ratio its own pair does not give while the table still reads as that release's history. A212 resolves each cell by the run it names to benchmarks/ledger, takes that case's baseline and candidate from the row's metrics block, and requires the quoted pair to equal them, the printed ratio to be candidate/baseline for the tok/s rows and baseline/candidate for the prefill row at two decimals, and an em dash exactly where the run holds no number. Measured on 11 bundles / 474 cells / 948 numbers with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, figs-axis-identity and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "151002-dashboard-heat-cells",
+  "filed": [
+   "151002-dashboard-heat-cells"
+  ],
+  "record": "benchmarks/results/gates/151002/proposals_decision.json"
+ },
+ "reason": "one variable: the numbers a snapshot board's heat cells quote must be the case numbers of the run the cell names. Under the curve each frozen board draws a heat table -- one row per gate case, one column per recent cycle -- and every cell carries the pair its ratio was taken from (#283 210135 · B1 decode · 14.733… → 16.013…) plus the two-decimal ratio it prints. A209 re-reads the cycle table and A210 the KPI strip, and A28 only the front board's column headers, so nobody opened the one place a version board shows raw per-cycle numbers: a cell can quote another run's pair, hide a number the run does hold behind an em dash, or print a ratio its own pair does not give while the table still reads as that release's history. A212 resolves each cell by the run it names to benchmarks/ledger, takes that case's baseline and candidate from the row's metrics block, and requires the quoted pair to equal them, the printed ratio to be candidate/baseline for the tok/s rows and baseline/candidate for the prefill row at two decimals, and an em dash exactly where the run holds no number. Measured on 11 bundles / 474 cells / 948 numbers with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, figs-axis-identity and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/151002/pytest.json",
+  "baseline": 3093,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A212 (a snapshot board's heat cells must be the run's own case numbers); the rest of the archive is unchanged.",
+  "passed": 3105,
+  "raw": "3105 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_version_dashboard_heat.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}
