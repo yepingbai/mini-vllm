@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T21:42:29+0800",
+ "generated_at": "2026-12-05T21:51:00+0800",
  "git": {
-  "branch": "bench-dev-improved-214108-agent1",
-  "head_sha": "6e50dddd",
-  "head_subject": "evidence: A249 require shipped suite artifacts to report zero skipped and zero errored tests"
+  "branch": "bench-dev-improved-215001-r2-agent1",
+  "head_sha": "22b3fe1a",
+  "head_subject": "evidence: A250 resolve a suite artifact's run_id against its own gate directory"
  },
  "summary": {
-  "cycles": 660,
+  "cycles": 661,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7931,6 +7931,18 @@
    "n": 660,
    "run_id": "214108",
    "created_at": "2026-12-05T21:42:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 661,
+   "run_id": "215001-r2",
+   "created_at": "2026-12-05T21:50:58+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
