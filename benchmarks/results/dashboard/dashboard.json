@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T07:02:26+0800",
+ "generated_at": "2026-12-06T07:16:11+0800",
  "git": {
-  "branch": "bench-dev-improved-064852-agent1",
-  "head_sha": "b5bb8b36",
-  "head_subject": "evidence: A295 replace the last assert guards in scripts with raises"
+  "branch": "bench-dev-improved-070322-agent1",
+  "head_sha": "898b4596",
+  "head_subject": "evidence: A296 keep finally blocks from deciding the outcome"
  },
  "summary": {
-  "cycles": 710,
+  "cycles": 711,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8531,6 +8531,18 @@
    "n": 710,
    "run_id": "064852",
    "created_at": "2026-12-06T06:52:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 711,
+   "run_id": "070322",
+   "created_at": "2026-12-06T07:05:50+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
