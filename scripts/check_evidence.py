@@ -17780,6 +17780,81 @@ A275_LEVELS = ("ERROR", "WARN")
 _A280_SPEC = re.compile(r"%(?!%)[#0 +\-]*(?:\d+|\*)?(?:\.(?:\d+|\*))?[hlL]?[diouxXeEfFgGcrs]")
 
 
+def check_counter_owner(rep, paths, fown_counts=None):
+    """A281: a counter belongs to one arm.
+
+    ``main`` declares one ``*_counts`` list per arm, ``run`` hands each to its
+    arm, the arm resets the list and fills its cells, and the summary prints
+    them.  The wiring is re-read cell by cell, but nothing re-reads *ownership*:
+    an arm that resets a second counter, or two arms that share one, keep every
+    cell filled and every print resolvable while the numbers silently mix two
+    arms' rows -- the summary adds up and still lies.  The arm parses this
+    module's own source and requires each counter list to be written by at most
+    one arm and each arm to write at most one counter.
+
+    ``fown_counts`` is [arm(s) writing at least one counter, counter(s) written
+    by exactly one arm, counter(s) or arm(s) shared between two].
+    """
+    fown_counts = fown_counts if fown_counts is not None else []
+    fown_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    owners = {}
+    shared = []
+    for node in tree.body:
+        if not (isinstance(node, ast.FunctionDef) and node.name.startswith("check_")):
+            continue
+        cells = []
+        for sub in ast.walk(node):
+            target = None
+            if isinstance(sub, ast.Assign) and len(sub.targets) == 1:
+                target = sub.targets[0]
+            elif isinstance(sub, ast.AugAssign):
+                target = sub.target
+            if not isinstance(target, ast.Subscript):
+                continue
+            base = target.value
+            if not (isinstance(base, ast.Name) and base.id.endswith("_counts")):
+                continue
+            if base.id not in cells:
+                cells.append(base.id)
+        if not cells:
+            continue
+        fown_counts[0] += 1
+        for cell in cells:
+            owners.setdefault(cell, []).append(node.name)
+        if len(cells) > 1:
+            shared.append(node.name)
+            add(rep, "scripts", "ERROR", "A281-counter-owner",
+                "%s writes %d counters (%s): the summary prints each list as one arm's cells, so "
+                "the other arm's rows are counted under this arm's label and its own counter "
+                "reports a total no single arm produced"
+                % (node.name, len(cells), ", ".join(cells)),
+                source, loc(source, "def %s(" % node.name) or ":1")
+    for cell in sorted(owners):
+        arms_on_it = owners[cell]
+        if len(arms_on_it) > 1:
+            shared.append(cell)
+            add(rep, "scripts", "ERROR", "A281-counter-owner",
+                "%s is written by %s: two arms share one counter, so the cells and the printed "
+                "total mix the rows of both and neither arm's share can be read back"
+                % (cell, ", ".join(arms_on_it)),
+                source, loc(source, "def %s(" % arms_on_it[0]) or ":1")
+        else:
+            fown_counts[1] += 1
+    fown_counts[2] = len(shared)
+
+
 def check_format_arity(rep, paths, ffa_counts=None):
     """A280: a formatted finding message must get the arguments it asks for.
 
@@ -26303,7 +26378,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ccf_counts=None, tab_counts=None, tad_counts=None, aio_counts=None,
         floc_counts=None, flvl_counts=None, fmute_counts=None,
         find_counts=None, fdoc_counts=None, flocx_counts=None,
-        ffa_counts=None):
+        ffa_counts=None, fown_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26897,6 +26972,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_arm_docstring_id(rep, paths, fdoc_counts)
     check_line_source(rep, paths, flocx_counts)
     check_format_arity(rep, paths, ffa_counts)
+    check_counter_owner(rep, paths, fown_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27084,6 +27160,7 @@ def main(argv=None):
     fdoc_counts = []
     flocx_counts = []
     ffa_counts = []
+    fown_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27463,7 +27540,8 @@ def main(argv=None):
         find_counts=find_counts,
         fdoc_counts=fdoc_counts,
         flocx_counts=flocx_counts,
-        ffa_counts=ffa_counts)
+        ffa_counts=ffa_counts,
+        fown_counts=fown_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -28116,6 +28194,8 @@ def main(argv=None):
           f"{flocx_counts[1]} reading the file they name, {flocx_counts[2]} reading another")
     print(f"format-arity: {ffa_counts[0]} formatted finding message(s), "
           f"{ffa_counts[1]} matching their arguments, {ffa_counts[2]} not")
+    print(f"counter-owner: {fown_counts[0]} arm(s) writing a counter, "
+          f"{fown_counts[1]} counter(s) owned by one, {fown_counts[2]} shared")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
