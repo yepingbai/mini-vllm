@@ -17704,6 +17704,143 @@ _A221_YLBL = re.compile(r'<text x="54"[^>]*?y="[\d.]+"[^>]*>([^<]+)</text>')
 _A221_XLBL = re.compile(r'<text x="([\d.]+)" y="334"[^>]*>(\d+)</text>')
 
 
+_A222_LEGEND = ("B1 candidate", "B1 baseline", "B8 candidate", "B8 baseline")
+_A222_SERIES = (("decode_b1", "candidate"), ("decode_b1", "baseline"),
+                ("decode_b8", "candidate"), ("decode_b8", "baseline"))
+
+
+def check_abs_figure_points(rep, paths, figabs_counts=None):
+    """A222: the throughput figure must plot the numbers its own ledger holds.
+
+    ``results/figs/perf_abs.svg`` draws four polylines over ``cycle #`` -- B1 and B8,
+    each with its baseline and its candidate -- from the same ledger the trend figure
+    reads.  A221 re-reads the trend figure's ``perf_index`` points, but this page was
+    still only byte-compared against a fresh render of itself, so it could plot a
+    stale ledger, drop a cycle it never drew, or draw a throughput the row does not
+    carry: the one reading that matters, whether the plotted height is the number the
+    row wrote, was never taken.
+
+    The arm maps every point back through the figure's own gridlines and requires it
+    to be the throughput the row records for that case and side -- ``decode_tok_s``,
+    the definition the writer documents, falling back to ``out_tok_s`` only for rows
+    that carry no decode window -- in the ``created_at`` order the figure plots, and
+    requires each polyline's point count to be the rows that hold that series.  A
+    figure whose legend does not name the four series in the order the writer emits
+    them, or that carries no readable pair of value labels, is left alone: a redraw
+    is a render change, not a claim about a row.
+
+    ``figabs_counts`` is [figure(s) read, claim(s) compared, claim(s) that match,
+    claim(s) the figure and the ledger disagree on].
+    """
+    figabs_counts = figabs_counts if figabs_counts is not None else []
+    figabs_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    page = os.path.join(repo, "benchmarks", "results", "figs", "perf_abs.svg")
+    if not os.path.isfile(page):
+        return
+    try:
+        with open(page, encoding="utf-8") as f:
+            svg = f.read()
+    except OSError:
+        return
+    polylines = _A221_POLY.findall(svg)
+    if len(polylines) < 4:
+        return
+    seen = []
+    for name in _A222_LEGEND:
+        at = svg.find(">%s</text>" % name)
+        if at < 0:
+            return
+        seen.append(at)
+    if seen != sorted(seen):
+        return
+    grid = [float(y) for y in _A221_YGRID.findall(svg)]
+    labels = []
+    for text in _A221_YLBL.findall(svg):
+        try:
+            labels.append(float(text))
+        except ValueError:
+            return
+    if len(labels) < 2 or len(grid) < len(labels):
+        return
+    (g0, g1) = (grid[0], grid[1])
+    (v0, v1) = (labels[0], labels[1])
+    if g0 == g1 or v0 == v1:
+        return
+
+    def _value(py):
+        return v0 + (g0 - py) / (g0 - g1) * (v1 - v0)
+
+    rows = []
+    for name in sorted(os.listdir(root)):
+        path = os.path.join(root, name)
+        if not name.endswith(".json") or not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        rows.append((str(row.get("created_at") or ""), str(row.get("run_id") or ""), row))
+    rows.sort(key=lambda r: (r[0], r[1]))
+    figabs_counts[0] += 1
+    problems = []
+    claims = []
+    for name, (case, side), chunk in zip(_A222_LEGEND, _A222_SERIES, polylines[:4]):
+        points = []
+        for pair in chunk.split():
+            try:
+                px, py = pair.split(",")
+                points.append(float(py))
+            except ValueError:
+                points = []
+                break
+        wanted = []
+        for row in rows:
+            metrics = row[2].get("metrics")
+            metrics = metrics if isinstance(metrics, dict) else {}
+            cell = metrics.get(case)
+            cell = cell.get(side) if isinstance(cell, dict) else None
+            if not isinstance(cell, dict):
+                continue
+            value = cell.get("decode_tok_s")
+            if not num(value):
+                value = cell.get("out_tok_s")
+            if num(value):
+                wanted.append((row[1], float(value)))
+        claims.append(("%s points" % name, len(points), len(wanted)))
+        for (run_id, value), py in zip(wanted, points):
+            claims.append(("%s row %s" % (name, run_id), round(_value(py), 3),
+                           round(value, 3)))
+    for label, drawn, want in claims:
+        figabs_counts[1] += 1
+        if label.endswith("points"):
+            close = drawn == want
+        else:
+            close = abs(drawn - want) <= 0.06
+        if close:
+            figabs_counts[2] += 1
+        else:
+            problems.append("%s is drawn as %r but the ledger holds %r"
+                            % (label, drawn, want))
+    figabs_counts[3] += len(problems)
+    if not problems:
+        return
+    add(rep, "figs", "WARN", "A222-abs-figure",
+        "benchmarks/results/figs/perf_abs.svg plots throughputs its own ledger does not "
+        "hold -- %s; A221 re-reads the trend figure's perf_index points, but this page was "
+        "only ever byte-compared against a fresh render of itself, so a figure drawn from a "
+        "stale ledger or carrying a throughput no row wrote still passes as "
+        "self-consistent -- the figure is a render, so the drift stays advisory"
+        % "; ".join(problems[:5]),
+        page, loc(page, "polyline"))
+
+
 def check_trend_figure_points(rep, paths, figpt_counts=None):
     """A221: the trend figure must plot the cycles its own ledger holds.
 
@@ -21837,7 +21974,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vid_counts=None,
         smcopy_counts=None,
         filapp_counts=None,
-        figpt_counts=None):
+        figpt_counts=None,
+        figabs_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -22368,6 +22506,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_pytest_summary_copy(rep, paths, smcopy_counts)
     check_gate_filed_approval(rep, paths, filapp_counts)
     check_trend_figure_points(rep, paths, figpt_counts)
+    check_abs_figure_points(rep, paths, figabs_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -22496,6 +22635,7 @@ def main(argv=None):
     smcopy_counts = []
     filapp_counts = []
     figpt_counts = []
+    figabs_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -22816,7 +22956,8 @@ def main(argv=None):
         vid_counts=vid_counts,
         smcopy_counts=smcopy_counts,
         filapp_counts=filapp_counts,
-        figpt_counts=figpt_counts)
+        figpt_counts=figpt_counts,
+        figabs_counts=figabs_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -23312,6 +23453,10 @@ def main(argv=None):
           f"{figpt_counts[1]} claim(s) compared with the ledger, "
           f"{figpt_counts[2]} that the figure plots, "
           f"{figpt_counts[3]} that it does not")
+    print(f"abs-figure: {figabs_counts[0]} figure(s) read, "
+          f"{figabs_counts[1]} claim(s) compared with the ledger, "
+          f"{figabs_counts[2]} that the figure plots, "
+          f"{figabs_counts[3]} that it does not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
