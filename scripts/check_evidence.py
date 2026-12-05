@@ -16066,6 +16066,74 @@ def _a183_decimals(text):
     return out
 
 
+def check_doc_links(rep, paths, doclink_counts=None):
+    """A184: a relative link a doc page prints must resolve in the tree.
+
+    ``docs/*.md`` and ``README.md`` link each other and the artifacts they talk
+    about, and no arm resolved a single link target: A118 reads the README's
+    commands and file table, A100/A101/A102 the runbook's commands, A179 and A183
+    the numbers a page prints -- the links themselves were read by nobody.  A page
+    can point at a document that was renamed, deleted or never existed and still
+    read as a working cross-reference, which is how a reader ends up at a 404
+    while every checker stays green.
+
+    A target is resolved against the page's own directory, then against the repo
+    root (the two conventions the pages use).  Absolute URLs, mail links and bare
+    ``#anchor`` fragments are not the tree's business and are skipped; a target
+    that resolves to a directory counts as resolved.
+
+    ``doclink_counts`` is [page(s) read, relative link(s), target(s) that do not
+    resolve].
+    """
+    doclink_counts = doclink_counts if doclink_counts is not None else []
+    doclink_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    pages = [os.path.join(repo, "README.md")]
+    docs = os.path.join(repo, "docs")
+    if os.path.isdir(docs):
+        pages += [os.path.join(docs, n) for n in sorted(os.listdir(docs))
+                  if n.endswith(".md")]
+    link = re.compile(r"\]\(\s*([^)\s]+)\s*\)")
+    for page in pages:
+        if not os.path.isfile(page):
+            continue
+        try:
+            with open(page, encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            continue
+        doclink_counts[0] += 1
+        base = os.path.dirname(page)
+        broken = []
+        for line in text.splitlines():
+            for m in link.finditer(line):
+                target = m.group(1)
+                if (target.startswith(("http://", "https://", "mailto:", "#"))
+                        or "://" in target):
+                    continue
+                path = target.split("#", 1)[0].strip()
+                if not path:
+                    continue
+                doclink_counts[1] += 1
+                here = os.path.normpath(os.path.join(base, path))
+                top = os.path.normpath(os.path.join(repo, path.lstrip("/")))
+                if os.path.exists(here) or os.path.exists(top):
+                    continue
+                broken.append(target)
+        doclink_counts[2] += len(broken)
+        if not broken:
+            continue
+        add(rep, "docs", "WARN", "A184-doc-link",
+            "%s links %d target(s) that do not resolve (%s); the page is the "
+            "cross-reference a reader follows, so a renamed document leaves a dead "
+            "pointer that reads exactly like a live one -- the drift stays advisory"
+            % (os.path.relpath(page, repo), len(broken), ", ".join(broken[:4])),
+            page)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -18175,7 +18243,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         idxman_counts=None,
         vcsv_counts=None,
         tpchain_counts=None,
-        docdec_counts=None):
+        docdec_counts=None,
+        doclink_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -18652,6 +18721,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_trend_point_chain(rep, paths, tpchain_counts)
     # A183 re-reads every long decimal a doc page prints against the archive.
     check_doc_quoted_decimals(rep, paths, docdec_counts)
+    # A184 resolves every relative link a doc page prints.
+    check_doc_links(rep, paths, doclink_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -18740,6 +18811,7 @@ def main(argv=None):
     projection_counts = []
     tpchain_counts = []
     docdec_counts = []
+    doclink_counts = []
     versions_counts = []
     live_counts = []
     index_counts = []
@@ -19025,7 +19097,8 @@ def main(argv=None):
         acccase_counts=acccase_counts, accquote_counts=accquote_counts,
         idxman_counts=idxman_counts, vcsv_counts=vcsv_counts,
         tpchain_counts=tpchain_counts,
-        docdec_counts=docdec_counts)
+        docdec_counts=docdec_counts,
+        doclink_counts=doclink_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -19468,6 +19541,9 @@ def main(argv=None):
     print(f"doc-quoted-decimal: {docdec_counts[0]} page(s) read, "
           f"{docdec_counts[1]} decimal claim(s), "
           f"{docdec_counts[2]} the archive does not carry")
+    print(f"doc-link: {doclink_counts[0]} page(s) read, "
+          f"{doclink_counts[1]} relative link(s), "
+          f"{doclink_counts[2]} that do not resolve")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
