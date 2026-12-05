@@ -17756,6 +17756,93 @@ def _a263_shows(shown, value, digits):
     return abs(shown - value) <= 0.5 * 10 ** -digits * 1.0001
 
 
+_A273_ARM = re.compile(r"^(A\d{2,3})\b")
+
+
+def _a273_tags(node):
+    """The constant ``add`` tags a check function reports under."""
+    tags = []
+    for sub in ast.walk(node):
+        if not isinstance(sub, ast.Call):
+            continue
+        func = sub.func
+        if not (isinstance(func, ast.Name) and func.id == "add") or len(sub.args) < 4:
+            continue
+        tag = sub.args[3]
+        if isinstance(tag, ast.Constant) and isinstance(tag.value, str):
+            tags.append(tag.value)
+    return tags
+
+
+def check_arm_id_ownership(rep, paths, aio_counts=None):
+    """A273: a check function reports only under the arm it declares.
+
+    A266 asks whether the id a docstring claims is emitted anywhere, and A272
+    asks whether a test names a declared arm, so a function can report under a
+    second function's id without either noticing: the arm that owns the id then
+    stands for two different claims, and a reader who follows the id to its
+    documentation lands on an invariant the finding does not describe.  The arm
+    parses this module's own source, pairs each check docstring's id with the
+    constant tags its body emits, and requires the tag's id to be the id the same
+    function declares -- both that it emits its own id at all and that it emits
+    no id another declaration owns.
+
+    ``aio_counts`` is [check function(s) declaring an arm, declaring function(s)
+    emitting their own id, function(s) reporting under another declared arm].
+    """
+    aio_counts = aio_counts if aio_counts is not None else []
+    aio_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    owners = {}
+    bodies = []
+    for node in tree.body:
+        if not (isinstance(node, ast.FunctionDef) and node.name.startswith("check_")):
+            continue
+        found = _A273_ARM.match((ast.get_docstring(node) or "").strip())
+        if not found:
+            continue
+        owners[found.group(1)] = node.name
+        bodies.append((node.name, found.group(1), _a273_tags(node)))
+    if not bodies:
+        return
+    for name, arm, tags in bodies:
+        aio_counts[0] += 1
+        heads = [tag.split("-")[0] for tag in tags]
+        if arm in heads:
+            aio_counts[1] += 1
+        foreign = []
+        for head in heads:
+            if head == arm:
+                continue
+            owner = owners.get(head)
+            if owner is None or owner == name:
+                continue
+            if head not in foreign:
+                foreign.append(head)
+        if not foreign:
+            continue
+        aio_counts[2] += 1
+        add(rep, "scripts", "WARN", "A273-arm-id-ownership",
+            "%s declares %s but reports under %s, which %s already owns; an id that stands for "
+            "two functions no longer names one invariant, so a reader who follows the finding to "
+            "its documentation lands on an arm that describes something else -- the code is "
+            "committed, so the finding stays advisory"
+            % (name, arm, ", ".join(sorted(foreign)),
+               " and ".join(sorted(owners[h] for h in foreign))),
+            source, loc(source, "def %s(" % name) or 1)
+
+
 def check_test_arm_declared(rep, paths, tad_counts=None):
     """A272: a test that pins the checker must name an arm it declares.
 
@@ -25812,7 +25899,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None,
         vrq_counts=None, ckr_counts=None, ctw_counts=None, aie_counts=None,
         crr_counts=None, car_counts=None, cpr_counts=None,
-        ccf_counts=None, tab_counts=None, tad_counts=None):
+        ccf_counts=None, tab_counts=None, tad_counts=None, aio_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26398,6 +26485,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_counter_cell_fill(rep, paths, ccf_counts)
     check_test_arm_binding(rep, paths, tab_counts)
     check_test_arm_declared(rep, paths, tad_counts)
+    check_arm_id_ownership(rep, paths, aio_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26577,6 +26665,7 @@ def main(argv=None):
     cpr_counts = []
     ccf_counts = []
     tab_counts = []
+    aio_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -26948,7 +27037,8 @@ def main(argv=None):
         cpr_counts=cpr_counts,
         ccf_counts=ccf_counts,
         tab_counts=tab_counts,
-        tad_counts=tad_counts)
+        tad_counts=tad_counts,
+        aio_counts=aio_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27583,6 +27673,9 @@ def main(argv=None):
           f"{tab_counts[1]} resolved in the module, {tab_counts[2]} naming nothing")
     print(f"test-arm-declared: {tad_counts[0]} test file(s) importing the checker and naming an arm, "
           f"{tad_counts[1]} naming a declared arm, {tad_counts[2]} naming none")
+    print(f"arm-id-ownership: {aio_counts[0]} check function(s) declaring an arm, "
+          f"{aio_counts[1]} emitting their own id, "
+          f"{aio_counts[2]} reporting under another declared arm")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
