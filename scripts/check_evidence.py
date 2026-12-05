@@ -17698,6 +17698,75 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+def check_version_cumulative_chain(rep, paths, vcum_counts=None):
+    """A205: a snapshot's cumulative must be the product of the indexes below it.
+
+    Every accepted release freezes a ``manifest.json`` that carries this cycle's
+    ``perf_index`` and the ``cumulative`` multiplier the release reports -- the
+    headline number ``RESULTS.md``, ``PERF_TREND.md`` and the dashboard all quote.
+    The cumulative is by definition the product of every accepted version's
+    index, but no arm multiplies the factors: A13 compares the manifest's
+    cumulative with the copies beside it (trend payload, README prose, ledger
+    card) and A22 with the board's summary, so a snapshot that froze a rounded,
+    re-based or invented cumulative propagates that one number into every
+    document that repeats it while all of them agree with each other.
+
+    The arm walks the version directories in name order, multiplies each
+    snapshot's own ``perf_index`` into a running product, and requires the
+    snapshot's ``cumulative`` to be that product.  A snapshot whose index or
+    cumulative is not finite is skipped rather than accused -- the archive is
+    immutable history -- and the chain is rebuilt from the names the directory
+    listing holds, so a missing snapshot surfaces as the later products failing
+    to close.
+
+    ``vcum_counts`` is [snapshot(s) read, cumulative(s) recomputed, cumulative(s)
+    the product of the versions does not produce].
+    """
+    vcum_counts = vcum_counts if vcum_counts is not None else []
+    vcum_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    if not os.path.isdir(vroot):
+        return
+    running = 1.0
+    for name in sorted(os.listdir(vroot)):
+        manifest_path = os.path.join(vroot, name, "manifest.json")
+        if not os.path.isfile(manifest_path):
+            continue
+        try:
+            with open(manifest_path, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        index = manifest.get("perf_index")
+        stated = manifest.get("cumulative")
+        if not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                   for v in (index, stated)):
+            continue
+        index, stated = float(index), float(stated)
+        if not math.isfinite(index) or not math.isfinite(stated):
+            continue
+        running *= index
+        vcum_counts[0] += 1
+        vcum_counts[1] += 1
+        slack = max(1e-12, abs(stated) * 1e-12)
+        if abs(running - stated) <= slack:
+            continue
+        vcum_counts[2] += 1
+        add(rep, name, "WARN", "A205-version-cumulative",
+            "benchmarks/results/versions/%s publishes cumulative=%r but the per-version indexes "
+            "below it multiply to %.12f (this snapshot's own perf_index=%r); A13 and A22 only "
+            "compare that cumulative with the copies beside it, so a rounded or invented chain "
+            "reaches every document that repeats it -- the snapshot is immutable, so the drift "
+            "stays advisory" % (name, stated, running, index),
+            manifest_path, loc(manifest_path, '"cumulative"'))
+
+
 A204_NOTES = ("higher_is_better", "lower_is_better")
 
 
@@ -20046,7 +20115,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         measym_counts=None,
         tmed_counts=None,
         tailpct_counts=None,
-        vratio_counts=None):
+        vratio_counts=None,
+        vcum_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -20561,6 +20631,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_trace_median(rep, paths, tmed_counts)
     check_trace_tail_percentile(rep, paths, tailpct_counts)
     check_version_ratio_arithmetic(rep, paths, vratio_counts)
+    check_version_cumulative_chain(rep, paths, vcum_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -20687,6 +20758,7 @@ def main(argv=None):
     tmed_counts = []
     tailpct_counts = []
     vratio_counts = []
+    vcum_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -20974,7 +21046,8 @@ def main(argv=None):
         measym_counts=measym_counts,
         tmed_counts=tmed_counts,
         tailpct_counts=tailpct_counts,
-        vratio_counts=vratio_counts)
+        vratio_counts=vratio_counts,
+        vcum_counts=vcum_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -21444,6 +21517,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"version-cumulative: {vcum_counts[0]} snapshot(s) read, "
+          f"{vcum_counts[1]} cumulative(s) recomputed, "
+          f"{vcum_counts[2]} the product of the versions does not produce")
     print(f"version-ratio: {vratio_counts[0]} snapshot(s) read, "
           f"{vratio_counts[1]} ratio(s) recomputed, "
           f"{vratio_counts[2]} the two numbers do not produce")
