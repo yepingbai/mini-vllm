@@ -16445,6 +16445,112 @@ def check_request_itl_closure(rep, paths, itlclose_counts=None):
             path, loc(path, '"itl_ms"'))
 
 
+def check_timeline_request_closure(rep, paths, tlreq_counts=None):
+    """A188: a trace's step timeline must be the run its requests report.
+
+    ``benchmarks/results/raw/*.jsonl`` keeps three accounts of the same run: the
+    ``request`` records with their latencies, the ``steps`` timeline, and the
+    ``summary`` line.  A185 re-derives the summary from the requests, A186 adds
+    each step's phases up and A187 closes a request's intervals -- but nothing
+    tied the timeline to the requests, so the per-step table and the request
+    table can describe two different runs and both read as measured.
+
+    A188 compares the two records.  The steps' own ``step_ms`` sum is the run's
+    elapsed time, so on a trace with one request it must equal that request's
+    ``e2e_ms``, and the sum of its prefill steps must equal its ``prefill_ms``.
+    On a trace with several requests the run ends when the last one does, so the
+    sum must equal the largest ``e2e_ms`` it reports -- the prefill total is
+    shared in a batch and has no per-request witness, so it is not compared
+    there.  Bounds are 1 ms or 0.2% of the compared value, because the writer
+    keeps a fixed number of decimals.
+
+    ``tlreq_counts`` is [trace(s) read, claim(s) recomputed, claim(s) the
+    timeline and the requests disagree on].
+    """
+    tlreq_counts = tlreq_counts if tlreq_counts is not None else []
+    tlreq_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    raw = os.path.join(repo, "benchmarks", "results", "raw")
+    if not os.path.isdir(raw):
+        return
+    for name in sorted(os.listdir(raw)):
+        if not name.endswith(".jsonl"):
+            continue
+        path = os.path.join(raw, name)
+        records = []
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        item = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(item, dict):
+                        records.append(item)
+        except OSError:
+            continue
+        requests = [r for r in records if r.get("type") == "request"]
+        steps = []
+        for record in records:
+            if record.get("type") != "steps":
+                continue
+            kept = record.get("steps")
+            if isinstance(kept, list):
+                steps.extend(x for x in kept if isinstance(x, dict))
+        if not requests or not steps:
+            continue
+        timed = [(float(x["step_ms"]), bool(x.get("is_prefill")))
+                 for x in steps
+                 if isinstance(x.get("step_ms"), (int, float))
+                 and not isinstance(x.get("step_ms"), bool)]
+        if not timed:
+            continue
+        e2e = [float(r["e2e_ms"]) for r in requests
+               if isinstance(r.get("e2e_ms"), (int, float))
+               and not isinstance(r.get("e2e_ms"), bool)]
+        if not e2e:
+            continue
+        tlreq_counts[0] += 1
+        problems, claims = [], 0
+        total = sum(ms for ms, _ in timed)
+        if len(requests) == 1:
+            claims += 1
+            want = e2e[0]
+            if abs(total - want) > max(1.0, abs(want) * 2e-3):
+                problems.append("the timeline's steps add to %.2f ms but the trace's only "
+                                "request reports e2e_ms=%r" % (total, requests[0].get("e2e_ms")))
+            prefill_ms = requests[0].get("prefill_ms")
+            if isinstance(prefill_ms, (int, float)) and not isinstance(prefill_ms, bool):
+                claims += 1
+                prefill = sum(ms for ms, is_prefill in timed if is_prefill)
+                if abs(prefill - float(prefill_ms)) > max(1.0, abs(float(prefill_ms)) * 2e-3):
+                    problems.append("the timeline's prefill steps add to %.2f ms but the "
+                                    "request reports prefill_ms=%r" % (prefill, prefill_ms))
+        else:
+            claims += 1
+            want = max(e2e)
+            if abs(total - want) > max(1.0, abs(want) * 2e-3):
+                problems.append("the timeline's steps add to %.2f ms but the last of the "
+                                "%d requests finishes at %.2f ms" % (total, len(requests), want))
+        tlreq_counts[1] += claims
+        if not problems:
+            continue
+        tlreq_counts[2] += len(problems)
+        add(rep, "raw", "WARN", "A188-timeline-request-closure",
+            "benchmarks/results/raw/%s carries a step timeline and a request table that "
+            "describe different runs -- %s; the two tables are read side by side, so a "
+            "timeline that is not the run its requests report publishes a time the engine "
+            "never spent -- the drift stays advisory"
+            % (name, "; ".join(problems[:4])),
+            path, loc(path, '"steps"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -18558,7 +18664,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         doclink_counts=None,
         rawsum_counts=None,
         stepdec_counts=None,
-        itlclose_counts=None):
+        itlclose_counts=None,
+        tlreq_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -19043,6 +19150,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_step_decomposition(rep, paths, stepdec_counts)
     # A187 closes each request's token intervals against its own latencies.
     check_request_itl_closure(rep, paths, itlclose_counts)
+    # A188 ties a trace's step timeline to the requests it reports.
+    check_timeline_request_closure(rep, paths, tlreq_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -19135,6 +19244,7 @@ def main(argv=None):
     rawsum_counts = []
     stepdec_counts = []
     itlclose_counts = []
+    tlreq_counts = []
     versions_counts = []
     live_counts = []
     index_counts = []
@@ -19424,7 +19534,8 @@ def main(argv=None):
         doclink_counts=doclink_counts,
         rawsum_counts=rawsum_counts,
         stepdec_counts=stepdec_counts,
-        itlclose_counts=itlclose_counts)
+        itlclose_counts=itlclose_counts,
+        tlreq_counts=tlreq_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -19879,6 +19990,9 @@ def main(argv=None):
     print(f"request-itl-closure: {itlclose_counts[0]} request(s) read, "
           f"{itlclose_counts[1]} claim(s) recomputed, "
           f"{itlclose_counts[2]} the request's own latencies do not account for")
+    print(f"timeline-request-closure: {tlreq_counts[0]} trace(s) read, "
+          f"{tlreq_counts[1]} claim(s) recomputed, "
+          f"{tlreq_counts[2]} the timeline and the requests disagree on")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
