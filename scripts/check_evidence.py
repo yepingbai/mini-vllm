@@ -16922,6 +16922,79 @@ def check_trend_summary(rep, paths, trendsum_counts=None):
             % "; ".join(problems), page, 1)
 
 
+A194_FRACTIONS = ("cpu_util", "kv_usage_peak")
+
+
+def check_trace_fraction_range(rep, paths, tracefrac_counts=None):
+    """A194: a trace's utilisation numbers must be fractions of the machine.
+
+    A trace summary reports two utilisation figures beside its throughput:
+    ``cpu_util`` (how much of the allocated CPU the run actually held) and
+    ``kv_usage_peak`` (the high-water mark of the paged KV cache).  Both are
+    fractions of a whole, and the dashboard tiles and the report read them as
+    such.  A185 recomputes the throughput figures and the percentiles from the
+    trace's own records, A189 and A190 read its name and its environment, but
+    nothing asks whether the two fractions are fractions -- a run that stored
+    ``cpu_util`` as a percentage (480.0) or a KV mark above its own budget (3.2)
+    would print a resource tile several times the machine and read as a busy
+    measurement rather than as a broken one.
+
+    A194 requires each stored value to be a finite number inside the closed unit
+    interval.  A field the summary does not carry, or carries as ``null``, is
+    skipped: the transport runs (``S9_*``) keep no KV mark.
+
+    ``tracefrac_counts`` is [trace(s) read, field(s) compared, field(s) outside
+    the unit interval].
+    """
+    tracefrac_counts = tracefrac_counts if tracefrac_counts is not None else []
+    tracefrac_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    raw = os.path.join(repo, "benchmarks", "results", "raw")
+    if not os.path.isdir(raw):
+        return
+    for name in sorted(os.listdir(raw)):
+        if not name.endswith(".jsonl"):
+            continue
+        path = os.path.join(raw, name)
+        summary = None
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        item = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(item, dict) and item.get("type") == "summary":
+                        summary = item
+                        break
+        except OSError:
+            continue
+        if not isinstance(summary, dict):
+            continue
+        tracefrac_counts[0] += 1
+        for field in A194_FRACTIONS:
+            value = summary.get(field)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                continue
+            if value != value or value in (float("inf"), float("-inf")):
+                continue
+            tracefrac_counts[1] += 1
+            if value < 0.0 or value > 1.0:
+                tracefrac_counts[2] += 1
+                add(rep, "raw", "WARN", "A194-trace-fraction",
+                    "benchmarks/results/raw/%s reports %s=%r, which is not a fraction of the "
+                    "machine (cpu_util and kv_usage_peak are stored as fractions of the whole, "
+                    "not percentages or multiples), so the resource figure is not a utilisation "
+                    "and the drift stays advisory" % (name, field, value),
+                    path, loc(path, '\"%s\"' % field))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -19040,7 +19113,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tracename_counts=None,
         tracecontract_counts=None,
         tracereps_counts=None,
-        trendsum_counts=None):
+        trendsum_counts=None,
+        tracefrac_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -19535,6 +19609,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_trace_repetitions(rep, paths, tracereps_counts)
     # A192 re-derives the trend page's headline from the table it prints.
     check_trend_summary(rep, paths, trendsum_counts)
+    # A194 requires a trace's utilisation figures to be fractions of the machine.
+    check_trace_fraction_range(rep, paths, tracefrac_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -19650,6 +19726,7 @@ def main(argv=None):
     vtrend_counts = []
     vreadme_counts = []
     vdash_counts = []
+    tracefrac_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -19926,7 +20003,8 @@ def main(argv=None):
         tracename_counts=tracename_counts,
         tracecontract_counts=tracecontract_counts,
         tracereps_counts=tracereps_counts,
-        trendsum_counts=trendsum_counts)
+        trendsum_counts=trendsum_counts,
+        tracefrac_counts=tracefrac_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -20396,6 +20474,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"trace-fraction: {tracefrac_counts[0]} trace(s) read, "
+          f"{tracefrac_counts[1]} field(s) compared, "
+          f"{tracefrac_counts[2]} outside the unit interval")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
