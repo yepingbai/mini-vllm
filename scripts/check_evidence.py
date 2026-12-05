@@ -17786,6 +17786,68 @@ _A282_CELLS = re.compile(r"is\s*\[([^\]]*)\]")
 _A283_COUNTER = re.compile(r"``(\w+_counts)``")
 
 
+def check_param_read(rep, paths, fpr_counts=None):
+    """A284: every parameter handed to an arm must be read by it.
+
+    ``main`` declares one counter per arm and ``run`` hands it to the arm
+    together with the ledger root and the finding list.  The wiring checks
+    confirm the argument is passed and the name matches, but nothing checks that
+    the body ever reads it: an arm that ignores the counter it was given fills
+    nothing, the summary prints a row of zeros, and a zero reads as "this arm
+    looked and found nothing" rather than "this arm never looked".  The arm
+    parses this module's own source and requires each parameter of a ``check_*``
+    function to appear at least once where its value is used.
+
+    ``fpr_counts`` is [arm(s) scanned, parameter(s) read, parameter(s) never
+    read].
+    """
+    fpr_counts = fpr_counts if fpr_counts is not None else []
+    fpr_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    for node in tree.body:
+        if not (isinstance(node, ast.FunctionDef) and node.name.startswith("check_")):
+            continue
+        names = [a.arg for a in node.args.args]
+        names += [a.arg for a in node.args.kwonlyargs]
+        if node.args.vararg is not None:
+            names.append(node.args.vararg.arg)
+        if node.args.kwarg is not None:
+            names.append(node.args.kwarg.arg)
+        if not names:
+            continue
+        fpr_counts[0] += 1
+        read = []
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.Name) and isinstance(sub.ctx, ast.Load):
+                read.append(sub.id)
+        dead = []
+        for name in names:
+            if name in read:
+                fpr_counts[1] += 1
+                continue
+            dead.append(name)
+        if not dead:
+            continue
+        fpr_counts[2] += len(dead)
+        add(rep, "scripts", "WARN", "A284-param-read",
+            "%s never reads %s: the run hands the arm that value and the arm ignores it, so the "
+            "counter it was given stays at zero and the summary prints a clean cell for a check "
+            "that never ran -- the code is committed, so the finding stays advisory"
+            % (node.name, ", ".join(dead)),
+            source, loc(source, "def %s(" % node.name) or ":1")
+
+
 def check_docstring_counter(rep, paths, fdn_counts=None):
     """A283: a docstring must quote the counter the arm writes.
 
@@ -26513,7 +26575,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         floc_counts=None, flvl_counts=None, fmute_counts=None,
         find_counts=None, fdoc_counts=None, flocx_counts=None,
         ffa_counts=None, fown_counts=None, fdc_counts=None,
-        fdn_counts=None):
+        fdn_counts=None, fpr_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27110,6 +27172,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_counter_owner(rep, paths, fown_counts)
     check_docstring_cells(rep, paths, fdc_counts)
     check_docstring_counter(rep, paths, fdn_counts)
+    check_param_read(rep, paths, fpr_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27300,6 +27363,7 @@ def main(argv=None):
     fown_counts = []
     fdc_counts = []
     fdn_counts = []
+    fpr_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27682,7 +27746,8 @@ def main(argv=None):
         ffa_counts=ffa_counts,
         fown_counts=fown_counts,
         fdc_counts=fdc_counts,
-        fdn_counts=fdn_counts)
+        fdn_counts=fdn_counts,
+        fpr_counts=fpr_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -28341,6 +28406,8 @@ def main(argv=None):
           f"{fdc_counts[1]} matching the reset literal, {fdc_counts[2]} not")
     print(f"docstring-counter: {fdn_counts[0]} arm(s) quoting a counter, "
           f"{fdn_counts[1]} quoting the one they write, {fdn_counts[2]} quoting another")
+    print(f"param-read: {fpr_counts[0]} arm(s) scanned, "
+          f"{fpr_counts[1]} parameter(s) read by their arm, {fpr_counts[2]} never read")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
