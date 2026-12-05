@@ -17698,6 +17698,87 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+_A217_BUTTON = re.compile(r'<button([^>]*?)data-filter="([^"]*)"[^>]*>([^<]*)</button>')
+_A217_ROW = re.compile(r'<tr id="cycle-[^"]*" class="row ([a-z]+)"')
+_A217_LABEL = {"accepted": "合入", "rejected": "否决", "inconclusive": "不确定"}
+
+
+def check_version_dashboard_filters(rep, paths, vfilter_counts=None):
+    """A217: every decision a snapshot board can show must be a filter it offers.
+
+    The cycle table on each ``versions/vNNN/dashboard.html`` carries a filter bar --
+    ``<button data-filter="all">全部</button>`` and one button per decision -- and the
+    page's own script hides or shows rows by that attribute.  The rows' decisions are
+    checked (the pills map ``accepted`` to 合入 and so on), but the bar was never
+    re-read: a board could row a decision it offers no button for, so a reader who
+    filters to that decision sees an empty table while the row sits there, and a
+    label could drift to a word the rest of the archive does not use.
+
+    The arm reads the decisions the board's own rows carry, requires the bar to offer
+    ``all`` plus a button for every decision present, and requires each button's word
+    to be the canonical pill for its filter.  A board with no filter bar or no rows
+    is skipped, because the bundle is frozen history.
+
+    ``vfilter_counts`` is [bundle(s) read, button(s) read, claim(s) checked,
+    button(s) the board's own rows do not support].
+    """
+    vfilter_counts = vfilter_counts if vfilter_counts is not None else []
+    vfilter_counts[:] = [0, 0, 0, 0]
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    for name in sorted(os.listdir(vroot)):
+        vdir = os.path.join(vroot, name)
+        page = os.path.join(vdir, "dashboard.html")
+        if not os.path.isdir(vdir) or not os.path.isfile(page):
+            continue
+        try:
+            with open(page, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        buttons = _A217_BUTTON.findall(text)
+        decisions = _A217_ROW.findall(text)
+        if not buttons or not decisions:
+            continue
+        vfilter_counts[0] += 1
+        problems = []
+        offered = {}
+        for attrs, value, label in buttons:
+            vfilter_counts[1] += 1
+            vfilter_counts[2] += 1
+            if value != "all" and value not in _A217_LABEL:
+                problems.append("the bar offers a filter %r that is not a decision the archive "
+                                "records" % value)
+            offered.setdefault(value, []).append(label.strip())
+            vfilter_counts[2] += 1
+            want = "全部" if value == "all" else _A217_LABEL.get(value)
+            if want is not None and label.strip() != want:
+                problems.append("the %r button is labelled %r, not %r"
+                                % (value, label.strip(), want))
+            if value == "all" and "active" not in attrs:
+                problems.append("the bar's 'all' button is not the one it opens on")
+        vfilter_counts[2] += 1
+        if "all" not in offered:
+            problems.append("the bar offers no 'all' button")
+        seen = set(decisions)
+        vfilter_counts[2] += 1
+        missing = sorted(d for d in seen if d not in offered)
+        if missing:
+            problems.append("the table rows %s but the bar offers no button for them"
+                            % ", ".join(missing))
+        vfilter_counts[3] += len(problems)
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A217-dashboard-filters",
+            "benchmarks/results/versions/%s offers a decision filter bar its own cycle rows do "
+            "not match -- %s; the page's script filters on that attribute, so a decision without "
+            "a button reads as a table with no such cycle in it, and the row sits right there "
+            "-- the bundle is frozen, so the drift stays advisory"
+            % (name, "; ".join(problems[:5])),
+            page, loc(page, 'class="filters"'))
+
+
 _A216_HEAD = re.compile(r'<th title="([^"]*)">#(\d+)</th>')
 _A216_STAMP = re.compile(r"^\d{4}-(\d{2}-\d{2})T(\d{2}:\d{2})")
 
@@ -21361,7 +21442,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         lcopy_counts=None,
         mcase_counts=None,
         rquot_counts=None,
-        vaxis_counts=None):
+        vaxis_counts=None,
+        vfilter_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -21887,6 +21969,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_manifest_cases(rep, paths, mcase_counts)
     check_version_readme_quotes(rep, paths, rquot_counts)
     check_version_dashboard_axis(rep, paths, vaxis_counts)
+    check_version_dashboard_filters(rep, paths, vfilter_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -22010,6 +22093,7 @@ def main(argv=None):
     mcase_counts = []
     rquot_counts = []
     vaxis_counts = []
+    vfilter_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -22325,7 +22409,8 @@ def main(argv=None):
         lcopy_counts=lcopy_counts,
         mcase_counts=mcase_counts,
         rquot_counts=rquot_counts,
-        vaxis_counts=vaxis_counts)
+        vaxis_counts=vaxis_counts,
+        vfilter_counts=vfilter_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -22804,6 +22889,9 @@ def main(argv=None):
     print(f"dashboard-axis: {vaxis_counts[0]} bundle(s) read, {vaxis_counts[1]} header(s) read, "
           f"{vaxis_counts[2]} claim(s) checked, "
           f"{vaxis_counts[3]} header(s) the curve does not place")
+    print(f"dashboard-filters: {vfilter_counts[0]} bundle(s) read, {vfilter_counts[1]} button(s) "
+          f"read, {vfilter_counts[2]} claim(s) checked, "
+          f"{vfilter_counts[3]} button(s) the board's own rows do not support")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
