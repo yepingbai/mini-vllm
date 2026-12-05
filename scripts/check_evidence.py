@@ -17732,6 +17732,72 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_raw_cpu_fraction(rep, paths, rcf_counts=None):
+    """A253: a raw sample's cpu_util must be a fraction of the machine.
+
+    ``raw.json`` samples report ``cpu_util`` beside their rates.  A145 asks the file to
+    carry its three cases, the tracing arm matches the comparison's fields, and A252
+    divides a sample's tokens by its own wall; the utilisation figure is read by nobody,
+    so a sample can publish ``cpu_util: 3.9`` -- a run the machine could not have
+    delivered, or a value someone divided twice -- and the record still reads as a clean
+    measurement with headroom to spare.
+
+    The arm requires every sample that publishes ``cpu_util`` to publish a number inside
+    ``[0, 1]``, the range a fraction of the machine has; a sample without the field makes
+    no claim.  The finding is advisory because the artifact is immutable and a reader can
+    act on it.  A tree with no ledger root stays silent, so the archive stays portable.
+
+    ``rcf_counts`` is [sample(s) publishing cpu_util, inside [0, 1], outside it].
+    """
+    rcf_counts = rcf_counts if rcf_counts is not None else []
+    rcf_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "raw.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        for side in ("baseline", "candidate"):
+            block_ = data.get(side)
+            if not isinstance(block_, dict):
+                continue
+            for lane, runs in block_.items():
+                if not isinstance(runs, list):
+                    continue
+                for run in runs:
+                    if not isinstance(run, dict) or "cpu_util" not in run:
+                        continue
+                    said = run.get("cpu_util")
+                    rcf_counts[0] += 1
+                    if num(said) and 0.0 <= said <= 1.0:
+                        rcf_counts[1] += 1
+                        continue
+                    rcf_counts[2] += 1
+                    add(rep, name, "WARN", "A253-raw-cpu-fraction",
+                        f"benchmarks/results/gates/{name}/raw.json {side}.{lane} reports "
+                        f"cpu_util={said!r}, which is not a fraction of the machine in [0, 1]; "
+                        "nothing reads the utilisation figure, so a sample can claim a load the "
+                        "same run could not have carried and still read as a clean measurement "
+                        "-- the record is immutable, so the finding stays advisory",
+                        path, loc(path, '"cpu_util"'))
+
+
 def check_raw_sample_rate(rep, paths, rsr_counts=None):
     """A252: a raw sample's rate must be its own tokens over its own wall.
 
@@ -24227,7 +24293,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ssz_counts=None,
         srid_counts=None,
         ait_counts=None,
-        rsr_counts=None):
+        rsr_counts=None,
+        rcf_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -24795,6 +24862,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_suite_run_id_identity(rep, paths, srid_counts)
     check_accuracy_invalid_tokens(rep, paths, ait_counts)
     check_raw_sample_rate(rep, paths, rsr_counts)
+    check_raw_cpu_fraction(rep, paths, rcf_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -24953,6 +25021,7 @@ def main(argv=None):
     srid_counts = []
     ait_counts = []
     rsr_counts = []
+    rcf_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -25303,7 +25372,8 @@ def main(argv=None):
         ssz_counts=ssz_counts,
         srid_counts=srid_counts,
         ait_counts=ait_counts,
-        rsr_counts=rsr_counts)
+        rsr_counts=rsr_counts,
+        rcf_counts=rcf_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -25889,6 +25959,8 @@ def main(argv=None):
           f"{ait_counts[3]} publishing no list")
     print(f"raw-sample-rate: {rsr_counts[0]} sample(s) carrying a rate, "
           f"{rsr_counts[1]} that their own numbers produce, {rsr_counts[2]} that they do not")
+    print(f"raw-cpu-fraction: {rcf_counts[0]} sample(s) publishing cpu_util, "
+          f"{rcf_counts[1]} inside [0, 1], {rcf_counts[2]} outside it")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
