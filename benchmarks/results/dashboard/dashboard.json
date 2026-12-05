@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T01:41:00+0800",
+ "generated_at": "2026-12-06T01:56:47+0800",
  "git": {
-  "branch": "bench-dev-improved-014001-agent1",
-  "head_sha": "dd08363b",
-  "head_subject": "evidence: A269 require an arm's documented counter to be a parameter it accepts"
+  "branch": "bench-dev-improved-015002-agent1",
+  "head_sha": "8ac9cf1d",
+  "head_subject": "evidence: A270 require every counter cell an arm opens to be written"
  },
  "summary": {
-  "cycles": 684,
+  "cycles": 685,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8219,6 +8219,18 @@
    "n": 684,
    "run_id": "014001",
    "created_at": "2026-12-06T01:40:58+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 685,
+   "run_id": "015002",
+   "created_at": "2026-12-06T01:56:46+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
