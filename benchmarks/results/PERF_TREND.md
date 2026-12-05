@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 618**
+- accepted / 总轮次：**11 / 619**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -640,6 +640,7 @@
 | 616 | `142002` | 2026-12-05T14:21:01 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a curve point's ordinal and cumulative must be what the series and the ledger produce. A207 requires n to be the point's 1-based position and rebuilds the cumulative from the accepted ledger rows in the prefix. A13 reads only the last point and A206 only each point's row. |
 | 617 | `143002` | 2026-12-05T14:33:46 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: every number a trend table row prints must be its ledger row's -- A208 resolves each row's run_id and recomputes all seven cells; 616 rows / 4312 cells, 0 drift |
 | 618 | `144001-r3` | 2026-12-05T14:42:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: every row of a snapshot board's cycle table must be the trend point it names -- A209 resolves each row's run and recomputes n, perf_index, time and decision; 903 rows / 3612 cells, 0 drift |
+| 619 | `145001-r2` | 2026-12-05T14:53:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the six KPI tiles that open a snapshot board must be the values its own bundle holds. versions/vNNN/dashboard.html freezes the whole board and its first strip prints the accepted-release multiplier, the three current case numbers, the accepted / total cycle count and the prerelease commit. A13 re-reads only the header badge and the version card, A209 only the cycle table below, and A206/A207 the curve file itself, so the strip a reader sees first could keep a superseded multiplier, a stale tok/s or yesterday's commit while every other number on the page agreed. A210 recomputes each tile from the bundle: the multiplier from manifest.json to three decimals, decode_b1's primary_tok_s and decode_b8's decode_tok_s at three significant digits, prefill_512's ttft_p50_ms in whole milliseconds, the counts from its own curve points, and the commit prefix from manifest.json's candidate_sha; both wordings of the renamed multiplier tile are read because the rename is a wording era, not a disagreement. Measured on 11 bundles / 66 tiles / 66 claims with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, figs-axis-identity and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns. |
 
 ## 读图规则
 

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T14:42:38+0800",
+ "generated_at": "2026-12-05T14:53:27+0800",
  "git": {
-  "branch": "bench-dev-improved-144001-r3-agent1",
-  "head_sha": "1be391e4",
-  "head_subject": "check(evidence): A209 reads a snapshot board's cycle table against its own curve"
+  "branch": "bench-dev-improved-145001-r2-agent1",
+  "head_sha": "beb97d86",
+  "head_subject": "bench(145001-r2): A210 re-reads a snapshot board's KPI tiles against its own bundle"
  },
  "summary": {
-  "cycles": 618,
+  "cycles": 619,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7427,6 +7427,18 @@
    "n": 618,
    "run_id": "144001-r3",
    "created_at": "2026-12-05T14:42:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 619,
+   "run_id": "145001-r2",
+   "created_at": "2026-12-05T14:53:22+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
