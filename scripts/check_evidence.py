@@ -15005,6 +15005,78 @@ def check_accuracy_summary_pairing(rep, paths, accsum_counts=None):
                 path, loc(path, '"accuracy"'))
 
 
+A172_RUNID = re.compile(r"^\d{6}(-r\d+)?$")
+A172_RECORDS = ("no_gate.json", "gate.json", "proposals_decision.json")
+
+
+def check_artifact_cycle_identity(rep, paths, artcyc_counts=None):
+    """A172: a gate artifact must name the cycle whose directory holds it.
+
+    Every record under ``benchmarks/results/gates/<name>/`` states the cycle it is about
+    in its own ``cycle`` or ``run_id`` field, and the archive files it by directory name
+    -- the ledger index (A10) and the dashboard (A26) both join on that path.  Nothing
+    ever read the two together, so an artifact copied into another cycle's directory (a
+    template, a re-run, a hand-moved record) names its true cycle while every field check
+    on it passes: the shape arms read the artifact, the pairing arms read it against its
+    row, and the index arms read the path, but the identity the file asserts about itself
+    was never compared with the identity the tree gives it.
+
+    Only a value shaped like a run id (six digits, optionally ``-rN``) is a claim about
+    which cycle the file records; a numeric ``cycle`` counter, a timestamp ``run_id`` or
+    an absent field belongs to the era that wrote it and is skipped, not accused.
+
+    ``artcyc_counts`` is [gate dir(s) read, identity claim(s) compared, disagreeing].
+    """
+    artcyc_counts = artcyc_counts if artcyc_counts is not None else []
+    artcyc_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        directory = os.path.join(gates, name)
+        if not os.path.isdir(directory):
+            continue
+        artcyc_counts[0] += 1
+        problems = []
+        for record in A172_RECORDS:
+            path = os.path.join(directory, record)
+            if not os.path.isfile(path):
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            for field in ("cycle", "run_id"):
+                value = data.get(field)
+                if not isinstance(value, str) or not A172_RUNID.match(value):
+                    continue
+                artcyc_counts[1] += 1
+                if value == name:
+                    continue
+                artcyc_counts[2] += 1
+                problems.append("%s %s: %r in the %s directory"
+                                % (record, field, value, name))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A172-artifact-cycle-identity",
+            "%s: %s; the file states which cycle it records and the tree files it under a "
+            "directory of that name -- the ledger index and the dashboard both join on the "
+            "path, and every shape and pairing arm reads the artifact's fields without ever "
+            "comparing them with the location that gives the record its identity, so a "
+            "copied or re-run artifact states its true cycle and still answers every check "
+            "-- the archive is immutable, so the drift stays advisory"
+            % (name, "; ".join(problems)),
+            os.path.join(directory, A172_RECORDS[0]),
+            loc(os.path.join(directory, A172_RECORDS[0]), '"cycle"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -17102,7 +17174,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         provid_counts=None,
         gatedup_counts=None,
         ngrow_counts=None,
-        accsum_counts=None):
+        accsum_counts=None,
+        artcyc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -17567,6 +17640,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_dir_copy_pairing(rep, paths, gatedup_counts)
     check_no_gate_row_pairing(rep, paths, ngrow_counts)
     check_accuracy_summary_pairing(rep, paths, accsum_counts)
+    check_artifact_cycle_identity(rep, paths, artcyc_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -17799,6 +17873,7 @@ def main(argv=None):
     gatedup_counts = []
     ngrow_counts = []
     accsum_counts = []
+    artcyc_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -17920,7 +17995,8 @@ def main(argv=None):
         provid_counts=provid_counts,
         gatedup_counts=gatedup_counts,
         ngrow_counts=ngrow_counts,
-        accsum_counts=accsum_counts)
+        accsum_counts=accsum_counts,
+        artcyc_counts=artcyc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -18329,6 +18405,9 @@ def main(argv=None):
     print(f"accuracy-summary-pairing: {accsum_counts[0]} record(s) beside a "
           f"certificate, {accsum_counts[1]} accuracy claim(s) compared, "
           f"{accsum_counts[2]} disagreeing with the certificate")
+    print(f"artifact-cycle-identity: {artcyc_counts[0]} gate dir(s) read, "
+          f"{artcyc_counts[1]} self-identified cycle(s) compared with the directory, "
+          f"{artcyc_counts[2]} naming another cycle")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
