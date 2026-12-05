@@ -43,7 +43,7 @@ Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 A8 refuses a named path that does not exist and A9 a whole-archive root that
 yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
-import argparse, ast, csv, datetime, glob, hashlib, html as _html, json, math, os, platform, random, re, statistics, subprocess, sys, time
+import argparse, ast, bisect, csv, datetime, glob, hashlib, html as _html, json, math, os, platform, random, re, statistics, subprocess, sys, time
 GEN2, BAR = "180002", 1.03
 # A15: the sentinel an operator/run_gate writes while a gate dir is being staged.
 # It is a DECLARATION that the dir is not evidence yet; it is only honoured when no
@@ -15959,6 +15959,113 @@ def check_trend_point_chain(rep, paths, tpchain_counts=None):
             path, loc(path, '"cumulative"'))
 
 
+def check_doc_quoted_decimals(rep, paths, docdec_counts=None):
+    """A183: a long decimal in the docs must be a number the archive carries.
+
+    ``docs/*.md`` and ``README.md`` are the pages a reader trusts without opening
+    the artifact: ``docs/FINDING_THREAD_REACHABILITY.md`` prints the cumulative it
+    recomputed (``2.21309818056774``, "等于 v009 的累计值"), ``docs/CLOSED_DOORS.md``
+    prints candidate tok/s, the release standard prints CV.  Every one of those is
+    a copy of a number that lives in an artifact, and nothing re-read the copy, so
+    a page can keep printing a figure the archive no longer holds -- or never held
+    -- and still read as a measured result.
+
+    The page prints fewer digits than the archive keeps, so the witness is the
+    printed value: a doc decimal matches when some number under
+    ``benchmarks/results`` or ``benchmarks/ledger`` lands within half a unit of
+    the last digit the page shows.  A number from another round, another run or no
+    round at all misses by far more than that.  Numbers that are not in the archive
+    at all may of course be arithmetic the page did on its own; this arm only says
+    the figure is not one of the archive's, so the drift stays advisory.
+
+    ``docdec_counts`` is [page(s) read, decimal claim(s), claim(s) the archive does
+    not carry].
+    """
+    docdec_counts = docdec_counts if docdec_counts is not None else []
+    docdec_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    results = os.path.join(repo, "benchmarks", "results")
+    if not os.path.isdir(results):
+        return
+    vals = set()
+
+    def walk(node):
+        if isinstance(node, dict):
+            for v in node.values():
+                walk(v)
+        elif isinstance(node, list):
+            for v in node:
+                walk(v)
+        elif isinstance(node, float):
+            vals.add(float(node))
+        elif isinstance(node, str):
+            for m in re.finditer(r"\d+\.\d{4,}", node):
+                try:
+                    vals.add(float(m.group(0)))
+                except ValueError:
+                    pass
+
+    for dirpath, _dirs, files in os.walk(results):
+        for fname in files:
+            if not fname.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(dirpath, fname), encoding="utf-8") as f:
+                    walk(json.load(f))
+            except (OSError, ValueError):
+                continue
+    if not vals:
+        return
+    ordered = sorted(vals)
+    pages = [os.path.join(repo, "README.md")]
+    docs = os.path.join(repo, "docs")
+    if os.path.isdir(docs):
+        pages += [os.path.join(docs, n) for n in sorted(os.listdir(docs))
+                  if n.endswith(".md")]
+    for page in pages:
+        if not os.path.isfile(page):
+            continue
+        try:
+            with open(page, encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            continue
+        docdec_counts[0] += 1
+        problems = []
+        for number, line in _a183_decimals(text):
+            docdec_counts[1] += 1
+            want = float(number)
+            digits = len(number.split(".")[1])
+            half = 0.5 * 10.0 ** (-digits)
+            lo = bisect.bisect_left(ordered, want - half)
+            near = ordered[lo:lo + 2] if lo < len(ordered) else []
+            if not any(abs(v - want) <= half for v in near):
+                problems.append(number)
+        docdec_counts[2] += len(problems)
+        if not problems:
+            continue
+        add(rep, "docs", "WARN", "A183-doc-quoted-decimal",
+            "%s prints %d decimal(s) the archive does not carry (%s); the page is read "
+            "as a measured number without opening the artifact, so a figure from another "
+            "round reads exactly like a current one -- the drift stays advisory"
+            % (os.path.relpath(page, repo), len(problems),
+               ", ".join(problems[:4])),
+            page)
+
+
+def _a183_decimals(text):
+    """(number, line no) for each long decimal a page prints."""
+    token = re.compile(r"(?<![\w.])(\d+\.\d{6,})(?![\w.])")
+    out = []
+    for lineno, line in enumerate(text.splitlines(), 1):
+        for m in token.finditer(line):
+            out.append((m.group(1), lineno))
+    return out
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -18067,7 +18174,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         accquote_counts=None,
         idxman_counts=None,
         vcsv_counts=None,
-        tpchain_counts=None):
+        tpchain_counts=None,
+        docdec_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -18542,6 +18650,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_index_manifest_quote(rep, paths, idxman_counts)
     check_version_metrics_csv(rep, paths, vcsv_counts)
     check_trend_point_chain(rep, paths, tpchain_counts)
+    # A183 re-reads every long decimal a doc page prints against the archive.
+    check_doc_quoted_decimals(rep, paths, docdec_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -18629,6 +18739,7 @@ def main(argv=None):
     kpi_counts = []
     projection_counts = []
     tpchain_counts = []
+    docdec_counts = []
     versions_counts = []
     live_counts = []
     index_counts = []
@@ -18913,7 +19024,8 @@ def main(argv=None):
         propcyc_counts=propcyc_counts, proptest_counts=proptest_counts,
         acccase_counts=acccase_counts, accquote_counts=accquote_counts,
         idxman_counts=idxman_counts, vcsv_counts=vcsv_counts,
-        tpchain_counts=tpchain_counts)
+        tpchain_counts=tpchain_counts,
+        docdec_counts=docdec_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -19353,6 +19465,9 @@ def main(argv=None):
     print(f"trend-point-chain: {tpchain_counts[0]} curve(s) read, "
           f"{tpchain_counts[1]} point claim(s) recomputed, "
           f"{tpchain_counts[2]} the curve's own points do not produce")
+    print(f"doc-quoted-decimal: {docdec_counts[0]} page(s) read, "
+          f"{docdec_counts[1]} decimal claim(s), "
+          f"{docdec_counts[2]} the archive does not carry")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
