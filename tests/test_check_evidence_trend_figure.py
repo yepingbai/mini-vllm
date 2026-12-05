@@ -1,0 +1,201 @@
+"""A221 -- the trend figure must plot the cycles its own ledger holds."""
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+
+import check_evidence as ce
+
+G0, G1 = 316.0, 213.8
+V0, V1 = 0.0, 0.5
+X200, X400, X600 = 233.7, 406.4, 579.0
+
+ROWS = [
+    ("2026-12-01T00:00:00+0800", "000001", "accepted", 1.1),
+    ("2026-12-01T00:10:00+0800", "000002", "rejected", 0.95),
+    ("2026-12-01T00:20:00+0800", "000003", "accepted", 1.05),
+]
+
+
+def _py(value):
+    return G0 - (value - V0) / (V1 - V0) * (G0 - G1)
+
+
+def _px(cycle):
+    return X200 + (cycle - 200.0) * (X600 - X200) / 400.0
+
+
+def _pt(cycle, value):
+    return "%.1f,%.1f" % (_px(cycle), _py(value))
+
+
+def _svg(accepted, refused, grid=True, labels=True, ticks=True):
+    parts = ['<svg xmlns="http://www.w3.org/2000/svg" width="620" height="360">']
+    if grid:
+        parts.append('<line x1="62" y1="%.1f" x2="604" y2="%.1f" stroke="#e5e7eb"/>' % (G0, G0))
+        parts.append('<line x1="62" y1="%.1f" x2="604" y2="%.1f" stroke="#e5e7eb"/>' % (G1, G1))
+    if labels:
+        parts.append('<text x="54" y="320.0" text-anchor="end">0</text>')
+        parts.append('<text x="54" y="217.8" text-anchor="end">0.5</text>')
+    if ticks:
+        parts.append('<text x="%.1f" y="334" text-anchor="middle">200</text>' % X200)
+        parts.append('<text x="%.1f" y="334" text-anchor="middle">400</text>' % X400)
+        parts.append('<text x="%.1f" y="334" text-anchor="middle">600</text>' % X600)
+    parts.append('<polyline points="%s" fill="none"/>' % " ".join(accepted))
+    parts.append('<polyline points="%s" fill="none"/>' % " ".join(refused))
+    parts.append("</svg>")
+    return "".join(parts)
+
+
+def _dirs(tmp_path):
+    (tmp_path / "benchmarks" / "ledger").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "benchmarks" / "results" / "figs").mkdir(parents=True, exist_ok=True)
+
+
+def _ledger(tmp_path, rows=None):
+    for created_at, run_id, decision, perf in (rows if rows is not None else ROWS):
+        payload = {"run_id": run_id, "created_at": created_at, "decision": decision,
+                   "perf_index": perf}
+        (tmp_path / "benchmarks" / "ledger" / ("%s.json" % run_id)).write_text(
+            json.dumps(payload), encoding="utf-8")
+
+
+def _figure(tmp_path, text):
+    (tmp_path / "benchmarks" / "results" / "figs" / "perf_trend.svg").write_text(
+        text, encoding="utf-8")
+
+
+def _both(tmp_path, accepted, refused, **kw):
+    _dirs(tmp_path)
+    _ledger(tmp_path)
+    _figure(tmp_path, _svg(accepted, refused, **kw))
+
+
+def _scan(tmp_path, ledger=True):
+    if ledger:
+        (tmp_path / "benchmarks" / "ledger").mkdir(parents=True, exist_ok=True)
+    rep = []
+    counts = []
+    ce.check_trend_figure_points(rep, [str(tmp_path / "benchmarks" / "ledger")], counts)
+    return rep, counts
+
+
+def _clean_points():
+    accepted = [_pt(1, 1.1), _pt(3, 1.05)]
+    refused = [_pt(2, 0.95)]
+    return accepted, refused
+
+
+def test_a_figure_that_plots_its_ledger_is_clean(tmp_path):
+    accepted, refused = _clean_points()
+    _both(tmp_path, accepted, refused)
+    rep, counts = _scan(tmp_path)
+    assert rep == []
+    assert counts == [1, 6, 6, 0]
+
+
+def test_a_point_drawn_above_its_value_fires(tmp_path):
+    accepted, refused = _clean_points()
+    accepted = [_pt(1, 1.2), accepted[1]]
+    _both(tmp_path, accepted, refused)
+    rep, counts = _scan(tmp_path)
+    assert counts == [1, 6, 5, 1]
+    assert rep[0]["check"] == "A221-trend-figure"
+    assert rep[0]["level"] == "WARN"
+    assert "row 000001 value is drawn as 1.20" in rep[0]["msg"]
+
+
+def test_a_point_drawn_on_the_wrong_cycle_fires(tmp_path):
+    accepted, refused = _clean_points()
+    accepted = [accepted[0], _pt(2, 1.05)]
+    _both(tmp_path, accepted, refused)
+    rep, counts = _scan(tmp_path)
+    assert counts == [1, 6, 5, 1]
+    assert "row 000003 cycle is drawn as" in rep[0]["msg"]
+
+
+def test_a_missing_accepted_point_fires(tmp_path):
+    accepted, refused = _clean_points()
+    _both(tmp_path, accepted[:1], refused)
+    rep, counts = _scan(tmp_path)
+    assert counts[3] == 1
+    assert "accepted points is drawn as 1 but the ledger holds 2" in rep[0]["msg"]
+
+
+def test_a_missing_refused_point_fires(tmp_path):
+    accepted, refused = _clean_points()
+    _both(tmp_path, accepted, refused[:0])
+    rep, counts = _scan(tmp_path)
+    assert counts[3] == 1
+    assert "refused points is drawn as 0 but the ledger holds 1" in rep[0]["msg"]
+
+
+def test_rows_without_a_perf_index_still_hold_their_cycle_number(tmp_path):
+    _dirs(tmp_path)
+    rows = [("2026-11-30T23:00:00+0800", "000000", "rejected", None)] + list(ROWS)
+    _ledger(tmp_path, rows)
+    accepted, refused = _clean_points()
+    _figure(tmp_path, _svg([_pt(2, 1.1), _pt(4, 1.05)], [_pt(3, 0.95)]))
+    rep, counts = _scan(tmp_path)
+    assert rep == []
+    assert counts == [1, 6, 6, 0]
+
+
+def test_a_figure_with_one_polyline_is_left_alone(tmp_path):
+    _dirs(tmp_path)
+    _ledger(tmp_path)
+    _figure(tmp_path, '<svg><polyline points="%s"/></svg>' % _pt(1, 1.1))
+    rep, counts = _scan(tmp_path)
+    assert rep == []
+    assert counts == [0, 0, 0, 0]
+
+
+def test_a_figure_without_axis_labels_is_left_alone(tmp_path):
+    accepted, refused = _clean_points()
+    _both(tmp_path, accepted, refused, labels=False)
+    rep, counts = _scan(tmp_path)
+    assert rep == []
+    assert counts == [0, 0, 0, 0]
+
+
+def test_a_figure_without_cycle_ticks_is_left_alone(tmp_path):
+    accepted, refused = _clean_points()
+    _both(tmp_path, accepted, refused, ticks=False)
+    rep, counts = _scan(tmp_path)
+    assert rep == []
+    assert counts == [0, 0, 0, 0]
+
+
+def test_a_missing_figure_is_left_alone(tmp_path):
+    _dirs(tmp_path)
+    _ledger(tmp_path)
+    rep, counts = _scan(tmp_path)
+    assert rep == []
+    assert counts == [0, 0, 0, 0]
+
+
+def test_a_malformed_points_chunk_is_read_as_no_points(tmp_path):
+    _dirs(tmp_path)
+    _ledger(tmp_path)
+    _figure(tmp_path, _svg(["1.0,2.0,bogus"], []))
+    rep, counts = _scan(tmp_path)
+    assert rep == []
+    assert counts == [1, 0, 0, 0]
+
+
+def test_no_ledger_root_means_no_claim(tmp_path):
+    rep, counts = _scan(tmp_path, ledger=False)
+    assert rep == []
+    assert counts == [0, 0, 0, 0]
+
+
+def test_the_warning_names_the_figure_and_the_polyline(tmp_path):
+    accepted, refused = _clean_points()
+    accepted = [_pt(1, 0.9), accepted[1]]
+    _both(tmp_path, accepted, refused)
+    rep, _ = _scan(tmp_path)
+    assert rep[0]["path"].endswith(os.path.join("figs", "perf_trend.svg"))
+    assert rep[0]["line"]
+    assert "advisory" in rep[0]["msg"]
