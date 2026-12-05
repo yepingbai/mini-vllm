@@ -17732,6 +17732,66 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_suite_skip_zero(rep, paths, ssz_counts=None):
+    """A249: a shipped suite artifact may not report a skipped or errored test.
+
+    ``pytest.json`` carries ``skipped`` and ``errors`` beside the counts every arm reads:
+    A239 re-reads ``raw``, A240 credits ``new_tests``, A48 compares ``passed``/``failed``.
+    The two skip counters were opened by nobody, so a record could publish
+    ``skipped: 7`` -- seven tests that never ran, which is exactly the kind of green suite
+    that hides a regression -- and the tree would still pass, because the field is written
+    by the producer and read only by a human.
+
+    The arm requires every artifact that publishes ``skipped`` or ``errors`` to publish
+    int zero; a file without the field makes no claim and is counted apart.  The finding is
+    advisory because the artifact is immutable and a reader can act on it.  A tree with no
+    ledger root stays silent, so the archive stays portable.
+
+    ``ssz_counts`` is [skipped claim(s), skipped zero, skipped non-zero, errors claim(s),
+    errors zero, errors non-zero].
+    """
+    ssz_counts = ssz_counts if ssz_counts is not None else []
+    ssz_counts[:] = [0, 0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    fields = (("skipped", 0, "skip"), ("errors", 3, "error"))
+    for name in names:
+        path = os.path.join(gates, name, "pytest.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        for field, base, word in fields:
+            if field not in data:
+                continue
+            said = data.get(field)
+            ssz_counts[base] += 1
+            if num(said) and said == 0:
+                ssz_counts[base + 1] += 1
+                continue
+            ssz_counts[base + 2] += 1
+            add(rep, name, "WARN", "A249-suite-skip-zero",
+                f"benchmarks/results/gates/{name}/pytest.json publishes {field}={said!r}; a suite "
+                f"that reports {word}s is not the all-green run the record beside it prices, and "
+                "no arm rereads the two counters -- the record is immutable, so the finding "
+                "stays advisory",
+                path, loc(path, f'"{field}"'))
+
+
 def check_main_touched_record(rep, paths, mtr_counts=None):
     """A248: no record may say the cycle touched main.
 
@@ -23939,7 +23999,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         grlp_counts=None,
         lgal_counts=None,
         grbr_counts=None,
-        mtr_counts=None):
+        mtr_counts=None,
+        ssz_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -24503,6 +24564,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ledger_gate_artifact_link(rep, paths, lgal_counts)
     check_gate_record_branch(rep, paths, grbr_counts)
     check_main_touched_record(rep, paths, mtr_counts)
+    check_suite_skip_zero(rep, paths, ssz_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -24657,6 +24719,7 @@ def main(argv=None):
     lgal_counts = []
     grbr_counts = []
     mtr_counts = []
+    ssz_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -25003,7 +25066,8 @@ def main(argv=None):
         grlp_counts=grlp_counts,
         lgal_counts=lgal_counts,
         grbr_counts=grbr_counts,
-        mtr_counts=mtr_counts)
+        mtr_counts=mtr_counts,
+        ssz_counts=ssz_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -25577,6 +25641,10 @@ def main(argv=None):
           f"{grbr_counts[1]} naming a bench-dev branch, {grbr_counts[2]} naming some other branch")
     print(f"main-touched-record: {mtr_counts[0]} record(s) publishing the flag, "
           f"{mtr_counts[1]} swearing main untouched, {mtr_counts[2]} admitting the branch was touched")
+    print(f"suite-skip-zero: {ssz_counts[0]} artifact(s) reporting skipped, "
+          f"{ssz_counts[1]} reporting none, {ssz_counts[2]} reporting some; "
+          f"{ssz_counts[3]} reporting errors, {ssz_counts[4]} reporting none, "
+          f"{ssz_counts[5]} reporting some")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
