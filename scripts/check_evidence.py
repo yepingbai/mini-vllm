@@ -17704,6 +17704,90 @@ _A221_YLBL = re.compile(r'<text x="54"[^>]*?y="[\d.]+"[^>]*>([^<]+)</text>')
 _A221_XLBL = re.compile(r'<text x="([\d.]+)" y="334"[^>]*>(\d+)</text>')
 
 
+_A225_RATIO = ("ratio_tok_s", "ratio_ttft_base_over_candidate", "ratio")
+
+
+def _a225_ratio(block):
+    """The ratio a comparison block publishes, whichever way the case spelled it."""
+    for key in _A225_RATIO:
+        value = block.get(key)
+        if num(value):
+            return float(value)
+    return None
+
+
+def check_comparison_perf_index_closure(rep, paths, piclose_counts=None):
+    """A225: a comparison's perf_index must be the cube root of its case ratios.
+
+    ``perf_index`` is the one number a gate is decided on, and every recorded
+    comparison freezes both it and the three case ratios it was built from.  A204
+    recomputes each case's ratio from the candidate and baseline numbers beside
+    it, and A223 binds a row's headline to the artifact it cites, but nothing
+    closed the product: the three ratios could each be right while the headline
+    is a hand-edited number, an average instead of a geometric mean, or a value
+    from the previous run, and every ratio column beside it would still look
+    plausible.  A gate decided on such a headline would publish a release whose
+    own arithmetic does not reproduce it.
+
+    The arm reads each ``comparison.json``, takes the ratio its three cases
+    publish (``ratio_tok_s`` for the decode cases, ``ratio_ttft_base_over_candidate``
+    for prefill), and requires the recorded ``perf_index`` to equal their
+    geometric mean to floating precision.  An artifact that publishes fewer or
+    more than three ratios, or no headline, is left to A204/A12 rather than
+    accused here.
+
+    ``piclose_counts`` is [comparison(s) read, case ratio(s) combined,
+    artifact(s) whose headline closes, artifact(s) that do not].
+    """
+    piclose_counts = piclose_counts if piclose_counts is not None else []
+    piclose_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        page = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(page):
+            continue
+        try:
+            with open(page, encoding="utf-8") as f:
+                art = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(art, dict):
+            continue
+        metrics = art.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        ratios = [_a225_ratio(block) for block in metrics.values()
+                  if isinstance(block, dict)]
+        if len(ratios) != 3 or any(r is None for r in ratios):
+            continue
+        headline = art.get("perf_index")
+        if not num(headline):
+            continue
+        piclose_counts[0] += 1
+        piclose_counts[1] += len(ratios)
+        closed = math.prod(ratios) ** (1.0 / 3.0)
+        if math.isclose(closed, float(headline), rel_tol=1e-12, abs_tol=1e-12):
+            piclose_counts[2] += 1
+            continue
+        piclose_counts[3] += 1
+        add(rep, name, "WARN", "A225-perf-index-closure",
+            f"this comparison records perf_index={headline!r} but its three case "
+            f"ratios {', '.join('%.6f' % r for r in ratios)} close to "
+            f"{closed!r}; A204 re-reads each ratio and A223 binds the row's "
+            f"headline to this artifact, so a headline that is a hand-edited "
+            f"number, an average instead of a geometric mean, or the previous "
+            f"run's value passes both while the gate's own arithmetic does not "
+            f"reproduce the number the release was decided on -- the artifact is "
+            f"immutable, so the drift stays advisory",
+            page, loc(page, '"perf_index"'))
+
+
 def check_row_artifact_perf_index(rep, paths, rowpi_counts=None):
     """A223: a row that cites a gate artifact must carry the artifact's perf_index.
 
@@ -22057,7 +22141,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         filapp_counts=None,
         figpt_counts=None,
         figabs_counts=None,
-        rowpi_counts=None):
+        rowpi_counts=None,
+        piclose_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -22590,6 +22675,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_trend_figure_points(rep, paths, figpt_counts)
     check_abs_figure_points(rep, paths, figabs_counts)
     check_row_artifact_perf_index(rep, paths, rowpi_counts)
+    check_comparison_perf_index_closure(rep, paths, piclose_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -22720,6 +22806,7 @@ def main(argv=None):
     figpt_counts = []
     figabs_counts = []
     rowpi_counts = []
+    piclose_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -23042,7 +23129,8 @@ def main(argv=None):
         filapp_counts=filapp_counts,
         figpt_counts=figpt_counts,
         figabs_counts=figabs_counts,
-        rowpi_counts=rowpi_counts)
+        rowpi_counts=rowpi_counts,
+        piclose_counts=piclose_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -23545,6 +23633,10 @@ def main(argv=None):
     print(f"row-artifact-perf-index: {rowpi_counts[0]} row(s) naming a gate artifact, "
           f"{rowpi_counts[1]} artifact(s) re-read, {rowpi_counts[2]} row(s) that carry the "
           f"artifact's perf_index, {rowpi_counts[3]} that do not")
+    print(f"perf-index-closure: {piclose_counts[0]} comparison(s) read, "
+          f"{piclose_counts[1]} case ratio(s) combined, "
+          f"{piclose_counts[2]} artifact(s) whose headline closes, "
+          f"{piclose_counts[3]} that it does not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
