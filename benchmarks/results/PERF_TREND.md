@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 648**
+- accepted / 总轮次：**11 / 649**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -670,6 +670,7 @@
 | 646 | `192002` | 2026-12-05T19:24:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | no frozen version bundle may claim it was snapshotted before the version it freezes. prelease_publish.py writes two stamps into every benchmarks/results/versions/vNNN/manifest.json -- created_at when the record is minted and snapshot_at when the bundle is copied beside it -- and A13 re-reads the copied scalars and case triples against the artifact while the bundle arms re-read the projection, but snapshot_at was named nowhere in check_evidence.py, so a release whose evidence says its own history ran backwards stayed green. A235 reads 11 manifests: all 11 carry both stamps and all 11 are ordered; a manifest missing either stamp makes no claim and an unparseable stamp is counted apart. No threshold, no golden byte and no measurement path changed. |
 | 647 | `193002-r2` | 2026-12-05T19:35:13 | rejected | 1.000 | — → — | — → — | — → — | None/None | no gate may ship a pytest transcript that ends on a different pass count than the artifact beside it. The console log is the primary witness a reader opens to see the run happen; E1 reconciles the artifact's passed with the row's test_suite, A231 closes the artifact's delta and A234 its collected total, but the log itself was re-read by no arm, so a directory could keep a transcript of a run the artifact does not record and both sides stayed green. A236 reads 48 shipped logs: 48 name a pass count, 46 agree with their pytest.json and 0 disagree, 2 sit beside no numeric pass count and are counted apart. No threshold, no golden byte and no measurement path changed. |
 | 648 | `194003` | 2026-12-05T19:46:24 | rejected | 1.000 | — → — | — → — | — → — | None/None | a no-gate record may not quote a console pass count that its own passed field contradicts. The test_suite block inside every no_gate.json carries both a raw transcript line and the number that run reported; E1 reconciles the block with the ledger row, A231 closes its delta, A234 the sibling pytest.json's collected total and A236 the console log beside the artifact, but the quoted line inside the record was re-read by no arm. A237 reads 509 shipped no-gate artifacts carrying a suite: 315 quote a numeric pass count, 315 agree with the record's own passed, 0 disagree, 194 too thin to close. No threshold, no golden byte and no measurement path changed. |
+| 649 | `195001-r2` | 2026-12-05T19:55:39 | rejected | 1.000 | — → — | — → — | — → — | None/None | no accuracy certificate may print a per-case verdict its own token lists contradict. Each case row publishes expected_token_ids, actual_token_ids, exact and first_mismatch; A178 re-counts the booleans against the certificate's total and A67 reads the certificate-level verdict, so the row that decides the release was compared by no arm. A238 compares the lists each shipped row prints: 1500 rows publish a verdict beside both lists, 1500 close, 0 contradict, 0 name a wrong index. No threshold, no golden byte and no measurement path changed. |
 
 ## 读图规则
 
