@@ -15260,6 +15260,100 @@ def check_proposal_landed_work(rep, paths, propwork_counts=None):
                 path, loc(path, '"landed"'))
 
 
+A175_SHA = re.compile(r"^[0-9a-f]{7,40}$")
+
+
+def _a175_missing_commits(repo, shas):
+    """Which of *shas* the repository cannot resolve, or None when git cannot answer."""
+    if not shas:
+        return set()
+    specs = ("\n".join("%s^{commit}" % sha for sha in shas) + "\n").encode()
+    try:
+        done = subprocess.run(["git", "-C", repo, "cat-file", "--batch-check"],
+                              input=specs, capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    missing = set()
+    lines = done.stdout.decode("utf-8", "replace").splitlines()
+    for sha, line in zip(shas, lines):
+        if line.rstrip().endswith(" missing"):
+            missing.add(sha)
+    return missing
+
+
+def check_base_sha_resolvable(rep, paths, basesha_counts=None):
+    """A175: the commit a gate record says it started from must exist.
+
+    Every cycle records the commit it branched from in ``base_sha`` -- the point
+    the improvement is measured against and the object a reader would check out to
+    replay the run.  The copies of that field are held equal to each other (A123,
+    A169), so the two files of one directory cannot disagree, but no arm ever asked
+    the repository whether the commit exists at all: a record can name a spelling
+    no object answers to and every copy of it still agrees, leaving a reader unable
+    to reach the tree the cycle actually started from.
+
+    Only resolution is judged, not ancestry or identity with any other cycle: the
+    record says "an object with this name exists in this history", and nothing read
+    that claim.  A record without a commit-shaped ``base_sha`` predates the field or
+    spells it another way and is skipped; a repository where git cannot answer is
+    skipped rather than accused.
+
+    ``basesha_counts`` is [record(s) stating a base_sha, distinct commit(s) asked
+    about, unresolvable].
+    """
+    basesha_counts = basesha_counts if basesha_counts is not None else []
+    basesha_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    records = []
+    for name in sorted(os.listdir(gates)):
+        directory = os.path.join(gates, name)
+        if not os.path.isdir(directory):
+            continue
+        for record in ("no_gate.json", "gate.json"):
+            path = os.path.join(directory, record)
+            if not os.path.isfile(path):
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            value = data.get("base_sha")
+            if not isinstance(value, str) or not A175_SHA.match(value.strip()):
+                continue
+            records.append((name, record, path, value.strip()))
+    if not records:
+        return
+    basesha_counts[0] = len(records)
+    shas = sorted({item[3] for item in records})
+    missing = _a175_missing_commits(repo, shas)
+    if missing is None:
+        return
+    basesha_counts[1] = len(shas) - len(missing)
+    basesha_counts[2] = sum(1 for item in records if item[3] in missing)
+    for name, record, path, value in records:
+        if value not in missing:
+            continue
+        add(rep, name, "WARN", "A175-base-sha-unresolvable",
+            "%s: base_sha %r; the record states the commit the cycle started from and "
+            "the repository holds no object with that name -- the copies of the field are "
+            "held equal to each other but nothing asked the history whether the point "
+            "exists, so a reader cannot reach the tree the improvement was measured "
+            "against -- the archive is immutable, so the miss stays advisory"
+            % (record, value),
+            path, loc(path, '"base_sha"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -17360,7 +17454,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         accsum_counts=None,
         artcyc_counts=None,
         tsaver_counts=None,
-        propwork_counts=None):
+        propwork_counts=None,
+        basesha_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -17828,6 +17923,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_artifact_cycle_identity(rep, paths, artcyc_counts)
     check_test_suite_artifact_pointer(rep, paths, tsaver_counts)
     check_proposal_landed_work(rep, paths, propwork_counts)
+    check_base_sha_resolvable(rep, paths, basesha_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -18063,6 +18159,7 @@ def main(argv=None):
     artcyc_counts = []
     tsaver_counts = []
     propwork_counts = []
+    basesha_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -18186,7 +18283,7 @@ def main(argv=None):
         ngrow_counts=ngrow_counts,
         accsum_counts=accsum_counts,
         artcyc_counts=artcyc_counts, tsaver_counts=tsaver_counts,
-        propwork_counts=propwork_counts)
+        propwork_counts=propwork_counts, basesha_counts=basesha_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -18604,6 +18701,9 @@ def main(argv=None):
     print(f"proposal-landed-work: {propwork_counts[0]} proposal(s) claiming landed "
           f"work, {propwork_counts[1]} commit(s) the history resolves, "
           f"{propwork_counts[2]} naming a different patch")
+    print(f"base-sha-resolvable: {basesha_counts[0]} record(s) stating a base_sha, "
+          f"{basesha_counts[1]} commit(s) the history resolves, "
+          f"{basesha_counts[2]} naming no object")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
