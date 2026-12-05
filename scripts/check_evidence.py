@@ -17732,6 +17732,72 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_pytest_new_tests_arithmetic(rep, paths, pynew_counts=None):
+    """A240: the growth a pytest.json credits must be the growth its own pair computes.
+
+    A shipped ``pytest.json`` records ``baseline``, ``passed`` and ``new_tests`` -- the
+    suite it started from, the suite it ended with, and how many tests it says the
+    cycle added.  A231 closes the ledger row's ``delta`` against its own pair, A48 the
+    row's numbers against this artifact, A234 its ``collected`` total and A239 its
+    ``raw`` line, but this artifact's ``new_tests`` is compared by no arm: a directory
+    can credit 27 new tests to a run whose own numbers moved by 14, and every arm
+    above still adds up, because they all read the pair and never the credit.
+
+    The arm reads the artifact's numeric ``new_tests`` and requires it to equal
+    ``passed - baseline``.  An artifact whose ``new_tests`` is a list of files (the
+    older spelling) or whose ``baseline``/``passed`` is not numeric makes no claim and
+    is counted apart.  A tree with no ledger root or no results directory is silent,
+    so the archive stays portable.
+
+    ``pynew_counts`` is [artifact(s) carrying a numeric credit beside its pair,
+    artifact(s) that close, artifact(s) that do not, artifact(s) whose pair is not
+    numeric].
+    """
+    pynew_counts = pynew_counts if pynew_counts is not None else []
+    pynew_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    base = os.path.join(repo, "benchmarks", "results")
+    if not os.path.isdir(base):
+        return
+    for dirpath, dirnames, filenames in os.walk(base):
+        dirnames.sort()
+        if "pytest.json" not in filenames:
+            continue
+        path = os.path.join(dirpath, "pytest.json")
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        new = data.get("new_tests")
+        if not isinstance(new, int) or isinstance(new, bool):
+            continue
+        passed = data.get("passed")
+        baseline = data.get("baseline")
+        if not num(passed) or not num(baseline):
+            pynew_counts[3] += 1
+            continue
+        pynew_counts[0] += 1
+        grew = int(passed) - int(baseline)
+        if grew == new:
+            pynew_counts[1] += 1
+            continue
+        pynew_counts[2] += 1
+        cyc = os.path.basename(dirpath)
+        rel = os.path.relpath(path, repo).replace(os.sep, "/")
+        add(rep, cyc, "WARN", "A240-pytest-new-tests",
+            f"{rel} credits new_tests={new} but its own pair moved "
+            f"{passed!r} - {baseline!r} = {grew}; A231 closes the ledger row's delta and "
+            "A48 binds the row's numbers to this artifact, but the credit this artifact "
+            "writes was read by no arm -- the other file is immutable and this one is "
+            "regenerated, so the drift stays advisory", path, "")
+
+
 _A239_PASSED = re.compile(r"(\d+)\s+passed")
 
 
@@ -23260,7 +23326,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         pylog_counts=None,
         ngsuite_counts=None,
         accverdict_counts=None,
-        pyraw_counts=None):
+        pyraw_counts=None,
+        pynew_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -23815,6 +23882,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_no_gate_suite_copy(rep, paths, ngsuite_counts)
     check_accuracy_case_verdict(rep, paths, accverdict_counts)
     check_pytest_raw_copy(rep, paths, pyraw_counts)
+    check_pytest_new_tests_arithmetic(rep, paths, pynew_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -23960,6 +24028,7 @@ def main(argv=None):
     ngsuite_counts = []
     accverdict_counts = []
     pyraw_counts = []
+    pynew_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -24297,7 +24366,8 @@ def main(argv=None):
         pylog_counts=pylog_counts,
         ngsuite_counts=ngsuite_counts,
         accverdict_counts=accverdict_counts,
-        pyraw_counts=pyraw_counts)
+        pyraw_counts=pyraw_counts,
+        pynew_counts=pynew_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -24847,6 +24917,9 @@ def main(argv=None):
     print(f"pytest-raw-copy: {pyraw_counts[0]} artifact(s) read, "
           f"{pyraw_counts[1]} naming a pass count, {pyraw_counts[2]} that agree, "
           f"{pyraw_counts[3]} that do not, {pyraw_counts[4]} whose recorded parts are too thin")
+    print(f"pytest-new-tests: {pynew_counts[0]} artifact(s) crediting a count beside a pair, "
+          f"{pynew_counts[1]} that close to it, {pynew_counts[2]} that do not, "
+          f"{pynew_counts[3]} whose pair is not numeric")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
