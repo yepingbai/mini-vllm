@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T13:51:24+0800",
+ "generated_at": "2026-12-05T14:01:20+0800",
  "git": {
-  "branch": "bench-dev-improved-135001-r4-agent1",
-  "head_sha": "2171b957",
-  "head_subject": "check: A204 -- a snapshot's ratio must be the ratio of the two numbers beside it"
+  "branch": "bench-dev-improved-140001-r3-agent1",
+  "head_sha": "4762713a",
+  "head_subject": "check: A205 -- a snapshot's cumulative must be the product of the indexes below it"
  },
  "summary": {
-  "cycles": 613,
+  "cycles": 614,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7367,6 +7367,18 @@
    "n": 613,
    "run_id": "135001-r4",
    "created_at": "2026-12-05T13:51:23+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 614,
+   "run_id": "140001-r3",
+   "created_at": "2026-12-05T14:01:16+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
