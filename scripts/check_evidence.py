@@ -17698,6 +17698,135 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+_A210_CUMULATIVE = ("\u7d2f\u8ba1\u94fe\u4e58\uff08\u975e\u7aef\u5230\u7aef\uff09",
+                    "\u7d2f\u8ba1\u52a0\u901f")
+_A210_TILE = re.compile(r'<div class="kpi-label">([^<]+)</div>'
+                        r'<div class="kpi-value">(.*?)</div>', re.S)
+_A210_NUM = re.compile(r"^([0-9.]+)")
+
+
+def check_version_dashboard_kpis(rep, paths, vkpi_counts=None):
+    """A210: a snapshot board's KPI tiles must be the values its bundle holds.
+
+    The frozen board opens with six tiles -- the accepted-release multiplier, the
+    three current case numbers, the accepted / total cycle count and the
+    prerelease commit.  A13 re-reads the header badge and the version card, and
+    A209 the cycle table below, but the tiles are the strip a reader sees first
+    and no arm opened them: a tile can keep a superseded multiplier, a stale
+    tok/s or yesterday's commit while every other number on the page agrees.
+
+    The arm recomputes each tile from the bundle itself: the multiplier from
+    ``manifest.json`` to three decimals, the three case numbers from the ledger
+    row the bundle copied (``decode_b1``'s ``primary_tok_s``, ``decode_b8``'s
+    ``decode_tok_s`` and ``prefill_512``'s ``ttft_p50_ms``) at the precision the
+    page prints -- three significant digits for the tok/s tiles, whole
+    milliseconds for prefill -- the counts from its own curve (accepted points /
+    points), and the commit prefix from the manifest's ``candidate_sha``.  The
+    multiplier tile was renamed between v006 and v007; both labels are read,
+    because the rename is a wording era rather than a disagreement.  A bundle
+    with no KPI strip or no readable ledger copy is skipped; the bundle is frozen
+    history.
+
+    ``vkpi_counts`` is [bundle(s) read, tile(s) read, claim(s) recomputed,
+    claim(s) the tile and the bundle disagree on].
+    """
+    vkpi_counts = vkpi_counts if vkpi_counts is not None else []
+    vkpi_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    for name in sorted(os.listdir(vroot)):
+        vdir = os.path.join(vroot, name)
+        html_path = os.path.join(vdir, "dashboard.html")
+        if not os.path.isdir(vdir) or not os.path.isfile(html_path):
+            continue
+        try:
+            with open(html_path, encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            continue
+        start = text.find('<section class="kpis">')
+        if start < 0:
+            continue
+        end = text.find("</section>", start)
+        tiles = {}
+        for label, value in _A210_TILE.findall(text[start:end if end > start else len(text)]):
+            tiles[label.strip()] = _A209_TAG.sub(" ", value).strip()
+        if not tiles:
+            continue
+        try:
+            with open(os.path.join(vdir, "manifest.json"), encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            manifest = None
+        try:
+            with open(os.path.join(vdir, "ledger.jsonl"), encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            row = None
+        try:
+            with open(os.path.join(vdir, "trend.json"), encoding="utf-8") as f:
+                trend = json.load(f)
+        except (OSError, ValueError):
+            trend = None
+        points = trend.get("points") if isinstance(trend, dict) else None
+        if not isinstance(manifest, dict) or not isinstance(row, dict) \
+                or not isinstance(points, list) or not points:
+            continue
+        vkpi_counts[0] += 1
+        vkpi_counts[1] += len(tiles)
+        problems = []
+
+        def num(prefix):
+            m = _A210_NUM.match(tiles.get(prefix) or "")
+            return m.group(1) if m else None
+
+        claims = []
+        cumulative = None
+        for label in _A210_CUMULATIVE:
+            if label in tiles:
+                cumulative = tiles[label]
+                break
+        want = manifest.get("cumulative")
+        if isinstance(want, (int, float)) and not isinstance(want, bool):
+            claims.append(("cumulative", cumulative, "%.3f\u00d7" % float(want)))
+        metrics = row.get("metrics") if isinstance(row.get("metrics"), dict) else {}
+        for label, case, field, fmt in (("B1 decode", "decode_b1", "primary_tok_s", "%#.3g"),
+                                        ("B8 decode", "decode_b8", "decode_tok_s", "%#.3g"),
+                                        ("prefill 512", "prefill_512", "ttft_p50_ms", "%.0f")):
+            block = metrics.get(case) if isinstance(metrics.get(case), dict) else {}
+            cand = block.get("candidate") if isinstance(block.get("candidate"), dict) else {}
+            value = cand.get(field)
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                claims.append((label, num(label), fmt % float(value)))
+        accepted = sum(1 for p in points if isinstance(p, dict)
+                       and p.get("decision") == "accepted")
+        claims.append(("counts", tiles.get("\u5408\u5165 / \u603b\u8f6e\u6b21"),
+                       "%d / %d" % (accepted, len(points))))
+        sha = manifest.get("candidate_sha")
+        if isinstance(sha, str) and sha:
+            claims.append(("prerelease", tiles.get("\u5f53\u524d prerelease"), sha[:8]))
+        for tile, got, expected in claims:
+            vkpi_counts[2] += 1
+            if got == expected:
+                continue
+            vkpi_counts[3] += 1
+            problems.append("the %s tile prints %r but the bundle gives %r"
+                            % (tile, got, expected))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A210-dashboard-kpis",
+            "benchmarks/results/versions/%s opens with KPI tiles its own bundle does not "
+            "hold -- %s; A13 re-reads only the header badge and the version card and A209 the "
+            "cycle table, so the strip a reader sees first can keep a superseded multiplier, a "
+            "stale tok/s or yesterday's commit while every other number agrees -- the bundle is "
+            "frozen, so the drift stays advisory" % (name, "; ".join(problems[:5])),
+            html_path, loc(html_path, 'class="kpis"'))
+
+
 _A209_LABEL = {"accepted": "\u5408\u5165", "rejected": "\u5426\u51b3",
                "inconclusive": "\u4e0d\u786e\u5b9a", "timeout": "\u8d85\u65f6"}
 _A209_ROW = re.compile(r"<tr[^>]*>(.*?)</tr>", re.S)
@@ -20569,7 +20698,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tpoint_counts=None,
         tcurve_counts=None,
         tcell_counts=None,
-        dashrow_counts=None):
+        dashrow_counts=None,
+        vkpi_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -21088,6 +21218,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_trend_point_rows(rep, paths, tpoint_counts)
     check_trend_point_curve(rep, paths, tcurve_counts)
     check_version_dashboard_rows(rep, paths, dashrow_counts)
+    check_version_dashboard_kpis(rep, paths, vkpi_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -21204,6 +21335,7 @@ def main(argv=None):
     vtrend_counts = []
     vreadme_counts = []
     dashrow_counts = []
+    vkpi_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -21512,7 +21644,8 @@ def main(argv=None):
         tpoint_counts=tpoint_counts,
         tcurve_counts=tcurve_counts,
         tcell_counts=tcell_counts,
-        dashrow_counts=dashrow_counts)
+        dashrow_counts=dashrow_counts,
+        vkpi_counts=vkpi_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -21982,6 +22115,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"dashboard-kpis: {vkpi_counts[0]} bundle(s) read, "
+          f"{vkpi_counts[1]} tile(s) read, {vkpi_counts[2]} claim(s) recomputed, "
+          f"{vkpi_counts[3]} the tile and the bundle disagree on")
     print(f"dashboard-rows: {dashrow_counts[0]} row(s) read, "
           f"{dashrow_counts[1]} resolved to a curve point, "
           f"{dashrow_counts[2]} cell(s) recomputed, "
