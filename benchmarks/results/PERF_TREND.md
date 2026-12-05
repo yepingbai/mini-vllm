@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 611**
+- accepted / 总轮次：**11 / 612**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -633,6 +633,7 @@
 | 609 | `131031` | 2026-12-05T13:11:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a path a record points at must still resolve in the tree. A200 resolves each non-empty test_suite.artifact and proposals.record path from the repository root and requires it to stay inside the tree and exist. No threshold, no golden byte and no measurement path changed. |
 | 610 | `132024` | 2026-12-05T13:21:25 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the baseline and the candidate block of one measured case must carry the same field names. A201 names the fields that exist on one side only over every gate comparison.json. No threshold, no golden byte and no measurement path changed. |
 | 611 | `133031` | 2026-12-05T13:32:08 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a median a trace summary prints must be the median of its own requests. A202 recomputes the three p50s from the requests and compares each to the summary. No threshold, no golden byte and no measurement path changed. |
+| 612 | `134048` | 2026-12-05T13:43:01 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a p99 a trace summary prints must sit inside the sample beneath it and must not fall below the p50 of the same record. A203 recomputes each tail's sample -- the requests' ttft_ms and e2e_ms, and the union of every request's itl_ms -- and checks the printed tail against the sample's smallest and largest value and against the p50 printed beside it. A185 bounds only the p50 and A202 recomputes only the p50, so a swapped, mis-scaled or transplanted tail passes both. |
 
 ## 读图规则
 

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T13:32:11+0800",
+ "generated_at": "2026-12-05T13:43:04+0800",
  "git": {
-  "branch": "bench-dev-improved-133031-agent1",
-  "head_sha": "8d14ebd0",
-  "head_subject": "check(evidence): A202 a summary's medians must be its own requests' medians"
+  "branch": "bench-dev-improved-134048-agent1",
+  "head_sha": "3b8084d1",
+  "head_subject": "check: A203 -- a trace summary's p99 must sit inside its own sample and above its p50"
  },
  "summary": {
-  "cycles": 611,
+  "cycles": 612,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7343,6 +7343,18 @@
    "n": 611,
    "run_id": "133031",
    "created_at": "2026-12-05T13:32:08+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 612,
+   "run_id": "134048",
+   "created_at": "2026-12-05T13:43:01+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
