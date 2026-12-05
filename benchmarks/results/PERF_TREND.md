@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 580**
+- accepted / 总轮次：**11 / 581**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -602,6 +602,7 @@
 | 578 | `080001` | 2026-12-05T08:01:03 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the accuracy summary a gate record copies must be the certificate beside it; A171 compares mode/exact/total/token_agreement/passed in no_gate.json and gate.json against the sibling accuracy.json (59 records, 231 claims, 0 drift), no threshold or measurement path changed. |
 | 579 | `081001` | 2026-12-05T08:11:38 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a gate artifact must name the cycle whose directory files it. A172 reads cycle and run_id of no_gate.json, gate.json and proposals_decision.json and compares a run-id-shaped value with the directory name; numeric counters and timestamp run_ids are skipped. No threshold, golden byte or measurement path changed. |
 | 580 | `082002` | 2026-12-05T08:21:31 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the suite evidence a gate record names must be the file beside it. A173 resolves test_suite.artifact in no_gate.json and gate.json and requires an existing file in the same gate directory; records without the block are skipped. No threshold, golden byte or measurement path changed. |
+| 581 | `083001` | 2026-12-05T08:33:16 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the work a proposal says it landed must be the work its commit carries. A174 resolves the landed block of every worker proposal against history and compares the commit's changed files with the files it lists; blocked-shaped claims absent are skipped. No threshold, golden byte or measurement path changed. |
 
 ## 读图规则
 
