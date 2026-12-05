@@ -17732,6 +17732,85 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_suite_run_id_identity(rep, paths, srid_counts=None):
+    """A250: a suite artifact that names a run_id must name its own cycle.
+
+    ``pytest.json`` sometimes carries ``run_id`` -- the artifact's own claim about which
+    cycle the run belongs to.  Every arm reads the file for its counts (A48, A239, A240,
+    A249) and the directory for the row that points at it (A246), but nobody resolves the
+    two against each other, so an artifact can say ``run_id: 2`` inside
+    ``gates/000002/`` -- or name a different cycle entirely -- and every arm stays green,
+    because the claim is written by the producer and read only by a human.
+
+    The arm compares the published id with the gate directory's name after stripping the
+    zero padding that older ids carry (``"000002"`` and ``2`` name the same cycle); a file
+    without the field makes no claim and is counted apart.  The finding is advisory
+    because the artifact is immutable and a reader can act on it.  A tree with no ledger
+    root stays silent, so the archive stays portable.
+
+    ``srid_counts`` is [artifact(s) naming a run_id, that resolve to their own directory,
+    naming another cycle, with a value that is not an id].
+    """
+    srid_counts = srid_counts if srid_counts is not None else []
+    srid_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+
+    def core(value):
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, int):
+            return str(value)
+        if isinstance(value, str) and value.strip():
+            text = value.strip()
+            return text.lstrip("0") or "0" if text.isdigit() else text
+        return None
+
+    for name in names:
+        path = os.path.join(gates, name, "pytest.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict) or "run_id" not in data:
+            continue
+        said = data.get("run_id")
+        mine = core(said)
+        srid_counts[0] += 1
+        if mine is None:
+            srid_counts[3] += 1
+            add(rep, name, "WARN", "A250-suite-run-id-identity",
+                f"benchmarks/results/gates/{name}/pytest.json publishes run_id={said!r}, which "
+                "is not a cycle id; the field exists to bind the artifact to the cycle it "
+                "belongs to and nobody resolves it against the directory it sits in -- the "
+                "record is immutable, so the finding stays advisory",
+                path, loc(path, '"run_id"'))
+            continue
+        if mine == core(name):
+            srid_counts[1] += 1
+            continue
+        srid_counts[2] += 1
+        add(rep, name, "WARN", "A250-suite-run-id-identity",
+            f"benchmarks/results/gates/{name}/pytest.json publishes run_id={said!r}, which names "
+            f"cycle {mine} and not the gate directory {name} it sits in; the file is the "
+            "artifact this cycle's row points at, so the id it swears to was never resolved "
+            "against its own place in the tree -- the record is immutable, so the finding "
+            "stays advisory",
+            path, loc(path, '"run_id"'))
+
+
 def check_suite_skip_zero(rep, paths, ssz_counts=None):
     """A249: a shipped suite artifact may not report a skipped or errored test.
 
@@ -24000,7 +24079,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         lgal_counts=None,
         grbr_counts=None,
         mtr_counts=None,
-        ssz_counts=None):
+        ssz_counts=None,
+        srid_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -24565,6 +24645,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_record_branch(rep, paths, grbr_counts)
     check_main_touched_record(rep, paths, mtr_counts)
     check_suite_skip_zero(rep, paths, ssz_counts)
+    check_suite_run_id_identity(rep, paths, srid_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -24720,6 +24801,7 @@ def main(argv=None):
     grbr_counts = []
     mtr_counts = []
     ssz_counts = []
+    srid_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -25067,7 +25149,8 @@ def main(argv=None):
         lgal_counts=lgal_counts,
         grbr_counts=grbr_counts,
         mtr_counts=mtr_counts,
-        ssz_counts=ssz_counts)
+        ssz_counts=ssz_counts,
+        srid_counts=srid_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -25645,6 +25728,9 @@ def main(argv=None):
           f"{ssz_counts[1]} reporting none, {ssz_counts[2]} reporting some; "
           f"{ssz_counts[3]} reporting errors, {ssz_counts[4]} reporting none, "
           f"{ssz_counts[5]} reporting some")
+    print(f"suite-run-id-identity: {srid_counts[0]} artifact(s) naming a run_id, "
+          f"{srid_counts[1]} that resolve to their own cycle, {srid_counts[2]} naming another, "
+          f"{srid_counts[3]} that publish no id")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
