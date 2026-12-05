@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T02:59:25+0800",
+ "generated_at": "2026-12-06T03:07:54+0800",
  "git": {
-  "branch": "bench-dev-improved-025106-agent1",
-  "head_sha": "3e4e258a",
-  "head_subject": "evidence: A276 require every reached arm to be able to report a finding"
+  "branch": "bench-dev-improved-030014-agent1",
+  "head_sha": "1785783d",
+  "head_subject": "evidence: A277 require an arm to stand on its own"
  },
  "summary": {
-  "cycles": 691,
+  "cycles": 692,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8303,6 +8303,18 @@
    "n": 691,
    "run_id": "025106",
    "created_at": "2026-12-06T02:59:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 692,
+   "run_id": "030014",
+   "created_at": "2026-12-06T03:07:53+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
