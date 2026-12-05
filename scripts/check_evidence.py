@@ -16995,6 +16995,137 @@ def check_trace_fraction_range(rep, paths, tracefrac_counts=None):
                     path, loc(path, '\"%s\"' % field))
 
 
+A195_GATE_FIELDS = ("cpu_count", "python_version", "torch_version", "platform")
+
+
+def check_machine_envelope(rep, paths, envelope_counts=None):
+    """A195: the archive states the machine it ran on in three places, uncompared.
+
+    ``benchmarks/results/env.json`` and ``benchmarks/results/hw.json`` are both
+    snapshots of the host the numbers were taken on -- env.json records the CPU
+    count, the interpreter and torch builds and the kernel line; hw.json records
+    the same logical CPU count and torch thread count beside its micro-benchmarks
+    -- and every gate's ``provenance`` block repeats the CPU count, the two
+    versions and the platform line for its own run.  A88 re-renders the report
+    from these files as *inputs*, A168 compares a gate's provenance with its own
+    ledger row and A71 reads the device tag out of ``torch_version``, but no arm
+    ever asks whether the three records describe the same machine.  A host swap
+    (a re-probe on a bigger box) or a wheel upgrade between snapshots would leave
+    every document internally coherent and the archive claiming one machine while
+    its evidence came from another.
+
+    The arm requires env.json's ``cpus.logical`` and ``threads.torch`` to equal
+    hw.json's ``logical_cpus`` and ``torch_threads``, and each gate provenance
+    block's ``cpu_count``/``python_version``/``torch_version`` to equal the
+    env.json values with its ``platform`` beginning ``Linux-<env kernel>-``.  A
+    document that does not exist, or a provenance block the pre-provenance era
+    never wrote, is skipped rather than accused, and a later run on a different
+    machine is exactly the drift this arm is meant to surface -- both records are
+    immutable snapshots, so the drift stays advisory.
+
+    ``envelope_counts`` is [block(s) read, claim(s) compared, drifted].
+    """
+    envelope_counts = envelope_counts if envelope_counts is not None else []
+    envelope_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    results = os.path.join(repo, "benchmarks", "results")
+    env_path = os.path.join(results, "env.json")
+    hw_path = os.path.join(results, "hw.json")
+
+    def load(path):
+        if not os.path.isfile(path):
+            return None
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    env = load(env_path)
+    hw = load(hw_path)
+    if env is None:
+        return
+    cpus = env.get("cpus") if isinstance(env.get("cpus"), dict) else {}
+    threads = env.get("threads") if isinstance(env.get("threads"), dict) else {}
+    logical = cpus.get("logical")
+    torch_threads = threads.get("torch")
+    kernel = env.get("kernel")
+
+    if hw is not None:
+        envelope_counts[0] += 1
+        pairs = (("logical_cpus", logical, "cpus.logical"),
+                 ("torch_threads", torch_threads, "threads.torch"))
+        problems = []
+        for field, want, label in pairs:
+            got = hw.get(field)
+            if isinstance(want, bool) or isinstance(got, bool) or not num(want) or not num(got):
+                continue
+            envelope_counts[1] += 1
+            if got == want:
+                continue
+            envelope_counts[2] += 1
+            problems.append("hw.json %s=%r, env.json %s=%r" % (field, got, label, want))
+        if problems:
+            add(rep, "results", "WARN", "A195-machine-envelope",
+                "benchmarks/results/hw.json and env.json are two snapshots of the same host and "
+                "disagree on it: %s; the micro-benchmark figures and the venv record the archive "
+                "prints come from a machine whose own description is not one machine, so the "
+                "envelope is advisory" % "; ".join(problems),
+                hw_path, loc(hw_path, '"%s"' % problems[0].split("=")[0].split()[-1]))
+
+    gates = os.path.join(results, "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        data = load(path)
+        if data is None:
+            continue
+        provenance = data.get("provenance")
+        if not isinstance(provenance, dict):
+            continue
+        envelope_counts[0] += 1
+        problems = []
+        for field in A195_GATE_FIELDS:
+            want = {"cpu_count": logical, "python_version": env.get("python"),
+                    "torch_version": env.get("torch")}.get(field)
+            got = provenance.get(field)
+            if field == "platform":
+                if not isinstance(got, str) or not isinstance(kernel, str) or not kernel:
+                    continue
+                envelope_counts[1] += 1
+                if got.startswith("Linux-" + kernel + "-"):
+                    continue
+                envelope_counts[2] += 1
+                problems.append("platform=%r does not begin 'Linux-%s-'" % (got, kernel))
+                continue
+            if field in ("python_version", "torch_version"):
+                if not isinstance(got, str) or not isinstance(want, str):
+                    continue
+            elif isinstance(want, bool) or isinstance(got, bool) or not num(want) or not num(got):
+                continue
+            envelope_counts[1] += 1
+            if got == want:
+                continue
+            envelope_counts[2] += 1
+            problems.append("%s=%r, env.json says %r" % (field, got, want))
+        if problems:
+            add(rep, name, "WARN", "A195-machine-envelope",
+                "%s: %s; the gate's provenance says which machine produced the numbers and "
+                "env.json says which machine the archive describes -- A71 reads the wheel tag, "
+                "A168 matches the block to its own ledger row, and nothing compared either with "
+                "the environment snapshot, so a run from a different host or interpreter would "
+                "read as the same machine; both records are immutable, so the drift stays "
+                "advisory" % (name, "; ".join(problems)),
+                path, loc(path, '"provenance"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -19114,7 +19245,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tracecontract_counts=None,
         tracereps_counts=None,
         trendsum_counts=None,
-        tracefrac_counts=None):
+        tracefrac_counts=None,
+        envelope_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -19611,6 +19743,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_trend_summary(rep, paths, trendsum_counts)
     # A194 requires a trace's utilisation figures to be fractions of the machine.
     check_trace_fraction_range(rep, paths, tracefrac_counts)
+    # A195 holds the three machine snapshots to one machine.
+    check_machine_envelope(rep, paths, envelope_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -19727,6 +19861,7 @@ def main(argv=None):
     vreadme_counts = []
     vdash_counts = []
     tracefrac_counts = []
+    envelope_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -20004,7 +20139,8 @@ def main(argv=None):
         tracecontract_counts=tracecontract_counts,
         tracereps_counts=tracereps_counts,
         trendsum_counts=trendsum_counts,
-        tracefrac_counts=tracefrac_counts)
+        tracefrac_counts=tracefrac_counts,
+        envelope_counts=envelope_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -20474,6 +20610,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"machine-envelope: {envelope_counts[0]} block(s) read, "
+          f"{envelope_counts[1]} claim(s) compared, "
+          f"{envelope_counts[2]} the three snapshots disagree on")
     print(f"trace-fraction: {tracefrac_counts[0]} trace(s) read, "
           f"{tracefrac_counts[1]} field(s) compared, "
           f"{tracefrac_counts[2]} outside the unit interval")
