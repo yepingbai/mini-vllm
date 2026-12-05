@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T05:41:35+0800",
+ "generated_at": "2026-12-06T06:07:09+0800",
  "git": {
-  "branch": "bench-dev-improved-053913-agent1",
-  "head_sha": "2e39edb3",
-  "head_subject": "evidence: A290 require every handler to name the exceptions it swallows"
+  "branch": "bench-dev-improved-055120-agent1",
+  "head_sha": "ed4ae0d3",
+  "head_subject": "evidence: A291 require every text-mode open to name its encoding"
  },
  "summary": {
-  "cycles": 705,
+  "cycles": 706,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8471,6 +8471,18 @@
    "n": 705,
    "run_id": "053913",
    "created_at": "2026-12-06T05:40:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 706,
+   "run_id": "055120",
+   "created_at": "2026-12-06T05:56:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
