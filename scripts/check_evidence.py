@@ -17735,6 +17735,80 @@ def _a230_round_cases(round_):
 A254_LANE_TOKENS = {"decode_b8": 128, "decode_b1": 16, "prefill_512": 1}
 
 
+def check_doc_version_citation(rep, paths, dvc_counts=None):
+    """A262: a page that cites a version must cite one the archive ships.
+
+    ``README.md``, the pages under ``docs/`` and the report pages under
+    ``benchmarks/`` cite released snapshots by name -- ``v001``, ``v011`` -- when
+    they point a reader at the numbers behind a claim.  A200/A203 read the trend
+    pages' cells and A88 re-renders the report, but nobody resolves the citation
+    itself: a page that names a snapshot the tree does not ship, or that keeps the
+    old name after ``prelease_publish.py`` numbered the next release, still reads
+    as a pointer to measured data while the directory it names is gone.
+
+    The arm lists the ``benchmarks/results/versions/vNNN`` directories the tree
+    actually ships and requires every ``vNNN`` a page cites to be one of them.  A
+    tree with no versions directory makes no claim and is counted apart; the pages
+    are committed documents, so a finding stays advisory.  A tree with no ledger
+    root stays silent, so the archive stays portable.
+
+    ``dvc_counts`` is [page(s) read, citation(s) read, resolving to a shipped
+    snapshot, resolving to none].
+    """
+    dvc_counts = dvc_counts if dvc_counts is not None else []
+    dvc_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    versions = os.path.join(repo, "benchmarks", "results", "versions")
+    if not os.path.isdir(versions):
+        return
+    try:
+        shipped = {name for name in os.listdir(versions)
+                   if name.startswith("v") and os.path.isdir(os.path.join(versions, name))}
+    except OSError:
+        return
+    if not shipped:
+        return
+    pages = []
+    for folder, names in (("docs", None), ("", ("README.md",)), ("benchmarks", None),
+                          (os.path.join("benchmarks", "results"), None)):
+        base = os.path.join(repo, folder) if folder else repo
+        if not os.path.isdir(base):
+            continue
+        for name in sorted(names if names is not None else os.listdir(base)):
+            if not name.endswith(".md"):
+                continue
+            path = os.path.join(base, name)
+            if os.path.isfile(path):
+                pages.append(path)
+    for path in pages:
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        said = False
+        for found in re.finditer(r"\bv(\d{3})\b", text):
+            dvc_counts[1] += 1
+            said = True
+            name = "v" + found.group(1)
+            if name in shipped:
+                dvc_counts[2] += 1
+                continue
+            dvc_counts[3] += 1
+            add(rep, "docs", "WARN", "A262-doc-version-citation",
+                "%s cites %s, but benchmarks/results/versions/ ships no such snapshot; the "
+                "citation is the reader's pointer from a claim to the numbers behind it, and a "
+                "pointer to a directory the tree does not carry resolves to nothing -- the page "
+                "is a committed document, so the finding stays advisory"
+                % (os.path.relpath(path, repo), name),
+                path, text[:found.start()].count(chr(10)) + 1)
+        if said:
+            dvc_counts[0] += 1
+
+
 def check_figure_canvas_bounds(rep, paths, fcb_counts=None):
     """A261: a figure must draw inside the canvas it declares.
 
@@ -24960,7 +25034,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rcf_counts=None,
         rlt_counts=None,
         ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None,
-        flb_counts=None, fxs_counts=None, fcb_counts=None):
+        flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -25537,6 +25611,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_figure_legend_binding(rep, paths, flb_counts)
     check_figure_x_scale(rep, paths, fxs_counts)
     check_figure_canvas_bounds(rep, paths, fcb_counts)
+    check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -25704,6 +25779,7 @@ def main(argv=None):
     flb_counts = []
     fxs_counts = []
     fcb_counts = []
+    dvc_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -26063,7 +26139,8 @@ def main(argv=None):
         sas_counts=sas_counts,
         flb_counts=flb_counts,
         fxs_counts=fxs_counts,
-        fcb_counts=fcb_counts)
+        fcb_counts=fcb_counts,
+        dvc_counts=dvc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -26672,6 +26749,9 @@ def main(argv=None):
     print(f"figure-canvas-bounds: {fcb_counts[0]} figure(s) read, {fcb_counts[1]} coordinate(s) "
           f"checked, {fcb_counts[2]} inside the declared canvas, {fcb_counts[3]} outside it, "
           f"{fcb_counts[4]} whose viewBox matches the declared size")
+    print(f"doc-version-citation: {dvc_counts[0]} page(s) citing a version, {dvc_counts[1]} "
+          f"citation(s) read, {dvc_counts[2]} resolving to a shipped snapshot, "
+          f"{dvc_counts[3]} resolving to none")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
