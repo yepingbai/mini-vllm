@@ -17755,6 +17755,76 @@ def _a263_shows(shown, value, digits):
     return abs(shown - value) <= 0.5 * 10 ** -digits * 1.0001
 
 
+def check_counter_wiring(rep, paths, ctw_counts=None):
+    """A265: every counter ``main()`` declares must reach ``run()``.
+
+    Each arm fills a ``<name>_counts`` list that ``run()`` was handed, and
+    ``main()`` opens every one of them before the call.  A264 requires the check
+    functions to be reached; nothing requires the counters they fill to be
+    supplied, so a list declared in ``main()`` but left off the ``run(...)`` call
+    is instrumentation that can never report: the summary line it feeds stays at
+    zero, and the cycle reads a clean number that nobody measured.
+
+    The arm parses the module's own source, collects the empty ``*_counts``
+    assignments in ``main()`` and the keyword arguments of its ``run(...)`` call,
+    and requires every declared counter to be passed.  A tree without the module
+    makes no claim and is skipped; the source is committed code, so a finding
+    stays advisory.
+
+    ``ctw_counts`` is [counter(s) declared, passed into run(), declared but never
+    passed].
+    """
+    ctw_counts = ctw_counts if ctw_counts is not None else []
+    ctw_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    runner = None
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "main":
+            runner = node
+            break
+    if runner is None:
+        return
+    declared = set()
+    for node in ast.walk(runner):
+        if not isinstance(node, ast.Assign):
+            continue
+        if not (isinstance(node.value, ast.List) and not node.value.elts):
+            continue
+        for target in node.targets:
+            if isinstance(target, ast.Name) and target.id.endswith("_counts"):
+                declared.add(target.id)
+    if not declared:
+        return
+    passed = set()
+    for node in ast.walk(runner):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "run":
+            for keyword in node.keywords:
+                if keyword.arg and keyword.arg.endswith("_counts"):
+                    passed.add(keyword.arg)
+    for name in sorted(declared):
+        ctw_counts[0] += 1
+        if name in passed:
+            ctw_counts[1] += 1
+            continue
+        ctw_counts[2] += 1
+        add(rep, "scripts", "WARN", "A265-counter-wiring",
+            "scripts/check_evidence.py opens %s in main(), but the run(...) call never receives "
+            "it; a counter nothing hands to the checks can never be filled, so the summary line "
+            "it feeds reports a number no arm measured -- the source is committed code, so the "
+            "finding stays advisory" % name,
+            source, loc(source, "%s = []" % name) or 1)
+
 def check_checker_reachability(rep, paths, ckr_counts=None):
     """A264: every check the module defines must be one ``run()`` reaches.
 
@@ -25222,7 +25292,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rlt_counts=None,
         ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None,
         flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None,
-        vrq_counts=None, ckr_counts=None):
+        vrq_counts=None, ckr_counts=None, ctw_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -25800,6 +25870,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_figure_x_scale(rep, paths, fxs_counts)
     check_figure_canvas_bounds(rep, paths, fcb_counts)
     check_checker_reachability(rep, paths, ckr_counts)
+    check_counter_wiring(rep, paths, ctw_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -25972,6 +26043,7 @@ def main(argv=None):
     dvc_counts = []
     vrq_counts = []
     ckr_counts = []
+    ctw_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -26334,7 +26406,8 @@ def main(argv=None):
         fcb_counts=fcb_counts,
         dvc_counts=dvc_counts,
         vrq_counts=vrq_counts,
-        ckr_counts=ckr_counts)
+        ckr_counts=ckr_counts,
+        ctw_counts=ctw_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -26951,6 +27024,8 @@ def main(argv=None):
           f"{vrq_counts[3]} disagreeing with it")
     print(f"checker-reachability: {ckr_counts[0]} check function(s) defined, "
           f"{ckr_counts[1]} reached from run(), {ckr_counts[2]} never reached")
+    print(f"counter-wiring: {ctw_counts[0]} counter(s) declared in main(), "
+          f"{ctw_counts[1]} passed into run(), {ctw_counts[2]} never passed")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
