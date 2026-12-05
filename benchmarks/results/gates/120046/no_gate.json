@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "120046-trace-fraction",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "a83c34aa",
+ "branch": "bench-dev-improved-120046-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/120046/proposals_decision.json",
+  "benchmarks/results/gates/120046/pytest.json",
+  "benchmarks/results/gates/120046/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trace_fraction.py",
+  "README.md",
+  ".orchestrator/proposals/120046/",
+  "benchmarks/ledger/120046.json"
+ ],
+ "cycle": "120046",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "a trace reports cpu_util and kv_usage_peak as fractions of the machine and the dashboard tiles read them as such, but nothing asked whether they are fractions. 34 traces read, 66 fields compared, 0 outside the unit interval.",
+ "one_variable": "one variable: a trace's utilisation figures must be fractions of the machine. A194 reads benchmarks/results/raw/*.jsonl and requires each summary's cpu_util and kv_usage_peak, when numeric, to lie inside the closed unit interval; a missing or null field is skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "120046-trace-fraction",
+  "filed": [
+   "120046-trace-fraction"
+  ],
+  "record": "benchmarks/results/gates/120046/proposals_decision.json"
+ },
+ "reason": "one variable: a trace's utilisation figures must be fractions of the machine. A194 reads benchmarks/results/raw/*.jsonl and requires each summary's cpu_util and kv_usage_peak, when numeric, to lie inside the closed unit interval; a missing or null field is skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/120046/pytest.json",
+  "baseline": 2877,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A194 (a trace's utilisation figures must be fractions of the machine); the rest of the archive is unchanged.",
+  "passed": 2889,
+  "raw": "2889 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_trace_fraction.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

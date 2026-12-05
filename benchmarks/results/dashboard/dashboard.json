@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T11:52:31+0800",
+ "generated_at": "2026-12-05T12:02:15+0800",
  "git": {
-  "branch": "bench-dev-improved-115006-r3-agent1",
-  "head_sha": "a4b280b5",
-  "head_subject": "bench(114001): ledger row, gate artifacts and dashboard refresh"
+  "branch": "bench-dev-improved-120046-agent1",
+  "head_sha": "6002ee0d",
+  "head_subject": "check_evidence: a trace's utilisation figures must be fractions of the machine (A194)"
  },
  "summary": {
-  "cycles": 601,
+  "cycles": 602,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7223,6 +7223,18 @@
    "n": 601,
    "run_id": "115006-r3",
    "created_at": "2026-12-05T11:51:57+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 602,
+   "run_id": "120046",
+   "created_at": "2026-12-05T12:02:14+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
