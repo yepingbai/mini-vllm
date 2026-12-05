@@ -17732,6 +17732,66 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_main_touched_record(rep, paths, mtr_counts=None):
+    """A248: no record may say the cycle touched main.
+
+    ``main_touched`` is the flag a record writes to swear the cycle never built on or
+    committed to ``main`` -- the one rule every round runs under.  A3 reads the field only
+    for its type and A108 only for its place in the schema, so the value itself was never
+    opened: a record could carry ``main_touched: true`` -- a cycle admitting it worked on
+    the release-of-record branch -- and every arm would stay green, because each one reads
+    the neighbouring fields and leaves this one alone.
+
+    The arm reads each ``no_gate.json`` that publishes the field and requires it to be
+    exactly ``false``; a record without it makes no claim and is counted apart.  The
+    finding is advisory because the artifact is immutable and a reader can act on it,
+    while a missing field is already A3's business.  A tree with no ledger root and no gate
+    root stays silent, so the archive stays portable.
+
+    ``mtr_counts`` is [record(s) publishing the flag, record(s) swearing false,
+    record(s) admitting the branch was touched].
+    """
+    mtr_counts = mtr_counts if mtr_counts is not None else []
+    mtr_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "no_gate.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        if "main_touched" not in data:
+            continue
+        flag = data.get("main_touched")
+        mtr_counts[0] += 1
+        if flag is not False:
+            mtr_counts[2] += 1
+            add(rep, name, "WARN", "A248-main-touched-record",
+                f"benchmarks/results/gates/{name}/no_gate.json publishes "
+                f"main_touched={flag!r}; the flag exists to swear the cycle never built on or "
+                "committed to main, and A3 reads it only as a boolean, so a record can admit "
+                "the opposite of the rule the round runs under while every arm stays green "
+                "-- the record is immutable, so the finding stays advisory",
+                path, loc(path, '"main_touched"'))
+            continue
+        mtr_counts[1] += 1
+
+
 def check_gate_record_branch(rep, paths, grbr_counts=None):
     """A247: a gate record must name the bench-dev branch the cycle worked on.
 
@@ -23878,7 +23938,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         sres_counts=None,
         grlp_counts=None,
         lgal_counts=None,
-        grbr_counts=None):
+        grbr_counts=None,
+        mtr_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -24441,6 +24502,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_round_list_pair(rep, paths, grlp_counts)
     check_ledger_gate_artifact_link(rep, paths, lgal_counts)
     check_gate_record_branch(rep, paths, grbr_counts)
+    check_main_touched_record(rep, paths, mtr_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -24594,6 +24656,7 @@ def main(argv=None):
     grlp_counts = []
     lgal_counts = []
     grbr_counts = []
+    mtr_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -24939,7 +25002,8 @@ def main(argv=None):
         sres_counts=sres_counts,
         grlp_counts=grlp_counts,
         lgal_counts=lgal_counts,
-        grbr_counts=grbr_counts)
+        grbr_counts=grbr_counts,
+        mtr_counts=mtr_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -25511,6 +25575,8 @@ def main(argv=None):
           f"{lgal_counts[3]} whose record describes another run")
     print(f"gate-record-branch: {grbr_counts[0]} record(s) naming a branch, "
           f"{grbr_counts[1]} naming a bench-dev branch, {grbr_counts[2]} naming some other branch")
+    print(f"main-touched-record: {mtr_counts[0]} record(s) publishing the flag, "
+          f"{mtr_counts[1]} swearing main untouched, {mtr_counts[2]} admitting the branch was touched")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
