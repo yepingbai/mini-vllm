@@ -15354,6 +15354,77 @@ def check_base_sha_resolvable(rep, paths, basesha_counts=None):
             path, loc(path, '"base_sha"'))
 
 
+A176_RUNID = re.compile(r"^\d{6}(-r\d+)?$")
+
+
+def check_proposal_cycle_identity(rep, paths, propcyc_counts=None):
+    """A176: a worker's proposal must name the cycle whose directory holds it.
+
+    Every proposal states ``run_id`` -- the cycle it was filed for -- and
+    ``.orchestrator/proposals/<cycle>/`` files it by directory name.  A172 holds the
+    archive's immutable gate records to that rule, but the workers' own filings were
+    never read that way, and they are exactly where a wrong-cycle copy is produced:
+    a proposal is written from the previous cycle's template, and a worker that
+    forgets to change the id files today's idea under yesterday's number.  A174 now
+    resolves a proposal's ``landed`` block against history, so which cycle a filing
+    belongs to is no longer decorative.
+
+    Only a run-id-shaped ``run_id`` is a claim about the cycle: a numeric counter, a
+    timestamp or an absent field belongs to the era that wrote it and is skipped, and
+    the ``tl`` directory holds the team lead's decisions rather than a worker's
+    filing.  ``propcyc_counts`` is [cycle dir(s) read, claim(s) compared,
+    disagreeing].
+    """
+    propcyc_counts = propcyc_counts if propcyc_counts is not None else []
+    propcyc_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    proposals = os.path.join(repo, ".orchestrator", "proposals")
+    if not os.path.isdir(proposals):
+        return
+    for name in sorted(os.listdir(proposals)):
+        directory = os.path.join(proposals, name)
+        if not os.path.isdir(directory) or name == "tl":
+            continue
+        propcyc_counts[0] += 1
+        problems = []
+        for fname in sorted(os.listdir(directory)):
+            if not fname.endswith(".json"):
+                continue
+            path = os.path.join(directory, fname)
+            if not os.path.isfile(path):
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            value = data.get("run_id")
+            if not isinstance(value, str) or not A176_RUNID.match(value.strip()):
+                continue
+            propcyc_counts[1] += 1
+            if value.strip() == name:
+                continue
+            propcyc_counts[2] += 1
+            problems.append("%s states run_id %r" % (fname, value))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A176-proposal-cycle-identity",
+            "%s; the proposal states which cycle it was filed for and the tree files it "
+            "under a directory of that name -- a filing is written from the previous "
+            "cycle's template, and A174 ties its landed block to the history, so a "
+            "proposal left in the wrong cycle's folder records today's idea under "
+            "yesterday's number while every field in it stays coherent -- .orchestrator "
+            "is not versioned, so the drift stays advisory"
+            % "; ".join(problems),
+            os.path.join(directory, problems[0].split(" states ")[0]),
+            loc(os.path.join(directory, problems[0].split(" states ")[0]), '"run_id"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -17455,7 +17526,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         artcyc_counts=None,
         tsaver_counts=None,
         propwork_counts=None,
-        basesha_counts=None):
+        basesha_counts=None,
+        propcyc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -17924,6 +17996,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_test_suite_artifact_pointer(rep, paths, tsaver_counts)
     check_proposal_landed_work(rep, paths, propwork_counts)
     check_base_sha_resolvable(rep, paths, basesha_counts)
+    check_proposal_cycle_identity(rep, paths, propcyc_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -18160,6 +18233,7 @@ def main(argv=None):
     tsaver_counts = []
     propwork_counts = []
     basesha_counts = []
+    propcyc_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -18283,7 +18357,8 @@ def main(argv=None):
         ngrow_counts=ngrow_counts,
         accsum_counts=accsum_counts,
         artcyc_counts=artcyc_counts, tsaver_counts=tsaver_counts,
-        propwork_counts=propwork_counts, basesha_counts=basesha_counts)
+        propwork_counts=propwork_counts, basesha_counts=basesha_counts,
+        propcyc_counts=propcyc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -18704,6 +18779,9 @@ def main(argv=None):
     print(f"base-sha-resolvable: {basesha_counts[0]} record(s) stating a base_sha, "
           f"{basesha_counts[1]} commit(s) the history resolves, "
           f"{basesha_counts[2]} naming no object")
+    print(f"proposal-cycle-identity: {propcyc_counts[0]} proposal dir(s) read, "
+          f"{propcyc_counts[1]} filing(s) naming a cycle, "
+          f"{propcyc_counts[2]} filed under another number")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
