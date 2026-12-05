@@ -17774,6 +17774,64 @@ def _a273_tags(node):
     return tags
 
 
+A275_LEVELS = ("ERROR", "WARN")
+
+
+def check_finding_level(rep, paths, flvl_counts=None):
+    """A275: a finding must report under a level the summary distinguishes.
+
+    ``main`` splits the report with one comparison -- a row is hard when its level
+    is ``ERROR``, and every other row is folded into the advisory total and the
+    exit code both read.  A misspelled level therefore does not fail anything: an
+    ``ERROR`` written as ``WARNING`` or ``FATAL`` prints in the row, is counted as
+    an advisory, and the gate still passes, so a hard finding disappears into the
+    warning column with nothing to notice it.  The arm parses this module's own
+    source and requires the level of every ``add`` call that names one literally
+    to be a level the summary separates; a level computed at call time makes no
+    literal claim and is skipped.
+
+    ``flvl_counts`` is [add() call(s) carrying a level, call(s) carrying one the
+    summary separates, call(s) carrying a level it does not].
+    """
+    flvl_counts = flvl_counts if flvl_counts is not None else []
+    flvl_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not (isinstance(func, ast.Name) and func.id == "add"):
+            continue
+        level = node.args[2] if len(node.args) > 2 else None
+        for kw in node.keywords:
+            if kw.arg == "level":
+                level = kw.value
+        if not (isinstance(level, ast.Constant) and isinstance(level.value, str)):
+            continue
+        flvl_counts[0] += 1
+        if level.value in A275_LEVELS:
+            flvl_counts[1] += 1
+            continue
+        flvl_counts[2] += 1
+        add(rep, "scripts", "WARN", "A275-finding-level",
+            "an add() call here reports under level %r, which the summary never separates: main "
+            "counts a row as hard only when its level is ERROR and folds everything else into the "
+            "advisory total, so this row prints with a severity no gate acts on -- the call is "
+            "committed code, so the finding stays advisory" % (level.value,),
+            source, loc(source, "add(rep,") or 1)
+
+
 def check_finding_location(rep, paths, floc_counts=None):
     """A274: every finding an arm reports names the artifact it was found in.
 
@@ -25953,7 +26011,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vrq_counts=None, ckr_counts=None, ctw_counts=None, aie_counts=None,
         crr_counts=None, car_counts=None, cpr_counts=None,
         ccf_counts=None, tab_counts=None, tad_counts=None, aio_counts=None,
-        floc_counts=None):
+        floc_counts=None, flvl_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26541,6 +26599,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_test_arm_declared(rep, paths, tad_counts)
     check_arm_id_ownership(rep, paths, aio_counts)
     check_finding_location(rep, paths, floc_counts)
+    check_finding_level(rep, paths, flvl_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26722,6 +26781,7 @@ def main(argv=None):
     tab_counts = []
     aio_counts = []
     floc_counts = []
+    flvl_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27095,7 +27155,8 @@ def main(argv=None):
         tab_counts=tab_counts,
         tad_counts=tad_counts,
         aio_counts=aio_counts,
-        floc_counts=floc_counts)
+        floc_counts=floc_counts,
+        flvl_counts=flvl_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27735,6 +27796,8 @@ def main(argv=None):
           f"{aio_counts[2]} reporting under another declared arm")
     print(f"finding-location: {floc_counts[0]} add() call(s), {floc_counts[1]} passing a location, "
           f"{floc_counts[2]} passing none")
+    print(f"finding-level: {flvl_counts[0]} add() call(s) naming a level, "
+          f"{flvl_counts[1]} naming one the summary separates, {flvl_counts[2]} naming one it does not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
