@@ -16134,6 +16134,122 @@ def check_doc_links(rep, paths, doclink_counts=None):
             page)
 
 
+def _a185_ulp(value):
+    """One unit of the last digit a printed rate shows (``133.8`` -> 0.1)."""
+    text = repr(float(value))
+    digits = len(text.split(".")[1]) if "." in text else 0
+    return 10.0 ** (-min(digits, 6))
+
+
+def check_raw_trace_summary(rep, paths, rawsum_counts=None):
+    """A185: a trace file's summary record must be the trace it summarizes.
+
+    ``benchmarks/results/raw/*.jsonl`` holds one run per file: a ``summary``
+    record, one ``request`` per finished request and the step timeline.  The
+    summary is the only line anyone reads -- ``make_report.py`` turns it into
+    ``summary.csv`` and A88 renders ``RESULTS.md`` from that table -- and no arm
+    opened a raw file at all.  A summary can name a concurrency, a prompt length
+    or a rate that its own requests do not produce, and the table, the report and
+    every page quoting them inherit the invented number.
+
+    A185 re-derives from the trace's own records: ``n_requests`` is the number of
+    request records, ``prompt_len``/``output_len`` are the lengths those requests
+    report, each printed p50 lies between the smallest and largest value of its
+    own requests (a percentile is a value from the sample), and ``out_tok_s``,
+    ``total_tok_s`` and ``req_s`` are tokens or requests over the summary's own
+    ``wall_s``.  A rate is compared to within one unit of its last printed digit,
+    because the writer's rounding and the wall it divides by can each move that
+    digit; a length or a count is exact.
+
+    ``rawsum_counts`` is [trace(s) read, claim(s) recomputed, claim(s) the trace
+    does not produce].
+    """
+    rawsum_counts = rawsum_counts if rawsum_counts is not None else []
+    rawsum_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    raw = os.path.join(repo, "benchmarks", "results", "raw")
+    if not os.path.isdir(raw):
+        return
+    for name in sorted(os.listdir(raw)):
+        if not name.endswith(".jsonl"):
+            continue
+        path = os.path.join(raw, name)
+        records = []
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        item = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(item, dict):
+                        records.append(item)
+        except OSError:
+            continue
+        summary = next((r for r in records if r.get("type") == "summary"), None)
+        if not isinstance(summary, dict):
+            continue
+        rawsum_counts[0] += 1
+        requests = [r for r in records if r.get("type") == "request"]
+        problems, claims = [], 0
+        wall = summary.get("wall_s")
+        if requests:
+            claims += 1
+            if summary.get("n_requests") != len(requests):
+                problems.append("summary says n_requests=%r but the trace holds %d request "
+                                "record(s)" % (summary.get("n_requests"), len(requests)))
+            for key, source, label in (("prompt_len", "prompt_len", "prompt length"),
+                                       ("output_len", "out_tokens", "output length")):
+                claims += 1
+                want = {r.get(source) for r in requests if source in r}
+                if want != {summary.get(key)}:
+                    problems.append("summary says %s=%r but its requests report %s"
+                                    % (key, summary.get(key), sorted(map(str, want))))
+            for key, source in (("ttft_p50_ms", "ttft_ms"), ("e2e_p50_ms", "e2e_ms")):
+                stated = summary.get(key)
+                vals = [float(r[source]) for r in requests
+                        if isinstance(r.get(source), (int, float))
+                        and not isinstance(r.get(source), bool)]
+                if isinstance(stated, (int, float)) and vals:
+                    claims += 1
+                    slack = _a185_ulp(stated)
+                    if not (min(vals) - slack <= float(stated) <= max(vals) + slack):
+                        problems.append("summary says %s=%r but its requests span %.3f..%.3f"
+                                        % (key, stated, min(vals), max(vals)))
+        if isinstance(wall, (int, float)) and not isinstance(wall, bool) and wall:
+            out_tokens = sum(int(r.get("out_tokens") or 0) for r in requests
+                             if isinstance(r.get("out_tokens"), int))
+            all_tokens = out_tokens + sum(int(r.get("prompt_len") or 0) for r in requests
+                                          if isinstance(r.get("prompt_len"), int))
+            for key, numerator in (("out_tok_s", out_tokens),
+                                   ("total_tok_s", all_tokens),
+                                   ("req_s", len(requests))):
+                stated = summary.get(key)
+                if not isinstance(stated, (int, float)) or isinstance(stated, bool):
+                    continue
+                claims += 1
+                got = numerator / float(wall)
+                if abs(got - float(stated)) > _a185_ulp(stated) + 1e-9:
+                    problems.append("summary says %s=%r but its own counts over wall_s=%r "
+                                    "give %.4f" % (key, stated, wall, got))
+        rawsum_counts[1] += claims
+        if not problems:
+            continue
+        rawsum_counts[2] += len(problems)
+        add(rep, "raw", "WARN", "A185-raw-trace-summary",
+            "benchmarks/results/raw/%s carries a summary its own records do not produce -- "
+            "%s; make_report.py turns that line into summary.csv and RESULTS.md, so the "
+            "invented number is what every report quotes -- the drift stays advisory"
+            % (name, "; ".join(problems[:4])),
+            path, loc(path, '"summary"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -18244,7 +18360,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vcsv_counts=None,
         tpchain_counts=None,
         docdec_counts=None,
-        doclink_counts=None):
+        doclink_counts=None,
+        rawsum_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -18723,6 +18840,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_doc_quoted_decimals(rep, paths, docdec_counts)
     # A184 resolves every relative link a doc page prints.
     check_doc_links(rep, paths, doclink_counts)
+    # A185 re-derives a trace file's summary from its own records.
+    check_raw_trace_summary(rep, paths, rawsum_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -18812,6 +18931,7 @@ def main(argv=None):
     tpchain_counts = []
     docdec_counts = []
     doclink_counts = []
+    rawsum_counts = []
     versions_counts = []
     live_counts = []
     index_counts = []
@@ -19098,7 +19218,8 @@ def main(argv=None):
         idxman_counts=idxman_counts, vcsv_counts=vcsv_counts,
         tpchain_counts=tpchain_counts,
         docdec_counts=docdec_counts,
-        doclink_counts=doclink_counts)
+        doclink_counts=doclink_counts,
+        rawsum_counts=rawsum_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -19544,6 +19665,9 @@ def main(argv=None):
     print(f"doc-link: {doclink_counts[0]} page(s) read, "
           f"{doclink_counts[1]} relative link(s), "
           f"{doclink_counts[2]} that do not resolve")
+    print(f"raw-trace-summary: {rawsum_counts[0]} trace(s) read, "
+          f"{rawsum_counts[1]} claim(s) recomputed, "
+          f"{rawsum_counts[2]} the trace's own records do not produce")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
