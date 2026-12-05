@@ -17698,6 +17698,87 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+def check_version_ledger_copy(rep, paths, lcopy_counts=None):
+    """A213: a snapshot bundle's ledger copy must be the row it was cut from.
+
+    Every ``versions/vNNN/`` bundle ships a ``ledger.jsonl`` -- its own copy of the
+    ledger row the release was cut at -- and the frozen board above it is checked
+    against that copy: A209 resolves the cycle table to its curve, A210 recomputes
+    the KPI strip from it, A211 quotes ``metrics.csv`` against it and A212 the heat
+    cells.  Nothing re-reads the copy itself against ``benchmarks/ledger/<run_id>.json``,
+    so a bundle could carry a row that had since been rewritten -- a re-decided
+    verdict, a corrected perf_index, a swapped candidate -- and every arm above
+    would keep agreeing with a copy the archive no longer holds.
+
+    The arm resolves each bundle by its own ``run_id``, opens the master row under
+    ``benchmarks/ledger``, and requires every top-level field to agree in canonical
+    JSON form, including the nested ``metrics``, ``gates`` and ``provenance``
+    blocks; a bundle whose master row is gone is reported the same way, because the
+    copy claims a row the archive does not hold.  The bundle is frozen history, so
+    drift stays advisory.
+
+    ``lcopy_counts`` is [bundle(s) read, field(s) compared, field(s) that match,
+    field(s) the copy and the master row disagree on].
+    """
+    lcopy_counts = lcopy_counts if lcopy_counts is not None else []
+    lcopy_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    for name in sorted(os.listdir(vroot)):
+        vdir = os.path.join(vroot, name)
+        copy_path = os.path.join(vdir, "ledger.jsonl")
+        if not os.path.isdir(vdir) or not os.path.isfile(copy_path):
+            continue
+        try:
+            with open(copy_path, encoding="utf-8") as f:
+                copy = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(copy, dict):
+            continue
+        run_id = copy.get("run_id")
+        if not isinstance(run_id, str) or not run_id:
+            continue
+        lcopy_counts[0] += 1
+        master_path = os.path.join(root, "%s.json" % run_id)
+        try:
+            with open(master_path, encoding="utf-8") as f:
+                master = json.load(f)
+        except (OSError, ValueError):
+            master = None
+        problems = []
+        if not isinstance(master, dict):
+            problems.append("the copy names run %s but benchmarks/ledger/%s.json is not readable"
+                            % (run_id, run_id))
+            lcopy_counts[1] += 1
+            lcopy_counts[3] += 1
+        else:
+            keys = sorted(set(copy) | set(master))
+            for key in keys:
+                lcopy_counts[1] += 1
+                got = json.dumps(copy.get(key), sort_keys=True, ensure_ascii=False)
+                want = json.dumps(master.get(key), sort_keys=True, ensure_ascii=False)
+                if got == want:
+                    lcopy_counts[2] += 1
+                    continue
+                lcopy_counts[3] += 1
+                problems.append("%s is %s in the copy but %s in the master row"
+                                % (key, got[:90], want[:90]))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A213-ledger-copy",
+            "benchmarks/results/versions/%s ships a ledger copy the archive does not hold -- "
+            "%s; A209-A212 all check the frozen board against this copy, so a row rewritten "
+            "after the release would leave every arm above agreeing with a copy that no longer "
+            "matches benchmarks/ledger -- the bundle is frozen, so the drift stays advisory"
+            % (name, "; ".join(problems[:5])),
+            copy_path, loc(copy_path, '"run_id"'))
+
+
 _A212_CASE = {"B1 decode": ("decode_b1", "primary_tok_s"),
               "B8 decode": ("decode_b8", "decode_tok_s"),
               "prefill 512": ("prefill_512", "ttft_p50_ms")}
@@ -20909,7 +20990,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         dashrow_counts=None,
         vkpi_counts=None,
         mcell_counts=None,
-        vheat_counts=None):
+        vheat_counts=None,
+        lcopy_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -21431,6 +21513,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_dashboard_kpis(rep, paths, vkpi_counts)
     check_version_metrics_cells(rep, paths, mcell_counts)
     check_version_dashboard_heat(rep, paths, vheat_counts)
+    check_version_ledger_copy(rep, paths, lcopy_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -21550,6 +21633,7 @@ def main(argv=None):
     vkpi_counts = []
     mcell_counts = []
     vheat_counts = []
+    lcopy_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -21861,7 +21945,8 @@ def main(argv=None):
         dashrow_counts=dashrow_counts,
         vkpi_counts=vkpi_counts,
         mcell_counts=mcell_counts,
-        vheat_counts=vheat_counts)
+        vheat_counts=vheat_counts,
+        lcopy_counts=lcopy_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -22331,6 +22416,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
+          f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
+          f"{lcopy_counts[3]} the copy and the master row disagree on")
     print(f"heat-cells: {vheat_counts[0]} bundle(s) read, {vheat_counts[1]} cell(s) read, "
           f"{vheat_counts[2]} number(s) compared, "
           f"{vheat_counts[3]} disagreement(s) between the cell and its row")
