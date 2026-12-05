@@ -17777,6 +17777,64 @@ def _a273_tags(node):
 A275_LEVELS = ("ERROR", "WARN")
 
 
+def check_arm_independence(rep, paths, find_counts=None):
+    """A277: an arm must stand on its own.
+
+    ``run`` calls every ``check_*`` function exactly once and each one owns its
+    own counter, so an arm that also calls another arm reports the nested arm's
+    rows a second time and moves the nested arm's counter twice: the totals stop
+    summing to the cells the summary claims, and A264's reading of the call list
+    no longer says who produced which row.  The arm parses this module's own
+    source, collects the names of the ``check_*`` functions it declares, and
+    requires no ``check_*`` body to call another one.
+
+    ``find_counts`` is [check function(s), calling no other check function,
+    calling one].
+    """
+    find_counts = find_counts if find_counts is not None else []
+    find_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    declared = set()
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name.startswith("check_"):
+            declared.add(node.name)
+    if not declared:
+        return
+    for node in tree.body:
+        if not (isinstance(node, ast.FunctionDef) and node.name.startswith("check_")):
+            continue
+        find_counts[0] += 1
+        called = []
+        for sub in ast.walk(node):
+            if not isinstance(sub, ast.Call):
+                continue
+            func = sub.func
+            if isinstance(func, ast.Name) and func.id in declared and func.id != node.name:
+                if func.id not in called:
+                    called.append(func.id)
+        if not called:
+            find_counts[1] += 1
+            continue
+        find_counts[2] += 1
+        add(rep, "scripts", "WARN", "A277-arm-independence",
+            "%s calls %s, so the rows and the counter of that arm are moved twice: run() already "
+            "calls every arm once, and the summary's totals then no longer add up to the cells it "
+            "prints -- the code is committed, so the finding stays advisory"
+            % (node.name, ", ".join(sorted(called))),
+            source, loc(source, "def %s(" % node.name) or 1)
+
+
 def check_arm_can_report(rep, paths, fmute_counts=None):
     """A276: an arm that cannot report cannot hold its invariant.
 
@@ -26060,7 +26118,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vrq_counts=None, ckr_counts=None, ctw_counts=None, aie_counts=None,
         crr_counts=None, car_counts=None, cpr_counts=None,
         ccf_counts=None, tab_counts=None, tad_counts=None, aio_counts=None,
-        floc_counts=None, flvl_counts=None, fmute_counts=None):
+        floc_counts=None, flvl_counts=None, fmute_counts=None,
+        find_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26650,6 +26709,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_finding_location(rep, paths, floc_counts)
     check_finding_level(rep, paths, flvl_counts)
     check_arm_can_report(rep, paths, fmute_counts)
+    check_arm_independence(rep, paths, find_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26833,6 +26893,7 @@ def main(argv=None):
     floc_counts = []
     flvl_counts = []
     fmute_counts = []
+    find_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27208,7 +27269,8 @@ def main(argv=None):
         aio_counts=aio_counts,
         floc_counts=floc_counts,
         flvl_counts=flvl_counts,
-        fmute_counts=fmute_counts)
+        fmute_counts=fmute_counts,
+        find_counts=find_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27852,6 +27914,8 @@ def main(argv=None):
           f"{flvl_counts[1]} naming one the summary separates, {flvl_counts[2]} naming one it does not")
     print(f"arm-can-report: {fmute_counts[0]} check function(s), "
           f"{fmute_counts[1]} containing an add() call, {fmute_counts[2]} containing none")
+    print(f"arm-independence: {find_counts[0]} check function(s), "
+          f"{find_counts[1]} calling no other arm, {find_counts[2]} calling one")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
