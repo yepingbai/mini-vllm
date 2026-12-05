@@ -17735,6 +17735,66 @@ def _a230_round_cases(round_):
 A254_LANE_TOKENS = {"decode_b8": 128, "decode_b1": 16, "prefill_512": 1}
 
 
+def check_suite_summary_quote(rep, paths, ssq_counts=None):
+    """A255: a suite artifact's headline line must be a line of its own raw output.
+
+    ``pytest.json`` sometimes keeps two quotations of the same run: ``raw``, the tail of
+    the pytest output, and ``summary``, the headline line lifted out of it.  A239 re-reads
+    ``raw`` for its counted tests and A240 credits ``new_tests`` from the counts beside it,
+    but nobody compares the two quotations, so the headline can be edited, copied from
+    another suite's run, or padded while ``raw`` still shows the real one -- and the file
+    goes on reading as one green summary, because each quotation is believable alone.
+
+    The arm requires a ``summary`` that sits beside a textual ``raw`` to appear inside it;
+    a file without one of the two makes no claim and is counted apart.  The finding is
+    advisory because the artifact is immutable and a reader can act on it.  A tree with no
+    ledger root stays silent, so the archive stays portable.
+
+    ``ssq_counts`` is [artifact(s) quoting a summary, whose raw repeats it, whose raw does
+    not].
+    """
+    ssq_counts = ssq_counts if ssq_counts is not None else []
+    ssq_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "pytest.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        said, whole = data.get("summary"), data.get("raw")
+        if not isinstance(said, str) or not said.strip():
+            continue
+        if not isinstance(whole, str) or not whole.strip():
+            continue
+        ssq_counts[0] += 1
+        if said.strip() in whole:
+            ssq_counts[1] += 1
+            continue
+        ssq_counts[2] += 1
+        add(rep, name, "WARN", "A255-suite-summary-quote",
+            f"benchmarks/results/gates/{name}/pytest.json quotes summary={said.strip()[:60]!r}, "
+            "but the raw output beside it never says those words; the headline is the line a "
+            "reader believes and raw is the line the run printed, and nothing compares the two "
+            "quotations of one run -- the record is immutable, so the finding stays advisory",
+            path, loc(path, '"summary"'))
+
+
 def check_raw_lane_tokens(rep, paths, rlt_counts=None):
     """A254: a raw sample must report the token count its frozen lane measures.
 
@@ -24368,7 +24428,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ait_counts=None,
         rsr_counts=None,
         rcf_counts=None,
-        rlt_counts=None):
+        rlt_counts=None,
+        ssq_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -24938,6 +24999,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_raw_sample_rate(rep, paths, rsr_counts)
     check_raw_cpu_fraction(rep, paths, rcf_counts)
     check_raw_lane_tokens(rep, paths, rlt_counts)
+    check_suite_summary_quote(rep, paths, ssq_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -25098,6 +25160,7 @@ def main(argv=None):
     rsr_counts = []
     rcf_counts = []
     rlt_counts = []
+    ssq_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -25450,7 +25513,8 @@ def main(argv=None):
         ait_counts=ait_counts,
         rsr_counts=rsr_counts,
         rcf_counts=rcf_counts,
-        rlt_counts=rlt_counts)
+        rlt_counts=rlt_counts,
+        ssq_counts=ssq_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -26040,6 +26104,8 @@ def main(argv=None):
           f"{rcf_counts[1]} inside [0, 1], {rcf_counts[2]} outside it")
     print(f"raw-lane-tokens: {rlt_counts[0]} sample(s) reporting a count, "
           f"{rlt_counts[1]} matching their lane, {rlt_counts[2]} mismatching it")
+    print(f"suite-summary-quote: {ssq_counts[0]} artifact(s) quoting a summary, "
+          f"{ssq_counts[1]} whose raw repeats it, {ssq_counts[2]} whose raw does not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
