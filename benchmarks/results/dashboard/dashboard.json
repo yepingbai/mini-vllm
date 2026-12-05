@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T17:25:11+0800",
+ "generated_at": "2026-12-05T17:35:49+0800",
  "git": {
-  "branch": "bench-dev-improved-172004-agent1",
-  "head_sha": "d554e0b0",
-  "head_subject": "check(evidence): close a comparison's perf_index over its case ratios (A225)"
+  "branch": "bench-dev-improved-173004-agent1",
+  "head_sha": "33fc195c",
+  "head_subject": "check(evidence): a row's metrics must cover the golden's perf cases (A226)"
  },
  "summary": {
-  "cycles": 634,
+  "cycles": 635,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7619,6 +7619,18 @@
    "n": 634,
    "run_id": "172004",
    "created_at": "2026-12-05T17:25:09+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 635,
+   "run_id": "173004",
+   "created_at": "2026-12-05T17:35:46+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
