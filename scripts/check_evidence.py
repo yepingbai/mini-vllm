@@ -17704,6 +17704,87 @@ _A221_YLBL = re.compile(r'<text x="54"[^>]*?y="[\d.]+"[^>]*>([^<]+)</text>')
 _A221_XLBL = re.compile(r'<text x="([\d.]+)" y="334"[^>]*>(\d+)</text>')
 
 
+def check_row_artifact_perf_index(rep, paths, rowpi_counts=None):
+    """A223: a row that cites a gate artifact must carry the artifact's perf_index.
+
+    ``perf_index`` is the number the whole archive is read through: the trend
+    line, the dashboard's cumulative product and every version snapshot are
+    built from the row field, while the gate artifact beside it froze the same
+    number when the run happened.  A12 binds those two sides, but only for
+    ``decision == "accepted"`` rows -- 4 of the 572 rows that cite an artifact
+    are accepted, so the other 568 were never compared, and a rejected or
+    inconclusive row could publish a
+    perf_index its own witness does not hold and every reader that trusts the
+    row (the cumulative curve, the registry, this module's A88) would inherit
+    the drift silently.
+
+    The arm walks every ledger row, resolves the artifact it names through
+    ``artifact_root`` (A10 owns a citation that does not resolve), and requires
+    the two numbers to agree.  Rows whose artifact is gone, or that record no
+    number on either side, are left to A10/A12 rather than accused here.
+
+    ``rowpi_counts`` is [row(s) naming a gate artifact, artifact(s) that
+    resolve, row(s) whose numbers agree, row(s) that disagree].
+    """
+    rowpi_counts = rowpi_counts if rowpi_counts is not None else []
+    rowpi_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        fp = os.path.join(root, name)
+        try:
+            with open(fp, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        ga = row.get("gate_artifact")
+        if not isinstance(ga, str) or not ga.strip():
+            continue
+        rowpi_counts[0] += 1
+        ap = artifact_root(ga)
+        if ap is None:
+            continue
+        apath = os.path.join(repo, ap)
+        if not os.path.exists(apath):
+            continue
+        try:
+            with open(apath, encoding="utf-8") as f:
+                art = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(art, dict):
+            continue
+        want = row.get("perf_index")
+        got = art.get("perf_index")
+        if not num(want) or not num(got):
+            continue  # a row that records no number claims no number
+        want, got = float(want), float(got)
+        rowpi_counts[1] += 1
+        if math.isclose(got, want, rel_tol=0.0, abs_tol=1e-9):
+            rowpi_counts[2] += 1
+            continue
+        rowpi_counts[3] += 1
+        add(rep, str(row.get("run_id") or name[:-5]), "WARN",
+            "A223-row-artifact-perf-index",
+            f"this row records perf_index={want!r} but the artifact it cites "
+            f"({ap}) records {got!r}; A12 binds only accepted rows, so a "
+            f"rejected or inconclusive row could publish a number its own "
+            f"witness never held and every reader built on the row field -- the "
+            f"cumulative curve, the registry, the trend line -- would inherit it "
+            f"silently -- the artifact is immutable, so the drift stays advisory",
+            fp, loc(fp, '"gate_artifact"'))
+
+
 _A222_LEGEND = ("B1 candidate", "B1 baseline", "B8 candidate", "B8 baseline")
 _A222_SERIES = (("decode_b1", "candidate"), ("decode_b1", "baseline"),
                 ("decode_b8", "candidate"), ("decode_b8", "baseline"))
@@ -21975,7 +22056,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         smcopy_counts=None,
         filapp_counts=None,
         figpt_counts=None,
-        figabs_counts=None):
+        figabs_counts=None,
+        rowpi_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -22507,6 +22589,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_filed_approval(rep, paths, filapp_counts)
     check_trend_figure_points(rep, paths, figpt_counts)
     check_abs_figure_points(rep, paths, figabs_counts)
+    check_row_artifact_perf_index(rep, paths, rowpi_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -22636,6 +22719,7 @@ def main(argv=None):
     filapp_counts = []
     figpt_counts = []
     figabs_counts = []
+    rowpi_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -22957,7 +23041,8 @@ def main(argv=None):
         smcopy_counts=smcopy_counts,
         filapp_counts=filapp_counts,
         figpt_counts=figpt_counts,
-        figabs_counts=figabs_counts)
+        figabs_counts=figabs_counts,
+        rowpi_counts=rowpi_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -23457,6 +23542,9 @@ def main(argv=None):
           f"{figabs_counts[1]} claim(s) compared with the ledger, "
           f"{figabs_counts[2]} that the figure plots, "
           f"{figabs_counts[3]} that it does not")
+    print(f"row-artifact-perf-index: {rowpi_counts[0]} row(s) naming a gate artifact, "
+          f"{rowpi_counts[1]} artifact(s) re-read, {rowpi_counts[2]} row(s) that carry the "
+          f"artifact's perf_index, {rowpi_counts[3]} that do not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
