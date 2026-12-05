@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T12:32:42+0800",
+ "generated_at": "2026-12-05T12:42:10+0800",
  "git": {
-  "branch": "bench-dev-improved-123025-agent1",
-  "head_sha": "34c0d966",
-  "head_subject": "bench(123025): A197 holds each test docstring to an arm the checker emits"
+  "branch": "bench-dev-improved-124020-agent1",
+  "head_sha": "996fe92a",
+  "head_subject": "bench(124020): A198 resolves documented command lines against their parsers"
  },
  "summary": {
-  "cycles": 605,
+  "cycles": 606,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7271,6 +7271,18 @@
    "n": 605,
    "run_id": "123025",
    "created_at": "2026-12-05T12:32:41+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 606,
+   "run_id": "124020",
+   "created_at": "2026-12-05T12:42:09+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
