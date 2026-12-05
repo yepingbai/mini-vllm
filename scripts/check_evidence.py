@@ -17698,6 +17698,101 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+_A216_HEAD = re.compile(r'<th title="([^"]*)">#(\d+)</th>')
+_A216_STAMP = re.compile(r"^\d{4}-(\d{2}-\d{2})T(\d{2}:\d{2})")
+
+
+def check_version_dashboard_axis(rep, paths, vaxis_counts=None):
+    """A216: the cycle axis a snapshot board prints must be the curve it sits on.
+
+    Each ``versions/vNNN/dashboard.html`` heads its heat table with
+    ``<th title="<run_id> · <MM-DD HH:MM>">#<n></th>`` -- the board's cycle axis:
+    the ordinal a cell is printed under, the run that ordinal belongs to, and the
+    minute it was recorded.  A212 resolves each cell's ``data-tip`` to its ledger
+    row, but the header above the column only restates the axis, and nothing
+    re-reads it: a column headed ``#277`` could carry the run of ``#278``, a
+    board could print an ordinal its curve never reached, or the minute could be
+    copied from another point, and every number under it would still resolve.
+
+    The arm reads the bundle's own ``trend.json`` -- the curve the board was cut
+    from -- and requires each header's ordinal to name a point of that curve with
+    the header's run id and the point's own minute, and requires the axis's
+    ordinals to run consecutively in document order.  A bundle with no board, an
+    unreadable trend file or an empty curve is skipped, because the bundle is
+    frozen history.
+
+    ``vaxis_counts`` is [bundle(s) read, header(s) read, claim(s) checked,
+    header(s) the curve does not place].
+    """
+    vaxis_counts = vaxis_counts if vaxis_counts is not None else []
+    vaxis_counts[:] = [0, 0, 0, 0]
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    for name in sorted(os.listdir(vroot)):
+        vdir = os.path.join(vroot, name)
+        page = os.path.join(vdir, "dashboard.html")
+        if not os.path.isdir(vdir) or not os.path.isfile(page):
+            continue
+        try:
+            with open(page, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except OSError:
+            continue
+        try:
+            with open(os.path.join(vdir, "trend.json"), encoding="utf-8") as f:
+                trend = json.load(f)
+        except (OSError, ValueError):
+            continue
+        points = trend.get("points") if isinstance(trend, dict) else None
+        by_n = {}
+        for point in points if isinstance(points, list) else []:
+            if isinstance(point, dict) and isinstance(point.get("n"), int):
+                by_n[point["n"]] = point
+        heads = _A216_HEAD.findall(text)
+        if not heads or not by_n:
+            continue
+        vaxis_counts[0] += 1
+        problems = []
+        prev = None
+        for title, digits in heads:
+            n = int(digits)
+            vaxis_counts[1] += 1
+            vaxis_counts[2] += 1
+            point = by_n.get(n)
+            if point is None:
+                problems.append("the axis carries #%d but the curve holds no such point" % n)
+                continue
+            run, _sep, stamp = title.partition(" · ")
+            stamp = stamp.strip()
+            vaxis_counts[2] += 2
+            if run.strip() != point.get("run_id"):
+                problems.append("#%d is headed %r but the curve's point of that ordinal is %r"
+                                % (n, run.strip(), point.get("run_id")))
+            m = _A216_STAMP.match(str(point.get("created_at") or ""))
+            if m is None:
+                problems.append("#%d names a point whose created_at is not a timestamp" % n)
+            else:
+                want = "%s %s" % (m.group(1), m.group(2))
+                if stamp != want:
+                    problems.append("#%d is headed %r but its point was recorded at %r"
+                                    % (n, stamp, want))
+            if prev is not None and n != prev + 1:
+                problems.append("#%d follows #%d on the axis, but consecutive columns are "
+                                "consecutive ordinals of the curve" % (n, prev))
+            prev = n
+        vaxis_counts[3] += len(problems)
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A216-dashboard-axis",
+            "benchmarks/results/versions/%s heads its cycle axis with ordinals its own curve "
+            "does not place -- %s; A212 resolves every cell to its ledger row, so the header is "
+            "the one claim on the axis that no arm re-derives, and a column headed with the "
+            "neighbouring run's id or minute reads exactly like a correct one -- the bundle is "
+            "frozen, so the drift stays advisory" % (name, "; ".join(problems[:5])),
+            page, loc(page, "<th title="))
+
+
 _A215_CASE = {"B1 decode": "decode_b1", "B8 decode": "decode_b8",
               "prefill 512 TTFT": "prefill_512"}
 _A215_UNIT = {"decode_b1": "tok/s", "decode_b8": "tok/s", "prefill_512": "ms"}
@@ -21265,7 +21360,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vheat_counts=None,
         lcopy_counts=None,
         mcase_counts=None,
-        rquot_counts=None):
+        rquot_counts=None,
+        vaxis_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -21790,6 +21886,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_ledger_copy(rep, paths, lcopy_counts)
     check_version_manifest_cases(rep, paths, mcase_counts)
     check_version_readme_quotes(rep, paths, rquot_counts)
+    check_version_dashboard_axis(rep, paths, vaxis_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -21912,6 +22009,7 @@ def main(argv=None):
     lcopy_counts = []
     mcase_counts = []
     rquot_counts = []
+    vaxis_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -22226,7 +22324,8 @@ def main(argv=None):
         vheat_counts=vheat_counts,
         lcopy_counts=lcopy_counts,
         mcase_counts=mcase_counts,
-        rquot_counts=rquot_counts)
+        rquot_counts=rquot_counts,
+        vaxis_counts=vaxis_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -22702,6 +22801,9 @@ def main(argv=None):
     print(f"readme-quotes: {rquot_counts[0]} bundle(s) read, {rquot_counts[1]} quote(s) compared, "
           f"{rquot_counts[2]} quote(s) that match the bundle, "
           f"{rquot_counts[3]} disagreement(s) between the README and the bundle")
+    print(f"dashboard-axis: {vaxis_counts[0]} bundle(s) read, {vaxis_counts[1]} header(s) read, "
+          f"{vaxis_counts[2]} claim(s) checked, "
+          f"{vaxis_counts[3]} header(s) the curve does not place")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
