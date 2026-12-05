@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T15:42:37+0800",
+ "generated_at": "2026-12-05T15:52:24+0800",
  "git": {
-  "branch": "bench-dev-improved-154002-agent1",
-  "head_sha": "11562ccd",
-  "head_subject": "bench(154002): A215 re-derives the numbers a snapshot README quotes from its own bundle"
+  "branch": "bench-dev-improved-155001-r2-agent1",
+  "head_sha": "6a54a3a8",
+  "head_subject": "bench(155001-r2): A216 re-derives the cycle axis a snapshot board prints from its own curve"
  },
  "summary": {
-  "cycles": 624,
+  "cycles": 625,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7499,6 +7499,18 @@
    "n": 624,
    "run_id": "154002",
    "created_at": "2026-12-05T15:42:34+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 625,
+   "run_id": "155001-r2",
+   "created_at": "2026-12-05T15:52:21+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
