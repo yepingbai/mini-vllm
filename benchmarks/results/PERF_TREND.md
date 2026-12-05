@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 614**
+- accepted / 总轮次：**11 / 615**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -636,6 +636,7 @@
 | 612 | `134048` | 2026-12-05T13:43:01 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a p99 a trace summary prints must sit inside the sample beneath it and must not fall below the p50 of the same record. A203 recomputes each tail's sample -- the requests' ttft_ms and e2e_ms, and the union of every request's itl_ms -- and checks the printed tail against the sample's smallest and largest value and against the p50 printed beside it. A185 bounds only the p50 and A202 recomputes only the p50, so a swapped, mis-scaled or transplanted tail passes both. |
 | 613 | `135001-r4` | 2026-12-05T13:51:23 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the ratio a version snapshot publishes must be the ratio of the baseline and candidate numbers beside it, in the direction its unit calls better. A204 re-derives each manifest case's ratio from the manifest's own baseline and candidate using the direction the sibling metrics.csv states (higher_is_better / lower_is_better) and compares it to both the manifest's ratio and the CSV's ratio_vs_baseline cell. A13, A180 and A181 all copy that ratio rather than recomputing it. |
 | 614 | `140001-r3` | 2026-12-05T14:01:16 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the cumulative a version snapshot publishes must be the product of the per-version perf_index it accumulates. A205 walks benchmarks/results/versions in name order, multiplies each snapshot's own perf_index into a running product and requires that snapshot's cumulative to equal it. A13 and A22 only compare the cumulative with copies of itself. |
+| 615 | `141001-r2` | 2026-12-05T14:11:23 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: every point on a version snapshot's trend curve must be the ledger row it names. A206 resolves each point's run_id against benchmarks/ledger and requires the point's perf_index and decision to be the row's. A13 binds only the last point to the manifest beside it. |
 
 ## 读图规则
 
