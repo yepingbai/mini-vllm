@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 680**
+- accepted / 总轮次：**11 / 681**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -702,6 +702,7 @@
 | 678 | `004003` | 2026-12-06T00:40:20 | rejected | 1.000 | — → — | — → — | — → — | None/None | audit-only arm: cycle 004003 hit the T+6 deadline with no construction commit, so it closes rejected. The carried probe was resolved, and it closed a door: of the 188 `<d.dd> tok/s\|ms` quotes printed by README.md and docs/*.md (PERF_TREND.md and versions/ excluded as owned by A208/A263), only 42 appear in any benchmarks/ledger metric block; the remaining 146 are sweep-bench and analysis-probe figures the ledger does not carry, so a ledger-membership arm would emit 146 advisories on a clean tree and is refused. Other probes: live-cycles-data.js payload (refused -- owned by A25 and the board arm at check_evidence.py:4259); metrics.csv vs its own ledger copy (refused -- A211); ledger.jsonl vs the row it names (refused -- owned at check_evidence.py:21907); versions/index.json (refused -- owned at :9000); gate_shape.md prose (14 free-form pages, no uniform claim). No threshold, no golden byte and no measurement path changed; v011 decode_b8 78.76 tok/s stands as the latest measured perf number. |
 | 679 | `005005` | 2026-12-06T00:51:29 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 | 680 | `010003-r2` | 2026-12-06T01:02:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
+| 681 | `011005` | 2026-12-06T01:16:53 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 
 ## 读图规则
 
