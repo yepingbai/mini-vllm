@@ -17698,6 +17698,102 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+def check_trend_point_rows(rep, paths, tpoint_counts=None):
+    """A206: every point on a snapshot's trend curve must be the row it names.
+
+    A version snapshot ships a ``trend.json`` whose ``points`` are the whole
+    published history up to that release -- one entry per cycle, each naming a
+    ``run_id`` with its ``perf_index`` and ``decision``.  That series is what the
+    trend chart draws and what a reader scrolls to see whether a cycle improved
+    or regressed.  A13 binds only the *last* point to the manifest beside it, so
+    the earlier points carry claims no arm re-reads: a point could name a cycle
+    that does not exist, or print an index or a decision the ledger row never
+    stated, and the curve would draw a history the archive does not hold while
+    every document remains internally consistent.
+
+    The arm resolves each point's ``run_id`` against ``benchmarks/ledger`` and
+    requires the point's ``perf_index`` and ``decision`` to be the row's.  A point
+    whose run has no ledger row is counted as unresolved and reported, because a
+    point the archive cannot look up is a claim with no record behind it.  A
+    non-string ``run_id`` or a non-numeric index is skipped rather than accused:
+    the snapshot is immutable history.
+
+    ``tpoint_counts`` is [point(s) read, point(s) resolved to a row, point(s) that
+    disagree with the row, point(s) naming no row].
+    """
+    tpoint_counts = tpoint_counts if tpoint_counts is not None else []
+    tpoint_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    if not os.path.isdir(vroot):
+        return
+    rows = {}
+    for name in sorted(os.listdir(root)):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(root, name)
+        try:
+            with open(path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict) and isinstance(row.get("run_id"), str):
+            rows[row["run_id"]] = row
+    for name in sorted(os.listdir(vroot)):
+        trend_path = os.path.join(vroot, name, "trend.json")
+        if not os.path.isfile(trend_path):
+            continue
+        try:
+            with open(trend_path, encoding="utf-8") as f:
+                trend = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(trend, dict):
+            continue
+        points = trend.get("points")
+        if not isinstance(points, list):
+            continue
+        problems = []
+        for point in points:
+            if not isinstance(point, dict):
+                continue
+            run_id = point.get("run_id")
+            if not isinstance(run_id, str):
+                continue
+            tpoint_counts[0] += 1
+            row = rows.get(run_id)
+            if row is None:
+                tpoint_counts[3] += 1
+                problems.append("point %s names a cycle no ledger row records" % run_id)
+                continue
+            tpoint_counts[1] += 1
+            said = point.get("perf_index")
+            held = row.get("perf_index")
+            if isinstance(said, (int, float)) and not isinstance(said, bool) \
+                    and isinstance(held, (int, float)) and not isinstance(held, bool):
+                if abs(float(said) - float(held)) > max(1e-9, abs(float(held)) * 1e-9):
+                    tpoint_counts[2] += 1
+                    problems.append("point %s prints perf_index=%r, the row states %r"
+                                    % (run_id, said, held))
+            decision = point.get("decision")
+            if isinstance(decision, str) and decision != row.get("decision"):
+                tpoint_counts[2] += 1
+                problems.append("point %s prints decision %r, the row states %r"
+                                % (run_id, decision, row.get("decision")))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A206-trend-point-row",
+            "benchmarks/results/versions/%s draws a history its ledger rows do not state -- "
+            "%s; A13 binds only the last point to the manifest beside it, so the earlier "
+            "points are claims no arm re-reads and the chart would show a cycle the archive "
+            "does not hold -- the snapshot is immutable, so the drift stays advisory"
+            % (name, "; ".join(problems[:4])),
+            trend_path, loc(trend_path, '"points"'))
+
+
 def check_version_cumulative_chain(rep, paths, vcum_counts=None):
     """A205: a snapshot's cumulative must be the product of the indexes below it.
 
@@ -20116,7 +20212,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tmed_counts=None,
         tailpct_counts=None,
         vratio_counts=None,
-        vcum_counts=None):
+        vcum_counts=None,
+        tpoint_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -20632,6 +20729,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_trace_tail_percentile(rep, paths, tailpct_counts)
     check_version_ratio_arithmetic(rep, paths, vratio_counts)
     check_version_cumulative_chain(rep, paths, vcum_counts)
+    check_trend_point_rows(rep, paths, tpoint_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -20759,6 +20857,7 @@ def main(argv=None):
     tailpct_counts = []
     vratio_counts = []
     vcum_counts = []
+    tpoint_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -21047,7 +21146,8 @@ def main(argv=None):
         tmed_counts=tmed_counts,
         tailpct_counts=tailpct_counts,
         vratio_counts=vratio_counts,
-        vcum_counts=vcum_counts)
+        vcum_counts=vcum_counts,
+        tpoint_counts=tpoint_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -21517,6 +21617,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"trend-points: {tpoint_counts[0]} point(s) read, "
+          f"{tpoint_counts[1]} resolved to a ledger row, "
+          f"{tpoint_counts[2] + tpoint_counts[3]} the row does not state")
     print(f"version-cumulative: {vcum_counts[0]} snapshot(s) read, "
           f"{vcum_counts[1]} cumulative(s) recomputed, "
           f"{vcum_counts[2]} the product of the versions does not produce")
