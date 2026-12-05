@@ -49,7 +49,6 @@ from benchmarks.make_dashboard import (  # noqa: E402
     LEDGER,
     VERSIONS,
     build_model,
-    git_meta,
     load_cycles,
     render_html,
 )

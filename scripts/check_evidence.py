@@ -17794,6 +17794,63 @@ _A286_TAG = re.compile(r'"(A\d{2,3})-')
 _A287_DECL = re.compile(r"^(A\d{2,3})\b")
 
 
+def check_dead_import(rep, paths, fdi_counts=None):
+    """A294: an import must name something the module actually uses.
+
+    An import is a claim about the file: it says this module needs that name to
+    work.  When nothing in the body reads the name, the claim is stale -- the
+    dependency is still loaded, still reviewed, still able to fail on a machine
+    where the module is missing, and it tells the next reader that the code reaches
+    something it never reaches.  Nothing re-reads the claim, so the import stays
+    after the code that used it is gone.  The arm parses every script in
+    ``scripts/``, resolves each imported name to the binding the module body would
+    see, and reports the ones the body never references.
+
+    ``__future__`` imports are directives rather than bindings, so they are read
+    but never reported.  ``fdi_counts`` is [script(s) scanned, import(s) read,
+    import(s) never referenced].
+    """
+    fdi_counts = fdi_counts if fdi_counts is not None else []
+    fdi_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    folder = os.path.join(repo, "scripts")
+    if not os.path.isdir(folder):
+        return
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".py"):
+            continue
+        source = os.path.join(folder, name)
+        try:
+            with open(source, encoding="utf-8", errors="replace") as f:
+                tree = ast.parse(f.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        fdi_counts[0] += 1
+        used = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.level == 0 and node.module == "__future__":
+                fdi_counts[1] += len(node.names)
+                continue
+            if not isinstance(node, (ast.Import, ast.ImportFrom)):
+                continue
+            for alias in node.names:
+                fdi_counts[1] += 1
+                if alias.name == "*":
+                    continue
+                bound = alias.asname or alias.name.split(".")[0]
+                if bound in used:
+                    continue
+                fdi_counts[2] += 1
+                add(rep, "scripts", "WARN", "A294-dead-import",
+                    "the import at line %d binds %r and nothing in this file reads it: the "
+                    "dependency is loaded on every run and can fail where the module is absent, "
+                    "while the code it was imported for is gone -- drop it or use it"
+                    % (node.lineno, bound), source, ":%d" % node.lineno)
+
+
 def check_duplicate_key(rep, paths, fdk_counts=None):
     """A293: an object may not name the same member twice.
 
@@ -27159,7 +27216,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fic_counts=None, fidu_counts=None,
         fsh_counts=None, fdj_counts=None,
         fbe_counts=None, foe_counts=None,
-        fde_counts=None, fdk_counts=None):
+        fde_counts=None, fdk_counts=None,
+        fdi_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27766,6 +27824,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_open_encoding(rep, paths, foe_counts)
     check_dynamic_exec(rep, paths, fde_counts)
     check_duplicate_key(rep, paths, fdk_counts)
+    check_dead_import(rep, paths, fdi_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27966,6 +28025,7 @@ def main(argv=None):
     foe_counts = []
     fde_counts = []
     fdk_counts = []
+    fdi_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -28358,7 +28418,8 @@ def main(argv=None):
         fbe_counts=fbe_counts,
         foe_counts=foe_counts,
         fde_counts=fde_counts,
-        fdk_counts=fdk_counts)
+        fdk_counts=fdk_counts,
+        fdi_counts=fdi_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -29037,6 +29098,8 @@ def main(argv=None):
           f"{fde_counts[1]} fixed at commit time, {fde_counts[2]} turning a string into code")
     print(f"duplicate-key: {fdk_counts[0]} object(s) scanned, "
           f"{fdk_counts[1]} member(s) read, {fdk_counts[2]} member(s) named twice")
+    print(f"dead-import: {fdi_counts[0]} script(s) scanned, {fdi_counts[1]} import(s) read, "
+          f"{fdi_counts[2]} never referenced")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
