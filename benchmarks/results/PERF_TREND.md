@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 604**
+- accepted / 总轮次：**11 / 605**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -626,6 +626,7 @@
 | 602 | `120046` | 2026-12-05T12:02:14 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a trace's utilisation figures must be fractions of the machine. A194 reads benchmarks/results/raw/*.jsonl and requires each summary's cpu_util and kv_usage_peak, when numeric, to lie inside the closed unit interval; a missing or null field is skipped. No threshold, no golden byte and no measurement path changed. |
 | 603 | `121056` | 2026-12-05T12:13:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the three snapshots of the machine must describe one machine. A195 reads benchmarks/results/env.json, benchmarks/results/hw.json and each gate's provenance block, requires env.json's cpus.logical and threads.torch to equal hw.json's logical_cpus and torch_threads, and each gate block's cpu_count/python_version/torch_version to equal env.json's values with its platform beginning 'Linux-<env kernel>-'. A missing document or provenance block is skipped. No threshold, no golden byte and no measurement path changed. |
 | 604 | `122042` | 2026-12-05T12:21:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: env.json's own CPU and KV geometry must close. A196 reads benchmarks/results/env.json and recomputes three closures from that document alone: cpus.physical <= cpus.logical, cpus.affinity <= cpus.logical, and extra.kvcache.tokens_capacity == block_size * num_blocks. A field the document omits, or carries as a non-number, is skipped. No threshold, no golden byte and no measurement path changed. |
+| 605 | `123025` | 2026-12-05T12:32:41 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a test file's docstring must name an arm the checker still emits. A197 reads each tests/test_check_evidence_*.py opening line, parses the arm id it declares, collects every check label the checker's add(...) calls can produce, and flags a declared id with no such label. A file that declares no single arm id, a missing tests/ directory or a checker with no labels is skipped. No threshold, no golden byte and no measurement path changed. |
 
 ## 读图规则
 
