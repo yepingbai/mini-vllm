@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T12:51:53+0800",
+ "generated_at": "2026-12-05T13:03:53+0800",
  "git": {
-  "branch": "bench-dev-improved-125020-agent1",
-  "head_sha": "cb4d85da",
-  "head_subject": "check(evidence): A199 trace KV high-water mark must be the max of its own steps"
+  "branch": "bench-dev-improved-130001-r3-agent1",
+  "head_sha": "5622f9d4",
+  "head_subject": "bench(125020): ledger row, gate artifacts and dashboard refresh"
  },
  "summary": {
-  "cycles": 607,
+  "cycles": 608,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7295,6 +7295,18 @@
    "n": 607,
    "run_id": "125020",
    "created_at": "2026-12-05T12:51:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 608,
+   "run_id": "130001-r3",
+   "created_at": "2026-12-05T13:03:48+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
