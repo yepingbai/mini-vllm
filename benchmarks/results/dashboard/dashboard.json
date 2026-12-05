@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T03:07:54+0800",
+ "generated_at": "2026-12-06T03:18:05+0800",
  "git": {
-  "branch": "bench-dev-improved-030014-agent1",
-  "head_sha": "1785783d",
-  "head_subject": "evidence: A277 require an arm to stand on its own"
+  "branch": "bench-dev-improved-031002-agent1",
+  "head_sha": "07f4303a",
+  "head_subject": "evidence: A278 require an arm's docstring to name an id it reports under"
  },
  "summary": {
-  "cycles": 692,
+  "cycles": 693,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8315,6 +8315,18 @@
    "n": 692,
    "run_id": "030014",
    "created_at": "2026-12-06T03:07:53+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 693,
+   "run_id": "031002",
+   "created_at": "2026-12-06T03:18:04+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
