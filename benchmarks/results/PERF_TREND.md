@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 675**
+- accepted / 总轮次：**11 / 676**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -697,6 +697,7 @@
 | 673 | `235002` | 2026-12-05T23:55:37 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 | 674 | `000002-r2` | 2026-12-06T00:02:03 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 | 675 | `001245` | 2026-12-06T00:13:58 | rejected | 1.000 | — → — | — → — | — → — | None/None | audit-only arm: cycle 001245 hit the T+6 deadline with no construction commit, so it closes rejected. Probes and their outcome: version ledger copy (11/11 byte-identical, refused -- an existing arm at check_evidence.py:21907 already opens versions/*/ledger.jsonl against benchmarks/ledger/<run_id>.json; a draft A264 was reverted after the shadowed def showed the universe is owned); versions/index.json count/latest/order (refused -- owned by the arm at check_evidence.py:9000); metrics.csv vs manifest cases (33 cells, unowned, same quoted-copy family as A263 which landed one cycle ago, carried to the next cycle); snapshot dashboard.html KPI strip (owned by A209/A210/A212). No threshold, no golden byte and no measurement path changed; v011 decode_b8 78.76 tok/s stands as the latest measured perf number. |
+| 676 | `002002-r2` | 2026-12-06T00:20:26 | rejected | 1.000 | — → — | — → — | — → — | None/None | audit-only arm: cycle 002002-r2 hit the T+6 deadline with no construction commit, so it closes rejected. Probes and their outcome: snapshot metrics.csv vs manifest (33 cells, refused -- the bundle arm at check_evidence.py:1207 already compares every cell); snapshot ledger.jsonl vs the row it names (11/11 byte-identical, refused -- owned at check_evidence.py:21907); versions/index.json count/latest/order (refused -- owned at check_evidence.py:9000); relative links printed by doc pages (18 links, 0 unresolved, refused -- A184 owns the universe); gate record proposals.filed tally (refused -- owned at check_evidence.py:2194/2216). No threshold, no golden byte and no measurement path changed; v011 decode_b8 78.76 tok/s stands as the latest measured perf number. |
 
 ## 读图规则
 
