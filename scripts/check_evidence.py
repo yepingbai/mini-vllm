@@ -17732,6 +17732,89 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_certificate_tree_state(rep, paths, certtree_counts=None):
+    """A232: no accepted row may rest on an accuracy certificate from a dirty tree.
+
+    Every ``accuracy.json`` records the tree state it ran against as ``git_dirty``.
+    The release standard admits a certification only from a clean checkout, but no
+    arm ever read that field (it is named nowhere in this file): A12 binds the row's
+    accuracy block to the artifact and A67 re-derives ``exact``/``first_mismatch``
+    from the token id lists, so a certificate can record ``git_dirty: true`` -- an
+    uncommitted engine, a hand-edited benchmark, a run the archive cannot reproduce
+    from any commit -- and the release that cites it stays green.
+
+    The arm walks the gate directories beside the ledger root, reads each
+    ``accuracy.json`` and, when the row of that cycle is ``accepted``, requires the
+    certificate to record a clean tree.  A value that is not a boolean is a claim a
+    reader cannot resolve and is reported apart.  A tree with no ledger root or no
+    gate directory is silent, so the archive stays portable.
+
+    ``certtree_counts`` is [certificate(s) read, certificate(s) recording a boolean
+    tree state, certificate(s) recording a dirty tree, accepted row(s) resting on a
+    certificate].
+    """
+    certtree_counts = certtree_counts if certtree_counts is not None else []
+    certtree_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "accuracy.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                cert = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(cert, dict):
+            continue
+        certtree_counts[0] += 1
+        decision = None
+        row_path = os.path.join(root, "%s.json" % name)
+        try:
+            with open(row_path, encoding="utf-8") as f:
+                row = json.load(f)
+            if isinstance(row, dict):
+                decision = row.get("decision")
+        except (OSError, ValueError):
+            row = None
+        if decision == "accepted":
+            certtree_counts[3] += 1
+        dirty = cert.get("git_dirty")
+        if dirty is None:
+            continue
+        if isinstance(dirty, bool):
+            certtree_counts[1] += 1
+            state = "dirty" if dirty else "clean"
+            if dirty:
+                certtree_counts[2] += 1
+        else:
+            state = "unresolved"
+        if state == "unresolved":
+            add(rep, name, "WARN", "A232-certificate-tree-state",
+                f"{name}/accuracy.json records git_dirty={dirty!r}, which is not a "
+                "boolean, so the tree state the certificate ran against cannot be "
+                "resolved by a reader -- the gate dir is immutable, so the drift stays "
+                "advisory", path, loc(path, '"git_dirty"'))
+        elif decision == "accepted" and state == "dirty":
+            add(rep, name, "WARN", "A232-certificate-tree-state",
+                f"{name}/accuracy.json certifies against a dirty tree "
+                f"(git_dirty={dirty!r}) while the row of that cycle is accepted; the "
+                "release standard admits a certification only from a clean checkout, "
+                "and no arm read this field before -- the gate dir is immutable, so the "
+                "drift stays advisory",
+                path, loc(path, '"git_dirty"'))
+
+
 def check_pytest_delta_arithmetic(rep, paths, ptdelta_counts=None):
     """A231: a shipped pytest.json's delta must be its own passed minus baseline.
 
@@ -22617,7 +22700,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rgdid_counts=None,
         tpt_counts=None,
         rpclose_counts=None,
-        ptdelta_counts=None):
+        ptdelta_counts=None,
+        certtree_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -23159,6 +23243,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_round_perf_index_closure(rep, paths, rpclose_counts)
 
     check_pytest_delta_arithmetic(rep, paths, ptdelta_counts)
+
+    check_certificate_tree_state(rep, paths, certtree_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -23296,6 +23382,7 @@ def main(argv=None):
     tpt_counts = []
     rpclose_counts = []
     ptdelta_counts = []
+    certtree_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -23625,7 +23712,8 @@ def main(argv=None):
         rgdid_counts=rgdid_counts,
         tpt_counts=tpt_counts,
         rpclose_counts=rpclose_counts,
-        ptdelta_counts=ptdelta_counts)
+        ptdelta_counts=ptdelta_counts,
+        certtree_counts=certtree_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -24149,6 +24237,9 @@ def main(argv=None):
           f"{rpclose_counts[3]} that do not, {rpclose_counts[4]} making no claim")
     print(f"pytest-delta-arithmetic: {ptdelta_counts[0]} file(s) read, "
           f"{ptdelta_counts[1]} delta claim(s) compared, {ptdelta_counts[2]} contradicted")
+    print(f"certificate-tree-state: {certtree_counts[0]} certificate(s) read, "
+          f"{certtree_counts[1]} recording a boolean tree state, {certtree_counts[2]} dirty, "
+          f"{certtree_counts[3]} accepted row(s) resting on one")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
