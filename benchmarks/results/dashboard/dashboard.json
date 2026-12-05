@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T11:21:07+0800",
+ "generated_at": "2026-12-05T11:31:52+0800",
  "git": {
-  "branch": "bench-dev-improved-112003-agent1",
-  "head_sha": "72d18b46",
-  "head_subject": "bench(112003): A190 a published trace must report the environment the release pins"
+  "branch": "bench-dev-improved-113001-r2-agent1",
+  "head_sha": "534a7930",
+  "head_subject": "check_evidence: a trace cell's declared reps must be the runs it kept (A191)"
  },
  "summary": {
-  "cycles": 598,
+  "cycles": 599,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7187,6 +7187,18 @@
    "n": 598,
    "run_id": "112003",
    "created_at": "2026-12-05T11:21:06+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 599,
+   "run_id": "113001-r2",
+   "created_at": "2026-12-05T11:31:49+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

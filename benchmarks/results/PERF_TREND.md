@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 598**
+- accepted / 总轮次：**11 / 599**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -620,6 +620,7 @@
 | 596 | `110001` | 2026-12-05T11:00:59 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a trace's step timeline must be the run its requests report (A188, 32 traces / 46 claims, 0 mismatched); release-safety only, no gate run |
 | 597 | `111001` | 2026-12-05T11:11:24 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a trace file's name must be the configuration it reports (A189, 34 traces / 164 fields, 0 mismatched); release-safety only, no gate run |
 | 598 | `112003` | 2026-12-05T11:21:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a published trace must report the environment the release pins (A190, 34 traces / 102 fields, 0 mismatched); release-safety only, no gate run |
+| 599 | `113001-r2` | 2026-12-05T11:31:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a published trace's declared repetition count must be the number of runs its cell kept. A191 groups benchmarks/results/raw/*_r<k>.jsonl by cell prefix and requires each summary's reps to equal the number of files in that cell. Names without the _r<k> suffix, single-run cells and summaries without a numeric reps are skipped. No threshold, no golden byte and no measurement path changed. |
 
 ## 读图规则
 
