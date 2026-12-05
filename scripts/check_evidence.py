@@ -15793,6 +15793,99 @@ def check_index_manifest_quote(rep, paths, idxman_counts=None):
             index_path, loc(index_path, '"%s"' % name))
 
 
+def check_version_metrics_csv(rep, paths, vcsv_counts=None):
+    """A181: the ``metrics.csv`` beside a snapshot must be that snapshot's numbers.
+
+    Each version directory ships a ``metrics.csv`` "可直接进表格": three rows of
+    baseline/candidate/ratio copied out of ``manifest.json`` at a fixed number of
+    decimals.  The CSV is the copy a reader pastes into a report, and nothing compared
+    it back, so a re-measured snapshot leaves a table quoting the old run while both
+    files stay plausible -- the manifest is bound to its ledger row (A13) and to the
+    index (A180), but the table was not bound to anything.
+
+    Only cells present on both sides are judged; a value is compared at the precision
+    the CSV prints, so ``1.0558`` must be ``manifest.ratio`` rounded to four places and
+    not a different run's ratio.  ``vcsv_counts`` is [snapshot(s) with a table, cell(s)
+    compared, cell(s) the manifest does not produce].
+    """
+    vcsv_counts = vcsv_counts if vcsv_counts is not None else []
+    vcsv_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    if not os.path.isdir(vroot):
+        return
+    columns = (("baseline", "baseline"), ("candidate", "candidate"),
+               ("ratio_vs_baseline", "ratio"))
+    for name in sorted(os.listdir(vroot)):
+        table = os.path.join(vroot, name, "metrics.csv")
+        manifest_path = os.path.join(vroot, name, "manifest.json")
+        if not (os.path.isfile(table) and os.path.isfile(manifest_path)):
+            continue
+        try:
+            with open(manifest_path, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        cases = manifest.get("cases")
+        if not isinstance(cases, dict):
+            continue
+        try:
+            with open(table, encoding="utf-8", newline="") as f:
+                rows = list(csv.DictReader(f))
+        except (OSError, ValueError, csv.Error):
+            continue
+        vcsv_counts[0] += 1
+        problems, claims = [], 0
+        listed = set()
+        for row in rows:
+            case = row.get("case")
+            if not isinstance(case, str):
+                continue
+            listed.add(case)
+            reference = cases.get(case)
+            if not isinstance(reference, dict):
+                problems.append("%s: no such case in the manifest" % case)
+                continue
+            for column, key in columns:
+                cell = row.get(column)
+                expected = reference.get(key)
+                if not isinstance(cell, str) or not cell.strip():
+                    continue
+                if not isinstance(expected, (int, float)) or isinstance(expected, bool):
+                    continue
+                claims += 1
+                try:
+                    shown = float(cell)
+                except ValueError:
+                    problems.append("%s.%s: %r is not a number" % (case, column, cell))
+                    continue
+                places = len(cell.split(".", 1)[1]) if "." in cell else 0
+                if abs(shown - round(float(expected), places)) > 1e-9:
+                    problems.append("%s.%s: table %.6g vs manifest %.6g"
+                                    % (case, column, shown, float(expected)))
+        claims += len(cases)
+        for case in sorted(cases):
+            if case not in listed:
+                problems.append("%s: the manifest has this case and the table omits it"
+                                % case)
+        vcsv_counts[1] += claims
+        if not problems:
+            continue
+        vcsv_counts[2] += len(problems)
+        add(rep, name, "WARN", "A181-version-metrics-csv",
+            "%s/metrics.csv is not this snapshot's numbers -- %s; the manifest is bound to "
+            "its ledger row and to the index, but the table a reader pastes into a report "
+            "was never re-derived, so a re-measured snapshot can leave a table quoting the "
+            "old run and the drift stays advisory"
+            % (name, "; ".join(problems[:4])),
+            table, loc(table, "case"))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -17899,7 +17992,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         proptest_counts=None,
         acccase_counts=None,
         accquote_counts=None,
-        idxman_counts=None):
+        idxman_counts=None,
+        vcsv_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -18372,6 +18466,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_accuracy_case_ledger(rep, paths, acccase_counts)
     check_quoted_accuracy_golden(rep, paths, accquote_counts)
     check_index_manifest_quote(rep, paths, idxman_counts)
+    check_version_metrics_csv(rep, paths, vcsv_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -18614,6 +18709,7 @@ def main(argv=None):
     acccase_counts = []
     accquote_counts = []
     idxman_counts = []
+    vcsv_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -18740,7 +18836,7 @@ def main(argv=None):
         propwork_counts=propwork_counts, basesha_counts=basesha_counts,
         propcyc_counts=propcyc_counts, proptest_counts=proptest_counts,
         acccase_counts=acccase_counts, accquote_counts=accquote_counts,
-        idxman_counts=idxman_counts)
+        idxman_counts=idxman_counts, vcsv_counts=vcsv_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -19175,6 +19271,8 @@ def main(argv=None):
           f"{accquote_counts[2]} the golden does not support")
     print(f"index-manifest-quote: {idxman_counts[0]} index row(s) matched to a snapshot, "
           f"{idxman_counts[1]} field(s) compared, {idxman_counts[2]} disagreeing")
+    print(f"version-metrics-csv: {vcsv_counts[0]} snapshot(s) with a table, "
+          f"{vcsv_counts[1]} cell(s) compared, {vcsv_counts[2]} the manifest does not produce")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
