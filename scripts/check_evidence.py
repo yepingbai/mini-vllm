@@ -17732,6 +17732,67 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_pytest_delta_arithmetic(rep, paths, ptdelta_counts=None):
+    """A231: a shipped pytest.json's delta must be its own passed minus baseline.
+
+    A gate directory files ``pytest.json`` beside ``no_gate.json``/``comparison.json``,
+    and the same three numbers appear twice: as the row's ``test_suite`` block and as
+    the shipped artifact.  A48 recomputes ``delta == passed - baseline`` on the block
+    the row copies, and A59/A122 compare the two spellings' ``passed``, but the
+    artifact's own ``delta`` is re-derived by no arm -- so the file a reader opens
+    can claim a net test change its own ``passed`` and ``baseline`` do not produce,
+    while the copy beside it is arithmetically sound and every arm stays green.
+
+    The arm reads each ``benchmarks/results/gates/*/pytest.json`` that carries
+    numeric ``passed``, ``baseline`` and ``delta`` and recomputes the subtraction.
+    A file missing any of the three makes no claim and is counted apart.  A tree
+    with no ledger root or no gate directory is silent, so the archive stays portable.
+
+    ``ptdelta_counts`` is [file(s) read, claim(s) compared, contradicted].
+    """
+    ptdelta_counts = ptdelta_counts if ptdelta_counts is not None else []
+    ptdelta_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "pytest.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        ptdelta_counts[0] += 1
+        passed = data.get("passed")
+        baseline = data.get("baseline")
+        delta = data.get("delta")
+        if not num(passed) or not num(baseline) or not num(delta):
+            continue
+        ptdelta_counts[1] += 1
+        want = passed - baseline
+        if want == delta:
+            continue
+        ptdelta_counts[2] += 1
+        add(rep, str(data.get("cycle") or name), "WARN", "A231-pytest-delta",
+            f"{name}/pytest.json says delta={delta!r} but its own passed-baseline "
+            f"({passed!r}-{baseline!r}) is {want}; A48 recomputes that subtraction only "
+            "on the test_suite block a row copies, so the shipped artifact's own delta is "
+            "read by no arm -- the gate dir is immutable, so the arithmetic stays advisory",
+            path, loc(path, '"delta"'))
+
+
 def check_round_perf_index_closure(rep, paths, rpclose_counts=None):
     """A230: a round's perf_index must be the geometric mean of its own case ratios.
 
@@ -22555,7 +22616,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gpycov_counts=None,
         rgdid_counts=None,
         tpt_counts=None,
-        rpclose_counts=None):
+        rpclose_counts=None,
+        ptdelta_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -23095,6 +23157,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_bundle_trend_points(rep, paths, tpt_counts)
 
     check_round_perf_index_closure(rep, paths, rpclose_counts)
+
+    check_pytest_delta_arithmetic(rep, paths, ptdelta_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -23231,6 +23295,7 @@ def main(argv=None):
     rgdid_counts = []
     tpt_counts = []
     rpclose_counts = []
+    ptdelta_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -23559,7 +23624,8 @@ def main(argv=None):
         gpycov_counts=gpycov_counts,
         rgdid_counts=rgdid_counts,
         tpt_counts=tpt_counts,
-        rpclose_counts=rpclose_counts)
+        rpclose_counts=rpclose_counts,
+        ptdelta_counts=ptdelta_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -24081,6 +24147,8 @@ def main(argv=None):
     print(f"round-perf-index-closure: {rpclose_counts[0]} row(s) with rounds, "
           f"{rpclose_counts[1]} round(s) read, {rpclose_counts[2]} whose perf_index closes, "
           f"{rpclose_counts[3]} that do not, {rpclose_counts[4]} making no claim")
+    print(f"pytest-delta-arithmetic: {ptdelta_counts[0]} file(s) read, "
+          f"{ptdelta_counts[1]} delta claim(s) compared, {ptdelta_counts[2]} contradicted")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
