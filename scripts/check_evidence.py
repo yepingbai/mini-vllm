@@ -17698,6 +17698,136 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+_A209_LABEL = {"accepted": "\u5408\u5165", "rejected": "\u5426\u51b3",
+               "inconclusive": "\u4e0d\u786e\u5b9a", "timeout": "\u8d85\u65f6"}
+_A209_ROW = re.compile(r"<tr[^>]*>(.*?)</tr>", re.S)
+_A209_CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.S)
+_A209_RUN = re.compile(r"#cycle-([^\"'\s>]+)")
+_A209_TAG = re.compile(r"<[^>]+>")
+
+
+def check_version_dashboard_rows(rep, paths, dashrow_counts=None):
+    """A209: every row of a snapshot board's cycle table must be its own trend point.
+
+    ``versions/vNNN/dashboard.html`` freezes the whole board at that release, and
+    its cycle table prints one row per cycle the release had seen -- the ordinate,
+    the run, the landing time, the decision pill and the perf_index -- beside the
+    version cards and the heat table.  A13 re-reads the header badge and the
+    version card against the manifest, and A206/A207 own ``trend.json`` itself,
+    but no arm opens the table: a row could print another cycle's ordinate, an
+    older decision or a rounded index and the page would still read as that
+    release's history, because the bundle also ships the curve the table was
+    drawn from.
+
+    The arm resolves each row's run to a point of the bundle's own
+    ``trend.json`` and recomputes the four cells the point carries: the ordinate
+    must be the point's ``n``, the index its ``perf_index`` to three decimals
+    (the em dash exactly when the point holds none), the timestamp its
+    ``created_at`` as ``MM-DD HH:MM``, and the pill the label of its ``decision``.
+    A row naming a run the curve does not hold is counted as disagreeing rather
+    than skipped.  A bundle with no board or no points is skipped; the bundle is
+    frozen history.
+
+    ``dashrow_counts`` is [row(s) read, row(s) resolved to a curve point, cell(s)
+    recomputed, cell(s) the table and the point disagree on].
+    """
+    dashrow_counts = dashrow_counts if dashrow_counts is not None else []
+    dashrow_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    for name in sorted(os.listdir(vroot)):
+        vdir = os.path.join(vroot, name)
+        html_path = os.path.join(vdir, "dashboard.html")
+        trend_path = os.path.join(vdir, "trend.json")
+        if not os.path.isdir(vdir) or not os.path.isfile(html_path) \
+                or not os.path.isfile(trend_path):
+            continue
+        try:
+            with open(trend_path, encoding="utf-8") as f:
+                trend = json.load(f)
+        except (OSError, ValueError):
+            continue
+        points = trend.get("points") if isinstance(trend, dict) else None
+        if not isinstance(points, list) or not points:
+            continue
+        curve = {}
+        for point in points:
+            if isinstance(point, dict) and isinstance(point.get("run_id"), str):
+                curve[point["run_id"]] = point
+        try:
+            with open(html_path, encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            continue
+        problems = []
+        for block in _A209_ROW.findall(text):
+            cells = _A209_CELL.findall(block)
+            if len(cells) < 5:
+                continue
+            run_m = _A209_RUN.search(cells[1])
+            if run_m is None:
+                continue
+            run_id = run_m.group(1)
+            dashrow_counts[0] += 1
+            point = curve.get(run_id)
+            if not isinstance(point, dict):
+                dashrow_counts[2] += 1
+                dashrow_counts[3] += 1
+                problems.append("a row names `%s`, which the bundle's curve does "
+                                "not hold" % run_id)
+                continue
+            dashrow_counts[1] += 1
+            drift = []
+            dashrow_counts[2] += 1
+            stated = _A209_TAG.sub("", cells[0]).strip()
+            ordinal = point.get("n")
+            if isinstance(ordinal, int) and not isinstance(ordinal, bool):
+                if stated != str(ordinal):
+                    drift.append("ordinate %r is not the point's n=%r"
+                                 % (stated, ordinal))
+            dashrow_counts[2] += 1
+            index = point.get("perf_index")
+            if isinstance(index, (int, float)) and not isinstance(index, bool) \
+                    and math.isfinite(index):
+                expected = "%.3f" % float(index)
+            else:
+                expected = _A208_DASH
+            got = _A209_TAG.sub("", cells[4]).strip()
+            if got != expected:
+                drift.append("perf_index %r is not the point's %r" % (got, expected))
+            dashrow_counts[2] += 1
+            created = point.get("created_at")
+            expected = created[5:16].replace("T", " ") if isinstance(created, str) else None
+            got = _A209_TAG.sub("", cells[2]).strip()
+            if expected is None or got != expected:
+                drift.append("timestamp %r is not the point's %r" % (got, expected))
+            dashrow_counts[2] += 1
+            expected = _A209_LABEL.get(point.get("decision"))
+            got = _A209_TAG.sub("", cells[3]).strip()
+            if expected is None or got != expected:
+                drift.append("decision pill %r is not the point's %r"
+                             % (got, point.get("decision")))
+            if not drift:
+                continue
+            dashrow_counts[3] += len(drift)
+            problems.extend("`%s`: %s" % (run_id, d) for d in drift)
+            if len(problems) >= 8:
+                break
+        if not dashrow_counts[0] or not problems:
+            continue
+        add(rep, name, "WARN", "A209-dashboard-rows",
+            "benchmarks/results/versions/%s renders a cycle table the curve it ships does not "
+            "hold -- %s; A13 re-reads only the header badge and the version card, so a row can "
+            "print another cycle's ordinate, an older decision or a rounded index while the page "
+            "still reads as that release's history -- the bundle is frozen, so the drift stays "
+            "advisory" % (name, "; ".join(problems[:5])),
+            html_path, loc(html_path, '#cycle-'))
+
+
 _A208_DASH = "\u2014"
 
 
@@ -20438,7 +20568,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vcum_counts=None,
         tpoint_counts=None,
         tcurve_counts=None,
-        tcell_counts=None):
+        tcell_counts=None,
+        dashrow_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -20956,6 +21087,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_cumulative_chain(rep, paths, vcum_counts)
     check_trend_point_rows(rep, paths, tpoint_counts)
     check_trend_point_curve(rep, paths, tcurve_counts)
+    check_version_dashboard_rows(rep, paths, dashrow_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -21071,7 +21203,7 @@ def main(argv=None):
     livechain_counts = []
     vtrend_counts = []
     vreadme_counts = []
-    vdash_counts = []
+    dashrow_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -21087,6 +21219,7 @@ def main(argv=None):
     tpoint_counts = []
     tcurve_counts = []
     tcell_counts = []
+    vdash_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -21378,7 +21511,8 @@ def main(argv=None):
         vcum_counts=vcum_counts,
         tpoint_counts=tpoint_counts,
         tcurve_counts=tcurve_counts,
-        tcell_counts=tcell_counts)
+        tcell_counts=tcell_counts,
+        dashrow_counts=dashrow_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -21848,6 +21982,10 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"dashboard-rows: {dashrow_counts[0]} row(s) read, "
+          f"{dashrow_counts[1]} resolved to a curve point, "
+          f"{dashrow_counts[2]} cell(s) recomputed, "
+          f"{dashrow_counts[3]} the table and the point disagree on")
     print(f"trend-cells: {tcell_counts[0]} row(s) read, "
           f"{tcell_counts[1]} resolved to a ledger row, "
           f"{tcell_counts[2]} cell(s) recomputed, "
