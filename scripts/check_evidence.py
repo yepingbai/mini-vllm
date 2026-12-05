@@ -15505,6 +15505,87 @@ def check_proposal_tests_added(rep, paths, proptest_counts=None):
                 path, loc(path, '"tests_added"'))
 
 
+def check_accuracy_case_ledger(rep, paths, acccase_counts=None):
+    """A178: an accuracy certificate's headline numbers must match its own case list.
+
+    Every certificate states its coverage twice: as the totals ``total``/``exact``
+    and again as the per-case ``cases`` it evaluated.  Nothing re-counted the second
+    copy, so a certificate can report full coverage while listing fewer cases, call
+    itself passed while its cases say otherwise, or list one case twice and still
+    look complete -- the summary and the detail of the same run drift apart in a file
+    that is never opened again.  ``acccase_counts`` is [certificate(s) stating totals
+    beside a case list, claim(s) re-counted, certificate(s) whose totals and cases
+    disagree].
+    """
+    acccase_counts = acccase_counts if acccase_counts is not None else []
+    acccase_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    base = os.path.join(repo, "benchmarks", "results")
+    if not os.path.isdir(base):
+        return
+    for dirpath, dirnames, filenames in os.walk(base):
+        dirnames.sort()
+        for fname in sorted(filenames):
+            if not fname.startswith("accuracy") or not fname.endswith(".json"):
+                continue
+            path = os.path.join(dirpath, fname)
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            cases = data.get("cases")
+            total = data.get("total")
+            if not isinstance(total, int) or isinstance(total, bool):
+                continue
+            if not isinstance(cases, list):
+                continue
+            acccase_counts[0] += 1
+            problems = []
+            claims = 1
+            if total != len(cases):
+                problems.append("total=%d but %d case(s) are listed"
+                                % (total, len(cases)))
+            ids = []
+            for case in cases:
+                if isinstance(case, dict) and isinstance(case.get("id"), str):
+                    ids.append(case["id"])
+            claims += 1
+            if len(set(ids)) != len(ids):
+                problems.append("case ids repeat (%d id(s) for %d case(s))"
+                                % (len(set(ids)), len(ids)))
+            exact = data.get("exact")
+            if isinstance(exact, int) and not isinstance(exact, bool):
+                claims += 1
+                hit = sum(1 for case in cases
+                          if isinstance(case, dict) and case.get("exact") is True)
+                if exact != hit:
+                    problems.append("exact=%d but %d case(s) match" % (exact, hit))
+                passed = data.get("passed")
+                if isinstance(passed, bool):
+                    claims += 1
+                if isinstance(passed, bool) and passed != (exact == total):
+                    problems.append("passed=%s but exact=%d of total=%d"
+                                    % (passed, exact, total))
+            acccase_counts[1] += claims
+            if not problems:
+                continue
+            acccase_counts[2] += 1
+            cyc = os.path.basename(dirpath)
+            add(rep, cyc, "WARN", "A178-accuracy-case-ledger",
+                "%s: the certificate states its coverage twice -- as totals and as "
+                "the cases it lists -- and they disagree: %s; nothing re-counted the "
+                "detail against the summary, so a run can report coverage it did not "
+                "evaluate and the drift stays advisory"
+                % (os.path.join(os.path.basename(dirpath), fname), "; ".join(problems)),
+                path, loc(path, '"total"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -17608,7 +17689,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         propwork_counts=None,
         basesha_counts=None,
         propcyc_counts=None,
-        proptest_counts=None):
+        proptest_counts=None,
+        acccase_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -18079,6 +18161,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_base_sha_resolvable(rep, paths, basesha_counts)
     check_proposal_cycle_identity(rep, paths, propcyc_counts)
     check_proposal_tests_added(rep, paths, proptest_counts)
+    check_accuracy_case_ledger(rep, paths, acccase_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -18317,6 +18400,7 @@ def main(argv=None):
     basesha_counts = []
     propcyc_counts = []
     proptest_counts = []
+    acccase_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -18441,7 +18525,8 @@ def main(argv=None):
         accsum_counts=accsum_counts,
         artcyc_counts=artcyc_counts, tsaver_counts=tsaver_counts,
         propwork_counts=propwork_counts, basesha_counts=basesha_counts,
-        propcyc_counts=propcyc_counts, proptest_counts=proptest_counts)
+        propcyc_counts=propcyc_counts, proptest_counts=proptest_counts,
+        acccase_counts=acccase_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -18868,6 +18953,9 @@ def main(argv=None):
     print(f"proposal-tests-added: {proptest_counts[0]} proposal(s) stating a test "
           f"count beside a measured suite, {proptest_counts[1]} claim(s) compared, "
           f"{proptest_counts[2]} disagreeing with the suite's growth")
+    print(f"accuracy-case-ledger: {acccase_counts[0]} certificate(s) stating totals "
+          f"beside a case list, {acccase_counts[1]} claim(s) re-counted, "
+          f"{acccase_counts[2]} whose totals and cases disagree")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
