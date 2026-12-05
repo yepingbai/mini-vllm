@@ -17735,6 +17735,95 @@ def _a230_round_cases(round_):
 A254_LANE_TOKENS = {"decode_b8": 128, "decode_b1": 16, "prefill_512": 1}
 
 
+def check_figure_x_scale(rep, paths, fxs_counts=None):
+    """A260: a figure's x labels must lie on the scale its tick marks draw.
+
+    Every page under ``benchmarks/results/figs`` prints its x axis as a row of
+    end-anchored numbers under the plot.  A258 reads the *y* rules of the three
+    sweep figures; no arm reads the x row, which is how a reader finds the
+    abscissa of a point: the curves carry no x values, so "cycle # 300" or
+    "prompt token 数 1.5k" is read off the tick row alone.  A page whose ticks were
+    respaced without relabelling -- or relabelled without respacing -- still draws
+    an evenly ruled axis while the numbers printed under it are uneven, and every
+    abscissa read off it is wrong.
+
+    The arm collects the middle-anchored labels that sit at the foot of the plot,
+    reads the numeric ones (a ``k`` suffix is thousands), and requires each to
+    fall on the straight line its own first and last ticks draw, within half a
+    printed unit or half a percent of the span; a larger number must sit further
+    right.  A figure with fewer than two numeric ticks makes no claim and is
+    counted apart; the pictures are committed artifacts, so a finding stays
+    advisory.  A tree with no ledger root stays silent, so the archive stays portable.
+
+    ``fxs_counts`` is [figure(s) read, label(s) read, labels on the implied scale,
+    labels off it].
+    """
+    fxs_counts = fxs_counts if fxs_counts is not None else []
+    fxs_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    figs = os.path.join(repo, "benchmarks", "results", "figs")
+    if not os.path.isdir(figs):
+        return
+    tick = re.compile(r'<text x="([-\d.]+)" y="([-\d.]+)" text-anchor="middle"[^>]*>([^<]+)</text>')
+    for name in ("s1_threads", "s2_batch", "s3_prompt", "perf_abs", "perf_trend"):
+        path = os.path.join(figs, name + ".svg")
+        if not os.path.isfile(path):
+            continue  # A90 speaks for a promised figure that is gone
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                svg = f.read()
+        except OSError:
+            continue
+        foot = -1.0
+        ticks = []
+        for x, y, text in tick.findall(svg):
+            said = text.strip().replace(",", "").replace(" ", "")
+            factor = 1.0
+            if said.endswith("k") or said.endswith("K"):
+                said, factor = said[:-1], 1000.0
+            try:
+                value = float(said) * factor
+            except ValueError:
+                continue  # the axis title, not a tick
+            foot = max(foot, float(y))
+            ticks.append((float(x), float(y), value))
+        ticks = [t for t in ticks if t[1] == foot]
+        if len(ticks) < 2:
+            continue
+        fxs_counts[0] += 1
+        (x_first, _, v_first), (x_last, _, v_last) = ticks[0], ticks[-1]
+        if x_first == x_last:
+            continue
+        span = abs(v_last - v_first)
+        slope = (v_last - v_first) / (x_last - x_first)
+        for x, _y, value in ticks:
+            fxs_counts[1] += 1
+            want = v_first + slope * (x - x_first)
+            if abs(value - want) <= max(0.5, 0.005 * span):
+                fxs_counts[2] += 1
+                continue
+            fxs_counts[3] += 1
+            add(rep, "figs", "WARN", "A260-figure-x-scale",
+                "benchmarks/results/figs/%s.svg prints %r under the tick at x=%r, but its other "
+                "ticks put that column at %r on the scale they draw; the tick row is the only "
+                "abscissa the picture publishes, and nothing compares it with the marks -- the "
+                "figure is a committed artifact, so the finding stays advisory"
+                % (name, value, x, round(want, 3)),
+                path, loc(path, "%g" % value))
+        for (_x_a, _, v_a), (_x_b, _, v_b) in zip(ticks, ticks[1:]):
+            if v_b >= v_a:
+                continue
+            add(rep, "figs", "WARN", "A260-figure-x-scale",
+                "benchmarks/results/figs/%s.svg prints %r further right than %r, so the axis runs "
+                "backwards for a reader who takes left to right as increasing; the tick row has to "
+                "run the way the numbers do -- the figure is a committed artifact, so the finding "
+                "stays advisory" % (name, v_b, v_a),
+                path, loc(path, "%g" % v_b))
+
+
 def check_figure_legend_binding(rep, paths, flb_counts=None):
     """A259: a figure's legend must name the curve it is coloured like.
 
@@ -24765,7 +24854,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rcf_counts=None,
         rlt_counts=None,
         ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None,
-        flb_counts=None):
+        flb_counts=None, fxs_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -25340,6 +25429,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_sweep_figure_geometry(rep, paths, sfg_counts)
     check_sweep_axis_scale(rep, paths, sas_counts)
     check_figure_legend_binding(rep, paths, flb_counts)
+    check_figure_x_scale(rep, paths, fxs_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -25505,6 +25595,7 @@ def main(argv=None):
     sfg_counts = []
     sas_counts = []
     flb_counts = []
+    fxs_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -25862,7 +25953,8 @@ def main(argv=None):
         rfc_counts=rfc_counts,
         sfg_counts=sfg_counts,
         sas_counts=sas_counts,
-        flb_counts=flb_counts)
+        flb_counts=flb_counts,
+        fxs_counts=fxs_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -26466,6 +26558,8 @@ def main(argv=None):
     print(f"figure-legend-binding: {flb_counts[0]} figure(s) read, {flb_counts[1]} legend(s) "
           f"read, {flb_counts[2]} naming their own curve, {flb_counts[3]} naming another, "
           f"{flb_counts[4]} whose legend matches its curve count")
+    print(f"figure-x-scale: {fxs_counts[0]} figure(s) read, {fxs_counts[1]} label(s) read, "
+          f"{fxs_counts[2]} on the scale their own ticks draw, {fxs_counts[3]} off it")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
