@@ -17698,6 +17698,97 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+_A218_PROP = re.compile(r"提案：`([^`]*)`\s*·\s*agent `([^`]*)`")
+_A218_REF = re.compile(r"基线 commit：`[^`]+`（ref `([^`]+)`）")
+_A218_TIME = re.compile(r"合入时间：([^\s]+)")
+
+
+def check_version_readme_identity(rep, paths, vid_counts=None):
+    """A218: the identity a snapshot README prints must be the identity it was cut from.
+
+    Besides its numbers, each ``versions/vNNN/README.md`` names the release it
+    describes: the proposal that was approved, the agent that filed it, the ref the
+    baseline was taken from and the minute the release was cut.  A215 re-derives the
+    run, the two commit prefixes, the index, the cumulative product, the accuracy,
+    the CV and the case table, but these four fields were never re-read, so a README
+    could credit a proposal from another cycle, name an agent the row does not carry,
+    or place the release in a minute the bundle was not written.
+
+    The arm re-derives each field from the bundle's own ``manifest.json`` -- the
+    proposal id and the agent as recorded (an empty agent is printed as the em dash
+    the writer uses for it), the baseline ref, and ``created_at`` -- and requires the
+    README to print exactly that.  A bundle with no README or no readable manifest is
+    skipped, because the bundle is frozen history.
+
+    ``vid_counts`` is [bundle(s) read, field(s) compared, field(s) that match,
+    field(s) the README and the bundle disagree on].
+    """
+    vid_counts = vid_counts if vid_counts is not None else []
+    vid_counts[:] = [0, 0, 0, 0]
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    for name in sorted(os.listdir(vroot)):
+        vdir = os.path.join(vroot, name)
+        readme = os.path.join(vdir, "README.md")
+        man_path = os.path.join(vdir, "manifest.json")
+        if not os.path.isdir(vdir) or not os.path.isfile(readme):
+            continue
+        try:
+            with open(readme, encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            continue
+        try:
+            with open(man_path, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        vid_counts[0] += 1
+        problems = []
+        claims = []
+        m = _A218_PROP.search(text)
+        if m is None:
+            problems.append("the header no longer names the proposal and the agent")
+        else:
+            agent = manifest.get("agent")
+            claims.append(("proposal id", m.group(1), manifest.get("proposal_id")))
+            claims.append(("agent", m.group(2),
+                           agent if agent else "\u2014"))
+        m = _A218_REF.search(text)
+        if m is None:
+            problems.append("the header no longer names the ref the baseline was taken from")
+        else:
+            claims.append(("baseline ref", m.group(1), manifest.get("baseline_ref")))
+        m = _A218_TIME.search(text)
+        if m is None:
+            problems.append("the header no longer names the minute the release was cut")
+        else:
+            claims.append(("merged at", m.group(1), manifest.get("created_at")))
+        for label, printed, want in claims:
+            if not isinstance(want, str) or not want:
+                problems.append("the manifest holds no %s to quote" % label)
+                continue
+            vid_counts[1] += 1
+            if printed == want:
+                vid_counts[2] += 1
+            else:
+                problems.append("%s prints %r but the bundle holds %r"
+                                % (label, printed, want))
+        vid_counts[3] += len(problems)
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A218-readme-identity",
+            "benchmarks/results/versions/%s credits a proposal, an agent or a minute its own "
+            "manifest does not carry -- %s; A215 re-derives the README's numbers but the fields "
+            "that say which cycle the page is about were never re-read, so a page crediting "
+            "another cycle's proposal reads exactly like a correct one -- the bundle is frozen, "
+            "so the drift stays advisory" % (name, "; ".join(problems[:5])),
+            readme, loc(readme, "提案"))
+
+
 _A217_BUTTON = re.compile(r'<button([^>]*?)data-filter="([^"]*)"[^>]*>([^<]*)</button>')
 _A217_ROW = re.compile(r'<tr id="cycle-[^"]*" class="row ([a-z]+)"')
 _A217_LABEL = {"accepted": "合入", "rejected": "否决", "inconclusive": "不确定"}
@@ -21443,7 +21534,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         mcase_counts=None,
         rquot_counts=None,
         vaxis_counts=None,
-        vfilter_counts=None):
+        vfilter_counts=None,
+        vid_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -21970,6 +22062,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_readme_quotes(rep, paths, rquot_counts)
     check_version_dashboard_axis(rep, paths, vaxis_counts)
     check_version_dashboard_filters(rep, paths, vfilter_counts)
+    check_version_readme_identity(rep, paths, vid_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -22094,6 +22187,7 @@ def main(argv=None):
     rquot_counts = []
     vaxis_counts = []
     vfilter_counts = []
+    vid_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -22410,7 +22504,8 @@ def main(argv=None):
         mcase_counts=mcase_counts,
         rquot_counts=rquot_counts,
         vaxis_counts=vaxis_counts,
-        vfilter_counts=vfilter_counts)
+        vfilter_counts=vfilter_counts,
+        vid_counts=vid_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -22892,6 +22987,9 @@ def main(argv=None):
     print(f"dashboard-filters: {vfilter_counts[0]} bundle(s) read, {vfilter_counts[1]} button(s) "
           f"read, {vfilter_counts[2]} claim(s) checked, "
           f"{vfilter_counts[3]} button(s) the board's own rows do not support")
+    print(f"readme-identity: {vid_counts[0]} bundle(s) read, {vid_counts[1]} field(s) compared, "
+          f"{vid_counts[2]} field(s) that match the bundle, "
+          f"{vid_counts[3]} field(s) the README and the bundle disagree on")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
