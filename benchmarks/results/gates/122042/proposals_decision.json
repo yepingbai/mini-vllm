@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "122042-env-geometry",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "55fd5b55",
+ "branch": "bench-dev-improved-122042-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_env_geometry.py",
+  "README.md",
+  "benchmarks/results/gates/122042/no_gate.json",
+  "benchmarks/results/gates/122042/proposals_decision.json",
+  "benchmarks/results/gates/122042/pytest.json",
+  ".orchestrator/proposals/122042/",
+  "benchmarks/ledger/122042.json"
+ ],
+ "cycle": "122042",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "env.json describes the box the numbers came from, but nothing asked whether its own CPU and KV numbers agree with each other. 1 document read, 3 values recomputed, 0 incoherent.",
+ "one_variable": "one variable: env.json's own CPU and KV geometry must close. A196 reads benchmarks/results/env.json and recomputes three closures from that document alone: cpus.physical <= cpus.logical, cpus.affinity <= cpus.logical, and extra.kvcache.tokens_capacity == block_size * num_blocks. A field the document omits, or carries as a non-number, is skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "122042-env-geometry",
+  "filed": [
+   "122042-env-geometry"
+  ],
+  "record": "benchmarks/results/gates/122042/proposals_decision.json"
+ },
+ "reason": "one variable: env.json's own CPU and KV geometry must close. A196 reads benchmarks/results/env.json and recomputes three closures from that document alone: cpus.physical <= cpus.logical, cpus.affinity <= cpus.logical, and extra.kvcache.tokens_capacity == block_size * num_blocks. A field the document omits, or carries as a non-number, is skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/122042/pytest.json",
+  "baseline": 2901,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A196 (env.json's CPU and KV geometry must close); the rest of the archive is unchanged.",
+  "passed": 2913,
+  "raw": "2913 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_env_geometry.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

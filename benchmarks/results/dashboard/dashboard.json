@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T12:13:32+0800",
+ "generated_at": "2026-12-05T12:21:48+0800",
  "git": {
-  "branch": "bench-dev-improved-121056-agent1",
-  "head_sha": "6fe52233",
-  "head_subject": "bench(121056): A195 holds env.json, hw.json and each gate's provenance to one machine"
+  "branch": "bench-dev-improved-122042-agent1",
+  "head_sha": "b679c92a",
+  "head_subject": "bench(122042): A196 makes env.json's CPU and KV geometry close"
  },
  "summary": {
-  "cycles": 603,
+  "cycles": 604,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7247,6 +7247,18 @@
    "n": 603,
    "run_id": "121056",
    "created_at": "2026-12-05T12:13:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 604,
+   "run_id": "122042",
+   "created_at": "2026-12-05T12:21:47+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
