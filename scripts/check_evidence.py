@@ -17756,6 +17756,90 @@ def _a263_shows(shown, value, digits):
     return abs(shown - value) <= 0.5 * 10 ** -digits * 1.0001
 
 
+def check_test_arm_declared(rep, paths, tad_counts=None):
+    """A272: a test that pins the checker must name an arm it declares.
+
+    A271 requires the arm a test names to be one some ``add`` call emits, which
+    catches a renumbered arm.  It does not require the id to be a *declared* arm:
+    a test that names an id only ever emitted as a companion tag, or one a
+    rewritten arm reports under while its own docstring says something else, still
+    resolves.  The tests that import this module and open with an arm are the ones
+    claiming to pin an invariant, so the id they name must be the one a ``check_*``
+    docstring declares -- otherwise the test advertises a pin on an arm whose
+    documentation, reports and test no longer describe the same thing.
+
+    The arm parses the module's own source for the arm ids its check docstrings
+    declare, then reads the docstring and imports of each ``tests/test_*.py`` that
+    imports this module, and requires the named arm to be one of them.  A test
+    that imports nothing, or names no arm, makes no claim and is skipped; the
+    files are committed code, so a finding stays advisory.
+
+    ``tad_counts`` is [test file(s) importing the checker and naming an arm,
+    naming a declared arm, naming none of them].
+    """
+    tad_counts = tad_counts if tad_counts is not None else []
+    tad_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    tests = os.path.join(repo, "tests")
+    if not os.path.isfile(source) or not os.path.isdir(tests):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    claimed = re.compile(r"^(A\d{2,3})\b")
+    declared = set()
+    for node in tree.body:
+        if not (isinstance(node, ast.FunctionDef) and node.name.startswith("check_")):
+            continue
+        found = claimed.match((ast.get_docstring(node) or "").strip())
+        if found:
+            declared.add(found.group(1))
+    if not declared:
+        return
+    try:
+        names = sorted(n for n in os.listdir(tests)
+                       if n.startswith("test_") and n.endswith(".py"))
+    except OSError:
+        return
+    for name in names:
+        path = os.path.join(tests, name)
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                module = ast.parse(f.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        imports = False
+        for node in ast.walk(module):
+            if isinstance(node, ast.Import):
+                if any(alias.name == "check_evidence" for alias in node.names):
+                    imports = True
+            elif isinstance(node, ast.ImportFrom) and node.module == "check_evidence":
+                imports = True
+        if not imports:
+            continue
+        found = claimed.match((ast.get_docstring(module) or "").strip())
+        if not found:
+            continue
+        arm = found.group(1)
+        tad_counts[0] += 1
+        if arm in declared:
+            tad_counts[1] += 1
+            continue
+        tad_counts[2] += 1
+        add(rep, "scripts", "WARN", "A272-test-arm-declared",
+            "tests/%s imports scripts/check_evidence.py and documents %s, but no check_* docstring "
+            "declares that arm any more; the test claims to pin an invariant whose own documentation "
+            "names something else, so the arm, its reports and its test no longer describe one thing "
+            "-- the files are committed code, so the finding stays advisory" % (name, arm),
+            path, loc(path, '"""') or 1)
+
+
 def check_test_arm_binding(rep, paths, tab_counts=None):
     """A271: a test module's arm id must be one the checker actually emits.
 
@@ -25728,7 +25812,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None,
         vrq_counts=None, ckr_counts=None, ctw_counts=None, aie_counts=None,
         crr_counts=None, car_counts=None, cpr_counts=None,
-        ccf_counts=None, tab_counts=None):
+        ccf_counts=None, tab_counts=None, tad_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26313,6 +26397,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_counter_parameter(rep, paths, cpr_counts)
     check_counter_cell_fill(rep, paths, ccf_counts)
     check_test_arm_binding(rep, paths, tab_counts)
+    check_test_arm_declared(rep, paths, tad_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26492,6 +26577,7 @@ def main(argv=None):
     cpr_counts = []
     ccf_counts = []
     tab_counts = []
+    tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -26861,7 +26947,8 @@ def main(argv=None):
         car_counts=car_counts,
         cpr_counts=cpr_counts,
         ccf_counts=ccf_counts,
-        tab_counts=tab_counts)
+        tab_counts=tab_counts,
+        tad_counts=tad_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27494,6 +27581,8 @@ def main(argv=None):
           f"{ccf_counts[2]} arm(s) writing every cell, {ccf_counts[3]} leaving one unwritten")
     print(f"test-arm-binding: {tab_counts[0]} test file(s) naming an arm, "
           f"{tab_counts[1]} resolved in the module, {tab_counts[2]} naming nothing")
+    print(f"test-arm-declared: {tad_counts[0]} test file(s) importing the checker and naming an arm, "
+          f"{tad_counts[1]} naming a declared arm, {tad_counts[2]} naming none")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
