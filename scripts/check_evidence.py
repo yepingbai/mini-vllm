@@ -17698,6 +17698,87 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+_A219_PASS = re.compile(r"(\d+) passed")
+_A219_FAIL = re.compile(r"(\d+) failed")
+
+
+def check_pytest_summary_copy(rep, paths, smcopy_counts=None):
+    """A219: the pytest summary a gate artifact quotes must be the run it records.
+
+    A gate directory's ``pytest.json`` carries the numbers the release gate reads --
+    ``passed``, ``failed`` and their siblings -- and, on most rows, ``raw``: the
+    summary line pytest printed.  A48 binds the recorded numbers to each other and
+    A53 binds the artifact's citation of the file, but nothing re-reads the line
+    itself, so a file can quote a summary from a different suite, an earlier cycle
+    or a hand-written string while the numbers beside it still read as one green run.
+
+    The arm parses the quoted line and requires the counts it names to be the counts
+    the file records: every file must quote a passed count equal to ``passed``, and a
+    file that records ``failed`` must quote that number -- no failure when it is zero
+    and the same count when it is not.  A file with no ``raw`` line, or one whose
+    line names no passed count, is left to the arms that own the recorded numbers,
+    because the archive keeps rows in shapes that never quoted a summary.
+
+    ``smcopy_counts`` is [file(s) with a quoted summary, count(s) compared, count(s)
+    that match the recorded number, count(s) the line and the file disagree on].
+    """
+    smcopy_counts = smcopy_counts if smcopy_counts is not None else []
+    smcopy_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        rec = os.path.join(gates, name, "pytest.json")
+        if not os.path.isfile(rec):
+            continue
+        try:
+            with open(rec, encoding="utf-8") as f:
+                payload = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        raw = payload.get("raw")
+        if not isinstance(raw, str):
+            continue
+        smcopy_counts[0] += 1
+        problems = []
+        claims = []
+        m = _A219_PASS.search(raw)
+        if m is None:
+            problems.append("the quoted summary names no passed count")
+        else:
+            claims.append(("passed", int(m.group(1)), payload.get("passed")))
+            m = _A219_FAIL.search(raw)
+            quoted = int(m.group(1)) if m else 0
+            if "failed" in payload:
+                claims.append(("failed", quoted, payload.get("failed")))
+        for label, quoted, recorded in claims:
+            if not isinstance(recorded, int) or isinstance(recorded, bool):
+                problems.append("the file records no %s count to compare" % label)
+                continue
+            smcopy_counts[1] += 1
+            if quoted == recorded:
+                smcopy_counts[2] += 1
+            else:
+                problems.append("the quoted summary names %d %s but the file records %d"
+                                % (quoted, label, recorded))
+        smcopy_counts[3] += len(problems)
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A219-pytest-summary",
+            "%s quotes a pytest summary its own numbers do not produce -- %s; A48 checks "
+            "the recorded numbers against each other and A53 checks what the artifact "
+            "cites, but the line itself was never re-read, so a file can quote a run of a "
+            "different suite and still read as one green summary -- the row is immutable, "
+            "so the drift stays advisory" % (name, "; ".join(problems[:4])),
+            rec, loc(rec, '"raw"'))
+
+
 _A218_PROP = re.compile(r"提案：`([^`]*)`\s*·\s*agent `([^`]*)`")
 _A218_REF = re.compile(r"基线 commit：`[^`]+`（ref `([^`]+)`）")
 _A218_TIME = re.compile(r"合入时间：([^\s]+)")
@@ -21535,7 +21616,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rquot_counts=None,
         vaxis_counts=None,
         vfilter_counts=None,
-        vid_counts=None):
+        vid_counts=None,
+        smcopy_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -22063,6 +22145,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_dashboard_axis(rep, paths, vaxis_counts)
     check_version_dashboard_filters(rep, paths, vfilter_counts)
     check_version_readme_identity(rep, paths, vid_counts)
+    check_pytest_summary_copy(rep, paths, smcopy_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -22188,6 +22271,7 @@ def main(argv=None):
     vaxis_counts = []
     vfilter_counts = []
     vid_counts = []
+    smcopy_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -22505,7 +22589,8 @@ def main(argv=None):
         rquot_counts=rquot_counts,
         vaxis_counts=vaxis_counts,
         vfilter_counts=vfilter_counts,
-        vid_counts=vid_counts)
+        vid_counts=vid_counts,
+        smcopy_counts=smcopy_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -22990,6 +23075,10 @@ def main(argv=None):
     print(f"readme-identity: {vid_counts[0]} bundle(s) read, {vid_counts[1]} field(s) compared, "
           f"{vid_counts[2]} field(s) that match the bundle, "
           f"{vid_counts[3]} field(s) the README and the bundle disagree on")
+    print(f"pytest-summary: {smcopy_counts[0]} file(s) with a quoted summary, "
+          f"{smcopy_counts[1]} count(s) compared, {smcopy_counts[2]} count(s) that match "
+          f"the recorded number, {smcopy_counts[3]} count(s) the line and the file "
+          f"disagree on")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
