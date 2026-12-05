@@ -17735,6 +17735,98 @@ def _a230_round_cases(round_):
 A254_LANE_TOKENS = {"decode_b8": 128, "decode_b1": 16, "prefill_512": 1}
 
 
+def check_sweep_figure_geometry(rep, paths, sfg_counts=None):
+    """A257: a sweep figure's markers must sit on the line they annotate.
+
+    ``benchmarks/results/figs/s1_threads.svg``, ``s2_batch.svg`` and ``s3_prompt.svg``
+    are hand-written SVG: each draws its curve as a ``<polyline>`` and then a
+    ``<circle>`` per vertex so a reader can see where the measured points fall.
+    A90 only asks that the three files ship and stay free of matplotlib, and the
+    two arms on ``perf_abs``/``perf_trend`` read the trend pages, so nothing opens
+    these three.  A marker left behind after a rescale, or a vertex pushed outside
+    the axis frame by a wrong y scale, still renders as a picture: the circle is
+    the part a reader reads as "the measurement", and the line under it can say
+    something else while the file goes on looking like a chart.
+
+    The arm reads the axis frame from the two grey rules the figures draw (bottom
+    and left), pairs every ``<circle>`` with its polyline vertex in document order,
+    and requires the marker to sit within a twentieth of a unit of that vertex and
+    the vertex to fall inside the frame.  A figure that draws no frame, no polyline
+    or no marker makes no claim and is counted apart; the pictures are committed
+    artifacts, so a finding stays advisory.  A tree with no ledger root stays
+    silent, so the archive stays portable.
+
+    ``sfg_counts`` is [figure(s) read, vertex(es) drawn, marker(s) placed, markers
+    off their vertex, vertices outside the frame].
+    """
+    sfg_counts = sfg_counts if sfg_counts is not None else []
+    sfg_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    figs = os.path.join(repo, "benchmarks", "results", "figs")
+    if not os.path.isdir(figs):
+        return
+    pair = re.compile(r'x1="([-\d.]+)" y1="([-\d.]+)" x2="([-\d.]+)" y2="([-\d.]+)"')
+    for name in ("s1_threads", "s2_batch", "s3_prompt"):
+        path = os.path.join(figs, name + ".svg")
+        if not os.path.isfile(path):
+            continue  # A90 speaks for a promised figure that is gone
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                svg = f.read()
+        except OSError:
+            continue
+        rules = []
+        for rule in re.findall(r'<line[^>]*stroke="#9aa5b1"[^>]*>', svg):
+            m = pair.search(rule)
+            if m:
+                rules.append(tuple(float(x) for x in m.groups()))
+        bottom = [r for r in rules if r[1] == r[3] and r[0] < r[2]]
+        left = [r for r in rules if r[0] == r[2] and r[1] < r[3]]
+        if not bottom or not left:
+            continue
+        x0, y1 = bottom[0][0], bottom[0][1]
+        x1, y0 = bottom[0][2], left[0][1]
+        verts = []
+        for points in re.findall(r'<polyline points="([^"]+)"', svg):
+            for pt in points.split():
+                try:
+                    vx, vy = (float(v) for v in pt.split(","))
+                except ValueError:
+                    continue
+                verts.append((vx, vy))
+        marks = []
+        for cx, cy in re.findall(r'<circle cx="([-\d.]+)" cy="([-\d.]+)"', svg):
+            marks.append((float(cx), float(cy)))
+        if not verts or not marks:
+            continue
+        sfg_counts[0] += 1
+        sfg_counts[1] += len(verts)
+        sfg_counts[2] += len(marks)
+        for vx, vy in verts:
+            if vx < x0 - 0.05 or vx > x1 + 0.05 or vy < y0 - 0.05 or vy > y1 + 0.05:
+                sfg_counts[4] += 1
+                add(rep, "figs", "WARN", "A257-sweep-figure-geometry",
+                    "benchmarks/results/figs/%s.svg plots a vertex at (%r, %r) outside the "
+                    "axis frame %r..%r x %r..%r it draws; a point beyond the axes has no scale "
+                    "under it, so the picture shows a measurement the grid cannot read -- the "
+                    "figure is a committed artifact, so the finding stays advisory"
+                    % (name, vx, vy, x0, x1, y0, y1),
+                    path, loc(path, "<polyline"))
+        for (vx, vy), (cx, cy) in zip(verts, marks):
+            if abs(vx - cx) > 0.05 or abs(vy - cy) > 0.05:
+                sfg_counts[3] += 1
+                add(rep, "figs", "WARN", "A257-sweep-figure-geometry",
+                    "benchmarks/results/figs/%s.svg places a marker at (%r, %r) but the line it "
+                    "annotates passes through (%r, %r); the circle is what a reader reads as the "
+                    "measured point and the line is the curve between the points, and nothing "
+                    "compares the two -- the figure is a committed artifact, so the finding stays "
+                    "advisory" % (name, cx, cy, vx, vy),
+                    path, loc(path, "<circle"))
+
+
 def check_request_finish_closure(rep, paths, rfc_counts=None):
     """A256: a request that stopped on length must have used the whole cap.
 
@@ -24514,7 +24606,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rsr_counts=None,
         rcf_counts=None,
         rlt_counts=None,
-        ssq_counts=None, rfc_counts=None):
+        ssq_counts=None, rfc_counts=None, sfg_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -25086,6 +25178,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_raw_lane_tokens(rep, paths, rlt_counts)
     check_suite_summary_quote(rep, paths, ssq_counts)
     check_request_finish_closure(rep, paths, rfc_counts)
+    check_sweep_figure_geometry(rep, paths, sfg_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -25248,6 +25341,7 @@ def main(argv=None):
     rlt_counts = []
     ssq_counts = []
     rfc_counts = []
+    sfg_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -25602,7 +25696,8 @@ def main(argv=None):
         rcf_counts=rcf_counts,
         rlt_counts=rlt_counts,
         ssq_counts=ssq_counts,
-        rfc_counts=rfc_counts)
+        rfc_counts=rfc_counts,
+        sfg_counts=sfg_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -26198,6 +26293,9 @@ def main(argv=None):
           f"{rfc_counts[1]} using one the runner emits, {rfc_counts[2]} using another; "
           f"{rfc_counts[3]} stopping on length, {rfc_counts[4]} landing on the trace's cap, "
           f"{rfc_counts[5]} stopping short of it")
+    print(f"sweep-figure-geometry: {sfg_counts[0]} figure(s) read, {sfg_counts[1]} vertex(es) "
+          f"drawn, {sfg_counts[2]} marker(s) placed, {sfg_counts[3]} marker(s) off their "
+          f"vertex, {sfg_counts[4]} vertex(es) outside the frame")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
