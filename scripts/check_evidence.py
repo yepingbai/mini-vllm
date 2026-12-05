@@ -17732,6 +17732,94 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_gate_round_list_pair(rep, paths, grlp_counts=None):
+    """A245: the two artifacts of one gate run must record the same rounds.
+
+    A gate directory that ran the timed gate keeps ``gate.json`` and the
+    ``comparison.json`` it was computed from, and both carry a ``rounds`` list -- one
+    round per alternating sample.  A241 sets the two verdicts against each other and A230
+    the round *ratios* inside one comparison, but the lists themselves are never counted
+    side by side: one file can record four rounds and the other three, or label them in a
+    different order, and every arm stays green because each one walks a single list.
+
+    The arm reads each directory that ships both artifacts with a list under ``rounds``
+    and requires the two lists to be the same length -- a bare number is one round and the
+    length is the whole claim -- and, when the lists hold round objects, their per-round
+    labels -- ``round``, ``order`` and ``start_order``, whichever both sides carry -- to
+    agree item by item.  The per-round ``perf_index`` is left out on purpose: ``gate.json``
+    rounds it to four decimals and the comparison keeps the full float, so a difference
+    there is the writer's formatting rather than a second measurement.  A directory whose
+    lists hold no round objects makes no claim and is counted apart; a tree with no ledger
+    root and no gate root stays silent, so the archive stays portable.
+
+    ``grlp_counts`` is [directory(ies) shipping two round lists, pair(s) that close,
+    pair(s) whose length differs, pair(s) whose labels differ].
+    """
+    grlp_counts = grlp_counts if grlp_counts is not None else []
+    grlp_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        gpath = os.path.join(gates, name, "gate.json")
+        cpath = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(gpath) or not os.path.isfile(cpath):
+            continue
+        try:
+            with open(gpath, encoding="utf-8") as f:
+                gate = json.load(f)
+            with open(cpath, encoding="utf-8") as f:
+                comp = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(gate, dict) or not isinstance(comp, dict):
+            continue
+        glist, clist = gate.get("rounds"), comp.get("rounds")
+        if not isinstance(glist, list) or not isinstance(clist, list):
+            continue
+        if not glist or not clist:
+            continue
+        if isinstance(glist[0], dict) != isinstance(clist[0], dict):
+            continue
+        objects = isinstance(glist[0], dict)
+        grlp_counts[0] += 1
+        if len(glist) != len(clist):
+            grlp_counts[2] += 1
+            add(rep, name, "WARN", "A245-gate-round-list-pair",
+                f"benchmarks/results/gates/{name}/gate.json records {len(glist)} round(s) "
+                f"but the comparison.json beside it records {len(clist)}; A241 sets the two "
+                "verdicts against each other and A230 walks the ratios inside one list, so "
+                "the lists themselves were never counted side by side and a reader cannot "
+                "tell which rounds the run actually took -- the artifact is immutable, so "
+                "the split stays advisory", gpath, loc(gpath, '"rounds"'))
+            continue
+        split = []
+        for i, (left, right) in enumerate(zip(glist, clist)):
+            if not objects:
+                continue  # a bare number is one round; the length is the whole claim
+            for key in ("round", "order", "start_order"):
+                if key in left and key in right and left[key] != right[key]:
+                    split.append(f"round {i + 1} {key} {left[key]!r} vs {right[key]!r}")
+        if split:
+            grlp_counts[3] += 1
+            add(rep, name, "WARN", "A245-gate-round-list-pair",
+                f"benchmarks/results/gates/{name} keeps two round lists for one run that do "
+                f"not line up: {split[0]}; the two artifacts disagree about which round came "
+                "first or how it was sampled, so a reader replaying one file cannot find the "
+                "same order in the other -- the artifact is immutable, so the split stays "
+                "advisory", cpath, loc(cpath, '"rounds"'))
+            continue
+        grlp_counts[1] += 1
+
+
 def check_suite_artifact_resolution(rep, paths, sres_counts=None):
     """A244: the artifact a record read its suite from must be the file in its own directory.
 
@@ -23651,7 +23739,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gvpair_counts=None,
         gspair_counts=None,
         ngpar_counts=None,
-        sres_counts=None):
+        sres_counts=None,
+        grlp_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -24211,6 +24300,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_suite_pair(rep, paths, gspair_counts)
     check_no_gate_parity(rep, paths, ngpar_counts)
     check_suite_artifact_resolution(rep, paths, sres_counts)
+    check_gate_round_list_pair(rep, paths, grlp_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -24361,6 +24451,7 @@ def main(argv=None):
     gspair_counts = []
     ngpar_counts = []
     sres_counts = []
+    grlp_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -24703,7 +24794,8 @@ def main(argv=None):
         gvpair_counts=gvpair_counts,
         gspair_counts=gspair_counts,
         ngpar_counts=ngpar_counts,
-        sres_counts=sres_counts)
+        sres_counts=sres_counts,
+        grlp_counts=grlp_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -25267,6 +25359,9 @@ def main(argv=None):
     print(f"suite-artifact-resolution: {sres_counts[0]} record(s) naming an artifact, "
           f"{sres_counts[1]} that resolve to their own pytest.json, {sres_counts[2]} naming another path, "
           f"{sres_counts[3]} whose file is gone")
+    print(f"gate-round-list-pair: {grlp_counts[0]} directory(ies) keeping two round lists, "
+          f"{grlp_counts[1]} that record the same rounds, {grlp_counts[2]} whose length differs, "
+          f"{grlp_counts[3]} whose labels differ")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
