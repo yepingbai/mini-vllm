@@ -17698,6 +17698,132 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+_A208_DASH = "\u2014"
+
+
+def check_trend_table_cells(rep, paths, tcell_counts=None):
+    """A208: every number a trend table row prints must be its ledger row's.
+
+    ``benchmarks/results/PERF_TREND.md`` renders one row per ledger entry: the
+    run it names, when it ran, the decision, the perf_index, the three case
+    measurements as ``base  \u2192  cand`` pairs, and the accuracy count.  A192
+    re-derives the page's *headline* from its own rows and requires the row count
+    to equal the number of ledger entries, but nothing reads the cells: a row
+    whose index, decision or measurement pair silently keeps an older value
+    still adds up as a row, and the page is the table a reader quotes.
+
+    The arm resolves each row's run_id to a ledger row and recomputes every cell
+    from it -- the decision verbatim, the index to three decimals (``\u2014``
+    exactly when the row carries none), the timestamp as the row's creation time,
+    the accuracy cell as the row's ``exact/total``, and each case pair from the
+    row's own ``baseline``/``candidate`` numbers in the page's precision (two
+    decimals for tok/s, whole milliseconds for prefill, ``\u2014 \u2192 \u2014``
+    when the row has no metrics).  A row naming a run the ledger does not hold is
+    counted as disagreeing rather than skipped.  A page without a table, or with
+    no parseable rows, is skipped; the page is generated history.
+
+    ``tcell_counts`` is [row(s) read, row(s) resolved to a ledger row, cell(s)
+    recomputed, cell(s) the table and the row disagree on].
+    """
+    tcell_counts = tcell_counts if tcell_counts is not None else []
+    tcell_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    page = os.path.join(repo, "benchmarks", "results", "PERF_TREND.md")
+    if not os.path.isfile(page):
+        return
+    try:
+        with open(page, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return
+    rows = {}
+    for name in sorted(os.listdir(root)):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(root, name)
+        try:
+            with open(path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict) and isinstance(row.get("run_id"), str):
+            rows[row["run_id"]] = row
+    cases = (("decode_b1", "primary_tok_s", "%.2f"),
+             ("decode_b8", "decode_tok_s", "%.2f"),
+             ("prefill_512", "ttft_p50_ms", "%.0f"))
+    problems = []
+    for line in lines:
+        if not line.startswith("| ") or line.startswith("| #") or line.startswith("| ---"):
+            continue
+        cells = [c.strip() for c in line.split("|")]
+        if len(cells) < 10:
+            continue
+        run_id = cells[2].strip("`")
+        tcell_counts[0] += 1
+        row = rows.get(run_id)
+        if not isinstance(row, dict):
+            tcell_counts[2] += 1
+            tcell_counts[3] += 1
+            problems.append("row `%s` names a run the ledger does not hold" % run_id)
+            continue
+        tcell_counts[1] += 1
+        drift = []
+        tcell_counts[2] += 1
+        if cells[4] != row.get("decision"):
+            drift.append("decision %r is not the row's %r"
+                         % (cells[4], row.get("decision")))
+        tcell_counts[2] += 1
+        index = row.get("perf_index")
+        if isinstance(index, (int, float)) and not isinstance(index, bool) \
+                and math.isfinite(index):
+            if cells[5] != "%.3f" % float(index):
+                drift.append("perf_index %r is not the row's %.3f" % (cells[5], float(index)))
+        elif cells[5] != _A208_DASH:
+            drift.append("perf_index %r is printed but the row carries none" % cells[5])
+        tcell_counts[2] += 1
+        created = row.get("created_at")
+        if not isinstance(created, str) or not cells[3] or not created.startswith(cells[3]):
+            drift.append("timestamp %r is not the row's %r" % (cells[3], created))
+        tcell_counts[2] += 1
+        accuracy = row.get("accuracy") if isinstance(row.get("accuracy"), dict) else {}
+        stated = "%s/%s" % (accuracy.get("exact"), accuracy.get("total"))
+        if cells[9] != stated:
+            drift.append("accuracy %r is not the row's %r" % (cells[9], stated))
+        metrics = row.get("metrics") if isinstance(row.get("metrics"), dict) else {}
+        for offset, (case, field, fmt) in enumerate(cases):
+            tcell_counts[2] += 1
+            block = metrics.get(case) if isinstance(metrics.get(case), dict) else {}
+            base = block.get("baseline") if isinstance(block.get("baseline"), dict) else {}
+            cand = block.get("candidate") if isinstance(block.get("candidate"), dict) else {}
+            before = base.get(field)
+            after = cand.get(field)
+            if not isinstance(before, (int, float)) or isinstance(before, bool) \
+                    or not isinstance(after, (int, float)) or isinstance(after, bool):
+                expected = "%s \u2192 %s" % (_A208_DASH, _A208_DASH)
+            else:
+                expected = (fmt + " \u2192 " + fmt) % (float(before), float(after))
+            cell = cells[6 + offset]
+            if cell != expected:
+                drift.append("%s cell %r is not the row's %r" % (case, cell, expected))
+        if not drift:
+            continue
+        tcell_counts[3] += len(drift)
+        problems.extend("`%s`: %s" % (run_id, d) for d in drift)
+        if len(problems) >= 8:
+            break
+    if not tcell_counts[0] or not problems:
+        return
+    add(rep, "doc", "WARN", "A208-trend-cells",
+        "benchmarks/results/PERF_TREND.md prints cells its own ledger rows do not hold -- %s; "
+        "A192 re-reads only the headline and the row count, so a row that keeps an older "
+        "index, decision or measurement pair still adds up as a row and is the table a "
+        "reader quotes -- the page is generated history, so the drift stays advisory"
+        % "; ".join(problems[:6]), page, 1)
+
+
 def check_trend_point_curve(rep, paths, tcurve_counts=None):
     """A207: a curve point's ordinal and cumulative must be what the series produces.
 
@@ -20311,7 +20437,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vratio_counts=None,
         vcum_counts=None,
         tpoint_counts=None,
-        tcurve_counts=None):
+        tcurve_counts=None,
+        tcell_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -20829,6 +20956,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_cumulative_chain(rep, paths, vcum_counts)
     check_trend_point_rows(rep, paths, tpoint_counts)
     check_trend_point_curve(rep, paths, tcurve_counts)
+    check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -20958,6 +21086,7 @@ def main(argv=None):
     vcum_counts = []
     tpoint_counts = []
     tcurve_counts = []
+    tcell_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -21248,7 +21377,8 @@ def main(argv=None):
         vratio_counts=vratio_counts,
         vcum_counts=vcum_counts,
         tpoint_counts=tpoint_counts,
-        tcurve_counts=tcurve_counts)
+        tcurve_counts=tcurve_counts,
+        tcell_counts=tcell_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -21718,6 +21848,10 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"trend-cells: {tcell_counts[0]} row(s) read, "
+          f"{tcell_counts[1]} resolved to a ledger row, "
+          f"{tcell_counts[2]} cell(s) recomputed, "
+          f"{tcell_counts[3]} the table and the row disagree on")
     print(f"trend-curve: {tcurve_counts[0]} point(s) read, "
           f"{tcurve_counts[1]} ordinal(s) checked, "
           f"{tcurve_counts[2]} cumulative(s) recomputed, "
