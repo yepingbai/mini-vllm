@@ -5261,6 +5261,7 @@ def check_test_suite_arithmetic(rep, paths, tsarith_counts=None):
             with open(rec, encoding="utf-8") as f:
                 d = json.load(f)
         except (OSError, ValueError, AttributeError):
+            tsarith_counts[3] += 1
             continue
         if not isinstance(d, dict):
             continue
@@ -17755,6 +17756,97 @@ def _a263_shows(shown, value, digits):
     return abs(shown - value) <= 0.5 * 10 ** -digits * 1.0001
 
 
+def check_counter_cell_fill(rep, paths, ccf_counts=None):
+    """A270: every cell a counter opens must be written by its arm.
+
+    An arm resets its counter to a fixed number of zeros and then increments the
+    cells it measured; ``print`` renders them all.  A268 requires the documented
+    arity to match that reset and A267 requires the list to be rendered, but
+    nothing requires each cell to be *written*: a slot the arm opens, renders and
+    never assigns reports a zero forever, so the summary presents a measurement
+    of zero where the arm in fact measured nothing at all.
+
+    The arm parses the module's own source, takes the cells each check's counter
+    reset opens, and requires every index to be assigned somewhere in that same
+    function -- by an increment, a plain subscript store, or a reassignment of
+    the whole list.  An arm that opens no counter makes no claim and is skipped;
+    the source is committed code, so a finding stays advisory.
+
+    ``ccf_counts`` is [arm(s) opening a counter, cell(s) opened, arm(s) writing
+    every cell, arm(s) leaving a cell unwritten].
+    """
+    ccf_counts = ccf_counts if ccf_counts is not None else []
+    ccf_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    for node in tree.body:
+        if not (isinstance(node, ast.FunctionDef) and node.name.startswith("check_")):
+            continue
+        seen = set()
+        for opened in ast.walk(node):
+            if not isinstance(opened, ast.Assign):
+                continue
+            if not (len(opened.targets) == 1 and isinstance(opened.value, ast.List)):
+                continue
+            target = opened.targets[0]
+            if not (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name)
+                    and target.value.id.endswith("_counts") and isinstance(target.slice, ast.Slice)):
+                continue
+            name = target.value.id
+            if name in seen:
+                continue
+            seen.add(name)
+            slots = len(opened.value.elts)
+            written = set()
+            whole = False
+            for inner in ast.walk(node):
+                if inner is opened:
+                    continue
+                if isinstance(inner, ast.Call):
+                    for arg in list(inner.args) + [k.value for k in inner.keywords]:
+                        if isinstance(arg, ast.Name) and arg.id == name:
+                            whole = True
+                if isinstance(inner, ast.AugAssign):
+                    targets = [inner.target]
+                elif isinstance(inner, ast.Assign):
+                    targets = inner.targets
+                else:
+                    continue
+                for sub in targets:
+                    if not (isinstance(sub, ast.Subscript) and isinstance(sub.value, ast.Name)
+                            and sub.value.id == name):
+                        continue
+                    if isinstance(sub.slice, ast.Slice):
+                        whole = True
+                    elif isinstance(sub.slice, ast.Constant) and isinstance(sub.slice.value, int):
+                        written.add(sub.slice.value)
+                    else:
+                        whole = True
+            missing = [] if whole else [i for i in range(slots) if i not in written]
+            ccf_counts[0] += 1
+            ccf_counts[1] += slots
+            if not missing:
+                ccf_counts[2] += 1
+                continue
+            ccf_counts[3] += 1
+            add(rep, "scripts", "WARN", "A270-counter-cell-fill",
+                "scripts/check_evidence.py opens %s in %s() with %d cell(s), but the arm never writes "
+                "cell(s) %s; a cell the summary renders and the arm never assigns reports a zero the "
+                "arm did not measure, so the report states a finding as a clean number -- the source "
+                "is committed code, so the finding stays advisory"
+                % (name, node.name, slots, ", ".join(str(i) for i in missing)),
+                source, loc(source, "%s[:] = [" % name) or 1)
+
 def check_counter_parameter(rep, paths, cpr_counts=None):
     """A269: the counter an arm documents must be a parameter it accepts.
 
@@ -25560,7 +25652,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None,
         flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None,
         vrq_counts=None, ckr_counts=None, ctw_counts=None, aie_counts=None,
-        crr_counts=None, car_counts=None, cpr_counts=None):
+        crr_counts=None, car_counts=None, cpr_counts=None,
+        ccf_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26143,6 +26236,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_counter_render(rep, paths, crr_counts)
     check_counter_arity(rep, paths, car_counts)
     check_counter_parameter(rep, paths, cpr_counts)
+    check_counter_cell_fill(rep, paths, ccf_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26320,6 +26414,7 @@ def main(argv=None):
     crr_counts = []
     car_counts = []
     cpr_counts = []
+    ccf_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -26687,7 +26782,8 @@ def main(argv=None):
         aie_counts=aie_counts,
         crr_counts=crr_counts,
         car_counts=car_counts,
-        cpr_counts=cpr_counts)
+        cpr_counts=cpr_counts,
+        ccf_counts=ccf_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27316,6 +27412,8 @@ def main(argv=None):
           f"{car_counts[3]} disagreeing")
     print(f"counter-parameter: {cpr_counts[0]} arm(s) documenting a counter, "
           f"{cpr_counts[1]} accepting it, {cpr_counts[2]} not")
+    print(f"counter-cell-fill: {ccf_counts[0]} counter(s) opened, {ccf_counts[1]} cell(s) opened, "
+          f"{ccf_counts[2]} arm(s) writing every cell, {ccf_counts[3]} leaving one unwritten")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
