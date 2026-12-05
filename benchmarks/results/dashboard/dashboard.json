@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T05:18:12+0800",
+ "generated_at": "2026-12-06T05:29:39+0800",
  "git": {
-  "branch": "bench-dev-improved-051535-agent1",
-  "head_sha": "082f7bcb",
-  "head_subject": "evidence: A288 require each module-level name to be bound once"
+  "branch": "bench-dev-improved-052732-agent1",
+  "head_sha": "a87ebca8",
+  "head_subject": "evidence: A289 require every block to end at its own jump"
  },
  "summary": {
-  "cycles": 703,
+  "cycles": 704,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8447,6 +8447,18 @@
    "n": 703,
    "run_id": "051535",
    "created_at": "2026-12-06T05:25:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 704,
+   "run_id": "052732",
+   "created_at": "2026-12-06T05:33:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
