@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T23:31:17+0800",
+ "generated_at": "2026-12-05T23:41:03+0800",
  "git": {
-  "branch": "bench-dev-improved-233002-r2-agent1",
-  "head_sha": "0cdcea09",
-  "head_subject": "evidence: A260 require a figure's x labels to lie on the scale its ticks draw"
+  "branch": "bench-dev-improved-234002-agent1",
+  "head_sha": "8dac59bf",
+  "head_subject": "evidence: A261 require every figure mark to draw inside the canvas it declares"
  },
  "summary": {
-  "cycles": 671,
+  "cycles": 672,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8063,6 +8063,18 @@
    "n": 671,
    "run_id": "233002-r2",
    "created_at": "2026-12-05T23:31:14+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 672,
+   "run_id": "234002",
+   "created_at": "2026-12-05T23:41:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
