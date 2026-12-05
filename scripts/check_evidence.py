@@ -17732,6 +17732,105 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_gate_suite_pair(rep, paths, gspair_counts=None):
+    """A242: the suite two artifacts of one gate directory report must be one suite.
+
+    A release-safety gate directory ships its decision twice -- ``no_gate.json``
+    carries a ``test_suite`` block and the ``pytest.json`` beside it carries the same
+    run at the top level -- and each copy is read by a different arm: A237 recomputes
+    the pass count from the decision record's own ``raw`` string, A239 does the same
+    for the pytest artifact, A240 closes ``new_tests`` against that artifact's own
+    pair and A48 the arithmetic inside one record.  Nothing compares the two records
+    to each other, so a directory can quote 3478 tests in the record the ledger reads
+    and 3408 in the artifact a reader opens, and every arm stays green because each
+    one only ever holds one file.
+
+    The arm reads each gate directory that ships both artifacts and requires the fields
+    that describe one run -- ``baseline``, ``passed``, ``failed`` and the pass count the
+    ``raw`` line names -- to agree on both sides, with numbers compared as numbers so
+    3478 and 3478.0 are one suite.  A record that publishes no count (``raw`` of
+    ``PENDING``, a zeroed ``passed``) and a directory whose suite reports failures (a
+    failed run has no single pass count, so its decision record holds the baseline the
+    run started from) make no joint claim and are counted apart, as is a pair missing one
+    side's value; a tree with no ledger root and no gate root stays silent, so the
+    archive stays portable.
+
+    ``gspair_counts`` is [directory(ies) shipping both artifacts, pair(s) that close,
+    pair(s) whose counts differ, pair(s) whose raw line names a different pass count].
+    """
+    gspair_counts = gspair_counts if gspair_counts is not None else []
+    gspair_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        npath = os.path.join(gates, name, "no_gate.json")
+        ppath = os.path.join(gates, name, "pytest.json")
+        if not os.path.isfile(npath) or not os.path.isfile(ppath):
+            continue
+        try:
+            with open(npath, encoding="utf-8") as f:
+                decid = json.load(f)
+            with open(ppath, encoding="utf-8") as f:
+                suite = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(decid, dict) or not isinstance(suite, dict):
+            continue
+        block = decid.get("test_suite")
+        if not isinstance(block, dict):
+            continue
+        failed = suite.get("failed")
+        if num(failed) and float(failed) > 0:
+            continue  # a failed run has no single pass count to compare
+        passed = block.get("passed")
+        if not num(passed) or float(passed) <= 0:
+            continue  # a record that publishes no count makes no suite claim
+        gspair_counts[0] += 1
+        split, words = [], []
+        for key in ("baseline", "passed", "failed"):
+            left, right = block.get(key), suite.get(key)
+            if not num(left) or not num(right):
+                continue
+            if float(left) != float(right):
+                split.append(f"{key} {left!r} vs {right!r}")
+        lraw, rraw = block.get("raw"), suite.get("raw")
+        lclaim = _A239_PASSED.search(lraw) if isinstance(lraw, str) else None
+        rclaim = _A239_PASSED.search(rraw) if isinstance(rraw, str) else None
+        if lclaim is not None and rclaim is not None and lclaim.group(1) != rclaim.group(1):
+            words.append("raw")
+        if split:
+            gspair_counts[2] += 1
+            add(rep, name, "WARN", "A242-gate-suite-pair",
+                f"benchmarks/results/gates/{name} reports one pytest run twice and the "
+                f"two copies disagree: no_gate.json's test_suite says {split[0]} against "
+                f"the pytest.json beside it ({len(split)} field(s) split); A237 and A239 "
+                "each recompute a count from the copy they open, so both stay green while "
+                "the ledger and the artifact a reader checks quote different suites -- "
+                "the artifact is immutable, so the split stays advisory",
+                npath, "")
+            continue
+        if words:
+            gspair_counts[3] += 1
+            add(rep, name, "WARN", "A242-gate-suite-pair",
+                f"benchmarks/results/gates/{name} keeps two pytest lines for one run that "
+                f"name different pass counts: no_gate.json's test_suite quotes {lraw!r} and "
+                f"the pytest.json beside it quotes {rraw!r}; the numeric fields agree, so "
+                "the two records look like one suite while the line each arm re-reads "
+                "credits a different number of tests -- the artifact is immutable, so the "
+                "split stays advisory", ppath, "")
+            continue
+        gspair_counts[1] += 1
+
+
 def check_gate_verdict_pair(rep, paths, gvpair_counts=None):
     """A241: the two artifacts of one gate directory must publish one verdict.
 
@@ -23409,7 +23508,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         accverdict_counts=None,
         pyraw_counts=None,
         pynew_counts=None,
-        gvpair_counts=None):
+        gvpair_counts=None,
+        gspair_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -23966,6 +24066,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_pytest_raw_copy(rep, paths, pyraw_counts)
     check_pytest_new_tests_arithmetic(rep, paths, pynew_counts)
     check_gate_verdict_pair(rep, paths, gvpair_counts)
+    check_gate_suite_pair(rep, paths, gspair_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -24113,6 +24214,7 @@ def main(argv=None):
     pyraw_counts = []
     pynew_counts = []
     gvpair_counts = []
+    gspair_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -24452,7 +24554,8 @@ def main(argv=None):
         accverdict_counts=accverdict_counts,
         pyraw_counts=pyraw_counts,
         pynew_counts=pynew_counts,
-        gvpair_counts=gvpair_counts)
+        gvpair_counts=gvpair_counts,
+        gspair_counts=gspair_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -25008,6 +25111,9 @@ def main(argv=None):
     print(f"gate-verdict-pair: {gvpair_counts[0]} directory(ies) shipping both artifacts, "
           f"{gvpair_counts[1]} that publish one verdict, {gvpair_counts[2]} whose index differs, "
           f"{gvpair_counts[3]} whose verdict or reasons differ")
+    print(f"gate-suite-pair: {gspair_counts[0]} directory(ies) reporting a suite twice, "
+          f"{gspair_counts[1]} that report one suite, {gspair_counts[2]} whose counts differ, "
+          f"{gspair_counts[3]} whose verbatim line differs")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
