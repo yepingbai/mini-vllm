@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "182001-r2-round-perf-index-closure",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "db50613a",
+ "branch": "bench-dev-improved-182001-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_round_perf_index_closure.py",
+  "README.md",
+  ".orchestrator/proposals/182001-r2/",
+  "benchmarks/results/gates/182001-r2/no_gate.json",
+  "benchmarks/results/gates/182001-r2/proposals_decision.json",
+  "benchmarks/results/gates/182001-r2/pytest.json",
+  "benchmarks/ledger/182001-r2.json"
+ ],
+ "cycle": "182001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "a four-round gate files, per round, the case ratios and the perf_index it thresholds against; the index is the geometric mean of those ratios, and no arm recomputed it. 60 rows / 240 rounds read, 240 close, 0 drift, 0 rounds making no claim.",
+ "one_variable": "one variable: every rounds[*].perf_index a ledger row files must equal the geometric mean of that round's own case ratios. A225 re-derives a comparison's ratios from the row's headline index and A223 re-reads that headline index against the artifact, but the per-round index a four-round gate reports -- the number it actually thresholds against min_perf_index -- was recomputed by no arm, so a round could report an index its own measurements do not produce. A230 reads 60 rows / 240 rounds: 240 close at abs_tol=1e-9, 0 do not, 0 make no claim. No threshold, no golden byte and no measurement path changed. Chosen over bundle manifest.files digests (hashless), the GATE_REGISTRY.md table (owned by A86/A89), row config vs artifact config (check_config_identity, 1333 leaf claims clean), accepted-row order vs version numbering (11 vs 11, drift 0, A87 owns), certificate accuracy case sets (check_accuracy_case_coverage/exact), checker-id docstring coverage (A197, only A43 unnamed) and rounds case keys vs golden perf cases (A226).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "182001-r2-round-perf-index-closure",
+  "filed": [
+   "182001-r2-round-perf-index-closure"
+  ],
+  "record": "benchmarks/results/gates/182001-r2/proposals_decision.json"
+ },
+ "reason": "every rounds[*].perf_index must equal the geometric mean of that round's own case ratios. A225 re-derives a comparison's ratios from the row's headline index, A223 re-reads the headline index against the artifact, and check_config_identity re-reads the config, but the per-round index printed beside the ratios it is built on was re-read by no arm: a round can report an index its own measurements do not produce -- a failing round filed as a passing one -- and the archive stays green. A230 recomputes prod(ratios)**(1/n) at abs_tol=1e-9 over 60 rows and 240 rounds: 240 close, 0 do not, 0 make no claim. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/182001-r2/pytest.json",
+  "baseline": 3310,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A230 (a round's perf_index must close over its own case ratios); the rest of the archive is unchanged.",
+  "passed": 3324,
+  "raw": "3324 passed, 1 warning"
+ },
+ "timed_path_proof": "no timed path touched: benchmarks/golden/, benchmarks/results/gates/ (except this cycle's own dir) and the engine/benchmark code are unchanged; the diff is check_evidence.py, one test file and README.md.",
+ "timed_path_untouched": true
+}
