@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T16:01:47+0800",
+ "generated_at": "2026-12-05T16:12:50+0800",
  "git": {
-  "branch": "bench-dev-improved-160002-r2-agent1",
-  "head_sha": "0713f261",
-  "head_subject": "bench(160002-r2): A217 re-reads a snapshot board's decision filter bar against its own rows"
+  "branch": "bench-dev-improved-161001-r2-agent1",
+  "head_sha": "a50074a6",
+  "head_subject": "bench(161001-r2): A218 re-derives the identity a snapshot README prints from its own manifest"
  },
  "summary": {
-  "cycles": 626,
+  "cycles": 627,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7523,6 +7523,18 @@
    "n": 626,
    "run_id": "160002-r2",
    "created_at": "2026-12-05T16:01:44+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 627,
+   "run_id": "161001-r2",
+   "created_at": "2026-12-05T16:12:18+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
