@@ -17698,6 +17698,83 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+def check_gate_filed_approval(rep, paths, filapp_counts=None):
+    """A220: the proposal a gate record approves must be one the same record filed.
+
+    A gate directory's ``proposals_decision.json`` records the work it considered and
+    the single proposal it approved.  A56 resolves the commit the approval claims to
+    have landed and A172/A176 bind the record's cycle, but nothing re-read the pair
+    itself: a record could approve a proposal it never lists among the ones filed --
+    another lane's, another cycle's, or a name that appears nowhere in the record --
+    and the approval would still read as a decision about this run's work.
+
+    The arm reads the filed list from either shape the archive keeps (``proposals``
+    dict and the top-level ``filed`` list of the lane records) and, where the record
+    names an approved proposal at all, requires that name to appear among the filed
+    ones.  A record that approves nothing (an empty name is how the writer spells
+    "no approval") is left alone, because a cycle may file proposals and land none.
+
+    ``filapp_counts`` is [record(s) with a filed list, record(s) naming an approved
+    proposal, approved proposal(s) the record also filed, approved proposal(s) it
+    did not file].
+    """
+    filapp_counts = filapp_counts if filapp_counts is not None else []
+    filapp_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        rec = os.path.join(gates, name, "proposals_decision.json")
+        if not os.path.isfile(rec):
+            continue
+        try:
+            with open(rec, encoding="utf-8") as f:
+                payload = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(payload, dict):
+            continue
+        filed = None
+        approved = None
+        inner = payload.get("proposals")
+        if isinstance(inner, dict):
+            filed = inner.get("filed")
+            approved = inner.get("approved")
+        if not isinstance(filed, list):
+            filed = payload.get("filed")
+            approved = None
+            if isinstance(filed, list):
+                for key in ("approved", "approved_proposal", "chosen", "approved_id"):
+                    if isinstance(payload.get(key), str):
+                        approved = payload[key]
+                        break
+                if approved is None and isinstance(payload.get("approved"), dict):
+                    approved = (payload["approved"].get("title")
+                                or payload["approved"].get("id"))
+        if not isinstance(filed, list):
+            continue
+        filapp_counts[0] += 1
+        if not isinstance(approved, str) or not approved.strip():
+            continue
+        filapp_counts[1] += 1
+        if approved in filed:
+            filapp_counts[2] += 1
+            continue
+        filapp_counts[3] += 1
+        add(rep, name, "WARN", "A220-filed-approval",
+            "%s approves a proposal its own record does not file -- it names %r but files "
+            "%d proposal(s) (%s); A56 resolves the commit the approval claims and A172/A176 "
+            "bind its cycle, but the pair was never re-read, so a record can approve another "
+            "lane's or another cycle's proposal and still read as a decision about this run "
+            "-- the row is immutable, so the drift stays advisory"
+            % (name, approved, len(filed), ", ".join(str(x) for x in filed[:3])),
+            rec, loc(rec, '"filed"'))
+
+
 _A219_PASS = re.compile(r"(\d+) passed")
 _A219_FAIL = re.compile(r"(\d+) failed")
 
@@ -21617,7 +21694,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vaxis_counts=None,
         vfilter_counts=None,
         vid_counts=None,
-        smcopy_counts=None):
+        smcopy_counts=None,
+        filapp_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -22146,6 +22224,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_dashboard_filters(rep, paths, vfilter_counts)
     check_version_readme_identity(rep, paths, vid_counts)
     check_pytest_summary_copy(rep, paths, smcopy_counts)
+    check_gate_filed_approval(rep, paths, filapp_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -22272,6 +22351,7 @@ def main(argv=None):
     vfilter_counts = []
     vid_counts = []
     smcopy_counts = []
+    filapp_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -22590,7 +22670,8 @@ def main(argv=None):
         vaxis_counts=vaxis_counts,
         vfilter_counts=vfilter_counts,
         vid_counts=vid_counts,
-        smcopy_counts=smcopy_counts)
+        smcopy_counts=smcopy_counts,
+        filapp_counts=filapp_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -23079,6 +23160,9 @@ def main(argv=None):
           f"{smcopy_counts[1]} count(s) compared, {smcopy_counts[2]} count(s) that match "
           f"the recorded number, {smcopy_counts[3]} count(s) the line and the file "
           f"disagree on")
+    print(f"filed-approval: {filapp_counts[0]} record(s) with a filed list, "
+          f"{filapp_counts[1]} naming an approved proposal, {filapp_counts[2]} that the "
+          f"record also filed, {filapp_counts[3]} that it did not file")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
