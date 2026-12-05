@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 593**
+- accepted / 总轮次：**11 / 594**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -615,6 +615,7 @@
 | 591 | `101015` | 2026-12-05T10:11:44 | rejected | 1.000 | — → — | — → — | — → — | None/None | one release-safety variable, no perf claim touched: a doc's long decimal must be a number the archive carries |
 | 592 | `102123` | 2026-12-05T10:22:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | one release-safety variable, no perf claim touched: a doc's relative link must resolve |
 | 593 | `103018` | 2026-12-05T10:33:20 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a trace file's summary must be the trace it summarizes (A185, 34 traces / 270 claims, 0 mismatched); release-safety only, no gate run |
+| 594 | `104017` | 2026-12-05T10:43:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a trace's step record must be the sum of the phases it reports (A186, 32 traces / 1186 steps / 1218 claims, 0 mismatched); release-safety only, no gate run |
 
 ## 读图规则
 
