@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T10:51:28+0800",
+ "generated_at": "2026-12-05T11:01:00+0800",
  "git": {
-  "branch": "bench-dev-improved-105001-agent1",
-  "head_sha": "aa377b67",
-  "head_subject": "bench(105001): A187 a request's token intervals must account for its decode time"
+  "branch": "bench-dev-improved-110001-agent1",
+  "head_sha": "c5ca766d",
+  "head_subject": "bench(110001): A188 a trace's step timeline must be the run its requests report"
  },
  "summary": {
-  "cycles": 595,
+  "cycles": 596,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7151,6 +7151,18 @@
    "n": 595,
    "run_id": "105001",
    "created_at": "2026-12-05T10:51:27+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 596,
+   "run_id": "110001",
+   "created_at": "2026-12-05T11:00:59+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
