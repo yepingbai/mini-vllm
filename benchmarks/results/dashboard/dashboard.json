@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T19:15:35+0800",
+ "generated_at": "2026-12-05T19:24:50+0800",
  "git": {
-  "branch": "bench-dev-improved-191001-r4-agent1",
-  "head_sha": "409149fa",
-  "head_subject": "check_evidence: A234 close a shipped pytest.json's collected count against its parts"
+  "branch": "bench-dev-improved-192002-agent1",
+  "head_sha": "047188e3",
+  "head_subject": "check_evidence: A235 require a frozen version's snapshot not to predate its own record"
  },
  "summary": {
-  "cycles": 645,
+  "cycles": 646,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7751,6 +7751,18 @@
    "n": 645,
    "run_id": "191001-r4",
    "created_at": "2026-12-05T19:15:32+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 646,
+   "run_id": "192002",
+   "created_at": "2026-12-05T19:24:47+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
