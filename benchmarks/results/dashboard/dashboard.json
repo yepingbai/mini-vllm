@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T07:16:11+0800",
+ "generated_at": "2026-12-06T07:30:54+0800",
  "git": {
-  "branch": "bench-dev-improved-070322-agent1",
-  "head_sha": "898b4596",
-  "head_subject": "evidence: A296 keep finally blocks from deciding the outcome"
+  "branch": "bench-dev-improved-071710-agent1",
+  "head_sha": "d91cf1d0",
+  "head_subject": "evidence: A297 keep host-rooted paths out of the scripts"
  },
  "summary": {
-  "cycles": 711,
+  "cycles": 712,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8543,6 +8543,18 @@
    "n": 711,
    "run_id": "070322",
    "created_at": "2026-12-06T07:05:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 712,
+   "run_id": "071710",
+   "created_at": "2026-12-06T07:20:20+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
