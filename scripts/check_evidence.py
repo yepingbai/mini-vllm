@@ -17735,6 +17735,96 @@ def _a230_round_cases(round_):
 A254_LANE_TOKENS = {"decode_b8": 128, "decode_b1": 16, "prefill_512": 1}
 
 
+def check_sweep_axis_scale(rep, paths, sas_counts=None):
+    """A258: a sweep figure's axis labels must lie on the scale its gridlines draw.
+
+    The three hand-written sweep figures print their y axis as grey rules with a
+    number beside each one.  That number is the only thing a reader has to read a
+    plotted point against: the polyline carries no values, so "ITL p50 (ms)" is
+    read off the label grid.  A257 pairs the markers with their line vertices, and
+    nothing reads the labels themselves -- a figure rescaled by editing the rules
+    but not the numbers, or a tick relabelled by hand, keeps drawing gridlines that
+    are evenly spaced while the numbers printed beside them are not, and every
+    value read off the picture is wrong by the drift.
+
+    The arm pairs each horizontal ``#e5e7eb`` rule with the end-anchored label
+    printed level with it, reads the labels that carry a number (a ``k`` suffix is
+    thousands), and requires every label to fall on the straight line its own first
+    and last rules draw, within half a printed unit or half a percent of the span.
+    It also requires the rules to run the way the numbers do: a larger label sits
+    higher on the page.  A figure with fewer than two labelled rules makes no claim
+    and is counted apart; the pictures are committed artifacts, so a finding stays
+    advisory.  A tree with no ledger root stays silent, so the archive stays portable.
+
+    ``sas_counts`` is [figure(s) read, label(s) read, labels on the implied scale,
+    labels off it].
+    """
+    sas_counts = sas_counts if sas_counts is not None else []
+    sas_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    figs = os.path.join(repo, "benchmarks", "results", "figs")
+    if not os.path.isdir(figs):
+        return
+    rule = re.compile(r'<line x1="[-\d.]+" y1="([-\d.]+)" x2="[-\d.]+" y2="\1" '
+                      r'stroke="#e5e7eb"[^>]*/>\s*<text x="[-\d.]+" y="[-\d.]+" '
+                      r'text-anchor="end"[^>]*>([^<]+)</text>')
+    for name in ("s1_threads", "s2_batch", "s3_prompt"):
+        path = os.path.join(figs, name + ".svg")
+        if not os.path.isfile(path):
+            continue  # A90 speaks for a promised figure that is gone
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                svg = f.read()
+        except OSError:
+            continue
+        ticks = []
+        for y, text in rule.findall(svg):
+            said = text.strip().replace(",", "").replace(" ", "")
+            factor = 1.0
+            if said.endswith("k") or said.endswith("K"):
+                said, factor = said[:-1], 1000.0
+            try:
+                ticks.append((float(y), float(said) * factor))
+            except ValueError:
+                continue
+        if len(ticks) < 2:
+            continue
+        sas_counts[0] += 1
+        (y_first, v_first), (y_last, v_last) = ticks[0], ticks[-1]
+        span = abs(v_last - v_first)
+        if y_first == y_last:
+            continue
+        slope = (v_last - v_first) / (y_last - y_first)
+        for y, value in ticks:
+            sas_counts[1] += 1
+            want = v_first + slope * (y - y_first)
+            if abs(value - want) <= max(0.5, 0.005 * span):
+                sas_counts[2] += 1
+                continue
+            sas_counts[3] += 1
+            add(rep, "figs", "WARN", "A258-sweep-axis-scale",
+                "benchmarks/results/figs/%s.svg prints %r beside the rule at y=%r, but its other "
+                "rules put that height at %r on the scale they draw; the labels are the only "
+                "values the picture publishes, and nothing compares them with the grid -- the "
+                "figure is a committed artifact, so the finding stays advisory"
+                % (name, value, y, round(want, 3)),
+                path, loc(path, "%g" % value))
+        for (y_high, v_high), (y_low, v_low) in zip(ticks, ticks[1:]):
+            # In SVG y grows downward, so a taller value must sit at a smaller y.
+            if v_low >= v_high and y_low <= y_high:
+                continue
+            add(rep, "figs", "WARN", "A258-sweep-axis-scale",
+                "benchmarks/results/figs/%s.svg prints %r above %r, but the rule carrying %r sits "
+                "lower on the page; a reader takes the top of the chart as the larger value, so "
+                "the axis has to run the way the numbers do -- the figure is a committed artifact, "
+                "so the finding stays advisory"
+                % (name, v_high, v_low, v_high),
+                path, loc(path, "%g" % v_high))
+
+
 def check_sweep_figure_geometry(rep, paths, sfg_counts=None):
     """A257: a sweep figure's markers must sit on the line they annotate.
 
@@ -24606,7 +24696,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rsr_counts=None,
         rcf_counts=None,
         rlt_counts=None,
-        ssq_counts=None, rfc_counts=None, sfg_counts=None):
+        ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -25179,6 +25269,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_suite_summary_quote(rep, paths, ssq_counts)
     check_request_finish_closure(rep, paths, rfc_counts)
     check_sweep_figure_geometry(rep, paths, sfg_counts)
+    check_sweep_axis_scale(rep, paths, sas_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -25342,6 +25433,7 @@ def main(argv=None):
     ssq_counts = []
     rfc_counts = []
     sfg_counts = []
+    sas_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -25697,7 +25789,8 @@ def main(argv=None):
         rlt_counts=rlt_counts,
         ssq_counts=ssq_counts,
         rfc_counts=rfc_counts,
-        sfg_counts=sfg_counts)
+        sfg_counts=sfg_counts,
+        sas_counts=sas_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -26296,6 +26389,8 @@ def main(argv=None):
     print(f"sweep-figure-geometry: {sfg_counts[0]} figure(s) read, {sfg_counts[1]} vertex(es) "
           f"drawn, {sfg_counts[2]} marker(s) placed, {sfg_counts[3]} marker(s) off their "
           f"vertex, {sfg_counts[4]} vertex(es) outside the frame")
+    print(f"sweep-axis-scale: {sas_counts[0]} figure(s) read, {sas_counts[1]} label(s) read, "
+          f"{sas_counts[2]} on the scale their own rules draw, {sas_counts[3]} off it")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
