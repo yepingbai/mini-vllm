@@ -484,7 +484,8 @@ class BenchServer:
             raise RuntimeError(f"{tag} server failed to become ready; see {log}")
 
     def _readline(self, timeout: float) -> dict | None:
-        assert self.proc.stdout
+        if self.proc.stdout is None:
+            raise RuntimeError(f"{self.tag} has no stdout pipe to read from")
         fd = self.proc.stdout.fileno()
         deadline = time.time() + timeout
         while True:
@@ -501,7 +502,8 @@ class BenchServer:
                 return None
 
     def run_case(self, case: str, reps: int = 1) -> list[dict]:
-        assert self.proc.stdin and self.proc.stdout
+        if self.proc.stdin is None or self.proc.stdout is None:
+            raise RuntimeError(f"{self.tag} is not connected to a live server")
         self.proc.stdin.write(json.dumps({"case": case, "reps": reps}) + "\n")
         self.proc.stdin.flush()
         line = self._readline(timeout=300)
