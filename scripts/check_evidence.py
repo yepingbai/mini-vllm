@@ -17732,6 +17732,83 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_raw_sample_rate(rep, paths, rsr_counts=None):
+    """A252: a raw sample's rate must be its own tokens over its own wall.
+
+    ``gates/<id>/raw.json`` keeps the unfiltered per-case samples behind a gate's pooled
+    numbers.  A145 asks the file to carry the three cases, an earlier arm traces the
+    comparison fields into it, but no arm recomputes a sample's ``out_tok_s`` from the
+    ``out_tokens`` and ``wall_s`` printed beside it, so a sample can report a rate its own
+    two numbers do not produce -- and the median built from those samples, the gate's
+    perf_index and every page quoting it inherit the invented rate.
+
+    The arm divides each sample's own tokens by its own wall and requires the stored rate
+    to match to a relative 1e-6 (the writer stores the quotient unrounded, so this is
+    exact arithmetic, not a rounding tolerance); a sample missing either number is skipped
+    because it makes no rate claim.  The finding is advisory because the artifact is
+    immutable and a reader can act on it.  A tree with no ledger root stays silent, so the
+    archive stays portable.
+
+    ``rsr_counts`` is [sample(s) carrying a rate, that its own numbers produce, that they
+    do not].
+    """
+    rsr_counts = rsr_counts if rsr_counts is not None else []
+    rsr_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "raw.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        for side in ("baseline", "candidate"):
+            block_ = data.get(side)
+            if not isinstance(block_, dict):
+                continue
+            for lane, runs in block_.items():
+                if not isinstance(runs, list):
+                    continue
+                for run in runs:
+                    if not isinstance(run, dict):
+                        continue
+                    wall = run.get("wall_s")
+                    tokens = run.get("out_tokens")
+                    said = run.get("out_tok_s")
+                    if not (num(wall) and num(tokens) and num(said)):
+                        continue  # A145 speaks for a sample with no numbers
+                    if wall <= 0:
+                        continue
+                    rsr_counts[0] += 1
+                    want = tokens / wall
+                    if abs(said - want) <= 1e-6 * max(1.0, abs(want)):
+                        rsr_counts[1] += 1
+                        continue
+                    rsr_counts[2] += 1
+                    add(rep, name, "WARN", "A252-raw-sample-rate",
+                        f"benchmarks/results/gates/{name}/raw.json {side}.{lane} reports "
+                        f"out_tok_s={said!r}, but the {tokens!r} tokens over {wall!r}s printed "
+                        f"beside it give {want!r}; A145 and the tracing arm read this file for "
+                        "presence and never do the division, so the sample's own rate was never "
+                        "checked against its own numbers -- the record is immutable, so the "
+                        "finding stays advisory",
+                        path, loc(path, '"out_tok_s"'))
+
+
 def check_accuracy_invalid_tokens(rep, paths, ait_counts=None):
     """A251: a certification may not rest on token ids the model cannot emit.
 
@@ -24149,7 +24226,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         mtr_counts=None,
         ssz_counts=None,
         srid_counts=None,
-        ait_counts=None):
+        ait_counts=None,
+        rsr_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -24716,6 +24794,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_suite_skip_zero(rep, paths, ssz_counts)
     check_suite_run_id_identity(rep, paths, srid_counts)
     check_accuracy_invalid_tokens(rep, paths, ait_counts)
+    check_raw_sample_rate(rep, paths, rsr_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -24873,6 +24952,7 @@ def main(argv=None):
     ssz_counts = []
     srid_counts = []
     ait_counts = []
+    rsr_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -25222,7 +25302,8 @@ def main(argv=None):
         mtr_counts=mtr_counts,
         ssz_counts=ssz_counts,
         srid_counts=srid_counts,
-        ait_counts=ait_counts)
+        ait_counts=ait_counts,
+        rsr_counts=rsr_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -25806,6 +25887,8 @@ def main(argv=None):
     print(f"accuracy-invalid-tokens: {ait_counts[0]} certificate(s) publishing the list, "
           f"{ait_counts[1]} publishing none, {ait_counts[2]} publishing some, "
           f"{ait_counts[3]} publishing no list")
+    print(f"raw-sample-rate: {rsr_counts[0]} sample(s) carrying a rate, "
+          f"{rsr_counts[1]} that their own numbers produce, {rsr_counts[2]} that they do not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
