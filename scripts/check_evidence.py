@@ -17526,6 +17526,84 @@ def check_artifact_pointers(rep, paths, ptr_counts=None):
                 "advisory" % (os.path.relpath(path, repo), label, said),
                 path, loc(path, '"%s"' % inner))
 
+
+#: A201: the two views of one measured case, in the order a gate writes them.
+A201_VIEWS = ("baseline", "candidate")
+
+
+def check_gate_measure_symmetry(rep, paths, measym_counts=None):
+    """A201: a case's two measurement views must record the same fields.
+
+    Every gate stores each perf case twice, under ``metrics[case].baseline`` and
+    ``metrics[case].candidate``, and divides one by the other to get the ratio
+    the round and the perf index rest on.  The arms around it read a field at a
+    time -- A128/A129 the ratio, the dispersion arm the CV, the timeline arms the
+    TTFT vectors -- so each of them only needs the field it reads on the side it
+    reads it from.  Nothing asked whether the two views of one case were
+    measured alike: a candidate block that lost ``ttft_values`` or a baseline
+    that kept an extra sample vector would still pass every arm, and the ratio
+    printed beside them would compare two unlike records while the gate looked
+    internally consistent.
+
+    The arm requires the baseline and the candidate block of every case in every
+    ``comparison.json`` to carry the same field names, and names the fields that
+    exist on one side only.  A case whose blocks are missing, or that is not
+    recorded as an object on both sides, is skipped rather than accused: the
+    artifacts are immutable history, so a difference is reported, never repaired.
+
+    ``measym_counts`` is [case pair(s) read, field name(s) compared, asymmetric].
+    """
+    measym_counts = measym_counts if measym_counts is not None else []
+    measym_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for run in sorted(os.listdir(gates)):
+        path = os.path.join(gates, run, "comparison.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        metrics = doc.get("metrics")
+        if not isinstance(metrics, dict):
+            continue
+        for case in sorted(metrics):
+            block = metrics.get(case)
+            if not isinstance(block, dict):
+                continue
+            views = [block.get(name) for name in A201_VIEWS]
+            if not all(isinstance(view, dict) for view in views):
+                continue
+            measym_counts[0] += 1
+            left, right = views
+            measym_counts[1] += len(set(left) | set(right))
+            only_left = sorted(set(left) - set(right))
+            only_right = sorted(set(right) - set(left))
+            if not only_left and not only_right:
+                continue
+            measym_counts[2] += 1
+            parts = []
+            if only_left:
+                parts.append("%s records %s that the candidate view lacks"
+                             % (A201_VIEWS[0], ", ".join(only_left)))
+            if only_right:
+                parts.append("candidate records %s that the baseline view lacks"
+                             % ", ".join(only_right))
+            add(rep, run, "WARN", "A201-gate-measure-symmetry",
+                "%s %s: %s; the ratio beside the two views divides one measurement by the "
+                "other, so a field on one side only leaves them unlike records -- the "
+                "artifact is immutable, so the difference stays advisory"
+                % (run, case, "; ".join(parts)), path, loc(path, '"baseline"'))
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -19651,7 +19729,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         testdoc_counts=None,
         docflag_counts=None,
         kvpeak_counts=None,
-        ptr_counts=None):
+        ptr_counts=None,
+        measym_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -20160,6 +20239,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_trace_kv_peak(rep, paths, kvpeak_counts)
     # A200 resolves the paths a record points at.
     check_artifact_pointers(rep, paths, ptr_counts)
+    # A201 reads both measurement views of a case for the same fields.
+    check_gate_measure_symmetry(rep, paths, measym_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -20282,6 +20363,7 @@ def main(argv=None):
     docflag_counts = []
     kvpeak_counts = []
     ptr_counts = []
+    measym_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -20565,7 +20647,8 @@ def main(argv=None):
         testdoc_counts=testdoc_counts,
         docflag_counts=docflag_counts,
         kvpeak_counts=kvpeak_counts,
-        ptr_counts=ptr_counts)
+        ptr_counts=ptr_counts,
+        measym_counts=measym_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -21035,6 +21118,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"gate-measure-symmetry: {measym_counts[0]} case pair(s) read, "
+          f"{measym_counts[1]} field name(s) compared, "
+          f"{measym_counts[2]} recorded on one side only")
     print(f"artifact-pointers: {ptr_counts[0]} document(s) read, "
           f"{ptr_counts[1]} pointer(s) resolved, "
           f"{ptr_counts[2]} unresolved")
