@@ -17791,6 +17791,60 @@ _A286_DECL = re.compile(r'^\s*"""(A\d{2,3})\b')
 _A286_TAG = re.compile(r'"(A\d{2,3})-')
 
 
+_A287_DECL = re.compile(r"^(A\d{2,3})\b")
+
+
+def check_id_uniqueness(rep, paths, fidu_counts=None):
+    """A287: an arm id must be declared by exactly one arm.
+
+    The docstring id is the anchor a reader follows from a finding back to the
+    rule that raised it, and the ownership check already asks whether the arm
+    that raises an id is the arm that declared it.  Nothing asks whether two arms
+    declare the same id: the second declaration silently takes over the anchor,
+    the module ends up with two docstrings that both claim A123, and a reader who
+    arrives at either one cannot tell which of the two rules actually raised the
+    finding.  The arm collects the id each arm declares in its docstring and
+    requires every id to be claimed once.
+
+    ``fidu_counts`` is [arm(s) declaring an id, id(s) declared once, id(s)
+    declared by more than one arm].
+    """
+    fidu_counts = fidu_counts if fidu_counts is not None else []
+    fidu_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    owners = {}
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef) or not node.name.startswith("check_"):
+            continue
+        match = _A287_DECL.match((ast.get_docstring(node) or "").strip())
+        if match is None:
+            continue
+        fidu_counts[0] += 1
+        owners.setdefault(match.group(1), []).append(node.name)
+    for ident, names in owners.items():
+        if len(names) == 1:
+            fidu_counts[1] += 1
+            continue
+        fidu_counts[2] += 1
+        add(rep, "scripts", "ERROR", "A287-id-uniqueness",
+            "%s is declared by %s: an arm id is the anchor a reader follows from a finding to "
+            "the rule that raised it, so two docstrings claiming one id leave the reader unable "
+            "to tell which rule fired -- the source can be read, so the finding stays advisory"
+            % (ident, ", ".join(sorted(names))),
+            source, loc(source, "def %s(" % sorted(names)[0]) or ":1")
+
+
 def check_id_citation(rep, paths, fic_counts=None):
     """A286: every arm id cited in this module must name an arm that exists.
 
@@ -26712,7 +26766,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         find_counts=None, fdoc_counts=None, flocx_counts=None,
         ffa_counts=None, fown_counts=None, fdc_counts=None,
         fdn_counts=None, fpr_counts=None, fcl_counts=None,
-        fic_counts=None):
+        fic_counts=None, fidu_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27312,6 +27366,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_param_read(rep, paths, fpr_counts)
     check_call_binding(rep, paths, fcl_counts)
     check_id_citation(rep, paths, fic_counts)
+    check_id_uniqueness(rep, paths, fidu_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27505,6 +27560,7 @@ def main(argv=None):
     fpr_counts = []
     fcl_counts = []
     fic_counts = []
+    fidu_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27890,7 +27946,8 @@ def main(argv=None):
         fdn_counts=fdn_counts,
         fpr_counts=fpr_counts,
         fcl_counts=fcl_counts,
-        fic_counts=fic_counts)
+        fic_counts=fic_counts,
+        fidu_counts=fidu_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -28555,6 +28612,8 @@ def main(argv=None):
           f"{fcl_counts[1]} bound argument by argument, {fcl_counts[2]} not")
     print(f"id-citation: {fic_counts[0]} id(s) known, "
           f"{fic_counts[1]} citation(s) resolved, {fic_counts[2]} dangling")
+    print(f"id-uniqueness: {fidu_counts[0]} arm(s) declaring an id, "
+          f"{fidu_counts[1]} id(s) claimed once, {fidu_counts[2]} claimed twice")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
