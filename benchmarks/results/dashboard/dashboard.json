@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T06:33:48+0800",
+ "generated_at": "2026-12-06T06:47:58+0800",
  "git": {
-  "branch": "bench-dev-improved-062103-agent1",
-  "head_sha": "e10d49b4",
-  "head_subject": "evidence: A293 reject a row that names the same member twice"
+  "branch": "bench-dev-improved-063442-agent1",
+  "head_sha": "b2f46aa6",
+  "head_subject": "evidence: A294 reject an import nothing in the module reads"
  },
  "summary": {
-  "cycles": 708,
+  "cycles": 709,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8507,6 +8507,18 @@
    "n": 708,
    "run_id": "062103",
    "created_at": "2026-12-06T06:24:20+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 709,
+   "run_id": "063442",
+   "created_at": "2026-12-06T06:38:20+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
