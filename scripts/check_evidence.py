@@ -14915,6 +14915,96 @@ def check_no_gate_row_pairing(rep, paths, ngrow_counts=None):
             artifact, loc(artifact, '"decision"'))
 
 
+A171_FIELDS = ("mode", "exact", "total", "token_agreement", "passed")
+
+
+def check_accuracy_summary_pairing(rep, paths, accsum_counts=None):
+    """A171: the accuracy summary a gate record copies is the certificate beside it.
+
+    A correctness check writes ``accuracy.json`` and every record of the cycle quotes a
+    summary of it: ``comparison.json`` embeds the report itself, but ``no_gate.json``
+    and ``gate.json`` copy only the five scalars that matter -- the mode, the exact and
+    total counts, the token agreement and the pass flag -- plus a pointer to the file.
+    A138 compares the *comparison's* embedded report with the sibling; nothing read the
+    copied summary in the two record files, so a cycle can claim 12/12 beside a
+    certificate that says 11/12 and every checker stays green, because the certificate
+    is valid on its own and the summary is internally plausible.
+
+    Only the fields both copies state as the same kind of scalar are compared (a count,
+    a rate to ``1e-9`` relative, or the pass flag); the ``git_commit`` the older records
+    abbreviate to seven characters and the ``invalid`` count they state where the
+    certificate keeps a list are left to A16/A138, which own the certificate.  A field
+    either side omits is not a claim made twice and is skipped.
+
+    ``accsum_counts`` is [record with a certificate, field claim(s) compared, disagreeing].
+    """
+    accsum_counts = accsum_counts if accsum_counts is not None else []
+    accsum_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        directory = os.path.join(gates, name)
+        cert_path = os.path.join(directory, "accuracy.json")
+        if not os.path.isfile(cert_path):
+            continue
+        try:
+            with open(cert_path, encoding="utf-8") as f:
+                cert = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(cert, dict):
+            continue
+        for record in ("no_gate.json", "gate.json"):
+            path = os.path.join(directory, record)
+            if not os.path.isfile(path):
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            claim = data.get("accuracy") if isinstance(data, dict) else None
+            if not isinstance(claim, dict):
+                continue
+            accsum_counts[0] += 1
+            problems = []
+            for field in A171_FIELDS:
+                if field not in claim or field not in cert:
+                    continue
+                mine, theirs = claim[field], cert[field]
+                if isinstance(mine, bool) or isinstance(theirs, bool):
+                    accsum_counts[1] += 1
+                    if mine == theirs:
+                        continue
+                elif num(mine) and num(theirs):
+                    accsum_counts[1] += 1
+                    if abs(mine - theirs) <= 1e-9 * max(1.0, abs(mine), abs(theirs)):
+                        continue
+                elif type(mine) is type(theirs):
+                    accsum_counts[1] += 1
+                    if mine == theirs:
+                        continue
+                else:
+                    continue
+                accsum_counts[2] += 1
+                problems.append("%s: record %r, accuracy.json %r" % (field, mine, theirs))
+            if not problems:
+                continue
+            add(rep, name, "WARN", "A171-accuracy-summary-pairing",
+                "%s: %s; the record copies an accuracy summary out of the certificate "
+                "beside it, and while A138 compares the comparison's own embedded report "
+                "with that certificate, the copy inside %s had no reader -- so a record "
+                "can certify 12/12 next to a certificate that says otherwise and the "
+                "artifact stays plausible on its own -- both files are immutable archive, "
+                "so the drift stays advisory" % (name, "; ".join(problems), record),
+                path, loc(path, '"accuracy"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -17011,7 +17101,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rndid_counts=None,
         provid_counts=None,
         gatedup_counts=None,
-        ngrow_counts=None):
+        ngrow_counts=None,
+        accsum_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -17475,6 +17566,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_provenance_identity(rep, paths, provid_counts)
     check_gate_dir_copy_pairing(rep, paths, gatedup_counts)
     check_no_gate_row_pairing(rep, paths, ngrow_counts)
+    check_accuracy_summary_pairing(rep, paths, accsum_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -17706,6 +17798,7 @@ def main(argv=None):
     provid_counts = []
     gatedup_counts = []
     ngrow_counts = []
+    accsum_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -17826,7 +17919,8 @@ def main(argv=None):
         rndid_counts=rndid_counts,
         provid_counts=provid_counts,
         gatedup_counts=gatedup_counts,
-        ngrow_counts=ngrow_counts)
+        ngrow_counts=ngrow_counts,
+        accsum_counts=accsum_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -18232,6 +18326,9 @@ def main(argv=None):
     print(f"no-gate-row-pairing: {ngrow_counts[0]} row(s) whose only artifact is a "
           f"no_gate.json, {ngrow_counts[1]} claim(s) compared with it, "
           f"{ngrow_counts[2]} disagreeing with the row")
+    print(f"accuracy-summary-pairing: {accsum_counts[0]} record(s) beside a "
+          f"certificate, {accsum_counts[1]} accuracy claim(s) compared, "
+          f"{accsum_counts[2]} disagreeing with the certificate")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
