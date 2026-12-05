@@ -17359,6 +17359,90 @@ def check_doc_cli_flags(rep, paths, docflag_counts=None):
                     "committed, so the drift stays advisory" % (page, number, flag, name), path, number)
 
 
+A199_ROUNDING = 1e-3
+
+
+def check_trace_kv_peak(rep, paths, kvpeak_counts=None):
+    """A199: a trace's KV high-water mark must be the maximum of its own steps.
+
+    Each raw trace keeps two views of the paged KV cache: a ``steps`` line whose
+    entries carry the ``kv_usage`` fraction after every forward, and the
+    ``summary`` line that reports the run's ``kv_usage_peak``.  A194 bounds the
+    summary figure to a fraction of the machine, A185 recomputes throughput, but
+    no arm asks whether the peak is the peak -- a summary generated from a
+    different run, or a steps line appended to after the summary was written,
+    would leave the reported high-water mark below marks the trace itself
+    records, and the dashboard's resource tile would understate the cache the
+    run actually held.
+
+    The arm recomputes ``max(kv_usage)`` over the trace's own steps and requires
+    the summary's ``kv_usage_peak`` to agree to within the millesimal the summary
+    prints (the stored peak is rounded, so a half-unit in the last place is not
+    drift).  A trace whose summary keeps no peak (the ``S9_*`` transport runs) or
+    whose steps carry no numeric mark is skipped rather than accused.
+
+    ``kvpeak_counts`` is [trace(s) with both views, peak(s) recomputed, drifted].
+    """
+    kvpeak_counts = kvpeak_counts if kvpeak_counts is not None else []
+    kvpeak_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    raw = os.path.join(repo, "benchmarks", "results", "raw")
+    if not os.path.isdir(raw):
+        return
+    for name in sorted(os.listdir(raw)):
+        if not name.endswith(".jsonl"):
+            continue
+        path = os.path.join(raw, name)
+        summary = None
+        marks = []
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        item = json.loads(line)
+                    except ValueError:
+                        continue
+                    if not isinstance(item, dict):
+                        continue
+                    if item.get("type") == "summary" and summary is None:
+                        summary = item
+                    elif item.get("type") == "steps":
+                        for step in item.get("steps") or []:
+                            if not isinstance(step, dict):
+                                continue
+                            value = step.get("kv_usage")
+                            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                                continue
+                            if value != value:
+                                continue
+                            marks.append(value)
+        except OSError:
+            continue
+        if not isinstance(summary, dict) or not marks:
+            continue
+        peak = summary.get("kv_usage_peak")
+        if isinstance(peak, bool) or not isinstance(peak, (int, float)) or peak != peak:
+            continue
+        kvpeak_counts[0] += 1
+        kvpeak_counts[1] += 1
+        highest = max(marks)
+        if abs(peak - highest) <= A199_ROUNDING + 1e-12:
+            continue
+        kvpeak_counts[2] += 1
+        add(rep, "raw", "WARN", "A199-trace-kv-peak",
+            "benchmarks/results/raw/%s reports kv_usage_peak=%r, but the highest kv_usage on its "
+            "own steps line is %r; the summary is the run's high-water mark and the steps are the "
+            "run, so a peak below a mark the trace records understates the cache the run held "
+            "-- the trace is immutable, so the drift stays advisory"
+            % (name, peak, highest), path, loc(path, '"kv_usage_peak"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -19482,7 +19566,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         envelope_counts=None,
         envgeo_counts=None,
         testdoc_counts=None,
-        docflag_counts=None):
+        docflag_counts=None,
+        kvpeak_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -19987,6 +20072,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_test_docstring_arm(rep, paths, testdoc_counts)
     # A198 resolves the command lines the pages quote against their parsers.
     check_doc_cli_flags(rep, paths, docflag_counts)
+    # A199 recomputes a trace's KV high-water mark from its own steps.
+    check_trace_kv_peak(rep, paths, kvpeak_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -20107,6 +20194,7 @@ def main(argv=None):
     envgeo_counts = []
     testdoc_counts = []
     docflag_counts = []
+    kvpeak_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -20388,7 +20476,8 @@ def main(argv=None):
         envelope_counts=envelope_counts,
         envgeo_counts=envgeo_counts,
         testdoc_counts=testdoc_counts,
-        docflag_counts=docflag_counts)
+        docflag_counts=docflag_counts,
+        kvpeak_counts=kvpeak_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -20858,6 +20947,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"trace-kv-peak: {kvpeak_counts[0]} trace(s) with both views, "
+          f"{kvpeak_counts[1]} peak(s) recomputed, "
+          f"{kvpeak_counts[2]} the summary and the steps disagree on")
     print(f"doc-cli-flags: {docflag_counts[0]} page line(s) read, "
           f"{docflag_counts[1]} claim(s) resolved, "
           f"{docflag_counts[2]} unknown")
