@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T18:04:57+0800",
+ "generated_at": "2026-12-05T18:13:57+0800",
  "git": {
-  "branch": "bench-dev-improved-180007-agent1",
-  "head_sha": "e399cc80",
-  "head_subject": "bench(check): A229 -- every plot point a version bundle publishes must resolve to its ledger row"
+  "branch": "bench-dev-improved-181004-agent1",
+  "head_sha": "7b2cfe87",
+  "head_subject": "bench(181004): ledger row, gate artifacts and dashboard refresh"
  },
  "summary": {
-  "cycles": 638,
+  "cycles": 639,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7667,6 +7667,18 @@
    "n": 638,
    "run_id": "180007",
    "created_at": "2026-12-05T18:04:54+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 639,
+   "run_id": "181004",
+   "created_at": "2026-12-05T18:13:54+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
