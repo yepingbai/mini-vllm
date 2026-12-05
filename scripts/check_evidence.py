@@ -17732,6 +17732,106 @@ def _a230_round_cases(round_):
     return ratios
 
 
+_A238_FIRST_DIFF = None
+
+
+def _a238_first_diff(expected, actual):
+    """The first index at which two token lists part, or None when they agree."""
+    for i in range(min(len(expected), len(actual))):
+        if expected[i] != actual[i]:
+            return i
+    if len(expected) != len(actual):
+        return min(len(expected), len(actual))
+    return None
+
+
+def check_accuracy_case_verdict(rep, paths, accverdict_counts=None):
+    """A238: a case row's verdict must match the two token lists it prints.
+
+    Each ``cases`` entry in an accuracy certificate prints ``expected_token_ids``,
+    ``actual_token_ids``, an ``exact`` boolean and a ``first_mismatch`` index.  A178
+    re-counts how many rows say ``exact: true`` against the certificate's ``exact``
+    total and A67 reads the certificate-level ``exact``/``first_mismatch``, so the
+    per-row verdict capping two lists nobody compares is the copy that decides a
+    release: a row can print two different token lists under ``exact: true``, or name
+    a ``first_mismatch`` that is not where the lists part, and every arm above agrees
+    with it because they all read the same boolean.
+
+    The arm compares the two lists it prints, requires ``exact`` to be true exactly
+    when they agree, and requires ``first_mismatch`` to be null when they agree and
+    the first differing index when they do not.  A row that omits either list or
+    publishes no boolean verdict makes no claim and is counted apart.  A tree with no
+    bearer of an accuracy certificate is silent, so the archive stays portable.
+
+    ``accverdict_counts`` is [row(s) publishing a verdict beside both lists, row(s)
+    the lists confirm, row(s) that contradict it, row(s) whose ``first_mismatch``
+    misses the first difference].
+    """
+    accverdict_counts = accverdict_counts if accverdict_counts is not None else []
+    accverdict_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    base = os.path.join(repo, "benchmarks", "results")
+    if not os.path.isdir(base):
+        return
+    for dirpath, dirnames, filenames in os.walk(base):
+        dirnames.sort()
+        for fname in sorted(filenames):
+            if not fname.startswith("accuracy") or not fname.endswith(".json"):
+                continue
+            path = os.path.join(dirpath, fname)
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            cases = data.get("cases")
+            if not isinstance(cases, list):
+                continue
+            cycle = os.path.basename(dirpath)
+            rel = os.path.relpath(path, repo).replace(os.sep, "/")
+            for case in cases:
+                if not isinstance(case, dict):
+                    continue
+                expected = case.get("expected_token_ids")
+                actual = case.get("actual_token_ids")
+                verdict = case.get("exact")
+                if not isinstance(expected, list) or not isinstance(actual, list):
+                    continue
+                if not isinstance(verdict, bool):
+                    continue
+                accverdict_counts[0] += 1
+                diff = _a238_first_diff(expected, actual)
+                claimed = case.get("first_mismatch")
+                name = case.get("id") if isinstance(case.get("id"), str) else "?"
+                if (diff is None) != verdict:
+                    accverdict_counts[2] += 1
+                    add(rep, cycle, "WARN", "A238-accuracy-case-verdict",
+                        f"{rel} case {name} records "
+                        f"exact={verdict} while the two token lists it prints "
+                        f"{'agree token for token' if diff is None else 'first part at index %d' % diff}; "
+                        "A178 re-counts those booleans against the certificate's total and A67 "
+                        "reads the certificate-level verdict, so the per-row copy that decides "
+                        "the release was compared by no arm -- the record is immutable, so the "
+                        "contradiction stays advisory", path, "")
+                    continue
+                if claimed != diff:
+                    accverdict_counts[3] += 1
+                    add(rep, cycle, "WARN", "A238-accuracy-case-verdict",
+                        f"{rel} case {name} names "
+                        f"first_mismatch={claimed!r} but its token lists "
+                        f"{'agree' if diff is None else 'first part at index %d' % diff}; the "
+                        "index is how a reader finds the divergence, and no arm resolved it "
+                        "against the lists beside it -- the record is immutable, so the miss "
+                        "stays advisory", path, "")
+                    continue
+                accverdict_counts[1] += 1
+
+
 _A237_PASSED = re.compile(r"(\d+)\s+passed")
 
 
@@ -23087,7 +23187,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         pycol_counts=None,
         msnap_counts=None,
         pylog_counts=None,
-        ngsuite_counts=None):
+        ngsuite_counts=None,
+        accverdict_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -23640,6 +23741,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
 
     check_pytest_log_pass_copy(rep, paths, pylog_counts)
     check_no_gate_suite_copy(rep, paths, ngsuite_counts)
+    check_accuracy_case_verdict(rep, paths, accverdict_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -23783,6 +23885,7 @@ def main(argv=None):
     msnap_counts = []
     pylog_counts = []
     ngsuite_counts = []
+    accverdict_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -24118,7 +24221,8 @@ def main(argv=None):
         pycol_counts=pycol_counts,
         msnap_counts=msnap_counts,
         pylog_counts=pylog_counts,
-        ngsuite_counts=ngsuite_counts)
+        ngsuite_counts=ngsuite_counts,
+        accverdict_counts=accverdict_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -24662,6 +24766,9 @@ def main(argv=None):
     print(f"no-gate-suite-copy: {ngsuite_counts[0]} artifact(s) carrying a suite, "
           f"{ngsuite_counts[1]} naming a pass count, {ngsuite_counts[2]} that agree, "
           f"{ngsuite_counts[3]} that do not, {ngsuite_counts[4]} whose recorded parts are too thin")
+    print(f"accuracy-case-verdict: {accverdict_counts[0]} row(s) publishing a verdict beside both lists, "
+          f"{accverdict_counts[1]} that the lists confirm, {accverdict_counts[2]} that contradict them, "
+          f"{accverdict_counts[3]} whose first_mismatch misses the first difference")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
