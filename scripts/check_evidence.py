@@ -17698,6 +17698,130 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+_A212_CASE = {"B1 decode": ("decode_b1", "primary_tok_s"),
+              "B8 decode": ("decode_b8", "decode_tok_s"),
+              "prefill 512": ("prefill_512", "ttft_p50_ms")}
+_A212_CELL = re.compile(r'<td[^>]*data-tip="#(\d+) ([^ ]+) \u00b7 ([^\u00b7"]+)\u00b7 '
+                        r'([^"]*)"[^>]*>(.*?)</td>', re.S)
+
+
+def check_version_dashboard_heat(rep, paths, vheat_counts=None):
+    """A212: a snapshot board's heat cells must be the run's own case numbers.
+
+    Under the curve each frozen board draws a heat table -- one row per gate case,
+    one column per recent cycle -- and every cell carries the pair of numbers the
+    ratio was taken from (``#283 210135 \u00b7 B1 decode \u00b7 14.733\ldots \u2192 16.013\ldots``)
+    plus the two-decimal ratio it prints.  A209 re-reads the cycle table and A210
+    the KPI strip, but the heat table is the one place the board shows the raw
+    per-cycle numbers, and a cell can quote another run's pair, hide a number the
+    run does hold behind an em dash, or print a ratio its own pair does not give
+    while the table still reads as that release's history.
+
+    The arm resolves each cell by the run it names to ``benchmarks/ledger``, takes
+    the case's ``baseline`` and ``candidate`` numbers from the row's ``metrics``
+    block, and requires the pair the tooltip quotes to equal them, the printed
+    ratio to be candidate / baseline for the tok/s rows and baseline / candidate
+    for the prefill row at two decimals, and an em dash exactly where the run
+    holds no number.  A board with no heat table or a cell naming a run with no
+    ledger row is skipped, because the bundle is frozen history.
+
+    ``vheat_counts`` is [bundle(s) read, cell(s) read, number(s) compared, cell(s)
+    the cell and the row disagree on].
+    """
+    vheat_counts = vheat_counts if vheat_counts is not None else []
+    vheat_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    rows = {}
+    for name in sorted(os.listdir(root)):
+        if not name.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(root, name), encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict):
+            rows[row.get("run_id") or name[:-5]] = row
+    if not rows:
+        return
+    for name in sorted(os.listdir(vroot)):
+        vdir = os.path.join(vroot, name)
+        html_path = os.path.join(vdir, "dashboard.html")
+        if not os.path.isdir(vdir) or not os.path.isfile(html_path):
+            continue
+        try:
+            with open(html_path, encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            continue
+        start = text.find('<table class="heat"')
+        if start < 0:
+            continue
+        end = text.find("</table>", start)
+        body = text[start:end if end > start else len(text)]
+        vheat_counts[0] += 1
+        problems = []
+        for block in re.split(r'<tr><th class="rowhead">', body)[1:]:
+            head = block.split("</th>", 1)[0].strip()
+            if head not in _A212_CASE:
+                continue
+            case, field = _A212_CASE[head]
+            for m in _A212_CELL.finditer(block):
+                run, label, pair, cell = m.group(2), m.group(3).strip(), m.group(4), m.group(5)
+                printed = _A209_TAG.sub(" ", cell).strip()
+                vheat_counts[1] += 1
+                ledger = rows.get(run)
+                if not isinstance(ledger, dict):
+                    continue
+                metrics = ledger.get("metrics") if isinstance(ledger.get("metrics"), dict) else {}
+                side = metrics.get(case) if isinstance(metrics.get(case), dict) else {}
+                base = (side.get("baseline") or {}).get(field)
+                cand = (side.get("candidate") or {}).get(field)
+                base = float(base) if isinstance(base, (int, float)) and not isinstance(base, bool) else None
+                cand = float(cand) if isinstance(cand, (int, float)) and not isinstance(cand, bool) else None
+                parts = [p.strip() for p in pair.split("\u2192")]
+                quoted = parts[0] if parts else ""
+                quoted_c = parts[1] if len(parts) > 1 else ""
+                for got, want, which in ((quoted, base, "baseline"), (quoted_c, cand, "candidate")):
+                    vheat_counts[2] += 1
+                    if want is None:
+                        if got != "None":
+                            problems.append("%s %s quotes %s %s but the run holds None"
+                                            % (run, head, which, got))
+                        continue
+                    try:
+                        ok = abs(float(got) - want) <= 1e-9
+                    except ValueError:
+                        ok = False
+                    if not ok:
+                        problems.append("%s %s quotes %s %s but the run holds %.17g"
+                                        % (run, head, which, got, want))
+                if base is None or cand is None:
+                    if printed != "\u2014":
+                        problems.append("%s prints %r where the run holds no pair" % (run, printed))
+                    continue
+                want = "%.2f" % ((cand / base) if case != "prefill_512" else (base / cand))
+                if printed != want:
+                    problems.append("%s prints %r for %s but its own pair gives %r"
+                                    % (run, printed, head, want))
+        vheat_counts[3] += len(problems)
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A212-dashboard-heat",
+            "benchmarks/results/versions/%s draws a heat table whose cells its own ledger rows do "
+            "not hold -- %s; A209 re-reads only the cycle table below and A210 the KPI strip, so a "
+            "cell can quote another run's pair, hide a number the run does hold behind an em dash, "
+            "or print a ratio its own pair does not give while the table still reads as that "
+            "release's history -- the bundle is frozen, so the drift stays advisory"
+            % (name, "; ".join(problems[:5])),
+            html_path, loc(html_path, 'class="heat"'))
+
+
 _A211_FIELD = {"decode_b1": "primary_tok_s", "decode_b8": "decode_tok_s",
                "prefill_512": "ttft_p50_ms"}
 
@@ -20784,7 +20908,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tcell_counts=None,
         dashrow_counts=None,
         vkpi_counts=None,
-        mcell_counts=None):
+        mcell_counts=None,
+        vheat_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -21305,6 +21430,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_dashboard_rows(rep, paths, dashrow_counts)
     check_version_dashboard_kpis(rep, paths, vkpi_counts)
     check_version_metrics_cells(rep, paths, mcell_counts)
+    check_version_dashboard_heat(rep, paths, vheat_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -21423,6 +21549,7 @@ def main(argv=None):
     dashrow_counts = []
     vkpi_counts = []
     mcell_counts = []
+    vheat_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -21733,7 +21860,8 @@ def main(argv=None):
         tcell_counts=tcell_counts,
         dashrow_counts=dashrow_counts,
         vkpi_counts=vkpi_counts,
-        mcell_counts=mcell_counts)
+        mcell_counts=mcell_counts,
+        vheat_counts=vheat_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -22203,6 +22331,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"heat-cells: {vheat_counts[0]} bundle(s) read, {vheat_counts[1]} cell(s) read, "
+          f"{vheat_counts[2]} number(s) compared, "
+          f"{vheat_counts[3]} disagreement(s) between the cell and its row")
     print(f"metrics-cells: {mcell_counts[0]} bundle(s) read, "
           f"{mcell_counts[1]} cell(s) read, {mcell_counts[2]} cell(s) recomputed, "
           f"{mcell_counts[3]} the CSV and the row disagree on")
