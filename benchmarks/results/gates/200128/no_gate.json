@@ -1,0 +1,119 @@
+{
+  "cycle": "200128",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-200128-agent1",
+  "base_sha": "457ff71",
+  "approved_proposal": "l195117 first finding (config/checkpoint consistency, carry queue): VocabParallelEmbedding.weight_loader copied a shard out of the checkpoint table with `loaded_weight.narrow(0, tp_rank * shard_size, shard_size)` and never checked the table's row count, so a checkpoint whose embed_tokens/lm_head carry 32 rows against a config declaring vocab_size=16 loaded 'successfully' with the tail truncated -- token ids 16..31 became unaddressable -- while every other loader check (GQA heads, head_dim, intermediate_size, extra layers, tied aliases) passed, because none of them looks at the vocabulary axis. The short direction was just as silent, failing later inside narrow with a shape message that names neither the vocabulary nor the config. Landed: the source table must hold exactly num_embeddings rows (per-partition rows times tp size), refused before any copy with a message naming both numbers.",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable in the embedding weight loader: whether the number of rows in the checkpoint's vocabulary table is checked against the declared num_embeddings before a shard is sliced out of it. Nothing else moved -- not the LM head's forward path, not the tied-alias handling, not the linear layer's shard checks, not the prompt-side token-id domain (that mirror gap is filed as l200128), not any geometry derivation, no kernel, no engine scheduling.",
+  "changed_files": [
+    "mini_vllm/layers/embed_head.py",
+    "tests/test_vocab_table_row_mismatch.py",
+    "benchmarks/results/gates/200128/no_gate.json",
+    "benchmarks/results/gates/200128/pytest.json",
+    "benchmarks/ledger/200128.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit 214706a (cherry-picked to prerelease as 3b8cbaf) touches mini_vllm/layers/embed_head.py (a row-count guard plus a message in VocabParallelEmbedding.weight_loader, ~15 lines) and the new tests/test_vocab_table_row_mismatch.py.",
+    "the guard is load-time only: it reads `loaded_weight.size(0)` once per embedding parameter, on a path that runs once when the checkpoint is loaded. It adds no tensor, no kernel, no per-token work, and it is not in the decode or prefill path at all.",
+    "`git diff 457ff71 3b8cbaf -- benchmarks/golden/ benchmarks/bench_gate.py scripts/run_gate.py mini_vllm/engine/ mini_vllm/layers/linear.py mini_vllm/layers/sampler.py mini_vllm/attention/` is empty: no golden file, no threshold, no measurement path, no engine, sampler or attention change this cycle.",
+    "no precision change: fp32 in both trees, the gate's --accuracy arm is untouched, and the diff contains no numerics beyond refusing loads that used to be silently truncated."
+  ],
+  "reason": "The queue's top item was a silent-wrong-output bug on the release path: a checkpoint whose vocabulary table and config disagree used to load, log nothing and serve a model with unreachable tokens, and the loader's other checks all passed because they inspect shapes derived from head/layer geometry, never the vocabulary axis. Refusing at load is the cheapest, most conservative repair -- it cannot change any accepted model's numerics (an exact table takes the identical narrow+copy path as before) and it turns a silent truncation into a named error. The same guard covers the LM head, which shares the loader, and it is tp-aware: each rank loads the full table and narrows its own shard, so the comparison is against num_embeddings rather than the partition.",
+  "correctness_evidence": {
+    "bite": "five cases in tests/test_vocab_table_row_mismatch.py. The one that bites: a 32-row table loaded into a 16-row embedding (config.vocab_size=16 against a 32-row checkpoint) must raise a ValueError naming both numbers -- on the base tree it raised nothing at all and copied the first 16 rows, which is exactly the silent truncation, so nothing downstream could ever notice the 16 lost ids. The rest pin the short direction (a 16-row table against num_embeddings=32 must raise a vocabulary message rather than narrow's shape complaint), the LM head sharing the guard, the exact-table control (a 32-row table into a 32-row embedding still copies verbatim), and the tp=2 case where a full table must be accepted and its shard is taken from the right offset -- the case a naive `rows == param.data.size(0)` check would have broken.",
+    "red_first": "`python3 -m pytest tests/test_vocab_table_row_mismatch.py -q` with mini_vllm/layers/embed_head.py at the base revision (457ff71) and only the new test file added: 4 failed, 1 passed in 0.11s.",
+    "positive_control": "after the patch: the new file 5 passed; the loader/head cluster 48 passed in 2.37s; the engine cluster (test_engine_e2e, test_models, test_llm_engine_admission, test_async_engine) 63 passed in 3.85s, so the tiny-model checkpoints loaded through the real loader still satisfy the exact-row rule; full suite 1232 passed.",
+    "why_the_bite_is_honest": "the exact-table control passes on both trees, so it cannot be what turns the file red -- the red comes from the missing refusal alone. The tp=2 control is the one that proves the guard is not over-broad: it would fail if the check compared the partition instead of the vocabulary."
+  },
+  "rule7_note": "T0 20:01:28, T+6 = 20:07:28; the construction commit 214706a was made at 20:03:48 = T+2:20, inside the box, and cherry-picked to prerelease as 3b8cbaf immediately after. The red run (4 failed / 1 passed) and the 5-test green run preceded the commit. No gate was run: the approved variable is a load-time validation on a path the gate's decode_b8 drive does not touch, so a gate would burn budget and prove nothing. The round's eight lane reports are queued; l200128 (the tokenizer-side mirror of this gap, 267 unnameable ids on the real checkpoint), r200128 (an immutable version minted for a run with no gate evidence) and t200128 (a lock TTL that can lose its unit with 34 tests green) are the highest-value follow-ups.",
+  "proposals": [
+    {
+      "id": "l195117",
+      "lane": "config / checkpoint consistency (carried)",
+      "verdict": "ACCEPTED and landed (first of its two findings)",
+      "gist": "the embedding loader never checked the checkpoint table's row count, so a 32-row table against vocab_size=16 was silently truncated; the source must now hold exactly num_embeddings rows."
+    },
+    {
+      "id": "l200128",
+      "lane": "tokenizer / config boundary",
+      "verdict": "reproduced (1 red) -> deferred",
+      "gist": "no code compares len(tokenizer) with config.vocab_size; on the real checkpoint 267 ids (151669-151935) are drawable, admitted by add_request, and decode to '' with no warning -- the mirror of the gap landed this cycle."
+    },
+    {
+      "id": "r200128",
+      "lane": "publisher / versions",
+      "verdict": "reproduced (2 red) -> deferred",
+      "gist": "prelease_publish mints an immutable vNNN, commits and pushes for an accepted run whose gate evidence does not exist; and --commit's `git add -A benchmarks` has no clean-tree precondition, so a dirty tracked file rides into the publish commit."
+    },
+    {
+      "id": "t200128",
+      "lane": "test strength",
+      "verdict": "reproduced (2 red) -> deferred",
+      "gist": "cycle_guard's TTL scale is untested: mutating `ttl_min * 60` to `ttl_min` or to a fixed 60 keeps all 34 cycle_guard tests green while a probe steals a live 5-minute-old lock."
+    },
+    {
+      "id": "m200128",
+      "lane": "KV sizing / memory budget",
+      "verdict": "reproduced (1 red, doc/contract) -> deferred",
+      "gist": "num_kvcache_blocks=0 is documented as exact-from-max_model_len but resolves to the auto-size path (128 blocks vs the documented 8; 17.59 GiB vs 224 MiB projected on the shipped geometry); everything else in the sizing sweep is exact."
+    },
+    {
+      "id": "a200128",
+      "lane": "attention geometry",
+      "verdict": "null",
+      "gist": "147 checks at block_size 1/3/5/7 with mutation controls: slot math, gather, prefix sharing, ragged decode and both mirror paths are bit-exact; non-power-of-two block sizes are clean."
+    },
+    {
+      "id": "c200128",
+      "lane": "API parsing",
+      "verdict": "null",
+      "gist": "32 cases: streaming n=3 frame shape, stop handling (including a stop inside the prompt), 400 envelopes for every illegal knob, and usage accounting in three shapes are all correct."
+    },
+    {
+      "id": "k200128",
+      "lane": "sampling",
+      "verdict": "null",
+      "gist": "five probes with 3/3 mutants killed: greedy tie-break, 17 illegal-parameter refusals, min_tokens force, seed independence and a +inf row's isolation are all sound."
+    },
+    {
+      "id": "s200128",
+      "lane": "scheduler",
+      "verdict": "null",
+      "gist": "16 runs with 3/3 mutations red: FIFO admission with no starvation, max_tokens=1 finished by prefill, abort-while-waiting clean, 10-way prefix sharing exact, 4-token budget still progresses."
+    }
+  ],
+  "deferred_findings": [
+    "l200128 (1 red, filed this cycle, tokenizer<->config boundary -- the mirror of the gap landed this cycle): nothing compares `len(tokenizer)` with `config.vocab_size` (0 grep hits). On the real Qwen3-0.6B the spans differ by 267: the tables are [151936, 1024] while `len(tokenizer)=151669`, and `t.vocab_size` is 151643, so ids 151669-151935 sit inside every guard's legal interval yet are unnameable. `_first_invalid_token_id([151700], config.vocab_size)` returns None (accepted), the `add_request` bound at llm_engine.py:93-100 also admits it, `convert_ids_to_tokens(151700)` is None and `tokenizer.decode([151700])` is '' with no warning, and IncrementalDetokenizer returns '' for it -- so a prompt naming a gap id starts running and a sampled one burns a completion token for no text. Mutation control: the same helper rejects 151700/151900/151935 once bounded by len(tokenizer); the mirror direction (tokenizer longer than the table) is already refused by the prompt bound. The natural next variable: bound the token-id domain by min(len(tokenizer), config.vocab_size).",
+    "r200128 (2 red, filed this cycle, publisher): `prelease_publish.py --run-id <accepted> --commit --push` exits 0, mints v011, commits and pushes for a run whose `gate_artifact` and `gates/<run_id>/` do not exist at all -- version_snapshot's build_bundle resolves only the ledger row, the manifest contract has no evidence field, and gate_registry reports evidence '\u2014' with 0 invariant violations, so registry_blocks_publish never fires. Proved in a throwaway clone: run 209999 (accepted, gate_artifact cited, gates/209999 absent) -> v011 minted, commit 092f63e, pushed; controls good (a manifest-less vNNN collision is refused with exit 1, an interrupted snapshot is idempotent). Second red: `--commit` runs `git add -A benchmarks` with no clean-tree precondition, so a probe edit appended to benchmarks/make_trend.py was swept into the 'publish artifacts' commit. This is the write-path counterpart of r195117 (rows certified from claim fields): the immutable version is minted from a row nobody checked.",
+    "t200128 (2 red, filed this cycle, test strength): `cycle_guard.acquire()`'s TTL scale is untested -- with `age <= ttl_min * 60` mutated to `age <= ttl_min` (a 30-second TTL) or `age <= 60` (a fixed 60-second TTL, ignoring --ttl-min), all six cycle_guard test files stay 34/34 green, while a probe with a 300-second-old lock and ttl_min=30 returns `acquired=True, owner=None`: a live cycle's lock is renamed away and a second cycle runs on the same tree. The existing tests only sample age ~0 s and 3600 s, so the whole 1 s-30 min band is uncovered. Fix: a TTL test with an age band (300 s refused, 1799 s refused, 1801 s acquirable, ttl_min=1 vs 30). Heaviest consequence of any finding this cycle for operator safety.",
+    "m200128 (1 red, doc/contract, filed this cycle): `num_kvcache_blocks=0` is documented at config.py:87-91 as 'size the pool exactly from max_model_len' while the code (and model_runner.py:228's `<= 0`) treats it as 'auto-size from available memory' -- config.py:80 ten lines above says exactly that. A real allocate_kv_cache resolves 0 to 128 blocks vs the documented 8 (16x), identical to -1, and projects to 5,145 blocks = 17.59 GiB vs 224 MiB (80x) on the shipped Qwen3-0.6B/CLI-default geometry. Behaviour is pinned as intended by test_engine_e2e.py:281-318, so the fix is the stale comment, not the code. Everything else in the KV-sizing sweep is clean: `_kv_block_bytes` matches the real torch.empty shape bit-for-bit (3,670,016 B/block at bs=32), the min_blocks guard is exact (63 rejected, 64 accepted, -2 refused by name), an exactly-minimum pool served a max-length plus two concurrent sequences, and 5,000-op churn twice showed zero bookkeeping drift (mutation control reds at op 0).",
+    "a200128 (null, filed this cycle, attention geometry): 147 executed checks at block_size 1/3/5/7 with mutation controls in both probes -- prefill/chunked/decode slot math, _gather_cached, _cache_view, block-aligned prefix sharing, a 4-row ragged decode with four distinct key-block counts, and both mirror write paths plus the mirror read are bit-exact against a dense reference. The paged geometry assumes nothing about power-of-two; only the flash backend refuses non-%256 sizes and check_block_size_agrees guards the cross-engine case. The six first-pass failures were the lane's own probe bugs, documented so nobody re-derives them.",
+    "c200128 (null, filed this cycle, API parsing): 32 executed cases over a stub-engine TestClient, nothing new red. Streaming n=3 emits 9 delta frames with per-frame single-choice indexes 0,0,0,1,1,1,2,2,2 and three finish frames each carrying its own index, plus one usage frame; stop as str vs list identical, an empty stop dropped, and a stop sequence occurring in the PROMPT cannot truncate or loop (the detokenizer only sees completion ids; the mutation control proves the matcher does fire when prompt ids are included). max_tokens 0/-5, temperature -0.5, top_p 0/1.5, seed -1/2**63, n 0/9 are all 400 with the app envelope, and usage matches the engine in three shapes (uniform, divergent per choice, 2 prompts x n=2 billed once per prompt). Non-red: echo=true is accepted and ignored -- reported as a 7th member of the already-filed l194006 extra=allow class.",
+    "k200128 (null, filed this cycle, sampling): five probes clean with 3/3 planted mutants killed, so the green is non-vacuous. Greedy ties are lowest-index (numpy argmax semantics, stable across batch/solo/shuffle), SamplingParams.__post_init__ refuses all 17 illegal cases, min_tokens=3 with eos as the argmax yields exactly 3 tokens, a seeded row is identical solo/in-row/behind-another/replayed, and a +inf row leaves its neighbour's probabilities bit-identical (max|delta| 0.0 over 200 seeds). Non-red notes: the tie-break is undocumented, `mix_seed_with_step` collides for the pairs (0, step 1) and (1442695040888963407, step 0), and min_tokens lets eos through one step earlier than vLLM.",
+    "s200128 (null, filed this cycle, scheduler): 16 model-free runs of the real Scheduler held every independently mirrored invariant with 3/3 mutations red through the same mirrors. 40 sequences against max_num_seqs=16 is strict FIFO with every sequence getting exactly 5 tokens and zero starvation (16 preemptions, max 1 per sequence); max_tokens=1 is finished by its own prefill so 'preempted before the first decode' is unreachable; aborting a waiting sequence frees what it holds and leaks nothing; 10 staggered identical prefixes give ref-counts exactly 10/10 with the pool back to 256/256; a 4-token budget chunks a 100-token prompt 4/4/4... in 26 steps with no spin. Non-red note: a block-aligned last block is never shared, so a duplicate prompt costs one wasted block plus a block_size recompute.",
+    "l195117 (2 red, filed this cycle, config/checkpoint consistency): load-time checks are sound for every shape-changing mismatch (GQA kv-heads, head_dim, intermediate_size, extra layers, both tie_word_embeddings directions, a declared bfloat16 on CPU are all refused or honoured), but two mismatches still start running. (1) `use_qk_norm=False` against a Qwen3 checkpoint that carries q_norm/k_norm warns-and-skips four per-head RMSNorm tensors, `load_model` returns OK, and the model runs un-normalised (probe3.py). (2) `config.vocab_size=16` against 32 embedding rows narrows to 16, loads a tied lm_head/embed of (16,64) and makes tokens 16-31 unreachable (probe2.py); the opposite direction already raises. Proposed: a phase-0 expected-key-family check driven by hf_config, an embed-rows-vs-vocab_size refusal with an allow_vocab_padding escape, and Config head_dim/divisibility checks. Silent wrong output is the worst failure class on the release path, so this ranks high in the queue.",
+    "r195117 (3 red, filed this cycle, ledger integrity): scripts/record_ledger.py certifies a row from the gate artifact's CLAIM fields -- G3 is `passed is True` (:340) and the chain multiplier is `comparison.get('perf_index')` (:400) -- while the artifact's own sample vectors and `failure_reasons` are copied but never consulted. Frozen in /tmp: an `accepted` row with a fully green G1-G5 chain and perf_index 1.618 for an artifact whose sample vectors derive 0.8033 and whose own reasons name all three cases regressed; with the vectors stripped, A11 degrades to an advisory WARN and A12 reports 0 disagreements. Fix direction: a writer-side consistency gate that re-derives the index from vectors/ratios and refuses an accepted row whose own reasons contain `*_regressed:*` / `perf_index<*` / `missing_metric`. Distinct from r193004 (a row below its floor) and r194006 (duplicate run ids).",
+    "t195117 (6 red, filed this cycle, test strength): the tests landed in the last three cycles pin helpers and messages, not behaviour. Switching `build_bundle`'s one call site back to the pre-193 raw join leaves the new `_ledger_path` tests 8/8 green while `snapshot()` freezes a foreign /tmp file as an immutable v001/ledger.jsonl byte-for-byte (base tree correctly raises FileNotFoundError); the five-parameter 'malformed run_id is refused' test stays 5/5 green with the entire stem guard deleted because the fixture is empty; deleting `os.link` is 1-red/9-green and deleting `main()`'s duplicate `exists()` pre-check or the whole non-hardlink EPERM fallback is invisible at 10/10; `test_top_k_ties_exact_k.py` is 8/8 green against the 192030 rank-cut bug it was written to pin; capping max_k at 8 keeps both top_k files 13/13 green. Each claim was proven by a mutation on a /tmp copy of the tree, single-file pytest, revert, and a clean `git status`.",
+    "c195117 (2 red, filed this cycle, API contract): shutdown of a streaming request is refused differently from the non-stream path -- after `engine.shutdown()` a streaming request still returns 200 text/event-stream, one `{'error': ...engine_error}` frame and `[DONE]` with no finish_reason, while the same condition is a 500 server_error on the non-stream path, because `_refuse_fatal_stream` checks only `is_fatal()` and not shutdown. Separately, the non-stream `asyncio.gather` abandons siblings on a mid-generation raise: `prompt=['boom','ok']` answers 500 in 0.00s while the healthy candidate had already run all 40 tokens, so the client is billed/charged for work it never sees. Clean in the same probe: shutdown with an open stream (worker aborts live requests, terminal finish_reason 'abort' + [DONE], thread joined, control queue drained), per-request isolation (distinct params, max_tokens 3 vs 9, seeds 11/22, n=2), and request-id/header handling (no bypass, no CRLF).",
+    "a195117 (null, filed this cycle, attention/prefix-cache interaction): 16 checks against a dense fp32 reference with real BlockManager/prepare_prefill/prepare_decode/plan_kv_mirror/Attention(naive) -- max|diff| 2.4e-07. A mixed cached-prefix prefill (one 1-block hit + one cold, same length) is exact for both rows, an equal-length decode mixing a rebuilt mirror row with a cold row is exact, a ragged 12/13 decode correctly declines the mirror, and a partially cached sequence joining decode with a force-evicted cold mirror row is exact, with `_rebuild_mirror_row` copying the shared prefix bit-for-bit. No copy-on-write is needed or happens: a shared first block keeps ref_count 2 and stays byte-identical while the sharer's tail lands only in its own blocks, and a decode at len == m*block_size grows the table by 0 while len == m*block_size+1 grows it by exactly 1, with production slot_mapping matching on both sides.",
+    "s195117 (null, filed this cycle, prefix-cache x scheduler): all four readings refuted over 200 seeds / 3842 steps / 384 hit admissions / 847 shared blocks / max ref 3 / 49 preemptions (31 of a sharer) / 30 hit-path re-admissions plus four deterministic scenarios. The hit is credited before the charge (`can_allocate` then `allocate`, free delta = num_blocks - used hits, a genuine -1 charges nothing), a hit head resumes exactly at num_cached_tokens with the cached part never re-charged to max_num_batched_tokens, and a preempted sharer's blocks release exactly once (ref 2->1) with ref_count == live holders through preempt+recompute. 5/5 mutation controls caught (8/6/6/7/10 of 10 seeds).",
+    "m195117 (null, filed this cycle, allocator): 300 seeds x 60 ops = 18,000 ops / 3,439 allocate() calls with a six-invariant brute-force content-scan oracle, clean. `allocate()` does read hash_to_block_id[h] unchecked while can_allocate validates token_ids, but the sole caller is synchronous (scheduler.py:84-95, nothing mutates the map in between), so the divergence and a wrong-KV append are unreachable today -- a latent contract gap for a future async or second admission path, not a defect. Mutation controls bite: the pre-m190035 unconditional delete reds 1,425 checks and a double free-list append reds 300/300 seeds.",
+    "k195117 (null, filed this cycle, sampling): the repetition-penalty family has no reproducible defect -- 0/30 assertions fail against an independent python CTRL oracle. No cross-row leak (each row reads only token_ids[cu[i]:cu[i+1]], identical-history rows with p=2.0/1.0/0.5 are order-invariant), p<1 is a real boost, duplicates are penalised exactly once (matching HF scatter idempotence), the pipeline order penalty->ban->greedy->temperature->top_k->top_p is right for a tied row, penalty and temperature commute exactly, and an all -inf row neither raises nor poisons its batch. The |p-1| <= 1e-5 no-op is documented in sampler.py only, but is provably sub-observable (max|dprob| 3.6e-07) and the build gate and apply gate agree at every boundary value. Non-red notes: frequency/presence penalty do not exist at all, and the history rebuild is O(context) per step (0.51 ms/step at L=512 -> 4.87 ms at L=8192, B=4)."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1232,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/200128/pytest.json",
+    "result": "1232 passed, 1 warning in 44.77s",
+    "note": "full suite on the prerelease tree after the cherry-picks (3b8cbaf the guard, 08145a0 the NaN-safe control fix): 1232 passed, 0 failed -- the base 1227 plus the five new cases in tests/test_vocab_table_row_mismatch.py."
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "run_id": "161004",
+  "cycle": "161004",
+  "base_sha": "0a62ae2",
+  "branch": "bench-dev-improved-161004-agent1",
+  "lane_count": 1,
+  "filed": [
+    "161004-pre"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. The variable is the limit 155005 and 160004 both recorded: the refusal lands after steps 1-3 have written. The lane's job was the write ordering, the nine test files that drive main(), and whether importing the live board is safe. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "approved": {
+    "id": "161004-pre",
+    "kind": "release-safety",
+    "single_variable": "does prelease_publish refuse an unreadable release manifest before the first write instead of after version_snapshot, gate_registry and make_trend have written",
+    "tl_approval": "approved as the cycle's single construction; 161004-pre established the first-write line (:656), that everything before it only reads, and that no main()-driving test breaks if both loaders are called with pp.VERSIONS explicitly and print nothing on success.",
+    "why": "155005 and 160004 taught both boards to refuse a corrupt versions/vNNN/manifest.json, and both recorded the same wart: the boards run as step 4, so the refusal arrived after the version bundle was frozen (version_snapshot.py:429-437), the registry rewritten and the trend redrawn. Half a publish on disk is exactly the state a release guard exists to prevent -- the next operator sees artifacts newer than the ledger row they came from and no record of why. The two loaders are pure reads over a handful of small files, so asking them before step 1 costs nothing and turns a cleanup into a refusal.",
+    "landed": {
+      "commit": "31549f9",
+      "files": [
+        "scripts/prelease_publish.py",
+        "tests/test_prelease_manifest_preflight.py"
+      ],
+      "placement": "step 0c in main(), after the unrecorded-gate-dir refusal (0) and the unrecorded --run-id refusal (0b), before step 1. Everything ahead of it -- the --push branch refusal, the branch warning, read_ledger, unrecorded_gate_dir, unrecorded_run -- only reads, verified line by line.",
+      "predicate": "unreadable_release_manifest(versions_dir=VERSIONS) calls make_dashboard.load_versions and make_live_dashboard.collect_seed with that directory, returns the first ValueError as a message naming the loader, and otherwise None. main() prints it plus a refusal line and returns 1 before any write.",
+      "two_details_that_mattered": "both calls must receive pp.VERSIONS explicitly, because the loaders' defaults bind benchmarks/results/versions at import time and nine test files build a fake tree; and the preflight prints nothing on success, because several of those tests assert exact output.",
+      "check_and_no_dashboard": "--check hits the preflight (a stale board should not be the first sign of a corrupt manifest), and --no-dashboard does not bypass it: the flag skips the boards, not the release manifests they read. A test pins each.",
+      "import": "benchmarks.make_live_dashboard has no import-time side effect beyond defining constants -- no writes, no ledger read, no argparse outside __main__ -- so importing it into the publisher is safe and cheaper than a second guard that could drift from the loader.",
+      "tests_added": 4
+    },
+    "known_limits": [
+      "The preflight validates the manifests, not the ledger rows they were built from: a row whose version never got a manifest is still caught by unfrozen_bundles() at step 1, which is already ahead of the board too.",
+      "A failure inside version_snapshot's own staging (a disk error mid-rename) can still leave a temp file, but no artifact of a newer publish: the bundle only appears on success."
+    ]
+  },
+  "rejected": {},
+  "carried": {
+    "registry-evidence-not-parsed": "scripts/gate_registry.py:124-131 lists comparison*.json without parsing, so a truncated gate artifact still counts as archived evidence in the registry's evidence column; display-level, and check_evidence already reports the artifact it cannot read.",
+    "record-ledger-blank-proposal": "scripts/record_ledger.py:321 defaults --proposal-id to \"\", the source of 46 blank rows; a hard-fail would reject legitimate no-construction cycles (153003-prov), so the honest fix is an explicit sentinel, which changes what A13 compares.",
+    "agent-field-at-risk-siblings": "the full candidate sha is not in the ledger at all (150001's candidate/baseline are null), so storing it needs a decision about where the full sha comes from -- git rev-parse at freeze time or the comparison record.",
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish.py's step 0 (the evidence test) and left to check_evidence A15/A0; reopening it needs a refusal whose remedy is not record_ledger."
+  },
+  "not_filed": [],
+  "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,73 @@
+{
+ "cycle": "085003",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-085003-agent1",
+ "base_sha": "db6f0dd",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、零新测量（只读分析档案）。",
+ "one_variable": "none built。本轮把 082007/083004 的探针结论拿到真门禁档案上复核。",
+ "archive_replication": {
+  "path": "benchmarks/results/gates/085003/b1_episode_archive.json",
+  "runs_scanned": 58,
+  "arm_series_per_case": 116,
+  "decode_b1": {
+   "sample_sd_pct": 4.39,
+   "pair_sd_pct": 4.19,
+   "pair_reduction_pct": 5,
+   "lag1_median": 0.102,
+   "lag2_median": -0.585,
+   "share_low_run_ge_3": 0.138
+  },
+  "decode_b8": {
+   "sample_sd_pct": 1.83,
+   "pair_sd_pct": 1.52,
+   "pair_reduction_pct": 17,
+   "lag1_median": 0.084,
+   "share_low_run_ge_3": 0.371
+  },
+  "prefill_512": {
+   "sample_sd_pct": 2.11,
+   "pair_sd_pct": 1.4,
+   "pair_reduction_pct": 34,
+   "lag1_median": -0.078,
+   "share_low_run_ge_3": 0.362
+  },
+  "conclusions": [
+   "b1 的方差在 round 级、不在样本级（样本 4.39% vs 两样本一组 4.19%，只降 5%），n=116 坐实 074047 的 4-group 结论",
+   "但持续性相反：b1 lag-1 +0.10、lag-2 -0.585（交替），连续>=3 个低于中位数的臂只占 13.8%，低于 b8 37.1% / prefill 36.2%",
+   "故『3 个 round 落在发作期、median-of-4 压不住』作废；真门禁里 b1 是逐轮交替相位，median-of-4 仍是合理中心估计量",
+   "082007/083004 探针里的 16 s 发作期是单进程探针自身现象（与搬核 churn corr -0.38），不能外推到门禁"
+  ]
+ },
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "docs/PROPOSAL_GATE_CALIBRATION.md",
+  "benchmarks/results/gates/085003/b1_episode_archive.py",
+  "benchmarks/results/gates/085003/b1_episode_archive.json",
+  "benchmarks/results/gates/085003/no_gate.json",
+  "benchmarks/results/gates/085003/pytest.json",
+  "benchmarks/ledger/085003.json",
+  ".orchestrator/proposals/085003/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/085003/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat db6f0dd -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/085003/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改；分析脚本只读 benchmarks/results/gates/*/raw.json"
+ ],
+ "reason": "前两轮用单进程探针把 b1 的噪声描述成『约 16 s 的争用发作期，连续多轮偏低』，并据此说 4 轮 median 压不住落在发作期的 3 轮。本轮把同一套诊断跑到真门禁档案上（58 次门禁的 raw.json，每 case 116 条臂序列）：b1 样本 sd 4.39% -> 两样本一组 4.19%（只降 5%），b8 1.83%->1.52%（17%）、prefill 2.11%->1.40%（34%），以 n=116 坐实了『b1 的方差在 round 级、不在样本级』（074047 只有一次 run 的 4 个 group）。但持续性正好相反：b1 的 lag-1 只有 +0.10、lag-2 -0.585（交替特征），『连续 >=3 个样本低于中位数』的臂只占 13.8%，反而低于 b8 的 37.1% 与 prefill 的 36.2%。所以真门禁里 b1 是逐轮交替相位而不是多轮发作期，『3 个 round 落在发作期、median-of-4 压不住』作废；082007 探针里的 16 s 发作期是单进程探针自身现象（与探针进程搬核 churn 相关 -0.38），不能外推到门禁。E（8 轮）按 √ 降方差的定价方向不变，且 median-of-4 仍是合理的中心估计量。未改任何阈值/脚本/schema，不合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "我连续两轮用单进程探针给 b1 的噪声下机制结论（慢游走 -> 两态阶跃 -> 发作期），一次也没在真门禁档案里验过；档案一直在仓库里，58 次 run、116 条臂序列，跑一次分析就能看见 b1 的 lag-2 是 -0.585（交替）而不是持续。",
+  "before_after": "before: 'b1 有约 16 s 的争用发作期，3 个 round 落在里面时 median-of-4 压不住，所以必须更多轮或换估计量。' after: '真门禁里 b1 是逐轮交替相位（lag-1 +0.10、lag-2 -0.585，长低跑只占 13.8%，比 b8/prefill 都少）；探针的发作期是探针自身现象。已坐实的是「b1 方差在 round 级不在样本级」（4.39% vs 4.19%），这一条支撑 074047 与 E/H。'"
+ },
+ "next_variable": "仪器侧：b1 的 round 级方差已由档案坐实、环境级手段全测死，剩下统计手段（E/H 等人类裁决）。下一轮若无裁决：做 ~172 个未合并分支的只读清理清单，或把 b1 的 round 级方差再往下一步（同一 round 内两臂的采样时差 vs 相位交替，用 58 次档案的样本顺序重建 ABBA 时间结构）。",
+ "extra": "只读档案分析轮；无 --no-ff 合并；无新版本；分析可复跑（python benchmarks/results/gates/085003/b1_episode_archive.py，约 2 s）。"
+}

@@ -1,0 +1,13 @@
+{
+ "passed": 1992,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1985,
+ "raw": "1992 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_ledger_identities.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-182001-agent1: 1992 = 1985 baseline (A77-A94 included) + 7 new tests for the ledger-identities arm."
+}

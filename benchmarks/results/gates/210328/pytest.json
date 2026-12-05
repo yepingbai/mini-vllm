@@ -1,0 +1,7 @@
+{
+  "passed": 993,
+  "failed": 0,
+  "raw": "993 passed, 1 warning in 33.98s",
+  "baseline": 989,
+  "note": "full suite on branch bench-dev-improved-210328-agent1 after the A11 accepted-below-bar arm; 4 new tests in tests/test_check_evidence_ledger.py (48 in file, up from 44), no existing assertion changed. The same 3 below-bar tests fail on the unpatched script (3 failed / 45 passed), and the 4th (T3, a row exactly at the bar) is green on both because it pins the '<' comparator. The real-archive scan (python scripts/check_evidence.py) is byte-identical before and after: RESULT: PASS, 0 errors, 16 warnings."
+}

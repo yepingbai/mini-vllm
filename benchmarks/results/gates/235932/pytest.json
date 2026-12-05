@@ -1,0 +1,11 @@
+{
+ "passed": 993,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 989,
+ "raw": "993 passed, 1 warning in 34.58s",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "new_tests": ["tests/test_api_health_stall.py::test_health_reports_a_stalled_step_loop", "tests/test_api_health_stall.py::test_a_resumed_step_loop_makes_health_ok_again", "tests/test_api_health_stall.py::test_an_idle_engine_is_never_stalled", "tests/test_api_health_stall.py::test_metrics_publishes_the_stall_gauges"],
+ "note": "989 on base c17e0d7 + 4 new = 993. The 4 new tests fail on base and pass here; no existing assertion changed."
+}

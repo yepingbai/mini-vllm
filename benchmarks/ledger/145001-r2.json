@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "145001-r2",
+  "created_at": "2026-12-05T14:53:22+0800",
+  "branch": "bench-dev-improved-145001-r2-agent1",
+  "proposal_id": "145001-r2-dashboard-kpi-tiles",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:145001-r2-dashboard-kpi-tiles",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the six KPI tiles that open a snapshot board must be the values its own bundle holds. versions/vNNN/dashboard.html freezes the whole board and its first strip prints the accepted-release multiplier, the three current case numbers, the accepted / total cycle count and the prerelease commit. A13 re-reads only the header badge and the version card, A209 only the cycle table below, and A206/A207 the curve file itself, so the strip a reader sees first could keep a superseded multiplier, a stale tok/s or yesterday's commit while every other number on the page agreed. A210 recomputes each tile from the bundle: the multiplier from manifest.json to three decimals, decode_b1's primary_tok_s and decode_b8's decode_tok_s at three significant digits, prefill_512's ttft_p50_ms in whole milliseconds, the counts from its own curve points, and the commit prefix from manifest.json's candidate_sha; both wordings of the renamed multiplier tile are read because the rename is a wording era, not a disagreement. Measured on 11 bundles / 66 tiles / 66 claims with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, figs-axis-identity and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/145001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

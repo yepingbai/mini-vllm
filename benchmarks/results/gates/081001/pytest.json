@@ -1,0 +1,11 @@
+{
+ "baseline": 2624,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 12,
+ "note": "full suite after A172; the 12 new tests cover a gate artifact naming another cycle's directory.",
+ "passed": 2636,
+ "raw": "2636 passed, 1 warning",
+ "skipped": 0
+}

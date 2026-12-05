@@ -1,0 +1,17 @@
+{
+  "cycle": "182245",
+  "passed": 1191,
+  "failed": 0,
+  "baseline": 1186,
+  "summary": "1191 passed, 1 warning in 43.28s",
+  "command": "python3 -m pytest tests -q",
+  "new_tests": [
+    "tests/test_release_state_load_shape.py::test_load_normalises_a_non_object_document",
+    "tests/test_release_state_load_shape.py::test_load_keeps_a_real_object",
+    "tests/test_release_state_load_shape.py::test_a_list_shaped_ledger_row_is_reported_not_fatal",
+    "tests/test_release_state_load_shape.py::test_a_list_shaped_dashboard_is_reported_not_fatal",
+    "tests/test_release_state_load_shape.py::test_a_list_shaped_bundle_manifest_is_reported_not_fatal"
+  ],
+  "branch": "prerelease",
+  "tree": "43d77ab"
+}

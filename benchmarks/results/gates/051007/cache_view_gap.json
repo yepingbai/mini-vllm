@@ -1,0 +1,107 @@
+{
+ "cycle": "051007",
+ "kind": "instrument_probe",
+ "title": "Correction: the b1 mirror was already skipped in code; the cost is the prefix-cache gather, and the gate's block size explains part of the construction gap.",
+ "corrects": "050006 F2, which priced 'the dense KV mirror' at 5.2 ms of the b1 step.",
+ "why_050006_was_wrong": "model_runner.plan_kv_mirror already returns early for `not is_prefill and len(seqs) < 2` (with a comment saying the batch-1 branch reads the paged cache through _cache_view and a mirror write could never be repaid), so no mirror write happens during a b1 decode at all. 050006 toggled enable_prefix_caching, saw the forward drop 65.3 -> 60.1 ms, and attributed the delta to the mirror. The toggle also changes whether _cache_view can return a view, which is the actual mechanism.",
+ "method": "mirror_why.py / kvcfg.py: build the gate's engine (max_model_len 2048, max_num_seqs 16, num_batched_tokens 2048, block_size 32, 256 blocks, enforce_eager) and drive the golden decode_b1 ids, counting _cache_view successes vs None-returns and _gather_cached calls, with the paged/gather helpers imported from mini_vllm unmodified.",
+ "runs": [
+  {
+   "cfg": {
+    "enable_prefix_caching": true
+   },
+   "step_median_ms": 62.2,
+   "view_ok": 0,
+   "view_none": 1260,
+   "gather": 1428,
+   "decode_tok_s": 13.13,
+   "loadavg": [
+    "4.07",
+    "3.73",
+    "4.50"
+   ]
+  },
+  {
+   "cfg": {
+    "enable_prefix_caching": false
+   },
+   "step_median_ms": 60.7,
+   "view_ok": 1260,
+   "view_none": 0,
+   "gather": 0,
+   "decode_tok_s": 12.44,
+   "loadavg": [
+    "4.31",
+    "3.79",
+    "4.51"
+   ]
+  },
+  {
+   "cfg": {
+    "num_kvcache_blocks": 64,
+    "enable_prefix_caching": false
+   },
+   "step_median_ms": 59.8,
+   "view_ok": 1260,
+   "view_none": 0,
+   "gather": 0,
+   "loadavg": [
+    "5.63",
+    "4.09",
+    "4.59"
+   ]
+  },
+  {
+   "cfg": {
+    "kvcache_block_size": 16,
+    "enable_prefix_caching": false
+   },
+   "step_median_ms": 57.1,
+   "view_ok": 1260,
+   "view_none": 0,
+   "gather": 0,
+   "loadavg": [
+    "6.47",
+    "4.31",
+    "4.66"
+   ]
+  }
+ ],
+ "findings": [
+  {
+   "id": "F1",
+   "claim": "under the gate's own config every b1 attention layer takes the slow gather path",
+   "data": {
+    "prefix_cache_on": "_cache_view returns None 1260/1260, _gather_cached runs 1428 times",
+    "prefix_cache_off": "_cache_view succeeds 1260/1260, _gather_cached 0 times"
+   },
+   "verdict": "With prefix caching on -- which is what benchmarks/bench_gate.py builds -- the zero-copy block view is never available at b1, so each of the 28 attention layers copies the whole context out of the paged cache every step (~14.7 MB/step at this length). Turning prefix caching off makes the view succeed for every call. The measured step delta is 1.5 ms here (62.2 vs 60.7) and 5.2 ms in 050006's run, so the true price of the gather is in that 1.5-5.2 ms band and is NOT a mirror write."
+  },
+  {
+   "id": "F2",
+   "claim": "the gate's block size, not the block count, is the larger config term",
+   "data": {
+    "blocks_256": 60.7,
+    "blocks_64": 59.8,
+    "block_size_32": 60.7,
+    "block_size_16": 57.1
+   },
+   "verdict": "Dropping the KV pool from 256 to 64 blocks buys 0.9 ms, so 050006's '1.17 GB of live pages' hypothesis is worth under a millisecond. Halving the block size from 32 to 16 buys 3.6 ms -- but block_size is part of the gate's fixed measurement configuration, so it is not an available lever; it only tells us where the missing milliseconds of the construction gap live."
+  },
+  {
+   "id": "F3",
+   "claim": "the construction gap is now two thirds explained, and the rest is unattributed",
+   "data": {
+    "engine_b1_forward_ms": 57.1,
+    "llm_path_ms": 50.8,
+    "residual_ms": 6.3
+   },
+   "verdict": "Starting from the gate's 60.7 ms (prefix cache off) the sweep explains 0.9 + 3.6 ms of the ~10 ms gap to the 50.8 ms LLM construction path. About 6.3 ms of b1 (12%) is still construction-dependent and unexplained; it is no longer plausibly the mirror, the block pool or the block size."
+  }
+ ],
+ "what_this_does_to_the_queue": "The 'suppress the dense mirror at b1' build from 050006 is withdrawn: the code already does it. What remains buildable is making _cache_view survive shared/prefix-cached block tables, which is worth at most ~5 ms at b1 (8%) and needs a correctness argument about refcounted blocks; and identifying the residual 6.3 ms.",
+ "caveats": [
+  "The two 050006/051007 runs that toggle prefix caching were taken at different loadavg (4.6 vs 4.1), and the delta moved from 5.2 to 1.5 ms between them; the sign is consistent but the magnitude is not settled by one pair.",
+  "All numbers are single-process medians of 48 decode steps at b1; no gate was run."
+ ]
+}

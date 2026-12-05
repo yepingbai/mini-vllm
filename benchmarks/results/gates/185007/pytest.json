@@ -1,0 +1,8 @@
+{
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "elapsed_s": 50.9,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-185007-agent1 with the A13 curve arm in place; 1406 passed / 9 failed on the first run only because this file and the ledger row did not exist yet.",
+  "passed": 1415,
+  "summary": "1415 passed, 1 warning"
+}

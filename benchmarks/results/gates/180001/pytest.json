@@ -1,0 +1,9 @@
+{
+  "summary": "1367 passed, 1 warning in 53.1s",
+  "passed": 1367,
+  "failed": 0,
+  "elapsed_s": 53.1,
+  "command": "python -m pytest -q",
+  "run_id": "180001",
+  "note": "Full suite on bench-dev-improved-180001-agent1 with the full-sha manifest keys in place: 1361 baseline + 6 new tests."
+}

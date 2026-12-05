@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "163001-r2",
+  "created_at": "2026-12-05T16:31:37+0800",
+  "branch": "bench-dev-improved-163001-r2-agent1",
+  "proposal_id": "163001-r2-filed-approval",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:163001-r2-filed-approval",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the proposal a gate record approves must be one the same record filed. Every gates/<id>/proposals_decision.json records the work it considered and the single proposal it approved. A56 resolves the commit the approval claims to have landed and A172/A176 bind the record's cycle, but nothing re-read the pair itself, so a record could approve a proposal it never lists among the ones filed -- another lane's, another cycle's, or a name that appears nowhere -- and the approval would still read as a decision about this run's work. A220 reads the filed list from either shape the archive keeps (the proposals dict and the top-level filed list of the lane records) and requires a named approval to appear among the filed ones, leaving a record that approves nothing alone because a cycle may file proposals and land none. Measured on 241 records / 232 claims: 230 approvals are among the filed proposals and 2 are not (gates/151003 names 151003-profile-attribution while filing eight other lanes; gates/152040 names r150001, a retest of an earlier run), both advisory because the rows are immutable. No threshold, no golden byte and no measurement path changed. Chosen over summary-csv-row-identity, docs-flag-existence, gate-registry-reason, snapshot-cv-tile, branch-run-id, proposal-id-prefix, manifest-files-existence and fig-svg-label, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/163001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

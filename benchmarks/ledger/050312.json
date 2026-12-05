@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "050312",
+  "created_at": "2026-12-01T05:21:56+0800",
+  "branch": "bench-dev-improved-050312-agent1",
+  "proposal_id": "runtime-threads-050312",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:runtime-threads-050312",
+  "tl_signoff": "TL approved 1 of 8 (runtime-threads: one throughput definition for both sides of the trend figure), held 4 landable items as deferred and 3 lanes as clean negative evidence; reproduced the 58-pair arithmetic independently and corrected the severity claim mid-cycle when the duplicate-generator ownership showed the mixed chart was never committed.",
+  "decision": "rejected",
+  "reason": "make_trend.py read the absolute-trend figure's baseline from out_tok_s (TTFT-inclusive) and its candidate from decode_tok_s (TTFT-excluded): all 58 ledger pairs were drawn with two definitions on one axis (120804: 27.751 -> 70.729 apparent 2.55x vs honest 0.994; 010008: 21.629 -> 37.465 apparent +73% vs recorded 0.968). Both sides now use one helper preferring decode_tok_s; the figure agrees with the table underneath it and with run_gate.decide. Scope correction: make_dashboard overwrites the same paths, so the mixed chart was never committed -- it is what make_trend alone leaves on disk, and order-independence is now restored. no_gate cycle: no timing burned, perf_index 1.0 by construction, B8 carried at v008.",
+  "notes": "713 -> 717 passed (4 pins, tests/test_bench_trend_throughput_key.py), negative control 1 failed / 3 passed on the unpatched generator, PERF_TREND.md byte-identical. One variable, one file, no threshold, no gate semantics, no mini_vllm/ edit; timed path untouched (diff vs 1c33721 over mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/050312/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

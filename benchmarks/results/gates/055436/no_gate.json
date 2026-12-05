@@ -1,0 +1,111 @@
+{
+ "cycle": "055436",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-055436-agent1",
+ "base_sha": "a74552d",
+ "approved_proposal": "release-engineering-055436",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "How a ledger row's bytes reach benchmarks/ledger/<run_id>.json: scripts/record_ledger.py stages the serialized payload in a hidden temporary file in the same directory, flushes and os.fsync()s it, then publishes it under the final name with os.link() (atomic and EEXIST-refusing, so append-only survives a check-then-write race), followed by a best-effort parent-directory fsync. os.replace() is deliberately not used because it would clobber. The serialized payload, filename, 'wrote <path>' line, 'already exists; ledger entries are immutable' refusal and exit codes are unchanged. No threshold, no gate semantics, no timed path, no mini_vllm/ edit.",
+ "changed_files": [
+  "scripts/record_ledger.py",
+  "tests/test_record_ledger_atomic.py",
+  "benchmarks/results/gates/055436/no_gate.json",
+  "benchmarks/results/gates/055436/pytest.json",
+  "benchmarks/ledger/055436.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff a74552d -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): the two touched source files are the ledger writer and one new test module",
+  "the writer runs once per cycle after the gate, on the shape of the row (json.dumps(entry, indent=2, ensure_ascii=False) + '\\n') and the filename; a successful record is byte-identical to the pre-patch serialization apart from created_at and the ledger path, verified by recording the same synthetic comparison on both trees",
+  "record_ledger.py imports no timing path and nothing under benchmarks/ imports it, so the gate cannot observe the change",
+  "the gate was not invoked on this cycle, so no timing was burned; perf_index is recorded 1.0 because nothing was measured"
+ ],
+ "reason": "benchmarks/ledger/*.json is append-only and every derived artifact is rebuilt from it, and since 053951 every reader correctly refuses a row that is not readable JSON -- but the writer still produced exactly such a row. scripts/record_ledger.py:287 published with out.write_text, which truncates the final path and then fills it in place, so a crash, SIGKILL or ENOSPC mid-write left a partial row under the real name. Reproduced at OS level (RLIMIT_FSIZE=1024 with SIGXFSZ ignored, no monkeypatching): the unpatched writer leaves a 1024-byte benchmarks/ledger/999001.json that json.loads rejects ('Unterminated string starting at: line 43 column 9'), and because the file exists the identical run id can no longer be recorded ('already exists; ledger entries are immutable') while every reader now refuses the whole directory -- one interrupted write becomes a blocked pipeline and a manual repair. Patched, the same interrupted write leaves the ledger directory empty, the retry exits 0, and the row is readable. The publish step is os.link, not os.replace, so a second record of the same run id is refused rather than silently overwriting another writer's row.",
+ "defect_provenance": [
+  "scripts/record_ledger.py:287 wrote the row with out.write_text(json.dumps(...)), i.e. truncate-then-fill on the final path -- the only write in the ledger chain that can leave a prefix",
+  "the pre-existing out.exists() guard at :352 is a check-then-write, so two recorders of the same run id could race even without a crash; os.link makes the publish itself refuse",
+  "053951 recorded this exact residual ('record_ledger.py:287 still writes the row non-atomically, so a crash can create exactly the corrupt row this cycle now refuses') and 052241/053951 made the resulting state loud, not prevented"
+ ],
+ "correctness_evidence": {
+  "bite": "OS-level crash injection (RLIMIT_FSIZE=1024, SIGXFSZ ignored) on a copy at a74552d: record_ledger.py exits non-zero with a 1024-byte INVALID-JSON row at the final name; a retry with the same run id is refused as immutable and the directory has 0 of 1 rows readable. On the patched tree the same run leaves an empty ledger directory, the retry exits 0 with 'wrote .../999001.json', and the directory has 1 of 1 rows readable.",
+  "before_after": "before: truncated row published at the final name, retry refused, ledger IntegrityError for every reader (make_trend, make_dashboard, gate_registry, prelease_publish --check). after: no file at the final name and no staged file left behind, retry accepted, readers read the row.",
+  "no_false_refusal": "A successful record is byte-identical to the pre-patch serialization apart from created_at and the ledger path (1593 B vs 1596 B, same key order, indent and ensure_ascii), the CLI still exits 0 and prints 'wrote <path>', and a real re-record of an existing run id (172002) still exits 1 with its sha256 unchanged.",
+  "negative_control": "tests/test_record_ledger_atomic.py against the base writer at a74552d: 4 failed, 4 passed -- the 4 failures are the three crash injections plus the link-refuses-a-raced-name pin; the 4 that pass are the successful-record byte pin, the CLI contract, the re-record refusal and the stray-tmp-invisible pin.",
+  "suite": "python -m pytest tests/ -q -> 746 passed, 1 warning in 20.54s (baseline 738 at a74552d, delta +8)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "746 passed, 1 warning in 20.54s",
+  "passed": 746,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 738,
+  "delta": 8
+ },
+ "proposals": [
+  {
+   "id": "release-engineering-055436",
+   "lane": "release-engineering",
+   "verdict": "approved",
+   "gist": "Atomic ledger row publish: staged tmp in the same dir + flush + fsync + os.link (EEXIST-refusing, so append-only survives a race) + best-effort dir fsync. OS-level crash injection: unpatched leaves a 1024-byte invalid-JSON row and refuses the retry (0/1 readable); patched leaves an empty dir, the retry exits 0 (1/1 readable). 738 -> 746, negative control 4 failed / 4 passed, successful record byte-identical apart from created_at."
+  },
+  {
+   "id": "verification-055436",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "make_report.main publishes without provenance: no hw.json -> exit 0 plus a false 'S0 未运行' and the whole roofline/MFU section silently vanishes; hw.json without env.json -> '0.00 GB', '~0 KB per-token KV', '0.0% of peak compute'. Reachable when a real bench_cpu S0 probe raises (exit 0, no hw.json). Fail-closed guard + 6 tests proved: 738 -> 744, negative control 5 failed / 1 passed, committed RESULTS.md and figs byte-identical. Next cycle's default; patch at /tmp/wv-055436/verification-055436.patch."
+  },
+  {
+   "id": "runtime-threads-055436",
+   "lane": "runtime-threads",
+   "verdict": "deferred",
+   "gist": "prelease_publish --check policed 8 committed derived paths and could not see PERF_TREND.md or the two figures: a 7-byte perf_abs.svg and a garbage PERF_TREND.md both exited 0. Patch renders trend then dashboard in publish order (the committed SVGs are dashboard renders) and compares 11 paths, exiting 1 naming the stale file. 738 -> 746, negative control 8/8. Patch at /tmp/wb-055436/runtime-threads.patch."
+  },
+  {
+   "id": "gemm-linear-055436",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "Settles both loader decisions by measurement: a missing plain parameter must REFUSE (nn.Parameter(torch.empty) means uninitialized memory -- ids [5,3,10,10,10,10] vs intact [5,3,10,100,96,77], exit 0, misleading tied-weights warning), and check_finite=True stays default at +0.176 s via finite(max) and finite(min) (provably equal to isfinite(x).all(); the 8k-stride sample misses a single NaN in lm_head). Combined package 779 passed, 0/19 parameters mutated on five refusals, 227/227 sha256-identical. The 4-test atomicity module is landable today (738 -> 742); the package needs G0."
+  },
+  {
+   "id": "decode-sampling-055436",
+   "lane": "decode-sampling",
+   "verdict": "deferred",
+   "gist": "Chat-template failure proven end to end on real AsyncLLMEngine + TestClient: tools=5 with enable_thinking=false returned 200 on the thinking-on prompt (9 ids) before and 400 with the template's message after, one render attempt, zero completion tokens; the doubly-broken template no longer degrades to a hand-built transcript. v2 amendment fixes the v1 500. Fix is inside mini_vllm/, so G0/G5; the tests-only streaming module (one typed engine_error event + [DONE], no fabricated finish_reason) passes unmodified today."
+  },
+  {
+   "id": "memory-capacity-055436",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": "Reported usage divides by the allocated pool, so an 8-block pool reports 1.0 used / 0 free / 7 waiting against a 2000-token configured quota (7.8x), the RAM clamp binds on an ordinary host (32 blocks/960 tokens vs worst_case 64/2048) and max_model_len 8192 clamps to 256; bench metadata writes tokens_capacity -32. atexit retains one engine per cycle (+3.8 MB over 5); the 300 MiB mirror budget is a mirror-only row cap (env override MB=600 -> 1.87x). Tests-only pin 738 -> 747, negative control 1 failed."
+  },
+  {
+   "id": "prefill-sched-055436",
+   "lane": "prefill-sched",
+   "verdict": "hold",
+   "gist": "cycle_guard release is check-then-delete (20/20 double-ownership under a 50 ms widened window, 0/30 natural, natural window median 1.2 us); heartbeat without --run-id skips the owner check; a stale read makes LOCK.touch() create a regular file and blocks the next acquire for the full TTL; pid recovery is unsafe (the live lock's owner pid was already dead 103 s after start, host is only a nodename) and no documented step calls heartbeat, so TTL is start+30 min regardless of progress. Patch specified, not landed (read-only round)."
+  },
+  {
+   "id": "attn-kv-055436",
+   "lane": "attn-kv",
+   "verdict": "hold",
+   "gist": "Clean negative on prefix-cache eviction: a 40-request churn (58 allocations, 18 real hits, 266 retractions, 18 preemptions) reproduces identical tokens vs caching-off, a per-step invariant hook finds 0 violations of the free/used partition, ref_count-vs-live-owner and usage==len(used)/total, two runs are bit-identical, and even a forced total hash collision cannot share a wrong block because can_allocate compares the literal token_ids. Optional tests/test_prefix_eviction.py specified, unlanded. 738 -> 738."
+  }
+ ],
+ "deferred_findings": [
+  "verification-055436 (NEXT CYCLE DEFAULT): benchmarks/make_report.py publishes without hw.json/env.json -- false 'S0 未运行' and a silently dropped roofline/MFU section, or '0.00 GB' / '~0 KB per-token KV' / '0.0% of peak compute'. Fix + 6 tests proved (738 -> 744, negative control 5 failed / 1 passed), patch /tmp/wv-055436/verification-055436.patch.",
+  "runtime-threads-055436: --check must police figs/perf_trend.svg, figs/perf_abs.svg and PERF_TREND.md rendered in publish order (checked 8 -> 11); today a 7-byte garbage figure exits 0 'up to date'. Patch /tmp/wb-055436/runtime-threads.patch. Still unpoliced after that: RESULTS.md + figs/s1-s3 (make_report is not in the publish chain) and versions/vNNN/* (immutable evidence, different invariant).",
+  "G0/G5 batch (highest severity in the queue): non-finite sampling parameters make the engine permanently fatal and leak a KV block per retry, and an all-NaN sampler row kills co-batched greedy requests (package /tmp/ys-053951/staged/prefill-sched.patch, 770 tests).",
+  "G0/G5: loader phase-1 validation -- contract settled as REFUSE with check_finite=True at +0.176 s, combined patch /tmp/wg-055436/final/loader.patch, 779 passed, 227/227 params preserved.",
+  "G0/G5: api_server._apply_chat_template fails by exception type instead of stage, silently dropping enable_thinking (9 vs 13 prompt ids) or falling back to a hand-built transcript; v2 patch returns 400 with the template's message.",
+  "residual: derived artifacts (gate_registry.write_registry, make_trend, make_dashboard) still write non-atomically -- regenerable and caught by --check, so out of this variable's scope.",
+  "residual: a SIGKILL between staging and publish can leave .<run_id>.json.<pid>.<hex>.tmp untracked; it is invisible to every reader (they glob *.json) and to git status.",
+  "unmeasured: the record path is now crash-safe, but nothing verifies append-only history on a shallow clone or a rewritten branch (prelease_publish only diffs tracked rows)."
+ ],
+ "main_touched": false
+}

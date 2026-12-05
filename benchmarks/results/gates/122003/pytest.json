@@ -1,0 +1,15 @@
+{
+  "kind": "pytest",
+  "cycle": "122003",
+  "branch": "bench-dev-improved-122003-agent1",
+  "command": "python -m pytest -q",
+  "passed": 1028,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_s": 37.05,
+  "result": "1028 passed, 1 warning in 37.05s",
+  "baseline": 1028,
+  "new_tests": [],
+  "note": "Run on e88e3a9 with two additive archive changes: the post_freeze_same_sha block in benchmarks/results/gates/aa_calibration/summary.json (4 draws, +82/-0) and this cycle's gate/ledger artifacts. No test asserts on that archive's shape, so the count equals the base (1028). The block was re-validated with check_evidence.py (see the cycle's ledger row), whose result is PASS. ERRATUM: the identically-worded note in gates/121236/pytest.json claimed the same block landed in e88e3a9; it did not - commit e88e3a9 touched 12 files and summary.json was not among them, so the block had to be re-created here (see the errata field in benchmarks/ledger/122003.json)."
+}

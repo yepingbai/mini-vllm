@@ -1,0 +1,43 @@
+{
+ "run_id": "001003",
+ "cycle": "001003",
+ "branch": "bench-dev-improved-001003-agent1",
+ "base_sha": "fc419da",
+ "lane_count": 1,
+ "filed": [
+  "001003-dashboard-cv-cell"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "001003-dashboard-cv-cell",
+  "kind": "release-safety",
+  "single_variable": "whether the max-CV cell of a versions/vNNN/dashboard.html row (and the red mark above the 8% ceiling) is re-derived from the row's per-case CVs, or trusted because the writer typed it",
+  "why": "A41 binds a frozen row's decision, its gate index, its accuracy cell and now its CV cell. The CV cell is the last numeric cell: the writer prints the largest per-case CV at one decimal of a percent and marks it bad above the frozen 8% ceiling. Since the same ceiling decides whether a draw may be believed at all, a page whose CV cell was regenerated from a different window would mis-state the one number that decides admissibility.",
+  "tl_approval": "approved as the cycle's single construction; the CV cell is the last numeric cell of a frozen row and the one that decides admissibility.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_dashboard.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 2,
+   "predicate": "for every <tr id=\"cycle-RUN\"> row: the CV cell (last numeric cell before the accuracy cell) must equal max over both sides of every gate case's own CV key printed at one decimal of a percent, or a dash where no case recorded one, and its class must carry the bad mark exactly when that max exceeds 0.08",
+   "archive": "11 bundles, 4551 values compared (3648 before this cycle: one more per row over 903 rows), 4551 matched, 0 unreadable; check_evidence RESULT: PASS, 0 errors, 21 warnings (unchanged)"
+  }
+ },
+ "carried": {
+  "dashboard-per-case-cells": "A41 reads decision, gate index, accuracy and CV; the three per-case cells at one significant digit and the reason string stay unread.",
+  "bundle-freeze-mechanism": "A41 can only report: a bundle is frozen at accept time.",
+  "metrics-identity-frozen": "A43 cannot repair a bundle it reports for the same reason.",
+  "artifact-prose-unread": "A42 reads one sentence pattern; other prose in an artifact stays unread.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+  "rowclaim-immutable": "A42 can only WARN: ledger rows are immutable.",
+  "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically still passes.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

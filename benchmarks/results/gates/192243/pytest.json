@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "kind": "pytest",
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "passed": 993,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "summary": "993 passed, 1 warning in 36.41s",
+  "base_passed": 989,
+  "new_tests": 4,
+  "changed_test_file": "tests/test_check_evidence_since.py (+122, new; nothing existing edited)",
+  "red_before": "tests/test_check_evidence_since.py against the pristine aa9cfb6 scripts/check_evidence.py: 4 failed in 1.84s, exit 1 (since='zzz', since=newest+1, PATH-pinned dir + since, run() API).",
+  "green_after": "same file on the patched tree: 4 passed in 2.73s, exit 0; tests/test_check_evidence.py + test_check_evidence_ledger.py + test_check_evidence_scan_scope.py 104 passed on both sides.",
+  "artifact": "benchmarks/results/gates/192243/pytest.log"
+}

@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "each versions/vNNN snapshot is bound to the archive it claims to summarise",
+ "b8_basis": "not re-measured. 82.38 is the decode_b8 candidate primary_tok_s of row 130001, the newest row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.38,
+ "base_sha": "2e1ed78",
+ "branch": "bench-dev-improved-225004-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_trend.py",
+  "benchmarks/results/gates/225004/proposals_decision.json",
+  "benchmarks/results/gates/225004/pytest.json",
+  "benchmarks/results/gates/225004/no_gate.json",
+  ".orchestrator/proposals/225004/",
+  "benchmarks/ledger/225004.json"
+ ],
+ "cycle": "225004",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether a frozen release snapshot still agrees with the archive. Every accepted cycle cuts versions/vNNN -- manifest.json states the version's cycle count, perf_index, cumulative and gate; trend.json repeats them and adds one point per cycle with its own cumulative. make_dashboard regenerates the bundle by projecting the ledger, so the bundle is a snapshot of the archive at the moment it was cut, and until now nothing re-read it: a bundle cut from a truncated ledger keeps a short trend forever, a hand-edited manifest keeps its own headline numbers, and a chain accumulated by another rule (multiply every round, not only the accepted ones) still looks plausible next to its neighbours. A39 walks every bundle, binds len(points) to manifest.cycle and gate to 1.03, binds this_version_perf_index to the row the manifest names, then per point binds run_id, created_at, decision and perf_index to that row and cumulative to the chain the checker re-accumulates from those rows -- multiplying only when decision == 'accepted' -- and finally binds trend.cumulative to that same chain. Points resolve by run_id, not by position: a bundle whose point names a row this archive does not hold is counted unreadable instead of being compared against whatever row happens to sit at that index, which is also what keeps the mini-checkout fixtures green. Building the arm against the suite found exactly that: the first cut compared points positionally and fired on a one-row fixture holding an eight-point trend, and on a manifest nudged by 0.1% where A13 already names the same edit -- so the scalars are read from the archive now, not from the manifest's copy of them, and one defect is reported under one id. Honest boundary: it binds the snapshot to the rows the ledger holds now, so a bundle and the ledger corrupted identically in the same commit still passes; what it catches is a snapshot that stopped agreeing with the archive it claims to summarise. Measured after publish, on 432 rows: 11 bundles, 4559 values compared with the frozen prefix, 4559 matched, 0 findings, 0 unreadable. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether each frozen versions/vNNN snapshot is re-derived against the ledger rows on every publish, or trusted because make_dashboard wrote it -- six tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "225004-version-trend",
+  "approved_round": "release-safety",
+  "filed": [
+   "225004-version-trend"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/225004/proposals_decision.json"
+ },
+ "reason": "a release snapshot states its own cycle count, perf_index, cumulative and gate, and prints a per-cycle chain; if the archive moves on or a rule changes, the snapshot keeps asserting its old numbers and nothing compared them. A39 compares them. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/225004/pytest.json",
+  "baseline": 1595,
+  "delta": 6,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-225004-agent1 with the version-trend arm in place (1601 = 1595 baseline + 6 new tests).",
+  "passed": 1601,
+  "raw": "1601 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/225004/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,9 @@
+{
+ "branch": "bench-dev-improved-221002-agent1",
+ "command": "python -m pytest -q",
+ "elapsed_s": 62.7,
+ "failed": 0,
+ "note": "full suite with the timeline arm in place; 1568 baseline + 6 new A35 tests.",
+ "passed": 1574,
+ "summary": "1574 passed, 1 warning"
+}

@@ -1,0 +1,39 @@
+{
+ "run_id": "133019",
+ "cycle": "133019",
+ "branch": "bench-dev-improved-133019-agent1",
+ "base_sha": "6c6e216",
+ "lane_count": 1,
+ "filed": [
+  "133019-gate-arithmetic"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "133019-gate-arithmetic",
+  "kind": "release-safety",
+  "single_variable": "whether each gate artifact's stated perf_index -- per round and at the top level -- is the cube root of the product of the case ratios the same file records; 69 comparisons, 345 identities, 7 tests covering a consistent file, two rounds, a top-level index that does not follow, a round index that does not follow, a round that lost a case, an unusable ratio and a missing gates directory, no measurement",
+  "why": "run_gate.decide forms the verdict number twice by one cube root: a round's perf_index from that round's three case ratios, and the top-level index from the three pooled ratios in metrics. A11 replays a ledger row's samples and only for accepted rows; A12 compares the row with the artifact it was copied from, so both sides move together; A51/A52 bind the row's number to the artifact's without dividing anything. Nothing re-read the artifact's own arithmetic, so a comparison.json whose index did not follow from its ratios would pass every arm -- and the index is what decides a release.",
+  "tl_approval": "approved as the cycle's single construction; the index decides the merge and its only supporting evidence is the ratios beside it.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_gate_arithmetic.py"
+   ],
+   "commit": "e583c6657f352194526b1be2c3550a49af9fa59e",
+   "tests_added": 7,
+   "predicate": "each comparison.json's rounds[i].perf_index and top-level perf_index must equal the cube root of the product of the case ratios that file records; a disagreement is advisory",
+   "archive": "69 comparisons read, 345 identities re-derived, 0 contradicted"
+  }
+ },
+ "carried": {
+  "one-direction": "the arm divides the ratios the file states; it never recomputes a ratio from samples (that is A11's job and needs collect's exact windowing), so a file that edited a ratio and the index together still replays.",
+  "missing-rounds": "a round that lost a case records no index, and is skipped rather than guessed -- decide() also records none.",
+  "legacy-artifacts": "comparisons without a metrics ratio are skipped, so the arm speaks only about files that state all three.",
+  "commit-reachability": "A56 reads the spelling only; cherry-picks rewrite the SHA, so reachability stays unwitnessed."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

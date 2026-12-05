@@ -1,0 +1,11 @@
+{
+  "baseline": 2408,
+  "command": "python -m pytest -q",
+  "errors": 0,
+  "failed": 0,
+  "new_tests": 8,
+  "note": "8 new tests for A149 (pooled side measurement shape); the rest of the archive is unchanged.",
+  "passed": 2416,
+  "raw": "2416 passed, 1 warning",
+  "skipped": 0
+}

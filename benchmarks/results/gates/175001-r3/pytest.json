@@ -1,0 +1,9 @@
+{
+  "summary": "1361 passed, 1 warning in 53.6s",
+  "passed": 1361,
+  "failed": 0,
+  "elapsed_s": 53.6,
+  "command": "python -m pytest -q",
+  "run_id": "175001-r3",
+  "note": "Full suite on bench-dev-improved-175001-r3-agent1 with the row-sourced baseline_ref in place: 1354 baseline + 7 new tests."
+}

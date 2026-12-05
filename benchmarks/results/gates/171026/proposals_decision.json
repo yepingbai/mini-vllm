@@ -1,0 +1,38 @@
+{
+  "approved": {
+    "id": "171026-identity",
+    "kind": "release-safety",
+    "landed": {
+      "archive": "all 11 accepted rows carry both shas; no pending freeze is refused",
+      "commit": "99bd7da",
+      "files": [
+        "scripts/version_snapshot.py",
+        "tests/test_version_snapshot_code_identity.py"
+      ],
+      "predicate": "candidate_sha/baseline_sha empty or '—' refuses the freeze before the immutable directory exists; dry_run still reports the pending slot",
+      "tests_added": 8
+    },
+    "single_variable": "does a frozen vNNN bundle refuse an absent code identity, or record the em-dash sentinel that A13 mirrors and therefore cannot see",
+    "tl_approval": "approved as the cycle's single construction; the lane showed A13's _a13_short re-applies the writer's substitution so the sentinel matched forever, that all 11 accepted rows carry full shas, and that the four version-snapshot suites stay green.",
+    "why": "Same defect family as the last five cycles: a value that is present but carries no information counted as evidence. Here it is worse than a shrug -- the writer and the checker share the substitution, so the record and its only witness agree on nothing."
+  },
+  "base_sha": "5de90b9",
+  "branch": "bench-dev-improved-171026-agent1",
+  "carried": {
+    "binding-belongs-in-check_evidence": "the approval sweep still reports through publish; its durable home is a check_evidence id with a legacy/modern split and a count contract over 397 rows.",
+    "full-candidate-sha": "load_cycles truncates the sha to 8 chars for display and the bundle inherits the truncation; storing the full sha needs a schema era for the 11 frozen v1 bundles and ledger_integrity's agreement.",
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+    "record-ledger-blank-proposal": "record_ledger --proposal-id still defaults to \"\", the source of 46 blank rows.",
+    "tl-approval-wording": "the row's tl_approval legitimately differs from proposal_id in 266 archived rows."
+  },
+  "cycle": "171026",
+  "filed": [
+    "171026-identity"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "171026",
+  "tl_signoff": "agent1 (TL)"
+}

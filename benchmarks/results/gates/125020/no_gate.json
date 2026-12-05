@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "125020-trace-kv-peak",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "4efea24f",
+ "branch": "bench-dev-improved-125020-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_trace_kv_peak.py",
+  "README.md",
+  "benchmarks/results/gates/125020/no_gate.json",
+  "benchmarks/results/gates/125020/proposals_decision.json",
+  "benchmarks/results/gates/125020/pytest.json",
+  ".orchestrator/proposals/125020/",
+  "benchmarks/ledger/125020.json"
+ ],
+ "cycle": "125020",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "each raw trace carries a summary high-water KV mark and a steps line that records kv_usage per step, but nothing recomputed the maximum from the steps, so a truncated or overwritten steps line would leave the summary asserting a peak its own record never reached. 32 traces carried both views, 32 peaks recomputed, 0 disagreeing.",
+ "one_variable": "one variable: a trace's summary high-water KV mark must equal the maximum kv_usage the trace's own steps line records. A199 reads each benchmarks/results/raw/*.jsonl that carries both a numeric summary.kv_usage_peak and a steps line with numeric marks, and compares the two within 1e-3. Traces without a peak (the S9 transport runs) or without numeric marks are not claims. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "125020-trace-kv-peak",
+  "filed": [
+   "125020-trace-kv-peak"
+  ],
+  "record": "benchmarks/results/gates/125020/proposals_decision.json"
+ },
+ "reason": "one variable: a trace's summary high-water KV mark must equal the maximum kv_usage the trace's own steps line records. A199 reads each benchmarks/results/raw/*.jsonl that carries both a numeric summary.kv_usage_peak and a steps line with numeric marks, and compares the two within 1e-3. Traces without a peak (the S9 transport runs) or without numeric marks are not claims. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/125020/pytest.json",
+  "baseline": 2937,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A199 (a trace's KV high-water mark must be the maximum of its own steps); the rest of the archive is unchanged.",
+  "passed": 2949,
+  "raw": "2949 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_trace_kv_peak.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

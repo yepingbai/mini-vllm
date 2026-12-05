@@ -1,0 +1,45 @@
+{
+  "cycle": "022001",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-022001-agent1",
+  "base_sha": "c6c1635",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+  "approved_proposal": "022001-accuracy-coverage",
+  "one_variable": "one variable: the accuracy report's case list is now compared with the golden's. A139 reads every gates/*/accuracy.json, takes the case ids it reports and compares them as a set with benchmarks/golden/golden.json's accuracy_cases ids: a missing id, an id the golden does not define and a duplicated id are each a drift. No threshold, no golden byte and no measurement path changed; the arm is advisory.",
+  "reason": "one variable: the accuracy report's case list is now compared with the golden's. A139 reads every gates/*/accuracy.json, takes the case ids it reports and compares them as a set with benchmarks/golden/golden.json's accuracy_cases ids: a missing id, an id the golden does not define and a duplicated id are each a drift. No threshold, no golden byte and no measurement path changed; the arm is advisory.",
+  "changed_files": [
+    "benchmarks/results/gates/022001/proposals_decision.json",
+    "benchmarks/results/gates/022001/pytest.json",
+    "benchmarks/results/gates/022001/no_gate.json",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_accuracy_case_coverage.py",
+    "README.md",
+    ".orchestrator/proposals/022001/",
+    "benchmarks/ledger/022001.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/022001/pytest.json",
+    "baseline": 2328,
+    "passed": 2336,
+    "failed": 0,
+    "delta": 8,
+    "raw": "2336 passed, 1 warning",
+    "note": "8 new tests for A139; the rest of the archive is unchanged."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_accuracy_case_coverage.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+  "note": "Release-safety lane, no perf variable: A139 adds a case-coverage check to check_evidence.py, 8 tests in tests/test_check_evidence_accuracy_case_coverage.py and the README test count. Measured over the archive: 122 accuracy reports read, 122 compared, 0 drifted, so no existing verdict moves. The gap it closes is real: A68 looks golden cases up from the artifact, so a report that omitted a case would be checked only on the rows it kept, and A67 recounts total from those same rows.",
+  "proposals": {
+    "filed": [
+      "022001-accuracy-coverage"
+    ],
+    "approved": "022001-accuracy-coverage",
+    "record": "benchmarks/results/gates/022001/proposals_decision.json"
+  }
+}

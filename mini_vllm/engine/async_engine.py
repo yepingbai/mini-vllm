@@ -33,6 +33,9 @@ class _ActiveRequest:
     detokenizer: IncrementalDetokenizer | None = None
     seq: object | None = None
     finished: bool = False
+    #: set on the loop thread when the client stops iterating; the worker must
+    #: then close the request instead of admitting a Sequence for it
+    cancelled: bool = False
 
 
 class AsyncLLMEngine:
@@ -51,6 +54,9 @@ class AsyncLLMEngine:
         self._shutdown = threading.Event()
         self._stats: dict = {"waiting": 0, "running": 0, "kv_cache_usage": 0.0}
         self._totals = {"requests": 0, "prompt_tokens": 0, "generation_tokens": 0}
+
+        #: set when the worker thread dies; every later call fails instead of hanging
+        self._fatal: BaseException | None = None
 
         self._thread = threading.Thread(target=self._engine_loop, name="mini-vllm-engine", daemon=True)
         self._thread.start()
@@ -77,6 +83,109 @@ class AsyncLLMEngine:
     def stats(self) -> dict:
         return {**self._stats, **self._totals, "active_requests": len(self._requests)}
 
+    # ----------------------------------------------------------- liveness
+    @property
+    def fatal_error(self) -> BaseException | None:
+        """The exception that killed the worker thread, or ``None``."""
+        return self._fatal
+
+    def is_fatal(self) -> bool:
+        """True once the worker thread has died; no request can be served after."""
+        return self._fatal is not None
+
+    def _fatal_runtime_error(self) -> RuntimeError:
+        """One shape for every fatal report: a RuntimeError chained to the cause.
+
+        The original exception is kept as ``__cause__`` for logs, but it is never
+        handed to callers directly: an internal ``ValueError`` escaping the step
+        loop would otherwise be misread as a bad request further up the stack.
+        """
+        err = RuntimeError(f"engine is in a fatal state: {self._fatal}")
+        err.__cause__ = self._fatal
+        return err
+
+    def _raise_if_fatal(self) -> None:
+        """Refuse new work instead of queueing it for a thread that is gone."""
+        if self._fatal is not None:
+            raise self._fatal_runtime_error()
+
+    def _raise_if_closed(self) -> None:
+        """Refuse new work once the engine has been shut down.
+
+        A clean shutdown is not a failure, so this cannot reuse ``_fatal``
+        (``tests/test_async_engine.py`` pins that a stopped engine is not
+        fatal).  But it is just as final: the worker thread has left its loop,
+        so a request queued now would never be dequeued and ``generate`` would
+        await an empty queue forever.
+        """
+        self._raise_if_fatal()
+        if self._shutdown.is_set():
+            raise RuntimeError("engine has been shut down")
+
+    def _claim(self, state: _ActiveRequest) -> None:
+        """Reserve ``state.request_id`` for this request, or refuse the caller.
+
+        ``dict.setdefault`` is a single C-level operation, so two ``generate``
+        calls racing on the same id cannot both win.  The loser must leave the
+        slot alone: it belongs to the request already in flight.  Overwriting it
+        (the previous behaviour) orphaned that request -- its sequence kept
+        decoding with nobody owning it, and ``_process`` resolved the sequence id
+        back to the *new* state, which is how one request's tokens could be
+        detokenized into another request's output stream.
+
+        A ``request_id`` is reserved from claim until the worker drops the state
+        after the terminal output, so reusing an id after completion is fine.
+        """
+        if self._requests.setdefault(state.request_id, state) is not state:
+            # Refused before anything is enqueued; never pop, the slot is not ours.
+            state.finished = True
+            raise ValueError(f"request_id {state.request_id!r} is already in flight")
+
+    def _fail(self, state: _ActiveRequest) -> None:
+        """Hand the fatal error to one waiting request so it raises instead of hanging."""
+        if state.finished:
+            return
+        state.finished = True
+        if state.seq is not None:
+            self._seq_to_request.pop(state.seq.seq_id, None)
+        self._requests.pop(state.request_id, None)
+        self._emit(state, self._fatal_runtime_error())
+        self._emit(state, _DONE)
+
+    def _fail_with(self, state: _ActiveRequest, seq, exc: BaseException) -> None:
+        """Retire one request with ``exc`` and release its sequence.
+
+        Unlike :meth:`_fail` this does not need an engine-wide fatal error, so it
+        can bound a single bad request without touching the rest of the batch.
+        """
+        if state.finished:
+            return
+        state.finished = True
+        self.engine.abort_request(seq.seq_id)
+        self._seq_to_request.pop(seq.seq_id, None)
+        self._requests.pop(state.request_id, None)
+        self._emit(state, exc)
+        self._emit(state, _DONE)
+
+    def _fail_pending(self) -> None:
+        """Fail every request nobody will ever step: queued ones and live ones."""
+        exc = self._fatal
+        if exc is None:
+            return
+        while True:
+            try:
+                state = self._inbound.get_nowait()
+            except queue.Empty:
+                break
+            self._fail(state)
+        for state in list(self._requests.values()):
+            try:
+                self._fail(state)
+            except BaseException:  # one bad request must not strand the rest
+                logger.exception("failed to fail request %s", state.request_id)
+                state.finished = True
+                self._requests.pop(state.request_id, None)
+
     def _emit(self, state: _ActiveRequest, item) -> None:
         """Hand a result to the awaiting coroutine (engine thread -> loop thread)."""
         if state.queue is None or state.loop is None:
@@ -94,6 +203,7 @@ class AsyncLLMEngine:
         request_id: str | None = None,
     ):
         """Yield :class:`RequestOutput` objects until the request finishes."""
+        self._raise_if_closed()
         request_id = request_id or f"req-{uuid.uuid4().hex}"
         state = _ActiveRequest(
             request_id=request_id,
@@ -102,8 +212,23 @@ class AsyncLLMEngine:
             loop=asyncio.get_running_loop(),
             queue=asyncio.Queue(),
         )
-        self._requests[request_id] = state
+        self._claim(state)
         self._inbound.put(state)
+        if self._fatal is not None:
+            # The thread died between the check above and the enqueue; nothing
+            # will ever dequeue this request, so close it right here.
+            self._fail_pending()
+        elif self._shutdown.is_set():
+            # Same race on the clean-shutdown path.  ``_fail_pending`` is a
+            # deliberate no-op without a fatal error, so undo our own
+            # bookkeeping and refuse *before* entering the ``try`` below -- its
+            # ``finally`` would otherwise queue an abort nobody is left to
+            # drain.  The identity check keeps a duplicate request_id from
+            # evicting the request that legitimately owns the slot.
+            state.finished = True
+            if self._requests.get(request_id) is state:
+                self._requests.pop(request_id, None)
+            raise RuntimeError("engine has been shut down")
         try:
             while True:
                 item = await state.queue.get()
@@ -115,18 +240,42 @@ class AsyncLLMEngine:
                 if item.finished:
                     return
         finally:
+            # Tell the worker the client is gone.  The queue message alone is not
+            # enough: if it lands between the worker's last ``_drain_control`` and
+            # ``_submit``'s guard, the abandoned request is admitted anyway.
+            state.cancelled = True
             if not state.finished:
-                # The client disconnected or stopped iterating.
+                # The client disconnected or stopped iterating.  The engine
+                # thread owns ``state`` from here on: ``_abort_request`` looks it
+                # up by id, so popping it here would turn the abort into a silent
+                # no-op and leave the sequence decoding to max_tokens.
                 self._control.put(("abort", request_id))
-            self._requests.pop(request_id, None)
 
     async def abort(self, request_id: str) -> None:
+        self._raise_if_fatal()
         self._control.put(("abort", request_id))
 
     async def shutdown(self) -> None:
+        # Close the door *before* handing the message to the worker.  The event
+        # used to be set only by the worker, in ``_drain_control``, so between
+        # this call and that drain the facade still admitted requests: the
+        # caller passed ``_raise_if_closed``, claimed its slot, enqueued, and
+        # then the worker either served it after shutdown had begun or resolved
+        # it as an abort the client never asked for.  Setting it here makes the
+        # refusal happen at admission, on this thread, with no window at all.
+        self._shutdown.set()
         self._control.put(("shutdown", None))
         loop = asyncio.get_running_loop()
         await loop.run_in_executor(None, self._thread.join, 30.0)
+        # The worker can now leave its loop on the event alone, before it ever
+        # drains the message that told it to.  Nothing is left to read it, and
+        # an undrained control queue is exactly what the shutdown test forbids
+        # (it would grow with every abandoned request), so empty it here.
+        while True:
+            try:
+                self._control.get_nowait()
+            except queue.Empty:
+                break
 
     # ----------------------------------------------------------- worker thread
     def _engine_loop(self) -> None:
@@ -156,9 +305,15 @@ class AsyncLLMEngine:
                 outputs, _ = self._engine.step()
                 self._process(outputs)
                 self._refresh_stats()
-        except BaseException:  # pragma: no cover - crash inside the step loop
+        except BaseException as exc:  # pragma: no cover - crash inside the step loop
             logger.exception("engine step loop crashed")
+            self._fatal = exc
         finally:
+            if self._fatal is None and not self._shutdown.is_set():
+                # The loop only ends on shutdown or on a crash; anything else
+                # means the thread is gone and the facade must stop pretending.
+                self._fatal = RuntimeError("engine step thread exited unexpectedly")
+            self._fail_pending()
             self._abort_all("abort")
             try:
                 self._engine.exit()
@@ -176,6 +331,11 @@ class AsyncLLMEngine:
     def _submit(self, state: _ActiveRequest) -> None:
         if state.finished:
             return
+        if state.cancelled:
+            # The client left before admission: no Sequence exists, so close the
+            # bookkeeping instead of spending a scheduler slot and a KV block.
+            self._finish(state, "abort")
+            return
         try:
             seq = self.engine.add_request(state.prompt, state.params)
         except BaseException as exc:  # e.g. an empty prompt
@@ -185,10 +345,20 @@ class AsyncLLMEngine:
             self._requests.pop(state.request_id, None)
             return
         state.seq = seq
+        if state.cancelled:
+            # The client left while add_request was running. The contract is that
+            # an abandoned request is never stepped, so drop the Sequence here
+            # instead of waiting for the next control drain: that drain arrives
+            # after the scheduler has already batched and decoded it once.
+            self.engine.abort_request(seq.seq_id)
+            self._finish(state, "abort")
+            return
         state.detokenizer = IncrementalDetokenizer(
             self.engine.tokenizer,
             stop=state.params.stop,
             skip_special_tokens=state.params.skip_special_tokens,
+            min_tokens=state.params.min_tokens,
+            stop_token_ids=state.params.stop_token_ids,
         )
         self._seq_to_request[seq.seq_id] = state.request_id
         self._totals["requests"] += 1
@@ -231,14 +401,23 @@ class AsyncLLMEngine:
         """Close a request without going through the step loop (abort/error)."""
         detokenizer, seq = state.detokenizer, state.seq
         if detokenizer is not None and seq is not None:
-            detokenizer.finalize(seq.completion_token_ids)
+            detokenizer.finalize(seq.completion_token_ids, reason)
             text = detokenizer.emitted
             token_ids = list(seq.completion_token_ids)
             prompt_token_ids = list(seq.prompt_token_ids)
             usage = self._usage(seq)
-        else:  # pragma: no cover - only for requests aborted before admission
+        else:  # a request aborted before it was ever admitted
             text, token_ids, prompt_token_ids, usage = "", [], [], UsageInfo()
         state.finished = True
+        # Drop the claim *before* the terminal output becomes visible, the way
+        # ``_fail``/``_fail_with`` already do: ``_emit`` is
+        # ``call_soon_threadsafe``, so the client can see "finished" and reuse
+        # this ``request_id`` while the worker is still between the two lines.
+        # ``_claim`` promises that reuse is safe, so the reservation must end no
+        # later than the hand-over.
+        if seq is not None:
+            self._seq_to_request.pop(seq.seq_id, None)
+        self._requests.pop(state.request_id, None)
         self._emit(
             state,
             RequestOutput(
@@ -251,9 +430,6 @@ class AsyncLLMEngine:
             ),
         )
         self._emit(state, _DONE)
-        if seq is not None:
-            self._seq_to_request.pop(seq.seq_id, None)
-        self._requests.pop(state.request_id, None)
 
     def _process(self, outputs) -> None:
         for output in outputs:
@@ -263,7 +439,15 @@ class AsyncLLMEngine:
             if state is None or state.finished:
                 continue
             detokenizer = state.detokenizer
-            assert detokenizer is not None
+            if detokenizer is None:
+                # Unreachable while ``_claim`` keeps one live state per id
+                # (``_submit`` binds ``seq`` and ``detokenizer`` together on this
+                # very thread).  Kept as a *per-request* failure so a future
+                # bookkeeping bug bounds itself to one caller: as an assert it
+                # killed the worker thread, stranding every other request and
+                # leaking the aborted sequence's KV block.
+                self._fail_with(state, seq, RuntimeError(f"request {state.request_id!r} has no detokenizer"))
+                continue
             delta = detokenizer.update(seq.completion_token_ids) if output.token_id is not None else ""
 
             # A stop string may appear before the engine's own stop condition.
@@ -293,12 +477,16 @@ class AsyncLLMEngine:
                 )
                 continue
 
-            delta += detokenizer.finalize(seq.completion_token_ids)
+            delta += detokenizer.finalize(seq.completion_token_ids, output.finish_reason)
             reason = "stop" if detokenizer.finished_by_stop else (output.finish_reason or "stop")
             usage = self._usage(seq)
             self._totals["prompt_tokens"] += usage.prompt_tokens
             self._totals["generation_tokens"] += usage.completion_tokens
             state.finished = True
+            # Same ordering as ``_finish``: release before the hand-over, so a
+            # client that reuses the id at "finished" is not refused.
+            self._seq_to_request.pop(seq.seq_id, None)
+            self._requests.pop(state.request_id, None)
             self._emit(
                 state,
                 RequestOutput(
@@ -319,8 +507,6 @@ class AsyncLLMEngine:
                 ),
             )
             self._emit(state, _DONE)
-            self._seq_to_request.pop(seq.seq_id, None)
-            self._requests.pop(state.request_id, None)
 
     @staticmethod
     def _usage(seq) -> UsageInfo:

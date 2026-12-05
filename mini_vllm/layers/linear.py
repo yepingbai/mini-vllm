@@ -13,6 +13,102 @@ def divide(numerator: int, denominator: int) -> int:
     return numerator // denominator
 
 
+# Column panels used by the decode ``torch.bmm`` path.  Splitting the output
+# features into panels turns one small-M GEMM into C independent GEMMs that ride
+# the batch dimension of ``bmm``, so the intra-op pool parallelises them even
+# when M is 2 (batch-1 decode) or 8 (small-batch decode).  See ``_linear``.
+_BMM_PANELS = 8
+
+# Very large weights (the 622 MB ``[151936, 1024]`` LM head) want *fewer*, wider
+# panels: 8 panels of 78 MB reach only ~34 GB/s, 4 panels of 155 MB reach ~52
+# GB/s at 8 threads (M=2 18.2 -> 12.0 ms, M=8 27.7 -> 16.7 ms).  Only the panel
+# count changes, so each logit is still the same K-ordered dot product.
+# The threshold is in *elements*: a row count here is unreachable (the head has
+# 151,936 rows), which is exactly how the first attempt became a silent no-op.
+_LARGE_WEIGHT_ELEMS = 64_000_000
+_BMM_PANELS_LARGE = 4
+
+
+def _panel_plan(weight: torch.Tensor, bias: torch.Tensor | None):
+    """Step-invariant decode-panel decision for one weight: (n_panels, panels, out_features)."""
+    if (
+        bias is not None
+        or weight.dim() != 2
+        or not weight.is_contiguous()
+        or weight.size(0) % _BMM_PANELS != 0
+    ):
+        return None
+    n_panels = (
+        _BMM_PANELS_LARGE
+        if weight.numel() >= _LARGE_WEIGHT_ELEMS and weight.size(0) % _BMM_PANELS_LARGE == 0
+        else _BMM_PANELS
+    )
+    panels = weight.size(0) // n_panels
+    return n_panels, weight.view(n_panels, panels, weight.size(1)).transpose(1, 2), weight.size(0)
+
+
+def _linear(
+    x: torch.Tensor,
+    weight: torch.Tensor,
+    bias: torch.Tensor | None = None,
+    cache: dict | None = None,
+) -> torch.Tensor:
+    """``F.linear`` tuned for the small-M decode shapes on CPU.
+
+    Two decode-only tweaks, both value-preserving for the rows that are kept:
+
+    1. Column panels: the weight is read as ``[C, out/C, in].transpose(1, 2)``,
+       a pure view with no copy and no extra memory, and the panels are batched
+       into ``torch.bmm``.  Each panel is an independent GEMM, so the pool has C
+       work items instead of one small-M call.  Measured on the 622 MB
+       ``[151936, 1024]`` head at 8 threads: M=1 34.8 ms (plain GEMV) -> 18.9 ms,
+       M=8 40.4 ms -> 29.0 ms.
+    2. Batch-1 padding, *only* when the panel branch does not apply: an
+       ``[1, in]`` activation hits the serial GEMV path, which barely uses the
+       intra-op thread pool, so a duplicated second row pushes BLAS onto the
+       multi-threaded GEMM kernel (1024x4096: 0.80 ms -> 0.25 ms at 8 threads).
+       That measurement predates the panels and does not survive them: with the
+       parallelism already provided by the panel dimension, the extra row only
+       doubles the FLOPs.  Measured at 8 threads, M=1 panel bmm vs M=2 padded:
+       gate_up ``[6144, 1024]`` 0.443 ms/57 GB/s vs 0.616 ms/41 GB/s, down
+       ``[1024, 3072]`` 0.241/52 vs 0.335/38, o_proj ``[1024, 2048]``
+       0.133/63 vs 0.175/48, head ``[151936, 1024]`` 15.85/39 vs 17.75/35
+       (qkv ``[4096, 1024]`` is a wash).  ~10.5 ms of a 94.3 ms batch-1 step.
+
+    ``M > _BMM_PANELS`` (prefill), non-2D inputs and biased weights fall through
+    to plain ``F.linear`` unchanged.
+    """
+    if x.dim() == 2 and 0 < x.size(0) <= _BMM_PANELS:
+        rows = x.size(0)
+        # The panel decision and the [C, out/C, in] view depend only on the
+        # weight, so they are computed once instead of once per step per layer.
+        # ``data_ptr`` guards the identity of the storage (weight_loader loads
+        # with copy_, which keeps it; a rebind such as the tied LM head changes
+        # it and re-plans).
+        if cache is None:
+            plan = _panel_plan(weight, bias)
+        else:
+            key = (weight.data_ptr(), bias is None)
+            entry = cache.get(key)
+            if entry is None:
+                entry = cache[key] = (weight, _panel_plan(weight, bias))
+            plan = entry[1]
+        if plan is not None:
+            n_panels, weight_panels, out_features = plan
+            out = torch.bmm(x.expand(n_panels, -1, -1), weight_panels)
+            # [C, rows, panels] -> [rows, C * panels]; panel c holds output
+            # columns c*panels .. (c+1)*panels - 1, so this keeps column order.
+            out = out.transpose(0, 1).reshape(rows, out_features)
+            return out[:rows]
+        if rows == 1:
+            padded = x.expand(2, -1)
+            if not padded.is_contiguous():
+                padded = padded.contiguous()
+            return F.linear(padded, weight, bias)[:rows]
+        return F.linear(x, weight, bias)
+    return F.linear(x, weight, bias)
+
+
 class LinearBase(nn.Module):
     def __init__(
         self,
@@ -23,6 +119,8 @@ class LinearBase(nn.Module):
     ):
         super().__init__()
         self.tp_dim = tp_dim
+        # Per-module plan cache for the decode panel path (see _linear).
+        self._linear_cache = {}
         self.tp_rank = get_tp_rank()
         self.tp_size = get_tp_size()
         self.weight = nn.Parameter(torch.empty(output_size, input_size))
@@ -48,7 +146,7 @@ class ReplicatedLinear(LinearBase):
         param.data.copy_(loaded_weight)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return F.linear(x, self.weight, self.bias)
+        return _linear(x, self.weight, self.bias, self._linear_cache)
 
 
 class ColumnParallelLinear(LinearBase):
@@ -63,7 +161,7 @@ class ColumnParallelLinear(LinearBase):
         param_data.copy_(loaded_weight)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return F.linear(x, self.weight, self.bias)
+        return _linear(x, self.weight, self.bias, self._linear_cache)
 
 
 class MergedColumnParallelLinear(ColumnParallelLinear):
@@ -133,7 +231,7 @@ class RowParallelLinear(LinearBase):
         param_data.copy_(loaded_weight)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        y = F.linear(x, self.weight, self.bias if self.tp_rank == 0 else None)
+        y = _linear(x, self.weight, self.bias if self.tp_rank == 0 else None, self._linear_cache)
         if self.tp_size > 1:
             dist.all_reduce(y)
         return y

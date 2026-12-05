@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "kind": "pytest",
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "passed": 1009,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "summary": "1009 passed, 1 warning in 37.98s",
+  "base_passed": 989,
+  "new_tests": 20,
+  "changed_test_file": "tests/test_linear_panel_pack.py (+~330, new; nothing existing edited)",
+  "red_before": "tests/test_linear_panel_pack.py against the pristine dc9b11b sources (pack_panels/_panel_weight reverted, test file kept): 20 failed in 3.82s, exit 1 -- every case, because LinearBase has no pack_panels at all.",
+  "green_after": "same file on the patched tree: 20 passed in 4.28s, exit 0; the four existing linear/head files plus it: 46 passed in 6.16s; full suite 1009 passed, 0 failed.",
+  "artifact": "benchmarks/results/gates/200739/pytest.log"
+}

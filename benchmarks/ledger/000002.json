@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "000002",
+  "created_at": "2026-12-03T00:04:42+0800",
+  "branch": "bench-dev-improved-000002-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:none",
+  "tl_signoff": "REJECTED:all (prefill non-GEMM closed at 1.0813x cap; the revivable 215701 patch needs a clean solo gate run and the window was gone)",
+  "decision": "inconclusive",
+  "reason": "no construction: the prefill non-GEMM block was measured at the current geometry (GEMM 66.5%, attention 9.9%, all other ops 7.5%) and deleting 100% of it caps prefill_512 at 1.0813x against the 1.0927x bar, so the queue head is closed; GEMM is within 4% of raw matmul, the mask/last-token-slice/KV-store are already optimal, there is no chunk to re-measure and no max-shaped waste; the round's real finding is that bench-dev-improved-215701-agent1 @ a40026f (prefill_threads 24, 32 lines) already measured perf_index 1.060938 with prefill 1.2005 and was rejected only on a baseline CV violation (0.083 > 0.08) plus a 0.44-sigma decode reading -- reviving it needs a solo 231 s gate and rule 7 had expired, so no code changed and no gate ran",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/000002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": false,
+    "exact": null,
+    "total": 12,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

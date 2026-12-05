@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "174002",
+  "created_at": "2026-11-30T17:41:18+0800",
+  "branch": "bench-dev-improved-174002-agent1",
+  "proposal_id": "corr-164007-post-admission-cancel",
+  "agent": "agent1",
+  "tl_approval": "corr-164007-post-admission-cancel",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "async engine: re-check cancelled after add_request so an abandon that lands inside it cannot register or step a Sequence; no perf claim, no gate burned",
+  "notes": "Landed d367f8d (single-parent, file checkout from 4e35cfa). Diff: mini_vllm/engine/async_engine.py (+8), tests/test_async_engine.py (+48), 3 doc lines. Bite: revert module -> 'the abandoned request was registered (1 admissions)'. Suite 445 passed / 11.15 s at loadavg 0.14. This is the same defect class as 164007 closed one frame later; the test gates engine.engine.add_request rather than _submit, which is why the earlier tests missed it. Still open from corr-164007: (B) generate() after shutdown hangs forever, (C) duplicate request ids cross-deliver and strand _seq_to_request; plus its mutation audit (enable_prefix_caching True->False, seed 0->1, max_num_seqs 512->256, max_num_batched_tokens 16384->8192, scheduler len<=max_num_seqs, remaining==1 all survive the suite).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/174002/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

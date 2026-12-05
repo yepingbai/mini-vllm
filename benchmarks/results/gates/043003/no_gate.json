@@ -1,0 +1,47 @@
+{
+ "cycle": "043003",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-043003-agent1",
+ "base_sha": "8af2d9a",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.98,
+ "b8_basis": "unchanged; the 035008 A/A candidate level = benchmarks/ledger/035008.json metrics.decode_b8.candidate.primary_tok_s 78.98. No timing was run this cycle: the round is read-only, so the branch tree is byte-identical to base and there is nothing to time against.",
+ "one_variable": "none built. The round spent its budget on one measurement (quiet vs concurrent-peer decode_b1 step time) to decide whether 042106's 26% residual is code; it is not.",
+ "changed_files": [
+  "benchmarks/results/gates/043003/no_gate.json",
+  "benchmarks/results/gates/043003/quiet_vs_pair.json",
+  "benchmarks/results/gates/043003/quiet_vs_load.py",
+  "benchmarks/results/gates/043003/cold_b1.py",
+  "benchmarks/results/gates/043003/pytest.json",
+  "benchmarks/ledger/043003.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning",
+  "artifact": "benchmarks/results/gates/043003/pytest.json",
+  "note": "Full suite on the branch tree, which is 8af2d9a with no edit; equals the base count."
+ },
+ "timed_path_proof": [
+  "git diff --stat 8af2d9a -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "no gate was launched: pgrep -f scripts/run_gate.py was empty for the whole round and benchmarks/results/gates/043003/ contains no comparison*.json",
+  "the suite on this tree is 1295 passed, equal to the base count because no runtime or test file changed"
+ ],
+ "reason": "A read-only instrument round that closes the question it opened. 042106 recorded warm in-process b1 at 51.7 ms/step (19.35 tok/s) against the gate's 15.4-15.9 tok/s and called the 26% difference a residual worth chasing in code. This round tested that premise directly and it does not hold: cold start is refuted (no-warmup steps 50.8-53.7 ms, 17.92 tok/s), and one concurrent peer instance takes the SAME unmodified tree to 70.2 ms/step / 13.9 tok/s while its partner stays at 52.1 ms. Identical code therefore spans 50.5 -> 70.2 ms/step (1.39x), and 035008 had already shown a 4.9% b1 swing between two arms of the same commit ed60452. The gate's env readings sit in the pair regime (035008 env_end [12.384, 8.331, 6.211]; 033005 [13.995, 8.419, 6.298]) rather than the quiet one ([7.13, 5.01, 5.39]). So decode_b1's gate-level rate is dominated by co-resident load, which is also why it is the case that swings hardest in A/A; no code change follows. Nothing was built, nothing was merged, and the round is charged as rejected rather than inconclusive because the finding itself is the deliverable: it removes the only live code lead in the queue and strengthens carry item 1.",
+ "correctness_evidence": {
+  "bite": "The variable is what a peer costs on the same 8 threads at the same row count. Quiet median 50.5 ms vs slowest-of-pair 70.2 ms is a 1.39x step-time spread with zero code difference, and the gate's 63-65 ms level falls inside that spread. Any explanation that looks for a code defect at 65 ms has to explain why the identical tree runs at 50.5 ms when it is alone.",
+  "before_after": "before (042106): '26% residual, probably a code lead on the highest-leverage case; pre-register per-phase counters to find it.' after: 'environment, quantified: 1.39x from a single peer, 4.9% A/A null, cold-start refuted; the counter build is withdrawn and the money moves to gate-time load control and recalibration.'",
+  "positive_control": "The quiet run IS the control for the method: same script, same tree, same 16-token generate, 50.5 ms, 18.37 tok/s -- it reproduces the fast level 042106 saw (51.7 ms), so the script is not itself producing the slow number. The cold variant is the second control and refutes the competing hypothesis (first-touch cost) rather than confirming the favoured one.",
+  "regression_matrix": [
+   "no runtime file touched, so nothing to regress: 1295 passed, equal to base",
+   "pre-registered counters from .orchestrator/prereg/042106.json are WITHDRAWN, not deferred -- they were designed to explain a residual that this probe attributes to load"
+  ]
+ },
+ "carry_queue_note": "(1) recalibrate 1.03 / 0.98 floor / zero-weight CV veto -- now backed by a third independent observation (033005 load drift, 035008 A/A 4.9%, 043003 1.39x under one peer) and still human-blocking, so it is the highest-value change available; (2) derive MEASURED_UNSTABLE from reg.build_registry(); (3) document the fix(scope) landing path; (4) linear panel rows 9-16; (5) MKL_NUM_THREADS struck; (6) docs fixes; (7) ~172 unmerged branches. Removed: '26% decode_b1 residual is a code lead' -- retracted here.",
+ "outcome_detail": "rejected: read-only round, no gate charged, no code change, branch kept, main untouched"
+}

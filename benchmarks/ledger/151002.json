@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "151002",
+  "created_at": "2026-12-05T15:12:53+0800",
+  "branch": "bench-dev-improved-151002-agent1",
+  "proposal_id": "151002-dashboard-heat-cells",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:151002-dashboard-heat-cells",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the numbers a snapshot board's heat cells quote must be the case numbers of the run the cell names. Under the curve each frozen board draws a heat table -- one row per gate case, one column per recent cycle -- and every cell carries the pair its ratio was taken from (#283 210135 · B1 decode · 14.733… → 16.013…) plus the two-decimal ratio it prints. A209 re-reads the cycle table and A210 the KPI strip, and A28 only the front board's column headers, so nobody opened the one place a version board shows raw per-cycle numbers: a cell can quote another run's pair, hide a number the run does hold behind an em dash, or print a ratio its own pair does not give while the table still reads as that release's history. A212 resolves each cell by the run it names to benchmarks/ledger, takes that case's baseline and candidate from the row's metrics block, and requires the quoted pair to equal them, the printed ratio to be candidate/baseline for the tok/s rows and baseline/candidate for the prefill row at two decimals, and an em dash exactly where the run holds no number. Measured on 11 bundles / 474 cells / 948 numbers with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, figs-axis-identity and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/151002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

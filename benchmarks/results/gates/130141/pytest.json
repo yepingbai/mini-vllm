@@ -1,0 +1,14 @@
+{
+ "command": "python -m pytest -q",
+ "result": "909 passed, 1 warning",
+ "passed": 909,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 909,
+ "delta": 0,
+ "new_tests": "4 added: tests/test_kv_mirror_mixed_length.py (uniform batch still uses the mirror, ragged batch falls back to the gather, prefill unaffected, and an engine-level mirror-live vs mirror-off equality on the 16/6/18 prompt batch).",
+ "green": true,
+ "note": "First fully green suite on this base: 909 passed, 0 failed, 25.0 s. The 4 new nodes pin the guard; the previously failing test_llama_batched_generation_is_consistent is green because the ragged batch now reads the paged gather.",
+ "pre_fix_control": "base 19b82bc: 1 failed, 905 passed in full-suite order (test_llama_batched_generation_is_consistent, [15,0,0,0] vs [15,21,80,44]); guard removed on the candidate tree: tests/test_kv_mirror_mixed_length.py::test_ragged_decode_batch_falls_back_to_the_gather fails (1 failed, 3 passed)."
+}

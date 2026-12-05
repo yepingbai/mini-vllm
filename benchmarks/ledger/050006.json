@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "050006",
+ "created_at": "2026-12-03T05:03:00+0800",
+ "branch": "bench-dev-improved-050006-agent1",
+ "proposal_id": "verification",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "Apportioned the gate's own b1 step. engine.step() - runner.run = 0.1 ms over 48 steps, so there is no engine-side bookkeeping to reclaim and 100% of the step is run_model. The dense KV mirror is written at b1 and never read there (the batch==1 branch reads the paged cache), costing 5.2 ms of the 65.3 ms forward -- not built, because suppressing it is only correct with a re-sync rule when a sequence later joins a batch. With the mirror off the engine forward is still 60.1 ms vs 50.8 ms for the LLM construction path, so 9.3 ms remains a construction/config difference (num_kvcache_blocks=256 pins ~1.17 GB). This reverses 044001's roofline verdict: 65.3 ms for 2.38 GB is 36.4 GB/s, below the 47 GB/s the LLM path already achieves.",
+ "notes": "Evidence: benchmarks/results/gates/050006/step_apportion.json plus both probe scripts. Build queue for next round: mirror suppression with re-sync (5.2 ms, 8% of b1) and a num_kvcache_blocks/block_size sweep (9.3 ms unattributed). No gate, no version, no merge; main untouched.",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/050006/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

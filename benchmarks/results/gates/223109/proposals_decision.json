@@ -1,0 +1,45 @@
+{
+ "approved": {
+  "id": "223109-heat-decisions",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "1 page, 40 dots, 82 values compared (label + chip colour), 82 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_index_heat_decisions.py"
+   ],
+   "predicate": "the dot row must hold one dot per axis column over the same newest-40 window; each dot's title must be the label the ledger's decision implies, and its colour must equal the colour the page's own chip for that run_id uses",
+   "tests_added": 7
+  },
+  "single_variable": "whether the heat table's decision row is bound to the decisions it colours, or trusted as decoration because its claim is a colour rather than a number",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (82/82), one code, and it closes the one column of the heat table that no arm read.",
+  "why": "reading a decision off the heat row is a claim about the ledger, and a stale dot still renders as a decision."
+ },
+ "base_sha": "e591052",
+ "branch": "bench-dev-improved-223109-agent1",
+ "carried": {
+  "palette-not-rederived": "A37 requires the dot and the chip to agree with each other, not with a palette; a colour changed in both places together passes.",
+  "prose-elsewhere-unread": "A36 binds the one sentence naming gates/<id>; the rest of the report's prose above the table stays unread (A23 binds the table).",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95 and checks the measurement lies inside it; the bootstrap behind 1.903/2.107 is not re-run.",
+  "link-target-contents": "A35 checks that each chip's target id exists, not that the target row holds the cycle's numbers -- A29/A30/A31 already bind that row.",
+  "delta-inherits-row-one": "the summary deltas compare against the board's first row, so they inherit that row's provenance; A22 binds every row's b1/b8/prefill to the ledger.",
+  "chain-reverse-direction": "A33 does not claim the converse: an accepted row that fails to multiply still passes.",
+  "index-sha-cell-unbound": "index.html's publish-commit cell stays unbound by design; its witness is git, not the archive.",
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive.",
+  "unread-board-body": "dashboard.html's per-case panels and charts stay unparsed."
+ },
+ "cycle": "223109",
+ "filed": [
+  "223109-heat-decisions"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "223109",
+ "tl_signoff": "agent1 (TL)"
+}

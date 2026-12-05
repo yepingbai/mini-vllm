@@ -1,0 +1,105 @@
+{
+ "cycle": "223002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-223002-agent1",
+ "base_sha": "55ce1f04dfc33e74c01e542d019811053aa1c77c",
+ "approved_proposal": "c223",
+ "supplement_proposal": null,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle.",
+ "one_variable": "whether record_ledger.py's G1 unit-test gate is tri-state and enforced (a red suite cannot be recorded accepted)",
+ "changed_files": [
+  "scripts/record_ledger.py",
+  "tests/test_ledger_g1_gate.py",
+  "benchmarks/results/gates/223002/no_gate.json",
+  "benchmarks/results/gates/223002/pytest.json",
+  "benchmarks/ledger/223002.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 55ce1f0 -- mini_vllm/ benchmarks/bench_gate.py is empty (0 lines): the whole change is the ledger writer's G1 parsing plus its tests",
+  "record_ledger.py runs as a separate post-measurement process; grep for record_ledger|pytest.json in benchmarks/bench_gate.py, benchmarks/bench_cpu.py scripts/run_gate.py and mini_vllm/ returns zero hits"
+ ],
+ "reason": "G1 was a decoration, not a gate. record_ledger.py:123 flattened pytest.json with bool(), so ci_local.sh --skip-tests' {\"passed\": null, \"skipped\": true} was recorded as G1_tests: false (a measured failure that never happened), and the accepted-refusal block at :106-109 checked only G2/G3/G5, so a comparison with pytest.json {\"passed\": false} was recorded with decision accepted and exit 0 -- which version_snapshot.py --backfill then froze into an immutable vNNN whose manifest carries no gates field at all, leaving G1_tests=false as the only trace. The reader is now tri-state (True only for an explicit bool true, False only for an explicit bool false, None for skipped/absent/unreadable) and an accepted recording with G1 False is refused before the file is written. Skipped suites and the 7 archived accepted rows with G1 null stay legal, so no history is rewritten.",
+ "defect_provenance": [
+  "scripts/record_ledger.py:123 bool(json.loads(...).get(\"passed\")) collapses {pass, fail, not-assessed} into two",
+  "scripts/record_ledger.py:106-109 refuses only G2/G3/G5, so a red G1 could still be stamped accepted",
+  "scripts/version_snapshot.py freezes the ledger row verbatim into ledger.jsonl and emits a manifest with no gates key"
+ ],
+ "correctness_evidence": {
+  "bite": "pristine 55ce1f0 tree plus only tests/test_ledger_g1_gate.py: 12 failed, 3 passed -- 2 genuine AssertionErrors (a skipped suite recorded G1_tests False; an accepted entry written despite an explicit unit-test failure) plus 10 AttributeErrors for the missing tri-state reader; post-patch 15 passed",
+  "before_after_counts": "patched: 584 passed in the full suite (569 before + 15 new in tests/test_ledger_g1_gate.py); ledger/gate test group 93 passed post-patch and 78 pre-existing, unchanged",
+  "defect_repro": "pytest.json {\"passed\": false} beside a passing comparison -> pre-patch 'wrote .../ledger/999999.json', exit 0, decision accepted, G1_tests false; patch -> SystemExit 'refusing to record accepted: unit-test gate did not pass', no file written",
+  "skip_repro": "pytest.json {\"passed\": null, \"skipped\": true} -> pre-patch G1_tests False; patch G1_tests None",
+  "freeze_repro": "version_snapshot.py --backfill over that accepted-red row -> '+ v001 run=999999 cycle#1 perf_index=1.100', exit 0, manifest has gates: False",
+  "history_unchanged": "103 archived ledger rows scanned: 8 accepted, of which 7 carry G1 null and 1 True, so the new refusal fires on none of them; --backfill over the real ledger still produces v001..v008 with exit 0"
+ },
+ "test_suite": {
+  "result": "584 passed, 1 warning in 17.80s",
+  "baseline": 569,
+  "new_tests": 15
+ },
+ "proposals": {
+  "ran": 8,
+  "fresh": 8,
+  "lanes": [
+   {
+    "id": "k223",
+    "verdict": "empty",
+    "gist": "runtime: zero GIL hops and zero thread/env writes inside the step; the real hits are step-level facts recomputed 28 times (int(slot_mapping.min()) 2.86us + .to(long) 3.67us + context_lens[0].item() 2.84us + block_tables[0].tolist() 2.87us per layer, 372/328 us per step) -- hoisting all of them is 1.00674x1.00350 => index 1.0036, 5.2x short of the 1.0926 product"
+   },
+   {
+    "id": "a223",
+    "verdict": "empty",
+    "gist": "attention: b1 owns only 1.30 ms of a 72.556 ms step (full deletion 1.01824, executable 1.01078 after the 0.526 ms KV read floor); b8 residual after the already-landed mirror is 2.73 ms (1.0253) and the one real layout lever is 0.129 ms (1.0012); joint best-case from HEAD is index 1.0153, and the 1.0901 mirror slice is already inside the baseline so it cannot be counted again"
+   },
+   {
+    "id": "l223",
+    "verdict": "empty",
+    "gist": "linear: the decode GEMMs move 1.762 GB at 53.2 of 53.6 GB/s, leaving 0.25 ms (r_b1 1.0035); the best admissible stack is 1.0638 => index 1.0208; bmm->mm panel loop is a measured 0.36-0.52x regression and precision is barred"
+   },
+   {
+    "id": "m223",
+    "verdict": "empty",
+    "gist": "memory: corrected two denominators (72.556 is a tok/s figure, b1 steps are 60.6-72.6 ms); host prep is 70.7/91.3 us per step (a ~61-70 us size-independent tensor-rebuild floor), block bookkeeping 11.3 us => deleting both to zero is index 1.00068; the only context-linear list (repetition-penalty flatten, 1.59 ms at ctx 2048) is dormant because the gate passes repetition_penalty 1.0"
+   },
+   {
+    "id": "b223",
+    "verdict": "pending",
+    "gist": "did not report inside the box; assigned to audit the same fail-open class in run_gate/check_accuracy/record_ledger after the two recent fixes"
+   },
+   {
+    "id": "c223",
+    "verdict": "propose",
+    "gist": "G1 is recorded but never enforced: bool() flattens the tri-state so a skipped suite is stored as failed, and nothing refuses accepted-with-red-tests; --backfill then freezes a red suite into an immutable vNNN. Both defects reproduced end-to-end; tri-state reader plus accepted-refusal, 15 tests, no history rewritten",
+    "outcome": "APPROVED and landed"
+   },
+   {
+    "id": "t223",
+    "verdict": "pending",
+    "gist": "did not report inside the box; assigned to re-verify the detokenizer floor-scan pin (a monkeypatched oracle that makes the mutant pass 565/565)"
+   },
+   {
+    "id": "g223",
+    "verdict": "propose",
+    "gist": "corrected g222's counts on HEAD: 68 gate dirs, 56 scanned, 16 raw-only dirs (not 15), and the real defect is not silence but a crash -- a non-object pytest.json root raises AttributeError at p.get('passed') and aborts the whole scan with no ERRORS/RESULT line. Fail-closed patch (E4 shape, E5 failed-type, E6 failed>0 plus survey-string claim, E7 unbacked prose, E2 widened to summary+raw) leaves all 56 real dirs byte-identical at 0 ERROR/4 WARN/exit 0, flips 20 of 25 synthetic shapes to FAIL (16 of them invisible to the old reader, 3 crashes), and catches 3 single-point mutations of the real 223002 dir; 62 related tests green",
+    "outcome": "deferred to the next cycle; second approval of the round, patch stashed at /tmp/deferred-g223.patch + /tmp/deferred-g223-tests.patch"
+   }
+  ]
+ },
+ "deferred_findings": [
+  "g223 (next cycle's candidate): scripts/check_evidence.py is fail-open AND crashes on a non-object pytest.json root; verified patch flips 20/25 synthetic shapes, byte-identical on all 56 real dirs, 30 new tests -- stashed at /tmp/deferred-g223.patch and /tmp/deferred-g223-tests.patch",
+  "c223 extras (listed, not fixed): G2_accuracy/G3_performance inherit the same bool() flattening (66 of 103 rows carry G2 False with accuracy.passed null); pre-patch a string 'false' coerced to True, so a red suite could record G1 true; G5_review is forced False for every non-accepted row even with a signoff present (63 rows); G0_scope/G5_review are plain string truthiness",
+  "c223: the 4 scanned dirs without any pytest.json (110009/113036/114011/175001, all legacy) stay an acknowledged residual fail-open",
+  "t222/t223: tests/test_detokenizer_floor_growth.py pins the wrong invariant -- its oracle monkeypatches _floor, so removing the memo makes SUT==oracle and the suite still passes 565/565; a reads-counting pin is the fix, tests-only",
+  "structural: the release rule is 'merge only if perf_index >= 1.03', so no correctness fix inside mini_vllm/ has a landing path. Three are queued (eos=None, temperature finiteness, sampler RNG). Human decision",
+  "door #8's 3.45% remains impossible on row #5's 63.4455 ms denominator (0.53/63.4455 = 0.84%); register errata still owed",
+  "b214: report the paired per-round aggregate next to the pooled perf_index",
+  "k223: guarded #14 x the host-fact hoist would be 1.0915 x 1.0093 = 1.1016 >= 1.0926, but that is a two-variable change and cannot pass a single-variable gate"
+ ],
+ "main_touched": false,
+ "gate_duration_s": null
+}

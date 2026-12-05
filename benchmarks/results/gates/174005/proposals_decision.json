@@ -1,0 +1,46 @@
+{
+ "approved_proposal": "174005-gate-pytest-coverage",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file, one ledger test fixture and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "b315e2a9",
+ "branch": "bench-dev-improved-174005-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_pytest_coverage.py",
+  "tests/test_check_evidence_ledger.py",
+  "README.md",
+  "benchmarks/results/gates/174005/no_gate.json",
+  "benchmarks/results/gates/174005/proposals_decision.json",
+  "benchmarks/results/gates/174005/pytest.json",
+  ".orchestrator/proposals/174005/",
+  "benchmarks/ledger/174005.json"
+ ],
+ "cycle": "174005",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "a gate directory that files a timing comparison must also file the pytest.json the release standard records beside it. 603 gate dirs read, 70 filing a comparison, 57 that also file pytest.json, 13 that do not.",
+ "one_variable": "one variable: a gate directory that files a timing comparison must also file the pytest.json the release standard records beside it. A18 binds a gate's decision to its artifacts, A223 binds a ledger row's perf_index to the comparison it cites, A225/A226 bind the numbers inside that comparison, but no arm asked whether the directory that files a comparison files the suite record at all. A227 reads 603 gate directories, finds 70 that file a comparison (comparison.json, comparison_attemptN.json, comparison_precommit_dirty.json), 57 of which also file pytest.json and 13 of which do not -- so 13 perf gates can be cited as a baseline with no archived evidence the suite ever ran in that cycle. No threshold, no golden byte and no measurement path changed. Chosen over model-digest-identity (owned by the embedded-accuracy and golden-ground-truth arms), gate-dir-cycle-name (owned by check_gate_dir_identity/dirid_counts), pytest-baseline-chain (era bookkeeping), b8-basis-row-resolution (27 timestamp run_ids and 2 digits inside quoted perf numbers), decision-without-pytest (a subset of the chosen variable), new-tests-count (7 archived drifts), summary-vs-trace (20 rows against 34 traces) and test-docstring-arm (A197 owns it).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "174005-gate-pytest-coverage",
+  "filed": [
+   "174005-gate-pytest-coverage"
+  ],
+  "record": "benchmarks/results/gates/174005/proposals_decision.json"
+ },
+ "reason": "release-safety arm: one gate directory filing a timing comparison must also file the pytest.json the release standard records beside it. A227 reads 603 gate directories, finds 70 that file a comparison (comparison.json, comparison_attemptN.json, comparison_precommit_dirty.json), 57 of which also file pytest.json and 13 of which do not. No timed path, threshold, golden byte or measurement was touched, so no gate was run and perf_index is pinned to 1.0; the latest measured perf number remains v011 decode_b8 78.76 tok/s (ledger row 033005).",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/174005/pytest.json",
+  "baseline": 3268,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A227 (a gate dir filing a comparison must file its test run); the rest of the archive is unchanged.",
+  "passed": 3282,
+  "raw": "3282 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_gate_pytest_coverage.py, tests/test_check_evidence_ledger.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "014602",
+  "created_at": "2026-12-01T02:21:48+0800",
+  "branch": "bench-dev-improved-014602-agent1",
+  "proposal_id": "release-014602",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:release-014602",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "Governance-shaped cycle, no perf variable landed. Approved release-014602: E1-pytest-int severity widened from `modern` to `(modern or schema_era)` so the A7 companion check (landed 011824, which forces schema-era gate records to ship benchmarks/results/gates/<id>/pytest.json) actually covers the records it was written for. is_modern() compares cycle ids to GEN2='180002' as strings, so every id minted after local midnight begins with '00' and sorts below it: the four newest schema-era records (002252/003730/005237/011824) were exempt from E1, the only reader of pytest.passed. Measured pre-patch on the real tree: `echo '{}' > benchmarks/results/gates/011824/pytest.json` gave ERRORS 0, WARNINGS 5, RESULT PASS, exit 0, and still PASS with test_suite.result rewritten to '9999 passed' -- the exact unverifiable pass count A7 exists to prevent, reached without deleting any file. Reusing A7's own schema_era predicate makes the two halves share one era definition and rewrites no history (the four pre-schema dirs carry no cycle/test_suite claim and keep their advisory WARN, verified by measuring the rejected alternatives: 'decision|perf_index' retro-fails 25 pre-schema dirs, 'has a ledger row' retro-fails 4, schema_era=False retro-fails the era). Real-tree validator output byte-identical (md5 3c0b8fb6a7cb1dbbda6e78181e629860); TL bite proof in /tmp: M1 {} -> exit 1 E1 ERROR, M2 {} + '9999 passed' -> exit 1, M3 all four post-midnight dirs {} -> 4 new errors, control exit 0 PASS; negative control 2 failed / 34 passed against the unpatched script, 36 passed against the patched one. Suite 671 -> 675. Runner-up verification-014602 (fail closed on non-finite summary.csv cells in make_report.py) is banked with a reproduced conclusion inversion (nan@row6 flips '5.7% ... GEMM is not the bottleneck' to 'nan%'; nan@row10 silently publishes a wrong but plausible '3.8%') but its lane measured that no current bench run can emit non-finite wall_s, so it is defence-in-depth against hand-edited or tool-generated CSVs rather than a live defect. Five measured tests-only pins banked (memory-capacity closes a real suite gap: a hard-coded `budget // 8192` divisor survives the ENTIRE suite today; correctness, prefill-sched, attn-kv, decode-sampling). gemm-linear returned empty: panel count only helps the LM head at M==1 and caps perf_index at <= 1.010-1.012. Three defects banked for a human G0/G5 ruling, no mini_vllm/ file touched: mixed-batch greedy RuntimeError at sampler.py:150 (one-line divisor fix, 200/200 bit-identical), _cache_view short-table non-refusal, BlockManager(0,32).kv_cache_usage ZeroDivisionError at block_manager.py:75. No gate was burned, the timed path is untouched by construction, main was never touched, perf_index recorded 1.0.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/014602/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

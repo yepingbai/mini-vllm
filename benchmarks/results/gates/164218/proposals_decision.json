@@ -1,0 +1,43 @@
+{
+ "run_id": "164218",
+ "cycle": "164218",
+ "branch": "bench-dev-improved-164218-agent1",
+ "base_sha": "d4e640b",
+ "lane_count": 4,
+ "filed": [
+  "164218-post-freeze-append",
+  "164218-versions-index-projection",
+  "164218-gate-registry-md-projection",
+  "164218-ratio-arithmetic"
+ ],
+ "filed_note": "Four lanes filed (three read-only specialists plus the TL), one approved. Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "164218-versions-index-projection (versions/index.json vs the 11 vNNN manifests, 196 identities, 0 drift -- archive-auditor) and 164218-gate-registry-md-projection (GATE_REGISTRY.md vs gate_registry.json, 2910 cells + 3 digests, 0 drift -- docs-auditor): both filed, both clean, but only one variable may be built per cycle; carried to a future cycle.",
+  "164218-ratio-arithmetic (a row's ratio_tok_s / ratio_ttft_base_over_candidate vs its own two scalars, 264 identities, 0 drift -- ledger-auditor): filed, clean, carried; it is the largest of the three and would need a new arm reading 88 metric rows."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "164218-post-freeze-append",
+  "kind": "release-safety",
+  "single_variable": "whether benchmarks/results/gates/aa_calibration/summary.json's post_freeze_same_sha block is the append it describes -- n/mean/sample_sd/min/max against its own four draws' perf_index, all_inside_frozen_bounds against the file's frozen envelope, each draw's same_sha flag against whether its sha_pair is genuinely one sha, and each draw's named ledger row (exists, and reports that cycle's run_id); 1 calibration read, 14 identities replayed, 0 drift; 10 tests covering a matching append, a stale n, mean and sample_sd, stale min/max, a containment flag its draws break, a same_sha flag contradicting its pair, a missing row, a row naming another cycle, and a missing or blockless file; no measurement",
+  "why": "summary.json's post_freeze_same_sha block is an additive append to the frozen A/A calibration: four later same-sha draws, deliberately NOT pooled into envelope, carrying the caveat the runbook repeats ('n=4 is not a pool', only 113627 and 122003 are clean-tree, never read this mean/sd against the 1.03 bar). A83 landed last cycle replaying the envelope's arithmetic; nothing recomputed this block, so a draw appended without updating n/mean/sample_sd/min/max would leave a four-draw summary over three numbers, and all_inside_frozen_bounds could stay true with a draw outside the frozen envelope -- exactly the claim that lets an appendix draw be called same-sha noise when it is not inside the frozen bounds at all. The arm recomputes the six scalars, the containment flag against the file's own envelope, each same_sha flag against its sha_pair, and each draw's named ledger row; it never re-runs a gate.",
+  "tl_approval": "approved as the cycle's single construction; the appendix the caveat tells readers to trust as same-sha noise had no arm checking its numbers were its own draws.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_post_freeze_append.py"
+   ],
+   "commit": "46f10e7d3dd3bbf4b0c0e6bab396dfd6b2100300",
+   "tests_added": 10,
+   "predicate": "n == len(draws), mean/min/max/sample_sd recomputed from draws, all_inside_frozen_bounds == every draw inside envelope[min,max], draw.same_sha == (sha_pair[0] == sha_pair[1]), and each draw's benchmarks/ledger/<cycle>.json exists with run_id == cycle; an unreadable or block-less file is skipped",
+   "archive": "1 calibration read, 14 identities replayed, 0 drift"
+  }
+ },
+ "carried": {
+  "read-only": "the arm never rewrites the calibration and never invokes run_gate; benchmarks/results/gates/aa_calibration/ is a frozen result artifact.",
+  "one-direction": "it proves the append's numbers agree with the draws it lists; it cannot prove the draws were measured on the shas they name (sha_pair is the record, not a re-measurement).",
+  "immutable": "a disagreement is a WARN: the calibration is frozen and the archive must not turn red."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

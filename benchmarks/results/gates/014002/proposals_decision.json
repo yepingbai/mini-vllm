@@ -1,0 +1,44 @@
+{
+  "run_id": "014002",
+  "cycle": "014002",
+  "branch": "bench-dev-improved-014002-agent1",
+  "base_sha": "1d0e27d",
+  "lane_count": 1,
+  "filed": [
+    "014002-first-mismatch"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "not_filed": [],
+  "rejected": {},
+  "approved": {
+    "id": "014002-first-mismatch",
+    "kind": "release-safety",
+    "single_variable": "whether the first_mismatch index an accuracy case records -- the position a reader trusts to tell a truncated answer from a divergent one -- is where its expected and actual token vectors actually diverge, or is trusted because A67 recounts exact/total/passed and the per-case flags, A68 the ground truth and A131 the token agreement; eight tests covering a clean index, a wrong index, a null index over agreeing tokens, a prefix (truncated) answer, a case without an index, a case without vectors, an unreadable artifact and several bad cases in one file, no measurement.",
+    "why": "A67 recounts accuracy.json's exact/total/passed and the per-case exact flags, A68 checks the expected token ids against the golden cases and A131 recomputes token_agreement. first_mismatch -- which position diverged, hence truncation versus divergence -- was read by nothing, so a wrong index would misreport the answer while every count beside it stayed right. This is the artifact's own claim about itself, the defect class this lane has been mining.",
+    "tl_approval": "approved as the cycle's single construction; A67 counts the answers and A131 scores token agreement, this pins the diagnosis those two leave unread.",
+    "landed": {
+      "files": [
+        "scripts/check_evidence.py",
+        "tests/test_check_evidence_first_mismatch.py"
+      ],
+      "commit": "dcab428e0775f1c5954cdcabb9c8aa0412ecfdba",
+      "tests_added": 8,
+      "predicate": "for every case in an archived accuracy.json that records first_mismatch and carries both token vectors: the recorded index must be the smallest i with expected[i] != actual[i], else the first position past the shorter vector when one is a prefix of the other, else null; a case without the key or without list vectors is skipped",
+      "archive": "1464 accuracy cases across 122 artifacts name a first mismatch, 1464 recomputed from the tokens, 0 contradicted; check_evidence RESULT: PASS, 0 errors, 354 warnings (unchanged by the arm)"
+    }
+  },
+  "carried": {
+    "registry-status-classification": "A45 binds identity and A46 recounts statuses, but measured_clean/measured_unstable/not_assessed stays the writer's own classifier.",
+    "registry-column-types": "A47 recounts the G4 numbers a row publishes; whether the row's own recorded_g4/structural_g4 columns were derived correctly is the writer's derivation.",
+    "bundle-freeze-mechanism": "A41 can only report: a bundle is frozen at accept time.",
+    "metrics-identity-frozen": "A43 cannot repair a bundle it reports for the same reason.",
+    "artifact-prose-unread": "A42 reads one sentence pattern; other prose in an artifact stays unread.",
+    "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+    "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+    "rowclaim-immutable": "A42 can only WARN: ledger rows are immutable.",
+    "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically still passes.",
+    "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+    "unchecked-contract-dtype": "contract.dtype is still a writer constant.",
+    "empty-reason-rows": "85 of 445 rows carry no reason at all, so the reason arm only proves the page printed nothing."
+  }
+}

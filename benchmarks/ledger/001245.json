@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "001245",
+  "created_at": "2026-12-06T00:13:58+0800",
+  "branch": "bench-dev-improved-001245-agent1",
+  "proposal_id": "001245-deadline-audit",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:001245-deadline-audit",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "audit-only arm: cycle 001245 hit the T+6 deadline with no construction commit, so it closes rejected. Probes and their outcome: version ledger copy (11/11 byte-identical, refused -- an existing arm at check_evidence.py:21907 already opens versions/*/ledger.jsonl against benchmarks/ledger/<run_id>.json; a draft A264 was reverted after the shadowed def showed the universe is owned); versions/index.json count/latest/order (refused -- owned by the arm at check_evidence.py:9000); metrics.csv vs manifest cases (33 cells, unowned, same quoted-copy family as A263 which landed one cycle ago, carried to the next cycle); snapshot dashboard.html KPI strip (owned by A209/A210/A212). No threshold, no golden byte and no measurement path changed; v011 decode_b8 78.76 tok/s stands as the latest measured perf number.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/001245/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,14 @@
+{
+ "passed": 1293,
+ "failed": 1,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1 failed, 1293 passed, 1 warning in 46.30s",
+ "command": "python -m pytest -q",
+ "new_tests": [],
+ "failed_tests": [
+  "tests/test_gate_registry.py::test_recorded_false_entries_are_real_measured_failures"
+ ],
+ "note": "Full suite on the gated candidate tree 57f9880 (byte-identical content to 030001). The single failure is archive bookkeeping, not the change: the derived G4 registry now reports run 030001 as a measured-unstable gate, while the audit literal MEASURED_UNSTABLE in tests/test_gate_registry.py predates it. The literal is append-only by design; it is appended for 030001 and 031012 on prerelease in this cycle's bookkeeping commit, after which the suite is green (see the prerelease run recorded in the ledger notes). No test of the thread predicate fails: tests/test_prefill_threads.py is 8/8."
+}

@@ -1,0 +1,102 @@
+{
+ "cycle": "114408",
+ "kind": "gate",
+ "branch": "bench-dev-improved-114408-agent1",
+ "base_sha": "3015d8a",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == 3015d8a; main stayed at 882232a and was never touched. The dev branch was cut from that tip.",
+ "approved_proposal": "as-114408",
+ "tl_approval": "APPROVED:as-114408",
+ "tl_verdict": ".orchestrator/tl/114408.json",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0072415836022457,
+ "b8_tok_s": 82.03303902576324,
+ "b8_baseline_tok_s": 81.85655231018077,
+ "b8_basis": "measured this cycle, both sides, paired ABBA in one session: decode_b8 primary_tok_s baseline 81.8566 -> candidate 82.0330 tok/s (ratio 1.00216, CV 1.22% / 1.58%). Carried v008 level 79.2357 is NOT re-quoted: it is a different host-day, and pairing is the only legitimate comparison.",
+ "one_variable": "Whether POST /v1/detokenize validates its token ids against the model vocabulary before decoding. It reuses the two helpers that already live in the module (_model_vocab_size, _first_invalid_token_id) to raise the same shaped 400 /v1/completions raises when an id falls outside [0, vocab_size), and fails closed with a 500 server_error when the vocabulary size cannot be determined. tokenizer.decode, skip_special_tokens, DetokenizeRequest, the empty list, the /v1/tokenize handler, the Pydantic bool->int laxness (explicitly deferred), /v1/completions, the engine and every threshold/golden/benchmark load are untouched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 3015d8a --stat: 2 files changed, 52 insertions(+), 0 deletions(-) (api_server.py +25, tests/test_api_server.py +27).",
+  "the handler runs only on POST /v1/detokenize, which no benchmark case calls: bench_gate.py drives /v1/completions and the engine directly; grep for detokenize in benchmarks/ returns nothing.",
+  "the comparison was measured, not skipped: 4 rounds, warm engines, two passes with opposite start order, candidate tree clean (dirty=false, sha e8a8e55).",
+  "decoded route cost is one bounds scan over len(tokens) ints per HTTP request; the timed loop never enters the ASGI layer.",
+  "accuracy re-measured on the patched tree: 12/12 exact, token_agreement 1.0000, invalid 0, git_commit e8a8e55 matches candidate.sha."
+ ],
+ "reason": "Gate ran and did not clear the bar, so the cycle is rejected and nothing is merged: perf_index 1.00724 < 1.03, the only failure reason the gate emitted. 1.0072 is the centre of the A/A null band (8-run calibration mean 1.00795, sd 1.75pp), i.e. this diff is measured as perf-neutral, exactly as its cold-path shape predicts. Per-case ratios: decode_b8 1.00216, decode_b1 1.02158 (inside the null band, CV 5.2%/4.2%), prefill_512 0.99815 (floor 0.95). Correctness of the change is proven independently of the bar: the new test is red on pristine 3015d8a (OverflowError traceback for [-1], 200-with-text for out-of-range ids) and green on the patched tree, and the full suite is unchanged apart from the documented load-dependent llama flake that also fails on pristine 3015d8a.",
+ "why_not_accepted": "The release bar is perf_index >= 1.03 and a cold-path correctness fix cannot move a decode/prefill ratio; the measured 1.00724 is noise-level. Branch is kept (not merged) with a wip commit carrying the change and its evidence so a later cycle can re-approve it as part of a perf-bearing round.",
+ "red_on_base": {
+  "how": "git archive 3015d8a -> /tmp/as114408_shadow (mini_vllm/ restored from 3015d8a, patched test kept), pytest tests/test_api_server.py -k detokenize_rejects",
+  "result": "1 failed, 35 deselected",
+  "failure": "tests/test_api_server.py::test_detokenize_rejects_out_of_vocabulary_ids -- OverflowError: out of range integral type conversion attempted while processing 'ids' (the [-1] case), i.e. a 500 + traceback, raised from api_server.py:329",
+  "patched": "36 passed in 1.47s for the whole module on the patched tree"
+ },
+ "observable_before_after": {
+  "[-1]": "500 {'error': {'message': 'internal server error', 'type': 'server_error'}} + OverflowError traceback -> 400 naming -1 and [0, 128)",
+  "[128] (== vocab_size)": "200 {'text': ''} (id silently dropped) -> 400 naming 128",
+  "[1000000000]": "200 {'text': ''} -> 400",
+  "[3,128,4]": "200 {'text': 'w3 w4'} (response no longer matches the 3 ids sent) -> 400",
+  "valid ids / []": "unchanged, byte for byte"
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "e8a8e557621c6d54c2323ac1d7fabec39cbd007e"
+ },
+ "main_touched": false,
+ "changed_files": [
+  "benchmarks/ledger/114408.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_abs.svg",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/114408/accuracy.json",
+  "benchmarks/results/gates/114408/accuracy_precommit_dirty.json",
+  "benchmarks/results/gates/114408/baseline_server_p1.log",
+  "benchmarks/results/gates/114408/baseline_server_p2.log",
+  "benchmarks/results/gates/114408/candidate_server_p1.log",
+  "benchmarks/results/gates/114408/candidate_server_p2.log",
+  "benchmarks/results/gates/114408/comparison.json",
+  "benchmarks/results/gates/114408/comparison_precommit_dirty.json",
+  "benchmarks/results/gates/114408/gate.json",
+  "benchmarks/results/gates/114408/pytest.json",
+  "benchmarks/results/gates/114408/raw.json",
+  "benchmarks/results/gates/114408/raw_precommit_dirty.json",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server.py"
+ ],
+ "test_suite": {
+  "command": "python -m pytest tests/ -q",
+  "result": "1 failed, 905 passed, 1 warning in 24.43s",
+  "passed": 905,
+  "failed": 1,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 904,
+  "delta": 1,
+  "flake_note": "tests/test_models.py::test_llama_batched_generation_is_consistent: fails only under full-suite load, on the patched tree and on pristine 3015d8a alike (git archive control); passes in isolation on both; pre-existing.",
+  "new_tests": "tests/test_api_server.py::test_detokenize_rejects_out_of_vocabulary_ids (+1)"
+ },
+ "gate_artifacts": {
+  "comparison": "benchmarks/results/gates/114408/comparison.json",
+  "precommit_dirty": "benchmarks/results/gates/114408/comparison_precommit_dirty.json",
+  "note": "The dirty-tree run (perf_index 0.99606, failure_reasons included candidate_worktree_dirty) was taken before the wip commit and is kept ONLY as comparison_precommit_dirty.json, per RELEASE_STANDARD.md:163. The official comparison.json is the clean-tree run at sha e8a8e55, whose only failure reason is perf_index=1.007<1.03.",
+  "out_dir_at_run_time": "/tmp/gate114408 (run_gate counts an untracked artifact dir as a dirty tree, so the run wrote outside the repo and the artifacts were copied in afterwards)"
+ },
+ "changed_files_note": "25 paths = 2 code/test + 23 evidence/derived; derived from `git diff --name-only 3015d8a HEAD` plus the untracked artifact set, not from a post-staging `git status` (which truncated a path in cycle 112435).",
+ "merge_state": {
+  "merged": false,
+  "why": "门禁不过不合入 (SCHEDULED_CYCLE_PROMPT.md:9,26-27): perf_index 1.00724 < 1.03, so the TL signed nothing and nothing was merged. The evidence commit landed on prerelease; the change itself stays on bench-dev-improved-114408-agent1 at e8a8e55.",
+  "changed_files_semantics": "changed_files is what THIS CYCLE's branch changed (25 paths). Of those, mini_vllm/server/api_server.py and tests/test_api_server.py live only on the kept branch, so `git diff --name-only 3015d8a <prerelease tip>` shows 23. A range-based provenance checker will report those 2 as a mismatch; that is the expected shape of a rejected-but-recorded cycle, not an omission.",
+  "next": "A later cycle can adopt the patch from bench-dev-improved-114408-agent1 (or .orchestrator/deferred/110939/as-110939-detokenize-vocab-bound.patch) and land it as part of a perf-bearing round."
+ }
+}

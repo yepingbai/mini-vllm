@@ -1,0 +1,56 @@
+{
+ "approved_proposal": "verification",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file.",
+ "b8_tok_s": 82.34,
+ "base_sha": "146fe6a",
+ "branch": "bench-dev-improved-141004-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_CV_SPLIT_COST.md",
+  "benchmarks/results/gates/141004/verdict_replay.py",
+  "benchmarks/results/gates/141004/verdict_replay.json",
+  "benchmarks/results/gates/141004/pytest.json",
+  "benchmarks/results/gates/141004/no_gate.json",
+  "benchmarks/ledger/141004.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "cv_split_cost": {
+  "changed_draw_dropped_reason": "decode_b1.baseline.ttft_cv=0.090>0.08",
+  "changed_draw_perf_index": 1.0316,
+  "doc": "docs/ANALYSIS_CV_SPLIT_COST.md",
+  "false_accepts_introduced": 1,
+  "loose_rejections": 10,
+  "n_draws": 11,
+  "script": "benchmarks/results/gates/141004/verdict_replay.py",
+  "shipped_rejections": 11,
+  "verdict": "the per-field CV split trades 4 fewer zero-effect refusals for one same-code acceptance at perf_index 1.0316, so its benefit equals its cost and the proposal stays closed",
+  "verdicts_changed": [
+   "111224"
+  ]
+ },
+ "cycle": "141004",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Read-only wrt the engine and the gate: replays recorded failure_reasons with only the decode ttft_cv lines dropped; --max-cv, bar, run_gate.py, the golden cases and the accuracy set are untouched and run_gate never started. The five DRAFT proposals are untouched and still await a human vote. main untouched; branch kept.",
+ "one_variable": "replay of the recorded verdicts under the proposed per-field CV rule (drop decode ttft_cv reasons, keep every other reason identical) -- an accounting pass over archived comparison.json, no engine or gate change.",
+ "passed": false,
+ "perf_index": 1.0,
+ "reason": "No candidate to gate; this cycle priced the per-field CV split that the previous cycle measured as a 45.5% -> 81.8% accept-rate gain. Replaying the 11 archived draws under both rules, exactly one verdict flips: 111224, whose perf_index is 1.0316 -- above the 1.03 bar -- and whose only shipped refusal reason is decode_b1.baseline.ttft_cv=0.090. Under the looser rule its failure_reasons become empty and it would have been accepted, i.e. a same-code A/A draw landing as a +3.16% win. That is not a coincidence: 111224 is the known same-code 1.0316, and b1 primary_tok_s is measured in the same window where the ttft excursion happens, so the ttft CV flag is a proxy for b1 instability that happens to sit on a field outside perf_index. The measured benefit of the split is therefore exactly its measured cost, and it stays closed unless the bar or the draw count changes too. No threshold, gate code, golden case or measurement rule changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/141004/pytest.json",
+  "baseline": 1295,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-141004-agent1 with the ledger row and regenerated derived artifacts in place; no test file touched.",
+  "passed": 1295,
+  "raw": "1295 passed, 1 warning"
+ },
+ "timed_path_proof": "git status --porcelain shows only docs/ANALYSIS_CV_SPLIT_COST.md, benchmarks/results/gates/141004/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/ or scripts/run_gate.py is touched and run_gate was never started; the script only re-reads archived comparison.json failure_reasons.",
+ "timed_path_untouched": true
+}

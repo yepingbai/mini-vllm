@@ -1,0 +1,26 @@
+{
+ "steps": 15,
+ "b1_step_ms": 55.63,
+ "attention_parts": {
+  "store_kvcache": {
+   "ms_per_step": 1.419,
+   "calls": 28.0,
+   "us_per_call": 50.7
+  },
+  "cache_view": {
+   "ms_per_step": 0.472,
+   "calls": 28.0,
+   "us_per_call": 16.9
+  },
+  "sdpa": {
+   "ms_per_step": 2.67,
+   "calls": 28.0,
+   "us_per_call": 95.3
+  },
+  "naive_decode": {
+   "ms_per_step": 3.886,
+   "calls": 28.0,
+   "us_per_call": 138.8
+  }
+ }
+}

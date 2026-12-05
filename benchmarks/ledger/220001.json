@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "220001",
+  "created_at": "2026-12-04T22:01:24+0800",
+  "branch": "bench-dev-improved-220001-agent1",
+  "proposal_id": "220001-code-line-citations",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:220001-code-line-citations",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "whether the file:line citations documents make still point inside the file they name: docs/*.md and README.md quote positions inside the code, nothing re-read the file, so a refactor leaves a citation past the end or at a renamed file; the arm resolves each path and each cited line/range end; 55 citations, 55 resolving, 0 past the end; 8 tests; no measurement.",
+  "notes": "Release-safety lane, no gate: every file:line citation in docs/*.md and README.md resolves inside the file it names. Post-publish archive is 518 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/220001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

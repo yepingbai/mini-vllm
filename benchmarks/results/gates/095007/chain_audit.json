@@ -1,0 +1,208 @@
+{
+ "n_versions": 11,
+ "latest": "v011",
+ "versions": [
+  {
+   "version": "v001",
+   "run_id": "20261130-004831",
+   "candidate_sha": "d99e4405",
+   "resolved": "d99e440578d31e3e4a1f311b2c8201459ad7d17b",
+   "perf_index": 1.0969167441521719,
+   "cumulative": 1.0969167441521719,
+   "proposal_id": "P-0001",
+   "merge": null,
+   "code_files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "code_patch_bytes": 2536,
+   "revert_check": "patch (at least partly) still present",
+   "revert_stderr": null,
+   "forward_check": "forward apply conflicts (overlaps HEAD)"
+  },
+  {
+   "version": "v002",
+   "run_id": "011820",
+   "candidate_sha": "5410fe31",
+   "resolved": "5410fe31f84a983b24c9136c54bd3ebcc0d38ee2",
+   "perf_index": 1.130756377762904,
+   "cumulative": 1.2403456043249879,
+   "proposal_id": "P-0002",
+   "merge": null,
+   "code_files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "code_patch_bytes": 2185,
+   "revert_check": "patch (at least partly) still present",
+   "revert_stderr": null,
+   "forward_check": "forward apply conflicts (overlaps HEAD)"
+  },
+  {
+   "version": "v003",
+   "run_id": "031005",
+   "candidate_sha": "2499f0df",
+   "resolved": "2499f0df6287c505eaa947ba211578fef0fc29de",
+   "perf_index": 1.2775983032600229,
+   "cumulative": 1.5846634395416321,
+   "proposal_id": "gemm-linear-031005",
+   "merge": "f7f68aeec296d321c6b00f4a0fc960eb4e3555e1",
+   "code_files": [
+    "mini_vllm/layers/embed_head.py",
+    "mini_vllm/layers/linear.py"
+   ],
+   "code_patch_bytes": 4840,
+   "revert_check": "patch (at least partly) still present",
+   "revert_stderr": null,
+   "forward_check": "forward apply conflicts (overlaps HEAD)"
+  },
+  {
+   "version": "v004",
+   "run_id": "040006",
+   "candidate_sha": "d6f88296",
+   "resolved": "d6f88296b9da08a620aac027e7158508663e5fd8",
+   "perf_index": 1.057303704257758,
+   "cumulative": 1.6754705246292074,
+   "proposal_id": "gemm-linear-040006",
+   "merge": "3059ac5208db1346c72378b1dc86055448692eda",
+   "code_files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "code_patch_bytes": 2132,
+   "revert_check": "patch (at least partly) still present",
+   "revert_stderr": null,
+   "forward_check": "forward apply conflicts (overlaps HEAD)"
+  },
+  {
+   "version": "v005",
+   "run_id": "042006",
+   "candidate_sha": "ed46880d",
+   "resolved": "ed46880dfbf881183598164372169f12f3607bbf",
+   "perf_index": 1.0461577537118592,
+   "cumulative": 1.7528064804565218,
+   "proposal_id": "gemm-linear-042006",
+   "merge": "478e8ffdef4ea8ed7f49956759fc4f909f028a15",
+   "code_files": [
+    "mini_vllm/layers/linear.py"
+   ],
+   "code_patch_bytes": 3223,
+   "revert_check": "patch (at least partly) still present",
+   "revert_stderr": null,
+   "forward_check": "forward apply conflicts (overlaps HEAD)"
+  },
+  {
+   "version": "v006",
+   "run_id": "044012",
+   "candidate_sha": "e0917978",
+   "resolved": "e09179786072700b1d8310c7f7e5c7d8eab5c0fa",
+   "perf_index": 1.1152877849240952,
+   "cumulative": 1.9548836569889536,
+   "proposal_id": "decode-sampling-044012",
+   "merge": "e40bf35857789305479306fe9abd750ab3f10479",
+   "code_files": [
+    "mini_vllm/engine/model_runner.py"
+   ],
+   "code_patch_bytes": 1190,
+   "revert_check": "patch (at least partly) still present",
+   "revert_stderr": null,
+   "forward_check": "forward apply conflicts (overlaps HEAD)"
+  },
+  {
+   "version": "v007",
+   "run_id": "081008",
+   "candidate_sha": "622c4159",
+   "resolved": "622c41595b38ac1feaeda2be060cde422b50cde5",
+   "perf_index": 1.0351848503047913,
+   "cumulative": 2.023665945823393,
+   "proposal_id": "attn-kv-081008",
+   "merge": "052d3753d27d97566076a8df3845e68ad4048c0b",
+   "code_files": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "code_patch_bytes": 3117,
+   "revert_check": "patch (at least partly) still present",
+   "revert_stderr": null,
+   "forward_check": "forward apply conflicts (overlaps HEAD)"
+  },
+  {
+   "version": "v008",
+   "run_id": "172002",
+   "candidate_sha": "28873c66",
+   "resolved": "28873c6659098cf235f070e5080b2dee80fdd9df",
+   "perf_index": 1.043554161820279,
+   "cumulative": 2.1118050198979734,
+   "proposal_id": "lin-164007-kv-mirror-b8",
+   "merge": "4e133f45c663d0f6ab041838c84d51197f63e30f",
+   "code_files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/utils/context.py"
+   ],
+   "code_patch_bytes": 21011,
+   "revert_check": "patch (at least partly) still present",
+   "revert_stderr": null,
+   "forward_check": "forward apply conflicts (overlaps HEAD)"
+  },
+  {
+   "version": "v009",
+   "run_id": "082254",
+   "candidate_sha": "710c06d1",
+   "resolved": "710c06d169685cc6cc82a6e789d0d6b710f530e8",
+   "perf_index": 1.047965204985951,
+   "cumulative": 2.21309818056774,
+   "proposal_id": "sched-082254-callsite-rewrite",
+   "merge": "0b044b51e5bb9c123949d1bacc549ccabdb2a4e6",
+   "code_files": [
+    "mini_vllm/layers/activation.py",
+    "mini_vllm/layers/attention.py",
+    "mini_vllm/layers/layernorm.py",
+    "mini_vllm/layers/linear.py",
+    "mini_vllm/layers/rotary_embedding.py",
+    "mini_vllm/models/qwen3.py",
+    "mini_vllm/utils/context.py"
+   ],
+   "code_patch_bytes": 19521,
+   "revert_check": "patch (at least partly) still present",
+   "revert_stderr": null,
+   "forward_check": "forward apply conflicts (overlaps HEAD)"
+  },
+  {
+   "version": "v010",
+   "run_id": "091641",
+   "candidate_sha": "2753a9a1",
+   "resolved": "2753a9a140d809c878b787f34365b0f1f3d248ac",
+   "perf_index": 1.1659242746272722,
+   "cumulative": 2.580304890857378,
+   "proposal_id": "thd-091641-prefill-threads",
+   "merge": "095e67f0078cfa38e0a2c5bba2eb068a8d4d7ff1",
+   "code_files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/platform.py"
+   ],
+   "code_patch_bytes": 4685,
+   "revert_check": "patch (at least partly) still present",
+   "revert_stderr": null,
+   "forward_check": "forward apply conflicts (overlaps HEAD)"
+  },
+  {
+   "version": "v011",
+   "run_id": "033005",
+   "candidate_sha": "324e09d6",
+   "resolved": "324e09d64f1b6e1e5db783f462396bb7402ae70a",
+   "perf_index": 1.0995477010754384,
+   "cumulative": 2.8371683108159402,
+   "proposal_id": "runtime-threads-033005",
+   "merge": "b345d6a582a40f273cad7bc0ba50bc49d62e2c66",
+   "code_files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/platform.py"
+   ],
+   "code_patch_bytes": 7211,
+   "revert_check": "patch (at least partly) still present",
+   "revert_stderr": null,
+   "forward_check": "forward apply conflicts (overlaps HEAD)"
+  }
+ ],
+ "n_with_code": 11,
+ "n_instrumentation_only": 0,
+ "n_patch_gone": 0,
+ "n_patch_present": 11
+}

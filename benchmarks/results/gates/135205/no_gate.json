@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "run_id": "135205",
+  "kind": "no_gate",
+  "created_at": "2026-11-30T13:59:30+0800",
+  "branch": "bench-dev-improved-135205-agent1",
+  "base_sha": "0c86beea9d603c5a91857bf6d85d70dc64df4843",
+  "decision": "rejected",
+  "perf_index": null,
+  "failure_reasons": [
+    "no_perf_lever_in_the_approved_change: the approved main proposal is a correctness fix (_apply_top_k) that is provably gate-inert -- run_gate.py and check_accuracy.py drive temperature=0.0 on every row (bench_gate.py:152,256; check_accuracy.py:126; make_golden.py:139), sampler.py:74-76 short-circuits on greedy.all(), and model_runner.py:297 forces top_k=-1 for greedy rows, so _apply_top_k never runs under the gate. A gate on this tree measures an unchanged path and cannot reach 1.03 by construction",
+    "broad_scan_found_no_two_case_lever: perf-broad ranked every shared component and found none above the bar -- the only class present in all three cases (weight-streaming GEMM: 94.6% b1 / 58.9% b8 / 78.7% prefill) is split into three disjoint already-closed regimes; the single structurally correct two-case target needs 7.9% at M=8 AND 5.8% at M=512, best measured legs are 0.9% and 5.4% (second variable), summing to index 1.0201",
+    "gate_window_respected: 8 lanes + TL ruling were collected inside the T+7min budget, but burning ~6 gate minutes on a provably unchanged path buys no information; per the escape clause the round does not burn a gate",
+    "no_accuracy_run: no candidate tree with a changed decode path existed, so G2 is not applicable this cycle"
+  ],
+  "lane_summary": {
+    "topk-fix": {
+      "verdict": "propose (APPROVED as the round's single main proposal)",
+      "defect": "mini_vllm/layers/sampler.py:11-17 -- the guard is batch-global (top_k <= 0).all() but the derived max_k = int(top_k.max()) plus clamp(min=1) turns every disabled row (top_k=-1) into k=1 whenever any co-batched row has top_k>0, i.e. a default request silently decodes greedily for that step",
+      "reachability": "default path: SamplingParams.top_k defaults to -1 and both request bodies accept -1; model_runner.py:297 forces -1 for every greedy row, so greedy+sampling mixed batches are routine",
+      "measured": "solo [-1] keeps 8/8 tokens; co-batched with [3] the -1 row keeps 1/8 while the 3 row still keeps exactly 3/8; 2000 draws give 1 distinct token vs 8 solo; after the fix 8 distinct and TV < 0.10",
+      "bite": "replacing the active-mask mask with the clamp-only mask reproduces 2 failed / 2 passed with the new pins the only failures; full suite unfixed 2 failed / 329 passed",
+      "fix": "active = top_k > 0; short-circuit on not active.any(); keep clamp only as a gather-index guard; mask with (logits < thresholds) & active.unsqueeze(1)",
+      "sampler_sha256": "0cda7f25d1506f3f5f5bb3f8d26ff8adf700e5736180aca7e37e0d1bcaadd604",
+      "raw": "/tmp/topk135205/"
+    },
+    "coverage-gap": {
+      "verdict": "propose (APPROVED as the pure-test supplement)",
+      "target": "mini_vllm/engine/block_manager.py:82 -- `del self.hash_to_block_id[block.hash]` in _allocate_block, the last uncovered statement in the block allocator, on the default path (Config.enable_prefix_caching=True)",
+      "invariant": "prefix index coherence: every surviving entry maps a hash to the block that currently owns it, and a recycled block retracts its old entry instead of leaving a dangling one",
+      "bite": "line 82 -> pass gives 1 failed / 327 passed, the new test the only failure (assert {610383040053763902: 1, 8356527653647720045: 0} == {})",
+      "coverage_baseline": "sys.settrace over the suite: 558 unexecuted statements across 24 of 32 files; block_manager 6 -> 5",
+      "raw": "/tmp/cov135205/"
+    },
+    "docs-truth": {
+      "verdict": "propose (APPROVED as errata, no threshold touched)",
+      "findings": "1 WRONG non-sequitur of the same class as DD1-E1 (SCHEDULED_CYCLE_PROMPT.md:102 'any single-case local optimisation is structurally unable to pass' -- refuted six lines above by the document's own 1.052 deletion ceiling), 2 arithmetic/wording WRONG (3%/4.5% should be 2.91%/4.34%), 3 STALE counts (test totals 214/256) and 1 STALE line reference (run_gate.py:358-361 -> :205)",
+      "verified_no_change": "floors 0.98/0.98/0.95, CV 0.08, sentinel 0.90/0.20 all match run_gate.py:56-63,196; the 8-draw A/A stats, 1.0927/1.0453/1.03, and the README throughput ratios all recompute correctly",
+      "raw": "/tmp/docs135205/"
+    },
+    "perf-broad": {
+      "verdict": "reject",
+      "why": "no >=2-case lever above 1.03 exists. Weight-streaming GEMM is the only component in all three cases but splits into three closed regimes (b1 at the same-load read wall ~48 GB/s; b8 sgemm 41.3/31.1 GB/s where every layout/panel/oneDNN/transpose variant is within +-3%; prefill compute-bound at 426 GFLOPS = ~55% of the 8-thread AVX2 fp32 peak). The only structurally correct two-case target needs 1.079x at M=8 and 1.058x at M=512 simultaneously; measured legs are 1.0071 and 1.054 (a second variable), sum index 1.0201",
+      "killed_fiction": "the 'unexplained 12.8%' bucket is a profiler artefact, not a lever: same 133419 run has op sum 129.6 ms against a 128.207 ms uninstrumented step (+1.1%) and a profiled wall of 148.5 ms, so the ~18.9 ms gap exists only while torch.profiler is attached",
+      "raw": "lane transcript"
+    },
+    "sampler-audit": {
+      "verdict": "audit (second genuine defect DEFERRED, see notes)",
+      "class_confirmed": "the sampler has exactly 4 batch-global guards (lines 11, 29, 47, 75) and all are .all() in the safe direction; the only cross-row VALUE dependency is max_k at :13, which is where D1 lives",
+      "d2_new": "repetition_penalty in (0,1) is accepted by SamplingParams:33-34 and protocol gt=0 but silently discarded by sampler.py:35 (penalty <= 1.0+1e-5 -> continue) and the history gate model_runner.py:306 (any value > 1.0+1e-5); measured: 0.5 gives logits bit-identical to 1.0 alone and co-batched with a 2.0 row; patched copy returns [20,9,8,0] and 331 passed",
+      "negative_result": "the top_p guard (top_p >= 1.0).all() is CORRECT and must not become .any() -- measured .any() lets restrictive rows sample the full vocabulary and fails 4 pins in tests/test_top_p_mixed_row_noop.py",
+      "raw": "/tmp/audit-samp135205/ (repo2 = D1 patch, repo3 = D2 patch)"
+    },
+    "rel-state": {
+      "verdict": "propose but DEFERRED (validated, not landed)",
+      "why": "byte-identical to the 133419 artifacts and still landable with zero code change, but the round's supplement slot went to the coverage-gap test; landing a second tool here would exceed 1 main + 1 test/tool",
+      "measured": "against the real repo it exits 0 with ledger_cycles 54 / accepted 7 / versions 7 / dashboard 7 / ahead_of_main 85; 12 tests pass; mutation 12/12 killed, 0 survivors; e2e with a local bare origin shows exit 1 before the publish push and 0 after",
+      "artifacts": "/tmp/rs135205/check_release_state.py (sha256 511b620a5fd759b883780a775eac0d0ea0616af735dbe3d7f161e60090958962), /tmp/rs135205/test_release_state.py (sha256 f17181d4ebecd4445bc8afd82084c3f0f4a9d0d911b74ca72039937d0955f504)",
+      "raw": "/tmp/rs135205/"
+    },
+    "registry-land": {
+      "verdict": "propose but DEFERRED (validated, not landed)",
+      "why": "same slot constraint; gate_registry.py + its 17 tests is a release-engineering tool, not the round's main proposal",
+      "measured": "54 entries, 24 measured_clean, 23 recorded_true_unmeasured, 3 not_assessed, 0 contradiction; 133419 classified not_assessed; negative control (fabricated 235959 G4=true, metrics empty) exits 1 with 4 failed / 13 passed",
+      "raw": "/tmp/reg135205/clone"
+    },
+    "gate-method": {
+      "verdict": "propose but DEFERRED to its own cycle (governance)",
+      "why": "changing the acceptance bar, the estimator, the accuracy definition or the role protocol must travel as its own proposal, never inside a perf cycle (hard rule 8). --min-samples changes the gate contract, so it cannot ride here",
+      "blast_radius": "of 54 ledger entries, 28 gated / 26 no-gate; only 2 have fewer than 8 samples (20261130-004831 n=6, accepted, perf_index 1.0969; 010008 n=6, inconclusive) -> would flip exactly 1 recorded decision, and would invalidate 2 of the 4 published A/A calibration points (gate_aa n=6, gate_aa3 n=4), so the '1.03 sits 1.26 sample-sd outside the null' claim needs re-derivation",
+      "attached_doc_defect": "RELEASE_STANDARD.md:134 says 4 independent processes per variant (=4 samples/side) while :144-145 says 4 rounds (=8); the contradiction must be fixed in the same governance proposal",
+      "raw": "/tmp/samp133419/"
+    }
+  },
+  "approved_scope": [
+    "mini_vllm/layers/sampler.py",
+    "tests/test_top_k_mixed_row_noop.py",
+    "tests/test_prefix_index_ownership.py",
+    "docs/SCHEDULED_CYCLE_PROMPT.md",
+    "docs/TEAM_PROTOCOL.md",
+    "README.md"
+  ],
+  "gate_inertness_proof": {
+    "claim": "the approved change cannot move perf_index",
+    "steps": [
+      "bench_gate.py:152,256 and check_accuracy.py:126 and make_golden.py:139 all construct SamplingParams(temperature=0.0, ...)",
+      "sampler.py:74-76: greedy = temperatures <= 1e-5; if bool(greedy.all()): return logits.argmax(dim=-1) -- the whole top_k/top_p/penalty path is skipped",
+      "model_runner.py:297: top_ks = p.top_k if not p.greedy else -1, so every gate row carries -1, i.e. active.any() is False and the new short-circuit returns logits unmodified",
+      "therefore the gate would time an identical program; a 6-minute run yields only load noise and cannot reach 1.03 by construction"
+    ],
+    "verified_by": "/tmp/topk135205/work/gate_inert.py (asserts the greedy short-circuit precedes the masks for the gate's exact parameter values)"
+  },
+  "reference_numbers": {
+    "note": "carried from 133419 for continuity only; nothing was re-measured this cycle",
+    "b1_step_ms": 63.4455,
+    "b8_step_ms": 128.207,
+    "prefill_512_ttft_ms": 1345.0,
+    "aa_null_n8": [0.9695, 1.0037, 1.0074, 1.0076, 1.0129, 1.0146, 1.0189, 1.0290],
+    "aa_null_mean": 1.0079487,
+    "aa_null_sd_sample": 0.017441,
+    "single_case_bar": 1.0927,
+    "two_case_bar": 1.0453,
+    "best_measured_single_case_ceiling": 1.0278
+  }
+}

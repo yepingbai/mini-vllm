@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "061002",
+  "created_at": "2026-12-05T06:13:11+0800",
+  "branch": "bench-dev-improved-061002-agent1",
+  "proposal_id": "061002-gate-clock-order",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:061002-gate-clock-order",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "advisory release-safety arm only: A161 orders a gate's verdict clock before the accuracy pass it embeds; no threshold, golden byte or measurement path changed, so no gate was run",
+  "notes": "A161 binds comparison.created_at and comparison.accuracy.started_at, two clocks no arm read. All 67 gate artifacts that stamp both record the verdict first (2-5 minutes before the pass): 134 clock claims compared, 0 out of order. checks: gate_registry 567 entries up to date, check_evidence 0 ERROR / 355 WARN, pytest 2523 passed.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/061002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

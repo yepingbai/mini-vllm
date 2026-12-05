@@ -1,0 +1,220 @@
+# 10 分钟优化周期 Runbook
+
+> 给调度器 root agent（PM）逐条执行的 SOP。
+> 先读 [`TEAM_PROTOCOL.md`](TEAM_PROTOCOL.md) 和 [`RELEASE_STANDARD.md`](RELEASE_STANDARD.md)。
+
+---
+
+## 0. 周期输入
+
+- 仓库：`/home/lucasbai/code/mini-vllm`
+- 合入目标：`prerelease`（**绝不碰 main**）
+- 模型：`/data/home/lucasbai/models/Qwen3-0.6B`
+- 周期预算：10 分钟（超时保留分支，不合入）
+- 分支：`bench-dev-improved-<HHMMSS>-agent1`
+
+---
+
+## 1. 取锁 + 切分支（P0，≤20s）
+
+```bash
+cd /home/lucasbai/code/mini-vllm
+python scripts/cycle_guard.py start --agent agent1
+```
+
+输出 JSON：
+
+```json
+{"acquired": true, "run_id": "20261130-113000", "branch": "bench-dev-improved-113000-agent1", "base_sha": "..."}
+```
+
+- `acquired=false`：说明上一轮还在跑。**立即结束**，不要等待、不要重试。
+  给用户一行：`skipped: lock busy (holder=...)`。
+- `dirty_worktree`：工作区有未提交改动。**不要自动 stash/reset**；结束并报告，
+  由人处理。
+- 切分支后确认：`git branch --show-current` 必须是新分支，`git log -1` 等于 base。
+
+---
+
+## 2. 八路提案（P1，≤3min）
+
+并行启动 8 个只读 agent（角色见 `TEAM_PROTOCOL.md` §1.3），每个 prompt 必须包含：
+
+- 仓库路径、当前分支、**只读，不得修改任何文件**；
+- 角色主攻方向与典型文件；
+- 要求输出**严格 JSON**，字段按 `TEAM_PROTOCOL.md` §2；
+- 只能提出 1 个提案，必须能在 6 分钟内实现；
+- 必须引用至少一条代码/基准证据；
+- 不得提议修改 golden、阈值、benchmark 负载、`main`；
+- 超时/信息不足就输出 `{"abstain": true, "reason": "..."}`。
+
+PM 把 8 份提案写入 `.orchestrator/proposals/<run_id>/`，校验 JSON 后原样送给 TL。
+
+> 并行方式：一次消息里发 8 个 `subagent` 调用；不要串行等待。
+> 若工具限制只能少量并行，分两批（4+4），但总时长不超过 3 分钟。
+
+---
+
+## 3. TL 裁决（P2，≤1min）
+
+把 8 份提案 + 当前 baseline/趋势摘要交给 TL，要求输出：
+
+```json
+{"decision":"APPROVED|REJECTED|NEEDS_INFO","proposal_id":"...","approved_scope":["..."],"required_tests":["..."],"reason":"...","conditions":["..."]}
+```
+
+- 只允许 `APPROVED` 一个主提案；没有批准就**本轮结束**（写 ledger，不合入）。
+- PM 不修改 TL 结论；TL 说不行就不行。
+- 记录 TL 回执：`APPROVED:<proposal_id>`。
+
+---
+
+## 4. 施工（P3，≤4min）
+
+只把获批提案交给对应 agent，prompt 必须包含：
+
+- `APPROVED:<proposal_id>` 和 `approved_scope`；
+- 禁止改 scope 外文件、禁止改 golden/阈值/负载；
+- 先写一个失败测试（若适用），再改实现；
+- 运行最小测试：`pytest -q tests/test_models.py tests/test_engine_e2e.py`；
+- 输出 diff 摘要 + 测试结果；不要自行 merge/push。
+
+PM 检查 `git diff --name-only` 是否越界。越界即停止并回滚。
+
+---
+
+## 5. 门禁（P4，≤4min）
+
+```bash
+cd /home/lucasbai/code/mini-vllm
+pytest -q
+python benchmarks/check_accuracy.py \
+  --repo . \
+  --golden benchmarks/golden/golden.json \
+  --out /tmp/accuracy.json
+python scripts/run_gate.py \
+  --baseline-ref prerelease \
+  --candidate-repo . \
+  --model /data/home/lucasbai/models/Qwen3-0.6B \
+  --reps 1 --rounds 4 --accuracy \
+  --out /tmp/gate
+```
+
+或一键：
+
+```bash
+scripts/ci_local.sh --baseline-ref prerelease --out /tmp/cycle
+```
+
+只有 diff 可证明未触及某 case 的代码路径时，才允许追加
+`--sentinel-cases <case>`（理由写进 ledger）。
+
+任何失败：
+
+- 不 merge；
+- `git add -A && git commit -m "wip(...): ..."` 保留证据（如果还没 commit）；
+- 写 ledger `accepted=false`；
+- 释放锁；
+- 报告失败原因。
+
+---
+
+## 6. TL Final Review + 合入（P5/P6，≤2min）
+
+把 diff、`comparison.json`、`accuracy.json`、`pytest` 摘要交给 TL，要求：
+
+- 对照 `RELEASE_STANDARD.md` §6 打勾；
+- 输出 `SIGNED:<proposal_id>` 或 `REJECTED:<reason>`。
+
+只有 `SIGNED` 才允许：
+
+```bash
+git add -A
+git commit -m "perf(<scope>): <summary>"
+git push -u origin HEAD
+git checkout prerelease
+git merge --ff-only <branch>     # 或 --no-ff，保留记录
+git push origin prerelease
+```
+
+> 若 push 失败（无凭据/网络），本地 merge 仍可进行，但 ledger 标记
+> `pushed=false`，并报告；不得因此改 main。
+
+合入后立刻复验：
+
+```bash
+pytest -q
+python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.json
+```
+
+---
+
+## 7. 记录与趋势（P7，≤1min）
+
+```bash
+python scripts/check_evidence.py          # 只读；非零则先修证据
+python scripts/prelease_publish.py --run-id <run_id>
+git add -A
+git commit -m "chore(bench): record cycle <run_id>"
+git push origin prerelease
+python scripts/cycle_guard.py release --run-id <run_id>
+```
+
+`prelease_publish.py` 一条命令重建所有**派生**产物：版本快照、`results/gate_registry.json`
+与 `GATE_REGISTRY.md`、`PERF_TREND.md` + `figs/*.svg`、看板 `results/dashboard/`。
+
+不要手写 `git add <枚举路径>`：登记表与看板同属派生物，漏掉任何一个，
+`python scripts/prelease_publish.py --check` 都会以 exit 1 报 `stale: <path>` 并指名文件。
+`--check` 全程只读（看板渲染到临时目录、登记表只在内存里重建），可以在任意分支上跑。
+
+给用户一行汇报（格式见 `TEAM_PROTOCOL.md` §7）。
+
+---
+
+## 8. 失败/超时处理
+
+| 场景 | 动作 |
+| --- | --- |
+| 锁占用 | 立即退出，不排队 |
+| 提案全否 | ledger `accepted=false, reason=no_approved_proposal`，释放锁 |
+| 施工超时 | 保留 WIP commit/分支，ledger `timeout`，不合入 |
+| 单测/精度失败 | 不合入，保留分支，ledger 记录失败 gate |
+| 性能不达标 | 不合入，保留分支，ledger 记录 `perf_index` |
+| 噪声 CV>8% | 门禁不重测：一次 CV>8% 即 `passed=false`、exit 1；重测须人工重跑，`inconclusive` 是人工 decision |
+| push 失败 | 本地保留，ledger `pushed=false`，下轮重试；不影响是否合入的判断 |
+| 发现越界/改 golden | 立即回滚分支，ledger `policy_violation`，报告用户 |
+
+---
+
+## 9. 调度器 prompt（可直接复用）
+
+> 线上调度任务使用的完整版本见 `docs/SCHEDULED_CYCLE_PROMPT.md`。
+
+> 你是 mini-vllm CPU 优化的 PM。工作目录 `/home/lucasbai/code/mini-vllm`。
+> 先读 `docs/CYCLE_RUNBOOK.md` 并严格执行。
+> 1) `python scripts/cycle_guard.py start --agent agent1`；acquired=false 就结束。
+> 2) 并行启动 8 个只读 specialist 各交 1 份 JSON 提案（角色见 docs/TEAM_PROTOCOL.md）。
+> 3) 把提案原样交给 TL；只有 TL 回复 APPROVED 才能让对应 agent 施工。
+> 4) 施工后跑 `scripts/ci_local.sh`（单测+golden+ABBA 门禁）。
+> 5) 只有 TL 回复 SIGNED 且门禁全绿，才 commit/push 并合入 prerelease；
+>    绝不碰 main。失败也要写 ledger、保留分支、释放锁。
+> 6) 最后用一行汇报结果和证据路径。
+> 预算 10 分钟；超时就保留分支、标记 timeout、不合入。
+
+---
+
+## 10. 10 分钟预算表
+
+| 阶段 | 预算 | 超时动作 |
+| --- | ---: | --- |
+| P0 取锁/切分支 | 20s | 结束 |
+| P1 八路提案 | 3min | 收已有提案，abstain 补齐 |
+| P2 TL 裁决 | 1min | 本轮结束 |
+| P3 施工 | 4min | 保留 WIP，不合入 |
+| P4 门禁 | 4min | 保留结果，`inconclusive`/`timeout` |
+| P5/P6 Review+merge | 2min | 保留分支，下轮重试 |
+| P7 ledger/trend | 1min | 先释放锁，补记录 |
+
+预算总和略大于 10 分钟是允许的；**关键路径是 P0→P4**。如果 P4 预计超过
+10 分钟，PM 应只跑 `decode_b1 + decode_b8` 的快检，并在 ledger 标记
+`partial=true`，不得当作 accepted 合入。

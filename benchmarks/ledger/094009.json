@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "run_id": "094009",
+  "created_at": "2026-11-30T09:50:30+0800",
+  "branch": "bench-dev-improved-094009-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "REJECTED:no_approved_proposal",
+  "decision": "rejected",
+  "reason": "no_approved_proposal: 8/8 lanes returned measured abstains with in-engine profiles and micro-benchmarks. With prefill_512 structurally pinned near 1.00, G3 needs b1*b8 >= 1.03^3 = 1.0927, i.e. ~+9.3% on one decode case. Measured ceilings this cycle: b1 LM-head panel retune 4->64 = 11.80 -> 9.23 ms on a 94.3 ms step = +2.7% (and a duplicate of already-gated 051009/080007); b8 head P=4 is the measured optimum (17.02 ms vs P=8 29.43 / P=16 28.27 / P=32 29.06 / P=64 21.49); attention lane addressable ceiling 3.2% on b1 (SDPA 2.12 ms/step) and <=1% realistic on b8 (gather replacement A/B: 112.6/116.8/121.9/114.4/116.4 ms, all inside the 3.3% A/A drift, 0 real gain); b8 dense gather gated at 1.011 (065006) and capped 1.0176-1.026 (090005/091006/093004), requiring a 2-file allocator rewrite outside the 6-minute single-variable budget; all host-side lanes (scheduler/postprocess 0.01-0.17%, sampler 0.19-0.23%, prepare_* 0.12-0.19%, api 0.015%) are 13-25x short of the 3% bar. No gate burned: a sub-threshold point estimate would only add noise to a 1.007 A/A baseline with ~9-10% B8 single-sample CV.",
+  "notes": "8 proposals written to .orchestrator/proposals/094009 (8/8 abstain, each profiled in-engine on the real Qwen3-0.6B at gate config: 8 threads, fp32, prefix cache off, enforce_eager, block=32, 256 blocks); TL record .orchestrator/tl/094009.json. Branch retained at base 06fcac2, no commit, no merge, no gate burned. Local pytest on the untouched base: 225 passed in 3.40s. New measured facts this cycle: (a) the profiler attribution of the b8 KV gather/store (10.46 ms aten::index + 7.02 ms index_copy_) is an artifact - an allocation-free index_select(out=preallocated, bit-exact) and flat[slots]=key store A/B measured 112.6/116.8/121.9/114.4/116.4 ms across A/B/C/D/A2, all inside the 3.3% A/A drift, i.e. 0 real gain; in-vitro the profiler inflates a 0.149 ms gather to 0.125 ms/call x 84 calls; (b) a manual GQA decode kernel with no K/V expansion is 9x slower than the single batched CPU flash SDPA (1.35 vs 0.15 ms/layer), so attention.py:107-121 is already the best op available; (c) per-step host path re-measured independently by three lanes: prepare_decode 91-103 us, prepare_sample 35-43 us, sampler 358 us (b1) / 425 us (b8), scheduler 5.2 us, postprocess 20-24 us; total <=0.42 ms/step = <=0.23%; (d) set_flush_denormal(True) A/B on real b1 decode = 74.42 vs 74.65 ms (0.997, noise) and precision-risky, so rejected; (e) thread env is set by the harness before torch import (bench_gate.py:55-58, 298-299) and nothing in mini_vllm/ calls set_num_threads, so there is no engine-side thread lever inside the fixed 8-thread contract; (f) b1 LM-head P=64 reaches 67.4 GB/s vs 52.7 at the shipped P=4, but the 0.622 GB head is 27.5% of the step so the win is 2.7%, i.e. below the bar.",
+  "perf_index": null,
+  "candidate": {
+    "repo": "/home/lucasbai/code/mini-vllm",
+    "sha": "06fcac2f7cf4876ffc89e539d1baa5bea8e9634c",
+    "branch": "bench-dev-improved-094009-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "06fcac2f7cf4876ffc89e539d1baa5bea8e9634c"
+  },
+  "metrics": {},
+  "accuracy": null,
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": null,
+    "G3_performance": null,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 0.0
+}

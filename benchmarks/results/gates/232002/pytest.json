@@ -1,0 +1,30 @@
+{
+ "passed": 1309,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1309 passed, 1 warning in 45.26s",
+ "command": "python -m pytest -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_api_server_model_identity.py::test_completion_with_foreign_model_is_404",
+  "tests/test_api_server_model_identity.py::test_chat_with_foreign_model_is_404",
+  "tests/test_api_server_model_identity.py::test_streaming_completion_with_foreign_model_is_404",
+  "tests/test_api_server_model_identity.py::test_streaming_chat_with_foreign_model_is_404",
+  "tests/test_api_server_model_identity.py::test_the_post_refusal_matches_the_get_refusal",
+  "tests/test_api_server_model_identity.py::test_the_model_is_checked_before_the_prompt",
+  "tests/test_api_server_model_identity.py::test_the_model_is_checked_before_the_messages",
+  "tests/test_api_server_model_identity.py::test_the_served_name_is_accepted_and_echoed[/v1/completions-payload0]",
+  "tests/test_api_server_model_identity.py::test_the_served_name_is_accepted_and_echoed[/v1/chat/completions-payload1]",
+  "tests/test_api_server_model_identity.py::test_the_model_path_is_an_accepted_alias[/v1/completions-payload0]",
+  "tests/test_api_server_model_identity.py::test_the_model_path_is_an_accepted_alias[/v1/chat/completions-payload1]",
+  "tests/test_api_server_model_identity.py::test_the_default_alias_is_accepted[/v1/completions-payload0]",
+  "tests/test_api_server_model_identity.py::test_the_default_alias_is_accepted[/v1/chat/completions-payload1]",
+  "tests/test_api_server_model_identity.py::test_an_omitted_model_is_unspecified[/v1/completions-payload0]",
+  "tests/test_api_server_model_identity.py::test_an_omitted_model_is_unspecified[/v1/chat/completions-payload1]",
+  "tests/test_api_server_model_identity.py::test_an_empty_model_string_is_unspecified[/v1/completions-payload0]",
+  "tests/test_api_server_model_identity.py::test_an_empty_model_string_is_unspecified[/v1/chat/completions-payload1]",
+  "tests/test_api_server_model_identity.py::test_a_refusal_is_a_json_error_not_an_sse_stream"
+ ],
+ "note": "1291 on the published prerelease at v010; the candidate adds the 18 tests above (tests/test_api_server_model_identity.py), so the total is 1309. Run on candidate 914fb3d with a clean working tree."
+}

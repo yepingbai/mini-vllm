@@ -1,0 +1,56 @@
+{
+  "approved_proposal": "A frozen version bundle refuses a row that names no proposal, measured 2026-12-03",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "d4ec927",
+  "branch": "bench-dev-improved-172202-agent1",
+  "changed_files": [
+    "scripts/version_snapshot.py",
+    "tests/test_version_snapshot_approval_identity.py",
+    "benchmarks/results/gates/172202/proposals_decision.json",
+    "benchmarks/results/gates/172202/pytest.json",
+    "benchmarks/results/gates/172202/no_gate.json",
+    ".orchestrator/proposals/172202/",
+    "benchmarks/ledger/172202.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "172202",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: the second permanent fact a frozen release records. version_snapshot copies cycle['proposal_id'] into versions/vNNN/manifest.json, and load_cycles turns a missing row value into \"\" -- exactly what record_ledger's --proposal-id default of \"\" produces in 46 archived rows. For a rejected cycle that blank is inert; for an accepted one it freezes a release whose only record of what the TL approved is the empty string, beside a tl_approval nobody can bind, and the directory can never be rewritten. build_bundle now reads proposal_id with the sha guards and refuses an empty or whitespace value, naming the run, the version and the field. All 11 accepted rows name a proposal (the new suite asserts that over the real ledger), so no pending freeze is refused; the 46 blank rows stay exactly as recorded. dry_run is deliberately left alone: it never builds a bundle, and prelease_publish's preflights report 'would create vNNN' through it. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether an immutable release bundle refuses a row that cites no proposal, instead of freezing an empty approval for the merge it froze -- six tests, no measurement.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "172202-approval",
+    "approved_round": "release-safety",
+    "filed": [
+      "172202-approval"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/172202/proposals_decision.json"
+  },
+  "reason": "A frozen bundle whose proposal_id is the empty string names no approval for the merge it records, and the directory is immutable, so the freeze is the last place to refuse it. The freeze now refuses an empty or whitespace proposal_id, naming run, version and field; every accepted row in the archive names one, so nothing frozen today moves. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/172202/pytest.json",
+    "baseline": 1336,
+    "delta": 7,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-172202-agent1 with the approval-citation refusal in place (1343 = 1336 baseline + 7 new tests).",
+    "passed": 1343,
+    "raw": "1343 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only scripts/version_snapshot.py and tests/test_version_snapshot_approval_identity.py, committed at e9ed92a; git status --porcelain otherwise shows only .orchestrator/proposals/172202/, benchmarks/results/gates/172202/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

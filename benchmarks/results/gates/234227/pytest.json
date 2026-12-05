@@ -1,0 +1,7 @@
+{
+ "passed": 653,
+ "failed": 0,
+ "raw": "653 passed, 1 warning in 19.13s",
+ "baseline": 648,
+ "note": "full suite on branch bench-dev-improved-234227-agent1 after adding B5, the finite-perf-index guard, to scripts/check_evidence.py; 5 new tests in tests/test_check_evidence.py (21 in file, up from 16), no existing assertion changed. tests/test_check_evidence.py alone: 21 passed. Mutation matrix in a detached worktree at 89899e1 (/tmp/bite234227, removed): unmutated 21 passed; delete B5 -> 2 failed; drop the isfinite half -> 2 failed; drop the gate_invoked escape -> 1 failed; drop the modern guard -> 1 failed, each caught by exactly the test that names it."
+}

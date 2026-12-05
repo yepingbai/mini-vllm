@@ -1,0 +1,19 @@
+{
+ "passed": 996,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 989,
+ "raw": "996 passed, 1 warning in 45.46s",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_api_server_unknown_model.py::test_completions_refuses_an_unserved_model",
+  "tests/test_api_server_unknown_model.py::test_chat_refuses_an_unserved_model",
+  "tests/test_api_server_unknown_model.py::test_streaming_refuses_an_unserved_model_before_the_status_line",
+  "tests/test_api_server_unknown_model.py::test_the_refusal_agrees_with_the_metadata_endpoint",
+  "tests/test_api_server_unknown_model.py::test_every_name_the_metadata_endpoint_serves_still_generates[tiny]",
+  "tests/test_api_server_unknown_model.py::test_every_name_the_metadata_endpoint_serves_still_generates[default]",
+  "tests/test_api_server_unknown_model.py::test_every_name_the_metadata_endpoint_serves_still_generates[None]"
+ ],
+ "note": "989 on base ddc4f4c + 7 new = 996. With mini_vllm/server/api_server.py stashed back to ddc4f4c the 4 refusal tests fail (assert 200 == 404: the unserved name generated text) and the 3 accepted-name tests pass; no existing assertion changed."
+}

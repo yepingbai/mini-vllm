@@ -1,0 +1,87 @@
+{
+ "cycle": "222644",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-222644-agent1",
+ "base_sha": "dbd744246c6f33242e6dbaf4945a33105b227b00",
+ "candidate_sha": "91db525",
+ "approved_proposal": "ver-222644",
+ "tl_approval": "APPROVED:ver-222644",
+ "tl_verdict": ".orchestrator/tl/222644.json",
+ "proposals_received": 8,
+ "proposals_expected": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.23574815981877,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run: the change adds three coherence arms to scripts/check_evidence.py, a read-only validator that no engine or benchmark module imports, so a 4-round ABBA would measure host noise. Host loadavg was 25-32 during the round (eight lanes) and could not have produced a defensible reading anyway.",
+ "one_variable": "Whether the archive's validator requires a passed gate record to carry the accuracy square the bar is defined on. Before: check_evidence type-checked timed_path_untouched/changed_files (A5), the perf_index bar (B4) and finiteness (B5) for a pass claim, but never read the record's `accuracy` block, and nothing in the repository ever read accuracy.json's `git_dirty` (benchmarks/check_accuracy.py:171 is its only mention). After: a passed, gate-invoked record must carry a green all-exact square bound to its own run (accuracy.git_commit == candidate.sha, accuracy.model_sha256 == model_sha256, git_dirty not true), and the same binding is applied to the cited artifact's own square in the ledger-bind arm.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat dbd7442 91db525 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py is empty (0 lines): the change is scripts/check_evidence.py plus two existing test files.",
+  "scripts/check_evidence.py is a read-only validator invoked by the operator and by pytest; nothing under mini_vllm/, benchmarks/bench_gate.py or scripts/run_gate.py imports it, so it cannot add work to a build, an engine step or a measured window.",
+  "The whole-archive report is byte-identical before and after the change: both runs of `python scripts/check_evidence.py` on this repo produced md5 d14b3cf6798d422e83a57a791fa22702, and `diff` between the two outputs is empty - the new arms add no line to real evidence, because 0 of the 137 archived records claim a passing gate and the one bindable accepted artifact (gates/172002/comparison.json) is already green, bound and clean.",
+  "The gate path never executes the new code: run_gate.py writes the gate record and exits, and check_evidence.py is not in its import graph."
+ ],
+ "reason": "rejected on the performance bar: perf_index=1.0 (sentinel, timed path untouched) < 1.03 by construction. The change closes the one false green in the component that certifies a publish: the gate's own verdict is `not failure_reasons` (scripts/run_gate.py:196-198) and it pastes accuracy.json in only under `--accuracy` (:560-586), so an honest `run_gate.py --rounds 4` without the flag writes decision=passed, passed=true, accuracy=null, config.accuracy=false - and check_evidence reported RESULT: PASS, ERRORS: 0 on exactly that shape. Kept on the branch, not merged.",
+ "defect_provenance": "measured-now on dbd7442 in a scratch clone: three forged/derived gate records (accuracy=null with config.accuracy=false; a real 12/12 naming a foreign commit 'f'*40 against candidate '0'*40; a green square honestly naming its own commit but git_dirty=true) each scanned 'ERRORS: 0 ... RESULT: PASS', exit 0 on the pristine validator; the honest sub-standard shape is reachable without anyone lying, because decide() (:201-287) has no accuracy term and returns passed=True at perf_index 1.05 with failure_reasons []. With A16 each is FAIL/exit 1 (A16-accuracy-not-green, A16-accuracy-unbound) while a correctly bound green clean square still passes, and tampering only gates/172002/comparison.json's git_dirty flips the real accepted row to an ERROR.",
+ "correctness_evidence": {
+  "red_first": "re-verified by me, not taken on report: on the pristine 91db525^ (= dbd7442) verifier with the new test files copied in, `pytest tests/test_check_evidence.py tests/test_check_evidence_ledger.py -q` gives 6 failed, 103 passed; the six are exactly the new coherence tests (a passed gate with no square, with a foreign commit, on a dirty worktree, a non-exact square, and the two artifact-side variants).",
+  "green_after": "with the verifier hunk applied: the same two files plus test_check_evidence_scan_scope.py give 114 passed in 8.4s, and the polarity controls (green bound clean square passes, a sentinel round owes no square, a rejected gate record's square stays silent) pass in both directions.",
+  "real_state_check": "the live archive is not in the refusal state: 0 of 137 records claim a passing gate, 0 of the 8 gate.json records carry a candidate block (so they can never be bound and stay silent), and the one artifact A12 can bind (gates/172002/comparison.json) has accuracy.git_commit == candidate.sha and git_dirty false.",
+  "why_this_one": "the gate's accuracy half is the release standard's own G2; certifying a pass whose G2 never ran is a claim the archive cannot back, and the honest route to it is a missing flag rather than a forgery."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "999 passed, 1 warning",
+  "passed": 999,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "green": true,
+  "detail": "benchmarks/results/gates/222644/pytest.json",
+  "new_tests": 6,
+  "new_test_files": [
+   "tests/test_check_evidence.py",
+   "tests/test_check_evidence_ledger.py"
+  ]
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "91db525",
+  "git_dirty": false,
+  "artifact": "benchmarks/results/gates/222644/accuracy.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence.py",
+  "tests/test_check_evidence_ledger.py"
+ ],
+ "main_touched": false,
+ "proposals": {
+  "approved": "ver-222644",
+  "rejected": [
+   "rel-222644",
+   "api-222644",
+   "smp-222644",
+   "mem-222644",
+   "gem-222644",
+   "akv-222644",
+   "pfs-222644"
+  ],
+  "late": []
+ },
+ "tl_rationale": "Seven of eight lanes produced something usable and three produced text-book defects, so this was a choice between real bugs. ver-222644 (A16) was approved over rel-222644, api-222644 and smp-222644 on the criterion that has decided this series: prefer the defect that is reachable without anyone lying and whose damage nobody notices afterwards. A16 is the only one where the wrong state is produced by the tool itself: run_gate.py without --accuracy reports passed=true with accuracy=null and failure_reasons [], and the archive's validator then certifies that record with ERRORS: 0 -- the release standard's accuracy half (G2) can be absent from a pass claim while every reader sees green. rel-222644 is the strongest runner-up and lands next round: check_release_state.py never opens versions/vNNN/ledger.jsonl and never compares a manifest's perf_index to the row, so a rewritten bundle propagates 1.35 into live.html and index.json through the ordinary publish while the verifier says ok:true -- but it needs someone to edit an immutable artifact. api-222644 (an over-window max_tokens is silently clamped and answered 200 with finish_reason 'length'; min_tokens broken the same way) and smp-222644 (only 151645 stops; the checkpoint's declared 151643 is generated as ordinary text and min_tokens does not suppress it) are both honest product-contract bugs, fully measured, and both are queued: api's patch is cleanly recordable as a sentinel (the gate drives LLMEngine over stdin, not api_server.py), smp's is not because it edits per-step code in model_runner.py/scheduler.py and must not claim an untouched timed path.",
+ "deferred_findings": [
+  "rel-222644 (next round's candidate, patch ready +192/-1): the verifier named for the ledger<->versions join compares one scalar. scripts/check_release_state.py builds bundles from versions/v*/manifest.json (:173-176) and compares only manifest['cumulative'] plus membership (:209-216); `ledger.jsonl` occurrences in that file: 0, `read_bytes`: 0, `candidate_sha`: 0. Measured on dbd7442: rewriting versions/v008/ledger.jsonl perf_index 1.043554161820279 -> 1.35 leaves check_release_state at exit 0 ok:true and prelease_publish --check at exit 0; rewriting versions/v008/manifest.json to 1.35 and running the ordinary prelease_publish leaves both verifiers green while live.html and versions/index.json quote 1.35 and the ledger row still says 1.043554. It also closes the one-sided append-only guard: ledger_history_violations() (prelease_publish.py:117-137) is a worktree/index diff vs HEAD, so a ledger rewrite that the cycle's own `git add -A` commits is invisible, while the frozen byte copy still remembers. New tests 5 failed/2 passed on base -> 7 passed; adjacent 187 passed; all 8 archived bundles are already byte-consistent (zero-red).",
+  "api-222644 (queued, patch +237/-0): an over-window max_tokens is refused by nothing. scheduler.py:149 does length_limit = min(params.max_tokens, max_model_len - num_prompt_tokens), and _finish_reason tests that limit before min_tokens/stop/EOS, so the narrowing is reported with the same finish_reason='length' a genuine budget exhaustion produces. Measured on max_model_len=128 with a 100-token prompt: max_tokens=64 -> 200, completion_tokens=28, total_tokens=128, finish_reason='length'; min_tokens=60 -> 200 with 28 tokens delivered, floor violated by 32 and nothing says so; the chat surface via max_completion_tokens behaves identically. Reachable on the documented tiny serve line (README.md:124). Fix adds _honourable_max_tokens (400 in the existing invalid_request_error envelope, naming the maximum legal value; an omitted max_tokens still lets the server lower its own default): 5 failed/4 passed -> 9 passed, 19-request normal-path digest byte-identical (0e0a6afc...e51a873 both trees), adjacent 63 passed.",
+  "smp-222644 (queued, patch +250/-6, needs a real gate or a line-scoped proof): Qwen3-0.6B declares eos_token_id=[151645,151643] in generation_config.json but llm_engine.py:44 stores tokenizer.eos_token_id (151645) as a single int, and both readers - Scheduler._finish_reason (scheduler.py:156) and ModelRunner.prepare_bans (model_runner.py:617/626) - compare that one id. A stream that samples 151643 is not stopped: it runs to max_tokens with finish_reason='length', the eos sits inside completion/token_ids, and the min_tokens pre-draw ban misses it. Red-first 3 failed/2 passed -> 8 passed; real-model Config yields eos_ids (151645,151643); 6-stream legal-parameter digest byte-identical; full suite 989 -> 997 passed. Not a sentinel candidate: it edits model_runner.py per-step code.",
+  "mem-222644 (queued, patch +103/-10): config.py:88-89 documents num_kvcache_blocks=0 as 'size the pool exactly from max_model_len' while config.py:79-80 documents 0 as 'size from available memory', and allocate_kv_cache branches on `<= 0`, so the documented smallest pool is an alias of the largest: on the real 0.6B at default geometry (max_model_len 40960, block 256, max_num_seqs 16), blocks=429 / 24024 MiB for a request that should reserve 160 blocks / 8960 MiB - byte-identical to explicit -1, a 2.7x over-reservation. The floor check at config.py:95-101 is skipped for the same reason. Patch keeps -1's meaning and clamps only the smallest-pool spelling; gate geometry (explicit 256) measured identical both trees. Also closed in this lane with identical-output probes: recompute preemption is correct (5 preemptions, 117 vs 60 steps, output identical), prefix-cache-with-tiny-pool is correct, decoding 200 tokens past mirror stride falls back to the gather path with identical output, and a 14140-store slot audit found max_slot 314/8191, oob=0.",
+  "gem-222644 (no_lever, banked): the 200739 panel pack reproduces exactly - 7c3f962 cherry-picks onto dbd7442 with zero conflicts (+346/-12, committed as 086c12a with a clean tree, which also repairs that cycle's G4 candidate_worktree_dirty), isolated LM-head M=8 GEMM 13.1 -> 38.6 GB/s (2.94x), b8 best-case 75.36 -> 83.02 tok/s, 20 tests red -> green. It still tops out at perf_index 1.0274 (0.0053 * 1.0776 * 1.0010 = 1.0844), and the last 0.77% is not inside the variable: the panel grid 4/8/16 x small/large is exhausted with the shipped constants already best, and replacing the panel bmm with one contiguous TN GEMM (with and without a persistent out=, i.e. deleting the bmm output permute-copy) is 1.9x slower at M=8 (30.2 ms vs 16.1 ms). Numerics: bit-identical at rows=8, <=4.12e-4 absolute at rows 1/2; costs +2.15 GB resident weights. Absolute tok/s not quotable today (loadavg 26, 2.2x spread on one baseline config).",
+  "akv-222644 (no_lever, corrected price - do not re-price at 2.85 ms): the 448 first-touch pages per b8 step are real and are all in the KV arena (they persist with MINI_VLLM_KV_MIRROR_MB=0, i.e. the mirror is not the source; 896/step when the mirror's second position window opens; 0 when the arena is pre-touched), but a fault costs 1.86-1.97 us, not the 6.4 us implied by 2.85 ms/448: isolated paired min-statistics give cold 1.773 ms -> pre-touched 0.884 ms. A 4-line fill_ pre-touch removes the faults completely and prices at r_b8 1.00839 / r_b1 1.00245 -> perf_index 1.0036, while paying 1.75 GB (458850 faults, 0.31 s wall / 5.15 s CPU) at init with a ~6059-step break-even against 15 gate steps. The old 4.93-vs-2.09 cold/warm pair was a contaminated measurement. akv's removable total is therefore 2.37 ms/step at b8, not 4.33.",
+  "pfs-222644 (no_lever, closes prefill batching for good): prefill_512 is scored on TTFT (run_gate.py:299-301) and 99.993% of it is one M=512 eager forward - schedule 0.017 + postprocess 0.030 + add_request 0.066 + loop 0.078 = 0.122 ms of 4043.4 ms measured, 0.0092% against the recorded 1326 ms baseline, so the lane's zero-overhead ceiling is perf_index 1.000031. The b8 prefill is already ONE batched varlen forward (n_seqs=8, n_tokens=1024, 1 step); forcing the sequential shape needs max_num_batched_tokens=128 (8 steps) and the gate never runs it. Batching could not have helped the scored cases anyway: decode_wall = max(tokens) - min(tokens) cancels prefill exactly (measured 5335.5 ms of a 9141.8 ms wall, 0 contribution). lm_head already slices the last token per sequence in prefill (embed_head.py:51-57)."
+ ]
+}

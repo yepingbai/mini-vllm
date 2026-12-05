@@ -1,0 +1,6 @@
+{
+  "passed": 548,
+  "raw": "548 passed, 1 warning in 17.20s",
+  "baseline": 547,
+  "note": "547 before this cycle + 1 new test (test_seed_board_survives_a_broken_index)"
+}

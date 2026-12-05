@@ -1,0 +1,77 @@
+{
+ "cycle": "084003",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-084003-agent1",
+ "base_sha": "1e9884b",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、未启动 run_gate。",
+ "one_variable": "none built。本轮把 083004 的钉核路线闭环：给余量的钉法 + 关自旋对照。",
+ "pinning_closure": {
+  "pinned_attempts": [
+   {
+    "cpus": "0-7",
+    "physical_cores": 4,
+    "run": "082007",
+    "result": "timeout >200 s"
+   },
+   {
+    "cpus": "0,2,4,6,8,10,12,14",
+    "physical_cores": 8,
+    "run": "083004",
+    "result": "timeout >200 s"
+   },
+   {
+    "cpus": "0,2,4,6,8,10,12,14,16,18",
+    "cpus_for_8_threads": 10,
+    "run": "084003",
+    "result": "timeout >200 s"
+   }
+  ],
+  "unpinned_baseline": {
+   "run": "083004",
+   "windows": 12,
+   "wall_s": 20,
+   "sd_pct": 4.2
+  },
+  "passive_wait_control": {
+   "env": "OMP_WAIT_POLICY=PASSIVE KMP_BLOCKTIME=0",
+   "pinned": false,
+   "pre_mean_tok_s": 12.6553,
+   "post_mean_tok_s": 11.8199,
+   "sd_pct": 6.82,
+   "vs_normal_pct": "-28% to -31%",
+   "note": "数值取自该轮 stdout；raw JSON 被同名输出覆盖后已 git checkout 还原，未入库"
+  },
+  "reading": "留余量也超时 ⇒ 不是抢核问题，是 sched_setaffinity + 8 线程 OMP 在本机整体不可用；关自旋则慢 30%。b1 的搬核/发作期没有环境级修法，只剩统计手段（轮数/估计量）。"
+ },
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "docs/PROPOSAL_GATE_CALIBRATION.md",
+  "benchmarks/results/gates/084003/b1_pin_spare.py",
+  "benchmarks/results/gates/084003/no_gate.json",
+  "benchmarks/results/gates/084003/pytest.json",
+  "benchmarks/ledger/084003.json",
+  ".orchestrator/proposals/084003/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/084003/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat 1e9884b -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/084003/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改"
+ ],
+ "reason": "083004 的结论是『朴素钉核不可用，要试留余量 + 关自旋』。本轮把这两支都测了，路线闭环：给余量的钉法（8 线程钉 10 个 CPU，0,2,4,...,18）仍然 >200 s 未完成，所以超时不是『8 个线程抢 8 个核』这一种配置造成的，而是 sched_setaffinity + 8 线程 OMP 在本机整体不可用（最像自旋线程饿死驱动）；反过来关自旋的对照 OMP_WAIT_POLICY=PASSIVE KMP_BLOCKTIME=0（不钉核）把 b1 从常态 17.2-17.4 打到 12.66/11.82 tok/s，即 -28% 到 -31%，说明 081007/082007 反复看到的『每 op 约 5 µs 环境税』里有相当一部分就是自旋等待本身。结论：本机上 b1 的搬核/发作期没有环境级修法（钉核饿死、关自旋慢 30%），只剩统计手段（轮数与估计量 = 标定提案 E/H）。这使 E/H 从『更贵的选项』变成唯一还站着的选项。未改任何阈值/脚本/schema，不合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "上一轮我还在为钉核找参数（余量、关自旋），默认它是可行只是没调好；这一轮两支都跑完才发现两头都堵死：钉核必饿死、关自旋必慢 30%。",
+  "before_after": "before: '钉核路线要再试一次：8 线程钉 10 个 CPU 留余量，或关掉自旋避免饿死。' after: '留余量也 >200 s；关自旋慢 30%（17.3→12.7 tok/s）；本机没有便宜的环境级手段管线程落点，b1 的发作期只能靠轮数/估计量，E/H 是唯一选项。'"
+ },
+ "next_variable": "仪器侧三个环境路线（GC / 加长窗口 / 钉核）现已全部测死，剩下的是统计侧：两份 DRAFT 提案（标定 E/H、kind=fix）等人类裁决；若仍无裁决，下一轮做 ~172 个未合并分支的只读清理清单，或把 073009/080017/082007 的 b1 逐轮比值合并复核一遍（验证 3 轮发作期假说在真门禁数据里也在）。",
+ "extra": "仪器轮；超时记录：钉核支 >200 s 未完成（按量测上限处理、未重试）；一条同名输出曾覆盖 083004 的 JSON，已 git checkout 还原、未入库；无 --no-ff 合并；无新版本。"
+}

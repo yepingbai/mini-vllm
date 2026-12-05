@@ -1,0 +1,39 @@
+{
+ "approved_proposal": "210057-gate-round-list-pair",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "7ec67b5ab92a3873cc68ea523305ae4e8d233f34",
+ "branch": "bench-dev-improved-210057-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_round_list_pair.py",
+  "benchmarks/results/gates/210057/pytest.json"
+ ],
+ "cycle": "210057",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved; the suite grew from 3523 to 3537 tests with the A245 arm, which counts the two round lists of one gate run against each other",
+ "one_variable": "gate-round-list-pair",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/210057/proposals.json"
+ },
+ "reason": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; the new arm A245 sets the rounds list of gate.json against the rounds list of the comparison.json beside it, so the two copies of one run can no longer record a different number of rounds or a different sampling order; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/210057/pytest.json",
+  "baseline": 3523,
+  "delta": 14,
+  "failed": 0,
+  "note": "A245 and its 14 tests",
+  "passed": 3537,
+  "raw": "3537 passed, 1 warning"
+ },
+ "timed_path_proof": "no file under benchmarks/, mini_vllm/ or scripts/run_gate.py was modified",
+ "timed_path_untouched": true
+}

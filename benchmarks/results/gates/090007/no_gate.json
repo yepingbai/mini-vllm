@@ -1,0 +1,74 @@
+{
+ "cycle": "090007",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-090007-agent1",
+ "base_sha": "fc7a552",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、零新测量（只读分支盘点 + 只读档案重采样）。",
+ "one_variable": "none built。本轮把「加轮次」放进真判决函数里重放（58 次档案），并清点未合并分支。",
+ "branch_inventory": {
+  "path": "benchmarks/results/gates/090007/branch_inventory.json",
+  "doc": "docs/BRANCH_INVENTORY.md",
+  "heads_total": 357,
+  "cycle_branches": 355,
+  "carries_unlanded_code": 83,
+  "unlanded_bookkeeping_only": 33,
+  "fully_landed_patch_id": 239,
+  "ledger_kinds": {"no_gate": 236, "gate_comparison": 53, "null": 59},
+  "ledger_decisions": {"rejected": 327, "accepted": 11, "inconclusive": 9, "timeout": 1},
+  "gated_cycles_with_perf_index": 81,
+  "note": "12 of the 27 bar-clearing rejects are thread-widen cycles (BC1-E6/E7 dead lever); only 3 real candidates sit in [1.02,1.03) besides the A/A run aa-105009 (1.029)"
+ },
+ "gate_rule_scaling": {
+  "path": "benchmarks/results/gates/090007/gate_rule_scaling.json",
+  "runs_replayed": 58,
+  "aa_runs": 4,
+  "real_runs": 54,
+  "method": "block-resample the 4 archived round-blocks (--reps 1 --rounds 4) to R in {4,8,16} and replay decide() verbatim: pooled per-arm CV <= 0.08 on primary_tok_s_cv and ttft_cv of every case/side, median-of-R perf_index vs 1.03/1.02, median(per-round pi) > 1.0",
+  "p_cv_breach_by_R": {"4": 0.294, "8": 0.300, "16": 0.305},
+  "archive_observed_cv_breach_rate": "21/62 = 0.339 (validation: R=4 replay reproduces it)",
+  "aa_null_p_pass": {"R4_bar1.03": 0.0117, "R8_bar1.03": 0.0043, "R16_bar1.03": 0.0019, "R4_bar1.02": 0.0349, "R8_bar1.02": 0.0176, "R16_bar1.02": 0.0063},
+  "aa_null_pi_sd_pp": {"4": 1.6, "8": 1.19, "16": 0.72},
+  "conclusions": [
+   "CV 触顶率对轮数免疫（0.294/0.300/0.305）：约 30% 的轮次被这条规则直接判死，E/H 一点也改不了",
+   "档案里 bar 已清过却被拒的 14 次里 13 次带 CV 项，余下 1 次是 decode 底线 —— 主导废品率不是 bar 也不是估计量精度",
+   "加轮次确实压假通过：空跑 1.03 bar 上 1.17%->0.43%->0.19%，E 的 1.02 bar 上 3.49%->1.76%->0.63%",
+   "空跑 sd 只降 26%（1.60->1.19），不是 1/sqrt2 的 29%：池化里仍有 round 内共享成分",
+   "档案里三次同 sha 空跑的 perf_index 是 1.0290/1.0017/1.0037，最大 1.029 距 1.03 bar 只差 0.1%"
+  ]
+ },
+ "changed_files": [
+  "docs/BRANCH_INVENTORY.md",
+  "docs/PROPOSAL_GATE_CALIBRATION.md",
+  "benchmarks/results/gates/090007/branch_inventory.py",
+  "benchmarks/results/gates/090007/branch_inventory.json",
+  "benchmarks/results/gates/090007/gate_rule_scaling.py",
+  "benchmarks/results/gates/090007/gate_rule_scaling.json",
+  "benchmarks/results/gates/090007/no_gate.json",
+  "benchmarks/results/gates/090007/pytest.json",
+  "benchmarks/ledger/090007.json",
+  ".orchestrator/proposals/090007/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/090007/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat fc7a552 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/090007/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改；两个分析脚本只读 git 分支与 benchmarks/results/gates/*/raw.json",
+  "未删除、未重命名任何分支（盘点只为清点，契约要求失败分支保留）"
+ ],
+ "reason": "两件事，都是只读。(1) 未合并分支清点：357 个 head 里 355 个是周期分支，其中只有 83 个仍带未落地代码（git cherry patch-id 判定），33 个只剩台账提交，239 个补丁已在 prerelease 里；[1.02,1.03) 这一档只有 3 个真实候选（另 1 次是同 sha 空跑 aa-105009 读到 1.029），把「降 bar 能捞回多少」量化成个位数轮次而非一批；27 次清过 1.03 bar 却被拒的轮次里 12 次是线程加宽（已是测死杠杆，不得复活）。(2) 把 E/H 放进真判决函数里重放：用 58 次档案的 round-block 重采样到 4/8/16 轮，原样重放 decide()，发现 CV 触顶率对轮数完全免疫（0.294/0.300/0.305，档案实测 0.339，R=4 重采样对上），即约 30% 的取样被一条与轮数无关的有效性规则判死，E/H 修不了它；而加轮次确实把空跑假通过从 1.17% 压到 0.19%（E 的 1.02 bar 从 3.49% 到 0.63%），空跑 sd 只降 26% 而非 1/sqrt2。未改阈值/脚本/schema，不合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "校准文档（我自己写的 §1–§5）一直只给估计量定价：median-of-R 的 sd、MDE、假通过率。判决函数里还有两条随轮数变的规则——整臂全轮池化样本上的 CV 上限、median-of-R 的一致性检查——我从没把它们算进去过，而档案里 62 次 run 的 raw.json 就摆在那里，重放一次就能看见 CV 触顶率根本不随轮数动。",
+  "before_after": "before: 'E（1.02/8 轮）花 ~11 min 换把真实 1.028 的通过率从 44.5% 提到 76.9%，假通过 3.2%。' after: '同一笔账补齐规则后：加轮次只作用在假通过/分辨率这一侧（空跑 1.17%->0.19%）；约 30% 的取样被 CV 上限判死且与轮数无关（0.294/0.300/0.305），E/H 完全修不了它，档案里 14 次清过 bar 仍被拒的轮次 13 次带 CV 项。要省这 30% 得用主机负载准入，不需要动任何阈值。'"
+ },
+ "next_variable": "仪器侧：CV 上限的 30% 固定废品率已量化，负载准入是唯一能省它的方向，但属人类裁决；统计参数（E/H）也待裁决。下一轮若无裁决：(a) 量一下 loadavg 与 CV 触顶的定量关系（档案里已有 env_start/env_end 与 per-arm CV，可直接回归，决定负载准入该定在什么阈值），或 (b) 把 83 个带未落地代码的分支按「是否只用已测死杠杆」分类，给人类一份可安全丢弃/可重测的两栏清单。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；两个分析脚本可复跑（branch_inventory.py 约 31 s，gate_rule_scaling.py 约 90 s）。"
+}

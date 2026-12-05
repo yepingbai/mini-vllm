@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "each frozen version's README restates the archive row it froze, to its digits",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "6be0388",
+ "branch": "bench-dev-improved-230657-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_readme.py",
+  "benchmarks/results/gates/230657/proposals_decision.json",
+  "benchmarks/results/gates/230657/pytest.json",
+  "benchmarks/results/gates/230657/no_gate.json",
+  ".orchestrator/proposals/230657/",
+  "benchmarks/ledger/230657.json"
+ ],
+ "cycle": "230657",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether the page a reader opens first still says what the archive row recorded. versions/vNNN/README.md prints the version and run, both commit prefixes, the four-digit gate index, the three-digit cumulative chain and a three-case table at two and four digits. A13 binds the manifest, A39 the trend, and A13's own A13_UNOWNED_FILES says the README and dashboard.html are opened by no arm at all -- so a bound document came with an unbound restatement of it. A40 binds the restatement to the ledger row, not to the manifest beside it: title version against the directory name, title run against the row, landing time against created_at, both commit prefixes against candidate.sha/baseline.sha, the ref against baseline.ref ('prerelease~1' stripped at '~'), perf_index at four digits against the row, cumulative at three digits against the chain re-accumulated from accepted rows up to this row's created_at, and each case's baseline/candidate at two digits plus its ratio at four (candidate/baseline for decode, baseline/candidate for prefill TTFT), all from metrics.<case>.{baseline,candidate}. Reading the row rather than the manifest is the point: it makes the page a second witness of the archive instead of an echo of a snapshot A13 already checks. A value the row does not carry, a line the page no longer prints, or a pruned ledger that cannot reproduce the chain counts unreadable rather than passing -- a deleted line must not silence a comparison. A bundle whose manifest names another run (an orphan), or whose manifest's own copies already disagree with the row, is skipped as unreadable: A13 and check_release_state own that dispute and one defect must not be reported under two ids. Honest boundary: the prose around those numbers (the gate sentence, the 'higher is better' notes, the footer timestamp) stays unread, and a row and README wrong in the same commit still agrees; what it catches is the README drifting from the archive. Measured after publish, on 433 rows: 11 bundles, 198 values compared with the ledger, 198 matched, 0 findings, 0 unreadable. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether each frozen version's README numbers are re-derived against the ledger row it froze, or trusted because version_snapshot.py wrote both -- six tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "230657-version-readme",
+  "approved_round": "release-safety",
+  "filed": [
+   "230657-version-readme"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/230657/proposals_decision.json"
+ },
+ "reason": "a frozen version ships a human-readable page that restates its archived numbers at fixed precision; nothing re-read it, so it could keep a superseded index, a stale commit prefix or an unmeasured case value. A40 re-reads it against the ledger row. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/230657/pytest.json",
+  "baseline": 1601,
+  "delta": 6,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-230657-agent1 with the version-readme arm in place (1607 = 1601 baseline + 6 new tests).",
+  "passed": 1607,
+  "raw": "1607 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/230657/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

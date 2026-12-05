@@ -1,0 +1,11 @@
+{
+ "run_id": "104001",
+ "command": "python -m pytest -q",
+ "summary": "49.18s",
+ "failed": 0,
+ "passed": 1295,
+ "collected": 1295,
+ "baseline": 1295,
+ "exit": 0,
+ "note": "加 ledger 行之前跑的干净结果；加行后 registry/trend/dashboard 会失败，合并前在 prerelease 上重跑。"
+}

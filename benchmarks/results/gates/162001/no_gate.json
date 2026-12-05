@@ -1,0 +1,58 @@
+{
+  "cycle": "162001",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-162001-agent1",
+  "base_sha": "77d7fd6",
+  "approved_proposal": "s160003-r2 (carried from the 160003-r2 scheduler lane, where it arrived after that cycle's release; its three reds re-derived in-repo this cycle): a Sequence read its KV block geometry from process-global class state, so a second engine publishing a different block size silently re-decomposed a live sequence -- shrinking num_blocks, lengthening block(i) (the exact list compute_hash hashes) and making the tail of its block table unindexable",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable at request admission: where a Sequence's KV block size comes from. Sequence.block_size is process-global class state published by LLMEngine.__init__ (:38) and ModelRunner.__init__ (:69); num_blocks, last_block_num_tokens and block(i) all resolve it through the class at every access, so the geometry of a sequence the scheduler is already holding can be rewritten from outside by any later publication. Measured: a live 5-token sequence admitted at bs=4 has num_blocks 2 and block(0) [1,2,3,4]; publish bs=8 and it becomes num_blocks 1 / last_block_num_tokens 5 with block(0) [1,2,3,4,5] -- the block manager's content check then sees a different token list for the same block, and the second entry of its block table is no longer indexable because block() asserts 0 <= i < num_blocks. Fix: capture the published value once in Sequence.__init__ so the request owns the geometry it was admitted under. Publication itself, set_block_size and check_block_size_agrees keep their semantics, and the class attribute still reports the last published value so the cross-engine guard still fires.",
+  "changed_files": [
+    "mini_vllm/engine/sequence.py",
+    "tests/test_sequence_block_size_ownership.py",
+    "benchmarks/results/gates/162001/no_gate.json",
+    "benchmarks/results/gates/162001/pytest.json",
+    "benchmarks/ledger/162001.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit fa27487 (cherry-picked to prerelease as b6657c7) touches two files: mini_vllm/engine/sequence.py (one instance-attribute capture) and the new tests/test_sequence_block_size_ownership.py.",
+    "the change adds one integer assignment per admitted request in Sequence.__init__ and removes class-attribute lookups from num_blocks / last_block_num_tokens / block; no decode step, scheduler accounting, sampler, attention path, KV pool or measurement harness is touched.",
+    "`git diff 77d7fd6 HEAD -- benchmarks/golden/ benchmarks/bench_gate.py scripts/run_gate.py` is empty: no golden input, no gate geometry, no threshold and no measurement convention was touched.",
+    "the engine publishes the block size before any Sequence exists, so on the timed path the captured value is identical to the class value it was read from; the gate's sequences see exactly the geometry they saw before.",
+    "full suite on the patched prerelease tree: 1126 passed, 1 warning -- the base commit's 1121 plus the five new cases in tests/test_sequence_block_size_ownership.py."
+  ],
+  "reason": "A correctness landing at request admission, so the 1.03 bar is not in play and no gate was burned. The defect is an ownership bug with silent consequences rather than a crash: (a) a live 5-token sequence admitted at bs=4 reports num_blocks 2 and last_block_num_tokens 1, and after another engine publishes bs=8 in the same process it reports num_blocks 1 and last_block_num_tokens 5; (b) block(0) changes from [1,2,3,4] to [1,2,3,4,5] -- that list is what BlockManager.compute_hash hashes and what its content check compares, so the prefix index would attribute a block's hash to the wrong token span; (c) the same sequence's block_table entries [0, 1] become unindexable, because block() asserts 0 <= i < num_blocks and num_blocks is now 1, which is exactly how BlockManager.hash_blocks fails (sequence.py:96). Proven red first in-repo: `python3 -m pytest tests/test_sequence_block_size_ownership.py -q` against the unpatched sequence.py is 4 failed / 1 passed; with the patch it is 5 passed, and tests/test_seq_block_size.py plus test_scheduler, test_block_manager together are 43 passed. perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "the new file pins the contract from three sides. Own-geometry: a sequence admitted at bs=4 keeps num_blocks 2 and last_block_num_tokens 1 after bs=8 is published. Hash-input stability: its per-block token lists are identical before and after the publication, and block(0) is exactly [1,2,3,4]. Indexability: with block_table [0, 1], every block-table entry stays addressable after the publication -- on the base tree the second one trips block()'s assert. Two controls keep the fix narrow: a sequence admitted AFTER the publication still adopts the new size (num_blocks 1 at bs=8), and Sequence.block_size still reports the last published value (32) while the live instance keeps 4, which is what check_block_size_agrees and the TP-worker guard read.",
+    "red_first": "`python3 -m pytest tests/test_sequence_block_size_ownership.py -q` with mini_vllm/engine/sequence.py reverted to 77d7fd6 (git stash of that one file): 4 failed, 1 passed in 0.10s. The four are the live-geometry, hash-input, indexability and class-attribute cases; the one that passes is the 'new sequences adopt the published geometry' control, which is what stops the fix from freezing geometry process-wide. With the patch: 5 passed.",
+    "positive_control": "tests/test_seq_block_size.py (the existing TP-worker publication regression, 6 cases) stays green: it asserts the class attribute is published before warmup builds a Sequence and that the slots replay (bs=4 / 9 tokens / [0,1,2] -> 8, bs=256 / 300 tokens / [0] -> 43), so the capture cannot stop publication from reaching new sequences.",
+    "adjacent_regression": "tests/test_sequence_block_size_ownership.py + tests/test_seq_block_size.py + tests/test_scheduler.py + tests/test_block_manager.py = 43 passed in 0.15s with the patch. Full suite on the patched prerelease tree: 1126 passed, 1 warning in 41.77s, and an engine smoke generate still returns the same completion."
+  },
+  "rule7_note": "T0 16:20:02, T+6 = 16:26:02. The construction commit fa27487 was made at 16:21:10 = T+1:08, inside the box, and cherry-picked to prerelease as b6657c7 immediately after; the red run (4 failed / 1 passed) preceded the commit. No gate existed to start, so the T+7 gate-start target does not apply. The approved variable is the carried s160003-r2: it arrived after the 160003-r2 release, its three reds were re-derived in-repo this cycle against 77d7fd6 rather than trusted, and the fix is one instance-attribute capture plus one test file. The eight 162001 lanes were still running when the box closed, so no fresh proposal competed for the slot; whatever they return is recorded below as deferred.",
+  "proposals": [
+    {
+      "id": "s160003-r2",
+      "lane": "scheduler / batching (carried from 160003-r2, re-verified this cycle)",
+      "verdict": "ACCEPTED and landed",
+      "gist": "Sequence read its KV block geometry from the class attribute published by set_block_size, so a second engine publishing a different size re-decomposed a live sequence: num_blocks shrank, block(i) returned a longer prefix (the compute_hash input) and the block table's tail became unindexable. Geometry is now captured once at admission.",
+      "red_count": 4
+    }
+  ],
+  "deferred_findings": [
+    "carried queue unchanged, in rank order: k161020 (7 red, SamplingParams accepts a non-str stop entry and the TypeError unwinds into _engine_loop's fatal latch, wedging every request), c161020 (5 red, --default-max-tokens accepted at 0/negative then 400s every request that omits the field), k160003-r2 (4 red, async handlers run blocking tokenizer work on the event loop), t161020 (2 red, gate raw.json is never read, so a forged accepted row still PASSes; A20 arm), r161020 (4 red, check_release_state's remote arm reads one scalar and never compares artifact contents at --ref), m160003-r2 (3 red, prefill_threads uses host cpu_count instead of the affinity mask), meth-160003-r2 (3 red, check_evidence Z1 compares an HHMMSS cycle id against an ISO frozen_at), rel-160003-r2 (4 red, benchmarks/results/versions/index.json unverified by every release check), l161020 (2 red, Config accepts a 4-bit AWQ/GPTQ checkpoint as fp32 and the loader blames a stale shard), l160003-r2 (2 red, loader silently skips known keys), s161020 (2 red, the serving path drops the scheduler's preemption counter), m161020/m153001 (3 red, allocate_kv_cache never checks module count vs num_hidden_layers; m161020 supplied measured IndexError proof), a160003-r2 (2 red, the -1 block-table sentinel is skipped on the batch==1 path and clamped to block 0 in place on the batched path), a161020/a155012 (3 red, Attention.scale dead on the naive backend), s155012 (2 red, Scheduler.postprocess unguarded zip), rope_scaling silence (5 red), c155012 (2 red, silent max_model_len clamp), k155012 (2 red, unbounded stop-string length starves streaming), t155012 (3 red, A18 aggregate arm), r155012 (1 red, A19 certificate binding), m155012 (3 red, cgroup v1 memory ceiling), mem154122, akv-154122, k153001, s153001, m153001, a153001, meth-153001, l153001, c153001, c154122, k154122, akv-152001, sched-152001, l152001, c152001, mem-152001, samp-152001, k151114, t151114, r151114, s151114, c151114, a151114, l151114, plus the samp/sched/lin/attn/mem/corr/meth minors."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1126,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/162001/pytest.json",
+    "result": "1126 passed, 1 warning in 41.77s",
+    "note": "full suite on the patched prerelease tree (b6657c7): `python3 -m pytest tests -q` -> 1126 passed, 0 failed. That is the base commit's 1121 plus the five new cases in tests/test_sequence_block_size_ownership.py; no existing test needed a fixture change."
+  }
+}

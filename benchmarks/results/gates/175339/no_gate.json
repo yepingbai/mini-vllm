@@ -1,0 +1,101 @@
+{
+  "cycle": "175339",
+  "run_id": "175339",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-175339-agent1",
+  "base_sha": "8e9643b9a1cb277ff1465179954f192ee4b18c2a",
+  "head_sha": "822f1994932faf542230e58c4cae8413f41090e7",
+  "approved_proposal": "memory-capacity-175339",
+  "tl_approval": "SIGNED:memory-capacity-175339",
+  "tl_verdict": ".orchestrator/tl/175339.json",
+  "proposals_received": 8,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "perf_index_basis": "sentinel, not a measurement: no gate was run (kind=no_gate). The change is an admission-boundary invariant check whose new branch is unreachable on the shipped path, so a 4-round gate could only re-sample the archived A/A envelope (8 rows, mean 1.007950, sd 1.75 pp, half-width 0.029785). 173425 recorded the same sentinel for the same reason.",
+  "b8_tok_s": 78.56844743754657,
+  "b8_basis": "unchanged; no timing was run this cycle. The reference is cycle 170725's decode_b8 baseline side (benchmarks/results/gates/170725/comparison.json, metrics.decode_b8.baseline.primary_tok_s = 78.56844743754657 tok/s), which is the same denominator every no-gate row since has quoted.",
+  "one_variable": "How BlockManager.allocate refuses a second allocation of an already-populated block table: assert-only (stripped by python -O, so the table silently grows past seq.num_blocks) versus an explicit check-before-mutate RuntimeError. The assert is retained, so the assert-enabled path keeps its exact AssertionError and its exact no-mutation behaviour; the only other diff is the new test file.",
+  "timed_path_untouched": false,
+  "timed_path_proof": [
+    "`git diff --numstat 8e9643b..822f199` touches exactly two files: mini_vllm/engine/block_manager.py (15 added, 0 removed) and tests/test_block_manager_double_alloc_guard.py (new, 99 lines, 2 tests). mini_vllm/layers/, mini_vllm/engine/model_runner.py, the sampler, the scheduler body, benchmarks/golden/**, the gate thresholds, bench_gate.py, check_accuracy.py and run_gate.py are untouched.",
+    "The added branch cannot execute on the shipped path: `grep -rn '.allocate(' --include=*.py mini_vllm/ benchmarks/ | grep -v test` returns exactly one call site, mini_vllm/engine/scheduler.py:93, and it is guarded by `if not seq.block_table:` at :92. So allocate() is entered only when the table is empty, which is exactly the condition the new `if seq.block_table` tests.",
+    "allocate() runs at admission, before any decode clock exists: bench_gate.py:186-192 starts the per-request decode clock only after add_request returns, and run_gate.py:154-157 scores decode_tok_s = decode_tokens/decode_wall. Even if the branch did execute it would contribute one attribute read per prefill of a new sequence, not a per-token cost.",
+    "Measured step-clock neutrality is therefore not claimed as a measurement -- it is structural. The evidence that the engine's arithmetic did not move is the accuracy run below: 12/12 exact against the frozen golden, greedy, at threads=8, on this branch."
+  ],
+  "defect_provenance": {
+    "symptom": "An assert is the only thing refusing a second allocate() for the same sequence. `python -O` strips it, so the call is accepted, seq.block_table grows from [0,1] to [0,1,2,3] (free blocks 254/256 -> 252/256) and the process exits 0.",
+    "why_it_matters": "prepare_decode addresses block_table[-1] * block_size + last_block_num_tokens - 1, so the decode write lands outside the range can_allocate reserved: slot 96 against a [0,64) reservation for a 33-token sequence, slot 160 against [0,96) for a 65-token shape. hash_blocks (block_manager.py:167-169) then mixes the phantom blocks into hash_to_block_id, so a later request sharing that prefix is told it has cached KV that was never written -- a 128-token request was measured to be granted 3 cached blocks, num_cached_tokens=96, with block id 2 indexed but never written.",
+    "reachability": "Latent, stated as such: the one in-tree caller is guarded (scheduler.py:92-93), and a prior round measured 0 non-empty entry block tables across 543 schedule passes. The repair is defence in depth against the next caller, and it is the third time this repo has ruled that a comparison or an assertion is not enforcement (163446 on the vocabulary door, 172746 on admission types, this one on the block table).",
+    "site": "mini_vllm/engine/block_manager.py:115-131, the shipped guard at :116 `assert not seq.block_table`."
+  },
+  "correctness_evidence": {
+    "T1_in_process_refusal": "tests/test_block_manager_double_alloc_guard.py::test_double_allocate_refused_and_unmutated -- a 33-token sequence on a 256x32 pool gets block_table [0,1] and 254 free blocks; the second allocate raises AssertionError (unchanged type, so nothing that caught it before changes) and the table and free count are byte-identical afterwards.",
+    "T2_optimized_python_refusal": "::test_double_allocate_refused_under_optimized_python -- the same scenario in a subprocess `[sys.executable, '-O', '-c', SCRIPT]`, requiring returncode 3, 'REFUSED RuntimeError' and 'UNMUTATED True'. This is the test that matters: on the unpatched code the in-process test PASSES while the defect is live, because an in-process pytest cannot see a stripped assert.",
+    "red_before": "On the pristine block_manager.py with the new test file present: `1 failed, 1 passed in 4.58s`. The -O test failed with exit=0, stdout 'BEFORE [0, 1] 254 / ACCEPTED [0, 1, 2, 3] 252'. That is the defect reproduced end to end.",
+    "green_after": "`python -m pytest tests/test_block_manager_double_alloc_guard.py tests/test_block_manager.py -q` -> 17 passed in 4.67 s (15 pre-existing + 2 new).",
+    "mutants_killed": "M1 the runtime guard deleted -> 1 failed (the -O test goes red, proving the test binds the new check and not the assert). M2 the guard moved to after the mutation (check-after-mutate) -> 2 failed (the UNMUTATED assertion and the table assertion both catch it). M3 the assert deleted, runtime guard kept -> 1 failed (the in-process test, proving the assert was deliberately retained).",
+    "accuracy": "Greedy golden sweep on this branch: 12/12 exact, token_agreement 1.0000, invalid token ids 0, PASS (benchmarks/results/gates/175339/accuracy.json, 11.7 s, threads=8, model sha256 f47f7117...874b)."
+  },
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": "822f1994932faf542230e58c4cae8413f41090e7",
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "invalid_token_ids": [],
+    "artifact": "benchmarks/results/gates/175339/accuracy.json",
+    "note": "The accuracy artifact records git_dirty=true because this cycle's own gate artifacts are untracked at the moment it ran; the tracked tree is exactly 822f199."
+  },
+  "test_suite": {
+    "command": "python -m pytest -q",
+    "passed": 991,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "summary": "991 passed, 1 warning in 38.24s",
+    "base_passed": 989,
+    "new_tests": 2,
+    "new_test_file": "tests/test_block_manager_double_alloc_guard.py (2 collected)",
+    "red_before": "the new file against the base block_manager.py: 1 failed, 1 passed in 4.58 s (the -O test fails with ACCEPTED [0, 1, 2, 3] 252 / exit 0). On the built tree: 2 passed in 4.67 s.",
+    "mutants": "M1 guard removed -> -O test red; M2 check-after-mutate -> 2 red; M3 assert removed -> in-process test red.",
+    "flake_note": "Green twice on the built tree (new file 2 passed 4.67 s; full suite 991 passed 38.24 s, exit 0). One pre-existing StarletteDeprecationWarning only.",
+    "log": "benchmarks/results/gates/175339/pytest.log"
+  },
+  "flake_note": "Full suite run twice on this branch: 991 passed / 0 failed / 0 errors / 0 skipped in 38.14 s and 38.24 s. No flaky test observed.",
+  "main_touched": false,
+  "changed_files": [
+    "mini_vllm/engine/block_manager.py",
+    "tests/test_block_manager_double_alloc_guard.py",
+    "benchmarks/results/gates/175339/no_gate.json",
+    "benchmarks/results/gates/175339/accuracy.json",
+    "benchmarks/results/gates/175339/pytest.json",
+    "benchmarks/results/gates/175339/pytest.log"
+  ],
+  "gate_skipped_reason": "The approved change is an admission-boundary invariant check on a call site the scheduler already guards, so it is gate-inert by construction: r_b1 = r_b8 = 1.0 exactly (decode clocks start only after add_request returns) and r_pre is unchanged because the branch never executes. A 4-round gate could only re-sample the archived A/A envelope (half-width 0.029785, sd 1.75 pp) and would risk a false accept or false reject with no information about this diff. The round is recorded as no_gate with perf_index as a declared sentinel, and the evidence obligation is discharged with the full pytest suite, the red-before/green-after pair, the mutant kills, an exact 12/12 accuracy sweep and a structural timed-path proof.",
+  "reason": "No-gate correctness round. Eight read-only specialists reported; one was approved. Every perf lane in this cycle came back as a measured closure rather than a projection -- attention+KV deleted at loadavg 7.0-8.0 is index 1.02349, the whole linear/GEMM lane is bounded by the retired 1.027783 panel lane and 1.0005 non-panel residue, the host scheduling path is <= 1.0001, and the only live lever left (decode-sampling's B==1 KV-mirror read) priced itself honestly at r_b1 = 1.082 -> index 1.0266, below the 1.092727 product. Nothing in the cycle can pay the 1.03 bar, so the round spends its slot on the one defect whose premise needs no argument: an assert that is the sole guard on a mutation that corrupts state.",
+  "notes": "Built on bench-dev-improved-175339-agent1 at 822f199, base 8e9643b. Suite 991 passed (base 989, +2). Accuracy 12/12 exact. The branch is kept unmerged: the release standard makes a gate pass the precondition for merging into prerelease, and this round has no gate pass -- the same policy followed by 172746 and 173425. Ledger row, gate artifacts, dashboard and version snapshot are committed to prerelease; main untouched.",
+  "deferred_findings": [
+    "Next perf round must be TWO variables, and cannot be gated as one: decode-sampling's B==1 mirror read (drift-free r_b1 = 1.082, index 1.0266 alone -> FAILS) x RMSNorm fusion (~1.013, bit-identical, 113 calls/step not 57) = 1.0959 -> index 1.0310, which clears. Justify the pairing as one additive stack with a written two-variable exception, or split into two rounds and expect the first to be rejected.",
+    "Registry rows are arbitrated by this cycle: attn-kv takes #18, gemm-linear #19, memory-capacity #20 stays unused (its fix is open correctness, not a closure). The table still ends at #14 (`grep -c '^| 1[5-9] |' docs/CLOSED_DOORS.md` = 0) -- nothing from last round's three-way #18 claim was ever written, so the register is intact and both rows can land in one ordered docs commit.",
+    "Still unlanded registry truth: CLOSED_DOORS.md:10 and :46 carry the stale 1.052 / '1.051-1.087 centre 1.083' envelope, and SCHEDULED_CYCLE_PROMPT.md:96/:104/:111 still tell future rounds a single decode case can arithmetically pass. attn-kv-175339 has the exact hunks; 1.083/1.087 have no derivable component sum (gather+store+SDPA = 23.28 ms -> 1.0691, while 1.083 needs 27.276 ms removed).",
+    "runtime-threads found a real undocumented gap: mini_vllm/ has zero calls to torch.set_num_threads, Config has no thread field, and the process keeps torch's import-time default (measured 16 intra-op / 32 inter-op here) against the torch=8/OMP=8/MKL=8/interop=1 contract in RELEASE_STANDARD.md:129. The sharper defect is that unknown Config kwargs are silently swallowed through fields(Config) at llm_engine.py:36-37, so LLMEngine(num_threads=4/0/-3) builds silently -- that deserves its own round.",
+    "Archive asymmetry for an erratum round: 93/170 ledger rows name a branch that IS an ancestor of prerelease and 87 of those say rejected/no_gate; 0/170 rows record merged_to; 8/8 canonically accepted rows carry G6_merge=false although their candidate.sha is an ancestor. Merging a rejected no-gate round is the established risk-retirement path (163446 via 1dca331), so an ancestry conjunct would false-fail ~87 rows on day one.",
+    "Correction to a standing assumption: cycle 173425's landing-proof conjunct is NOT on prerelease -- check_release_state.py at 8e9643b is 234 lines with zero occurrences of candidate/sha/is-ancestor; the code lives only on the unmerged branch 727e1b7, which is the correct state for a rejected round. A future round that wants it must re-propose and rebuild it.",
+    "release-175339 measured a hard boundary worth remembering: injecting a 27th ledger key into frozen row 172002 makes check_evidence.py fail A13-ledger-bytes (10265 vs 10530 bytes) because version_snapshot.py:423 copies the row with shutil.copyfile. Any forward-only ledger schema change is possible; any retrofit of an accepted row is forbidden by the same immutability it would try to repair."
+  ],
+  "proposals": [
+    {"proposal_id": "memory-capacity-175339", "agent": "memory-capacity", "rank": 1, "decision": "approved", "summary": "Replace the assert-only double-allocation guard in BlockManager.allocate with a check-before-mutate RuntimeError; under python -O the second call was accepted and corrupted the block table, the decode slot and the prefix index."},
+    {"proposal_id": "decode-sampling-175339", "agent": "decode-sampling", "rank": 2, "decision": "deferred", "summary": "Extend the already-allocated dense KV mirror to the B==1 decode read; mechanism verified and only the read is missing, but drift-free r_b1 = 1.082 -> index 1.0266, which fails the bar."},
+    {"proposal_id": "attn-kv-175339", "agent": "attn-kv", "rank": 3, "decision": "deferred", "summary": "Registry truth only: re-measure the attention+KV lane at loadavg 7.0-8.0 (11.2034 ms / 166.476 ms = 6.73%, delete-all index 1.02349) and retire the loadavg-12.2 ceiling 1.052 plus the underivable 1.083/1.087; takes row #18."},
+    {"proposal_id": "gemm-linear-175339", "agent": "gemm-linear", "rank": 4, "decision": "deferred", "summary": "Closure of the whole linear/GEMM lane as row #19: non-panel residue 1.0005 (single-point recomputation 1.000107), retired panel lane 1.027783, non-additive ceilings, paired reopen bar b1*b8 >= 1.0927."},
+    {"proposal_id": "runtime-threads-175339", "agent": "runtime-threads", "rank": 5, "decision": "deferred", "summary": "The library has no thread knob at all and silently swallows num_threads=4/0/-3 through the fields(Config) kwarg filter, while the measurement contract documents torch=8/OMP=8/MKL=8/interop=1; needs its own API round."},
+    {"proposal_id": "prefill-sched-175339", "agent": "prefill-sched", "rank": 6, "decision": "deferred", "summary": "Audit found no defect: 500 randomized runs with up to 4 consecutive preemptions gave 0 invariant violations, 0 KV mismatches and 0 livelocks, and a too-small pool is rejected three ways; the only residue is a coverage gap."},
+    {"proposal_id": "release-175339", "agent": "release", "rank": 7, "decision": "deferred", "summary": "Persist the gate's pytest counts as a fail-closed 27th ledger key; 170/170 rows lack it and 7/8 accepted rows have G1_tests null, but A13-ledger-bytes forbids any retrofit, so it is forward-only and adds a key no reader consumes."},
+    {"proposal_id": "verification-175339", "agent": "verification", "rank": 8, "decision": "deferred", "summary": "Pin CompletionRequest token ids to StrictInt: prompt=[true] is coerced to token 1 at protocol.py:14 and served with HTTP 200, but the coerced id is in-vocab and pydantic's lax coercion is documented behaviour."}
+  ],
+  "recorded_at": "2026-12-01T18:22:00"
+}

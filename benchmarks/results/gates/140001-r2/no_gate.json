@@ -1,0 +1,48 @@
+{
+ "cycle": "140001-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-140001-r2-agent1",
+ "base_sha": "b43de8b",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "an accuracy verdict must be measured against the committed golden",
+ "one_variable": "whether each gate's accuracy verdict was measured against the committed golden -- the artifact's golden_sha256 must be the hash of benchmarks/golden/golden.json, the model it ran must be the golden's model, and every case it names must keep the golden's prompt and expected token ids; 122 accuracy files and 3172 claims, 7 tests covering a matching artifact, another golden digest, another model digest, unfrozen expected ids, an unfrozen prompt, a case the golden does not define and a missing golden, no measurement",
+ "reason": "whether each gate's accuracy verdict was measured against the committed golden -- the artifact's golden_sha256 must be the hash of benchmarks/golden/golden.json, the model it ran must be the golden's model, and every case it names must keep the golden's prompt and expected token ids; 122 accuracy files and 3172 claims, 7 tests covering a matching artifact, another golden digest, another model digest, unfrozen expected ids, an unfrozen prompt, a case the golden does not define and a missing golden, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "140001-r2-accuracy-ground-truth"
+  ],
+  "approved": "140001-r2-accuracy-ground-truth",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/140001-r2/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_accuracy_ground_truth.py",
+  "benchmarks/results/gates/140001-r2/proposals_decision.json",
+  "benchmarks/results/gates/140001-r2/pytest.json",
+  "benchmarks/results/gates/140001-r2/no_gate.json",
+  ".orchestrator/proposals/140001-r2/",
+  "benchmarks/ledger/140001-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/140001-r2/pytest.json",
+  "baseline": 1764,
+  "passed": 1771,
+  "failed": 0,
+  "delta": 7,
+  "raw": "1771 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-140001-r2-agent1 with the accuracy-ground-truth arm in place (1771 = 1764 baseline + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: the accuracy chain was sealed from rows to summary and from summary to ledger, but never to the golden those rows copied; 3172 claims now answer to benchmarks/golden/golden.json, 0 contradicted."
+}

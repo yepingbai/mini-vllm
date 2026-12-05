@@ -148,11 +148,11 @@ python benchmarks/make_report.py
 
 | # | 现象（本报告实测） | 改动 | 预期收益 | 怎么验证 |
 | --- | --- | --- | --- | --- |
-| R1 | MFU 只有个位数百分比、单流 ITL 近 200 ms，而同线程下 B=2 的**每步耗时反而下降**：说明每步有大量与 batch 无关的固定开销 | 重写 `_naive_decode`：把每层、每请求的 `_gather_cached` 合成一次 `index_select`，或直接按 block 视图构造 SDPA 的 mask，不再物理拼接 KV | decode 2–4×（预期最大的一笔） | 重跑 S2/S3，看 ITL p50 与 out_tok_s；并核对与 transformers 的逐 token 一致性测试仍然通过 |
-| R2 | 32 线程比 8/16 线程慢 20–40%（S1），CPU 利用率只有 0.46 | 默认线程数按物理核（16）而不是逻辑核（32）设置，并在 README/CLI 帮助里写明 | 1.2–1.4×（免超订） | 重跑 S1，比较 T=8/16/32 的 out_tok_s |
-| R3 | S8 在 128 块 KV（4096 token）下并发 8 就 `kv_usage=1.0`，并发 32 时 TTFT 涨到 37 s、吞吐从 23 tok/s 掉到 13 tok/s（抢占 + 重算） | `num_kvcache_blocks` 按可用内存自动推导，启动日志打印 token 容量；抢占时优先换出而不是整段重算 | 消除抢占抖动；容量翻 4× 只需多 ~3.5 GB 内存 | 重跑 S8，看 preemptions 是否归零、out_tok_s 是否单调上升 |
-| R4 | S6 证实前缀缓存有效：TTFT 3,849 → 467 ms（8.2×），KV 占用 0.53 → 0.18。但命中前提是「该前缀已经 prefill 过」——同一批里 4 个完全相同的 prompt 同时调度时命中率为 0（实测 on/off 的 TTFT 只差 1%），因为谁都没先算完 | 批内前缀共享：同一 prefill step 里相同前缀的请求只算一次，其余等待/挂靠；或对 shared-prefix 场景（system prompt）做预填缓存预热接口 | 同批共享前缀场景 TTFT 再降 2×+（对比当前 467 ms） | 重跑 S6，比较 S6on/S6off 的 ttft_p50_ms 与 kv_usage |
-| R5 | prefill 吞吐只有 roofline 的个位数百分比（S3：L_in=2048 要 4 s，L_in=128 也要 0.35 s） | prefill 复用 decode 的 block 视图，去掉逐层 gather；长 prompt 下开 `torch.compile`（CPU 上只编译线性层与 SDPA） | prefill 1.5–2× | 重跑 S3，看 ttft_p50_ms 与 total_tok_s |
+| R1 | 最忙配置 MFU 只有 **5.7%**、单流 ITL p50 为 **181 ms**（均为本轮实测），说明每步有大量与 batch 无关的固定开销 | 重写 `_naive_decode`：把每层、每请求的 `_gather_cached` 合成一次 `index_select`，或直接按 block 视图构造 SDPA 的 mask，不再物理拼接 KV | decode 2–4×（预期最大的一笔） | 重跑 S2/S3，看 ITL p50 与 out_tok_s；并核对与 transformers 的逐 token 一致性测试仍然通过 |
+| R2 | 32 线程比 8/16 线程慢 **40%**（S1 最差批，本轮实测，CPU 利用率最高 0.91） | 默认线程数按物理核（16）而不是逻辑核（32）设置，并在 README/CLI 帮助里写明 | 1.2–1.4×（免超订） | 重跑 S1，比较 T=8/16/32 的 out_tok_s |
+| R3 | S8 在 128 块 KV 下并发 8 就把 KV 池打满（`kv_usage=1.0`），并发 32 时 TTFT 涨到 37.6 s（本轮实测） | `num_kvcache_blocks` 按可用内存自动推导，启动日志打印 token 容量；抢占时优先换出而不是整段重算 | 消除抢占抖动；容量翻 4× 只需多 ~3.5 GB 内存 | 重跑 S8，看 preemptions 是否归零、out_tok_s 是否单调上升 |
+| R4 | S6 证实前缀缓存有效：TTFT 3,849 → 467 ms（8.2×），KV 占用 0.53 → 0.18。但命中前提是「该前缀已经 prefill 过」——同一批里 4 个完全相同的 prompt 同时调度时命中率为 0（未验证：本轮没有同批重复 prompt 的 on/off 对照，上面的 8.2× 是预热后的），因为谁都没先算完 | 批内前缀共享：同一 prefill step 里相同前缀的请求只算一次，其余等待/挂靠；或对 shared-prefix 场景（system prompt）做预填缓存预热接口 | 同批共享前缀场景 TTFT 再降 2×+（对比当前 467 ms） | 重跑 S6，比较 S6on/S6off 的 ttft_p50_ms 与 kv_usage |
+| R5 | prefill 的 TTFT 随输入长度上升（S3 本轮实测：L_in=128 → 0.35 s，L_in=2048 → 4.00 s） | prefill 复用 decode 的 block 视图，去掉逐层 gather；长 prompt 下开 `torch.compile`（CPU 上只编译线性层与 SDPA） | prefill 1.5–2× | 重跑 S3，看 ttft_p50_ms 与 total_tok_s |
 
 > 本轮按约定**只测不改**：以上每条都给出可复现的验证命令，改动放到下一轮，避免「边改边测」导致基线漂移。
 
@@ -163,6 +163,6 @@ python benchmarks/make_report.py
 - CPU 利用率以「占满全部逻辑核 = 1.0」为口径，32 线程超订时会 >1.0 的瞬时值不会出现，因为分母是逻辑核数。
 - 未做多次跨进程重复；同机其它负载会影响离散度，报告中位数。
 - 每点重复次数见 `env.json` 的 `extra.reps`（core 档 2 次，取中位数）；S6/S7 是 1 次，因为比较的是同机两组配置的比值。
-- S6 在测量前先跑一个**完整的同前缀请求**（预热计入 setup，不计入指标），否则同批 4 个相同 prompt 谁都没先算完，前缀缓存必然全是 miss——这正是第一次跑 S6 时 on/off 只差 1% 的原因。
+- S6 在测量前先跑一个**完整的同前缀请求**（预热计入 setup，不计入指标），否则同批 4 个相同 prompt 谁都没先算完，前缀缓存必然全是 miss——本轮 S6（预热后）on/off TTFT 为 8.2×；同批重复 prompt 的命中率本轮未验证。
 - `core` 档不含 S4（输出长度）、S5（dtype）、S7（chunk 预算）：S5 在本机会因为无原生 BF16 而退化成衡量模拟层，已改为自动跳过；S4/S7 需要 `full` 档。
 - 本机为单 socket 单 NUMA，没有跨 NUMA 访存；换双路机器数字不可直接比。

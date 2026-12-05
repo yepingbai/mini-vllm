@@ -1,0 +1,53 @@
+{
+  "approved_proposal": "163054-evidence",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "5ab8b92",
+  "branch": "bench-dev-improved-163054-agent1",
+  "changed_files": [
+    "scripts/gate_registry.py",
+    "tests/test_gate_registry.py",
+    "benchmarks/results/gates/163054/proposals_decision.json",
+    "benchmarks/results/gates/163054/pytest.json",
+    "benchmarks/results/gates/163054/no_gate.json",
+    ".orchestrator/proposals/163054/",
+    "benchmarks/ledger/163054.json",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "163054",
+  "decision": "rejected",
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: the evidence column was still built from names only (gate_registry.py:124-131, glob plus is_file), so a truncated or emptied comparison.json / no_gate.json was published in GATE_REGISTRY.json and .md as archived evidence for a gate whose proof is gone. A12 only re-reads the artifact an *accepted* row cites, so the uncovered surface is exactly rejected and no_gate rows. _evidence now asks a readability predicate -- parses to a non-empty dict, the same reading 155005/160004 refuse on -- and keeps a damaged name while marking it '<name> (unreadable)'; dropping it would hide the damage, and a refusal would wedge an archive whose repair no script can perform. All 359 archived artifacts parse, so neither committed artifact changes and --check still says up to date: the change is visible only on the day an artifact is damaged. Deviation stated on purpose: one lane, not eight; the seven performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether the published evidence column vouches only for artifacts it can still read -- four tests and a no-churn check of both committed registry artifacts, with no measurement involved.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "163054-evidence",
+    "approved_round": "release-safety",
+    "filed": [
+      "163054-evidence"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/163054/proposals_decision.json"
+  },
+  "reason": "The registry is the published answer to 'was this gate really run', and its evidence column accepted a filename as proof. _evidence now keeps a damaged artifact's name but marks it unreadable, using the same predicate the release loaders refuse on (present but unparseable, non-object, or empty object). The real archive parses completely, so both committed artifacts are byte-identical and the marker appears only when the archive is actually damaged -- which is when an operator needs it. Four tests: readable is plain, truncated is marked beside a readable sibling, {} and [] are not evidence, and a record-less dir is still just a dash. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/163054/pytest.json",
+    "baseline": 1317,
+    "delta": 4,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-163054-agent1 with the evidence predicate in place (1321 = 1317 baseline + 4 new tests).",
+    "passed": 1321,
+    "raw": "1321 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only scripts/gate_registry.py and tests/test_gate_registry.py, committed at d342b55; git status --porcelain otherwise shows only .orchestrator/proposals/163054/, benchmarks/results/gates/163054/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

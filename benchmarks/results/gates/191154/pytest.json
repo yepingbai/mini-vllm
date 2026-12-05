@@ -1,0 +1,19 @@
+{
+  "run_id": "191154",
+  "cycle": "191154",
+  "passed": 1203,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 1200,
+  "summary": "1203 passed, 1 warning in 44.33s",
+  "tree": "e2646bc",
+  "command": "python3 -m pytest -q",
+  "new_tests": [
+    "tests/test_prefix_cache_surviving_owner.py::test_a_recycled_owner_hands_its_prefix_hash_to_a_live_twin",
+    "tests/test_prefix_cache_surviving_owner.py::test_the_entry_is_dropped_when_the_last_holder_is_recycled",
+    "tests/test_prefix_cache_surviving_owner.py::test_a_shared_prefix_is_reused_without_touching_the_free_list"
+  ],
+  "red_first": "stashing only mini_vllm/engine/block_manager.py (the new tests kept) and running `python3 -m pytest tests/test_prefix_cache_surviving_owner.py -q`: 1 failed, 2 passed -- can_allocate returned -1 where the live twin made 2 leading blocks shareable. With the patch: 3 passed.",
+  "green_after": "python3 -m pytest tests/test_prefix_cache_surviving_owner.py tests/test_prefix_index_ownership.py tests/test_block_manager.py -q: 20 passed in 0.10s -- the committed single-owner contract tests are unchanged and still green.",
+  "note": "The two controls pass on both trees by design: the normal-path sharing case (a hit costs no new blocks) and the no-survivor case (the hash really is dropped when the last holder is recycled), so the fix cannot be 'never retract'."
+}

@@ -1,0 +1,138 @@
+{
+  "cycle": "160658",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-160658-agent1",
+  "base_sha": "a34b51439120ee91885e4f525b02cbe5bf1f6644",
+  "head_sha": "c735411",
+  "approved_proposal": "verification-160658",
+  "tl_approval": "APPROVED:verification-160658",
+  "tl_verdict": ".orchestrator/tl/160658.json",
+  "proposals_received": 8,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.36798849153291,
+  "b8_basis": "unchanged; no timing was run this cycle. The reference is cycle 132037's decode_b8 baseline side (benchmarks/ledger/132037.json, metrics.decode_b8.baseline.primary_tok_s = 80.36799 tok/s = 99.5421 ms/step, the registered denominator). A14 adds read-only identity readers to scripts/check_evidence.py and one refusal to scripts/record_ledger.py; no timed path imports either script (benchmarks/bench_gate.py:63-66 and benchmarks/check_accuracy.py:51 import torch/transformers/mini_vllm.LLMEngine only, scripts/run_gate.py imports no mini_vllm), so the program the gate would time is byte-identical and a measurement would only sample the A/A null band 0.9694504025481641-1.0290213670611388.",
+  "one_variable": "Whether the artifact a ledger row cites belongs to the cycle that row names: one check in check_evidence.py (A14, 103 cited rows re-read against gates/<run_id>/ and against the cited record's own 'cycle') and one refusal in record_ledger.py before the row is written. Both arms read path + 'cycle' only; A10/A11/A12/A13 are untouched and no timed path or benchmark file changed.",
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --numstat a34b514..c735411` is exactly scripts/check_evidence.py (109 added, 3 removed), scripts/record_ledger.py (43 added, 0 removed), tests/test_check_evidence_ledger.py (78 added, 0 removed), tests/test_record_ledger_atomic.py (44 added, 0 removed) plus the two gate artifacts. Zero files under mini_vllm/, benchmarks/golden/, or benchmarks/bench_gate.py, benchmarks/check_accuracy.py, scripts/run_gate.py.",
+    "Import graph: the gate entry points are benchmarks/bench_gate.py (:63-66 imports torch, transformers, mini_vllm.LLMEngine), benchmarks/check_accuracy.py (:51 the same) and scripts/run_gate.py (no mini_vllm import); neither scripts/check_evidence.py nor scripts/record_ledger.py is imported by any of them.",
+    "The new validator code only reads: json.load, os.listdir, os.path.exists and os.path.basename. The only write in the diff is the pre-existing record_ledger row write, which is now preceded by a refusal and is otherwise unchanged.",
+    "Gate thresholds, benchmarks/golden/**, benchmarks/results/gates/aa_calibration/**, and every mini_vllm/ file are untouched (all 12 case prompts and the 3 timed cases are byte-identical)."
+  ],
+  "defect_provenance": {
+    "symptom": "A ledger row can cite another cycle's comparison record and every checker passes it. scripts/record_ledger.py:283 parses --comparison, :322 stamps run_id from argv and :341 writes 'gate_artifact': str(args.comparison) verbatim; nothing in the 373-line file compares them, so `--comparison benchmarks/results/gates/172002/comparison.json --run-id 160658` creates a row for 160658 whose only witness measured 172002.",
+    "why_no_existing_check_can_see_it": "A10 only calls os.path.exists on the citation. A12 compares the row with the artifact it cites, and a row COPIED from that artifact agrees with it by construction (A12_COPIED, check_evidence.py:77-79, carries no cycle or run_id). A11 replays the row against its own metrics, and A13 joins each accepted row to its bundle by a manifest run_id that version_snapshot wrote from that same row, so both inherit the identity instead of checking it. prelease_publish.py:365-379 (unrecorded_run) does make this binding, but only after the row already exists.",
+    "provenance": "Found in this cycle's verification lane while mapping who reads what across the evidence chain, after A13 closed the bundle witness in 154905. Confirmed by construction, not by inspection: the base validator printed 'bind: 1 accepted row(s) ... 0 disagreement(s)' and 'RESULT: PASS' exit 0 on a 160658 row projected from 172002's comparison, and the base writer wrote benchmarks/ledger/160658.json from it (see the red-before run)."
+  },
+  "correctness_evidence": {
+    "T1_wrong_directory": "A row for 090372 citing gates/090371/comparison.json is refused with A14-row-cites-another-cycle (ERROR on an accepted row, exit 1). Red on base: base PASSes it, because the row was copied from the artifact so A12 agrees.",
+    "T2_wrong_cycle_field": "The directory matches and the cited record's own 'cycle' field names a different cycle: also an A14 ERROR, so rewriting the directory cannot launder the substitution.",
+    "T3_writer_refusal": "record_ledger.py refuses `--run-id 160658 --comparison benchmarks/results/gates/172002/comparison.json` with SystemExit before any write, so the mis-filed row is never created. Red on base: base wrote the row and exited 0.",
+    "T4_rejected_is_advisory": "A rejected row with the same substitution is a WARN, not an ERROR (it multiplies nothing), matching A10's accepted/not-accepted split.",
+    "T5_faithful_row_is_green": "The row shape a correct invocation produces carries no A14 finding, and the writer accepts the comparison recorded under its own cycle id.",
+    "T6_disjoint_from_A10": "A14 arms only where A10 found a citation AND it resolved inside ARTIFACT_ROOTS AND it is still on disk, so one row can never carry both findings; /tmp and ledger-dir citations stay A10's.",
+    "T7_intact_archive_parity": "The real archive gains exactly one line: 117 dirs scanned, 164 rows read, 105 declared / 103 inside, bind 1, bundle 8, identity 103 checked with 0 mismatch, 0 ERRORS, 16 WARNINGS, RESULT: PASS, exit 0.",
+    "red_before": "With both scripts restored to the base (git checkout HEAD --, sha256 re-verified) the two touched test files are 5 failed, 49 passed in 5.49s, and the failures are exactly the new assertions (test_a_row_citing_another_cycles_artifact_is_an_error, test_a_cited_record_whose_cycle_contradicts_its_directory_is_an_error, test_a_rejected_row_is_advisory_not_fatal, test_the_identity_line_reports_the_real_archive, test_recording_another_cycles_comparison_is_refused); the writer test's captured stdout shows base writing ledger/160658.json. Patch re-applied, sha256 re-verified (sha256=03439602154d36d717c63b2e7f78ab469778b7c47b6bd492208e076c6ad0c2d8)."
+  },
+  "test_suite": {
+    "command": "python -m pytest tests/ -q",
+    "passed": 973,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "base_passed": 966,
+    "new_tests": 7,
+    "red_before": "5 failed, 49 passed (the two touched test files against the base scripts, 5.49 s); 54 passed on the patched tree (5.96 s)"
+  },
+  "flake_note": "No failure in any run this cycle: the full suite was run twice on the patched tree (973 passed, 33.22 s and 33.05 s), the two touched files twice (54 passed patched, 5 failed/49 passed on the base), and check_evidence.py three times against the real archive with byte-identical output (24 lines, identity 103/0, 0 ERRORS, 16 WARNINGS, PASS).",
+  "main_touched": false,
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "scripts/record_ledger.py",
+    "tests/test_check_evidence_ledger.py",
+    "tests/test_record_ledger_atomic.py",
+    "benchmarks/results/gates/160658/no_gate.json",
+    "benchmarks/results/gates/160658/pytest.json",
+    "benchmarks/results/gates/160658/pytest.log"
+  ],
+  "proposals": [
+    {
+      "proposal_id": "verification-160658",
+      "agent": "verification",
+      "rank": 1,
+      "decision": "approved",
+      "summary": "A ledger row's cited evidence must belong to the cycle the row names, at record time and at check time",
+      "expected_effect": "1.000. It cannot move perf_index: the change adds no statement to mini_vllm/ or benchmarks/, and check_evidence.py / record_ledger.py are imported by neither the engine nor the gate (benchmarks/bench_gate.py:63-66 imports torch/transformers/mini_vllm only; scripts/run_gate.py imports no mini_vllm). "
+    },
+    {
+      "proposal_id": "api-server-160658",
+      "agent": "api-server",
+      "rank": 2,
+      "decision": "deferred",
+      "summary": "Cap and dedupe client stop/stop_token_ids before they become per-token scans on the engine thread",
+      "expected_effect": "Exactly 1.000, and it cannot move: the timed program never constructs an API server (docs/CLOSED_DOORS.md row 11 records 'API not on the gate path'), and the three timed cases pass no stop sequences, so the new branch is O(1) on empty lists. perf_index = (r_b1 * r_b8 * r_pre) ** (1/3) = (1.000 * 1.0"
+    },
+    {
+      "proposal_id": "gemm-linear-160658",
+      "agent": "gemm-linear",
+      "rank": 3,
+      "decision": "deferred",
+      "summary": "Reject token ids outside [0, vocab_size) at LLMEngine.add_request, the single admission choke point every route funnels through",
+      "expected_effect": "Exactly 1.000. The check runs once per request at admission, never per step: the gate's timed quantities are the decode step (61.39809536878566 ms b1, 99.5421205651157 ms b8) and prefill_512 TTFT (1326.6724301502109 ms), and a decode step contains no admission work at all. The only timed surface tha"
+    },
+    {
+      "proposal_id": "decode-sampling-160658",
+      "agent": "decode-sampling",
+      "rank": 4,
+      "decision": "deferred",
+      "summary": "Pin the gate's timed decode instrument (shape, params, denominator identity) in one new test; no source byte changes",
+      "expected_effect": "perf_index 1.000 exactly, and not because a number rounds there: the diff adds a file that no timed code path imports. Proof from the import graph, not an estimate: benchmarks/bench_gate.py imports json/os/sys/... plus mini_vllm (bench_gate.py:66-90) and reads benchmarks/golden/golden.json; the engi"
+    },
+    {
+      "proposal_id": "memory-capacity-160658",
+      "agent": "memory-capacity",
+      "rank": 5,
+      "decision": "deferred",
+      "summary": "Resubmit of the deferred memory-oracle merge: available_memory_bytes(device=None) so platform.py:176 stops asking is_cuda() with no argument, plus a 3-line headroom clamp on the dense KV mirror at model_runner.py:291, byte-identical at the pinned 256 blocks (300 MiB -> 8 rows -> 293,601,280 B), perf_index 1.000 and no gate slot",
+      "expected_effect": "perf_index = 1.000 exactly, and it cannot move at the gate by arithmetic, not by estimate. pool = 7,340,032 * 256 = 1,879,048,192 B. Oracle measured by me on this head this cycle = 54,443,163,648 B. residual = 52,564,115,456 B. clamp: //4 = 13,141,028,864, //2**20 = 12,532 MiB, min(300, 12532) = 300"
+    },
+    {
+      "proposal_id": "runtime-threads-160658",
+      "agent": "runtime-threads",
+      "rank": 6,
+      "decision": "deferred",
+      "summary": "shutdown() must fail loudly when the worker thread outlives its join instead of returning success",
+      "expected_effect": "perf_index = 1.000 exactly. Not a projection: benchmarks/bench_gate.py imports and constructs only the synchronous LLMEngine (:66, :219), scripts/run_gate.py does not import mini_vllm at all, and AsyncLLMEngine is constructed solely at mini_vllm/server/cli.py:87 for the HTTP server. No line in the d"
+    },
+    {
+      "proposal_id": "prefill-sched-160658",
+      "agent": "prefill-sched",
+      "rank": 7,
+      "decision": "deferred",
+      "summary": "CLOSED_DOORS row #16 (docs-only, price exactly 1.000, no gate slot claimed): the live question 'is a 512-token prefill split or delayed for no reason' answers NO on source at HEAD (2048-token budget vs one 512-token admission, one batched SDPA, 16-iteration slot_mapping loop, zero CPU synchronize, 99.974% of the prefill step is forward_ms), and the single measurable unnecessary prefill cost - the 5.04 ms dense KV-mirror fill that prefill_512 writes and never reads - is 22.34x short of the 112.57922100445816 ms a prefill-only 1.03 needs and net-negative if deferred (b8 pays 28.16 ms in its decode window, net index 0.995437023891831), so the lane stays closed with a sharpened bound (0.220623 ms/step, prefill-only ceiling 1.000055438786775)",
+      "expected_effect": "{\"decode_b1\": \"1.000\", \"decode_b8\": \"1.000\", \"prefill_512\": \"1.000\", \"perf_index\": \"1.000\", \"justification\": \"Exactly 1.000, by construction: the diff is prose in a registry file that no code path reads (grep over mini_vllm/, tests/, benchmarks/, scripts/ finds no reader of docs/CLOSED_DOORS.md exce"
+    },
+    {
+      "proposal_id": "attn-kv-160658",
+      "agent": "attn-kv",
+      "rank": 8,
+      "decision": "deferred",
+      "summary": "Add a slot-provenance invariant test for block_table->KV slot mapping across the 32-token boundary with a live prefix-cache owner",
+      "expected_effect": "1.000 -- test-only, nothing on the timed path: `benchmarks/bench_gate.py` drives `mini_vllm/engine/llm_engine.py` and never imports `tests/`, so `decode_b1`, `decode_b8` and `prefill_512` are byte-identical. No arithmetic is possible or claimed."
+    }
+  ],
+  "deferred_findings": [
+    "api-server-160658 (rank 2, queue head): stop/stop_token_ids are unbounded in protocol.py:24-25,68-69 and only stringified at sampling_params.py:133-134; the resulting list is scanned once per generated token (scheduler.py:154) and set()-rebuilt per row per step (model_runner.py:622-624), with detokenizer.py:121-123 doing one str.find per stop string per token. Measured: 9.1 ms per 1e6-id membership call, 47.5 ms per set() rebuild, 245 ms per 1e6 stop strings, against a 61.4 ms b1 / 99.5 ms b8 step. Reachable by one ordinary POST; deferred only because a stall is recoverable and A14's false certificate is not.",
+    "gemm-linear-160658 (rank 3): bound token ids at LLMEngine.add_request (llm_engine.py:72-84) - the choke point that also covers the documented LLM.generate Python API. Deferred because the queue-head kill it closes is not reachable on the shipped checkpoint: tokenizer.json max id 151668 < config vocab_size 151936 (measured this cycle), so only an explicit id list can index past F.embedding, and that shape is already refused at api_server.py:351-371.",
+    "decode-sampling-160658 (rank 4): pin the timed instrument (bench_gate.py:222-246 literals, :151-155 greedy/ignore_eos) so an edit cannot silently move the denominators every future certificate is compared against; test-only.",
+    "memory-capacity-160658 (rank 5): third submission of available_memory_bytes(device=None) (platform.py:168/176) + the 3-line KV-mirror clamp (model_runner.py:291); byte-identical at 256 blocks, first cliff 44.76x below the measured residual, and the failure is a loud exit-137 at first mirror write.",
+    "runtime-threads-160658 (rank 6): async_engine.py:258-261 awaits Thread.join via run_in_executor and never consults is_alive(), so shutdown() reports success while the worker is still running; gate-inert (AsyncLLMEngine exists only at server/cli.py:87).",
+    "prefill-sched-160658 (rank 7): CLOSED_DOORS row #16, now with the live question answered on source - a 512-token prefill is never split (scheduler.py:78-94), finishes in one step (:149-151), and the whole prefill-window host cost is 0.220623 ms of 1326.67 ms.",
+    "attn-kv-160658 (rank 8): fifth clean scan - 65,305 slot checks over 9 staggered block_size=32 workloads, 804 prefix hits, 2 scenarios at ref_count>1, 0 wrong slots, 0 free-block leaks, with a one-character mutant proving the proposed pin is not vacuous. Test-only."
+  ],
+  "reason": "No perf claim; the round closed the last unbound identity in the evidence chain. Before A14, a ledger row's stamped run_id and the artifact it cites were written by the same function and never compared, so `--comparison gates/172002/comparison.json --run-id 160658` produced a row whose only witness measured another cycle, and every arm passed it: A10 resolves the path, A12 compares the row with the artifact it cites (a copied row agrees by construction), A11 replays the row against itself, and A13 joins by a run_id written from the row. Because the ledger is append-only and the row freezes into versions/vNNN, that substitution is unrecoverable, and the publish chain already refuses it (prelease_publish.py:365-379) - the fix is the same binding at creation time. Coverage is also the widest of any arm: 103 cited rows versus A12's 1 and A13's 8. No gate was run because no proposal requested one and none could pass one: all eight priced their single variable at exactly 1.000, and A14 lives in two scripts no timed path imports, so a 4-round gate could only sample the 0.9694-1.0290 A/A null band.",
+  "notes": "966 -> 973 tests (+7: 5 red on the base scripts, 2 green-on-base guards), full suite green twice on the patched tree; red-before re-measured independently by the TL on the real tree (both scripts restored with `git checkout HEAD --`, sha256 verified, then re-applied from saved copies and sha256 re-verified). Timed path untouched (see timed_path_proof). Accuracy corpus untouched: the 12/12 case set and benchmarks/golden/** are byte-identical, so accuracy was not re-run and the standing 12/12 carries. Two recorded corrections to earlier verdicts: the api-server-154905 kill path is live in code but NOT reachable on the shipped checkpoint (tokenizer.json max id 151668 < config vocab_size 151936, measured), and the archive's printed output grows from A13's 23 lines to 24 with the new identity line. changed_files lists the round's own change plus its gate artifacts; record_ledger.py and prelease_publish.py additionally regenerate the derived bookkeeping (benchmarks/ledger/160658.json, gate_registry.json, GATE_REGISTRY.md, PERF_TREND.md, figs/, dashboard/) from that same data.",
+  "recorded_at": "2026-12-01T16:18:26.153761+08:00"
+}

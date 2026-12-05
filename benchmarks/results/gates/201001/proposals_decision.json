@@ -1,0 +1,40 @@
+{
+ "approved": {
+  "id": "201001-trend-report-projection",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "1 report considered, 3750 values re-derived from the ledger, 3750 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_trend_report.py"
+   ],
+   "predicate": "the | # | run_id | table in PERF_TREND.md must have one row per ledger entry in (created_at, run_id) order, and each row's number, run_id, created_at, decision, perf_index, B1/B8 base->cand pair, prefill pair and accuracy must equal the ledger row it names; the summary block's accepted/total must equal the bundle count and the ledger row count, its cumulative chain the newest bundle's cumulative, and its latest B1/B8/prefill the newest bundle's own case candidates",
+   "tests_added": 9
+  },
+  "single_variable": "whether the trend report is a projection of the ledger rows it prints, or is trusted as a page that only agrees with its own last write",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (3750/3750), one code, and the only page showing the whole history at once had no reader.",
+  "why": "make_trend.py is the sole writer and prelease_publish refreshes it on every publish; nothing re-read a single cell, so a stale or hand-edited history still summed to a coherent page."
+ },
+ "base_sha": "8330056",
+ "branch": "bench-dev-improved-201001-agent1",
+ "carried": {
+  "accepted-rederived-not-bound": "dashboard.json's per-row 'cumulative' and its accepted/pending classification stay unbound rather than duplicating make_dashboard's re-derivation; A22 binds the ledger's own fields.",
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive.",
+  "unread-board-body": "dashboard.html's per-case panels and charts stay unparsed (A13 badge+vcard, A21 six cells); dashboard.json's versions[] block is still unbound.",
+  "unread-trend-prose": "A23 binds the summary block and every table row; the report's prose sections above the table are not parsed."
+ },
+ "cycle": "201001",
+ "filed": [
+  "201001-trend-report-projection"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "201001",
+ "tl_signoff": "agent1 (TL)"
+}

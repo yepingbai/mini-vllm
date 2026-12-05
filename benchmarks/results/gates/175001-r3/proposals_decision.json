@@ -1,0 +1,40 @@
+{
+  "approved": {
+    "id": "175001-baselineref",
+    "kind": "release-safety",
+    "landed": {
+      "archive": "2 recorded rows (v008, v011) both say prerelease and match their manifests; 9 fall back to the literal; check_evidence RESULT: PASS",
+      "commit": "18f8369",
+      "files": [
+        "benchmarks/make_dashboard.py",
+        "scripts/version_snapshot.py",
+        "scripts/check_evidence.py",
+        "tests/test_version_snapshot_baseline_ref.py"
+      ],
+      "predicate": "the frozen baseline_ref comes from the row's provenance.argv when recorded and A13 reports a bundle that names a different one",
+      "tests_added": 7
+    },
+    "single_variable": "whether the frozen bundle names the baseline its ratios were measured against, or the literal the writer was compiled with",
+    "tl_approval": "approved as the cycle's single construction; the lane showed baseline_ref was a writer literal no checker read, that the row's argv records the flag for the two rows that have it, that both already agree, and that 216 affected tests stay green.",
+    "why": "The fourth and last field the bundle asserts about itself rather than about the row: after the shas, the approval citation and the gate bar, baseline_ref is the remaining one that is re-derivable from the row. A ratio is only meaningful against a named baseline, so a bundle that names the wrong one misattributes the comparison the merge rested on."
+  },
+  "base_sha": "7347b0a",
+  "branch": "bench-dev-improved-175001-r3-agent1",
+  "carried": {
+    "binding-belongs-in-check_evidence": "the approval sweep still reports through publish; its durable home is a check_evidence id with a legacy/modern split and a count contract over 400 rows.",
+    "full-candidate-sha": "load_cycles truncates the sha to 8 chars for display and the bundle inherits the truncation; storing the full sha needs a schema era for the 11 frozen v1 bundles.",
+    "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+    "record-ledger-blank-proposal": "the writer still defaults --proposal-id to \"\"; the freeze refuses an accepted row with one.",
+    "unchecked-manifest-fields": "reason, contract and files are still copied with no reader: reason is free prose truncated to 600, and contract/files are writer constants the row does not record, so none can be re-derived."
+  },
+  "cycle": "175001-r3",
+  "filed": [
+    "175001-baselineref"
+  ],
+  "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "lane_count": 1,
+  "not_filed": [],
+  "rejected": {},
+  "run_id": "175001-r3",
+  "tl_signoff": "agent1 (TL)"
+}

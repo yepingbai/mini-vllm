@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "160003-r2",
+  "created_at": "2026-12-02T16:04:45+0800",
+  "branch": "bench-dev-improved-160003-r2-agent1",
+  "proposal_id": "sched-154122",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:sched-154122 carried from 154122; single variable; re-verified in-repo this cycle",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "Correctness landing at the request boundary (no_gate, no gate burned): prompt token ids were never checked for integrality, so a fractional id was silently truncated by torch.tensor(dtype=torch.int64) -- the engine answered the completion for a prompt the caller never sent -- and one NaN id passed the range guard, raised inside prepare_prefill after the scheduler charged its blocks, and left a sequence stranded with no detokenizer, wedging every later generate() with KeyError. Now refused with a named ValueError in Sequence.__init__. Red first: 4 failed / 1 passed unpatched, 5 passed patched; full suite 1112 passed. perf_index 1.0: one isinstance loop per admitted request, off the decode loop.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/160003-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "run_id": "233002",
+  "created_at": "2026-12-02T23:38:32+0800",
+  "branch": "bench-dev-improved-233002-agent1",
+  "proposal_id": "d233002",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:d233002",
+  "tl_signoff": "APPROVED:d233002",
+  "decision": "rejected",
+  "reason": "The loader narrowed its own rank's window out of whatever tensor the checkpoint held, so a checkpoint already sharded for a smaller world size loaded a legal-looking but foreign window on the low ranks at exit code 0. At W=4 with a C=2 file, ranks 0-1 returned normally holding the wrong half of the projection (relative error 1.265/1.417 column, 1.347/1.739 row, reproduced on this round's tree) while ranks 2-3 died inside the narrow -- one class of silent weight corruption, and a checkpoint-sharded-at-the-wrong-degree is exactly the mistake a user makes without knowing. The fix cross-checks the shapes from BEFORE the narrow, where the ratio is still visible: span = world * dst_dim / checkpoint_dim on the single differing dimension. span 1 is the normal unsharded checkpoint, span world is indistinguishable from a parameter that happens to be that small, and an integer span strictly between them is refused by name. A non-integral ratio, zero or multiple differing dimensions (replicated tensors, 1-D row-parallel bias) and world <= 1 are silent, so nothing the loader previously accepted legitimately is refused. perf_index is recorded at parity 1.0 and the gate was deliberately not run: the check runs inside load_model only, before any timed step, so the measured loop is byte-identical. What is certified instead is that the guard cannot misfire on a real checkpoint -- check_accuracy.py on Qwen3-0.6B is 12/12 exact with token_agreement 1.0000, which requires the real unsharded file to load bit-identically through the new check.",
+  "notes": "no_gate sentinel: loader tensor-parallel span contract. Scope: mini_vllm/utils/loader.py (+61) and tests/test_loader_tp_span.py (+9 tests, 3 red at base). Design as verified by the lane this round, including two traps it found in the carried plan: dst_dim must be read from the destination SHARD VIEW, never from the fused parameter, or every legal packed projection at tp>1 is falsely refused (pinned by test_an_unsharded_packed_checkpoint_still_loads_at_tp4); and the check must stay silent when the ratio is non-integral or the shapes cannot answer, rather than assuming a sharding scheme. The carried 'span == world is a legal checkpoint' claim is only half right and is now documented honestly: at span == world the shapes are identical to the destination's, so it cannot be distinguished from a small full parameter; it is left alone because the narrow still refuses it on every rank above 0. RESIDUAL, disclosed and not introduced by this round: a tp=world pre-sharded file handed to the wrong rank still loads (rank 0 reading another rank's shard reproduces relative error 3.097 at exit 0 on BASE and on the candidate). Shapes alone cannot see file identity -- closing that needs a per-rank filename or a shard manifest, which is a separate change and is left on the queue. Verified: full suite 1300 passed; 3 of the 9 new tests are red at base (loader.py reverted) because the silent ranks load instead of raising; accuracy 12/12 exact on candidate 8ca45db. Gate deliberately not run -- load-time validation only, no timed-path code, so a 4-round gate would record noise. Hand-off in order: f233002 additive decode-TTFT corroboration rule (0/4 accepted rows and 0/52 archived artifacts flip), c233002 /v1/detokenize unbounded ids (500 for negative and for 2**70, empty text for ids >= vocab), h233002 chat message tool_calls/name dropped at api_server.py:143, e233002 async /metrics never refreshed on the abort path (fix and its regression test both missing). Abstained: a233002 (1.03 would need a >=41.6% cut of a 7% phase), b233002 (perf_index is the geometric mean of the three cases, so a prefill-only lever needs prefill_512 >= 1.0927 and the archived table tops out at 1.0583), g233002 (every capacity bound already exact).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/233002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": null,
+    "git_commit": "8ca45db24753c2e5343a0ad58156ae4d6753e657",
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": 0
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null,
+  "timed_path_untouched": true,
+  "changed_files": [
+    "mini_vllm/utils/loader.py",
+    "tests/test_loader_tp_span.py",
+    "benchmarks/results/gates/233002/no_gate.json",
+    "benchmarks/results/gates/233002/accuracy.json",
+    "benchmarks/results/gates/233002/pytest.json",
+    "benchmarks/ledger/233002.json"
+  ],
+  "candidate_changed_files": [
+    "mini_vllm/utils/loader.py",
+    "tests/test_loader_tp_span.py"
+  ],
+  "test_suite": {
+    "passed": 1300,
+    "failed": 0,
+    "baseline": 1291,
+    "raw": "1300 passed, 1 warning in 43.6s",
+    "artifact": "benchmarks/results/gates/233002/pytest.json"
+  }
+}

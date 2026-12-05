@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "120335",
+  "created_at": "2026-12-02T12:12:08+0800",
+  "branch": "bench-dev-improved-120335-agent1",
+  "proposal_id": "120335-meth-post-freeze-draws",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:120335-meth-post-freeze-draws",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "Timeout on the construction box: T+6 expired before the 8th lane reported, so the one approved (archive-only) proposal - meth's additive post_freeze_same_sha - was not built and is carried forward; 7 of 8 lanes returned no_proposal and the ceiling map did not move; tree byte-identical to 919b986, no gate invoked, no merge.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/120335/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

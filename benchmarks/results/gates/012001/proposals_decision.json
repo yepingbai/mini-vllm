@@ -1,0 +1,45 @@
+{
+ "run_id": "012001",
+ "cycle": "012001",
+ "branch": "bench-dev-improved-012001-agent1",
+ "base_sha": "c1bc52d",
+ "lane_count": 1,
+ "filed": [
+  "012001-registry-g4-tallies"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "012001-registry-g4-tallies",
+  "kind": "release-safety",
+  "single_variable": "whether the four G4 headline numbers and the violation list benchmarks/results/gate_registry.json publishes about itself -- how many rows are measured, how many of those move, how many rows move at all, how many move true -> false, and which rows it says break its invariant -- are recounted from the entries in the same file, or trusted because --check compares the file to a rebuild with the writer's own code -- six tests covering a clean recount, a moved headline, an omitted violation, a listed row that breaks nothing, an exemption for a row that does not exist and a missing registry, no measurement.",
+  "why": "A45 binds each registry entry to its ledger row and A46 recounts the tallies that follow from (decision, status). Four more headline numbers in the same summary follow from the two G4 columns -- measured_entries, measured_entries_that_move, moves, true_to_false -- and the invariant block publishes the list of rows it says break its rule plus the exemption list that excuses them. All of it is arithmetic over entries that carry the columns, and nothing re-derives any of it: --check compares the file against a rebuild with the writer's own code, so a registry whose rows are right but whose G4 headlines or violation list are not would be published and pass. This is the registry's own claim about itself, the defect class this lane has been mining.",
+  "tl_approval": "approved as the cycle's single construction; A45 pins the rows and A46 the status tallies, this pins the G4 numbers and the violation list printed beside them.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_registry_g4_tallies.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 6,
+   "predicate": "summary.measured_entries, measured_entries_that_move, moves and true_to_false must each equal a recount over the entries' metrics/recorded_g4/structural_g4 columns; invariant.violations must equal exactly the non-exempt entries recorded true with empty metrics; and every exempted run id must be a row of the registry, listed once",
+   "archive": "1 registry, 30 G4 values compared with the rows they count, 30 matched, 0 unreadable; registry-tallies 36/36, registry-projection 1340/1340 and registry-digest 1/1 unchanged; check_evidence RESULT: PASS, 0 errors, 21 warnings (unchanged)"
+  }
+ },
+ "carried": {
+  "registry-status-classification": "A45 binds identity and A46 recounts statuses, but measured_clean/measured_unstable/not_assessed stays the writer's own classifier.",
+  "registry-column-types": "A47 recounts the G4 numbers a row publishes; whether the row's own recorded_g4/structural_g4 columns were derived correctly is the writer's derivation.",
+  "bundle-freeze-mechanism": "A41 can only report: a bundle is frozen at accept time.",
+  "metrics-identity-frozen": "A43 cannot repair a bundle it reports for the same reason.",
+  "artifact-prose-unread": "A42 reads one sentence pattern; other prose in an artifact stays unread.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+  "rowclaim-immutable": "A42 can only WARN: ledger rows are immutable.",
+  "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically still passes.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant.",
+  "empty-reason-rows": "85 of 445 rows carry no reason at all, so the reason arm only proves the page printed nothing."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "run_id": "122800",
+  "created_at": "2026-11-30T12:38:12+0800",
+  "branch": "bench-dev-improved-122800-agent1",
+  "proposal_id": "release-docs-122800-closed-doors-head-arithmetic",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:release-docs-122800-closed-doors-head-arithmetic",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "doc-only CLOSED_DOORS registry + head-arithmetic correction; cannot move perf_index by construction, burned the gate as the 7th same-code null draw",
+  "notes": "8 lanes, 1 approval (release-122 docs), 2 perf proposals rejected as CLOSED_DOORS #5 re-proposals (head-panel-122 index 1.019 from a 3.42 ms pair, head-alt-122 1.0113 from a 2.0-2.1 ms pair; both < the 1.03 bar, and head-alt-122's torch.sum floor 9.22-9.53 ms = 67.5 GB/s proves the panel bmm is already at 97-100% of achievable read bandwidth), 5 abstains (attn-122 ceiling 1.6% on b8, samp-122 tail ceiling 1.0081, mem-122 THP 1.0155 already closed, method-122 estimator work is a speech-act on the metric definition and needs its own proposal), 1 non-perf correctness deliverable deferred (correct-122 test_lm_head_last_token.py, 4 tests, mutation-verified; embed_head prefill last-token selection has zero test coverage). Delivered: docs/CLOSED_DOORS.md with 13 measured dead ends + reopen rule (new measurement must EXCEED the row ceiling, raw JSON in gates/<run>/, b1 normalized by 1000/decode_tok_s = 63.4455 ms not 62.8 ms, absolute ms not comparable across load) and 2 corrections in docs/SCHEDULED_CYCLE_PROMPT.md: the head-at-the-wall row now says 8/16 panels = b1 +3.2-5.4%, index 1.011-1.019 (was '+4.7%, 1.019'), and the paragraph that claimed the head was already at 64.6 GB/s vs a 63.1 GB/s wall is replaced by the measured 52.4-53.5 GB/s for shipped 4 panels -> 63.5-65.0 for 8/16 and the 67.5 GB/s torch.sum floor; the old 64.6 GB/s is a FLOOR (0.6223 GB / 9.63 ms), not a measurement, and is marked void. Also recorded as deferred separate proposals (not fixed here because they change gate semantics): RELEASE_STANDARD:201 requires every round geomean > 1.0 while run_gate.py:213-218 only requires median(round) > 1.0, and the per-round paired-geomean estimator (1.9pp) vs pooled-median (2.6pp). Gate: perf_index 1.0128756843559223, rounds 0.9952/1.0076/1.0038/1.0055, per-case ratios b8 1.01613, b1 1.00585, prefill 1.01777, accuracy 12/12 exact, all CVs <= 4.8%, loadavg 4.9-6.0 from 14 other users on the box (uncontrolled). This is the 7th same-code A/A draw: 0.9695/1.0074/1.0076/1.0129/1.0146/1.0189/1.0290 -> n=7 mean 1.00856, sample sd 1.874pp (population 1.735pp); the null centre stays ~1.009 and 0 of 7 draws reached 1.03, so a doc-only branch confirms the estimator band and burns no real signal. Not merged into prerelease as a perf change (perf_index < 1.03) but the docs+ledger artifacts are committed to prerelease as release engineering, same as 120804.",
+  "perf_index": 1.0128756843559223,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "b84cb812df98237e469f295fa7c85c505e74c6d0",
+    "branch": "bench-dev-improved-122800-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "478c906459fc34280e22e30eb6600cbf31302f9b",
+    "worktree": "/tmp/mini-vllm-baseline-ybcldoea/repo"
+  },
+  "metrics": {
+    "decode_b8": {
+      "baseline": {
+        "out_tok_s": 28.18442390452377,
+        "decode_tok_s": 71.94638944047287,
+        "primary_tok_s": 71.94638944047287,
+        "primary_tok_s_values": [
+          70.51329116376931,
+          69.1943769719695,
+          73.12148439398412,
+          74.49646796518327,
+          70.57083719778474,
+          70.77129448696162,
+          73.32201664498136,
+          74.81029664319387
+        ],
+        "primary_tok_s_cv": 0.027165354073693502,
+        "ttft_p50_ms": 2843.494080938399,
+        "ttft_values": [
+          2752.239031717181,
+          2699.0552321076393,
+          2704.8316597938538,
+          2751.8989965319633,
+          2934.7491301596165,
+          2974.449750036001,
+          3016.779702156782,
+          3028.417883440852
+        ],
+        "ttft_cv": 0.04708830318884402,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 27.622036011142832,
+        "decode_tok_s": 73.10603189795502,
+        "primary_tok_s": 73.10603189795502,
+        "primary_tok_s_values": [
+          69.08889213128063,
+          69.29690198636735,
+          73.44577804739858,
+          73.3567913647032,
+          73.03181709382724,
+          69.87937500187716,
+          73.1802467020828,
+          74.3601774979468
+        ],
+        "primary_tok_s_cv": 0.027891121534476197,
+        "ttft_p50_ms": 2975.27520917356,
+        "ttft_values": [
+          2934.6576500684023,
+          2996.418848633766,
+          3002.0673498511314,
+          3016.6009347885847,
+          2841.500945389271,
+          2903.834020718932,
+          2992.2370705753565,
+          2958.313347771764
+        ],
+        "ttft_cv": 0.018925620418313315,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0161181466714408
+    },
+    "decode_b1": {
+      "baseline": {
+        "out_tok_s": 11.878593219264292,
+        "decode_tok_s": 16.393546061171776,
+        "primary_tok_s": 16.393546061171776,
+        "primary_tok_s_values": [
+          16.871032437176652,
+          16.88732763858759,
+          15.671132087329717,
+          15.9160596851669,
+          17.054977954492184,
+          17.092556177208916,
+          15.68179275750356,
+          15.783974112338992
+        ],
+        "primary_tok_s_cv": 0.03754220612782094,
+        "ttft_p50_ms": 431.2318852171302,
+        "ttft_values": [
+          428.9583694189787,
+          429.9560934305191,
+          434.84376557171345,
+          434.55599434673786,
+          426.11000314354897,
+          420.17611861228943,
+          432.50767700374126,
+          435.42544543743134
+        ],
+        "ttft_cv": 0.011380688479831558,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 12.11064286889138,
+        "decode_tok_s": 16.490473175292138,
+        "primary_tok_s": 16.490473175292138,
+        "primary_tok_s_values": [
+          17.10795511455322,
+          17.057675023346146,
+          15.899916320861195,
+          15.923271327238126,
+          17.135866545215833,
+          17.142081417426954,
+          15.743055196136282,
+          15.904985972813911
+        ],
+        "primary_tok_s_cv": 0.037848763946695556,
+        "ttft_p50_ms": 416.94191750139,
+        "ttft_values": [
+          413.21546398103237,
+          419.52136904001236,
+          400.7607400417328,
+          419.45564560592175,
+          414.4281893968582,
+          408.1147611141205,
+          422.00939916074276,
+          422.2219865769148
+        ],
+        "ttft_cv": 0.016938629947044145,
+        "samples": 8
+      },
+      "ratio_tok_s": 1.0059125166549496
+    },
+    "prefill_512": {
+      "baseline": {
+        "out_tok_s": 0.7353368131365363,
+        "decode_tok_s": null,
+        "primary_tok_s": 0.7353368131365363,
+        "primary_tok_s_values": [
+          0.7827970787072219,
+          0.737136789222959,
+          0.7216709511810359,
+          0.729531215114936,
+          0.7335368370501136,
+          0.7685884780403656,
+          0.7306599692687827,
+          0.743717519712505
+        ],
+        "primary_tok_s_cv": 0.02669034749724417,
+        "ttft_p50_ms": 1359.9251611158252,
+        "ttft_values": [
+          1277.4663195014,
+          1356.5961979329586,
+          1385.669071227312,
+          1370.7395289093256,
+          1363.2541242986917,
+          1301.0820411145687,
+          1368.6214964836836,
+          1344.5919658988714
+        ],
+        "ttft_cv": 0.02603456591080258,
+        "samples": 8
+      },
+      "candidate": {
+        "out_tok_s": 0.7475633558864225,
+        "decode_tok_s": null,
+        "primary_tok_s": 0.7475633558864225,
+        "primary_tok_s_values": [
+          0.742545930752171,
+          0.7507702979390793,
+          0.7365723882273331,
+          0.7451059393411184,
+          0.7481393508991422,
+          0.7481073961516886,
+          0.7470193156211565,
+          0.7491979442636136
+        ],
+        "primary_tok_s_cv": 0.005699789132341468,
+        "ttft_p50_ms": 1337.676176801324,
+        "ttft_values": [
+          1346.7143811285496,
+          1331.961590796709,
+          1357.635885477066,
+          1342.0867640525103,
+          1336.6451524198055,
+          1336.7029186338186,
+          1338.6494349688292,
+          1334.7566686570644
+        ],
+        "ttft_cv": 0.005736731158666795,
+        "samples": 8
+      },
+      "ratio_ttft_base_over_candidate": 1.016632563770182
+    }
+  },
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0
+  },
+  "failure_reasons": [
+    "perf_index=1.013<1.03"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 233.8703899011016
+}

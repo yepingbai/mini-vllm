@@ -1,0 +1,105 @@
+{
+  "cycle": "102416",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-102416-agent1",
+  "base_sha": "fe3d599",
+  "approved_proposal": "none - all 8 lanes returned no_proposal; the TL approved nothing and no production line was written",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "No timing was run this cycle: no proposal was approved, so the tree is byte-identical to prerelease HEAD fe3d599 and the honest expectation is exactly 1.0000. The B8 value quoted is the last measured one (095948, same tree) and is not this cycle's measurement.",
+  "one_variable": "none - the TL approved zero proposals, so this cycle carries no performance variable. The cycle's opening hypothesis (bundle the 231304 huge-page weight arena with an LM-head panel-count change) was ruled ILLEGAL before construction: a two-mechanism commit is a two-variable stack under SCHEDULED_CYCLE_PROMPT.md:8 and TEAM_PROTOCOL.md:89, and the in-repo precedent refuses exactly this shape (084008: 'it changes two files across two lanes ... which is a two-variable stack under the one-variable rule').",
+  "reason": "No single variable can clear perf_index >= 1.03 in this tree. The two halves of the refused bundle measure 1.0177 (huge-page weight arena, gate 231304, b1 1.0329 / b8 1.0247 / prefill 0.9959) and 1.0153 (LM head panels 4->8 on rows==1, fresh probe: b1 head 14.682 -> 12.045 ms = 1.2189, prefill head 14.4 -> 11.81 ms, torch.equal maxdiff 0.0, but b8 must stay at P=4 because P=8 is 1.76x slower at M=8), and neither is admissible alone. Bias-corrected, the arena is 1.0103 against the gate's measured +0.736 pp candidate-side offset (P(fresh 4-round gate >= 1.03) ~ 13%), i.e. inside the <1.02 noise rule, so re-gating it would be a lottery on a known sub-threshold edit - the exact thing 060012 / 061009 / 065006 / 083006 / 084008 refused to do. The highest surviving ceiling is again corr's 1.0296 (decode-dispatch merge: b1*b8 best 1.091479 vs the 1.092618 the bar needs = 0.1044% short), and the rest of the fleet re-measured at sched 1.0050, kv 1.0023 (post-mirror KV surface is 5.62 ms of a 100 ms b8 step), samp 1.0013 (greedy path is already a bare 0.223 ms argmax).",
+  "speed_pass_skipped": "deliberate: no code change, zero timed-path delta, and the only measurable lever is 1.0103 after bias correction, so a gate could only produce a 13% coin flip on an unchanged tree at ~224 s of box time",
+  "proposals": [
+    {
+      "id": "sched-102416-host-path-deletion-bound",
+      "lane": "sched",
+      "verdict": "rejected",
+      "ceiling_index": 1.005,
+      "why": "Call-graph audit at fe3d599 in gate geometry: b1 decode executes schedule -> plan_kv_mirror (early-returns for batch-1, model_runner.py:407-415) -> prepare_decode -> prepare_sample/seeds/bans (greedy no-ops) -> model+compute_logits -> bare argmax -> .tolist() -> postprocess -> reset_context, totalling 0.0771 ms; b8 0.1455 ms; prefill 512 one chunk 0.2638 ms vs 876 ms TTFT. Deleting 100% of the non-forward host path is index 1.0050, 6x-70x short of the 5.38 ms a 1.0927 one-case lever needs.",
+      "proposal_json": "/data/home/lucasbai/dsh_output/cycle-102416/sched/proposal.json"
+    },
+    {
+      "id": "kv-102416-post-mirror-residual",
+      "lane": "kv",
+      "verdict": "rejected",
+      "ceiling_index": 1.0023,
+      "why": "The b8 residual after the already-shipped dense mirror is 200.7 us/layer (view 16.1 + SDPA 184.6) x 28 = 5.62 ms of ~100 ms = 5.6%; deleting that entire block (impossible, it computes the model) is 1.0595 on the case = index 1.0194. The largest unclosed single variable - skipping the redundant paged KV scatter while the mirror is live, 5.33 ms/step - is also unsound because _rebuild_mirror_row sources from the paged cache it would stop writing. b1 attention is 3.45% against a 0.53 ms floor, prefill takes is_causal=True with mask=None, and #13/#8 stay closed.",
+      "proposal_json": "/data/home/lucasbai/dsh_output/cycle-102416/kv/proposal.json"
+    },
+    {
+      "id": "lin-102416-head-panels-rows1",
+      "lane": "lin",
+      "verdict": "rejected",
+      "ceiling_index": 1.0153,
+      "why": "Fresh probe (interleaved, median of 7, threads 8, real 0.6223 GB [151936,1024] fp32 head): M=1 P=4 14.682 ms -> P=8 12.045 ms = 1.2189 (42.4 -> 51.7 GB/s) and torch.equal maxdiff 0.0, but M=8 P=8 is 1.76x SLOWER (20.222 -> 35.606 ms) so b8 must keep P=4. Step-level: b1 r=1.0434, b8 1.000, prefill 1.00296 => perf_index 1.0153 (range 1.0095-1.0157). The one-case bar needs the b1 step at 58.063 ms, i.e. 5.382 ms off a 12.045 ms head, which would leave 9.02 ms for 0.6223 GB - below the 9.29-9.86 ms read wall, so it is physically impossible; even the unattainable head-at-read-floor ceiling is index 1.0374*.",
+      "proposal_json": "/data/home/lucasbai/dsh_output/cycle-102416/lin/proposal.json"
+    },
+    {
+      "id": "mem-102416-arena-do-not-regate",
+      "lane": "mem",
+      "verdict": "rejected",
+      "ceiling_index": 1.0103,
+      "why": "70d9880 exists and is NOT stale - its parent d08285e is the merge-base with fe3d599 (fe3d599 is 37 commits ahead) and a read-only git merge-tree shows 0 conflicts, so cherry-pick --no-commit would apply cleanly. But the gate already ran: 231304 measured 1.0177 raw = 1.0103 after dividing out the +0.736 pp candidate-side bias, i.e. -1.92% (-1.97 pp) under the bar and only +0.59 sd over the A/A null. The prefill arm 0.9959 is noise (0.41 pp vs 1.78%/0.95% CVs, signs inconsistent per round) and clears its 0.95 floor. No re-gate: sub-threshold precedent 060012/061009/065006/083006, and 231304's own baseline was d08285e, so on fe3d599 - where 2753a9a made prefill ~36% faster - even 1.0177 is no longer quotable as a prior.",
+      "proposal_json": "/data/home/lucasbai/dsh_output/cycle-102416/mem/proposal.json"
+    },
+    {
+      "id": "samp-102416-bare-argmax-floor",
+      "lane": "samp",
+      "verdict": "rejected",
+      "ceiling_index": 1.0013,
+      "why": "The gate-time path is proven by reading code, not inference: bench_gate.py:152 sets temperature=0.0 + ignore_eos=True, model_runner.run() issues one sampler call, repetition_penalties are all 1.0 (sampler.py:43 early return), prepare_bans returns (None,None), .float() is an identity and sampler.py:135-136 returns logits.argmax(dim=-1) over <= 16 x 151936 fp32. Measured 0.2229 ms (M=1) / 0.2264 ms (M=8), removable 0.140 ms of a 63.4455 ms step = index 1.00126; chunked/max-eq/flat alternatives are 1.6x/2.5x/7.5x slower, and deleting the entire post-head tail is still only 1.00454.",
+      "proposal_json": "/data/home/lucasbai/dsh_output/cycle-102416/samp/proposal.json"
+    },
+    {
+      "id": "meth-102416-bundle-ruling-and-noise-floor",
+      "lane": "meth",
+      "verdict": "rejected",
+      "ceiling_index": 1.0,
+      "why": "Ruling 1 - bundles are ILLEGAL: SCHEDULED_CYCLE_PROMPT.md:8 '一轮只允许一个性能变量', TEAM_PROTOCOL.md:89 '单一变量', and 084008 rejected a two-lane commit verbatim as 'a two-variable stack under the one-variable rule'. Ruling 2 - noise floor: sd 1.75 pp is already a between-gate sd of a whole 4-round reading (no sqrt-4 division; 231304's within-gate per-round sd is 0.97 pp and the +0.7% role offset is a per-gate constant), so the bias-corrected arena expectation is 1.01026 and z = (1.03-1.0103)/0.0175 = 1.128 => P(pass) = 12.97% (band 11-19%). Ruling 3 - a sub-threshold candidate must not burn a gate (060012/061009/065006/083006). Exits: an explicitly authorised stack cycle or RELEASE_STANDARD 3.3 numerics - neither may be taken without human authorisation, which SCHEDULED_CYCLE_PROMPT.md:48 forbids this cycle to request.",
+      "proposal_json": "/data/home/lucasbai/dsh_output/cycle-102416/meth/proposal.json"
+    },
+    {
+      "id": "corr-102416-arena-bitexact-and-ceiling",
+      "lane": "corr",
+      "verdict": "rejected",
+      "ceiling_index": 1.0296,
+      "why": "The arena is bit-exact by construction (one fp32 torch.empty arena, element-wise copy_ into same-shape C-order views, p.data re-pointed; every param in the repo is torch.empty/torch.ones so dtype and strides are reproduced; tied lm_head/embed_tokens collide into one group and keep data_ptr identity) and gate 231304 confirms max|after-before| = 0.0 over 227 params, exact 12/12, token_agreement 1.0 - so the remaining risk is pointer-alignment-only and unobserved. No correctness-only change is landable: a corr-only diff is 1.0000 by construction and there is no accepted perf commit to ride (233439/234227/235754/235932 precedent; the only working shape is the 091641 rider). #14's ceiling is unchanged at 1.0296 (1.091479 vs 1.092618, 0.1044% short).",
+      "proposal_json": "/data/home/lucasbai/dsh_output/cycle-102416/corr/proposal.json"
+    },
+    {
+      "id": "rel-102416-inflight-sentinel-still-queued",
+      "lane": "rel",
+      "verdict": "rejected",
+      "ceiling_index": 1.0,
+      "why": "The deferred check_evidence.py in-flight fix (dsh_output/cycle-101136/rel/patch/check_evidence_inflight.diff, now +52/-1) still applies cleanly on fe3d599 (git apply --check exit 0, zero fuzz) with no drift - the defect line ':1345 if since and cyc < since:' is verbatim before and after. It is still not landable: its precondition is a cycle that itself reaches perf_index >= 1.03 before the gate run, and this cycle is 1.0000 by construction, so the patch stays queued for the first cycle that clears the bar.",
+      "proposal_json": "/data/home/lucasbai/dsh_output/cycle-102416/rel/proposal.json"
+    }
+  ],
+  "changed_files": [],
+  "timed_path_untouched": true,
+  "timed_path_proof": "git status --porcelain is empty at fe3d599 on bench-dev-improved-102416-agent1: `git diff --stat prerelease` is empty and no file under mini_vllm/ benchmarks/ scripts/ tests/ was written this cycle. The eight lanes were read-only by contract and each reported `git status --porcelain` empty; the only writes in the whole cycle are under /data/home/lucasbai/dsh_output/cycle-102416/<lane>/ plus this evidence directory.",
+  "correctness_evidence": "994 passed / 0 failed / 0 errors in 37.14s on prerelease HEAD fe3d599 (python -m pytest tests/ -q -p no:cacheprovider); no test was added, weakened or skipped this cycle because no code changed. No accuracy arm was run: with zero timed-path delta the 12/12 result on prerelease is unchanged by construction.",
+  "test_suite": {
+    "result": "994 passed, 1 warning in 37.14s",
+    "passed": 994,
+    "failed": 0,
+    "errors": 0,
+    "baseline": 994,
+    "delta": 0,
+    "note": "unchanged tree: 994 is the same suite that fe3d599 shipped, re-run this cycle rather than quoted"
+  },
+  "deferred_findings": [
+    "STRUCTURAL, third cycle in a row: 095948, 101136 and 102416 all closed with no gate because no single variable reaches 1.03. The measured inventory is now exhausted to within noise - every lane's whole-surface ceiling is known (corr 1.0296, kv 1.0194 as an impossible upper bound, lin 1.0153, mem 1.0103 bias-corrected, sched 1.0050, samp 1.0013) and the only combinations that would clear the bar are bundles, which 084008 forbids. The remaining exits are (a) an explicitly authorised STACK CYCLE (083006 notes: 'either authorise one explicit stack cycle'), which requires amending SCHEDULED_CYCLE_PROMPT.md:8, or (b) a RELEASE_STANDARD 3.3 numerics change (token_agreement >= 98%, exact_match >= 10/12), which needs a 50-prompt task eval that a 6-minute construction budget cannot run. Neither may be taken unilaterally; SCHEDULED_CYCLE_PROMPT.md:48 forbids requesting approval, so the cycle must keep reporting rejected until a human amends the contract. This should be read as a contract/saturation fact, not bad luck.",
+    "mem-102416 closed-door errata (still open): CLOSED_DOORS #9 records the huge-page weight arena at 1.004 (the 074008/115006 rerun) while 231304 measured the same variable at 1.0177 and 102416 re-derived it as 1.0103 after the +0.736 pp bias. Both numbers are below the bar, but the registry line understates the arena by 1.4 pp and will keep attracting proposals.",
+    "lin-102416 new measurement worth keeping: for the 0.6223 GB LM head, panels 4->8 is a 1.2189 win at M=1 and a 1.76x LOSS at M=8, and the win is torch.equal bit-exact at M=1. Any future cycle that needs b1 must keep the M=8 branch at P=4; anything else regresses b8.",
+    "corr-102416 latent hazard in 70d9880, worth a one-line guard IF the arena is ever revived: the arena dtype is taken from params[0].dtype with an unguarded copy_ (a future non-fp32 param would be silently cast) and the grouping key ignores per-param offset so a same-storage param at a different offset would inherit the head's shape. Neither fires today; the cheapest violation-catcher is clone-then-torch.equal over all 227 arena views plus dtype/shape/stride and tied-pair data_ptr assertions (~5 s), which a 12-prompt accuracy arm would not replace.",
+    "rel-102416 in-flight sentinel patch (dsh_output/cycle-101136/rel/patch/check_evidence_inflight.diff, now +52/-1) is verified to still apply on fe3d599 and still has no legal home; it must ride inside the next cycle that itself reaches perf_index >= 1.03, before that gate run, with a gate dir carrying no in_flight.json.",
+    "meth-102416 quantified why a re-gate of a sub-threshold candidate is not a cheap experiment: at sd 1.75 pp and a bias-corrected 1.0103 the pass probability is 12.97%, so ~8 such gates would be needed per false accept, at ~224 s each."
+  ],
+  "main_touched": false,
+  "defect_provenance": "No defect in shipped code was claimed and none was found on the timed path. The only non-perf work products this cycle are a re-derivation of gate arithmetic (meth), an audit of the 70d9880 arena's numerics with two latent-but-unfired hazards disclosed (corr), a still-unlandable evidence-tooling patch (rel), and a new bit-exact head-panel measurement (lin); none of them was landed and none touches the timed path.",
+  "loadavg": [1.94, 2.21, 4.78]
+}

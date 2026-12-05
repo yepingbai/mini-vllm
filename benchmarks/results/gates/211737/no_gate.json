@@ -1,0 +1,90 @@
+{
+ "cycle": "211737",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-211737-agent1",
+ "base_sha": "1e326299b5f2c138552699e951ec5d4ab879b2bb",
+ "candidate_sha": "46d8eb2",
+ "approved_proposal": "rel-211737",
+ "tl_approval": "APPROVED:rel-211737",
+ "tl_verdict": ".orchestrator/tl/211737.json",
+ "proposals_received": 6,
+ "proposals_expected": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.23574815981877,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run: the change reorders the preflight in a publish script that no serving or benchmark path imports (grep check_evidence/prelease_publish in mini_vllm/ and benchmarks/ = 0 hits), so a 4-round ABBA would measure host noise and the honest reading is the sentinel 1.0.",
+ "one_variable": "WHERE scripts/prelease_publish.py evaluates its ledger-history refusal relative to its writers. Before: ledger_history_violations() ran as step 5 of main(), after step 1 froze an immutable benchmarks/results/versions/vNNN and steps 2-4 rewrote gate_registry.json, PERF_TREND.md, figs/ and the dashboards, so a refusing publish had already published. After: the same preflight runs above read_ledger(), the step-5 block and its term in the tail condition are deleted, and nothing else changes - same function, same git diff --diff-filter=MDR rule, same exit code 1.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 1e32629 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py is empty: the change is scripts/prelease_publish.py plus one new test file.",
+  "Neither script is on the timed path: scripts/run_gate.py and benchmarks/bench_gate.py never import prelease_publish, and the publish script only reads the ledger after a gate has already finished.",
+  "The change is observable only when the archive is dirty: on a clean tree the patched and unpatched publish dirty the same 5 provenance files, byte-identical modulo timestamps (5/5 SAME, measured by the lane on both trees)."
+ ],
+ "reason": "rejected on the performance bar: perf_index=1.0 (sentinel, timed path untouched) < 1.03 by construction. The change is a publish-ordering guard: a refusing publish now refuses before it freezes a version and rewrites the registry, trend, figs and dashboards. Kept on the branch, not merged.",
+ "defect_provenance": "measured-now on /tmp copies of 1e32629: with one tracked ledger row rewritten (172002 perf_index 1.043554161820279 -> 1.20) plus a pending accepted cycle, the unpatched publish exits 1 AFTER printing 'gate_registry: 180 entries' and after writing 11 published artifacts plus an untracked benchmarks/results/versions/v009 whose manifest bakes the poisoned cumulative chain (2.54982 vs the clean 2.21740); a second run still exits 1 and v009 persists, so the repair is a manual rm -rf of a directory the archive already names. With the patch the same scenario exits 1 with 'refusing to publish (nothing was written)' and versions/ stays v001..v008.",
+ "correctness_evidence": {
+  "red_first": "tests/test_prelease_publish_order.py: 2 failed / 2 passed on the unpatched script -> 4 passed patched; the two red tests are (a) 'refuses before any writer runs' (asserts no version snapshot and no writer subprocess) and (b) 'the refusal says the nothing-written part out loud'",
+  "regression": "16 related modules: base 2 failed / 216 passed -> patched 218 passed",
+  "clean_tree_equivalence": "clean-tree publish dirties the same 5 provenance files with and without the patch, byte-identical modulo stamps; python scripts/prelease_publish.py --check exits 0 on both (179 cycles, accepted 8, cumulative 2.112x)",
+  "self_application": "this cycle's own artifacts were published by the PATCHED script (run-id 211737), which is the strongest available check that the reordering does not disturb the normal path"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "993 passed, 1 warning in 41.34s",
+  "passed": 993,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "green": true,
+  "detail": "benchmarks/results/gates/211737/pytest.json",
+  "new_tests": 4,
+  "new_test_file": "tests/test_prelease_publish_order.py (new file, 4 tests)"
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "46d8eb2",
+  "artifact": "benchmarks/results/gates/211737/accuracy.json"
+ },
+ "main_touched": false,
+ "proposals": {
+  "approved": "rel-211737",
+  "rejected": [
+   "mem-211737",
+   "smp-211737",
+   "api-211737"
+  ],
+  "late": [
+   "gem-211737",
+   "akv-211737",
+   "ver-211737",
+   "pfs-211737"
+  ]
+ },
+ "late_lanes": [
+  "gem-211737",
+  "akv-211737",
+  "ver-211737",
+  "pfs-211737"
+ ],
+ "late_lane_note": "Four lanes returned inside the window (rel, mem, smp, api). The perf lanes (gem, akv), the evidence lane (ver) and the scheduler lane (pfs) did not return before the TL cut and are recorded as late rather than as silence; the previous cycle's gem/akv results (gem: the whole remaining pool sums to perf_index 1.02971 even with perfect microbench->in-situ transfer; akv: zero-cost attention ceiling 1.0164) are carried into the deferred findings below.",
+ "deferred_findings": [
+  "gem-210328 (no_lever, carried): the hand-built best candidate (RMSNorm -> F.rms_norm, 5 lines, bit-exact) measured b1 1.0025 / b8 0.9948 interleaved and 0.9923/0.9949/0.9905 alternating, i.e. it does not survive contact with the real step. Its systematic finding: microbench->in-situ transfer in this lane is ~0, witnessed 3x. The WHOLE remaining pool (norm 1.34 + rope-hoist 0.33 + silu 0.30 + store-hoist 0.77 + head-major mirror 1.23 ms, perfect transfer, no interference) sums to perf_index 1.02971, still under 1.03, and is a 4-file bundle rather than one variable.",
+  "akv-210328 (no_lever, carried): even ZERO-cost attention gives perf_index 1.0164 at gate geometry because 65.2% of the decode_b8 case is prefill TTFT; the reachable attention slice is 0.65% -> 1.0044. Together with the line above, this says the 1.03 bar is currently unreachable by any single-variable change in the decode/GEMM/attention lanes - which is a fact about the bar and the case mix, not about any one round.",
+  "rel-211737 defect 2, recorded NOT folded: registry_blocks_publish is evaluated as a message only, at :554, after write_registry(:469) and after --commit(:541), so a G4-violating run can rewrite 9 artifacts including the registry that names its own violation, and with --commit it commits first and refuses afterwards (repro: run 210500). Separate trigger, separate code path.",
+  "mem-211737 census (evidence only, not fixed): platform.py:16 DEVICE swallows 'auto '/' cuda'/'CUDA'/'gpu'/'' (silently CPU on a GPU box); platform.py:63 COMPILE swallows 'TRUE '/' true'/'Yes '/'y'/'tru'/'2'/'' (silently disables the compile default); platform.py:103 CGROUP_ROOT swallows typos and then over-estimates available memory 95.6x (the exact OOM its docstring prevents); scripts/check_evidence.py:1268 GATES swallows a typo'd path and silently scans nothing. platform.py:52 ATTN is the good precedent that raises naming the variable.",
+  "smp-211737 corrections to the carried note: the +66/-1 is really +61/-1 (engine 27/1, api_server 34/0), the 'BYTE-IDENTICAL body' is identical only after stripping per-request id/created/usage, and the offline door silently truncates stop_token_ids=[3.7] to 3 while ignore_eos='yes' is accepted.",
+  "api-211737 same-class audit: /v1/detokenize is the only decode() fed client ints; stop_token_ids=[2**63] is silently filtered at model_runner.py:629; body.tokens has no length cap; max_tokens=10**9 is accepted but clamped by _finish_reason."
+ ],
+ "changed_files": [
+  "benchmarks/ledger/211737.json",
+  "benchmarks/results/gates/211737/accuracy.json",
+  "benchmarks/results/gates/211737/pytest.json",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_publish_order.py"
+ ]
+}

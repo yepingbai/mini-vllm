@@ -1,0 +1,13 @@
+{
+ "passed": 1743,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1737,
+ "raw": "1743 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_standard_thresholds.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-132005-agent1: 1743 = 1737 baseline + 6 new tests for the standard-threshold arm."
+}

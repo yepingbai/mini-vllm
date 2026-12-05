@@ -1,0 +1,9 @@
+{
+ "summary": "1301 passed, 1 warning",
+ "passed": 1301,
+ "failed": 0,
+ "elapsed_s": 50.08,
+ "command": "python -m pytest -q",
+ "run_id": "152040",
+ "note": "full suite green with the r150001 guard (scripts/prelease_publish.py), the new test module and the autouse conftest isolation fixture in place; 1295 baseline + 6 new predicate tests, no engine file touched"
+}

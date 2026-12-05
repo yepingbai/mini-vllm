@@ -1,0 +1,115 @@
+{
+ "run_id": "153137",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-153137-agent1",
+ "base_sha": "d8a9b9c44501ac30c4164a0c1dc0e41d70cfabbd",
+ "generated_at": "2026-11-30T15:42:33+08:00",
+ "gate_invoked": false,
+ "decision": "rejected (gate-inert correctness landing, no gate burned)",
+ "reason": "The cycle lands the client-disconnect abort leak that has been the top deferred correctness item since cycle 151152. corr-153137 reproduced it at HEAD, shrank the fix to one deleted line, and proved the larger recipe queued earlier (a cancelled flag, a widened _submit guard, a reverse scan in _abort_request) unnecessary. No gate: benchmarks/bench_gate.py imports only the synchronous LLMEngine and drives add_request + step, never AsyncLLMEngine.generate(), so the patched file is not on the gate's code path at all. The perf side remains closed: best measured ceiling anywhere is 1.0278 against a 1.0927 single-case requirement, and the host was at loadavg 2.03 so nothing would have been measurable anyway.",
+ "approved": "corr-153137-drop-generate-finally-pop",
+ "supplement": {
+  "proposal": "test-153137-block-manager-can-allocate-refusal",
+  "what": "tests/test_block_manager.py::test_can_allocate_refuses_when_a_shared_prefix_still_does_not_fit -- the last non-pragma uncovered line in block_manager.py (the free-pool refusal at :111-112).",
+  "why": "It is the only guard that turns a full pool under a shared prefix into a clean -1; without it allocate() ref-counts the shared blocks up first and dies in _allocate_block with IndexError: pop from an empty deque (not the documented RuntimeError) while the shared block sits at ref_count 2 owned by nobody and is never freed -- a permanent silent KV leak. Pure test, no policy surface, no TL-protected file (TEAM_PROTOCOL.md:139 supplement slot).",
+  "gate_inert": "No file under mini_vllm/ changes, so the three gate cases run byte-identical engine code."
+ },
+ "gate_inert_proof": {
+  "claim": "The async_engine change cannot move any of the three gate cases.",
+  "argument": [
+   "benchmarks/bench_gate.py imports `from mini_vllm import LLMEngine, SamplingParams` and drives every case with engine.add_request + engine.step; AsyncLLMEngine is never constructed, so the modified generate() finally clause is never executed in-gate.",
+   "No other file is touched: LLMEngine.abort_request and Scheduler.abort already existed and are unchanged, and the gate never calls either.",
+   "The only production change is the removal of one dict pop from a coroutine's finally block plus a comment; the sync engine's step path, sampler, scheduler accounting and KV pool are untouched."
+  ],
+  "measured_cost": "Zero in-gate: the changed line is not reachable from the gate harness."
+ },
+ "defect": {
+  "where": "mini_vllm/engine/async_engine.py:181-185 (generate finally), :278-281 (_abort_request guard), :332-335 (_process early continue)",
+  "what": "generate()'s finally queued ('abort', request_id) and then immediately popped _requests[request_id], so the engine thread's _abort_request found state None and returned unconditionally. The Sequence stayed in scheduler.running and decoded to max_tokens holding its KV blocks; when it finished naturally, _process resolved the seq_id, found no state and continued before the cleanup, so _seq_to_request kept the entry forever (one leak per disconnected request, plus the request's tokens never reaching _totals). Measured at HEAD on the tiny random Qwen3 with max_tokens=512: after one chunk plus aclose(), _requests was empty while _seq_to_request still held {1: 'R...'}, scheduler.running held the orphan, and it had already generated 112 tokens and kept counting.",
+  "fix": "Delete the pop; the engine thread owns the state until _finish removes it. _abort_request's existing path then calls engine.abort_request(seq.seq_id) (llm_engine.py:86-91 -> scheduler.py:38-48), which removes the seq from waiting/running, deallocates its KV blocks and sets finish_reason 'abort', after which _finish pops both maps. Cancel-before-admission needs no new field: _abort_request's seq-is-None path reaches _finish's else branch (now reachable, stale pragma removed) which sets finished=True and pops, and _submit's existing `if state.finished: return` refuses admission.",
+  "rejected_alternative": "The previously queued larger recipe (a `cancelled` flag on _ActiveRequest, a widened _submit guard, a reverse scan in _abort_request) is unnecessary once the finally-pop is gone: finished=True is already paired with a pop on every path (_fail, _submit failure, _finish, _process), so the deleted pop was the only orphan-maker. Extra state would have to be cleared at all five pop sites."
+ },
+ "bite": {
+  "method": "git stash push mini_vllm/engine/async_engine.py (keep the new tests), run tests/test_async_engine.py, restore.",
+  "result": "2 failed / 5 passed with the pop restored (test_client_disconnect_aborts_sequence fails at finish_reason 'length' vs 'abort'; test_disconnect_before_admission_is_not_run fails at `assert {14: 'early-1'} == {}`), 7 passed with the fix."
+ },
+ "proposal_lanes": {
+  "corr-153137": {
+   "verdict": "approve (SELECTED)",
+   "one_variable": "whether generate()'s finally removes its own _ActiveRequest from self._requests while the ('abort', request_id) it just enqueued is still in flight",
+   "effort": "S (~10 min)",
+   "gate_inert": true,
+   "note": "Reproduced the leak at HEAD and shrank the fix to one deleted line: _abort_request's existing seq-is-None path plus _submit's `if state.finished: return` already cover cancel-before-admission, so the previously queued recipe (a cancelled flag, a widened _submit guard, a reverse scan) is unnecessary and would add state that has to be cleared at all five pop sites. Verified all three paths (disconnect after one chunk, cancel before admission, normal completion) plus the four existing liveness scenarios against an in-memory subclass with only line 185 removed."
+  },
+  "sched-153137": {
+   "verdict": "approve (deferred to the next cycle; strongest next candidate)",
+   "one_variable": "BlockManager.can_append/may_append: derive 'needs a new block' from block-table occupancy instead of `len(seq) % block_size == 1`",
+   "effort": "S (~15 min)",
+   "gate_inert": true,
+   "note": "REAL defect found, not taken only because the cycle's single slot was already spent on the live abort leak. kvcache_block_size=1 is legal (config.py:49-50 requires only >= 1) but `len(seq) % 1 == 0` is never 1, so the block table freezes at the prompt length: with prefix caching on, hash_blocks indexes past block_table (IndexError at block_manager.py:161 via scheduler.py:164); with it off, slot_mapping points into an already-filled block and later outside the sequence's blocks (silent KV corruption). The earlier 9152-run audit could not see it because every scheduler test uses block_size 2/4/32. Patch: `_needs_new_block(seq) = len(seq.block_table) < (len(seq)-1)//block_size + 1`, used by both can_append and may_append; algebraically identical for every block_size >= 2 (360 fuzz traces, 30 passed on the scheduler/tail-preempt/block-manager suites) and the gate runs block_size=32. Test recipe ready: tests/test_scheduler.py::test_block_size_one_allocates_one_block_per_decode_token, parametrized over prefix caching, asserting len(block_table) == num_cached_tokens each decode step; pre-fix it fails (3 vs 4) or raises IndexError. THIS IS THE FIRST TAKER FOR THE NEXT CYCLE."
+  },
+  "samp-153137": {
+   "verdict": "reject (audit clean, nothing to land)",
+   "one_variable": "none",
+   "effort": "0",
+   "gate_inert": true,
+   "note": "Audited the 152002 ban path on ten axes and found no defect: index_put is genuinely out-of-place (y is x is False, distinct data_ptr) so the caller's logits and the compiled buffer are never mutated; dtype/device/empty-row/all-vocab/row-order all correct (3-row batch bans only the in-window row); bans precede the greedy split, the /T and top_k/top_p so they cannot be re-masked; no min_p, no speculative path in this repo; the window predicate n+1>=min_tokens is the exact complement of scheduler.py:152. Perf ceiling re-derived: deleting 100% of the sampler gives perf_index 1.000897 (it is 0.250/0.354 ms against 181.78/269.42 ms steps). Two recorded non-defects: the out-of-place rationale in the sampler comment is unproven (compute_logits always allocates) but harmless, and torch.compile would re-specialise per ban-set size."
+  },
+  "mem-153137": {
+   "verdict": "abstain (no defect)",
+   "one_variable": "none",
+   "effort": "0",
+   "gate_inert": true,
+   "note": "KV auto-sizing, block-manager ref-counts (including the adjacent cached-but-free branch at block_manager.py:125-128), loader shard arithmetic and per-step allocation were all exercised and are correct: the CPU budget is exactly min(ceil(max_model_len/bs)*max_num_seqs, floor(0.5*available/block_bytes)), raises below the floor, never allocates a partial pool; QKV shard narrowing offsets do not overlap or truncate (independently proven by the transformers token-equality tests). One host-policy follow-up recorded, not proposed: with the default -1 the CPU path asks for 24.1 GiB (0.5 * MemAvailable is host-wide, ignoring cgroup limits) and lazy-faults it."
+  },
+  "meth-153137": {
+   "verdict": "defer (tool supplement not used this cycle)",
+   "one_variable": "carry comparison['provenance'] into the ledger entry",
+   "effort": "S",
+   "gate_inert": true,
+   "note": "Reconfirmed 0 of 64 ledger entries and 0 of 16 archived comparison*.json carry provenance, while run_gate.py:468-475 computes it and record_ledger.py:131-134 claims it is persisted. Verified that the 152002 kind=no_gate path is handled correctly end to end (reproducibility() -> None, registry row not_assessed), so there is no new artifact defect. Not taken as this cycle's supplement because the one-line change would land in the same script this cycle's ledger entry goes through, and the resulting entry would still record provenance: null. Two separate governance/recording items stay queued: G4-FLOOR-1 (decide() skips a None CV while collect() feeds the single-sample median into perf_index) and making G2/G3 tri-state for kind=no_gate."
+  },
+  "attn-153137": {
+   "verdict": "reject (audit clean; test-only pin proposed)",
+   "one_variable": "none (would be: a model-free slot-mapping pin, tests only)",
+   "effort": "0 / S for the pin",
+   "gate_inert": true,
+   "note": "Audited the paged KV write path model-free: prepare_prefill/prepare_decode slot arithmetic enumerates 0/0 mismatches over block_size {16,32}, length <= 3*bs+2, every start and chunk size with scrambled block ids; chunked-vs-one-shot prefill is bit-identical at aligned starts and 2.38e-07 at unaligned (mask float order); ragged b>1 decode incl. -1 padding is within 1.19e-07 of a float64 reference; 6 engine-level configs on the tiny checkpoint (prefix cache on/off, budgets 13/16/17, a 24-block pool forcing preemption, 6 ragged prompts) all reproduce the solo greedy ids. --no-prefix-cache hashing already short-circuits at block_manager.py:95-96 and :153-154. Also verified the 8kv/16q head split never enters the scale (1/sqrt(head_dim)), but the naive backend ignores the `scale` argument (attention.py:159-190) and 128**-0.5 differs from SDPA's default by 1 ULP -- a latent cross-backend inconsistency, not a wrong-scale bug for this model, so touching it would perturb gate numerics for zero upside. Not selected: the slot path is correct today, so it is a pin, and test-153137's allocator pin covers a default-ON branch with a silent-damage failure mode."
+  },
+  "test-153137": {
+   "verdict": "approve (SELECTED as the pure-test/tool supplement)",
+   "one_variable": "BlockManager.can_allocate's free-pool refusal on the prefix-sharing path (block_manager.py:111-112), exercised by one new model-free test",
+   "effort": "S (~10 min)",
+   "gate_inert": true,
+   "note": "The last non-pragma uncovered line in block_manager.py, and the only guard that turns a full pool under a shared prefix into a clean -1. Reproduced the regression by in-memory source mutation at HEAD: can_allocate returns 1 instead of -1, allocate() then ref-counts the shared blocks up first and dies in _allocate_block with IndexError: pop from an empty deque (not the documented RuntimeError) while the shared block sits at ref_count=2 owned by nobody and never freed -- a permanent silent KV leak. Landed as tests/test_block_manager.py::test_can_allocate_refuses_when_a_shared_prefix_still_does_not_fit (12 -> 13 tests in the file) with the four count strings bumped 407 -> 408 from an observed `pytest -q` run, plus a bite check: deleting the two guard lines fails exactly that test (1 failed / 12 passed). Its doc-truth appendix re-verified items [1]-[7] as still false at HEAD (README.md:17 config-stage KV validation; CLOSED_DOORS.md:80,82,84,116 line refs; TEAM_PROTOCOL.md:157 and RELEASE_STANDARD.md:135 CV citation; RELEASE_STANDARD.md:217) and item [8] as still ABSENT (no document defines the gate-inert landing path, while record_ledger.py:100,109 already enforces it and RELEASE_STANDARD.md:344-364 contradicts it). All deferred: [8] codifies process inside TL-protected documents and needs explicit TL acknowledgement, so it is the strongest next-cycle supplement; [2]-[7] are low-value line refs."
+  },
+  "lin-153137": {
+   "verdict": "reject (abstain: no admissible single perf variable)",
+   "one_variable": "none admissible",
+   "effort": "0 (abstain)",
+   "gate_inert": true,
+   "note": "Bound that closes the whole linear/GEMM/weight-loading/KV-layout lane: prefill_512 is dense-sgemm pinned (M=512 falls through _linear's panel guard at linear.py:58,85), so a decode-side GEMM variable must carry r_b1*r_b8 >= 1.0927 alone. With the registered step budgets (b1 63.4455 ms, b8 128.207 ms) and the registered GEMM shares (94.6% of b1, 58.9-77.4% of b8) that is a UNIFORM 5.04-5.64% GEMM speedup on the same code path in both cases. Irreducible traffic per decode step is one fp32 pass over 2.384 GB (1.762 GB body + 0.6223 GB head); at the best in-process read rate ever measured here (65-67.5 GB/s) the floor is 35.3 ms and b1 already spends ~60 ms on it (56% of the wall), the head GEMV sits at 79-100% of the wall and the body GEMMs at 52-63 GB/s = 77-93% of the wall. Every candidate re-derives to a registered closed door: b8 panel P8->P32 = index 1.0176 (doors #3/#6); rows-dependent panel count for the 622 MB head = 1.0085-1.0147 with a NEGATIVE b8 leg (door #5); persistent/packed weights = <=1.025 with +2.38 GB resident (door #4); alternative GEMM formulations = 1.024 and not bit-exact (maxdiff 7e-5, doors #3/#7); the linear.py:82 interleave copy is a mandatory 15.9 MB/step rewrite worth 1.0018 (landed by 151152); block-granular KV gather read amplification is 1.005-1.010 inside door #1/#2 territory. Nothing reaches 5.0-5.6%: the largest bit-exact b8 GEMM gain ever measured is 5.1% with a 0% b1 leg, and the largest b1 gain (2.5-4.3%) has a negative b8 leg, because the two decode cases sit on opposite sides of the same constant. Also recorded: the panel branch's bit-exactness is thread-count dependent -- at torch.set_num_threads(1) rows 1..9 all equal F.linear, but at 8 threads (the fixed gate environment) rows 5,6,7 are NOT (maxdiff up to 1.75e-4) while rows 1 and 8 stay exact, so future bit-exact claims must be measured at 8 threads. One gate-inert defect noted for a later cycle: utils/loader.py:35-42 routes by substring with str.replace on every occurrence, so 'mlp.gate_up_proj.weight' matches 'up_proj' and is routed as shard 1 (a shape-error abort today, a silent gate/up swap if shapes ever coincided), and an unknown key hits get_parameter and raises AttributeError instead of a load diagnostic."
+  }
+ },
+ "ceilings": {
+  "bar_arithmetic": "prefill_512 is sgemm-pinned (~1.00), so a decode-only lever needs case ratio 1.03^3 = 1.0927.",
+  "best_measured_ceiling": "1.0278 (dense-contiguous KV mirror, b8-only, n=28 interleaved pairs); every other registered single-variable ceiling is <= 1.0193.",
+  "sampling_side": "The entire sampler measures 0.250 ms at bs=1 and 0.354 ms at bs=8; deleting 100% of it gives perf_index 1.000897.",
+  "conclusion": "No admissible bit-exact single variable clears the bar; the only class whose arithmetic clears is the governed precision change (bf16 weights, index ~1.45), which redefines accuracy and must travel as its own bar proposal."
+ },
+ "docs": {
+  "changed": [
+   "README.md:252,284 -- test count 405 -> 408 (407 after the main landing, +1 for the supplement).",
+   "docs/TEAM_PROTOCOL.md:220 -- tests: 408 passed.",
+   "docs/SCHEDULED_CYCLE_PROMPT.md:130 -- 152002 时点整套 405 条 -> 153137 时点整套 408 条."
+  ],
+  "deferred": "README.md:17 config-stage KV validation claim; docs/CLOSED_DOORS.md stale file:line refs; docs/TEAM_PROTOCOL.md:157 CV citation; the undefined 'gate-inert landing path'."
+ },
+ "artifacts": [
+  "benchmarks/results/gates/153137/pytest.json (407 passed, 2 new tests, bite 2/2 fail on reverted source)",
+  "benchmarks/results/gates/153137/no_gate.json (this file)",
+  "benchmarks/ledger/153137.json"
+ ],
+ "main_touched": false,
+ "versions_bumped": null
+}

@@ -59,14 +59,23 @@ class Scheduler:
 
     # --------------------------------------------------------------- scheduling
     def schedule(self) -> tuple[list[Sequence], bool]:
-        return self._schedule(allow_retry=True)
+        return self._schedule()
 
-    def _schedule(self, allow_retry: bool) -> tuple[list[Sequence], bool]:
+    def _schedule(self) -> tuple[list[Sequence], bool]:
         scheduled_seqs: list[Sequence] = []
         num_batched_tokens = 0
 
+        self._requeue_unaccounted()
+
         # 1. prefill: admit waiting requests, filling up the token budget
-        while self.waiting and len(scheduled_seqs) < self.max_num_seqs:
+        # scheduled_seqs is local to this call, so gating on it alone ignores the
+        # sequences already resident from earlier decode steps: with requests
+        # arriving mid-run the running set grew until the KV pool ran out.
+        # num_active charges every sequence this pass touches -- resident ones
+        # up front, plus each admission, whether it moved to running or stayed
+        # queued as a chunked-prefill head.
+        num_active = len(self.running)
+        while self.waiting and num_active < self.max_num_seqs:
             seq = self.waiting[0]
             remaining = self.max_num_batched_tokens - num_batched_tokens
             if remaining == 0:
@@ -90,6 +99,7 @@ class Scheduler:
                 seq.status = SequenceStatus.RUNNING
                 self.waiting.popleft()
                 self.running.append(seq)
+            num_active += 1
             scheduled_seqs.append(seq)
 
         if scheduled_seqs:
@@ -111,22 +121,47 @@ class Scheduler:
                 scheduled_seqs.append(seq)
 
         if not scheduled_seqs:
-            # Every running sequence was preempted: retry the prefill pass, which
-            # can now use the freed blocks.
-            if self.running and allow_retry:
-                return self._schedule(allow_retry=False)
+            # Reaching this point means the decode pass either preempted every
+            # running sequence or ran nothing at all, and the prefill pass admitted
+            # nothing -- the pool cannot hold a single sequence.  Retrying the
+            # prefill pass cannot help: preemption freed nothing to allocate.
             if self.waiting:
                 seq = self.waiting[0]
                 raise RuntimeError(
                     "KV cache is too small to run a single sequence: "
-                    f"{self.block_manager.num_free_blocks} free blocks x {self.block_size} tokens, "
+                    f"{self.block_manager.num_total_blocks} total blocks x {self.block_size} tokens, "
                     f"sequence {seq.seq_id} needs {seq.num_blocks} blocks "
-                    "(lower max_model_len/max_num_seqs or raise num_kvcache_blocks)"
+                    "(raise num_kvcache_blocks or lower max_model_len)"
                 )
             raise RuntimeError("scheduler has nothing to run")
 
         self.running.extendleft(reversed(scheduled_seqs))
         return scheduled_seqs, False
+
+    def _requeue_unaccounted(self) -> None:
+        """Send back to ``waiting`` any resident sequence whose step was dropped.
+
+        ``schedule`` hands out work by setting ``num_scheduled_tokens`` and the
+        token only becomes cached in ``postprocess``.  A step that never reaches
+        ``postprocess`` -- the forward raised, or the caller abandoned it --
+        therefore leaves the sequence in ``running`` with a non-zero counter and
+        no KV written for it.  The next pass would skip the prefill branch (that
+        branch only reads ``waiting``) and decode it one token at a time, so a
+        prompt with zero prefilled tokens would be stepped as a decode, no prompt
+        block would ever be hashed, and ``num_tokens`` would advance past the KV
+        that exists -- poisoning every later ``generate()`` on the same engine.
+
+        Requeueing is the honest repair: the same three mutations ``preempt``
+        makes, minus the preemption counter, because nothing was preempted.  It
+        costs one re-prefill of a sequence whose output was already lost.
+        """
+        for seq in [s for s in self.running if s.num_scheduled_tokens]:
+            self.running.remove(seq)
+            seq.status = SequenceStatus.WAITING
+            seq.is_prefill = True
+            seq.num_scheduled_tokens = 0
+            self.block_manager.deallocate(seq)
+            self.waiting.appendleft(seq)
 
     def preempt(self, seq: Sequence) -> None:
         self.num_preemptions += 1

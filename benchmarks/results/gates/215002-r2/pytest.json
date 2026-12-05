@@ -1,0 +1,13 @@
+{
+ "baseline": 2136,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_check_evidence_workflow_gate_settings.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-215002-r2-agent1: 2144 = 2136 baseline (A77-A114 included) + 8 new tests for the workflow-gate-settings arm.",
+ "passed": 2144,
+ "raw": "2144 passed, 1 warning",
+ "skipped": 0
+}

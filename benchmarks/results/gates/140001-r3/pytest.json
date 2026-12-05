@@ -1,0 +1,11 @@
+{
+ "baseline": 3009,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 12,
+ "note": "12 new tests for A205 (a snapshot's cumulative must be the product of the versions below it); the rest of the archive is unchanged.",
+ "passed": 3021,
+ "raw": "3021 passed, 1 warning",
+ "skipped": 0
+}

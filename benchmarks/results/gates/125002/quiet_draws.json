@@ -1,0 +1,210 @@
+{
+ "busy": {
+  "breaches": 0,
+  "draws": [],
+  "max_cv_median": null,
+  "n": 0,
+  "rate": null
+ },
+ "correlation_env_start_vs_max_cv": {
+  "pearson": 0.8550732476014137,
+  "spearman": 0.8285714285714286
+ },
+ "correlation_env_start_vs_median_abs_drift": {
+  "pearson": 0.5558127539428082,
+  "spearman": 0.6
+ },
+ "correlation_env_start_vs_perf_index": {
+  "pearson": 0.4514640054431195,
+  "spearman": 0.6
+ },
+ "draws": 6,
+ "limit": 0.08,
+ "note": "env_start is the host load before the gate's servers start; comparison.loadavg is env_end and includes the gate itself, so it is not used as a host measurement. Read-only: reuses the CV recomputation from 124004/cv_forensics.py.",
+ "per_draw": [
+  {
+   "breach": false,
+   "env_end_1m": 8.22705078125,
+   "env_start_1m": null,
+   "label": "frozen-aa-1",
+   "max_cv": 0.041885778647032405,
+   "median_abs_drift": 0.5428571428571428,
+   "perf_index": 0.9694504025481641,
+   "rounds": 3,
+   "run_id": "aa_calibration/gate_aa",
+   "worst_cell": "decode_b8.baseline.primary_tok_s"
+  },
+  {
+   "breach": false,
+   "env_end_1m": 9.11328125,
+   "env_start_1m": null,
+   "label": "frozen-aa-2",
+   "max_cv": 0.061783524425233306,
+   "median_abs_drift": 0.14285714285714285,
+   "perf_index": 1.0290213670611388,
+   "rounds": 4,
+   "run_id": "aa_calibration/gate_aa105009",
+   "worst_cell": "decode_b1.candidate.primary_tok_s"
+  },
+  {
+   "breach": false,
+   "env_end_1m": 8.392578125,
+   "env_start_1m": null,
+   "label": "frozen-aa-3",
+   "max_cv": 0.02597690774059707,
+   "median_abs_drift": 0.5,
+   "perf_index": 1.018932026867865,
+   "rounds": 2,
+   "run_id": "aa_calibration/gate_aa3",
+   "worst_cell": "decode_b1.candidate.ttft"
+  },
+  {
+   "breach": true,
+   "env_end_1m": 8.22998046875,
+   "env_start_1m": null,
+   "label": "frozen-aa-4",
+   "max_cv": 0.08991852167834997,
+   "median_abs_drift": 0.5714285714285714,
+   "perf_index": 1.0074437353449233,
+   "rounds": 4,
+   "run_id": "aa_calibration/gate_aa4",
+   "worst_cell": "decode_b8.candidate.primary_tok_s"
+  },
+  {
+   "breach": false,
+   "env_end_1m": 12.13818359375,
+   "env_start_1m": 0.80859375,
+   "label": "quiet-1",
+   "max_cv": 0.06923387567797655,
+   "median_abs_drift": 0.36904761904761907,
+   "perf_index": 0.990223875984318,
+   "rounds": 4,
+   "run_id": "110003",
+   "worst_cell": "decode_b1.candidate.ttft"
+  },
+  {
+   "breach": true,
+   "env_end_1m": 11.11279296875,
+   "env_start_1m": 0.90380859375,
+   "label": "quiet-2",
+   "max_cv": 0.08954357965409923,
+   "median_abs_drift": 0.2976190476190476,
+   "perf_index": 1.0316442212805603,
+   "rounds": 4,
+   "run_id": "111224",
+   "worst_cell": "decode_b1.baseline.ttft"
+  },
+  {
+   "breach": true,
+   "env_end_1m": 10.14453125,
+   "env_start_1m": null,
+   "label": "post-freeze-1",
+   "max_cv": 0.09481944219089948,
+   "median_abs_drift": 0.4523809523809524,
+   "perf_index": 1.0016785379884938,
+   "rounds": 4,
+   "run_id": "113627",
+   "worst_cell": "prefill_512.candidate.ttft"
+  },
+  {
+   "breach": true,
+   "env_end_1m": 9.79638671875,
+   "env_start_1m": null,
+   "label": "post-freeze-2",
+   "max_cv": 0.08524276776707648,
+   "median_abs_drift": 0.40476190476190477,
+   "perf_index": 1.0037112836897006,
+   "rounds": 4,
+   "run_id": "122003",
+   "worst_cell": "decode_b1.baseline.ttft"
+  },
+  {
+   "breach": false,
+   "env_end_1m": 6.2568359375,
+   "env_start_1m": null,
+   "label": "post-freeze-3",
+   "max_cv": 0.07035548101574571,
+   "median_abs_drift": 0.2619047619047619,
+   "perf_index": 1.027357705087405,
+   "rounds": 4,
+   "run_id": "200739",
+   "worst_cell": "decode_b8.baseline.ttft"
+  },
+  {
+   "breach": false,
+   "env_end_1m": 6.775390625,
+   "env_start_1m": null,
+   "label": "post-freeze-4",
+   "max_cv": 0.05834107354694905,
+   "median_abs_drift": 0.2976190476190476,
+   "perf_index": 1.0176993577395392,
+   "rounds": 4,
+   "run_id": "231304",
+   "worst_cell": "decode_b1.candidate.primary_tok_s"
+  },
+  {
+   "breach": false,
+   "env_end_1m": 11.2646484375,
+   "env_start_1m": 0.60498046875,
+   "label": "draw-9",
+   "max_cv": 0.0752809761327276,
+   "median_abs_drift": 0.14285714285714285,
+   "perf_index": 0.9920686714359063,
+   "rounds": 4,
+   "run_id": "114004",
+   "worst_cell": "decode_b1.baseline.ttft"
+  },
+  {
+   "breach": true,
+   "env_end_1m": 11.0087890625,
+   "env_start_1m": 0.68798828125,
+   "label": "draw-10",
+   "max_cv": 0.0812495718082728,
+   "median_abs_drift": 0.23809523809523808,
+   "perf_index": 0.9953420580323363,
+   "rounds": 4,
+   "run_id": "122008",
+   "worst_cell": "decode_b1.baseline.ttft"
+  },
+  {
+   "breach": true,
+   "env_end_1m": 11.6005859375,
+   "env_start_1m": 1.19482421875,
+   "label": "draw-11",
+   "max_cv": 0.10520472215152925,
+   "median_abs_drift": 0.2857142857142857,
+   "perf_index": 1.0043238042062472,
+   "rounds": 4,
+   "run_id": "123009",
+   "worst_cell": "decode_b1.candidate.primary_tok_s"
+  },
+  {
+   "breach": true,
+   "env_end_1m": 11.66064453125,
+   "env_start_1m": 0.97900390625,
+   "label": "draw-12",
+   "max_cv": 0.09198690181520419,
+   "median_abs_drift": 0.39285714285714285,
+   "perf_index": 1.0123789448933134,
+   "rounds": 4,
+   "run_id": "125002",
+   "worst_cell": "decode_b1.baseline.ttft"
+  }
+ ],
+ "quiet": {
+  "breaches": 4,
+  "draws": [
+   "quiet-1",
+   "quiet-2",
+   "draw-9",
+   "draw-10",
+   "draw-11",
+   "draw-12"
+  ],
+  "max_cv_median": 0.08539657573118602,
+  "n": 6,
+  "rate": 0.6666666666666666
+ },
+ "quiet_threshold_env_start_1m": 2.0,
+ "schema": 1
+}

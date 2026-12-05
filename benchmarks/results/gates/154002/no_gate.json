@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "154002-readme-quotes",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "ebe1d87d",
+ "branch": "bench-dev-improved-154002-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_readme_quotes.py",
+  "README.md",
+  "benchmarks/results/gates/154002/no_gate.json",
+  "benchmarks/results/gates/154002/proposals_decision.json",
+  "benchmarks/results/gates/154002/pytest.json",
+  ".orchestrator/proposals/154002/",
+  "benchmarks/ledger/154002.json"
+ ],
+ "cycle": "154002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "each snapshot README is the human-facing citation of a release; nothing re-read its numbers, so a quoted perf_index from the release before it or a commit that was never merged would read like a correct page. 11 bundles read, 253 quotes compared, 0 disagreement between the README and the bundle.",
+ "one_variable": "one variable: the numbers a snapshot README quotes in prose must be the numbers its own bundle holds. versions/vNNN/README.md is the human-facing citation of a release -- the run, the two commit prefixes, the gate index, the cumulative chain product, the accuracy result, the CV, and a three-row table of baseline, candidate and ratio. A209 resolves the board's cycle table, A210 its KPI strip, A211 the CSV cells, A212 the heat cells, A213 the ledger copy and A214 the manifest, but the prose above them was never re-read, so a README could quote the previous release's perf_index, a candidate commit that was never merged, or a ratio rounded the wrong way, and every structured artifact beside it would still agree with the archive. A215 re-derives each quoted string from the bundle's own manifest.json (commit prefixes as published, perf_index at four decimals, the cumulative product at three, cv_max in its shortest form, the accuracy string as recorded) and from the case blocks at the precision the table uses (two decimals for throughput and latency, four for the ratio), plus the unit each row labels, and requires the README to print exactly that. Measured on 11 bundles / 253 quotes / 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, trend-point-count and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "154002-readme-quotes",
+  "filed": [
+   "154002-readme-quotes"
+  ],
+  "record": "benchmarks/results/gates/154002/proposals_decision.json"
+ },
+ "reason": "one variable: the numbers a snapshot README quotes in prose must be the numbers its own bundle holds. versions/vNNN/README.md is the human-facing citation of a release -- the run, the two commit prefixes, the gate index, the cumulative chain product, the accuracy result, the CV, and a three-row table of baseline, candidate and ratio. A209 resolves the board's cycle table, A210 its KPI strip, A211 the CSV cells, A212 the heat cells, A213 the ledger copy and A214 the manifest, but the prose above them was never re-read, so a README could quote the previous release's perf_index, a candidate commit that was never merged, or a ratio rounded the wrong way, and every structured artifact beside it would still agree with the archive. A215 re-derives each quoted string from the bundle's own manifest.json (commit prefixes as published, perf_index at four decimals, the cumulative product at three, cv_max in its shortest form, the accuracy string as recorded) and from the case blocks at the precision the table uses (two decimals for throughput and latency, four for the ratio), plus the unit each row labels, and requires the README to print exactly that. Measured on 11 bundles / 253 quotes / 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, trend-point-count and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/154002/pytest.json",
+  "baseline": 3129,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A215 (the numbers a snapshot README quotes must be its bundle's numbers); the rest of the archive is unchanged.",
+  "passed": 3141,
+  "raw": "3141 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_version_readme_quotes.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

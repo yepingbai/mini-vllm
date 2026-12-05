@@ -1,0 +1,13 @@
+{
+ "passed": 2019,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2012,
+ "raw": "2019 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_gate_dir_identity.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-190001-r2-agent1: 2019 = 2012 baseline (A77-A98 included) + 7 new tests for the gate-dir-identity arm."
+}

@@ -1,0 +1,56 @@
+{
+  "approved_proposal": "The archive-wide checker re-reads the approval every row cites against the decision file that granted it",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "dee14b9",
+  "branch": "bench-dev-improved-183006-agent1",
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_approval.py",
+    "benchmarks/results/gates/183006/proposals_decision.json",
+    "benchmarks/results/gates/183006/pytest.json",
+    "benchmarks/results/gates/183006/no_gate.json",
+    ".orchestrator/proposals/183006/",
+    "benchmarks/ledger/183006.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "183006",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: whether the approval a row cites is witnessed. Every row stamps proposal_id -- the TL approval that authorised construction -- and the registry, trend and dashboard repeat it, but no check_evidence arm opened the decision file that granted it. The one comparison lived in prelease_publish.proposal_approval_mismatch, which refuses the row being published and then merely reports the archive on each later run; the ledger is append-only, so a row citing an approval nobody granted would pass every green run of this checker. A17 now re-reads the pair for every row: gates/<run_id>/proposals_decision.json's approved.id against the row's proposal_id, with a genuine mismatch an ERROR. The legacy era names an approval <proposal> in the row and <run_id>-<proposal> in the file, and that convention is accepted by rule rather than reported forever -- which is what the carried '151003 mismatch' turns out to be: the same proposal under the older spelling, so the defect was in the comparator, not the row. Coverage is counted [rows, bindable, matched, unbound] and printed, so the 339 rows that cite a proposal whose decision file was never kept are reported as uncovered instead of passing silently. Measured: 405 rows considered, 20 bindable, 20 matched, 0 unbound; check_evidence stays RESULT: PASS with the same warning set. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether the approval each ledger row cites is re-read by the archive-wide checker against its own decision file, or only reported by the publish tool -- eight tests, no measurement.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "183006-approval",
+    "approved_round": "release-safety",
+    "filed": [
+      "183006-approval"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/183006/proposals_decision.json"
+  },
+  "reason": "The approval that authorises construction was the last archive-wide fact check_evidence did not read: it existed only as a line of publish output, which reports the archive instead of judging it, and an append-only row citing an approval nobody granted would have survived every green run. A17 binds each row to its decision file, accepts the legacy spelling by rule, and counts the rows it cannot bind instead of passing them silently. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/183006/pytest.json",
+    "baseline": 1388,
+    "delta": 8,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-183006-agent1 with A17 in place (1396 = 1388 baseline + 8 new tests).",
+    "passed": 1396,
+    "raw": "1396 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only scripts/check_evidence.py and tests/test_check_evidence_approval.py, committed at 725e501; git status --porcelain otherwise shows only benchmarks/results/gates/183006/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

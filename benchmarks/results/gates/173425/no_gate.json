@@ -1,0 +1,146 @@
+{
+ "cycle": "173425",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-173425-agent1",
+ "base_sha": "8c8b56c0d83597bf74a8a8461f63aa9e0279746c",
+ "head_sha": "727e1b7f01dabc19e7f2318427632f52349f8332",
+ "approved_proposal": "verification-173425",
+ "tl_approval": "APPROVED:verification-173425",
+ "tl_verdict": ".orchestrator/tl/173425.json",
+ "proposals_received": 7,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.56844743754657,
+ "b8_basis": "unchanged; no timing was run this cycle. Denominator reference is the same one the preceding no-gate round used, cycle 170725's decode_b8 baseline side (benchmarks/results/gates/170725/comparison.json, metrics.decode_b8.baseline.primary_tok_s = 78.56844743754657 tok/s). The approved change cannot move ANY side of any of the three cases: it adds a conjunct to scripts/check_release_state.py, a post-publish verifier that is never imported by mini_vllm or by benchmarks/bench_gate.py (grep -rn check_release_state --include=*.py mini_vllm/ benchmarks/ returns no hits), so r_b1 = r_b8 = r_pre = 1.0 exactly and perf_index = (1*1*1)**(1/3) = 1.0. This is an identity, not a measurement: it is the one case where the analytic price is exact rather than a bound.",
+ "one_variable": "Proof of landing for accepted ledger rows, and only that: for each canonically accepted row, candidate.sha must (1) resolve to a commit, (2) equal the sha the blob at <ref>:benchmarks/ledger/<run_id>.json records, and (3) be an ancestor of <ref>. Nothing else changed in the verifier: the checks list grows by one entry, the report schema is untouched, and the scope is restricted to decision == 'accepted' so the 126 rejected/inconclusive rows stay green.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "`git diff --numstat 8c8b56c..727e1b7` touches exactly three files: scripts/check_release_state.py (+72/-1), tests/test_release_state.py (+13/-1) and tests/test_release_landing.py (+163). Nothing under mini_vllm/, benchmarks/bench_gate.py, benchmarks/check_accuracy.py or scripts/run_gate.py is touched.",
+  "`grep -rn check_release_state --include=*.py mini_vllm/ benchmarks/` returns zero hits, so the changed module is not on any import path the engine or the gate walks. The only importer is tests/test_release_state.py and the new tests/test_release_landing.py.",
+  "Consequently all three case ratios are identically 1.0: there is no code in the timed window whose behaviour this diff can alter. perf_index = 1.0 exactly, versus the 1.092727 the bar requires.",
+  "The verifier itself was re-run on the real archive after the patch and still reports ok:true / exit 0 for run 011820 with accepted=8, versions=8, cumulative=2.1118050198979734, problems=[] -- so the added conjunct is non-vacuous on the forged tree and silent on the true one."
+ ],
+ "defect_provenance": {
+  "symptom": "check_release_state.py is the trust root that certifies ledger <-> versions <-> prerelease, and it never read candidate.sha. Its only git calls were ls-tree (:178), show of the dashboard (:179), rev-list --count main..ref (:181) and rev-parse --abbrev-ref HEAD (:226). Acceptance is re-derived from the row's own fields (accepted_cycle) and every artifact it compares -- dashboard summary, cumulative chain, versions/vNNN manifests -- is generated from that same local row, so a rewritten sha agrees with all of them and the whole 2.1118050198979734x chain keeps multiplying.",
+  "forgery_reproduced": "On a repo copy at dsh_output/cycle-173425/scratch/repo (origin untouched, git status shows only ' M benchmarks/ledger/011820.json'), candidate.sha of accepted row 011820 was changed from the real landing 5410fe31f84a983b24c9136c54bd3ebcc0d38ee2 to the rejected tip 861a0791. Pre-patch the verifier printed {ok: true, accepted: 8, versions: 8, dashboard_accepted: 8, cumulative: 2.1118050198979734, problems: []} and exited 0 -- byte-identically to the unmodified copy, so the forgery was indistinguishable from the truth.",
+  "post_patch": "The same command against the same forged copy now prints ok:false with problems = [\"011820: local candidate.sha 861a0791 != the origin/prerelease copy's 5410fe31f84a983b24c9136c54bd3ebcc0d38ee2 -- the local row was rewritten after publish\"] and exits 1, while the unmodified archive still exits 0 with problems=[].",
+  "why_existence_is_not_enough": "`git cat-file -e <sha>^{commit}` succeeds for all 50 ledger rows that carry a candidate.sha, so an existence check would have caught none of them. Measured over all 169 rows: the 8 accepted rows pass every conjunct; among the 42 non-accepted rows carrying a sha, the ref-blob equality conjunct fails 0 and the ancestry conjunct fails 26 (010008, 015004, 021011, 023005, 025005, 033007, 034009, 045003, 051009, 053005, 054005, 060012, 061009, 063006, 065006, 070004, 071008, 072008, 073004, 074008, 080007, 083006, 084008, 090005, 091006, 093004, 094009, 100041, 104009, 105009, 111014, 112001, 114408, 120420, 120804, 122800, 123215, 123839, 124848, 130141, 132037, 170725) -- so the conjunct is non-vacuous on real history rather than only on a synthetic fixture."
+ },
+ "correctness_evidence": {
+  "T1_forged_local_sha_refused": "Rewrite the accepted row's candidate.sha to a commit that really is an ancestor of the ref but is not the recorded one. Returns 1 with 'rewritten after publish'; the report still shows accepted=1, so every count/chain check is green -- this is exactly why a consistency-only verifier saw nothing.",
+  "T2_published_but_unmerged_refused": "Publish a prerelease whose own copy of the row names a commit reachable only from a side branch, and move the bench branch onto it so local and ref agree byte for byte. Equality passes by construction; only merge-base --is-ancestor fires ('is not an ancestor'). This is the live forgery's shape (rejected tip 861a0791 sitting on its own unmerged branch).",
+  "T3_positive_control": "Untouched fixture still returns 0 with problems == [], so the conjunct cannot pass by refusing everything.",
+  "T4_abbreviated_sha_normalised": "candidate.sha truncated to 8 hex still returns 0: both sides are normalised through rev-parse --verify, which is required because the dashboard's own sha field is 8 hex. Guards the one realistic false-fail class.",
+  "T5_nonexistent_sha_refused": "A 40-hex sha naming no object returns 1 via 'does not resolve to a commit', before any cross-artifact comparison.",
+  "T6_non_accepted_scope": "A rejected row carrying a bogus 40-hex sha stays green: the check is scoped to decision == 'accepted' and does not retro-invalidate the 126 rejected/inconclusive rows.",
+  "mutants": "M1 always-green (helper returns '') kills T1/T2/T5; M2 ancestry-only (equality dropped) kills T1 alone; M3 equality-only (merge-base dropped) kills T2 alone. Each conjunct therefore has exactly one named killer, verified by applying each mutant to the real file and re-running the file: 3 failed/3 passed, 1 failed/5 passed, 1 failed/5 passed respectively."
+ },
+ "test_suite": {
+  "command": "python -m pytest -q",
+  "passed": 995,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "summary": "995 passed, 1 warning in 34.44s",
+  "base_passed": 989,
+  "new_tests": 6,
+  "new_test_file": "tests/test_release_landing.py (6 collected)",
+  "red_before": "3 failed, 3 passed in 1.12 s against the base scripts/check_release_state.py (T1/T2/T5 fail, T3/T4/T6 pass); 6 passed in 0.98 s patched.",
+  "regression": "tests/test_release_state.py 19 passed in 2.8 s both before and after the fixture gained a real candidate.sha."
+ },
+ "flake_note": "No failure attributable to the change: the full suite ran green on the patched tree (995 passed, 34.44 s, exit 0) and tests/test_release_landing.py ran green twice. One pre-existing warning only (StarletteDeprecationWarning from fastapi's TestClient). The fixture change in tests/test_release_state.py is additive -- it supplies a real candidate.sha so the 19 existing tests exercise the same landing path the archive does -- and all 19 pass unmodified otherwise.",
+ "main_touched": false,
+ "changed_files": [
+  "scripts/check_release_state.py",
+  "tests/test_release_state.py",
+  "tests/test_release_landing.py",
+  "benchmarks/results/gates/173425/no_gate.json",
+  "benchmarks/results/gates/173425/pytest.json",
+  "benchmarks/results/gates/173425/pytest.log"
+ ],
+ "proposals": [
+  {
+   "proposal_id": "verification-173425",
+   "agent": "verification",
+   "lane": "verification",
+   "rank": 1,
+   "decision": "approved",
+   "summary": "Give check_release_state.py a proof-of-landing conjunct for every canonically accepted row: candidate.sha must resolve, the blob at <ref>:benchmarks/ledger/<run_id>.json must record the same commit, and that commit must be an ancestor of <ref>.",
+   "expected_effect": "0% perf; archive trust hardening"
+  },
+  {
+   "proposal_id": "decode-sampling-173425",
+   "agent": "decode-sampling",
+   "lane": "decode-sampling",
+   "rank": 2,
+   "decision": "deferred",
+   "summary": "Per-step attribution of the decode path; proposes extending the dense KV mirror to the B==1 branch of _naive_decode plus the bit-identical F.rms_norm fusion.",
+   "expected_effect": "~1.013 each alone, ~1.03 as a pair (two variables); deferred"
+  },
+  {
+   "proposal_id": "release-173425",
+   "agent": "release",
+   "lane": "release",
+   "rank": 3,
+   "decision": "deferred",
+   "summary": "Add a 27th ledger key test_suite, fail-closed {present:false} when no pytest.json exists, sourced from the counts record_ledger already parses and discards.",
+   "expected_effect": "0% perf; archive re-certification"
+  },
+  {
+   "proposal_id": "bench-methodology-173425",
+   "agent": "bench-methodology",
+   "lane": "bench-methodology",
+   "rank": 4,
+   "decision": "deferred",
+   "summary": "Mark the single non-reproducible A/A row (docs/RELEASE_STANDARD.md:163) and add the 7-raw-backed-row statistics alongside the untouched 8-row pool.",
+   "expected_effect": "0% perf; docs honesty"
+  },
+  {
+   "proposal_id": "memory-capacity-173425",
+   "agent": "memory-capacity",
+   "lane": "memory-capacity",
+   "rank": 5,
+   "decision": "deferred",
+   "summary": "block_manager.py:116's assert is stripped under python -O and the write then escapes the read set; replace with check-before-mutate RuntimeError plus a subprocess test under -O.",
+   "expected_effect": "0% perf; latent hazard, 0/543 schedule passes reachable"
+  },
+  {
+   "proposal_id": "gemm-linear-173425",
+   "agent": "gemm-linear",
+   "lane": "gemm-linear",
+   "rank": 6,
+   "decision": "rejected",
+   "summary": "Closure document (closed-door row #18): non-panel ceiling 1.0005; the panel lane is retired at 1.027783; nine M=8 sgemm formulations all lose to the shipped 4-panel path.",
+   "expected_effect": "none -- no single-variable change reaches 4.5% on both decode cases"
+  },
+  {
+   "proposal_id": "attn-kv-173425",
+   "agent": "attn-kv",
+   "lane": "attn-kv",
+   "rank": 7,
+   "decision": "rejected",
+   "summary": "Closure document: the register's attention ceiling 1.052 is stale and load-mismatched; fresh measurement prices the whole lane at 1.0184-1.0188.",
+   "expected_effect": "none -- lane is a closure"
+  },
+  {
+   "proposal_id": "prefill-sched-173425",
+   "agent": "prefill-sched",
+   "lane": "prefill-sched",
+   "rank": 8,
+   "decision": "absent",
+   "summary": "Lane failed before producing a proposal: no closing message, no JSON on disk.",
+   "expected_effect": "no proposal submitted"
+  }
+ ],
+ "deferred_findings": [
+  "Closed-door row-number collision: attn-kv, memory-capacity and gemm-linear each claim row #18 (table ends at #14; #15/#16/#17 already claimed). No row was written this round, so the register is intact, but the next round landing any of the three must allocate disjoint numbers first.",
+  "Registry errata -- RMSNorm call count: the standing 57 calls/step is wrong; measured 113/step because Qwen3 applies q_norm/k_norm at qwen3.py:69-71 and those were never counted. Every savings estimate derived from 57 should be re-derived.",
+  "Registry errata -- attention ceiling: 1.052 is stale and load-mismatched (from a 128.2 ms step clock at loadavg 12.2); current-load value is 1.0184-1.0188. docs/CLOSED_DOORS.md:10 and docs/SCHEDULED_CYCLE_PROMPT.md:96/:104/:111 still carry 1.052 and the 'arithmetically can clear the bar' claim derived from it.",
+  "Verification queue after this round: #2 block_manager.py:116 assert stripped under -O (latent, 0/543 reachable); #3 api_server.py:81-85 comparison-only token check, where pydantic turns prompt=[True] into [1].",
+  "Archive errata: merged row 163446 records decision 'rejected' with G3_performance false while its branch is an ancestor of prerelease -- the no-gate risk-retirement path landed code without an accepted claim. This round follows the later 172746 precedent (no-gate, unmerged, branch kept) because the release standard makes a gate pass the precondition for merging."
+ ],
+ "reason": "No-gate round: nothing in this cycle can pay the bar, and that is measured rather than assumed. The six perf lanes priced themselves and both decode lanes independently re-measured the whole step: attention+KV together are 5.418 ms of a 108.48 ms b8 step (index 1.0184-1.0188 if the lane were deleted outright), RMSNorm fusion ~1.013 at 113 calls/step (not the registry's 57), allocator 1.0087, linear non-panel residue 1.0005, whole host scheduling path 1.0001. With prefill pinned ~1.000 by an independent closure, a pass needs ~9.3% off one decode case -- more than every lane combined. Spending a 6-minute gate on a <=1.8% claim would only sample the A/A null band, whose half-width is 0.029785. The round therefore takes the one proposal whose defect was executed rather than projected, and prices it exactly: the change is confined to scripts/, so perf_index = 1.0 by construction, 9.27% short of the 1.092727 product the bar requires. Decision rejected; the branch is kept unmerged, following the 172746 no-gate precedent rather than 163446's historical risk-retirement merge.",
+ "notes": "Full suite 995 passed / 0 failed / 0 errors / 0 skipped in 34.44 s on branch bench-dev-improved-173425-agent1 at 727e1b7. Accuracy 12/12 carries and no accuracy sweep was run -- the change is a read-only post-publish verifier and cannot alter any emitted token id. No gate was run, so no G2/G3 evidence exists and the row records decision rejected with passed false. 7 of 8 lanes submitted; prefill-sched failed before producing a proposal and is recorded as absent rather than backfilled. The register row-number collision (#18 claimed three ways) blocks no round but must be resolved before the next closure lands.",
+ "recorded_at": "2026-12-01T18:02:00"
+}

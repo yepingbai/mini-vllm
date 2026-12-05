@@ -1,0 +1,431 @@
+"""Write one auditable ledger entry from a gate comparison.
+
+The ledger is append-only in spirit: each run gets its own JSON file under
+``benchmarks/ledger/``.  Never edit a past entry; add a new one.
+"""
+
+from __future__ import annotations
+
+import argparse
+import errno
+import json
+import math
+import os
+import re
+import time
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+GATE_EVIDENCE_ROOT = ROOT / "benchmarks" / "results" / "gates"
+
+
+def _fsync_dir(directory: Path) -> None:
+    """Persist the new directory entry, so the publish survives a power cut.
+
+    Best effort by design: the guarantee is only available where the filesystem
+    can fsync a directory, and a filesystem that cannot is not a reason to fail
+    a row that is already published under its final name (that would turn a
+    recorded cycle into a non-zero exit the caller cannot retry).
+    """
+    fd = os.open(directory, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    except OSError as exc:
+        if exc.errno not in (errno.EINVAL, errno.EOPNOTSUPP, errno.ENOSYS):
+            raise
+    finally:
+        os.close(fd)
+
+
+def _write_entry(out: Path, payload: str) -> None:
+    """Publish ``payload`` at ``out``: complete row or no row, never a prefix.
+
+    ``out.write_text`` truncates and then writes in place, so a crash, SIGKILL,
+    ENOSPC or a full disk mid-write leaves the truncated JSON that
+    ``ledger_integrity.py`` -- correctly -- refuses to read, which aborts every
+    derived artifact and the next publish until a human repairs the file.  The
+    bytes are therefore staged in a temporary file in the *same* directory
+    (same filesystem, so the publish is one atomic step), flushed and fsynced,
+    and only then published under the final name.
+
+    The publish is ``os.link``, not ``os.replace``: the ledger is append-only,
+    so a second record for an existing run id must be refused, never silently
+    overwritten.  ``link`` is atomic *and* fails with ``EEXIST`` when the name
+    is taken, which closes the check-then-write race that the pre-existing
+    ``out.exists()`` guard leaves open; ``replace`` would clobber the other
+    writer's row.  On a filesystem that cannot hard-link, fall back to a
+    re-check plus ``os.replace`` (still atomic, just not race-free).
+    """
+    tmp = out.with_name(f".{out.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
+    try:
+        with open(tmp, "w") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.link(tmp, out)
+        except FileExistsError:
+            raise SystemExit(f"{out} already exists; ledger entries are immutable") from None
+        except OSError as exc:
+            if exc.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS, errno.EXDEV):
+                raise
+            if out.exists():
+                raise SystemExit(f"{out} already exists; ledger entries are immutable") from None
+            os.replace(tmp, out)
+        _fsync_dir(out.parent)
+    finally:
+        # The staged name never outlives this call, on success or on failure;
+        # a killed process can leave one behind, and it is invisible to every
+        # reader (they glob ``*.json``, and this name does not end in .json).
+        try:
+            os.unlink(tmp)
+        except FileNotFoundError:
+            pass
+
+
+#: The exact shape ``run_gate.decide`` emits for a CV breach
+#: (``f"{case}.{side}.{key}={value:.3f}>{limit}"``).  Anchored so that the
+#: letters "cv" appearing anywhere else in prose cannot zero the gate.
+CV_FAILURE = re.compile(
+    r"^[A-Za-z0-9_]+\.(baseline|candidate)\.(primary_tok_s_cv|ttft_cv)="
+)
+UNUSABLE_SAMPLE = re.compile(r"^unusable_sample:")
+#: A run that could not complete the advertised number of ABBA rounds has no
+#: round-to-round stability evidence at all, so it cannot earn a green G4.
+ROUNDS_INCOMPLETE = re.compile(r"^rounds_incomplete:")
+
+
+def reproducibility(comparison: dict) -> bool | None:
+    """G4: was run-to-run stability actually measured, and did it hold?
+
+    ``None``
+        *not assessed*: a ``no_gate`` cycle, or a legacy entry that carries no
+        ``kind`` and no ``metrics`` at all.  Recording a pass here would be a
+        fabricated green square, and a failure would claim a measured breach
+        that never happened.
+    ``False``
+        measured and not reproducible: an anchored CV-breach reason, a dropped
+        (NaN/Inf/non-positive) sample, an incomplete round set
+        (``rounds_incomplete``), an invalid gate comparison that never emitted
+        ``metrics``, or a case/side without a finite
+        ``primary_tok_s_cv``/``ttft_cv``.
+    ``True``
+        only for a complete, clean measurement.
+
+    The limits themselves are not re-derived here: ``CV_FAILURE`` reads the
+    reason ``run_gate.decide`` already produced from ``--max-cv`` and the
+    sentinel limit, so a declared sentinel (``RELEASE_STANDARD`` section 4.3)
+    stays green.  Thresholding the raw CV here would wrongly fail it.
+    """
+    kind = comparison.get("kind")
+    if kind == "no_gate":
+        return None
+    metrics = comparison.get("metrics")
+    if not isinstance(metrics, dict) or not metrics:
+        # A gate that ran but crashed before emitting metrics is invalid, not
+        # merely unassessed; only the legacy no-proposal shapes are unmeasured.
+        return False if kind == "gate_comparison" else None
+    for reason in comparison.get("failure_reasons") or []:
+        if not isinstance(reason, str):
+            continue
+        if (
+            CV_FAILURE.match(reason)
+            or UNUSABLE_SAMPLE.match(reason)
+            or ROUNDS_INCOMPLETE.match(reason)
+        ):
+            return False
+    for item in metrics.values():
+        if not isinstance(item, dict):
+            return False
+        for side in ("baseline", "candidate"):
+            values = item.get(side)
+            if not isinstance(values, dict):
+                return False
+            for key in ("primary_tok_s_cv", "ttft_cv"):
+                value = values.get(key)
+                # A present-but-null CV is an unmeasured CV (all samples
+                # unusable), never a pass.
+                if not isinstance(value, (int, float)) or not math.isfinite(value):
+                    return False
+    return True
+
+
+def tests_passed(payload) -> bool | None:
+    """G1: did the unit-test gate run and pass?
+
+    ``ci_local.sh`` writes ``{"passed": null, "skipped": true}`` for
+    ``--skip-tests`` and ``{"passed": false}`` for a red suite, so the two are
+    distinguishable only if the flag is kept tri-state.
+
+    ``None``
+        *not assessed*: no ``pytest.json`` beside the comparison, a
+        ``skipped`` suite (``passed: null``), a zero-collection suite
+        (``{"passed": 0, "failed": 0}`` -- nothing was measured, so nothing can
+        be certified), or a shape this reader does not understand.  Recording a pass here would fabricate a green square; a
+        failure would claim a measured breach that never happened.
+    ``True``
+        only for an explicit ``"passed": true``.
+    ``False``
+        an explicit ``"passed": false`` — a suite that ran and failed.  A
+        ``skipped`` stamp cannot launder it, because only a bool is honoured.
+    """
+    if not isinstance(payload, dict):
+        return None
+    passed = payload.get("passed")
+    if isinstance(passed, bool):
+        return passed
+    # The count shape ``{"passed": N, "failed": M, ...}`` is what every gate
+    # directory shipped since 002252 carries (105 of 106 on this tree) and what
+    # ``scripts/check_evidence.py`` already adjudicates (E1/E4).  Reading only a
+    # bool made G1 ``None`` -- *not assessed* -- for all of them, so a red suite
+    # could not refuse ``accepted`` and the recorder stored an unassessed square
+    # for a suite that demonstrably ran.  Judged only when BOTH counts are ints,
+    # so a bare ``{"passed": 0}`` (no ``failed``) stays an unknown shape and the
+    # tri-state is preserved.
+    failed = payload.get("failed")
+    if isinstance(passed, int) and isinstance(failed, int):
+        if failed:
+            return False
+        # Green also needs at least one measured test.  ``{"passed": 0,
+        # "failed": 0}`` is what pytest leaves behind when it collects or runs
+        # nothing (exit 5, or every test skipped); reading that as green
+        # certified a square for a suite that never ran.  Nothing measured is
+        # *not assessed*, not a measured failure, so it stays ``None``:
+        # ``accuracy_gate`` demands ``0 < total`` for the same reason.
+        return True if passed > 0 else None
+    return None
+
+
+def accuracy_identity_mismatches(comparison) -> list:
+    """G2 binding: the accuracy payload must name the run that G3 timed.
+
+    ``accuracy_gate`` used to certify whatever payload happened to sit in the
+    comparison, so a stale ``accuracy.json`` left in a reused ``--out`` (or a
+    hand-assembled comparison) could carry a 12/12 square into an accepted row
+    for a candidate it never measured.  Both producers already record the
+    identity -- ``check_accuracy.py`` writes ``git_commit``/``model_sha256`` and
+    ``run_gate.py`` writes ``candidate.sha``/``model_sha256`` -- but nothing
+    compared them.
+
+    Absence is legal: legacy payloads and unit fixtures predate the fields, and
+    a comparison built by hand may carry no candidate block at all.  The check
+    therefore fires only when both sides are present and disagree, which is the
+    only case where the payload cannot belong to the timed run.
+    """
+    acc = comparison.get("accuracy")
+    if not isinstance(acc, dict):
+        return []
+    candidate = comparison.get("candidate")
+    candidate = candidate if isinstance(candidate, dict) else {}
+    pairs = (
+        ("git_commit", acc.get("git_commit"), candidate.get("sha")),
+        ("model_sha256", acc.get("model_sha256"), comparison.get("model_sha256")),
+    )
+    reasons = []
+    for field, recorded, timed in pairs:
+        if not isinstance(recorded, str) or not isinstance(timed, str):
+            continue
+        if not recorded or not timed:
+            continue
+        if recorded != timed:
+            reasons.append("accuracy_unbound:" + field)
+    return reasons
+
+
+def accuracy_gate(comparison) -> bool:
+    """G2: an accuracy square may only be green on a bound, exact, run-local payload
+    that also names the run ``G3`` timed.
+
+    ``bool(payload.get("passed"))`` used to answer this, which certifies
+    ``{"passed": true, "total": 0}`` (nothing was compared), ``{"passed":
+    "false"}`` (a non-empty string), an ``--allow-approx`` payload at 10/12
+    against RELEASE_STANDARD 3.2's exact rule, and a stale payload left in a
+    reused ``--out`` directory beside ``accuracy_failed``.  A failure reason
+    that says the check did not finish now outranks the payload's own claim.
+    """
+    acc = comparison.get("accuracy")
+    if not isinstance(acc, dict):
+        return False
+    if accuracy_identity_mismatches(comparison):  # payload names another run
+        return False
+    if acc.get("passed") is not True:  # only the bool True is a pass
+        return False
+    reasons = comparison.get("failure_reasons") or []
+    if any(str(r).startswith(("accuracy_failed", "accuracy_missing", "accuracy_unbound"))
+           for r in reasons):
+        return False
+    cfg = comparison.get("config")
+    if isinstance(cfg, dict) and cfg.get("accuracy") is False:
+        return False
+    total, exact = acc.get("total"), acc.get("exact")
+    for v in (total, exact):
+        if not isinstance(v, int) or isinstance(v, bool):
+            return False
+    if not 0 < total == exact:  # nothing compared, or an approximate mode
+        return False
+    agree = acc.get("token_agreement")
+    if agree is not None:
+        try:
+            if float(agree) != 1.0:
+                return False
+        except (TypeError, ValueError):
+            return False
+    return acc.get("mode") in (None, "exact")
+
+
+def citation_identity_mismatch(comparison, comparison_path, run_id):
+    """Refuse a comparison that belongs to a different cycle than this row.
+
+    The row stamps ``--run-id`` and copies the comparison verbatim: the path is
+    parsed at :283, the id comes from argv at :322, and :341 writes
+    ``"gate_artifact": str(args.comparison)``. Nothing relates the two, so
+    ``--comparison benchmarks/results/gates/172002/comparison.json --run-id
+    160658`` writes a row for 160658 whose only witness measured 172002. No
+    reader can tell afterwards: A10 only resolves the path, A12 compares a row
+    with the artifact it cites (a row *copied from* a foreign artifact agrees by
+    construction), A11 replays the row against itself and A13 joins the bundle by
+    a run_id derived from the row. The comparison's own directory and its
+    ``cycle`` field are witnesses that are written anyway, so check them here,
+    where the row is created, rather than relying on the ledger's readers to
+    reconstruct an identity the writer never recorded.
+
+    Only citations inside ``benchmarks/results/gates/`` are checked: a /tmp
+    comparison has no directory naming a cycle, and A10 already reports it as
+    outside the archive. An absent ``cycle`` field is skipped, never guessed
+    (24 archived comparisons carry none). Return None when the pair is coherent,
+    else the refusal message.
+    """
+    try:
+        path = Path(comparison_path).resolve()
+        path.relative_to(GATE_EVIDENCE_ROOT.resolve())
+    except (OSError, ValueError):
+        return None
+    parent = path.parent.name
+    if parent != run_id:
+        return (f"refusing to record: {comparison_path} sits in gates/{parent}/, "
+                f"which names cycle {parent}, not --run-id {run_id}")
+    cycle = comparison.get("cycle") if isinstance(comparison, dict) else None
+    if cycle is not None and str(cycle) != run_id:
+        return (f"refusing to record: {comparison_path} names cycle {cycle}, "
+                f"not --run-id {run_id}")
+    return None
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--comparison", required=True)
+    parser.add_argument("--out-dir", default=str(ROOT / "benchmarks/ledger"))
+    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--branch", required=True)
+    parser.add_argument("--proposal-id", default="")
+    parser.add_argument("--agent", default="")
+    parser.add_argument("--tl-approval", default="")
+    parser.add_argument("--tl-signoff", default="")
+    parser.add_argument("--decision", required=True,
+                        choices=["accepted", "rejected", "inconclusive", "timeout", "skipped"])
+    parser.add_argument("--reason", default="")
+    parser.add_argument("--notes", default="")
+    args = parser.parse_args()
+
+    comparison = json.loads(Path(args.comparison).read_text())
+    citation_mismatch = citation_identity_mismatch(
+        comparison, Path(args.comparison), args.run_id)
+    if citation_mismatch:
+        raise SystemExit(citation_mismatch)
+    unbound = accuracy_identity_mismatches(comparison)
+    if unbound:  # surface the contradiction as a reason, so the row records why
+        comparison["failure_reasons"] = list(comparison.get("failure_reasons") or []) + unbound
+    accuracy = comparison.get("accuracy") or {}
+    perf_ok = comparison.get("passed") is True
+    accuracy_ok = accuracy_gate(comparison)
+    accepted = args.decision == "accepted"
+    if accepted and not (perf_ok and accuracy_ok):
+        raise SystemExit("refusing to record accepted: performance or accuracy gate did not pass")
+    if accepted and not args.tl_signoff:
+        raise SystemExit("refusing to record accepted: missing --tl-signoff")
+
+    gates = {
+        "G0_scope": bool(args.tl_approval),
+        "G1_tests": None,  # filled by ci_local.sh / caller if available
+        "G2_accuracy": accuracy_ok,
+        "G3_performance": perf_ok,
+        "G4_reproducibility": reproducibility(comparison),
+        "G5_review": bool(args.tl_signoff) if accepted else False,
+        "G6_merge": False,
+    }
+    tests_path = Path(args.comparison).parent / "pytest.json"
+    if tests_path.exists():
+        try:
+            gates["G1_tests"] = tests_passed(json.loads(tests_path.read_text()))
+        except (OSError, ValueError):
+            # A missing/unreadable/undecodable stamp is "not assessed", the same
+            # as a parse error: ``UnicodeDecodeError`` is a ``ValueError`` and a
+            # directory named ``pytest.json`` raises ``IsADirectoryError``, and
+            # neither is a ``JSONDecodeError``, so catching only that let both
+            # kill the recorder before any row was written.  Every other aux-JSON
+            # reader in this tooling already normalises ``(OSError, ValueError)``.
+            gates["G1_tests"] = None
+    # G1 is a gate, not a decoration: an entry that claims ``accepted`` while
+    # carrying an explicit unit-test failure would freeze a red suite into an
+    # immutable version.  ``None`` (skipped/absent) stays legal.
+    if accepted and gates["G1_tests"] is False:
+        raise SystemExit(
+            "refusing to record accepted: unit-test gate did not pass "
+            f"({tests_path} says passed=false)"
+        )
+
+    entry = {
+        "schema_version": 1,
+        "run_id": args.run_id,
+        "created_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "branch": args.branch,
+        "proposal_id": args.proposal_id,
+        "agent": args.agent,
+        "tl_approval": args.tl_approval,
+        "tl_signoff": args.tl_signoff,
+        "decision": args.decision,
+        "reason": args.reason,
+        "notes": args.notes,
+        # Persist the acceptance function and the provenance alongside the
+        # number, so a later reader can tell WHICH rule judged this entry
+        # (a lax --min-perf-index or an undeclared sentinel used to survive
+        # only in the free-form reason prose).
+        "kind": comparison.get("kind"),
+        "config": comparison.get("config"),
+        "provenance": comparison.get("provenance"),
+        "rounds": comparison.get("rounds"),
+        "model": {"path": comparison.get("model"), "sha256": comparison.get("model_sha256")},
+        "gate_artifact": str(args.comparison),
+        "perf_index": comparison.get("perf_index"),
+        "candidate": comparison.get("candidate"),
+        "baseline": comparison.get("baseline"),
+        "metrics": comparison.get("metrics"),
+        # Keep the fields G2 was derived from, not just the verdict: mode and the
+        # three hashes are what make a green square auditable after the fact.
+        "accuracy": {
+            "passed": accuracy.get("passed"),
+            "exact": accuracy.get("exact"),
+            "total": accuracy.get("total"),
+            "token_agreement": accuracy.get("token_agreement"),
+            "mode": accuracy.get("mode"),
+            "git_commit": accuracy.get("git_commit"),
+            "model_sha256": accuracy.get("model_sha256"),
+            "golden_sha256": accuracy.get("golden_sha256"),
+            "invalid_token_ids": accuracy.get("invalid_token_ids"),
+        },
+        "failure_reasons": comparison.get("failure_reasons", []),
+        "gates": gates,
+        "main_touched": False,
+        "gate_duration_s": comparison.get("duration_s"),
+    }
+    out = Path(args.out_dir) / f"{args.run_id}.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if out.exists():
+        raise SystemExit(f"{out} already exists; ledger entries are immutable")
+    _write_entry(out, json.dumps(entry, indent=2, ensure_ascii=False) + "\n")
+    print(f"wrote {out}")
+
+
+if __name__ == "__main__":
+    main()
