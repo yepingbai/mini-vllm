@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T16:31:40+0800",
+ "generated_at": "2026-12-05T16:44:25+0800",
  "git": {
-  "branch": "bench-dev-improved-163001-r2-agent1",
-  "head_sha": "1524a54b",
-  "head_subject": "bench(163001-r2): A220 re-reads the approval a gate record files"
+  "branch": "bench-dev-improved-164002-agent1",
+  "head_sha": "0225b3de",
+  "head_subject": "bench(164002): A221 re-reads the points the trend figure plots"
  },
  "summary": {
-  "cycles": 629,
+  "cycles": 630,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7559,6 +7559,18 @@
    "n": 629,
    "run_id": "163001-r2",
    "created_at": "2026-12-05T16:31:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 630,
+   "run_id": "164002",
+   "created_at": "2026-12-05T16:44:22+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
