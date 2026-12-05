@@ -318,7 +318,7 @@ TL 回执：`SIGNED:<proposal_id>`。缺签名不 merge。
 ### 8.1 前置条件
 
 1. 连续 **3 个 accepted 周期**，无 revert；
-2. 全量基准 `python benchmarks/bench_cpu.py --scenario core` 通过，且相对上个
+2. 全量基准 `python benchmarks/bench_cpu.py --scenario core --model <模型目录>` 通过，且相对上个
    release 的 `perf_index ≥1.05`；
 3. **24 小时 soak**：固定并发 B=8、L=512、持续 24h，无 OOM/泄漏/抢占异常；
 4. 全量 golden + 任务级评测通过；
@@ -332,6 +332,7 @@ TL 回执：`SIGNED:<proposal_id>`。缺签名不 merge。
 git checkout prerelease && git pull --ff-only
 pytest -q
 python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.json
+export MINI_VLLM_BENCH_MODEL=/path/to/Qwen3-0.6B  # 模型目录；也可给下面的命令传 --model
 python benchmarks/bench_cpu.py --scenario core --fresh
 python benchmarks/make_report.py
 # 开 PR: prerelease -> main，附 gate/accuracy/trend 链接
