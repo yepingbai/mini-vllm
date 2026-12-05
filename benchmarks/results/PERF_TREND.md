@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 616**
+- accepted / 总轮次：**11 / 617**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -638,6 +638,7 @@
 | 614 | `140001-r3` | 2026-12-05T14:01:16 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the cumulative a version snapshot publishes must be the product of the per-version perf_index it accumulates. A205 walks benchmarks/results/versions in name order, multiplies each snapshot's own perf_index into a running product and requires that snapshot's cumulative to equal it. A13 and A22 only compare the cumulative with copies of itself. |
 | 615 | `141001-r2` | 2026-12-05T14:11:23 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: every point on a version snapshot's trend curve must be the ledger row it names. A206 resolves each point's run_id against benchmarks/ledger and requires the point's perf_index and decision to be the row's. A13 binds only the last point to the manifest beside it. |
 | 616 | `142002` | 2026-12-05T14:21:01 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a curve point's ordinal and cumulative must be what the series and the ledger produce. A207 requires n to be the point's 1-based position and rebuilds the cumulative from the accepted ledger rows in the prefix. A13 reads only the last point and A206 only each point's row. |
+| 617 | `143002` | 2026-12-05T14:33:46 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: every number a trend table row prints must be its ledger row's -- A208 resolves each row's run_id and recomputes all seven cells; 616 rows / 4312 cells, 0 drift |
 
 ## 读图规则
 
