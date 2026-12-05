@@ -17794,6 +17794,80 @@ _A286_TAG = re.compile(r'"(A\d{2,3})-')
 _A287_DECL = re.compile(r"^(A\d{2,3})\b")
 
 
+def check_dynamic_exec(rep, paths, fde_counts=None):
+    """A292: evidence is data, so no script may turn it into code.
+
+    Every arm reads the archive: ledger rows, gate artifacts, fixture names.  A
+    path that lets one of those strings become a command (a shell built from a
+    filename), an expression (``eval`` on a field) or an object graph (a pickle
+    written by whoever produced the artifact) has stopped checking the archive and
+    started running it -- and none of those paths is reviewable, because the code
+    that executes is not the code in the diff.  A fixed argv is different: the
+    bytes reach ``execve`` directly, so a hostile filename stays a filename.  The
+    arm parses every script in ``scripts/`` and reports each sink that leaves the
+    fixed-argv case, plus any ``eval``/``exec``/``compile``/``__import__`` call and
+    any pickle-style load.
+
+    ``fde_counts`` is [sink(s) scanned, sink(s) fixed at commit time, sink(s) that
+    turn a string or an artifact into code].
+    """
+    fde_counts = fde_counts if fde_counts is not None else []
+    fde_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    folder = os.path.join(repo, "scripts")
+    if not os.path.isdir(folder):
+        return
+    launchers = ("run", "Popen", "call", "check_call", "check_output")
+    unpicklers = ("pickle", "yaml", "marshal", "dill")
+    evaluators = ("eval", "exec", "compile", "__import__")
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".py"):
+            continue
+        source = os.path.join(folder, name)
+        try:
+            with open(source, encoding="utf-8", errors="replace") as f:
+                tree = ast.parse(f.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            if isinstance(func, ast.Attribute) and func.attr in launchers:
+                fde_counts[0] += 1
+                shell = [kw for kw in node.keywords if kw.arg == "shell"]
+                if shell and not (isinstance(shell[0].value, ast.Constant) and
+                                  shell[0].value.value is False):
+                    fde_counts[2] += 1
+                    add(rep, "scripts", "WARN", "A292-dynamic-exec",
+                        "the launch at line %d asks a shell to interpret its command, so a "
+                        "filename or field becomes command syntax and the code that runs is no "
+                        "longer the code in the diff -- pass an argv list instead" % node.lineno,
+                        source, ":%d" % node.lineno)
+                else:
+                    fde_counts[1] += 1
+                continue
+            if isinstance(func, ast.Attribute) and func.attr in ("load", "loads") and \
+                    isinstance(func.value, ast.Name) and func.value.id in unpicklers:
+                fde_counts[0] += 1
+                fde_counts[2] += 1
+                add(rep, "scripts", "WARN", "A292-dynamic-exec",
+                    "the load at line %d unpickles bytes the archive supplies: a pickle opcode "
+                    "runs before the arm can compare anything, so the artifact must be read as "
+                    "text or JSON instead" % node.lineno, source, ":%d" % node.lineno)
+                continue
+            if isinstance(func, ast.Name) and func.id in evaluators:
+                fde_counts[0] += 1
+                fde_counts[2] += 1
+                add(rep, "scripts", "WARN", "A292-dynamic-exec",
+                    "the %s() call at line %d evaluates text at run time: whatever the archive "
+                    "holds becomes code, and a checker that runs its evidence cannot certify it"
+                    % (func.id, node.lineno), source, ":%d" % node.lineno)
+
+
 def check_open_encoding(rep, paths, foe_counts=None):
     """A291: a text-mode open must name the encoding it reads or writes.
 
@@ -26990,7 +27064,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fdn_counts=None, fpr_counts=None, fcl_counts=None,
         fic_counts=None, fidu_counts=None,
         fsh_counts=None, fdj_counts=None,
-        fbe_counts=None, foe_counts=None):
+        fbe_counts=None, foe_counts=None,
+        fde_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27595,6 +27670,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_dead_statement(rep, paths, fdj_counts)
     check_bare_except(rep, paths, fbe_counts)
     check_open_encoding(rep, paths, foe_counts)
+    check_dynamic_exec(rep, paths, fde_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27793,6 +27869,7 @@ def main(argv=None):
     fdj_counts = []
     fbe_counts = []
     foe_counts = []
+    fde_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -28183,7 +28260,8 @@ def main(argv=None):
         fsh_counts=fsh_counts,
         fdj_counts=fdj_counts,
         fbe_counts=fbe_counts,
-        foe_counts=foe_counts)
+        foe_counts=foe_counts,
+        fde_counts=fde_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -28858,6 +28936,8 @@ def main(argv=None):
           f"{fbe_counts[1]} naming their exceptions, {fbe_counts[2]} catching everything")
     print(f"open-encoding: {foe_counts[0]} open(s), "
           f"{foe_counts[1]} binary or encoded, {foe_counts[2]} left to the locale")
+    print(f"dynamic-exec: {fde_counts[0]} sink(s) scanned, "
+          f"{fde_counts[1]} fixed at commit time, {fde_counts[2]} turning a string into code")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
