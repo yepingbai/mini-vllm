@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T03:37:46+0800",
+ "generated_at": "2026-12-06T03:49:15+0800",
  "git": {
-  "branch": "bench-dev-improved-033004-agent1",
-  "head_sha": "dccc3928",
-  "head_subject": "evidence: A280 require a formatted finding message to match its arguments"
+  "branch": "bench-dev-improved-034007-agent1",
+  "head_sha": "d8786b5f",
+  "head_subject": "evidence: A281 require a counter to belong to one arm"
  },
  "summary": {
-  "cycles": 695,
+  "cycles": 696,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8351,6 +8351,18 @@
    "n": 695,
    "run_id": "033004",
    "created_at": "2026-12-06T03:37:45+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 696,
+   "run_id": "034007",
+   "created_at": "2026-12-06T03:49:13+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
