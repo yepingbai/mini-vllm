@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 589**
+- accepted / 总轮次：**11 / 590**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -611,6 +611,7 @@
 | 587 | `093002` | 2026-12-05T09:32:39 | rejected | 1.000 | — → — | — → — | — → — | None/None | one release-safety variable, no perf claim touched: the version index must quote the snapshot it points at |
 | 588 | `094002` | 2026-12-05T09:41:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | one release-safety variable, no perf claim touched: the metrics table beside a snapshot must be that snapshot's numbers |
 | 589 | `095001` | 2026-12-05T09:52:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | one release-safety variable, no perf claim touched: the trend curve must be the chain it draws |
+| 590 | `100001` | 2026-12-05T10:01:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | no construction inside the T+6 window; three candidate variables measured and refused (A13 already binds trend headline to its last point, the cycle id is a lock stamp not a commit clock, the SVG carries no per-point value) |
 
 ## 读图规则
 

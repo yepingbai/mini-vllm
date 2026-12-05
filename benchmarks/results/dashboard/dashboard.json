@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T09:52:08+0800",
+ "generated_at": "2026-12-05T10:01:25+0800",
  "git": {
-  "branch": "bench-dev-improved-095001-agent1",
-  "head_sha": "482e76dc",
-  "head_subject": "bench(095001): A182 tests and README count"
+  "branch": "bench-dev-improved-100001-agent1",
+  "head_sha": "465cad1c",
+  "head_subject": "bench(095001): ledger row, gate artifacts and dashboard refresh"
  },
  "summary": {
-  "cycles": 589,
+  "cycles": 590,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7079,6 +7079,18 @@
    "n": 589,
    "run_id": "095001",
    "created_at": "2026-12-05T09:52:05+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 590,
+   "run_id": "100001",
+   "created_at": "2026-12-05T10:01:22+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
