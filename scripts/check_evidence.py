@@ -17732,6 +17732,82 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_suite_artifact_resolution(rep, paths, sres_counts=None):
+    """A244: the artifact a record read its suite from must be the file in its own directory.
+
+    ``test_suite.artifact`` names the ``pytest.json`` the record's numbers were read
+    from.  A53 asks only whether that path is declared in ``changed_files`` and A237
+    only whether the ``raw`` line agrees with the counts, so nobody checks that the name
+    points at the artifact sitting beside the record: a row can credit its suite to a
+    sibling cycle's file, or to a path that no longer exists, and every arm stays green
+    because each one reads the numbers rather than the pointer.
+
+    The arm reads each gate record that publishes a string ``artifact`` and requires it
+    to be the ``benchmarks/results/gates/<its own dir>/pytest.json`` and that file to
+    exist, comparing the normalised path so a trailing separator makes no claim.  A
+    record without the field makes no claim and is counted apart; a tree with no ledger
+    root and no gate root stays silent, so the archive stays portable.
+
+    ``sres_counts`` is [record(s) naming an artifact, record(s) that resolve to their
+    own pytest.json, record(s) naming another path, record(s) whose file is gone].
+    """
+    sres_counts = sres_counts if sres_counts is not None else []
+    sres_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "no_gate.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        block = data.get("test_suite")
+        if not isinstance(block, dict):
+            continue
+        claimed = block.get("artifact")
+        if not isinstance(claimed, str) or not claimed.strip():
+            continue
+        sres_counts[0] += 1
+        want = "benchmarks/results/gates/%s/pytest.json" % name
+        got = claimed.replace("\\", "/").strip().rstrip("/")
+        if got.startswith("./"):
+            got = got[2:]
+        if got != want:
+            sres_counts[2] += 1
+            add(rep, name, "WARN", "A244-suite-artifact-resolution",
+                f"benchmarks/results/gates/{name}/no_gate.json credits its test_suite to "
+                f"{claimed!r}, which is not the {want} sitting beside it; A53 asks only "
+                "whether that path is declared and A237 only whether the raw line agrees, "
+                "so a record can point its numbers at another cycle's artifact or at a "
+                "path that never existed and every arm stays green -- the record is "
+                "immutable, so the miss stays advisory", path, loc(path, '"artifact"'))
+            continue
+        if not os.path.isfile(os.path.join(gates, name, "pytest.json")):
+            sres_counts[3] += 1
+            add(rep, name, "WARN", "A244-suite-artifact-resolution",
+                f"benchmarks/results/gates/{name}/no_gate.json names {want} as the artifact "
+                "its suite was read from, but that file is not in the directory; the row "
+                "now cites a source a reader cannot open, so the counts it publishes cannot "
+                "be re-read by anyone holding the archive -- the record is immutable, so the "
+                "miss stays advisory", path, loc(path, '"artifact"'))
+            continue
+        sres_counts[1] += 1
+
+
 def check_no_gate_parity(rep, paths, ngpar_counts=None):
     """A243: a row that ran no timed path must pin its index at parity.
 
@@ -23574,7 +23650,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         pynew_counts=None,
         gvpair_counts=None,
         gspair_counts=None,
-        ngpar_counts=None):
+        ngpar_counts=None,
+        sres_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -24133,6 +24210,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_verdict_pair(rep, paths, gvpair_counts)
     check_gate_suite_pair(rep, paths, gspair_counts)
     check_no_gate_parity(rep, paths, ngpar_counts)
+    check_suite_artifact_resolution(rep, paths, sres_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -24282,6 +24360,7 @@ def main(argv=None):
     gvpair_counts = []
     gspair_counts = []
     ngpar_counts = []
+    sres_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -24623,7 +24702,8 @@ def main(argv=None):
         pynew_counts=pynew_counts,
         gvpair_counts=gvpair_counts,
         gspair_counts=gspair_counts,
-        ngpar_counts=ngpar_counts)
+        ngpar_counts=ngpar_counts,
+        sres_counts=sres_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -25184,6 +25264,9 @@ def main(argv=None):
           f"{gspair_counts[3]} whose verbatim line differs")
     print(f"no-gate-parity: {ngpar_counts[0]} row(s) swearing the timed path untouched, "
           f"{ngpar_counts[1]} pinned at parity, {ngpar_counts[2]} publishing some other index")
+    print(f"suite-artifact-resolution: {sres_counts[0]} record(s) naming an artifact, "
+          f"{sres_counts[1]} that resolve to their own pytest.json, {sres_counts[2]} naming another path, "
+          f"{sres_counts[3]} whose file is gone")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
