@@ -17755,6 +17755,63 @@ def _a263_shows(shown, value, digits):
     return abs(shown - value) <= 0.5 * 10 ** -digits * 1.0001
 
 
+def check_counter_parameter(rep, paths, cpr_counts=None):
+    """A269: the counter an arm documents must be a parameter it accepts.
+
+    An arm's docstring ends by naming the list it fills -- ``cpr_counts`` is
+    [arm(s) documenting a counter, arm(s) accepting it, arm(s) not].  A268
+    requires the documented arity to match the reset, but nothing requires the
+    documented *name* to be one the signature accepts, so an arm whose counter is
+    renamed at the call site while the docstring keeps the old name tells the
+    reader to wire a list the function never receives -- the arm then resets some
+    other name and the caller's list stays empty however clean the run looks.
+
+    The arm parses the module's own source, reads the counter name each check's
+    docstring states and the parameters that check accepts, and requires the name
+    to be one of them.  An arm that documents no counter makes no claim and is
+    skipped; the source is committed code, so a finding stays advisory.
+
+    ``cpr_counts`` is [arm(s) documenting a counter, arm(s) accepting it, arm(s)
+    that do not].
+    """
+    cpr_counts = cpr_counts if cpr_counts is not None else []
+    cpr_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    for node in tree.body:
+        if not (isinstance(node, ast.FunctionDef) and node.name.startswith("check_")):
+            continue
+        doc = ast.get_docstring(node) or ""
+        claimed = re.search(r"``(\w+_counts)`` is \[", doc)
+        if not claimed:
+            continue
+        name = claimed.group(1)
+        params = set(a.arg for a in node.args.args)
+        params |= set(a.arg for a in node.args.kwonlyargs)
+        cpr_counts[0] += 1
+        if name in params:
+            cpr_counts[1] += 1
+            continue
+        cpr_counts[2] += 1
+        add(rep, "scripts", "WARN", "A269-counter-parameter",
+            "scripts/check_evidence.py documents %s in %s()'s docstring, but that function accepts "
+            "%s; the docstring tells a reader which list to wire and the signature is what the call "
+            "site must satisfy, so the documented counter and the accepted one are different lists "
+            "-- the source is committed code, so the finding stays advisory"
+            % (name, node.name,
+               ", ".join(sorted(p for p in params if p.endswith("_counts"))) or "no counter at all"),
+            source, loc(source, "def %s(" % node.name) or 1)
+
 def check_counter_arity(rep, paths, car_counts=None):
     """A268: an arm's documented counter tuple must match what it resets.
 
@@ -25503,7 +25560,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None,
         flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None,
         vrq_counts=None, ckr_counts=None, ctw_counts=None, aie_counts=None,
-        crr_counts=None, car_counts=None):
+        crr_counts=None, car_counts=None, cpr_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26085,6 +26142,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_arm_id_emission(rep, paths, aie_counts)
     check_counter_render(rep, paths, crr_counts)
     check_counter_arity(rep, paths, car_counts)
+    check_counter_parameter(rep, paths, cpr_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26261,6 +26319,7 @@ def main(argv=None):
     aie_counts = []
     crr_counts = []
     car_counts = []
+    cpr_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -26627,7 +26686,8 @@ def main(argv=None):
         ctw_counts=ctw_counts,
         aie_counts=aie_counts,
         crr_counts=crr_counts,
-        car_counts=car_counts)
+        car_counts=car_counts,
+        cpr_counts=cpr_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27254,6 +27314,8 @@ def main(argv=None):
     print(f"counter-arity: {car_counts[0]} arm(s) documenting a counter tuple, "
           f"{car_counts[1]} slot(s) documented, {car_counts[2]} resetting that many, "
           f"{car_counts[3]} disagreeing")
+    print(f"counter-parameter: {cpr_counts[0]} arm(s) documenting a counter, "
+          f"{cpr_counts[1]} accepting it, {cpr_counts[2]} not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
