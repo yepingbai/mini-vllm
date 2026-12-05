@@ -17716,6 +17716,111 @@ def _a225_ratio(block):
     return None
 
 
+def check_bundle_trend_points(rep, paths, tpt_counts=None):
+    """A229: every plot point a version bundle publishes must resolve to its ledger row.
+
+    ``versions/vNNN/trend.json`` carries the whole curve as the bundle saw it, one
+    object per plotted cycle with the ``run_id``, ``n``, ``decision``,
+    ``perf_index`` and running ``cumulative``.  A13 compares the *last* point with
+    the manifest beside it and nothing re-reads the earlier ones, so a bundle can
+    carry a hundred points whose numbers belong to no ledger row -- or to another
+    cycle's row -- and the curve it freezes stays green.  The bundle is the only
+    in-archive witness of what the project believed at that version, so a point
+    that does not resolve is a frozen claim the archive cannot support.
+
+    Points are matched on ``run_id`` against ``benchmarks/ledger/*.json``; a point
+    whose ``perf_index`` or ``decision`` disagrees, or whose run_id no row holds,
+    is reported once per bundle (with the first offenders named).  A tree with no
+    versions directory or no ledger root is silent, so the archive stays portable.
+
+    ``tpt_counts`` is [bundle(s) publishing points, point(s) read, point(s) that
+    match their ledger row, point(s) that do not, point(s) naming no ledger row].
+    """
+    tpt_counts = tpt_counts if tpt_counts is not None else []
+    tpt_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    rows = {}
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return  # A10 speaks for a ledger root that is gone
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        fp = os.path.join(root, name)
+        try:
+            with open(fp, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if isinstance(row, dict):
+            rows[str(row.get("run_id") or name[:-5])] = row
+    try:
+        vnames = sorted(os.listdir(vroot))
+    except OSError:
+        return
+    for name in vnames:
+        vdir = os.path.join(vroot, name)
+        tpath = os.path.join(vdir, "trend.json")
+        if not os.path.isdir(vdir) or not os.path.isfile(tpath):
+            continue
+        try:
+            with open(tpath, encoding="utf-8") as f:
+                trend = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(trend, dict):
+            continue
+        points = trend.get("points")
+        if not isinstance(points, list) or not points:
+            continue
+        tpt_counts[0] += 1
+        offenders = []
+        for point in points:
+            if not isinstance(point, dict):
+                continue
+            rid = point.get("run_id")
+            if rid is None:
+                continue
+            tpt_counts[1] += 1
+            row = rows.get(str(rid))
+            if row is None:
+                tpt_counts[4] += 1
+                offenders.append(f"point n={point.get('n')!r} names run_id {rid!r}, "
+                                 "which no ledger row holds")
+                continue
+            problems = []
+            for key in ("perf_index", "cumulative"):
+                if key in point and num(point[key]) and num(row.get(key)):
+                    if not math.isclose(float(point[key]), float(row[key]),
+                                        rel_tol=0.0, abs_tol=1e-9):
+                        problems.append(f"{key} {point[key]!r} but the row records "
+                                        f"{row[key]!r}")
+            if "decision" in point and point["decision"] != row.get("decision"):
+                problems.append(f"decision {point['decision']!r} but the row records "
+                                f"{row.get('decision')!r}")
+            if problems:
+                tpt_counts[3] += 1
+                offenders.append(f"point n={point.get('n')!r} (run {rid!r}): "
+                                 + "; ".join(problems))
+            else:
+                tpt_counts[2] += 1
+        if offenders:
+            add(rep, name, "WARN", "A229-bundle-trend-points",
+                f"{name}/trend.json freezes {len(offenders)} curve point(s) its ledger "
+                "rows do not support -- " + "; ".join(offenders[:3])
+                + ("; ..." if len(offenders) > 3 else "")
+                + "; A13 only compares the last point with the manifest beside it, so "
+                "the earlier points a bundle publishes are read by no arm at all -- the "
+                "bundle is immutable, so the drift stays advisory",
+                tpath, loc(tpath, '"points"'))
+
+
 def check_row_gate_dir_identity(rep, paths, rgdid_counts=None):
     """A228: a row citing a gate artifact must cite its own cycle's directory.
 
@@ -22350,7 +22455,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         piclose_counts=None,
         mset_counts=None,
         gpycov_counts=None,
-        rgdid_counts=None):
+        rgdid_counts=None,
+        tpt_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -22887,6 +22993,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_metric_case_set(rep, paths, mset_counts)
     check_gate_pytest_coverage(rep, paths, gpycov_counts)
     check_row_gate_dir_identity(rep, paths, rgdid_counts)
+    check_bundle_trend_points(rep, paths, tpt_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -23021,6 +23128,7 @@ def main(argv=None):
     mset_counts = []
     gpycov_counts = []
     rgdid_counts = []
+    tpt_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -23347,7 +23455,8 @@ def main(argv=None):
         piclose_counts=piclose_counts,
         mset_counts=mset_counts,
         gpycov_counts=gpycov_counts,
-        rgdid_counts=rgdid_counts)
+        rgdid_counts=rgdid_counts,
+        tpt_counts=tpt_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -23863,6 +23972,9 @@ def main(argv=None):
     print(f"row-gate-dir-identity: {rgdid_counts[0]} row(s) citing an in-archive "
           f"gate artifact, {rgdid_counts[1]} filed under their own run_id, "
           f"{rgdid_counts[2]} filed under another cycle's directory")
+    print(f"bundle-trend-points: {tpt_counts[0]} bundle(s) publishing points, "
+          f"{tpt_counts[1]} point(s) read, {tpt_counts[2]} that match their ledger row, "
+          f"{tpt_counts[3]} that do not, {tpt_counts[4]} naming no ledger row")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
