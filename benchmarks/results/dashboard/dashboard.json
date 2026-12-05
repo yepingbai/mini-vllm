@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T22:01:19+0800",
+ "generated_at": "2026-12-05T22:11:08+0800",
  "git": {
-  "branch": "bench-dev-improved-220002-agent1",
-  "head_sha": "7a52370f",
-  "head_subject": "evidence: A251 require a certification's invalid_token_ids to be empty"
+  "branch": "bench-dev-improved-221002-r2-agent1",
+  "head_sha": "538d645f",
+  "head_subject": "evidence: A252 recompute each raw sample's out_tok_s from its own tokens and wall"
  },
  "summary": {
-  "cycles": 662,
+  "cycles": 663,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7955,6 +7955,18 @@
    "n": 662,
    "run_id": "220002",
    "created_at": "2026-12-05T22:01:18+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 663,
+   "run_id": "221002-r2",
+   "created_at": "2026-12-05T22:11:07+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
