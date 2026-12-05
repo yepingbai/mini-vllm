@@ -17443,6 +17443,89 @@ def check_trace_kv_peak(rep, paths, kvpeak_counts=None):
             % (name, peak, highest), path, loc(path, '"kv_usage_peak"'))
 
 
+
+#: A200: the pointer fields a record writes into its own text, as (outer, inner, label).
+A200_POINTERS = (
+    ("test_suite", "artifact", "test_suite.artifact"),
+    ("proposals", "record", "proposals.record"),
+)
+
+
+def check_artifact_pointers(rep, paths, ptr_counts=None):
+    """A200: a path a record points at must still resolve in the tree.
+
+    Ledger rows and gate artifacts name their evidence by path: a row's
+    ``test_suite.artifact`` is the pytest receipt its suite count came from, and
+    a gate artifact's ``proposals.record`` is the approval decision it inherits.
+    Those strings are the only route from a record to the file it rests on.  A12
+    compares the row's *fields* with the artifact it points at, A10 resolves
+    ``gate_artifact``, and A57 looks for the test files a receipt credits -- but
+    no arm resolves the two pointer fields themselves, so a record can cite a
+    receipt that was renamed, a decision that was never written, or a path that
+    leaves the repository, and every check stays green while the evidence a
+    reader would open is gone.
+
+    The arm walks every ``benchmarks/ledger/*.json`` row and every ``*.json``
+    directly under ``benchmarks/results/gates/<run>/``, collects each non-empty
+    ``test_suite.artifact`` and ``proposals.record`` string, and requires the
+    path, resolved from the repository root, to stay inside the tree and to
+    exist.  A record that carries neither block, or keeps the field empty, is
+    not a claim.  The path is committed as text, so a missing target is a drift
+    in the record, never a measurement -- the finding stays advisory.
+
+    ``ptr_counts`` is [document(s) read, pointer(s) resolved, unresolved].
+    """
+    ptr_counts = ptr_counts if ptr_counts is not None else []
+    ptr_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    docs = []
+    ledger = os.path.join(repo, "benchmarks", "ledger")
+    if os.path.isdir(ledger):
+        docs.extend(os.path.join(ledger, name) for name in sorted(os.listdir(ledger))
+                    if name.endswith(".json"))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if os.path.isdir(gates):
+        for run in sorted(os.listdir(gates)):
+            gate_dir = os.path.join(gates, run)
+            if not os.path.isdir(gate_dir):
+                continue
+            docs.extend(os.path.join(gate_dir, name) for name in sorted(os.listdir(gate_dir))
+                        if name.endswith(".json"))
+    for path in docs:
+        try:
+            with open(path, encoding="utf-8") as f:
+                doc = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(doc, dict):
+            continue
+        ptr_counts[0] += 1
+        cyc = doc.get("cycle") if isinstance(doc.get("cycle"), str) else None
+        if not cyc:
+            cyc = doc.get("run_id") if isinstance(doc.get("run_id"), str) else "gates"
+        for outer, inner, label in A200_POINTERS:
+            block = doc.get(outer)
+            if not isinstance(block, dict):
+                continue
+            said = block.get(inner)
+            if not isinstance(said, str) or not said.strip():
+                continue
+            said = said.strip()
+            ptr_counts[1] += 1
+            target = os.path.normpath(os.path.join(repo, said))
+            if target != repo and target.startswith(repo + os.sep) and os.path.exists(target):
+                continue
+            ptr_counts[2] += 1
+            add(rep, cyc, "WARN", "A200-artifact-pointer",
+                "%s records %s=%r, but that path does not resolve inside the repository; the "
+                "record points a reader at the evidence it rests on, so a pointer to nothing "
+                "leaves that evidence unreadable -- the record is immutable, so the miss stays "
+                "advisory" % (os.path.relpath(path, repo), label, said),
+                path, loc(path, '"%s"' % inner))
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -19567,7 +19650,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         envgeo_counts=None,
         testdoc_counts=None,
         docflag_counts=None,
-        kvpeak_counts=None):
+        kvpeak_counts=None,
+        ptr_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -20074,6 +20158,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_doc_cli_flags(rep, paths, docflag_counts)
     # A199 recomputes a trace's KV high-water mark from its own steps.
     check_trace_kv_peak(rep, paths, kvpeak_counts)
+    # A200 resolves the paths a record points at.
+    check_artifact_pointers(rep, paths, ptr_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -20195,6 +20281,7 @@ def main(argv=None):
     testdoc_counts = []
     docflag_counts = []
     kvpeak_counts = []
+    ptr_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -20477,7 +20564,8 @@ def main(argv=None):
         envgeo_counts=envgeo_counts,
         testdoc_counts=testdoc_counts,
         docflag_counts=docflag_counts,
-        kvpeak_counts=kvpeak_counts)
+        kvpeak_counts=kvpeak_counts,
+        ptr_counts=ptr_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -20947,6 +21035,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"artifact-pointers: {ptr_counts[0]} document(s) read, "
+          f"{ptr_counts[1]} pointer(s) resolved, "
+          f"{ptr_counts[2]} unresolved")
     print(f"trace-kv-peak: {kvpeak_counts[0]} trace(s) with both views, "
           f"{kvpeak_counts[1]} peak(s) recomputed, "
           f"{kvpeak_counts[2]} the summary and the steps disagree on")
