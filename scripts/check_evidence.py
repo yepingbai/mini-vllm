@@ -17777,6 +17777,55 @@ def _a273_tags(node):
 A275_LEVELS = ("ERROR", "WARN")
 
 
+def check_arm_can_report(rep, paths, fmute_counts=None):
+    """A276: an arm that cannot report cannot hold its invariant.
+
+    A264 asks whether ``run`` reaches every arm, so an arm that is defined but
+    never called is already caught.  An arm that is reached and only increments a
+    counter is quiet in the other direction: the summary prints a number, the
+    report carries no row, and the exit code cannot move -- so the invariant it
+    observes can break for as long as the counter keeps counting.  The arm parses
+    this module's own source and requires every ``check_*`` function to contain a
+    call to ``add``, the only way a finding reaches the report.
+
+    ``fmute_counts`` is [check function(s), containing an add() call, containing
+    none].
+    """
+    fmute_counts = fmute_counts if fmute_counts is not None else []
+    fmute_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    for node in tree.body:
+        if not (isinstance(node, ast.FunctionDef) and node.name.startswith("check_")):
+            continue
+        fmute_counts[0] += 1
+        reports = False
+        for sub in ast.walk(node):
+            if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name) and sub.func.id == "add":
+                reports = True
+                break
+        if reports:
+            fmute_counts[1] += 1
+            continue
+        fmute_counts[2] += 1
+        add(rep, "scripts", "WARN", "A276-arm-cannot-report",
+            "%s is reached by run() but never calls add(), so it only moves a counter: the "
+            "summary prints a number, the report carries no row and the exit code cannot move, "
+            "which means the invariant it watches can break for as long as the counter keeps "
+            "counting -- the code is committed, so the finding stays advisory" % (node.name,),
+            source, loc(source, "def %s(" % node.name) or 1)
+
+
 def check_finding_level(rep, paths, flvl_counts=None):
     """A275: a finding must report under a level the summary distinguishes.
 
@@ -26011,7 +26060,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vrq_counts=None, ckr_counts=None, ctw_counts=None, aie_counts=None,
         crr_counts=None, car_counts=None, cpr_counts=None,
         ccf_counts=None, tab_counts=None, tad_counts=None, aio_counts=None,
-        floc_counts=None, flvl_counts=None):
+        floc_counts=None, flvl_counts=None, fmute_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26600,6 +26649,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_arm_id_ownership(rep, paths, aio_counts)
     check_finding_location(rep, paths, floc_counts)
     check_finding_level(rep, paths, flvl_counts)
+    check_arm_can_report(rep, paths, fmute_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26782,6 +26832,7 @@ def main(argv=None):
     aio_counts = []
     floc_counts = []
     flvl_counts = []
+    fmute_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27156,7 +27207,8 @@ def main(argv=None):
         tad_counts=tad_counts,
         aio_counts=aio_counts,
         floc_counts=floc_counts,
-        flvl_counts=flvl_counts)
+        flvl_counts=flvl_counts,
+        fmute_counts=fmute_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27798,6 +27850,8 @@ def main(argv=None):
           f"{floc_counts[2]} passing none")
     print(f"finding-level: {flvl_counts[0]} add() call(s) naming a level, "
           f"{flvl_counts[1]} naming one the summary separates, {flvl_counts[2]} naming one it does not")
+    print(f"arm-can-report: {fmute_counts[0]} check function(s), "
+          f"{fmute_counts[1]} containing an add() call, {fmute_counts[2]} containing none")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
