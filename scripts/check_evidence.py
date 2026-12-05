@@ -17732,6 +17732,70 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_no_gate_parity(rep, paths, ngpar_counts=None):
+    """A243: a row that ran no timed path must pin its index at parity.
+
+    A release-safety row states in ``timed_path_untouched`` that no file under the
+    timed path moved, and it states a ``perf_index`` beside that claim.  A3 reads the
+    field only for its type and A108 its presence in the schema, so the two halves are
+    never set against each other: a row can swear the timed path was untouched and
+    still publish an index of 1.03 -- a number nothing measured, since a cycle that
+    touched no engine file ran no comparison to produce it -- and the dashboard quotes
+    the index while a reader believes the proof.
+
+    The arm reads each ``no_gate.json`` whose ``timed_path_untouched`` is exactly true
+    and requires ``perf_index`` to be the number 1.0, comparing as a float so 1 and 1.0
+    are parity and 0.999997 is not.  A row without the field, or with a non-numeric
+    index, makes no claim here and is counted apart; a tree with no ledger root stays
+    silent, so the archive stays portable.
+
+    ``ngpar_counts`` is [row(s) swearing the path untouched, row(s) pinned at parity,
+    row(s) publishing some other index].
+    """
+    ngpar_counts = ngpar_counts if ngpar_counts is not None else []
+    ngpar_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "no_gate.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        if data.get("timed_path_untouched") is not True:
+            continue
+        index = data.get("perf_index")
+        if not num(index):
+            continue
+        ngpar_counts[0] += 1
+        if float(index) != 1.0:
+            ngpar_counts[2] += 1
+            add(rep, name, "WARN", "A243-no-gate-parity",
+                f"benchmarks/results/gates/{name}/no_gate.json swears the timed path was "
+                f"untouched and publishes perf_index={index!r} beside that claim; no engine "
+                "file moved, so no comparison ran and nothing measured that number -- A3 "
+                "reads the field only as a boolean and A108 only as a field, so the two "
+                "halves of one row were never set against each other and the dashboard "
+                "quotes an index whose proof says it cannot exist -- the row is immutable, "
+                "so the miss stays advisory", path, loc(path, '"perf_index"'))
+            continue
+        ngpar_counts[1] += 1
+
+
 def check_gate_suite_pair(rep, paths, gspair_counts=None):
     """A242: the suite two artifacts of one gate directory report must be one suite.
 
@@ -23509,7 +23573,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         pyraw_counts=None,
         pynew_counts=None,
         gvpair_counts=None,
-        gspair_counts=None):
+        gspair_counts=None,
+        ngpar_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -24067,6 +24132,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_pytest_new_tests_arithmetic(rep, paths, pynew_counts)
     check_gate_verdict_pair(rep, paths, gvpair_counts)
     check_gate_suite_pair(rep, paths, gspair_counts)
+    check_no_gate_parity(rep, paths, ngpar_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -24215,6 +24281,7 @@ def main(argv=None):
     pynew_counts = []
     gvpair_counts = []
     gspair_counts = []
+    ngpar_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -24555,7 +24622,8 @@ def main(argv=None):
         pyraw_counts=pyraw_counts,
         pynew_counts=pynew_counts,
         gvpair_counts=gvpair_counts,
-        gspair_counts=gspair_counts)
+        gspair_counts=gspair_counts,
+        ngpar_counts=ngpar_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -25114,6 +25182,8 @@ def main(argv=None):
     print(f"gate-suite-pair: {gspair_counts[0]} directory(ies) reporting a suite twice, "
           f"{gspair_counts[1]} that report one suite, {gspair_counts[2]} whose counts differ, "
           f"{gspair_counts[3]} whose verbatim line differs")
+    print(f"no-gate-parity: {ngpar_counts[0]} row(s) swearing the timed path untouched, "
+          f"{ngpar_counts[1]} pinned at parity, {ngpar_counts[2]} publishing some other index")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
