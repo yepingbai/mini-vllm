@@ -17732,6 +17732,76 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_manifest_snapshot_order(rep, paths, msnap_counts=None):
+    """A235: a frozen version's snapshot cannot predate the version it froze.
+
+    ``prelease_publish.py`` writes two stamps into every
+    ``benchmarks/results/versions/vNNN/manifest.json``: ``created_at`` when the
+    version record is minted and ``snapshot_at`` when the bundle is copied beside it.
+    A13 re-reads the manifest's copied scalars and case triples against the artifact
+    the row cites, and the dashboard arms re-read the version's projection, but
+    ``snapshot_at`` is named nowhere in this checker -- so a bundle can claim to have
+    been snapshotted before the version it snapshots existed, and a release whose
+    evidence says its own history ran backwards stays green.
+
+    The arm reads each manifest carrying both stamps and requires
+    ``snapshot_at >= created_at`` on parsed offsets.  A manifest missing either stamp
+    makes no claim, and one whose stamps do not parse in the archive's
+    ``%Y-%m-%dT%H:%M:%S%z`` form is counted apart rather than guessed at.  A tree with
+    no ledger root or no versions directory is silent, so the archive stays portable.
+
+    ``msnap_counts`` is [manifest(s) read, carrying both stamps, whose snapshot is not
+    earlier, that predate the record, whose stamps do not parse].
+    """
+    msnap_counts = msnap_counts if msnap_counts is not None else []
+    msnap_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    versions = os.path.join(repo, "benchmarks", "results", "versions")
+    if not os.path.isdir(versions):
+        return
+    try:
+        names = sorted(os.listdir(versions))
+    except OSError:
+        return  # the bundle arms speak for a versions root that is gone
+    fmt = "%Y-%m-%dT%H:%M:%S%z"
+    for name in names:
+        path = os.path.join(versions, name, "manifest.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        msnap_counts[0] += 1
+        created, snap = data.get("created_at"), data.get("snapshot_at")
+        if not isinstance(created, str) or not isinstance(snap, str):
+            continue
+        msnap_counts[1] += 1
+        try:
+            minted = datetime.datetime.strptime(created, fmt)
+            frozen = datetime.datetime.strptime(snap, fmt)
+        except ValueError:
+            msnap_counts[4] += 1
+            continue
+        if frozen >= minted:
+            msnap_counts[2] += 1
+            continue
+        msnap_counts[3] += 1
+        add(rep, data.get("run_id") or name, "WARN", "A235-manifest-snapshot-order",
+            f"benchmarks/results/versions/{name}/manifest.json records "
+            f"snapshot_at={snap!r} before its own created_at={created!r}, so the frozen "
+            "bundle claims to have been copied before the version it freezes existed; "
+            "A13 re-reads the manifest's copied scalars and the bundle arms its "
+            "projection, but no arm ever read snapshot_at, and the manifest is frozen, "
+            "so the contradiction stays advisory", path, loc(path, '"snapshot_at"'))
+
+
 def check_pytest_collected_closure(rep, paths, pycol_counts=None):
     """A234: a shipped pytest.json's collected count must be its own parts.
 
@@ -22864,7 +22934,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ptdelta_counts=None,
         certtree_counts=None,
         rgdur_counts=None,
-        pycol_counts=None):
+        pycol_counts=None,
+        msnap_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -23412,6 +23483,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_row_gate_duration(rep, paths, rgdur_counts)
 
     check_pytest_collected_closure(rep, paths, pycol_counts)
+
+    check_manifest_snapshot_order(rep, paths, msnap_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -23552,6 +23625,7 @@ def main(argv=None):
     certtree_counts = []
     rgdur_counts = []
     pycol_counts = []
+    msnap_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -23884,7 +23958,8 @@ def main(argv=None):
         ptdelta_counts=ptdelta_counts,
         certtree_counts=certtree_counts,
         rgdur_counts=rgdur_counts,
-        pycol_counts=pycol_counts)
+        pycol_counts=pycol_counts,
+        msnap_counts=msnap_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -24418,6 +24493,10 @@ def main(argv=None):
           f"{pycol_counts[1]} that close to it, {pycol_counts[2]} that do not, "
           f"{pycol_counts[3]} excused by a stopping command, "
           f"{pycol_counts[4]} whose recorded parts are too thin to close")
+    print(f"manifest-snapshot-order: {msnap_counts[0]} manifest(s) read, "
+          f"{msnap_counts[1]} carrying both stamps, {msnap_counts[2]} whose snapshot is "
+          f"not earlier, {msnap_counts[3]} that predate the record, "
+          f"{msnap_counts[4]} whose stamps do not parse")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
