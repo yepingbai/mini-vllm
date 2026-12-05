@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T13:21:28+0800",
+ "generated_at": "2026-12-05T13:32:11+0800",
  "git": {
-  "branch": "bench-dev-improved-132024-agent1",
-  "head_sha": "ab80c44a",
-  "head_subject": "check(evidence): A201 a case's two measurement views must record the same fields"
+  "branch": "bench-dev-improved-133031-agent1",
+  "head_sha": "8d14ebd0",
+  "head_subject": "check(evidence): A202 a summary's medians must be its own requests' medians"
  },
  "summary": {
-  "cycles": 610,
+  "cycles": 611,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7331,6 +7331,18 @@
    "n": 610,
    "run_id": "132024",
    "created_at": "2026-12-05T13:21:25+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 611,
+   "run_id": "133031",
+   "created_at": "2026-12-05T13:32:08+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
