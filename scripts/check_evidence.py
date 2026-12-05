@@ -16652,6 +16652,106 @@ def check_trace_filename(rep, paths, tracename_counts=None):
             path, loc(path, '"summary"'))
 
 
+def check_trace_contract(rep, paths, tracecontract_counts=None):
+    """A190: a published trace must report the environment the release pins.
+
+    Every ``summary`` record in ``benchmarks/results/raw/*.jsonl`` names the
+    ``model``, the ``dtype`` and the ``device`` it was measured on, and the
+    release pins all three in the ``contract`` block of every version manifest.
+    Nothing compared the two: the contract is what makes a trace's number
+    admissible -- the precision floor forbids a lower dtype, and a rate measured
+    on another model is not this release's rate -- yet a trace could be recorded
+    at bf16 or against a different checkpoint and its published number would read
+    exactly like a contract run.
+
+    A190 reads the contract from the manifest of the version ``index.json`` calls
+    ``latest`` and requires each trace's ``model`` and ``dtype`` to equal it and
+    its ``device`` to name the same device family (``cpu`` also admits the
+    ``cpu+http`` transport label).  A repo with no version snapshot, no contract,
+    or a trace missing the field is skipped; ``threads`` is not compared, because
+    the trace grid varies it on purpose.
+
+    ``tracecontract_counts`` is [trace(s) read, field(s) compared, field(s) the
+    contract and the trace disagree on].
+    """
+    tracecontract_counts = tracecontract_counts if tracecontract_counts is not None else []
+    tracecontract_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    base = os.path.join(repo, "benchmarks", "results")
+    index_path = os.path.join(base, "versions", "index.json")
+    contract = None
+    try:
+        with open(index_path, encoding="utf-8") as f:
+            index = json.load(f)
+        latest = index.get("latest") if isinstance(index, dict) else None
+        if isinstance(latest, str) and latest:
+            with open(os.path.join(base, "versions", latest, "manifest.json"),
+                      encoding="utf-8") as f:
+                contract = (json.load(f) or {}).get("contract")
+    except (OSError, ValueError):
+        return
+    if not isinstance(contract, dict):
+        return
+    model, dtype, device = (contract.get("model"), contract.get("dtype"),
+                            contract.get("device"))
+    if not all(isinstance(v, str) and v for v in (model, dtype, device)):
+        return
+    raw = os.path.join(base, "raw")
+    if not os.path.isdir(raw):
+        return
+    for name in sorted(os.listdir(raw)):
+        if not name.endswith(".jsonl"):
+            continue
+        path = os.path.join(raw, name)
+        summary = None
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        item = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(item, dict) and item.get("type") == "summary":
+                        summary = item
+                        break
+        except OSError:
+            continue
+        if not isinstance(summary, dict):
+            continue
+        tracecontract_counts[0] += 1
+        problems, claims = [], 0
+        for key, want in (("model", model), ("dtype", dtype)):
+            stated = summary.get(key)
+            if not isinstance(stated, str) or not stated:
+                continue
+            claims += 1
+            if stated != want:
+                problems.append("its summary reports %s=%r but the release contract pins %r"
+                                % (key, stated, want))
+        stated = summary.get("device")
+        if isinstance(stated, str) and stated:
+            claims += 1
+            if stated != device and not stated.startswith(device + "+"):
+                problems.append("its summary reports device=%r but the release contract pins "
+                                "%r" % (stated, device))
+        tracecontract_counts[1] += claims
+        if not problems:
+            continue
+        tracecontract_counts[2] += len(problems)
+        add(rep, "raw", "WARN", "A190-trace-contract",
+            "benchmarks/results/raw/%s publishes a number measured off the release's pinned "
+            "environment -- %s; the contract is what makes the number admissible, so a trace "
+            "outside it publishes a rate this release cannot claim -- the drift stays advisory"
+            % (name, "; ".join(problems[:4])),
+            path, loc(path, '"summary"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -18767,7 +18867,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         stepdec_counts=None,
         itlclose_counts=None,
         tlreq_counts=None,
-        tracename_counts=None):
+        tracename_counts=None,
+        tracecontract_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -19256,6 +19357,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_timeline_request_closure(rep, paths, tlreq_counts)
     # A189 reads a trace file's name against the summary inside it.
     check_trace_filename(rep, paths, tracename_counts)
+    # A190 holds each trace's environment to the release contract.
+    check_trace_contract(rep, paths, tracecontract_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -19350,6 +19453,7 @@ def main(argv=None):
     itlclose_counts = []
     tlreq_counts = []
     tracename_counts = []
+    tracecontract_counts = []
     versions_counts = []
     live_counts = []
     index_counts = []
@@ -19641,7 +19745,8 @@ def main(argv=None):
         stepdec_counts=stepdec_counts,
         itlclose_counts=itlclose_counts,
         tlreq_counts=tlreq_counts,
-        tracename_counts=tracename_counts)
+        tracename_counts=tracename_counts,
+        tracecontract_counts=tracecontract_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -20102,6 +20207,9 @@ def main(argv=None):
     print(f"trace-filename: {tracename_counts[0]} trace(s) read, "
           f"{tracename_counts[1]} field(s) compared, "
           f"{tracename_counts[2]} the name and the summary disagree on")
+    print(f"trace-contract: {tracecontract_counts[0]} trace(s) read, "
+          f"{tracecontract_counts[1]} field(s) compared, "
+          f"{tracecontract_counts[2]} the contract and the trace disagree on")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
