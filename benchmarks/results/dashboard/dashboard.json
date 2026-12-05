@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T11:11:25+0800",
+ "generated_at": "2026-12-05T11:21:07+0800",
  "git": {
-  "branch": "bench-dev-improved-111001-agent1",
-  "head_sha": "a8627a5b",
-  "head_subject": "bench(111001): A189 a trace file's name must be the configuration it reports"
+  "branch": "bench-dev-improved-112003-agent1",
+  "head_sha": "72d18b46",
+  "head_subject": "bench(112003): A190 a published trace must report the environment the release pins"
  },
  "summary": {
-  "cycles": 597,
+  "cycles": 598,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7175,6 +7175,18 @@
    "n": 597,
    "run_id": "111001",
    "created_at": "2026-12-05T11:11:24+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 598,
+   "run_id": "112003",
+   "created_at": "2026-12-05T11:21:06+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
