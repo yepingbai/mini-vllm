@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T15:32:09+0800",
+ "generated_at": "2026-12-05T15:42:37+0800",
  "git": {
-  "branch": "bench-dev-improved-153004-agent1",
-  "head_sha": "d96e8cad",
-  "head_subject": "bench(153004): A214 re-reads a snapshot manifest's case numbers against its ledger row"
+  "branch": "bench-dev-improved-154002-agent1",
+  "head_sha": "11562ccd",
+  "head_subject": "bench(154002): A215 re-derives the numbers a snapshot README quotes from its own bundle"
  },
  "summary": {
-  "cycles": 623,
+  "cycles": 624,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7487,6 +7487,18 @@
    "n": 623,
    "run_id": "153004",
    "created_at": "2026-12-05T15:31:43+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 624,
+   "run_id": "154002",
+   "created_at": "2026-12-05T15:42:34+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
