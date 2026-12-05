@@ -17199,6 +17199,75 @@ def check_env_geometry(rep, paths, envgeo_counts=None):
         path, loc(path, '"cpus"' if "logical" in problems[0] else '"kvcache"'))
 
 
+A197_DOCSTRING = re.compile(r'^\s*"""A(\d{2,3})[: ]')
+A197_LABEL = re.compile(r'["\'](A\d{2,3})-[A-Za-z0-9-]+["\']')
+
+
+def check_test_docstring_arm(rep, paths, testdoc_counts=None):
+    """A197: a test file names the arm it covers, and that arm must exist.
+
+    Every ``tests/test_check_evidence_*.py`` opens with a one-line docstring
+    naming the arm it was written for -- ``A194: a trace's utilisation figures
+    must be fractions of the machine``.  That claim is the reader's
+    only pointer from a test file back to the check it pins, and no arm re-reads
+    it: a rename that moves an arm to a new id in ``scripts/check_evidence.py``
+    and in the test's own assertions leaves the docstring pointing at an id the
+    checker can no longer emit, so the suite is catalogued under an arm that does
+    not exist.
+
+    The arm collects every check label the checker's ``add(...)`` calls can
+    produce, then requires each test file whose docstring declares an arm id to
+    name one of them.  A file whose opening line does not declare a single arm id
+    (the scan-scope test covers A8/A9 together) is skipped rather than accused,
+    and a missing ``tests/`` or checker is a silent skip, so the archive stays
+    portable.
+
+    ``testdoc_counts`` is [file(s) read, arm id(s) resolved, unresolved].
+    """
+    testdoc_counts = testdoc_counts if testdoc_counts is not None else []
+    testdoc_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    tests = os.path.join(repo, "tests")
+    checker = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isdir(tests) or not os.path.isfile(checker):
+        return
+    try:
+        with open(checker, encoding="utf-8") as f:
+            source = f.read()
+    except OSError:
+        return
+    known = set(A197_LABEL.findall(source))
+    if not known:
+        return
+    for name in sorted(os.listdir(tests)):
+        if not name.startswith("test_check_evidence_") or not name.endswith(".py"):
+            continue
+        path = os.path.join(tests, name)
+        try:
+            with open(path, encoding="utf-8") as f:
+                first = f.readline()
+        except OSError:
+            continue
+        found = A197_DOCSTRING.match(first)
+        if not found:
+            continue
+        testdoc_counts[0] += 1
+        arm = "A" + found.group(1)
+        if arm in known:
+            testdoc_counts[1] += 1
+            continue
+        testdoc_counts[2] += 1
+        add(rep, "tests", "WARN", "A197-test-docstring-arm",
+            "tests/%s opens by naming %s, but scripts/check_evidence.py emits no check under that "
+            "id; the docstring is the reader's only pointer from the test back to the arm it pins, "
+            "so a renamed arm leaves the suite catalogued under an id the checker can no longer "
+            "produce -- the test file and the checker are both immutable, so the drift stays "
+            "advisory" % (name, arm), path, 1)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -19320,7 +19389,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         trendsum_counts=None,
         tracefrac_counts=None,
         envelope_counts=None,
-        envgeo_counts=None):
+        envgeo_counts=None,
+        testdoc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -19821,6 +19891,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_machine_envelope(rep, paths, envelope_counts)
     # A196 makes env.json's own CPU and KV geometry close.
     check_env_geometry(rep, paths, envgeo_counts)
+    # A197 holds each test file's docstring to an arm the checker still emits.
+    check_test_docstring_arm(rep, paths, testdoc_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -19939,6 +20011,7 @@ def main(argv=None):
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
+    testdoc_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -20218,7 +20291,8 @@ def main(argv=None):
         trendsum_counts=trendsum_counts,
         tracefrac_counts=tracefrac_counts,
         envelope_counts=envelope_counts,
-        envgeo_counts=envgeo_counts)
+        envgeo_counts=envgeo_counts,
+        testdoc_counts=testdoc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -20688,6 +20762,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"test-docstring-arm: {testdoc_counts[0]} file(s) read, "
+          f"{testdoc_counts[1]} arm id(s) resolved, "
+          f"{testdoc_counts[2]} unresolved")
     print(f"env-geometry: {envgeo_counts[0]} document(s) read, "
           f"{envgeo_counts[1]} value(s) recomputed, "
           f"{envgeo_counts[2]} incoherent")
