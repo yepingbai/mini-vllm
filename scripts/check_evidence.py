@@ -17716,6 +17716,86 @@ def _a225_ratio(block):
     return None
 
 
+def check_metric_case_set(rep, paths, mset_counts=None):
+    """A226: a row's metrics must cover exactly the cases the golden defines.
+
+    ``benchmarks/golden/golden.json`` declares the three perf cases every gate
+    measures (``decode_b1``, ``decode_b8``, ``prefill_512``), and a row's
+    ``metrics`` block is the recording of that measurement.  A204 recomputes each
+    ratio inside the block, A214 binds the version manifest's cases, A225 closes
+    the headline over whatever three ratios it finds -- but nothing compared the
+    case *set* itself with the golden's.  A row could measure a case the golden
+    does not define, or skip one it does, and every arm above would still pass on
+    the subset it found: the headline would then be a combination over a
+    different workload than the gate says it ran.
+
+    The arm reads the golden's ``perf_cases`` keys and requires each row that
+    records a non-empty ``metrics`` block to publish exactly that set (a row with
+    no metrics -- every ``no_gate`` row -- records no measurement and is skipped).
+    A tree without a readable golden is silent, so the archive stays portable.
+
+    ``mset_counts`` is [row(s) with a metrics block, golden case(s), row(s) whose
+    case set matches, row(s) that do not].
+    """
+    mset_counts = mset_counts if mset_counts is not None else []
+    mset_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    golden = os.path.join(repo, "benchmarks", "golden", "golden.json")
+    if not os.path.isfile(golden):
+        return
+    try:
+        with open(golden, encoding="utf-8") as f:
+            design = json.load(f)
+    except (OSError, ValueError):
+        return
+    perf = design.get("perf_cases") if isinstance(design, dict) else None
+    if not isinstance(perf, dict) or not perf:
+        return
+    want = set(str(k) for k in perf)
+    mset_counts[1] = len(want)
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return  # A10 speaks for a ledger root that is gone
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        fp = os.path.join(root, name)
+        try:
+            with open(fp, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        metrics = row.get("metrics")
+        if not isinstance(metrics, dict) or not metrics:
+            continue
+        mset_counts[0] += 1
+        got = set(str(k) for k in metrics)
+        if got == want:
+            mset_counts[2] += 1
+            continue
+        mset_counts[3] += 1
+        extra = sorted(got - want)
+        missing = sorted(want - got)
+        add(rep, str(row.get("run_id") or name[:-5]), "WARN",
+            "A226-metric-case-set",
+            f"this row publishes metrics for {sorted(got)!r} but "
+            f"benchmarks/golden/golden.json defines {sorted(want)!r}"
+            + (f" (extra: {extra!r})" if extra else "")
+            + (f" (missing: {missing!r})" if missing else "")
+            + "; A204/A214/A225 all read whatever cases the block happens to "
+            "hold, so a case the golden does not define, or one it defines and "
+            "the row skipped, leaves the headline a combination over a different "
+            "workload than the gate says it ran -- the row is immutable, so the "
+            "drift stays advisory",
+            fp, loc(fp, '"metrics"'))
+
+
 def check_comparison_perf_index_closure(rep, paths, piclose_counts=None):
     """A225: a comparison's perf_index must be the cube root of its case ratios.
 
@@ -22142,7 +22222,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         figpt_counts=None,
         figabs_counts=None,
         rowpi_counts=None,
-        piclose_counts=None):
+        piclose_counts=None,
+        mset_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -22676,6 +22757,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_abs_figure_points(rep, paths, figabs_counts)
     check_row_artifact_perf_index(rep, paths, rowpi_counts)
     check_comparison_perf_index_closure(rep, paths, piclose_counts)
+    check_metric_case_set(rep, paths, mset_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -22807,6 +22889,7 @@ def main(argv=None):
     figabs_counts = []
     rowpi_counts = []
     piclose_counts = []
+    mset_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -23130,7 +23213,8 @@ def main(argv=None):
         figpt_counts=figpt_counts,
         figabs_counts=figabs_counts,
         rowpi_counts=rowpi_counts,
-        piclose_counts=piclose_counts)
+        piclose_counts=piclose_counts,
+        mset_counts=mset_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -23637,6 +23721,9 @@ def main(argv=None):
           f"{piclose_counts[1]} case ratio(s) combined, "
           f"{piclose_counts[2]} artifact(s) whose headline closes, "
           f"{piclose_counts[3]} that it does not")
+    print(f"metric-case-set: {mset_counts[0]} row(s) with a metrics block, "
+          f"{mset_counts[1]} golden case(s), {mset_counts[2]} row(s) whose case set "
+          f"matches, {mset_counts[3]} that it does not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
