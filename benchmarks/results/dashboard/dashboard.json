@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T02:28:18+0800",
+ "generated_at": "2026-12-06T02:38:57+0800",
  "git": {
-  "branch": "bench-dev-improved-022048-agent1",
-  "head_sha": "36ebb59c",
-  "head_subject": "evidence: A273 require a check function to report only under the arm it declares"
+  "branch": "bench-dev-improved-023001-r2-agent1",
+  "head_sha": "f54d65ec",
+  "head_subject": "evidence: A274 require every reported finding to name the artifact it was found in"
  },
  "summary": {
-  "cycles": 688,
+  "cycles": 689,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8267,6 +8267,18 @@
    "n": 688,
    "run_id": "022048",
    "created_at": "2026-12-06T02:28:15+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 689,
+   "run_id": "023001-r2",
+   "created_at": "2026-12-06T02:38:54+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
