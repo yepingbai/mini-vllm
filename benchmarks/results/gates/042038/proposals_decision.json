@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "042038-call-binding",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "1f803301",
+ "branch": "bench-dev-improved-042038-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_call_binding.py",
+  "README.md",
+  "benchmarks/ledger/042038.json",
+  "benchmarks/results/gates/042038/no_gate.json",
+  "benchmarks/results/gates/042038/pytest.json",
+  "benchmarks/results/gates/042038/proposals_decision.json"
+ ],
+ "cycle": "042038",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A285, which requires every call into a check_* arm to bind each position of the call to the parameter the arm declares there, so run() can no longer hand one arm another arm's counter in a correctly sized slot; no timed path is touched",
+ "one_variable": "call-binding",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/042038/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/042038/pytest.json",
+  "baseline": 4083,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A285",
+  "passed": true,
+  "raw": "4097 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}
