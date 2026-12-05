@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T08:41:18+0800",
+ "generated_at": "2026-12-05T08:51:10+0800",
  "git": {
-  "branch": "bench-dev-improved-084001-agent1",
-  "head_sha": "71b3c911",
-  "head_subject": "bench(084001): A175 resolve the commit a gate record says it started from"
+  "branch": "bench-dev-improved-085001-agent1",
+  "head_sha": "be49cfbc",
+  "head_subject": "bench(085001): A176 a worker proposal must name the cycle that files it"
  },
  "summary": {
-  "cycles": 582,
+  "cycles": 583,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6995,6 +6995,18 @@
    "n": 582,
    "run_id": "084001",
    "created_at": "2026-12-05T08:41:15+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 583,
+   "run_id": "085001",
+   "created_at": "2026-12-05T08:51:09+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
