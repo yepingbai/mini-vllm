@@ -17732,6 +17732,77 @@ def _a230_round_cases(round_):
     return ratios
 
 
+_A239_PASSED = re.compile(r"(\d+)\s+passed")
+
+
+def check_pytest_raw_copy(rep, paths, pyraw_counts=None):
+    """A239: a shipped pytest.json must end on the pass count it records.
+
+    Every ``pytest.json`` in a gate directory states the run twice: as the numeric
+    ``passed`` field and again as the console's ``raw`` summary line.  A48 compares
+    the numeric field with the ledger row's ``test_suite``, A236 the console log file
+    beside the artifact and A237 the quoted line inside a no-gate record, but the
+    summary line inside the pytest artifact itself is read by no arm -- so a
+    directory can keep ``passed: 447`` over a transcript ending on ``1190 passed``
+    and every reader of that file is looking at a run the number contradicts.
+
+    The arm takes the last ``N passed`` the ``raw`` text names and requires ``N`` to
+    equal the artifact's numeric ``passed``.  An artifact whose ``raw`` is absent or
+    names no count, or whose ``passed`` is not a number, makes no claim and is
+    counted apart.  A tree with no ledger root or no results directory is silent,
+    so the archive stays portable.
+
+    ``pyraw_counts`` is [artifact(s) read, artifact(s) naming a pass count, that
+    agree, that do not, artifact(s) whose recorded parts are too thin].
+    """
+    pyraw_counts = pyraw_counts if pyraw_counts is not None else []
+    pyraw_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    base = os.path.join(repo, "benchmarks", "results")
+    if not os.path.isdir(base):
+        return
+    for dirpath, dirnames, filenames in os.walk(base):
+        dirnames.sort()
+        if "pytest.json" not in filenames:
+            continue
+        path = os.path.join(dirpath, "pytest.json")
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        pyraw_counts[0] += 1
+        raw = data.get("raw")
+        passed = data.get("passed")
+        if not isinstance(raw, str) or not num(passed):
+            pyraw_counts[4] += 1
+            continue
+        found = _A239_PASSED.findall(raw)
+        if not found:
+            pyraw_counts[4] += 1
+            continue
+        pyraw_counts[1] += 1
+        claimed = int(found[-1])
+        if claimed == int(passed):
+            pyraw_counts[2] += 1
+            continue
+        pyraw_counts[3] += 1
+        cyc = os.path.basename(dirpath)
+        rel = os.path.relpath(path, repo).replace(os.sep, "/")
+        add(rep, cyc, "WARN", "A239-pytest-raw-copy",
+            f"{rel} quotes \"{found[-1]} passed\" in raw but records passed={passed!r}; "
+            "A48 compares that number with the ledger row, A236 the log file beside the "
+            "artifact and A237 the quoted line inside a no-gate record, but the summary "
+            "line inside this artifact was re-read by no arm -- the file shows a run its "
+            "own number contradicts, and the artifact is immutable, so the drift stays "
+            "advisory", path, "")
+
+
 _A238_FIRST_DIFF = None
 
 
@@ -23188,7 +23259,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         msnap_counts=None,
         pylog_counts=None,
         ngsuite_counts=None,
-        accverdict_counts=None):
+        accverdict_counts=None,
+        pyraw_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -23742,6 +23814,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_pytest_log_pass_copy(rep, paths, pylog_counts)
     check_no_gate_suite_copy(rep, paths, ngsuite_counts)
     check_accuracy_case_verdict(rep, paths, accverdict_counts)
+    check_pytest_raw_copy(rep, paths, pyraw_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -23886,6 +23959,7 @@ def main(argv=None):
     pylog_counts = []
     ngsuite_counts = []
     accverdict_counts = []
+    pyraw_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -24222,7 +24296,8 @@ def main(argv=None):
         msnap_counts=msnap_counts,
         pylog_counts=pylog_counts,
         ngsuite_counts=ngsuite_counts,
-        accverdict_counts=accverdict_counts)
+        accverdict_counts=accverdict_counts,
+        pyraw_counts=pyraw_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -24769,6 +24844,9 @@ def main(argv=None):
     print(f"accuracy-case-verdict: {accverdict_counts[0]} row(s) publishing a verdict beside both lists, "
           f"{accverdict_counts[1]} that the lists confirm, {accverdict_counts[2]} that contradict them, "
           f"{accverdict_counts[3]} whose first_mismatch misses the first difference")
+    print(f"pytest-raw-copy: {pyraw_counts[0]} artifact(s) read, "
+          f"{pyraw_counts[1]} naming a pass count, {pyraw_counts[2]} that agree, "
+          f"{pyraw_counts[3]} that do not, {pyraw_counts[4]} whose recorded parts are too thin")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
