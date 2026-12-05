@@ -17698,6 +17698,176 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+_A215_CASE = {"B1 decode": "decode_b1", "B8 decode": "decode_b8",
+              "prefill 512 TTFT": "prefill_512"}
+_A215_UNIT = {"decode_b1": "tok/s", "decode_b8": "tok/s", "prefill_512": "ms"}
+_A215_TITLE = re.compile(r"^#\s+mini-vllm\s+(v\d+)\s*·\s*run\s+`([^`]+)`", re.M)
+_A215_CAND = re.compile(r"候选 commit：`([^`]+)`")
+_A215_BASE = re.compile(r"基线 commit：`([^`]+)`")
+_A215_PERF = re.compile(r"perf_index：\*\*([0-9.]+)×\*\*")
+_A215_CUM = re.compile(r"累计[^：]*：\*\*([0-9.]+)×\*\*")
+_A215_ACC = re.compile(r"精度：([0-9/]+)\s*·\s*CV_max：([0-9.]+)%")
+_A215_QUOTED = {"perf_index": _A215_PERF, "cumulative": _A215_CUM}
+_A215_ROW = re.compile(
+    r"^\|\s*([^|]+?)\s*\|\s*([0-9.]+)\s+(tok/s|ms)\s*\|\s*([0-9.]+)\s+(tok/s|ms)\s*"
+    r"\|\s*×\s*([0-9.]+)\s*\|", re.M)
+
+
+def check_version_readme_quotes(rep, paths, rquot_counts=None):
+    """A215: the numbers a snapshot README quotes must be the bundle's numbers.
+
+    Every ``versions/vNNN/README.md`` is the human-facing citation of its release:
+    the run, the two commits, the gate index, the cumulative chain product, the
+    accuracy result, the CV, and a three-row table of baseline, candidate and
+    ratio.  A209 resolves the board's cycle table, A210 its KPI strip, A211 the
+    CSV, A212 the heat cells, A213 the ledger copy and A214 the manifest -- but
+    the prose above them was never re-read, so a README could quote a perf_index
+    from the release before it, a candidate commit that was never merged, or a
+    ratio rounded the wrong way, and every structured artifact beside it would
+    still agree with the archive.
+
+    The arm re-derives each quoted string from the bundle's own ``manifest.json``
+    (commit prefixes as published, ``perf_index`` at four decimals, the cumulative
+    product at three, ``cv_max`` in its shortest form, the accuracy string as
+    recorded) and from the case blocks at the precision the table uses (two
+    decimals for the throughput and the latency, four for the ratio), and requires
+    the README to print exactly that.  A bundle with no README, no manifest or an
+    unreadable case block is skipped, because the bundle is frozen history.
+
+    ``rquot_counts`` is [bundle(s) read, quoted number(s) compared, quote(s) that
+    match, quote(s) the README and the bundle disagree on].
+    """
+    rquot_counts = rquot_counts if rquot_counts is not None else []
+    rquot_counts[:] = [0, 0, 0, 0]
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    for name in sorted(os.listdir(vroot)):
+        vdir = os.path.join(vroot, name)
+        readme = os.path.join(vdir, "README.md")
+        man_path = os.path.join(vdir, "manifest.json")
+        if not os.path.isdir(vdir) or not os.path.isfile(readme):
+            continue
+        try:
+            with open(readme, encoding="utf-8") as f:
+                text = f.read()
+        except OSError:
+            continue
+        try:
+            with open(man_path, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        cases = manifest.get("cases")
+        if not isinstance(cases, dict) or not cases:
+            continue
+        rquot_counts[0] += 1
+        problems = []
+        claims = []
+
+        def quote(label, printed, want):
+            if want is None:
+                return
+            claims.append((label, printed, want))
+
+        m = _A215_TITLE.search(text)
+        if m is None:
+            problems.append("the title names no version and no run")
+        else:
+            quote("version label", m.group(1), manifest.get("version") or name)
+            quote("run id", m.group(2), manifest.get("run_id"))
+        for rx, key, label in ((_A215_CAND, "candidate_sha", "candidate commit"),
+                               (_A215_BASE, "baseline_sha", "baseline commit")):
+            m = rx.search(text)
+            if m is None:
+                problems.append("the header no longer names the %s" % label)
+                continue
+            quote(label, m.group(1), manifest.get(key))
+
+        def fmted(key, spec, label):
+            val = manifest.get(key)
+            if not isinstance(val, (int, float)) or isinstance(val, bool):
+                problems.append("the manifest holds no %s number to quote" % label)
+                return
+            m = _A215_QUOTED[label].search(text)
+            if m is None:
+                problems.append("the header no longer quotes the %s" % label)
+                return
+            quote(label, m.group(1), spec % float(val))
+
+        fmted("perf_index", "%.4f", "perf_index")
+        fmted("cumulative", "%.3f", "cumulative")
+        acc = _A215_ACC.search(text)
+        if acc is None:
+            problems.append("the header no longer quotes the accuracy and the CV")
+        else:
+            quote("accuracy", acc.group(1), manifest.get("accuracy"))
+            cv = manifest.get("cv_max")
+            if isinstance(cv, (int, float)) and not isinstance(cv, bool):
+                quote("CV_max", acc.group(2), "%g" % float(cv))
+            else:
+                problems.append("the manifest holds no cv_max number to quote")
+
+        rows = {}
+        for m in _A215_ROW.finditer(text):
+            rows.setdefault(_A215_CASE.get(m.group(1).strip()), []).append(m)
+        extra = sorted(k for k in rows if k is None)
+        if extra:
+            problems.append("the table lists case(s) the manifest does not hold: %s"
+                            % ", ".join(sorted({m.group(1).strip()
+                                                for m in rows[None]})))
+        if set(k for k in rows if k) != set(cases):
+            problems.append("the table lists %s but the manifest holds %s"
+                            % (sorted(k for k in rows if k),
+                               sorted(cases)))
+        for case in sorted(cases):
+            block = cases[case] if isinstance(cases.get(case), dict) else {}
+            got = rows.get(case) or []
+            unit = _A215_UNIT.get(case)
+            for key, spec in (("baseline", "%.2f"), ("candidate", "%.2f"),
+                              ("ratio", "%.4f")):
+                val = block.get(key)
+                if len(got) != 1:
+                    problems.append("%s has %d row(s) in the table, want exactly 1"
+                                    % (case, len(got)))
+                    claims.append(("%s %s" % (case, key), "", None))
+                    continue
+                m = got[0]
+                printed = {"baseline": m.group(2), "candidate": m.group(4),
+                           "ratio": m.group(6)}[key]
+                if not isinstance(val, (int, float)) or isinstance(val, bool):
+                    problems.append("the manifest holds no %s number for %s"
+                                    % (key, case))
+                    claims.append(("%s %s" % (case, key), printed, None))
+                    continue
+                claims.append(("%s %s" % (case, key), printed, spec % float(val)))
+                if key == "baseline" and unit is not None and len(got) == 1:
+                    claims.append(("%s baseline unit" % case, m.group(3), unit))
+                    claims.append(("%s candidate unit" % case, m.group(5), unit))
+
+        for label, printed, want in claims:
+            if want is None:
+                continue
+            rquot_counts[1] += 1
+            if printed == want:
+                rquot_counts[2] += 1
+            else:
+                problems.append("%s prints %r but the bundle holds %r"
+                                % (label, printed, want))
+        rquot_counts[3] += len(problems)
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A215-readme-quotes",
+            "benchmarks/results/versions/%s quotes numbers its own bundle does not hold -- %s; "
+            "every structured artifact under it is checked by A209-A214, so the prose is the one "
+            "citation of a release that no arm re-derives, and a README that quotes the previous "
+            "release's index or a commit that was never merged reads exactly like a correct one -- "
+            "the bundle is frozen, so the drift stays advisory" % (name, "; ".join(problems[:5])),
+            readme, loc(readme, "1"))
+
+
 _A214_FIELD = {"decode_b1": "primary_tok_s", "decode_b8": "decode_tok_s",
                "prefill_512": "ttft_p50_ms"}
 
@@ -21094,7 +21264,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         mcell_counts=None,
         vheat_counts=None,
         lcopy_counts=None,
-        mcase_counts=None):
+        mcase_counts=None,
+        rquot_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -21618,6 +21789,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_dashboard_heat(rep, paths, vheat_counts)
     check_version_ledger_copy(rep, paths, lcopy_counts)
     check_version_manifest_cases(rep, paths, mcase_counts)
+    check_version_readme_quotes(rep, paths, rquot_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -21739,6 +21911,7 @@ def main(argv=None):
     vheat_counts = []
     lcopy_counts = []
     mcase_counts = []
+    rquot_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -22052,7 +22225,8 @@ def main(argv=None):
         mcell_counts=mcell_counts,
         vheat_counts=vheat_counts,
         lcopy_counts=lcopy_counts,
-        mcase_counts=mcase_counts)
+        mcase_counts=mcase_counts,
+        rquot_counts=rquot_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -22525,6 +22699,9 @@ def main(argv=None):
     print(f"manifest-cases: {mcase_counts[0]} bundle(s) read, {mcase_counts[1]} case(s) read, "
           f"{mcase_counts[2]} claim(s) compared, "
           f"{mcase_counts[3]} disagreement(s) between the manifest and the row")
+    print(f"readme-quotes: {rquot_counts[0]} bundle(s) read, {rquot_counts[1]} quote(s) compared, "
+          f"{rquot_counts[2]} quote(s) that match the bundle, "
+          f"{rquot_counts[3]} disagreement(s) between the README and the bundle")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
