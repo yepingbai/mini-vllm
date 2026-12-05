@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T11:01:00+0800",
+ "generated_at": "2026-12-05T11:11:25+0800",
  "git": {
-  "branch": "bench-dev-improved-110001-agent1",
-  "head_sha": "c5ca766d",
-  "head_subject": "bench(110001): A188 a trace's step timeline must be the run its requests report"
+  "branch": "bench-dev-improved-111001-agent1",
+  "head_sha": "a8627a5b",
+  "head_subject": "bench(111001): A189 a trace file's name must be the configuration it reports"
  },
  "summary": {
-  "cycles": 596,
+  "cycles": 597,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7163,6 +7163,18 @@
    "n": 596,
    "run_id": "110001",
    "created_at": "2026-12-05T11:00:59+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 597,
+   "run_id": "111001",
+   "created_at": "2026-12-05T11:11:24+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
