@@ -17756,6 +17756,81 @@ def _a263_shows(shown, value, digits):
     return abs(shown - value) <= 0.5 * 10 ** -digits * 1.0001
 
 
+def check_test_arm_binding(rep, paths, tab_counts=None):
+    """A271: a test module's arm id must be one the checker actually emits.
+
+    The tests that pin this module open with the arm they cover -- ``A270 -- every
+    cell ...`` -- so a reader can find the test for an invariant and the
+    cycle can argue an arm is pinned at all.  A197 asks whether an emitted id has
+    a test; nobody asks the opposite, whether the arm a test names still exists.
+    An arm renumbered or dropped leaves its test file citing an id nothing emits,
+    so the file advertises coverage of an invariant that is no longer there and a
+    reader following the header finds nothing.
+
+    The arm parses the module's own source for the constant ids its ``add`` calls
+    emit, reads the leading ``A###`` token of each ``tests/test_*.py`` docstring,
+    and requires every named arm to be one the module still emits.  A test that
+    names no arm makes no claim and is skipped; a tree without ``tests/`` makes no
+    claim and is skipped; the files are committed code, so a finding stays
+    advisory.
+
+    ``tab_counts`` is [test file(s) naming an arm, arm(s) resolved in the module,
+    test file(s) naming an arm nothing emits].
+    """
+    tab_counts = tab_counts if tab_counts is not None else []
+    tab_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    tests = os.path.join(repo, "tests")
+    if not os.path.isfile(source) or not os.path.isdir(tests):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    emitted = set()
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == "add" and len(node.args) >= 4):
+            continue
+        tag = node.args[3]
+        if isinstance(tag, ast.Constant) and isinstance(tag.value, str):
+            emitted.add(tag.value.split("-")[0])
+    if not emitted:
+        return
+    try:
+        names = sorted(n for n in os.listdir(tests)
+                       if n.startswith("test_") and n.endswith(".py"))
+    except OSError:
+        return
+    claimed = re.compile(r"^(A\d{2,3})\b")
+    for name in names:
+        path = os.path.join(tests, name)
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                doc = ast.get_docstring(ast.parse(f.read())) or ""
+        except (OSError, SyntaxError, ValueError):
+            continue
+        found = claimed.match(doc.strip())
+        if not found:
+            continue
+        arm = found.group(1)
+        tab_counts[0] += 1
+        if arm in emitted:
+            tab_counts[1] += 1
+            continue
+        tab_counts[2] += 1
+        add(rep, "scripts", "WARN", "A271-test-arm-binding",
+            "tests/%s documents %s, but no add() call in scripts/check_evidence.py emits that arm "
+            "any more; the test advertises coverage of an invariant the module no longer carries, so "
+            "a reader who follows the header finds nothing -- the files are committed code, so the "
+            "finding stays advisory" % (name, arm),
+            path, loc(path, '"""') or 1)
+
 def check_counter_cell_fill(rep, paths, ccf_counts=None):
     """A270: every cell a counter opens must be written by its arm.
 
@@ -25653,7 +25728,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None,
         vrq_counts=None, ckr_counts=None, ctw_counts=None, aie_counts=None,
         crr_counts=None, car_counts=None, cpr_counts=None,
-        ccf_counts=None):
+        ccf_counts=None, tab_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26237,6 +26312,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_counter_arity(rep, paths, car_counts)
     check_counter_parameter(rep, paths, cpr_counts)
     check_counter_cell_fill(rep, paths, ccf_counts)
+    check_test_arm_binding(rep, paths, tab_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26415,6 +26491,7 @@ def main(argv=None):
     car_counts = []
     cpr_counts = []
     ccf_counts = []
+    tab_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -26783,7 +26860,8 @@ def main(argv=None):
         crr_counts=crr_counts,
         car_counts=car_counts,
         cpr_counts=cpr_counts,
-        ccf_counts=ccf_counts)
+        ccf_counts=ccf_counts,
+        tab_counts=tab_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27414,6 +27492,8 @@ def main(argv=None):
           f"{cpr_counts[1]} accepting it, {cpr_counts[2]} not")
     print(f"counter-cell-fill: {ccf_counts[0]} counter(s) opened, {ccf_counts[1]} cell(s) opened, "
           f"{ccf_counts[2]} arm(s) writing every cell, {ccf_counts[3]} leaving one unwritten")
+    print(f"test-arm-binding: {tab_counts[0]} test file(s) naming an arm, "
+          f"{tab_counts[1]} resolved in the module, {tab_counts[2]} naming nothing")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
