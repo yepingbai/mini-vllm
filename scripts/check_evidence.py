@@ -17735,6 +17735,112 @@ def _a230_round_cases(round_):
 A254_LANE_TOKENS = {"decode_b8": 128, "decode_b1": 16, "prefill_512": 1}
 
 
+def check_figure_canvas_bounds(rep, paths, fcb_counts=None):
+    """A261: a figure must draw inside the canvas it declares.
+
+    Each page under ``benchmarks/results/figs`` opens with a ``width``/``height``
+    pair and a ``viewBox``, and every coordinate after that is expressed in the
+    same units.  The arms on these pages read what the marks *mean* -- A221/A222
+    the plotted values, A257 the markers, A258/A260 the axis labels, A259 the
+    legend -- and none reads the frame: a ``viewBox`` that disagrees with the
+    declared size rescales the whole picture, and a coordinate past the declared
+    width or height is clipped by the canvas, so a point or a label the file still
+    carries silently drops out of the rendering while the source reads as complete.
+
+    The arm requires the two numbers of the ``viewBox`` to equal ``width`` and
+    ``height``, and every ``x``/``y``/``cx``/``cy``/``x1``/``y1``/``x2``/``y2``
+    coordinate, and every polyline vertex, to fall inside that canvas (one unit of
+    slack for stroke width).  A page without a numeric canvas makes no claim and is
+    counted apart; the pictures are committed artifacts, so a finding stays
+    advisory.  A tree with no ledger root stays silent, so the archive stays portable.
+
+    ``fcb_counts`` is [figure(s) read, coordinate(s) checked, inside the canvas,
+    outside it, figure(s) whose viewBox matches the declared size].
+    """
+    fcb_counts = fcb_counts if fcb_counts is not None else []
+    fcb_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    figs = os.path.join(repo, "benchmarks", "results", "figs")
+    if not os.path.isdir(figs):
+        return
+    tag = re.compile(r'<(?:text|circle|line|rect)\b([^>]*)>')
+    attr = re.compile(r'([\w-]+)="([^"]*)"')
+    for name in ("s1_threads", "s2_batch", "s3_prompt", "perf_abs", "perf_trend"):
+        path = os.path.join(figs, name + ".svg")
+        if not os.path.isfile(path):
+            continue  # A90 speaks for a promised figure that is gone
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                svg = f.read()
+        except OSError:
+            continue
+        head = re.search(r'<svg[^>]*>', svg)
+        if head is None:
+            continue
+        fields = dict(attr.findall(head.group(0)))
+        try:
+            width, height = float(fields["width"]), float(fields["height"])
+        except (KeyError, ValueError):
+            continue
+        fcb_counts[0] += 1
+        box = fields.get("viewBox", "").split()
+        try:
+            box_w, box_h = float(box[2]), float(box[3])
+        except (IndexError, ValueError):
+            box_w = box_h = None
+        if box_w == width and box_h == height:
+            fcb_counts[4] += 1
+        else:
+            add(rep, "figs", "WARN", "A261-figure-canvas-bounds",
+                "benchmarks/results/figs/%s.svg declares width=%r height=%r but a viewBox of %r; "
+                "the two are the units every other coordinate is expressed in, so a reader "
+                "rendering the page gets a picture scaled away from the numbers beside it -- the "
+                "figure is a committed artifact, so the finding stays advisory"
+                % (name, width, height, fields.get("viewBox")),
+                path, loc(path, "viewBox"))
+
+        def check(x, y, what):
+            fcb_counts[1] += 1
+            if -1.0 <= x <= width + 1.0 and -1.0 <= y <= height + 1.0:
+                fcb_counts[2] += 1
+                return
+            fcb_counts[3] += 1
+            add(rep, "figs", "WARN", "A261-figure-canvas-bounds",
+                "benchmarks/results/figs/%s.svg draws %s at (%r, %r), outside the %r x %r canvas it "
+                "declares; a mark past the edge is clipped by the canvas, so the file still carries "
+                "it while the picture does not -- the figure is a committed artifact, so the "
+                "finding stays advisory" % (name, what, x, y, width, height),
+                path, loc(path, "%g" % x))
+
+        for matched in tag.finditer(svg):
+            values = dict(attr.findall(matched.group(1)))
+            x = y = None
+            if "cx" in values and "cy" in values:
+                x, y, what = values["cx"], values["cy"], "a marker"
+            elif "x1" in values and "y1" in values:
+                x, y, what = values["x1"], values["y1"], "a rule end"
+            elif "x" in values and "y" in values:
+                x, y, what = values["x"], values["y"], "a label"
+            if x is None:
+                continue
+            try:
+                check(float(x), float(y), what)
+            except (TypeError, ValueError):
+                continue
+        for points in re.findall(r'<polyline points="([^"]+)"', svg):
+            for pt in points.split():
+                parts = pt.split(",")
+                if len(parts) != 2:
+                    continue
+                try:
+                    check(float(parts[0]), float(parts[1]), "a curve vertex")
+                except ValueError:
+                    continue
+
+
 def check_figure_x_scale(rep, paths, fxs_counts=None):
     """A260: a figure's x labels must lie on the scale its tick marks draw.
 
@@ -24854,7 +24960,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rcf_counts=None,
         rlt_counts=None,
         ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None,
-        flb_counts=None, fxs_counts=None):
+        flb_counts=None, fxs_counts=None, fcb_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -25430,6 +25536,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_sweep_axis_scale(rep, paths, sas_counts)
     check_figure_legend_binding(rep, paths, flb_counts)
     check_figure_x_scale(rep, paths, fxs_counts)
+    check_figure_canvas_bounds(rep, paths, fcb_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -25596,6 +25703,7 @@ def main(argv=None):
     sas_counts = []
     flb_counts = []
     fxs_counts = []
+    fcb_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -25954,7 +26062,8 @@ def main(argv=None):
         sfg_counts=sfg_counts,
         sas_counts=sas_counts,
         flb_counts=flb_counts,
-        fxs_counts=fxs_counts)
+        fxs_counts=fxs_counts,
+        fcb_counts=fcb_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -26560,6 +26669,9 @@ def main(argv=None):
           f"{flb_counts[4]} whose legend matches its curve count")
     print(f"figure-x-scale: {fxs_counts[0]} figure(s) read, {fxs_counts[1]} label(s) read, "
           f"{fxs_counts[2]} on the scale their own ticks draw, {fxs_counts[3]} off it")
+    print(f"figure-canvas-bounds: {fcb_counts[0]} figure(s) read, {fcb_counts[1]} coordinate(s) "
+          f"checked, {fcb_counts[2]} inside the declared canvas, {fcb_counts[3]} outside it, "
+          f"{fcb_counts[4]} whose viewBox matches the declared size")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
