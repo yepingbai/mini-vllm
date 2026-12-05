@@ -17732,6 +17732,86 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_row_gate_duration(rep, paths, rgdur_counts=None):
+    """A233: a row's gate_duration_s must be the wall its gate artifact froze.
+
+    A gate writes the wall it ran inside to ``comparison.json`` as ``duration_s``,
+    and the row it produces copies that number into ``gate_duration_s``.  A223 binds
+    the row's ``perf_index`` to the artifact and A12 the accuracy block, but the
+    duration the row publishes was read by no arm -- ``gate_duration_s`` is named
+    nowhere in this checker -- so a row can publish a wall its own witness does not
+    hold, and every page that reports how long a gate took inherits the drift while
+    the two sides disagree silently.  (The artifact side is not unread: another arm
+    checks the accuracy pass against the wall the gate recorded; what is missing is
+    the copy the row keeps of that same wall.)
+
+    The arm resolves each row's ``gate_artifact`` inside the archive, reads the
+    ``duration_s`` it froze and requires the row's ``gate_duration_s`` to be the same
+    number at ``abs_tol=1e-9``.  A row that cites no artifact, cites one the archive
+    does not hold, cites an absolute path, or whose artifact records no wall makes no
+    claim and is counted apart.  A tree with no ledger root is silent, so the archive
+    stays portable.
+
+    ``rgdur_counts`` is [row(s) carrying a wall, row(s) resolving to an artifact
+    wall, row(s) that agree, row(s) that do not, row(s) whose artifact records none].
+    """
+    rgdur_counts = rgdur_counts if rgdur_counts is not None else []
+    rgdur_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return  # A10 speaks for a ledger root that is gone
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        rec = os.path.join(root, name)
+        try:
+            with open(rec, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        wall = row.get("gate_duration_s")
+        if not num(wall):
+            continue
+        rgdur_counts[0] += 1
+        cited = row.get("gate_artifact")
+        if not isinstance(cited, str) or not cited.endswith(".json"):
+            rgdur_counts[4] += 1
+            continue
+        if os.path.isabs(cited):
+            rgdur_counts[4] += 1
+            continue
+        path = os.path.join(repo, cited)
+        try:
+            with open(path, encoding="utf-8") as f:
+                artifact = json.load(f)
+        except (OSError, ValueError):
+            rgdur_counts[4] += 1
+            continue
+        if not isinstance(artifact, dict) or not num(artifact.get("duration_s")):
+            rgdur_counts[4] += 1
+            continue
+        rgdur_counts[1] += 1
+        frozen = artifact.get("duration_s")
+        if math.isclose(float(wall), float(frozen), rel_tol=0.0, abs_tol=1e-9):
+            rgdur_counts[2] += 1
+            continue
+        rgdur_counts[3] += 1
+        add(rep, row.get("run_id") or name[:-5], "WARN", "A233-row-gate-duration",
+            f"{name} publishes gate_duration_s={wall!r} but the artifact it cites "
+            f"({cited}) froze duration_s={frozen!r}; A223 binds the row's perf_index to "
+            "that artifact and A12 its accuracy block, but the wall the row publishes "
+            "was re-read by no arm -- every page reporting how long the gate took "
+            "inherits the disagreement, and the row is immutable, so the drift stays "
+            "advisory", rec, loc(rec, '"gate_duration_s"'))
+
+
 def check_certificate_tree_state(rep, paths, certtree_counts=None):
     """A232: no accepted row may rest on an accuracy certificate from a dirty tree.
 
@@ -22701,7 +22781,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tpt_counts=None,
         rpclose_counts=None,
         ptdelta_counts=None,
-        certtree_counts=None):
+        certtree_counts=None,
+        rgdur_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -23245,6 +23326,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_pytest_delta_arithmetic(rep, paths, ptdelta_counts)
 
     check_certificate_tree_state(rep, paths, certtree_counts)
+
+    check_row_gate_duration(rep, paths, rgdur_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -23383,6 +23466,7 @@ def main(argv=None):
     rpclose_counts = []
     ptdelta_counts = []
     certtree_counts = []
+    rgdur_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -23713,7 +23797,8 @@ def main(argv=None):
         tpt_counts=tpt_counts,
         rpclose_counts=rpclose_counts,
         ptdelta_counts=ptdelta_counts,
-        certtree_counts=certtree_counts)
+        certtree_counts=certtree_counts,
+        rgdur_counts=rgdur_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -24240,6 +24325,9 @@ def main(argv=None):
     print(f"certificate-tree-state: {certtree_counts[0]} certificate(s) read, "
           f"{certtree_counts[1]} recording a boolean tree state, {certtree_counts[2]} dirty, "
           f"{certtree_counts[3]} accepted row(s) resting on one")
+    print(f"row-gate-duration: {rgdur_counts[0]} row(s) carrying a wall, "
+          f"{rgdur_counts[1]} resolving to an artifact wall, {rgdur_counts[2]} that agree, "
+          f"{rgdur_counts[3]} that do not, {rgdur_counts[4]} whose artifact records none")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
