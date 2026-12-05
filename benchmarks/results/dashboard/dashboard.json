@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T01:17:16+0800",
+ "generated_at": "2026-12-06T01:21:24+0800",
  "git": {
-  "branch": "bench-dev-improved-011005-agent1",
-  "head_sha": "f1f42927",
-  "head_subject": "evidence: A266 require a check's docstring arm id to be one it emits"
+  "branch": "bench-dev-improved-012002-agent1",
+  "head_sha": "13f1f79c",
+  "head_subject": "evidence: A267 require every counter main() collects to be rendered"
  },
  "summary": {
-  "cycles": 681,
+  "cycles": 682,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8183,6 +8183,18 @@
    "n": 681,
    "run_id": "011005",
    "created_at": "2026-12-06T01:16:53+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 682,
+   "run_id": "012002",
+   "created_at": "2026-12-06T01:21:23+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
