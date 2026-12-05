@@ -17794,6 +17794,52 @@ _A286_TAG = re.compile(r'"(A\d{2,3})-')
 _A287_DECL = re.compile(r"^(A\d{2,3})\b")
 
 
+def check_assert_guard(rep, paths, fas_counts=None):
+    """A295: a script may not guard itself with assert.
+
+    ``assert`` is debug scaffolding, not a check: under ``-O`` the interpreter
+    compiles it away, so a script left running with ``PYTHONOPTIMIZE`` set keeps
+    going with the guard gone -- the pipe it was about to write to is not there, the
+    index it trusted is out of range, and the failure surfaces later as a crash or,
+    worse, as a wrong row.  A guard whose presence depends on an environment
+    variable is not a guard.  The script must raise instead, because ``raise`` is
+    kept in every mode.  The arm parses every script in ``scripts/`` and reports
+    each assert, which no reader can tell is armed.
+
+    ``fas_counts`` is [script(s) scanned, assert(s) found, assert(s) that vanish
+    under ``-O``].
+    """
+    fas_counts = fas_counts if fas_counts is not None else []
+    fas_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    folder = os.path.join(repo, "scripts")
+    if not os.path.isdir(folder):
+        return
+    for name in sorted(os.listdir(folder)):
+        if not name.endswith(".py"):
+            continue
+        source = os.path.join(folder, name)
+        try:
+            with open(source, encoding="utf-8", errors="replace") as f:
+                tree = ast.parse(f.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        fas_counts[0] += 1
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Assert):
+                continue
+            fas_counts[1] += 1
+            fas_counts[2] += 1
+            add(rep, "scripts", "WARN", "A295-assert-guard",
+                "the assert at line %d is compiled away under -O, so the guard this script "
+                "relies on is present or absent depending on how it was started -- raise "
+                "instead, because a raise survives every mode" % node.lineno,
+                source, ":%d" % node.lineno)
+
+
 def check_dead_import(rep, paths, fdi_counts=None):
     """A294: an import must name something the module actually uses.
 
@@ -27217,7 +27263,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fsh_counts=None, fdj_counts=None,
         fbe_counts=None, foe_counts=None,
         fde_counts=None, fdk_counts=None,
-        fdi_counts=None):
+        fdi_counts=None, fas_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27825,6 +27871,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_dynamic_exec(rep, paths, fde_counts)
     check_duplicate_key(rep, paths, fdk_counts)
     check_dead_import(rep, paths, fdi_counts)
+    check_assert_guard(rep, paths, fas_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -28026,6 +28073,7 @@ def main(argv=None):
     fde_counts = []
     fdk_counts = []
     fdi_counts = []
+    fas_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -28419,7 +28467,8 @@ def main(argv=None):
         foe_counts=foe_counts,
         fde_counts=fde_counts,
         fdk_counts=fdk_counts,
-        fdi_counts=fdi_counts)
+        fdi_counts=fdi_counts,
+        fas_counts=fas_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -29100,6 +29149,8 @@ def main(argv=None):
           f"{fdk_counts[1]} member(s) read, {fdk_counts[2]} member(s) named twice")
     print(f"dead-import: {fdi_counts[0]} script(s) scanned, {fdi_counts[1]} import(s) read, "
           f"{fdi_counts[2]} never referenced")
+    print(f"assert-guard: {fas_counts[0]} script(s) scanned, {fas_counts[1]} assert(s) found, "
+          f"{fas_counts[2]} that vanish under -O")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
