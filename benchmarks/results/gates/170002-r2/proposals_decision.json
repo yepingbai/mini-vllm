@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "170002-row-artifact-perf-index",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "94289017",
+ "branch": "bench-dev-improved-170002-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_row_artifact_perf_index.py",
+  "README.md",
+  "benchmarks/results/gates/170002-r2/no_gate.json",
+  "benchmarks/results/gates/170002-r2/proposals_decision.json",
+  "benchmarks/results/gates/170002-r2/pytest.json",
+  ".orchestrator/proposals/170002-r2/",
+  "benchmarks/ledger/170002-r2.json"
+ ],
+ "cycle": "170002-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "only accepted rows were compared with the artifact they cite; the other 568 rows that name one were never read back. 572 rows named an artifact, 550 resolved to a number on both sides, 550 agree, 0 disagreement.",
+ "one_variable": "one variable: a row that cites a gate artifact must carry the perf_index that artifact froze. perf_index is the number the archive is read through -- the trend line, the dashboard's cumulative product and every version snapshot are built from the row field -- while the gate artifact beside it recorded the same number when the run happened. A12 binds those two sides, but only for decision == 'accepted' rows: 4 of the 572 rows that cite an artifact are accepted, so the other 568, every rejected and inconclusive row, were never compared. A rejected row could publish a perf_index its own witness does not hold and the cumulative curve, the registry and A88 would inherit the drift silently. A223 resolves each row's gate_artifact through artifact_root (A10 owns a citation that does not resolve), reads the number frozen in the artifact and requires the row field to be the same number, leaving rows that record no number on either side to the existing arms. Measured on 572 rows / 550 resolvable artifacts / 0 disagreement. No threshold, no golden byte and no measurement path changed. Chosen over lane-count, summary-csv-row-identity, docs-flag-existence, sparkline-data, snapshot-cv-tile, branch-run-id, manifest-files-existence and proposal-id-prefix, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "170002-row-artifact-perf-index",
+  "filed": [
+   "170002-row-artifact-perf-index"
+  ],
+  "record": "benchmarks/results/gates/170002-r2/proposals_decision.json"
+ },
+ "reason": "one variable: a row that cites a gate artifact must carry the perf_index that artifact froze. perf_index is the number the archive is read through -- the trend line, the dashboard's cumulative product and every version snapshot are built from the row field -- while the gate artifact beside it recorded the same number when the run happened. A12 binds those two sides, but only for decision == 'accepted' rows: 4 of the 572 rows that cite an artifact are accepted, so the other 568, every rejected and inconclusive row, were never compared. A rejected row could publish a perf_index its own witness does not hold and the cumulative curve, the registry and A88 would inherit the drift silently. A223 resolves each row's gate_artifact through artifact_root (A10 owns a citation that does not resolve), reads the number frozen in the artifact and requires the row field to be the same number, leaving rows that record no number on either side to the existing arms. Measured on 572 rows / 550 resolvable artifacts / 0 disagreement. No threshold, no golden byte and no measurement path changed. Chosen over lane-count, summary-csv-row-identity, docs-flag-existence, sparkline-data, snapshot-cv-tile, branch-run-id, manifest-files-existence and proposal-id-prefix, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/170002-r2/pytest.json",
+  "baseline": 3229,
+  "delta": 13,
+  "failed": 0,
+  "note": "13 new tests for A223 (a row's perf_index must be its artifact's); the rest of the archive is unchanged.",
+  "passed": 3242,
+  "raw": "3242 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_row_artifact_perf_index.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

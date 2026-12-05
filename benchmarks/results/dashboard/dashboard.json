@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T16:55:34+0800",
+ "generated_at": "2026-12-05T17:06:26+0800",
  "git": {
-  "branch": "bench-dev-improved-165001-agent1",
-  "head_sha": "87e0ce1b",
-  "head_subject": "check(evidence): re-read the throughput figure against its ledger (A222)"
+  "branch": "bench-dev-improved-170002-r2-agent1",
+  "head_sha": "e60ac9ab",
+  "head_subject": "check(evidence): bind every row's perf_index to the artifact it cites (A223)"
  },
  "summary": {
-  "cycles": 631,
+  "cycles": 632,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7583,6 +7583,18 @@
    "n": 631,
    "run_id": "165001",
    "created_at": "2026-12-05T16:55:31+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 632,
+   "run_id": "170002-r2",
+   "created_at": "2026-12-05T17:06:23+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
