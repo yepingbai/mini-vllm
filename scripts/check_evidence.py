@@ -17794,6 +17794,104 @@ _A286_TAG = re.compile(r'"(A\d{2,3})-')
 _A287_DECL = re.compile(r"^(A\d{2,3})\b")
 
 
+_A298_SKIP = ("results", "figs", "__pycache__")
+
+
+def _env_reads(tree, text):
+    """Yield (name, fallback text, line number) for every getenv-style read."""
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and node.args):
+            continue
+        func = node.func
+        if isinstance(func, ast.Attribute) and func.attr == "get":
+            owner = func.value
+            if not (isinstance(owner, ast.Attribute) and owner.attr == "environ"
+                    and isinstance(owner.value, ast.Name) and owner.value.id == "os"):
+                continue
+        elif isinstance(func, ast.Attribute) and func.attr == "getenv":
+            if not (isinstance(func.value, ast.Name) and func.value.id == "os"):
+                continue
+        else:
+            continue
+        first = node.args[0]
+        if not (isinstance(first, ast.Constant) and isinstance(first.value, str)):
+            continue
+        fallback = "<no fallback>"
+        if len(node.args) > 1:
+            segment = ast.get_source_segment(text, node.args[1])
+            fallback = " ".join(segment.split()) if segment else "<expression>"
+        yield first.value, fallback, node.lineno
+
+
+def check_env_default(rep, paths, fev_counts=None):
+    """A298: one environment variable may not carry two different fallbacks.
+
+    Every entry point in the archive reads the same handful of knobs --
+    ``MINI_VLLM_BENCH_MODEL``, ``MINI_VLLM_GATES``, the thread counts -- and each read
+    states what the knob means when the variable is unset.  Those statements are only
+    a contract while they agree: when one site falls back to an empty string and
+    another to a machine's model directory, the archive has two answers to "what does
+    an unset variable mean", and the caller that happens to reach the second site
+    silently runs on a default nobody declared.  Nothing re-read the fallbacks after
+    the entry points were written, so this arm collects every ``os.environ.get`` /
+    ``os.getenv`` call in ``scripts/``, ``benchmarks/`` and ``tests/`` (the archived
+    gate scripts under ``benchmarks/results/`` belong to immutable evidence and stay
+    out of scope) and reports the sites whose fallback differs from the one the rest
+    of the archive uses.  The counter list reads [file(s) scanned, read(s), name(s)
+    whose fallback differs between call sites].
+
+    ``fev_counts`` is [file(s) scanned, read(s), name(s) with a differing fallback].
+    """
+    fev_counts = fev_counts if fev_counts is not None else []
+    fev_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    sources = []
+    for folder in ("scripts", "benchmarks", "tests"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(repo, folder)):
+            dirnames[:] = sorted(d for d in dirnames if d not in _A298_SKIP)
+            for name in sorted(filenames):
+                if name.endswith(".py"):
+                    sources.append(os.path.join(dirpath, name))
+    reads = {}
+    for source in sources:
+        try:
+            with open(source, encoding="utf-8", errors="replace") as handle:
+                text = handle.read()
+            tree = ast.parse(text)
+        except (OSError, SyntaxError, ValueError):
+            continue
+        fev_counts[0] += 1
+        for name, fallback, number in _env_reads(tree, text):
+            reads.setdefault(name, []).append((source, number, fallback))
+            fev_counts[1] += 1
+    for name in sorted(reads):
+        sites = reads[name]
+        tally = {}
+        for site in sites:
+            tally[site[2]] = tally.get(site[2], 0) + 1
+        if len(tally) < 2:
+            continue
+        fev_counts[2] += 1
+        top = max(tally.values())
+        leaders = sorted(f for f, count in tally.items() if count == top)
+        if len(leaders) > 1:
+            blamed = sites
+        else:
+            blamed = [site for site in sites if site[2] != leaders[0]]
+        for source, number, fallback in blamed:
+            others = sorted(f for f in tally if f != fallback)
+            add(rep, "scripts", "WARN", "A298-env-default",
+                "%s is read here with the fallback %s, while the other read(s) of the same "
+                "name fall back to %s: with the variable unset this site and the rest of the "
+                "archive disagree about what the knob means, and nothing reconciles the two "
+                "-- give the name one fallback, or make every site fail when it is unset"
+                % (name, fallback, ", ".join(others)),
+                source, ":%d" % number)
+
+
 def check_host_path(rep, paths, fhp_counts=None):
     """A297: no script may name a path that only exists on this host.
 
@@ -27367,7 +27465,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fbe_counts=None, foe_counts=None,
         fde_counts=None, fdk_counts=None,
         fdi_counts=None, fas_counts=None,
-        ffe_counts=None, fhp_counts=None):
+        ffe_counts=None, fhp_counts=None,
+        fev_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27978,6 +28077,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_assert_guard(rep, paths, fas_counts)
     check_finally_exit(rep, paths, ffe_counts)
     check_host_path(rep, paths, fhp_counts)
+    check_env_default(rep, paths, fev_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -28182,6 +28282,7 @@ def main(argv=None):
     fas_counts = []
     ffe_counts = []
     fhp_counts = []
+    fev_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -28578,7 +28679,8 @@ def main(argv=None):
         fdi_counts=fdi_counts,
         fas_counts=fas_counts,
         ffe_counts=ffe_counts,
-        fhp_counts=fhp_counts)
+        fhp_counts=fhp_counts,
+        fev_counts=fev_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -29265,6 +29367,8 @@ def main(argv=None):
           f"{ffe_counts[2]} jump(s) leaving one")
     print(f"host-path: {fhp_counts[0]} script(s) scanned, {fhp_counts[1]} string(s) read, "
           f"{fhp_counts[2]} starting at a system root")
+    print(f"env-default: {fev_counts[0]} file(s) scanned, {fev_counts[1]} read(s), "
+          f"{fev_counts[2]} name(s) with a fallback that differs between call sites")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")

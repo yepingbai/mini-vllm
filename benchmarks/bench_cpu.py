@@ -40,7 +40,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:  # allow `python benchmarks/bench_cpu.py`
     sys.path.insert(0, str(REPO_ROOT))
 
-DEFAULT_MODEL = os.environ.get("MINI_VLLM_BENCH_MODEL", "/data/home/lucasbai/models/Qwen3-0.6B")
+#: Documented in BENCHMARK.md 10: the model comes from --model or from
+#: MINI_VLLM_BENCH_MODEL.  The fallback stays empty so that an unset knob fails here
+#: the way run_gate.py, check_accuracy.py and bench_gate.py already fail, instead of
+#: silently reading one developer's checkout of the weights.
+DEFAULT_MODEL = os.environ.get("MINI_VLLM_BENCH_MODEL", "")
 RESULTS_DIR = REPO_ROOT / "benchmarks" / "results"
 
 #: Fixed column order of ``summary.csv`` — the reported contract in BENCHMARK.md §9.
@@ -1257,6 +1261,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
+    if not args.model:
+        raise SystemExit("--model or MINI_VLLM_BENCH_MODEL is required")
 
     import torch
 
