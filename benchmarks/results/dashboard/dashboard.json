@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T21:11:16+0800",
+ "generated_at": "2026-12-05T21:21:01+0800",
  "git": {
-  "branch": "bench-dev-improved-211004-agent1",
-  "head_sha": "bb1d295d",
-  "head_subject": "bench(211004): A246 -- the artifact a ledger row points at must be the run the row describes"
+  "branch": "bench-dev-improved-212002-r3-agent1",
+  "head_sha": "4268ca09",
+  "head_subject": "bench(212002-r3): A247 -- a gate record must name the bench-dev branch the cycle worked on"
  },
  "summary": {
-  "cycles": 657,
+  "cycles": 658,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7895,6 +7895,18 @@
    "n": 657,
    "run_id": "211004",
    "created_at": "2026-12-05T21:11:15+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 658,
+   "run_id": "212002-r3",
+   "created_at": "2026-12-05T21:21:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
