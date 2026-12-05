@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T18:45:13+0800",
+ "generated_at": "2026-12-05T18:57:45+0800",
  "git": {
-  "branch": "bench-dev-improved-184003-agent1",
-  "head_sha": "ca0dfcb6",
-  "head_subject": "check(evidence): A231 -- a shipped pytest.json's delta must be its own subtraction"
+  "branch": "bench-dev-improved-185004-agent1",
+  "head_sha": "c81690dd",
+  "head_subject": "check(evidence): A232 -- no accepted row may rest on a dirty-tree certificate"
  },
  "summary": {
-  "cycles": 642,
+  "cycles": 643,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7715,6 +7715,18 @@
    "n": 642,
    "run_id": "184003",
    "created_at": "2026-12-05T18:45:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 643,
+   "run_id": "185004",
+   "created_at": "2026-12-05T18:57:42+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

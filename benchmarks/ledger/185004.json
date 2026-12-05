@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "185004",
+  "created_at": "2026-12-05T18:57:42+0800",
+  "branch": "bench-dev-improved-185004-agent1",
+  "proposal_id": "185004-certificate-tree-state",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:185004-certificate-tree-state",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "no accepted ledger row may rest on an accuracy certificate recorded against a dirty tree. The release standard admits a certification only from a clean checkout, yet git_dirty was named by no arm: A12 binds the row's accuracy block to its artifact and A67 re-derives exact/first_mismatch from the token id lists, so a certificate could record git_dirty true -- an uncommitted engine, a hand-edited benchmark, a run no commit reproduces -- and the release citing it stayed green. A232 reads 122 certificates: 122 record a boolean, 61 record a dirty tree, 4 accepted rows carry a certificate and 3 of them rest on a dirty one (033005, 082254, 091641). A non-boolean tree state is reported apart. No threshold, no golden byte and no measurement path changed.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/185004/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
