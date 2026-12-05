@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "194003-no-gate-suite-copy",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "88a4a25e",
+ "branch": "bench-dev-improved-194003-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_no_gate_suite_copy.py",
+  "README.md",
+  ".orchestrator/proposals/194003/",
+  "benchmarks/results/gates/194003/no_gate.json",
+  "benchmarks/results/gates/194003/proposals_decision.json",
+  "benchmarks/results/gates/194003/pytest.json",
+  "benchmarks/ledger/194003.json"
+ ],
+ "cycle": "194003",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "no arm read the pass count a no_gate.json quotes in its own test_suite.raw. 509 artifacts carry a suite, 315 quote a numeric count, 315 agree, 0 disagree, 194 too thin.",
+ "one_variable": "one variable: a no-gate artifact's quoted pass count must close to the number it records. Same defect class as A236 one layer in -- the transcript was the last unread copy in a gate directory, and the quoted copy inside the record itself was the last unread copy in the artifact. A237 takes the last 'N passed' in test_suite.raw and requires N to equal the block's numeric passed; a block with no raw, no numeric passed, or a raw naming no count makes no claim and is counted apart. Chosen over trace preemptions (no non-zero witness), dashboard generated_at (needs a git checkout, not portable), accuracy.json sequential_passed (one witness), manifest created_at vs ledger row (v001-v007 backfilled at one instant), cross-version snapshot ordering (same backfill), env.json machine scalars (no second side) and the cumulative perf index chain (already read 138 places).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "194003-no-gate-suite-copy",
+  "filed": [
+   "194003-no-gate-suite-copy"
+  ],
+  "record": "benchmarks/results/gates/194003/proposals_decision.json"
+ },
+ "reason": "a no-gate record may not quote a console pass count that its own passed field contradicts. The test_suite block inside every no_gate.json/proposals_decision.json carries both a raw transcript line and the number that run reported; E1 reconciles the block with the ledger row, A231 closes its delta, A234 the sibling pytest.json's collected total and A236 the console log beside the artifact, but the quoted line inside the record was re-read by no arm, so a record could publish passed=447 over a transcript ending on 1194 and both sides stayed green. A237 reads 509 shipped no-gate artifacts that carry a suite: 315 quote a numeric pass count, 315 agree with the record's own passed, 0 disagree, 194 are too thin to close. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/194003/pytest.json",
+  "baseline": 3408,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A237 (a no-gate artifact's quoted pass count must close to the one it records); the rest of the archive is unchanged.",
+  "passed": 3422,
+  "raw": "3422 passed, 1 warning"
+ },
+ "timed_path_proof": "no timed path touched: benchmarks/golden/, benchmarks/results/gates/ (except this cycle's own dir) and the engine/benchmark code are unchanged; the diff is check_evidence.py, one test file and README.md.",
+ "timed_path_untouched": true
+}
