@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T00:30:22+0800",
+ "generated_at": "2026-12-06T00:40:24+0800",
  "git": {
-  "branch": "bench-dev-improved-003002-agent1",
-  "head_sha": "997eb009",
-  "head_subject": "docs(ledger): record cycle 002002-r2 (deadline audit, release-safety, rejected)"
+  "branch": "bench-dev-improved-004003-agent1",
+  "head_sha": "17ba2d46",
+  "head_subject": "docs(ledger): record cycle 003002 (deadline audit, release-safety, rejected)"
  },
  "summary": {
-  "cycles": 677,
+  "cycles": 678,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8135,6 +8135,18 @@
    "n": 677,
    "run_id": "003002",
    "created_at": "2026-12-06T00:30:19+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 678,
+   "run_id": "004003",
+   "created_at": "2026-12-06T00:40:20+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
