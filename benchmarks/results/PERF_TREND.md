@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 653**
+- accepted / 总轮次：**11 / 654**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -675,6 +675,7 @@
 | 651 | `201001-r3` | 2026-12-05T20:15:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | a shipped pytest artifact may not credit a suite growth its own numbers do not show. Each pytest.json records baseline, passed and new_tests; A231 closes the ledger row's delta, A48 binds the row's numbers to this artifact, A234 its collected total and A239 its raw line, but the credit this artifact writes was compared by no arm. A240 reads 113 shipped pytest artifacts crediting a numeric count beside a numeric pair: 113 close to passed-baseline, 0 do not, 10 non-numeric. No threshold, no golden byte and no measurement path changed. |
 | 652 | `202001-r3` | 2026-12-05T20:25:31 | rejected | 1.000 | — → — | — → — | — → — | None/None | a gate directory may not publish two verdicts for one run. Each directory that ran the timed gate keeps gate.json and comparison.json, and both restate perf_index, passed and failure_reasons; A138 binds only the accuracy block the comparison embeds, A230 its round ratios and A77 its medians, so the verdict written twice was read once. A241 reads 30 shipped directories that keep both files: 30 publish one verdict, 0 differ on the index at six decimals, 0 on the verdict boolean or the failure list. No threshold, no golden byte and no measurement path changed. |
 | 653 | `203001-r2` | 2026-12-05T20:41:02 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; the new arm A242 reads each gate directory's no_gate.json test_suite against the pytest.json beside it and closes 429 of 429 comparable pairs, so a directory can no longer quote one suite to the ledger and another to the reader who opens the run; v011 decode_b8 78.76 tok/s stands as the latest measured perf number |
+| 654 | `204557` | 2026-12-05T20:47:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; the new arm A243 reads each no_gate.json that swears its timed path untouched and requires its perf_index to be exactly 1.0, closing 509 of 509 rows, so a row can no longer swear no engine file moved and publish an index no comparison produced; v011 decode_b8 78.76 tok/s stands as the latest measured perf number |
 
 ## 读图规则
 
