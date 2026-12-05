@@ -17735,6 +17735,91 @@ def _a230_round_cases(round_):
 A254_LANE_TOKENS = {"decode_b8": 128, "decode_b1": 16, "prefill_512": 1}
 
 
+def check_request_finish_closure(rep, paths, rfc_counts=None):
+    """A256: a request that stopped on length must have used the whole cap.
+
+    Each ``.jsonl`` trace prints one summary line declaring ``output_len`` and one
+    record per request, and every request carries the ``finish_reason`` the runner
+    reported plus the ``out_tokens`` it actually generated.  A185 ties the summary's
+    ``n_requests`` to the number of request records, A202 recomputes its medians and
+    the itl arm closes each request's intervals, but nobody reads the reason against
+    the count that produced it.  So a request recorded as truncated can hold fewer
+    tokens than the cap and still read as a clean length stop, and a reason the
+    runner never emits can be spelled into the file: the trace is what the reports
+    quote, and no checker re-derives the stop the way the runner did.
+
+    The arm reads the four reasons the runner emits (``length``, ``stop``, ``eos``,
+    ``max_tokens``) and, for a length stop, compares the request's own ``out_tokens``
+    with the ``output_len`` its trace declares.  A record without a string reason, or
+    a length stop whose count or cap is not a number, makes no claim and is counted
+    apart rather than accused; the run is immutable history, so the finding is
+    advisory.  A tree with no ledger root stays silent, so the archive stays portable.
+
+    ``rfc_counts`` is [request(s) naming a reason, using one the runner emits, using
+    another, stopping on length, landing on the cap, stopping short of it].
+    """
+    rfc_counts = rfc_counts if rfc_counts is not None else []
+    rfc_counts[:] = [0, 0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    raw = os.path.join(repo, "benchmarks", "results", "raw")
+    if not os.path.isdir(raw):
+        return
+    known = ("length", "stop", "eos", "max_tokens")
+    for name in sorted(os.listdir(raw)):
+        if not name.endswith(".jsonl"):
+            continue
+        path = os.path.join(raw, name)
+        try:
+            with open(path, encoding="utf-8") as f:
+                rows = [json.loads(line) for line in f if line.strip()]
+        except (OSError, ValueError):
+            continue
+        cap = None
+        for row in rows:
+            if isinstance(row, dict) and row.get("type") == "summary":
+                limit = row.get("output_len")
+                if num(limit):
+                    cap = limit
+                break
+        for row in rows:
+            if not isinstance(row, dict) or row.get("type") != "request":
+                continue
+            said = row.get("finish_reason")
+            if not isinstance(said, str) or not said.strip():
+                continue
+            rfc_counts[0] += 1
+            if said in known:
+                rfc_counts[1] += 1
+            else:
+                rfc_counts[2] += 1
+                add(rep, name, "WARN", "A256-request-finish-closure",
+                    "benchmarks/results/raw/%s records finish_reason=%r for request %r, but the "
+                    "runner emits only %s; the reason is what the reports read as a clean stop and "
+                    "nothing re-derives it -- the trace is immutable, so the finding stays advisory"
+                    % (name, said, row.get("req_id"), ", ".join(known)),
+                    path, loc(path, said))
+                continue
+            if said != "length":
+                continue
+            rfc_counts[3] += 1
+            got = row.get("out_tokens")
+            if not num(got) or cap is None:
+                continue
+            if got == cap:
+                rfc_counts[4] += 1
+                continue
+            rfc_counts[5] += 1
+            add(rep, name, "WARN", "A256-request-finish-closure",
+                "benchmarks/results/raw/%s stops request %r on length after %r token(s), but its "
+                "own summary declares output_len=%r; a length stop means the cap was reached and "
+                "the count beside it is what the reports quote -- the trace is immutable, so the "
+                "finding stays advisory" % (name, row.get("req_id"), got, cap),
+                path, loc(path, str(got)))
+
+
 def check_suite_summary_quote(rep, paths, ssq_counts=None):
     """A255: a suite artifact's headline line must be a line of its own raw output.
 
@@ -24429,7 +24514,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rsr_counts=None,
         rcf_counts=None,
         rlt_counts=None,
-        ssq_counts=None):
+        ssq_counts=None, rfc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -25000,6 +25085,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_raw_cpu_fraction(rep, paths, rcf_counts)
     check_raw_lane_tokens(rep, paths, rlt_counts)
     check_suite_summary_quote(rep, paths, ssq_counts)
+    check_request_finish_closure(rep, paths, rfc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -25161,6 +25247,7 @@ def main(argv=None):
     rcf_counts = []
     rlt_counts = []
     ssq_counts = []
+    rfc_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -25514,7 +25601,8 @@ def main(argv=None):
         rsr_counts=rsr_counts,
         rcf_counts=rcf_counts,
         rlt_counts=rlt_counts,
-        ssq_counts=ssq_counts)
+        ssq_counts=ssq_counts,
+        rfc_counts=rfc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -26106,6 +26194,10 @@ def main(argv=None):
           f"{rlt_counts[1]} matching their lane, {rlt_counts[2]} mismatching it")
     print(f"suite-summary-quote: {ssq_counts[0]} artifact(s) quoting a summary, "
           f"{ssq_counts[1]} whose raw repeats it, {ssq_counts[2]} whose raw does not")
+    print(f"request-finish-closure: {rfc_counts[0]} request(s) naming a reason, "
+          f"{rfc_counts[1]} using one the runner emits, {rfc_counts[2]} using another; "
+          f"{rfc_counts[3]} stopping on length, {rfc_counts[4]} landing on the trace's cap, "
+          f"{rfc_counts[5]} stopping short of it")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
