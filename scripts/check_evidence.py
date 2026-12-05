@@ -15155,6 +15155,111 @@ def check_test_suite_artifact_pointer(rep, paths, tsaver_counts=None):
                 path, loc(path, '"test_suite"'))
 
 
+A174_COMMIT = re.compile(r"^[0-9a-f]{7,40}$")
+
+
+def _a174_changed_files(repo, commit):
+    """The files one commit changed, or None when git cannot answer."""
+    try:
+        done = subprocess.run(
+            ["git", "-C", repo, "diff-tree", "--root", "-r", "--name-only",
+             "--no-commit-id", commit],
+            capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return [line.strip() for line in done.stdout.splitlines() if line.strip()]
+
+
+def check_proposal_landed_work(rep, paths, propwork_counts=None):
+    """A174: the work a proposal says it landed is the work its commit carries.
+
+    A worker's proposal ends with a ``landed`` block: the construction commit that
+    built the accepted proposal and the files it touched.  The block is the only
+    record tying a proposal to the history -- ``.orchestrator`` is gitignored, the
+    ledger row names the branch but no commit, and no other arm reads a proposal at
+    all -- and nothing ever resolved it.  A proposal can name a commit the history
+    does not hold, or a commit that changed a different set of files, and the block
+    still reads as a truthful account of what the cycle did, so the trail from idea
+    to patch is only a sentence.
+
+    Only the two claims a ``landed`` block makes about itself are judged.  A
+    proposal without a ``landed`` block, or one whose ``commit`` is absent or not
+    commit-shaped, predates the block and is skipped; a repository where git cannot
+    answer is skipped rather than accused.
+
+    ``propwork_counts`` is [proposal(s) claiming landed work, commit(s) the history
+    resolves, disagreeing with the files the commit changed].
+    """
+    propwork_counts = propwork_counts if propwork_counts is not None else []
+    propwork_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    proposals = os.path.join(repo, ".orchestrator", "proposals")
+    if not os.path.isdir(proposals):
+        return
+    for name in sorted(os.listdir(proposals)):
+        directory = os.path.join(proposals, name)
+        if not os.path.isdir(directory) or name == "tl":
+            continue
+        for fname in sorted(os.listdir(directory)):
+            if not fname.endswith(".json"):
+                continue
+            path = os.path.join(directory, fname)
+            if not os.path.isfile(path):
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            landed = data.get("landed")
+            if not isinstance(landed, dict):
+                continue
+            commit = landed.get("commit")
+            files = landed.get("files")
+            if not isinstance(commit, str) or not A174_COMMIT.match(commit.strip()):
+                continue
+            if not isinstance(files, list):
+                continue
+            files = [f for f in files if isinstance(f, str) and f.strip()]
+            if not files:
+                continue
+            propwork_counts[0] += 1
+            changed = _a174_changed_files(repo, commit.strip())
+            if changed is None:
+                propwork_counts[2] += 1
+                add(rep, name, "WARN", "A174-proposal-landed-work",
+                    "%s: the landed block names commit %r and %d file(s), and the history "
+                    "does not hold that commit; the block is the only trail from the "
+                    "accepted proposal to the patch -- the branch is named by the row and "
+                    "no commit is -- so a proposal can point at work that does not exist "
+                    "while every number it measured stays true -- the drift stays advisory"
+                    % (fname, commit, len(files)),
+                    path, loc(path, '"landed"'))
+                continue
+            propwork_counts[1] += 1
+            if sorted(changed) == sorted(files):
+                continue
+            propwork_counts[2] += 1
+            only_proposal = sorted(set(files) - set(changed))
+            only_commit = sorted(set(changed) - set(files))
+            add(rep, name, "WARN", "A174-proposal-landed-work",
+                "%s: the landed block says commit %r changed %d file(s) and the commit "
+                "changed %d -- only in the proposal: %s; only in the commit: %s; the block "
+                "is the only account of which patch landed the proposal, so a proposal can "
+                "claim work its commit never touched and still read as a truthful record of "
+                "the cycle -- the drift stays advisory"
+                % (fname, commit, len(files), len(changed),
+                   only_proposal or "none", only_commit or "none"),
+                path, loc(path, '"landed"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -17254,7 +17359,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ngrow_counts=None,
         accsum_counts=None,
         artcyc_counts=None,
-        tsaver_counts=None):
+        tsaver_counts=None,
+        propwork_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -17721,6 +17827,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_accuracy_summary_pairing(rep, paths, accsum_counts)
     check_artifact_cycle_identity(rep, paths, artcyc_counts)
     check_test_suite_artifact_pointer(rep, paths, tsaver_counts)
+    check_proposal_landed_work(rep, paths, propwork_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -17955,6 +18062,7 @@ def main(argv=None):
     accsum_counts = []
     artcyc_counts = []
     tsaver_counts = []
+    propwork_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -18077,7 +18185,8 @@ def main(argv=None):
         gatedup_counts=gatedup_counts,
         ngrow_counts=ngrow_counts,
         accsum_counts=accsum_counts,
-        artcyc_counts=artcyc_counts, tsaver_counts=tsaver_counts)
+        artcyc_counts=artcyc_counts, tsaver_counts=tsaver_counts,
+        propwork_counts=propwork_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -18492,6 +18601,9 @@ def main(argv=None):
     print(f"test-suite-artifact-pointer: {tsaver_counts[0]} record(s) naming a suite "
           f"artifact, {tsaver_counts[1]} pointer(s) resolved, "
           f"{tsaver_counts[2]} not naming the file beside the record")
+    print(f"proposal-landed-work: {propwork_counts[0]} proposal(s) claiming landed "
+          f"work, {propwork_counts[1]} commit(s) the history resolves, "
+          f"{propwork_counts[2]} naming a different patch")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
