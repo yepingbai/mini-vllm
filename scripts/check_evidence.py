@@ -17794,6 +17794,57 @@ _A286_TAG = re.compile(r'"(A\d{2,3})-')
 _A287_DECL = re.compile(r"^(A\d{2,3})\b")
 
 
+def check_bare_except(rep, paths, fbe_counts=None):
+    """A290: a handler must name the exceptions it is willing to lose.
+
+    Each arm reads artifacts it did not write, so it needs a handler: a missing
+    file must skip the arm rather than crash the run.  The risk sits in the type.
+    A bare ``except`` catches ``KeyboardInterrupt`` and ``SystemExit`` too, so a
+    cancelled run or a broken interpreter becomes a quietly skipped arm, and the
+    summary prints a zero that reads as "nothing found".  The handler that names
+    its three parse failures and the handler that catches everything look the same
+    in the summary.  The arm parses this module and requires every handler to name
+    the exceptions it swallows, with ``BaseException`` counted as naming none.
+
+    ``fbe_counts`` is [handler(s) scanned, handler(s) naming their exceptions,
+    handler(s) catching everything].
+    """
+    fbe_counts = fbe_counts if fbe_counts is not None else []
+    fbe_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ExceptHandler):
+            continue
+        fbe_counts[0] += 1
+        named = node.type is not None
+        if named and isinstance(node.type, ast.Name) and node.type.id == "BaseException":
+            named = False
+        if named and isinstance(node.type, ast.Tuple):
+            if any(isinstance(t, ast.Name) and t.id == "BaseException" for t in node.type.elts):
+                named = False
+        if named:
+            fbe_counts[1] += 1
+            continue
+        fbe_counts[2] += 1
+        add(rep, "scripts", "ERROR", "A290-bare-except",
+            "the handler at line %d catches everything: a bare except also swallows "
+            "KeyboardInterrupt and SystemExit, so a cancelled or broken run turns into a silently "
+            "skipped arm whose summary prints a zero that reads as 'nothing found' -- the code is "
+            "committed, so the finding stays advisory" % node.lineno,
+            source, ":%d" % node.lineno)
+
+
 def check_dead_statement(rep, paths, fdj_counts=None):
     """A289: no statement may sit after an unconditional jump in its block.
 
@@ -26877,7 +26928,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ffa_counts=None, fown_counts=None, fdc_counts=None,
         fdn_counts=None, fpr_counts=None, fcl_counts=None,
         fic_counts=None, fidu_counts=None,
-        fsh_counts=None, fdj_counts=None):
+        fsh_counts=None, fdj_counts=None,
+        fbe_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27480,6 +27532,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_id_uniqueness(rep, paths, fidu_counts)
     check_definition_shadow(rep, paths, fsh_counts)
     check_dead_statement(rep, paths, fdj_counts)
+    check_bare_except(rep, paths, fbe_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27676,6 +27729,7 @@ def main(argv=None):
     fidu_counts = []
     fsh_counts = []
     fdj_counts = []
+    fbe_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -28064,7 +28118,8 @@ def main(argv=None):
         fic_counts=fic_counts,
         fidu_counts=fidu_counts,
         fsh_counts=fsh_counts,
-        fdj_counts=fdj_counts)
+        fdj_counts=fdj_counts,
+        fbe_counts=fbe_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -28735,6 +28790,8 @@ def main(argv=None):
           f"{fsh_counts[1]} bound once, {fsh_counts[2]} bound twice")
     print(f"dead-statement: {fdj_counts[0]} block(s) scanned, "
           f"{fdj_counts[1]} ending at their jump, {fdj_counts[2]} with text after it")
+    print(f"bare-except: {fbe_counts[0]} handler(s) scanned, "
+          f"{fbe_counts[1]} naming their exceptions, {fbe_counts[2]} catching everything")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
