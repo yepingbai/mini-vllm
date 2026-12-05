@@ -17698,6 +17698,120 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+A203_TAILS = (("ttft", "ttft_p50_ms", "ttft_p99_ms", "ttft_ms"),
+              ("e2e", "e2e_p50_ms", "e2e_p99_ms", "e2e_ms"),
+              ("itl", "itl_p50_ms", "itl_p99_ms", None))
+
+
+def check_trace_tail_percentile(rep, paths, tailpct_counts=None):
+    """A203: a summary's p99 must sit inside its own sample and above its own p50.
+
+    A185 bounds each printed p50 between the smallest and the largest value its
+    requests report, and A202 recomputes that p50 exactly; neither arm reads the
+    p99 the same summary prints beside it.  The p99 is the figure the ledger
+    reasons and the published tables quote when they talk about tail latency, and
+    it carries two claims no arm re-reads: it must be a value the sample can
+    produce at all -- not below the smallest request nor above the largest -- and
+    it must not fall under the p50 printed in the same record, because the 99th
+    percentile of a sample cannot be smaller than its 50th.  A summary that
+    swapped the two fields, mis-scaled the tail, or copied a tail from another run
+    into the same span breaks one of the two and stays invisible to both arms
+    above.
+
+    The sample for ``ttft_p99_ms`` and ``e2e_p99_ms`` is the request records'
+    ``ttft_ms`` and ``e2e_ms``; the sample for ``itl_p99_ms`` is the union of
+    every request's ``itl_ms`` intervals.  Both comparisons allow half of one
+    printed unit plus a relative millionth of the stated value, because the
+    writer rounds to two decimals and the sample is the writer's own.  A trace
+    with no requests, or with a non-numeric value on either side, is skipped
+    rather than accused: the run is immutable history.
+
+    ``tailpct_counts`` is [trace(s) read, tail(s) bounded by the sample, bounded
+    tail(s) outside it, ordering(s) checked, ordering(s) that invert].
+    """
+    tailpct_counts = tailpct_counts if tailpct_counts is not None else []
+    tailpct_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    raw = os.path.join(repo, "benchmarks", "results", "raw")
+    if not os.path.isdir(raw):
+        return
+    for name in sorted(os.listdir(raw)):
+        if not name.endswith(".jsonl"):
+            continue
+        path = os.path.join(raw, name)
+        records = []
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        item = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(item, dict):
+                        records.append(item)
+        except OSError:
+            continue
+        summary = next((r for r in records if r.get("type") == "summary"), None)
+        requests = [r for r in records if r.get("type") == "request"]
+        if not isinstance(summary, dict) or not requests:
+            continue
+        tailpct_counts[0] += 1
+        intervals = []
+        for entry in requests:
+            values = entry.get("itl_ms")
+            if not isinstance(values, list):
+                continue
+            for value in values:
+                if isinstance(value, (int, float)) and not isinstance(value, bool):
+                    intervals.append(float(value))
+        problems = []
+        for label, mid_key, tail_key, source in A203_TAILS:
+            if source is None:
+                sample = intervals
+            else:
+                vals = [r.get(source) for r in requests]
+                if not all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                           for v in vals):
+                    continue
+                sample = [float(v) for v in vals]
+            stated = summary.get(tail_key)
+            if not isinstance(stated, (int, float)) or isinstance(stated, bool):
+                continue
+            if not sample:
+                continue
+            stated = float(stated)
+            slack = max(0.006, abs(stated) * 1e-6)
+            low, high = min(sample), max(sample)
+            tailpct_counts[1] += 1
+            if stated < low - slack or stated > high + slack:
+                tailpct_counts[2] += 1
+                problems.append("summary says %s=%r but its own %d %s value(s) span %.3f..%.3f"
+                                % (tail_key, summary.get(tail_key), len(sample), label,
+                                   low, high))
+            mid = summary.get(mid_key)
+            if not isinstance(mid, (int, float)) or isinstance(mid, bool):
+                continue
+            tailpct_counts[3] += 1
+            if stated < float(mid) - slack:
+                tailpct_counts[4] += 1
+                problems.append("summary says %s=%r but prints %s=%r in the same record"
+                                % (tail_key, summary.get(tail_key), mid_key, mid))
+        if not problems:
+            continue
+        add(rep, "raw", "WARN", "A203-trace-tail",
+            "benchmarks/results/raw/%s prints a tail the sample beneath it cannot support -- "
+            "%s; A185 and A202 read only the p50, so a swapped, mis-scaled or transplanted p99 "
+            "passes both and the reports quote it as the tail -- the run is immutable, so the "
+            "drift stays advisory" % (name, "; ".join(problems[:4])),
+            path, loc(path, '"summary"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -19825,7 +19939,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         kvpeak_counts=None,
         ptr_counts=None,
         measym_counts=None,
-        tmed_counts=None):
+        tmed_counts=None,
+        tailpct_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -20338,6 +20453,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_measure_symmetry(rep, paths, measym_counts)
     # A202 recomputes the medians a trace summary prints.
     check_trace_median(rep, paths, tmed_counts)
+    check_trace_tail_percentile(rep, paths, tailpct_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -20462,6 +20578,7 @@ def main(argv=None):
     ptr_counts = []
     measym_counts = []
     tmed_counts = []
+    tailpct_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -20747,7 +20864,8 @@ def main(argv=None):
         kvpeak_counts=kvpeak_counts,
         ptr_counts=ptr_counts,
         measym_counts=measym_counts,
-        tmed_counts=tmed_counts)
+        tmed_counts=tmed_counts,
+        tailpct_counts=tailpct_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -21217,6 +21335,10 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"trace-tail: {tailpct_counts[0]} trace(s) read, "
+          f"{tailpct_counts[1]} tail(s) bounded by the sample, "
+          f"{tailpct_counts[3]} ordering(s) checked, "
+          f"{tailpct_counts[2] + tailpct_counts[4]} the sample cannot support")
     print(f"trace-median: {tmed_counts[0]} trace(s) read, "
           f"{tmed_counts[1]} median(s) recomputed, "
           f"{tmed_counts[2]} the summary and its requests disagree on")
