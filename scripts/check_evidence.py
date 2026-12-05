@@ -16752,6 +16752,87 @@ def check_trace_contract(rep, paths, tracecontract_counts=None):
             path, loc(path, '"summary"'))
 
 
+_A191_REPEAT = re.compile(r"^(.*)_r(\d+)$")
+
+
+def check_trace_repetitions(rep, paths, tracereps_counts=None):
+    """A191: a trace's declared repetition count must be the repeats it has.
+
+    The trace grid names its runs ``<cell>_r<k>`` and each summary carries
+    ``reps``, the number of repetitions the cell was run for.  A mean over a cell
+    is only as trustworthy as the repetitions behind it, and both the filename
+    and ``reps`` are the only evidence a reader has that a cell was run more than
+    once: nothing compared them, so a cell that kept two files but declares four
+    repetitions, or lost one and still claims two, reads as a replicated
+    measurement while resting on a single run.
+
+    A191 groups the archived trace names by their ``<cell>`` prefix and requires
+    each summary's ``reps`` to equal the number of files in its own cell.  A name
+    without the ``_r<k>`` suffix, a cell of one file, and a summary without a
+    numeric ``reps`` are skipped -- the archive holds transport runs (``S9_*``)
+    that the grid does not describe.
+
+    ``tracereps_counts`` is [trace(s) read, cell(s) compared, cell(s) whose
+    declared repetition count is not the number of its runs].
+    """
+    tracereps_counts = tracereps_counts if tracereps_counts is not None else []
+    tracereps_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    raw = os.path.join(repo, "benchmarks", "results", "raw")
+    if not os.path.isdir(raw):
+        return
+    cells = {}
+    for name in sorted(os.listdir(raw)):
+        if not name.endswith(".jsonl"):
+            continue
+        match = _A191_REPEAT.match(name[:-len(".jsonl")])
+        if match:
+            cells.setdefault(match.group(1), []).append(name)
+    if not cells:
+        return
+    for cell in sorted(cells):
+        names = cells[cell]
+        if len(names) < 2:
+            continue
+        for name in names:
+            path = os.path.join(raw, name)
+            summary = None
+            try:
+                with open(path, encoding="utf-8") as f:
+                    for line in f:
+                        line = line.strip()
+                        if not line:
+                            continue
+                        try:
+                            item = json.loads(line)
+                        except ValueError:
+                            continue
+                        if isinstance(item, dict) and item.get("type") == "summary":
+                            summary = item
+                            break
+            except OSError:
+                continue
+            if not isinstance(summary, dict):
+                continue
+            reps = summary.get("reps")
+            if not isinstance(reps, int) or isinstance(reps, bool):
+                continue
+            tracereps_counts[0] += 1
+            tracereps_counts[1] += 1
+            if reps != len(names):
+                tracereps_counts[2] += 1
+                add(rep, "raw", "WARN", "A191-trace-repetitions",
+                    "benchmarks/results/raw/%s declares reps=%r but its cell %r holds %d "
+                    "trace(s); a cell whose repetition count is not the number of runs it "
+                    "kept is a mean standing on fewer measurements than it claims -- the "
+                    "drift stays advisory"
+                    % (name, reps, cell, len(names)),
+                    path, loc(path, '"reps"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -18868,7 +18949,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         itlclose_counts=None,
         tlreq_counts=None,
         tracename_counts=None,
-        tracecontract_counts=None):
+        tracecontract_counts=None,
+        tracereps_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -19359,6 +19441,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_trace_filename(rep, paths, tracename_counts)
     # A190 holds each trace's environment to the release contract.
     check_trace_contract(rep, paths, tracecontract_counts)
+    # A191 counts a trace cell's runs against the reps its summaries declare.
+    check_trace_repetitions(rep, paths, tracereps_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -19454,6 +19538,7 @@ def main(argv=None):
     tlreq_counts = []
     tracename_counts = []
     tracecontract_counts = []
+    tracereps_counts = []
     versions_counts = []
     live_counts = []
     index_counts = []
@@ -19746,7 +19831,8 @@ def main(argv=None):
         itlclose_counts=itlclose_counts,
         tlreq_counts=tlreq_counts,
         tracename_counts=tracename_counts,
-        tracecontract_counts=tracecontract_counts)
+        tracecontract_counts=tracecontract_counts,
+        tracereps_counts=tracereps_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -20210,6 +20296,9 @@ def main(argv=None):
     print(f"trace-contract: {tracecontract_counts[0]} trace(s) read, "
           f"{tracecontract_counts[1]} field(s) compared, "
           f"{tracecontract_counts[2]} the contract and the trace disagree on")
+    print(f"trace-repetitions: {tracereps_counts[0]} trace(s) read, "
+          f"{tracereps_counts[1]} cell(s) compared, "
+          f"{tracereps_counts[2]} whose declared reps is not its run count")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
