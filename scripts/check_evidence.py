@@ -17816,7 +17816,7 @@ def check_version_readme_quote(rep, paths, vrq_counts=None):
         for found, label, key, digits in (
                 (_A263_PERF.search(text), "perf_index", "perf_index", 4),
                 (_A263_CUM.search(text), "cumulative", "cumulative", 3)):
-            if found is None or num(manifest.get(key)) is None:
+            if found is None or not num(manifest.get(key)):
                 continue
             value = float(manifest[key])
             quotes.append((label, found.group(1), "%.*f" % (digits, value),
@@ -17826,7 +17826,7 @@ def check_version_readme_quote(rep, paths, vrq_counts=None):
             want = manifest.get("accuracy")
             quotes.append(("accuracy", found.group(1), str(want), str(found.group(1)) == str(want)))
         found = _A263_CV.search(text)
-        if found and num(manifest.get("cv_max")) is not None:
+        if found and num(manifest.get("cv_max")):
             value = float(manifest["cv_max"])
             quotes.append(("cv_max", found.group(1), "%.2f" % value,
                            _a263_shows(found.group(1), value, 2)))
@@ -17838,7 +17838,7 @@ def check_version_readme_quote(rep, paths, vrq_counts=None):
                 continue
             for shown, key, digits in ((row.group(2), "baseline", 2), (row.group(3), "candidate", 2),
                                        (row.group(4), "ratio", 4)):
-                if num(block.get(key)) is None:
+                if not num(block.get(key)):
                     continue
                 value = float(block[key])
                 label = "case %s %s" % (case, key)
