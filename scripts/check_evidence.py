@@ -17794,6 +17794,59 @@ _A286_TAG = re.compile(r'"(A\d{2,3})-')
 _A287_DECL = re.compile(r"^(A\d{2,3})\b")
 
 
+def check_dead_statement(rep, paths, fdj_counts=None):
+    """A289: no statement may sit after an unconditional jump in its block.
+
+    Every arm ends its error paths with ``return`` and then keeps going, so a
+    ``return`` that drifts one line too high leaves the rest of the block as text
+    that never runs: the arm reads as if it compared the cells, the summary still
+    prints, and nothing raises because the dead statement cannot raise.  Nothing in
+    the suite can see it either -- a rule that stopped running reports no finding,
+    which is exactly what a rule that found nothing reports.  The arm parses this
+    module and requires every block to end at its own jump.
+
+    ``fdj_counts`` is [block(s) scanned, block(s) ending at their jump, block(s)
+    with a statement after a jump].
+    """
+    fdj_counts = fdj_counts if fdj_counts is not None else []
+    fdj_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    jumps = (ast.Return, ast.Raise, ast.Continue, ast.Break)
+    for node in ast.walk(tree):
+        for field in ("body", "orelse", "finalbody"):
+            block = getattr(node, field, None)
+            if not isinstance(block, list) or not block:
+                continue
+            fdj_counts[0] += 1
+            dead = None
+            for index, sub in enumerate(block):
+                if isinstance(sub, jumps) and index + 1 < len(block):
+                    dead = block[index + 1]
+                    break
+            if dead is None:
+                fdj_counts[1] += 1
+                continue
+            fdj_counts[2] += 1
+            add(rep, "scripts", "ERROR", "A289-dead-statement",
+                "a %s at line %d is followed by a statement at line %d that can never run: the "
+                "block still reads as if the rule kept comparing, the summary still prints its "
+                "counters, and a mute arm looks exactly like an arm that found nothing -- the code "
+                "is committed, so the finding stays advisory"
+                % (type(block[index]).__name__.lower(), block[index].lineno, dead.lineno),
+                source, ":%d" % dead.lineno)
+
+
 def check_definition_shadow(rep, paths, fsh_counts=None):
     """A288: a module-level name must be defined once.
 
@@ -26824,7 +26877,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ffa_counts=None, fown_counts=None, fdc_counts=None,
         fdn_counts=None, fpr_counts=None, fcl_counts=None,
         fic_counts=None, fidu_counts=None,
-        fsh_counts=None):
+        fsh_counts=None, fdj_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27426,6 +27479,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_id_citation(rep, paths, fic_counts)
     check_id_uniqueness(rep, paths, fidu_counts)
     check_definition_shadow(rep, paths, fsh_counts)
+    check_dead_statement(rep, paths, fdj_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27621,6 +27675,7 @@ def main(argv=None):
     fic_counts = []
     fidu_counts = []
     fsh_counts = []
+    fdj_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -28008,7 +28063,8 @@ def main(argv=None):
         fcl_counts=fcl_counts,
         fic_counts=fic_counts,
         fidu_counts=fidu_counts,
-        fsh_counts=fsh_counts)
+        fsh_counts=fsh_counts,
+        fdj_counts=fdj_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -28677,6 +28733,8 @@ def main(argv=None):
           f"{fidu_counts[1]} id(s) claimed once, {fidu_counts[2]} claimed twice")
     print(f"definition-shadow: {fsh_counts[0]} name(s) bound at module level, "
           f"{fsh_counts[1]} bound once, {fsh_counts[2]} bound twice")
+    print(f"dead-statement: {fdj_counts[0]} block(s) scanned, "
+          f"{fdj_counts[1]} ending at their jump, {fdj_counts[2]} with text after it")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
