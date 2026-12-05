@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T23:55:40+0800",
+ "generated_at": "2026-12-06T00:02:06+0800",
  "git": {
-  "branch": "bench-dev-improved-235002-agent1",
-  "head_sha": "18574a63",
-  "head_subject": "evidence: A262 require a page's version citation to resolve to a shipped snapshot"
+  "branch": "bench-dev-improved-000002-r2-agent1",
+  "head_sha": "2ebb1cc1",
+  "head_subject": "evidence: A263 require a version snapshot's README to restate its own manifest"
  },
  "summary": {
-  "cycles": 673,
+  "cycles": 674,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8087,6 +8087,18 @@
    "n": 673,
    "run_id": "235002",
    "created_at": "2026-12-05T23:55:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 674,
+   "run_id": "000002-r2",
+   "created_at": "2026-12-06T00:02:03+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
