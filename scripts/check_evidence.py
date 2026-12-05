@@ -17716,6 +17716,104 @@ def _a225_ratio(block):
     return None
 
 
+_A230_ROUND_KEYS = ("round", "order", "start_order", "perf_index")
+
+
+def _a230_round_cases(round_):
+    """The case ratios a round publishes, in file order."""
+    ratios = []
+    for key, value in round_.items():
+        if key in _A230_ROUND_KEYS or not num(value):
+            continue
+        value = float(value)
+        if value <= 0.0:
+            return None
+        ratios.append((key, value))
+    return ratios
+
+
+def check_round_perf_index_closure(rep, paths, rpclose_counts=None):
+    """A230: a round's perf_index must be the geometric mean of its own case ratios.
+
+    A four-round gate files ``rounds`` as one object per round, each carrying the
+    per-case ratios (``decode_b8``, ``decode_b1``, ``prefill_512``) *and* the
+    ``perf_index`` the round reports.  That index is the geometric mean of those
+    ratios -- the number the gate actually thresholds against ``min_perf_index`` --
+    but nothing in the archive recomputes it: A225 re-derives a comparison's ratios
+    from the row's headline index, A223 re-reads the headline index against the
+    artifact, and ``check_config_identity`` re-reads the config, so the per-round
+    number is a self-asserted value that no checker re-derives from the ratios it is
+    printed next to.  A round can therefore report an index its own measurements do
+    not produce -- a failing round filed as a passing one -- and every arm stays
+    green.
+
+    Each round is recomputed as ``prod(ratios) ** (1 / len(ratios))`` and compared
+    with the published ``perf_index`` at ``abs_tol=1e-9``.  A round that publishes
+    fewer than two numeric ratios, a non-positive ratio or no ``perf_index`` makes
+    no claim and is counted apart.  Offenders are reported once per row (first three
+    named).  A tree with no ledger root is silent, so the archive stays portable.
+
+    ``rpclose_counts`` is [row(s) with rounds, round(s) read, round(s) whose index
+    closes, round(s) that do not, round(s) making no claim].
+    """
+    rpclose_counts = rpclose_counts if rpclose_counts is not None else []
+    rpclose_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    try:
+        names = sorted(os.listdir(root))
+    except OSError:
+        return  # A10 speaks for a ledger root that is gone
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        fp = os.path.join(root, name)
+        try:
+            with open(fp, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        rounds = row.get("rounds")
+        if not isinstance(rounds, list) or not rounds:
+            continue
+        rpclose_counts[0] += 1
+        offenders = []
+        for round_ in rounds:
+            if not isinstance(round_, dict):
+                continue
+            rpclose_counts[1] += 1
+            cases = _a230_round_cases(round_)
+            want = round_.get("perf_index")
+            if not cases or len(cases) < 2 or not num(want):
+                rpclose_counts[4] += 1
+                continue
+            product = 1.0
+            for _, value in cases:
+                product *= value
+            got = product ** (1.0 / len(cases))
+            if math.isclose(got, float(want), rel_tol=0.0, abs_tol=1e-9):
+                rpclose_counts[2] += 1
+            else:
+                rpclose_counts[3] += 1
+                offenders.append(f"round {round_.get('round')!r} publishes perf_index "
+                                 f"{want!r} over {', '.join(k for k, _ in cases)}, whose "
+                                 f"geometric mean is {got!r}")
+        if offenders:
+            add(rep, row.get("run_id") or name[:-5], "WARN",
+                "A230-round-perf-index-closure",
+                f"{name} records {len(offenders)} round(s) whose perf_index its own case "
+                "ratios do not produce -- " + "; ".join(offenders[:3])
+                + ("; ..." if len(offenders) > 3 else "")
+                + "; A225 re-derives a comparison's ratios from the row's headline index and "
+                "A223 re-reads that index against the artifact, but the per-round index a "
+                "four-round gate reports was never recomputed from the ratios it is built on "
+                "-- the row is immutable, so the drift stays advisory",
+                fp, loc(fp, '"rounds"'))
+
+
 def check_bundle_trend_points(rep, paths, tpt_counts=None):
     """A229: every plot point a version bundle publishes must resolve to its ledger row.
 
@@ -22456,7 +22554,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         mset_counts=None,
         gpycov_counts=None,
         rgdid_counts=None,
-        tpt_counts=None):
+        tpt_counts=None,
+        rpclose_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -22994,6 +23093,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_pytest_coverage(rep, paths, gpycov_counts)
     check_row_gate_dir_identity(rep, paths, rgdid_counts)
     check_bundle_trend_points(rep, paths, tpt_counts)
+
+    check_round_perf_index_closure(rep, paths, rpclose_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -23129,6 +23230,7 @@ def main(argv=None):
     gpycov_counts = []
     rgdid_counts = []
     tpt_counts = []
+    rpclose_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -23456,7 +23558,8 @@ def main(argv=None):
         mset_counts=mset_counts,
         gpycov_counts=gpycov_counts,
         rgdid_counts=rgdid_counts,
-        tpt_counts=tpt_counts)
+        tpt_counts=tpt_counts,
+        rpclose_counts=rpclose_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -23975,6 +24078,9 @@ def main(argv=None):
     print(f"bundle-trend-points: {tpt_counts[0]} bundle(s) publishing points, "
           f"{tpt_counts[1]} point(s) read, {tpt_counts[2]} that match their ledger row, "
           f"{tpt_counts[3]} that do not, {tpt_counts[4]} naming no ledger row")
+    print(f"round-perf-index-closure: {rpclose_counts[0]} row(s) with rounds, "
+          f"{rpclose_counts[1]} round(s) read, {rpclose_counts[2]} whose perf_index closes, "
+          f"{rpclose_counts[3]} that do not, {rpclose_counts[4]} making no claim")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
