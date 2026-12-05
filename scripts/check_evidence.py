@@ -17732,6 +17732,87 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_gate_verdict_pair(rep, paths, gvpair_counts=None):
+    """A241: the two artifacts of one gate directory must publish one verdict.
+
+    A gate directory that ran the timed gate keeps ``gate.json`` (the record the
+    registry reads) and ``comparison.json`` (the measurement it rests on).  Both
+    state the same three things -- ``perf_index``, ``passed`` and
+    ``failure_reasons`` -- and A138 binds only the *accuracy* block the comparison
+    embeds, A230 the round ratios and A77 the medians, so the verdict itself is
+    written twice and read once: a directory can keep ``passed: true`` in one file
+    and ``false`` in the other, or an index that moved by a point in the fourth
+    decimal, and every arm stays green because each one opens a single file.
+
+    The arm reads each directory that ships both artifacts and requires the index
+    to agree at the six decimals ``gate.json`` keeps, the verdict boolean to agree,
+    and the failure list to agree item for item.  A pair whose files carry no
+    numeric index on one side makes no index claim and is counted apart.  A tree
+    with no ledger root or no gate root is silent, so the archive stays portable.
+
+    ``gvpair_counts`` is [directory(ies) shipping both artifacts, pair(s) that
+    close, pair(s) whose index differs, pair(s) whose verdict or reasons differ].
+    """
+    gvpair_counts = gvpair_counts if gvpair_counts is not None else []
+    gvpair_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        gpath = os.path.join(gates, name, "gate.json")
+        cpath = os.path.join(gates, name, "comparison.json")
+        if not os.path.isfile(gpath) or not os.path.isfile(cpath):
+            continue
+        try:
+            with open(gpath, encoding="utf-8") as f:
+                gate = json.load(f)
+            with open(cpath, encoding="utf-8") as f:
+                comp = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(gate, dict) or not isinstance(comp, dict):
+            continue
+        gvpair_counts[0] += 1
+        gidx, cidx = gate.get("perf_index"), comp.get("perf_index")
+        if num(gidx) and num(cidx) and abs(float(gidx) - float(cidx)) > 5e-7:
+            gvpair_counts[2] += 1
+            add(rep, name, "WARN", "A241-gate-verdict-pair",
+                f"benchmarks/results/gates/{name}/gate.json records "
+                f"perf_index={gidx!r} but the comparison.json beside it records "
+                f"{cidx!r}; A230 closes the round ratios inside that comparison and A77 "
+                "its medians, and A138 binds only the accuracy block it embeds, so the "
+                "verdict these two files write twice was read once -- the registry quotes "
+                "one of them and the artifact is immutable, so the split stays advisory",
+                gpath, "")
+            continue
+        gpass, cpass = gate.get("passed"), comp.get("passed")
+        greason, creason = gate.get("failure_reasons"), comp.get("failure_reasons")
+        split = []
+        if isinstance(gpass, bool) and isinstance(cpass, bool) and gpass != cpass:
+            split.append(f"passed {gpass!r} vs {cpass!r}")
+        if isinstance(greason, list) and isinstance(creason, list) and greason != creason:
+            split.append(f"{len(greason)} failure reason(s) vs {len(creason)}")
+        if split:
+            gvpair_counts[3] += 1
+            add(rep, name, "WARN", "A241-gate-verdict-pair",
+                f"benchmarks/results/gates/{name} publishes two verdicts for one run: "
+                f"gate.json and the comparison.json beside it disagree on "
+                f"{'; '.join(split)}; the registry reads the first and a reader checking "
+                "the measurement reads the second, so a directory can be recorded as "
+                "failing by one file and passing by the other -- the artifact is "
+                "immutable, so the split stays advisory", gpath, "")
+            continue
+        gvpair_counts[1] += 1
+
+
 def check_pytest_new_tests_arithmetic(rep, paths, pynew_counts=None):
     """A240: the growth a pytest.json credits must be the growth its own pair computes.
 
@@ -23327,7 +23408,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ngsuite_counts=None,
         accverdict_counts=None,
         pyraw_counts=None,
-        pynew_counts=None):
+        pynew_counts=None,
+        gvpair_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -23883,6 +23965,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_accuracy_case_verdict(rep, paths, accverdict_counts)
     check_pytest_raw_copy(rep, paths, pyraw_counts)
     check_pytest_new_tests_arithmetic(rep, paths, pynew_counts)
+    check_gate_verdict_pair(rep, paths, gvpair_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -24029,6 +24112,7 @@ def main(argv=None):
     accverdict_counts = []
     pyraw_counts = []
     pynew_counts = []
+    gvpair_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -24367,7 +24451,8 @@ def main(argv=None):
         ngsuite_counts=ngsuite_counts,
         accverdict_counts=accverdict_counts,
         pyraw_counts=pyraw_counts,
-        pynew_counts=pynew_counts)
+        pynew_counts=pynew_counts,
+        gvpair_counts=gvpair_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -24920,6 +25005,9 @@ def main(argv=None):
     print(f"pytest-new-tests: {pynew_counts[0]} artifact(s) crediting a count beside a pair, "
           f"{pynew_counts[1]} that close to it, {pynew_counts[2]} that do not, "
           f"{pynew_counts[3]} whose pair is not numeric")
+    print(f"gate-verdict-pair: {gvpair_counts[0]} directory(ies) shipping both artifacts, "
+          f"{gvpair_counts[1]} that publish one verdict, {gvpair_counts[2]} whose index differs, "
+          f"{gvpair_counts[3]} whose verdict or reasons differ")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
