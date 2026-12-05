@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T18:57:45+0800",
+ "generated_at": "2026-12-05T19:06:20+0800",
  "git": {
-  "branch": "bench-dev-improved-185004-agent1",
-  "head_sha": "c81690dd",
-  "head_subject": "check(evidence): A232 -- no accepted row may rest on a dirty-tree certificate"
+  "branch": "bench-dev-improved-190004-agent1",
+  "head_sha": "99584224",
+  "head_subject": "check_evidence: A233 bind a row's gate_duration_s to the wall its artifact froze"
  },
  "summary": {
-  "cycles": 643,
+  "cycles": 644,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7727,6 +7727,18 @@
    "n": 643,
    "run_id": "185004",
    "created_at": "2026-12-05T18:57:42+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 644,
+   "run_id": "190004",
+   "created_at": "2026-12-05T19:06:17+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
