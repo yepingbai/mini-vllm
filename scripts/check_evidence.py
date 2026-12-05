@@ -17755,6 +17755,79 @@ def _a263_shows(shown, value, digits):
     return abs(shown - value) <= 0.5 * 10 ** -digits * 1.0001
 
 
+def check_counter_render(rep, paths, crr_counts=None):
+    """A267: every counter ``main()`` collects must be rendered by a summary.
+
+    A265 requires each ``*_counts`` list to be passed into ``run()`` so the arms
+    can fill it, but nothing requires the filled list to be read back out.  A
+    counter that reaches ``run()`` and feeds no ``print`` is measurement nobody
+    sees: the arm's numbers are gathered, counted, and dropped, so a cycle reads
+    the summary and never learns what the arm found, while the docstring still
+    promises a number in the report.
+
+    The arm parses the module's own source, collects the empty ``*_counts``
+    assignments in ``main()`` and the names any ``print(...)`` call renders, and
+    requires every collected counter to be rendered.  A tree without the module
+    makes no claim and is skipped; the source is committed code, so a finding
+    stays advisory.
+
+    ``crr_counts`` is [counter(s) collected in main(), rendered by a print,
+    collected but never rendered].
+    """
+    crr_counts = crr_counts if crr_counts is not None else []
+    crr_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    runner = None
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name == "main":
+            runner = node
+            break
+    if runner is None:
+        return
+    collected = set()
+    for node in ast.walk(runner):
+        if not isinstance(node, ast.Assign):
+            continue
+        if not (isinstance(node.value, ast.List) and not node.value.elts):
+            continue
+        for target in node.targets:
+            if isinstance(target, ast.Name) and target.id.endswith("_counts"):
+                collected.add(target.id)
+    if not collected:
+        return
+    shown = set()
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == "print"):
+            continue
+        for arg in node.args:
+            for inner in ast.walk(arg):
+                if isinstance(inner, ast.Name):
+                    shown.add(inner.id)
+    for name in sorted(collected):
+        crr_counts[0] += 1
+        if name in shown:
+            crr_counts[1] += 1
+            continue
+        crr_counts[2] += 1
+        add(rep, "scripts", "WARN", "A267-counter-render",
+            "scripts/check_evidence.py collects %s in main() and hands it to the checks, but no "
+            "print(...) call reads it back; the arm fills a counter whose numbers never reach the "
+            "summary, so the run reports less than it measured -- the source is committed code, so "
+            "the finding stays advisory" % name,
+            source, loc(source, "%s = []" % name) or 1)
+
 def check_arm_id_emission(rep, paths, aie_counts=None):
     """A266: the arm id a function's docstring claims must be one it emits.
 
@@ -25363,7 +25436,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rlt_counts=None,
         ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None,
         flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None,
-        vrq_counts=None, ckr_counts=None, ctw_counts=None, aie_counts=None):
+        vrq_counts=None, ckr_counts=None, ctw_counts=None, aie_counts=None,
+        crr_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -25943,6 +26017,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_checker_reachability(rep, paths, ckr_counts)
     check_counter_wiring(rep, paths, ctw_counts)
     check_arm_id_emission(rep, paths, aie_counts)
+    check_counter_render(rep, paths, crr_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26117,6 +26192,7 @@ def main(argv=None):
     ckr_counts = []
     ctw_counts = []
     aie_counts = []
+    crr_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -26481,7 +26557,8 @@ def main(argv=None):
         vrq_counts=vrq_counts,
         ckr_counts=ckr_counts,
         ctw_counts=ctw_counts,
-        aie_counts=aie_counts)
+        aie_counts=aie_counts,
+        crr_counts=crr_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27103,6 +27180,8 @@ def main(argv=None):
     print(f"arm-id-emission: {aie_counts[0]} arm(s) declaring an id, "
           f"{aie_counts[1]} id(s) emitted inside them, "
           f"{aie_counts[2]} emitting their id, {aie_counts[3]} never doing so")
+    print(f"counter-render: {crr_counts[0]} counter(s) collected in main(), "
+          f"{crr_counts[1]} rendered by a print, {crr_counts[2]} never rendered")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
