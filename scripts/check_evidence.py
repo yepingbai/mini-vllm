@@ -16833,6 +16833,95 @@ def check_trace_repetitions(rep, paths, tracereps_counts=None):
                     path, loc(path, '"reps"'))
 
 
+_A192_ACCEPTED = re.compile(r"accepted / 总轮次：\*\*(\d+) / (\d+)\*\*")
+_A192_LATEST = re.compile(r"最近 accepted：`([^`]+)`，perf_index \*\*([\d.]+)\*\*")
+
+
+def check_trend_summary(rep, paths, trendsum_counts=None):
+    """A192: the trend page's headline must be the table it prints.
+
+    ``benchmarks/results/PERF_TREND.md`` opens with four headline claims -- how
+    many cycles were accepted out of how many ran, which cycle was the latest
+    accepted one and what perf_index it carried -- and then prints one table row
+    per ledger entry.  The prose is what a reader quotes; the table is what the
+    archive can check.  Nothing re-read them against each other, so a page whose
+    headline kept an old count, or named a cycle the table shows as rejected,
+    would read as a summary of a different archive.
+
+    A192 re-derives the headline from the page's own rows: the accepted count and
+    total must be the row counts, the latest accepted run_id must be the last
+    accepted row's, and its perf_index must be that row's to three decimals.  It
+    also requires the row count to equal the number of ledger entries, so a page
+    that stopped absorbing new cycles is visible.  A page without the headline,
+    or without a table, is skipped.
+
+    ``trendsum_counts`` is [page(s) read, claim(s) recomputed, claim(s) the
+    headline and the table disagree on].
+    """
+    trendsum_counts = trendsum_counts if trendsum_counts is not None else []
+    trendsum_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    page = os.path.join(repo, "benchmarks", "results", "PERF_TREND.md")
+    if not os.path.isfile(page):
+        return
+    try:
+        with open(page, encoding="utf-8") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return
+    head = "\n".join(lines[:12])
+    accepted_m = _A192_ACCEPTED.search(head)
+    latest_m = _A192_LATEST.search(head)
+    rows = []
+    for line in lines:
+        if not line.startswith("| ") or line.startswith("| #") or line.startswith("| ---"):
+            continue
+        cells = [c.strip() for c in line.split("|")]
+        if len(cells) < 7:
+            continue
+        rows.append(cells)
+    if not rows or not accepted_m:
+        return
+    trendsum_counts[0] += 1
+    accepted_rows = [r for r in rows if r[4] == "accepted"]
+    ledger_rows = [n for n in os.listdir(root) if n.endswith(".json")]
+    problems = []
+    claims = 0
+    claims += 1
+    if (int(accepted_m.group(1)), int(accepted_m.group(2))) != (len(accepted_rows), len(rows)):
+        problems.append("headline says %s accepted of %s cycles but the table prints %d of %d"
+                        % (accepted_m.group(1), accepted_m.group(2), len(accepted_rows), len(rows)))
+    claims += 1
+    if len(rows) != len(ledger_rows):
+        problems.append("table prints %d row(s) but the ledger holds %d entr(ies)"
+                        % (len(rows), len(ledger_rows)))
+    if latest_m and accepted_rows:
+        last = accepted_rows[-1]
+        claims += 1
+        if last[2].strip("`") != latest_m.group(1):
+            problems.append("headline names `%s` as the latest accepted cycle but the last "
+                            "accepted row is `%s`" % (latest_m.group(1), last[2].strip("`")))
+        claims += 1
+        try:
+            row_perf = float(last[5])
+            head_perf = float(latest_m.group(2))
+        except ValueError:
+            row_perf = head_perf = None
+        if row_perf is not None and abs(row_perf - head_perf) > 0.0006:
+            problems.append("headline gives perf_index %s for that cycle but its row gives %s"
+                            % (latest_m.group(2), last[5]))
+    trendsum_counts[1] += claims
+    if problems:
+        trendsum_counts[2] += 1
+        add(rep, "doc", "WARN", "A192-trend-summary",
+            "benchmarks/results/PERF_TREND.md headline and its own table disagree: %s; the "
+            "page would read as a summary of a different archive and the drift stays advisory"
+            % "; ".join(problems), page, 1)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -18950,7 +19039,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tlreq_counts=None,
         tracename_counts=None,
         tracecontract_counts=None,
-        tracereps_counts=None):
+        tracereps_counts=None,
+        trendsum_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -19443,6 +19533,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_trace_contract(rep, paths, tracecontract_counts)
     # A191 counts a trace cell's runs against the reps its summaries declare.
     check_trace_repetitions(rep, paths, tracereps_counts)
+    # A192 re-derives the trend page's headline from the table it prints.
+    check_trend_summary(rep, paths, trendsum_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -19539,6 +19631,7 @@ def main(argv=None):
     tracename_counts = []
     tracecontract_counts = []
     tracereps_counts = []
+    trendsum_counts = []
     versions_counts = []
     live_counts = []
     index_counts = []
@@ -19832,7 +19925,8 @@ def main(argv=None):
         tlreq_counts=tlreq_counts,
         tracename_counts=tracename_counts,
         tracecontract_counts=tracecontract_counts,
-        tracereps_counts=tracereps_counts)
+        tracereps_counts=tracereps_counts,
+        trendsum_counts=trendsum_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -20299,6 +20393,9 @@ def main(argv=None):
     print(f"trace-repetitions: {tracereps_counts[0]} trace(s) read, "
           f"{tracereps_counts[1]} cell(s) compared, "
           f"{tracereps_counts[2]} whose declared reps is not its run count")
+    print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
+          f"{trendsum_counts[1]} claim(s) recomputed, "
+          f"{trendsum_counts[2]} the headline and the table disagree on")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
