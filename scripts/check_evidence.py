@@ -17698,6 +17698,90 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+_A211_FIELD = {"decode_b1": "primary_tok_s", "decode_b8": "decode_tok_s",
+               "prefill_512": "ttft_p50_ms"}
+
+
+def check_version_metrics_cells(rep, paths, mcell_counts=None):
+    """A211: a snapshot bundle's metrics.csv must print its own ledger numbers.
+
+    Each ``versions/vNNN/`` bundle ships a ``metrics.csv`` -- one row per gate
+    case with the baseline and candidate number and the ratio between them --
+    beside the ledger row it was cut from.  A204 recomputes the ratio column
+    against the manifest and A205/A206/A207 own the cumulative chain and the
+    curve, but nobody re-read the two numbers the ratio sits on: the columns a
+    reader quotes (15.09 tok/s, 901.63 ms) could drift from the row the bundle
+    copied while every ratio on the page stayed arithmetically consistent,
+    because a mis-quoted baseline drags its ratio with it.
+
+    The arm resolves each row to the metric block of the bundle's own
+    ``ledger.jsonl`` copy and compares the baseline and candidate columns at the
+    four decimals the CSV prints -- ``decode_b1``'s ``primary_tok_s``,
+    ``decode_b8``'s ``decode_tok_s`` and ``prefill_512``'s ``ttft_p50_ms``.  The
+    ratio column is left to A204; a bundle with no CSV or no readable ledger copy
+    is skipped, because the bundle is frozen history.
+
+    ``mcell_counts`` is [bundle(s) read, cell(s) read, cell(s) recomputed,
+    cell(s) the CSV and the row disagree on].
+    """
+    mcell_counts = mcell_counts if mcell_counts is not None else []
+    mcell_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    for name in sorted(os.listdir(vroot)):
+        vdir = os.path.join(vroot, name)
+        csv_path = os.path.join(vdir, "metrics.csv")
+        if not os.path.isdir(vdir) or not os.path.isfile(csv_path):
+            continue
+        try:
+            with open(os.path.join(vdir, "ledger.jsonl"), encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        metrics = row.get("metrics") if isinstance(row.get("metrics"), dict) else {}
+        try:
+            with open(csv_path, encoding="utf-8") as f:
+                rows = list(csv.DictReader(f))
+        except OSError:
+            continue
+        mcell_counts[0] += 1
+        problems = []
+        for rec in rows:
+            case = (rec.get("case") or "").strip()
+            field = _A211_FIELD.get(case)
+            block = metrics.get(case) if isinstance(metrics.get(case), dict) else {}
+            if not field or not block:
+                continue
+            for side in ("baseline", "candidate"):
+                value = (block.get(side) or {}).get(field)
+                if not isinstance(value, (int, float)) or isinstance(value, bool):
+                    continue
+                mcell_counts[1] += 1
+                mcell_counts[2] += 1
+                want = "%.4f" % float(value)
+                got = (rec.get(side) or "").strip()
+                if got == want:
+                    continue
+                mcell_counts[3] += 1
+                problems.append("%s %s prints %r but the row holds %r"
+                                % (case, side, got, want))
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A211-metrics-cells",
+            "benchmarks/results/versions/%s quotes case numbers its own ledger row does not "
+            "hold -- %s; A204 recomputes only the ratio column against the manifest, and a "
+            "mis-quoted baseline drags its ratio with it, so the number a reader quotes can "
+            "drift from the row the bundle copied while every ratio stays consistent -- the "
+            "bundle is frozen, so the drift stays advisory" % (name, "; ".join(problems[:5])),
+            csv_path, loc(csv_path, "baseline"))
+
+
 _A210_CUMULATIVE = ("\u7d2f\u8ba1\u94fe\u4e58\uff08\u975e\u7aef\u5230\u7aef\uff09",
                     "\u7d2f\u8ba1\u52a0\u901f")
 _A210_TILE = re.compile(r'<div class="kpi-label">([^<]+)</div>'
@@ -20699,7 +20783,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tcurve_counts=None,
         tcell_counts=None,
         dashrow_counts=None,
-        vkpi_counts=None):
+        vkpi_counts=None,
+        mcell_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -21219,6 +21304,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_trend_point_curve(rep, paths, tcurve_counts)
     check_version_dashboard_rows(rep, paths, dashrow_counts)
     check_version_dashboard_kpis(rep, paths, vkpi_counts)
+    check_version_metrics_cells(rep, paths, mcell_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -21336,6 +21422,7 @@ def main(argv=None):
     vreadme_counts = []
     dashrow_counts = []
     vkpi_counts = []
+    mcell_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -21645,7 +21732,8 @@ def main(argv=None):
         tcurve_counts=tcurve_counts,
         tcell_counts=tcell_counts,
         dashrow_counts=dashrow_counts,
-        vkpi_counts=vkpi_counts)
+        vkpi_counts=vkpi_counts,
+        mcell_counts=mcell_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -22115,6 +22203,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"metrics-cells: {mcell_counts[0]} bundle(s) read, "
+          f"{mcell_counts[1]} cell(s) read, {mcell_counts[2]} cell(s) recomputed, "
+          f"{mcell_counts[3]} the CSV and the row disagree on")
     print(f"dashboard-kpis: {vkpi_counts[0]} bundle(s) read, "
           f"{vkpi_counts[1]} tile(s) read, {vkpi_counts[2]} claim(s) recomputed, "
           f"{vkpi_counts[3]} the tile and the bundle disagree on")
