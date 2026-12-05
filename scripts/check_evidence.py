@@ -25036,7 +25036,7 @@ def check_registry_digest(rep, paths, regdigest_counts=None):
         f"benchmarks/results/gate_registry.json pins the archive at "
         f"{claimed or '(no digest)'}, but the ledger as committed hashes to {want} "
         f"over {len(names)} row(s); the registry is one rebuild behind the rows it "
-        f"summarises and every table derived from it is a row short", "benchmarks/results/gate_registry.json", 1)
+        f"summarises and every table derived from it is a row short", "benchmarks/results/gate_registry.json", ":1")
 
 
 def check_registry_projection(rep, paths, regproj_counts=None):
@@ -25107,7 +25107,7 @@ def check_registry_projection(rep, paths, regproj_counts=None):
         return
     add(rep, "gate_registry", "ERROR", "A45-registry-projection-drift",
         f"benchmarks/results/gate_registry.json no longer projects the ledger: "
-        f"{'; '.join(out[:5])}", "benchmarks/results/gate_registry.json", 1)
+        f"{'; '.join(out[:5])}", "benchmarks/results/gate_registry.json", ":1")
 
 
 A47_TALLIES = (
@@ -25202,7 +25202,7 @@ def check_registry_evidence(rep, paths, regev_counts=None):
         return
     add(rep, "gate_registry", "ERROR", "A49-registry-evidence-unbound",
         f"benchmarks/results/gate_registry.json points at evidence the archive does "
-        f"not hold: {'; '.join(out[:5])}", "benchmarks/results/gate_registry.json", 1)
+        f"not hold: {'; '.join(out[:5])}", "benchmarks/results/gate_registry.json", ":1")
 
 
 def check_registry_g4_tallies(rep, paths, regg4_counts=None):
@@ -25309,7 +25309,7 @@ def check_registry_g4_tallies(rep, paths, regg4_counts=None):
         return
     add(rep, "gate_registry", "ERROR", "A47-registry-g4-tally-drift",
         f"benchmarks/results/gate_registry.json states G4 numbers its own rows do not "
-        f"support: {'; '.join(out[:5])}", "benchmarks/results/gate_registry.json", 1)
+        f"support: {'; '.join(out[:5])}", "benchmarks/results/gate_registry.json", ":1")
 
 
 A46_SUMMARY = (
@@ -25406,7 +25406,7 @@ def check_registry_tallies(rep, paths, regtally_counts=None):
         return
     add(rep, "gate_registry", "ERROR", "A46-registry-tally-drift",
         f"benchmarks/results/gate_registry.json tallies what its own rows do not say: "
-        f"{'; '.join(out[:5])}", "benchmarks/results/gate_registry.json", 1)
+        f"{'; '.join(out[:5])}", "benchmarks/results/gate_registry.json", ":1")
 
 
 def check_version_metrics_identity(rep, paths, csvid_counts=None):
