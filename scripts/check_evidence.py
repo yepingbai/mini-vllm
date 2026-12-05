@@ -17735,6 +17735,74 @@ def _a230_round_cases(round_):
 A254_LANE_TOKENS = {"decode_b8": 128, "decode_b1": 16, "prefill_512": 1}
 
 
+def check_figure_legend_binding(rep, paths, flb_counts=None):
+    """A259: a figure's legend must name the curve it is coloured like.
+
+    Every page under ``benchmarks/results/figs`` that draws more than one series
+    explains itself with a legend: a short coloured swatch followed by the words
+    for that series.  The swatch carries no value -- it carries the *binding*: the
+    reader takes the blue words to describe the blue line.  The arms on
+    ``perf_abs``/``perf_trend`` re-read the numbers those lines plot and A257/A258
+    read the sweep figures' markers and axis labels, so nothing reads the legend.
+    A swatch left on the wrong colour, or a legend entry for a series the figure
+    no longer draws, still renders as a labelled chart and silently renames a
+    curve.
+
+    The arm reads each legend entry in document order, pairs it with the curve of
+    the same index, and requires the swatch to carry that curve's colour; it also
+    requires the number of entries to equal the number of curves drawn.  A figure
+    with no legend, or with no curve, makes no claim and is counted apart; the
+    pictures are committed artifacts, so a finding stays advisory.  A tree with no
+    ledger root stays silent, so the archive stays portable.
+
+    ``flb_counts`` is [figure(s) read, legend(s) read, legends naming their own
+    curve, legends naming another, figure(s) whose legend matches its curve count].
+    """
+    flb_counts = flb_counts if flb_counts is not None else []
+    flb_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    figs = os.path.join(repo, "benchmarks", "results", "figs")
+    if not os.path.isdir(figs):
+        return
+    curve = re.compile(r'<polyline[^>]*stroke="(#[0-9a-fA-F]{6})"')
+    legend = re.compile(r'<line[^>]*stroke="(#[0-9a-fA-F]{6})" stroke-width="2\.4"[^>]*/>\s*'
+                        r'<text[^>]*>([^<]+)</text>')
+    for name in ("s1_threads", "s2_batch", "s3_prompt", "perf_abs", "perf_trend"):
+        path = os.path.join(figs, name + ".svg")
+        if not os.path.isfile(path):
+            continue  # A90 speaks for a promised figure that is gone
+        try:
+            with open(path, encoding="utf-8", errors="replace") as f:
+                svg = f.read()
+        except OSError:
+            continue
+        drawn = curve.findall(svg)
+        entries = [(colour, label.strip()) for colour, label in legend.findall(svg)]
+        if not drawn or not entries:
+            continue
+        flb_counts[0] += 1
+        if len(entries) == len(drawn):
+            flb_counts[4] += 1
+        for index, (colour, label) in enumerate(entries):
+            flb_counts[1] += 1
+            want = drawn[index] if index < len(drawn) else None
+            if want is not None and want.lower() == colour.lower():
+                flb_counts[2] += 1
+                continue
+            flb_counts[3] += 1
+            add(rep, "figs", "WARN", "A259-figure-legend-binding",
+                "benchmarks/results/figs/%s.svg prints %r beside a %s swatch, but the curve in "
+                "that slot is drawn %s; the legend is how a reader binds words to a line and the "
+                "swatch is the only binding it carries -- the figure is a committed artifact, so "
+                "the finding stays advisory"
+                % (name, label, colour, want if want is not None else "(none: the figure draws "
+                   "%d curve(s) and %d legend entries)" % (len(drawn), len(entries))),
+                path, loc(path, colour))
+
+
 def check_sweep_axis_scale(rep, paths, sas_counts=None):
     """A258: a sweep figure's axis labels must lie on the scale its gridlines draw.
 
@@ -24696,7 +24764,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rsr_counts=None,
         rcf_counts=None,
         rlt_counts=None,
-        ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None):
+        ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None,
+        flb_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -25270,6 +25339,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_request_finish_closure(rep, paths, rfc_counts)
     check_sweep_figure_geometry(rep, paths, sfg_counts)
     check_sweep_axis_scale(rep, paths, sas_counts)
+    check_figure_legend_binding(rep, paths, flb_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -25434,6 +25504,7 @@ def main(argv=None):
     rfc_counts = []
     sfg_counts = []
     sas_counts = []
+    flb_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -25790,7 +25861,8 @@ def main(argv=None):
         ssq_counts=ssq_counts,
         rfc_counts=rfc_counts,
         sfg_counts=sfg_counts,
-        sas_counts=sas_counts)
+        sas_counts=sas_counts,
+        flb_counts=flb_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -26391,6 +26463,9 @@ def main(argv=None):
           f"vertex, {sfg_counts[4]} vertex(es) outside the frame")
     print(f"sweep-axis-scale: {sas_counts[0]} figure(s) read, {sas_counts[1]} label(s) read, "
           f"{sas_counts[2]} on the scale their own rules draw, {sas_counts[3]} off it")
+    print(f"figure-legend-binding: {flb_counts[0]} figure(s) read, {flb_counts[1]} legend(s) "
+          f"read, {flb_counts[2]} naming their own curve, {flb_counts[3]} naming another, "
+          f"{flb_counts[4]} whose legend matches its curve count")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
