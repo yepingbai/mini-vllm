@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 591**
+- accepted / 总轮次：**11 / 592**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -613,6 +613,7 @@
 | 589 | `095001` | 2026-12-05T09:52:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | one release-safety variable, no perf claim touched: the trend curve must be the chain it draws |
 | 590 | `100001` | 2026-12-05T10:01:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | no construction inside the T+6 window; three candidate variables measured and refused (A13 already binds trend headline to its last point, the cycle id is a lock stamp not a commit clock, the SVG carries no per-point value) |
 | 591 | `101015` | 2026-12-05T10:11:44 | rejected | 1.000 | — → — | — → — | — → — | None/None | one release-safety variable, no perf claim touched: a doc's long decimal must be a number the archive carries |
+| 592 | `102123` | 2026-12-05T10:22:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | one release-safety variable, no perf claim touched: a doc's relative link must resolve |
 
 ## 读图规则
 

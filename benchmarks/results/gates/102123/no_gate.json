@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "102123-doc-links",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "bdf6b732",
+ "branch": "bench-dev-improved-102123-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/102123/proposals_decision.json",
+  "benchmarks/results/gates/102123/pytest.json",
+  "benchmarks/results/gates/102123/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_doc_links.py",
+  "README.md",
+  ".orchestrator/proposals/102123/",
+  "benchmarks/ledger/102123.json"
+ ],
+ "cycle": "102123",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "docs/*.md and README.md cross-reference each other and the artifacts they describe, and no arm resolved a single target: A118 reads the README's commands and file table, A100/A101/A102 the runbook's commands, A179/A183 the numbers a page prints. 40 pages read, 12 relative links, 0 that do not resolve.",
+ "one_variable": "one variable: a relative link a doc page prints must resolve in the tree. A184 resolves every markdown link target in README.md and docs/*.md against the page's own directory and then the repo root, skipping absolute URLs, mail links and bare #anchors. Pages with no relative link, and a repo without a docs directory, are skipped. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "102123-doc-links",
+  "filed": [
+   "102123-doc-links"
+  ],
+  "record": "benchmarks/results/gates/102123/proposals_decision.json"
+ },
+ "reason": "one variable: a relative link a doc page prints must resolve in the tree. A184 resolves every markdown link target in README.md and docs/*.md against the page's own directory and then the repo root, skipping absolute URLs, mail links and bare #anchors. Pages with no relative link, and a repo without a docs directory, are skipped. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/102123/pytest.json",
+  "baseline": 2769,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A184 (a doc's relative link must resolve); the rest of the archive is unchanged.",
+  "passed": 2781,
+  "raw": "2781 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_doc_links.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}
