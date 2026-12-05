@@ -17755,6 +17755,77 @@ def _a263_shows(shown, value, digits):
     return abs(shown - value) <= 0.5 * 10 ** -digits * 1.0001
 
 
+def check_arm_id_emission(rep, paths, aie_counts=None):
+    """A266: the arm id a function's docstring claims must be one it emits.
+
+    Every checker opens with a docstring whose first token is the arm it carries --
+    ``A262: a page that cites ...`` -- and reports under an id built from the same
+    arm, ``"A262-doc-version-citation"``.  A197 binds an emitted id to the test
+    that names it and the registry page repeats the ids, but nothing reads the two
+    claims inside one function: an arm renamed in the docstring while its ``add``
+    calls still report from the old id leaves the documentation of the invariant
+    and its reports under different names, so a reader who follows the docstring
+    finds nothing, and the run's output names an arm no source describes.
+
+    The arm parses the module's own source, takes the leading ``A###`` token of
+    each ``check_*`` docstring and the constant ids those functions pass to
+    ``add``, and requires the promised id to be among them.  A function that
+    emits additional companion ids is fine -- the claim is that its own id is
+    reported, not that it is the only one.  A tree without the module makes no
+    claim and is skipped; the source is committed code, so a finding stays
+    advisory.
+
+    ``aie_counts`` is [arm(s) declaring an id, id(s) emitted inside them,
+    declaring arm(s) that emit their id, arm(s) that never do].
+    """
+    aie_counts = aie_counts if aie_counts is not None else []
+    aie_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    claimed = re.compile(r"^(A\d{2,3})\b")
+    for node in tree.body:
+        if not (isinstance(node, ast.FunctionDef) and node.name.startswith("check_")):
+            continue
+        doc = ast.get_docstring(node) or ""
+        found = claimed.match(doc.strip())
+        if not found:
+            continue
+        arm = found.group(1)
+        emitted = set()
+        for inner in ast.walk(node):
+            if not (isinstance(inner, ast.Call) and isinstance(inner.func, ast.Name)
+                    and inner.func.id == "add"):
+                continue
+            if len(inner.args) < 4:
+                continue
+            tag = inner.args[3]
+            if isinstance(tag, ast.Constant) and isinstance(tag.value, str):
+                emitted.add(tag.value.split("-")[0])
+        aie_counts[0] += 1
+        aie_counts[1] += len(emitted)
+        if arm in emitted:
+            aie_counts[2] += 1
+            continue
+        aie_counts[3] += 1
+        add(rep, "scripts", "WARN", "A266-arm-id-emission",
+            "scripts/check_evidence.py documents %s in %s()'s docstring, but that function "
+            "reports under %s; the docstring names the invariant and the add() calls are what a "
+            "reader actually sees, so the two claims about one arm disagree and the report names "
+            "an id no source describes -- the source is committed code, so the finding stays "
+            "advisory"
+            % (arm, node.name, ", ".join(sorted(emitted)) or "no arm id at all"),
+            source, loc(source, "def %s(" % node.name) or 1)
+
 def check_counter_wiring(rep, paths, ctw_counts=None):
     """A265: every counter ``main()`` declares must reach ``run()``.
 
@@ -25292,7 +25363,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rlt_counts=None,
         ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None,
         flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None,
-        vrq_counts=None, ckr_counts=None, ctw_counts=None):
+        vrq_counts=None, ckr_counts=None, ctw_counts=None, aie_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -25871,6 +25942,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_figure_canvas_bounds(rep, paths, fcb_counts)
     check_checker_reachability(rep, paths, ckr_counts)
     check_counter_wiring(rep, paths, ctw_counts)
+    check_arm_id_emission(rep, paths, aie_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26044,6 +26116,7 @@ def main(argv=None):
     vrq_counts = []
     ckr_counts = []
     ctw_counts = []
+    aie_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -26407,7 +26480,8 @@ def main(argv=None):
         dvc_counts=dvc_counts,
         vrq_counts=vrq_counts,
         ckr_counts=ckr_counts,
-        ctw_counts=ctw_counts)
+        ctw_counts=ctw_counts,
+        aie_counts=aie_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27026,6 +27100,9 @@ def main(argv=None):
           f"{ckr_counts[1]} reached from run(), {ckr_counts[2]} never reached")
     print(f"counter-wiring: {ctw_counts[0]} counter(s) declared in main(), "
           f"{ctw_counts[1]} passed into run(), {ctw_counts[2]} never passed")
+    print(f"arm-id-emission: {aie_counts[0]} arm(s) declaring an id, "
+          f"{aie_counts[1]} id(s) emitted inside them, "
+          f"{aie_counts[2]} emitting their id, {aie_counts[3]} never doing so")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
