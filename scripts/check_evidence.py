@@ -17698,6 +17698,108 @@ def check_trace_median(rep, paths, tmed_counts=None):
             "drift stays advisory" % (name, "; ".join(problems[:4])),
             path, loc(path, '"summary"'))
 
+_A214_FIELD = {"decode_b1": "primary_tok_s", "decode_b8": "decode_tok_s",
+               "prefill_512": "ttft_p50_ms"}
+
+
+def check_version_manifest_cases(rep, paths, mcase_counts=None):
+    """A214: a snapshot manifest's case numbers must be its ledger numbers.
+
+    Each ``versions/vNNN/manifest.json`` publishes a ``cases`` block -- per gate
+    case the baseline, the candidate and the ratio -- and that block is the
+    machine-readable summary a later tool reads when it compares releases.  A204
+    recomputes the ratio against the CSV and the manifest, A211 quotes the CSV
+    against the row and A213 keeps the bundle's copy honest, but the two numbers
+    the manifest publishes were never re-read: a manifest could carry a baseline
+    from another release, a candidate rounded to four decimals, or a case the row
+    does not hold, while every ratio beside it still looked plausible.
+
+    The arm resolves the bundle to the metric block of its own ``ledger.jsonl``
+    copy and requires each case's ``baseline`` and ``candidate`` to equal the
+    row's numbers exactly (``decode_b1``'s ``primary_tok_s``, ``decode_b8``'s
+    ``decode_tok_s``, ``prefill_512``'s ``ttft_p50_ms``), and the set of cases the
+    manifest lists to be exactly the set the row carries.  A bundle with no
+    manifest or no readable copy is skipped, because the bundle is frozen
+    history.
+
+    ``mcase_counts`` is [bundle(s) read, case(s) read, claim(s) compared,
+    disagreement(s) between the manifest and the row].
+    """
+    mcase_counts = mcase_counts if mcase_counts is not None else []
+    mcase_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    vroot = versions_root(paths)
+    if vroot is None or not os.path.isdir(vroot):
+        return
+    for name in sorted(os.listdir(vroot)):
+        vdir = os.path.join(vroot, name)
+        man_path = os.path.join(vdir, "manifest.json")
+        if not os.path.isdir(vdir) or not os.path.isfile(man_path):
+            continue
+        try:
+            with open(man_path, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            continue
+        try:
+            with open(os.path.join(vdir, "ledger.jsonl"), encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict) or not isinstance(row, dict):
+            continue
+        cases = manifest.get("cases")
+        if not isinstance(cases, dict) or not cases:
+            continue
+        metrics = row.get("metrics") if isinstance(row.get("metrics"), dict) else {}
+        mcase_counts[0] += 1
+        problems = []
+        mcase_counts[2] += 1
+        if set(cases) != set(metrics):
+            extra = sorted(set(cases) - set(metrics))
+            missing = sorted(set(metrics) - set(cases))
+            problems.append("cases are %s but the row carries %s"
+                            % (sorted(cases), sorted(metrics))
+                            if not extra and not missing else
+                            "cases list %s the row does not carry and omit %s"
+                            % (extra, missing))
+        for case in sorted(cases):
+            block = cases[case] if isinstance(cases.get(case), dict) else {}
+            side = metrics.get(case) if isinstance(metrics.get(case), dict) else {}
+            field = _A214_FIELD.get(case)
+            mcase_counts[1] += 1
+            if not field or not side:
+                problems.append("%s is not a case the row carries a metric block for" % case)
+                continue
+            for key, where in (("baseline", side.get("baseline")),
+                               ("candidate", side.get("candidate"))):
+                want = (where or {}).get(field) if isinstance(where, dict) else None
+                mcase_counts[2] += 1
+                if not isinstance(want, (int, float)) or isinstance(want, bool):
+                    problems.append("%s has no %s number in the row" % (case, key))
+                    continue
+                got = block.get(key)
+                try:
+                    ok = abs(float(got) - float(want)) <= 1e-12
+                except (TypeError, ValueError):
+                    ok = False
+                if not ok:
+                    problems.append("%s %s is %r but the row holds %.17g"
+                                    % (case, key, got, float(want)))
+        mcase_counts[3] += len(problems)
+        if not problems:
+            continue
+        add(rep, name, "WARN", "A214-manifest-cases",
+            "benchmarks/results/versions/%s publishes case numbers its own ledger row does not "
+            "hold -- %s; A204 recomputes only the ratio beside them and the block is what a later "
+            "tool reads when it compares releases, so a baseline from another release or a "
+            "rounded candidate would still look plausible -- the bundle is frozen, so the drift "
+            "stays advisory" % (name, "; ".join(problems[:5])),
+            man_path, loc(man_path, '"cases"'))
+
+
 def check_version_ledger_copy(rep, paths, lcopy_counts=None):
     """A213: a snapshot bundle's ledger copy must be the row it was cut from.
 
@@ -20991,7 +21093,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         vkpi_counts=None,
         mcell_counts=None,
         vheat_counts=None,
-        lcopy_counts=None):
+        lcopy_counts=None,
+        mcase_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -21514,6 +21617,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_version_metrics_cells(rep, paths, mcell_counts)
     check_version_dashboard_heat(rep, paths, vheat_counts)
     check_version_ledger_copy(rep, paths, lcopy_counts)
+    check_version_manifest_cases(rep, paths, mcase_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -21634,6 +21738,7 @@ def main(argv=None):
     mcell_counts = []
     vheat_counts = []
     lcopy_counts = []
+    mcase_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -21946,7 +22051,8 @@ def main(argv=None):
         vkpi_counts=vkpi_counts,
         mcell_counts=mcell_counts,
         vheat_counts=vheat_counts,
-        lcopy_counts=lcopy_counts)
+        lcopy_counts=lcopy_counts,
+        mcase_counts=mcase_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -22416,6 +22522,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"manifest-cases: {mcase_counts[0]} bundle(s) read, {mcase_counts[1]} case(s) read, "
+          f"{mcase_counts[2]} claim(s) compared, "
+          f"{mcase_counts[3]} disagreement(s) between the manifest and the row")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
