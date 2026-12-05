@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T09:22:23+0800",
+ "generated_at": "2026-12-05T09:32:42+0800",
  "git": {
-  "branch": "bench-dev-improved-092002-agent1",
-  "head_sha": "12c1cff2",
-  "head_subject": "bench(092002): A179 quoted accuracy blocks vs the frozen golden"
+  "branch": "bench-dev-improved-093002-agent1",
+  "head_sha": "0cabacb2",
+  "head_subject": "bench(093002): A180 version index must quote the snapshot it points at"
  },
  "summary": {
-  "cycles": 586,
+  "cycles": 587,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7043,6 +7043,18 @@
    "n": 586,
    "run_id": "092002",
    "created_at": "2026-12-05T09:22:20+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 587,
+   "run_id": "093002",
+   "created_at": "2026-12-05T09:32:39+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
