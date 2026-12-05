@@ -17755,6 +17755,69 @@ def _a263_shows(shown, value, digits):
     return abs(shown - value) <= 0.5 * 10 ** -digits * 1.0001
 
 
+def check_checker_reachability(rep, paths, ckr_counts=None):
+    """A264: every check the module defines must be one ``run()`` reaches.
+
+    ``scripts/check_evidence.py`` is the gate every cycle runs, and its checks only
+    report because ``run()`` calls them.  A197 binds each arm's id to the test that
+    names it and A184/A262 resolve what a page points at, but nobody asks whether
+    the function that carries an invariant is ever executed: a ``check_*`` left out
+    of ``run()`` -- dropped in a rebase, renamed at the call site, or added and
+    never wired -- turns its finding into silence while the module, the registry
+    and the docs all still advertise the invariant.
+
+    The arm parses the module's own source, collects the top-level ``check_*``
+    functions and the names ``run()`` calls, and requires every definition to be
+    reached.  A tree without the module makes no claim and is skipped; the source
+    is committed code, so a finding stays advisory.
+
+    ``ckr_counts`` is [check function(s) defined, reached from run(), defined but
+    never reached].
+    """
+    ckr_counts = ckr_counts if ckr_counts is not None else []
+    ckr_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    defined = set()
+    runner = None
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        if node.name.startswith("check_"):
+            defined.add(node.name)
+        elif node.name == "run":
+            runner = node
+    if not defined:
+        return
+    called = set()
+    if runner is not None:
+        for node in ast.walk(runner):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+                called.add(node.func.id)
+    for name in sorted(defined):
+        ckr_counts[0] += 1
+        if name in called:
+            ckr_counts[1] += 1
+            continue
+        ckr_counts[2] += 1
+        add(rep, "scripts", "WARN", "A264-checker-reachability",
+            "scripts/check_evidence.py defines %s, but run() never calls it; a check "
+            "reports only because the run reaches it, so an arm left out of the wiring "
+            "keeps its finding to itself while the module, the registry and the docs "
+            "still advertise the invariant -- the source is committed code, so the "
+            "finding stays advisory" % name,
+            source, loc(source, "def %s(" % name) or 1)
+
 def check_version_readme_quote(rep, paths, vrq_counts=None):
     """A263: a snapshot's README must restate its own manifest.
 
@@ -25159,7 +25222,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rlt_counts=None,
         ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None,
         flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None,
-        vrq_counts=None):
+        vrq_counts=None, ckr_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -25736,6 +25799,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_figure_legend_binding(rep, paths, flb_counts)
     check_figure_x_scale(rep, paths, fxs_counts)
     check_figure_canvas_bounds(rep, paths, fcb_counts)
+    check_checker_reachability(rep, paths, ckr_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -25907,6 +25971,7 @@ def main(argv=None):
     fcb_counts = []
     dvc_counts = []
     vrq_counts = []
+    ckr_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -26268,7 +26333,8 @@ def main(argv=None):
         fxs_counts=fxs_counts,
         fcb_counts=fcb_counts,
         dvc_counts=dvc_counts,
-        vrq_counts=vrq_counts)
+        vrq_counts=vrq_counts,
+        ckr_counts=ckr_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -26883,6 +26949,8 @@ def main(argv=None):
     print(f"version-readme-quote: {vrq_counts[0]} snapshot(s) read, {vrq_counts[1]} "
           f"quote(s) read, {vrq_counts[2]} matching its manifest, "
           f"{vrq_counts[3]} disagreeing with it")
+    print(f"checker-reachability: {ckr_counts[0]} check function(s) defined, "
+          f"{ckr_counts[1]} reached from run(), {ckr_counts[2]} never reached")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
