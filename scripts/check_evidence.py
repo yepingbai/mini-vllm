@@ -17732,6 +17732,87 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_pytest_collected_closure(rep, paths, pycol_counts=None):
+    """A234: a shipped pytest.json's collected count must be its own parts.
+
+    pytest prints "N passed" plus whatever else it did, and a gate that records the
+    total it collected alongside the parts has made two claims about one run.  A231
+    recomputes ``delta == passed - baseline`` and A59/A122 compare the row's copy
+    against the artifact, but no arm ever reconciles ``collected`` with
+    ``passed + failed + skipped + errors`` -- so a file can publish a denominator no
+    part produces, and every ratio a reader computes from it is against a total the
+    run never had.  ``collected`` is named nowhere in this checker.
+
+    The arm reads each ``benchmarks/results/gates/*/pytest.json`` carrying a numeric
+    ``collected`` and closes it against the parts the file records: ``passed`` and
+    ``failed`` are required, and a ``skipped``/``errors`` the file omits counts as
+    none, so a run that skipped without saying so is caught by the total.  A file
+    without a numeric ``passed``/``failed`` makes no claim and is counted apart, as
+    does a run whose command stops early (``-x`` / ``--maxfail``), where a collected
+    count legitimately exceeds the tests that ran.  A tree with no ledger root or no
+    gate directory is silent, so the archive stays portable.
+
+    ``pycol_counts`` is [file(s) carrying a collected count, file(s) that close to
+    it, file(s) that do not, file(s) excused by a stopping command, file(s) whose
+    recorded parts are too thin to close].
+    """
+    pycol_counts = pycol_counts if pycol_counts is not None else []
+    pycol_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "pytest.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        collected = data.get("collected")
+        if not num(collected):
+            continue
+        pycol_counts[0] += 1
+        passed, failed = data.get("passed"), data.get("failed")
+        if not num(passed) or not num(failed):
+            pycol_counts[4] += 1
+            continue
+        parts = [passed, failed, data.get("skipped", 0), data.get("errors", 0)]
+        if not all(num(x) for x in parts):
+            pycol_counts[4] += 1
+            continue
+        cmd = data.get("command")
+        if isinstance(cmd, str):
+            tokens = cmd.split()
+            if any(t == "-x" or t.startswith("--maxfail") for t in tokens):
+                pycol_counts[3] += 1
+                continue
+        total = sum(float(x) for x in parts)
+        if math.isclose(float(collected), total, rel_tol=0.0, abs_tol=1e-9):
+            pycol_counts[1] += 1
+            continue
+        pycol_counts[2] += 1
+        add(rep, name, "WARN", "A234-pytest-collected-closure",
+            f"benchmarks/results/gates/{name}/pytest.json records collected={collected!r} "
+            f"but its own parts (passed {parts[0]!r}, failed {parts[1]!r}, skipped "
+            f"{parts[2]!r}, errors {parts[3]!r}) sum to {total:g}; A231 closes the file's "
+            "delta and A59/A122 its copy, but no arm ever reconciled the total with the "
+            "parts -- every ratio a reader computes from this file is against a "
+            "denominator the run never had, and the artifact is immutable, so the drift "
+            "stays advisory", path, loc(path, '"collected"'))
+
+
 def check_row_gate_duration(rep, paths, rgdur_counts=None):
     """A233: a row's gate_duration_s must be the wall its gate artifact froze.
 
@@ -22782,7 +22863,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rpclose_counts=None,
         ptdelta_counts=None,
         certtree_counts=None,
-        rgdur_counts=None):
+        rgdur_counts=None,
+        pycol_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -23328,6 +23410,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_certificate_tree_state(rep, paths, certtree_counts)
 
     check_row_gate_duration(rep, paths, rgdur_counts)
+
+    check_pytest_collected_closure(rep, paths, pycol_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -23467,6 +23551,7 @@ def main(argv=None):
     ptdelta_counts = []
     certtree_counts = []
     rgdur_counts = []
+    pycol_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -23798,7 +23883,8 @@ def main(argv=None):
         rpclose_counts=rpclose_counts,
         ptdelta_counts=ptdelta_counts,
         certtree_counts=certtree_counts,
-        rgdur_counts=rgdur_counts)
+        rgdur_counts=rgdur_counts,
+        pycol_counts=pycol_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -24328,6 +24414,10 @@ def main(argv=None):
     print(f"row-gate-duration: {rgdur_counts[0]} row(s) carrying a wall, "
           f"{rgdur_counts[1]} resolving to an artifact wall, {rgdur_counts[2]} that agree, "
           f"{rgdur_counts[3]} that do not, {rgdur_counts[4]} whose artifact records none")
+    print(f"pytest-collected-closure: {pycol_counts[0]} file(s) carrying a collected count, "
+          f"{pycol_counts[1]} that close to it, {pycol_counts[2]} that do not, "
+          f"{pycol_counts[3]} excused by a stopping command, "
+          f"{pycol_counts[4]} whose recorded parts are too thin to close")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
