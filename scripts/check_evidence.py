@@ -17126,6 +17126,79 @@ def check_machine_envelope(rep, paths, envelope_counts=None):
                 path, loc(path, '"provenance"'))
 
 
+def check_env_geometry(rep, paths, envgeo_counts=None):
+    """A196: env.json's own geometry must close.
+
+    ``benchmarks/results/env.json`` is the archive's record of the box the
+    numbers were taken on: a CPU block (``physical``/``logical``/``affinity``)
+    and a KV-cache block (``block_size``/``num_blocks``/``tokens_capacity``).
+    A195 compares that document with hw.json and the gate witnesses, and A88
+    renders the report from it, but no arm asks whether the document's own
+    numbers are consistent with each other.  A snapshot that claims more
+    affinities than logical CPUs, more physical cores than logical ones, or a
+    token capacity that is not its block size times its block count would still
+    be quoted by every downstream consumer as the machine's description.
+
+    The arm recomputes three closures from env.json alone: ``physical <=
+    logical``, ``affinity <= logical``, and ``tokens_capacity == block_size *
+    num_blocks``.  A field the document omits, or carries as a non-number, is
+    skipped rather than accused.  The snapshot is immutable, so the drift stays
+    advisory.
+
+    ``envgeo_counts`` is [document(s) read, value(s) recomputed, incoherent].
+    """
+    envgeo_counts = envgeo_counts if envgeo_counts is not None else []
+    envgeo_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    path = os.path.join(repo, "benchmarks", "results", "env.json")
+    if not os.path.isfile(path):
+        return
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return
+    if not isinstance(data, dict):
+        return
+    envgeo_counts[0] += 1
+    cpus = data.get("cpus") if isinstance(data.get("cpus"), dict) else {}
+    extra = data.get("extra") if isinstance(data.get("extra"), dict) else {}
+    kvcache = extra.get("kvcache") if isinstance(extra.get("kvcache"), dict) else {}
+    problems = []
+    logical = cpus.get("logical")
+    for field, label in (("physical", "physical cores"), ("affinity", "affinity")):
+        value = cpus.get(field)
+        if not num(logical) or not num(value) or isinstance(logical, bool) or isinstance(value, bool):
+            continue
+        envgeo_counts[1] += 1
+        if value <= logical:
+            continue
+        envgeo_counts[2] += 1
+        problems.append("%s=%r above logical=%r" % (label, value, logical))
+    block_size = kvcache.get("block_size")
+    num_blocks = kvcache.get("num_blocks")
+    capacity = kvcache.get("tokens_capacity")
+    if (num(block_size) and num(num_blocks) and num(capacity)
+            and not isinstance(block_size, bool) and not isinstance(num_blocks, bool)
+            and not isinstance(capacity, bool)):
+        envgeo_counts[1] += 1
+        if int(block_size) * int(num_blocks) != int(capacity):
+            envgeo_counts[2] += 1
+            problems.append("tokens_capacity=%r is not block_size %r x num_blocks %r = %d"
+                            % (capacity, block_size, num_blocks, int(block_size) * int(num_blocks)))
+    if not problems:
+        return
+    add(rep, "results", "WARN", "A196-env-geometry",
+        "benchmarks/results/env.json states a host whose own numbers do not close: %s; the "
+        "snapshot is quoted as the machine's description by the report, the dashboard and A195, so "
+        "a geometry that contradicts itself describes a host that cannot exist -- the document is "
+        "immutable, so the drift stays advisory" % "; ".join(problems),
+        path, loc(path, '"cpus"' if "logical" in problems[0] else '"kvcache"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -19246,7 +19319,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tracereps_counts=None,
         trendsum_counts=None,
         tracefrac_counts=None,
-        envelope_counts=None):
+        envelope_counts=None,
+        envgeo_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -19745,6 +19819,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_trace_fraction_range(rep, paths, tracefrac_counts)
     # A195 holds the three machine snapshots to one machine.
     check_machine_envelope(rep, paths, envelope_counts)
+    # A196 makes env.json's own CPU and KV geometry close.
+    check_env_geometry(rep, paths, envgeo_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -19862,6 +19938,7 @@ def main(argv=None):
     vdash_counts = []
     tracefrac_counts = []
     envelope_counts = []
+    envgeo_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -20140,7 +20217,8 @@ def main(argv=None):
         tracereps_counts=tracereps_counts,
         trendsum_counts=trendsum_counts,
         tracefrac_counts=tracefrac_counts,
-        envelope_counts=envelope_counts)
+        envelope_counts=envelope_counts,
+        envgeo_counts=envgeo_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -20610,6 +20688,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"env-geometry: {envgeo_counts[0]} document(s) read, "
+          f"{envgeo_counts[1]} value(s) recomputed, "
+          f"{envgeo_counts[2]} incoherent")
     print(f"machine-envelope: {envelope_counts[0]} block(s) read, "
           f"{envelope_counts[1]} claim(s) compared, "
           f"{envelope_counts[2]} the three snapshots disagree on")
