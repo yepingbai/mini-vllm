@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T19:55:41+0800",
+ "generated_at": "2026-12-05T20:05:40+0800",
  "git": {
-  "branch": "bench-dev-improved-195001-r2-agent1",
-  "head_sha": "895d5524",
-  "head_subject": "bench(195001-r2): A238 -- a case row's verdict must match the two token lists it prints"
+  "branch": "bench-dev-improved-200001-r2-agent1",
+  "head_sha": "aeb3a5a2",
+  "head_subject": "bench(200001-r2): A239 -- a shipped pytest.json must end on the pass count it records"
  },
  "summary": {
-  "cycles": 649,
+  "cycles": 650,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7799,6 +7799,18 @@
    "n": 649,
    "run_id": "195001-r2",
    "created_at": "2026-12-05T19:55:39+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 650,
+   "run_id": "200001-r2",
+   "created_at": "2026-12-05T20:05:37+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
