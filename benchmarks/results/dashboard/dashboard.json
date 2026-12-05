@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T17:53:25+0800",
+ "generated_at": "2026-12-05T17:59:08+0800",
  "git": {
-  "branch": "bench-dev-improved-174005-agent1",
-  "head_sha": "c3e21472",
-  "head_subject": "bench(check): A227 -- a gate directory filing a comparison must file its test run"
+  "branch": "bench-dev-improved-175433-agent1",
+  "head_sha": "91542592",
+  "head_subject": "bench(check): A228 -- a row citing a gate artifact must cite its own cycle's directory"
  },
  "summary": {
-  "cycles": 636,
+  "cycles": 637,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7643,6 +7643,18 @@
    "n": 636,
    "run_id": "174005",
    "created_at": "2026-12-05T17:53:23+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 637,
+   "run_id": "175433",
+   "created_at": "2026-12-05T17:59:05+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
