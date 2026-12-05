@@ -15586,6 +15586,119 @@ def check_accuracy_case_ledger(rep, paths, acccase_counts=None):
                 path, loc(path, '"total"'))
 
 
+def _a179_blocks(node):
+    """Every dict inside ``node`` that claims accuracy ground truth."""
+    if isinstance(node, dict):
+        if "expected_token_ids" in node or "golden_sha256" in node:
+            yield node
+        for value in node.values():
+            yield from _a179_blocks(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _a179_blocks(value)
+
+
+def check_quoted_accuracy_golden(rep, paths, accquote_counts=None):
+    """A179: an accuracy block quoted inside another artifact is still the golden's.
+
+    A68 asks the standalone ``gates/<id>/accuracy.json`` whether its digest, model and
+    expected ids are the frozen golden's, but a certificate is also copied into other
+    documents -- a ``comparison.json``, a ``no_gate.json``, a version snapshot -- and
+    those copies are what a reader and the release notes usually see.  A block copied
+    once and then left behind when the original was regenerated, or a hand-written
+    summary that pins a digest nobody recomputes, keeps every field self-consistent and
+    is never compared with the golden again.  Every accuracy block that is not the
+    standalone certificate is re-derived here.
+
+    ``accquote_counts`` is [quoted block(s) outside the certificate, claim(s)
+    re-derived, block(s) the golden does not support].
+    """
+    accquote_counts = accquote_counts if accquote_counts is not None else []
+    accquote_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    golden_path = os.path.join(repo, "benchmarks", "golden", "golden.json")
+    if not os.path.isfile(golden_path):
+        return
+    try:
+        with open(golden_path, "rb") as f:
+            raw = f.read()
+        golden = json.loads(raw.decode("utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(golden, dict):
+        return
+    by_id = {}
+    for case in golden.get("accuracy_cases") or []:
+        if isinstance(case, dict) and isinstance(case.get("id"), str):
+            by_id[case["id"]] = case
+    if not by_id:
+        return
+    digest = hashlib.sha256(raw).hexdigest()
+    model = golden.get("model") if isinstance(golden.get("model"), dict) else {}
+    model_sha = model.get("model_sha256")
+    base = os.path.join(repo, "benchmarks", "results")
+    if not os.path.isdir(base):
+        return
+    for dirpath, dirnames, filenames in os.walk(base):
+        dirnames.sort()
+        in_gates = (os.sep + "gates" + os.sep) in (dirpath + os.sep)
+        for fname in sorted(filenames):
+            if not fname.endswith(".json"):
+                continue
+            path = os.path.join(dirpath, fname)
+            if in_gates and fname == "accuracy.json":
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            for block in _a179_blocks(data):
+                accquote_counts[0] += 1
+                problems, claims = [], 0
+                stated = block.get("golden_sha256")
+                if isinstance(stated, str):
+                    claims += 1
+                    if stated != digest:
+                        problems.append("golden_sha256=%s but the golden hashes to %s"
+                                        % (stated[:12], digest[:12]))
+                stated_model = block.get("model_sha256")
+                if isinstance(stated_model, str) and isinstance(model_sha, str):
+                    claims += 1
+                    if stated_model != model_sha:
+                        problems.append("model_sha256=%s but the golden records %s"
+                                        % (stated_model[:12], model_sha[:12]))
+                cid = block.get("id")
+                if isinstance(cid, str):
+                    reference = by_id.get(cid)
+                    if reference is not None:
+                        claims += 1
+                        if block.get("prompt") != reference.get("prompt"):
+                            problems.append("%s: the quoted prompt differs" % cid)
+                        claims += 1
+                        if block.get("expected_token_ids") != reference.get(
+                                "expected_token_ids"):
+                            problems.append("%s: the quoted expected tokens differ" % cid)
+                accquote_counts[1] += claims
+                if not problems:
+                    continue
+                accquote_counts[2] += 1
+                add(rep, os.path.basename(os.path.dirname(path)) or os.path.basename(path),
+                    "WARN", "A179-quoted-accuracy-golden",
+                    "%s: an accuracy block quoted in this artifact is not the frozen benchmark "
+                    "-- %s; the standalone certificate is checked but a copy inside another "
+                    "document is not, so a stale quote can certify a run against expectations "
+                    "nobody re-derived, and the drift stays advisory"
+                    % (os.path.join(os.path.basename(dirpath), fname),
+                       "; ".join(problems[:4])),
+                    path, loc(path, '"golden_sha256"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -17690,7 +17803,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         basesha_counts=None,
         propcyc_counts=None,
         proptest_counts=None,
-        acccase_counts=None):
+        acccase_counts=None,
+        accquote_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -18162,6 +18276,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_proposal_cycle_identity(rep, paths, propcyc_counts)
     check_proposal_tests_added(rep, paths, proptest_counts)
     check_accuracy_case_ledger(rep, paths, acccase_counts)
+    check_quoted_accuracy_golden(rep, paths, accquote_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -18401,6 +18516,7 @@ def main(argv=None):
     propcyc_counts = []
     proptest_counts = []
     acccase_counts = []
+    accquote_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -18526,7 +18642,7 @@ def main(argv=None):
         artcyc_counts=artcyc_counts, tsaver_counts=tsaver_counts,
         propwork_counts=propwork_counts, basesha_counts=basesha_counts,
         propcyc_counts=propcyc_counts, proptest_counts=proptest_counts,
-        acccase_counts=acccase_counts)
+        acccase_counts=acccase_counts, accquote_counts=accquote_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -18956,6 +19072,9 @@ def main(argv=None):
     print(f"accuracy-case-ledger: {acccase_counts[0]} certificate(s) stating totals "
           f"beside a case list, {acccase_counts[1]} claim(s) re-counted, "
           f"{acccase_counts[2]} whose totals and cases disagree")
+    print(f"quoted-accuracy-golden: {accquote_counts[0]} accuracy block(s) quoted outside "
+          f"the certificate, {accquote_counts[1]} claim(s) re-derived, "
+          f"{accquote_counts[2]} the golden does not support")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
