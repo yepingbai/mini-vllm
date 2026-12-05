@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T08:01:04+0800",
+ "generated_at": "2026-12-05T08:11:40+0800",
  "git": {
-  "branch": "bench-dev-improved-080001-agent1",
-  "head_sha": "a352383b",
-  "head_subject": "bench(080001): A171 pairs a record's accuracy summary with its certificate"
+  "branch": "bench-dev-improved-081001-agent1",
+  "head_sha": "bbc7f1b8",
+  "head_subject": "bench(081001): A172 compare a gate artifact's self-stated cycle with its directory"
  },
  "summary": {
-  "cycles": 578,
+  "cycles": 579,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6947,6 +6947,18 @@
    "n": 578,
    "run_id": "080001",
    "created_at": "2026-12-05T08:01:03+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 579,
+   "run_id": "081001",
+   "created_at": "2026-12-05T08:11:38+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
