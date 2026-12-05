@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T03:18:05+0800",
+ "generated_at": "2026-12-06T03:27:38+0800",
  "git": {
-  "branch": "bench-dev-improved-031002-agent1",
-  "head_sha": "07f4303a",
-  "head_subject": "evidence: A278 require an arm's docstring to name an id it reports under"
+  "branch": "bench-dev-improved-032004-agent1",
+  "head_sha": "b56249e3",
+  "head_subject": "evidence: A279 require a finding's line to be read from the file it names"
  },
  "summary": {
-  "cycles": 693,
+  "cycles": 694,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8327,6 +8327,18 @@
    "n": 693,
    "run_id": "031002",
    "created_at": "2026-12-06T03:18:04+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 694,
+   "run_id": "032004",
+   "created_at": "2026-12-06T03:27:37+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
