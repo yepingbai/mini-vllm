@@ -16349,6 +16349,102 @@ def check_step_decomposition(rep, paths, stepdec_counts=None):
             path, loc(path, '"steps"'))
 
 
+def check_request_itl_closure(rep, paths, itlclose_counts=None):
+    """A187: a request's token intervals must account for its own decode time.
+
+    Every ``{"type": "request"}`` record in ``benchmarks/results/raw/*.jsonl``
+    reports a first-token latency and an end-to-end latency, and then the list of
+    intervals between its output tokens.  The list is the only per-token timing
+    the archive keeps, and it is what any inter-token claim is read from; nothing
+    checked it against the two numbers beside it.  A list that is short, long or
+    scaled by the wrong unit still reads like a measurement, and every average,
+    p50 or "tokens/s" computed from it inherits the error while the request's own
+    e2e and ttft stay correct.
+
+    A187 recomputes each request's decode window as ``e2e_ms - ttft_ms`` and
+    requires the intervals to add up to it within 1 ms or 0.2% (the writer keeps
+    three decimals and the clock is not exact), and requires one interval per
+    output token after the first: ``len(itl_ms) == out_tokens - 1``.  A request
+    whose list is empty, or whose lengths are not integers, is skipped rather
+    than accused -- the archived run may predate the list.
+
+    ``itlclose_counts`` is [request(s) read, claim(s) recomputed, claim(s) the
+    request's own latencies do not account for].
+    """
+    itlclose_counts = itlclose_counts if itlclose_counts is not None else []
+    itlclose_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    raw = os.path.join(repo, "benchmarks", "results", "raw")
+    if not os.path.isdir(raw):
+        return
+    for name in sorted(os.listdir(raw)):
+        if not name.endswith(".jsonl"):
+            continue
+        path = os.path.join(raw, name)
+        records = []
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        item = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(item, dict):
+                        records.append(item)
+        except OSError:
+            continue
+        requests = [r for r in records if r.get("type") == "request"]
+        if not requests:
+            continue
+        itlclose_counts[0] += len(requests)
+        problems, claims = [], 0
+        for entry in requests:
+            intervals = entry.get("itl_ms")
+            out_tokens = entry.get("out_tokens")
+            if not isinstance(intervals, list) or not isinstance(out_tokens, int):
+                continue
+            if not intervals:
+                continue
+            if isinstance(out_tokens, bool) or out_tokens < 2:
+                continue
+            claims += 1
+            if len(intervals) != out_tokens - 1:
+                problems.append("request %r reports %d interval(s) for %d output token(s), "
+                                "which is %d too %s"
+                                % (entry.get("req_id"), len(intervals), out_tokens,
+                                   abs(len(intervals) - (out_tokens - 1)),
+                                   "many" if len(intervals) > out_tokens - 1 else "few"))
+            values = [float(v) for v in intervals
+                      if isinstance(v, (int, float)) and not isinstance(v, bool)]
+            ttft, e2e = entry.get("ttft_ms"), entry.get("e2e_ms")
+            if len(values) == len(intervals) and all(
+                    isinstance(v, (int, float)) and not isinstance(v, bool) for v in (ttft, e2e)):
+                claims += 1
+                want = float(e2e) - float(ttft)
+                got = sum(values)
+                if abs(got - want) > max(1.0, abs(want) * 2e-3):
+                    problems.append("request %r reports intervals adding to %.2f ms but its own "
+                                    "e2e_ms=%r - ttft_ms=%r is %.2f ms"
+                                    % (entry.get("req_id"), got, e2e, ttft, want))
+        itlclose_counts[1] += claims
+        if not problems:
+            continue
+        itlclose_counts[2] += len(problems)
+        add(rep, "raw", "WARN", "A187-request-itl-closure",
+            "benchmarks/results/raw/%s carries a request whose token intervals do not account "
+            "for its own latencies -- %s; the interval list is the only per-token timing the "
+            "archive keeps, so a list that is not the request's decode window publishes a "
+            "latency the run never spent -- the drift stays advisory"
+            % (name, "; ".join(problems[:4])),
+            path, loc(path, '"itl_ms"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -18461,7 +18557,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         docdec_counts=None,
         doclink_counts=None,
         rawsum_counts=None,
-        stepdec_counts=None):
+        stepdec_counts=None,
+        itlclose_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -18944,6 +19041,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_raw_trace_summary(rep, paths, rawsum_counts)
     # A186 re-adds a trace's per-step phases and fits the timeline inside the run.
     check_step_decomposition(rep, paths, stepdec_counts)
+    # A187 closes each request's token intervals against its own latencies.
+    check_request_itl_closure(rep, paths, itlclose_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -19035,6 +19134,7 @@ def main(argv=None):
     doclink_counts = []
     rawsum_counts = []
     stepdec_counts = []
+    itlclose_counts = []
     versions_counts = []
     live_counts = []
     index_counts = []
@@ -19323,7 +19423,8 @@ def main(argv=None):
         docdec_counts=docdec_counts,
         doclink_counts=doclink_counts,
         rawsum_counts=rawsum_counts,
-        stepdec_counts=stepdec_counts)
+        stepdec_counts=stepdec_counts,
+        itlclose_counts=itlclose_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -19775,6 +19876,9 @@ def main(argv=None):
     print(f"step-decomposition: {stepdec_counts[0]} trace(s) read, "
           f"{stepdec_counts[1]} claim(s) recomputed, "
           f"{stepdec_counts[2]} the trace's own fields do not add up to")
+    print(f"request-itl-closure: {itlclose_counts[0]} request(s) read, "
+          f"{itlclose_counts[1]} claim(s) recomputed, "
+          f"{itlclose_counts[2]} the request's own latencies do not account for")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
