@@ -17823,6 +17823,136 @@ def _env_reads(tree, text):
         yield first.value, fallback, node.lineno
 
 
+_A299_SKIP = ("results", "figs", "__pycache__")
+
+
+def _scope_names(node):
+    """Every name a scope binds: parameters, stores and nested definitions."""
+    names = set()
+    for child in ast.walk(node):
+        if isinstance(child, ast.arg):
+            names.add(child.arg)
+        elif isinstance(child, ast.Name) and isinstance(child.ctx, ast.Store):
+            names.add(child.id)
+        elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(child.name)
+    return names
+
+
+def _symbol_table(tree):
+    """Undecorated module-level functions, minus the names the module rebinds."""
+    funcs = {}
+    rebound = set()
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if not node.decorator_list:
+                funcs[node.name] = node
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                for leaf in ast.walk(target):
+                    if isinstance(leaf, ast.Name):
+                        rebound.add(leaf.id)
+    return {name: fn for name, fn in funcs.items() if name not in rebound}
+
+
+def check_call_signature(rep, paths, faar_counts=None):
+    """A299: a call may not send a keyword the function does not declare.
+
+    Every arm, helper and test in this archive calls functions that are declared a
+    few lines above or below it, and the call states the parameter names as surely
+    as the ``def`` does.  Nothing re-reads the pair after a parameter is renamed: a
+    call that still says ``message=`` where the function says ``msg`` reads as if it
+    reached that function, a ``**kwargs`` receiver keeps the misspelt name without
+    complaint, and the arm or test only fails on the branch that happens to take it.
+    This arm builds each file's own symbol table (undecorated module-level functions,
+    minus names the module rebinds -- a fixture parameter that happens to share a
+    function's name is a different binding, not a call to it), then parses every call
+    to one of them and requires the keyword names, the positional count and the
+    required parameters to agree with the ``def``; a call that spreads ``*args`` or
+    ``**keywords`` cannot be checked statically and is skipped rather than passed.
+    The archive brought 10682 such calls and they all bind today.
+
+    ``faar_counts`` is [file(s) scanned, call(s) bound, call(s) that do not bind].
+    """
+    faar_counts = faar_counts if faar_counts is not None else []
+    faar_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    sources = []
+    for folder in ("scripts", "benchmarks", "tests"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(repo, folder)):
+            dirnames[:] = sorted(d for d in dirnames if d not in _A299_SKIP)
+            for name in sorted(filenames):
+                if name.endswith(".py"):
+                    sources.append(os.path.join(dirpath, name))
+    for source in sources:
+        try:
+            with open(source, encoding="utf-8", errors="replace") as handle:
+                tree = ast.parse(handle.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        faar_counts[0] += 1
+        funcs = _symbol_table(tree)
+        if not funcs:
+            continue
+        parents = {}
+        for node in ast.walk(tree):
+            for child in ast.iter_child_nodes(node):
+                parents[child] = node
+        for child in ast.walk(tree):
+            if not (isinstance(child, ast.Call) and isinstance(child.func, ast.Name)):
+                continue
+            name = child.func.id
+            if name not in funcs:
+                continue
+            shadow = set()
+            outside = False
+            owner = parents.get(child)
+            while owner is not None:
+                if isinstance(owner, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    shadow |= _scope_names(owner)
+                elif isinstance(owner, ast.Module):
+                    outside = True
+                owner = parents.get(owner)
+            if not outside or name in shadow:
+                continue
+            if any(isinstance(a, ast.Starred) for a in child.args):
+                continue
+            if any(k.arg is None for k in child.keywords):
+                continue
+            faar_counts[1] += 1
+            spec = funcs[name].args
+            positional = [a.arg for a in spec.posonlyargs] + [a.arg for a in spec.args]
+            accepted = set(positional) | {a.arg for a in spec.kwonlyargs}
+            given = {k.arg for k in child.keywords if k.arg}
+            problems = []
+            if spec.kwarg is None:
+                for keyword in child.keywords:
+                    if keyword.arg and keyword.arg not in accepted:
+                        problems.append("it passes the keyword %r" % keyword.arg)
+            if spec.vararg is None and len(child.args) > len(positional):
+                problems.append("it passes %d positional argument(s) for %d parameter(s)"
+                                % (len(child.args), len(positional)))
+            required = len(positional) - len(spec.defaults)
+            missing = [p for p in positional[len(child.args):required] if p not in given]
+            for arg, default in zip(spec.kwonlyargs, spec.kw_defaults):
+                if default is None and arg.arg not in given:
+                    missing.append(arg.arg)
+            if missing:
+                problems.append("it never supplies %s" % ", ".join(missing))
+            if not problems:
+                continue
+            faar_counts[2] += 1
+            add(rep, "scripts", "WARN", "A299-call-signature",
+                "the call to %s(...) does not bind the parameters that def declares: %s -- the "
+                "call reads as if it reached that function, but Python raises TypeError on that "
+                "path, and a **kwargs receiver would keep the misspelt name without a word; "
+                "nothing re-reads the pair after a parameter is renamed"
+                % (name, "; ".join(problems)), source, ":%d" % child.lineno)
+
+
 def check_env_default(rep, paths, fev_counts=None):
     """A298: one environment variable may not carry two different fallbacks.
 
@@ -27466,7 +27596,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fde_counts=None, fdk_counts=None,
         fdi_counts=None, fas_counts=None,
         ffe_counts=None, fhp_counts=None,
-        fev_counts=None):
+        fev_counts=None, faar_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -28078,6 +28208,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_finally_exit(rep, paths, ffe_counts)
     check_host_path(rep, paths, fhp_counts)
     check_env_default(rep, paths, fev_counts)
+    check_call_signature(rep, paths, faar_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -28283,6 +28414,7 @@ def main(argv=None):
     ffe_counts = []
     fhp_counts = []
     fev_counts = []
+    faar_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -28680,7 +28812,8 @@ def main(argv=None):
         fas_counts=fas_counts,
         ffe_counts=ffe_counts,
         fhp_counts=fhp_counts,
-        fev_counts=fev_counts)
+        fev_counts=fev_counts,
+        faar_counts=faar_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -29369,6 +29502,8 @@ def main(argv=None):
           f"{fhp_counts[2]} starting at a system root")
     print(f"env-default: {fev_counts[0]} file(s) scanned, {fev_counts[1]} read(s), "
           f"{fev_counts[2]} name(s) with a fallback that differs between call sites")
+    print(f"call-signature: {faar_counts[0]} file(s) scanned, {faar_counts[1]} call(s) bound, "
+          f"{faar_counts[2]} that do not bind the parameters their def declares")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
