@@ -17268,6 +17268,97 @@ def check_test_docstring_arm(rep, paths, testdoc_counts=None):
             "advisory" % (name, arm), path, 1)
 
 
+A198_SCRIPT = re.compile(r"scripts/([a-z_]+[.]py)")
+A198_FLAG = re.compile(r"(?<!\w)(--[a-z0-9][a-z0-9-]*)")
+A198_OPTION = re.compile(r'add_argument\(\s*["\'](--[a-z0-9-]+)')
+
+
+def check_doc_cli_flags(rep, paths, docflag_counts=None):
+    """A198: a doc that quotes a script's command line must quote its flags.
+
+    ``README.md`` and the pages under ``docs/`` are the archive's operator
+    manual: they show the commands a cycle runs, naming a script and the flags
+    it accepts.  A184 checks the links between pages, A183 the decimals the pages
+    quote, A115 whether a workflow pins the gate's own settings, but nothing
+    resolves a documented command line against the parser it describes.  A flag
+    the script renamed or dropped leaves the manual instructing a command that
+    exits on an unknown argument, and a page naming a script the tree no longer
+    keeps is a dead reference with the same effect.
+
+    The arm reads each page line that cites ``scripts/<name>.py``, collects the
+    ``--flags`` on that same line, and requires the script to exist and its
+    ``add_argument`` calls to accept every flag.  A page that cites no script is
+    not a claim; a script the checker cannot read is left to the arms that own
+    it.  The pages and the parsers are both committed, so the drift stays
+    advisory.
+
+    ``docflag_counts`` is [page line(s) read, claim(s) resolved (each cited script and each
+    flag), unresolved].
+    """
+    docflag_counts = docflag_counts if docflag_counts is not None else []
+    docflag_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    scripts = os.path.join(repo, "scripts")
+    if not os.path.isdir(scripts):
+        return
+    accepted = {}
+    for name in sorted(os.listdir(scripts)):
+        if not name.endswith(".py"):
+            continue
+        try:
+            with open(os.path.join(scripts, name), encoding="utf-8") as f:
+                source = f.read()
+        except OSError:
+            continue
+        accepted[name] = set(A198_OPTION.findall(source))
+    if not accepted:
+        return
+    pages = []
+    readme = os.path.join(repo, "README.md")
+    if os.path.isfile(readme):
+        pages.append(readme)
+    docs = os.path.join(repo, "docs")
+    if os.path.isdir(docs):
+        pages.extend(os.path.join(docs, name) for name in sorted(os.listdir(docs))
+                     if name.endswith(".md"))
+    for path in pages:
+        try:
+            with open(path, encoding="utf-8") as f:
+                lines = f.readlines()
+        except OSError:
+            continue
+        page = os.path.relpath(path, repo)
+        for number, line in enumerate(lines, 1):
+            found = A198_SCRIPT.search(line)
+            if not found:
+                continue
+            name = found.group(1)
+            docflag_counts[0] += 1
+            if name not in accepted:
+                docflag_counts[1] += 1
+                docflag_counts[2] += 1
+                add(rep, "docs", "WARN", "A198-doc-cli-flag",
+                    "%s:%d quotes scripts/%s, which is not in the tree; the pages are the "
+                    "operator's manual, so a command naming a script the archive no longer keeps "
+                    "instructs a run that cannot start -- both the page and the tree are "
+                    "immutable, so the drift stays advisory" % (page, number, name), path, number)
+                continue
+            docflag_counts[1] += 1
+            for flag in A198_FLAG.findall(line):
+                docflag_counts[1] += 1
+                if flag in accepted[name]:
+                    continue
+                docflag_counts[2] += 1
+                add(rep, "docs", "WARN", "A198-doc-cli-flag",
+                    "%s:%d quotes %s for scripts/%s, but that script's argument parser defines no "
+                    "such flag; the page is the command an operator copies, so the quoted line "
+                    "would exit on an unknown argument -- the page and the parser are both "
+                    "committed, so the drift stays advisory" % (page, number, flag, name), path, number)
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -19390,7 +19481,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tracefrac_counts=None,
         envelope_counts=None,
         envgeo_counts=None,
-        testdoc_counts=None):
+        testdoc_counts=None,
+        docflag_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -19893,6 +19985,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_env_geometry(rep, paths, envgeo_counts)
     # A197 holds each test file's docstring to an arm the checker still emits.
     check_test_docstring_arm(rep, paths, testdoc_counts)
+    # A198 resolves the command lines the pages quote against their parsers.
+    check_doc_cli_flags(rep, paths, docflag_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -20012,6 +20106,7 @@ def main(argv=None):
     envelope_counts = []
     envgeo_counts = []
     testdoc_counts = []
+    docflag_counts = []
     rowclaim_counts = []
     csvid_counts = []
     regdigest_counts = []
@@ -20292,7 +20387,8 @@ def main(argv=None):
         tracefrac_counts=tracefrac_counts,
         envelope_counts=envelope_counts,
         envgeo_counts=envgeo_counts,
-        testdoc_counts=testdoc_counts)
+        testdoc_counts=testdoc_counts,
+        docflag_counts=docflag_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -20762,6 +20858,9 @@ def main(argv=None):
     print(f"trend-summary: {trendsum_counts[0]} page(s) read, "
           f"{trendsum_counts[1]} claim(s) recomputed, "
           f"{trendsum_counts[2]} the headline and the table disagree on")
+    print(f"doc-cli-flags: {docflag_counts[0]} page line(s) read, "
+          f"{docflag_counts[1]} claim(s) resolved, "
+          f"{docflag_counts[2]} unknown")
     print(f"test-docstring-arm: {testdoc_counts[0]} file(s) read, "
           f"{testdoc_counts[1]} arm id(s) resolved, "
           f"{testdoc_counts[2]} unresolved")
