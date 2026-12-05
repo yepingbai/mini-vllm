@@ -17794,6 +17794,100 @@ _A286_TAG = re.compile(r'"(A\d{2,3})-')
 _A287_DECL = re.compile(r"^(A\d{2,3})\b")
 
 
+def check_duplicate_key(rep, paths, fdk_counts=None):
+    """A293: an object may not name the same member twice.
+
+    A row is declared once and read many times, and both sides hide a repeat.  In
+    Python a dict literal keeps the last value for a repeated key without a word,
+    so the row the script writes is not the row its source reads like; in JSON a
+    repeated member does the same, and every consumer that calls ``json.load`` sees
+    only the last one -- the earlier value sits in the artifact, survives every
+    copy and diff, and no reader can ever reach it.  Both cases are the same
+    defect: the declaration says two things and the value says one, and nothing
+    compares the two.  The arm parses every script's dict literals and reads every
+    ledger, gate and version artifact, reporting each member named twice.
+
+    ``fdk_counts`` is [object(s) scanned, member(s) read, member(s) named twice].
+    """
+    fdk_counts = fdk_counts if fdk_counts is not None else []
+    fdk_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    folder = os.path.join(repo, "scripts")
+    if os.path.isdir(folder):
+        for name in sorted(os.listdir(folder)):
+            if not name.endswith(".py"):
+                continue
+            source = os.path.join(folder, name)
+            try:
+                with open(source, encoding="utf-8", errors="replace") as f:
+                    tree = ast.parse(f.read())
+            except (OSError, SyntaxError, ValueError):
+                continue
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Dict):
+                    continue
+                fdk_counts[0] += 1
+                seen = {}
+                for key in node.keys:
+                    if not isinstance(key, ast.Constant):
+                        continue
+                    fdk_counts[1] += 1
+                    token = (type(key.value).__name__, key.value)
+                    if token in seen:
+                        fdk_counts[2] += 1
+                        add(rep, "scripts", "WARN", "A293-duplicate-key",
+                            "the dict literal at line %d names the key %r twice: the first value "
+                            "is dropped at parse time, so the row this script writes is not the "
+                            "row it reads like -- delete one of the declarations"
+                            % (node.lineno, key.value), source, ":%d" % node.lineno)
+                    else:
+                        seen[token] = node.lineno
+    artifact_files = []
+    if os.path.isdir(root):
+        artifact_files.extend(sorted(os.path.join(root, n) for n in os.listdir(root)
+                                     if n.endswith(".json")))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if os.path.isdir(gates):
+        for cyc in sorted(os.listdir(gates)):
+            bundle = os.path.join(gates, cyc)
+            if not os.path.isdir(bundle):
+                continue
+            artifact_files.extend(sorted(os.path.join(bundle, n) for n in os.listdir(bundle)
+                                         if n.endswith(".json")))
+    versions = os.path.join(repo, "benchmarks", "results", "versions")
+    if os.path.isdir(versions):
+        for walk_root, _dirs, names in os.walk(versions):
+            artifact_files.extend(sorted(os.path.join(walk_root, n) for n in names
+                                         if n.endswith(".json")))
+    for artifact in artifact_files:
+        fdk_counts[0] += 1
+        repeated = []
+
+        def hook(pairs):
+            seen = {}
+            for key, value in pairs:
+                fdk_counts[1] += 1
+                if key in seen:
+                    repeated.append(key)
+                seen[key] = value
+            return seen
+
+        try:
+            with open(artifact, encoding="utf-8", errors="replace") as f:
+                json.load(f, object_pairs_hook=hook)
+        except (OSError, ValueError):
+            continue
+        for key in repeated:
+            fdk_counts[2] += 1
+            add(rep, "benchmarks", "WARN", "A293-duplicate-key",
+                "this artifact names the member %r twice: json.load keeps the last one, so the "
+                "earlier value is stored in the file, survives every copy and cannot be reached "
+                "by any reader -- write the member once" % (key,), artifact)
+
+
 def check_dynamic_exec(rep, paths, fde_counts=None):
     """A292: evidence is data, so no script may turn it into code.
 
@@ -27065,7 +27159,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fic_counts=None, fidu_counts=None,
         fsh_counts=None, fdj_counts=None,
         fbe_counts=None, foe_counts=None,
-        fde_counts=None):
+        fde_counts=None, fdk_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -27671,6 +27765,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_bare_except(rep, paths, fbe_counts)
     check_open_encoding(rep, paths, foe_counts)
     check_dynamic_exec(rep, paths, fde_counts)
+    check_duplicate_key(rep, paths, fdk_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -27870,6 +27965,7 @@ def main(argv=None):
     fbe_counts = []
     foe_counts = []
     fde_counts = []
+    fdk_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -28261,7 +28357,8 @@ def main(argv=None):
         fdj_counts=fdj_counts,
         fbe_counts=fbe_counts,
         foe_counts=foe_counts,
-        fde_counts=fde_counts)
+        fde_counts=fde_counts,
+        fdk_counts=fdk_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -28938,6 +29035,8 @@ def main(argv=None):
           f"{foe_counts[1]} binary or encoded, {foe_counts[2]} left to the locale")
     print(f"dynamic-exec: {fde_counts[0]} sink(s) scanned, "
           f"{fde_counts[1]} fixed at commit time, {fde_counts[2]} turning a string into code")
+    print(f"duplicate-key: {fdk_counts[0]} object(s) scanned, "
+          f"{fdk_counts[1]} member(s) read, {fdk_counts[2]} member(s) named twice")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
