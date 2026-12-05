@@ -17735,6 +17735,130 @@ def _a230_round_cases(round_):
 A254_LANE_TOKENS = {"decode_b8": 128, "decode_b1": 16, "prefill_512": 1}
 
 
+_A263_HEAD = re.compile(r"^# mini-vllm (v\d{3})\s*·\s*run\s*`([^`]+)`", re.M)
+_A263_PERF = re.compile(r"perf_index：\*\*([\d.]+)×\*\*")
+_A263_CUM = re.compile(r"几何链乘（非端到端）：\*\*([\d.]+)×\*\*")
+_A263_ACC = re.compile(r"精度：(\d+/\d+)")
+_A263_CV = re.compile(r"CV_max：([\d.]+)%")
+_A263_ROW = re.compile(r"^\| (B1 decode|B8 decode|prefill 512 TTFT) \| ([\d.]+) (?:tok/s|ms) "
+                       r"\| ([\d.]+) (?:tok/s|ms) \| ×([\d.]+) \|", re.M)
+_A263_CASE = {"B1 decode": "decode_b1", "B8 decode": "decode_b8", "prefill 512 TTFT": "prefill_512"}
+
+
+def _a263_shows(shown, value, digits):
+    """Whether the number a page prints is ``value`` rounded to ``digits`` places."""
+    try:
+        shown = float(shown)
+        value = float(value)
+    except (TypeError, ValueError):
+        return False
+    return abs(shown - value) <= 0.5 * 10 ** -digits * 1.0001
+
+
+def check_version_readme_quote(rep, paths, vrq_counts=None):
+    """A263: a snapshot's README must restate its own manifest.
+
+    ``benchmarks/results/versions/vNNN/README.md`` is the page a reader lands on
+    to see what one release measured; the ``manifest.json`` beside it is the
+    contract the dashboard and the trend pages read.  The arms on these
+    directories read the manifest (A169's field sets, A235's order), the trend
+    point (A206) and the summary (A255), and A262 asks a page to name a shipped
+    snapshot at all -- none re-reads the README's own numbers against the
+    manifest it describes, so a snapshot whose page quotes a stale ratio, a
+    different run id or a dropped accuracy still reads as a faithful restatement
+    while the two records of one release disagree.
+
+    The arm reads each shipped snapshot's heading, headline metrics and the three
+    case rows, and requires every number the page prints to be the manifest's
+    value rounded to the places the page shows.  A directory missing either file
+    makes no claim and is skipped; the snapshots are immutable, so a finding
+    stays advisory.
+
+    ``vrq_counts`` is [snapshot(s) read, quote(s) read, matching its manifest,
+    disagreeing with it].
+    """
+    vrq_counts = vrq_counts if vrq_counts is not None else []
+    vrq_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    versions = os.path.join(repo, "benchmarks", "results", "versions")
+    if not os.path.isdir(versions):
+        return
+    try:
+        names = sorted(name for name in os.listdir(versions)
+                       if name.startswith("v") and os.path.isdir(os.path.join(versions, name)))
+    except OSError:
+        return
+    for name in names:
+        folder = os.path.join(versions, name)
+        page = os.path.join(folder, "README.md")
+        meta = os.path.join(folder, "manifest.json")
+        if not (os.path.isfile(page) and os.path.isfile(meta)):
+            continue
+        try:
+            with open(meta, encoding="utf-8", errors="replace") as f:
+                manifest = json.load(f)
+            with open(page, encoding="utf-8", errors="replace") as f:
+                text = f.read()
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        vrq_counts[0] += 1
+        quotes = []
+        head = _A263_HEAD.search(text)
+        if head:
+            want = "%s · run %s" % (manifest.get("version"), manifest.get("run_id"))
+            got = "%s · run %s" % (head.group(1), head.group(2))
+            quotes.append(("heading", got, want, got == want))
+        for found, label, key, digits in (
+                (_A263_PERF.search(text), "perf_index", "perf_index", 4),
+                (_A263_CUM.search(text), "cumulative", "cumulative", 3)):
+            if found is None or num(manifest.get(key)) is None:
+                continue
+            value = float(manifest[key])
+            quotes.append((label, found.group(1), "%.*f" % (digits, value),
+                           _a263_shows(found.group(1), value, digits)))
+        found = _A263_ACC.search(text)
+        if found:
+            want = manifest.get("accuracy")
+            quotes.append(("accuracy", found.group(1), str(want), str(found.group(1)) == str(want)))
+        found = _A263_CV.search(text)
+        if found and num(manifest.get("cv_max")) is not None:
+            value = float(manifest["cv_max"])
+            quotes.append(("cv_max", found.group(1), "%.2f" % value,
+                           _a263_shows(found.group(1), value, 2)))
+        cases = manifest.get("cases") if isinstance(manifest.get("cases"), dict) else {}
+        for row in _A263_ROW.finditer(text):
+            case = _A263_CASE[row.group(1)]
+            block = cases.get(case)
+            if not isinstance(block, dict):
+                continue
+            for shown, key, digits in ((row.group(2), "baseline", 2), (row.group(3), "candidate", 2),
+                                       (row.group(4), "ratio", 4)):
+                if num(block.get(key)) is None:
+                    continue
+                value = float(block[key])
+                label = "case %s %s" % (case, key)
+                quotes.append((label, shown, "%.*f" % (digits, value),
+                               _a263_shows(shown, value, digits)))
+        for label, shown, want, ok in quotes:
+            vrq_counts[1] += 1
+            if ok:
+                vrq_counts[2] += 1
+                continue
+            vrq_counts[3] += 1
+            add(rep, "versions", "WARN", "A263-version-readme-quote",
+                "%s/README.md prints its %s as %s, but the manifest beside it records %s; the page "
+                "above the artifact restates the numbers a reader trusts for this version, and a "
+                "paraphrase that disagrees with the manifest it describes leaves two records of one "
+                "release disagreeing -- the snapshot is immutable, so the finding stays advisory"
+                % (name, label, shown, want),
+                page, text[:0].count(chr(10)) + 1)
+
+
 def check_doc_version_citation(rep, paths, dvc_counts=None):
     """A262: a page that cites a version must cite one the archive ships.
 
@@ -25034,7 +25158,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         rcf_counts=None,
         rlt_counts=None,
         ssq_counts=None, rfc_counts=None, sfg_counts=None, sas_counts=None,
-        flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None):
+        flb_counts=None, fxs_counts=None, fcb_counts=None, dvc_counts=None,
+        vrq_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -25611,6 +25736,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_figure_legend_binding(rep, paths, flb_counts)
     check_figure_x_scale(rep, paths, fxs_counts)
     check_figure_canvas_bounds(rep, paths, fcb_counts)
+    check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
@@ -25780,6 +25906,7 @@ def main(argv=None):
     fxs_counts = []
     fcb_counts = []
     dvc_counts = []
+    vrq_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -26140,7 +26267,8 @@ def main(argv=None):
         flb_counts=flb_counts,
         fxs_counts=fxs_counts,
         fcb_counts=fcb_counts,
-        dvc_counts=dvc_counts)
+        dvc_counts=dvc_counts,
+        vrq_counts=vrq_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -26752,6 +26880,9 @@ def main(argv=None):
     print(f"doc-version-citation: {dvc_counts[0]} page(s) citing a version, {dvc_counts[1]} "
           f"citation(s) read, {dvc_counts[2]} resolving to a shipped snapshot, "
           f"{dvc_counts[3]} resolving to none")
+    print(f"version-readme-quote: {vrq_counts[0]} snapshot(s) read, {vrq_counts[1]} "
+          f"quote(s) read, {vrq_counts[2]} matching its manifest, "
+          f"{vrq_counts[3]} disagreeing with it")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
