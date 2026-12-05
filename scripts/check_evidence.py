@@ -17777,6 +17777,64 @@ def _a273_tags(node):
 A275_LEVELS = ("ERROR", "WARN")
 
 
+def check_line_source(rep, paths, flocx_counts=None):
+    """A279: a line number must be read out of the file the finding names.
+
+    A finding is rendered as ``path:line: message``, and the line comes from
+    ``loc(file, needle)`` -- usually the same variable handed to ``add`` as the
+    path.  Nothing compared the two: a call that names one artifact but reads
+    its line out of another renders a plausible offset in front of the wrong
+    file, so a reviewer who opens the reported line reads a different text than
+    the finding quotes and the location cannot be checked.  The arm parses this
+    module's own source and requires every ``loc`` used as a finding's line to
+    resolve against the file that finding names.
+
+    ``flocx_counts`` is [finding(s) whose line comes from loc, loc(s) reading
+    the named file, loc(s) reading another file].
+    """
+    flocx_counts = flocx_counts if flocx_counts is not None else []
+    flocx_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        for sub in ast.walk(node):
+            if not isinstance(sub, ast.Call):
+                continue
+            func = sub.func
+            if not (isinstance(func, ast.Name) and func.id == "add") or len(sub.args) < 7:
+                continue
+            line = sub.args[6]
+            if not (isinstance(line, ast.Call) and isinstance(line.func, ast.Name)
+                    and line.func.id == "loc" and line.args):
+                continue
+            flocx_counts[0] += 1
+            named = ast.unparse(sub.args[5]).strip()
+            read = ast.unparse(line.args[0]).strip()
+            if named == read:
+                flocx_counts[1] += 1
+                continue
+            flocx_counts[2] += 1
+            tag = sub.args[3]
+            tag = tag.value if isinstance(tag, ast.Constant) and isinstance(tag.value, str) else "?"
+            add(rep, "scripts", "ERROR", "A279-line-source",
+                "%s reports %s against %s but reads its line out of %s: the rendered offset "
+                "points into another file, so the quoted location cannot be opened"
+                % (node.name, tag, named or "?", read or "?"),
+                source, loc(source, "def %s(" % node.name) or ":1")
+
+
 def check_arm_docstring_id(rep, paths, fdoc_counts=None):
     """A278: a docstring must not name an arm the body does not report under.
 
@@ -26180,7 +26238,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         crr_counts=None, car_counts=None, cpr_counts=None,
         ccf_counts=None, tab_counts=None, tad_counts=None, aio_counts=None,
         floc_counts=None, flvl_counts=None, fmute_counts=None,
-        find_counts=None, fdoc_counts=None):
+        find_counts=None, fdoc_counts=None, flocx_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26772,6 +26830,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_arm_can_report(rep, paths, fmute_counts)
     check_arm_independence(rep, paths, find_counts)
     check_arm_docstring_id(rep, paths, fdoc_counts)
+    check_line_source(rep, paths, flocx_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26957,6 +27016,7 @@ def main(argv=None):
     fmute_counts = []
     find_counts = []
     fdoc_counts = []
+    flocx_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27334,7 +27394,8 @@ def main(argv=None):
         flvl_counts=flvl_counts,
         fmute_counts=fmute_counts,
         find_counts=find_counts,
-        fdoc_counts=fdoc_counts)
+        fdoc_counts=fdoc_counts,
+        flocx_counts=flocx_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27983,6 +28044,8 @@ def main(argv=None):
     print(f"arm-docstring-id: {fdoc_counts[0]} reporting arm(s), "
           f"{fdoc_counts[1]} docstring(s) naming an id they emit, "
           f"{fdoc_counts[2]} naming none")
+    print(f"line-source: {flocx_counts[0]} finding(s) with a loc, "
+          f"{flocx_counts[1]} reading the file they name, {flocx_counts[2]} reading another")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
