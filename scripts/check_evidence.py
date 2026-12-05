@@ -15425,6 +15425,86 @@ def check_proposal_cycle_identity(rep, paths, propcyc_counts=None):
             loc(os.path.join(directory, problems[0].split(" states ")[0]), '"run_id"'))
 
 
+def check_proposal_tests_added(rep, paths, proptest_counts=None):
+    """A177: the tests a proposal says it added must be the tests the suite gained.
+
+    A worker's ``landed`` block states ``tests_added``: how many tests the accepted
+    proposal put into the suite.  The cycle's own ``pytest.json`` records where the
+    suite started (``baseline``) and where it ended (``passed``), so the two numbers
+    of the same claim sit one tree apart -- the proposal says what it contributed, the
+    gate evidence says what the suite grew by -- and nothing compared them.  A worker
+    can under-count the tests it shipped, or claim tests another commit added, and
+    each document stays true on its own: A174 ties the block's commit and files to the
+    history, but not the size of the suite it changed.
+
+    Only a proposal whose block states an integer count and whose cycle has a
+    ``pytest.json`` stating both ends is judged; everything else predates the shape
+    and is skipped.  ``proptest_counts`` is [proposal(s) stating a count beside a
+    measured suite, claim(s) compared, disagreeing with the suite's growth].
+    """
+    proptest_counts = proptest_counts if proptest_counts is not None else []
+    proptest_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    proposals = os.path.join(repo, ".orchestrator", "proposals")
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(proposals) or not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(proposals)):
+        directory = os.path.join(proposals, name)
+        if not os.path.isdir(directory) or name == "tl":
+            continue
+        evidence = os.path.join(gates, name, "pytest.json")
+        if not os.path.isfile(evidence):
+            continue
+        try:
+            with open(evidence, encoding="utf-8") as f:
+                suite = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(suite, dict):
+            continue
+        baseline, passed = suite.get("baseline"), suite.get("passed")
+        if not isinstance(baseline, int) or not isinstance(passed, int):
+            continue
+        for fname in sorted(os.listdir(directory)):
+            if not fname.endswith(".json"):
+                continue
+            path = os.path.join(directory, fname)
+            if not os.path.isfile(path):
+                continue
+            try:
+                with open(path, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            landed = data.get("landed")
+            if not isinstance(landed, dict):
+                continue
+            stated = landed.get("tests_added")
+            if not isinstance(stated, int) or isinstance(stated, bool):
+                continue
+            proptest_counts[0] += 1
+            proptest_counts[1] += 1
+            grown = passed - baseline
+            if stated == grown:
+                continue
+            proptest_counts[2] += 1
+            add(rep, name, "WARN", "A177-proposal-tests-added",
+                "%s: the landed block says tests_added=%d and the cycle's pytest.json "
+                "grew the suite by %d (%d -> %d); the proposal states what it contributed "
+                "and the gate evidence states what the suite gained, and A174 ties the "
+                "block to its commit's files but not to the size of the suite it changed, "
+                "so a worker can under-count what it shipped or claim another commit's "
+                "tests while both documents stay true alone -- the drift stays advisory"
+                % (fname, stated, grown, baseline, passed),
+                path, loc(path, '"tests_added"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -17527,7 +17607,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tsaver_counts=None,
         propwork_counts=None,
         basesha_counts=None,
-        propcyc_counts=None):
+        propcyc_counts=None,
+        proptest_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -17997,6 +18078,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_proposal_landed_work(rep, paths, propwork_counts)
     check_base_sha_resolvable(rep, paths, basesha_counts)
     check_proposal_cycle_identity(rep, paths, propcyc_counts)
+    check_proposal_tests_added(rep, paths, proptest_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -18234,6 +18316,7 @@ def main(argv=None):
     propwork_counts = []
     basesha_counts = []
     propcyc_counts = []
+    proptest_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -18358,7 +18441,7 @@ def main(argv=None):
         accsum_counts=accsum_counts,
         artcyc_counts=artcyc_counts, tsaver_counts=tsaver_counts,
         propwork_counts=propwork_counts, basesha_counts=basesha_counts,
-        propcyc_counts=propcyc_counts)
+        propcyc_counts=propcyc_counts, proptest_counts=proptest_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -18782,6 +18865,9 @@ def main(argv=None):
     print(f"proposal-cycle-identity: {propcyc_counts[0]} proposal dir(s) read, "
           f"{propcyc_counts[1]} filing(s) naming a cycle, "
           f"{propcyc_counts[2]} filed under another number")
+    print(f"proposal-tests-added: {proptest_counts[0]} proposal(s) stating a test "
+          f"count beside a measured suite, {proptest_counts[1]} claim(s) compared, "
+          f"{proptest_counts[2]} disagreeing with the suite's growth")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
