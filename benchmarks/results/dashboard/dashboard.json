@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T09:41:52+0800",
+ "generated_at": "2026-12-05T09:52:08+0800",
  "git": {
-  "branch": "bench-dev-improved-094002-agent1",
-  "head_sha": "2be1ac2d",
-  "head_subject": "bench(094002): A181 version metrics table vs manifest"
+  "branch": "bench-dev-improved-095001-agent1",
+  "head_sha": "482e76dc",
+  "head_subject": "bench(095001): A182 tests and README count"
  },
  "summary": {
-  "cycles": 588,
+  "cycles": 589,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7067,6 +7067,18 @@
    "n": 588,
    "run_id": "094002",
    "created_at": "2026-12-05T09:41:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 589,
+   "run_id": "095001",
+   "created_at": "2026-12-05T09:52:05+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
