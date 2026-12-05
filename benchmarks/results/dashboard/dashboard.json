@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T07:56:05+0800",
+ "generated_at": "2026-12-05T08:01:04+0800",
  "git": {
-  "branch": "bench-dev-improved-075002-r2-agent1",
-  "head_sha": "cf410e69",
-  "head_subject": "bench(074001): ledger row, gate artifacts and dashboard refresh"
+  "branch": "bench-dev-improved-080001-agent1",
+  "head_sha": "a352383b",
+  "head_subject": "bench(080001): A171 pairs a record's accuracy summary with its certificate"
  },
  "summary": {
-  "cycles": 577,
+  "cycles": 578,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -6935,6 +6935,18 @@
    "n": 577,
    "run_id": "075002-r2",
    "created_at": "2026-12-05T07:55:35+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 578,
+   "run_id": "080001",
+   "created_at": "2026-12-05T08:01:03+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
