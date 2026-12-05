@@ -16250,6 +16250,105 @@ def check_raw_trace_summary(rep, paths, rawsum_counts=None):
             path, loc(path, '"summary"'))
 
 
+def check_step_decomposition(rep, paths, stepdec_counts=None):
+    """A186: a trace's step record must be the sum of the phases it reports.
+
+    Each ``{"type": "steps"}`` record in ``benchmarks/results/raw/*.jsonl`` holds
+    one entry per engine step: ``schedule_ms``, ``forward_ms``, ``postprocess_ms``
+    and the ``step_ms`` they are supposed to add up to, plus the phase flag and the
+    token count.  The timeline is what any reader opens when a run looks slow, and
+    nothing recomputed a single entry: A185 reads the summary line, A88 renders
+    ``RESULTS.md`` from it, and the per-step table in the docs is a hand-picked
+    excerpt.  A step whose total is not its parts -- a lost phase, a unit slip, a
+    hand-edited number -- reads exactly like a measured one and shifts any average
+    taken from the timeline.
+
+    A186 re-adds the three phases for every step and compares them to ``step_ms``
+    within one unit of the last printed digit of the total (float sums are not
+    exact); a step missing any of its parts is skipped rather than accused.  It
+    then checks the timeline against the trace: the steps' own ``step_ms`` sum
+    must fit inside the summary's ``wall_s`` converted to ms, since a run cannot
+    spend more time stepping than it took end to end.
+
+    ``stepdec_counts`` is [trace(s) read, claim(s) recomputed, claim(s) the trace
+    does not produce].
+    """
+    stepdec_counts = stepdec_counts if stepdec_counts is not None else []
+    stepdec_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    raw = os.path.join(repo, "benchmarks", "results", "raw")
+    if not os.path.isdir(raw):
+        return
+    for name in sorted(os.listdir(raw)):
+        if not name.endswith(".jsonl"):
+            continue
+        path = os.path.join(raw, name)
+        records = []
+        try:
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        item = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(item, dict):
+                        records.append(item)
+        except OSError:
+            continue
+        steps = []
+        for record in records:
+            if record.get("type") != "steps":
+                continue
+            kept = record.get("steps")
+            if isinstance(kept, list):
+                steps.extend(x for x in kept if isinstance(x, dict))
+        if not steps:
+            continue
+        stepdec_counts[0] += 1
+        problems, claims = [], 0
+        total_ms = 0.0
+        for entry in steps:
+            parts = [entry.get(k) for k in ("schedule_ms", "forward_ms", "postprocess_ms")]
+            total = entry.get("step_ms")
+            if not isinstance(total, (int, float)) or isinstance(total, bool):
+                continue
+            if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in parts):
+                continue
+            claims += 1
+            total_ms += float(total)
+            got = sum(float(v) for v in parts)
+            slack = max(_a185_ulp(total), 1e-3 * abs(float(total)))
+            if abs(got - float(total)) > slack:
+                problems.append("a step reports step_ms=%r but its own phases add to %.4f "
+                                "(schedule_ms=%r + forward_ms=%r + postprocess_ms=%r)"
+                                % (total, got, parts[0], parts[1], parts[2]))
+        summary = next((r for r in records if r.get("type") == "summary"), None)
+        wall = summary.get("wall_s") if isinstance(summary, dict) else None
+        if claims and isinstance(wall, (int, float)) and not isinstance(wall, bool) and wall:
+            claims += 1
+            budget = float(wall) * 1000.0
+            if total_ms > budget * (1.0 + 1e-3):
+                problems.append("the timeline's steps add to %.2f ms but the run's own "
+                                "wall_s=%r is %.2f ms" % (total_ms, wall, budget))
+        stepdec_counts[1] += claims
+        if not problems:
+            continue
+        stepdec_counts[2] += len(problems)
+        add(rep, "raw", "WARN", "A186-step-decomposition",
+            "benchmarks/results/raw/%s carries a step timeline its own fields do not add up "
+            "to -- %s; the per-step table is what a reader opens when a run looks slow, so a "
+            "total that is not its parts publishes a time the engine never spent -- the "
+            "drift stays advisory"
+            % (name, "; ".join(problems[:4])),
+            path, loc(path, '"steps"'))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -18361,7 +18460,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         tpchain_counts=None,
         docdec_counts=None,
         doclink_counts=None,
-        rawsum_counts=None):
+        rawsum_counts=None,
+        stepdec_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -18842,6 +18942,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_doc_links(rep, paths, doclink_counts)
     # A185 re-derives a trace file's summary from its own records.
     check_raw_trace_summary(rep, paths, rawsum_counts)
+    # A186 re-adds a trace's per-step phases and fits the timeline inside the run.
+    check_step_decomposition(rep, paths, stepdec_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
@@ -18932,6 +19034,7 @@ def main(argv=None):
     docdec_counts = []
     doclink_counts = []
     rawsum_counts = []
+    stepdec_counts = []
     versions_counts = []
     live_counts = []
     index_counts = []
@@ -19219,7 +19322,8 @@ def main(argv=None):
         tpchain_counts=tpchain_counts,
         docdec_counts=docdec_counts,
         doclink_counts=doclink_counts,
-        rawsum_counts=rawsum_counts)
+        rawsum_counts=rawsum_counts,
+        stepdec_counts=stepdec_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -19668,6 +19772,9 @@ def main(argv=None):
     print(f"raw-trace-summary: {rawsum_counts[0]} trace(s) read, "
           f"{rawsum_counts[1]} claim(s) recomputed, "
           f"{rawsum_counts[2]} the trace's own records do not produce")
+    print(f"step-decomposition: {stepdec_counts[0]} trace(s) read, "
+          f"{stepdec_counts[1]} claim(s) recomputed, "
+          f"{stepdec_counts[2]} the trace's own fields do not add up to")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
