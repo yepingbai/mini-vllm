@@ -17777,6 +17777,67 @@ def _a273_tags(node):
 A275_LEVELS = ("ERROR", "WARN")
 
 
+def check_arm_docstring_id(rep, paths, fdoc_counts=None):
+    """A278: a docstring must not name an arm the body does not report under.
+
+    Every arm opens with a docstring that leads with its own id -- ``A277: an
+    arm must stand on its own`` -- and that id is the one quoted in review, in
+    commit messages and in this file's findings.  Nothing re-read it against the
+    ``add`` tags the body actually emits, so a renamed or copy-pasted arm keeps
+    a docstring that promises a finding the code no longer produces, and the
+    reader of an id from the docstring lands on another arm's rows.  The arm
+    parses this module's own source and requires every reporting arm's docstring
+    to lead with an id that arm emits.
+
+    ``fdoc_counts`` is [reporting arm(s), docstring(s) naming an emitted id,
+    arm(s) whose docstring leads with no id].
+    """
+    fdoc_counts = fdoc_counts if fdoc_counts is not None else []
+    fdoc_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    source = os.path.join(repo, "scripts", "check_evidence.py")
+    if not os.path.isfile(source):
+        return
+    try:
+        with open(source, encoding="utf-8", errors="replace") as f:
+            tree = ast.parse(f.read())
+    except (OSError, SyntaxError, ValueError):
+        return
+    for node in tree.body:
+        if not (isinstance(node, ast.FunctionDef) and node.name.startswith("check_")):
+            continue
+        tags = _a273_tags(node)
+        emitted = []
+        for tag in tags:
+            match = _A273_ARM.match(tag)
+            if match and match.group(1) not in emitted:
+                emitted.append(match.group(1))
+        if not emitted:
+            continue
+        fdoc_counts[0] += 1
+        doc = (ast.get_docstring(node) or "").strip()
+        lead = _A273_ARM.match(doc)
+        if lead is None:
+            fdoc_counts[2] += 1
+            add(rep, "scripts", "WARN", "A278-arm-docstring-id",
+                "%s reports under %s but its docstring opens with no arm id, so the reader "
+                "cannot tell which arm the prose describes and the id must be read out of the "
+                "body -- the code is committed, so the finding stays advisory"
+                % (node.name, ", ".join(emitted)),
+                source, loc(source, "def %s(" % node.name) or ":1")
+        elif lead.group(1) in emitted:
+            fdoc_counts[1] += 1
+        else:
+            add(rep, "scripts", "ERROR", "A278-arm-docstring-id",
+                "%s opens with %s but its body only reports under %s: the docstring names an "
+                "arm whose rows this function never produces"
+                % (node.name, lead.group(1), ", ".join(emitted)),
+                source, loc(source, "def %s(" % node.name) or ":1")
+
+
 def check_arm_independence(rep, paths, find_counts=None):
     """A277: an arm must stand on its own.
 
@@ -26119,7 +26180,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         crr_counts=None, car_counts=None, cpr_counts=None,
         ccf_counts=None, tab_counts=None, tad_counts=None, aio_counts=None,
         floc_counts=None, flvl_counts=None, fmute_counts=None,
-        find_counts=None):
+        find_counts=None, fdoc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -26710,6 +26771,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_finding_level(rep, paths, flvl_counts)
     check_arm_can_report(rep, paths, fmute_counts)
     check_arm_independence(rep, paths, find_counts)
+    check_arm_docstring_id(rep, paths, fdoc_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -26894,6 +26956,7 @@ def main(argv=None):
     flvl_counts = []
     fmute_counts = []
     find_counts = []
+    fdoc_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -27270,7 +27333,8 @@ def main(argv=None):
         floc_counts=floc_counts,
         flvl_counts=flvl_counts,
         fmute_counts=fmute_counts,
-        find_counts=find_counts)
+        find_counts=find_counts,
+        fdoc_counts=fdoc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -27916,6 +27980,9 @@ def main(argv=None):
           f"{fmute_counts[1]} containing an add() call, {fmute_counts[2]} containing none")
     print(f"arm-independence: {find_counts[0]} check function(s), "
           f"{find_counts[1]} calling no other arm, {find_counts[2]} calling one")
+    print(f"arm-docstring-id: {fdoc_counts[0]} reporting arm(s), "
+          f"{fdoc_counts[1]} docstring(s) naming an id they emit, "
+          f"{fdoc_counts[2]} naming none")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
