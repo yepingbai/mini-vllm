@@ -17732,6 +17732,65 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_gate_record_branch(rep, paths, grbr_counts=None):
+    """A247: a gate record must name the bench-dev branch the cycle worked on.
+
+    Every cycle builds its work on ``bench-dev-improved-<run>-agent1`` and the record it
+    writes says which branch that was.  Nothing reads that field: the registry keys rows
+    by cycle, the ledger keys them by run_id, and no arm opens ``branch`` at all, so a
+    record can name ``prerelease`` or ``main`` as the branch it ran on and every check
+    stays green -- a row recording work attributed to the release branch itself.
+
+    The arm reads each ``no_gate.json`` that publishes a string ``branch`` and requires it
+    to start with ``bench-dev-improved-``, the only prefix a cycle may work under; a record
+    without the field makes no claim and is counted apart.  A tree with no ledger root and
+    no gate root stays silent, so the archive stays portable.
+
+    ``grbr_counts`` is [record(s) naming a branch, record(s) naming a bench-dev branch,
+    record(s) naming some other branch].
+    """
+    grbr_counts = grbr_counts if grbr_counts is not None else []
+    grbr_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    try:
+        names = sorted(os.listdir(gates))
+    except OSError:
+        return  # A10 speaks for a gate root that is gone
+    for name in names:
+        path = os.path.join(gates, name, "no_gate.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        branch = data.get("branch")
+        if not isinstance(branch, str) or not branch.strip():
+            continue
+        grbr_counts[0] += 1
+        if not branch.startswith("bench-dev-improved-"):
+            grbr_counts[2] += 1
+            add(rep, name, "WARN", "A247-gate-record-branch",
+                f"benchmarks/results/gates/{name}/no_gate.json says the cycle worked on "
+                f"{branch!r}, which is not a bench-dev-improved- branch; nothing reads that "
+                "field -- the registry keys rows by cycle and the ledger by run_id -- so a "
+                "row can attribute its work to the release branch or to main and every arm "
+                "stays green while the record itself contradicts the rule the cycle runs "
+                "under -- the record is immutable, so the miss stays advisory",
+                path, loc(path, '"branch"'))
+            continue
+        grbr_counts[1] += 1
+
+
 def check_ledger_gate_artifact_link(rep, paths, lgal_counts=None):
     """A246: the artifact a ledger row points at must be the run the row describes.
 
@@ -23818,7 +23877,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ngpar_counts=None,
         sres_counts=None,
         grlp_counts=None,
-        lgal_counts=None):
+        lgal_counts=None,
+        grbr_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -24380,6 +24440,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_suite_artifact_resolution(rep, paths, sres_counts)
     check_gate_round_list_pair(rep, paths, grlp_counts)
     check_ledger_gate_artifact_link(rep, paths, lgal_counts)
+    check_gate_record_branch(rep, paths, grbr_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -24532,6 +24593,7 @@ def main(argv=None):
     sres_counts = []
     grlp_counts = []
     lgal_counts = []
+    grbr_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -24876,7 +24938,8 @@ def main(argv=None):
         ngpar_counts=ngpar_counts,
         sres_counts=sres_counts,
         grlp_counts=grlp_counts,
-        lgal_counts=lgal_counts)
+        lgal_counts=lgal_counts,
+        grbr_counts=grbr_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -25446,6 +25509,8 @@ def main(argv=None):
     print(f"ledger-gate-artifact-link: {lgal_counts[0]} row(s) naming a relative artifact, "
           f"{lgal_counts[1]} that resolve to their own run, {lgal_counts[2]} whose file is gone, "
           f"{lgal_counts[3]} whose record describes another run")
+    print(f"gate-record-branch: {grbr_counts[0]} record(s) naming a branch, "
+          f"{grbr_counts[1]} naming a bench-dev branch, {grbr_counts[2]} naming some other branch")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
