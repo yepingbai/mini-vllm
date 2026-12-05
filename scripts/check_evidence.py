@@ -15699,6 +15699,100 @@ def check_quoted_accuracy_golden(rep, paths, accquote_counts=None):
                     path, loc(path, '"golden_sha256"'))
 
 
+def check_index_manifest_quote(rep, paths, idxman_counts=None):
+    """A180: the version index must quote the snapshot it points at.
+
+    ``versions/index.json`` is the table readers and the dashboard browse: one row per
+    release, carrying that release's ``perf_index``, ``cumulative``, run, candidate and
+    per-case numbers.  Each row is a copy of ``versions/vNNN/manifest.json`` and nothing
+    compared the two, so a row can keep an older number after a snapshot was corrected
+    -- the index says 1.09 while the manifest says 1.06 -- and both documents stay
+    internally consistent.  A126 multiplies the manifests' own chain and A13 binds the
+    manifest to its ledger row, so this is the one copy no arm re-reads.
+
+    ``idxman_counts`` is [index row(s) matched to a snapshot, field(s) compared,
+    field(s) the snapshot does not agree with].
+    """
+    idxman_counts = idxman_counts if idxman_counts is not None else []
+    idxman_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    vroot = os.path.join(repo, "benchmarks", "results", "versions")
+    index_path = os.path.join(vroot, "index.json")
+    if not os.path.isfile(index_path):
+        return
+    try:
+        with open(index_path, encoding="utf-8") as f:
+            index = json.load(f)
+    except (OSError, ValueError):
+        return
+    if not isinstance(index, dict) or not isinstance(index.get("versions"), list):
+        return
+    fields = ("perf_index", "cumulative", "run_id", "candidate_sha",
+              "proposal_id", "decision")
+    for entry in index["versions"]:
+        if not isinstance(entry, dict):
+            continue
+        name = entry.get("version")
+        if not isinstance(name, str):
+            continue
+        manifest_path = os.path.join(vroot, name, "manifest.json")
+        if not os.path.isfile(manifest_path):
+            continue
+        try:
+            with open(manifest_path, encoding="utf-8") as f:
+                manifest = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(manifest, dict):
+            continue
+        idxman_counts[0] += 1
+        problems, claims = [], 0
+        for field in fields:
+            if field not in entry or field not in manifest:
+                continue
+            claims += 1
+            left, right = entry[field], manifest[field]
+            if isinstance(left, (int, float)) and isinstance(right, (int, float)) \
+                    and not isinstance(left, bool) and not isinstance(right, bool):
+                if abs(float(left) - float(right)) > 1e-9 * max(1.0, abs(float(right))):
+                    problems.append("%s: index %.9g vs manifest %.9g"
+                                    % (field, float(left), float(right)))
+            elif left != right:
+                problems.append("%s: index %r vs manifest %r" % (field, left, right))
+        index_cases = entry.get("cases") if isinstance(entry.get("cases"), dict) else {}
+        manifest_cases = (manifest.get("cases")
+                          if isinstance(manifest.get("cases"), dict) else {})
+        for case, quoted in index_cases.items():
+            reference = manifest_cases.get(case)
+            if not isinstance(quoted, dict) or not isinstance(reference, dict):
+                continue
+            for field in ("baseline", "candidate", "ratio"):
+                if field not in quoted or field not in reference:
+                    continue
+                claims += 1
+                try:
+                    left, right = float(quoted[field]), float(reference[field])
+                except (TypeError, ValueError):
+                    continue
+                if abs(left - right) > 1e-9 * max(1.0, abs(right)):
+                    problems.append("%s.%s: index %.9g vs manifest %.9g"
+                                    % (case, field, left, right))
+        idxman_counts[1] += claims
+        if not problems:
+            continue
+        idxman_counts[2] += len(problems)
+        add(rep, name, "WARN", "A180-index-manifest-quote",
+            "%s: the index row and the snapshot it points at disagree -- %s; the index is "
+            "the copy a reader and the dashboard browse, and a row left behind after the "
+            "snapshot was corrected keeps both documents self-consistent, so the drift "
+            "stays advisory"
+            % (name, "; ".join(problems[:4])),
+            index_path, loc(index_path, '"%s"' % name))
+
+
 def check_basis_citations(rep, paths, basiscit_counts=None):
     """A113: the ledger rows a gate artifact cites must exist in the archive.
 
@@ -17804,7 +17898,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         propcyc_counts=None,
         proptest_counts=None,
         acccase_counts=None,
-        accquote_counts=None):
+        accquote_counts=None,
+        idxman_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -18223,7 +18318,6 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_suite_note_arithmetic(rep, paths, suitenote_counts)
     check_sibling_decision_agreement(rep, paths, sibdec_counts)
     check_bundle_ratio_arithmetic(rep, paths, bratio_counts)
-    check_cumulative_chain(rep, paths, cumchain_counts)
     check_new_tests_changed(rep, paths, ntchg_counts)
     check_primary_statistic(rep, paths, primstat_counts)
     check_ttft_p50_median(rep, paths, ttftmed_counts)
@@ -18277,6 +18371,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_proposal_tests_added(rep, paths, proptest_counts)
     check_accuracy_case_ledger(rep, paths, acccase_counts)
     check_quoted_accuracy_golden(rep, paths, accquote_counts)
+    check_index_manifest_quote(rep, paths, idxman_counts)
+    check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
     check_artifact_row_claim(rep, paths, rowclaim_counts)
     # A43 binds each frozen metrics.csv row to the case it names.
@@ -18517,6 +18613,7 @@ def main(argv=None):
     proptest_counts = []
     acccase_counts = []
     accquote_counts = []
+    idxman_counts = []
     regev_counts = []
     rep, scanned, skipped, known, frozen, bad = run(
         a.paths or None, a.since, a.baseline, require_scan=not a.paths,
@@ -18642,7 +18739,8 @@ def main(argv=None):
         artcyc_counts=artcyc_counts, tsaver_counts=tsaver_counts,
         propwork_counts=propwork_counts, basesha_counts=basesha_counts,
         propcyc_counts=propcyc_counts, proptest_counts=proptest_counts,
-        acccase_counts=acccase_counts, accquote_counts=accquote_counts)
+        acccase_counts=acccase_counts, accquote_counts=accquote_counts,
+        idxman_counts=idxman_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -19075,6 +19173,8 @@ def main(argv=None):
     print(f"quoted-accuracy-golden: {accquote_counts[0]} accuracy block(s) quoted outside "
           f"the certificate, {accquote_counts[1]} claim(s) re-derived, "
           f"{accquote_counts[2]} the golden does not support")
+    print(f"index-manifest-quote: {idxman_counts[0]} index row(s) matched to a snapshot, "
+          f"{idxman_counts[1]} field(s) compared, {idxman_counts[2]} disagreeing")
     print(f"sampling-contract: {sample_counts[0]} runner(s) read, "
           f"{sample_counts[1]} sampling value(s) compared with "
           f"docs/RELEASE_STANDARD.md and benchmarks/golden/golden.json, "
