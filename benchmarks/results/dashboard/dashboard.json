@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T09:12:57+0800",
+ "generated_at": "2026-12-05T09:22:23+0800",
  "git": {
-  "branch": "bench-dev-improved-091001-agent1",
-  "head_sha": "a3b70817",
-  "head_subject": "bench(091001): A178 accuracy certificate totals vs case list"
+  "branch": "bench-dev-improved-092002-agent1",
+  "head_sha": "12c1cff2",
+  "head_subject": "bench(092002): A179 quoted accuracy blocks vs the frozen golden"
  },
  "summary": {
-  "cycles": 585,
+  "cycles": 586,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7031,6 +7031,18 @@
    "n": 585,
    "run_id": "091001",
    "created_at": "2026-12-05T09:12:55+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 586,
+   "run_id": "092002",
+   "created_at": "2026-12-05T09:22:20+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

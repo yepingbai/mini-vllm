@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 585**
+- accepted / 总轮次：**11 / 586**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -607,6 +607,7 @@
 | 583 | `085001` | 2026-12-05T08:51:09 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: a worker's proposal must name the cycle whose directory holds it. A176 compares a run-id-shaped run_id with the folder name; numeric counters, timestamps and absent fields are skipped and tl is not a cycle. No threshold, golden byte or measurement path changed. |
 | 584 | `090002` | 2026-12-05T09:01:14 | rejected | 1.000 | — → — | — → — | — → — | None/None | one variable: the tests a proposal says it added must be the tests the suite gained. A177 requires landed.tests_added to equal pytest.json passed-baseline for the cycle; proposals without an integer count are skipped. No threshold, golden byte or measurement path changed. |
 | 585 | `091001` | 2026-12-05T09:12:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | one release-safety variable, no perf claim touched: an accuracy certificate's totals must match the cases it lists |
+| 586 | `092002` | 2026-12-05T09:22:20 | rejected | 1.000 | — → — | — → — | — → — | None/None | one release-safety variable, no perf claim touched: an accuracy block quoted inside another artifact must still be the frozen golden's |
 
 ## 读图规则
 
