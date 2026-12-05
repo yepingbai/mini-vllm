@@ -17732,6 +17732,83 @@ def _a230_round_cases(round_):
     return ratios
 
 
+def check_ledger_gate_artifact_link(rep, paths, lgal_counts=None):
+    """A246: the artifact a ledger row points at must be the run the row describes.
+
+    A row carries ``gate_artifact`` -- the record its numbers were read from.  A52 sets
+    the row's decision against that record and A241/A242 the two files inside the gate
+    directory, but the link itself is never followed: a row can point at a record of
+    another cycle, or at a path that is no longer in the tree, and every arm stays green
+    because each one compares values rather than resolving the pointer.
+
+    The arm follows each row's relative ``gate_artifact`` and requires the file to exist,
+    the record's ``kind`` to be the row's own ``kind``, and -- where the record publishes
+    one -- its ``cycle`` to be the row's ``run_id``.  A row whose path is absolute or
+    empty makes no claim about the archive (a temporary directory cannot be resolved from
+    a checkout) and is counted apart, as is a record that publishes no ``cycle``; a tree
+    with no ledger root stays silent, so the archive stays portable.
+
+    ``lgal_counts`` is [row(s) naming a relative artifact, row(s) that resolve to their
+    own run, row(s) whose file is gone, row(s) whose record describes another run].
+    """
+    lgal_counts = lgal_counts if lgal_counts is not None else []
+    lgal_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    try:
+        rows = sorted(glob.glob(os.path.join(root, "*.json")))
+    except OSError:
+        return
+    for path in rows:
+        try:
+            with open(path, encoding="utf-8") as f:
+                row = json.load(f)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        claimed = row.get("gate_artifact")
+        if not isinstance(claimed, str) or not claimed.strip():
+            continue
+        name = os.path.basename(path)[:-5]
+        if os.path.isabs(claimed):
+            continue  # a temporary path makes no claim about the archive
+        lgal_counts[0] += 1
+        target = os.path.normpath(os.path.join(repo, claimed.strip()))
+        if not os.path.isfile(target):
+            lgal_counts[2] += 1
+            add(rep, name, "WARN", "A246-ledger-gate-artifact-link",
+                f"benchmarks/ledger/{name}.json names {claimed!r} as the record its numbers "
+                "were read from, but that file is not in the checkout; the row now cites a "
+                "source nobody holding the archive can open, so the values it publishes "
+                "cannot be re-read -- the row is immutable, so the miss stays advisory",
+                path, loc(path, '"gate_artifact"'))
+            continue
+        try:
+            with open(target, encoding="utf-8") as f:
+                artifact = json.load(f)
+        except (OSError, ValueError):
+            artifact = None
+        split = []
+        if isinstance(artifact, dict):
+            if "kind" in artifact and artifact.get("kind") != row.get("kind"):
+                split.append(f"kind {artifact.get('kind')!r} vs {row.get('kind')!r}")
+            if "cycle" in artifact and str(artifact.get("cycle")) != str(row.get("run_id")):
+                split.append(f"cycle {artifact.get('cycle')!r} vs run_id {row.get('run_id')!r}")
+        if split:
+            lgal_counts[3] += 1
+            add(rep, name, "WARN", "A246-ledger-gate-artifact-link",
+                f"benchmarks/ledger/{name}.json points at {claimed!r}, but that record "
+                f"describes another run: {'; '.join(split)}; A52 compares the two decisions "
+                "while the pointer itself is never followed, so a row can borrow a "
+                "neighbouring cycle's record and still agree with it -- the row is "
+                "immutable, so the miss stays advisory", path, loc(path, '"gate_artifact"'))
+            continue
+        lgal_counts[1] += 1
+
+
 def check_gate_round_list_pair(rep, paths, grlp_counts=None):
     """A245: the two artifacts of one gate run must record the same rounds.
 
@@ -23740,7 +23817,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         gspair_counts=None,
         ngpar_counts=None,
         sres_counts=None,
-        grlp_counts=None):
+        grlp_counts=None,
+        lgal_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -24301,6 +24379,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_no_gate_parity(rep, paths, ngpar_counts)
     check_suite_artifact_resolution(rep, paths, sres_counts)
     check_gate_round_list_pair(rep, paths, grlp_counts)
+    check_ledger_gate_artifact_link(rep, paths, lgal_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
     check_cumulative_chain(rep, paths, cumchain_counts)
     # A42 binds a cycle's own artifact to the row count the archive held then.
@@ -24452,6 +24531,7 @@ def main(argv=None):
     ngpar_counts = []
     sres_counts = []
     grlp_counts = []
+    lgal_counts = []
     tracefrac_counts = []
     envelope_counts = []
     envgeo_counts = []
@@ -24795,7 +24875,8 @@ def main(argv=None):
         gspair_counts=gspair_counts,
         ngpar_counts=ngpar_counts,
         sres_counts=sres_counts,
-        grlp_counts=grlp_counts)
+        grlp_counts=grlp_counts,
+        lgal_counts=lgal_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -25362,6 +25443,9 @@ def main(argv=None):
     print(f"gate-round-list-pair: {grlp_counts[0]} directory(ies) keeping two round lists, "
           f"{grlp_counts[1]} that record the same rounds, {grlp_counts[2]} whose length differs, "
           f"{grlp_counts[3]} whose labels differ")
+    print(f"ledger-gate-artifact-link: {lgal_counts[0]} row(s) naming a relative artifact, "
+          f"{lgal_counts[1]} that resolve to their own run, {lgal_counts[2]} whose file is gone, "
+          f"{lgal_counts[3]} whose record describes another run")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
