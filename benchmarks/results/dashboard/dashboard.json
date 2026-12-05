@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T20:56:01+0800",
+ "generated_at": "2026-12-05T21:02:27+0800",
  "git": {
-  "branch": "bench-dev-improved-205454-agent1",
-  "head_sha": "57768629",
-  "head_subject": "bench(205454): A244 -- the artifact a record read its suite from must be the file in its own directory"
+  "branch": "bench-dev-improved-210057-agent1",
+  "head_sha": "5c04cfc2",
+  "head_subject": "bench(210057): A245 -- the two artifacts of one gate run must record the same rounds"
  },
  "summary": {
-  "cycles": 655,
+  "cycles": 656,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7871,6 +7871,18 @@
    "n": 655,
    "run_id": "205454",
    "created_at": "2026-12-05T20:55:58+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 656,
+   "run_id": "210057",
+   "created_at": "2026-12-05T21:02:26+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
