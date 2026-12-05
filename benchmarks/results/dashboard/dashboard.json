@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-05T19:24:50+0800",
+ "generated_at": "2026-12-05T19:35:17+0800",
  "git": {
-  "branch": "bench-dev-improved-192002-agent1",
-  "head_sha": "047188e3",
-  "head_subject": "check_evidence: A235 require a frozen version's snapshot not to predate its own record"
+  "branch": "bench-dev-improved-193002-r2-agent1",
+  "head_sha": "b19b4d4c",
+  "head_subject": "check_evidence: A236 bind a shipped pytest log's pass count to its artifact"
  },
  "summary": {
-  "cycles": 646,
+  "cycles": 647,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -7763,6 +7763,18 @@
    "n": 646,
    "run_id": "192002",
    "created_at": "2026-12-05T19:24:47+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 647,
+   "run_id": "193002-r2",
+   "created_at": "2026-12-05T19:35:13+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
