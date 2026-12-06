@@ -17912,6 +17912,92 @@ def _scalar_seq(node):
                         for item in node.elts))
 
 
+_A303_SKIP = ("results", "figs", "__pycache__")
+_A303_BROAD = ("Exception", "BaseException", "BaseExceptionGroup")
+
+
+def _handler_names(node):
+    """The type names one except clause lists, or [None] for a bare except."""
+    if node is None:
+        return [None]
+    if isinstance(node, ast.Tuple):
+        names = []
+        for item in node.elts:
+            names.extend(_handler_names(item))
+        return names
+    if isinstance(node, ast.Name):
+        return [node.id]
+    if isinstance(node, ast.Attribute):
+        return [node.attr]
+    return ["<expr>"]
+
+
+def check_except_order(rep, paths, feo_counts=None):
+    """A303: an except clause an earlier clause already covers can never run.
+
+    The handlers of one ``try`` are ordered by how much they catch, and each one promises
+    "this failure is mine to handle".  A clause that repeats an earlier type, or that follows
+    a ``BaseException`` / ``Exception`` / bare clause, promises the same thing about a failure
+    the earlier clause already took: the recovery code inside it is unreachable, so the
+    comment that describes it, the log line it would write and the cleanup it would do all
+    silently stop happening the moment the broad clause above it is added.  Nothing re-reads
+    the order.  The arm walks every ``try`` in ``scripts/``, ``benchmarks/`` and ``tests/``,
+    reads each handler's type names in clause order, and reports a clause whose name already
+    appeared above it or that sits below a broad clause; a bare ``except`` is broad for the
+    clauses after it, and a type the arm cannot name (a call, a subscript) counts as opaque
+    rather than guessed at.
+
+    ``feo_counts`` is [handler(s) checked, handler(s) that can still match, handler(s) an
+    earlier clause already covers].
+    """
+    feo_counts = feo_counts if feo_counts is not None else []
+    feo_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    sources = []
+    for folder in ("scripts", "benchmarks", "tests"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(repo, folder)):
+            dirnames[:] = sorted(d for d in dirnames if d not in _A303_SKIP)
+            for name in sorted(filenames):
+                if name.endswith(".py"):
+                    sources.append(os.path.join(dirpath, name))
+    for source in sources:
+        try:
+            with open(source, encoding="utf-8", errors="replace") as handle:
+                tree = ast.parse(handle.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Try):
+                continue
+            seen = []
+            broad_at = None
+            for handler in node.handlers:
+                feo_counts[0] += 1
+                shadowed = broad_at is not None
+                covered = None
+                for name in _handler_names(handler.type):
+                    if name in seen and covered is None:
+                        shadowed = True
+                        covered = name
+                    seen.append(name)
+                    if name is None or name in _A303_BROAD:
+                        broad_at = broad_at or handler.lineno
+                if shadowed:
+                    feo_counts[2] += 1
+                    add(rep, "scripts", "WARN", "A303-except-order",
+                        "the handler at line %d can never run: %s in the same try already catches "
+                        "everything it lists, so the recovery written here is dead -- order the "
+                        "clauses from narrow to broad, or drop this one"
+                        % (handler.lineno,
+                           ("the earlier clause naming %s" % covered) if covered
+                           else "a broad clause above it"), source, ":%d" % handler.lineno)
+                else:
+                    feo_counts[1] += 1
+
+
 def check_unpack_arity(rep, paths, fua_counts=None):
     """A302: an unpacking target must expect as many values as the literal carries.
 
@@ -27866,7 +27952,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         ffe_counts=None, fhp_counts=None,
         fev_counts=None, faar_counts=None,
         fen_counts=None, fpv_counts=None,
-        fua_counts=None):
+        fua_counts=None,
+        feo_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -28482,6 +28569,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_exception_name(rep, paths, fen_counts)
     check_format_percent(rep, paths, fpv_counts)
     check_unpack_arity(rep, paths, fua_counts)
+    check_except_order(rep, paths, feo_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -28691,6 +28779,7 @@ def main(argv=None):
     fen_counts = []
     fpv_counts = []
     fua_counts = []
+    feo_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -29092,7 +29181,8 @@ def main(argv=None):
         faar_counts=faar_counts,
         fen_counts=fen_counts,
         fpv_counts=fpv_counts,
-        fua_counts=fua_counts)
+        fua_counts=fua_counts,
+        feo_counts=feo_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -29789,6 +29879,8 @@ def main(argv=None):
           f"cover their specifiers, {fpv_counts[2]} that do not")
     print(f"unpack-arity: {fua_counts[0]} unpack(s) checked, {fua_counts[1]} the literal "
           f"fills, {fua_counts[2]} that it does not fill")
+    print(f"except-order: {feo_counts[0]} handler(s) checked, {feo_counts[1]} still match, "
+          f"{feo_counts[2]} an earlier clause already covers")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
