@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T17:55:06+0800",
+ "generated_at": "2026-12-06T17:57:53+0800",
  "git": {
-  "branch": "bench-dev-improved-174237-agent1",
-  "head_sha": "f9ab49e6",
-  "head_subject": "cycle 171001-r4: registry refresh after the withdrawal"
+  "branch": "bench-dev-improved-175629-agent1",
+  "head_sha": "deb7958d",
+  "head_subject": "cycle 174237: §6.1 sigma distance made the arithmetic of the 1.5%-2.1% SD band"
  },
  "summary": {
-  "cycles": 742,
+  "cycles": 743,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8915,6 +8915,18 @@
    "n": 742,
    "run_id": "174237",
    "created_at": "2026-12-06T17:47:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 743,
+   "run_id": "175629",
+   "created_at": "2026-12-06T17:59:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

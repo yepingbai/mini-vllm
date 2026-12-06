@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "175629-mde-range-arithmetic",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "deb7958d",
+ "branch": "bench-dev-improved-175629-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_NULL_RECALIBRATION.md",
+  "benchmarks/ledger/175629.json",
+  "benchmarks/results/gates/175629/no_gate.json",
+  "benchmarks/results/gates/175629/proposals_decision.json",
+  "benchmarks/results/gates/175629/pytest.json",
+  ".orchestrator/proposals/175629/"
+ ],
+ "cycle": "175629",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the MDE range must be the multiplication of the SD band the document measures by the 2.927 factor it names). §1 was still mixing rounded and exact SD ends after 165227 fixed the sigma distances. Arithmetic: 2.927 x 1.58 = 4.62, 2.927 x 2.06 = 6.03. Doc-only: no test references the document, the 26 doc-reading tests re-run green, suite still collects 4489, check_evidence stays 0 errors / 386 warnings.",
+ "one_variable": "mde-range-arithmetic",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/175629/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. ANALYSIS_NULL_RECALIBRATION.md §1 quoted MDE90 as 4.4%-6.0%, which takes its lower end from the rounded 1.5% SD and its upper end from the measured 2.06%, so the range was two different bands in one pair; with the SD band §4 measures (1.58%-2.06%) the product is 2.927 x 1.58% = 4.62% to 2.927 x 2.06% = 6.03%, i.e. 4.6%-6.0%, and the sentence now shows the multiplication. No inference path is touched, perf_index pinned to 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/175629/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; 26 doc-reading tests re-run green, suite still collects 4489",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat deb7958d..HEAD lists docs/ANALYSIS_NULL_RECALIBRATION.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}
