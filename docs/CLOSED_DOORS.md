@@ -51,7 +51,8 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
   `null`/`{}` 的轮次也记了绿点。ledger 只追加、不得回改，故以派生表
   `benchmarks/results/GATE_REGISTRY.md`（`scripts/gate_registry.py` 生成，`--check` 逐字节比对，
   `tests/test_gate_registry.py` 钉住）为准：这 23 条是 `recorded_g4=true` / `structural_g4=—`，
-  **不算 G4 通过**；可引用的绿点只有 24 条 `measured_clean`。0 条有 `metrics` 的条目改变判定，
+  **不算 G4 通过**；可引用的绿点以该表「汇总」的 `measured_clean` 行为准（写这条时是 24 条，这一行只增不减，
+  别当定值引用）。0 条有 `metrics` 的条目改变判定，
   0 条 true→false。此后任何新条目再记 `G4=true` 而 `metrics` 为空，`--check` 与测试直接失败。
 - **DD1-E1：#1 的 `1.0397*` 与由它推出的「结构上永远过不了线」（ceil 与结论作废，门仍关）**：
   两处错。**(a) 拼接**：12.2 ms 是 `091006` attn-kv 提案里 588 MB/step ÷ ≈48 GB/s 的**投影**，
