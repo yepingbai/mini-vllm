@@ -43,7 +43,7 @@ Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 A8 refuses a named path that does not exist and A9 a whole-archive root that
 yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
-import argparse, ast, bisect, builtins, csv, datetime, glob, hashlib, html as _html, json, math, os, platform, random, re, statistics, subprocess, sys, time
+import argparse, ast, bisect, builtins, codecs, csv, datetime, glob, hashlib, html as _html, json, math, os, platform, random, re, statistics, subprocess, sys, time
 GEN2, BAR = "180002", 1.03
 # A15: the sentinel an operator/run_gate writes while a gate dir is being staged.
 # It is a DECLARATION that the dir is not evidence yet; it is only honoured when no
@@ -17932,6 +17932,76 @@ def _handler_names(node):
     return ["<expr>"]
 
 
+_A305_SKIP = ("results", "figs", "__pycache__")
+
+
+def _encoding_literals(tree):
+    """Every string literal handed to a keyword argument named ``encoding``, with its node."""
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        for keyword in node.keywords:
+            if keyword.arg != "encoding":
+                continue
+            value = keyword.value
+            if isinstance(value, ast.Constant) and isinstance(value.value, str):
+                found.append((node, value.value))
+    return found
+
+
+def check_encoding_name(rep, paths, fec_counts=None):
+    """A305: a literal codec name must be one Python can look up.
+
+    ``open(path, encoding="utf-8")`` reads the file with the codec the literal names, and the
+    only thing that ever checks the name is the call itself, at the moment it runs: a typo
+    (``"utf8x"``, ``"utf-16le "``) raises ``LookupError`` on the first read, not at import, so
+    a mistyped name in a rarely taken branch is invisible until that branch is taken.  The
+    name is a claim about the standard library's codec registry and nothing re-resolves it.
+    The arm walks every call in ``scripts/``, ``benchmarks/`` and ``tests/``, collects the
+    string literals passed to a keyword argument named ``encoding``, and reports each one that
+    ``codecs.lookup`` refuses.  A value that is a name, an attribute or an f-string could be
+    anything at runtime and is another statement's value, so it stays out of scope; only the
+    literal shape is reported, because only there is the claim checkable without running the
+    line.
+
+    ``fec_counts`` is [file(s) read, encoding literal(s) found, literal(s) that do not resolve].
+    """
+    fec_counts = fec_counts if fec_counts is not None else []
+    fec_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    sources = []
+    for folder in ("scripts", "benchmarks", "tests"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(repo, folder)):
+            dirnames[:] = sorted(d for d in dirnames if d not in _A305_SKIP)
+            for name in sorted(filenames):
+                if name.endswith(".py"):
+                    sources.append(os.path.join(dirpath, name))
+    for source in sources:
+        try:
+            with open(source, encoding="utf-8", errors="replace") as handle:
+                tree = ast.parse(handle.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        fec_counts[0] += 1
+        for node, codec in _encoding_literals(tree):
+            fec_counts[1] += 1
+            try:
+                codecs.lookup(codec)
+            except (LookupError, ValueError):
+                fec_counts[2] += 1
+                add(rep, "scripts", "WARN", "A305-encoding-name",
+                    "the call at line %d asks for encoding %r, which no codec in the standard "
+                    "library answers to: the name is only resolved when this line runs, so a "
+                    "typo here stays invisible until the branch is taken and then raises "
+                    "LookupError instead of reading the file -- use a name codecs.lookup "
+                    "accepts" % (node.lineno, codec),
+                    source, ":%d" % node.lineno)
+
+
 _A304_SKIP = ("results", "figs", "__pycache__")
 
 
@@ -28026,7 +28096,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fev_counts=None, faar_counts=None,
         fen_counts=None, fpv_counts=None,
         fua_counts=None,
-        feo_counts=None, fpj_counts=None):
+        feo_counts=None, fpj_counts=None, fec_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -28644,6 +28714,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_unpack_arity(rep, paths, fua_counts)
     check_except_order(rep, paths, feo_counts)
     check_path_join(rep, paths, fpj_counts)
+    check_encoding_name(rep, paths, fec_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -28855,6 +28926,7 @@ def main(argv=None):
     fua_counts = []
     feo_counts = []
     fpj_counts = []
+    fec_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -29258,7 +29330,8 @@ def main(argv=None):
         fpv_counts=fpv_counts,
         fua_counts=fua_counts,
         feo_counts=feo_counts,
-        fpj_counts=fpj_counts)
+        fpj_counts=fpj_counts,
+        fec_counts=fec_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -29959,6 +30032,8 @@ def main(argv=None):
           f"{feo_counts[2]} an earlier clause already covers")
     print(f"path-join: {fpj_counts[0]} join(s) checked, {fpj_counts[1]} whose parts all "
           f"extend the path, {fpj_counts[2]} with an absolute part after the first")
+    print(f"encoding-name: {fec_counts[0]} file(s) read, {fec_counts[1]} encoding literal(s) "
+          f"found, {fec_counts[2]} that do not resolve")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
