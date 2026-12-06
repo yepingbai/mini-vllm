@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T04:18:06+0800",
+ "generated_at": "2026-12-07T04:36:12+0800",
  "git": {
-  "branch": "bench-dev-improved-041740-agent1",
-  "head_sha": "158e408c",
-  "head_subject": "docs(gate-calibration): re-point the 1.03/1.05 citation off a blank line (035944)"
+  "branch": "bench-dev-improved-043540-agent1",
+  "head_sha": "a330ff11",
+  "head_subject": "docs(release-standard): re-point the consistency-rule pins off unrelated code (041740)"
  },
  "summary": {
-  "cycles": 781,
+  "cycles": 782,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9383,6 +9383,18 @@
    "n": 781,
    "run_id": "041740",
    "created_at": "2026-12-07T04:17:40+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 782,
+   "run_id": "043540",
+   "created_at": "2026-12-07T04:35:40+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
