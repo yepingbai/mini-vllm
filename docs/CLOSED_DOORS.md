@@ -116,10 +116,12 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
   `SamplingParams.__post_init__` 拒绝，而 schema 与 sampler kernel（`_apply_top_k` 的 `top_k <= 0`）
   都当它是"关闭"，全栈只在 0 这一个值上互相矛盾；(b) README:26/195/246 宣传的 `min_tokens`
   在两个请求模型里都没声明，pydantic `extra=allow` 把它收进 `model_extra` 后丢弃，
-  HTTP 传 `min_tokens=8` 静默 no-op（`scheduler.py:152` 其实早就实现了它）。
-  143001 修：`top_k==0 → -1` 归一化（`< -1` 仍拒）、两个模型加 `min_tokens: int = Field(default=0, ge=0)`
-  并在 `_build_sampling_params` 透传。门禁惰性（采样参数不进门禁路径；gate 是 greedy，`model_runner.py:527`
-  已强制 -1）。
+  HTTP 传 `min_tokens=8` 静默 no-op（`scheduler.py:178-179` 的 `_finish_reason()` 其实早就实现了它：
+  计数没到 `params.min_tokens` 就不返回 `stop`）。
+  143001 修：`top_k==0 → -1` 归一化（`< -1` 仍拒，`sampling_params.py:125-126`）、两个模型加
+  `min_tokens: int = Field(default=0, ge=0)`（`protocol.py:19`、`:63`）并在 `api_server.py:165` 的
+  `_build_sampling_params` 透传。门禁惰性（采样参数不进门禁路径；gate 是 greedy，`model_runner.py:577`
+  的 `prepare_sample()` 已把 `top_k` 覆盖成 -1、`top_p` 覆盖成 1.0）。
 - **流式 `include_usage` 记账错误（141216 corr-141 登记 / 142146 corr-142；142146 已修，两条都落地）**：
   `/v1/completions` 每个 choice 各发一个 usage chunk，`/v1/chat/completions` 把 usage 挂在带 choice 的
   chunk 上；`n>1` 时 prompt_tokens 被重复计 n 次，且与非流式响应自相矛盾（实测 chat n=2：
