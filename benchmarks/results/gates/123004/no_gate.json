@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "none -- no lane survived measurement inside the timebox",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "1bf43e9c",
+ "branch": "bench-dev-improved-123004-agent1",
+ "changed_files": [
+  "benchmarks/ledger/123004.json",
+  "benchmarks/results/gates/123004/no_gate.json",
+  "benchmarks/results/gates/123004/proposals_decision.json",
+  "benchmarks/results/gates/123004/pytest.json",
+  ".orchestrator/proposals/123004/"
+ ],
+ "cycle": "123004",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety cycle that ran out of its construction box while measuring: eight candidate universes were measured and every one died on the measurement, so nothing was built. Archive unchanged apart from this row at 729 rows with 0 errors; the suite is unchanged at 4419 passed.",
+ "one_variable": "none built. Eight candidate lanes were measured and each turned out to be empty, unclosed or a rename.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 0,
+  "filed": 8,
+  "record": ".orchestrator/proposals/123004/proposals.json"
+ },
+ "reason": "construction timeout: no proposal survived measurement, so no code was written and the evidence archive is unchanged apart from this row. Eight candidate universes were measured and each died on the measurement, in order: (1) a gate artifact's proposals.approved / proposals.filed against the record it points at -- 608 of 622 records are gone (.orchestrator is not tracked), so the closure resolves on 14 artifacts only and cannot be stated as an invariant over the archive; (2) an accepted ledger row must carry gates.G6_merge -- 11 accepted rows predate the gates dict, so the invariant would open with eleven advisories and say nothing about this tree; (3) tl_approval 'APPROVED:<id>' against the row's own proposal_id -- 19 rows disagree, all of them older than the proposal-id scheme (e.g. APPROVED:prefill_widen_scope beside prefill-004224), so the universe is a rename, not a defect; (4) a gate artifact's approved_proposal against the ledger row's proposal_id -- 586 rows resolve and 231 disagree because half the archive stores the claim sentence in that field; the field changed meaning mid-archive; (5) the stdlib constructors that consume a literal (bytes.fromhex, UUID, ip_address, Decimal, fromisoformat, strptime, b64decode, open's mode) -- 1 site in the whole tree (a valid open mode), so the arm would guard a single literal; (6) a glob/iglob/rglob pattern of literals -- 57 patterns, every one joined to a directory chosen at run time, so the pattern asserts nothing about this tree; (7) a parametrize name list against its row arity -- 59 sites, 0 mismatches; (8) a docs heading that skips a level -- 351 headings, 0 jumps.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/123004/pytest.json",
+  "baseline": 4419,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-123004-agent1: 4419 passed, unchanged -- this cycle wrote no code, only artifacts.",
+  "passed": true,
+  "raw": "4419 passed, 1 warning"
+ },
+ "timed_path_proof": "No code was written at all this cycle: git status --porcelain shows only benchmarks/results/gates/123004/, .orchestrator/ and (after publish) the regenerated derived artifacts and the ledger row. Nothing under vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched",
+ "timed_path_untouched": true
+}
