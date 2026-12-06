@@ -17932,6 +17932,86 @@ def _handler_names(node):
     return ["<expr>"]
 
 
+_A310_SKIP = ("results", "figs", "__pycache__", ".git", "versions", "node_modules")
+_A310_TOKEN = re.compile(r"`(\d{6}(?:-r\d)?)`")
+
+
+def _cited_cycle_ids(text):
+    """Yield (line number, cited id) for every backticked cycle id in a document."""
+    for number, line in enumerate(text.splitlines(), 1):
+        for match in _A310_TOKEN.finditer(line):
+            yield number, match.group(1)
+
+
+def _known_cycle_ids(repo):
+    """Return (ledger run ids, branch names) -- the two places a cycle id is defined."""
+    ids = set()
+    ledger = os.path.join(repo, "benchmarks", "ledger")
+    if os.path.isdir(ledger):
+        for name in sorted(os.listdir(ledger)):
+            if name.endswith(".json"):
+                ids.add(name[:-5])
+    branches = []
+    try:
+        done = subprocess.run(["git", "-C", repo, "for-each-ref", "--format=%(refname:short)",
+                               "refs/heads"], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        done = None
+    if done is not None and done.returncode == 0:
+        branches = done.stdout.split()
+    return ids, branches
+
+
+def check_doc_cycle_id(rep, paths, dci_counts=None):
+    """A310: a document that cites a cycle id must cite one the archive holds.
+
+    Prose in ``docs/`` names cycles by their six-digit run id -- "the landed perf_index was
+    1.0436 (``172115``)", "the patch for ``195706`` no longer applies".  Every one of those
+    citations is a pointer: the reader follows the id to ``benchmarks/ledger/<id>.json`` for the
+    row, or to ``bench-dev-improved-<id>-agent1`` for the branch the work sat on.  Nothing
+    re-reads the id in between, so a mistyped or renamed cycle keeps pointing at nothing while
+    the sentence around it keeps its shape: the number it quotes is then checkable only in the
+    prose that quotes it.  The arm walks every ``*.md`` in the repository, takes each backticked
+    six-digit token (optionally with a ``-rN`` retry suffix), and asks the two authorities the
+    citation means -- the ledger rows and the local branches -- whether anything holds that id.
+    A token that is not exactly six digits is another statement's value and is out of scope, and
+    a repository git refuses to read resolves nothing rather than guessing.
+
+    ``dci_counts`` is [document(s) read, cycle id citation(s) read, citation(s) nothing holds].
+    """
+    dci_counts = dci_counts if dci_counts is not None else []
+    dci_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    docs = []
+    for dirpath, dirnames, filenames in os.walk(repo):
+        dirnames[:] = sorted(d for d in dirnames if d not in _A310_SKIP)
+        for name in sorted(filenames):
+            if name.endswith(".md"):
+                docs.append(os.path.join(dirpath, name))
+    ids, branches = _known_cycle_ids(repo)
+    for doc in docs:
+        try:
+            with open(doc, encoding="utf-8", errors="replace") as handle:
+                text = handle.read()
+        except OSError:
+            continue
+        dci_counts[0] += 1
+        for number, cited in _cited_cycle_ids(text):
+            dci_counts[1] += 1
+            if cited in ids or any(cited in branch for branch in branches):
+                continue
+            dci_counts[2] += 1
+            add(rep, "docs", "WARN", "A310-doc-cycle-id",
+                "the document cites `%s` as a cycle, but no ledger row and no branch in this "
+                "repository holds that id: a reader who follows the citation arrives at nothing, "
+                "so the number quoted beside it is checkable only in the prose that quotes it -- "
+                "a mistyped or renamed cycle reads exactly like a good citation" % cited,
+                doc, ":%d" % number)
+
+
 _A309_ARTIFACTS = ("no_gate.json", "comparison.json")
 
 
@@ -28430,7 +28510,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fen_counts=None, fpv_counts=None,
         fua_counts=None,
         feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None,
-        rxc_counts=None, mdt_counts=None, gbs_counts=None):
+        rxc_counts=None, mdt_counts=None, gbs_counts=None, dci_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -29053,6 +29133,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_regex_literal(rep, paths, rxc_counts)
     check_markdown_table(rep, paths, mdt_counts)
     check_gate_base_sha(rep, paths, gbs_counts)
+    check_doc_cycle_id(rep, paths, dci_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -29269,6 +29350,7 @@ def main(argv=None):
     rxc_counts = []
     mdt_counts = []
     gbs_counts = []
+    dci_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -29677,7 +29759,8 @@ def main(argv=None):
         lto_counts=lto_counts,
         rxc_counts=rxc_counts,
         mdt_counts=mdt_counts,
-        gbs_counts=gbs_counts)
+        gbs_counts=gbs_counts,
+        dci_counts=dci_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -30388,6 +30471,8 @@ def main(argv=None):
           f"{mdt_counts[2]} whose cell count differs from the header")
     print(f"gate-base-sha: {gbs_counts[0]} artifact(s) read, {gbs_counts[1]} base_sha(s) the repo "
           f"holds, {gbs_counts[2]} it does not")
+    print(f"doc-cycle-id: {dci_counts[0]} document(s) read, {dci_counts[1]} cycle id citation(s), "
+          f"{dci_counts[2]} nothing holds")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
