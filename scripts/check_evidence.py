@@ -18148,6 +18148,68 @@ def check_commit_cycle_citation(rep, paths, ccc_counts=None):
             % (sha[:12], id_), os.path.join(repo, ".git"), "")
 
 
+def _local_branches(repo):
+    """Return the set of local branch names, or None when git refuses to read the repository."""
+    try:
+        done = subprocess.run(["git", "-C", repo, "for-each-ref", "--format=%(refname:short)",
+                               "refs/heads"], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if done.returncode != 0:
+        return None
+    return set(done.stdout.split())
+
+
+def check_ledger_branch_present(rep, paths, lbp_counts=None):
+    """A313: the branch a ledger row names must still exist in the repository.
+
+    A row's ``branch`` field is a pointer, not a note: the runbook says the cycle keeps its
+    branch and releases only the lock, so a reader who wants the commits behind a row follows
+    that name.  Nothing re-reads it, so a branch that is merged and then deleted -- or renamed
+    -- leaves the row pointing at nothing while its decision, its counts and its artifact stay
+    exactly as they were.  The row is append-only, so the arm reports the miss instead of
+    touching it: the reader is told the pointer is stale rather than being sent to a name the
+    repository no longer holds.
+
+    ``lbp_counts`` is [row(s) read, cycle branch(es) named, branch(es) the repository does not
+    hold].
+    """
+    lbp_counts = lbp_counts if lbp_counts is not None else []
+    lbp_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None or not os.path.isdir(root):
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    branches = _local_branches(repo)
+    if branches is None:
+        return
+    for name in sorted(os.listdir(root)):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(root, name)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                row = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        lbp_counts[0] += 1
+        branch = row.get("branch") or ""
+        if _branch_stamp(branch) is None:
+            continue
+        lbp_counts[1] += 1
+        if branch in branches:
+            continue
+        lbp_counts[2] += 1
+        run_id = row.get("run_id") or name[:-5]
+        add(rep, "ledger", "WARN", "A313-ledger-branch-present",
+            "ledger row %s names branch %s, which the repository no longer holds: the row's "
+            "pointer to the commits behind it resolves to nothing, so a reader who follows it "
+            "cannot tell a merged-and-deleted branch from a name that never existed"
+            % (run_id, branch), path, "")
+
+
 _A309_ARTIFACTS = ("no_gate.json", "comparison.json")
 
 
@@ -28647,7 +28709,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fua_counts=None,
         feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None,
         rxc_counts=None, mdt_counts=None, gbs_counts=None, dci_counts=None,
-        lbs_counts=None, ccc_counts=None):
+        lbs_counts=None, ccc_counts=None,
+        lbp_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -29273,6 +29336,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_doc_cycle_id(rep, paths, dci_counts)
     check_ledger_branch_stamp(rep, paths, lbs_counts)
     check_commit_cycle_citation(rep, paths, ccc_counts)
+    check_ledger_branch_present(rep, paths, lbp_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -29492,6 +29556,7 @@ def main(argv=None):
     dci_counts = []
     lbs_counts = []
     ccc_counts = []
+    lbp_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -29903,7 +29968,8 @@ def main(argv=None):
         gbs_counts=gbs_counts,
         dci_counts=dci_counts,
         lbs_counts=lbs_counts,
-        ccc_counts=ccc_counts)
+        ccc_counts=ccc_counts,
+        lbp_counts=lbp_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -30620,6 +30686,8 @@ def main(argv=None):
           f"branch(es) named, {lbs_counts[2]} whose stamp is not the row's")
     print(f"commit-cycle: {ccc_counts[0]} commit(s) read, {ccc_counts[1]} cycle "
           f"citation(s), {ccc_counts[2]} nothing holds")
+    print(f"ledger-branch-present: {lbp_counts[0]} row(s) read, {lbp_counts[1]} cycle "
+          f"branch(es) named, {lbp_counts[2]} the repository does not hold")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
