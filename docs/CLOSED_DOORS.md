@@ -240,7 +240,7 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
 
 ## 已登记但**不**在本轮修的测量口径问题（各自需要单独提案）
 
-- `docs/RELEASE_STANDARD.md:217`（阈值表行；`:201` 是估计量定义，不是这条规则）要求"每一轮 geomean > 1.0"，而 `scripts/run_gate.py:243-248`
+- `docs/RELEASE_STANDARD.md:243`（§4.4 阈值表里「每个 round 的几何均值」那一行；`:227-233` 是 `perf_index` 的定义，不是这条规则）要求"每一轮 geomean > 1.0"，而 `scripts/run_gate.py:434-448`（判定在 `:446`）
   实际只要求 `median(round perf_index) > 1.0`；代码是更弱的规则。任何 P(pass|no change) 都必须
   说明按哪条算。修它要改门禁语义，属于单独提案，本轮不动。
 - 估计量：pooled-median 的空分布 sd 2.6pp vs per-round 配对 geomean 1.9pp（115006

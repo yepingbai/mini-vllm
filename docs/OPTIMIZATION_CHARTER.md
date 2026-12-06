@@ -90,7 +90,7 @@ main                         ← 人工 release only；自动化永不直接写
   程，每轮每侧采 2 个样本）；取全部样本中位数；CV > 8% 判噪声并直接拒绝
   （门禁无自动重测；要重测必须人工重跑）。
 - 复现性：每个 round 单独算几何均值；规范要求**全部** >1.0，但门禁实现只查
-  `median(round perf_index) > 1.0`（`scripts/run_gate.py:243-248`），传 `--no-consistency`
+  `median(round perf_index) > 1.0`（`scripts/run_gate.py:434-448`，判定在 `:446`），传 `--no-consistency`
   可整条跳过。收紧到"全部"属于改门禁语义，需单独提案。
 - 详细门禁见 [`RELEASE_STANDARD.md`](RELEASE_STANDARD.md)。
 
