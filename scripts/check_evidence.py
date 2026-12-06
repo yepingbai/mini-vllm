@@ -17893,6 +17893,106 @@ def _raised_names(node):
     return []
 
 
+_A301_SKIP = ("results", "figs", "__pycache__")
+_A301_SPEC = re.compile(r"%(?:\(([^)]*)\))?[-#0 +]*\d*(?:\.\d+)?[diouxXeEfFgGcrsa%]")
+
+
+def _percent_specs(text):
+    """The conversion specifiers a field does not already escape."""
+    return [m for m in _A301_SPEC.finditer(text) if m.group(0) != "%%"]
+
+
+def check_format_percent(rep, paths, fpv_counts=None):
+    """A301: a %-format string must receive exactly the values its specifiers name.
+
+    ``"%d specifier(s) vs %d value(s)" % (a, b)`` states twice how many values follow,
+    once in the literal and once in the tuple, and the two counts only agree until
+    somebody edits one of them: one specifier too few and the extra value is silently
+    dropped, one too many and the writer raises at the moment it tries to report the
+    problem.  The named form is the same claim one level down -- ``"%s: %(reason)s"``
+    with a dict that lost its ``reason`` key promises a field the payload no longer has.
+    Several arms already read ``str.format`` calls, and this is the operator beside it:
+    the arm walks every ``%`` on a literal with at least one specifier, requires the
+    specifiers to be either all positional or all named (a mixture cannot be satisfied
+    at all), and then binds the right-hand side -- a tuple literal against the positional
+    count, a dict literal against the names -- and reports the site where the two disagree.
+    A right-hand side that is not a literal of the matching shape is another statement's
+    value and stays out of scope, so the arm under-reports rather than guessing.
+
+    ``fpv_counts`` is [site(s) checked, site(s) whose values cover the specifiers,
+    site(s) that do not].
+    """
+    fpv_counts = fpv_counts if fpv_counts is not None else []
+    fpv_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    sources = []
+    for folder in ("scripts", "benchmarks", "tests"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(repo, folder)):
+            dirnames[:] = sorted(d for d in dirnames if d not in _A301_SKIP)
+            for name in sorted(filenames):
+                if name.endswith(".py"):
+                    sources.append(os.path.join(dirpath, name))
+    for source in sources:
+        try:
+            with open(source, encoding="utf-8", errors="replace") as handle:
+                tree = ast.parse(handle.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod)):
+                continue
+            left = node.left
+            if not (isinstance(left, ast.Constant) and isinstance(left.value, str)):
+                continue
+            specs = _percent_specs(left.value)
+            if not specs:
+                continue
+            named = [m for m in specs if m.group(1)]
+            if named and len(named) != len(specs):
+                fpv_counts[0] += 1
+                fpv_counts[2] += 1
+                add(rep, "scripts", "WARN", "A301-format-percent",
+                    "the format at line %d mixes named and positional specifiers, so no single "
+                    "right-hand side can satisfy it -- every specifier must name its value or "
+                    "take it by position" % node.lineno, source, ":%d" % node.lineno)
+                continue
+            right = node.right
+            if named:
+                if not (isinstance(right, ast.Dict)
+                        and all(isinstance(key, ast.Constant) and isinstance(key.value, str)
+                                for key in right.keys)):
+                    continue
+                fpv_counts[0] += 1
+                keys = set(key.value for key in right.keys)
+                missing = [m.group(1) for m in named if m.group(1) not in keys]
+                if missing:
+                    fpv_counts[2] += 1
+                    add(rep, "scripts", "WARN", "A301-format-percent",
+                        "the format at line %d names %r but the dict beside it has no such key: "
+                        "the specifier asks for a field the payload does not carry, so the line "
+                        "raises KeyError instead of reporting -- add the key or drop the "
+                        "specifier" % (node.lineno, missing[0]), source, ":%d" % node.lineno)
+                else:
+                    fpv_counts[1] += 1
+                continue
+            if not (isinstance(right, ast.Tuple)
+                    and not any(isinstance(item, ast.Starred) for item in right.elts)):
+                continue
+            fpv_counts[0] += 1
+            if len(right.elts) == len(specs):
+                fpv_counts[1] += 1
+                continue
+            fpv_counts[2] += 1
+            add(rep, "scripts", "WARN", "A301-format-percent",
+                "the format at line %d has %d specifier(s) but the tuple beside it carries %d "
+                "value(s): the literal and the values state two different counts, so a value is "
+                "silently dropped or the line raises while reporting -- make the two counts "
+                "agree" % (node.lineno, len(specs), len(right.elts)), source, ":%d" % node.lineno)
+
+
 def check_exception_name(rep, paths, fen_counts=None):
     """A300: an exception name must resolve to something the module binds.
 
@@ -27689,7 +27789,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fdi_counts=None, fas_counts=None,
         ffe_counts=None, fhp_counts=None,
         fev_counts=None, faar_counts=None,
-        fen_counts=None):
+        fen_counts=None, fpv_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -28303,6 +28403,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_env_default(rep, paths, fev_counts)
     check_call_signature(rep, paths, faar_counts)
     check_exception_name(rep, paths, fen_counts)
+    check_format_percent(rep, paths, fpv_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -28510,6 +28611,7 @@ def main(argv=None):
     fev_counts = []
     faar_counts = []
     fen_counts = []
+    fpv_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -28909,7 +29011,8 @@ def main(argv=None):
         fhp_counts=fhp_counts,
         fev_counts=fev_counts,
         faar_counts=faar_counts,
-        fen_counts=fen_counts)
+        fen_counts=fen_counts,
+        fpv_counts=fpv_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -29602,6 +29705,8 @@ def main(argv=None):
           f"{faar_counts[2]} that do not bind the parameters their def declares")
     print(f"exception-name: {fen_counts[0]} file(s) scanned, {fen_counts[1]} name(s) raised or "
           f"caught, {fen_counts[2]} that resolve nowhere in their module")
+    print(f"format-percent: {fpv_counts[0]} %-format(s) checked, {fpv_counts[1]} whose values "
+          f"cover their specifiers, {fpv_counts[2]} that do not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
