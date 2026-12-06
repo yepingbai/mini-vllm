@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 726**
+- accepted / 总轮次：**11 / 727**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -748,6 +748,7 @@
 | 724 | `110238` | 2026-12-06T11:18:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 | 725 | `112245` | 2026-12-06T11:30:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 | 726 | `114420` | 2026-12-06T11:54:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
+| 727 | `121100` | 2026-12-06T12:22:00 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction timeout: no proposal survived measurement, so no code was written and the evidence archive is unchanged. Ten candidate universes were measured and every one died on the measurement, in order: (1) a module attribute named as a literal string and resolved with getattr/hasattr -- 0 names that the module does not define; (2) a literal element looked up in a literal list with .index -- 0 absent elements (and 0 such calls at all); (3) an assert comparing two unequal literals -- 0 (the always-true twin was measured and refused earlier); (4) startswith/endswith given two or more bare string arguments -- 0 (a TypeError that no call in the tree can reach); (5) datetime.date built from three integer literals -- 0 invalid dates, 0 such calls; (6) hashlib.new with a literal algorithm name -- 0 unknown names, 0 such calls; (7) struct.pack/unpack/calcsize format-vs-arguments arity -- 0 call sites in the tree; (8) int()/float() on a literal string -- 0 unparsable literals; (9) range() with a float literal bound -- 0; (10) a module-level dict constant with literal string keys read as NAME['literal'] -- 72 such constants, 37 literal subscripts, 0 misses. |
 
 ## 读图规则
 
