@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 733**
+- accepted / 总轮次：**11 / 734**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -755,6 +755,7 @@
 | 731 | `125745` | 2026-12-06T13:02:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 | 732 | `131829` | 2026-12-06T13:21:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 | 733 | `133752` | 2026-12-06T14:04:29 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: no inference path is touched, only three citations inside docs/*.md are repointed at the rows that hold the claims; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
+| 734 | `145300` | 2026-12-06T14:56:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant over the ledger is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 
 ## 读图规则
 

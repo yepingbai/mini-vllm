@@ -18050,7 +18050,7 @@ def check_ledger_branch_stamp(rep, paths, lbs_counts=None):
     lbs_counts = lbs_counts if lbs_counts is not None else []
     lbs_counts[:] = [0, 0, 0]
     root = ledger_root(paths)
-    if root is None:
+    if root is None or not os.path.isdir(root):
         return
     for name in sorted(os.listdir(root)):
         if not name.endswith(".json"):

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T14:06:41+0800",
+ "generated_at": "2026-12-06T14:56:23+0800",
  "git": {
-  "branch": "bench-dev-improved-133752-agent1",
-  "head_sha": "2e715a8f",
-  "head_subject": "cycle 133752: point three dangling cycle-id citations at the rows that hold them"
+  "branch": "bench-dev-improved-145300-agent1",
+  "head_sha": "a31d9921",
+  "head_subject": "A311: a ledger row's branch must carry the row's own cycle stamp"
  },
  "summary": {
-  "cycles": 733,
+  "cycles": 734,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8807,6 +8807,18 @@
    "n": 733,
    "run_id": "133752",
    "created_at": "2026-12-06T14:04:29+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 734,
+   "run_id": "145300",
+   "created_at": "2026-12-06T14:56:22+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
