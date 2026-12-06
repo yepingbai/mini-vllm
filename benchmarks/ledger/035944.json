@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-035944-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-07T03:59:44+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/035944/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a `file:line` citation must land on the construct it names). PROPOSAL_GATE_CALIBRATION.md:305 backed its 'B/C/J 冲击面最大' recommendation with `RELEASE_STANDARD.md:224` for the 1.03/1.05 two-tier semantics and the release-candidate definition. :224 is a blank line; the threshold table is §4.4 :236-244 (`perf_index ≥ 1.03` on :238) and the two tiers with the release-candidate definition are §4.5 :252-253 (`≥1.03` merge / `≥1.05` release candidate). The pointer now names both ranges. A range/blank sweep over every `file:line` citation in docs/ found this as the only one landing on an empty line. No ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+  "perf_index": 1.0,
+  "proposal_id": "035944-blank-line-threshold-citation",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. docs/PROPOSAL_GATE_CALIBRATION.md:305 read '但 `RELEASE_STANDARD.md:224` 的 1.03/1.05 两档语义与 release-candidate 定义都要一起改'. docs/RELEASE_STANDARD.md line 224 is empty (it is the blank line between §4.3's sentinel paragraph and the `### 4.4 指标与阈值` heading at :225). The construct the sentence names is split across two places: the threshold table at :236-244 with the `perf_index ≥ 1.03` row on :238, and §4.5 '确认性能 OK 与发布候选' at :250-253, where :252 says merge needs `≥1.03` and :253 defines the release candidate as `perf_index ≥1.05` over two independent cycles (repeated at :345). The citation now points at :236-244 and :252-253 separately, so both the table and the 1.05 tier are reachable. Verified the values are unchanged: scripts/run_gate.py's default is still `--min-perf-index 1.03`. A sweep of all `file.py:NNN` / `file.md:NNN` citations in docs/ found no other citation landing on a blank line, none out of range, and no missing target. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "035944",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:035944-blank-line-threshold-citation",
+  "tl_signoff": "agent1 (TL)"
+}
