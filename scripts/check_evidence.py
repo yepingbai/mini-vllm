@@ -17902,6 +17902,82 @@ def _percent_specs(text):
     return [m for m in _A301_SPEC.finditer(text) if m.group(0) != "%%"]
 
 
+_A302_SKIP = ("results", "figs", "__pycache__")
+
+
+def _scalar_seq(node):
+    """A tuple/list literal whose own elements are not themselves sequences."""
+    return (isinstance(node, (ast.Tuple, ast.List))
+            and not any(isinstance(item, (ast.Starred, ast.Tuple, ast.List))
+                        for item in node.elts))
+
+
+def check_unpack_arity(rep, paths, fua_counts=None):
+    """A302: an unpacking target must expect as many values as the literal carries.
+
+    ``x, y, z = (1, 2)`` writes the width of the right-hand side twice -- once in the
+    target list and once in the literal beside it -- and the two agree only until one of
+    them is edited: the line then raises ``ValueError`` on every pass, or silently unpacks a
+    row whose fields moved under it.  The same claim is written in a ``for`` over a literal
+    table: ``for name, value in (("a", 1), ("b", 2, 3))`` says every row has two fields, and
+    nothing re-reads the third row to check.  Those tables are how this repository drives
+    most of its published figures and doc examples, so a row that grew a field takes the
+    whole loop down at import time.  The arm compares the width of a tuple/list target with
+    the width of a scalar-only literal it is bound to (an assignment value, or each tuple
+    row of a ``for`` iterable) and reports the site where the two disagree.  A right-hand
+    side that is a call, a name, a nested table or a starred sequence is another statement's
+    value and stays out of scope, and a target or row carrying ``*rest`` is skipped.
+
+    ``fua_counts`` is [unpack(s) checked, unpack(s) the literal fills, unpack(s) that it
+    does not fill].
+    """
+    fua_counts = fua_counts if fua_counts is not None else []
+    fua_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    sources = []
+    for folder in ("scripts", "benchmarks", "tests"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(repo, folder)):
+            dirnames[:] = sorted(d for d in dirnames if d not in _A302_SKIP)
+            for name in sorted(filenames):
+                if name.endswith(".py"):
+                    sources.append(os.path.join(dirpath, name))
+    for source in sources:
+        try:
+            with open(source, encoding="utf-8", errors="replace") as handle:
+                tree = ast.parse(handle.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            pairs = []
+            if isinstance(node, ast.Assign):
+                for target in node.targets:
+                    if (isinstance(target, (ast.Tuple, ast.List)) and _scalar_seq(node.value)
+                            and not any(isinstance(item, ast.Starred) for item in target.elts)):
+                        pairs.append((target, len(node.value.elts), "="))
+            elif isinstance(node, ast.For):
+                if (isinstance(node.target, (ast.Tuple, ast.List))
+                        and isinstance(node.iter, (ast.Tuple, ast.List))
+                        and not any(isinstance(item, ast.Starred) for item in node.target.elts)):
+                    for row in node.iter.elts:
+                        if isinstance(row, (ast.Tuple, ast.List)):
+                            pairs.append((node.target, len(row.elts), "in"))
+            for target, width, kind in pairs:
+                fua_counts[0] += 1
+                if len(target.elts) == width:
+                    fua_counts[1] += 1
+                    continue
+                fua_counts[2] += 1
+                add(rep, "scripts", "WARN", "A302-unpack-arity",
+                    "the target at line %d names %d field(s) but the literal it unpacks (%s) "
+                    "carries %d: the two statements of the same width disagree, so the line "
+                    "raises ValueError on every pass or reads fields that moved -- make the "
+                    "target and the literal agree" % (target.lineno, len(target.elts), kind, width),
+                    source, ":%d" % target.lineno)
+
+
 def check_format_percent(rep, paths, fpv_counts=None):
     """A301: a %-format string must receive exactly the values its specifiers name.
 
@@ -27789,7 +27865,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fdi_counts=None, fas_counts=None,
         ffe_counts=None, fhp_counts=None,
         fev_counts=None, faar_counts=None,
-        fen_counts=None, fpv_counts=None):
+        fen_counts=None, fpv_counts=None,
+        fua_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -28404,6 +28481,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_call_signature(rep, paths, faar_counts)
     check_exception_name(rep, paths, fen_counts)
     check_format_percent(rep, paths, fpv_counts)
+    check_unpack_arity(rep, paths, fua_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -28612,6 +28690,7 @@ def main(argv=None):
     faar_counts = []
     fen_counts = []
     fpv_counts = []
+    fua_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -29012,7 +29091,8 @@ def main(argv=None):
         fev_counts=fev_counts,
         faar_counts=faar_counts,
         fen_counts=fen_counts,
-        fpv_counts=fpv_counts)
+        fpv_counts=fpv_counts,
+        fua_counts=fua_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -29707,6 +29787,8 @@ def main(argv=None):
           f"caught, {fen_counts[2]} that resolve nowhere in their module")
     print(f"format-percent: {fpv_counts[0]} %-format(s) checked, {fpv_counts[1]} whose values "
           f"cover their specifiers, {fpv_counts[2]} that do not")
+    print(f"unpack-arity: {fua_counts[0]} unpack(s) checked, {fua_counts[1]} the literal "
+          f"fills, {fua_counts[2]} that it does not fill")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
