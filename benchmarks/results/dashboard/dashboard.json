@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T21:42:58+0800",
+ "generated_at": "2026-12-06T22:02:37+0800",
  "git": {
-  "branch": "bench-dev-improved-214238-agent1",
-  "head_sha": "e6f97830",
-  "head_subject": "212402: re-derive the 49-gate OLS se/t in the host-admission proposal"
+  "branch": "bench-dev-improved-220046-agent1",
+  "head_sha": "bb6572de",
+  "head_subject": "214238: restore the dropped 4-move bucket so the placement table counts 20 windows"
  },
  "summary": {
-  "cycles": 759,
+  "cycles": 760,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9119,6 +9119,18 @@
    "n": 759,
    "run_id": "214238",
    "created_at": "2026-12-06T21:44:31+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 760,
+   "run_id": "220046",
+   "created_at": "2026-12-06T22:02:35+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
