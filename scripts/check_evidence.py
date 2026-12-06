@@ -18210,6 +18210,59 @@ def check_ledger_branch_present(rep, paths, lbp_counts=None):
             % (run_id, branch), path, "")
 
 
+def check_ledger_artifact_path(rep, paths, lap_counts=None):
+    """A314: the evidence a ledger row cites must be a file inside the repository.
+
+    ``gate_artifact`` is the row's only pointer to the numbers behind a verdict, and the archive
+    is the reason the row is readable at all.  Two rows point at ``/tmp`` staging directories
+    that were emptied the moment the cycle ended, so their evidence is gone while the row still
+    reads as if it were filed; nothing re-read the field, because a missing file and a path that
+    never lived in the tree look identical to a reader.  The arm separates the two failure kinds:
+    a path outside the repository cannot be archived by construction, and an in-tree path that
+    does not resolve was never committed.  Rows are append-only, so both stay advisories.
+
+    ``lap_counts`` is [row(s) read, artifact(s) named, artifact(s) that are not a file in the
+    repository].
+    """
+    lap_counts = lap_counts if lap_counts is not None else []
+    lap_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None or not os.path.isdir(root):
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    for name in sorted(os.listdir(root)):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(root, name)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                row = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        lap_counts[0] += 1
+        artifact = row.get("gate_artifact") or ""
+        if not isinstance(artifact, str) or not artifact:
+            continue
+        lap_counts[1] += 1
+        run_id = row.get("run_id") or name[:-5]
+        outside = os.path.isabs(artifact) or artifact.split(os.sep)[0] == ".."
+        if not outside and os.path.isfile(os.path.join(repo, artifact)):
+            continue
+        lap_counts[2] += 1
+        if outside:
+            add(rep, "ledger", "WARN", "A314-ledger-artifact-path",
+                "ledger row %s cites gate_artifact %r, which is outside the repository: the "
+                "evidence it points at was staging state, so the row reads as filed while nothing "
+                "in the archive backs it" % (run_id, artifact), path, "")
+        else:
+            add(rep, "ledger", "WARN", "A314-ledger-artifact-path",
+                "ledger row %s cites gate_artifact %r, which is not a file in the repository: the "
+                "row's evidence pointer resolves to nothing and no commit ever carried it"
+                % (run_id, artifact), path, "")
+
+
 _A309_ARTIFACTS = ("no_gate.json", "comparison.json")
 
 
@@ -28710,7 +28763,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None,
         rxc_counts=None, mdt_counts=None, gbs_counts=None, dci_counts=None,
         lbs_counts=None, ccc_counts=None,
-        lbp_counts=None):
+        lbp_counts=None,
+        lap_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -29337,6 +29391,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ledger_branch_stamp(rep, paths, lbs_counts)
     check_commit_cycle_citation(rep, paths, ccc_counts)
     check_ledger_branch_present(rep, paths, lbp_counts)
+    check_ledger_artifact_path(rep, paths, lap_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -29557,6 +29612,7 @@ def main(argv=None):
     lbs_counts = []
     ccc_counts = []
     lbp_counts = []
+    lap_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -29969,7 +30025,8 @@ def main(argv=None):
         dci_counts=dci_counts,
         lbs_counts=lbs_counts,
         ccc_counts=ccc_counts,
-        lbp_counts=lbp_counts)
+        lbp_counts=lbp_counts,
+        lap_counts=lap_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -30688,6 +30745,8 @@ def main(argv=None):
           f"citation(s), {ccc_counts[2]} nothing holds")
     print(f"ledger-branch-present: {lbp_counts[0]} row(s) read, {lbp_counts[1]} cycle "
           f"branch(es) named, {lbp_counts[2]} the repository does not hold")
+    print(f"ledger-artifact-path: {lap_counts[0]} row(s) read, {lap_counts[1]} artifact(s) "
+          f"named, {lap_counts[2]} not a file in the repository")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
