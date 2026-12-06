@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T17:01:53+0800",
+ "generated_at": "2026-12-06T17:11:44+0800",
  "git": {
-  "branch": "bench-dev-improved-170002-r3-agent1",
-  "head_sha": "0a00eeb3",
-  "head_subject": "cycle 165227: §1 sigma distance and tail probability made the arithmetic of §4's SD band"
+  "branch": "bench-dev-improved-171001-r4-agent1",
+  "head_sha": "69e617db",
+  "head_subject": "cycle 170002-r3: release standard now names the timeout verdict the ledger records"
  },
  "summary": {
-  "cycles": 740,
+  "cycles": 741,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8891,6 +8891,18 @@
    "n": 740,
    "run_id": "170002-r3",
    "created_at": "2026-12-06T17:04:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 741,
+   "run_id": "171001-r4",
+   "created_at": "2026-12-06T17:13:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

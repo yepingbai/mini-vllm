@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-171001-r4-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T17:13:00+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/171001-r4/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety arm (A314): rows 124848 and 130141 cite gate_artifact '/tmp/gate124848/comparison.json' and '/tmp/gate130141/comparison.json' -- evidence that was never in the tree. The arm reads 740 rows, names 681 artifacts, warns on the 2 that are not files in the repository, and tells an outside path apart from an in-tree path that was never committed. Suite 4489 -> 4503 (+14). Warnings 386 -> 388, both advisory.",
+  "perf_index": 1.0,
+  "proposal_id": "171001-r4-ledger-artifact-path",
+  "provenance": null,
+  "reason": "release-safety arm: a ledger row's gate_artifact is the only pointer to the numbers behind a verdict, and two rows (124848, 130141) point at /tmp staging paths that were emptied when the cycle ended, so those rows read as filed while nothing in the archive backs them; the new arm resolves all 681 named artifacts against the repository and reports the 2 outside-tree ones as advisories instead of editing append-only rows; no timed path is touched, perf_index pinned to 1.0",
+  "rounds": null,
+  "run_id": "171001-r4",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:171001-r4-ledger-artifact-path",
+  "tl_signoff": "agent1 (TL)"
+}

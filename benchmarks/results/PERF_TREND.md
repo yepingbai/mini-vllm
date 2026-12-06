@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 740**
+- accepted / 总轮次：**11 / 741**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -762,6 +762,7 @@
 | 738 | `164622` | 2026-12-06T16:52:00 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction timeout: no proposal was approved and no code was written. Six candidate pointer-resolution lanes were measured inside the box and every one died on the measurement -- gate base_sha resolvability (619 shas, 0 missing), duplicate keys inside one JSON object (5525 files, 1 hit, and it is in gitignored .orchestrator scratch), path-shaped strings in gate artifacts (1700 refs, 4 hits that are prose or /tmp transients), test_suite.artifact resolvability (734 values, 0 missing). perf_index is pinned to 1.0 because no timed path moved |
 | 739 | `165227` | 2026-12-06T17:00:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. ANALYSIS_NULL_RECALIBRATION.md §1 stated that the 1.03 line sits 1.0-1.2 sigma from the null centre while the same document's §4 measures SD 1.58%-2.06%, which puts 3.0% at 1.46-1.90 sigma and the quoted tail at 2.9%-7.2% rather than the 2.3% the sentence paired with it; the sentence now shows the division and matches both, and no inference path is touched, so perf_index stays pinned to 1.0 |
 | 740 | `170002-r3` | 2026-12-06T17:04:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. Five ledger rows close a cycle with decision 'timeout' (102101, 121100, 122004-r2, 123004, 164622) while the gate artifact schema can only say 'accepted' or 'rejected' -- B1-verdict rejects the word outright -- so every timebox cycle ships a row and an artifact that disagree, and no document said so. RELEASE_STANDARD.md now carries the verdict table, the reason the mismatch is permanent (the row is append-only, the vocabulary has no timeout) and the instruction to read the row, not the artifact; no inference path is touched, perf_index stays pinned to 1.0 |
+| 741 | `171001-r4` | 2026-12-06T17:13:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: a ledger row's gate_artifact is the only pointer to the numbers behind a verdict, and two rows (124848, 130141) point at /tmp staging paths that were emptied when the cycle ended, so those rows read as filed while nothing in the archive backs them; the new arm resolves all 681 named artifacts against the repository and reports the 2 outside-tree ones as advisories instead of editing append-only rows; no timed path is touched, perf_index pinned to 1.0 |
 
 ## 读图规则
 
