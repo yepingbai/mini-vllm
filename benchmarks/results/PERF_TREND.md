@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 723**
+- accepted / 总轮次：**11 / 724**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -745,6 +745,7 @@
 | 721 | `100430` | 2026-12-06T10:11:00 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction timeout: no proposal approved and no code written. Seven candidate lanes were measured and refused -- anchored scans without (?m) (45/6, only 2 over text), named-group replacements (0), reverse with a negated key (21/0), captured subprocess without text=True (4, all deliberate), literal zip truncation (0), dict subscript with a missing literal key (0), and prose symbols the repo no longer defines (179/54, mostly JSON keys and vllm methods). |
 | 722 | `102101` | 2026-12-06T10:29:00 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction timeout: no proposal approved and no code written. Twelve candidate lanes were measured and refused -- split index out of range (0), always-false membership (0), basename compared with a separator (0), __all__ naming an unbound symbol (0), pytest.raises given a string (0), invalid format spec (3, all width-only and correct), unknown strftime directive (23/0), replacement backref past the group count (0), isinstance over a literal tuple with a non-type (0), argparse type/default disagreement (0), and unresolvable literal codec name (1133 sites, 7 hits and all false positives on encode(text)); the codec lane is the one worth building next, with open(encoding=) and str/bytes receivers as the universe, but the box ran out while narrowing it. |
 | 723 | `104217` | 2026-12-06T10:52:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
+| 724 | `110238` | 2026-12-06T11:18:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 
 ## 读图规则
 
