@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T18:53:07+0800",
+ "generated_at": "2026-12-06T19:06:02+0800",
  "git": {
-  "branch": "bench-dev-improved-185003-agent1",
-  "head_sha": "bbe0a6b1",
-  "head_subject": "docs(analysis): redraw-cost sample count is a 061001 snapshot (184002-r2)"
+  "branch": "bench-dev-improved-190004-r2-agent1",
+  "head_sha": "38fb3abf",
+  "head_subject": "docs(release): §8.3 post-release bullet names real publisher outputs (185003)"
  },
  "summary": {
-  "cycles": 749,
+  "cycles": 750,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8999,6 +8999,18 @@
    "n": 749,
    "run_id": "185003",
    "created_at": "2026-12-06T18:56:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 750,
+   "run_id": "190004-r2",
+   "created_at": "2026-12-06T19:02:40+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
