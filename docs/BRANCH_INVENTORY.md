@@ -19,7 +19,7 @@ plumbing + `benchmarks/ledger/*.json`，约 31 s 可复跑）。
 
 "未落地"用 `git cherry prerelease <branch>` 判定，即按 patch-id 比较，
 所以 cherry-pick 过来的同一改动会算作已落地——这正是本仓库的落地方式
-（开发分支 → `prerelease_publish.py`）。
+（开发分支 → `prelease_publish.py`，脚本实为 `scripts/prelease_publish.py`）。
 
 ## 2. 台账侧
 

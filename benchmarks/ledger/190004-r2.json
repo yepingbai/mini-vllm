@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-190004-r2-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T19:02:40+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/190004-r2/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: the peer-release publisher name must be the script the repo has). Swept every backticked file ref in docs/*.md and README.md (388 refs, 131 distinct that do not exist at repo root); resolved the bare script basenames one by one: record_ledger.py, option_replay.py, same_tree_draws.py, pass_effect.py, step_profile.py, gate_registry.py, gate_resolution.py, head_tile_vs_panel.py and check_accuracy.py all exist, prerelease_publish.py exists nowhere -- the file is scripts/prelease_publish.py and the other 12 doc sites spell it that way. BRANCH_INVENTORY.md:22 now says so and names the real path. Refuted in the same pass (not edited): the /home/lucasbai repo path in CYCLE_RUNBOOK.md and SCHEDULED_CYCLE_PROMPT.md (a symlink alias, readlink -f lands on this checkout), the branch partition 83+33+239=355, the README suite count 4489. No inference path touched: no file under mini_vllm/, no threshold, no golden case, no 评测口径. Suite collects 4489, 50 doc tests green, check_evidence 0 errors / 386 warnings.",
+  "perf_index": 1.0,
+  "proposal_id": "190004-r2-publisher-name-spelling",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. docs/BRANCH_INVENTORY.md:22 described the 未落地 judgement as '开发分支 -> prerelease_publish.py', but no such script exists in the tree or in any commit -- the peer-release publisher is scripts/prelease_publish.py, the spelling used at the other 12 doc sites (CYCLE_RUNBOOK, RELEASE_STANDARD, SCHEDULED_CYCLE_PROMPT, BENCHMARK, DASHBOARD). An earlier proposal (docs-200001) had explicitly certified that no doc used the wrong spelling and guarded it with a grep; that certification was true at its base and nothing re-reads it, so the typo came back in. The line now names `prelease_publish.py` and the real path `scripts/prelease_publish.py`. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "190004-r2",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:190004-r2-publisher-name-spelling",
+  "tl_signoff": "agent1 (TL)"
+}
