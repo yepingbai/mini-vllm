@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T07:59:30+0800",
+ "generated_at": "2026-12-06T08:15:48+0800",
  "git": {
-  "branch": "bench-dev-improved-075238-agent1",
-  "head_sha": "a7887c83",
-  "head_subject": "evidence: A299 reject a call that cannot bind its own def"
+  "branch": "bench-dev-improved-081245-agent1",
+  "head_sha": "d2a8e388",
+  "head_subject": "evidence: A300 reject an exception name the module never binds"
  },
  "summary": {
-  "cycles": 714,
+  "cycles": 715,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8579,6 +8579,18 @@
    "n": 714,
    "run_id": "075238",
    "created_at": "2026-12-06T08:01:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 715,
+   "run_id": "081245",
+   "created_at": "2026-12-06T08:18:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
