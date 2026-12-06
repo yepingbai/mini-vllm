@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "064402-cliff-attribution",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "605303ba",
+ "branch": "bench-dev-improved-064402-agent1",
+ "changed_files": [
+  "docs/FINDING_THREAD_REACHABILITY.md",
+  "benchmarks/ledger/064402.json",
+  "benchmarks/results/gates/064402/no_gate.json",
+  "benchmarks/results/gates/064402/proposals_decision.json",
+  "benchmarks/results/gates/064402/pytest.json",
+  ".orchestrator/proposals/064402/"
+ ],
+ "cycle": "064402",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the sentence that cites `platform.py:81` must not attribute a phase the docstring does not name). FINDING_THREAD_REACHABILITY.md:30 said the docstring records 32-thread *decode* as a 56.7 ms cliff; :81 is inside `prefill_threads()` and reads 'The cap stays well below the logical count because 32 threads oversubscribes into a 56.7 ms cliff', in a paragraph about the prefill widening cap. The sentence now keeps the factory-32-thread point and states that the docstring does not attach the figure to a decode step. No numbers changed, no ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "cliff-attribution",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/064402/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. docs/FINDING_THREAD_REACHABILITY.md:30 supported its 'a factory process is not doing nothing' point by saying `platform.py:81` records 32-thread *decode* as a 56.7 ms oversubscription cliff, then concluded that the factory process 'decodes at the cliff'. `mini_vllm/platform.py:81` is inside `prefill_threads()`'s docstring and reads 'The cap stays well below the logical count because 32 threads oversubscribes into a 56.7 ms cliff'; the surrounding paragraph is about the prefill widening cap (16 / 20 / 24) and the prefill GEMM, and it attaches no phase to the 56.7 ms figure. A b1 decode step on this host is not 56.7 ms. The sentence now attributes the cliff to that widening clause, keeps the point that a factory 32-thread process is not equivalent to doing nothing, and says explicitly that the docstring does not claim the figure is a decode-step reading. No numbers changed, and the separate 0.37x arithmetic in the preceding paragraph is untouched. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/064402/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 605303ba..HEAD lists docs/FINDING_THREAD_REACHABILITY.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}
