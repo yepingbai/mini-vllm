@@ -350,6 +350,8 @@ python benchmarks/make_report.py                                            # �
 
 ### 本机实测结论（Qwen3-0.6B / fp32 / 16 线程）
 
+> 线程口径：这一节的数来自 16 线程的扫描；发布门禁跑的是 `--threads 8`（`scripts/run_gate.py:111` 的默认值，每轮 artifact 都按 8 线程记账），两套数不要混着引用。
+
 完整报告见 [benchmarks/results/RESULTS.md](benchmarks/results/RESULTS.md)，这里只放结论：
 
 | 结论 | 数字 |
