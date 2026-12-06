@@ -258,7 +258,7 @@ sd 只有 1.35%。这与 BC1-E1 的「每 op 约 5 µs 环境税」同构：搬�
 约 **30% 的轮次被这条规则直接判死**，而 E/H 一点也改不了它（16 个池化样本的 CV 不比 8 个更小）。
 校准争论一直在定价"要多花几分钟换多少分辨率"，却没人给这笔**固定 30% 的废品率**记过账。
 能省这笔的是**主机负载准入**（`loadavg` 高就不开跑 / 该重抽），不是统计参数；这也解释了档案里
-bar 已清过却仍被拒的 14 次里，**13 次都带 CV 项**（余下 1 次是 decode 底线）。
+bar 已清过却仍被拒的 **15 次**里，**14 次都带 CV 项**（余下 1 次 `003246` 只有 `decode_b8_regressed:0.975`，属 decode 底线）。口径：台账 `kind: gate_comparison` 且 `decision: rejected` 且 `perf_index >= 1.03`，共 15 行。`111224`（`2026-12-03T11:18`，1.0316，仅 `decode_b1.baseline.ttft_cv=0.090>0.08`）是 `103001` 快照之后才出现的那一行：`ANALYSIS_BAR_CLEARERS.md` 依据的 `gates/103001/design_yield.json` 里 `rejected_clearer_ids` 正是另外 14 个 id（`rejected_among_them: 14`），所以那份分析仍写 14，与本节的 15 不矛盾——差别就是这一行的时间边界。
 
 ### B. 合成 A/A 空跑（两侧都从 baseline 臂取 block，独立抽）
 
