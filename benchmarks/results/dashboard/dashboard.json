@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T14:56:23+0800",
+ "generated_at": "2026-12-06T15:46:38+0800",
  "git": {
-  "branch": "bench-dev-improved-145300-agent1",
-  "head_sha": "a31d9921",
-  "head_subject": "A311: a ledger row's branch must carry the row's own cycle stamp"
+  "branch": "bench-dev-improved-153008-agent1",
+  "head_sha": "1d1f5ad3",
+  "head_subject": "A312: a commit subject must cite a cycle the ledger holds"
  },
  "summary": {
-  "cycles": 734,
+  "cycles": 735,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8819,6 +8819,18 @@
    "n": 734,
    "run_id": "145300",
    "created_at": "2026-12-06T14:56:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 735,
+   "run_id": "153008",
+   "created_at": "2026-12-06T15:33:52+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
