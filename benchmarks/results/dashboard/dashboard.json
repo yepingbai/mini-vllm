@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T12:31:04+0800",
+ "generated_at": "2026-12-06T12:41:46+0800",
  "git": {
-  "branch": "bench-dev-improved-123004-agent1",
-  "head_sha": "1bf43e9c",
-  "head_subject": "cycle 122004-r2: timeout row -- eleven lanes measured, none survived"
+  "branch": "bench-dev-improved-124018-agent1",
+  "head_sha": "e23e41c7",
+  "head_subject": "docs: escape the pipe in the 053005 row so BRANCH_TRIAGE's table keeps its columns"
  },
  "summary": {
-  "cycles": 729,
+  "cycles": 730,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8760,6 +8760,18 @@
    "run_id": "123004",
    "created_at": "2026-12-06T12:36:00+0800",
    "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 730,
+   "run_id": "124018",
+   "created_at": "2026-12-06T12:44:00+0800",
+   "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
    "b1": null,
