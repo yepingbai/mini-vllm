@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T04:00:10+0800",
+ "generated_at": "2026-12-07T04:18:06+0800",
  "git": {
-  "branch": "bench-dev-improved-035944-agent1",
-  "head_sha": "7e59f6de",
-  "head_subject": "docs(closed-doors): name the document in the §2.7 pointer (034128-bare-section-pointer)"
+  "branch": "bench-dev-improved-041740-agent1",
+  "head_sha": "158e408c",
+  "head_subject": "docs(gate-calibration): re-point the 1.03/1.05 citation off a blank line (035944)"
  },
  "summary": {
-  "cycles": 780,
+  "cycles": 781,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9371,6 +9371,18 @@
    "n": 780,
    "run_id": "035944",
    "created_at": "2026-12-07T03:59:44+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 781,
+   "run_id": "041740",
+   "created_at": "2026-12-07T04:17:40+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

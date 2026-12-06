@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "041740-consistency-pin-pair",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "158e408c",
+ "branch": "bench-dev-improved-041740-agent1",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/ledger/041740.json",
+  "benchmarks/results/gates/041740/no_gate.json",
+  "benchmarks/results/gates/041740/proposals_decision.json",
+  "benchmarks/results/gates/041740/pytest.json",
+  ".orchestrator/proposals/041740/"
+ ],
+ "cycle": "041740",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: `file:line` pins in one table row must land on the code they describe). RELEASE_STANDARD.md's §4.4 row on the round-consistency doc/code gap pinned the median check to `scripts/run_gate.py:243-248` and `--no-consistency` to `run_gate.py:85,243`. :243-248 is now the stale-outdir delete-predicate docstring and :85 sits in `_loadavg()`'s docstring; the check is :434-448 (`:442-443` incomplete-rounds fail-closed, `:446 elif median(values) <= 1.0:`) and the flag is declared at :128 and consumed at :73/:426/:434. The row now cites :434-448 (判定在 :446) and :128,434. Prose and arithmetic verified unchanged (median tolerates 2 of 4 rounds, 1 of 3). No ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "consistency-pin-pair",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/041740/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. docs/RELEASE_STANDARD.md:243 (the §4.4 row '每个 round 的几何均值') supports its account of the doc/code gap with three line pins, all stale: `scripts/run_gate.py:243-248` cited for '门禁实现目前只查 `median(round perf_index) > 1.0`' now holds the stale-outdir delete-predicate docstring ('The delete predicate is deliberately STRICTER than the reader's stale…'), and `run_gate.py:85,243` cited for `--no-consistency` points at `_loadavg()`'s docstring and the same delete predicate. The implemented rule is at :434-448: `elif consistency_enforced(args):`, `values = [r.get(\"perf_index\") for r in rounds if finite(...)]` (:435), the fail-closed branch `rounds_incomplete:` (:442-443), and the decision `elif median(values) <= 1.0:` appending `rounds_not_consistent:` (:446-447); the flag itself is declared at :128 and consumed by `consistency_enforced()` (:73) and the checks at :426/:434. The row now cites :434-448 (with :446 named) and :128,434. Verified the row's claims are otherwise faithful: median (not every-round) is explicit at :444-445, the median of four values tolerates two sub-1.0 rounds and of three tolerates one, and the tightening to 'all rounds' remains a gate-semantics change recorded in docs/CLOSED_DOORS.md:241. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/041740/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 158e408c..HEAD lists docs/RELEASE_STANDARD.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}
