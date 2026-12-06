@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 731**
+- accepted / 总轮次：**11 / 732**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -753,6 +753,7 @@
 | 729 | `123004` | 2026-12-06T12:36:00 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction timeout: no proposal survived measurement, so no code was written and the evidence archive is unchanged apart from this row. Eight candidate universes were measured and each died on the measurement, in order: (1) a gate artifact's proposals.approved / proposals.filed against the record it points at -- 608 of 622 records are gone (.orchestrator is not tracked), so the closure resolves on 14 artifacts only and cannot be stated as an invariant over the archive; (2) an accepted ledger row must carry gates.G6_merge -- 11 accepted rows predate the gates dict, so the invariant would open with eleven advisories and say nothing about this tree; (3) tl_approval 'APPROVED:<id>' against the row's own proposal_id -- 19 rows disagree, all of them older than the proposal-id scheme (e.g. APPROVED:prefill_widen_scope beside prefill-004224), so the universe is a rename, not a defect; (4) a gate artifact's approved_proposal against the ledger row's proposal_id -- 586 rows resolve and 231 disagree because half the archive stores the claim sentence in that field; the field changed meaning mid-archive; (5) the stdlib constructors that consume a literal (bytes.fromhex, UUID, ip_address, Decimal, fromisoformat, strptime, b64decode, open's mode) -- 1 site in the whole tree (a valid open mode), so the arm would guard a single literal; (6) a glob/iglob/rglob pattern of literals -- 57 patterns, every one joined to a directory chosen at run time, so the pattern asserts nothing about this tree; (7) a parametrize name list against its row arity -- 59 sites, 0 mismatches; (8) a docs heading that skips a level -- 351 headings, 0 jumps. |
 | 730 | `124018` | 2026-12-06T12:44:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair, not a perf lane: no inference path is touched, only one character in a docs table; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 | 731 | `125745` | 2026-12-06T13:02:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
+| 732 | `131829` | 2026-12-06T13:21:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 
 ## 读图规则
 

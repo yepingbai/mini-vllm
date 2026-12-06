@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T13:02:11+0800",
+ "generated_at": "2026-12-06T13:21:14+0800",
  "git": {
-  "branch": "bench-dev-improved-125745-agent1",
-  "head_sha": "15711fdf",
-  "head_subject": "A309: a gate artifact's base_sha must name a commit this repo still holds"
+  "branch": "bench-dev-improved-131829-agent1",
+  "head_sha": "f029297e",
+  "head_subject": "A310: a document that cites a cycle id must cite one the archive holds"
  },
  "summary": {
-  "cycles": 731,
+  "cycles": 732,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8783,6 +8783,18 @@
    "n": 731,
    "run_id": "125745",
    "created_at": "2026-12-06T13:02:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 732,
+   "run_id": "131829",
+   "created_at": "2026-12-06T13:21:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
