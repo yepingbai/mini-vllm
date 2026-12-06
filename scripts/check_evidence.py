@@ -17932,6 +17932,65 @@ def _handler_names(node):
     return ["<expr>"]
 
 
+_A306_SKIP = ("results", "figs", "__pycache__")
+
+
+def _carries_offset(value):
+    """True when an ISO-8601 timestamp names the zone it was written in."""
+    if not isinstance(value, str):
+        return False
+    try:
+        stamp = datetime.datetime.fromisoformat(value)
+    except ValueError:
+        return False
+    return stamp.tzinfo is not None and stamp.utcoffset() is not None
+
+
+def check_ledger_timestamp(rep, paths, lto_counts=None):
+    """A306: a ledger row's created_at must name the offset it was written in.
+
+    Every writer in ``scripts/`` stamps a row with ``strftime("%Y-%m-%dT%H:%M:%S%z")``, so the
+    value carries the machine's offset and two rows can be ordered against each other whatever
+    zones they were written in.  A hand-written or copied row that drops the offset parses as
+    naive time: it still looks like a timestamp, and it sorts against offset-carrying rows by
+    its digits alone, so a row stamped ``08:52:29`` in one zone can read as earlier or later
+    than a row stamped ``09:10:00+0800`` depending only on which side of UTC the reader sits.
+    Nothing re-reads the value after it is filed.  The arm reads every ``*.json`` row under
+    ``benchmarks/ledger`` and reports a ``created_at`` that is not a string, does not parse as
+    ISO-8601, or parses without an offset; a row with no ``created_at`` makes no such claim and
+    is skipped.
+
+    ``lto_counts`` is [row(s) read, timestamp(s) naming their offset, timestamp(s) that do not].
+    """
+    lto_counts = lto_counts if lto_counts is not None else []
+    lto_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None or not os.path.isdir(root):
+        return
+    for row_path in sorted(glob.glob(os.path.join(root, "*.json"))):
+        try:
+            with open(row_path, encoding="utf-8") as handle:
+                row = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict) or "created_at" not in row:
+            continue
+        lto_counts[0] += 1
+        stamp = row.get("created_at")
+        if _carries_offset(stamp):
+            lto_counts[1] += 1
+            continue
+        lto_counts[2] += 1
+        line = 1
+        add(rep, "scripts", "WARN", "A306-ledger-timestamp",
+            "the row at %s files created_at %r, which does not name the offset it was written "
+            "in: every writer stamps %s, and a value without an offset parses as naive time, "
+            "so the row cannot be ordered against rows from other zones -- restamp it with the "
+            "offset the cycle actually ran in"
+            % (os.path.basename(row_path), stamp, "%Y-%m-%dT%H:%M:%S%z"),
+            row_path, ":%d" % line)
+
+
 _A305_SKIP = ("results", "figs", "__pycache__")
 
 
@@ -28096,7 +28155,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fev_counts=None, faar_counts=None,
         fen_counts=None, fpv_counts=None,
         fua_counts=None,
-        feo_counts=None, fpj_counts=None, fec_counts=None):
+        feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -28715,6 +28774,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_except_order(rep, paths, feo_counts)
     check_path_join(rep, paths, fpj_counts)
     check_encoding_name(rep, paths, fec_counts)
+    check_ledger_timestamp(rep, paths, lto_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -28927,6 +28987,7 @@ def main(argv=None):
     feo_counts = []
     fpj_counts = []
     fec_counts = []
+    lto_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -29331,7 +29392,8 @@ def main(argv=None):
         fua_counts=fua_counts,
         feo_counts=feo_counts,
         fpj_counts=fpj_counts,
-        fec_counts=fec_counts)
+        fec_counts=fec_counts,
+        lto_counts=lto_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -30034,6 +30096,8 @@ def main(argv=None):
           f"extend the path, {fpj_counts[2]} with an absolute part after the first")
     print(f"encoding-name: {fec_counts[0]} file(s) read, {fec_counts[1]} encoding literal(s) "
           f"found, {fec_counts[2]} that do not resolve")
+    print(f"ledger-timestamp: {lto_counts[0]} row(s) read, {lto_counts[1]} timestamp(s) naming "
+          f"their offset, {lto_counts[2]} that do not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
