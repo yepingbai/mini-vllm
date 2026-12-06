@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-015821-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-07T01:58:21+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/015821/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a live-growing count quoted as evidence must carry its boundary). RELEASE_STANDARD.md §8.3 said the repo has never had benchmarks/results/RELEASE_NOTES.md across '748 轮循环、11 个版本'. Path is still absent (ENOENT; zero commits across all refs), but the ledger now has 772 rows (PERF_TREND.md #772 = 014129), so 748 was the archive at PERF_TREND #748 (184002-r2). The bullet now pins 748 to that row, re-counts today (772 rows, still 11 versions) and keeps the empty git log as the actual evidence. 11-version half already correct; A110 note and publisher artifact list unchanged. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+  "perf_index": 1.0,
+  "proposal_id": "015821-release-notes-cycle-count",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. RELEASE_STANDARD.md §8.3's release-bookkeeping bullet argued that benchmarks/results/RELEASE_NOTES.md has never existed by counting the archive: \"本仓库没有 RELEASE_NOTES.md -- 748 轮循环、11 个版本都没有过这个文件\". The absence still holds: the path is ENOENT in the tree and `git log --all -- benchmarks/results/RELEASE_NOTES.md` returns zero commits. The count does not: benchmarks/ledger/ now holds 772 rows (PERF_TREND.md #772 is 014129), so 748 was the archive as of row #748, 184002-r2, 24 cycles ago. The bullet now prints the boundary it was written at (748 cycles, PERF_TREND #748 184002-r2, 11 versions), then re-counts today's archive (772 rows via `ls benchmarks/ledger/*.json | wc -l`, still 11 versions) and says the git log is still empty, so the reader can tell a snapshot from a live count. The 11-version half was already right, the A110 exemption note and the publisher-owned artifact list are unchanged. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "015821",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:015821-release-notes-cycle-count",
+  "tl_signoff": "agent1 (TL)"
+}
