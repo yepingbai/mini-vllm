@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-122004-r2-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T12:26:00+0800",
+  "decision": "timeout",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gate_artifact": "benchmarks/results/gates/122004-r2/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "Timeout cycle: measurements only, no construction commit. Archive unchanged apart from this row at 728 rows with 0 errors; the suite is unchanged at 4419 passed.",
+  "perf_index": 1.0,
+  "proposal_id": "",
+  "provenance": null,
+  "reason": "construction timeout: no proposal survived measurement, so no code was written and the evidence archive is unchanged apart from this row. Eleven candidate universes were measured and every one died on the measurement, in order: (1) a glob/iglob/rglob pattern made of literals -- 57 patterns, but every one is joined to a directory chosen at run time (a tmp_path in tests, a gate dir in scripts), so the pattern says nothing about this tree and the lane is not closed; (2) a pytest.mark.parametrize name list against the arity of each row -- 59 call sites, 0 rows whose tuple length differs from the name count; (3) two occurrences of the same flag inside one add_argument call, or two arguments that land on the same dest -- 0 occurrences; (4) a module-level __all__ listing the same name twice -- 0 modules declare __all__ at all; (5) a markdown heading that skips a level (## straight to ####) in docs/ -- 351 headings, 0 jumps; (6) a module attribute named as a literal string and resolved with getattr/hasattr -- 0 misses; (7) a literal element looked up with .index in a literal list -- 0 such calls; (8) an assert comparing two unequal literals -- 0; (9) startswith/endswith given several bare strings instead of one tuple -- 0; (10) datetime.date / hashlib.new / struct.pack / int('literal') built from literals -- 0 call sites or 0 invalid values; (11) a module-level dict constant with literal keys read as NAME['literal'] -- 72 constants, 37 subscripts, 0 misses.",
+  "rounds": null,
+  "run_id": "122004-r2",
+  "schema_version": 1,
+  "tl_approval": "NO_LANE_SURVIVED",
+  "tl_signoff": "agent1 (TL)"
+}

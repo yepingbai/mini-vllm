@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T12:11:36+0800",
+ "generated_at": "2026-12-06T12:23:46+0800",
  "git": {
-  "branch": "bench-dev-improved-121100-agent1",
-  "head_sha": "68a2808c",
-  "head_subject": "cycle 114420: record the A308 arm and its bookkeeping"
+  "branch": "bench-dev-improved-122004-r2-agent1",
+  "head_sha": "3ce94651",
+  "head_subject": "cycle 121100: timeout row -- ten lanes measured, none survived"
  },
  "summary": {
-  "cycles": 727,
+  "cycles": 728,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8735,6 +8735,18 @@
    "n": 727,
    "run_id": "121100",
    "created_at": "2026-12-06T12:22:00+0800",
+   "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 728,
+   "run_id": "122004-r2",
+   "created_at": "2026-12-06T12:26:00+0800",
    "decision": "timeout",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
