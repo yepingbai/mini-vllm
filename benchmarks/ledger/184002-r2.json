@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-184002-r2-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T18:43:00+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/184002-r2/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: the sample count must say it is a snapshot, with the boundary and today's recomputation). Measured over benchmarks/ledger/*.json: 60 rows with kind=gate_comparison and a numeric gate_duration_s; sorted by created_at, the first 53 sum to 195.06 min with median 226 s and split 4 accepted (14.9 min) / 47 rejected (173.0) / 2 inconclusive (7.1) -- exactly the doc's numbers, so the snapshot was correct; the remaining 7 rows (through 130001 at 13:06) bring it to 218.3 min, median 217 s, 4/54/2. Refuted in the same pass (measured, not edited): the [1.02,1.03) band prose in BRANCH_INVENTORY.md is not an undercount -- its '4 次' plus the '2 次' deferred in the next bullet sum to the JSON's 6; every doc table whose last row looked like a total only closes when that row is a real total (the sweep's 182 candidates were all per-row values or sub-totals); 525 doc run-id refs and 20 version refs all resolve. Suite collects 4489, check_evidence 0 errors / 386 warnings, 50 doc tests green.",
+  "perf_index": 1.0,
+  "proposal_id": "184002-r2-redraw-cost-snapshot-boundary",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. ANALYSIS_REDRAW_COST.md titled itself '53 次门禁' and read that count as a property of benchmarks/ledger/*.json, but the archive holds 60 gate_comparison rows today; the 53 is the snapshot through row 061001 (created_at 2026-12-03T06:15:52, the 53rd by time). The section now names that boundary and prints the same computation on today's archive (60 rows, 218.3 min, median 217 s, 4 accepted / 54 rejected / 2 inconclusive), so the reader can tell a snapshot from a live count. The snapshot's own arithmetic was re-verified and left untouched (4+47+2=53 rows, 14.9+173.0+7.1=195.0 min vs 195.1 stated, 53x10=530 min). No inference path touched, perf_index pinned to 1.0",
+  "rounds": null,
+  "run_id": "184002-r2",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:184002-r2-redraw-cost-snapshot-boundary",
+  "tl_signoff": "agent1 (TL)"
+}
