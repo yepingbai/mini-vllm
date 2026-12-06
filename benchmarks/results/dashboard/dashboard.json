@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T17:41:08+0800",
+ "generated_at": "2026-12-06T17:55:06+0800",
  "git": {
-  "branch": "bench-dev-improved-171001-r4-agent1",
-  "head_sha": "cacc2e2f",
-  "head_subject": "cycle 171001-r4: row corrected after the suite rejected the withdrawn arm"
+  "branch": "bench-dev-improved-174237-agent1",
+  "head_sha": "f9ab49e6",
+  "head_subject": "cycle 171001-r4: registry refresh after the withdrawal"
  },
  "summary": {
-  "cycles": 741,
+  "cycles": 742,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8903,6 +8903,18 @@
    "n": 741,
    "run_id": "171001-r4",
    "created_at": "2026-12-06T17:13:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 742,
+   "run_id": "174237",
+   "created_at": "2026-12-06T17:47:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
