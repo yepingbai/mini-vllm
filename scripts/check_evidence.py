@@ -17932,6 +17932,118 @@ def _handler_names(node):
     return ["<expr>"]
 
 
+_A308_SKIP = ("results", "figs", "__pycache__", ".git", "versions", "node_modules")
+
+
+def _markdown_cells(line):
+    """The cells of one table line, with a backslash-escaped pipe kept inside its cell."""
+    text = line.strip()
+    if text.startswith("|"):
+        text = text[1:]
+    if text.endswith("|") and not text.endswith("\\|"):
+        text = text[:-1]
+    cells = []
+    current = []
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and index + 1 < len(text):
+            current.append(text[index:index + 2])
+            index += 2
+            continue
+        if char == "|":
+            cells.append("".join(current))
+            current = []
+            index += 1
+            continue
+        current.append(char)
+        index += 1
+    cells.append("".join(current))
+    return cells
+
+
+def _markdown_tables(text):
+    """Yield (header line number, header cell count, body rows) for each fenced-out table."""
+    lines = text.splitlines()
+    fence = None
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        stripped = line.strip()
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            marker = stripped[:3]
+            if fence is None:
+                fence = marker
+            elif fence == marker:
+                fence = None
+            index += 1
+            continue
+        if fence is None and stripped.startswith("|") and index + 1 < len(lines):
+            rule = lines[index + 1].strip()
+            if re.match(r"^\|[\s:|-]+\|$", rule):
+                width = len(_markdown_cells(line))
+                rows = []
+                cursor = index + 2
+                while cursor < len(lines) and lines[cursor].strip().startswith("|"):
+                    rows.append((cursor + 1, _markdown_cells(lines[cursor])))
+                    cursor += 1
+                yield (index + 1, width, rows)
+                index = cursor
+                continue
+        index += 1
+
+
+def check_markdown_table(rep, paths, mdt_counts=None):
+    """A308: a markdown table body row must have as many cells as its header.
+
+    A table's header fixes the column count, and every body row is read against it: the row's
+    first cell is the first column, its second the second, and so on.  A row carrying one more
+    or one fewer cell than the header still renders, but every cell after the extra separator
+    lands in the wrong column, so a row that means "the gate is rejected" prints under
+    "perf_index" and the reader takes a different number away than the one that was written.
+    The usual cause is an unescaped ``|`` inside a cell -- ``q|k``, a shell pipeline -- which the
+    renderer treats as a column break.  Nothing re-counts the cells after the line is written.
+    The arm walks every markdown file in the repository, skips fenced code blocks, takes each table's header cell count from the
+    first row (the delimiter row only has to look like one), and reports every body row whose
+    cell count differs; a backslash-escaped pipe does not split a cell, because that is exactly
+    how the renderer reads it too.
+
+    ``mdt_counts`` is [file(s) read, table row(s) read, row(s) whose cell count differs].
+    """
+    mdt_counts = mdt_counts if mdt_counts is not None else []
+    mdt_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    sources = []
+    for dirpath, dirnames, filenames in os.walk(repo):
+        dirnames[:] = sorted(d for d in dirnames if d not in _A308_SKIP)
+        for name in sorted(filenames):
+            if name.endswith(".md"):
+                sources.append(os.path.join(dirpath, name))
+    for source in sources:
+        try:
+            with open(source, encoding="utf-8", errors="replace") as handle:
+                text = handle.read()
+        except OSError:
+            continue
+        mdt_counts[0] += 1
+        for _header, width, rows in _markdown_tables(text):
+            for line_number, cells in rows:
+                mdt_counts[1] += 1
+                if len(cells) == width:
+                    continue
+                mdt_counts[2] += 1
+                add(rep, "docs", "WARN", "A308-markdown-table",
+                    "the table row at line %d has %d cell(s) under a %d-column header: the row "
+                    "still renders, but every cell after the extra separator lands one column to "
+                    "the right, so the value a reader takes from this line belongs to its "
+                    "neighbour -- an unescaped | inside a cell is the usual cause"
+                    % (line_number, len(cells), width),
+                    source, ":%d" % line_number)
+
+
 _A307_SKIP = ("results", "figs", "__pycache__")
 _A307_FUNCS = frozenset(("compile", "fullmatch", "match", "search", "findall", "finditer",
                          "sub", "subn", "split"))
@@ -28233,7 +28345,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fen_counts=None, fpv_counts=None,
         fua_counts=None,
         feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None,
-        rxc_counts=None):
+        rxc_counts=None, mdt_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -28854,6 +28966,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_encoding_name(rep, paths, fec_counts)
     check_ledger_timestamp(rep, paths, lto_counts)
     check_regex_literal(rep, paths, rxc_counts)
+    check_markdown_table(rep, paths, mdt_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -29068,6 +29181,7 @@ def main(argv=None):
     fec_counts = []
     lto_counts = []
     rxc_counts = []
+    mdt_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -29474,7 +29588,8 @@ def main(argv=None):
         fpj_counts=fpj_counts,
         fec_counts=fec_counts,
         lto_counts=lto_counts,
-        rxc_counts=rxc_counts)
+        rxc_counts=rxc_counts,
+        mdt_counts=mdt_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -30181,6 +30296,8 @@ def main(argv=None):
           f"their offset, {lto_counts[2]} that do not")
     print(f"regex-literal: {rxc_counts[0]} pattern literal(s) found, {rxc_counts[1]} the engine "
           f"compiles, {rxc_counts[2]} that it refuses")
+    print(f"markdown-table: {mdt_counts[0]} file(s) read, {mdt_counts[1]} table row(s) read, "
+          f"{mdt_counts[2]} whose cell count differs from the header")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
