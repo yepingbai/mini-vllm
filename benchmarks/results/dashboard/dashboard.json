@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T06:44:34+0800",
+ "generated_at": "2026-12-07T07:03:50+0800",
  "git": {
-  "branch": "bench-dev-improved-064402-agent1",
-  "head_sha": "605303ba",
-  "head_subject": "docs: point the pre-091641 anchor at the widening it cites"
+  "branch": "bench-dev-improved-070212-agent1",
+  "head_sha": "5994aec1",
+  "head_subject": "docs: stop attributing the 56.7 ms cliff to the decode step"
  },
  "summary": {
-  "cycles": 789,
+  "cycles": 790,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9479,6 +9479,18 @@
    "n": 789,
    "run_id": "064402",
    "created_at": "2026-12-07T06:44:02+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 790,
+   "run_id": "070212",
+   "created_at": "2026-12-07T07:02:12+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -302,13 +302,13 @@ TL 回执：`SIGNED:<proposal_id>`。缺签名不 merge。
 
 一轮循环只有三种收尾，但**行**和**产物**的词汇表不一样，读的人必须知道这件事：
 
-| 收尾 | ledger `decision` | `no_gate.json` `decision` | `failure_reasons` |
+| 收尾 | ledger `decision` | 产物 `decision`（合入轮是 `gate.json`，未合入轮是 `no_gate.json`） | `failure_reasons` |
 |---|---|---|---|
-| 合入 | `accepted` | `accepted` | `[]` |
+| 合入 | `accepted` | **`passed`**（合入轮写 `gate.json`，没有 `no_gate.json`） | `[]` |
 | 测了但没落地 | `rejected` | `rejected` | `[]` |
 | 时间盒用尽 | `timeout` | **只能写 `rejected`** | `["construction_timeout"]` |
 
-第三行不是笔误：`B1-verdict` 的动词表只有 `accepted`/`rejected`，把 `timeout` 写进产物会被判
+第三行不是笔误：`B1-verdict` 的动词表只有 **`passed`/`rejected`**（判据是 `scripts/check_evidence.py:271` 的正则 `(passed|rejected)`，`:278-279` 收口），合入轮的产物因此写 `passed` 而不是 ledger 的 `accepted`；把 `timeout` 写进产物会被判
 `decision='timeout' unparseable`，所以 timebox 轮次的行与产物必然失配。行是 append-only 的，
 不能回头改；产物也不能凭空造一个动词，于是这条失配**永久成立**，`A52-ledger-artifact-decision`
 把它作为 WARN 报出来（不是 ERROR），这是设计而非缺陷。要判断一轮是不是 timebox，
