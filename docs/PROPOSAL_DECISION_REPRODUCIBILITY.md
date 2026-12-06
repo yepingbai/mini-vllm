@@ -19,11 +19,18 @@ construction"，即**没有新构造，补丁内容与上一次完全相同**。
 | `014232` | 1.0717 | rejected | `decode_b1.candidate.primary_tok_s_cv=0.101`、`decode_b1.candidate.ttft_cv=0.081`、`prefill_512.baseline.primary_tok_s_cv=0.089`、`prefill_512.baseline.ttft_cv=0.086` |
 | `013045` | 1.0694 | rejected | `decode_b8.candidate.ttft_cv=0.091`、`prefill_512.baseline.primary_tok_s_cv=0.092`、`prefill_512.baseline.ttft_cv=0.084`、`decode_b8_regressed:0.980` |
 | `010202` | 1.0529 | rejected | `decode_b8.candidate.ttft_cv=0.092`、`prefill_512.baseline.primary_tok_s_cv=0.088`、`decode_b1_regressed:0.948`、`decode_b8_regressed:0.973` |
-| `004224` | 1.0672 | rejected | `decode_b8.candidate.ttft_cv=0.118`、`prefill_512.baseline.primary_tok_s_cv=0.090`、`decode_b8_regressed` |
+| `004224` | 1.0672 | rejected | `decode_b8.candidate.ttft_cv=0.118`、`prefill_512.baseline.primary_tok_s_cv=0.090`、`decode_b1_regressed:0.960` |
 | `001005` | 1.0594 | rejected | `decode_b1.baseline.ttft_cv=0.098`、`decode_b1_regressed:0.977`、`decode_b8_regressed:0.952` |
 | `003246` | 1.0507 | rejected | **仅** `decode_b8_regressed:0.975`（零 CV 触顶） |
 | `010008` | 1.0913 | inconclusive | 轮间不一致 + CV |
-| `030001` 之前的 `031012` | 1.0994 | rejected | 基线臂 CV（`decode_b8.baseline.ttft_cv` 等） |
+| `031012`（时间在 `030001` 之后） | 1.0994 | rejected | 基线臂 CV（`decode_b1.baseline.primary_tok_s_cv=0.080`、`prefill_512.baseline.primary_tok_s_cv=0.091`、`prefill_512.baseline.ttft_cv=0.084`） |
+
+表里的「否决理由」列逐字抄自该 run 台账行的 `failure_reasons`（`benchmarks/ledger/<run>.json`），
+`perf_index` 与判决同源、取 4 位小数。2026-12-06 的一次复核按行重读了这 12 行：`004224`
+原写的 `decode_b8_regressed` 在台账里并不存在（实际是 `decode_b1_regressed:0.960`），
+`031012` 原标成「`030001` 之前」而它的 `created_at`（`03:16:19`）在 `030001`（`03:07:37`）
+之后、括号里的 `decode_b8.baseline.ttft_cv` 也不属于该行（该行是 `decode_b1` 与
+`prefill_512` 的基线臂 CV）；两处已按台账改正，其余 10 行的 `perf_index`、判决与理由逐项对得上。
 
 四个可以直接读出来的事实：
 

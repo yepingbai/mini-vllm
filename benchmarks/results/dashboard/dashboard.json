@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T20:29:29+0800",
+ "generated_at": "2026-12-06T20:48:01+0800",
  "git": {
-  "branch": "bench-dev-improved-202849-agent1",
-  "head_sha": "4a762a9d",
-  "head_subject": "201002: name the 'prec' door handle in CLOSED_DOORS.md so BRANCH_TRIAGE's citation resolves"
+  "branch": "bench-dev-improved-204717-agent1",
+  "head_sha": "b9990da2",
+  "head_subject": "202849: correct the proposal's 'nothing checks an empty reason' claim to the real era-gated A4-reason"
  },
  "summary": {
-  "cycles": 755,
+  "cycles": 756,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9071,6 +9071,18 @@
    "n": 755,
    "run_id": "202849",
    "created_at": "2026-12-06T20:41:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 756,
+   "run_id": "204717",
+   "created_at": "2026-12-06T20:52:44+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
