@@ -366,7 +366,12 @@ python benchmarks/make_report.py
 - 打 tag：`v<major>.<minor>.<patch>-cpu`；
 - 观察 24h：错误率、p99、RSS；
 - 若回退：`git revert` 发布 merge commit，**不** force push；
-- 更新 `benchmarks/results/RELEASE_NOTES.md`。
+- 发布簿记：本仓库**没有** `benchmarks/results/RELEASE_NOTES.md`——748 轮循环、11 个版本都
+  没有过这个文件，`git log --all -- benchmarks/results/RELEASE_NOTES.md` 也是空的，所以这一条
+  不再指向它（此前它指向一个从未被创建的文件，`A110` 还专门为它开了豁免）。发布后真正要更新的
+  产物由 `prelease_publish.py` 重写：`results/gate_registry.{json,md}`、`PERF_TREND.md` 与
+  `figs/*.svg`、`results/dashboard/index.html`（accepted 轮次另有 `versions/vNNN` 快照）。
+  发布后在 `prerelease` 上跑 `python scripts/prelease_publish.py --check`，exit 0 即簿记一致。
 
 ---
 

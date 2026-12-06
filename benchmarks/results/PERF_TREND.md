@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 748**
+- accepted / 总轮次：**11 / 749**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -770,6 +770,7 @@
 | 746 | `182002` | 2026-12-06T18:26:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. BRANCH_INVENTORY.md cited PROPOSAL_GATE_CALIBRATION.md twice for sections that document does not have: §2.11 (its numbering stops at §2.10) and §2.10C (no C sub-section exists at all). Both citations now name §2.10, the section that actually carries the measurements being quoted (CV 触顶率对轮数免疫, and the A/A 空跑 pricing 1.17%→0.19%), with the old numbers left visible so a reader sees what was corrected. No inference path touched, perf_index 1.0 |
 | 747 | `183002-r2` | 2026-12-06T18:33:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. BRANCH_INVENTORY.md concluded that of 355 cycle branches 83 carry code and 'the other 239' are already landed, but 83 + 239 = 322 leaves 33 branches unaccounted: the inventory JSON has 272 branches without code, of which 239 have zero unlanded commits while 33 still hold unlanded commits touching only benchmarks/, tests/, docs/ and scripts/. The conclusion now states the three-way split (83 + 33 + 239 = 355) with the predicate that recomputes each part. No inference path touched, perf_index pinned to 1.0 |
 | 748 | `184002-r2` | 2026-12-06T18:43:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. ANALYSIS_REDRAW_COST.md titled itself '53 次门禁' and read that count as a property of benchmarks/ledger/*.json, but the archive holds 60 gate_comparison rows today; the 53 is the snapshot through row 061001 (created_at 2026-12-03T06:15:52, the 53rd by time). The section now names that boundary and prints the same computation on today's archive (60 rows, 218.3 min, median 217 s, 4 accepted / 54 rejected / 2 inconclusive), so the reader can tell a snapshot from a live count. The snapshot's own arithmetic was re-verified and left untouched (4+47+2=53 rows, 14.9+173.0+7.1=195.0 min vs 195.1 stated, 53x10=530 min). No inference path touched, perf_index pinned to 1.0 |
+| 749 | `185003` | 2026-12-06T18:56:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. RELEASE_STANDARD.md §8.3 told the operator to update benchmarks/results/RELEASE_NOTES.md after a release, but that file has never existed: no copy in the tree, and git log --all for the path is empty across 748 cycles and 11 landed versions. The bullet now says so and names what the publisher actually rewrites (gate_registry.{json,md}, PERF_TREND.md + figs, dashboard/index.html, and the versions/vNNN snapshot for accepted rounds), with --check as the post-release gate. A110 had exempted this name precisely because the standard told the operator to create it at publish time; with the instruction repaired that exemption is inert. No inference path touched, perf_index 1.0 |
 
 ## 读图规则
 
