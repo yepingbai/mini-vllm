@@ -36,6 +36,16 @@ plumbing + `benchmarks/ledger/*.json`，约 31 s 可复跑）。
 | `inconclusive` | 9 |
 | `timeout` | 1 |
 
+两张表都是**快照**，不是今天的行数：它们是 `090007` 盘点（2026-12-03 09:01，基线
+`fc7a552`）时的台账，截止到按 `created_at` 排序的第 348 行 `085003`
+（2026-12-03T08:50:49+0800），下一行是 09:17 的 `090007`。快照自洽：
+236+53+59=348 与 327+11+9+1=348，且与 `gates/090007/branch_inventory.json` 的
+`ledger_kinds`/`ledger_decisions` 逐项相同。之后每个周期都在追加，到 `190004-r2`
+（2026-12-06 19:02）已是 750 行：`no_gate` 631、`gate_comparison` 60、未填 59
+（合计 750）；`rejected` 718、`accepted` 11、`inconclusive` 9、`timeout` 12
+（合计 750）。**读这两张表时按快照读**——特别是 `timeout` 已从 1 涨到 12，
+`rejected` 已翻倍到 718，别把 327 当成今天的拒绝数。
+
 ## 3. 有真实测值的门禁轮（81 次）按 `perf_index` 分档
 
 | 档 | 次数 |
