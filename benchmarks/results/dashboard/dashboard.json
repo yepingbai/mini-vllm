@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T06:08:30+0800",
+ "generated_at": "2026-12-07T06:26:24+0800",
  "git": {
-  "branch": "bench-dev-improved-060801-agent1",
-  "head_sha": "2dcb09dd",
-  "head_subject": "docs: point the --threads bullet at the comment and the flag it names"
+  "branch": "bench-dev-improved-062603-agent1",
+  "head_sha": "d9f50863",
+  "head_subject": "docs: cite the CV loop and the marker helper by the lines that decide them"
  },
  "summary": {
-  "cycles": 787,
+  "cycles": 788,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9455,6 +9455,18 @@
    "n": 787,
    "run_id": "060801",
    "created_at": "2026-12-07T06:08:01+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 788,
+   "run_id": "062603",
+   "created_at": "2026-12-07T06:26:03+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

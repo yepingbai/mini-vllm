@@ -141,7 +141,7 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
 - **pre-091641 的 prefill 基准锚点（`132037` 的 1326.672 ms / `231304` 的 1325.240 ms；作废，勿再用作分母）**：
   这两个 gate 建于 `091641` **之前**（`132037` created_at `2026-12-01T13:39:07`；`091641` created_at
   `2026-12-02T09:58:30`）。`091641`（accepted，perf_index 1.1659）把 prefill forward 期间的
-  `torch.set_num_threads` 抬到 16（`mini_vllm/engine/model_runner.py:686`/`:690`，finally 复原），
+  `torch.set_num_threads` 抬到 16（当前树上是 `mini_vllm/engine/model_runner.py:718` 抬宽、`:722` 在 finally 复原，宽度由 `:714` 的 `prefill_threads(...)` 决定），
   ledger 原文记 `prefill_512 ttft 1335.4 -> 876.6 ms（1.523x）`。当前树上的 prefill TTFT 是
   **≈876.6 ms**，不是 1326。故：任何以 1326/1325 ms 为分母的 Amdahl 表都是 8 线程/pre-091641 口径，
   **绝对 ms 与由其推得的 index 一律作废**（同一份额在该锚点上被高估 ≈1.51×）；只有按 TTFT 份额
