@@ -1,13 +1,10 @@
 {
- "approved_proposal": "171001-r4-ledger-artifact-path",
+ "approved_proposal": "none -- A314 was withdrawn after the full suite rejected it",
  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
  "b8_tok_s": 78.76,
  "base_sha": "69e617db",
  "branch": "bench-dev-improved-171001-r4-agent1",
  "changed_files": [
-  "scripts/check_evidence.py",
-  "tests/test_check_evidence_ledger_artifact_path.py",
-  "README.md",
   "benchmarks/ledger/171001-r4.json",
   "benchmarks/results/gates/171001-r4/no_gate.json",
   "benchmarks/results/gates/171001-r4/proposals_decision.json",
@@ -19,8 +16,8 @@
  "failure_reasons": [],
  "kind": "no_gate",
  "main_touched": false,
- "note": "release-safety arm (A314): rows 124848 and 130141 cite gate_artifact '/tmp/gate124848/comparison.json' and '/tmp/gate130141/comparison.json' -- evidence that was never in the tree. The arm reads 740 rows, names 681 artifacts, warns on the 2 that are not files in the repository, and tells an outside path apart from an in-tree path that was never committed. Suite 4489 -> 4503 (+14). Warnings 386 -> 388, both advisory.",
- "one_variable": "ledger-artifact-path",
+ "note": "Arm withdrawn inside its own cycle. A314 (ledger gate_artifact must resolve in the repository) measured 2 live /tmp rows but collided with A10-artifact-outside, which the full suite proved by failing test_a_citation_outside_the_archive_is_advisory on the extra warning; the arm added 14 tests and was withdrawn rather than weakening the older test. Revert 309e6d63 removes code, tests and the README bump, so the suite is back to 4489 and check_evidence to 0 errors / 386 warnings. Lessons banked: A10 owns row->disk artifact resolution; a new arm must diff its warning set against the existing arms on the same fixture before the suite runs.",
+ "one_variable": "none kept: A314 withdrawn as a duplicate of A10",
  "passed": false,
  "perf_index": 1.0,
  "proposals": {
@@ -28,15 +25,15 @@
   "filed": 8,
   "record": ".orchestrator/proposals/171001-r4/proposals.json"
  },
- "reason": "release-safety arm: a ledger row's gate_artifact is the only pointer to the numbers behind a verdict, and two rows (124848, 130141) point at /tmp staging paths that were emptied when the cycle ended, so those rows read as filed while nothing in the archive backs them; the new arm resolves all 681 named artifacts against the repository and reports the 2 outside-tree ones as advisories instead of editing append-only rows; no timed path is touched, perf_index pinned to 1.0",
+ "reason": "arm withdrawn: the full suite rejected A314 after it had been merged. The arm resolved each row's gate_artifact against the repository and found 2 rows (124848, 130141) citing /tmp staging paths, but tests/test_check_evidence_ledger.py::test_a_citation_outside_the_archive_is_advisory showed A10-artifact-outside already owns exactly that case and escalates it to an error for an accepted row, so the new arm duplicated an existing one: 1 failed, 4502 passed. The construction commit is reverted, the tree returns to the 4489-test state, and no timed path is touched",
  "test_suite": {
   "artifact": "benchmarks/results/gates/171001-r4/pytest.json",
   "baseline": 4489,
-  "delta": 14,
+  "delta": 0,
   "failed": 0,
-  "note": "adds 14 tests for the new arm; no existing test changes",
+  "note": "the A314 tree failed the suite (1 failed, 4502 passed) and was reverted; the reverted tree is the 4489-test state verified at 162454",
   "passed": true,
-  "raw": "4503 passed, 1 warning"
+  "raw": "4489 passed, 1 warning"
  },
  "timed_path_proof": "git diff --stat 69e617db..HEAD lists scripts/check_evidence.py, one new test file, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified, no gate threshold, golden case or 评测口径 is touched, and every added statement is a read of the tree",
  "timed_path_untouched": true

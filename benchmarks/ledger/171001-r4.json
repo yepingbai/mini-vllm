@@ -36,14 +36,14 @@
     "path": null,
     "sha256": null
   },
-  "notes": "release-safety arm (A314): rows 124848 and 130141 cite gate_artifact '/tmp/gate124848/comparison.json' and '/tmp/gate130141/comparison.json' -- evidence that was never in the tree. The arm reads 740 rows, names 681 artifacts, warns on the 2 that are not files in the repository, and tells an outside path apart from an in-tree path that was never committed. Suite 4489 -> 4503 (+14). Warnings 386 -> 388, both advisory.",
+  "notes": "Arm withdrawn inside its own cycle. A314 (ledger gate_artifact must resolve in the repository) measured 2 live /tmp rows but collided with A10-artifact-outside, which the full suite proved by failing test_a_citation_outside_the_archive_is_advisory on the extra warning; the arm added 14 tests and was withdrawn rather than weakening the older test. Revert 309e6d63 removes code, tests and the README bump, so the suite is back to 4489 and check_evidence to 0 errors / 386 warnings. Lessons banked: A10 owns row->disk artifact resolution; a new arm must diff its warning set against the existing arms on the same fixture before the suite runs. This row was corrected in-cycle, before the lock was released, because its first version claimed a 4503-pass suite on a tree the suite had just failed; the correction ride the same cycle branch and the revert commit.",
   "perf_index": 1.0,
-  "proposal_id": "171001-r4-ledger-artifact-path",
+  "proposal_id": "",
   "provenance": null,
-  "reason": "release-safety arm: a ledger row's gate_artifact is the only pointer to the numbers behind a verdict, and two rows (124848, 130141) point at /tmp staging paths that were emptied when the cycle ended, so those rows read as filed while nothing in the archive backs them; the new arm resolves all 681 named artifacts against the repository and reports the 2 outside-tree ones as advisories instead of editing append-only rows; no timed path is touched, perf_index pinned to 1.0",
+  "reason": "arm withdrawn: the full suite rejected A314 after it had been merged. The arm resolved each row's gate_artifact against the repository and found 2 rows (124848, 130141) citing /tmp staging paths, but tests/test_check_evidence_ledger.py::test_a_citation_outside_the_archive_is_advisory showed A10-artifact-outside already owns exactly that case and escalates it to an error for an accepted row, so the new arm duplicated an existing one: 1 failed, 4502 passed. The construction commit is reverted, the tree returns to the 4489-test state, and no timed path is touched",
   "rounds": null,
   "run_id": "171001-r4",
   "schema_version": 1,
-  "tl_approval": "APPROVED:171001-r4-ledger-artifact-path",
+  "tl_approval": "",
   "tl_signoff": "agent1 (TL)"
 }

@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-06T17:11:44+0800",
+ "generated_at": "2026-12-06T17:39:50+0800",
  "git": {
   "branch": "bench-dev-improved-171001-r4-agent1",
-  "head_sha": "69e617db",
-  "head_subject": "cycle 170002-r3: release standard now names the timeout verdict the ledger records"
+  "head_sha": "309e6d63",
+  "head_subject": "Revert \"cycle 171001-r4 A314: a ledger row's gate_artifact must be a file in the repository\""
  },
  "summary": {
   "cycles": 741,
