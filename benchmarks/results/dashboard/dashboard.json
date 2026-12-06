@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T10:05:47+0800",
+ "generated_at": "2026-12-06T10:21:56+0800",
  "git": {
-  "branch": "bench-dev-improved-100430-agent1",
-  "head_sha": "04b76414",
-  "head_subject": "cycle 094533: record no_gate ledger row, gate artifacts and publish projections"
+  "branch": "bench-dev-improved-102101-agent1",
+  "head_sha": "76aec512",
+  "head_subject": "cycle 100430: record a construction-timeout row (no arm landed)"
  },
  "summary": {
-  "cycles": 721,
+  "cycles": 722,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8663,6 +8663,18 @@
    "n": 721,
    "run_id": "100430",
    "created_at": "2026-12-06T10:11:00+0800",
+   "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 722,
+   "run_id": "102101",
+   "created_at": "2026-12-06T10:29:00+0800",
    "decision": "timeout",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
