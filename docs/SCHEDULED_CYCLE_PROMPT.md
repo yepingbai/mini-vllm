@@ -165,9 +165,13 @@ body 在 rows==1 已是 8 panel = 8 线程饱和，
   CV 违约、样本不可用、CV 字段缺失/非有限记 `false`，措辞不再影响 G4），
   非有限 `perf_index` 本身直接判失败。对全有限输入判决逐字节不变（10 份归档 gate、
   12 万随机场景、8 个参数化用例）；`tests/test_gate_finite_guard.py` 18 条，在未修的 HEAD 上 18/18 失败。
-  原缺陷记录：`run_gate.py:105-107` 只滤 `is not None`，NaN/Inf 会进 `statistics.median`；
-  而 `:343`/`:356`/`:362` 的比较对 NaN 恒为 False，于是 `perf_index=NaN` 或 `+Inf` 时
-  `failure_reasons=[]` 且 `passed=True`；`bench_gate.py:126,131` 反而会丢掉非有限值，两层不一致。
+  原缺陷记录（原文引的是当时的行号，那个文件此后增长过，下面按**构件**重述并给当前锚点）：
+  `run_gate.py` 的 `median()` 当时只滤 `is not None`，NaN/Inf 会进 `statistics.median`——现在是 `:279-281` 的
+  `clean = [v for v in values if finite(v)]`；而当时的 case 比值与 bar 比较对 NaN 恒为 False——现在是 `decide()`
+  里的 `perf_index < args.min_perf_index`（`:421`）与 `median(values) <= 1.0`（`:446`），两者都已 finite-safe，
+  非有限 `perf_index` 在 `:419-420` 直接记 `perf_index_not_finite`。所以修前是 `perf_index=NaN`/`+Inf` 时
+  `failure_reasons=[]` 且 `passed=True`；而 `benchmarks/bench_gate.py:125-126`、`:129-131` 的 `median()`/`cv()`
+  一直丢掉非有限值，两层不一致——这才是要修的那处。
 - **估计量占噪声地板 27%**：同一批 A/A 数据上，pooled-sample 估计量 sd 2.60pp，改成**同轮
   配对比值**后 1.90pp，零额外耗时；且现在约 25% 的空门禁被 CV 守卫误杀（两边同一份代码，
   b8 池化 CV 8.62%/8.99% > 0.08）。按当前估计量，真值 +3% 的改动通过率只有 ~0.59，
