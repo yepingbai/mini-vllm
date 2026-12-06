@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "060801-noise-row-ranges",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "2dcb09dd",
+ "branch": "bench-dev-improved-060801-agent1",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "docs/TEAM_PROTOCOL.md",
+  "benchmarks/ledger/060801.json",
+  "benchmarks/results/gates/060801/no_gate.json",
+  "benchmarks/results/gates/060801/proposals_decision.json",
+  "benchmarks/results/gates/060801/pytest.json",
+  ".orchestrator/proposals/060801/"
+ ],
+ "cycle": "060801",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the two docs that state what the gate does on a CV breach must cite the lines that decide it). RELEASE_STANDARD.md:135 (the §4.1 噪声 row) and TEAM_PROTOCOL.md:157 cited `run_gate.py:373-386` for the CV verdict; the loop is :372-388 (:372 every case, :373 the limit, :375 both sides, :381 the two keys, :387 the failure_reason append). The standard also called `:213-219` the 残留 marker cleanup; that is the `return False`/`return True` tail plus `_evidence_reader`'s docstring, while the helper is `_clear_in_flight` :184-214 (:210-213 unlink). Both files now name the current ranges. Substance unchanged: no automatic retest exists, a single breach fails the run. No ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "noise-row-ranges",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/060801/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. Two documents that tell a reader what the gate does when a metric's CV exceeds 8% pointed at ranges that do not contain the deciding lines. docs/RELEASE_STANDARD.md:135 (the §4.1 噪声 row) and docs/TEAM_PROTOCOL.md:157 both cited `scripts/run_gate.py:373-386`. The CV rule is the loop `:372-388`: `:372` iterates every case, `:373` chooses the limit (`--max-cv` default 0.08), `:375` iterates both sides, `:381` names the two keys, `:387` appends the `failure_reason` — so the cited range both starts inside the loop and stops one line short of the rejection that the row's claim depends on. The same row also called `:213-219` the 残留 marker cleanup; `:213-214` is the tail of `_clear_in_flight` and `:217-219` opens `_evidence_reader`'s docstring, so the range mixes two functions. The helper is `_clear_in_flight` `:184-214`, with the compare-and-delete body `:199-213` and the unlink `:210-213`. Both files now cite `:372-388` and `:184-214` as appropriate, and the substantive claims were re-verified: there is no automatic retest path, one breach appends a reason and the run exits not-passed, and the marker helper is a separate concern as the parenthetical says. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/060801/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 2dcb09dd..HEAD lists docs/RELEASE_STANDARD.md and docs/TEAM_PROTOCOL.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

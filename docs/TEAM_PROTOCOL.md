@@ -154,7 +154,7 @@ TL 输出（JSON 或固定格式）：
 - 不 merge；
 - 保留分支；
 - ledger 写 `accepted=false` 和失败原因；
-- 如果是环境噪声（CV > 8%），门禁一次判死：`run_gate.py:373-386`（逐 case、逐侧的 `primary_tok_s_cv` / `ttft_cv` 与上限比较，越限即追加 `failure_reason`）记 `passed=false` 并以退出码 1
+- 如果是环境噪声（CV > 8%），门禁一次判死：`run_gate.py:372-388`（`:372` 逐 case、`:375` 逐侧，`:381` 比 `primary_tok_s_cv` / `ttft_cv`，`:387` 越限即追加 `failure_reason`）记 `passed=false` 并以退出码 1
   结束，**没有自动重测**；`inconclusive` 只是人工 `--decision` 标签，重测必须由人在空闲机重跑
   （两份 `comparison.json` 都留档）。
 

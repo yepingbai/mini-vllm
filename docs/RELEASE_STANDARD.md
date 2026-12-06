@@ -132,7 +132,7 @@ python benchmarks/check_accuracy.py \
 | 采样 | greedy，`ignore_eos=True`，seed=0 |
 | 预热 | 引擎启动时 `warm()` 对三个 case 各跑一次 `generate(max_tokens=8)` 后丢弃；每个 pass 每侧另跑 1 次 `--burn-in`（默认 1）整轮预热再丢弃 |
 | 重复 | 每 variant 4 个 round × 每轮每侧 2 个样本（case 级 ABBA/BAAB 交替，共 8 个样本；每 pass 每侧 1 个常驻热引擎进程）；取中位数 |
-| 噪声 | 每指标 CV ≤8%；超标时 `run_gate.py` **不会自动重测**，单次违规即 `passed=false` 退出（`run_gate.py:373-386`；`:213-219` 是残留 marker 的清理逻辑，不是 CV 判定）。重测由人手工发起并把两次 comparison 都留档，再由 `record_ledger.py --decision inconclusive` 人工定性——代码里没有 `inconclusive` 状态机 |
+| 噪声 | 每指标 CV ≤8%；超标时 `run_gate.py` **不会自动重测**，单次违规即 `passed=false` 退出（`run_gate.py:372-388`：`:373` 取上限、`:381` 的两个 key、`:387` 追加 `failure_reason`；`:184-214` 是残留 marker 的清理逻辑 `_clear_in_flight`，不是 CV 判定）。重测由人手工发起并把两次 comparison 都留档，再由 `record_ledger.py --decision inconclusive` 人工定性——代码里没有 `inconclusive` 状态机 |
 
 ### 4.2 成对比较（关键）
 
