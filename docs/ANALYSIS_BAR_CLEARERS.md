@@ -34,6 +34,8 @@
 `210135 013045 004224 001005 003246 015313 030001 014232 031012 010202 215701 002004
 011837 021313`——与 `095007` 的 scoped prefill widen 族高度重叠，但不限于那一族。
 
+> 口径与时间边界：本节这 14 个 id、`1.0669` 与 `96.2%` 全部来自 `gates/103001/design_yield.json` 的 `conditional_on_bar`（`rejected_clearer_ids` / `expected_true_effect_of_rejected_clearers` / `posterior_prob_true_above_bar_rejected_clearers_mean`），是该轮快照的读数。截至 `222111` 轮，台账里「过了 bar 却仍被拒」的已变为 15 行——多出的是 `111224`（`1.0316`，`2026-12-03T11:18`，仅 `decode_b1.baseline.ttft_cv=0.090>0.08`），它不在上面那份 `rejected_clearer_ids` 里。所以本节「14 次」读作 `103001` 快照口径；要引用当前口径请用 `PROPOSAL_GATE_CALIBRATION.md` §2.9（那里是 15 次 / 14 次带 CV）。
+
 这把前两轮的结论钉死在一个更准确的位置上：
 
 - `100002` 说"bar 是主因（33/47）"——那是在**全部拒绝**上计数，里面多数本来就没过 bar；

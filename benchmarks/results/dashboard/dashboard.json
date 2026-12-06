@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T22:21:34+0800",
+ "generated_at": "2026-12-06T22:39:24+0800",
  "git": {
-  "branch": "bench-dev-improved-222111-agent1",
-  "head_sha": "bfe15a5d",
-  "head_subject": "220046: restate the bar-cleared-but-rejected count against the live ledger (15/14, 103001 snapshot boundary)"
+  "branch": "bench-dev-improved-223859-agent1",
+  "head_sha": "627a9844",
+  "head_subject": "222111: give the bar-clearer CV figure a reachable numerator (13 of 14 gates, 33 breach lines)"
  },
  "summary": {
-  "cycles": 761,
+  "cycles": 762,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9143,6 +9143,18 @@
    "n": 761,
    "run_id": "222111",
    "created_at": "2026-12-06T22:21:33+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 762,
+   "run_id": "223859",
+   "created_at": "2026-12-06T22:39:23+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
