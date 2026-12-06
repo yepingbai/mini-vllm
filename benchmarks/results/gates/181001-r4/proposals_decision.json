@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "181001-r4-a52-marked-row-enumeration",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "b5ca2a12",
+ "branch": "bench-dev-improved-181001-r4-agent1",
+ "changed_files": [
+  "docs/RELEASE_STANDARD.md",
+  "benchmarks/ledger/181001-r4.json",
+  "benchmarks/results/gates/181001-r4/no_gate.json",
+  "benchmarks/results/gates/181001-r4/proposals_decision.json",
+  "benchmarks/results/gates/181001-r4/pytest.json",
+  ".orchestrator/proposals/181001-r4/"
+ ],
+ "cycle": "181001-r4",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the §6.1 enumeration of rows the arm marks must equal what the arm prints). Measured over benchmarks/ledger/*.json (744 rows) joined to their gate artifacts: decisions are accepted 11, rejected 712, inconclusive 9, timeout 12; every timeout row's artifact says rejected (040005's artifact omits failure_reasons entirely) and 3 of the 9 inconclusive rows have artifacts, all saying rejected, while the other 6 have none -- so A52 prints 15 WARN lines, not 5. Also re-measured in the same pass (unchanged, not edited): suite collects 4489, check_evidence stays 0 errors / 386 warnings, and the 43 doc/prelease tests re-run green.",
+ "one_variable": "a52-marked-row-enumeration",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/181001-r4/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. RELEASE_STANDARD.md §6.1 argued the timeout/rejected mismatch is permanent and then named five historical rows as marked by it, but A52-ledger-artifact-decision marks fifteen: twelve rows file 'timeout' against an artifact that says 'rejected' (015003, 025204, 040005, 092522, 100430, 102101, 121100, 122004-r2, 123004, 130001-r2, 164622, 212002-r2) and three file 'inconclusive' against 'rejected' (000002, 234625, 235159). The paragraph now states the count with its recomputation rule (count the arm's WARN lines by run id) and records that 'inconclusive' is a fourth vocabulary word outside the table. No inference path touched, perf_index pinned to 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/181001-r4/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; 43 doc/prelease tests re-run green, suite still collects 4489",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat b5ca2a12..HEAD lists docs/RELEASE_STANDARD.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}
