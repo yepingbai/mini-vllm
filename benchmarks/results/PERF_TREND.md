@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 720**
+- accepted / 总轮次：**11 / 721**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -742,6 +742,7 @@
 | 718 | `090609` | 2026-12-06T09:12:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 | 719 | `092522` | 2026-12-06T09:32:00 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction timeout: no proposal approved and no code written. Eight candidate lanes were measured and refused -- zip truncation (0 calls), empty range (28/0), reversed slice (11/0), uncalled test helper (1149/2, both cross-file), unreferenced module def (1895/14, all fixtures or public helpers), a docstring symbol the repo no longer defines (179/54, mostly JSON keys and vllm methods), and the three universes closed this session re-measured clean. |
 | 720 | `094533` | 2026-12-06T09:52:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
+| 721 | `100430` | 2026-12-06T10:11:00 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction timeout: no proposal approved and no code written. Seven candidate lanes were measured and refused -- anchored scans without (?m) (45/6, only 2 over text), named-group replacements (0), reverse with a negated key (21/0), captured subprocess without text=True (4, all deliberate), literal zip truncation (0), dict subscript with a missing literal key (0), and prose symbols the repo no longer defines (179/54, mostly JSON keys and vllm methods). |
 
 ## 读图规则
 
