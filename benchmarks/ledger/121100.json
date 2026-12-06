@@ -1,0 +1,51 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-121100-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T12:22:00+0800",
+  "decision": "timeout",
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gate_artifact": "benchmarks/results/gates/121100/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "Timeout cycle: measurements only, no construction commit. Archive unchanged at 727 rows, 381 warnings, 0 errors; the suite is unchanged at 4419 passed.",
+  "perf_index": 1.0,
+  "proposal_id": "",
+  "provenance": null,
+  "reason": "construction timeout: no proposal survived measurement, so no code was written and the evidence archive is unchanged. Ten candidate universes were measured and every one died on the measurement, in order: (1) a module attribute named as a literal string and resolved with getattr/hasattr -- 0 names that the module does not define; (2) a literal element looked up in a literal list with .index -- 0 absent elements (and 0 such calls at all); (3) an assert comparing two unequal literals -- 0 (the always-true twin was measured and refused earlier); (4) startswith/endswith given two or more bare string arguments -- 0 (a TypeError that no call in the tree can reach); (5) datetime.date built from three integer literals -- 0 invalid dates, 0 such calls; (6) hashlib.new with a literal algorithm name -- 0 unknown names, 0 such calls; (7) struct.pack/unpack/calcsize format-vs-arguments arity -- 0 call sites in the tree; (8) int()/float() on a literal string -- 0 unparsable literals; (9) range() with a float literal bound -- 0; (10) a module-level dict constant with literal string keys read as NAME['literal'] -- 72 such constants, 37 literal subscripts, 0 misses.",
+  "rounds": null,
+  "run_id": "121100",
+  "schema_version": 1,
+  "tl_approval": "NO_LANE_SURVIVED",
+  "tl_signoff": "agent1 (TL)"
+}

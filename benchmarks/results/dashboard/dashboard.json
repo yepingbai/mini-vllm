@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T11:54:48+0800",
+ "generated_at": "2026-12-06T12:11:36+0800",
  "git": {
-  "branch": "bench-dev-improved-114420-agent1",
-  "head_sha": "a6e36ae6",
-  "head_subject": "A308: every markdown table body row must have its header's cell count"
+  "branch": "bench-dev-improved-121100-agent1",
+  "head_sha": "68a2808c",
+  "head_subject": "cycle 114420: record the A308 arm and its bookkeeping"
  },
  "summary": {
-  "cycles": 726,
+  "cycles": 727,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8724,6 +8724,18 @@
    "run_id": "114420",
    "created_at": "2026-12-06T11:54:00+0800",
    "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 727,
+   "run_id": "121100",
+   "created_at": "2026-12-06T12:22:00+0800",
+   "decision": "timeout",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
    "b1": null,
