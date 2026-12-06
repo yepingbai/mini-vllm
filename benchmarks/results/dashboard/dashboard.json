@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T19:43:53+0800",
+ "generated_at": "2026-12-06T20:02:13+0800",
  "git": {
-  "branch": "bench-dev-improved-194313-agent1",
-  "head_sha": "b11e60bb",
-  "head_subject": "192231: BRANCH_INVENTORY ledger tables declare their snapshot (348 rows through 085003) and the current 750-row values"
+  "branch": "bench-dev-improved-200137-agent1",
+  "head_sha": "4172be86",
+  "head_subject": "194313: BRANCH_INVENTORY counts cycle branches as cycle branches (353 of 355; 83 includes the backup branch, 82 pure)"
  },
  "summary": {
-  "cycles": 752,
+  "cycles": 753,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9036,6 +9036,18 @@
    "run_id": "194313",
    "created_at": "2026-12-06T19:52:05+0800",
    "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 753,
+   "run_id": "200137",
+   "created_at": "2026-12-06T20:00:41+0800",
+   "decision": "timeout",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
    "b1": null,

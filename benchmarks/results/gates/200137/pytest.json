@@ -1,0 +1,11 @@
+{
+  "baseline": 4489,
+  "command": "python -m pytest -q",
+  "errors": 0,
+  "failed": 0,
+  "new_tests": 0,
+  "note": "no construction: nothing to test beyond the unchanged collection",
+  "passed": 4489,
+  "raw": "4489 tests collected",
+  "skipped": 0
+}
