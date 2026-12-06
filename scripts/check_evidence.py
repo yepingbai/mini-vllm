@@ -18081,6 +18081,73 @@ def check_ledger_branch_stamp(rep, paths, lbs_counts=None):
             % (run_id, branch, stamp, own), path, "")
 
 
+_A312_SUBJECT = re.compile(r"^cycle (\d{6}(?:-r\d+)?)\b")
+
+
+def _cycle_subjects(repo):
+    """Return (commit count, [(sha, cited id)]) for the subjects that file under a cycle.
+
+    ``None`` for the commit count means git refused to read the repository, which resolves
+    nothing rather than guessing.
+    """
+    try:
+        done = subprocess.run(["git", "-C", repo, "log", "--format=%H%x00%s"],
+                              capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError):
+        return None, []
+    if done.returncode != 0:
+        return None, []
+    commits = 0
+    cited = []
+    for line in done.stdout.splitlines():
+        if "\x00" not in line:
+            continue
+        sha, subject = line.split("\x00", 1)
+        commits += 1
+        match = _A312_SUBJECT.match(subject)
+        if match:
+            cited.append((sha, match.group(1)))
+    return commits, cited
+
+
+def check_commit_cycle_citation(rep, paths, ccc_counts=None):
+    """A312: a commit subject that files itself under a cycle must cite a row the archive holds.
+
+    Every cycle writes its bookkeeping under a subject of the form ``cycle <id>: ...``.  The
+    subject is the only place a reader who arrives from ``git log`` learns which cycle a commit
+    belongs to -- the ledger row does not name its commit on this side, and nothing re-reads the
+    two against each other.  A history whose subject cites a stamp the ledger never filed reads
+    exactly like a good one: the commit is then reachable by nothing but its own message.  The
+    arm walks the subjects of the repository's history, takes every leading ``cycle <id>`` (a
+    six-digit stamp with an optional ``-rN`` retry suffix) and asks the ledger whether it holds
+    that id; a subject that does not open with that shape is another statement and is out of
+    scope, and a repository git refuses to read resolves nothing rather than guessing.
+
+    ``ccc_counts`` is [commit(s) read, cycle citation(s) read, citation(s) nothing holds].
+    """
+    ccc_counts = ccc_counts if ccc_counts is not None else []
+    ccc_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(os.path.abspath(root)))
+    ids, _branches = _known_cycle_ids(repo)
+    commits, cited = _cycle_subjects(repo)
+    if commits is None:
+        return
+    ccc_counts[0] = commits
+    for sha, id_ in cited:
+        ccc_counts[1] += 1
+        if id_ in ids:
+            continue
+        ccc_counts[2] += 1
+        add(rep, "git", "WARN", "A312-commit-cycle-citation",
+            "commit %s files itself under cycle %s, but the ledger holds no row with that id: a "
+            "reader who arrives from git log cannot follow the subject to the row it names, so "
+            "the commit's own account of which cycle it belongs to is unverifiable as spelled"
+            % (sha[:12], id_), os.path.join(repo, ".git"), "")
+
+
 _A309_ARTIFACTS = ("no_gate.json", "comparison.json")
 
 
@@ -28580,7 +28647,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fua_counts=None,
         feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None,
         rxc_counts=None, mdt_counts=None, gbs_counts=None, dci_counts=None,
-        lbs_counts=None):
+        lbs_counts=None, ccc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -29205,6 +29272,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_gate_base_sha(rep, paths, gbs_counts)
     check_doc_cycle_id(rep, paths, dci_counts)
     check_ledger_branch_stamp(rep, paths, lbs_counts)
+    check_commit_cycle_citation(rep, paths, ccc_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -29423,6 +29491,7 @@ def main(argv=None):
     gbs_counts = []
     dci_counts = []
     lbs_counts = []
+    ccc_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -29833,7 +29902,8 @@ def main(argv=None):
         mdt_counts=mdt_counts,
         gbs_counts=gbs_counts,
         dci_counts=dci_counts,
-        lbs_counts=lbs_counts)
+        lbs_counts=lbs_counts,
+        ccc_counts=ccc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -30548,6 +30618,8 @@ def main(argv=None):
           f"{dci_counts[2]} nothing holds")
     print(f"ledger-branch-stamp: {lbs_counts[0]} row(s) read, {lbs_counts[1]} cycle "
           f"branch(es) named, {lbs_counts[2]} whose stamp is not the row's")
+    print(f"commit-cycle: {ccc_counts[0]} commit(s) read, {ccc_counts[1]} cycle "
+          f"citation(s), {ccc_counts[2]} nothing holds")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
