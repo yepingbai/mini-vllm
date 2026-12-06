@@ -17932,6 +17932,83 @@ def _handler_names(node):
     return ["<expr>"]
 
 
+_A307_SKIP = ("results", "figs", "__pycache__")
+_A307_FUNCS = frozenset(("compile", "fullmatch", "match", "search", "findall", "finditer",
+                         "sub", "subn", "split"))
+
+
+def _regex_literals(tree):
+    """Every string literal used as the pattern of a ``re`` call, with the call's line."""
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not (isinstance(func, ast.Attribute) and func.attr in _A307_FUNCS):
+            continue
+        if not (isinstance(func.value, ast.Name) and func.value.id == "re"):
+            continue
+        if not node.args:
+            continue
+        first = node.args[0]
+        if isinstance(first, ast.Constant) and isinstance(first.value, str):
+            found.append((node, first.value))
+    return found
+
+
+def check_regex_literal(rep, paths, rxc_counts=None):
+    """A307: a literal regex pattern must be one the engine can compile.
+
+    A pattern written as a literal makes a claim about a grammar the standard library owns:
+    ``re.compile`` reads it and either accepts it or raises ``re.error`` naming the position it
+    gave up at.  That read only happens when the call runs -- a module constant fails at import,
+    but a literal inside a rarely taken branch fails the first time that branch is taken, and
+    the failure arrives as a ``re.error`` from somewhere else entirely, long after the line was
+    reviewed.  Nothing re-reads the literal in between.  The arm walks every call in
+    ``scripts/``, ``benchmarks/`` and ``tests/`` whose function is one of ``re.compile``,
+    ``re.fullmatch``, ``re.match``, ``re.search``, ``re.findall``, ``re.finditer``, ``re.sub``,
+    ``re.subn`` or ``re.split``, takes the first argument, and reports each one that is a
+    string literal ``re.compile`` refuses.  A pattern that is a name, a concatenation or an
+    f-string is another statement's value and is out of scope, and a pattern built by the
+    caller is not a claim this arm can read.
+
+    ``rxc_counts`` is [pattern literal(s) found, compiled by the engine, refused by it].
+    """
+    rxc_counts = rxc_counts if rxc_counts is not None else []
+    rxc_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    sources = []
+    for folder in ("scripts", "benchmarks", "tests"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(repo, folder)):
+            dirnames[:] = sorted(d for d in dirnames if d not in _A307_SKIP)
+            for name in sorted(filenames):
+                if name.endswith(".py"):
+                    sources.append(os.path.join(dirpath, name))
+    for source in sources:
+        try:
+            with open(source, encoding="utf-8", errors="replace") as handle:
+                tree = ast.parse(handle.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for node, pattern in _regex_literals(tree):
+            rxc_counts[0] += 1
+            try:
+                re.compile(pattern)
+            except re.error as problem:
+                rxc_counts[2] += 1
+                add(rep, "scripts", "WARN", "A307-regex-literal",
+                    "the pattern at line %d is compiled from a literal that the engine refuses: "
+                    "%s -- the literal is only read when this call runs, so the typo stays "
+                    "invisible until the branch is taken and then raises re.error instead of "
+                    "matching" % (node.lineno, problem),
+                    source, ":%d" % node.lineno)
+                continue
+            rxc_counts[1] += 1
+
+
 _A306_SKIP = ("results", "figs", "__pycache__")
 
 
@@ -28155,7 +28232,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fev_counts=None, faar_counts=None,
         fen_counts=None, fpv_counts=None,
         fua_counts=None,
-        feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None):
+        feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None,
+        rxc_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -28775,6 +28853,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_path_join(rep, paths, fpj_counts)
     check_encoding_name(rep, paths, fec_counts)
     check_ledger_timestamp(rep, paths, lto_counts)
+    check_regex_literal(rep, paths, rxc_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -28988,6 +29067,7 @@ def main(argv=None):
     fpj_counts = []
     fec_counts = []
     lto_counts = []
+    rxc_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -29393,7 +29473,8 @@ def main(argv=None):
         feo_counts=feo_counts,
         fpj_counts=fpj_counts,
         fec_counts=fec_counts,
-        lto_counts=lto_counts)
+        lto_counts=lto_counts,
+        rxc_counts=rxc_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -30098,6 +30179,8 @@ def main(argv=None):
           f"found, {fec_counts[2]} that do not resolve")
     print(f"ledger-timestamp: {lto_counts[0]} row(s) read, {lto_counts[1]} timestamp(s) naming "
           f"their offset, {lto_counts[2]} that do not")
+    print(f"regex-literal: {rxc_counts[0]} pattern literal(s) found, {rxc_counts[1]} the engine "
+          f"compiles, {rxc_counts[2]} that it refuses")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
