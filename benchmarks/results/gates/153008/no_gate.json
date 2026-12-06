@@ -1,0 +1,43 @@
+{
+ "approved_proposal": "153008-commit-cycle-citation",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "aea5f8b4",
+ "branch": "bench-dev-improved-153008-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_commit_cycle_citation.py",
+  "benchmarks/ledger/153008.json",
+  "benchmarks/results/gates/153008/no_gate.json",
+  "benchmarks/results/gates/153008/proposals_decision.json",
+  "benchmarks/results/gates/153008/pytest.json",
+  ".orchestrator/proposals/153008/"
+ ],
+ "cycle": "153008",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A312, which walks the repository history and asks the ledger whether it holds the cycle every `cycle <id>:` commit subject names -- the subject is the only place a reader arriving from git log learns which cycle a commit belongs to, and nothing re-read them against each other. 1617 commits read, 170 subjects cite a cycle, 0 cite a stamp the ledger does not hold. No timed path is touched, perf_index pinned to 1.0",
+ "one_variable": "commit-cycle-citation",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/153008/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant over the commit history is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/153008/pytest.json",
+  "baseline": 4461,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A312",
+  "passed": true,
+  "raw": "4475 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat aea5f8b4..HEAD lists README.md, scripts/check_evidence.py, tests/ and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}
