@@ -46,8 +46,12 @@
    断言，却没验。本项目刚在 `BC1-E1`/`BC1-E2` 上连着两次踩到「按机制推断、与实际相反」。
 2. **`no_gate` 的语义被这条路径吃掉了。** registry/trend/dashboard 把 `no_gate` 读成「没量、
    没事发生」，而实际它可能改了 `engine/` 里的代码。读者无法从产物区分「空轮」与「落地了修复」。
-3. **`reason` 可以为空**（`144001`），而 `check_evidence` 不检查这一点——那一行的准入理由
-   今天完全不存在。
+3. **`reason` 可以为空**（`144001`）——那一行的准入理由今天完全不存在。缺的不是检查，而是**代际
+   覆盖**：`check_evidence.py` 有 `A4-reason`（`reason` 为空直接判 ERROR），但它挂在 `era` 上
+   （`is_modern()` 为真，或记录自带 `cycle`/`test_suite` 的 schema 代）；`144001` 的
+   `no_gate.json` 这两个键都没有（键集是 `run_id/generated_at/kind/base_sha/branch/reason/...`），
+   于是整条记录被豁免——`benchmarks/results/gates/` 下 719 个 gate 目录里有 **32 个**（`110009`
+   到 `175001`）处于同一代，`A4-reason` 对它们一个都不跑。
 
 ## 3. 建议的规则
 
