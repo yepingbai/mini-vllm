@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T01:42:22+0800",
+ "generated_at": "2026-12-07T01:58:49+0800",
  "git": {
-  "branch": "bench-dev-improved-014129-agent1",
-  "head_sha": "399c471e",
-  "head_subject": "docs: source the rounds-coverage caveat from the snapshot ledger line (012322)"
+  "branch": "bench-dev-improved-015821-agent1",
+  "head_sha": "8230b711",
+  "head_subject": "docs: land the loadavg citations on the reads they name (014129)"
  },
  "summary": {
-  "cycles": 772,
+  "cycles": 773,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9275,6 +9275,18 @@
    "n": 772,
    "run_id": "014129",
    "created_at": "2026-12-07T01:41:29+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 773,
+   "run_id": "015821",
+   "created_at": "2026-12-07T01:58:21+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
