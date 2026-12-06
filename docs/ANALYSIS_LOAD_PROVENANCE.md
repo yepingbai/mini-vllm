@@ -7,8 +7,8 @@
 
 `scripts/run_gate.py` 在 `comparison.json` 里存了两个 load：
 
-* `provenance.env_start` —— 门禁**启动前**的 `os.getloadavg()`（`run_gate.py:596`）；
-* `comparison.loadavg` —— 门禁**结束时**的 `os.getloadavg()`（`run_gate.py:719`），
+* `provenance.env_start` —— 门禁**启动前**的 `os.getloadavg()`（`run_gate.py:598`，`env_start = _loadavg()`；`_loadavg()` 本身在 `:80` 定义）；
+* `comparison.loadavg` —— 门禁**结束时**的 `os.getloadavg()`（`run_gate.py:721`，`comparison["loadavg"] = _loadavg()`），
   同时作为 `provenance.env_end` 再存一份。
 
 门禁自己会起两个 8 线程的 server。所以 `comparison.loadavg` ≈ 6–12 是**门禁自己压出来的**，
