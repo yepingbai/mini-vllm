@@ -57,7 +57,7 @@ vB 对 51 个历史 `comparison.json` 的统计：
 
 1. `015313-vD`：新增第三结论 `inconclusive: validity`（零阈值/零用例/零公式变更，独立数值判据保证任何破底或 `perf_index<1.03` 都不能被判为 inconclusive）。阻塞：需要人工批准修订 `docs/RELEASE_STANDARD.md`。
 2. `015313-vA`：让线程宽度在产品里可达（暴露 `--threads` 或启动时按物理核钉住），并让加宽相对“钉住后的值”生效；这需要重测解码侧（32 线程是悬崖），不能和加宽混成一个变量。
-3. 门禁记录 `comparison.json` 的 `loadavg` 采样点在测量之后（`scripts/run_gate.py:700-703`），因此“低负载准入”只能作为操作要求，不能作为可执行阈值。
+3. 门禁记录 `comparison.json` 的 `loadavg` 采样点在测量之后（`scripts/run_gate.py:721` 的 `comparison["loadavg"] = _loadavg()`，在逐 case 写入 `comparison["metrics"]`（`:715`）之后），因此“低负载准入”只能作为操作要求，不能作为可执行阈值。
 
 ## 6. 本轮不动的东西
 
@@ -79,7 +79,7 @@ vB 对 51 个历史 `comparison.json` 的统计：
 - 2+2 设计把它抵消掉了：全体 208 轮的 b8 均值 0.9998，两个 pass 的均值对称地跨在 1.0 两侧。015313 的 −10.27% 是该 run 的离群漂移（≈3.6σ），不是系统性质。
 - 因此按 pass 分层做"顺序校正"是数学恒等变换（每 run 2+2，`(mean_bf+mean_cf)/2` 就是四轮均值）：9 次加宽的 decode_b8 校正后仍是 **0.9864**（CI [0.9715, 1.0014]），prefill **1.1985**（CI [1.1685, 1.2286]，t=15.2）。**"加宽让解码慢 2.5–3%"的说法不成立，残差是 −1.4%（不显著）；"加宽提速预填充 ~20%"成立。**
 
-真实存在的仪器缺陷是另一件事：`perf_index` 用的是**每侧 8 个样本的 pooled 中位数**（`run_gate.py:687-693`），当同一 pass 内的样本池是快/慢双峰时，中位数不会像平衡设计那样抵消 pass 常数，015313 的 pooled b8 1.0069 与分层 0.9924 就是这样分叉的；prefill 更明显（1.2396 vs 1.1818）。修正方案（改统计量、不改执行、零墙钟代价）见 `.orchestrator/proposals/021313-vC.json`，属人工决策。
+真实存在的仪器缺陷是另一件事：`perf_index` 用的是**每侧 8 个样本的 pooled 中位数**（`run_gate.py:298` 的 `collect()` 对**每一侧**取 `-2*reps` 的尾部样本（`:695-696` 分别调 `collect(raw["baseline"][case])` / `collect(raw["candidate"][case])`），`:312-317` 再逐字段 `median(...)`），当同一 pass 内的样本池是快/慢双峰时，中位数不会像平衡设计那样抵消 pass 常数，015313 的 pooled b8 1.0069 与分层 0.9924 就是这样分叉的；prefill 更明显（1.2396 vs 1.1818）。修正方案（改统计量、不改执行、零墙钟代价）见 `.orchestrator/proposals/021313-vC.json`，属人工决策。
 
 ## 8. 021313 轮读数（20261203-021545）
 
