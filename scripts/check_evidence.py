@@ -18012,6 +18012,75 @@ def check_doc_cycle_id(rep, paths, dci_counts=None):
                 doc, ":%d" % number)
 
 
+_A311_PREFIX = "bench-dev-improved-"
+
+
+def _branch_stamp(branch):
+    """Return the cycle stamp a cycle branch carries, or None for a branch outside the scheme."""
+    if not branch.startswith(_A311_PREFIX):
+        return None
+    rest = branch[len(_A311_PREFIX):]
+    stamp = rest.split("-", 1)[0]
+    return stamp or None
+
+
+def _row_stamp(run_id):
+    """Return the cycle stamp a row id names, dropping its own ``-rN`` retry suffix."""
+    return (run_id or "").split("-r", 1)[0]
+
+
+def check_ledger_branch_stamp(rep, paths, lbs_counts=None):
+    """A311: a ledger row's branch must carry the row's own cycle stamp.
+
+    Every row names the branch its work sat on -- ``bench-dev-improved-<stamp>-agent1`` -- and
+    the row's own id is the same stamp.  The pair is the row's account of *where* the work is:
+    a reader who wants the commit follows the row to its branch instead of trusting the row's
+    prose.  Nothing re-reads the two against each other, so a row written from a template that
+    still holds the previous cycle's branch keeps its shape, its counts and its decision while
+    pointing the reader at another cycle's work; the only trace is that the branch it names
+    carries a different stamp than the row it belongs to.  The arm reads every ledger row,
+    takes the stamp out of the branch the row names (a branch outside the scheme -- ``main``,
+    ``prerelease``, or a branch that does not start with the prefix -- is not a cycle branch
+    and is out of scope), and compares it with the row id after dropping the row's own ``-rN``
+    retry suffix, which the branch carries too.
+
+    ``lbs_counts`` is [row(s) read, cycle branch(es) named, branch(es) whose stamp is not the
+    row's].
+    """
+    lbs_counts = lbs_counts if lbs_counts is not None else []
+    lbs_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    for name in sorted(os.listdir(root)):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(root, name)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                row = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        lbs_counts[0] += 1
+        branch = row.get("branch") or ""
+        stamp = _branch_stamp(branch)
+        if stamp is None:
+            continue
+        lbs_counts[1] += 1
+        run_id = row.get("run_id") or name[:-5]
+        own = _row_stamp(run_id)
+        if stamp == own:
+            continue
+        lbs_counts[2] += 1
+        add(rep, "ledger", "WARN", "A311-ledger-branch-stamp",
+            "ledger row %s names branch %s, whose cycle stamp is %s, not the row's own %s: a "
+            "reader who follows the row to its branch lands on another cycle's work, and the "
+            "row's account of where the work sits is checkable only in the branch it misnames"
+            % (run_id, branch, stamp, own), path, "")
+
+
 _A309_ARTIFACTS = ("no_gate.json", "comparison.json")
 
 
@@ -28510,7 +28579,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fen_counts=None, fpv_counts=None,
         fua_counts=None,
         feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None,
-        rxc_counts=None, mdt_counts=None, gbs_counts=None, dci_counts=None):
+        rxc_counts=None, mdt_counts=None, gbs_counts=None, dci_counts=None,
+        lbs_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -29134,6 +29204,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_markdown_table(rep, paths, mdt_counts)
     check_gate_base_sha(rep, paths, gbs_counts)
     check_doc_cycle_id(rep, paths, dci_counts)
+    check_ledger_branch_stamp(rep, paths, lbs_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -29351,6 +29422,7 @@ def main(argv=None):
     mdt_counts = []
     gbs_counts = []
     dci_counts = []
+    lbs_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -29760,7 +29832,8 @@ def main(argv=None):
         rxc_counts=rxc_counts,
         mdt_counts=mdt_counts,
         gbs_counts=gbs_counts,
-        dci_counts=dci_counts)
+        dci_counts=dci_counts,
+        lbs_counts=lbs_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -30473,6 +30546,8 @@ def main(argv=None):
           f"holds, {gbs_counts[2]} it does not")
     print(f"doc-cycle-id: {dci_counts[0]} document(s) read, {dci_counts[1]} cycle id citation(s), "
           f"{dci_counts[2]} nothing holds")
+    print(f"ledger-branch-stamp: {lbs_counts[0]} row(s) read, {lbs_counts[1]} cycle "
+          f"branch(es) named, {lbs_counts[2]} whose stamp is not the row's")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
