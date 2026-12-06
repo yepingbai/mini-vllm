@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T20:48:01+0800",
+ "generated_at": "2026-12-06T21:06:15+0800",
  "git": {
-  "branch": "bench-dev-improved-204717-agent1",
-  "head_sha": "b9990da2",
-  "head_subject": "202849: correct the proposal's 'nothing checks an empty reason' claim to the real era-gated A4-reason"
+  "branch": "bench-dev-improved-210543-agent1",
+  "head_sha": "90a3a3fc",
+  "head_subject": "204717: re-quote two drifted cells of the reproducibility table from their ledger rows"
  },
  "summary": {
-  "cycles": 756,
+  "cycles": 757,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9083,6 +9083,18 @@
    "n": 756,
    "run_id": "204717",
    "created_at": "2026-12-06T20:52:44+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 757,
+   "run_id": "210543",
+   "created_at": "2026-12-06T21:08:12+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
