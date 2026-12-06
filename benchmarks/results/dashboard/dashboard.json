@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T13:21:14+0800",
+ "generated_at": "2026-12-06T14:06:41+0800",
  "git": {
-  "branch": "bench-dev-improved-131829-agent1",
-  "head_sha": "f029297e",
-  "head_subject": "A310: a document that cites a cycle id must cite one the archive holds"
+  "branch": "bench-dev-improved-133752-agent1",
+  "head_sha": "2e715a8f",
+  "head_subject": "cycle 133752: point three dangling cycle-id citations at the rows that hold them"
  },
  "summary": {
-  "cycles": 732,
+  "cycles": 733,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8795,6 +8795,18 @@
    "n": 732,
    "run_id": "131829",
    "created_at": "2026-12-06T13:21:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 733,
+   "run_id": "133752",
+   "created_at": "2026-12-06T14:04:29+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
