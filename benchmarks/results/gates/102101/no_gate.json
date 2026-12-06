@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "none -- no lane survived measurement inside the timebox",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "76aec512",
+ "branch": "bench-dev-improved-100430-agent1",
+ "changed_files": [
+  "benchmarks/ledger/102101.json",
+  "benchmarks/results/gates/102101/no_gate.json",
+  "benchmarks/results/gates/102101/proposals_decision.json",
+  "benchmarks/results/gates/102101/pytest.json",
+  ".orchestrator/proposals/102101/"
+ ],
+ "cycle": "102101",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety cycle that ran out of its construction box while measuring: twelve candidate universes were measured and every one died on the measurement (0 split indexes past the end, 0 always-false `in` tests, 0 basename comparisons holding a separator, 0 __all__ names unbound, 0 pytest.raises strings, 3 invalid-looking format specs that are all width-only and correct, 0 unknown strftime directives of 23, 0 replacement backrefs past the group count, 0 isinstance literals that are not types, 0 argparse type/default disagreements, and 1133 literal codec names of which the 7 non-resolving ones are all encode(text) false positives), so no arm was landed and no timed path is touched",
+ "one_variable": "none built. Twelve candidate lanes were measured and each turned out to be already bound, too small, or noise.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 0,
+  "filed": 8,
+  "record": ".orchestrator/proposals/102101/proposals.json"
+ },
+ "reason": "construction timeout: no proposal was approved and no code was written, so the evidence archive is unchanged. Twelve candidate universes were measured and every one died on the measurement, in order: (1) a literal string split and then indexed past its end -- 0 out-of-range subscripts; (2) a literal compared with `in` against a literal sequence that does not hold it -- 0 always-false tests; (3) a basename result compared with a literal that still contains a separator -- 0 comparisons; (4) a module __all__ naming a symbol the module never binds -- 0 unmatched names; (5) pytest.raises given a string instead of an exception class -- 0 calls; (6) an f-string format spec that is invalid for its value -- 3 sites, all width-only specs such as :8s that are correct for the string they format; (7) a strftime/strptime format with an unknown directive -- 23 formats, 0 unknown; (8) a regex replacement naming a group the pattern does not define -- 0 literal replacements with a backreference; (9) isinstance given a literal tuple holding a non-type -- 0 calls; (10) an argparse option whose type and default disagree -- 0 options; (11) a literal codec name that does not resolve -- 1133 candidate sites, 7 non-resolving and all 7 false positives where encode() takes text rather than a codec, so a correct version of this lane narrows to open(encoding=) plus str/bytes receivers, which is a real arm rather than a two-site one but needs more of the box than was left; (12) the three universes closed in the previous cycle re-measured clean. The box expired while the last lane was still being narrowed, so the cycle stops construction and records a timeout instead of starting an arm it cannot land with tests.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/102101/pytest.json",
+  "baseline": 4363,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-100430-agent1: 4363 passed, unchanged -- this cycle wrote no code, only artifacts.",
+  "passed": true,
+  "raw": "4363 passed, 1 warning"
+ },
+ "timed_path_proof": "No code was written at all this cycle: git status --porcelain shows only benchmarks/results/gates/102101/, .orchestrator/ and (after publish) the regenerated derived artifacts and the ledger row. Nothing under vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}
