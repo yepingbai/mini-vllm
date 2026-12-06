@@ -245,6 +245,8 @@ perf_index = ( (T_b1_cand/T_b1_base) *
 
 **验收函数必须随测量一起落盘**（144001 起）：`comparison.json` 的 `config` 会原样记录上表所有阈值（`min_perf_index`、`max_cv`、`sentinel_min_ratio`、`sentinel_max_cv`、`floors`、`consistency{enabled,rule,threshold}`、`burn_in`、`cooldown`、`golden`、`accuracy`），并新增 `provenance{argv,gate_script_sha256,python_version,torch_version,platform,cpu_count}`；`record_ledger.py` 的条目同时带上 `kind`、`config`、`rounds`、`model{path,sha256}` 与 `gate_artifact`。原因：此前阈值只存在于此表和命令行里，`--sentinel-cases` 之外的覆盖在产物中完全不可见——例如 ledger `011820` 是 accepted，但其 `decode_b8` 两侧 CV 为 0.128/0.115（>0.08 默认），仅凭 `reason` 里一句话声称它是 sentinel 案例；`023005` 的措辞引用“所有 round >1.0”，而实际生效的是 median 规则（1.0515 通过）。`decide()` 是只写不读，记录项不参与判定，因此不改变任何一轮结论。
 
+这条记录的边界要说清：`rounds`/`config` 是 `144001` 才有的，因此 `144001` 之前落地的版本在归档里**没有逐轮数字**，只有版本快照 `cases` 里的三个比值。按 `versions/index.json`：11 个已落地版本里带 `rounds` 的是 `172002`、`091641`、`033005`、`082254` 四个，其余七个（`20261130-004831`、`011820`、`031005`、`040006`、`042006`、`044012`、`081008`）都是 `rounds=null`、`config=null`。也就是说这七个版本的 `median(round perf_index) > 1.0` 无法从归档重算——能重算的只有 `perf_index` 本身与三个 case 比值（`perf_index` 等于这三者的几何平均，已逐版核对）。引用它们的"4 轮一致"时必须标成不可复算，而不是当作已验证的逐轮证据。
+
 ### 4.5 “确认性能 OK”与“发布候选”
 
 - **合入 prerelease**：满足 G3 即可，`perf_index ≥1.03`。
