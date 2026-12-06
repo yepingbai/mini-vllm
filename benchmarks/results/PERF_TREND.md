@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 743**
+- accepted / 总轮次：**11 / 744**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -765,6 +765,7 @@
 | 741 | `171001-r4` | 2026-12-06T17:13:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | arm withdrawn: the full suite rejected A314 after it had been merged. The arm resolved each row's gate_artifact against the repository and found 2 rows (124848, 130141) citing /tmp staging paths, but tests/test_check_evidence_ledger.py::test_a_citation_outside_the_archive_is_advisory showed A10-artifact-outside already owns exactly that case and escalates it to an error for an accepted row, so the new arm duplicated an existing one: 1 failed, 4502 passed. The construction commit is reverted, the tree returns to the 4489-test state, and no timed path is touched |
 | 742 | `174237` | 2026-12-06T17:47:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. ANALYSIS_NULL_RECALIBRATION.md §6.1 justified rejecting the 1.02 threshold by saying 1.02 sits 'under 1 SD' from the noise centre while the same sentence names an SD band of 1.5%-2.1%, where 2% is 0.97-1.27 SD -- true only at the band's top. The sentence now shows the division (2% / 2.06% to 2% / 1.58%) and states 0.97-1.27, the same centre-and-band convention §1 uses since 165227. No inference path is touched, perf_index pinned to 1.0 |
 | 743 | `175629` | 2026-12-06T17:59:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. ANALYSIS_NULL_RECALIBRATION.md §1 quoted MDE90 as 4.4%-6.0%, which takes its lower end from the rounded 1.5% SD and its upper end from the measured 2.06%, so the range was two different bands in one pair; with the SD band §4 measures (1.58%-2.06%) the product is 2.927 x 1.58% = 4.62% to 2.927 x 2.06% = 6.03%, i.e. 4.6%-6.0%, and the sentence now shows the multiplication. No inference path is touched, perf_index pinned to 1.0 |
+| 744 | `180002-r3` | 2026-12-06T18:05:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. RELEASE_STANDARD.md §4.4 says the ledger entry carries rounds/config from 144001 on but never said what that means for the bundles landed before it: 7 of the 11 accepted rows (20261130-004831, 011820, 031005, 040006, 042006, 044012, 081008) hold rounds=null and config=null, so their median(round perf_index) > 1.0 cannot be recomputed from the archive -- only perf_index and the three case ratios survive, and perf_index equals the geometric mean of those ratios in all 11 bundles. The paragraph now names the boundary and forbids citing those seven as verified round-level evidence. No inference path is touched, perf_index pinned to 1.0 |
 
 ## 读图规则
 
