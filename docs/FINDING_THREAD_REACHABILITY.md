@@ -160,7 +160,7 @@ vB 对 51 个历史 `comparison.json` 的统计：
 | **权重内**（`perf_index<1.03` 45、`rounds_not_consistent` 20、`*_regressed` 地板 24、计分指标 CV 18） | **107** | 72.8% |
 | 非指标（`candidate_worktree_dirty`） | 4 | 2.7% |
 
-"零权重"的定义来自 `scripts/run_gate.py:394-404`：`perf_index` 只用 decode 的 tok/s 与 prefill 的 `ttft_p50`；而 `:366` 对**三个 case、两条臂**的 `primary_tok_s_cv` **和** `ttft_cv` 都执行 `--max-cv 0.08`。所以 decode 的 `ttft_cv`、prefill 的 `primary_tok_s_cv` 是**判死但进不了目标函数**的指标。
+"零权重"的定义来自 `scripts/run_gate.py:404-418`：`perf_index` 的三项就是 `:404-408` 里 decode 的 `ratio_tok_s`（`decode_b1`/`decode_b8`）与 prefill 的 `ratio_ttft_base_over_candidate`，`:418` 取三项立方根、`:421` 比 `--min-perf-index`；而 `:372-388` 的 CV 循环对**每个 case、两条臂**的 `primary_tok_s_cv` **和** `ttft_cv`（`:381`）都执行 `--max-cv 0.08`（默认值在 `:118`；`:373` 只对 `--sentinel-cases` 换成 0.20，而门禁与本次普查都不传该开关）。所以 decode 的 `ttft_cv`、prefill 的 `primary_tok_s_cv` 是**判死但进不了目标函数**的指标。
 
 ### 13.2 十次加宽的真实拒绝构成
 
