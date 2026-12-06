@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 746**
+- accepted / 总轮次：**11 / 747**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -768,6 +768,7 @@
 | 744 | `180002-r3` | 2026-12-06T18:05:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. RELEASE_STANDARD.md §4.4 says the ledger entry carries rounds/config from 144001 on but never said what that means for the bundles landed before it: 7 of the 11 accepted rows (20261130-004831, 011820, 031005, 040006, 042006, 044012, 081008) hold rounds=null and config=null, so their median(round perf_index) > 1.0 cannot be recomputed from the archive -- only perf_index and the three case ratios survive, and perf_index equals the geometric mean of those ratios in all 11 bundles. The paragraph now names the boundary and forbids citing those seven as verified round-level evidence. No inference path is touched, perf_index pinned to 1.0 |
 | 745 | `181001-r4` | 2026-12-06T18:13:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. RELEASE_STANDARD.md §6.1 argued the timeout/rejected mismatch is permanent and then named five historical rows as marked by it, but A52-ledger-artifact-decision marks fifteen: twelve rows file 'timeout' against an artifact that says 'rejected' (015003, 025204, 040005, 092522, 100430, 102101, 121100, 122004-r2, 123004, 130001-r2, 164622, 212002-r2) and three file 'inconclusive' against 'rejected' (000002, 234625, 235159). The paragraph now states the count with its recomputation rule (count the arm's WARN lines by run id) and records that 'inconclusive' is a fourth vocabulary word outside the table. No inference path touched, perf_index pinned to 1.0 |
 | 746 | `182002` | 2026-12-06T18:26:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. BRANCH_INVENTORY.md cited PROPOSAL_GATE_CALIBRATION.md twice for sections that document does not have: §2.11 (its numbering stops at §2.10) and §2.10C (no C sub-section exists at all). Both citations now name §2.10, the section that actually carries the measurements being quoted (CV 触顶率对轮数免疫, and the A/A 空跑 pricing 1.17%→0.19%), with the old numbers left visible so a reader sees what was corrected. No inference path touched, perf_index 1.0 |
+| 747 | `183002-r2` | 2026-12-06T18:33:30 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. BRANCH_INVENTORY.md concluded that of 355 cycle branches 83 carry code and 'the other 239' are already landed, but 83 + 239 = 322 leaves 33 branches unaccounted: the inventory JSON has 272 branches without code, of which 239 have zero unlanded commits while 33 still hold unlanded commits touching only benchmarks/, tests/, docs/ and scripts/. The conclusion now states the three-way split (83 + 33 + 239 = 355) with the predicate that recomputes each part. No inference path touched, perf_index pinned to 1.0 |
 
 ## 读图规则
 

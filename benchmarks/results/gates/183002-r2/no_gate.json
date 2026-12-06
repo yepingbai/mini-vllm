@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "183002-r2-branch-partition-arithmetic",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "036457bf",
+ "branch": "bench-dev-improved-183002-r2-agent1",
+ "changed_files": [
+  "docs/BRANCH_INVENTORY.md",
+  "benchmarks/ledger/183002-r2.json",
+  "benchmarks/results/gates/183002-r2/no_gate.json",
+  "benchmarks/results/gates/183002-r2/proposals_decision.json",
+  "benchmarks/results/gates/183002-r2/pytest.json",
+  ".orchestrator/proposals/183002-r2/"
+ ],
+ "cycle": "183002-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the branch partition in BRANCH_INVENTORY.md §4 must sum to the inventory's own total). Measured over benchmarks/results/gates/090007/branch_inventory.json: n_cycle_branches 355, branches_with_code 83, has_code=false and unlanded_commits=0 -> 239, has_code=false and unlanded_commits>0 -> 33 (their unlanded files touch benchmarks 205, tests 32, docs 19, scripts 16, README 1, and no engine file), and every has_code branch has unlanded_commits>0, so the partition is exact. Also verified unchanged in the same pass: the §3 band table sums to 81 = n_gated_cycles, and no run-id (525), version-id (20) or §-reference (104) elsewhere in docs/ fails to resolve after this cycle. Deferred to a later round (measured, not repaired): the same §4 says the [1.02,1.03) band holds 4 cycles while the JSON's E-band holds 6 -- 105009 (1.029, the A/A control) plus 170725, 200739, 080007 (1.0244) and 074008 (1.0240) are all unlanded rejected candidates, so 'real candidates only 3' omits two. Suite collects 4489, check_evidence 0 errors / 386 warnings, 50 doc tests green.",
+ "one_variable": "branch-partition-arithmetic",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/183002-r2/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. BRANCH_INVENTORY.md concluded that of 355 cycle branches 83 carry code and 'the other 239' are already landed, but 83 + 239 = 322 leaves 33 branches unaccounted: the inventory JSON has 272 branches without code, of which 239 have zero unlanded commits while 33 still hold unlanded commits touching only benchmarks/, tests/, docs/ and scripts/. The conclusion now states the three-way split (83 + 33 + 239 = 355) with the predicate that recomputes each part. No inference path touched, perf_index pinned to 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/183002-r2/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; 50 doc/prelease tests re-run green, suite still collects 4489",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 036457bf..HEAD lists docs/BRANCH_INVENTORY.md and the ledger/gate bookkeeping only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}
