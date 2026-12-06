@@ -1,0 +1,43 @@
+{
+ "approved_proposal": "171001-r4-ledger-artifact-path",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "69e617db",
+ "branch": "bench-dev-improved-171001-r4-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger_artifact_path.py",
+  "README.md",
+  "benchmarks/ledger/171001-r4.json",
+  "benchmarks/results/gates/171001-r4/no_gate.json",
+  "benchmarks/results/gates/171001-r4/proposals_decision.json",
+  "benchmarks/results/gates/171001-r4/pytest.json",
+  ".orchestrator/proposals/171001-r4/"
+ ],
+ "cycle": "171001-r4",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm (A314): rows 124848 and 130141 cite gate_artifact '/tmp/gate124848/comparison.json' and '/tmp/gate130141/comparison.json' -- evidence that was never in the tree. The arm reads 740 rows, names 681 artifacts, warns on the 2 that are not files in the repository, and tells an outside path apart from an in-tree path that was never committed. Suite 4489 -> 4503 (+14). Warnings 386 -> 388, both advisory.",
+ "one_variable": "ledger-artifact-path",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/171001-r4/proposals.json"
+ },
+ "reason": "release-safety arm: a ledger row's gate_artifact is the only pointer to the numbers behind a verdict, and two rows (124848, 130141) point at /tmp staging paths that were emptied when the cycle ended, so those rows read as filed while nothing in the archive backs them; the new arm resolves all 681 named artifacts against the repository and reports the 2 outside-tree ones as advisories instead of editing append-only rows; no timed path is touched, perf_index pinned to 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/171001-r4/pytest.json",
+  "baseline": 4489,
+  "delta": 14,
+  "failed": 0,
+  "note": "adds 14 tests for the new arm; no existing test changes",
+  "passed": true,
+  "raw": "4503 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 69e617db..HEAD lists scripts/check_evidence.py, one new test file, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified, no gate threshold, golden case or 评测口径 is touched, and every added statement is a read of the tree",
+ "timed_path_untouched": true
+}
