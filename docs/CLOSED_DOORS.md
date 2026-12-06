@@ -29,6 +29,12 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
 `docs/RELEASE_STANDARD.md` §3.3 与门禁资格挡在门外（`docs/SCHEDULED_CYCLE_PROMPT.md` 109–119 行）；
 它的入口是单独改门槛的提案，不是重测。
 
+这条门在别处被引用为 **`prec`**（`docs/BRANCH_TRIAGE.md` 的 §4 表与
+`benchmarks/results/gates/093001/branch_triage.json` 的 `doors` 都写 `prec`，本表记
+`"prec": 1`，即 132037 那一条）。它**不占上表的 1–16 编号**，因为它不是"实测关闭"的门：
+没有成对测量，也没有 ceiling，判据是资格（RELEASE_STANDARD §3.3），所以按上面那段
+话处理——重开的入口是改门槛的提案，不是重测。读 `prec` 时按本条读。
+
 ## 作废登记（ledger 与 no_gate 原样保留；冲突以本表为准）
 
 - **DW1-E1：`gates/130009` 的 b8 linear「54.83 ms / 43.5 GB/s」是 L3 驻留读数（作废为 b8 线性分母）**：
