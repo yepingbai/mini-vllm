@@ -317,7 +317,7 @@ TL 回执：`SIGNED:<proposal_id>`。缺签名不 merge。
 这条失配在归档里不是五行，而是十五行——判据就是 `A52-ledger-artifact-decision` 的 WARN 行，按 run id 数一遍即可重算：
 
 - 行的 `decision` 为 `timeout`、产物写 `rejected`：`015003`、`025204`、`040005`、`092522`、`100430`、`102101`、`121100`、`122004-r2`、`123004`、`130001-r2`、`164622`、`212002-r2`（12 行，其中 `040005` 的产物连 `failure_reasons` 都缺，`A52` 照旧按动词对不上报出来）；
-- 行的 `decision` 为 `inconclusive`、产物写 `rejected`：`000002`、`234625`、`235159`（3 行）。`inconclusive` 是上表三行之外的历史词汇，`B1-verdict` 的动词表同样没有它，所以这 3 行与 `timeout` 行是同一类失配，只是当年把“没测出来”写成了第四个词；另外 6 行 `inconclusive`（`010008`、`015004`、`022341`、`023005`、`023149`、`025005`）没有产物可对，因此 `A52` 对它们无话可说。
+- 行的 `decision` 为 `inconclusive`、产物写 `rejected`：`000002`、`234625`、`235159`（3 行）。`inconclusive` 是上表三行之外的历史词汇，`B1-verdict` 的动词表同样没有它，所以这 3 行与 `timeout` 行是同一类失配，只是当年把“没测出来”写成了第四个词；剩下 6 行 `inconclusive` 分两种，`A52` 对它们都无话可说：`010008`、`015004`、`023005`、`025005` 四行的 `gate_artifact` 是 `null`（不引用任何产物），`022341`、`023149` 两行引用的 `benchmarks/results/gates/<run>/comparison.json` 确实存在，但那种产物里没有 `decision` 字段（只有布尔的 `passed`），而 `A52` 正是两边都得是字符串才比较（`scripts/check_evidence.py:5504` 读 `art.get("decision")`，`:5505` 任一侧不是字符串就跳过）。
 
 ---
 

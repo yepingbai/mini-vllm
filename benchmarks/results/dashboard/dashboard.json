@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T02:15:22+0800",
+ "generated_at": "2026-12-07T02:32:16+0800",
  "git": {
-  "branch": "bench-dev-improved-021452-agent1",
-  "head_sha": "1ec28a13",
-  "head_subject": "docs: pin the RELEASE_NOTES absence count to its boundary (015821)"
+  "branch": "bench-dev-improved-023126-agent1",
+  "head_sha": "67520f14",
+  "head_subject": "docs: land the pass_windows citation on its def (021452)"
  },
  "summary": {
-  "cycles": 774,
+  "cycles": 775,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9299,6 +9299,18 @@
    "n": 774,
    "run_id": "021452",
    "created_at": "2026-12-07T02:14:52+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 775,
+   "run_id": "023126",
+   "created_at": "2026-12-07T02:31:26+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
