@@ -296,6 +296,24 @@ TL 合入前必须逐项打勾：
 
 TL 回执：`SIGNED:<proposal_id>`。缺签名不 merge。
 
+### 6.1 三种收尾，两种词汇
+
+一轮循环只有三种收尾，但**行**和**产物**的词汇表不一样，读的人必须知道这件事：
+
+| 收尾 | ledger `decision` | `no_gate.json` `decision` | `failure_reasons` |
+|---|---|---|---|
+| 合入 | `accepted` | `accepted` | `[]` |
+| 测了但没落地 | `rejected` | `rejected` | `[]` |
+| 时间盒用尽 | `timeout` | **只能写 `rejected`** | `["construction_timeout"]` |
+
+第三行不是笔误：`B1-verdict` 的动词表只有 `accepted`/`rejected`，把 `timeout` 写进产物会被判
+`decision='timeout' unparseable`，所以 timebox 轮次的行与产物必然失配。行是 append-only 的，
+不能回头改；产物也不能凭空造一个动词，于是这条失配**永久成立**，`A52-ledger-artifact-decision`
+把它作为 WARN 报出来（不是 ERROR），这是设计而非缺陷。要判断一轮是不是 timebox，
+看行的 `decision` 与 `failure_reasons`，不要看产物的 `decision`。
+
+已经被这条失配标记的历史行：`102101`、`121100`、`122004-r2`、`123004`、`164622`。
+
 ---
 
 ## 7. G6：合入卫生
