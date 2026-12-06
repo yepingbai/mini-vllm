@@ -196,7 +196,7 @@ vB 对 51 个历史 `comparison.json` 的统计：
 
 1. `tests/test_gate_registry.py` 的 `MEASURED_UNSTABLE` 已经是 **20** 个 id，且与 `reg.build_registry()` 的派生集合、顺序**完全一致**——"手工 19 个、需改为派生"过期。
 2. `tests/test_models.py::test_only_a_long_single_sequence_widens` **不存在**；只有 `tests/test_prefill_threads.py`，且它用 `monkeypatch` 做了环境隔离。
-3. `mini_vllm/platform.py:74-79` 已经**优先读 `MINI_VLLM_PREFILL_THREADS` 且对非整数抛错**——"env 覆盖只在 wide 分支、fail-fast 被削弱"过期。
+3. `mini_vllm/platform.py:104-109` 已经**优先读 `MINI_VLLM_PREFILL_THREADS` 且对非整数抛错**（`:104` 读 `MINI_VLLM_PREFILL_THREADS`、`:105-108` 转 `int()`、`:109` 非整数抛错；`54cb5cf` 上这段确实在 `:74-79`，之后 `prefill_threads()` 的 docstring 变长把它推到了 `:104`，本行按今天的文件重新对位）——"env 覆盖只在 wide 分支、fail-fast 被削弱"过期。
 4. `mini_vllm/engine/model_runner.py:698/703` 注释里的 `--threads` **就是** `scripts/run_gate.py:111` 的真实开关（`benchmarks/bench_gate.py:42` 同名），不是"凭空发明的 flag"；`:111` 的默认值 8 由 `:472` 传给每条臂的 server 命令（精度校验的 `:766` 也传）。
 
 另外第 10 节引用的 023149 记账里"候选臂 ~2.5% 结构性惩罚"一句已被第 11 节撤回，但 `benchmarks/ledger/023149.json` 的 `reason` 文本仍在库里被后续 lane 当作现状引用（025020 的 `prefill-sched` 就引用了它）。账本行不可改，**以本节 13.3 的 12 次同臂普查为准**。
