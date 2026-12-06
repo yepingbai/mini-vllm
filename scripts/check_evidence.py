@@ -43,7 +43,7 @@ Scans every gate dir by default; exit 1 on unbaselined errors, else 0.
 A8 refuses a named path that does not exist and A9 a whole-archive root that
 yields no evidence dir: a scan that examined nothing cannot report PASS.
 """
-import argparse, ast, bisect, csv, datetime, glob, hashlib, html as _html, json, math, os, platform, random, re, statistics, subprocess, sys, time
+import argparse, ast, bisect, builtins, csv, datetime, glob, hashlib, html as _html, json, math, os, platform, random, re, statistics, subprocess, sys, time
 GEN2, BAR = "180002", 1.03
 # A15: the sentinel an operator/run_gate writes while a gate dir is being staged.
 # It is a DECLARATION that the dir is not evidence yet; it is only honoured when no
@@ -17855,6 +17855,98 @@ def _symbol_table(tree):
     return {name: fn for name, fn in funcs.items() if name not in rebound}
 
 
+_A300_SKIP = ("results", "figs", "__pycache__")
+
+
+def _module_names(tree):
+    """Every name anything in the module binds, plus the builtins."""
+    names = set(dir(builtins))
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                names.add((alias.asname or alias.name).split(".")[0])
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names.add(node.name)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
+            names.add(node.id)
+        elif isinstance(node, ast.arg):
+            names.add(node.arg)
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            names.add(node.name)
+    return names
+
+
+def _raised_names(node):
+    """The bare names a raise/except statement refers to."""
+    if isinstance(node, ast.Raise):
+        target = node.exc
+    elif isinstance(node, ast.ExceptHandler):
+        target = node.type
+    else:
+        return []
+    if isinstance(target, ast.Call):
+        target = target.func
+    if isinstance(target, ast.Name):
+        return [target]
+    if isinstance(target, ast.Tuple):
+        return [item for item in target.elts if isinstance(item, ast.Name)]
+    return []
+
+
+def check_exception_name(rep, paths, fen_counts=None):
+    """A300: an exception name must resolve to something the module binds.
+
+    ``raise EngineDead(...)`` and ``except TimeoutError:`` both name a class, and
+    both say that class exists: the raise says a caller can catch this failure, the
+    handler says it knows which failure arrived.  Nothing re-reads either name after a
+    class is renamed or an import is dropped -- the raise only fails on the error path
+    it was written to explain (a NameError where the real diagnosis should have been),
+    and the handler fails the moment it is evaluated, turning one bad call into a crash
+    inside the recovery path.  This arm collects every bare name a ``raise`` or an
+    ``except`` refers to in ``scripts/``, ``benchmarks/`` and ``tests/`` and requires it
+    to be bound somewhere in the same module (an import alias, a class, a def, an
+    assignment, a parameter, a caught-as name) or to be a builtin; an attribute such as
+    ``errors.EngineDead`` is another module's name and stays out of scope.  A module
+    that binds the name anywhere counts as resolving it, so the arm under-reports
+    rather than guessing at scope.
+
+    ``fen_counts`` is [file(s) scanned, name(s) referenced, name(s) that resolve nowhere].
+    """
+    fen_counts = fen_counts if fen_counts is not None else []
+    fen_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    sources = []
+    for folder in ("scripts", "benchmarks", "tests"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(repo, folder)):
+            dirnames[:] = sorted(d for d in dirnames if d not in _A300_SKIP)
+            for name in sorted(filenames):
+                if name.endswith(".py"):
+                    sources.append(os.path.join(dirpath, name))
+    for source in sources:
+        try:
+            with open(source, encoding="utf-8", errors="replace") as handle:
+                tree = ast.parse(handle.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        fen_counts[0] += 1
+        known = _module_names(tree)
+        for node in ast.walk(tree):
+            for name in _raised_names(node):
+                fen_counts[1] += 1
+                if name.id in known:
+                    continue
+                fen_counts[2] += 1
+                add(rep, "scripts", "WARN", "A300-exception-name",
+                    "the exception %r at line %d is not bound anywhere in this module: the "
+                    "statement asserts a class the module never imports or defines, so the "
+                    "raise turns a diagnosis into a NameError and the handler crashes inside "
+                    "the recovery path the moment it is evaluated -- import the class or drop "
+                    "the name" % (name.id, node.lineno), source, ":%d" % node.lineno)
+
+
 def check_call_signature(rep, paths, faar_counts=None):
     """A299: a call may not send a keyword the function does not declare.
 
@@ -27596,7 +27688,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fde_counts=None, fdk_counts=None,
         fdi_counts=None, fas_counts=None,
         ffe_counts=None, fhp_counts=None,
-        fev_counts=None, faar_counts=None):
+        fev_counts=None, faar_counts=None,
+        fen_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -28209,6 +28302,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_host_path(rep, paths, fhp_counts)
     check_env_default(rep, paths, fev_counts)
     check_call_signature(rep, paths, faar_counts)
+    check_exception_name(rep, paths, fen_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -28415,6 +28509,7 @@ def main(argv=None):
     fhp_counts = []
     fev_counts = []
     faar_counts = []
+    fen_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -28813,7 +28908,8 @@ def main(argv=None):
         ffe_counts=ffe_counts,
         fhp_counts=fhp_counts,
         fev_counts=fev_counts,
-        faar_counts=faar_counts)
+        faar_counts=faar_counts,
+        fen_counts=fen_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -29504,6 +29600,8 @@ def main(argv=None):
           f"{fev_counts[2]} name(s) with a fallback that differs between call sites")
     print(f"call-signature: {faar_counts[0]} file(s) scanned, {faar_counts[1]} call(s) bound, "
           f"{faar_counts[2]} that do not bind the parameters their def declares")
+    print(f"exception-name: {fen_counts[0]} file(s) scanned, {fen_counts[1]} name(s) raised or "
+          f"caught, {fen_counts[2]} that resolve nowhere in their module")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
