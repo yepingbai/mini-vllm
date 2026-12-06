@@ -17932,6 +17932,91 @@ def _handler_names(node):
     return ["<expr>"]
 
 
+_A309_ARTIFACTS = ("no_gate.json", "comparison.json")
+
+
+def _gate_base_shas(repo):
+    """Yield (artifact path, base_sha) for every gate artifact that names one."""
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        for artifact in _A309_ARTIFACTS:
+            path = os.path.join(gates, name, artifact)
+            if not os.path.isfile(path):
+                continue
+            try:
+                with open(path, encoding="utf-8") as handle:
+                    row = json.load(handle)
+            except (OSError, ValueError):
+                continue
+            if not isinstance(row, dict):
+                continue
+            sha = row.get("base_sha")
+            if isinstance(sha, str) and sha.strip():
+                yield path, sha.strip()
+
+
+def _unresolved_shas(repo, shas):
+    """The subset of these (possibly abbreviated) shas that do not name a commit in repo."""
+    wanted = sorted({sha for sha in shas if sha})
+    missing = set()
+    if not wanted:
+        return missing
+    stdin = "".join(sha + "^{commit}\n" for sha in wanted)
+    try:
+        done = subprocess.run(["git", "-C", repo, "cat-file", "--batch-check"],
+                              input=stdin, capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError):
+        return missing
+    if done.returncode != 0:
+        return missing
+    for sha, line in zip(wanted, done.stdout.splitlines()):
+        if line.strip().endswith(" missing"):
+            missing.add(sha)
+    return missing
+
+
+def check_gate_base_sha(rep, paths, gbs_counts=None):
+    """A309: a gate artifact's base_sha must name a commit this repository still holds.
+
+    ``base_sha`` is the commit the candidate was measured against: the row pins a perf_index and
+    a decision, and the reader who wants to know what the number means follows that sha back to
+    the tree it was produced on.  The sha is copied into the artifact by the cycle that ran the
+    gate and nothing re-reads it afterwards, so a mistyped, truncated or since-discarded commit
+    stays in the archive looking exactly like a good one: the field parses as a sha, the tooling
+    that summarises the row never touches it, and the trail stops at the artifact.  The arm reads
+    every ``no_gate.json`` and ``comparison.json`` under ``benchmarks/results/gates``, collects
+    the distinct ``base_sha`` values, and asks ``git cat-file`` -- the authority the field means
+    to cite -- whether each one names a commit in this repository.  An artifact with no
+    ``base_sha`` makes no such claim and is skipped, and a repository git refuses to read leaves
+    every sha unresolved-but-unreported rather than guessing.
+
+    ``gbs_counts`` is [artifact(s) read, base_sha(s) the repo holds, base_sha(s) it does not].
+    """
+    gbs_counts = gbs_counts if gbs_counts is not None else []
+    gbs_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    rows = list(_gate_base_shas(repo))
+    gbs_counts[0] = len(rows)
+    if not rows:
+        return
+    missing = _unresolved_shas(repo, [sha for _path, sha in rows])
+    for path, sha in rows:
+        if sha in missing:
+            gbs_counts[2] += 1
+            add(rep, "gates", "WARN", "A309-gate-base-sha",
+                "the artifact names base_sha %s, which no commit in this repository holds: the "
+                "candidate was measured against a tree a reader cannot reach, so the perf_index "
+                "beside it cannot be reproduced from the evidence the row cites -- a truncated or "
+                "mistyped sha reads exactly like a good one until someone follows it" % sha, path)
+            continue
+        gbs_counts[1] += 1
+
+
 _A308_SKIP = ("results", "figs", "__pycache__", ".git", "versions", "node_modules")
 
 
@@ -28345,7 +28430,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fen_counts=None, fpv_counts=None,
         fua_counts=None,
         feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None,
-        rxc_counts=None, mdt_counts=None):
+        rxc_counts=None, mdt_counts=None, gbs_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -28967,6 +29052,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ledger_timestamp(rep, paths, lto_counts)
     check_regex_literal(rep, paths, rxc_counts)
     check_markdown_table(rep, paths, mdt_counts)
+    check_gate_base_sha(rep, paths, gbs_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -29182,6 +29268,7 @@ def main(argv=None):
     lto_counts = []
     rxc_counts = []
     mdt_counts = []
+    gbs_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -29589,7 +29676,8 @@ def main(argv=None):
         fec_counts=fec_counts,
         lto_counts=lto_counts,
         rxc_counts=rxc_counts,
-        mdt_counts=mdt_counts)
+        mdt_counts=mdt_counts,
+        gbs_counts=gbs_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -30298,6 +30386,8 @@ def main(argv=None):
           f"compiles, {rxc_counts[2]} that it refuses")
     print(f"markdown-table: {mdt_counts[0]} file(s) read, {mdt_counts[1]} table row(s) read, "
           f"{mdt_counts[2]} whose cell count differs from the header")
+    print(f"gate-base-sha: {gbs_counts[0]} artifact(s) read, {gbs_counts[1]} base_sha(s) the repo "
+          f"holds, {gbs_counts[2]} it does not")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
