@@ -117,7 +117,7 @@ ceiling 写成"该 case 比值 / 折算 index"；`*` 表示由实测差值算出
   `SamplingParams.__post_init__` 拒绝，而 schema 与 sampler kernel（`_apply_top_k` 的 `top_k <= 0`）
   都当它是"关闭"，全栈只在 0 这一个值上互相矛盾；(b) README:26/195/246 宣传的 `min_tokens`
   在两个请求模型里都没声明，pydantic `extra=allow` 把它收进 `model_extra` 后丢弃，
-  HTTP 传 `min_tokens=8` 静默 no-op（`scheduler.py:178-179` 的 `_finish_reason()` 其实早就实现了它：
+  HTTP 传 `min_tokens=8` 静默 no-op（`mini_vllm/engine/scheduler.py:179-180` 的 `_finish_reason()` 其实早就实现了它：`:179` 比 `params.min_tokens`、`:180` 未到就 `return None`（不判 stop），`:177-178` 才是 `length` 分支；
   计数没到 `params.min_tokens` 就不返回 `stop`）。
   143001 修：`top_k==0 → -1` 归一化（`< -1` 仍拒，`sampling_params.py:125-126`）、两个模型加
   `min_tokens: int = Field(default=0, ge=0)`（`protocol.py:19`、`:63`）并在 `api_server.py:165` 的

@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "072128-min-tokens-pin",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "394db182",
+ "branch": "bench-dev-improved-072128-agent1",
+ "changed_files": [
+  "docs/CLOSED_DOORS.md",
+  "benchmarks/ledger/072128.json",
+  "benchmarks/results/gates/072128/no_gate.json",
+  "benchmarks/results/gates/072128/proposals_decision.json",
+  "benchmarks/results/gates/072128/pytest.json",
+  ".orchestrator/proposals/072128/"
+ ],
+ "cycle": "072128",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: the min_tokens door must pin the lines that implement it). CLOSED_DOORS.md:120 cited `scheduler.py:178-179` for `_finish_reason()`'s min_tokens handling; :178 is the `length` branch return and the clause is :179-180 (`:180` returns None). The door now names `mini_vllm/engine/scheduler.py:179-180` and says which lines are the length branch. No numbers changed, no ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "min-tokens-pin",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/072128/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. The `min_tokens` door in docs/CLOSED_DOORS.md says the engine already implemented the parameter and points at `scheduler.py:178-179` in `_finish_reason()` for it. In `mini_vllm/engine/scheduler.py` the function starts at `:174`; `:177-178` is the length branch that returns `\"length\"`, and the min_tokens clause is `:179-180` — `if seq.num_completion_tokens < params.min_tokens` followed by `return None`, i.e. no `stop` is judged until the floor is reached, which is exactly what the door claims. The citation now reads `mini_vllm/engine/scheduler.py:179-180` with the length branch called out, so the door is checkable from the path alone. No behaviour claim changed and no numbers moved. The two neighbouring doors' citations were re-checked this cycle and resolve (`sampling_params.py:125-126`, `protocol.py:19`/`:63`, `api_server.py:165`, `model_runner.py:577`). Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/072128/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 394db182..HEAD lists docs/CLOSED_DOORS.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}
