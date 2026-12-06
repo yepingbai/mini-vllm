@@ -8,7 +8,7 @@
 `090007`（`PROPOSAL_GATE_CALIBRATION.md` §2.10）在 58 次档案上重放 `decide()` 得到：
 `--max-cv 0.08` 这条有效性规则**吃掉约 30% 的抽样**（R=4/8/16 分别是
 0.294/0.300/0.305，**与轮数无关**）。也就是说 E（1.02/8 轮）与 H（1.02/16 轮）花掉的
-额外时间，对这笔废品率毫无作用；而档案里"bar 已清过却被拒"的 **15 次**里 **14 次**带 CV 项（口径同 `PROPOSAL_GATE_CALIBRATION.md` §2.9：`kind: gate_comparison`、`decision: rejected`、`perf_index >= 1.03`；`gates/103001` 快照的 `rejected_clearer_ids` 是 14 个、其中 13 个带 CV 项）。
+额外时间，对这笔废品率毫无作用；而档案里"bar 已清过却被拒"的 **15 次**里 **14 次**带 CV 项（口径同 `PROPOSAL_GATE_CALIBRATION.md` §2.10 A：`kind: gate_comparison`、`decision: rejected`、`perf_index >= 1.03`；`gates/103001` 快照的 `rejected_clearer_ids` 是 14 个、其中 13 个带 CV 项）。
 
 如果这 30% 是随机的，就没办法；如果它由**可以观测的主机状态**决定，就可以不花这笔钱。
 
