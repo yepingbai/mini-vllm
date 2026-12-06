@@ -180,10 +180,10 @@ vB 对 51 个历史 `comparison.json` 的统计：
 
 ### 13.4 代码事实：加宽在 decode 用例里没有合法收益通道
 
-`mini_vllm/engine/model_runner.py:645-650` 在 `enforce_eager=True`（门禁恒真）下把 **decode 步骤**直接送到 `compute_logits(self.model(...))`，**不调用任何线程 API**；`torch.set_num_threads` 的两个调用点（`:686`、`:690`，restore 在 `finally`）都在 `_run_prefill` 内。所以对 `decode_b1` / `decode_b8`：
+`mini_vllm/engine/model_runner.py:674-679` 在 `enforce_eager=True`（门禁恒真，`:76` 在 CPU 上强制为真）下把 **decode 步骤**直接送到 `compute_logits(self.model(...))`（`:677-678`），**不调用任何线程 API**——`:680-692` 的 CUDA-graph 分支在 CPU 上不可达；`torch.set_num_threads` 的两个调用点（`:718` 加宽、`:722` 在 `finally` 里 restore）都在 `_run_prefill`（`:694-722`）内。所以对 `decode_b1` / `decode_b8`：
 
 - decode 步本身两臂**完全同码同线程**；
-- 加宽唯一能造成的差别是**每个样本那一次 128-token prefill 上的 8→24→8 重建**，而这段 prefill 的时间**不进** `decode_tok_s`（`:436-439` 用 `decode_tok_s` 判 decode case）；
+- 加宽唯一能造成的差别是**每个样本那一次 128-token prefill 上的 8→24→8 重建**，而这段 prefill 的时间**不进** `decode_tok_s`（`:389-402` 用 `decode_tok_s` 判 decode case，判死点在 `:401-402` 的 `primary_metric_missing`）；
 - 因此 decode 侧比值**没有承载该改动的合法通道**，却承担了 8/10 次拒绝。
 
 `_run_prefill` 在 `54cb5cf` 上**没有长度谓词**（`prefill_threads()` 无条件调用），所以 128-token 的 prefill 也会加宽——这正是"decode 用例被 decode 侧理由拒绝"的机制来源，也解释了 `003246` 记账里那句"20 线程 0.9747、24 线程 0.9709"的宽度依赖：如果它是线程池残留而不是噪声，那么**缩小加宽触发范围**（只对长 prefill 加宽）就能把它去掉，而 `prefill_512` 仍是 512 token、仍然加宽。
@@ -216,7 +216,7 @@ vB 对 51 个历史 `comparison.json` 的统计：
 | pytest | **1294 passed** |
 | `failure_reasons` | **2 条**：`decode_b8.baseline.ttft_cv=0.082>0.08`、`decode_b8.candidate.ttft_cv=0.094>0.08` |
 
-两条拒绝理由都落在 `ttft_cv` 上，而 decode 用例的 `ttft_cv` **不进** `perf_index`（`scripts/run_gate.py:436-439` 对 decode 用例只取 `decode_tok_s` 比值）：它们是"否决权"，不是"目标函数"。更关键的是**第一条属于基线臂**——参考实现自己抖出了 0.082，于是整轮被判不通过。这不是"候选臂被噪声杀掉"，而是"门禁用自己的基线噪声否掉了自己"。
+两条拒绝理由都落在 `ttft_cv` 上，而 decode 用例的 `ttft_cv` **不进** `perf_index`（`scripts/run_gate.py:389-402` 的 `primary_metric_missing:*.decode_tok_s` 只认 `decode_tok_s`，比值表 `:404-408` 才取它）：它们是"否决权"，不是"目标函数"。更关键的是**第一条属于基线臂**——参考实现自己抖出了 0.082，于是整轮被判不通过。这不是"候选臂被噪声杀掉"，而是"门禁用自己的基线噪声否掉了自己"。
 
 对照预注册的判定规则（P1：decode 用例中位比值 ≥ 0.995；P2/P3：≤ 0.980）：本轮 decode 比值 1.0023 / 0.9861，落 **P1** 一侧。也就是 §13.4 那条机制分歧（线程池残留 vs 仪器噪声）现在有了答案：把加宽限制到长单序列之后，decode 侧回到与基线同路径、比值回到 1.00 附近，**decode 侧不再有可归因于改动的损失**；剩下的 0.986 与两条 CV 是仪器。
 
