@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-06T17:39:50+0800",
+ "generated_at": "2026-12-06T17:41:08+0800",
  "git": {
   "branch": "bench-dev-improved-171001-r4-agent1",
-  "head_sha": "309e6d63",
-  "head_subject": "Revert \"cycle 171001-r4 A314: a ledger row's gate_artifact must be a file in the repository\""
+  "head_sha": "cacc2e2f",
+  "head_subject": "cycle 171001-r4: row corrected after the suite rejected the withdrawn arm"
  },
  "summary": {
   "cycles": 741,
