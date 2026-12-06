@@ -225,7 +225,9 @@ python benchmarks/results/gates/112156/null_recalibration.py \
   > benchmarks/results/gates/112156/null_recalibration.json
 ```
 
-脚本里的 `SOURCES` 末尾两行是 `("114004","draw-9",False), ("122008","draw-10",True)`；
+写这一节时脚本里的 `SOURCES` 末尾两行是 `("114004","draw-9",False), ("122008","draw-10",True)`；
+此后 §11、§12 又各追加一发，现在末尾两行是 `("125002","draw-12",True), ("130001","draw-13",True)`，
+所以重跑上面这条命令会多出 `draw-12`/`draw-13` 两发，本节表格仍只覆盖到 `draw-10`。
 `cv_breach` 段是本轮新增，只读 `comparison.json`、不改阈值。
 
 ---
@@ -297,7 +299,9 @@ python benchmarks/results/gates/112156/null_recalibration.py \
   > benchmarks/results/gates/112156/null_recalibration.json
 ```
 
-`SOURCES` 末尾现在是 `("122008","draw-10",True), ("123009","draw-11",True)`。
+写 §10 时 `SOURCES` 末尾是 `("122008","draw-10",True), ("123009","draw-11",True)`；现在末尾已是
+`("125002","draw-12",True), ("130001","draw-13",True)`，重跑这条命令会连带 `draw-12`/`draw-13` 一起算，
+§10 的读数只覆盖到 `draw-11`。
 
 ---
 

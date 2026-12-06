@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T02:49:43+0800",
+ "generated_at": "2026-12-07T03:07:11+0800",
  "git": {
-  "branch": "bench-dev-improved-024820-agent1",
-  "head_sha": "37211dca",
-  "head_subject": "docs: split the six inconclusive rows by why A52 is silent (023126)"
+  "branch": "bench-dev-improved-030548-agent1",
+  "head_sha": "dee46965",
+  "head_subject": "docs: recount the verdict-mismatch census and restore 200137 (024820)"
  },
  "summary": {
-  "cycles": 776,
+  "cycles": 777,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9323,6 +9323,18 @@
    "n": 776,
    "run_id": "024820",
    "created_at": "2026-12-07T02:48:20+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 777,
+   "run_id": "030548",
+   "created_at": "2026-12-07T03:05:48+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
