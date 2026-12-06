@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 738**
+- accepted / 总轮次：**11 / 739**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -760,6 +760,7 @@
 | 736 | `160519` | 2026-12-06T16:07:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: no inference path is touched, only a stale statistical sentence inside a DRAFT analysis document is made to match the versions index it summarises; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted |
 | 737 | `162454` | 2026-12-06T16:27:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety arm: a ledger row's branch field is the only pointer a reader has to the commits behind a decision, and nothing re-read the name against the repository; the new arm resolves all 723 cycle branches the 736 rows name and reports the 1 the tree no longer holds (row 011820 -> bench-dev-improved-011820-lead) as an advisory instead of editing an append-only row; no timed path is touched, perf_index pinned to 1.0 |
 | 738 | `164622` | 2026-12-06T16:52:00 | timeout | 1.000 | — → — | — → — | — → — | None/None | construction timeout: no proposal was approved and no code was written. Six candidate pointer-resolution lanes were measured inside the box and every one died on the measurement -- gate base_sha resolvability (619 shas, 0 missing), duplicate keys inside one JSON object (5525 files, 1 hit, and it is in gitignored .orchestrator scratch), path-shaped strings in gate artifacts (1700 refs, 4 hits that are prose or /tmp transients), test_suite.artifact resolvability (734 values, 0 missing). perf_index is pinned to 1.0 because no timed path moved |
+| 739 | `165227` | 2026-12-06T17:00:00 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety repair: doc-only. ANALYSIS_NULL_RECALIBRATION.md §1 stated that the 1.03 line sits 1.0-1.2 sigma from the null centre while the same document's §4 measures SD 1.58%-2.06%, which puts 3.0% at 1.46-1.90 sigma and the quoted tail at 2.9%-7.2% rather than the 2.3% the sentence paired with it; the sentence now shows the division and matches both, and no inference path is touched, so perf_index stays pinned to 1.0 |
 
 ## 读图规则
 
