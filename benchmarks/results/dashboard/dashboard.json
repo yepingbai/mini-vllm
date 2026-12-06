@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T10:45:49+0800",
+ "generated_at": "2026-12-06T11:05:44+0800",
  "git": {
-  "branch": "bench-dev-improved-104217-agent1",
-  "head_sha": "69aea89e",
-  "head_subject": "A305: a literal codec name must resolve"
+  "branch": "bench-dev-improved-110238-agent1",
+  "head_sha": "140c3801",
+  "head_subject": "A306: a ledger row's created_at must name its offset"
  },
  "summary": {
-  "cycles": 723,
+  "cycles": 724,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8687,6 +8687,18 @@
    "n": 723,
    "run_id": "104217",
    "created_at": "2026-12-06T10:52:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 724,
+   "run_id": "110238",
+   "created_at": "2026-12-06T11:18:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
