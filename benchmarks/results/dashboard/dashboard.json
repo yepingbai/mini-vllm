@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T08:33:00+0800",
+ "generated_at": "2026-12-06T08:51:18+0800",
  "git": {
-  "branch": "bench-dev-improved-082853-agent1",
-  "head_sha": "ecd3746a",
-  "head_subject": "evidence: A301 reject a %-format that names values it does not receive"
+  "branch": "bench-dev-improved-084626-agent1",
+  "head_sha": "00997b7f",
+  "head_subject": "evidence: A302 reject an unpacking target the literal cannot fill"
  },
  "summary": {
-  "cycles": 716,
+  "cycles": 717,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8603,6 +8603,18 @@
    "n": 716,
    "run_id": "082853",
    "created_at": "2026-12-06T08:34:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 717,
+   "run_id": "084626",
+   "created_at": "2026-12-06T08:52:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
