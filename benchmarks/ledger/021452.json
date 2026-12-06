@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-021452-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-07T02:14:52+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/021452/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a file:line pointer must land on the construct it names). ANALYSIS_ROUND_ORDER.md cited run_gate.pass_windows() at scripts/run_gate.py:527; the def is at :529 and :527 is `if not self.log.closed:` in the process wrapper's teardown. Corrected to :529, named the def and the call at :660. The doc's other pointer (:446 median(values) <= 1.0) is right, so this is not an off-by-N shift; no other doc repeats :527. Reproduction scripts gates/131004/round_order.py and pass_effect.py exist as named. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+  "perf_index": 1.0,
+  "proposal_id": "021452-pass-windows-line",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. ANALYSIS_ROUND_ORDER.md opened its structure section with \"`run_gate.pass_windows()` (scripts/run_gate.py:527) 把 4 轮切成两个起始顺序相反的 pass\". Line 527 is not that function: it is `if not self.log.closed:` inside the server process wrapper's teardown (:520-527). `grep -n 'def pass_windows' scripts/run_gate.py` gives :529, with the signature `pass_windows(rounds: int) -> list[tuple[str, int, int, tuple[str, str]]]`, and the call site is `passes = pass_windows(args.rounds)` at :660. The doc's whole argument rests on that function producing the 2+2 opposite-start-order split (asserted by tests/test_gate_pass_split.py), so a reader following :527 lands on log cleanup instead of the split. The pointer is now :529 with the def named and the call site noted. The file's other pointer (:446, `median(values) <= 1.0` in decide()) was checked and is correct, so this is a single stale number, not a shift; no other doc cites :527 for this function. The reproduction recipe in the same section (gates/131004/round_order.py, pass_effect.py and their .json) exists unchanged. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "021452",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:021452-pass-windows-line",
+  "tl_signoff": "agent1 (TL)"
+}

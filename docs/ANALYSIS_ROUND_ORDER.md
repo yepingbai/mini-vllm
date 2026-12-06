@@ -16,7 +16,7 @@
 
 ## 1. 结构：位置与 pass 完全混淆
 
-`run_gate.pass_windows()`（`scripts/run_gate.py:527`）把 4 轮切成两个起始顺序相反的 pass：
+`run_gate.pass_windows()`（`scripts/run_gate.py:529` 的 `def pass_windows(rounds)`，由 `:660` 的 `passes = pass_windows(args.rounds)` 调用）把 4 轮切成两个起始顺序相反的 pass：
 
 | 轮 | 臂序 | pass | 谁先起 |
 | --- | --- | --- | --- |
