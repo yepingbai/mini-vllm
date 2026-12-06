@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T19:25:21+0800",
+ "generated_at": "2026-12-06T19:43:53+0800",
  "git": {
-  "branch": "bench-dev-improved-192231-agent1",
-  "head_sha": "a48d8235",
-  "head_subject": "190004-r2: BRANCH_INVENTORY names the real peer-release publisher (prelease_publish.py, scripts/prelease_publish.py)"
+  "branch": "bench-dev-improved-194313-agent1",
+  "head_sha": "b11e60bb",
+  "head_subject": "192231: BRANCH_INVENTORY ledger tables declare their snapshot (348 rows through 085003) and the current 750-row values"
  },
  "summary": {
-  "cycles": 751,
+  "cycles": 752,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9023,6 +9023,18 @@
    "n": 751,
    "run_id": "192231",
    "created_at": "2026-12-06T19:34:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 752,
+   "run_id": "194313",
+   "created_at": "2026-12-06T19:52:05+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -12,14 +12,26 @@ plumbing + `benchmarks/ledger/*.json`，约 31 s 可复跑）。
 | 项 | 数 |
 | --- | --- |
 | 本地 head 总数 | 357 |
-| 周期分支（`bench-dev-improved-*`，扣除 `main`/`prerelease`） | 355 |
+| 本地分支（357 扣除 `main`/`prerelease`；含非周期分支，见下） | 355 |
 | 其中：仍带**未落地代码改动**（`git cherry` patch-id 判定） | 83 |
 | 其中：只剩未落地的台账/证据提交 | 33 |
 | 其中：补丁已进 `prerelease`（只是 sha 不同） | 239 |
+| 参考：真是周期分支 `bench-dev-improved-*` 的条数（纯周期口径） | 353 |
 
 "未落地"用 `git cherry prerelease <branch>` 判定，即按 patch-id 比较，
 所以 cherry-pick 过来的同一改动会算作已落地——这正是本仓库的落地方式
 （开发分支 → `prelease_publish.py`，脚本实为 `scripts/prelease_publish.py`）。
+
+355 条里 353 条是 `bench-dev-improved-*`，另两条不是周期分支：
+`attn-kv-015004-backup`（带 1 个未落地代码提交）和 `dash-live-cycles`（已落地）。
+所以三行"其中"是**这 355 条**的划分，不是纯周期分支的划分：83 里的非周期分支就是
+`attn-kv-015004-backup`（纯周期分支口径 82），239 里含 `dash-live-cycles`
+（纯周期口径 238），只有 33 完全落在周期分支内。摘掉这两条后是 82+33+238=353，
+与表末"纯周期口径"那一行一致。（`git` 侧逐条核对 `gates/090007/branch_inventory.json`
+的 `branches` 355 条：`has_code` 83、`unlanded_commits>0` 且无代码 33、其余 239。）
+
+这也解释了 `BRANCH_TRIAGE.md` 为什么写 82：那一份（`093001`）只数周期分支，
+82 与 83 不是同一集合的两种说法，差的正是这条 backup 分支。
 
 ## 2. 台账侧
 
