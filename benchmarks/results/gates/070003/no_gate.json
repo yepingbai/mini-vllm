@@ -1,0 +1,114 @@
+{
+ "cycle": "070003",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-070003-agent1",
+ "base_sha": "29368f9",
+ "approved_proposal": "api-server-070003",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether scripts/check_evidence.py distinguishes 'the requested path does not exist' and 'the whole-archive root yielded no evidence dir' from 'the scan ran and found no error': a missing path becomes error A8-path-missing and an empty default/env root becomes A9-nothing-scanned, both non-zero. check_dir(), every A/B/C/D/E/G rule, the baseline file, the report layout and the exit-code contract for a real scan are unchanged; no gate semantics, no timed path, no mini_vllm/ edit.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_scan_scope.py",
+  "benchmarks/results/gates/070003/no_gate.json",
+  "benchmarks/results/gates/070003/pytest.json",
+  "benchmarks/ledger/070003.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 29368f9 -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): the two touched files are the evidence validator and its new test module",
+  "scripts/check_evidence.py is imported by no benchmark, gate or accuracy path (run_gate/bench_gate/check_accuracy import nothing from it) and runs once after record_ledger.py, outside the timed window",
+  "the gate was not invoked on this cycle, so no timing was burned; perf_index is recorded 1.0 because nothing was measured",
+  "relevance to timing: the change reads directory existence and a directory listing only, so it cannot move perf_index even if it regressed"
+ ],
+ "reason": "check_evidence.py is the release step both docs invoke with no arguments (CYCLE_RUNBOOK.md:155, SCHEDULED_CYCLE_PROMPT.md:41) and the step that certifies a cycle's evidence before the commit. run() expands each requested path with `elif os.path.isdir(p)`, so a path that does not exist appended nothing: dirs stayed empty, no A/B/C/D/E check could fire, and main() still printed `scanned 0 evidence dir(s) ... RESULT: PASS` and exited 0. Measured three vacuous passes on 29368f9: `check_evidence.py benchmarks/results/gates/DOES-NOT-EXIST` -> PASS rc 0; `MINI_VLLM_GATES=/tmp/nope-gates check_evidence.py` -> PASS rc 0, because find_gates() returns the env string without testing it; and the documented no-argument form was unguarded for the same reason, since find_gates() accepts the first candidate root without checking that the scan produced a dir. Patched, measured on the same commit: missing positional path -> A8-path-missing / RESULT: FAIL / rc 1; missing MINI_VLLM_GATES -> A8 / rc 1 with a single finding; existing but empty configured root -> A9-nothing-scanned / rc 1; the real archive by default discovery -> `scanned 84 evidence dir(s)`, 0 errors, RESULT: PASS, rc 0; an explicitly named pre-schema dir -> still rc 0. The failure direction is fail-closed: no evidence file is read or written differently, and a request that examined nothing is refused.",
+ "defect_provenance": [
+  "scripts/check_evidence.py run(): the path loop only had a positive branch (`elif os.path.isdir(p)`), so a nonexistent path silently contributed zero dirs instead of an error",
+  "find_gates(): returns os.environ['MINI_VLLM_GATES'] as-is, so a stale or mistyped root is treated as a valid scan root",
+  "main(): printed RESULT: PASS on `bad == []` without ever consulting `scanned`, so a scan of nothing is indistinguishable from a clean archive",
+  "the defect is only reachable when a path is wrong, which is exactly the case the check exists for; the normal path (131 gate dirs) hides it, which is why 64 prior cycles never saw it",
+  "existing pin: tests/test_check_evidence.py::test_pre_schema_dir_without_evidence_stays_skipped requires an explicitly named EXISTING dir with old-schema contents to keep exiting 0, so the refusal keys on the path not existing rather than on scanned == 0"
+ ],
+ "correctness_evidence": {
+  "bite": "Real CLI on 29368f9 in /tmp/tl-070003/base. Unpatched: missing path arg -> `scanned 0 evidence dir(s)`, `RESULT: PASS`, rc 0; MINI_VLLM_GATES=<missing> -> same; empty configured root -> same. Patched: rc 1 with A8-path-missing naming the path, rc 1 with A8 for the env root (single finding), rc 1 with A9-nothing-scanned for the existing empty root.",
+  "before_after": "before: a wrong path is reported as a clean archive and the exit code that the cycle contract reads says success. after: the same invocation names the missing path and fails; the intact archive is unchanged.",
+  "no_false_refusal": "Whole-archive default discovery on the repo archive prints `scanned 84 evidence dir(s)` / 0 errors / RESULT: PASS / rc 0, and the full suite keeps every existing test (767 -> 772, 0 failures), including the pinned pre-schema behaviour.",
+  "negative_control": "tests/test_check_evidence_scan_scope.py against the 29368f9 scripts/check_evidence.py: 3 failed, 2 passed -- the kills are missing-path, missing-env and empty-root; the 2 survivors are the real-archive and pre-schema green-path pins. Against the patched script (sha256 59e4c093...): 5 passed.",
+  "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 772 passed, 1 warning in 20.81s (baseline 767 at 29368f9, delta +5; re-run on the merged tree after the ledger row landed, because the new whole-archive pin requires this cycle's own evidence to be complete)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "772 passed, 1 warning in 20.81s",
+  "passed": 772,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 767,
+  "delta": 5
+ },
+ "proposals": [
+  {
+   "id": "api-server-070003",
+   "lane": "api-server",
+   "verdict": "approved",
+   "gist": "Fail closed when the evidence gate is pointed at a path that does not exist (A8) or at a root that yields no evidence dir (A9), instead of printing RESULT: PASS after scanning nothing. Measured: missing path / stale MINI_VLLM_GATES / empty root all PASS rc 0 unpatched, all FAIL rc 1 patched; the real archive still scans 84 dirs and passes. 767 -> 772, negative control 3 failed / 2 passed."
+  },
+  {
+   "id": "verification-070003",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "Gates the four hardcoded 'measured' recommendation sentences on presence+band (else '未验证'), intact data and figures byte-identical, 766 -> 772 on 9be6501, negative control 5 failed / 79 passed. NEXT CYCLE DEFAULT (5th)."
+  },
+  {
+   "id": "attn-kv-070003",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "Atomic publish for 11 derived write sites: a truncated gate_registry.json (39,353 -> 1,024 B) is accepted unpatched and both --check gates name it; patched keeps it byte-identical. 766 -> 770, control 3 failed / 1 passed."
+  },
+  {
+   "id": "runtime-threads-070003",
+   "lane": "runtime-threads",
+   "verdict": "deferred",
+   "gist": "--check widens 8 -> 11 derived paths in publish order; intact tree prints 'derived: up to date — 11 files match a fresh render', 11/11 corrupted paths red and named; RESULTS.md + figs/s1-s3 remain unpoliced. 766 -> 777."
+  },
+  {
+   "id": "memory-capacity-070003",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": ">=1 validator on --num-kvcache-blocks/--kvcache-block-size exits 2 in parse_args before any mkdir; unpatched records tokens_capacity -32/0/-128/0. 766 -> 771, control 4 failed / 1 passed."
+  },
+  {
+   "id": "prefill-sched-070003",
+   "lane": "prefill-sched",
+   "verdict": "deferred",
+   "gist": "status consumes owner.json.started_at and reports elapsed_s/ttl_s/ttl_remaining_s/ttl_exhausted with --ttl-min 30, failing closed on unverifiable owners; reports the mtime steal, does not remove it. 766 -> 775, control 8 failed / 1 passed."
+  },
+  {
+   "id": "decode-sampling-070003",
+   "lane": "decode-sampling",
+   "verdict": "deferred",
+   "gist": "Tests-only decode/stop contract module, green 3x, 766 -> 777, controls 6 failed / 5 passed and 2 failed / 9 passed; M2 survives 11/11 mutations and must be dropped before landing."
+  },
+  {
+   "id": "gemm-linear-070003",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "Provenance-only GEMM denominator contract in hw.json; conflicts with verification in both apply orders (hand union 1194/878 lines, 775 passed), so it must serialize behind it."
+  }
+ ],
+ "deferred_findings": [
+  "verification-070003 (NEXT CYCLE DEFAULT, 5th cycle): gate the four hardcoded 'measured' recommendation sentences in benchmarks/make_report.py (~840/849/856/866) on presence+band, else '未验证'. Patch /tmp/qv-062055/verification-062055.patch, re-validated on 9be6501 (2 files +253/-12, RESULTS.md and all five figures byte-identical, 766 -> 772, control 5 failed / 79 passed). Surviving sub-clauses: R2 cpu_util 0.46 vs 0.883/0.914; R3 23 -> 13 tok/s vs S8 10.12 -> 13.46. Blank paths: env.json == {} publishes an empty section; all-None ttft publishes a 71-byte childless SVG.",
+  "attn-kv-070003: derived-artifact writers still non-atomic. Patch /tmp/qa-062055/attn-kv-062055.patch (342 lines, 5 files, 11 sites / 9 artifacts). A manifest-less versions/vNNN still needs rm -rf: bundle-dir atomicity is a separate unlanded variable.",
+  "runtime-threads-070003: --check must police PERF_TREND.md + figs/perf_trend.svg + figs/perf_abs.svg in publish order (8 -> 11); version payload bytes stay invisible and a corrupted index.json is misattributed to live.html. Patch /tmp/qb-062055/out/062055-runtime-threads-trend-check.patch.",
+  "memory-capacity-070003: --max-num-batched-tokens 0 exits 0 and records 0 while the engine clamps to 32 (16 -> 32 too); --reps 0 exits 0, writes a 'failed: list index out of range' summary.csv row and publishes an all-'—' S1 table. Both are fail-open report-emitters and deserve their own cycle.",
+  "prefill-sched-070003: the TTL is still stealable via a backdated lock mtime and 4/130 ledger cycles ran longer than 1800 s; the patch reports the margin but does not enforce it.",
+  "decode-sampling-070003: the streaming zero-token path returns 200 + engine_error + [DONE] where non-streaming returns 400, and still has no patch (NEEDS-REWORK); the multi-stop prefix leak is measured but unpinned.",
+  "gemm-linear-070003: the published S2 batch-1 figure is 5.43 tok/s = 0.7332% of the 882.9 GFLOPS compute peak, while the honest memory roofline is 25.8995 tok/s (AI 0.4924 FLOP/B vs ridge 14.081), i.e. 20.966% of the memory roofline -- understated 28.6x.",
+  "G0/G5 batch (unchanged, highest severity in the queue): non-finite SamplingParams make the engine permanently fatal and leak a KV block per retry (/tmp/zs-053951/staged/prefill-sched.patch); loader byte validation REFUSE (/tmp/wg-055436/final/loader.patch); _apply_chat_template drops kwargs or fabricates a transcript; _cache_view short-table non-refusal; streaming zero-token 200 + engine_error (NEEDS-REWORK). Decision packet /tmp/rz-063237/G0_DECISION_PACKET.md.",
+  "residual: at the end of this cycle the evidence gate now refuses a request that examines nothing, but a versions/vNNN bundle without a manifest, a damaged versions/index.json (only indirectly caught via live.html) and a truncated derived artifact committed by `git add -A` remain unpoliced by paths the cycle contract runs."
+ ],
+ "main_touched": false
+}

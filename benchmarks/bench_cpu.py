@@ -40,7 +40,11 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:  # allow `python benchmarks/bench_cpu.py`
     sys.path.insert(0, str(REPO_ROOT))
 
-DEFAULT_MODEL = os.environ.get("MINI_VLLM_BENCH_MODEL", "/data/home/lucasbai/models/Qwen3-0.6B")
+#: Documented in BENCHMARK.md 10: the model comes from --model or from
+#: MINI_VLLM_BENCH_MODEL.  The fallback stays empty so that an unset knob fails here
+#: the way run_gate.py, check_accuracy.py and bench_gate.py already fail, instead of
+#: silently reading one developer's checkout of the weights.
+DEFAULT_MODEL = os.environ.get("MINI_VLLM_BENCH_MODEL", "")
 RESULTS_DIR = REPO_ROOT / "benchmarks" / "results"
 
 #: Fixed column order of ``summary.csv`` — the reported contract in BENCHMARK.md §9.
@@ -869,7 +873,13 @@ def scenario_batch(ctx: Ctx) -> list[dict]:
 
 
 def scenario_prompt_len(ctx: Ctx) -> list[dict]:
-    """S3: TTFT growth with prompt length (prefill throughput)."""
+    """S3: TTFT growth with prompt length (prefill throughput).
+
+    The sweep tops out at 2048 prompt tokens and the engine below pins
+    ``max_model_len=2304``; the engine rejects a prompt of ``>= max_model_len``
+    tokens, so lowering ``--max-model-len`` under 2049 makes this scenario fail
+    loudly instead of silently truncating the prompt.
+    """
     tokenizer = _tokenizer(ctx)
     lengths = (128,) if ctx.tier == "smoke" else (128, 512, 2048)
     engine = ctx.engine(max_model_len=2304)
@@ -975,7 +985,11 @@ def scenario_prefix_cache(ctx: Ctx) -> list[dict]:
 
 
 def scenario_chunk_budget(ctx: Ctx) -> list[dict]:
-    """S7: chunked-prefill budget vs TTFT on a long-prompt batch."""
+    """S7: chunked-prefill budget vs TTFT on a long-prompt batch.
+
+    Uses 2048-token prompts, so it needs the engine's ``max_model_len`` (2304 by
+    default) to stay above 2049 -- see ``scenario_prompt_len``.
+    """
     tokenizer = _tokenizer(ctx)
     rows: list[dict] = []
     for budget in (512, 2048, 8192):
@@ -1228,7 +1242,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--reps", type=int, default=2, help="repetitions per point (median reported)")
     parser.add_argument("--threads", type=int, default=0, help="torch intra-op threads (0 = default)")
     parser.add_argument("--out", default=None, help=f"output dir (default {RESULTS_DIR})")
-    parser.add_argument("--max-model-len", type=int, default=2304)
+    parser.add_argument(
+        "--max-model-len",
+        type=int,
+        default=2304,
+        help="engine limit; the S3/S7 sweeps use prompts up to 2048 tokens, so "
+        "values below 2049 make those scenarios fail at add_request",
+    )
     parser.add_argument("--kvcache-block-size", type=int, default=32)
     parser.add_argument("--num-kvcache-blocks", type=int, default=128)
     parser.add_argument("--max-num-seqs", type=int, default=32)
@@ -1241,6 +1261,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
+    if not args.model:
+        raise SystemExit("--model or MINI_VLLM_BENCH_MODEL is required")
 
     import torch
 

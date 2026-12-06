@@ -1,0 +1,11 @@
+{
+ "baseline": 2660,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 12,
+ "note": "full suite after A175; the 12 new tests cover a base_sha the history does not hold.",
+ "passed": 2672,
+ "raw": "2672 passed, 1 warning",
+ "skipped": 0
+}

@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "run_id": "144001",
+  "created_at": "2026-11-30T14:48:59+0800",
+  "branch": "bench-dev-improved-144001-agent1",
+  "proposal_id": "meth-144",
+  "agent": "",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "",
+  "notes": "no gate: four perf lanes structurally closed (attention: static accounting 128.207 ms b8 step = GEMM 99.2 + attention core 23.07 + all other ops 5.94; single-case bar needs 10.877 ms, and the only >=bar block is gather 12.83 -> index 1.0358, whose one bit-exact implementation measured 10.10 ms = index 1.0277-1.0295, a 0.78 ms gap that is 0.35 sigma of the A/A null, so the door can only be closed by a new paired measurement; store 5.33 -> 1.0143, SDPA 5.11 -> 1.0137, residual bucket 5.94 -> 1.0159 are each below 1.03 even if fully deleted). Accepted change is meth-144: comparison.json now records the acceptance function (min_perf_index, max_cv, sentinel_min_ratio, sentinel_max_cv, floors via CASE_FLOORS so the recorded table is the applied table, consistency{enabled,rule,threshold}, burn_in, cooldown, golden, accuracy) plus provenance{argv, gate_script_sha256, python_version, torch_version, platform, cpu_count}; record_ledger.py entries carry kind, config, rounds, model{path,sha256} and gate_artifact. Why: the gate recorded its measurement but not the rule that judged it - ledger 011820 is ACCEPTED with decode_b8 CV 0.128/0.115 against the 0.08 default and passes only because decode_b8 was a --sentinel-cases declaration that survives nowhere but a sentence of prose; 023005's prose cites the all-rounds rule while the implemented median rule passed at 1.0515; 23/59 entries claim G4_reproducibility with metrics null. decide() is untouched (write-only recording), so no historical or future verdict can change. Tests 375 -> 379 (4 new pins). Deferred with full recipes: mem-144 (KV capacity never validated -> the step-loop RuntimeError kills the engine thread and later requests hang; exact predicates and the one test to rewrite), samp-144 (min_tokens enforced after the draw, so EOS is emitted inside the window), lin-144 (loader completeness per param not per shard; partial fused weight loads silently as garbage), rel-144 (dashboard head_sha ancestry guard; 377fa8ae precedent), plus pending corr/sched lanes.",
+  "kind": "no_gate",
+  "config": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/144001/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

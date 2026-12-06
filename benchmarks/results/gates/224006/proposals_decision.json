@@ -1,0 +1,44 @@
+{
+ "approved": {
+  "id": "224006-live-chain",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "1 bundle, 1293 values compared with the board, 1293 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_live_chain.py"
+   ],
+   "predicate": "per cycle, accepted must equal (decision == 'accepted'), stamp must equal created_at[5:16] with T rendered as a space, and cumulative must equal the figure dashboard.json prints for the same run_id; a cycle the bundle inlines with no board row is a finding",
+   "tests_added": 6
+  },
+  "single_variable": "whether the live bundle's chain, decision flags and stamps are bound to the board, or trusted because A25 already checked the numbers each row carries",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (1293/1293), one code, and it is the one place where two artifacts each compute the release chain instead of one projecting the other.",
+  "why": "two writers deriving the same chain can disagree while each stays internally coherent, and only a cross-artifact bind notices."
+ },
+ "base_sha": "1636c4c",
+ "branch": "bench-dev-improved-224006-agent1",
+ "carried": {
+  "chain-copy-direction": "A38 binds the bundle's cumulative to the board's figure; an error made identically in both writers still passes, which is why A33 re-derives the board's chain from the rows that build it.",
+  "palette-not-rederived": "A37 requires the heat dot and the timeline chip to agree with each other, not with a palette.",
+  "prose-elsewhere-unread": "A36 binds the one sentence naming gates/<id>; the rest of the report's prose above the table stays unread (A23 binds the table).",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95 and checks the measurement lies inside it; the bootstrap behind 1.903/2.107 is not re-run.",
+  "link-target-contents": "A35 checks that each chip's target id exists, not that the target row holds the cycle's numbers -- A29/A30/A31 already bind that row.",
+  "delta-inherits-row-one": "the summary deltas compare against the board's first row, so they inherit that row's provenance; A22 binds every row's b1/b8/prefill to the ledger.",
+  "index-sha-cell-unbound": "index.html's publish-commit cell stays unbound by design; its witness is git, not the archive.",
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive."
+ },
+ "cycle": "224006",
+ "filed": [
+  "224006-live-chain"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "224006",
+ "tl_signoff": "agent1 (TL)"
+}

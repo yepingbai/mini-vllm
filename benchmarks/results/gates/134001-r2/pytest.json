@@ -1,0 +1,13 @@
+{
+ "passed": 1757,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1750,
+ "raw": "1757 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_sample_dispersion.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-134001-r2-agent1: 1757 = 1750 baseline + 7 new tests for the sample-dispersion arm."
+}

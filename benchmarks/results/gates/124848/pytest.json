@@ -1,0 +1,14 @@
+{
+ "command": "python -m pytest -q",
+ "result": "1 failed, 923 passed, 1 warning",
+ "passed": 923,
+ "failed": 1,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 904,
+ "delta": 19,
+ "new_tests": "19 added: tests/test_linear_prefill_panels.py (18 cases: table literal + bit-identity at 12/16/512 rows over the four measured shapes, 9-11 plain path, unlisted shape, biased weight, decode invariance) plus a retargeted tests/test_linear_panel_dispatch_pin.py and a rewritten tests/test_linear_layout.py prefill contract; collect-only 904 -> 923.",
+ "green": false,
+ "note": "The only failure is the documented load-dependent llama flake (tests/test_models.py::test_llama_batched_generation_is_consistent: [15,0,0,0] vs hf greedy). It passes in isolation (0.27s) and the same failure reproduces on a pristine worktree of the gate base 508a369 (904 passed, 1 failed), so it is pre-existing and unrelated to this diff; every other node is green, including the 19 new/rewritten linear nodes.",
+ "pre_fix_control": "git worktree of base 508a369 in /tmp/wt508, python -m pytest -q -> 1 failed, 904 passed (same node, same assertion). Same tree minus this diff is red for the same reason."
+}

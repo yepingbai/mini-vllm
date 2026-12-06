@@ -1,0 +1,48 @@
+{
+ "cycle": "233455",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-233455-agent1",
+ "base_sha": "76e6487",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the frozen README's accuracy line is the row's accuracy, not a typing of it",
+ "one_variable": "whether the README's '精度：a/b' line is re-derived against the row's accuracy block, or trusted because version_snapshot.py wrote both -- one comparison, two tests, no measurement.",
+ "reason": "A40 closed the README's numbers last cycle but left the accuracy line unread, so a frozen version could ship a page claiming 12/12 beside a row that recorded 9/12. This round binds that line to accuracy.exact/accuracy.total and leaves the trailing CV_max unread with the reason stated. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "233455-readme-accuracy"
+  ],
+  "approved": "233455-readme-accuracy",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/233455/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_readme.py",
+  "benchmarks/results/gates/233455/proposals_decision.json",
+  "benchmarks/results/gates/233455/pytest.json",
+  "benchmarks/results/gates/233455/no_gate.json",
+  ".orchestrator/proposals/233455/",
+  "benchmarks/ledger/233455.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/233455/pytest.json",
+  "baseline": 1612,
+  "passed": 1613,
+  "failed": 0,
+  "delta": 1,
+  "raw": "1613 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-233455-agent1 with the accuracy binding in place (1613 = 1612 baseline + 1 new test)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/233455/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether the frozen page's accuracy line is the accuracy the row recorded. A40 binds the README's version, run, commits, ref, gate index, cumulative chain and three-case table; the '精度：12/12' line was the one number left unread, which is exactly where a page can claim a check that did not happen. The binding is accuracy.exact/accuracy.total from the ledger row, printed as a/b; a row with no accuracy dict leaves the line unreadable rather than passing, so a deleted or empty accuracy block cannot silence the comparison. Honest boundary: the trailing CV_max figure stays unread because version_snapshot derives it as the max over the gate record's per-case CVs and the ledger row does not restate that aggregation -- binding it would re-implement the writer's reduction, not check a restatement. The prose around the line stays unread as before. Measured after publish, on 434 rows: 11 bundles, 209 values compared with the ledger row, 209 matched, 0 findings, 0 unreadable. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

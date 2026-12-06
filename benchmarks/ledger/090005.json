@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "run_id": "090005",
+  "created_at": "2026-11-30T09:04:17+0800",
+  "branch": "bench-dev-improved-090005-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "REJECTED:no_approved_proposal",
+  "decision": "rejected",
+  "reason": "no_approved_proposal: all 8 lanes returned measured abstains; remaining single-variable surfaces are 0.04%-2.6% of a step while G3 needs 1.0927 on one case (prefill pinned ~1.00), and the two large ones are closed by roofline (B8 non-head GEMM at 94% of sgemm peak) or by the one-variable rule (B>1 dense KV gather = 10.8% of a B8 step but requires block_manager + attention, 2 files/~40min, lower bound 1.026)",
+  "notes": "8 proposals at .orchestrator/proposals/090005 (8/8 abstain, each with measured evidence); TL record .orchestrator/tl/090005.json. Branch retained at base eaf5945, no commit, no merge, prerelease at eaf5945, main untouched. No gate burned: strongest remaining levers are gemm rows-aware panel re-run (1.021 measured domain A/B, already rejected twice) and the B>1 KV gather (two-file allocator rewrite, projected 1.026-1.035 with a sub-threshold lower bound). Local pytest on the untouched base: 225 passed. Structural exit unchanged: one-variable + cube-root 1.03 gate cannot accumulate the 1.006-1.064 value-safe levers; needs an explicit stack cycle or the RELEASE_STANDARD 3.3 numerics track.",
+  "perf_index": null,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "eaf59454c3da7a8501bc1c6ed32f855471bf0191",
+    "branch": "bench-dev-improved-090005-agent1",
+    "dirty": false,
+    "commit_created": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "eaf59454c3da7a8501bc1c6ed32f855471bf0191"
+  },
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no_gate_burned: no approved single-variable proposal could reach perf_index>=1.03 within the 6-minute construction budget"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

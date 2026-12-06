@@ -1,0 +1,101 @@
+{
+ "cycle": "082007",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-082007-agent1",
+ "base_sha": "995e337",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、未启动 run_gate。",
+ "one_variable": "none built。本轮追 081007 的『b1 两态阶跃』：把序列拉长到 20 窗口，并每窗口读线程 CPU 落点。",
+ "b1_episode": {
+  "summary": "benchmarks/results/gates/082007/b1_step_placement_summary.json",
+  "raw": "benchmarks/results/gates/082007/b1_step_placement_unpinned.json",
+  "series_tok_s": [
+   17.3927,
+   17.2441,
+   17.2211,
+   14.6491,
+   15.1091,
+   14.8437,
+   15.4723,
+   15.7837,
+   17.9462,
+   17.8619,
+   17.9109,
+   17.7185,
+   18.1825,
+   18.0,
+   17.843,
+   17.8401,
+   17.5058,
+   18.0723,
+   17.7066,
+   17.8415
+  ],
+  "episode": {
+   "windows": "3..7",
+   "duration_s": 16,
+   "depth_pct": "-15% to -30%",
+   "recovers": true
+  },
+  "placement": {
+   "distinct_cpu_sets": 13,
+   "transitions_with_a_thread_move": "14/19",
+   "corr_moves_vs_tok_s": -0.381,
+   "by_moves": {
+    "0": {
+     "n": 6,
+     "mean": 17.767,
+     "sd_pct": 1.35
+    },
+    "1": {
+     "n": 6,
+     "mean": 17.041,
+     "sd_pct": 7.85
+    },
+    "2": {
+     "n": 4,
+     "mean": 17.014,
+     "sd_pct": 6.63
+    },
+    "3": {
+     "n": 3,
+     "mean": 16.008,
+     "sd_pct": 7.67
+    }
+   }
+  },
+  "pinned_arm": "timeout after >200 s, no result——钉核实验未完成，无结论"
+ },
+ "changed_files": [
+  "docs/PROPOSAL_GATE_CALIBRATION.md",
+  "docs/CLOSED_DOORS.md",
+  "benchmarks/results/gates/082007/b1_step_placement.py",
+  "benchmarks/results/gates/082007/b1_step_placement_unpinned.json",
+  "benchmarks/results/gates/082007/b1_step_placement_summary.json",
+  "benchmarks/results/gates/082007/no_gate.json",
+  "benchmarks/results/gates/082007/pytest.json",
+  "benchmarks/ledger/082007.json",
+  ".orchestrator/proposals/082007/"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/082007/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat 995e337 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/082007/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改"
+ ],
+ "reason": "081007 把 b1 读成『进程活约 22 s 后阶跃到 10% 慢的第二态』。本轮把同一条序列拉长到 20 个窗口：第 3–7 个窗口（约 16 s）掉到 14.65–15.78（-15% 到 -30%），随后完全恢复到 17.9（比开头还高），所以那个『阶跃』是序列在恢复前结束造成的假象——一次约 16 s 的争用发作期，不是持久第二态。同轮每窗口读 /proc 线程落点：20 窗口出现 13 种不同 CPU 落点组合，19 次窗口间转移中 14 次至少一个线程换核；按换核数分组 b1 均值 17.77（0 次，sd 1.35%）→ 17.04（1）→ 17.01（2）→ 16.01（3，sd 7.67%），corr=-0.38，与 BC1-E1 的『每 op 约 5 µs 环境税』同构：搬核/跨 LLC 后 ~2800 个小算子每个多交一点税，b8（GEMM 占 70.7%）看不出。对门禁的含义：发作期约 3 个 round，4 轮 median 压不掉落在发作期的 3 轮，这是 b1 逐轮 sd 6.16 pp 与 rho=-0.14 的直接通道；因此 081007 提出的选项 J（每臂预热 ≥30 s 跨过阶跃）在采纳前就作废，因为它挡不住随机落在测量中段的发作期（BC1-E5）。钉核实验（--pin）跑了 >200 s 未出结果被超时砍掉，故『钉核能否消除发作期』无结论，列为下一轮第一件事。未改任何阈值/脚本/schema，不合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "我上一轮刚用 10 个点断言 b1 存在一个『进程 22 s 后的第二态』并据此提出选项 J；这一轮把它拉长到 20 个点，同一现象就变成了会恢复的发作期——连续两轮都在短序列上过度解读。",
+  "before_after": "before: 'b1 在进程活约 22 s 后阶跃 -10% 进入第二态，把每臂预热加到 ≥30 s（选项 J）即可只采稳态。' after: 'b1 是约 16 s 的争用发作期（-15% 到 -30%）且会完全恢复；发作期横跨约 3 个 round，median 压不住，选项 J 作废；发作与线程搬核相关（corr -0.38，0 次搬核的窗口 sd 仅 1.35%）。'"
+ },
+ "next_variable": "把钉核那支跑完（--pin，20 窗口）：若钉核后不再出现搬核与发作期、窗口 sd 从 6.8% 掉到 ~1.5%，则这是比 E 便宜一个量级的仪器改动（每臂固定 CPU 集）；若发作期仍在，则改为测两臂同期采样/更低分位估计量。两份 DRAFT 提案（标定 E/H、kind=fix）仍等人类裁决。",
+ "extra": "仪器轮；超时记录：--pin 支 >200 s 未完成（按 SCHEDULED_CYCLE_PROMPT 的量测上限处理，未重试）；无 --no-ff 合并；无新版本。"
+}

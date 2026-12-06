@@ -1,0 +1,88 @@
+{
+ "cycle": "034002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-034002-agent1",
+ "base_sha": "1124e04",
+ "approved_proposal": "verified-e1-activation",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.764,
+ "b8_basis": "unchanged; the accepted v011 level = benchmarks/ledger/033005.json metrics.decode_b8.candidate.primary_tok_s. No timing was run this cycle: all eight lanes abstained on a code variable and the approved scope was a read-only activation audit, so no tree that could be timed exists.",
+ "one_variable": "none built. Approved scope was read-only: verify that the E1 predicate accepted one hour ago (v011, commit 324e09d/b345d6a) is actually reached by the shipped code path for each of the three gate shapes, and that nothing else widened.",
+ "changed_files": [
+  "benchmarks/results/gates/034002/no_gate.json",
+  "benchmarks/results/gates/034002/activation_audit.json",
+  "benchmarks/results/gates/034002/pytest.json",
+  "benchmarks/ledger/034002.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning in 46.62s",
+  "artifact": "benchmarks/results/gates/034002/pytest.json",
+  "note": "Full suite on the merged prerelease tree b345d6a (= the branch's base 1124e04, which adds documentation only). No runtime or test file changed this cycle, so 1295 = base count."
+ },
+ "timed_path_proof": [
+  "git diff --stat 1124e04 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "no gate was launched: pgrep -f scripts/run_gate.py was empty for the round and benchmarks/results/gates/034002/ contains no comparison*.json",
+  "the suite on this tree is 1295 passed, equal to the merged-tree count at b345d6a because no runtime or test file changed"
+ ],
+ "audit": {
+  "host": {
+   "logical": 32,
+   "physical": 16
+  },
+  "prefill_threads": {
+   "wide": 24,
+   "narrow": 16
+  },
+  "predicate": {
+   "decode_b1_prefill_128": {
+    "numel": 128,
+    "wide": false,
+    "threads": 16
+   },
+   "decode_b8_prefill_8x128": {
+    "numel": 1024,
+    "wide": false,
+    "threads": 16
+   },
+   "prefill_512": {
+    "numel": 512,
+    "wide": true,
+    "threads": 24
+   },
+   "prefill_255": {
+    "numel": 255,
+    "wide": false,
+    "threads": 16
+   },
+   "prefill_256": {
+    "numel": 256,
+    "wide": true,
+    "threads": 24
+   },
+   "prefill_512_batched_2x256": {
+    "numel": 512,
+    "wide": false,
+    "threads": 16
+   }
+  },
+  "command": "python -c 'ModelRunner.wide_prefill_applies(positions) + platform.prefill_threads(wide=...)' on prerelease 1124e04"
+ },
+ "reason": "The landed predicate behaves exactly as designed on this host. A single sequence of 512 tokens takes the wide branch and gets 24 threads; 255 tokens stays at 16; 256 tokens (the documented floor) takes 24; and every batched shape stays at 16 even when the flattened token count is 512 or 1024, which is the property that protects the decode steps that follow a prefill (24 threads on a batched prefill cost decode_b8 2.4-2.9% on four separate runs). So the three gate shapes map onto the intended pair -- decode_b1 and decode_b8 prefill at 16, prefill_512 at 24 -- and the 1157.5 -> 901.6 ms prefill_512 TTFT accepted at 033005 is the code path a user actually gets, not a test-only branch. The round charged no gate because no lane could propose a variable above the archive's own null: identical code never reaches 1.03 (0/12 runs, max 1.0290, mean 1.0059), which means a decode-only lever needs b1*b8 >= 1.0926 while the best measured linear-layout ratio anywhere is 1.019 case-level, and the only untested prefill step (24 -> 32 threads) is the 56.7 ms oversubscription cliff already recorded in the platform docstring. Spending the round's single gate slot on any of those would have been a known outcome; the audit instead closes the loop on the one thing this hour changed.",
+ "correctness_evidence": {
+  "bite": "The audit is falsifiable and cheap: if wide_prefill_applies had keyed on token count alone, prefill_512_batched_2x256 (numel 512, two sequences) would have reported wide=True/24, and if the floor were off by one, prefill_256 would report 16. Both report the intended value -- 16 and 24 -- so the predicate is doing shape work, not just length work.",
+  "before_after": "before (033005 merge): the predicate was proven by three unit tests and by one gate run. after (this audit): the shipped function is exercised at the merged SHA on all three gate shapes plus the boundary pair 255/256 and a batched 512, and the mapping is recorded as data.",
+  "positive_control": "The narrow branch is the control: decode_b1 (128 tokens) and decode_b8 (1024 tokens flattened) both return 16, i.e. the function does not simply widen everything above some size. A predicate that had degenerated to 'always wide' would have failed these two rows.",
+  "regression_matrix": [
+   "no runtime file touched, so the suite is unchanged at 1295 passed; nothing to regress",
+   "the audit reads the public helpers only (ModelRunner.wide_prefill_applies, platform.prefill_threads); it does not mutate engine state",
+   "no version snapshot allocated: prelease_publish only cuts a vNNN for accepted rows, and this row is rejected"
+  ]
+ },
+ "carry_queue_note": "unchanged: (1) recalibrate 1.03 / 0.98 floors / zero-weight CV veto -- human-blocking; (2) derive MEASURED_UNSTABLE from reg.build_registry() via the fix(scope) path; (3) document that fix() landing path; (4) linear panel rows 9-16 need their own lane; (5) MKL_NUM_THREADS is a non-lever (torch.set_num_threads already drives MKL, platform.py:75-76) and should be struck from the queue; (6) docs fixes CLOSED_DOORS.md:132-134, RELEASE_STANDARD.md:129."
+}

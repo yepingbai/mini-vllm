@@ -1,0 +1,7 @@
+{
+ "passed": 656,
+ "failed": 0,
+ "raw": "656 passed, 1 warning in 19.12s",
+ "baseline": 653,
+ "note": "full suite on branch bench-dev-improved-235754-agent1 after making scripts/check_release_state.py re-derive acceptance and the cumulative chain; 3 new tests in tests/test_release_state.py (15 in file, up from 12), no existing assertion changed and 12/12 pre-existing tests still pass against the OLD script (negative control at /tmp/tl235754wt: 3 failed, 12 passed on unpatched, 15 passed on patched)."
+}

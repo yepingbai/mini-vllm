@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "223001",
+  "created_at": "2026-12-04T22:31:24+0800",
+  "branch": "bench-dev-improved-223001-agent1",
+  "proposal_id": "223001-readme-test-count",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:223001-readme-test-count",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "whether README.md's `N 个测试` equals what the suite collects: the page advertised `504 个测试` while the suite collects 2168, a number written by hand and re-read by nothing -- A117 binds the sampling defaults, A118 the command lines and file table, A13 the frozen bundle README to its manifest, but the live README's claim about its own suite was trusted. The arm collects the suite and requires the advertised count to equal the collected count (understatement and overstatement both flagged); 1 claim read, 1 matching, 0 off; README corrected to 2168; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "release-safety lane, no gate: README.md's advertised test count now equals what the suite collects -- 1 claim, 1 matching, 0 off (504 corrected to 2168). 2176 passed, 1 warning. Post-publish archive is 521 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/223001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

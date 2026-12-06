@@ -1,0 +1,88 @@
+{
+ "cycle": "210328",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-210328-agent1",
+ "base_sha": "0807135b17cd189d187c97131362c92dfdc807bc",
+ "candidate_sha": "8e5d115513397583db78cd28890a85c43e12aa8d",
+ "approved_proposal": "ver-210328",
+ "tl_approval": "APPROVED:ver-210328",
+ "tl_verdict": ".orchestrator/tl/210328.json",
+ "proposals_received": 6,
+ "proposals_expected": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.23574815981877,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle: the change is an arm inside a read-only validator that the benchmark path never imports (grep: neither benchmarks/ nor mini_vllm/ imports check_evidence), so the gate would have measured a pure A/A band and the honest reading is the sentinel 1.0 rather than a new number.",
+ "one_variable": "whether scripts/check_evidence.py compares an ACCEPTED ledger row's perf_index against the release bar BAR=1.03. Before: check_ledger_replay (:563) compared the recorded perf_index to the row's own replay (:619-627) and never to BAR, so a row saying decision=accepted at 1.01 passed as long as it replayed consistently. After: one new ERROR arm A11-accepted-below-bar, decided before the replay branch, ungated by gate_artifact and by A11_ENFORCE_FROM. BAR, the accepted predicate, the ledger schema and the release contract are unchanged.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 0807135 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py is empty: the change is scripts/check_evidence.py plus tests, and nothing on the timed path imports it (grep -rn 'check_evidence' mini_vllm/ benchmarks/ = 0 hits).",
+  "The change cannot alter a measurement: it is a new branch in a validator that runs after the fact on JSON already on disk, and the only thing it can do is print an ERROR line and set the exit code. The real archive's report is byte-identical before and after (5628 bytes / 24 lines, exit 0, 0 errors, 16 warnings), measured by diffing the two reports, not by assertion.",
+  "The gate was therefore not run, and that is the honest record rather than a convenience: with zero bytes of the engine, the benchmark harness or the accuracy checker changed, a 4-round ABBA would only re-measure host noise; the sentinel 1.0 states that instead of pretending to a number."
+ ],
+ "reason": "rejected on the performance bar: perf_index=1.0 (sentinel, timed path untouched), which is below 1.03 by construction. The change is a validator guard that refuses an accepted ledger row below the release bar; it protects the 8 immutable accepted rows that multiply the version chain, one of which sits at 1.0352 with a margin of 0.0052. Kept on the branch, not merged.",
+ "defect_provenance": "measured-now on a git-archive copy of 0807135 with forged rows: (R1) an accepted row at 1.01 with no metrics block and no citation -> exit 0/PASS; (R2) the same row with samples rewritten to replay to exactly 1.01 -> exit 0/PASS; (R3) the same row bound field-for-field to an intact comparison.json that agrees at 1.01 -> exit 0/PASS (A12 silent). Census of the real archive: 179 rows = 8 accepted, 167 rejected, 4 inconclusive; 119 below-bar rows are all non-accepted; min accepted = 1.0351848503047913.",
+ "correctness_evidence": {
+  "red_first": "tests/test_check_evidence_ledger.py: 3 failed / 45 passed with the unpatched script -> 48 passed patched; the 4th new test (a row exactly at BAR) is green on both because it pins the '<' comparator",
+  "mutants": "4 killed: M1 gates the arm on gate_artifact (2 failures), M2 drops the num()/isfinite guard (1), M3 lets the replay branch win first (30), M4 compares with '<=' (1)",
+  "regression": "tests/test_check_evidence.py + test_check_evidence_ledger.py + test_check_evidence_scan_scope.py: 104 -> 108 passed",
+  "real_archive": "report byte-identical (PASS, 0 errors, 16 warnings) and the live repo scan is identical too"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "993 passed, 1 warning in 33.98s",
+  "passed": 993,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "green": true,
+  "detail": "benchmarks/results/gates/210328/pytest.json",
+  "new_tests": 4,
+  "new_test_file": "tests/test_check_evidence_ledger.py (+4 tests, 44 -> 48)"
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "8e5d115513397583db78cd28890a85c43e12aa8d",
+  "artifact": "benchmarks/results/gates/210328/accuracy.json"
+ },
+ "main_touched": false,
+ "proposals": {
+  "approved": "ver-210328",
+  "rejected": [
+   "rel-210328",
+   "api-210328",
+   "smp-210328",
+   "mem-210328",
+   "akv-210328"
+  ],
+  "late": [
+   "gem-210328",
+   "pfs-210328"
+  ]
+ },
+ "late_lanes": [
+  "gem-210328",
+  "pfs-210328"
+ ],
+ "late_lane_note": "Six of eight lanes returned inside the window; the GEMM/perf lane (gem) and the scheduler lane (pfs) did not and are recorded as late rather than as silence.",
+ "deferred_findings": [
+  "akv-210328 (no_lever) establishes a hard ceiling that should govern the next perf rounds: even ZERO-cost attention gives perf_index 1.0164 at gate geometry, because 65.2% of the decode_b8 case is prefill TTFT and the reachable attention slice is 0.65% (1.0044). The panel/GEMM door is closed by 204426 (+1.14% b1 -> 1.0099). A next perf round must therefore aim at prefill TTFT or at a lever that spans cases, not at decode kernels.",
+  "rel-210328 demonstrates that prelease_publish.py refuses AFTER it has already frozen versions/vNNN and rewritten registry/trend/figs/dashboards (reproduced: 11 modified files + an untracked v009 with a poisoned chain). Small fix, second in the queue.",
+  "api-210328: /v1/detokenize has no vocabulary bounds ([-1] -> HTTP 500 with traceback; [152064] -> HTTP 200 with silently dropped tokens).",
+  "smp-210328: out-of-vocabulary stop_token_ids silently ignored at both doors, +66/-1, each hunk has its own killer.",
+  "mem-210328: MINI_VLLM_KV_MIRROR_MB/_MAXLEN silently accept negatives and every spelling int() tolerates; gate-inert.",
+  "cycle_guard.py on prerelease still lacks the fd-based heartbeat (93e6959 lives only on bench-dev-improved-203302-agent1), so a stray cycle.lock regular file can still be touch()ed."
+ ],
+ "changed_files": [
+  "benchmarks/ledger/210328.json",
+  "benchmarks/results/gates/210328/accuracy.json",
+  "benchmarks/results/gates/210328/pytest.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger.py"
+ ]
+}

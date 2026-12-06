@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "112003",
+  "created_at": "2026-12-05T11:21:06+0800",
+  "branch": "bench-dev-improved-112003-agent1",
+  "proposal_id": "112003-trace-contract",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:112003-trace-contract",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: a published trace must report the environment the release pins (A190, 34 traces / 102 fields, 0 mismatched); release-safety only, no gate run",
+  "notes": "advisory arm A190; 12 new tests; suite 2841->2853",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/112003/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

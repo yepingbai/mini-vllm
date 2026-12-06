@@ -1,0 +1,38 @@
+{
+ "cycle": "052002",
+ "probe": "view_order.py",
+ "question": "051007 说带 prefix cache 时 _cache_view 1260/1260 失败。失败到底是块表碎片化，还是别的？",
+ "method": "bench_gate 的引擎配置（max_num_seqs=16, kvcache_block_size=32, num_kvcache_blocks=256, enforce_eager=True），同一引擎顺序跑 3 个相同 decode_b1 请求（prompt 128 tok, max_tokens 16），包装 _cache_view 记录每个调用的 block table 与返回值。两个 arm 只差 enable_prefix_caching。",
+ "result": {
+  "prefix_caching_true": {
+   "calls": 1260,
+   "view_ok": 420,
+   "ratio": "420/1260（第 1 个请求全成功，第 2、3 个请求全失败）",
+   "req0_table": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "first_failing_table": [
+    0,
+    1,
+    2,
+    5,
+    6
+   ]
+  },
+  "prefix_caching_false": {
+   "calls": 1260,
+   "view_ok": 1260,
+   "ratio": "1260/1260",
+   "tables": "每次都是 [0,1,2,3,4] 单段上升游程"
+  }
+ },
+ "mechanism": "free_block_ids 是 FIFO deque（block_manager.py:57），allocate 用 popleft（:115），free 用 append 放到尾部（:138）。第 1 个请求释放 [0..4] 后它们排在队尾，于是第 2 个请求拿到的前缀块来自 cache（0,1,2，仍在低位）、新块却 popleft 到 5,6，中间的 3,4 还排在队尾之后 —— 表变成 [0,1,2,5,6]：两段上升游程 + 一个缺口，_cache_view 的单段断言失败。",
+ "so_the_fix_is": "不是 attention 里的视图代码，而是发放顺序。若空闲块按最小块号优先发出，第 2 个请求会拿到 3,4，表回到 [0,1,2,3,4] 单段游程，视图恢复。块之间完全等价，因此这是纯顺序变化。",
+ "why_not_multi_run_view": "两段游程无法用一次 zero-copy 视图表示；拆成两次 SDPA 需要 log-sum-exp 合并 softmax，成本高于当前一次 _gather_cached（~14.7 MB/step）。",
+ "worth": "051007 已定价：视图成功 60.7 ms/step vs 失败 62.2 ms/step，即 ~1.5 ms；结合 block_size 16 那一档（57.1 ms）说明可回收量级在 1.5-5 ms。",
+ "build_status": "未施工。施工+全量 pytest 无法在 T+6min（05:26:02）前完成，按规则 7 记录 timeout。下一轮执行 TL 批准的 prefill-sched 提案。"
+}

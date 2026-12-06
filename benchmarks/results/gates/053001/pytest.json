@@ -1,0 +1,11 @@
+{
+ "baseline": 2478,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 9,
+ "note": "9 new tests for A157 (a comparison's passes must keep the measurement order they claim); the rest of the archive is unchanged.",
+ "passed": 2487,
+ "raw": "2487 passed, 1 warning",
+ "skipped": 0
+}

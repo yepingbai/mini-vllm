@@ -1,0 +1,42 @@
+{
+ "approved": {
+  "id": "230657-version-readme",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "11 bundles, 198 values compared with the ledger, 198 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_version_readme.py"
+   ],
+   "predicate": "per bundle README, against the ledger row it froze: title version to the directory name, title run to the row, landing time to created_at, both commit prefixes to candidate.sha/baseline.sha, ref to baseline.ref, perf_index at 4dp, cumulative at 3dp to the chain re-accumulated from accepted rows up to this row, and each case's baseline/candidate at 2dp and ratio at 4dp (candidate/baseline decode, baseline/candidate prefill); a value the row does not carry, a line the page omits, or a pruned ledger that cannot reproduce the chain counts unreadable; a bundle whose manifest names another run or already disagrees with the row is skipped, A13 owns that",
+   "tests_added": 6
+  },
+  "single_variable": "whether each frozen version's README numbers are re-derived against the manifest beside it, or trusted because version_snapshot.py wrote both",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (198/198), one code, and it closes the last document a released reader opens before the manifest.",
+  "why": "a hand-readable restatement of a frozen manifest is exactly where a superseded number survives, because nobody re-reads it."
+ },
+ "base_sha": "6be0388",
+ "branch": "bench-dev-improved-230657-agent1",
+ "carried": {
+  "bundle-dashboard-unread": "versions/vNNN/dashboard.html is still opened by no arm -- A13_UNOWNED_FILES names it, and it is the next natural lane.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95 and checks the measurement lies inside it; the bootstrap behind 1.903/2.107 is not re-run.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "palette-not-rederived": "A37 requires the heat dot and the timeline chip to agree with each other, not with a palette.",
+  "readme-not-second-source": "A40 binds the README to the archive row, so a row and README wrong in the same commit still passes; A13 is what binds the manifest to the row in the first place.",
+  "readme-prose-unread": "A40 binds the README's numbers, not its prose: the gate sentence, the per-case 'higher/lower is better' notes and the footer timestamp stay unread.",
+  "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically in the same commit still passes.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive."
+ },
+ "cycle": "230657",
+ "filed": [
+  "230657-version-readme"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "230657",
+ "tl_signoff": "agent1 (TL)"
+}

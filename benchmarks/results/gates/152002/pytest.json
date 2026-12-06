@@ -1,0 +1,27 @@
+{
+ "schema_version": 1,
+ "run_id": "152002",
+ "created_at": "2026-11-30T15:27:40+08:00",
+ "command": "python -m pytest -q",
+ "passed": 405,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "duration_s": 8.95,
+ "new_tests_this_cycle": [
+  "tests/test_min_tokens_pre_draw_ban.py (12 tests, new file)",
+  "tests/test_block_manager.py::test_deallocate_shared_block_decrements_without_freeing"
+ ],
+ "baseline_before_this_cycle": 392,
+ "bite": {
+  "min_tokens_ban": "git stash push mini_vllm/layers/sampler.py mini_vllm/engine/model_runner.py -> collection error, AttributeError: type object 'ModelRunner' has no attribute 'prepare_bans' (all 12 fail as a unit because the file-level import binds the method); fix restored -> 12 passed.",
+  "block_manager": "mutating block_manager.py:138 `if block.ref_count == 0:` -> `if True:` fails test_deallocate_shared_block_decrements_without_freeing at block_manager.py:88 (double free of a still-shared block); source restored -> 12 passed."
+ },
+ "flake_note": "An earlier background `pytest -q` overlapped with the block_manager mutation and reported 7 failed / 398 passed; re-running those two files and then the whole suite on the clean tree gives 45 passed and 405 passed respectively. No genuine failure.",
+ "per_file": {
+  "tests/test_min_tokens_pre_draw_ban.py": "12 passed, 0.07 s, model-free. Covers: eos banned for n+1 < min_tokens and legal at n+1 == min_tokens (the exact _finish_reason window); mixed batch bans only the in-window row (rows tensor is per-sequence, not per-batch); a banned eos is never sampled even when it holds the raw argmax (Sampler-level, greedy and T>0); the ban set follows stop_token_ids always / eos only when not ignore_eos, with eos=-1 and out-of-vocab ids filtered; a row whose ban set covers the whole vocab is skipped instead of producing all -inf; the default path (min_tokens=0) returns (None, None) and is bit-identical; the ban is an out-of-place index_put so the caller's logits tensor is never mutated.",
+  "tests/test_block_manager.py": "12 passed (was 11). New test pins deallocate() of a prefix-cache-shared block: ref_count 2 -> 1 must free nothing (free 6 -> 6 blocks at the mutated/real figures: free blocks 6 before the pair, 5 after the second allocate, 6 after deallocating the first, 8 after the second) and the shared block must stay off free_block_ids until the last reference drops.",
+  "rest of suite": "405 passed in 8.95 s, no other file touched."
+ },
+ "warning": "One StarletteDeprecationWarning from fastapi.testclient (httpx2), pre-existing."
+}

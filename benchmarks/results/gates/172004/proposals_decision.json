@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "172004-perf-index-closure",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "867160f6",
+ "branch": "bench-dev-improved-172004-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_perf_index_closure.py",
+  "README.md",
+  "benchmarks/results/gates/172004/no_gate.json",
+  "benchmarks/results/gates/172004/proposals_decision.json",
+  "benchmarks/results/gates/172004/pytest.json",
+  ".orchestrator/proposals/172004/",
+  "benchmarks/ledger/172004.json"
+ ],
+ "cycle": "172004",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "only each case's ratio was recomputed; nothing closed the product into the headline. 69 artifacts read, 207 ratios combined, 69 headlines that close, 0 that do not.",
+ "one_variable": "one variable: a comparison's perf_index must be the cube root of the three case ratios it publishes. perf_index is the number a gate is decided on, and every comparison.json freezes it beside the ratios it was built from. A204 recomputes each case's ratio from the candidate and baseline numbers, and A223 binds a row's headline to the artifact it cites, but nothing closed the product back into the headline: the three ratios could each be right while the headline is a hand-edited number, an average instead of a geometric mean, or the previous run's value, and a gate would publish a release whose own arithmetic does not reproduce the number it was decided on. A225 reads each comparison.json, takes the ratio its three cases publish (ratio_tok_s for the two decode cases, ratio_ttft_base_over_candidate for prefill) and requires the recorded perf_index to equal their geometric mean to floating precision, leaving artifacts that publish fewer than three ratios or no headline to the existing arms. Measured on 69 artifacts / 207 ratios / 0 disagreement. No threshold, no golden byte and no measurement path changed. Chosen over pytest-baseline-chain, new-tests-count, docstring-arm, docs-flag-existence, sparkline-data, snapshot-cv-tile, branch-run-id and lane-count, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "172004-perf-index-closure",
+  "filed": [
+   "172004-perf-index-closure"
+  ],
+  "record": "benchmarks/results/gates/172004/proposals_decision.json"
+ },
+ "reason": "one variable: a comparison's perf_index must be the cube root of the three case ratios it publishes. perf_index is the number a gate is decided on, and every comparison.json freezes it beside the ratios it was built from. A204 recomputes each case's ratio from the candidate and baseline numbers, and A223 binds a row's headline to the artifact it cites, but nothing closed the product back into the headline: the three ratios could each be right while the headline is a hand-edited number, an average instead of a geometric mean, or the previous run's value, and a gate would publish a release whose own arithmetic does not reproduce the number it was decided on. A225 reads each comparison.json, takes the ratio its three cases publish (ratio_tok_s for the two decode cases, ratio_ttft_base_over_candidate for prefill) and requires the recorded perf_index to equal their geometric mean to floating precision, leaving artifacts that publish fewer than three ratios or no headline to the existing arms. Measured on 69 artifacts / 207 ratios / 0 disagreement. No threshold, no golden byte and no measurement path changed. Chosen over pytest-baseline-chain, new-tests-count, docstring-arm, docs-flag-existence, sparkline-data, snapshot-cv-tile, branch-run-id and lane-count, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/172004/pytest.json",
+  "baseline": 3242,
+  "delta": 13,
+  "failed": 0,
+  "note": "13 new tests for A225 (a comparison's headline must be the cube root of its ratios); the rest of the archive is unchanged.",
+  "passed": 3255,
+  "raw": "3255 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_perf_index_closure.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

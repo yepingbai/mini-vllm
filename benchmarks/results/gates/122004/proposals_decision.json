@@ -1,0 +1,37 @@
+{
+ "run_id": "122004",
+ "cycle": "122004",
+ "branch": "bench-dev-improved-122004-agent1",
+ "base_sha": "cd13eef",
+ "lane_count": 1,
+ "filed": [
+  "122004-suite-count-matches-artifact"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "122004-suite-count-matches-artifact",
+  "kind": "release-safety",
+  "single_variable": "whether the suite pass count a gate states in no_gate.json test_suite.passed equals the passed count its pytest.json records -- six tests covering a disagreement, an agreement, a zero beside a count, a missing pytest artifact, a non-integer count and a tree without a gates directory, no measurement.",
+  "why": "A48 binds the arithmetic inside pytest.json and A53 proves the artifact is declared among the changed files, but the two artifacts a gate writes were never compared with each other. 247 gate directories state both counts, 243 agree and 4 disagree (001511 and 010139 say 0 beside 992 and 991; 024007 says 1291 beside 1278; 214206 says 0 beside 1295), so one directory can hand a reader two different answers for the same run.",
+  "tl_approval": "approved as the cycle's single construction; the count a gate states about itself is a claim about a second artifact and nothing compared them.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_suite_count.py"
+   ],
+   "commit": "70ba5fa5a087b3214a3c9f843483c0880cf78597",
+   "tests_added": 6,
+   "predicate": "no_gate.json test_suite.passed must equal pytest.json passed in the same gate directory; a disagreement is advisory",
+   "archive": "247 gate dirs state both counts, 243 agree, 4 disagree"
+  }
+ },
+ "carried": {
+  "legal-legacy": "a legacy gate may predate the second artifact, so every disagreement stays advisory.",
+  "truth-unread": "A59 binds the two artifacts to each other, not to a suite run; which number is right is still unwitnessed.",
+  "perf-index-recompute": "perf_index is not recomputable from the artifact alone.",
+  "commit-reachability": "A56 reads the spelling only; whether the SHA is reachable from prerelease is still unwitnessed."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

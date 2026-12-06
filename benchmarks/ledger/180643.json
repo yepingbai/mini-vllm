@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "180643",
+  "created_at": "2026-12-01T18:23:49+0800",
+  "branch": "bench-dev-improved-180643-agent1",
+  "proposal_id": "memory-capacity-180643",
+  "agent": "agent1",
+  "tl_approval": "SIGNED:memory-capacity-180643",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "No-gate correctness round, rejected under the release standard because there is no gate pass (perf_index is a declared sentinel, not a measurement). Every perf lane remains a measured closure: attention+KV deleted = index 1.0184-1.0235, linear/GEMM bounded by the retired 1.027783 panel lane plus 1.0005 residue, host scheduling <= 1.0001, allocator 1.0087, and the only live single lever (decode-sampling B==1 KV mirror) prices at 1.0266 -- no single-variable compute change reaches the 1.092727 product.",
+  "notes": "Repairs a measured memory-accounting defect: allocate_kv_cache sizes the paged pool against available_memory_bytes, then allocate_kv_mirror reserved a flat 300 MiB on top; on CPU torch.empty returns unfaulted pages that MemAvailable still counts as free, so with a legal 128-block pool and 1 GiB of headroom the shipped engine reserved pool+mirror = 1,233,125,376 B = 1.148x available and was OOM-killed at first touch. The pool's byte size is now published at creation and the mirror is capped at a quarter of what is left (CPU only; on CUDA available_memory_bytes is post-pool free VRAM). Gate identity is pinned by test: 256 blocks leave 48.4 GiB, a quarter is 12.1 GiB, so min(300 MiB, ...) is still 300 MiB and rows 8 / 293,601,280 B. Suite 992 passed (base 989, +3); accuracy 12/12 exact; mutants M1 clamp-deleted, M2 pool-unshared, M3 divisor 4->2 all killed. Branch kept unmerged.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/180643/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": "a0b9237613e70de5d7addd04b440e2a6fe75d83b",
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

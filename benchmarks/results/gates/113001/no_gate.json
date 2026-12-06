@@ -1,0 +1,61 @@
+{
+ "cycle": "113001",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-113001-agent1",
+ "base_sha": "737095d",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.09,
+ "b8_basis": "unchanged; not re-measured——8 份提案全 none，本轮未施工、未启动 run_gate；79.09 是 111224 同 sha A/A 里 baseline 侧的 decode_b8 primary_tok_s。",
+ "one_variable": "none built。本轮不跑门禁，回答 112156 留下的必答题：既然实测 SE 是 1.5%–2.1%，『多跑几轮』能买回分辨力吗？用档案里 8 次 4 轮同码 A/A 的逐轮 perf_index 向量做两层重抽样（draw 级 + 轮级），分别估计加轮数 k 与加独立 draw 数 m 的边际收益。",
+ "rounds_vs_repeats": {
+  "path": "benchmarks/results/gates/113001/rounds_vs_repeats.json",
+  "script": "benchmarks/results/gates/113001/rounds_vs_repeats.py",
+  "doc": "docs/ANALYSIS_ROUNDS_VS_REPEATS.md",
+  "variance_components": {"sigma_w_round": 0.0175, "sigma_b_draw": 0.0098, "sd_draw_means_k4": 0.0132},
+  "cells": {
+   "m1k4_shipped": {"sd": 0.0161, "rel": 1.0, "p_bar": 0.0346, "p_consistency": 0.728, "mde_90": 0.0506},
+   "m1k8": {"sd": 0.0153, "rel": 0.951, "p_bar": 0.0187, "p_consistency": 0.719, "mde_90": 0.0496},
+   "m1k16": {"sd": 0.0147, "rel": 0.916, "p_bar": 0.0056, "p_consistency": 0.703, "mde_90": 0.0489},
+   "m2k4": {"sd": 0.0114, "rel": 0.710, "p_bar": 0.0160, "p_consistency": 0.793, "mde_90": 0.0446},
+   "m3k4": {"sd": 0.0093, "rel": 0.579, "p_bar": 0.0036, "p_consistency": 0.838, "mde_90": 0.0419}
+  },
+  "headline": "加轮数几乎无用：4→8 只 −4.9%（√k 预测 29%），4→16 只 −8.4%，因为 σ_b=0.98% 已占大头，单次 draw 无论多少轮 SD 都降不到 1% 以下。加独立 draw 才有效：2 次 −29%、3 次 −42%。但 MDE90 = 3% + 1.28×SD 是 bar 的算术后果，SD 打到 0.93% 也只把 MDE 从 5.06% 降到 4.19%，SD 即使 0.5% 仍有 3.64% —— 所以真实 +2% 在这个门禁下永远判不出来（pi ~ N(1.02, SD) 的期望低于 bar）。这是判据偏移，不是功效不足。",
+  "cross_check": "重抽样 m1k4 的 SD 1.61% 与 112156 实测的 1.51%（4 轮池）–1.63%（4 轮+干净树）一致，两条独立路径互证。σ_b≈1% 同时解释 110003/111224 相隔 10 分钟 pi 摆动 4pp、以及 095007 同补丁 12 次重抽仅 2 次可复现。"
+ },
+ "corrections": [
+  "『加轮数就能把 SE 打到 1.08%』不成立：σ_b 占大头，加轮数在 k→∞ 处撞到 0.98% 的地板。",
+  "PROPOSAL_GATE_CALIBRATION 原稿只算了一个旋钮（bar）；本轮说明 bar 下移必须与『多次独立 draw』同时动，否则 1.02 距噪声中心仅 0.6–1.1 SD。",
+  "MDE 的下界由 bar 的 3% 偏移决定，任何纯测量侧的改动都无法把 +2% 变成可判定。"
+ ],
+ "changed_files": [
+  "docs/ANALYSIS_ROUNDS_VS_REPEATS.md",
+  "benchmarks/results/gates/113001/rounds_vs_repeats.py",
+  "benchmarks/results/gates/113001/rounds_vs_repeats.json",
+  "benchmarks/results/gates/113001/pytest.json",
+  "benchmarks/results/gates/113001/pytest.txt",
+  "benchmarks/results/gates/113001/no_gate.json",
+  ".orchestrator/proposals/113001/",
+  "benchmarks/ledger/113001.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/113001/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat 737095d -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py 无输出",
+  "benchmarks/results/gates/113001/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema/CYCLE_RUNBOOK 未改；rounds_vs_repeats.py 只读归档 rounds[] 并做固定种子重抽样",
+  "未改 benchmarks/golden/、未改 CYCLE_RUNBOOK、未合并任何分支、未新建版本"
+ ],
+ "reason": "8 份提案全 none（105002/110003/111224/112156 的只读结论继续成立，CLOSED_DOORS 未变），故不施工、不跑门禁。把这一轮用在 112156 留下的必答题上：既然实测 SE 是 1.5%–2.1%，『多跑几轮』能不能买回分辨力。用档案里 8 次 4 轮同码 A/A 的逐轮 perf_index 估计两层随机效应：σ_w=1.75%（轮级）、σ_b=0.98%（draw 级），再做两层非参数重抽样（先抽 draw、再抽轮，40000 次固定种子）。结果：m1k4 SD 1.61%、零效应越 bar 3.46%、MDE90 5.06%；1 draw×8 轮只把 SD 压到 1.53%（−4.9%，√k 会给 29%）、×16 轮 1.47%（−8.4%），因为 k→∞ 撞上 σ_b=0.98% 的地板——多轮共享同一个 200s 窗口，不能互相当证据。相反 2 次独立 draw 压到 1.14%（−29%）、3 次 0.93%（−42%）。但即便 3 次重复，MDE90 也只从 5.06% 降到 4.19%，因为 MDE90 = 3% + 1.2816×SD 是验收规则自身的算术：SD 即使降到 0.5%，MDE 仍是 3.64%。结论是结构性的——真实 +2% 的改动在此门禁下期望值固定在 1.02、低于 bar，重复只能更确定地说『不』，不能说出『是』；这是判据偏移而非功效不足。因此 PROPOSAL_GATE_CALIBRATION 原稿只算 bar 一个旋钮不够，下移 bar 必须与多次独立 draw 同时动，决定权在人类。只钉数：不改 rounds/重复次数/阈值/CV/地板/口径/golden，未合并，无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "我此前把门禁的问题归为『功效不足』，并默认加轮数/加时间就能换分辨率——那是把 σ_w 当成了全部噪声。逐轮数据一分解就看见 σ_b 占大头，而它不随轮数缩小，所以『多跑几轮』这条路从根上不成立。",
+  "before_after": "before: 'SE 1.08% 是假设问题，多跑轮/找安静机器就能补。' after: 'σ_b=0.98% 是单次 draw 的地板，加轮数到 16 只 −8.4%；要真提升分辨力必须加独立 draw，而 +2% 仍因 bar 的 3% 偏移不可判。'"
+ },
+ "next_variable": "判据侧分析到此为止，不再加第 6 份 DRAFT。下轮若拿到时间，只做不需要人类投票的簿记修复（provenance.sides 记账），或直接按协议再跑一次 A/A 以扩充 σ_b 的样本；任何阈值/CV/地板/重复次数动作继续等人类投票。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；rounds_vs_repeats.py 可复跑（约 1.5 s，固定种子）。"
+}

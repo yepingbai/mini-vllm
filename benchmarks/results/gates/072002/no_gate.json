@@ -1,0 +1,116 @@
+{
+ "cycle": "072002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-072002-agent1",
+ "base_sha": "c684538",
+ "approved_proposal": "072002-gemm-linear-unloaded-param-refusal",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether a checkpoint that never delivered a plain parameter is refused at load time instead of warned about. load_model already raises when a packed projection receives only some shards, because the untouched rows keep torch.empty() data; the same function instead logged 'checkpoint left N parameter(s) at their initialized value (tied weights are expected)' when an entire parameter never arrived. The patch partitions `missing` by storage identity: a name whose data_ptr() is held by a loaded parameter is a tied alias and still only warns, anything else raises ValueError before the engine starts. No threshold, no gate constant, no timed path, no change to weight_loader/_linear/_plan_one.",
+ "changed_files": [
+  "mini_vllm/utils/loader.py",
+  "tests/test_loader_unloaded_params.py",
+  "benchmarks/results/gates/072002/no_gate.json",
+  "benchmarks/results/gates/072002/pytest.json",
+  "benchmarks/ledger/072002.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff c684538 -- mini_vllm/layers mini_vllm/engine mini_vllm/config.py mini_vllm/platform.py benchmarks/bench_gate.py benchmarks/bench_cpu.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): the only source file touched is mini_vllm/utils/loader.py, which runs once at startup before any token is generated",
+  "load_model is called only from the engine's model construction path; grep shows no import of mini_vllm.utils.loader in bench_gate.py, bench_cpu.py or check_accuracy.py, and the accuracy script reuses the already-loaded engine",
+  "the added work is one set comprehension over the model's loaded parameter names plus one list partition, executed once per process, and it is strictly cold: it cannot move perf_index and no timing was burned this cycle (perf_index recorded 1.0 because nothing was measured)",
+  "the refusal path allocates nothing: it joins at most 8 names into the message and raises before any tensor is copied or any KV block is sized"
+ ],
+ "reason": "A checkpoint missing a whole plain parameter used to boot. I measured it on c684538 in /tmp/tl-072002 with a two-layer nn.Module and a one-tensor safetensors file: load_model returns normally, logs the 'tied weights are expected' warning naming ['b.weight'], and b.weight is still the NaN it was pre-filled with, so the engine serves confident garbage with rc 0. Every realistic cause (a shard not downloaded, a stale export, a renamed key after a transformers bump, a truncated file) reaches this path, and nothing in the cycle notices: the warning is invisible under default logging, the golden accuracy gate is not run by a user, and the output is fluent. The legitimate reason the warning existed is a tied weight: lm_head.weight that aliases embed.weight never arrives on its own, and the same probe confirms such a model must still load, which is why the exemption is pointer identity rather than a name list. Patched, the incomplete checkpoint raises ValueError naming the checkpoint path, the count and up to 8 parameter names, and states that no loaded parameter shares their storage; a tied alias still loads and its storage sharing is asserted.",
+ "defect_provenance": [
+  "mini_vllm/utils/loader.py:143-149 (c684538): `missing` (parameters no tensor named) was logged at WARNING and never raised, immediately below a raise for the strictly smaller failure of a half-arrived packed projection -- the same torch.empty() hazard, two different verdicts",
+  "mini_vllm/layers/linear.py:100,103 and mini_vllm/layers/embed_head.py:23 allocate with torch.empty, so an untouched parameter holds arbitrary bytes rather than a benign default",
+  "mini_vllm/utils/loader.py:_plan_one returns None for a tensor that names no parameter and only warns, so a wholly mis-named checkpoint can load by skipping everything except whatever happens to match",
+  "the docstring of load_model already documented the packed case as 'refusing to load, because the untouched rows would keep uninitialized torch.empty() data' -- the intent is in the file, only half implemented"
+ ],
+ "correctness_evidence": {
+  "bite": "Deterministic, unit-level: a model whose b.weight is pre-filled with NaN plus a checkpoint holding only a.weight loads with rc 0 on c684538 and leaves b.weight NaN; patched it raises ValueError naming b.weight and the checkpoint directory, and b.weight is still NaN because the refusal precedes any use. A tied model (lm_head.weight is embed.weight, checkpoint holds only embed.weight) loads in both trees and the test asserts the two names share one pointer.",
+  "before_after": "before: an incomplete checkpoint boots and serves fluent garbage, with one WARNING line as the only trace. after: the load fails closed with ValueError before the engine allocates KV cache, and the message names the checkpoint, the count and the first 8 parameters.",
+  "no_false_refusal": "Three positive controls: a fully delivered checkpoint still loads every parameter byte-exactly; a tied lm_head that never arrives still loads (pointer-shared with embed.weight); a checkpoint carrying an unrelated tensor that names no parameter is still skipped with a warning instead of refused. The full suite, which builds and loads the real Qwen3-0.6B checkpoint in its engine tests, stays green (776 -> 780).",
+  "negative_control": "tests/test_loader_unloaded_params.py against the c684538 mini_vllm/utils/loader.py in a detached worktree: 1 failed / 3 passed, the kill being test_missing_plain_parameter_is_refused; against the patched loader: 4 passed. The three survivors are exactly the positive controls, so the test module is not vacuous.",
+  "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 780 passed, 1 warning in 20.84s (baseline 776 at c684538, delta +4)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "780 passed, 1 warning in 20.84s",
+  "passed": 780,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 776,
+  "delta": 4
+ },
+ "proposals": [
+  {
+   "id": "072002-gemm-linear-unloaded-param-refusal",
+   "lane": "gemm-linear",
+   "verdict": "approved",
+   "gist": "Refuse a checkpoint that leaves any non-tied linear/head parameter at torch.empty() garbage: partition the unloaded names by data_ptr so only storage-shared tied aliases keep the warning. Measured: partial checkpoint loads with rc 0 and NaN weights unpatched; patched raises naming b.weight, tied lm_head still loads, 776 -> 780, control 1 failed / 3 passed."
+  },
+  {
+   "id": "prefill-sched-072002-prefix-register-full-block-only",
+   "lane": "prefill-sched",
+   "verdict": "deferred",
+   "gist": "hash_blocks registers every block in [start,end) as a full-block cache entry; a partially filled block poisoned the prefix-cache map and survived deallocation. Reproduced only by forcing num_scheduled_tokens past the sequence's remaining tokens, so it is defence in depth rather than a reachable bug."
+  },
+  {
+   "id": "decode-sampling-072002",
+   "lane": "decode-sampling",
+   "verdict": "deferred",
+   "gist": "prepare_seeds re-sends sampling_params.seed verbatim every step, so a seeded request redraws one fixed quantile (8 steps, 4 equiprobable tokens -> [1,1,1,1,1,1,1,1]). Wants the seed mixed with num_completion_tokens; changes the engine RNG stream, so it should serialize behind the staged sampling-contract patch."
+  },
+  {
+   "id": "memory-capacity-072002",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": "An explicit positive num_kvcache_blocks skips the RAM clamp (guarded by `if config.num_kvcache_blocks <= 0`) and only a floor is validated, so Config(num_kvcache_blocks=10**9) promises 3.4M GiB against 52 GiB available; wants an upper-bound guard in Config.__post_init__."
+  },
+  {
+   "id": "attn-kv-072002-batched-decode-unallocated-block",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "clamp_(min=0) turns an unallocated -1 block id into block 0 and can write through a shared int64 table, erasing the sentinels; hand-built block tables only, the block manager never emits -1."
+  },
+  {
+   "id": "072002-api-server-token-budget-guard",
+   "lane": "api-server",
+   "verdict": "deferred",
+   "gist": "prompt + max_tokens over max_model_len is accepted and silently clamped by the scheduler, returning 200 with finish_reason=length; both endpoints guard prompt length only."
+  },
+  {
+   "id": "runtime-threads-20261201-072002",
+   "lane": "runtime-threads",
+   "verdict": "deferred",
+   "gist": "One argparse positive_int type for --reps, --max-num-batched-tokens and --max-num-seqs: 0 and -5 are accepted today, then silently clamped (config.py:64-66) or turned into an all-dash report whose IndexError is swallowed."
+  },
+  {
+   "id": "072002-verification-01",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "Gates the four hardcoded 'measured' recommendation sentences in benchmarks/make_report.py (~840/849/856/866) on measured rows, else '未验证'; confirmed by render_report([], ...) still printing '近 200 ms' / '37 s'. Regenerable-report prose, so it stays the default whenever no reachable engine-side hole is approved."
+  }
+ ],
+ "deferred_findings": [
+  "verification (NEXT CYCLE DEFAULT, 7th cycle): gate the four hardcoded 'measured' recommendation sentences in benchmarks/make_report.py (~840/849/856/866) on presence+band, else '未验证'. Patch /tmp/qv-062055/verification-062055.patch. Surviving sub-clauses: R2 cpu_util 0.46 vs 0.883/0.914; R3 23 -> 13 tok/s vs S8 10.12 -> 13.46. Blank paths: env.json == {} publishes an empty section; all-None ttft publishes a 71-byte childless SVG. New sub-clause from 072002: the same unconditional-prose pattern also sits at make_report.py:775-785, where the correct gating already exists and R1 bypasses it, and figs/*.svg + PERF_TREND.md remain the only derived artifacts with no byte-diff at all (prelease renders --no-figs; tests/test_gate_tooling.py:114 asserts st_size > 0 only).",
+  "prefill-sched: hash_blocks' registration of a partially filled block is unreachable through the scheduler but worth a defensive assert; the fix belongs with the next block-manager change.",
+  "decode-sampling: a seeded request redraws one fixed quantile per step (prepare_seeds -> _seeded_multinomial). Fix mixes seed with num_completion_tokens; needs the sampling-contract patch to be judged against and must keep the greedy path bit-identical.",
+  "memory-capacity: explicit num_kvcache_blocks has only a lower bound; a hand-typed 10**9 becomes a lazy overcommit and an OOM SIGKILL. Needs an available-memory comparison, which wants a platform.py sentinel.",
+  "attn-kv: clamp_(min=0) in attention.py:280 aliases -1 to block 0 and mutates a shared int64 table; reachable only from hand-built tables.",
+  "api-server: prompt+max_tokens budget guard (silent 200 truncation) is unpinned by tests/test_chat_prompt_length_guard.py, which covers only the prompt-at-max_model_len half.",
+  "runtime-threads: --max-num-batched-tokens 0 exits 0 and records 0 while config.py:64-66 clamps to 32; --reps 0 exits 0 and publishes an all-'—' S1 table. Both remain fail-open report-emitters and deserve one argparse cycle.",
+  "attn-kv/tests-only: 11 derived write sites are still non-atomic. Patch /tmp/qa-062055/attn-kv-062055.patch. The version-bundle half was closed by 071002.",
+  "runtime-threads: prelease --check still does not police PERF_TREND.md + figs/*.svg (8 -> 11) and never compares version payload bytes. Patch /tmp/qb-062055/out/062055-runtime-threads-trend-check.patch.",
+  "prefill-sched: the cycle lock TTL is still stealable via a backdated lock mtime and 4/130 ledger cycles ran longer than 1800 s.",
+  "G0/G5 batch (unchanged, highest severity in the queue): non-finite SamplingParams make the engine permanently fatal and leak a KV block per retry (/tmp/zs-053951/staged/prefill-sched.patch); loader byte validation REFUSE (/tmp/wg-055436/final/loader.patch) -- now adjacent to this cycle's loader change, so it must be rebased; _apply_chat_template drops kwargs or fabricates a transcript; _cache_view short-table non-refusal; streaming zero-token 200 + engine_error (NEEDS-REWORK). Decision packet /tmp/rz-063237/G0_DECISION_PACKET.md.",
+  "residual: a versions/index.json that is damaged or inconsistent is still only caught indirectly via live.html, and index.json is still written with a plain write_text after the bundles land."
+ ],
+ "main_touched": false
+}

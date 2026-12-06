@@ -1,0 +1,74 @@
+{
+ "approved_proposal": "verification",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file.",
+ "b8_tok_s": 82.34,
+ "base_sha": "e469e62",
+ "branch": "bench-dev-improved-150001-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_CV_PERSISTENCE.md",
+  "benchmarks/results/gates/150001/refusal_persistence.py",
+  "benchmarks/results/gates/150001/refusal_persistence.json",
+  "benchmarks/results/gates/150001/proposals_decision.json",
+  "benchmarks/results/gates/150001/pytest.json",
+  "benchmarks/results/gates/150001/no_gate.json",
+  ".orchestrator/proposals/150001/",
+  "benchmarks/ledger/150001.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "cv_persistence": {
+  "doc": "docs/ANALYSIS_CV_PERSISTENCE.md",
+  "lag1_autocorr_max_cv": -0.17,
+  "load_never_below": 10.77,
+  "n": 26,
+  "refusal_rate": 0.7692,
+  "refused": 20,
+  "runs": 12,
+  "runs_expected": 10.231,
+  "runs_z": 1.015,
+  "script": "benchmarks/results/gates/150001/refusal_persistence.py",
+  "verdict": "refusals are draw-local, not a persistent episode: over the 26 draws since 2026-12-03 the run count is 12 against 10.2 expected under independence (z=1.01) and the lag-1 autocorrelation of max_cv is -0.17, so a refused draw says nothing about the next one. Waiting for a quieter window is not a strategy either: the background load never fell below 10.77 across the 2026-12-03T00:11-2026-12-03T13:00 window that contains all of them."
+ },
+ "cycle": "150001",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Read-only wrt the engine and the gate: archive arithmetic over comparison.json provenance and failure_reasons, plus seven read-only specialist proposals; --max-cv, the bar, run_gate.py, the golden cases and the accuracy set are untouched and run_gate never started. Sample caveat: the persistence test is n=26 draws inside a single 13-hour window, so it bounds 'no quiet window in this window' rather than 'never'. Two proposals worth landing (r150001 publish guard, 150001-tests logits pin) missed the construction timebox and are carried, not rejected on merit. main untouched; branch kept.",
+ "one_variable": "whether --max-cv refusals are a persistent machine episode that can be waited out or draw-local noise, i.e. the question 145007 left open -- read-only archive arithmetic plus proposal triage, no engine or gate change.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": null,
+  "approved_round": "verification",
+  "filed": [
+   "150001-attn",
+   "150001-bench",
+   "150001-linear",
+   "150001-mem",
+   "150001-tests",
+   "150001-tok",
+   "r150001"
+  ],
+  "not_filed": [
+   "sched"
+  ],
+  "record": "benchmarks/results/gates/150001/proposals_decision.json"
+ },
+ "reason": "No candidate to gate; this cycle closed the question 145007 left open. If CV refusals were a persistent contamination episode, waiting for a quiet machine would be a strategy; they are not. Over the 26 draws since 2026-12-03 the refusal flags give 12 runs against 10.2 expected under independence (z=+1.01, i.e. slightly MORE alternation than chance) and the lag-1 autocorrelation of max_cv is -0.17, so one refused draw predicts nothing about the next. Waiting is not available either: across the whole 2026-12-03T00:11-2026-12-03T13:00 window that contains every one of those draws the background load never fell below 10.77, so there was no quiet window to wait for -- the 'L1<8, 0/33 refusals' regime of 145007 is entirely pre-2026-12-03. Together the two cycles say the CV rule now takes a stable ~77% tax on every draw regardless of timing, which makes the draw-count column of BALLOT_GATE systematically optimistic but leaves it as a human decision, not something this cycle may change. Separately, seven read-only specialists filed proposals and all seven were rejected on their own arithmetic (the attention panel ceiling is ~1.013, the allocator memo 0.12-0.33% of a step, the sampler 20-30 us), with the two genuinely worth landing -- a prelease_publish guard against publishing an unrecorded gate dir, and a test pinning composed logits to catch 'wrong but argmax-identical' drift -- carried to the next cycle because construction would have crossed the T+6min timebox. No threshold, gate code, golden case, measurement rule or proposal status changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/150001/pytest.json",
+  "baseline": 1295,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-150001-agent1 with the ledger row and regenerated derived artifacts in place; no test file touched.",
+  "passed": 1295,
+  "raw": "1295 passed, 1 warning"
+ },
+ "timed_path_proof": "git status --porcelain shows only the ANALYSIS_*.md docs, .orchestrator/proposals/150001/, benchmarks/results/gates/150001/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/ or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

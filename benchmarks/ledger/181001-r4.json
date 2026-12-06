@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-181001-r4-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T18:13:30+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/181001-r4/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: the §6.1 enumeration of rows the arm marks must equal what the arm prints). Measured over benchmarks/ledger/*.json (744 rows) joined to their gate artifacts: decisions are accepted 11, rejected 712, inconclusive 9, timeout 12; every timeout row's artifact says rejected (040005's artifact omits failure_reasons entirely) and 3 of the 9 inconclusive rows have artifacts, all saying rejected, while the other 6 have none -- so A52 prints 15 WARN lines, not 5. Also re-measured in the same pass (unchanged, not edited): suite collects 4489, check_evidence stays 0 errors / 386 warnings, and the 43 doc/prelease tests re-run green.",
+  "perf_index": 1.0,
+  "proposal_id": "181001-r4-a52-marked-row-enumeration",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. RELEASE_STANDARD.md §6.1 argued the timeout/rejected mismatch is permanent and then named five historical rows as marked by it, but A52-ledger-artifact-decision marks fifteen: twelve rows file 'timeout' against an artifact that says 'rejected' (015003, 025204, 040005, 092522, 100430, 102101, 121100, 122004-r2, 123004, 130001-r2, 164622, 212002-r2) and three file 'inconclusive' against 'rejected' (000002, 234625, 235159). The paragraph now states the count with its recomputation rule (count the arm's WARN lines by run id) and records that 'inconclusive' is a fourth vocabulary word outside the table. No inference path touched, perf_index pinned to 1.0",
+  "rounds": null,
+  "run_id": "181001-r4",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:181001-r4-a52-marked-row-enumeration",
+  "tl_signoff": "agent1 (TL)"
+}

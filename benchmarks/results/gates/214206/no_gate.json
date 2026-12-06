@@ -1,0 +1,116 @@
+{
+ "cycle": "214206",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-214206-agent1",
+ "base_sha": "a6d4841",
+ "approved_proposal": "g214206",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 77.2714,
+ "b8_basis": "unchanged; accepted v010 level = ledger/212458.json metrics.decode_b8.candidate.primary_tok_s 77.27144111523819 (baseline side of the 212458 gate). No timing is claimed this round: the change is confined to the gate harness (scripts/run_gate.py) and the tests that pin it; mini_vllm/ and benchmarks/bench_gate.py are byte-identical to the base.",
+ "one_variable": "whether a case's sample count is the number of samples the case is JUDGED on. collect() reported samples=len(decode_values or out_values), i.e. the longest vector, while the case's ratio is computed from one field only (decode_tok_s for decode_b8/decode_b1, ttft_p50_ms for prefill_512). A run that lost 6 of its 8 judged samples still reported a healthy count: the median came from 2 values, the CV came from 2 values, min_samples read the other vector. Patched: collect(reps, case) reports judged_field/judged_values/judged_samples and samples is that judged count; sample_failure_reasons() names every rep that never produced the judged field (unusable_sample:<case>.<side>.<field>_<i>=missing) and every case left below min_samples (=<n><<min), and decide()'s floor reads judged_samples.",
+ "changed_files": [
+  "scripts/run_gate.py",
+  "tests/test_gate_judged_samples.py",
+  "tests/test_gate_finite_guard.py",
+  "tests/test_gate_min_samples.py",
+  "benchmarks/results/gates/214206/no_gate.json",
+  "benchmarks/results/gates/214206/accuracy.json",
+  "benchmarks/results/gates/214206/pytest.json",
+  "benchmarks/ledger/214206.json"
+ ],
+ "timed_path_untouched": false,
+ "timed_path_proof": [
+  "git diff --stat a6d4841..HEAD -- mini_vllm/ benchmarks/bench_gate.py  # empty: the measured engine and the benchmark driver are byte-identical to the base",
+  "git diff a6d4841..HEAD -- scripts/run_gate.py  # accounting and verdict only; the case timing, server launch, round loop and ratio arithmetic are unchanged, so no timing claim is made and perf_index is recorded at parity",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/214206/accuracy.json  # exact=12/12, token_agreement=1.0000, invalid=0"
+ ],
+ "reason": "The gate could pass on 2 of its 8 promised samples without naming the 6 it lost. Reproduced on the unpatched harness with two synthetic payloads: (a) decode_b8/decode_b1 with 2 judged decode samples out of 8 still reports perf_index=1.29744, passed=True and an empty failure_reasons list because both the spread and the floor were computed from the 2 survivors; (b) prefill_512 with 2 TTFT samples out of 8 reports cand.samples=8 (the out_tok_s vector's length) while ttft_values holds 2, perf_index=1.30158, passed=True. Both are refusals on the patched tree (4 new tests red on base, green patched; 22 legacy gate-sample tests updated and green), and the legitimate shape is untouched: a real prefill has no decode throughput at all and still passes with 8 TTFT samples. This is the one harness finding that can manufacture a false accept, so it lands as a no_gate round: evidence only, no timing claim, code stays on the cycle branch.",
+ "defect_provenance": [
+  "scripts/run_gate.py:283 collect() (base) -- samples = len(decode_values or out_values); prefill_512 legitimately has no decode_tok_s, so its count came from out_tok_s while its ratio came from ttft_p50_ms, and a decode case that stalled 6 reps could still count 8 through out_tok_s",
+  "scripts/run_gate.py:312 sample_failure_reasons() (base) -- `if value is None: continue` was the only rule, so a rep with no judged field was neither a sample nor a defect",
+  "scripts/run_gate.py:352 decide() (base) -- `samples < args.min_samples` read that same longest-vector count, so the G4 floor could be satisfied by a vector the case never uses",
+  "scripts/run_gate.py:512 pass_windows() (base) -- windows are derived from the same case rows, which is why the poisoned payloads also produce a clean window history"
+ ],
+ "correctness_evidence": {
+  "bite": "Model-free deterministic probe (/tmp/probe214206.py) on the base worktree a6d4841: shape (a) decode cases 2-of-8 judged -> perf_index 1.29744, passed=True, sample_failure_reasons == []; shape (b) prefill_512 2-of-8 TTFT -> cand.samples=8, perf_index 1.30158, passed=True. Same probe against the patched harness: shape (a) sample_failure_reasons names 12 missing judged samples, shape (b) reports samples=2 and names 12 missing TTFT samples; main() extends failure_reasons with them, so verdict is False for both.",
+  "before_after": "before: a case could be decided on 2 samples while claiming 8; after: samples == judged_samples and every dropped rep is named, so the verdict is refused and the reason says which rep and which field.",
+  "positive_control": "the legitimate prefill payload (8 reps, decode_tok_s None on every rep, out_tok_s finite, 8 TTFT samples) passes untouched with samples=8 and no judged reason; a healthy 8-of-8 run keeps its exact perf_index and its empty reasons; the 22 existing sample/floor tests keep their verdicts (only their reason lists gained the judged entry, which is the point).",
+  "red_first": "tests/test_gate_judged_samples.py on base a6d4841 (worktree /tmp/rf214206, source reverted, tests copied in): collection error -- AttributeError: module 'scripts.run_gate' has no attribute 'JUDGED_FIELD' -- which is the missing contract; the behavioural red is the probe above (both poisoned payloads accepted). Patched tree: 4 passed. tests/test_gate_finite_guard.py + tests/test_gate_min_samples.py: 22 passed.",
+  "regression_matrix": [
+   "a real prefill_512 payload with decode_tok_s absent still has samples=8 and no failure reason",
+   "a decode case with 1 judged sample still trips insufficient_samples=1<2 and the CV-missing reasons",
+   "sentinel declarations still relax thresholds only, not the judged floor",
+   "collect() keeps its old fields (out_tok_s, decode_tok_s, primary_tok_s, primary_tok_s_values, primary_tok_s_cv, ttft_p50_ms, ttft_values, ttft_cv) and only gains judged_field/judged_values/judged_samples",
+   "non-finite and non-positive samples still produce unusable_sample reasons with their values"
+  ]
+ },
+ "test_suite": {
+  "passed": 0,
+  "failed": 0,
+  "baseline": 1291,
+  "raw": "PENDING",
+  "artifact": "benchmarks/results/gates/214206/pytest.json",
+  "note": "1291 passed on the published prerelease at v010; the candidate adds 4 tests (tests/test_gate_judged_samples.py) and extends the two legacy reason lists, so the expected total is 1295."
+ },
+ "proposals": [
+  {
+   "id": "g214206",
+   "lane": "verification",
+   "verdict": "approved",
+   "gist": "A gate could pass on 2 of its 8 judged samples: decode 2-of-8 -> perf_index 1.29744 passed, prefill 2-of-8 TTFT -> cand.samples=8 passed, neither named. Patched to count and name the judged samples; 4 red on base, 4 green patched, 22 legacy gate tests green, suite 1291 -> 1295."
+  },
+  {
+   "id": "a214206",
+   "lane": "gemm-linear",
+   "verdict": "rejected",
+   "gist": "Proposed gathering the last prefill row before the lm_head, priced at 350 ms of a 1154 ms prefill. Refuted on this tree: mini_vllm/layers/embed_head.py:47-55 already does exactly that slice (context.is_prefill -> cu_seqlens_q[1:] - 1), pinned by tests/test_lm_head_last_token.py::lm-head-lastrow-pin-122800. The 350 ms was measured on a raw _linear call that the prefill path never makes; adding a second gather would have double-sliced the batch and broken multi-sequence prefill."
+  },
+  {
+   "id": "e214206",
+   "lane": "detokenizer",
+   "verdict": "deferred",
+   "gist": "_first_stop searches from floor, so a stop starting inside the min_tokens window is a permanent veto: 1400/1400 straddle leaks on base -> 0/1400 patched (43 correctly end exactly at the floor), min_tokens=0 0/2100 changed, below-window finalize cuts 400/400 -> 0/400. Carried: correctness, next round."
+  },
+  {
+   "id": "f214206",
+   "lane": "loader",
+   "verdict": "deferred",
+   "gist": "_admit judges the narrowed (dst, src), so RowParallelLinear(3072,1024) accepts a [1024,4096] checkpoint and silently drops 1024 columns (tp=2 drops a rank-dependent window). 12-line _require_full_shard before narrow; carried."
+  },
+  {
+   "id": "c214206",
+   "lane": "server-contract",
+   "verdict": "deferred",
+   "gist": "max_tokens over the real budget is accepted and truncated: at max_model_len=4096 a 100-token prompt allows 3996, so raise 400 with the exact figure. Carried."
+  },
+  {
+   "id": "d214206",
+   "lane": "prefix-cache",
+   "verdict": "deferred",
+   "gist": "hash_blocks publishes a block without checking it is full, so accounting drift can index a partial block; guard + ancestor hash anchor. Carried."
+  },
+  {
+   "id": "b214206",
+   "lane": "kv-memory",
+   "verdict": "deferred",
+   "gist": "mirror rows/stride hardcoded to 8 while max_num_seqs is 16; derive from config and charge the pool. No KPI movement (b8 already fits, b1 bails by design); carried."
+  },
+  {
+   "id": "h214206",
+   "lane": "release",
+   "verdict": "deferred",
+   "gist": "test_fixture_has_two_distinct_throughput_keys never calls make_trend, so it stayed green under 4/4 throughput mutations; call make_trend.throughput from it. Carried."
+  }
+ ],
+ "deferred_findings": [
+  "e214206: 1400/1400 straddling stop strings served verbatim; end-aware floor (max(0, floor - len(s) + 1)) -> 0/1400, min_tokens=0 unchanged on 2100 cases, below-window finalize 400/400 -> 0/400.",
+  "f214206: RowParallelLinear silently drops extra columns on a superset checkpoint; _require_full_shard in all four loaders, shard-derived predicate holds bit-exactly.",
+  "c214206: over-budget max_tokens is accepted and truncated; 400 with the exact remaining budget, model-free test, gate output bit-identical.",
+  "d214206: hash_blocks publishes a partial block; _publish() must assert len(token_ids) == block_size and the block is resident.",
+  "b214206: mirror rows/stride hardcoded to max_num_seqs=8; derive stride from config and charge ceil(mirror_bytes/block_bytes); KPI-inert.",
+  "h214206: tests/test_bench_trend_throughput_key.py:141 is vacuous; call make_trend.throughput directly."
+ ],
+ "main_touched": false
+}

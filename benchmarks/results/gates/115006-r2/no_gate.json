@@ -1,0 +1,59 @@
+{
+ "cycle": "115006-r2",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-115006-r2-agent1",
+ "base_sha": "7b61f5b",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.58,
+ "b8_basis": "unchanged; not re-measured——8 份提案全 none，本轮未施工、未启动 run_gate；80.58 是 114004 同 sha A/A 里 candidate 侧的 decode_b8 primary_tok_s。",
+ "one_variable": "none built。本轮不加分析、不跑门禁，把挂着的 5 份 DRAFT 提案收成一张可投票的前沿表：bar 位置 × 独立 draw 数 → 零效应假通过率、对真实 +2% 的功效、墙钟成本（用 9 次 A/A 实测锚定的 SD）。",
+ "decision_frontier": {
+  "path": "benchmarks/results/gates/115006-r2/decision_frontier.json",
+  "script": "benchmarks/results/gates/115006-r2/decision_frontier.py",
+  "doc": "docs/DECISION_PACKET_GATE.md",
+  "constants": {"sigma_b": 0.0106, "sigma_w": 0.0174, "sd_by_m": {"1": 0.0165, "2": 0.0117, "3": 0.0095, "4": 0.0083, "6": 0.0067}},
+  "shipped": {"bar": 1.030, "m": 1, "false_accept": 0.035, "power_p2": 0.272},
+  "power_curve_shipped": {"1%": 0.11, "2%": 0.27, "3%": 0.50, "4.4%": 0.80, "4.8%": 0.86, "10%": 1.00},
+  "options": {
+   "A": {"bar": 1.030, "m": 1, "false_accept": 0.035, "power_p2": 0.27, "cost_s": 200},
+   "B": {"bar": 1.013, "m": 4, "false_accept": 0.059, "power_p2": 0.80, "cost_s": 800},
+   "C": {"bar": 1.015, "m": 3, "false_accept": 0.057, "power_p2": 0.70, "cost_s": 600}
+  },
+  "recommendation": "A 或 B 二选一，不建议 C：C 花 3 倍时间只买到 70% 功效（每三次真提升漏一次）。A 意味着只追 ≥4% 的改动并停止抱怨门禁卡小改进；B 意味着可以认真追 2% 量级但单次判决 800 s，10 分钟循环放不下。",
+  "key_reading": "加 draw 数不动 bar 只会更确定地说『不』（1.030 行 m=1→6：假通过 3.5%→0%，但 +2% 功效 27%→7%）；降 bar 不加 draw 只是把漏判换成误判（m=1 列 1.030→1.015：功效 27%→62%，假通过 3.5%→18.2%）；两者必须同时动。"
+ },
+ "locked_by_evidence": [
+  "CV 不能降级为只读：111224 用零改动代码拿到 pi=1.0316、四轮中位数一致性通过、acc 12/12，只被 decode_b1.baseline.ttft_cv=0.090 拦下。",
+  "等安静主机买不到分辨力：122003 是档案唯一低载 draw（起始 loadavg 1.29），轮内 CV 不低于高载中位数。",
+  "加轮数买不到分辨力：σ_b=1.06% 是单次 draw 地板，rounds 4→8 只 −5.4%。",
+  "bar 已落在空假设带内：同码 A/A 有 1/9 次越过 1.03（111224），4 轮池零效应尾概率 2.9%。"
+ ],
+ "changed_files": [
+  "docs/DECISION_PACKET_GATE.md",
+  "benchmarks/results/gates/115006-r2/decision_frontier.py",
+  "benchmarks/results/gates/115006-r2/decision_frontier.json",
+  "benchmarks/results/gates/115006-r2/pytest.json",
+  "benchmarks/results/gates/115006-r2/pytest.txt",
+  "benchmarks/results/gates/115006-r2/no_gate.json",
+  ".orchestrator/proposals/115006-r2/",
+  "benchmarks/ledger/115006-r2.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {"artifact": "benchmarks/results/gates/115006-r2/pytest.json", "baseline": 1295},
+ "timed_path_proof": [
+  "git diff --stat 7b61f5b -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py 无输出",
+  "benchmarks/results/gates/115006-r2/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/CASE_FLOORS/--max-cv/golden/CYCLE_RUNBOOK 未改；decision_frontier.py 只做算术",
+  "未合并任何分支、未新建版本"
+ ],
+ "reason": "8 份提案全 none（CLOSED_DOORS 未变，无性能变量可提），故不施工、不跑门禁。TL 判断本轮最有价值的动作不是第 6 份分析，而是把已经挂着的 5 份 DRAFT 提案收成一张人类能一票裁定的表：它们其实只共享两个变量——bar 的位置与一次判决用几次独立 draw。用 9 次同码 A/A 实测锚定的 SD（m=1 1.65%、2 1.17%、3 0.95%、4 0.83%、6 0.67%）算出 7×5 网格的零效应假通过率与对 +2% 的功效。三条读法：加 draw 不动 bar 只会更确定地说『不』（1.030 行 m=1→6：假通过 3.5%→0%，但 +2% 功效 27%→7%，因为 3% 的 bar 偏移让 +2% 的期望落在 bar 下方）；降 bar 不加 draw 只是把漏判换成误判（m=1 列 1.030→1.015：功效 27%→62%，假通过 3.5%→18.2%）；要同时拿到假通过 ≤5% 与 +2% 功效 ≥80%，只有 m≥4 且 bar≈1.013（实测插值最优 bar=1.013/m=4：5.9%/80%，800 s）。另给出对历史真实提升的功效曲线：+4.4%（已落地最小值）80%、+2% 27%、+1% 11% —— 现行门禁对 ≥4% 的改动称职、对 1–2% 是抛硬币偏反面。于是选择被压缩成三格：A 维持 1.030/1 draw（只追 ≥4%）、B 1.013/4 draw（可追 2%，800 s）、C 1.015/3 draw（70% 功效，性价比最差）；建议 A 或 B。全部只钉数：不改 run_gate/阈值/CASE_FLOORS/--max-cv/golden/口径，不把任何方案写成已批准，未合并，无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "我前几轮一直在论证『门禁功效不足、bar 落在噪声带内』，但没有把它转成一个可执行的取舍——于是分析越写越多、决定一直不做，5 份 DRAFT 就这样挂了好几轮。真正的结论是：现行配置对 +4.4%（历史最小落地值）有 80% 功效，对 +2% 只有 27%。门禁没坏，是项目一直在用它追它物理上追不到的东西。",
+  "before_after": "before: '门禁太吵、bar 在噪声带内，需要标定。' after: '门禁对 ≥4% 称职（80% 功效）、对 ≤2% 是 27%；要追 2% 必须换 1.013/4 draws（800 s，假通过 5.9%），否则就别再拿 1–2% 的优化去撞它。'"
+ },
+ "next_variable": "等人类对 A/B/C 裁决；在此之前不再产出新的门禁分析，也不再拿 1–2% 量级的改动去烧 200 s 门禁。若允许 B，第一个动作是给 run_gate 加 --draws 参数（纯测量侧重复，不改判据），并用同码 A/A 验证 4 draw 的实测 SD 落在 0.83% 附近。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；decision_frontier.py 可复跑（纯算术，<0.1 s）。"
+}

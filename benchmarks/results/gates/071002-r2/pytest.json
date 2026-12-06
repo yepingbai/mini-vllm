@@ -1,0 +1,11 @@
+{
+ "baseline": 2569,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": 10,
+ "note": "A167 tests: scripts/check_evidence.py pairs a comparison's pass blocks with its ledger row.",
+ "passed": 2579,
+ "raw": "2579 passed, 1 warning",
+ "skipped": 0
+}

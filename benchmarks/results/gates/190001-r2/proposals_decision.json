@@ -1,0 +1,51 @@
+{
+ "cycle": "190001-r2",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-190001-r2-agent1",
+ "base_sha": "bc5967c",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a gate directory's own records must name that directory's cycle",
+ "one_variable": "whether every *.json inside benchmarks/results/gates/<cycle>/ that states a cycle states that directory's own name: the arm reads each artifact, takes its cycle field and compares it with the dir name, so a copied gate directory cannot stand as evidence for a cycle it does not record; 468 dirs, 571 claims, 0 drift as committed; 7 tests; no measurement",
+ "reason": "whether every *.json inside benchmarks/results/gates/<cycle>/ that states a cycle states that directory's own name: the arm reads each artifact, takes its cycle field and compares it with the dir name, so a copied gate directory cannot stand as evidence for a cycle it does not record; 468 dirs, 571 claims, 0 drift as committed; 7 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "190001-r2-gate-dir-identity"
+  ],
+  "approved": "190001-r2-gate-dir-identity",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "summary.csv vs the per-rep medians in benchmarks/results/raw/*.jsonl: still REFUSED (148 of 266 cells disagree, S1/B1/T8 ttft_p50 430.82 vs raw median 326.58); the CSV's aggregation must be read out of bench_cpu.py first.",
+   "gate dirs that no ledger row names (082001, 083007, 084007): real, but pre-ledger history whose rows cannot be recreated; arming it would only add three permanent advisories.",
+   "root README.md's '504 tests' vs the 2012-test suite: real drift, but the count moves every cycle the suite grows, so the arm would fire by design."
+  ],
+  "record": "benchmarks/results/gates/190001-r2/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_dir_identity.py",
+  "benchmarks/results/gates/190001-r2/proposals_decision.json",
+  "benchmarks/results/gates/190001-r2/pytest.json",
+  "benchmarks/results/gates/190001-r2/no_gate.json",
+  ".orchestrator/proposals/190001-r2/",
+  "benchmarks/ledger/190001-r2.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/190001-r2/pytest.json",
+  "baseline": 2012,
+  "passed": 2019,
+  "failed": 0,
+  "delta": 7,
+  "raw": "2019 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-190001-r2-agent1 with the gate-dir-identity arm in place (2019 = 2012 baseline, which already carries A77-A98, + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. benchmarks/results/gates/*/*.json was read, never written by the arm.",
+ "note": "release-safety lane: every gate directory's own records still name that directory's cycle -- 0 drift across 467 dirs."
+}

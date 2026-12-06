@@ -1,0 +1,9 @@
+{
+  "summary": "1295 passed, 1 warning",
+  "passed": 1295,
+  "failed": 0,
+  "elapsed_s": 48.6,
+  "command": "python -m pytest -q",
+  "run_id": "131004",
+  "note": "full suite green after the no_gate ledger row + prelease_publish + gate_registry rebuild; the 9 failures seen before pytest.json existed were the A6/A7 evidence errors, not test regressions"
+}

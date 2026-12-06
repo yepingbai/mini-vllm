@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "011001-r2",
+  "created_at": "2026-12-05T01:11:13+0800",
+  "branch": "bench-dev-improved-011001-r2-agent1",
+  "proposal_id": "011001-r2-sample-pairing",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:011001-r2-sample-pairing",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "a cell's latency sample and throughput sample must be one run: a comparison cell keeps the token rates and the latencies of the same rounds, and A66 ties samples to the primary vector only, so nothing ties the two vectors to each other -- a cell keeping eight throughput samples and three latency samples states a ttft_p50_ms/ttft_cv from a different, shorter run than the throughput it is pooled with, while each scalar stays self-consistent in isolation; 414 cells keep both vectors, 414 pairings compared, 0 contradicted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed.",
+  "notes": "Release-safety arm A133 beside A66/A128/A129. Post-publish archive is 537 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/011001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

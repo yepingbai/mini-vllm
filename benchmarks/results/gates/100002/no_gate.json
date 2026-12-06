@@ -1,0 +1,111 @@
+{
+ "cycle": "100002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-100002-agent1",
+ "base_sha": "f9df493",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、零新测量（只读档案：53 次门禁抽样的耗时与否决原因归因）。",
+ "one_variable": "none built。本轮把『门禁的钱花在哪、被谁判死』钉成可复跑的数，并据此修正前两轮对 CV 的口径误判。",
+ "redraw_cost": {
+  "path": "benchmarks/results/gates/100002/redraw_cost.json",
+  "doc": "docs/ANALYSIS_REDRAW_COST.md",
+  "gate_rows": 53,
+  "gate_minutes_total": 195.1,
+  "gate_hours_total": 3.3,
+  "median_gate_s": 226.3,
+  "cycle_minutes_at_10min_budget": 530,
+  "buckets": {
+   "accepted": {
+    "runs": 4,
+    "gate_minutes": 14.9
+   },
+   "accepted_with_baseline_cv": {
+    "runs": 0,
+    "gate_minutes": 0.0
+   },
+   "all_gate_rows": {
+    "runs": 53,
+    "gate_minutes": 195.1
+   },
+   "inconclusive": {
+    "runs": 2,
+    "gate_minutes": 7.1
+   },
+   "rejected": {
+    "runs": 47,
+    "gate_minutes": 173.0
+   },
+   "rejected_because_bar": {
+    "runs": 33,
+    "gate_minutes": 123.2
+   },
+   "rejected_by_cv_any": {
+    "runs": 19,
+    "gate_minutes": 66.1
+   },
+   "rejected_only_by_baseline_cv": {
+    "runs": 2,
+    "gate_minutes": 7.2
+   },
+   "rejected_only_by_floor": {
+    "runs": 1,
+    "gate_minutes": 3.6
+   },
+   "rejected_with_baseline_cv": {
+    "runs": 17,
+    "gate_minutes": 59.5
+   }
+  },
+  "bar_rejected_perf_index": {
+   "min": 0.9738,
+   "median": 1.0007,
+   "max": 1.0278,
+   "bands": {
+    "lt_0.95": 0,
+    "0.95_1.00": 16,
+    "1.00_1.03": 17
+   },
+   "near_miss_gate_minutes": 62.6
+  },
+  "aa_envelope_max": 1.02902,
+  "correction": "按判决口径，bar 是主因（33/47 次否决）；仅基线臂 CV 单独判死只有 2 例（011837/031012，7.2 min）。094005/095007 的『CV 废品率 36%』是抽样口径，被误当成了判决口径；scoped prefill widen 的 12 次全过 bar 却被翻案是该族异常，不是档案常态。",
+  "conclusions": [
+   "47 次被拒抽样吃掉 173.0/195.1 min 门禁时间（89%），按 10 min/轮约 8.8 h 循环预算",
+   "bar 否决 33 次，perf_index 全部落在 0.9738–1.0278，0 次低于 0.95；17 次近失落在 1.00–1.03",
+   "A/A 空跑 bootstrap 包络上限 1.02902 已把 1.03 这条 bar 包在里面，近失带与零分布不可区分",
+   "仅基线臂 CV 单独判死只有 2 次，前两轮把 CV 当成主要杀手是口径误判，已在文档里写明",
+   "『多跑轮/放宽 CV/降到 1.02』都需要先做功效分析：要分开 1.00 与 1.03 需要多大标准误，档案里没有这个数",
+   "『近失就重抽到过』是反保守规则，会把真 1.00 的候选塞进链，任何重试规则必须先写成 a priori 判据"
+  ]
+ },
+ "changed_files": [
+  "docs/ANALYSIS_REDRAW_COST.md",
+  "benchmarks/results/gates/100002/redraw_cost.py",
+  "benchmarks/results/gates/100002/redraw_cost.json",
+  "benchmarks/results/gates/100002/no_gate.json",
+  "benchmarks/results/gates/100002/pytest.json",
+  "benchmarks/ledger/100002.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/100002/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat f9df493 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py 无输出",
+  "benchmarks/results/gates/100002/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改；分析脚本只读 benchmarks/ledger/*.json",
+  "未新增提案、未改 CYCLE_RUNBOOK.md、未改任何判定"
+ ],
+ "reason": "095007 在 scoped prefill widen 一家看到 12 次重抽全部清过 bar 却被 CV/地板翻案，我据此倾向于认为 CV 是主要杀手。本轮把 53 次门禁抽样逐行归类后这个结论被推翻：按判决口径 bar 才是主因（33/47 次，123.2 min），任一侧 CV 触顶 19 次（36%，与 094005 的抽样口径 0.339 一致），但『仅基线臂 CV 单独判死』只有 2 例（011837、031012，7.2 min），『仅地板』1 例（003246）。也就是说 CV 是抽样废品率问题，不是判决杀手问题；widen 族的 12 次全过 bar 是该族异常。另一半发现更硬：33 次 bar 否决的 perf_index 全部落在 0.9738–1.0278，0 次低于 0.95，17 次近失落在 1.00–1.03（62.6 min）；而 check_evidence A11 已记录 A/A 空跑 bootstrap 包络上限 1.02902——1.03 这条 bar 落在零分布内部，近失带与『其实没变快』统计上不可区分。所以 E/H（调 bar/调轮数）与放宽 CV 都需要先有功效分析：要把 1.00 与 1.03 分开需要多大标准误，档案里没有这个数；而『近失就重抽到过』是反保守规则。本轮只钉数、不出提案、不改判定。未合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "我把两轮的抽样级统计（36% 抽样被 CV 判死）当成了判决级结论（CV 是主要杀手），并据此写了提案。实际逐行归类后，CV 单独判死只有 2 例，bar 判死 33 例——我用错了口径，而且是在已经把它写进文档之后才发现的。",
+  "before_after": "before: '门禁的主要失败模式是 CV 上限，bar 从未 bind（widen 族 12/12 清过）。' after: '按判决口径 bar 判死 33/47（123 min），CV 单独判死 2 例；但 bar 否决全部落在 0.9738–1.0278，17 次近失在 1.00–1.03，而 A/A 包络上限 1.02902 已包含 1.03——所以 bar 不是在区分好坏，是在区分噪声；widen 族只是异常。'"
+ },
+ "next_variable": "下一轮做功效分析：用 53 行的 rounds[].perf_index 估 pi 的轮间标准误与 4 轮均值的标准误，回答『要在 90% 功效下分开 1.00 与 1.03 需要几轮/几 rep』，给出与 E（1.02@8）和 H（1.02@16）的对照——这是决定那两个提案该不该活的唯一缺数。若仍无裁决：按 BRANCH_TRIAGE 的 fixes 车道给 19 个 correctness 分支排一个只跑 pytest 的批次。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；分析脚本可复跑（约 0.1 s）。"
+}

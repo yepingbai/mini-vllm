@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "224001",
+  "created_at": "2026-12-04T22:41:45+0800",
+  "branch": "bench-dev-improved-224001-agent1",
+  "proposal_id": "224001-ci-harness-claims",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:224001-ci-harness-claims",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "whether what .github/workflows/ci.yml asserts about the harness exists in the tree: the workflow runs `mini-vllm generate` with eleven flags, `tests/tiny_model.py`, `benchmarks/bench_cpu.py` (six flags) and `benchmarks/make_report.py --results`, then greps the rendered report for three headings -- and no arm re-read them. A115 binds perf-gate.yml's gate settings, A118 the README's own commands, but the CI contract that guards every push was trusted; a renamed flag or a dropped subcommand turns the workflow red while check_evidence stays green. The arm resolves each invocation against the file that defines it, the console-script mapping against pyproject, the subcommand and its flags against that module, and each asserted report heading against the renderer's source; 25 claims read, 25 holding, 0 drifted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+  "notes": "release-safety lane, no gate: the CI harness job's assertions hold against the tree -- 25 claims, 25 holding, 0 drifted. 2184 passed, 1 warning. Post-publish archive is 522 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/224001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,24 @@
+{
+ "schema_version": 1,
+ "run_id": "153137",
+ "created_at": "2026-11-30T15:44:10+08:00",
+ "command": "python -m pytest -q",
+ "passed": 408,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "duration_s": 9.35,
+ "new_tests_this_cycle": [
+  "tests/test_async_engine.py::test_client_disconnect_aborts_sequence",
+  "tests/test_async_engine.py::test_disconnect_before_admission_is_not_run",
+  "tests/test_block_manager.py::test_can_allocate_refuses_when_a_shared_prefix_still_does_not_fit"
+ ],
+ "baseline_before_this_cycle": 405,
+ "bite": "Main fix: git stash push mini_vllm/engine/async_engine.py (pop restored) -> 2 failed / 5 passed: test_client_disconnect_aborts_sequence fails with finish_reason 'length' instead of 'abort' (the orphan ran to the cap), test_disconnect_before_admission_is_not_run fails at `assert {14: 'early-1'} == {}` (the _seq_to_request leak). With the fix -> 7 passed in 0.87 s. Supplement: in-place deletion of block_manager.py:111-112 (the free-pool refusal), single file -> 1 failed / 12 passed (the new test fails at `assert manager.can_allocate(third) == -1`, got 1), file restored -> 13 passed.",
+ "per_file": {
+  "tests/test_async_engine.py": "7 passed (was 5). Both new tests use the existing session-scoped tiny_model fixture (random Qwen3 weights, no download) and finish in under a second. test_client_disconnect_aborts_sequence: stream one chunk, aclose() (client disconnect), then assert the sequence ended with finish_reason 'abort' before max_tokens, status FINISHED, and both _requests and _seq_to_request are empty. test_disconnect_before_admission_is_not_run: park the engine thread inside step() on a threading.Event, cancel a second request while it is still in the inbound queue, release, then assert it was never admitted (both maps empty, scheduler waiting and running empty).",
+  "rest of suite": "408 passed in 9.35 s, no other file touched.",
+  "tests/test_block_manager.py": "13 passed (was 12). The new test is model-free: 4 blocks of size 2, prefix caching on, one seq registered via hash_blocks, a filler that exhausts the pool, then a third seq that shares the [1, 2] prefix but still needs one fresh block; asserts can_allocate == -1, block_table untouched and the free pool unchanged, then that after the owner finishes the same seq is admitted with can_allocate == 1 and the recycled block at ref_count 1."
+ },
+ "warning": "One StarletteDeprecationWarning from fastapi.testclient (httpx2), pre-existing."
+}

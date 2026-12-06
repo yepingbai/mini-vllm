@@ -1,0 +1,274 @@
+{
+ "cycle": "073009",
+ "question": "does today's A/A spread change the 2.59 pp/round noise model, and with it the choice of gate option?",
+ "today_run": {
+  "run_id": "073009-aa",
+  "baseline_ref": "prerelease 140a8aa",
+  "candidate": "clean worktree, same sha (true A/A)",
+  "rounds": [
+   {
+    "round": 1,
+    "order": "ABBA",
+    "start_order": "baseline-first",
+    "decode_b1": 1.00781,
+    "decode_b8": 0.949863,
+    "prefill_512": 0.985691,
+    "perf_index": 0.980829
+   },
+   {
+    "round": 2,
+    "order": "BAAB",
+    "start_order": "baseline-first",
+    "decode_b1": 1.057809,
+    "decode_b8": 0.987357,
+    "prefill_512": 1.011914,
+    "perf_index": 1.018611
+   },
+   {
+    "round": 3,
+    "order": "ABBA",
+    "start_order": "candidate-first",
+    "decode_b1": 0.91756,
+    "decode_b8": 0.985606,
+    "prefill_512": 1.025456,
+    "perf_index": 0.97518
+   },
+   {
+    "round": 4,
+    "order": "BAAB",
+    "start_order": "candidate-first",
+    "decode_b1": 1.028415,
+    "decode_b8": 0.992465,
+    "prefill_512": 0.988933,
+    "perf_index": 1.003114
+   }
+  ],
+  "perf_index_median": 0.991972,
+  "perf_index_mean": 0.994434,
+  "perf_index_min": 0.97518,
+  "perf_index_max": 1.018611,
+  "perf_index_log_sd": 0.0202,
+  "perf_index_range_raw": 0.043431,
+  "per_case_log_sd": {
+   "decode_b1": 0.06164,
+   "decode_b8": 0.02014,
+   "prefill_512": 0.01889
+  },
+  "per_case_range": {
+   "decode_b1": 0.140249,
+   "decode_b8": 0.042603,
+   "prefill_512": 0.039764
+  },
+  "metrics_cv": {
+   "decode_b1": {
+    "baseline": {
+     "tok_s_cv": 0.041,
+     "ttft_cv": 0.0822,
+     "tok_s": 16.53,
+     "ttft_p50_ms": 340.1
+    },
+    "candidate": {
+     "tok_s_cv": 0.0341,
+     "ttft_cv": 0.078,
+     "tok_s": 16.59,
+     "ttft_p50_ms": 342.4
+    }
+   },
+   "decode_b8": {
+    "baseline": {
+     "tok_s_cv": 0.0306,
+     "ttft_cv": 0.0632,
+     "tok_s": 84.25,
+     "ttft_p50_ms": 2124.6
+    },
+    "candidate": {
+     "tok_s_cv": 0.0328,
+     "ttft_cv": 0.089,
+     "tok_s": 82.46,
+     "ttft_p50_ms": 2004.8
+    }
+   },
+   "prefill_512": {
+    "baseline": {
+     "tok_s_cv": 0.0276,
+     "ttft_cv": 0.0278,
+     "tok_s": 1.11,
+     "ttft_p50_ms": 899.1
+    },
+    "candidate": {
+     "tok_s_cv": 0.0179,
+     "ttft_cv": 0.0179,
+     "tok_s": 1.12,
+     "ttft_p50_ms": 896.8
+    }
+   }
+  },
+  "gate_verdict": {
+   "passed": false,
+   "perf_index": 0.994949,
+   "failure_reasons": [
+    "decode_b8.candidate.ttft_cv=0.089>0.08",
+    "decode_b1.baseline.ttft_cv=0.082>0.08",
+    "decode_b8_regressed:0.979",
+    "perf_index=0.995<1.03",
+    "rounds_not_consistent:0.981,1.019,0.975,1.003"
+   ]
+  }
+ },
+ "noise": {
+  "archived_pp_per_round": {
+   "035008": 2.49,
+   "113627": 2.32,
+   "122003": 2.66
+  },
+  "archived_pooled_pp": 2.59,
+  "today_pp": 2.02,
+  "today_df": 3,
+  "today_relative_sd_of_sd": 0.408,
+  "pooled_pp_with_today_df12": 2.38,
+  "today_vs_model_ratio": 0.78,
+  "today_2sigma_band_pp": [
+   0.5,
+   3.67
+  ],
+  "model_sigma_inside_today_band": true
+ },
+ "sensitivity": [
+  {
+   "sigma": "model_2.59pp",
+   "option": "A_status_quo",
+   "bar": 1.03,
+   "rounds": 4,
+   "rule": "median",
+   "p_false_pass_null": 0.0182,
+   "p_pass_true1020": 0.2478,
+   "p_pass_true1028": 0.4488,
+   "p_pass_true1030": 0.5014,
+   "mde_80pct": 1.0422
+  },
+  {
+   "sigma": "model_2.59pp",
+   "option": "E_bar102_median_8",
+   "bar": 1.02,
+   "rounds": 8,
+   "rule": "median",
+   "p_false_pass_null": 0.0322,
+   "p_pass_true1020": 0.4992,
+   "p_pass_true1028": 0.7702,
+   "p_pass_true1030": 0.8206,
+   "mde_80pct": 1.0293
+  },
+  {
+   "sigma": "model_2.59pp",
+   "option": "H_bar102_median_16",
+   "bar": 1.02,
+   "rounds": 16,
+   "rule": "median",
+   "p_false_pass_null": 0.0054,
+   "p_pass_true1020": 0.4986,
+   "p_pass_true1028": 0.8407,
+   "p_pass_true1030": 0.8946,
+   "mde_80pct": 1.0267
+  },
+  {
+   "sigma": "today_2.02pp",
+   "option": "A_status_quo",
+   "bar": 1.03,
+   "rounds": 4,
+   "rule": "median",
+   "p_false_pass_null": 0.0039,
+   "p_pass_true1020": 0.1897,
+   "p_pass_true1028": 0.4355,
+   "p_pass_true1030": 0.4986,
+   "mde_80pct": 1.0394
+  },
+  {
+   "sigma": "today_2.02pp",
+   "option": "E_bar102_median_8",
+   "bar": 1.02,
+   "rounds": 8,
+   "rule": "median",
+   "p_false_pass_null": 0.0085,
+   "p_pass_true1020": 0.4997,
+   "p_pass_true1028": 0.8247,
+   "p_pass_true1030": 0.8827,
+   "mde_80pct": 1.0271
+  },
+  {
+   "sigma": "today_2.02pp",
+   "option": "H_bar102_median_16",
+   "bar": 1.02,
+   "rounds": 16,
+   "rule": "median",
+   "p_false_pass_null": 0.0005,
+   "p_pass_true1020": 0.4998,
+   "p_pass_true1028": 0.9011,
+   "p_pass_true1030": 0.9466,
+   "mde_80pct": 1.0253
+  },
+  {
+   "sigma": "pooled_2.38pp",
+   "option": "A_status_quo",
+   "bar": 1.03,
+   "rounds": 4,
+   "rule": "median",
+   "p_false_pass_null": 0.0122,
+   "p_pass_true1020": 0.2272,
+   "p_pass_true1028": 0.4385,
+   "p_pass_true1030": 0.5013,
+   "mde_80pct": 1.0413
+  },
+  {
+   "sigma": "pooled_2.38pp",
+   "option": "E_bar102_median_8",
+   "bar": 1.02,
+   "rounds": 8,
+   "rule": "median",
+   "p_false_pass_null": 0.0219,
+   "p_pass_true1020": 0.4958,
+   "p_pass_true1028": 0.7893,
+   "p_pass_true1030": 0.839,
+   "mde_80pct": 1.0284
+  },
+  {
+   "sigma": "pooled_2.38pp",
+   "option": "H_bar102_median_16",
+   "bar": 1.02,
+   "rounds": 16,
+   "rule": "median",
+   "p_false_pass_null": 0.0027,
+   "p_pass_true1020": 0.4989,
+   "p_pass_true1028": 0.8635,
+   "p_pass_true1030": 0.9128,
+   "mde_80pct": 1.0261
+  }
+ ],
+ "delta": {
+  "A_status_quo": {
+   "mde_model": 1.0422,
+   "mde_today": 1.0394,
+   "mde_pooled": 1.0413,
+   "p_pass_true1028_model": 0.4488,
+   "p_pass_true1028_today": 0.4355,
+   "p_pass_true1028_pooled": 0.4385
+  },
+  "E_bar102_median_8": {
+   "mde_model": 1.0293,
+   "mde_today": 1.0271,
+   "mde_pooled": 1.0284,
+   "p_pass_true1028_model": 0.7702,
+   "p_pass_true1028_today": 0.8247,
+   "p_pass_true1028_pooled": 0.7893
+  },
+  "H_bar102_median_16": {
+   "mde_model": 1.0267,
+   "mde_today": 1.0253,
+   "mde_pooled": 1.0261,
+   "p_pass_true1028_model": 0.8407,
+   "p_pass_true1028_today": 0.9011,
+   "p_pass_true1028_pooled": 0.8635
+  }
+ },
+ "ordering_E_ge_A_and_H_ge_E_holds": true,
+ "verdict": "today's 4 rounds give 2.02 pp/round; the 2.59 pp model sits inside today's own 2-sigma band and pooling moves the estimate only to 2.38 pp. The noise model survives, so the calibration table in 072010 does not need re-pricing and the recommendation (E, or H if the extra 9 min/cycle is affordable) stands. Ordering E>A and H>E on P(pass|1.028) is preserved at every sigma tried."
+}

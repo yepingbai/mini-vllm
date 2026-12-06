@@ -1,0 +1,34 @@
+{
+ "approved_proposal": "001245-deadline-audit",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "2e5fbed0",
+ "branch": "bench-dev-improved-001245-agent1",
+ "changed_files": [],
+ "cycle": "001245",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "audit-only: the deadline expired before a construction commit, so the cycle records the probes it read and lands no code",
+ "one_variable": "none (deadline audit)",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 0,
+  "filed": 8,
+  "record": ".orchestrator/proposals/001245/proposals.json"
+ },
+ "reason": "audit-only arm: cycle 001245 hit the T+6 deadline with no construction commit, so it closes rejected. Probes and their outcome: version ledger copy (11/11 byte-identical, refused -- an existing arm at check_evidence.py:21907 already opens versions/*/ledger.jsonl against benchmarks/ledger/<run_id>.json; a draft A264 was reverted after the shadowed def showed the universe is owned); versions/index.json count/latest/order (refused -- owned by the arm at check_evidence.py:9000); metrics.csv vs manifest cases (33 cells, unowned, same quoted-copy family as A263 which landed one cycle ago, carried to the next cycle); snapshot dashboard.html KPI strip (owned by A209/A210/A212). No threshold, no golden byte and no measurement path changed; v011 decode_b8 78.76 tok/s stands as the latest measured perf number.",
+ "test_suite": {
+  "artifact": "",
+  "baseline": 3789,
+  "delta": 0,
+  "failed": 0,
+  "note": "no construction commit: no test is added and the suite is left at the last green count",
+  "passed": true,
+  "raw": "3789 passed, 1 warning (last green run, cycle 000002-r2)"
+ },
+ "timed_path_proof": "no construction commit: git diff --stat base..HEAD is empty, so no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

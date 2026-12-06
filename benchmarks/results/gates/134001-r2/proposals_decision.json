@@ -1,0 +1,39 @@
+{
+ "run_id": "134001-r2",
+ "cycle": "134001-r2",
+ "branch": "bench-dev-improved-134001-r2-agent1",
+ "base_sha": "46aa856",
+ "lane_count": 1,
+ "filed": [
+  "134001-r2-sample-dispersion"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "134001-r2-sample-dispersion",
+  "kind": "release-safety",
+  "single_variable": "whether each gate artifact's sample count and CV -- the two numbers run_gate.decide hard-fails a run on -- are the ones its own stored vectors give; 69 comparisons, 1242 claims re-derived, 7 tests covering a consistent block, an understated decode CV, an understated TTFT CV, a sample count that beats its vector, a one-sample block that records no CV, a CV where the vector yields none and a missing gates directory, no measurement",
+  "why": "run_gate.decide refuses a run on samples < --min-samples and on primary_tok_s_cv/ttft_cv above --max-cv, and both fields sit in the same block as the vectors they summarise (collect: samples = len(primary), cv = pstdev/mean). The CV ceiling is what refuses roughly 77% of same-code draw pairs, so it is the number that decides most cycles. No arm re-derived either field: A11 replays ratios from the vectors and only for accepted rows, A12 compares the row with the artifact it was copied from, A62 reads accuracy, A65 divides ratios into the index.",
+  "tl_approval": "approved as the cycle's single construction; the dispersion the gate hard-fails on had no witness anywhere in the archive.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_sample_dispersion.py"
+   ],
+   "commit": "1dbdbb013538dd8932d70d4f0922201200e7d3bb",
+   "tests_added": 7,
+   "predicate": "each comparison.json case side's samples must equal len(primary_tok_s_values), and its primary_tok_s_cv/ttft_cv must equal pstdev/mean of the vector beside it in the same block; a disagreement is advisory",
+   "archive": "69 comparisons read, 1242 claims re-derived, 0 contradicted"
+  }
+ },
+ "carried": {
+  "one-direction": "the arm recomputes a claim from the vector stored in the same block; it cannot tell whether that vector is the raw measurement, only that the two agree.",
+  "null-cv": "a one-sample block records no CV and agrees with a vector that also yields none; decide fails that run separately on samples.",
+  "raw-json": "raw.json keeps every rep, and the block's vector is collect's filtered view; whether the two line up is a separate question and still unwitnessed.",
+  "commit-reachability": "A56 reads the spelling only; cherry-picks rewrite the SHA, so reachability stays unwitnessed."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

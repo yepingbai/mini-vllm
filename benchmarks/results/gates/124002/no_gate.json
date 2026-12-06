@@ -1,0 +1,47 @@
+{
+ "cycle": "124002",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-124002-agent1",
+ "base_sha": "210caeb",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a row's measured index must be backed by the comparison that produced it",
+ "one_variable": "whether every ledger row that states a measured perf_index has the gates/<run_id>/comparison.json that produced it -- six tests covering an unbacked index, a backed index, the 1.0 a no_gate row records, a missing index, a boolean index and a tree without a ledger directory, no measurement.",
+ "reason": "whether every ledger row that states a measured perf_index has the gates/<run_id>/comparison.json that produced it -- six tests covering an unbacked index, a backed index, the 1.0 a no_gate row records, a missing index, a boolean index and a tree without a ledger directory, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "124002-perf-claim-backed"
+  ],
+  "approved": "124002-perf-claim-backed",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/124002/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_perf_backing.py",
+  "benchmarks/results/gates/124002/proposals_decision.json",
+  "benchmarks/results/gates/124002/pytest.json",
+  "benchmarks/results/gates/124002/no_gate.json",
+  ".orchestrator/proposals/124002/",
+  "benchmarks/ledger/124002.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/124002/pytest.json",
+  "baseline": 1719,
+  "passed": 1725,
+  "failed": 0,
+  "delta": 6,
+  "raw": "1725 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-124002-agent1 with the perf-backing arm in place (1725 = 1719 baseline + 6 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/124002/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started."
+}

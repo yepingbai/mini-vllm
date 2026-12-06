@@ -15,6 +15,7 @@ import logging
 import time
 import uuid
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -22,8 +23,9 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
 import mini_vllm
+from mini_vllm.config import token_id_upper_bound
 from mini_vllm.engine.async_engine import AsyncLLMEngine
-from mini_vllm.sampling_params import SamplingParams
+from mini_vllm.sampling_params import SamplingParams, check_seed_overflow
 from mini_vllm.server.protocol import (
     ChatCompletionRequest,
     ChatMessage,
@@ -59,12 +61,68 @@ def _normalize_prompts(prompt) -> list:
     raise HTTPException(status_code=400, detail="prompt must be a string, token list or a list of them")
 
 
+def _model_vocab_size(engine) -> int | None:
+    """The embedding table's row count, or ``None`` when it cannot be trusted.
+
+    A prompt token id outside ``[0, vocab_size)`` passes the request schema as a
+    plain ``int`` and is only detected by ``F.embedding`` on the engine thread,
+    where the resulting ``IndexError`` kills the step loop and with it every
+    later request.  The bound must therefore be known before the engine sees the
+    prompt; an unknown bound fails closed instead of skipping the check.
+    """
+    try:
+        vocab_size = engine.config.vocab_size
+    except Exception:  # noqa: BLE001 - any failure means "cannot determine"
+        return None
+    if isinstance(vocab_size, bool) or not isinstance(vocab_size, int) or vocab_size <= 0:
+        return None
+    # The table is wider than the tokenizer on real checkpoints (Qwen3-0.6B: 151936
+    # rows vs 151669 named tokens), and an id in the gap embeds but decodes to ''.
+    try:
+        tokenizer = engine.tokenizer
+    except Exception:  # noqa: BLE001 - fall back to the table bound
+        tokenizer = None
+    return token_id_upper_bound(vocab_size, tokenizer)
+
+
+def _first_invalid_token_id(prompt: list[int], vocab_size: int) -> int | None:
+    """The first id in ``prompt`` that the embedding table cannot represent."""
+    for token_id in prompt:
+        if token_id < 0 or token_id >= vocab_size:
+            return token_id
+    return None
+
+
 def _unauthorized(detail: str = "invalid or missing API key") -> JSONResponse:
     return JSONResponse(
         status_code=401,
         content={"error": {"message": detail, "type": "invalid_request_error", "code": "invalid_api_key"}},
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+
+def _refuse_fatal_stream(engine) -> None:
+    """Refuse a fatal engine BEFORE the stream's status line is committed.
+
+    ``StreamingResponse`` sends its status line and headers before the first
+    body byte, so a check inside the event generator can only ever produce a
+    200 -- an empty-looking success for a request that will never be served.
+    Raising here, in the handler, keeps a fatal engine on the same code path as
+    the non-streaming refusal (``unhandled_error_handler`` below): one
+    ``server_error`` body whether the client asked for a stream or not.
+    """
+    if engine.is_fatal():
+        raise RuntimeError(f"engine is in a fatal state: {engine.fatal_error}")
+
+
+#: Routes that stay reachable without a credential while ``--api-key`` is set.
+#: ``/health`` must, because the probe that decides whether to restart the
+#: process cannot carry a bearer token.  Everything else -- including the
+#: framework's own ``/docs``, ``/redoc`` and ``/openapi.json`` -- is gated:
+#: a *guard* that only covers the ``/v1`` prefix is not a guard, it is a
+#: convention, and ``/metrics`` and ``/version`` leak the model name, the
+#: build and the traffic pattern to an anonymous caller.
+PUBLIC_PATHS = frozenset({"/health"})
 
 
 def _authorize(request: Request, api_key: str | None) -> bool:
@@ -113,17 +171,33 @@ def _build_sampling_params(
     raw_max_tokens = (
         body.effective_max_tokens if isinstance(body, ChatCompletionRequest) else body.max_tokens
     )
+    check_seed_overflow(body.seed, body.n)
     return SamplingParams(
         temperature=body.temperature,
         max_tokens=raw_max_tokens or default_max_tokens,
+        min_tokens=body.min_tokens,
         top_k=body.top_k,
         top_p=body.top_p,
         repetition_penalty=body.repetition_penalty,
+        seed=body.seed,
         ignore_eos=body.ignore_eos,
         stop=stop,
         stop_token_ids=stop_token_ids or [],
         skip_special_tokens=body.skip_special_tokens,
     )
+
+
+def _candidate_params(params: SamplingParams, j: int) -> SamplingParams:
+    """Candidate j of an ``n``-candidate request.
+
+    All candidates share one ``SamplingParams`` object; without a per-candidate
+    copy every sequence would carry the same seed and the ``n`` draws would
+    collapse into ``n`` copies of candidate 0.  ``seed + j`` keeps candidates
+    mutually distinct while remaining replayable.
+    """
+    if params.seed is None or j == 0:
+        return params
+    return replace(params, seed=params.seed + j)
 
 
 async def _collect(engine: AsyncLLMEngine, prompt, params: SamplingParams, request_id: str):
@@ -159,6 +233,25 @@ def create_app(
 ) -> FastAPI:
     max_model_len = int(engine.config.max_model_len)
 
+    # The key is an admission decision, not a default.  ``_authorize`` opens
+    # with ``if not api_key: return True``, so a falsy key -- most often an
+    # unset ``$MINI_VLLM_API_KEY`` that expanded to "" -- silently serves every
+    # ``/v1`` route unauthenticated instead of refusing to start.  The same
+    # function trims the client credential before comparing, so a padded key
+    # can never match any client: the server would 401 every request forever.
+    # Refuse both here, where the operator still sees the reason.
+    if api_key is not None:
+        if not api_key.strip():
+            raise ValueError(
+                "api_key must be a non-empty string; pass None to disable authentication"
+            )
+        if api_key != api_key.strip():
+            raise ValueError(
+                "api_key must not have leading or trailing whitespace: the client "
+                "credential is trimmed before comparison, so a padded key could "
+                "never authenticate any request"
+            )
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         logger.info("mini-vllm API server ready (model=%s, max_model_len=%d)", served_model_name, max_model_len)
@@ -180,12 +273,12 @@ def create_app(
     @app.middleware("http")
     async def log_requests(request: Request, call_next):
         start = time.perf_counter()
-        if request.url.path.startswith("/v1") and not _authorize(request, api_key):
+        if request.url.path not in PUBLIC_PATHS and not _authorize(request, api_key):
             response = _unauthorized()
         else:
             response = await call_next(request)
         elapsed = (time.perf_counter() - start) * 1000
-        if request.url.path != "/health":
+        if request.url.path not in PUBLIC_PATHS:
             logger.info("%s %s -> %d (%.1f ms)", request.method, request.url.path, response.status_code, elapsed)
         return response
 
@@ -202,7 +295,13 @@ def create_app(
 
     @app.get("/health")
     async def health():
-        return {"status": "ok", "uptime": round(time.time() - START_TIME, 1)}
+        uptime = round(time.time() - START_TIME, 1)
+        if engine.is_fatal():
+            return JSONResponse(
+                status_code=503,
+                content={"status": "error", "uptime": uptime, "detail": str(engine.fatal_error)},
+            )
+        return {"status": "ok", "uptime": uptime}
 
     @app.get("/version")
     async def version():
@@ -265,9 +364,13 @@ def create_app(
     # -------------------------------------------------------------- tokenizers
     @app.post("/v1/tokenize")
     async def tokenize(body: TokenizeRequest):
-        prompts = [body.prompt] if isinstance(body.prompt, str) else list(body.prompt)
+        batch = not isinstance(body.prompt, str)
+        prompts = list(body.prompt) if batch else [body.prompt]
         encoded = [tokenizer.encode(p, add_special_tokens=body.add_special_tokens) for p in prompts]
-        tokens = encoded[0] if len(encoded) == 1 else encoded
+        # The response shape follows the request shape, not the prompt count: a
+        # one-element batch must stay a batch, otherwise it is indistinguishable
+        # from the single-string form and a client iterating `tokens` gets ints.
+        tokens = encoded if batch else encoded[0]
         count = sum(len(ids) for ids in encoded)
         return {"count": count, "max_model_len": max_model_len, "tokens": tokens}
 
@@ -281,8 +384,37 @@ def create_app(
         prompts = _normalize_prompts(body.prompt)
         if not prompts:
             raise HTTPException(status_code=400, detail="prompt must not be empty")
+        token_prompts = [prompt for prompt in prompts if isinstance(prompt, list)]
+        vocab_size = _model_vocab_size(engine) if token_prompts else None
+        if token_prompts and vocab_size is None:
+            # Without the vocabulary bound the ids cannot be checked, and one
+            # unchecked id is fatal to the whole engine; refuse the request.
+            return error_response(
+                500,
+                "cannot validate prompt token ids: the model vocabulary size is unavailable",
+                type_="server_error",
+            )
         for prompt in prompts:
+            if isinstance(prompt, list):
+                bad_id = _first_invalid_token_id(prompt, vocab_size)
+                if bad_id is not None:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=(
+                            f"prompt token id {bad_id} is outside the model vocabulary "
+                            f"[0, {vocab_size})"
+                        ),
+                    )
             length = len(prompt) if isinstance(prompt, list) else len(tokenizer.encode(prompt))
+            # A zero-token prompt can only fail later, inside the engine, after
+            # StreamingResponse has already sent a 200 status line.  Refuse it
+            # here instead, with the engine's own message, so both transports
+            # answer identically.
+            if length == 0:
+                raise HTTPException(
+                    status_code=400,
+                    detail="prompt must contain at least one token",
+                )
             if length >= max_model_len:
                 raise HTTPException(
                     status_code=400,
@@ -296,22 +428,27 @@ def create_app(
         include_usage = bool((body.stream_options or {}).get("include_usage"))
         # `n` candidates per prompt; the choice index is prompt_index * n + candidate.
         jobs = [
-            (i * body.n + j, prompt, f"{request_id}-{i}-{j}")
+            (i * body.n + j, prompt, f"{request_id}-{i}-{j}", _candidate_params(params, j))
             for i, prompt in enumerate(prompts)
             for j in range(body.n)
         ]
 
         if body.stream:
+            _refuse_fatal_stream(engine)
             return StreamingResponse(
-                _stream_completions(engine, jobs, params, request_id, model_name, created, include_usage),
+                _stream_completions(
+                    engine, jobs, request_id, model_name, created, include_usage, body.n
+                ),
                 media_type="text/event-stream",
                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
             )
 
-        results = await asyncio.gather(*[_collect(engine, prompt, params, rid) for _, prompt, rid in jobs])
+        results = await asyncio.gather(
+            *[_collect(engine, prompt, p, rid) for _, prompt, rid, p in jobs]
+        )
         choices = []
         prompt_tokens = completion_tokens = 0
-        for (index, _, _), result in zip(jobs, results):
+        for (index, _, _, _), result in zip(jobs, results):
             completion = result.outputs[0]
             choices.append(
                 {
@@ -337,12 +474,18 @@ def create_app(
             },
         }
 
-    async def _stream_completions(engine, jobs, params, request_id, model_name, created, include_usage):
+    async def _stream_completions(
+        engine, jobs, request_id, model_name, created, include_usage, n
+    ):
         queue: asyncio.Queue = asyncio.Queue()
+        # Per-choice usage, aggregated once at the end: OpenAI streams a single
+        # extra chunk (before [DONE]) whose usage covers the whole request, so
+        # the prompt is billed once per prompt no matter how many choices ran.
+        usages: dict[int, object] = {}
 
-        async def worker(index: int, prompt, rid: str):
+        async def worker(index: int, prompt, rid: str, p: SamplingParams):
             try:
-                async for output in engine.generate(prompt, params, rid):
+                async for output in engine.generate(prompt, p, rid):
                     await queue.put((index, output))
             except BaseException as exc:  # noqa: BLE001 - surfaced to the client
                 await queue.put((index, exc))
@@ -359,6 +502,12 @@ def create_app(
                     continue
                 if isinstance(output, BaseException):
                     yield _sse({"error": {"message": str(output), "type": "engine_error"}})
+                    if engine.is_fatal():
+                        # The sequence can never finish: stop here so the client
+                        # gets one error frame and NO success terminator.  A
+                        # per-request error on a live engine (140620's rejected
+                        # prompt) must keep streaming its siblings to [DONE].
+                        return
                     continue
                 completion = output.outputs[0]
                 delta = completion.delta
@@ -377,19 +526,29 @@ def create_app(
                     }
                 )
                 if output.finished and include_usage:
-                    yield _sse(
-                        {
-                            "id": request_id,
-                            "object": "text_completion",
-                            "created": created,
-                            "model": model_name,
-                            "choices": [],
-                            "usage": _usage_dict(output.usage),
-                        }
-                    )
+                    usages[index] = output.usage
         finally:
             for task in tasks:
                 task.cancel()
+        if include_usage and usages:
+            prompt_tokens = sum(
+                usage.prompt_tokens for index, usage in usages.items() if index % n == 0
+            )
+            completion_tokens = sum(usage.completion_tokens for usage in usages.values())
+            yield _sse(
+                {
+                    "id": request_id,
+                    "object": "text_completion",
+                    "created": created,
+                    "model": model_name,
+                    "choices": [],
+                    "usage": {
+                        "prompt_tokens": prompt_tokens,
+                        "completion_tokens": completion_tokens,
+                        "total_tokens": prompt_tokens + completion_tokens,
+                    },
+                }
+            )
         yield _sse("[DONE]")
 
     # ----------------------------------------------------------- chat interface
@@ -422,6 +581,7 @@ def create_app(
         include_usage = bool((body.stream_options or {}).get("include_usage"))
 
         if body.stream:
+            _refuse_fatal_stream(engine)
             return StreamingResponse(
                 _stream_chat(engine, prompt_ids, body.n, params, request_id, model_name, created, include_usage),
                 media_type="text/event-stream",
@@ -429,7 +589,10 @@ def create_app(
             )
 
         results = await asyncio.gather(
-            *[_collect(engine, prompt_ids, params, f"{request_id}-{j}") for j in range(body.n)]
+            *[
+                _collect(engine, prompt_ids, _candidate_params(params, j), f"{request_id}-{j}")
+                for j in range(body.n)
+            ]
         )
         choices = []
         completion_tokens = 0
@@ -472,10 +635,13 @@ def create_app(
 
         yield chunk(0, {"role": "assistant", "content": ""})
         queue: asyncio.Queue = asyncio.Queue()
+        usages: dict[int, object] = {}
 
         async def worker(index: int):
             try:
-                async for output in engine.generate(prompt_ids, params, f"{request_id}-{index}"):
+                async for output in engine.generate(
+                    prompt_ids, _candidate_params(params, index), f"{request_id}-{index}"
+                ):
                     await queue.put((index, output))
             except BaseException as exc:  # noqa: BLE001 - surfaced to the client
                 await queue.put((index, exc))
@@ -492,6 +658,10 @@ def create_app(
                     continue
                 if isinstance(output, BaseException):
                     yield _sse({"error": {"message": str(output), "type": "engine_error"}})
+                    if engine.is_fatal():
+                        # Same rule as the completions sibling: a dead engine is
+                        # terminal, a rejected request on a live engine is not.
+                        return
                     continue
                 completion = output.outputs[0]
                 if not output.finished:
@@ -502,16 +672,38 @@ def create_app(
                     yield chunk(index, {"content": completion.delta})
                 yield chunk(index, {}, completion.finish_reason)
                 if include_usage:
-                    yield chunk(index, {}, None, _usage_dict(output.usage))
+                    usages[index] = output.usage
         finally:
             for task in tasks:
                 task.cancel()
+        if include_usage and usages:
+            # OpenAI/vLLM shape: one extra chunk right before [DONE], with
+            # ``choices == []`` and usage for the whole request (the prompt is
+            # billed once, not once per choice).
+            prompt_tokens = usages[min(usages)].prompt_tokens
+            completion_tokens = sum(usage.completion_tokens for usage in usages.values())
+            yield _sse(
+                {
+                    "id": request_id,
+                    "object": "chat.completion.chunk",
+                    "created": created,
+                    "model": model_name,
+                    "choices": [],
+                    "usage": {
+                        "prompt_tokens": prompt_tokens,
+                        "completion_tokens": completion_tokens,
+                        "total_tokens": prompt_tokens + completion_tokens,
+                    },
+                }
+            )
         yield _sse("[DONE]")
 
     # ------------------------------------------------------------------- errors
     # OpenAI clients expect `{"error": {...}}` bodies, so every 4xx is shaped alike.
-    def error_response(status_code: int, message: str, code: str | None = None) -> JSONResponse:
-        error = {"message": message, "type": "invalid_request_error"}
+    def error_response(
+        status_code: int, message: str, code: str | None = None, type_: str = "invalid_request_error"
+    ) -> JSONResponse:
+        error = {"message": message, "type": type_}
         if code:
             error["code"] = code
         return JSONResponse(status_code=status_code, content={"error": error})
@@ -523,6 +715,15 @@ def create_app(
     @app.exception_handler(HTTPException)
     async def http_error_handler(request: Request, exc: HTTPException):
         return error_response(exc.status_code, str(exc.detail))
+
+    @app.exception_handler(Exception)
+    async def unhandled_error_handler(request: Request, exc: Exception):
+        # A dead engine is not the client's fault, so it must not be reported as
+        # invalid_request_error: OpenAI clients branch on `error.type`, and a
+        # fatal RuntimeError used to leave Starlette's plain-text 500 with no
+        # error object at all. Streaming already emits a typed engine_error.
+        logger.exception("unhandled error serving %s %s", request.method, request.url.path)
+        return error_response(500, "internal server error", type_="server_error")
 
     @app.exception_handler(RequestValidationError)
     async def validation_error_handler(request: Request, exc: RequestValidationError):

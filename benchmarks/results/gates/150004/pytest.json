@@ -1,0 +1,18 @@
+{
+ "passed": 1081,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1076,
+ "summary": "1081 passed, 1 warning in 39.72s",
+ "raw": "1081 passed, 1 warning in 39.72s",
+ "command": "python3 -m pytest -q",
+ "new_tests": [
+  "tests/test_prelease_refusal_before_commit.py::test_history_violation_refuses_before_any_git_write",
+  "tests/test_prelease_refusal_before_commit.py::test_registry_violation_refuses_before_any_git_write",
+  "tests/test_prelease_refusal_before_commit.py::test_a_clean_run_still_commits_and_pushes",
+  "tests/test_prelease_refusal_before_commit.py::test_refusal_block_is_above_the_commit_block",
+  "tests/test_prelease_refusal_before_commit.py::test_the_script_still_calls_main_when_executed"
+ ],
+ "note": "Full suite on the patched prerelease tree: 1081 passed, 0 failed, 0 errors -- the base commit's 1076 plus five new cases. Red-first: with the base scripts/prelease_publish.py swapped in the same file gives '3 failed / 1 passed' (both blocking-refusal cases record add/commit/push before exiting 1, and the source-order pin sees the decision below the write); the landed tree gives 5 passed, including a --help subprocess check that the __main__ trailer still calls main(). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

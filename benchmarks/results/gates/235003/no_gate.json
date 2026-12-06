@@ -1,0 +1,48 @@
+{
+ "cycle": "235003",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-235003-agent1",
+ "base_sha": "a5e7161",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a frozen metrics.csv must label, unit and direct each case as itself",
+ "one_variable": "whether the label/unit/note columns of versions/vNNN/metrics.csv are bound to the case each row names, or trusted because the writer typed them -- four tests, no measurement.",
+ "reason": "A13 binds the numbers in versions/vNNN/metrics.csv and leaves the three columns that say what they mean unread. A43 reads case, label, unit and note in every bundle and requires each row to match its canonical identity, with prefill_512's ratio direction (baseline/candidate) the concrete stake. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "235003-metrics-identity"
+  ],
+  "approved": "235003-metrics-identity",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/235003/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_metrics_identity.py",
+  "benchmarks/results/gates/235003/proposals_decision.json",
+  "benchmarks/results/gates/235003/pytest.json",
+  "benchmarks/results/gates/235003/no_gate.json",
+  ".orchestrator/proposals/235003/",
+  "benchmarks/ledger/235003.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/235003/pytest.json",
+  "baseline": 1616,
+  "passed": 1620,
+  "failed": 0,
+  "delta": 4,
+  "raw": "1620 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-235003-agent1 with the metrics-identity arm in place (1620 = 1616 baseline + 4 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/235003/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether a frozen metrics.csv says what its own numbers are. A13's payload arm binds baseline, candidate and ratio_vs_baseline in versions/vNNN/metrics.csv against the manifest, so the numbers are cross-checked -- but the three columns that carry their meaning, label, unit and note, were read by nothing. A43 binds each row's case to its canonical identity: decode_b1 is 'B1 decode' in tok/s higher_is_better, decode_b8 is 'B8 decode' in tok/s higher_is_better, and prefill_512 is 'prefill 512 TTFT' in ms lower_is_better, because that column prints the ratio baseline/candidate. A row that told a reader to read a TTFT ratio as higher-is-better would turn a regression into an improvement; a tok/s column relabelled ms would put milliseconds under a throughput header. The bundle is frozen at accept time, so such a mistake ships. Measured after publish, on 437 rows: 20 artifacts state a row count, 20 compared with the archive order, 16 matched, 4 reported and 0 unresolved; metrics-identity 11 bundles, 99 values compared with the case each row names, 99 matched, 0 unreadable. The four WARNs are the ones this arm's predecessor already reported (205005, 220003-r2, 232400, 233455) and are unchanged by this cycle. Honest boundary: A43 reads the seven columns of metrics.csv, not the rest of a bundle's prose; a case the arm does not know, a missing column or an unparseable file counts unreadable rather than passing, and a duplicated decode_b8 row (the writer emits one when pooled and single-request measurements both exist) is judged on every row printed. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

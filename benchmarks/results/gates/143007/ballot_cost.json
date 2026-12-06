@@ -1,0 +1,84 @@
+{
+ "caveat": "single draw (m=1); combining independent draws needs the rule PROPOSAL_GATE_CALIBRATION describes and is not costed here",
+ "cv_clear_all_fields": 0.4545,
+ "cv_clear_decision_fields": 0.8182,
+ "draw_seconds": 200.0,
+ "known_false_accept_under_D": {
+  "draw": "111224",
+  "note": "recorded A/A draw whose only refusal reason is decode_b1 baseline ttft_cv; accepted at bar 1.030 under rule D (141004)",
+  "pi": 1.0316
+ },
+ "options": [
+  {
+   "bar": 1.03,
+   "cv_clear": 0.4545,
+   "cycle_cost_minutes_for_3pct": 14.7,
+   "cycles_per_landing_2pct": 9.23,
+   "cycles_per_landing_3pct": 4.4,
+   "false_accepts_per_100_draws": 0.74,
+   "id": "A",
+   "land_rate_true_2pct": 0.1083,
+   "land_rate_true_3pct": 0.2272,
+   "name": "status quo: bar 1.030, CV on all fields",
+   "p_pass_true_2pct": 0.2383,
+   "p_pass_true_3pct": 0.5
+  },
+  {
+   "bar": 1.02,
+   "cv_clear": 0.4545,
+   "cycle_cost_minutes_for_3pct": 9.6,
+   "cycles_per_landing_2pct": 4.4,
+   "cycles_per_landing_3pct": 2.89,
+   "false_accepts_per_100_draws": 3.51,
+   "id": "B",
+   "land_rate_true_2pct": 0.2272,
+   "land_rate_true_3pct": 0.3462,
+   "name": "bar 1.020, CV on all fields",
+   "p_pass_true_2pct": 0.5,
+   "p_pass_true_3pct": 0.7617
+  },
+  {
+   "bar": 1.015,
+   "cv_clear": 0.4545,
+   "cycle_cost_minutes_for_3pct": 8.6,
+   "cycles_per_landing_2pct": 3.44,
+   "cycles_per_landing_3pct": 2.57,
+   "false_accepts_per_100_draws": 6.49,
+   "id": "C",
+   "land_rate_true_2pct": 0.2904,
+   "land_rate_true_3pct": 0.3896,
+   "name": "bar 1.015, CV on all fields",
+   "p_pass_true_2pct": 0.639,
+   "p_pass_true_3pct": 0.8572
+  },
+  {
+   "bar": 1.03,
+   "cv_clear": 0.8182,
+   "cycle_cost_minutes_for_3pct": 8.1,
+   "cycles_per_landing_2pct": 5.13,
+   "cycles_per_landing_3pct": 2.44,
+   "false_accepts_per_100_draws": 1.34,
+   "id": "D",
+   "land_rate_true_2pct": 0.195,
+   "land_rate_true_3pct": 0.4091,
+   "name": "bar 1.030, CV only on decision fields",
+   "p_pass_true_2pct": 0.2383,
+   "p_pass_true_3pct": 0.5
+  },
+  {
+   "bar": 1.02,
+   "cv_clear": 0.8182,
+   "cycle_cost_minutes_for_3pct": 5.3,
+   "cycles_per_landing_2pct": 2.44,
+   "cycles_per_landing_3pct": 1.6,
+   "false_accepts_per_100_draws": 6.32,
+   "id": "E",
+   "land_rate_true_2pct": 0.4091,
+   "land_rate_true_3pct": 0.6232,
+   "name": "bar 1.020, CV only on decision fields",
+   "p_pass_true_2pct": 0.5,
+   "p_pass_true_3pct": 0.7617
+  }
+ ],
+ "sigma_pi_pct": 1.405
+}

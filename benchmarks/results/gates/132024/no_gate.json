@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "132024-gate-measure-symmetry",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "e1485f66",
+ "branch": "bench-dev-improved-132024-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_measure_symmetry.py",
+  "README.md",
+  "benchmarks/results/gates/132024/no_gate.json",
+  "benchmarks/results/gates/132024/proposals_decision.json",
+  "benchmarks/results/gates/132024/pytest.json",
+  ".orchestrator/proposals/132024/",
+  "benchmarks/ledger/132024.json"
+ ],
+ "cycle": "132024",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "a gate stores each case twice, once per side, and divides one view by the other, but nothing asked whether the two views were measured alike; a candidate block that lost a vector or a baseline that kept an extra sample would still pass every per-field arm. 207 case pairs read, 1863 field names compared, 0 one-sided.",
+ "one_variable": "one variable: the baseline and the candidate block of one measured case must carry the same field names. A201 reads every metrics[case] of every gate comparison.json, requires the two views to be objects, and names the fields that exist on one side only. A case missing a view is not a claim. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "132024-gate-measure-symmetry",
+  "filed": [
+   "132024-gate-measure-symmetry"
+  ],
+  "record": "benchmarks/results/gates/132024/proposals_decision.json"
+ },
+ "reason": "one variable: the baseline and the candidate block of one measured case must carry the same field names. A201 reads every metrics[case] of every gate comparison.json, requires the two views to be objects, and names the fields that exist on one side only. A case missing a view is not a claim. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/132024/pytest.json",
+  "baseline": 2961,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A201 (a case's two measurement views must record the same fields); the rest of the archive is unchanged.",
+  "passed": 2973,
+  "raw": "2973 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_gate_measure_symmetry.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

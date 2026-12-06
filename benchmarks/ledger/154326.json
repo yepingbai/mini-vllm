@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "run_id": "154326",
+  "created_at": "2026-11-30T15:51:18+0800",
+  "branch": "bench-dev-improved-154326-agent1",
+  "proposal_id": "sched-154326-block-size-one-decode-block",
+  "agent": "agent1",
+  "tl_approval": "sched-154326-block-size-one-decode-block",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "gate-inert correctness landing: block_size 1 now allocates one KV block per decode token (BlockManager._needs_new_block), so a legal config stops raising IndexError with prefix caching on and stops silently overwriting the previous token's KV with it off. The gate pins block_size 32 with 128/512-token prompts where the new predicate is identical to the old one, so no gate was burned.",
+  "notes": "Cycle 154326, gate-inert, no gate burned. Lands sched-154326, the defect ledger 153137 queued as first taker: kvcache_block_size=1 is legal but can_append/may_append tested `len(seq) % block_size == 1`, which is never true at block_size 1, so the block table froze at the prompt length. Prefix caching on -> IndexError at block_manager.py:161 via scheduler.py:164; off -> prepare_decode's slot stays pinned at the last prompt block and every decode token silently overwrites the previous token's KV (tiny-model probe: pre-fix [15,25,80,67,80,67] vs greedy HF [15,50,21,15,21,80]; prefix-on raised). Fix: BlockManager._needs_new_block(seq) = len(seq.block_table) < (len(seq)-1)//block_size + 1, used by both call sites; exhaustive-equivalent to the modulo for bs 2..256 x n 1..4000 (1.02M states) and 240 real BlockManager cells, and it also removes the modulo's one-block over-allocation at prompt lengths 1 mod bs. Test: tests/test_block_manager.py::test_block_size_one_allocates_one_block_per_decode_token, parametrized over prefix caching (408 -> 410 from the observed run); bite 2 failed / 13 passed with only block_manager.py reverted, 15 passed restored, suite 410 passed in 11.14 s.\nSix of eight lanes returned. sched approved (landed). doc-154326 is the highest-severity runner-up and is DEFERRED, not rejected: a checkpoint holding only mlp.gate_proj.weight currently LOADS with no exception and no warning while rows 8:16 of gate_up_proj keep torch.empty() garbage -- silent numeric corruption that reaches logits. Two corrections to the old recipe: an already-fused key raises AttributeError on 'gate_gate_up_proj' (because 'up_proj' matches first and str.replace mangles the name) rather than a shape error at weight_loader, so the 'silent gate/up swap' path is unreachable; and /tmp/lin145/loader.diff fails both required assertions, so it must not be pasted as-is. A hardened patch is verified drop-in at /tmp/doc154326/loader_v2.py (412 passed with its 4 tests). meth-154326 supplies the best next supplement: 0 of 65 ledger entries carry the provenance key that run_gate.py:468-475 computes and record_ledger.py:131-134 claims to persist (premise correction: the archived comparisons lack it only because they predate 5a11d95). lin-154326 abstained with a hard number and no timing claim (loadavg 3.17): best-end composition of the two best surviving bit-exact levers is 1.0295 vs the 1.03 bar, single-variable maximum is 1.0141-1.0145, and the bar needs a uniform 5.27-5.91% GEMM speedup. attn-154326 found the lane closed and added a load-independent result -- preemption/recompute is bit-exact across plain, chunked and prefix-cache-reuse shapes (0/160 token diffs) -- plus the warning that the obvious token-level preemption pin is toothless because allocate() re-derives num_cached_tokens. mem-154326 ran 1920 + 43940-step allocator fuzzes with a shadow slot->token oracle (0 failures) and recorded, not proposed, that identical prompts admitted in the same prefill pass do not share prefix blocks.\ncorr-154326 and samp-154326 did not return before the landing deadline; no proposal from either was used.\nDeferred queue: doc loader shard integrity, meth provenance, the still-undefined gate-inert landing path (needs TL acknowledgement -- RELEASE_STANDARD.md is TL-protected), record_ledger.py G6_merge hardcoded False, G4-FLOOR-1, README.md:17 config-stage KV validation, CLOSED_DOORS.md:80,82,84,116 and TEAM_PROTOCOL.md:157 / RELEASE_STANDARD.md:135,217 stale line refs, linear.py:42-43 stale head-at-M=1 comment, the preemption KV-content pin, and the intra-batch prefix-sharing protocol change.\nmain untouched at 882232a.",
+  "kind": "no_gate",
+  "config": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/154326/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

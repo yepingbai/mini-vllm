@@ -1,0 +1,50 @@
+{
+ "cycle": "025204",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-025204-agent1",
+ "base_sha": "c93c3ab",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "none -- no lane survived measurement inside the timebox",
+ "one_variable": "none built. Three candidate lanes were measured and each turned out to be already bound or to be noise.",
+ "reason": "construction timeout: no proposal was approved and no code was written. Measured and refused, in order: (1) a frozen version's manifest against the ledger row its run_id names -- 11 bundles agree on decision, perf_index, accuracy string, proposal_id and ledger_entry, and A13 already binds the copied scalars; (2) 'every accepted row ships a bundle' -- 11 accepted rows and 11 bundles are the same set and check_release_state.py re-derives the counts, so both directions are bound; (3) a frozen bundle's cumulative multiplier against the product of the accepted indexes -- equal to the last digit for all 11 and already bound by A13/A22; (4) requiring a ledger row to state a reason -- 99 of 454 rows (71 modern) state none, so the arm would only add 99 advisories about rows that cannot be repaired.",
+ "proposals": {
+  "filed": [],
+  "approved": null,
+  "approved_round": null,
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "version-manifest-row",
+   "accepted-row-needs-bundle",
+   "cumulative-product",
+   "ledger-row-reason"
+  ],
+  "record": "benchmarks/results/gates/025204/proposals_decision.json"
+ },
+ "changed_files": [
+  "benchmarks/results/gates/025204/proposals_decision.json",
+  "benchmarks/results/gates/025204/pytest.json",
+  "benchmarks/results/gates/025204/no_gate.json",
+  ".orchestrator/proposals/025204/",
+  "benchmarks/ledger/025204.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/025204/pytest.json",
+  "baseline": 1684,
+  "passed": 1684,
+  "failed": 0,
+  "delta": 0,
+  "raw": "1684 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-025204-agent1: 1684 passed, unchanged from 024003 -- this cycle wrote no code, only artifacts."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "No code was written at all this cycle: git status --porcelain shows only benchmarks/results/gates/025204/, .orchestrator/ and (after publish) the regenerated derived artifacts and the ledger row. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Construction timeout, recorded honestly. The cycle spent its window measuring four candidate release-safety lanes and each one died on measurement rather than on taste: the manifest/ledger pairing A13 already owns, the accepted-set/bundle identity check_release_state.py already derives, the cumulative product which is exact and bound by A13/A22, and the row-reason arm which would only add 99 advisories about immutable rows. No construction commit exists, so per the timebox the cycle stops construction and records a timeout instead of landing a duplicate or noisy arm. Archive unchanged: 454 rows, 77 advisories, 0 errors, check_evidence RESULT: PASS; suite 1684 passed as on the previous cycle. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

@@ -1,0 +1,7 @@
+{
+ "passed": 668,
+ "failed": 0,
+ "raw": "668 passed, 1 warning in 18.29s",
+ "baseline": 660,
+ "note": "full suite on branch bench-dev-improved-005237-agent1 after making scripts/check_evidence.py resolve changed_files citations of gate/ledger artifacts (A6-changed-file-missing); 8 new tests in tests/test_check_evidence.py (29 in file, up from 21). Threshold-free: no case count, perf bar, accuracy bar, round/reps/max-cv or benchmarks/golden/ change. Negative control: the same test file run against the unpatched script gives 6 failed / 23 passed, and 29 passed against the patched one. Validator-only, so the gate was not invoked and perf_index is recorded 1.0."
+}

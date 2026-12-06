@@ -1,0 +1,44 @@
+{
+ "run_id": "005001",
+ "cycle": "005001",
+ "branch": "bench-dev-improved-005001-agent1",
+ "base_sha": "b51db3e",
+ "lane_count": 1,
+ "filed": [
+  "005001-registry-ledger-digest"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "005001-registry-ledger-digest",
+  "kind": "release-safety",
+  "single_variable": "whether the ledger_digest a committed benchmarks/results/gate_registry.json carries is re-derived from the ledger bytes as committed, or trusted because the tool that wrote it can re-derive it",
+  "why": "The registry is a derived artifact and the only published table that says, per cycle, whether a gate was measured, what it decided and whether the row contradicts itself. Its own statement of which archive it summarises is ledger_digest: a SHA-256 over (filename, bytes) of every ledger row. check_evidence -- the independent gate -- never opened the file. The only thing that re-read the pin was gate_registry.py --check, i.e. the writer re-deriving its own substitution, so a registry left behind by a ledger that gained a row keeps its old digest and every published table stays one row short with no reader noticing.",
+  "tl_approval": "approved as the cycle's single construction; the registry is the one published table check_evidence never opened, and the digest is the claim that binds it to the archive.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_registry_digest.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 4,
+   "predicate": "for benchmarks/results/gate_registry.json: its ledger_digest must equal sha256 over (filename, NUL, bytes, NUL) of every benchmarks/ledger/*.json in sorted order, recomputed from the ledger as committed; an absent or unparseable registry counts unreadable rather than accused",
+   "archive": "1 registry, 1 value compared with the ledger bytes, 1 matched, 0 unreadable; version-dashboard unchanged at 9969/9969; check_evidence RESULT: PASS, 0 errors, 21 warnings (unchanged)"
+  }
+ },
+ "carried": {
+  "bundle-freeze-mechanism": "A41 can only report: a bundle is frozen at accept time.",
+  "metrics-identity-frozen": "A43 cannot repair a bundle it reports for the same reason.",
+  "artifact-prose-unread": "A42 reads one sentence pattern; other prose in an artifact stays unread.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+  "rowclaim-immutable": "A42 can only WARN: ledger rows are immutable.",
+  "snapshot-vs-archive": "A39 binds a frozen snapshot to the rows the ledger holds now; a bundle and the ledger corrupted identically still passes.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant.",
+  "registry-beyond-digest": "A44 pins the registry's digest, not its per-row status tallies or its markdown page.",
+  "empty-reason-rows": "85 of 440 rows carry no reason at all, so the reason arm only proves the page printed nothing."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

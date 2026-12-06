@@ -1,0 +1,56 @@
+{
+ "approved_proposal": "a cell's stored ratio must be the ratio of the arms beside it",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "3d3ffc7",
+ "branch": "bench-dev-improved-012001-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "README.md",
+  "tests/test_check_evidence_cell_ratio.py",
+  "benchmarks/results/gates/012001-r2/proposals_decision.json",
+  "benchmarks/results/gates/012001-r2/pytest.json",
+  "benchmarks/results/gates/012001-r2/no_gate.json",
+  ".orchestrator/proposals/012001-r2/",
+  "benchmarks/ledger/012001-r2.json"
+ ],
+ "cycle": "012001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: every stored case ratio re-divides from its own two arms -- 207 cells, 207 re-divided, 0 contradicted.",
+ "one_variable": "whether comparison.json metrics.<case>.ratio_tok_s (and ratio_ttft_base_over_candidate for prefill) equals the direction-correct division of the baseline and candidate scalars in the same cell: the stored ratio is the only part of a cell the index uses -- A65 divides those three numbers into perf_index and the round rows, and A128/A129 keep each scalar honest against its own sample -- but nothing joins the ratio to the arms it was formed from, so a ratio that was edited, or copied with the arms from another case, hands A65 a self-consistent product of the wrong ratios and the index, the rounds and the decision all agree with a ratio neither arm supports. The arm re-divides the two scalars in run_gate.case_ratio's direction; 207 case cells store a ratio, 207 re-divided, 0 contradicted; 8 tests; no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "012001-r2-cell-ratio",
+  "approved_round": "release-safety",
+  "filed": [
+   "012001-r2-cell-ratio"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "the index from the stored ratios, per round and pooled: already owned by A65.",
+   "the scalars against their own samples: landed in 002006 (A128), 003003 (A129).",
+   "the two vectors of a cell against each other: landed in 011001-r2 (A133).",
+   "comparison.json's top-level perf_index from its pooled ratios: already inside A65's second half.",
+   "a gate reason quoting a per-case ratio: measured, only 3 archived gate.json name one, too few to be a lane this cycle.",
+   "test_suite.delta against passed-baseline: already owned by A48.",
+   "comparison.json's out_tok_s: measured, no closed form reproduces it in any archived comparison."
+  ],
+  "record": "benchmarks/results/gates/012001-r2/proposals_decision.json"
+ },
+ "reason": "whether comparison.json metrics.<case>.ratio_tok_s (and ratio_ttft_base_over_candidate for prefill) equals the direction-correct division of the baseline and candidate scalars in the same cell: the stored ratio is the only part of a cell the index uses -- A65 divides those three numbers into perf_index and the round rows, and A128/A129 keep each scalar honest against its own sample -- but nothing joins the ratio to the arms it was formed from, so a ratio that was edited, or copied with the arms from another case, hands A65 a self-consistent product of the wrong ratios and the index, the rounds and the decision all agree with a ratio neither arm supports. The arm re-divides the two scalars in run_gate.case_ratio's direction; 207 case cells store a ratio, 207 re-divided, 0 contradicted; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/012001-r2/pytest.json",
+  "baseline": 2288,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-012001-r2-agent1 with the cell-ratio arm in place (2296 = 2288 baseline, which already carries A77-A133, + 8 new tests).",
+  "passed": 2296,
+  "raw": "2296 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched scripts/check_evidence.py and one new test file; the only other edit is one README number, which A119 requires to follow the collected count. git status --porcelain otherwise shows this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

@@ -1,0 +1,237 @@
+{
+ "cycle": "075006",
+ "question": "can a cycle land source code with no gate, and what does the ledger call it?",
+ "prerelease_head": "f2156e39f34208c8ac2f94ba4b960cbdd007d160",
+ "summary": {
+  "ledger_rows_scanned": 288,
+  "rows_with_release_commit": 13,
+  "rows_whose_release_commit_touched_timed_path": 12,
+  "no_gate_rows_that_changed_the_timed_path": 10
+ },
+ "timed_path_landers": [
+  {
+   "run_id": "142146",
+   "kind": null,
+   "decision": "rejected",
+   "landed_release_commits": [
+    {
+     "commit": "1268106",
+     "subject": "release: 142146 stream include_usage whole-request chunk on both SSE surfaces (rejected cycle, no gate)",
+     "files": 13,
+     "timed_path_dirs": [
+      "mini_vllm/"
+     ],
+     "timed_files": [
+      "mini_vllm/server/api_server.py"
+     ]
+    }
+   ]
+  },
+  {
+   "run_id": "143001",
+   "kind": null,
+   "decision": "rejected",
+   "landed_release_commits": [
+    {
+     "commit": "0b7dcbf",
+     "subject": "release: 143001 top_k=0 normalisation + min_tokens wiring, docs errata (rejected cycle, no gate)",
+     "files": 17,
+     "timed_path_dirs": [
+      "mini_vllm/"
+     ],
+     "timed_files": [
+      "mini_vllm/sampling_params.py",
+      "mini_vllm/server/api_server.py",
+      "mini_vllm/server/protocol.py"
+     ]
+    }
+   ]
+  },
+  {
+   "run_id": "144001",
+   "kind": "no_gate",
+   "decision": "rejected",
+   "landed_release_commits": [
+    {
+     "commit": "5a11d95",
+     "subject": "release: 144001 record gate acceptance function + provenance (rejected cycle, no gate)",
+     "files": 12,
+     "timed_path_dirs": [
+      "scripts/"
+     ],
+     "timed_files": [
+      "scripts/run_gate.py"
+     ]
+    }
+   ]
+  },
+  {
+   "run_id": "145008",
+   "kind": "no_gate",
+   "decision": "rejected",
+   "landed_release_commits": [
+    {
+     "commit": "2b00739",
+     "subject": "release: 145008 validate KV pool at config and admit prompts at the engine boundary (rejected cycle, no gate)",
+     "files": 17,
+     "timed_path_dirs": [
+      "mini_vllm/"
+     ],
+     "timed_files": [
+      "mini_vllm/config.py",
+      "mini_vllm/engine/llm_engine.py",
+      "mini_vllm/engine/model_runner.py",
+      "mini_vllm/engine/scheduler.py"
+     ]
+    }
+   ]
+  },
+  {
+   "run_id": "150354",
+   "kind": "no_gate",
+   "decision": "rejected",
+   "landed_release_commits": [
+    {
+     "commit": "2cb469b",
+     "subject": "release: 150354 fail fast when the async engine step thread dies (rejected cycle, no gate)",
+     "files": 9,
+     "timed_path_dirs": [
+      "mini_vllm/"
+     ],
+     "timed_files": [
+      "mini_vllm/engine/async_engine.py",
+      "mini_vllm/server/api_server.py"
+     ]
+    }
+   ]
+  },
+  {
+   "run_id": "151152",
+   "kind": "no_gate",
+   "decision": "rejected",
+   "landed_release_commits": [
+    {
+     "commit": "7fd94db",
+     "subject": "release: 151152 enforce max_num_seqs across mid-run arrivals (rejected cycle, no gate)",
+     "files": 7,
+     "timed_path_dirs": [
+      "mini_vllm/"
+     ],
+     "timed_files": [
+      "mini_vllm/engine/scheduler.py"
+     ]
+    }
+   ]
+  },
+  {
+   "run_id": "152002",
+   "kind": "no_gate",
+   "decision": "rejected",
+   "landed_release_commits": [
+    {
+     "commit": "57524e8",
+     "subject": "release: 152002 keep eos/stop out of the completion while min_tokens is unmet (rejected cycle, no gate)",
+     "files": 9,
+     "timed_path_dirs": [
+      "mini_vllm/"
+     ],
+     "timed_files": [
+      "mini_vllm/engine/model_runner.py",
+      "mini_vllm/layers/sampler.py"
+     ]
+    }
+   ]
+  },
+  {
+   "run_id": "153137",
+   "kind": "no_gate",
+   "decision": "rejected",
+   "landed_release_commits": [
+    {
+     "commit": "86ab177",
+     "subject": "release: 153137 let a client disconnect abort its sequence (rejected cycle, no gate)",
+     "files": 8,
+     "timed_path_dirs": [
+      "mini_vllm/"
+     ],
+     "timed_files": [
+      "mini_vllm/engine/async_engine.py"
+     ]
+    }
+   ]
+  },
+  {
+   "run_id": "154326",
+   "kind": "no_gate",
+   "decision": "rejected",
+   "landed_release_commits": [
+    {
+     "commit": "42627ed",
+     "subject": "release: 154326 give block_size 1 one KV block per decode token (rejected cycle, no gate)",
+     "files": 7,
+     "timed_path_dirs": [
+      "mini_vllm/"
+     ],
+     "timed_files": [
+      "mini_vllm/engine/block_manager.py"
+     ]
+    }
+   ]
+  },
+  {
+   "run_id": "155137",
+   "kind": "no_gate",
+   "decision": "rejected",
+   "landed_release_commits": [
+    {
+     "commit": "5502532",
+     "subject": "release: 155137 refuse partially-sharded checkpoints in load_model (rejected cycle, no gate)",
+     "files": 7,
+     "timed_path_dirs": [
+      "mini_vllm/"
+     ],
+     "timed_files": [
+      "mini_vllm/utils/loader.py"
+     ]
+    }
+   ]
+  },
+  {
+   "run_id": "160003",
+   "kind": "no_gate",
+   "decision": "rejected",
+   "landed_release_commits": [
+    {
+     "commit": "f7122d5",
+     "subject": "release: 160003 stop the detokenizer freezing on a rewritten prefix (rejected cycle, no gate)",
+     "files": 6,
+     "timed_path_dirs": [
+      "mini_vllm/"
+     ],
+     "timed_files": [
+      "mini_vllm/utils/detokenizer.py"
+     ]
+    }
+   ]
+  },
+  {
+   "run_id": "161533",
+   "kind": "no_gate",
+   "decision": "rejected",
+   "landed_release_commits": [
+    {
+     "commit": "c71cb77",
+     "subject": "release: 161533 publish kv block size to Sequence before warmup (rejected cycle, no gate)",
+     "files": 6,
+     "timed_path_dirs": [
+      "mini_vllm/"
+     ],
+     "timed_files": [
+      "mini_vllm/engine/model_runner.py"
+     ]
+    }
+   ]
+  }
+ ],
+ "reading": "a `release: <run_id> ... (rejected cycle, no gate)` commit is the de facto landing path for a gate-inert correctness fix: it is a single-parent commit straight onto prerelease, the ledger row is kind=no_gate/decision=rejected, and no artifact records what the fix was admitted on. The prompt's escape clause (line 76) only permits skipping the gate; it says nothing about what may then land, so the admission test lives entirely in the prose of that row's `reason`."
+}

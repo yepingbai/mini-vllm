@@ -1,0 +1,42 @@
+{
+ "approved": {
+  "id": "214003-index-heat-body-cells",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "1 table considered, 120 cells, 240 values re-derived from the ledger (ratio at 2dp + the metric-pair tip), 240 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_index_heat_cells.py"
+   ],
+   "predicate": "each heat cell's ratio text must equal f'{ratio:.2f}' (or \u2014 when the row measured nothing) and its data-tip must equal '#n <run_id> \u00b7 <case label> \u00b7 <baseline> \u2192 <candidate>' with the row's own numbers",
+   "tests_added": 6
+  },
+  "single_variable": "whether the heat table's coloured body cells are recomputed from the ledger row, or trusted as text and tooltip the reader can only read back",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (240/240), one code, and it binds the numeric half of the body whose axis A28 already pinned.",
+  "why": "the cell's number and its tooltip are both claims about a specific ledger row; neither had a witness, so a stale cell kept the palette that makes it legible."
+ },
+ "base_sha": "ff390c8",
+ "branch": "bench-dev-improved-214003-agent1",
+ "carried": {
+  "heat-decision-dots-unbound": "the heat table's trailing decision row stays unbound deliberately: its claim is a colour and a label, not a number; A32 closes the numeric body and names this as the remaining half.",
+  "index-sha-cell-unbound": "index.html's publish-commit cell stays unbound by design; its witness is git, not the archive.",
+  "accepted-rederived-not-bound": "dashboard.json's per-row 'cumulative' chain and its accepted/pending classification stay unbound rather than duplicating make_dashboard's re-derivation.",
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive.",
+  "unread-board-body": "dashboard.html's per-case panels and charts stay unparsed (A13 badge+vcard, A21 six cells).",
+  "unread-trend-prose": "A23 binds the summary block and every table row; the report's prose sections above the table are not parsed."
+ },
+ "cycle": "214003",
+ "filed": [
+  "214003-index-heat-body-cells"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "214003",
+ "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,103 @@
+{
+ "schema_version": 2,
+ "cycle": "225002",
+ "run_id": "225002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-225002-agent1",
+ "base_sha": "b860487d2e1e167b835cefc16e78b4819c996546",
+ "candidate_sha": "1e8e9aa1f87f8ffe22e9cd14fea8e8e81c966a14",
+ "approved_proposal": "h225002",
+ "tl_approval": "APPROVED:h225002",
+ "approval_note": "The TL built this rule from cycle 224237's deferred h224237 finding (the mechanism was adjudicated there but its proposed fix -- reject a None judged sample -- is forbidden by tests/test_gate_min_samples.py:74,:105,:109, which pin None as 'not measurable here'). The approved variable is the re-framed rule: flag per-case per-judged-field usable-sample-count asymmetry between the two sides without redefining None. Lane m250h was briefed on exactly that framing and its report landed after the commit; because the shared checkout already contained the construction at review time it could only red-test its own independent re-derivation in a copy, so it filed ABSTAIN and confirmed the landed rule is 'identical in shape to what shipped'. Recorded as constructed-and-verified rather than approve-from-live-proposal.",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "min_perf_index": 1.03,
+ "b8_tok_s": 77.2714,
+ "b8_basis": "unchanged; accepted v010 level = ledger/212458.json metrics.decode_b8.candidate.primary_tok_s 77.27144111523819. No timing is claimed: the change is reason-list logic in the gate harness plus a test file; mini_vllm/, benchmarks/bench_gate.py, benchmarks/golden/ and every threshold are byte-identical to the base, so the gate was deliberately not run.",
+ "one_variable": "a ratio is only a ratio when both sides' medians rest on the same field and the same number of usable samples. collect() drops None/non-finite/non-positive samples from the median and records only len(primary_tok_s_values) in 'samples', while case_ratio() judges prefill_512 on ttft_p50_ms and decode on primary_tok_s -- so a TTFT sample written as JSON null on one side is invisible to every existing guard (run_gate.py:305 counts the throughput field only, and the insufficient_samples check at :361-364 reads that same count). One side can then rest on 8 repetitions and the other on 7: cycle 225002's own probe reads ratio 1.03306 / perf_index 1.03102 PASS against the honest 8-vs-8 1.02273 / 1.02757 FAIL at the 1.03 bar. The rule adds judged_values(case, side) (single definition of the judged array: ttft_values for prefill_512, primary_tok_s_values otherwise, None when the key is absent so synthetic/legacy dicts stay out of scope) and, after the per-case CV loop, appends {case}.judged_sample_count_mismatch=baseline:N!=candidate:M whenever the two usable counts differ.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat b860487..1e8e9aa  # scripts/run_gate.py (+35) and tests/test_gate_judged_sample_count.py (+175); nothing under mini_vllm/, no bench, no golden, no threshold",
+  "python -m pytest -q -p no:cacheprovider  # 1297 passed, 1 warning in 46.26s",
+  "python3 benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/225002/accuracy.json  # exact=12/12, token_agreement=1.0000, invalid=0"
+ ],
+ "reason": "The gate could pass a round whose two sides were measured with different amounts of usable data, and no existing guard could see it: 'samples' counts the throughput array, the judged field for prefill_512 is TTFT, and sample_failure_reasons must stay silent on None by design. The probe is arithmetic on real collect()/decide() code, not a mock: with the base harness, an 8-vs-7 TTFT pair returns verdict pass, reasons [], perf_index 1.03102, while the honest 8-vs-8 median returns False / 1.02757. With the rule the asymmetric case returns False with a single added reason, perf_index and the ratio bit-identical (1.03118 in the lane's synthetic replay), so the change can only ADD reasons -- it cannot move an estimate or delete a failure. Equality is the right threshold: no number to tune, and any divergence is surfaced rather than absorbed. The archive was swept for the risk that exact equality retro-invalidates history: 43 comparison.json (129 case-rows) and 42 raw.json re-collected through collect (126 case-rows) contain 0 asymmetric case-rows and 0 null ttft_p50_ms samples, and 30 historic gate.json decisions contain 0 rows that would newly fail. No timing is claimed and perf_index is recorded at parity, so the change stays on the cycle branch: the scheduled-cycle contract only merges a round with perf_index >= 1.03.",
+ "defect_provenance": "Mechanism found by lane h224237 in cycle 224237 (PROPOSE, deferred unbuilt because that round's single variable was the detokenizer straddle fix) and explicitly ruled out as filed there: its remedy -- reject a None judged sample -- is pinned as by-design by tests/test_gate_min_samples.py:74,:105,:109. This round changes the framing from 'None is corruption' to 'the two sides' usable counts must agree', which is a gate-validity rule rather than a measurement-validity one. 223004 (deferred) is the sibling residual: single-sourcing which field the gate judges via a JUDGED map.",
+ "correctness_evidence": {
+  "red_on_base": "tests/test_gate_judged_sample_count.py -- 6 failed at b860487 (file absent; the null-TTFT asymmetry reads verdict True, perf_index 1.03102, reasons [])",
+  "green_on_candidate": "6 passed; python -m pytest -q tests/test_gate_judged_sample_count.py tests/test_gate_min_samples.py tests/test_gate_finite_guard.py  # 28 passed -- the pinned None-silence assertions at test_gate_min_samples.py:74,:105,:109 are untouched and still green",
+  "sibling_suites": "the full suite is 1297 (1291 at v010 + 6), 0 failed",
+  "independent_reconstruction": "/data/home/lucasbai/dsh_output/probe-225002-h/ -- lane m250h re-derived the same rule from scratch (helper judged_sample_count, reason judged_sample_count_asymmetry): red 3 failed / 2 passed on the true parent b860487, green 5 passed on its patched copy, 1296 passed in the copy's full suite, and 0 asymmetric case-rows across the archive. It also confirmed the rule is purely additive: parent emits ['perf_index=1.010<1.03'] where the patched copy emits ['prefill_512.judged_sample_count_mismatch=baseline:8!=candidate:7','perf_index=1.010<1.03'] at identical perf_index 1.03118.",
+  "probe": "/data/home/lucasbai/dsh_output/probe-225002-h/ (red/green on a copy of the parent and of the patched checkout; git commands read-only)",
+  "known_follow_ups": [
+   "a symmetric loss (both sides lose one TTFT, 7-vs-7) is deliberately not flagged -- the denominators agree, which is the point of the rule; counts below 2 are already caught by the existing {case}.{side}.ttft_cv_missing",
+   "a legitimate unequal-count run now hard-fails: intended fail-closed behaviour, and the archive shows 0 historical occurrences, so no accepted row is retro-invalidated",
+   "the lane's alternate sub-rule ('either side's judged count < min_samples') was deliberately not built: below-min_counts are already covered by ttft_cv_missing and a new clause would fire on sentinel-exempt rows that the pinned carve-outs expect to stay band-relaxed"
+  ]
+ },
+ "rule7": {
+  "t0": "22:50:02",
+  "deadline_commit": "22:56:02",
+  "construction_commit_at": "22:53:25",
+  "overrun_s": 0,
+  "note": "Committed at T+3:23, inside the T+6min budget. No gate was needed (reason-list logic, no timed path), so the T+7min gate-start guidance did not apply; the accuracy run finished at T+4:45 and the full suite at T+6:18."
+ },
+ "test_suite": {
+  "passed": 1297,
+  "failed": 0,
+  "baseline": 1291,
+  "raw": "1297 passed, 1 warning in 46.26s",
+  "artifact": "benchmarks/results/gates/225002/pytest.json",
+  "note": "1291 passed on the published prerelease at v010; the candidate adds 6 tests (tests/test_gate_judged_sample_count.py), so the total is 1297."
+ },
+ "accuracy": {
+  "artifact": "benchmarks/results/gates/225002/accuracy.json",
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0,
+  "passed": true
+ },
+ "proposals": {
+  "received": 8,
+  "approved": [
+   "h225002"
+  ],
+  "abstained": [
+   "a225002",
+   "b225002",
+   "c225002",
+   "d225002",
+   "h225002"
+  ],
+  "deferred": [
+   "e225002",
+   "f225002",
+   "g225002"
+  ]
+ },
+ "deferred_findings": [
+  "e225002 (PROPOSE, construction-ready): body.model is accepted, echoed and never validated. Re-verified on base b860487: 3/3 unserved rows return 200 with the foreign name echoed (including inside every SSE chunk) while GET /v1/models/ghost returns 404 -- the same server gives contradictory answers. A check_model(body_model) guard before both param builds (membership in the GET tuple: served name, engine.model_path, \"default\"; None and \"\" treated as unspecified) makes 6/6 patched rows green, leaves the 81 api_server tests green, and the only non-default model name anywhere in tests/benchmarks is README.md:92, which equals the default served name. Sibling residual of e224237.",
+  "f225002 (PROPOSE, construction-ready): mini_vllm/utils/loader.py accepts a checkpoint whose tensor-parallel span is neither 1 nor the world size, and the Column/Row loaders narrow the CHECKPOINT tensor at offsets derived from the destination shard size. Measured on a synthetic W=4 case: C=2 keeps ranks 0-1 at relerr 1.5972/1.5101 (Column) and 1.7303/1.3048 (Row) at exit 0 while ranks 2-3 raise, i.e. one directory yields a model where some ranks hold shard c's window; C=1 into W=1/2/4 stays bit-exact and must stay so. Fix: _require_tp_span(span, world) from _require_exact_shape's shape-equal branch, span = world * dst_dim / ckpt_dim, accepting only (1, world). tests/test_loader_tp_span.py: 19/19 patched versus 17/19 on base; a real Qwen3-0.6B loads clean at tp=1 and tp=4; the false-positive scan found no misfire because fused QKV/gate_up are refused earlier in _plan_one. Lane caveat: assert 'relerr > 0 on a loaded partial shard', not a fixed magnitude, since the relerr is construction-dependent. Sibling residual of f224237.",
+  "g225002 (PROPOSE, scoping): check_evidence.py:226-240 A6 tests only that a cited artifact PATH EXISTS -- citing another cycle's pytest.json satisfies it, a nonexistent path fails it -- so an artifact can claim evidence it did not produce; separately prelease_publish.py:532-533 only WARNS when HEAD is not prerelease. Not built: no mechanism yet that would distinguish a legitimately reused artifact from a mis-cited one without inventing a provenance field first.",
+  "a225002: no thread-count residue. An ABBA at 16 versus 24 prefill threads shows steady-state decode steps 4-15 at ratio 0.993, and the first-step bursts that appear in both arms at random indices under loadavg 6.7->13 are host noise, not a 215701 mechanism. The 215701 c212-c215 anomaly is host noise; the decode_b8-only quiet-host A/B remains the only way to settle that row.",
+  "b225002: no step-level host overhead worth chasing. Non-forward host work is 0.038 ms/step at b1 and 0.051 ms/step at b8 (0.147 / 0.372 including inline detokenisation and emit), there is a single .tolist() of batch ids and no asyncio hop on the decode path.",
+  "c225002: KV cache is one eager contiguous 1.75 GiB torch.empty whose first touch is covered by warm(), the block table costs 0.021 ms/step, and the mirror stride is 160 with rows==8. The mirror bypass therefore only engages beyond context 160 or batch 8 -- both outside the gate geometry, so it is not a gate-path lever. Also re-confirmed the greedy sampler short-circuit.",
+  "d225002: no CPU placement beats the current unpinned all-32 affinity by >=3%. Pinning to 'avoid SMT siblings' halves memory bandwidth (a 1.9x footgun), OMP_PROC_BIND is 40-51% worse, and migrations do not correlate with slow reps. Consistent with 224237's d-lane: the host exposes a single NUMA node, so page placement is not a factor."
+ ],
+ "main_touched": false,
+ "changed_files": [
+  "scripts/run_gate.py",
+  "tests/test_gate_judged_sample_count.py",
+  "benchmarks/results/gates/225002/no_gate.json",
+  "benchmarks/results/gates/225002/accuracy.json",
+  "benchmarks/results/gates/225002/pytest.json",
+  "benchmarks/ledger/225002.json"
+ ],
+ "candidate_changed_files": [
+  "scripts/run_gate.py",
+  "tests/test_gate_judged_sample_count.py"
+ ]
+}

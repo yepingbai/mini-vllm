@@ -1,0 +1,252 @@
+{
+ "bar": 1.03,
+ "mean_of_pi_mean": 1.003529,
+ "mean_of_pi_median": 1.005926,
+ "mean_reproduces_recorded_all": false,
+ "median_reproduces_recorded_all": true,
+ "n_draws": 11,
+ "n_mean_reproduces": 1,
+ "rows": [
+  {
+   "case_ratios_mean": [
+    0.9879,
+    1.0055,
+    1.0094
+   ],
+   "case_ratios_median": [
+    0.9715,
+    1.0064,
+    0.9931
+   ],
+   "delta_median_minus_mean": -0.010656,
+   "draw": "110003",
+   "mean_above_bar": false,
+   "mean_reproduces_recorded": false,
+   "median_above_bar": false,
+   "median_reproduces_recorded": true,
+   "pi_mean": 1.00088,
+   "pi_median": 0.990224,
+   "recorded_pi": 0.990223875984318
+  },
+  {
+   "case_ratios_mean": [
+    1.0657,
+    1.0066,
+    1.003
+   ],
+   "case_ratios_median": [
+    1.0879,
+    1.0102,
+    0.9991
+   ],
+   "delta_median_minus_mean": 0.006973,
+   "draw": "111224",
+   "mean_above_bar": false,
+   "mean_reproduces_recorded": false,
+   "median_above_bar": true,
+   "median_reproduces_recorded": true,
+   "pi_mean": 1.024672,
+   "pi_median": 1.031644,
+   "recorded_pi": 1.0316442212805603
+  },
+  {
+   "case_ratios_mean": [
+    0.998,
+    0.9993,
+    0.9553
+   ],
+   "case_ratios_median": [
+    1.0253,
+    0.9991,
+    0.9811
+   ],
+   "delta_median_minus_mean": 0.017702,
+   "draw": "113627",
+   "mean_above_bar": false,
+   "mean_reproduces_recorded": false,
+   "median_above_bar": false,
+   "median_reproduces_recorded": true,
+   "pi_mean": 0.983976,
+   "pi_median": 1.001679,
+   "recorded_pi": 1.0016785379884938
+  },
+  {
+   "case_ratios_mean": [
+    1.0091,
+    1.0107,
+    0.9991
+   ],
+   "case_ratios_median": [
+    1.0037,
+    1.0099,
+    0.9975
+   ],
+   "delta_median_minus_mean": -0.002598,
+   "draw": "122003",
+   "mean_above_bar": false,
+   "mean_reproduces_recorded": false,
+   "median_above_bar": false,
+   "median_reproduces_recorded": true,
+   "pi_mean": 1.006309,
+   "pi_median": 1.003711,
+   "recorded_pi": 1.0037112836897006
+  },
+  {
+   "case_ratios_mean": [
+    1.0023,
+    1.0711,
+    0.998
+   ],
+   "case_ratios_median": [
+    1.0053,
+    1.0776,
+    1.001
+   ],
+   "delta_median_minus_mean": 0.004096,
+   "draw": "200739",
+   "mean_above_bar": false,
+   "mean_reproduces_recorded": false,
+   "median_above_bar": false,
+   "median_reproduces_recorded": true,
+   "pi_mean": 1.023262,
+   "pi_median": 1.027358,
+   "recorded_pi": 1.027357705087405
+  },
+  {
+   "case_ratios_mean": [
+    1.0251,
+    1.0264,
+    0.997
+   ],
+   "case_ratios_median": [
+    1.0329,
+    1.0247,
+    0.9959
+   ],
+   "delta_median_minus_mean": 0.001588,
+   "draw": "231304",
+   "mean_above_bar": false,
+   "mean_reproduces_recorded": false,
+   "median_above_bar": false,
+   "median_reproduces_recorded": true,
+   "pi_mean": 1.016111,
+   "pi_median": 1.017699,
+   "recorded_pi": 1.0176993577395392
+  },
+  {
+   "case_ratios_mean": [
+    0.9841,
+    0.9965,
+    0.9946
+   ],
+   "case_ratios_median": [
+    0.9859,
+    0.993,
+    0.9973
+   ],
+   "delta_median_minus_mean": 0.000363,
+   "draw": "114004",
+   "mean_above_bar": false,
+   "mean_reproduces_recorded": true,
+   "median_above_bar": false,
+   "median_reproduces_recorded": true,
+   "pi_mean": 0.991706,
+   "pi_median": 0.992069,
+   "recorded_pi": 0.9920686714359063
+  },
+  {
+   "case_ratios_mean": [
+    1.0008,
+    1.0115,
+    0.994
+   ],
+   "case_ratios_median": [
+    0.9851,
+    1.0058,
+    0.9952
+   ],
+   "delta_median_minus_mean": -0.006747,
+   "draw": "122008",
+   "mean_above_bar": false,
+   "mean_reproduces_recorded": false,
+   "median_above_bar": false,
+   "median_reproduces_recorded": true,
+   "pi_mean": 1.002089,
+   "pi_median": 0.995342,
+   "recorded_pi": 0.9953420580323363
+  },
+  {
+   "case_ratios_mean": [
+    0.9827,
+    1.0015,
+    0.9978
+   ],
+   "case_ratios_median": [
+    1.0096,
+    1.0086,
+    0.9948
+   ],
+   "delta_median_minus_mean": 0.010373,
+   "draw": "123009",
+   "mean_above_bar": false,
+   "mean_reproduces_recorded": false,
+   "median_above_bar": false,
+   "median_reproduces_recorded": true,
+   "pi_mean": 0.993951,
+   "pi_median": 1.004324,
+   "recorded_pi": 1.0043238042062472
+  },
+  {
+   "case_ratios_mean": [
+    1.0154,
+    1.004,
+    0.9779
+   ],
+   "case_ratios_median": [
+    1.048,
+    1.006,
+    0.9842
+   ],
+   "delta_median_minus_mean": 0.013423,
+   "draw": "125002",
+   "mean_above_bar": false,
+   "mean_reproduces_recorded": false,
+   "median_above_bar": false,
+   "median_reproduces_recorded": true,
+   "pi_mean": 0.998956,
+   "pi_median": 1.012379,
+   "recorded_pi": 1.0123789448933134
+  },
+  {
+   "case_ratios_mean": [
+    0.9943,
+    1.0056,
+    0.9908
+   ],
+   "case_ratios_median": [
+    0.9694,
+    1.0062,
+    0.991
+   ],
+   "delta_median_minus_mean": -0.008145,
+   "draw": "130001",
+   "mean_above_bar": false,
+   "mean_reproduces_recorded": false,
+   "median_above_bar": false,
+   "median_reproduces_recorded": true,
+   "pi_mean": 0.996904,
+   "pi_median": 0.98876,
+   "recorded_pi": 0.9887597382090458
+  }
+ ],
+ "sd_pi_mean_pct": 1.2396,
+ "sd_pi_median_pct": 1.4051,
+ "verdict": "median centre: A/A spread 1.405% vs 1.240% (mean), 1 verdict flips at bar 1.03",
+ "verdict_flips": [
+  {
+   "draw": "111224",
+   "pi_mean": 1.024672,
+   "pi_median": 1.031644
+  }
+ ]
+}

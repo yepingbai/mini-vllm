@@ -1,0 +1,19 @@
+{
+ "passed": 1049,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1043,
+ "summary": "1049 passed, 1 warning in 40.90s",
+ "raw": "1049 passed, 1 warning in 40.90s",
+ "command": "python3 -m pytest tests -q",
+ "new_tests": [
+  "tests/test_ledger_g3_verdict_type.py::test_a_stringified_gate_failure_cannot_be_recorded_accepted",
+  "tests/test_ledger_g3_verdict_type.py::test_only_the_bool_true_is_a_performance_pass[1]",
+  "tests/test_ledger_g3_verdict_type.py::test_only_the_bool_true_is_a_performance_pass[true]",
+  "tests/test_ledger_g3_verdict_type.py::test_only_the_bool_true_is_a_performance_pass[claim2]",
+  "tests/test_ledger_g3_verdict_type.py::test_only_the_bool_true_is_a_performance_pass[claim3]",
+  "tests/test_ledger_g3_verdict_type.py::test_an_explicit_passed_true_is_still_accepted"
+ ],
+ "note": "baseline 1043 is 46ed6f7's green suite; +6 new G3 verdict-type cases gives 1049. Red first: `python3 -m pytest tests/test_ledger_g3_verdict_type.py -q` on the unpatched tree -> 5 failed, 1 passed (only the bool-true positive control passed), each failure being the fail-open itself -- a stamped comparison with passed=\"false\"/1/\"true\"/[0]/{passed:false} was recorded decision=accepted with gates.G3_performance=true. The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+}

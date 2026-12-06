@@ -1,0 +1,18 @@
+{
+  "passed": 1141,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1136,
+  "summary": "1141 passed, 1 warning in 42.25s",
+  "raw": "1141 passed, 1 warning in 42.25s",
+  "command": "python3 -m pytest tests -q",
+  "new_tests": [
+    "tests/test_sequence_pickle_geometry.py::test_the_unpickled_sequence_keeps_its_admitted_decomposition",
+    "tests/test_sequence_pickle_geometry.py::test_the_hash_input_is_identical_on_the_far_side_of_the_transport",
+    "tests/test_sequence_pickle_geometry.py::test_a_decode_state_sequence_survives_a_second_round_trip",
+    "tests/test_sequence_pickle_geometry.py::test_a_prefill_state_sequence_keeps_its_token_list_and_flag",
+    "tests/test_sequence_pickle_geometry.py::test_a_pre_163002_payload_still_unpickles_and_adopts_the_published_geometry"
+  ],
+  "note": "full suite on the patched prerelease tree (f4f45a8): 1141 passed, 0 failed, which is the base commit's 1136 plus the five new cases in tests/test_sequence_pickle_geometry.py. All five are red against the unpatched mini_vllm/engine/sequence.py (5 failed in 0.12s): the admissions-geometry case, the hash-input case, both flag cases, and the six-field compatibility control -- that last one fails on the base tree too because the old __setstate__ never assigned is_prefill at all."
+}

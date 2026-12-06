@@ -1,0 +1,37 @@
+{
+ "run_id": "120002",
+ "cycle": "120002",
+ "branch": "bench-dev-improved-120002-agent1",
+ "base_sha": "1ea88b5",
+ "lane_count": 1,
+ "filed": [
+  "120002-new-test-files-exist"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "120002-new-test-files-exist",
+  "kind": "release-safety",
+  "single_variable": "whether every file a cycle's pytest.json lists under new_tests still exists in the tree -- six tests covering a missing file, a present file, a path with no node id, entries that spell no path, a non-list new_tests and a tree without a gates directory, no measurement.",
+  "why": "pytest.json carries the suite numbers the release gate reads and, beside them, new_tests, the tests the cycle says it added. A48 re-derives the artifact's arithmetic and A53 proves the artifact is declared among the changed files, but no checker ever opened new_tests: 101 artifacts name 422 entries and 126 of the paths they spell are not in the tree, so a cycle can credit its suite growth to tests a reader cannot find and the arithmetic still closes.",
+  "tl_approval": "approved as the cycle's single construction; a list of test files is a claim about the repository and no checker resolved it.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_new_test_files.py"
+   ],
+   "commit": "5733f4b6863e1335b8a9799ccd6cb0d3cb7abf31",
+   "tests_added": 6,
+   "predicate": "a pytest.json new_tests entry's path part (before '::') must exist in the tree; a miss is advisory",
+   "archive": "101 pytest.json files name new tests, 422 entries, 296 resolve to a file in the tree, 126 missing"
+  }
+ },
+ "carried": {
+  "legal-retirement": "a later cycle may legitimately rename or retire a test file, so every miss stays advisory.",
+  "content-unread": "A57 proves the path exists, not that the test it names still passes or still tests what the row said.",
+  "perf-index-recompute": "perf_index is not recomputable from the artifact alone.",
+  "commit-reachability": "A56 reads the spelling only; whether the SHA is reachable from prerelease is still unwitnessed."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,129 @@
+{
+ "kind": "gate",
+ "schema_version": 1,
+ "cycle": "053641",
+ "run_id": "053641",
+ "base_sha": "f22ada9",
+ "branch": "bench-dev-improved-053641-agent1",
+ "commit": "1131757",
+ "approved_proposal": "mem-053641",
+ "decision": "rejected",
+ "perf_index": 1.0236994404798927,
+ "min_perf_index": 1.03,
+ "passed": false,
+ "failure_reasons": [
+  "perf_index=1.024<1.03"
+ ],
+ "reason": "The gate rejected a construction-time validation change, and the arithmetic is unambiguous: nothing in this diff touches a timed byte. perf_index 1.0237 is an A/A null taken under a loaded host (loadavg 7.98 at start, the highest of any recent cycle) and it is NOT evidence of a speedup - the per-case b1 ratio of 1.0415 is outside the archived null band (0.9695-1.0290) and must be read as host noise, not as an effect of the patch. Rounds 1.0374/1.0204/1.0047/1.0071 (median 1.0137) passed the gate's median consistency rule, so perf_index is the only failure reason. Accuracy 12/12 exact, token_agreement 1.0, and the full suite is 999 passed / 0 failed.",
+ "one_variable": "the presence of an upper bound on an EXPLICIT positive num_kvcache_blocks in Config.__post_init__, taken on the same basis the KV auto-sizer already uses (int(available_memory_bytes(device) * min(0.5, gpu_memory_utilization))), with the block geometry factored into one shared helper (config.kv_block_bytes) so the bound and the real allocation cannot disagree. -1/0 sentinels, the auto-size branch and the step path are untouched.",
+ "timed_path_untouched": true,
+ "timed_path_evidence": "git diff f22ada9..1131757 --stat -- mini_vllm/ is three files: config.py (+74/-2, an import, one pure function, one comment correction and the bound itself, all inside __post_init__), platform.py (+23/-7, the signature/docstring of available_memory_bytes and one guard), engine/model_runner.py (+9/-13, the private _kv_block_bytes body replaced by a delegate plus one import). All of it runs during engine construction or weight loading; benchmarks/bench_gate.py imports LLMEngine only and the ModelRunner.allocate_kv_cache path is reached once per engine launch, before the first measured step. No sampler, attention, linear, scheduling or weight-stream code is touched.",
+ "perf": {
+  "decode_b8": {
+   "baseline_tok_s": 80.5408,
+   "candidate_tok_s": 81.5850,
+   "ratio": 1.012965,
+   "baseline_cv": 0.01295,
+   "candidate_cv": 0.01276
+  },
+  "decode_b1": {
+   "baseline_tok_s": 15.8148,
+   "candidate_tok_s": 16.4718,
+   "ratio": 1.041539,
+   "baseline_cv": 0.04458,
+   "candidate_cv": 0.03832
+  },
+  "prefill_512": {
+   "baseline_ttft_p50_ms": 1342.65,
+   "candidate_ttft_p50_ms": 1320.43,
+   "ratio": 1.016827,
+   "baseline_cv": 0.01817,
+   "candidate_cv": 0.02521
+  },
+  "rounds_perf_index": [
+   1.037402,
+   1.020376,
+   1.004699,
+   1.007055
+  ],
+  "host_loadavg_during_run": [
+   7.982421875,
+   5.3984375,
+   3.955078125
+  ],
+  "null_note": "Three of four rounds sit inside the archived A/A envelope and the fourth (1.0374) is only slightly above it; the pooled 1.0237 is below the 1.03 bar and below the 1.0453 two-case arithmetic that a real effect would have to clear. The b1 ratio of 1.0415 is NOT claimed as an improvement: a patch that adds an int comparison at construction time cannot make decode 4% faster, and the same host carried 7.98 of 32 cores at start. This row must not be cited as evidence that the KV bound helped performance."
+ },
+ "accuracy": {
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0,
+  "artifact": "benchmarks/results/gates/053641/accuracy.json"
+ },
+ "pytest": {
+  "passed": 999,
+  "failed": 0,
+  "baseline": 989,
+  "artifact": "benchmarks/results/gates/053641/pytest.json",
+  "note": "989 on base f22ada9 -> 999. Two new files, 10 tests. Red-first on this tree: with the three source files checked back out to f22ada9, the platform module's 2 tests failed (available_memory_bytes('cuda') -> TypeError; Config(..., num_kvcache_blocks=10_000_000) DID NOT RAISE) and the config module failed at collection (ImportError: kv_block_bytes). The bound's own red evidence was therefore also taken behaviourally on the unpatched tree: 10_000_000 blocks and 32769 blocks both constructed cleanly. Patched: 10 passed, full suite 999 passed / 0 failed in 34.92 s on code commit 1131757."
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/053641/pytest.json",
+  "baseline": 989,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "errors": 0,
+  "failed": 0,
+  "passed": 999,
+  "result": "999 passed, 1 warning in 34.92s",
+  "skipped": 0
+ },
+ "changed_files": [
+  "mini_vllm/config.py",
+  "mini_vllm/platform.py",
+  "mini_vllm/engine/model_runner.py",
+  "tests/test_config_kvcache_upper_bound.py",
+  "tests/test_platform_available_memory_device.py",
+  "benchmarks/ledger/053641.json",
+  "benchmarks/results/gates/053641/gate.json",
+  "benchmarks/results/gates/053641/comparison.json",
+  "benchmarks/results/gates/053641/accuracy.json",
+  "benchmarks/results/gates/053641/pytest.json"
+ ],
+ "defect_provenance": [
+  "mini_vllm/config.py:119-131 (base) rejects only 0 < n < min_blocks, i.e. a LOWER bound; the upper side of an explicit positive count was never checked",
+  "mini_vllm/engine/model_runner.py:223 (base) `if config.num_kvcache_blocks <= 0:` - the only other sizing guard in the tree, so a positive count reaches torch.empty unclamped",
+  "measured on f22ada9: Config(tiny, max_model_len=256, kvcache_block_size=32, num_kvcache_blocks=10_000_000) constructed cleanly and promised 10_000_000 * 16384 B = 152.6 GiB against 45.0 GiB of reported free memory",
+  "mini_vllm/platform.py:176 (base) `if is_cuda():` - is_cuda() is str(device).startswith('cuda') and str(None) == 'None', so the CUDA branch of available_memory_bytes was unreachable and the function took no device argument at all"
+ ],
+ "defect_evidence": {
+  "before_after": "before (measured on f22ada9): num_kvcache_blocks=10_000_000 accepted (152.6 GiB promised vs 45.0 GiB available), 32769 accepted, 9 blocks accepted on an 8-block budget; available_memory_bytes('cuda') raised TypeError; with a simulated 16 GiB GPU the no-argument call still returned 45.0 GiB of host MemAvailable. after: 10_000_000 refused with '152.6 GiB ... 0.5 GiB ... num_kvcache_blocks <= 32768', 32768 accepted, 9 refused on an 8-block budget, 8 accepted, util=0.3 tightens the bound to 19660, -1 and 0 still auto-size without probing memory, available_memory_bytes('cuda') returns the GPU's free VRAM while the no-argument and 'cpu' paths stay bit-for-bit what they were.",
+  "bite": "A too-large explicit pool used to surface as a bare allocator message ('DefaultCPUAllocator: can't allocate memory') that named no config field, no GiB figure and no affordable count - or, under overcommit, as an OOM kill much later once the pool was touched. The guard turns that into a construction-time error that names the field, the bytes, the budget and the largest count that fits.",
+  "cost": "none on the timed path: one multiplication and one comparison per engine construction, in __post_init__, plus one delegate call per ModelRunner.",
+  "positive_control": "The bound is one-directional: it can only refuse counts that already exceed the budget expression the auto-sizer uses, and it uses the same helper the allocator uses for geometry, so it cannot admit a pool the engine then cannot allocate. Guard tests pin the opposite direction: 32768 and 8 accepted at the boundary, -1/0 never probe, the message admits it is an estimate taken before the weights are loaded and points at -1 rather than promising safety.",
+  "red_first": "2 failed on the base (platform file) + collection ImportError (config file) + the behavioural red measured directly: 10_000_000 and 32769 both accepted on f22ada9; 10 passed patched."
+ },
+ "proposals": {
+  "mem-053641": "approved and built: 7 hunks across config.py / platform.py / model_runner.py (bound + shared kv_block_bytes helper + reachable device-aware memory probe + stale comment correction), 10 tests in two new files, suite 989 -> 999.",
+  "corr-053641": "deferred, verified on f22ada9 with str.count==1 at async_engine.py:406-409: AsyncLLMEngine._finish is the only close path that emits a real usage yet never folds it into _totals and never calls _refresh_stats, so every cancellation leaves /metrics frozen at the last decode step with a phantom running_requests and KV occupancy. Measured: requests_total=1, generation_tokens_total=0, running_requests=1, kv_cache_usage_ratio=0.0312 on an idle engine with every block free; red 2 failed on base, green 95 passed with the 3-line patch. Real and client-observable; deferred only because this cycle built the more severe defect (an unbounded allocation that can OOM-kill the process) and one variable per round is the rule.",
+  "meth-053641": "deferred: the round-consistency rule is 'median >= 1.0', which cannot see the 2:2 split that the documented opposite-start-order bias produces by construction; RELEASE_STANDARD.md:217 asks for every round > 1.0. Replay of [1.07,1.07,0.99,0.99] with pooled index 1.031 returns passed:true on f22ada9. 12 hunks, strictly PASS->FAIL, no archived pass reclassified. Not chosen because the gate that judges this cycle's candidate would then be the artefact under test - a harness change must not ride inside the round it governs.",
+  "rel-053641": "deferred: make_dashboard.latest_measured (benchmarks/make_dashboard.py:285-289) has no accepted test, so the published headline is always the newest REJECTED attempt (summary says latest_cycle 052121 / 1.0032 while the accepted level is 172002 / 1.0436), and check_release_state.py:206 compares only summary['accepted'], which is invariant under a rejected cycle - five consecutive committed dashboards print identical accepted/cumulative numbers while shipping different non-accepted headlines. 4 substitutions, 41 tests pass; the same recurrence as the stranded 8492869.",
+  "samp-053641": "deferred: min_tokens boundary for STRING stops - whether a stop string that ends exactly on the token satisfying min_tokens should be suppressed like a stop token id. perf 1.000x.",
+  "sched-053641": "no_lever: full byte-exact audit of scheduler.py and block_manager.py with a model-free randomized harness (400 seeds x <=400 steps, block_size 2/4/8, prefix cache on/off, max_num_seqs 1-8, mixed decode/chunked-prefill/preemption/abort) asserting five invariant families after every schedule()/postprocess() -> 0 failures, and the harness was red-first-validated against two injected bugs. _schedule costs 18.6 us/call = 0.030% of decode_b1, so deleting 100% of it moves the index < 0.05%.",
+  "lin-053641": "no_lever: falsified four candidate defects (_linear fuzz over 11 shapes 0 failures, tied weights bit-exact, bf16 auto-dtype matches HF, non-divisible shards loudly refused by loader.py:53).",
+  "attn-053641": "no_lever: newly reached the unaligned rebuild and non-identity mirror-row paths; 0 failures, no defect and no perf lever."
+ },
+ "deferred_findings": [
+  "TEN approved correctness fixes are now stranded on branches because none can produce a perf_index: api 035026, smp 010139, smp 044045, rel 042613, rel 035026, api 045005, api 050157, rel 051250, sched 052121, mem 053641. This cycle's code lives only on bench-dev-improved-053641-agent1; only the evidence reaches prerelease. The binding constraint is the merge rule, not the supply of fixes: three of this cycle's eight lanes found a real, tested, client-observable defect and every one of them is priced at 1.000x by construction.",
+  "This cycle's own gate row is a fresh instance of the dashboard defect rel-053641 describes: it writes a metrics block for a rejected decision, so make_dashboard's latest_measured will now publish 053641 / 1.0237 / b8 81.585 as the current level, replacing 052121 / 1.0032, while the accepted level remains 172002 / 1.0436. The headline regresses on every rejected cycle and no accepted row ever replaces it.",
+  "corr-053641 is the strongest next candidate: a 3-line fix, model-free red evidence, and a client-visible lie (/metrics reports a permanently busy server with phantom KV after any cancel). It would also retire a second, independent class of defect rather than a second instance of the same one.",
+  "meth-053641 is a real governance hole and should be scheduled as its own round: the gate's median rule contradicts RELEASE_STANDARD.md:217 and can accept a 2:2 split at pooled 1.031. It was deliberately not folded into this cycle because the patch changes the verdict function that would then judge it.",
+  "Report-only, not patched: config.py:80 and :88-89 still document num_kvcache_blocks=0 as 'size the pool exactly from max_model_len' while the behaviour is auto-size (1000 blocks vs 64 on this host). Pinned by test as a documentation defect, deliberately kept out of the hunk to hold one variable."
+ ],
+ "repo_state": {
+  "prerelease_before": "f22ada9",
+  "main_sha": "882232a",
+  "main_touched": false,
+  "ahead_of_main": 349,
+  "ledger_cycles_before": 204
+ }
+}

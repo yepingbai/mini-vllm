@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "025106-arm-can-report",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "3638a3fe",
+ "branch": "bench-dev-improved-025106-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_arm_can_report.py",
+  "README.md",
+  "benchmarks/ledger/025106.json",
+  "benchmarks/results/gates/025106/no_gate.json",
+  "benchmarks/results/gates/025106/pytest.json",
+  "benchmarks/results/gates/025106/proposals_decision.json"
+ ],
+ "cycle": "025106",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A276, which requires every arm run() reaches to contain a call to add(), so an arm can no longer be reached and quiet at once; no timed path is touched",
+ "one_variable": "arm-can-report",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/025106/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/025106/pytest.json",
+  "baseline": 3957,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A276",
+  "passed": true,
+  "raw": "3971 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

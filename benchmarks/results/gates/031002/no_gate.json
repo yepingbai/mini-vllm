@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "031002-arm-docstring-id",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "44aff222",
+ "branch": "bench-dev-improved-031002-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_arm_docstring_id.py",
+  "README.md",
+  "benchmarks/ledger/031002.json",
+  "benchmarks/results/gates/031002/no_gate.json",
+  "benchmarks/results/gates/031002/pytest.json",
+  "benchmarks/results/gates/031002/proposals_decision.json"
+ ],
+ "cycle": "031002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A278, which requires every reporting arm's docstring to lead with an id that arm emits, so a renamed or copy-pasted arm can no longer promise a finding the body does not produce; no timed path is touched",
+ "one_variable": "arm-docstring-id",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/031002/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/031002/pytest.json",
+  "baseline": 3985,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A278",
+  "passed": true,
+  "raw": "3999 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

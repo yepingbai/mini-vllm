@@ -1,0 +1,19 @@
+{
+  "run_id": "195117",
+  "cycle": "195117",
+  "passed": 1227,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 1224,
+  "summary": "1227 passed, 1 warning in 45.86s",
+  "tree": "eac89de",
+  "command": "python3 -m pytest -q",
+  "new_tests": [
+    "tests/test_prefix_cache_free_path_handoff.py::test_freed_owner_hands_its_hash_to_a_live_twin",
+    "tests/test_prefix_cache_free_path_handoff.py::test_a_freed_block_without_a_twin_keeps_its_entry",
+    "tests/test_prefix_cache_free_path_handoff.py::test_a_twin_that_is_also_free_is_not_a_holder"
+  ],
+  "red_first": "with mini_vllm/engine/block_manager.py at the base revision (34e96fa) and only the new test file added: `python3 -m pytest tests/test_prefix_cache_free_path_handoff.py -q` -> 2 failed, 1 passed in 0.09s. The targeted case printed `assert -1 == 2  where -1 = can_allocate(<Sequence>)`: a request whose two-block prefix is resident in a live twin is refused with the 'KV cache is too small' path because the freed duplicate still owns the prefix hash. The control that pins finished-request reuse passes on both trees, as designed.",
+  "green_after": "patch: `python3 -m pytest tests/test_prefix_cache_free_path_handoff.py -q` -> 3 passed in 0.05s; the block/prefix/scheduler cluster (`test_block_manager.py test_prefix_cache_surviving_owner.py test_prefix_index_ownership.py test_prefix_cache_free_path_handoff.py test_scheduler.py test_scheduler_tail_preempt.py test_scheduler_unaccounted_step.py test_seq_block_size.py test_sequence_block_size_ownership.py`) -> 55 passed in 0.25s; every test file mentioning BlockManager/hash_to_block_id (`test_engine_e2e.py test_block_manager.py test_prefix_cache_surviving_owner.py test_sequence_pickle_geometry.py test_scheduler_unaccounted_step.py test_prefix_cache_free_path_handoff.py test_prefix_index_ownership.py`) -> 54 passed in 1.37s.",
+  "note": "full suite on the prerelease tree after the cherry-pick (eac89de): 1227 passed, 0 failed -- the base 1224 plus the three new cases. The two pre-existing prefix/allocator pins that encode 'a freed block keeps its index entry' (test_block_manager.py::test_cached_blocks_survive_deallocation, test_prefix_index_ownership.py::test_recycled_block_retracts_its_prefix_hash) still pass, because the landing hands the entry to a live twin and never deletes it on the free path."
+}

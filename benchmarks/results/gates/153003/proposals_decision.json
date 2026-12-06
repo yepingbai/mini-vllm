@@ -1,0 +1,55 @@
+{
+  "run_id": "153003",
+  "cycle": "153003",
+  "base_sha": "c2214ae",
+  "branch": "bench-dev-improved-153003-agent1",
+  "lane_count": 3,
+  "filed": [
+    "153003-ver",
+    "153003-inflight-gate-archive",
+    "153003-prov"
+  ],
+  "filed_note": "Three lanes, not eight -- a documented deviation from the eight-lane brief, stated in no_gate.json. The performance lanes were re-closed against the corrected decode model in 152040 and the standing decision is that no in-scope engine variable clears the ~5% a draw must show under the 77% CV refusal rate, so re-running all seven this cycle would have re-produced 152040's numbers at the cost of the timebox. The three lanes that were filed each attack a live bookkeeping hole: 153003-ver verifies the top-ranked silent-failure site from 152040-meth (scripts/version_snapshot.py:392), 153003-inflight-gate-archive tests whether the r150001 publish guard can be defeated by a dead gate marker, and 153003-prov measures how much of the ledger's provenance is actually blank.",
+  "approved": {
+    "id": "153003-ver",
+    "kind": "bookkeeping-provenance",
+    "single_variable": "does make_dashboard.load_cycles carry the ledger row's 'agent' through to the flat cycle record, so version_snapshot stops freezing agent=\"\" into every version manifest",
+    "tl_approval": "approved as the cycle's single construction; it is the #1 ranked site carried out of 152040-meth, verified TRUE against c2214ae by 153003-ver, constructed and committed on the dev branch at 35932ff inside the T+6min timebox.",
+    "why": "scripts/version_snapshot.py:392 reads `cycle.get(\"agent\") or \"\"` from a record that make_dashboard.load_cycles never populated, so the fallback was not a fallback -- it was the only path. All 11 shipped manifests v001-v011 carry agent:\"\" while every one of their ledger rows names agent1. A version manifest is the frozen provenance record of an accepted release, and it was asserting, in an immutable artifact, that nobody made the change. The fix is one additive key at the loader, so the value comes from the same single ledger read the record is already built from; re-reading the row inside snapshot() (it already holds the path as `source`, :371) would duplicate the read and leave the flat record still lying about a field it does carry.",
+    "landed": {
+      "commit": "35932ff",
+      "files": [
+        "benchmarks/make_dashboard.py",
+        "tests/test_version_snapshot_provenance.py"
+      ],
+      "change": "load_cycles() builds each cycle record with \"agent\": str(entry.get(\"agent\") or \"\"), next to proposal_id (~:233); test_manifest_records_the_agent_the_ledger_row_names builds a row naming agent1 and asserts manifest[\"agent\"] == \"agent1\".",
+      "tests_added": 1,
+      "invisible_to_consumers": "verified: the dashboard's _compact/_KEEP whitelist (make_live_cycles.py:79) does not read the key and gate_registry.build_registry reads entries rather than cycles, so no rendered artifact changes; check_evidence.py:1000-1001 accepts '' or equality, so a real value passes A13.",
+      "retroactive": "no. Manifest bundles are immutable (_existing refuses malformed bundles, :132) and pending skips known run_ids (:508); v001-v011 keep agent:\"\" forever and 35932ff wrote no manifest. The bleed stops at v012."
+    }
+  },
+  "rejected": {
+    "153003-inflight-gate-archive": "Real hole, correct next construction, not this cycle's variable. The lane proved the r150001 guard can be defeated permanently, not for 1800 s: prelease_publish.py:446 continues while in_flight.json merely exists and :449 continues when no GATE_EVIDENCE record is present, so a gate that died between run_gate.py:173 (marker written first) and :777 (comparison.json written last) hides its half-finished directory from the guard forever. check_evidence.py catches the same-host dead-pid case instantly (WARN A15-inflight-stale + ERROR A0-no-evidence, exit 1, verified), but a truncated marker or run_gate's date-stamped directory form falls through to WARN A15-inflight-skip and exit 0. Fixing it needs its own tests and its own variable, and pairing it with the manifest fix would have made two variables in one round.",
+    "153003-prov": "Cosmetic, as measured. 387 ledger rows: 46 empty proposal_id (44 inside the 000002-150001 legacy block plus 234625 and 235159), 30 empty agent (080017-150001), 74 empty tl_approval (015313-173001). Every blank row is rejected or inconclusive and all 11 accepted rows are fully populated, so nothing published is wrong today: gate_registry and make_trend read none of these keys, the dashboard and the manifest render ''/'—', tl_approval has no reader at all (only record_ledger.py:349 bool() into gates.G0_scope), and A13 compares '' to '' and passes silently. A recorder hard-fail would also reject legitimate no-construction cycles, so blank provenance is worth an honest sentinel ('none'/null), not a construction slot."
+  },
+  "carried": {
+    "inflight-fix-spec": {
+      "site": "scripts/prelease_publish.py:446-447 (and :449 as the second half of the same hole)",
+      "minimal_fix": "died = pid_is_ours(payload) and pid_alive(pid) is False, else now - created_at > min(ttl_s, 7200); call in_flight_state()[0] == 'live' instead of marker.exists(); treat an unparseable payload as stale rather than mtime-live (the same fail-open check_evidence.py:1779-1791 already carries). Every field this needs is already written by run_gate.py:173-180 -- no new file, no schema change.",
+      "known_limit": "pid reuse and cross-host markers still need a heartbeat; that is a bigger change than the guard needs today."
+    },
+    "agent-field-at-risk-siblings": {
+      "why_carried": "153003-ver found the identical shape on other manifest fields; each is a separate variable and none is currently shipping a wrong value.",
+      "fields": [
+        "scripts/version_snapshot.py:388-389 candidate_sha/baseline_sha -- truncated to 8 chars by _short_sha, and the loss is masked because check_evidence._a13_short truncates identically, so a wrong-but-prefix-equal sha would pass",
+        "scripts/version_snapshot.py:391 proposal_id -- same `or \"\"` fallback, harmless only because 153003-prov measured that all accepted rows carry one",
+        "scripts/version_snapshot.py:393 accuracy -- '' when exact/total are absent rather than a loud failure",
+        "scripts/version_snapshot.py:394-395 cv_max/reason -- same defaulting shape"
+      ],
+      "note": "run_id, created_at, decision, perf_index, cumulative and cases already index with [] and fail loud; the six above are the remaining silent ones."
+    },
+    "manifest-blank-guard-test": "153003-ver's own gap: no test asserts that no shipped manifest is agent:'' while its ledger row names one. The new test proves the mapping works going forward; a sweep test over versions/ is the guard against a regression of the regression."
+  },
+  "not_filed": [],
+  "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "131031-artifact-pointers",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "e241c129",
+ "branch": "bench-dev-improved-131031-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_artifact_pointers.py",
+  "README.md",
+  "benchmarks/results/gates/131031/no_gate.json",
+  "benchmarks/results/gates/131031/proposals_decision.json",
+  "benchmarks/results/gates/131031/pytest.json",
+  ".orchestrator/proposals/131031/",
+  "benchmarks/ledger/131031.json"
+ ],
+ "cycle": "131031",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "ledger rows and gate artifacts name the receipt their suite count came from and the decision they inherit, but nothing resolved those two pointer fields, so a renamed receipt or an unwritten decision would leave the record pointing at nothing while every check stayed green. 2286 records read, 795 pointers resolved, 0 unresolved.",
+ "one_variable": "one variable: a path a record points at must still resolve in the tree. A200 walks every benchmarks/ledger/*.json row and every *.json directly under benchmarks/results/gates/<run>/, collects each non-empty test_suite.artifact and proposals.record string, and requires the path, resolved from the repository root, to stay inside the tree and to exist. A record carrying neither block, or an empty field, is not a claim. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "131031-artifact-pointers",
+  "filed": [
+   "131031-artifact-pointers"
+  ],
+  "record": "benchmarks/results/gates/131031/proposals_decision.json"
+ },
+ "reason": "one variable: a path a record points at must still resolve in the tree. A200 walks every benchmarks/ledger/*.json row and every *.json directly under benchmarks/results/gates/<run>/, collects each non-empty test_suite.artifact and proposals.record string, and requires the path, resolved from the repository root, to stay inside the tree and to exist. A record carrying neither block, or an empty field, is not a claim. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/131031/pytest.json",
+  "baseline": 2949,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A200 (a record's artifact pointers must resolve in the tree); the rest of the archive is unchanged.",
+  "passed": 2961,
+  "raw": "2961 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_artifact_pointers.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

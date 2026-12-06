@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "071002-r2-rounds-identity",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "05558cf",
+ "branch": "bench-dev-improved-071002-r2-agent1",
+ "changed_files": [
+  "benchmarks/results/gates/071002-r2/proposals_decision.json",
+  "benchmarks/results/gates/071002-r2/pytest.json",
+  "benchmarks/results/gates/071002-r2/no_gate.json",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_rounds_identity.py",
+  "README.md",
+  ".orchestrator/proposals/071002-r2/",
+  "benchmarks/ledger/071002-r2.json"
+ ],
+ "cycle": "071002-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "A167 binds the two copies of the raw evidence: comparison.rounds and row.rounds. All 69 gate directories that have both files carry the same four passes, sample for sample and order for order (240 passes compared, 0 drifted; the 9 legacy comparisons state no rounds and are skipped by A81/A152's locks). Next unowned surface seen while measuring: provenance is a third block both files copy verbatim (60 pairs, 60 identical) and its argv/env witnesses are read by no pair-wise arm.",
+ "one_variable": "one variable: the raw pass blocks a comparison reports must equal the ones its ledger row files. A167 compares comparison.rounds with row.rounds pass by pass, leaf by leaf (numbers within 1e-9 relative) -- the two copies of the samples every number in the cycle derives from, which no arm had compared. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "071002-r2-rounds-identity",
+  "filed": [
+   "071002-r2-rounds-identity"
+  ],
+  "record": "benchmarks/results/gates/071002-r2/proposals_decision.json"
+ },
+ "reason": "one variable: the raw pass blocks a comparison reports must equal the ones its ledger row files. A167 compares comparison.rounds with row.rounds pass by pass, leaf by leaf (numbers within 1e-9 relative) -- the two copies of the samples every number in the cycle derives from, which no arm had compared. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/071002-r2/pytest.json",
+  "baseline": 2569,
+  "delta": 10,
+  "failed": 0,
+  "note": "10 new tests for A167 (a comparison's pass blocks must match its ledger row); the rest of the archive is unchanged.",
+  "passed": 2579,
+  "raw": "PENDING"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_rounds_identity.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

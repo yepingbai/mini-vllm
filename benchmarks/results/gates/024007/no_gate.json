@@ -1,0 +1,57 @@
+{
+ "cycle": "024007",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-024007-agent1",
+ "base_sha": "c8a57cc",
+ "approved_proposal": null,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.345,
+ "b8_basis": "unchanged; no timing was run this cycle. Desk audit only: no candidate was constructed, so there is nothing to gate.",
+ "one_variable": "none (measurement/interpretation round)",
+ "question": "is the A/A decode_b1 deficit (0.971 / 0.976 on identical trees in 022341 / 023149) an artefact of the harness arms, or noise?",
+ "answer": "noise. The archive holds 7 A/A runs, not 2. Over n=55 gate runs the decode_b1 grand mean is 1.0056 (CI [0.9966, 1.0147]) and over the 7 A/A runs it is 1.0070 (CI [0.9878, 1.0261], 5/7 above 1.0). 0.971 and 0.976 sit at the 10.9th and 14.5th percentile of all 55 b1 ratios, on the two highest-loadavg A/A runs (14.5, 13.8).",
+ "mechanism_tests": {
+  "fixed_cost": "excluded: explaining 0.971 needs +26.8 ms per sample and 0.976 needs +14.3 ms; a 0.5-1 ms fixed cost yields 0.9989-0.9995, about 30x too small",
+  "uniform_shift": "excluded: per-sample deltas span -13.8..+60.7 ms with sd 25.5 ms approximately equal to the mean",
+  "bimodal": "excluded: ranges fully overlap",
+  "worktree_asymmetry": "excluded: the candidate arm is the long-lived live checkout and the baseline is the fresh /tmp worktree, so any worktree penalty would have favoured the candidate; weights are read from the same path and are sha256-pre-warmed for both arms",
+  "order_bias": "real but balanced: the second-started server is ~2% faster (run_gate.py:515-517) and opposite-order passes cancel it at even --rounds"
+ },
+ "real_defect": "decode_b1 run-to-run sd is 2.59% (A/A) / 3.44% (all runs) and archived A/A decode_b8 spans 0.901-1.054 (aa_calibration), so the harness's own identical-code spread is wider than its 0.98 per-case floor and far wider than the 1.03 bar. The per-case floors are inside the noise.",
+ "corrections_to_prior_cycles": [
+  "022341/023149 ledger notes over-read their own A/A as a structural candidate penalty; that reading is withdrawn",
+  "the widen's decode_b1 figures should be quoted as pooled 1.0477 (015313) and 1.0083 (021313), not 1.0116/1.0300"
+ ],
+ "ledger_decision": "inconclusive",
+ "merged": false,
+ "main_touched": false,
+ "reason": "Desk audit only; nothing was constructed and no timing was run, so the honest outcome is a refusal to certify rather than a measurement. The question was whether the two A/A runs 022341/023149 (decode_b1 0.9710 and 0.9760 on identical trees) prove a candidate-arm penalty. They do not. The archive holds 7 A/A runs (105009, 113627, 122003, 200739, 231304, 022341, 023149). Over n=55 usable gate comparisons the decode_b1 grand mean is 1.0056 (CI 0.9966-1.0147); over the 7 A/A runs it is 1.0070 (CI 0.9878-1.0261, 5/7 above 1.0). 0.971 and 0.976 sit at the 10.9th and 14.5th percentile of all 55 b1 ratios and belong to the two highest-loadavg A/A runs (14.5, 13.8). Mechanism tests also fail: reproducing 0.971 needs +26.8 ms per sample and 0.976 needs +14.3 ms, while a 0.5-1 ms fixed cost gives 0.9989-0.9995; per-sample deltas span -13.8..+60.7 ms with sd about equal to the mean (drift, not shift); ranges overlap (unimodal); the candidate arm is the long-lived checkout and the baseline the fresh /tmp worktree, so any worktree penalty would have favoured the candidate. The real defect is noise: decode_b1 sd is 2.59% (A/A) and 3.44% (all), and archived A/A decode_b8 spans 0.901-1.054, so identical-code spread is wider than the 0.98 per-case floor and far wider than the 1.03 bar. This row withdraws the 'structural candidate penalty' reading recorded in 022341/023149.",
+ "changed_files": [
+  "docs/FINDING_THREAD_REACHABILITY.md",
+  "benchmarks/results/gates/024007/no_gate.json",
+  "benchmarks/ledger/024007.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": "No file under mini_vllm/ or benchmarks/ was modified this cycle (git status on the branch was empty before the bookkeeping commit): no gate path, harness, threshold, case or floor was touched.",
+ "test_suite": {
+  "passed": 1291,
+  "failed": 0,
+  "baseline": 1291,
+  "raw": "1291 passed, 1 warning",
+  "artifact": null,
+  "note": "full suite on prerelease after the bookkeeping edits; identical to the base tree, since this cycle changes docs and ledger rows only"
+ },
+ "correctness_evidence": "No code change, so correctness is unchanged; the audit scripts live under /tmp and read the archive only.",
+ "proposals": [
+  "024007-vA",
+  "024007-vB",
+  "024007-vC"
+ ],
+ "deferred_findings": [
+  "measurement power, not an arm bias, is the blocker: b1 A/A sd 2.59% exceeds the 0.98 floor and the 1.03 bar; needs a human decision on the instrument",
+  "quote the widen's decode_b1 as pooled 1.0477 (015313) and 1.0083 (021313), not 1.0116/1.0300",
+  "gate statistic should be reported per pass stratum (021313-vC) rather than as a pooled median"
+ ]
+}

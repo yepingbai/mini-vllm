@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "run_id": "212002-r2",
+  "created_at": "2026-12-04T21:26:42+0800",
+  "branch": "bench-dev-improved-212002-r2-agent1",
+  "proposal_id": "",
+  "agent": "",
+  "tl_approval": "",
+  "tl_signoff": "",
+  "decision": "timeout",
+  "reason": "construction timeout: no proposal approved and no construction commit inside the T+6 window (acquired 21:20:02). Measured and refused, in order: (1) the frozen version bundle's README numbers, metrics.csv cells and versions/index.json entries against the manifest beside them -- A13 binds the README's three case rows, cv_max, accuracy, gate and cumulative to the manifest and the manifest to its ledger row, and A87 binds every index entry to the bundle directory, so all three are owned; (2) a manifest field sweep for anything A13 leaves unread -- baseline_ref, contract, gate, ledger_entry, files, version are all compared, and perf_index/cumulative/cv_max/accuracy are the copied scalars, so the bundle is saturated; (3) the gate bar stamped by the artifact generators against run_gate.py's --min-perf-index default -- version_snapshot.py imports the single GATE constant rather than restating 1.03, so there is one value and no second place to drift. (4) each no_gate.json's b8_basis citation against the decode_b8 candidate of the ledger row it names: 363 rows state a B8 with a basis, 170 agree with the row they cite, 21 disagree (e.g. 134408/140620/142609/150015/151625/153348 quote 80.367988 for a row whose candidate is 80.268800) and 172 cite no resolvable row; REFUSED this cycle -- which side is the authority (the citing row's number or the cited row's candidate) has to be established from how the editors wrote the basis before an arm can call either one drift.",
+  "notes": "Timeout cycle: measurements only, no construction commit. Post-publish archive is 514 rows.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/212002-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "construction_timeout"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

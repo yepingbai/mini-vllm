@@ -1,0 +1,113 @@
+{
+ "kind": "gate",
+ "schema_version": 1,
+ "cycle": "062041",
+ "run_id": "062041",
+ "base_sha": "c55dab5",
+ "branch": "bench-dev-improved-062041-agent1",
+ "commit": "e351df1",
+ "approved_proposal": "rel-062041",
+ "decision": "rejected",
+ "perf_index": 0.9937912225516558,
+ "min_perf_index": 1.03,
+ "passed": false,
+ "failure_reasons": [
+  "perf_index=0.994<1.03",
+  "rounds_not_consistent:0.996,0.984,0.999,0.989"
+ ],
+ "reason": "A release/accounting fix that cannot execute in any timed case was priced by the throughput gate and read 0.9938, i.e. neutral-to-slightly-negative inside the A/A envelope, so the cycle is a null: no throughput was claimed and none was achieved. The round-consistency rule also failed (rounds 0.996/0.984/0.999/0.989 straddle 1.0), which is the correct reading of an A/A experiment -- the two artifacts differ by nothing that the three cases can see. This is the fourth consecutive cycle in which the 1.03 bar rejects a change with no timed-path content, and it is recorded as arithmetic, not as a performance result.",
+ "one_variable": "the source of the dashboard headline KPI: latest_measured() selected the newest ledger row carrying a candidate number regardless of decision, and now selects the newest ACCEPTED row carrying a candidate number (newest sampled row only as a fallback when no row was ever accepted)",
+ "timed_path_untouched": true,
+ "timed_path_evidence": "git diff c55dab5..e351df1 --stat -- mini_vllm/ is empty: no file under mini_vllm/ is modified. The change is benchmarks/make_dashboard.py (+15 lines: the accepted-first loop and two additive summary fields), the regenerated benchmarks/results/dashboard/{dashboard.json,index.html}, and tests/test_dashboard.py (+80 lines, 4 tests). benchmarks/ and tests/ are imported by nothing in mini_vllm/; benchmarks/bench_gate.py imports LLMEngine and the three cases never call make_dashboard, so no timed byte is reachable from this diff.",
+ "perf": {
+  "decode_b8": {
+   "baseline_tok_s": 80.99938695235679,
+   "candidate_tok_s": 81.18553566183965,
+   "ratio": 1.0022981496093588,
+   "baseline_cv": 0.01799203201030442,
+   "candidate_cv": 0.012325093914163646,
+   "samples_per_side": 8
+  },
+  "decode_b1": {
+   "baseline_tok_s": 16.486427052547,
+   "candidate_tok_s": 16.29038682958022,
+   "ratio": 0.9881089927889201,
+   "baseline_cv": 0.04084251291856859,
+   "candidate_cv": 0.053844138347036434,
+   "samples_per_side": 8
+  },
+  "prefill_512": {
+   "baseline_ttft_p50_ms": 1308.8876232504845,
+   "candidate_ttft_p50_ms": 1320.744076743722,
+   "ratio": 0.9910228986054063,
+   "baseline_cv": 0.012805537825000239,
+   "candidate_cv": 0.008264476055098167,
+   "samples_per_side": 8
+  },
+  "rounds_perf_index": [
+   0.9959637818104632,
+   0.984458976415036,
+   0.999224142205564,
+   0.9891505714373904
+  ],
+  "round_median": 0.9925571766239267,
+  "index_derivation": "perf_index is the geometric mean of the three pooled per-case ratios (1.0022981 * 0.9881090 * 0.9910229)^(1/3) = 0.99379122, not the median of the four round indices (0.99255718); the round indices are reported above for the consistency rule only.",
+  "host_loadavg": [
+   6.52,
+   5.37,
+   4.99
+  ],
+  "loadavg_provenance_note": "These three numbers are /proc/loadavg (1m, 5m, 15m) read AFTER the measurement loop, not during it: bench_gate.py env_payload() calls loadavg() twice back to back at the very end of the run, so loadavg_start and loadavg_end in raw.json are byte-identical post-hoc samples (erratum carried from 055510). All eight lane subagents had reported and no microbenchmark was running when run_gate.py started; the 6.52 1-minute figure is the tail of this cycle's own lane processes plus the two engine processes the gate had just reaped.",
+  "null_note": "All three cases sit on their nulls to within the archive's own spread (b8 +0.23%, b1 -1.19%, prefill -0.90%) and the four round indices straddle 1.0, which is what an A/A control looks like. No case moved in the direction or by the magnitude that would be needed for the bar."
+ },
+ "harness_finding": {
+  "claim": "The decode_b1 candidate-side bias reported by cycle 060435 did NOT reproduce. On a candidate that equally cannot touch decode_b1, b1 read 0.9989 / 0.9489 / 0.9959 / 1.0043 across the four rounds (pooled 0.9881, i.e. 1.2% NEGATIVE), against 060435's [1.041, 1.065] on the same gate revision, same base, same fresh /tmp baseline worktree and the same +5.19% claim.",
+  "why_it_matters": "Two explanations were live after 060435: a structural asymmetry between the candidate tree and the gate's fresh baseline worktree, or host-state noise. This run holds every candidate-side asymmetry that existed in 060435 fixed (the baseline is still a fresh detached worktree of prerelease under /tmp on xfs; the candidate still carries a warm __pycache__ and the extra RSS fingerprint) and the effect is gone and slightly inverted, so the structural variant is falsified and the noise variant survives. The 060435 b1 channel was a host-state excursion, not a property of the harness.",
+  "consequence": "The standing rule from 060435 stands and is now supported by a matched control: a b1-only index move is not evidence. The 060435 gate.json numbers remain correct as recorded (they happened); its harness_finding should be read as 'unexplained excursion, not reproducible' rather than as a persistent bias, and 060435's de-biased index 1.0070 is consistent with this cycle's 0.9938 -- both are 1.0.",
+  "residual": "What is still true is that b1 has the widest null (archived sd 0.92pp, one reading 4.1% below 1.0 this run, its 8-sample cv 4.1-5.4%) and that its noise can buy +1.7pp of index on its own. The fix remains procedural: never certify on a b1-only move, and re-derive the b1 null on the current gate revision at rounds=4."
+ },
+ "accuracy": {
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0,
+  "artifact": "benchmarks/results/gates/062041/accuracy.json",
+  "note": "12/12 exact. Expected: the diff is unreachable from decoding, so any non-exact case would have been a harness fault or host corruption."
+ },
+ "pytest": {
+  "passed": 993,
+  "failed": 0,
+  "baseline": 989,
+  "artifact": "benchmarks/results/gates/062041/pytest.json",
+  "note": "989 on base c55dab5 (re-measured in a fresh detached worktree this cycle) -> 993: four new tests in tests/test_dashboard.py, three of them red before the hunk and one anti-regression case green before and after by design."
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/062041/pytest.json",
+  "baseline": 989,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "errors": 0,
+  "failed": 0,
+  "passed": 993,
+  "result": "993 passed, 1 warning in 34.26s"
+ },
+ "cycle_notes": "Eight read-only lanes reported; six returned no_lever with measurements rather than arguments. attn: prefill attention is 157.5 ms (median 5.62 ms/layer x28) using the shipped enable_gqa SDPA, not the 242.6 ms the ledger assumed; repeat_interleave is 5.30 ms (-2.6%, noise), explicit matmul+sDSA is 7.88 (220.8 ms) and chunked-causal 7.35 (205.9 ms) -- a prior lane's 220 ms 'SDPA' baseline was really a matmul comparison, so attention is 12.1% of prefill and the prefill headroom attributable to attention is ~12%, not ~19%. lin: the LM head is at its floor -- m=1 11.1 ms/55.9 GB/s with the shipped 8-panel bmm, m=8 17-20 ms and compute-bound (126 GFLOP/s), the gate's own 10.7 ms b1 head is 58.2 GB/s (the top of the disputed 34/44-57/58 spread), and every alternative (mm 35.5/48.6 ms, F.linear 34.9/53.0, pre-transposed contiguous W_T 22.8/33.0) is 1.7-2.5x worse. samp: prefill sampling is one row (embed_head.py:51 last_indices) at 0.2228 ms = 0.0171% of the case, row-count insensitive, and penalty/ban/seed preparation is O(num_seqs) with zero per-prompt-token work. mem: weights are one 1.5 GB model.safetensors, 100.00% page-resident (367017/367017), shared by both engines via the same absolute path, SwapTotal 0, and candidate peak_rss_mb is equal-or-lower in every case. corr: input validation and the scheduler abort race are already closed. meth: b1's 060435 channel was +2.91% over the archive's own biased null (p=0.0012), the index decomposition was 102% b1, and the smallest resolvable prefill-only effect at 4 rounds is 2.6pp -- a real 1% prefill win is 0.39x the resolution, so it is unmeasurable this cycle at any affordable round count. sched: proposed the one structural variant of the b1 bias (materialise the baseline as a file-identical tree copy, log AnonHugePages/RSS) -- this cycle's matched control falsifies it, so it is deferred rather than built.",
+ "changed_files": [
+  "benchmarks/make_dashboard.py",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "tests/test_dashboard.py",
+  "benchmarks/ledger/062041.json",
+  "benchmarks/results/gates/062041/gate.json",
+  "benchmarks/results/gates/062041/comparison.json",
+  "benchmarks/results/gates/062041/accuracy.json",
+  "benchmarks/results/gates/062041/pytest.json",
+  "benchmarks/results/gates/062041/raw.json"
+ ],
+ "deferred_next": [
+  "sched-062041's harness variant (baseline as a file-identical copy) is falsified by this cycle's control -- do not build it; the remaining live hypothesis is per-step host-state bimodality.",
+  "corr-062041: SamplingParams does not type-check the ELEMENTS of stop (sampling_params.py:150 keeps any truthy entry; detokenizer.py:122 then raises a bare TypeError for stop=[123]); HTTP is shielded only incidentally by pydantic list[str]. ~4 lines, no gate effect.",
+  "rel-062041 also proposed the generator change as a follow-on to the test pin; this cycle built both halves together because the pin without the fix is red by construction.",
+  "meth-062041: run_gate.py should record its own sha + argv (comparison.json has no version field), the A/A null should be re-derived on the current revision at rounds=4, and a b1-only index move should be non-certifying.",
+  "attn-062041: the ledger's 242.6 ms prefill-attention share should be corrected to 157.5 ms; that errata changes the documented prefill ceiling, not any code."
+ ]
+}

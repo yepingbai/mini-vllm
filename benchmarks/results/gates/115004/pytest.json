@@ -1,0 +1,13 @@
+{
+ "passed": 1695,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1689,
+ "raw": "1695 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_decision_landed_commit.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-115004-agent1: 1695 = 1689 baseline + 6 new tests for the landed-commit arm."
+}

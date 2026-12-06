@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "054045",
+  "created_at": "2026-12-05T05:44:52+0800",
+  "branch": "bench-dev-improved-054045-agent1",
+  "proposal_id": "054045-decode-overall-rate",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:054045-decode-overall-rate",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "advisory release-safety arm only: A158 binds a decode arm's out_tok_s to its decode-phase rate; no threshold, golden byte or measurement path changed, so no gate was run",
+  "notes": "A158 binds comparison.metrics.<decode case>.<side>.out_tok_s, a field the dividing arms only use as a fallback. 276 decode arms record both rates; all satisfy out_tok_s <= decode_tok_s (0.349-0.795 of the phase rate), 0 drifted. checks: gate_registry 564 entries up to date, check_evidence 0 ERROR / 355 WARN, pytest 2496 passed.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/054045/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

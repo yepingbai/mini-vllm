@@ -1,0 +1,13 @@
+{
+ "baseline": 2160,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_check_evidence_readme_references.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-222002-r2-agent1: 2168 = 2160 baseline (A77-A117 included) + 8 new tests for the README-reference arm.",
+ "passed": 2168,
+ "raw": "2168 passed, 1 warning",
+ "skipped": 0
+}

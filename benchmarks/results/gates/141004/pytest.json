@@ -1,0 +1,9 @@
+{
+ "summary": "1295 passed, 1 warning",
+ "passed": 1295,
+ "failed": 0,
+ "elapsed_s": 50.0,
+ "command": "python -m pytest -q",
+ "run_id": "141004",
+ "note": "full suite green with the no_gate ledger row and regenerated derived artifacts in place; no test file touched"
+}

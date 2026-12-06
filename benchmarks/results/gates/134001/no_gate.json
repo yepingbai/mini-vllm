@@ -1,0 +1,71 @@
+{
+ "approved_proposal": "verification",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; every commit since leaves the engine binary unchanged.",
+ "b8_tok_s": 82.34,
+ "base_sha": "886ea7a",
+ "branch": "bench-dev-improved-134001-agent1",
+ "changed_files": [
+  "docs/DECISION_PACKET_GATE.md",
+  "benchmarks/results/gates/134001/decision_refresh.py",
+  "benchmarks/results/gates/134001/decision_refresh.json",
+  "benchmarks/results/gates/134001/pytest.json",
+  "benchmarks/results/gates/134001/no_gate.json",
+  "benchmarks/ledger/134001.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "cycle": "134001",
+ "decision": "rejected",
+ "decision_refresh": {
+  "best_cell_at_5pct_false_accept": {
+   "cell": "1.015/m6",
+   "cost_s": 1200.0,
+   "false_accept": 0.0376,
+   "power_realized_2pct": 0.3858
+  },
+  "cells_reaching_80pct_realized_power": [],
+  "cv_clear_rate": 0.5333,
+  "doc": "docs/DECISION_PACKET_GATE.md",
+  "packet_recommendation_restated": {
+   "bar": 1.013,
+   "cost_s": 800.0,
+   "false_accept": 0.0807,
+   "m": 4,
+   "power_2pct_raw": 0.7746,
+   "power_2pct_realized": 0.4131,
+   "power_3pct_realized": 0.5155
+  },
+  "script": "benchmarks/results/gates/134001/decision_refresh.py",
+  "sd_by_draws_pct": {
+   "1": 1.489,
+   "2": 1.146,
+   "3": 1.006,
+   "4": 0.928,
+   "6": 0.843
+  },
+  "verdict": "the packet's own acceptance criterion (<=5% false accept, >=80% power at +2%) is unreachable for every (bar, m) down to bar=1.005; the CV refusal rate, not the bar or the draw count, is the binding variable"
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Read-only wrt the engine and the gate: arithmetic over archived A/A draws; no threshold, golden case, accuracy set or measurement rule changed; run_gate never started. The five DRAFT proposals are untouched and still await a human vote -- this cycle only reorders them. main untouched; branch kept.",
+ "one_variable": "the decision packet's own (bar, draws) frontier, recomputed with the measured --max-cv refusal rate and the n=15 draw SD -- a bookkeeping/arithmetic refresh, no engine or gate change.",
+ "passed": false,
+ "perf_index": 1.0,
+ "reason": "No candidate to gate: the previous cycles closed the allocator and every remaining environment lever, so this cycle spent the slot on the arithmetic the human vote depends on. DECISION_PACKET_GATE.md was written before --max-cv was known to refuse 7 of 15 same-code draws and before the n=15 pool gave a per-draw SD of 1.489% with a 0.64% session term. Folding both in (SD_m = sqrt(0.0064^2 + 0.01344^2/m), realized power = 0.5333 * P(z >= bar)) invalidates the packet's recommendation: bar=1.013/m=4 is 8.1% false accept with 41% realized power for +2% (not 5.9%/80%), and scanning down to bar=1.005 there is NO cell with <=5% false accept and >=80% realized power -- the best is 1.015/m6 at 39% for 20 minutes, while dropping the bar 5 points raises false accept 17x (2.2% -> 36.9%) for only 6-13% -> 45-51% power. The binding variable is therefore the CV rule, not the bar or the draw count, which reorders the five DRAFT proposals: PROPOSAL_CV_DECOMPOSITION / HOST_ADMISSION gate the others. No threshold, gate code, golden case or measurement rule changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/134001/pytest.json",
+  "baseline": 1295,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-134001-agent1 with the ledger row and regenerated derived artifacts in place; no test file touched.",
+  "passed": 1295,
+  "raw": "1295 passed, 1 warning"
+ },
+ "timed_path_proof": "git status --porcelain shows only docs/DECISION_PACKET_GATE.md, benchmarks/results/gates/134001/ and the regenerated derived artifacts. Nothing under mini_vllm/ or benchmarks/golden/ is touched and run_gate was never started, so the cases, floors, --max-cv, accuracy set and perf_index formula are all unchanged; the script is arithmetic over already-archived numbers.",
+ "timed_path_untouched": true
+}

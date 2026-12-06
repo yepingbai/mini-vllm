@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "195001-r2-accuracy-case-verdict",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "13ab9d82",
+ "branch": "bench-dev-improved-195001-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_accuracy_case_verdict.py",
+  "README.md",
+  ".orchestrator/proposals/195001-r2/",
+  "benchmarks/results/gates/195001-r2/no_gate.json",
+  "benchmarks/results/gates/195001-r2/proposals_decision.json",
+  "benchmarks/results/gates/195001-r2/pytest.json",
+  "benchmarks/ledger/195001-r2.json"
+ ],
+ "cycle": "195001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "no arm compared an accuracy case row's exact boolean with the two token lists beside it. 1500 rows read, 1500 close, 0 contradict, 0 wrong first_mismatch.",
+ "one_variable": "one variable: an accuracy case row's verdict must match the two token lists it prints. Same defect class one layer below A237 -- last cycle closed the quoted copy inside a no-gate record, this cycle closes the per-row verdict inside an accuracy certificate, the sentence a release cites as 12/12. The arm requires exact to be true exactly when the two lists agree and first_mismatch to be null then or the first differing index otherwise; a row that omits either list or publishes no boolean verdict makes no claim. Chosen over certificate totals vs cases (A178 owns), the no-gate suite copy (A237), the log pass copy (A236), manifest snapshot order (A235), the trace throughput closure (owned, two summaries legitimately outside the band), dashboard head resolution (needs a git checkout, not portable) and row gate_duration_s (A233).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "195001-r2-accuracy-case-verdict",
+  "filed": [
+   "195001-r2-accuracy-case-verdict"
+  ],
+  "record": "benchmarks/results/gates/195001-r2/proposals_decision.json"
+ },
+ "reason": "no accuracy certificate may print a per-case verdict its own token lists contradict. Each case row publishes expected_token_ids, actual_token_ids, exact and first_mismatch; A178 re-counts the booleans against the certificate's total and A67 reads the certificate-level verdict, so the row that decides the release was compared by no arm -- a row could print two different lists under exact=true, or name an index that is not where they part, and every arm above would agree with it. A238 compares the lists each shipped row prints: 1500 rows publish a verdict beside both lists, 1500 close to the comparison, 0 contradict it, 0 name a wrong index. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/195001-r2/pytest.json",
+  "baseline": 3422,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A238 (an accuracy case row's verdict must match the two token lists it prints); the rest of the archive is unchanged.",
+  "passed": 3436,
+  "raw": "3436 passed, 1 warning"
+ },
+ "timed_path_proof": "no timed path touched: benchmarks/golden/, benchmarks/results/gates/ (except this cycle's own dir) and the engine/benchmark code are unchanged; the diff is check_evidence.py, one test file and README.md.",
+ "timed_path_untouched": true
+}

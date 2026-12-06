@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "082002",
+  "created_at": "2026-12-05T08:21:31+0800",
+  "branch": "bench-dev-improved-082002-agent1",
+  "proposal_id": "082002-test-suite-artifact-pointer",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:082002-test-suite-artifact-pointer",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the suite evidence a gate record names must be the file beside it. A173 resolves test_suite.artifact in no_gate.json and gate.json and requires an existing file in the same gate directory; records without the block are skipped. No threshold, golden byte or measurement path changed.",
+  "notes": "342 records name a suite artifact, 342 resolve beside the record, 0 elsewhere.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/082002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

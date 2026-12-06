@@ -1,0 +1,108 @@
+{
+ "cycle": "221001",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-221001-agent1",
+ "base_sha": "e5b117b0a2891e0a6682bb8ed96e2f7f3bd5706d",
+ "approved_proposal": "gate-221001",
+ "supplement_proposal": null,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 (per GOV-E1). No timing was run this cycle.",
+ "one_variable": "the identity of the per-case primary throughput for decode_b1/decode_b8: collect()'s out_tok_s fallback must not be able to supply it",
+ "changed_files": [
+  "scripts/run_gate.py",
+  "tests/test_gate_min_samples.py",
+  "tests/test_gate_finite_guard.py",
+  "benchmarks/results/gates/221001/no_gate.json",
+  "benchmarks/results/gates/221001/pytest.json",
+  "benchmarks/ledger/221001.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat e5b117b -- mini_vllm/ benchmarks/bench_gate.py is empty: the change is inside the verdict function of scripts/run_gate.py plus its tests; no engine or benchmark-case code changed"
+ ],
+ "reason": "collect() computes `primary = decode_values or out_values` for every case. That fallback is only correct for prefill_512, which has no decode phase: on decode_b1/decode_b8 it replaces decode throughput with TTFT-inclusive out_tok_s, and when only one side lost decode sampling the case ratio divides candidate out_tok_s by baseline decode_tok_s. bench_gate returns decode_tok_s=None when decode_tokens<=0 or decode_wall==0 (a one-step batch), so the substitution is reachable; sample_failure_reasons treats None as 'not measurable' and stays silent, and tokens stay byte-identical so accuracy cannot catch it. Synthetic probe: verdict (1.4325155188310086, []) -- perf_index 1.43 with zero failure reasons, i.e. a false accept that would have shipped as a version. decide() now fails closed with primary_metric_missing:<case>.<side>.decode_tok_s when the field is present but None.",
+ "defect_provenance": [
+  "scripts/run_gate.py:142 `primary = decode_values or out_values` (single fallback for every case)",
+  "scripts/run_gate.py:265 `ratio(cand['primary_tok_s'], base['primary_tok_s'])` never checks which field supplied it",
+  "benchmarks/bench_gate.py:186-192 returns decode_tok_s=None when decode_tokens<=0 or decode_wall==0; :159-167 takes one timestamp per engine.step(), so a one-step batch gives decode_wall==0 with correct tokens",
+  "run_gate.py:73 --accuracy is opt-in and default False, and accuracy would pass anyway because the tokens are unchanged"
+ ],
+ "correctness_evidence": {
+  "bite": "detached worktree at e5b117b with this cycle's test copied in: `python -m pytest -q tests/test_gate_min_samples.py -k prefill_inclusive` FAILS pre-patch (reasons [] vs the two expected), and a direct probe prints `PRE-PATCH: (1.4325155188310086, [])` -- perf_index 1.43, no failure reason, verdict True",
+  "before_after_counts": "patched: 565 passed in the full suite (564 before + 1 new test); the two gate modules are 22 passed",
+  "guard_shape": "keys on `decode_tok_s` being present-but-None, which is exactly collect()'s 'measured nothing' encoding, so hand-built metrics that never carried the key are not affected",
+  "prefill_exemption": "the test asserts no prefill_512 reason appears and that a healthy run still returns no reasons",
+  "two_fixture_reconciliations": "tests/test_gate_finite_guard.py's 'legitimately missing value' fixture had applied decode=None to every case (including the decode cases) and now restores decode samples for decode_b1/b8, keeping its real subject (prefill_512) intact"
+ },
+ "test_suite": {
+  "result": "565 passed, 1 warning in 17.15s",
+  "baseline": 564,
+  "new_tests": 1
+ },
+ "proposals": {
+  "ran": 8,
+  "fresh": 6,
+  "lanes": [
+   {
+    "id": "k221",
+    "verdict": "empty",
+    "gist": "host lane: 100% deletion of all host work is r_b1 1.0038 x r_b8 1.0026 = 1.0064 -> index 1.0021, 19x short of 1.0926; affinity measured as a regression (unbound 38.397 ms vs pin 0-7 41.280 ms, +7.5%)"
+   },
+   {
+    "id": "a221",
+    "verdict": "empty",
+    "gist": "b1 attention: _cache_view is already zero-copy and the mirror skips b1; the only residual is SDPA on a strided view (31.8 vs 27.2 us/layer at L=160) whose contiguous staging copy costs more than the 0.13 ms it saves; deleting all b1 SDPA caps at index 1.0060"
+   },
+   {
+    "id": "l221",
+    "verdict": "empty",
+    "gist": "linear: _linear already panelises into 4 bmm panels at 51.0 of 53.6 GB/s (M=1) and more panels lose at M=8 (8p 16.3 GB/s vs 4p 28.4); best admissible stack 1.044x1.019 = 1.0638 -> index 1.0208; entire GEMM slack 0.25 ms -> r_b1 1.0035"
+   },
+   {
+    "id": "m221",
+    "verdict": "empty",
+    "gist": "allocation: one-shot KV pool; real BlockManager measured at 11.3 us/step (0.010% of a b8 step); preemption unreachable (512 of 8716 blocks); 100%-deletion ceiling index 1.00213"
+   },
+   {
+    "id": "b221",
+    "verdict": "propose",
+    "gist": "reproduced a false accept: collect()'s `decode_values or out_values` lets a decode case be judged on TTFT-inclusive throughput, cross-side when one side loses decode, giving perf_index 1.4325 with reasons==[] and verdict True; patch fails closed with primary_metric_missing:<case>.<side>.decode_tok_s",
+    "outcome": "APPROVED and landed"
+   },
+   {
+    "id": "t221",
+    "verdict": "issue",
+    "gist": "VERIFIED: SamplingParams.__post_init__ uses `temperature < 0`, False for nan and inf. inf silently yields a uniform distribution (logits/inf=0, proved probs [0.2]*5); nan crashes mid-decode in torch.multinomial after nan_to_num zeroes the probs. Fix is one `math.isfinite` conjunct, but it lives in mini_vllm/ (timed path) so it cannot land without a gate",
+    "outcome": "deferred; timed-path change, needs a measured cycle"
+   },
+   {
+    "id": "g221",
+    "verdict": "propose",
+    "gist": "VERIFIED E2 is dead code: check_evidence.py:124 reads p['summary'] only inside the passed-is-int else-branch, and all 14 summary dirs carry the bool passed=True which E1 diverts to WARN, while the 40 modern dirs have no summary key at all. A pytest.json with failed=2 archives as PASS today. Fail-closed patch designed, 54-dir output byte-identical",
+    "outcome": "deferred to a later cycle; second approval of the round"
+   },
+   {
+    "id": "c221",
+    "verdict": "pending",
+    "gist": "did not report inside this cycle's box; the confirmed eos=None crash (prepare_bans TypeError + Scheduler never eos-stopping) from 220003 remains a timed-path defect awaiting a measured cycle"
+   }
+  ]
+ },
+ "deferred_findings": [
+  "g221: check_evidence.py E2 is unreachable for every pytest.json shape that exists (summary-only read, only inside the passed-is-int branch); a red suite can archive as green. Patch designed and verified to keep all 54 dirs unchanged",
+  "g221: prelease_publish.py never invokes check_evidence.py, so even a hard E2 ERROR would not block a publish",
+  "g221: record_ledger.py:115 and :95-96 coerce with bool(), so the string \"false\" reads as True",
+  "t221: SamplingParams admits temperature=nan (crash) and inf (silently uniform); fix is one math.isfinite conjunct in mini_vllm/sampling_params.py, i.e. a timed-path change that needs a measured cycle",
+  "c220/c221: config.eos=None from an eos-less tokenizer crashes prepare_bans with TypeError and makes Scheduler._finish_reason silently never eos-stop; one-line normalisation at llm_engine.py:44, also timed path",
+  "b221 secondary: record_ledger.reproducibility() returns G4=True for rounds_incomplete/rounds_not_consistent (6 archived entries green, e.g. 025005/045003/053005/054005/063006/123839)",
+  "structural: the release rule is 'merge only if perf_index >= 1.03', so a correctness fix inside mini_vllm/ has no landing path at all -- three such fixes are now queued (eos=None, temperature finiteness, sampler RNG advance). This needs a human decision, not a TL one",
+  "t214/t215: seeded sampling never advances its RNG (sampler.py:91-93)",
+  "door #8's '3.45%' is impossible on row #5's canonised 63.4455 ms denominator (0.53/63.4455 = 0.84%); register errata still owed for door #8 and row #5",
+  "b214: report the paired per-round aggregate next to the pooled perf_index"
+ ],
+ "main_touched": false,
+ "gate_duration_s": null
+}

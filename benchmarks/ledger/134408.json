@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "134408",
+  "created_at": "2026-12-01T14:05:19+0800",
+  "branch": "bench-dev-improved-134408-agent1",
+  "proposal_id": "vf-134408",
+  "agent": "",
+  "tl_approval": "APPROVED:vf-134408",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "no_gate round, no perf claim: the evidence validator never resolved the gate_artifact that 98 of 157 immutable ledger rows declare, so deleting an accepted cycle's gate dir still printed RESULT: PASS (exit 0, byte-identical stdout) and erasing all 96 in-archive citations still passed; A10 resolves every citation now and turns that deletion into exit 1.",
+  "notes": "Timed path untouched by construction: empty git diff on mini_vllm/ and benchmarks/bench_gate.py, so no gate was run (index 1.0). Suite 920 passed; 11 new tests, all 11 red on the unpatched validator. Intact tree keeps 0 errors so the fail-closed direction cannot wedge a release.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/134408/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

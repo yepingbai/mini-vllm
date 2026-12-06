@@ -1,0 +1,61 @@
+{
+  "run_id": "151003",
+  "cycle": "151003",
+  "base_sha": "31c172e",
+  "branch": "bench-dev-improved-151003-agent1",
+  "lane_count": 8,
+  "filed": [
+    "151003-sched",
+    "151003-attn",
+    "151003-mem",
+    "151003-meth",
+    "151003-docs",
+    "151003-rel",
+    "151003-prof",
+    "151003-pin"
+  ],
+  "filed_note": "Eight read-only lanes, all filed before TL approval. `rel` and `pin` are the two carried construction candidates from 150001 re-reviewed; `prof` and `docs` were opened by the linear lane's claim that the 135001-r2 step profile mixed a prefill into the decode window.",
+  "approved": {
+    "id": "151003-profile-attribution",
+    "kind": "documentation-truth",
+    "proposed_by": ["151003-attn", "151003-prof", "151003-docs", "linear (150001)"],
+    "single_variable": "which op the 135001-r2 profile attributes to the decode step: is `aten::mm` 49.5% the b8 body linears (v1) or a prefill forward that the profiled window contained (v2)",
+    "tl_approval": "approved as the cycle's single construction: a docs/ correction plus the call-count verifier that decides it. No engine file, no gate code, no threshold, no golden case, no measurement rule is touched, and no perf claim is made, so the gate is not started.",
+    "why": "Two lanes independently read the same artifact to opposite conclusions (prof: 1024-row prefill; docs: 64-row prefill), which is exactly the situation where the tie must be broken by a machine check rather than by an argument. The call counts close exactly and uniquely: mm 112 = 28x4 = one prefill forward (prefill_512 has the same 112 with bmm=1), bmm 1696 = 1 + 15x113 = 15 decode steps, SDPA 644 = 8x28 + 15x28 = the same 15 steps. Decode emits no aten::mm at all (linear.py:81 routes rows<=8 to torch.bmm), so the 49.5% is prefill. The scale check agrees: extrapolating prefill_512's per-row mm cost to 1024 rows predicts 1250 ms vs 1748 ms measured, while a 64-row prefill would predict 78 ms (22x off)."
+  },
+  "rejected": {
+    "151003-sched": "Lane closed again with the same arithmetic as 150001: schedule+postprocess 0.008-0.028 ms/step = 0.015%, deleting the whole post-LM-head tail caps at 1.0081, and every batching lever (admission order, chunked-prefill budget, preemption) is gate-inert at max_num_seqs=512 with 8 sequences; kvcache_block_size is pinned at 32 by the fixture.",
+    "151003-attn": "Lane closed; ceilings unchanged and measured in situ (mirror 1.0278 in gates/133419, delete-all-attention+KV 1.052, SDPA alone 1.018). Panel-per-weight is already the shipped design (_panel_plan), so a micro-measurement would only re-derive compute saturation at the ~139 GFLOP/s 8-thread sgemm platform.",
+    "151003-mem": "Lane closed; the paged KV gather is unreachable at the golden shapes (max_len <= 160 = mirror stride, rows in batch order so mirror_rows is None), and the remaining churn is the priced 112/168 per-step tensor ops = 280 us of a 16.9 ms b1 step (1.66%) / 420 us of a 99.69 ms b8 step (0.42%), both under the judgeability floor. The 3.3% reading in 150001 paired a b8 op count with a b1 denominator.",
+    "151003-meth": "Raising the one worthwhile finding -- that a CV-refused draw is recorded as `rejected` rather than `inconclusive`, which is what makes 210135 (perf_index 1.0311, refused only on prefill CV 8.42%) read as a regression -- would require changing the ledger enum and the dashboard's verdict vocabulary. Both are governed by docs/RELEASE_STANDARD.md, and the same argument is already filed as PROPOSAL_CV_DECOMPOSITION section 5 and PROPOSAL_HOST_ADMISSION line 84, waiting for a human vote. A cycle may not enact it; recorded as corroboration only, proposal statuses untouched.",
+    "151003-docs": "Kept as evidence, not as a separate round: its sentence list is what the approved correction edits, but its own central detail (8 tokens x 8 seqs = 64 prefill tokens) is refuted by golden.json (8 seqs x 128 tokens = 1024) and by the mm time itself."
+  },
+  "carried": {
+    "r150001": {
+      "verdict": "LAND-WITH-CHANGES",
+      "why_not_this_cycle": "The review came back with a full predicate, a <=25-line sketch and 7 tests, which is 10-15 minutes of construction against a T+6min timebox; the doc correction was the smaller round that fit.",
+      "changes_required": [
+        "insert the guard at prelease_publish.py:536, between read_ledger() and the `if args.run_id` block, so it precedes every write and also covers --check",
+        "drop the entries parameter; derive 'recorded' from unrecorded_run(name), not from the ledger stems",
+        "match direct children only, with re.fullmatch(r'\\d{6}|\\d{8}-\\d{6}') -- a \\d{6}-only pattern is fail-open for timestamp run ids such as benchmarks/ledger/20261130-004831.json",
+        "accept comparison.json|gate.json|no_gate.json (run_gate.RECORD_NAMES); a 2-name predicate is fail-open for a gate.json-only dir",
+        "skip any dir still holding in_flight.json, or a colleague's running gate refuses the publish",
+        "patch pp.GATES in the six main()-asserting prelease tests that currently leave the gates dir live (test_prelease_check.py:112,119,232,236,298,362; test_prelease_version_gate.py:106,114; test_prelease_trend_check.py:50) plus the two fixed-name stubs, or a full-suite run taken between a gate and record_ledger flips them"
+      ],
+      "fires_on_zero_dirs_today": "345 \\d{6} dirs + 7 -r2 + aa_calibration; every non-empty one has a ledger row whose run_id equals the stem (0 mismatches), and the only row-less dirs (082001, 083007, 084007) are empty."
+    },
+    "150001-tests": {
+      "verdict": "buildable-now, 35-40 min",
+      "why_not_this_cycle": "Same timebox. The review also found four ways the proposal as written would be vacuously green: embed_head.py:8 from-imports _linear, so patching only linear_mod._linear leaves the LM head on the real bmm path; EOS or unequal prompts drift the batch to M=5/6/7 where the panel bmm is not bit-exact; and nothing proved the panel branch ran.",
+      "design_constraints_now_known": [
+        "observe at the instance attribute llm.model_runner.sampler (model_runner.py:119, called at :752) with a pass-through wrapper installed after build_llm so warmup samples are excluded",
+        "patch both linear_mod._linear and head_mod._linear, and count torch.bmm calls to prove non-vacuity (pin run must see batch dim _BMM_PANELS, reference run zero)",
+        "assert torch.equal at M in {1,8} only; M=5,6,7 is atol=1e-3 and M=2,3,4 exactness is measured but untested upstream",
+        "mutation control = torch.nextafter(ref, inf) (1 ulp), which is stricter than the proposed 1e-3 and proves bit-exactness",
+        "one 5-minute calibration run is still owed: the exactness measurements were taken at the 0.6B shapes, and the tiny model's K=64/128 with 16-column panels may select a different BLAS kernel"
+      ]
+    }
+  },
+  "not_filed": [],
+  "tl_signoff": "agent1 (TL)"
+}

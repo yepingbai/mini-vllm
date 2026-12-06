@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "041759",
+  "created_at": "2026-12-02T04:25:35+0800",
+  "branch": "bench-dev-improved-041759-agent1",
+  "proposal_id": "api-041759",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:api-041759",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "no_gate sentinel: the accepted change (api-041759, model-name validation on /v1/completions and /v1/chat/completions) is confined to mini_vllm/server/api_server.py and one new test; benchmarks/bench_gate.py drives LLMEngine/AsyncLLMEngine directly and never constructs the FastAPI app, so the timed path cannot observe it. perf_index records 1.0 by definition, not by measurement.",
+  "notes": "8/8 proposals in: api-041759 approved+built (996 passed, +7 tests, red-first 4 failed/3 passed on base), ver-041759 and rel-041759 approved as archive-honesty fixes carried to the deferred queue, smp-041759 deferred (stop-string leak is the worst defect found but its fix flips 9 existing test instances), sched/mem/gem/akv no_lever with new first-hand bounds. b8_tok_s is the unchanged v008 level; no timing claimed.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/041759/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

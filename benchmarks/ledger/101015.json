@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "101015",
+  "created_at": "2026-12-05T10:11:44+0800",
+  "branch": "bench-dev-improved-101015-agent1",
+  "proposal_id": "101015-doc-quoted-decimals",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:101015-doc-quoted-decimals",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one release-safety variable, no perf claim touched: a doc's long decimal must be a number the archive carries",
+  "notes": "A183 reads 40 pages and 13 long decimals; 0 are numbers the archive does not carry.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/101015/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

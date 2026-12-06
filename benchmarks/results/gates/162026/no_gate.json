@@ -1,0 +1,55 @@
+{
+  "approved_proposal": "162026-freeze",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "9a1e9a8",
+  "branch": "bench-dev-improved-162026-agent1",
+  "changed_files": [
+    "scripts/prelease_publish.py",
+    "tests/test_prelease_freeze_violation.py",
+    "benchmarks/results/gates/162026/proposals_decision.json",
+    "benchmarks/results/gates/162026/pytest.json",
+    "benchmarks/results/gates/162026/no_gate.json",
+    ".orchestrator/proposals/162026/",
+    "benchmarks/ledger/162026.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "162026",
+  "decision": "rejected",
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: the ordering 161004 left open. registry_blocks_publish is the one refusal about the archive's truth, and it was still answered at :795, after step 1 had already frozen a bundle. Worse, the freeze picks its own target (version_snapshot.py:506-507, pending[-1]) -- the newest accepted cycle with no bundle -- so a violating row could be handed a vNNN that --run-id never named, and --no-registry skipped the only check that saw it. main() now has step 0d: build the registry in memory, dry-run the exact snapshot call step 1 makes, and refuse with the violating run id before the allocator hands out a number. A frozen vNNN is immutable and never renumbered (version_snapshot.py:134), and the cycle's git add -A would commit it, so this is the last unforgivable write in the chain. --check hits it, --no-registry does not bypass it (the flag skips artifacts, not the invariant), and only ValueError from a ledger the integrity loader rejects is swallowed. Deviation stated on purpose: one lane, not eight; the seven performance lanes were re-closed against the corrected decode model in 152040 (linear at the M=8 fp32 sgemm ridge, attention zero-cost bound 1.0267, memory 1.0169/1.0042, sampler tail 0.50%, scheduling 1.0278 in situ) and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether the G4 invariant verdict is decided before version_snapshot allocates an immutable version, and about the cycle the freeze actually picks -- decided by the write ordering, three new tests and the 117 prelease-driving tests, with no measurement involved.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "162026-freeze",
+    "approved_round": "release-safety",
+    "filed": [
+      "162026-freeze"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/162026/proposals_decision.json"
+  },
+  "reason": "A version number is the only thing here that cannot be given back. The registry verdict that gates --commit was answered after version_snapshot --latest had already frozen a bundle, and the bundle it freezes is pending[-1], not necessarily the run --run-id names; --no-registry skipped the check entirely. Step 0d builds the registry in memory, dry-runs the identical latest-only snapshot call to learn the exact target, and returns 1 naming the violating run id before the allocator runs. Three tests: the freeze target is refused even with no --run-id, --no-registry does not bypass it, and a clean registry still freezes. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/162026/pytest.json",
+    "baseline": 1314,
+    "delta": 3,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-162026-agent1 with step 0d in place (1317 = 1314 baseline + 3 new tests).",
+    "passed": 1317,
+    "raw": "1317 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only scripts/prelease_publish.py and the new tests/test_prelease_freeze_violation.py, committed at b5170d7; git status --porcelain otherwise shows only .orchestrator/proposals/162026/, benchmarks/results/gates/162026/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

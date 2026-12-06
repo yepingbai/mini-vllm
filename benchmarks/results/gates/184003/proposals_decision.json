@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "184003-pytest-delta-arithmetic",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "76ea2dba",
+ "branch": "bench-dev-improved-184003-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_pytest_delta_arithmetic.py",
+  "README.md",
+  ".orchestrator/proposals/184003/",
+  "benchmarks/results/gates/184003/no_gate.json",
+  "benchmarks/results/gates/184003/proposals_decision.json",
+  "benchmarks/results/gates/184003/pytest.json",
+  "benchmarks/ledger/184003.json"
+ ],
+ "cycle": "184003",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "a gate dir files the same test counts twice: as the row's test_suite block and as the shipped pytest.json. A48 recomputes delta == passed - baseline on the row's block only; the shipped file's own delta was read by no arm. 588 files read, 49 delta claims, 2 contradicted (091641: 994-986 -> 8, filed 0; 120420: 921-905 -> 16, filed 19), both immutable and therefore advisory.",
+ "one_variable": "one variable: every shipped benchmarks/results/gates/*/pytest.json must carry delta == passed - baseline. A48 recomputes that subtraction only on the test_suite block a row copies, so the artifact's own delta was re-derived by no arm; the shipped file can claim a net test change its own numbers do not produce while the copy beside it is sound. A231 reads 588 files, compares 49 claims, finds 2 contradicted (091641, 120420). No threshold, no golden byte and no measurement path changed. Chosen over primary_tok_s/ttft_p50 medians (check_throughput_median/A77), population cv (A66), sample-vector length (A76), rounds order/start_order (trace-pass arm), RELEASE_STANDARD.md thresholds (frozen-benchmark arm) and row accuracy sub-fields (A12/A67).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "184003-pytest-delta-arithmetic",
+  "filed": [
+   "184003-pytest-delta-arithmetic"
+  ],
+  "record": "benchmarks/results/gates/184003/proposals_decision.json"
+ },
+ "reason": "every shipped benchmarks/results/gates/*/pytest.json whose own numbers support a subtraction must have delta == passed - baseline. A48 recomputes that subtraction only on the test_suite block the row copies, and A59/A122 compare the two spellings' passed count, so the artifact's own delta was re-derived by no arm: the file a reader opens can claim a net test change its own passed and baseline do not produce while the copy beside it is sound. A231 reads 588 shipped pytest.json files, compares 49 delta claims and finds 2 contradicted (091641 files delta=0 where 994-986 is 8; 120420 files delta=19 where 921-905 is 16). No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/184003/pytest.json",
+  "baseline": 3324,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A231 (a shipped pytest.json's delta must be its own subtraction); the rest of the archive is unchanged.",
+  "passed": 3338,
+  "raw": "3338 passed, 1 warning"
+ },
+ "timed_path_proof": "no timed path touched: benchmarks/golden/, benchmarks/results/gates/ (except this cycle's own dir) and the engine/benchmark code are unchanged; the diff is check_evidence.py, one test file and README.md.",
+ "timed_path_untouched": true
+}

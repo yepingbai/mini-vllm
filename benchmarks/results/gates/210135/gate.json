@@ -1,0 +1,123 @@
+{
+ "schema_version": 2,
+ "kind": "gate",
+ "cycle": "210135",
+ "run_id": "210135",
+ "branch": "bench-dev-improved-210135-agent1",
+ "base_sha": "3ad1df75eb0654f0b0d66ffb991ccf44be3fbd41",
+ "candidate_sha": "5da0d2eb4c94a07588bcef7bdcbd41d3486ee385",
+ "base_sha_note": "prerelease was 3ad1df7 (published v010) when the gate started and is 3ad1df7 again now: the candidate ran from bench-dev-improved-210135-agent1 at 5da0d2e, dirty=false. main was never touched (refs/heads/main unchanged at 5b2e1cf's ancestor chain; this cycle made no commit outside the cycle branch). One process note that must not be repeated: the cycle guard's 6-minute construction deadline was missed -- the construction commit landed at T+7:36 (T0 21:01:35, deadline 21:07:35, commit 21:09:11) because the red-first run against the base activation.py took 4m59s of the budget (a base form that allocates two [T, I] buffers per layer is slow under the fault storm the test deliberately provokes). The gate itself still started inside the 7-minute window the runbook prefers (21:10:26).",
+ "approved_proposal": "a205315",
+ "tl_approval": "APPROVED:a205315",
+ "tl_verdict": ".orchestrator/tl/210135.json",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0311317773611344,
+ "min_perf_index": 1.03,
+ "b8_baseline_tok_s": 75.69429445163776,
+ "b8_tok_s": 77.25249071778006,
+ "b8_basis": "decode_b8 primary_tok_s 75.6943 -> 77.2525 tok/s (ratio 1.02059, CV 3.82% / 4.24%, ttft CV 7.68% / 6.70%). The activation is a prefill-side change; decode_b8 pays 16 prefill steps and then 15 decode steps over 8 sequences, so a low-single-digit reading here is the case's own noise plus whatever the prefill thirds saved, not a decode win.",
+ "b1_basis": "decode_b1 primary_tok_s 14.7330 -> 16.0135 tok/s (ratio 1.08691, CV 7.88% / 6.87%). This is the single-sequence case with the largest prefill-to-decode ratio, so it is the case most exposed to a prefill-side saving -- but its CV (7.9% / 6.9%) is also close to the noise ceiling, and its four round ratios (1.018 / 1.003 / 1.048 / 1.118) do not tell one story.",
+ "prefill_basis": "prefill_512 ttft 1326.4441 ms baseline vs 1308.2285 ms candidate (ratio 0.9883245918392302, i.e. the candidate is 1.2% SLOWER on the case the change is aimed at). This case is the run's disqualifier: primary_tok_s CV 8.42% baseline / 8.17% candidate and ttft CV 8.09% / 7.38%, all at or over the 8% noise ceiling (ttft baseline is the one the gate names), and the four prefill round ratios span 0.893 -> 1.161. On a case whose round-to-round spread is +-13%, a +-1% reading is not a measurement.",
+ "one_variable": "How the fused SwiGLU output buffer is written: SiluAndMul.forward used to compute silu(gate) into a fresh [T, I] fp32 tensor and then multiply by up into a second fresh [T, I] tensor, once per layer (56 per prefill step at max_model_len 2048, per the a210135 lane's call count); it now activates the gate half of the gate_up chunk in place (silu(...).mul_(up)) and returns that aliased half, so both temporaries are gone. The tf32/fp32 arithmetic is untouched and the result is bit-exact; a non-contiguous input or a requires_grad input falls back to the allocating path, and an odd column count still raises RuntimeError exactly as before.",
+ "timed_path_untouched": false,
+ "timed_path_proof": [
+  "This round changes a timed path on purpose (mini_vllm/layers/activation.py) and the comparison was measured rather than skipped: 4 rounds, warm engines, two passes with opposite start order, run alone on the host with no subagent and no microbenchmark alive (rule 6).",
+  "The change cannot alter the token stream: the candidate's arithmetic is identical and the accuracy gate is exact mode, 12/12 with token_agreement 1.0 against the same golden sha256 that every accepted cycle used.",
+  "pytest is green at 1309 passed / 0 failed; 18 new cases pin the aliasing, the untouched up-half, the non-contiguous fallback, autograd, the odd-column error and (relatively) the page-fault churn the change removes."
+ ],
+ "rounds": [
+  1.0076289127304017,
+  0.9718269039321971,
+  1.0692581342209093,
+  0.9920799901545231
+ ],
+ "round_details": [
+  {
+   "round": 1,
+   "order": "ABBA",
+   "start_order": "baseline-first",
+   "decode_b8": 0.9964307226056993,
+   "decode_b1": 1.017580389421975,
+   "prefill_512": 1.008988051776982,
+   "perf_index": 1.0076289127304017
+  },
+  {
+   "round": 2,
+   "order": "BAAB",
+   "start_order": "baseline-first",
+   "decode_b8": 1.0244724054176588,
+   "decode_b1": 1.0030760219511354,
+   "prefill_512": 0.8931669400876482,
+   "perf_index": 0.9718269039321971
+  },
+  {
+   "round": 3,
+   "order": "ABBA",
+   "start_order": "candidate-first",
+   "decode_b8": 1.005107517644888,
+   "decode_b1": 1.0480659470188105,
+   "prefill_512": 1.160503772554266,
+   "perf_index": 1.0692581342209093
+  },
+  {
+   "round": 4,
+   "order": "BAAB",
+   "start_order": "candidate-first",
+   "decode_b8": 1.0031332955140597,
+   "decode_b1": 1.1180243400485248,
+   "prefill_512": 0.8706230609292607,
+   "perf_index": 0.9920799901545231
+  }
+ ],
+ "failure_reasons": [
+  "prefill_512.baseline.primary_tok_s_cv=0.084>0.08",
+  "prefill_512.baseline.ttft_cv=0.081>0.08",
+  "prefill_512.candidate.primary_tok_s_cv=0.082>0.08",
+  "rounds_not_consistent:1.008,0.972,1.069,0.992"
+ ],
+ "why_not_accepted": "The number clears the bar and the run still does not: perf_index = 1.03113 >= 1.03, accuracy 12/12 exact, pytest green -- but the gate's own noise contract says this draw cannot certify anything. prefill_512 primary_tok_s CV is 8.42% baseline / 8.17% candidate and its ttft CV is 8.09% / 7.38%, all above the 0.08 ceiling on both sides, and the four round perf_index values are 1.0076 / 0.9718 / 1.0693 / 0.9921 -- two rounds claim a regression, one claims +7%, and the median (1.0001) says no change at all. That is precisely the pattern the consistency guard exists to refuse: a perf_index of 1.0311 assembled out of a +8.7% decode_b1 reading and a -1.2% prefill_512 reading in the same draw. The honest reading is that the in-place SwiGLU is real (bit-exact, two fewer [T, I] allocations per layer, measured 11.97 ms -> 1.42 ms of fault time per T=2048 call in isolation) but its end-to-end effect sits inside this case's noise, so it is kept on the branch rather than merged. Not merged into prerelease; prerelease stays 3ad1df7.",
+ "test_suite": {
+  "command": "python -m pytest -q",
+  "result": "1309 passed, 1 warning in 45.00s",
+  "passed": 1309,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "green": true,
+  "detail": "benchmarks/results/gates/210135/pytest.json",
+  "new_tests": 18
+ },
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid": 0,
+  "git_commit": "5da0d2eb4c94a07588bcef7bdcbd41d3486ee385"
+ },
+ "main_touched": false,
+ "candidate_changed_files": [
+  "mini_vllm/layers/activation.py",
+  "tests/test_activation_inplace_silu.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/210135.json",
+  "benchmarks/results/gates/210135/accuracy.json",
+  "benchmarks/results/gates/210135/baseline_server_p1.log",
+  "benchmarks/results/gates/210135/baseline_server_p2.log",
+  "benchmarks/results/gates/210135/candidate_server_p1.log",
+  "benchmarks/results/gates/210135/candidate_server_p2.log",
+  "benchmarks/results/gates/210135/comparison.json",
+  "benchmarks/results/gates/210135/gate.json",
+  "benchmarks/results/gates/210135/pytest.json",
+  "benchmarks/results/gates/210135/raw.json",
+  "tests/test_gate_registry.py"
+ ],
+ "ledger_decision": "rejected",
+ "reason": "rejected on the harness's noise contract, not on the bar: perf_index=1.03113 >= 1.03 with accuracy 12/12 and pytest green, but prefill_512 CV 8.42%/8.17% and ttft CV 8.09%/7.38% breach the 0.08 ceiling on both sides and the four rounds (1.008/0.972/1.069/0.992) do not agree, so the draw cannot certify a speedup. Bit-exact and kept on the branch; not merged into prerelease.",
+ "post_gate_test_only_changes": [
+  "tests/test_gate_registry.py: added \"210135\" to the MEASURED_UNSTABLE pin (the frozen audit contract that enumerates cycles which really measured an unstable G4). This row is a new member of that set and the pin is append-only by design; the member predicate did not change (a gate that ran and failed the consistency rule). No timed-path file and no assertion about behaviour was touched, and the measured commit stayed 5da0d2e."
+ ]
+}

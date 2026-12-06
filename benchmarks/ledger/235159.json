@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "235159",
+  "created_at": "2026-12-02T23:55:43+0800",
+  "branch": "bench-dev-improved-235159-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:none",
+  "tl_signoff": "REJECTED:all (the carried transpose lead was refuted by measurement)",
+  "decision": "inconclusive",
+  "reason": "no construction: the round's one carried lead (non-contiguous K/V transpose forcing a copy inside CPU SDPA) was refuted three independent ways -- no aten::copy_, a free transposed view on the flash-for-cpu dispatch, and an explicit contiguous() costing 8.30 ms against a 0.215 ms penalty; the gather is at the 45.7 GB/s read wall, the mirror already serves the gate's b8 shape, and the gate needs +12.8-17.5% decode_b8 for 90% acceptance; round closed on evidence, no code changed, no gate run",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/235159/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": false,
+    "exact": null,
+    "total": 12,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,15 @@
+{
+  "passed": 1178,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1176,
+  "summary": "1178 passed, 1 warning in 43.10s",
+  "raw": "1178 passed, 1 warning in 43.10s",
+  "command": "python3 -m pytest tests -q",
+  "new_tests": [
+    "tests/test_async_engine_shutdown_window.py::test_a_generate_started_after_shutdown_is_refused_while_the_worker_still_runs",
+    "tests/test_async_engine_shutdown_window.py::test_a_generate_after_a_finished_shutdown_is_refused"
+  ],
+  "note": "full suite on the patched prerelease tree (09592cd): 1178 passed, 0 failed -- the base 1176 plus the two new cases. The two async engine files together are 19 passed."
+}

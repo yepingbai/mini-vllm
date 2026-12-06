@@ -1,0 +1,48 @@
+{
+ "cycle": "055007",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-055007-agent1",
+ "base_sha": "8e37f86",
+ "approved_proposal": "gemm-linear",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.06,
+ "b8_basis": "unchanged; not re-measured。本轮无候选代码，未跑门禁。",
+ "one_variable": "none built。只读诊断轮：量化 b8 成本结构、修正上一轮探针口径、排定下一变量。",
+ "changed_files": [
+  "benchmarks/results/gates/055007/no_gate.json",
+  "benchmarks/results/gates/055007/b8_breakdown.json",
+  "benchmarks/results/gates/055007/b8_branch.py",
+  "benchmarks/results/gates/055007/b8_linear.py",
+  "benchmarks/results/gates/055007/m8_bench.py",
+  "benchmarks/results/gates/055007/pytest.json",
+  "benchmarks/ledger/055007.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning in 47.50s",
+  "artifact": "benchmarks/results/gates/055007/pytest.json",
+  "note": "Full suite on the branch tree, which is 8e37f86 with no edit。"
+ },
+ "timed_path_proof": [
+  "git diff --stat 8e37f86 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "no gate launched: benchmarks/results/gates/055007/ contains no comparison*.json",
+  "probes only import mini_vllm and read counters"
+ ],
+ "reason": "本轮把 b8 的 108.4 ms/step 拆开，并纠正上一轮的一个探针错误。成本结构：linear 合计 57.79 ms（gate_up 23.76、qkv 15.73、down 10.59、o_proj 7.72，均在 M=8、约 30 GB/s），其余 50.6 ms 含 LM head 与 attention。孤立微基准显示 panel8 在同形状下已是最优（[1024,2048] 0.208 vs plain 0.327 ms，panel16 持平或略差），所以“改面板数”不是杠杆；但孤立合计约 41 ms/step 与 in-situ 57.79 ms 差约 17 ms，是连续小 GEMM 与 attention 交替的干扰。同时确认 b8 无逐层 KV 拷贝：8 序列下 batch>1 分支 mirrored 420 / paged 0（mirror [8,160,8,128]，默认 300 MB 预算恰好 8 行）。修正 054006：它用 plan_kv_mirror 的返回值判断是否规划，而该函数返回 None（写 self._mirror_plan），所以那 15 次 decode_none 是探针错误；结论不变但证据换成本轮的分支计数。据此把下一变量定为 _linear 的输出写出方式：转置后 reshape 必然复制整个输出（b8 约 20 MB/步，b1 约 2.5 MB/步），改用 out= 视图可直接写目标布局。main 未触碰。",
+ "correctness_evidence": {
+  "bite": "三条都可数：分支计数在 8 序列下 mirrored 420 / paged 0（若 paged 非零则结论反转）；面板数比较是四个形状 × 三种面板数的 best-of-5；in-situ 与孤立之差 17 ms 来自同一形状同一线程的对照，不是不同口径。",
+  "before_after": "before: 'b8 的成本结构未知，面板数或许可调。' after: 'b8 的 linear 占 57.8/108.4 ms 且面板数已最优，17 ms 是干扰；可写的是输出布局里那次 reshape 复制。'",
+  "positive_control": "m8_bench 的 plain F.linear 是面板路径的对照（更慢，说明面板确实在起作用）；b8_branch 的 paged 计数在 24 序列超订时非零（054006 已测得 448），说明分支探针灵敏。",
+  "regression_matrix": [
+   "无运行时代码改动：1295 passed，等于基线",
+   "054006 的错误探针口径写入档案，避免复发"
+  ]
+ },
+ "carry_queue_note": "(1) 重标定 1.03/0.98/CV 否决 —— human-blocking；(2) MEASURED_UNSTABLE 派生；(3) fix(scope) 落地路径；(4) linear panel 行 9-16；(5) MKL_NUM_THREADS 已划掉；(6) 文档修正；(7) ~172 分支。ACTIVE 下一变量：gemm-linear 的 bmm out= 视图（本 TL 已批准、未施工）。仍开放：b8 的 17 ms in-situ 干扰未定位。已关闭：b8 KV 拷贝（mirror 命中）、mirror 抑制、engine bookkeeping、decode 线程加宽、KV 块池容量、b1 构造开销。",
+ "outcome_detail": "rejected: 只读轮，无门禁消耗、无代码改动，分支保留，main 未触碰"
+}

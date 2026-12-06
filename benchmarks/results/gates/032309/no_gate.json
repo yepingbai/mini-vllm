@@ -1,0 +1,119 @@
+{
+ "cycle": "032309",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-032309-agent1",
+ "base_sha": "503874d",
+ "approved_proposal": "mem-032309",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing is claimed: the changed lines build the string of a RuntimeError that is raised only while startup is being aborted because the KV pool cannot hold one max_model_len sequence, and benchmarks/bench_gate.py passes an explicit num_kvcache_blocks=256 (>= the 64-block floor at its 2048-token model length), so the guarded branch is not reachable in a gate run at all.",
+ "one_variable": "the text of one RuntimeError in ModelRunner.allocate_kv_cache. Sizing, the 0.5x available cap, the min_blocks guard, the allocation and every other line of executed code are unchanged; the alternative remedies the message names are the only thing that moves.",
+ "changed_files": [
+  "mini_vllm/engine/model_runner.py",
+  "tests/test_engine_e2e.py",
+  "benchmarks/results/gates/032309/no_gate.json",
+  "benchmarks/results/gates/032309/accuracy.json",
+  "benchmarks/results/gates/032309/pytest.json",
+  "benchmarks/ledger/032309.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff -U0 503874d..HEAD -- mini_vllm/engine/model_runner.py  # the only hunk is inside the f-string of the second bail-out raise; 5 insertions, 2 deletions, zero statements added or removed",
+  "grep -n 'num_kvcache_blocks=256' benchmarks/bench_gate.py  # 227: the gate configures an explicit pool, so allocate_kv_cache's auto-size branch and both guards are skipped by construction",
+  "git diff --stat 503874d -- mini_vllm/engine/model_runner.py  # 1 file changed, 5 insertions(+), 2 deletions(-): no line of the token loop, the forward pass or the scheduler is touched",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/032309/accuracy.json  # PASS: exact=12/12, token_agreement=1.0000, invalid=0"
+ ],
+ "reason": "When the CPU KV sizer cannot afford a single max_model_len sequence it fails fast with a named RuntimeError -- but the message it printed sent the operator to two remedies that are provably wrong on CPU. 'raise gpu_memory_utilization' cannot enlarge the budget: the budget is available * min(0.5, gpu_memory_utilization) and the shipped default is already 0.9, so the knob is pinned at the 0.5 cap and raising it is inert. 'pass num_kvcache_blocks >= N' is worse than inert: an explicit positive pool skips the budget computation, so following the message converts the clean fail-fast into a kill. Reproduced in a real cgroup v2 scope (systemd-run -p MemoryMax=2800M): base prints exit 0 with the named RuntimeError and no override, but with the message's own remedy applied (num_kvcache_blocks=16) the process dies at exit 137 / SIGKILL during the 504-token prefill with oom_kill 9 -> 10 and no Python traceback. A guard whose advice is 'step outside the guard' is a trap for exactly the k8s/container deployments it was written for, and the failure it produces is strictly harder to diagnose than the error it replaced.",
+ "defect_provenance": [
+  "mini_vllm/engine/model_runner.py allocate_kv_cache() (base, lines 253-260) -- the shortage RuntimeError recommends 'raise gpu_memory_utilization, lower max_model_len, or pass num_kvcache_blocks >= N'",
+  "mini_vllm/engine/model_runner.py allocate_kv_cache() (base, lines 233-240) -- budget = int(available_memory_bytes() * min(0.5, config.gpu_memory_utilization)); with the default 0.9 this is the 0.5 cap, independent of the knob, so the first remedy cannot change the budget",
+  "mini_vllm/engine/model_runner.py Config.__post_init__ / allocate_kv_cache() -- an explicit num_kvcache_blocks > 0 never enters the auto-size branch and never re-checks the budget, so the third remedy removes the only thing that stopped the allocation",
+  "tests/test_engine_e2e.py (base) -- asserted only that the message names 'needs at least N blocks', so both dead remedies could be (and were) shipped under a green suite"
+ ],
+ "correctness_evidence": {
+  "bite": "Real cgroup v2 scope at MemoryMax=2800M, real Qwen3-0.6B fp32, 8 threads, max_model_len=512, max_num_seqs=4. Base: reading the emitted message and applying its third remedy (num_kvcache_blocks=16) gives exit 137 / SIGKILL during the 504-token prefill, oom_kill counter 9 -> 10, no traceback; without the override the same scope exits 0 with 'not enough memory for the KV cache: 8 blocks x 32 tokens ... (needs at least 16 blocks)'. Patched: the same 2800M scope still fails fast (exit 0, 8 blocks named) with text that names only working remedies and quantifies the floor (112 MiB); at 2912 MiB the unpatched sizing is untouched (16 blocks, 97.75% of the real limit, full 504-token prefill at 97.72%).",
+  "before_after": "before: 'raise gpu_memory_utilization, lower max_model_len, or pass num_kvcache_blocks >= 16' -- four words of the first clause are inert and the last one is a route to an untracebacked kill. after: 'lower max_model_len or raise the memory limit.  On CPU the budget is capped at 0.5x available memory, so raising gpu_memory_utilization cannot enlarge it, and passing num_kvcache_blocks explicitly bypasses the budget and can get the process OOM-killed instead.' The operator keeps the two remedies that work and learns what the override does.",
+  "positive_control": "The guard itself is untouched: at 2800 MiB the patched tree still refuses with RuntimeError and exit 0 rather than allocating a short pool, and the earlier-real-limit case (2912 MiB) sizes exactly as before (16 blocks, same 97.75% occupancy, same successful 504-token prefill). The pre-existing 'needs at least N blocks' contract that other tests and scripts match on is preserved verbatim.",
+  "red_first": "tests/test_engine_e2e.py::test_kv_cache_shortage_message_does_not_recommend_a_dead_override on the patched tests with mini_vllm/engine/model_runner.py stashed back to 503874d: 1 failed, 1 passed -- the failure prints the base text '... : raise gpu_memory_utilization, lower max_model_len, or pass num_kvcache_blocks >= 64'. With the patch: 2 passed. Verified independently by the cycle lead. Full suite: 989 on base -> 990 passed, 1 warning.",
+  "regression_matrix": [
+   "the illegal-explicit-pool re-check still raises 'needs at least 64 blocks' (test_model_runner_rejects_an_illegal_explicit_pool)",
+   "the auto-size-below-floor path still raises the same guard (test_model_runner_rejects_a_pool_that_auto_sizes_below_the_floor)",
+   "a util below 0.5 still shrinks the pool, i.e. the cap still honours the knob in the direction it can (test_cpu_auto_size_honours_gpu_memory_utilization)",
+   "a real 2800 MiB scope still fails fast and never allocates a short cache (this cycle's scope probe)",
+   "the 2912 MiB real-limit run still sizes 16 blocks and completes a 504-token prefill (this cycle's scope probe)"
+  ]
+ },
+ "test_suite": {
+  "passed": 990,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 989,
+  "raw": "990 passed, 1 warning in 33.63s",
+  "artifact": "benchmarks/results/gates/032309/pytest.json",
+  "note": "989 on base 503874d + 1 new regression test in tests/test_engine_e2e.py = 990. The new test fails on base and passes here; no existing assertion changed."
+ },
+ "proposals": [
+  {
+   "id": "mem-032309",
+   "lane": "memory",
+   "verdict": "approved",
+   "gist": "the CPU KV sizer is confirmed correct across the previously unmeasured 2800-3072 MiB band (at its exact floor it survives a full max_model_len prefill at 97.7% of a real memory.max), but its fail-fast message recommends two remedies that do not work: raising gpu_memory_utilization is inert on CPU because the budget is min(0.5, util)*available, and an explicit num_kvcache_blocks >= 16 bypasses the budget and turns the clean RuntimeError into a measured OOM kill (2800 MiB: exit 137, oom_kill 9 -> 10, no traceback). Message-only patch, 5 lines; patched 2800 MiB still fails fast with honest text, 2912 MiB sizing identical; 1 red -> 1 green, suite 989 -> 990."
+  },
+  {
+   "id": "smp-032309",
+   "lane": "sampling",
+   "verdict": "deferred",
+   "gist": "a stop string whose first characters land inside the min_tokens window and whose last characters arrive after it is still suppressed forever: base misses 54/54 random and 112/113 targeted boundary-straddling cases (finished_by_stop=False, finish_reason='length', stop text emitted), patched 0/54 and 0/113. Real wrong-output defect of the same family as 010139's veto, 116 relevant tests pass, 0.0 ms on the gate path."
+  },
+  {
+   "id": "api-032309",
+   "lane": "server-contract",
+   "verdict": "deferred",
+   "gist": "/metrics gauges are written only inside a decode step, so a control-plane abort that empties the scheduler leaves running_requests=1.0 and kv_cache_usage_ratio=0.0027 published indefinitely while active_requests=0: 40/40 samples over 19.6 s on unpatched base, twice. One snapshot on the idle transition releases it in 0.5 s quiet / 1.51 s loaded; 1 red -> 1 green, suite 989 + known flake."
+  },
+  {
+   "id": "ver-032309",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "A19b witness arm re-applies byte-identically on 503874d and keys the no-gate sentinel check on the archived gates/<cycle>/no_gate.json witness (137 cycles) instead of the ledger row's copy of kind: the forged chain 2.1118 -> 3.1677 closes, c5/c6 now exit 0/0/1, red-first 5F/4P -> 9P, archive verdicts unchanged, suite 989 -> 998. Residual: c7 (delete the whole witness dir plus its citation) and c10 (substitute a byte-real gate cycle) still PASS; A15 (accuracy.json never read) is now the strongest remaining hole."
+  },
+  {
+   "id": "rel-032309",
+   "lane": "release",
+   "verdict": "deferred",
+   "gist": "publishing counts a constructed perf_index 1.0 on no_gate sentinel rows as a measurement: PERF_TREND.md, figs/perf_trend.svg, dashboard/index.html + dashboard.json and the publish summary show 144 measured cycles where 39 have a sample. One predicate makes numeric cells 144 -> 39, literal '1.000' cells 106 -> 1, '-- (no_gate)' 0 -> 105, SVG circles 144(105) -> 39(0), dashboard 144/50 -> 39/155, summary measured 144 -> 39, with the 39 measured rows, 8 accepted rows and cumulative 2.1118050198979734 byte-identical. Statistics only, no runtime harm; 8 red -> 8 green, suite 997 passed."
+  },
+  {
+   "id": "sched-032309",
+   "lane": "scheduler",
+   "verdict": "no_lever",
+   "gist": "fresh phase probe at two independent load levels (loadavg ~20 and ~5) puts scheduler + postprocess at 42.9 us of a 103.87 ms decode_b8 step (0.0424%), delete-the-scheduler at perf_index 1.00026 and delete-every-non-model-microsecond at 1.0059 -- 5.1x short of the bar. The probe also shows the scheduler has no decision to make: all 8 requests are admitted in one prefill, waiting=0 running=8 on every decode step, and the 256 KV blocks never bind."
+  },
+  {
+   "id": "gem-032309",
+   "lane": "gemm-linear",
+   "verdict": "no_lever",
+   "gist": "re-confirmed at its own read wall in a genuine idle window (loadavg 1.14-1.89): the head GEMV takes 14.182 ms = 43.9 GB/s versus 14.800 ms to purely read the identical 622 MB tensor (ratio 0.958), and all 227 params stream 3.007 GB in 55.83 ms = 53.9 GB/s, so the b1 floor is 44.3 ms and the head-gap ceiling is perf_index 1.017 (realistic 1.011). Two new avenues closed bit-exactly (page placement 0.997x for +622 MB RSS; the 42-vs-61 GB/s anomaly is an L3/window artifact). Sharpened reopen bar: an in-situ per-call profile of the 1.764 GB body weights under loadavg <=2, then a CI lower bound >1.03."
+  },
+  {
+   "id": "akv-032309",
+   "lane": "attention-kv",
+   "verdict": "no_lever",
+   "gist": "in-engine SDPA share re-measured at 4.38 / 7.95 / 10.31% (decode_b1 101.7 ms over 448 calls, decode_b8 857.1 ms over 644, prefill_512 346.3 ms over 28), so the break-even uniform speedup is 1.627x (prior 1.589x) and making attention free is perf_index 1.082. Source re-inventory confirms is_causal, enable_gqa, the zero-copy _cache_view and index_copy_ are all already shipped; no unused bit-exact attention work remains. A zero-SDPA cross-check arm measured 0.775x/0.839x and was discarded rather than hidden."
+  }
+ ],
+ "deferred_findings": [
+  "smp-032309: a stop string that starts inside the min_tokens window and completes after it is still dropped forever, with finish_reason='length' and the stop text emitted (112/113 targeted cases red on base); the fix is 2 files +60/-3 with 116 tests green and no gate-path cost, but it lands on the same detector that 010139 already deferred, so the two should be reviewed together rather than stacked.",
+  "api-032309: /metrics gauges freeze at the last decode step after an abort empties the scheduler (running_requests=1.0, kv_cache_usage_ratio=0.0027 for 40/40 samples over 19.6 s while active_requests=0); a single idle-transition snapshot fixes it in 0.5-1.5 s.",
+  "ver-032309: A19b closes the ledger-row forgery (c5/c6) but c7 (delete the witness dir plus its citation) and c10 (substitute a byte-real gate cycle) still print RESULT: PASS exit 0, and A15 -- accuracy.json is never read -- remains the strongest open hole.",
+  "rel-032309: 105 sentinel rows are published as measured 1.000 (summary says measured 144 vs gate_registry 39); one predicate fixes every renderer.",
+  "mem-032309 (adjacent, deliberately out of scope): the first bail-out in the same function ('not enough memory for a single KV-cache block ... gpu_memory_utilization') and config.py:96-101 carry the same inert-knob advice for an explicitly-too-small pool; both were left for a separate change to keep this round one variable.",
+  "sched-032309 reopen bar: a change must remove real run_model work and clear 1.03 against an in-window A/A inside 1.01; bookkeeping changes are capped at ~1.0003.",
+  "gem-032309 reopen bar: in-situ per-call profiling of the 1.764 GB body weights with loadavg <=2 and an A/A sd <=1.5%, then a CI lower bound >1.03.",
+  "akv-032309 reopen bar: a bit-exact kernel >=1.60x today's SDPA net of the copy at all three geometries, surviving a >=24-block probe at loadavg <10 with the untouched-case bias subtracted."
+ ],
+ "main_touched": false
+}

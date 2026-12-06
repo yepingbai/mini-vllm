@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-182002-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T18:26:00+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/182002/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: section citations in BRANCH_INVENTORY.md must resolve in the doc they name). Swept all 104 §-references across docs/*.md and README.md: 81 resolve in their own file, 20 resolve in the doc named beside them, 3 do not (all three in BRANCH_INVENTORY.md -> PROPOSAL_GATE_CALIBRATION.md: §2.11, §2.10C, and one already-correct §2.10); PROPOSAL_GATE_CALIBRATION.md has headings 1,2,2.5-2.10,3,4,5 and nothing numbered 2.11 or 2.10C, which the citations now say explicitly. Deferred to a later round (measured, not repaired): the same file states 355 cycle branches, 83 with code, '其余 239 个' -- branch_inventory.json has n_cycle_branches=355 and branches_with_code=83, so the remainder is 272, not 239; that arithmetic is a second variable. Suite collects 4489, check_evidence 0 errors / 386 warnings, 50 doc/prelease tests green.",
+  "perf_index": 1.0,
+  "proposal_id": "182002-branch-inventory-citations",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. BRANCH_INVENTORY.md cited PROPOSAL_GATE_CALIBRATION.md twice for sections that document does not have: §2.11 (its numbering stops at §2.10) and §2.10C (no C sub-section exists at all). Both citations now name §2.10, the section that actually carries the measurements being quoted (CV 触顶率对轮数免疫, and the A/A 空跑 pricing 1.17%→0.19%), with the old numbers left visible so a reader sees what was corrected. No inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "182002",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:182002-branch-inventory-citations",
+  "tl_signoff": "agent1 (TL)"
+}

@@ -1,0 +1,125 @@
+{
+ "cycle": "090436",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-090436-agent1",
+ "base_sha": "8b7a91b",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == 8b7a91b82b6f87fd16bf20b833d64869c379c505, admitted by cycle_guard's base_ref_refusal().",
+ "approved_proposal": "090436-api-server-prompt-token-range",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether a prompt token id is inside the model's vocabulary is decided at HTTP request-validation time in mini_vllm/server/api_server.py, using engine.config.vocab_size as the only source of the bound (unknown bound fails closed with 500), instead of being discovered later by F.embedding on the engine thread. No other variable: no sampling, streaming, generation or engine change.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 8b7a91b --stat: mini_vllm/server/api_server.py +46, tests/test_prompt_token_range.py +118 (new). Both guards run before the engine is called; the engine, scheduler, model_runner, sampler and timed loop have empty diffs.",
+  "the gate (run_gate.py --rounds 4 --accuracy) was not invoked as a timing gate: no timing was burned, so perf_index is recorded 1.0 and b8_tok_s is the carried accepted level 79.23574815981877",
+  "the accuracy bar is untouched and re-measured: 12/12 exact, token_agreement 1.0000, invalid 0",
+  "the check is O(tokens) per request on the admission path only, and only rejects; no healthy request changes behaviour (the 7 new tests include the accept path for in-range ids, batches and streaming)"
+ ],
+ "reason": "A schema-legal POST body {\"prompt\": [1000000]} kills the server: CompletionRequest accepts any int, the id reaches mini_vllm/layers/embed_head.py:35 and raises IndexError on the engine thread, after which every request returns 500 and /health flips 200 -> 503 until restart. Negative ids behave identically. The lane measured this on real Qwen3-0.6B under uvicorn (500 in 0.009s, traceback async_engine.py:288 -> llm_engine.py:107 -> model_runner.py:639 -> qwen3.py:139 -> embed_head.py:35, health 200 -> 503, next healthy request 500) and I reproduced it at the test level: 6 failed / 1 passed unpatched, 7 passed with the guard. Severity: undetected (legal integer, no test sends one, generic 500), unrecoverable (engine thread dead, restart only), self-propagating (kills in-flight and every queued request, so one remote client destroys the service). Reachability is the ordinary request path, which is why it outranks the equally fatal decode-sampling top_k brick that needs an exotic parameter. The guard names the offending id and the legal range, rejects negatives, and fails closed when the vocabulary bound cannot be read.",
+ "defect_provenance": [
+  "mini_vllm/server/api_server.py (8b7a91b): CompletionRequest validates the prompt's shape and element type but never its range, so [1000000] and [-1] are legal bodies",
+  "mini_vllm/layers/embed_head.py:35 calls F.embedding with the ids; an out-of-range id raises IndexError inside the engine step, which mini_vllm/core/async_engine.py:288 does not distinguish from a fatal step error, so the engine thread terminates and is_fatal() stays True",
+  "mini_vllm/server/api_server.py /health reports that fatal state as 503 and every later request as 500 server_error, so the process serves nothing until restarted",
+  "same class as the 081107 degenerate-row and top_k int32 bricks already logged for this repo: schema-legal input that destroys a process-wide resource"
+ ],
+ "correctness_evidence": {
+  "bite": "Deterministic at the HTTP boundary. Unpatched: POST {\"prompt\":[1000000],\"max_tokens\":1} -> 500, /health 200 -> 503, next legal request 500; streaming twin returns 200 text/event-stream carrying engine_error and [DONE]. Patched: [1000000], [-1], batch [[3,4],[5,1000000]] and stream=true all -> 400 application/json invalid_request_error naming the id and the range [0, 151936); /health stays 200; subsequent requests 200.",
+  "no_false_positive": "In-range prompts, batches and streaming are accepted unchanged; /metrics requests_total counts only the admitted requests (2 of 6 in the lane's probe); the full suite is green at 854 and accuracy is 12/12 exact.",
+  "tests_added": "tests/test_prompt_token_range.py (118 lines, 7 tests): out-of-vocab, negative, batch, streaming, in-range accept, unknown-bound fail-closed, and the message content. Unpatched 6 failed / 1 passed; patched 7 passed."
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "854 passed, 1 warning in 23.90s",
+  "passed": 854,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 847,
+  "delta": 7,
+  "flake_note": "The pre-existing flake tests/test_async_engine.py::test_duplicate_live_request_id_is_refused_and_survivor_completes fails on pristine under load; it passed in this run and no delta is attributable to the patch."
+ },
+ "proposals": [
+  {
+   "id": "090436-api-server-prompt-token-range",
+   "lane": "api-server",
+   "verdict": "approved",
+   "gist": "Reject out-of-vocabulary and negative prompt token ids with 400 before the engine thread sees them (one schema-legal request currently kills the worker: /health 200 -> 503 and every later request 500s until restart) — This is the severe class the TL asked for: undetected (every existing test passes; the request is schema-legal and the failure surfaces as a generic 500), unrecoverable (the engine t"
+  },
+  {
+   "id": "090436-attn-kv-atomic-derived-writes",
+   "lane": "attn-kv",
+   "verdict": "rejected",
+   "gist": "Publish every prelease-checked derived artifact with temp-file + fsync + os.replace instead of Path.write_text, and make --check report a truncated artifact instead of dying on it — Reachable by ordinary failure, not by an adversary: the window is any signal or ENOSPC during the publish step, and the damage is durable because the artifact is tracked. The specific harm is that the detector dies on "
+  },
+  {
+   "id": "090436-decode-sampling-top-k-int32-brick",
+   "lane": "decode-sampling",
+   "verdict": "rejected",
+   "gist": "Reject a schema-legal top_k above the int32 sampler column at construction, so one request cannot brick the engine — A single legal request permanently disables the whole engine: every later request fails with an unrelated int32 RuntimeError and the block pool leaks one block per admitted request. There is no self-healing path because the poisoned Sequence can never be scheduled away or aborted by"
+  },
+  {
+   "id": "090436-gemm-linear-refuse-shape-broadcast",
+   "lane": "gemm-linear",
+   "verdict": "rejected",
+   "gist": "Refuse a checkpoint tensor that copy_ would broadcast into a parameter: shape equality on the loader's own (destination, source) view, with no dtype policy change — A silently broadcast parameter is worse than a crash: the engine starts, emits fluent tokens, and the only symptom is wrong output. Measured on the real model, a [1,1024] row loaded into the (2048,1024) q shard produces 2048 identical "
+  },
+  {
+   "id": "090436-memory-capacity-single-kv-budget",
+   "lane": "memory-capacity",
+   "verdict": "rejected",
+   "gist": "One KV-cache budget: Config admission bounds an explicit num_kvcache_blocks by platform.kv_cache_budget_bytes -- the same function the auto-sizer reads -- so a count the engine cannot afford is refused at construction (naming the affordable maximum) instead of dying in the allocator after the weights are loaded — Availability, not correctness: no wrong tokens, no corruption, no security exposure -"
+  },
+  {
+   "id": "090436-prefill-sched-lease-reclaim-legacy",
+   "lane": "prefill-sched",
+   "verdict": "rejected",
+   "gist": "Reclaim the cycle lock on the owner-recorded lease, keeping the old mtime rule only for lease-less legacy records — Two concurrent cycles on one box corrupt the benchmark numbers every later decision is derived from; the guard's stated purpose is exactly to prevent that. Evidence: unpatched, the attack evicts a live owner both with and without a lease (S1, S2) and the CLI then acquires; patched, t"
+  },
+  {
+   "id": "090436-runtime-threads-env-json-live-config",
+   "lane": "runtime-threads",
+   "verdict": "rejected",
+   "gist": "Publish env.json from the Config the engine actually builds, not from argv; clamp the fields Config rewrites and refuse the ones whose live value cannot exist before allocation — The misdescribed fields are exactly the ones that determine whether a run is reproducible: context window, prefill chunk budget and KV capacity. The failure is silent (rc=0, no warning, plausible numbers), it is written b"
+  },
+  {
+   "id": "090436-verification-chain-note-derived",
+   "lane": "verification",
+   "verdict": "rejected",
+   "gist": "Dashboard / PERF_TREND / version README chain sentence: derive the accepted-version count and the 端点实测 ratio from the evidence files instead of the frozen CHAIN_NOTE literal ('8 版…端点实测 2.01×'), and say 未验证 when gates/204001/no_gate.json is missing or malformed — Scope is deliberately small — prose only, no thresholds, no timed path, no mini_vllm/ code — but the failure mode is the one this verific"
+  }
+ ],
+ "deferred_findings": [
+  "decode-sampling (NEXT safety item): schema-legal top_k >= 2**31 bricks the engine after KV charge; ready patch /tmp/ds-090436/decode-sampling.patch.",
+  "gemm-linear: shape/broadcast refusal arm only, cast arm stays closed (docs/CLOSED_DOORS.md:25); ready patch /tmp/gl-090436/gemm-linear.patch.",
+  "verification secondary: make_report.py:930-937 computes a speedup then prints the literal 8.2x (dormant self-contradiction); the 端点实测 ratio was measured at candidate b5cb80b, 92 commits behind, with no sha/date.",
+  "api-server residual: /v1/detokenize {\"tokens\":[10**9,-1]} returns 500 while health stays 200 (per-request); empty-prompt streaming 200/SSE vs non-stream 400 still open and must stay a separate variable.",
+  "attn-kv: 13 publish-site atomic writes; ready patch /tmp/ak-090436/attn-kv.patch, plus a named residual (truncated results/raw/*.jsonl silently swallowed by load_raw_dir).",
+  "runtime-threads: env.json is only written if absent, so a rerun into the same --out keeps stale numbers; ready patch /tmp/rt-090436/runtime-threads.patch.",
+  "memory-capacity: single budget definition, boundary 475/476 seen; ready patch /tmp/mc-090436/memory-capacity.patch.",
+  "prefill-sched: lease-based reclaim with legacy back-compat; ready patch /tmp/pfs-090436/prefill-sched.patch.",
+  "verification: CHAIN_NOTE derived; ready patch /tmp/vf-090436/verification.patch.",
+  "residual: pre-existing flake test_async_engine.py::test_duplicate_live_request_id_is_refused_and_survivor_completes fails on pristine under load; patch deltas are the signal."
+ ],
+ "main_touched": false,
+ "notes": "no_gate cycle: correctness guard only, no timing burned. Gate artifacts in this directory: no_gate.json, pytest.json, accuracy.json.",
+ "changed_files": [
+  "mini_vllm/server/api_server.py",
+  "tests/test_prompt_token_range.py",
+  "benchmarks/results/gates/090436/no_gate.json",
+  "benchmarks/results/gates/090436/pytest.json",
+  "benchmarks/results/gates/090436/accuracy.json",
+  "benchmarks/ledger/090436.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js"
+ ]
+}

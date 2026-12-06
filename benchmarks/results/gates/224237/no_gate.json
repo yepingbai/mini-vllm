@@ -1,0 +1,101 @@
+{
+ "schema_version": 2,
+ "cycle": "224237",
+ "run_id": "224237",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-224237-agent1",
+ "base_sha": "aeaa6fa610a6f9005878a1e6c5f8ddd430c7531b",
+ "candidate_sha": "e50478f",
+ "approved_proposal": "g224237",
+ "tl_approval": "APPROVED:g224237",
+ "approval_note": "g224237 filed ABSTAIN and handed the exact one-expression patch instead of a fresh proposal, because the defect is the one cycle 220932 already adjudicated. The TL approved that content as this round's single variable and promoted the adjudicated commit 7e155f2 by cherry-pick rather than re-deriving it. Two lanes did file PROPOSE (e224237 served-model identity, h224237 null-sample asymmetry) and both were deferred unbuilt: only one variable changes per round. This is recorded rather than dressed up as a normal approve-from-proposal.",
+ "proposals_received": 8,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "min_perf_index": 1.03,
+ "b8_tok_s": 77.2714,
+ "b8_basis": "unchanged; accepted v010 level = ledger/212458.json metrics.decode_b8.candidate.primary_tok_s 77.27144111523819. No timing is claimed: the change is a 13-line edit in mini_vllm/utils/detokenizer.py plus a test file; mini_vllm/engine, the layers, benchmarks/bench_gate.py, benchmarks/golden/ and every threshold are byte-identical to the base, so the gate was deliberately not run.",
+ "one_variable": "where the min_tokens stop search starts. _first_stop searched for each stop string from the min_tokens floor itself (text.find(s, floor)), so a stop string that begins inside the protected window and completes past the floor was never found: the completion streamed the stop verbatim and reported finished_by_stop=False. Promoted patch (cherry-pick of 7e155f2) widens the start by len(s)-1 -- text.find(s, max(0, floor - len(s) + 1)) -- so a straddling stop is honoured while a stop entirely inside the window stays suppressed.",
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat aeaa6fa..e50478f  # mini_vllm/utils/detokenizer.py (+12/-1) and tests/test_detokenizer_stop_string_straddle_floor.py (+47); nothing under mini_vllm/engine, mini_vllm/layers, no bench, no golden, no threshold",
+  "git diff aeaa6fa..e50478f -- mini_vllm/utils/detokenizer.py  # one comprehension start offset plus its comment; _floor, _safe_prefix, _commit and finalize are untouched",
+  "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/224237/accuracy.json  # exact=12/12, token_agreement=1.0000, invalid_token_ids=[]"
+ ],
+ "reason": "A stop string that straddles the min_tokens floor is emitted to the client instead of terminating the completion. Reproduced against HEAD with the real code, not a mock: ids=[a][世][界] with min_tokens=2 and stop=\"世界\" -- floor=2, text.find(\"世界\", 2) is -1 -- streamed the full \"a世界\" with finished_by_stop=False; with the one-expression change it streams \"a\" and finishes by stop. The lane also swept the axis this fix is usually suspected of breaking: with the real Qwen3-0.6B tokenizer, 84 streaming runs over CJK/emoji/combining/Latin-1 text across 4 stop configs and 3 min_tokens values, plus a strict-prefix sweep of every token prefix, produced zero U+FFFD leaks and zero dropped bytes; the only non-equalities were correct stop truncation. All 52 existing detokenizer tests stay green and the full suite is 1294 (1291 at v010 + 3). No timing is claimed and perf_index is recorded at parity, so the change stays on the cycle branch: the scheduled-cycle contract only merges a round with perf_index >= 1.03.",
+ "defect_provenance": "Originally found and adjudicated in cycle 220932 (rejected, no_gate) as commit 7e155f2 on bench-dev-improved-220932-agent1; re-proposed as e222029, re-confirmed absent from the base as e223004, and re-confirmed again this round as g224237 (implemented here as a cherry-pick -x of that commit). It has now been carried for three cycles solely because no_gate rounds have no merge path -- the patch itself has never been in doubt.",
+ "correctness_evidence": {
+  "red_on_base": "tests/test_detokenizer_stop_string_straddle_floor.py -- 3 failed at aeaa6fa (file absent; the straddle case streams the stop and returns finished_by_stop=False)",
+  "green_on_candidate": "3 passed; python -m pytest -q tests/test_detokenizer_stop_string_straddle_floor.py tests/test_detokenizer.py tests/test_detokenizer_min_tokens_stop_string.py  # 24 passed",
+  "sibling_suites": "7 detokenizer test files: 52 passed at base and 52 passed with the patch applied in memory",
+  "probe": "/data/home/lucasbai/dsh_output/probe-224237-g/ (real tokenizer sweep, straddle repro on base and patched)",
+  "known_follow_ups": [
+   "the pinned test tests/test_detokenizer_min_tokens_stop_string.py:112 must NOT change; the patch leaves it green, which the round verified",
+   "this branch carries only the detok fix; cycles 220932/222029/223004 hold other unrelated fixes on their own branches, so the unmerged queue is now four rounds deep"
+  ]
+ },
+ "rule7": {
+  "t0": "22:42:37",
+  "deadline_commit": "22:48:37",
+  "construction_commit_at": "22:45:35",
+  "overrun_s": 0,
+  "note": "Committed at T+2:58, inside the T+6min budget -- the first round in several cycles that did not overrun. No gate was needed, so the T+7min gate-start guidance did not apply."
+ },
+ "test_suite": {
+  "passed": 1294,
+  "failed": 0,
+  "baseline": 1291,
+  "raw": "1294 passed, 1 warning in 45.91s",
+  "artifact": "benchmarks/results/gates/224237/pytest.json",
+  "note": "1291 passed on the published prerelease at v010; the candidate adds 3 tests (tests/test_detokenizer_stop_string_straddle_floor.py), so the total is 1294."
+ },
+ "accuracy": {
+  "artifact": "benchmarks/results/gates/224237/accuracy.json",
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0,
+  "passed": true
+ },
+ "proposals": {
+  "received": 8,
+  "approved": [
+   "g224237"
+  ],
+  "abstained": [
+   "a224237",
+   "b224237",
+   "c224237",
+   "d224237",
+   "g224237"
+  ],
+  "deferred": [
+   "e224237",
+   "f224237",
+   "h224237"
+  ]
+ },
+ "deferred_findings": [
+  "e224237 (PROPOSE, construction-ready): body.model is accepted and echoed but never validated, so POST /v1/completions and /v1/chat/completions with an unserved name return 200 stamped with that name (and in every SSE chunk) while GET /v1/models/<name> returns 404 -- two contradictory answers from the same server. 12-row stub matrix: red-on-base 5 (rows 3,4,5,9,10), green-on-patched 12; 44 existing api_server tests and a 74-test wider selection stay green. Fix: a check_model(body_model) guard placed before both param builds, mirroring the GET membership tuple (served name, engine.model_path, \"default\") and treating None and \"\" as unspecified for backwards compatibility.",
+  "f224237 (PROPOSE, construction-ready): mini_vllm/utils/loader.py::_require_exact_shape accepts a checkpoint tensor whose tensor-parallel span is neither 1 nor the world size, and the Column/Row weight_loaders narrow the CHECKPOINT tensor at offsets derived from the destination shard size -- so a C=2 shard in a W=4 world copies the wrong window at exit 0 on the ranks whose narrow stays in bounds, while the other ranks raise from narrow: one directory of shards yields a model where some ranks hold rank r's window and others hold shard c's window, and the layer's activations are then all-reduced/concatenated as if correct. Synthetic probe (W=4, [16,8], relerr vs the true shard): C=1 into W=4 is bit-exact on all ranks (torch.equal) and must stay so; C=2 ckpt_rank1 gives Column relerr 3.50 (rank0) / 1.31 (rank1) and Row 0.0341 / 0.0329, loaded at exit 0; ckpt_rank1 ranks 2/3 raise from narrow. Guard scoped: _require_tp_span(span, world) called from _require_exact_shape's shape-equal branch, span = world * dst_dim / ckpt_dim on the single differing dim, accepting span in (1, world) and refusing otherwise with a message telling the user to re-shard. tests/test_loader_tp_span.py: 20 params, red-on-base 8, green-on-patched 20, C=1 cells unchanged. Caveat from the lane: the relerr magnitudes are construction-dependent, so the test should assert 'relerr > 0 on a loaded partial shard', not a fixed number.",
+  "h224237 (PROPOSE, NOT buildable as filed): a prefill rep that writes ttft_p50_ms as JSON null is dropped from the pooled median instead of counted, so an 8-vs-7 asymmetry can read as ratio 1.03306 / perf_index 1.03102 and PASS where the honest 8-sample median gives 1.02273 / 1.02757 FAIL. The mechanism is real and the probe is clean, but the fix it proposes (reject None on the judged field) is exactly the rule three existing tests pin as by-design -- tests/test_gate_min_samples.py:74, :105 and :109 assert sample_failure_reasons stays silent on a None field, because None also means 'not measurable here' (decode throughput on prefill_512). So it needs a different framing: flag the per-case per-field usable-count asymmetry between sides without redefining None, which is a gate-validity rule rather than a corruption rule. Deferred as a scoping job, not rejected as a finding.",
+  "a224237: decode attention has no >=10 ms/step bit-exact win. SDPA is 9.38 ms/step at 470 MFLOP/step = ~53 GFLOPS fp32 (near the CPU roofline for this geometry); the zero-copy mirror already avoids the paged gather (which would cost 129 ms/step); store_kvcache is one index_copy per tensor at 1.16 ms/step; block_table/context metadata is already memoised once per step; enable_gqa already avoids a materialised expansion. The only layout lever that moves SDPA (contiguous K/V) is worth 2.7 ms/step gross and costs 242 ms/step to materialise -- 90x the saving. Close this area.",
+  "b224237: prefill has no bit-exact GEMM lever. The decode panel heuristic never runs at M=512 (_linear's bmm branch is gated at M<=8), explicit panel splits are equal-or-slower, weights are already contiguous with no per-call retranspose, and the 151936-wide lm_head already gathers one row per sequence (embed_head.py:66-69) -- the 512-row logits path would cost 395 ms and is not what ships. Best layout variant (mm with weight.t()) is bit-exact but only 1.017x blended with o_proj regressing, i.e. +15 ms of a ~900 ms ttft. Note: prefill GEMM runs at ~500 GFLOPS = ~95% of the 525 GFLOPS achievable 16-thread kernel peak; the '58-70% of fp32 peak' figure is measured against theoretical AVX-512 peak, which MKL does not reach on this Zen2 part.",
+  "c224237: the genuinely step-invariant rebuilds total 0.0553 ms/step (0.043% of a 130 ms step): block_tables 0.0213, the four sampling-param tensors 0.0340. positions/context_lens/slot_mapping are one int per sequence per step and are step-dependent; seeds and bans are step-dependent too. Also confirms the greedy short-circuit skips the ENTIRE sampler branch (top_k/top_p/softmax call counts exactly 0; only the allocation-free repetition-penalty early-out and the skipped ban index_put run). Load-bearing caveat for future lanes: a single non-greedy row in an otherwise greedy b8 batch costs 45.9 ms vs 0.363 ms, a 126x cliff.",
+  "d224237: no bit-exact weight-layout or dispatch win. Raw NumPy sgemm tops out at ~30 GB/s (and ~21-24 on the head) versus a measured ~50 GB/s read wall, and it is NOT bit-exact (max abs diff 2.0e-6 to 2.9e-6), so it cannot be adopted. The existing panel-bmm path is torch.equal to F.linear and the best bit-exact option; its 19.5-42 GB/s spread across identical replays is CPU contention/frequency noise. The host exposes a single NUMA node, so page placement is not a factor."
+ ],
+ "main_touched": false,
+ "changed_files": [
+  "mini_vllm/utils/detokenizer.py",
+  "tests/test_detokenizer_stop_string_straddle_floor.py",
+  "benchmarks/results/gates/224237/no_gate.json",
+  "benchmarks/results/gates/224237/accuracy.json",
+  "benchmarks/results/gates/224237/pytest.json",
+  "benchmarks/ledger/224237.json"
+ ],
+ "candidate_changed_files": [
+  "mini_vllm/utils/detokenizer.py",
+  "tests/test_detokenizer_stop_string_straddle_floor.py"
+ ]
+}

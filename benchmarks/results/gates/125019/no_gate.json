@@ -1,0 +1,104 @@
+{
+ "cycle": "125019",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-125019-agent1",
+ "base_sha": "c956d89",
+ "approved_proposal": "mem-125019: fail closed when memory.current is unreadable",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "none performance-related. The single landing is a correctness fix on the engine-startup memory probe (mini_vllm/platform.py:183), which is not on the timed path and makes no performance claim; with a readable memory.current the arithmetic is byte-identical to c956d89, so perf_index is 1.0 by construction rather than by measurement.",
+ "changed_files": [
+  "mini_vllm/platform.py",
+  "tests/test_platform_cgroup.py",
+  "benchmarks/results/gates/125019/no_gate.json",
+  "benchmarks/results/gates/125019/pytest.json",
+  "benchmarks/ledger/125019.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "the patched expression is evaluated only when _cgroup_int(directory, 'memory.current') returns None (absent / unreadable / non-numeric / 'max'); for every readable usage the new code computes headroom = limit - usage, which is the same expression as the old `or 0` path, so the value returned on a healthy host is unchanged",
+  "cgroup_memory_headroom_bytes() and available_memory_bytes() are called once from model_runner.py:246 during KV-cache sizing, before any request is admitted; nothing on the decode, prefill or sampling path calls them",
+  "measured cost of the added branch is one `is None` test per scanned cgroup directory (at most a handful), outside every timed region",
+  "tests/test_platform_cgroup.py::test_a_readable_memory_current_is_still_subtracted pins the unchanged arithmetic: 512 MiB limit / 490 MiB used still yields exactly 22 MiB",
+  "no benchmark input, golden file, threshold, config or measurement convention was touched: benchmarks/golden/ and scripts/run_gate.py are unmodified, so the timed path and its pricing are untouched"
+ ],
+ "reason": "A correctness landing, not a performance one, so the 1.03 bar is not in play and no gate was burned. TL approved exactly one of the eight proposals: mini_vllm/platform.py:183 read `usage = _cgroup_int(directory, 'memory.current') or 0`, which collapsed absent, unreadable, malformed and 'max' into zero usage. Headroom then became the whole memory.max, model_runner.py:246 sized the KV cache against a budget the process had already spent, and the kernel OOM-killed the engine instead of the caller seeing the named RuntimeError its own docstring promises. In a constructed 512 MiB scope with 22 MiB actually left, the sizer chose 36 blocks / 252 MiB and raised nothing. The fix makes unprovable usage fail closed (headroom 0), which is the same contract the function already honours for limit < usage. Red-first: with mini_vllm/platform.py reverted the three new cases fail (3 failed, 8 passed); with the patch they pass (11 passed). Full suite 1034 passed, 0 failed.",
+ "correctness_evidence": {
+  "bite": "mem-125019 reproduced all three broken states in ~2 s in temp directories (no real cgroup touched, no model, no pytest, no repo edits): memory.max=536870912 with memory.current absent -> headroom 536870912 (should be 0); with memory.current='not-a-number' -> 536870912 (should be 0); with memory.current=513802240 (490 MiB) -> 23068672, i.e. 22 MiB, the correct contrast case. Downstream, model_runner.py:246 budget = int(available_memory_bytes() * min(0.5, util)) became 256 MiB instead of 11 MiB, and the named RuntimeError at :249/:258 was never reached.",
+  "red_first": "git checkout mini_vllm/platform.py with the new tests kept: `python3 -m pytest tests/test_platform_cgroup.py -q` -> 3 failed, 8 passed in 0.41s, the three parametrised cases (current=None, 'garbage\\n', 'max\\n') all reporting 536870912 instead of 0. With the patch restored: 11 passed in 0.31s.",
+  "positive_control": "test_a_readable_memory_current_is_still_subtracted asserts 512 MiB limit with 490 MiB used still gives exactly 22 MiB, so the fix cannot pass by making the function pessimistic everywhere. The 7 pre-existing tests in the module (absent limit, memory.max=max, limit<usage, tightest ancestor wins, no cgroup, etc.) pass unchanged on both trees."
+ },
+ "proposals": [
+  {
+   "id": "MEM-125019-01",
+   "lane": "memory",
+   "verdict": "ACCEPTED and landed",
+   "gist": "mini_vllm/platform.py:183 `or 0` fails open on an unreadable memory.current: absent, malformed and 'max' all become zero usage, so headroom becomes the entire memory.max and the KV-cache sizer allocates against memory the process has already spent. Fail closed instead (headroom 0), matching the existing limit<usage contract, so the engine raises its named RuntimeError rather than being OOM-killed. Patch applied as `headroom = 0 if usage is None else limit - usage` (equivalent to an early return 0: all headrooms clamp at >= 0 and tightest takes the min, so the ancestor scan cannot go lower)."
+  },
+  {
+   "id": "rel-125019",
+   "lane": "release/evidence-engineering",
+   "verdict": "confirmed, deferred",
+   "gist": "scripts/check_evidence.py never parses accuracy.json (grep count 0). rel-125019 re-proved it on this tree: truncating all certificates produced a byte-identical report. Archive census: 199 gate dirs, 84 with a certificate, 115 without. The zero-finding scope is accepted rows only -- {dirname(gate_artifact)} for decision=='accepted' -- which today is 3 dirs, all 3 with valid certificates, 0 findings; the naive all-dirs scope would emit 115 findings for rows that legitimately own no certificate. Ready as a new A16 arm next cycle."
+  },
+  {
+   "id": "corr-125019",
+   "lane": "correctness",
+   "verdict": "confirmed, deferred",
+   "gist": "H1: scripts/check_evidence.py:1492 load_baseline returns every 'known' key unfiltered, so the cycle-'-' A11 error that landed at 06b9a5d is baselinable once and immortal thereafter (its key '-:A11-envelope-malformed' never compares above an ISO frozen_at). One-line fix: skip keys whose cycle part is '-'. Zero diff against today's empty baseline. H2 (runner-up, no baseline edit): :600 tests envelope validity with num() + isfinite() only, so max=-1.0 is 'valid' and all 10 accepted rows go silent."
+  },
+  {
+   "id": "lin-125019",
+   "lane": "gemm-linear",
+   "verdict": "no_proposal",
+   "gist": "Already settled at exactly the required shape. Run 115006 lane_summary.gemm_linear is rows=1, T=8, the full 2,383,937,536 B through the shipped panel-bmm kernel: 45.1 ms = 52.9 GB/s, the best full-pass b1 GEMM reading ever recorded. The bar is 40.29 ms = 59.16 GB/s, i.e. 11.85% faster than the best ever, and 87.7% of the 67.5 GB/s in-process read wall, where the best full-pass GEMM achieves 78.4%. The only measured b1 sub-lever (head panels, 3.42 ms in situ) leaves 41.68-43.05 ms = 55.4-57.2 GB/s. A positive needs a new kernel class, not a configuration."
+  },
+  {
+   "id": "meth-125019",
+   "lane": "methodology/statistics",
+   "verdict": "confirmed, publish",
+   "gist": "Draw census re-derived from summary.json + the eight comparison.json files, zero compute: 8 same-sha draws, 6 with a clean tree. Recomputed n-1 sd: clean 6 -> sd 0.0202660, mean 1.0050396, 5% line 1.038374, FAR at 1.03 = 10.90%; all 8 -> sd 0.0191199, 1.040861, 14.08%; frozen 4 -> sd 0.0260448, 1.049052, 18.05%. Correction to the previous cycle's note: 1.0491 IS reproducible -- it is exactly the frozen-4 line (1.0062119 + 1.6449 x 0.0260448); it must be retired as 'frozen-4 subset, superseded', not as impossible. The sqrt(pi/2) median correction does not apply, because 0.02027 is already the between-draw sd of the median-aggregated statistic."
+  },
+  {
+   "id": "sched-125019",
+   "lane": "scheduler/census",
+   "verdict": "no_reachable_scheduler_variable",
+   "gist": "No census bucket is priced off a shape other than the gate's; the b1/M=1 micro numbers live only in the unused micro_warm_replay table and splicing them would hide 26.371 ms. The one real shape offset (head) runs conservative at 1.055 ms. Named scheduler money is sampler 0.322 + schedule 0.014 + postprocess 0.025 = 0.362 ms (0.33%). Upper bound -- delete every host millisecond plus the whole 3.588 ms unattributed glue_residual at once -- is 3.950 ms at the 110.519 ms step, 3.563 ms at the gate step, index 1.0122, still under the bar, which is 2.37x that ceiling. The census closes to -0.0398 ms, so there is no missing block to find."
+  },
+  {
+   "id": "attn-125019",
+   "lane": "attention",
+   "verdict": "closed, no bit-exact lever",
+   "gist": "Gate-exact shapes: 16 query heads / 8 KV heads / D=128 / 28 layers, L = 128..143 for decode. b8 SDPA is 248.64 MFLOP/step against a 29.3 GFLOP/s M=8 fp32 ceiling = 8.486 ms floor, measured 9.56-11.30 ms, so the addressable delta is only 1.08-2.82 ms (point 1.87) versus the 5.36 ms b8 half. b1 delta is 0.13-0.35 ms versus the 3.31 ms half; deleting SDPA entirely would save just 1.2-1.4 ms. Launch overhead is 0.060-0.188 ms over 336 boundaries, 18-55x too cheap, and the whole host tail is 0.513-0.558 ms. SDPA already sits at 74-84% of the repo's own fp32 M=8 ceiling, so nothing is reachable without changing numerics.",
+   "note": "the 3.80 ms figure in run 125347 is a 3.5x outlier and is flagged as such in its own file; the direct 38.8 us/layer reading from run 130009 gives 1.09 ms at 28.6 GFLOPS and should be preferred."
+  },
+  {
+   "id": "samp-125019",
+   "lane": "sampling/inventory",
+   "verdict": "confirmed, publish",
+   "gist": "Inventory of every written CV: each stored CV is per-side per-case (scripts/run_gate.py:301 primary_tok_s_cv on one side's 8 samples, guarded side-by-side at :355-372). 14 numbers at 8 sites are wrong because they quote a max or a pool instead: make_dashboard.py:202-207 does record['cv'] = max(baseline, candidate) and version_snapshot.py:386 freezes that as cv_max, which is how 5.51% (one side, run 064432 decode_b1 baseline) became the lineage for 53/side, 7.72% MDE and 19.2% power. The two-side mean 4.3951% gives 34/side, 6.16% and 27.6%. Also: the claimed 124249 correction record does not exist in either the no_gate row or the ledger row, and 4.3951 appears nowhere in the repo, so the two-sided number is currently unciteable."
+  }
+ ],
+ "deferred_findings": [
+  "rel-125019: add an A16 arm on {dirname(gate_artifact)} scoped to decision=='accepted' rows, so a corrupted or tampered accuracy certificate stops being invisible. Three dirs today, all valid, zero findings; bites immediately on corruption.",
+  "corr-125019 H1: scripts/check_evidence.py:1492 must drop baseline keys whose cycle part is '-', or the cycle-'-' A11 error landed at 06b9a5d becomes unbaselinable-once-then-immortal. Zero diff against today's empty baseline, so it is free.",
+  "corr-125019 H2: scripts/check_evidence.py:600 accepts max=-1.0 as a valid A/A envelope because it tests only num() and isfinite(); add `and value >= 1.0` to the validity test (never to envelope['min']), otherwise all 10 accepted rows go silent on a damaged envelope.",
+  "meth-125019: publish null sd 0.02027 (n=6 clean same-sha draws), the 5% line 1.0384 and FAR at 1.03 = 10.9% clean / 14.1% all-8 / 18.1% frozen-4; retire 1.0491 as 'frozen-4 subset, superseded' rather than as irreproducible. Note the clean-6 mean is 1.00504, so ~4 pp of the 10.9% is residual bias, not width, and 10.9% is P(perf_index>=1.03) only -- an upper bound on full-gate pass probability, since the case floors and the median-round rule also bind.",
+  "samp-125019: 14 CV numbers at 8 sites quote a one-side max or a pool as if it were a side CV (docs/SCHEDULED_CYCLE_PROMPT.md:65 and :75, docs/RELEASE_STANDARD.md:171-174, gates/115006/no_gate.json:51, gates/114552/no_gate.json:22, versions/v010/README.md:9, versions/v010/manifest.json:17). Rule from now on: quote one CV per side per case from comparison.json metrics.<case>.<side>.primary_tok_s_cv, name both sides and the case, and label n as per side.",
+  "samp-125019 provenance gap: the correction record the brief cited (a 124249 power/MDE/CV note) exists in neither benchmarks/results/gates/124249/no_gate.json nor benchmarks/ledger/124249.json, and 4.3951 appears nowhere in the repo. The numbers 34/side, 6.16% MDE and 27.6% power are exactly self-consistent at CV 4.3951% but currently have no in-archive source; a future publish must write the derivation down.",
+  "The 'damaged input read as absent/benign' defect class is now at 6 instances after this cycle (accuracy.json never parsed; memory.max `or 0`; memory.current `or 0` fixed here; A11 envelope fail-open fixed at 06b9a5d; dangling symlink reads as absent; duplicate YAML/JSON keys last-wins). It deserves a sweep, not one instance per cycle."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1034,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/125019/pytest.json",
+  "result": "1034 passed, 1 warning in 37.85s",
+  "note": "full suite on the patched tree: `python3 -m pytest tests -q` -> 1034 passed, 0 failed. That is c956d89's 1030 plus the 4 new cases in tests/test_platform_cgroup.py (3 parametrised unreadable-current states + 1 positive control)."
+ }
+}

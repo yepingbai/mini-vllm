@@ -1,0 +1,131 @@
+{
+  "cycle": "105040",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-105040-agent1",
+  "base_sha": "d5ccac2",
+  "approved_proposal": "none on the timed path - this was a decode weight-stream round (the index bar needs r_b8 1.0927, i.e. one variable removing 8.46 ms of the 99.69 ms b8 step) and all 8 lanes returned no_proposal with measured ceilings. The cycle's single approval slot went to the pure documentation supplement rel-105040 (docs/CLOSED_DOORS.md 作废登记 entry DW1-E1 voiding gates/130009's L3-resident b8 linear number as a denominator, and recording that door #3's M=8 ascription is now measured rather than asserted), per TEAM_PROTOCOL.md:139. No tooling was proposed or landed this cycle: 104154 already pre-refused two consecutive supplement-only cycles, and a supplement is a rider on a main proposal, not a cycle of its own.",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "perf_index_note": "1.0000 is a declaration, not a measurement. No gate was run: no timed-path byte changed, so the expected index is exactly 1.0 by construction. This field is the ledger's no_gate sentinel, not a reading.",
+  "gate_invoked": false,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "No timing was run this cycle. The only tracked change is docs/CLOSED_DOORS.md: mini_vllm/, benchmarks/bench_gate.py, scripts/run_gate.py and tests/ are byte-identical to prerelease HEAD d5ccac2, so the honest expectation is exactly 1.0000 and the quoted B8 is the last measured value inherited from 095948 - not this cycle's measurement and not the baseline. The box was also demonstrably not at the archive load point: corr measured decode_b1 at 102.61 ms against the registered 63.4455 ms (1.617x) with loadavg climbing 6.64 -> 15.45 inside one 3-rep block, and attn's gate_ref block read b8 tpot 133.76 ms (+34% over 99.69), so no absolute ms from today is quotable against the archive at all.",
+  "one_variable": "none on the timed path - no performance variable was approved. The one approved change is a 9-line docs block whose diff contains no file the engine, the gate harness, or any test imports, so the one-variable rule is satisfied by there being no timed variable at all.",
+  "reason": "No approved performance variable; the round was built to test the last open explanation for the decode step's 23.9 GB/s weight-stream aggregate (2.3839 GB / 99.69 ms) against the 67.4 GB/s demonstrated on the b1 LM head, and eight independent lanes falsified the premise that it is a stream defect. All numbers below are within-block ratios or time shares, because today's absolute ms are 1.34-1.62x the archive's. sched ran a step-clock census of the real engine in gate geometry and produced the decomposition at 99.69 ms: streaming 2.3839 GB inside the 113 GEMM windows is 72.5-74.6 ms (72.7-74.8%, body 54.6-57.2 / head 17.4-17.8), attention+KV 11.4-12.3 ms (11.4-12.5%), elementwise/norm/RoPE 10.2-11.3 ms (10.2-11.5%), sampling+schedule+postprocess 0.30-0.33 ms (0.33%), unattributed residual 3.2 ms (3.2%); inside the windows body runs 32.3 GB/s and head 34.9 GB/s (ratio 0.93) and cold at M=8 they are equal (31.4 vs 32.8), while the same block cold at M=1 reads 50.8/54.1 GB/s against a 55.1 GB/s wall - so 64.6 GB/s is an M=1 number and the brief's comparison splices M=8 body against M=1 head. lin measured the same thing in-engine at rows==8 (step 111.97 ms = body 60.43 = 54.0% + head 19.86 = 17.7% + non-GEMM 31.68 = 28.3%; body 29.15 / head 31.33 GB/s = 1.07x apart) and fitted t(M)=a+c*M on the full 1.7616 GB stack: a=36.19 ms = 48.7 GB/s = 0.945 of the same-block read wall, c=6.02 ms/row, so at M=8 compute is 58.9% of the stack; the L3-vs-DRAM discriminator is 2.38x at M=1 but only 1.16x at M=8, which is the arithmetic-intensity crossover in one number. mem closed the memory-system side independently: THP on the real kernel is 1.0260x at M=8 (55.234 vs 56.668 ms) and that is closed door #9, the box is a single NUMA node with a fresh 4 KB copy of the same matrices at 0.9987x, 225 scattered tensors beat same-count slices of one buffer at 0.984x so the layout is free, AnonHugePages is 0 kB, and the read wall is flat 61.9-66.0 GB/s from 0.156 to 2.384 GB with head 62.17 vs body-contiguous 64.51 (0.964) - the body's read wall is the head's. attn bounded the attention/KV block at 4.54 ms of the 99.69 ms step (4.55%, 162 us/layer) on the gate's own quiet clock, so deleting 100% of it is 1.0477 and deleting just the KV store is 1.0864, both below the 1.0927 bar and both illegal; its one big lever (the 28873c6 dense mirror, 1.0901) is already shipped, and contiguity buys nothing (sdpa 0.13158 vs sdpa_contiguous 0.13853 ms/layer), so the layout arm is dead. samp bounded the decode tail at 0.367 ms of a 104.15 ms step (0.35%, index 1.0012) and gave the round its cleanest ceiling: deleting the head outright is illegal and worth 1.0659 at that step / 1.0300, while a 1.95x bit-exact M=8 sgemm for the head - at the same-block read wall - is 9.29 ms and only 1.0300 / 1.0285 renormalised to the gate's 99.69 ms, i.e. at or below the bar and inside door #3's +/-3%. corr confirmed the three structural facts the round leans on (prefill-only 16-thread bump restored before every decode step: 28 prefill forwards at 16 threads, 420 decode forwards at 8, 8 after all 16 steps and after warm-up; the shipped dense mirror is the only live b8 decode path, 420/420 on the identity-row zero-copy branch; 227/227 parameters fp32 with no autocast/half/bfloat16 anywhere under mini_vllm/) and earned one caveat that must be carried: named_parameters() double-counts the tied LM head (qwen3.py:170 aliases two Parameters onto one storage) at 2.8000 GiB, 26% over; deduplicated it is 2.3842 GB, matching the registered 2.3839 GB to 0.013%, so anyone re-deriving GB/s from named_parameters() mis-scales by 1.26x. meth's metrology is the reason no gate was burned: the round's own bar arithmetic is the 50% break-even point, not a target - a single-case lever needs r = 1.117 (index 1.0376, b8 step <= 89.25 ms) for a fresh 4-round gate to accept at alpha=0.80, since mu_thr = 1.03 + 0.8416 * 0.0090 = 1.03757 raw (~1.04493 after the +1.03 pp A/A offset), and this holds across every sigma the archive supports (required b8 step 86.3-89.7 ms, never 91.2); the bar-sized move clears only 50% of the time, +3% r buys 1.28%, and no archived gate is quiet at all (load_mean min 4.599 vs today's 0.78) while per-case CV is flat in load (b1 -0.063, b8 +0.048, prefill +0.207) so CV cannot detect quiet. rel audited the release state and re-derived the 104154 errata digit-exact from archived artifacts, flagging three truths for the record: the brief's '64.6 GB/s measured' mis-states the head by about 4% (the surviving value is gates/130009's 67.4 GB/s at loadavg 3.8, B/A 1.1963), CLOSED_DOORS.md:12's '33-35 GB/s is M=8 sgemm efficiency' was the only causal ascription in the table with no probe behind it and this round finally measured it (confirmed), and CLOSED_DOORS.md:48's pointer that RELEASE_STANDARD.md still divides by 114.75/115.12 is false (0 grep hits in that file; those numbers live in ledger/130009's notes). The honest survivors are index 1.0012-1.0279, every one of them either closed, illegal, or already shipped; the largest variable this round can hand to a future cycle is sched's entire unattributed residual at 1.0122, and the smallest difference the instrument resolves at 2 sigma is r_b8 1.080. Nothing is within reach of the bar, so no gate was run and no timed-path code was changed.",
+  "speed_pass_skipped": "deliberate: zero timed-path delta, and the best surviving single-variable ceiling is index 1.0279 (samp's illegal head-at-read-wall projection, renormalised 1.0285) against a gate-worthiness threshold of mu ~ 1.0376, so a gate could only sample noise on a byte-identical runtime at ~224 s of box time - on a box that was measured at 1.34-1.62x the archive's clock throughout the round.",
+  "proposals": [
+    {
+      "id": "sched-105040-stepclock-census",
+      "lane": "sched",
+      "verdict": "confirmed",
+      "ceiling_index": 1.0122,
+      "why": "Step-clock census of the gate's 99.69 ms: streaming 72.5-74.6 ms (72.7-74.8%), attention+KV 11.4-12.3 (11.4-12.5%), elementwise/norm/RoPE 10.2-11.3 (10.2-11.5%), tail 0.30-0.33 (0.33%), unattributed residual 3.2 (3.2%). Inside the windows body 32.3 / head 34.9 GB/s = 0.93; M=8 is compute-bound at 125-131 GFLOP/s = 0.58-0.60 of the read wall, so 23.9 GB/s is the step average diluted by the 27% of the step that is not streaming. Only five buckets are individually >= 8.457 ms (gemm_gu 22.40, head 17.81, gemm_qkv 15.12, attn_total 12.29, gemm_down 9.92) and all five are closed. Granting the named host tail 0.362 ms = 1.0017; granting the entire unattributed residual too is 3.95 ms of 110.5 = 1.0122 and that is deleting everything at once. Guardrail: at M=8 the 8-panel head is 1.8x WORSE (18.2 vs 32.8 GB/s, +15 ms) - do not port door #5's b1 8-panel win to decode."
+    },
+    {
+      "id": "lin-105040-body-head-bandwidth",
+      "lane": "lin",
+      "verdict": "confirmed",
+      "ceiling_index": 1.0279,
+      "why": "In-engine at rows==8: step 111.97 ms = body 60.43 (54.0%) + head 19.86 (17.7%) + non-GEMM 31.68 (28.3%); body 29.15 / head 31.33 GB/s = 1.07x, not 1.9x. M-sweep on the full 1.7616 GB stack: a=36.19 ms = 48.7 GB/s = 0.945 of the same-block read wall, c=6.02 ms/row; at M=8 compute is 58.9% of the stack. L3-vs-DRAM 2.38x at M=1 vs 1.16x at M=8. 112 body calls at M=1 take 35.23 ms vs 34.14 ms for one torch.sum over the same bytes (0.96 of the wall). Panel ladder P8 59.35 / P16 54.52 / P32 51.51 / P64 50.60 ms (139.2 GFLOP/s plateau). Ceilings: perfect memory -2.0 ms = 1.0068; P32 = 1.0184; P64 = 1.0279 and that door (#3) is already closed. The bar needs body 45.38 ms = 38.8 GB/s = 155 GFLOP/s at M=8 (+19% over the shipped 130.9), and the head's 64.6 GB/s would need 258 GFLOP/s = 1.85x the best measured M=8 rate."
+    },
+    {
+      "id": "attn-105040-attention-kv-block",
+      "lane": "attn",
+      "verdict": "confirmed",
+      "ceiling_index": 1.0477,
+      "why": "At the gate's own quiet clock the whole b8 attention/KV block is 4.54 ms of the 99.69 ms step (4.55%, 162 us/layer); deleting 100% of it, which is illegal, tops out at r_b8 1.0477. Paired A/B at gate shape (n=32 base steps): store_off +8.50 ms / 1.0864, sdpa_off +7.42 / 1.0764, no_attn +21.91 / 1.2478, mirror_off -9.18 / 0.9201 - so even the illegal whole-store deletion stays under 1.0927. In-situ per layer: store_full 0.0634, sdpa 0.13158, sdpa_contiguous 0.13853 (contiguity buys nothing, layout arm dead), decode 0.15376 vs gather 0.47715. Its one big lever, the 28873c6 dense mirror at 1.0901, already shipped this cycle. Residual is explained: 249.6 MB/step of KV reads contend with the 2.38 GB weight stream (2.63 GB / 106.4 ms = 24.7 GB/s), nothing rides free behind the GEMM."
+    },
+    {
+      "id": "mem-105040-memory-system",
+      "lane": "mem",
+      "verdict": "refuted",
+      "ceiling_index": 1.0247,
+      "why": "Each candidate mechanism killed by a paired in-block number: THP on the real kernel 56.668 -> 55.234 ms at M=8 (1.0260x) and that is closed door #9; NUMA is one node and a fresh 4 KB copy of the same matrices is 0.9987x; 225 scattered tensors (29.261 ms) beat same-count slices of one contiguous buffer (29.741 ms) at 0.984x, so the layout is free, and the 1.098 gap to a single torch.sum is dispatch; AnonHugePages 0 kB, loader copies into anon fp32 so mmap is not in play. Read wall flat 61.9-66.0 GB/s from 0.156 to 2.384 GB; head 62.17 vs body-contiguous 64.51 GB/s (0.964) - the body's wall IS the head's. Shipped kernel is _linear's 8-panel bmm at 31.31 GB/s = 47% of the 66.59 GB/s wall; M-sweep body 56.33/44.26/36.08/31.59 and head 42.61/49.51/39.70/35.10 at M=1/2/4/8, so at equal M=8 head/body is 1.11x and at M=1 the body is faster. Step accounting body 56.26 + head 17.12 = 73.38 ms (73.6%). Ceiling r_b8 <= 1.0192* by projection, <= 1.0247 taking door #9's in-situ b8 reading - 3.7-4.5x short of 1.0927."
+    },
+    {
+      "id": "samp-105040-decode-tail-and-head",
+      "lane": "samp",
+      "verdict": "confirmed",
+      "ceiling_index": 1.0300,
+      "why": "Tail costs 0.367 ms of a 104.15 ms b8 step (0.35%); deleting all of it is index 1.0012. Head/body at M=8 in the real engine: head 34.31 GB/s (18.140 ms, 17.4%) vs body 30.75 GB/s (57.29 ms) = 1.116, and 0.937 at M=1 - there is no head-vs-body gap, the 2x is the M=1->M=8 crossover (head 0.66x, body 0.56x). Legal ceiling 1.0012; illegal head deletion 1.0659; head at the same-block read wall (9.29 ms, a 1.95x bit-exact M=8 sgemm) is 1.0300 at that step / 1.0285 renormalised to 99.69 ms. Metrology finding now registered in docs: gates/130009's 'b8 linear 54.83 ms / 43.5 GB/s' is L3-resident - one layer's 62.9 MB against a 64 MiB L3 gives 37.89 ms / 46.50 GB/s, a 2-layer control collapses to 20.2, and the true 28-layer 1.7616 GB stream is 57.29 ms / 30.75 GB/s, ~20 ms more optimistic than the archive."
+    },
+    {
+      "id": "meth-105040-gate-power",
+      "lane": "meth",
+      "verdict": "confirmed",
+      "ceiling_index": null,
+      "why": "The bar-sized one-case move clears a fresh 4-round gate only 50% of the time: r = 1.117 (index 1.0376, b8 step <= 89.25 ms or b1 <= 56.80 ms) is required at alpha=0.80 because mu_thr = 1.03 + 0.8416*0.0090 = 1.03757 raw (~1.04493 after the +1.03 pp A/A offset). The brief's 1.03^3 = 1.092727 -> 91.2 ms is arithmetically right and is the break-even, not a target: +3% r gives P 1.28%, +5% 6.54%, +9.2% 50.0%, +15% 97.53%. No archived gate is quiet (load_mean min 4.599, max 22.695, vs today 0.78) and per-case CV is flat in load, so CV cannot detect quiet; the A/A 0.900 pp pool reproduced to 0.8999 pp but its quietest draw is the worst (0.969450). Smallest 2-sigma-detectable r_b8 at CV 0.08 / 4 rounds is 1.080. Stale-anchor audit: every stale decode anchor errs conservative (63.4455 overstates live b1 60.281 by 5.0%), so nothing here revises; 110.9 and 114.75/115.12 are not gate denominators."
+    },
+    {
+      "id": "corr-105040-structural-audit",
+      "lane": "corr",
+      "verdict": "confirmed",
+      "ceiling_index": 1.0,
+      "why": "Suite green on HEAD d5ccac2 (996 passed, 1 warning, 38.80 s in this TL run; 959 passed under --branch coverage with test_api_server ignored). Three claims CONFIRMED: set_num_threads appears exactly twice, both in _run_prefill (686/690, the second in a finally); in-engine 28 prefill forwards saw 16 threads, 420 decode forwards saw 8, and the count is 8 after every one of 16 steps and after warm-up. The b8 decode step executes only the shipped dense mirror - 420/420 calls on the identity-row zero-copy branch at gate geometry, mirror_index [141,301,...,1261] stride 160, max len 143 <= 160. 227/227 parameters fp32, non_fp32_params [], loader casts up. Earned caveat: named_parameters() double-counts the tied LM head (qwen3.py:170) at 2.8000 GiB, 26% over; deduplicated 2.3842 GB matches the registered 2.3839 GB to 0.013%. Only defect left in its areas is a tests-only coverage gap (model_runner.py:567, the non-identity mirror row list, never executes in 959 tests) - gate-inert by construction. Parked: corr-105040-batch-sweep-needs-a-quiet-box (the t(b)=a+c*b fit was contaminated by loadavg 6.64 -> 15.45 inside one block and is recorded as an aborted measurement)."
+    },
+    {
+      "id": "rel-105040-docs-errata",
+      "lane": "rel",
+      "verdict": "confirmed",
+      "ceiling_index": null,
+      "why": "The cycle's approved item (no_proposal otherwise). Re-derived the 104154 errata digit-exact from archived artifacts and flagged three truths: the brief's '64.6 GB/s measured' mis-states the head by ~4% (surviving value gates/130009's 67.4 GB/s at loadavg 3.8, B/A 1.1963); CLOSED_DOORS.md:12's '33-35 GB/s is M=8 sgemm efficiency' was the only causal ascription in the table with no probe behind it, and this round measured it as CONFIRMED; CLOSED_DOORS.md:48's pointer that RELEASE_STANDARD.md still divides by 114.75/115.12 is false (0 grep hits; those numbers live in ledger/130009's notes). Governance recommendation followed: no_gate ledger plus a docs errata inside the same commit (precedent c29dda4, c62a594, 0b7dcbf/143001, b2668c4/141216, 06c636a/140001, 1d501eb/133419, 6345d77/131730, 9ca0515/125347), no scripts/ tooling this cycle."
+    }
+  ],
+  "changed_files": [
+    "docs/CLOSED_DOORS.md"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": "git diff --stat d5ccac2: 1 file changed, docs/CLOSED_DOORS.md, 9 insertions(+), 0 deletions(-) - a single new 作废登记 entry (DW1-E1). No mini_vllm/*, no benchmarks/bench_gate.py, no scripts/run_gate.py, no tests/. Nothing in the diff is imported by the engine or the gate harness; the expected perf_index is exactly 1.0000 by construction and no measurement is claimed.",
+  "tooling_supplement": {
+    "id": "rel-105040-closed-doors-dw1",
+    "licence": "docs/TEAM_PROTOCOL.md:139 - a cycle may approve 1 main proposal + 1 pure test/tooling supplement; there is no main proposal this cycle, so the TL spent the single slot on the supplement and says so explicitly rather than inheriting it silently. Precedent for landing non-timed-path docs at perf_index 1.0: 104154 (same file), 160658, 154905, 153348, 150015, 142609, 140620, 164007.",
+    "defect": "Two measurement traps that this round's own work exposed. (1) gates/130009's 'b8 linear 54.83 ms / 43.5 GB/s' was an L3-resident reading: one layer's body weights are 62.9 MB against a 64 MiB L3, so repeating a single layer measures the cache, not the stream. samp measured the three arms in one block - single layer 37.89 ms / 46.50 GB/s, two-layer control 20.2 GB/s, full 28-layer 1.7616 GB stack 57.29 ms / 30.75 GB/s - so any table using 43.5 GB/s as the b8 linear denominator is ~20 ms optimistic. (2) CLOSED_DOORS.md:12's causal sentence '33-35 GB/s is M=8 sgemm efficiency' had no probe behind it, which is exactly why this round existed; it is now measured and true.",
+    "fix": "One new 作废登记 entry DW1-E1 records (a) the 130009 number as L3-resident and void as a denominator, with the step's trustworthy linear rate 32.5-34.9 GB/s cross-confirmed by four independent lanes, and (b) that door #3's ascription is confirmed: the M=1->M=8 crossover is head 0.66x / body 0.56x, equal-M head/body is 0.93-1.11, the 2x gap is entirely arithmetic intensity (2 FLOP/byte at M=8), the b8 GEMM windows already run at 0.47-0.60 of the same-block read wall, and the M=8 sgemm peak is 139.2 GFLOP/s at P64. It also states the consequence: door #3's roadmap is unchanged, but the M=1 64.6 GB/s door-#5 floor must not be used to infer a b8 body deficit again.",
+    "verification": [
+      "python -m pytest tests/ -q -p no:cacheprovider -> 996 passed, 1 warning in 38.80s",
+      "python scripts/check_evidence.py (whole archive) -> RESULT: PASS",
+      "python scripts/check_evidence.py --since 105040 -> RESULT: PASS",
+      "python scripts/check_release_state.py -> problems: []",
+      "python scripts/gate_registry.py --check -> up to date",
+      "every number in the diff re-derived this cycle from lane probes: samp probe_head_body.json (single-layer 37.89 / 2-layer 20.2 / 28-layer 57.29 ms), sched stepclock_raw.json, lin probe4_engine.json + probe6_msweep.json, mem probe_kernels.json + probe_mdependence.json"
+    ],
+    "patch_size": "1 file, +9/-0 (docs/CLOSED_DOORS.md)"
+  },
+  "ceiling_measurements": {
+    "perf_index_range": [
+      1.0012,
+      1.0279
+    ],
+    "note": "Range of this round's measured single-variable ceilings (samp's legal tail deletion 1.0012 lowest; lin's P64 panel ladder 1.0279 highest, and that variable is closed door #3). samp's illegal head-at-read-wall projection is 1.0300 at its own step / 1.0285 renormalised and is included in neither end because it is not implementable as one variable. Every value is a within-block share or ratio; none is a gate reading.",
+    "b8_bar": "1.03 ^ 3 = 1.0927 r_b8 required with r_b1 = r_prefill = 1.0, i.e. 8.46 ms removed from the 99.69 ms step (99.69 -> 91.23 ms); the de-biased target is r_b8 1.117 (<= 89.25 ms) at alpha=0.80",
+    "instrument_limit": "matched 4-round same-engine A/A population sd 0.900 pp on the index (n=6) -> mu_thr 1.03757 raw; smallest 2-sigma-detectable r_b8 at CV 0.08 / 4 rounds is 1.080"
+  },
+  "correctness_evidence": {
+    "full_suite": "996 passed, 1 warning in 38.80s",
+    "validator_self_check": "python scripts/check_evidence.py -> RESULT: PASS (whole archive, 223 rows + gate dirs); after recording, --since 105040 -> RESULT: PASS",
+    "no_test_weakened": "no test file touched this cycle; no skip, no xfail, no assertion relaxed. The docs diff is not read by any test. corr additionally re-ran the suite under --branch coverage (959 passed with tests/test_api_server.py ignored) and left coverage.txt plus the unchanged count as evidence."
+  },
+  "test_suite": {
+    "command": "python -m pytest tests/ -q -p no:cacheprovider",
+    "result": "996 passed, 1 warning in 38.80s",
+    "baseline": 996,
+    "new_tests": [],
+    "subsets": []
+  },
+  "deferred_findings": [
+    "LIN/SAMP (registered in docs this cycle): gates/130009's b8 linear 54.83 ms / 43.5 GB/s is L3-resident. Any future round that needs a b8 linear denominator must use the 28-layer full-stack sweep (57.29 ms / 30.75 GB/s in samp's block, 32.5-34.9 GB/s in-step across four lanes) and must not reuse 43.5.",
+    "corr-105040-batch-sweep-needs-a-quiet-box: the t(b)=a+c*b decode fit needs ~7 s of decode at loadavg < 2; today's attempt was contaminated by loadavg 6.64 -> 15.45 inside one 3-rep block and is recorded as an aborted measurement, not evidence.",
+    "corr-105040-mirror-row-hole-coverage: model_runner.py:567 (the non-identity mirror row list) never executes in 959 tests. Tests-only, gate-inert by construction, needs its own cycle per 095948's rejection of tests-only cycles.",
+    "corr-105040-linear-pad-fallback-is-dead: linear.py:103-108 is unreachable and its docstring still claims '~10.5 ms of 94.3 ms'. Docs/code cleanup, no perf value.",
+    "rel-105040: docs/CLOSED_DOORS.md:48's pointer ('RELEASE_STANDARD.md 的 step 分母仍取 114.75/115.12') is false - 0 grep hits in that file; the numbers live in ledger/130009's notes (b1 64.214 / b8 115.12). Correcting the pointer is a one-line docs job for whichever cycle next touches that sentence; it was left alone this cycle to keep the diff to a single 作废登记 entry.",
+    "sched-105040 guardrail: at M=8 the 8-panel head is 1.8x worse (18.2 vs 32.8 GB/s, +15 ms). Door #5's b1 8-panel win must not be ported to decode.",
+    "meth-105040 (for a human, not a cycle): the contract's bar is a 50% coin flip for exactly-bar-sized levers and the instrument's de-biased gate-worthiness threshold is 1.0376. Every lever in the archive now sits at 1.0003-1.0307. This is the 6th consecutive no-gate cycle; TEAM_PROTOCOL.md:206's TL proposal-quality review is recorded in .orchestrator/tl/105040.json, and the remaining question (whether a sub-threshold measurement can be landed as progress) is a contract question the contract does not answer.",
+    "Standing errata unchanged this cycle: accuracy.json's git_dirty false positive; the 073351 batched accuracy arm never landed; the stale linear.py:52-61 docstring; A11's advisory status (a PASS is a NON-FINDING, not a certificate); the A15 writer half (run_gate.py must write in_flight.json after :389 and delete it first in the finally) remains parked at dsh_output/cycle-104154/corr/check_evidence_writer.diff."
+  ],
+  "main_touched": false,
+  "loadavg": {
+    "at_start": "5.41 -> 6.60 (10:53-10:54) as the 8 lanes built engines, then 11.63/14.51/9.64 at 11:01 peak",
+    "at_close": "1.40 / 6.35 / 7.85 (11:08 local) - no gate was run, so no contention window was consumed. corr measured decode_b1 at 102.61 ms vs the registered 63.4455 ms (1.617x) and attn's gate_ref block read b8 tpot 133.76 ms (+34%), which is why only in-block ratios and shares are quoted anywhere in this record."
+  }
+}

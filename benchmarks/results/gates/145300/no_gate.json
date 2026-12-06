@@ -1,0 +1,43 @@
+{
+ "approved_proposal": "145300-ledger-branch-stamp",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "d446daad",
+ "branch": "bench-dev-improved-145300-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ledger_branch_stamp.py",
+  "benchmarks/ledger/145300.json",
+  "benchmarks/results/gates/145300/no_gate.json",
+  "benchmarks/results/gates/145300/proposals_decision.json",
+  "benchmarks/results/gates/145300/pytest.json",
+  ".orchestrator/proposals/145300/"
+ ],
+ "cycle": "145300",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A311, which reads every ledger row and asks whether the branch the row names carries the row's own cycle stamp -- the pair is the row's account of where its work sits and nothing re-read them against each other. 733 rows read, 720 name a cycle branch, 1 names another cycle's: benchmarks/ledger/102101.json (a timeout row) names bench-dev-improved-100430-agent1, whose stamp is 100430, not 102101. Advisories rise 383 -> 384 by that one row. No timed path is touched, perf_index pinned to 1.0",
+ "one_variable": "ledger-branch-stamp",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/145300/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant over the ledger is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/145300/pytest.json",
+  "baseline": 4447,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A311",
+  "passed": true,
+  "raw": "4461 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat d446daad..HEAD lists README.md, scripts/check_evidence.py, tests/ and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

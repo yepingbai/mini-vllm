@@ -1,0 +1,101 @@
+{
+ "kind": "gate",
+ "schema_version": 1,
+ "cycle": "060435",
+ "run_id": "060435",
+ "base_sha": "28eeaa0",
+ "branch": "bench-dev-improved-060435-agent1",
+ "commit": "24c3955",
+ "approved_proposal": "corr-060435",
+ "decision": "rejected",
+ "perf_index": 1.016652347528514,
+ "min_perf_index": 1.03,
+ "passed": false,
+ "failure_reasons": [
+  "perf_index=1.017<1.03"
+ ],
+ "reason": "The gate rejected an observability fix that cannot move any timed byte, and the honest reading of the number it produced is that the candidate is neutral: decode_b8 1.0004 and prefill_512 0.9986 are exactly the null, and the entire 1.0167 index comes from decode_b1 reading +5.19% on a patch that never executes in decode_b1 (bench_gate.py imports LLMEngine only; AsyncLLMEngine is never constructed). A +5.2% b1 channel on a provably-inert candidate is not a speedup, so the cycle records a null with a harness finding, not a perf result.",
+ "one_variable": "whether the async facade's stats cache mirrors the scheduler's key set (the preemption counter was the dropped key); no throughput variable was touched, so the round geometry is an A/A control that happens to be priced by the same 1.03 bar",
+ "timed_path_untouched": true,
+ "timed_path_evidence": "git diff 28eeaa0..24c3955 --stat -- mini_vllm/ is one file, mini_vllm/engine/async_engine.py, +9/-6: the _stats initialiser and the key-copy body of _refresh_stats(). bench_gate.py imports only LLMEngine and constructs LLMEngine (bench_gate.py:66,219); AsyncLLMEngine is never instantiated and the gate never calls .stats(), so neither hunk is reachable from decode_b1, decode_b8 or prefill_512.",
+ "perf": {
+  "decode_b8": {
+   "baseline_tok_s": 81.4221,
+   "candidate_tok_s": 81.4568,
+   "ratio": 1.000426,
+   "baseline_cv": 0.01743,
+   "candidate_cv": 0.01747,
+   "samples_per_side": 8
+  },
+  "decode_b1": {
+   "baseline_tok_s": 15.6558,
+   "candidate_tok_s": 16.4679,
+   "ratio": 1.051869,
+   "baseline_cv": 0.03302,
+   "candidate_cv": 0.04086,
+   "samples_per_side": 8
+  },
+  "prefill_512": {
+   "baseline_ttft_p50_ms": 1305.5403,
+   "candidate_ttft_p50_ms": 1307.4331,
+   "ratio": 0.998552,
+   "baseline_cv": 0.01361,
+   "candidate_cv": 0.01629,
+   "samples_per_side": 8
+  },
+  "rounds_perf_index": [
+   1.0187237487512497,
+   1.0302344689016734,
+   1.0089304854764072,
+   1.009448256777419
+  ],
+  "round_median": 1.0140861028143344,
+  "host_loadavg": [
+   5.35,
+   6.41,
+   5.5
+  ],
+  "loadavg_provenance_note": "These three numbers are /proc/loadavg (1m, 5m, 15m) read AFTER the measurement loop, not during it: bench_gate.py env_payload() calls loadavg() twice back to back at the very end of the run, so loadavg_start and loadavg_end in raw.json are byte-identical post-hoc samples (erratum carried from 055510). Concurrent lane subagents were all finished before run_gate.py started.",
+  "null_note": "All four rounds are above 1.0 (1.0187/1.0302/1.0089/1.0094, median 1.0141), so the round-consistency rule passes and the only failure reason is the 1.03 bar. That is the dangerous shape: a consistent positive index produced by a candidate that cannot be faster."
+ },
+ "harness_finding": {
+  "claim": "decode_b1 carries a systematic candidate-side bias that is much larger than the archived A/A envelope describes. This candidate provably cannot change decode_b1, yet every one of the four rounds read b1 in [1.041, 1.065], medians 15.6558 -> 16.4679 tok/s = +5.19%. The archived null for b1 is mean 1.0221 / sd 0.92pp, so +5.19% is ~3.2 sigma outside it. b8 (1.0004) and prefill (0.9986) sit exactly on 1.0 in the same run, so this is not a global host effect.",
+  "why_it_matters": "The index is the geometric mean, so a b1-only +5.2% buys +1.7% on perf_index for free. At 1.0167 the run was 1.3pp from the 1.03 bar; a slightly larger b1 flake on a neutral or even a slightly negative patch would PASS. Every past PASS that leaned on b1 has to be re-read with that in mind.",
+  "candidate_mechanism": "Not start order: run_gate.py balances it (ABBA/BAAB, baseline-first and candidate-first passes), and the effect is present in all four rounds. Not code: the diff is unreachable from the timed path. Unexplained, so it is recorded as an open harness defect rather than explained away.",
+  "recommendation": "Until it is explained, a b1-only index move should not be treated as evidence: require the case that the patch actually touches to move, and re-derive the b1 null with this exact run_gate.py revision."
+ },
+ "accuracy": {
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": 0,
+  "artifact": "benchmarks/results/gates/060435/accuracy.json"
+ },
+ "pytest": {
+  "passed": 990,
+  "failed": 0,
+  "baseline": 989,
+  "artifact": "benchmarks/results/gates/060435/pytest.json",
+  "note": "989 on base 28eeaa0 -> 990: one new file, one test, red-first proved before the hunk (extra key 'preemptions') and green after it."
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/060435/pytest.json",
+  "baseline": 989,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "errors": 0,
+  "failed": 0,
+  "passed": 990,
+  "result": "990 passed, 1 warning in 34.14s"
+ },
+ "cycle_notes": "Eight read-only lanes reported; the perf search space was measured shut this round rather than argued shut: linear (panel sweep: the shipped 8/4 choice is the b8 optimum, all-P=4 recovers 1.017x, plain F.linear is 2x worse), attention (b1 3.65 ms/step, b8 8.81 ms/step, 6-9% of the step; freeing all of it caps b8 at 1.077 and b1 at 1.062), memory (2.3842 GB read exactly once, 51-57 GB/s achievable at m=1, so the 38 ms floor was optimistic and b1 is not at a wall but has no <=3% lever), sampling (0.28 ms/step, 0.46%), scheduling (0.47-0.56 ms/step), methodology (smallest resolvable effect 2.6pp at 4 rounds). The lead's own in-process kernel sweep (dsh_output/cycle-060435/pilot_kernel.out) reproduced the gate baseline within 1% and found no better panel/kernel choice for b8.",
+ "changed_files": [
+  "mini_vllm/engine/async_engine.py",
+  "tests/test_async_stats_preemptions.py",
+  "benchmarks/ledger/060435.json",
+  "benchmarks/results/gates/060435/gate.json",
+  "benchmarks/results/gates/060435/comparison.json",
+  "benchmarks/results/gates/060435/accuracy.json",
+  "benchmarks/results/gates/060435/pytest.json",
+  "benchmarks/results/gates/060435/raw.json"
+ ]
+}

@@ -1,0 +1,52 @@
+{
+ "schema_version": 1,
+ "version": "v007",
+ "run_id": "081008",
+ "created_at": "2026-11-30T08:20:58+0800",
+ "snapshot_at": "2026-11-30T09:56:25+0800",
+ "cycle": 29,
+ "decision": "accepted",
+ "perf_index": 1.0351848503047913,
+ "cumulative": 2.023665945823393,
+ "candidate_sha": "622c4159",
+ "baseline_sha": "672d4b4f",
+ "baseline_ref": "prerelease",
+ "proposal_id": "attn-kv-081008",
+ "agent": "",
+ "accuracy": "12/12",
+ "cv_max": 4.17,
+ "reason": "perf_index=1.0352>=1.03: decode_b1 15.229->16.266 tok/s (1.068), decode_b8 70.18->72.15 (1.028), prefill_512 TTFT 1350->1336ms (1.010); CV 1.5-4.2% all <=8%; all 4 rounds >1.0 (1.064/1.020/1.045/1.013); accuracy 12/12 exact; pytest 225 passed; merged to prerelease, main untouched",
+ "cases": {
+  "decode_b1": {
+   "baseline": 15.229265214911237,
+   "candidate": 16.265930282141497,
+   "ratio": 1.0680705899202045
+  },
+  "decode_b8": {
+   "baseline": 70.18321939623891,
+   "candidate": 72.15030182300771,
+   "ratio": 1.028027816958112
+  },
+  "prefill_512": {
+   "baseline": 1350.1884872093797,
+   "candidate": 1336.4277984946966,
+   "ratio": 1.0102966196379501
+  }
+ },
+ "gate": 1.03,
+ "contract": {
+  "model": "Qwen3-0.6B",
+  "dtype": "float32",
+  "device": "cpu",
+  "threads": 8
+ },
+ "ledger_entry": "benchmarks/ledger/081008.json",
+ "files": [
+  "manifest.json",
+  "ledger.jsonl",
+  "metrics.csv",
+  "trend.json",
+  "dashboard.html",
+  "README.md"
+ ]
+}

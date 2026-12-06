@@ -1,0 +1,12 @@
+{
+ "cycle": "075006",
+ "branch": "bench-dev-improved-075006-agent1",
+ "base_sha": "f2156e3",
+ "raw": "20 failed, 1275 passed, 1 warning in 43.44s",
+ "passed": 1275,
+ "failed": 20,
+ "baseline_passed": 1295,
+ "note": "dev 分支预期：ledger/075006.json 未在 prerelease 上 publish，prelease/trend/live 契约测试红 20 项；发布后在同一树复跑应全绿。",
+ "source_edit": "none (docs + benchmarks artifacts only; mini_vllm/, scripts/run_gate.py, thresholds, ledger schema untouched)",
+ "registry_regen": "python scripts/gate_registry.py -> 342 entries, 56 clean, 23 recorded-true-unmeasured"
+}

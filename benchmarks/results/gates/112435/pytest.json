@@ -1,0 +1,17 @@
+{
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "result": "1 failed, 900 passed, 1 warning in 24.52s",
+ "passed": 900,
+ "failed": 1,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 891,
+ "delta": 9,
+ "new_tests": "tests/test_sampler_seed_step.py (+9 tests: a seeded request no longer repeats one token; step 0 still uses the request seed; the same seed sequence replays exactly; distinct seeds stay distinct and in range; per-step seeds do not collide over 256 steps; prepare_seeds advances with the completion index; prepare_seeds is None and allocation-free when nothing is seeded; greedy is byte-identical and never touches the seed path; an unseeded batch still draws from the global stream).",
+ "updated_tests": "tests/test_sampler_seed.py _StubSeq gains num_completion_tokens = 0 (the real Sequence interface); tests/test_sampler_degenerate_row_fallback.py HEALTHY_TOKENS and tests/test_sampling_params_top_k_range.py SEEDED_TOKENS re-recorded from [123] * 5, which had encoded the per-step re-seeding collapse as the expected healthy output.",
+ "known_failure": {
+  "node": "tests/test_models.py::test_llama_batched_generation_is_consistent",
+  "status": "passes in isolation on this tree (1 passed in 0.27s); fails only under load, on pristine and patched trees alike; pre-existing, documented in docs/CYCLE_RUNBOOK.md"
+ },
+ "determinism": "the failure set is the same single load-dependent llama flake seen on pristine f653001 in cycles 110939/105920; every other node passed twice in a row on the patched tree"
+}

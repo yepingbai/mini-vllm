@@ -1,0 +1,49 @@
+{
+ "cycle": "173002",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-173002-agent1",
+ "base_sha": "dc18c99",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the G4 page's headline counts must be the JSON's tallies",
+ "one_variable": "whether the four headline counts at the top of benchmarks/results/GATE_REGISTRY.md are the tallies gate_registry.json holds: the G4-E1 voided-row count, the quotable measured_clean count, the fixed exemption-set size and today's violation count, each parsed from its sentence and compared with summary.recorded_true_unmeasured, by_status.measured_clean, len(invariant.exempt_run_ids) and len(invariant.violations); 4 claims compared, 0 drift; 7 tests; no measurement",
+ "reason": "whether the four headline counts at the top of benchmarks/results/GATE_REGISTRY.md are the tallies gate_registry.json holds: the G4-E1 voided-row count, the quotable measured_clean count, the fixed exemption-set size and today's violation count, each parsed from its sentence and compared with summary.recorded_true_unmeasured, by_status.measured_clean, len(invariant.exempt_run_ids) and len(invariant.violations); 4 claims compared, 0 drift; 7 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "173002-registry-headline"
+  ],
+  "approved": "173002-registry-headline",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "summary.csv vs the per-rep medians in benchmarks/results/raw/*.jsonl: probed and REFUSED this cycle -- the CSV is not the raw summary median (148 of 266 cells disagree, e.g. S1/B1/T8 ttft_p50 430.82 vs raw median 326.58), so an arm on that identity would flood; the aggregation the CSV actually uses is unknown and must be read out of bench_cpu.py before it is proposed again."
+  ],
+  "record": "benchmarks/results/gates/173002/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_registry_headline.py",
+  "benchmarks/results/gates/173002/proposals_decision.json",
+  "benchmarks/results/gates/173002/pytest.json",
+  "benchmarks/results/gates/173002/no_gate.json",
+  ".orchestrator/proposals/173002/",
+  "benchmarks/ledger/173002.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/173002/pytest.json",
+  "baseline": 1948,
+  "passed": 1955,
+  "failed": 0,
+  "delta": 7,
+  "raw": "1955 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-173002-agent1 with the registry-headline arm in place (1955 = 1948 baseline, which already carries A77-A88, + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. GATE_REGISTRY.md and gate_registry.json were read, never written.",
+ "note": "release-safety lane: the header counts are exactly the JSON's tallies -- 4 claims, 0 drift."
+}

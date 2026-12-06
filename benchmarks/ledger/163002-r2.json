@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "163002-r2",
+  "created_at": "2026-12-04T16:33:53+0800",
+  "branch": "bench-dev-improved-163002-r2-agent1",
+  "proposal_id": "163002-r2-aa-calibration",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:163002-r2-aa-calibration",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "release-safety: the A/A calibration's own arithmetic holds -- envelope n/min/max are the max of its 4 draws (max 1.0290213670611388), every pooled index is the cube root of its three pooled case ratios, every case rho is the geomean of its per-round ratios, and each displayed 4dp case value matches its pooled ratio; 35 identities replayed, 0 drift. No engine, gate, threshold or golden change; nothing measured.",
+  "notes": "N=485 after publish. 484 archive rows before this one; 11 accepted versions unchanged, cumulative 2.8371683108159402, ahead_of_main 1051. A83 added to scripts/check_evidence.py (WARN A83-aa-calibration-drift, 1 file read, 35 identities, 0 drift on the real archive); 10 new tests, suite 1887 -> 1897. Permanent advisory WARNs unchanged: A50, A42 x4, A48 x1, A51 x1, A52 x5, A53 x3, A56 x69, A57 x126, A58 x33, A59 x4, A60 x19, A61 x21; A62-A83 all x0.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/163002-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

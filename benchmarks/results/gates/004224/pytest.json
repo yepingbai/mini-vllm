@@ -1,0 +1,14 @@
+{
+ "passed": 1294,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1291,
+ "raw": "1294 passed, 1 warning in 45.85s",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_prefill_threads.py::test_only_a_long_single_sequence_widens",
+  "tests/test_prefill_threads.py::test_wide_prefill_predicate",
+  "tests/test_prefill_threads.py::test_a_batched_prefill_keeps_the_shipped_thread_count"
+ ]
+}

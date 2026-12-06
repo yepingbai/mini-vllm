@@ -1,0 +1,13 @@
+{
+ "passed": 990,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 989,
+ "raw": "990 passed, 1 warning in 33.63s",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_engine_e2e.py::test_kv_cache_shortage_message_does_not_recommend_a_dead_override"
+ ],
+ "note": "989 on base 503874d + 1 new = 990. The new test fails on base (it prints the shipped text '... raise gpu_memory_utilization, lower max_model_len, or pass num_kvcache_blocks >= 64') and passes here; no existing assertion changed."
+}

@@ -1,0 +1,39 @@
+{
+ "approved_proposal": "212002-r3-gate-record-branch",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "db640eec24fdf4747699b2c404a2b7b40347cb33",
+ "branch": "bench-dev-improved-212002-r3-agent1",
+ "changed_files": [
+  "README.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_gate_record_branch.py",
+  "benchmarks/results/gates/212002-r3/pytest.json"
+ ],
+ "cycle": "212002-r3",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved; the suite grew from 3551 to 3565 tests with the A247 arm, which reads the branch each gate record says it worked on",
+ "one_variable": "gate-record-branch",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/212002-r3/proposals.json"
+ },
+ "reason": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; the new arm A247 reads the branch field of each gate record, which no arm had ever opened, and requires it to be a bench-dev-improved- branch, closing 534 of 534 records, so a row can no longer attribute a cycle's work to prerelease or main; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/212002-r3/pytest.json",
+  "baseline": 3551,
+  "delta": 14,
+  "failed": 0,
+  "note": "A247 and its 14 tests",
+  "passed": 3565,
+  "raw": "3565 passed, 1 warning"
+ },
+ "timed_path_proof": "no file under benchmarks/, mini_vllm/ or scripts/run_gate.py was modified",
+ "timed_path_untouched": true
+}

@@ -235,6 +235,92 @@ def test_load_summary_blank_cell_becomes_none(tmp_path):
     assert mr.load_summary(path)[0]["out_tok_s"] is None
 
 
+# --------------------------------------------------------------------------- #
+# Non-finite refusal (fail closed)
+# --------------------------------------------------------------------------- #
+
+#: Every spelling ``float()`` accepts for a non-finite number, plus an
+#: overflowing literal -- ``float("1e400")`` is ``inf`` without raising.
+NON_FINITE_LITERALS = ["nan", "NaN", "-nan", "inf", "Infinity", "-inf", "1e400"]
+
+
+@pytest.mark.parametrize("literal", NON_FINITE_LITERALS)
+def test_coerce_rejects_non_finite(literal):
+    with pytest.raises(ValueError, match="non-finite"):
+        mr._coerce("out_tok_s", literal)
+
+
+def test_coerce_keeps_finite_numbers_and_plain_strings():
+    # Regression guard: the refusal must not swallow ordinary cells.  A string
+    # that merely *contains* "nan"/"inf" is not a number and must survive.
+    assert mr._coerce("batch", "8") == 8
+    assert mr._coerce("out_tok_s", "42.25") == 42.25
+    assert mr._coerce("out_tok_s", "") is None
+    assert mr._coerce("status", "failed: nan divergence") == "failed: nan divergence"
+    assert mr._coerce("scenario", "S2") == "S2"
+    # The refusal is deliberately *column-blind*: a whole cell of "nan"/"inf"
+    # is refused even in a text column.  None of the six text columns of the
+    # 26-field contract (scenario/tier/model/dtype/device/status) ever holds a
+    # bare non-finite literal, and staying column-blind keeps this choke point
+    # free of a second copy of the schema.
+    with pytest.raises(ValueError, match="non-finite"):
+        mr._coerce("scenario", "nan")
+
+
+def test_load_summary_rejects_non_finite_cell(tmp_path):
+    path = tmp_path / "summary.csv"
+    path.write_text("scenario,batch,out_tok_s\nS2,1,nan\n")
+    with pytest.raises(ValueError, match="out_tok_s: non-finite"):
+        mr.load_summary(path)
+
+
+def test_main_refuses_non_finite_and_writes_nothing(tmp_path, capsys):
+    """The whole point: a refused run must produce zero artifacts.
+
+    ``build_figures`` writes before ``render_report`` in ``main``, so a refusal
+    that happened any later would already have clobbered ``figs/``.
+    """
+    with (tmp_path / "summary.csv").open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(row().keys()))
+        writer.writeheader()
+        writer.writerow(row(scenario="S2", out_tok_s="nan"))
+    (tmp_path / "hw.json").write_text(json.dumps(HW))
+    (tmp_path / "env.json").write_text(json.dumps(ENV))
+
+    with pytest.raises(SystemExit) as excinfo:
+        mr.main(["--results", str(tmp_path)])
+    message = str(excinfo.value)
+    assert "refusing to build" in message
+    assert "non-finite" in message and "nan" in message
+    assert not (tmp_path / "RESULTS.md").exists()
+    assert not (tmp_path / "figs").exists()
+    assert capsys.readouterr().out == ""
+
+
+def test_main_refusal_leaves_previous_artifacts_untouched(tmp_path):
+    """A stale RESULTS.md/figs from the last good run must survive byte-identical."""
+    with (tmp_path / "summary.csv").open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(row().keys()))
+        writer.writeheader()
+        writer.writerow(row(scenario="S2"))
+    (tmp_path / "hw.json").write_text(json.dumps(HW))
+    (tmp_path / "env.json").write_text(json.dumps(ENV))
+    assert mr.main(["--results", str(tmp_path)]) == 0
+    stale_md = (tmp_path / "RESULTS.md").read_bytes()
+    stale_figs = {p.name: p.read_bytes() for p in (tmp_path / "figs").glob("*")}
+
+    # Now the same tree receives a poisoned row.
+    with (tmp_path / "summary.csv").open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(row().keys()))
+        writer.writeheader()
+        writer.writerow(row(scenario="S2", out_tok_s="-inf"))
+    with pytest.raises(SystemExit):
+        mr.main(["--results", str(tmp_path)])
+
+    assert (tmp_path / "RESULTS.md").read_bytes() == stale_md
+    assert {p.name: p.read_bytes() for p in (tmp_path / "figs").glob("*")} == stale_figs
+
+
 def test_load_hw_and_env_roundtrip(tmp_path):
     (tmp_path / "hw.json").write_text(json.dumps(HW))
     (tmp_path / "env.json").write_text(json.dumps(ENV))
@@ -549,3 +635,185 @@ def test_render_report_section_numbers_are_unique():
 def test_render_report_recommendations_survive_empty_hw():
     report = mr.render_report([row()], hw={}, env={})
     assert "建议清单" in report
+
+
+# --------------------------------------------------------------------------- #
+# Provenance gate: hw.json and env.json are required to publish
+# --------------------------------------------------------------------------- #
+
+
+def _write_rows(path, rows):
+    with (path / "summary.csv").open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(row().keys()))
+        writer.writeheader()
+        for item in rows:
+            writer.writerow(item)
+
+
+def _good_tree(tmp_path, *, hw=True, env=True):
+    _write_rows(tmp_path, [row(scenario="S2"), row(scenario="S2", batch=8)])
+    if hw:
+        (tmp_path / "hw.json").write_text(json.dumps(HW))
+    if env:
+        (tmp_path / "env.json").write_text(json.dumps(ENV))
+
+
+def test_missing_provenance_lists_each_absent_file(tmp_path):
+    assert mr.missing_provenance(tmp_path) == ["hw.json", "env.json"]
+    (tmp_path / "hw.json").write_text(json.dumps(HW))
+    assert mr.missing_provenance(tmp_path) == ["env.json"]
+    (tmp_path / "env.json").write_text(json.dumps(ENV))
+    assert mr.missing_provenance(tmp_path) == []
+
+
+def test_main_refuses_when_hw_json_absent(tmp_path, capsys):
+    """Without hw.json the old code exited 0 and claimed the probe never ran."""
+    _good_tree(tmp_path, hw=False)
+
+    with pytest.raises(SystemExit) as excinfo:
+        mr.main(["--results", str(tmp_path)])
+    message = str(excinfo.value)
+    assert "refusing to build" in message and "hw.json" in message
+    # Refusal must precede build_figures(), not just the RESULTS.md write.
+    assert not (tmp_path / "RESULTS.md").exists()
+    assert not (tmp_path / "figs").exists()
+    assert capsys.readouterr().out == ""
+
+
+def test_main_refuses_when_env_json_absent(tmp_path, capsys):
+    """Without env.json the old code published 0.00 GB weights / 0 KB KV / 0.0% MFU."""
+    _good_tree(tmp_path, env=False)
+
+    with pytest.raises(SystemExit) as excinfo:
+        mr.main(["--results", str(tmp_path)])
+    message = str(excinfo.value)
+    assert "refusing to build" in message and "env.json" in message
+    assert not (tmp_path / "RESULTS.md").exists()
+    assert not (tmp_path / "figs").exists()
+    assert capsys.readouterr().out == ""
+
+
+def test_provenance_refusal_leaves_previous_artifacts_untouched(tmp_path):
+    """A truncated run must not be able to rewrite the last good report."""
+    _good_tree(tmp_path)
+    assert mr.main(["--results", str(tmp_path)]) == 0
+    stale_md = (tmp_path / "RESULTS.md").read_bytes()
+    stale_figs = {p.name: p.read_bytes() for p in (tmp_path / "figs").glob("*")}
+
+    (tmp_path / "env.json").unlink()
+    with pytest.raises(SystemExit):
+        mr.main(["--results", str(tmp_path)])
+
+    assert (tmp_path / "RESULTS.md").read_bytes() == stale_md
+    assert {p.name: p.read_bytes() for p in (tmp_path / "figs").glob("*")} == stale_figs
+
+
+def test_loaders_stay_tolerant_so_render_still_works_without_files(tmp_path):
+    """The gate lives in main(); the loaders must stay partial-dict friendly."""
+    assert mr.load_hw(tmp_path / "absent.json") == {}
+    assert mr.load_env(tmp_path / "absent.json") == {}
+    assert "建议清单" in mr.render_report([row()], hw={}, env={})
+
+
+def test_main_publishes_when_both_files_present(tmp_path):
+    """The gate must not demand more than the existing happy path provides."""
+    _good_tree(tmp_path)
+    assert mr.main(["--results", str(tmp_path)]) == 0
+    report = (tmp_path / "RESULTS.md").read_text()
+    assert "硬件探针与 roofline" in report
+    assert "0.00 GB" not in report
+    assert "每 token KV 读取约 0 KB" not in report
+
+
+# --------------------------------------------------------------------------- #
+# Recommendation prose must be read off *this* run, never hard-coded
+# --------------------------------------------------------------------------- #
+
+
+def test_r1_symptom_reports_this_runs_mfu_and_itl():
+    """R1 used to assert "MFU single-digit, ITL ~200 ms" whatever the ledger said."""
+    rows = [
+        row(scenario="S2", batch=1, out_tok_s=10.0, itl_p50_ms=90.0),
+        row(scenario="S8", batch=8, out_tok_s=10.0, itl_p50_ms=95.0, kv_usage_peak=0.2),
+    ]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "12.0%" in report  # 2 * 6e8 * 10 / 1e9 / 100
+    assert "90 ms" in report
+    assert "个位数百分比" not in report
+    assert "近 200 ms" not in report
+
+
+def test_r2_symptom_follows_measured_thread_scaling():
+    """R2 used to assert "32 threads are 20-40% slower" even when 32 was fastest."""
+    rows = [
+        row(scenario="S1", threads=8, batch=1, out_tok_s=40.0, cpu_util=12.0),
+        row(scenario="S1", threads=16, batch=1, out_tok_s=41.0, cpu_util=20.0),
+        row(scenario="S1", threads=32, batch=1, out_tok_s=50.0, cpu_util=22.0),
+    ]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "不慢反快 22%" in report
+    assert "慢 20–40%" not in report
+    assert "0.46" not in report
+
+
+def test_r3_symptom_is_explicitly_unverified_when_kv_never_saturates():
+    """R3 used to assert "128 blocks, saturated at concurrency 8, TTFT 37 s"."""
+    rows = [row(scenario="S8", batch=8, out_tok_s=60.0, kv_usage_peak=0.3)]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "37 s" not in report
+    assert "kv_usage_peak` 打满" in report
+
+
+def test_r3_symptom_reports_measured_ttft_and_drop():
+    rows = [
+        row(scenario="S8", batch=8, out_tok_s=60.0, kv_usage_peak=0.99),
+        row(scenario="S8", batch=32, out_tok_s=13.0, ttft_p50_ms=3000.0, kv_usage_peak=1.0),
+    ]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "并发 32 时 TTFT 涨到 3.0 s" in report
+    assert "60 tok/s 掉到 13 tok/s" in report
+    assert "37 s" not in report
+
+
+def test_r5_symptom_reports_measured_prefill_ttft():
+    """R5 used to assert "L_in=2048 takes 4 s, L_in=128 also 0.35 s"."""
+    rows = [
+        row(scenario="S3", prompt_len=128, ttft_p50_ms=120.0),
+        row(scenario="S3", prompt_len=2048, ttft_p50_ms=3100.0),
+    ]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "0.12 s" in report
+    assert "3.10 s" in report
+    assert "要 4 s" not in report
+
+
+def test_findings_degrade_to_unverified_without_the_rows_they_cite():
+    """Fail closed: absent inputs must never be rendered as measurements."""
+    found = mr.measured_findings([row()], hw={}, env={})
+    assert set(found) == {"R1", "R2", "R3", "R5"}
+    assert all(text.startswith("未验证") for text in found.values())
+
+
+def test_r4_does_not_invent_an_on_off_gap_from_the_warmup_ratio():
+    """R4's "on/off only differ by 1%" is about same-batch duplicates, not S6's 8x."""
+    rows = [
+        row(scenario="S6off", batch=4, ttft_p50_ms=3848.94, kv_usage_peak=0.531),
+        row(scenario="S6on", batch=4, ttft_p50_ms=466.72, kv_usage_peak=0.18),
+    ]
+    report = mr.render_report(rows, hw=HW, env=ENV)
+    assert "只差 1%" not in report
+    assert "只差 725%" not in report
+    assert "未验证" in report
+
+
+def test_s6_setup_note_is_derived_or_explicitly_unverified():
+    """The setup note used to hard-code "the first S6 run differed by only 1%"."""
+    with_rows = [
+        row(scenario="S6off", batch=4, ttft_p50_ms=3848.94, kv_usage_peak=0.531),
+        row(scenario="S6on", batch=4, ttft_p50_ms=466.72, kv_usage_peak=0.18),
+    ]
+    report = mr.render_report(with_rows, hw=HW, env=ENV)
+    assert "on/off TTFT 为 8.2×" in report
+    without = mr.render_report([row()], hw=HW, env=ENV)
+    assert "只差 1%" not in without
+    assert "未验证" in without

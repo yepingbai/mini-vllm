@@ -1,0 +1,38 @@
+{
+ "run_id": "022102",
+ "cycle": "022102",
+ "branch": "bench-dev-improved-022102-agent1",
+ "base_sha": "cd5386b",
+ "lane_count": 1,
+ "filed": [
+  "022102-ledger-decision"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "022102-ledger-decision",
+  "kind": "release-safety",
+  "single_variable": "whether the leading word of the decision a ledger row files equals the leading word of the decision in the artifact that row cites, so that an annotation appended to either side is not a disagreement -- five tests covering agreement, annotations on both sides, a timeout filed as rejected, a row citing nothing and an artifact with no verdict, no measurement.",
+  "why": "the verdict is stored twice for every row citing a gate artifact: once in the artifact the cycle wrote, once in the ledger row the archive files it under. A10 binds the citation to a file that exists, A19 to the files the cycle declares, A51 to the measured number -- the verdict itself was never compared, so a row can file as timeout an artifact that says rejected and both documents disagree in silence.",
+  "tl_approval": "approved as the cycle's single construction; the field the archive's every tally is counted over was never read against its source.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_ledger_decision.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 5,
+   "predicate": "for each ledger row citing a parseable gate artifact that states a decision, the first whitespace token of each decision, lower-cased, must match",
+   "archive": "329 rows resolved to an artifact, 329 verdicts compared, 324 matched, 5 advisory disagreements (000002, 015003, 040005, 234625, 235159); check_evidence RESULT: PASS"
+  }
+ },
+ "carried": {
+  "branch-identity": "11 rows record 'prerelease' where their artifact names the work branch; that is a landing convention, not a contradiction.",
+  "suite-artifact-declared": "5 artifacts name a test_suite.artifact they do not list in changed_files.",
+  "timed-path-flag": "timed_path_untouched is still unread; its proofs argue case-by-case that the gate never enters the touched branch.",
+  "registry-status-classification": "A45 binds identity; the status column remains the registry writer's classifier.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

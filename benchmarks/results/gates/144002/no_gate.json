@@ -1,0 +1,105 @@
+{
+ "cycle": "144002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-144002-agent1",
+ "base_sha": "c80c3f4",
+ "approved_proposal": "cycle-guard-run-id-archive-collision: resolve the cycle run id once against benchmarks/ledger/<id>.json AND benchmarks/results/gates/<id>/ (plus the branch) instead of suffixing only the branch, so the id handed out by start() can never name an archive that already exists",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "one variable in the cycle tooling: how scripts/cycle_guard.py picks the identifier it hands out. ensure_branch() used to take the clock's HHMMSS and suffix only the *branch* on collision, keeping the base run_id in the receipt, the lock owner and therefore in every artifact path. It now calls resolve_run_id(base, agent), which accepts a candidate only when the immutable ledger entry, the gate-evidence directory and the agent's branch are all free, and grows the same -rN suffix otherwise; branch, receipt, OWNER and the release hint all carry the resolved id. No engine, server, benchmark, gate or test-harness source changed.",
+ "changed_files": [
+  "scripts/cycle_guard.py",
+  "tests/test_cycle_guard_run_id.py",
+  "benchmarks/results/gates/144002/no_gate.json",
+  "benchmarks/results/gates/144002/pytest.json",
+  "benchmarks/ledger/144002.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "the construction commit ea477a5 (cherry-picked to prerelease as d15e4bf) touches exactly two files: scripts/cycle_guard.py and the new tests/test_cycle_guard_run_id.py.",
+  "scripts/cycle_guard.py is the cycle lock/branch bootstrap: it is invoked by the operator before a cycle starts and is never imported by mini_vllm/, benchmarks/bench_gate.py or scripts/run_gate.py, so it cannot execute inside a timed measurement.",
+  "`git diff c80c3f4 HEAD -- mini_vllm/ benchmarks/` is empty: no engine, server, benchmark input, golden, threshold or measurement convention was touched.",
+  "the rewritten code path runs only inside cmd_start() (once per cycle, outside wall-clock measurement); resolve_run_id adds at most 32 `git branch --list` calls plus two stat() calls per candidate, on a path that already ran a `git checkout` and a `git rev-parse`."
+ ],
+ "reason": "A tooling-integrity landing, so the 1.03 bar is not in play and no gate was burned. TL approved exactly one of the eight lane proposals: cycle-guard-run-id-archive-collision. The defect is in the process, and it already cost a full cycle: cycle 143001's clock id 143001 was already owned by the 2026-11-30 cycle (immutable benchmarks/ledger/143001.json plus tracked benchmarks/results/gates/143001/), but ensure_branch() saw only that the *branch* was taken and renamed just the branch to ...-agent1-r2. The receipt, the lock owner and every artifact path therefore still said 143001, so the new cycle wrote its no_gate.json and pytest.json over the archived evidence under gates/143001/ and record_ledger.py then refused to record ('already exists; ledger entries are immutable'). Recovery needed a re-record as 143001-r2 under a fresh directory, a `git checkout <base> -- <paths>` restore of the two overwritten tracked files, and a registry rebuild. The fix resolves the id once against all three spaces -- ledger, gate archive, branch -- and uses that single resolved id for the branch name, the receipt, owner.json and the release hint, so the branch can never again say -rN while the artifacts say the base id; exhaustion after 32 suffixes raises NoFreeRunId, releases the lock and exits 1 rather than reusing an archive. Proven red first in-repo: the new file gives '8 failed in 0.12s' on the unpatched tree and '27 passed in 0.74s' across the guard quartet after it. perf_index is exactly 1.0 because nothing on the timed path changed.",
+ "correctness_evidence": {
+  "bite": "In-repo: tests/test_cycle_guard_run_id.py::test_ledger_collision_suffixes_run_id_and_receipt writes benchmarks/ledger/144002.json into a throwaway repo root and drives the real ensure_branch(); pre-patch it returns run_id 144002 with branch bench-dev-improved-144002-agent1 (the 143001 failure reproduced exactly), post-patch it returns run_id 144002-r2 with branch bench-dev-improved-144002-r2-agent1 and the same id in owner.json and in the release hint. test_gate_dir_collision_suffixes_run_id covers the half that a branch-only probe cannot see, and test_branch_collision_alone_also_suffixes_run_id covers the receipt staying stale.",
+  "red_first": "`python3 -m pytest tests/test_cycle_guard_run_id.py -q` on the unpatched tree: 8 failed in 0.12s (resolve_run_id/archive_taken/NoFreeRunId absent, so every case errors at its first probe). After the patch: 27 passed in 0.74s for tests/test_cycle_guard_run_id.py + tests/test_cycle_guard_base_ref.py + tests/test_cycle_guard_release.py + tests/test_cycle_guard_heartbeat_ownership.py. Both runs on this tree.",
+  "positive_control": "test_free_identifier_keeps_exact_hhmmss: with nothing archived and no branch taken the guard still hands back the exact HHMMSS 144002 and branch bench-dev-improved-144002-agent1, so the suffix is a collision response and not a rename of every run. test_release_clears_the_lock_of_a_suffixed_start proves a suffixed start is still releasable with the id it printed. test_suffix_search_is_bounded_and_fails_loud proves exhaustion raises NoFreeRunId (a RuntimeError) instead of silently reusing an archived id.",
+  "adjacent_regression": "guard quartet: 27 passed in 0.74s; full suite: 1068 passed, 1 warning in 39.01s."
+ },
+ "rule7_note": "T0 14:40:02. All eight lane proposals were in and TL approved cycle-guard-run-id-archive-collision; the construction commit ea477a5 was made at 14:44:55 = T+4:53, inside the T+6 box, after the guard quartet went green (27 passed). It was cherry-picked to prerelease as d15e4bf before any record work. Full suite green at 14:46 (1068 passed, 39.01s) on the landed tree. No gate existed to start, so the T+7 gate-launch clause is moot.",
+ "proposals": [
+  {
+   "id": "cycle-guard-run-id-archive-collision",
+   "lane": "release/process tooling",
+   "verdict": "ACCEPTED and landed",
+   "gist": "start() resolved only the branch against the branch space; the ledger and gate archive were never consulted, so a clock id already archived by an earlier cycle kept its id and overwrote tracked evidence. resolve_run_id() checks ledger + gates/<id>/ + branch and is the single source of the id used by branch, receipt, owner and hint. 8 failed -> 27 passed."
+  },
+  {
+   "id": "samp144002-context-budget-guard",
+   "lane": "sampling/tokenizer",
+   "verdict": "proven red->green, deferred",
+   "gist": "Scheduler._finish_reason still clamps length_limit = min(max_tokens, max_model_len - num_prompt_tokens), so an explicit over-budget max_tokens gets HTTP 200 and a short completion. _check_context_budget raises 400 at both endpoints and both transports, early-returns when the client set no limit. 6 cases, 3 red."
+  },
+  {
+   "id": "sched144002-round-window-anchor",
+   "lane": "scheduler/batching",
+   "verdict": "proven red->green, deferred",
+   "gist": "each round is judged through a fixed tail slice raw[tag][case][-2*reps:] while BenchServer.run_case returns line['reps'] unvalidated, so a short reply recycles the previous round's samples and rounds_incomplete can never fire. _round_window(samples, anchor, reps) plus a rep-count check; complete rounds byte-identical. 7 cases, 6 red."
+  },
+  {
+   "id": "lin144002-accuracy-dtype-gate",
+   "lane": "linear/accuracy binding",
+   "verdict": "real detection gap, deferred",
+   "gist": "benchmarks/check_accuracy.py hardcodes dtype='float32' and never reads the golden's recorded generation.dtype that make_golden.py writes, so a bf16 golden sharing model_sha256 could satisfy the fp32 exact-token gate. GENERATION_DTYPE + fail-closed check_generation_dtype + payload record; 6 cases, 5 red. Can only reject."
+  },
+  {
+   "id": "attn144002-kv-block-table-coverage",
+   "lane": "attention/kv-cache",
+   "verdict": "real correctness defect, deferred (needs two existing tests corrected)",
+   "gist": "attention.py:172 filters negative block ids instead of proving coverage inside block_ids[:ceil(length/block_size)], so a short table silently attends 96 of 130 keys and _cache_view fabricates a view over an unowned block. Raise in-window -1 and short tables, keep tail -1 legal; 2 new red, plus exactly 2 existing tests that encode the bug (test_cache_view_contiguous_returns_view, test_decode_batch1_matches_gather_for_every_layout)."
+  },
+  {
+   "id": "mem144002-mirror-double-charge",
+   "lane": "memory/allocator",
+   "verdict": "real double-charge, deferred (behaviour change + computed reserve)",
+   "gist": "the CPU auto-size pool is sized against util*available while the dense mirror spends a separate MINI_VLLM_KV_MIRROR_MB budget, so two allocations are charged against one measurement. The reserve must be the computed rows*stride*per_token footprint, not the flat 300 MiB cap; below ~1.04 GiB headroom the named 'not enough memory' error replaces an OOM kill. 6 cases, 6 red."
+  },
+  {
+   "id": "meth144002-aa-null-recalibration-docblock",
+   "lane": "methodology/statistics",
+   "verdict": "premise corrected, deferred",
+   "gist": "docs/RELEASE_STANDARD.md:167-175 does NOT contain the barred 2.0165%/10.30/4.5714/4.3951 family (grep: zero hits) -- it already reads sd 1.75pp / 0.017459 / 1.263 / 0/8 at 1.03. The barred numbers live only in immutable gate records. The lane supplied a +20/-9 hunk that keeps the retirement sentences and leaves :250 alone."
+  },
+  {
+   "id": "corr144002-script-shebang",
+   "lane": "correctness/tests",
+   "verdict": "proven red->green, deferred",
+   "gist": "scripts/run_gate.py is mode 0755 but line 1 is the docstring, so a direct exec dies with OSError errno 8 (Exec format error). One shebang line plus a 34-line entry-point test; mode bits and body pinned. 5 cases, 2 red. cycle_guard.py and record_ledger.py carry the same defect and are out of scope for this single variable."
+  }
+ ],
+ "deferred_findings": [
+  "samp144002: land _check_context_budget 400 at /v1/completions and /v1/chat/completions, firing only when the client set max_tokens/max_completion_tokens explicitly; the clamp at engine/scheduler.py:149 stays the internal backstop.",
+  "sched144002: anchored round windows plus an exact rep-count check in BenchServer.run_case, so a short reply cannot recycle the previous round's samples.",
+  "lin144002: bind benchmarks/check_accuracy.py to the golden's recorded generation.dtype (fail closed) and record generation_dtype in the payload.",
+  "attn144002: the covered-window invariant at mini_vllm/layers/attention.py:172, including the two existing tests whose tables do not cover their length.",
+  "mem144002: charge the computed dense-mirror footprint (rows*stride*per_token) against the CPU paged-pool budget via cpu_kv_budget_bytes, not the 300 MiB cap; note the deliberate small-headroom behaviour change.",
+  "meth144002: RELEASE_STANDARD.md:167-175 wording (+20/-9) so the retired numbers are named rather than implied; :250 stays a separate follow-up.",
+  "corr144002: the run_gate.py shebang, and the same 0755-without-shebang defect in cycle_guard.py and record_ledger.py (widen the test to a glob once all three are fixed).",
+  "Still open: dangling-symlink 'missing' labels at check_evidence.py:482/:839/:1319/:1415/:1727, the timeout vocabulary at :255, the envelope max upper bound, the dashboard head_sha one commit stale, and RELEASE_STANDARD.md:250's start/end loadavg wording."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1068,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/144002/pytest.json",
+  "result": "1068 passed, 1 warning in 39.01s",
+  "note": "full suite on the patched prerelease tree: `python3 -m pytest -q` -> 1068 passed, 0 failed. That is the base commit's 1061 plus the seven new guard cases, which were written red first (8 failed in 0.12s on the unpatched tree). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+ }
+}

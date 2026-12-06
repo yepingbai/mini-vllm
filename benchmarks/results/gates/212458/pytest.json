@@ -1,0 +1,7 @@
+{
+ "passed": 1304,
+ "failed": 0,
+ "raw": "1304 passed, 1 warning in 44.64s",
+ "baseline": 1291,
+ "note": "Full suite on branch bench-dev-improved-212458-agent1 at b75dee4, run alone before the gate: python -m pytest -q -> 1304 passed, 1 warning in 44.64s. baseline 1291 is the published prerelease tree (98ae86a, v010); the delta is exactly the 13 new cases in tests/test_rmsnorm_inplace.py, so no existing test was weakened or removed. Red-first was run the cheap way this time (the previous cycle burned 4m59s on it): a detached worktree at the base commit 98ae86a with only the new test file copied in gives 4 failed / 9 passed in 0.23s -- the identity pins on the residual, the reused norm buffer (both fused and plain) and the inference-mode guard all fail on the allocating form and pass on the candidate."
+}
