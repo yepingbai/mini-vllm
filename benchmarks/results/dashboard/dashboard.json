@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T08:15:48+0800",
+ "generated_at": "2026-12-06T08:33:00+0800",
  "git": {
-  "branch": "bench-dev-improved-081245-agent1",
-  "head_sha": "d2a8e388",
-  "head_subject": "evidence: A300 reject an exception name the module never binds"
+  "branch": "bench-dev-improved-082853-agent1",
+  "head_sha": "ecd3746a",
+  "head_subject": "evidence: A301 reject a %-format that names values it does not receive"
  },
  "summary": {
-  "cycles": 715,
+  "cycles": 716,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -8591,6 +8591,18 @@
    "n": 715,
    "run_id": "081245",
    "created_at": "2026-12-06T08:18:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 716,
+   "run_id": "082853",
+   "created_at": "2026-12-06T08:34:00+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
