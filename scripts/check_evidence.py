@@ -17932,6 +17932,79 @@ def _handler_names(node):
     return ["<expr>"]
 
 
+_A304_SKIP = ("results", "figs", "__pycache__")
+
+
+def _is_path_join(node):
+    """A call to os.path.join, however the module imported the name."""
+    if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+        return False
+    if node.func.attr != "join":
+        return False
+    owner = node.func.value
+    return (isinstance(owner, ast.Name) and owner.id in ("os", "path")) or \
+        (isinstance(owner, ast.Attribute) and owner.attr == "path")
+
+
+def check_path_join(rep, paths, fpj_counts=None):
+    """A304: a join argument that is absolute must not silently discard its prefix.
+
+    ``os.path.join(root, "/x")`` returns ``/x`` -- every earlier argument is dropped, with no
+    error and no warning, so a builder that means "root, then this name" quietly reads and
+    writes somewhere else on the machine entirely.  The prefix is written by the caller and the
+    absolute part is written by whoever added the constant, and nothing reconciles the two:
+    the path only misbehaves once some root exists that the literal is meant to sit under.
+    The arm walks every ``os.path.join`` in ``scripts/``, ``benchmarks/`` and ``tests/`` and
+    reports an argument after the first that is a string literal starting with ``/`` -- the
+    one shape where the claim "this piece extends the path" is provably false.  An argument
+    that is a name, a call or an f-string could evaluate to anything and is another
+    statement's value, so it stays out of scope, and the first argument is exempt because a
+    join is allowed to start from an absolute path.
+
+    ``fpj_counts`` is [join(s) checked, join(s) whose parts all extend the path, join(s) with
+    an absolute part after the first].
+    """
+    fpj_counts = fpj_counts if fpj_counts is not None else []
+    fpj_counts[:] = [0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    sources = []
+    for folder in ("scripts", "benchmarks", "tests"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(repo, folder)):
+            dirnames[:] = sorted(d for d in dirnames if d not in _A304_SKIP)
+            for name in sorted(filenames):
+                if name.endswith(".py"):
+                    sources.append(os.path.join(dirpath, name))
+    for source in sources:
+        try:
+            with open(source, encoding="utf-8", errors="replace") as handle:
+                tree = ast.parse(handle.read())
+        except (OSError, SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            if not _is_path_join(node) or not node.args:
+                continue
+            fpj_counts[0] += 1
+            absolute = None
+            for arg in node.args[1:]:
+                if (isinstance(arg, ast.Constant) and isinstance(arg.value, str)
+                        and arg.value.startswith("/")):
+                    absolute = arg.value
+                    break
+            if absolute is None:
+                fpj_counts[1] += 1
+                continue
+            fpj_counts[2] += 1
+            add(rep, "scripts", "WARN", "A304-path-join",
+                "the join at line %d passes %r, which is absolute: os.path.join returns it "
+                "unchanged and silently discards every earlier part, so the path this line "
+                "claims to build under its root is not under it at all -- pass a relative "
+                "name or drop the discarded prefix" % (node.lineno, absolute),
+                source, ":%d" % node.lineno)
+
+
 def check_except_order(rep, paths, feo_counts=None):
     """A303: an except clause an earlier clause already covers can never run.
 
@@ -27953,7 +28026,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fev_counts=None, faar_counts=None,
         fen_counts=None, fpv_counts=None,
         fua_counts=None,
-        feo_counts=None):
+        feo_counts=None, fpj_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -28570,6 +28643,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_format_percent(rep, paths, fpv_counts)
     check_unpack_arity(rep, paths, fua_counts)
     check_except_order(rep, paths, feo_counts)
+    check_path_join(rep, paths, fpj_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -28780,6 +28854,7 @@ def main(argv=None):
     fpv_counts = []
     fua_counts = []
     feo_counts = []
+    fpj_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -29182,7 +29257,8 @@ def main(argv=None):
         fen_counts=fen_counts,
         fpv_counts=fpv_counts,
         fua_counts=fua_counts,
-        feo_counts=feo_counts)
+        feo_counts=feo_counts,
+        fpj_counts=fpj_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -29881,6 +29957,8 @@ def main(argv=None):
           f"fills, {fua_counts[2]} that it does not fill")
     print(f"except-order: {feo_counts[0]} handler(s) checked, {feo_counts[1]} still match, "
           f"{feo_counts[2]} an earlier clause already covers")
+    print(f"path-join: {fpj_counts[0]} join(s) checked, {fpj_counts[1]} whose parts all "
+          f"extend the path, {fpj_counts[2]} with an absolute part after the first")
     print(f"ledger-copy: {lcopy_counts[0]} bundle(s) read, "
           f"{lcopy_counts[1]} field(s) compared, {lcopy_counts[2]} field(s) that match, "
           f"{lcopy_counts[3]} the copy and the master row disagree on")
