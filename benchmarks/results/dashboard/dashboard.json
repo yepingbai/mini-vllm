@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T21:06:15+0800",
+ "generated_at": "2026-12-06T21:24:49+0800",
  "git": {
-  "branch": "bench-dev-improved-210543-agent1",
-  "head_sha": "90a3a3fc",
-  "head_subject": "204717: re-quote two drifted cells of the reproducibility table from their ledger rows"
+  "branch": "bench-dev-improved-212402-agent1",
+  "head_sha": "bc7751c9",
+  "head_subject": "210543: re-derive the 8-sample list in the CV proposal from cv_attribution.json"
  },
  "summary": {
-  "cycles": 757,
+  "cycles": 758,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9095,6 +9095,18 @@
    "n": 757,
    "run_id": "210543",
    "created_at": "2026-12-06T21:08:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 758,
+   "run_id": "212402",
+   "created_at": "2026-12-06T21:29:58+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
