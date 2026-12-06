@@ -79,7 +79,7 @@ candidate `a4b89dd` ≠ baseline `07ce192`）与 **1.0146**（提交前、同 sh
 
 ### 验收线的可达性算术（11 轮实测后补，阈值未改）
 
-`perf_index` 是三个 case 比值的**立方根**（`scripts/run_gate.py:235`；逐轮同式在 `:454`），所以 1.03 不是
+`perf_index` 是三个 case 比值的**立方根**（`scripts/run_gate.py:418` 的 `perf_index = (r_b1 * r_b8 * r_pre) ** (1.0 / 3.0)`；逐轮同式在 `:701`），所以 1.03 不是
 "整体快 3%"，而是：
 
 | 只动一个 case | 需要的单 case 比值 | 等价节省 |
