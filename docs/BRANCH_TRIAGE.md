@@ -112,7 +112,7 @@ stop 会冻住）、`232002`/`222029`（拒绝服务不了的 model 串 / 预算
 | `045003` | perf(attn): gather decode KV into a reused scratch buffer via index_select(out=) | cd#2,cd#11,cd#12/#13 | rejected | 0.9186 |
 | `051009` | wip(linear): 8 column panels for the large LM head at M=1, 4 at M>=2 | cd#3,cd#5,cd#14,cd#16 | rejected | 1.0131 |
 | `053002` | wip(block_manager): hand out the lowest free block id so prefix-cached tables stay one ascending run | cd#2 | rejected | 1.0105 |
-| `053005` | wip(rope): fuse q|k rotary embedding into one call, drop fp32 no-op casts | cd#3,cd#15,cd#14 | rejected | 0.9916 |
+| `053005` | wip(rope): fuse q\|k rotary embedding into one call, drop fp32 no-op casts | cd#3,cd#15,cd#14 | rejected | 0.9916 |
 | `054005` | wip(linear): rows>=4 decode panel GEMM with weight as A operand | cd#3,cd#16 | rejected | 0.8996 |
 | `055510` | settle the abort/close path's bookkeeping so /metrics cannot freeze | cd#16 | rejected | 0.9993 |
 | `061001` | perf(linear): pick head panels by row count (8 at M=1, 4 at M=8) | cd#3,cd#5 | rejected | 1.0016 |
