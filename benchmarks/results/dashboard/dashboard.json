@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-06T23:33:26+0800",
+ "generated_at": "2026-12-06T23:51:21+0800",
  "git": {
-  "branch": "bench-dev-improved-233256-agent1",
-  "head_sha": "279e364d",
-  "head_subject": "231452: point the CV-rule citations at run_gate.py:373-386 instead of the marker-cleanup span"
+  "branch": "bench-dev-improved-235057-agent1",
+  "head_sha": "96a70003",
+  "head_subject": "233256: cite run_gate.py:418/701 for the perf_index cube root instead of unrelated lines"
  },
  "summary": {
-  "cycles": 765,
+  "cycles": 766,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9191,6 +9191,18 @@
    "n": 765,
    "run_id": "233256",
    "created_at": "2026-12-06T23:33:25+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 766,
+   "run_id": "235057",
+   "created_at": "2026-12-06T23:51:20+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
