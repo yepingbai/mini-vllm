@@ -250,6 +250,13 @@ perf_index = ( (T_b1_cand/T_b1_base) *
 | 每个 round 的几何均值 | 规范要求**全部** > 1.0（不允许靠单个 round 的抖动过关）；**门禁实现目前只查 `median(round perf_index) > 1.0`**（`scripts/run_gate.py:434-448`，判定在 `:446`），即默认 `--rounds 4` 时最多容忍 2 个低于 1.0 的 round（中位取中间两值均值），`--rounds 3` 时只容忍 1 个；传 `--no-consistency`（`run_gate.py:128,434`）则整条检查被跳过。这条 doc/code 差异是已知且登记在案的（`docs/CLOSED_DOORS.md` §已登记…），把实现收紧到“全部”属于改门禁语义，需单独提案；引用 P(pass\|no change) 时必须说明按哪条算 |
 | 失败/超时/OOM | 0 |
 
+上表那行只看 `median`，但 `decide()` 还会因为**轮次残缺**整轮失败，两个理由字符串文档里都没有：
+`consistency_not_enforced:rounds=N<2`——`--rounds 1` 又没传 `--no-consistency` 时直接进 `failure_reasons`
+（`scripts/run_gate.py:429-434`，`MIN_ROUNDS_FOR_CONSISTENCY = 2` 在 `:48`）；`rounds_incomplete:<n>/<rounds>`
+——某一轮只要缺一个 case 的比值，这一轮就没有 `perf_index`，`values` 比 `--rounds` 短，于是**直接失败**，
+而不是“少一轮就少算一轮”（`:436-443`，代码注释写明 missing rounds fail closed）。`--no-consistency` 是这两条
+唯一的出口，它会把 `config.consistency.enabled` 记成 `false`，所以产物自己就能说明这条检查没生效。
+
 **验收函数必须随测量一起落盘**（144001 起）：`comparison.json` 的 `config` 会原样记录上表所有阈值（`min_perf_index`、`max_cv`、`sentinel_min_ratio`、`sentinel_max_cv`、`floors`、`consistency{enabled,rule,threshold}`、`burn_in`、`cooldown`、`golden`、`accuracy`），并新增 `provenance{argv,gate_script_sha256,python_version,torch_version,platform,cpu_count}`；`record_ledger.py` 的条目同时带上 `kind`、`config`、`rounds`、`model{path,sha256}` 与 `gate_artifact`。原因：此前阈值只存在于此表和命令行里，`--sentinel-cases` 之外的覆盖在产物中完全不可见——例如 ledger `011820` 是 accepted，但其 `decode_b8` 两侧 CV 为 0.128/0.115（>0.08 默认），仅凭 `reason` 里一句话声称它是 sentinel 案例；`023005` 的措辞引用“所有 round >1.0”，而实际生效的是 median 规则（1.0515 通过）。`decide()` 是只写不读，记录项不参与判定，因此不改变任何一轮结论。
 
 这条记录的边界要说清：`rounds`/`config` 是 `144001` 才有的，因此 `144001` 之前落地的版本在归档里**没有逐轮数字**，只有版本快照 `cases` 里的三个比值。按各版本快照里归档的那一行 ledger（`versions/vNNN/ledger.jsonl`；`versions/index.json` 本身不含 `rounds`/`config` 字段）：11 个已落地版本里带 `rounds` 的是 `172002`、`091641`、`033005`、`082254` 四个，其余七个（`20261130-004831`、`011820`、`031005`、`040006`、`042006`、`044012`、`081008`）都是这两个字段整体缺席（读作 `null`）。也就是说这七个版本的 `median(round perf_index) > 1.0` 无法从归档重算——能重算的只有 `perf_index` 本身与三个 case 比值（`perf_index` 等于这三者的几何平均，已逐版核对）。引用它们的"4 轮一致"时必须标成不可复算，而不是当作已验证的逐轮证据。
