@@ -354,7 +354,7 @@ TL 回执：`SIGNED:<proposal_id>`。缺签名不 merge。
 # 人工执行，自动化不得代跑
 git checkout prerelease && git pull --ff-only
 pytest -q
-python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.json
+python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.json --out /tmp/accuracy.json
 export MINI_VLLM_BENCH_MODEL=/path/to/Qwen3-0.6B  # 模型目录；也可给下面的命令传 --model
 python benchmarks/bench_cpu.py --scenario core --fresh
 python benchmarks/make_report.py
@@ -392,10 +392,10 @@ python benchmarks/make_report.py
 git checkout prerelease
 git revert --no-edit <merge-or-commit>
 pytest -q
-python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.json
+python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.json --out /tmp/accuracy.json
 ```
 
-回滚后必须写 ledger，`status=rolled_back`，并记录根因。
+回滚后必须写 ledger 行：`decision` 写 `rejected`（行里没有 `status` 字段——`scripts/check_evidence.py:74-75` 的 `REQUIRED` 里没有它，`record_ledger.py` 也不收），把 `rolled_back` 和根因写进 `reason`，细节写进 `notes`。
 
 ---
 

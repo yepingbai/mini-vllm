@@ -158,7 +158,7 @@ git push origin prerelease
 
 ```bash
 pytest -q
-python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.json
+python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.json --out /tmp/accuracy.json
 ```
 
 ---

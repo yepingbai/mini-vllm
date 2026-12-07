@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T13:04:37+0800",
+ "generated_at": "2026-12-07T13:24:39+0800",
  "git": {
-  "branch": "bench-dev-improved-125729-agent1",
-  "head_sha": "f8d81641",
-  "head_subject": "docs(runbook): the failure step's ledger field is decision, not accepted"
+  "branch": "bench-dev-improved-132244-agent1",
+  "head_sha": "d13eb611",
+  "head_subject": "docs(protocol): failure rounds record `decision`, not `accepted=false`"
  },
  "summary": {
-  "cycles": 807,
+  "cycles": 808,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9695,6 +9695,18 @@
    "n": 807,
    "run_id": "125729",
    "created_at": "2026-12-07T12:57:29+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 808,
+   "run_id": "132244",
+   "created_at": "2026-12-07T13:22:44+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
