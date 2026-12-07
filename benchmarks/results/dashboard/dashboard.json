@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T21:50:37+0800",
+ "generated_at": "2026-12-07T22:00:50+0800",
  "git": {
-  "branch": "bench-dev-improved-215007-agent1",
-  "head_sha": "1409626c",
-  "head_subject": "docs(runbook): §7.14 the landed-source census misses `release: land <run_id>`"
+  "branch": "bench-dev-improved-220009-agent1",
+  "head_sha": "252937e3",
+  "head_subject": "docs(runbook): §7.15 the era gate exempts 32 gate dirs, 9 with empty reasons"
  },
  "summary": {
-  "cycles": 845,
+  "cycles": 846,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10151,6 +10151,18 @@
    "n": 845,
    "run_id": "215007",
    "created_at": "2026-12-07T21:50:34+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 846,
+   "run_id": "220009",
+   "created_at": "2026-12-07T22:00:47+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "220009",
+  "id": "ledger-reason-optional",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/220009/no_gate.json",
+ "base_sha": "252937e3",
+ "branch": "bench-dev-improved-220009-agent1",
+ "cycle": "220009",
+ "decision": "rejected",
+ "filed": [
+  "ledger-reason-optional",
+  "ledger-reason-optional-w2",
+  "ledger-reason-optional-w3",
+  "ledger-reason-optional-w4",
+  "ledger-reason-optional-w5",
+  "ledger-reason-optional-w6",
+  "ledger-reason-optional-w7",
+  "ledger-reason-optional-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/220009/proposals.json",
+ "run_id": "220009"
+}

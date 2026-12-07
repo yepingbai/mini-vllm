@@ -632,6 +632,39 @@ ledger 行的 `reason` 空值需要另一条规则（对照 9 个空 reason 目�
 `002252` 这类跨午夜 id 会被判为“非现代”；这正是 `schema_era` 存在的原因，引用计数时不要只用
 `is_modern` 复核。
 
+### 7.16 `reason` 在写入端、台账、版本快照三层都是可选的
+
+上一节说明了 `A4-reason` 只检查 **gate 产物**。同一条字段在另外三层没有任何约束：
+
+1. **写入端**：`scripts/record_ledger.py` 的参数表里 `--reason` 与 `--notes` 都写在可选组
+   （用法行的方括号即 `[--reason REASON] [--notes NOTES]`），空串合法；
+2. **台账行**：`benchmarks/ledger/*.json` 的 `reason` 原样落盘；
+3. **版本快照**：`benchmarks/results/versions/vNNN/manifest.json` 的 `reason` 是台账行的副本。
+
+普查今天 845 行台账：`reason` 为空（`str(x or "").strip() == ""`）的有 **100 行**——95 行
+`no_gate`/`rejected`、1 行 `no_gate`/`timeout`（`015003`）、3 行 `gate_comparison`
+（`033005` accepted、`125002`、`130001` rejected）、1 行无 `kind`（`143001`）。这 100 行里只有
+**7 行**的 `notes` 非空，也就是说 **93 行既没有 `reason` 也没有 `notes`**，从台账读不出它为什么被拒。
+
+唯一被接受的空 `reason` 行是 `033005`——它就是 v011 那一轮的台账行：`reason` 长度 0，
+解释全在 `notes`（595 字符）。这个空值顺着 `version_snapshot.py` 的复制进了
+`benchmarks/results/versions/v011/manifest.json`：11 个版本里只有 v011 的 `reason` 长度为 **0**
+（其余 16/127/139/229/261/273/280/145/178/600），而 v010 正好是 **600**——就是
+`check_evidence.py:1125-1128` 注释里说的“裸切片到 600 字符、没有任何截断标记”。
+
+于是 `A13` 的 reason 家族对 v011 是**空转**（`:1131-1143`）：`row_reason = row["reason"] = ""`、
+`frozen_reason = manifest["reason"] = ""`，`"".startswith("")` 恒为真，而
+`reason_chars`/`reason_truncated` 两个键在 11 个 manifest 里都不存在（见 §7.13），所以连
+“是否被截断”都无从比较。结论：目前全仓唯一会拦住空 `reason` 的检查在 gate 产物上，而
+“最新一次发布为什么发”这件事，台账与版本快照都没记。
+
+写这一节时踩到的坑：在脚本名旁边写帮助开关（两个连字符加 help）会被 `check_evidence.py` 的
+`A198-doc-cli-flag` 当成“给那个脚本引用了它没定义的参数”而报一条 WARN（本轮实测 395→396，去掉该字样后
+回到 395）。描述某脚本的可选参数时，别把帮助开关写进正文。
+
+计数规则：`reason` 为空按 `str(x or "").strip()` 判定（键缺失与 `""` 同罪）；统计“多少行说不出
+理由”时必须把 `notes` 一起数，否则会把 7 行有 `notes` 的记录算成哑行。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
