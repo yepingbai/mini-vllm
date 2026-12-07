@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T04:56:05+0800",
+ "generated_at": "2026-12-08T05:02:40+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "db3257a9",
-  "head_subject": "docs(runbook): §7.57 model 块只有四种形状，60 行带可复现的权重身份"
+  "head_sha": "798c0546",
+  "head_subject": "docs(runbook): §7.58 provenance.argv 是十种命令行，out 那项只有 31 行落在归档里"
  },
  "summary": {
-  "cycles": 888,
+  "cycles": 889,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10667,6 +10667,18 @@
    "n": 888,
    "run_id": "045141",
    "created_at": "2026-12-08T04:56:02+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 889,
+   "run_id": "050002-r2",
+   "created_at": "2026-12-08T05:02:36+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

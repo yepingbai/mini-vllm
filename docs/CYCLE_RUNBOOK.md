@@ -2115,6 +2115,50 @@ accepted 版本行生效。**`out` 不在任何一条绑定里**，`gate_artifac
 以上全部由归档行内字段、`check_evidence.py` 的取值点与一次本机文件比对得出，未跑门禁、未改
 阈值。
 
+### 7.59 `config` 是冻结的验收函数：18 个键里 15 个常量，3 处变化各自能对上 `argv`
+
+`config` 是 dict 的行也是 **60**（888 行里其余 828 行整块缺席），而且只有 **1** 种键集形状：
+18 个顶层键，60/60 完全相同。其中 **15 个在 60 行里取值恒定**——`min_perf_index` 1.03、
+`max_cv` 0.08、`min_samples` 2、`reps` 1、`rounds` 4、`threads` 8、`prefix_cache` false、
+`burn_in` 1、`cooldown` 2.0、`sentinel_min_ratio` 0.9、`sentinel_max_cv` 0.2、`cases`
+恒为三条车道、`sentinel_cases` 恒为空列表、`floors` 恒为 `{decode_b1:0.98, decode_b8:0.98,
+prefill_512:0.95}`、`order` 恒为同一句
+`warm engines, ABBA x rounds, two passes with opposite start order`。
+
+**1）`floors` 与规范表逐格一致。** `RELEASE_STANDARD.md:256-258` 的 `T_b1` 0.98、`T_b8` 0.98、
+`P_512` 0.95 与 60/60 的 `floors` 完全对上（`:27` 的 G3 行是同一组数字）。`order` 那句话也与
+§7.53 数出来的 `ABBA,BAAB,ABBA,BAAB` 顺序自洽：60 行的 `order` 都是同一句，说明这 60 次门禁
+用的是同一种采样编排，而不是各写各的。
+
+**2）只有 3 个键会变，且每个变化都能指到具体行。** `accuracy` 58 行 `true` / 2 行 `false`，
+两个 `false` 正是 §7.58 里 `argv` 不带精度开关的那两行（`113627`、`122003`，它们的
+`accuracy` 块整体是 `null`）；`golden` 59 行是绝对路径，唯一的相对路径
+`benchmarks/golden/golden.json` 属于 `231304`——正是 §7.58 里唯一在命令行上多带 `golden` 一项
+的那行；`consistency` 59 行是 4 键（多一个 `enforced: true`），唯一的 3 键行是 `172002`。
+换句话说，"验收函数有没有变"这件事在归档里是可枚举的：三处变化、四处例外行，其余全同。
+
+**3）规范的枚举比产物少 8 个顶层键、1 个嵌套键。** `RELEASE_STANDARD.md:294-298` 说 `config`
+"会原样记录上表所有阈值"，随后列了 10 个名字，并把 `consistency` 写成 `{enabled,rule,threshold}`
+三键；产物实际是 18 个顶层键，`consistency` 在 59 行里是 4 键（多 `enforced`）。差集是
+`cases`、`order`、`prefix_cache`、`reps`、`rounds`、`threads`、`min_samples`、`sentinel_cases`
+这 8 个顶层键——它们不是阈值，是"怎么跑"的常量，规范那句话的语境（阈值）不算错，但按那份清单
+去数键会少数 8 个，按它去数 `consistency` 会少数 1 个。写引用时要么照产物列 18 个，要么明确
+说"规范列的是阈值子集"。
+
+**4）`sentinel_cases` 60/60 是空列表，这让那类声明无从核对。** 规范 `:298` 举的 `011820`
+是"accepted 但 CV 0.128/0.115，仅凭 `reason` 一句话声称 sentinel 案例"——而 `011820` 属于没有
+`config` 的那批（`kind` 为 `null` 的版本快照行），所以它既没有 `sentinel_cases` 也没有
+`max_cv` 可查；有 `config` 的 60 行里 `sentinel_cases` 全是空列表，`sentinel_min_ratio` 与
+`sentinel_max_cv` 虽然都记着 0.9 / 0.2，却从未被任何一行启用过。计数规则：说"这一轮用了
+sentinel 判定"必须有非空 `sentinel_cases`，60 行门禁行里这样的一行都没有。
+
+**5）`reps`/`rounds`/`threads` 的常量与其它块互相咬合。** `rounds` 4 与 §7.53 的 240 条 round
+记录（60 行 × 4）、与 §7.58 里 60/60 的 `rounds` 命令行项三方一致；`reps` 1 与
+`primary_tok_s_values` 每侧 8 个样本（§7.56：4 round × 2 pass × 1 rep）自洽，而 `argv` 里那
+一项在 25 行缺席并不影响 `config.reps` 仍是 1；`threads` 8 与 `model` 那 60 行的
+`config.threads` 8（§7.57）是同一个字段的两次读取。以上全部由归档行内字段与规范表格比对得出，
+未跑门禁、未改阈值。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
