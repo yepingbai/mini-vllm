@@ -665,6 +665,39 @@ ledger 行的 `reason` 空值需要另一条规则（对照 9 个空 reason 目�
 计数规则：`reason` 为空按 `str(x or "").strip()` 判定（键缺失与 `""` 同罪）；统计“多少行说不出
 理由”时必须把 `notes` 一起数，否则会把 7 行有 `notes` 的记录算成哑行。
 
+### 7.17 `ledger_cycles` 是台账文件数，103 条 `-r2` 重记账被算成独立周期
+
+`scripts/check_release_state.py:112` 用**文件名**建索引：
+
+    entries = {p.stem: load(p) for p in sorted(ledger.glob("*.json"))}
+
+`:246` 打印的 `"ledger_cycles": len(entries)` 因此是文件数。重记账的行存成 `<run_id>-r2.json`，
+stem 不同，于是同一个周期被数了两次：今天 846 个文件里 **103 个是 `*-r*` 重记账**（103 个基行文件
+全部还在），真实周期数是 **743**，不是 846。`--run-id <base>`（`:113` `entries.get(run_id)`）取的是
+**基行**，重记账的判决永远不会替换它。
+
+103 对里有 **5 对判决不一致**（基行 → 重记账）：
+
+| run | 基行 | `-r2` |
+| --- | --- | --- |
+| `000002` | inconclusive（12-03 00:04） | rejected（12-06 00:02） |
+| `122004` | rejected（12-04 12:22） | timeout（12-06 12:26） |
+| `130001` | rejected（12-03 13:06，perf_index 0.98876） | timeout（12-04 13:02） |
+| `172002` | **accepted**（11-30 17:26，perf_index 1.043554） | rejected / no_gate（12-04 17:21） |
+| `212002` | rejected（11-30 21:23） | timeout（12-04 21:26） |
+
+所以“172002 的判决是什么”取决于打开哪个文件：基行是一个带 perf_index 的 accepted
+`gate_comparison`，四天后同一 run 的重记账是 `no_gate`/rejected。任何按 run_id 回溯结论的检查都必须
+先看 `<base>-r*.json` 是否存在，否则会读到被取代的那一版。更具体地说：`172002` 正是 **v008** 的
+`run_id`（`benchmarks/results/versions/v008/manifest.json` 的 `run_id` 就是 `172002`，其 `perf_index`
+1.043554 与基行一致），所以 v008 的定版行旁边躺着一份说同一轮 `rejected`/`no_gate` 的重记账——
+`versions/v008` 与 11 个版本的链都没有受影响（`check_release_state.py` 用的是基行），但任何只按
+run_id 清点判决的读者会看到两行相反的结论。
+
+计数规则：周期数按 **stem 不含 `-r`** 的文件数；`ledger_cycles` 报的是文件数，引用它时要说明它
+含 103 条重记账。`entries` 的键是文件名而不是行内 `run_id`，两者今天恰好一致（846 = 846，无重复
+run_id），但命名规则一变就会分叉。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 846**
+- accepted / 总轮次：**11 / 847**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -868,6 +868,7 @@
 | 844 | `214014` | 2026-12-07T21:45:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | accepted release-engineering record, no perf variable: the 075006 landed-source census joins only the `release: <run_id>` subject form, so `release: land 135205` / `release: land 140001` (both touching mini_vllm/) are invisible; PROPOSAL_NON_PERF_LANDING.md §1 therefore undercounts gate-less source landings 14 vs 12 and kind-absent rows 5 vs 2 |
 | 845 | `215007` | 2026-12-07T21:50:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | accepted release-engineering record, no perf variable: check_evidence.py's era predicate (:224-225) exempts 32 gate dirs from A4-reason, and 9 of them already hold empty reasons (110009..135205); 144001's empty reason is in the ledger row, not the gate artifact |
 | 846 | `220009` | 2026-12-07T22:00:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | accepted release-engineering record, no perf variable: 100 of 845 ledger rows have an empty reason (93 with no notes either) because record_ledger.py, the ledger row and the version manifest all treat it as optional; the one accepted empty row, 033005, is v011's, making A13's reason family vacuous for the newest release |
+| 847 | `221009` | 2026-12-07T22:10:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | accepted release-engineering record, no perf variable: check_release_state.py:112 keys entries by file stem so its ledger_cycles 846 counts 103 *-r2 re-records as cycles (743 real), and --run-id <base> reads the base row; five pairs disagree, including 172002 -- v008's run_id -- whose re-record says rejected/no_gate |
 
 ## 读图规则
 
