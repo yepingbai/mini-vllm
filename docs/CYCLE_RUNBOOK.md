@@ -392,6 +392,48 @@ perf_index  ▅▅▅▃▂▄▂█▃▃▄▄▅▁▃·▃▁··▃····
 - 别把这段和文件末尾的「读图规则」（`:214` 起）混为一谈：那里讲的是曲线点与累计倍数的读法，
   没有讲摘要块这几个数字取自哪一行。
 
+### 7.7 `--decision accepted` 会被记账器拒绝（三道闸 + 两条硬错误）
+
+`record_ledger.py` 不是"把 -m 里的话抄进 JSON"：accepted 行要过三道闸，任何一道不过就
+`SystemExit`，**不写行**。顺序在 `:331-380`：
+
+1. **引用身份**（`:331-334`）：`citation_identity_mismatch` 只对
+   `benchmarks/results/gates/` 下的 comparison 生效。目录名 `gates/<parent>/` 与 `--run-id`
+   不一致 → `:306` 的 `refusing to record: ... sits in gates/<parent>/, ...`；comparison 的
+   `cycle` 字段与 `--run-id` 不一致 → `:310` 的 `... names cycle <c>, ...`。缺 `cycle` 字段跳过
+   （24 份归档 comparison 没有），/tmp 下的 comparison 不查——A10 已经报它不在归档内。
+2. **性能/精度**（`:336-344`）：`perf_ok = comparison["passed"] is True`（`:336`）、
+   `accuracy_ok = accuracy_gate(comparison)`（`:337`），两者都要真，否则
+   `:344 refusing to record accepted: performance or accuracy gate did not pass`。
+   注意 `perf_ok` 读的是**产物自己的 `passed`**，不是 `perf_index >= min_perf_index` 重算；
+   阈值一致性由 `run_gate.py` 负责，这里只信它落的 `passed`。`accuracy_gate`（`:236-271`）比
+   `bool(payload.get("passed"))` 严得多：必须有 `accuracy` dict、身份匹配、`passed is True`、
+   `failure_reasons` 里没有 `accuracy_failed|accuracy_missing|accuracy_unbound` 前缀、
+   `config.accuracy` 不为 `False`、`total`/`exact` 是 int 且 `0 < total == exact`（`{passed:true,total:0}`
+   和近似模式都过不了）、`token_agreement` 若存在必须 `1.0`、`mode in (None,"exact")`。
+3. **人工签署**（`:345-346`）：`--tl-signoff` 为空 → `:346 ... missing --tl-signoff`。
+   只查"有没有"，内容由 `G5_review = bool(args.tl_signoff)`（`:352`）记下；`G0_scope` 同理只看
+   `--tl-approval` 是否给（`:349`），都不校验 `APPROVED:<id>` 与 `proposals.json` 是否对得上
+   ——那是 `check_evidence.py` 的活。
+4. **单测闸**（`:360-380`）：只读 comparison **同目录**的 `pytest.json`（`:360`）。三态
+   `tests_passed`（`:154-176`）：`None` = 没评估（文件不存在、`{"passed":null,"skipped":true}`、
+   零收集 `{"passed":0,"failed":0}`、看不懂的形状），`True` 只给显式 `"passed": true`，
+   `False` 只给显式 `"passed": false`。`None` **合法**（`:371` 注释 "``None`` (skipped/absent) stays
+   legal"），只有 `False` 拒绝：`:373-374 refusing to record accepted: unit-test gate did not pass
+   (<path> says passed=false)`。读取失败（`OSError`/`ValueError`，含目录名、坏编码）也归 `None`（`:362-369`），
+   不会在写行前崩掉。
+
+**本轮实测（836 行台账）**：`gates.G1_tests` 为 `true` 619 行、`null` 215 行、`false` 2 行；
+11 条 accepted 里 4 条 `true`、7 条 `null`——即"没有 `pytest.json`"从未拦住任何 accepted 行，
+而 `false` 那 2 行都不是 accepted。所以 G1 在 accepted 路径上是**有闸门的三态**，不是必填项。
+
+另外两条与 accepted 无关、但会让人以为"没写成"的硬错误：同一 `--out` 二次写入一律
+`:425`（早点版本在 `:69`/`:74`）`<out> already exists; ledger entries are immutable`——
+台账行不可改，要改就写新行（打回/回滚也是新行，见 §4.2 与 `RELEASE_STANDARD.md:457`）。
+
+对 rejected/timeout 行，第 2/3/4 道闸整段跳过（判断都带 `accepted and`），所以一行 rejected
+可以引一份 `passed=false` 的 comparison 而照样落账——这不是漏洞，是"失败也要留证"。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
