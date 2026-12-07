@@ -166,6 +166,11 @@ python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.j
 ## 7. 记录与趋势（P7，≤1min）
 
 ```bash
+# 1) 先落台账行。顺序不能反：没有行，第 3 步会直接拒绝
+python scripts/record_ledger.py --comparison <comparison.json> --run-id <run_id> \
+  --branch <branch> --proposal-id <id> --agent agent1 \
+  --tl-approval APPROVED:<id> --tl-signoff SIGNED:<id> \
+  --decision <accepted|rejected> --reason "<一句话>"
 python scripts/check_evidence.py          # 只读；非零则先修证据
 python scripts/prelease_publish.py --run-id <run_id>
 git add -A
@@ -173,6 +178,14 @@ git commit -m "chore(bench): record cycle <run_id>"
 git push origin prerelease
 python scripts/cycle_guard.py release --run-id <run_id>
 ```
+
+`record_ledger.py` 的 `--comparison` 是**必填**，`kind` 也是从那份比较记录里读的
+（`scripts/record_ledger.py:121-122`），所以它只能写有门禁的轮。跑不出 `comparison.json` 的轮
+（文档 / 测试 / 基建）没有东西可传，这一行必须按 `RELEASE_STANDARD.md` §10 的字段形状**手写**到
+`benchmarks/ledger/<run_id>.json`——本仓库全部 `kind: no_gate` 行都是这么来的。这一步漏掉的代价是
+下一步直接失败：`prelease_publish.py --run-id <run_id>` 会打印
+`no ledger file at benchmarks/ledger/<run_id>.json（本轮可能未记账）` 然后
+`refusing to publish: ... its ledger row is missing`，什么都不产出。
 
 `prelease_publish.py` 一条命令重建所有**派生**产物：版本快照、`results/gate_registry.json`
 与 `GATE_REGISTRY.md`、`PERF_TREND.md` + `figs/*.svg`、看板 `results/dashboard/`。
