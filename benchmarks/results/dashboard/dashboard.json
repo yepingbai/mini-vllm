@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T23:21:35+0800",
+ "generated_at": "2026-12-07T23:31:40+0800",
  "git": {
-  "branch": "bench-dev-improved-232007-agent1",
-  "head_sha": "5f640579",
-  "head_subject": "docs(runbook): §7.23 -rN 不是同一轮重记账，103 对全是跨天撞号"
+  "branch": "bench-dev-improved-233007-agent1",
+  "head_sha": "2be7a630",
+  "head_subject": "docs(runbook): §7.24 gates 七格里两个是命令行字符串，一个是常量"
  },
  "summary": {
-  "cycles": 854,
+  "cycles": 855,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10259,6 +10259,18 @@
    "n": 854,
    "run_id": "232007",
    "created_at": "2026-12-07T23:21:34+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 855,
+   "run_id": "233007",
+   "created_at": "2026-12-07T23:31:39+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

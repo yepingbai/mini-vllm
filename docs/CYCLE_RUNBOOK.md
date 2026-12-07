@@ -865,6 +865,26 @@ accepted 一一对应，G2 却能单独通过（114-11=103 行精度过了但没
 
 计数规则：只在无 `-rN` 后缀的基行上统计；每个门的取值只有 `True`/`False`/`None` 三种，`None` 表示没评估。
 
+### 7.25 `failure_reasons` 是自由文本，但有一支 arm 按固定形状回读它
+
+`failure_reasons` 没有枚举：750 个基行里 115 行非空（15.3%），共 **184 种不同字符串**，列表长度 49 行只有 1 条、
+31 行 2 条、19 行 3 条，最长 9 条。取值三种形态混在一起——裸 token（`construction_timeout` 12 次、
+`no_approved_proposal` 7、`gate_not_run` 7）、`key=value` 断言（`perf_index=0.995<1.03`，同形状的还有
+`decode_b1_regressed:0.971`）、以及整句散文（`no_gate_burned: no approved single-variable proposal could reach
+perf_index>=1.03 within the 6-minute construction budget`）。所以按它分组统计必须先归一化，没有现成的枚举表。
+
+但它并不是纯装饰：`check_evidence.py:11700` 的 `A132_REASON` 用
+`perf_index=([0-9]+\.[0-9]+)<([0-9]+\.[0-9]+)` 去搜这个列表拼起来的文本，要求引用的索引等于该文件记录的
+`perf_index`（按打印的小数位数容差），并且引用的阈值等于文件的 `min_perf_index`。今天 778 个 artifact 里 17 个
+命中这个形状、761 个不含。**它用的是 `re.search`（:11747），只看第一处**：同一个列表里再写第二个
+`perf_index=…<…` 不会被校验（现在还没有 artifact 这么写，属于潜在空档）。
+
+写这一栏的规矩：要么写裸 token，要么写成唯一一处 `perf_index=<实际值><<门限>` 且与字段逐位一致；
+不要在一个列表里堆两个数字断言，也不要写与 `perf_index` 字段不符的"大概值"——A132 会把它当矛盾报出来。
+
+计数规则：基行 = 无 `-rN` 后缀；"不同字符串"按整条元素的 `str()` 精确计数，不做大小写或空白归一；
+A132 命中数按 `gate.json`/`no_gate.json` 各算一次。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

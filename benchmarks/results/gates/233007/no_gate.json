@@ -1,0 +1,76 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "failure-reasons-free-text-read-by-a132",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "2be7a630",
+ "baseline": null,
+ "branch": "bench-dev-improved-233007-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/233007.json",
+  "benchmarks/results/gates/233007/no_gate.json",
+  "benchmarks/results/gates/233007/pytest.json",
+  "benchmarks/results/gates/233007/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "233007",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "docs-only variable; no timed path touched, so no gate was burned. Full-suite pytest.json is reused from this session's green run.",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "failure-reasons-free-text-read-by-a132",
+  "filed": [
+   "failure-reasons-free-text-read-by-a132",
+   "failure-reasons-free-text-read-by-a132-w2",
+   "failure-reasons-free-text-read-by-a132-w3",
+   "failure-reasons-free-text-read-by-a132-w4",
+   "failure-reasons-free-text-read-by-a132-w5",
+   "failure-reasons-free-text-read-by-a132-w6",
+   "failure-reasons-free-text-read-by-a132-w7",
+   "failure-reasons-free-text-read-by-a132-w8"
+  ],
+  "record": "benchmarks/results/gates/233007/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: failure_reasons has no enum - 115 of 750 base rows are non-empty and hold 184 distinct strings (bare tokens such as construction_timeout, key=value assertions such as perf_index=0.995<1.03, and prose sentences) - yet check_evidence.py:11700 A132_REASON parses the joined list with re.search and requires the quoted index to equal the recorded perf_index and the quoted bar to equal min_perf_index; 17 of 778 gate artifacts match the shape. Because the arm searches rather than iterates, only the first pair in a list is validated, which is a latent hole no artifact exercises today. Counted on base rows without a -rN suffix, with distinct strings counted exactly on str(element).",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/233007/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --name-only 2be7a630..HEAD touches only docs/CYCLE_RUNBOOK.md; no mini_vllm/, scripts/, tests/ or benchmarks/golden/ file is in the diff.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:failure-reasons-free-text-read-by-a132",
+ "tl_approved": true,
+ "tl_proposal_id": "failure-reasons-free-text-read-by-a132",
+ "tl_signoff": "SIGNED:failure-reasons-free-text-read-by-a132"
+}
