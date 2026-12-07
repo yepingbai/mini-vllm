@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T00:40:31+0800",
+ "generated_at": "2026-12-08T00:50:42+0800",
  "git": {
-  "branch": "bench-dev-improved-004008-agent1",
-  "head_sha": "518fc254",
-  "head_subject": "docs(runbook): §7.31 config 块是「门槛没动过」的机器证词，也是精度全 null 的唯一解释"
+  "branch": "bench-dev-improved-005007-agent1",
+  "head_sha": "3102c998",
+  "head_subject": "docs(runbook): §7.32 perf_index≥1.03 只是入场券——28 行过线仅 11 行 accepted"
  },
  "summary": {
-  "cycles": 862,
+  "cycles": 863,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10355,6 +10355,18 @@
    "n": 862,
    "run_id": "004008",
    "created_at": "2026-12-08T00:40:29+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 863,
+   "run_id": "005007",
+   "created_at": "2026-12-08T00:50:40+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

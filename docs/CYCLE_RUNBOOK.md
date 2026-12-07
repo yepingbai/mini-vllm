@@ -1098,6 +1098,39 @@ A132 命中数按 `gate.json`/`no_gate.json` 各算一次。
 一句话：合入判据是「过 1.03 **且** CV 达标 **且** 三个单例都不破 0.98/0.98/0.95」，
 只报 `perf_index` 等于只报了四分之一。
 
+### 7.33 `ver=vNNN` 不能从账本读到；而 v002 在现行 CV 规则下会失败
+
+结果行里的 `ver=vNNN` 常被当作账本字段，它不是。同时版本快照里有一行的 CV 读数值得记住。
+
+- **账本里没有版本号**：861 行中 `version` 恒为 `null`——**包括全部 11 条 accepted 行**。
+  `vNNN` 只存在于 `benchmarks/results/versions/v001..v011/`，映射靠
+  `versions/vNNN/manifest.json` 的 `run_id` 字段（`v011 → 033005`）。
+- 这个映射是**双射**：11 个 manifest 的 `run_id` 集合与 11 条 accepted 行**完全相同**，
+  没有多、没有少；`perf_index` 与账本逐位相等（1e-12 内）。
+  所以 `ver=` 要写就写 `manifest.run_id` 反查来的值，不能声称读自账本。
+- 同一份 manifest 里同一个概念有两种形状，混用会读错：
+  - `accuracy` 是**字符串** `"12/12"`（11/11 全同），账本里是同名 **dict**（§7.28 三元组）；
+  - `agent` 是**空串** `""`（11/11），账本里是 `agent1`；
+  - `cv_max` 是**百分数**（2.56 … 12.8），账本/config 里是**小数** `max_cv: 0.08`；
+  - `cycle` 是 created_at 名次整数（1, 3, 8, …, 316，见 §7.19），与 `run_id` 是两套编号。
+- 由此暴露一个真问题：`v002`（`run_id 011820`）`cv_max` 记 12.8，即 **12.8%**。
+  回查该行：`decision: accepted`、`failure_reasons: []`，但它自己 `metrics` 里
+  `decode_b8.baseline.primary_tok_s_cv = 0.128`、`candidate` 侧 0.115——**都超过现行 0.08**。
+  同库里 `023005` 因 `decode_b8.candidate.primary_tok_s_cv=0.123>0.08` 被 rejected，
+  `011837` 因 `ttft_cv=0.082>0.08` 被 rejected。也就是说：
+  **11 条 accepted 行里恰有 1 条（011820）按今天的规则过不了**，它记录于 2026-11-30 01:41。
+  账本没法区分「当时没有这条检查」与「当时没执行」——两种情况
+  在这一行上留下的痕迹完全相同（空 `failure_reasons`），所以引用 v002 的 1.1308 时
+  必须注明其 CV 达 12.8%、不是按现行标准测出来的。
+- 可核对的口径：按现行 `max_cv 0.08` 重算 11 条 accepted 行的 `primary_tok_s_cv`/`ttft_cv`，
+  **10 条全部达标，仅 011820 超标**。这是「历史 accepted 不等于今天可复现」的唯一样本。
+- 实测快照（本轮 `python3`，861 行 + 11 个 manifest）：`version` 非空 0 行；
+  manifest.run_id 集合 == accepted 集合（11=11）；`accuracy` 全 `"12/12"`；`agent` 全 `""`；
+  `cv_max` 2.56…12.8（百分数）；`cycle` 名次 1…316；重算超标 accepted 行 1（`011820`）。
+
+一句话：`ver=` 来自 `versions/vNNN/manifest.json`，不在账本里；而 `v002` 的 12.8% CV
+说明「accepted」这个历史标记只能当历史读，不能当现行标准下的通过证明。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
