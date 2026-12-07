@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T17:30:34+0800",
+ "generated_at": "2026-12-07T17:35:00+0800",
  "git": {
-  "branch": "bench-dev-improved-172731-agent1",
-  "head_sha": "3ccd35ba",
-  "head_subject": "docs(prompt): 推失败不再要求写台账不存在的 pushed 字段"
+  "branch": "bench-dev-improved-173338-agent1",
+  "head_sha": "5c03d9ba",
+  "head_subject": "docs(release): §6.1 补上 record_ledger 的第五个 decision 取值 skipped"
  },
  "summary": {
-  "cycles": 819,
+  "cycles": 820,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9839,6 +9839,18 @@
    "n": 819,
    "run_id": "172731",
    "created_at": "2026-12-07T17:27:31+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 820,
+   "run_id": "173338",
+   "created_at": "2026-12-07T17:33:38+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -416,7 +416,13 @@ artifact 的判定正则只认 `passed` / `rejected`（`scripts/check_evidence.p
 （合入轮：行 `accepted`、产物 `passed`）。`A52` 因此只拿非合入轮去对两边，11 条合入行从不触发它。
 另外，一个真的 `kind: "gate"` 轮在同一个目录里还会落 `comparison.json` 与 `accuracy.json`：产物本身
 要能被 `A12` 当成比较记录重读（`kind`、`metrics`、`perf_index`、`config`、`rounds` 五项），精度证书
-要能被 `A16` 重读，缺哪个都会红，所以模板只是**字段形状**，不是一份可以对着校验跑绿的完整产物。
+要能被 `A16` 重读，缺哪个都会红，所以模板只是**字段形状**，不是一份可以对着校验跑绿的完整产物。模板里的 `test_suite` 三个数必须与你自己的 `pytest.json` 对得上：`A48-suite-pair` 拿
+`test_suite.passed` 和同目录 `pytest.json` 的 `passed` 比，`A48-suite-arithmetic` 拿
+`raw` 里的 "N passed" 和 `test_suite.passed` 比（`scripts/check_evidence.py:5285-5308`）。
+这两条比的都是**自洽**，不是真值：照抄一个旧数字（这份模板原来写 4489，本轮套件是 4490），
+只要 `raw` 与 `passed` 内部一致，`A48-suite-arithmetic` 不响；和真实 `pytest.json` 对不上时
+`A48-suite-pair` 也只出 WARN——于是错误计数会留在 append-only 的行里，没有任何规则拿它和当天
+实际收集到的用例数比。
 
 **产物一侧还要写明它承认哪份提案。** 记录里要有 `proposals` 块：
 `{"approved": "<proposal_id>", "filed": ["<8 份提案的 id>", ...], "record": "benchmarks/results/gates/<run_id>/proposals_decision.json"}`。
@@ -437,7 +443,7 @@ artifact 的判定正则只认 `passed` / `rejected`（`scripts/check_evidence.p
   "reason": "attn-kv-20261130-113000 beat the prerelease baseline on every case with CV under 0.08",
   "changed_files": ["benchmarks/results/gates/<run_id>/gate.json", "benchmarks/results/gates/<run_id>/pytest.json"],
   "timed_path_untouched": true,
-  "test_suite": {"artifact": "benchmarks/results/gates/<run_id>/pytest.json", "passed": 4489, "failed": 0, "raw": "4489 passed, 1 warning"},
+  "test_suite": {"artifact": "benchmarks/results/gates/<run_id>/pytest.json", "passed": 4490, "failed": 0, "raw": "4490 passed, 1 warning"},
   "gates": {
     "G0_scope": true,
     "G1_tests": true,
