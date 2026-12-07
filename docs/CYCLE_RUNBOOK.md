@@ -1131,6 +1131,49 @@ A132 命中数按 `gate.json`/`no_gate.json` 各算一次。
 一句话：`ver=` 来自 `versions/vNNN/manifest.json`，不在账本里；而 `v002` 的 12.8% CV
 说明「accepted」这个历史标记只能当历史读，不能当现行标准下的通过证明。
 
+### 7.34 `gate_artifact` 为 null ≠ 门禁没跑：12 条行靠的是磁盘上没人指向的产物
+
+前几节反复用 `kind`/`config`/`rounds`/`metrics` 的存在与否判断「这轮跑没跑门禁」。这一节说的是反方向：
+**行的 `gate_artifact` 缺失，并不等于门禁没跑**。863 行里有 59 行整个没有 `gate_artifact` 键（连带没有
+`kind`/`config`/`rounds`/`model`），其中 10 行的门禁产物就躺在 `benchmarks/results/gates/<run>/` 里。
+
+计数规则（必须照这个顺序，否则数错）：
+
+1. **行 → 目录**用行的 `run_id`（= 文件名），**不要**用 `gate_artifact`，也不要用产物内部的 `run_id`。
+2. **目录 → 行**用目录名做 `run_id`。
+3. 两个方向都对不上时，才算「没有证据」。
+
+为什么要立这条规则，三个实测事实：
+
+- **`gate_artifact` 不是完备指针。** 804 行有该键，802 行指向 `benchmarks/results/gates/<run>/`
+  且目录名恰等于行的 `run_id`；另 2 行（`124848`、`130141`）指向 `/tmp/gate<id>/comparison.json`，
+  `/tmp` 已清空。这 2 条已被 A10 以 `A10-artifact-outside` 记成 WARN（现行 395 基线含这两条），
+  但那条 WARN 的前提在这两行上不成立：同一个 `comparison.json` 就在
+  `benchmarks/results/gates/124848/`、`.../130141/` 下，`perf_index` 与行内值逐位相同
+  （`1.0138238779977857` / `0.9868057013152691`），旁边还有 `gate.json`、`pytest.json`。
+  证据没丢，只是行没指向它。
+- **10 行是「跑过但没记指针」。** 59 个缺键行里，`010008`（`comparison_attempt1/2.json`）和
+  `054005`、`063006`、`104009`、`105009`、`111014`、`112001`、`120804`、`122800`、`123839`
+  （各一份 `comparison.json`）有真门禁输出；这 10 行的 `perf_index` 全部非 null 且与产物逐位相等，
+  `accuracy` 全部是 `passed: true` / `exact: 12` / `total: 12`，`reason` 里还逐字引用了产物中的比值
+  （如 `054005` 行的 `perf_index=0.900<1.03: decode_b8 0.723`）。行是从门禁结果写出来的，只是没写指针。
+- **另外 13 个目录才是「真没跑」。** 它们只剩 `no_gate.json`（部分带 `pytest.json`），对应的行
+  `perf_index` 为 null —— 这正是 §7.27 那个「门禁从未运行」的形状。也就是说，磁盘上这两拨目录分得开，
+  **账本里分不开**：都表现为「没有 `gate_artifact`」。
+
+产物内部那个 `run_id` 不能当连接键。69 份 `comparison.json` 里只有 32 份的 `run_id` 是六位时钟号
+（且全部等于所在目录名），另 37 份是别的 id 空间：`20261203-041343`（带日期的时钟）、`aa10_122003`、
+`aa-105009`、`repro-v007`。所以「拿产物的 `run_id` 去 join 账本」只对不到一半的目录有效。
+
+为什么没有检查项抓到：现有各臂都是从行**向外**走，或从产物**按字段向内**走，没有一臂枚举目录。
+A10 只读非 null 的 `gate_artifact`（`check_evidence.py:474-476` 对空值直接 `continue`，只给 accepted 行
+报 undeclared），A200 只解析 `test_suite.artifact` / `proposals.record` 两个字段，
+A309 扫全树的 `no_gate.json`/`comparison.json` 但只核 `base_sha`。**「目录存在但没人指向」没有任何臂会报**，
+26 个孤立目录（25 个 run 目录 + 非 run 的 `aa_calibration`，后者内部还嵌了 `gate_aa*` 子目录）因此常年无人过问。
+
+复现：`python3 -c` 取 `benchmarks/ledger/*.json` 的 `run_id` 集合与 `benchmarks/results/gates/*` 目录集合做差，
+再对差集里每个 id 看行内 `gate_artifact` 是否存在、目录内是否有 `comparison*.json`。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
