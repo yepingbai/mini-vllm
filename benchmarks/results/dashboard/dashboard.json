@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T03:12:52+0800",
+ "generated_at": "2026-12-08T03:23:56+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "5e0a185a",
-  "head_subject": "docs(runbook): §7.46 main_touched 是一个常量，875 行全是 false"
+  "head_sha": "4303f786",
+  "head_subject": "docs(runbook): §7.47 台账没有 schema：37 个标签，11 个不到十行，6 个无人读"
  },
  "summary": {
-  "cycles": 877,
+  "cycles": 878,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10535,6 +10535,18 @@
    "n": 877,
    "run_id": "031001",
    "created_at": "2026-12-08T03:12:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 878,
+   "run_id": "032002",
+   "created_at": "2026-12-08T03:23:55+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

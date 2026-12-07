@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 877**
+- accepted / 总轮次：**11 / 878**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -899,6 +899,7 @@
 | 875 | `025001` | 2026-12-08T02:51:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | accepted release-engineering record, no perf variable: every row stores a tl_approval and a tl_signoff string, and no checker reads the second one. at 874 rows, tl_approval is empty in 79 and tl_signoff in 222. exactly one machine-checkable form exists, SIGNED:<proposal_id>, the signoff's tail equal to the row's own proposal_id, and only 87 of 874 rows have it, 80 of which also carry the matching APPROVED:<proposal_id> form of tl_approval, that form itself covering 616 rows. of the 11 accepted rows only 7 are SIGNED:<id>; the other four are prose that names no id at all, TL agent1: per-var approved = decode KV read strategy (...) acc 12/12 exact, suite 443 green, approved pre-construction: only lever with a measured path above the bar (...), the bare token APPROVED_ONE, and approved: only lever with a measured path above 1.03 (...). the writing side is three statements in record_ledger.py. :345 refuses to record an accepted row whose --tl-signoff is falsy; :354 collapses the whole string into "G5_review": bool(args.tl_signoff) if accepted else False; :386 copies the text into the row. the reading side is empty: grep -rn tl_signoff scripts/ hits only those three lines of record_ledger.py and never check_evidence.py. the signoff's entire effect on the release chain is therefore one boolean, non-empty passes, and nothing compares the text with the cycle's proposal, its id, or even to a fixed vocabulary, which is how an accepted row comes to be signed APPROVED_ONE. tl_approval is the same story, its 616 id-shaped rows being a human convention rather than an enforced form. this does not make the signoff optional, record_ledger does refuse an accepted row without one; it makes signed and signed-correctly two different questions. citing a cycle's approval means quoting the prose and saying it is prose, not claiming a checker verified that the TL approved a given id, and G5_review true only means --tl-signoff was non-empty. |
 | 876 | `030001-r2` | 2026-12-08T03:05:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_approved_perf_variable: all 11 perf lanes remain closed; the approved lane is a release-safety docs record (runbook 7.46 main_touched constant), so the round is rejected with no gate burned |
 | 877 | `031001` | 2026-12-08T03:12:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_approved_perf_variable: all 11 perf lanes remain closed; the approved lane is a release-safety docs record (runbook 7.47 ledger key-set census), so the round is rejected with no gate burned |
+| 878 | `032002` | 2026-12-08T03:23:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_approved_perf_variable: all 11 perf lanes remain closed; the approved lane is a release-safety docs record (runbook 7.48 agent label census), so the round is rejected with no gate burned |
 
 ## 读图规则
 
