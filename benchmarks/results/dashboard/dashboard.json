@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T02:36:04+0800",
+ "generated_at": "2026-12-08T02:41:44+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "53c59909",
-  "head_subject": "docs(runbook): §7.42 gate_artifact 只管目录与 cycle，文件名随便"
+  "head_sha": "9b4a7966",
+  "head_subject": "docs(runbook): §7.43 is_modern 是时钟字符串比较，18:00:02 之前的轮次免检 A0/A3/A4"
  },
  "summary": {
-  "cycles": 873,
+  "cycles": 874,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10487,6 +10487,18 @@
    "n": 873,
    "run_id": "023002",
    "created_at": "2026-12-08T02:36:03+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 874,
+   "run_id": "024001-r2",
+   "created_at": "2026-12-08T02:41:42+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
