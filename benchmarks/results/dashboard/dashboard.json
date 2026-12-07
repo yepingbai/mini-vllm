@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T09:38:40+0800",
+ "generated_at": "2026-12-07T09:42:25+0800",
  "git": {
-  "branch": "bench-dev-improved-092025-agent1",
-  "head_sha": "c51e1eb0",
-  "head_subject": "docs(runbook): key the lock step off the reason, not off acquired=false"
+  "branch": "bench-dev-improved-094002-r2-agent1",
+  "head_sha": "342df8b6",
+  "head_subject": "chore(ledger): record 092025 as a construction timeout"
  },
  "summary": {
-  "cycles": 796,
+  "cycles": 797,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9564,6 +9564,18 @@
    "run_id": "092025",
    "created_at": "2026-12-07T09:20:25+0800",
    "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 797,
+   "run_id": "094002-r2",
+   "created_at": "2026-12-07T09:40:02+0800",
+   "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
    "b1": null,

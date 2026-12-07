@@ -314,9 +314,9 @@ TL 回执：`SIGNED:<proposal_id>`。缺签名不 merge。
 把它作为 WARN 报出来（不是 ERROR），这是设计而非缺陷。要判断一轮是不是 timebox，
 看行的 `decision` 与 `failure_reasons`，不要看产物的 `decision`。
 
-这条失配在归档里不是五行，而是十六行——判据就是 `A52-ledger-artifact-decision` 的 WARN 行，按 run id 数一遍即可重算（`python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision` 今天是 16）：
+这条失配在归档里不是五行，而是十八行——判据就是 `A52-ledger-artifact-decision` 的 WARN 行，按 run id 数一遍即可重算（`python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision` 今天是 18）；下面两组 id 加起来必须正好等于这个数，多出来的行只能是新增的 timebox 轮：
 
-- 行的 `decision` 为 `timeout`、产物写 `rejected`：`015003`、`025204`、`040005`、`092522`、`100430`、`102101`、`121100`、`122004-r2`、`123004`、`130001-r2`、`164622`、`200137`、`212002-r2`（13 行，其中 `040005` 的产物连 `failure_reasons` 都缺，`A52` 照旧按动词对不上报出来）；
+- 行的 `decision` 为 `timeout`、产物写 `rejected`：`015003`、`025204`、`040005`、`075806`、`092025`、`092522`、`100430`、`102101`、`121100`、`122004-r2`、`123004`、`130001-r2`、`164622`、`200137`、`212002-r2`（15 行，其中 `040005` 的产物连 `failure_reasons` 都缺，`A52` 照旧按动词对不上报出来）；
 - 行的 `decision` 为 `inconclusive`、产物写 `rejected`：`000002`、`234625`、`235159`（3 行）。`inconclusive` 是上表三行之外的历史词汇，`B1-verdict` 的动词表同样没有它，所以这 3 行与 `timeout` 行是同一类失配，只是当年把“没测出来”写成了第四个词；剩下 6 行 `inconclusive` 分两种，`A52` 对它们都无话可说：`010008`、`015004`、`023005`、`025005` 四行的 `gate_artifact` 是 `null`（不引用任何产物），`022341`、`023149` 两行引用的 `benchmarks/results/gates/<run>/comparison.json` 确实存在，但那种产物里没有 `decision` 字段（只有布尔的 `passed`），而 `A52` 正是两边都得是字符串才比较（`scripts/check_evidence.py:5504` 读 `art.get("decision")`，`:5505` 任一侧不是字符串就跳过）。
 
 ---

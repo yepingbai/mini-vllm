@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-094002-r2-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T09:40:02+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/094002-r2/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "release-safety repair (one variable: the A52 census in §6.1). The paragraph tells the reader to recount A52 with `grep -c A52-ledger-artifact-decision` and then answers 16; the checker prints 18, because this session added two timebox rows (`075806` last round, `092025` the round before). The timeout group is now fifteen ids and the inconclusive group is still three, so 15+3=18. The paragraph now says eighteen, keeps the recompute command, states that the two groups must sum to it, and lists the two new ids in run-id order. No checker, artifact or ledger row edited; no file under mini_vllm/, no threshold, no golden case, no 评测口径.",
+ "perf_index": 1.0,
+ "proposal_id": "094002-r2-a52-census",
+ "provenance": null,
+ "reason": "release-safety repair: doc-only. RELEASE_STANDARD §6.1 is the paragraph that explains why a timebox row's `timeout` decision can disagree with the artifact's `rejected` without being an error, and it fixes the size of that set: \"不是五行，而是十六行\", with the recount command printed beside it. `python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision` prints 18 on today's archive. The two extra rows are this session's own timebox rounds: `075806` and `092025`, which filed `decision: \"timeout\"` against a `no_gate.json` that can only say `rejected`. The timeout group in the paragraph is therefore fifteen ids, not thirteen, and the inconclusive group is still the same three (`000002`, `234625`, `235159`), so 15 + 3 = 18 agrees with the checker line for line. The paragraph now says eighteen, keeps the command, adds the invariant that the two groups must sum to the printed count, and inserts the two new ids in run-id order. No artifact, ledger row or checker was touched. Doc-only, no inference path touched, perf_index 1.0",
+ "rounds": null,
+ "run_id": "094002-r2",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:094002-r2-a52-census",
+ "tl_signoff": "agent1 (TL)"
+}
