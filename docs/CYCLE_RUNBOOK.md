@@ -1494,6 +1494,32 @@ A10 的 docstring（`:438`）在散文里点名了 `124848`、`130141`，但代�
 也能写一句「Post-publish archive is N rows」而被机器只按一个整数核对。引用它时要当散文处理，
 不要把「A104 通过」读成「这段 notes 是对的」。
 
+### 7.45 `tl_signoff` 每一行都写，却没有一条臂读它
+
+账本有两列人工签字：`tl_approval` 与 `tl_signoff`。写这一节时 874 行，两者都是字符串，
+`tl_approval` 79 行为空、`tl_signoff` **222 行为空**。机器可核对的形态只有一种 ——
+`SIGNED:<proposal_id>`（`tl_signoff` 尾部等于该行自己的 `proposal_id`）：**874 行里只有 87 行**是这种形态，
+其中 80 行同时带着 `APPROVED:<proposal_id>` 形态的 `tl_approval`（`tl_approval` 那种形态共 616 行）。
+11 个 accepted 行里只有 7 行是 `SIGNED:<id>`；另外 4 行的签字是散文：
+`TL agent1: per-var approved = decode KV read strategy (...) acc 12/12 exact, suite 443 green ...`、
+`approved pre-construction: only lever with a measured path above the bar (...)`、`APPROVED_ONE`、
+`approved: only lever with a measured path above 1.03 (...)`。这些散文里**没有**行自己的 id。
+
+写入端只有三条语句：
+
+- `record_ledger.py:345` —— `if accepted and not args.tl_signoff:` 拒绝记录一个没有签字的 accepted 行；
+- `:354` —— `"G5_review": bool(args.tl_signoff) if accepted else False`，把整段签字**折成一个布尔**；
+- `:386` —— `"tl_signoff": args.tl_signoff`，把原文照抄进账本。
+
+**读取端是零。** `grep -rn tl_signoff scripts/` 只命中 `record_ledger.py` 这三行，
+`check_evidence.py` 里一次都没有出现。所以签字在发布链上的全部作用就是那一个布尔：
+非空即通过。至于签字写的是不是这一轮的提案、是不是同一个 id、是不是「APPROVED_ONE」这四个字母，
+没有任何东西去比对。`tl_approval` 同理（它的 616 行 id 形态是人为约定，不是被强制的）。
+
+这不是说签字可以随便写 —— `record_ledger.py` 确实会因为没有签字而拒绝 accepted —— 而是说
+「签了」与「签对了」之间没有检查。引用某一轮的人工批准时，要引用签字原文并说明它是散文，
+不要写成「检查器已验证 TL 批准了 <id>」；`G5_review: true` 只能读成「当时 `--tl-signoff` 非空」。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
