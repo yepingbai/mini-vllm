@@ -109,8 +109,9 @@ main                         ← 人工 release only；自动化永不直接写
 
 - 调度器每 10 分钟投递一次周期任务。
 - 周期预算：取证/提案 ≤ 3 min，TL 裁决 ≤ 1 min，施工 ≤ 4 min，门禁 ≤ 4 min。
-- 超出预算时：保留分支和中间结果，标记 `status=timeout`，不合入。
-- 若上一周期仍持锁，本周期**不启动**，记录 `skipped:lock_busy` 后退出。
+- 超出预算时：保留分支和中间结果，不合入。台账行写 `decision: "timeout"`，产物（`no_gate.json`）的 `decision` 仍写 `rejected`，超时只体现在 `failure_reasons: ["construction_timeout"]`
+  （`RELEASE_STANDARD.md:305-310` 的对照表；实例 `075806`：行 `timeout`、产物 `rejected`、两边都有 `construction_timeout`）。行和产物里都没有 `status` 字段——按 `status=timeout` 去找只会扑空。
+- 若上一周期仍持锁，本周期**不启动**，输出 `cycle skipped: lock_busy` 后退出（`CYCLE_RUNBOOK.md:33`）。
   这是有意为之：并发跑 benchmark 的数字不可信。
 
 ## 9. 成功与失败的定义
