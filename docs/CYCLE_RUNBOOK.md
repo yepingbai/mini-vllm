@@ -227,6 +227,32 @@ python scripts/cycle_guard.py release --run-id <run_id>
 `python scripts/prelease_publish.py --check` 都会以 exit 1 报 `stale: <path>` 并指名文件。
 `--check` 全程只读（看板渲染到临时目录、登记表只在内存里重建），可以在任意分支上跑。
 
+### 7.1 push 之后必须验"真的落地了"
+
+上面那段序列停在 `git push origin prerelease`，但 **push 成功不等于发布落地**：
+`python scripts/check_release_state.py`（默认 `--ref origin/prerelease`）才是 go/no-go，
+而它在 `docs/` 里此前一次都没被提起过。它的用法是**两段式**：
+
+- push **之前**跑，它会以 exit 1 报
+  `origin/prerelease lacks benchmarks/ledger/<run_id>.json -- publish push not landed yet?`
+  （`scripts/check_release_state.py:216-217`）——这是"可以 push 了"的信号，不是错误；
+- push **之后**再跑，要的是 `"ok": true` 与 `"problems": []`。若此时报
+  `origin/prerelease dashboard accepted=<remote> is stale vs local <printed>`（`:219-220`），
+  说明 commit 到了但派生看板没跟上——正是上一段 `--check` 想防的那种漏提交。
+
+它做的是**重新推导**而不是相信行里的数：用 `benchmarks/make_dashboard.py` 的 `accepted_cycle`
+重算 in-accepted 集合与累计链，再和 `versions/vNNN/manifest.json`、看板 summary、以及
+`origin/prerelease` 上的同名文件逐一比；`perf_index` 还会从该行自己的 `metrics` 按门禁公式
+（几何平均三个 case 比值）重算一遍，`accuracy` 要 12/12 的干净横扫。所以它证明的是"各产物彼此
+一致"，不是"数字为真"——同源生成的产物可以一起被改得自洽（模块 docstring `:1-24` 把这条边界
+写明了）。它全程只读，可以在任意分支上跑（报告里回显当前 `branch`，只报不断言）。
+
+一个坑：`--run-id` **不填**时取的是 `benchmarks/ledger/` 里 `created_at` 最大的那一行
+（`:112-116`），不是"你刚记的这轮"，也不是 run id 最大的那轮。本仓常态是多个 actor 交错推，
+`created_at` 相同的行也可能出现，所以想验本轮就显式传 `--run-id <run_id>`；不传时先看报告里的
+`"run_id"` 到底是哪一轮再下结论。`--ref` 读不到远程时会报
+`cannot read origin/prerelease (git fetch first)`（`:215`），先 fetch 再跑。
+
 给用户一行汇报（格式见 `TEAM_PROTOCOL.md` §7）。
 
 ---

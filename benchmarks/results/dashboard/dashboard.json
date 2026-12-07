@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T19:11:39+0800",
+ "generated_at": "2026-12-07T19:21:45+0800",
  "git": {
-  "branch": "bench-dev-improved-191007-agent1",
-  "head_sha": "b04868d8",
-  "head_subject": "docs(release): §4.1 写明样本地板的规则编号 G4-FLOOR-1 不是失败原因"
+  "branch": "bench-dev-improved-192012-agent1",
+  "head_sha": "fa11b21b",
+  "head_subject": "docs(runbook): §1 补 start 被拒时的退锁（lock_warning）与退出码"
  },
  "summary": {
-  "cycles": 829,
+  "cycles": 830,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9959,6 +9959,18 @@
    "n": 829,
    "run_id": "191007",
    "created_at": "2026-12-07T19:10:07+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 830,
+   "run_id": "192012",
+   "created_at": "2026-12-07T19:20:12+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
