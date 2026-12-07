@@ -1339,6 +1339,38 @@ benchmarks/results/gates/aa_calibration/summary.json」）。
 那个落地提交，并把构造提交与发布提交都算进来；`candidate_changed_files: []` 表示「没有源码改动」，
 不是「不知道」。
 
+### 7.40 账本没有 `passed` 字段，`dirty` 只在 `comparison.json` 里被一条臂读
+
+账本的判决键只有 `decision`：869 行里 `rejected` 832、`timeout` 17、`inconclusive` 9、`accepted` 11。
+**没有任何一行在顶层带 `passed`** —— 868 个文件里能 grep 到 `passed` 字符串，那是嵌套的
+`accuracy.passed` / `test_suite.passed`（只有 4 行有 `test_suite`），不是本轮的判决。
+`record_ledger.py` 的 entry（26 键）里没有这个键，所以「这轮过没过」要到 `decision` 里读，或者回到
+`comparison.json` 的顶层布尔。
+
+`comparison.json` 侧：69 个目录带 `candidate` 块，69 个都有布尔 `dirty`（66 个 `false`、3 个 `true`），
+顶层 `passed` 只有 4 个为 `true` —— 正是 4 个被接受的 gated 轮：`091641`（`perf_index 1.1659`）、
+`033005`（`1.0995`）、`082254`（`1.0480`）、`172002`（`1.0436`），四个的 `dirty` 都是 `false`。
+
+三个 `dirty: true` 的轮是 `114004`、`200739`、`231304`，三个 `passed` 都是 `false`，`perf_index` 分别
+`0.9921`、`1.0274`、`1.0177` —— **都低于 1.03**。也就是说 `candidate_worktree_dirty` 从来没有成为过一次
+判决的唯一理由：这三轮的实测数字自己就过不了线。这条横幅的真正价值是「脏树从没被放过去」，而不是
+「它拦下过一轮」。
+
+`run_gate.py` 的取样与记账是分开的：`:580` 用 `git status --porcelain` 的非空与否算出 `candidate_dirty`，
+写进 `candidate.dirty`；但 `candidate_worktree_dirty` 是在**全部 4 轮跑完之后**才
+（`:718-719`）追加进 `comparison["failure_reasons"]` 的。所以一棵脏树不会提前中止 —— 它照样烧掉整轮门禁、
+照样产出 `metrics` 与 `rounds`，最后只在理由列表里多一行。账本里拿到这条理由的正是那 3 行
+（`failure_reasons` 含 `candidate_worktree_dirty` 的行数 = 3）：**布尔判决不过去，理由字符串过去了**。
+
+读这个布尔的只有 A156（`check_evidence.py:13629-13690`），它只扫 `benchmarks/results/gates/*/comparison.json`，
+判据是「`dirty: true` 且 `passed: true` 才报 `A156-dirty-candidate-verdict`」，`dirty` 不是布尔就跳过。
+账本里的 `candidate.dirty` 没有任何臂读：102 行带 `candidate` 块，其中 33 行连 `comparison.json` 都没有
+（`gate_artifact` 为 `null`、`kind` 也为 `null` 的老行），却照样写着 `dirty: false` —— 这个 `false` 没有见证。
+
+计数规则：引用「这轮过了没有」时用 `decision`，不要假设账本有 `passed`；引用 `dirty` 时必须说明是
+`comparison.json` 的顶层布尔（69 个目录）还是账本里的 `candidate.dirty`（102 行，33 行无对应产物），
+两者不是同一个证据面。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

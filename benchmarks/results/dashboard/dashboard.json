@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T01:52:03+0800",
+ "generated_at": "2026-12-08T02:01:57+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "25a70df0",
-  "head_subject": "docs(runbook): §7.38 errata 是账本唯一改口机制，但没有任何检查读它"
+  "head_sha": "16db047b",
+  "head_subject": "docs(runbook): §7.39 changed_files 是手写子集，A6 只核存在性"
  },
  "summary": {
-  "cycles": 869,
+  "cycles": 870,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10439,6 +10439,18 @@
    "n": 869,
    "run_id": "015005",
    "created_at": "2026-12-08T01:52:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 870,
+   "run_id": "020001-r2",
+   "created_at": "2026-12-08T02:01:56+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
