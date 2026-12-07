@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T02:23:03+0800",
+ "generated_at": "2026-12-08T02:36:04+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "bdda2ef1",
-  "head_subject": "docs(runbook): §7.41 reason 有两份手打副本，账本 97 行是空串"
+  "head_sha": "53c59909",
+  "head_subject": "docs(runbook): §7.42 gate_artifact 只管目录与 cycle，文件名随便"
  },
  "summary": {
-  "cycles": 872,
+  "cycles": 873,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10475,6 +10475,18 @@
    "n": 872,
    "run_id": "022002",
    "created_at": "2026-12-08T02:23:02+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 873,
+   "run_id": "023002",
+   "created_at": "2026-12-08T02:36:03+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

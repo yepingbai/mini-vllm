@@ -1433,6 +1433,38 @@ A10 的 docstring（`:438`）在散文里点名了 `124848`、`130141`，但代�
 计数规则：引用「这一轮的门禁产物」时要打开指针，别假设它以 `no_gate.json` / `comparison.json` 结尾；
 6 行的指针是 `proposals_decision.json`；2 行指 `/tmp` 且已失效，要引用请用归档里的同名副本，并说明指针是坏的。
 
+### 7.43 `is_modern` 是时钟字符串比较：18:00:02 之前的所有轮次都免检 A0/A3/A4
+
+`is_modern(cyc)`（`check_evidence.py:168-176`）的全部判据是
+`cyc.isdigit() and cyc >= GEN2`，而 `GEN2 = "180002"`（`:47`）—— 一个**时钟**。字符串比较下
+`"033005" >= "180002"` 为假、`"172002" >= "180002"` 也为假，所以它不是「第二代 schema」的分界，
+而是「18:00:02 之后」的分界。账本 872 行里只有 **203 行**的 id 落在这条线之后；`benchmarks/results/gates/`
+的 837 个目录里 **203 个 modern、526 个 pre-schema**（其余是 `135001-r2` 这类非数字名）。
+69 个 `comparison.json` 目录只有 **6 个** modern。11 个 accepted 轮里只有 `172002` 一个在这条线之后，
+`011820`、`031005`、`033005`、`040006`、`042006`、`044012`、`081008`、`082254`、`091641` 全部被当成 pre-schema。
+
+这条线的后果集中在 `check_dir`（`:200-237`）：
+
+- `A0-no-evidence`（目录里既没有 `no_gate.json` 也没有 `gate.json` 就 ERROR）在 pre-schema 目录上
+  **直接 `return False`** —— 797 个非 modern 目录里，删掉证据文件不会报错，只会被「跳过」。
+- `A3-required`（`REQUIRED` 八个键必须齐）和 `A4-reason`（`reason` 必须非空）都在 `if era:` 里面，
+  而 `era = modern or schema_era`。所以那 9 个 accepted 的时钟 id 从来没有被 A3/A4 检查过。
+
+**可以直接复现**：`python3 scripts/check_evidence.py benchmarks/results/gates/033005` 打印
+`scanned 0 evidence dir(s); skipped 0 pre-None dir(s)` 并 `RESULT: PASS` —— 具名给一个 pre-schema 目录时，
+`run()` 走的是 `elif is_modern(basename)` 为假、于是展开子目录的分支（`:28935-28942`），
+而这个目录没有子目录，`dirs` 空，于是什么都没扫也照样 PASS。全量扫描时同一目录会因为 `is_modern` 为假
+被 `check_dir` 静默跳过（全量是 `scanned 796 evidence dir(s)`，目录总数 837）。
+
+另外 `REQUIRED` 这个八元组描述的其实是**产物**形状，不是账本行形状：账本 872 行里
+`cycle` 1 行、`changed_files` 10 行、`timed_path_untouched` 3 行、`test_suite` 4 行
+（id 存在 `run_id` 里，判决存在 `decision` 里）。A3 只在 `check_dir` 里对着 `no_gate.json`/`gate.json`
+跑，账本行不参与 —— 两边同名不同义。
+
+计数规则：说「某一轮通过了 A0/A3/A4」之前先看它的 id 是否 `>= "180002"`；说「归档整体被检查过」时要说清
+`scanned 796 of 837`，并且 pre-schema 目录只是被跳过而不是被验证。要验证一个 pre-schema 目录，
+必须显式指到文件（`.../no_gate.json`）或整个根，具名目录会被展开成空集。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
