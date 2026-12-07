@@ -559,6 +559,47 @@ candidate 比昨天 RESULTS.md 里的 baseline"；`SCHEDULED_CYCLE_PROMPT.md:195
 - 现场核对：`python -c "import json;print(len(json.load(open('benchmarks/results/versions/v011/manifest.json'))))"`
   → 22；把上面四个键加进去才对得上 `:523-544` 的字典。
 
+### 7.14 `release:` 主题有两种形态，075006 的落地普查只认第一种
+
+`benchmarks/results/gates/075006/nonperf_landing_inventory.py` 的关联逻辑是
+`git log --format=%h\t%s prerelease`（`:24-25`）→ 每行取主题（`:27-30`）：
+
+    m = re.match(r"release: (\S+)", subj)      # :28
+    by_run.setdefault(m.group(1), []).append((sha, subj))
+
+也就是把主题里**第一个词**当 run_id，再拿它去 join `benchmarks/ledger/<run_id>.json`（`:38`、`:43`）。
+但 prerelease 上的 `release:` 提交有两种形态：
+
+| 形态 | 例 | 今天条数 |
+| --- | --- | --- |
+| `release: <run_id> <摘要> (rejected cycle, no gate)` | `c71cb77b` → `161533` | 13 |
+| `release: land <run_id> <摘要> (rejected cycle, no gate)` | `998f4424` → `135205` | 3 |
+
+第二种被 `:28` 读成 run_id=`land`，三条提交塌进同一个键，而台账里没有 `land.json`，于是
+`by_run.get(run, [])`（`:43`）对这三轮恒为空——它们在普查结果里彻底不出现，连
+`summary.rows_with_release_commit` 也少 3。实测：`prerelease` 1735 条提交里有 **16 条 `release:` 提交**（普通形态 13 条 + `land` 形态 3 条，
+共 16 个真实 run_id）；普通形态关联到 13 行 ledger（其中 12 行改到计时路径），`land` 形态一行也没
+关联上。
+
+漏掉的三轮中有两轮真的改了计时路径，所以 `docs/PROPOSAL_NON_PERF_LANDING.md` §1 的表格少了两行：
+
+| run | 提交 | 改到的源码 | ledger |
+| --- | --- | --- | --- |
+| 135205 | `998f4424` | `mini_vllm/layers/sampler.py` | 无 kind / rejected（`reason` 160 字符） |
+| 140001 | `06c636aa` | `mini_vllm/engine/model_runner.py` | 无 kind / rejected（`reason` 203 字符） |
+
+第三轮 `141216`（`b2668c48`）只动 docs 与派生产物，不算源码落地。按两种形态一起数，
+“不烧门禁就改源码”的存量是 **14 次**（不是 12），`kind` 缺失的是 **5 行**
+（`135205`/`140001`/`141216`/`142146`/`143001`），不是 2 行。
+
+还有第二个分母陷阱：`summary.ledger_rows_scanned` 不是台账行数。脚本先跳过所有门禁行
+（`:39-41` 的 `if kind == "gate_comparison": continue`），所以今天 843 个 ledger 文件里它只数
+**783** 行（差额 60 行是 `kind: gate_comparison`）。引用该文件的三个数字时必须同时说明
+「哪一天的快照」和「分母是非门禁行」。
+
+复现时把 `:28` 换成 `re.match(r"release: (?:land )?(\S+)", subj)` 即可；**不要**重跑原脚本覆盖
+已归档的 `nonperf_landing_inventory.json`（`json.dump` 直接写回该路径，见脚本末尾）。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
