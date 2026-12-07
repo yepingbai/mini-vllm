@@ -265,6 +265,26 @@ perf_index = ( (T_b1_cand/T_b1_base) *
 而不是“少一轮就少算一轮”（`:436-443`，代码注释写明 missing rounds fail closed）。`--no-consistency` 是这两条
 唯一的出口，它会把 `config.consistency.enabled` 记成 `false`，所以产物自己就能说明这条检查没生效。
 
+`--accuracy` 这条支路有两个失败词，文档此前只认得 `accuracy_failed`（`SCHEDULED_CYCLE_PROMPT.md:125`）：
+`accuracy_failed` 是 `benchmarks/check_accuracy.py` 退出码非 0（`scripts/run_gate.py:772-773`，12/12 与
+`token_agreement` 不达标都在里面——脚本自己到 `check_accuracy.py:191` 才 `SystemExit(1)`，而 `:183-185`
+早就把 payload 写进 `--out`）；`accuracy_missing` 是**退出码 0 但 `--out` 上没有文件**（`:774-775`）。
+后一种不是“精度没测出来”的实验结果，而是竞态的保护：既然 `:185` 先写盘、`:191` 才判失败，rc=0 时文件
+必然写过，能丢只剩一个原因——同一个 `--out` 目录被别的进程清掉。门禁自己在 `:757` 就会 `unlink` 这个
+`accuracy.json`（`:752-756` 的注释写明：复用 `--out` 目录时上一轮的 `passed: true` 会变成这一轮从未
+跑过的绿灯），于是两个共用 `--out` 的门禁可以在“A 已写完、A 还没检查”的窗口里互删，谁先看谁拿
+`accuracy_missing`。所以每轮必须给自己独占的 `--out`（`SCHEDULED_CYCLE_PROMPT.md:19` 的
+`/tmp/gate_$(date +%H%M%S)` 就是干这个的），这也是 `accuracy_missing` 只能靠“别共用目录”避免、不能靠
+重测去修的原因。
+
+还有一个读产物的坑：门禁**不读**精度数字。它只在 `:770-771` 把 `accuracy.json` 原样绑进
+`comparison.accuracy`，判 `passed` 用的是 check_accuracy.py 的退出码和 `failure_reasons`；`accuracy`
+这个 key 在 `:645` 先被初始化为 `null`，所以不传 `--accuracy`、`accuracy_failed`、`accuracy_missing`
+三种情况在产物上长得一样（都是 `null`），差别只在 `failure_reasons` 里有没有那两个词。按
+`benchmarks/results/gates/*/comparison.json` 的 `accuracy` 是否为 `null` 直接计数（本轮数到 69 份里
+2 份为 `null`）就能看出：`passed: true` 加 `accuracy: null` 的组合意味着**这一轮根本没验 G2**，
+看精度必须确认 `accuracy.total == 12`（§3.2），而不是看绿灯。
+
 **验收函数必须随测量一起落盘**（144001 起）：`comparison.json` 的 `config` 会原样记录上表所有阈值（`min_perf_index`、`max_cv`、`sentinel_min_ratio`、`sentinel_max_cv`、`floors`、`consistency{enabled,rule,threshold}`、`burn_in`、`cooldown`、`golden`、`accuracy`），并新增 `provenance{argv,gate_script_sha256,python_version,torch_version,platform,cpu_count}`；`record_ledger.py` 的条目同时带上 `kind`、`config`、`rounds`、`model{path,sha256}` 与 `gate_artifact`。原因：此前阈值只存在于此表和命令行里，`--sentinel-cases` 之外的覆盖在产物中完全不可见——例如 ledger `011820` 是 accepted，但其 `decode_b8` 两侧 CV 为 0.128/0.115（>0.08 默认），仅凭 `reason` 里一句话声称它是 sentinel 案例；`023005` 的措辞引用“所有 round >1.0”，而实际生效的是 median 规则（1.0515 通过）。`decide()` 是只写不读，记录项不参与判定，因此不改变任何一轮结论。
 
 这条记录的边界要说清：`rounds`/`config` 是 `144001` 才有的，因此 `144001` 之前落地的版本在归档里**没有逐轮数字**，只有版本快照 `cases` 里的三个比值。按各版本快照里归档的那一行 ledger（`versions/vNNN/ledger.jsonl`；`versions/index.json` 本身不含 `rounds`/`config` 字段）：11 个已落地版本里带 `rounds` 的是 `172002`、`091641`、`033005`、`082254` 四个，其余七个（`20261130-004831`、`011820`、`031005`、`040006`、`042006`、`044012`、`081008`）都是这两个字段整体缺席（读作 `null`）。也就是说这七个版本的 `median(round perf_index) > 1.0` 无法从归档重算——能重算的只有 `perf_index` 本身与三个 case 比值（`perf_index` 等于这三者的几何平均，已逐版核对）。引用它们的"4 轮一致"时必须标成不可复算，而不是当作已验证的逐轮证据。
