@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T19:07:16+0800",
+ "generated_at": "2026-12-07T19:11:39+0800",
  "git": {
-  "branch": "bench-dev-improved-190612-agent1",
-  "head_sha": "e17fae71",
-  "head_subject": "docs(team): §4 把 perf 与 bench 两种提交分开，并给出实测前缀分布"
+  "branch": "bench-dev-improved-191007-agent1",
+  "head_sha": "b04868d8",
+  "head_subject": "docs(release): §4.1 写明样本地板的规则编号 G4-FLOOR-1 不是失败原因"
  },
  "summary": {
-  "cycles": 828,
+  "cycles": 829,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9947,6 +9947,18 @@
    "n": 828,
    "run_id": "190612",
    "created_at": "2026-12-07T19:06:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 829,
+   "run_id": "191007",
+   "created_at": "2026-12-07T19:10:07+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

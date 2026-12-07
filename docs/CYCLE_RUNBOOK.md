@@ -40,6 +40,22 @@ python scripts/cycle_guard.py start --agent agent1
     结束并报告，由人处理。
   - 其余（`missing_prerelease_branch`/`missing_origin_prerelease`/`run_id_exhausted`/`bootstrap_failed`）：
     是环境或参数问题，不是"跳过本轮"，把 payload 原样报告给人。
+- **拒绝路径会先退锁，退不掉就多一个 `lock_warning` 键**：`dirty_worktree`、`run_id_exhausted`、
+  `bootstrap_failed` 三条都是**拿到锁之后**才发现要拒绝，所以 `start` 会把自己刚拿到的锁退回去
+  （`_release_failed_start()` → `release_checked(None)`，`scripts/cycle_guard.py:196-199`、`:130-166`）。
+  退锁失败时 payload 会多出 `lock_warning`（`:305`/`:318`/`:325` 三个 emit 点），内容是
+  `{"released": false, "reason": ..., "holder": ..., "restored": ...}`，`reason` 只可能是三种：
+  `detach_failed`（锁目录 rename 失败，`:94-95`）、`run_id_mismatch`（退锁时锁里已经出现别人的
+  `owner.json`，`:157`）、`owner_unverifiable`；`restored: false` 表示锁没能放回原名，另有 `held_as`
+  指出它被藏到了哪个临时名下。两个 base 拒绝（`missing_prerelease_branch`/`missing_origin_prerelease`）
+  是在 `acquire()` **之前**返回的（`:281`、`:233-235`），既不拿锁也不建分支，所以它们永远不会带
+  `lock_warning`。看到 `lock_warning` 先 `status` 确认锁还在不在，别直接开下一轮——否则下一轮会拿到
+  `lock_busy`，而"上一轮明明被拒绝了"这件事只写在这一个键里。
+- **退出码**：`start` 只有 `lock_busy` 返回 **0**（"跳过"不是失败，`:290-292`），其余拒绝一律非 0
+  （`dirty_worktree` 是 `return 1`，`run_id_exhausted` 与两个 base 拒绝是 `sys.exit(1)`，
+  `bootstrap_failed` 是 `return 1`）。`:273-281` 的 docstring 把理由写死了：这里若用裸 `return`，
+  被拒绝的 `start` 会以 0 退出，而用 `&&` 串起来的后续步骤就会在一个根本没切出来的分支上继续跑。
+  所以判断"这轮到底开没开"要同时看退出码和 `acquired`，别只信其中一个。
 - 锁有 **30 分钟 TTL**（`start` 的 `--ttl-min` 默认 30，`scripts/cycle_guard.py:471`；`start` payload 里回显的
   `lock_ttl_min` 就是它，age 按锁目录 mtime 算，`:64-68`）。**过期不是拒绝，是被下一个人拿走**：`acquire()`
   看到 `age > ttl*60` 就把锁目录改名成 `stale-<ts>` 再删掉，然后继续 `mkdir`（`:174-191`），原持有者
