@@ -2494,6 +2494,83 @@ reason_short = reason[:150] + ("…" if len(reason) > 150 else "")
   （§7.65 的 `n`）。
 - 唯一不带 `HHMMSS` 形状的是 `20261130-004831`（v001，898 行里 1 行），它是带日期的历史写法，
   按 id 排序时会被排到 `0xxxxx` 后面，仍必须按 `created_at` 读。
+### 7.70 live 载荷的 `cases` 块有 6 个键，A25 只对齐 2 个：`ratio` 是方向敏感的，`cv` 是跨边取大
+
+`benchmarks/results/dashboard/live-cycles-data.js` 每行带一个 `cases` 块，页面靠它画三个赛道的
+base→cand。这个块**在台账里不存在**：899 行的 `ledger/*.json` 里带 `cases` 键的是 **0 行**，块是
+生成器里的 JS 归一化函数现算的（`make_live_cycles.py:281-302`），从 `metrics.<case>.<side>` 读值。
+
+**结构（899 行实测）**：每一行都恰好是 `decode_b1` / `decode_b8` / `prefill_512` 三个 case，每个 case
+恰好 6 个键 `{label, kind, baseline, candidate, ratio, cv}`（`make_live_cycles.py:302`），无一例外。
+`label` 和 `kind` 是常量：全表只有 3 个 label（`B1 decode`、`B8 decode`、`prefill 512 TTFT`）和 3 个
+kind（两个 `tok_s`、一个 `ttft`），来源是内嵌的 `CASES` 表（`make_live_cycles.py:244-246`），不是行上的
+数据。也就是说 899×3×2 = 5394 个字符串格全是复制品。
+
+**对齐面（`scripts/check_evidence.py`）**：读这份载荷的只有两个 arm，A25 和 A38。
+
+- A25（`:2922-2950`）逐 case 只比 `baseline` / `candidate` 两个格——`_a23_metric` 取
+  `metrics.<case>.<side>.primary_tok_s`，tok_s 缺值时回落到 `out_tok_s`（`:2930-2936`、`:28176-28183`）。
+  此外它比 `perf_index`、`accuracy.exact/total`、`run_id`、`created_at`、`decision`、`proposal_id`。
+- A38（`:4256+`）比 `accepted`、`stamp`、`cumulative`（`:4330-4358`）。
+
+**没有任何 arm 读 live 载荷里的 `ratio`、`cv`、`kind`、`label`**。注意别把它和另外两个 arm 混起来：
+A13 读的是版本 bundle 的 `manifest.json` 里同名的 `cases.<case>.ratio`（`:1194-1201`），A31 读的是静态
+`index.html` 的 max CV 列（`:3478-3599`）——两者都不看这份 JS。
+
+**`ratio` 的方向**（`make_live_cycles.py:291,296`）：两个 decode 格用 `block.ratio_tok_s`，prefill 格用
+`block.ratio_ttft_base_over_candidate`，即 **tok_s 是 cand/base、ttft 是 base/cand（越小越好所以要倒过来）**。
+实测 264 个非空格：与台账的对应 `ratio_*` 键 **264/264 相等**（1e-12 内，无一格需要走 `:296-297` 的
+`baseline/candidate` 兜底）。用“统一 cand/base”去复算会**错掉全部 88 个 prefill 格**，例如
+`20261130-004831` 存的是 `1.015615`，cand/base 算出 `0.984625`；`010008` 是 `0.982641` vs `1.017665`。
+
+**`cv` 的口径**（`make_live_cycles.py:290,295,299-301`）：单个 case 的 `cv` 是**该 case 两边
+(baseline, candidate) 的 CV 取大**，行级 `cv_max` 再对三个 case 取大。实测 **264/264** 个 case 格符合
+跨边取大，**88/88** 行符合跨 case 取大。谁贡献行级最大值是可变的：`decode_b1` 60 行、`decode_b8` 14 行、
+`prefill_512` 14 行——所以“拿 b8 的 cv 当 cv_max”会错 74 行。
+
+**空值只有两种形态**（计数规则：一份载荷 = 899 行 → 3×899 = 2697 个 case 格）：
+
+| 形态 | 行数 | 格数 | 构成 |
+|---|---|---|---|
+| 三格全 null | 811 | 2433 | 从没跑过门禁的行 |
+| 三格全有值 | 88 | 264 | rejected 71 + accepted 11 + inconclusive 6 |
+
+没有“部分空”的格（例如 baseline 有值而 candidate 为空），0 例；三个 case 的 `baseline/candidate/ratio/cv`
+四个格是**同生同灭**的。`primary_tok_s → out_tok_s` 的回落在这 88 行的 528 次读数里**一次都没用到**，
+即该兜底在今天的归档上是死代码（但 A25 用同一套回落规则，所以真出现也能对齐）。
+
+计数命令（一份载荷、一份台账）：
+
+```python
+import json, os, collections
+t = open("benchmarks/results/dashboard/live-cycles-data.js", encoding="utf-8").read()
+i = t.find("window.__CYCLES__")
+d = json.JSONDecoder().raw_decode(t[t.find("{", i):])[0]
+rows = d["cycles"]                                    # 899
+led = {}
+for fn in os.listdir("benchmarks/ledger"):
+    if fn.endswith(".json"):
+        j = json.load(open("benchmarks/ledger/" + fn, encoding="utf-8")); led[j["run_id"]] = j
+nulls = collections.Counter(); ratio = collections.Counter(); cv = collections.Counter()
+for r in rows:
+    for c, b in r["cases"].items():
+        nulls[(b["baseline"] is None, b["candidate"] is None,
+               b["ratio"] is None, b["cv"] is None)] += 1
+        if b["ratio"] is None: continue
+        blk = (led[r["run_id"]].get("metrics") or {}).get(c) or {}
+        key = "ratio_tok_s" if b["kind"] == "tok_s" else "ratio_ttft_base_over_candidate"
+        ratio[abs(blk[key] - b["ratio"]) <= 1e-12 * max(1, abs(blk[key]))] += 1
+        cv["cases"] += 1
+print(nulls)   # {(True,True,True,True): 2433, (False,False,False,False): 264}
+print(ratio)   # {True: 264}
+assert "cases" not in led[rows[0]["run_id"]]           # 台账不带 cases，0/899
+```
+
+脆弱点：A25 把 `cases` 当“行自己写的东西”来对齐，但 `cases` 是生成器算的，`ratio`/`cv` 又没人复核。
+若生成器把 prefill 的比值方向写反（cand/base 而不是 base/cand），页面会把“变快”标成“变慢”，而
+A25 照样全绿——它只读 `baseline`/`candidate`，两个数没被这条规则碰过。改方向必须靠人工看
+`ratio_ttft_base_over_candidate` 这个键名，或者在 §7.70 这样的普查里重新算一遍。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

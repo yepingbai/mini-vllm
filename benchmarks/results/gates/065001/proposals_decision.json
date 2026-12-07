@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "065001",
+  "id": "live-cases-block-ratio-direction-cv-max",
+  "note": "live payload cases: 6 keys per case, only baseline/candidate aligned by A25; ratio is direction-sensitive (prefill = base/cand) and cv is max over both sides then over cases"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "f6d8e898",
+ "branch": "bench-dev-improved-065001-agent1",
+ "cycle": "065001",
+ "decision": "rejected",
+ "filed": [
+  "live-cases-block-ratio-direction-cv-max",
+  "live-cases-block-ratio-direction-cv-max-w2",
+  "live-cases-block-ratio-direction-cv-max-w3",
+  "live-cases-block-ratio-direction-cv-max-w4",
+  "live-cases-block-ratio-direction-cv-max-w5",
+  "live-cases-block-ratio-direction-cv-max-w6",
+  "live-cases-block-ratio-direction-cv-max-w7",
+  "live-cases-block-ratio-direction-cv-max-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/065001/proposals.json",
+ "run_id": "065001"
+}
