@@ -2424,6 +2424,32 @@ reason_short = reason[:150] + ("…" if len(reason) > 150 else "")
   `release-safety record: no perf lane is open`）在表里完整显示——同一列里既有一眼读懂的
   一句话，也有被切成半句的两千字，看板上两者长得一样。
 
+### 7.67 `ledger-index.json` 只有四个键：顺序逐位比、`count`/`gate` 比数值，`generated_at` 没人读
+
+`benchmarks/results/dashboard/ledger-index.json` 是看板那套产物里唯一的"台账清单"，实测四个键：
+
+```
+{"count": 896, "gate": 1.03, "generated_at": "2026-12-08T06:11:03+0800", "runs": [...]}
+```
+
+`runs` 是 896 个 `run_id`，顺序**逐位等于** `created_at` 再 `run_id` 的排序（与 §7.65 的
+`n` 同一个排序键，实测 0 处不一致、无重复 id）；`count` 是自报行数（896，与账本一致）；
+`gate` 是 1.03。校验只有一条 **A26**（`scripts/check_evidence.py:2975-3043`）：
+
+- `:3007-3023` 先把账本按 `(created_at, run_id)` 排好，然后**按下标逐位**比 `runs[i]`；
+  下标错位就是 ERROR —— 但每轮最多报 3 条 `runs[i]` 差异（`id_bad < 3`），中间插入一行会让
+  后面所有位置全部错位，而报出来的只有前三条加一条长度差。
+- `:3026` 用 `_a22_num(index.get("count"))` 比 `len(found)`，`:3030` 比 `gate == BAR`——
+  两者都走数值强制，所以 `"896"` 这种字符串也过。
+- **`generated_at` 从头到尾没被读。** 这个字段是唯一的时间戳证据（发布时写的），但一条臂都不拿它
+  跟账本最新行的 `created_at` 比，所以一份 `runs` 正确、头部时间戳过期的索引照样 PASS。本轮实测
+  它是 `06:11:03`，比最新账本行 `061001-r2` 的 `06:11:00` 晚 3 秒——这是"当下对得上"，不是
+  "有检查保证它永远对得上"。
+- `:2978` 文件不存在直接 `return`：A26 没有"缺文件"这条错误，索引是整个看板产物里**缺席也不报**
+  的那一件（`dashboard.json`、`index.html` 都有别的臂盯着）。
+
+引用规矩：`ledger-index.json` 能回答"账本里有哪些 run_id、第几名是谁"，**不能**回答"这份索引是
+什么时候生成的"以及"行的决策/数值"——它一个决策字段都没有，要这些回账本或 `dashboard.json`。
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
