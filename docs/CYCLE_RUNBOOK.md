@@ -1304,6 +1304,41 @@ benchmarks/results/gates/aa_calibration/summary.json」）。
 插 `errata`」两件事；引用某行的 `reason`/`notes` 前先看该行有没有 `errata`，有就两段一起读，并且知道
 没有脚本会把两者合起来判。
 
+### 7.39 `changed_files` 是手写子集，不是提交的文件表
+
+`changed_files` 看起来像「这一轮改了哪些文件」，实际是**手写的那几个**。866 行里只有 10 行带这个键，
+另有 2 行只带 `changed_files_note`（其中 `113627` 根本没有 `changed_files`），3 行带
+`candidate_changed_files`。
+
+三个字段三个意思：
+
+- `changed_files`：本轮手写的文件，含自己的账本行与 `benchmarks/results/gates/<run>/` 产物；**不含**发布生成物。
+- `candidate_changed_files`：候选侧源码的**子集**。`232002` 是 `mini_vllm/server/api_server.py` +
+  对应测试，`233002` 是 `mini_vllm/utils/loader.py` + 对应测试；`231008` 是**空数组**，因为那一轮没有源码改动 ——
+  空数组与「没写这个字段」是两件事。
+- `changed_files_note`：没有源码改动时的说明（`113627` 与 `122003` 都是「No source file changed…」）。
+
+**它不是提交的文件表。** 取每一行「把该账本行加进去的那个提交」，`git show --name-only` 出来比 `changed_files`
+多出 **9 个文件**，且 9 行里的这 9 个是完全相同的集合：
+`benchmarks/results/{GATE_REGISTRY.md, PERF_TREND.md, gate_registry.json}`、
+`benchmarks/results/dashboard/{dashboard.json, index.html, ledger-index.json, live-cycles-data.js, live.html}`、
+`benchmarks/results/figs/perf_trend.svg` —— 正是 `prelease_publish.py` 的产物。第 10 行 `122003` 多出 11 个
+（上面 9 个 + `figs/perf_abs.svg` + `benchmarks/ledger/121236.json`，后者是 §7.38 那次跨轮 `errata` 编辑）。
+
+**构造与记录是两个提交。** 6 行（`222029`、`223004`、`224237`、`225002`、`230001`、`232002`）声称改了源码，
+但「加账本行的那个提交」里没有那个源码文件 —— 因为那一轮先 `wip(...)` 提交改动、再 `bench: publish artifacts`
+提交账本与产物。`222029` 的两次提交是 `e5c6f39c wip(server): refuse a client max_tokens…` 与
+`40a7f323 bench: publish artifacts for 222029…`。用「账本行所在提交的 diff」去核 `changed_files` 会把这 6 行
+判成说谎，实际是两段式提交。
+
+**检查只核存在性。** A6（`check_evidence.py:242-253`）把 `changed_files` 里每条路径解析一遍、要求文件还在树里，
+注释写得很直白：它修的是「引用一个被删掉的产物来关掉 E0–E3」这种攻击，不是「这份清单全不全」。
+所以漏写源码文件、漏写 9 个发布产物都不会被任何臂发现。
+
+计数规则：引用 `changed_files` 时要说清它是手写子集；要还原一次提交的真实文件表，去 `git show --name-only`
+那个落地提交，并把构造提交与发布提交都算进来；`candidate_changed_files: []` 表示「没有源码改动」，
+不是「不知道」。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
