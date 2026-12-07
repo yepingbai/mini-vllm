@@ -153,10 +153,11 @@ TL 输出（JSON 或固定格式）：
 
 - 不 merge；
 - 保留分支；
-- ledger 写 `accepted=false` 和失败原因；
+- ledger 写 `decision: "rejected"` 和失败原因（行里没有 `accepted` 这个字段：`record_ledger.py` 只接一个结论字段 `decision`，`scripts/check_evidence.py:74-75` 的 `REQUIRED` 也要 `decision`；写成 `accepted=false` 的行会在下一条命令被 `A3-required` 打回）；
 - 如果是环境噪声（CV > 8%），门禁一次判死：`run_gate.py:372-388`（`:372` 逐 case、`:375` 逐侧，`:381` 比 `primary_tok_s_cv` / `ttft_cv`，`:387` 越限即追加 `failure_reason`）记 `passed=false` 并以退出码 1
-  结束，**没有自动重测**；`inconclusive` 只是人工 `--decision` 标签，重测必须由人在空闲机重跑
-  （两份 `comparison.json` 都留档）。
+  结束，**没有自动重测**；判定动词只有 `passed` / `rejected`，`inconclusive` 既不是产物动词也不是行字段
+  （产物写它是 `B1-verdict` ERROR，见 `scripts/check_evidence.py:279`；行写它留下永久 `A52-ledger-artifact-decision`），
+  所以噪声轮记 `rejected` 并把 CV 写进 `failure_reasons`；重测必须由人在空闲机重跑（两份 `comparison.json` 都留档）。
 
 ### P5 TL final review
 

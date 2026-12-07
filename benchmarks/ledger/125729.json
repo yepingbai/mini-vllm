@@ -1,0 +1,58 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-125729-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/125729.json",
+  "benchmarks/results/gates/125729/no_gate.json",
+  "benchmarks/results/gates/125729/proposals_decision.json",
+  "benchmarks/results/gates/125729/pytest.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "docs/OPTIMIZATION_CHARTER.md",
+  "docs/TEAM_PROTOCOL.md"
+ ],
+ "config": null,
+ "created_at": "2026-12-07T12:57:29+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/125729/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "Two more documents still handed a failing round a ledger field that does not exist. TEAM_PROTOCOL.md:156 said `ledger 写 accepted=false` and OPTIMIZATION_CHARTER.md:132 repeated it as the standing rule for every failed round. `grep -l '\"accepted\":' benchmarks/ledger/*.json` returns 0 files over ~806 rows, while `\"decision\": \"accepted\"` matches 11: `accepted` exists only as a value of `decision`. `record_ledger.py` has no `--accepted` flag, and `scripts/check_evidence.py:74-75` REQUIRED asks for `decision`, so a row written from either document is rejected as `A3-required` by the next command. TEAM_PROTOCOL.md:158 had the matching error in the same breath: it called `inconclusive` a human `--decision` label, which is the value that leaves a permanent `A52-ledger-artifact-decision` in a row (and a `B1-verdict` ERROR in an artifact, check_evidence.py:279). CYCLE_RUNBOOK.md:130 carried the same literal `--accepted` spelling and is fixed the same way. Both now name `decision` with the legal verdicts `rejected` / `timeout`, and the noise bullet says the CV goes into `failure_reasons` instead. The CV pins the same sentence carries were re-resolved and all land. Doc-only; perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "failure-ledger-field",
+ "provenance": null,
+ "reason": "accepted doc repair, no perf variable: Two more documents still handed a failing round a ledger field that does not exist. TEAM_PROTOCOL.md:156 said `ledger 写 accepted=false` and OPTIMIZATION_CHARTER.md:132 repeated it as the standing rule for every failed round. `grep -l '\"accepted\":' benchmarks/ledger/*.json` returns 0 files over ~806 rows, while `\"decision\": \"accepted\"` matches 11: `accepted` exists only as a value of `decision`. `record_ledger.py` has no `--accepted` flag, and `scripts/check_evidence.py:74-75` REQUIRED asks for `decision`, so a row written from either document is rejected as `A3-required` by the next command. TEAM_PROTOCOL.md:158 had the matching error in the same breath: it called `inconclusive` a human `--decision` label, which is the value that leaves a permanent `A52-ledger-artifact-decision` in a row (and a `B1-verdict` ERROR in an artifact, check_evidence.py:279). CYCLE_RUNBOOK.md:130 carried the same literal `--accepted` spelling and is fixed the same way. Both now name `decision` with the legal verdicts `rejected` / `timeout`, and the noise bullet says the CV goes into `failure_reasons` instead. The CV pins the same sentence carries were re-resolved and all land. Doc-only; perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "125729",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:failure-ledger-field",
+ "tl_signoff": "SIGNED:failure-ledger-field"
+}

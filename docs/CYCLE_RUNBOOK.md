@@ -127,7 +127,7 @@ scripts/ci_local.sh --baseline-ref prerelease --out /tmp/cycle
 
 - 不 merge；
 - `git add -A && git commit -m "wip(...): ..."` 保留证据（如果还没 commit）；
-- 写 ledger 行，`decision` 写 `rejected`（没有门禁可跑就写 `timeout`）：**行里没有 `accepted` 这个字段**，`scripts/check_evidence.py:74-75` 的 `REQUIRED` 要的是 `decision`，`record_ledger.py` 只有一个结论字段 `--decision`，没有 `--accepted`；抄 `accepted=false` 会让这一行缺 `decision`，`scripts/check_evidence.py` 随即以 `A3-required` 打回；
+- 写 ledger 行，`decision` 写 `rejected`（没有门禁可跑就写 `timeout`）：**行里没有 `accepted` 这个字段**，`scripts/check_evidence.py:74-75` 的 `REQUIRED` 要的是 `decision`，`record_ledger.py` 只有一个结论字段 `decision`，没有 `accepted` 开关；抄 `accepted=false` 会让这一行缺 `decision`，`scripts/check_evidence.py` 随即以 `A3-required` 打回；
 - 释放锁；
 - 报告失败原因。
 

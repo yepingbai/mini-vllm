@@ -129,7 +129,7 @@ main                         ← 人工 release only；自动化永不直接写
 - 精度/测试失败；
 - 超时或环境噪声超标。
 
-失败轮次也必须写 ledger（`accepted=false`），并在分支上保留证据。
+失败轮次也必须写 ledger（`decision: "rejected"`，没有门禁可跑写 `timeout`；行里没有 `accepted` 字段），并在分支上保留证据。
 **负结果不是垃圾，是下一轮不再走弯路的依据。**
 
 ## 10. 发版原则
