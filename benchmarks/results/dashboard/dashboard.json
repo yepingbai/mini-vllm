@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T21:00:50+0800",
+ "generated_at": "2026-12-07T21:10:48+0800",
  "git": {
-  "branch": "bench-dev-improved-210007-agent1",
-  "head_sha": "1190b98a",
-  "head_subject": "docs(runbook): §7.9 how to read the two figs"
+  "branch": "bench-dev-improved-211007-agent1",
+  "head_sha": "15d3aa92",
+  "head_subject": "docs(runbook): §7.10 dashboard KPIs read a different row than PERF_TREND"
  },
  "summary": {
-  "cycles": 840,
+  "cycles": 841,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10091,6 +10091,18 @@
    "n": 840,
    "run_id": "210007",
    "created_at": "2026-12-07T21:00:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 841,
+   "run_id": "211007",
+   "created_at": "2026-12-07T21:10:47+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -499,6 +499,29 @@ perf_index  ▅▅▅▃▂▄▂█▃▃▄▄▅▁▃·▃▁··▃····
 `PERF_TREND.md` 并标 accepted[-1]。别把卡上的 `+198.9% vs #1` 说成"优化了 199%"——那是与第 1 行
 一次测量的比值。
 
+### 7.11 `versions/vNNN/` 里六个文件怎么读（`ledger.jsonl` 不是 JSONL）
+
+`prelease_publish.py` 给每个 accepted 轮打一个 `benchmarks/results/versions/vNNN/`，固定六件：
+`manifest.json`、`ledger.jsonl`、`metrics.csv`、`trend.json`、`dashboard.html`、`README.md`
+（清单在 `scripts/version_snapshot.py:63`，A13 按字节核对 `check_evidence.py:143`）。
+
+- **`ledger.jsonl` 不是行分隔的 JSON**：它是该轮 `benchmarks/ledger/<run_id>.json` 的**逐字节拷贝**
+  （`version_snapshot.py:574` 的 `shutil.copyfile`，README 里也这么写，`:438`），所以一个文件里
+  只有**一个**缩进排版的 JSON 对象。实测 11 个包全是 1 个对象，行数 204–343（v011 有 343 行）。
+  于是 `wc -l` 不是行数、`for line in open(...)` 一定 `JSONDecodeError`：整份 `json.load` 才读得动，
+  `cmp` 原行返回一致。
+- **`manifest.json` 的 `cycle` 是台账行序号，不是版本序号**：v011 的 `cycle` 是 316，即它在
+  `benchmarks/ledger/` 里排第 316；`n`/版本号是另一套编号（§7.6 同一个坑）。
+- **`accuracy` 是字符串 `"12/12"`**（11/11 个包都如此），不是 `{exact,total}`；`agent` 在 11 个包
+  里全是空字符串，`reason` 也可能为空——要看是谁批准的，得回 ledger 行或 `proposals_decision.json`。
+- **`perf_index` 是三个 case 比值的几何平均**（`RELEASE_STANDARD.md:300`），所以一个版本可以在
+  B8 上**回退**却仍然 accepted：v011 的 `perf_index` 1.0995、`decode_b8` 比值 **0.9808**
+  （78.76 vs 基线 80.30），靠 prefill 1.2837 拉起来。11 个 accepted 版本里有 3 个（v002 0.9807、
+  v005 0.9804、v011 0.9808）B8 比值 <1。**"最近 accepted 的 B8 78.76"本身就是一次 B8 回退**，
+  引用时别说成"B8 涨到 78.76"。
+- `metrics.csv` 七列 `case,label,unit,baseline,candidate,ratio_vs_baseline,note`，prefill 那行
+  `unit=ms`、`note=lower_is_better`，比值的"大于 1 才算好"只对 tok/s 那两行成立。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
