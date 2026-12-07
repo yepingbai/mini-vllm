@@ -1276,6 +1276,34 @@ A309 扫全树的 `no_gate.json`/`comparison.json` 但只核 `base_sha`。**「�
 脚本」时要先算一次 sha256 再对照，HEAD 那一版不在归档里。`provenance` 为 null 的 740 行不是「没有 provenance」，
 是「有键无内容」，与 66 行「没有键」是两个不同的历史阶段。
 
+### 7.38 `errata` 是账本唯一的改口机制，但没有任何检查读它
+
+账本行是只追加的：`record_ledger.py:424-425` 遇到已存在的 `run_id` 直接拒绝重写。要改口只能加一个
+`errata` 数组。866 行里**只有 2 行**有它 —— `121236`（1 条）与 `122003`（2 条），而且两条的形状不一样：
+`121236` 的条目是 `claim`/`correction`/`defect`/`policy`/`target`，`122003` 的是
+`claim`/`correction`/`defect`/`supersedes_not_rewrites`/`target`。**没有共同的键集合**，第五个键一个叫
+`policy`、一个叫 `supersedes_not_rewrites`。
+
+改口是「别人的提交」做的。`121236` 的 `errata` 是在 `802ebd24`（**`122003` 那一轮的发布提交**）里加进去的，
+对该行是 +10/−1 行；也就是说 `record_ledger.py` 守着「不许重写」，但一次手工编辑可以在另一轮的提交里
+原地改这一行。
+
+它承认的是一条**假陈述**：`121236` 的 `reason` 说这一轮落地了 `post_freeze_same_sha` 块，`errata` 的
+`defect` 明写「FALSE」，理由是提交 `e88e3a9` 改了 12 个文件而
+`benchmarks/results/gates/aa_calibration/summary.json` 不在其中、对该文件 `grep -c post_freeze` 为 0，
+块只活在 `dsh_output/cycle-120335/meth/inserted_block.json` 里。同一个假陈述还留在
+`benchmarks/results/gates/121236/pytest.json` 的 `note` 里（「the additive post_freeze_same_sha block in
+benchmarks/results/gates/aa_calibration/summary.json」）。
+
+**问题是没人读这个字段**：`errata` 在 `check_evidence.py`、`record_ledger.py`、`prelease_publish.py` 里
+各出现 **0 次**。所以 `reason` 里那句假话、`pytest.json:note` 里那句假话都还是原文，读者 grep 到的是假话，
+不是纠正；而 `errata` 里的 `target` 指向的是别的文件，不会把假话盖掉。这就是「账本自证」的边界：
+凡是没有检查项读的字段，写了也等于没写。
+
+计数规则：谈账本可篡改性时，先分清「工具拒绝重写」（`record_ledger.py:424-425`）与「人可以在别的提交里
+插 `errata`」两件事；引用某行的 `reason`/`notes` 前先看该行有没有 `errata`，有就两段一起读，并且知道
+没有脚本会把两者合起来判。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
