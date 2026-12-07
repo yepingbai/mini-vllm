@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 884**
+- accepted / 总轮次：**11 / 885**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -906,6 +906,7 @@
 | 882 | `040019` | 2026-12-08T04:03:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_approved_perf_variable: all 11 perf lanes remain closed; the approved lane is a release-safety docs record (runbook 7.52 ledger b8 census), so the round is rejected with no gate burned |
 | 883 | `041002-r2` | 2026-12-08T04:11:44 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_approved_perf_variable: all 11 perf lanes remain closed; the approved lane is a release-safety docs record (runbook 7.53 rounds aggregation census), so the round is rejected with no gate burned |
 | 884 | `042003` | 2026-12-08T04:21:44 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_approved_perf_variable: all 11 perf lanes remain closed; the approved lane is a release-safety docs record (runbook 7.54 self-comparison census), so the round is rejected with no gate burned |
+| 885 | `043001-r2` | 2026-12-08T04:31:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_approved_perf_variable: all 11 perf lanes remain closed; the approved lane is a release-safety docs record (runbook 7.55 accuracy.passed census), so the round is rejected with no gate burned |
 
 ## 读图规则
 

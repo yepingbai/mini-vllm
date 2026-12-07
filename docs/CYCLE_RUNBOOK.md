@@ -1919,6 +1919,45 @@ hash，不做前缀比较、不解析 `ref`；15/14 按该行 `metrics` 是否�
 `commit_created` 的 6 行是对 `candidate` 键集合做出现次数统计得到的。本节只对这 883 行
 的当前快照成立。
 
+### 7.55 accuracy.passed 缺席的 763 行里，有两行自己的证书写着 passed
+
+账本行有一个 `accuracy` 块，883 行带它，只有两种形状：780 行九键
+（`passed`/`exact`/`total`/`token_agreement`/`mode`/`git_commit`/`model_sha256`/
+`golden_sha256`/`invalid_token_ids`），103 行四键。`passed` 的取值是三态：
+`true` 114 行、`false` 6 行、`null` **763 行**——缺席才是众数。行是照抄
+`comparison`（`record_ledger.py:406-416` 逐字段 `accuracy.get(...)`），所以
+`null` 的含义是"那份 comparison 没写"，不是"这一轮没跑精度"。
+
+**两行就是反例。** `exact == 12 and total == 12` 的行有 116 行，`token_agreement`
+恰好为 `1.0` 的也正好是这 116 行（两个集合完全相等），但 `passed` 为 `true` 的只有
+114 行——差的正是 `042613` 与 `044045`。这两行的 `accuracy` 块写着 `exact: 12`、
+`total: 12`、`token_agreement: 1.0`、`invalid_token_ids: 0`，唯一缺的是那个布尔；
+而同目录的 `accuracy.json` 明确写着 `passed: true`、`exact: 12`、`total: 12`。两份
+文件在同一个门禁目录里给出相反的可读性：看账本的字段会得到"没测"，看证书会得到
+"12/12 通过"。两行都判 `rejected`、`perf_index` 为 `1.0`、`failure_reasons` 为空，
+所以它们不进入任何 accepted 通道。
+
+**分母在、分子不在的还有三行。** `total == 12` 而 `exact is None` 的是 `000002`、
+`234625`、`235159`，三行 `passed` 都是 `false`。也就是说"这一轮扫了 12 个用例"这句话
+写了，"命中几个"没写；读者无法把 0/12 与"没算"分开。
+
+**这个布尔不是本轮判决。** `accuracy.passed` 为 `true` 的 114 行里，只有 11 行是
+accepted，97 行是 rejected，6 行是 inconclusive——它是"精度子门"的结论，跟本轮
+`decision` 解耦，读它当判决会读反 97 行。
+
+**谁在读。** A12 的 `_a12_view`（`check_evidence.py:755-773`）把这四个精度叶子从
+`comparison` 抄成一份视图跟行比，比的是"行是否忠实复制了那份 comparison"——两份都为
+`null` 时它无话可说，而经手人从来不是 `accuracy.json`。A16（`:1990-2040`）确实要求
+`exact == total` 且 `passed is True`，但它只遍历 `decision == "accepted"` 的行（11 行），
+读的也是证书而不是行。`:6055-6109` 那一带只在"行声称有精度结果而 `accuracy.json`
+不存在"时报错；这里证书存在、结论相反，不在它的射程内。
+
+**计数口径。** 883 是带 `accuracy` 字典的行数（884 行里 1 行为 `null`）；九键/四键按
+`tuple(sorted(block))` 去重计数；`passed` 的三态按 `is True` / `is False` / 其余
+（含键缺失）划分——本快照里没有"键缺失"的情形，`null` 都是显式写出的；"116 行两个集合
+相等"是用集合相等判定的，不是仅比数量；`(None, 12)` 与 `(12, 12)` 都按字面值判等，
+`12.0` 视为相等（本快照无浮点形态）。本节只对 884 行的当前快照成立。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
