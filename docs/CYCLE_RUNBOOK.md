@@ -1762,6 +1762,42 @@ gates = {
 对比；行里那一份是「已被核对过的产物的拷贝」，本身没有人再去重算。引用身份字段时，
 引 `accuracy.json` 里的原件（A68 认它），不要引台账行里的副本，更不要把 8 个遗留版本说成「有证书」。
 
+### 7.51 `failure_reasons` 是自由散文：空的列表意味着至少四种不同的事
+
+`failure_reasons` 是一串字符串，写这一节时 880 行里 **124 行非空、756 行是空列表**。
+非空的那 124 行一共 255 条字符串、**186 种不同写法**，其中 218 条（85%）带数字：
+
+- 像标记的：`construction_timeout`（15 次）、`no_approved_proposal`（7）、`gate_not_run`（7）、
+  `candidate_worktree_dirty`（3）、`no_approved_perf_variable`（5）；
+- 一句话：`no_gate_burned: no approved single-variable proposal could reach perf_index>=1.0`；
+- 把测量值焊进字符串：`perf_index=0.995<1.03`、`decode_b1_regressed:0.971`、
+  `decode_b1.baseline.ttft_cv=0.083>0.08`（含 `cv` 的写法有 56 种）。
+
+**空列表不是「没问题」**。按 `metrics` 的形状切开，756 个空列表至少是四种意思：
+
+| `failure_reasons` 空 + 其它字段 | 行数 | 含义 |
+| --- | ---: | --- |
+| `metrics: null` | 744 | 没烧门禁，什么都没测 |
+| `metrics` 有 3 个用例 | **11** | 门禁跑了并**通过** —— 正好就是 11 个 `accepted` 行 |
+| `metrics: {}` | 1 | 老形状的空测量 |
+| 三种之外 | — | 空列表行的 `decision` 分布：`rejected` 740 / `accepted` 11 / `inconclusive` 3 / `timeout` 2 |
+
+反过来，非空的 124 行也不是都「失败」：其中 37 行 `metrics: null`（结构原因没烧门禁）、
+10 行 `metrics: {}`、77 行才是真的测了并被拒。所以判「这一轮过没过」只能看
+`metrics` 与 `decision`，`failure_reasons` 只能当注释读。
+
+读者都在**刮字符串**，没有一条按标记解析：
+
+- `record_ledger.py:129` 把精度身份不一致的条目**追加**进这个列表（`comparison["failure_reasons"] += unbound`）；
+- A12（`check_evidence.py:106` 的 `A12_COPIED`）把它当整块字符串与产物比；
+- A42（`:5179-5182`）把它与 `notes`、`approved_proposal` 拼成一段文本再跑正则；
+- `:11746-11777` 从这串散文里**正则抓** `perf_index=` 与 1.03 这个门槛，抓不到才报错。
+
+历史教训就写在工具里：`gate_registry.py:5-8` 记着 `131730` 之前的记账器把 G4 写成
+「`failure_reasons` 里没有 `cv` 两个字母」，于是**根本没烧门禁**（`metrics` 为 `null` 或 `{}`）的
+23 个轮次也拿到了绿方块；`:266` 把这句话原文印进发布表。这正是「用空的散文槽当布尔」的代价 ——
+空列表既可能是「通过」，也可能是「没测」，两者在字符串层面无法区分。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
