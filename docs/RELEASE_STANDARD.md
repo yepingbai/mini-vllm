@@ -250,6 +250,14 @@ perf_index = ( (T_b1_cand/T_b1_base) *
 | 每个 round 的几何均值 | 规范要求**全部** > 1.0（不允许靠单个 round 的抖动过关）；**门禁实现目前只查 `median(round perf_index) > 1.0`**（`scripts/run_gate.py:434-448`，判定在 `:446`），即默认 `--rounds 4` 时最多容忍 2 个低于 1.0 的 round（中位取中间两值均值），`--rounds 3` 时只容忍 1 个；传 `--no-consistency`（`run_gate.py:128,434`）则整条检查被跳过。这条 doc/code 差异是已知且登记在案的（`docs/CLOSED_DOORS.md` §已登记…），把实现收紧到“全部”属于改门禁语义，需单独提案；引用 P(pass\|no change) 时必须说明按哪条算 |
 | 失败/超时/OOM | 0 |
 
+`perf_index` 这一行还有第三种失败形态，字符串文档里同样没有：三个 case 比值只要有一个是空值，
+`perf_index` 就保持 `null` 并追加一个**不带 case 名**的 `missing_metric`（`scripts/run_gate.py:423-424`，
+判据是 `if r_b1 and r_b8 and r_pre`，所以比值恰好 0.0 也会落到这里）。要定位是谁缺，看同一次
+`comparison.json` 的 `decode_b1.ratio_tok_s` / `decode_b8.ratio_tok_s` /
+`prefill_512.ratio_ttft_base_over_candidate` 哪个是 `null`，以及精确版的兄弟理由
+`primary_metric_missing:<case>.<side>.decode_tok_s`（`:400-401`，这条带 case 与 side）。
+`missing_metric` 的轮没有中位数可查，所以 §4.2 的轮次一致性对它无从谈起。
+
 上表那行只看 `median`，但 `decide()` 还会因为**轮次残缺**整轮失败，两个理由字符串文档里都没有：
 `consistency_not_enforced:rounds=N<2`——`--rounds 1` 又没传 `--no-consistency` 时直接进 `failure_reasons`
 （`scripts/run_gate.py:429-434`，`MIN_ROUNDS_FOR_CONSISTENCY = 2` 在 `:48`）；`rounds_incomplete:<n>/<rounds>`
