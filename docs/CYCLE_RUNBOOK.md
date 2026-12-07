@@ -1174,6 +1174,36 @@ A309 扫全树的 `no_gate.json`/`comparison.json` 但只核 `base_sha`。**「�
 复现：`python3 -c` 取 `benchmarks/ledger/*.json` 的 `run_id` 集合与 `benchmarks/results/gates/*` 目录集合做差，
 再对差集里每个 id 看行内 `gate_artifact` 是否存在、目录内是否有 `comparison*.json`。
 
+### 7.35 提案链只在工作副本里：864 行有 649 份提案目录，但 git 里一份提交都没有
+
+账本每行都写着 `proposal_id`、`tl_approval`、`tl_signoff` 三个字符串，「8 个 worker 提案、TL 批准 1 个」这条
+链的旁证是 `.orchestrator/proposals/<run>/` 里的文件。这一节给出这条链的实际覆盖面，以及为什么它不可能靠
+仓库历史补回来。
+
+实测（864 行 / 650 个目录）：
+
+- **方向不对称。** 目录 → 行是满的：649 个 run 目录（第 650 个是 `tl`，不是 cycle）在账本里都有同名行。
+  行 → 目录不满：**215 行没有任何提案目录**，占四分之一。所以「账本有批准记录」与「有人提案」是两件事，
+  `tl_approval` 只是行内自述。
+- **目录不可归档。** `.orchestrator/` 在 `.gitignore:10`；`git log --all -- .orchestrator/proposals`
+  返回 **0 条提交**。也就是说这 649 份提案、TL 签字、worker 名单从未进过版本库，只存在跑循环这台机器的
+  工作副本里 —— 一旦副本被清，已经合入的 11 个版本也拿不回自己的批准链。
+- **文件布局有 11 种。** 按目录内 json 文件数统计：1 个 200 目录、2 个 223、8 个 123、9 个 71、10 个 16，
+  另有 4/4/3/2/2/1 个目录落在 3、4、5、6、7 个文件上，还有 **1 个空目录**（0 个 json）。三套命名并存：
+  按泳道 `w1.json`…`w8.json`、按角色 `api-server.json` / `attn-kv.json` / `gemm-linear.json` /
+  `verification.json`…、以及单字母 `a.json` / `c.json` / `k.json` / `l.json` / `m.json` / `r.json` /
+  `s.json` / `t.json`。想数「这轮有几个 worker」必须先认出目录用的是哪套约定。
+- **同名文件不同形。** 有 `proposals.json` 的目录里，**83 个是裸数组、139 个是字典**。所以「提案文件是列表」
+  只在少数目录成立，按 `len(doc)` 当泳道数会读出一个字典的键数。
+
+为什么没有检查项报出来：A174（`check_proposal_landed_work`）和 A176（`check_proposal_cycle_identity`）
+都是**先 `os.listdir` 目录、再逐文件判**，且硬编码跳过 `name == "tl"`。它们只能判「存在的那份提案说没说谎」，
+判不了「这一行根本没有提案」—— 没有文件就没有可迭代的对象。于是 215 行的缺口、那个空目录、`tl` 之外的
+非 cycle 目录，全都落在所有臂的视野之外。
+
+计数规则：讨论提案覆盖面时，**分子取目录数、分母取账本行数**，两个方向分别说；`tl` 与空目录要从目录侧剔除；
+判断单个目录的泳道数时先看文件命名约定，不要用文件个数或 `len(json)` 代替。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

@@ -1,0 +1,76 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "proposal-chain-lives-outside-git",
+ "b8_basis": "not measured this cycle. 78.76 is row 033005's candidate decode_b8, whose baseline side was 80.30 (ratio 0.9808); that row cleared the bar on prefill TTFT. No engine, gate or golden file changed here.",
+ "b8_tok_s": 78.76,
+ "base_sha": "f52ba394",
+ "baseline": null,
+ "branch": "bench-dev-improved-011005-r2-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/011005-r2.json",
+  "benchmarks/results/gates/011005-r2/no_gate.json",
+  "benchmarks/results/gates/011005-r2/pytest.json",
+  "benchmarks/results/gates/011005-r2/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "011005-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "docs-only variable; no timed path touched, so no gate was burned. Full-suite pytest.json is reused from this session's green run.",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "proposal-chain-lives-outside-git",
+  "filed": [
+   "proposal-chain-lives-outside-git",
+   "proposal-chain-lives-outside-git-w2",
+   "proposal-chain-lives-outside-git-w3",
+   "proposal-chain-lives-outside-git-w4",
+   "proposal-chain-lives-outside-git-w5",
+   "proposal-chain-lives-outside-git-w6",
+   "proposal-chain-lives-outside-git-w7",
+   "proposal-chain-lives-outside-git-w8"
+  ],
+  "record": "benchmarks/results/gates/011005-r2/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: the approval chain the ledger asserts by string (proposal_id, tl_approval, tl_signoff) is corroborated only by .orchestrator/proposals/<run>/, which is gitignored (.gitignore:10) and has never been committed (git log --all -- .orchestrator/proposals is empty). The two directions are asymmetric: all 649 run directories have a ledger row, but 215 of the 864 rows have no proposal directory at all, so an approval record and a filed proposal are different things. The directory layouts are not uniform either: 11 distinct file-set sizes across the 649 run dirs (1 file in 200, 2 in 223, 8 in 123, 9 in 71, 10 in 16, plus a handful at 3-7 and one empty directory), three coexisting naming conventions (w1..w8 lanes, role names such as api-server.json or verification.json, and single letters a/c/k/l/m/r/s/t), and proposals.json is a bare list in 83 directories but a dict in 139. A174 and A176 iterate directories and hardcode a skip for the non-cycle tl directory, so they can judge whether a filing that exists tells the truth but not that a row filed nothing: nothing is iterated where no file exists.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/011005-r2/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --name-only f52ba394..HEAD touches only docs/CYCLE_RUNBOOK.md; no mini_vllm/, scripts/, tests/ or benchmarks/golden/ file is in the diff.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:proposal-chain-lives-outside-git",
+ "tl_approved": true,
+ "tl_proposal_id": "proposal-chain-lives-outside-git",
+ "tl_signoff": "SIGNED:proposal-chain-lives-outside-git"
+}
