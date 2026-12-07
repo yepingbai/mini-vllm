@@ -1678,6 +1678,54 @@ A311 读分支的 cycle 戳（§7.44 记过它的误报），A313 读分支是�
 「这一轮谁跑的」在归档里只能从 `branch` 读到，`agent` 那一列当注释看；
 引用它时不要写「记录显示是 agent1 跑的」—— 全部 876 行里有 87 行连这个字段都是空的。
 
+### 7.49 七道闸门里有四道没人读，其中 `G6_merge` 永远是 `false`
+
+每行都有 `gates` 块，7 个键一个不缺（878/878 行）：`G0_scope`、`G1_tests`、`G2_accuracy`、
+`G3_performance`、`G4_reproducibility`、`G5_review`、`G6_merge`。它们是 `record_ledger.py:345-355`
+**推导**出来的，不是从产物里读的：
+
+```python
+gates = {
+    "G0_scope": bool(args.tl_approval),
+    "G1_tests": None,  # filled by ci_local.sh / caller if available
+    "G2_accuracy": accuracy_ok,
+    "G3_performance": perf_ok,          # comparison.passed is True
+    "G4_reproducibility": reproducibility(comparison),
+    "G5_review": bool(args.tl_signoff) if accepted else False,
+    "G6_merge": False,
+}
+```
+
+`G1_tests` 随后由「`<gate_artifact 的目录>/pytest.json` 在不在」决定（`:357-361`）：
+在就填 `tests_passed(那份 json)`，不在就保持 `None`。当前 878 行的分布是
+`true` 661、`null` 215、`false` 2；24 种取值组合，最常见的是
+`(G0 true, G1 true, G2 false, G3 false, G4 null, G5 false, G6 false)`，526 行。
+
+**`G6_merge` 是 878/878 行的 `false`**，包括 11 个 `accepted` 行 —— 而这 11 行对应的
+`benchmarks/results/versions/vNNN` 快照确实存在、确实是从 `prerelease` 上的
+`--no-ff` 合入切出来的（§7.x 的发布链每轮都在做这件事）。原因是写死的字面量：
+这一列不可能写 `true`，它记录的不是「有没有合入」，而是「工具作者当年还没实现这一步」。
+
+`G1_tests` 同理不是「测试过没过」，而是「写这一行时产物目录里有没有一个 `pytest.json`」。
+证据是 69 个 schema 之后的现代行（`181001-r2`、`181004`、`182004`、`183006`、`183701`、`184006` …）
+今天在它们引用的目录里**都有** `pytest.json`，而它们的 `G1_tests` 记的是 `null` ——
+文件是后来补上的，写入时不在。所以 `G1_tests: true` 只能读成「当时那儿有份 pytest 报告」，
+不能读成「本轮测试通过」；`G1_tests: null` 也不能读成「测试没过」。
+
+读取端只有三道：
+
+- `check_evidence.py` 只读 `G3_performance`：A12 把它对到产物的 `passed`（`:772`），
+  A150（`:13168+`）要求它与 `decision` 一致（`accepted` ⟺ `G3` 为真）。
+- `check_release_state.py:142-178` 读 `G2_accuracy`，但仍会回到证据重新推导精度。
+- `gate_registry.py:174` 读 `G4_reproducibility`，用于它自己的一条历史规则（`131730` 之后）。
+
+`G0_scope`、`G1_tests`、`G5_review`、`G6_merge` 在 `check_evidence.py` 里**一次都没出现**；
+`check_release_state.py` 里对它们的唯一引用是 `:43` 那个键集常量，`:199` 只检查 7 个键「在不在」，
+不看取值。也就是说「七道闸门」这个形状本身是被强制的，七道闸门**是否真的开过**大半无人校验。
+
+引用时按这个规矩：`G3`/`G2` 有下游读者，可以引；`G0`/`G1`/`G5`/`G6` 当派生装饰字段，
+不要写「七道闸门全绿」这种话 —— `G6_merge` 连 `true` 都写不出来，`G1` 只说明文件在不在。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
