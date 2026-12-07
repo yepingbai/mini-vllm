@@ -801,6 +801,25 @@ run_id），但命名规则一变就会分叉。
 计数规则：形状按 `tuple(sorted(顶层键))` 归并，基行指去掉 `-r2`/`-r3`/`-r4` 重记账后缀的文件（747 份）；
 `main_touched` 只统计值为真的行（今天 0）。
 
+### 7.22 A74 只覆盖 3/11 个 accepted 行：`accuracy` 块的三个哈希大多没记
+
+`check_evidence.py:7639` 的 A74 把 `accuracy.git_commit` 对回 `candidate.sha`、`accuracy.model_sha256`
+对回 `model.sha256`，但它的 docstring 自己写明「a legacy row that recorded neither is skipped rather
+than accused」——没有 digest 的行直接跳过。今天 11 个 accepted 基行里，**只有 3 行**（`033005`、`082254`、
+`091641`）带 `mode`/`git_commit`/`model_sha256`/`golden_sha256`；另外 8 行（含首个发布 `011820` 和
+`172002`）的 `accuracy` 只有 `passed/exact/total/token_agreement`，其余四个键是 `None`。
+
+所以 A74 的实际覆盖面是 **3/11**，不是「所有 accepted 行」。值得注意的是这三行的哈希完全一致：
+`model_sha256` 都是 `f47f7117…874b`，`golden_sha256` 都是 `654aaf2a…3f85`，只有 `git_commit` 不同
+（`324e09d6`/`710c06d1`/`2753a9a1`）。也就是说缺的那 8 行不是跑在别的模型或别的 golden 上，而是**当时没记账**：
+从行上读不出 12/12 是哪个模型、哪份 golden 判的。
+
+读账时的规矩：不要拿「accepted 行数 = 11」当成 A74 验证过的样本数；要说得清覆盖，得先数带 digest 的行。
+要补也只能补新行（台账只追加），历史 8 行无法补齐——这也是为什么不把这件事写成 error。
+
+计数规则：accepted 基行 = `decision=="accepted"` 且文件名不带 `-r2`/`-r3`/`-r4`；「带 digest」指
+`accuracy.mode`、`accuracy.git_commit`、`accuracy.model_sha256`、`accuracy.golden_sha256` 四个键都非空。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
