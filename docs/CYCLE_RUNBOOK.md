@@ -127,7 +127,7 @@ scripts/ci_local.sh --baseline-ref prerelease --out /tmp/cycle
 
 - 不 merge；
 - `git add -A && git commit -m "wip(...): ..."` 保留证据（如果还没 commit）；
-- 写 ledger `accepted=false`；
+- 写 ledger 行，`decision` 写 `rejected`（没有门禁可跑就写 `timeout`）：**行里没有 `accepted` 这个字段**，`scripts/check_evidence.py:74-75` 的 `REQUIRED` 要的是 `decision`，`record_ledger.py` 只有一个结论字段 `--decision`，没有 `--accepted`；抄 `accepted=false` 会让这一行缺 `decision`，`scripts/check_evidence.py` 随即以 `A3-required` 打回；
 - 释放锁；
 - 报告失败原因。
 
@@ -203,11 +203,11 @@ python scripts/cycle_guard.py release --run-id <run_id>
 | 场景 | 动作 |
 | --- | --- |
 | 锁占用 | 立即退出，不排队 |
-| 提案全否 | ledger `accepted=false, reason=no_approved_proposal`，释放锁 |
+| 提案全否 | ledger `decision: "rejected", reason=no_approved_proposal`，释放锁 |
 | 施工超时 | 保留 WIP commit/分支，ledger `timeout`，不合入 |
 | 单测/精度失败 | 不合入，保留分支，ledger 记录失败 gate |
 | 性能不达标 | 不合入，保留分支，ledger 记录 `perf_index` |
-| 噪声 CV>8% | 门禁不重测：一次 CV>8% 即 `passed=false`、exit 1；重测须人工重跑，`inconclusive` 是人工 decision |
+| 噪声 CV>8% | 门禁不重测：一次 CV>8% 即 `passed=false`、exit 1；重测须人工重跑。判定动词只有 `passed` / `rejected`：产物里写 `inconclusive` 是 `B1-verdict` ERROR（`scripts/check_evidence.py:279`），行里写它留下永久 `A52-ledger-artifact-decision` 警告（`RELEASE_STANDARD.md` §6.1 那 3 行），所以噪声轮一律 `rejected`，把噪声写进 `reason`/`failure_reasons`（`TEAM_PROTOCOL.md` §6） |
 | push 失败 | 本地保留，ledger `pushed=false`，下轮重试；不影响是否合入的判断 |
 | 发现越界/改 golden | 立即回滚分支，ledger `policy_violation`，报告用户 |
 

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T12:14:37+0800",
+ "generated_at": "2026-12-07T12:33:57+0800",
  "git": {
-  "branch": "bench-dev-improved-121421-agent1",
-  "head_sha": "9eaad2db",
-  "head_subject": "docs(prompt): stop offering a verdict the archive cannot take"
+  "branch": "bench-dev-improved-123243-agent1",
+  "head_sha": "88b5cdde",
+  "head_subject": "docs(runbook): P7 recorded nothing, and the next step refuses without it"
  },
  "summary": {
-  "cycles": 805,
+  "cycles": 806,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9671,6 +9671,18 @@
    "n": 805,
    "run_id": "121421",
    "created_at": "2026-12-07T12:14:21+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 806,
+   "run_id": "123243",
+   "created_at": "2026-12-07T12:32:43+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
