@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T14:21:30+0800",
+ "generated_at": "2026-12-07T14:43:23+0800",
  "git": {
-  "branch": "bench-dev-improved-142015-agent1",
-  "head_sha": "b49038fb",
-  "head_subject": "docs(runbook): proposals_decision.json is a record, not a copy of no_gate.json"
+  "branch": "bench-dev-improved-143949-agent1",
+  "head_sha": "32078f7f",
+  "head_subject": "docs(release): the artifact must say which proposal it credits"
  },
  "summary": {
-  "cycles": 811,
+  "cycles": 812,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9743,6 +9743,18 @@
    "n": 811,
    "run_id": "142015",
    "created_at": "2026-12-07T14:20:15+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 812,
+   "run_id": "143949",
+   "created_at": "2026-12-07T14:39:49+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
