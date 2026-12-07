@@ -1,0 +1,49 @@
+{
+ "approved_proposal": "cumulative-chain-meaning",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "6794e9a0",
+ "branch": "bench-dev-improved-195210-agent1",
+ "changed_files": [
+  "benchmarks/ledger/195210.json",
+  "benchmarks/results/gates/195210/no_gate.json",
+  "benchmarks/results/gates/195210/pytest.json",
+  "benchmarks/results/gates/195210/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "cycle": "195210",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "prelease_publish.py prints 'cycles 832 · accepted 11 · measured 781 · 累计 2.837×' but docs/ never mentioned the chain (grep -c cumulative docs/*.md = 0), so the number reads like an end-to-end speedup vs main. It is not: benchmarks/make_dashboard.py:56-65 defines CHAIN_LABEL/CHAIN_NOTE and :255-260 multiplies each accepted row's perf_index, rejected rows carry the previous value unchanged -- 832 rows yield only 11 distinct cumulative values and the chain is monotone. The one endpoint A/B in the repo is gates/204001 endpoint_ab: bc0da9d8 -> b5cb80b, median 2.0111, bias-corrected 2.0031, 95% CI 1.903-2.107, accuracy 12/12, i.e. the true end-to-end gain is 2.01x and the chain overstates it by ~5%. That caveat ships in the vNNN manifest (version_snapshot.py:414) and the dashboard KPI and is pinned by 5 tests in tests/test_chain_label.py, but the publish summary line prints the bare number. The same value reappears as the manifest 'cumulative', the dashboard summary.cumulative and check_release_state's 'cumulative' output, and check_release_state.py:211/:231-235 compare all three, so the number is gated even though its meaning is undocumented. §7.4 records the definition, the 11/832 accounting, the endpoint truth and the do-not-edit warning on CHAIN_NOTE. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "one_variable": "docs/CYCLE_RUNBOOK.md §7.4",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "cumulative-chain-meaning",
+  "filed": [
+   "cumulative-chain-meaning",
+   "cumulative-chain-meaning-w2",
+   "cumulative-chain-meaning-w3",
+   "cumulative-chain-meaning-w4",
+   "cumulative-chain-meaning-w5",
+   "cumulative-chain-meaning-w6",
+   "cumulative-chain-meaning-w7",
+   "cumulative-chain-meaning-w8"
+  ],
+  "record": "benchmarks/results/gates/195210/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: prelease_publish.py prints 'cycles 832 · accepted 11 · measured 781 · 累计 2.837×' but docs/ never mentioned the chain (grep -c cumulative docs/*.md = 0), so the number reads like an end-to-end speedup vs main. It is not: benchmarks/make_dashboard.py:56-65 defines CHAIN_LABEL/CHAIN_NOTE and :255-260 multiplies each accepted row's perf_index, rejected rows carry the previous value unchanged -- 832 rows yield only 11 distinct cumulative values and the chain is monotone. The one endpoint A/B in the repo is gates/204001 endpoint_ab: bc0da9d8 -> b5cb80b, median 2.0111, bias-corrected 2.0031, 95% CI 1.903-2.107, accuracy 12/12, i.e. the true end-to-end gain is 2.01x and the chain overstates it by ~5%. That caveat ships in the vNNN manifest (version_snapshot.py:414) and the dashboard KPI and is pinned by 5 tests in tests/test_chain_label.py, but the publish summary line prints the bare number. The same value reappears as the manifest 'cumulative', the dashboard summary.cumulative and check_release_state's 'cumulative' output, and check_release_state.py:211/:231-235 compare all three, so the number is gated even though its meaning is undocumented. §7.4 records the definition, the 11/832 accounting, the endpoint truth and the do-not-edit warning on CHAIN_NOTE. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/195210/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 6794e9a0..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

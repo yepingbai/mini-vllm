@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T19:48:19+0800",
+ "generated_at": "2026-12-07T19:54:25+0800",
  "git": {
-  "branch": "bench-dev-improved-194116-agent1",
-  "head_sha": "94ac1c00",
-  "head_subject": "docs(runbook): §7.2 拆开 check_evidence 的 WARNINGS 数字"
+  "branch": "bench-dev-improved-195210-agent1",
+  "head_sha": "6794e9a0",
+  "head_subject": "bench(194116): 记录 check_evidence.py 首行的 scanned/skipped/frozen_at 语义"
  },
  "summary": {
-  "cycles": 832,
+  "cycles": 833,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9995,6 +9995,18 @@
    "n": 832,
    "run_id": "194116",
    "created_at": "2026-12-07T19:41:16+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 833,
+   "run_id": "195210",
+   "created_at": "2026-12-07T19:52:10+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

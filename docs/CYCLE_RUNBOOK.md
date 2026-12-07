@@ -315,6 +315,39 @@ scanned 755 evidence dir(s); skipped 0 pre-None dir(s); baseline frozen_at=None
   也就是说"往空基线里加条目"在机制上并不被阻止，只被文件内 `_doc` 的约定阻止——所以别把
   `frozen_at=None` 读成"基线已冻结在最初时刻"。
 
+### 7.4 `prelease_publish.py` 首行的 `累计 X×` 是什么
+
+`prelease_publish.py --run-id <id>` 打完变更清单后会打一行摘要（`scripts/prelease_publish.py:615-631`），
+当前是
+
+```text
+cycles 832 · accepted 11 · measured 781 · 累计 2.837×
+```
+
+`cycles` / `accepted` / `measured` 都好懂，`累计 X×` 在 `docs/` 里一次都没出现过（`grep -c cumulative docs/*.md`
+为 0），而它恰好最容易被当成"相对 main 的整体加速比"写进汇报。**它不是。**
+定义只有一处：`benchmarks/make_dashboard.py:56-65` 的 `CHAIN_LABEL`/`CHAIN_NOTE` 与 `:255-260` 的累乘——
+对 `load_cycles()` 判定的每一个 accepted 行把该行的 `perf_index` 乘进去，其余行（rejected / timeout /
+no_gate）只是**沿用**上一个值，不除也不减。于是 832 行里只有 11 个 accepted 行真正参与乘法，
+`cumulative` 只有 11 个不同取值（其余 821 行是同一个数重复），并且它单调不减：被拒的轮次不会把链拉回去。
+`accepted` 的判定用的是 `accepted_cycle()`（canonical），不是台账行里自报的 `decision` 字段；两者不一致的行
+`check_release_state.py:135-136` 会收进 `bogus` 并由 `:204` 报出。
+
+"非端到端"是这套机制的既有结论，不是本轮推断：每次 gate 的 ABBA 比值都是**当轮**对**当时**的 `prerelease`
+测的，八次不同 session 的比值连乘并不等于"最初基线 → 今天 tip"的一次 A/B。仓库里唯一一次端点实测是
+`gates/204001/no_gate.json` 的 `endpoint_ab`：`bc0da9d8` → `b5cb80b`，同轮 4 轮比值中位数 2.0111、
+偏置校正 2.0031、95% CI 1.903–2.107、精度 12/12，结论写得很直白——真实端到端是 **2.01×**，
+链乘把它高估约 5%（约一个 accept gate 的选择性膨胀）。这句提醒以 `CHAIN_NOTE` 的形式出现在
+vNNN bundle（`scripts/version_snapshot.py:414`）和看板 KPI 上，并被 `tests/test_chain_label.py`
+的 5 个用例钉住（尤其 `test_dashboard_kpi_is_labelled_as_a_chain_not_as_a_speedup`），
+**但 publish 这行摘要只打裸的 `累计 2.837×`，不带任何标注**——所以引用这行时必须自己补上"非端到端"。
+
+同一个数还会以另外两个名字出现，三者必须一致，否则是 ERROR 而不是措辞问题：
+vNNN `manifest.json` 的 `cumulative`（`check_release_state.py:231-235` 用重算链比对）、
+看板 `summary.cumulative`（`:211` 比对）、以及 `check_release_state.py --run-id` 输出里的
+`"cumulative"`（`:134` 取 `load_cycles()` 最后一行的值）。改文档时不要顺手改 `CHAIN_NOTE` 的文字：
+它被测试钉在这条实测上，改了就是测试失败。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
