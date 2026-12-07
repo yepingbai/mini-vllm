@@ -2571,6 +2571,73 @@ assert "cases" not in led[rows[0]["run_id"]]           # 台账不带 cases，0/
 A25 照样全绿——它只读 `baseline`/`candidate`，两个数没被这条规则碰过。改方向必须靠人工看
 `ratio_ttft_base_over_candidate` 这个键名，或者在 §7.70 这样的普查里重新算一遍。
 
+### 7.71 门禁目录里躺着 91 个探针脚本和 210 份没人读的 server 日志：它们是证据，但没有一条臂把它接回主张
+
+`benchmarks/results/gates/<run>/` 不只有 JSON。今天的 865 个门禁目录里，**60 个（6.9%）**带 `.py`，
+**73 个**带 `.log`。这些脚本是某一轮真跑过的探针（`profile_b1_leaf.py`、`step_split.py`、
+`bw_ceiling.py`、`insitu_norm_decomp.py` 这种名字），事后没人再打开。
+
+**脚本面（实测）**：91 个 `.py`，**91/91 都在 git 里**（不是本地残留），合计 8507 行 / 372 KB，
+最大的 `192001` 下那份 9605 字节 / 230 行；目录跨度 `042106` → `192001`。逐个查首次入库提交：
+**91/91 的首次 add 提交里同时 add 了同目录的某个 `.json`**，也就是它们是被那一轮的发布提交一起归档的；
+没有一个 `.py` 有第二次 add 提交（没有回填、没有改过）。
+
+**但账本不认它们**：
+
+- 本轮 91 个文件里，**0 个**出现在自己那行账本的 `changed_files` 里（`changed_files` 是手写子集，见 §7.39）。
+- **17 个**能在自己那行的任意 JSON 文本里被搜到（多半是 `notes`/`reason` 顺口提了文件名），其余 74 个
+  在账本里没有任何指针。
+- 脚本自己留了线索：**62/91** 的正文里写着自己的文件名（docstring/usage），**34/91** 带一个 run-id 形态
+  的六位字面量，**42/91** 引用了 `benchmarks/results` 下的路径，**46/91** `import mini_vllm`、**50/91** `import torch`。
+
+**谁读它们**：只有 9 条源码 AST 臂会把 `benchmarks/` 下的 `.py` 全量解析一遍——
+`check_regex_literal`(:18434)、`check_encoding_name`(:18564)、`check_path_join`(:18630)、
+`check_except_order`(:18689)、`check_unpack_arity`(:18755)、`check_format_percent`(:18821)、
+`check_exception_name`(:18912)、`check_call_signature`(:18966)、`check_env_default`(:19064)，
+各自 walk 在 `:18459/:18588/:18655/:18714/:18781/:18848/:18938/:18992/:19090`。它们检查的是
+“这段源码里有没有 `re.compile` 吃不下、`open` 编码写错、`except` 顺序反了”这类**语言层**毛病，
+**不知道也不关心这个脚本支撑的是哪一条主张**；没有任何臂执行它们，也没有任何臂把脚本与同目录
+`no_gate.json`/`comparison.json` 的某个数字对上。换句话说：脚本一旦和它当年量出的数对不上，
+归档里没有任何东西会响。
+
+**日志面（实测）**：门禁目录顶层 238 个 `.log`，只有 6 种文件名：
+
+| 文件名 | 份数 | 有人读吗 |
+|---|---|---|
+| `baseline_server_p1.log` / `p2`、`candidate_server_p1.log` / `p2` | 52 × 4 = 208 | 没有 |
+| `gate.log` | 2 | 没有 |
+| `pytest.log` | 28 | 有（见下） |
+
+也就是说 **210/238 的日志没有任何读取方**。唯一读日志的臂只认 `pytest.log` / `pytest.txt` 两个叶子
+（`:23431`），取文本里最后一个 `N passed` 去对同目录 `pytest.json` 的 `passed`（`:23400-23440` 的
+docstring 与实现）。另有 13 份日志在子目录里（`073009/aa/` 下的四个 server 日志等），
+合计 git 里追踪的 `.log` 是 251 份。
+
+计数命令（`gates/` 一份、`ledger/` 一份）：
+
+```python
+import os, json
+root = "benchmarks/results/gates"
+led = {}
+for fn in os.listdir("benchmarks/ledger"):
+    if fn.endswith(".json"):
+        j = json.load(open("benchmarks/ledger/" + fn, encoding="utf-8")); led[j["run_id"]] = j
+dirs = [d for d in sorted(os.listdir(root)) if os.path.isdir(os.path.join(root, d))]   # 865
+pys, logs = [], []
+for d in dirs:
+    for fn in os.listdir(os.path.join(root, d)):
+        (pys if fn.endswith(".py") else logs if fn.endswith(".log") else []).append((d, fn))
+print(len(dirs), len(pys), len({d for d, _ in pys}), len(logs), len({d for d, _ in logs}))  # 865 91 60 238 73
+hits = sum(1 for d, fn in pys
+           if any(fn in str(x) for x in (led.get(d, {}).get("changed_files") or [])))
+print("in changed_files:", hits)   # 0
+```
+
+脆弱点：`changed_files` 漏写它们不影响任何检查（A50 只核“写了的路径存在”），所以“这一轮改了什么”
+在账本上永远是产物 JSON，而真正跑出数字的那 8507 行代码只能靠 `git log` 反查。写新章节引用
+探针结论时，正确做法是**同时给出脚本路径和它那轮的 run_id**，而不是只引脚本名——同名脚本在
+不同轮里可能被改过语义（虽然今天 0/91 有第二次 add 提交，但复制同名新文件不会被这条计数看见）。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
