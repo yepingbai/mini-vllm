@@ -159,8 +159,10 @@ git merge --ff-only <branch>     # 或 --no-ff，保留记录
 git push origin prerelease
 ```
 
-> 若 push 失败（无凭据/网络），本地 merge 仍可进行，但 ledger 标记
-> `pushed=false`，并报告；不得因此改 main。
+> 若 push 失败（无凭据/网络），本地 merge 仍可进行，并报告；不得因此改 main。
+> 台账里**没有** `pushed` 这个字段（`scripts/check_evidence.py:74-75` 的 `REQUIRED` 与
+> 全部历史行里零命中），想留痕就写进 `notes`（`record_ledger.py --notes`，自由文本），
+> 不要往行里塞 schema 外的键。
 
 合入后立刻复验：
 
@@ -216,7 +218,7 @@ python scripts/cycle_guard.py release --run-id <run_id>
 | 单测/精度失败 | 不合入，保留分支，ledger 记录失败 gate |
 | 性能不达标 | 不合入，保留分支，ledger 记录 `perf_index` |
 | 噪声 CV>8% | 门禁不重测：一次 CV>8% 即 `passed=false`、exit 1；重测须人工重跑。判定动词只有 `passed` / `rejected`：产物里写 `inconclusive` 是 `B1-verdict` ERROR（`scripts/check_evidence.py:279`），行里写它留下永久 `A52-ledger-artifact-decision` 警告（`RELEASE_STANDARD.md` §6.1 那 3 行），所以噪声轮一律 `rejected`，把噪声写进 `reason`/`failure_reasons`（`TEAM_PROTOCOL.md` §6） |
-| push 失败 | 本地保留，ledger `pushed=false`，下轮重试；不影响是否合入的判断 |
+| push 失败 | 本地保留 commit 与分支，下轮重试；不影响是否合入的判断（台账无 `pushed` 字段，留痕写 `notes`） |
 | 发现越界/改 golden | 立即回滚分支，ledger `policy_violation`，报告用户 |
 
 ---

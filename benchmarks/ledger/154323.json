@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-154323-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T15:43:23+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/154323/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "CYCLE_RUNBOOK §6 and the §8 failure table both told the operator to stamp `pushed=false` into the ledger when a push fails. No ledger row carries a `pushed` key: grep over benchmarks/ledger/*.json returns zero hits, the validator's REQUIRED tuple (check_evidence.py:74-75) does not list it, and `record_ledger.py` has no flag to set it -- its only free-text channel is `notes`. So the instruction named a field that cannot be written except by hand-inserting a schema-external key. Both sites now say what the archive can actually hold: keep the local commit and branch, retry next round, and if the failure needs to be recorded put it in `notes`. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "pushed-ledger-field",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: CYCLE_RUNBOOK §6 and the §8 failure table both told the operator to stamp `pushed=false` into the ledger when a push fails. No ledger row carries a `pushed` key: grep over benchmarks/ledger/*.json returns zero hits, the validator's REQUIRED tuple (check_evidence.py:74-75) does not list it, and `record_ledger.py` has no flag to set it -- its only free-text channel is `notes`. So the instruction named a field that cannot be written except by hand-inserting a schema-external key. Both sites now say what the archive can actually hold: keep the local commit and branch, retry next round, and if the failure needs to be recorded put it in `notes`. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "154323",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:pushed-ledger-field",
+ "tl_signoff": "SIGNED:pushed-ledger-field"
+}
