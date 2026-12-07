@@ -314,6 +314,13 @@ TL 回执：`SIGNED:<proposal_id>`。缺签名不 merge。
 把它作为 WARN 报出来（不是 ERROR），这是设计而非缺陷。要判断一轮是不是 timebox，
 看行的 `decision` 与 `failure_reasons`，不要看产物的 `decision`。
 
+表里没有第四种收尾，但 `record_ledger.py:326` 的 `--decision` 还留着一个取值 `skipped`
+（`check_release_state.py:42` 的 `DECISIONS` 照收，`tests/test_dashboard.py:39` 也把它当合法值断言）。
+归档里 818 行没有一行用它（`grep -l '"decision": "skipped"' benchmarks/ledger/*.json` 零命中），
+上表三行也不给它任何收尾语义：锁被占用时本轮连行都不写（`CYCLE_RUNBOOK.md:33`），
+所以"跳过"在簿记层根本没有对应物。写 `skipped` 只会留下一行既不被本节解释、
+`A52` 也对不上的记录——要留痕就按上表的 `rejected` / `timeout` 走。
+
 这条失配在归档里不是五行，而是十八行——判据就是 `A52-ledger-artifact-decision` 的 WARN 行，按 run id 数一遍即可重算（`python scripts/check_evidence.py | grep -c A52-ledger-artifact-decision` 今天是 18）；下面两组 id 加起来必须正好等于这个数，多出来的行只能是新增的 timebox 轮：
 
 - 行的 `decision` 为 `timeout`、产物写 `rejected`：`015003`、`025204`、`040005`、`075806`、`092025`、`092522`、`100430`、`102101`、`121100`、`122004-r2`、`123004`、`130001-r2`、`164622`、`200137`、`212002-r2`（15 行，其中 `040005` 的产物连 `failure_reasons` 都缺，`A52` 照旧按动词对不上报出来）；

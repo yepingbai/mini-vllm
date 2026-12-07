@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-172731-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T17:27:31+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/172731/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "RELEASE_STANDARD §6.1 enumerates exactly three close-outs, but record_ledger's --decision has a fifth value nobody documents: `skipped` (record_ledger.py:326; check_release_state.py:42 also lists it in DECISIONS, tests/test_dashboard.py:39 asserts it as legal). Zero of the 818 archived rows use it, and the one skip path the workflow does define -- lock_busy -- writes no row at all (CYCLE_RUNBOOK.md:33), so the value has no close-out semantics and no verifier to check it against. An operator who picks it gets a row §6.1 does not explain and A52 cannot pair. The section now says so and points at the two rows that exist. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "decision-skipped",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: RELEASE_STANDARD §6.1 enumerates exactly three close-outs, but record_ledger's --decision has a fifth value nobody documents: `skipped` (record_ledger.py:326; check_release_state.py:42 also lists it in DECISIONS, tests/test_dashboard.py:39 asserts it as legal). Zero of the 818 archived rows use it, and the one skip path the workflow does define -- lock_busy -- writes no row at all (CYCLE_RUNBOOK.md:33), so the value has no close-out semantics and no verifier to check it against. An operator who picks it gets a row §6.1 does not explain and A52 cannot pair. The section now says so and points at the two rows that exist. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "172731",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:decision-skipped",
+ "tl_signoff": "SIGNED:decision-skipped"
+}
