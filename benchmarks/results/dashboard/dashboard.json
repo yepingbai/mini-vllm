@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T13:24:39+0800",
+ "generated_at": "2026-12-07T13:43:31+0800",
  "git": {
-  "branch": "bench-dev-improved-132244-agent1",
-  "head_sha": "d13eb611",
-  "head_subject": "docs(protocol): failure rounds record `decision`, not `accepted=false`"
+  "branch": "bench-dev-improved-134241-agent1",
+  "head_sha": "3314acc8",
+  "head_subject": "docs(release): the post-merge recheck needs --out, rollback needs decision"
  },
  "summary": {
-  "cycles": 808,
+  "cycles": 809,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9707,6 +9707,18 @@
    "n": 808,
    "run_id": "132244",
    "created_at": "2026-12-07T13:22:44+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 809,
+   "run_id": "134241",
+   "created_at": "2026-12-07T13:42:41+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

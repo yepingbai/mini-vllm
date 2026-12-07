@@ -219,7 +219,7 @@ python scripts/cycle_guard.py release --run-id <run_id>
 
 > 你是 mini-vllm CPU 优化的 PM。工作目录 `/home/lucasbai/code/mini-vllm`。
 > 先读 `docs/CYCLE_RUNBOOK.md` 并严格执行。
-> 1) `python scripts/cycle_guard.py start --agent agent1`；`acquired=false` 且 `reason=lock_busy` 才结束（见 §2 的 reason 表）。
+> 1) `python scripts/cycle_guard.py start --agent agent1`；`acquired=false` 且 `reason=lock_busy` 才结束（其余 `reason` 见 §1 的分支表）。
 > 2) 并行启动 8 个只读 specialist 各交 1 份 JSON 提案（角色见 docs/TEAM_PROTOCOL.md）。
 > 3) 把提案原样交给 TL；只有 TL 回复 APPROVED 才能让对应 agent 施工。
 > 4) 施工后跑 `scripts/ci_local.sh`（单测+golden+ABBA 门禁）。
@@ -238,10 +238,11 @@ python scripts/cycle_guard.py release --run-id <run_id>
 | P1 八路提案 | 3min | 收已有提案，abstain 补齐 |
 | P2 TL 裁决 | 1min | 本轮结束 |
 | P3 施工 | 4min | 保留 WIP，不合入 |
-| P4 门禁 | 4min | 保留结果，`inconclusive`/`timeout` |
+| P4 门禁 | 4min | 保留结果，记 `rejected`（无门禁可跑）/ `timeout` |
 | P5/P6 Review+merge | 2min | 保留分支，下轮重试 |
 | P7 ledger/trend | 1min | 先释放锁，补记录 |
 
 预算总和略大于 10 分钟是允许的；**关键路径是 P0→P4**。如果 P4 预计超过
-10 分钟，PM 应只跑 `decode_b1 + decode_b8` 的快检，并在 ledger 标记
-`partial=true`，不得当作 accepted 合入。
+10 分钟，PM 应只跑 `decode_b1 + decode_b8` 的快检，并在 ledger 的 `reason` 里写明
+`partial` 与跳过的那几个 case（行里没有 `partial` 这个字段，`scripts/check_evidence.py:74-75` 的
+`REQUIRED` 与 `record_ledger.py` 都不认它），不得当作 accepted 合入。
