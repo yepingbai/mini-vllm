@@ -123,6 +123,13 @@ scripts/ci_local.sh --baseline-ref prerelease --out /tmp/cycle
 `FileNotFoundError`。写之前先 `mkdir -p benchmarks/results/gates/<run_id>`（ledger
 目录同理），否则时间全花在重跑上：`075806` 与 `092025` 两轮都先撞了这个坑。
 
+`proposals_decision.json` **不是 `no_gate.json` 的副本**。它是 TL 裁决记录，校验器拿它跟同目录产物对账
+（`scripts/check_evidence.py:2194-2235`）：它得自带 `run_id`、`base_sha`、`branch`、`filed`（提案 id 列表）、
+`lane_count`（＝`filed` 长度）、`approved{id,...}`，产物一侧则要有 `proposals{approved,filed,record}`，其中
+`record` 必须指回这个文件。少了 `run_id` 或 `filed`，校验器把这一轮当成 schema 之前的旧记录直接跳过
+（`:2194-2198` 的 `gate_counts[3] += 1; continue`）——复制一份 `no_gate.json` 就正是这种情形：归档里 424 份
+`proposals_decision.json` 有 309 份没有这两个键，于是 approvals 与 artifact 从未被比对过。
+
 任何失败：
 
 - 不 merge；
