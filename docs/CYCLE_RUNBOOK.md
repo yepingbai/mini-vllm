@@ -2199,6 +2199,44 @@ sentinel 判定"必须有非空 `sentinel_cases`，60 行门禁行里这样的�
 以上全部由 `benchmarks/ledger/` 与 `benchmarks/results/gates/` 的目录/文件枚举、以及每份
 `comparison.json` 的 `run_id` 字段比对得出，未跑门禁、未改阈值。
 
+### 7.61 `gates` 是唯一 890 行全有的块：G3 为真与"被接受"是同一个集合，G6 恒为假
+
+`model`、`provenance`、`config` 都只覆盖 60 行，`test_suite` 只有 4 行，`accuracy` 883 行，
+而 `gates` 在 **890/890** 行都在、且只有一种键集：`G0_scope`、`G1_tests`、`G2_accuracy`、
+`G3_performance`、`G4_reproducibility`、`G5_review`、`G6_merge` 七个布尔（个别为 `null`）。
+这是全档唯一"每行都有"的结构块，也是引用"过没过 G3"时唯一可用的字段。
+
+**1）`G3_performance` 为真与 `decision == accepted` 完全等价。** 11 行为真、11 行 accepted，
+两个集合的对称差是**空集**。也就是说归档里"被接受"这件事已经被 G3 记录了，不必再筛
+`decision`；反过来说，任何一行 G3 为真却没被接受、或接受了而 G3 为假的情况在这 890 行里一次
+都没有。`G3_performance` 为 `null` 的只有 1 行（`094009`，同一行的 `G2_accuracy` 也是 `null`）。
+
+**2）`G2_accuracy` 为真与 `accuracy.passed` 为真是同一个集合。** 两边都是 **114** 行，对称差
+为空集——§7.55 数出来的"114 个 true"在 `gates` 里有一份逐行对应的副本，两条路径可以互相校验。
+`G2` 为 `null` 的同样只有 `094009` 一行。
+
+**3）`G6_merge` 在 890/890 行恒为 `false`，包括 11 个 accepted 行。** 而且 890 行里**没有任何
+键名**含 `merge`（全档扫过一遍），所以"合入"这一步在 ledger 里没有记录：G6 是一个从未被置真的
+占位格。引用"G6 通过"是引用不到的，能引用的只有 `decision == accepted`、`gates.G3_performance`
+与版本快照三处。计数规则：不要用 G6 统计合入次数，它的分母是 890 而行恒为假；合入次数只能从
+`decision` 或 `versions/index.json` 的 11 个快照去数。
+
+**4）另外四个门禁格是真正的三态，且大多为假或空。** `G0_scope` 813 真 / 77 假（没有 null）；
+`G1_tests` 673 真 / **215 null** / 2 假（`085813`、`105002`）；`G4_reproducibility` **779 null** /
+82 真 / 29 假；`G5_review` 844 假 / 46 真。`G5` 为真的 46 行按判决拆是 35 拒 + 11 收——"review
+通过"并不等于被接受，所以拿 G5 当接受信号会多算 35 行；`G4` 的多数是 `null`，拿它当"复现性
+已验证"会把 779 行算成已验。`G1` 的 215 个 `null` 与 `test_suite` 只有 4 行是同一件事的两面：
+测试有没有跑、跑成什么样，绝大多数行根本没记。
+
+**5）`test_suite` 只覆盖 4 行，且两种形状。** 4 行是 `122003`、`231008`、`232002`、`233002`；
+`122003` 是 8 键（`command`、`passed`、`failed`、`errors`、`skipped`、`duration_s`、`result`、
+`baseline`、`artifact` 里挑出来的那套），`231008` 是 5 键的简写（`passed`、`failed`、
+`baseline`、`raw`、`artifact`）。所以"pytest 全绿"在归档里的证据只有这 4 行；其余行的
+`G1_tests` 为真并不附测试输出，属于"门禁自己说的"，不是"测试文件在盘上"。
+
+以上全部由 890 份 ledger 的 `gates`/`accuracy`/`test_suite` 字段逐行比对得出（含一次全档键名
+扫描确认没有 merge 相关键），未跑门禁、未改阈值。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
