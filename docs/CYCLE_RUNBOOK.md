@@ -40,6 +40,13 @@ python scripts/cycle_guard.py start --agent agent1
     结束并报告，由人处理。
   - 其余（`missing_prerelease_branch`/`missing_origin_prerelease`/`run_id_exhausted`/`bootstrap_failed`）：
     是环境或参数问题，不是"跳过本轮"，把 payload 原样报告给人。
+- 锁有 **30 分钟 TTL**（`start` 的 `--ttl-min` 默认 30，`scripts/cycle_guard.py:471`；`start` payload 里回显的
+  `lock_ttl_min` 就是它，age 按锁目录 mtime 算，`:64-68`）。**过期不是拒绝，是被下一个人拿走**：`acquire()`
+  看到 `age > ttl*60` 就把锁目录改名成 `stale-<ts>` 再删掉，然后继续 `mkdir`（`:174-191`），原持有者
+  收不到任何通知。一轮如果跨过 30 分钟（4 轮门禁 + publish + 全量 pytest 很容易超），中途跑
+  `python scripts/cycle_guard.py heartbeat --run-id <run_id>` 续期（只认 `owner.json` 里的 run_id，`:431-456`，
+  它只 `touch` 锁目录，`:454-456`），否则要接受锁可能在 publish 期间被别人拿走——而 §7 的 P7 顺序正是
+  拿锁当记账凭据的。看锁现状用 `python scripts/cycle_guard.py status`（`:459`，打印 `locked`/`age_s`/`owner`）。
 - `run_id` 就是 6 位 `HHMMSS`（`resolve_run_id` 用 `time.strftime("%H%M%S")`，`scripts/cycle_guard.py:354-369`）；同一秒的归档已被占用时追加 `-r2`/`-r3` 后缀。它同时是分支名后缀、`.orchestrator/proposals/<run_id>/` 目录名、`benchmarks/ledger/<run_id>.json` 文件名和 `benchmarks/results/gates/<run_id>/` 目录名，不要自己编 `YYYYMMDD-HHMMSS`——那种 run id 在台账里没有对应行，下游会当成 schema 之前的旧记录跳过。
 - 切分支后确认：`git branch --show-current` 必须是新分支，`git log -1` 等于 base。
 

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T17:41:13+0800",
+ "generated_at": "2026-12-07T17:51:04+0800",
  "git": {
-  "branch": "bench-dev-improved-174011-agent1",
-  "head_sha": "d57dcb51",
-  "head_subject": "docs(release): §10 模板的套件计数从 4489 改到 4490，并写明 A48 只查自洽"
+  "branch": "bench-dev-improved-175005-agent1",
+  "head_sha": "7348e3e1",
+  "head_subject": "docs(release): §10 的产物普查改成口径 + 当期实测，不再冻结一个过期快照"
  },
  "summary": {
-  "cycles": 821,
+  "cycles": 822,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9863,6 +9863,18 @@
    "n": 821,
    "run_id": "174011",
    "created_at": "2026-12-07T17:40:11+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 822,
+   "run_id": "175005",
+   "created_at": "2026-12-07T17:50:05+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
