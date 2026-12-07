@@ -42,6 +42,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import re
 import subprocess
@@ -181,8 +182,18 @@ def mask_volatile(text: str, provenances: list[tuple[str, str, str]]) -> str:
     """
     for branch, sha, subject in provenances:
         if subject:
-            text = text.replace(subject, "<SUBJECT>")
-            text = text.replace(subject[:_SUBJECT_WIDTH], "<SUBJECT>")
+            # The HTML renderer escapes the header, so a subject containing
+            # ``"``/``&``/``<``/``>`` appears as ``&quot;``/``&amp;``/... in
+            # index.html.  Masking only the raw form left every such subject
+            # unmasked and made --check (and the six provenance tests) report a
+            # perfectly fresh dashboard as stale.
+            forms = {subject, subject[:_SUBJECT_WIDTH]}
+            for form in list(forms):
+                forms.add(html.escape(form))
+                forms.add(html.escape(form, quote=False))
+            for form in forms:
+                if form:
+                    text = text.replace(form, "<SUBJECT>")
         if sha:
             text = text.replace(sha, "<SHA>")
         if branch:

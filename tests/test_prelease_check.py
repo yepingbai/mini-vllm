@@ -76,6 +76,25 @@ def test_mask_volatile_blanks_the_stamp_and_every_provenance_value():
     assert "| |" not in masked  # the values were replaced, not deleted
     assert masked.count("<TIMESTAMP>") == 2
 
+def test_mask_volatile_blanks_the_html_escaped_provenance_header():
+    # index.html escapes the header, so a commit subject containing a plain
+    # double quote reaches the file as ``&quot;``.  Masking only the raw form
+    # left such a subject in place and made --check call a fresh dashboard stale
+    # (and these provenance tests fail on any branch whose subject has a quote).
+    subject = 'docs(runbook): P7 超时不是"先释放锁"，锁是记账与 publish 的凭据'
+    branch = "bench-dev-improved-162508-agent1"
+    html = (
+        '<div class="kpi-value">deadbeef</div>'
+        f'<div class="kpi-note">{subject.replace(chr(34), "&quot;")}</div>'
+        f'<div class="badge">{branch} @ deadbeef</div>'
+    )
+    masked = pp.mask_volatile(html, [(branch, "deadbeef", subject)])
+
+    assert "&quot;" not in masked
+    assert subject not in masked
+    assert branch not in masked
+    assert "deadbeef" not in masked
+
 
 def test_fresh_dashboard_is_not_reported_stale(dashboard_copy):
     # The committed artifacts are exactly what the ledger's render produces, so
