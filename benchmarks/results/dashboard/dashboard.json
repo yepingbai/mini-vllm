@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T03:05:50+0800",
+ "generated_at": "2026-12-08T03:12:52+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "f6710856",
-  "head_subject": "docs(runbook): §7.45 tl_signoff 每行都写，却没有一条臂读它"
+  "head_sha": "5e0a185a",
+  "head_subject": "docs(runbook): §7.46 main_touched 是一个常量，875 行全是 false"
  },
  "summary": {
-  "cycles": 876,
+  "cycles": 877,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10523,6 +10523,18 @@
    "n": 876,
    "run_id": "030001-r2",
    "created_at": "2026-12-08T03:05:48+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 877,
+   "run_id": "031001",
+   "created_at": "2026-12-08T03:12:49+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

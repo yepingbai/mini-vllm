@@ -1565,6 +1565,67 @@ A10 的 docstring（`:438`）在散文里点名了 `124848`、`130141`，但代�
 不会有任何一条臂报错：A170 会静默跳过，A248 只认 `is not False` —— 后者倒是会 WARN，
 但它只读 `no_gate.json`，台账行那一份仍然无人做类型检查。
 
+### 7.47 台账没有 schema：37 个标签、11 个只出现在不到十行里、6 个无人读
+
+账本每一行是一份 JSON 字典，但**没有任何东西约束它的键集**。写这一节时 876 行、37 个不同标签：
+
+- 24 个标签出现在全部 876 行（`run_id`、`created_at`、`branch`、`proposal_id`、`agent`、`tl_approval`、
+  `tl_signoff`、`decision`、`reason`、`notes`、`kind`、`config`、`rounds`、`model`、`gate_artifact`、
+  `perf_index`、`candidate`、`baseline`、`metrics`、`accuracy`、`failure_reasons`、`gates`、
+  `main_touched`、`gate_duration_s` 等）；
+- `kind`/`config`/`gate_artifact`/`model`/`rounds` 各 817 行，`provenance` **810** 行 ——
+  `record_ledger.py:377-421` 那 26 键字典里唯一会缺的是 `provenance`，
+  缺它的正好是连续的 7 个 no-gate 行（`144001`、`145008`、`150354`、`151152`、`152002`、`153137`、`154326`），
+  其它 25 键都在；
+- **11 个标签只出现在不到十行里**，且 `record_ledger.py` 的固定字典**一个都写不出来** ——
+  它们是早于该工具的手写「组合产物」的化石：
+
+| 标签 | 行数 | 行 id |
+| --- | ---: | --- |
+| `cycle` | 1 | `122003` |
+| `aa_sample` | 2 | `113627`、`122003` |
+| `loadavg` | 2 | `113627`、`122003` |
+| `changed_files_note` | 2 | `113627`、`122003` |
+| `errata` | 2 | `121236`、`122003` |
+| `candidate_changed_files` | 3 | `231008`、`232002`、`233002` |
+| `timed_path_untouched` | 3 | `113627`、`122003`、`233002` |
+| `test_suite` | 4 | `122003`、`231008`、`232002`、`233002` |
+| `tl_approved` | 5 | `194116`、`195210`、`200009`、`201007`、`202011` |
+| `tl_proposal_id` | 5 | 同上 |
+| `changed_files` | 10 | `122003`、`125729`、`222029`、`223004`、`224237`、`225002`、`230001`、`231008`、`232002`、`233002` |
+
+单行 `122003` 一个就带了其中 6 个（`cycle`、`aa_sample`、`loadavg`、`changed_files_note`、
+`timed_path_untouched`、`test_suite`、`changed_files`），`113627` 带 4 个：这两行是「一行当一份报告写」的产物，
+不是模板。
+
+**这 11 个里有 6 个在 `scripts/` 里一次都没被读过**：`aa_sample`、`changed_files_note`、`errata`、
+`candidate_changed_files`、`tl_approved`、`tl_proposal_id`（对 `scripts/*.py` 逐个计数，
+命中数均为 0；`errata` 见 §7.38、`changed_files` 见 §7.39，这里记的是"整组少数派标签无人读"这个整体事实）。
+其中 `tl_approved` + `tl_proposal_id` 这一对尤其值得看 —— 它们是**第三、第四种签字写法**（§7.45 记的是
+`tl_signoff`）。5 个行里：
+
+| 行 | `decision` | `proposal_id` | `tl_proposal_id` | `tl_approved` | `tl_approval` |
+| --- | --- | --- | --- | --- | --- |
+| `194116` | rejected | `runbook-7.3-summary-line` | 同 `proposal_id` | `true` | `APPROVED:warn-census` |
+| `195210` | rejected | `cumulative-chain-meaning` | 同 `proposal_id` | `true` | `APPROVED:warn-census` |
+| `200009` | rejected | `sparkline-legend` | 同 `proposal_id` | `true` | `APPROVED:warn-census` |
+| `201007` | rejected | `decision-set-timeout` | 同 `proposal_id` | `true` | `APPROVED:warn-census` |
+| `202011` | rejected | `trend-summary-latest-accepted` | 同 `proposal_id` | `true` | `APPROVED:warn-census` |
+
+5 行里 `tl_proposal_id` 都等于本行的 `proposal_id`，而 `tl_approval` 是**同一个固定字符串**
+`APPROVED:warn-census` —— 也就是说同一行里两份「TL 批准了哪个提案」指向两个不同的提案，
+而两个字段都没有任何臂去读（`tl_approval` 只在 §7.45 的统计里被数过，没有 id 比对）。
+这不是「少数字段可以不写」，而是「同一件事可以有四种写法，且互相不校验」。
+
+键集本身也没有检查器：`REQUIRED`（`check_evidence.py:74-75`）的 8 个名字描述的是
+`proposals_decision.json`/`no_gate.json` 这类**产物**而不是台账行（§7.43 已记：这 8 个名字里
+`cycle`/`changed_files`/`timed_path_untouched`/`test_suite` 在 876 行里分别只有 1/10/3/4 行）。
+`schema_version` 876 行**全是 `1`**，从没因为键集漂移而递增 —— 所以「读 `schema_version` 判断字段在不在」
+是行不通的。
+
+引用行的少数派标签时，把它当手写化石：先确认它有没有读者（多数没有），再确认它和同行的标准字段
+是否互相矛盾（上表就是反例）。不要写「检查器已验证 `tl_approved`」。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
