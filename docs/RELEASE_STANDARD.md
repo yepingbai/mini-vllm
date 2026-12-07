@@ -411,6 +411,14 @@ artifact 的判定正则只认 `passed` / `rejected`（`scripts/check_evidence.p
 要能被 `A12` 当成比较记录重读（`kind`、`metrics`、`perf_index`、`config`、`rounds` 五项），精度证书
 要能被 `A16` 重读，缺哪个都会红，所以模板只是**字段形状**，不是一份可以对着校验跑绿的完整产物。
 
+**产物一侧还要写明它承认哪份提案。** 记录里要有 `proposals` 块：
+`{"approved": "<proposal_id>", "filed": ["<8 份提案的 id>", ...], "record": "benchmarks/results/gates/<run_id>/proposals_decision.json"}`。
+`A108`（`scripts/check_evidence.py:10519-10590`）只在 `proposals.approved` 是**字符串**时才读它：它要求
+`approved` 出现在 `filed` 里，且等于同轮 ledger 行的 `proposal_id`；`A18`（`:2200-2235`）则把 `filed` 当成
+提案集合去和裁决记录比对。写成计数（`{"approved": 1, "filed": 8}`）两条都会把这一轮当旧格式跳过——
+归档里的分布正是这样：773 份产物中 245 份是字符串形态（门禁轮），190 份是计数形态（手写的 no_gate 轮），
+338 份根本没有这个块，于是这些轮的“产物承认哪份提案”从未被校验过。
+
 ```json
 {
   "cycle": "<HHMMSS>",

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T14:01:58+0800",
+ "generated_at": "2026-12-07T14:21:30+0800",
  "git": {
-  "branch": "bench-dev-improved-140128-agent1",
-  "head_sha": "f620c802",
-  "head_subject": "docs(runbook): budget section stops naming a ledger field that doesn't exist"
+  "branch": "bench-dev-improved-142015-agent1",
+  "head_sha": "b49038fb",
+  "head_subject": "docs(runbook): proposals_decision.json is a record, not a copy of no_gate.json"
  },
  "summary": {
-  "cycles": 810,
+  "cycles": 811,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9731,6 +9731,18 @@
    "n": 810,
    "run_id": "140128",
    "created_at": "2026-12-07T14:01:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 811,
+   "run_id": "142015",
+   "created_at": "2026-12-07T14:20:15+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
