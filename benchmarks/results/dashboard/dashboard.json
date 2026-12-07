@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T05:23:13+0800",
+ "generated_at": "2026-12-08T05:35:18+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "f000c8fe",
-  "head_subject": "docs(runbook): §7.60 gate_artifact 指向自己的产物，comparison.json 的 run_id 只对上 32/69"
+  "head_sha": "81ca17ce",
+  "head_subject": "release(052001): 归档 ledger 行与 no_gate 记录（release-safety）"
  },
  "summary": {
-  "cycles": 891,
+  "cycles": 892,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10703,6 +10703,18 @@
    "n": 891,
    "run_id": "052001",
    "created_at": "2026-12-08T05:23:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 892,
+   "run_id": "053001-r2",
+   "created_at": "2026-12-08T05:35:17+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

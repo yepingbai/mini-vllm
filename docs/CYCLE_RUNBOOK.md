@@ -2237,6 +2237,53 @@ sentinel 判定"必须有非空 `sentinel_cases`，60 行门禁行里这样的�
 以上全部由 890 份 ledger 的 `gates`/`accuracy`/`test_suite` 字段逐行比对得出（含一次全档键名
 扫描确认没有 merge 相关键），未跑门禁、未改阈值。
 
+### 7.62 复查 §7.51 的 `failure_reasons`：把"几条理由"拆成行列条字四层，并补上打印版与存储版的差
+
+§7.51（`### 7.51` 节）已经把"空列表不是没问题"讲透：756 个空列表按 `metrics` 形状至少是四种
+意思，11 个 accepted 行正在其中，读者全在刮字符串。那一节留了两个没钉死的口子：**计数没有分母
+口径**（"124 行非空、255 条字符串、186 种写法"三个数分母不同），
+以及**没有核对"理由文本里焊进去的数字"与行内字段的差**。这一节补这两点，归档此刻 891 行。
+
+**1）四层计数必须分开报。** 891 行里 `failure_reasons` 是 `list` 的有 891 行（从不缺席、
+从不为 `null`），空表 756 行 → **非空 135 行**。135 行里一共 **266 条**字符串，元素类型全是
+`str`。逐字去重 **186 种**（与 §7.51 在 880 行时记的 186 相同——新增的十几条全是已有写法的
+重复），把数字抹成占位符（`\d+\.\d+`→`<F>`、`\d+`→`<N>`）后只剩 **50 个句式**。所以
+"266"是条数、"186"是字面种类、"50"是句式种类、"135"是有理由的行数、"891"是总行数，五个数
+互不替代。每行条数：0 条 756、1 条 69、2 条 31、3 条 19、4 条 9、5 条 3、6 条 3、9 条 1
+（`022341`，inconclusive，同时列 6 个 cv 越界 + `decode_b1_regressed:0.971` +
+`perf_index=0.995<1.03` + `rounds_not_consistent:1.064,0.949,1.006,0.953`）。
+
+**2）50 个句式里只有 6 个家族，另有一批是一次性散文。** `perf_index=<F><1.03` 60 条；
+`decode_b<N>_regressed:<F>` 29；`rounds_not_consistent:<4 个数>` 28；
+`<lane>.<baseline|candidate>.ttft_cv=<F>>0.08` 38；`<lane>.<baseline|candidate>.primary_tok_s_cv=<F>>0.08` 27；
+枚举短词 38 行（`no_approved_perf_variable` 16 条、`construction_timeout` 15、`no_approved_proposal` 7、
+`gate_not_run` 7、`candidate_worktree_dirty` 3、`expected_perf_index_below_1.03` 1）；剩下
+**35 条自由散文分布在 20 行**（如 `gate not run: APPROVED:... was falsified by the pre-gate
+microbench ...`），带数字但没有键值结构。50 个句式里 33 个只出现在 1 行、17 个出现在 ≥3 行。
+
+**3）阈值字面量是齐的。** 60 条 `perf_index=` 的门槛**全部**是 `1.03`（= `config.min_perf_index`），
+65 条 cv 越界的门槛**全部**是 `0.08`（= `config.max_cv`），28 条 `rounds_not_consistent` 全是
+4 个数（= `rounds 4`）。没有一条理由在解释一个这套配置没在用的门槛。
+
+**4）但引号里的 `perf_index` 是打印版，60/60 都不等于存储版。** 写的时候按 3 位小数格式化，
+行里存的是全精度。差最大的是 `041002`：理由 `0.997`、行内 `0.9965074`，差 `4.9256e-4`；A132
+（`scripts/check_evidence.py:11700` 的 `A132_REASON`，`check_failure_reason_numbers` 在 `:11703`，
+比对在 `:11750-11790`）的容差正是"最后一位的半个单位"= `5e-4`，这条只剩 `7.4e-6` 余量。所以
+做字符串等比会 60/60 判不一致，要比就得先按打印位数取整（A132 的算法）或直接比 `perf_index`。
+
+**5）A132 读的是 `gate.json`，不是 ledger。** `:11703` 起这个 arm 遍历
+`benchmarks/results/gates/*/gate.json`，取的是门禁产物自己的 `failure_reasons`；归档行里这 135 行的
+副本没有对应 arm（全档只有 `A12_COPIED`（`:106`）提到该键名，那是"复制字段清单"）。
+后果：§7.51 记的 756 个空表、这一节记的 35 条散文与 60 条 3 位小数引号，都不会被任何门禁判为
+问题。引用它们只能当线索。
+
+**6）判决维度补两个缺口。** `rejected` 854 行里 740 行理由是空的（86.7%）；`timeout` 17 行里
+2 行空（`040005`、`200137`）；`inconclusive` 9 行里 3 行空（`000002`、`234625`、`235159`）。
+所以"timeout 一定留了原因"也是假的。
+
+以上由 891 份 ledger 的 `failure_reasons` 逐行统计（含数字归一化、阈值字面量抽查、逐条与
+`perf_index` 求差）加一次 `check_evidence.py` 内 arm 定位得出，未跑门禁、未改阈值。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
