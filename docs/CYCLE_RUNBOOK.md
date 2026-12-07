@@ -434,6 +434,22 @@ perf_index  ▅▅▅▃▂▄▂█▃▃▄▄▅▁▃·▃▁··▃····
 对 rejected/timeout 行，第 2/3/4 道闸整段跳过（判断都带 `accepted and`），所以一行 rejected
 可以引一份 `passed=false` 的 comparison 而照样落账——这不是漏洞，是"失败也要留证"。
 
+### 7.8 `check_release_state.py` 输出里的 `ahead_of_main` 是什么
+
+`--run-id` 收尾时那段 JSON 里有 `"ahead_of_main": 1727`。它**不在任何文档里**，也不是本轮的量：
+
+- 定义只有一行：`:192` 的 `git rev-list --count origin/main..<ref>`，`<ref>` 是 `--ref`，默认
+  `origin/prerelease`（`:107`）。所以它是"prerelease 上有、`origin/main` 上没有的提交数"。
+- 它**不是检查项**：只出现在 `:248` 的输出字典里，`problems` 那个列表（`:200-246` 的 `checks`）
+  从不引用它。下面是 go/no-go 的只有 `"ok"` 与 `problems`，`ahead_of_main` 是信息。
+- 它读的是**远端引用对**，所以依赖上次 `git fetch`：`origin/main` 停在 `882232ae`（2026-11-30）时，
+  每合入一轮 prerelease 它 +1，本轮实测 1727，上一轮还是 1726。想看本地的就显式传 `--ref prerelease`，
+  想看 main 自己就是 `--ref main`（0）。
+- 它不是轮次数、也不是版本数：一轮可能落多个提交（台账行 + 看板 + 版本快照），重试行不额外加版本；
+  v011 只有 11 个快照，ahead 却是四位数。别拿它当"落后 main 多少轮"来读。
+- 真正回答"main 有没有被动过"的是 `main_touched`（台账行字段）与 `scripts/` 里对 `main` 的写操作禁令，
+  不是这个计数。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
