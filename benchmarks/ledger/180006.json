@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-180006-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T18:00:06+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/180006/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "RELEASE_STANDARD §4.1 explains the gate's rejection surface as 'CV > 8% or perf_index', but run_gate has a second, independent floor: each case must carry at least --min-samples paired samples per side (default 2, run_gate.py:123) before its CV counts, and a case below that is appended to failure_reasons as `<case>.<side>.insufficient_samples=<n><2` (run_gate.py:373-379). grep over docs/ for insufficient_samples returns zero hits, so an operator whose gate exits on that string has nothing to read: it is not CV, not perf_index, and the flag that sets it is undocumented. The sentinel exemption (:374) is now stated too. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "samples-floor",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: RELEASE_STANDARD §4.1 explains the gate's rejection surface as 'CV > 8% or perf_index', but run_gate has a second, independent floor: each case must carry at least --min-samples paired samples per side (default 2, run_gate.py:123) before its CV counts, and a case below that is appended to failure_reasons as `<case>.<side>.insufficient_samples=<n><2` (run_gate.py:373-379). grep over docs/ for insufficient_samples returns zero hits, so an operator whose gate exits on that string has nothing to read: it is not CV, not perf_index, and the flag that sets it is undocumented. The sentinel exemption (:374) is now stated too. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "180006",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:samples-floor",
+ "tl_signoff": "SIGNED:samples-floor"
+}

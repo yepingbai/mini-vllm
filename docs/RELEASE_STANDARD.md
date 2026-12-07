@@ -134,6 +134,13 @@ python benchmarks/check_accuracy.py \
 | 重复 | 每 variant 4 个 round × 每轮每侧 2 个样本（case 级 ABBA/BAAB 交替，共 8 个样本；每 pass 每侧 1 个常驻热引擎进程）；取中位数 |
 | 噪声 | 每指标 CV ≤8%；超标时 `run_gate.py` **不会自动重测**，单次违规即 `passed=false` 退出（`run_gate.py:372-388`：`:373` 取上限、`:381` 的两个 key、`:387` 追加 `failure_reason`；`:184-214` 是残留 marker 的清理逻辑 `_clear_in_flight`，不是 CV 判定）。重测由人手工发起并把两次 comparison 都留档，再由 `record_ledger.py --decision inconclusive` 人工定性——代码里没有 `inconclusive` 状态机 |
 
+同一个循环里还有一条**样本数地板**，文档此前只写了 CV：每个 case 每侧至少要 `--min-samples`
+（默认 2，`scripts/run_gate.py:123`）个配对样本，少于它就直接进 `failure_reasons`，写的是
+`<case>.<side>.insufficient_samples=<n><2`（`run_gate.py:373-379`），不是先拿 1 个样本算个 CV 再说。
+`--sentinel-cases` 里的 case 免这条（`:374` 的 `exempt`），但它在 `perf_index` 里照算。按 4.1 的固定基准
+（`--reps 1 --rounds 4`，每轮每侧 2 个样本＝每侧 8 个），地板 2 意味着要丢掉大半个 case 的样本
+（引擎退出、case 超时）才会触发——真触发时失败原因是这一条，而不是 CV。
+
 ### 4.2 成对比较（关键）
 
 不允许拿“今天的 candidate”对比“昨天 RESULTS.md 里的 baseline”。每轮必须：

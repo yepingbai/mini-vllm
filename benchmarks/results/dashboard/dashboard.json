@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T17:51:04+0800",
+ "generated_at": "2026-12-07T18:02:09+0800",
  "git": {
-  "branch": "bench-dev-improved-175005-agent1",
-  "head_sha": "7348e3e1",
-  "head_subject": "docs(release): §10 的产物普查改成口径 + 当期实测，不再冻结一个过期快照"
+  "branch": "bench-dev-improved-180006-agent1",
+  "head_sha": "65bfd141",
+  "head_subject": "docs(runbook): §1 写明锁的 30 分钟 TTL、过期会被拿走、以及 heartbeat/status"
  },
  "summary": {
-  "cycles": 822,
+  "cycles": 823,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9875,6 +9875,18 @@
    "n": 822,
    "run_id": "175005",
    "created_at": "2026-12-07T17:50:05+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 823,
+   "run_id": "180006",
+   "created_at": "2026-12-07T18:00:06+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
