@@ -949,6 +949,35 @@ A132 命中数按 `gate.json`/`no_gate.json` 各算一次。
 一句话：判「门禁跑没跑」用 `metrics == {}` + `perf_index: null` + `no_gate` 起手三件套，
 `gate_duration_s` 只能当旁证；写 `samples` 写实际值，别默认满额。
 
+### 7.28 写「精度 12/12」要三个字段一起看：`exact` / `total` / `passed` 单独都能骗人
+
+`accuracy` 块是 856/857 行都有（只有 `094009` 是 `null`），但它的三个数字**互相不等价**，
+引用其中一个就会把「跑过但没过」写成「过了」。
+
+- 形状两个：现代 9 键 753 行（`exact`/`git_commit`/`golden_sha256`/`invalid_token_ids`/`mode`/
+  `model_sha256`/`passed`/`token_agreement`/`total`），遗留 4 键 103 行
+  （`exact`/`passed`/`token_agreement`/`total`，无 `mode`/`git_commit`/两个 sha）。
+  按 `mode` 是否存在去切「新旧」会漏：`passed: true` 的 114 行里 33 行没有 `mode`。
+- 取值分布：`passed` = `true` 114 / `false` 6 / `null` 736；`total == 12` 119 行；
+  `exact == 12` 116 行；`token_agreement == 1.0` 116 行——**四者计数都不同**。
+- 三种真实错位，全是「只引一个字段就会说错」的例子：
+  - `exact == 12` 但 `passed` 是 `null`：`042613`、`044045`，两行 `decision` 都是 `rejected`；
+  - `total == 12` 但 `exact` 是 `null` 且 `passed: false`：`000002`、`234625`、`235159`，三行 `inconclusive`；
+  - `passed: false` 且 `total`/`exact` 全 `null`：`052008`、`060012`、`061009`。
+  所以「`exact=12` ⇒ 12/12 通过」在两个 rejected 行上直接假；「`total=12` ⇒ 跑满了 12 例」
+  在三个 inconclusive 行上也不等于有结果。
+- 反向是干净的：11 个 `accepted` 行**全部** `passed: true` + `exact: 12` + `total: 12` 三项齐全
+  （含遗留 id `20261130-004831`），没有一行只满足其一。要把「本轮精度 12/12」写进账本/摘要，
+  就按 accepted 行的这个三元组写，别用 `exact` 单值。
+- `mode` 只在 65 行是 `"exact"`，其余 791 行是 `null`；它标记的是判定方式而非是否跑过
+  （`mode == "exact"` 而 `passed` 非 true 的行数 0，说明它一旦写了就与结果一致，但绝大多数行没写）。
+- 实测快照（本轮 `python3` 直接数账本，857 行）：`accuracy` null 1；9 键 753 / 4 键 103；
+  `passed` true 114 / false 6 / null 736；`total=12` 119；`exact=12` 116；`token_agreement=1.0` 116；
+  `mode="exact"` 65。
+
+一句话：账本里的「12/12」是一个三元组 `exact=12 & total=12 & passed=true`，
+单看 `exact` 会收下 2 个 rejected 行，单看 `total` 会收下 3 个 inconclusive 行。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
