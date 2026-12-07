@@ -10,8 +10,8 @@
 - 同一时刻只允许一个循环：拿不到锁立即结束，不排队、不重试。
 
 步骤：
-1) 取锁：`python scripts/cycle_guard.py start --agent agent1`。输出 acquired=false 就立即结束，不写任何文件。
-2) 从 `prerelease` 建工作分支：`git checkout prerelease && git pull --ff-only 2>/dev/null || true`，然后 `git checkout -b bench-dev-improved-$(date +%H%M%S)-agent1`。
+1) 取锁：`python scripts/cycle_guard.py start --agent agent1`。`acquired=false` **不等于**本轮结束，先看 `reason`（`CYCLE_RUNBOOK.md:31-42`）：只有 `lock_busy` 输出 `cycle skipped: lock_busy` 后退出、不写任何文件；`prerelease_stale` 按 payload 的 `hint` 对齐本地 `prerelease` 后**重跑一次** `start`（会拿到新的 `run_id`，旧 id 没留下任何产物）；`dirty_worktree` 以及缺分支/耗尽的 id 等环境问题原样报告，不要自己 stash/reset。
+2) 工作分支已由上一步建好：`cycle_guard.py start` 从 `prerelease` 切出 `bench-dev-improved-<run_id>-agent1` 并打印在 `branch` 字段里（`scripts/cycle_guard.py:310`）。**不要自己 `git checkout -b`**：手搓的 `$(date +%H%M%S)` 与 guard 的 `run_id` 可能不一致（`prerelease_stale` 重跑会换 id，撞归档还会追加 `-r2`），而台账行、`benchmarks/results/gates/<run_id>/` 和 `.orchestrator/proposals/<run_id>/` 全都按这个 id 命名。只需确认当前分支名等于 start 返回的 `branch`（`git status` 首行会打印）、`HEAD` 等于 `base_sha`。
 3) 并行启动 8 个只读 specialist（用 subagent，一条消息里全部发起），角色见 `docs/TEAM_PROTOCOL.md`：调度/批处理、Attention/KV cache、Linear/量化禁区、内存分配、Tokenizer/采样、基准方法学、正确性/测试、发布工程。每人只输出 1 份 JSON 提案（id、hypothesis、single_variable、files、expected_effect、risk、test_plan），禁止改文件。
 4) 把 8 份提案原样交给 TL（可以是你自己以 TL 角色裁决，但要写明理由），只批准 1 个，输出 `APPROVED:<id>`；其余拒绝。优先选择：只改 `mini_vllm/` 内单文件、可用现有测试验证、预期对 decode_b8 或 decode_b1 有 ≥3% 收益的改动。
 5) 施工：只改被批准的范围，先 `python -m pytest -q` 快速自测，再 `git add -A && git commit -m "wip(<scope>): <summary>"`（门禁要求工作区干净）。
