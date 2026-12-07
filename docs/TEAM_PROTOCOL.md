@@ -205,7 +205,7 @@ TL 必须检查：
 | 锁被占用 | 本轮跳过，记录 `skipped:lock_busy`，不排队 |
 | 提案全被否 | 记录负结果，下一轮换方向；连续 3 轮全否由 TL 复盘提案质量 |
 | 实现超时 | 保留 WIP 分支，ledger `timeout`，不合入 |
-| 门禁噪声 | 门禁不重测（一次 CV>8% 即 `passed=false`、exit 1）；重测须人工重跑，`inconclusive` 是人工 decision |
+| 门禁噪声 | 门禁不重测（一次 CV>8% 即 `passed=false`、exit 1）。行的 `decision` 仍写 `rejected`，把"噪声"写进 `reason`/`failure_reasons`；**不要写 `inconclusive`**——产物那边只认 `passed`/`rejected`（`scripts/check_evidence.py:269-270` 的 `passed` / `rejected` 判定，`:279` 的 `B1-verdict`），写在产物里直接是 ERROR，写在行里则是永久 `A52-ledger-artifact-decision` WARN（`RELEASE_STANDARD.md` §6.1 里那 3 行就是这样留下的）。`record_ledger.py:326` 仍接受这个词，只是为了能复述历史行 |
 | 精度失败 | 立即回滚该分支，不得“调测试” |
 | 远端 push 失败 | 本地保留分支与 ledger；下一轮重试 push，不阻塞合入判断 |
 | 发现安全问题/密钥 | 停止周期，通知用户，不写入 ledger |
