@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T11:37:56+0800",
+ "generated_at": "2026-12-07T11:56:17+0800",
  "git": {
-  "branch": "bench-dev-improved-113728-agent1",
-  "head_sha": "91564993",
-  "head_subject": "chore(ledger): timeout round 111851, archive audited clean"
+  "branch": "bench-dev-improved-115554-agent1",
+  "head_sha": "696f86f4",
+  "head_subject": "docs(standard): the record template never survived its own validator"
  },
  "summary": {
-  "cycles": 803,
+  "cycles": 804,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9647,6 +9647,18 @@
    "n": 803,
    "run_id": "113728",
    "created_at": "2026-12-07T11:37:28+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 804,
+   "run_id": "115554",
+   "created_at": "2026-12-07T11:55:54+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

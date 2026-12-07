@@ -27,7 +27,8 @@ CV 会飙到 10%+，好改动会被噪声否决。动员阶段也不要做长时
    `git checkout prerelease && git merge --no-ff <branch> -m "perf(<scope>): <summary>"`，然后 `git push origin prerelease`（失败不阻塞，记录 pushed=false）。
    否则不合入：`git checkout prerelease`，保留分支和 WIP commit。
 9) 记录 + 发布产物（一条命令）：
-   先 `python scripts/record_ledger.py --comparison <comparison.json> --run-id <id> --branch <branch> --proposal-id <id> --agent agent1 --tl-approval APPROVED:<id> --tl-signoff <SIGNED 或 REJECTED> --decision <accepted|rejected|inconclusive> --reason <一句话>`，
+   先 `python scripts/record_ledger.py --comparison <comparison.json> --run-id <id> --branch <branch> --proposal-id <id> --agent agent1 --tl-approval APPROVED:<id> --tl-signoff <SIGNED 或 REJECTED> --decision <accepted|rejected> --reason <一句话>`，
+   `inconclusive` **不在**这个集合里：`record_ledger.py:326` 仍然接受这个词，只是为了能复述旧行，新写的行写进产物会直接吃 `B1-verdict`（`scripts/check_evidence.py:279`），写进行里则留下永久的 `A52-ledger-artifact-decision` 警告（`RELEASE_STANDARD.md` §6.1 的那 3 行就是这样留下的）；门禁噪声仍按 `rejected` 记，把噪声写进 `reason`/`failure_reasons`（`TEAM_PROTOCOL.md` §6），
    再 `python scripts/prelease_publish.py --run-id <id>`。它会依次：给本轮合入打版本快照
    （`benchmarks/results/versions/vNNN/`，只有 accepted 才新增）、从 ledger 重建派生登记表
    `benchmarks/results/gate_registry.json` 与 `GATE_REGISTRY.md`、刷新 `PERF_TREND.md` 与
