@@ -1038,6 +1038,37 @@ A132 命中数按 `gate.json`/`no_gate.json` 各算一次。
 一句话：78.76 是「唯一一条 accepted 行里被 prefill 抬过线的那次解码回退值」，
 不是当前吞吐；写它就要写清它是谁的、以及它比自己的基线低。
 
+### 7.31 `config` 块是「门槛没被动过」唯一可机器核对的证词，也是「精度为什么全是 null」的唯一答案
+
+857 行里只有 60 行带 `config`（其余 797 行 `null`），而这 60 行共用**同一个 18 键签名**，
+键值几乎完全一致——这正是「门禁阈值从未被调过」这条承诺在账本里的实证。
+
+- 逐字段（60/60 全同）：`min_perf_index` 1.03、`max_cv` 0.08、`min_samples` 2、`rounds` 4、
+  `reps` 1、`threads` 8、`burn_in` 1、`cooldown` 2.0、`sentinel_max_cv` 0.2、
+  `sentinel_min_ratio` 0.9、`sentinel_cases` `[]`、`prefix_cache` false、
+  `order` 固定串、`cases` `[decode_b8, decode_b1, prefill_512]`、
+  `floors` `{decode_b1: 0.98, decode_b8: 0.98, prefill_512: 0.95}`。
+  前四项与 `scripts/run_gate.py` 的默认值逐一对得上（1.03 在 `:118-119`、0.08 在 `:120`、
+  2 在 `:123-124`、`CASE_FLOORS` 在 `:42` 并在 `:629` 原样写入），`cooldown` 2.0 在 `:130`，
+  `sentinel_max_cv` 0.2 在 `:127`。要证明「阈值没被放宽」，引这一列的 60/60，不要引文档承诺。
+- `accuracy` 字段是唯一不齐的：58 行 `true`，**2 行 `false`**（`113627`、`122003`）。
+  这两行的 `accuracy` 块 9 个键**全是 null**，而它们各自因为 CV 超限与 `perf_index` 不足被 rejected。
+  含义：单看 `accuracy` 块，「没跑精度」与「跑了但没结果」长得一模一样，
+  只有 `config.accuracy` 能把两者分开。写「本轮 acc -/12」时若想说明原因，就引这个字段。
+- `consistency` 块三种写法：58 行是 4 键 `{enabled, enforced, rule: median, threshold: 1.0}`，
+  1 行只差键序，1 行**缺 `enforced`**——而缺的那个是 `172002`，正是一条 **accepted** 行（v010）。
+  所以「`enforced` 缺失」不等于「没执行一致性检查」，别把它当布尔读。
+- `golden` 路径 59 行是绝对路径、1 行是相对路径 `benchmarks/golden/golden.json`；
+  两者指向同一文件，比较路径字符串会得到假的「不一致」。
+- 另一处常被误读的联动：`min_samples` 是 **2**（不是 8）。`run_gate.py:376-380` 只要求
+  `samples >= min_samples`，所以 8 个进程里只剩 6 个也能过（§7.27 那两行 `samples: 6`）。
+  想表达「满额 8 进程」必须自己数 `samples`，不能引 `min_samples`。
+- 实测快照（本轮 `python3` 直接数账本，857 行）：`config` dict 60 / null 797；单签名；
+  `min_perf_index` 1.03 60/60；`accuracy` true 58 / false 2；`consistency` 缺 `enforced` 1（`172002`）。
+
+一句话：门槛的证词在 `config` 的 60 行同值，精度的缺席在 `config.accuracy`，
+而 `min_samples: 2` 说明「有样本」从来不等价于「跑满 8 进程」。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

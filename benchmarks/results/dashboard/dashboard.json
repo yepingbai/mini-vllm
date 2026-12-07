@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T00:20:46+0800",
+ "generated_at": "2026-12-08T00:30:33+0800",
  "git": {
-  "branch": "bench-dev-improved-002007-agent1",
-  "head_sha": "aacda280",
-  "head_subject": "docs(runbook): §7.29 29 行 A/A 门禁——同码噪声底 0.9862~1.0316，跨过 1.03 门限"
+  "branch": "bench-dev-improved-003007-agent1",
+  "head_sha": "4f40f441",
+  "head_subject": "docs(runbook): §7.30 「B8 78.76」是 033005 的候选侧，该行解码其实回退 1.9%"
  },
  "summary": {
-  "cycles": 860,
+  "cycles": 861,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10331,6 +10331,18 @@
    "n": 860,
    "run_id": "002007",
    "created_at": "2026-12-08T00:20:44+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 861,
+   "run_id": "003007",
+   "created_at": "2026-12-08T00:30:32+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
