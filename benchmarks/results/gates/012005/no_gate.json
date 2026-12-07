@@ -1,0 +1,76 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "created-at-and-run-id-are-one-timeline",
+ "b8_basis": "not measured this cycle. 78.76 is row 033005's candidate decode_b8, whose baseline side was 80.30 (ratio 0.9808); that row cleared the bar on prefill TTFT. No engine, gate or golden file changed here.",
+ "b8_tok_s": 78.76,
+ "base_sha": "b580af6b",
+ "baseline": null,
+ "branch": "bench-dev-improved-012005-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/012005.json",
+  "benchmarks/results/gates/012005/no_gate.json",
+  "benchmarks/results/gates/012005/pytest.json",
+  "benchmarks/results/gates/012005/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "012005",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "docs-only variable; no timed path touched, so no gate was burned. Full-suite pytest.json is reused from this session's green run.",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "created-at-and-run-id-are-one-timeline",
+  "filed": [
+   "created-at-and-run-id-are-one-timeline",
+   "created-at-and-run-id-are-one-timeline-w2",
+   "created-at-and-run-id-are-one-timeline-w3",
+   "created-at-and-run-id-are-one-timeline-w4",
+   "created-at-and-run-id-are-one-timeline-w5",
+   "created-at-and-run-id-are-one-timeline-w6",
+   "created-at-and-run-id-are-one-timeline-w7",
+   "created-at-and-run-id-are-one-timeline-w8"
+  ],
+  "record": "benchmarks/results/gates/012005/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: the two time ticks a row carries, the HHMMSS clock in its run_id and the +0800 created_at, are one timeline, but subtracting them same-day manufactures three false anomalies. 864 of the 865 rows carry a six-digit clock run_id (20261130-004831 is the only exception) and no created_at is empty. Same-day deltas spread over 0..5s in 65 rows, 6..180s in 299, 181..600s in 339, 601..3600s in 157, over 1h in 1, with 2 midnight crossings and 1 negative value. The two crossings (235754 and 235932) read as -84941s and -85510s and become 1459s and 1050s once 86400 is added; they are also the only two places where created_at order disagrees with run_id clock order, and after repairing them the two orderings agree across all 9 dates, which is positive evidence that the id is the cycle's clock. The single negative row 200137 has created_at 20:00:41 against a 20:01:37 id, 56s before its own clock and earlier still than the previous cycle 200128, and no field explains that order. The 0..5s bucket is not a no-gate test: all 65 are no_gate, but only 65 of the 746 no_gate rows are that fast.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/012005/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --name-only b580af6b..HEAD touches only docs/CYCLE_RUNBOOK.md; no mini_vllm/, scripts/, tests/ or benchmarks/golden/ file is in the diff.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:created-at-and-run-id-are-one-timeline",
+ "tl_approved": true,
+ "tl_proposal_id": "created-at-and-run-id-are-one-timeline",
+ "tl_signoff": "SIGNED:created-at-and-run-id-are-one-timeline"
+}

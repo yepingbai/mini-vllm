@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "012005",
+  "created_at": "2026-12-08T01:21:45+0800",
+  "branch": "bench-dev-improved-012005-agent1",
+  "proposal_id": "created-at-and-run-id-are-one-timeline",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:created-at-and-run-id-are-one-timeline",
+  "tl_signoff": "SIGNED:created-at-and-run-id-are-one-timeline",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: the two time ticks a row carries, the HHMMSS clock in its run_id and the +0800 created_at, are one timeline, but subtracting them same-day manufactures three false anomalies. 864 of the 865 rows carry a six-digit clock run_id (20261130-004831 is the only exception) and no created_at is empty. Same-day deltas spread over 0..5s in 65 rows, 6..180s in 299, 181..600s in 339, 601..3600s in 157, over 1h in 1, with 2 midnight crossings and 1 negative value. The two crossings (235754 and 235932) read as -84941s and -85510s and become 1459s and 1050s once 86400 is added; they are also the only two places where created_at order disagrees with run_id clock order, and after repairing them the two orderings agree across all 9 dates, which is positive evidence that the id is the cycle's clock. The single negative row 200137 has created_at 20:00:41 against a 20:01:37 id, 56s before its own clock and earlier still than the previous cycle 200128, and no field explains that order. The 0..5s bucket is not a no-gate test: all 65 are no_gate, but only 65 of the 746 no_gate rows are that fast.",
+  "notes": "docs-only record; no timed path touched",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/012005/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
