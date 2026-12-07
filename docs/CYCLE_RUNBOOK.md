@@ -2638,6 +2638,61 @@ print("in changed_files:", hits)   # 0
 探针结论时，正确做法是**同时给出脚本路径和它那轮的 run_id**，而不是只引脚本名——同名脚本在
 不同轮里可能被改过语义（虽然今天 0/91 有第二次 add 提交，但复制同名新文件不会被这条计数看见）。
 
+### 7.72 "pytest 全绿"的 4490 个用例里 71.8% 在测检查器本身：301 份 arm 测试覆盖 271/310 个 arm id
+
+门禁要求 `pytest` 全绿，但那个绿色大部分不是性能/引擎的证据。今天 `python -m pytest tests -q --collect-only`
+收 **4490** 个用例（2.05s，与每轮手写的 `pytest.json` 里 `suite_size: 4490` 相同；该字段没人读，见 §7.20），
+来自 **430 份文件**。按文件名分组：
+
+| 组 | 用例数 | 占比 | 归组规则（文件名子串） |
+|---|---|---|---|
+| 检查器 arm 测试 | 3222 | 71.8% | `test_check_evidence*` |
+| 引擎 / API | 772 | 17.2% | 其余全部 |
+| 发布工具 | 299 | 6.7% | `prelease` / `cycle_guard` / `live_cycles` / `ledger` / `release` |
+| benchmark / 报表 | 197 | 4.4% | `benchmarks` / `trend` / `report` / `dashboard` |
+
+`tests/` 下 433 个 `.py`（含 `conftest.py`、`__init__.py`），其中 **301 份**是 `test_check_evidence*.py`，
+合计 **39,604 行**；309 份文件里出现 `check_evidence` 字样。这些测试不联网、不起子进程（只有 23 份
+文件 import `subprocess`），做法是 import 检查器、在临时目录里造一份假 gate/台账，然后调某个 arm 的
+`check_*` 函数断言它报不报错——`make_gate` 这个构造器只在 `test_check_evidence.py` 里定义一次，
+其余 300 份复用它。
+
+**arm 覆盖面（实测）**：`scripts/check_evidence.py` 里出现的 arm 标签共 **310** 个（`A<数字>-` 形态），
+301 份 arm 测试提到其中 **271** 个；**40 个 arm 一次都没被测试文件提起**：
+
+- `A43`、`A92`、`A192` —— 三个孤立 id；
+- `A97`、`A98`、`A100`–`A122`（`A99` 不在其中，那一段共 25 个 id）；
+- `A230`–`A241` 连续 12 个。
+
+也就是说「跑一遍 pytest 就说明所有检查臂都被验过」不成立：这 40 个臂的行为只有它自己的源码和
+`check_evidence.py` 的实跑输出为证。反过来，测试文件名与 arm 也不是一一对应（301 份文件对 310 个臂），
+一个文件常常覆盖同一族的几个臂。
+
+`tests/js/` 只有 1 个 `dom_shim.js`，pytest 收 **0** 个别名（4490 个 node id 全部是 `tests/test_*.py::`），
+所以 JS 相关断言不在“全绿”里。
+
+计数命令（分组是**按文件名**的启发式，改名前请重跑）：
+
+```python
+import collections
+ids = [l for l in open("/tmp/ids.txt")]          # pytest --collect-only 的 node id 列表
+c = collections.Counter(l.split("::")[0] for l in ids)
+print(len(c), sum(c.values()))                   # 430 4490
+def group(f):
+    b = f.split("/")[-1]
+    if b.startswith("test_check_evidence"): return "arm"
+    if any(k in b for k in ("prelease", "cycle_guard", "live_cycles", "ledger", "release")): return "tooling"
+    if any(k in b for k in ("benchmarks", "trend", "report", "dashboard")): return "report"
+    return "engine"
+g = collections.Counter()
+for f, n in c.items(): g[group(f)] += n
+print(g)   # arm 3222 / engine 772 / tooling 299 / report 197
+```
+
+脆弱点：这 4490 是**收上来的用例数**，不是断言数；301 份 arm 测试里大量用例是“同一份假归档换个字段”
+（`make_gate(..., perf_index=…)` 之类），一个字段变体算一个用例。所以用它当“覆盖面”的分子会高估：
+真正的信号是 271/310 这个 arm 覆盖率，而不是 3222 这个用例数。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

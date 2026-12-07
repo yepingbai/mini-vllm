@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T07:01:13+0800",
+ "generated_at": "2026-12-08T07:11:18+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "90344c09",
-  "head_subject": "docs(runbook): 7.70 改引台账原值，去掉四舍五入的派生小数"
+  "head_sha": "afb3c95f",
+  "head_subject": "release(070002-r2): 归档 ledger 行与 no_gate 记录（release-safety）"
  },
  "summary": {
-  "cycles": 901,
+  "cycles": 902,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10823,6 +10823,18 @@
    "n": 901,
    "run_id": "070002-r2",
    "created_at": "2026-12-08T07:01:09+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 902,
+   "run_id": "071001",
+   "created_at": "2026-12-08T07:11:16+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
