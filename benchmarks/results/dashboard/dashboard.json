@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T00:01:42+0800",
+ "generated_at": "2026-12-08T00:10:37+0800",
  "git": {
-  "branch": "bench-dev-improved-000007-agent1",
-  "head_sha": "9be726e7",
-  "head_subject": "docs(runbook): §7.27 metrics:{} 是「门禁没跑」的签名，gate_duration_s==0 不是"
+  "branch": "bench-dev-improved-001008-agent1",
+  "head_sha": "a34aec27",
+  "head_subject": "docs(runbook): §7.28 精度 12/12 必须 exact/total/passed 三元组一起看"
  },
  "summary": {
-  "cycles": 858,
+  "cycles": 859,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10307,6 +10307,18 @@
    "n": 858,
    "run_id": "000007",
    "created_at": "2026-12-08T00:01:41+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 859,
+   "run_id": "001008",
+   "created_at": "2026-12-08T00:10:36+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

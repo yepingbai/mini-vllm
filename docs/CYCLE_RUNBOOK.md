@@ -978,6 +978,36 @@ A132 命中数按 `gate.json`/`no_gate.json` 各算一次。
 一句话：账本里的「12/12」是一个三元组 `exact=12 & total=12 & passed=true`，
 单看 `exact` 会收下 2 个 rejected 行，单看 `total` 会收下 3 个 inconclusive 行。
 
+### 7.29 29 行是 A/A 门禁（两侧同 sha）：噪声底就是 1.03 门限的边际
+
+账本里有一批「baseline 与 candidate 指向同一个 commit」的行——同码对同码，真正测的是机器噪声。
+它们比任何文档都更能说明 1.03 这条线有多紧。
+
+- 识别方式：`baseline.sha == candidate.sha`，29 行命中，**29 个不同 sha**（不是同一对重复）。
+  它们在 `candidate` 块里长得和正常行一样（`sha`/`branch`/`dirty` 齐全），
+  只看 `metrics`/`perf_index` 分不出来，必须比两个 sha。
+- 这 29 行里 **0 行 accepted**、27 rejected、2 inconclusive——A/A 从未被当成加速比合入，
+  这是账本里少见的、可以正面引用的不变量。
+- 但其中 15 行仍然写下了 `perf_index`：范围 **0.9862 … 1.0316，中位数 1.0017**。
+  也就是说同码对同码能测出 −1.4% 到 +3.2%。3 行 ≥1.02（`105009` 1.0290、`111224` 1.0316、
+  `200739` 1.0274），**1 行 ≥1.03**（`111224`）。
+- 直接后果：`perf_index ≥ 1.03` 这个判据的边际（3%）**小于本机 A/A 噪声的实测幅度（最高 3.16%）**。
+  引用「某轮 perf_index=1.03x 说明有加速」时，必须同时说这是单次测量、噪声底约 ±1%~+3%，
+  否则一个 1.02 的「提升」和一个 0.99 的「回退」无法区分。
+  `111224` 正是反例：A/A 记 1.0316 仍被 rejected，因为同一轮还有别的失败原因。
+- 配套读法：`ref` 不是常量——100 行是 `prerelease`，`104009` 记的是完整 40 位 sha，
+  `20261130-004831` 记的是 `prerelease~1`（且是唯一 accepted 的例外行）。
+  写「以 prerelease 为基线」时，856 行里只有 100 行这么写。
+- 另两个小事实：`baseline`/`candidate` 的 102 个 dict **逐行成对**（同 102 个 run-id，
+  没有只写一侧的行）；`candidate.dirty` 只有 3 行为 `true`（`114004`/`200739`/`231304`，
+  全部 rejected），`commit_created` 只出现在 6 行且全为 `false`。
+- 实测快照（本轮 `python3` 直接数账本，857 行）：`baseline`/`candidate` dict 各 102；
+  A/A 29（accepted 0）；A/A 且有 perf_index 15，min/max/median = 0.9862/1.0316/1.0017；
+  `ref` 分布 prerelease 100 / 全 sha 1 / prerelease~1 1；dirty true 3。
+
+一句话：判「有加速」不能只看 `perf_index` 过没过 1.03，先确认这不是 A/A 行，
+再承认 ±1% 到 +3% 的噪声底；29 个 A/A 行是这本账本自带的对噪声的实测。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
