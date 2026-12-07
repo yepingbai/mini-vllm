@@ -1,0 +1,51 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-092025-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T09:20:25+0800",
+ "decision": "timeout",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "gate_artifact": "benchmarks/results/gates/092025/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "timebox hit with no confirmed variable. No proposals were approved, no file edited, no commit made; the guard branch is left in place and the ledger records the round so the next cycle inherits the checked-off lanes. Checked and clean: every documented script invocation's flags exist in its script; `ci_local.sh`'s two banners against its four-stage header is a wording fold, not a false claim, and CYCLE_RUNBOOK:206 describes it as accuracy-in-the-gate; fast-forward vs `--no-ff` is allowed by all of CYCLE_RUNBOOK:144, OPTIMIZATION_CHARTER:63 and RELEASE_STANDARD:327. No file changed this round, so the pytest artifact carries 085959's run on the identical tree.",
+ "perf_index": 1.0,
+ "proposal_id": null,
+ "provenance": null,
+ "reason": "construction timeout: no variable was confirmed inside the box, so nothing was written. Three lanes were run down and each came back clean, which is why no proposal survived to a commit rather than the edit having failed. (1) Every `python scripts/... --flag` invocation printed in CYCLE_RUNBOOK, SCHEDULED_CYCLE_PROMPT, RELEASE_STANDARD and TEAM_PROTOCOL was parsed and each flag checked against its script's source: all of them exist, including the `--repo/--golden/--out` accuracy call in CYCLE_RUNBOOK:96-100 and `ci_local.sh`'s `--baseline-ref/--out/--model/--threads/--reps/--rounds/--skip-tests`. (2) The `ci_local.sh` lane: its header lists four stages (unit tests, paired ABBA perf gate, golden accuracy, comparison.json) while the script prints two step banners and folds accuracy into step 2 via `--accuracy`, which is what CYCLE_RUNBOOK:206's description says, so the wording is not wrong. (3) The merge-flavour question was re-read across all four governing docs: CYCLE_RUNBOOK:144 and OPTIMIZATION_CHARTER:63 allow fast-forward or `--no-ff` provided the gate record is linked, and RELEASE_STANDARD:327 says the same, so the scheduled prompt's `--no-ff` is one permitted choice rather than a contradiction. The branch is kept, the lock is released, and no engine file, script, threshold, golden case or 评测口径 was touched. perf_index stays 1.0 because nothing was measured",
+ "rounds": null,
+ "run_id": "092025",
+ "schema_version": 1,
+ "tl_approval": "NO_LANE_SURVIVED",
+ "tl_signoff": ""
+}
