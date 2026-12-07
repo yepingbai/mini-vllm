@@ -510,8 +510,9 @@ perf_index  ▅▅▅▃▂▄▂█▃▃▄▄▅▁▃·▃▁··▃····
   只有**一个**缩进排版的 JSON 对象。实测 11 个包全是 1 个对象，行数 204–343（v011 有 343 行）。
   于是 `wc -l` 不是行数、`for line in open(...)` 一定 `JSONDecodeError`：整份 `json.load` 才读得动，
   `cmp` 原行返回一致。
-- **`manifest.json` 的 `cycle` 是台账行序号，不是版本序号**：v011 的 `cycle` 是 316，即它在
-  `benchmarks/ledger/` 里排第 316；`n`/版本号是另一套编号（§7.6 同一个坑）。
+- **`manifest.json` 的 `cycle` 是按 `created_at` 排序的名次，不是版本序号**：v011 的 `cycle` 是
+  316，即它在 894 行账本里按时间排第 316（按文件名排是第 134——文件名顺序不能当序号，
+  见 §7.65）；`n`/版本号是另一套编号（§7.6 同一个坑）。
 - **`accuracy` 是字符串 `"12/12"`**（11/11 个包都如此），不是 `{exact,total}`；`agent` 在 11 个包
   里全是空字符串，`reason` 也可能为空——要看是谁批准的，得回 ledger 行或 `proposals_decision.json`。
 - **`perf_index` 是三个 case 比值的几何平均**（`RELEASE_STANDARD.md:300`），所以一个版本可以在
@@ -2352,6 +2353,47 @@ v006 `2.9%`（= 2.93）、v007 `CV 1.5-4.2%`（= 4.17 取整）。同一份文�
 
 以上由 11 个 `versions/vNNN/manifest.json` 与其 `ledger_entry` 指向的台账行重算得出
 （`cv_max` 规则逐版验证、`files`/`contract`/时间戳/`reason` 逐字段统计），未跑门禁、未改阈值。
+
+### 7.65 `trend.json` 的 `points` 是 `created_at` 名次，不是文件名序号，而且发布即冻结
+
+每个 accepted 版本包里那份 `trend.json` 只有四个键 `this_version_perf_index`、`cumulative`、
+`gate`、`points`；`points` 每项六个键 `n,run_id,created_at,decision,perf_index,cumulative`
+（`scripts/version_snapshot.py:382-400`）。读它的三条规矩：
+
+- **`n` 是"按 `created_at` 排序后的第几名"，不是台账文件名顺序。** `load_cycles` 先
+  `entries.sort(key=(created_at, run_id))`（`benchmarks/make_dashboard.py:166`），再
+  `enumerate(entries, start=1)` 得到 `n`（`:170-172`），`version_snapshot.py:519` 把这个 `n`
+  直接存成 `manifest.cycle`。实测 11 个包全部相等：v001–v011 的 `manifest.cycle` 是
+  `1,3,8,11,12,13,29,76,216,218,316`，与今天用 894 行账本现算的名次逐个相同
+  （894 行的 `created_at` 无重复，所以名次唯一）。
+- **文件名不能当序号用。** `benchmarks/ledger/` 里的名字是 `000001`、`000002-r2`、`000002`、
+  `000007`… 与时间戳式的 `20261130-004831` 混排，字典序既不等于时间序也不等于轮次顺序：
+  按文件名排 v011 是第 **134** 个，按 `created_at` 排是第 **316** 个；894 行里**没有一行**
+  两种名次相同，最大差 854（`20261130-004831` 文件名第 745、时间第 1）。§7.11 里"即它在
+  `benchmarks/ledger/` 里排第 316"按文件名读是错的，正确说法是"按 `created_at` 排第 316"。
+- **`points` 是"到该轮为止的前缀"，发布那一刻就冻住。** `_trend_json` 只保留
+  `c["n"] <= cycle["n"]` 的记录（`scripts/version_snapshot.py:393`），`_version_dashboard`
+  用同一个前缀（`:452`），副标题写死"截至第 N 轮"（`:462`）。所以 v011 的 `points` 是
+  316 条，而账本今天已有 894 行——**版本包里的趋势永远是发布时的历史，不是今天的曲线**。
+
+逐点核对（v011 的 316 个点 × 5 个字段，与当前账本同名次行比对）：
+
+- `n/run_id/created_at/decision/perf_index` **0 处不一致**，`points[].perf_index` 与账本行的
+  `perf_index` 全等，没有取整或重算。
+- 从 1.0 起只乘 `decision=="accepted"` 且 `perf_index is not None` 的点，316 个点逐点等于
+  存下来的 `cumulative`（差 <1e-12）；末点 2.8371683108159402 就是 §7.4 那条 accepted 链的
+  乘积。
+- 点里 11 accepted / 9 inconclusive / 296 rejected，其中 **62 个 rejected 点带着真实
+  `perf_index`（≠1.0）却一个都不进 `cumulative`**；另有 **51 个点 `perf_index` 为 null**
+  （无门禁记录），它们的 `cumulative` 与前一点相同。规矩：图上每个点都是"那一轮测到什么"，
+  累计只吃 accepted——"趋势图上的点都被算进累计"是误读。
+
+冻结这件事没有校验兜底：`prelease_publish.py --check`（`:906` 的 `git status --porcelain --
+benchmarks`，`:916-921` 打印"无（产物已是最新）"）是**重跑发布器后看工作区有没有被改写**，
+而版本包按 `run_id` 幂等、目录已存在就整包跳过。于是 v011 的 `trend.json` 停在 316 条、
+`live` 页读到 894 行时，`--check` 依旧绿："最新"= 没有 tracked 产物被这次重跑改写，
+不等于"包里的数等于今天的账本"。引用"第 N 轮 / 累计 ×x"时必须说清是包里的冻结前缀
+（11 个版本各一份）还是今天的账本行数（894）；同名次同值，但长度不同。
 
 ## 8. 失败/超时处理
 
