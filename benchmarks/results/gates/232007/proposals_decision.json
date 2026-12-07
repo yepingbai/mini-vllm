@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "232007",
+  "id": "gates-block-two-flags-one-constant",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/232007/no_gate.json",
+ "base_sha": "5f640579",
+ "branch": "bench-dev-improved-232007-agent1",
+ "cycle": "232007",
+ "decision": "rejected",
+ "filed": [
+  "gates-block-two-flags-one-constant",
+  "gates-block-two-flags-one-constant-w2",
+  "gates-block-two-flags-one-constant-w3",
+  "gates-block-two-flags-one-constant-w4",
+  "gates-block-two-flags-one-constant-w5",
+  "gates-block-two-flags-one-constant-w6",
+  "gates-block-two-flags-one-constant-w7",
+  "gates-block-two-flags-one-constant-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/232007/proposals.json",
+ "run_id": "232007"
+}

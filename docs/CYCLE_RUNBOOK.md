@@ -840,6 +840,31 @@ than accused」——没有 digest 的行直接跳过。今天 11 个 accepted �
 
 计数规则：一对 = 一个不带 `-rN` 的基号加上它的所有 `X-rN` 兄弟；「同日」指两者 `created_at` 的前 10 个字符相同。
 
+### 7.24 `gates` 的七个方块里，两个是命令行字符串，一个是常量
+
+`record_ledger.py:348-355` 一次写满 G0-G6，749 个基行无一例外（键集合 749/749 完全一致，与 §7.21 的 10 种行形状
+形成对照）。但这七格里真正被算出来的只有 G2/G3/G4：
+
+| 门 | 来源 | 今日分布（749 基行） |
+| --- | --- | --- |
+| G0_scope | `bool(args.tl_approval)` :349——只问字符串非空 | True 676 / False 73 |
+| G1_tests | `None` :350，只有传了 `pytest.json` 才填 :357-360 | True 549 / None 198 / False 2 |
+| G2_accuracy | `accuracy_ok` :351 | True 114 / False 634 / None 1 |
+| G3_performance | `perf_ok` :352 | True 11 / False 737 / None 1 |
+| G4_reproducibility | `reproducibility(comparison)` :353 | None 638 / True 82 / False 29 |
+| G5_review | `bool(args.tl_signoff)`，且非 accepted 强制 False :354 | True 46 / False 703 |
+| G6_merge | **字面量 `False`** :355 | False 749 |
+
+所以 G0 不是「范围评审通过」，G5 不是「评审通过」，它们只是「调用方把 `--tl-approval` / `--tl-signoff` 传了个
+非空字符串」；真正的把关在 A18 对 artifact 与记录的比对里。**G6 永远是 False**：749 个基行（含 11 个 accepted）
+没有一个写过 True，因为它压根不是算出来的——拿它当「是否合入」的证据会得出「从来没有合入过」的错误结论，
+验证合入要看 `check_release_state.py` 的 `ahead_of_main` 或 `git log main..prerelease`。
+
+顺带一个可核对的巧合：G3_performance=True 恰好 11 行、G2_accuracy=True 114 行，accepted 也是 11——G3 与
+accepted 一一对应，G2 却能单独通过（114-11=103 行精度过了但没发布），说明精度门不是发布门。
+
+计数规则：只在无 `-rN` 后缀的基行上统计；每个门的取值只有 `True`/`False`/`None` 三种，`None` 表示没评估。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
