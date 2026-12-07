@@ -2521,7 +2521,7 @@ A13 读的是版本 bundle 的 `manifest.json` 里同名的 `cases.<case>.ratio`
 `block.ratio_ttft_base_over_candidate`，即 **tok_s 是 cand/base、ttft 是 base/cand（越小越好所以要倒过来）**。
 实测 264 个非空格：与台账的对应 `ratio_*` 键 **264/264 相等**（1e-12 内，无一格需要走 `:296-297` 的
 `baseline/candidate` 兜底）。用“统一 cand/base”去复算会**错掉全部 88 个 prefill 格**，例如
-`20261130-004831` 存的是 `1.015615`，cand/base 算出 `0.984625`；`010008` 是 `0.982641` vs `1.017665`。
+`20261130-004831` 的 prefill 格存的是 `1.0156153841497386`（比值 >1，即 TTFT 变慢），cand/base 只会得到小于 1 的数；`010008` 存的是 `0.9826414584349967`（<1，即变快）。
 
 **`cv` 的口径**（`make_live_cycles.py:290,295,299-301`）：单个 case 的 `cv` 是**该 case 两边
 (baseline, candidate) 的 CV 取大**，行级 `cv_max` 再对三个 case 取大。实测 **264/264** 个 case 格符合
