@@ -744,6 +744,41 @@ run_id），但命名规则一变就会分叉。
 计数规则：`cycle` 不是周期号、不是文件名序、也不是 §7.17 的 `ledger_cycles`（文件数）；它是
 `created_at` 排名，只有在“台账只追加、时间戳不乱”的前提下才等价于“第几轮”。
 
+### 7.20 `pytest.json` 没有 schema：75 种键组合，检查器只读 4 个字段和 `new_tests`
+
+`benchmarks/results/gates/<run>/pytest.json` 是手写的，没有任何写入方或 schema 约束它。今天 814 个门禁目录里有
+796 份该文件，按 `tuple(sorted(json 顶层键))` 归并得到 **75 种键组合**，其中 29 种只出现过一次；最大的一族也只有
+359 份（9 键 `baseline/command/errors/failed/new_tests/note/passed/raw/skipped`）。所以「第 2 份和第 700 份长得一样」
+这个假设不成立。
+
+但真正被代码读的字段只有 5 个，全在 `scripts/check_evidence.py` 里：
+
+| 字段 | 读它的地方 | 出现率 |
+| --- | --- | --- |
+| `passed` | :339 `p.get("passed")`（E1 要求 int）、:5300 `pt.get("passed")`（A48-suite-pair） | 795/796 |
+| `summary` | :364-366 `re.search(r"(\d+)\s+passed", p.get("summary"))`（E2） | 195/796 |
+| `failed` / `errors` | :380-388 E4，仅在记录自称 passed 时 | 767 / 518 |
+| `new_tests` | :5900-5904 A57 逐个 `::` 前段验在树上 | 458/796 |
+
+`raw`（554 份，69.6%）只从**台账行的 `test_suite.raw`** 读（:5286 `ts.get("raw")`），`pytest.json` 自己的 `raw`
+没有任何读者；`suite_size`（90 份，11.3%，含本项目每轮写的那份 6 键存根）**一处都没被读**；`note`/`baseline`/
+`command`/`skipped` 同理只是给人看的。`summary` 只有 24.5% 的文件有，意味着 E2 对四分之三的文件是空转的。
+
+还有一条更容易踩的：E0-E4 全部长在 `check_dir` 里，而 `check_dir` 在 :201-203 先把 `no_gate.json`/`gate.json`
+当入口，两个都没有且 `is_modern` 为假（:168-176 要求 `cyc.isdigit() and cyc >= GEN2`）就直接 `return False`，
+后面一行都不执行。今天 773 个目录带记录文件、39 个只有 `comparison.json`、2 个两者都没有；**那 39 个里有 27 份
+`pytest.json` 永远进不了 E0-E4**。唯一的例外是 A57，它 :5887 直接 `os.listdir(gates)` 遍历，不看记录文件；
+但它只看带 `new_tests` 列表的文件，而那 27 份存根恰好没有 `new_tests`，所以照样空转。
+
+`gates/120804/pytest.json` 是 796 份里唯一没有 `passed` 的（4 键 `approved/lane_summary/pytest/suite`），
+`E1-pytest-int` 对它永远不会触发——不是因为它合法，而是因为该目录只有 `comparison.json`，`check_dir` 在
+:203 就返回了。
+
+计数规则：「键组合」按 `tuple(sorted(顶层键))` 归并，「被读」只算在 `check_evidence.py` 里对 `pytest.json`
+解析结果的取值（`check_dir` 的 `p`、A48 的 `pt`、A57 的 `d`）；写在别的文件（台账 `test_suite`）里的同名字段
+不算。自己写记录时，真正有约束力的只有 `passed`（必须是 int）、`failed`/`errors` 必须为 0，
+其余字段写成什么样都不会改变判定。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

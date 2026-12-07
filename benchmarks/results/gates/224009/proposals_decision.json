@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "224009",
+  "id": "pytest-json-has-no-schema",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/224009/no_gate.json",
+ "base_sha": "8b84232e",
+ "branch": "bench-dev-improved-224009-agent1",
+ "cycle": "224009",
+ "decision": "rejected",
+ "filed": [
+  "pytest-json-has-no-schema",
+  "pytest-json-has-no-schema-w2",
+  "pytest-json-has-no-schema-w3",
+  "pytest-json-has-no-schema-w4",
+  "pytest-json-has-no-schema-w5",
+  "pytest-json-has-no-schema-w6",
+  "pytest-json-has-no-schema-w7",
+  "pytest-json-has-no-schema-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/224009/proposals.json",
+ "run_id": "224009"
+}
