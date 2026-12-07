@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T16:04:48+0800",
+ "generated_at": "2026-12-07T16:25:53+0800",
  "git": {
-  "branch": "bench-dev-improved-160305-agent1",
-  "head_sha": "5c718bc3",
-  "head_subject": "docs(runbook): push 失败别再写 ledger 里不存在的 pushed 字段"
+  "branch": "bench-dev-improved-162508-agent1",
+  "head_sha": "0bc6d854",
+  "head_subject": "docs(prompt): 调度器 prompt 的取锁/建分支两步改成跟 runbook 一致"
  },
  "summary": {
-  "cycles": 816,
+  "cycles": 817,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9803,6 +9803,18 @@
    "n": 816,
    "run_id": "160305",
    "created_at": "2026-12-07T16:03:05+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 817,
+   "run_id": "162508",
+   "created_at": "2026-12-07T16:25:08+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

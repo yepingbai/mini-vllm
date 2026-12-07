@@ -250,9 +250,11 @@ python scripts/cycle_guard.py release --run-id <run_id>
 | P3 施工 | 4min | 保留 WIP，不合入 |
 | P4 门禁 | 4min | 保留结果，记 `rejected`（无门禁可跑）/ `timeout` |
 | P5/P6 Review+merge | 2min | 保留分支，下轮重试 |
-| P7 ledger/trend | 1min | 先释放锁，补记录 |
+| P7 ledger/trend | 1min | 先补记录与派生产物再释放锁（§7 的顺序：ledger → publish → commit → push → release） |
 
 预算总和略大于 10 分钟是允许的；**关键路径是 P0→P4**。如果 P4 预计超过
 10 分钟，PM 应只跑 `decode_b1 + decode_b8` 的快检，并在 ledger 的 `reason` 里写明
 `partial` 与跳过的那几个 case（行里没有 `partial` 这个字段，`scripts/check_evidence.py:74-75` 的
 `REQUIRED` 与 `record_ledger.py` 都不认它），不得当作 accepted 合入。
+
+P7 的超时动作**不是**“先释放锁”：锁是这一轮还在写 `.orchestrator/proposals/<run_id>/`、`benchmarks/ledger/<run_id>.json` 和派生产物的凭据，提前 release 会让下一轮拿同一个 `prerelease` 起跑，两轮同时重建登记表与看板。而且 `prelease_publish.py` 在没有本轮台账行时直接拒绝（`refusing to publish: run scripts/record_ledger.py first ...` / `... its ledger row is missing`，`scripts/prelease_publish.py:742`、`:752`），所以“先释放锁、回头补记录”会把 publish 拖到别人的轮次里。时间不够时按 §7 的顺序把行和产物补完再 release；真来不及就保留分支、由下一轮接手，不要把 release 提前。
