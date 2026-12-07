@@ -28,10 +28,18 @@ python scripts/cycle_guard.py start --agent agent1
 {"acquired": true, "run_id": "20261130-113000", "branch": "bench-dev-improved-113000-agent1", "base_sha": "..."}
 ```
 
-- `acquired=false`：说明上一轮还在跑。**立即结束**，不要等待、不要重试。
-  给用户一行：`skipped: lock busy (holder=...)`。
-- `dirty_worktree`：工作区有未提交改动。**不要自动 stash/reset**；结束并报告，
-  由人处理。
+- `acquired=false` **不等于**"上一轮还在跑"：先看 `reason` 再决定。
+  - `lock_busy`（`scripts/cycle_guard.py:290`）：上一轮还持有锁，**立即结束**，不要等待、不要重试；
+    给用户一行：`cycle skipped: lock_busy`。
+  - `prerelease_stale`（`scripts/cycle_guard.py:263`）：本地 `prerelease` 与 `origin/prerelease`
+    不一致（本仓常态——别的 actor 每轮都在往 `prerelease` 推），payload 里有
+    `local_sha`/`origin_sha`/`behind_by`/`ahead_by` 和 `hint`。按 `hint`
+    `git checkout prerelease && git merge --ff-only origin/prerelease` 对齐后**重跑一次 `start`**：
+    重跑会拿到新的 `run_id`，旧 id 没有留下任何产物。不要因为这一条跳过整轮。
+  - `dirty_worktree`（`scripts/cycle_guard.py:300`）：工作区有未提交改动。**不要自动 stash/reset**；
+    结束并报告，由人处理。
+  - 其余（`missing_prerelease_branch`/`missing_origin_prerelease`/`run_id_exhausted`/`bootstrap_failed`）：
+    是环境或参数问题，不是"跳过本轮"，把 payload 原样报告给人。
 - 切分支后确认：`git branch --show-current` 必须是新分支，`git log -1` 等于 base。
 
 ---
@@ -192,7 +200,7 @@ python scripts/cycle_guard.py release --run-id <run_id>
 
 > 你是 mini-vllm CPU 优化的 PM。工作目录 `/home/lucasbai/code/mini-vllm`。
 > 先读 `docs/CYCLE_RUNBOOK.md` 并严格执行。
-> 1) `python scripts/cycle_guard.py start --agent agent1`；acquired=false 就结束。
+> 1) `python scripts/cycle_guard.py start --agent agent1`；`acquired=false` 且 `reason=lock_busy` 才结束（见 §2 的 reason 表）。
 > 2) 并行启动 8 个只读 specialist 各交 1 份 JSON 提案（角色见 docs/TEAM_PROTOCOL.md）。
 > 3) 把提案原样交给 TL；只有 TL 回复 APPROVED 才能让对应 agent 施工。
 > 4) 施工后跑 `scripts/ci_local.sh`（单测+golden+ABBA 门禁）。

@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T08:42:03+0800",
+ "generated_at": "2026-12-07T09:02:32+0800",
  "git": {
-  "branch": "bench-dev-improved-083817-agent1",
-  "head_sha": "d8b65b0f",
-  "head_subject": "chore(ledger): record 075806 as a construction timeout"
+  "branch": "bench-dev-improved-085959-agent1",
+  "head_sha": "739f8e53",
+  "head_subject": "docs(standard): make §10's review-record template a record the validator accepts"
  },
  "summary": {
-  "cycles": 794,
+  "cycles": 795,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9539,6 +9539,18 @@
    "n": 794,
    "run_id": "083817",
    "created_at": "2026-12-07T08:38:17+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 795,
+   "run_id": "085959",
+   "created_at": "2026-12-07T08:59:59+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
