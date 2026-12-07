@@ -2752,6 +2752,31 @@ print(stat)   # Counter({'ok': 213, 'blank': 4})  —— 修掉 §7.65 那处后
 计数规则：一处引用 = 一个 `文件:行` 或 `文件:起-止`；同一句里重复出现算多处的只有字面重复（今天没有）；
 `行` 指文本文档行（1-based，含空行），不是 AST 行号。
 
+### 7.74 39 份文档的 1118 处被引用里只有 47 处来自代码：63.7% 是门禁目录里的回声，28 份文档在 `scripts/` 和 `tests/` 里从没出现过
+
+`docs/` 下有 39 份 `.md`。本节量的是"谁提到它们"，不是"谁真的读它们"——后者见 §7.73（唯一逐行读全部文档的是 `scripts/check_evidence.py:5646` 起步的 `os.walk(docs)`，`:5657` 逐个 `open`）。计数口径：`git ls-files` 里所有 `.md/.py/.sh/.json/.js/.html/.csv/.txt`，对每份文档用**basename 子串**匹配，排除文档自身，**按文件计次**（同一文件提 10 次算 1）。实测快照：
+
+| 引用来源 | 文件数 | 占比 |
+| --- | --- | --- |
+| `benchmarks/results/gates/*`（门禁目录里的 `no_gate.json`、探针脚本、日志） | 712 | 63.7% |
+| `benchmarks/ledger/*.json`（ledger 行的 `notes`/`reason` 散文） | 209 | 18.7% |
+| `docs/`（文档之间互引） | 86 | 7.7% |
+| `benchmarks/`（非 ledger、非 gates：`make_*.py`、`results/*.md`） | 64 | 5.7% |
+| `tests/` | 35 | 3.1% |
+| `scripts/` | 12 | 1.1% |
+| 合计 | 1118 | 100% |
+
+也就是说"文档被引用"这件事 **95.8% 发生在散文里**（gate 目录 + ledger + 文档互引 + benchmark 报告），代码侧只有 47 个文件（12 scripts + 35 tests，4.2%）。按文档切：
+
+- 39 份文档里有 **28 份在 `scripts/` 和 `tests/` 里一次都没出现**——22 份 `ANALYSIS_*` 里 21 份如此（唯一例外 `ANALYSIS_CV_SPLIT_COST.md`，被 `tests/test_check_evidence_decision_references.py`、`tests/test_check_evidence_document_references.py` 各提 1 次），外加 `BRANCH_INVENTORY.md`、`BRANCH_TRIAGE.md`、`OPTIMIZATION_CHARTER.md`、`PROPOSAL_DECISION_REPRODUCIBILITY.md`、`PROPOSAL_HOST_ADMISSION.md`、`PROPOSAL_NON_PERF_LANDING.md`。
+- 只有 **5 份文档全仓库只被提到 1 次**：`ANALYSIS_AA_QUIET_HOST.md`（只在 `benchmarks/ledger/111224.json`）、`ANALYSIS_ALLOCATOR_PROBE.md`、`ANALYSIS_AUX_RULE_COUNTERFACTUAL.md`、`ANALYSIS_CV_PERSISTENCE.md`、`ANALYSIS_PAIRING_AND_NOISE.md`（各只在门禁目录的一份 `no_gate.json` 里）——它们的全部"引用生命"就是那一行散文。
+- 代码里写死的文档路径只有 **4 处**：`RELEASE_STANDARD.md` 3 处（`scripts/check_evidence.py:6293`、`:6411`、`:7412`）、`CYCLE_RUNBOOK.md` 1 处（`A100_DOC`，`:9918`，经 `os.path.join('docs', ...)`）。其余"代码提到某文档"全部出现在**告警消息字符串**里，不构成读取。
+- 引用数前三仍是老面孔：`RELEASE_STANDARD.md` 247、`CYCLE_RUNBOOK.md` 145、`SCHEDULED_CYCLE_PROMPT.md` 111，三者合计 503（45.0%）——但其中来自 gate 目录的分别是 176 / 105 / 71，来自 ledger 的 42 / 24 / 23，即这 3 份"最重要文档"的引用同样以回声为主。
+
+对一轮 release-safety 记录的意义：文档的"可达性"不能当成"被校验"。一份 `ANALYSIS_*` 即使写在 `docs/` 里、被某一轮 `no_gate.json` 的 `reason` 提过名字，也没有任何检查会因它过期/写错而失败；反过来，只有 `RELEASE_STANDARD.md` 和 `CYCLE_RUNBOOK.md` 有硬编码读取点，而这两处读取假的是命令/阈值漂移（A100/A101/A102/A103 那一族），不是文中数字。
+
+**这条口径抓不到什么**：(1) 子串匹配会把"在散文里被顺带提一句"和"被当作依据"算成同一件事，本节的 1118 就是这种混合计数，不能读成 1118 处"承重引用"；(2) 影子副本不算——`benchmarks/results/gates/*` 里的 `no_gate.json` 是历史快照，往 `docs/` 里加文件不会让旧 gate 目录里的回声消失或增加，所以这个分布会随归档增长而单向漂移；(3) 改名的文档会瞬间把引用数打成 0，而本节无从区分"重命名"和"真没人引用"；(4) 4 处硬编码路径是**字面量**统计，通过变量、`glob`、`os.walk` 拿到文档的读取（如 §7.73 的审计器）不在其中。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
