@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T01:21:46+0800",
+ "generated_at": "2026-12-08T01:33:58+0800",
  "git": {
-  "branch": "bench-dev-improved-012005-agent1",
-  "head_sha": "b580af6b",
-  "head_subject": "docs(runbook): §7.35 提案链只在工作副本里，git 里一份提交都没有"
+  "branch": "bench-dev-improved-013005-agent1",
+  "head_sha": "81330190",
+  "head_subject": "docs(runbook): §7.36 created_at 与 run_id 是同一条时间线，同日子减造出三条假异常"
  },
  "summary": {
-  "cycles": 866,
+  "cycles": 867,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10403,6 +10403,18 @@
    "n": 866,
    "run_id": "012005",
    "created_at": "2026-12-08T01:21:45+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 867,
+   "run_id": "013005",
+   "created_at": "2026-12-08T01:33:57+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
