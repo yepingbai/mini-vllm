@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T17:35:00+0800",
+ "generated_at": "2026-12-07T17:41:13+0800",
  "git": {
-  "branch": "bench-dev-improved-173338-agent1",
-  "head_sha": "5c03d9ba",
-  "head_subject": "docs(release): §6.1 补上 record_ledger 的第五个 decision 取值 skipped"
+  "branch": "bench-dev-improved-174011-agent1",
+  "head_sha": "d57dcb51",
+  "head_subject": "docs(release): §10 模板的套件计数从 4489 改到 4490，并写明 A48 只查自洽"
  },
  "summary": {
-  "cycles": 820,
+  "cycles": 821,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9851,6 +9851,18 @@
    "n": 820,
    "run_id": "173338",
    "created_at": "2026-12-07T17:33:38+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 821,
+   "run_id": "174011",
+   "created_at": "2026-12-07T17:40:11+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

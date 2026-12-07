@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "proposals-census",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "d57dcb51",
+ "branch": "bench-dev-improved-174011-agent1",
+ "changed_files": [
+  "benchmarks/ledger/174011.json",
+  "benchmarks/results/gates/174011/no_gate.json",
+  "benchmarks/results/gates/174011/pytest.json",
+  "benchmarks/results/gates/174011/proposals_decision.json"
+ ],
+ "cycle": "174011",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "RELEASE_STANDARD §10 supported the A108/A18 format argument with a frozen census of the gate archive (773 artifacts: 245 string / 190 count / 338 missing). The archive is append-only and grows every cycle, and the numbers no longer hold: counting today's gate.json+no_gate.json gives 744 artifacts, 254 string, 196 count, 294 missing -- every one of the four figures is off, so a reader checking the claim against the tree finds it false, including the conclusion figure '338 never checked' (it is 490). The section now gives the counting rule and a dated measurement instead of a snapshot, and keeps the conclusion the numbers support. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "one_variable": "proposals-census",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "proposals-census",
+  "filed": [
+   "proposals-census",
+   "proposals-census-w2",
+   "proposals-census-w3",
+   "proposals-census-w4",
+   "proposals-census-w5",
+   "proposals-census-w6",
+   "proposals-census-w7",
+   "proposals-census-w8"
+  ],
+  "record": "benchmarks/results/gates/174011/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: RELEASE_STANDARD §10 supported the A108/A18 format argument with a frozen census of the gate archive (773 artifacts: 245 string / 190 count / 338 missing). The archive is append-only and grows every cycle, and the numbers no longer hold: counting today's gate.json+no_gate.json gives 744 artifacts, 254 string, 196 count, 294 missing -- every one of the four figures is off, so a reader checking the claim against the tree finds it false, including the conclusion figure '338 never checked' (it is 490). The section now gives the counting rule and a dated measurement instead of a snapshot, and keeps the conclusion the numbers support. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/174011/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on this cycle's tree: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat d57dcb51..HEAD lists only the ledger row, this gate directory and RELEASE_STANDARD.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

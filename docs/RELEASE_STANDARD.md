@@ -429,8 +429,12 @@ artifact 的判定正则只认 `passed` / `rejected`（`scripts/check_evidence.p
 `A108`（`scripts/check_evidence.py:10519-10590`）只在 `proposals.approved` 是**字符串**时才读它：它要求
 `approved` 出现在 `filed` 里，且等于同轮 ledger 行的 `proposal_id`；`A18`（`:2200-2235`）则把 `filed` 当成
 提案集合去和裁决记录比对。写成计数（`{"approved": 1, "filed": 8}`）两条都会把这一轮当旧格式跳过——
-归档里的分布正是这样：773 份产物中 245 份是字符串形态（门禁轮），190 份是计数形态（手写的 no_gate 轮），
-338 份根本没有这个块，于是这些轮的“产物承认哪份提案”从未被校验过。
+归档里的分布正是这样，而它每轮都在变，所以这里给量与口径、不给一个会过期的快照：
+按 `benchmarks/results/gates/*/gate.json` 与 `*/no_gate.json` 计（今天 744 份），`proposals.approved`
+是字符串的 254 份、是计数的 196 份、整块缺失的 294 份——三类相加等于总数。结论不随这些数字变：
+后两类（今天合计 490 份）的“产物承认哪份提案”从未被 `A108` 校验过。口径就是这三个判定，
+`approved` 是 `str` 记字符串、`proposals` 是 `dict` 但 `approved` 不是 `str` 记计数、`proposals`
+不是 `dict` 记缺失；重算时只数这两个文件名，不要把同目录的 `proposals_decision.json` 算进去。
 
 ```json
 {
