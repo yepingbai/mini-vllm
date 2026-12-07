@@ -25,7 +25,7 @@ python scripts/cycle_guard.py start --agent agent1
 输出 JSON：
 
 ```json
-{"acquired": true, "run_id": "20261130-113000", "branch": "bench-dev-improved-113000-agent1", "base_sha": "..."}
+{"acquired": true, "run_id": "150156", "branch": "bench-dev-improved-150156-agent1", "base_sha": "..."}
 ```
 
 - `acquired=false` **不等于**"上一轮还在跑"：先看 `reason` 再决定。
@@ -40,6 +40,7 @@ python scripts/cycle_guard.py start --agent agent1
     结束并报告，由人处理。
   - 其余（`missing_prerelease_branch`/`missing_origin_prerelease`/`run_id_exhausted`/`bootstrap_failed`）：
     是环境或参数问题，不是"跳过本轮"，把 payload 原样报告给人。
+- `run_id` 就是 6 位 `HHMMSS`（`resolve_run_id` 用 `time.strftime("%H%M%S")`，`scripts/cycle_guard.py:354-369`）；同一秒的归档已被占用时追加 `-r2`/`-r3` 后缀。它同时是分支名后缀、`.orchestrator/proposals/<run_id>/` 目录名、`benchmarks/ledger/<run_id>.json` 文件名和 `benchmarks/results/gates/<run_id>/` 目录名，不要自己编 `YYYYMMDD-HHMMSS`——那种 run id 在台账里没有对应行，下游会当成 schema 之前的旧记录跳过。
 - 切分支后确认：`git branch --show-current` 必须是新分支，`git log -1` 等于 base。
 
 ---

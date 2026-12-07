@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T14:43:23+0800",
+ "generated_at": "2026-12-07T15:03:58+0800",
  "git": {
-  "branch": "bench-dev-improved-143949-agent1",
-  "head_sha": "32078f7f",
-  "head_subject": "docs(release): the artifact must say which proposal it credits"
+  "branch": "bench-dev-improved-150156-agent1",
+  "head_sha": "90a14a50",
+  "head_subject": "docs(gate): hand-written no_gate round now carries the full decision schema"
  },
  "summary": {
-  "cycles": 812,
+  "cycles": 813,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9755,6 +9755,18 @@
    "n": 812,
    "run_id": "143949",
    "created_at": "2026-12-07T14:39:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 813,
+   "run_id": "150156",
+   "created_at": "2026-12-07T15:01:56+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

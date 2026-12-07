@@ -58,7 +58,7 @@ schema：
 ```json
 {
   "proposal_id": "attn-kv-20261130-113000",
-  "run_id": "20261130-113000",
+  "run_id": "150156",
   "agent": "attn-kv",
   "title": "Batched decode attention: one gather + one SDPA per layer",
   "hypothesis": "当前 _naive_decode 对每个请求单独 gather/SDPA，B=8 时重复 8 次 Python 与小 kernel 开销；合并为单次 index_select + batched SDPA 可降低每步固定成本。",
@@ -83,6 +83,10 @@ schema：
 ```
 
 缺字段、空 `test_plan`、或 `change_scope` 超出自己方向的提案，TL 直接退回。
+
+`run_id` 是 `cycle_guard.py start` 发下来的 6 位 `HHMMSS`（重跑撞归档时追加 `-r2`/`-r3`，
+`scripts/cycle_guard.py:354-369`），不要自己编 `YYYYMMDD-HHMMSS`：那种目录在台账里没有对应行，
+会被下游当成 schema 之前的旧记录跳过（见 `docs/PROPOSAL_HOST_ADMISSION.md` §2.1）。
 
 ### 2.1 好提案的标准
 
