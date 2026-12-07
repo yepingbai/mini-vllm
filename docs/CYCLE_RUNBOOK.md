@@ -2361,7 +2361,7 @@ v006 `2.9%`（= 2.93）、v007 `CV 1.5-4.2%`（= 4.17 取整）。同一份文�
 （`scripts/version_snapshot.py:382-400`）。读它的三条规矩：
 
 - **`n` 是"按 `created_at` 排序后的第几名"，不是台账文件名顺序。** `load_cycles` 先
-  `entries.sort(key=(created_at, run_id))`（`benchmarks/make_dashboard.py:166`），再
+  `entries.sort(key=(created_at, run_id))`（`benchmarks/make_dashboard.py:165`），再
   `enumerate(entries, start=1)` 得到 `n`（`:170-172`），`version_snapshot.py:519` 把这个 `n`
   直接存成 `manifest.cycle`。实测 11 个包全部相等：v001–v011 的 `manifest.cycle` 是
   `1,3,8,11,12,13,29,76,216,218,316`，与今天用 894 行账本现算的名次逐个相同
@@ -2692,6 +2692,65 @@ print(g)   # arm 3222 / engine 772 / tooling 299 / report 197
 脆弱点：这 4490 是**收上来的用例数**，不是断言数；301 份 arm 测试里大量用例是“同一份假归档换个字段”
 （`make_gate(..., perf_index=…)` 之类），一个字段变体算一个用例。所以用它当“覆盖面”的分子会高估：
 真正的信号是 271/310 这个 arm 覆盖率，而不是 3222 这个用例数。
+
+### 7.73 文档里的 217 处 `文件:行` 引用：213 处落在有内容的行上，4 处指着空行
+
+`docs/` 下 39 份 `.md` 一共写了 **217 处**「文件名 + 冒号 + 行号」形式的引用（单行或 `起-止` 两种写法）。
+把每处解析成真实文件、取那段行，按“**整段全是空白**”判定失效，今天的结果是 **213 有效 / 4 空行 /
+0 越界 / 0 无法解析**。引用最多的是 `CYCLE_RUNBOOK.md`（115 处），其次 `RELEASE_STANDARD.md`（27）、
+`SCHEDULED_CYCLE_PROMPT.md`（17）。
+
+四处指空的（修之前）：
+
+| 文档 | 指到 | 实际情况 |
+|---|---|---|
+| `docs/CYCLE_RUNBOOK.md` | `make_dashboard.py` 第 166 行 | 排序语句在 **165** 行（`entries.sort(...)`），166 是空行——本节顺手改掉了 §7.19/§7.65 的那处 |
+| `docs/CYCLE_RUNBOOK.md` | `check_evidence.py` 第 7639 行 | 空行 |
+| `docs/CLOSED_DOORS.md` | `RELEASE_STANDARD.md` 第 243 行 | 空行 |
+| `docs/TEAM_PROTOCOL.md` | `CYCLE_RUNBOOK.md` 第 170 行 | 空行 |
+
+**解析规则**（不写清就会把“简写文件名”误判成坏引用）：先按文档里的字面路径找；找不到就按 basename
+在全仓唯一匹配；同名多份时依次偏向 `scripts/`、`benchmarks/`、`docs/`；仍不唯一再按后缀匹配。按这套
+规则，217 处**全部**能解析到文件——文档里没有指向已删除文件的引用，也没有行号越过文件长度的。
+
+**这个审计查不到什么**：它只判断“那几行是不是空白”。行号整体偏移、指到了同函数的另一句、或者
+或者 `check_evidence.py` 的 2930-2944 那段其实只覆盖一半（§7.70 那种），都不会被这条计数发现。真正的
+语义核对要么人读，要么像 §7.70/§7.71 那样重跑一遍数字。所以引用行号时**应写“函数名 + 行号”**，
+函数名能在漂移后仍然指对地方；只写行号的话，一次插入就会把它变成空行——上面四处里有一处就是本
+runbook 自己在几十次插入之后偏移的。
+
+复现（只读文档 + 源码，不写文件）：
+
+```python
+import os, re, collections
+index = {}
+for dp, dn, fn in os.walk("."):
+    dn[:] = [d for d in dn if d not in (".git", "__pycache__", ".orchestrator", ".pytest_cache")]
+    for f in fn:
+        index.setdefault(f, []).append(os.path.join(dp, f)[2:])
+pat = re.compile(r"([A-Za-z0-9_./-]+\.(?:py|md|sh|json|js|txt))\s*:\s*(\d+)(?:\s*-\s*(\d+))?")
+stat = collections.Counter()
+for d in sorted("docs/" + f for f in os.listdir("docs") if f.endswith(".md")):
+    for m in pat.finditer(open(d, encoding="utf-8", errors="replace").read()):
+        f, a, b = m.group(1), int(m.group(2)), int(m.group(3)) if m.group(3) else None
+        path = f if os.path.isfile(f) else None
+        if path is None:
+            c = index.get(os.path.basename(f)) or []
+            path = c[0] if len(c) == 1 else None
+            for pref in ("scripts/", "benchmarks/", "docs/"):
+                sel = [x for x in c if x.startswith(pref)]
+                if path is None and len(sel) == 1: path = sel[0]
+        if path is None: stat["unresolved"] += 1; continue
+        lines = open(path, encoding="utf-8", errors="replace").read().splitlines()
+        hi = b or a
+        if a < 1 or hi > len(lines): stat["out_of_range"] += 1; continue
+        if all(not s.strip() for s in lines[a-1:hi]): stat["blank"] += 1; continue
+        stat["ok"] += 1
+print(stat)   # Counter({'ok': 213, 'blank': 4})  —— 修掉 §7.65 那处后再跑是 214/3
+```
+
+计数规则：一处引用 = 一个 `文件:行` 或 `文件:起-止`；同一句里重复出现算多处的只有字面重复（今天没有）；
+`行` 指文本文档行（1-based，含空行），不是 AST 行号。
 
 ## 8. 失败/超时处理
 
