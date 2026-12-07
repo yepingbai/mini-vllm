@@ -24,7 +24,7 @@ CV 会飙到 10%+，好改动会被噪声否决。动员阶段也不要做长时
 7) 时间盒：T+6min 还没 commit 施工结果，就停止施工，按 timeout 记录并释放锁，
    不要为了“再试一下”拖到下一轮。门禁预计 ~6min，尽量在 T+7min 前启动。
 8) 裁决：只有 perf_index≥1.03 且 accuracy 12/12 且 pytest 全绿且 4 轮中位数>1.0（首末两轮方向相反，抵消热漂移），才由 TL 输出 `SIGNED:<id>` 并：
-   `git checkout prerelease && git merge --no-ff <branch> -m "perf(<scope>): <summary>"`，然后 `git push origin prerelease`（失败不阻塞，记录 pushed=false）。
+   `git checkout prerelease && git merge --no-ff <branch> -m "perf(<scope>): <summary>"`，然后 `git push origin prerelease`（失败不阻塞：保留本地 commit 与分支，下轮再推；台账没有 `pushed` 字段，要留痕就写进 `notes`，见 `CYCLE_RUNBOOK.md:163`）。
    否则不合入：`git checkout prerelease`，保留分支和 WIP commit。
 9) 记录 + 发布产物（一条命令）：
    先 `python scripts/record_ledger.py --comparison <comparison.json> --run-id <id> --branch <branch> --proposal-id <id> --agent agent1 --tl-approval APPROVED:<id> --tl-signoff <SIGNED 或 REJECTED> --decision <accepted|rejected> --reason <一句话>`，

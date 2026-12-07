@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T16:44:43+0800",
+ "generated_at": "2026-12-07T17:24:20+0800",
  "git": {
-  "branch": "bench-dev-improved-162508-agent1",
-  "head_sha": "f566a3a7",
-  "head_subject": "docs(runbook): P7 超时不是\"先释放锁\"，锁是记账与 publish 的凭据"
+  "branch": "bench-dev-improved-171559-agent1",
+  "head_sha": "1727977a",
+  "head_subject": "fix(prelease): --check 要连 HTML 转义后的 provenance 一起 mask"
  },
  "summary": {
-  "cycles": 817,
+  "cycles": 818,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9815,6 +9815,18 @@
    "n": 817,
    "run_id": "162508",
    "created_at": "2026-12-07T16:25:08+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 818,
+   "run_id": "171559",
+   "created_at": "2026-12-07T17:15:59+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
