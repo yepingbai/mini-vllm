@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T04:37:12+0800",
+ "generated_at": "2026-12-08T04:49:22+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "12c8dd96",
-  "head_subject": "docs(runbook): §7.55 accuracy.passed 缺席的 763 行里有两行证书写着 passed"
+  "head_sha": "f9b16eb7",
+  "head_subject": "docs(runbook): §7.56 lane 块的中心量是中位数，CV 的分母是均值"
  },
  "summary": {
-  "cycles": 886,
+  "cycles": 887,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10643,6 +10643,18 @@
    "n": 886,
    "run_id": "043438",
    "created_at": "2026-12-08T04:37:09+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 887,
+   "run_id": "044356",
+   "created_at": "2026-12-08T04:49:19+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
