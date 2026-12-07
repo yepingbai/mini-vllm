@@ -227,6 +227,29 @@ python scripts/cycle_guard.py release --run-id <run_id>
 `python scripts/prelease_publish.py --check` 都会以 exit 1 报 `stale: <path>` 并指名文件。
 `--check` 全程只读（看板渲染到临时目录、登记表只在内存里重建），可以在任意分支上跑。
 
+### 7.2 `check_evidence.py` 那个 `WARNINGS:` 数字是什么
+
+判定只看 `ERRORS: 0 ... new` 与 `RESULT: PASS`；同一行尾部的 `WARNINGS: N` 在此前的 `docs/` 里
+完全没有解释，于是每轮只能靠"和上一轮的 N 一样"来判断自己有没有引入新问题。这个用法不可靠，
+因为它既没说明 N 的构成，也没说明 N 只会涨。**计数规则**：报告里每条警告都带一个规则 id，把
+`WARN  <rule-id>` 抓出来分组计数即可复现
+
+```bash
+python scripts/check_evidence.py | grep -oE 'WARN  [A-Za-z0-9_-]+' | awk '{print $2}' | sort | uniq -c | sort -rn
+```
+
+本轮（`193249`）实测 394 条由 **30** 个规则组成，前五名合计 291 条（74%）：
+`A57-new-test-file-missing` 126、`A56-landed-commit-unresolvable` 69、`A50-changed-file-missing` 42、
+`A58-new-test-name-absent` 33、`A61-perf-claim-unbacked` 21；剩下 25 个规则合计 103 条，其中较大的
+是 `A52-ledger-artifact-decision` 20、`A60-accuracy-claim-unbacked` 19、`A227-gate-pytest-coverage` 13。
+这些绝大多数是**历史不可改行**的告诫（台账行 append-only、产物目录已归档），所以 N 只会随新行增加，
+不会因为修好某条而降：本会话内它就从 393 涨到 394。**于是别拿 N 的绝对值当门禁，拿每个规则的条数当
+门禁**——同样的 394 完全可以是 A57 少 2 条、A60 多 2 条；反过来 A52 从 18 变 20 只是又归档了两行，
+不是本轮引入的回归。而且 `WARN` 不参与 baselining：`scripts/check_evidence.py:30796-30798` 只对
+`level == "ERROR"` 的那些算 `baselined`/`new`，`WARNINGS:` 就是"非 ERROR 的条目数"，一个计数，
+不是一份基线。判断"我这一轮有没有引入新警告"只有两条路：跑前记一份 per-rule 计数再 diff，
+或者逐条看报告里本轮 run_id 的那些行（报告按 `cycle` 排序，本轮的条目总在最后）。
+
 ### 7.1 push 之后必须验"真的落地了"
 
 上面那段序列停在 `git push origin prerelease`，但 **push 成功不等于发布落地**：

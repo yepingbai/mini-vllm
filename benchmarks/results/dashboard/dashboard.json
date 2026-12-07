@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T19:21:45+0800",
+ "generated_at": "2026-12-07T19:38:18+0800",
  "git": {
-  "branch": "bench-dev-improved-192012-agent1",
-  "head_sha": "fa11b21b",
-  "head_subject": "docs(runbook): §1 补 start 被拒时的退锁（lock_warning）与退出码"
+  "branch": "bench-dev-improved-193249-agent1",
+  "head_sha": "dfafc8e3",
+  "head_subject": "docs(runbook): §7.1 补 check_release_state：push 成功 ≠ 发布落地"
  },
  "summary": {
-  "cycles": 830,
+  "cycles": 831,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9971,6 +9971,18 @@
    "n": 830,
    "run_id": "192012",
    "created_at": "2026-12-07T19:20:12+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 831,
+   "run_id": "193249",
+   "created_at": "2026-12-07T19:32:49+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
