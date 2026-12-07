@@ -27,7 +27,8 @@ CV 会飙到 10%+，好改动会被噪声否决。动员阶段也不要做长时
    `git checkout prerelease && git merge --no-ff <branch> -m "perf(<scope>): <summary>"`，然后 `git push origin prerelease`（失败不阻塞：保留本地 commit 与分支，下轮再推；台账没有 `pushed` 字段，要留痕就写进 `notes`，见 `CYCLE_RUNBOOK.md:163`）。
    否则不合入：`git checkout prerelease`，保留分支和 WIP commit。
 9) 记录 + 发布产物（一条命令）：
-   先 `python scripts/record_ledger.py --comparison <comparison.json> --run-id <id> --branch <branch> --proposal-id <id> --agent agent1 --tl-approval APPROVED:<id> --tl-signoff <SIGNED 或 REJECTED> --decision <accepted|rejected> --reason <一句话>`，
+   先 `python scripts/record_ledger.py --comparison <comparison.json> --run-id <id> --branch <branch> --proposal-id <id> --agent agent1 --tl-approval APPROVED:<id> --tl-signoff <SIGNED 或 REJECTED> --decision <accepted|rejected|timeout> --reason <一句话>`，
+   `timeout` 就是第 7 步时间盒用尽的那种收尾（归档 834 行里 17 行是它）：台账行写 `timeout`、`no_gate.json` 仍写 `rejected`、`failure_reasons` 写 `construction_timeout`，对照表在 `RELEASE_STANDARD.md:361`；只有 accepted 的行才会被冻成版本，而且冻结目标是「最新的、还没 bundle 的 accepted 行」，不是 `--run-id` 指的那一行（`scripts/prelease_publish.py:379`），所以 rejected 轮次跑 publish 也可能顺带补出旧 accepted 轮的 vNNN。`--decision` 的 `choices` 有 5 个（`record_ledger.py:326`），能写的是这三个：`inconclusive` 只为复述旧行保留，`skipped` 在归档里零命中、簿记层没有对应物（`RELEASE_STANDARD.md:369-373`），两者都不要写。
    `inconclusive` **不在**这个集合里：`record_ledger.py:326` 仍然接受这个词，只是为了能复述旧行，新写的行写进产物会直接吃 `B1-verdict`（`scripts/check_evidence.py:279`），写进行里则留下永久的 `A52-ledger-artifact-decision` 警告（`RELEASE_STANDARD.md` §6.1 的那 3 行就是这样留下的）；门禁噪声仍按 `rejected` 记，把噪声写进 `reason`/`failure_reasons`（`TEAM_PROTOCOL.md` §6），
    再 `python scripts/prelease_publish.py --run-id <id>`。它会依次：给本轮合入打版本快照
    （`benchmarks/results/versions/vNNN/`，只有 accepted 才新增）、从 ledger 重建派生登记表

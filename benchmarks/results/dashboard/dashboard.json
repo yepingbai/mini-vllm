@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T20:01:43+0800",
+ "generated_at": "2026-12-07T20:12:11+0800",
  "git": {
-  "branch": "bench-dev-improved-200009-agent1",
-  "head_sha": "a068f8cd",
-  "head_subject": "bench(195210): 记录 prelease_publish 摘要行里「累计 X×」的含义"
+  "branch": "bench-dev-improved-201007-agent1",
+  "head_sha": "af2aacb7",
+  "head_subject": "bench(200009): 记录 publish 摘要第二行 sparkline 的计数与归一化规则"
  },
  "summary": {
-  "cycles": 834,
+  "cycles": 835,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10019,6 +10019,18 @@
    "n": 834,
    "run_id": "200009",
    "created_at": "2026-12-07T20:00:09+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 835,
+   "run_id": "201007",
+   "created_at": "2026-12-07T20:10:07+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
