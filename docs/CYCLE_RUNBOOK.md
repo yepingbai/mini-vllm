@@ -1069,6 +1069,35 @@ A132 命中数按 `gate.json`/`no_gate.json` 各算一次。
 一句话：门槛的证词在 `config` 的 60 行同值，精度的缺席在 `config.accuracy`，
 而 `min_samples: 2` 说明「有样本」从来不等价于「跑满 8 进程」。
 
+### 7.32 `perf_index ≥ 1.03` 只是入场券：28 行过线，只有 11 行 accepted
+
+「过 1.03 就合入」是常见误读。账本里过线的行有一半被别的原因拦下，
+而且拦它们的那几个检查**不在** `perf_index` 里。
+
+- 过线分布：`perf_index ≥ 1.03` 共 **28 行** → accepted 11 / rejected 15 / inconclusive 2。
+  也就是说 17 行明明过了门槛却没被合入，比例 17/28。
+- 更关键：这 17 行的 `accuracy.passed` **全部是 `true`**。于是「perf 过线 + 精度全绿」
+  仍然不足以判定 accepted——决定权落在 `perf_index` 之外。
+- 拦下它们的检查（按 `failure_reasons` 前缀计数，一行可有多条）：
+  `prefill_512.baseline.primary_tok_s_cv` 8、`decode_b8_regressed` 7、
+  `decode_b8.candidate.ttft_cv` 7、`prefill_512.baseline.ttft_cv` 5、
+  `decode_b1.baseline.ttft_cv` 4、`decode_b8.baseline.ttft_cv` 4、`decode_b1_regressed` 3。
+  即两类：**CV 超 0.08** 与**单例回退**（`CASE_FLOORS` 0.98/0.98/0.95，`scripts/run_gate.py:42`、
+  `:406-414`）。其中 8 行只因 CV 被拦（`failure_reasons` 全是 `…cv=…>0.08`），
+  8 行含单例回退，1 行含 `rounds_not_consistent`。
+- 反面是干净的：**11 个 accepted 行的 `perf_index` 最小 1.0352**，没有一条 accepted 低于 1.03。
+  所以 1.03 是**必要**条件，但不是充分条件；账本里没有反例能支持「低过门槛也进去了」。
+- 实践含义：写「本轮 perf_index 1.05 应该能合」是错的；要同时给出 CV 与单例回退的读数。
+  反过来说，`perf_index` 高但 CV 失控的行（如 `002004` 1.0629、`011837` 1.1006）
+  说明这次测量的**可信度**不够，而不是加速不够——`011837` 只挂了一条
+  `decode_b8.baseline.ttft_cv=0.082>0.08` 就被 rejected。
+- 实测快照（本轮 `python3` 直接数账本，861 行）：`perf_index≥1.03` 28（accepted 11 /
+  rejected 15 / inconclusive 2）；这 17 行 accuracy passed 全 true；accepted 的 perf 最小值 1.0352；
+  CV-only 拦下 8 行。
+
+一句话：合入判据是「过 1.03 **且** CV 达标 **且** 三个单例都不破 0.98/0.98/0.95」，
+只报 `perf_index` 等于只报了四分之一。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
