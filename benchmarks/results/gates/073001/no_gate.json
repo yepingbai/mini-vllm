@@ -54,7 +54,8 @@
    "docs-reference-source-mix-w6",
    "docs-reference-source-mix-w7",
    "docs-reference-source-mix-w8"
-  ]
+  ],
+  "record": "benchmarks/results/gates/073001/proposals_decision.json"
  },
  "reason": "release-safety record: no perf lane is open, so the sole approved variable is a documentation finding and no gate was burned",
  "rounds": null,
