@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "223007",
+  "id": "manifest-cycle-is-timestamp-rank",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/223007/no_gate.json",
+ "base_sha": "9efd0a3f",
+ "branch": "bench-dev-improved-223007-agent1",
+ "cycle": "223007",
+ "decision": "rejected",
+ "filed": [
+  "manifest-cycle-is-timestamp-rank",
+  "manifest-cycle-is-timestamp-rank-w2",
+  "manifest-cycle-is-timestamp-rank-w3",
+  "manifest-cycle-is-timestamp-rank-w4",
+  "manifest-cycle-is-timestamp-rank-w5",
+  "manifest-cycle-is-timestamp-rank-w6",
+  "manifest-cycle-is-timestamp-rank-w7",
+  "manifest-cycle-is-timestamp-rank-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/223007/proposals.json",
+ "run_id": "223007"
+}

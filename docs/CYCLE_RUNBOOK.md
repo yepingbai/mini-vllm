@@ -723,6 +723,27 @@ run_id），但命名规则一变就会分叉。
 计数规则：重记账按 stem 的 `-r\d+` 后缀识别；行内 `run_id` 与 stem 同形，别用 6 位数字正则去筛
 “周期”，否则会把 `-r2`/`-r3` 行漏掉或把基行重复计数。
 
+### 7.19 版本快照里的 `cycle` 是 `created_at` 排名，不是文件序
+
+`versions/vNNN/manifest.json` 的 `cycle` 来自 `version_snapshot.py:519` 的 `cycle["n"]`，而 `n` 由
+`benchmarks/make_dashboard.py:167-171` 的 `load_cycles` 给出：
+
+    entries.sort(key=lambda e: (e.get("created_at") or "", e.get("run_id") or e.get("_path")))
+    for index, entry in enumerate(entries, start=1):
+
+也就是**按 `created_at` 排序后的 1-based 排名**（同秒靠 `run_id` 决胜负），不是文件名顺序。两者差得很远：
+今天 v001（`20261130-004831`）的文件序是 **708**，`cycle` 是 **1**；v011（`033005`）的文件序是 **112**，
+`cycle` 是 **316**。11 个版本逐一核对，`cycle` 与“今日 `created_at` 排名”**11/11 全部相等**
+（1/3/8/11/12/13/29/76/216/218/316），所以这个字段是稳定可复现的——前提是台账只追加。
+
+它的脆弱点正好在排序键上：任何被**回填**的 `created_at`（或缺失后落到空串的行）都会改变它之后所有
+周期的排名，而 `cycle` 是冻结在 manifest 里的，不会跟着变。`check_evidence.py` 的 `A306-ledger-timestamp`
+只报“没有时区偏移”这一类问题（本仓现有 1 条），并不阻止排序键被改。要拿 `cycle` 回查台账，应当先按
+`(created_at, run_id)` 重排再取第 `cycle` 行，而不是拿文件列表的第 N 个。
+
+计数规则：`cycle` 不是周期号、不是文件名序、也不是 §7.17 的 `ledger_cycles`（文件数）；它是
+`created_at` 排名，只有在“台账只追加、时间戳不乱”的前提下才等价于“第几轮”。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

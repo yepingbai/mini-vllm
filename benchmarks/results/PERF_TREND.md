@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 848**
+- accepted / 总轮次：**11 / 849**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -870,6 +870,7 @@
 | 846 | `220009` | 2026-12-07T22:00:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | accepted release-engineering record, no perf variable: 100 of 845 ledger rows have an empty reason (93 with no notes either) because record_ledger.py, the ledger row and the version manifest all treat it as optional; the one accepted empty row, 033005, is v011's, making A13's reason family vacuous for the newest release |
 | 847 | `221009` | 2026-12-07T22:10:48 | rejected | 1.000 | — → — | — → — | — → — | None/None | accepted release-engineering record, no perf variable: check_release_state.py:112 keys entries by file stem so its ledger_cycles 846 counts 103 *-r2 re-records as cycles (743 real), and --run-id <base> reads the base row; five pairs disagree, including 172002 -- v008's run_id -- whose re-record says rejected/no_gate |
 | 848 | `222021` | 2026-12-07T22:20:33 | rejected | 1.000 | — → — | — → — | — → — | None/None | accepted release-engineering record, no perf variable: record_ledger.py:422-425 refuses only when the exact run_id filename exists, so immutability is keyed on the name and 103 *-r*.json re-records exist (80 r2, 19 r3, 4 r4, all run_id==stem); check_release_state.py:113 falls back to max(created_at) and can land on a non-cycle id |
+| 849 | `223007` | 2026-12-07T22:30:42 | rejected | 1.000 | — → — | — → — | — → — | None/None | accepted release-engineering record, no perf variable: versions/vNNN/manifest.json `cycle` comes from version_snapshot.py:519 `cycle["n"]`, and `n` is assigned by benchmarks/make_dashboard.py:167-171 `load_cycles`, which sorts entries by (created_at, run_id) and enumerates from 1. So `cycle` is a created_at rank, not a filename ordinal: today v001 (20261130-004831) is file #708 but cycle 1, and v011 (033005) is file #112 but cycle 316. Checked all eleven bundles: manifest.cycle equals today's created_at rank 11/11 (1/3/8/11/12/13/29/76/216/218/316), so the field is stable while the ledger is append-only. The fragility is the sort key itself: a backdated or missing created_at renumbers every later cycle while the frozen `cycle` does not move, and A306-ledger-timestamp only flags rows whose stamp has no offset (one such row today). To resolve a `cycle` back to a row, re-sort by (created_at, run_id) and take the Nth, not the Nth file. Nothing measured: release-engineering record, perf_index 1.0. |
 
 ## 读图规则
 

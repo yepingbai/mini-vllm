@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "223007",
+  "created_at": "2026-12-07T22:30:42+0800",
+  "branch": "bench-dev-improved-223007-agent1",
+  "proposal_id": "manifest-cycle-is-timestamp-rank",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:manifest-cycle-is-timestamp-rank",
+  "tl_signoff": "SIGNED:manifest-cycle-is-timestamp-rank",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: versions/vNNN/manifest.json `cycle` comes from version_snapshot.py:519 `cycle[\"n\"]`, and `n` is assigned by benchmarks/make_dashboard.py:167-171 `load_cycles`, which sorts entries by (created_at, run_id) and enumerates from 1. So `cycle` is a created_at rank, not a filename ordinal: today v001 (20261130-004831) is file #708 but cycle 1, and v011 (033005) is file #112 but cycle 316. Checked all eleven bundles: manifest.cycle equals today's created_at rank 11/11 (1/3/8/11/12/13/29/76/216/218/316), so the field is stable while the ledger is append-only. The fragility is the sort key itself: a backdated or missing created_at renumbers every later cycle while the frozen `cycle` does not move, and A306-ledger-timestamp only flags rows whose stamp has no offset (one such row today). To resolve a `cycle` back to a row, re-sort by (created_at, run_id) and take the Nth, not the Nth file. Nothing measured: release-engineering record, perf_index 1.0.",
+  "notes": "see docs/CYCLE_RUNBOOK.md §7.19",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/223007/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
