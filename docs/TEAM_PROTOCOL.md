@@ -190,9 +190,22 @@ TL 必须检查：
 - 分支：`bench-dev-improved-<HHMMSS>-agent<N>`
   - 例：`bench-dev-improved-113000-agent1`
   - 同名已存在时追加 `-r2`、`-r3`，不删除旧分支。
-- commit：`perf(<scope>): <imperative summary>`
+- commit（改性能代码）：`perf(<scope>): <imperative summary>`，`<scope>` 是模块名，不是 run id
   - 例：`perf(attn): batch naive decode into one gather + SDPA per layer`
+- commit（记账/工具/看板）：`bench(<scope>): <summary>`，`<scope>` 是本轮 `run_id`（重试轮带上 `-rN`），
+  或者就是被改的东西本身（`bench(check)`、`bench(dashboard)`）
+  - 例：`bench(212002-r3): ledger row, gate artifacts and dashboard refresh`
 - merge commit：`merge(prerelease): <branch> (gate <run_id>, perf_index=<x.xx>)`
+
+这三行是**两种不同的提交**，不能互换：`SCHEDULED_CYCLE_PROMPT.md:45` 收尾那条
+`git commit -m "bench(<id>): ledger + vNNN + dashboard"` 指的是**记账提交**，而 `perf(<scope>)`
+只用于真正改内核的提交。按 `git log --format='%s' | grep -cE '^[a-z]+\('` 数（截至本轮 1718 个提交里有
+700 个带前缀）：`bench(` **240** 个（`bench(<HHMMSS>)` 188、`bench(<HHMMSS>-rN)` 45、`bench(check)` 3、
+`bench(dashboard)` 4），`perf(` **8** 个，`merge(` **9** 个。也就是说 `bench(<scope>)` 是这条流水线的事实
+约定，`perf(` 只在早期真改内核/归档的那 8 次用过（`attn`/`gemm`/`linear`/`decode`/`detokenizer`/`archive`），
+而 `merge(` 的 9 个里只有 4 个严格符合上面的格式，另外 5 个是 `merge(bench)`、`merge(161911)`、
+`merge(160658)`、`merge(154905)`、`merge(153348)` 这类自创写法——合并提交的格式**没有**任何工具校验，
+所以历史里混进来的那 5 个是漂移，不是第二种规范。
 
 ## 5. 文件所有权与冲突
 
