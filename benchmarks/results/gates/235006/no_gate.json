@@ -1,0 +1,76 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "metrics-empty-dict-marks-a-gate-that-never-ran",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "39f9ebe0",
+ "baseline": null,
+ "branch": "bench-dev-improved-235006-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/235006.json",
+  "benchmarks/results/gates/235006/no_gate.json",
+  "benchmarks/results/gates/235006/pytest.json",
+  "benchmarks/results/gates/235006/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "235006",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "docs-only variable; no timed path touched, so no gate was burned. Full-suite pytest.json is reused from this session's green run.",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "metrics-empty-dict-marks-a-gate-that-never-ran",
+  "filed": [
+   "metrics-empty-dict-marks-a-gate-that-never-ran",
+   "metrics-empty-dict-marks-a-gate-that-never-ran-w2",
+   "metrics-empty-dict-marks-a-gate-that-never-ran-w3",
+   "metrics-empty-dict-marks-a-gate-that-never-ran-w4",
+   "metrics-empty-dict-marks-a-gate-that-never-ran-w5",
+   "metrics-empty-dict-marks-a-gate-that-never-ran-w6",
+   "metrics-empty-dict-marks-a-gate-that-never-ran-w7",
+   "metrics-empty-dict-marks-a-gate-that-never-ran-w8"
+  ],
+  "record": "benchmarks/results/gates/235006/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: an empty metrics dict is the durable signature of a cycle whose gate never ran, and gate_duration_s==0 is not a substitute for it - across 856 ledger rows metrics is null in 757, a three-case dict in 88 and an empty dict in 11; 11 rows hold gate_duration_s==0 but only 8 of them are the empty-metrics rows (083006/084008/100041 are zero-duration with null metrics, 101004/102001/103009 are empty-metrics with null duration), so neither marker implies the other, while all 11 empty-metrics rows agree on rejected + perf_index null + a no_gate/no_approved_proposal reason + gates.G0_scope false + no kind key. The written blocks are complete rather than partial: 264 case items share one nine-key signature per side with zero null primary or ratio values, and samples is 8 in 516 items and 6 in 12.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/235006/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --name-only 39f9ebe0..HEAD touches only docs/CYCLE_RUNBOOK.md; no mini_vllm/, scripts/, tests/ or benchmarks/golden/ file is in the diff.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:metrics-empty-dict-marks-a-gate-that-never-ran",
+ "tl_approved": true,
+ "tl_proposal_id": "metrics-empty-dict-marks-a-gate-that-never-ran",
+ "tl_signoff": "SIGNED:metrics-empty-dict-marks-a-gate-that-never-ran"
+}

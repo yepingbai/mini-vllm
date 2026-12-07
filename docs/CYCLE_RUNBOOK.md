@@ -917,6 +917,38 @@ A132 命中数按 `gate.json`/`no_gate.json` 各算一次。
 一句话：写「轮数」引 `config.rounds`，写「每轮证据」引 `rounds[]`，写「加速比」只引行级
 `perf_index`；三者互不推导。
 
+### 7.27 `metrics: {}` 是「门禁没跑」的既成形状；`gate_duration_s==0` 不能当它的判据
+
+写「这轮跑了门禁吗」时，两个看起来最像的判据都不是充分条件。
+
+- 形状：856 行里 757 行 `metrics` 是 `null`，99 行是 dict；99 行里 **88 行有 3 个用例**
+  （`decode_b1`/`decode_b8`/`prefill_512`，2 个键签名），**11 行是空 dict `{}`**。
+  另有 11 行 `gate_duration_s == 0`，但**两者只重叠 8 行**：
+  `083006`/`084008`/`100041` 是 `gate_duration_s==0` 却 `metrics: null`，
+  `101004`/`102001`/`103009` 是 `metrics: {}` 却 `gate_duration_s: null`。
+  所以 `0` 既不蕴含「没跑门禁」，「没跑门禁」也不蕴含 `0`。
+- 那 11 行 `metrics: {}` 才是「门禁没跑」的完整签名：全部 `decision: rejected`、
+  `perf_index: null`、`gate_duration_s` 三种拼写混用（`0` 7 行、`null` 3 行、`0.0` 1 行）、
+  `reason`/`failure_reasons` 起手就是 `no_gate:` / `no_approved_proposal`、
+  `gates.G0_scope` 为 false，且 **11/11 没有 `kind` 键**（§7.21 的 20 键收缩形态）。
+  读「这轮有没有测量」看这个组合，不看单个时长字段。
+- 非空 `metrics` 的内层反而很整齐：`baseline`/`candidate` 各 264 次、**同一个 9 键签名**
+  （`decode_tok_s`/`out_tok_s`/`primary_tok_s`/`primary_tok_s_cv`/`primary_tok_s_values`/
+  `samples`/`ttft_cv`/`ttft_p50_ms`/`ttft_values`），`samples` 只会是 8（516 次）或 6（12 次），
+  从不为 0；264 个用例项里 `primary_tok_s` 与比值键**无一为 null**——`null` 只出现在
+  「整块没写」的层级，不出现在「写了但没测到」的层级。
+- 比值键名随用例变：decode 两例是 `ratio_tok_s`，prefill 是 `ratio_ttft_base_over_candidate`
+  （`scripts/run_gate.py:712-713`），176+88 次刚好对上 88 行 × 3 例。按 `ratio_tok_s` 统一取会漏掉 prefill。
+- `samples: 6` 的两行是 `010008`（`inconclusive`）和 `20261130-004831`（`accepted`）：
+  8 个进程里少了 2 个仍被记为一次有效测量，`min_samples` 只要求 ≥ 阈值而不要求满 8
+  （`scripts/run_gate.py:372-378`）——引用 `samples` 时要写「6/8」，不能默认 8。
+  注意后者的 run-id 不是 `HHMMSS` 形状，别拿 `^\d{6}` 去断言 856 行都合规。
+- 实测快照（本轮 `python3` 直接数账本）：`metrics` null 757 / 3 例 88 / 空 `{}` 11；
+  `gate_duration_s==0` 11、与空 `metrics` 重叠 8；`samples` 8→516、6→12；用例项 264。
+
+一句话：判「门禁跑没跑」用 `metrics == {}` + `perf_index: null` + `no_gate` 起手三件套，
+`gate_duration_s` 只能当旁证；写 `samples` 写实际值，别默认满额。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

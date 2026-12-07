@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T23:41:51+0800",
+ "generated_at": "2026-12-07T23:55:02+0800",
  "git": {
-  "branch": "bench-dev-improved-234007-agent1",
-  "head_sha": "cecf3c51",
-  "head_subject": "docs(runbook): §7.25 failure_reasons 是自由文本，但 A132 按固定形状回读"
+  "branch": "bench-dev-improved-235006-agent1",
+  "head_sha": "39f9ebe0",
+  "head_subject": "docs(runbook): §7.26 rounds 是逐轮证据，行级 perf_index 不由它派生"
  },
  "summary": {
-  "cycles": 856,
+  "cycles": 857,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10283,6 +10283,18 @@
    "n": 856,
    "run_id": "234007",
    "created_at": "2026-12-07T23:41:48+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 857,
+   "run_id": "235006",
+   "created_at": "2026-12-07T23:55:01+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
