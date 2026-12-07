@@ -1371,6 +1371,32 @@ benchmarks/results/gates/aa_calibration/summary.json」）。
 `comparison.json` 的顶层布尔（69 个目录）还是账本里的 `candidate.dirty`（102 行，33 行无对应产物），
 两者不是同一个证据面。
 
+### 7.41 `reason` 有两份手打副本，账本里 97 行是空串
+
+同一轮的 `reason` 存在两处：`benchmarks/ledger/<id>.json` 的顶层字段，和
+`benchmarks/results/gates/<id>/{no_gate,comparison}.json` 里的同名顶层字段。**两份都是手打的**，
+`record_ledger.py` 从不把产物里的那段拷进账本 —— 它只从命令行吃 `--reason`（所以本手册的调用一律写成
+`--reason "$(python3 -c "...json.load(...)['reason']...")"`，那一步就是手拷）。脚本里唯一读 `reason`
+的地方（`:129`）读的是 `comparison.failure_reasons` 这个**列表**，不是那段散文。
+
+两份因此会漂：833 行能同时看到账本与产物，其中 **288 行两份字符串完全相同、545 行不同**；不同的里面
+97 行是「账本空串、产物有话说」，剩下 373 行是**两段非空但不一样**的散文 —— 这 373 行里只有 2 行是
+一方包含另一方，其余是两套独立叙述。
+
+**A4 只看产物那份。** `check_evidence.py:236-237` 判据是
+`if not str(d.get("reason") or "").strip(): ERROR A4-reason`，但它跑在 gate 目录的产物上，且要先满足
+`era`（`is_modern(cyc)`：目录名是数字且 `>= GEN2`，`GEN2 = "180002"`，`:47`；或者行里带 `cycle` /
+`test_suite` 键）。账本行的 `reason` 没有任何臂读。那 97 行里有 **51 行的 id `>= 180002`**，
+按定义是 modern，可它们的产物 reason 非空，于是 A4 一声不响 —— 空的是账本那份，检查看的是产物那份。
+
+最极端的是 96 行 `rejected`：账本 `reason` 是空串，`failure_reasons` 也是空列表 —— 账本里对这 96 轮
+一个字都没有；去翻产物才有解释（例如 `235003`，账本 `''`，产物 370 字符）。95 行是 `no_gate`，
+1 行的 `kind` 是 `null`。
+
+计数规则：引用「本轮为什么被拒」时要说明读的是哪一份；账本 `reason` 为空不等于这一轮没有理由，
+要去看 `benchmarks/results/gates/<id>/` 里的产物；反过来，产物里的理由也不会出现在账本行的任何字段里
+（`failure_reasons` 只有 118 行非空，且那是结构化条目，不是散文）。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

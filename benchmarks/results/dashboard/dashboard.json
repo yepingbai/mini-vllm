@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T02:01:57+0800",
+ "generated_at": "2026-12-08T02:11:49+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "16db047b",
-  "head_subject": "docs(runbook): §7.39 changed_files 是手写子集，A6 只核存在性"
+  "head_sha": "a8cff51b",
+  "head_subject": "docs(runbook): §7.40 账本没有 passed 字段，dirty 只被 A156 读"
  },
  "summary": {
-  "cycles": 870,
+  "cycles": 871,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10451,6 +10451,18 @@
    "n": 870,
    "run_id": "020001-r2",
    "created_at": "2026-12-08T02:01:56+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 871,
+   "run_id": "021001-r2",
+   "created_at": "2026-12-08T02:11:48+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
