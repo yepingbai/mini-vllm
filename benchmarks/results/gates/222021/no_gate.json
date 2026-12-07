@@ -1,0 +1,77 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "ledger-immutability-is-filename",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "f0c3fd55",
+ "baseline": null,
+ "branch": "bench-dev-improved-222021-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/222021.json",
+  "benchmarks/results/gates/222021/no_gate.json",
+  "benchmarks/results/gates/222021/pytest.json",
+  "benchmarks/results/gates/222021/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "222021",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "record_ledger.py:422 builds the output path from the run id (`Path(args.out_dir) / f\"{args.run_id}.json\"`) and :424-425 refuses only when that exact file exists ('ledger entries are immutable'), so immutability is keyed on the FILENAME: passing `--run-id <base>-r2` writes a second row for the same cycle. That is the origin of the 103 `*-r*.json` rows: 80 `-r2`, 19 `-r3`, 4 `-r4` (re-filed up to four generations); all 103 carry run_id == stem and all 103 base files are still present, which is why §7.17 finds five pairs with opposite verdicts. Consequence to note: check_release_state.py:113 falls back to `max(entries, key=created_at)` when --run-id is omitted, and a re-record is always newer than its base while its id (`233002-r2`) is not a cycle id at all, so the default resolution lands on a non-cycle id whenever the latest write was a re-record. Nothing measured: release-engineering record, perf_index 1.0.",
+ "one_variable": "docs/CYCLE_RUNBOOK.md §7.18",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "ledger-immutability-is-filename",
+  "filed": [
+   "ledger-immutability-is-filename",
+   "ledger-immutability-is-filename-w2",
+   "ledger-immutability-is-filename-w3",
+   "ledger-immutability-is-filename-w4",
+   "ledger-immutability-is-filename-w5",
+   "ledger-immutability-is-filename-w6",
+   "ledger-immutability-is-filename-w7",
+   "ledger-immutability-is-filename-w8"
+  ],
+  "record": "benchmarks/results/gates/222021/proposals_decision.json"
+ },
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: record_ledger.py:422 builds the output path from the run id (`Path(args.out_dir) / f\"{args.run_id}.json\"`) and :424-425 refuses only when that exact file exists ('ledger entries are immutable'), so immutability is keyed on the FILENAME: passing `--run-id <base>-r2` writes a second row for the same cycle. That is the origin of the 103 `*-r*.json` rows: 80 `-r2`, 19 `-r3`, 4 `-r4` (re-filed up to four generations); all 103 carry run_id == stem and all 103 base files are still present, which is why §7.17 finds five pairs with opposite verdicts. Consequence to note: check_release_state.py:113 falls back to `max(entries, key=created_at)` when --run-id is omitted, and a re-record is always newer than its base while its id (`233002-r2`) is not a cycle id at all, so the default resolution lands on a non-cycle id whenever the latest write was a re-record. Nothing measured: release-engineering record, perf_index 1.0.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/222021/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat f0c3fd55..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:ledger-immutability-is-filename",
+ "tl_approved": true,
+ "tl_proposal_id": "ledger-immutability-is-filename",
+ "tl_signoff": "SIGNED:ledger-immutability-is-filename"
+}

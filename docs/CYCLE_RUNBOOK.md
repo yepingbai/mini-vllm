@@ -698,6 +698,31 @@ run_id 清点判决的读者会看到两行相反的结论。
 含 103 条重记账。`entries` 的键是文件名而不是行内 `run_id`，两者今天恰好一致（846 = 846，无重复
 run_id），但命名规则一变就会分叉。
 
+### 7.18 台账的“不可变”只判文件名：`--run-id <base>-r2` 就能再记一行
+
+`scripts/record_ledger.py` 的写入路径由 run_id 拼出（`:422`）：
+
+    out = Path(args.out_dir) / f"{args.run_id}.json"
+    ...
+    if out.exists():
+        raise SystemExit(f"{out} already exists; ledger entries are immutable")
+
+也就是说“不可变”挂在**文件名**上，不是行内 `run_id`、不是周期号。传
+`--run-id 221009-r2` 时 `out` 是个新路径，检查通过，同一周期就有了第二行——这正是 §7.17 那 103 个
+`*-r*.json` 的来源。
+
+实测：103 个 `*-r*.json`，其中 **`-r2` 80 个、`-r3` 19 个、`-r4` 4 个**（最多重记到第四代）；
+103 个文件的 `run_id` 全部等于各自的 stem（不是被重记周期的 id），103 个基行文件也全部还在。
+所以“拒绝重记账”这条规则只挡住**同名**重跑，挡不住改名重跑，§7.17 里 5 对相反判决就是它的产物。
+
+一处连带要留意：`check_release_state.py:113` 在不传 `--run-id` 时用
+`max(entries, key=lambda k: entries[k].get("created_at") or "")` 选“最新周期”。重记账的
+`created_at` 必然晚于它的基行，而它的 id 是 `233002-r2` 这种非周期串——只要最近一次写入是重记账，
+默认解析就会落到一个不是周期的 id 上。
+
+计数规则：重记账按 stem 的 `-r\d+` 后缀识别；行内 `run_id` 与 stem 同形，别用 6 位数字正则去筛
+“周期”，否则会把 `-r2`/`-r3` 行漏掉或把基行重复计数。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

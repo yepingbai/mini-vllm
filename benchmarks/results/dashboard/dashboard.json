@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T22:10:51+0800",
+ "generated_at": "2026-12-07T22:20:36+0800",
  "git": {
-  "branch": "bench-dev-improved-221009-agent1",
-  "head_sha": "802fa836",
-  "head_subject": "docs(runbook): §7.16 `reason` is optional in the ledger and the bundle too"
+  "branch": "bench-dev-improved-222021-agent1",
+  "head_sha": "f0c3fd55",
+  "head_subject": "docs(runbook): §7.17 ledger_cycles counts re-records as separate cycles"
  },
  "summary": {
-  "cycles": 847,
+  "cycles": 848,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10175,6 +10175,18 @@
    "n": 847,
    "run_id": "221009",
    "created_at": "2026-12-07T22:10:48+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 848,
+   "run_id": "222021",
+   "created_at": "2026-12-07T22:20:33+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
