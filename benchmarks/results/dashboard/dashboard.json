@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T03:52:52+0800",
+ "generated_at": "2026-12-08T04:03:29+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "3eb018b7",
-  "head_subject": "docs(runbook): §7.50 精度证书身份字段可重算，但 accepted 行只有 3/11 写全"
+  "head_sha": "c23d1e14",
+  "head_subject": "docs(runbook): §7.51 failure_reasons 是自由散文，空列表有四种含义"
  },
  "summary": {
-  "cycles": 881,
+  "cycles": 882,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10583,6 +10583,18 @@
    "n": 881,
    "run_id": "035001",
    "created_at": "2026-12-08T03:52:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 882,
+   "run_id": "040019",
+   "created_at": "2026-12-08T04:03:28+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
