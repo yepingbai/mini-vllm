@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "042003",
+  "id": "self-comparison-not-refused",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "3833adfe",
+ "branch": "bench-dev-improved-042003-agent1",
+ "cycle": "042003",
+ "decision": "rejected",
+ "filed": [
+  "self-comparison-not-refused",
+  "self-comparison-not-refused-w2",
+  "self-comparison-not-refused-w3",
+  "self-comparison-not-refused-w4",
+  "self-comparison-not-refused-w5",
+  "self-comparison-not-refused-w6",
+  "self-comparison-not-refused-w7",
+  "self-comparison-not-refused-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/042003/proposals.json",
+ "run_id": "042003"
+}

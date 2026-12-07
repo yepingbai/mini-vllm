@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T04:11:45+0800",
+ "generated_at": "2026-12-08T04:21:46+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "c7b5e8f6",
-  "head_subject": "docs(runbook): §7.52 账本里没有 B8，唯一性能标量只活在产物里"
+  "head_sha": "3833adfe",
+  "head_subject": "docs(runbook): §7.53 rounds 是逐轮轨迹，却不是行 perf_index 的几何平均"
  },
  "summary": {
-  "cycles": 883,
+  "cycles": 884,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10607,6 +10607,18 @@
    "n": 883,
    "run_id": "041002-r2",
    "created_at": "2026-12-08T04:11:44+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 884,
+   "run_id": "042003",
+   "created_at": "2026-12-08T04:21:44+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -1883,6 +1883,42 @@ gates = {
 `order`/`start_order` 的"序列完全相同"是对 60 行元组做集合去重后只剩 1 个元素。本节
 数字只对当前 882 行的快照成立。
 
+### 7.54 29 行拿同一个 commit 和它对跑：baseline.sha 与 candidate.sha 相等
+
+门禁的意义是"候选相对基线"。账本里有两个身份块说清这两条臂是谁：`baseline`
+（`ref`/`sha`/`worktree`）和 `candidate`（`repo`/`sha`/`branch`/`dirty`，个别行多一个
+`commit_created`）。883 行里 102 行同时有两个块，其中 **29 行的两个 `sha` 字符串完全
+相同**——基线臂和候选臂指向同一个提交，测的是 A/A 而不是 A/B。
+
+**这 29 行不是一个无害的小类。** 15 行带着完整 `metrics` 和一个实数 `perf_index`，
+14 行的 `metrics` 为空所以 `perf_index` 为 `null`。判定分布是 27 个 `rejected` + 2 个
+`inconclusive`，**没有一个 accepted**——但这不是因为有人拦住了同源对跑，而是因为别的原因
+先把它们刷掉了。最刺眼的一行是 `111224`：两个臂的 `sha` 都是
+`6c1266fe423188e606a768a77ca6770aa8c80136`，它报出的 `perf_index` 是
+`1.0316442212805603`，**已经在 1.03 之上**；它被拒的唯一理由是测量散度
+（`decode_b1.baseline.ttft_cv=0.090>0.08`）。换句话说，一条"自己跑赢自己"的记录差一点
+就以噪声冒充了加速比，而挡住它的是 cv 阈值，不是"两条臂其实是同一个提交"这个事实。
+
+**见证字段本身的形状也不齐。** `baseline` 的键集合有两种：95 行是
+`ref`/`sha`/`worktree`，7 行没有 `worktree` 键；`worktree` 取值 88 行是真实路径、7 行是
+`null`。`candidate` 有 96 行是四键，6 行多一个 `commit_created`——这 6 行的
+`commit_created` 全是 `false`，没有一行是 `true`，所以这个键在出现过的每一行里都是常量。
+`dirty` 为 `true` 的只有 3 行（§7.40 记过）。
+
+**谁在读这两个 sha。** A13 的 `_a13_scalars`（`check_evidence.py:1051-1068`）把两个 sha
+各拷一份成 `baseline_sha`/`candidate_sha`，用来跟**版本 manifest** 里那一份逐字段比；
+A22 的同一段逻辑（`:4557-4565`）也是拿 manifest 的 `candidate_sha`/`baseline_sha` 分别去
+对行里的块。两处都是"行 ↔ manifest"的一对一核对，**没有一处把行的两个 sha 互相比**。
+性能侧同理：`metrics` 把两侧的数值都复述了一遍，却不复述它们的身份，于是"两条臂数值
+不同"永远成立，"两条臂其实是同一个提交"永远没人问。
+
+**计数口径。** 102 是同时存在 `baseline` 与 `candidate` 两个字典的行数（781 行两者皆
+`null`）；29 是同源行数，判据是两个 `sha` 字段直接字符串相等，两个都是 40 位完整
+hash，不做前缀比较、不解析 `ref`；15/14 按该行 `metrics` 是否为非空字典划分；判定分布
+按 `decision` 字面值统计；`worktree` 的 88/7/7 分别是"真实路径"/"值 null"/"键不存在"；
+`commit_created` 的 6 行是对 `candidate` 键集合做出现次数统计得到的。本节只对这 883 行
+的当前快照成立。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
