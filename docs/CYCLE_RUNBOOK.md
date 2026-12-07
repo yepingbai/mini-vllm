@@ -1520,6 +1520,51 @@ A10 的 docstring（`:438`）在散文里点名了 `124848`、`130141`，但代�
 「签了」与「签对了」之间没有检查。引用某一轮的人工批准时，要引用签字原文并说明它是散文，
 不要写成「检查器已验证 TL 批准了 <id>」；`G5_review: true` 只能读成「当时 `--tl-signoff` 非空」。
 
+### 7.46 `main_touched` 是一个常量：875 行全是 false，写入端就是字面量
+
+每一轮台账都有 `main_touched` 这一列，875 行**只有一个取值**：`false`。这不是「大家都守规矩」的统计结果，
+而是写入端写死的字面量 —— `record_ledger.py:419` 的 `"main_touched": False,` 就在 26 键字典里，
+不从 `comparison.json`、不从命令行、不从 git 任何地方取。写这一节时 875/875 行为 `false`，
+没有第二取值可用：即使某一轮真的在 `main` 上提交过，这一列仍会写 `false`，除非有人改工具本身。
+
+这个字段在归档里存了**三份**，覆盖面逐级递减：
+
+| 文件 | 携带 `main_touched` | 不带 |
+| --- | ---: | ---: |
+| `benchmarks/ledger/<run>.json` | 875 / 875 行，全部 `false` | 0 |
+| `benchmarks/results/gates/<run>/no_gate.json` | 682 / 769 个目录，全部 `false` | 87 |
+| `benchmarks/results/gates/<run>/proposals_decision.json` | 316 / 490 个同时有 `no_gate.json` 的目录 | 174 |
+| `benchmarks/results/gates/<run>/comparison.json` | 0 / 69 | 69 |
+
+那 87 个不写的 `no_gate.json` 不是新退步：68 个是 pre-schema 目录（`< "180002"`，见 §7.43），
+19 个是 schema 之后的目录；87 个里有 14 个连 `decision` 键都没有。也就是说「缺这一列」在归档里
+是常态而非异常，任何把 `main_touched` 当必填的读法都会把这 87 个目录判错。
+
+**读它的臂有 4 条，没有一条把它与事实对照**：
+
+- **A248**（`check_evidence.py:22478-22535`，调用点 `:29276`）是唯一一条校验取值的臂：
+  只读 `benchmarks/results/gates/*/no_gate.json`，要求恰好 `false`，否则 WARN `A248-main-touched-record`。
+  它的计数是 `mtr_counts=[682, 682, 0]`（发布该字段的记录 / 宣誓 false 的 / 承认碰过 main 的），
+  不加 `--no-gate` 语义、也不看台账行。它是 WARN 而不是 ERROR，理由写在 docstring 里：产物不可变，留给读者判断。
+- **A124**（字段表 `:11191-11193`）与 **A169**（字段表 `:14725-14731`）是目录内两份拷贝的对账：
+  `no_gate.json` ↔ `proposals_decision.json`。316 对里两份都写该字段的 316 对全部一致 —— 一致得毫无意义，
+  因为两边都在抄同一个字面量。
+- **A170**（`:14843-14912`）是唯一一条把**台账行**与产物对上的臂：只对「有 `no_gate.json`、
+  且目录里没有 `comparison.json`」的 769 行生效，682 行两侧都是布尔因而参与比较，0 处不一致。
+  它的 docstring 自己说明了缺口 —— 两侧任一侧省略（或不是布尔）就跳过，不当作指控。
+
+所以这一列的真实语义是：**一个永远为假的常量，被三条臂交叉核对过「抄得一致」**。
+引用它时不要写成「检查器确认本轮没有碰 main」；A248 通过只说明 682 个手写的 `no_gate.json`
+都把字面量抄成了 `false`。真正约束「不碰 main」的是发布链（`prelease_publish.py` 的分支闸）
+与 `git` 本身，不是这个字段。
+
+顺带记一处 docstring 与代码不符：A248 的注释说「A3 reads the field only for its type」，
+但 A3 的类型循环（`:239-243`）只覆盖 `timed_path_untouched`(bool) 与 `changed_files`(list)，
+`main_touched` 不在其中；`grep -n main_touched scripts/check_evidence.py` 的 17 处命中里，
+`isinstance` 只出现在 A170 的跳过条件中。因此台账行或 `no_gate.json` 里写一个字符串 `"false"`
+不会有任何一条臂报错：A170 会静默跳过，A248 只认 `is not False` —— 后者倒是会 WARN，
+但它只读 `no_gate.json`，台账行那一份仍然无人做类型检查。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

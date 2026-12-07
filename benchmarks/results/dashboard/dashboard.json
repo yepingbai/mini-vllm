@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T02:51:35+0800",
+ "generated_at": "2026-12-08T03:05:50+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "540bb489",
-  "head_subject": "docs(runbook): §7.44 notes 是第二个自由文本槽，注释说 reason 全空是错的"
+  "head_sha": "f6710856",
+  "head_subject": "docs(runbook): §7.45 tl_signoff 每行都写，却没有一条臂读它"
  },
  "summary": {
-  "cycles": 875,
+  "cycles": 876,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10511,6 +10511,18 @@
    "n": 875,
    "run_id": "025001",
    "created_at": "2026-12-08T02:51:34+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 876,
+   "run_id": "030001-r2",
+   "created_at": "2026-12-08T03:05:48+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
