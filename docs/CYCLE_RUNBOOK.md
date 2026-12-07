@@ -541,6 +541,24 @@ candidate 比昨天 RESULTS.md 里的 baseline"；`SCHEDULED_CYCLE_PROMPT.md:195
 - 引用规矩：写"S1/S2/S3 场景（`summary.csv`，2026-11-29 快照，out_tok_s 口径）"；
   台账号要写 run_id（§7.6/§7.10），别把两张表混着引。
 
+### 7.13 `manifest.json` 的字段集在增长：11 个已发布包都是 22 键
+
+`version_snapshot.py` 当前写的 manifest 有 26 个键，而 archive 里 11 个包（v001–v011）**都是 22 键**：
+比现在的 writer 少 `candidate_sha_full`、`baseline_sha_full`（`:529-530`）与 `reason_chars`、
+`reason_truncated`（`:537-538`）。
+
+- 少这四个不是缺数据，是**新增字段**：`candidate_sha`/`baseline_sha` 只有 8 位短 sha，
+  两份同时落在字典里（`:527-533` 的注释），`reason` 也有长度上限，所以后加的是"更长的身份/原文"。
+- 校验器对它们**是可选的**：`check_evidence.py:1094-1097` 明写 "The eleven v001-v011 bundles
+  predate the key and are skipped, not accused"，`:1141-1147` 对 `reason_chars`/`reason_truncated`
+  也是 `if key in manifest` 才比。所以你**不能**靠这四个键判断一个包是不是后来重打的，也不能
+  因为老包没有就判它红。
+- 反向的坑：用现在的 writer 重打一个包会多出 4 个键；如果拿老包当黄金样本做字节比对，
+  差异来自字段集而不是数据。要比就比 `perf_index`/`cases`/`cumulative` 这些 22 键里都有的标量
+  （§7.11 的几何平均关系同样只在这些键上成立）。
+- 现场核对：`python -c "import json;print(len(json.load(open('benchmarks/results/versions/v011/manifest.json'))))"`
+  → 22；把上面四个键加进去才对得上 `:523-544` 的字典。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

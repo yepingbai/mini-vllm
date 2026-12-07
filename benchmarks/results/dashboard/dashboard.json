@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T21:20:53+0800",
+ "generated_at": "2026-12-07T21:30:41+0800",
  "git": {
-  "branch": "bench-dev-improved-212007-agent1",
-  "head_sha": "5badeca4",
-  "head_subject": "docs(runbook): §7.11 how to read a versions/vNNN bundle"
+  "branch": "bench-dev-improved-213007-agent1",
+  "head_sha": "f021aea2",
+  "head_subject": "docs(runbook): §7.12 RESULTS.md is a frozen 2026-11-29 scenario table"
  },
  "summary": {
-  "cycles": 842,
+  "cycles": 843,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10115,6 +10115,18 @@
    "n": 842,
    "run_id": "212007",
    "created_at": "2026-12-07T21:20:51+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 843,
+   "run_id": "213007",
+   "created_at": "2026-12-07T21:30:39+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
