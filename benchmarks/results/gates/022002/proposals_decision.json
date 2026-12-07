@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "022002",
+  "id": "gate-artifact-filename-is-unconstrained",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/022002/no_gate.json",
+ "base_sha": "bdda2ef1",
+ "branch": "bench-dev-improved-022002-agent1",
+ "cycle": "022002",
+ "decision": "rejected",
+ "filed": [
+  "gate-artifact-filename-is-unconstrained",
+  "gate-artifact-filename-is-unconstrained-w2",
+  "gate-artifact-filename-is-unconstrained-w3",
+  "gate-artifact-filename-is-unconstrained-w4",
+  "gate-artifact-filename-is-unconstrained-w5",
+  "gate-artifact-filename-is-unconstrained-w6",
+  "gate-artifact-filename-is-unconstrained-w7",
+  "gate-artifact-filename-is-unconstrained-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/022002/proposals.json",
+ "run_id": "022002"
+}

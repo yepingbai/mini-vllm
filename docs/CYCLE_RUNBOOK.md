@@ -1397,6 +1397,42 @@ benchmarks/results/gates/aa_calibration/summary.json」）。
 要去看 `benchmarks/results/gates/<id>/` 里的产物；反过来，产物里的理由也不会出现在账本行的任何字段里
 （`failure_reasons` 只有 118 行非空，且那是结构化条目，不是散文）。
 
+### 7.42 `gate_artifact` 只被要求「在 gates/ 下、存在、目录名对」，文件名随便
+
+写这一节时账本 871 行：**812 行用字符串指名自己的证据，59 行没有这个键**。812 行按落点分四种：
+
+- **746** 行指 `benchmarks/results/gates/<自己的 id>/no_gate.json`；
+- **58** 行指同目录的 `comparison.json`；
+- **6** 行指同目录的 **`proposals_decision.json`** —— 那是 TL 的批准记录，不是门禁产物：
+  `224009`、`225006`、`230007`、`231008-r2`、`232007`、`233007`（都是本手册作者自己的轮次），
+  这 6 个目录里都还躺着一份真正的 `no_gate.json`，指针却指向了旁边那个文件；
+- **2** 行指 `/tmp/gate<id>/comparison.json`（`124848`、`130141`），仓库外、文件早已不在，
+  而它们各自 `gates/<id>/comparison.json` **还在归档里** —— 丢的是指针，不是证据。
+
+四条臂分担这个指针，没有一条管文件名：
+
+- A10（`check_evidence.py:486-503`）判 `ARTIFACT_ROOTS` 前缀（在归档外 → `A10-artifact-outside` WARN；
+  accepted 且文件不存在才升级 ERROR）与**存在性**（在归档内但文件不在 → `A10-artifact-missing` ERROR）。
+- A14（`:1861-1878`）判**目录名 == `run_id`**、以及被指文件自己的 `cycle` 字段 == `run_id`，
+  accepted 用 ERROR、其余用 WARN。`proposals_decision.json` 两条都满足，所以 6 行全过。
+- A16 到同一个目录里找 `accuracy.json`，不检查被指文件叫什么。
+- A12 只读被指文件的字段，同样与文件名无关。
+
+于是「一个目录里随便哪份 JSON」都能充当 `gate_artifact`，只要它在对的目录里、带一个对得上的 `cycle`。
+真正被约束的只有目录身份，不是文件名。
+
+归档侧对不上账：`benchmarks/results/gates/*/{no_gate,comparison}.json` 共 **837** 个文件，
+被账本指名的是 **804** 个，**33 个没有任何行引用** —— 其中 `benchmarks/results/gates/130141/comparison.json`
+正是那 2 行 `/tmp` 指针本该指向的文件，`224009/no_gate.json` 是被 `proposals_decision.json` 顶掉的那份。
+
+A14 对 `ap is None`（归档外）直接 `continue`，所以那 2 行没有任何一条臂把证据与行绑在一起；
+A10 的 docstring（`:438`）在散文里点名了 `124848`、`130141`，但代码里没有白名单 —— 换一行指 `/tmp`
+也会得到同样一条 WARN。59 行没有 `gate_artifact` 的（其中 10 行磁盘上其实有 `comparison.json`，见 §7.34）
+同样落在 A14 的覆盖之外。
+
+计数规则：引用「这一轮的门禁产物」时要打开指针，别假设它以 `no_gate.json` / `comparison.json` 结尾；
+6 行的指针是 `proposals_decision.json`；2 行指 `/tmp` 且已失效，要引用请用归档里的同名副本，并说明指针是坏的。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
