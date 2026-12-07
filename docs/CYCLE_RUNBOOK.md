@@ -522,6 +522,25 @@ perf_index  ▅▅▅▃▂▄▂█▃▃▄▄▅▁▃·▃▁··▃····
 - `metrics.csv` 七列 `case,label,unit,baseline,candidate,ratio_vs_baseline,note`，prefill 那行
   `unit=ms`、`note=lower_is_better`，比值的"大于 1 才算好"只对 tok/s 那两行成立。
 
+### 7.12 `RESULTS.md` / `summary.csv` 是 2026-11-29 的冻结场景表，不是今天的吞吐
+
+`benchmarks/results/RESULTS.md` 在三部文档里出现（`RELEASE_STANDARD.md:156` 只警告"别拿今天的
+candidate 比昨天 RESULTS.md 里的 baseline"；`SCHEDULED_CYCLE_PROMPT.md:195`、`TEAM_PROTOCOL.md:66`
+是嵌入与格式引用），但它是 `make_report.py` 从
+`benchmarks/results/summary.csv` 渲染出来的**场景表**，不是台账的派生：
+
+- 它自己第 21 行就写着来源：`代码版本：非 git 工作副本 @ 2026-11-29T21:42:55+0800`——
+  即这份表来自 11 月 29 日的一个**非 git 工作副本**；文件本身最后一次提交是 `6f6b900a`
+  （2026-12-01）。`summary.csv` 只有 20 行（S1–S3、8 线程），最新一行仍是 `status=ok`。
+- 口径不同：表里的 `5.52` 是 `out_tok_s`（整段墙钟、含 TTFT），而看板/趋势给的 `78.76` 是
+  `decode_b8` 的 `decode_tok_s`（从首个 token 起算，§7.9 讲过这两个不是一回事）。把
+  `RESULTS.md` 的 S1 数当"今天的 B1 吞吐"会差出量级。
+- **没有规则要求它与台账同步**：`A88` 只是拿当前 tree 的 `summary.csv`/`hw.json` 重渲染一遍
+  再比（`scripts/check_evidence.py:9195`），管的是"报告与它自己的表一致"，不是"表与最新台账一致"。
+  所以 `summary.csv` 可以一直停在 11-29，`RESULTS.md` 依旧每次重渲染都绿。
+- 引用规矩：写"S1/S2/S3 场景（`summary.csv`，2026-11-29 快照，out_tok_s 口径）"；
+  台账号要写 run_id（§7.6/§7.10），别把两张表混着引。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
