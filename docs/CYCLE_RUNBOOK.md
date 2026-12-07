@@ -280,6 +280,41 @@ python scripts/check_evidence.py | grep -oE 'WARN  [A-Za-z0-9_-]+' | awk '{print
 
 ---
 
+### 7.3 `check_evidence.py` 第一行的 `scanned / skipped / frozen_at` 是什么
+
+每份报告开头都会打一行
+
+```text
+scanned 755 evidence dir(s); skipped 0 pre-None dir(s); baseline frozen_at=None
+```
+
+（`scripts/check_evidence.py:29973-29974`）。三个数字此前在 `docs/` 里没有解释，容易被当成
+"扫漏了"或"基线没加载"的故障信号，其实默认调用下它们就是这三个值：
+
+- **`scanned`**：真正参与检查的证据目录数，默认是所有 `benchmarks/results/gates/*` 里带
+  `gate.json` 的目录（本轮 `194116` 实测 755）。它只随归档增加而增加，和本轮无关的旧目录也会算进去，
+  所以不要用它的变化来证明"我这轮产出被扫到了"——那要看报告里本轮 `run_id` 的条目。
+- **`skipped N pre-<CYCLE>`**：被 `--since CYCLE` 挡掉的目录数，过滤发生在 `:29395-29396`
+  （`cyc < since` 就 `skipped += 1` 并跳过）。`--since` 的 help 是 "only check cycles >= CYCLE"
+  （`:29419`），默认 `None`，于是**一个都不过滤**，`skipped` 恒为 0，而 `<CYCLE>` 那格直接打印
+  未设置的 `None`：`pre-None` 是 f-string 把 `a.since` 插进去的结果，不是目录名、也不是缺省值坏了。
+  实测 `--since 194000` 得到 `scanned 155 ... skipped 640 pre-194000`，两个数相加正是默认的 755。
+- **`baseline frozen_at=<F>`**：`--baseline`（`:29420`，默认 `BASELINE` =
+  `scripts/evidence_baseline.json`，`:81`）指向的"祖父母名单"。取值来自 `load_baseline`
+  （`:28504-28515`）：路径不存在时返回 `(set(), "none")`，否则返回 `known` 集合加上
+  `str(b.get("frozen_at", ""))`。**仓库里这份文件是空基线**：`"frozen_at": null, "known": []`，
+  于是 JSON 的 `null` → Python `None` → `str()` → 汇总行里的字面量 `None`。这是设计好的空名单
+  （文件内 `_doc` 写明"Empty on purpose"、"Warnings are never listed"），不是加载失败；
+  而 `--baseline` 指向一个不存在的路径时这一格是 `frozen_at=none`（小写、无日期，`:28505`）——
+  空基线与"路径写错"在汇总行里并不难分辨，前者是 `None`，后者是 `none`。
+- **只有 ERROR 能被基线吸收**：`scripts/check_evidence.py:30796-30798` 只对 `level == "ERROR"`
+  的条目算 `baselined`/`new`，`WARNINGS:` 那个数永远不受 `known` 影响（见 §7.2）。
+- 两类 finding 刻意不可被吸收：`cycle` 段为 `-` 的整档归档类（`A9-nothing-scanned` 等）在
+  `:28507-28514` 被过滤掉；而条目 cycle 晚于 `frozen_at` 的会自己报成
+  `Z1-baseline-freeze` ERROR（`:29409-29412`）。注意 `frozen` 为空/`None` 时这个冻结判断是关的，
+  也就是说"往空基线里加条目"在机制上并不被阻止，只被文件内 `_doc` 的约定阻止——所以别把
+  `frozen_at=None` 读成"基线已冻结在最初时刻"。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
