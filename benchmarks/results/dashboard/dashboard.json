@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T00:10:37+0800",
+ "generated_at": "2026-12-08T00:20:46+0800",
  "git": {
-  "branch": "bench-dev-improved-001008-agent1",
-  "head_sha": "a34aec27",
-  "head_subject": "docs(runbook): §7.28 精度 12/12 必须 exact/total/passed 三元组一起看"
+  "branch": "bench-dev-improved-002007-agent1",
+  "head_sha": "aacda280",
+  "head_subject": "docs(runbook): §7.29 29 行 A/A 门禁——同码噪声底 0.9862~1.0316，跨过 1.03 门限"
  },
  "summary": {
-  "cycles": 859,
+  "cycles": 860,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10319,6 +10319,18 @@
    "n": 859,
    "run_id": "001008",
    "created_at": "2026-12-08T00:10:36+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 860,
+   "run_id": "002007",
+   "created_at": "2026-12-08T00:20:44+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
