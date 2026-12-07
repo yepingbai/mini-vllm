@@ -403,6 +403,14 @@ python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.j
 
 字段名单以 `scripts/check_evidence.py` 的 `REQUIRED`（`scripts/check_evidence.py:74-75`）为准，缺一个就报 `A3-required`：`cycle`、`kind`、`reason`、`decision`、`perf_index`、`changed_files`、`timed_path_untouched`、`test_suite`。上面的模板曾经少了其中五个（`kind`/`reason`/`changed_files`/`timed_path_untouched`/`test_suite`），照抄会被校验打回，所以下面这份是能过校验的形状（`<HHMMSS>`/`<run_id>` 换成当轮的实际值）；同目录还必须落 `pytest.json`（缺了报 `A7-pytest-json-missing`），并把它写进 `changed_files`（否则报 `A53-suite-artifact-undeclared`）。
 
+**产物的结论动词只有两个。** 这份模板原来写的是 `"decision": "accepted"`，照抄会被打回：
+artifact 的判定正则只认 `passed` / `rejected`（`scripts/check_evidence.py:269-270`），其余一律
+`B1-verdict`（`:279`）；`accepted` 是**台账行**的词，不是产物的词——§6.1 那张表说的就是这件事
+（合入轮：行 `accepted`、产物 `passed`）。`A52` 因此只拿非合入轮去对两边，11 条合入行从不触发它。
+另外，一个真的 `kind: "gate"` 轮在同一个目录里还会落 `comparison.json` 与 `accuracy.json`：产物本身
+要能被 `A12` 当成比较记录重读（`kind`、`metrics`、`perf_index`、`config`、`rounds` 五项），精度证书
+要能被 `A16` 重读，缺哪个都会红，所以模板只是**字段形状**，不是一份可以对着校验跑绿的完整产物。
+
 ```json
 {
   "cycle": "<HHMMSS>",
@@ -426,7 +434,7 @@ python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.j
   },
   "perf_index": 1.42,
   "accuracy": {"exact": 12, "total": 12},
-  "decision": "accepted",
+  "decision": "passed",
   "merged_to": "prerelease",
   "main_touched": false
 }

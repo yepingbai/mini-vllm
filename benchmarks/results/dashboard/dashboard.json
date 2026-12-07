@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T11:19:21+0800",
+ "generated_at": "2026-12-07T11:37:56+0800",
  "git": {
-  "branch": "bench-dev-improved-111851-agent1",
-  "head_sha": "f6a02c85",
-  "head_subject": "chore(ledger): timeout round 110011, no variable survived"
+  "branch": "bench-dev-improved-113728-agent1",
+  "head_sha": "91564993",
+  "head_subject": "chore(ledger): timeout round 111851, archive audited clean"
  },
  "summary": {
-  "cycles": 802,
+  "cycles": 803,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9636,6 +9636,18 @@
    "run_id": "111851",
    "created_at": "2026-12-07T11:18:51+0800",
    "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 803,
+   "run_id": "113728",
+   "created_at": "2026-12-07T11:37:28+0800",
+   "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
    "b1": null,
