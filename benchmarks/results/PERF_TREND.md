@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 844**
+- accepted / 总轮次：**11 / 845**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -866,6 +866,7 @@
 | 842 | `212007` | 2026-12-07T21:20:51 | rejected | 1.000 | — → — | — → — | — → — | None/None | accepted release-engineering record, no perf variable: RESULTS.md/summary.csv are a frozen 2026-11-29 scenario table, not today's throughput: the report says so in its own line 21 ('非 git 工作副本 @ 2026-11-29T21:42:55+0800'), last committed as 6f6b900a on 2026-12-01, and summary.csv holds 20 S1-S3 8-thread rows whose first entry is out_tok_s 5.52 -- the whole-wall metric -- against the dashboard/trend's decode_b8 decode_tok_s 78.76, so the two tables differ by a metric and a month, not by a regression. Nothing requires it to track the ledger: A88 (check_evidence.py:9195) only re-renders the report from the tree's own summary.csv/hw.json/env.json and compares line for line, so a table stuck at 11-29 still renders green. RELEASE_STANDARD.md:156 warns only against comparing today's candidate with its baseline. Nothing measured: release-engineering record, perf_index 1.0. |
 | 843 | `213007` | 2026-12-07T21:30:39 | rejected | 1.000 | — → — | — → — | — → — | None/None | accepted release-engineering record, no perf variable: All 11 shipped manifests carry exactly 22 keys while the current writer emits 26: version_snapshot.py:529-530 adds candidate_sha_full/baseline_sha_full and :537-538 adds reason_chars/reason_truncated, none of which exist in v001-v011. The checks treat them as optional -- check_evidence.py:1094-1097 says the eleven bundles predate the key and are skipped, and :1141-1147 gates on 'if key in manifest' -- so their absence is not a defect and their presence is not proof of a re-freeze; a byte comparison against an old bundle would differ by field set, not data. Nothing measured: release-engineering record, perf_index 1.0. |
 | 844 | `214014` | 2026-12-07T21:45:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | accepted release-engineering record, no perf variable: the 075006 landed-source census joins only the `release: <run_id>` subject form, so `release: land 135205` / `release: land 140001` (both touching mini_vllm/) are invisible; PROPOSAL_NON_PERF_LANDING.md §1 therefore undercounts gate-less source landings 14 vs 12 and kind-absent rows 5 vs 2 |
+| 845 | `215007` | 2026-12-07T21:50:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | accepted release-engineering record, no perf variable: check_evidence.py's era predicate (:224-225) exempts 32 gate dirs from A4-reason, and 9 of them already hold empty reasons (110009..135205); 144001's empty reason is in the ledger row, not the gate artifact |
 
 ## 读图规则
 

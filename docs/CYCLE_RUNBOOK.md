@@ -600,6 +600,38 @@ candidate 比昨天 RESULTS.md 里的 baseline"；`SCHEDULED_CYCLE_PROMPT.md:195
 复现时把 `:28` 换成 `re.match(r"release: (?:land )?(\S+)", subj)` 即可；**不要**重跑原脚本覆盖
 已归档的 `nonperf_landing_inventory.json`（`json.dump` 直接写回该路径，见脚本末尾）。
 
+### 7.15 `era` 是唯一的 `reason` 空值检查，32 个 gate 目录在它之外
+
+`check_evidence.py` 的必填字段族（A3/A4/A5）挂在 `era` 上（`:224-225`）：
+
+    schema_era = "cycle" in d or "test_suite" in d
+    era = modern or schema_era
+
+`modern` 是 `is_modern(cyc)`（`:168-177`，只认数字且 `>= GEN2` 的目录名），`schema_era` 是两个键
+**是否出现**。两者都不成立时 `:235-241` 整块跳过，其中 `:237-238` 的 `A4-reason` 是仓库里**唯一**
+检查 `reason` 是否为空的规则（`reason` 为空 → ERROR）。
+
+对 `benchmarks/results/gates/` 的普查（今天）：809 个目录、768 个有 `no_gate.json`/`gate.json`，
+其中 `schema_era` 为真 736 个、**假 32 个**（`110009` … `175001`，与
+`docs/PROPOSAL_NON_PERF_LANDING.md` §2 的条数一致）。这 32 个里有 **9 个 `reason` 确实是空串**：
+
+    110009 113036 114011 115006 125347 130009 131730 133419 135205
+
+即 A4 本会对这 9 条报 ERROR，只是 `era` 把它们整条豁免了。补代际覆盖时的目标不是“32 个可能有问题”，
+而是“32 个里有 9 个已经是坏记录”。
+
+一处需要更正该提案：它把 `144001` 当作「`no_gate.json` 的 `reason` 为空」的例子，实测相反——
+`benchmarks/results/gates/144001/no_gate.json` 有 12 个键且 `reason` 非空（以
+`No perf variable: all four lanes are st...` 开头），它缺的只是 `cycle`/`test_suite` 两个键；
+**空 `reason` 在 `benchmarks/ledger/144001.json` 里**（长度 0）。A4 读的是 gate 产物
+（`:236` 打开的就是 `no_gate.json`/`gate.json`），所以即使去掉 `era` 豁免，A4 也抓不到那一条——
+ledger 行的 `reason` 空值需要另一条规则（对照 9 个空 reason 目录：它们的 ledger 行 `reason` 长度
+分别是 389/167/162/222/412/371/305/171/160，全是反过来的方向）。
+
+计数规则：目录名 `>= GEN2` 与否按字符串比较（`is_modern` 只先要求 `.isdigit()`），所以
+`002252` 这类跨午夜 id 会被判为“非现代”；这正是 `schema_era` 存在的原因，引用计数时不要只用
+`is_modern` 复核。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
