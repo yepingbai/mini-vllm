@@ -2814,7 +2814,11 @@ print(stat)   # Counter({'ok': 213, 'blank': 4})  —— 修掉 §7.65 那处后
 
 也就是说：**今天是 10 份，不是 5 份**。多出来的 5 份是 `DECISION_PACKET_GATE.md` 自己、`BALLOT_GATE.md`（143007 才出现，晚于 115006-r2）、`BRANCH_TRIAGE.md`、`ANALYSIS_NULL_RECALIBRATION.md`、`ANALYSIS_ROUNDS_VS_REPEATS.md`——前两份都是"等人类一票"的决策件，恰恰是那份枚举"要裁决什么"的文档最容易漏掉的两份。反过来，被点名的 5 份里**有 4 份连头部 `cycle` 戳都没有**，只有 `PROPOSAL_CV_DECOMPOSITION.md` 靠一条追加附注留了 `144009`，`BRANCH_TRIAGE.md` 的 `093001` 只写在标题里；所以"某份 DRAFT 等了多久"这件事，单看文档无法回答，必须去翻 git 历史。
 
-投票状态没有任何自动化：`grep -c DRAFT scripts/check_evidence.py` = **0**，`check_evidence.py` 里既不出现 `DRAFT` 也不出现 `draft`，`docs/` 的 DRAFT 状态、票数、是否已裁决都不进任何检查。同族的 `docs/BALLOT_GATE.md` 是这 10 份里唯一带"多选题"的：5 个选项 A–E 在文档表里与 `benchmarks/results/gates/143007/ballot_cost.json` 的 `options`（一个 5 元素的 list，每个元素带 `bar`/`cv_clear`/`false_accepts_per_100_draws` 等字段）一一对应，其中**选项 A 的 bar 就是现行默认值**（`scripts/run_gate.py:117` 的 `--min-perf-index` 默认 `1.03`，`scripts/check_evidence.py:47` 的 `GEN2, BAR = "180002", 1.03`），即这张票的 5 个选项里有一个是"什么都不改"——它从 143007 起已经过了 385 行 ledger，仍没有任何机制在轮次里提醒"有一张票没投"。
+投票状态没有任何自动化：`grep -c DRAFT scripts/check_evidence.py` = **0**，`check_evidence.py` 里既不出现 `DRAFT` 也不出现 `draft`，`docs/` 的 DRAFT 状态、票数、是否已裁决都不进任何检查。
+
+同族的 `docs/BALLOT_GATE.md` 是这 10 份里唯一带"多选题"的：5 个选项 A–E 在文档表里与 `benchmarks/results/gates/143007/ballot_cost.json` 的 `options`（一个 5 元素的 list，每个元素带 `bar`/`cv_clear`/`false_accepts_per_100_draws` 等字段）一一对应，其中**选项 A 的 bar 就是现行默认值**（`scripts/run_gate.py` 的 `--min-perf-index` 默认 `1.03`，见该文件第 117 行），即这张票的 5 个选项里有一个是"什么都不改"——它从 143007 起已经过了 385 行 ledger，仍没有任何机制在轮次里提醒"有一张票没投"。
+
+同一个 `1.03` 也被归档侧钉住：`scripts/check_evidence.py` 第 47 行的 `GEN2, BAR` 就是这一对值。
 
 对一轮 release-safety 记录的意义：`DRAFT` 是本仓库里唯一表示"算完了但没生效"的状态词，而它是**纯散文**。一轮循环如果把某份 DRAFT 当成依据引用，不会触发任何告警；反过来，一份 DRAFT 被人类裁决后改成别的措辞，也不会有任何臂发现"清点表过期了"。这与 §7.74 的结论同源：文档的可达性与承重性都不在检查面上。
 
