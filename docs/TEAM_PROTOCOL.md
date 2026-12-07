@@ -212,15 +212,14 @@ TL 必须检查：
 
 ## 7. 汇报格式（PM 给用户）
 
+正文只有一行，字段与顺序以 `docs/SCHEDULED_CYCLE_PROMPT.md:46` 为准（`CYCLE_RUNBOOK.md:170` 说的"一行汇报"指的也是这一行）：
+
 ```text
-[cycle 20261130-113000] accepted | perf_index=1.42 (B1 1.31x, B8 1.55x, prefill 1.02x)
-branch: bench-dev-improved-113000-agent1
-commit: abc1234
-accuracy: 12/12 exact
-tests: 465 passed
-ledger: benchmarks/ledger/20261130-113000.json
-trend: benchmarks/results/PERF_TREND.md
-next: merged to prerelease; main untouched
+cycle 113000 | accepted | perf_index=1.42 | B8 89.1→138.0 tok/s | acc 12/12 | ver=v007 | branch bench-dev-improved-113000-agent1 | benchmarks/ledger/113000.json
 ```
 
-失败也要一行说清：`rejected | reason=... | branch=... | ledger=...`。
+- 七个分隔段一个不能少；没测到的写 `-`（如 `acc -/12`、`ver=-`），不要省略整段。
+- 失败/超时用同一行、同一个 `rejected`，差别只在 `perf_index`、`acc`/`ver` 的取值和最后的证据路径。
+- 以前这里写的是 `[cycle ...] accepted | perf_index=1.42 (B1 ...)` 再加若干 `key: value` 行，那不是本仓要求的格式：它既没有 `B8 <a>→<b> tok/s`、`acc n/12`、`ver`，也不带证据路径，照抄会漏掉一半字段。
+
+需要补充证据时，把附加的 `key: value` 行放在这一行**之后**，不要用它替代这一行。
