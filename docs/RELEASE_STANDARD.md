@@ -141,6 +141,16 @@ python benchmarks/check_accuracy.py \
 （`--reps 1 --rounds 4`，每轮每侧 2 个样本＝每侧 8 个），地板 2 意味着要丢掉大半个 case 的样本
 （引擎退出、case 超时）才会触发——真触发时失败原因是这一条，而不是 CV。
 
+这条地板在命令行和两个测试里带一个规则编号 `G4-FLOOR-1`（`scripts/run_gate.py:125` 的
+`--min-samples` help、`tests/test_gate_min_samples.py:1`、`tests/test_gate_finite_guard.py:51`），但
+**没有任何产物会写出这个编号**：门禁进 `failure_reasons` 的字面量是
+`<case>.<side>.insufficient_samples=<n><2`（`:373-379`），按 `benchmarks/results/gates/*/comparison.json`
+的 `failure_reasons` 逐条数，带 `G4-FLOOR` 的是 **0** 条。所以它是个规则名，不是失败原因——要查
+“这一轮是不是撞了样本地板”就 grep `insufficient_samples`，不要 grep `G4-FLOOR-1`；后者只出现在散文里
+（`no_gate.json` 的 `note`、生成的看板与趋势页），和这条规则是否触发没有关系。同族的 `G4-E1` 反而有定义
+（`CLOSED_DOORS.md:49` 把它登记为作废编号，`gate_registry.py:274` 会把它印进登记表），所以两个 `G4-`
+前缀的编号在使用上并不对等：一个是门禁 help 里的规则名，一个是登记表里的作废标记。
+
 ### 4.2 成对比较（关键）
 
 不允许拿“今天的 candidate”对比“昨天 RESULTS.md 里的 baseline”。每轮必须：

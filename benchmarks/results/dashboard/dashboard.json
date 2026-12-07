@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T18:50:58+0800",
+ "generated_at": "2026-12-07T19:07:16+0800",
  "git": {
-  "branch": "bench-dev-improved-184918-agent1",
-  "head_sha": "afaa95b0",
-  "head_subject": "docs(release): §4.2 补 accuracy_missing：rc=0 但没有 accuracy.json 的那种失败"
+  "branch": "bench-dev-improved-190612-agent1",
+  "head_sha": "e17fae71",
+  "head_subject": "docs(team): §4 把 perf 与 bench 两种提交分开，并给出实测前缀分布"
  },
  "summary": {
-  "cycles": 827,
+  "cycles": 828,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9935,6 +9935,18 @@
    "n": 827,
    "run_id": "184918",
    "created_at": "2026-12-07T18:49:18+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 828,
+   "run_id": "190612",
+   "created_at": "2026-12-07T19:06:12+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
