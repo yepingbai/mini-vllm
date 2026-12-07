@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T20:50:46+0800",
+ "generated_at": "2026-12-07T21:00:50+0800",
  "git": {
-  "branch": "bench-dev-improved-205007-agent1",
-  "head_sha": "ac7820ab",
-  "head_subject": "docs(runbook): §7.8 what ahead_of_main counts"
+  "branch": "bench-dev-improved-210007-agent1",
+  "head_sha": "1190b98a",
+  "head_subject": "docs(runbook): §7.9 how to read the two figs"
  },
  "summary": {
-  "cycles": 839,
+  "cycles": 840,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10079,6 +10079,18 @@
    "n": 839,
    "run_id": "205007",
    "created_at": "2026-12-07T20:50:45+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 840,
+   "run_id": "210007",
+   "created_at": "2026-12-07T21:00:49+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
