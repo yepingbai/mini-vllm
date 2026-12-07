@@ -779,6 +779,28 @@ run_id），但命名规则一变就会分叉。
 不算。自己写记录时，真正有约束力的只有 `passed`（必须是 int）、`failed`/`errors` 必须为 0，
 其余字段写成什么样都不会改变判定。
 
+### 7.21 台账行只有一种写入形状，`main_touched` 是常量，59 行没有 `kind`
+
+`scripts/record_ledger.py:377-421` 的 `entry` 字典一次写满 26 个键，值可以为 `None` 但键一定在。今天 850 份台账
+按 `tuple(sorted(键))` 归并却是 **10 种形状**：26 键 767 份、**20 键 59 份**、25 键 7 份，剩下 7 种各 1-6 份。
+那 59 份 20 键行缺的正是 `kind`/`model`/`gate_artifact`/`config`/`rounds`/`provenance`——它们不是这支写入方写的。
+
+按 `kind` 分组时这个缺口会静默生效：747 个基行里 `no_gate` 628、`gate_comparison` 60、**`None` 59**。
+任何“按 kind 统计 no_gate 轮数”的查询只要写了 `row.get("kind") == "no_gate"` 就会把这 59 行丢掉，
+而它们同样是完整的周期记录（有 `decision`、`gates`、`perf_index`）。
+
+`:419` 的 `"main_touched": False` 是**硬编码字面量**，不是测量：747/747 个基行（含 14 个 `timeout`、9 个
+`inconclusive`）全是 `False`。所以这个字段只能证明写入方“当时以为没碰 main”，不能证明真的没碰；要验证不碰 main，
+得看 `git log main..prerelease` 或分支的 `base_sha`。
+
+另有 11 个键完全在写入方 schema 之外，只出现在手改行上：`changed_files`(10)、`tl_approved`(5)、
+`tl_proposal_id`(5)、`test_suite`(4)、`timed_path_untouched`(3)、`candidate_changed_files`(3)、
+`aa_sample`(2)、`changed_files_note`(2)、`errata`(2)、`loadavg`(2)、`cycle`(1)——最多的一份有 34 键。
+所以“台账行有哪些字段”这个问题只能按行回答，不能按 schema 回答。
+
+计数规则：形状按 `tuple(sorted(顶层键))` 归并，基行指去掉 `-r2`/`-r3`/`-r4` 重记账后缀的文件（747 份）；
+`main_touched` 只统计值为真的行（今天 0）。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

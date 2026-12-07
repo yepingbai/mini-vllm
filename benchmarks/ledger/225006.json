@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "225006",
+  "created_at": "2026-12-07T22:51:43+0800",
+  "branch": "bench-dev-improved-225006-agent1",
+  "proposal_id": "ledger-row-shape-and-constant",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:ledger-row-shape-and-constant",
+  "tl_signoff": "SIGNED:ledger-row-shape-and-constant",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: record_ledger.py:377-421 writes exactly one 26-key entry, but the 850 archived rows collapse to 10 key signatures (767x26, 59x20, 7x25 and seven one-offs); the 59 20-key rows carry no kind, so the 747 base rows split into no_gate 628, gate_comparison 60 and None 59, and any row.get('kind')=='no_gate' census drops them. main_touched is the literal False at :419 and is False on 747/747 base rows, so it restates the writer's intent instead of witnessing a main touch. Eleven keys (changed_files 10, tl_approved 5, tl_proposal_id 5, test_suite 4, timed_path_untouched 3, candidate_changed_files 3, aa_sample 2, changed_files_note 2, errata 2, loadavg 2, cycle 1) exist only on hand-edited rows. Measured today over all 850 files; counting rule is tuple(sorted(keys)) with base rows defined by the absence of a -rN suffix.",
+  "notes": "see docs/CYCLE_RUNBOOK.md 7.21",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/225006/proposals_decision.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

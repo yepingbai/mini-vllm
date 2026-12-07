@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T22:44:49+0800",
+ "generated_at": "2026-12-07T22:51:44+0800",
  "git": {
-  "branch": "bench-dev-improved-224009-agent1",
-  "head_sha": "8b84232e",
-  "head_subject": "docs(runbook): §7.19 版本快照 cycle 字段是 created_at 排名而非文件序"
+  "branch": "bench-dev-improved-225006-agent1",
+  "head_sha": "1c9062c4",
+  "head_subject": "docs(runbook): §7.20 pytest.json 没有 schema，检查器只读 5 个字段"
  },
  "summary": {
-  "cycles": 850,
+  "cycles": 851,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10211,6 +10211,18 @@
    "n": 850,
    "run_id": "224009",
    "created_at": "2026-12-07T22:42:26+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 851,
+   "run_id": "225006",
+   "created_at": "2026-12-07T22:51:43+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
