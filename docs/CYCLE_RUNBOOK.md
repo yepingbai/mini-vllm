@@ -1726,6 +1726,42 @@ gates = {
 引用时按这个规矩：`G3`/`G2` 有下游读者，可以引；`G0`/`G1`/`G5`/`G6` 当派生装饰字段，
 不要写「七道闸门全绿」这种话 —— `G6_merge` 连 `true` 都写不出来，`G1` 只说明文件在不在。
 
+### 7.50 精度证书的两个"身份字段"可以重算：65/65 对得上，但 11 个 accepted 行里只有 3 个写全
+
+`accuracy` 块里有两个字段是能从工作树重算的，不是自述：
+`golden_sha256` 是 `benchmarks/golden/golden.json` 的 sha256（`benchmarks/check_accuracy.py:174`、
+`benchmarks/bench_gate.py:348` 都是 `sha256_file(Path(ARGS.golden))`），`git_commit` 是跑门禁时的提交。
+写这一节时 879 行：
+
+- **`golden_sha256` 有 65 行写了**，65 行**全部**等于本工作树里 `benchmarks/golden/golden.json` 的
+  当前摘要（前缀 `654aaf2a`）。也就是说：在这 65 次记录了摘要的运行里，golden 从未被改过 ——
+  这是「没有人动过 golden」这条禁令在归档里唯一可重算的证据。
+- **`git_commit` 有 75 行写了**，75 个提交在仓库里**全部存在**（`git cat-file -e <sha>^{commit}` 全通过），
+  没有一个指向被 rebase/gc 掉的提交。
+- 反过来，**804 行没有 `git_commit`、814 行没有 `golden_sha256`** —— 绝大多数行不带身份字段。
+
+真正要当心的是覆盖率：`accuracy.passed: true` 的 114 行里，**49 行两个身份字段都没有**，
+其中包括 **11 个 accepted 行里的 8 个**（`011820`、`031005`、`040006`、`042006`、`044012`、`081008`、
+`172002`、`20261130-004831`）。只有 3 个 accepted 行把三元组写全，而它们恰好也是 11 个 accepted 行里
+唯一三个 `mode: "exact"` 的行：
+
+| 行 | `exact`/`total` | `mode` | `git_commit` | `golden_sha256` | `model_sha256` |
+| --- | --- | --- | --- | --- | --- |
+| `033005` | 12/12 | exact | `324e09d6` | `654aaf2a` | `f47f7117` |
+| `082254` | 12/12 | exact | `710c06d1` | `654aaf2a` | `f47f7117` |
+| `091641` | 12/12 | exact | `2753a9a1` | `654aaf2a` | `f47f7117` |
+
+其余 8 个 accepted 行是 §7.28 记的遗留 4 键形状（`exact`/`passed`/`token_agreement`/`total`），
+`passed: true` + `exact: 12` 是真的，但**无法回溯到哪个提交、哪份 golden、哪个模型摘要**。
+所以「vNNN 的 12/12 有证书」这句话对 `v009`（`082254`）、`v010`（`091641`）、`v011`（`033005`）成立，
+对另外 8 个版本（`v001`–`v008`）只能读成
+「当时记了一个 `passed: true`」。
+
+校验链要分清三层：A68（`check_evidence.py:6820-6901`，`_a68_golden` 重算摘要）只核对
+**`accuracy.json` 产物**有没有钉在提交的 golden 上；A16/A17 把**台账行**与 `accuracy.json` 的这两个字段
+对比；行里那一份是「已被核对过的产物的拷贝」，本身没有人再去重算。引用身份字段时，
+引 `accuracy.json` 里的原件（A68 认它），不要引台账行里的副本，更不要把 8 个遗留版本说成「有证书」。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
