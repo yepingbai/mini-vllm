@@ -2793,6 +2793,33 @@ print(stat)   # Counter({'ok': 213, 'blank': 4})  —— 修掉 §7.65 那处后
 
 **这条口径抓不到什么**：(1) 只查 token 存在，不查 id 与该行主张的对应关系——把 #3 的证据换成任意一个碰巧存在的 run id，本节和 A183 都不会响；(2) 表外 30 个 id 不带效力标记，"作废的探针"和"现行禁提案"在同一段散文里外观相同，本节只数个数；(3) 括号里的 `gates/...`、`ledger/...` 路径前缀只被当作散文，未与 token 交叉验证（同一 id 的 ledger 行与门禁目录可以互相矛盾而两边都存在）；(4) `-r2` 这类后缀被当作 token 的一部分计入，若某轮把既有 id 重建成 `-r3`，本节只会看到"多了一个 id"。
 
+### 7.76 自称 DRAFT 的文档有 10 份，而"决策件"里点名的是 5 份：没有任何一条臂读 `DRAFT` 这个词，投票状态只能靠人记
+
+`docs/DECISION_PACKET_GATE.md:12` 写的是"`docs/` 里躺着 **5 份 DRAFT**，散在 5 个文件、口径各不相同，谁都没法一票裁"，随后用一张表点了 `PROPOSAL_GATE_CALIBRATION.md`、`PROPOSAL_CV_DECOMPOSITION.md`、`PROPOSAL_HOST_ADMISSION.md`、`PROPOSAL_DECISION_REPRODUCIBILITY.md`、`PROPOSAL_NON_PERF_LANDING.md`。本节量的是这个清点本身还准不准。计数口径：**前 6 行内**出现 `DRAFT`，且该行是**状态行**（含"状态"）或**标题行**，才算"自称 DRAFT"；正文里提到 DRAFT 的文件（如 `ANALYSIS_ARCHIVE_RETRY.md`、`ANALYSIS_ADMISSION_SIGNAL.md`）不计。
+
+实测快照（当前树，905 行 ledger）：
+
+| 文档 | 自称 DRAFT 的位置 | 头部 `cycle` 戳 | 该 cycle 之后新增的 ledger 行 |
+| --- | --- | --- | --- |
+| `PROPOSAL_GATE_CALIBRATION.md` | 第 3 行 | 无 | — |
+| `PROPOSAL_CV_DECOMPOSITION.md` | 第 3 行 | 仅第 113 行"证据附注（cycle `144009` 追加）" | 378 |
+| `PROPOSAL_HOST_ADMISSION.md` | 第 3 行 | 无 | — |
+| `PROPOSAL_DECISION_REPRODUCIBILITY.md` | 第 3 行 | 无 | — |
+| `PROPOSAL_NON_PERF_LANDING.md` | 第 3 行 | 无 | — |
+| `DECISION_PACKET_GATE.md` | 第 3 行 | `115006-r2` | 485 |
+| `BALLOT_GATE.md` | 第 3 行 | `143007` | 385 |
+| `ANALYSIS_NULL_RECALIBRATION.md` | 第 3 行 | `112156` | 503 |
+| `ANALYSIS_ROUNDS_VS_REPEATS.md` | 第 3 行 | `113001` | 499 |
+| `BRANCH_TRIAGE.md` | 第 1 行（标题里写"（DRAFT 证据文件）：`093001`"） | 无 | — |
+
+也就是说：**今天是 10 份，不是 5 份**。多出来的 5 份是 `DECISION_PACKET_GATE.md` 自己、`BALLOT_GATE.md`（143007 才出现，晚于 115006-r2）、`BRANCH_TRIAGE.md`、`ANALYSIS_NULL_RECALIBRATION.md`、`ANALYSIS_ROUNDS_VS_REPEATS.md`——前两份都是"等人类一票"的决策件，恰恰是那份枚举"要裁决什么"的文档最容易漏掉的两份。反过来，被点名的 5 份里**有 4 份连头部 `cycle` 戳都没有**，只有 `PROPOSAL_CV_DECOMPOSITION.md` 靠一条追加附注留了 `144009`，`BRANCH_TRIAGE.md` 的 `093001` 只写在标题里；所以"某份 DRAFT 等了多久"这件事，单看文档无法回答，必须去翻 git 历史。
+
+投票状态没有任何自动化：`grep -c DRAFT scripts/check_evidence.py` = **0**，`check_evidence.py` 里既不出现 `DRAFT` 也不出现 `draft`，`docs/` 的 DRAFT 状态、票数、是否已裁决都不进任何检查。同族的 `docs/BALLOT_GATE.md` 是这 10 份里唯一带"多选题"的：5 个选项 A–E 在文档表里与 `benchmarks/results/gates/143007/ballot_cost.json` 的 `options`（一个 5 元素的 list，每个元素带 `bar`/`cv_clear`/`false_accepts_per_100_draws` 等字段）一一对应，其中**选项 A 的 bar 就是现行默认值**（`scripts/run_gate.py:117` 的 `--min-perf-index` 默认 `1.03`，`scripts/check_evidence.py:47` 的 `GEN2, BAR = "180002", 1.03`），即这张票的 5 个选项里有一个是"什么都不改"——它从 143007 起已经过了 385 行 ledger，仍没有任何机制在轮次里提醒"有一张票没投"。
+
+对一轮 release-safety 记录的意义：`DRAFT` 是本仓库里唯一表示"算完了但没生效"的状态词，而它是**纯散文**。一轮循环如果把某份 DRAFT 当成依据引用，不会触发任何告警；反过来，一份 DRAFT 被人类裁决后改成别的措辞，也不会有任何臂发现"清点表过期了"。这与 §7.74 的结论同源：文档的可达性与承重性都不在检查面上。
+
+**这条口径抓不到什么**：(1) 判据是"前 6 行 + 状态/标题词"，只在正文深处写"本节仍是 DRAFT"的文件（如给 `PROPOSAL_CV_DECOMPOSITION.md` 追加附注的写法）会被算成一次、而另一种写法会被漏掉；(2) 只数"有几份自称 DRAFT"，不判断这 5 份之间是否互相矛盾、是否有一份已经事实上被别的文档取代；(3) 无 `cycle` 戳的 4 份在这里只能记"—"，本节的"等待行数"对它们不适用，不能读成"刚提出"；(4) 没有读 `.orchestrator/` 里可能存在的投票记录（那是 gitignore 的本地状态），所以"人类投过票但文档没改"这一情形既看不见也无法排除。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

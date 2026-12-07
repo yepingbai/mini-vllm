@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "075002-r3",
+  "id": "draft-inventory-drift",
+  "note": "10 docs self-declare DRAFT while DECISION_PACKET_GATE.md names 5; 4 of the 5 have no cycle stamp, and grep for DRAFT in check_evidence.py is 0, so pending-vote state is checked by nothing; the ballot's 5 options live in gates/143007/ballot_cost.json with option A equal to the live 1.03 bar"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "6b35c79516fe046357f275756737220c93ec6201",
+ "branch": "bench-dev-improved-075002-r3-agent1",
+ "cycle": "075002-r3",
+ "decision": "rejected",
+ "filed": [
+  "draft-inventory-drift",
+  "draft-inventory-drift-w2",
+  "draft-inventory-drift-w3",
+  "draft-inventory-drift-w4",
+  "draft-inventory-drift-w5",
+  "draft-inventory-drift-w6",
+  "draft-inventory-drift-w7",
+  "draft-inventory-drift-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/075002-r3/proposals.json",
+ "run_id": "075002-r3"
+}

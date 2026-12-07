@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T07:40:57+0800",
+ "generated_at": "2026-12-08T07:50:45+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "09991021",
-  "head_subject": "release(073001): 修正 no_gate.json 的 proposals.record 指向（A18）"
+  "head_sha": "6b35c795",
+  "head_subject": "release(074002): 归档 ledger 行与 no_gate 记录（release-safety）"
  },
  "summary": {
-  "cycles": 905,
+  "cycles": 906,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10871,6 +10871,18 @@
    "n": 905,
    "run_id": "074002",
    "created_at": "2026-12-08T07:40:56+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 906,
+   "run_id": "075002-r3",
+   "created_at": "2026-12-08T07:50:44+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
