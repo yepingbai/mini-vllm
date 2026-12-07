@@ -401,13 +401,20 @@ python benchmarks/check_accuracy.py --repo . --golden benchmarks/golden/golden.j
 
 ## 10. 一轮的审查记录模板
 
+字段名单以 `scripts/check_evidence.py` 的 `REQUIRED`（`scripts/check_evidence.py:74-75`）为准，缺一个就报 `A3-required`：`cycle`、`kind`、`reason`、`decision`、`perf_index`、`changed_files`、`timed_path_untouched`、`test_suite`。上面的模板曾经少了其中五个（`kind`/`reason`/`changed_files`/`timed_path_untouched`/`test_suite`），照抄会被校验打回，所以下面这份是能过校验的形状（`<HHMMSS>`/`<run_id>` 换成当轮的实际值）；同目录还必须落 `pytest.json`（缺了报 `A7-pytest-json-missing`），并把它写进 `changed_files`（否则报 `A53-suite-artifact-undeclared`）。
+
 ```json
 {
-  "run_id": "20261130-113000",
+  "cycle": "<HHMMSS>",
+  "kind": "gate",
   "branch": "bench-dev-improved-113000-agent1",
   "proposal_id": "attn-kv-20261130-113000",
   "tl_approval": "APPROVED:attn-kv-20261130-113000",
   "tl_signoff": "SIGNED:attn-kv-20261130-113000",
+  "reason": "attn-kv-20261130-113000 beat the prerelease baseline on every case with CV under 0.08",
+  "changed_files": ["benchmarks/results/gates/<run_id>/gate.json", "benchmarks/results/gates/<run_id>/pytest.json"],
+  "timed_path_untouched": true,
+  "test_suite": {"artifact": "benchmarks/results/gates/<run_id>/pytest.json", "passed": 4489, "failed": 0, "raw": "4489 passed, 1 warning"},
   "gates": {
     "G0_scope": true,
     "G1_tests": true,

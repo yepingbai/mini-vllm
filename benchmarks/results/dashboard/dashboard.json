@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T08:36:52+0800",
+ "generated_at": "2026-12-07T08:42:03+0800",
  "git": {
-  "branch": "bench-dev-improved-075806-agent1",
-  "head_sha": "a5d1e316",
-  "head_subject": "docs(finding): re-pin §13.5 item 3 to the env-override code"
+  "branch": "bench-dev-improved-083817-agent1",
+  "head_sha": "d8b65b0f",
+  "head_subject": "chore(ledger): record 075806 as a construction timeout"
  },
  "summary": {
-  "cycles": 793,
+  "cycles": 794,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9528,6 +9528,18 @@
    "run_id": "075806",
    "created_at": "2026-12-07T07:58:06+0800",
    "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 794,
+   "run_id": "083817",
+   "created_at": "2026-12-07T08:38:17+0800",
+   "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
    "b1": null,
