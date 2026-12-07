@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-07T16:25:53+0800",
+ "generated_at": "2026-12-07T16:44:43+0800",
  "git": {
   "branch": "bench-dev-improved-162508-agent1",
-  "head_sha": "0bc6d854",
-  "head_subject": "docs(prompt): 调度器 prompt 的取锁/建分支两步改成跟 runbook 一致"
+  "head_sha": "f566a3a7",
+  "head_subject": "docs(runbook): P7 超时不是\"先释放锁\"，锁是记账与 publish 的凭据"
  },
  "summary": {
   "cycles": 817,
