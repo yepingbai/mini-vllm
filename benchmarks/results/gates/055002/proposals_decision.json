@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "055002",
+  "id": "manifest-cv-max-judged-field",
+  "note": "cv_max equals the max of the per-lane judged cv (decode: primary_tok_s_cv, prefill: ttft_cv) times 100 rounded to 2 dp, 11/11 reproducible; all-cv max matches only 3/11"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "0e2fb1fa",
+ "branch": "bench-dev-improved-055002-agent1",
+ "cycle": "055002",
+ "decision": "rejected",
+ "filed": [
+  "manifest-cv-max-judged-field",
+  "manifest-cv-max-judged-field-w2",
+  "manifest-cv-max-judged-field-w3",
+  "manifest-cv-max-judged-field-w4",
+  "manifest-cv-max-judged-field-w5",
+  "manifest-cv-max-judged-field-w6",
+  "manifest-cv-max-judged-field-w7",
+  "manifest-cv-max-judged-field-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/055002/proposals.json",
+ "run_id": "055002"
+}
