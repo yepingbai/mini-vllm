@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T04:49:22+0800",
+ "generated_at": "2026-12-08T04:56:05+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "f9b16eb7",
-  "head_subject": "docs(runbook): §7.56 lane 块的中心量是中位数，CV 的分母是均值"
+  "head_sha": "db3257a9",
+  "head_subject": "docs(runbook): §7.57 model 块只有四种形状，60 行带可复现的权重身份"
  },
  "summary": {
-  "cycles": 887,
+  "cycles": 888,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10655,6 +10655,18 @@
    "n": 887,
    "run_id": "044356",
    "created_at": "2026-12-08T04:49:19+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 888,
+   "run_id": "045141",
+   "created_at": "2026-12-08T04:56:02+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
