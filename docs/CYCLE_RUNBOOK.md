@@ -117,6 +117,12 @@ scripts/ci_local.sh --baseline-ref prerelease --out /tmp/cycle
 只有 diff 可证明未触及某 case 的代码路径时，才允许追加
 `--sentinel-cases <case>`（理由写进 ledger）。
 
+门禁产物目录**不会自动出现**：`run_gate.py --out` 自己会 `mkdir -p`
+（`scripts/run_gate.py:569`），但本手册让你手写的那几份——`no_gate.json`、
+`proposals_decision.json`、`pytest.json`——是裸 `open()` 写的，目录不存在就是
+`FileNotFoundError`。写之前先 `mkdir -p benchmarks/results/gates/<run_id>`（ledger
+目录同理），否则时间全花在重跑上：`075806` 与 `092025` 两轮都先撞了这个坑。
+
 任何失败：
 
 - 不 merge；

@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-103942-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T10:39:42+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/103942/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "timebox kept the round to one doc repair. CYCLE_RUNBOOK §5 printed the gate commands and then told the operator to write `no_gate.json` / `proposals_decision.json` / `pytest.json` by hand, without ever saying the target directory does not exist: `run_gate.py` mkdirs its own `--out` (scripts/run_gate.py:569), but the three hand-written artifacts are plain `open()` calls, so a round that starts by writing them dies with FileNotFoundError -- which is what cost 075806 and 092025 their boxes. The new paragraph says mkdir -p first and names both directories. Doc-only: no engine file, script, test, threshold, golden case or 评测口径 touched, so perf_index stays 1.0 and G3 cannot be attempted.",
+ "perf_index": 1.0,
+ "proposal_id": "runbook-gate-dir-mkdir",
+ "provenance": null,
+ "reason": "accepted doc repair, no perf variable: `docs/CYCLE_RUNBOOK.md:116-121` now tells the operator to `mkdir -p benchmarks/results/gates/<run_id>` before writing the hand-written gate artifacts, and says why the directory is not free -- `run_gate.py --out` creates its own (scripts/run_gate.py:569) while the three artifacts this runbook asks for are plain writes. The gap is first-hand: 075806 and 092025 each lost their box to that FileNotFoundError, and every later round paid a mkdir it was never told to make. Nothing measured, nothing to measure: the diff touches one markdown file, `/tmp` gate output is unchanged, perf_index stays 1.0",
+ "rounds": null,
+ "run_id": "103942",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:runbook-gate-dir-mkdir",
+ "tl_signoff": "SIGNED:runbook-gate-dir-mkdir"
+}
