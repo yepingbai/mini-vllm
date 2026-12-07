@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T05:02:40+0800",
+ "generated_at": "2026-12-08T05:12:43+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "798c0546",
-  "head_subject": "docs(runbook): §7.58 provenance.argv 是十种命令行，out 那项只有 31 行落在归档里"
+  "head_sha": "f323925f",
+  "head_subject": "docs(runbook): §7.59 config 是冻结的验收函数，18 键里 15 个常量"
  },
  "summary": {
-  "cycles": 889,
+  "cycles": 890,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10679,6 +10679,18 @@
    "n": 889,
    "run_id": "050002-r2",
    "created_at": "2026-12-08T05:02:36+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 890,
+   "run_id": "051002",
+   "created_at": "2026-12-08T05:12:38+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
