@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T11:00:49+0800",
+ "generated_at": "2026-12-07T11:19:21+0800",
  "git": {
-  "branch": "bench-dev-improved-110011-agent1",
-  "head_sha": "f366474e",
-  "head_subject": "docs(runbook): the gate directory is not free"
+  "branch": "bench-dev-improved-111851-agent1",
+  "head_sha": "f6a02c85",
+  "head_subject": "chore(ledger): timeout round 110011, no variable survived"
  },
  "summary": {
-  "cycles": 801,
+  "cycles": 802,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9623,6 +9623,18 @@
    "n": 801,
    "run_id": "110011",
    "created_at": "2026-12-07T11:00:11+0800",
+   "decision": "timeout",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 802,
+   "run_id": "111851",
+   "created_at": "2026-12-07T11:18:51+0800",
    "decision": "timeout",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
