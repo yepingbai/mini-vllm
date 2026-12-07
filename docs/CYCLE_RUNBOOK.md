@@ -1958,6 +1958,65 @@ accepted，97 行是 rejected，6 行是 inconclusive——它是"精度子门"�
 相等"是用集合相等判定的，不是仅比数量；`(None, 12)` 与 `(12, 12)` 都按字面值判等，
 `12.0` 视为相等（本快照无浮点形态）。本节只对 884 行的当前快照成立。
 
+### 7.56 lane 块里中心量只有中位数，而 CV 的分母是均值
+
+`metrics` 在 885 行里是 `None` 786 行、`dict` 99 行，其中 88 行三车道齐全、11 行是空
+`{}`（`043001-r2` 之前的空 dict 计数见 §7.52）。88 行 × 3 车道 × 2 侧 = 528 个 lane
+块，每个块恒为同样 9 个键：`out_tok_s` / `decode_tok_s` / `primary_tok_s` /
+`primary_tok_s_values` / `primary_tok_s_cv` / `ttft_p50_ms` / `ttft_values` / `ttft_cv` /
+`samples`，528/528 无一例外，没有第 10 个键，也没有缺键的块（键集形状只有 1 种）。
+
+**1）报告值全是中位数，不是均值。** `scripts/run_gate.py:312-320` 的 `collect()` 逐字段
+写死：`out_tok_s` 是 `median(out_values)`（`:312`）、`primary_tok_s` 是 `median(primary)`
+（`:314`）、`ttft_p50_ms` 是 `median(ttft_values)`（`:317`）、`samples` 是 `len(primary)`
+（`:320`），而 `median()`（`:279-281`）就是 `statistics.median`。归档里可复算：把每块自己的
+`primary_tok_s_values` 取中位数，与 `primary_tok_s` 相对误差 <1e-9 的是 **528/528**；换成
+算术均值则 **0/528**。`ttft_p50_ms` 与 `median(ttft_values)` 的 528/528 相对误差是 0.0。
+所以任何一个"B8 tok/s 是这 8 个样本的平均"的说法都与产物不符；`RELEASE_STANDARD.md:134`
+的"取中位数"才是对的，`:331` 把 `median` 与 `CV` 并列列出也是对的。
+
+**2）但 `*_cv` 的分母是均值。** `cv()`（`run_gate.py:284-291`）用 `statistics.fmean` 与
+`statistics.pstdev`，即总体标准差除以均值；`collect()` 在 `:316`、`:319` 把同一个
+`primary`/`ttft_values` 列表交给它。实测同样可判：`primary_tok_s_cv == pstdev/mean` 是
+**528/528**，`== pstdev/median` 是 **0/528**（`ttft_cv` 同结论）。于是同一块里"中心量"是
+中位数、"离散度"却围绕均值——中位数与均值一旦分开，`primary_tok_s_cv` 就不是"报告值周围的
+抖动"。差得最多的一格是 `023149` 的 `prefill_512.candidate`：中位 0.8810、均值 0.9466，相对
+差 **6.92%**，而它的 `primary_tok_s_cv` 仍按均值算；528 块里有 **102** 块中位与均值差超过
+1%。引用某行的 CV 时必须写成"围绕该侧样本均值的总体标准差"，不能写成"围绕该行的
+`primary_tok_s`"，否则在 102/528 块上会差出 1% 以上。
+
+**3）两侧关系可闭式复算。** `ratio_tok_s` 等于 `candidate.primary_tok_s /
+baseline.primary_tok_s`，`decode_b8` 与 `decode_b1` 合计 **176/176** 精确成立（`run_gate.py:454`
+就是这么算的）；`prefill_512` 的 `ratio_ttft_base_over_candidate` 等于两侧
+`ttft_p50_ms` 的反比，**88/88** 成立。`primary_tok_s` 本身只是按车道取的别名：
+`prefill_512` 两侧 `decode_tok_s` 全为 `None` 且 `out_tok_s == primary_tok_s`（**176/176**），
+两条 decode 车道反之——`out_tok_s` 与 `primary_tok_s` 不同值（**352/352**），
+`decode_tok_s == primary_tok_s`（**352/352**）。`collect()` 的 `primary = decode_values or
+out_values`（`:311`）就是这个别名的出处，A149 在 `check_evidence.py:13139-13144` 把
+"prefill 侧的 `decode_tok_s` 必须是 `null`" 单列成校验项，与 176/176 的观测一致。
+
+**4）`samples` 只被一半校验覆盖。** A66（`check_evidence.py:6602-6672`）把
+`samples` 与 `len(primary_tok_s_values)` 对齐，不一致记 `A66-dispersion-drift` 的 WARN
+（`:6664-6672`），528 块上漂移 0 次；但它只比 `primary_tok_s_values` 这一个向量，同一块里的
+`ttft_values` 长度无人对齐。这两条向量在归档里恰好总是等长——`len(primary_tok_s_values) ==
+len(ttft_values)` 是 **528/528**，且两者都等于 `samples`（各 528/528）——所以未校验的那一半
+目前没有被打破，但这属于"观测成立、机制未守"，写证据时要分清楚。样本数本身不是常量：
+516 块 n=8、**12 块 n=6**，且 n=6 只出现在两行——`010008`（inconclusive）与
+`20261130-004831`（accepted，即 v001 那一版）。也就是说 11 个 accepted 行里 10 行 n=8、
+1 行 n=6，而 `max_cv` 这条闸门对 n=6 与 n=8 一视同仁。
+
+**5）`kind` / `rounds` / `gate_artifact` 是同一件事的三个投影。** 88 个真实 lane 行里，
+`kind == "gate_comparison"`、`rounds` 非空、`gate_artifact` 是字符串，三条恰好同时成立且
+各 **60** 行；其余 **28** 行三者同时缺席（`kind` 为 `None`、无 `rounds`、`gate_artifact` 为
+`None`）。按判决拆：60 行里 accepted 4 / rejected 54 / inconclusive 2，28 行里 accepted 7 /
+rejected 17 / inconclusive 4。所以"有逐轮记录"与"命中几次门禁"是同一批行，引用 §7.53 的 60 行
+rounds 分母时不必再筛 `kind`。
+
+计数规则：lane 块总数 = 非空 `metrics` 行 × 6（不是 × 3）；"中位数成立"的分母是 528 个块而
+不是 88 行；CV 分母是均值，与 `primary_tok_s` 的中位数不是同一套矩；`samples` 的对齐只对
+`primary_tok_s_values` 生效。以上全部只用归档行内字段与 `run_gate.py` / `check_evidence.py`
+的常量复算，未跑门禁、未改阈值。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

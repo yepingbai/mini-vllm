@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T04:31:50+0800",
+ "generated_at": "2026-12-08T04:37:12+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "b9a6dd8c",
-  "head_subject": "docs(runbook): §7.54 29 行拿同一个 commit 和它对跑"
+  "head_sha": "12c8dd96",
+  "head_subject": "docs(runbook): §7.55 accuracy.passed 缺席的 763 行里有两行证书写着 passed"
  },
  "summary": {
-  "cycles": 885,
+  "cycles": 886,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10631,6 +10631,18 @@
    "n": 885,
    "run_id": "043001-r2",
    "created_at": "2026-12-08T04:31:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 886,
+   "run_id": "043438",
+   "created_at": "2026-12-08T04:37:09+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
