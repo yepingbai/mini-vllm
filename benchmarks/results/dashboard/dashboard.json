@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-07T07:40:25+0800",
+ "generated_at": "2026-12-07T08:36:52+0800",
  "git": {
-  "branch": "bench-dev-improved-074004-agent1",
-  "head_sha": "13a7e0c2",
-  "head_subject": "docs(closed-doors): pin the min_tokens door to the lines that implement it"
+  "branch": "bench-dev-improved-075806-agent1",
+  "head_sha": "a5d1e316",
+  "head_subject": "docs(finding): re-pin §13.5 item 3 to the env-override code"
  },
  "summary": {
-  "cycles": 792,
+  "cycles": 793,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -9516,6 +9516,18 @@
    "run_id": "074004",
    "created_at": "2026-12-07T07:40:04+0800",
    "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 793,
+   "run_id": "075806",
+   "created_at": "2026-12-07T07:58:06+0800",
+   "decision": "timeout",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
    "b1": null,
