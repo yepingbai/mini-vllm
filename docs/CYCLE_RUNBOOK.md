@@ -10451,6 +10451,27 @@ body.effective_max_tokens if isinstance(body, ChatCompletionRequest) else body.m
 
 **这条口径抓不到什么。** (1) 没有跑真实的引擎步，所以"`is_prefill` 未设置时下游会怎样"只在 LM head 一处复现，attention 的 `block_tables=None` 路径（`attention.py:279` 会抛 `TypeError`）没有单独测；(2) 单实例意味着同进程两个引擎会互相覆盖上下文，本节只指出这个结构，没有构造双引擎并发；(3) 没有测多线程：`_CONTEXT` 是普通全局而不是 `threading.local` 或 `contextvars`，两个线程各跑一步会互相污染，但本节没有写并发实验；(4) `capture_cudagraph` 的 3 处 set 里 `:790` 只在 CUDA 路径可达，CPU 上永远不执行，本节没有在 GPU 上验证那条配对；(5) 没有量"忘记 reset"的实际后果——`reset_context` 缺失时下一次 `set_context` 同样会覆盖，所以漏调可能完全无害，本节没有给出反例；(6) 11 个字段的类型标注没有被校验，塞错 dtype（例如 `cu_seqlens_q` 传 list）只会在下游某处报错，本节没有逐个试探。
 
+### 7.197 四个输出 dataclass 的 18 个字段：`CompletionOutput.index` 写了 3 次（全是字面量 0）却一处都没读，服务器返回的 choice 下标来自自己的 job 元组
+
+`mini_vllm/engine/outputs.py` 45 行、4 个 `@dataclass`、共 **18** 个字段：`StepOutput` 4 个（`seq`、`token_id`、`finished`、`finish_reason`）、`CompletionOutput` 5 个、`UsageInfo` 3 个、`RequestOutput` 6 个。用 `ast` 扫 `mini_vllm/` 全包，把"构造时按关键字传了几个"与"这个名字被当作属性读了几次"并列出来，有两行特别干净：
+
+| 字段 | 关键字构造次数 | 属性读取次数 |
+| --- | --- | --- |
+| `CompletionOutput.index` | 3 | **0** |
+| `StepOutput.seq` / `.token_id` / `.finished` / `.finish_reason` | 0 / 0 / 0 / 0 | 8 / 2 / 25 / 13 |
+| `CompletionOutput.delta` | 2 | 5 |
+| `UsageInfo.total_tokens` | 1 | 1 |
+
+**`index` 是一个只写不读的字段。** 引擎里 `CompletionOutput` 一共造了 3 次（`async_engine.py:427`、`:468`、`:498`），三次都写 `index=0`——不是变量，就是字面量 0。全包里 `index` 作为属性一次都没被读过（表里 0 是名字级统计，`.index` 在整个 `mini_vllm/` 中不存在）。与此同时服务器确实要给客户端一个 choice 下标，但下标不是从 `completion.index` 来的：`api_server.py:451` 的 `for (index, _, _, _), result in zip(jobs, results)` 用的是构造 job 时算好的 `i * body.n + j`，流式路径同样用 `worker(index)` 的闭包变量（`:486`、`:640`）。所以对这个仓库来说，`CompletionOutput.index` 是一个永远等于 0、永远没人读的字段；只有当有人把 `CompletionOutput` 当公开对象交给第三方库（例如需要 `index` 来排序 choices）时它才会露出来。
+
+**`StepOutput` 完全靠位置参数。** 4 个字段的关键字构造次数都是 0，因为 3 个构造点（`scheduler.py:197`、`:203`、`:213`）全部写成 `StepOutput(seq, token_id, False, None)` 这种位置形式。字段顺序因此成了隐式契约：`outputs.py:15-17` 的注释说 `token_id` 为 `None` 表示 chunked prefill 还在跑、`finish_reason` 取值是 `"stop" | "length" | "abort"`，但这两条约束都只写在注释里，改字段顺序不会有任何测试或类型检查拦住。
+
+**`delta` 是流式的唯一通道，`usage` 只有一个出口。** `delta` 有 2 个写点（`async_engine.py:471`、`:502`，都在 `_stream` 的分支里）、5 个读点（`api_server.py:513`、`:668-669`、`:671-672`），流式响应里"这一小段新文本"完全靠它；非流式路径不写 `delta`，读到的就是默认的空串，`if completion.delta:` 直接跳过。`UsageInfo` 只在 `async_engine.py:512-519` 的 `_usage` 里构造一次（`prompt_tokens = seq.num_prompt_tokens`、`completion_tokens = seq.num_completion_tokens`、`total_tokens` 是两者之和），三个字段各有 1 次关键字写入；`total_tokens` 全仓只有 1 个读点（`api_server.py:217` 把它塞进响应体），也就是说它没有参与任何记账或校验，只是转发。
+
+**口径。** ①字段清单取自 `outputs.py` 的 4 个 `ClassDef` 体里的 `AnnAssign`，共 18 个；②"关键字构造次数"用 `ast.Call` 的 `func` 名匹配 4 个类名、再数 `keywords`，所以位置参数构造一律记 0；③"属性读取次数"用 `ast.Attribute.attr` 的**名字**统计，不区分对象类型（`finished` 的 25 次里混着 `RequestOutput.finished` 与 `StepOutput.finished`，两者同名）；④扫描范围是 `mini_vllm/**/*.py`，含 `server/`；⑤"`index` 全包没有属性读"额外用 `grep -rn "\.index\b"` 复核过，命中都是别的对象的同名属性或局部变量名，不是 `CompletionOutput.index`；⑥本节的结论全部来自静态扫描，没有跑引擎，也没有核对真实 HTTP 响应里的 `index` 取值。
+
+**这条口径抓不到什么。** (1) 名字级统计会把同名属性叠在一起，所以只有"`index` 读 0 次"这一条是可靠的，其余数字都是上界；(2) 没有检查 `dataclasses.asdict()`/`vars()` 这类动态读取，本仓目前没有这种写法，但第三方序列化器可以绕过属性访问直接拿到 `index`；(3) `index=0` 是字面量的结论只覆盖 3 个构造点，没有排除别处通过 `replace()` 或 `dataclasses.replace` 复制后改值；(4) `StepOutput` 的位置参数顺序没有对应的测试，本节只指出它是隐式契约，没有给出"改顺序会坏在哪"的实证；(5) `delta` 的 5 个读点里有 2 个在 `if` 判空，本节没有量"非流式请求下 `delta` 恒为空串"这一点对响应体的实际影响；(6) `UsageInfo` 的 `prompt_tokens` 直接取 `seq.num_prompt_tokens`，本节没有验证它在 chunked prefill 或前缀缓存命中时是否仍等于 `len(prompt_token_ids)`。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
