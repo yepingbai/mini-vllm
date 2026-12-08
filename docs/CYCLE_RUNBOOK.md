@@ -2840,6 +2840,22 @@ ledger 行与提交是两套账：一行 ledger 由 `record_ledger.py` 写，提
 
 **这条口径抓不到什么**：(1) 提交信息里的 id 只证明"提到过"，不证明那个提交就是写这一行的提交——把 id 写进一条无关提交也算命中；(2) 只匹配词边界内的 6 位数字，若某轮把 id 写成 `run-051153` 或写进文件名而非信息，本节视作未出现（前者能命中，后者不能）；(3) `073001` 这类重复提交被计成"1 个 id 有 2 条提交"，本节无法区分"修错重提"与"两次独立归档"；(4) 35 行的门禁目录存在性只查目录，不查目录里是否只有 `no_gate.json` 而没有真正的测量产物。
 
+### 7.78 8 份 worker 提案的唯一副本在 `.gitignore` 里：`.orchestrator` 有 693 轮、2747 个 JSON，git 里只剩被批准的那一个 id
+
+每轮循环都要写 8 行 worker 提案（`{agent,claim,measured,variable,verdict,id}`），TL 只批准其中 1 行。本节量这两类东西各自落在哪里。口径：`git check-ignore` 判定归属；`.orchestrator/proposals/<run>/` 的目录数按 `os.path.isdir` 统计；"被追踪"= 出现在 `git ls-files` 或 `git grep` 里。
+
+实测快照：
+
+- `.gitignore` 第 11 行是 `.orchestrator/`，上一行注释写的是"Orchestrator runtime state (cycle lock, local agent logs)"。这个目录当前 **3090 个文件、26 MB**；其中 `.orchestrator/proposals/` 占 **693 个 run 目录、2747 个文件、22 MB**——每轮 8 行 worker 提案、1 行 TL 裁决、以及被批准 lane 的施工记录都在这 22 MB 里。
+- **907 行 ledger 里，只有 693 行还有本地提案目录**，其余 **214 行**的 `.orchestrator/proposals/<run>/` 已经不在磁盘上（`000002`、`001005`、`001511`、`002004`、`002252`、`003246` 等最老的一批全在其中）。目录一旦删除或换机器，那 214 轮的 8 行提案就没有第二份副本。
+- ledger 行的 25 个键里与提案有关的只有 **3 个字符串**：`proposal_id`（被批准的那一个）、`tl_approval`、`tl_signoff`。**8 份提案的 `claim`/`measured` 文本没有任何一个字进 ledger 行**（`080050.json` 的键是 `accuracy, agent, baseline, branch, candidate, config, created_at, decision, failure_reasons, gate_artifact, gate_duration_s, gates, kind, main_touched, metrics, model, notes, perf_index, proposal_id, provenance, reason, rounds, run_id, schema_version, tl_approval, tl_signoff`）。
+- git 侧还能看到**被批准 lane 的 8 个 id**：`benchmarks/results/gates/*/no_gate.json` 里有 192 个被追踪文件含 `-w8` 这类后缀 id；但被否掉的 7 行的正文（"refuted: folded into the approved w1 lane" 那一句）在**全部被追踪文件里出现 0 次**——它只存在于 `.orchestrator/proposals/<run>/proposals.json`。
+- `no_gate.json` 的 `proposals` 字段本身也不统一：801 份 `no_gate.json` 里 **532 份是 dict、133 份是 list、136 份根本没有这个键**；`filed` 的基数从 1 到 12 都有（98 份 dict 的 `filed` 是 8 元素 list，157 份 dict 的 `filed` 是整数 8，另有 226 份只记 1 个 id，38 份是 `null`）。所以即使只看被追踪的那半边，"这轮提了几份、都叫什么"也没有稳定形状。
+
+对一轮 release-safety 记录的意义：这套流程的核心产物是"8 个只读 worker 各提了什么、为什么 7 个被否"，而它的**唯一副本被 `.gitignore` 明确排除**。git 里能重建的只有：被批准的那个 id（ledger 行）、8 个 id 的名字（部分 `no_gate.json`）、以及 8 份提案的**结论**（ledger 的 `reason`/`failure_reasons`），但重建不出任何一份提案的**测量文本**。换句话说，`docs/TEAM_PROTOCOL.md` 说的"提案留档"在版本库里是空的，只在跑这一轮的那台机器上有。
+
+**这条口径抓不到什么**：(1) 只数目录与文件，不读内容，所以"2747 个文件里有多少其实是空的或不完整的 proposals.json"本节不知道；(2) 214 行没有目录不等于"提案丢了"——它们可能从未写过提案（早期轮次结构不同），本节只报事实不判因；(3) `.orchestrator` 是 gitignore 的本地状态，换机器/清目录后本节的 693 这个数会单向变小，历史值不可复现；(4) `-w8` 的 192 个文件只说明"某个含 -w8 的字符串在文件里"，不证明那 8 个 id 都指向同一轮的 8 个 worker。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

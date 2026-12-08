@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T08:02:45+0800",
+ "generated_at": "2026-12-08T08:11:52+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "6974fe2e",
-  "head_subject": "docs(runbook): 7.76 拆句以避开 A198 的 flag/脚本同句误判"
+  "head_sha": "53b2d2ae",
+  "head_subject": "release(080050): 归档 ledger 行与 no_gate 记录（release-safety）"
  },
  "summary": {
-  "cycles": 907,
+  "cycles": 908,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10895,6 +10895,18 @@
    "n": 907,
    "run_id": "080050",
    "created_at": "2026-12-08T08:02:44+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 908,
+   "run_id": "081001-r2",
+   "created_at": "2026-12-08T08:11:51+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
