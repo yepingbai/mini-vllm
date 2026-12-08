@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "数 .github/workflows：两个文件多少行、被谁引用",
+  "id": "ci-workflow-contract-drift",
+  "measured": "ci.yml 136 lines + perf-gate.yml 62 lines = 198; README.md:288-292 and RELEASE_STANDARD.md:55/:75 are the only docs mentioning them",
+  "variable": "measure-only",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "两条 workflow 里出现过的 scripts/*.py",
+  "id": "ci-workflow-contract-drift-w2",
+  "measured": "scripts/ has 10 .py; only run_gate.py appears (perf-gate.yml:48, 1x); other 9 appear 0 times",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "workflow 能不能 push",
+  "id": "ci-workflow-contract-drift-w3",
+  "measured": "both files declare permissions: contents: read (ci.yml:15-16, perf-gate.yml:17-18)",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "perf-gate 的 rounds/perf 输入与 run_gate 默认值",
+  "id": "ci-workflow-contract-drift-w4",
+  "measured": "rounds default \"2\" (:11) vs run_gate default 4; min_perf_index 1.03 (:15); --accuracy present (:54)",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "workflow 里的本机绝对路径",
+  "id": "ci-workflow-contract-drift-w5",
+  "measured": "perf-gate.yml:39 test -f /data/home/lucasbai/models/Qwen3-0.6B/model.safetensors; :51 same path as --model",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "两处 pytest 调用是否校验用例数",
+  "id": "ci-workflow-contract-drift-w6",
+  "measured": "pytest -q (perf-gate.yml:44) and pytest -v --durations=10 (ci.yml:65) check exit code only, no count vs 4490",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "ci harness 是否证明 generate 三张 s 图",
+  "id": "ci-workflow-contract-drift-w7",
+  "measured": "ci.yml:108 runs make_report.py --results /tmp/bench; :112-115 asserts the three svg exist there, not in benchmarks/results/figs",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "其它候选：A115/A120 臂、cycle contract 脚本",
+  "id": "ci-workflow-contract-drift-w8",
+  "measured": "A115_WF check_evidence.py:10730 only regexes perf-gate.yml; A120 covers ci.yml scripts/flags; no arm reads both for contract parity",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

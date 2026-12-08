@@ -3561,6 +3561,81 @@ A259（`check_figure_legend_binding`，`:21663`）重读图例配色。`:21501`�
 6. 96 KB 的图不占空间，也不进门禁的字节核对（A13 的 `BUNDLE_FILES` 只覆盖 `versions/vNNN/`），
    所以没有任何机制会因为它陈旧而失败——这条口径的正确用法是把它当**提示**，不是当红线。
 
+### 7.96 两条 workflow 共 198 行：`scripts/` 里 9 个治理脚本在 CI 里出现 0 次，而"绝不碰 main"由一行 `permissions` 兜着
+
+`.github/workflows/` 下只有两个文件：`ci.yml` 136 行、`perf-gate.yml` 62 行。本手册前 95 节一次
+没提过它们（唯一沾边的是 §7.94 的免责句，那里说"来自 `.github/` 的引用没算"）。文档不是完全
+不提：`README.md:288-292` 介绍了 `ci.yml` 的两个 job，`docs/RELEASE_STANDARD.md:55` 写了它的触发
+时机、`:75` 提了 `perf-gate.yml`。但"这两条流水线里到底跑了什么命令、与今天的轮次契约差在哪"
+没有任何一节数过。
+
+**1）`perf-gate.yml` 是唯一会产出真实数字的地方，而它只 dispatch。** `:5-15` 只有
+`workflow_dispatch`（连 `push` 都没有），两个输入都带默认值：`rounds` 默认 `"2"`、`min_perf_index`
+默认 `"1.03"`。`:28` 要求 runner 带 `[self-hosted, mini-vllm-perf]` 两个 label，`:29` 超时 45 分钟。
+`:39` 硬写了一条本机绝对路径存在性断言：
+`test -f /data/home/lucasbai/models/Qwen3-0.6B/model.safetensors`，`:51` 又把同一个路径传给
+`run_gate.py --model`。也就是说这台机器的目录布局是被提交进仓库的——换一台 runner 就算 label 对
+得上，第一步 `Environment` 也会红。
+
+**2）`rounds` 默认 2 与契约的 4 是同一个坑，但只有一个臂看着它。** `perf-gate.yml:52` 是
+`--reps 1 --rounds "${{ inputs.rounds }}"`，输入留空就是 2 轮；而 `scripts/run_gate.py` 这一侧的
+默认值是 4 轮。负责比对这一处的是 `A115`（常量 `A115_WF` 在
+`scripts/check_evidence.py:10730`），它在今天的 395 条基线 WARN 里
+（`A115-workflow-gate-setting`），也就是说**这个偏差是被记录下来的常态**，不是新发现。
+反倒是 `--accuracy`（`perf-gate.yml:54`）和 `--min-perf-index`（`:53`）都对得上契约。
+
+**3）治理链在 CI 里几乎不存在。** `scripts/` 下 10 个 `.py`，两条 workflow 里出现过名字的只有
+`run_gate.py` 一个（`perf-gate.yml:48`，1 次）。其余 9 个——`check_evidence.py`、`record_ledger.py`、
+`prelease_publish.py`、`check_release_state.py`、`cycle_guard.py`、`gate_registry.py`、
+`version_snapshot.py`、`ledger_integrity.py`、`__init__.py`——在 136 + 62 行里出现 **0 次**。
+所以 CI 绿了不证明归档自洽：台账行、`no_gate.json`、看板字节、`WARNINGS: 395` 全部在 CI 视野之外，
+它们只在我这样的本地轮次里被检查。
+
+**4）"绝不碰 main"在 workflow 层面是权限声明的结果，不是人自觉。** `ci.yml:15-16` 与
+`perf-gate.yml:17-18` 都是：
+
+```yaml
+permissions:
+  contents: read
+```
+
+两条流水线因此结构上无法 push 任何东西（`actions/upload-artifact` 不算）。要它们改归档，必须先改
+这一行——这是仓库里唯一一处用权限而不是用纪律实现的红线。
+
+**5）`ci.yml` 的三个 python 版本里没有本机那一个的对照。** `:37` 的矩阵是 `3.10` / `3.11` / `3.12`
+（`:36` 的注释说"覆盖下界、本机版本、上界"，因为 `pyproject.toml:10` 声明 `requires-python = ">=3.10"`），
+三个都跑 `pytest -v --durations=10`（`:65`）；`harness` job 固定 `3.11`（`:80`）。两处 pytest 调用
+都不校验用例数——`pytest -q`（`perf-gate.yml:44`）与 `-v --durations=10`（`ci.yml:65`）都只看退出码，
+而当前套件是 4490 个用例。唯一关心"数字对不对"的地方是 `A119`，它比的是 `README.md` 的 4489 与
+实收集 4490（也在 395 条基线里），与 CI 无关。
+
+**6）补 §7.95 一处说错的话：`make_report.py` 并非只能手动跑。** `ci.yml:108` 的
+`python benchmarks/make_report.py --results /tmp/bench` 就是它的调用者，`:112-115` 紧接着断言
+`figs/s1_threads.svg`、`figs/s2_batch.svg`、`figs/s3_prompt.svg` 三个文件非空。§7.95 里我写"`scripts/`
+下没有任何脚本调用它"，这句话对 `scripts/` 成立、对整棵树不成立：**"生成器还活着"这件事有 CI
+证明，"归档里那三份拷贝变没变"没人证明**——因为 CI 把产物写进 `/tmp/bench`，与
+`benchmarks/results/figs/` 完全无关。这一节因此也把 §7.95 的结论从"没人跑"收紧成"跑了但没往归档写"。
+顺带一句：`:126` 还断言报告里必须出现"结论摘要"、"硬件探针"、"瓶颈定位"三个小标题，
+`:116-124` 用内联 python 断言每行 `status` 以 `ok` 开头且 `out_tok_s > 0`——这是全套里唯一
+端到端跑 CLI 的地方。
+
+**这条口径抓不到什么。**
+
+1. 我只读了 yml 的静态文本，没有看任何一次真实的 Actions 运行记录（本机不进 GitHub，日志不在
+   仓库里）。`perf-gate` 到底有没有被 dispatch 过、`rounds` 填的是几，归档里没有证据。
+2. `A115` 是这条链上唯一的自动检查，而且只认 `perf-gate.yml` 一处正则
+   （`check_evidence.py:10733` 的 `A115_CALL`）。`ci.yml` 的 `run:` 段落里若要塞一条 `run_gate.py`，
+   没有任何臂会读它。
+3. "治理脚本在 CI 里出现 0 次"是手段的缺席，不是目的的缺席。有人完全可以在 CI 之外每天跑一遍
+   `check_evidence.py`；本节只能证明**归档里没有这条流水线的痕迹**。
+4. `permissions: contents: read` 只约束 workflow 自己。人在本地仍然可以直接 push 到 `main`——
+   这条红线对交互式操作没有约束力（本仓库对 `main` 的真实保护在 `cycle_guard.py` 的分支命名与
+   `record_ledger.py` 的 `main_touched` 字段上，见 §7.21/§7.46）。
+5. 三个 python 版本的矩阵说明"支持 3.10 到 3.12"，但不证明 3.10 与 3.12 上跑出来的数字与 3.11
+   一致——`harness` job 只在 3.11 上跑真实入口，跨版本的数值差异没有对照。
+6. 我没有评估 `harness` job 的价值。它造 tiny 模型、跑 S0-S3、断言 `status=ok`，能抓住"入口坏了"，
+   但抓不住"数字变了"——`out_tok_s > 0` 这个下界，对一次 10 倍的性能回退完全无感。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
