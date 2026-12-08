@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "210002-r2",
+  "id": "dense-kv-mirror-admission-and-budget",
+  "note": "release-safety 记录：镜像预算阶梯与六条拒收路径实测"
+ },
+ "filed": [
+  "dense-kv-mirror-admission-and-budget",
+  "dense-kv-mirror-admission-and-budget-w2",
+  "dense-kv-mirror-admission-and-budget-w3",
+  "dense-kv-mirror-admission-and-budget-w4",
+  "dense-kv-mirror-admission-and-budget-w5",
+  "dense-kv-mirror-admission-and-budget-w6",
+  "dense-kv-mirror-admission-and-budget-w7",
+  "dense-kv-mirror-admission-and-budget-w8"
+ ],
+ "record": "benchmarks/results/gates/210002-r2/proposals.json",
+ "refuted": [
+  "dense-kv-mirror-admission-and-budget-w2",
+  "dense-kv-mirror-admission-and-budget-w3",
+  "dense-kv-mirror-admission-and-budget-w4",
+  "dense-kv-mirror-admission-and-budget-w5",
+  "dense-kv-mirror-admission-and-budget-w6",
+  "dense-kv-mirror-admission-and-budget-w7",
+  "dense-kv-mirror-admission-and-budget-w8"
+ ]
+}
