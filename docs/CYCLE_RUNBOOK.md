@@ -6827,6 +6827,116 @@ embed_tokens 共享存储时是 24 个张量）。
 本节只数了被改写的参数个数；(6) 没有做跨文件哈希或 `index.json` 一致性校验——`index.json`
 被完全忽略，缺 shard 只能靠"参数没到"间接发现，同值重复 key 静默接受。
 
+### 7.152 调度器每一步只走一条通路：prefill 优先能把 decode 推后整步，`max_num_seqs` 数的是 running 与 waiting 之和，decode 抢占的永远是队尾
+
+`mini_vllm/engine/scheduler.py`（214 行）决定"这一步算谁"，但它没有直接测试：所有调度
+行为都是通过 `generate()` 的端到端结果间接验证的，而端到端看不出"某条请求被推后了一步"。
+这一节不加载模型、不跑 forward，直接拿 `Scheduler` 手动驱动：每一步只调 `schedule()`
+拿 `(seqs, is_prefill)`，再拿常量 token 调 `postprocess()`，这样"哪条被排进来、几个 token、
+在哪一步被抢占"都能逐字段读出来。
+
+**静态面：第一步永远是 prefill，只有它没排出任何东西才走 decode。** `_schedule`
+（`:64`）先 `_requeue_unaccounted()`（`:68`），再进 prefill 循环（`:78`）；只要这一步排到了
+至少一条，就在 `:105-106` 直接 `return scheduled_seqs, True`，decode 分支（`:109` 起）
+根本不会执行。prefill 的准入受三个预算同时约束：`num_active` 初始化为 **已经在
+running 里的条数**（`:77`），每准入一条加一（`:102`），循环条件是
+`num_active < max_num_seqs`（`:78`）——所以 `max_num_seqs` 限的是"常驻 + 本轮新准入"的
+总和，不是每步新准入的条数；token 预算走 `remaining = max_num_batched_tokens -
+num_batched_tokens`（`:80`），为 0 就停（`:81-82`）；块预算走
+`block_manager.can_allocate` 返回 -1 就停（`:84-86`），**prefill 阶段不会为此抢占任何
+running 请求**，只能等它自己结束。`:92-93` 规定"只有队首可以被切成多步"：`scheduled_seqs`
+非空时，遇到装不下的长 prompt 直接 break，所以长 prompt 不会反复插到短请求前面；
+`:96` 给这条请求记 `min(num_tokens, remaining)`，`:98-101` 只有在
+`num_cached_tokens + num_scheduled_tokens == num_tokens`（这一步就填满）时才把它从 waiting
+挪到 running，否则它留在队首等下一步接着填。
+
+**实测一：prefill 与 decode 的先后。** 池子 32 块、块大小 4、`max_num_batched_tokens=64`，
+每步打印被调度的 seq、每条的 `num_scheduled_tokens` 与 `is_prefill`。
+
+| 场景 | 逐步实测 |
+| --- | --- |
+| `max_num_seqs=2`，3 条 8-token 请求同时到达 | 第 1 步 prefill `[0, 1]`（各 8 token）；第 2 步 decode `[0, 1]` 两条都结束；第 3 步才 prefill `[2]`；第 4 步 decode `[2]` |
+| `max_num_seqs=4`，先让第 0 条跑起来，再塞 2 条 | 下 1 步返回的是 prefill `[1, 2]`（16 token），第 0 条的 decode 被整整推后 1 步，之后才连续 3 步各 decode 1 token |
+
+第一行说明 `max_num_seqs` 满员时新请求只能等 running 腾位置；第二行说明反过来——只要
+`num_active` 还有余量，**等待队列里的请求会先把这一步的 prefill 用掉，已经在跑的请求
+一条都不 decode**。两边都不是 bug，但"decode 优先"的直觉在这里是错的。
+
+**实测二：分块 prefill 只切队首，切出来的块不产出 token。** `max_num_batched_tokens=4`，
+先塞一条 10-token、再塞一条 4-token 的请求：连续三步的 `num_scheduled_tokens` 是
+`[4]`、`[4]`、`[2]`，前两步 `postprocess` 返回的 `token_id` 是 `None`、`finished` 是
+`False`（`:196-198`：`num_cached_tokens < num_tokens` 时只记进度不追加 token），第三步才
+真正吐出一个 token；短请求要等长请求填满才被准入，第四步一次 4 个 token 填完。`:92-93`
+的 break 在这里没被触发是因为长请求一直是 `waiting[0]`，只要它还没填满，后面的请求连
+`can_allocate` 都不会被问到。
+
+**实测三：队首大请求可以不报错地挡住后面的小请求。** 池子 4 块（`max_model_len=16`），
+先塞 16-token 的大请求、再塞 4-token 的小请求：`schedule()` 只返回大请求（它正好占满
+4 块，`free` 归 0），小请求留在 waiting 且 `block_table` 为空。这一步不抛异常——因为
+`scheduled_seqs` 非空，`can_allocate` 返回 -1 只是 break（`:85-86`）。只有当这条大请求
+自己结束（或永远不结束）时小请求才有机会；池子小到连一条都装不下时才会抛：
+
+    KV cache is too small to run a single sequence: 2 total blocks x 4 tokens,
+    sequence 7 needs 4 blocks (raise num_kvcache_blocks or lower max_model_len)
+
+这条错误来自 `:123-136`，只在"prefill 一条都没排出、decode 也一条都没排出、但队列非空"
+时触发；空队列时抛的是 `scheduler has nothing to run`（`:136`）。
+
+**实测四：decode 抢占的是 running 队尾，被抢的一条从头 re-prefill。** 池子 3 块，两条
+4-token 请求各占 1 块、剩 1 块。第一步 decode 时两条都要开新块，`can_append` 不够，
+`:111-116` 的循环 `self.running.pop()` 把**队尾**（seq 9）抢占：seq 9 状态回 WAITING、
+`num_cached_tokens` 归 0、块全部释放、`preemptions` 加 1、被 `appendleft` 到 waiting 队首
+（`:166-171`）；seq 8 继续跑到结束（`free` 一直是 1），然后 seq 9 以 `is_prefill=True`
+从 5 个 token 重新 prefill。整个过程中 seq 8 一次都没被抢——抢占顺序是"后进先抢"，
+不是"最长先抢"或"最贵先抢"。
+
+**实测五：没走完 postprocess 的那一步会被原样退回。** 先 `schedule()` 一次（返回 8 token、
+`num_scheduled_tokens=8`、块表 `[0, 1]`），**不调 `postprocess`** 直接再 `schedule()`：
+`_requeue_unaccounted`（`:141-164`）把这条请求从 running 摘下来、状态改回 WAITING、
+`is_prefill=True`、`num_scheduled_tokens=0`、`deallocate` 释放旧块（新块表 `[2, 3]`、
+空闲块数仍是 30）、`appendleft` 回 waiting 队首，并且**不加** `num_preemptions`
+（实测仍是 0）。这一次 `schedule()` 于是又走 prefill 分支、重新排 8 个 token。这是
+"forward 抛异常后引擎还能继续用"的那条修复路径：它不是把半截 KV 接着用，而是整段重算。
+
+**实测六：`_finish_reason` 的判定顺序是"长度 → min_tokens → stop id → eos"。**
+`:174-185` 里先算 `length_limit = min(max_tokens, max_model_len - num_prompt_tokens)`
+（`:176`），达到就返回 `length`（`:177-178`），**然后**才看 `min_tokens` 保护区
+（`:179-180`），最后才是 `stop_token_ids`（`:181-182`）和 eos（`:183-184`）。直接调私有
+方法实测：
+
+| 输入 | 返回 |
+| --- | --- |
+| `max_tokens=3`，已生成 3 | `length` |
+| `max_tokens=3`，已生成 2 | `None` |
+| `min_tokens=5`，已生成 1，token 是 stop id | `None`（保护区优先于 stop） |
+| `min_tokens=0`，已生成 1，token 是 stop id | `stop` |
+| token 等于 eos | `stop` |
+| token 等于 eos 且 `ignore_eos=True` | `None` |
+| prompt 8 token、`max_model_len=8`、已生成 0 | `length`（`length_limit` 被算成 0） |
+| 同上但已生成 1 | `length` |
+
+最后两行是 `min()` 的直接后果：prompt 已经占满 `max_model_len` 时，长度上限是 0，
+第一个"生成"的 token 一到就按 `length` 结束，`max_tokens` 再大也没用。
+
+**实测七：`abort` 与 `stats`。** 一条在 running、一条还在 waiting 时各 abort 一次：两条都
+变成 FINISHED、`finish_reason` 都是 `abort`（`:47-48`），块全部归还（空闲块回到 32），
+队列清空、`is_finished()` 为真；`abort` 对已经在 waiting 里的请求不报错（`:40-44` 的
+`except ValueError: pass`）。`stats()`（`:50-58`）返回 6 个键，`kv_cache_usage` 是
+`round(..., 4)`：4 块里用了 2 块时实测正好 `0.5`，全空时 `0.0`。
+
+**这条口径抓不到什么。** (1) 全程 `enable_prefix_caching=False`：打开前缀缓存后
+`can_allocate` 会返回可共享的块数（`block_manager.py:141-161`），准入判断、`num_tokens`
+与分块长度都会变，本节没有一个数字可以外推到缓存开着的默认配置；(2) 没有跑 forward：
+`postprocess` 的 token 是常量 5，真实 logits 只影响"哪一步结束"（eos/stop），不影响
+准入与抢占的顺序，但本节没有用它交叉验证结束时刻；(3) 小池子（2、3、4 块）是靠把
+`max_model_len` 压到 8/12/16 造出来的，门禁那份 4096 token、256 块大小的配置里
+"一条请求占满池子"这种情形不会出现；(4) 抢占只测了"两条 decode 争一块"，没有测连续
+抢占（同一请求被抢两次）、多请求同时被抢、以及抢占与 `abort` 交错；(5) 只量了步数和
+`num_scheduled_tokens`，没有换算成 tok/s 或尾延迟，"decode 被推后一步"的代价有多大
+本节没有量；(6) `_finish_reason` 是绕过引擎直接调私有方法的，`max_tokens=0`、
+`min_tokens` 大于长度上限这类组合没有走 `SamplingParams`/`Config` 的校验层，端到端
+是否先被拒绝本节没有验证。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
