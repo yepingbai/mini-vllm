@@ -9531,6 +9531,105 @@ v006 `044012`、v007 `081008`）在 `gates/` 下**没有同名目录**。
 并说明 v001 每侧只有 6 个样本；写 `prefill_512` 的比值要说明它来自 `ttft_p50_ms`
 （不是行内 `primary_tok_s` 的比值，两者差 1e-6 到 7e-5）。
 
+### 7.180 同一份 1009 行台账在看板里有四个投影：每行 1 / 10 / 14 / 0 个字段，字节数差 194 倍
+
+`benchmarks/results/dashboard/` 下 6 个文件里，有 4 个是**同一份台账**的不同写法。把它们的行集、字段数、
+空值和自述的提交号逐个对一遍，能看出"看板"其实是四份互不相同的投影，而不是一份数据换个皮。
+
+| 产物 | 字节 | 每行字段数 | 有数值的行 |
+| --- | --- | --- | --- |
+| `ledger-index.json` | 12744 | 1（裸 `run_id` 字符串） | 0 |
+| `dashboard.json` | 259262 | 10 | 88 |
+| `live-cycles-data.js` | 835608 | 14 | 88 |
+| `index.html` | 2473122 | 0（已渲染成 9137 个 `<circle>`） | 88 |
+
+**1）行集是同一批，顺序也相同。**
+`benchmarks/ledger/` 下 **1009** 个 `.json`；`dashboard.json` 的 `cycles` 是 **1009** 条；
+`ledger-index.json` 的 `runs` 是 **1009** 个字符串（不是对象）；三者的 `run_id` 集合**互相相等**
+（`set(dash) == set(ledger) == set(runs)`，两次判定都为真），且 `dashboard.json` 的 `run_id` 序列与
+`ledger-index.json` 的 `runs` 序列**逐位相同**。
+
+**2）字段数 1 / 10 / 14 / 0。**
+`ledger-index.json` 只留 `run_id`，外加三个头部键（`generated_at`、`gate` 1.03、`count` 1009）——
+**把 1009 行压成 1009 个字符串**，12744 字节，是"只够回答'跑过哪几轮'"的那一份。
+`dashboard.json` 的 `cycles` 每条 10 个键（`n`、`run_id`、`created_at`、`decision`、`perf_index`、
+`cumulative`、`b1`、`b8`、`prefill_ms`、`perf_ok`），10 个键在 1009 行里**全勤**。
+`live-cycles-data.js` 的 `window.__CYCLES__.cycles` 每条 **14** 个键，多出来的 4 个是
+`stamp`（`11-30 00:55` 这种短时间）、`accepted`（布尔）、`cv_max`、`cases`（3 个 case × 6 个字段）、
+`accuracy`、`proposal_id`、`sha`、`reason`；文件 835608 字节里 **827040 字符**是那段 JSON 本身（98.9%）。
+`index.html` 里**没有内联 JSON、也没有 `fetch(`**（各出现 0 次），数据已经展开成 9137 个 `<circle>`、
+1015 个 `<tr>`、11259 个 `<td>`——它是"渲染结果"这一份，不是数据这一份。
+最大一份比最小一份大 **194 倍**（2473122 / 12744）。
+
+**3）"没有测量"这件事，三份投影有三种写法。**
+`dashboard.json` 里 `b1`、`b8`、`prefill_ms` 各有 **921 行是 `null`**，只有 **88 行**有数；
+`perf_index` 是 **51 行 `null`**。
+`live-cycles-data.js` 把同样的 921 行写成 `cv_max: null`（非空行数也是 **88**，且这 88 个 `n`
+与 `dashboard.json` 的 88 个**完全同一批**），但它的 `cases` 在 **1009 行里全部非空**——
+921 行是"结构在、数字空"：3 个 case × 4 个数值字段（`baseline`、`candidate`、`ratio`、`cv`）
+**共 12 个 null**，一样是 921 行。
+`ledger-index.json` 压根没有可空的字段：**它只剩一个字符串**。
+也就是说，从 `ledger-index.json` 到 `index.html`，"这一轮没跑出数"从"无法表达"变成"12 个字段的空壳"，
+再变成"空值"，最后变成"图表上一个不画出来的点"。
+
+**4）`n` 是位次，不是轮次号。**
+`dashboard.json` 里 1009 条 `n` 恰好是 `1..1009` 的密排整数（**逐位相同**），而 `run_id` 是轮次戳。
+最能说明问题的是那个"最新"的一行：`summary.latest_cycle` 写的是 **`130001`**，它在数组里的
+`n` 却是 **373**——因为 `130001` 是**最后一个还带着数字的行**，不是最后一行。
+`benchmarks/results/versions/index.json` 里 11 个版本的 `cycle` 值是
+`1, 3, 8, 11, 12, 13, 29, 76, 216, 218, 316`，而 `dashboard.json` 里 11 条 `decision == "accepted"`
+的位次也是 `1, 3, 8, 11, 12, 13, 29, 76, 216, 218, 316`——**11/11 相同**，说明那个字段记的是**位次**，
+不是分支名里的时刻。88 个"有数"的位次从 1 排到 **373**，中间最大空档 **76**；**373 之后还有 636 行**
+（1009 里 63.0%）一个数字都没进 `summary`。
+
+**5）`summary` 那一块只描述这一个行。**
+`summary.b1` 是 16.44、`b8` 是 82.38、`prefill_ms` 是 901.73，三个数在 1009 条 `cycles` 里
+**各只命中 1 行**（`n=373`，`run_id=130001`），并且与 `benchmarks/ledger/130001.json` 里
+`decode_b1.candidate.primary_tok_s` **逐位相同**——`b1`/`b8`/`prefill_ms` 取的都是 **candidate 侧绝对值**，
+不是 `perf_index`（那是两侧之比）。所以"看板顶部的三个数"与"图表上的点"是同一行的两种读法，
+但**顶部只有一行**：它把 1009 行里最后一行有数的那个，当成了"现在"。
+`b1_delta` 的 `+198.9% vs #1` 也是拿这一行除以**位次 1**（`5.5011` → `16.44`，16.44 / 5.5011 = 2.9886，
+即 +198.9%，与页面写的一致）。
+
+**6）自述的提交号总是慢一拍。**
+`dashboard.json` 和 `live-cycles-data.js` 都带 `git.head_sha`；当前这份写的是 `30902fff`，
+而**装它的那次提交是 `c72314f3`**（`30902fff` 正是它的父提交）。这不是个案：
+取最近 **40** 次改动 `dashboard.json` 的提交，逐个 `git show` 出来比对，`head_sha`
+**40/40 都等于该提交的父提交**，一次都没等于自己。机制很简单：`prelease_publish.py` 在
+`git add -A && git commit` **之前**跑，它读到的 HEAD 是"还没提交这次产物"的那个 HEAD。
+所以"这份看板是在哪次提交上生成的"这个字段，**永远指向上一轮**。
+
+**7）另外三个计数。**
+`decision` 四种值：`rejected` 972、`timeout` 17、`accepted` 11、`inconclusive` 9；
+`perf_ok` 为真 **28** 行（比 `accepted` 多 17——`perf_ok` 只看 `perf_index >= 1.03`，不看精度与终审）。
+`reason` 在 **100 行**是空字符串。`proposal_id` 只有 **2 行**还是旧的 `P-` 式编号（`P-0001` 起），
+其余 1007 行都已经是 slug。
+
+**口径。** ①"投影"指 `dashboard/` 下这 4 个文件，`live-cycles.html`/`live.html` 两个页面骨架不计；
+②"字段数"是每行**顶层键**个数，不看嵌套（`cases` 算 1 个）；③`set` 相等用 `run_id` 字符串比，
+1009 个值去重后仍是 1009；④`null` 统计只数值恰为 `None` 的，不数缺失键（10 个键全勤，故两者相同）；
+⑤"命中 1 行"是浮点 `abs(diff) < 1e-9`；⑥`head_sha` 比对用 `git rev-parse --short=8 <commit>^`，
+40 次采样取"最近 40 次改 `dashboard.json` 的提交"。
+
+**这条口径抓不到什么。**
+
+1. 我没读 `index.html` 的 `<script>`（只有 1 段）到底做了什么，只确认它**不含数据**、不发 `fetch`；
+   "9137 个 `<circle>`"是标签计数，不是"9137 个数据点"（其中含图例与网格）。
+2. 第 3 条把 921 解释成"没跑出数"，但 `null` 也可能来自生成脚本的取值规则（比如只取
+   `decision == accepted` 或只取某几轮），**我没有读 `make_live_cycles.py` 的取数条件**。
+3. 第 4 条的"位次"结论只靠"11 个 accepted 位次 == 11 个 index cycle 值"这一个 11/11 的巧合支撑，
+   没有在生成脚本里找到 `n = enumerate` 那一行。
+4. 第 5 条的 `#1` 是**位次 1**，不是版本 `v001`；两者在本仓库恰好同一行，但我没核生成脚本里这个端点是
+   怎么取的，也没核 `b1_delta` 在"位次 1 无数据"时会不会变成 `null`。
+5. 第 6 条只证明"`head_sha` == 父提交"，**没证明**每一份历史 `dashboard.json` 都是在 `prelease_publish`
+   那一步生成的（也可能有人手工改过；40/40 只是没有被抓到的反例）。
+6. 1009 行是**当前**盘上的行数；`ledger-index.json` 的 `count` 也是 1009，但两份是同一时刻生成的，
+   不能互相独立证明"没有丢行"。
+
+一句话：引用"这一轮在看板上是什么样"要指明是**哪一份投影**——`ledger-index.json` 只证明这轮存在过，
+`dashboard.json` 给 10 个字段（921 行里 3 个是空），`live-cycles-data.js` 给 14 个字段（数字同样空，
+但 case 骨架在），`index.html` 是渲染结果不能当数据读；而看板自述的 `head_sha` **永远是上一轮**。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
