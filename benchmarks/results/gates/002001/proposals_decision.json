@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "002001",
+  "id": "raw-sample-layer-vs-metrics",
+  "note": "只读清点 raw.json 的样本层与 metrics 的派生关系，写成一个 runbook 小节，不动任何评测口径"
+ },
+ "filed": [
+  "raw-sample-layer-vs-metrics",
+  "raw-sample-layer-vs-metrics-w2",
+  "raw-sample-layer-vs-metrics-w3",
+  "raw-sample-layer-vs-metrics-w4",
+  "raw-sample-layer-vs-metrics-w5",
+  "raw-sample-layer-vs-metrics-w6",
+  "raw-sample-layer-vs-metrics-w7",
+  "raw-sample-layer-vs-metrics-w8"
+ ],
+ "record": "benchmarks/results/gates/002001/proposals.json",
+ "refuted": [
+  "raw-sample-layer-vs-metrics-w2",
+  "raw-sample-layer-vs-metrics-w3",
+  "raw-sample-layer-vs-metrics-w4",
+  "raw-sample-layer-vs-metrics-w5",
+  "raw-sample-layer-vs-metrics-w6",
+  "raw-sample-layer-vs-metrics-w7",
+  "raw-sample-layer-vs-metrics-w8"
+ ]
+}
