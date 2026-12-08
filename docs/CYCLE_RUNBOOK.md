@@ -4497,6 +4497,58 @@ ratio 可以从这些数组重算，不必信任那个汇总过的 `ratio_tok_s`
 5. 14 个"只挂在第二个父上"的普通提交，我没有逐个列出它们的标题与作用。
 6. 1809 与 1842 都取自当前 `prerelease` 的提交图；`main` 上的历史是否同形，本节没有比较。
 
+### 7.114 805 份 `no_gate` 的 `changed_files`：最常被改的是检查器自己（339 份），74 份改的是引擎代码，500 条路径 git 根本不会收
+
+`no_gate.json` 里有一张"这轮动了哪些文件"的清单。把所有 805 份带 `changed_files` 的记录合起来：
+**5534 条记录，单份最少 0 条、最多 26 条**。按路径前缀分：
+
+| 前缀 | 条数 | 涉及记录数 |
+| --- | --- | --- |
+| `benchmarks/` | 3560 | — |
+| `tests/` | 527 | 495 |
+| `.orchestrator/` | 500 | 432 |
+| `scripts/` | 420 | 403 |
+| `docs/` | 236 | 206 |
+| `README.md` | 201 | 201 |
+| `mini_vllm/` | 90 | 74 |
+| `benchmarks/golden/` | 0 | 0 |
+
+**1）被"改"得最多的单个文件是检查器自己。** `scripts/check_evidence.py` 出现在 **339 份**记录的清单里；
+其次是 `README.md`（201 份）、`docs/CYCLE_RUNBOOK.md`（82 份）、
+`benchmarks/results/dashboard/live.html`（61 份）、`benchmarks/results/PERF_TREND.md` 与
+`benchmarks/results/dashboard/dashboard.json`（各 60 份）。**这个仓里"每轮都动一点"的东西，
+不是引擎，而是"记账与看板"这一层。**
+
+**2）500 条路径是 git 永远收不到的。** 432 份记录（占 805 份的一半多）把自己这轮的提案文件
+（`.orchestrator/proposals/<run>/proposals.json`、`agent1.json`）写进了改动清单。
+把这些路径交给 `git check-ignore`，全部命中 `.gitignore:10:.orchestrator/`；
+4042 条不同的路径里有 500 条属于这一类。**也就是说：这份清单不是"提交清单"，
+而是"这一轮碰过的所有东西"，其中相当一部分按设计就不进提交。** 另外，这 500 条里有 **8 条在磁盘上已经不存在**。
+
+**3）`no_gate` 不等于"没改代码"。** 74 份记录的清单里有 `mini_vllm/` 下的文件
+（`server/api_server.py`、`layers/sampler.py`、`utils/detokenizer.py`、`engine/block_manager.py` …）。
+逐份看这 74 份：`decision` 全是 `rejected`、`kind` 全是 `no_gate`、`perf_index` 全是 `1.0`，
+70 多份的 `passed` 是 false，理由写明这是"不在这条计时路径上的正确性落地"或"修一个上一轮引入的回归"。
+**所以 `no_gate` 的准确含义是"这一轮没有烧门禁"，而不是"这一轮没碰引擎"。**
+
+**4）`benchmarks/golden/` 一次都没出现过。** 5534 条记录里没有一条指向 `benchmarks/golden/`——
+这与"golden 从落盘起一个字节没改过"是同一件事的两个证据面（见 §7.104）。
+
+**这条口径抓不到什么。**
+
+1. `changed_files` 是**自述**：我没有拿它跟每一轮的 `git diff` 逐条对账，
+   所以"写了 26 条"不等于"真的改了 26 个文件"，"写了 0 条"也不等于什么都没动。
+2. 805 份是"带 `changed_files` 这个键的 `no_gate.json`"，**没有这个键的更早记录不在样本内**，
+   所以 5534 条是全量记录的下界。
+3. `.orchestrator` 那 500 条只核了 `git check-ignore` 命中与"8 条已不在盘上"，
+   **没有解释为什么清单会写进已经删掉的文件**（可能是先写清单后清理）。
+4. "74 份改了引擎"只按路径前缀判断，我没有读这 74 个 diff 去确认改动是否真的落在
+   `mini_vllm/` 的语义上，也没有确认它们后来是否被别的轮次补上了门禁。
+5. `benchmarks/` 的 3560 条里绝大多数是门禁产物路径，**我没有把它再细分成"产物"与"脚本"**，
+   所以"检查器出现 339 次"是文件级的，不是目录级的。
+6. 前缀统计按第一段路径切分，`README.md` 这类根目录文件被当成一个"前缀"，
+   与目录前缀不可直接比较。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
