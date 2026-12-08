@@ -7333,6 +7333,91 @@ key/value 是 `[3, 2, 8]` 的随机张量。(2) "逐位相同"用 `torch.equal`�
 块边界）没有单独测。(6) fp16 转换的误差只报了一个最大值，没有统计整批 token 的分布，也
 没有对比 bf16。
 
+### 7.158 位置编码与归一化：RoPE 保范数到 9.5e-07，RMSNorm 在 fp16 输入上回吐 fp32
+
+`mini_vllm/layers/rotary_embedding.py`（47 行）与 `mini_vllm/layers/layernorm.py`（56 行）是引擎里
+最短的两个模块，也是归档里唯一"只有传递可达、没有任何测试文件直接 import"的那一类
+（§7.132 只记了可达性，没有量行为）。两个模块都被 28 层反复调用，前者的保范数性质决定
+attention 的 scale 能不能只看 `head_dim`，后者的 dtype 决定解码步会不会在层间被静默升精度。
+
+**静态面。** RoPE 三件东西：`apply_rotary_emb`（`:15-24`）把最后一维劈成两半做旋转
+（`x1*cos - x2*sin`、`x2*cos + x1*sin`）；`RotaryEmbedding`（`:27-42`）在建表时用
+`inv_freq = 1 / base ** (arange(0, dim, 2) / dim)`（`:32`）、`freqs = einsum(positions, inv_freq)`
+（`:34`）、`cache = cat(cos, sin)` 后 `unsqueeze_(1)`（`:35`）；`get_rope` 是 `lru_cache(maxsize=8)`
+的工厂（`:45-47`）。RMSNorm 只有一句数学：`x * rsqrt(mean(x^2, dim=-1) + eps)`（`:12-14`），
+`rms_forward`（`:26-33`）与 `add_rms_forward`（`:35-47`）都先按需升到 fp32 再乘
+`self.weight`（初值全 1，`:21`）。
+
+**RoPE 表：一行 `head_size` 个数，前半是 cos、后半是 sin，平方和恒为 `head_size/2`。**
+`head_size=128`、`max_position=512`、`base=1e6` 建出来的缓存形状是 `[512, 1, 128]`、
+dtype `float32`（与模型 dtype 无关）。`inv_freq` 首项是 `1.0`、末项是 `1.24e-06`
+（`1e6^(-126/128)` 量级），表本身与 `cos(outer(positions, inv_freq))` 逐位相等（最大差 `0.0`）。
+第 0 行前半全为 `1`、后半全为 `0`，所以位置 0 的旋转是**精确恒等**：`rope(positions=0)` 的
+输出与原张量 `torch.equal`。
+
+| 性质 | 测法 | 结果 |
+| --- | --- | --- |
+| 位置 0 恒等 | `torch.equal` 对比输入 | 真（query 与 key 都是） |
+| 保范数 | 旋转前后逐头 L2 范数 | 最大差 `9.54e-07`，相对 `8.77e-08` |
+| 半维规范化 | 整行平方和 | 恒为 `64`（=`head_size/2`） |
+| 旋转公式 | `cat` 写法逐位对比 | 相等 |
+| 半维偏置 | 前半范数与后半范数 | 可以差 `2.41`，不保证两半等范 |
+
+最后一行值得单独记：旋转把能量在**成对维度之间**搬运，所以整头范数不变、两个半维各自的
+范数却可以差很多（实测 `2.41`）。fp16 输入下 `apply_rotary_emb` 返回 fp16，与 fp32 结果转
+fp16 后的最大差是 `0.00167`。
+
+**`get_rope` 的 `lru_cache(maxsize=8)` 是有界的。** 同一组 `(head_size, rotary_dim, max_position, base)`
+连调两次返回同一个对象（`hits=1, misses=1`）；再喂 8 组不同 `base` 之后缓存项数停在 `8`、
+`misses=9`，最初那个对象被淘汰 —— 第 9 个配置会重新建表。全进程只有 1 种模型时这没有
+影响，但它意味着"建表只发生一次"的说法只在 ≤8 种配置下成立。另外两条边界：`rotary_dim`
+小于 `head_size` 时 `:31` 的 `assert` 抛
+`AssertionError: partial rotary embeddings are not supported`；`positions` 取到
+`max_position` 时按索引抛 `IndexError: index 512 is out of bounds for dimension 0 with size 512`，
+不会钳位、也不会回绕到 0。
+
+**RMSNorm 是"只除均方根"，不是 LayerNorm。** 把整行加一个常数后输出会变（`x+3` 与
+`x` 的结果差一个 `3/rms` 项），这一点如果被当成 LayerNorm 去推数值会错。实测输出与手工
+`x / sqrt(mean(x^2)+eps)` 的最大差是 `2.1e-06`；`weight` 全 1 时每行输出范数等于
+`sqrt(hidden_size)`（`64` 维时与 `8.0` 的差在 `4e-06` 以内）。`eps` 是加在**均方**上的：`eps=1.0`、
+输入全 1 时输出 `0.7071`（即 `1/sqrt(2)`），输入全 `1e4` 时输出 `1.0` —— eps 在大值上
+完全不起作用。全零输入在默认 `eps=1e-6` 下输出 0，但 `eps=0.0` 时 `rsqrt(0)` 是 `inf`、
+`0 * inf` 得到 **NaN**：这条路径引擎不会走到（eps 由 config 给正值），但它是唯一能让
+RMSNorm 产出 NaN 的输入。
+
+**残余连接接口返回的是"加过之后的 residual"，逐位等于 `x + residual`。**
+`add_rms_forward`（`:35-47`）在 fp32 下先 `total = x + residual` 再把 `residual` 覆盖成
+`total`，返回 `(norm(total) * weight, total)`；实测返回的第二个张量与 `x + residual`
+`torch.equal` 为真，第一个张量与 `rms_forward(x + residual)` 也逐位相等。也就是说
+"融合的 residual add"只是把加法挪进同一个函数，没有改变任何数值。
+
+**fp16 输入会被静默升成 fp32 输出。** 这是本节最实用的一条：`rms_forward` 在
+`:28-33` 里把 `out` 转回 `orig_dtype`，但紧接着 `return out * self.weight`，而 `weight`
+是 fp32 参数（`:21`），所以 fp16 输入拿到的是 **fp32 输出**（`rms_forward` 与 `forward`
+两个入口都是）。`add_rms_forward` 的 residual 分支反而把 `total` 转回 fp16（`:43`），于是
+同一层里"归一化输出"是 fp32、"新 residual"是 fp16。fp32 模型上这条不生效（`dtype is _f32`
+走的是 `:38-40` 的原地分支），但它意味着**换成 fp16/bf16 权重后，层间张量 dtype 不再由
+输入决定** —— 这正是"降精度"实验必须先验的一件事。
+
+**口径**：(1) 全部数值来自一次性探针，RoPE 用 `head_size=128`、`max_position=512`、
+`base=1e6`（与 Qwen3-0.6B config 同量级），RMSNorm 用 `hidden_size=64`、默认 `eps=1e-6`。
+(2) "保范数"是逐头 `norm(dim=-1)` 的差，不是余弦相似度；相对差按 `|n1-n0|/n0` 的最大值算。
+(3) 表与 `outer` 的对照用 `torch.cos`/`torch.sin` 在 fp32 上现算，逐位比较 `torch.equal` 在
+该对照上未单独打印，打印的是最大差。(4) fp16 实验只把输入转 half，`weight` 仍是 fp32，
+所以"输出 dtype"这一条是模块接口行为，不是完整 fp16 推理的行为。(5) `lru_cache` 的计数
+是 `get_rope.cache_info()` 的直接读数，含本节前面调用留下的命中。(6) `eps=0` 的 NaN 是
+手工构造的非法配置，引擎不会产生它，本节只用它标出唯一会出 NaN 的输入。
+
+**这条口径抓不到什么**：(1) 没有跑真实 0.6B 模型，所以"28 层累积后 RoPE 的 `9.54e-07`
+会不会放大成可见误差"没有端到端证据。(2) 表里的 `base=1e6` 与 config 的 `rope_theta`
+是否一致只按量级对齐，没有读 `qwen3.py` 的取值路径（§7.135 记过 `rope_theta` 差 100 倍，
+但那是配置面）。(3) `maybe_compile` 装饰的两条路径（`:38`、`:26`）在本机没有触发编译，
+编译后的数值一致性未验。(4) RMSNorm 只测了 fp16，bf16 与 fp8 未测；`weight` 不是全 1 时
+输出范数的偏差也没测。(5) 长位置（接近 `max_position`）的表精度只统计了首末两行，中间
+位置的 cos/sin 误差分布没有扫。(6) `apply_rotary_emb` 的 `_chunk`/`_cat` 走的是"半维
+交错"约定，与 HF 的 `rotate_half` 是否逐位一致只按公式对照过，没有与 transformers 的
+实现做交叉验证。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
