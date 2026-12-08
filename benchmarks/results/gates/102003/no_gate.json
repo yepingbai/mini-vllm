@@ -1,0 +1,76 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "accuracy-artifact-census",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "ffa51b23033fb32556a8e507dc38d740710321d1",
+ "baseline": null,
+ "branch": "bench-dev-improved-102003-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/results/gates/102003/no_gate.json",
+  "benchmarks/results/gates/102003/pytest.json",
+  "benchmarks/results/gates/102003/proposals_decision.json",
+  ".orchestrator/proposals/102003/proposals.json",
+  ".orchestrator/proposals/102003/agent1.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "102003",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_approved_perf_variable"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety round: 122 份精度归档件全 12/12 的取值分布与覆盖边界",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "accuracy-artifact-census",
+  "filed": [
+   "accuracy-artifact-census",
+   "accuracy-artifact-census-w2",
+   "accuracy-artifact-census-w3",
+   "accuracy-artifact-census-w4",
+   "accuracy-artifact-census-w5",
+   "accuracy-artifact-census-w6",
+   "accuracy-artifact-census-w7",
+   "accuracy-artifact-census-w8"
+  ],
+  "record": ".orchestrator/proposals/102003/proposals.json"
+ },
+ "reason": "release-safety record: no perf lane is open, so the sole approved variable is a documentation finding and no gate was burned",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/102003/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/094002-r3/proposals_decision.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:accuracy-artifact-census",
+ "tl_approved": true,
+ "tl_proposal_id": "accuracy-artifact-census",
+ "tl_signoff": "SIGNED:102003"
+}

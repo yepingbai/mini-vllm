@@ -3372,6 +3372,39 @@ A18 是这条链上的门禁臂：`:2064` 逐轮重读 `gates/<run>/proposals_de
 4. `approved` 是字符串会崩，是我按代码路径判断的，归档里 0 例，没有可复现的现场。
 5. 313 份缺席里有多少对应"本来就没有提案"（纯 perf 轮），我没去比对 `benchmarks/ledger/*.json` 的 `proposal_id`。
 
+### 7.91 122 份精度归档件全是 12/12：这道门禁在归档里从没红过
+
+`benchmarks/results/gates/*/accuracy.json` 共 122 份，逐项清点下来没有一份是失败的：
+
+| 字段 | 实测 |
+| --- | --- |
+| `exact` / `total` | 122 份全部是 12 / 12 |
+| `passed` | 122 份全部 true |
+| `token_agreement` | 122 份全部 1.0 |
+| `invalid_token_ids` | 122 份全部是空列表（0 个非法 token id） |
+| `mode` | 122 份全部 `exact` |
+| `kind` | 122 份全部 `accuracy` |
+| `golden_sha256` | 122 份同一个前缀 `654aaf2a` |
+| `duration_s` | 122 份都有，最短 `10.474280007183552`，最长 `31.94642959535122` |
+| `git_dirty` | 61 份 false，61 份 true |
+
+也就是说：精度这道门禁在这份归档里只留下过成功记录。12 个用例、全部逐 token 一致、零个非法 id、同一个 golden 指纹——四个维度同时满格，122 次。
+
+`mode` 全为 `exact` 是值得单独提的：`benchmarks/check_accuracy.py` 支持 `--allow-approx` 的宽松口径（`--min-token-agreement` 与 `--min-exact` 只在那个开关下生效），但归档里没有任何一份是宽松模式跑出来的，所以"12/12"这个数没有掺过近似判定。
+
+`git_dirty` 恰好一半一半，是这批文件里唯一有分裂的字段。合入前的临时合并（在本地工作的树上跑）会把工作区标脏，所以 61 份 true 不代表"在脏树上测的不可信"，而是"这 61 次跑在一个带未提交改动的检出上"。它同时也是这批归档件的局限：真正干净的对照只有那 61 份 false。
+
+键集只有两种。常见的那套 18 键（`cases`/`duration_s`/`exact`/`git_branch`/`git_commit`/`git_dirty`/`golden_sha256`/`invalid_token_ids`/`kind`/`mode`/`model`/`model_sha256`/`passed`/`repo`/`schema_version`/`started_at`/`token_agreement`/`total`）覆盖 121 份；唯一例外是 `073351`，它换成 `arms`/`batched`/`batched_passed`/`sequential_passed` 这一组字段，是一次批量与逐条对照的实验，不是常规精度轮。
+
+这条口径抓不到什么：
+
+1. "没红过"只说归档里没红过。精度失败若发生在没烧门禁的轮次，根本不会写出这个文件，所以零失败不能推成"精度从未退化"。
+2. 122 份只覆盖 880 个 gate 目录中的一小部分：多数轮次是文档与归档轮，压根没跑精度。
+3. `golden_sha256` 只是前缀相同，我没逐字比对完整哈希，也没验证它等于 `benchmarks/golden/golden.json` 当前的值（那是 A50 一类臂的事）。
+4. `duration_s` 的最短最长只说明这批跑动在 10 秒到 32 秒之间，不含机器负载信息，不能当性能指标用。
+5. `git_dirty` 是真的布尔还是写入者默认值，我没有对着 git 时间线复核这 61 次检出当时是否真有未提交改动。
+6. 12 个用例具体是哪些、覆盖哪些形状，属于 `cases` 的内容，本文只数了总数没展开。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
