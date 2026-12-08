@@ -3711,6 +3711,79 @@ permissions:
    （`check_evidence.py:143` 的 `A13_BUNDLE_FILES`），本节的六个数字全部落在它的视野之外——
    这也正是它们能一直长下去的原因。
 
+### 7.98 改 `RESULTS` 不会改 `FIG_DIR`：发布脚本的 9 个路径常量在 import 期就算好了，而 conftest 的 autouse 只挡住其中一根
+
+`tests/conftest.py` 一共 55 行、5 个 fixture：4 个是 session 级的 tiny 模型/分词器（`tiny_model` 121 处、
+`prompt_ids` 33 处、`tokenizer` 26 处、`tiny_llama` 7 处被测试函数取用），第 5 个是
+`_no_live_gate_archive`——`autouse=True`、没有测试按名字取它、正文只有 3 行：从
+`scripts` 里 import `prelease_publish`，然后把 `pp.GATES` 指到 `Path("/nonexistent/dsh-tests/gates")`
+（`conftest.py:53-55`）。它的 docstring 说得很清楚：这样做是为了让"门禁跑完但还没写台账"这个中间态
+不至于让某些测试由绿变红。
+
+**1）被改的只有一根路径，而那个模块有 9 根。** `scripts/prelease_publish.py` 的模块级路径常量是：
+
+| 常量 | 行 | 由什么算出 |
+| --- | --- | --- |
+| `ROOT` | `:54` | `Path(__file__).parent.parent` |
+| `LEDGER` | `:62` | `ROOT / "benchmarks" / "ledger"` |
+| `RESULTS` | `:63` | `ROOT / "benchmarks" / "results"` |
+| `DASHBOARD` | `:64` | `RESULTS / "dashboard"` |
+| `VERSIONS` | `:65` | `RESULTS / "versions"` |
+| `GATES` | `:67` | `RESULTS / "gates"` |
+| `PERF_TREND` | `:107` | `RESULTS / "PERF_TREND.md"` |
+| `FIG_DIR` | `:108` | `RESULTS / "figs"` |
+| `REGISTRY_FILES` | `:112` | 两个文件名，路径另由 `RESULTS` 拼 |
+
+`:105-106` 的注释自己写着 "They are anchored at import (like ``DASHBOARD``) so tests that monkeypatch
+``RESULTS`` for the registry do not redirect this check"——**这句话是给读者看的，也是本节要实测的**。
+把 `RESULTS` 换掉之后，其余常量纹丝不动：
+
+```
+>>> pp.RESULTS = Path('/tmp/x/results')
+>>> pp.FIG_DIR
+.../benchmarks/results/figs
+>>> pp.DASHBOARD
+.../benchmarks/results/dashboard
+```
+
+`DASHBOARD`、`VERSIONS`、`GATES`、`PERF_TREND`、`FIG_DIR` 五个仍然指向真实归档。所以要"把发布脚本
+挪到临时目录"，改一个根是不够的，必须逐个 `setattr`。
+
+**2）测试确实是逐个 `setattr` 的。** 在 `tests/` 里数 `monkeypatch.setattr(pp, "<常量>", ...)`：
+`LEDGER` 15 处、`GATES` 12 处、`VERSIONS` 7 处、`RESULTS` 1 处、`DASHBOARD` 1 处、`PERF_TREND` 1 处、
+`FIG_DIR` **0 处**、`ROOT` **0 处**，分散在 12 个测试文件里。`FIG_DIR` 与 `ROOT` 一次都没被替换过——
+它们要么用不到，要么由调用它们的测试间接避开。
+
+**3）Autouse 的真正作用是把"全局默认"从真实目录挪开，而不是替所有测试做隔离。** 因为
+`_no_live_gate_archive` 会先跑（autouse 在 session 内每个用例前执行），任何忘了 patch `GATES` 的
+测试都会读到一个不存在的目录，于是走 `unrecorded_gate_dir` 的"空归档"分支，而不是真实那 890 个
+门禁目录。这是一次**故意让测试失去输入**的选择，而不是一次隔离：真实归档的行为（比如"门禁目录
+存在但没有台账行"这个 guard 本体）只能由自己建归档再 re-patch `GATES` 的测试来覆盖，docstring 最后
+一句说的正是这件事。
+
+**4）5 个 fixture 与 4490 个用例的比例说明这套测试几乎不用夹具。** 4 个 session 级夹具合计被
+187 个测试函数引用（121 + 33 + 26 + 7），其余约 4100 个用例都自带 `tmp_path` 自己造假仓库。
+这与 §7.72 的结论一致：`tests/` 的主体是"造一个假归档再喂给某个 arm"的测试，不是共享夹具的
+集成测试——所以 conftest 才只有 55 行，而且唯一一个 autouse 夹具是为了**挡住真实数据**。
+
+**这条口径抓不到什么。**
+
+1. 我没有证明任何测试真的会写真实归档。`pp.main()` 被 5 处调用（`tests/test_ledger_integrity.py:133`、
+   `tests/test_prelease_check.py:131`、`:138`、`:251`、`:255`），其中 `test_prelease_check.py` 只在
+   `:45` 换 `DASHBOARD`、`:59` 换 `RESULTS`；`main()` 若在写完 `FIG_DIR` 之前就退出，真实 figs 不会
+   被碰。要断定"安全"，得逐条走 `main()` 的控制流，本节没做。
+2. `setattr` 计数是文本匹配（`monkeypatch.setattr(pp, "..."`），用 `pytest.MonkeyPatch()` 手动构造、
+   或用 `unittest.mock.patch` 的替换不会计入；12 这个文件数因此是下界。
+3. "9 个路径常量"只数了 `prelease_publish.py`。`record_ledger.py`、`check_evidence.py`、
+   `cycle_guard.py` 各自的 import 期常量没有进入本节的分母，它们的 autouse 保护面是另一张图。
+4. 我实测的那段 `>>>` 是在 python 3.11 的交互里换 `pp.RESULTS` 后立刻读五个常量，能证明"派生常量
+   不跟随"；但它不证明有人在生产路径上这么干过——这只是一条**关于模块形状**的事实。
+5. `:105-106` 的注释与本节结论方向一致，但注释只管 `PERF_TREND`（它说 "do not redirect this check"）。
+   我把同一性质推广到 `FIG_DIR`/`DASHBOARD`/`VERSIONS`/`GATES`，依据是同一个 import 期赋值模式，
+   不是注释的原话。
+6. 这个 autouse 夹具只有 1 个模块的效果。任何在 `conftest` 之后才 import `prelease_publish` 的路径
+   （例如子进程里跑的脚本）都不受它影响——`pytest` 起子进程跑脚本的测试若存在，隔离就断了。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
