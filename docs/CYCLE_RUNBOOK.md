@@ -5010,6 +5010,77 @@ candidate 仓库的 `.git/worktrees` 下。
 6. 0 个 `/tmp/prelease-*` 只说明此刻没有：进程被 `SIGKILL` 时 `with` 同样不执行清理，只是
    没有观察到这样的残留。
 
+### 7.122 4490 个用例里只有 7 种判定写法：9980 条 assert、57 个零断言测试、20 个连 raises 都没有
+
+一句话结论：测试数量（§7.115 的 4490 个 node id）不等于检查数量。对整个 `tests/` 做一次
+AST 普查，`assert` 语句 9980 条、`pytest.raises` 152 处，但确有 57 个 `test_*` 函数体内一条
+`assert` 都没有，其中 20 个连 `pytest.raises` 也没用——它们靠另外五种写法判定。
+
+**七种判定写法与出现次数。** 这里只数"能让用例失败"的构造，不含注释与文档字符串：
+
+| 写法 | 出现次数 | 备注 |
+| --- | --- | --- |
+| `assert` 语句 | 9980 | 全部落在 `tests/` 的 430 个含测试函数的模块里 |
+| `pytest.raises` | 152 | 上下文管理器，通常与 `assert` 同函数共存 |
+| `raise AssertionError` | 26 | 手工构造，`except` 分支里用得多 |
+| `torch.testing.assert_close` | 8 | 张量比对，不被 `assert` 计数覆盖 |
+| `pytest.fail` | 6 | 其中 3 处是 `monkeypatch` 哨兵，正常路径永远不执行 |
+| `pytest.warns` | 1 | `tests/test_benchmarks.py:229` |
+| unittest 风格（`assertEqual` 等） | 0 | 整个 `tests/` 没有用到 |
+
+**每个测试函数的断言条数分布。** 4271 个 `test_*` 函数（4490 个 node id 去掉 219 个参数化
+展开），均值每条函数 2.34 条、每个 id 2.22 条：
+
+| 断言条数 | 0 | 1 | 2 | 3 | 4 | 5 | 6 及以上 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 函数个数 | 57 | 643 | 2439 | 622 | 266 | 134 | 110 |
+
+中位数是 2，众数也是 2；单函数最多的是 `tests/test_scheduler_tail_preempt.py:39` 的
+`test_kv_exhaustion_evicts_the_running_tail_not_the_requesting_head`，22 条。按模块看，
+断言最多的是 `tests/test_check_evidence_ledger.py`（50 个函数 / 186 条），单函数密度最高的
+也是它（3.72 条）；密度最低的是 `tests/test_platform_cgroup.py`（16 个函数 / 15 条，0.94 条），
+而它恰恰是断言助手最密集的模块：`_assert_available`（`:28`）被调用 7 次、体内自带 3 条断言。
+
+**20 个既无 `assert` 又无 `pytest.raises` 的函数，判定是怎么发生的。** 这一栏必须读函数体
+才能填，不能靠 AST 计数：
+
+| 判定方式 | 个数 | 例子 |
+| --- | --- | --- |
+| 调用具名断言助手 | 8 | `assert_refused`（`:76`，体内 6 条）、`_assert_available`（4 个用例）、`_assert_reported`（`:61`，3 个用例） |
+| 调用自带断言的场景函数 | 4 | `tests/test_async_engine.py` 的 4 个用例交给 `close_after_admission` 等，体内分别 7/4/4/5 条 |
+| `raise AssertionError` 手工判定 | 4 | `tests/test_gate_pass_split.py:112`、`tests/test_loader_packed_orphan.py:82`、`tests/test_sampler_seed.py:83` 与 `:98` |
+| `torch.testing.assert_close` | 1 | `tests/test_attention_ragged_decode.py:168` |
+| `pytest.warns` | 1 | `tests/test_benchmarks.py:229` |
+| `pytest.fail` | 1 | `tests/test_gate_registry.py:284` |
+| 只要求"不抛异常" | 1 | `tests/test_loader_packed_orphan.py:110`，注释写着 `must not raise` |
+
+也就是说：4490 个 id 里有 1 个没有正向检查，它的失败条件只是"抛了异常"；另有 37 个函数
+用 `pytest.raises` 取代断言（57 减 20），检查的是"必须抛"而不是"值等于什么"。
+
+**三个可以直接引用的判定。**
+
+- `assert` 密度低不等于检查少：`tests/test_platform_cgroup.py` 的 0.94 条是全库最低，但 4 个
+  零断言用例全部把判定交给同一个助手，助手里有 3 条断言。
+- 三种"零断言"文件不是漏测，而是非测试模块：`tests/__init__.py`、`tests/conftest.py`、
+  `tests/tiny_model.py`，与 §7.115 数出的 3 个零用例文件是同一份名单。
+- `pytest.fail` 的 6 处里有 3 处是 `monkeypatch` 哨兵（例如
+  `tests/test_cycle_guard_start_exit.py:77` 的 `lambda *a: pytest.fail("cut a branch")`），
+  它们的用途是"这段代码不该被调用"，不计入实际判定次数。
+
+**这条口径抓不到什么。**
+
+1. 只数语句与调用构造，不判断断言是否**有意义**：`assert x is not None` 与
+   `assert x == expected` 都算 1 条，强度差别读不出来。
+2. `assert` 是 Python 语句，`python -O` 会整段删除；本节不做"解释器是否带 `-O`"的判断，只
+   记录源码里的静态数量。
+3. 参数化把 node id 放大但不会放大断言：219 个额外 id 与它们所属的函数共用同一份断言，
+   所以"每个 id 2.22 条"是按 id 摊薄后的下界。
+4. 助手体内的断言只算在助手定义处（46 个非测试函数里合计 127 条，其中一部分是测试函数内部
+   定义的嵌套助手，已被父函数计入），因此模块级"断言总数"不能与"用例数"直接相除当密度。
+5. 20 个函数的分类依赖读函数体：一个用例若通过 `pytest.warns` 之外的间接封装判定（例如把
+   回调交给第三方库），AST 与人工都可能归到"只要求不抛异常"那一栏。
+6. 本节只覆盖 `tests/` 目录，`docs/` 里引用的测试名、以及 `benchmarks/` 下的基准脚本不在内。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
