@@ -8490,6 +8490,130 @@ cgroup v1 或 hybrid 下返回空串、整段被跳过，本机没有 v1 环境�
 （`:271-280`）的占用是否逐字节相符；(6) 没测 `max_num_batched_tokens` 与块数的关系，
 "池子够不够跑满一个批"不在本节范围内。
 
+### 7.170 三个平台环境变量是三种解析规则：`MINI_VLLM_DEVICE` 原样透传、`MINI_VLLM_ATTN` 小写后白名单、`MINI_VLLM_COMPILE` 按词表当布尔
+
+`mini_vllm/platform.py` 只读三个环境变量，却用了三种互不相同的解析方式：设备字符串原样返回、
+attention 后端先小写再对白名单、compile 开关把小写后的字符串当词表查布尔。差别不是风格问题——
+前两个的返回值会一路传到 torch 和张量分支上，所以"写错了"在这三层里的表现完全不同。
+
+**第一件事实：设备解析是三层优先级，前两层都不做任何校验。** `resolve_device()`
+（`mini_vllm/platform.py:12-19`）先看显式参数（`:14-15`，只把 `AUTO` 这一种取值当"没指定"，其余原样返回），
+再看 `MINI_VLLM_DEVICE`（`:16-18`，有值就原样返回），最后才问 `torch.cuda.is_available()`（`:19`）。
+`Config.__post_init__` 在 `mini_vllm/config.py:74` 无条件调它，所以引擎里的 `config.device` 就是这里的返回值：
+
+| 传入 `device` | `MINI_VLLM_DEVICE` | 返回 |
+| --- | --- | --- |
+| `auto` | 未设 | `cpu` |
+| `auto` | `cpu` | `cpu` |
+| `auto` | `CUDA` | `CUDA` |
+| `AUTO` | `cuda` | `cuda` |
+| `cpu` | `cuda` | `cpu` |
+| 空串 | `xpu` | `xpu` |
+| 空串 | 未设 | `cpu` |
+| `cuda:1` | `cpu` | `cuda:1` |
+| `cuda` | `cpu` | `cuda` |
+
+表里第三、四行是同一件事的两面：`AUTO` 被当成"没指定"（`:14` 先小写再比），而 `CUDA` 被原样透传，
+大小写在返回值里保留。第六行说明空串也算"没指定"（`device and ...` 的短路），于是落到环境变量。
+
+**第二件事实：原样透传的后果是错误发生在很远的地方，而且大写和小写报的不是同一个错。** 在只有 CPU 的
+机器上把 `MINI_VLLM_DEVICE` 设成 `cuda`，引擎构造到 `ModelRunner` 里才炸，报
+`AssertionError: Torch not compiled with CUDA enabled`；设成 `CUDA` 则更早一点，torch 解析设备字符串时
+报 `RuntimeError: Expected one of cpu, cuda, ipu, ...`。列成表（同一台 CPU 机器，tiny 模型）：
+
+| 场景 | 结果 |
+| --- | --- |
+| 默认设备、环境变量未设 | `config.device=cpu`、`backend=naive`、`generate` 出 `[123, 1]` |
+| 默认设备、`MINI_VLLM_DEVICE=cpu` | 同上 |
+| 默认设备、`MINI_VLLM_DEVICE=cuda` | 构造期 `AssertionError: Torch not compiled with CUDA enabled` |
+| 默认设备、`MINI_VLLM_DEVICE=CUDA` | 构造期 `RuntimeError: Expected one of cpu, cuda, ...` |
+| `device="cpu"`、`MINI_VLLM_DEVICE=cuda` | `config.device=cpu`，正常出 `[123, 1]` |
+| `device="auto"`、`MINI_VLLM_DEVICE=cuda` | 与"默认设备"同一条 `AssertionError` |
+
+所以"显式参数赢环境变量"只对显式非 `auto` 成立：传 `auto` 等于没传。
+
+**第三件事实：`is_cuda()` 是大小写敏感的 `startswith`，不是设备相等判断。**
+`:22-23` 只有一行 `str(device).startswith("cuda")`，于是 `cudafoo` 算 CUDA、`CUDA` 不算：
+
+| 输入 | `is_cuda()` |
+| --- | --- |
+| `cuda` | True |
+| `cuda:0` | True |
+| `cudafoo` | True |
+| `CUDA` | False |
+| `cpu` | False |
+| 空串 | False |
+| `xpu` | False |
+
+把它和第一件事实连起来看：`MINI_VLLM_DEVICE=CUDA` 既让 `is_cuda()` 为假（不会走任何 CUDA 分支），
+又把 `CUDA` 这个字符串交给了 torch（torch 不认），两层判断的不一致就是这么来的。
+
+**第四件事实：attention 后端先小写再查白名单，白名单内不检查可用性，名单外一律抛错（空串也算名单外）。**
+`attention_backend()`（`:50-59`）读 `MINI_VLLM_ATTN`（默认 `auto`）后立刻 `.lower()`（`:52`），
+`flash`/`naive` 直接返回（`:53-54`），其余非 `auto` 抛 `ValueError`（`:55-56`），只有 `auto` 才会去看
+设备与 `flash_attn` 能不能导入（`:57-59`）。本机 `flash_attn_available()` 是 False：
+
+| `MINI_VLLM_ATTN` | 传 `device` | 返回 |
+| --- | --- | --- |
+| 未设 | `cpu` | `naive` |
+| 未设 | `cuda` | `naive`（导入不到 flash_attn，`auto` 也退朴素） |
+| `auto` | `cuda` | `naive` |
+| `FLASH` | `cpu` | `flash`（小写后命中白名单，不检查设备也不检查可用性） |
+| `Naive` | `cuda` | `naive` |
+| `bogus` | `cpu` | `ValueError: unknown MINI_VLLM_ATTN='bogus'` |
+| 空串 | `cpu` | `ValueError: unknown MINI_VLLM_ATTN=''` |
+| ` flash`（前导空格） | `cpu` | `ValueError: unknown MINI_VLLM_ATTN=' flash'` |
+
+**第五件事实：强制 `flash` 在 CPU 上对输出没有任何影响，却能在构造期拦下一个块长约束。** 拿到
+`backend="flash"` 之后，真正走不走 flash 是 `mini_vllm/layers/attention.py:414` 一句话决定的：
+`self.backend == "flash" and q.is_cuda and (cache_ready or context.is_prefill)`——CPU 上 `q.is_cuda` 为假，
+于是即使 `backend` 是 `flash` 也仍然走 `:416-419` 的朴素路径。实测块长 256 时
+`MINI_VLLM_ATTN=flash` 与不设它出**完全相同的两个 token**（`[123, 1]`）。但同一件事在
+`mini_vllm/engine/model_runner.py:102-104` 有一个与设备无关的前置检查：只要 `backend == "flash"`
+就要求 `kvcache_block_size % 256 == 0`，否则构造期直接
+`ValueError: the flash-attn paged backend requires kvcache_block_size % 256 == 0`：
+
+| `MINI_VLLM_ATTN` | 块长 | 构造 | 输出 |
+| --- | --- | --- | --- |
+| 未设 | 256 | `naive` | `[123, 1]` |
+| 未设 | 4 | `naive` | `[123, 1]` |
+| `flash` | 256 | `flash` | `[123, 1]`（与不设逐 token 相同） |
+| `flash` | 4 | `ValueError`：块长必须是 256 的倍数 | — |
+| `naive` | 256 | `naive` | `[123, 1]` |
+
+也就是说"这个开关只在 GPU 上影响计算"这句话对**运行时**成立，对**构造期**不成立：它还能让一台
+CPU 机器因为块长 4 而启动失败。
+
+**第六件事实：compile 开关把字符串当词表查布尔，未设时才回落到 GPU 探测。**
+`compile_enabled()`（`:116-121`）对 `MINI_VLLM_COMPILE` 做 `.lower()` 后比四个词（`:118`），
+未设才返回 `torch.cuda.is_available()`（`:121`）：
+
+| `MINI_VLLM_COMPILE` | 返回 |
+| --- | --- |
+| 未设 | False（本机 `cuda.is_available()` 为 False） |
+| `1` / `true` / `TRUE` / `yes` / `on` | True |
+| `0` / `false` / `no` / `off` / 空串 / ` yes `（带空格） / `2` | False |
+
+注意空串与带空格的值都落进 False 而不是"未设"，所以 `MINI_VLLM_COMPILE=` 与不设它不是同一条路径
+（前者跳过 GPU 探测）。这个函数唯一的消费者是 `maybe_compile()`（`:124-137`）：关闭时返回**原函数
+本体**（实测 `maybe_compile(f) is f` 为 True），开启时返回包装对象（`is f` 变 False，类型仍是
+`function`）。所以"关掉编译"没有额外包装层，热路径上不会多一次函数调用。
+
+**口径**：(1) 全部在 CPU 机器上测，`torch.cuda.is_available()` 为 False、`flash_attn_available()` 为 False，
+"flash 真能跑"的那条路径没有环境可验证；(2) 引擎实验固定 tiny 模型、`num_kvcache_blocks=4`
+（块长 4 的那组是 8）、`max_model_len=16`、`max_tokens=2`，因此"输出相同"只等于两个 token 相同；
+(3) 环境变量在每个场景前清空再按需设置，同一进程内先 `importlib.reload` 平台模块再读；
+(4) `is_cuda` 的输入是手写字符串，不是从 torch 设备对象转出来的；(5) 每个引擎实验之间都调用了
+`exit()`，块池与后台线程不会跨场景复用；(6) 词表测试逐值独立设置，没有并发修改环境变量。
+
+**这条口径抓不到什么**：(1) 没有 GPU，也没有 `flash_attn`，"`auto` 在真 CUDA 机器上给 `flash`"只按代码
+引用、未实测；(2) `flash` 后端在 CPU 上被 `q.is_cuda` 挡住只验证了块长 256 的一例，其它块长组合与
+decode 步的分支没有逐项对照；(3) 没有测 `MINI_VLLM_DEVICE` 指向 `xpu`/`mps` 等真实存在但本机没有的
+后端时 torch 会不会接受（表里 `xpu` 只测到 `resolve_device` 的返回值，没建引擎）；(4) compile 开启后
+`torch.compile` 是否真的编译成功、会不会静默回落，`maybe_compile` 的 `except Exception`（`:132-133`）
+没有被触发；(5) 没测这些环境变量在 `AsyncLLMEngine` 与 API server 多进程路径下的读取时机（是否每个
+worker 各读一次）；(6) `prefill_threads()` 的 `MINI_VLLM_PREFILL_THREADS` 不在本节，它属于线程池口径。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
