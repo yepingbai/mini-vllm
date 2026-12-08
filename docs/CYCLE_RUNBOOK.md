@@ -10722,6 +10722,101 @@ allocator 与缓存行弄热——cut B 的整体时间因此比 cut A 低约 15
 代价没测；(6) 单个模型（Qwen3-0.6B），28 层的图构建代价没有随层数扫描。
 
 
+### 7.201 `MINI_VLLM_COMPILE=1` 在缺 `Python.h` 的机器上 2.6 秒就把引擎打死：装饰只花 0.9 ms 不编译，编译发生在第一次调用，而 `maybe_compile` 的 `except` 永远看不到它
+
+全仓 5 个 `@maybe_compile` 装饰点：`mini_vllm/layers/sampler.py:108`、`mini_vllm/layers/rotary_embedding.py:38`、
+`mini_vllm/layers/layernorm.py:26`、`:35`、`mini_vllm/layers/activation.py:16`。开关本身只有一个消费者
+（`mini_vllm/platform.py:116-121` 的 `compile_enabled()` 读 `MINI_VLLM_COMPILE`），
+`benchmarks/`、`scripts/`、CI 工作流里 0 处设置它——门禁从不开这个开关，所以它的行为一直只由代码决定。
+
+**第一件事实：装饰时不编译，所以 `maybe_compile` 的 `try/except` 保护不了任何东西。**
+`maybe_compile`（`mini_vllm/platform.py:124-137`）在开关打开时做的是
+`return torch.compile(f, dynamic=dynamic)`（`:131`），外面裹着 `try/except Exception: return f`（`:130-133`）。
+实测这一步只要 904.7 µs，返回的是 `builtins.function`（`is f` 为 False、带 `__wrapped__`），
+**没有任何编译产物**；真正的编译在第一次调用时才发生。于是第一次调用直接抛出：
+
+| 观测 | 实测值 |
+| --- | --- |
+| `maybe_compile(f)` 装饰耗时 | 904.7 µs |
+| 第一次调用到失败 | 1210.0 ms |
+| 异常类型 | `torch._inductor.exc.InductorError` |
+| 异常文本最后一行 | `CppCompileError: C++ compile error` |
+| 失败根因（`g++` 的输出） | `fatal error: Python.h: No such file or directory` |
+| 本机 `/usr/include/python3.11/Python.h` | 不存在（`python3-config` 也不存在） |
+
+inductor 在编译前自己就警告过 `Can't find Python.h in /usr/include/python3.11`，随后仍然去调 `g++`，
+编译失败被包成 `InductorError` 抛回调用方。`maybe_compile` 的 `except` 在装饰那一刻就已经执行完了，
+所以它拦不到这一次失败——异常被完整地抛到业务代码里。
+
+**第二件事实：真实引擎在这个开关下起不来，死在 warmup 的第二个 RMSNorm，不是 import。**
+用门禁同款配置（CPU、fp32、`enforce_eager=True`、`num_kvcache_blocks=64`）构造 `LLMEngine`，
+环境变量设 `MINI_VLLM_COMPILE=1`：
+
+| 观测 | 实测值 |
+| --- | --- |
+| 构造到抛异常 | 2.6 s |
+| 异常类型 | `torch._inductor.exc.InductorError` |
+| 栈底 mini_vllm 帧 | `engine/model_runner.py:679` → `:717` → `models/qwen3.py:173` → `:148` → `:126` → `layers/layernorm.py:55` |
+| dynamo `calls_captured` | 6 |
+| 异常文本里 mini_vllm 的帧数 | 0（`platform.py:130-133` 完全没参与） |
+
+`layernorm.py:55` 就是 `RMSNorm.forward` 里 `return self.rms_forward(x)` 那一行，被装饰的是
+`rms_forward`（`:26-27`）。也就是说：`import mini_vllm` 成功、`Config` 校验成功、模型权重加载成功，
+一直到第一次 prefill 的前向里才炸。对用户来说这不是"慢"，是"启动不了"，而且错误信息里没有
+`mini_vllm` 的任何一行，只有 `CppCompileError`。
+
+**第三件事实：把 backend 换成 `eager`（不需要 C++ 工具链）同一张图能跑，但更慢，逐位相同。**
+同一个 `maybe_compile(f)` 用 `torch.compile(f, backend="eager")` 走通：
+
+| 观测 | `backend="eager"` | 普通函数 |
+| --- | --- | --- |
+| 第一次调用 | 88.84 ms（dynamo 抓图） | — |
+| 稳态中位（512×1024 乘法，20 次） | 0.0346 ms | 0.0208 ms |
+| 与普通函数逐位相同 | True | — |
+
+即"编译"这一层本身（dynamo 抓图 + 每次调用的 guard）在这台 CPU 上是 1.66 倍的净开销，
+真正可能带来收益的只有 inductor 的代码生成，而它恰好是本机跑不了的那一段。
+
+**第四件事实：即使工具链齐全，这个开关在这套形状上也会把图打碎并被 dynamo 放弃。**
+把 backend 猴补成 `eager` 后跑完整生成（8 条 128 token 提示、16 步、`temperature=0.7`）：
+
+| 观测 | 实测值 |
+| --- | --- |
+| 15 个解码步内的 `calls_captured` | 190 |
+| `unique_graphs` | 29 |
+| 撞上 `config.recompile_limit (8)` 的函数 | `layernorm.py:26` 的 `rms_forward` |
+| dynamo 给出的重编译原因 | `tensor 'x' size mismatch at index 1. expected 16, actual 8` |
+| 解码步 wall（15 步） | 4.95 s；同机 baseline 4.04 s |
+| decode `forward_ms` 中位（编译 / baseline） | 130.87 / 140.66，但两边 min 是 125.78 / 121.82 |
+
+最后一行是本节唯一"分不出方向"的数：中位数说编译快 7%，最小值说编译慢 3%，两个统计量方向相反，
+所以这里不下"编译更快/更慢"的结论。**能确定的是图被打碎了**：4 个逐层装饰函数在"预填 1024 token /
+解码 8 行"两种形状之间来回，29 个唯一图、每个函数 8 个变体就被 dynamo 放弃特化，退回到
+逐次 eager 执行——而这些图的编译代价在工具链齐全的机器上是每秒级的前置成本。
+
+**口径**：(1) 本机 AMD EPYC 7K62、`torch 2.15.0+cpu`、python 3.11、16 线程、fp32、CPU-only；
+(2) 缺 `Python.h` 是本机事实（`/usr/include/python3.11/Python.h` 不存在、`python3-config` 不在 PATH），
+不是仓库行为；(3) 引擎配置在门禁配置上改了 `num_kvcache_blocks=64`（门禁 256），其余
+`max_model_len=2048`、`max_num_seqs=16`、`max_num_batched_tokens=2048`、`kvcache_block_size=32`、
+`enforce_eager=True`、`enable_prefix_caching=True` 与 `benchmarks/bench_gate.py:226-229` 一致；
+(4) 第四件事实的 backend 猴补发生在 `import mini_vllm` 之前，替换的是 `torch.compile` 本体，
+仓库代码一字未改；编译/延迟数据来自 `LLMEngine(trace=...)` 回调里已有的 `forward_ms` 字段；
+(5) A/B 是两次独立进程（编译 3.2 s 构造 + 4.95 s 生成；baseline 1.5 s + 4.04 s），
+不是同进程交替，所以上表只报各自的中位与最小值，不报比值；(6) 失败那两次的 `calls_captured=6`
+包含 warmup 里已经抓到的图，不是"6 个函数"。
+
+**这条口径抓不到什么**：(1) 没有一台能编译的机器：`Python.h` 补齐后 inductor 的代码生成到底值不值得开、
+在 28 层上会不会有 1.03 倍的门禁级收益，本节一个数都没有；(2) 没有 GPU：`maybe_compile` 在 CUDA 上
+默认就是开的（`compile_enabled()` 在没有环境变量时返回 `torch.cuda.is_available()`），
+GPU 上的首步编译时间、CUDA graph 与 dynamo 的交互、以及 `capture_cudagraph` 是否会和编译后的图冲突都没测；
+(3) 第四件事实用的是 `backend="eager"`，它的稳态时间不能当成 inductor 的稳态时间；
+(4) 只测了 `rms_forward` 的 `recompile_limit` 现象，另外 4 个装饰点（`add_rms_forward`、
+`SiluAndMul`、`apply_rotary`、`Sampler.forward`）各自的图数与重编译次数没有分开统计；
+(5) 没有测 `dynamic=True` 的路径（`maybe_compile(fn, dynamic=True)` 在仓里 0 个调用点），
+所以"打碎图"是否与默认 `dynamic=False` 有关没有对照；(6) 失败路径只在"启动 warmup"这一处复现，
+引擎跑到一半再打开开关（改环境变量）不可行，因为装饰在 import 时就固定了。
+
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
