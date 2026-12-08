@@ -7836,6 +7836,116 @@ ban（`ban_ids` 的实际来源）与 `prepare_seeds` 的步混合只按代码�
 (5) 没有测 `float16`/`bfloat16` logits，而 `:123` 的 `.float()` 对这两种 dtype 不是恒等变换；
 (6) `_seeded_multinomial` 里逐行建生成器的开销没有量，本节只说它对结果的影响，不说它的成本。
 
+### 7.164 Config 在构造期悄悄改两个值、拒掉 14 类输入，dtype 的两条来源共用四项白名单，token id 上界会被分词器收窄
+
+前面几节量的都是"跑起来之后"的行为，这一节量"还没跑之前"：`mini_vllm/config.py` 的
+`Config.__post_init__`（`:45-108`）是一个会**改写输入**的构造函数，而 `token_id_upper_bound`
+（`:163-189`）是请求入口上的一道收窄。两件事都没有单独的文档页，行为只能从代码和实测里读出来。
+
+**静态面：先改写，再校验，最后解析 dtype。** `__post_init__` 的顺序是：目录存在性（`:46-47`）→
+三个范围检查（`:48-50`、`:59-63`）→ `max_num_batched_tokens` 抬到块长（`:69-73`）→
+`resolve_device` 与 `AutoConfig`（`:75-76`）→ `max_model_len` 取 `min(请求值, max_position_embeddings)`
+（`:78-83`）→ `max_model_len`/`max_num_seqs`/`num_kvcache_blocks` 三个检查（`:88-110`）→
+`min_blocks` 复查（`:111-118`）→ `_resolve_dtype`（`:120`）→ `served_model_name` 取目录名
+（`:121-122`）。要点是**改写发生在校验之前**，所以错误消息里报的是改写后的值。
+
+**第一件事实：两个字段会被静默改写，方向都是单向的。** 实测（tiny 检查点，
+`max_position_embeddings` 是 256）：
+
+| 传入 | 构造后的值 | 说明 |
+| --- | --- | --- |
+| `max_num_batched_tokens=4, kvcache_block_size=256` | 256 | 被抬到块长，不报错 |
+| `max_num_batched_tokens=4, kvcache_block_size=1` | 4 | 不小于块长时原样保留 |
+| `max_model_len=100` | 100 | 小于上限时原样保留 |
+| `max_model_len=100000` | 256 | 被压到 `max_position_embeddings`，不报错 |
+| 不传 `max_model_len` | 256 | 默认就是上限 |
+| 不传 `max_num_batched_tokens` | 16384 | 默认值远大于块长，不被改写 |
+
+也就是说 CLI 上把 `max_model_len` 写到十万，得到的是 256，**没有任何输出提示它被压过**；
+把 `max_num_batched_tokens` 写到比块长还小，得到的是块长。两个方向的改写都不写日志。
+
+**第二件事实：14 类输入一律 `ValueError`，消息里带字段名。** 逐条构造：
+
+| 输入 | 消息主干 |
+| --- | --- |
+| 模型路径不是目录 | `model must be a local directory, got: ...` |
+| `kvcache_block_size=0` | `kvcache_block_size must be positive` |
+| `tensor_parallel_size` 取 0 或 9 | `tensor_parallel_size must be in [1, 8]` |
+| `gpu_memory_utilization` 取 0 | `gpu_memory_utilization must be in (0, 1], got 0.0` |
+| 同上取 1.5 | 同上，`got 1.5` |
+| 同上取 NaN | 同上，`got nan`（同一个比较顺手挡住 NaN） |
+| `max_model_len=0` | `max_model_len must be positive, got 0` |
+| `max_model_len=-5` | 同上，`got -5` |
+| `max_num_seqs=0` | `max_num_seqs must be positive, got 0` |
+| `num_kvcache_blocks=-2` | `num_kvcache_blocks must be -1 or >= 0, got -2` |
+| 块长 64 且 `num_kvcache_blocks=1` | `cannot hold a single sequence of max_model_len=256 tokens at kvcache_block_size=64 (needs at least 4 blocks)` |
+| `dtype="int8"` | `unsupported dtype: 'int8'` |
+| `dtype="bogus"` | `unsupported dtype: 'bogus'` |
+| `dtype=torch.int8` | `unsupported dtype from dtype: torch.int8 (mini-vllm can only run ...)` |
+
+`num_kvcache_blocks` 的 0 与 -1 都不进 `min_blocks` 复查（`:111` 的条件是 `0 < n < min_blocks`），
+实测块长 64、`max_model_len` 256（`min_blocks` 为 4）时 0、-1、4、5 四个取值全部构造成功，
+只有 1 被拒。这与 `:96-98` 的注释一致：0 是"按 `max_model_len` 精确开池"，-1 是"按可用内存开池"。
+
+**第三件事实：dtype 的三条来源共用一张四项白名单，但挡在哪一层不一样。** `_resolve_dtype`
+（`:127-160`）先按来源取 dtype（字符串走 `_STR_DTYPE_TO_TORCH` 五点表 `:11-17`，`torch.dtype`
+原样，`"auto"` 走检查点 `_checkpoint_dtype` `:158-160`），再用 `_RUNTIME_DTYPES`
+（`:27`）复查。实测 9 个取值全部被接受：6 个字符串拼写（`auto`/`float16`/`half`/`bfloat16`/`float`/`float32`）
+与 3 个 `torch.dtype` 直传（`float64`/`float32`/`float16`）——注意 **`float64` 在白名单里**，
+所以 `Config` 会放行一个 fp64 引擎配置，`:27` 的注释只说"必须是浮点"，没说"必须是推理常用的三种"。
+字符串 `"int8"` 在拼写表就被挡下，`torch.int8` 才走到白名单消息，所以同一种意图有两条不同文案。
+
+检查点声明的那条来源同样过白名单，且消息里点名路径：
+
+| `config.json` 的 `dtype` | `dtype="auto"` 的结果 |
+| --- | --- |
+| `"float16"` | 接受，解析成 `torch.float16` |
+| `"int8"` | `ValueError: unsupported dtype from checkpoint '<路径>': torch.int8` |
+| `"float8_e4m3fn"` | `ValueError: ... torch.float8_e4m3fn` |
+| 缺失 | 接受，回落 `torch.float32` |
+
+**第四件事实：`token_id_upper_bound` 把上界收到分词器长度，收窄后引擎的报错会跟着变。**
+`:163-189` 的逻辑是"取 `vocab_size` 与 `len(tokenizer)` 的较小者"，且分词器不可丈量时保留原上界。
+纯函数层的六种输入：
+
+| `vocab_size` | 分词器 | 返回 |
+| --- | --- | --- |
+| 128 | `None` | 128 |
+| 128 | `len` 返回 100 | 100 |
+| 128 | `len` 返回 128 | 128 |
+| 128 | `len` 返回 200 | 128 |
+| 128 | `len` 返回 0 | 128（0 不算收窄） |
+| 128 | `len` 抛 `TypeError` | 128 |
+
+引擎侧（`llm_engine.py:99` 调用、`:100-104` 报错）用同一个 tiny 模型实测：真实分词器长度 128 时
+`[0, 1, 127]` 被接受、`[0, 1, 128]` 报 `prompt token id 128 is outside the model vocabulary [0, 128)`、
+`[-1, 5]` 报同样的句式（取 `low` 而不是 `high`）。把引擎的分词器换成一个 `len` 返回 100 的桩之后，
+`[0, 99]` 仍被接受，`[0, 100]` 报 `... [0, 100)`，`[0, 127]` 也报 `... [0, 100)`——**同一条请求在
+收窄前后一个是合法、一个被拒**，这正是 `:92-95` 注释里说的"表能表示、分词器叫不出名字"的那段 id。
+把分词器换成 `len` 抛 `TypeError` 的桩，`[0, 127]` 又变回合法，与纯函数层第 6 行一致。
+
+另外两个默认值实测：`served_model_name` 不传时取检查点目录名（tiny 下是 `tiny`），`device="auto"`
+在无 CUDA 的机器上解析成 `cpu`。
+
+**口径**：(1) 检查点是 tiny（`max_position_embeddings` 256、`vocab_size` 128），所以
+"表比分词器宽 267 个 id"这个 Qwen3-0.6B 的真实缺口是用 `len` 返回 100 的桩模拟的，不是真模型；
+(2) 14 条拒绝是手工枚举的代表值，不是模糊测试，同一字段的其它坏值（例如超大的
+`max_num_batched_tokens`、非整数的 `tensor_parallel_size`）没有逐个扫；(3) 全部在 CPU 上构造，
+`gpu_memory_utilization` 只被校验、在 CPU 上被忽略，所以"这个值会影响显存预算"是静态结论；
+(4) 引擎侧是直接替换 `engine.tokenizer` 属性，没有走 HTTP 层，`api_server.py:81-86` 那条
+"取不到分词器就退回表上界"的分支只做了静态阅读；(5) `float64` 只验证到 `Config` 接受，
+没有真的用 fp64 跑一次前向；(6) `num_kvcache_blocks` 取 0 之后池子如何精确按 `max_model_len`
+开出来没有量，本节只证明它不被 `min_blocks` 拒绝。
+
+**这条口径抓不到什么**：(1) 没有测 `Config` 与 `ModelRunner` 的衔接：被抬到块长的
+`max_num_batched_tokens` 在分块预填里到底如何切分，属 §7.156 的范围，本节只看到字段值变了；
+(2) 没有测 GPU 路径，`resolve_device` 的 `"auto"`→`cuda` 分支只在有卡的机器上才走到；
+(3) 没有验证"改写不写日志"这件事在 CLI 层是否还有别处提示，`server/cli.py` 的输出没有逐行核对；
+(4) 分词器收窄只用了两种桩（`len` 返回 100、`len` 抛 `TypeError`），`len` 返回非整数的
+畸形分词器没有构造；(5) 没有测 `sentencepiece`/`tiktoken` 这类"长度语义不同"的分词器，
+`len(tokenizer)` 对它们是不是"能叫出名字的 token 数"未验证；(6) 检查点 `dtype` 的读取只测了
+`dtype` 字段，`torch_dtype` 那条回落（`:158` 的 `or`）是静态阅读。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
