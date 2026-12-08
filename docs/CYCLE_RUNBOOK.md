@@ -5250,12 +5250,107 @@ AST 普查，`assert` 语句 9980 条、`pytest.raises` 152 处，但确有 57 �
 2. 子模块 import 不补父包的边，因此 `engine`、`layers`、`server`、`utils`、`__main__`
    这 5 个"入度 0"是口径产物，不是死代码。
 3. 函数体内 lazy import 与模块顶层 import 混在同一张图，13 层深度不代表 13 次启动开销。
-4. 没统计 `TYPE_CHECKING` 分支与 `importlib.import_module` 这类动态导入，它们只会让
-   真实边数比 64 更多。
+4. `if TYPE_CHECKING:` 块里的 import 也被 `ast.walk` 算成边（共 2 条：`mini_vllm/engine/outputs.py:7`
+   与 `mini_vllm/engine/sequence.py:10`），它们在运行时并不执行，所以运行期唯一边是 62 条；
+   `importlib.import_module` 这类动态导入则确实没统计。
 5. `from mini_vllm import __version__`（`mini_vllm/server/cli.py:11`）被记成到门面的边，
    实际只取一个版本号；按"导入的符号"算会比按"模块"算多出这类轻边。
 6. 9 个 `__init__.py` 也计为节点，其中多数是空壳或 re-export；按"可 import 的名字"算
    节点数会更多，按"被测试覆盖"算则完全是另一张图。
+
+### 7.125 类型注解与 docstring 覆盖：274 个函数、467 个真实参数里 355 个带注解、78 个函数有 docstring
+
+`mini_vllm/` 的 34 个模块里没有一个类型检查器配置文件，也就是说注解与 docstring 全靠
+人自觉。这一节把"自觉"量化成几个可以复算的比例。
+
+口径：
+
+- 函数 = `FunctionDef` + `AsyncFunctionDef`，方法、`@property`、嵌套函数一并算；类 = `ClassDef`。
+- "带注解"只看 `arg.annotation` / `node.returns` 是不是 `None`，不判注解得对不对，也不判
+  是不是 `Any`（`dtype: Any` 算已注解）。
+- "有 docstring" = `ast.get_docstring(node)` 非空，不区分单行多行、不判质量。
+- 注释行 = 行首为 `#` 的行（行尾注释不计）；代码行 = 其余非空行。
+
+| 项 | 数值 |
+| --- | --- |
+| 文件 | 34 |
+| 函数（含 24 个 `async`） | 274 |
+| 类 | 45 |
+| 代码行 / 注释行 | 4649 / 643（注释占非空行 12.2%） |
+| 模块级 docstring | 29 / 34 |
+| 函数 docstring | 78 / 274 |
+| 类 docstring | 11 / 45 |
+| 参数总数 / 其中 `self`/`cls` | 637 / 170 |
+| 真实参数 / 带注解 | 467 / 355（76%） |
+| 返回注解 | 193 / 274（70%） |
+| 返回与全部参数都有注解 | 168 / 274（61%） |
+
+注解是"整块标或不标"，不是渐进式补齐：168 个函数把返回值和每一个真实参数都标了
+（61%），而真实参数注解率 76%、返回注解率 70%——三个比例挨得这么近，说明没有"只标一半
+参数"的中间态，要么这个函数被认真标过，要么一行注解都没有。`self`/`cls` 那 170 个位置
+本来就不需要注解，把它们算进分母会把 76% 稀释成 56%，这是最容易犯的统计错误。
+
+风格统一在 PEP 604 一套写法上：`| None` 出现 104 处，而 `Optional[`、`Union[`、
+`Dict[`、`List[`、`Tuple[` 各 0 处，`from __future__ import annotations` 也是 0 处。
+`pyproject.toml` 的 `requires-python = ">=3.10"` 让 `X | None` 在所有支持的版本上都合法，
+所以"零个 Optional"是选择而不是遗漏。整个包只从 `typing` 导入了 6 个名字：`Any` 3 次
+（`config.py:5`、`server/protocol.py:3`、`server/api_server.py:19`）、`TYPE_CHECKING` 2 次、
+`Callable` 1 次。`Any` 的 11 处出现里 8 处是真实注解，且全部收在 `dict[str, Any]` 形状里
+（`server/protocol.py:28`、`:35`、`:72`、`:74`、`server/api_server.py:141`），另外两处是
+`config.py:43` 的 `dtype: Any` 与 `config.py:50` 的 `hf_config: Any`——没有裸 `Any` 形参。
+
+类型检查器没配：`pyproject.toml` 只有 `build-system`、`project`、
+`optional-dependencies`、`project.scripts`、`setuptools`、`pytest` 六节，0 处 mypy、pyright
+或 ruff 配置。注解是给读代码的人看的，没有被任何 CI 步骤校验，所以 `dtype: Any` 这种
+"标了等于没标"的写法不会有人拦。
+
+docstring 的覆盖率是"模块高、类低、函数更低"的倒挂：
+
+| 层级 | 有 docstring | 总数 |
+| --- | --- | --- |
+| 模块 | 29 | 34 |
+| 类 | 11 | 45 |
+| 函数 | 78 | 274 |
+
+密度两端差得很远。文档写得最厚的是 `engine/async_engine.py` 14/28、`engine/model_runner.py`
+12/29、`platform.py` 10/16、`layers/attention.py` 7/14、`utils/loader.py` 7/9；另一端是
+`utils/parallel.py` 0/3、`utils/context.py` 0/3、`layers/rotary_embedding.py` 0/4、
+`layers/embed_head.py` 0/5、`layers/activation.py` 0/1——并行与逐层算子这两块基本靠读代码。
+45 个类里 34 个没有 docstring，包括对外可 import 的 `ModelRunner`（`engine/model_runner.py:57`）、
+`Scheduler`（`engine/scheduler.py:17`）、`Block`（`engine/block_manager.py:30`）、
+`RequestOutput`（`engine/outputs.py:39`）。
+
+122 个公开函数或方法没有 docstring，其中 18 个是 `@property`、28 个带装饰器
+（`maybe_compile` 7、`classmethod` 2、`lru_cache` 2、`inference_mode` 2、`jit` 1 等）——
+多数是"名字即契约"的薄封装，如 `config.py:155` 的 `vocab_size`、`engine/async_engine.py:69`
+的 `engine`、`:83` 的 `stats`。文档风格全仓一致：0 处 `>>>` doctest、0 处 `:param`/`:return`
+字段，docstring 一律是散文，所以注解与 docstring 都不参与任何自动校验。
+
+长度分布也压在少数几个函数上：最长的 5 个是 `server/api_server.py:226` 的 `create_app`
+509 行、`utils/loader.py:230` 的 `load_model` 159 行、`engine/llm_engine.py:149` 的
+`generate` 107 行、`sampling_params.py:106` 的 `__post_init__` 105 行、
+`layers/sampler.py:109` 的 `forward` 98 行。最长的那个函数所在的模块恰恰是 docstring
+比例最低的大模块（`server/api_server.py` 6/35）。
+
+与 §7.124 的图对得上：那 64 条边里有 2 条只在 `if TYPE_CHECKING:` 块内成立
+（`engine/outputs.py:7` 到 `engine/sequence.py:10`），运行期不存在；另有 5 条 import 语句
+写在函数体内（`server/cli.py:84`、`:85`、`:107` 的命令体，`engine/sequence.py:46`、
+`engine/model_runner.py:386`）。这些延迟加载没有任何静态校验撑着——没有类型检查器读
+`TYPE_CHECKING` 分支，也没有 doctest 会因为漏 import 而失败。一个可测的后果是门面本身很重：
+`import mini_vllm` 要 3.90 秒并且会把 `torch` 一起拉起来，因为
+`mini_vllm/__init__.py:3-7` 直接 re-export 了 `engine.async_engine` 与 `engine.llm_engine`。
+
+这条口径抓不到什么：
+
+1. 参数总数 637 含 170 个 `self`/`cls`，正文用的是扣除后的 467；任何引用本节的数字都要
+   说清用的是哪个分母，否则 76% 会变成 56%。
+2. "有 docstring" 不判质量与时效：`"""TODO"""`、一句话敷衍、与代码不符的说明都算有。
+3. 注释行只按行首 `#` 统计，行尾注释、docstring 里的解释、以及被注释掉的代码都不在 643 里。
+4. 不判注解正确性：`dtype: Any`、`hf_config: Any` 按已注解计入 355，实际没有约束力。
+5. 没统计 `tests/`、`benchmarks/`、`scripts/` 的注解与 docstring，那是另外三张图；
+   本节只描述 `mini_vllm/` 这一个包。
+6. 3.90 秒是这台机器上单次冷启动的实测，换磁盘/换 torch 版本会变；它只说明"门面很重"，
+   不是基准值。
 
 ## 8. 失败/超时处理
 
