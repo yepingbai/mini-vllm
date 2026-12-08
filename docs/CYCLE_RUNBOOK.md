@@ -6381,6 +6381,112 @@ version、v1 下的 models 与两个 models 子路径、两个 tokenize 端点�
 计数单位是一个请求；`type` 与 `code` 的取值来自响应 body 内 `error` 子对象；静态条数是
 `raise HTTPException`、`@app.exception_handler`、`error_response` 调用点的字面出现次数。
 
+### 7.147 成功路径的请求契约：46 个字段、8 个未知字段一律放行，`finish_reason` 的 `abort` 会漏记 usage
+
+§7.146 量的是失败面，这一节量成功面。`mini_vllm/server/protocol.py`（103 行、6 个类、46 个
+字段）决定"什么请求算合法"，`Scheduler._finish_reason`（`:174-184`）与
+`AsyncLLMEngine._usage`（`:512-519`）决定"成功后报什么"。三者的口径彼此不一致，且不一致处
+都能在 HTTP 响应里直接看到。
+
+**静态面。** 6 个类：`CompletionRequest` 16 字段、`ChatCompletionRequest` 18、`ChatMessage` 3、
+`TokenizeRequest` 3、`DetokenizeRequest` 3、`Usage` 3。`_LENIENT = {"extra": "allow"}`
+（`:7`）挂在**前 5 个类**上，`Usage` 没有 —— 入参宽松、出参严格。两个生成类共享 14 个字段，
+差集是 3 个：`ChatCompletionRequest` 多 `messages`、`max_completion_tokens`、
+`chat_template_kwargs`，`CompletionRequest` 多 `prompt`。`ChatCompletionRequest.effective_max_tokens`
+（`:80-82`）让 `max_completion_tokens` 优先于 `max_tokens`，这是唯一一处同一语义两个字段名的
+地方。
+
+**8 个 OpenAI 参数被静默接受，输出逐字节相同。** 拿 `prompt` 三个 token、`max_tokens` 3、
+`temperature` 0 作基线，逐个塞入下表字段，全部 200、`choices` 与基线相等、usage 也相等。
+
+| 未知字段 | 状态码 | 与基线 choices 相同 | 说明 |
+| --- | --- | --- | --- |
+| echo | 200 | 是 | 不回显 prompt，文本与基线完全一样 |
+| best_of | 200 | 是 | 不参与候选数，`n` 才是 |
+| logprobs | 200 | 是 | 响应里 `logprobs` 恒为 null（`api_server.py:457`） |
+| presence_penalty | 200 | 是 | 不参与采样 |
+| frequency_penalty | 200 | 是 | 不参与采样 |
+| logit_bias | 200 | 是 | 不改 logits |
+| user | 200 | 是 | 不进日志也不进产物 |
+| suffix | 200 | 是 | 不支持补全后缀 |
+
+这条口径的实际后果：客户端把 `echo` 与 `logprobs` 当契约用时会拿到"没有报错、也没有内容"的
+响应，而不是 400。`extra: "allow"` 只保证不炸，并不保证语义 —— 注释 `:6` 把 `presence_penalty`
+与 `logit_bias` 当作"我们没实现所以放行"的例子，实测它们确实既不报错也不生效。
+
+**`finish_reason` 的三个值都是真的，但 `length` 会吃掉 `stop`。** tiny 模型贪婪解码，prompt 三个
+token（`w10 w11 w12`），模型前三个 token 是 36、25、17；下表 14 行全部来自
+`LLMEngine.generate` 的返回字典（键只有 `finish_reason`、`prompt_token_ids`、`text`、
+`token_ids`）。
+
+| 参数 | reason | token_ids 条数 | text 字符数 | text |
+| --- | --- | --- | --- | --- |
+| max_tokens 1 | length | 1 | 3 | w36 |
+| max_tokens 4 | length | 4 | 16 | w36 w25 w17 w125 |
+| max_tokens 4 且 ignore_eos | length | 4 | 16 | 同上 |
+| min_tokens 3 且 max_tokens 8 | length | 8 | 32 | 前 8 个 |
+| min_tokens 8 且 max_tokens 8 | length | 8 | 32 | 前 8 个 |
+| stop_token_ids 含第 3 个 token | stop | 3 | 7 | w36 w25 |
+| stop_token_ids 含第 3 个 token 且 max_tokens 3 | length | 3 | 11 | w36 w25 w17 |
+| stop_token_ids 为 eos（1） | length | 10 | 40 | 前 10 个 |
+| stop 为 w17 且 max_tokens 10 | stop | 3 | 8 | w36 w25 加尾空格 |
+| stop 为 w17 且 max_tokens 64 | stop | 3 | 8 | 同上 |
+| stop 为 zzz | length | 6 | 24 | 前 6 个 |
+| stop 为空串 | length | 4 | 16 | 前 4 个 |
+| max_tokens 64 自然结束 | stop | 54 | 204 | 前 54 个 |
+
+四条可核对的事实。(1) `_finish_reason`（`:174-184`）把长度判定放在 stop 判定**之前**，所以
+"最后一个允许的 token 恰好是 stop token"返回 `length` 而不是 `stop`（第 7 行）。(2) 触发 stop 时
+**stop token 留在 `token_ids` 里但从 `text` 里被剥掉**：第 6 行 3 个 token、7 个字符，两者差一个
+token 的宽度。(3) 字符串 stop 截断后**保留尾随空格**（第 9、10 行是 8 个字符而不是 7 个），
+`stop` 为空串等于不设 stop（第 12 行）。(4) 自然 eos 在第 54 个 token 上命中，返回 `stop`，
+说明 eos 路径确实可达；而把 `config.eos` 事后改指到第 3 个 token 并**不**改变判定 ——
+`Scheduler` 在构造时就把 `eos` 抄走了（`scheduler.py:22`），改配置不会追溯生效。
+
+**usage 与 text 的错位。** `_usage` 报的是 `seq.num_prompt_tokens` 与
+`seq.num_completion_tokens`（`:512-519`），即**计 token 而不计字符**，所以触发 stop 的那次请求
+usage 是 3/3/6，而 `text` 只有 2 个 token。同一批请求在 HTTP 层的实测：
+
+| 请求 | usage 三段 | choices | 备注 |
+| --- | --- | --- | --- |
+| max_tokens 1 | 3 / 1 / 4 | 1 | 正常 |
+| max_tokens 4 | 3 / 4 / 7 | 1 | 正常 |
+| stop_token_ids 含第 3 个 token | 3 / 3 / 6 | 1 | 计数含被剥掉的 stop token |
+| stop 为 w17 | 3 / 3 / 6 | 1 | 同上 |
+| n 为 3 且 max_tokens 2 | 3 / 6 / 9 | 3 | completion 是 3 份之和，prompt 只计一次（`api_server.py:461-463`） |
+| prompt 为 token 列表 | 3 / 2 / 5 | 1 | 与字符串 prompt 一致 |
+| chat 且一个用户消息 | 6 / 2 / 8 | 1 | 模板把 2 个 token 的正文变成 6 个 |
+| 流式且 include_usage 为假 | 无 usage 帧 | 4 个非空 delta | 4 个 delta 帧加一个 DONE 帧，共 5 帧 |
+| 流式且 include_usage 为真 | 3 / 4 / 7 | 4 个非空 delta | 多一帧空 choices 的 usage（`api_server.py:533-551`） |
+
+另外两处不一致：离线 `LLMEngine.generate` 的返回字典**根本没有 usage 键**（只有 4 个键），
+所以"离线结果能对账 token 数"这件事不成立；`echo` 不生效，`prompt_tokens` 永远只算 prompt，
+不会因为 echo 而变大。
+
+**`abort` 是第三个真实值，但它漏记 usage 且不还块。** 用异步接口在收到第 3 个 delta 后
+`await engine.abort(request_id)`，流里最后一条是 `finish_reason` 为 `abort`、`finished` 为真、
+3 个 token 的输出。随后立刻读 `stats()`：`requests` 1、`prompt_tokens` 0、`generation_tokens` 0，
+而 `running` 仍是 1、`num_free_kvcache_blocks` 是 63（总 64）。原因是 abort 走
+`_finish(state, "abort")`（`:337`、`:354`、`:383`），这条路径**没有** `:483-484` 那两行累加，
+也没有把序列从 scheduler 的运行集里摘掉，于是 `/metrics` 与 `/health` 旁边那套计数会把每一次
+abort 记成"没花 token、还占着一个块"。
+
+**口径**：字段数用 AST 数 `AnnAssign`；三条 finish_reason 与 usage 数字取自
+`LLMEngine.generate` 的返回字典与 `/v1/completions` 的响应 body；未知字段实验以"`choices` 与
+基线逐字节相等"为判据；abort 实验用 `AsyncLLMEngine` 的异步生成器加 `abort`，读 `stats()` 的
+时刻是生成器退出之后。计数单位是一个请求。
+
+**这条口径抓不到什么**：(1) 只跑了 tiny 模型与 greedy，温度大于 0 时 `finish_reason` 的分布
+（尤其 eos 与 stop 谁先到）没有做统计，`n` 大于 1 时也只有 3 份样本。(2) `abort` 只测了"生成
+中途 abort"一种时序；请求还在 waiting 时 abort、以及 fatal 触发的 `_abort_all`（`:317`）都
+未实测，后者的 usage 归零可能是对的（从未 admitted）。(3) 未知字段只测了 8 个，`response_format`
+`tools` `tool_choice` `parallel_tool_calls` 这些会改变响应形状的字段没有逐一验证；`/v1/chat/completions`
+的 `tools` 尤其值得单独一节。(4) `stop` 与 `stop_token_ids` 同时给时的优先级没有测；`stop` 列表
+里多个串的先后顺序也没有测。(5) 块泄漏只看了 `num_free_kvcache_blocks` 一个数，没有确认那个
+块会不会在后续请求里被回收，也没有测 abort 之后 `running` 是否还继续被 `step` 推进。(6)
+`logprobs` 恒为 null 是静态阅读加实测响应，但没有验证"客户端传 `logprobs` 时服务端是否应该
+拒绝"这条设计取舍。
+
 
 ## 8. 失败/超时处理
 
