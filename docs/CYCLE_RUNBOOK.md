@@ -5352,6 +5352,83 @@ docstring 的覆盖率是"模块高、类低、函数更低"的倒挂：
 6. 3.90 秒是这台机器上单次冷启动的实测，换磁盘/换 torch 版本会变；它只说明"门面很重"，
    不是基准值。
 
+### 7.126 "以后再说"的记号债：`mini_vllm/` 里 0 个 TODO/FIXME，能力缺口全部写成硬失败
+
+大多数仓库的债是写在注释里的 `# TODO`。这个仓库一个都没有，所以得换一种问法：那些还没
+做的事，在哪个文件里留下了痕迹？
+
+口径：
+
+- 硬记号 = 大小写不敏感地匹配 `TODO`、`FIXME`、`XXX`、`HACK`、`WORKAROUND`、`OPTIMIZE`、
+  `BUG` 七个词，逐行扫 `mini_vllm/`、`tests/`、`scripts/`、`benchmarks/` 下的 `.py`。
+- 能力缺口 = 抛 `NotImplementedError`、`raise ValueError`/`RuntimeError` 里带
+  `unsupported`/`not supported` 字样、以及 `assert` 的第二参数提到 `not supported` 的语句。
+- 跳过面 = `pytest.mark.skipif`/`skip` 装饰器与 `xfail` 标记。
+
+| 记号 | 命中 |
+| --- | --- |
+| `TODO` / `FIXME` / `XXX` / `HACK` / `WORKAROUND` / `OPTIMIZE` 在源码里 | 0 |
+| 同名七词在 `docs/` 散文里 | 5（全是 `xxx.py` 这种占位写法，不是记号） |
+| `NOTE` 在源码里 | 7（6 处是测试里名为 `NOTE` 的字符串常量，1 处是归档探针的断言消息） |
+| `BUG` 在源码里 | 0（唯一一处 `BUG:` 是归档产物 `benchmarks/results/gates/190244/repro_floor_overshoot.py:34` 的断言消息） |
+| `NotImplementedError` | 3 |
+| 带 `unsupported`/`not supported` 的硬失败 | 6 |
+| `mini_vllm/` 里的 `assert` | 15（11 个模块） |
+| `skipif` 装饰器 | 3（2 个文件） |
+| `xfail` | 0 |
+
+那 7 个词在 34 个内核模块、4490 个测试、`scripts/` 与 `benchmarks/` 的全部 Python 里一次
+都没出现。`XXX` 的 5 处命中全在 `docs/` 的散文里，指的是"`xxx.py:NN` 这种写法"这类占位符，
+不是待办。`NOTE` 的 7 处里 6 处是两个测试把常量命名成 `NOTE`
+（`tests/test_check_evidence_suite_note_arithmetic.py:10`、
+`tests/test_check_evidence_artifact_row_claim.py:10`），剩下 1 处是归档探针里的一句断言消息。
+换句话说：**"以后再说"在这份代码里没有专用标记。**
+
+没标记不等于没缺口，这个仓库把缺口写成运行期就会炸的硬失败：
+
+- 并行：`mini_vllm/engine/model_runner.py:83` 在 `tensor_parallel_size > 1` 且没有 CUDA 时
+  抛 `NotImplementedError("tensor parallelism requires a CUDA device")`。
+- 抽象层：`mini_vllm/layers/linear.py:135` 与 `:138` 是基类方法的裸 `raise NotImplementedError`
+  （没有消息），靠子类实现。
+- 配置与形状：`mini_vllm/config.py:133` 的 `unsupported dtype`、`:138` 的
+  `mini-vllm can only run` 说明支持范围；`mini_vllm/layers/embed_head.py:61` 的
+  `assert not bias` 与 `mini_vllm/layers/rotary_embedding.py:31` 的 `assert rotary_dim == head_size`
+  直接拒绝不支持的模型形状；`mini_vllm/models/__init__.py:24` 列出全部支持的架构，
+  `mini_vllm/models/qwen3.py:92` 只接受 `silu`。
+
+这 15 个 `assert` 分布在 11 个模块（`engine/block_manager.py` 3、`models/qwen3.py` 3、
+`engine/model_runner.py` 2、`layers/embed_head.py` 2、`layers/linear.py` 2、
+`engine/async_engine.py` 1，其余各 1）。它们和 80 条 `raise`（见 §7.123）合起来构成
+"能力边界即失败边界"的风格：不支持的东西不会悄悄降级，而是当场报错。
+
+跳过面同样干净：3 个 `skipif`、0 个 `xfail`，而且两个理由都是环境缺失而不是"已知坏"——
+`tests/test_kv_mirror_budget.py:258` 要 Qwen3-0.6B 的 `config.json` 在本机，
+`tests/test_live_dashboard.py:82` 与 `:244` 要 `node` 在 PATH 里。没有一个测试被标记成
+"等着修"。
+
+那债记在哪？记在文档里，不记在代码里：
+
+- `docs/CLOSED_DOORS.md` 是 258 行、16 行的"关过的门"台账，每行写清尝试过什么变量、
+  为什么没到 1.03、以及指向哪几份台账行；`docs/CYCLE_RUNBOOK.md` 自己承接剩下的调研。
+- `.orchestrator/deferred/` 下有 7 份待办，但它被 gitignore，不进版本库，也就不可引用——
+  这意味着**唯一能长期留存的"未做"记录是 `docs/` 里那两份散文**。
+
+时间尺度也值得记一笔：仓库第一个提交是 2026-11-29 的 `9e4a2627`，到本轮共 1855 个提交，
+那 3 处 `NotImplementedError`（含 `model_runner.py:83`）仍然原样停在初始提交的那几行上，
+一次都没被改写过。零 TODO 不是靠清理维持的，是靠"根本不写 TODO"维持的。
+
+这条口径抓不到什么：
+
+1. 只搜了 7 个英文大写词（大小写不敏感），中文的"待""临时""后续"、以及 `later`/`for now`
+   这类软表述不算；软表述在源码里有 24 处，多数是"后面的请求"这种正常语义，不是债。
+2. 被注释掉的整段代码不算记号，本节没统计，所以"零记号"不等于"零死代码"。
+3. 0 个 TODO 不等于没有未做的事：真正的待办在 gitignored 的 `.orchestrator/deferred/`
+   和 `docs/CLOSED_DOORS.md` 里，前者不可引用。
+4. `assert` 在 `python -O` 下会被剥掉，所以 15 处"硬失败"在优化模式下不存在；`raise` 那 80 条不受影响。
+5. 跳过面只统计了装饰器形式（3 个 `skipif`），没有统计测试函数体内运行时调用的 `pytest.skip()`，
+   也没有统计条件性 `return`（静默跳过）的写法。
+6. 归档门禁产物里的 `BUG:` 断言消息属于不可变归档，不是源码记号；把它算进来会把 0 写成 1。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
