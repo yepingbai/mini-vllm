@@ -7418,6 +7418,89 @@ RMSNorm 产出 NaN 的输入。
 交错"约定，与 HF 的 `rotate_half` 是否逐位一致只按公式对照过，没有与 transformers 的
 实现做交叉验证。
 
+### 7.159 Qwen3 的逐头 q/k 归一化与 SwiGLU 门控：逐头口径差 0.88，silu 只吃前半
+
+`mini_vllm/models/qwen3.py`（176 行）是归档里唯一"模型装配"文件，前面的节只消费它的产物
+（§7.153 用它的 `qkv_proj` 选行面板、§7.158 用它的 `RMSNorm`/`get_rope`），没有一节量过它自己
+的三条口径：q/k 归一化到底作用在哪个轴上、SwiGLU 的两半怎么分、`head_dim` 从哪来。
+这三条都直接改数值——作用轴选错是"能跑但错"的那类 bug，且 `benchmarks/golden/` 抓不到。
+
+**静态面。** `Qwen3Attention` 先算三个尺寸：`head_dim` 缺省时取 `hidden // total_num_heads`
+（`:38`），`q_size = num_heads * head_dim`、`kv_size = num_kv_heads * head_dim`（`:39-40`），
+一次 `qkv_proj` 出来按 `[q_size, kv_size, kv_size]` 三段切（`:41`、`:75`）。之后
+`q.view(-1, num_heads, head_dim)`、`k.view(-1, num_kv_heads, head_dim)`（`:76-78`），
+`use_qk_norm` 为真时分别过 `self.q_norm` / `self.k_norm`（`:79-81`），再进 RoPE（`:82`）、
+attention（`:83`）、`o_proj`（`:84`）。两个归一化在 `:65-67` 按 `head_dim` 建，权重形状因此是
+`(head_dim,)` 而不是 `(q_size,)`。SwiGLU 在 `mini_vllm/layers/activation.py`：
+`SiluAndMul.forward` 只有两行——`_chunk(x, 2, -1)` 后 `_silu(x) * y`（`:17-19`），
+`Qwen3MLP` 把 `gate_up_proj` 建成 `[intermediate] * 2` 的合并列并行层（`qwen3.py:90`），
+权重映射里 `gate_proj → 0`、`up_proj → 1`（`:158-163`）。
+
+**逐头归一化。** tiny 配置（`hidden=32`、4 头、2 个 KV 头、`head_dim=8`、fp32、`eps=1e-06`、
+naive backend）下 `qkv_proj` 输出 64 列 = 32 + 16 + 16，切完 reshape 成 `(5, 4, 8)` 与 `(5, 2, 8)`。
+`q_norm.weight` 形状 `(8,)`，与 `head_dim` 相等、与 `q_size=32` 不等。手工公式
+`q * rsqrt(mean(q^2, -1, keepdim=True) + eps) * weight` 与模块输出逐位相等（最大差 `0.0`）。
+归一化后每个头的 L2 范数落在 `sqrt(head_dim)` 附近（权重按 `N(1, 0.02)` 扰动后实测
+2.803 / 2.800 / 2.884 / 2.794，`sqrt(8)` 是 2.828；k 的两个头 2.801 / 2.834）——
+即"每个头各自 RMS=1"，不是"整条 q 向量 RMS=1"。
+
+把同一份 q 改成按 `q_size` 整条归一化（`reshape(T, H*D)` 后再散回头）再比，最大差
+**0.879**（相对 0.371）。这是本节最硬的一条：作用轴从 `head_dim` 换到 `q_size` 不是舍入级差别，
+是 O(1) 的数值差别，而两种写法在 shape 上都合法、都能跑完。
+
+**"尺度不变"有 eps 边界。** RMSNorm 对输入的整头缩放理论上不变，实际只在不缩放项远大于
+`eps` 时成立。把同一份 q 乘不同系数再归一化，与原始归一化结果的最大差：
+
+| 缩放系数 | 与未缩放归一化结果的最大差 |
+| --- | --- |
+| 1e-3 | 1.81 |
+| 1e-1 | 4.45e-03 |
+| 10 | 4.46e-05 |
+| 1000 | 4.49e-05 |
+
+`eps=1e-06` 是绝对量，当头 RMS 掉到 1e-3 量级时 `variance + eps` 里的 `eps` 已经压过信号，
+归一化输出整体偏大约三个数量级；`1e-1` 时还有 4.45e-03 的残差。另一方面即使缩放 10 倍、
+1000 倍，残差也只降到 4e-05 量级而不再继续变小——这是 fp32 里平方和的舍入误差，
+不是公式偏差。结论：`q_norm` 只能吸收"整头同比例缩放"，一旦某头的 RMS 接近 `eps` 的平方根，
+它就不再是尺度不变的，而这一点在 fp32 权重上通常不会发生。
+
+**dtype 与开关。** `rms_forward`（`layernorm.py:26-33`）先升 fp32 算、再按需降回原 dtype，
+最后乘 `self.weight`；由于权重是 fp32，`q_norm` 吃 fp16 输入吐 **fp32**（`out.to(fp16) * fp32`
+被提升），吃 fp64 输入吐 fp64。`use_qk_norm=False` 时 `:65` 分支不建子模块，
+`hasattr(attn, "q_norm")` 为 False（不是建了不用）。`Qwen3ForCausalLM.use_qk_norm = True`（`:155`）、
+实例化时被 `getattr(config, "use_qk_norm", ...)` 覆盖（`:166`），`llama.py:13` 的子类把类属性置
+`False` 来关掉；`Qwen3DecoderLayer` 把 `use_qk_norm` 一路透传（`:113`），两层 RMSNorm 的 `eps`
+都取 `config.rms_norm_eps`（`:106`、`:121-122`）。真实 0.6B 配置是 `head_dim=128`、
+16 头、8 个 KV 头、28 层，`128 * 16 = 2048` 与 `hidden_size=1024` 不等，所以走的是显式
+`head_dim` 而不是 `hidden // heads` 的兜底；两个归一化逐层共 7168 个参数（28672 B，28 KiB），
+在 0.6B 的体量里可以忽略。
+
+**SwiGLU 的两半。** `SiluAndMul` 与显式的 `silu(x[..., :d]) * x[..., d:]` 逐位相等
+（`torch.equal` 为 True，最大差 `0.0`），换非连续输入（转置再转回）仍逐位相等；
+`chunk` 沿最后一维走，所以 1 维、3 维输入都能用（输出形状分别是 `(24,)`、`(2, 3, 24)`）。
+最后一维是奇数时没有显式校验：49 列被切成 25 与 24，乘法广播失败并抛
+`RuntimeError: The size of tensor a (25) must match the size of tensor b (24) at non-singleton dimension 1`。
+
+打包顺序用一个 tiny `Qwen3MLP` 直接验：`gate_up_proj.weight` 形状 `[2*inter, hidden]`，
+一次矩阵乘后把前半过 `silu` 乘后半、再过 `down_proj`，与模块输出差 **2.24e-08**；
+反过来（后半过 `silu`、前半当门）差 **2.61e-02**。两者差 6 个数量级，说明前一半确实是
+`gate_proj`（吃 `silu`）、后一半是 `up_proj`，与权重映射 `gate_proj → 0`、`up_proj → 1` 一致。
+`VocabParallelEmbedding` 与 `lm_head` 在 `tie_word_embeddings=True` 时共享同一块存储
+（`data_ptr` 相等为 True，`:170-172` 直接赋值 `.data`），模型全部参数 dtype 都是 fp32。
+
+**口径。** 单序列 `T=5` 或 `T=6`、tiny 配置、naive backend、fp32、`MINI_VLLM_COMPILE` 未设
+（CPU 上 `compile_enabled()` 默认 False，`SiluAndMul`/`rms_forward` 因此是普通函数而不是编译图）。
+per-head L2 的数字带 `N(1, 0.02)` 的权重扰动，只用来验证"归一化轴是 `head_dim`"，不是精度指标。
+本节所有数字都来自一次性探针，不进任何 gate。
+
+**这条口径抓不到什么。** (1) 没有加载真实 0.6B 权重，逐头归一化在实际权重上的量级、
+以及 `q_norm` 权重是否真的一头一个标量，只由 config 算术和代码路径推断；(2) 没在
+`torch.compile` 打开时重测 `SiluAndMul`，图融合后是否仍逐位等于显式写法未知；(3) 没做
+attention 端到端数值——`Attention.forward` 需要构造 `context`（prefill/decode 分派），本探针只量到
+`q`/`k` 出归一化这一步；(4) 没量 qk-norm 的耗时，小 batch 下两次 `rsqrt` 不可分辨；(5) 没覆盖
+`tp_size > 1` 时 `QKVParallelLinear` 的列切分与 `q_norm` 的交互；(6) 没验真实 HF checkpoint 的
+`q_norm.weight` 形状能否被加载器接受，只看了建模块这一侧。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
