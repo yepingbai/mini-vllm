@@ -5081,6 +5081,103 @@ AST 普查，`assert` 语句 9980 条、`pytest.raises` 152 处，但确有 57 �
    回调交给第三方库），AST 与人工都可能归到"只要求不抛异常"那一栏。
 6. 本节只覆盖 `tests/` 目录，`docs/` 里引用的测试名、以及 `benchmarks/` 下的基准脚本不在内。
 
+### 7.123 80 处 raise、0 个自定义异常类：52 条 ValueError 靠消息文本区分，63 条消息只有 28 条被测试钉住
+
+一句话结论：`mini_vllm/` 的 34 个模块里没有定义过一个异常类，错误口径全部落在 Python
+内建类型上；`ValueError` 一条就占 52 处，比其余类型加起来还多。调用方要区分"参数非法"
+与"模型不兼容"只能读消息文本，而这些文本只有不到一半被测试用正则钉住。
+
+**抛出侧：80 条 raise 语句的类型分布。**
+
+| 异常表达式 | 条数 | 说明 |
+| --- | --- | --- |
+| `ValueError` | 52 | 参数校验的主力，19 条在 `mini_vllm/sampling_params.py` |
+| `RuntimeError` | 10 | 运行期状态错误 |
+| `HTTPException` | 10 | 全部在 `mini_vllm/server/api_server.py`，且都不带消息 |
+| `NotImplementedError` | 3 | 抽象分支 |
+| `FileNotFoundError` | 1 | 缺文件 |
+| 变量重抛 | 1 | `mini_vllm/engine/async_engine.py:238` 的 `raise item` |
+| 工厂调用 | 1 | `mini_vllm/engine/async_engine.py:110` 的 `raise self._fatal_runtime_error()` |
+| bare raise | 2 | `mini_vllm/engine/llm_engine.py:200` 与 `:254` |
+| 自定义异常类 | 0 | 整个包没有一处 `class XxxError` |
+
+**写法侧：消息是怎么给的。**
+
+| 写法 | 条数 |
+| --- | --- |
+| f-string 消息 | 43 |
+| 常量字符串消息 | 20 |
+| 带类型但不给消息的调用 | 11 |
+| 只给类型不给调用 | 3 |
+| bare raise | 2 |
+| 表达式（变量或工厂） | 1 |
+
+合计 80 条，其中带消息的 63 条（43 加 20）。那 10 条 `HTTPException` 连消息都没有：服务端
+只给状态码，客户端从 detail 里拿不到任何文本，这在一份以"可审计"为目标的实现里是显眼的
+空白。
+
+**抛出最密集的 14 个模块与捕获侧的 8 个模块。**
+
+| 模块 | raise 条数 | 模块 | except 子句 |
+| --- | --- | --- | --- |
+| `mini_vllm/sampling_params.py` | 19 | `mini_vllm/engine/async_engine.py` | 11 |
+| `mini_vllm/server/api_server.py` | 13 | `mini_vllm/platform.py` | 9 |
+| `mini_vllm/utils/loader.py` | 11 | `mini_vllm/server/api_server.py` | 7 |
+| `mini_vllm/config.py` | 10 | `mini_vllm/engine/llm_engine.py` | 4 |
+| `mini_vllm/engine/async_engine.py` | 6 | `mini_vllm/utils/loader.py` | 3 |
+| `mini_vllm/engine/model_runner.py` | 5 | `mini_vllm/engine/scheduler.py` | 2 |
+| `mini_vllm/engine/llm_engine.py` | 3 | `mini_vllm/layers/attention.py` | 2 |
+| `mini_vllm/engine/scheduler.py` | 2 | `mini_vllm/config.py` | 1 |
+
+另有 `sequence.py`、`linear.py`、`platform.py` 各 2 条，`attention.py`、`embed_head.py`、
+`models/__init__.py` 各 1 条；34 个模块里 20 个一条都不抛。捕获侧合计 42 个 `except`
+子句，落在 8 个模块里。
+
+**最有信息的一条不对称：`ValueError` 抛 52、包内只捕 6。** 这 6 处分别在
+`mini_vllm/engine/scheduler.py:43` 与 `:211`、`mini_vllm/platform.py:108`、`:151`、`:188`、
+`mini_vllm/sampling_params.py:55`。`mini_vllm/server/api_server.py` 一处也没有——服务端不
+捕获内核的 `ValueError`，它自己在边界上抛 10 个 `HTTPException`、2 个 `ValueError`、1 个
+`RuntimeError`，另在 `:728` 挂了 `RequestValidationError` 处理器。也就是说"内核拒绝"与
+"HTTP 400"之间没有类型桥，只有两套各写各的口径。
+
+**消息与测试的对应关系。** `tests/` 里有 152 处 `pytest.raises`，其中 74 个带字面量
+`match=` 模式。拿这 74 个正则逐个去撞 63 条引擎消息：
+
+| 方向 | 结果 |
+| --- | --- |
+| 63 条消息里被至少一个模式撞到 | 28 |
+| 63 条消息里一个模式都撞不到 | 35 |
+| 74 个模式里能撞到引擎消息 | 38 |
+| 74 个模式里撞不到任何引擎消息 | 36 |
+
+撞不到的 35 条包括 `mini_vllm/config.py` 的四条尺寸校验（模型目录、KV 块大小、并行度、
+最大长度）。这四条恰好是门禁 `config` 块里那些字段的入口校验，却没有任何测试把它们的
+文本钉住。
+
+**三个可以直接引用的判定。**
+
+- 类型层面没有分层：0 个自定义异常类，`ValueError` 一条通道承载了 65% 的抛出
+  （52 除以 80）。
+- 消息层面的覆盖是 28/63，且两侧都有落空：35 条消息无人钉，36 个测试模式打不到引擎。
+- 捕获侧宽口径占多数：42 个 `except` 子句里 11 个捕 `Exception`、8 个捕 `BaseException`，
+  剩下的才按具体类型捕。
+
+**这条口径抓不到什么。**
+
+1. 只数 `raise` 与 `except` 语句：用 `assert`、`sys.exit`、返回错误对象表达的失败不在内。
+2. 两处无法静态定类型：`raise item`（`mini_vllm/engine/async_engine.py:238`）的类型要到
+   运行期才知道，`raise self._fatal_runtime_error()`（`:110`）返回 `RuntimeError` 是从
+   函数签名读出来的，不是 AST 读出来的。
+3. 消息是 f-string 模板，含占位符；测试的模式是正则。本节用"正则能否命中模板文本"判覆盖，
+   命中不等于语义等价，撞不到也不等于没测——测试也可能用 `pytest.raises(ValueError)`
+   只判类型。
+4. 覆盖统计只对 `tests/` 里 74 个字面量 `match=` 成立；拼接出来的模式、常量引用、以及
+   `pytest.raises(Exception)` 这类宽口径都不计入。
+5. 42 个 `except` 子句里 19 个是 `Exception` 或 `BaseException`，它们不区分类型，因此不能把
+   "有 42 个捕获点"读成"每种异常都有专门处理"。
+6. 本节不判断某个 `raise` 是否可达、是否在门禁跑过的那条路径上；可达性只能靠执行证明，
+   而不是靠 AST 普查。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
