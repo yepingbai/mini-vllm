@@ -3019,6 +3019,57 @@ ledger 行与提交是两套账：一行 ledger 由 `record_ledger.py` 写，提
 4. 这三份文件里 `README.md` 有 230 次提交、`examples/api_client.py` 只有 1 次，所以语料实际上常年随文档一起变；
    想稳定复现，只能记录语料哈希或把提示词自身入库——当前两者都没有。
 
+### 7.82 11 个 `MINI_VLLM_*` 开关：9 个在文档里一个字都没有，2 个连测试都没有，而门禁产物里没有任何结构化字段能记下"这一轮设过它"
+
+引擎和基准工具的行为靠 11 个环境变量开关控制。本轮把它们分成三处覆盖来数：代码读点、文档提及、测试覆盖，
+再看门禁产物有没有记下它们的取值。
+
+| 变量 | 代码读点 | 文档提及的文件数 | 测试文件数 |
+| --- | --- | --- | --- |
+| `MINI_VLLM_BENCH_MODEL` | 基准/门禁入口 | 2 | 2 |
+| `MINI_VLLM_PREFILL_THREADS` | `mini_vllm/platform.py:70`、`:95`、`:104`、`:109` | 1 | 3 |
+| `MINI_VLLM_KV_MIRROR_MB` | `mini_vllm/engine/model_runner.py:301` | 0 | 6 |
+| `MINI_VLLM_KV_MIRROR_MAXLEN` | `mini_vllm/engine/model_runner.py:304` | 0 | 4 |
+| `MINI_VLLM_ATTN` | `mini_vllm/platform.py:52`、`:56` | 0 | 2 |
+| `MINI_VLLM_DEVICE` | `mini_vllm/platform.py:16` | 0 | 0 |
+| `MINI_VLLM_COMPILE` | `mini_vllm/platform.py:117` | 0 | 0 |
+| `MINI_VLLM_GATES` | 校验脚本 | 0 | 3 |
+| `MINI_VLLM_GATE_MODEL` | 门禁入口 | 0 | 2 |
+| `MINI_VLLM_API_KEY` | 服务端示例路径 | 0 | 2 |
+| `MINI_VLLM_CGROUP_ROOT` | 基准工具 | 0 | 3 |
+
+汇总成四个数：11 个变量、文档覆盖 2 个、零测试 2 个（`MINI_VLLM_DEVICE`、`MINI_VLLM_COMPILE`）、
+其中能直接改变吞吐的 6 个（`MINI_VLLM_DEVICE`、`MINI_VLLM_ATTN`、`MINI_VLLM_COMPILE`、
+`MINI_VLLM_PREFILL_THREADS`、`MINI_VLLM_KV_MIRROR_MB`、`MINI_VLLM_KV_MIRROR_MAXLEN`）。
+
+再看记录侧：`benchmarks/results/gates/*/gate.json` 有 26 个键（`accuracy`、`perf`、`perf_index`、
+`failure_reasons`、`min_perf_index`、`pytest`、`test_suite`、`errata`、`loadavg` 等），其中没有任何一个
+是"环境开关取值"块；也就是说一次门禁跑完之后，产物能证明用了哪个模型、哪个基线、哪个阈值，
+却证明不了 `MINI_VLLM_COMPILE` 是不是开着。归档里提到这些变量的产物有 27 个文件，
+逐个解析后 27 个全部落在散文型字段（`note`、`one_variable`、`errata`、`deferred_findings`、
+`proposals.gist`、`defect_provenance.measurement`、`correctness_evidence.regression_matrix`），
+结构化字段里 0 个。
+
+**计数规则**：
+
+1. "文档提及"按文件计：在 `docs/` 与 `README.md` 里 grep 变量名，命中文件数，不是命中次数；
+   命中 0 表示该变量在整个文档面里不存在。
+2. "测试文件数"同样按文件计，范围是 `tests/`；0 表示没有任何测试读过这个变量名。
+3. "能改变吞吐"只算出现在前向路径（平台选择、编译开关、注意力后端、prefill 线程池、KV 镜像分配）的开关；
+   `MINI_VLLM_API_KEY`、`MINI_VLLM_GATES`、`MINI_VLLM_CGROUP_ROOT`、`MINI_VLLM_GATE_MODEL`、
+   `MINI_VLLM_BENCH_MODEL` 只影响鉴权或工具入参，不计入。
+4. 记录侧的数法是把 27 个命中文件的 JSON 递归展开，看命中字符串落在哪条键路径上；
+   路径名是散文键就算散文，只有在类似 `env`/`config`/`knobs` 这种结构化块里才算被记录。
+
+**这条口径抓不到什么**：
+
+1. 它不说明门禁数字不可信：这 6 个吞吐开关默认都不开，而且基线侧与候选侧共用同一份环境，
+   所以同一次门禁内部的比较仍然成立；风险只在"两次门禁之间环境变了而产物看不出来"。
+2. 散文提及不算记录：27 个文件里那些句子能被人读到，但不能被查询，也不能阻止下一轮用不同的值再跑一遍。
+3. 这里的"零测试"只表示没有测试引用变量名，不表示那段解析代码没被执行过——相邻的平台选择代码可能间接覆盖到。
+4. A298 已经管了另一件事：同一个变量在不同站点的回落值是否一致。本节数的是文档、测试、产物三处的覆盖，
+   与回落值口径不重叠，两边都通过也不代表环境面就被钉住了。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
