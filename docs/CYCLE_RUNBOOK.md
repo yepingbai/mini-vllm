@@ -9433,6 +9433,104 @@ inter-token、A188 时间线对请求、A189 名字对摘要、A190 摘要对环
 这 6 个单轮行可以直接当实测。要"某一轮的原始数字"，去 `benchmarks/results/raw/` 拿带 `_r0`/`_r1`
 的那份 trace，那里才有逐轮的 `request` 与 `steps`。
 
+### 7.179 11 个版本快照的账往下数四层全对，第五层只剩 4 份：`gates/<run_id>/` 只覆盖 v008–v011
+
+§7.176 量的是 11 个版本快照**内部**的 6 个文件（`manifest.json`、`ledger.jsonl`、`metrics.csv`、
+`trend.json`、`README.md`、`dashboard.html`），比的是"快照与 `index.json` 对不对得上"。本届问题更外一层：
+**一个版本号往下追，追到"哪一轮门禁、哪一份产物"时，链还在不在。**
+
+**1）前四层：11/11 全部对得上。**
+`benchmarks/results/versions/index.json` 的 `versions` 数组有 11 条，每条 **9 个键**
+（`version`/`run_id`/`created_at`/`cycle`/`perf_index`/`cumulative`/`candidate_sha`/`proposal_id`/`cases`），
+11 条一个不缺。每个版本目录里的 `manifest.json` 与 `ledger.jsonl`（单条记录）都写同一个 `run_id`，
+`perf_index` 三处（index / manifest / ledger.jsonl）**11/11 逐位相同**，`created_at` 也 11/11 相同；
+再往下到归档台账 `benchmarks/ledger/<run_id>.json`，`run_id` 与 `perf_index` 仍然 **11/11 相同**。
+`candidate_sha` 是 8 位短 sha，与台账行里 `candidate.sha` 的**前 8 位 11/11 相同**，
+且这 11 个提交**全部是 `prerelease` 的祖先**（`merge-base --is-ancestor` 11/11 成立）。
+台账行的 `accuracy` 块是 `{passed, exact, total, token_agreement}`，**11/11 都是 12/12、`passed: true`**。
+换句话说：**"这个版本号对应哪次提交、精度多少、累积倍数多少"这四层，一层都没断。**
+
+**2）第五层断在 `gates/<run_id>/`：11 个里只有 4 个还有门禁目录。**
+把 11 个 `run_id` 挨个拼成 `benchmarks/results/gates/<run_id>/`，只有 **4 个目录存在**：
+`172002`（v008）、`082254`（v009）、`091641`（v010）、`033005`（v011）。剩下 **7 个**
+（v001 `20261130-004831`、v002 `011820`、v003 `031005`、v004 `040006`、v005 `042006`、
+v006 `044012`、v007 `081008`）在 `gates/` 下**没有同名目录**。
+而这 4 个恰好就是 §7.174 数出的那 4 份 `comparison.passed` 记录——**通过率 4/11 与门禁目录留存率 4/11
+是同一件事，不是两件事。**
+
+对这 4 个能做第三重对账，结果仍然干净：`comparison.perf_index` 与 index 的 `perf_index`
+**4/4 逐位相同**，`comparison.metrics` 的 3 个 case × 2 侧共 **24/24 个 `primary_tok_s` 与台账行内联值
+逐位相同**，4 个目录里的 `accuracy.json` 也都是 12/12。
+
+**3）台账行的键面把"代际"写在了结构里。**
+11 行台账的顶层键并集是 **26 个**，其中 **20 个 11 行全勤**；只有 **6 个键**出现在 **4 行**里：
+`kind`、`config`、`provenance`、`rounds`、`model`、`gate_artifact`——**正好是 v008–v011 那 4 行**。
+`gate_artifact` 是整份记录里**唯一指向门禁目录的指针**，值形如
+`benchmarks/results/gates/033005/comparison.json`，**4/4 指向的路径都真的存在**；
+`provenance` 里还留着当时的 `argv` 与 `gate_script_sha256`。所以不是"路径写错了"，而是
+**前 7 行根本没有这个字段**——那一代写台账时，没打算把门禁目录当作记录的一部分。
+
+同一层的另外两个指针也不齐：`branch` 字段 11 行都在，但 v001 那一行写的是 **`prerelease` 本身**
+（不是任何一轮的工作分支），v002 那一行写的 `bench-dev-improved-011820-lead` **在仓库里已经不存在**
+（校验器已有一条 A313 警告指着它），其余 9 个分支都还在。
+
+**4）断链之后，证据仍然在行里，只是更薄。**
+7 个没有门禁目录的版本，数值证据**内联在台账行的 `metrics` 里**：3 个 case × 2 侧，每侧一个
+`primary_tok_s`、一组 `primary_tok_s_values`（逐轮样本）、一个 `primary_tok_s_cv` 和一个
+`ttft_p50_ms`。样本数上能看出早晚：**v001 的 6 个 case 侧各只有 6 个样本**，其余 30 个 case 侧各 **8 个**。
+也就是说：**从 v001 到 v011，"一次门禁留下多少可复核的东西"从 6 个数×6 样本，变成了目录里的一整套
+`comparison.json` + `accuracy.json` + `pytest.json` + `raw.json`。**
+
+**5）同一个 case 上的两个中位数，11/11 对不齐。**
+`prefill_512` 这个 case 的"速度"其实是 `out_tok_s`（`scripts/run_gate.py:310`，
+`primary = decode_values or out_values`），而它的"延迟"是另一个量：`ttft_p50_ms` 是各轮 `ttft_p50_ms`
+的中位数（`:317`），`primary_tok_s` 是各轮 `out_tok_s` 的中位数（`:314`）。
+`prefill_512` 每轮 `out_tokens` 恒为 1（`raw.json` 里 8 个样本全是 1），所以 `out_tok_s = 1 / wall_s`，
+而 `ttft_p50_ms` 与 `wall_s × 1000` 只差约 0.004 ms（一次 prefill 的整段墙钟就是一个首 token 延迟），
+于是 `out_tok_s` 应当等于 `1000 / ttft_p50_ms`。实际逐版本逐侧算这两个量：
+**22 个 case 侧里有 21 个不相等**（只有 v002 的 baseline 侧相对差 7.4e-07 落在 1e-6 以内），
+相对差从 **1e-6 到 7.5e-05**（最大是 v010 的 candidate 侧）——因为"倒数的中位数"不等于
+"中位数的倒数"，两个中位数本来就不是一个东西。
+
+更有意思的是比值：`prefill_512` 的 `ratio_ttft_base_over_candidate` 是拿**两侧的 `ttft_p50_ms`** 算的
+（`:453`），与 index 里那条 `cases.prefill_512.ratio` **11/11 逐位相同**；而如果读者用行内
+`primary_tok_s` 自己重算同一个比值，会得到与存储值相差 **1e-6 到 7e-05** 的另一个数（最大 v010）。
+`decode_b1`/`decode_b8` 没有这个问题：行内 `ratio_tok_s` 与 `candidate.primary_tok_s / baseline.primary_tok_s`
+**逐位相同（22/22）**。所以"同一个 case 的比值有两个算法"这件事，只发生在 `prefill_512` 上。
+
+**6）这一层的规模。**
+11 个版本的 `created_at` 从 `2026-11-30T00:55:53+0800` 到 `2026-12-03T03:37:06+0800`，跨 **74.7 小时**；
+对应的 cycle 是 `1,3,8,11,12,13,29,76,216,218,316`——跨度到第 316 轮，而归档台账已经有 **1008 行**。
+**11/1008，就是这套记录里"成为版本"的比例。**
+
+**口径。** ①"版本"指 `versions/index.json` 的 `versions` 数组元素（11 个），不是版本目录数（11，两者相同）；
+②"门禁目录存在"是 `os.path.isdir("benchmarks/results/gates/" + run_id)`，不看目录里有没有文件；
+③"逐位相同"是 `==` 比较浮点，不做容差；④`primary` 相等只比 `primary_tok_s` 一个字段，
+`out_tok_s`/`decode_tok_s`/`ttft_p50_ms` 未逐个比（§7.176 已验过 manifest 侧）；
+⑤`candidate_sha` 的匹配是"index 的 8 位 == 台账行 40 位的前 8 位"，不是提交消息里的引用；
+⑥`1000 / primary_tok_s` 这个换算是本节的推导（8 请求 × 1 token ⇒ 墙钟 ≈ 8 倍首 token 延迟），
+不是记录里写着的字段。
+
+**这条口径抓不到什么。**
+
+1. 我**没有**去找那 7 个 `run_id` 的门禁产物是否以别的名字留在盘上（例如被 `--out` 到 `/tmp`、
+   或被后来的同名目录覆盖）——只能说 `gates/<run_id>/` 这个约定路径下没有。
+2. 第 5 条的"倒数的中位数"解释是从 `collect()`（`scripts/run_gate.py:298-321`）读出来的推导，
+   我没有回原始样本逐轮复算那 0.03–0.07 ms 的差到底来自哪一轮。
+3. `provenance.argv` 里 4 条命令行只核了"路径存在"和 `gate_script_sha256` 有值，
+   **没有核 `gate_script_sha256` 是否等于当时那版 `run_gate.py` 的哈希**（脚本此后已改过多次）。
+4. 11 行的 `proposal_id` 我只知道 11 个都非空，没把它们对回 `proposals.json`/`proposals_decision.json`
+   里的提案号（§7.128 已说早年那批提案记录多数已被覆盖）。
+5. "11/1008"是把版本数除以台账行数，**不是**"每轮都有机会成为版本"的比例：
+   1008 行里绝大多数是 release-safety 的 `no_gate` 记录，分母不等于"跑过门禁的轮次"。
+6. 我只看了 11 个**成为版本**的 `run_id`；`gates/` 下另外那几百个目录（含 §7.174 的 69 份 `comparison.json`）
+   里有多少同样没有版本号，本节没做反向统计。
+
+一句话：写"某个版本对应哪次提交、哪套数字"可以引 `index.json` 的四层（11/11 对得上）；
+写"它的门禁产物在哪"**只有 v008–v011 能给出路径**，前 7 个版本只能引台账行内联的 `metrics`，
+并说明 v001 每侧只有 6 个样本；写 `prefill_512` 的比值要说明它来自 `ttft_p50_ms`
+（不是行内 `primary_tok_s` 的比值，两者差 1e-6 到 7e-5）。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
