@@ -7946,6 +7946,100 @@ ban（`ban_ids` 的实际来源）与 `prepare_seeds` 的步混合只按代码�
 `len(tokenizer)` 对它们是不是"能叫出名字的 token 数"未验证；(6) 检查点 `dtype` 的读取只测了
 `dtype` 字段，`torch_dtype` 那条回落（`:158` 的 `or`）是静态阅读。
 
+### 7.165 `generate()` 的批是"全进或全不进"，而 stop 字符串截断文本却不截断 `token_ids`，`min_tokens` 一旦错过就永久错过
+
+§7.150 量的是增量去分词器怎么吐字，§7.148 量的是同一请求能不能复现同样 token；这一节量的是
+`generate()` 这一层：一批 prompt 里有一条不合格时引擎被留在什么状态，以及 stop 命中后
+"文本 / token id / finish_reason"三者为什么会对不上。
+
+**静态面：两条回滚路径，一个 `order` 列表。** `LLMEngine.generate`
+（`mini_vllm/engine/llm_engine.py:149-256`）先校验 `sampling_params` 与 prompt 数量
+（`:159-169`），再逐条 `add_request` 并把 seq 记进 `admitted`（`:174-185`）。只要中途抛任何异常，
+`:187-200` 把已入队的 seq 逐条交给 `scheduler.abort` 再原样抛出——注释写得很清楚：留在
+`scheduler.waiting` 里的孤儿会被**下一次** `generate()` 步进，而那次调用没有它的 detokenizer，
+查表就死，且没人出队，于是之后每次调用都死在同一处。步进循环（`:205-238`）另有一条同样的回滚
+（`:239-255`）。结果按 `order`（`:172`、`:256`）返回，不是按完成顺序。
+
+**第一件事实：前一条合法、后一条非法时，引擎回到调用前的状态。** tiny 模型、批
+`["w10 w11", [0, 9999]]`：
+
+| 观测点 | 结果 |
+| --- | --- |
+| 抛出的异常 | `ValueError: prompt token id 9999 is outside the model vocabulary [0, 128)` |
+| 失败后的 `scheduler.waiting` / `running` | 0 / 0 |
+| 失败后的 `stats()` 与调用前 | 逐键相同（`preemptions` 0、`num_free_kvcache_blocks` 16） |
+| `is_finished()` | `True` |
+| 紧接着再跑一批 `["w10 w11"]` | 正常返回文本，`max_tokens=6` 得到 6 个 token、`finish_reason` 为 `length` |
+
+也就是说"入队一半才发现坏 id"不会留下孤儿，也不会泄漏 KV 块。`sample_params` 数量不匹配的那条
+（`:159-169`）在**任何入队之前**就抛：`number of prompts (2) and sampling_params (1) must match`，
+此时队列仍是 0 / 0。
+
+**第二件事实：结果顺序由入参决定，与完成顺序无关。** 同一批 `["w12", "w10"]` 里第 1 条明显更早
+结束（`w12` 一个 token 就撞 eos），但返回列表的 `[1]` 与单独跑 `["w10"]` 的 token id 逐位相同，
+证明 `order` 映射是生效的，不是"谁先完成谁排前面"。
+
+**第三件事实：eos 是 `stop` 而不是 `length`，且 eos 的 id 留在 `token_ids` 里、不进文本。**
+不设 `stop`、`max_tokens=12` 跑 `w10 w11`：
+
+| 字段 | 值 |
+| --- | --- |
+| `text` | `w6 w80 w26 w115 w67 w58 w105`（7 个词） |
+| `token_ids` | `[6, 80, 26, 115, 67, 58, 105, 1]`（8 个，末位 1 是 eos） |
+| `finish_reason` | `stop` |
+
+反过来 `max_tokens=2` 时 `finish_reason` 是 `length`，`token_ids` 恰好 2 个（`[6, 80]`），
+所以二者用同一个字段区分，`length` 只在长度上限真的截断时出现。
+
+**第四件事实：字符串 stop 截的是文本，不是 token id，而且会留下前一个 token 带的空格。**
+
+| `stop` | `text` | `token_ids` | `finish_reason` |
+| --- | --- | --- | --- |
+| 无（跑到 eos） | `w6 w80 w26 w115 w67 w58 w105` | 8 个，含 eos | `stop` |
+| `["w26"]` | `w6 w80 `（带尾空格） | `[6, 80, 26]`（3 个，含 stop） | `stop` |
+| `["w115"]` | `w6 w80 w26 ` | `[6, 80, 26, 115]`（4 个） | `stop` |
+| `["w80 w26"]` | `w6 ` | `[6, 80, 26]`（3 个） | `stop` |
+| `["w26 w115 w67"]` | `w6 w80 ` | 5 个（含三个 stop token） | `stop` |
+| `["w6"]` | 空串 | `[6]`（1 个） | `stop` |
+
+三处可核对的错位：文本里**没有** stop 字符串本身，`token_ids` 里**有**产生它的那些 token；
+文本保留了 stop 之前的那个空格（`w6 w80 ` 以空格结尾），因为它属于上一个 token 的 decode 结果；
+`["w6"]` 这种"第一个 token 就命中"的情形返回空文本加 1 个 id。对照 `stop_token_ids=[26]`：
+文本是 `w6 w80`（**没有**尾空格），id 是 `[6, 80, 26]`——按字符串截和按 id 截在空白上不一样。
+
+**第五件事实：`min_tokens` 只是在计数期间不检查 stop，错过之后就永久错过。**
+`stop=["w26"]`、`max_tokens=12`，改 `min_tokens`：
+
+| `min_tokens` | `text` | `token_ids` 个数 | `finish_reason` |
+| --- | --- | --- | --- |
+| 0 | `w6 w80 ` | 3 | `stop` |
+| 1 | `w6 w80 ` | 3 | `stop` |
+| 3 | `w6 w80 w26 w115 w67 w58 w105` | 8 | `stop` |
+| 5 | 同上 7 个词 | 8 | `stop` |
+
+`min_tokens` 为 3 或 5 时，stop 命中的那一刻（第 3 个 token）还在保护期内，检查被跳过；
+之后 `w26` 已经进了已发文本，检测的是**新增**文本里有没有 stop（`detokenizer.py:195-215`），
+于是这条 stop 再也不会触发，请求一直跑到 eos。注意 `finish_reason` 仍是 `stop`（eos 的语义），
+所以**只看 `finish_reason` 分不出"stop 命中"和"跑完 eos"**，能分辨的是文本是否被截断。
+
+**口径**：(1) 全部在 tiny 模型（`vocab_size` 128、玩具分词器）上跑，`stop` 的匹配是解码文本上的
+子串匹配，换分词器后"一个 token 带一个前导空格"的形态会变，第四件事实里的尾空格不能外推；
+(2) 只用了贪心（`temperature=0`），采样路径下同一 `stop` 是否命中取决于抽到的 token，
+本节不涉及；(3) "引擎回到调用前状态"是用 `stats()` 字典相等与队列长度判定的，没有逐块核对
+KV 块的归属；(4) 结果字典的四个键（`text`、`token_ids`、`finish_reason`、`prompt_token_ids`）
+取自 `:232-237`，本节没有测 HTTP 层怎么再包一层；(5) `min_tokens` 只扫了 0、1、3、5 四个值，
+没测"保护期结束后被禁的 eos 如何补抽"（那属 `ban_ids` 路径）；(6) `use_tqdm=False` 关掉了进度条，
+`:203-218` 里那对吞吐 postfix 只写进进度条、不进返回值，本节没有量它。
+
+**这条口径抓不到什么**：(1) 没有构造"步进循环中途抛错"的情形（例如前向里 OOM），`:239-255` 的
+第二条回滚只有静态阅读，它比第一条多关了一个进度条；(2) 没有测并发：`abort_request`
+（`:109-114`）是给异步引擎用的，本节只走了同步 `generate()`，HTTP/SSE 层的中断时序未验证；
+(3) 没有验证孤儿序列在**真实**故障下是否真的会毒化后续调用，本节只证明了正常回滚后队列干净，
+"不回滚就会死"是注释的说法；(4) stop 只测了单 token 与三 token 两种长度，跨 token 边界被
+分词器改写（例如 `decode` 把 `w1` 与 `2` 合成 `w12`）的情形没有构造；(5) 没有测 `skip_special_tokens`
+对 `text` 的影响，本节所有 `token_ids` 都只是原始 id；(6) 没有量尾空格在客户端拼接时的影响，
+只说"文本与 id 的截断点不同"，不说哪一种更符合 OpenAI 的语义。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
