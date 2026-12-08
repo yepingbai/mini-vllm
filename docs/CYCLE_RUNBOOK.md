@@ -6070,6 +6070,47 @@ cases、floors、阈值——全是"怎么跑"。决定结果的另一组参数�
 
 **这条口径抓不到什么**：(1) `structural_g4` 是**今天**的规则对旧证据的重判，不是当时的实测；它不读 CV、不读 rounds、不读 `perf_index`，所以 `measured_clean` 只等于"当时留下了一份非空 metrics"，不等于"这一轮统计上干净"，那 29 条 `measured_unstable` 恰恰是"有 metrics 但规则判 false"，与本表 §7.137 的 rounds 空值率是同一件事的两面。(2) 36 条 `evidence` 为 `—` 的判定无法复核：登记表自己也不保证被判定的那一轮有可打开的归档 JSON，18 条绿点属于这一类。(3) 豁免集是硬编码 frozenset，本表既无法证明"其余 945 条都不是误记"，也无法证明将来不会有新误记——它只证明边界之后 `violations` 为空。(4) 本表只覆盖 ledger 里存在的轮次；§7.136 量到 71 个归档目录没有 `no_gate.json`，那些轮次若连 ledger 行都没有，就完全不在 968 里。(5) 857 条 `not_assessed` 不能读成"G4 失败"，`—` 是未测；把它们计入分母会让"绿点率"从 53.2%（59/111）掉到 6.1%，两个数都不是"G4 通过率"。(6) `empty` 与 `null` 的区别是记账器写法的化石，不是证据质量的分级——10 条 `{}` 和 13 条 null 在"没测量"这一点上等价，本表把它们分开只是为了让误记的成因可查。
 
+### 7.140 dataclass 字段面：8 个类 65 个字段，80.0% 有默认值；Config 的 16 个字段里 5 个从没被任何调用方按名字设过，唯一的构造点是个静默过滤的 kwargs 透传
+
+`mini_vllm/` 的 34 个模块里只有 **8 个 dataclass**，但它们承载了引擎的全部外部参数（`Config`）、采样契约（`SamplingParams`）、逐步上下文（`Context`）和对外返回结构（`outputs.py` 的 4 个类）。本节量三件事：字段有多少带默认值、这些默认值**有没有被调用方覆盖过**、以及库内唯一的 `Config` 构造点是怎么把 kwargs 变成字段的。
+
+实测快照（AST 解析 `mini_vllm/**/*.py` 的 `ClassDef` + `AnnAssign`；调用点扫描 `mini_vllm/`、`tests/`、`benchmarks/`、`scripts/` 共 578 个 `.py`）：
+
+| 类 | 模块 | 字段 | 必填 | 说明 |
+| --- | --- | ---: | ---: | --- |
+| `Config` | `mini_vllm/config.py:28` | 16 | 1 | `@dataclass(slots=True)`；唯一必填是 `model` |
+| `SamplingParams` | `mini_vllm/sampling_params.py:86` | 11 | 0 | `slots=True`；全字段有默认值 |
+| `Context` | `mini_vllm/utils/context.py:14` | 11 | 0 | `slots=True`；全字段有默认值 |
+| `_ActiveRequest` | `mini_vllm/engine/async_engine.py:27` | 9 | 3 | 私有类；`request_id`/`prompt`/`params` 必填 |
+| `RequestOutput` | `mini_vllm/engine/outputs.py:39` | 6 | 5 | 只有 `usage` 有默认值 |
+| `CompletionOutput` | `mini_vllm/engine/outputs.py:21` | 5 | 0 | `token_ids` 用 `field(default_factory=list)` |
+| `StepOutput` | `mini_vllm/engine/outputs.py:11` | 4 | 4 | 全必填，调度器全按位置构造 |
+| `UsageInfo` | `mini_vllm/engine/outputs.py:32` | 3 | 0 | 三个计数都是 0 |
+
+合计 **65 个字段**：`52` 个有默认值（80.0%），`13` 个必填（20.0%），其中 `2` 个是 `default_factory`（`CompletionOutput.token_ids` 在 `mini_vllm/engine/outputs.py:25`、`SamplingParams.stop_token_ids` 在 `mini_vllm/sampling_params.py:103`），`0` 个 `field(init=False)`，`0` 个 `ClassVar`。8 个类里 3 个开了 `slots=True`（`Config`、`SamplingParams`、`Context`），5 个没开。
+
+必填的 13 个字段是：`Config.model`；`_ActiveRequest.request_id/prompt/params`；`StepOutput.seq/token_id/finished/finish_reason`；`RequestOutput.request_id/prompt/prompt_token_ids/outputs/finished`。注意 `RequestOutput.prompt` 的注解是 `str | list[int] | None` 却**没有**默认值——它是必填的，只是类型允许 None。
+
+构造点分布（把 `Config`/`LLM`/`LLMEngine` 三类调用合并算 config 字段的设定面）：`SamplingParams` 180 处、`Config` 11 处、`Context` 9 处、`_ActiveRequest` 4 处、`RequestOutput` 3 处、`CompletionOutput` 3 处、`StepOutput` 3 处、`UsageInfo` 2 处，合计 215 处；合并 `LLM`/`LLMEngine` 后 config 侧共 64 个调用点。
+
+`Config` 的 16 个字段被调用方**按名字**设过的只有 11 个（`model`、`max_num_batched_tokens`、`max_num_seqs`、`max_model_len`、`gpu_memory_utilization`、`device`、`dtype`、`enforce_eager`、`kvcache_block_size`、`num_kvcache_blocks`、`enable_prefix_caching`）。剩下 5 个**从来没有任何调用点按名字传过**：`tensor_parallel_size`、`eos`、`seed`、`served_model_name`、`hf_config`。但它们都不是死字段——`.name` 形式的属性读取计数分别是 `tensor_parallel_size` 5、`eos` 5、`seed` 25、`served_model_name` 4、`hf_config` 19（16 个字段全量读取合计 364 次，最多的是 `dtype` 77、`model` 62、`device` 36、`max_model_len` 29）。所以这 5 个字段的值**只可能来自 dataclass 默认值或库内改写**：`eos` 的默认 `-1` 在 `mini_vllm/engine/llm_engine.py:44` 被 `config.eos = self.tokenizer.eos_token_id` 无条件覆盖，即它的默认值永远读不到。
+
+库内唯一的 `Config` 构造点是 `mini_vllm/engine/llm_engine.py:37`：
+
+- `:36` 先算 `config_fields = {field.name for field in fields(Config)}`；
+- `:37` 再 `Config(model, **{k: v for k, v in kwargs.items() if k in config_fields})`——**不在 16 个字段名里的 kwarg 被静默丢弃**，不报错、不告警；
+- `:35` 的签名是 `__init__(self, model, trace=None, **kwargs)`，所以 `trace` 是显式参数，不受这个过滤器影响。
+
+静态扫描 `LLM`/`LLMEngine` 共 53 个调用点，按名字出现的 kwarg 只有 10 种：9 种是 `Config` 字段（`enforce_eager` 41 次、`device` 35、`dtype` 35、`kvcache_block_size` 34、`max_model_len` 34、`num_kvcache_blocks` 34、`max_num_batched_tokens` 33、`max_num_seqs` 29、`enable_prefix_caching` 20），第 10 种是 `trace`（17 次，对应 `mini_vllm/engine/llm_engine.py:29` 起的类文档串）。也就是说**今天这个过滤器一个按名字的 kwarg 都没丢掉**；53 个调用点里有 33 个是 `**kwargs` 展开，静态看不到内容。
+
+还有一类"默认值写了但没人按关键字传"的字段是 `_ActiveRequest` 与 `Context` 里的可变槽位：`queue`、`cancelled`、`seq`、`detokenizer`、`decode_memo` 都不是构造参数。其中 4 个靠构造后的属性赋值生效——`cancelled` 在 `mini_vllm/engine/async_engine.py:246`、`seq` 在 `:347`、`detokenizer` 在 `:356`、`decode_memo` 在 `mini_vllm/layers/attention.py:249`；只有 `queue`（`mini_vllm/engine/async_engine.py:32`）**从创建到销毁没有任何赋值点**，只在 `:191`、`:194`、`:234` 被读，读到的永远是默认的 `None`，而 `:191` 的判空分支正是"有 loop 但没有 queue"时的静默丢弃路径。
+
+`StepOutput` 是另一个极端：4 个字段全必填、3 个构造点全按位置写（`mini_vllm/engine/scheduler.py:197`、`:203`、`:213`），一次关键字调用都没有。必填在这里表达的是"位置参数必须给满"，不是运行时校验——dataclass 不生成任何校验，`StepOutput(seq, None, False, None)` 里两个 None 都是合法值。
+
+对一轮 release-safety 记录的意义：引擎的"可调参数面"不等于 `Config` 的 16 个字段。真正被门禁/基准碰过的只有 11 个按名字传过的字段，其余 5 个是 dataclass 默认值 + 库内改写的复合结果，读 `config.py:35-50` 的默认值并不能推出运行时值。这条与 §7.129 的引擎几何缺口是同一件事的两个方向：那边量归档里没记参数，这边量参数从哪里来。
+
+**这条口径抓不到什么**：(1) `.name` 属性读取是正则计数，同名属性会被算在一起（`.seed` 在 578 个文件里可能指向别的对象），所以 364 是上界不是精确的字段读取数。(2) 33 个 `**kwargs` 展开的调用点静态不可知，任何"某字段从没被覆盖"的结论都只对**按名字**的写法成立——一个 `LLM(**cfg)` 里的字典键完全绕过本节。(3) 本节只认 `@dataclass` 装饰的类；`LLM`/`LLMEngine`/`Sequence` 这些普通类上的参数面（如 `Sequence.set_block_size`）不在 65 个字段里。(4) 扫描面包含 `benchmarks/results/gates/` 下 400+ 个历史探针脚本，它们是快照而非当前代码，删掉旧 gate 目录会让 215/64/53 这些计数单向变小。(5) 属性赋值写法的字段（`cancelled`/`seq` 等）在类型上仍是 `bool`/`object`，但"构造时给默认值、之后再改"这个模式让默认值退化成占位符——本节只能指出哪些字段是这种模式，不能判断某次运行的最终值。(6) `field(init=False)` 与 `ClassVar` 都是 0，说明这 8 个类没有刻意把字段藏在构造之外；但 `_ActiveRequest` 的私有性与 4 处外部属性赋值等价地绕过了构造契约，本节不算这种绕过的次数之外的语义。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
