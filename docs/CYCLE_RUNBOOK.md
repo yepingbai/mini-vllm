@@ -4931,6 +4931,85 @@ ahead=2，即 accepted 的 v008 走的是 `172002`，而它的 `-r2` 兄弟分�
 6. 环境变量真正生效的时机取决于 import 顺序（BLAS 在 numpy/torch 导入时读环境），
    我只能从文本顺序确认赋值语句排在 `sys.path.insert` 与后续 import 之前，不能证明运行时一定先读后导。
 
+### 7.121 临时目录与临时工作树：4 个 tempfile 点、13 个 worktree 注册与 81M 残留
+
+一句话结论：门禁为了让 baseline 与 candidate 同时存在而临时创建的东西，绝大多数由解释器
+回收，但有一条手工回收路径把两种失败都吞掉，残留因此在本机 `/tmp` 里累积到 8 个目录、
+7613 个文件。这一节数的是目录、注册项与磁盘字节，不是代码里 `try`/`finally` 的形状。
+
+**四个 tempfile 点。** `scripts/` 与 `benchmarks/` 下合计 4 处调用，全部在发布侧与门禁侧：
+
+| 位置 | 形式 | 前缀 | 回收责任 |
+| --- | --- | --- | --- |
+| `scripts/prelease_publish.py:236` | `TemporaryDirectory` | `prelease-check-` | `with` 块 |
+| `scripts/prelease_publish.py:269` | `TemporaryDirectory` | `prelease-live-` | `with` 块 |
+| `scripts/prelease_publish.py:319` | `TemporaryDirectory` | `prelease-trend-` | `with` 块 |
+| `scripts/run_gate.py:593` | `mkdtemp` | `mini-vllm-baseline-` | 手工，`finally` 里两段 |
+
+三处 `with` 是发布侧的渲染目录：把 dashboard、live cycles 与 trend 渲染进临时目录再比对，
+从不写回仓库。第四处是唯一需要在 `finally` 里自己收拾的：`:593` 建父目录，`:594` 把
+`.../repo` 当作工作树路径，`:653` 在 candidate 仓库里执行 `worktree add --detach` 把基线的
+sha 检出到那里。也就是说这个临时目录不只是一个目录，它同时是一条**注册项**，写在
+candidate 仓库的 `.git/worktrees` 下。
+
+**回收只有两段，且都不报错。** `finally` 从 `:790` 开始，`:798-801` 试图删工作树并吞掉
+一切异常，`:802-805` 再试图删空目录并吞掉 `OSError`。失败路径没有日志、没有返回值、也没有
+写进 `comparison.json`。于是"这次门禁有没有留下东西"读不出退出码，只能去数别处的目录：
+
+| 结局 | `:799` 删工作树 | `:803` 删父目录 | 今天能对上的实物 |
+| --- | --- | --- | --- |
+| 正常 | 成功 | 成功，或目录已不存在（`FileNotFoundError` 同样是 `OSError`） | 69 个归档门禁，记录的路径 0 个还在 |
+| 工作树仍被注册 | 抛异常被吞 | 目录非空，抛 `OSError` 被吞 | `syz9i75h`，其 `repo/.git` 指向本仓库的 `.git/worktrees/repo` |
+| 注册项已不在本仓库、目录还在 | 抛出被吞，或已成功 | 抛 `OSError` 被吞 | 其余 7 个目录，其 `repo/.git` 指向别人的 checkout |
+
+**实测快照。**
+
+| 观测对象 | 数量 | 体积 | 备注 |
+| --- | --- | --- | --- |
+| `/tmp/mini-vllm-baseline-*` | 8 | 81M / 7613 文件 | 最早 11-30，最晚 12-03 |
+| 其中仍注册在本仓库 | 1 | 18M / 1563 文件 | `syz9i75h` |
+| 其中注册项指向别的 checkout | 7 | 63M | 父仓库各不相同 |
+| 本仓库工作树列表行数 | 14 | — | 1 个主检出 + 12 个手建 + 1 个基线 |
+| 手建在 `/tmp` 的工作树 | 12 | 142M | 时间戳全是 12-01 与 12-02 |
+| `.git` 目录 | — | 166M | 含 13 个 `.git/worktrees` 子目录 |
+| `/tmp/prelease-*` | 0 | 0 | 三个 `with` 点没有残留 |
+| 归档门禁记录的基线路径仍存在 | 0 / 69 | — | 分子是"今天还在" |
+
+7 个残留的父 checkout 分别是 `/tmp/sched-001511/cand`（2 个）、`/tmp/aa/repo_a`、
+`/tmp/rs-063237/gate-repo`、`dsh_output/cycle-224801/pfs/repo`（2 个）、
+`/tmp/akv-010139/repoAB`。这解释了为什么本仓库自己的工作树列表只看到 1 个基线残留：注册项
+写在 candidate 仓库里，candidate 越临时，残留越不可见——删掉 candidate 之后，"谁是父仓库"
+这条线索只剩残留目录自己 `repo/.git` 里的那一行。
+
+**三个可以直接引用的判定。**
+
+- 69 个 `benchmarks/results/gates/*/comparison.json` 每个都把 `baseline.worktree` 的绝对
+  路径写进记录，这 69 个路径今天一个都不存在：归档路径的回收是 69/69，不是"大概干净"。
+- 8 个残留没有一个是归档门禁留下的：69 条记录里没有任何一条指向这 8 个目录。它们全部来自
+  绕过归档的临时跑，这也是为什么它们连 `comparison.json` 都没有。
+- `git worktree prune` 在 `scripts/`、`benchmarks/`、`docs/` 三棵树里出现 0 次，本仓库从未
+  清理过那 12 个手建工作树；`.git/worktrees` 有 13 项、工作树列表有 14 行，两边对得上
+  （多出来的 1 行是主检出）。
+
+**跟 §7.54 的区别。** 那一节数的是**账本行**里 `baseline.worktree` 字段的形状（883 行快照
+里 88 行真实路径、7 行 `null`、7 行缺键），问的是"字段值齐不齐"；本节数的是**今天磁盘上
+还在的目录**与**现存的 69 个门禁记录**，问的是"东西有没有被删掉"。前者是历史文本，后者是
+可执行的清单，两者不能互相替代。
+
+**这条口径抓不到什么。**
+
+1. 只在当前主机、当前 `/tmp` 与当前 `.git/worktrees` 上数；别的机器、别的用户跑同一套脚本
+   留下的目录不在内。
+2. 8 个残留是一次快照而不是累计泄漏量：被人手删掉的、随重启消失的都不在计数里，所以 8 是
+   下界。
+3. 无法把某个残留归因到某次运行：目录名只有 8 位随机后缀，`finally` 两条失败路径都不写
+   日志，`/tmp` 里也没有与之配对的 `comparison.json`。
+4. 81M 是 `du` 的块计数，不是文件字节和；7613 个文件包含 `.git` 指针与被检出的全部文件。
+5. 那 12 个手建工作树"是谁、为什么建的"读不出来：`.git/worktrees` 只存路径、sha 与时间，
+   只能看出它们指向 12-01 与 12-02 的检出。
+6. 0 个 `/tmp/prelease-*` 只说明此刻没有：进程被 `SIGKILL` 时 `with` 同样不执行清理，只是
+   没有观察到这样的残留。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
