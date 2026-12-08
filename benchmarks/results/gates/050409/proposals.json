@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "全仓只有 2 个 @torch.inference_mode、0 个 no_grad；被保护的只有 run_model 与 capture_cudagraph，prepare_* 与整段采样都在 grad 打开的状态下执行（实测 run 内 grad_enabled=True、采样器入口 True、run_model 内 False）",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "approved",
+    "id": "autograd-mode-split-step"
+  },
+  {
+    "agent": "w2",
+    "claim": "同一份前向在 grad 打开时慢 8.5%（cut A 中位 101.15/93.2）到 16.1%（cut B 中位 90.35/77.85），而 no_grad 与 inference_mode 在本机分不出来，且三种模式 logits 逐位相同（max|Δ|=0.0）",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "autograd-mode-split-step-w2"
+  },
+  {
+    "agent": "w3",
+    "claim": "采样器是解码步第二大时间块：cut A 里 15 步中位 44.393 ms，占前向+采样的 32.3%",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "autograd-mode-split-step-w3"
+  },
+  {
+    "agent": "w4",
+    "claim": "把采样器包进 inference_mode 反而更慢：重放 15 次 min 43.977/43.115、中位 44.556/43.669，比值都是 1.020；原因是 Sampler.forward 对 logits 全程 out-of-place（:123 .float()、:134 index_put、:53-54 clone）",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "autograd-mode-split-step-w4"
+  },
+  {
+    "agent": "w5",
+    "claim": "inference tensor 的四条禁令逐条复现：requires_grad_ 拒、模式外 add_ 拒、_version 不可读、被 autograd 保存时拒；no_grad 张量一条都不占，两者不是强弱关系",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "autograd-mode-split-step-w5"
+  },
+  {
+    "agent": "w6",
+    "claim": "inference_mode 内套 enable_grad 无效（is_grad_enabled True 但 grad_fn=None），同样写法套在 no_grad 里能恢复记录（grad_fn=SumBackward1）",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "autograd-mode-split-step-w6"
+  },
+  {
+    "agent": "w7",
+    "claim": "prefill fwd 686.1 ms（2×128 token 一次预填），与 §7.199 的解码注意力数字互补，可作为本节 forward/采样占比的分母来源",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "autograd-mode-split-step-w7"
+  },
+  {
+    "agent": "w8",
+    "claim": "grad 打开时前两次尝试在 KV 写入处抛 leaf-requires-grad 错误（attention.py:77 与 :101），第 3 次起正常，机制未定位，故只记现象不下结论",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "autograd-mode-split-step-w8"
+  }
+]

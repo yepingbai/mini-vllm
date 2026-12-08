@@ -10615,6 +10615,113 @@ KV 写入与 gather 的缓存竞争都没进来；(2) 没有真跑门禁，所�
 (6) 没有测 `enable_prefix_caching` 打开后块表变碎片时 `_cache_view` 的命中率，本节只证明
 "非升序就返回 None"，没有统计真实请求里这种表的占比。
 
+### 7.200 一步里 autograd 状态换两次：只有 forward 在 `inference_mode` 里，采样器拿着 inference tensor 在 grad 打开的状态下跑，把它包进去反而慢 2%
+
+`mini_vllm` 全仓只有 2 个 `@torch.inference_mode()`（`mini_vllm/engine/model_runner.py:674` 与 `:770`），
+0 个 `torch.no_grad`、0 个 `torch.enable_grad`、0 处 `.backward()`。被保护的是
+`run_model`（`:675`）和 `capture_cudagraph`（`:771`）这两个函数体，而一个解码步真正做的事在
+`run`（`:743`）里：`check_block_size_agrees` → `plan_kv_mirror` → `prepare_decode` →
+`prepare_sample` / `prepare_seeds` / `prepare_bans`（`:748-750`）→ `run_model`（`:751`）→
+采样器（`:752-763`）。装饰器只罩住中间那一次前向，前后的 Python 记账和整段采样都在
+autograd 打开的状态下执行。这不是文档推断：在真实引擎里把 `run_model` 与 `Sampler.forward`
+各包一层，打印入口处的 `torch.is_grad_enabled()`，得到的是
+
+| 观测点（真实引擎，8 条 128 token 提示，温度 0.7） | 实测 |
+| --- | --- |
+| `run` 调 `run_model` 之前（即 `prepare_*` 里） | `grad_enabled = True` |
+| `run_model` 函数体内 | `grad_enabled = False`（装饰器生效） |
+| 采样器入口 | `grad_enabled = True` |
+| 采样器入口拿到的 `logits` | `is_inference = True`，`grad_fn = None` |
+
+**第一件事实：被装饰器省下来的那部分，量出来是前向的 8.5%–16%，不是零也不是两倍。**
+在两次独立的引擎装载上（cut A / cut B，同一台机器、同一条提示集），把同一次前向的未装饰
+函数（`run_model.__wrapped__`）用三种模式在同一批 `input_ids` / `positions` 上重跑，
+计时单位 ms：
+
+| 模式 | cut A n=5/5/4 | cut B n=5/5/3 | 与 `inference_mode` 之比 |
+| --- | --- | --- | --- |
+| `torch.inference_mode()`（引擎真实走法） | 中位 93.2，min 92.6 | 中位 77.85，min 77.66 | 1.000 |
+| `torch.no_grad()` | 中位 94.1，min 92.3 | 中位 81.36，min 79.04 | 1.010 / 1.045 |
+| 默认（grad 打开） | 中位 101.15，min 100.3 | 中位 90.35，min 88.39 | 1.085 / 1.161 |
+
+两件事同时成立：(1) `no_grad` 与 `inference_mode` 在本机 CPU 上分不出来（1.010 与 1.045 两个
+方向都不大，属于同一档噪声）；(2) grad 打开时确实更慢，但只慢 8.5%（cut A）到 16.1%（cut B），
+两次装载差了 7.6 个百分点。**慢的是图构建与"为反向保存张量"，不是数值**：三种模式的 logits
+逐位相同（cut B 的 5 次重跑里 `torch.equal` 全 True，`max|Δ| = 0.0`），grad 打开那次
+`grad_fn` 存在、`is_inference` 为 False。
+
+**第二件事实：采样器是这一步里第二大的时间块，而它整段在 autograd 打开的状态下跑。**
+cut A 的一次完整生成（8 条提示、16 步、`temperature=0.7`、`top_k=50`、`top_p=0.9`）里，
+包住 `Sampler.forward` 计时，15 个解码步的中位是 44.393 ms（min 42.609），同一段里
+`run_model` 的中位是 93.2 ms。按这两个数，采样占"前向+采样"的 32.3%，比任何单个算子都大
+（对照 §7.198 的抽签阶梯：`torch.multinomial` 在该节的 B=32 形状上是 130.90 ms，本节 B=8
+的 44 ms 与那条阶梯同量级）。
+
+**第三件事实：把采样器包进 `inference_mode` 不省时间，反而每次多花约 2%。**
+抓一次真实的采样调用（真实 logits 克隆、真实参数张量），之后在两种模式下各重放 15 次
+（预热 3 次），得到
+
+| 重放模式 | min (ms) | 中位 (ms) |
+| --- | --- | --- |
+| `inference_mode` 之外（引擎真实走法） | 43.115 | 43.669 |
+| `inference_mode` 之内 | 43.977 | 44.556 |
+
+比值 1.020（min）与 1.020（中位），方向是"包起来更慢"。原因在代码里：`Sampler.forward`
+对 `logits` 全程 out-of-place —— `:123` 的 `.float()` 造新张量、`:134` 是 `index_put(` 而不是
+`index_put_`、`:153` 的 softmax、`:207` 的 `torch.where`，连重复惩罚都在 `:53-54` 先 `clone()`
+再改（注释写的就是"`logits` 可能是 CUDA graph 输出缓冲的视图，绝不原地改"）。没有 autograd
+节点可省，就只剩 `inference_mode` 自己的一次模式切换和它对 kenel 分派的少量影响。
+
+**第四件事实：inference tensor 在这个仓里之所以没炸，是因为采样器是只读的；它的四条禁令
+逐条能复现。** 十项探针（不加载模型）在同一份张量上对比三种模式，结果：
+
+| 操作（对一个 `inference_mode` 产出的张量，在模式外做） | 结果 |
+| --- | --- |
+| `requires_grad_()` | `RuntimeError: Setting requires_grad=True on inference tensor outside InferenceMode is not allowed.` |
+| `detach().requires_grad_()` | 同上 |
+| `add_(1.0)` | `RuntimeError: Inplace update to inference tensor outside InferenceMode is not allowed.` |
+| `mul(2.0)`（只读） | OK |
+| `sum().backward()` | `RuntimeError: element 0 of tensors does not require grad` |
+| 参与 `requires_grad` 张量的乘法后 `backward()` | `RuntimeError: Inference tensors cannot be saved for backward.` |
+| `numpy()` | OK |
+| `._version` | `RuntimeError: Inference tensors do not track version counter.` |
+| 在 `inference_mode` 里 `clone()` | 克隆仍是 inference tensor |
+| 在模式外 `clone()` | 克隆变回普通张量（`is_inference = False`） |
+
+`torch.no_grad()` 出的张量一条都不占：`no_grad` 里 `requires_grad` 也是 False，但
+`is_inference` 为 False，`requires_grad_()` 与 `add_()` 都能做，`_version` 可读。
+两者不是"弱化版/强化版"的关系，而是两种不同标记。还有一条只在嵌套时看得到的差别：
+`inference_mode` 里再套 `torch.enable_grad()`，`torch.is_grad_enabled()` 虽然返回 True，
+产出的张量 `grad_fn` 仍是 None（举个实例：`inference+enable_grad` 组 `is_inference=True`、
+`grad_fn=None`）；同样的 `enable_grad` 套在 `no_grad` 里则真的恢复了记录（`grad_fn` 为
+`SumBackward1`，`is_inference=False`）。所以装饰器一旦落在 `run_model` 上，函数体内部
+任何"临时打开 grad"的写法都无效。
+
+**口径**：(1) 平台是本机 AMD EPYC 7K62，`torch 2.15.0+cpu`，fp32，`torch.set_num_threads(16)`，
+`enforce_eager=True`，`enable_prefix_caching=True`；(2) 引擎配置在门禁配置上改了一个值：
+`num_kvcache_blocks=64` 而不是 256，其余（`max_model_len=2048`、`max_num_seqs=16`、
+`max_num_batched_tokens=2048`、`kvcache_block_size=32`）与 `benchmarks/bench_gate.py:226-229`
+一致；(3) 提示取 `benchmarks/golden/golden.json` 的 `decode_b8`，8 条各 128 token，
+采样参数 `temperature=0.7, top_k=50, top_p=0.9, max_tokens=16, ignore_eos=True`；
+(4) 计时是进程内 `time.perf_counter` 包住被调用的那一次，不是端到端、不是 HTTP 层；
+(5) 额外重跑的前向写回同一份 KV slot（同输入同值，幂等），因此不改变后续步的语义，但会把
+allocator 与缓存行弄热——cut B 的整体时间因此比 cut A 低约 15 ms，两组数只用各自的内部比值；
+(6) 采样器重放用的是"模式外 `clone()` 过的普通 logits"，与真实 inference tensor 的差别仅在
+版本计数器与原地检查，而采样器不做原地。
+
+**这条口径抓不到什么**：(1) 没有 GPU：`capture_cudagraph`（`mini_vllm/engine/model_runner.py:770-771`）
+被同一个装饰器保护，CUDA graph 捕获里的 autograd 状态、以及 flash 后端路径一条都没测；
+(2) 没做反向：只测了"图有没有被建起来"和前向代价，没有测 backward 的正确性或显存峰值；
+(3) grad 打开时前两次尝试在 KV 写入处抛
+`RuntimeError: a leaf Variable that requires grad is being used in an in-place operation`
+（栈顶是 `mini_vllm/layers/attention.py:77` 的 `flat_v.index_copy_`，第二次落在
+`:101` 的镜像写入），第 3 次起又正常，同一条 `_store_kvcache_torch` 在解码路径上
+一次都没抛——机制没有定位，所以这里**不**下"预填不能在 autograd 下跑"的结论，只记现象；
+(4) 数值只在本机 CPU 的 fp32 上逐位比较过，bf16/GPU 上的"逐位相同"未验证；
+(5) 采样器只测了 `temperature=0.7` 一组参数：贪心路径（`:144-146` 的短路）在 grad 打开时的
+代价没测；(6) 单个模型（Qwen3-0.6B），28 层的图构建代价没有随层数扫描。
+
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
