@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "The head-branch inventory is a write-once artifact: one 507 KB snapshot sits in one gate directory and has been stale for five days.",
+  "id": "branch-inventory-artifact-census",
+  "measured": "Exactly 1 branch_inventory.json among 897 gate directories, 507258 bytes, generated 2026-12-03T09:01:40+0800 at base fc7a5520; it records 355 cycle branches, 154 unlanded commits, 397 distinct unlanded files, 83 branches with code and 48 recoverable rejections, while the repo now holds 941 local branches; no script under scripts/ reads it.",
+  "variable": "branch-inventory-artifact-census",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "Whether a standing script produces the inventory.",
+  "id": "branch-inventory-artifact-census-w2",
+  "measured": "No: the generator is a one-off script archived at gates/090007/branch_inventory.py, and grep finds no reader of the JSON under scripts/.",
+  "variable": "branch-inventory-artifact-census-w2",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "Whether the snapshot's own counts agree with each other.",
+  "id": "branch-inventory-artifact-census-w3",
+  "measured": "They do, once the two calibres are separated: ledger_kinds sums to 348, ledger_decisions sums to 348, and n_cycle_branches is 355.",
+  "variable": "branch-inventory-artifact-census-w3",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "Whether the snapshot has been refreshed since 12-03.",
+  "id": "branch-inventory-artifact-census-w4",
+  "measured": "It has not; the file mtime and generated_at both belong to the 090007 cycle.",
+  "variable": "branch-inventory-artifact-census-w4",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "Whether the branch count grew since the snapshot.",
+  "id": "branch-inventory-artifact-census-w5",
+  "measured": "Yes: 355 cycle branches then, 941 local branches now, a gap of 586 that the snapshot cannot report.",
+  "variable": "branch-inventory-artifact-census-w5",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "Whether the document keeps the snapshot honest.",
+  "id": "branch-inventory-artifact-census-w6",
+  "measured": "docs/BRANCH_INVENTORY.md cites six of its numbers and its rerun command, but nothing schedules that rerun.",
+  "variable": "branch-inventory-artifact-census-w6",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "Whether a rerun would land in the same directory.",
+  "id": "branch-inventory-artifact-census-w7",
+  "measured": "Yes by construction: the archived script writes back beside itself, so a new run would date-stamp a five-day-old cycle directory; I did not execute it.",
+  "variable": "branch-inventory-artifact-census-w7",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "Whether a perf variable exists for this cycle.",
+  "id": "branch-inventory-artifact-census-w8",
+  "measured": "Every perf lane is closed, so this is a release-safety record at perf_index 1.0 with no gate spent.",
+  "variable": "branch-inventory-artifact-census-w8",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]
