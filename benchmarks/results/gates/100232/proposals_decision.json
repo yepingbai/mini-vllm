@@ -1,0 +1,9 @@
+{
+ "approved": {
+  "cycle": "100232",
+  "id": "pytest-artifact-shapes",
+  "note": "TL 复核：只归档核对"
+ },
+ "record": ".orchestrator/proposals/100232/proposals.json",
+ "reviewed": 8
+}
