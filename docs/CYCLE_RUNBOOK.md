@@ -4814,6 +4814,66 @@ ahead=2，即 accepted 的 v008 走的是 `172002`，而它的 `-r2` 兄弟分�
 6. 这次普查只覆盖 `scripts/` 与 `benchmarks/` 下 20 个 `.py`；`tests/` 里的开关、
    `pyproject.toml` 的 console script 入口参数都没算。
 
+### 7.119 16 处 git 调用背后是 9 份手写包装：3 处没有超时，失败语义分三种，超时值从 5 秒到 300 秒
+
+工具链对外部世界的全部依赖只有少数几条命令，但它们不是收在一个地方，而是每个模块自己包一遍。
+对 20 个模块做 AST 普查，`subprocess.run`／`Popen` 一共 **22 处**，落在 10 个模块里：
+
+| 模块 | 调用点 |
+| --- | --- |
+| `scripts/check_evidence.py` | 9 |
+| `scripts/run_gate.py` | 4 |
+| `benchmarks/bench_cpu.py` | 2 |
+| `scripts/check_release_state.py`、`scripts/cycle_guard.py`、`scripts/prelease_publish.py` | 各 1 |
+| `benchmarks/bench_gate.py`、`benchmarks/check_accuracy.py`、`benchmarks/make_dashboard.py`、`benchmarks/make_golden.py` | 各 1 |
+
+按调用对象分：**16 处跑 git**，1 处跑 `sha256sum`（`scripts/run_gate.py:588`），1 处跑一次 pytest
+收集（`scripts/check_evidence.py:27129`），4 处是运行时才拼出来的命令（起推理服务的长驻进程、
+调子脚本、以及发布器的通用 `run()`）。
+
+**1）16 处 git 调用不是 16 份实现，而是 9 份包装、三种签名、三种失败语义。**
+
+| 包装 | 签名 | 失败时 | 超时 |
+| --- | --- | --- | --- |
+| `scripts/cycle_guard.py:43` | `git(*args)` 绑死仓库根 | 抛 `RuntimeError` | 无 |
+| `scripts/run_gate.py:139` | `git(repo, *args)` | 抛 `RuntimeError` | 15 秒 |
+| `scripts/prelease_publish.py:134` | `git(*args, check=True)` | 由 `check` 决定 | 无（其 `run()` 在 `:123`） |
+| `scripts/check_release_state.py:64` | 返回 `(returncode, stdout)` | 不抛，交调用方判断 | 无 |
+| `benchmarks/bench_gate.py:114` | `git(*args)` | 吞掉异常返回空串 | 5 秒 |
+| `benchmarks/check_accuracy.py:62` | `git(*args)` | 吞掉异常返回空串 | 5 秒 |
+| `benchmarks/make_dashboard.py:331` | 内嵌 `run()` | 吞掉异常 | 5 秒 |
+| `benchmarks/make_golden.py:58` | `git_commit(repo)` | 返回字符串 `unknown` | 5 秒 |
+| `benchmarks/bench_cpu.py:187` | `_git_commit()` | 返回空串 | 5 秒 |
+
+同一份 `git -C …` 被抄了九遍，后果不是风格问题：**同一台机器上 git 卡住时，门禁路径 15 秒就抛错，
+而收尾路径（`cycle_guard`、`prelease_publish`、`check_release_state`）会无限期等下去**。
+这三种语义还决定了「git 不可用」时的行为完全不同：门禁是硬失败，报告生成器会静默写空串，
+状态检查器把 rc 当数据交回去 —— 谁在什么情况下该停，没有统一答案。
+
+**2）22 处里 19 处带超时，7 处不带，但不带的并不都该被骂。** 不带超时的 7 处是：上面三份 git 包装、
+`sha256sum`、一次跑子脚本的调用、以及两处启动推理服务的 `Popen`（服务是长驻的，给它设超时反而错）。
+真正可疑的只有那三份 git 包装。超时值本身也没有统一口径：5 秒、15 秒、60 秒、120 秒、300 秒五种，
+最紧的 5 秒出现在报告生成器里，最松的 300 秒出现在检查器跑 pytest 收集时。
+
+**3）`sha256sum` 是唯一一个非 git、非 python 的外部依赖。** `scripts/run_gate.py:588` 直接
+`subprocess.run(["sha256sum", ...])` 取模型权重摘要，没有 `hashlib` 兜底：在没有 coreutils 的机器上
+（或任何 `sha256sum` 不在 PATH 的环境）门禁会在算指纹这一步直接抛 `FileNotFoundError`，
+而这与「模型是否被换过」这个要审计的问题毫无关系。
+
+**这条口径抓不到什么**：
+
+1. AST 只数 `subprocess.*`。`os.system`、`os.exec*`、`asyncio.create_subprocess_exec`、
+   以及 `git` 由 shell 直接跑的路径都不在 22 里。
+2. 「16 处跑 git」按调用点算，不按进程数算：`check_evidence.py` 里一次扫描可能连开好几个 git 进程，
+   22 是静态调用点，不是运行时进程数。
+3. 超时值的口径只对 `subprocess.run` 有效；`Popen` 那两处根本没有 timeout 参数可设，
+   我把它们归到「不该设」是人工判断，不是统计结论。
+4. 失败语义的三种分法是我按源码读出的人工分类；`prelease_publish` 的 `check=True` 只在调用方
+   显式传入时才抛，所以「由 check 决定」这一格并不能静态判定实际会不会抛。
+5. `sha256sum` 之外是否还有别的隐式外部依赖（比如 `taskset`、`node`）不在这里：它们在
+   `tests/` 与 shell 脚本里，不在被测的 20 个模块中。
+6. 22 这个数会随重构变化，且没有任何检查器在读它 —— 它是本轮的一次性普查，不是常驻断言。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
