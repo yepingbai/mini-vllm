@@ -8614,6 +8614,102 @@ decode 步的分支没有逐项对照；(3) 没有测 `MINI_VLLM_DEVICE` 指向 
 没有被触发；(5) 没测这些环境变量在 `AsyncLLMEngine` 与 API server 多进程路径下的读取时机（是否每个
 worker 各读一次）；(6) `prefill_threads()` 的 `MINI_VLLM_PREFILL_THREADS` 不在本节，它属于线程池口径。
 
+### 7.171 `usage` 的三个数是准入时定下的提示长度加已生成 token 数：`completion_tokens` 含 eos，前缀缓存命中不减免，异步 `stats()` 反而少了 `preemptions`
+
+`UsageInfo`（`mini_vllm/engine/outputs.py:32-36`）只有三个字段，构造它的只有一处
+`AsyncLLMEngine._usage()`（`mini_vllm/engine/async_engine.py:511-519`）：`prompt_tokens` 取
+`seq.num_prompt_tokens`（`:513`）、`completion_tokens` 取 `seq.num_completion_tokens`（`:514`）、
+`total_tokens` 是两者相加（`:518`）。三个字段都来自 `Sequence` 的计数器，而不是"这一步算了多少"，
+所以它们与流式分片、分块预填、前缀缓存的关系都需要单独称重。
+
+**第一件事实：每一片都带一份累计快照，`total_tokens` 恒等于前两者之和。**
+正常贪婪跑一条 8 token 提示、`max_tokens=4`，流里共 4 片，每片的 `usage` 都满足恒等式：
+
+| 分片 | `prompt_tokens` | `completion_tokens` | `total_tokens` | 该片 `token_ids` 长度 |
+| --- | --- | --- | --- | --- |
+| 0 | 8 | 1 | 9 | 1 |
+| 1 | 8 | 2 | 10 | 2 |
+| 2 | 8 | 3 | 11 | 3 |
+| 3 | 8 | 4 | 12 | 4 |
+
+所以它既不是"这一片的增量"也不是"只在最后一片出现的汇总"：`async_engine.py:475` 在每个
+非终片上也构造 `_usage(seq)`，`total_tokens` 于是随分片单调增。客户端若要算增量，得自己相减。
+
+**第二件事实：分块预填不会把 `prompt_tokens` 拆成小块，它从第一片起就是完整长度。**
+把 `max_num_batched_tokens` 压到 4、提示仍是 8 个 token，同一条请求被分块预填，流里第一片的
+`completion_tokens` 是 0、`prompt_tokens` 直接是 8：
+
+| 分片 | `prompt_tokens` | `completion_tokens` | `total_tokens` |
+| --- | --- | --- | --- |
+| 0（预填未完成） | 8 | 0 | 8 |
+| 1 | 8 | 1 | 9 |
+| 2 | 8 | 2 | 10 |
+| 3 | 8 | 3 | 11 |
+
+对照第一张表可以看出差别只落在 `completion_tokens` 的起跳位置上。原因在 `:513`：它读的是
+`num_prompt_tokens`（准入时已经确定），不是"本次已预填的 token 数"。
+
+**第三件事实：`completion_tokens` 把 eos 算进去，而正文把它剥掉，计数与文本长度因此不对应。**
+贪婪跑到 eos 的一条请求：`token_ids` 是 `[6, 80, 26, 115, 67, 58, 105, 1]`（8 个，末尾 1 是 eos），
+`completion_tokens` 报 8，而 `text` 是 `w6 w80 w26 w115 w67 w58 w105`——7 个词，少了末位那个 eos。
+`skip_special_tokens` 默认 True（§7.167 量过它只改文本不改 token），所以"`completion_tokens`
+等于正文词数"这种读法在 eos 收尾时必然差一个；要算"计费 token"应当用 `token_ids` 的长度。
+
+**第四件事实：前缀缓存命中不减免 `prompt_tokens`。** 打开 `enable_prefix_caching`，同一条
+8 token 提示连续跑两次（贪婪、`max_tokens=2`）：
+
+| 轮次 | `prompt_tokens` | `completion_tokens` | `total_tokens` | 结束时空闲块 | 块表哈希索引 |
+| --- | --- | --- | --- | --- | --- |
+| 第一次 | 8 | 2 | 10 | 64 | 2 |
+| 第二次 | 8 | 2 | 10 | 64 | 2 |
+
+两轮的 `token_ids` 逐位相同。缓存确实被写下了（32 个块全空但留下 2 条哈希索引，与 §7.168 末尾
+同一现象，§7.166 也已量到命中时预填 token 从 7 降到 3），但 `prompt_tokens` 一次都没变。
+这个字段是"提示有多少 token"，不是"这次真正算了多少 token"；想看省下来的算力只能看预填步，
+`usage` 里没有对应字段。
+
+**第五件事实：异步 `stats()` 是 9 个键，比 `Scheduler.stats()` 少了 `preemptions`。**
+`stats()`（`:83-84`）把三部分拼起来：`_refresh_stats()`（`:390-397`）从 `self.engine.stats()`
+只抄 5 个键（`waiting`、`running`、`kv_cache_usage`、`num_kvcache_blocks`、
+`num_free_kvcache_blocks`），`_totals`（`:56`）给 `requests`/`prompt_tokens`/`generation_tokens`，
+最后加 `active_requests`。实测两次请求跑完后的快照：
+
+| 键 | 值 | 来源 |
+| --- | --- | --- |
+| `waiting` / `running` | 0 / 0 | 调度器快照 |
+| `kv_cache_usage` | 0.0 | 调度器快照 |
+| `num_kvcache_blocks` / `num_free_kvcache_blocks` | 64 / 64 | 调度器快照 |
+| `requests` | 2 | 准入时 `:364` 加一 |
+| `prompt_tokens` | 4 | 正常完成时 `:483` 累加 |
+| `generation_tokens` | 16 | 正常完成时 `:484` 累加 |
+| `active_requests` | 0 | `len(self._requests)` |
+
+两次请求各 2 个提示 token、各 8 个生成 token，累计值与单请求 `usage` 之和逐项相等。
+`preemptions` 不在 `_refresh_stats` 抄的 5 个键里，所以在异步接口上**读不到抢占次数**——
+§7.168 量的那个计数器只存在于同步 `Scheduler.stats()`，这也解释了为什么 §7.147 记录 abort 时
+只能从 `num_free_kvcache_blocks` 与 `running` 推断状态。另外 `requests` 在准入时加一、
+`prompt_tokens`/`generation_tokens` 只在正常完成时加（`:483-484` 在终片分支里），
+所以中途 abort 的请求会计入 `requests` 却贡献 0 token（§7.147 已记录该现象）。
+
+**口径**：(1) 全部经 `AsyncLLMEngine` 的流式接口测，tiny 模型、`device=cpu`、`dtype=float32`、
+`max_model_len=128`、`kvcache_block_size=4`、`num_kvcache_blocks=64`，除第二件事实那组把
+`max_num_batched_tokens` 压到 4；(2) 采样一律 `temperature=0`（贪婪），所以同一提示的
+`token_ids` 可以逐位比较，默认温度下不是这样；(3) "8 token 提示"是 `w1 w2 w3 w4 w5 w6 w7 w8`，
+词表把 `wN` 映射成 `N`，实际 `prompt_token_ids` 是 `[2, 2, 3, 4, 5, 6, 7, 8]`；(4) 前缀缓存那组
+的"哈希索引"读的是 `block_manager.hash_to_block_id` 的长度，不是命中次数；(5) 每个场景都是新建
+引擎、跑完 `await shutdown()`，`_totals` 不会跨场景累积；(6) "正文词数"按空格切分统计，
+不是 tokenizer 的字符长度。
+
+**这条口径抓不到什么**：(1) 没有验证 `num_prompt_tokens` 在"提示里带特殊 token"或"以 token id
+列表直接入队"时是否仍等于 `len(prompt_token_ids)`，两种入参都只用文本提示测过；(2) 前缀缓存只跑了
+受控的重复提示，命中率对 `prompt_tokens` 的影响因此在只有 8 token 的一档上成立，更长提示与
+部分命中的组合没扫；(3) `completion_tokens` 含 eos 只验证了"eos 收尾"这一种终止方式，
+`stop` 字符串截断、`stop_token_ids`、`min_tokens` 与 abort 三种终态下的计数没有逐一对照
+（§7.147 只记了 abort 的 0 token）；(4) 异步 `stats()` 缺 `preemptions` 是静态读出的，
+本节没有构造真实抢占去验证"异步侧确实读不到这个数"；(5) `_totals` 与 `/metrics` 端点、
+`RequestOutput.usage` 在多并发请求交错时的累加次序没有测，只测了两条串行请求；(6) 没有量
+`usage` 与真实显存/时间的关系，"计费口径"之外的成本归 §7.169 的块预算与门禁口径。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
