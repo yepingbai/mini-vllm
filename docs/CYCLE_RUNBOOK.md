@@ -10421,6 +10421,22 @@ body.effective_max_tokens if isinstance(body, ChatCompletionRequest) else body.m
 
 **这条口径抓不到什么。** (1) 没有跑前向——模型 forward 需要 attention 的 `Context`（`attention.py:279` 要 `block_tables`），所以"qk-norm 让 logits 变多少"这一节没量；(2) 参数量差 64 是 tiny 几何下的数，真实 Qwen3-0.6B 的差是 28 层 × 2 × 128；(3) `sliding_window` 只证明"没人读"，没有证明"忽略它会让输出错"——对短于窗口的序列两者本就一致；(4) 没有检查 `Qwen2` 权重里 `attention_bias=True` 的实际效果，虽然 `qwen3.py:108` 会读这个字段，但那属于 attention 的 bias 路径，本节没测；(5) 注册表只有 4 个名字，本节没有评估"加第 5 个架构"需要改几处，`models/__init__.py` 的注释说只要写模块 + 注册，但没有验证；(6) `architectures` 传 `["Foo"]` 之外的非字符串元素时，`transformers` 的 dataclass 会在赋值阶段就抛 `StrictDataclassFieldValidationError`，这一层校验来自 `transformers` 而不是本仓代码，本节把它当成环境约束而非发现。
 
+### 7.195 `_linear` 的面板路径逐位等于 `F.linear`，但 64M 元素的门槛在 256 MB 权重上把 8 面板换成了更慢的 4 面板（4.81 → 5.99 ms）
+
+`mini_vllm/layers/linear.py:73-110` 的 `_linear` 有两条解码快路：列面板（把权重看成 `[C, out/C, in]` 再 `bmm`）与"只有一行时垫成两行"。`_panel_plan`（`:43-58`）决定走哪条，它有三道前置门：有 bias、非 2 维、不连续、`size(0) % _BMM_PANELS != 0` 全部直接放弃面板；过了门之后才看 `numel() >= _LARGE_WEIGHT_ELEMS`（64_000_000）决定用 4 面板还是 8 面板。
+
+**面板路径不改数值。** 取 `V=65536`、`H=1024`（67.1M 元素，过门槛）的随机权重，`_linear(x, w)` 与 `F.linear(x, w)` 在 M=1/2/4/8 上最大差都是 `0.0`；M=9 超出 `_BMM_PANELS=8`，落到 `F.linear` 也是 `0.0`。小权重 `[512, 1024]` 拿到 8 面板，给同一个权重加上 0 偏置后 `_panel_plan` 返回 `None`——bias 一出现就整条快路关闭。
+
+**门槛与可整除性是两道独立的门。** 行数 62400（63.9M 元素，能被 8 整除）走 8 面板，单行解码 3.85 ms，同一形状 `F.linear` 是 14.47 ms。行数 62500（64.0M 元素，恰好等于门槛，但 62500 % 8 = 4）拿到的是 `None`——它连面板都没进，靠"垫成两行"降到 9.02 ms（`F.linear` 14.23 ms）。行数 62401（%8 = 1）同样 `None`、9.03 ms。也就是说"权重够大就自动变快"不成立：行数不能被 8 整除的 LM head 会整段错过面板路径，而 151936 行（能被 8 与 4 整除）没有这个问题。
+
+**64M 这个门槛在 256 MB 权重上是反向的。** `_BMM_PANELS_LARGE = 4` 的依据写在 `:19-24` 的注释里：622 MB 的 `[151936, 1024]` 头，8 块 78 MB 只跑到 ~34 GB/s、4 块 155 MB 到 ~52 GB/s（M=2 18.2 → 12.0 ms）。但门槛是按元素数设的，任何 ≥64M 元素的权重都会切到 4 面板。实测 65536 行（256 MB、67.1M 元素）单行解码：把 `_BMM_PANELS_LARGE` 临时改成 8 是 **4.81 ms**，用仓库里的 4 是 **5.99 ms**，8 面板反而快 25%。62400 行（240 MB、低于门槛）两设置都走 8 面板，4.66 / 4.60 ms，看不出差别。所以 64M 这条线在 240 MB 到 622 MB 之间存在一段"切到 4 面板反而更慢"的区间，而本节只测了 256 MB 一个点。
+
+**prefill 只解最后一个 token。** `ParallelLMHead.forward`（`embed_head.py:64-77`）在 `context.is_prefill` 时用 `last_indices = context.cu_seqlens_q[1:] - 1`（`:68`）挑行，`x[last_indices].contiguous()` 之后才进 `_linear`。用 `cu_seqlens_q = [0, 3, 7, 12]` 的假上下文实测：12 行输入被挑成 3 行（下标 2/6/11），输出 `[3, 65536]`，且与"先取这三行再 `_linear`"逐位相等；decode 上下文下同样的 5 行输入原样输出 `[5, 65536]`。tp=1 时 `:73-76` 的 `dist.gather` + `torch.cat` 整段不执行（CPU 上 tp>1 本来就被 `model_runner.py:83` 挡掉，见 §7.189）。
+
+**口径。** ①权重用 `torch.randn(rows, 1024)` fp32 现场生成，激活 `torch.randn(1, 1024)`；②等价性比较的是 `_linear` 与 `F.linear` 的逐元素最大差，M 取 1/2/4/8/9；③计时为单进程、20 次平均、先跑一次预热，同一进程内先测 `_linear` 再测 `F.linear`；④"8 面板 vs 4 面板"靠临时改写模块常量 `_BMM_PANELS_LARGE` 后重新 `_panel_plan`，两次测量在同一个权重、同一个进程里；⑤prefill 挑行用假的 `get_context()` 替换（`embed_head.get_context` 被 monkeypatch 成返回带 `is_prefill`/`cu_seqlens_q` 的对象），不经过真实 attention；⑥`65536` 与 `62400` 这两个行数是挑出来的边界样本，不是真实词表。
+
+**这条口径抓不到什么。** (1) 计时抖动不小：62400 行在两次测量里分别是 3.85 ms 与 4.66 ms，25% 的差距与"8 比 4 快"的幅度同量级，256 MB 那组的结论只能算方向性；(2) 没有测 151936 行的真实 LM head（622 MB），所以"注释里的 8→4 是错的"不成立——注释那段很可能对 622 MB 是对的，本节只指出门槛按元素数一刀切会在中间尺寸切错；(3) 面板等价的 `0.0` 是 fp32 下的逐位相等，fp16/bf16 上 `bmm` 与 `gemm` 的累加顺序不同，未必还逐位一致；(4) 没有验证 `cache` 参数（`_linear(x, w, cache=...)`）的 `data_ptr` 复用逻辑，本节全部走 `cache=None`；(5) prefill 实验用的是假的 `cu_seqlens_q`，没有覆盖跨块（一条序列被切成多个 chunk）时 `[1:] - 1` 是否仍指向该序列最后一个 token；(6) 本节没有提出任何改动，也没有跑门禁——它只是记录这条快路的边界条件。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
