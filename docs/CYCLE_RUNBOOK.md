@@ -4450,6 +4450,53 @@ ratio 可以从这些数组重算，不必信任那个汇总过的 `ratio_tok_s`
    本节没有把体积和成绩做关联。
 6. "近 25 倍"与"近 30 倍"是整句表述，精确比值我没有在文里写出小数。
 
+### 7.113 1842 个提交里 19 个是 merge：4 个的标题看不出来，主线 1809 个提交里有 33 个藏在 merge 后面
+
+`prerelease` 上 1842 个提交，`git rev-list --merges` 数出 **19 个 merge**（约百分之一）；
+`--first-parent` 数出 **1809 个**。两个数一减，**33 个提交是"从分支上带进来"的**——
+19 个 merge 加 14 个只挂在第二个父上的普通提交。换句话说：**只看主线提交日志，会漏掉 33 个提交，
+而其中 19 个是"这一轮怎么进的主线"的唯一凭证。**
+
+**1）19 个 merge 里有 4 个标题里没有"merge"。** 其余 15 个的标题要么以 `merge` 开头
+（`merge(prerelease):`、`merge(bench):`、`merge(154905):`…），要么写成
+`cycle 082254: merge accepted call-site rewrite`。剩下 4 个是：
+`3015d8a4 fix(loader): resolve the packed projection destination before copying`、
+`db738378 fix(sampling): advance the per-row sampler seed with the completion index`、
+`3059ac52 perf(gemm): activate 4 column panels for the 622MB LM head (gate 040006, perf_index=1.057)`、
+`69223823 perf(linear): pad batch-1 decode to M=2 for the parallel GEMM kernel`。
+**它们都是 merge 提交，但标题长得像普通修复或普通性能提交**——按"grep merge"去找合入记录，会少算这 4 个。
+
+**2）19 个里只有 9 个的标题点到了 11 个 accepted 版本中的某一个。** 这 9 个标题各带一个
+接受的 run id 与 `perf_index`：`031005`（1.278）、`033005`（1.0995）、`040006`（1.057）、
+`042006`（1.046）、`044012`（1.115）、`081008`（1.035）、`091641`（1.1659）、`172002`（1.0436）、
+`082254`（1.0480）。另外 10 个 merge 与"过门禁"无关：两个是被拒轮次（`163446`、`161911`）、
+三个是校验器/规则的落地（`154905`、`160658`、`153348`，标题里明写 "no perf claim"）、
+以及上面那 4 个"看不出是 merge"的修复/性能提交。
+
+**3）还有 2 个 accepted 版本在 merge 标题里根本找不到。** 11 个接受的 run id 是
+`20261130-004831`、`011820`、`031005`、`040006`、`042006`、`044012`、`081008`、`172002`、`082254`、
+`091641`、`033005`。前两个（v001 与 v002 的来处）在全部提交信息里搜不到任何 merge 提法——
+用 `git log --grep` 找这两个 id，命中的全是后来写手册时提到它们的文档提交。
+**所以"每个接受版本都有一次 `--no-ff` 合入"这句话在最早两个版本上不成立**：那时还没有这条习惯。
+
+**4）第二个父通常是一个 `wip(...)` 分支头。** 逐个看第二个父的标题：`wip(threads): E1 wide=long-single-sequence`、
+`wip(gemm): skip M=1 padding on the decode panel path`、`bench(112435): ledger + dashboard`……
+这些是施工分支上的提交，**它们不在主线上，只能顺着 merge 的第二个父摸到**。
+这也是为什么"1842 个提交"与"1809 个提交"之间的 33 个差额，全部要从 merge 提交进去找。
+
+**这条口径抓不到什么。**
+
+1. "19 个 merge"是 `--merges` 的字面口径，**我没有处理 squash 合入**：如果某一轮是用 squash
+   压成单提交落的主线，它在提交图里根本不长成 merge，这条统计看不见它。
+2. 4 个"标题没有 merge"是我按标题字符串判断的，**没有读它们的 `Merge:` 或 commit body**；
+   标题之外是否有说明，本节没核。
+3. "9 个标题点到 accepted 版本"只比对了 run id 字符串，**没有验证被 merge 的那棵树是否就是
+   该 run 的候选树**（树哈希没算）。
+4. 前两个 accepted 版本"没有 merge"只说明没有提交信息提到它们，**不能排除当时的合入也是
+   `--no-ff`、只是标题没写 id**。
+5. 14 个"只挂在第二个父上"的普通提交，我没有逐个列出它们的标题与作用。
+6. 1809 与 1842 都取自当前 `prerelease` 的提交图；`main` 上的历史是否同形，本节没有比较。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
