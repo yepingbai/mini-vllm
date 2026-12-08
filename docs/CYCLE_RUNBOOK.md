@@ -7033,6 +7033,92 @@ chunk 的最后一行——也就是说选行只依赖这一步传进来的 `cu_
 `model_runner` 的 `set_context` 调用点核对；(6) 没有测 `cu_seqlens_q` 与激活行数不一致
 的病态输入：那种情况下 `x[last_indices]` 会越界或静默少算，本节没有构造。
 
+### 7.154 decode 注意力的读路径：零拷贝视图、批内合并与掩码省略，三条捷径都逐位等价
+
+`mini_vllm/layers/attention.py` 418 行是引擎里唯一同时有四个后端分支的文件（flash 预填、
+flash 解码、naive 预填、naive 解码），而 CPU 门禁只走最后两条。§7.153 量的是 LM head 的
+选行，这一节往下走一层，量 `_naive_decode`（`:255-340`）里三条会改变数值路径的捷径：
+把分页 KV 直接看成连续视图（`:180-201`）、把 B 条序列合成一次 SDPA、以及长度全等时省掉
+key 掩码。三条都是"看起来等价"的优化，本节把它们逐条与最笨的写法对账。
+
+**静态面。** 文件分四段：写缓存 `:61-149`（torch 散射 `:61-85`、镜像散射 `:87-105`、
+`store_kvcache` 调度 `:107-149`）、可移植注意力 `:151-340`（`_sdpa` `:151-165`、
+`_gather_cached` `:168-178`、`_cache_view` `:180-201`、`_naive_prefill` `:203-235`、
+`_step_memo` `:237-253`、`_naive_decode` `:255-340`）、`Attention` 类 `:342-418`
+（`_flash_forward` `:358-384`、`forward` `:386-418`）。`forward` 在 `:389-397` 每步只算
+一次 `slots_nonneg` 并塞进 step memo，随后传给 28 层各自的 `store_kvcache`；`_step_memo`
+（`:237-253`）在 `set_context` 每步新建的 `Context` 上挂一个 dict，鸭子类型的替身对象挂不上
+时退化成一次性 dict（`:242-250`），只丢缓存不改语义。
+
+**零拷贝视图的适用边界是"块表是连续升序的一段"。** `k_cache` 形状 `[num_blocks, block_size, H_kv, D]`，
+`_cache_view` 先把 `length` 换算成前 `num_blocks` 个块 id（`:190-191`），要求首块非负且逐个
+满足 `block_id == first + i`（`:194-198`），否则返回 `None` 让调用方回落到 `_gather_cached`。
+用 `[32, 4, 2, 8]` 的随机缓存实测：
+
+| 块表（length） | `_cache_view` 结果 | 说明 |
+| --- | --- | --- |
+| `[4, 5]`（6） | 视图，形状 `[6, 2, 8]` | 与 `_gather_cached` 逐位相同 |
+| `[4, 5]`（5） | 视图，形状 `[5, 2, 8]` | 块尾多出的 3 个位置被切掉 |
+| `[4, 7]`（6） | `None` | 不连续，走 gather |
+| `[4, 5, -1]`（6） | 视图 | 只取前 2 个块，尾部 `-1` 不参与判定 |
+| `[-1, 5]`（6） | `None` | 首块为负，走 gather |
+
+"视图"不是靠形状判断的：`_cache_view` 返回的第一段与 `k_cache` 共享同一块 storage
+（`untyped_storage().data_ptr()` 相等），而 `_gather_cached` 是 `index+reshape` 出的新张量；
+两者在 `[4, 5]` 上逐位相等，所以"零拷贝"在数值上是恒等变换，不是近似。
+
+**批内合并与逐条循环逐位相同。** `_naive_decode` 把 B 条序列的 KV 拼成 `[B, H_kv, L, D]`
+做一次 SDPA（`:322-336`）。用同一个缓存，分别跑"整批一次"和"逐条 B 次"，两条路径的输出
+逐位相等：长度全等的 `[5, 5, 5]` 最大差 `0.0`，长度不等的 `[3, 5, 7]` 最大差也是 `0.0`
+（后者在 `:333-336` 走显式 key 掩码 `arange(max_len) < context_lens`）。也就是说"把 B 次
+小 SDPA 换成 1 次大 SDPA"在这台 CPU 上没有引入可见误差，`[B, H_q, D]` 的输出形状不变。
+
+**长度全等时省的掩码也不改结果。** `:330-331` 用一次 `all(length == max_len)` 缓存成
+`memo["uniform"]`，为真时 `:332-333` 直接 `_sdpa(q_b, k_b, v_b)` 不给掩码。把同一批
+`[5, 5, 5]` 显式喂一个全 True 的 `[3, 1, 1, 5]` 掩码重算，与无掩码结果逐位相等（最大差
+`0.0`）。
+
+**镜像读路径与分页路径逐位相同，代价是只在"行序等于批序"时才免拷贝。** `_naive_decode`
+在 `:288-295` 判断镜像可用：`k_mirror` 非空、`context.mirror_index` 非 `None`、
+`batch <= k_mirror.size(0)`、`max_len <= k_mirror.size(1)`，且 `mirror_rows` 要么为 `None`
+要么长度等于 batch。全部满足时 `:302-307` 直接切 `k_mirror[:batch, :max_len]`（或按
+`mirror_rows` 做一次行选择），完全跳过逐 token 的分页 gathering。实测四件事：镜像行序等于
+批序时与分页路径逐位相同；给 `mirror_rows=[2, 0, 1]` 时，结果等于"按 `(2, 0, 1)` 顺序
+重排块表"的分页结果，逐位相同；`mirror_rows=[0, 1, 2]` 与不传 `mirror_rows` 逐位相同；
+四个准入条件任缺一个（空张量、`mirror_index` 为 `None`、行数不足、列数不足）都回落到分页
+路径，且输出形状仍是 `[3, 4, 8]`，不报错。
+
+**step memo 只在批大小这一维上分叉。** 一次 decode 步骤里 B 条序列要过 28 层，每层都会
+重进 `_naive_decode`。批为 1 时 memo 只缓存 `block_ids` 与 `len0` 两个键（`:262-273`），
+批大于 1 时缓存 `lens`、`max_len`、`uniform` 三个键（`:276-286`、`:330-331`）；两种情况下
+第二次调用都命中已有键，不再做 `.tolist()` 或 `.item()` 的元数据往返。
+
+**GQA 不再复制 KV。** `_sdpa`（`:151-165`）在 `q.size(1) != k.size(1)` 时给
+`F.scaled_dot_product_attention` 传 `enable_gqa=True`（`:156-160`），只有遇到不认识这个
+参数的老 torch 才回落到 `repeat_interleave`（`:161-165`）。本机 torch 2.15 上 `H_q=4`、
+`H_kv=2` 的调用直接返回 `[1, 4, 1, 8]`，没有复制 KV 头。
+
+**口径**：(1) 全部数值来自一次性探针直接调用 `_cache_view`/`_gather_cached`/`_naive_decode`/
+`_sdpa` 四个函数，张量手工构造（`D=8`、`H_kv=2`、`H_q=4`、`block_size=4`、32 块），没有经过
+`ModelRunner`，所以量的是函数契约不是引擎端到端行为。(2) 上下文用 `types.SimpleNamespace`
+拼出 `context_lens`/`block_tables`/`is_prefill`/`mirror_index`/`mirror_rows`/`decode_memo`
+六个字段，与 `Context` 的字段同形但不走 `set_context`。(3) "逐位相等"用 `torch.equal`，
+"最大差"用 `(a-b).abs().max()` 的 float 打印值。(4) 镜像内容按 `_gather_cached` 的结果
+手工铺进 `[4, 16, 2, 8]` 的稠密张量，模拟 runner 写镜像的那一步，不是真的跑一次预填。
+(5) `memo` 的键集合是调用一次 `_naive_decode` 之后直接读 `context.decode_memo` 得到的，
+没有统计命中率。(6) 行的镜像实验只做了批 3、长度 5，没有扫更大批或更长上下文。
+
+**这条口径抓不到什么**：(1) `_flash_forward`（`:358-384`）一条都没跑，flash-attn 与 CUDA
+在本机不可用，所以"两条后端数值等价"这件事本节没有证据。(2) 批内合并省下的是"B 次 SDPA
+启动"这一次开销，本节只验了数值等价，没有测墙钟时间，也没有测 28 层乘起来的总收益。
+(3) `_cache_view` 的 storage 判定只证明了它在这组块表上是视图，没有覆盖"块表跨 allocator
+边界"或"缓存被别处 realloc"的情形。(4) 掩码省略的等价性只在长度 `[5, 5, 5]` 与
+`[3, 5, 7]` 两组上验过，`max_len` 为 1、或 `context_lens` 含 0 的退化批没测。(5) 镜像
+的 LRU 淘汰与行回收逻辑在 `mini_vllm/engine/model_runner.py`（`:339-382`），本节只用了
+现成的行序，没有让 runner 真的淘汰一行后再读。(6) 探针用的是随机权重同分布的 KV，
+真实 0.6B 权重的 KV 幅值分布不同，`_sdpa` 的浮点误差量级可能不同 —— 不过三条捷径的
+最大差都是 `0.0`，不是"很小"，所以这一条不影响本节结论。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
