@@ -5826,6 +5826,50 @@ cases、floors、阈值——全是"怎么跑"。决定结果的另一组参数�
 5. 只数了 `docs/*.md`，`docs/` 下的非 Markdown 文件（图、json）没有计入。
 6. 没有统计这些文档的最近修改时间，因此"是否还在维护"不在本节结论里。
 
+### 7.134 `benchmarks/` 的 6823 行里，72.5% 是产物生成器，门禁本体只占 8.3%
+
+`benchmarks/` 下只有 10 个 Python 模块，但它们的职责分成三类，体量差一个数量级——
+
+口径：行数按 `wc -l`；"引用"是其他 `scripts/*.py`、`tests/*.py`、`.github/workflows/*.yml`、
+`README.md` 与除本 runbook 以外的 `docs/*.md` 里出现该文件名的次数（排除 runbook，避免本节的
+自引用抬高计数）；调用关系按源码里的路径常量与 subprocess/imprt 语句判定。
+
+| 模块 | 行数 | 引用 | 职责 |
+| --- | --- | --- | --- |
+| `make_dashboard.py` | 1471 | 14 | 渲染 `dashboard/index.html` |
+| `bench_cpu.py` | 1310 | 30 | 压测 harness（S0-S3） |
+| `make_live_cycles.py` | 1155 | 12 | 逐轮看板的 shell + data |
+| `make_report.py` | 1121 | 23 | 渲染 `RESULTS.md` 与图 |
+| `make_live_dashboard.py` | 781 | 10 | 运行时看板 `live.html` |
+| `bench_gate.py` | 371 | 22 | 门禁测量本体 |
+| `make_trend.py` | 238 | 21 | `PERF_TREND.md` + `figs/*.svg` |
+| `check_accuracy.py` | 195 | 16 | 12 案例金标比对 |
+| `make_golden.py` | 180 | 0 | 生成 `golden/golden.json` |
+| `__init__.py` | 1 | 0 | 包标记 |
+
+分组合计（共 6823 行）：**产物生成器 4946 行（72.5%）**——`make_dashboard` + `make_live_cycles` +
+`make_report` + `make_live_dashboard` + `make_trend` + `make_golden`；**压测 harness 1310 行（19.2%）**；
+**门禁与精度 566 行（8.3%）**——`bench_gate` 371 + `check_accuracy` 195。生成器代码是门禁本体的
+**8.7 倍**。
+
+调用关系也是两极：门禁路径上 `scripts/run_gate.py:38` 把 `bench_gate.py` 记成路径常量、
+`:761` 用 `sys.executable` 起 `check_accuracy.py` 子进程；发布路径上
+`scripts/prelease_publish.py:58-59` 直接 `import` 生成器里的函数（`make_live_dashboard`、
+`make_dashboard.load_cycles`/`load_versions`），而不是起子进程。
+
+`make_golden.py` 是唯一**零引用**的模块：金标已经生成好了，之后没有人再调它；门禁只读
+`golden/golden.json`（§7.130）。所以"精度门的语料从哪来"这个问题在代码里没有活路径，
+只有一份被冻结的产物。
+
+这条口径抓不到什么：
+
+1. 行数不等于复杂度：`bench_gate.py` 371 行里包含几何、负载与采样三段逻辑，而生成器多是模板拼接。
+2. "引用"是文件名计数，注释与文档里的提及也算，因此不代表真实调用。
+3. 只数了 `benchmarks/*.py` 顶层模块，`golden/`、`results/`、`ledger/` 下的数据文件没有计入。
+4. 分组是按文件名前缀判断的（`make_*` 即生成器），没有读每个模块的实际副作用。
+5. 没有统计这些模块的测试覆盖；`make_golden.py` 零引用不等于零测试。
+6. `prelease_publish.py` 同时用 import 与子进程两种方式驱动生成器，本节没有逐一核对每个生成器属于哪种。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
