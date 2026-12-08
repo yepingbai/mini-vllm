@@ -3343,6 +3343,35 @@ ledger 行与提交是两套账：一行 ledger 由 `record_ledger.py` 写，提
 5. 12 份 `failed` 20 的归档件是否对应同一次失败，我只看了 `passed` 与 `failed` 两个数相同，没比对 `raw` 里的时间与用例名。
 6. 4490 与 4489 谁"对"，取决于 `pytest --collect-only` 跑在哪个 commit 上，本文不做判定。
 
+### 7.90 534 份提案裁决书：313 份没写 `approved`，426 份没有 `record`，`approved` 有两种时代的形状
+
+`benchmarks/results/gates/*/proposals_decision.json` 共 534 份，全部可解析、全部是对象。但"裁决书"这三个字之下的字段很不统一：
+
+| 维度 | 实测 |
+| --- | --- |
+| 文件数 | 534 |
+| `approved` 是对象 | 221 |
+| `approved` 缺席 | 313 |
+| 带 `record` 字段 | 108 |
+| 键数 20 的 | 309 |
+| 键数 12 的 | 207 |
+
+`approved` 缺席不是错误：`scripts/prelease_publish.py:435` 写的是 `(decision.get("approved") or {}).get("id")`，缺键时退化成空对象、返回 None、直接跳过对照。313 份里多数是早年只归档了投票与门槛、没有指定"批的是哪条提案"的轮次。
+
+221 份写了 `approved` 的，分两个时代。老形状 102 份是 `id`/`kind`/`landed`/`single_variable`/`tl_approval`/`why` 六键，另有 6 份多一个 `archive`、3 份多 `known_limits`、1 份多 `scope_decision`、1 份把 `landed` 换成 `proposed_by`；`landed` 是嵌套的落盘清单，`scripts/check_evidence.py:2245` 就是顺着 `approved.landed.files` 去核对文件集。新形状 108 份刚好是 `cycle`/`id`/`note` 三键，并且**只有**这 108 份带 `record` —— `record` 指向 `.orchestrator/proposals/<run>/proposals.json`，即提案原件；两者同时出现不是巧合，是同一套新写法一起引进来的。
+
+对加载器来说，两种时代都读得动，但有一种形状会让它崩：`approved` 若是**字符串**而不是对象，`:435` 的 `.get` 会抛 `AttributeError: 'str' object has no attribute 'get'`。归档里现在没有这种形状（0 份），但它是这条路径唯一没做类型防御的地方——缺席被 `or {}` 兜住，字符串不兜。这正是 082002-r2 那轮发布失败的原因：把 `approved` 写成裸 slug 就炸在发布最后一步，改成 `{cycle,id,note}` 才过。
+
+A18 是这条链上的门禁臂：`:2064` 逐轮重读 `gates/<run>/proposals_decision.json`，`:2128` 的 docstring 说它要求"TL 的裁决记录必须描述它批准的那份产物"，`:2235` 的 `A18-gate-approval-drift` 在对不上时开火。但 `:2072` 明确写着，文件不存在时这条臂直接放行（早年目录先于该文件存在）。所以 313 份缺席的裁决书不受 A18 约束，A18 真正覆盖的是那 221 份里有 `landed` 的部分。
+
+这条口径抓不到什么：
+
+1. 我只按 `approved` 与 `record` 两个字段分类，没证明缺席的那些轮次当时确实没有 TL 批准，可能批在了别处（比如 `.orchestrator/tl`）。
+2. 键数 20 与 12 是"最常见"的两个值，不是全部；其余大小的分布没有列出。
+3. "两种时代"是按键集推的，没有按提交时间验证先后；也可能两种写法长期并存。
+4. `approved` 是字符串会崩，是我按代码路径判断的，归档里 0 例，没有可复现的现场。
+5. 313 份缺席里有多少对应"本来就没有提案"（纯 perf 轮），我没去比对 `benchmarks/ledger/*.json` 的 `proposal_id`。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

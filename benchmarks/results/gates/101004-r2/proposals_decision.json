@@ -1,0 +1,9 @@
+{
+ "approved": {
+  "cycle": "101004-r2",
+  "id": "decision-record-shapes",
+  "note": "TL 复核：只归档核对"
+ },
+ "record": ".orchestrator/proposals/101004-r2/proposals.json",
+ "reviewed": 8
+}
