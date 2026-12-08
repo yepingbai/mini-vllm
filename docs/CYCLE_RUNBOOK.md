@@ -6662,6 +6662,82 @@ torch 2.15.0+cpu；(5) 一次只有单请求或 2 行批，没有和并发 HTTP 
 所以"3 次都停在 2 个 token"这类短序列结论不能直接搬到 15 万词表的真模型上。
 
 
+### 7.150 增量去分词：40 步只调 79 次 `decode`（逐步 2 次），8 组流式增量拼起来与整段文本逐字相同，但增量本身事后不会被撤回
+
+流式客户端只看得到增量，归档与门禁只对账整段文本。两者是否等价，取决于
+`mini_vllm/utils/detokenizer.py`（276 行、1 个类 10 个方法）里那三条"压住不发"的规则。
+本节把它们量成可核对的数字：一条是"逐步只解一小段上下文"，一条是"多字节字符/stop 串要
+压住尾巴"，一条是"stop token id 先押后判"。
+
+**静态面。** 模块 docstring（`:1-17`）写明三条设计：上下文窗口解出的结果只有在"以独立解出的
+上下文为前缀"时才可信，否则整段重解；尾部 U+FFFD（被切开的字符）压住不发；用 stop 串时压住
+最后 `max(len(stop)) - 1` 个字符。实现上：`CONTEXT_TOKENS = 4`（`:22`）是回看的 token 数；
+`_decode_pending`（`:139-159`）用两步 `decode`——先解 `[start:_committed]` 的上下文，再解
+"上下文 + 新 token"，两次结果做前缀检查，不自洽就返回 `None` 让 `_commit`（`:161-176`）整段
+重解；stop 串的压尾在 `_safe_prefix`（`:125-137`，先剥 U+FFFD 再减 `_holdback`，两步顺序
+本身是修过的一个 bug）；`min_tokens` 的保护区在 `_floor`（`:75-119`），返回"stop 串不许在此
+结束"的字符偏移，并缓存与 `_text` 的逐字一致长度以免每步重扫；stop token id 的临时押后在
+`update`（`:195-214`）里体现为 `pending = token_ids[:-1]`，最终是否裁掉由 `finalize`
+（`:216-276`）根据 finish `reason` 决定（只有 `stop` 与 `None` 裁）。
+
+**实测一：增量成本。** 用一张 50 个 token 的桩词表连喂 40 步，桩 tokenizer 记录 `decode`
+调用次数：**79 次**，正好等于 `1 + 2 × 39`（第一步只解新 token，之后每步上下文与新窗口各一次），
+而"每步重解整段"是 40 次调用、每次的输入长度从 1 涨到 40；窗口方案的每次输入最多
+4 + 新增 token 个。这是本节唯一一个"成本"数字，它说明增量的收益在**输入长度**上，不在调用
+次数上（调用次数反而接近翻倍）。
+
+**实测二：流式增量与整段文本是否等价。** 起一个 `AsyncLLMEngine` + `TestClient`，同一请求
+分别发 `stream=false` 与 `stream=true`，把增量帧的 `text` 拼起来与整段 `text` 比对，8 组全部
+逐字相同：
+
+| 请求 | finish_reason | 增量帧数 | 整段文本 |
+| --- | --- | --- | --- |
+| 贪心 8 个 token | length | 8 | `w36 w25 w17 w125 w21 w51 w21 w51` |
+| stop 串 `w17` | stop | 3 | `w36 w25 ` |
+| stop token id `[17]` | stop | 2 | `w36 w25` |
+| `max_tokens=3` 且 stop id `[17]` | length | 3 | `w36 w25 w17`（长度先到，id 的文本保留） |
+| 采样 seed 7，6 个 token | length | 6 | `w123 w88 w107 w100 w110 w19` |
+| stop 串 `w21` + `min_tokens=3` | stop | 5 | `w36 w25 w17 w125 ` |
+| `skip_special_tokens=false` | length | 6 | `w36 w25 w17 w125 w21 w51` |
+| chat 流式（5 个 token） | length | 7 | `w93 w100 w96 w100 w96` |
+
+压尾是能看见的：`stop` 为 `w17`（长度 3，压尾 2 个字符）时增量不是"每 token 一帧"，而是
+`w`、`36 w`、`25 ` 三段——第一个字符单独一帧，之后每帧补上一 token 的尾巴，拼接后仍与整段
+相同。任何一帧里都没有出现 U+FFFD。
+
+**实测三：`min_tokens` 的保护区真的挡住了 stop 串。** 贪心的第 3 个 token 就是 `w17`，
+`stop=["w17"]`，只改 `min_tokens`：0、1、2 三档都在 3 个 completion token 处 `stop`，
+`min_tokens=3` 与 `4` 两档直接跳过这个 stop 跑到 `max_tokens=10`（`length`，文本
+`w36 w25 w17 w125 w21 w51 w21 w51 w21 w67`）。这说明保护区是按"已生成 token 数"而不是按
+"文本里出现过"来算的。
+
+**实测四：stop token id 的裁剪与 finish reason 绑定。** 用桩 tokenizer 把 id 9 解成 `Z`，
+`update([1, 9])` 之后调 `finalize`：`reason="stop"` 返回空增量（`Z` 被裁掉）、`reason="length"`
+返回 `Z`（长度先到时 id 是正文）、`reason=None` 与 `stop` 一致。这正是注释里说的"id 本身
+不是停止的证据"。
+
+**实测五：被切开的字符压住不发。** 桩 tokenizer 让 id 4 单独解出 U+FFFD、id 4 后跟 id 5 才
+解出"你"：`update([4])` 返回空串且 `_text` 仍为空（`_commit` 看到尾部 U+FFFD 就不提交），
+`update([4, 5])` 一次吐出"你"。
+
+**一个必须写下来的边界：增量不会被撤回。** 桩 tokenizer 复刻 `clean_up_tokenization_spaces`
+的行为（`["a", " "]` 解成 `a `，`["a", " ", "."]` 解成 `a.`）时，三次增量是 `a`、` `、`.`，
+拼起来是 `a .`，而权威整段解出的是 `a.`——`_emit`（`:178-193`）只能在发现"已发出的文本不再
+是前缀"时从分歧点重新对齐，已经发给客户端的字符拿不回来。真实 tokenizer 在流式下是否触发这条
+取决于它的 `clean_up_tokenization_spaces` 与特殊 token 处理，本节只用桩复现了机制，没有在
+Qwen 的 BPE 上复现。
+
+**这条口径抓不到什么。** (1) 全部 HTTP 实测都用 tests 里的 128 词表 WordLevel 桩 tokenizer，
+它的 decode 是逐 token 拼接、天然前缀稳定，所以"整段等于增量"这个结论在真实 BPE 上需要重测；
+(2) `_decode_pending` 返回 `None` 的整段重解分支在真实用例里一次都没触发（源码里标了
+`pragma: no cover`），本节也没有构造出触发它的 tokenizer；(3) 79 次 `decode` 只是调用计数，
+没有量每次调用的毫秒数，也没有和"整段重解"的墙钟时间做对比；(4) 没有测 stop 串重叠、stop 串
+比整个补全还长、以及多个 stop 串同时命中的先后；(5) 全程单请求串行，没有并发流共享
+tokenizer 时的行为（`serve` 用独立 tokenizer 实例的注释在 `server/cli.py:88-90`）；
+(6) `reason="abort"` 的 `finalize` 路径没测——abort 走的是引擎侧的 `_finish`，去分词器这一层
+收到什么 reason 本节没有验证。
+
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
