@@ -6201,6 +6201,42 @@ cases、floors、阈值——全是"怎么跑"。决定结果的另一组参数�
 
 **这条口径抓不到什么**：(1) 本节直接 import `BlockManager`，绕过了 `Scheduler` 与 `ModelRunner`，所以"调度器在真实负载下会不会抢占"（`preempt`，`scheduler.py:166-171`）只在池 8/16 两档里以 263/226 次拒绝间接体现，没有门禁负载的抢占计数。(2) 不变量只覆盖块表算术，不覆盖 KV 内容正确性：块被复用后 KV 是否真的等于那份前缀，要靠 golden 用例，不在这里。(3) `hash_to_block_id` 的键是 64 位 xxhash，碰撞概率被当成 0；`can_allocate` 里那道 `token_ids` 相等复核（`:154`）正是为碰撞写的，本节没构造碰撞。(4) 128 块池与 2304 上下文的代数只算了容量，没算 `max_num_batched_tokens` 对单步的约束，也没算分块预填把长 prompt 摊到多步的情形。(5) `_handoff_hash` 的扫描是"每块一次"，但一节里没有量多序列同时回收时的总开销，只有单块均值。(6) 池 8/16 的拒绝率不能外推到门禁：门禁负载是 3 个固定 case、8 条并发，与本节随机长度分布不同。
 
+### 7.144 采样参数 schema 的 11 个字段里有 9 个带校验、21 处 raise：46 个畸形输入全部落在 ValueError，只有 4 个被放过，其中 2 个是故意的归一化
+
+`mini_vllm/sampling_params.py` 219 行是引擎里唯一"对外接口的形状定义"：`/v1/completions` 与 `/v1/chat/completions` 的 body 直接映射到 `SamplingParams` 的 11 个字段（`:96-107`），校验全在 `__post_init__`（`:109-206`）里。本节把畸形输入逐个喂进去，量的是"契约到底守不守得住"——注释里反复强调的一件事是：**这些校验必须抛 `ValueError`**，因为只有 `ValueError` 被映射成 400，其他异常会穿到 `_engine_loop` 里把 worker 线程钉死。
+
+| 口径 | 数量 |
+| --- | ---: |
+| 文件行数 | 219 |
+| dataclass 字段 | 11 |
+| 带校验的字段 | **9** |
+| 无校验的字段 | 2（`ignore_eos`、`skip_special_tokens`） |
+| `raise` 站点 | 21 |
+| 模块级上限常量 | 4（`_MAX_SEED`、`_MAX_TOP_K`、`_MAX_STOP_SEQUENCES`、`_MAX_STOP_TOKEN_IDS`） |
+| 专门测这批校验的用例文件 | 5 |
+| 这些文件里的 `def test_` | 32 |
+| 这些文件里的 `pytest.raises` | 21 |
+| 本节喂进去的畸形输入 | 46 |
+| 抛 `ValueError` | **42** |
+| 抛其他异常（TypeError / OverflowError） | **0** |
+| 被接受 | 4 |
+
+第一件事实：**"只抛 ValueError"这条契约，在 46 个输入上一个反例都没有**。注释里点名过的三个历史坑——`[None]` 与 `[{"a": 1}]` 的 `TypeError`、`[float("inf")]` 的 `OverflowError`——在 `stop_token_ids` 那批（`:176-190`）之后已经全部改判成 `ValueError`；本节把 `None`、`"7"`、`True`、`1.5`、`[-1]`、长度 129 的列表逐个喂进去，得到的都是 `ValueError` 与点名字段的消息。
+
+第二件事实：**被放过的 4 个里，只有 2 个是文档写明的归一化**。`top_k=0` 在 `:127-128` 被改写为 -1（注释说 vLLM 也这么干），`stop=""` 与 `stop=[...]` 在 `:145-146`/`:169` 被统一成列表并丢掉空串——这两个都是"接受并改写"。另外两个没有任何注释背书：`temperature=True` 被接受（`math.isfinite(True)` 为真，布尔值当 1.0 用），`stop_token_ids=[-1]` 被接受（`:186-190` 只查 `numbers.Integral`，不查范围，而采样出的 token id 永远是非负的，所以这条永远不命中）。
+
+第三件事实：**布尔值在两类字段上的待遇相反**。`top_k`/`max_tokens`/`min_tokens` 走 `_require_int`（`:76-84`），`True` 被显式拒绝；`seed` 在 `:136-137` 也显式拒绝 `bool`。但 `temperature`/`top_p`/`repetition_penalty` 走 `_require_finite`（`:44-62`），`True` 通过——`math.isfinite(True)` 是 `True`，于是 `temperature=True` 等价于 1.0，`repetition_penalty=True` 等价于 1.0。同一个 body 里 `top_k=True` 是 400、`temperature=True` 是 200，形状不一致，但都不改结果语义。
+
+第四件事实：**边界值与文档一致**。`greedy` 判据是 `temperature <= 1e-5`（`:213-215`），实测 0、1e-6、1e-5 全为 greedy，1.00001e-5 起不是；`check_seed_overflow`（`:87-98`）在 `seed=2^63-2, n=3` 与 `seed=2^63-1, n=2` 上各抛一次、在 `n=1` 上不抛。
+
+第五件事实：**归档侧看不到这套 schema 被用过**。门禁那 3 个 case 全部走 `benchmarks/bench_cpu.py:612` 的 `SamplingParams(temperature=0.0, max_tokens=max_tokens, ignore_eos=True)`，HTTP 压测那处（`:1086`）也是 `temperature: 0`——9 个带校验的字段里，门禁实际设了 3 个、且都是常量。`benchmarks/results/gates/<id>/no_gate.json` 的 `config` 键是 `null`，34 份 raw jsonl 也不记 `temperature`。所以"采样参数校验"这件事在归档里 0 条痕迹：没有一条门禁记录能证明它的 body 走的是哪条校验路径。
+
+对一轮 release-safety 记录的意义：这份 schema 是本轮唯一"对外契约 + 硬校验"同时存在的地方，它的守门方式是**把错误挡在 `Sequence` 与 KV 块之前**（`:145-152` 的注释写明 detokenizer 的构造发生在 admission 的 `try` 之外）。本节量到 42/46 的畸形输入落在 `ValueError`、0 个漏成 `TypeError`，说明这条边界当前是完整的；但它同时也是"归档无法复核"的那一类——门禁固定用 `temperature=0.0`，任何校验回归都不会让 `perf_index` 或精度掉一格。
+
+**口径**：(1) 46 个输入是手工枚举的"每字段 3–6 个坏值"，不是模糊测试，覆盖的是类型错、越界、NaN/inf、容器形状四类。(2) "带校验的字段"按 `__post_init__` 里是否出现该字段名判定，`stop` 的实际校验比字段名多两条（类型与长度上限）。(3) `raise` 站点用 `grep -c "raise "` 数，包含 `_require_finite`/`_require_int` 里那 3 处。(4) "被接受"不等于"合法"：4 个里 `temperature=True` 与 `stop_token_ids=[-1]` 是本节判定的未校验，不是文档承诺的归一化。(5) 用例计数只算 5 个 `test_sampling_params_*` 文件，`test_sampler_seed.py`（11 个用例）测的是 RNG 而不是 schema，未计入。(6) 消息文本的覆盖用"测试文件里是否出现该消息前缀"判定，不区分 `match=` 与普通断言。
+
+**这条口径抓不到什么**：(1) 本节直接构造 `SamplingParams`，没有走 HTTP 层，所以"哪个异常真的会变成 400"是读代码得出的（`ValueError` 映射），没有起服务实测。(2) 只验"抛不抛/抛哪类"，没验消息文本是否点名字段——21 处消息里本节只抽查了 `stop_token_ids` 一条。(3) `top_k` 的 int32 上限（`_MAX_TOP_K` = 2^31-1）与 `ModelRunner.prepare_sample` 的真实溢出点之间只查了常量相等，没有把张量构造跑一遍。(4) `stop` 的 4 条上限、`stop_token_ids` 的 128 条上限只测了"超一条被拒"，没测性能主张里那三个纳秒级扫描（`:21-33` 注释给的 8.5 ms/token 等数字是作者当时量的，本节未复现）。(5) `ignore_eos`、`skip_special_tokens` 两个无校验字段没测行为，只报告了"无校验"。(6) 本节不判断这些校验该不该更严（比如 `stop_token_ids` 该不该拒绝负数），只报告现状。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
