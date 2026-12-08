@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "032003",
+  "id": "rmsnorm-scale-order-dedup",
+  "note": "文档维护：§7.193 去重，无 perf 变量"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}
