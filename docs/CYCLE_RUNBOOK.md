@@ -5429,6 +5429,69 @@ docstring 的覆盖率是"模块高、类低、函数更低"的倒挂：
    也没有统计条件性 `return`（静默跳过）的写法。
 6. 归档门禁产物里的 `BUG:` 断言消息属于不可变归档，不是源码记号；把它算进来会把 0 写成 1。
 
+### 7.127 同一台机器的三份环境指纹：`provenance` 进归档、`loadavg` 只留结尾、`bench_gate.env` 从不进归档
+
+一次门禁会写三套环境信息，但它们的存活率差得很远。`RELEASE_STANDARD.md` 要求"开始/结束
+loadavg"成对留档，这条要求只兑现了一部分。
+
+口径：
+
+- 归档 = `benchmarks/results/gates/*/comparison.json`（69 份）与它旁边的 `raw.json`
+  （65 份）；台账 = `benchmarks/ledger/*.json`（956 行）。
+- "有某个字段"= 该字段在 JSON 顶层或 `provenance` 子字典里出现，不判值是否为空。
+- `gate.json`/`no_gate.json` 是另一套 schema，不参与本节统计。
+
+| 环境字段 | 写入方 | 69 份 comparison.json | 956 行台账 |
+| --- | --- | --- | --- |
+| `loadavg`（只有结尾一次采样） | `scripts/run_gate.py:721` | 69 | — |
+| `provenance.argv` / `gate_script_sha256` / `python_version` / `torch_version` / `platform` / `cpu_count` | `scripts/run_gate.py:726-736` | 60（每项都是 60） | — |
+| `provenance.env_start` / `env_end` | 同上 | 12 | 17 |
+| `bench_gate.env_payload` 全部 7 个键 | `benchmarks/bench_gate.py:261` | 0 | 0 |
+| `config.omp` / `config.mkl` / `config.interop` | `benchmarks/bench_gate.py:352-357` | 0 | 0 |
+| `config.threads` | `scripts/run_gate.py:615` | 69 | — |
+
+第一份（`provenance`）是可靠的：60 份 gate 记录里有 6 个字段 100% 齐全，包含 `argv`
+（可反查命令行）、`gate_script_sha256`（能证明用的是哪一版门槛脚本）、python/torch 版本、
+平台串与 CPU 数。9 份老记录没有 `provenance`，它们是 schema 升级前写的，事后不可补。
+
+第二份（`provenance.env_start`/`env_end`）只覆盖 60 份里的 12 份。这两个字段是后加的，
+`scripts/run_gate.py:598` 在 `time.perf_counter()` 之前采一次、`:721` 在全部轮次跑完之后
+再采一次，注释（`:594-597`）说得很清楚：只有结尾那一次采样没法区分"机器本来就忙"和
+"测量中途变忙"。但 `comparison["loadavg"]`（顶层那个）永远只有一个值，也就是结尾值，
+所以**读顶层 `loadavg` 的人拿不到开始值**，必须去 `provenance` 里找，而 4/5 的记录里没有。
+
+第三份（`benchmarks/bench_gate.py:261` 的 `env_payload`）是死的。它写 7 个键：python、
+torch、transformers、`cpus_logical`、`affinity`、`loadavg_start`、`loadavg_end`，
+挂在子进程输出的 `"env"` 上（`:361`）。但 0/69 份 `comparison.json` 和 0/65 份 `raw.json`
+里有它——`run_gate.py` 只回读它需要的字段，这个块就留在子进程的临时输出里随进程结束。
+同样的命运还有 `config.omp`/`mkl`/`interop`（`:352-357`）：`mini_vllm/` 里
+`OPENBLAS_NUM_THREADS` 等四个变量是写出去给子进程自证的，归档里 0 处。
+
+还有一处更细的问题：`benchmarks/bench_gate.py:268-269` 把两个字段写在同一个 dict 字面量里
+
+- `"loadavg_start": loadavg()` 与 `"loadavg_end": loadavg()` 相邻，中间只隔一次函数调用，
+  两次读 `/proc/loadavg` 的间隔是微秒级。即便这个块进了归档，"开始/结束"也会几乎恒等，
+  它证不了窗口期的负载变化。真正有意义的成对采样只存在于 `run_gate` 那一份。
+
+所以三份指纹的分工是：`argv` + `gate_script_sha256` 回答"谁用什么跑的门禁"（60/69 全有），
+`env_start`/`env_end` 回答"窗口两端机器忙不忙"（12/69），`bench_gate.env` 回答
+"子进程看到的是哪个 python/affinity"（0/69，从来没人读）。`RELEASE_STANDARD.md` 的
+"开始/结束 loadavg"要求，落在这三份里的第二份上，而它只兑现了不到五分之一。
+
+这条口径抓不到什么：
+
+1. 只统计 `comparison.json`（gate 记录）；`gate.json`/`no_gate.json` 是 v1 schema，
+   它们不写 `provenance`，所以"环境指纹覆盖率"只在 gate 记录口径内成立。
+2. 12/60 不是抽查漏写，是"字段存在之后才开始写"的时间边界；那 48 份更早的记录无法补齐。
+3. `/proc/loadavg` 的三个数是 1/5/15 分钟平均，而测量窗口只有几十秒，所以它反映的是
+   窗口**之前**的负载；即使成对齐全，也只能证明"两端看起来差不多"。
+4. 本节只验证"写进去了"，没有验证"有谁读"：`provenance.env_start` 在 `scripts/`、
+   `tests/` 里 0 个读取方，归档字段目前是给人看的。
+5. 0/65 `raw.json` 里没有 bench 的 `env`，是因为 `raw.json` 由 `run_gate` 自己汇总写入，
+   不是子进程输出文件的拷贝；子进程那份临时文件在收尾时被删掉了。
+6. `cpus_logical` 与 `affinity` 的差值只有在容器里才有意义，这台机器上两者相等，
+   而归档里 0 个值，所以这条差异没有任何历史数据可对。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

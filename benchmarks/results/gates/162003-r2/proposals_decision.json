@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "162003-r2",
+  "id": "env-fingerprint-survival",
+  "note": "w1 独批：三套环境指纹的存活率（provenance 60/69、env_start 12/69、bench_gate.env 0/69）。"
+ },
+ "filed": [
+  "env-fingerprint-survival",
+  "env-fingerprint-survival-w2",
+  "env-fingerprint-survival-w3",
+  "env-fingerprint-survival-w4",
+  "env-fingerprint-survival-w5",
+  "env-fingerprint-survival-w6",
+  "env-fingerprint-survival-w7",
+  "env-fingerprint-survival-w8"
+ ],
+ "record": "benchmarks/results/gates/162003-r2/proposals.json",
+ "refuted": [
+  "env-fingerprint-survival-w2",
+  "env-fingerprint-survival-w3",
+  "env-fingerprint-survival-w4",
+  "env-fingerprint-survival-w5",
+  "env-fingerprint-survival-w6",
+  "env-fingerprint-survival-w7",
+  "env-fingerprint-survival-w8"
+ ]
+}
