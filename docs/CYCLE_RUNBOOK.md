@@ -7273,6 +7273,66 @@ key 掩码。三条都是"看起来等价"的优化，本节把它们逐条与�
 两种畸形，块 id 越界（大于 `num_blocks`）没有测。(6) 分块预填在真实引擎里还牵涉
 `num_scheduled_tokens` 与调度器的分块上限（§7.152），本节只把两端当黑箱输入。
 
+### 7.157 KV 写入：快慢两条散射路径逐位相同，`slots_nonneg` 是正确性开关而非性能提示
+
+§7.154 与 §7.156 量的都是"读"，本节量"写"。`store_kvcache`（`mini_vllm/layers/attention.py:107-149`）
+在 CPU 上只有一条真实路径：`_store_kvcache_torch`（`:61-85`），它按"这一步的槽位是否全非负"
+分成 fast path（`index_copy_` 直写，`:70-79`）与 masked path（布尔掩码过滤后写，`:80-85`）。
+两个分支的注释都声称"写进去的值相同"，而这个判断（`slots_nonneg`）是每步算一次、由 28 层
+共用（`Attention.forward:389-397` 把它塞进 step memo）。本节量的是：这两条路径到底是不是
+同一件事、判断错了会怎样、以及镜像写入与分页写入的关系。
+
+**槽位到物理位置的映射是一次整除。** 缓存形状 `[num_blocks, block_size, H_kv, D]`，槽位
+`s` 落在第 `s // block_size` 块的第 `s % block_size` 个位置。`block_size=4` 时写槽位
+`[5, 6, 7]` 之后，第 1 块的偏移 1、2、3 非零、偏移 0 仍是零 —— 三个 token 连续落在同一块内，
+没有跨块错位。
+
+**fast path 与 masked path 逐位相同。** 同一组 `[5, 6, 7]` 槽位，一次走自动判断的 fast path、
+一次显式传 `slots_nonneg=False` 逼它走 masked path，两张缓存 `torch.equal` 全为真。这正是
+`:73-76` 注释承诺的"全 True 的掩码选中的是每一行，值不变"。
+
+**`slots_nonneg=True` 遇到 `-1` 不是"写错位置"，是直接抛。** 槽位 `[5, -1, 7]` 时
+masked path 只写第 5 与第 7 个位置（第 6 个保持零）；如果强行传 `slots_nonneg=True`，
+`index_copy_` 抛 `IndexError: index_copy_(): index -1 is out of bounds for dimension 0 with size 32`
+—— 负索引不会被静默当成"最后一个槽位"。所以这个 memo 是**正确性开关**：判断错了不会写脏
+数据，而是炸在写的那一层。全 `-1` 的槽位表在 masked path 里走 `:82-83` 的 `any()` 早退，
+缓存一个字都不改（全零张量的绝对值之和仍是 `0.0`）。
+
+**越界槽位与 dtype 不匹配是两条不同的边界。** 槽位 `999` 超出 32 个物理槽位时同样抛
+`IndexError`（`999 is out of bounds ... size 32`），消息点明的是槽位号；缓存是 fp16、key 是
+fp32 时走 `:77-78`/`:84-85` 的 `.to(dtype)` 转换，写进去的值与 fp32 原值的最大差是
+`0.00041`（fp16 舍入），不是零。空槽位表（`numel() == 0`）在 `store_kvcache:118-119` 直接
+返回，缓存不动。
+
+**镜像写入是"额外一次"而不是"替代一次"。** `store_kvcache:138-146` 在分页散射之后判断
+`mirror_index is not None and mirror_index.numel() == key.size(0) and k_mirror.numel() > 0`，
+三条都成立才调 `_store_kvcache_mirror`（`:87-105`）。实测槽位 `[5, 6, 7]` 配镜像下标
+`[3, 4, 16+5]` 时：分页缓存被写，镜像的第 0 行第 3/4 位与第 1 行第 5 位同时被写，两处
+内容都是同一批 `key`/`value` 行。把 `mirror_index` 换成只有 1 个元素时，三条守卫的
+`numel() == key.size(0)` 不成立，镜像**静默不动**（整张镜像的绝对值之和仍是 `0.0`），
+分页写入照常完成 —— 镜像写失败不会回滚分页写，也不会报错。
+
+**口径**：(1) 全部数值来自一次性探针直接调用 `store_kvcache`/`_store_kvcache_torch`，
+缓存是手工构造的全零张量（`block_size=4`、`H_kv=2`、`D=8`、8 块 = 32 个物理槽位），
+key/value 是 `[3, 2, 8]` 的随机张量。(2) "逐位相同"用 `torch.equal`，"非零位置"用
+`(t != 0).any(...)` 的布尔表，"最大差"是 `(a-b).abs().max()` 的打印值。(3) dtype 实验把
+缓存建成 `float16`、key 保持 `float32`，差值 `0.00041` 是两者相减的最大值，不是相对误差。
+(4) 镜像实验手工铺 `[2, 16, 2, 8]` 的稠密张量，下标按 `row * 16 + position` 构造，与
+`ModelRunner` 铺 `mirror_index` 的公式（`model_runner.py:494-496` 预填、`:543` 解码）同形。(5) 三条守卫的
+行为是逐个改一个输入验出来的，没有把三种失败同时叠加。(6) 本节不测 Triton 内核路径
+（`_get_store_kvcache_kernel` `:28-59`），它在 `key.is_cuda and triton_available()` 时才走
+（`:128-137`），本机两个条件都不成立。
+
+**这条口径抓不到什么**：(1) 没有跑 28 层，所以"memo 里那个 `slots_nonneg` 一直是对的"
+这条只能靠 `:389-397` 的计算方式读出来，没有在真实 decode 步上验证过它与
+`slot_mapping.min()` 一致。(2) `index_copy_` 的负索引行为是 torch 2.15 的实现，换成旧版本
+是否同样抛 `IndexError` 没有测。(3) 镜像写入只验了"写进去的行等于 key/value"，没有验
+`mirror_rows`/`mirror_index` 在多序列交错批里的下标正确性（那部分在 §7.155 的行计划里）。
+(4) 分页写入与镜像写入的先后顺序意味着中途异常会留下"分页已写、镜像未写"的中间态，本节
+没有构造这种异常。(5) `block_size` 只用了 4，真实引擎用 256，跨块写入（一个 token 落在
+块边界）没有单独测。(6) fp16 转换的误差只报了一个最大值，没有统计整批 token 的分布，也
+没有对比 bf16。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
