@@ -10305,6 +10305,42 @@ fp32 的块字节 58,720,256 B（56.0 MiB），bf16 一半（28.0 MiB）。按 `
 `max_num_batched_tokens` 约束，两者不一致时的实际峰值块数没量；(6) 没有 tp>1 的复算——
 tp>1 在本机 `:83` 就被拒绝，KV 按头切分的情形完全没覆盖。
 
+### 7.191 4490 个用例全部是平铺的模块级函数：0 个 `Test` 类、0 处 `unittest`、0 个嵌套 `def test_`；参数化展开只发生在 38/430 个模块里
+
+`tests/` 下 433 个 `.py`，去掉 3 个不是测试模块的（`conftest.py` 55 行、`__init__.py` 0 行、`tiny_model.py` 86 行）正好 **430** 个 `test_*.py`，`pytest --collect-only -q` 收 **4490** 个 node id，全仓库 `pytest.json` 每轮手写的 `suite_size: 4490` 与它一致。
+
+把 430 个模块丢进 `ast` 数一遍，4271 个 `def test_` 的分布是这样的：
+
+| 位置 | 数量 |
+| --- | --- |
+| 模块顶层 `def test_` | 4271 |
+| `class Test*` 里的方法 | 0 |
+| `class Test*` 本身 | 0 |
+| 别的函数体里嵌套的 `def test_` | 0 |
+| `import unittest` 的模块 | 0 |
+| `unittest.TestCase` 子类 | 0 |
+
+也就是说这套 4490 个用例的测试**没有第二种组织方式**：没有 `unittest` 风格的类，没有把共用步骤包成一个类的方法，也没有"外层函数里 define 一个 `test_` 从而根本不进收集"的死用例（这一项最容易出错，因为 pytest 只收模块名 `test_*.py` 里的模块级函数和 `Test*` 类内方法，嵌在普通函数里的 `test_` 会被静默丢掉）。node id 里除了 `::test_...` 之外没有任何类段。
+
+4271 个函数怎么变成 4490 个 node id：差额 **219** 条全部由 `@pytest.mark.parametrize` 展开，而且集中在少数模块：
+
+| 模块 | 收集数 | 函数数 | 展开 |
+| --- | --- | --- | --- |
+| `test_sampling_params_finite.py` | 40 | 8 | +32 |
+| `test_ledger_g4_structural.py` | 30 | 13 | +17 |
+| `test_make_report.py` | 86 | 71 | +15 |
+| `test_config_dtype_validation.py` | 20 | 8 | +12 |
+| `test_prelease_publish_commit_scope.py` | 18 | 7 | +11 |
+| `test_linear_layout.py` | 14 | 5 | +9 |
+| `test_dashboard_accepted_predicate.py` | 17 | 9 | +8 |
+| `test_ledger_g1_gate.py` | 15 | 7 | +8 |
+
+展开数大于 0 的模块只有 **38** 个，另外 392 个是"一个函数一个 node id"。收集数最多的五个模块是 `test_make_report.py` 86、`test_check_evidence.py` 55（函数数也是 55，零展开，纯复制式写法）、`test_check_evidence_ledger.py` 50（同为零展开）、`test_benchmarks.py` 44（38 函数 +6）、`test_sampling_params_finite.py` 40。全仓库模块级 `@pytest.fixture` 也是 **38** 个，和"会展开的模块数"同为 38，但两者不是同一批模块——夹具几乎都堆在 `conftest.py` 那 5 个之外的单文件里。
+
+**口径。** ①统计对象是 `tests/*.py`（一层 glob，不含 `tests/js/` 与子目录），共 433 个文件、4472 条 `ast` 节点里挑 `name.startswith("test")` 的 4271 个函数；②"展开"= 该文件 `--collect-only` 的行数减该文件 `ast` 函数数，总和必须等于 4490−4271=219，实测对得上；③收集数取自一次 `pytest tests --collect-only -q`（1.9 s），不跑用例本体，所以本节与"整套跑多久"无关；④`class Test*` 与嵌套 `def test_` 的判定用 `ast` 的 `ClassDef`/`FunctionDef` 层级，不看缩进文本；⑤`unittest` 用两路交叉验证：`grep -l "import unittest"` 命中 0 个文件、`grep "unittest.TestCase"` 命中 0 行；⑥`@pytest.fixture` 只数模块顶层的，不数类内或 `conftest` 之外的间接夹具。
+
+**这条口径抓不到什么。** (1) 它数的是 node id 数量，不是断言数量——一个 +32 的展开模块可能每一格只断一个布尔值，而一个零展开的 55 函数模块可能每个函数断十几条；(2) `ast` 数函数数不区分 `def`、`async def` 与 `staticmethod`，本仓库恰好没有后两种混进来的情况，但换仓库这条口径会失真；(3) 219 这个差额只能说明"参数化很少用"，不能说明"重复代码多"——392 个零展开模块里可能本来就该各写各的；(4) 它完全不看 skip/xfail：被 `@pytest.mark.skip` 打掉的用例照样进收集、照样算在 4490 里，所以 4490 是上限而不是实跑数；(5) 38 与 38 的巧合不是因果关系，本节没有证明夹具数量和参数化使用之间有机制联系；(6) 收集数依赖 `pyproject.toml` 的 `testpaths = ["tests"]`，任何在别的目录里定义 test 模块的写法都不会进这 4490。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
