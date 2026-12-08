@@ -4751,6 +4751,69 @@ ahead=2，即 accepted 的 v008 走的是 `172002`，而它的 `-r2` 兄弟分�
 6. 35 这个数只说明「代码里有几处写调用」，不说明一次发布实际写了几份文件：
    `version_snapshot` 的 8 处写盘在 accepted 轮里一次会产出 6 份快照文件，数量对不上是正常的。
 
+### 7.118 17 个模块共 76 个命令行开关，其中 33 个在 docs 里一次都没出现：连 `no-figs`、`push` 这种能改行为的也在内
+
+每天的指令都是「跑这条命令」，但没人清点过这些命令的开关表面。我对 20 个模块的 `add_argument`
+调用做了一次 AST 普查，再把 76 个开关逐个丢进 `docs/` 全文里搜。
+
+| 观测项 | 实测 |
+| --- | --- |
+| 扫描的模块 | 20 |
+| 带 `add_argument` 的模块 | 17 |
+| 去重后的开关 | 76 |
+| 开关出现次数（含别名重复） | 111 |
+| 带 `default=` 的参数 | 82 |
+| 带 `action=` 的参数 | 22 |
+| 带 `type=` 的参数 | 25 |
+| `required=True` 的参数 | 8 |
+| 带 `choices=` 的参数 | 1 |
+| `docs/` 里从未出现的开关 | 33 |
+| `docs/` 里出现、但没有解析器认领的 token | 22 |
+
+**1）开关集中在少数几个模块。** 每个模块定义的开关数：`scripts/run_gate.py` 20 个、
+`benchmarks/bench_cpu.py` 15 个、`benchmarks/bench_gate.py` 11 个、`scripts/record_ledger.py` 11 个、
+`scripts/prelease_publish.py` 9 个、`benchmarks/check_accuracy.py` 8 个、
+`benchmarks/make_dashboard.py` 6 个、`scripts/version_snapshot.py` 6 个；剩下 9 个模块各 1–5 个。
+被多个模块共用的开关里，`--run-id` 被 6 个模块认领，`--out-dir`、`--model`、`--out`、`--threads`
+各被 5 个认领 —— 同一个名字在不同模块里含义相近但实现各写一遍。
+
+**2）33 个开关在 `docs/` 全文里搜不到。** 按用途分三堆：
+
+- **13 个能改发布/门禁行为的**：`--commit`、`--push`、`--latest`、`--dry-run`、`--backfill`、
+  `--refresh-dashboards`、`--no-figs`、`--no-trend`、`--no-registry`、`--no-dashboard`、
+  `--keep-servers`、`--cooldown`、`--message`。这几个不是内部细节：`--no-registry` 会跳过注册表更新，
+  `--keep-servers` 会留下没关的进程，`--push` 直接对外推。
+- **9 个引擎旋钮**，全部属于 `benchmarks/bench_cpu.py`：设备与精度、端口、`--max-model-len`、
+  `--max-num-seqs`、`--max-num-batched-tokens`、KV 块尺寸与块数、静默。改这些等于改压测口径，
+  而手册里对它们的唯一约束是「不许降精度」，没有一处写它们存在。
+- **11 个目录与文本参数**：输出目录、`--out-json`、`--out-md`、gate/ledger/versions 三个目录根、
+  `--root`、`--tag`、`--model-sha`、`--title`、`--subtitle`。
+
+**3）反方向也有 22 个 token 没有解析器认领。** `docs/` 里一共出现 65 个去重的 `--xxx` token，
+其中 22 个在任何 `add_argument` 里都不存在：16 个是 git 自己的开关（`--no-ff`、`--ff-only`、
+`--first-parent`、`--merges`、`--porcelain` 之类），3 个是 pytest 的（`--collect-only`、`--durations`、
+`--grep`），剩下 3 个是手册正文里的记号 —— 引用检查器的占位符 `--flag`、描述「不加某选项」语义的
+`--no-gate`、以及一次钉核实验的名字 `--pin`。**所以「docs 提到 43 个真开关」这个说法不能反过来说成
+「docs 有 65 个开关」**：多出来的两成是别的工具的语法。
+
+**4）`required=True` 只有 8 个**，111 个参数里有 82 个带默认值：工具链默认能无参跑起来（或者以
+环境变量兜底），所以「漏传参数」不会立刻报错，而是悄悄用默认值 —— 这比缺文档更危险。
+
+**这条口径抓不到什么**：
+
+1. `add_argument` 只数显式调用。用 `argparse.ArgumentParser(add_help=False)` 再手工 `parse_known_args`
+   拼出来的、或从配置文件读的键，全都不在 76 里。
+2. 「docs 里没出现」是在 `docs/` 目录内搜字面 token；同名开关写在脚本的 `--help` 里、
+   写在仓库根目录的 `README.md` 里、或写在脚本的帮助文本里，都不算。
+3. 我把 `-x` 与 `--long` 两个 token 都记进 111，所以「76 个开关」是按 token 去重的，
+   一个 `-o`／`--out` 双写会算 2 次。
+4. 22 个未认领 token 里 16 个是 git、3 个是 pytest，这个分类是我按已知 git/pytest 语法手工判的，
+   不是从任何清单里查的；真正的第三方 token 只能人工核对。
+5. 「`required=True` 只有 8 个」不说明其余 103 个都有合理默认值：有的默认值是 `None`，
+   后面靠 `or die()` 兜底，静态计数看不出来。
+6. 这次普查只覆盖 `scripts/` 与 `benchmarks/` 下 20 个 `.py`；`tests/` 里的开关、
+   `pyproject.toml` 的 console script 入口参数都没算。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
