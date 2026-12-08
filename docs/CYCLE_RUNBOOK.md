@@ -10177,6 +10177,71 @@ mtime（mtime 只用来确认 S6 的 raw 晚于 S9 的 raw）；⑥`custom` 的�
 (6) 没有核对 `RESULTS.md`/`figs/*.svg` 与这 20 行的逐行对应，也没有量化"CI 的 smoke 只覆盖 5 行
 而归档是 20 行"对任何结论的影响。
 
+### 7.189 tp>1 在 CPU 上第 83 行就被拒绝：nccl 装不出来、gloo 装着但不用，而两处 `all_reduce` 没有任何测试跑到
+
+`mini_vllm/utils/parallel.py` 全文 26 行（`wc -l` 记 25）、3 个函数、2 个模块级全局
+（`_TP_RANK`/`_TP_SIZE`，`:10-11`），runbook 里此前 0 处引用过这三个函数名。它是整个张量并行
+（tp）的唯一状态源：`init_parallel_state`（`:14-17`）写，`get_tp_rank`/`get_tp_size`（`:20-21`、
+`:24-25`）读，**没有复位函数**。这一节量它在本机（单进程、无 CUDA）能走到哪一步，以及分片
+算术本身对不对。
+
+**状态在构造时快照，不是每次调用现读。** `LinearBase.__init__` 把 `get_tp_rank()`/`get_tp_size()`
+存进 `self.tp_rank`/`self.tp_size`（`mini_vllm/layers/linear.py:124-125`），`VocabParallelEmbedding`
+同样（`mini_vllm/layers/embed_head.py:16-17`）。实测：先 `init_parallel_state(0, 1)` 建一个
+`RowParallelLinear(8, 4)`，再把全局改成 tp=2——这个旧层的 `tp_size` 仍是 1、forward 照常返回
+`(2, 4)`，而同一时刻全局 `get_tp_size()` 是 2、新建的层 `tp_size` 是 2。所以"改全局就能改已有层"
+不成立，测试里必须自己 try/finally 复位（`tests/test_loader_refuses_shape_broadcast.py:145-156`
+就是这么做的）。
+
+**CPU 上 tp>1 是被显式拒绝的。** `ModelRunner` 把 `config.tensor_parallel_size` 记成
+`world_size`（`mini_vllm/engine/model_runner.py:77`），然后在 `:81-83`
+`if self.world_size > 1: if not is_cuda(self.device): raise NotImplementedError("tensor parallelism requires a CUDA device")`
+——不是"跑起来才发现缺通信库"。再往下 `:84-86` 才 `init_process_group("nccl", "tcp://localhost:2333", ...)`：
+后端硬编码 `nccl`、端口硬编码 2333，没有 `gloo` 分支。本机实测
+`torch.distributed.is_nccl_available()` 是 `False`、`is_gloo_available()` 是 `True`、
+`is_initialized()` 是 `False`——即"CPU 上 tp 只能走 gloo"，而这份代码既不选 gloo，也在更早的
+`:83` 就把非 CUDA 设备挡掉了。
+
+**分片算术离线可验，且是对的。** 不建引擎、不建进程组，只用手写张量调 `weight_loader` 与
+`_linear`，tp=2 实测：
+
+| 层 | 全量权重 | 两块 shard | 拼回全量 | 前向对照 |
+| --- | --- | --- | --- | --- |
+| `ColumnParallelLinear(8, 6)` | `(6, 8)` | `(3, 8)` + `(3, 8)` | `cat(dim=0)` 位等 | `cat(dim=-1)` 与全量 `maxdiff` 0.0 |
+| `RowParallelLinear(8, 4)` | `(4, 8)` | `(4, 4)` + `(4, 4)` | `cat(dim=1)` 位等 | 两块部分积求和与全量 `maxdiff` 2.4e-07 |
+
+`RowParallelLinear` 的每个 rank 吃输入的一个切片（`:221` 把 `input_size` 除以 tp），两块部分积
+相加才等于全量——这正好说明为什么它的 `forward` 里需要集合通信（`:234-236`）。
+
+**但两处 `all_reduce` 在本进程里一次都跑不到。** 全仓 `dist.*` 调用点只有 2 个：
+`mini_vllm/layers/linear.py:236` 与 `mini_vllm/layers/embed_head.py:55`。实测 tp=2 直接调
+`RowParallelLinear.forward` 抛 `ValueError: Default process group has not been initialized, please
+make sure to call init_process_group.`——而 `tests/` 里引用 `init_parallel_state` 的只有
+`test_loader_refuses_shape_broadcast.py` 与 `test_vocab_table_row_mismatch.py` 两个文件，`grep`
+`all_reduce` 在 `tests/` 下 0 命中。所以测试覆盖的是"分片切片对不对"，不是"求和对不对"。
+
+**约束面是一条整除断言。** `divide`（`mini_vllm/layers/linear.py:11-13`）只有一句
+`assert numerator % denominator == 0`：`divide(100, 3)` 抛 `AssertionError: 100 not divisible by 3`。
+QKV 用它除头数（`:194-196`），于是 tp=2 时 4 个 q 头 / 2 个 kv 头变成 2 / 1、权重 `(8, 8)`；
+tp=4 配 2 个 kv 头直接 `AssertionError: 2 not divisible by 4`——**KV 头不做跨 rank 复制**，
+tp 必须整除 `num_kv_heads`，这比"KV 头可以少于 tp"的常见约定更严。
+
+**口径。** ①"分片算术"是手写张量 + `weight_loader`/`_linear`，不经过 `forward` 的集合通信，也不建
+`ModelRunner`；②"位等"用 `torch.equal`，浮点求和的对照用 `maxdiff`，两者不混用；③tp 状态只在本
+进程里改，探针结束时把全局复位回 `(0, 1)`（实测末行 `0 1`），不写仓库任何文件；④"测试没跑到"的
+判据是 `tests/` 下 `all_reduce` 的 0 次文本命中，不是覆盖率工具；⑤`nccl`/`gloo` 可用性是
+`torch.distributed` 自报的布尔值，不代表装上 GPU 后仍如此；⑥所有行号都指
+`mini_vllm/utils/parallel.py`、`mini_vllm/layers/linear.py`、`mini_vllm/layers/embed_head.py`、
+`mini_vllm/engine/model_runner.py` 这四个文件自身。
+
+**这条口径抓不到什么。** (1) 没有真的起两个进程跑 tp=2，`init_process_group` 与集合通信一次都没
+执行；(2) 没有 CUDA 机器，`:83` 那句 `NotImplementedError` 是用 `is_cuda` 的静态分支 + 本机
+`nccl_available=False` 推的，不是跑出来的；(3) 手写形状是 `(6,8)`/`(4,8)` 这种玩具尺寸，真实
+`[151936, 1024]` 的 LM head 与 `(16, 8)` 的 QKV 在 tp=2 下的数值没测；(4) 只验了 tp=2，tp=4/8
+与 `MergedColumnParallelLinear` 的多 shard 偏移没验；(5) 没有量化"部分积求和"的浮点误差在长
+上下文累积后对 logits 的影响，只报了一次 `maxdiff`；(6) 没有检查 `dist.all_reduce` 之外是否还有
+隐式跨 rank 依赖（例如 `mask` 的构造），那部分只在 `embed_head` 的 tp>1 分支里。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
