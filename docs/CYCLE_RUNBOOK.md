@@ -3253,6 +3253,37 @@ ledger 行与提交是两套账：一行 ledger 由 `record_ledger.py` 写，提
 **这条口径抓不到什么**：(1) 全文只量"设置点"与"记录字段"，门禁进程在测量瞬间的 `torch.get_num_threads()` 从未被采样，所以"这一轮真跑在 8"是**从代码推的**，不是从产物读的；(2) 一次门禁里宽池被打开过几次、每次持续多久，归档无字段，只有 `082007`/`083004` 两个人工探针文件的 `n_threads_moved_since_last` 是例外，那不是门禁产物；(3) 上面的优先级表是 5 次单行解释器观测，没有做 profiler 级线程数采样，也没验证 OMP 池与 torch 池在 8 线程下是否真的一一对应（两者是同一份 OpenMP 运行时，但本轮没有取线程名/亲和性证据）；(4) `env.json` 全归档只有 1 份、且早于所有最近门禁，所以"历史上每轮跑几线程"这个问题用归档回答不了；(5) 未覆盖 GPU 路径（`device=cuda` 时 `torch.set_num_threads` 的意义不同）与 `MINI_VLLM_COMPILE` 打开后的编译线程，那属于另一条口径。
 
 
+### 7.87 一个硬编码的"8 版"流进 4 份交付物：常量在 `make_dashboard.py:65`，而同一页上写着 11 个 accepted
+
+累计加速那一行永远带一句免责说明："N 版逐轮同轮 ABBA 比值连乘，非端到端"。这句里的 **N 是一个常量字符串**，不是从账本算出来的。今天 accepted 版本是 11 个、账本 916 轮，而 4 份已经交付出去的文件仍在印 **8 版**——其中 `PERF_TREND.md` 的下一行就把同一件事写成了 `11 / 916`。这一节把这根线从头牵一遍。
+
+**1）今天还在印"8 版"的文件（全量）。**
+
+| 文件 | 行 | 同一页里的 accepted 数 | 生成于 |
+| --- | --- | --- | --- |
+| `benchmarks/results/PERF_TREND.md` | 9 | `11 / 916`（第 10 行） | 每次 publish 重生成 |
+| `benchmarks/results/versions/v011/README.md` | 8 | 该快照是第 11 个 accepted | `033005` |
+| `benchmarks/results/versions/v010/README.md` | 8 | 该快照是第 10 个 accepted | `091641` |
+| `benchmarks/results/versions/v009/README.md` | 8 | 该快照是第 9 个 accepted | `082254` |
+
+计数口径：在 `benchmarks/` 与 `docs/` 下 grep 字面量"8 版逐轮"（连同空格一起匹配），命中 6 个文件——上表 4 个、常量源 `benchmarks/make_dashboard.py:65`、以及一个 `__pycache__` 里的编译副本；`benchmarks/results/dashboard/index.html` **不在内**（它出现 1 处"几何链乘"，0 处"8 版"）。
+
+关键不是"文档过时"这种笼统说法，而是**同一个渲染函数把新算的数字和旧硬编码的版数焊在同一行**：`PERF_TREND.md:9` 的累计倍数每轮都被重写，`PERF_TREND.md:10` 的 accepted 计数也是从账本数的，中间那句版数却是冻结的。三份 README 更直接：v009 是第 9 个 accept 时生成的，出生那天就已经把"8 版"写进交付物了。
+
+**2）它是怎么被写死的。** 常量定义在 `benchmarks/make_dashboard.py:65`，被两处 import——`benchmarks/make_trend.py:21` 与 `scripts/version_snapshot.py:47`——并在这两处各渲染一次（`make_trend.py:165` 写 `PERF_TREND.md`，`version_snapshot.py:414` 写每个新版本的 `README.md`）。所以"改版数"要动 1 个常量，而"漏改"只会在 2 个渲染点上游一处发生，4 份文件同时错。
+
+**3）它当初是对的。** `git log -S "8 版逐轮"` 只有一笔：`2586c7d8`（2026-11-30，`docs(claims): stop presenting the cumulative chain product as an end-to-end speed-up`）。在该 commit 里 `benchmarks/results/versions/` 恰好有 8 个目录（v001 到 v008），常量也写着 8。也就是说：**这个数字在写入当天准确，之后随着 3 次 accept 变成 9、10、11，但文字没动。** 免责说明的本意是"链乘不是端到端"，这一句仍然成立；不成立的是它顺带举的那个版数。
+
+**4）为什么没有任何检查拦住它。** 三道关口都只看数字，不看版数：
+- `scripts/check_evidence.py:17741` 的 `_A263_CUM` 正则只抓 `几何链乘（非端到端）：**<数字>×**`，`:21343-21367` 的比对清单是 heading、`perf_index`、`cumulative`、`accuracy`、`cv_max` 和三条 case 行——**没有任何一处读"版逐轮"**；
+- `tests/test_chain_label.py` 有 5 个用例，钉的是免责说明里的端点数字与出处（`2.01`、`1.90`、`2.11`、`204001`）以及 trend 行里的倍数与看板重算值一致，**不钉版数**；
+- 另一个相关测试文件 `tests/test_check_evidence_endpoint_claim.py`（8 个用例）同样只围绕端点声明。
+
+顺带一个自相矛盾：`scripts/check_evidence.py:4026` 与 `tests/test_check_evidence_endpoint_claim.py` 的 docstring 都写着"`CHAIN_NOTE` tells the reader the 8-version chain product"，把 8 当成事实抄进了代码注释——**过时的数字在源码注释里也被复制了一份**，只是注释不进产物、也不被任何臂读。
+
+**这条口径抓不到什么**：(1) 本节只追"8 版"这一个字面量，没有清查仓库里其它硬编码的版本数/轮次数（同样的形状可能存在多份，只有被 grep 到才会进这张表）；(2) "当时正确"是靠 `git ls-tree` 数那个 commit 的 `versions/` 目录得到的，如果历史上有过快照被删除或改写，这个回溯就不成立，而归档是非 append-only 的目录树，本轮无法证明它没被动过；(3) 三份 README 的"出生时版数"是用"该快照是第 N 个 accepted"推的，没有一个字段直接记录"生成时的 accepted 计数"；(4) 免责说明的**该不该**随版本数变化是判断题——如果作者本意是把"8 版"当成那次端点测量的历史背景（端点实测就是拿当时那 8 版比的），那它反而是对的，本节只能证明"它与同页的 11 个 accepted 并列时会被读错"，不能证明作者写错；(5) 没有覆盖 `docs/` 之外的读法：外部读者从 `versions/v009/README.md` 单独拿走这一句时，没有任何上下文能让他发现 8 是旧值。
+
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
