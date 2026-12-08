@@ -5673,6 +5673,58 @@ cases、floors、阈值——全是"怎么跑"。决定结果的另一组参数�
 6. `created_at` 是金标文件的生成时间，不是权重或引擎的时间；后续若权重不变而引擎变，
    这个时间戳不会跟着动。
 
+### 7.131 CI 两条流水线与本地门禁不是同一条路径：10 个脚本里只有 1 个会被 CI 跑
+
+`.github/` 下只有两个 workflow，一共 198 行（`ci.yml` 136 行、`perf-gate.yml` 62 行）。
+它们看起来像"门禁的自动化版本"，但实际覆盖面比本地循环窄得多——
+
+口径：只读这两个 YAML，按 `run:` 块里的命令行与 `uses:` 步骤数；"脚本有没有被 CI 跑到"
+按 `scripts/` 下的文件名是否出现在任一 YAML 里判断（字符串匹配，不看语义）。
+
+| 项 | `ci.yml` | `perf-gate.yml` |
+| --- | --- | --- |
+| 触发 | push 到 `main`/`prerelease`/`bench-dev-*`；PR 到 `main`/`prerelease`；手工 | 只有 `workflow_dispatch` |
+| 跑在哪 | `ubuntu-latest` | `[self-hosted, mini-vllm-perf]` |
+| 超时 | 每个 job 25 分钟 | 45 分钟 |
+| job 数 | 2（`test`、`harness`，后者 `needs: test`） | 1 |
+| 步骤数 | 7 + 10 | 5 |
+| Python | 矩阵 3.10 / 3.11 / 3.12 | 用 runner 自带的，不指定 |
+| 单测 | `pytest -v --durations=10`（`ci.yml:65`） | `pytest -q`（`perf-gate.yml:44`） |
+| 真权重 | 不加载，用 `tests/tiny_model.py` 造极小模型 | 要求 `/data/home/lucasbai/models/Qwen3-0.6B/model.safetensors` 存在 |
+| 门禁 | 不跑 | 跑 `scripts/run_gate.py`（`perf-gate.yml:48`） |
+
+`scripts/` 下 10 个 `.py` 里，出现在 workflow 文本中的只有 `run_gate.py` 一个。
+剩下 9 个——证据检查、ledger 写入、发布、锁、发布态校验、registry、ledger 完整性、
+版本快照、包初始化——**都不会被 CI 执行**，只在本地循环里跑。也就是说 CI 绿了
+不代表 `check_evidence.py` 的 395 条告警基线被检查过，更不代表 ledger 行写对了。
+
+反过来，`ci.yml` 的 `harness` job 端到端跑的是另一套几何：极小模型 + `--max-model-len 256`
++ `--kvcache-block-size 16` + `--num-kvcache-blocks 32` + `--max-tokens 8`（`ci.yml:96-101`），
+再用 `benchmarks/bench_cpu.py` 的 `--scenario smoke` 跑 S0-S3（`ci.yml:104`）、
+`benchmarks/make_report.py` 渲染报告（`ci.yml:108`）、最后 `ci.yml:111` 起断言产物非空且
+`out_tok_s` 为正。这条链路的数值与 `benchmarks/bench_gate.py:219-227` 的
+2048/32/256 完全不同（对照 §7.129），它验的是"入口没坏"，不是"性能没退化"。
+
+`perf-gate.yml` 的默认参数只有三个：`rounds` 默认 `"2"`（`:11`）、`min_perf_index` 默认
+`"1.03"`（`:15`）、`--reps 1`（`:52`）。本地发布循环用的是 `--reps 1 --rounds 4`，
+而 `scripts/run_gate.py` 自己的 `--rounds` 默认是 4——三方里 perf-gate 的默认 2 是唯一的例外，
+这正是证据检查 `workflow-gate-settings` 那一条已基线化的漂移告警所抓的东西
+（9 个设置里 8 个与发布标准一致、1 个不一致）。
+
+对 workflow 本身的机器校验也只覆盖到两个点：`ci-harness-claims` 读了 `ci.yml` 里 25 条断言、
+25 条全部成立、0 漂移；`workflow-gate-settings` 读 9 个设置、1 个漂移。除此之外，
+`ci.yml` 的触发条件、矩阵版本、超时、`permissions`、`concurrency` 都没有断言兜着。
+
+这条口径抓不到什么：
+
+1. "只被 1/10 个脚本引用"是字符串匹配；脚本可能通过被 import 间接进入 CI，本节没查 import 链。
+2. 没有统计 CI 在真实 GitHub 上的历史通过率——只读 YAML，不读 Actions 记录。
+3. `perf-gate.yml` 需要自托管 runner，没有该 runner 时 job 会一直排队；本节没说它最近跑过。
+4. `rounds` 默认 2 与本地 4 的差异是"设置不同"，不是"CI 会算错"——两者的数值不可直接比较。
+5. `ci.yml` 的矩阵覆盖 3.10-3.12，但本机是 3.11；CI 从没在 3.10/3.12 上验过真实门禁。
+6. 25 条 `ci-harness-claims` 断言的是命令、脚本、flag 的存在性与报告关键词（`结论摘要`/
+   `硬件探针`/`瓶颈定位`），不保证 smoke 数字有统计意义。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
