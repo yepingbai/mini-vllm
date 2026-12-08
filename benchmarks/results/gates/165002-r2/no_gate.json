@@ -12,7 +12,11 @@
  "branch": "bench-dev-improved-165002-r2-agent1",
  "candidate": null,
  "changed_files": [
-  "docs/CYCLE_RUNBOOK.md"
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/165002-r2/no_gate.json",
+  "benchmarks/results/gates/165002-r2/proposals.json",
+  "benchmarks/results/gates/165002-r2/proposals_decision.json",
+  "benchmarks/results/gates/165002-r2/pytest.json"
  ],
  "config": null,
  "cycle": "165002-r2",
