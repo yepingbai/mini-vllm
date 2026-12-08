@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 906**
+- accepted / 总轮次：**11 / 907**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -928,6 +928,7 @@
 | 904 | `073001` | 2026-12-08T07:31:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open |
 | 905 | `074002` | 2026-12-08T07:40:56 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open |
 | 906 | `075002-r3` | 2026-12-08T07:50:44 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open |
+| 907 | `080050` | 2026-12-08T08:02:44 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open |
 
 ## 读图规则
 
