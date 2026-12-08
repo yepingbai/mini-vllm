@@ -1,0 +1,26 @@
+{
+ "approved": "gate-registry-derivation",
+ "approved_variable": "gate-registry-derivation",
+ "artifact": "no_gate.json",
+ "base_sha": "b33dc429e9b5d650c12d5edd191f752c3f47ac88",
+ "branch": "bench-dev-improved-082002-r2-agent1",
+ "cycle": "082002-r2",
+ "decision": "rejected",
+ "filed": [
+  "gate-registry-derivation",
+  "gate-registry-derivation-w2",
+  "gate-registry-derivation-w3",
+  "gate-registry-derivation-w4",
+  "gate-registry-derivation-w5",
+  "gate-registry-derivation-w6",
+  "gate-registry-derivation-w7",
+  "gate-registry-derivation-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": "benchmarks/results/gates/082002-r2/proposals_decision.json",
+ "run_id": "082002-r2",
+ "tl_approval": "APPROVED:gate-registry-derivation",
+ "tl_signoff": "SIGNED:082002-r2"
+}

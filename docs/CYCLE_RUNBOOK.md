@@ -2856,6 +2856,69 @@ ledger 行与提交是两套账：一行 ledger 由 `record_ledger.py` 写，提
 
 **这条口径抓不到什么**：(1) 只数目录与文件，不读内容，所以"2747 个文件里有多少其实是空的或不完整的 proposals.json"本节不知道；(2) 214 行没有目录不等于"提案丢了"——它们可能从未写过提案（早期轮次结构不同），本节只报事实不判因；(3) `.orchestrator` 是 gitignore 的本地状态，换机器/清目录后本节的 693 这个数会单向变小，历史值不可复现；(4) `-w8` 的 192 个文件只说明"某个含 -w8 的字符串在文件里"，不证明那 8 个 id 都指向同一轮的 8 个 worker。
 
+### 7.79 `gate_registry.json` 的派生口径：908 行登记表是怎么算出来的，以及它不证明什么
+
+`benchmarks/results/gate_registry.json` 是本仓唯一一份"对全部历史记账做二次判定"的派生物。
+它的输出路径写死在 `scripts/gate_registry.py:47`，`build_registry()`（`scripts/gate_registry.py:167`）
+的输入只有两样东西：`benchmarks/ledger/*.json` 与归档证据目录是否存在；不加载模型、不读 git、不看时钟。
+机器可读 JSON 用 `sort_keys=True` 序列化（`scripts/gate_registry.py:345`），同目录的
+`benchmarks/results/GATE_REGISTRY.md` 由 `render_markdown()`（`scripts/gate_registry.py:253`）
+从同一个 dict 渲染，两者不会各说各话。
+
+下面这张表是 082002-r2 轮在 base `b33dc429` 上实测的快照。
+
+| 项 | 值 |
+| --- | --- |
+| ledger 条目数 / registry `entries` 长度 | 908 / 908 |
+| `benchmarks/results/gates/` 下的目录数 | 873 |
+| 有登记行但磁盘上没有目录 | 36 |
+| 磁盘上有目录但登记表里没有行 | 1（`aa_calibration`） |
+| `status = not_assessed` | 797 |
+| `status = measured_clean` | 59 |
+| `status = measured_unstable` | 29 |
+| `status = recorded_true_unmeasured` | 23 |
+| `recorded_g4` 为 None / true / false | 797 / 82 / 29 |
+| `structural_g4` 为 None / true / false | 820 / 59 / 29 |
+| `metrics` 为 null / measured / empty | 809 / 88 / 11 |
+| `evidence = no_gate.json` | 802 |
+| `evidence = comparison.json` | 67 |
+| `evidence = —` | 36 |
+
+**计数规则**（照这四条读，表才闭合）：
+
+1. 一行 = 一个 `benchmarks/ledger/*.json` 文件，不是一次 gate、也不是一个目录。
+   `ls benchmarks/ledger/*.json | wc -l` 得 908，与 `entries` 长度相等；因为 `aa_calibration`
+   这样的手工标定目录没有账本行，所以目录数 873 比行数少，差额与"有行无目录"的 36 不能互相抵消。
+2. `status` 是四值互斥的：`_status()`（`scripts/gate_registry.py:112`）只吃
+   (`recorded_g4`, `structural_g4`, `metrics`) 三元组；`metrics` 的三态由
+   `_metrics_state()`（`scripts/gate_registry.py:101`）从 null / `{}` / 有值折成 null / empty / measured。
+   797 + 59 + 29 + 23 = 908，四类不漏不重。
+3. `evidence` 列由 `_evidence()`（`scripts/gate_registry.py:139`）扫 gate 目录得到，扫不到就写 `—`。
+   写 `—` 的集合与"有行无目录"的集合严格相等（各 36 条），所以这一列可以直接当目录存在性用。
+4. 两个 `false` 集合完全重合：`recorded_g4` 为 false 的 29 条与 `structural_g4` 为 false 的 29 条是同一批编号；
+   两者不一致的行恰好 23 条，也正是 `recorded_true_unmeasured` 的 23 条（`:208` 的 `moves`）。
+   也就是说这份登记表里**不存在**"structural 为 false 而 recorded 为 true 以外"的漂移方向。
+
+**内置不变量**：`invariant` 声明 boundary 为 `131730`、豁免 23 个 run_id、`violations` 为空。
+按该规则独立重算一遍（boundary 之后、不在豁免名单、`recorded_g4` 为 true 且 `metrics` 非 measured），
+命中数仍为 0，与文件自述一致。
+
+**这条口径抓不到什么**：
+
+1. 它不重跑任何东西。`measured_clean` 只说明"这一行有 metrics 且结构规则判过"，
+   与 perf index、与准确性、与门禁是否该通过都无关；把 59 当"59 次合格性能验证"读是错的。
+2. `—` 不等于未测。36 个没有 gate 目录的行里有 18 行 `metrics = measured`，证据来自账本自带的
+   metrics 字段，"没有归档目录"和"没有做过测量"是两件事。
+3. 797 个 `not_assessed` 是 no_gate 轮次的默认归宿，不是失败率：802 行 `evidence = no_gate.json` 里
+   没有任何一行 `metrics = measured`，其中 6 行（`110009`、`113036`、`114011`、`115006`、`125347`、`130009`）
+   还是历史误记的 true。
+4. 豁免名单目前是冗余的：23 个豁免编号全部排在 boundary `131730` 之前，把它们从 `exempt_run_ids`
+   里删掉，`violations` 依然为空。换句话说这条不变量当下是空约束，它证明不了"131730 之后的记账器没再误记"；
+   要让它真正有约束力，得出现一条 boundary 之后、`recorded_g4` 为 true 且 `metrics` 非 measured 的行——
+   现在恰好 0 条。
+5. `aa_calibration` 那一侧完全看不见：那里是 `gate_aa`、`gate_aa2`、`gate_aa3`、`gate_aa4`、
+   `gate_aa105009` 五个手工标定产物加一个 `summary.json`，登记表按账本驱动，天然不登记它们。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
