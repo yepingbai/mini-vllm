@@ -10341,6 +10341,49 @@ tp>1 在本机 `:83` 就被拒绝，KV 按头切分的情形完全没覆盖。
 
 **这条口径抓不到什么。** (1) 它数的是 node id 数量，不是断言数量——一个 +32 的展开模块可能每一格只断一个布尔值，而一个零展开的 55 函数模块可能每个函数断十几条；(2) `ast` 数函数数不区分 `def`、`async def` 与 `staticmethod`，本仓库恰好没有后两种混进来的情况，但换仓库这条口径会失真；(3) 219 这个差额只能说明"参数化很少用"，不能说明"重复代码多"——392 个零展开模块里可能本来就该各写各的；(4) 它完全不看 skip/xfail：被 `@pytest.mark.skip` 打掉的用例照样进收集、照样算在 4490 里，所以 4490 是上限而不是实跑数；(5) 38 与 38 的巧合不是因果关系，本节没有证明夹具数量和参数化使用之间有机制联系；(6) 收集数依赖 `pyproject.toml` 的 `testpaths = ["tests"]`，任何在别的目录里定义 test 模块的写法都不会进这 4490。
 
+### 7.192 四个请求模型 21 个字段里只有 1 个全仓从不按名字读（`max_completion_tokens`，靠属性转发），`stream_options` 只认一个键
+
+`mini_vllm/server/protocol.py`（102 行）定义 5 个 pydantic 模型，其中 4 个是请求体：`CompletionRequest` 16 个字段、`ChatCompletionRequest` 18 个、`TokenizeRequest` 3 个、`DetokenizeRequest` 3 个，去掉重名共 **21** 个不同字段名。把 `mini_vllm/` 下除 `protocol.py` 之外的每个 `.py` 用 `ast` 走一遍、对每个 `ast.Attribute` 的 `attr` 计数，21 个名字里有 20 个至少被读过一次，唯一 **0 次**的是 `max_completion_tokens`。
+
+它不是没人管，而是改了名才被读：`ChatCompletionRequest.effective_max_tokens`（`protocol.py:78-80`）返回 `self.max_completion_tokens or self.max_tokens`，而全仓唯一的消费点是 `api_server.py:172`——
+
+```
+body.effective_max_tokens if isinstance(body, ChatCompletionRequest) else body.max_tokens
+```
+
+也就是说这条"新名字优先、老名字兜底"的别名规则只写在属性里一次，读点只有一处，而且对 `CompletionRequest` 走的是另一条分支（`CompletionRequest` 压根没有 `max_completion_tokens` 字段，传了会被 `extra="allow"` 静默收下再丢掉）。`_LENIENT`（`protocol.py:9`）就是为此存在的：注释直说 OpenAI 客户端会带一堆本仓不实现的参数，所以未知字段一律放行而不是 422。
+
+按名字读到的次数（同名属性在别处也会被计，见口径②）：
+
+| 字段 | 读点 | 首个位置 |
+| --- | --- | --- |
+| `model` | 29 | `config.py:53` |
+| `stop` | 19 | `sampling_params.py:148` |
+| `stop_token_ids` | 16 | `sampling_params.py:186` |
+| `seed` | 14 | `sampling_params.py:138` |
+| `min_tokens` | 13 | `sampling_params.py:115` |
+| `prompt` | 10 | `async_engine.py:340` |
+| `top_k` | 9 | `sampling_params.py:125` |
+| `n` | 7 | `api_server.py:174` |
+| `max_tokens` | 6 | `sampling_params.py:114` |
+| `temperature` | 6 | `sampling_params.py:109` |
+| `skip_special_tokens` | 6 | `async_engine.py:359` |
+| `top_p` | 5 | `sampling_params.py:110` |
+| `repetition_penalty` | 5 | `sampling_params.py:111` |
+| `ignore_eos` | 4 | `scheduler.py:183` |
+| `stream` / `stream_options` | 2 / 2 | `api_server.py:436` / `:428` |
+| `messages` / `chat_template_kwargs` | 2 / 1 | `api_server.py:557` / `:561` |
+| `add_special_tokens` / `tokens` | 1 / 1 | `api_server.py:369` / `:379` |
+| `max_completion_tokens` | 0 | —— |
+
+两个字段的读点数值得单独说：
+
+`stream_options` 只有 2 个读点，两处都是同一个表达式 `bool((body.stream_options or {}).get("include_usage"))`（`api_server.py:428`、`:581`）。它是 `dict[str, Any]`，客户端塞 `{"include_usage": true, "chunk_include_usage": ...}` 不会报错，第二个键进不来也发不出去——流式响应到底带不带 `usage` 只由这一个布尔决定。`n` 也是 2 个读点决定两条路径：非流式把 `(i * n + j)` 展平成 job 列表（`api_server.py:430-434`），流式则把 `body.n` 直接传给 `_stream_completions`（`:439`）；候选之间靠 `_candidate_params`（`api_server.py:190` 起）复制出不同的 `seed + j`，但**只有 `seed is not None` 时才复制**，`seed` 为空时所有候选共用同一个 `SamplingParams` 对象，区别仅来自全局 RNG 的连续采样。
+
+**口径。** ①"字段"= 4 个请求模型类体里 `AnnAssign` 的名字，去重后 21 个，不含属性与 `model_config`；②读点用 `ast.Attribute.attr` 的**名字**计数，不区分 `body.stop` 与 `params.stop`，所以上表的数字是"这个名字在全仓被读几次"的上界，不是"这个字段被读几次"——只有 0 次的判定是可靠的，因为名字一次都没出现就不可能被消费；③扫描范围是 `mini_vllm/**/*.py`，排除 `server/protocol.py` 自身（定义处不算读），不含 `tests/`、`scripts/`、`benchmarks/`；④`max_completion_tokens` 的"0 次"是按字段名判定的，属性 `effective_max_tokens` 的 1 个读点（`api_server.py:172`）是另一条链路，本节把两者分开列；⑤`stream_options` 的键只验证了 `include_usage` 一个，`dict` 里其余键没有穷举，结论是"唯一被读的键是它"而不是"只允许它"；⑥`_candidate_params` 的种子错开只在 `seed` 非空时成立，本节没有跑两条候选去核对 `seed+j` 的实际采样结果。
+
+**这条口径抓不到什么。** (1) 名字计数会把不同对象的同名字段叠在一起——`model` 的 29 次里大半是 `config.model` 与 `tokenizer.model`，真正读请求体 `body.model` 的只有 `api_server.py:427`、`:580` 两处；(2) 只统计属性访问，`model_dump()`、`dict(body)`、`getattr(body, name)` 这类动态读取完全落在网外，本仓当前没有这种写法，但换一处就会让"0 次"失真；(3) `extra="allow"` 让未知字段既不报错也不进模型字段表，所以这张 21 行的表**不是** OpenAI 协议的完整面，只是本仓愿意建模的那部分；(4) 本节不判断"字段被读了"是否等于"字段生效"——`top_k = -1` 这类哨兵值读进去之后走哪条分支没有验证；(5) 没有量 `CompletionRequest` 与 `ChatCompletionRequest` 两份 16/18 字段表的漂移会不会导致同一个客户端参数在两条端点上行为不同，只指出了 `max_completion_tokens` 这一处别名差异；(6) 服务的真实行为依赖 pydantic 校验失败时的 422 文案，本节只读了模型定义，没有发请求去对状态码。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
