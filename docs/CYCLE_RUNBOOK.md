@@ -4085,6 +4085,58 @@ ahead/behind、未落地提交与文件全写进 0.5 MB 的 JSON，然后在文�
 6. 我没有检查 `golden.json` 是否被测试或检查臂读取（如果没有任何代码读它，那"门槛"只是台账里的
    一个声明）。这一条需要另开一轮去数。
 
+### 7.105 同一个文件定义了两个门槛：精度那半是 12 个 case，性能那半是 3 个负载 128/8/512
+
+`benchmarks/golden/golden.json` 常被当成"精度门槛"，但它有两个数据段：`accuracy_cases`（12 条，
+上一节数过）和 `perf_cases`（**3 条**）。后者才是每轮门禁真正驱动的那部分：
+
+| 负载名 | prompt token 数 | 字段 |
+| --- | --- | --- |
+| `decode_b1` | 128 | `prompt_token_ids` |
+| `decode_b8` | 8 | `prompt_token_ids` |
+| `prefill_512` | 512 | `prompt_token_ids` |
+
+三条都只存 token id，不存文本——生成器 `benchmarks/make_golden.py:83` 甚至会因为 README 太短而
+`SystemExit`（`README is too short to build perf prompts`），说明这三条负载是从 README 里切出来的。
+和精度那 12 条一样，它们也冻在同一个提交里：**1833 个提交、11 个 accepted 版本，`decode_b8` 一直是
+8 个 token、`prefill_512` 一直是 512 个**。所以"B8 78.76 tok/s"这句话里的 B8，指的就是这 8 个 token
+的 prompt——它不是"batch 8"，是"8 token 的 decode 负载"。
+
+**1）两个门槛的读者数量差一个量级。** 生产代码里读 `perf_cases` 的是 `benchmarks/bench_gate.py`（3 处）
+与 `scripts/check_evidence.py`（4 处）；读 `accuracy_cases`/`golden` 的是
+`benchmarks/check_accuracy.py`（11 处）、`scripts/run_gate.py`（5 处）、`benchmarks/make_golden.py`（4 处）。
+测试侧则是 **20 个文件、160 处**提到 golden，其中 9 个文件名字里就带 golden/accuracy
+（`test_check_evidence_golden_design.py` 25 处、`test_check_evidence_accuracy_ground_truth.py` 22 处、
+`test_check_evidence_gate_golden_pointer.py` 19 处……）。**一个 32 KB 的数据文件被 20 个测试文件围着，
+而真正读它的生产代码只有 4 个文件**——这是本仓库里"数据被测试保护得比被代码使用得更密"的典型例子。
+
+**2）旁证：归档里的一次性脚本也在读它。** `grep` 命中了
+`benchmarks/results/gates/151003/step_attribution.py`、`gates/135001-r2/step_profile.py`、
+`gates/084003/b1_pin_spare.py`——这些是留在门禁目录里的一次性分析脚本，它们同样按
+`perf_cases` 的负载名去取 prompt。**门槛的口径不只被生产代码依赖，也被历史实验依赖**：任何
+改名（`decode_b8` → 别的）都会让这些旧脚本在复跑时静默取不到负载。
+
+**3）生成器还在，复跑一次就会改写两个门槛。** `make_golden.py` 的 docstring 写着
+"Run this only when intentionally re-baselining (TL approval required)"——**"需要 TL 批准"是一句注释，
+不是一段代码**：脚本没有任何参数能证明批准发生过，也没有把新文件写到别处（默认 `--out` 就是
+`benchmarks/golden/golden.json`）。所以这个仓库的门槛同时具备两个性质：**冻结得很彻底（1833 提交未改），
+以及随时可以被一条命令整体重写**。
+
+**这条口径抓不到什么。**
+
+1. `decode_b8` 与 `prefill_512` 的 token id 我一个都没核对内容（比如它们是否真的来自 README 的开头），
+   只数了长度。
+2. "B8 指 8 token decode 负载"是我从负载名与长度推的；`run_gate.py` 里 B8 的取数路径（`--golden` 传给
+   `bench_gate.py` 之后如何选负载）我没有逐行读。
+3. 20 个测试文件、160 处提到 golden 是按 `grep -rn "golden"` 的匹配行数算的，其中包含注释、
+   变量名与路径字符串，不等于"有 160 个断言"。
+4. 我没有验证 `make_golden.py` 复跑会产出逐字节相同的文件；它依赖 tokenizer 与模型，
+   理论上会稳定，但本轮没跑（跑它会改写门槛，这正是本节要说明的风险）。
+5. `benchmarks/results/gates/*/` 下那些一次性脚本我只看了命中行，没有确认它们今天还能跑通
+   （它们可能依赖早已改名的函数）。
+6. 本节没有检查 `perf_cases` 是否被任何检查臂校验（例如长度是否必须等于 128/8/512）；
+   如果有一条臂在钉这三个数，那么"改名会静默失败"的结论就要打折。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
