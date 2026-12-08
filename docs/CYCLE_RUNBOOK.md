@@ -3117,6 +3117,52 @@ ledger 行与提交是两套账：一行 ledger 由 `record_ledger.py` 写，提
 4. 本轮只数静态 import 边，没有统计运行时真正加载了哪些模块；可选后端（`MINI_VLLM_ATTN`、`MINI_VLLM_COMPILE`）
    决定的分支在这张表里完全看不出来。
 
+### 7.84 `requirements.txt` 与 `pyproject.toml` 是同一份清单的两份拷贝：9 行逐字相同、都没有上界，而 `requirements.txt` 被 0 个文件引用
+
+依赖声明有两份：`pyproject.toml` 的 `[project].dependencies` 与仓库根目录的 `requirements.txt`。
+本轮逐行比对，得到的结论是它们不仅一致，而且是同一份文本的两份拷贝——9 条依赖的行序与约束字符串完全相同。
+
+| 项 | 值 |
+| --- | --- |
+| `pyproject.toml` 里的运行时依赖数 | 9 |
+| `requirements.txt` 里的依赖行数 | 9（另有一行注释） |
+| 两份清单中约束字符串逐字相同的条数 | 9 |
+| 带版本上界的依赖数 | 0 |
+| 带精确固定版本（`==`）的依赖数 | 0 |
+| 带哈希校验的依赖数 | 0 |
+| 仓库根目录的锁文件数（`poetry.lock`、`uv.lock`、`Pipfile`） | 0 |
+| 引用 `requirements.txt` 的文件数（md/py/yml 全仓 grep） | 0 |
+| 可选组 `dev` 的条目数 | 3（`pytest`、`httpx`、`requests`），只存在于 `pyproject.toml` |
+| 可选组 `gpu` 的条目数 | 2，`pyproject.toml` 写 `triton>=3.0.0`，`requirements.txt` 的注释只写 `triton`（丢了版本约束） |
+| 单文件使用的运行时依赖 | 4（`uvicorn`、`pydantic`、`xxhash`、`tqdm` 各只被 1 个 `.py` import） |
+| `torch` 被多少个 `.py` import | 106 |
+| 归档里 `env.json` 的数量 | 1（记录 python 3.11.6、torch 2.15.0+cpu） |
+| 版本快照 `manifest.json` 的 `contract` 键数 | 4（`model`、`dtype`、`device`、`threads`） |
+| 该 `contract` 里记录依赖版本的键数 | 0 |
+
+也就是说：安装契约只有下界，"用哪一版 torch 跑的"这件事在归档侧只剩 1 份 `env.json` 与一句散文，
+而 11 个版本快照的 `contract` 只记模型名、dtype、device、线程数，不记 torch 与 python 的版本。
+
+**计数规则**：
+
+1. "逐字相同"按 `pyproject.toml` 依赖列表与 `requirements.txt` 依赖行去除首尾空白后逐行比对，
+   9 行全部相等；注释行与空行不参与比对。
+2. "被引用"按文件计：在 `docs/`、`README.md`、`*.py`、`*.yml` 里 grep `requirements.txt`，
+   命中 0；CI 用的是 `pip install -e ".[dev]"` 这条路，从不读这份文件。
+3. "单文件使用"按 AST 顶层模块名统计 import 方文件数，动态导入（`importlib`）不计。
+4. 可选组只数 `[project.optional-dependencies]` 下的条目；`requirements.txt` 里没有可选组，它的注释不构成声明。
+
+**这条口径抓不到什么**：
+
+1. 一致不等于可靠：两份清单同源只说明"抄得对"，它们同时放宽到"任何 >= 下界的版本"，所以下一条
+   `torch` 或 `transformers` 小版本就能把 106 个 import 点带进一个新行为，而清单不会变。
+2. 没有锁文件就不能从清单复现环境：归档里唯一的 `env.json` 是某次基准的副产品，不是安装输入；
+   想复现 torch 2.15.0+cpu 只能靠这句记录，清单本身允许从 2.4.0 起任意版本。
+3. `requirements.txt` 被 0 个文件引用，不代表它是死文件：外部使用者完全可能照 README 之前的版本手工 `pip install -r`，
+   本轮只能证明仓库内的文档、CI 与代码都不读它。
+4. 依赖使用深度只说明"多少文件 import 了它"，不说明运行期是否必需：`uvicorn` 只在启动服务时用到，
+   但它是 `mini-vllm serve` 的硬依赖，单文件并不等于可删。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
