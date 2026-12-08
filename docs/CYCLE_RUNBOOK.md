@@ -5777,6 +5777,55 @@ cases、floors、阈值——全是"怎么跑"。决定结果的另一组参数�
 5. `index.html` 的内联数据格式未解析；"2.39 MB"是文件字节，不是有效载荷的字节。
 6. `DERIVED_FILES` 里那条死路径是读代码时发现的，没有对应测试断言它必须存在。
 
+### 7.133 文档面的一半是这本 runbook：39 份 11061 行，只有 8 份被证据检查读到
+
+`docs/` 下有 39 份 Markdown、合计 11061 行。它们的体量分布极不均匀，而"被机器检查"的比例
+比"被引用"低得多——
+
+口径：行数按 `wc -l`；"引用"是其他 `docs/*.md`、`scripts/*.py`、`tests/*.py`、
+`benchmarks/*.py`、`README.md` 里出现该文件名的次数（字符串计数，本文件自身不计）；
+"被证据检查读到"是该文件名是否出现在 `scripts/check_evidence.py` 的源码里。
+
+| 家族（按文件名前缀） | 份数 | 行数 |
+| --- | --- | --- |
+| `CYCLE_` | 1 | 5829 |
+| `ANALYSIS_` | 23 | 2203 |
+| `PROPOSAL_` | 5 | 810 |
+| `RELEASE_` | 1 | 518 |
+| `FINDING_` | 1 | 305 |
+| `BRANCH_` | 2 | 279 |
+| `CLOSED_` | 1 | 258 |
+| `TEAM_` | 1 | 243 |
+| `SCHEDULED_` | 1 | 199 |
+| `DECISION_` | 1 | 175 |
+| `OPTIMIZATION_` | 1 | 142 |
+| `BALLOT_` | 1 | 100 |
+
+`CYCLE_RUNBOOK.md` 一份就占 5829 行 = **52.7%** 的文档面。23 份 `ANALYSIS_*` 加起来 2203 行，
+只相当于 runbook 的 38%；平均每份不到 96 行。第二厚的是 `RELEASE_STANDARD.md` 518 行。
+
+引用分布：39 份合计被引用 348 次，中位数 3 次，**15 份只被引用 1 次**（基本是 `ANALYSIS_*`
+里那些一次性分析）。引用最多的是 `RELEASE_STANDARD.md`（94 次），其次是 runbook 自己（34 次）、
+`TEAM_PROTOCOL.md`（31 次）、`SCHEDULED_CYCLE_PROMPT.md`（25 次）、
+`PROPOSAL_GATE_CALIBRATION.md`（23 次）、`CLOSED_DOORS.md`（18 次）。没有一份是 0 引用。
+
+被证据检查读到的只有 8 份：`BALLOT_GATE.md`、`CLOSED_DOORS.md`、`CYCLE_RUNBOOK.md`、
+`DECISION_PACKET_GATE.md`、`FINDING_THREAD_REACHABILITY.md`、`RELEASE_STANDARD.md`、
+`SCHEDULED_CYCLE_PROMPT.md`、`TEAM_PROTOCOL.md`。剩下 31 份（其中 23 份是 `ANALYSIS_*`）
+里的数字、表格与结论，没有任何机器校验兜着——它们可以随时与代码漂开而不触发告警。
+
+所以文档面的结构是：**一半的字节是当轮累积的 runbook，四分之一的份数是一次性分析，
+被检查的只有 8 份流程文档**。"文档写了"与"文档被验过"之间没有对应关系。
+
+这条口径抓不到什么：
+
+1. "引用"是文件名子串计数，路径写错但同名出现也会计入，反向漏计（写成相对路径的片段）同样存在。
+2. 没有判断 15 份只被引用 1 次的分析是否仍然准确——本节只量引用次数，不读内容对不对。
+3. 被证据检查"读到"不等于被断言：出现在源码里可能只是路径常量的一部分。
+4. 行数含空行与表格分隔行，不区分正文密度。
+5. 只数了 `docs/*.md`，`docs/` 下的非 Markdown 文件（图、json）没有计入。
+6. 没有统计这些文档的最近修改时间，因此"是否还在维护"不在本节结论里。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

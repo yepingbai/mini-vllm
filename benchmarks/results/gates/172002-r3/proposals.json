@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "docs/ 39 份 11061 行，CYCLE_RUNBOOK.md 一份占 5829 行即 52.7%",
+  "id": "docs-surface-half-runbook",
+  "measured": "作为 §7.133 主表与结论",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.133 文本（只读归档，不改评测口径）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "23 份 ANALYSIS_* 合计 2203 行，平均每份不到 96 行",
+  "id": "docs-surface-half-runbook-w2",
+  "measured": "作为 §7.133 家族分布行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.133 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "39 份文档合计被引用 348 次，中位 3 次，15 份只被引用 1 次",
+  "id": "docs-surface-half-runbook-w3",
+  "measured": "作为 §7.133 引用分布段",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.133 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "RELEASE_STANDARD.md 被引用 94 次为最多，runbook 34 次、TEAM_PROTOCOL 31 次",
+  "id": "docs-surface-half-runbook-w4",
+  "measured": "作为 §7.133 引用排行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.133 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "只有 8 份文档被 check_evidence.py 读到，其余 31 份无机器校验",
+  "id": "docs-surface-half-runbook-w5",
+  "measured": "作为 §7.133 校验覆盖结论",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.133 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "没有一份文档是 0 引用，最低为 1 次",
+  "id": "docs-surface-half-runbook-w6",
+  "measured": "作为 §7.133 引用下界",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.133 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "8 份被读到的文档是 BALLOT/CLOSED_DOORS/CYCLE_RUNBOOK/DECISION_PACKET/FINDING/RELEASE_STANDARD/SCHEDULED_CYCLE/TEAM 流程文档",
+  "id": "docs-surface-half-runbook-w7",
+  "measured": "作为 §7.133 名单",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.133 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "文档写了与文档被验过之间没有对应关系",
+  "id": "docs-surface-half-runbook-w8",
+  "measured": "作为 §7.133 第 3 条 caveat 的依据",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.133 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]
