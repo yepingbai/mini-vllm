@@ -10817,6 +10817,114 @@ GPU 上的首步编译时间、CUDA graph 与 dynamo 的交互、以及 `capture
 引擎跑到一半再打开开关（改环境变量）不可行，因为装饰在 import 时就固定了。
 
 
+### 7.202 `LLMEngine()` 的 1.5 秒拆成四笔账：分词器 0.63 s、权重 0.59 s、warmup 0.26 s，而 1792 MiB 的 KV 池到第一个请求结束只真写了 11.2 MiB
+
+从敲下命令到引擎能吐第一个 token，这台机器上要 5.9–6.4 秒；其中 4.39–4.50 s 是 `import`，
+1.43–1.60 s 是 `LLMEngine(...)`。§7.125 已经量过 `import mini_vllm` 的 3.90 秒，但那是
+`import` 一笔，构造那一笔从来没拆过。本节把它拆成四项可单独验证的段落，并且回答一个很实际
+的问题：CPU 分支那段 258 ms 的 `warmup_model()`，到底买到了什么。
+
+口径：
+
+1. CPU-only、无 GPU、16 个 torch 线程；代码是 prerelease `b2cd0ae3`，模型
+   `/data/home/lucasbai/models/Qwen3-0.6B` fp32。每个数字都是**独立 `python3` 子进程**里的
+   `time.perf_counter()` 实测，不是同进程复用。
+2. 引擎参数取门禁同款：`max_model_len=2048`、`max_num_seqs=16`、`max_num_batched_tokens=2048`、
+   `kvcache_block_size=32`、`num_kvcache_blocks=256`（写死，**不**走自动定容）、
+   `enforce_eager=True`。所以 `capture_cudagraph` 这一支在本机一次都没被调用（实测 0 次）。
+3. 每段用 monkeypatch 包住它的唯一入口计时：`mini_vllm/engine/model_runner.py:117` 的
+   `load_model`、`:120` 的 `warmup_model`、`:121` 的 `allocate_kv_cache`、以及
+   `mini_vllm/engine/llm_engine.py:43` 的 `AutoTokenizer.from_pretrained`。"残余"是构造总时长
+   减去这四项，残余内部**不再拆**（它含模型对象构造、`eval()`、`Sampler()` 与两次
+   `set_default_*` 往返）。
+4. `import` 那一笔用 `/usr/bin/time` 量整进程，3 次取区间：`python3 -c pass` 0.02 s 是解释器
+   底价，`python3 -c "import torch"` 1.65–1.73 s，`python3 -c "import mini_vllm"` 4.39–4.50 s。
+   进程内的 `import mini_vllm.engine.llm_engine` 是 3.71–3.87 s，比整包少 0.5–0.7 s（整包
+   `__init__` 还把 `async_engine` 与 `llm` 一起拉起来了，见 `mini_vllm/__init__.py:3-7`）。
+5. KV 池只算"声明值"：`num_kvcache_blocks` 乘 `_kv_block_bytes()`
+   （`mini_vllm/engine/model_runner.py:209`、`:224`），不读 smaps，也不声称池内每一页都已驻留。
+   驻留量用 `/proc/self/status` 的 VmRSS/VmHWM 瞬时采样。
+6. warmup 的 A/B 用同一个探针以 ABBA 顺序各跑 6 个进程（共 12 个）：B 臂把
+   `ModelRunner.warmup_model` 换成 no-op，其余构造路径完全一致；A 臂原样。
+
+**第一笔：进程到"引擎可用"。** 三个数不能相加成"启动时间"，因为它们在同一个进程里只发生一次：
+
+| 段落 | 实测 | 说明 |
+| --- | --- | --- |
+| 解释器 | 0.02 s | `python3 -c pass` |
+| `import torch` | 1.65–1.73 s | 单独 `import torch` 的整进程时间 |
+| `import mini_vllm` | 4.39–4.50 s | 整包，含 torch；单 import 这一句 2.7–2.8 s |
+| `LLMEngine(...)` | 1.43–1.60 s | 见第二笔 |
+| 首个 16-token 请求 | 0.94–1.25 s | 含 16 个 decode token，不是 TTFT |
+
+首 token 的真实等待是 prefill 那一步的 152–180 ms，不是最后一行的 0.94–1.25 s；后者是
+"prefill 一步 + 15 个 decode 步"的总和，其中 decode 一步 52–64 ms。
+
+**第二笔：构造内部的四段。** 5 个完整样本（单位 ms，残余 = 总数减四项）：
+
+| 段 | 入口 | 区间 | 中位数 | 占构造 |
+| --- | --- | --- | --- | --- |
+| 分词器 | `mini_vllm/engine/llm_engine.py:43` | 610.0–649.9 | 634.4 | 42.0% |
+| 权重 | `mini_vllm/engine/model_runner.py:117` | 569.8–596.7 | 585.0 | 38.8% |
+| warmup | `mini_vllm/engine/model_runner.py:120` | 245.9–259.6 | 255.7 | 16.9% |
+| KV 池分配 | `mini_vllm/engine/model_runner.py:121` | 3.7–3.9 | 3.8 | 0.25% |
+| 残余 | 模型对象、`eval`、`Sampler`、`set_default_*` | 32.1–36.8 | 34.6 | 2.3% |
+| 合计 | 构造 | 1468.3–1523.3 | 1509.6 | 100% |
+
+两个反直觉点：分词器比 0.6B 权重还贵（634 vs 585 ms），而 1792 MiB 的 KV 池分配只要 3.8 ms
+——因为 `torch.empty` 只拿虚拟地址。构造里**没有**任何一次真正的 decode：warmup 是 prefill，
+`allocate_kv_cache` 不跑模型。
+
+**warmup 的形状是一步 64-token prefill，而且此时根本没有 KV 池。** 把
+`ModelRunner.warmup_model` 与 `ModelRunner.run` 都包住后，构造期只看到 **1 次 `run`**：
+`is_prefill=True`、1 条序列、`num_scheduled_tokens=[64]`、`block_table` 为空、`self.kv_cache`
+这个属性在 warmup 期间**尚不存在**（它直到 `mini_vllm/engine/model_runner.py:271` 才被赋值），
+`_mirror_plan` 仍是 `None`。64 来自 `:200` 的 `min(max_model_len, 64, max_num_batched_tokens)`，
+单序列来自 `:201`。这正好对应 `mini_vllm/layers/attention.py:412-413` 的注释"Prefill also works
+without a cache (that is how the warmup runs)"——CPU 的 warmup 走的是无缓存的 prefill 通道，
+连一次 decode 的元数据初始化都没触发。
+
+**第三笔：关掉 warmup 之后账怎么变。** 12 个进程（ABBA 各 6）的成对结果：
+
+| 量 | warmup 开（6 次） | warmup 关（6 次） | 差 |
+| --- | --- | --- | --- |
+| 构造 | 1430.5–1598.7，中位 1517.2 | 1203.0–1278.1，中位 1262.7 | −254.5 ms |
+| 构造 + 首个请求 | 2381.6–2549.7 | 2142.9–2380.3 | 同步降低 |
+| 首个请求 | 942.1–1146.0，中位 1015.9 | 939.9–1251.0，中位 1017.4 | +1.5 ms |
+| 首个 prefill 步 | 151.2–180.2，中位 159.9 | 151.2–179.8，中位 165.3 | +5.4 ms |
+
+构造少掉的 254.5 ms 与 warmup 自己量的 245.9–259.6 ms 是同一笔钱：**关掉 warmup 只省下
+warmup 本身**。它没有在第一个请求里还回来——首个请求的中位差是 +1.5 ms（0.15%），prefill
+中位差是 +5.4 ms（3.4%），而臂内跨度分别是 203.9 ms 与 29.0 ms，都远大于臂间差；早期 4 对
+对照里 warm 侧首个 prefill 全低于 nowarm 侧（146.0/148.6/151.5/170.2 对
+163.5/164.4/166.5/168.4），ABBA 的 12 个进程却把这个次序打散了。所以本节**不下方向结论**：
+在这台机器上"warmup 让第一个请求变快"既没被证实也没被否定，能证的只有"它花了
+246–260 ms"。
+
+**第四笔：KV 池 1792 MiB 是虚拟地址，第一个请求只碰了 11.2 MiB。** 每块
+`_kv_block_bytes()` = 2 × 28 层 × 32 槽 × 8 个 KV 头 × 128 维 × 4 B = 7,340,032 B（正好 7 MiB），
+256 块声明 1792.0 MiB。实测 VmRSS：`import` 后 340.8 MB，构造后 2787.3–2787.5 MB
+（+2446 MB，权重与运行时），第一个 16-token 请求结束后 2798.5–2798.8 MB（**+11.2 MB**）。
+11.2 MB 与"这次真正写进去的 KV 字节"同量级：16 token × 8 头 × 128 维 × 2 份 × 4 B × 28 层
+= 9.4 MB，差额是分配器颗粒。同时 VmHWM 是 4188.8–4190.1 MB，比构造后的稳定态高约 1.4 GB，
+说明权重加载是"读一份、拷一份"，峰值不在稳态。
+
+这条口径抓不到什么：
+
+1. 单模型单精度：Qwen3-0.6B fp32、28 层、block_size 32。换模型或换 bf16，权重段（585 ms）与
+   KV 段（7 MiB 一块）线性变，分词器段与 `import` 段基本不变；不要把 1.5 s 当成"任何引擎的构造成本"。
+2. 冷热不分：12 个连续进程里 `import mini_vllm` 从 4.50 s 走到 4.39 s、权重段在 0.57–0.62 s
+   之间摆动，本节没有区分"磁盘首读"与"页缓存命中"，也没有单独清 page cache 复测。
+3. warmup 只测了"有/无"这一个反事实。仓里没有"把 warmup 换成 decode 形态"或"加长 warmup"
+   的开关，所以不能判定这 246–260 ms 是否买到了别的初始化（例如只在 decode 首步才建立的元数据）。
+4. 结论只覆盖 CPU 分支：CUDA 分支的 warmup 用最大批形状（`mini_vllm/engine/model_runner.py:193-199`），
+   本机进不去，不做任何推断；`capture_cudagraph` 在本机调用 0 次，CUDA graph 抓图的时间不含在内。
+5. RSS 是瞬时采样而不是分配器账本：torch 的缓存分配器会把释放过的块留在进程里，所以 11.2 MB
+   是"这次触碰的页"，不是"KV 池真实占用"；`VmHWM` 的 1.4 GB 峰值差同理只是上界观测。
+6. 不判 warmup 的正确性作用。它可能掩盖某个"只在第一步成立"的形状假设（例如无 cache 的
+   attention 分支、镜像计划为 None），本节只量时间，不对"删掉它是否安全"表态。
+
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

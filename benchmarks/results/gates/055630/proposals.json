@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "构造 1.43-1.60 s 拆成四段：分词器 610.0-649.9 ms、load_model 569.8-596.7 ms、warmup 245.9-259.6 ms、KV 池分配 3.7-3.9 ms，残余 32.1-36.8 ms；import 整包 4.39-4.50 s",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "approved",
+    "id": "engine-cold-start-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "CPU warmup 是恰好一次 64-token prefill：1 次 run、1 条序列、num_scheduled_tokens=[64]、block_table 空、kv_cache 属性尚不存在、_mirror_plan 为 None",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "engine-cold-start-ledger-w2"
+  },
+  {
+    "agent": "w3",
+    "claim": "关掉 warmup 的 12 个 ABBA 进程里，构造只少 254.5 ms（等于 warmup 自身），首个请求中位仅差 +1.5 ms，故不给方向结论",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "engine-cold-start-ledger-w3"
+  },
+  {
+    "agent": "w4",
+    "claim": "KV 池声明 1792.0 MiB = 256 x 7,340,032 B，构造后 RSS 涨 2446 MB 而第一个 16-token 请求只再涨 11.2 MiB（写入字节 9.4 MB），VmHWM 4189 MB",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "engine-cold-start-ledger-w4"
+  },
+  {
+    "agent": "w5",
+    "claim": "import 的 4.44 s 里 torch 占 1.65-1.73 s、transformers 1.17-1.48 s；构造里分词器 0.63 s 比 0.6B fp32 权重的 0.59 s 还贵",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "engine-cold-start-ledger-w5"
+  },
+  {
+    "agent": "w6",
+    "claim": "首 token 的等待是 prefill 一步的 152-180 ms，而首个请求 0.94-1.25 s 还含 15 个 decode 步（每步 52-64 ms），二者不能混为一谈",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "engine-cold-start-ledger-w6"
+  },
+  {
+    "agent": "w7",
+    "claim": "warmup A/B 的臂内跨度（构造 203.9 ms、prefill 29.0 ms）大于臂间差（254.5 ms 里只有 warmup 自身、prefill 5.4 ms），故 90 秒漂移内方向不可判定",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "engine-cold-start-ledger-w7"
+  },
+  {
+    "agent": "w8",
+    "claim": "CUDA 分支 warmup 走最大批形状且 capture_cudagraph 在本机调用 0 次，本节结论只覆盖 CPU-only 机器",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "engine-cold-start-ledger-w8"
+  }
+]
