@@ -6487,6 +6487,85 @@ abort 记成"没花 token、还占着一个块"。
 `logprobs` 恒为 null 是静态阅读加实测响应，但没有验证"客户端传 `logprobs` 时服务端是否应该
 拒绝"这条设计取舍。
 
+### 7.148 采样可复现性：seed 的 9 条不变量全部成立，`repetition_penalty` 改了 logits 却在 48 条序列里只改 1 条
+
+§7.147 量的是"响应里报什么"，这一节量"同样的请求会不会得到同样的 token"。这个问题的答案决定
+门禁与回归能不能建立在"逐位对账"上，而 `mini_vllm/engine/model_runner.py` 里有一段专门为此写的
+代码（`mix_seed_with_step` `:36-54`），注释把设计意图讲得很细，但没有一条实测。
+
+**静态面。** 三条链：请求的 `seed` 经 `SamplingParams.greedy` 判断后进
+`prepare_seeds`（`:599-613`），后者对第 n 个生成 token 用
+`mix_seed_with_step(seed, num_completion_tokens)` 混合；`_candidate_params`
+（`server/api_server.py:190-200`）给 `n` 个候选发 `seed + j`；`Sampler.forward`
+（`layers/sampler.py:107-200`）在 `temperatures <= 1e-5` 时直接 argmax，否则按
+`logits / temperature` 做 top-k、top-p、softmax 后抽。未播种的行用 `-1` 作标记
+（`prepare_seeds` `:606-614`），整批都未播种时返回 `None`，不建张量也不改采样分支。
+
+**9 条不变量，全部成立。** tiny 模型、prompt 三 token、temperature 1.0、`max_tokens` 6，
+除注明外都在同一个引擎实例上跑。
+
+| 不变量 | 测法 | 结果 |
+| --- | --- | --- |
+| 同 seed 可重复 | seed 7 连跑 3 次 | 三次逐位相同 |
+| 与批组成无关 | 单独跑 与 4 行同批 与 反序同批 | 三者相同 |
+| 与未播种请求同批不扰动 | 批内夹一条未播种请求 | 两条播种行都不变 |
+| 新引擎实例同结果 | 同进程新建引擎再跑 seed 7 | 相同 |
+| 预填方式不影响 | `max_num_batched_tokens` 从 256 降到 4 | 相同 |
+| 不同 seed 产出不同 | seed 1 到 16 | 16 条互不相同 |
+| 未播种则不可复现 | 同一请求连跑 8 次 | 8 条互不相同 |
+| 温度 0 时 seed 无关 | seed 1、2、3 且温度 0 | 3 条相同 |
+| 步混合不破坏前缀 | 同 seed 下 `max_tokens` 3 与 6 | 前 3 个 token 相同 |
+
+另外四条边界也成立：`seed` 为 0 不等于未播种（两者产出不同，且 0 自身可重复）；`min_tokens`
+设为 4 不改变前 4 个 token；`seed` 取 `2^63 - 1` 时仍可重复且与 seed 7 不同；HTTP 层
+`n` 为 3 时三个候选的文本**逐个等于**单独发 `seed` 7、8、9 的结果，`n` 为 2 的结果是 `n` 为 3
+的前两条 —— `_candidate_params` 的 `seed + j` 承诺是可验证的。
+
+**四个采样开关的有效性并不一致。** 同一 prompt、8 个 seed、8 个 token，逐个开关扫一遍：
+
+| 开关 | 取值 | 与默认值产出相同的 seed 数 | 8 条序列的互异度 |
+| --- | --- | --- | --- |
+| temperature | 0.2 | 1 | 8 |
+| temperature | 0.5 | 5 | 8 |
+| temperature | 2.0 | 6 | 8 |
+| top_p | 0.9 | 8 | 8 |
+| top_p | 0.5 | 6 | 8 |
+| top_p | 0.1 | 1 | 8 |
+| top_k | 1 | 0 | 1（等于温度 0 的输出） |
+| top_k | 3 | 3 | 8 |
+| top_k | 10 | 1 | 8 |
+| repetition_penalty | 0.5 | 8 | 8 |
+| repetition_penalty | 1.5 | 8 | 8 |
+| repetition_penalty | 10.0 | 8 | 8 |
+
+两处值得单独记。`top_k` 为 1 的输出与温度 0 的 argmax 逐位相同（`[36, 25, 17, 125, 21, 51]`），
+说明"top-k 截到 1 等价于贪心"这条直觉在实现里成立；`top_k` 取 0 与取 -1 输出相同，都等于
+不设 top-k —— 0 不是"截到 0 个"，是被当作关闭。
+
+**`repetition_penalty` 是唯一一个"接上了却没效果"的开关。** 3 个 prompt 乘 8 个 seed 乘 2 个
+取值（0.5 与 10.0）共 48 条序列，与 `repetition_penalty` 为 1.0 的对照相比只有 **1 条**不同。
+为了排除"根本没接上"，把 `_apply_repetition_penalty`（`layers/sampler.py:36-52`）用一次性
+猴补丁包了一层：`repetition_penalty` 为 10.0 的一次 4 步生成里，函数被调用 4 次、4 次都真的
+改了 logits、最大改动量 **2.42**；而在同一层壳上观察 `repetition_penalty` 为 1.0 的那次生成，
+4 次调用全部走 `:51-52` 的 no-op 早退（`token_ids` 为 `None`，因为
+`prepare_sample` `:584-597` 只在有行偏离 1.0 时才铺 `token_ids` 与 `cu_seqlens`）。也就是说
+惩罚确实进了 logits，却没有改变抽样结果 —— 本节记录这个事实，机制留给下一轮。
+
+**口径**：token 序列取自 `LLMEngine.generate` 的 `token_ids`，逐位比较用元组相等；"互异度"是
+去重后的序列条数；开关对照固定 prompt、seed 1 到 8、`max_tokens` 8、temperature 1.0（温度行
+除外）；猴补丁只用于观察调用次数与 logits 改动量，不改变被观察函数的行为。
+
+**这条口径抓不到什么**：(1) 全部在 CPU 与 fp32 上跑，`maybe_compile` 的编译路径与 CUDA 图
+抓取路径未覆盖，GPU 上 `torch.multinomial` 的实现差异可能让"逐位可复现"不成立。(2) 只用了
+tiny 随机权重，logits 分布比真实 0.6B 尖锐得多，所以"top_p 0.9 不改变任何 seed"这类结论
+不能外推到 0.6B；温度 0.5 与 1.0 有 5/8 相同也大概率是模型尖而非实现问题。(3) `repetition_penalty`
+只扫了 0.5、1.5、3.0、10.0 四个值，机制未定位，所以"没效果"是实测结论而不是成因结论；也没有
+验证惩罚是否只作用于 prompt token 而不含已生成 token。(4) 没有测**跨进程**复现：同进程新建
+引擎成立，不同解释器进程、不同 `PYTHONHASHSEED`、不同线程数下是否逐位相同本节没跑。(5) `n`
+候选只在 HTTP 层验证了文本相等，没有验证 `seed + j` 在 `j` 很大时的溢出行为（`SamplingParams`
+把 seed 限在 `2^63 - 1`，`seed + j` 可能越界，本节未构造）。(6) 没有量并发：`abort` 或
+fatal 之后同一个 seed 是否还能复现，本节没测。
+
 
 ## 8. 失败/超时处理
 
