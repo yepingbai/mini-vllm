@@ -6937,6 +6937,102 @@ running 请求**，只能等它自己结束。`:92-93` 规定"只有队首可以
 `min_tokens` 大于长度上限这类组合没有走 `SamplingParams`/`Config` 的校验层，端到端
 是否先被拒绝本节没有验证。
 
+### 7.153 LM head 的 prefill 只算每条序列的最后一个 token，但 logits 与 `F.linear` 并不逐位相等：batch ≤ 8 走列面板 bmm，词表行数必须逐行对齐
+
+`mini_vllm/layers/embed_head.py`（77 行）是词表侧的全部代码：一个 `VocabParallelEmbedding`
+加一个只多出"prefill 选行"的 `ParallelLMHead`。这一节把它从模型里拆出来单独驱动，量三件
+端到端看不到的事：词表行数差一行会怎样、prefill 到底取哪些行、以及 logits 与
+`torch.nn.functional.linear` 的逐位关系。
+
+**静态面：嵌入表必须与模型声明的行数完全相等。** `VocabParallelEmbedding.__init__`
+（`:14-24`）断言 `num_embeddings % tp_size == 0`（`:18`），按 rank 切出自己的
+`[num_embeddings_per_partition, embedding_dim]` 参数（`:20-23`），并把
+`weight_loader`（`:26-46`）挂到参数上。这个 loader 不再直接 `narrow`：它先算
+`expected_rows = shard_size * tp_size`（`:35`），与 checkpoint 的实际行数比较（`:36-37`），
+不等就抛 `embedding table mismatch`（`:38-44`）——注释 `:28-34` 说明了原因：
+`narrow` 对更长的表会静默截断，对更短的表会在稍后以一条既不提词表也不提 config 的
+形状错误炸掉。`forward`（`:48-56`）在 `tp_size == 1` 时就是一行 `F.embedding`（`:52`）。
+
+`ParallelLMHead`（`:59-62`）先断言不支持 bias（`:61`），forward（`:64-77`）在
+`context.is_prefill` 为真时用 `context.cu_seqlens_q[1:] - 1` 取出每条序列的最后一个
+位置（`:66-69`），再做 `_linear`（`:72`）；`tp_size > 1` 时把各 rank 的 logits
+`dist.gather` 到 0 号再拼列（`:73-76`）。
+
+第二层是 `mini_vllm/layers/linear.py` 的 `_linear`（`:50-109`）。只有
+`0 < x.size(0) <= _BMM_PANELS`（`:81`，常量 8 在 `:20`）且权重满足"无 bias、二维、
+连续、输出维能被 8 整除"（`:34-39`）时才走列面板：把权重看成
+`[8, out/8, in].transpose(1, 2)`（`:47`），用 `torch.bmm` 一次算 8 个面板（`:98`），
+再 `transpose(0, 1).reshape` 回 `[rows, out]`（`:101-102`）。面板不适用且只有 1 行时，
+它把激活复制成两行走多线程 GEMM 再切回一行（`:103-107`）；其余情况原样落回
+`F.linear`（`:108-109`）。真正的 LM head 有 622 MB、元素数超过
+`_LARGE_WEIGHT_ELEMS = 64_000_000`（`:28`），面板数会降到 4（`:29`、`:41-45`）。
+
+**实测一：词表差一行就拒绝，多一行也一样。** 参数 `[128, 16]`、`tp_size=1`，喂三种
+行数的表：
+
+| checkpoint 行数 | 结果 |
+| --- | --- |
+| 128 | 接受，参数与整张表逐位相等（`tp=1` 时分区就是全表，`vocab_start_idx=0`、`end=128`） |
+| 127 | `ValueError: embedding table mismatch: the checkpoint has 127 rows but the model declares num_embeddings=128` |
+| 129 | 同一条错误，只是数字变成 129：更长的表被拒绝而不是截断 |
+
+嵌入前向本身是精确的：`forward([0, 5, 127])` 返回 `[3, 16]`，与表里对应三行
+`torch.equal` 为真。
+
+**实测二：prefill 取的是每条序列的最后一个位置，与"前几行"很容易区分。** 手工构造
+`cu_seqlens_q = [0, 3, 5]`（两条序列，长度 3 和 2）与 `[5, 16]` 的激活：
+返回 `[2, 128]`，与 `F.linear` 的第 2、4 行相差 `1.9e-06`、argmax 完全一致；与第 0、1
+行相差 `29.8`，所以"取错行"不会被误判成数值噪声。三条长度各 1 的序列
+（`cu_seqlens_q = [0, 1, 2, 3]`）返回 `[3, 128]`，与逐行 `F.linear` 逐位相等；
+分块 prefill 只喂第二个 chunk（`cu_seqlens_q = [0, 2]`）时返回 `[1, 128]`，取的是这个
+chunk 的最后一行——也就是说选行只依赖这一步传进来的 `cu_seqlens_q`，与整条 prompt 的
+绝对长度无关。`cu_seqlens_q = [0]`（空 batch）返回形状 `[0, 128]`，不报错。
+
+**实测三：logits 与 `F.linear` 不是逐位相等，边界在 8 行。** 同一个 `[128, 16]` 权重，
+`x` 从 1 行扫到 10 行，每次与 `F.linear(x, W)` 比 `torch.equal` 和最大绝对差：
+
+| 行数 | 逐位相等 | 最大绝对差 |
+| --- | --- | --- |
+| 1 | 否 | `1.9e-06` |
+| 2 | 是 | 0 |
+| 3 | 是 | 0 |
+| 4 | 是 | 0 |
+| 5 | 否 | `9.5e-07` |
+| 6 | 否 | `2.9e-06` |
+| 7 | 否 | `1.9e-06` |
+| 8 | 是 | 0 |
+| 9 | 是 | 0 |
+| 10 | 是 | 0 |
+
+1 到 8 行走的是列面板 `bmm`（`:96-102`），9 行起 `x.size(0) > 8` 直接落回
+`F.linear`（`:109`），所以 9、10 行"相等"是构造上的恒等，不是数值巧合；1 到 8 行里
+2、3、4、8 行碰巧逐位相同，5、6、7 行差到 `2.9e-06`——同一份权重、同一个输入分布，
+逐位相等与否取决于行数落在哪个 bmm 分块里。词表行数不被 8 整除时面板不适用：`[100, 16]`
+的权重 `_panel_plan` 返回 `None`，1 行走"复制两行"的补行路径（差 `9.5e-07`），3 行原样
+`F.linear`（逐位相等）。
+
+**实测四：`Context` 是被整体替换的，不是被就地改写。** `Context` 是 11 个字段的
+`slots=True` dataclass（`utils/context.py:13-42`），`get_context()` 返回模块全局
+`_CONTEXT`（`:45-49`），`set_context(...)` **新建**一个对象再绑定全局（`:52-76`），
+`reset_context()` 换回一个全默认的新对象（`:79-81`）。实测：先持有 `get_context()` 的
+旧引用，再 `set_context(is_prefill=True, ...)`，旧引用的 `is_prefill` 仍是 `False`、
+`cu_seqlens_q` 仍是 `None`，新对象才是 `True`；`reset_context()` 之后 `is_prefill` 回到
+`False`、`cu_seqlens_q` 回到 `None`。所以"这一步的元数据"不会漏进下一步，但也意味着
+**跨 `set_context` 持有的引用必然过期**。
+
+**这条口径抓不到什么。** (1) 全程 `tp_size=1`：`VocabParallelEmbedding.forward` 的
+`mask`/`all_reduce` 分支（`:49-55`）与 `ParallelLMHead` 的 `dist.gather` 分支
+（`:73-76`）一次都没执行，`num_embeddings % tp_size` 的断言也没有被触发过；
+(2) 词表 128、隐藏维 16、权重 2048 个元素，全是手搓张量，真实 head 的
+151936×1024 与"元素数超过 6400 万就降到 4 个面板"那条分支（`:41-45`）本节没有构造，
+面板数从 8 变 4 对数值的影响没量；(3) 精度数字是 CPU float32 上 bmm 与 GEMM 累加顺序
+的差异，换线程数、BLAS 后端或 dtype（float16/bfloat16）都会变，本节一个都没扫；
+(4) 没有走引擎端到端：logits 的 `2.9e-06` 差异是否改变 greedy 选出的 token，只在
+"两条序列 prefill"一处用 argmax 对过一次，其余没验证；(5) `cu_seqlens_q` 是手工构造的，
+真实引擎里分块 prefill 的第二个 chunk 是否也传 `[0, chunk_len]`（本节按此假设）没有从
+`model_runner` 的 `set_context` 调用点核对；(6) 没有测 `cu_seqlens_q` 与激活行数不一致
+的病态输入：那种情况下 `x[last_indices]` 会越界或静默少算，本节没有构造。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

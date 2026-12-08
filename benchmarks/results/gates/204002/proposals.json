@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "LM head 的 prefill 只取每条序列最后一个位置；logits 与 F.linear 不逐位相等，边界在 8 行（列面板 bmm）；词表行数必须逐行对齐",
+  "id": "lm-head-prefill-row-and-panel-exactness",
+  "measured": "cu_seqlens [0,3,5] 与 [5,16] 得到 [2,128]，等于 F.linear 第 2/4 行（差 1.9e-06，argmax 相同），与第 0/1 行差 29.8；1-8 行走 bmm，第 1/5/6/7 行差 9.5e-07~2.9e-06，9 行起落回 F.linear 逐位相等；127/129 行词表都报 embedding table mismatch",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.153",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "prefill 会把整条序列的所有位置都算一遍再取最后一行",
+  "id": "lm-head-prefill-row-and-panel-exactness-w2",
+  "measured": "forward 先 x[last_indices] 再算 GEMM（:66-72），logits 只有 num_seqs 行；3 条长度 1 的序列得到 [3,128]，2 条长度 3+2 的序列得到 [2,128]",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "logits 与 torch 的 F.linear 逐位相等，可以当参考实现",
+  "id": "lm-head-prefill-row-and-panel-exactness-w3",
+  "measured": "1-8 行走列面板 bmm，第 1/5/6/7 行逐位不等（最大差 2.9e-06）；9 行起才落回 F.linear 恒等",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "checkpoint 词表比 config 多几行会被静默截断后正常加载",
+  "id": "lm-head-prefill-row-and-panel-exactness-w4",
+  "measured": "129 行同样报 embedding table mismatch：expected_rows=shard_size*tp_size 先比较再 narrow（:35-46）",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "分块 prefill 的第二个 chunk 会取整条 prompt 的最后一行",
+  "id": "lm-head-prefill-row-and-panel-exactness-w5",
+  "measured": "cu_seqlens [0,2] 与 2 行激活得到 [1,128]，取的是这个 chunk 的最后一行；选行只依赖本步的 cu_seqlens_q",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "set_context 是就地改写同一个 Context 对象",
+  "id": "lm-head-prefill-row-and-panel-exactness-w6",
+  "measured": "先持有的旧引用在 set_context 之后仍是默认值（is_prefill False、cu 为 None），新对象才是 True；reset_context 再换回默认",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "LM head 支持 bias，只是默认关掉",
+  "id": "lm-head-prefill-row-and-panel-exactness-w7",
+  "measured": "ParallelLMHead(bias=True) 直接 AssertionError: LM head bias is not supported（:61）",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "词表行数不被 8 整除时也会走同样的列面板路径",
+  "id": "lm-head-prefill-row-and-panel-exactness-w8",
+  "measured": "[100,16] 权重的 _panel_plan 返回 None，1 行走复制两行的补行路径（差 9.5e-07），3 行原样 F.linear 逐位相等",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]
