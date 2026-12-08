@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "133001",
+  "id": "mini-vllm-module-import-reachability",
+  "note": "release-safety 记录：模块 import 可达性，无性能变量"
+ },
+ "filed": 8,
+ "record": "benchmarks/results/gates/133001/proposals.json",
+ "refuted": 7
+}

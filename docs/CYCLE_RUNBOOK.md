@@ -4321,6 +4321,55 @@ ratio 可以从这些数组重算，不必信任那个汇总过的 `ratio_tok_s`
 6. `timeout` 17 行的时间分布（12-03 到 12-07，且常成对出现）本节只列了数字，没有逐对解释
    为什么超时之后紧跟一次新的同名轮次。
 
+### 7.110 34 个模块 5983 行：测试直接 import 25 个，传递能走到 30 个，剩下 4 个从来没出现在一条 import 语句里
+
+`mini_vllm/` 下 34 个 `.py`（含 5 个包 `__init__`），合计 5983 行。我用 AST 把每个文件的
+`import` / `from ... import` 解析成模块名（含相对导入），再以 `tests/` 里所有 import 语句为起点
+做一次闭包，看引擎的哪些部分"能被 pytest 走到"：
+
+| 可达性 | 模块数 | 说明 |
+| --- | --- | --- |
+| 测试直接 import | 25 | 最大的是 `engine.model_runner`（812 行）与 `server.api_server`（735 行） |
+| 只靠传递可达 | 5 | `engine.llm_engine`、`layers.layernorm`、`layers.rotary_embedding`、`layers.activation`、`models.llama` |
+| 任何 import 语句都没提到 | 4 | `__main__`（8 行）、`engine/__init__`、`server/__init__`、`server/cli`（139 行） |
+| 合计 | 34 | 测试可达 30，占 34 个里的 30 个 |
+
+**1）那 5 个"传递可达"是被模型定义捎进去的。** `layernorm`、`rotary_embedding`、`activation`
+三个只在 `mini_vllm/models/qwen3.py` 里被 import，而 `qwen3` 被测试直接 import——所以它们算"可达"，
+但**没有任何一个测试文件点名它们**。同理 `llm_engine` 由 `async_engine.py` 与 `mini_vllm/__init__.py`
+引出，`llama` 由 `models/__init__.py` 引出。**"可达"的含义是"import 链能到"，不是"有测试盯着它"。**
+
+**2）`server/cli.py` 的 139 行没有任何测试 import 它。** 它在本仓只出现在两处：
+`pyproject.toml:29` 的 console script 声明（`mini-vllm = "mini_vllm.server.cli:main"`），
+以及 `tests/test_check_evidence_ci_harness_claims.py:26` 里的一行**字符串**（同一个测试的 `:101`
+还拿 `mini_vllm.server.gone:main` 当反例）。**也就是说：这道 139 行的命令行入口，
+在测试里是一个被断言其形状的字符串，而不是一个被导入、被调用的模块。**
+
+**3）治理脚本对引擎是零 import。** 以 `scripts/` 为起点做同一闭包，命中 `mini_vllm.*` 的模块数是 **0**。
+`scripts/` 里出现的 `mini_vllm/...` 全是**路径字符串**（`check_evidence.py:184` 的说明、
+`:10734` 的 `A116_ROOTS` 元组、`:10738` 到 `:10740` 的 A117 三个常量），不是 import。
+**这条边为零是结构性的：记账与门禁只读产物，不 import 被测代码，所以治理层自己的 bug
+永远不会被"引擎的单元测试"抓到，反过来也一样。**
+
+**4）反向包含成立：benchmarks 能 import 到的 27 个模块，全在测试可达的 30 个里。**
+我用同样办法从 `benchmarks/` 起算，得到 27 个模块，"只有 benchmarks 摸得到、测试摸不到"的模块
+是 **0 个**。所以性能侧脚本没有利用任何测试忽略的私有入口——它和测试看的是同一个面。
+
+**这条口径抓不到什么。**
+
+1. 我把"可达"定义为*静态 import 语句的闭包*，**没有处理 `importlib`、`__import__`、
+   `pkgutil` 这类动态导入，也没有处理 `python -m mini_vllm` 这种运行期入口**；
+   `__main__` 与 `server/cli` 被判"无 import"只在这个定义下成立。
+2. 包 `__init__`（`engine`、`server`）被判"没有 import 语句"是字面结论：它们的 0 行文件
+   确实不含 import，但 import 子模块时它们会被**执行**，所以这不是"死代码"。
+3. 我没有统计每个模块被多少个测试函数**执行到**，只统计 import 图；"可达"不等于"被断言"。
+4. 相对导入的解析依赖 `__init__` 的判定，我按"当前文件是否 `__init__.py`"决定相对基准目录，
+   这一条没有对 34 个文件逐个手验。
+5. 5983 行是文件行数（含空行与注释），不是逻辑行；`model_runner` 的 812 行同理。
+6. 我只做了 `tests/`、`benchmarks/`、`scripts/` 三个起点，**没有把 `mini_vllm` 自己的入口
+   （`__init__.py`、`llm.py`、`__main__.py`）当作根**去算全仓可达集，所以"4 个无 import"不代表
+   "从引擎自身入口出发也到不了"。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
