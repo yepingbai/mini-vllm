@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "multinomial 4.1 ms/行、不随批摊薄；贪心 0.49 ms vs temp 134.68 ms",
+  "id": "sampler-multinomial-cost-cliff",
+  "measured": true,
+  "variable": "sampler-multinomial-cost-cliff",
+  "verdict": "approved"
+ },
+ {
+  "agent": "w2",
+  "claim": "softmax 只占 temp 路径 0.4%，抽签是 softmax 的 230 倍",
+  "id": "sampler-multinomial-cost-cliff-w2",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w3",
+  "claim": "top_k 按批内 max_k 付钱：k=1 与 k=1000 只差 8%",
+  "id": "sampler-multinomial-cost-cliff-w3",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w4",
+  "claim": "top_p 走整表 sort，B=32 上 38.39 ms，+73.5 ms",
+  "id": "sampler-multinomial-cost-cliff-w4",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w5",
+  "claim": "贪心路径只有 repetition_penalty 不免费（+2.64 ms 逐行 unique）",
+  "id": "sampler-multinomial-cost-cliff-w5",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w6",
+  "claim": "seeded 逐行生成器开销量不出来，成本只跟非贪心行数走",
+  "id": "sampler-multinomial-cost-cliff-w6",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w7",
+  "claim": "ban_ids 的 index_put 只要 0.11 ms",
+  "id": "sampler-multinomial-cost-cliff-w7",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w8",
+  "claim": "词表 4.7 倍 → 抽签时间 4.6 倍，近线性",
+  "id": "sampler-multinomial-cost-cliff-w8",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]
