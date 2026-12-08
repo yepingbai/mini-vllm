@@ -4874,6 +4874,63 @@ ahead=2，即 accepted 的 v008 走的是 `172002`，而它的 `-r2` 兄弟分�
    `tests/` 与 shell 脚本里，不在被测的 20 个模块中。
 6. 22 这个数会随重构变化，且没有任何检查器在读它 —— 它是本轮的一次性普查，不是常驻断言。
 
+### 7.120 环境变量 10 读 8 写：同一条「8 线程」口径有三种写法，门禁报表里的 omp/mkl 是它自己刚写进去的值
+
+开关之外，工具链还有一层隐式输入：环境变量。对 20 个模块做 AST 普查，结果是 **10 处读、8 处写、
+6 个不同的键**。
+
+**1）读：10 处全是 `os.environ.get`，没有一个直接下标取值。**
+
+| 键 | 读点 | 模块 |
+| --- | --- | --- |
+| `MINI_VLLM_BENCH_MODEL` | 5 | run_gate、bench_cpu、bench_gate、check_accuracy、make_golden 各 1 |
+| `OMP_NUM_THREADS` | 2 | bench_cpu 1 处、bench_gate 1 处（门禁报表读回） |
+| `MKL_NUM_THREADS` | 2 | 同上 |
+| `MINI_VLLM_GATES` | 1 | check_evidence |
+
+10 处读只覆盖 4 个键：`OPENBLAS_NUM_THREADS` 与 `NUMEXPR_NUM_THREADS` 只被写、从来没被读过
+（写它们的是同一个文件的 `:57-58`）。`MINI_VLLM_BENCH_MODEL` 的 5 个读点都配了「取不到就 `SystemExit`」的硬门槛（例如
+`scripts/run_gate.py:108` 之后紧跟着一条 `--model … required` 的退出），所以模型路径是这套工具链里
+唯一一个**缺失即停**的环境输入；其余 5 个键取不到时都能继续跑。
+
+**2）写：8 处，分三种写法，而它们互相不一致。**
+
+| 写法 | 位置 | 效果 |
+| --- | --- | --- |
+| 无条件赋值 4 个线程变量 | `benchmarks/bench_gate.py:54-58` | 覆盖宿主机设置，全部钉到 `--threads` |
+| 无条件赋值 2 个 | `benchmarks/check_accuracy.py:42-43` | 只钉 OMP 与 MKL，OPENBLAS 与 NUMEXPR 留给宿主机 |
+| `setdefault` 2 个 | `benchmarks/make_golden.py:108-109` | 用户设了就不动，没设才填 |
+
+同一句「本机 8 线程」，在门禁、精度检查、golden 生成三个入口上有三种落法：**门禁钉 4 个、
+精度检查钉 2 个、造基线只补 2 个**。这意味着同一次发布里，门禁量与精度校验量可能跑在不同的 BLAS
+线程数下 —— 只要宿主机的 `OPENBLAS_NUM_THREADS` 不是 8。
+
+**3）门禁报表里的 `omp`／`mkl` 是自证。** `benchmarks/bench_gate.py:352-353` 把
+`os.environ.get("OMP_NUM_THREADS")` 与 `MKL_NUM_THREADS` 写进 `config` 字段，而这两个值正是
+同一个文件在 `:55-56` 刚写进去的。所以 `config.omp` 必然等于 `--threads`，「报表说用了 8 线程」
+这件事只能证明脚本执行了自己的赋值，不能证明宿主机的真实线程设置 —— 真正的宿主机快照在另一个
+字段里（`env_payload`），这一轮没有验证它。
+
+**4）文档侧反而是齐的。** 6 个键在 `docs/` 里的字面出现次数是 `OMP_NUM_THREADS` 5 次、
+`MINI_VLLM_BENCH_MODEL` 3 次、`MKL_NUM_THREADS` 2 次、`MINI_VLLM_GATES` 2 次、
+`OPENBLAS_NUM_THREADS` 1 次、`NUMEXPR_NUM_THREADS` 1 次 —— **没有一个是零提及**，这与
+§7.118 里 33 个开关从未被写进文档形成对照：命令行表面缺文档，环境变量表面不缺。
+
+**这条口径抓不到什么**：
+
+1. 只覆盖 `scripts/` 与 `benchmarks/` 下 20 个模块。`tests/` 里为子进程搭的环境、shell 脚本里
+   `export` 的、以及 `pyproject.toml` 里配置的，都不在这 18 处。
+2. 我第一遍扫描把 `os.environ["X"] = …` 的**赋值目标**也当成了读，得到「16 读」；排掉赋值目标后
+   是 10 读 8 写。凡是用静态计数讲「读了多少环境变量」的结论，都要先减掉赋值目标。
+3. 「有 fallback」不等于「有安全默认」：`get(key)` 不带第二参数时的默认是 `None`，
+   对线程变量来说等价于「不设」，行为由 BLAS 库自己决定。
+4. `docs/` 里提到某个键不等于语义正确：`OMP_NUM_THREADS` 那 5 次里可能包含「不要设它」这类反向
+   说明，我没有逐句判语义，只数了字面。
+5. 「self-证」这一条只针对 `config.omp`／`config.mkl` 两个字段；同一份报表里的 `interop`、
+   `block_size`、`num_kvcache_blocks` 等字段来源没有逐一追。
+6. 环境变量真正生效的时机取决于 import 顺序（BLAS 在 numpy/torch 导入时读环境），
+   我只能从文本顺序确认赋值语句排在 `sys.path.insert` 与后续 import 之前，不能证明运行时一定先读后导。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
