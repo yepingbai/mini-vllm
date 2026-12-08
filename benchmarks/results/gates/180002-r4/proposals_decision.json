@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "180002-r4",
+  "id": "ledger-schema-drift",
+  "note": "w1 独批：ledger 37 键里 20 个全量，最早 59 行缺 kind，rounds 83% 为 null"
+ },
+ "filed": [
+  "ledger-schema-drift",
+  "ledger-schema-drift-w2",
+  "ledger-schema-drift-w3",
+  "ledger-schema-drift-w4",
+  "ledger-schema-drift-w5",
+  "ledger-schema-drift-w6",
+  "ledger-schema-drift-w7",
+  "ledger-schema-drift-w8"
+ ],
+ "record": "benchmarks/results/gates/180002-r4/proposals.json",
+ "refuted": [
+  "ledger-schema-drift-w2",
+  "ledger-schema-drift-w3",
+  "ledger-schema-drift-w4",
+  "ledger-schema-drift-w5",
+  "ledger-schema-drift-w6",
+  "ledger-schema-drift-w7",
+  "ledger-schema-drift-w8"
+ ]
+}

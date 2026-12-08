@@ -5945,6 +5945,44 @@ cases、floors、阈值——全是"怎么跑"。决定结果的另一组参数�
 5. 文件数、字节数都不代表证据强度：一份 7413 字节的 `no_gate.json` 可能比 0.55 MB 的 payload 更可复算。
 6. 没有统计这些目录的 mtime 分布，因此"归档是否仍在增长"不在本节结论内。
 
+### 7.137 ledger 的 966 行有 37 个键，只有 20 个是每行都有的；最早 59 行连 `kind` 都没有
+
+`benchmarks/ledger/` 下 966 个 JSON、合计 2.58 MB，是全部轮次的记账。把它当一张表看，
+会发现"表结构"其实在演化，而且演化只往前、不回填——
+
+口径：逐文件 `json.load` 后统计键名出现次数（966 行全部可解析）；`created_at` 取行内时间戳。
+
+| 键出现次数 | 键 |
+| --- | --- |
+| 966（全量） | `schema_version`、`run_id`、`created_at`、`branch`、`proposal_id`、`agent`、`tl_approval`、`tl_signoff`、`decision`、`reason`、`notes`、`perf_index`、`candidate`、`baseline`、`metrics`、`accuracy`、`failure_reasons`、`gates`、`main_touched`、`gate_duration_s` |
+| 907 | `kind`、`config`、`rounds`、`model`、`gate_artifact` |
+| 900 | `provenance` |
+| 10 | `changed_files` |
+| 5 | `tl_approved`、`tl_proposal_id` |
+| 4 | `test_suite` |
+| 3 | `timed_path_untouched`、`candidate_changed_files` |
+| 2 | `aa_sample`、`changed_files_note`、`loadavg`、`errata` |
+| 1 | `cycle` |
+
+缺 `kind` 的 59 行全部落在 **2026-11-30 00:55 到 14:35** 这不到 14 小时里——也就是记账的第一天，
+之后 `kind`/`config`/`rounds`/`model`/`gate_artifact` 这 5 个键就成为固定结构（907 行），
+`provenance` 晚一步（900 行，缺 66 行）。此后有人零星加的键都没有回填：
+`changed_files` 10 行、`tl_approved` 5 行、`test_suite` 4 行、`timed_path_untouched` 3 行，
+`aa_sample`/`changed_files_note`/`loadavg`/`errata`/`cycle` 各只有 1–2 行。
+
+值域也值得记一笔：`decision` 是 rejected 929、timeout 17、accepted 11、inconclusive 9；
+`kind` 是 `no_gate` 847、`gate_comparison` 60；`rounds` 有 805 行是 `null`、60 行是列表
+（门禁的逐轮向量）、42 行是整数 0。所以"这轮跑了几轮"这个字段在 83% 的行里根本没有值。
+
+这条口径抓不到什么：
+
+1. 键计数不等于校验：有键不代表值非空，`rounds` 805 行 `null` 就是例子。
+2. 缺 `kind` 的 59 行究竟是 schema 早期还是写入路径不同，本节只按时间戳归因，没读写入代码。
+3. `decision` 的 4 个取值是这 966 行的实际分布，不代表 `record_ledger.py` 允许的取值集合。
+4. `accepted` 11 行与版本号 v001–v011 一一对应这件事本轮没有逐行核对。
+5. 2.58 MB 是文件大小求和，未去重、未计 git 压缩。
+6. 那些出现 1–10 次的键是临时注记还是新 schema 的前身，本节无法判定。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

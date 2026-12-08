@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "966 行 ledger 有 37 个键，只有 20 个是每行都有的",
+  "id": "ledger-schema-drift",
+  "measured": "作为 §7.137 主表",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.137 文本（只读归档，不改评测口径）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "最早 59 行缺 kind/config/rounds/model/gate_artifact，全部落在 2026-11-30 00:55-14:35",
+  "id": "ledger-schema-drift-w2",
+  "measured": "作为 §7.137 演化结论",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.137 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "provenance 出现在 900 行，缺 66 行",
+  "id": "ledger-schema-drift-w3",
+  "measured": "作为 §7.137 键频行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.137 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "decision 分布为 rejected 929/timeout 17/accepted 11/inconclusive 9",
+  "id": "ledger-schema-drift-w4",
+  "measured": "作为 §7.137 值域段",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.137 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "kind 分布为 no_gate 847 与 gate_comparison 60",
+  "id": "ledger-schema-drift-w5",
+  "measured": "作为 §7.137 值域段",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.137 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "rounds 有 805 行是 null、60 行是列表、42 行是整数 0",
+  "id": "ledger-schema-drift-w6",
+  "measured": "作为 §7.137 缺失字段结论",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.137 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "零散键 changed_files 10 行、tl_approved 5 行、test_suite 4 行、cycle 1 行",
+  "id": "ledger-schema-drift-w7",
+  "measured": "作为 §7.137 临时注记段",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.137 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "ledger 合计 2.58 MB",
+  "id": "ledger-schema-drift-w8",
+  "measured": "作为 §7.137 体量行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.137 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]
