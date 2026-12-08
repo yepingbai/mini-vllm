@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "155003",
+  "id": "internal-import-graph-census",
+  "note": "w1 独批：34 模块 / 64 边 / 0 环 / 13 层 import 图普查，全部数字本机复算。"
+ },
+ "filed": [
+  "internal-import-graph-census",
+  "internal-import-graph-census-w2",
+  "internal-import-graph-census-w3",
+  "internal-import-graph-census-w4",
+  "internal-import-graph-census-w5",
+  "internal-import-graph-census-w6",
+  "internal-import-graph-census-w7",
+  "internal-import-graph-census-w8"
+ ],
+ "record": "benchmarks/results/gates/155003/proposals.json",
+ "refuted": [
+  "internal-import-graph-census-w2",
+  "internal-import-graph-census-w3",
+  "internal-import-graph-census-w4",
+  "internal-import-graph-census-w5",
+  "internal-import-graph-census-w6",
+  "internal-import-graph-census-w7",
+  "internal-import-graph-census-w8"
+ ]
+}

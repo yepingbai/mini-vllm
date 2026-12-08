@@ -5178,6 +5178,85 @@ AST 普查，`assert` 语句 9980 条、`pytest.raises` 152 处，但确有 57 �
 6. 本节不判断某个 `raise` 是否可达、是否在门禁跑过的那条路径上；可达性只能靠执行证明，
    而不是靠 AST 普查。
 
+### 7.124 `mini_vllm` 包内 import 图：34 个模块 / 64 条边 / 零环 / 最深 13 层
+
+`mini_vllm/` 下共 34 个 `.py` 文件（含 9 个包的 `__init__.py`）。把每个文件当一个节点，
+只保留两端都落在集合里的 import 语句，得到 64 条有向边、0 个环。这张图此前没有被单独
+盘点过：`docs/` 里只说"分层"，没说层有多深、谁是瓶颈、哪些模块根本没人 import。
+
+口径（缺一行数字就不可复现）：
+
+- 节点 = 对 `mini_vllm/**/*.py` 做一次递归 `glob`，路径去 `.py`、`/` 换 `.`、末尾
+  `.__init__` 去掉；`mini_vllm/__init__.py` 记为 `mini_vllm`。
+- 边 = `ast.walk` 扫到的每一条 `ast.Import`（取名字前缀）与 `ast.ImportFrom`
+  （`level==0` 用 `node.module`；`level>0` 把 `level-1` 层包名与 `node.module` 拼回绝对名）。
+  只保留目标在节点集合内的边；子模块 import 不会隐含地补一条到父包的边。
+- 只统计"源码里写了 import"，不判可达性、不判运行时是否真的执行、不判
+  `try/except ImportError` 里的分支走不走。
+
+| 指标 | 数值 |
+| --- | --- |
+| 模块节点 | 34 |
+| 包内边 | 64 |
+| 环 | 0 |
+| 无任何包内 import（根） | 11 |
+| 没有任何模块 import 它 | 5 |
+| 只被 1 个模块 import | 15 |
+| 最长链 | 13 个模块（12 条边） |
+| 外部顶层依赖名 | 37 |
+| `import torch` 的模块 | 32 |
+
+最长链是一条真实的调用纵深，从进程入口一直穿到并行层：
+
+`mini_vllm.__main__` → `mini_vllm.server.cli` → `mini_vllm.server.api_server` → `mini_vllm`
+→ `mini_vllm.engine.async_engine` → `mini_vllm.engine.llm_engine` → `mini_vllm.engine.model_runner`
+→ `mini_vllm.models` → `mini_vllm.models.llama` → `mini_vllm.models.qwen3`
+→ `mini_vllm.layers.embed_head` → `mini_vllm.layers.linear` → `mini_vllm.utils.parallel`
+
+改 `mini_vllm/utils/parallel.py` 的 import 时，链条顶端那 12 个模块都在依赖路上；但反方向
+不成立——`engine`、`layers`、`server`、`utils` 的 `__init__.py` 一个包内名字都不 import，
+所以这 13 层不是"包初始化顺序"，是逐层显式引用堆出来的。
+`mini_vllm/__init__.py` 自己只 import 5 个名字（`mini_vllm/__init__.py:3` 到 `:7`：
+`config`、`engine.async_engine`、`engine.llm_engine`、`llm`、`sampling_params`），是唯一
+一个入度到 5 的门面节点；入口 `mini_vllm/__main__.py:3` 与 `:5` 只有 `sys` 和 `server.cli`
+两行。
+
+被 import 最多的模块与 import 别人最多的模块几乎不重叠：
+
+| 模块 | 入度 | 模块 | 出度 |
+| --- | --- | --- | --- |
+| `mini_vllm.platform` | 8 | `engine.model_runner` | 9 |
+| `mini_vllm.config` | 5 | `engine.llm_engine` | 8 |
+| `mini_vllm.sampling_params` | 5 | `models.qwen3` | 7 |
+| `engine.sequence` | 5 | `mini_vllm`（门面） | 5 |
+| `utils.parallel` | 4 | `server.api_server` | 5 |
+
+入度端是底座：`platform`（设备与能力探测）、`config`、`sampling_params`、`sequence`、
+`utils.parallel`。出度端是编排：`model_runner` 与 `llm_engine` 各自往下抓 8~9 个模块。
+中间那层 `models/*` 每股只连 7 条。零环 + 零自环意味着这个包不需要靠 lazy import 来绕
+循环依赖——64 条边里没有一条是"为了断环"而存在的。
+
+外部依赖侧，37 个顶层名字里 `torch` 出现在 32 个模块（只有 2 个不 import torch），
+其余是标准库与少量框架：`dataclasses` 7、`typing` 6、`os` 4、`logging` 4、
+`transformers` 3、`triton` 3、`fastapi` 3。`triton` 的三处都是函数级 lazy import：
+`mini_vllm/platform.py:38` 的 `triton_available()` 里 `mini_vllm/platform.py:42` 在
+`try` 块内 import，`mini_vllm/layers/attention.py:31` 在 `_get_store_kvcache_kernel()`
+体内 import——CPU-only 环境不装 triton 也能跑起来，靠的就是这两处的位置。
+
+这条口径抓不到什么：
+
+1. `try/except ImportError` 里的 import 也计成边（`platform.py:42`、`attention.py:31`），
+   所以"有边"不等于"这台机器上真会执行到"。
+2. 子模块 import 不补父包的边，因此 `engine`、`layers`、`server`、`utils`、`__main__`
+   这 5 个"入度 0"是口径产物，不是死代码。
+3. 函数体内 lazy import 与模块顶层 import 混在同一张图，13 层深度不代表 13 次启动开销。
+4. 没统计 `TYPE_CHECKING` 分支与 `importlib.import_module` 这类动态导入，它们只会让
+   真实边数比 64 更多。
+5. `from mini_vllm import __version__`（`mini_vllm/server/cli.py:11`）被记成到门面的边，
+   实际只取一个版本号；按"导入的符号"算会比按"模块"算多出这类轻边。
+6. 9 个 `__init__.py` 也计为节点，其中多数是空壳或 re-export；按"可 import 的名字"算
+   节点数会更多，按"被测试覆盖"算则完全是另一张图。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
