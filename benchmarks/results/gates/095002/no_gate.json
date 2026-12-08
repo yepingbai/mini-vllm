@@ -19,11 +19,12 @@
  "branch": "bench-dev-improved-095002-agent1",
  "candidate": null,
  "changed_files": [
-  "benchmarks/results/gates/094002-r3/no_gate.json",
-  "benchmarks/results/gates/094002-r3/pytest.json",
-  "benchmarks/results/gates/094002-r3/proposals_decision.json",
-  ".orchestrator/proposals/094002-r3/proposals.json",
-  ".orchestrator/proposals/094002-r3/agent1.json"
+  "benchmarks/results/gates/095002/no_gate.json",
+  "benchmarks/results/gates/095002/pytest.json",
+  "benchmarks/results/gates/095002/proposals_decision.json",
+  ".orchestrator/proposals/095002/proposals.json",
+  ".orchestrator/proposals/095002/agent1.json",
+  "docs/CYCLE_RUNBOOK.md"
  ],
  "config": null,
  "cycle": "095002",

@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-08T09:58:45+0800",
+ "generated_at": "2026-12-08T10:01:14+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "06612b38",
-  "head_subject": "release(095002): 归档 ledger 行与 no_gate 记录（release-safety）"
+  "head_sha": "8fc3e8ee",
+  "head_subject": "fix(095002): no_gate 的 test_suite 指向本轮 pytest.json"
  },
  "summary": {
   "cycles": 918,
