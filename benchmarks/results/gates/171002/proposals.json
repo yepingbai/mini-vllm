@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "每轮重写的派生产物约 7.5 MB：看板 3.54 MB + 版本快照 3.27 MB + 趋势 0.60 MB + 图 91 KB",
+  "id": "derived-artifact-surface",
+  "measured": "作为 §7.132 主表",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.132 文本（只读归档，不改评测口径）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "index.html 266 行 2388367 字节，数据内联，一次 cycle 整份变动",
+  "id": "derived-artifact-surface-w2",
+  "measured": "作为 §7.132 体量结论",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.132 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "PERF_TREND.md 994 行被 964 次提交改过，GATE_REGISTRY.md 1015 行 909 次",
+  "id": "derived-artifact-surface-w3",
+  "measured": "作为 §7.132 变动频率列",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.132 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "三个 smoke 图停在 12 月 1 日，两个 perf 图随轮次重渲染",
+  "id": "derived-artifact-surface-w4",
+  "measured": "作为 §7.132 生命周期对比",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.132 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "版本快照只在 accepted 时新增，改动提交 6 次，单目录 961032 字节",
+  "id": "derived-artifact-surface-w5",
+  "measured": "作为 §7.132 版本层说明",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.132 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "prelease_publish.py 的 DERIVED_FILES 指向 benchmarks/PERF_TREND.md，该路径不存在",
+  "id": "derived-artifact-surface-w6",
+  "measured": "作为 §7.132 死条目发现",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.132 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "RESULTS.md 168 行、summary.csv 21 行，分别只被改过 3 次与 1 次",
+  "id": "derived-artifact-surface-w7",
+  "measured": "作为 §7.132 静态产物行",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.132 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "dashboard 六件套合计 3542874 字节，其中 live-cycles-data.js 802355 字节",
+  "id": "derived-artifact-surface-w8",
+  "measured": "作为 §7.132 看板明细",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.132 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

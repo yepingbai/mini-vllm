@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T17:02:59+0800",
+ "generated_at": "2026-12-08T17:11:56+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "84d249dc",
-  "head_subject": "fix(165002-r2): filed 用 id 列表、changed_files 声明本轮四个产物"
+  "head_sha": "cc9e220e",
+  "head_subject": "release(170002-r4): 归档 ledger 行与 no_gate 记录（release-safety）"
  },
  "summary": {
-  "cycles": 961,
+  "cycles": 962,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -11543,6 +11543,18 @@
    "n": 961,
    "run_id": "170002-r4",
    "created_at": "2026-12-08T17:02:58+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 962,
+   "run_id": "171002",
+   "created_at": "2026-12-08T17:11:54+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -5725,6 +5725,58 @@ cases、floors、阈值——全是"怎么跑"。决定结果的另一组参数�
 6. 25 条 `ci-harness-claims` 断言的是命令、脚本、flag 的存在性与报告关键词（`结论摘要`/
    `硬件探针`/`瓶颈定位`），不保证 smoke 数字有统计意义。
 
+### 7.132 每轮被重写的派生产物面：7.5 MB 跟踪文件，`index.html` 一份 2.39 MB
+
+发布流程每轮都会重渲染一批派生产物，它们全部在版本库里。这些文件不是源码，但占了
+仓库里相当大的一块，而且每一次 cycle 都会让它们整份变动——
+
+口径：只数 `benchmarks/results/` 下的派生产物，字节数按 `du -sb`、行数按 `wc -l`、
+改动次数按 `git log --oneline -- <path>` 的提交条数（含合并提交，所以是"这条路径被写过的
+提交数"，不是"轮数"）。
+
+| 产物 | 行数 | 字节 | 改动提交数 |
+| --- | --- | --- | --- |
+| `benchmarks/results/dashboard/index.html` | 266 | 2388367 | 1253 |
+| `benchmarks/results/dashboard/live-cycles-data.js` | — | 802355 | — |
+| `benchmarks/results/dashboard/dashboard.json` | — | 247213 | — |
+| `benchmarks/results/dashboard/live.html` | 631 | 49976 | 1197 |
+| `benchmarks/results/dashboard/live-cycles.html` | — | 42886 | — |
+| `benchmarks/results/dashboard/ledger-index.json` | — | 12077 | — |
+| `benchmarks/results/PERF_TREND.md` | 994 | 527351 | 964 |
+| `benchmarks/results/GATE_REGISTRY.md` | 1015 | 70669 | 909 |
+| `benchmarks/results/figs/`（5 个 svg） | — | 91002 | — |
+| `benchmarks/results/versions/`（`index.json` + 11 个 `vNNN`） | — | 3267343 | 6 |
+| `benchmarks/results/RESULTS.md` | 168 | 9919 | 3 |
+| `benchmarks/results/summary.csv` | 21 | 3077 | 1 |
+
+合计约 **7.5 MB** 的跟踪字节：看板目录 3542874 B、版本快照 3267343 B、趋势两件
+598020 B、图 91002 B。其中 `index.html` 266 行却有 2.39 MB——数据内联在页面里，
+一次 cycle 就是整份 2.39 MB 的 blob 变动；`live-cycles-data.js` 802355 B 同理。
+真正"有语义"的两份是 `PERF_TREND.md`（994 行）和 `GATE_REGISTRY.md`（1015 行）。
+
+图里有两种生命周期：`perf_abs.svg`（24466 B）与 `perf_trend.svg`（59953 B）随每轮重渲染
+（mtime 跟着 cycle 走）；`s1_threads.svg`/`s2_batch.svg`/`s3_prompt.svg`（2259/2527/1797 B）
+是 `ci.yml` smoke 那一套的产物，停在 12 月 1 日 09:02，不随轮次动。
+
+版本快照是第三层：`versions/index.json` 7588 B 加 11 个 `vNNN` 目录，每个目录 6 个文件
+（`dashboard.html`/`ledger.jsonl`/`manifest.json`/`metrics.csv`/`README.md`/`trend.json`），
+`v011` 单目录 961032 B。版本快照只在 accepted 时新增，所以它的改动提交数是 6 而不是近千。
+
+`scripts/prelease_publish.py:656` 把可提交范围写成三个根加一个文件：`benchmarks/results/`、
+`benchmarks/ledger/`、`benchmarks/figs/`，以及 `DERIVED_FILES` 里的 `benchmarks/PERF_TREND.md`。
+最后这个路径**在仓库里不存在**——真实的趋势文件在 `benchmarks/results/PERF_TREND.md`，
+由第一个根覆盖，所以这个单文件条目是死条目（对照 §7.118 的 CLI 开关口径：文档/配置里
+仍写着但实际不生效的项）。
+
+这条口径抓不到什么：
+
+1. 字节数是当前工作树的大小，不是 git 对象库的增量；同样的 2.39 MB 在压缩后可能只有几十 KB。
+2. "改动提交数"包含合并提交与 rebase 痕迹，不等于"渲染了这么多次"。
+3. 只数了 `benchmarks/results/`；`benchmarks/ledger/` 下近千个 JSON 与 `gates/` 下的产物未计入 7.5 MB。
+4. 没有判断这些产物该不该进版本库——本节只量体量与变动频率，不做取舍建议。
+5. `index.html` 的内联数据格式未解析；"2.39 MB"是文件字节，不是有效载荷的字节。
+6. `DERIVED_FILES` 里那条死路径是读代码时发现的，没有对应测试断言它必须存在。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
