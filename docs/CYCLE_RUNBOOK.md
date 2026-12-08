@@ -6567,6 +6567,101 @@ tiny 随机权重，logits 分布比真实 0.6B 尖锐得多，所以"top_p 0.9 
 fatal 之后同一个 seed 是否还能复现，本节没测。
 
 
+### 7.149 命令行只有 2 个子命令、19 和 20 个选项：12 个引擎开关与 `Config` 默认值逐一相同，但真正可复现的按请求 `seed` 在 CLI 上没有入口
+
+前面几节量的是引擎与 HTTP 的行为，这一节量"从终端敲进去的那一层"：`mini_vllm/server/cli.py`
+（139 行）是 `python -m mini_vllm` 唯一的目的地（`mini_vllm/__main__.py:5`），它既是文档里
+`mini-vllm serve` / `mini-vllm generate` 两个示例的实现，也是"离线跑一遍"与"起服务"共用的
+参数面。它没有任何测试直接覆盖（end-to-end 用例走的是 API 与引擎），所以下面每一条都是实测。
+
+**静态面。** `build_parser`（`server/cli.py:47-77`）建 2 个子命令：`serve` 有 20 个 argparse
+action（19 个选项加 `-h`），`generate` 有 21 个（20 个选项加 `-h`），根解析器 3 个：`-h`、
+`--version`、以及 `required=True` 的 `command`（`:50`）。19/20 个选项里只有 3 个是
+`store_true`（`--enforce-eager`、`--no-prefix-caching`、`--ignore-eos`），2 个是 `required`
+（`--model`、`--prompt`），`--prompt` 还是 `action="append"`（`:69`），所以"批量"就是重复写
+该参数。两个子命令共享 `_add_engine_args`（`:14-27`）的 12 个开关，`_engine_kwargs`
+（`:30-44`）把这 12 个原样翻成一个 kwargs 字典；`Config` 有 16 个字段，CLI 能碰到的 12 个之外，
+`eos` 与 `hf_config` 完全没有选项，`served_model_name` 只由 `serve` 自己的
+`--served-model-name`（`:56`）设置，`generate` 侧没有对应物。
+
+**默认值逐一对账。** 12 个 CLI 默认值与 `Config` 的 dataclass 字段默认值**逐一相同**
+（`max_num_seqs` 512、`max_num_batched_tokens` 16384、`gpu_memory_utilization` 0.9、
+`tensor_parallel_size` 1、`kvcache_block_size` 256、`num_kvcache_blocks` -1、`seed` 0、
+`enforce_eager` False、`device` auto、`dtype` auto、`max_model_len` None、
+`enable_prefix_caching` True 由 `--no-prefix-caching` 取反得到）。也就是说这一层没有"CLI 默认
+与库默认不一致"的坑。真正的默认值分歧在下一层：`generate` 把 11 个 `SamplingParams` 字段里的
+6 个写死成自己的默认（`temperature` 0.6、`max_tokens` 128、`top_p` 1.0、`top_k` -1、
+`repetition_penalty` 1.0、`ignore_eos` False），另 5 个（`min_tokens`、`seed`、
+`skip_special_tokens`、`stop`、`stop_token_ids`）根本没有选项。其中两个默认值与其他入口不同：
+`temperature` 0.6 对 `SamplingParams` 的 1.0（`sampling_params.py:94`），`max_tokens` 128 对
+`SamplingParams` 的 64（`:95`）与 HTTP 的 256（`server/cli.py:59-62` 的
+`--default-max-tokens`）。所以同一个 prompt 在"库直调"、"CLI"、"HTTP"三处的默认输出本来就
+不该相同。
+
+**实测快照（tiny 模型，CPU，命令均在仓库根执行）。**
+
+| 命令行 | 结果 |
+| --- | --- |
+| `generate --temperature 0 --max-tokens 6`，prompt `w10 w11 w12` | `w36 w25 w17 w125 w21 w51`，6 个 token，`finish_reason=length`，与引擎贪心逐位相同 |
+| 同上但不加 `--temperature 0`，连跑 3 次 | 每次都是 `w123`，2 个 token，`stop`（自然 eos 在第 2 个 token） |
+| 同上、`--max-tokens 8` 连跑 2 次 | 同样 `w123` / 2 个 token，两次逐字相同 |
+| 同一次命令里放两个相同的 `--prompt w10 w11` | 第一条 `w123`（2 个 token，`stop`），第二条空文本、1 个 token |
+| `--max-tokens 60` 不带 `--ignore-eos` | 54 个 token 后 `stop` |
+| 同上加 `--ignore-eos` | 60 个 token，`finish_reason=length` |
+| 两个 prompt `w10 w11`、`w12`，贪心 4 个 token | 按 argv 顺序输出两块：`w6 w80 w26 w115`、`w21 w81 w21 w81` |
+| `--seed 7`，temp 0.6，5 个 token | `w72 w108 w8 w51 w51`，两次相同 |
+| `--seed 0` 与 `--seed 3`，temp 0 | 两次输出完全相同（贪心不吃 seed） |
+| `--max-num-batched-tokens 8 --kvcache-block-size 32` | 建出的 `Config.max_num_batched_tokens` 是 32 |
+
+`--seed 7` 那一行不是巧合：进程内直接建 `LLM(seed=7)` 得到同一串 `[72, 108, 8, 51, 51]`，
+建 `LLM(seed=0)` 得到 `[123, 1]`。这条链是 `LLMEngine.__init__` 的
+`seed_everything(config.seed)`（`engine/llm_engine.py:41`，实现在 `:259-269`，同时 seed
+`random`、`numpy`、`torch`），而"没请求 seed"的行走的是全局流：
+`prepare_seeds` 在所有行都是未播种标记时返回 `None`（`engine/model_runner.py:613-614`），
+`Sampler.forward` 于是在 `seeds is None` 分支调 `torch.multinomial(probs, num_samples=1)`
+（`layers/sampler.py:203-204`）。**结果是：CLI 的 `--seed` 是"进程级流种子"，不是"按请求
+种子"。** 它能让两次完全相同的命令行逐字复现，但不能让请求本身可复现——同进程里同一 prompt
+连跑两次，第一次 `[123, 1]`、第二次 `[52, 115, 59, 42, 11]`；把它放进 2 行批的第 2 行，得到
+`[3, 107, 26, 76, 38]`。作为对照，按请求播种（`SamplingParams(seed=7)`，HTTP 的 `seed`
+字段走的就是这条）在同样的三种摆法下都是 `[123, 88, 107, 100, 110]`，批不变性成立——§7.148
+量到的 9 条不变量只在按请求 seed 这条路上成立，而这条路 CLI 没有提供任何选项。
+
+**seed 的两个定义域不一样。** `SamplingParams` 的上界是 2 的 63 次方减 1
+（`sampling_params.py:7`），而 `torch.manual_seed` 只接受 0 到 2 的 32 次方减 1：
+`--seed -1`、`--seed 9223372036854775807`、`--seed 99999999999999999999999` 三个值全部
+在启动阶段退出码 1，报 `ValueError: Seed must be between 0 and 2**32 - 1`。CLI 的
+`--seed` 只能落在这个更窄的区间里。
+
+**错误面：两类，互不重叠。** argparse 自己拦下的输入一律退出码 2 并打印 usage：缺子命令、
+未知子命令 `bogus`、`generate` 缺 `--prompt`、以及在 `generate` 上写 `--log-level debug`
+（该选项只属于 `serve`，`:64`）。每一处**值级**拒绝都是退出码 1 加一段原始 traceback，没有
+一句友好提示——实测 7 个输入全部如此：`--max-model-len 0`（`max_model_len must be positive,
+got 0`）、`--temperature -1`、`--top-k -5`、`--dtype int8`、`--num-kvcache-blocks -5`、
+空 prompt（`prompt must contain at least one token`）、`--device cuda`（在这台无 CUDA 的机器
+上是 `AssertionError: Torch not compiled with CUDA enabled`）。argparse 只看类型，不看范围，
+所以"负数/越界"这一类永远走到 `Config` 或 `SamplingParams` 的 `__post_init__` 里才炸，且带着
+栈。另一个静默点是 `Config` 的钳位：`max_num_batched_tokens` 小于块大小时会被抬到块大小
+（`config.py:70-72`），CLI 传 8 拿到 32，参数被改写而没有任何提示。
+
+**`serve` 那一半实测能起。** `serve --api-key sk-test --default-max-tokens 3
+--log-level warning` 在一个临时端口上拉起后：`GET /health` 无 key 返回 200
+`{"status":"ok","uptime":0.7}`；`GET /v1/models` 无 key 返回 401 与 `invalid_api_key` 信封；
+带 key 返回 200 且 `id` 是模型目录名 `tiny`（`Config.served_model_name` 的 basename 兜底，
+`config.py:111-112`）；`POST /v1/completions` 不写 `max_tokens` 时 `completion_tokens` 正好是
+3，文本 `w6 w80 w26` 与贪心前三个 token 相同，说明 `--default-max-tokens` 真的被用作缺省值而
+不是被 schema 默认值盖掉。SIGINT 服务以 0 退出。
+
+**这条口径抓不到什么。** (1) `serve` 只在一个端口、一个 key、一个模型上起过一次，`--host`
+绑定地址与 `--log-level debug` 的实际效果没测；(2) 所有行为都在 CPU 上，`--dtype`、
+`--enforce-eager`、`--tensor-parallel-size`、`--gpu-memory-utilization` 在这台机器上要么无效
+要么直接拒绝（`--device cuda` 就是那 7 个 traceback 之一），它们的真实语义没有验证；
+(3) `--repetition-penalty` 只验证了"被解析并传给 `SamplingParams`"，文本层面仍无变化（§7.148
+的 47/48）；(4) 跨机器、跨 torch 版本的进程级复现性没测，这里只有一台 AMD EPYC 与
+torch 2.15.0+cpu；(5) 一次只有单请求或 2 行批，没有和并发 HTTP 请求混跑，"进程级流种子"
+在高并发下的顺序依赖未测；(6) tiny 模型的词表只有 128 个 token、自然 eos 落在第 54 个 token，
+所以"3 次都停在 2 个 token"这类短序列结论不能直接搬到 15 万词表的真模型上。
+
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
