@@ -61,7 +61,7 @@
  "rounds": null,
  "schema_version": 1,
  "test_suite": {
-  "artifact": "benchmarks/results/gates/094002-r3/pytest.json",
+  "artifact": "benchmarks/results/gates/095002/pytest.json",
   "failed": 0,
   "passed": 4490,
   "suite_size": 4490
