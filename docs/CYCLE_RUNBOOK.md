@@ -8710,6 +8710,141 @@ worker 各读一次）；(6) `prefill_threads()` 的 `MINI_VLLM_PREFILL_THREADS`
 `RequestOutput.usage` 在多并发请求交错时的累加次序没有测，只测了两条串行请求；(6) 没有量
 `usage` 与真实显存/时间的关系，"计费口径"之外的成本归 §7.169 的块预算与门禁口径。
 
+### 7.172 四种并行线性层在 `world_size=1` 下退化成同一条矩阵乘：切分算术只活在 `weight_loader` 的窄拷贝里，`tp_size>1` 的列并行**不** gather
+
+`mini_vllm/layers/linear.py` 有五个可构造的层：`ReplicatedLinear:141`、`ColumnParallelLinear:152`、
+`MergedColumnParallelLinear:167`、`QKVParallelLinear:183`、`RowParallelLinear:219`，共用
+`LinearBase:112` 的构造：先读一次模块级的 rank/size（`:125-126`），再按
+`torch.empty(output_size, input_size)` 分配（`:127`）。真正决定形状的是 `divide:11-13`
+（`assert numerator % denominator == 0`，`:12`），它在列并行里除输出维（`:154`）、在行并行里除
+输入维（`:221`）、在 QKV 里除 Q 头数和 KV 头数（`:196-198`）。而 `mini_vllm/utils/parallel.py`
+`init_parallel_state:14-18` 只是往两个模块级整数里写值，`get_tp_rank:21`/`get_tp_size:24`
+读出来——**单进程里把 size 设成 2 就能把所有切分算术执行一遍，不需要任何进程组**。
+
+**第一件事实：`tp_size=1` 时五种层退化成两种形状。** `ReplicatedLinear`、`ColumnParallelLinear`、
+`RowParallelLinear` 都是完整的 `(6, 8)`；`MergedColumnParallelLinear(4, [6, 4])` 是两块拼起来的
+`(10, 4)`；`QKVParallelLinear(8, 2, 4, 2)` 是 `(4 + 2×2)×2 = 16` 行。把 size 设成 2：
+
+| 层（同样入参） | `tp_size=1` | `tp_size=2` | 被除的那一维 |
+| --- | --- | --- | --- |
+| `ReplicatedLinear(8, 6)` | `(6, 8)` | `(6, 8)` | 不切 |
+| `ColumnParallelLinear(8, 6)` | `(6, 8)` | `(3, 8)` | 输出行，`divide(6, 2)` |
+| `MergedColumnParallelLinear(4, [6, 4])` | `(10, 4)` | `(5, 4)` | 总和 10 行 |
+| `QKVParallelLinear(8, 2, 4, 2)` | `(16, 8)`，Q/KV 头 4/2 | `(8, 8)`，Q/KV 头 2/1 | 每块各除一次 |
+| `RowParallelLinear(8, 6)` | `(6, 8)` | `(6, 4)` | 输入列，`divide(8, 2)` |
+
+**第二件事实：除不尽在构造期就炸，而且四种层的炸点各不相同。** 把 size 设成 4：
+
+| 层 | 结果 |
+| --- | --- |
+| `ColumnParallelLinear(8, 6)` | `AssertionError: 6 not divisible by 4` |
+| `MergedColumnParallelLinear(4, [6, 4])` | `AssertionError: 10 not divisible by 4`（除的是总和，不是单块） |
+| `QKVParallelLinear(8, 2, 4, 2)` | `AssertionError: 2 not divisible by 4`（先炸在 KV 头数 `:198`） |
+| `RowParallelLinear(8, 6)` | 能构造，`(6, 2)`（8 列正好除尽） |
+
+`divide(6, 4)` 单独调用抛的是同一句；`divide(0, 2)` 返回 0（0 是可除的，形状退化成空行）。
+所以 `MergedColumnParallelLinear` 的 `[6, 4]` 在 `tp_size=4` 下连"每块 1.5 行"都拼不出来——
+它先要求总和能被整除，再要求每块能被整除，两层约束叠在一起。
+
+**第三件事实：`weight_loader` 收到的是完整权重块，本 rank 的片由它自己窄拷贝出来。**
+`ColumnParallelLinear.weight_loader:156-161` 取 `shard_size = param.data.size(0)`（`:158`）、
+`start_idx = tp_rank * shard_size`（`:159`），再从完整块上 `narrow`（`:160`）。
+给一个 `(6, 8)` 的 `arange` 源张量，size=2：
+
+| rank | 得到的片 | 首行前 4 个值 | 等于源块的行区间 |
+| --- | --- | --- | --- |
+| 0 | `(3, 8)` | `0, 1, 2, 3` | `src[0:3]`，逐位相等 |
+| 1 | `(3, 8)` | `24, 25, 26, 27` | `src[3:6]`，逐位相等 |
+
+偏置走同一条 loader（`tp_dim=0`，1 维也按第 0 维窄）：`ColumnParallelLinear(8, 6, bias=True)`
+的 `bias` 形状是 `(3,)`，rank 0 装 `[0, 1, 2]`、rank 1 装 `[3, 4, 5]`——和权重行是同一种切法。
+
+**第四件事实：`MergedColumnParallelLinear` 的偏移用"未切分的前缀和再除"，两块之间的接缝在
+切分后仍然对齐。** `:174-181`：`shard_offset = sum(output_sizes[:shard_id]) // tp_size`（`:176`）、
+`shard_size = output_sizes[shard_id] // tp_size`（`:177`）。size=2、`[6, 4]` 时，gate 占
+offset 0 的 3 行、up 占 offset 3 的 2 行：
+
+| rank | gate 段落 | up 段落 | 校验 |
+| --- | --- | --- | --- |
+| 0 | 第 0-2 行 | 第 3-4 行 | 分别等于 `gate[0:3]`、`up[0:2]` |
+| 1 | 第 0-2 行 | 第 3-4 行 | 分别等于 `gate[3:6]`、`up[2:4]` |
+
+**第五件事实：QKV 的 loader 按 q/k/v 三段各自窄拷贝，偏置按同样的 4/2/2 比例切。**
+`:202-217` 里 q 段 `shard_size = num_heads * head_size`（`:207`）、k/v 段是
+`num_kv_heads * head_size`（`:210`、`:214`），偏移依次是 0、`q` 段长度、`q+k` 段长度（`:208-215`）。
+size=2、`hidden=8`、`head_size=2`、`total_num_heads=4`、`total_num_kv_heads=2` 时，每 rank 的
+权重是 `(8, 8)`：q 占 4 行、k 占 2 行、v 占 2 行。给 k 段喂 `arange(400, 432)` 的 `(4, 8)`
+完整块，rank 0 拿到第 0 行 `400`、rank 1 拿到第 2 行 `416`，各自与 `chunk(2)[rank]` 逐位相等。
+偏置同理：q/k/v 分别喂常量 1/2/3 的 `(8,)`、`(4,)`、`(4,)`，装出来的偏置是
+`[1, 1, 1, 1, 2, 2, 3, 3]`。两条错法各炸一种异常：`loaded_shard_id` 不在 q/k/v 里抛
+`AssertionError`（无消息，`:203`）；k 段喂短块（`(2, 8)` 而不是 `(4, 8)`）抛
+`RuntimeError: The size of tensor a (4) must match the size of tensor b (2)`——**loader 的契约是
+"完整块 + 段名"，喂本 rank 的片反而会因形状不匹配而炸**。
+
+**第六件事实：`RowParallelLinear` 的偏置是复制的，权重按列窄拷贝，`tp_size>1` 时 `forward`
+依赖进程组。** `:223-231`：1 维参数直接整块 `copy_`（`:226-228`，注释写明 bias is replicated），
+2 维按 `param.size(1)` 取列起点。size=2 时两个 rank 的权重都是 `(6, 4)`，分别等于源张量的
+`[:, 0:4]` 与 `[:, 4:8]`，而 `bias` 两个 rank 都是完整的 `(6,)`。
+`forward:233-236` 在 `tp_size > 1` 时调 `dist.all_reduce(y)`（`:235`）；单进程没有进程组，
+实测直接抛 `ValueError: Default process group has not been initialized, please make sure to call
+init_process_group`。`tp_size=1` 时这一分支不执行，输出与 `F.linear` 逐位相同。
+
+**第七件事实：`ColumnParallelLinear` 的 `forward` 不做 gather。** `:163-164` 只有一行
+`_linear(...)`，没有 `all_gather`。size=2、rank 0 的权重是完整块前 3 行时，`(2, 8)` 输入得到
+`(2, 3)` 的输出，且逐位等于 `F.linear(x, src[0:3])`；完整权重下的输出是 `(2, 6)`。
+也就是说列并行的输出宽度就是本 rank 的头数/行数，下游必须按本地宽度切分——`models/qwen3.py:31-37`
+正是这么做的：`num_heads = total_num_heads // tp_size`（`:33`）、`num_kv_heads = ...`（`:36`），
+`_split_sizes`（`:41`）用本地宽度。**如果哪天在 `ColumnParallelLinear` 后面接一个按全局宽度
+reshape 的算子，`world_size>1` 会静默错位**；这也是 `world_size=1` 下这条差异永远测不出来的原因。
+
+**第八件事实：切分后的行数决定 decode 面板分支是否生效。** `_panel_plan:32-45` 要求
+`weight.size(0) % _BMM_PANELS == 0`（`_BMM_PANELS = 8`，`:20`）。同一个
+`QKVParallelLinear(8, 2, 4, 2)`：
+
+| `tp_size` | 权重行数 | `_panel_plan` |
+| --- | --- | --- |
+| 1 | 16 | `(8, 16)`，8 个面板各 2 行 |
+| 2 | 8 | `(8, 8)`，8 个面板各 1 行 |
+| 4 | 构造期就抛 `AssertionError` | 到不了这一步 |
+
+反过来，`ColumnParallelLinear(8, 6)` 在 size=2 下只有 3 行，`% 8 != 0`，`_panel_plan` 返回
+`None`（走普通 `F.linear`）；带 `bias` 时一律返回 `None`（`:33-34` 的 `bias is not None` 分支），
+所以 **QKV 加偏置就等于关掉面板路径**——Qwen3 的 `qkv_bias=True` 正好落在这条上。
+面板路径与普通路径的数值差实测 `2.4e-07`（单行输出），`_linear_cache` 的条目数则是
+1（首次 forward）→ 1（`weight_loader` 用 `copy_`，`data_ptr` 不变，命中旧计划）→ 2（把
+`weight` 整体重绑成新 `nn.Parameter`，`data_ptr` 变了，重新规划），与 `:88-96` 的
+`key = (weight.data_ptr(), bias is None)` 一致。
+
+**第九件事实：`tensor_parallel_size` 的合法面是 1 到 8，而 CPU 上 `world_size>1` 在
+`ModelRunner` 里被明确拒绝。** `config.py:40` 默认 1，`:57-58` 校验 `1 <= tp <= 8`：
+`tp=1/2/8` 构造成功，`tp=0/9/-1` 都是 `ValueError: tensor_parallel_size must be in [1, 8]`。
+`model_runner.py:81-86`：`world_size > 1` 且设备不是 CUDA 时抛
+`NotImplementedError("tensor parallelism requires a CUDA device")`（`:82-83`），否则
+`dist.init_process_group("nccl", "tcp://localhost:2333", ...)`（`:84-86`）。
+所以本仓所有 CPU 周期里 `init_parallel_state(rank, self.world_size)`（`:88`）收到的永远是
+`(0, 1)`——本节前面八件事实全部是用手工 `init_parallel_state` 把 size 拨到 2 之后测的，
+真实引擎从未走过这些分支。
+
+**口径**：(1) 全程单进程、CPU、fp32，`torch.distributed` 从未初始化；"tp_size=2" 指
+`mini_vllm.utils.parallel.init_parallel_state(rank, 2)` 之后构造层，不是真的两个 rank；
+(2) 尺寸都是玩具级：`input=8`、`output=6`、`head_size=2`、Q 头 4、KV 头 2，这样行数能同时
+覆盖"能被 8 整除"和"不能"两种面板资格；(3) `weight_loader` 的源张量一律用 `arange` 或常量填充，
+逐位比较用的是 `torch.equal`，不是 `allclose`；(4) "首行前 4 个值"这类读数取自
+`weight.detach()[0, :4]`；(5) `weight_loader` 直接调用，绕过 `mini_vllm/utils/loader.py` 的
+两阶段规划（§7.151），所以这里量的是层自身的窄拷贝算术，不是权重准入；(6) `_linear_cache`
+的条目数用 `len(module._linear_cache)` 读出，它按模块计、不跨模块共享。
+
+**这条口径抓不到什么**：(1) 没有真的起两个进程，`RowParallelLinear.forward` 的
+`all_reduce` 只测到"没有进程组时报什么错"，求和正确性、`tp_rank == 0` 才传偏置（`:234`）
+这些语义都没被执行；(2) `ColumnParallelLinear` 的"不 gather"是从源码与单 rank 输出宽度读出的，
+没有和"如果 gather 会是什么样"做同批对照；(3) QKV 的 `weight_loader` 没经过真实 HF checkpoint，
+q/k/v 三块的段名由 `models/qwen3.py` 的加载表决定，那张表到 `weight_loader` 的映射没验证；
+(4) 没有触发 `qwen3.py:31-37` 的头数整除断言，TP 下"Q 头除尽但 KV 头除不尽"的组合只验证了
+构造 `QKVParallelLinear` 这一层，没验证整模型的报错路径；(5) 面板路径只验了单行输入的数值等价，
+没有重跑 §7.153 里 M=1/M=8 的吞吐对照，"面板数随 tp 变化"对性能的影响未测；
+(6) `model_runner.py:139-152` 的共享内存广播、`:170-187` 的 rank 0 专属路径完全没碰，
+CPU 上这些代码永远不可达。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
