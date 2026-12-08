@@ -5613,6 +5613,66 @@ cases、floors、阈值——全是"怎么跑"。决定结果的另一组参数�
 6. 没有判断两个 harness 的数字差异是故意设计还是漂移——它们对应不同 case 集与不同输入
    长度，2304 与 2048 各自可能是为各自负载挑的。
 
+### 7.130 `benchmarks/golden/golden.json` 的语料构成：12 个 ≤17 token 的短提示钉 192 个 token 位
+
+发布门槛写的是"精度 12/12"。这个 12 是案例数，不是 token 数，两个数量级差得很远——
+
+口径：
+
+- 只读 `benchmarks/golden/golden.json` 本身（32211 字节、`schema_version` 1、
+  `created_at` 2026-11-30T00:26:57+0800、生成它的 `git_commit` 是 `882232ae`）。
+- 长度按 `prompt_token_ids` 与 `expected_token_ids` 的列表长度数，不按字符数。
+- "一致性"用本机 `transformers` 的 Qwen3-0.6B tokenizer 把 `prompt` 重新编码，与
+  `prompt_token_ids` 逐项比对。
+
+| 项 | 值 |
+| --- | --- |
+| `accuracy_cases` | 12（`acc-01`..`acc-12`） |
+| 每个案例的键 | 4 个：`id`/`prompt`/`prompt_token_ids`/`expected_token_ids`（12/12 齐全） |
+| prompt token 数 | 4、5、5、5、6、7、7、7、7、9、17、17（合计 96，中位 7） |
+| prompt 字符数 | 6 到 60 |
+| `expected_token_ids` 长度 | 每个都是 16（合计 192） |
+| `perf_cases` | 3：`decode_b1` 128 token、`decode_b8` 8 token、`prefill_512` 512 token |
+| 生成参数 | `float32`、`temperature` 0.0、`ignore_eos` true、`max_new_tokens` 16 |
+| prompt 重新编码不符 | 0/12 |
+
+所以"精度 12/12"的实际覆盖面是：**96 个输入 token + 192 个被钉住的输出 token 位置**，
+`greedy`、`ignore_eos`、固定跑 16 步。它钉的是"这 12 个短提示的前 16 步贪心解码与金标一致"，
+不是模型质量，也不是长上下文能力。
+
+语料的构成很偏口语化：12 条里 5 条英文常识单句（`The capital of France is`、`2 + 2 =`、
+`The opposite of hot is`、`The quick brown fox jumps over the`、`1, 1, 2, 3, 5, 8,`）、
+1 条 Python 代码开头（`def fibonacci(n):`）、1 条 SQL（`SELECT name FROM users WHERE age >`）、
+1 条 haiku 指令、1 条 paged attention 解释指令、4 条中文（`机器学习的核心是`、`春眠不觉晓，`、
+`用一句话解释什么是 KV cache：` 等）。语言是中英混排，任务类型是补全而不是问答。
+
+精度侧与性能侧没有任何公共案例，长度也差一个量级：精度门最长的一条是 17 个 token，
+性能门的 `prefill_512` 是 512 个 token，`decode_b1` 是 128 个。唯一落在精度区间里的是
+`decode_b8` 的 8 个 token——所以"精度过了、性能也可能过"这件事，只在最短的 decode 路径上
+有共同证据，prefill 路径的精度完全由性能门自己的 12/12 之外的机制兜着。
+
+消费端只有一处：`benchmarks/check_accuracy.py:124` 把 `prompt_token_ids` 喂给引擎、
+`:127` 用 `len(expected_token_ids)` 当 `max_tokens`、`:133` 逐 token 比对；exact 模式
+（`:161`）要求 `exact == total` 且 `agreement` 为 1.0 且 `invalid` 为 0，`approx` 模式才用
+`--min-exact` 的默认 10（`:35`）。门禁跑的是 exact，所以 12/12 是硬要求，没有"10 个也行"的余地。
+
+`model` 块把权重、config、tokenizer 三个 sha256 都钉住了（`model_sha256` 以 `f47f7117` 开头），
+`generation.git_commit` 记的是生成金标那次的提交。这意味着金标可追溯到"哪个权重 + 哪次提交"，
+但**不可追溯到"用哪版引擎跑出来的"**——`generation` 块里没有引擎侧任何信息（对照 §7.129）。
+
+这条口径抓不到什么：
+
+1. "12"是案例数；192 个 token 位置里 0 个来自长上下文，不要把 12/12 读成"覆盖了 512 token 的 prefill"。
+2. prompt 重新编码一致只证明 `prompt` 与 `prompt_token_ids` 没漂移，不证明 `expected_token_ids`
+   在当前权重上仍然正确——后者正是门禁每次在验的东西（12/12 通过说明目前一致）。
+3. 只统计了 `golden.json`；性能侧的 `max_tokens`、reps 在 `benchmarks/bench_gate.py` 里，
+   不在这个文件里。
+4. `--allow-approx` 是一条更松的路径，本节没统计它在历史门禁里被用过几次。
+5. 没有量化 12 条 prompt 的语言/任务分布权重，只说"5 英文常识 + 1 代码 + 1 SQL + 1 haiku +
+   1 指令 + 4 中文"这种逐条读出来的构成，任何"覆盖面"结论都该按条看而不是按比例读。
+6. `created_at` 是金标文件的生成时间，不是权重或引擎的时间；后续若权重不变而引擎变，
+   这个时间戳不会跟着动。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

@@ -1,0 +1,84 @@
+{
+ "approved": {
+  "cycle": "165002-r2",
+  "id": "golden-corpus-12x16-token-footprint",
+  "note": "one-variable doc/audit round: golden 语料构成只读盘点"
+ },
+ "cycle": "165002-r2",
+ "filed": [
+  {
+   "agent": "agent1",
+   "claim": "golden 金标只有 12 个案例，最长 prompt 17 token，精度 12/12 覆盖不到 512 token 的 prefill 路径",
+   "id": "golden-corpus-12x16-token-footprint",
+   "measured": "作为 release-safety 记录写入 runbook §7.130",
+   "variable": "docs/CYCLE_RUNBOOK.md §7.130 文本（只读归档，不改评测口径）",
+   "verdict": "approved"
+  },
+  {
+   "agent": "agent1",
+   "claim": "精度门钉的是 192 个强制 token 位置（12×16），不是 12 个\"答案\"",
+   "id": "golden-corpus-12x16-token-footprint-w2",
+   "measured": "作为 §7.130 口径块的量纲说明",
+   "variable": "docs/CYCLE_RUNBOOK.md §7.130 文本（只读归档，不改评测口径）",
+   "verdict": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "agent": "agent1",
+   "claim": "prompt 与 prompt_token_ids 与真实 Qwen3-0.6B tokenizer 完全一致，0/12 不符",
+   "id": "golden-corpus-12x16-token-footprint-w3",
+   "measured": "作为 §7.130 一致性表格行",
+   "variable": "docs/CYCLE_RUNBOOK.md §7.130 文本（只读归档，不改评测口径）",
+   "verdict": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "agent": "agent1",
+   "claim": "exact 模式要求 exact==total 且 agreement 1.0，--min-exact 默认 10 只服务 approx 路径",
+   "id": "golden-corpus-12x16-token-footprint-w4",
+   "measured": "作为 §7.130 消费端引用",
+   "variable": "docs/CYCLE_RUNBOOK.md §7.130 文本（只读归档，不改评测口径）",
+   "verdict": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "agent": "agent1",
+   "claim": "golden.json 的 model 块钉了权重/config/tokenizer 三个 sha256，generation 块不记引擎版本",
+   "id": "golden-corpus-12x16-token-footprint-w5",
+   "measured": "作为 §7.130 可追溯性边界",
+   "variable": "docs/CYCLE_RUNBOOK.md §7.130 文本（只读归档，不改评测口径）",
+   "verdict": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "agent": "agent1",
+   "claim": "perf_cases 三个案例长度 8/128/512，只有 decode_b8 落在精度门的长度区间内",
+   "id": "golden-corpus-12x16-token-footprint-w6",
+   "measured": "作为 §7.130 交集结论",
+   "variable": "docs/CYCLE_RUNBOOK.md §7.130 文本（只读归档，不改评测口径）",
+   "verdict": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "agent": "agent1",
+   "claim": "12 条 prompt 为中英混排短补全，5 英文常识/1 代码/1 SQL/1 haiku/1 指令/4 中文",
+   "id": "golden-corpus-12x16-token-footprint-w7",
+   "measured": "作为 §7.130 语料构成段落",
+   "variable": "docs/CYCLE_RUNBOOK.md §7.130 文本（只读归档，不改评测口径）",
+   "verdict": "refuted: folded into the approved w1 lane"
+  },
+  {
+   "agent": "agent1",
+   "claim": "created_at 与 generation.git_commit 只能追溯到金标生成时刻，不能追溯引擎",
+   "id": "golden-corpus-12x16-token-footprint-w8",
+   "measured": "作为 §7.130 第 6 条 caveat",
+   "variable": "docs/CYCLE_RUNBOOK.md §7.130 文本（只读归档，不改评测口径）",
+   "verdict": "refuted: folded into the approved w1 lane"
+  }
+ ],
+ "record": "benchmarks/results/gates/165002-r2/no_gate.json",
+ "refuted": [
+  "golden-corpus-12x16-token-footprint-w2",
+  "golden-corpus-12x16-token-footprint-w3",
+  "golden-corpus-12x16-token-footprint-w4",
+  "golden-corpus-12x16-token-footprint-w5",
+  "golden-corpus-12x16-token-footprint-w6",
+  "golden-corpus-12x16-token-footprint-w7",
+  "golden-corpus-12x16-token-footprint-w8"
+ ]
+}
