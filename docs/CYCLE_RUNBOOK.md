@@ -10399,6 +10399,28 @@ body.effective_max_tokens if isinstance(body, ChatCompletionRequest) else body.m
 **这条口径抓不到什么。** (1) 没有跑真正的 bf16 模型前向，35% 这个比例只说明这一层的舍入次序差异，不代表端到端精度掉多少；(2) 133.8 与 119.0 的差在 `torch.compile` 打开时可能完全消失，本节只测 eager；(3) 0.03125 是单个元素的极端值，没有统计误差分布；(4) 没有构造 `weight` 本身是 bf16 参数（模型整体 `.to(bfloat16())` 之后）的情况，那时输出会留在 bf16，乘法顺序问题依然存在但 dtype 分叉消失；(5) 逐位相等的结论只在 512×1024、fp32、这一份 CPU 环境成立，归约顺序随 shape 变化可能不再逐位一致；(6) 本节没有量"修复顺序"需要改哪几行、也没有提补丁——它是记录，不是提案。
 
 
+### 7.194 注册表里 4 个架构名只有 2 个实现：Llama/Qwen2/Mistral 都是同一个类把 `use_qk_norm` 置假，`sliding_window` 全仓 0 次读取
+
+`mini_vllm/models/__init__.py` 25 行、`llama.py` 24 行，合起来就是"支持哪些模型"的全部答案：`MODEL_REGISTRY`（`mini_vllm/models/__init__.py:10-15`）列 4 个名字，`get_model_class`（`mini_vllm/models/__init__.py:18-25`）遍历 `hf_config.architectures`，命中就返回，全不命中抛 `ValueError`。4 个名字背后只有 **2 个类**——`Qwen3ForCausalLM` 与 `LlamaForCausalLM`，后者的全部内容是 `use_qk_norm = False`（`llama.py:12-13`），`Qwen2ForCausalLM`（`:16-17`）与 `MistralForCausalLM`（`:20-21`）连这一行都没有，只有 `pass`。
+
+实测（tiny 几何：2 层、hidden 64、4 头 / 2 kv 头、`head_dim` 16、词表 128）：
+
+| 输入 `architectures` | 解析结果 |
+| --- | --- |
+| `["MistralForCausalLM"]` | `MistralForCausalLM` |
+| `["UnknownForCausalLM", "LlamaForCausalLM"]` | `LlamaForCausalLM`（跳过不认识的，继续找） |
+| `[]` 与 `None` | `ValueError: unsupported architecture(s) []; supported: [...]` |
+
+**这 4 个名字的差别只有 qk-norm。** `LlamaForCausalLM` 与 `Qwen3ForCausalLM` 在同一份 config 下参数量分别是 90432 与 90496，差 **64** 个——正好 2 层 × 2 个 norm（q、k）× `head_dim` 16。state dict 里只属于 Qwen3 的键有且只有 4 个：`model.layers.{0,1}.self_attn.{q_norm,k_norm}.weight`，`hasattr` 检查也确认 Llama 那侧根本没有 `q_norm` 属性。也就是说"支持 Llama-family"这句话在代码层面等于"把 `qwen3.py` 里的两行归一化关掉"；`Qwen2`/`Mistral` 连关掉的动作都不用做，因为父类已经把类属性置假了。
+
+**Mistral 的定义性特征没人读。** `sliding_window` 在整个 `mini_vllm/` 里出现 **0 次**（`grep -rn sliding_window mini_vllm/ --include=*.py`），`get_model_class` 对 `MistralConfig(sliding_window=128)` 照样返回 `MistralForCausalLM`，而 `MistralForCausalLM is LlamaForCausalLM` 的子类、行为完全一致。所以"能加载 Mistral 权重"是真的，"按 Mistral 的滑动窗口跑"是假的——128 的窗口不会生效，模型会看满整段上下文。这条不是本节独有：Loader 的拒绝规则在 §7.151，但那一节没提架构字段的静默丢弃。
+
+**类属性可以被 config 反向覆盖。** `qwen3.py:166` 是 `use_qk_norm = getattr(config, "use_qk_norm", self.use_qk_norm)`——先看 config、再退回类属性。给 `LlamaConfig` 塞一个 `use_qk_norm=True` 再建 `LlamaForCausalLM`，`q_norm` 就回来了（`hasattr` 为真，参数量 +64），而 Llama 检查点里没有这两组权重，`load_state_dict(..., strict=True)` 直接抛 `RuntimeError`，缺的正是那 4 个键。反过来说，只要 `config.json` 里带了这个字段，类名就不再决定有没有 qk-norm。
+
+**口径。** ①registry 与解析行为直接在 `transformers` 的 `LlamaConfig`/`MistralConfig` 上测，`architectures` 用四种取值分别赋值；②参数量用 `sum(p.numel() for p in model.parameters())`，两侧同一份 config、同一个随机种子；③"只属于 Qwen3 的键"用两份 `state_dict()` 的键集合作差，不看值；④`sliding_window` 的"0 次"是一次 `grep -rn ... mini_vllm/ --include=*.py`，覆盖包内全部 `.py`，不含 `tests/` 与 `scripts/`；⑤`use_qk_norm` 覆盖实验给 config 动态加属性后重建模型，`strict=True` 加载原 Llama 权重；⑥两次建模都在 CPU、eager、fp32 下完成，只做构造与 `state_dict` 比对，没有跑前向。
+
+**这条口径抓不到什么。** (1) 没有跑前向——模型 forward 需要 attention 的 `Context`（`attention.py:279` 要 `block_tables`），所以"qk-norm 让 logits 变多少"这一节没量；(2) 参数量差 64 是 tiny 几何下的数，真实 Qwen3-0.6B 的差是 28 层 × 2 × 128；(3) `sliding_window` 只证明"没人读"，没有证明"忽略它会让输出错"——对短于窗口的序列两者本就一致；(4) 没有检查 `Qwen2` 权重里 `attention_bias=True` 的实际效果，虽然 `qwen3.py:108` 会读这个字段，但那属于 attention 的 bias 路径，本节没测；(5) 注册表只有 4 个名字，本节没有评估"加第 5 个架构"需要改几处，`models/__init__.py` 的注释说只要写模块 + 注册，但没有验证；(6) `architectures` 传 `["Foo"]` 之外的非字符串元素时，`transformers` 的 dataclass 会在赋值阶段就抛 `StrictDataclassFieldValidationError`，这一层校验来自 `transformers` 而不是本仓代码，本节把它当成环境约束而非发现。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
