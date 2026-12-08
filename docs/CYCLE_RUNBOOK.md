@@ -6025,6 +6025,51 @@ cases、floors、阈值——全是"怎么跑"。决定结果的另一组参数�
 5. 没有统计这个文件的历史增长曲线，因此"它为什么这么大"不在本节结论里。
 6. 单行 import 20 个模块这件事只是格式事实，不构成对可读性的判断。
 
+### 7.139 G4 登记表：968 条里只有 111 条被判过，59 个绿点可引用；23 条历史误记就是豁免集本身，两条规则从不互相翻案
+
+`benchmarks/results/GATE_REGISTRY.md`（71160 字节）与 `benchmarks/results/gate_registry.json`（280385 字节）是 G4 复现性的唯一派生物，输入只有 `benchmarks/ledger/*.json` 和归档目录的存在性。它的价值不在"有多少绿点"，而在**同一个事实被两套规则各判一次**：`recorded_g4` 是不可变 ledger 里当时写下的值，`structural_g4` 是用今天的规则 `scripts.record_ledger.reproducibility` 对同一份存档证据重判的值。本节量这两套值在 968 条上的全部分歧面。
+
+实测快照（`git ls-files` 之下的当前树；`gate_registry.json` 的 `entries` 逐条读）：
+
+| 口径 | 计数 | 说明 |
+| --- | ---: | --- |
+| ledger 条目 / 登记表条目 | 968 / 968 | 一一对应，无遗漏也无多出 |
+| `metrics` 字段 = `measured` | 88 | 归档证据里能解析出非空对象 |
+| `metrics` 字段 = `null` | 869 | 字段不存在或为 null |
+| `metrics` 字段 = `empty` | 11 | 写成 `{}`：能解析，但不携带任何东西 |
+| 状态 `measured_clean` | 59 | **唯一可以当"G4 已评估且干净"引用的状态** |
+| 状态 `measured_unstable` | 29 | 有 metrics，但结构规则判 false |
+| 状态 `recorded_true_unmeasured` | 23 | 记录 true，今天重判是 None（历史误记，作废编号 G4-E1） |
+| 状态 `not_assessed` | 857 | `—`：未测，不是通过也不是失败 |
+| 被判过的条目 | 111 | 占 968 的 11.5% |
+| `recorded_g4` = true / false / null | 82 / 29 / 857 | 三方合计 968 |
+| `structural_g4` = true / false / None | 59 / 29 / 880 | 重判后 true 少了 23 条 |
+| `recorded_g4` 与 `structural_g4` 不一致 | 23 | 全部是 `True → None` |
+| `True → False` | 0 | 重判从不把绿点打成失败 |
+| `False → True` | 0 | 重判也从不把失败救成绿点 |
+| 不变量 `violations` | 0 条 | 边界之后没有一条 true + 空 metrics |
+
+结构规则只有一问：**`metrics` 是不是一个非空对象**。`scripts/gate_registry.py:89` 的注释把这条写明——`measured_clean` 是唯一可引用的状态；`:112` 的三态判定先看 `recorded == structural and metrics == measured`，否则在 `structural is None` 且未测时按 `recorded` 分成"记录 true·未测"/"记录 false·未测"，剩下的才是 `contradiction`（该表 968 条里 0 条落入）。
+
+23 条历史误记的构成（这 23 条不是抽样，是全量）：
+
+- run id：`052008`、`060012`、`061009`、`065006`、`070004`、`071008`、`072008`、`073004`、`083006`、`084008`、`090005`、`091006`、`093004`、`100041`、`101004`、`102001`、`103009`、`110009`、`113036`、`114011`、`115006`、`125347`、`130009`。
+- 时间跨度：`2026-11-30T05:25:08+0800` 到 `2026-11-30T13:17:01+0800`，全部早于边界 `131730`（该行自己是 `2026-11-30T13:33:44+0800`），即边界取严格大于。
+- `metrics` 形态：`null` 13 条 / `empty` 10 条——"误记"不全是"根本没烧 gate"，有 13 条连 `metrics` 字段都没有。
+- `evidence` 字段：`—` 17 条 / `no_gate.json` 6 条——6 条点名了归档文件，但那份 `no_gate.json` 里没有测量内容。
+
+这 23 个 id 与 `gate_registry.json` 的 `invariant.exempt_run_ids` **是同一个集合**（集合相等，23 = 23）。也就是说"历史误记"和"豁免集"不是两份名单：豁免集是 `scripts/gate_registry.py:61` 里写死的 `frozenset`，`:60` 的注释声明新增误记会让 `tests/test_gate_registry.py` 失败，而不是被静默豁免。因此 `violations: []` 的分量来自"当前记账器不再产出 true + 空 metrics"，不来自"这 23 条被修好了"——它们是 append-only 的历史，删不掉，只能在派生物里作废。
+
+`empty` 这一态还漏出一条：11 条 `{}` 里 10 条落在上面 23 条内，第 11 条是 `094009`，它的 `recorded_g4` 是 null，于是被判 `not_assessed` 而不是"误记"。可见 `{}` 与 `null` 在状态机上不是同一件事，差别在于当时有没有写 true。
+
+`evidence` 字段的取值分布（968 条）：`no_gate.json` 862、`comparison.json` 67、`comparison.json+comparison_precommit_dirty.json` 2、`comparison_attempt1.json+comparison_attempt2.json` 1、`—` 36。那 36 条里有 18 条 `metrics` 是 `measured`（15 个绿点 + 3 个不稳定），即**G4 判定可以只凭 ledger 里的 `metrics` 字段成立，而不存在任何可打开的归档 JSON**：被判过的 111 条里有 35 条（31.5%）点不出归档文件。
+
+按 decision 拆开看，绿点全部落在 accepted 与 rejected 两侧：accepted 11 条全部 `measured_clean`（0 条未测），inconclusive 9 条里 1 干净 / 5 不稳定 / 3 未测，rejected 931 条里 47 干净 / 24 不稳定 / 23 误记 / 837 未测，timeout 17 条全部未测。**没有任何一条 accepted 是未测的**——这条性质比"59 个绿点"更能说明门禁链路：合入的轮次一定带 metrics。
+
+对一轮 release-safety 记录的意义：`GATE_REGISTRY.md` 的"968 条"不能读成"968 次可复现性评估"，能引用的只有 59 条，能复核判定过程的只有 76 条（111 减 35），其余 857 条是 `—`。而"59 个绿点"里也没有任何一条被统计意义上的 CV/rounds 检查过——`structural_g4` 只问 `metrics` 空不空。
+
+**这条口径抓不到什么**：(1) `structural_g4` 是**今天**的规则对旧证据的重判，不是当时的实测；它不读 CV、不读 rounds、不读 `perf_index`，所以 `measured_clean` 只等于"当时留下了一份非空 metrics"，不等于"这一轮统计上干净"，那 29 条 `measured_unstable` 恰恰是"有 metrics 但规则判 false"，与本表 §7.137 的 rounds 空值率是同一件事的两面。(2) 36 条 `evidence` 为 `—` 的判定无法复核：登记表自己也不保证被判定的那一轮有可打开的归档 JSON，18 条绿点属于这一类。(3) 豁免集是硬编码 frozenset，本表既无法证明"其余 945 条都不是误记"，也无法证明将来不会有新误记——它只证明边界之后 `violations` 为空。(4) 本表只覆盖 ledger 里存在的轮次；§7.136 量到 71 个归档目录没有 `no_gate.json`，那些轮次若连 ledger 行都没有，就完全不在 968 里。(5) 857 条 `not_assessed` 不能读成"G4 失败"，`—` 是未测；把它们计入分母会让"绿点率"从 53.2%（59/111）掉到 6.1%，两个数都不是"G4 通过率"。(6) `empty` 与 `null` 的区别是记账器写法的化石，不是证据质量的分级——10 条 `{}` 和 13 条 null 在"没测量"这一点上等价，本表把它们分开只是为了让误记的成因可查。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
