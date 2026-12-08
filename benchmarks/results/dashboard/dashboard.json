@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T11:15:14+0800",
+ "generated_at": "2026-12-08T11:22:07+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "cb808d6f",
-  "head_subject": "docs(runbook): 7.95 修复 RESULTS.md 行号引用与图片链接写法（A54/A116/A184）"
+  "head_sha": "34900c85",
+  "head_subject": "release(111001-r2): 归档 ledger 行与 no_gate 记录（release-safety）"
  },
  "summary": {
-  "cycles": 926,
+  "cycles": 927,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -11123,6 +11123,18 @@
    "n": 926,
    "run_id": "111001-r2",
    "created_at": "2026-12-08T11:15:13+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 927,
+   "run_id": "112002",
+   "created_at": "2026-12-08T11:22:06+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

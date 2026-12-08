@@ -3636,6 +3636,81 @@ permissions:
 6. 我没有评估 `harness` job 的价值。它造 tiny 模型、跑 S0-S3、断言 `status=ok`，能抓住"入口坏了"，
    但抓不住"数字变了"——`out_tok_s > 0` 这个下界，对一次 10 倍的性能回退完全无感。
 
+### 7.97 体积账：已跟踪 29236990 字节，`.git` 132320143 字节，工作树里还有 15246725 字节字节码
+
+一条提交链跑到第 900 多轮之后，"仓库有多大、大在哪"是没人问过的问题。下面三张表都是对当前
+`prerelease` 工作副本的直接测量（`git ls-tree -r -l HEAD`、`du -sb`、`git log --oneline -- <path>`），
+不是估计。
+
+**1）已跟踪内容与历史各占一头。** `HEAD` 上一共 4612 个文件、29236990 字节（约 28 MB）；
+`.git` 目录 132320143 字节（约 126 MB）。也就是说**历史是工作内容的四倍多**，而这个倍数不是靠
+删代码得来的——它来自下面第 2 条。
+
+**2）最大的十份已跟踪文件，一半是生成的看板。**
+
+| 字节 | 路径 |
+| --- | --- |
+| 2326505 | `benchmarks/results/dashboard/index.html` |
+| 1473785 | `scripts/check_evidence.py` |
+| 891611 | `benchmarks/results/versions/v011/dashboard.html` |
+| 778172 | `benchmarks/results/dashboard/live-cycles-data.js` |
+| 633827 | `benchmarks/results/versions/v010/dashboard.html` |
+| 624329 | `benchmarks/results/versions/v009/dashboard.html` |
+| 521697 | `benchmarks/results/PERF_TREND.md` |
+| 507258 | `benchmarks/results/gates/090007/branch_inventory.json` |
+| 308879 | `docs/CYCLE_RUNBOOK.md` |
+| 268304 | `benchmarks/results/gate_registry.json` |
+
+十份里 6 份是产物（三份 `dashboard.html` 是 accepted 版本快照里的整页拷贝），唯一的源码是
+`scripts/check_evidence.py`——**1473785 字节，比 39 份 `docs/*.md` 合计的 683892 字节还大一倍多**。
+检查脚本比它守护的文档重，这是本仓库的一个稳定特征，不是某一轮的偶然。
+
+**3）最贵的不是大小，是提交次数。** 这几份产物几乎每轮都被整份重写、整份提交：
+
+| 路径 | 改过它的提交数 |
+| --- | --- |
+| `benchmarks/results/dashboard/index.html` | 1218 |
+| `benchmarks/results/dashboard/dashboard.json` | 1218 |
+| `benchmarks/results/dashboard/live-cycles-data.js` | 1158 |
+| `benchmarks/results/PERF_TREND.md` | 929 |
+| `docs/CYCLE_RUNBOOK.md` | 121 |
+
+每轮发布只加一行台账，但 `prelease_publish.py` 会把整页看板重建一次，于是 2326505 字节的
+`index.html` 被"改"了 1218 次。同一个目录里的 `dashboard.json`（按下表第 2 条那份 238458 字节的
+数据文件）也是 1218 次——**一份数据在三个格式里各被提交了上千遍**（§7.88 数过它们的字节，
+这一节数的是它们的提交次数）。`docs/CYCLE_RUNBOOK.md` 只有 121 次，因为人手写一节远比脚本重建
+一页慢。
+
+**4）工作树里另有一份 15246725 字节的字节码，谁都没跟踪。** `find . -name "*.pyc"` 得到 596 个
+文件、15246725 字节，分布是 `tests/` 509 个 11892483 字节、`scripts/` 11 个 2331926 字节、
+`mini_vllm/` 63 个 597114 字节、`benchmarks/` 11 个 415100 字节。`tests/` 的字节码是它 2247426
+字节源码的五倍；`scripts/` 的字节码比它 1661271 字节源码还多。`.gitignore` 里 `__pycache__/` 与
+`*.py[cod]` 两条规则（第 1、2 行）把两种形态都覆盖了，所以 `git ls-files -ci --exclude-standard`
+输出为空、`git status --porcelain` 干净——**这份体积对版本库完全透明，只对磁盘和备份有意义**。
+
+**5）一个反直觉的对照：`benchmarks/results/` 磁盘 21504942 字节、已跟踪 21473207 字节。**
+两者几乎相等（差 31735 字节，是目录项与 `raw/` 下的零碎），也就是说这个占全仓库四分之三的
+归档目录**没有任何未跟踪残留**：每一轮写进去的东西都被提交了。反倒是 `tests/` 磁盘 14139909
+字节、已跟踪 2247426 字节，差值几乎全是上面那 11892483 字节字节码。
+
+**这条口径抓不到什么。**
+
+1. `.git` 的 132 MB 不是"提交次数乘文件大小"。git 对文本做 delta + zlib 压缩，1218 次提交的
+   `index.html` 未必存了 1218 份；我没有跑 `git count-objects -v` 或 `git verify-pack` 去拆
+   这 126 MB 里多少是新内容、多少是打包元数据。所以第 3 条只解释"为什么会有这么多历史"，
+   不解释"为什么正好是 132 MB"。
+2. `du -sb` 数的是磁盘字节（目录项、块对齐都算在内），`git ls-tree` 数的是 blob 字节。两者相差
+   31735 字节那一条我用"目录项"解释，但没有逐文件核对。
+3. 596 个 `.pyc` 是这一台机器、这一刻的状态。换一台机器、换一个 python 版本（本机 3.11），
+   文件名里带版本号的字节码会重生成，总数与字节数都会变。
+4. 第 2 条表里"十份最大"是按已跟踪文件排的。`benchmarks/results/dashboard/live.html` 这类
+   49 KB 级的文件、以及 `.orchestrator/`（§7.78，被忽略所以不在 `ls-tree` 里）都不参与排序。
+5. 我只算了字节，没算"值不值"。`check_evidence.py` 的 1473785 字节里有多少是文档字符串、
+   多少是可执行逻辑，我没有拆；"检查脚本比文档大"是个观感，不是可判定的缺陷。
+6. 没有任何门禁检查体积。A13 只对 `versions/vNNN/` 的固定清单做字节核对
+   （`check_evidence.py:143` 的 `A13_BUNDLE_FILES`），本节的六个数字全部落在它的视野之外——
+   这也正是它们能一直长下去的原因。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
