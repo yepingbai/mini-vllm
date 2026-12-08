@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T08:21:49+0800",
+ "generated_at": "2026-12-08T08:30:38+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "ae49b23f",
-  "head_subject": "release(082002-r2): 归档 ledger 行与 no_gate 记录（release-safety）"
+  "branch": "HEAD",
+  "head_sha": "37ecbe54",
+  "head_subject": "fix(082002-r2): proposals_decision 的 approved 用对象形态，record 指向提案文件"
  },
  "summary": {
-  "cycles": 909,
+  "cycles": 910,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10919,6 +10919,18 @@
    "n": 909,
    "run_id": "082002-r2",
    "created_at": "2026-12-08T08:21:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 910,
+   "run_id": "083001-r2",
+   "created_at": "2026-12-08T08:30:37+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

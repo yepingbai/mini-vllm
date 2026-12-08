@@ -2919,6 +2919,56 @@ ledger 行与提交是两套账：一行 ledger 由 `record_ledger.py` 写，提
 5. `aa_calibration` 那一侧完全看不见：那里是 `gate_aa`、`gate_aa2`、`gate_aa3`、`gate_aa4`、
    `gate_aa105009` 五个手工标定产物加一个 `summary.json`，登记表按账本驱动，天然不登记它们。
 
+### 7.80 11 个版本快照 `manifest.json` 的 `cases` 能反算出 `perf_index`，`cycle` 不是轮次号而是账本序号
+
+`benchmarks/results/versions/vNNN/manifest.json` 是唯一一份"把一次通过的性能测量按版本存档"的文件。
+本轮把 11 个快照和账本行做了逐项对照，结论有两条：`cases` 里三个比例用几何平均能一位不差地还原
+`perf_index`；而 `cycle` 这个字段根本不是"第几轮"，它是该账本行按 `created_at` 排序后的 1 基序号。
+
+| 项 | 值 |
+| --- | --- |
+| `benchmarks/results/versions/v*/` 快照数 | 11 |
+| 账本中 `decision = accepted` 的行数 | 11 |
+| 两个集合的 `run_id` 是否完全相等 | 是 |
+| 每个快照的 `cases` 条目数 | 3（`decode_b1`、`decode_b8`、`prefill_512`） |
+| 由 `cases` 三比例几何平均反算 `perf_index` 与存档值一致的快照数 | 11 |
+| 反算偏差（浮点尾差） | 除 v003 有一个 ulp 级尾差外，其余 10 个完全相等 |
+| 账本行里存在 `cycle` 字段的行数 | 0 |
+| `manifest.cycle` 等于该行按 `created_at` 排序的 1 基序号 | 11 / 11 |
+| `manifest.accuracy` 被压成字符串 `12/12` 的快照数 | 11 |
+| `accuracy` 明细里带 `mode`、`git_commit`、`model_sha256`、`golden_sha256`、`invalid_token_ids` 的快照数 | 3（v009、v010、v011） |
+| 带 `cv_max` 的快照数 | 11 |
+| 顶层带 `cv_max` 键的 accepted 账本行数 | 0 |
+
+`perf_index` 的还原口径就是门禁自己的公式：`run_gate.py:418` 写的
+`(r_b1 * r_b8 * r_pre) ** (1.0 / 3.0)`，`run_gate.py:701` 又从三元组重算一次。三个 ratio 的乘积开三次方
+即几何平均，所以这一步验证的是"快照有没有把三个比例原样存下来"，不是"这次测量准不准"。
+
+`manifest.cycle` 的真实含义可以直接对出来：把全部账本文件按 `created_at` 升序排，accepted 行分别落在
+第 1、3、8、11、12、13、29、76、216、218、316 位，与 11 个快照里写的 `cycle` 一一相等。
+账本行本身没有 `cycle` 键（一条 accepted 行只有 20 个键），所以这个数字是快照时现算的，不是抄来的。
+
+**计数规则**：
+
+1. 一个 `manifest.json` = 一个 `vNNN` 目录 = 一次 accepted；目录数、accepted 行数、manifest 数三者都是 11，
+   且 `run_id` 集合完全相等，所以"11 个版本"不靠目录名数，靠 `run_id` 对账。
+2. 反算前必须确认 `cases` 里恰好是三件套；少一个 case 的旧格式无法反算，本轮 11 个都齐。
+3. `cycle` 的序号必须对**全部**账本行排序后取位置，不能用 accepted 子集排序——后者会得到 1 到 11，
+   与存档里的数字完全不同。
+4. `accuracy` 是单向投影：账本里是 `{passed, exact, total, token_agreement, ...}` 字典，快照里是字符串
+   `12/12`；只能从快照回查账本，账本侧没有同名键可用于反向核对。
+
+**这条口径抓不到什么**：
+
+1. 几何平均恒等式近乎定义成立：`cases` 与 `perf_index` 出自同一次 comparison 的同一次计算，
+   还原成功只说明快照没有丢字段、没有换权重口径，它对 ratio 本身的测量质量没有任何约束。
+2. `cycle` 是派生值，会整体漂移：它按 `created_at` 排序得出，任何一条更早时间戳的行被追加进来，
+   之后所有版本的 `cycle` 都会加一；稳定的主键只有 `vNNN` 目录名与 `run_id`。
+3. `cv_max` 是快照独有字段，账本行顶层没有它，所以本轮的"11 / 0"只能读作"快照多存了一列"，
+   不能用它去校验账本，也不能用账本去校验它。
+4. 11 个版本只覆盖 909 条账本行里的 11 条：版本目录连续无空洞，只说明拒绝轮次从不生成快照，
+   不代表每一次被拒的测量都被复核过。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
