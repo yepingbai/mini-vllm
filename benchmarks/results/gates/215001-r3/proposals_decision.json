@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "215001-r3",
+  "id": "model-registry-dispatch-asymmetry",
+  "note": "release-safety 记录：模型注册表分派与 checkpoint/类不匹配的对称性实测"
+ },
+ "filed": [
+  "model-registry-dispatch-asymmetry",
+  "model-registry-dispatch-asymmetry-w2",
+  "model-registry-dispatch-asymmetry-w3",
+  "model-registry-dispatch-asymmetry-w4",
+  "model-registry-dispatch-asymmetry-w5",
+  "model-registry-dispatch-asymmetry-w6",
+  "model-registry-dispatch-asymmetry-w7",
+  "model-registry-dispatch-asymmetry-w8"
+ ],
+ "record": "benchmarks/results/gates/215001-r3/proposals.json",
+ "refuted": [
+  "model-registry-dispatch-asymmetry-w2",
+  "model-registry-dispatch-asymmetry-w3",
+  "model-registry-dispatch-asymmetry-w4",
+  "model-registry-dispatch-asymmetry-w5",
+  "model-registry-dispatch-asymmetry-w6",
+  "model-registry-dispatch-asymmetry-w7",
+  "model-registry-dispatch-asymmetry-w8"
+ ]
+}

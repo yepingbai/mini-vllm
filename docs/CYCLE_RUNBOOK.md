@@ -7501,6 +7501,75 @@ attention 端到端数值——`Attention.forward` 需要构造 `context`（pref
 `tp_size > 1` 时 `QKVParallelLinear` 的列切分与 `q_norm` 的交互；(6) 没验真实 HF checkpoint 的
 `q_norm.weight` 形状能否被加载器接受，只看了建模块这一侧。
 
+### 7.160 模型注册表只认 architectures 的第一个匹配：Qwen3 权重走 Llama 类只警告，反向却硬失败
+
+`mini_vllm/models/__init__.py`（25 行）与 `mini_vllm/models/llama.py`（24 行）是整个模型栈的
+入口，却是归档里唯一"四个类共用一个实现、差异只有一个类属性"的地方。§7.159 量了 qk-norm 的
+数值口径，但没量**谁来选这个开关**：`architectures` 写错一个字，引擎不会报错，而是换一个类、
+去掉 qk-norm、再照常加载——这条链上的静默程度决定了"服务了错的模型"能不能被看见。
+
+**静态面。** 注册表是一个字面量字典，挂着四个名字（`:10-15`）；`get_model_class`（`:18-25`）
+先 `getattr(hf_config, "architectures", None) or []`（`:19`），再按顺序遍历、命中即返回
+（`:20-22`），全不命中才抛 `ValueError`，消息里带原始 `architectures` 的 repr 和
+`sorted(MODEL_REGISTRY)`（`:23-25`）。调用点只有一处：`model_runner.py:115` 在建模型前取类，
+`:116` 实例化，`:117` 立刻 `load_model`——三者都在 `:113-118` 的 `set_default_dtype`/`set_default_device`
+窗口里。`llama.py` 的三行 `class ... (Qwen3ForCausalLM): use_qk_norm = False`（`:12-21`）
+把"Llama 家族不归一化 q/k"表达成一个类属性，`Qwen2`/`Mistral` 直接继承它。
+
+**分派行为。** 四个 arch 字符串各自返回**同一个对象**（`is MODEL_REGISTRY[...]` 全部为 True），
+`LlamaForCausalLM.__mro__` 前四段是 `LlamaForCausalLM → Qwen3ForCausalLM → Module → object`，
+`packed_modules_mapping` 与 Qwen3 的逐项相等（`q_proj → (qkv_proj, q)`、`k_proj/k`、`v_proj/v`、
+`gate_proj → (gate_up_proj, 0)`、`up_proj → (gate_up_proj, 1)`）。错误路径的消息是
+
+`unsupported architecture(s) ['FooForCausalLM']; supported: ['LlamaForCausalLM', 'MistralForCausalLM', 'Qwen2ForCausalLM', 'Qwen3ForCausalLM']`
+
+四个边界写法都能走到这条消息：`architectures=[]`、缺这个属性、`architectures=None` 三条都渲染成
+`unsupported architecture(s) []`——因为 `:19` 的 `or []` 把三种"空"合并了；而**传一个裸字符串**
+`"Qwen3ForCausalLM"` 也不是"遍历字符"，`str` 没有 `architectures` 属性，同样落到 `[]`。
+大小写敏感（全小写直接 `ValueError`）；`architectures` 是 tuple 或 dict 都能跑
+（dict 遍历键）；列表里前一个是未知、后一个是已知时返回**后一个**（实测
+`["Foo", "MistralForCausalLM"] → MistralForCausalLM`）——即"第一个匹配"，不是"必须全部已知"。
+
+**类属性只是兜底。** `Qwen3ForCausalLM.use_qk_norm = True`（`qwen3.py:155`）在 `:166` 被
+`getattr(config, "use_qk_norm", self.use_qk_norm)` 覆盖，所以 config 能双向压过类：
+tiny 配置下同一个类，`use_qk_norm` 缺省/`False`/`True` 三种 config 分别建出
+`(True, 27968)`、`(False, 27936)`、`(True, 27968)` 的（qk-norm 开关、参数数）；`LlamaForCausalLM`
+反过来也吃 `use_qk_norm: True` 建出 qk-norm。参数差恒等于 `2 * head_dim * num_layers`
+（tiny 是 32；真实 0.6B 是 `2 * 128 * 28 = 7168`）。
+
+**checkpoint 与类不匹配是**非对称**的。** 用 tiny 模型导出一份 HF 分片命名的 safetensors
+（融合后的 `state_dict` 19 个键，拆成 `q_proj`/`k_proj`/`v_proj` 与 `gate_proj`/`up_proj` 后 25 个键）：
+
+| 方向 | 结果 |
+| --- | --- |
+| Qwen3 权重 → Llama 类 | 加载成功，4 条 warning（2 层 × q/k），logits 最大差 0.261 |
+| Qwen3 权重 → Qwen3 类 | 逐位相等（`torch.equal` 为 True） |
+| 去掉 qk-norm 的权重 → Qwen3 类 | `ValueError: incomplete checkpoint ...: 4 parameter(s) never arrived ...` |
+
+丢权重那一侧**不是静默**：`_plan_one` 在 `model.get_parameter` 抛 `AttributeError` 时
+`logger.warning("checkpoint tensor %r in %s matches no parameter of %s; skipping it", ...)`
+（`loader.py:219-226`）并返回 `None`，tensor 因此根本不进 plan。真实 0.6B 走错类会打
+**56 条** warning（28 层 × 2），丢 7168 个参数，进程照常 exit 0。反过来缺参数是硬失败：
+`named_parameters()` 里没到货的 4 个 qk-norm 参数被 `loader.py` 的 "never arrived" 分支拦下
+（消息里点名第一个 `model.layers.0.self_attn.q_norm.weight`）。
+
+顺带一条静态事实：`load_model` 里 `skipped: list[str] = []`（`:254`）与
+`skipped.append(...)`（`:260`）之后再没有任何读取——这个列表是死变量，真正面向用户的报告
+来自 `_plan_one` 的 `logger.warning`。也就是说"跳过了哪些 tensor"只以 warning 形式存在，
+默认 logging 配置下打到 stderr，谁把 logger 关掉谁就彻底看不见。
+
+**口径。** tiny 配置（`hidden=32`、4 头、2 个 KV 头、`head_dim=8`、2 层、`vocab=50`、fp32、
+naive backend、`tie_word_embeddings=True`），随机初始化（线性层 `N(0, 0.05)`、qk-norm 权重
+`N(1, 0.1)`），单序列 5 token 的 prefill（`set_context(is_prefill=True, slot_mapping=arange(5))`）。
+logits 最大差是同一份权重下"归一化 vs 不归一化"的一次前向差，不是精度指标。
+
+**这条口径抓不到什么。** (1) 用的是随机 tiny 权重，真实 Qwen3 的 qk-norm 权重离 1 多远、
+丢掉它会不会改贪心输出，本节只有"argmax 5 行全同"这一个反例样本，不足以证明真实模型不变；
+(2) 只测了 prefill 单序列，没测 decode、prefix cache 或 chunked prefill；(3) 没有 fp16/bf16
+下的同一对照；(4) 没测 `tie_word_embeddings=False` 与 `tp_size > 1` 时的分片加载；
+(5) 没加载真实 HF Llama 权重，"形状能对上"只由 tiny 导出验证；(6) warning 的可见性依赖
+logging 配置，本节只确认它走 `logger.warning`，没验证 API server 下的 logger 去向。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
