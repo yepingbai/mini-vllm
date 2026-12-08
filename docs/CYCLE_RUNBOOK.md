@@ -6738,6 +6738,95 @@ tokenizer 时的行为（`serve` 用独立 tokenizer 实例的注释在 `server/
 收到什么 reason 本节没有验证。
 
 
+### 7.151 权重加载是"先规划、后写盘"两阶段：6 类拒绝发生在写盘之前，4 类发生在写盘之后（模型对象已被写脏）
+
+前面几节都在量引擎跑起来之后的行为，这一节量它跑起来之前的最后一步：把 safetensors 里的
+权重倒进模型。`mini_vllm/utils/loader.py`（389 行）是唯一的入口，`load_model`（`:230`）
+被 `engine/model_runner.py` 在模型构造完之后调用，中间没有任何测试直接覆盖它的拒绝分支
+（`tests/` 里没有传坏 checkpoint 的用例），所以下面每一条都是拿 `tests/tiny_model.py`
+造的小模型改一个张量实测出来的。
+
+**静态面：两阶段的分界线在 `:251` 和 `:290`。** 第一阶段只读 key 名：`glob` 出
+`*.safetensors`（`:244`），没有就 `FileNotFoundError`（`:245-246`），然后逐个文件
+`safe_open` 只取 `f.keys()`（`:256-257`），交给 `_plan_one`（`:171`）算出
+`("packed", 目标参数名, shard_id)`、`("plain", 名字, None)` 或 `None`（跳过）（`:258-265`）。
+`_plan_one` 用"倒数第二个点分段"当 owner（`:183-184`），要求它与 `packed_modules_mapping`
+的键**精确相等**（`:187`），因此 `q_proj`/`k_proj`/`v_proj` 会被改写成同一个
+`qkv_proj` 目标名（`:188-190`），而 checkpoint 里本来就写好的 `qkv_proj` 会被
+`:211-217` 拒绝；改名后的目标参数在第一阶段就用 `model.get_parameter` 解析（`:198-208`），
+所以"checkpoint 多一层"不会等到写了一半才炸。第一阶段末尾按**模型自己的**参数表检查
+packed 完整性（`:273-278`：遍历 `model.named_parameters()`，不是遍历已经到货的集合，
+因此"一个 shard 都没到"和"到一半"是同一个错误），不完整就
+`incomplete checkpoint ... packed projection(s) did not arrive in full`（`:284-288`）。
+第二阶段才真正打开文件取张量（`:310-313`），每个张量先过 `_admit`（`:126`），
+`_admit` 把 `torch.Tensor.copy_` 换成一个只记录 `(dst, src)` 对的桩（`:141-147`），
+让 loader 自己算出它想写的那一小块，再逐对做形状/类型判定（`:165-167`），最后在
+`finally` 里把 `copy_` 换回去（`:161-162`）。真正落盘在 `:362-369`。
+
+**实测一：接受与拒绝的边界。** 每个用例都是全新目录、全新模型对象，改坏
+`model.safetensors` 里的一个张量后调一次 `load_model`。小模型 2 层，checkpoint 25 个
+张量、模型 19 个参数（qkv 与 gate_up 各把 3 个/2 个分片合并成 1 个参数，lm_head 与
+embed_tokens 共享存储时是 24 个张量）。
+
+| 改法 | 结果 | 实测证据 |
+| --- | --- | --- |
+| 原样 | 通过 | qkv `[128, 64]`，q/k/v 三段拼接逐位相等；gate_up、embed、lm_head、norm 逐位相等 |
+| `q_proj` 转 float16 | 通过 | 参数仍是 float32（`copy_` 做浮点族转换） |
+| 多一个 `model.bogus_extra.weight` | 通过 | 警告 `matches no parameter ... skipping it` |
+| 只留一个 shard 文件 + 空 `index.json` | 通过 | `index.json` 根本没被读，`glob` 到哪个文件就加载哪个 |
+| 两个 shard 文件里有同值重复 key | 通过 | 无警告，后写的同值覆盖 |
+| `q_proj` 换成转置方阵（64×64） | 通过 | 形状相同即放行，实际权重被静默转置 |
+| `q_proj` 换成 `[1, 1024]` | 拒绝 | `... has shape (1, 1024), but the destination is shape (64, 64), a shard view of ...` |
+| `q_proj` 换成 `[64, 32]` | 拒绝 | 同上，`the sizes differ at dimension(s) 1` |
+| `q_proj` 换成 1-D `[1024]` | 拒绝 | `it is 1-D but the destination is 2-D` |
+| `q_proj` 换成 int8 | 拒绝 | `which is not a floating-point weight ... copy_ would cast the integer codes themselves in` |
+| `q_proj` 换成 bool | 拒绝 | 与 int8 同一分支 |
+| `q_proj` 换成 float8_e4m3fn | 拒绝 | `a sub-byte floating-point *storage* format ... magnitudes up to ~448` |
+| ga 少 `q_proj` | 拒绝 | `received ['k', 'v'] but needs ['k', 'q', 'v']`，两层各报一条 |
+| 少 `gate_proj`（少 `up_proj` 同） | 拒绝 | `received ['1'] but needs ['0', '1']` |
+| 少整个第 2 层 | 拒绝 | `received [] but needs [...]`，证明"零 shard"不是警告 |
+| 少 `input_layernorm`（非 packed） | 拒绝 | `2 parameter(s) never arrived ... No loaded parameter shares their storage` |
+| 已有 `qkv_proj.weight`（哪怕值正确） | 拒绝 | `stores the already-fused projection 'qkv_proj', but this checkpoint format is loaded per shard` |
+| 全部改写成统一 `qkv_proj` 格式 | 拒绝 | 与上一行同一条错误：本加载器只认分片格式 |
+| 多出一层 `model.layers.2.*` | 拒绝 | `has no destination parameter ... the checkpoint declares a layer/module the model does not have` |
+| 两 shard 里同名 key 值不同 | 拒绝 | `appears in both ... target one destination slot`，报最大元素差 `1.07` |
+| tied 模型里 `lm_head.weight` 与 embed 不同 | 拒绝 | `both target the same storage because ... is a tied alias`，差 `0.083` |
+| 只有 `pytorch_model.bin` | 拒绝 | `FileNotFoundError: no *.safetensors found in ...` |
+| 空目录 | 拒绝（更早） | `Config` 的 `AutoConfig.from_pretrained` 先抛 `Unrecognized model`，加载器没跑到 |
+
+**实测二：拒绝发生在写盘的哪一侧。** 光是"拒绝了"不够——调用方拿到异常之后，手里那个模型
+对象是干净的还是脏的，决定了它能不能重试。对 19 个参数逐个做 int32 视图的逐位比较
+（`torch.equal` 在未初始化的 `torch.empty` 上会因为 NaN 误报，所以用视图比字节）：
+
+| 用例 | 拒绝类型 | 被改写的参数数（共 19） |
+| --- | --- | --- |
+| 少 `q_proj`（packed 不完整） | 第一阶段 | 0 |
+| 已有 `qkv_proj` key | 第一阶段 | 0 |
+| 多出一层 | 第一阶段 | 0 |
+| `q_proj` `[1, 1024]` | 第二阶段形状 | 6 |
+| 晚到的 `down_proj` `[1, 64]` | 第二阶段形状 | 6 |
+| `q_proj` int8 | 第二阶段类型 | 6 |
+| 两 shard 同名不同值 | 第二阶段 slot | 10 |
+| tied 模型 `lm_head` 冲突 | 第二阶段 tied 别名 | 2 |
+| 少 `input_layernorm` | 第二阶段之后（`:371-382`） | 10 |
+
+结论很具体：文档里"先规划、校验完再写"的说法只覆盖到第一阶段的三类拒绝；**形状、类型、
+重复 key、tied 别名这四类，以及最后那个"参数没到齐"的检查，都在已经写过若干参数之后才
+发生**。`_admit` 保证的是"这一个张量一个字节都没写"，不是"整个模型没被碰过"。异常抛出的
+那一刻，模型里是"一部分参数是 checkpoint 值、其余是 `torch.empty` 垃圾"的混合体——不能
+靠重试修好，只能丢掉这个模型对象重建。
+
+**这条口径抓不到什么。** (1) 全部用例都在 `tests/tiny_model.py` 的 2 层、128 词表小模型上
+（19 个参数、25 个张量），"先写哪些参数"取决于 safetensors 的 key 顺序与参数注册顺序，
+真实 0.6B 上的改写个数与顺序都会不同；(2) 只测了 safetensors：只有 `pytorch_model.bin`
+时被 `:245-246` 拒绝，但"一部分 bin、一部分 safetensors"的混合目录没测，那种目录里 bin
+里的张量会被当成"没到"；(3) 数值错乱抓不到——同形状的转置方阵实测直接加载成功，本节只
+证明了它发生，没有量化它对 logits 的影响；(4) 没有测 `tensor_parallel_size > 1`：分片
+偏移走的是各 Linear 自己的 `weight_loader`，`_admit` 的"loader 会 narrow 到目标形状"
+这个前提只在 tp=1 下验证过；(5) 没有跑推理：拒绝后残留的混合权重会让 logits 变成什么样，
+本节只数了被改写的参数个数；(6) 没有做跨文件哈希或 `index.json` 一致性校验——`index.json`
+被完全忽略，缺 shard 只能靠"参数没到"间接发现，同值重复 key 静默接受。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
