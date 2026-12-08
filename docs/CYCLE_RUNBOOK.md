@@ -9863,6 +9863,81 @@ runbook 对这 91 份只做了 **3** 次"提到文件名"、**1** 次"指到行"
 （`check_evidence.py` 更是 33 + 26 两处），**`gates/` 里的 91 份探针只有 1 处被指到行**，
 而**离线入口 `mini_vllm/llm.py` 的 8 行从来没有被引用过**。
 
+### 7.185 台账行"可读"只由 3 个条件判定：15 种篡改里放过 5 种，而 9 个提到台账的模块只有 3 个真的调它
+
+`scripts/ledger_integrity.py`（68 行）是全仓库唯一决定"一行台账还能不能用"的地方。
+它的文档串把动机写得很重——每个下游产物都从 `benchmarks/ledger/*.json` 重建，
+行被截断或手改就是**损坏**，而每个读者曾经都 `continue` 掉坏行，于是坏一行就让所有产物静默缩水。
+这一节量的是这条规则**边界到底在哪**：拿一行真台账复制到临时目录，做 15 种篡改，
+看哪些被拒、哪些被放过；再数一遍"谁真的在用这个模块"。
+
+**1）规则本身只有 3 条。**
+`_check`（`:32-49`）依次只问三件事：**能不能按 UTF-8 读出**（`:34`）、
+**`json.loads` 能不能解**（`:38`）、**解出来是不是 dict**（`:41`）
+且 **`run_id` 是非空字符串**（`:46`）。其它一概不看——不看字段完整、不看类型、不看数值。
+
+**2）15 种篡改：10 种被拒，5 种照样通过。**
+把最新一行（`235932`）复制成单文件目录，逐个改：
+
+被拒的 10 种：截断一半、尾部多一个逗号、顶层是 list（`[{...}]`）、`null`、
+缺 `run_id`、`run_id` 为空串、`run_id` 是整数 `123`、带 BOM、空文件、行尾多一段垃圾。
+
+通过的 5 种：**`run_id` 全是空格**（`"   "` 是非空字符串）、**文件名与 `run_id` 不一致**
+（`zzz.json` 里装 `235932`）、**两份文件同一个 `run_id`**（返回 2 行，不报错也不去重）、
+**多带任意键**（含行里自带的 `_path`）、以及**数值字段写成 `NaN`**。
+最后一条值得单独说：`json.loads` 默认接受 `NaN`/`Infinity` 这种非标准 JSON 字面量，
+所以 `"perf_index": NaN` 一路穿过 `_check`（`:46` 只查 `run_id`），到下游就是一个 `float('nan')`。
+
+**3）`_path` 会被行里的同名字段挤掉。**
+`load_entries`（`:51-62`）在每行上写 `entry["_path"] = path.name`（`:60`）。
+我构造的那一行自带 `"_path": "HACK"`，读回来是 `1.json`——**行里写的东西被静默覆盖**，
+方向是"文件路径赢"，不是"报冲突"。这本身没错，但它意味着 `_path` 不是可以信任的行字段。
+
+**4）文件名与 `run_id` 的对应关系是约定，不是检查。**
+真实台账 **1013** 行，`文件名 == run_id` **1013/1013** 全部成立。
+但第 2 条已经量过：把 `zzz.json` 里塞进 `235932` 也照样读得出来。
+也就是说这条对应关系**今天靠纪律维持、没有任何代码在守**，而 `_check` 手里明明有关键信息
+（`:32` 的 `path` 与 `:46` 的 `entry.get("run_id")` 同时可见），却没有比对过。
+
+**5）9 个模块提到台账，只有 3 个真的调用 `load_entries`。**
+按"提到 `benchmarks/ledger` 或 `ledger_dir`"数，非测试模块有 **9** 个：
+`gate_registry`、`make_dashboard`、`make_trend`、`check_release_state`、`prelease_publish`、
+`check_evidence`、`version_snapshot`、`record_ledger`、`make_live_cycles`。
+其中真正 `load_entries` 的只有 **3** 个：`scripts/gate_registry.py:172`、
+`benchmarks/make_dashboard.py:164`、`benchmarks/make_trend.py:33`。
+另外 6 个只在注释/文档串里点名它——最扎眼的是 `scripts/check_evidence.py`：
+它 **7** 处提到 `ledger_integrity`，其中 **6** 处是 `continue  # ledger_integrity.py owns unreadable rows`
+（`:694`、`:847`、`:1600`、`:1843`、`:1992`、`:2097`），
+而它**一次都没有 import 那个模块**。于是"不可读行由别人负责"这句话在 `check_evidence.py`
+单跑时是空的：没有别人。
+
+**6）`assert_intact` 有 0 个调用者。**
+它（`:65-68`）的文档串写着"Read-only preflight：返回行数，或在发布开始前抛错"，
+但全仓库 `grep assert_intact` 只命中它自己的定义。**一个专门为"发布前预检"写的函数，没有任何发布脚本调它**。
+
+**口径。** ①"篡改"是在临时目录里对**一行真台账的副本**做文本级修改，不改仓库里的任何文件；
+②"通过"指 `load_entries` 正常返回、不抛 `LedgerIntegrityError`，不代表下游能处理；
+③这 15 种是我手挑的，不是穷举，也不含竞态/半写场景；
+④"提到台账的模块"按 `benchmarks/ledger` 或 `ledger_dir` 的正则命中算，档本文档串也算；
+⑤"调用 `load_entries`"按源码里出现该函数名算，不追运行期是否被条件分支跳过；
+⑥`1013` 是本节跑探针时的台账行数，随每轮增长。
+
+**这条口径抓不到什么。**
+
+1. 第 2 条的 5 种"通过"我没有继续往下跑：`NaN` 的 `perf_index` 会不会被 `check_evidence.py`
+   或 `make_trend.py` 拒掉，本节**没测**。`ledger_integrity` 放过不等于整条链放过。
+2. 没有测**半写**（进程在 `write` 中途被杀）这种真实故障；我只复制了成品再改文本。
+3. 第 5 条的"9 个"是静态正则计数，`make_live_cycles.py` 其实只在文档串里描述台账、
+   真正读它的是浏览器里的 JS——把两者混在同一栏里数，是我这个口径的粗糙处。
+4. `assert_intact` 0 调用者只说明"没有 `.py` 调它"，`docs/` 里有没有让人手动跑它，本节没查。
+5. 第 4 条只核了"文件名 == `run_id`"这一种对应；`run_id` 与行内 `branch`/`gate_artifact` 的
+   一致性完全没碰（那是 `check_evidence.py` 的地盘）。
+6. 我没读 `tests/test_ledger_integrity.py` 的断言，所以"测试覆盖了哪些篡改"与本节这 15 种的重合度未知。
+
+一句话：这条规则只守"读得出来 + `run_id` 非空"两件事，**15 种篡改放过 5 种**
+（空格 id、文件名不符、重复 id、多余键、`NaN`），**9 个模块只有 3 个真在用它**，
+而 `check_evidence.py` 一边 6 次说"坏行归 `ledger_integrity` 管"、一边从没 import 过它。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
