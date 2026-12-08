@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "只读清点 69 份 comparison.json 的 perf_index 全集",
+  "id": "comparison-perf-index-distribution",
+  "measured": "min=0.8996  median=1.0076  max=1.1659；分位 0.990/0.994/0.997/1.002/1.008/1.014/1.028/1.053/1.079",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.174",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "perf_index 落在通过面 [1.03,∞) 的份数与真通过的关系",
+  "id": "comparison-perf-index-distribution-w2",
+  "measured": "≥1.03 共 19 份；其中 passed=True 仅 4 份（033005/082254/091641/172002）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.174",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "失败判据族的命中排序",
+  "id": "comparison-perf-index-distribution-w3",
+  "measured": "perf_index<1.03 50 次、baseline ttft_cv 25、rounds_not_consistent 23、decode_b1_regressed 15",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.174",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "高 perf 却未通过的 15 条的首判据构成",
+  "id": "comparison-perf-index-distribution-w4",
+  "measured": "14 条首判据是 *_cv>0.08，1 条是 003246 的 decode_b8_regressed",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.174",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "accuracy 是否曾成为拦阻项",
+  "id": "comparison-perf-index-distribution-w5",
+  "measured": "67 份为 (12,12)，2 份缺失，无一份因 accuracy 失败",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.174",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "rounds 与 duration 的分布",
+  "id": "comparison-perf-index-distribution-w6",
+  "measured": "rounds 全为 4；duration 中位 227.7 s，区间 177.5–248.3 s",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.174",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "版本条目与 comparison 记录的覆盖关系",
+  "id": "comparison-perf-index-distribution-w7",
+  "measured": "v008–v011 有对应 comparison，v001–v007 无；v003 的 1.2776 与 v002 的 1.1308 超过 max",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.174",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "既有 §7.173 是否已覆盖 comparison 的判据面",
+  "id": "comparison-perf-index-distribution-w8",
+  "measured": "§7.173 只统计 no_gate 的键面与 decision 写法，未涉及 comparison 的 perf_index 与判据族",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.173–§7.174",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]
