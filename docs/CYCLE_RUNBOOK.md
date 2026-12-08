@@ -7570,6 +7570,98 @@ logits 最大差是同一份权重下"归一化 vs 不归一化"的一次前向�
 (5) 没加载真实 HF Llama 权重，"形状能对上"只由 tiny 导出验证；(6) warning 的可见性依赖
 logging 配置，本节只确认它走 `logger.warning`，没验证 API server 下的 logger 去向。
 
+### 7.161 OpenAI 兼容 schema：pydantic 挡下 12 类越界，top_k 全放行，非字符串 content 拍平成 500
+
+`mini_vllm/server/protocol.py`（102 行）是唯一"对外契约"文件：六个 pydantic 模型定义
+`/v1/completions`、`/v1/chat/completions`、`/tokenize`、`/detokenize` 的 body 形状。
+§7.144 量的是引擎侧 `SamplingParams` 的校验，本节量的是它**前面**这一层：HTTP body 进 pydantic
+时被挡住什么、放过去什么，以及"放过去"的那部分由谁接手。两层之间的缝决定了畸形请求是
+400 还是 500。
+
+**静态面。** 所有模型都是 `model_config = {"extra": "allow"}`（`_LENIENT`，`:9`），即未知字段
+不报错、原样保留——注释写明这是为了兼容 OpenAI 客户端多发的 `presence_penalty`/`logit_bias`
+（`:7-8`）。`CompletionRequest`（`:12-30`）的 17 个字段里 9 个带 `Field` 约束；`ChatCompletionRequest`
+（`:55-76`）多一个 `max_completion_tokens` 与 `chat_template_kwargs`，另有
+`effective_max_tokens` 属性（`:78-80`）；`ChatMessage.text()`（`:40-52`）负责把 OpenAI 的
+`content`（字符串或 content-part 列表）拍平成文本；`Usage`（`:99-102`）三个字段全默认 0。
+
+**协议层：26 个边界值，12 个被挡、14 个放行。** 全部用 `CompletionRequest(prompt="hi", ...)` 喂：
+
+| 被挡下的（`ValidationError`） | 触发条件 |
+| --- | --- |
+| `max_tokens` 0、-1 | `ge=1` |
+| `temperature` -0.1、NaN | `ge=0.0`（NaN 与任何数比较都为假，所以落进 `greater_than_equal`） |
+| `top_p` 0.0、1.0001 | `gt=0.0, le=1.0` |
+| `min_tokens` -1 | `ge=0` |
+| `repetition_penalty` 0 | `gt=0.0` |
+| `seed` -1、`2**63` | `ge=0, le=2**63-1` |
+| `n` 0、9 | `ge=1, le=8` |
+
+放行的 14 个是：`max_tokens=1`、`temperature` 取 0.0 / 1e9 / `inf`、`top_p` 取 1.0 / 1e-9、
+`top_k` 取 -100 / 0 / 1e12 / `True`、`repetition_penalty=1e-9`、`seed=2**63-1`、`n=8`、
+`temperature=True`。两条要点：**`temperature` 没有上界**，`inf` 能过协议层；**`top_k` 一个约束
+都没有**（`:18` 是裸 `int = -1`），负值、0、万亿都合法。`bool` 也漏得进来——`top_k=True` 变成
+`1`、`temperature=True` 变成 `1.0`（pydantic 非严格模式把 `bool` 当 `int` 收下）。
+
+未知字段确实留着：`presence_penalty=0.5`、`logit_bias={"1": 1}`、`foo="bar"` 三个都进了
+`model_extra`，也出现在 `model_dump()` 里。`prompt` 的联合类型按分支报错：`prompt=123` 是
+`string_type`；`[1, "a"]` 报四条错（`str`、`list[str]`、`list[int]`、`list[list[int]]` 各一条）；
+`[1,2,3]` 与 `[[1,2],[3]]` 正常收下；`[]`、`[[]]`、`["a","b"]` 也合法。
+
+**第二层接手了什么。** 把协议层放行的值继续交给 `SamplingParams`（引擎侧，§7.144 量过它的
+21 处 raise）：
+
+| 协议层放行 | 引擎层结果 |
+| --- | --- |
+| `top_k=0` | 归一化成 -1 |
+| `top_k=-5` | `ValueError: top_k must be -1/0 (disabled) or a positive integer` |
+| `top_k=2**31-1` | 接受 |
+| `top_k=2**31` | `ValueError: top_k must be <= 2147483647 ... got 2147483648` |
+| `temperature=inf` | `ValueError: temperature must be finite, got inf` |
+| `max_tokens=1e9` | 接受 |
+| `seed=2**63-1` | 接受 |
+| `seed=2**63-1, n=8` | `check_seed_overflow` 抛 `seed + n - 1 must be <= 9223372036854775807` |
+
+也就是说 `top_k` 的**全部**语义校验都在第二层，`temperature` 的"是否有界"也有一半在第二层。
+`seed + n - 1` 的溢出只能在拿到 `n` 的地方查（`sampling_params.py:72-82`），协议层分别看两个
+字段都合法。
+
+**400 与 500 的分界。** `pydantic.ValidationError` 是 `ValueError` 的子类（实测
+`issubclass(ValidationError, ValueError)` 为 True），而 `api_server.py` 只有
+`@app.exception_handler(ValueError)` 一条 400 通道（`:711-713`，另有 `RequestValidationError`
+的专用 400 通道 `:728-733`）与一条 `@app.exception_handler(Exception)` 的 500 通道（`:719-724`）。
+所以上面 12 个 `ValidationError` 和引擎侧的每个 `ValueError` 都是 400。
+
+缝在 `ChatMessage.text()`。它的拍平规则是：`content=None` → `""`；字符串原样；part 列表里
+`type` 为 `None` 或 `"text"` 的取 `text`（缺省 `""`），type 不是 `"text"` 但只要带字符串 `text`
+也照收（`:50-51`）。实测 `"hi"` → `"hi"`、两个 text part → `"ab"`、`image_url` part → `""`、
+`{"type":"junk","text":"x"}` → `"x"`、`{"text":"no-type"}` → `"no-type"`、`{"type":"text"}` → `""`。
+但 `content` 的类型是 `list[dict[str, Any]]`，`text` 不校验类型：`[{"type":"text","text":123}]`
+能通过 pydantic，然后在 `"".join(parts)` 上抛
+`TypeError: sequence item 0: expected str instance, int found`。这个调用发生在
+`_apply_chat_template` 的第一行列表推导（`api_server.py:143`），在 try 之外，于是落到
+`Exception` 的 500 通道——同一份请求体，`["plain"]` 这种非法形状是 400，`text: 123` 这种
+"形状合法、内容非法"是 500。另外 `chat_template_kwargs` 里任何让 tokenizer 抛异常的东西都被
+`:150-156` 的 `except Exception: pass` 吞掉，回退成 `"role: content\n..."` 纯文本 transcript
+（实测 `user: ok` + 空 assistant 得到 `'user: ok\nassistant: \nassistant: '`）。
+
+**尺寸与默认值。** `effective_max_tokens` 是 `max_completion_tokens or max_tokens`：两者都给时
+取 `max_completion_tokens`（5 对 7 得 5），只给 `max_tokens` 得 7，都不给得 `None`——而
+`_build_sampling_params` 用 `raw_max_tokens or default_max_tokens`（`api_server.py:177-178`）
+把 `None` 换成服务端默认。`Usage` 三个字段默认全 0，实际响应里 `total_tokens` 由
+`prompt_tokens + completion_tokens` 现加（`api_server.py:473` 等处），不是 `Usage` 自己算的。
+
+**口径。** 纯 schema 层实测：pydantic v2 直接构造模型，未起 HTTP 服务、未接 tokenizer；`inf`/NaN
+用 `math.inf`/`math.nan` 传入。`_apply_chat_template` 的 TypeError 用 `tokenizer=None` 触发，
+只验证"拍平发生在 try 之外"，不代表真实 tokenizer 路径的全部行为。
+
+**这条口径抓不到什么。** (1) 没起 FastAPI 服务，400/500 的映射是根据三条 handler 的注册关系
+读出来的，没有抓真实响应体；(2) 没测 streaming 分支的错误形状（SSE 里的 `engine_error`）；
+(3) 没覆盖 `/v1/models`、`/health` 与鉴权中间件；(4) `ChatMessage.text()` 的图像/音频 part 只
+验证了"被丢弃"，没验证真实多模态模型该不该收；(5) 没测 `n>1` 时 `seed+j` 的实际重放一致性
+（§7.148 量过 seed 不变量）；(6) 没验证 `extra=allow` 在 `model_dump(exclude_unset=True)` 下的
+行为差异。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

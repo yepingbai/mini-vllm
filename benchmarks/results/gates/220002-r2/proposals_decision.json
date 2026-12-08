@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "220002-r2",
+  "id": "protocol-schema-400-500-split",
+  "note": "release-safety 记录：OpenAI 兼容 schema 的校验边界与 400/500 分界实测"
+ },
+ "filed": [
+  "protocol-schema-400-500-split",
+  "protocol-schema-400-500-split-w2",
+  "protocol-schema-400-500-split-w3",
+  "protocol-schema-400-500-split-w4",
+  "protocol-schema-400-500-split-w5",
+  "protocol-schema-400-500-split-w6",
+  "protocol-schema-400-500-split-w7",
+  "protocol-schema-400-500-split-w8"
+ ],
+ "record": "benchmarks/results/gates/220002-r2/proposals.json",
+ "refuted": [
+  "protocol-schema-400-500-split-w2",
+  "protocol-schema-400-500-split-w3",
+  "protocol-schema-400-500-split-w4",
+  "protocol-schema-400-500-split-w5",
+  "protocol-schema-400-500-split-w6",
+  "protocol-schema-400-500-split-w7",
+  "protocol-schema-400-500-split-w8"
+ ]
+}
