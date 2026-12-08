@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "174002-r2",
+  "id": "test-suite-weight-evidence-checker",
+  "note": "w1 独批：测试套件 63.3% 的行在测证据检查器，引擎仅 11.1%"
+ },
+ "filed": [
+  "test-suite-weight-evidence-checker",
+  "test-suite-weight-evidence-checker-w2",
+  "test-suite-weight-evidence-checker-w3",
+  "test-suite-weight-evidence-checker-w4",
+  "test-suite-weight-evidence-checker-w5",
+  "test-suite-weight-evidence-checker-w6",
+  "test-suite-weight-evidence-checker-w7",
+  "test-suite-weight-evidence-checker-w8"
+ ],
+ "record": "benchmarks/results/gates/174002-r2/proposals.json",
+ "refuted": [
+  "test-suite-weight-evidence-checker-w2",
+  "test-suite-weight-evidence-checker-w3",
+  "test-suite-weight-evidence-checker-w4",
+  "test-suite-weight-evidence-checker-w5",
+  "test-suite-weight-evidence-checker-w6",
+  "test-suite-weight-evidence-checker-w7",
+  "test-suite-weight-evidence-checker-w8"
+ ]
+}
