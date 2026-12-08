@@ -1,0 +1,9 @@
+{
+ "approved": {
+  "cycle": "104005",
+  "id": "gate-json-legacy-word",
+  "note": "TL 复核：只归档核对"
+ },
+ "record": ".orchestrator/proposals/104005/proposals.json",
+ "reviewed": 8
+}

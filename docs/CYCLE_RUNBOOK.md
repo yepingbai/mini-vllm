@@ -3431,6 +3431,34 @@ A18 是这条链上的门禁臂：`:2064` 逐轮重读 `gates/<run>/proposals_de
 5. 这段统计随代码增长会漂：每加一条臂，242 与 270 都会变，只有"一个号挂多个 slug"这个结构性问题不会自己消失。
 6. 我用的正则是宽松版（不要求 `add(rep, ...` 前缀），所以比严格匹配多认出两个 slug，说明连"一条结论一次 add"这个前提本身也有例外。
 
+### 7.93 30 份 `gate.json` 里有 2 份写着 `passed`：一个今天已经不存在的决策词
+
+886 个 gate 目录里，`no_gate.json` 有 809 份、`comparison.json` 69 份，而 `gate.json` 只有 30 份。这 30 份是另一代记录格式，逐份读下来：
+
+| 维度 | 实测 |
+| --- | --- |
+| 文件数 | 30 |
+| `decision` 取值 | `rejected` 28 份，`passed` 2 份 |
+| 键数 | 24 到 36 个，最常见 27 与 26 个 |
+| `perf_index` | 30 份都有，最低 `0.9738011237857664`，最高 `1.1659242746272722` |
+
+两个 `passed` 是 `082254` 与 `091641`，`perf_index` 分别是 `1.047965204985951` 与 `1.1659242746272722`，`passed` 都是 true。这两个 id 正好是 v009 与 v010 两个版本快照的来处——也就是说，当年"过门禁"这件事在记录里写成 `decision: passed`，与今天的词表不一致。
+
+今天的词表里没有 `passed` 这个决策：`docs/SCHEDULED_CYCLE_PROMPT.md:30` 只列 `accepted|rejected|timeout`，`scripts/record_ledger.py:326` 的 `choices` 有 5 个但仍不含 `passed`，`passed` 只作为**布尔字段**（门禁是否达标）出现，从不是决策值。所以老 `gate.json` 把"结论"写进了 `decision`，新格式把"结论"写进 `passed`、把"记账"写进 `decision`——同一对词，语义对调了。
+
+`gate.json` 在代码里仍有位置，但只是"替代品"身份：`scripts/check_evidence.py:201` 把 `no_gate.json` 与 `gate.json` 当二选一，两者都没有时报"gate dir has neither"；`:2133` 的 A18 说明里，门禁产物写成"`no_gate.json` 或 `gate.json`"；`:2247`、`:2281` 在校对 `changed_files` 时把 `comparison.json` 与 `gate.json` 一起当候选。没有一处把 `gate.json` 当主格式。
+
+30 份也解释了它为什么停用：`rejected` 的 28 份里有大量 `perf_index` 低于 1 的负结果（最低 `0.9738011237857664`），这些轮次后来改用 `no_gate.json` 记录——那个格式只记"没烧门禁"，不假装有一个统一的门禁判决。
+
+这条口径抓不到什么：
+
+1. 30 份是"文件还在"的数量，早年被删或从未落盘的门禁产物不在其中，所以不能说"只有 30 轮烧过门禁"。
+2. `decision` 只统计了两个值，我没有核对是否存在第三、第四种写法（键数从 24 到 36，字段集合本身就不统一）。
+3. `passed` 与 v009/v010 的对应是我按 run id 对上的，没有去读这两份 `gate.json` 里的 `candidate_sha` 与版本 manifest 的 sha 是否一致。
+4. `perf_index` 的最值只说明这 30 份记录的范围，不能当历史最好/最差成绩——未记录进 `gate.json` 的轮次不在样本内。
+5. `gate.json` 由哪一代脚本写出，我没有从 git 历史里定位；这里只根据字段形状判断它是旧格式。
+6. 我数了键的个数，没有逐份列出哪些键是这 30 份独有、哪些已被 `no_gate.json` 吸收。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
