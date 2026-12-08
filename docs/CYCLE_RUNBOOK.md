@@ -10437,6 +10437,20 @@ body.effective_max_tokens if isinstance(body, ChatCompletionRequest) else body.m
 
 **这条口径抓不到什么。** (1) 计时抖动不小：62400 行在两次测量里分别是 3.85 ms 与 4.66 ms，25% 的差距与"8 比 4 快"的幅度同量级，256 MB 那组的结论只能算方向性；(2) 没有测 151936 行的真实 LM head（622 MB），所以"注释里的 8→4 是错的"不成立——注释那段很可能对 622 MB 是对的，本节只指出门槛按元素数一刀切会在中间尺寸切错；(3) 面板等价的 `0.0` 是 fp32 下的逐位相等，fp16/bf16 上 `bmm` 与 `gemm` 的累加顺序不同，未必还逐位一致；(4) 没有验证 `cache` 参数（`_linear(x, w, cache=...)`）的 `data_ptr` 复用逻辑，本节全部走 `cache=None`；(5) prefill 实验用的是假的 `cu_seqlens_q`，没有覆盖跨块（一条序列被切成多个 chunk）时 `[1:] - 1` 是否仍指向该序列最后一个 token；(6) 本节没有提出任何改动，也没有跑门禁——它只是记录这条快路的边界条件。
 
+### 7.196 `Context` 是模块级单实例且没有"未设置"哨兵：忘了 `set_context` 时 `get_context()` 静默返回默认值，LM head 会把 12 行当成 12 条 decode 序列
+
+`mini_vllm/utils/context.py` 81 行，做一件事：模型层不接元数据参数，调度步在 forward 前把批布局写进一个**模块全局**，forward 后再清掉。`Context` 是 `@dataclass(slots=True)`（`:13-42`），11 个字段全有默认值：`is_prefill=False`、`cu_seqlens_q/k=None`、`max_seqlen_q/k=0`、`slot_mapping=None`、`context_lens=None`、`block_tables=None`、`mirror_index=None`、`mirror_rows=None`、`decode_memo=None`。`_CONTEXT = Context()`（`:45`）在 import 期就建好，所以 `get_context()`（`:48-49`）**永远不返回 `None`**，连调两次返回同一个对象。
+
+这就意味着"没人设置"和"设置成空"在类型上无法区分。实测：全新进程里 `get_context()` 的字段是 `False/None/None/None/None`；此时调用 `ParallelLMHead(1024, 64)` 的 forward 喂 12 行输入，返回的是 `[12, 1024]`——因为 `is_prefill` 为假，`embed_head.py:66-69` 的"只取每条序列最后一个 token"整段跳过，12 行被当成 12 条各 1 token 的 decode 序列。把同一个输入用 `set_context(True, cu_seqlens_q=torch.tensor([0,3,7,12]))` 标成 prefill 之后再跑，输出才是 `[3, 1024]`。两次都没有任何异常或告警，形状差了 4 倍。
+
+`set_context`（`:52-77`）用 `global _CONTEXT` 重新绑定一个**新的** `Context`，不是逐字段赋值：每次调用后 `id()` 都变，实测 `get_context() is old_context` 为假。这条设计直接支撑了 `decode_memo` 的"步内有效"论证（`attention.py:240` 的注释、`context.py:38-42` 的注释都靠它）——memo 挂在对象上，对象一换 memo 自然作废，不需要任何显式清空。`reset_context()`（`:79-81`）同样是重新绑定一个默认 `Context`，实测调用后 `is_prefill` 回到 `False`、`cu_seqlens_q` 回到 `None`。
+
+调用面很窄：整个包只有 `engine/model_runner.py` 一个文件碰它，3 处 `set_context`（`:518`、`:552`、`:790`）配 2 处 `reset_context`（`:767`、`:803`）。`:518` 与 `:552` 是同一函数里的 prefill / decode 两条分支，共用末尾 `:767` 那一次 reset；`:790` 在 `capture_cudagraph` 的 batch-size 循环里，每轮配一次 `:803` 的 reset。也就是说 reset 数是 2 而不是 3，靠的是"两条分支互斥"这个结构事实，而不是一对一的配对记账。
+
+**口径。** ①字段清单取自 `dataclass` 定义，默认值用 `Context()` 直接打印；②"没 set 时的行为"在全新 import 的进程里做，先调 `get_context()` 再调 `ParallelLMHead(1024, 64)(torch.randn(12, 64))`，不预设任何上下文；③"prefill 对照"用 `set_context(True, cu_seqlens_q=tensor([0,3,7,12]))`，挑行逻辑与 §7.195 同一个入口；④对象身份用 `is` 比较，`id()` 变化用于确认 `set_context` 是重新绑定而非原地写字段；⑤调用点数用 `grep -rn set_context\|reset_context mini_vllm/ --include=*.py` 数，行号即 `model_runner.py` 里的位置；⑥`slots=True` 的 `Context` 不能塞未声明属性，本节没有构造"多一个字段"的实验。
+
+**这条口径抓不到什么。** (1) 没有跑真实的引擎步，所以"`is_prefill` 未设置时下游会怎样"只在 LM head 一处复现，attention 的 `block_tables=None` 路径（`attention.py:279` 会抛 `TypeError`）没有单独测；(2) 单实例意味着同进程两个引擎会互相覆盖上下文，本节只指出这个结构，没有构造双引擎并发；(3) 没有测多线程：`_CONTEXT` 是普通全局而不是 `threading.local` 或 `contextvars`，两个线程各跑一步会互相污染，但本节没有写并发实验；(4) `capture_cudagraph` 的 3 处 set 里 `:790` 只在 CUDA 路径可达，CPU 上永远不执行，本节没有在 GPU 上验证那条配对；(5) 没有量"忘记 reset"的实际后果——`reset_context` 缺失时下一次 `set_context` 同样会覆盖，所以漏调可能完全无害，本节没有给出反例；(6) 11 个字段的类型标注没有被校验，塞错 dtype（例如 `cu_seqlens_q` 传 list）只会在下游某处报错，本节没有逐个试探。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
