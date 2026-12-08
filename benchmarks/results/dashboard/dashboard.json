@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-08T09:20:49+0800",
+ "generated_at": "2026-12-08T09:35:19+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "56c38945",
-  "head_subject": "release(091002): 归档 ledger 行与 no_gate 记录（release-safety）"
+  "head_sha": "945a8ea2",
+  "head_subject": "fix(092002-r2): 修 7.85 表格单元格里的竖线（A308）"
  },
  "summary": {
-  "cycles": 915,
+  "cycles": 916,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -10991,6 +10991,18 @@
    "n": 915,
    "run_id": "092002-r2",
    "created_at": "2026-12-08T09:20:47+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 916,
+   "run_id": "093001-r2",
+   "created_at": "2026-12-08T09:35:16+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

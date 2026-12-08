@@ -3206,6 +3206,53 @@ ledger 行与提交是两套账：一行 ledger 由 `record_ledger.py` 写，提
 3. 这次普查的对象是手册自身，不构成任何关于引擎、门禁或产物的结论；它唯一能支持的说法是"这份日志的结构在最近 11 节发生了变化"。
 4. 顺序缺陷只在编号层面被检出：如果某两节内容被互换但编号仍递增，本节看不出来。
 
+### 7.86 门禁只在"要求"里是 8 线程：四条改线程的路径、四套环境变量，和归档里唯一一份写着 16 的 env.json
+
+8 线程是门禁的常量：`comparison.json` 的 `config.threads` 在 69 个门禁目录里全是 8，一个例外都没有（§7.57 量过这个字段）。但**进程实际开了几个线程**，归档里没有任何结构化字段记下来。这一节把仓库里改线程的四个入口逐行量一遍，并用实测证明："写了 8" 与 "跑在 8" 之间隔着三套环境变量和一次 import 顺序。
+
+**1）归档里所有与线程数有关的记录，全量。**
+
+| 位置 | 字段 | 值 | 份数 |
+| --- | --- | --- | --- |
+| `benchmarks/results/env.json` | `threads` | torch 16、interop 1、OMP 未设、MKL 未设 | 1 |
+| `benchmarks/results/env.json` | `cpus` | 逻辑 32、亲和 32、物理 16 | 1 |
+| `benchmarks/results/hw.json` | `torch_threads` | 16 | 1 |
+| `gates/*/comparison.json` | `config.threads` | 8 | 69 |
+| 嵌套与改名的 comparison 变体 | `config.threads` | 8 | 12 |
+| `gates/*/accuracy.json` | 无任何线程键（共 17 键） | — | 122 |
+| `gates/*/*.run.json` | 文件不存在 | — | 0 |
+
+合计 **81 个文件**写下 `config.threads` = 8（69 个门禁目录根 + 5 个嵌套在 `aa` 子目录里的 + 7 个改名的 `comparison_attempt1/attempt2/precommit_dirty`、`attempt-1-comparison`、`endpoint_ab.comparison`），无一个非 8。计数口径：`benchmarks/results` 下 2641 个 JSON 全部解析，只统计**键名或末级键名**含 `thread` 的字段，再加上 `omp`/`mkl` 两个短键；结果 126 个文件命中，除上表外全是人工探针（如 `071007/b8_gemm_ceiling.json` 的 `head_thread_scaling`、`082007` 与 `083004` 的 `threads_seen`）。880 个 gate 目录里 238 个 `.log`、2600 个 JSON，**没有一份 `*.run.json`**——那是 `bench_gate.py` 自己产物的固定文件名（`run_gate.py:469` 用日志名换后缀），一个都没进归档。
+
+两处反证值得并排看：唯一的 `env.json`（`2026-11-29T21:42:55+0800`）与 `hw.json` 都写 **16**，而门禁要求的是 8；两份文件都不是门禁产物，是压测脚本与硬件探针各自在 torch 默认值下的快照。**能查到"机器平时是 16"，查不到"门禁这几次是 8"。**
+
+**2）四条路径，四个不同的变量集合。**
+
+- **库内只有一处。** `mini_vllm/platform.py:62 prefill_threads()` 算宽池（32 逻辑核的主机上返回 24，见 `:112-113` 的 `physical * 3 // 2` 与 24 上限），`MINI_VLLM_PREFILL_THREADS` 在 `:104` 只覆盖宽池。真正调用 `torch.set_num_threads` 的只有 `mini_vllm/engine/model_runner.py:718`（放宽）与 `:722`（`finally` 里恢复），且只在 `target > configured` 时才动。**`mini_vllm/` 目录内 0 处设置 `OMP_NUM_THREADS`/`MKL_NUM_THREADS`。**
+- **门禁服务端（`bench_gate.py`）四套变量。** `:55-58` 依次设 `OMP_NUM_THREADS`、`MKL_NUM_THREADS`、`OPENBLAS_NUM_THREADS`、`NUMEXPR_NUM_THREADS`，都在 `:63 import torch` 之前，顺序是对的；`main()` 的 `:298-299` 再设 torch 池（intra 8、interop 1）。它其实**准备了一份能自证的记录**——`:351-354` 的 `config` 里有 `threads`、`omp`、`mkl`、`interop`——但 `:318-321` 在 `--serve` 分支里 `return`，整段 payload 组装与落盘（`:334 payload = {` 之后、`:366` 才写盘）全被跳过，而 `run_gate.py:474` **每一轮门禁都带 `--serve`**。所以这份记录从未被写出来：归档里 `config.omp`/`config.mkl` 命中 0 次。
+- **精度校验（`check_accuracy.py`）两套变量。** `:42-43` 只设 OMP 与 MKL（**没有** OPENBLAS、NUMEXPR，与门禁服务端不同），同样在 `:48 import torch` 之前；`:96-97` 设 intra 8、interop 1。它的 payload（`:163-182`，17 键）里**一个线程字段都没有**，12/12 的判定因此不携带任何线程证据。
+- **压测脚本（`bench_cpu.py`）零套变量。** 全文件**不设**任何一个线程环境变量；`main()` 只在 `--threads` 非 0 时调 `torch.set_num_threads`（该参数默认 0，即"用 torch 默认"，`:1243`），`:1272` 把 interop 压到 1 且有 `try/except`（进程内二次调用会抛 `RuntimeError`）。它只在 **S9 的子进程**上补环境变量：`:1069-1071` 给 `python -m mini_vllm` 服务端塞 OMP/MKL——那是唯一"父进程把线程数传下去"的地方，且只传两个变量。它自己保存/恢复 torch 池的两处是 `:845` 与 `:856`（`scenario_threads` 扫 8/16/32）。
+- **golden 生成器（`make_golden.py`）用 setdefault。** `:108-109` 是 `setdefault`，所以**外部 shell 的值优先**；`:118` 再按 `--threads` 设 torch 池。同一个数字有两个主人，且不是同一优先级。
+
+汇总成四个数：**`torch.set_num_threads` 共 8 个调用点、分布在 5 个文件**，其中库内 2 个（同一对放宽+恢复），3 个入口各 1 个、1 个压测脚本 3 个；`set_num_interop_threads(1)` 3 个调用点，只有 `bench_cpu.py:1272` 包了 `try/except`；环境变量集合大小依次是 4 / 2 / 0 / 2（setdefault）；归档里记录实测线程数的字段 **0 个**。
+
+**3）实测优先级：环境变量只在 import 之前有效，`set_num_threads` 永远赢。**
+
+| 场景 | 观测 |
+| --- | --- |
+| 什么都不设 | intra 16、interop 32 |
+| 设 OMP 4 再 import torch | intra 4 |
+| 设 OMP 4 再 `set_num_threads(8)` | intra 8（覆盖环境变量） |
+| import 之后再改 `os.environ` | intra 仍是 16（完全不生效） |
+| `prefill_threads()` / `wide=False` / 配置 0 | 24 / 16 / 1 |
+
+四行一次性的解释器实测，与 `tests/test_prefill_threads.py:72-78` 的断言（24、4、24、12）互相印证：**宽池 24 与窄池 16 都在同一进程里、由形状触发切换**（`model_runner.py:651 wide_prefill_applies`）。第 4 行是这一节的重点——凡是把环境变量放在 import 之后设置的写法都是空操作；仓库里三个入口恰好都写对了（`bench_gate.py:55` 在 `:63` 之前、`check_accuracy.py:42` 在 `:48` 之前、`make_golden.py:108` 在 `:113` 之前），**但没有任何测试守着这个顺序**。
+
+`tests/` 里只有 2 个文件碰线程：`tests/test_prefill_threads.py`（8 个用例，覆盖宽/窄、上限、env 覆盖、恢复）与 `tests/test_benchmarks.py`（`:263` 断言 `env.json` 有 `threads` 键、`:272` 断言 `threads.torch >= 1`）。后者对 `OMP_NUM_THREADS` 为 `null` 完全无感——今天那份真实 `env.json` 就是 `null`。`tests/test_make_report.py:63` 的夹具更把 `OMP_NUM_THREADS` 写成 `"16"`，所以 `make_report.py:644` 那条 `OMP=未设置` 分支**在测试里从没跑到过**，而它正是真实归档会走的分支。
+
+**这条口径抓不到什么**：(1) 全文只量"设置点"与"记录字段"，门禁进程在测量瞬间的 `torch.get_num_threads()` 从未被采样，所以"这一轮真跑在 8"是**从代码推的**，不是从产物读的；(2) 一次门禁里宽池被打开过几次、每次持续多久，归档无字段，只有 `082007`/`083004` 两个人工探针文件的 `n_threads_moved_since_last` 是例外，那不是门禁产物；(3) 上面的优先级表是 5 次单行解释器观测，没有做 profiler 级线程数采样，也没验证 OMP 池与 torch 池在 8 线程下是否真的一一对应（两者是同一份 OpenMP 运行时，但本轮没有取线程名/亲和性证据）；(4) `env.json` 全归档只有 1 份、且早于所有最近门禁，所以"历史上每轮跑几线程"这个问题用归档回答不了；(5) 未覆盖 GPU 路径（`device=cuda` 时 `torch.set_num_threads` 的意义不同）与 `MINI_VLLM_COMPILE` 打开后的编译线程，那属于另一条口径。
+
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
