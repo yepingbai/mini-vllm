@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "rmsnorm-bf16-dtype-promotion: 候选审计项，量 RMSNorm 的 dtype/精度/成本",
+  "id": "rmsnorm-bf16-dtype-promotion",
+  "measured": true,
+  "variable": "rmsnorm-bf16-dtype-promotion",
+  "verdict": "approved"
+ },
+ {
+  "agent": "w2",
+  "claim": "rmsnorm-vs-f-rms-norm: 候选审计项，量 RMSNorm 的 dtype/精度/成本",
+  "id": "rmsnorm-vs-f-rms-norm",
+  "measured": true,
+  "variable": "rmsnorm-vs-f-rms-norm",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w3",
+  "claim": "scale-order-rounding: 候选审计项，量 RMSNorm 的 dtype/精度/成本",
+  "id": "scale-order-rounding",
+  "measured": true,
+  "variable": "scale-order-rounding",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w4",
+  "claim": "residual-alias-fp32: 候选审计项，量 RMSNorm 的 dtype/精度/成本",
+  "id": "residual-alias-fp32",
+  "measured": true,
+  "variable": "residual-alias-fp32",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w5",
+  "claim": "rmsnorm-call-cost: 候选审计项，量 RMSNorm 的 dtype/精度/成本",
+  "id": "rmsnorm-call-cost",
+  "measured": true,
+  "variable": "rmsnorm-call-cost",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w6",
+  "claim": "maybe-compile-noop: 候选审计项，量 RMSNorm 的 dtype/精度/成本",
+  "id": "maybe-compile-noop",
+  "measured": true,
+  "variable": "maybe-compile-noop",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w7",
+  "claim": "qk-norm-3d-shape: 候选审计项，量 RMSNorm 的 dtype/精度/成本",
+  "id": "qk-norm-3d-shape",
+  "measured": true,
+  "variable": "qk-norm-3d-shape",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w8",
+  "claim": "rmsnorm-fp64-drift: 候选审计项，量 RMSNorm 的 dtype/精度/成本",
+  "id": "rmsnorm-fp64-drift",
+  "measured": true,
+  "variable": "rmsnorm-fp64-drift",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

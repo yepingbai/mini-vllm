@@ -10384,6 +10384,37 @@ body.effective_max_tokens if isinstance(body, ChatCompletionRequest) else body.m
 
 **这条口径抓不到什么。** (1) 名字计数会把不同对象的同名字段叠在一起——`model` 的 29 次里大半是 `config.model` 与 `tokenizer.model`，真正读请求体 `body.model` 的只有 `api_server.py:427`、`:580` 两处；(2) 只统计属性访问，`model_dump()`、`dict(body)`、`getattr(body, name)` 这类动态读取完全落在网外，本仓当前没有这种写法，但换一处就会让"0 次"失真；(3) `extra="allow"` 让未知字段既不报错也不进模型字段表，所以这张 21 行的表**不是** OpenAI 协议的完整面，只是本仓愿意建模的那部分；(4) 本节不判断"字段被读了"是否等于"字段生效"——`top_k = -1` 这类哨兵值读进去之后走哪条分支没有验证；(5) 没有量 `CompletionRequest` 与 `ChatCompletionRequest` 两份 16/18 字段表的漂移会不会导致同一个客户端参数在两条端点上行为不同，只指出了 `max_completion_tokens` 这一处别名差异；(6) 服务的真实行为依赖 pydantic 校验失败时的 422 文案，本节只读了模型定义，没有发请求去对状态码。
 
+### 7.193 `RMSNorm` 在 bf16 输入下返回 fp32：`out.to(orig_dtype) * weight` 的乘法把输出又抬回 fp32，残差流却是 bf16
+
+`mini_vllm/layers/layernorm.py` 只有 56 行、1 个类 4 个方法，全文没有被任何一节拆开过。它的两条前向在数学上都对，但**返回的 dtype 不守恒**：
+
+```
+orig_dtype = x.dtype
+xf = x if orig_dtype is _f32 else x.float()      # :29
+out = self._norm(xf)                             # :30
+if out.dtype is not orig_dtype: out = out.to(orig_dtype)   # :31-32
+return out * self.weight                          # :33
+```
+
+`self.weight` 是 `nn.Parameter(torch.ones(hidden_size))`（`:21`），建出来是 fp32 且加载权重后仍是 fp32；`out` 刚被转回 bf16，`bf16 * fp32` 走 type promotion 又变回 **fp32**。用 `hidden_size=1024`、512 行输入实测：
+
+| 输入 dtype | 返回 `hidden_states` | 返回 `residual` | 与 `float64` 参考的最大差 |
+| --- | --- | --- | --- |
+| fp32 | fp32 | fp32 | 7.2e-07 |
+| bf16 | **fp32** | bf16 | 2.9e-02（对 fp32 结果再转 bf16 的差） |
+
+fp32 那条是干净的：`add_rms_forward(x, residual)` 与 `torch.nn.functional.rms_norm(x+residual, (1024,), weight, 1e-6)` 逐位相等（最大差 `0.0`），与 float64 手算差 7.2e-07——`eps` 放在 `rsqrt` 里面的写法（`:12-14` 的 `x * rsqrt(mean(x²)+eps)`）和 PyTorch 原生算子一致。
+
+bf16 那条有两个独立后果。**其一，乘法顺序是"先转回 bf16 再乘"**，等于先把归一化结果舍入到 8 位尾数再乘权重：把同一次归一化分别按"转 bf16 后乘"和"乘完再转 bf16"算出来，524288 个元素里有 **183791** 个不相等（35%），最大差 3.1e-02。**其二，返回值的 dtype 与残差流分叉**：`add_rms_forward` 返回 `(fp32, bf16)`，下一层 `x.float() + residual.float()`（`:42`）还能算，但 `qwen3.py:126` 那条无残差分支 `hidden_states, residual = ln(hidden_states), hidden_states` 会把 fp32 输出与 bf16 残差配成一对，之后每一层都要多做一次 fp32 提升。合起来就是"bf16 权重下算力省了，激活的显存没省"。
+
+这条路径在当前归档里跑不到：`enforce_eager=True` 的 CPU 路径上 `qwen3` 只用 fp32（B8 的 `dtype` 是 float32），`hw.json` 里 `bf16_emulated` 为 true 只是说 CPU 上模拟 bf16 的 matmul 很慢，bench 并没有真的用 bf16 跑模型。所以这是"代码里存在、门禁测不到"的一类。
+
+成本侧：512×1024 fp32 上 `add_rms_forward` 单次 **133.8 µs**（200 次平均，三次重复 134.6/133.4/133.8），同样计算用 `F.rms_norm(x+residual, ...)` 是 **119.0 µs**，差约 12%——多出来的是 `pow(2).mean(-1)` 两步临时量（`:13`）与 `out.to()` 判断，而不是算法本身。
+
+**口径。** ①形状固定 `[512, 1024]`、`weight` 用 `normal(1.0, 0.02)` 初始化、`eps=1e-6`，随机种子 0；②"与 float64 参考的最大差"指把同一份输入提升到 float64 手算归一化再乘权重、最后与实现比；③bf16 那一行用 `x.bfloat16()` 与 `residual.bfloat16()` 输入，比较对象是"fp32 结果再转 bf16"；④"乘法顺序"实验直接用模块内部的 `_norm`（`:12`）取 fp32 归一化结果，两条支路只有转换时机不同；⑤计时在 16 线程 CPU 上单进程跑 200 次取平均、重复 3 轮，含 python 调用开销，不区分 `maybe_compile` 是否生效（`compile_enabled()` 为假时 `@maybe_compile` 原样返回函数，`platform.py:124-139`）；⑥3D 输入（`[64, 8, 128]` 的 q/k norm 形状）能正常返回 `[64, 8, 128]`，`mean(dim=-1)` 对最后一维生效。
+
+**这条口径抓不到什么。** (1) 没有跑真正的 bf16 模型前向，所以"fp32 激活多吃多少显存"只是推理，本节没量字节数；(2) 133.8 与 119.0 的差在 `torch.compile` 打开时可能完全消失，本节只测了 eager；(3) 没有验证"bf16 下返回 fp32"是否被下游某处当成契约（例如 KV 写入或 `torch.empty` 复用缓冲时假设 dtype 一致），只确认了算术上还能跑；(4) 0.03125 这个最大差是单个元素的极端值，没有统计误差分布，不能据此断言 bf16 精度不达标；(5) 没有测 `weight` 若为 bf16 参数（模型 `.to(bfloat16)` 之后）时输出会变回 bf16——这条分支本节未构造；(6) `_norm` 与 `F.rms_norm` 逐位相等的结论只在 512×1024、fp32、这一份 CPU 环境中成立，其他 shape 上归约顺序不同可能不再逐位一致。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
