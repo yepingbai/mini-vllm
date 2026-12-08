@@ -3070,6 +3070,53 @@ ledger 行与提交是两套账：一行 ledger 由 `record_ledger.py` 写，提
 4. A298 已经管了另一件事：同一个变量在不同站点的回落值是否一致。本节数的是文档、测试、产物三处的覆盖，
    与回落值口径不重叠，两边都通过也不代表环境面就被钉住了。
 
+### 7.83 34 个引擎模块、5983 行：4 个空包标记、7 个模块没有任何测试直接 import、433 个测试文件里只有 75 个碰过引擎
+
+`mini_vllm/` 是唯一不能改的部分（本仓库只允许改 docs/artifacts），所以"它到底有多大、被谁引用"值得单独数一次。
+按 `mini_vllm/**/*.py` 逐个解析 AST 统计 import 边，再把 import 方按目录拆开，得到下面这组数。
+
+| 项 | 值 |
+| --- | --- |
+| `mini_vllm/` 下的 `.py` 文件数 | 34 |
+| 总行数 | 5983 |
+| `__init__.py` 为 0 行的包标记 | 4（`engine`、`layers`、`server`、`utils`） |
+| 最大的 5 个文件（行数） | `engine/model_runner.py` 812、`server/api_server.py` 735、`engine/async_engine.py` 519、`layers/attention.py` 418、`utils/loader.py` 389 |
+| 最大 5 个文件占总行数 | 2873 / 5983 |
+| `tests/` 下 `.py` 文件数 | 433 |
+| 其中直接 import 过任一 `mini_vllm.*` 模块的文件数 | 75 |
+| `scripts/` 下 `.py` 文件数 / 其中 import 引擎的 | 10 / 0 |
+| `benchmarks/` 下 `.py` 文件数 / 其中 import 引擎的 | 101 / 45 |
+| `examples/` 下 `.py` 文件数 / 其中 import 引擎的 | 2 / 1 |
+| 没有任何测试文件直接 import 的模块 | 7（`__main__`、`engine/llm_engine`、`layers/activation`、`layers/layernorm`、`layers/rotary_embedding`、`models/llama`、`server/cli`） |
+
+7 个"没被测试直接 import"的模块里有 5 个是被别的模块间接带进来的：`engine/llm_engine` 由 `engine/async_engine` 拉起，
+`layers/activation`、`layers/layernorm`、`layers/rotary_embedding` 由 `layers/attention` 与模型定义拉起，
+`server/cli` 由 `__main__` 拉起。真正只有入口才碰得到的是 `__main__.py`：全文件 8 行，只做一件事——
+把 `python -m mini_vllm <command>` 转给 `mini_vllm.server.cli.main`。
+
+另一个容易误读的比例是 75 / 433：多数测试文件根本不 import 引擎，它们测的是脚本行为、文档一致性、归档产物形状；
+引擎侧的白盒测试集中在 75 个文件里，最大宗的入口是 `mini_vllm` 顶层包、`mini_vllm.engine` 与 `mini_vllm.layers`。
+
+**计数规则**：
+
+1. "模块"按文件算，一个 `.py` 一个模块，`__init__.py` 也算；34 这个数用 `rglob("*.py")` 得到，不含 `__pycache__`。
+2. "直接 import"只认该文件自身 AST 里的 `import` / `from ... import`，不追传递依赖；所以"没被 import"
+   与"没被执行"是两件事。
+3. import 方按顶层目录拆开统计，`benchmarks/` 的 101 个文件里包含归档门禁脚本（`benchmarks/results/gates/*/*.py`），
+   它们属于不可变证据，也一并计数，但没有任何一个 import 引擎。
+4. 空包标记只数 0 行的 `__init__.py`；`mini_vllm/__init__.py` 有 18 行导出，`models/__init__.py` 有 25 行模型注册，都不算空。
+
+**这条口径抓不到什么**：
+
+1. "没有被测试直接 import"不等于没有覆盖：`layers/layernorm` 之类的模块被 `attention` 与模型定义间接调用，
+   走的是端到端用例，删掉它一样会让 4490 个用例变红；只有 `__main__.py` 是纯入口。
+2. 行数不是工作量也不是风险：`server/api_server.py` 的 735 行里大头是路由与协议适配，而 `platform.py` 只有 267 行
+   却握着 6 个吞吐开关（见 §7.82），按行数排优先级会把它排到很后面。
+3. 433 与 75 的差额不能读成"358 个测试与引擎无关"：很多测试通过 `benchmarks/` 的入口脚本间接驱动引擎，
+   第 2 条规则已经把这类间接路径排除在计数之外。
+4. 本轮只数静态 import 边，没有统计运行时真正加载了哪些模块；可选后端（`MINI_VLLM_ATTN`、`MINI_VLLM_COMPILE`）
+   决定的分支在这张表里完全看不出来。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
