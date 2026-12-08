@@ -6237,6 +6237,47 @@ cases、floors、阈值——全是"怎么跑"。决定结果的另一组参数�
 
 **这条口径抓不到什么**：(1) 本节直接构造 `SamplingParams`，没有走 HTTP 层，所以"哪个异常真的会变成 400"是读代码得出的（`ValueError` 映射），没有起服务实测。(2) 只验"抛不抛/抛哪类"，没验消息文本是否点名字段——21 处消息里本节只抽查了 `stop_token_ids` 一条。(3) `top_k` 的 int32 上限（`_MAX_TOP_K` = 2^31-1）与 `ModelRunner.prepare_sample` 的真实溢出点之间只查了常量相等，没有把张量构造跑一遍。(4) `stop` 的 4 条上限、`stop_token_ids` 的 128 条上限只测了"超一条被拒"，没测性能主张里那三个纳秒级扫描（`:21-33` 注释给的 8.5 ms/token 等数字是作者当时量的，本节未复现）。(5) `ignore_eos`、`skip_special_tokens` 两个无校验字段没测行为，只报告了"无校验"。(6) 本节不判断这些校验该不该更严（比如 `stop_token_ids` 该不该拒绝负数），只报告现状。
 
+### 7.145 异步引擎 519 行里有 9 个公开入口、2 个 fatal 置位点、3 个守卫：注入一次 forward 异常后，3 个协程里 2 个立刻拒答，`shutdown` 与 3 个属性 3 个同步方法照常工作
+
+`mini_vllm/engine/async_engine.py` 是引擎唯一的并发外壳：一个工作线程跑 `LLMEngine`，一个 event loop 逐请求投递。它的失败模型是"**一次就行**"——工作线程里任何未捕获的异常都把它钉进 `_fatal`，之后所有新请求被拒，而不是只坏掉那一条。本节用 tiny 模型起真引擎，故意让 `step` 抛一次异常，把公开面逐个点一遍。
+
+| 口径 | 数量 |
+| --- | ---: |
+| 文件行数 | 519 |
+| 类 | 2（`_ActiveRequest` `:27`、`AsyncLLMEngine` `:41`） |
+| `def` 总数 | 28 |
+| 公开入口 | **9**（3 属性 + 3 同步方法 + 3 协程） |
+| 私有方法 | 18 |
+| `_fatal` 置位点 | **2**（`:310` 捕获异常、`:315` 线程意外退出） |
+| `_fatal` 初始化 | 1（`:59`） |
+| `_raise_if_fatal` 调用点 | **3**（`:121` 经 `_raise_if_closed`、`:206` `generate`、`:255` `abort`） |
+
+公开面 9 个入口：属性 `engine`（`:69`）、`config`（`:74`）、`tokenizer`（`:79`）；同步方法 `stats`（`:83`）、`fatal_error`（`:88`）、`is_fatal`（`:92`）；协程 `generate`（`:199`）、`abort`（`:254`）、`shutdown`（`:258`）。
+
+实测（tiny 模型、`max_model_len=128`、16 块池，两个正常请求各 3 个输出后注入 `step` 异常）：
+
+| 入口 | fatal 之后 |
+| --- | --- |
+| `generate` | 抛 `RuntimeError: engine is in a fatal state: injected forward failure` |
+| `abort` | 抛 `RuntimeError`（被 `:255` 拦下，连取消都做不到） |
+| `shutdown` | **正常返回**；连续调两次也返回 |
+| `stats` | 正常返回 9 个键 |
+| `engine` / `config` / `tokenizer` | 正常返回 |
+| `fatal_error` | 返回原始 `RuntimeError`，消息就是注入的那句 |
+| 再发一个 `generate` | 仍抛 `RuntimeError` |
+
+第一件事实：**fatal 是"全机"而不是"单请求"**。一次 `step` 异常之后，3 个协程里 2 个立刻拒答（`generate`、`abort`），只有 `shutdown` 还能走完——这正是 `:96-105` 那个 `_fatal_runtime_error` 的语义：把原始异常包成 `RuntimeError` 并把真身挂在 `__cause__` 上（实测 `fatal_error()` 返回的 `RuntimeError` 消息是注入的原话，`__cause__` 也是 `RuntimeError`）。所以调用方看到的永远是一句"引擎坏了"，具体坏在哪要读 `__cause__` 或日志。
+
+第二件事实：**3 个同步方法故意不查 `_fatal`**。`stats`、`fatal_error`、`is_fatal` 全都没有 `_raise_if_fatal` 守卫（3 处守卫分别在 `:121`、`:206`、`:255`），所以引擎已经死掉时它们照常返回值——这不是漏网，而是设计：`is_fatal()` 必须能在 fatal 之后被调用，否则调用方无从判断该不该重起进程。
+
+第三件事实：**`shutdown` 是唯一在 fatal 之后仍然幂等的入口**。实测连调两次都返回，且它不经过任何守卫；`_shutdown` 事件与 `_control` 队列（`:258-280`）走的是与控制消息同一条路，与 `_fatal` 无关。这条对演算是关键的：fatal 之后 `shutdown` 可用，意味着进程可以体面退出而不是只能被杀。
+
+第四件事实：**归档侧只有定性叙述，没有这张表**。`benchmarks/results/` 里 85 份产物提到 `fatal`，其中 `benchmarks/ledger/064432.json` 的 `reason` 写得最细（"raising IncrementalDetokenizer 构造 → worker 线程死 → 所有并发请求失败 → 之后所有请求在 `_raise_if_closed` 被拒"），但没有任何一份产物记过"哪些入口还活着"的逐项清单；本节补的就是这个——它与 §7.144 是同一个失败面（schema 校验必须抛 `ValueError` 正是为了让异常落在 admission 的 `try` 里而不是 `_engine_loop` 里）。
+
+**口径**：(1) 故障用 `eng.engine.step = lambda: raise` 注入，等价于"forward 抛一次"，不等价于真实的张量异常（后者会带 traceback 与更大的现场）。(2) 公开入口按"是否出现在 `mini_vllm/server/api_server.py` 与 `examples/api_client.py` 里"外加源码可见性判定，`stats`/`fatal_error`/`is_fatal` 算公开是因为它们在文档与测试里被外部调用。(3) "正常返回"只断言没抛异常，不断言返回值内容（`stats` 的 9 个键是实测的键名）。(4) 两次实测各用独立进程与独立 tiny 模型目录，第一份只跑单请求序列，第二份跑 3 并发；第二份的 3 个请求在注入前已各自跑到 `max_model_len` 上限收尾，所以没有观察到"在飞请求被 fatal 打断"。(5) 行数与 `def` 数是当前树的静态计数，随重构变化。(6) 用例计数只取 4 个直接相关的文件，`test_api_server.py` 的 37 个用例多数走 HTTP 层，不能逐个算作对 `AsyncLLMEngine` 的覆盖。
+
+**这条口径抓不到什么**：(1) 注入点在 `step`，绕过了 `_submit`/`_process`/`_emit` 的真实失败路径，所以"detokenizer 构造抛 TypeError"这条历史路径没有被复现。(2) 没有量 fatal 之后 `_fail_pending`（`:170`）对在飞请求的分发：本节没有构造出"故障时还有请求在跑"的时序。(3) 没有量线程生命周期：第二份实测里 `_thread.is_alive()` 在 fatal 置位瞬间仍为真（`finally` 还没跑完），所以"线程何时真正退出"本节没给出结论。(4) 没有验证 HTTP 层把这些 `RuntimeError` 映成什么状态码，`api_server.py` 的错误封装在上一节（§7.144）之外，本节未测。(5) 一次 fatal 之后引擎不能复位，本节没尝试"重建引擎实例"这条恢复路径。(6) 归档里 85 份提到 `fatal` 的产物本节只读了 `064432` 与 `052241` 两份，其余是计数。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
