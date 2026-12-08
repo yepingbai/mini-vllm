@@ -6277,6 +6277,110 @@ cases、floors、阈值——全是"怎么跑"。决定结果的另一组参数�
 **口径**：(1) 故障用 `eng.engine.step = lambda: raise` 注入，等价于"forward 抛一次"，不等价于真实的张量异常（后者会带 traceback 与更大的现场）。(2) 公开入口按"是否出现在 `mini_vllm/server/api_server.py` 与 `examples/api_client.py` 里"外加源码可见性判定，`stats`/`fatal_error`/`is_fatal` 算公开是因为它们在文档与测试里被外部调用。(3) "正常返回"只断言没抛异常，不断言返回值内容（`stats` 的 9 个键是实测的键名）。(4) 两次实测各用独立进程与独立 tiny 模型目录，第一份只跑单请求序列，第二份跑 3 并发；第二份的 3 个请求在注入前已各自跑到 `max_model_len` 上限收尾，所以没有观察到"在飞请求被 fatal 打断"。(5) 行数与 `def` 数是当前树的静态计数，随重构变化。(6) 用例计数只取 4 个直接相关的文件，`test_api_server.py` 的 37 个用例多数走 HTTP 层，不能逐个算作对 `AsyncLLMEngine` 的覆盖。
 
 **这条口径抓不到什么**：(1) 注入点在 `step`，绕过了 `_submit`/`_process`/`_emit` 的真实失败路径，所以"detokenizer 构造抛 TypeError"这条历史路径没有被复现。(2) 没有量 fatal 之后 `_fail_pending`（`:170`）对在飞请求的分发：本节没有构造出"故障时还有请求在跑"的时序。(3) 没有量线程生命周期：第二份实测里 `_thread.is_alive()` 在 fatal 置位瞬间仍为真（`finally` 还没跑完），所以"线程何时真正退出"本节没给出结论。(4) 没有验证 HTTP 层把这些 `RuntimeError` 映成什么状态码，`api_server.py` 的错误封装在上一节（§7.144）之外，本节未测。(5) 一次 fatal 之后引擎不能复位，本节没尝试"重建引擎实例"这条恢复路径。(6) 归档里 85 份提到 `fatal` 的产物本节只读了 `064432` 与 `052241` 两份，其余是计数。
+### 7.146 HTTP 错误信封：4 个 handler、5 个调用点，422 一律改写成 400，`code` 只出现在 401
+
+§7.144 量的是 `SamplingParams` 抛什么，§7.145 量的是 fatal 之后引擎里还剩什么，两者都停在
+Python 层。这一节走完最后一公里：`mini_vllm/server/api_server.py`（735 行、10 个路由装饰器）
+把异常折算成什么状态码、什么 JSON 键，以及哪些失败**不**走统一信封。
+
+**静态面。** `create_app` 内部有一个 `error_response`（`:703-709`）和 4 个异常处理器：
+`ValueError` `:711`、`HTTPException` `:715`、`Exception` `:719`、`RequestValidationError`
+`:728`。`error_response` 有 5 个调用点：`:392`（500，词表大小不可用时拒绝 token-id 校验）、
+`:713`（400）、`:717`（透传 `exc.status_code`）、`:726`（500）、`:733`（400）。信封本体只有
+两个键，`message` 与 `type`（默认 `invalid_request_error`）；`code` 只在显式传入时才出现
+（`:706-708`），而全文件只有一个地方传它。整份文件 10 处 `raise HTTPException`，**10 处全都
+带 `detail=`**（8 处 400、1 处 404 在 `:329`、1 处 500 在 `:209`）。剩下 3 个状态码绕过
+`HTTPException`：401 由 `_unauthorized` `:96-99` 自己拼 `JSONResponse`，503 由 `/health`
+`:296-303` 自己拼，500 兜底由 `unhandled_error_handler` `:719-726` 出。
+
+**四种信封 + 两种非信封。**
+
+| 来源 | 状态码 | 顶层键 | `type` |
+| --- | --- | --- | --- |
+| `value_error_handler` `:711-713` | 400 | message, type | invalid_request_error |
+| `http_error_handler` `:715-717` | 原样透传 | message, type | invalid_request_error |
+| `validation_error_handler` `:728-733` | 400 | message, type | invalid_request_error |
+| `unhandled_error_handler` `:719-726` | 500 | message, type | server_error |
+| `error_response(500, ...)` `:392` | 500 | message, type | server_error |
+| `_unauthorized` `:96-99` | 401 | message, type, code | invalid_request_error（`code` 为 invalid_api_key） |
+| `/health` `:296-303` | 503 | status, uptime, detail | 无，不是 error 信封 |
+| SSE 生成器 `:504` 与 `:660` | 200 | error | engine_error |
+
+**实测：17 个请求，10 个 400、6 个 200、1 个 404。** tiny 模型（`max_model_len` 128、
+`num_kvcache_blocks` 64、`served_model_name` 为 tiny、`default_max_tokens` 8）跑
+`fastapi.testclient.TestClient`。
+
+| 请求 | 状态码 | 信封键 | message 首段 |
+| --- | --- | --- | --- |
+| POST completions body 为空 | 400 | error | prompt: Field required |
+| prompt 为空串 | 400 | error | prompt must contain at least one token |
+| prompt 为整数 5 | 400 | error | prompt.str: Input should be a valid string |
+| prompt 为单元素浮点列表 | 400 | error | prompt.str: Input should be a valid string |
+| max_tokens 为 0 | 400 | error | max_tokens: Input should be greater than or equal to 1 |
+| temperature 为串 | 400 | error | temperature: Input should be a valid number, unable to parse |
+| top_k 为布尔 true | 200 | choices 等 6 键 | 接受（布尔被当成整数 1） |
+| stop 为整数列表 | 400 | error | stop.str: Input should be a valid string |
+| stop_token_ids 为浮点列表 | 400 | error | stop_token_ids.0: Input should be a valid integer |
+| stop_token_ids 为负一 | 200 | choices 等 6 键 | 接受（同 §7.144） |
+| model 为 other | 200 | choices 等 6 键 | 原样回显 other |
+| prompt 为 200 个连续整数 | 400 | error | prompt token id 128 is outside the model vocabulary |
+| chat 的 messages 为空 | 400 | error | messages must not be empty |
+| GET models 下未知 id | 404 | error | model 'nope' not found |
+| GET health | 200 | status, uptime | ok |
+| GET metrics | 200 | 纯文本 | Prometheus HELP 行 |
+| GET 根路径 | 200 | docs, endpoints, message, model, version | mini-vllm API server |
+
+11 个错误响应里，10 个是两键信封，只有 401 是三键。也就是说 `error.code` 这个字段在
+`/v1` 的所有请求错误上都是**缺省**的，客户端按 `code` 分支只能识别鉴权失败。
+
+**422 被吞掉，而且只报第一条。** Starlette 与 FastAPI 对 `RequestValidationError` 的原生态
+是 422，`validation_error_handler` `:728-733` 把它改成 400，并且只取 `exc.errors()[0]`。实测
+一个同时非法 4 个字段的 body（prompt、max_tokens、temperature、n）在 pydantic 层产生 **7 条**
+错误（`prompt.str`、`prompt.list[str]`、`prompt.list[int]`、`prompt.list[list[int]]`、
+`max_tokens`、`temperature`、`n`），HTTP body 里只出现第一条 `prompt.str: ...`。处理器还把
+`loc` 里的 `body` 段过滤掉（`:731-732`），所以字段名前面没有 `body.` 前缀。37 个测试文件里
+`422` 出现 0 次，30 条 `status_code` 断言分布是 200 十五条、400 十条、401 两条、404 一条、
+500 一条、503 一条 —— 这条改写从未被断言过。
+
+**`model` 字段不校验。** `/v1/completions` 与 `/v1/chat/completions` 都做
+`body.model or served_model_name`（`:428`），任意字符串原样回显并写进响应；404 只发生在
+`/v1/models/{model_id}` `:329`。同一个 `model` 值在两个端点上得到相反结论，是这份实现里
+唯一一处"同一个参数两种语义"。
+
+**流式请求遇到 fatal 得到的不是 SSE。** `_refuse_fatal_stream` `:104-115` 在 handler 里、早于
+`StreamingResponse` 构造（`:437-443` 先调用它，`:444` 才返回流），抛出的 `RuntimeError` 落到
+`unhandled_error_handler`。实测把 `engine.step` 换成抛 `RuntimeError` 之后：非流式请求
+500 `server_error`，`stream` 为 true 的请求同样 500 且 `content-type` 是 `application/json`，
+body 是 `internal server error`。所以 `:504` 那个 `engine_error` 的 SSE 分支在 fatal 场景下
+走不到 —— 它只覆盖"流已经开始、生成途中才坏"的时序。同期 `/health` 是 503，
+`detail` 是 `simulated engine crash`，键是 status、uptime、detail 三个，不是 error 信封。
+
+**鉴权：只有 `/health` 是公开的。** `PUBLIC_PATHS` `:125` 是单元素 `frozenset`，中间件
+`:276` 对非公开路径先判 `_authorize`。实测 11 条路径（根路径、docs、openapi.json、metrics、
+version、v1 下的 models 与两个 models 子路径、两个 tokenize 端点、health）里 10 条返回 401
+并带 `WWW-Authenticate: Bearer`，只有 `/health` 是 200。`/docs` 与 `/openapi.json` 也被门禁
+挡住，注释 `:120-124` 明说这是有意的。
+
+**顺带修 §7.123 的一处错。** §7.123 的登记表写「`HTTPException` 10 条，且都不带消息」。
+条数是对的，不带消息是错的：10 个 `raise HTTPException` 站点全部用 `detail=` 关键字给消息
+（常量 6 处，f-string 4 处，分别在 `:329`、`:401-405`、`:419-421`、`:567-570`），而
+`http_error_handler` `:717` 正是拿 `str(exc.detail)` 当 `message`。那份登记表抽取消息时只认
+位置参数，`detail=` 关键字被整类漏掉，于是 10 处被判成"无消息"。
+
+**这条口径抓不到什么**：(1) 只跑了 tiny 模型，词表边界来自 tiny 的 vocab 而不是 0.6B 的
+151936，所以 `prompt token id 128 is outside ...` 这条在真实门禁配置下的阈值没有量。(2)
+`:392` 那条 500 从未被触发 —— 它要求"请求里带 token 列表且词表大小拿不到"，本节只做了静态
+阅读。(3) 401 只测了无 key 与错 key 两种输入，`_authorize` `:128-135` 的大小写与空白变体
+（`startswith("bearer ")` 加 `split` 加 `strip`）没有逐格验证。(4) 框架级错误没测：405、
+`/openapi.json` 被挡之后的 `WWW-Authenticate` 之外的头、以及 `http_error_handler` 透传
+非 400 状态码的路径只有 `:329` 的 404 一例。(5) SSE 中途失败（`:504` 与 `:660`）只做了静态
+阅读，没有构造"流已开、生成器内抛错"的时序，所以那两条 `engine_error` 的实际 body 未实测。
+(6) 客户端侧没量：没有验证 openai SDK 对两键信封与缺省 `code` 的解析行为。
+
+**口径**：状态码与信封键取自 `TestClient` 的响应对象，「信封键」是 JSON 顶层键排序后的集合，
+计数单位是一个请求；`type` 与 `code` 的取值来自响应 body 内 `error` 子对象；静态条数是
+`raise HTTPException`、`@app.exception_handler`、`error_response` 调用点的字面出现次数。
+
 
 ## 8. 失败/超时处理
 
