@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "164001-r2",
+  "id": "engine-geometry-unrecorded",
+  "note": "w1 独批：7 个引擎参数 0/69 进归档，三处默认值互不相同（block 256 vs 32）。"
+ },
+ "filed": [
+  "engine-geometry-unrecorded",
+  "engine-geometry-unrecorded-w2",
+  "engine-geometry-unrecorded-w3",
+  "engine-geometry-unrecorded-w4",
+  "engine-geometry-unrecorded-w5",
+  "engine-geometry-unrecorded-w6",
+  "engine-geometry-unrecorded-w7",
+  "engine-geometry-unrecorded-w8"
+ ],
+ "record": "benchmarks/results/gates/164001-r2/proposals.json",
+ "refuted": [
+  "engine-geometry-unrecorded-w2",
+  "engine-geometry-unrecorded-w3",
+  "engine-geometry-unrecorded-w4",
+  "engine-geometry-unrecorded-w5",
+  "engine-geometry-unrecorded-w6",
+  "engine-geometry-unrecorded-w7",
+  "engine-geometry-unrecorded-w8"
+ ]
+}

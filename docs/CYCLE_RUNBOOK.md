@@ -5555,6 +5555,64 @@ cycle 重提，名字会一模一样，而这一次库里 0 例重复，说明�
 6. 那 9 处 id 不在 `filed` 里，本节只计数，没有判断是归档笔误、还是早期裁决书对"filed"
    的含义与本轮不同。
 
+### 7.129 门禁记全了"跑法"却没记"跑的是什么引擎"：7 个引擎参数 0/69 进归档，三处默认值互不相同
+
+归档的 `comparison.json` 有 `config` 块，里面是 threads、reps、rounds、order、prefix_cache、
+cases、floors、阈值——全是"怎么跑"。决定结果的另一组参数（KV 块大小、块数、并发上限、
+批大小、是否 eager、dtype）一个都没有。
+
+口径：
+
+- 只数 `benchmarks/results/gates/*/comparison.json`（69 份）里的 JSON 键名，`provenance`
+  子字典也算；不数 `note`/`one_variable` 这类散文里"提没提到某个数"。
+- 引擎参数的三处来源：`mini_vllm/config.py` 的 dataclass 默认值、
+  `benchmarks/bench_gate.py:219-227` 的 `build_engine()`、`benchmarks/bench_cpu.py:576-580`
+  的 dataclass 默认值。
+- `bench_cpu.py` 那五个数可被 CLI 覆盖，本节只说默认值，不说哪次跑用了哪个。
+
+| 参数 | `config.py` 默认 | `benchmarks/bench_gate.py` | `benchmarks/bench_cpu.py` | 69 份归档 |
+| --- | --- | --- | --- | --- |
+| `max_model_len` | `None`（由 hf config 推） | 2048 | 2304 | 0 |
+| `kvcache_block_size` | 256 | 32 | 32 | 0 |
+| `num_kvcache_blocks` | -1（按可用内存算） | 256 | 128 | 0 |
+| `max_num_seqs` | 512 | 16 | 32 | 0 |
+| `max_num_batched_tokens` | 16384 | 2048 | 4096 | 0 |
+| `enforce_eager` | `False` | `True` | `True` | 0 |
+| `dtype` | `auto` | `float32` | `self.dtype` | 0 |
+
+七个键在 69 份归档里全部缺席。也就是说：**从归档复跑一次门禁，会拿到与当初不同几何的引擎。**
+`kvcache_block_size` 256 对 32 是 8 倍差，`max_num_seqs` 512 对 16 是 32 倍差，
+`max_num_batched_tokens` 16384 对 2048 是 8 倍差，`num_kvcache_blocks` 默认 -1 会被
+`mini_vllm/engine/model_runner.py:233` 之后的逻辑按可用内存算出来，而门禁侧写死 256。
+
+两个 harness 自己也不一致：`bench_gate.py:219-227` 用 2048/32/256/16/2048/eager，
+`bench_cpu.py:576-580` 用 2304/32/128/32/4096/eager。同一个目录下的两个跑分器，
+`max_model_len` 差 256、`num_kvcache_blocks` 差一倍、`max_num_seqs` 差一倍、
+`max_num_batched_tokens` 差一倍。它们服务不同的 case 集，所以不一定是笔误，但**这两个
+数字都没有随结果一起归档**，读归档的人无从判断一次门禁用的是什么。
+
+`bench_gate.py` 其实记了其中两个：`:355` 的 `"block_size": 32` 与 `:356` 的
+`"num_kvcache_blocks": 256`，同块还有 `omp`/`mkl`/`interop`。但按 §7.127 的统计，这个
+`config` 块和旁边的 `env` 一样从不进归档（0/69、0/65），所以那两个数字目前只存在于源码里。
+
+这也解释了为什么 §7.120 那类"环境变量自我证明"很难被查：引擎几何与线程环境写在同一份
+子进程输出里，而子进程输出在收尾时被删掉。
+
+这条口径抓不到什么：
+
+1. 只数 JSON 键名。若某份记录的 `note` 散文里写了"block size 32"，本节仍记为 0——那是
+   人读得到、机器读不到的写法。
+2. `config.py` 的 16384/512/256 是 dataclass 默认值，`Config(...)` 调用方随时可以覆盖；
+   本节没说哪个默认值在真实请求里生效。
+3. `max_model_len=None` 与 2048/2304 不是同一个量纲：None 表示到 `hf_config` 里推，
+   推出来的值取决于模型，本节没有把它折算成一个可比数字。
+4. `dtype=auto` 在 CPU 上解析成什么，本节没有追到解析代码行，所以不能断言"bench_gate 写死
+   float32 与 auto 等价"。
+5. 归档里"0"是"键不存在"，不是"值不同"；早期 schema 1 的记录本来就不写引擎参数，
+   所以这个缺口有一部分是 schema 演进留下的。
+6. 没有判断两个 harness 的数字差异是故意设计还是漂移——它们对应不同 case 集与不同输入
+   长度，2304 与 2048 各自可能是为各自负载挑的。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
