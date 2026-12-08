@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "Ledger file names carry only HHMMSS, so the archive's name order is not chronological, and one row lacks a timezone offset.",
+  "id": "ledger-name-order-census",
+  "measured": "931 rows: 930 created_at values end in +0800, 084008.json is the lone naive one; 480 of 930 adjacent pairs are inverted in name order (worst pair 192 hours apart); the span is 2026-11-30 to 2026-12-08; readers such as check_evidence.py:6078 and prelease_publish.py:459 sort by name.",
+  "variable": "ledger-name-order-census",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "Whether ledger names encode a date.",
+  "id": "ledger-name-order-census-w2",
+  "measured": "They do not: names are HHMMSS plus an optional -r2 suffix, so the same clock time recurs every day.",
+  "variable": "ledger-name-order-census-w2",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "Whether any reader sorts by created_at instead.",
+  "id": "ledger-name-order-census-w3",
+  "measured": "The readers I sampled sort by file name; check_evidence.py:4764 documents the choice as 'sorted the way the archive orders them'.",
+  "variable": "ledger-name-order-census-w3",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "Whether the archive spans more than one day.",
+  "id": "ledger-name-order-census-w4",
+  "measured": "It spans nine calendar days, with 32 to 45 cycles in every hour bucket.",
+  "variable": "ledger-name-order-census-w4",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "Whether all timestamps carry an offset.",
+  "id": "ledger-name-order-census-w5",
+  "measured": "No: exactly one of 931 rows, 084008.json, has a naive timestamp, and its first 19 characters still parse.",
+  "variable": "ledger-name-order-census-w5",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "Whether the decision column still sums to the row count.",
+  "id": "ledger-name-order-census-w6",
+  "measured": "It does: rejected 894, timeout 17, accepted 11, inconclusive 9, total 931.",
+  "variable": "ledger-name-order-census-w6",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "Whether the inverted-name order breaks an arm.",
+  "id": "ledger-name-order-census-w7",
+  "measured": "Not proven: I counted the sorted(listdir) sites but did not read each loop body to see if it takes the first or last row.",
+  "variable": "ledger-name-order-census-w7",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "Whether a perf variable exists for this cycle.",
+  "id": "ledger-name-order-census-w8",
+  "measured": "Every perf lane is closed, so this is a release-safety record at perf_index 1.0 with no gate spent.",
+  "variable": "ledger-name-order-census-w8",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

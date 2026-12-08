@@ -1,0 +1,11 @@
+{
+ "approved": {
+  "cycle": "121001-r2",
+  "id": "ledger-name-order-census",
+  "note": "release-safety census of ledger name ordering and timestamp offsets"
+ },
+ "cycle": "121001-r2",
+ "filed": 8,
+ "record": "benchmarks/results/gates/121001-r2/proposals.json",
+ "refuted": 7
+}
