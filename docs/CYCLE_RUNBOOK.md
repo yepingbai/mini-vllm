@@ -8136,6 +8136,120 @@ trace 读，而不是像块长 4 那样直接调分配器。
 (6) 没有测 `enable_prefix_caching` 对显存/内存占用的影响，命中率上去了但块表与哈希表本身也
 占资源，本节只谈命中与预填长度。
 
+### 7.167 `skip_special_tokens` 只改文本不改 token：默认 True 把 `<eos>` 从正文里抹掉，改成 False 后同一串 id 的正文多出 6 个字符，还能让文本 stop 字符串第一次生效
+
+`SamplingParams.skip_special_tokens` 的默认值是 `True`（`mini_vllm/sampling_params.py:104`），它只被
+传进 `IncrementalDetokenizer.__init__`（`mini_vllm/engine/llm_engine.py:180-185`，转手处
+`:183`），存成 `self.skip_special_tokens`（`mini_vllm/utils/detokenizer.py:36`），唯一的消费点是
+`decode` 里那一行 `self.tokenizer.decode(token_ids, skip_special_tokens=self.skip_special_tokens)`
+（`:71-72`）。换句话说这个开关**只在"token id 变成字符串"这一步起作用**，不进调度器、不进采样器、
+也不改 `token_ids`。本节把这半句话逐一称重。
+
+**第一件事实：tiny 分词器有三个特殊 id，`skip_special_tokens=True` 时三个都解成空串，
+`False` 时解成各自的书面形式，而且加不加前导空格取决于位置。** `all_special_ids` 是 `[1, 2, 0]`，
+分别对应 `<eos>`、`<unk>`、`<pad>`（词表 128）。同一个 id 单独解码与放在序列里解码并不一样：
+
+| 输入 id | `skip_special_tokens=True` | `skip_special_tokens=False` |
+| --- | --- | --- |
+| `[1]` | 空串 | `<eos>` |
+| `[6, 80, 1]` | `w6 w80` | `w6 w80 <eos>` |
+| `[6, 1, 80]` | `w6 w80` | `w6 <eos> w80` |
+| `[1, 6, 80]` | `w6 w80` | `<eos> w6 w80` |
+| `[6, 80, 0]` | `w6 w80` | `w6 w80 <pad>` |
+| `[6, 80, 2]` | `w6 w80` | `w6 w80 <unk>` |
+
+特殊 token 在序列中间时前面会补一个空格（`w6 <eos> w80`），在开头时没有（`<eos> w6 w80`）。
+所以"打开这个开关等于把 6 个字符删掉"并不准确：删掉的字符数取决于特殊 token 落在哪一格。
+
+**第二件事实：引擎里 eos 结束的请求，开关只改文本，`token_ids` 与 `finish_reason` 逐位相同。**
+prompt 是 `w10 w11`，贪心生成到 eos：
+
+| `skip_special_tokens` | 正文 | `token_ids` | `finish_reason` |
+| --- | --- | --- | --- |
+| `True`（默认） | `w6 w80 w26 w115 w67 w58 w105` | `[6, 80, 26, 115, 67, 58, 105, 1]` | `stop` |
+| `False` | `w6 w80 w26 w115 w67 w58 w105 <eos>` | `[6, 80, 26, 115, 67, 58, 105, 1]` | `stop` |
+
+eos 的 id 本来就在 `token_ids` 末位（§7.165 已记），默认视图里它不进正文纯粹是这里过滤掉的。
+换成 `False` 后正文比默认长 6 个字符，`token_ids` 一个都没动。
+
+**第三件事实：把特殊 id 塞进流中间，增量路径与整段解码仍然逐字相同，开关不影响增量机制。**
+直接驱动 `IncrementalDetokenizer`，每个前缀步调一次 `update`、最后 `finalize`，把增量拼起来与
+`decode(全序列)` 比较，四个用例乘两个开关全部相等：
+
+| 注入的 id 流 | `skip_special_tokens=True` 的正文 | `skip_special_tokens=False` 的正文 |
+| --- | --- | --- |
+| `[6, 80, 1, 26, 115]` | `w6 w80 w26 w115` | `w6 w80 <eos> w26 w115` |
+| `[0, 6, 80, 26]` | `w6 w80 w26` | `<pad> w6 w80 w26` |
+| `[6, 2, 80, 26]` | `w6 w80 w26` | `w6 <unk> w80 w26` |
+| `[6, 80, 26, 1]` | `w6 w80 w26` | `w6 w80 w26 <eos>` |
+
+8 个组合的"增量拼接"与"整段解码"全部逐字相等，`_decode_pending` 的整段回退
+（`:139-159`，返回 `None` 的那条路）一次也没触发，`_committed` 最终都等于序列长度。也就是说
+特殊 token 没有让"上下文窗口前缀稳定"这条假设失效：窗口里带上特殊 token 时，`context_text`
+与 `window_text` 两侧都带着同样的特殊串，`:154-158` 的两个比较照常成立。
+
+**第四件事实：如果特殊 id 同时被配成 `stop_token_ids`，开关在正文上完全不可见；`length` 结束时
+又可见。** `finalize` 的裁剪分支（`:235-241`）在 `reason` 为 `stop` 时把 `token_ids[:-1]` 重新
+解码（`:242`）再截断，于是 eos 被这一步提前去掉：
+
+| 配置 | `skip_special_tokens=True` | `skip_special_tokens=False` |
+| --- | --- | --- |
+| `stop_token_ids=[1]`，`reason=stop`，id 流 `[6, 80, 26, 1]` | `w6 w80 w26` | `w6 w80 w26` |
+| `stop_token_ids=[1]`，`reason=length`，同一 id 流 | `w6 w80 w26` | `w6 w80 w26 <eos>` |
+
+第二行是 `:235-241` 的注释明说的那条边界：长度上限先于 stop id 生效，所以 `length` 里的末位 id
+是普通内容，裁剪分支不启动，特殊 token 的文本就留了下来。两行合起来说明：**开关的效果会被
+"这个特殊 token 是否也是停止标记"盖住**，只看默认配置读不出这层。
+
+**第五件事实：开关能决定一个文本 stop 字符串有没有机会出现。** 把 `<eos>` 本身写成 stop 字符串，
+同一串 id 得到两种截然不同的结果：
+
+| 配置 | 提前停止 | 正文 |
+| --- | --- | --- |
+| `stop=['<eos>']`，`skip_special_tokens=True` | 否 | `w6 w80` |
+| `stop=['<eos>']`，`skip_special_tokens=False` | 是 | `w6 w80 ` |
+
+开的时候正文里根本没有 `<eos>` 这 5 个字符，`_first_stop`（`:121-123`）无处可匹配；关的时候
+匹配发生在特殊串的首字符上，正文被截到 `<eos>` 之前，于是**多出一个尾随空格**（`w6 w80 ` 对
+`w6 w80`）。引擎路径同样：`stop=['<eos>']` 时 `skip_special_tokens=True` 的正文是
+`w6 w80 w26 w115 w67 w58 w105`，`False` 的正文是同一串加一个尾随空格；两次的 `token_ids` 都是
+`[6, 80, 26, 115, 67, 58, 105, 1]`、`finish_reason` 都是 `stop`，从这两个字段完全分不出差异。
+
+**第六件事实：配了 stop 字符串时，特殊 token 的字符会被"保留窗口"切成两半发给客户端。**
+`_holdback = max(len(s) for s in stop) - 1`（`:60`），`_safe_prefix` 按它从可发前缀里扣
+（`:135-136`）。于是 `<eos>` 不会在一个增量里出现完整：
+
+| stop | `skip_special_tokens` | 四个前缀步的增量 |
+| --- | --- | --- |
+| `['w115']` | `True` | `'', 'w6 ', '', 'w80 '` |
+| `['w115']` | `False` | `'', 'w6 ', 'w80 <e', 'os> '` |
+| `['w26w115']` | `True` | `'', '', '', 'w6 w'` |
+| `['w26w115']` | `False` | `'', '', 'w6 w80', ' <eo'` |
+
+id 流是 `[6, 80, 1, 26]` 的前缀。第四行把 `<eos>` 切成了 `' <eo'`，第三行连 `w80` 都还没发出去；
+holdback 越长，客户端越晚看到特殊串，而且看到的第一段永远是半截。这不是缺陷，是"绝不提前
+吐出 stop 字符串"的代价，但它意味着**流式客户端在 `skip_special_tokens=False` 时会看到
+`<eo` 这样的半截标记**，拼起来才完整。
+
+**口径**：(1) tiny 分词器只有 3 个特殊 id（`[1, 2, 0]`），词表 128，真实模型的 chat 模板标记、
+added tokens 都不在这个集合里，本节结论只按这 3 个 id 记录；(2) 第一、三、四、五、六件事实是
+直接构造 `IncrementalDetokenizer`、手工按前缀步喂 id 得到的，模拟的是引擎每步 `update`
+（`mini_vllm/engine/llm_engine.py:221-223`）与收尾 `finalize`（`:229-231`）的调用序，不是真跑
+引擎；(3) 第二、五件事实的引擎行是真跑 `LLMEngine.generate`，temperature 为 0、`max_tokens=20`、
+块长 4；(4) "正文"一律指 `detokenizer.emitted`，也就是结果字典的 `text` 字段（`:233`）；
+(5) 特殊 id 出现在流中间在真模型上不可达（eos 一到就结束请求），第三、四、六件事实的中间位置
+是手工注入的；(6) 本节不判断默认值该不该是 `True`，只记录两种取值的可观测差异。
+
+**这条口径抓不到什么**：(1) 没有覆盖带大量 added tokens 的分词器，`all_special_ids` 变长后
+"删掉几个字符"的算术完全不同；(2) 没有覆盖 `async_engine` 那条流式路径
+（`mini_vllm/engine/async_engine.py:356-359`），那里的 `skip_special_tokens` 来自同一字段但
+增量下发时机不同；(3) 没有测 `ignore_eos=True`：真让模型越过 eos 继续生成才能验证"特殊 id 在
+流中间"的端到端行为，本节只有手工注入；(4) 没有改动
+`clean_up_tokenization_spaces` 之类的分词器选项，跨 token 改写的路径未触发；(5) 没有量开关的
+性能开销，`decode` 内部是否真的扫 `all_special_ids` 由分词器实现决定，本节只测输出；(6) 没有
+测 HTTP 层：`skip_special_tokens` 在请求 schema 里是否可传、CLI 上有没有入口分别归 §7.147 与
+§7.149，本节只从 `SamplingParams` 往下测。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
