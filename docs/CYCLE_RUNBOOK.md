@@ -3784,6 +3784,68 @@ permissions:
 6. 这个 autouse 夹具只有 1 个模块的效果。任何在 `conftest` 之后才 import `prelease_publish` 的路径
    （例如子进程里跑的脚本）都不受它影响——`pytest` 起子进程跑脚本的测试若存在，隔离就断了。
 
+### 7.99 夹具模型和真模型差在四处：90496 个权重对 12 个 golden case，"pytest 全绿"证明的是形状不是数值
+
+`pytest` 那 4490 个用例里凡是需要模型的，拿到的都是一个 86 行的生成器
+（`tests/tiny_model.py`）现造的随机权重 checkpoint。它和门禁里跑精度的那份真权重
+（`/data/home/lucasbai/models/Qwen3-0.6B`）不是同一个东西，差距可以逐项列出来：
+
+| 维度 | 夹具（`tests/tiny_model.py` 的 `TINY_CONFIG`） | 真权重（`config.json`） | 差在哪 |
+| --- | --- | --- | --- |
+| 词表 | 128（`VOCAB` 只有 `<pad>`/`<eos>`/`<unk>` 加 125 个 `wN`） | 151936 | 1187 倍 |
+| hidden | 64（`:25`） | 1024 | 16 倍 |
+| 层数 | 2（`:27`） | 28 | 14 倍 |
+| intermediate | 128（`:26`） | 3072 | 24 倍 |
+| 注意力头 | 4 / KV 2（`:28-29`） | 16 / 8 | 4 倍 |
+| `max_position_embeddings` | 256（`:31`） | 40960 | 160 倍 |
+| `rope_theta` | 10000（`:33`） | 1000000 | 100 倍 |
+| `tie_word_embeddings` | `False`（`:34`） | `True` | 路径不同 |
+| `rms_norm_eps` | 1e-6（`:35`） | 1e-6 | 相同 |
+
+参数量：夹具 **90496**，真模型约 6 亿。也就是说每跑一次全套 pytest，实际数值只在一个比真模型小
+四个数量级的张量上被验证过。
+
+**1）夹具的确定性靠一个整数。** `build_tiny_model(dest, seed=0)`（`:49`）第一句就是
+`torch.manual_seed(seed)`（`:50`），`build_tiny_llama` 同样（`:59`、`:61`）。所以同一台机器、同一个
+torch 版本上，夹具权重逐位可复现；换 torch 版本或换 CPU 指令集，RNG 的产物就可能变，而没有任何
+归档件记下"这一轮 pytest 用的夹具权重长什么样"——`pytest.json` 只记 `passed`（§7.89）。
+
+**2）它证明什么：加载器、形状、mask、KV 分配、采样流程。** 32 个测试文件取用
+`tiny_model`/`tiny_llama` 两个夹具（合计 128 处取用），另有 9 个文件直接 import `transformers`
+用同一份权重做参照（例如 `tests/test_api_server.py:121` 的
+`test_completion_matches_reference_greedy` 拿 HF 的 greedy 输出对齐）。这类对齐能抓住"形状接错、
+mask 反了、KV 页面错位"这种结构性错误——因为参照实现跑的是**同一份权重**。
+
+**3）它证明不了什么：`tie_word_embeddings` 这条路径在夹具里根本不存在。** 夹具把它设成 `False`
+（`:34`），真权重是 `True`；于是"输出层与词嵌入共享同一个张量"这个分支在 pytest 里永远走不到，
+只有真权重能走到。同理 `rope_theta` 差 100 倍、上下文上限差 160 倍，长上下文下的 rope 数值行为
+在夹具里没有被覆盖。真权重上唯一的一道数值检查是门禁的 12 个 golden case（§7.91 数过：122 份
+`accuracy.json` 全是 12/12、`token_agreement` 全为 1.0）——它在 pytest 之外，只在有人真的跑
+`run_gate.py --accuracy` 时发生。
+
+**4）"33 个文件提到真权重或 golden"不等于 33 个文件在真权重上跑过。** 这些文件里大多数是读
+归档里的 `accuracy.json` / golden 夹具、或者检查门禁脚本的参数解析，不是自己加载 Qwen3-0.6B。
+真正的权重加载只有一处入口：`run_gate.py --accuracy` 那条链路。
+
+**5）夹具的 `VOCAB` 让"文本"退化成符号。** 128 个词、Whitespace 预分词、`w3 w4 w5 ...` 这种提示词
+（`conftest.py:38` 的 `prompt_ids` 就是 `"w3 w4 w5 w6 w7 w8 w9 w10 w11 w12"`）。任何依赖真实
+BPE 切分、数字切分、多字节字符、特殊 token 的行为，在夹具上都只会看到"一堆空格分隔的 id"。
+
+**这条口径抓不到什么。**
+
+1. 我没有在真权重上跑过任何 pytest 用例，所以"夹具测不到数值漂移"是从配置差异推出来的结论，不是
+   一次对照实验。要验证它，得把同一个用例分别喂给夹具和真权重，比较是否都能通过——本节没做。
+2. "真模型约 6 亿参数"是按 `config.json` 的 hidden/layers/vocab 估的，不是
+   `sum(p.numel())`。`model.safetensors` 的字节数我也没有拿来反算。
+3. 夹具的随机权重在某些数值上反而比真权重"更难"（方差大、没有训练后的平滑分布），所以
+   "小模型测不出"不等于"小模型更容易过"。这一点我没有量化。
+4. 我数的是"文件里出现 `tiny_model`/`tiny_llama` 字样"，包括只 import 没取用的文件；"128 处取用"
+   是按 fixture 参数名匹配的，间接依赖（比如 `tokenizer` 依赖 `tiny_model`）不重复计入。
+5. `test_completion_matches_reference_greedy` 这类对齐用例的严格程度我没读到底：它比的是文本还是
+   逐 token logits，"文本相同"能容忍多少数值误差，取决于断言写法，本节只把文件名点出来。
+6. 夹具的 `seed=0` 是否真的让不同机器产出相同权重，我没有跨机器验证。CPU 上 torch 的 RNG 通常
+   与指令集无关，但这不是本节测过的事实。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "比对夹具与真权重的配置",
+  "id": "tiny-fixture-model-gap",
+  "measured": "TINY_CONFIG hidden 64/layers 2/inter 128/heads 4-2/vocab 128/maxpos 256/rope 10000/tie False vs real 1024/28/3072/16-8/151936/40960/1000000/tie True",
+  "variable": "measure-only",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "算夹具参数量",
+  "id": "tiny-fixture-model-gap-w2",
+  "measured": "90496 parameters (Qwen3ForCausalLM built from TINY_CONFIG, seed 0)",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "查夹具确定性来源",
+  "id": "tiny-fixture-model-gap-w3",
+  "measured": "build_tiny_model seed=0 at tests/tiny_model.py:49-50; build_tiny_llama :59-61",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "数夹具取用面",
+  "id": "tiny-fixture-model-gap-w4",
+  "measured": "32 test files use tiny_model/tiny_llama; 121 + 7 formal fixture params; 9 files import transformers directly",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "查 tie_word_embeddings 路径",
+  "id": "tiny-fixture-model-gap-w5",
+  "measured": "fixture sets False (tests/tiny_model.py:34); real config.json has true",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "查真权重上的数值检查",
+  "id": "tiny-fixture-model-gap-w6",
+  "measured": "only run_gate.py --accuracy; 122 accuracy.json all 12/12 per 7.91",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "查夹具词表",
+  "id": "tiny-fixture-model-gap-w7",
+  "measured": "VOCAB 128 entries w3..w127; conftest prompt_ids uses 'w3 w4 w5 w6 w7 w8 w9 w10 w11 w12'",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "其它候选：arm coverage 7.72、suite composition",
+  "id": "tiny-fixture-model-gap-w8",
+  "measured": "already covered; fixture-vs-real geometry was untouched",
+  "variable": "measure-only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]
