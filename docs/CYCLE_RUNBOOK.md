@@ -4549,6 +4549,73 @@ ratio 可以从这些数组重算，不必信任那个汇总过的 `ratio_tok_s`
 6. 前缀统计按第一段路径切分，`README.md` 这类根目录文件被当成一个"前缀"，
    与目录前缀不可直接比较。
 
+### 7.115 用例数量的三层口径：4271 个 `def test_` → 4490 个 node id，276 个来自 57 个 parametrize 函数
+
+§7.72 已经量过「430 个模块收 4490 个用例」，但没拆开**用例是怎么变多的**，也没查过**有没有用例被静默跳过**。
+这两件事直接决定「pytest 全绿」这句话的分量，所以单独测一遍。测试目录里只有一层 `.py`：
+
+| 观测项 | 实测 |
+| --- | --- |
+| `tests/` 下 `.py` 文件 | 433 |
+| 收集到用例的模块 | 430 |
+| 0 用例的模块 | 3（`conftest.py`、`__init__.py`、`tiny_model.py`） |
+| `def test_` 定义行 | 4271 |
+| 收集到的 node id | 4490 |
+| 其中带 `[参数]` 后缀 | 276 |
+| 不带后缀（一函数一用例） | 4214 |
+| `pytest.mark.parametrize` 装饰器 | 61 个，分布在 40 个文件 |
+| 真正产生多用例的文件 | 39 |
+| `pytest.mark.skipif` | 3 个，分布在 2 个文件 |
+| `pytest.mark.skip` / `pytest.mark.xfail` | 0 / 0 |
+
+**4271 与 4490 的差额正好来自参数化**：4214 个函数各收 1 条，57 个函数被参数化后共收 276 条
+（多出 219 条），4214 + 57 = 4271，4271 + 219 = 4490，两个方向都对得上。第 40 个提到 `parametrize`
+的文件是 `tests/test_check_evidence_new_test_names.py`，它在 `tests/test_check_evidence_new_test_names.py:48`
+的用例名里带这个词（`test_parametrize_suffix_is_stripped`），本身并没有装饰器，所以 61 个装饰器落在
+39 个文件里。
+
+**参数化最重的几个函数**（同一函数展开出的用例数）：
+
+- `tests/test_sampling_params_finite.py` 的 `test_counts_must_be_plain_integers` 收 **12** 条：
+  `tests/test_sampling_params_finite.py:71` 和 `:72` 叠了两层装饰器（3 个字段 × 4 个坏值）；
+- 另有 4 个函数各收 9 条：`test_non_finite_float_fields_are_refused_by_name`、
+  `test_non_finite_counts_are_refused_before_any_comparison`（同在 `test_sampling_params_finite.py`），
+  以及 `tests/test_ledger_g4_structural.py` 的 `test_replay_real_comparison_stays_true`、
+  `tests/test_ledger_g1_zero_collection.py` 的 `test_real_counts_still_answer_both_ways`、
+  `tests/test_ledger_g1_gate.py` 的 `test_tests_passed_is_tri_state`。
+
+**每个模块的用例数**：最少 1（只有 2 个这样的模块：`tests/test_chat_prompt_length_guard.py`、
+`tests/test_scheduler_tail_preempt.py`），中位数 9，最多 86（`tests/test_make_report.py`）。
+所以「文件数」完全不等于「覆盖密度」，用例集中在大文件上。
+
+**3 个 skipif 在本机全部不成立**，也就是这 3 条今天真的跑了：
+
+- `tests/test_live_dashboard.py:34` 把 `NODE` 定义成 `shutil.which("node")`，`:82` 与 `:244` 两个用例
+  在 `NODE is None` 时跳过；本机 `node` 在 PATH 上（v24.22.3），条件为假；
+- `tests/test_kv_mirror_budget.py:258` 在 `_gate_config_path() is None` 时跳过，该函数在 `:149-153`
+  逐个探测候选路径；本机 `/data/home/lucasbai/models/Qwen3-0.6B/config.json` 存在，条件为假。
+
+实测方式是把这 5 条（3 个 skipif 所在用例 + 同文件另 2 条）挑出来跑一遍：**5 passed，0 skipped**。
+收集期的告警只有 1 条（第三方 `fastapi` testclient 的 Starlette 弃用告警），与每轮 `pytest.json`
+里写的 `1 warning` 一致。
+
+`pyproject.toml:34-36` 只定了三件事：`testpaths = ["tests"]`、`filterwarnings = ["ignore::DeprecationWarning"]`，
+没有任何 `markers` 声明或 `addopts`，所以 skip/xfail 完全是各用例自带的，没有全局开关。
+
+**这条口径抓不到什么**：
+
+1. `--collect-only` 不跑 setup，skipif 的判定发生在真正执行时；本机 5 条实测全跑了，但换到没装 node
+   的机器上，`test_live_dashboard.py` 那 2 条会**静默变 skip**，「4490 passed」就只剩 4488 条真跑。
+2. `def test_` 只按行首（顶格或 4 空格缩进）统计；类内方法、`async def`、生成式测试会漏计，
+   所以 4271 是下界，权威数字只能是收集数 4490。
+3. 「带 `[` 后缀」是我的参数化判据：有 4 条 id 的方括号内部还含冒号，计数不受影响，但说明
+   node id 文本不能当稳定键用（截断位置一变，计数就变）。
+4. 61 个装饰器对 57 个函数：叠两层算一个函数（`test_sampling_params_finite.py:71-72`），
+   而「装饰器数」这个分母在别处常被当成参数化用例数，会高估。
+5. 430 个模块里有 2 个是单用例模块、中位数 9 —— 「模块数」不能当覆盖面，真正的分母是 4490 条 id。
+6. `filterwarnings` 只吞 `DeprecationWarning` 类别，收集期仍会打印第三方告警；这类告警不影响
+   exit code，pytest 依然算绿，所以「0 failed」不代表「0 告警」。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
