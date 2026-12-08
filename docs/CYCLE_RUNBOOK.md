@@ -2969,6 +2969,56 @@ ledger 行与提交是两套账：一行 ledger 由 `record_ledger.py` 写，提
 4. 11 个版本只覆盖 909 条账本行里的 11 条：版本目录连续无空洞，只说明拒绝轮次从不生成快照，
    不代表每一次被拒的测量都被复核过。
 
+### 7.81 压测提示词是仓库自己的文本：语料取 README 与示例脚本（`LICENSE` 缺失静默跳过），golden 只取 README，且已与今天的 README 分叉
+
+`benchmarks/bench_cpu.py` 的压测语料不是数据集，是仓库里的几份文本：`load_corpus()`
+（`benchmarks/bench_cpu.py:271`）依次读 `README.md`、`LICENSE`、`examples/api_client.py` 三份文件，
+用两个换行拼起来当 token 流，全部读不到才退回一句重复 500 次的占位文本。
+`benchmarks/make_golden.py` 的门禁提示词更窄：`build_perf_cases()`（`benchmarks/make_golden.py:73`）
+只读 `README.md`，切成 8 段 128 token 的 decode 块加一段 512 token 的 prefill，并要求 README 至少有 1536 个 token。
+
+本轮实测到的四件事：
+
+| 项 | 值 |
+| --- | --- |
+| `README.md` 字符数 | 14196 |
+| `LICENSE` 是否存在 | 否（0 次提交，文件不在树里） |
+| `examples/api_client.py` 字符数 | 3583 |
+| 今天 `load_corpus()` 实际拼出的字符数 | 17779 |
+| 今天 `README.md` 的 token 数（Qwen3 tokenizer） | 6854 |
+| `benchmarks/golden/golden.json` 的 sha256 | `654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85` |
+| 该 sha256 是否等于 v009、v010、v011 的 `golden_sha256` | 是 |
+| 冻结的 512 token prefill 与今天 README 前 512 token 的差异 token 数 | 304 |
+| 首个差异位置（0 基） | 205 |
+| 8 段 128 token 块中与今天 README 完全一致的数量 | 1（只有第 0 段） |
+| 1024 个块 token 中不一致的数量 | 812 |
+| `benchmarks/results/` 下出现 `corpus` 字样的文件数 | 0 |
+| 精度用例数量 | 12（全部是写死的短句，与 README 无关） |
+
+也就是说：门禁用的提示词是 12 月某次从 README 切出来后被冻结的；今天的 README 只在第 205 个 token 之前
+与它相同，再往后就分叉了。精度侧的 12 条用例是常量字符串，不受影响；受影响的是 `decode_b1`、`decode_b8`、
+`prefill_512` 三个性能用例的 prompt 内容。
+
+**计数规则**：
+
+1. "语料字符数"按 `load_corpus()` 的口径算：只有 `path.exists()` 为真的文件才参与，缺文件不报错也不补位；
+   因此 14196 + 3583 = 17779，不是"三份文件之和"漏算，而是第三份从来不存在。
+2. "分叉"用同一 tokenizer（`/data/home/lucasbai/models/Qwen3-0.6B`）编码今天的 README，与 `golden.json` 里
+   冻结的 `prompt_token_ids` 逐位比较；首个不相等的下标即分叉点，不是按行号或字符数判断。
+3. `golden_sha256` 只能证明文件没被重写，不能证明它与今天的 README 一致；这两个结论必须分开记。
+4. 归档侧没有任何语料哈希可查：`benchmarks/results/` 下 `corpus` 出现 0 次，所以历史 bundle 无法反推出
+   当时送入的提示词文本，只能反推出 `golden.json` 的哈希。
+
+**这条口径抓不到什么**：
+
+1. 这次分叉不影响任何一个历史门禁数字：`run_gate.py` 读的是冻结的 `golden.json`，不是当场从 README 生成，
+   所以已归档的 `perf_index` 与今天的对比如旧可比；分叉只意味着"再跑一次 `make_golden.py --force` 就会得到不同的提示词"。
+2. 缺 `LICENSE` 是静默失败：守卫只判 `exists()`，没人会收到告警；只要有人往树里补一份 LICENSE，
+   语料长度、prompt token 流、块哈希都会变，而 `load_corpus()` 的注释仍写"三份文件"。
+3. 精度 12/12 与语料无关，故不能用它来兜住这类漂移：那 12 条用例是常量短句，README 怎么改都不会动。
+4. 这三份文件里 `README.md` 有 230 次提交、`examples/api_client.py` 只有 1 次，所以语料实际上常年随文档一起变；
+   想稳定复现，只能记录语料哈希或把提示词自身入库——当前两者都没有。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
