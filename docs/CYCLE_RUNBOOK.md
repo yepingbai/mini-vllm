@@ -4689,6 +4689,68 @@ ahead=2，即 accepted 的 v008 走的是 `172002`，而它的 `-r2` 兄弟分�
 6. 954 这个数含 `main`、`prerelease` 两个引用本身与 2 条探索分支；讲「周期分支」时正确的分母是 950，
    而不是 954。
 
+### 7.117 35 处写盘落在 14 个文件里：检查器一处不写，发布器自己一处不写，能改 golden 的脚本没人调用
+
+「只有 prerelease 才有产物」「golden 不许动」这两条纪律，最终要落在「谁的代码里有写操作」上。
+我对 `scripts/` 与 `benchmarks/` 下全部 20 个 `.py` 做了一次 AST 写盘点普查，只认四类：`write_text`、
+`write_bytes`、`savefig`、`to_csv`／`to_json`／`savetxt`，以及 `open(..., "w")` 和模块级的
+`os.replace`、`shutil.copy*`、`json.dump`。
+
+| 观测项 | 实测 |
+| --- | --- |
+| 扫描的模块 | 20（`scripts/` 10 个 + `benchmarks/` 10 个） |
+| 写盘点 | 35 |
+| 有写盘点的模块 | 14 |
+| 一处不写的模块 | 6（其中 2 个是 `__init__.py`） |
+| 写入方式 | `write_text` 32，`open` 写模式 1，`os.replace` 1，`shutil.copyfile` 1 |
+| 写目标是字符串字面量的 | 0 |
+
+写盘最集中的四个文件是 `scripts/version_snapshot.py`（8 处）、`scripts/gate_registry.py`（4 处）、
+`benchmarks/make_live_cycles.py`（4 处）、`scripts/run_gate.py`（3 处）；`benchmarks/make_trend.py`
+3 处，`scripts/record_ledger.py`、`benchmarks/bench_cpu.py`、`benchmarks/make_dashboard.py`、
+`benchmarks/make_report.py` 各 2 处，其余 5 个文件（`scripts/cycle_guard.py`、`benchmarks/bench_gate.py`、
+`benchmarks/check_accuracy.py`、`benchmarks/make_golden.py`、`benchmarks/make_live_dashboard.py`）各 1 处。
+
+**1）两个「只读」的名号是对的。** `scripts/check_evidence.py` 有 0 处写盘 —— 这个 1.4 MB 的检查器
+只读产物、只打 WARN/ERROR，从不改仓库状态。`scripts/prelease_publish.py` 自己也是 0 处写盘：
+它把 `scripts/version_snapshot.py` 当模块 import 进来（`scripts/prelease_publish.py:60`），
+版本快照由对方的 8 处写盘完成；`--check` 模式下它把 `benchmarks/make_dashboard.py`、
+`benchmarks/make_live_dashboard.py`、`benchmarks/make_live_cycles.py`、`benchmarks/make_trend.py`
+一律 shell 到临时目录（`scripts/prelease_publish.py:237`、`:271`、`:320`）再比对，所以「检查」不会
+顺手改产物。
+
+**2）35 处写盘点没有一个写目标是字面量。** 全部是变量或 f-string 拼出来的路径（15 处直接是
+`(...).write_text(...)` 的链式调用），这意味着**没法用「谁写了 benchmarks/golden」这种字符串搜索
+来审计 golden 的安全性**。能写 golden 的只有 `benchmarks/make_golden.py:175` 那一处
+`out.write_text(...)`，目标来自 `--out` 参数（默认值在 `benchmarks/make_golden.py:96` 指向
+`benchmarks/golden/golden.json`）。
+
+**3）而 make_golden 没有任何调用者。** 在 `scripts/`、`benchmarks/`、`tests/` 里搜 `make_golden`，
+只命中它自己的 docstring（`benchmarks/make_golden.py:9` 的用法示例），`.github/` 下 0 命中。
+也就是说：能重写 golden 的那一处写盘，既不在门禁路径上，也不在发布路径上，更不在测试里，
+唯一入口是人手敲命令。它自己还有一道护栏——目标已存在且没给 `--force` 时直接退出
+（`benchmarks/make_golden.py:105-107`），所以「误跑一次就覆盖 golden」这条路被堵住了，
+除非显式要求重建基线。
+
+**4）写盘以整体覆盖为主，只有 1 处原子改名。** 32 处 `write_text` 是「先拼好字符串、直接覆盖目标」，
+`os.replace` 只有 1 处、`shutil.copyfile` 1 处。写一半被打断会留下半截文件，这是这套工具链的
+真实脆弱点；它被接受的代价是这些目标都在 `benchmarks/results/` 下，下一轮重跑会整份重写。
+
+**这条口径抓不到什么**：
+
+1. AST 只认上面列的几种写法。`print(..., file=handle)`、子进程里的 shell 重定向（`>`）、
+   `git` 与 `node` 自己写的文件、`fig.savefig` 之外的绘图库调用，全都不在这 35 处里。
+2. 「发布器 0 处写盘」只描述它**自己的模块体**：它 import 的 `version_snapshot.py` 照样写 8 处，
+   所以「0」是代码位置，不是因果 —— 发布这一动作确实会写盘。
+3. 15 处链式 `write_text` 的目标路径静态不可知，所以「没人写 golden」这个结论靠的是
+   「没人调用 make_golden」，而不是「没有指向 golden 的写盘代码」；两条论证不等价。
+4. `make_golden` 零调用者是 grep 的结论。人手在 shell 里跑它仍然会重写，护栏只是
+   「存在即拒绝 + 要求 `--force`」，不校验 `--out` 是否落在 `benchmarks/golden/` 目录内。
+5. 分母 20 里含 `scripts/__init__.py`、`benchmarks/__init__.py` 两个空文件；按「有逻辑的模块」算，
+   分母是 18，写盘覆盖是 14/18 而不是 14/20。
+6. 35 这个数只说明「代码里有几处写调用」，不说明一次发布实际写了几份文件：
+   `version_snapshot` 的 8 处写盘在 accepted 轮里一次会产出 6 份快照文件，数量对不上是正常的。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
