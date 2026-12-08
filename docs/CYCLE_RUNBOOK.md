@@ -8358,6 +8358,138 @@ added tokens 都不在这个集合里，本节结论只按这 3 个 id 记录；
 `preemptions` 在长期压力下反复增长的形态，本节只有一次抢占；(6) 没有验证 GPU 路径与
 `num_kvcache_blocks` 自动推导的边界，GPU 上的块数会随 `gpu_memory_utilization` 变。
 
+### 7.169 CPU 上的 KV 块池是"最坏批"与"cgroup 头寸一半"的较小者：`memory.high` 单独超限时那一层会被跳过，读不到用量一律按零头寸处理
+
+`Config.num_kvcache_blocks` 的默认值是 `-1`（`mini_vllm/config.py:46`），意思是"按可用内存自己算"。
+算这一步发生在 `ModelRunner.allocate_kv_cache()`（`mini_vllm/engine/model_runner.py:224-269`），
+输入只有一个：`available_memory_bytes()`（`mini_vllm/platform.py:247-262`）。§7.168 的口径里写明
+"`num_kvcache_blocks` 自动计算那条路（`-1` 分支）一次也没走"，本节把它走完，并把第一个函数在
+伪造 cgroup 树上的 18 种输入逐一称重——这条路真正的风险不在公式，而在"以为没有限制"。
+
+**第一件事实：CPU 上有两个输入，而第二个在这台机器上是 None。** `_mem_available_bytes()`
+（`:140-152`）读 `/proc/meminfo` 的 `MemAvailable` 行乘 1024（`:145-146`），读不到才回落
+`os.sysconf`（`:150`），再不行给 8 GiB（`:152`）；`cgroup_memory_headroom_bytes()`
+（`:192-244`）给出 container/scope 还剩下的字节数。本机读数：
+
+| 输入 | 读数 |
+| --- | --- |
+| cgroup v2 自身路径（`/proc/self/cgroup` 的 `0::` 行） | `/user.slice/user-241002.slice/user@241002.service/app.slice/dsh-subprocess-137919-0eb5d6b5a33c.scope`（每个进程不同） |
+| 该路径与它的 6 层祖先上的 `memory.max` / `memory.high` | 全部缺失，读成 None |
+| `/proc/meminfo` 的 `MemAvailable` | 41977360 kB |
+| `_mem_available_bytes()` | 42984816640 字节（40.033 GiB） |
+| `cgroup_memory_headroom_bytes()` | None |
+| `available_memory_bytes()` | 42984816640 字节（与上一行相同） |
+
+最后一列等于"主机全量"不是巧合：`memory.current` 在祖先链上是读得到的（自身 276508672、
+app.slice 26394509312、user@.service 26413187072、user-241002.slice 41253773312、
+user.slice 41362591744 字节），但**没有任何一层设了数值天花板**，于是六层全部被
+`:221-222` 的 `continue` 跳过，`tightest` 停在 None，`:260-261` 直接把 `MemAvailable` 返回。
+换句话说"容器里跑"这件事本身不缩小预算，只有真设了上限才缩小。
+
+**第二件事实：头寸是"自身加上每一层祖先逐层算、取最紧"。** `:210-211` 的
+`range(len(parts), -1, -1)` 从自身一直走到挂载点根（depth 为 0 时 `directory` 就是 root），
+`:212-213` 读两种天花板，`:238` 定夺——`memory.max` 是数值就用它，否则退到 `memory.high`。
+18 种输入的实测结果（伪造树，`memory.current` 除注明外都写 0）：
+
+| 场景 | 自身路径 | 树里的文件 | 返回 |
+| --- | --- | --- | --- |
+| 没有 cgroup v2 | `""` | 根上限 1000、用量 400 | None |
+| 只有自身有限制 | `/a/b` | `a/b` 上限 1000、用量 400 | 600 |
+| 限制只在祖先上 | `/a/b` | `a` 上限 2000、用量 500；`a/b` 上限 `max`、用量 100 | 1500 |
+| 自身与祖先都有限制，取最紧 | `/a` | 根上限 2000、用量 100；`a` 上限 1000、用量 900 | 100 |
+| `memory.high` 单独存在，未超 | `/a` | `a` high 800、用量 300 | 500 |
+| `memory.high` 单独存在，已超 | `/a` | `a` high 800、用量 900 | None |
+| `memory.high` 单独存在，用量正好等于它 | `/a` | `a` high 800、用量 800 | 0 |
+| high 已超，但祖先有硬上限 | `/a` | 根上限 5000、用量 1000；`a` high 800、用量 900 | 4000 |
+| 用量读不到（文件缺失） | `/a` | `a` 上限 1000 | 0 |
+| 用量读不到（是目录，open 报 OSError） | `/a` | `a` 上限 1000、`memory.current` 是目录 | 0 |
+| 用量写成 `max` | `/a` | `a` 上限 1000、用量 `max` | 0 |
+| 上限写坏（`12x`） | `/a` | `a` 上限 `12x`、用量 5 | None |
+| 用量超过上限 | `/a` | `a` 上限 100、用量 200 | 0 |
+| 只差一个字节 | `/a` | `a` 上限 1000、用量 999 | 1 |
+| 自身路径就是根 | `/` | 根上限 4096、用量 96 | 4000 |
+| 三层深，只有叶子有限制 | `/a/b/c` | `a/b/c` 上限 300、用量 100 | 200 |
+| 上限为 0、用量为 0 | `/a` | `a` 上限 0、用量 0 | 0 |
+| 所有天花板都是 `max` | `/a` | 两层 max/high 全 `max`、用量 7 | None |
+
+**第三件事实：`memory.high` 单独超限时，那一层被整个跳过，而不是报零。** 上面第 6 行与第 8 行
+是同一棵树加一个祖先：自身 high 800、用量 900 已经越过节流线，返回值却从 None 变成 4000
+（祖先 5000 减 1000）。`:230-237` 的注释解释了取舍——high 是强制回收而不是杀进程，报 0 会把
+"正在被节流的活进程"变成"启动即拒绝"；所以这里只让 `memory.max` 决定。代价是**"我们正被节流"
+这个事实在返回值里彻底消失**：只要祖先有一个宽松的硬上限，预算就按祖先算。另外这条跳过是
+严格大于（`:236` 的 `usage > high`），用量正好等于 high 时返回 0（第 7 行），节流线踩线即满额。
+
+**第四件事实：读不到用量按零头寸，坏掉的天花板按不存在——两者方向相反。** `_cgroup_int`
+（`:177-189`）把"文件缺失""读失败""内容是 `max`""内容不是整数"统一成 None，而 None 在两种位置上
+含义不同：作为 `memory.current` 时 `:239` 给 `headroom = 0`（缺用量 → 零头寸，fail closed，
+第 9/10/11 行），作为 `memory.max` 时该层被 `:221` 跳过（坏上限 → 当作没限制，第 12 行 → None）。
+`:187` 的 `max(0, int(raw))` 还把负的天花板钳成 0。`memory.current` 写成 `max` 也走"缺用量"这一支，
+因为 `:184-185` 先把它判成 None。
+
+**第五件事实：`available_memory_bytes()` 就是取较小值，头寸为 None 时退化成 `MemAvailable`。**
+`:258-262` 只有三行真逻辑。把 `MemAvailable` 固定成 10 亿字节再量：
+
+| 头寸 | `available_memory_bytes()` |
+| --- | --- |
+| None（无任何数值上限） | 1000000000 |
+| 4000000000（大于 MemAvailable） | 1000000000 |
+| 1000 | 1000 |
+| 0 | 0 |
+
+所以下限是 0 而不是负数：`:262` 的 `max(0, min(...))` 同时挡住了"头寸为负"和"MemAvailable 比头寸小"
+两种情形，块数公式里不会出现负预算。
+
+**第六件事实：块数取 `min(worst_case, budget // block_bytes)`，`budget` 里还有一道 0.5 上限。**
+`mini_vllm/engine/model_runner.py:248-252` 三行：`worst_case` 是"一条满长序列的块数乘
+`max_num_seqs`"，`budget` 是 `int(available * min(0.5, gpu_memory_utilization))`，
+块数是两者的较小者。`block_bytes` 由 `_kv_block_bytes()`（`:209-224`）现算，本节用的小模型
+（2 层、kv 头 2、头维 16、块长 256、fp32）得到 131072 字节，即 `2 * 2 * 256 * 2 * 16 * 4`。
+把伪造上限设成 12 个块大小（12B = 1572864 字节），`max_model_len=512`、`max_num_seqs=2`
+（`worst_case` = 2 块 × 2 = 4）：
+
+| 场景 | 可用字节 | util | `budget // block_bytes` | `worst_case` | 块数 | 结果 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 上限 64 GiB | 42012208 KiB | 0.9 | 164110 | 4 | 4 | 正常，池 4 块 |
+| 12B | 1572864 | 0.9 | 6 | 4 | 4 | 正常，池 4 块 |
+| 12B | 1572864 | 0.5 | 6 | 4 | 4 | 正常，池 4 块 |
+| 12B | 1572864 | 0.2 | 2 | 4 | 2 | 正常，池 2 块 |
+| 12B | 1572864 | 0.1 | 1 | 4 | — | RuntimeError：1 块 × 256 token 装不下 `max_model_len=512`（至少要 2 块） |
+| 12B | 1572864 | 0.06 | 0 | 4 | — | RuntimeError：连一个 KV 块都不够 |
+| 2B | 262144 | 0.9 | 1 | 4 | — | RuntimeError：同上，至少要 2 块 |
+| B/2 | 65536 | 0.9 | 0 | 4 | — | RuntimeError：连一个 KV 块都不够 |
+
+0.5 那道上限在 util 0.9 与 0.5 两行上看得最清楚：两者 `budget // block_bytes` 都是 6，
+若不封顶，0.9 应给 10（`12B × 0.9` 是 10.8 个块）——封顶之后"出厂默认 0.9"与显式 0.5 逐位同预算，
+这正是 `:245-246` 注释说的"保住默认行为"。两条报错来自两处：`0` 块走 `:253-257`，
+"有块但装不下一条满长序列"走 `:261-269`；两者都不向上钳块数（`:258-260` 的注释强调钳上去会
+静默超预算）。另外 `-1` 与 `0` 都进自动分支（`:232` 判的是 `<= 0`），实测两者都得到 4 块；
+显式正数照抄（传 8 得 8）；`-2` 与"显式 1 块但需要 2 块"在更早的 `Config.__post_init__`
+（`mini_vllm/config.py:94-108`）就以 ValueError 拒掉，是另一层的两种错误。
+
+最后，这个预算**只算一次**：在 64 GiB 下建好的引擎是 4 块，之后把伪造上限压到 2B，
+`config.num_kvcache_blocks` 与 `block_manager.num_total_blocks` 都还是 4，
+`generate()` 照常出两个 token（`[123, 1]`）。`available_memory_bytes()` 不是"每次分配问一次"，
+把它当运行期水位会读错。
+
+**口径**：(1) cgroup 树全部是伪造的：`MINI_VLLM_CGROUP_ROOT`（`mini_vllm/platform.py:155-157`）
+指向 `mkdtemp` 出来的临时目录，自身路径用猴补替换 `_cgroup_self_path`，内核完全不读这些文件；
+(2) `memory.current` 一律写 0（表里另行注明的除外），所以头寸等于天花板本身，不是"真实剩余"；
+(3) 块数实验用的模型是 tiny 的副本，`max_position_embeddings` 由 256 改成 1024 才能让
+`min_blocks` 到 2，`block_bytes` 因此只有 131072 字节；(4) `block_bytes` 与块长都是运行时打印的，
+没有从代码抄常量；(5) 每一行都是新建一次引擎，块数在 `allocate_kv_cache()` 那一刻定下；
+(6) 12B 那组的"可用字节"是 `min(MemAvailable, 头寸)` 之后的值，本机 `MemAvailable` 远大于它，
+所以那一列就是头寸本身。
+
+**这条口径抓不到什么**：(1) 这台机器上没有任何真实 cgroup 数值上限（本节实测自身与 6 层祖先
+全空），"被限住会让预算变小"只在伪造树上成立，真实 `MemoryMax`/`MemoryHigh` 下的行为没量；
+(2) 没走 GPU 分支（`:255-257` 的 `torch.cuda.mem_get_info`），也没触发 meminfo 失败回落到
+`sysconf` 或 8 GiB（`:149-152`）；(3) `_cgroup_self_path` 只认 `0::` 那一行（`:170`），
+cgroup v1 或 hybrid 下返回空串、整段被跳过，本机没有 v1 环境可验证；(4) high 跳过那一层只证明了
+返回值，没有证明一个真被节流的进程随后能跑完；(5) 没测 `tensor_parallel_size > 1` 时每个 worker
+各算一遍预算（`world_size` 只改 kv 头除数，不改 `available`），也没验证算出的块数与真实 KV 张量
+（`:271-280`）的占用是否逐字节相符；(6) 没测 `max_num_batched_tokens` 与块数的关系，
+"池子够不够跑满一个批"不在本节范围内。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
