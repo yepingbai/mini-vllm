@@ -10242,6 +10242,69 @@ tp 必须整除 `num_kv_heads`，这比"KV 头可以少于 tp"的常见约定更
 上下文累积后对 logits 的影响，只报了一次 `maxdiff`；(6) 没有检查 `dist.all_reduce` 之外是否还有
 隐式跨 rank 依赖（例如 `mask` 的构造），那部分只在 `embed_head` 的 tp>1 分支里。
 
+### 7.190 CPU 上的 KV 池是 `min(最坏情况, 剩余内存×0.5/块字节)`：0.9 的利用率被砍成 0.5，本机 362 块 = 19.8 GiB
+
+`Config.num_kvcache_blocks` 的默认值是 `-1`（`mini_vllm/config.py:46`），意思"按可用内存算"。
+真算的地方只有一处：`mini_vllm/engine/model_runner.py:233-252`。这一段有两条路径，本机
+（`is_cuda()` 为假、`cuda_device_count()` 为 0）只走 else 分支：
+
+- CUDA：`torch.cuda.mem_get_info()` + `memory_stats()` 的 peak/current 反推（`:235-241`），
+  利用率直接乘在 `total` 上；
+- CPU：`worst_case = ceil(max_model_len / block_size) * max_num_seqs`，
+  `budget = available_memory_bytes() * min(0.5, gpu_memory_utilization)`，
+  取 `min(worst_case, budget // block_bytes)`（`:246-252`）。
+
+`available_memory_bytes()`（`mini_vllm/platform.py:247-257`）在 CPU 上是
+`min(MemAvailable, cgroup headroom)`：`MemAvailable` 来自 `/proc/meminfo`（`:140`），
+headroom 来自 cgroup v2 的 `memory.max - memory.current`（`:155-245`）。块字节由
+KV 张量的形状决定（`:270-280`：`2 × 层数 × 块数 × block_size × kv_heads × head_dim × dtype`）。
+
+**本机实测（Qwen3-0.6B：28 层、8 个 KV 头、head_dim 128、`max_position_embeddings` 40960）。**
+`MemAvailable` 39.7 GiB、cgroup headroom 为 `None`（这台机器没有 `MemoryMax`），
+fp32 的块字节 58,720,256 B（56.0 MiB），bf16 一半（28.0 MiB）。按 `:246-252` 复算：
+
+| dtype | 利用率 | max_model_len / max_num_seqs | worst_case | 预算块数 | 实得块数 | 占字节 |
+| --- | --- | --- | --- | --- | --- | --- |
+| fp32 | 0.9 | 40960 / 512 | 81,920 | 362 | **362** | 19.8 GiB |
+| fp32 | 0.5 | 40960 / 512 | 81,920 | 362 | **362** | 19.8 GiB |
+| fp32 | 0.4 | 40960 / 512 | 81,920 | 290 | **290** | 15.9 GiB |
+| fp32 | 0.1 | 40960 / 512 | 81,920 | 72 | **72** | 3.9 GiB |
+| fp32 | 0.9 | 4096 / 8 | 128 | 362 | **128** | 7.0 GiB |
+| bf16 | 0.9 | 40960 / 512 | 81,920 | 725 | **725** | 19.8 GiB |
+
+三条能直接读出来的结论：
+
+1. **默认 0.9 与 0.5 完全同值**（都是 362 块），因为 CPU 分支写的是 `min(0.5, util)`：利用率
+   这个旋钮在 CPU 上只在 **低于 0.5** 时才起作用（0.4→290、0.1→72）。代码注释里"0.5 的上限让
+   出厂默认 0.9 与旧行为逐位相同"（`:243-245`）就是这个意思。
+2. **`worst_case` 只在批小/上下文短时才当上界**：4096/8 的配置下最坏情况只要 128 块（7.0 GiB），
+   于是池子按"最坏情况"给，而不是按 RAM 给；40960/512 时最坏情况 81,920 块远大于预算，
+   起作用的变成 RAM。
+3. **把利用率调低会先把启动变成失败**：fp32 + `util=0.1` + 40960/512 只得到 72 块，而
+   `min_blocks = ceil(40960/256) = 160`（`:260-268`），于是 `:262-268` 那条
+   "cannot hold a single sequence of max_model_len=... tokens" 会直接抛 `RuntimeError`——
+   "调低利用率以防 OOM"在长上下文配置下不是变慢，是起不来。
+
+另外两点：bf16 下块字节减半、块数翻倍（362→725），但**占用的字节预算不变**（都是 19.8 GiB），
+所以池子大小由 RAM 决定、由 dtype 决定的是"能装多少 token 的倍数"；这台机器的
+`cgroup_memory_headroom_bytes()` 返回 `None`，即容器限内存的兜底在本机是空转，
+`available_memory_bytes()` 直接等于主机级的 `MemAvailable`。
+
+**口径。** ① 块字节按 `:270-280` 的 `torch.empty` 形状手算（`2 × 28 × 256 × 8 × 128 × 元素字节`），
+不是从进程 RSS 反推的；② 利用率/上下文档位是按 `:246-252` 的公式**复算**，没有启动引擎；
+③ `MemAvailable` 与 headroom 通过 `mini_vllm.platform` 的公开函数读，读数随机器负载变化；
+④ 表格里的 max_model_len 取模型的 `max_position_embeddings`（`mini_vllm/config.py:77-81`
+会把 `None` 解析成它）；⑤ bf16 那两行只换元素字节，其余输入不变；⑥"起不来"是按
+`:260-268` 的判定条件推的，不是跑出来的异常。
+
+**这条口径抓不到什么。** (1) 没有真启动引擎去核对 `config.num_kvcache_blocks` 的最终值，
+也没有看 `kv_cache` 张量实际占用；(2) 没有 cgroup 受限的容器里测 headroom 分支（本机返回
+`None`，这条路径全程空转）；(3) 没有测 OOM：19.8 GiB 的池子在 39.7 GiB 的机器上会不会和
+权重/激活一起触顶，本节只算了预算；(4) 只算了 fp32/bf16 两种 dtype，fp8/量化 checkpoint 的
+块字节没算；(5) `worst_case` 用的是 `max_num_seqs` 这个名义上限，真实并发上限还受
+`max_num_batched_tokens` 约束，两者不一致时的实际峰值块数没量；(6) 没有 tp>1 的复算——
+tp>1 在本机 `:83` 就被拒绝，KV 按头切分的情形完全没覆盖。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |

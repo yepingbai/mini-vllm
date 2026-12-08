@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "CPU 上 num_kvcache_blocks 的自动计算：min(最坏情况, MemAvailable×min(0.5,util)/块字节)，默认 0.9 与 0.5 同值（362 块/19.8 GiB），util=0.1 时长上下文配置直接触发启动期 RuntimeError",
+  "id": "cpu-kv-pool-formula",
+  "measured": true,
+  "variable": "docs/CYCLE_RUNBOOK.md §7.190（CPU 上的 KV 池自动计算）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "runbook 的 §7.184 已普查过文件:行引用（refuted: folded into the approved w1 lane）",
+  "id": "cpu-kv-pool-formula-w2",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "GATE_REGISTRY.md 与 json 的行数一致性（refuted: folded into the approved w1 lane）",
+  "id": "cpu-kv-pool-formula-w3",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "perf_trend.svg 的点坐标反算（refuted: folded into the approved w1 lane）",
+  "id": "cpu-kv-pool-formula-w4",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "api_server 的路由装饰器数量（refuted: folded into the approved w1 lane）",
+  "id": "cpu-kv-pool-formula-w5",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "loader.py 的重复 key 与 tied 别名规则（refuted: folded into the approved w1 lane）",
+  "id": "cpu-kv-pool-formula-w6",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "bench_cpu 的 tier 与 reps 记账（refuted: folded into the approved w1 lane）",
+  "id": "cpu-kv-pool-formula-w7",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "parallel.py 的 tp 状态与 CPU 上的 tp>1（refuted: folded into the approved w1 lane）",
+  "id": "cpu-kv-pool-formula-w8",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]
