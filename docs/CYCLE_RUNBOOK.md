@@ -9938,6 +9938,85 @@ runbook 对这 91 份只做了 **3** 次"提到文件名"、**1** 次"指到行"
 （空格 id、文件名不符、重复 id、多余键、`NaN`），**9 个模块只有 3 个真在用它**，
 而 `check_evidence.py` 一边 6 次说"坏行归 `ledger_integrity` 管"、一边从没 import 过它。
 
+### 7.186 两个 workflow 的 22 个 step：`ci.yml` 里一次都没调 `scripts/` 下的门禁，而手动的 `perf-gate` 把 rounds 的默认值降到了 2
+
+`.github/workflows/` 下只有两份文件、共 **198** 行（`ci.yml` 136、`perf-gate.yml` 62）。
+它们是这个仓库唯一的"别人也会跑"的入口，所以值得逐个 step 数一遍：
+**跑的是哪几个程序、断言了哪些文件名、以及哪些门禁根本不在里面**。
+
+**1）结构与触发。**
+`ci.yml` 两个 job：`test`（7 个 step，其中 5 个 `run`）与 `harness`（10 个 step，7 个 `run`），
+合计 **17** 个 step、**12** 个 shell step、**5** 个 `uses`。触发是 `push` 到 main / prerelease /
+`bench-dev-*`，加 `pull_request`（只 main/prerelease）与手动；两个 job 的 `timeout-minutes` 都是 **25**。
+`perf-gate.yml` 一个 job、5 个 step（3 个 `run`、2 个 `uses`），**只允许 `workflow_dispatch`**，
+`timeout-minutes` **45**，`runs-on` 是自托管的 `[self-hosted, mini-vllm-perf]`。
+
+**2）`test` job 跑三件事。**
+Python 矩阵 **3.10 / 3.11 / 3.12** 三档（对应 `pyproject.toml:10` 的 `requires-python >=3.10`），
+先装 CPU 版 torch，再 `pip install -e ".[dev]"`，然后：
+`python -m compileall -q mini_vllm benchmarks tests`（3 棵树）、`pytest -v --durations=10`。
+注意它**没有 `-W error`**，也没有任何警告基线参数——本仓库那 395 条检查器警告与它无关。
+
+**3）`harness` job 走真实入口。**
+`tests/tiny_model.py /tmp/tiny` 造一个极小 checkpoint，然后 `mini-vllm generate` 走一遍 CLI、
+`bench_cpu.py --scenario smoke` 跑压测、`make_report.py --results /tmp/bench` 出报告，
+最后断言 **7** 个产物名（`summary.csv`、`RESULTS.md`、`hw.json`、`env.json`、
+`figs/s1_threads.svg`、`figs/s2_batch.svg`、`figs/s3_prompt.svg`）且每行 `out_tok_s > 0`。
+
+**4）静态对账：这些断言目前全中。**
+7 个产物名在 `benchmarks/make_report.py` 里全部出现（`summary.csv` 5 次、`env.json` 7 次、
+三个 `figs/s*` 各 2 次）；CI 用的 `finish_reason=` 在 `mini_vllm/server/cli.py` 里出现 **2** 次；
+`bench_cpu.py` 的 6 个入参与 `make_report.py` 的 1 个入参都在各自的 argparse 里。
+换句话说 **CI 不会因为"断言的产物名/flag 不存在"而空转**——这一条我逐个查过，是本节唯一的"零缺陷"结论。
+
+**5）但 22 个 step 里，`scripts/` 只被调了 1 个（`run_gate.py`），而且只在手动那个 workflow 里。**
+把两份文件里出现的程序入口列全：`scripts/run_gate.py`、`tests/tiny_model.py`、
+`benchmarks/bench_cpu.py`、`benchmarks/make_report.py`，再加 1 次 `mini-vllm` CLI——**共 5 个**。
+`scripts/` 下 10 个 `.py` 里只有 `run_gate.py` 进了 CI。
+`check_evidence.py`、`record_ledger.py`、`prelease_publish.py`、`check_release_state.py`、
+`version_snapshot.py`、`gate_registry.py`、`cycle_guard.py` 这 **7** 个脚本在两份 workflow 里
+**一次都没有出现**（`grep` 命中 0）。于是"`ERRORS: 0` 且 395 条警告一条不多"这件事
+**只在本地、只在循环里被守**；任何绕过循环直接往 prerelease 推的人，CI 不会替他检查证据账本。
+
+**6）手动的 `perf-gate` 把 rounds 默认值从 4 降到 2。**
+`perf-gate.yml` 的 `inputs.rounds.default` 是 **"2"**，而它调的 run_gate 自己的参数默认值是 **4**，
+本轮循环协议要求的也是 **4**。也就是说：**从 Actions 页面点一次"Run workflow"、什么都不改，
+跑出来的是 2 轮 ABBA**，比协议少一半。同一份文件里还有 **2** 处硬编码的绝对路径
+`/data/home/lucasbai/models/Qwen3-0.6B`（一处 `test -f` 探针、一处 `--model`）——
+CI 配置里写进了某台机器的家目录。
+
+**7）触发面的一个细节。**
+`ci.yml` 的 `push` 分支过滤是 `bench-dev-*`，而本轮的分支名是
+`bench-dev-improved-<HHMMSS>-agent1`——**前缀匹配得上**，所以每次循环推分支都会触发一次云端 CI
+（跑在 `ubuntu-latest` 上，不是那台基准机）。这也正好说明为什么 perf 数字不能由它来判：
+云端 runner 与基准机不是同一台。
+
+**口径。** ①"step"按 YAML 里 `jobs.<id>.steps` 的条目数算，`uses` 与 `run` 分开计；
+②"程序入口"按正则 `python\s+<路径>.py` 与行首 `mini-vllm` 提取，不含 `pip`/`compileall`/`pytest`；
+③"出现 0 次"是对两份 workflow 全文做子串匹配，注释里提到也算出现；
+④"静态对账"只对文件名与 flag 是否存在，**不判断断言语义是否成立**；
+⑤矩阵与超时按 YAML 字面值读；⑥本节数字取自当前树上的两份文件，不含已删除的历史 workflow。
+
+**这条口径抓不到什么。**
+
+1. **我没有真的跑过 CI**，也没连 GitHub：`ubuntu-latest` 上 4490 个测试是否能在 25 分钟内跑完，
+   我**不知道**。`perf-gate` 那台 `mini-vllm-perf` 自托管 runner 是否已注册、是否还在线，也不知道——
+   如果没注册，那个 job 会**永久排队**，而这在文件里看不出来。
+2. 第 4 条的"全中"只保证名字存在；`make_report.py` 在 smoke 场景下是否**真的写出**这三个 `figs/s*.svg`，
+   取决于它内部的场景分支，我没跑。
+3. 第 5 条说"CI 不检查证据账本"是相对两份 workflow 文件而言；`docs/` 里是否要求人工在合并前跑
+   `check_evidence.py`，本节没查（那是文档与流程的问题，不是 CI 的问题）。
+4. `uses: actions/checkout@v4` 这类版本我只抄了 tag，**没有核 pin 到 SHA**、也没核权限最小化
+   （`permissions: contents: read` 是有的，但 `pull_request` 来自 fork 时的行为没验）。
+5. 第 6 条的"默认 2 轮"是 `inputs` 的声明值；真正跑多少还取决于点按钮的人改不改它，
+   本节只量"默认"。
+6. 两份文件合计 198 行，我读了全部；但 workflow 的**实际执行顺序/失败语义**（`needs`、`if: always()`）
+   只按字面理解，没有构造失败场景验证。
+
+一句话：CI 有 **22** 个 step、静态断言全部对得上（7/7 产物名、`finish_reason=`、`perf-gate` 的 8/8 入参），
+但它**从不跑 `scripts/` 里那 7 个门禁/发布脚本**，而唯一跑 `run_gate.py` 的那个手动 workflow
+**默认只跑 2 轮**、并且把 `/data/home/lucasbai/models/Qwen3-0.6B` 写死在配置里。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
