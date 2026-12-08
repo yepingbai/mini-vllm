@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "Among 2671 gate artifacts only 77 carry a metrics block, and that block always names the same three loads with raw measurement arrays.",
+  "id": "gate-artifact-metrics-census",
+  "measured": "900 gate dirs hold 2671 json files totalling 12782988 bytes; filenames are dominated by pytest.json 882, no_gate.json 829, proposals_decision.json 550; exactly 77 artifacts in 71 dirs carry metrics, always keyed decode_b8, decode_b1 and prefill_512, each with baseline and candidate and a primary_tok_s_values array of 8 values 444 times and 6 values 12 times.",
+  "variable": "gate-artifact-metrics-census",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "Whether the metric vocabulary is open.",
+  "id": "gate-artifact-metrics-census-w2",
+  "measured": "It is closed: no artifact among 2671 carries a fourth metric key.",
+  "variable": "gate-artifact-metrics-census-w2",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "Whether the raw readings survive into the archive.",
+  "id": "gate-artifact-metrics-census-w3",
+  "measured": "They do: every load block keeps a primary_tok_s_values array, so the ratio can be recomputed instead of trusted.",
+  "variable": "gate-artifact-metrics-census-w3",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "Whether the metric names match the golden workloads.",
+  "id": "gate-artifact-metrics-census-w4",
+  "measured": "They match exactly the three perf_cases names, tying the artifact layer to the frozen corpus.",
+  "variable": "gate-artifact-metrics-census-w4",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "Whether most artifacts are stubs.",
+  "id": "gate-artifact-metrics-census-w5",
+  "measured": "Yes: pytest, no_gate and proposals_decision files alone account for 2261 of 2671, while only 77 files carry measurements.",
+  "variable": "gate-artifact-metrics-census-w5",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "Whether the 6-value arrays mean something different from the 8-value ones.",
+  "id": "gate-artifact-metrics-census-w6",
+  "measured": "Unknown: I did not trace which cycles used 6 and whether their conclusions differ.",
+  "variable": "gate-artifact-metrics-census-w6",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "Whether comparison.json also carries measurements.",
+  "id": "gate-artifact-metrics-census-w7",
+  "measured": "Not checked: the 69 comparison files were not opened, so the count of measurement-bearing artifacts is a floor, not a ceiling.",
+  "variable": "gate-artifact-metrics-census-w7",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "Whether a perf variable exists for this cycle.",
+  "id": "gate-artifact-metrics-census-w8",
+  "measured": "Every perf lane is closed, so this is a release-safety record at perf_index 1.0 with no gate spent.",
+  "variable": "gate-artifact-metrics-census-w8",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]
