@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "block_size 在构造时冻结，set_block_size 不影响活着的序列",
+  "id": "sequence-state-snapshot",
+  "measured": "旧序列 block_size 256 且 num_blocks=1，新序列 block_size=4 且 num_blocks=3",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.162（只读盘点）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "num_blocks 上取整、最后一块按满块报",
+  "id": "sequence-state-snapshot-w2",
+  "measured": "10 token/块长 4 得三块 [0,1,2,3]、[4,5,6,7]、[8,9]；4 token/块长 4 得 num_blocks=1、last_block_num_tokens=4",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.162（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "block(i) 越界是 AssertionError，block_size 默认 256 与 Config 一致",
+  "id": "sequence-state-snapshot-w3",
+  "measured": "block(3) 抛 AssertionError；Sequence.block_size 与 config.py 的 kvcache_block_size 默认值都是 256",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.162（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "token id 校验拦下 5 类畸形输入，但 bool 与 numpy 整数合法",
+  "id": "sequence-state-snapshot-w4",
+  "measured": "[], 1.5, '3', nan, None 全部 ValueError；Sequence([True]) 存 [True]，np.int64(5) 被收下（都是 numbers.Integral）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.162（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "decode 序列 pickle 往返后 token_ids 为空而 num_tokens 不变",
+  "id": "sequence-state-snapshot-w5",
+  "measured": "往返后 token_ids=[]、last_token=9、num_tokens=4，len() 报 4 但 seq[0] 抛 IndexError",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.162（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "pickle 往返丢失 4 个属性",
+  "id": "sequence-state-snapshot-w6",
+  "measured": "unpickled 对象没有 seq_id/status/sampling_params/finish_reason，保留 token_ids/last_token/num_tokens/num_prompt_tokens/num_cached_tokens/num_scheduled_tokens/block_table/block_size/is_prefill",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.162（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "block_size 与 is_prefill 随 pickle 传输，旧 6 元组 payload 仍有兼容分支",
+  "id": "sequence-state-snapshot-w7",
+  "measured": "往返后类属性改成 4，被 unpickle 那份仍是 256；6 元组 (7,4,3,2,[1,2],42) 得 is_prefill=False、block_size=256、last_token=42",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.162（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "seq_id 来自进程级 count()，且序列之间没有 __eq__",
+  "id": "sequence-state-snapshot-w8",
+  "measured": "两个实例的 seq_id 是 0 和 1，无重置入口；Sequence([1]) == Sequence([1]) 为 False",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.162（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

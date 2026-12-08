@@ -7662,6 +7662,70 @@ logging 配置，本节只确认它走 `logger.warning`，没验证 API server �
 （§7.148 量过 seed 不变量）；(6) 没验证 `extra=allow` 在 `model_dump(exclude_unset=True)` 下的
 行为差异。
 
+### 7.162 Sequence 的两份状态：block 几何在构造时冻结，pickle 之后 4 个属性消失、decode 序列的 `token_ids` 变空
+
+`mini_vllm/engine/sequence.py`（162 行）是调度器唯一持久的对象：prompt、生成 token、
+KV block table 全挂在它身上。前面几节都把它当输入（§7.152 量调度、§7.147 量请求契约），
+没有一节量过它自己的不变量——尤其是"构造时到底是深拷贝还是引用"、"改 `block_size`
+会不会改到活着的序列"、"跨进程那一份到底带走了什么"。这三条任何一条错都会表现为
+"偶发的错 token / 错 block"，而且都不会让测试变红。
+
+**静态面。** 两个类属性：`block_size = 256`（`:29`）与 `counter = count()`（`:30`）。
+`__init__` 先拒空 prompt（`:33-34`），再逐个检查 token 是不是 `numbers.Integral`（`:41-45`），
+然后 `copy(token_ids)`（`:50`）、把 `block_size` 抄成实例属性（`:61`）、
+`num_cached_tokens`/`num_scheduled_tokens` 置 0（`:62-63`）、`is_prefill=True`（`:64`）、
+`block_table=[]`（`:65`）、`sampling_params` 缺省时现建一个（`:66`）。`append_token`（`:107-110`）
+只动 `token_ids`/`last_token`/`num_tokens` 三样。`__getstate__`/`__setstate__`（`:114-161`）
+是自定义的 8 元组，且兼容旧的 6 元组。
+
+**容量几何。** `num_blocks` 是上取整（`:96-97`）、`last_block_num_tokens` 用
+`num_tokens - (num_blocks-1) * block_size`（`:99-101`），所以长度正好是块整数倍时
+最后一块报**满块**而不是 0（4 个 token、`block_size=4` 实测 `num_blocks=1`、
+`last_block_num_tokens=4`）。`block(i)` 是纯切片（`:103-105`），越界是 `AssertionError`
+不是 `IndexError`；10 个 token、块长 4 时三块分别是 `[0,1,2,3]`、`[4,5,6,7]`、`[8,9]`。
+
+`block_size` 在**构造时冻结**：`set_block_size(4)`（`:69-71`）只改类属性，先前建好的序列
+仍然是 256（`num_blocks` 还是 1），新序列才是 4（`num_blocks` 3）。这正是 `:54-60` 注释
+在防的事——如果每次访问都过类属性，第二个引擎（或一次重配）会让活着的序列重新分块，
+`block(i)` 这个 `compute_hash` 的输入就变了。默认值 256 与 `Config.kvcache_block_size`
+的默认值一致（`config.py:45`）。
+
+**token id 校验。** 5 类畸形输入全部被 `:41-45` 拦下，消息统一是
+`prompt token id <repr> (<type>) is not an integer`：`[]` 走另一条
+`prompt must contain at least one token`；`1.5`、`"3"`、NaN、`None` 走类型分支。
+两个"看着畸形其实合法"的：`True` 是 `numbers.Integral`，`Sequence([True]).token_ids` 就是
+`[True]`（当 1 用）；`np.int64(5)` 也是 `Integral`，收下后原样存成 `[5]` 的成员。
+
+**pickle 两份状态。** prefill 序列带完整 `token_ids`，decode 序列只带 `last_token`：
+同一份 4 token 的 decode 序列 pickle 往返后 `token_ids` 是 `[]`、`last_token` 是 9、
+`num_tokens` 仍是 4——于是 `len(seq)` 报 4，`seq[0]` 却抛 `IndexError`。
+`prompt_token_ids` 因为是对空列表切片，返回 `[]` 而不报错。**四个属性在往返后彻底消失**：
+`seq_id`、`status`、`sampling_params`、`finish_reason`（`__init__` 不再跑，state 里也没有），
+留下的是 `token_ids`/`last_token`/`num_tokens`/`num_prompt_tokens`/`num_cached_tokens`/
+`num_scheduled_tokens`/`block_table`/`block_size`/`is_prefill` 九个。`block_table` 与两个计数
+都原样带过去（实测 `[5, 6]`、2、1）。
+
+`block_size` 与 `is_prefill` 是**跟着走**的：往返后类属性改成 4，被 unpickle 的那份仍是 256
+（`:123-131` 的注释说明这是为了不让 worker 用"最后一个引擎发布的块长"重新分块）。
+旧的 6 元组 payload 走 `:135-145` 的兼容分支：`is_prefill` 由
+`isinstance(last_state, list)` 反推、`block_size` 取当前类属性——实测
+`(7, 4, 3, 2, [1,2], 42)` 得到 `num_tokens=7`、`block_size=256`、`is_prefill=False`、
+`token_ids=[]`、`last_token=42`；把最后一项换成列表就得到 `is_prefill=True` 与完整 token_ids。
+
+`seq_id` 来自进程级 `count()`（`:48`），实测两个实例是 0 和 1，没有任何重置入口；
+序列之间也没有 `__eq__`，`Sequence([1]) == Sequence([1])` 是 False（对象身份比较）。
+
+**口径。** 纯对象级实测，不经过调度器/引擎，`block_size` 用类方法直接改再改回；
+pickle 用 `pickle.dumps`/`loads` 在同进程往返。`num_cached_tokens`/`num_scheduled_tokens`
+的赋值来自探针手写，不代表调度器行为。
+
+**这条口径抓不到什么。** (1) 没经过 `Scheduler`，`block_table` 真实增长、preempt 回退没量；
+(2) pickle 只做同进程往返，TP worker 跨进程的真实载荷大小与共享内存行为没测；
+(3) 没覆盖 prefix cache 里 `compute_hash` 消费 `block(i)` 的那条链；
+(4) 没测 `counter` 在长进程里的溢出或与多引擎并存的冲突；
+(5) 没测 `status` 的 WAITING→RUNNING→FINISHED 转换（属调度器侧）；
+(6) 没测 `finish_reason` 的三种取值与 `max_tokens`/stop 的对应关系。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
