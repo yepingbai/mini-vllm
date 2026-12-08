@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "预填注意力的两条分支（缓存 gather 与两级掩码）在数值上等价：gather 逐位相同，分块与整段只差一个浮点末位",
+  "id": "prefill-mask-regimes-and-cache-gather",
+  "measured": "块表 gather 与直接切张量逐位相等（0.0）；2+3 分块与整段预填差 1.19e-07；逐行参考与批量 SDPA 也差 1.19e-07；显式 k_pos<=q_pos 掩码与 is_causal 在 3 行同形状上逐位相同",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.156",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "缓存 gather 会引入重排误差",
+  "id": "prefill-mask-regimes-and-cache-gather-w2",
+  "measured": "同一份 KV 写进分页缓存后 gather 出来的输出与直接切张量逐位相等，最大差 0.0；_gather_cached 只有 index+reshape+切片",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "分块预填与整段预填逐位相同",
+  "id": "prefill-mask-regimes-and-cache-gather-w3",
+  "measured": "长度 5 的序列拆成 2+3 两段，拼起来与整段预填的最大差是 1.19e-07，torch.equal 为假；差来自 3 键 vs 5 键的归约顺序",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "显式布尔掩码与 is_causal 选中的键不同",
+  "id": "prefill-mask-regimes-and-cache-gather-w4",
+  "measured": "3 行同形状下把 is_causal 与 k_pos<=q_pos 掩码放在一起对照，输出逐位相等（0.0），说明掩码没漏键",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "块表里的 -1 一律被安全跳过",
+  "id": "prefill-mask-regimes-and-cache-gather-w5",
+  "measured": "尾部 -1 无害（取 5 个 token 正常），中段 -1 会让 gather 少返 4 行，SDPA 抛 size of tensor a (8) must match tensor b (12)，报错点在形状不在块表",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "整表为 -1 时会静默返回空张量",
+  "id": "prefill-mask-regimes-and-cache-gather-w6",
+  "measured": "全 -1 块表抛 RuntimeError: empty block table while gathering the KV cache，是 :173-174 的显式防御分支",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "批量 SDPA 与逐行 SDPA 逐位一致，可以直接当回归基线",
+  "id": "prefill-mask-regimes-and-cache-gather-w7",
+  "measured": "两条长度 3 与 2 的序列一次批算与逐行参考差 1.19e-07，torch.equal 为假",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "分块预填时引擎一定铺 block_tables",
+  "id": "prefill-mask-regimes-and-cache-gather-w8",
+  "measured": "只有 cu_seqlens_k[-1] > cu_seqlens_q[-1] 才铺（model_runner.py:509-511）；纯预填不铺，走直接切张量",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

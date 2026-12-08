@@ -7210,6 +7210,69 @@ key 掩码。三条都是"看起来等价"的优化，本节把它们逐条与�
 是否严格对应只看的是同一下标写法，没有跨层对账。(6) 非 eager（CUDA 图）路径直接
 `return`（`:298-301`），本节只在 CPU 上验了"不分配"，没有 CUDA 图抓取环境可测。
 
+### 7.156 预填注意力的两级掩码与缓存 gather：分块预填与整段预填差一个浮点末位，gather 是纯重排
+
+§7.155 停在镜像的准入，本节回到预填。`_naive_prefill`（`mini_vllm/layers/attention.py:203-236`）
+是 CPU 上唯一处理"变长批 + 分块预填 + 前缀缓存"三种形状的函数，它内部只有两条分支：
+从缓存 gather 还是用本步张量直接切、以及给 `_sdpa` 传 `is_causal` 还是显式掩码。这两条
+分支的组合决定了一条 prompt 分几次喂进去会不会算出同样的结果 —— 门禁的 B8 全是单步预填，
+所以这条等价性在归档里没有痕迹。
+
+**静态面。** 函数按 `cu_seqlens_q`/`cu_seqlens_k` 逐条序列循环（`:208`），把
+`first_pos = seqlen_k - seqlen_q`（`:214`）当作"这条序列的第一个 query 在自己的上下文里
+的位置"。`block_tables` 非空就走 `_gather_cached`（`:217-218`），否则直接切本步的
+`k[k_start:k_end]`（`:219-220`）。掩码只有两种：`first_pos == 0` 且 `seqlen_q == seqlen_k`
+时传 `is_causal=True` 不给掩码（`:221-222`），否则用 `k_pos.unsqueeze(0) <= q_pos.unsqueeze(1)`
+造一个显式布尔掩码（`:223-226`）。是否铺 `block_tables` 由 `ModelRunner.prepare_prefill`
+决定：只有 `cu_seqlens_k[-1] > cu_seqlens_q[-1]`（有缓存前缀或分块）才铺
+（`mini_vllm/engine/model_runner.py:509-511`）。
+
+**整段预填与逐条参考差一个浮点末位，不是逐位相等。** 两条长度 3 与 2 的序列一次喂进去，
+与"逐条序列、每行单独算因果注意力"的参考相比最大差 `1.19e-07`（fp32 尾数级），`torch.equal`
+为假。也就是说批量 SDPA 与逐行 SDPA 在 CPU 上不保证逐位一致 —— 这条事实对"用逐位对账做
+回归"的口径是个约束。
+
+**缓存 gather 是纯重排，逐位相等。** 同样的两条序列，把 KV 先写进分页缓存（序列 0 用块 4、
+序列 1 用块 6，各自写入自己的 token），让 `block_tables` 非空走 gather，输出与直接切张量
+的最大差是 `0.0`，`torch.equal` 为真。`_gather_cached`（`:168-178`）只是
+`index + reshape + 切片`，不参与任何算术语义。
+
+**分块预填与整段预填只差一个浮点末位。** 同一条 5-token 序列拆成"前 2 个 token 无缓存"
+加"后 3 个 token 从缓存 gather"，拼起来的 5 行与整段一次预填的最大差 `1.19e-07`；只比最后
+一行也是 `1.19e-07`。差值的来源是掩码形式而不是 gather：前一块走 `is_causal=True`
+（`:221-222`），后一块因为 `first_pos=2` 必须走显式布尔掩码（`:223-226`），两种形式在 SDPA
+里落进不同内核。把 3 行整段预填的两种走法放在一起对照：直接切张量走 `is_causal` 的输出，
+与 gather 后走显式掩码的输出 **逐位相等**（最大差 `0.0`），说明显式造出来的
+`k_pos <= q_pos` 与 `is_causal` 在这组形状上给出同一组被选中的键，上面那个 `1.19e-07`
+来自"3 键 vs 5 键"的归约顺序，不是掩码本身漏了键。
+
+**块表里的 `-1` 在中段会变成形状错误，在尾部则无害。** `_gather_cached` 先把
+`block_ids[:num_blocks]` 里的负数全部过滤（`:171`），所以 `[4, 5, -1]` 取 5 个 token 时正常
+（gather 出 5 行）；但 `[4, -1, 5]` 要 12 个 token 时过滤掉中间那块后只剩 8 行，SDPA 拿到
+`k` 的 8 行对 `q` 声明的 12 个键，抛的是
+`RuntimeError: The size of tensor a (8) must match the size of tensor b (12)`
+—— 报错点在张量形状，不在块表。整张表都是 `-1` 时走 `:173-174` 的防御分支，抛
+`RuntimeError: empty block table while gathering the KV cache`，消息点明块表，可读性明显更好。
+
+**口径**：(1) 全部数值来自一次性探针直接调用 `_naive_prefill`/`_gather_cached`/`_sdpa`，
+张量手工构造（`D=8`、`H_kv=2`、`H_q=4`、`block_size=4`、32 块、随机 KV）。(2) 上下文用
+`SimpleNamespace` 拼 `cu_seqlens_q`/`cu_seqlens_k`/`block_tables`/`is_prefill` 四个字段，
+不经过 `set_context`，也不经过 `ModelRunner.prepare_prefill` 的 `slot_mapping` 铺排。
+(3) "逐位相等"用 `torch.equal`，"最大差"是 `(a-b).abs().max()` 的打印值，`1.19e-07` 与
+`0.0` 都是实测值不是阈值。(4) 逐行参考实现用的是同一台机器上的 `_sdpa(is_causal=True)`，
+所以"批量 vs 逐行"的差里不含内核实现差异，只含批形状。(5) 缓存张量按 `block_size=4`
+手工写入，序列 1 的块 6 只写了前 2 个位置，其余保持零，没有走 `store_kvcache`。
+(6) 分块实验固定为 2+3 两段、序列长度 5，没有扫 chunk 数与 chunk 大小的组合。
+
+**这条口径抓不到什么**：(1) 没有跑真实模型的 `num_cached_tokens` 推进，所以"引擎真的会把
+`block_tables` 铺成什么样"只有 `:509-511` 的条件可读，没有端到端观测。(2) 前缀缓存命中
+（两条序列共享同一块）只测了"各用各的块"，共享块时的引用计数与覆盖风险没有涉及。
+(3) `max_seqlen_q`/`max_seqlen_k` 只在 flash 路径（`:358-384`）用，不进 naive 路径，本节
+没有量它们的取值。(4) `scale` 参数在本节固定传 `None`，`Attention.forward` 传的是
+`self.scale`（`:386-418`），两者对数值的影响没有对照。(5) 只测了 `-1` 在块表中段与整表负数
+两种畸形，块 id 越界（大于 `num_blocks`）没有测。(6) 分块预填在真实引擎里还牵涉
+`num_scheduled_tokens` 与调度器的分块上限（§7.152），本节只把两端当黑箱输入。
+
 ## 8. 失败/超时处理
 
 | 场景 | 动作 |
