@@ -15090,3 +15090,92 @@ caveats:
   不是本轮引入的缺陷。
 
 探针：`/data/home/lucasbai/dsh_output/043801/input_bounds/{input_probe.py,input_probe.json}`。
+### 7.252 `seed` 能复现的只有"每请求生成器"：带 seed 的请求同引擎、跨引擎都逐 token 相同，greedy 与 top_k=1 下 seed 无效果；而不带 seed 的请求共用一条**进程全局** torch 流，构造第二个引擎会用 `seed_everything(config.seed)` 把它**倒回起点**——A 的下一条会原样复现自己的第一条，B 则接着同一条流往下走
+
+§7.251 只碰"输入边界"，本轮把 `SamplingParams.seed` 的语义量清楚：注释说 `None` 保留"进程全局 RNG 流"、
+非 None 才建每请求生成器（`model_runner.py:36-54`、`sampler.py:82-103`）。到底复现到什么程度？
+part A 同引擎/不同 seed/greedy/seed=None；part B 两个独立引擎同 seed；part C 两个引擎在**同一条无 seed 流**上的顺序关系。
+四组都用 toy 模型、`max_model_len=32`、`block=8`、`num_kvcache_blocks=0`（解析成 16 块）。
+
+| 臂（part A，单引擎 `a`） | ids | 结论 |
+| --- | --- | --- |
+| `sampled_seed7_run1` | `[123, 88, 104, 100, 110]` | — |
+| `sampled_seed7_run2` | `[123, 88, 104, 100, 110]` | 与 run1 **逐 token 相同** |
+| `sampled_seed8` | `[7, 26, 45, 77, 98]` | 与 seed=7 **不同** |
+| `greedy_seed7` | `[102, 100, 96, 5, 5]` | — |
+| `greedy_seed8` | `[102, 100, 96, 5, 5]` | greedy 下 seed **被忽略** |
+| `topk1_seed7` / `topk1_seed8` | `[102, 100, 96, 5, 5]` / 同 | `temperature=1.0, top_k=1` 仍是 argmax，seed 无效果 |
+| `noseed_run1` | `[123, 1, 52, 115, 59]` | — |
+| `noseed_run2` | `[42, 11, 52, 3, 55]` | 与 run1 **不同**（全局流前进） |
+
+| 臂（part B，两个引擎同 seed=7） | ids | 结论 |
+| --- | --- | --- |
+| `engine_b_seed7` | `[123, 88, 104, 100, 110]` | 与引擎 `a` 的 seed=7 **逐字相同** |
+| `engine_b_seed7_again` | `[123, 88, 104, 100, 110]` | 自身也稳定 |
+| `cross_engine_seed7_same` | `true` | 带 seed 的请求与引擎实例无关 |
+
+| 臂（part C，`a` 先跑三条无 seed，再构造 `b`） | ids | 结论 |
+| --- | --- | --- |
+| `a_u1` | `[123, 1, 52, 115, 59]` | 全局流第 1 次抽样 |
+| `a_u2` | `[42, 11, 52, 3, 55]` | 全局流第 2 次 |
+| `a_seed7` | `[123, 88, 104, 100, 110]` | 每请求生成器，**不动**全局流 |
+| `a_u3` | `[107, 65, 27, 71, 27]` | 全局流第 3 次 |
+| **构造 `b`** | — | `LLMEngine.__init__` 调 `seed_everything(config.seed)`（`llm_engine.py:41`） |
+| `a_u_after_b` | **`[123, 1, 52, 115, 59]`** | **复现 `a_u1`**：`a` 的流被倒回起点 |
+| `b_u1` | `[42, 11, 52, 3, 55]` | 接着同一条共享流：等于 `a_u2` |
+| `b_u2` | `[107, 65, 27, 71, 27]` | 等于 `a_u3` |
+| `a_u_after_b2` | `[15, 38, 62, 15, 85]` | 共享流继续前进（不是各自独立两条流） |
+| `a_seed7_again` | `[123, 88, 104, 100, 110]` | 重置对带 seed 请求**无影响** |
+
+**第一条：带 seed 的请求是严格可复现的，而且与引擎实例无关。** 同一引擎两次、以及两个独立引擎各跑一次
+`temperature=1.0, seed=7`，返回的 5 个 token 完全一致；换成 seed=8 就不同。这与实现一致：`mix_seed_with_step`
+把 `(seed, 已完成 token 数)` 混成每步的生成器种子（`model_runner.py:36-54`），`_seeded_multinomial` 对每一行
+新建 `torch.Generator` 并 `manual_seed`（`sampler.py:82-103`），所以每次抽样都是
+`(seed, step, 该行 probs)` 的纯函数，不读全局状态、也不受同批其他行影响。
+
+**第二条：greedy 与 `top_k=1` 下 seed 没有可观察效果。** `temperature=0` 走 argmax，`_seeded_multinomial`
+对 `greedy` 行直接取 argmax，根本不抽样；`top_k=1` 在 `temperature=1.0` 下分布退化成单点，取到的仍是 argmax。
+两组 id 与 greedy 完全相同（`[102, 100, 96, 5, 5]`），seed=7 与 seed=8 无差别。也就是说
+"设了 seed 就一定走随机路径"不成立——采样形状由 temperature/top_k 决定，seed 只在真正有随机性时才有意义。
+
+**第三条：不带 seed 的请求共用一条进程级全局流，两次连续调用必然不同。**
+`prepare_seeds` 对整批都无 seed 的请求返回 `None`（`model_runner.py:599-612`），采样退到
+`torch.multinomial(probs, num_samples=1)`（`sampler.py:204`），消费的是 torch 的全局 RNG。
+`noseed_run1` 与 `noseed_run2` 因此不同——这既是"随机"的来源，也是"不可复现"的来源：进程里任何别的
+抽样（包括另一个引擎）都会推进或重置这条流。
+
+**第四条：构造第二个引擎会把第一条引擎的无 seed 流倒回起点。** 这是本轮最意外的一条：
+`LLMEngine.__init__` 在 `llm_engine.py:41` 无条件调用 `seed_everything(config.seed)`（`Config.seed` 默认 0，
+`config.py:48`），它同时 `random.seed` / `np.random.seed` / `torch.manual_seed`。所以在 `a` 已经消费了
+3 次无 seed 抽样之后构造 `b`，`a` 的下一条 `a_u_after_b` **逐 token 等于自己的第一条 `a_u1`**；
+而 `b` 的第一条 `b_u1` 等于 `a` 的第二条、`b_u2` 等于 `a` 的第三条——说明两个引擎共用**同一条**全局流，
+不是各自一条。对调用方这意味着：同一进程里"再起一个引擎"会静默改变已有引擎的随机输出序列，
+且没有任何 API 提示；而无 seed 的生成本来就被文档当作"不可复现"，所以这个副作用不会报错，只会让
+A/B 对比实验的随机基线悄悄错位。
+
+**第五条：重置对带 seed 的请求完全无效，这正是隔离该副作用的手段。** `a_seed7_again` 在构造 `b` 之后
+仍逐 token 等于构造之前的 `a_seed7`。所以"可复现"与"不受同进程其他引擎影响"两个性质只有带 seed 时才同时成立；
+反过来说，凡是依赖无 seed 采样的对比（温度扫描、随机基线）都必须显式给 seed，否则第二个引擎一构造，
+第一个引擎的流就被倒回。
+
+**第六条：seed 的校验在门口，且 `bool` 被特意排除。** `seed=-1` → `ValueError: seed must be in
+[0, 9223372036854775807]`；`seed=True` → `seed must be a non-negative integer`（`isinstance(True, int)`
+为真，所以代码显式排除 `bool`）；`seed=1.5` 同样被拒；`seed=0` 通过并在 `prepare_seeds` 里按
+`mix_seed_with_step(0, step)` 正常使用（0 不是"未设置"的哨兵，`None` 才是）。
+
+**第七条：所有臂都不脏池。** 每个引擎结束时都是 0 / 0 / 16、`is_fatal` None，最后一条 clean 请求与初始一致；
+seed 与 RNG 只影响采样到的 token，不影响调度器账目。
+
+caveats:
+
+- toy 模型 + `w<id>` 词表（128 词表），"跨引擎逐 token 相同"只在这个权重/词表上验证过；
+- 只测 CPU、`enforce_eager=True`、单进程；`LLMEngine` 另有 worker 进程路径（`self.ps`）与 TP>1 没有实测，
+  多 worker 下"全局流"是每进程一条还是会分叉，本轮没有量；
+- `seed_everything` 也重置 Python `random` 与 numpy，本轮只观察了 torch 采样结果，没有单独验证另外两个；
+- `top_k=1` 与 greedy 的输出相同是 toy 分布高度尖锐下的结果，真实模型上 `top_k=1` 与 argmax 数学等价，
+  但本轮没有换温度扫描；
+- 只比 ids/状态，没有量时间；seed 对吞吐无影响这一条没有折算成数字；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码；第四条是既有实现（构造期 `seed_everything`）第一次被量到，
+  不是本轮引入的缺陷。
+
+探针：`/data/home/lucasbai/dsh_output/045946/seed_repro/{seed_probe.py,seed_probe.json}`。
