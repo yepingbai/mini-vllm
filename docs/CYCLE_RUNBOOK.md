@@ -15520,3 +15520,77 @@ caveats:
 - 本轮是 release-safety 文档记录，未跑门禁、未改代码；第一/二/四/六/七条是既有行为，本轮第一次量到。
 
 探针：`/data/home/lucasbai/dsh_output/063207/async_parity/{async_probe.py,async_probe.json}`。
+### 7.257 工作线程崩溃时门面不会让调用方挂死（异常包成 `RuntimeError("engine is in a fatal state: …")` 且保留 `__cause__`），但 **`_fail` 不回收序列**：`active_requests=0` 的同时 `running=1`、KV 块仍被占着
+
+§7.256 量的是门面正常工作的样子（流式、abort、断连、并发、shutdown），唯一没碰的是"工作线程死掉"这条路径——
+`_engine_loop` 的 `except BaseException` 把 `_fatal` 置位，然后 `finally` 里 `_fail_pending()` + `_abort_all("abort")`。
+本轮从外面把 `LLMEngine.step` 换成"第 N 次调用抛 `RuntimeError("boom-step")`"（只在本进程内 monkeypatch，
+不改仓库代码），看调用方与看护线程各看到什么。配置同 §7.256：toy 模型、`max_model_len=16`、`max_num_seqs=4`、
+block=4、`num_kvcache_blocks=0`（→16 块）、greedy、prompt `"w1 … w10"`。
+
+| A. 崩溃注入矩阵（`step` 第 2 次调用抛 `boom-step`，除非另注） | 请求 | 崩溃前帧数 | 调用方收到 | `__cause__` | `is_fatal()` |
+| --- | --- | --- | --- | --- | --- |
+| 单请求在飞 | `crash-me` | 1（`"w100"` / length null） | `RuntimeError: engine is in a fatal state: boom-step` | `RuntimeError: boom-step` | True |
+| 崩溃后的新请求 | `after-fatal` | 0 | 同上（`_raise_if_fatal` 直接拒） | 同上 | True |
+| 两个并发在飞 | `c1` / `c2` | **1 / 0** | 同上，**两个都拿到** | 同上 | True |
+| 第一次 `step` 就崩（两个都还在队列） | `q1` / `q2` | **0 / 0** | 同上，两个都拿到 | 同上 | True |
+| 崩溃后 `abort("anything")` | — | — | 同上（**不是**静默 no-op） | 同上 | True |
+| 崩溃后 `shutdown()` | — | — | **不抛**，0.001s 退出 | — | True |
+| 崩溃 + shutdown 之后再 `generate` | `after-shutdown` | 0 | 同上（**fatal 优先于 closed**） | 同上 | True |
+
+| B. `stats()` 在 fatal 之后（看护线程读到的东西） | waiting | running | kv_cache_usage | 空闲块 | requests | prompt_tokens | generation_tokens | active_requests |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 单请求臂 | 0 | **1** | **0.1875**（3/16 块） | **13** | 1 | **0** | **0** | **0** |
+| 两个并发臂 | **1** | **1** | **0.1875** | **13** | 2 | **0** | **0** | **0** |
+
+**第一条：崩溃不会变成"永远 await"。** 三个臂（在飞 1 个、在飞 2 个、两个都还在队列）全部在崩溃后立刻收到异常，
+没有一个请求停在半路等下一次输出。`_fail_pending` 先把 `_inbound` 队列排干、再遍历 `_requests`（`async_engine.py:170-187`），
+所以"还没被接纳"的请求与"已经在跑"的请求走的是同一条叫醒路径，`await engine.generate(...)` 不会挂死。
+
+**第二条：异常被包成门面自己的 `RuntimeError`，但根因留在 `__cause__`。** 调用方看到的是
+`RuntimeError("engine is in a fatal state: boom-step")`，`exc.__cause__` 是原始的 `RuntimeError("boom-step")`
+（`_fatal_runtime_error` 里 `err.__cause__ = self._fatal`，`:96-105`）。好处是"引擎崩了"和"你的参数不对"一眼能分开；
+代价是**原始类型被抹掉**——如果根因是 `KeyError`/`ValueError`，`except KeyError` 抓不到，只能看 `__cause__` 或 message 字符串。
+`fatal_error` 属性则原样返回根因对象（`RuntimeError: boom-step`），两者不矛盾但需要调用方知道区别。
+
+**第三条：fatal 优先于 closed，且 `abort` 在 fatal 后也会抛。** `_raise_if_closed` 先 `_raise_if_fatal` 再看 `flag`
+（`:112-122`），所以崩溃后即使已经 `shutdown()`，`generate` 抛的仍是 fatal 错误而不是 `"engine has been shut down"`；
+`abort` 只查 fatal（`:254-256`），此刻也会抛。对照 §7.256 第七条：**干净** shutdown 之后 `abort` 是静默成功的——
+同一个 API 在两条关闭路径上态度不同。
+
+**第四条：fatal 之后 `shutdown()` 仍然干净。** 0.001s 返回、不抛、`is_fatal()` 保持 True（fatal 不会被 shutdown 清掉），
+线程 join 没有卡住；`_engine_loop` 的 `finally` 在 fatal 分支里照样跑 `_fail_pending` / `_abort_all` / `_engine.exit()`。
+
+**第五条：`_fail` 不回收序列，留下"门面说空、调度器说忙"的自相矛盾视图。** 这是本轮唯一一条缺陷类行为。
+B 表：`active_requests` 已经是 0（`_fail` 把 state 从 `_requests` 里摘掉了），但 `running=1`（并发臂还有 `waiting=1`）、
+`kv_cache_usage=0.1875`、只剩 13 个空闲块——被崩溃打断的那个序列**没有** `abort_request`，KV 块一个没退。
+原因在代码里很直接：`_fail`（`:144-153`）只做 `_seq_to_request.pop` + `_requests.pop` + `_emit`，没有
+`self.engine.abort_request(seq.seq_id)`；而兄弟函数 `_fail_with`（`:155-169`）第一件事就是 `self.engine.abort_request(seq.seq_id)`。
+`LLMEngine.exit()`（`llm_engine.py:62-70`）也只 `model_runner.call("exit")` + join 子进程，不 deallocate。
+后果：如果宿主进程在 fatal 后继续活着（看护线程定期读 `stats()` 做健康检查、或同一进程里换了新引擎但读旧 stats），
+会看到一个永远 `running=1`、3 块被占、`active_requests=0` 的状态，且 flush 不掉。
+
+**第六条：`_fail_with` 那条单请求失败路径本轮仍然不可达。** 它要求 `state.detokenizer is None`，而 `_submit`
+把 seq 与 detokenizer 绑在同一次绑定里（`:331-357`），所以 `RuntimeError("request ... has no detokenizer")` 只在
+未来记账出 bug 时才可能出现（注释自己也这么写）。本轮没有构造出这条路径，也不假装测过。
+
+**第七条：崩溃请求同样不进 token 总量。** B 表 `requests` 计了 1 / 2，而 `prompt_tokens`、`generation_tokens` 都是 0——
+与 §7.256 第五条同一个口径（`requests` 在 `_submit` 加，token 只在 `_process` 正常结束分支加）；崩溃路径连"已交付的
+那 1 个 token"也不计。所以 `stats()` 的 token 总量在 abort / 断连 / 崩溃三种非正常结束下都偏低。
+
+**第八条：`stats()` 在 fatal 后不抛异常。** 它读的是 `_stats` 缓存 + `_totals`，不碰已死的线程，所以看护线程能读到数字，
+只是这些数字里 `waiting/running/kv_cache_usage` 是最后一次成功刷新时的快照，而 `active_requests`/`requests` 是最新的——
+两半来自不同时刻，第五条那个矛盾就是这么来的。
+
+caveats:
+
+- 崩溃是**注入**的：探针在进程内把 `LLMEngine.step` 换成抛 `RuntimeError`，不改仓库代码；真实崩溃（例如 CUDA OOM、
+  `model_runner` 子进程死亡）可能停在一半 append 之后，状态会比本轮更脏，本轮只覆盖"`step` 整体抛异常"这一种；
+- CPU + `enforce_eager=True` 单进程，没有 `ps` 子进程与共享内存，`exit()` 的 join 路径没被真正压到；
+- 并发臂的 `waiting=1` 与 `running=1` 取决于崩溃时调度器批次里的位置，是这一次的观察，不是保证（队列里 0~2 个都可能）；
+- 没有测 `_emit` 的 "loop already closed" 分支（需要先关事件循环），也没有测 `_fail_pending` 里那个 per-request 的
+  `except BaseException` 兜底；
+- toy 模型 + 固定 prompt，`max_tokens` 只用来让请求活到第 2 个 step；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码；第二条/第三条/第五条是既有实现的行为，本轮第一次量到。
+
+探针：`/data/home/lucasbai/dsh_output/065732/fatal_path/{fatal_probe.py,fatal_probe.json}`。
