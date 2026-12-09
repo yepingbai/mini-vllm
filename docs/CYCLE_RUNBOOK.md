@@ -11829,3 +11829,79 @@ caveats：
    这条（`scheduler.py:190`）没被执行过。
 6. 三个臂是三个引擎实例，RSS 读数跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209）；
    本节因此不报内存。
+### 7.211 中断（abort）和抢占是两条不同的回收路：等待中（0 块）、解码中（5 块）、分块预填一半（4 块）三条入口中断后空闲块分别 +0/+5/+4 并最终排空回满，其余 3/3、4/4、1/1 条输出逐 token 不动；而 `abort_request` 只在 `waiting`/`running` 两个队列里找序列，所以未知 id 与已完成序列是静默 no-op（`finish_reason` 保持 `length` 不被改写成 `abort`），连调两次也不会二次释放
+
+§7.143 把"块从池子里消失"归结为抢占与驱逐两条路，§7.168/§7.209 把抢占那条量穿了。但
+`scheduler.py:166-171` 的 `preempt` 不是唯一的 `deallocate` 入口：`scheduler.py:38-48` 的 `abort` 也会
+把块还回去，而且它走的是完全不同的语义——不计数、不重排、直接把序列标成 `FINISHED`
+（`scheduler.py:47-48`）。这条路以前只有注释和 `llm_engine.py:109-114` 那十行转调，没有数。
+本节量它三件事：块有没有漏、别人有没有被扰动、对"不该中断的对象"调它会不会炸。
+
+口径：
+
+1. 本机 32 逻辑核 / 16 物理核，`torch 2.15.0+cpu`，`set_num_threads(8)`、`set_num_interop_threads(1)`，fp32。
+2. 每个臂一个新引擎：`max_model_len=160`、`max_num_seqs=4`、`kvcache_block_size=32`、
+   `num_kvcache_blocks=24`、`enforce_eager=True`、前缀缓存关、`max_num_batched_tokens=2048`
+   （分块臂单独改成 32）。池 24 块 = 768 token 槽；一条 128 token prompt 加 8 个生成 token 占
+   `ceil(136/32)=5` 块，4 条共 20 块 < 24，所以对照臂结构性不触发抢占（实测 `preemptions` 全 0）——
+   这样"别人没被扰动"才不是抢占掩盖出来的。
+3. 请求：同一组 128 token 确定性 prompt（`[[1000 + (i*53 + j) % 20000 for j in range(128)]
+   for i in range(5)]`）、`temperature=0.0`、`ignore_eos=True`、`max_tokens=8`。
+4. 手工 `llm.step()` 驱动，中断发生在两步之间（`llm.abort_request(seq_id)`），记中断瞬间的
+   `status`/`num_cached_tokens`/`num_tokens`/`len(block_table)` 与 `num_free_blocks` 前后值。
+5. "没扰动"按**加入顺序**比对输出，不按字典顺序：`state_dict` 风格的字典来自 `postprocess` 的产出顺序，
+   和 prompt 顺序无关（§7.210 踩过一次），这里用 `[out.get(seq_id) for seq_id in 加入顺序]`。
+
+| 臂 | 中断对象 | 中断时状态 | 块表 | 空闲块 | 步数 | 其余输出 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 对照（无中断） | — | — | — | 24 起 24 终 | 8 | 4/4 基准，各 8 token |
+| 等待中 | 第 5 条（从未准入） | `WAITING`，未分配 | 0 → 0 | 24 → 24 | 8 | 4/4 与基准逐 token 相同 |
+| 解码中 | 第 3 条 | `RUNNING`，cached=129，tokens=130 | 5 → 0 | 4 → 9 | 8 | 3/3 与基准逐 token 相同 |
+| 分块预填一半 | 队首那条 | `WAITING`，cached=64 | 4 → 0 | 20 → 24 | 11 | 1/1，8 token |
+
+三条入口的账都是精确的，不是"大概还了"。解码中那条中断前 `num_cached_tokens=129`
+（128 token prompt 预填完 + 1 个生成 token 的 KV 已入池）、`num_tokens=130`、块表 5 块、
+池只剩 4 块空闲；`abort` 走 `scheduler.py:45-46` 的 `if seq.block_table: deallocate(seq)`，空闲块
+4→9 正好 +5，块表归 0。分块臂同理：预算 32 时两条 prompt 是队首串行（§7.210），两步之后
+`waiting` 里第一条 cached=64/4 块、第二条 cached=0/0 块、空闲 20；中断队首后空闲 20→24 正好 +4，
+`waiting` 2→1，剩下那条照常预填完并产出 8 个 token——中断不只是回收，还把堵在队首后面的那条放了出来。
+等待中那条则是 `free` 一动没动（24→24）：它从来没被准入过，`block_table` 为空，
+`scheduler.py:45` 的 `if` 直接跳过，`deallocate` 没被调用，这是正确的省事而不是漏账。
+
+"别人不受影响"在等待中臂上是可证的强结论：第 5 条只是躺在 `waiting` 里，池子形状、调度顺序、
+批量组成全都没变，所以 4 条幸存者的 8 个 token **4/4 与对照臂逐 token 相同**；解码中臂少了一条
+（批量从 4 变 3），fp32 matmul 的分块可能带来数值差，但实测幸存的 3 条 **3/3 仍然逐 token 相同**。
+也就是说中断一条请求不会通过"打乱别人的 batch"污染别人的输出——至少在这个形状上不是。
+
+**`abort_request` 的作用域是"两个活队列"，这一点决定了它的健壮性。** `llm_engine.py:109-114`
+先在 `waiting` 再在 `running` 里线性找 `seq_id`，找到才转调 `scheduler.abort`，找不到就静默返回。
+于是三种"不该中断"的调用都安全，且原因是同一个，不是巧合：
+
+- 未知 id（`abort_request(999999)`）：`waiting`/`running` 计数与六个统计字段一字不动，无异常。
+- 已完成的序列：它早已不在两个队列里，`abort_request` 压根没进 `scheduler.abort`，所以
+  `finish_reason` **保持 `length`**、空闲块 24→24。反过来说，直接调 `scheduler.abort(finished_seq)`
+  会把 `finish_reason` 无条件改写成 `abort`（`scheduler.py:48`）——绕过 `abort_request` 就没有这层保护。
+- 对同一条连调两次：第一次 `running` 1→0、空闲 14→19；第二次两个队列都找不到它，空闲**仍是 19**，
+  没有二次释放。二次释放的防护来自队列成员资格，而不是 `block_manager` 里的引用计数断言。
+
+另一个可以单独拿走的会计事实：**`abort` 丢的是 KV，不是 token，也不是计数。**中断一条解码中的序列后
+`num_cached_tokens` 从 130 归 0（`block_manager.py:182-189` 的 `deallocate` 顺手清零），但
+`num_tokens` 仍是 131——序列对象保留着 prompt 与已生成 token，只是 KV 没了；`preemptions`
+仍然是 0，因为 `abort` 不碰那个计数器（`scheduler.py:50-58` 那六个字段里没有任何一个会记录
+"一条请求被上层掐掉"）。要在监控里发现中断，只能看 `finish_reason == "abort"`，或者看池子空闲块
+在一条序列"没跑完"的情况下回升。
+
+caveats：
+
+1. 中断都发生在两个 `step()` 之间。`schedule()` 已经把序列排进 `seqs`、`postprocess` 还没跑的
+   那个窗口里中断会怎样（`postprocess` 撞上一个块表已被清空的序列），本节没测；单线程前端下这个
+   窗口不存在，多线程 serve 下它是真实竞态，这里不敢替它下结论。
+2. 形状小：`max_model_len=160`、池 24 块、`max_num_seqs=4`，远不是门禁的 2048/256 块形状；
+   本节只说回收账与不扰动，不说中断在高并发下的调度代价。
+3. 只覆盖 greedy、8 个生成 token；采样与中断的交互（已采样的 token 是否被记进 `metrics`）不在范围。
+4. 前缀缓存关着，`abort` 里没有任何哈希索引回退动作被执行；开着前缀缓存时块可能被别的序列共享，
+   `deallocate` 会走 `ref_count` 那条分支，本节没走。
+5. "其余输出不受影响"是在同 prompt 集合、同顺序、同样 greedy 的前提下比出来的；换批量组成后
+   fp32 数值差是否出现，本节只能说这个形状没出现，不能说不会出现。
+6. 四个臂是四个引擎实例，RSS 读数跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209/§7.210），
+   本节不报内存。
