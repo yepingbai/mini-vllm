@@ -13625,3 +13625,114 @@ caveats：
    也没有测 `bs=1` 下的 chunk 超出 `max_model_len` 的截断路径。
 5. 探针落 `/data/home/lucasbai/dsh_output/221155/bs1chunk/{bs1_probe.py,bs1_probe.json}`；
    纯调度器/块管理器算术，不产生任何性能数字，也不进任何门禁。
+
+### 7.236 多条 `stop` 字符串：`_holdback` 取**最长**那条减一（一条 32 字符的标记让 3 字符标记的整段流式输出延后 31 字符、解冻时一次吐出 31 字符），`_first_stop` 取**最早位置**而不是最长匹配，`min_tokens` 窗口只挡字符串、不挡 stop id
+
+前几节（§7.231/§7.232）都是一个 `stop` 标记。实际调用方经常同时传好几个（"停在这里，或那里，或文末标记"），
+而实现里三处都按"集合"处理：`_holdback = max(len(s) for s in stop) - 1`（`detokenizer.py:60`）、
+`_first_stop` 对每条取 `find` 再取 `min`（`:126-128`）、`_floor` 只被字符串停止用（`:71-114`）。
+这一节把这三条分别量出来，仍然只到 detokenizer 层（真实 Qwen3 tokenizer、固定 token 前缀、逐 token `update`）。
+
+**第一条：`_holdback` 由最长的那条决定，所以一条长标记会改变**短标记**的流式形状，尽管最终文本完全一样。**
+
+同一段 13 个 token（12 个内容 token + `###`），`stop=["###"]` vs `stop=["###", " [END OF DOCUMENT AND MORE TEXT]"]`：
+
+| 观测点 | 只有 `###`（holdback 2） | 两条（holdback **31**） |
+| --- | --- | --- |
+| 首个非空 delta 出现在第几个 token | 第 **1** 个 | 第 **8** 个 |
+| 第 1–7 个 token 的已发长度 | 4 / 5 / 9 / 17 / 20 / 26 / 29 | 0 / 0 / 0 / 0 / 0 / 0 / 0 |
+| 第 11 个 token 后已发长度 | 47 | **18** |
+| 第 12 个 token 后已发长度 | 50 | **21** |
+| 解冻那一跳（第 13 个 token） | 50→52，**+2** | 21→52，**+31** |
+| 最终文本 / 长度 / `finished_by_stop` | 52 字符 / 52 / True | **同一段 52 字符** / 52 / True |
+
+两条臂的 `emitted` 逐字相同（`short_arms_same_text=true`），差别只在**什么时候**给客户端：
+`_safe_prefix`（`:130-143`）在每次 `update` 末尾砍掉 `_holdback` 个字符，而 `_holdback` 只看最长标记。
+短标记命中时走的是 `_emit(self._text[:index])`（`:203-207`），**不经过** `_safe_prefix`，所以积压的 31 字符
+在解冻瞬间一起发出。对首 token 延迟敏感的流式调用方，一条为"文末标记"准备的长字符串会顺带拖慢所有普通请求。
+
+**第二条：`min_tokens` 的保护区边界正好是"第 `min_tokens` 个 token 已经算进去"。**
+
+token 序列 = `CONT[:8]`（8 个内容 token）+ `###`（第 9 个）+ 6 个内容 token + 长标记（第 23 个 token 结束），
+`stop=["###", LONG]`，长标记起点在文本第 64 字符、`###` 在第 36 字符：
+
+| `min_tokens` | 流式解冻于第几个 token | 产出长度 | 裁在哪 | `finished_by_stop` |
+| --- | --- | --- | --- | --- |
+| 0 | 9 | 36 | `###`（第 36 字符） | True |
+| 8 | 9 | 36 | `###` | True |
+| **9** | 23 | **64** | 长标记 | True |
+| 10 | 23 | 64 | 长标记 | True |
+| 12 | 23 | 64 | 长标记 | True |
+
+`min_tokens=9` 的 `floor` 是 `decode(前 9 个 token)` 的长度，而这 9 个 token **包含** `###`，所以保护区
+把它整段盖住；`min_tokens=8` 的保护区止于第 8 个 token，`###` 落在窗外，照裁。`_floor` 的注释说得很清楚：
+从 floor **开始**搜而不是"找最早匹配再拒绝"，这样窗内的匹配不会遮住窗外合法的匹配——上表 `min_tokens=9`
+那一行就是"窗内 `###` 被跳过、窗外长标记被采用"的实例，产出 64 字符里含 `###` 文本。
+
+**第三条：`_first_stop` 是"位置最早"，不是"匹配最长"。**
+
+| 停止集合 | 文本里的位置 | 实际裁点 | 说明 |
+| --- | --- | --- | --- |
+| `["of Italy", "Italy"]` | 20 / 23 | **20** | 长的先出现 → 裁在长的那条 |
+| `["Italy is", "is Rome"]` | 23 / 29 | **23** | 早的赢，与长度无关 |
+| `["###", "#####"]`（文本含 `#####`） | 36 / 36 | **36** | 同起点 → 裁点相同，holdback 变 4（`5-1`） |
+| `["###", "### END"]`（`### END` 不在文本里） | 36 / — | **36** | 只有一条命中 |
+| `["###", LONG]`（`###`@36、长标记@55） | 36 / 55 | **36** | 早的短标记赢，不是"等长标记" |
+
+实现是 `min(p for p in (text.find(s, floor) for s in stop if s) if p >= 0)`（`:126-128`），
+天然给出"最早位置"。所以"更长的标记更具体、应优先"这种期望在这里不成立：只要短标记起点更早，
+请求就在那里停，后面更长的标记根本不会出现。`holdback` 仍然按最长那条算（第 4 行），
+于是"同起点、更长的标记"唯一可观察的差别是流式延迟（2 → 4 字符），不是裁点。
+
+**第四条：长 `holdback` 不影响 `finalize`，stop **id** 的裁剪照常；但字符串裁剪不按 `reason` 门控。**
+
+内容 12 个 token（52 字符）+ `###`（stop id `14374`），`stop_token_ids=[14374]`，
+`stop` 里放一条永不出现的 32 字符长标记：
+
+| `reason` | `stop` 集合 | 产出长度 | `finished_by_stop` | 说明 |
+| --- | --- | --- | --- | --- |
+| `stop` | 只有长标记 | **52** | False | id 裁剪生效，标记文本没泄漏 |
+| `stop` | 长标记 + `###` | 52 | False | 同上（id 先裁，之后文本里已无 `###`） |
+| `length` | 只有长标记 | 55 | False | length 收尾保留标记文本（§7.231 的规则） |
+| `length` | 长标记 + `###` | **52** | **True** | 字符串裁剪**不看 reason**，length 收尾也被裁 |
+| `abort` | 只有长标记 | 55 | False | abort 同 length |
+| `abort` | 长标记 + `###` | **52** | **True** | 同上：字符串路径把 abort 也裁了并翻 `fbs` |
+
+`finalize` 先把 `token_ids` 全量提交（`_commit(..., final=True)`），`_holdback` 不再起作用——它是
+`_safe_prefix` 的参数，只影响 `update` 的增量。所以"长标记把 buffer 拖住"不会让 id 裁剪失效：52 字符就是
+`decode(前 12 个 token)` 的完整内容。第五、六行则是 §7.231/§7.232 那条"字符串裁剪缺门控"的复现：
+同一个 `###`，写成 id 时 `abort` 保留（55），写成字符串时 `abort` 也裁（52 且 `fbs=True`）。
+
+**第五条：`length` 收尾时，长标记的**半截前缀**不会被误判成停止，整段文本照发。**
+
+| 序列 | 完整解码长度 | 产出长度 | `finished_by_stop` |
+| --- | --- | --- | --- |
+| 内容 + 长标记的前 3 个 token（`" [END OF"`，半截） | 44 | **44** | **False** |
+| 内容 + 完整长标记 | 68 | **36** | **True**（字符串裁剪不门控） |
+| 内容 + `###` | 39 | **36** | **True**（同上） |
+
+半截前缀那一行证明 `_holdback` 只是"先不发"，不是"半匹配就停"：`_first_stop` 要求完整子串，
+`finalize` 也不做部分匹配，所以长标记没写完时全部文本都发出（`text_matches_full_decode=true`）。
+完整标记在 `length` 收尾时被裁（36/68）纯属第四条那个缺门控的字符串裁剪，与 holdback 无关。
+
+**第六条：文本比 `holdback` 还短时，流式一个字符都不发，`finalize` 一次补齐。**
+
+4 个 token（19 字符）+ holdback 31：每个 `update` 的 delta 都是空串，`finalize` 后 `emitted` 是完整 19 字符
+（`text_matches_decoded=true`），`reason="stop"` 与 `"length"` 结果相同。没有丢字，但流式客户端在整个
+请求期间看到的是"静默到最后一次性收到全文"。
+
+caveats：
+
+1. 全部是 `IncrementalDetokenizer` 层，真实 Qwen3 tokenizer，**没有引擎/调度器**：`min_tokens` 的
+   token 计数用的是手工拼的 token 列表，不是真实的 `num_completion_tokens`；`reason` 是手工传的。
+2. 内容固定为 `CONT` 前缀的若干 token，标记是 `###`（id 14374）、`" [END OF DOCUMENT AND MORE TEXT]"`
+   （8 个 token、32 字符）与 `" [STOP HERE PLEASE]"`；换成别的文本时"位置 36/55/64"这类绝对值会变，
+   但"最早位置赢""holdback 取最长"这两条与内容无关。
+3. `min_tokens` 的边界结论（9 保护、8 不保护）依赖"`###` 是第 9 个 token"；这测的是 `_floor` 的
+   `len(token_ids) >= min_tokens` 与"前缀解码包含标记"的关系，不是通用常数。
+4. 逐 token `update` 是"每次把前缀再喂一遍"的调用方式，真实引擎每步只喂一次新前缀，但
+   `_holdback`/`_first_stop`/`_floor` 的判定与喂法无关；`emitted_len_per_token` 里的滞后长度因此是
+   "如果客户端每 token 收一次"的延迟，不是端到端 ITL。
+5. 没测 `stop` 里出现空串、纯空白串，也没测与 `abort`/`min_tokens` 同时命中的真实引擎路径（那需要
+   异步引擎与模型）；探针落 `/data/home/lucasbai/dsh_output/223802/multistop/{multistop_probe.py,multistop_probe.json}`，
+   本节不产生任何性能数字。

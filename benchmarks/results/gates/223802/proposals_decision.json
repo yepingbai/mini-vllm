@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "223802",
+    "id": "multi-stop-string-holdback-and-first-stop",
+    "note": "文档记录：多条 stop 字符串——holdback 取最长（32 字符长标记让 3 字符标记的流式延后 31 字符、解冻一跳 +31，最终文本相同）；first_stop 取最早位置（早的短标记赢过早的长标记）；min_tokens 窗内匹配被跳过、窗外合法匹配被采用；长 holdback 不影响 stop id 裁剪，但字符串裁剪不门控 reason；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}
