@@ -13842,3 +13842,117 @@ caveats：
 6. 合成模型的 tokenizer 把每个 `wN` 当独立 token，`usage.prompt_tokens` 因此是 3/4 这种小整数；换成真实
    tokenizer 时这些计数会变，但"终态 usage == token_ids 长度"这条恒等关系不变。
 7. 探针落 `/data/home/lucasbai/dsh_output/230121/shutdown/{shutdown_probe.py,shutdown_probe.json}`。
+
+### 7.238 `max_model_len` 的端到端契约是一条**半开区间**：可服务提示长度是 `1..L-1`（空提示被 `Sequence` 拒、满长提示被 `add_request` 的 `>=` 拒，所以 `L=1` 的配置能建起来却一条请求都服务不了）；`max_tokens` 被剩余预算夹住且夹在 `_finish_reason` 第一行，`min_tokens` 只跟 `max_tokens` 比、从不跟剩余预算比，因此贴着边界时被静默作废；超长提示在 async 路径上是 per-request 异常（引擎存活、不计数），批量 `generate` 因 `add_request` 失败整体回滚且块表零变化
+
+三处代码用三种比较决定上下文边界：`LLMEngine.add_request`（`llm_engine.py:76-81`）用 `len(prompt) >=
+max_model_len` 拒绝，`Scheduler._finish_reason`（`scheduler.py:174-185`）用
+`min(max_tokens, max_model_len - num_prompt_tokens)` 夹预算并且**先**判长度再判 `min_tokens`，`Config`
+（`config.py:78-108`）把请求的 `max_model_len` 静默夹到模型的 `max_position_embeddings` 再拿夹后的值校验块池。
+下面用合成小模型（`max_model_len=32`、`kvcache_block_size=4`、8 块、贪心）把这四层各自的边界量出来。
+
+**第一条：可服务的提示长度是 `1 <= len(prompt) <= L-1`，两端各由一处拒绝，`L=1` 因此是"能建、不能用"。**
+
+| 输入（`L=32`） | 结果 |
+| --- | --- |
+| 空提示 `""`（0 token） | `ValueError: prompt must contain at least one token`（`sequence.py:32-34`） |
+| 1..31 token | 正常受理 |
+| 32 token（str 或 `list[int]`） | `ValueError: prompt has 32 tokens, max_model_len is 32` |
+| 33 token | `ValueError: prompt has 33 tokens, max_model_len is 32` |
+
+空提示的拒绝发生在 `add_request` 的 `len(prompt) >= max_model_len` **之后**（0 < 32 先通过），所以它是
+`Sequence.__init__` 的第一行；满长提示的拒绝发生在 `add_request`，`Sequence` 根本没被构造。于是
+`max_model_len=1` 这个配置：`Config` 只要求 `max_model_len >= 1`（`config.py:87-88`），块池要求
+`ceil(1/4)=1` 块，引擎能构造成功——但空提示走 `Sequence` 抛、1 token 提示走 `add_request` 的 `>=` 抛，
+**两条路都封死**，实测两次都是 `ValueError`。一个"合法"配置没有任何可服务的请求。
+
+**第二条：`max_tokens` 被 `L - prompt` 夹住，夹完的结果就是长度终态。**
+
+| prompt token | `max_tokens` | `min_tokens` | 实际产出 token | `finish_reason` | 文本长 |
+| --- | --- | --- | --- | --- | --- |
+| 31 | 1 | 0 | **1** | `length` | 3 |
+| 31 | 8 | 0 | **1** | `length` | 3 |
+| 31 | 8 | **8** | **1** | `length` | 3 |
+| 16 | 15 | 0 | 15 | `length` | 58 |
+| 16 | 16 | 0 | 16 | `length` | 62 |
+| 16 | 17 | 0 | **16** | `length` | 62 |
+| 16 | 100 | 0 | **16** | `length` | 62 |
+| 8 | 4 | 0 | 4 | `length` | 11 |
+
+31/8 与 31/1 都是 1 个 token：剩余预算只有 1，`length_limit` 把它夹到 1；16/15 与 16/16 精确到预算；
+16/17 与 16/100 都被夹回 16。全部 `text == decode(token_ids)`，没有截断/拼接残留。
+
+**第三条：`min_tokens` 不和剩余预算校验，贴着边界时被静默作废。**
+`SamplingParams` 只检查 `0 <= min_tokens <= max_tokens`（`sampling_params.py:144-147`），不知道 prompt
+占了多少。`min_tokens=8, max_tokens=8` 完全合法，但 prompt 31/32 时预算只有 1，而 `_finish_reason` 先算
+`num_completion_tokens >= length_limit` 就返回 `length`（`:176-178`），`num_completion_tokens <
+params.min_tokens` 那条保护区（`:179-180`）轮不到。实测就是 1 个 token、`reason="length"`、没有任何
+报错或警告——客户端看到的 `min_tokens` 是"没生效"，而不是"被拒绝"。
+
+**第四条：超长提示在 async 路径上是 per-request 异常，不是终态、也不是 fatal。**
+
+| 输入 | 客户端收到 | 关停/状态 |
+| --- | --- | --- |
+| `L=32` 32 token | `ValueError: prompt has 32 tokens, max_model_len is 32`（从生成器抛出） | `active_requests=0`、`is_fatal=False` |
+| `L=32` 33 token | `ValueError: prompt has 33 tokens, ...` | 同上 |
+| 两次拒绝后的 `stats()["requests"]` | **0**（拒绝不进 `_totals`） | — |
+| 之后一条 3 token 的健康请求 | `length`、2 个 token | `stats()["requests"]=1`（只数健康那条） |
+
+`_submit` 的 `except BaseException`（`async_engine.py:341-347`）把 `add_request` 的异常 `_emit` 成
+异常对象再补 `_DONE`，并 `_requests.pop`，所以引擎既没死也没把这个请求算进统计。这与 §7.237 的关停
+（客户端收 `finish_reason="abort"` 终态、不抛）正好是同一 facade 的两种相反收尾：拒绝走异常，关停走终态。
+
+**第五条：批量 `generate` 是 all-or-nothing，超长提示会让整批中途回滚且块表逐项还原。**
+`llm_engine.py:175-200` 先对每个 prompt 逐个 `add_request`，任一失败就 `scheduler.abort` 已 admit 的那些
+再重新抛出。实测批 `[2 token, 33 token, 2 token]`：
+
+| 观测点 | `waiting` | `running` | 空闲块 |
+| --- | --- | --- | --- |
+| 调用前 | 0 | 0 | 8 |
+| 收到 `ValueError` 后 | **0** | **0** | **8** |
+| 之后一条 3 token 请求 | — | — | 正常产出 2 个 token、`length` |
+
+也就是说第一条已经拿到的 `Sequence` 被回滚干净（队列与块池与调用前逐字段相同），不会留下"孤儿序列"
+拖死下一次 `generate`——这正是 `llm_engine.py:187-200` 那段 rollback 注释描述的失败模式。
+
+**第六条：`Config` 把请求值静默下调到模型自己的上下文长度，块池校验用的是下调后的值。**
+
+| 构造参数 | 结果 |
+| --- | --- |
+| `max_model_len=0` / `-4` | `ValueError: max_model_len must be positive, got 0/-4` |
+| `max_model_len=10**6`（模型 `max_position_embeddings=256`） | 不报错，`config.max_model_len == 256` |
+| 同上 + `num_kvcache_blocks=32` | `ValueError: ... max_model_len=256 ... (needs at least 64 blocks)` |
+| `max_model_len=64` + `num_kvcache_blocks=8` | `ValueError: ... (needs at least 16 blocks): raise num_kvcache_blocks to >= 16 or lower max_model_len` |
+| `max_model_len=64` + `num_kvcache_blocks=16` | 通过（正好 `ceil(64/4)`） |
+| `max_model_len=64` + `num_kvcache_blocks=0` | 通过，`config.max_model_len == 64`（0 表示"按 L 定容"） |
+
+块池报错里点名 256/64 而不是 10^6/250000，证明 `min(...)` 夹取发生在校验之前；`exact_blocks` 一行证明
+`ceil(L/bs)` 正好够、少一块就拒绝。
+
+**第七条：async 构造器把配置错误包成无信息量的 `RuntimeError`，可操作的那句只在 `__cause__` 里。**
+同样的"块池装不下满长序列"配置：同步 `LLM` 直接抛 `ValueError: num_kvcache_blocks=8 cannot hold ...`；
+`AsyncLLMEngine` 抛的是 `RuntimeError("failed to initialize the engine")`，原始 `ValueError` 只作为
+`__cause__` 存在（`async_engine.py:61-65`：`raise RuntimeError(...) from self._init_error`）。只 `except
+RuntimeError as e: print(e)` 的客户端看到的是一句不知道改哪个旋钮的话。
+
+**第八条：同步与异步的结果形状不同——同步结果没有 `usage`。**
+`LLM.generate` 返回 `list[dict]`，键正好是 `finish_reason`/`prompt_token_ids`/`text`/`token_ids`
+（`llm_engine.py:154` 声明的 nanovllm 形状），**没有** `usage`；async 的 `RequestOutput` 带
+`usage.prompt_tokens/completion_tokens/total_tokens`（§7.237 同一形状）。本节的 token 计数因此取自
+`len(token_ids)`，usage 只在 async 臂里出现。
+
+caveats：
+
+1. 合成小模型 + 玩具 tokenizer（`tests.tiny_model`，词表 128、`max_position_embeddings=256`、每个 `wN`
+   恰好 1 token），`L=32` 是为把边界压到很短的提示；真实 Qwen3 tokenizer 下"32 token"对应多长的文本不同。
+   所有"文本长 3/58/62"只属于这个玩具词表，不能外推到真实模型。
+2. `_finish_reason` 的判定顺序（长度 → `min_tokens` → stop id → eos）§7.152 已在调度器私有层量过；本节
+   是用公开 `LLM.generate` 端到端复现"贴边界时 min_tokens 失效"，不是新发现顺序本身。
+3. 没有量任何时间/吞吐：本节不产生性能数字，也不构成 perf gate。
+4. 批量回滚只测了"超长提示在中间"这一种排列；"第一条就超长"时 `admitted` 为空、回滚循环空转，未单独测。
+5. `L=1` 的"不可用"是从窗口 `1..L-1` 为空推出来的，并且实测了空提示与 1 token 两条都抛；没有穷举
+   其它提示形式（例如 `list[int]` 形式在 `L=1` 下也一样会撞 `>=`）。
+6. `num_kvcache_blocks=0` 只验证了 `Config` 解析（`max_model_len` 保留 64），没有验证
+   `model_runner` 实际分配出多少块；`-1`/`0` 在 CPU 上的定容分支本节没跑。
+7. 异步臂每个引擎新建；超长拒绝与健康请求在同一个引擎内先后执行，未测"拒绝与在飞请求并发"。
+8. 探针落 `/data/home/lucasbai/dsh_output/232533/maxlen/{maxlen_probe.py,maxlen_probe.json}`。

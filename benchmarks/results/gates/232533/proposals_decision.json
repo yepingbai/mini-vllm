@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "232533",
+    "id": "max-model-len-window-contract",
+    "note": "文档记录：可服务提示长度是 1..L-1 的半开区间（空提示 Sequence 拒、满长 add_request 拒），L=1 能建不可用；max_tokens 被剩余预算夹住且先判 length 再判 min_tokens，故贴边界时 min_tokens 静默失效；超长提示在 async 是 per-request ValueError（引擎存活、不计数），批量 generate 整体回滚且块表还原；Config 静默下调并拿夹后值校验块池；async 构造器把 ValueError 包成无信息量 RuntimeError；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}
