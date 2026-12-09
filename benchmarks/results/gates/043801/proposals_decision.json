@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "043801",
+    "id": "input-budget-boundary",
+    "note": "文档记录：prompt 超长与空 prompt 是硬拒绝（但 16/16 文案歧义），max_tokens 超剩余预算是静默截断，两者对同一个 max_model_len 采用不同策略；标量采样参数在门口校验、派生预算不在"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

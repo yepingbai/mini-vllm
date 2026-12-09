@@ -15010,3 +15010,83 @@ caveats:
   不是被测代码的缺陷（真实引擎总会发布块大小）。
 
 探针：`/data/home/lucasbai/dsh_output/040900/kv_capacity/{capacity_probe.py,capacity_probe.json}`。
+### 7.251 输入边界的三种处理并存：超长/空 prompt 被**拒绝**（但"16 token / max_model_len 16"的报错读起来像通过），`max_tokens` 超出剩余预算被**静默截断**（10+10 与 10+6 返回逐字相同），只有 15 token 那条才真正剩 1 个槽位
+
+§7.250 量的是"池子"这一侧的边界，本轮量"请求"这一侧的边界：一条 prompt 到底能有多长、`max_tokens`
+超出 `max_model_len` 剩余额度时是被拒还是被截、非法 `SamplingParams` 在哪一层被拦。四组臂都建在
+`max_model_len=16`、`kvcache_block_size=4`、`num_kvcache_blocks=0`（解析成 8 块）的 toy 引擎上，
+每个失败/边界臂之后都补一条 clean 请求确认状态自愈。
+
+| 臂（part A，prompt 长度） | 结果 | 之后状态 | 下一条 |
+| --- | --- | --- | --- |
+| `prompt_17`（17 token > 16） | `ValueError: prompt has 17 tokens, max_model_len is 16` | 0 / 0 / 8 | `"w102 w100 w96"` ✓ |
+| `prompt_16_exact`（**正好** 16 token） | **`ValueError: prompt has 16 tokens, max_model_len is 16`** | 0 / 0 / 8 | — |
+| `prompt_15_one_slot`（15 token + `max_tokens=5`） | 通过，返回 **1** 个 id `w50`，`length` | 0 / 0 / 8 | — |
+| `empty_prompt`（`""`，0 token） | `ValueError: prompt must contain at least one token` | 0 / 0 / 8 | `"w102 w100 w96"` ✓ |
+
+| 臂（part B，`max_tokens` 预算） | 请求 | 实际返回 | `finish_reason` |
+| --- | --- | --- | --- |
+| `budget_overrun` | prompt 10 token + `max_tokens=10`（名义 20 > 16） | **6** 个 id：`w100 w96 w5 w5 w5 w5` | `length` |
+| `budget_exact` | prompt 10 token + `max_tokens=6`（正好 16） | **6** 个 id：`w100 w96 w5 w5 w5 w5` | `length` |
+
+| 臂（part C，`SamplingParams` 构造） | 结果 |
+| --- | --- |
+| `max_tokens_0` / `max_tokens_negative` | `ValueError: max_tokens must be >= 1` |
+| `temperature_negative` | `ValueError: temperature must be >= 0` |
+| `top_p_above_1` | `ValueError: top_p must be in (0, 1]` |
+| `min_above_max`（`min_tokens=5, max_tokens=2`） | `ValueError: min_tokens must be in [0, max_tokens]` |
+| `top_k_0` | **不报错**，静默归一成 `top_k=-1`（"disabled" 的另一种拼写） |
+| `min_tokens_0` | 通过（默认值） |
+| `abort_request(987654)`（不存在的 seq_id） | **不报错**，两个队列都扫一遍后静默返回 |
+
+**第一条：prompt 的闸门是 `>=`，也就是必须给生成留至少一个槽位，而不是"不得超过"。**
+`llm_engine.py:78` 的 `if len(prompt) >= self.config.max_model_len` 决定了 16 token 对 16 token 的
+`max_model_len` 会被拒——只剩 0 个生成槽位的请求在构造 Sequence 之前就被挡掉（注释写明理由：调度器
+放不下会先抢占再死锁）。15 token 那条臂是边界的另一侧：它被允许，并要求 5 个 token 时只回来 1 个。
+
+**第二条：这条拒绝的消息读起来不像拒绝。** `prompt has 16 tokens, max_model_len is 16` 把两个相等的数
+并排放出来，没有说"必须小于"，也没有说"要给生成留一个槽位"；调用方（尤其按 400 重试的客户端）很容易
+把它当成"正好卡在边界上应该通过"。同一个 `>=` 与同一句文案在 HTTP 层复制了两份
+（`api_server.py:416-421`、`:569` 的 chat 分支），所以两种传输的行为一致——这是**一致性**的优点，
+但错误文案的歧义也被复制了两份。
+
+**第三条：空 prompt 由更下一层拒绝，消息是清楚的。** 0 token 能过 `0 >= 16` 的比较，落到
+`Sequence.__init__`（`sequence.py:34`）抛 `prompt must contain at least one token`；HTTP 层另有一份
+`length == 0` 的 400（`api_server.py:413-418`），注释说明理由：否则会在 `StreamingResponse` 已经发出
+200 之后才在引擎里失败。引擎这条兜底保证非 HTTP 调用方也拿到 `ValueError` 而不是一个空序列。
+
+**第四条：`max_tokens` 超出剩余预算时是静默截断，不是拒绝。** `scheduler.py:176` 算
+`length_limit = min(params.max_tokens, self.max_model_len - seq.num_prompt_tokens)`，所以
+prompt 10 + `max_tokens=10` 与 prompt 10 + `max_tokens=6` 返回**逐字相同**的 6 个 id、同样的 `length`。
+调用方无法从返回值区分"我要 10 个、被砍到 6"和"我本来就要 6 个"，也没有任何字段/警告标记这次截断。
+与第一条对照：prompt 超长是硬拒绝，`max_tokens` 超预算是无声让步——同一个 `max_model_len` 的两侧
+用了两种不同的策略。
+
+**第五条：标量采样参数的校验在门口，派生预算的校验不在。** `SamplingParams.__post_init__` 拒掉
+`max_tokens < 1`、`temperature < 0`、`top_p ∉ (0,1]`、`min_tokens ∉ [0, max_tokens]`，
+`top_k=0` 则按注释里的意图归一成 `-1`（vLLM 用 0 表示 disabled，采样核把所有 `<= 0` 当"保留整行"），
+`min_tokens=0` 是默认值。也就是说"字段本身不合法"会在建 Sequence 之前炸，而"字段合法但加起来超过
+`max_model_len`"只会被悄悄削平。
+
+**第六条：取消一个不存在的请求是 no-op。** `abort_request(987654)` 不抛异常：`llm_engine.py:109-114`
+只是遍历 `waiting`/`running` 两个队列并按 `seq_id` 匹配，找不到就什么也不做。对客户端是好事
+（取消已完成/未知 id 不该报错），但也意味着"取消成功"没有返回值可以确认。
+
+**第七条：这些边界都不脏状态。** 每条拒绝/截断臂之后池账都是 0 / 0 / 8、`preemptions` 0、
+`is_fatal` None，下一条 clean 请求与初始逐字相同 `"w102 w100 w96"`。第一条的守卫在 `add_request`
+里、`Sequence` 构造之前，所以连一个块都没被记账；空 prompt 也一样（`Sequence.__init__` 抛在
+`scheduler.add` 之前）。没有触发 §7.248 的 requeue 回滚路径，也没有留下孤儿序列。
+
+caveats:
+
+- toy 模型 + `w<id>` 词表，`max_model_len=16`、`max_num_seqs=2`、8 块，边界数字只在这个尺度上验证过；
+- HTTP 层的两份守卫（`api_server.py:416-421`、`:569`）只读代码，没有起服务实测 400 响应体；
+- 只测同步 `generate()`，`AsyncLLMEngine` 的提交路径（`_submit` 在 admission `try` 之外构造
+  detokenizer）没有实测；
+- `num_prompt_tokens` 与 `num_tokens` 的区别只按代码理解（前者是 prompt 长度，后者含已生成），
+  没有专门构造"prompt 15 + 已生成 1"再追加的臂；
+- 只比状态/文本/ids/reason，没有量时间；截断对吞吐的影响没有折算；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码；第四条是既有设计（静默截断）第一次被量到，
+  不是本轮引入的缺陷。
+
+探针：`/data/home/lucasbai/dsh_output/043801/input_bounds/{input_probe.py,input_probe.json}`。
