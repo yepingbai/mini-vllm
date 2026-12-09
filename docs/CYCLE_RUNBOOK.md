@@ -14831,3 +14831,84 @@ caveats:
   属于注释该收紧（不是行为缺陷），修法留给后续有性能变量的循环。
 
 探针：`/data/home/lucasbai/dsh_output/032258/requeue/{requeue_probe.py,requeue_probe.json}`。
+### 7.249 `abort` 的两个面：调度器上是幂等的"半个清理"（四种入口状态都不泄漏、不双释放、不抛），detokenizer 上却**不做 reason 门控**地回溯裁停串——abort 能把已经流出的字符从最终文本里收回，而同批另一个请求的输出会被整批丢弃（`KeyError(seq_id)`）
+
+§7.247/§7.248 都把 `abort` 当作"回滚用的工具"顺手调用，没量过它自己：`Scheduler.abort`（`scheduler.py:38-49`）
+只做三件事（两个队列里 `remove`、`if seq.block_table` 才 `deallocate`、盖 `FINISHED`/`abort`），
+而 `IncrementalDetokenizer.finalize` 的停串搜索不看 `reason`。本轮分三层量：
+part A 调度器的四种 abort 入口状态；part B 桩 tokenizer 上 `finalize(reason="abort")` 的三类停串形态；
+part C 引擎层在 `generate()` 步进中取消请求。结论：**调度器侧是安全的幂等操作，detokenizer 侧与引擎侧不是**。
+
+| 入口状态（part A） | abort 前 | abort 后 | 该 seq 的残留 |
+| --- | --- | --- | --- |
+| `waiting_never_scheduled`（只入队） | free 8，waiting `[0]` | free 8，两队列空 | `FINISHED` / `abort`，块 0 |
+| `running_dropped_step`（schedule 过、没 postprocess） | free 6，各 1 块，计数 2/3 | free 8，两队列空 | `FINISHED` / `abort`，**`num_scheduled_tokens` 仍 2/3、`is_prefill` 仍 True** |
+| `waiting_after_requeue`（`_requeue_unaccounted` 已还块） | free 8，waiting `[3]` | free 8，两队列空 | `FINISHED` / `abort`，块 0（`if seq.block_table` 挡住二次释放） |
+| `double_abort`（同一 seq 连 abort 两次） | free 8 | free 8，无异常 | `FINISHED` / `abort` |
+| `schedule_after_abort`（abort 完再 schedule） | 队列空 | 抛 `RuntimeError: scheduler has nothing to run` | — |
+
+| 臂（part B，桩 tokenizer） | 停串形态 | `reason` | 流（deltas） | 最终 `emitted` | `finished_by_stop` |
+| --- | --- | --- | --- | --- | --- |
+| `abort_after_string_stop` | `stop=["cde"]`，流中已命中 | `abort` | `ab` | `ab` | True（命中时就已置） |
+| `abort_unfilled_window` | `stop=["cde"]`、`min_tokens=10`（只 6 token） | `abort` | **`abcd`** | **`ab`**（比流短 2 字符） | **True**（abort 置的） |
+| `stop_id_abort` | `stop_token_ids=[6]`（`###`） | `abort` | `abc` | **`abc###`** | False |
+| `stop_id_stop` | 同上 | `stop` | `abc` | `abc`（id 文本被裁） | False |
+| `stop_id_length` | 同上 | `length` | `abc` | **`abc###`** | False |
+
+| 臂（part C，引擎） | 注入 | `generate()` 结果 | 之后状态 | 下一条 |
+| --- | --- | --- | --- | --- |
+| `abort_before_step`（入队后立刻 abort） | `abort_request(seq_id)` | 正常返回（seq 从未步进，不参与该次调用） | 0 / 0 / 8 | `"w41 w32 w49"` ✓ |
+| `abort_first_step`（第一步前 abort） | `step` 钩子 | 抛 `RuntimeError: scheduler has nothing to run` | 0 / 0 / 8 | `"w64 w65 w78"` ✓ |
+| `abort_mid_decode_of_pair`（两请求同批，第一次 decode 后 abort 其一） | `step` 钩子 | 抛 **`KeyError('11')`**，兄弟请求的结果一起丢失 | 0 / 0 / 8 | `"w63 w63 w63"` ✓ |
+
+**第一条：调度器侧的 abort 是幂等的，块账不会错。** 四种入口状态（从没被 schedule、schedule 过但步骤被吞、
+已被 `_requeue_unaccounted` 还过块、同一 seq 连 abort 两次）abort 后 `free_blocks` 都恰好回到 8，
+没有二次释放、没有异常；两个队列的移除都包在 `try/except ValueError` 里，所以"不在队列"也被吞掉。
+`waiting_after_requeue` 那一行是关键：`scheduler.py:46` 的 `if seq.block_table` 是防双释放的唯一闸门，
+requeue 把 `block_table` 清空，abort 再看到空表就跳过 deallocate。
+
+**第二条：abort 是"半个清理"，它不清 `num_scheduled_tokens`、也不复位 `is_prefill`。**
+`running_dropped_step` 里两条已 `FINISHED` 的 seq 仍带 `num_scheduled_tokens=2/3`、`is_prefill=True`。
+今天无害——它们已不在 `running`，`_requeue_unaccounted` 只看 `running`——但这是与 §7.248 同一类的不对称
+（requeue 会把计数清零，`preempt` 和 `abort` 都不会）：任何"不按 status 而按计数遍历"的新代码都会中招。
+
+**第三条：空调度器上 `schedule()` 抛异常而不是返回空批。** `scheduler.py:136` 的
+`raise RuntimeError("scheduler has nothing to run")` 让"abort 完还能不能续跑"变成调用方的责任：
+引擎的 `while not self.is_finished()` 保证了它不会在空队列上 schedule，但把 `schedule()` 当"取下一批"用的
+外部调用方会拿到异常。part C 的 `abort_first_step` 就是这个异常从 `step()` 里冒出来的样子。
+
+**第四条：`finalize` 的停串搜索**不看** `reason`，而 stop token id 的裁剪看。**
+`detokenizer.py:233` 的 id 裁剪带 `reason in (None, "stop")` 门，`:262-270` 的字符串搜索没有。
+于是 abort 时只要文本里出现过停串（哪怕过期、哪怕在保护区之外），`_text` 就被裁、`finished_by_stop` 被置真：
+`abort_unfilled_window` 的 `emitted` 从 `"abcd"` 变成 `"ab"`。
+
+**第五条：这个裁切能**回退**已经流出的字符。** `_emit` 无条件 `self.emitted = text`（`detokenizer.py:192`），
+所以最终文本可以比已发送的 deltas 短：`abort_unfilled_window` 的 `stream="abcd"`、`emitted="ab"`，
+客户端收到的四个字符里最后两个被"收回"却没有任何撤销帧——这是 §7.237 "增量不会被撤回"边界在 abort 路径上的
+第二次触发（§7.247 是在 length 路径上）。
+
+**第六条：abort 与 stop 在同一个 trailing stop id 上给出不同文本。** 同一 ids `[a,b,c,###]`：
+`reason="stop"` → `"abc"`（裁掉 id 文本），`reason="abort"` 与 `reason="length"` → `"abc###"`。
+length 保留是对的（§7.247 已确认 id 可能是普通内容），但**中途取消的客户端会看到正常结束者看不到的 stop token 文本**，
+同一请求"取消"与"正常停"的完成文本因此不一致。这个差异是刻意的 reason 门控带来的副作用，值不值得给 abort 也裁，
+需要一次带代码改动的循环来定。
+
+**第七条：同步 API 上取消一个请求不是局部操作。** 两个请求同批时，在第一次 decode 之后 abort 其中一个，
+兄弟请求会正常跑完，但结果被整批丢弃：`generate()` 在 `return [results[seq_id] for seq_id in order]`
+（`llm_engine.py:258`）处以 `KeyError(seq_id)` 崩掉，因为被取消的 id 从来没有进过 `results`。
+该异常在 `except BaseException` 回滚之外，所以不触发回滚——状态本身是干净的（0/0/8），
+下一次 `generate()` 与 clean 臂逐字一致。也就是说**取消一个请求会让同批其他请求已完成的输出一起丢失**，
+调用方只能整批重试。
+
+caveats:
+
+- abort 是在同一个线程里用 `step` 钩子注入的，不是真并发/客户端断开；`AsyncLLMEngine` 的
+  `_finish(state,"abort")`（`async_engine.py:400-428`）只是读代码：它把 `reason` 原样写进 `RequestOutput`、
+  不看 `finished_by_stop`，所以 async 路径不会有 §7.247 的 reason 翻转，但这一条没有实测；
+- part B 是桩 tokenizer（一 token 一字符/一段），字符级边界在真 BPE 上要重测；
+- toy 模型 + `w<id>` 词表，只有 2 条 seq、8 块，没有并发、没有 TP>1；
+- 只比状态/文本/ids/reason，没有量时间；"abort 后重 prefill 的代价"没有折算成延迟；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码；第三条的空 `schedule()` 抛异常是既有设计，
+  不是本轮引入的缺陷，只是第一次被量到。
+
+探针：`/data/home/lucasbai/dsh_output/034629/abort_semantics/{abort_probe.py,abort_probe.json}`。
