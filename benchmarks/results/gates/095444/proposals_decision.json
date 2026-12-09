@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "095444",
+  "id": "preemption-path-accounting",
+  "note": "文档记录：§7.207 caveat 3 的压力臂做出来并纠正了它的直觉——抢占 = 池子满 且 有序列跨块边界，16×2048 只会饿死（0 次抢占）；L=512/max_tokens=16,40,128 三种形状共 9 次真实 preempt，66/66 输出与 solo 相同，5/5 排空回满 256，RSS 平台极差 0.0 MB；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}
