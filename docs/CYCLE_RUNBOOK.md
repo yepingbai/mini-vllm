@@ -14514,3 +14514,64 @@ caveats:
 - `max_num_batched_tokens` 的抬升只验证了 `bs=1`/`bs=4` 两档，没测 `bs=16` 等更大块下的行为。
 
 探针：`/data/home/lucasbai/dsh_output/015505/bs1_chunk/{bs1_chunk_probe.py,bs1_chunk_probe.json}`。
+### 7.245 抢占落在 stop 串的**部分匹配窗口**里：`IncrementalDetokenizer` 的 holdback 原样跨过重 prefill，流式增量不重发也不泄漏；`stop` 与 `stop_token_ids` 同 token 命中时 **id 裁剪胜出**（尾部空格被丢掉）
+
+§7.241 量过"抢占 × stop 透明"的最终文本，§7.237/§7.240 量过 `finalize` 对 stop id 的 reason 门控，但两边都留着同一个组合：
+被抢占的请求恰好停在 stop 串的**部分匹配**上（holdback 里扣着字符还没发出），以及 `stop` 与 `stop_token_ids`
+**同时**给出时的优先级。本轮把两条一起量了，量在**流式增量**上而不只是最终文本。
+
+探针（合成小模型、`bs=4`、`max_model_len=16`、贪心、`ignore_eos=True`）：
+prompt `"w1 w2"`，补全 token `[102,100,96,5,5,5,5,5]` → 文本 `"w102 w100 w96 w5 w5 w5 w5 w5"`。
+停串取 `stop="w5 w5 w5"`（11 字符 → holdback 10），`max_tokens=8`；紧臂池 6 块（24 token）跑 4 条同 prompt
+强迫抢占。探针在 `Scheduler.preempt` 上挂只读钩子，抢占瞬间抓 `detokenizer.emitted` / `_text` / `_committed` 的快照。
+
+| 臂 | 停条件 | 抢占次数 | 补全 ids | 最终文本 | deltas |
+| --- | --- | --- | --- | --- | --- |
+| `ref` | `stop="w5 w5 w5"` | 0 | `[102,100,96,5,5,5]` | `"w102 w100 w96 "` | `w1` / `02 w` / `100` / ` w9` / `6 ` |
+| `tight` | 同上，池 6 块 × 4 条 | **1** | 同 `ref` | 同 `ref` | 与 `ref` 逐条相同 |
+| `string_only_w5` | `stop="w5"` | 0 | `[102,100,96,5]` | `"w102 w100 w96 "` | `w10` / `2 w10` / `0 w9` / `6 ` |
+| `both_same_token` | `stop="w5"` + `stop_token_ids=[5]` | 0 | `[102,100,96,5]` | `"w102 w100 w96"` | `w10` / `2 w10` / `0 w9` / `6` |
+| `idstop` | `stop="w5 w5 w5"` + `stop_token_ids=[5]` | 0 | `[102,100,96,5]` | `"w102 w100 w96"` | `w1` / `02 w` / `100 w96` |
+| `tight_idstop` | 同上，池 6 块 × 4 条 | **1** | 同 `idstop` | 同 `idstop` | 与 `idstop` 逐条相同 |
+
+**第一条：抢占确实落在"扣着字符"的时刻，holdback 越过重 prefill 原样保留。**
+`tight` 臂的抢占记录（seq 6，`completion=3`）在那一刻 `emitted_len=6`、`text_len=13`、`heldback="100 w96"`、
+`_committed=3`、`_frozen=False`——即已经收下 3 个补全 token，只发出 6 个字符，还有 7 个字符扣在窗口里
+（holdback 上限是 10，`_safe_prefix` 按 `len(text) - 10` 截，实际扣 7 是因为文本才 13 字符）。
+重 prefill 之后 `update()` 收到的还是同一份 `completion_token_ids`（`_committed` 已等于 3，`_commit` 是空操作），
+后续增量 `' w9'`、`'6 '` 与 `ref` 逐条相同：**不重发、不丢字**，`"".join(deltas) == 最终文本`，
+且没有任何一条增量包含完整停串（`stop_leaked_in_stream=False`）。
+
+**第二条：holdback 的窗口是"文本尾部"，不是"token 尾部"，所以扣的字符数会随文本增长而变。**
+`ref` 的 5 条增量长度是 2/3/3/1/2（最大 4），`text_len - emitted_len` 从 11 缩到 7 再回到 10：
+`_safe_prefix`（`detokenizer.py:125-137`）先剥尾部 `U+FFFD`、再扣 `holdback` 个字符，
+两者都作用在**字符**上。抢占发生在文本 13 字符、扣 7 字符的时刻，重 prefill 不改变这个计数，
+因为它只依赖 `_text` 与 `emitted`，与调度状态无关。
+
+**第三条：`stop` 与 `stop_token_ids` 在同一个 token 上命中时，id 路径胜出（尾部分隔符被丢掉）。**
+`string_only_w5` 只给字符串：停止在 `[102,100,96,5]`，文本 `"w102 w100 w96 "`（**保留** `w5` 前的空格，
+因为字符串裁剪切在 `"w5"` 的起始位置）。`both_same_token` 同时给 `stop="w5"` 与 `stop_token_ids=[5]`：
+停止在**同一个** token 上，但文本是 `"w102 w100 w96"`（**没有**尾部空格）——这正是 id 裁剪的特征：
+`finalize` 走 `decode(token_ids[:-1]).rstrip()`。机制在 `update()`（`detokenizer.py:199-206`）：
+尾部 token 是 stop id 时它**临时扣住**不 commit，所以字符串路径在这一步看不到 `w5`，
+`_finish_reason`（`scheduler.py:181-182`）返回 `"stop"`，`finalize` 的 id 分支（`detokenizer.py:235-256`）再把它切掉。
+两条路径不会叠加成"少切一个空格多切一个 w5"之类的错位：要么 id 裁剪、要么字符串裁剪，先到者决定文本末尾。
+
+**第四条：停条件的"形状"改变命中时刻，但两条路径都只切一次。** `stop="w5 w5 w5"` 要等 3 个 `w5`（6 个补全 token），
+`stop="w5"` 或 `stop_token_ids=[5]` 在第 4 个 token 就命中；`idstop` 臂（两者都给，字符串更长）也在第 4 个 token 命中，
+说明 id 门控先于字符串门控，且命中后 `_frozen=True`，后续 token 不再进入文本（各臂 `completion` 长度分别为 6 和 4 即证）。
+
+**第五条：紧臂（4 条同 prompt、池 6 块）每臂 1 次抢占，结果与 roomy 参考逐位相同。**
+`tight` / `tight_idstop` 各 4 条请求的 ids、文本、`reason` 全部等于对应参考，收尾 `free=6/6`、`kv_cache_usage=0.0`。
+抢占没有把"部分匹配"变成"静默丢字"或"重复前缀"。
+
+caveats:
+
+- 合成小模型：toy tokenizer、`eos=-1`、`ignore_eos=True`；只比 ids/文本/增量，不比 logits；
+- 没有性能数字：本轮是 release-safety 文档记录，未跑门禁，B8 复用上次公开中位数；
+- 每个紧臂只出现 **1 次**抢占，没覆盖"同一请求被抢占多次且每次都停在部分匹配上"；
+- 没测含 `U+FFFD`/多字节字符的 stop 串与 `_safe_prefix` 的交互（§7.237 caveat 6 仍开着），
+  也没测 `min_tokens` 窗口与 holdback 同时生效的组合；
+- 结果对入队顺序敏感，不保证跨进程逐位复现；只测单线程 CPU，无 TP>1、无 async 引擎。
+
+探针：`/data/home/lucasbai/dsh_output/021632/holdback_preempt/{holdback_preempt_probe.py,holdback_preempt_probe.json}`。
