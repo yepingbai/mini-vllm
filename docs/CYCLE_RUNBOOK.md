@@ -11756,3 +11756,76 @@ caveats：
    比例 N/2 与块大小无关（它只依赖"受害者 1 块"），但没有在别的 `kvcache_block_size` 上验过。
 6. 墙钟（0.94-6.14 s）里权重加载占绝对多数，且宿主抖动 1.6 倍（§7.208），所以本节不给抢占代价，
    只给次数与正确性。
+
+### 7.210 分块 prefill 是真的：预算 32 时 128 token 的 prompt 被切成 4 段各 32 token，`num_cached_tokens` 精确走 0→32→64→96→128，2/2 条输出与整段 prefill 逐 token 相同；而"被丢弃的 step"走的是另一条路——`_requeue_unaccounted` 把两条已排上 128 token 的序列原样退回、整套重预填一次，输出 2/2 也相同，但 `preemptions` 停在 0，它数不出这类白干的工作
+
+§7.209 caveat 2 说兜底分支要真跑起来"还得构造分块 prefill 的半完成序列，本节没做"。本节把分块 prefill
+这条路走了一遍，结论是它**不**通向那个兜底：分块 prefill 的半完成序列在 `waiting` 里持着自己的块表，
+下一次 pass 走的是"已有块表 → 只扣剩余 token"那一支（`scheduler.py:88-89`），不会再问
+`can_allocate`，所以撞不出 `can_allocate == -1`。倒是顺手量到了另一条以前只有注释没有数的路径：
+`_requeue_unaccounted`（`scheduler.py:141-164`）——一次被丢弃的 step 之后，序列靠它退回 `waiting`
+并整套重预填，而不是被当成 decode 一步一步走坏。
+
+口径：
+
+1. 本机 32 逻辑核 / 16 物理核，`torch 2.15.0+cpu`，`set_num_threads(8)`、`set_num_interop_threads(1)`，fp32。
+2. 三个臂各自一个新引擎（预算是构造参数）：`max_model_len=160`、`max_num_seqs=4`、
+   `kvcache_block_size=32`、`num_kvcache_blocks=16`、`enforce_eager=True`、前缀缓存关；
+   唯一变的是 `max_num_batched_tokens`（2048 对 32）。池 16 块 = 512 token 槽，两条 128 token
+   的 prompt 各占 4 块，结构性不会触发抢占（`preemptions` 三臂全 0）。
+3. 请求：同一组 2 条 128 token 的确定性 prompt（`[[1000 + (i*53 + j) % 20000 for j in range(128)]
+   for i in range(2)]`）、`temperature=0.0`、`ignore_eos=True`、`max_tokens=4`。
+4. "整段"参照臂用同一引擎跑 2 次 solo（每次 1 个 prefill step + 3 个 decode step = 8 步）；
+   分块臂把同样 2 条一次性交给 `generate`（预算 32）；丢弃臂手工调 `scheduler.schedule()` 拿到排好的
+   计划后**不做 forward、不做 postprocess**，再改用 `engine.step()` 把剩下的跑完。
+5. 计量点：`engine.trace` 每步记 `is_prefill`/`n_seqs`/`n_tokens`；在 `Scheduler.postprocess`
+   外面包一层，逐步记每条序列的 `(seq_id, num_cached_tokens, num_scheduled_tokens, num_tokens)`；
+   `_requeue_unaccounted` 外面包一层，记调用前后的 `running`/`waiting` 快照。
+
+| 臂 | 预算 | prefill 步 | 每步 n_tokens | decode 步 | 输出与整段相同 | preemptions | 排空后空闲 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 整段（2 次 solo） | 2048 | 2 | 128 / 128 | 3 + 3 | — | 0 | 16 = 16 |
+| 分块 | 32 | 8 | 32 ×8 | 3（每步 2 条） | 2/2 | 0 | 16 = 16 |
+| 丢弃 step 后修复 | 2048 | 1 | 256 | 3（每步 2 条） | 2/2 | 0 | 16 = 16 |
+
+分块臂的账是逐 token 对齐的，不是"大概分了"。两条 prompt 的 prefill 各 4 段，每段正好
+`min(num_tokens - num_cached_tokens, remaining)` = 32（`scheduler.py:96`），实测 `num_cached_tokens`
+走 0→32→64→96→128；第 4 段走完 `num_cached_tokens == num_tokens`（`scheduler.py:98`），于是这一步
+顺手产出第一个生成 token（`num_tokens` 变 129），这也解释了为什么 `max_tokens=4` 只需要 3 个 decode
+step。输出与整段 prefill **2/2 逐 token 相同**——分块 path 的 KV 拼装是对的，不是"能跑但会漂"。
+
+分块是**队首串行**的：`scheduler.py:90-93` 的 `if remaining < num_tokens and scheduled_seqs: break`
+只允许 `waiting` 队首被切分，所以 8 个 prefill step 全是 `n_seqs=1`——第一条 prompt 的 4 段走完才轮到
+第二条，而不是两条交替各走 32 token。代价是步数：同样 2×128 token，分块用了 8 个 prefill step，
+整段只用 2 个；本节不把步数差换算成毫秒（宿主抖动，见 §7.208）。
+
+丢弃臂钉的是正确性而不是性能：手工 `schedule()` 之后两条序列已在 `running` 里、各持 4 块（池
+16→8）、`num_scheduled_tokens=128`、`num_cached_tokens=0`，而 forward 从未发生、KV 里什么都没有。
+下一次 `schedule()` 开头就调 `_requeue_unaccounted`（`scheduler.py:68`），把两条退回 `waiting`：
+实测快照 before `[(7,128),(8,128)]` → after `[(8,0,0,0),(7,0,0,0)]`（`num_scheduled_tokens`、`num_cached_tokens`
+都归 0、块表清空），随后同一个 pass 就以完整 128 token 重新准入（`n_tokens=256`），最终
+**2/2 输出与整段 prefill 逐 token 相同**，池回满 16/16、`kv_cache_usage` 0.0。
+这正是 `scheduler.py:148-152` 注释警告的那个后果（"prompt 一个 token 都没预填却被当 decode 一步步走，
+`num_tokens` 会跑到 KV 前面去，毒化之后每一次 `generate()`"）没有发生——修复是真的生效的，不是注释里的
+愿望。
+
+**一个可以单独拿走的会计事实：`preemptions` 数不出这类白干。**`_requeue_unaccounted` 刻意不加抢占计数
+（`scheduler.py:154-156` 写明"minus the preemption counter, because nothing was preempted"），所以丢弃臂
+白扔了一整个 256 token 的前向，`preemptions` 依然停在 **0**——它和正常的干净运行在计数器上完全一样。
+读 `scheduler.py:50-58` 那六个字段时，`preemptions` 的含义是"抢占发生了几次"，不是"有多少工作被丢弃"；
+要发现丢弃只能看 `n_tokens` 里那次重复的 256，或者看 `num_cached_tokens` 归零后又从头爬。
+
+caveats：
+
+1. 形状小：`max_model_len=160`、prompt 128、池 16 块、预算 32，都远不是门禁的 2048/512/256 块形状；
+   这里只说"分块 prefill 的账是对的"，不说它在门禁形状下的步数代价。
+2. 分块串行是"只有队首能切"这条规则的直接后果；混合长短请求（短请求能否插到分块之前）本节没测，
+   而那条 `break` 的存在理由（`scheduler.py:90-91` 的注释：否则长 prompt 会永远挤在短请求前面）本身
+   也没被证伪或证实。
+3. 丢弃是用"调了 `schedule` 但不 forward"模拟的；注释里另一个触发点——forward 自己抛异常——
+   以及 `generate` 外层那段回滚（`llm_engine.py:184-205`）都没走到。
+4. 只覆盖 greedy、4 个 completion token；分块与采样的交互（每段是否重算 logits）不在本节范围。
+5. 前缀缓存关着，`hash_blocks` 在分块路径里直接 early-return，所以"每段结束把已完成的块登记进哈希索引"
+   这条（`scheduler.py:190`）没被执行过。
+6. 三个臂是三个引擎实例，RSS 读数跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209）；
+   本节因此不报内存。
