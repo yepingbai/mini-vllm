@@ -13040,3 +13040,66 @@ caveats：
 5. 每臂一个新引擎（RSS 跨臂不可比，同 §7.209-§7.227）；探针落
    `/data/home/lucasbai/dsh_output/192028/handoff3/{handoff3_probe.py,handoff3_probe.json,handoff3b_probe.py,handoff3b_probe.json,run.log,runb.log}`，
    `handoff3_probe.py` 是"持有者先收尾"那一支，`handoff3b_probe.py` 是"非持有者先收尾"的对照。
+
+### 7.229 `min_tokens` 只**屏蔽检测**、不保证输出长度：当"有效长度上限"（`min(max_tokens, max_model_len - prompt)`）小于 `min_tokens` 时，窗口永远不可能被满足，`finalize` 把地板从 `len(text)` 降回 **0**，于是同一批 token 既被剪掉、`reason` 还从 `length` 翻成 `stop`——`min_tokens=8` 返回空串 + `stop`，`min_tokens=4` 返回 19 字符 + `length`
+
+`SamplingParams` 只校验 `min_tokens <= max_tokens`（`sampling_params.py:145-146`），但真正决定截断的是
+`length_limit = min(params.max_tokens, max_model_len - seq.num_prompt_tokens)`（`scheduler.py:176`）。prompt 足够长时，
+这个有效上限可以**小于** `min_tokens`——`min_tokens=8, max_tokens=8` 完全合法，而实际只跑 4 个 token。
+在这种状态下 §7.225 那条"窗口内的命中不消失"就反过来了。词表探针的文本沿用 §7.224/§7.225：
+20 个 token、90 字符，` capital` 出现在 11 / 41 / 73，token 边界字符长度为 6/7/11/19/22/28/31/…
+
+**第一条：流式阶段一个都不检测。** `min_tokens=8` 只喂 5/6/7 个 token 时，`_floor` 走 `len(ids) < min_tokens`
+那条分支返回 `len(text)`（`detokenizer.py:83-92`），`_first_stop(text, floor)` 自然找不到——三步 `frozen_at` 全是
+`None`，`emitted` 一直长到 11 字符（第一个 ` capital` 之前的部分）。
+
+| `min_tokens` | 喂入 token | 流式检测 | `finalize` 用的地板 | 文本长度 | `finalize` 后 emitted | 被剪 | 含停止串 | `finished_by_stop` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 8 | 5 | 无 | **0** | 22 | 11 | 是 | 否 | **是** |
+| 8 | 6 | 无 | **0** | 28 | 11 | 是 | 否 | **是** |
+| 8 | 7 | 无 | **0** | 31 | 11 | 是 | 否 | **是** |
+| 4 | 5 | 无 | 19 | 22 | 22 | 否 | **是** | 否 |
+| 4 | 6 | 无 | 19 | 28 | 28 | 否 | **是** | 否 |
+| 4 | 7 | 无 | 19 | 31 | 31 | 否 | **是** | 否 |
+
+**第二条：同一段文本、同一批 token，只因为 `min_tokens` 跨过 token 数，结果正好相反。** 上表两半的输入文本一字不差
+（`n=5/6/7` 逐行对应），差别只有 `min_tokens`：4 时地板是 `decode(ids[:4])` 的公共前缀长度 19，起点在 11 的
+` capital` 落在**窗内**，`find(s, 19)` 找不到 → 文本原样返回、`finished_by_stop=False`（这正是 §7.225 的机制）；
+8 时地板被 `finalize` 主动降到 **0**（`detokenizer.py:265-274`，注释写明"窗口永远不可能被满足，但仍不该把停止串之后的
+文本发给客户端"），于是同一个 ` capital` 被剪在 11 字符处、`finished_by_stop=True`。
+
+**第三条：`finished_by_stop` 会覆盖 `reason`，"长度截断"的请求对外报 `stop`。** 端到端：prompt `The capital of France is`
+（5 token），自由续写前 4 个 token 的文本是 `" Paris. The capital"`（19 字符），取 `stop=[" Paris"]`，把
+`max_model_len` 压到 9（有效上限 = `min(8, 9-5)` = 4）：
+
+| `min_tokens` | 有效上限 | 完成 token 数 | 是否达到 `min_tokens` | `reason` | 返回文本 |
+| --- | --- | --- | --- | --- | --- |
+| 8 | 4 | 4 | **否** | **`stop`** | `""`（0 字符） |
+| 4 | 4 | 4 | 是 | `length` | `" Paris. The capital"`（19 字符） |
+
+两行是**同一次取样、同一个上限**：`min_tokens=8` 时 `finalize` 用 0 地板、在位置 0 命中 ` Paris` 剪成空串并把
+`finished_by_stop` 置 True，而 `generate` 的收尾是 `reason = "stop" if detokenizer.finished_by_stop else ...`
+（`llm_engine.py:229`），于是调度器给的 `finish_reason="length"` 被覆盖成 `stop`，客户端看到"0 字符、stop"。
+`min_tokens=4` 时长度上限恰好等于窗口，地板 = `decode(ids[:4])` = 全文长度 19，`find(s, 19)` 落空 → 19 字符全留、
+`reason` 保持 `length`。所以 `min_tokens` 在这条路径上不是"至少生成 N 个 token"的保证，而是**只在窗口内屏蔽检测**：
+窗口一旦被长度上限放弃，它既放行剪切、又把 reason 改写成 `stop`。
+
+**第四条：不配停止串时这条路径是诚实的。** 同一个紧 `max_model_len=17`、13 token prompt、`min_tokens=8` 的引擎级
+对照（`max_tokens=8`，无 `stop`）：`finish_reason="length"`、4 个完成 token、`reached_min_tokens=False`，
+文本 21 字符原样返回——没有停止串就没有 `finished_by_stop`，`reason` 不会被改写。
+另外 `min_tokens=9, max_tokens=8` 仍然被 `ValueError: min_tokens must be in [0, max_tokens]` 拒绝，
+说明校验只挡住了"min > max"，挡不住"min > 有效上限"。
+
+caveats：
+
+1. 只测了 `stop` 字符串这一种机制；`stop_token_ids`/`eos` 的裁剪在 `finalize` 里以 `reason in (None, "stop")` 为门槛
+   （`detokenizer.py:238-241`），`length` 截断时不会走那条分支，本节没有交叉验证两者同时配置的形状。
+2. `finalize` 的 `floor=0` 分支只看 `len(token_ids) < min_tokens`，不看"为什么没到"；本节只构造了
+   `max_model_len - prompt` 这一种"到不了"的原因（`max_tokens >= min_tokens` 已被校验排除），
+   没有覆盖 `abort()` 提前收尾的请求（§7.x 未测）。
+3. 文本只有一种停止串（` capital` / ` Paris`）与一个模型续写；`_holdback` 在这里不起作用（检测被整个屏蔽），
+   本节没有把长停止串再叠进来。
+4. 端到端只测 `temperature=0.0, ignore_eos=True` 的贪心续写；采样路径下"前 4 个 token 的文本含停止串"不是可复现前提。
+5. 每臂一个新引擎（RSS 跨臂不可比，同 §7.209-§7.228）；探针落
+   `/data/home/lucasbai/dsh_output/194340/flooropen/{flooropen_probe.py,flooropen_probe.json,flip_probe.py,flip_probe.json}`，
+   `flooropen_probe.py` 是词表级对照 + 引擎级"这条路径存在"，`flip_probe.py` 是 reason 翻转的端到端取证。
