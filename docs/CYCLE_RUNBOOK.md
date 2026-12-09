@@ -12818,3 +12818,61 @@ caveats：
 5. `min_tokens > 0` 与长 `_holdback` 的叠加本节没跑（§7.221 只扫了单停止串的 `min_tokens`）；
    `_floor` 与 `_holdback` 是两个独立口径，叠加后的边界仍待测。
 6. 探针落 `/data/home/lucasbai/dsh_output/171700/holdback/{holdback_probe.py,holdback_probe.json}`。
+
+### 7.225 `min_tokens` 的保护窗是**起点**判据而不是重叠判据：`_floor` 是"token 数换来的字符偏移"，`find(s, floor)` 只问停止串**从哪开始**，所以起点在窗内、终点在窗外的停止串被整段跳过；而窗内的命中不会消失——它留在正文里，调用方拿到的 text 可以**原样包含**自己的停止串
+
+`_floor`（`detokenizer.py:74-118`）用 `decode(token_ids[:min_tokens])` 的长度当受保护字符数，
+`_first_stop(text, floor)` 是 `text.find(s, floor)`（`:121-123`）。两个口径一个是**字符**、一个是**token**，
+所以窗边界落在哪儿与停止串的边界无关。本节把这个错位量出来。
+
+形状同 §7.221/§7.224：prompt `The capital of France is`、贪心 `max_tokens=20`、
+ids `[12095,13,576,6722,315,15344,374,21718,13,576,6722,315,17689,374,24081,13,576,6722,315,5616]`，
+解得 90 字符 `" Paris. The capital of Italy is Rome. The capital of Spain is Madrid. The capital of China"`。
+`capital` / `capital of` 出现在 12、42、74；`capital of Italy` 只出现在 12（长度 15，占 12..26）。
+token 边界对应的字符长度：1→6、2→7、3→11、4→19、5→22、6→28、7→31、8→36、9→37、10→41、
+11→49、12→52、13→58、14→61、15→68、16→69、17→73、18→81、19→84、20→90。
+
+| `min_tokens` | `_floor` | `stop="capital of"` 判定于 | 截断处 | 结果是否含停止串 |
+| --- | --- | --- | --- | --- |
+| 0 | 0 | 5 | 12 | 否 |
+| 1 | 6 | 5 | 12 | 否 |
+| 2 | 7 | 5 | 12 | 否 |
+| 3 | 11 | 5 | 12 | 否 |
+| 4 | 19 | 12 | 42 | **是** |
+| 5 | 22 | 12 | 42 | 是 |
+| 10 | 41 | 12 | 42 | 是 |
+| 11 | 49 | 19 | 74 | 是 |
+| 12 | 52 | 19 | 74 | 是 |
+
+**第一条：窗边界正好压在停止串身上时，整段跳过。** `min_tokens=4` 的 floor 是 19，`"capital of"` 占
+12..22——起点 12 在窗内、终点 22 在窗外。`find(s, 19)` 找不到，于是跳到下一个出现在 42 的那次；
+本可以第 5 个 token 就停，实际拖到第 12 个。判据是"起点 ≥ floor"，不是"与窗不重叠"。
+
+**第二条：`find(s, floor)` 对起点恰好等于 floor 是**放行**的。** `stop=" capital"`（起点 11）配
+`min_tokens=3`（floor=11）时第 4 个 token 就停、截断 11——floor 是 `>=` 而不是 `>`。所以同一个字符串
+在 `min_tokens=3` 下停、在 `min_tokens=4` 下不停，差别只是一次字符偏移从 11 跳到 19。
+
+**第三条：窗内的命中不会消失，它留在正文里。** 上表 mt=4~10 的 `contains_stop` 都是"是"：
+截断在 42，于是 `... The capital of Italy is Rome.` 那句里的 12 处停止串被原样返回。
+调用方写 `stop=["capital of"]` 却拿到一段**含有** `capital of` 的文本——因为只有窗外那次才算数。
+`min_tokens` 的语义是"至少生成这么多 token 之后才允许被字符串截断"，不是"这段文本里不会出现停止串"。
+
+**第四条：只有一次出现的停止串在窗内时，等于没设。** `stop="capital of Italy"`（只在 12，占 12..26）：
+`min_tokens=0..3`（floor 0/6/7/11）时第 6 个 token 停下、截断 12；`min_tokens≥4`（floor ≥ 19）时
+`frozen=None`、跑满 90 字符、以 `length` 收尾——**停止串从未生效**，且正文里带着它。
+§7.221 那张表里 mt=19/20 的 `length` 行就是这个机理的尾部。
+
+**第五条：`_holdback` 仍然不参与判定。** 同组形状加一条 20 字符哨兵（`_holdback` 4→19）后，
+每个 `min_tokens` 的判定步与截断处逐位相同（mt=0/3 仍 4 步、mt=4~10 仍 11 步、mt≥11 仍 18 步），
+只有中间增量变短（§7.224）。即"两个独立口径"这里可以确认：`_floor` 管**能不能停**，`_holdback` 管**吐多快**。
+
+caveats：
+
+1. 一条固定 20 token 轨迹、一个 prompt；"floor 落在哪"依赖 `decode` 的字长，别的 tokenizer/文本会错位到别处。
+2. 只扫 `min_tokens=0..12`；更大的值（13..20）只在 `stop=" capital"` 那一组扫到 12，没扫到"跑到 20 步仍不停"的全区间。
+3. 停止串都是单个、无重叠；`stop` 列表里同时有长串和短串时"短的窗内、长的窗外"这种组合没跑。
+4. 只有字符串停止；停止 token id 的窗口由 `scheduler._finish_reason` 与 `prepare_bans` 把关（§7.220/§7.221），
+   与本节这个字符偏移不是同一套判据。
+5. 引擎侧只抽了 `stop=" capital"` 的 6 个 `min_tokens`（0/3/5/6/8/12）复核，文本与 token 数全部与
+   detokenizer 单人跑一致；straddle 那组（`capital of`）只跑了 detokenizer，没走 `generate()`。
+6. 探针落 `/data/home/lucasbai/dsh_output/175249/floor/{floor_probe.py,floor_probe.json,straddle_probe.json}`。
