@@ -15263,3 +15263,91 @@ caveats:
   本轮第一次量到，不是新引入的缺陷。
 
 探针：`/data/home/lucasbai/dsh_output/052153/chunk_batch/{batch_probe.py,batch_probe.json}`。
+### 7.254 停止字符串切在哪一个字符上：`_first_stop` 取所有 stop 的**最早位置**而不是最长匹配，所以 `["w5","w5 w5"]` 与 `["w5"]` 切点完全相同、只有 holdback 不同；跨 token 边界的 stop 不会漏字；`min_tokens` 把切点推到窗口**之后**而不是只延迟；同一件事写成 `stop_token_ids` 与写成 `stop` 字符串，尾部空格与 `finish_reason` 都不一样
+
+§7.249 量过 abort/stop 的撤回，本轮把 `stop` 这一族字段的**切点语义**量清楚。
+`IncrementalDetokenizer._first_stop`（`detokenizer.py:121-125`）对每个非空 stop 做一次 `text.find`，然后取
+`min(positions)`——即"**最早出现的位置**"胜出，而不是"最长匹配"；`_holdback = max(len(stop)) - 1`
+（`:60`）决定 streaming 时最后几个字符被扣住。下面两部分用同一条 completion
+`[100, 96, 5, 5, 5, 5]` → `"w100 w96 w5 w5 w5 w5"`：A 直接驱动 detokenizer，B 走真引擎（greedy）。
+
+| A. detokenizer 臂 | holdback | 冻结于第几步 | 最终文本 | 泄漏 |
+| --- | --- | --- | --- | --- |
+| `["w5"]` | 1 | 3 | `"w100 w96 "` | 无 |
+| `["w5","w5 w5"]`（重叠） | 4 | 3 | `"w100 w96 "` | 无 |
+| `["w5 w5"]`（只要长的） | 4 | **4** | `"w100 w96 "` | 无 |
+| `["w96 w5"]`（跨 token） | 5 | 3 | `"w100 "` | 无 |
+| `["w5","w"]`（短的在前） | 1 | **1** | `""` | 无 |
+| `["w96","w96 w5"]`（同起点） | 5 | 2 | `"w100 "` | 无 |
+| `["zzz"]` | 2 | — | 全文（末字由 finalize 补出） | — |
+| `[""]` | 0 | — | 全文 | — |
+| `["w5"]` + `min_tokens=3` | 1 | 4 | `"w100 w96 w5 "` | **`w5`**（窗口内，按设计） |
+| `["w5"]` + `min_tokens=6` | 1 | — | 全文 | — |
+
+| B. 真引擎臂（greedy，`max_tokens=6`） | 文本 | token_ids | reason |
+| --- | --- | --- | --- |
+| `stop="w5"` | `"w100 w96 "` | `[100,96,5]` | stop |
+| `stop=["w5","w5 w5"]` | `"w100 w96 "` | `[100,96,5]` | stop |
+| `stop=["w96 w5"]` | `"w100 "` | `[100,96,5]` | stop |
+| `stop=[""]` | 全文 | 6 个 | **length** |
+| `stop=["","w5"]` | `"w100 w96 "` | `[100,96,5]` | stop |
+| `stop=["zzz"]` | 全文 | 6 个 | length |
+| `stop=["a","b","c","d","e"]` | — | — | `ValueError: stop must contain at most 4 sequences, got 5` |
+| `stop=[5]` | — | — | `ValueError: stop entries must be strings, got int` |
+| `stop_token_ids=[96]` | `"w100"` | `[100,96]` | stop |
+| `stop=["w96"]` | `"w100 "` | `[100,96]` | stop |
+| `stop_token_ids=[96]`、`max_tokens=2` | `"w100 w96"` | `[100,96]` | **length** |
+| `stop=["w96"]`、`max_tokens=2` | `"w100 "` | `[100,96]` | **stop** |
+
+**第一条：赢的是"最早位置"，不是"最长匹配"。** `["w5"]` 与 `["w5","w5 w5"]` 的切点都是第一个 `w5` 的起点，
+最终文本逐字节相同（`"w100 w96 "`）；`["w5 w5"]` 只有一条也切在同一处——因为它第一次出现就在第一个 `w5` 上。
+所以加一条"更长的 stop"不会让结果更保守，只会让 holdback 从 1 涨到 4（`["w5 w5"]` 的 delta 直到第 2 步才出现，
+而 `["w5"]` 第 1 步就吐 `"w10"`）：**重叠的 stop 不改变语义，只改变流式延迟。**
+
+**第二条：`["w5","w"]` 会把整个回答吞掉。** `w` 在位置 0 就命中，`_first_stop` 返回 0，第 1 步就冻结、
+最终文本是空串。这条是第一条的直接推论，但值得单列：一条过短的 stop 不是"更早停"，而是"立刻停"，
+而引擎不会给出任何提示（不是错误，`reason` 仍是 `stop`）。
+
+**第三条：跨 token 边界的 stop 不会漏字，代价是 holdback 变长。** `stop=["w96 w5"]` 跨 `w96`、`w5` 两个 token，
+`_holdback=5`，所以前两步只吐 `"w10"`、`"0 "`，第 3 步凑齐后一次性切到 `"w100 "`；`leaks_stop` 为空——
+holdback 恰好够长，stop 的任一前缀都没被提前发出。
+
+**第四条：`min_tokens` 把切点推到窗口之后，而不是"只延迟判断"。** `min_tokens=3` 时 `_floor` 把前 3 个 token
+解码出的文本（`"w100 w96 w5"`）保护起来，于是 `["w5"]` 找到的是**第二个** `w5`，最终文本是
+`"w100 w96 w5 "`——第一个 `w5` 作为内容出现在回答里（探针里的 `leaks_stop` 如实标出，这是设计使然）。
+`min_tokens=6` 恰好等于 completion 长度时，整条文本都被保护，`finished_by_stop` 为 **False**：
+窗口 ≥ 生成长度时，字符串 stop 完全失效，请求按 `length` 结束。
+
+**第五条：`""` 被静默丢弃，而且是在 `SamplingParams` 里。** `stop=[""]` 的 `holdback` 是 0、最终返回全文；
+`sampling_params.py:172-173` 的 `self.stop = [s for s in (self.stop or []) if s]` 在**上限检查之前**就把它滤掉
+（注释解释了顺序：先滤空串，纯空白条目才不能用来触发上限）。`["", "w5"]` 里真正的 stop 照常生效。
+
+**第六条：同一个"停止意图"写成 id 与写成字符串，尾部空格不一样。** `stop_token_ids=[96]` 返回 `"w100"`，
+`stop=["w96"]` 返回 `"w100 "`：id 路径把 token 96 整个重解码掉（`decode([100])` 就是 `"w100"`，不含分隔空格），
+字符串路径只是 `text[:index]` 切在 `w96` 的起点、把前面的空格留下。两者 `reason` 都是 `stop`、
+`token_ids` 都是 `[100,96]`，唯一差别就是那个分隔空格——客户端按前缀比对时会看出这是两条不同的文本。
+
+**第七条：`reason` 也会跟着写法变。** `max_tokens=2` 恰好落在 token 96 上时：`stop_token_ids=[96]` 给
+`"w100 w96"` + `reason=length`（`finalize` 的 id 裁剪按 reason 门控，`detokenizer.py:236-240`），
+而 `stop=["w96"]` 给 `"w100 "` + `reason=stop`——字符串搜索**不**看 reason（`:265-274` 没有门控），
+一旦命中就置 `finished_by_stop=True`，引擎随后把 reason 改写成 `"stop"`（`llm_engine.py:231`）。
+同一份 token 序列、同一个长度上限，两条路径对"这算不算被 stop 截断"的判断相反；§7.249 第四条量到的是同一条代码的另一个后果。
+
+**第八条：引擎侧的 `text` 与 `token_ids` 长度不再对应。** 所有 stop 命中的臂里，stop token 都在 `token_ids` 里，
+但它的文本被切掉了（`stop="w5"` → `token_ids=[100,96,5]`、`text="w100 w96 "`）。客户端若按
+`len(token_ids)` 反推奖励/计费，会把一个没出现在文本里的 token 计入；这不是缺陷（重解码才能得到干净前缀），
+但值得在文档里写清。
+
+caveats:
+
+- toy 模型 + `w<id>` 词表：`decode` 的每个 token 是 `"w<id>"`、token 之间有一个空格，所以"尾部空格"这类差异
+  在真实 BPE 上形态会不同（可能根本没有分隔符）；本轮量到的是**机制**（id 路径重解码、字符串路径切位置），
+  不是具体字符；
+- 只用了一条 completion `[100,96,5,5,5,5]`，没有测 stop 落在第一个 token、也没有测多 stop 各自在不同位置的竞争
+  （本轮只测了重叠与同起点两种）；
+- `holdback` 只影响流式延迟，本轮没有量延迟的绝对时间，只量了"第几步吐出第一个 delta"；
+- `min_tokens` 与 `stop_token_ids` 的叠加、`ignore_eos` 与 EOS 的交互都没有覆盖；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码；第一条/第六条/第七条都是既有实现的行为，
+  本轮第一次量到并记录，不是新引入的缺陷。
+
+探针：`/data/home/lucasbai/dsh_output/054810/stop_strings/{stop_probe.py,stop_probe.json}`。
