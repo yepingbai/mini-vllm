@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "135639",
+  "id": "prefix-caching-accounting",
+  "note": "文档记录：前缀缓存开/关的账——关掉时 hash_blocks 直接 return、索引恒空、同 prompt 各拿一套块；开着时共享块 ref=2、第二个请求只付一个新块、结束后的缓存仍可命中；最后一块永不共享；共享把 12 块池里装不下的第二个 7 块请求放进门（关缓存只能排队）；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}
