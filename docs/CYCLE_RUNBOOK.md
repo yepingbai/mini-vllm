@@ -12503,3 +12503,95 @@ caveats：
 5. 每臂一个新引擎，RSS 跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209-§7.219）；`preemptions` 全 0。
 6. §7.152 那张直接调 `_finish_reason` 的表**不因此作废**：它描述的是函数本身的分支顺序，本节说的是那些分支在
    公开 API 上够不到；两者合起来才是完整结论——`length_limit=0` 的分支存在、可测、但不可达。
+
+### 7.221 `min_tokens` 对停止串不是"拦"，而是"推迟到窗口外下一个出现位置"：贪心 20 token 的续写里同一句 `The capital of` 出现在字符 8/38/70，`min_tokens` 从 0 一路加到 20，收尾 token 数按 5 → 12 → 19 → 20（`length`）四档跳；保护窗按**字符**算而不是按 token，判据是匹配的**起点**（`min_tokens=3` 只保护 11 个字符，却把字符 8 处的第一次出现一起吃掉）；而 `stop_token_ids` 走的是另一条路——窗口内被采样器禁掉、换了 token、整段续写从此分叉
+
+`SamplingParams.min_tokens` 有两套实现：`stop_token_ids`/eos 走 `Scheduler._finish_reason` 与
+`ModelRunner.prepare_bans`（§7.195 一带），字符串 `stop` 走 `IncrementalDetokenizer`。本节量的是后者，
+结论是它**不做"窗口内禁止停止"**，而是把搜索起点抬到保护窗之后，于是第一个落在窗内的出现被跳过，
+请求继续跑到**下一个**出现位置才停——`detokenizer.py:83-118` 的 `_floor` 注释把这条设计写得很清楚：
+"匹配不能被拒绝，否则窗口后那个合法匹配会被前面的非法匹配遮住，请求就永远不停了"（filter-the-minimum 的坏处）。
+
+**第一条：一套固定的贪心续写，三个停止串出现位置。** prompt 是 `The capital of France is`，
+`temperature=0`、`max_tokens=20`、不配任何 stop 时生成 20 个 token：
+`[12095, 13, 576, 6722, 315, 15344, 374, 21718, 13, 576, 6722, 315, 17689, 374, 24081, 13, 576, 6722, 315, 5616]`，
+解码文本 ` Paris. The capital of Italy is Rome. The capital of Spain is Madrid. The capital of China`。
+停止串取 `The capital of`（14 字符），在这段文本里从**字符 8、38、70** 三处开始（`full.find` 逐次后移得到）。
+
+**第二条：`min_tokens` 每加一档，停的位置就往后跳一次出现。** 九个臂只差 `min_tokens`：
+
+| `min_tokens` | 保护前缀（`decode(ids[:min_tokens])`） | 保护字符数 | 收尾 token 数 | `finish_reason` | 返回文本里是否还含 `The capital of` |
+| --- | --- | --- | --- | --- | --- |
+| 0 | —（不设防） | 0 | 5 | `stop` | 否 |
+| 2 | ` Paris.` | 7 | 5 | `stop` | 否 |
+| 3 | ` Paris. The` | 11 | 12 | `stop` | **是** |
+| 4 | 同 3（首 4 token 解出同一串） | 11 | 12 | `stop` | 是 |
+| 5 | ` Paris. The capital of` | 22 | 12 | `stop` | 是 |
+| 6 | 同 5 | 22 | 12 | `stop` | 是 |
+| 8 | ` Paris. The capital of Italy is Rome` | 36 | 12 | `stop` | 是 |
+| 12 | ` Paris. The capital of Italy is Rome. The capital of` | 52 | 19 | `stop` | 是 |
+| 16 | ` Paris. The capital of Italy is Rome. The capital of Spain is Madrid.` | 69 | 19 | `stop` | 是 |
+| 19 | 同 16 再加 ` The capital of`（到第 19 个 token） | 84 | 20 | `length` | 是 |
+| 20 | （= `max_tokens`，全程都在窗内） | 90 | 20 | `length` | 是 |
+
+读法：`min_tokens=0/2` 时字符 8 处的第一个出现合法（8 ≥ 7 或 0），在生成 5 个 token 时停下，
+返回文本被截到 `' Paris. '`、**不含**停止串。`min_tokens=3` 时保护前缀是 `' Paris. The'`（11 字符），
+停止串虽然从字符 8 开始、但**起点落在窗内**，于是被跳过，请求继续生成到字符 38 处的第二次出现，
+在 12 个 token 时停下，返回文本 `' Paris. The capital of Italy is Rome. '` —— **里面完整保留了第一次出现的
+`The capital of`**。`min_tokens=12` 的保护前缀长 52 字符，把前两次出现（8、38）都盖住，只能停第三次（70），
+收尾 19 个 token。`min_tokens=16` 与 19 是这条边界的两个端点：保护前缀分别长 **69** 与 **84** 个字符，而第三次出现的起点是 **70**——
+69 ≤ 70 所以 `min_tokens=16` 还能停在第 19 个 token，84 > 70 所以 `min_tokens=19` 一个合法位置都没有、跑满 20 个。
+一个字符之差就换了一个 `finish_reason`。
+
+`min_tokens=20` 与 `max_tokens` 相等，每一步 `len(token_ids) < min_tokens` 都成立，
+`_floor` 直接返回 `len(text)`（`detokenizer.py:85-90`），整个请求没有任何合法停止位置，最后被
+`_finish_reason` 的 length 分支收走，`finish_reason=length`、20 个 token。
+
+**第三条：保护窗是字符窗，判据是匹配起点，不是"整段匹配都在窗外"。** 上表第 3 行最能说明问题：
+`min_tokens=3` 只保护三个 token，解出来却是 11 个字符（`' Paris. The'`，一个 token 经常带前导空格、
+或是多字符词片），而停止串的第一个字符落在第 8 位，于是"匹配跨越了窗边界（8..22）但起点在窗内"就被判为非法。
+`detokenizer.py:121-123` 的 `_first_stop(text, floor)` 就是 `text.find(s, floor)`：**起点 ≥ floor 才算命中**，
+结束位置不参与判断。所以 `min_tokens` 的语义不是"至少生成 N 个 token 才允许停"，而是"停止串的起点必须落在
+前 N 个 token 解出的文本之后"——两者在"一个 token = 一个字符"的玩具分词器上恰好等价（§7.152 用的是 tiny 模型），
+在真分词器上不等价。
+
+**第四条：`_floor` 用的是"孤立解码 vs 上下文解码"的公共前缀，本组里两者恰好相等。**
+`detokenizer.py:91-118` 把 `decode(token_ids[:min_tokens])` 单独解一次作为保护前缀，再取它和真实累积文本
+（`_text`）的公共前缀长度当 floor，注释点名 `clean_up_tokenization_spaces` 把 `" ."` 压成 `"."` 这类改写会让
+孤立解码更长。本节九个臂里两者逐字符相同（表里"保护字符数"就是 `len(prefix)`），所以这条只有在会改写边界的
+分词器上才有区别，本节没有构造出来。
+
+**第五条：`stop_token_ids` 是另一套语义——窗口内被采样器禁掉，换 token，续写分叉。**
+同一个 prompt、`stop_token_ids=[576]`（576 正是第一条里第 3 个 token）：
+
+| arm | `min_tokens` | 收尾 token 数 | `finish_reason` | 生成 id |
+| --- | --- | --- | --- | --- |
+| E | 0 | 3 | `stop` | `[12095, 13, 576]` |
+| D | 8 | 13 | `stop` | `[12095, 13, 15920, 315, 279, 2701, 12239, 374, 4396, 30, 362, 13, 576]` |
+
+`min_tokens=0` 时第 3 个 token 就是 576，立刻停。`min_tokens=8` 时 `prepare_bans` 在窗内把 576 压成 `-inf`，
+第 3 个位置退而求其次选了 **15920**，于是整段续写从那里开始就与无约束的贪心流完全不同（` The capital of Italy...`
+变成了另一句），一直到第 13 个 token、出了保护窗才真的生成 576 并停止。对比第二条：字符串 stop 的窗内出现
+**不改变生成流**，只是"看见了但不许停"；id stop 的窗内出现**改变了生成流**，因为它在采样阶段就被抹掉了。
+同一个 `min_tokens`，两种 stop 的观测结果（收尾长度、文本内容、续写分叉与否）都不同。
+
+**第六条：停止串判定只存在于 `generate()` 的循环里，手写 `step()` 循环完全绕过它。**
+这一点是本轮探针自己踩出来的：第一版探针按老习惯 `add_request` + 循环 `llm.step()`，
+同一个 `stop=['The capital of']` 配 `min_tokens=0`，请求老老实实跑满 20 个 token、`finish_reason=length`，
+看起来像"停止串失效"。原因是判定写在 `llm_engine.py:221-228`：`detokenizer.update(...)` 之后
+`if detokenizer.finished_by_stop and not output.finished: self.scheduler.abort(seq)`，而这段只在 `generate()`
+的 `for output in outputs` 循环里跑；`step()` 只做调度 + 前向 + `postprocess`，不碰 detokenizer。
+所以任何"我只想逐步观察、所以自己调 step"的探针都不该用来测 stop 字符串（测 `stop_token_ids` 反而没问题，
+那条路在 `_finish_reason` 里）。改用 `llm.generate(...)` 后同一组参数立刻得到 5 个 token、`finish_reason=stop`。
+
+caveats：
+
+1. 只跑了贪心（`temperature=0`）；采样路径下第一个 token 就不同，三个出现位置全部失效，本节结论不外推。
+2. 只有一个停止串（14 字符、3 次出现）和一个 prompt；多停止串时 `_first_stop` 取 `min(positions)`（`:121-123`），
+   "短串先到 vs 长串先到"的先后关系没构造，`_holdback`（`max(len)-1`，`:60`）对更长停止串的影响也没量。
+3. 第三条的"字符窗 vs token 窗"结论依赖真分词器的前导空格与多字符词片；换 `clean_up_tokenization_spaces`、
+   换 BPE 边界重写的分词器会改变"保护前缀长度"，第四条只说明本节九个臂里孤立解码与上下文解码逐字符一致。
+4. 窗口末端只扫了 16/19/20 三点，落在"69 vs 70"这条一字符边界两侧；更细的 `min_tokens=17`、`18` 没跑，"prefix 恰好等于 70"那一格（`min_tokens` 使前缀长度与匹配起点完全相等）也没构造。`min_tokens > max_tokens` 进不来（§7.220）。
+5. 第六条只对比了 `step()` 与 `generate()`；HTTP/SSE 层会另建 detokenizer、另有自己的停止判定时序，本节没起服务。
+6. 每臂一个新引擎，RSS 跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209-§7.220）；`preemptions` 全 0、
+   每臂跑完 `free=32`（池子全还）。
