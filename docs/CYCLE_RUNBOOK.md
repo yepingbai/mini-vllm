@@ -14282,3 +14282,94 @@ caveats：
 5. 未测抢占与 `max_model_len` 边界同时到顶、以及抢占 + 前缀缓存命中（`num_cached_tokens` 被清零后重 prefill
    能命中几个满块）的组合；后者在 §7.227 有过间接量测，但不是在 stop 臂上。
 6. 探针落 `/data/home/lucasbai/dsh_output/004149/preempt_stop/{preempt_stop_probe.py,preempt_stop_probe.json}`。
+
+### 7.242 同进程两个引擎：块几何是**进程级"最后构造者胜"**（`Sequence.block_size` 256→4→16→4），不一致时 `ModelRunner.check_block_size_agrees` 在**每步入口**显式 fail-fast 而不是静默错位；几何一致时两引擎完全独立（输出/池子/`exit()` 都不串），但手动 `step()` 撞上这道守卫会把序列留在 `RUNNING` 并**泄漏一块**
+
+`LLMEngine.__init__`（`llm_engine.py:39-45`）用 `Sequence.set_block_size(config.kvcache_block_size)` 把自己的块大小
+发布到**类**属性上，`Sequence.__init__`（`sequence.py:57-63`）把它抄进实例，`__getstate__`/`__setstate__`
+（`sequence.py:113-145`）再把它随 TP 载荷一起搬运。这三处加起来只保证"历史序列的几何不会被后来者改写"，
+不保证"后来者给本引擎的新序列发对几何"。`ModelRunner.run` 的第一行 `self.check_block_size_agrees()`
+（`model_runner.py:724-744`）是最后一道闸：它拿**类**属性比**本 runner** 的 `self.block_size`，不相等就抛错。
+下面用合成小模型（`max_model_len=32`、`w1 w2` 贪心 8 token `ids=[102, 100, 96, 5, 5, 5, 5, 5]`、28 字符、`length`）
+量这条边界：A 是 `kvcache_block_size=4 / 8 块`，B 是 `kvcache_block_size=16 / 4 块`，单引擎各自都能给出同一串 ids。
+
+**第一条：类属性是"最后构造者胜"，实例捕获只挡住一半。**
+
+| 时刻 | `Sequence.block_size` | 说明 |
+| --- | --- | --- |
+| 进程启动、任何引擎之前 | **256** | `Sequence` 的类默认值 |
+| 构造 A（bs=4） | **4** | `LLMEngine.__init__` 发布 |
+| 构造 B（bs=16） | **16** | 类属性被改写，A 的 runner 仍是 4 |
+| 再构造 C（bs=4） | **4** | 又改回来，B 的 runner 仍是 16 |
+
+B 建好之后，向 A `add_request` 的新序列捕获到 `block_size=16 / num_blocks=1 / 16-token 一块`，而 A 的
+`BlockManager` 仍按 4 token 一块记账（实测 `live_matches_engine_a=false`、`live_matches_engine_b=true`）：
+捕获这层只保住"已经在跑的序列"，**新序列拿到的几何已经属于另一个引擎**。
+
+**第二条：不一致时是显式 fail-fast，两个方向都触发。**
+
+| 臂 | 调用 | 结果 |
+| --- | --- | --- |
+| A 先建、B 后建 | `A.generate(...)` | `RuntimeError: Sequence.block_size is 16 but this runner was built for kvcache_block_size 4: ... KV slots no longer address this runner's cache` |
+| B 先建、A 后建 | `B.generate(...)` | 同一条错误的反向版本（`is 4 but ... 16`） |
+| 再构造 C（bs=4）之后 | `A.generate` / `C.generate` | **正常**，3 条 ids、13 字符 |
+| 同上 | `B.generate` | `RuntimeError: Sequence.block_size is 4 but ... 16` |
+
+报错文本同时点名两个值，所以"哪个引擎被谁的构造顶掉"可以直接从异常里读出来。守卫在**每一步**入口比较一个
+整数（`model_runner.py:744`），prefill 与 decode 都过它，因此不存在"先跑几步再错位"的窗口。
+
+**第三条：谁后建谁活——但失败引擎的池子会全额归还。**
+
+| 臂 | 失败后 `stats()` |
+| --- | --- |
+| A 被 B 顶掉、`generate` 抛错后 | waiting 0、running 0、空闲块 **8/8**、`kv_cache_usage=0.0` |
+| B 被 C 顶掉、`generate` 抛错后 | waiting 0、running 0、空闲块 **4/4**、`kv_cache_usage=0.0` |
+
+`generate` 的第二层 `except`（`llm_engine.py:238-260`）把 `waiting`/`running` 里的序列逐条 `abort`，所以
+"几何对不上"这种**每一步都会再抛**的错误不会在重试中泄漏块：报错一次、池子回满、下一次报同一条错。
+
+**第四条：手动 `step()` 撞上守卫会泄漏一块——因为守卫在 `schedule()` 之后。**
+
+`add_request` 本身不分配块（`status=WAITING`、`block_table=[]`）；`step()` 先 `Scheduler.schedule`
+（`scheduler.py:85-96` 把序列移进 `running` 并 `allocate` 一块），再进 `ModelRunner.run` 才撞上守卫：
+
+| 时刻 | `status` | `block_table` | 空闲块 |
+| --- | --- | --- | --- |
+| `add_request` 之后（B 尚未构造） | WAITING | `[]` | 8 |
+| 构造 B（bs=16）之后 | WAITING | `[]` | 8 |
+| 裸 `A.step()` 抛错之后 | **RUNNING** | **[0]** | **7**（`kv_cache_usage=0.125`） |
+| 再走 `A.generate` 抛错之后 | — | — | **8**（回滚归还） |
+
+即：绕开 `generate` 直接驱动 `step()` 的人，一次几何失配就留下一个 `RUNNING` 序列 + 一块泄漏，
+而失败是**可重复**的（每步都抛），所以它在"重试循环"里不会自己好；只有 `generate` 的异常回滚路径会把它清掉。
+
+**第五条：几何一致时两引擎完全独立。**
+
+| 检查 | 结果 |
+| --- | --- |
+| 两个 bs=4 引擎各跑同一条 prompt | ids 都是 `[102, 100, 96, 5, 5, 5, 5, 5]`、28 字符、`length`（与单引擎参考一致） |
+| 各自 `stats()` | 跑完都回到空闲 8/8、`kv_cache_usage=0.0`（KV 池、前缀索引都是各自 `BlockManager` 的实例状态） |
+| `seq_id` | 进程级单调：A 的 23、B 的 24（`Sequence.counter` 是共享的，但 async 的 `_requests` 按引擎自己的 id 记账，不冲突） |
+| A `exit()` 之后 B | 仍可正常生成（`w3` → 3 条 ids、11 字符、`length`） |
+
+**第六条：手动 `add_request` + 交替 `step()` 与 `generate` 等价。**
+
+两个 bs=4 引擎各 `add_request` 一条，然后交替 `step()`（A 一步、B 一步，直到两边都 `is_finished()`）：
+总共 **16 步**（每引擎 8 步 = 8 个 token），两条序列的完成 ids 都与单引擎 `generate` 的参考逐位相同，
+`seq_id` 分别是 23/24，结束后两边 `stats()` 都是空闲 8/8。`_CONTEXT` 是普通全局，但每一步
+`set_context` 都会重设（§7.225 量过它的形状），所以**单线程交替**不会串味——这也是 `step()` 作为
+半公开 API 可用的依据；多线程并发不在本节范围内。
+
+caveats：
+
+1. 合成小模型 + 玩具 tokenizer（词表 128、`wN` 的 token id 恰好是 `N`），`eos=-1` 哨兵；两条引擎各自
+   `max_model_len=32`，块大小 4 与 16 的对照是为了让"几何不一致"当场可见，与真实模型的数值无关。
+2. 没有量时间/吞吐：本节不构成 perf gate，也没有证明"两个引擎同时服务"的性能收益（CPU 上两份模型权重
+   会互相抢核，这一轮完全没有测）。
+3. 只测了单线程交替；`_CONTEXT` 是普通全局，两个线程各推一步仍在 §7.225 的 caveats 里没有实验，本节
+   同样没有构造多线程。
+4. 守卫的 fail-fast 意味着"几何失配无法靠 catch 恢复"，但本节没有测任何恢复手段（重新发布类属性、
+   重建引擎）；`part_g` 里的 C 只是又一次"最后构造者胜"，不是恢复方案。
+5. 未测 `tensor_parallel_size>1` 时 worker 侧（`__getstate__` 搬运 geometry 的那条路径）的守卫行为，
+   也未测 async 引擎两实例共存的路径。
+6. 探针落 `/data/home/lucasbai/dsh_output/010637/two_engines/{two_engines_probe.py,two_engines_probe.json}`。
