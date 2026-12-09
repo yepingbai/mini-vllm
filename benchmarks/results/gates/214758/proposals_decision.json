@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "214758",
+    "id": "kvcache-block-size-1-geometry",
+    "note": "文档记录：kvcache_block_size=1 合法且记账正确（cached==num_tokens-1、块表==ceil(num_tokens/bs) 均 12/12，每步都要新块），32-token prompt 的块槽/索引/哈希调用是 bs=16 的 11/16/16 倍，热 admit 62 次 vs 2 次，前缀复用最细（32/33 命中）；4 块池子装不下 8-token prompt 时错误信息含 '4 total blocks x 1 tokens'；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

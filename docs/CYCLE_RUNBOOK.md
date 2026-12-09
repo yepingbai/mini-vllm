@@ -13439,3 +13439,80 @@ caveats：
 4. 没有和 `block_size=1`、preempt+requeue+chunked-prefill 三合一、`_abort_all` 叠加。
 5. 探针落 `/data/home/lucasbai/dsh_output/212555/requeue/{requeue_probe.py,requeue_probe.json}`；纯调度器算术，
    不产生任何性能数字。
+
+### 7.234 `kvcache_block_size=1` 是合法配置：每个 token 一块、块表长 = token 数、每步 decode 都要新块；同一段 32-token prompt 的块槽/哈希索引是 `bs=16` 的 11 倍，热 admit 的哈希调用 62 次 vs 2 次，但只要池子够大，记账与按块共享（32/33 命中）全部正确
+
+`BlockManager._needs_new_block`（`block_manager.py:191-198`）用
+`len(block_table) < (len(seq) - 1) // block_size + 1` 而不是 `len(seq) % block_size == 1` 推导"要不要开新块"，
+注释明确说是为了 `block_size == 1`（那里取模永远是 1）。本节把这条声明变成可复核的数字：调度器+块管理器，
+不跑模型。
+
+**第一条：`bs=1` 的记账不变量全部成立。** 10 token prompt 之后连续 12 个 decode 步（每步都真跑
+`schedule` + `postprocess`）：
+
+| 量 | `bs=1` | `bs=4` |
+| --- | --- | --- |
+| `cached == num_tokens - 1` | 12/12 | 12/12 |
+| 块表大小 `== ceil(num_tokens / bs)` | 12/12 | 12/12 |
+| `_needs_new_block` 为真的步数 | **12/12**（每步都开新块） | 3/12（第 3/7/11 步） |
+| 该步块表增长 | 1,1,1,…（每步 +1） | 0,0,1,0,0,0,1,… |
+
+所以 `bs=1` 下块表长度恒等于 token 数（`num_tokens-1` 个已写 KV 的 token + 1 个正在算的），
+`hash_blocks` 的 `start/end`（`block_manager.py:211-212`）按 token 走，没有 IndexError，也没有重复计费。
+
+**第二条：同一段 32-token prompt 的几何开销随 `bs` 线性下降。**
+
+| `bs` | `num_blocks` | 块表 | 哈希索引条目 | 预填后剩余块 | 预填 `hash_blocks` 调用次数 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **33** | 32 | **32** | 480 | **32** |
+| 2 | 17 | 16 | 16 | 496 | 16 |
+| 4 | 9 | 8 | 8 | 504 | 8 |
+| 8 | 5 | 4 | 4 | 508 | 4 |
+| 16 | 3 | 2 | 2 | 510 | 2 |
+
+（池子 512 块。）`bs=1` 的块槽是 `bs=16` 的 **11 倍**、哈希索引是 **16 倍**、`hash_blocks` 的调用次数是 16 倍
+——每次调用的内部工作量只有 1 个 token，所以总 token 哈希量相同，多出来的是**per-block 调用/表项开销**。
+`num_kvcache_blocks` 在 `bs=1` 下直接等于"最多能跑多少 token"，2048 上下文就要 2048 块。
+
+**第三条：admission 的哈希成本取决于"冷/热"，而不是块大小。**
+
+| `bs` | 冷 admit（空索引） | 热 admit（同 prompt 第二次） | 第二次预填的 `hash_blocks` 调用 | 第二次 `can_allocate` 命中块 |
+| --- | --- | --- | --- | --- |
+| 1 | **1** | **62** | 1 | **32 / 33** |
+| 2 | 1 | 30 | 1 | 16 / 17 |
+| 4 | 1 | 14 | 1 | 8 / 9 |
+| 8 | 1 | 6 | 1 | 4 / 5 |
+| 16 | 1 | 2 | 1 | 2 / 3 |
+
+冷 admit 恒为 1 次：`can_allocate` 在第一个未命中处 `break`（`block_manager.py:154`）。热 admit 是
+`2 × (num_blocks - 1)`：`can_allocate` 逐块重算前缀哈希链（`:150-156`）+ `allocate` 对每个命中块**再算一遍**
+（`:166-169`），`bs=1` 下就是 62 次对 1-token 块的单 token 哈希。命中上限是 `num_blocks - 1`（最后一个块永远不共享，
+`:149-150`），所以 `bs=1` 的前缀复用粒度最细：32-token prompt 能命中 32 块，只有最后 1 块要重算。
+
+**第四条：池子太小时 `bs=1` 的拒绝信息会显式暴露块大小。** 4 块池子 + 8-token prompt：
+
+```
+KV cache is too small to run a single sequence: 4 total blocks x 1 tokens, sequence 11 needs 8 blocks
+(raise num_kvcache_blocks or lower max_model_len)
+```
+
+`can_allocate` 返回 `-1`、prefill 分支 `break`、`schedule()` 抛 `RuntimeError`（`scheduler.py:127-135`）。
+`bs=1` 下"能不能跑"等价于"池子块数 ≥ 序列长度"，这条错误是唯一的提示。
+
+**第五条：10-token 相同 prompt 的共享是满格。** `can_allocate` 返回 9（`num_blocks-1`），第二次请求的块表 10、
+`free_blocks` 只从 54 降到 53（10 块里 9 块是 `ref_count>1` 的共享块，只有第 10 个 token 需要新块），
+哈希索引条目保持 10（不新增）。
+
+caveats：
+
+1. 全部臂都是 `Scheduler` + 真实 `BlockManager` + `SimpleNamespace` config，**没有模型/forward/KV 张量**：
+   "块表大小""命中块数""哈希调用次数"是记账事实，不是显存占用或吞吐测量。
+2. 块几何固定 512 块（除第四节 4 块）、prompt 32 token（除第一/五节 10 token 与 256 token 的长序列臂）；
+   `bs=1` 的 256-token 长序列臂只验证了块表 256、`cached=256`、哈希索引 256，没有跑 decode。
+3. 哈希调用计数是给 `BlockManager.compute_hash` 打的类级计数器（`classmethod` 包装），只数**调用次数**，
+   没有区分每次哈希的 token 数（`bs=1` 每次 1 个 token、`bs=16` 每次 16 个），所以"62 vs 2"不是工作量之比，
+   而是调用/表项开销之比。
+4. 没有测 `bs=1` 与 chunked prefill、preempt、`_requeue_unaccounted`（§7.233）的叠加；也没有测
+   `enable_prefix_caching=False` 时的 `bs=1`（那种配置下块表仍是每 token 一项，但没有索引可复用）。
+5. 探针落 `/data/home/lucasbai/dsh_output/214758/bs1/{bs1_probe.py,bs1_probe.json}`；纯调度器算术，
+   不产生任何性能数字。
