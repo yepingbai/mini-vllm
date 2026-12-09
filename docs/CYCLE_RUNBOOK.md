@@ -14193,3 +14193,92 @@ caveats：
 6. `text_eq_trimmed_decode` 字段在本节是无意义的（它拿 `ids` 全序列比），所有文本结论都直接对照
    `decode(ids[:-1])`。
 7. 探针落 `/data/home/lucasbai/dsh_output/001803/stopid/{stopid_probe.py,stopid_probe.json}`。
+
+### 7.241 抢占对停止语义是**透明**的：被抢回队首、整段重 prefill 的那条请求，stop 字符串与 stop id 两条路都给出与无抢占时逐字段相同的 `ids`/文本/`reason`，`max_tokens` 也不重开计数——抢占真正改变的是**工作量**（同一段前缀被算第二遍）而不是结果
+
+`Scheduler.preempt`（`scheduler.py:166-172`）只做三件事：`num_preemptions += 1`、`status = WAITING`、`is_prefill = True`，
+`block_manager.deallocate`（`block_manager.py:182-189`）再把 `block_table` 清空、`num_cached_tokens` 归零；`token_ids`
+一条不动。于是下一轮 `_schedule` 的 prefill 分支会发现 `not seq.block_table`，按"全新前缀"重新 `can_allocate`，
+把 prompt + 已生成的 completion **整段**再 prefill 一次（`seq.num_tokens` 与 `num_completion_tokens` 都保留）。
+detokenizer 每一步都被喂 `seq.completion_token_ids` 全量列表，所以"重 prefill"对它不可见——本节把这句话量成数字。
+合成小模型（`max_model_len=16`、`kvcache_block_size=4`、`num_kvcache_blocks=6` 即 24 token 容量、贪心、
+`eos=-1`、8 token 基线 `ids=[102, 100, 96, 5, 5, 5, 5, 5]`、12 token 基线
+`ids=[102, 100, 96, 5, 5, 5, 5, 5, 23, 32, 2, 46]`）对照"宽松池 64 块（不抢占）"与"紧池 6 块（必然抢占）"。
+
+**第一条：抢占的形状是一次完整的重 prefill，不是"补一块"。**
+
+被抢的那条请求（`seq 29`，`stop="w5", min_tokens=6`）在 `num_tokens=6 / completion=4 / num_cached_tokens=5 / 2 块`
+处被抢，计时器记录 `preemptions_total=1`；它的下一步不是 decode，而是
+
+| 步 | `is_prefill` | `token_id` | `num_tokens` | `completion` | `num_cached_tokens` |
+| --- | --- | --- | --- | --- | --- |
+| 1 | True | 102 | 3 | 1 | 2 |
+| 2-4 | False | 100 / 96 / 5 | 4-6 | 2-4 | 3-5 |
+| **被抢** | — | — | 6 | 4 | 0（块表清空） |
+| 5 | **True** | 5 | 7 | 5 | 6 |
+| 6-7 | False | 5 / 5 | 8-9 | 6-7 | 7-8 |
+
+第 5 步 `is_prefill=True` 且 `num_tokens` 从 7 起跳：6 个已存在 token 在**一步**里被重新 prefill，同一步又采样出
+第 7 个 token（`num_cached_tokens=6` 仍比 `num_tokens` 少一）。也就是说抢占的代价是"6 个 token 的前向再算一遍"，
+而且这次重算**不再走前缀缓存**（`deallocate` 已把哈希机会让给别的块，§7.227 量过同一个现象）。
+
+**第二条：停止结果逐字段相同——字符串路径与 id 路径都是。**
+
+| 臂（同参数） | 宽松池（0 次抢占） | 紧池（带抢占） | 抢占落点 |
+| --- | --- | --- | --- |
+| `stop="w5"`（无 `min_tokens`） | `ids` 4 条、14 字符、`stop` | 4 条、14 字符、`stop` | 该臂未成为受害者 |
+| `stop="w5", min_tokens=6` | `ids` 7 条、23 字符、`stop` | **7 条、23 字符、`stop`** | `seq 29` 在 completion 4 被抢一次 |
+| `stop="w5 w5 w5", min_tokens=6`（8 字符标记、holdback 7） | 12 条、40 字符、`length` | **12 条、40 字符、`length`** | `seq 39` 在 completion 4 被抢一次 |
+| `stop_token_ids=[5], min_tokens=6` | `ids=[102, 100, 96, 110, 93, 100, 96, 5]`、31 字符、`stop` | **同一条 ids、31 字符、`stop`** | `seq 34` 在 completion 4 被抢一次 |
+| 无停止、`max_tokens=12` | 12 条、40 字符、`length` | 12 条、40 字符、`length` | 被抢的 length 请求仍停在 12 条 |
+
+构造方式是可控的：`preempt` 的受害者是 `self.running.pop()`（队尾），所以把带停止参数的请求放在批**尾**，
+第 4 条入队的请求就必然第一个被抢（`admitted` 顺序 26/27/28/29 → 受害者 29，`seq 29` 正是 stop 臂）。
+把它放在批首，受害者就换成后面的普通请求（`seq 13 / 19 / 24` 那几轮），stop 臂一次也没被抓——
+**"stop 请求会不会被抢占"只取决于它在批内的位置，与 stop 参数无关**。
+
+**第三条：`max_tokens` 的预算不随抢占重开。**
+
+`_finish_reason` 的 `length_limit` 比较的是 `seq.num_completion_tokens`，而抢占不动这个计数；紧池里被抢过的
+`max_tokens=12` 请求仍然在**第 12 条**收尾（`ids` 12 条、`length`），没有因为重 prefill 而多生成一条或提前收尾。
+`min_tokens` 同理：`stop="w5", min_tokens=6` 的臂在 completion 4 被抢、重 prefill 后第 5/6 条仍落在窗口内，
+第 7 条 `w5` 才判 `stop`——窗口边界按 completion 计数，不按"这一轮算了多少 token"。
+
+**第四条：`min_tokens` 窗口里被跳过的标记，重 prefill 之后也不会被"翻旧账"。**
+
+`stop="w5"` 不带 `min_tokens` 时在 `ids` 第 4 条命中（`ids=[102, 100, 96, 5]`、text 14 字符 `"w102 w100 w96 "`）；
+带 `min_tokens=6` 时同一个标记落在窗口内被静默跳过（§7.239 的字符 floor 机制），请求继续跑到第 7 条的下一个
+`w5` 才停（23 字符）。被抢过的那次重 prefill 用**同一份** `completion_token_ids` 重算 floor，floor 没有回退，
+所以它没有在恢复瞬间把第 4 条那个标记重新捡起来——抢占不会改变"窗口内标记被跳过"这个结论。
+
+**第五条：异步流的 delta 拼接在抢占下仍然等于终态文本。**
+
+四条并发（紧池）里被抢的是 `seq 44`（12 token 那条，completion 4 与 6 各被抢一次），stop 臂 `seq 41` 反而
+一次没被抢；四条请求的 `"".join(deltas)` 都与终态 `text` **逐字符相等**，且终态 `text` 都是 `decode(ids)` 的前缀：
+
+| 请求 | `ids`/文本 | `reason` | delta 拼接==text | `usage` |
+| --- | --- | --- | --- | --- |
+| `"w1 w2"` + `stop="w5", min_tokens=6` | 7 条 / 23 字符 | `stop` | True | 2/7/9 |
+| `"w3"` | 12 条 / 48 字符 | `length` | True | 1/12/13 |
+| `"w2"` | 12 条 / 40 字符 | `length` | True | 1/12/13 |
+| `"w1"`（被抢两次） | 12 条 / 40 字符 | `length` | True | 1/12/13 |
+
+抢占后 `stats()`：空闲块回到 6、waiting 0、running 0、`requests=4`、`is_fatal=False`、`active=0`；之后一条健康请求
+正常收尾（`length`、7 字符）。即重 prefill 既不重复发字符，也不丢字符——`update` 每步都拿全量 `token_ids` 重新
+对齐，`_floor` 只是把"已发出"这段算成公共前缀。
+
+caveats：
+
+1. 合成小模型 + 玩具 tokenizer（词表 128、`wN` 的 token id 恰好是 `N`），`eos=-1` 哨兵；"抢占对结果透明"
+   的机制（`token_ids` 保留、detokenizer 每步全量对齐）与模型无关，但具体 `ids` 与文本是本模型贪心的产物。
+2. 紧池 6 块 × 4 token = 24 token 容量、4 条并发是**构造**出来的极端争用（每步都有人被抢）；真实 B8 负载下
+   抢占频率远低，本节没有量它的性能代价，也没有量"重 prefill 多算的 token 数"对吞吐的影响——本节不构成
+   perf gate。
+3. 受害者的选择依赖 `running` 的顺序（`preempt(self.running.pop())`），而顺序又取决于入队/调度顺序，所以
+   "哪条被抢"是**本轮构造**的可复现结果（同参数重跑，`ids` 与抢占计数都不保证跨进程逐位一致）。
+4. 未测"被抢的请求恰好停在 stop 串的**部分匹配**上"（holdback 里有已扣住但未发出的字符）这一组合：
+   `stop="w5 w5 w5"` 那臂的 holdback 是 7 字符，但抢占点落在标记出现之前，所以"扣住的字符在重 prefill 后
+   是否被丢弃"仍然没有直接证据。
+5. 未测抢占与 `max_model_len` 边界同时到顶、以及抢占 + 前缀缓存命中（`num_cached_tokens` 被清零后重 prefill
+   能命中几个满块）的组合；后者在 §7.227 有过间接量测，但不是在 stop 臂上。
+6. 探针落 `/data/home/lucasbai/dsh_output/004149/preempt_stop/{preempt_stop_probe.py,preempt_stop_probe.json}`。
