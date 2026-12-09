@@ -12930,3 +12930,62 @@ caveats：
 5. 空闲链表的 FIFO 结论只验了一条不同 prompt 的请求取到头部 ids；没有构造"头部耗尽后回收到孪生块"的完整一轮。
 6. 每臂一个新引擎（RSS 跨臂不可比，同 §7.209-§7.225）；探针落
    `/data/home/lucasbai/dsh_output/181154/twin3/{twin3_probe.py,twin3b_probe.py,twin3_probe.json,twin3b_probe.json}`。
+
+### 7.227 被抢占的请求**拿不回**自己的前缀：`preempt` 把 `num_cached_tokens` 清零、block_table 清空，重新入队走的是**全新前缀匹配**，能命中几个满块只取决于抢占方有没有从空闲链表头部把这些块取走——初始空闲 0/1/2 时分别命中 2/3/4 块、重算 9/5/1 个 token；空闲 ≥3 就根本不发生抢占
+
+§7.226 证明了"块被释放但哈希与 KV 保留"，于是自然会问：一条**跑到一半被抢占**的请求，回来时能不能命中自己刚才那块 KV？
+直觉是"能，它自己的块就在那儿"，实测是"不一定，而且清零发生在抢占那一刻"。形状：`block_size=4`、
+`max_model_len=32`（至少 8 块，`config.py:103` 的下界）、`max_num_seqs=3`、3 条互不相同的 13 token prompt
+（各占 4 块）、`max_tokens=8`、pc 开。三条一起进队后，第 4 步各自 16 token 仍占 4 块，第 5 步的长度 17 需要第 5 块——
+这一块就是抢占的触发点。
+
+| 池大小 | 初始空闲 | 第 5 步谁被抢占 | 抢占方拿到的块 | 受害者回来时命中块 / `cached_at_admission` | 重算 token 数 | 重新入队的 block_table |
+| --- | --- | --- | --- | --- | --- | --- |
+| 12 | 0 | seq 3（`[8,9,10,11]`） | seq 1←11、seq 2←10 | 2 块 / 8 | 9 | `[8,9,11,3,2]` |
+| 13 | 1 | seq 7（`[8,9,10,11]`） | seq 5←12（空闲块）、seq 6←11 | 3 块 / 12 | 5 | `[8,9,10,12,3]` |
+| 14 | 2 | seq 11（`[8,9,10,11]`） | seq 9←12、seq 10←13（都是空闲块） | 4 块 / 16 | 1 | `[8,9,10,11,12]` |
+| 15 | 3 | 无（3 条各要 1 块，刚好够） | — | — | — | — |
+
+**第一条：抢占把"自己算过多少"抹掉了，回来的路径和一条新请求完全一样。** `preempt` 只做三件事：置 WAITING、
+`block_manager.deallocate(seq)`、`waiting.appendleft`（`scheduler.py:166-171`）；而 `deallocate` 在释放块的同时
+把 `seq.num_cached_tokens` 归零、把 `block_table` 清空（`block_manager.py:188-189`）。于是重新调度时走进的是
+`if not seq.block_table` 那条分支（`scheduler.py:83-87`），调 `can_allocate` 拿**整条序列**（prompt+已生成，
+这里是 17 token）去索引里做前缀匹配，再由 `allocate` 写回 `num_cached_tokens = num_cached_blocks * block_size`
+（`block_manager.py:180`）。所以"恢复"不是恢复，是**重新命中**——命中多少完全看索引此刻还认不认它的块。
+
+**第二条：命中是靠 `allocate` 的 `else` 分支从空闲链表里把块抢回来的。** 受害者回来时池子是空的（所有块都空闲），
+它的块 8、9 正躺在空闲链表里，但 `hash_to_block_id` 还指向它们，于是 `allocate` 走
+`block.ref_count = 1; free_block_ids.remove(block_id)`（`block_manager.py:173-176`）把块从空闲链表里**摘回来**。
+这就是抢占了还能命中的全部机制：块一旦被 `_allocate_block` 真正回收（`popleft` + `_retract_hash` +
+`reset`，`block_manager.py:114-121`），哈希条目先被删掉、随后由新主人用自己的前缀重新登记，旧主人的链就断在那一块上。
+
+**第三条：断在哪一块，由"抢占方从头部取走了几块"决定，正好是一格一格的阶梯。** 池 12 时受害者被抢占前空闲为 0，
+它释放的 4 块逆序进队尾（`deallocate` 按 block_table 逆序遍历，`block_manager.py:183`），队列变成
+`[11,10,9,8]`，两个抢占方各要 1 块，正好把 **11、10** 取走——受害者的第 4、3 块没了，索引里它的前两条链
+（`8→`、`9→`）还在，第 3 条指向的 10 已被重新登记成 seq 2 的前缀，于是匹配停在 2 块。池 13 多一个从未用过的块 12，
+排在被释放块**前面**，seq 5 拿 12、seq 6 仍要拿 11，只剩第 4 块断掉，命中 3 块。池 14 有两个富余块，两个抢占方都拿富余块，
+受害者的 4 块一根链条都没断，回来时命中 4 块、只重算最后 1 个 token。**池 15 起空闲 3 ≥ 需求 3，压根不抢占**——
+所以"抢占是否伤及受害者自己的前缀"只在空闲块 < 本步需求时才成问题，而这个窗口正是池子最紧的时候。
+
+**第四条：回来那一步是 prefill 批，不是 decode 续跑。** 直接把 `scheduler.schedule` 包一层记录每步的调度计划，
+再次入队那一步是 `is_prefill=True`、`scheduled` = 9 / 5 / 1（对应上表），`num_tokens=17`、
+`cached_at_admission` = 8 / 12 / 16。也就是说丢掉的块不是"少写一个 token 然后继续 decode"，而是
+**把 17 token 的前 8/12/16 个当已缓存、剩下的当 prompt 重新前填**。受害者从第 5 步等到第 8 步（两个抢占方
+`max_tokens=8` 跑完释放），第 9 步才回来；回来后的 `num_cached_tokens` 记为 17 是"8 + 9"或"12 + 5"或"16 + 1"的
+算术结果，**17 这个数本身不能证明前缀恢复了**——要证明只能看 `cached_at_admission` 与重算宽度。
+
+caveats：
+
+1. 只有一种形状（13 token prompt、`block_size=4`、3 条并发、`max_num_seqs=3`）；"空闲 0/1/2 → 命中 2/3/4 块"
+   是在"释放 4 块、需求 2 块"这一组数字上得到的阶梯，换块数/需求数应当平移，但没有扫。
+2. 抢占的受害者是 `self.running.pop()`，即**队列尾**（`scheduler.py:113`）；本节三条同形同长，抢占谁对结论无影响，
+   但长短混排时"尾"是不是最该被抢的那条没测。
+3. `_requeue_unaccounted`（`scheduler.py:141-164`）走的是和 `preempt` 几乎一样的三步，但不加抢占计数；
+   本节只覆盖真抢占，没有覆盖"某步被丢弃后重新入队"的路径（§7.x 未测）。
+4. 全部 pc 开；pc 关时 `can_allocate` 直接返回 0（`block_manager.py:143-144`），受害者的 17 个 token 会整段重算——
+   这是显然推论，没有实测。
+5. `max_model_len=32` 是为了让 12 块池合法（`config.py:103` 要求 ≥ 8 块）；池 12 时 `ml=64` 会直接 `ValueError`，
+   本节第一版探针就撞在这上面。
+6. 每臂一个新引擎（RSS 跨臂不可比，同 §7.209-§7.226）；探针落
+   `/data/home/lucasbai/dsh_output/185331/readmit/{readmit_probe.py,readmit_probe.json,run.log,run2.log}`，
+   `run2.log` 是加了 `schedule` 包装（记录 `cached_at_admission` / `scheduled`）的那一版。
