@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "181154",
+    "id": "pc-twin-cross-step-fifo",
+    "note": "文档记录：同批进队的孪生请求不共享（hash_blocks 在 prefill 后登记），隔步进队共享到满块为止（3/4 块、ref 3、最后一块私有），空闲链表尾部追加/头部取用 = FIFO，刚释放的孪生块最后复用；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}
