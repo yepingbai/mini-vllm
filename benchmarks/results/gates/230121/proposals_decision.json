@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "230121",
+    "id": "async-shutdown-abort-finalize",
+    "note": "文档记录：shutdown 走 _abort_all('abort') 把在飞/排队请求收成正常终态（reason='abort'，usage 与 token_ids 一致，holdback 被 finalize 冲刷）；排队未 step 的请求拿到空终态；停止串裁剪不门控 abort、停止 id 裁剪在引擎路径上不可达；关停幂等且非 fatal；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

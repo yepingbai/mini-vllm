@@ -13736,3 +13736,109 @@ caveats：
 5. 没测 `stop` 里出现空串、纯空白串，也没测与 `abort`/`min_tokens` 同时命中的真实引擎路径（那需要
    异步引擎与模型）；探针落 `/data/home/lucasbai/dsh_output/223802/multistop/{multistop_probe.py,multistop_probe.json}`，
    本节不产生任何性能数字。
+### 7.237 关停（`shutdown()`）不是错误：worker 的 `finally` 用 `_abort_all("abort")` 把在飞/排队请求逐条 `_finish` 成**正常终态**（`finish_reason="abort"`、`usage.completion_tokens` 与 `token_ids` 一致、文本由 `finalize(reason="abort")` 产出并冲刷停止串 holdback），只有还没开始迭代的 `generate()` 会在第一次 `__anext__` 抛 `RuntimeError("engine has been shut down")`；停止 id 的裁剪分支在引擎路径上**不可达**，停止串的裁剪不门控 `abort`，所以关停时"已发出的文本可能在终态被裁短"
+
+`AsyncLLMEngine.shutdown()`（`async_engine.py:258-275`）先在调用线程置 `_shutdown`，再把 `("shutdown", None)`
+塞进控制队列，然后 `join(30)` 等 worker 线程退出，最后清空控制队列。worker 的收尾是 `_engine_loop` 的
+`finally`（`:311-321`）：`_fail_pending()` → `_abort_all("abort")` → `engine.exit()`。关键在于前两步的分工：
+`_fail_pending()` 在**没有 fatal** 时第一行就 `return`（`:170-174`，它只服务崩溃路径），所以干净关停
+完全由 `_abort_all("abort")`（`:385-388`）负责——遍历 `self._requests` 里所有未完成的请求，逐条调
+`_finish(state, "abort")`（`:400-432`）。`_finish` 对**已有 `seq`** 的请求走
+`detokenizer.finalize(seq.completion_token_ids, reason)`，对**没有 `seq`** 的请求给空结果。
+
+也就是说：客户端在关停时看到的不是异常，而是一条和 `abort()` 完全相同形状的终态。下面用 8 个臂把这件事
+的每个面量出来（合成小模型 + 真实 `AsyncLLMEngine`，`max_model_len=128`、`max_num_seqs=4`、贪心解码）。
+
+**第一条：在飞请求拿到的是终态，不是异常；终态里的 `text`/`token_ids`/`usage` 三者自洽。**
+
+| 臂 | 关停前已收 delta | 终态 `reason` | 终态文本长 | `len(token_ids)` | `usage`(completion/prompt) | `text == decode(ids)` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `mid_stream_k3`（无停止配置） | 3（2/6/11 字符） | **abort** | 15 | 4 | 4 / 3 | **True** |
+| `holdback_k2`（停止串 holdback 23） | 2（两次都是空串） | **abort** | 11 | 3 | 3 / 3 | **True** |
+| `stop_id_min_tokens_k4`（停止 id + `min_tokens=8`） | 4（2/6/10/15） | **abort** | 19 | 5 | 5 / 3 | **True** |
+| `queued_pair` A（`running` 中） | 37 | **abort** | 136 | 37 | 37 / 3 | **True** |
+| `queued_pair` B（`waiting` 中） | 0 | **abort** | **0** | **0** | 0 / 4 | True（空串） |
+| `submit_then_shutdown`（第一个 `__anext__` 正挂起） | 0 | **abort** | **0** | **0** | 0 / 3 | True（空串） |
+
+六臂都是**恰好一条** `finished=True` 的输出（`n_terminal=1`），没有一条抛异常；终态之后迭代器正常结束。
+流式 delta 的 `finish_reason` 全是 `None`——`reason` 只出现在终态那一块。关停后线程 `thread_alive=false`、
+`is_fatal=false`、`active_requests=0`、`inbound_qsize=0`、`control_qsize=0`。
+
+**第二条：已经排队、但一个 token 都没 step 的请求得到"空终态"，不是异常，也不是从结果里消失。**
+`max_num_seqs=1`，A 占住唯一的槽：关停瞬间 `stats()` 是 `running=1, waiting=1, kv_cache_usage=0.1562,
+num_free_kvcache_blocks=54, active_requests=2`。A 收 37 条 delta 后拿到 136 字符的 abort 终态；B（prompt
+4 token）拿到的第一条输出就已经是 `finished=True` 的 `reason="abort"`，`text=""`、`token_ids=[]`、
+`usage=(0 completion, 4 prompt)`、`prompt_token_ids` 保留 4 个。`submit_then_shutdown` 臂形状相同，只是
+prompt 3 token——它的终态也带 `prompt_token_ids`（3 个），说明关停落地前 worker 已经把它 `_submit` 进引擎
+（`seq` 已存在，只是还没 step），走的是 `_finish` 的**有 seq** 分支而不是 `seq is None` 的空 `prompt_token_ids`
+分支。后者本轮**没有命中**：要命中得让关停在 `_drain_requests` 之前赢下 `submit`，没有可控手法。
+
+**第三条：终态文本来自 `finalize(reason="abort")`，停止串 holdback 被一次补齐；最后一条 delta 与终态之间
+还可能夹着一条增量。**
+`holdback_k2` 声明 24 字符的永不匹配停止串 `"__never_emitted_marker__"`，`_holdback=23`，所以前两次
+delta 都是空串；关停后终态一次发出 **11 字符**（`w5 w93 w100`，+11），`text==decode(3 个 id)`。这是
+§7.232 在 `abort()` 上量到的"冲刷 holdback"，本节证明 `shutdown()` 走的是同一条 `_finish` 路径。
+`mid_stream_k3` 的增长是 +4：那不是 holdback，而是**第 4 个 token 的未 finalize delta 在终态之前到达**
+（探针把它记进 `anomalies`，文本 `w5 w93 w100 w96`）。所以"最后看到的 delta 长度"与"终态长度"之间
+既可能是 0（`after_finish` 之外的 `stop` 终态），也可能是一整条 delta 或一整段 holdback——客户端不能拿
+delta 长度推断终态长度。
+
+**第四条：停止 id 与停止串在关停终态上的不对称，以及 id 分支的"引擎内不可达"。**
+先在 `IncrementalDetokenizer` 层把三种声明形式 × 两种 `reason` 摊开（`min_tokens=8`，3 个 token
+`[5, 93, 100]`，标记是第 3 个 token `w100`）：
+
+| 声明形式 | `reason="abort"`（关停走这条） | `reason="stop"` |
+| --- | --- | --- |
+| `stop_token_ids=[100]` | **11** 字符 `w5 w93 w100`（不裁） | **6** 字符 `w5 w93`（裁掉） |
+| `stop=["w100"]` | **7** 字符 `w5 w93 `（裁掉，`finished_by_stop=True`） | 7 字符 `w5 w93 `（同左） |
+
+`finalize` 的停止 id 裁剪被 `reason in (None, "stop")` 门控，所以 `abort` 保留；停止串裁剪没有门控，
+所以 `abort` 也裁、并顺手把 `finished_by_stop` 翻成 `True`（而客户端被告知的是 `abort`）。
+但**引擎请求走不到"abort + 停止 id 在文本里"这一格**：如果该 token 被采到，`Scheduler` 在
+`_finish_reason` 里就把请求以 `"stop"` 收尾；如果它落在 `min_tokens` 窗口内，`model_runner.py:628-646`
+的 `banned` 又把 `stop_token_ids`（和 eos）从 logits 里屏蔽掉。`stop_id_min_tokens_k4` 臂实测到这一点：
+同一条 prompt 的贪心序列是 `w5 w93 w100 w96`，加了 `stop_token_ids=[100] + min_tokens=8` 之后变成
+`w5 w93 w97 w110 w93`——第 3 个 token 从 100 变成 97，声明成停止 id 的 token 在窗口内根本不会被采样。
+所以停止串裁剪是**可达**的、停止 id 裁剪在引擎路径上**不可达**；两者的不对称只在 detokenizer 的直接调用里可观。
+
+**第五条：关停后的引擎是可预期的：幂等、非 fatal、拒绝新请求、不给已完成的请求补发终态。**
+
+| 观测 | 值 |
+| --- | --- |
+| 空闲引擎 `shutdown()` 墙钟 | **0.0205 s**（其中主要是 `join` 线程） |
+| 第二次 `shutdown()` | 不抛异常，**0.0002 s** |
+| 关停后 `generate()` 调用本身 | **不抛**（异步生成器惰性，调用时 `active_requests=0`） |
+| 关停后第一次 `__anext__` | `RuntimeError("engine has been shut down")`（`_raise_if_closed`，`:112-123`） |
+| `is_fatal()` | **False**（干净关停不算失败，测试也把这条钉住了） |
+| 已自然结束的请求再被关停 | `post_shutdown_iteration == []`：生成器直接结束，**没有**补发 abort 终态 |
+| 关停前后的 `stats()` | 空闲臂逐字段相同（`requests=0`，没有凭空多出一次 abort） |
+
+`after_finish` 臂先让请求以 `reason="length"`、4 个 token 正常结束（`totals.requests=1`），再关停：
+终态仍是 `length`，没有被改写成 `abort`，也没有第二条终态。
+
+**第六条：干净关停**不经过** `_fail_pending`，所以"崩溃 = 异常"与"关停 = 终态"是两条互斥的客户端契约。**
+`_fail_pending()` 只在 `self._fatal` 非空时工作（`:170-174`），给每个请求 `_emit(Exception)`；干净关停时
+它直接 return，随后 `_abort_all` 给每个请求 `_finish`。因此同一个"请求被放弃"的场景，客户端看到的东西
+取决于引擎是**崩了**还是**被关了**：崩了抛异常、关了收 `abort` 终态。这一条本轮只有代码对照，没有故意
+制造 fatal 去实测（见 caveats）。
+
+caveats：
+
+1. 全部引擎臂用**合成小模型**（`tests.tiny_model.build_tiny_model`，临时目录里手搓 config/tokenizer，
+   词表极小），不是 Qwen3；`w5`/`w93`/`w100` 这类文本与 15/11/136 这类长度都只属于这个玩具词表，
+   不能用于任何质量或性能结论。
+2. 每个引擎臂新建一个 `AsyncLLMEngine`；`shutdown_s` 是 `join` 线程的墙钟（0.0009-0.0205 s），随负载
+   波动，**不是**性能数字；本节不产生任何性能数字，也不构成一次 perf gate。
+3. 时序敏感：`mid_stream_k3` 的 +4 增长来自"终态之前多到了一条未 finalize 的 delta"的竞态；
+   `at_shutdown` 里的 `active_requests`/`inbound_qsize`/`waiting`/`running` 是关停瞬间的内部快照，
+   每臂只观测一次，没有重复采样。`queued_pair` 里 B 究竟停在 `_inbound` 还是引擎的 `waiting` 队列取决于
+   worker 那一轮是否已经 `_drain_requests`；本轮两处快照一次是 `inbound=1`、一次是 `inbound=0, waiting=1`，
+   两种都落到了 `_abort_all` 的空终态上。
+4. `holdback_k2` 的 23 字符 holdback 来自人造的 24 字符串停止串，只为放大冲刷量；真实场景 holdback 通常
+   是 1-3 字符。
+5. `_finish` 的 `seq is None` 分支（空 `prompt_token_ids` + `UsageInfo()`）本轮**未命中**，只能从代码读出；
+   同样未实测 fatal 路径下 `_fail_pending`/`_fail` 的异常形状（第六条），也未测 `shutdown()` 与 `abort()`
+   并发、关停期间多事件循环/跨线程复用。
+6. 合成模型的 tokenizer 把每个 `wN` 当独立 token，`usage.prompt_tokens` 因此是 3/4 这种小整数；换成真实
+   tokenizer 时这些计数会变，但"终态 usage == token_ids 长度"这条恒等关系不变。
+7. 探针落 `/data/home/lucasbai/dsh_output/230121/shutdown/{shutdown_probe.py,shutdown_probe.json}`。
