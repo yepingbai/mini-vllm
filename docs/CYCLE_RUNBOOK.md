@@ -11905,3 +11905,72 @@ caveats：
    fp32 数值差是否出现，本节只能说这个形状没出现，不能说不会出现。
 6. 四个臂是四个引擎实例，RSS 读数跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209/§7.210），
    本节不报内存。
+### 7.212 `max_num_batched_tokens` 只约束 prefill 一侧：比块大小（32）小的值被 `config.py:70-72` **静默抬到 32**（请求 1/4/8/16/31 实测有效值全是 32，33 仍是 33，所以它是地板不是量化器），而 decode 步的 token 数由 `max_num_seqs` 决定、与预算无关——预算固定 32 时 `max_num_seqs` 16/64/128 的 decode 步分别排 16/64/128 个 token，即 0.5 倍、2 倍、4 倍预算
+
+§7.210 把预算 32 当作"小预算"臂，并据此说分块 prefill 是队首串行。本节顺手量了一下这个预算到底管什么，
+结论是它管得比名字窄：**它只约束 prefill pass，而且小到一块装不下时会被悄悄改大**。
+
+口径：
+
+1. 本机 32 逻辑核 / 16 物理核，`torch 2.15.0+cpu`，`set_num_threads(8)`、`set_num_interop_threads(1)`，fp32。
+2. 公共形状：`max_model_len=64`、`kvcache_block_size=32`、`enforce_eager=True`、前缀缓存关；
+   8 个 token 的确定性 prompt（`[[1000 + (i*37 + j*11) % 20000 for j in range(8)] for i in range(128)]`）、
+   `temperature=0.0`、`ignore_eos=True`、`max_tokens=4`（8 token prompt + 4 个生成 = 12 token，一条占 1 块）。
+3. 每臂一个新引擎，`trace` 回调逐步记 `(is_prefill, n_seqs, n_tokens)`；"有效预算"直接读
+   `engine.config.max_num_batched_tokens`（构造参数之后的值），不是记我们传进去的值。
+4. 预算扫描臂：`max_num_seqs=8`、池 16 块、8 条 prompt；对照臂预算 2048（1 个 prefill step + 3 个 decode step）。
+   越界臂：预算 32 固定，`max_num_seqs` 取 16/64/128，池取 32/96/160 块，每条 1 块。
+
+| 请求预算 | 有效预算 | 被抬过 | prefill 步 | 单步 prefill token 上限 | decode 单步 token | 输出与对照相同 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2048（对照） | 2048 | 否 | 1 | 64 | 8 | 基准 |
+| 1 | 32 | 是 | 2 | 32 | 8 | 8/8 |
+| 4 | 32 | 是 | 2 | 32 | 8 | 8/8 |
+| 8 | 32 | 是 | 2 | 32 | 8 | 8/8 |
+| 16 | 32 | 是 | 2 | 32 | 8 | 8/8 |
+| 31 | 32 | 是 | 2 | 32 | 8 | 8/8 |
+| 32 | 32 | 否 | 2 | 32 | 8 | 8/8 |
+| 33 | 33 | 否 | 2 | 32 | 8 | 8/8 |
+| 64 | 64 | 否 | 1 | 64 | 8 | 8/8 |
+
+地板是这么写的：`config.py:70-72` 的 `if self.max_num_batched_tokens < self.kvcache_block_size:
+self.max_num_batched_tokens = self.kvcache_block_size`，注释给的理由是"一个 prefill 块至少要能填满一个
+KV 块"。所以 1/4/8/16/31 五档在引擎里根本不存在——它们全部等于 32，实测有效预算一栏印证；而 33 保持 33，
+说明这不是"向上对齐到 32 的整数倍"的量化，只是一条下限。这个改写**不留任何痕迹**：没有 warning，
+构造参数不被回写，只有读 `engine.config.max_num_batched_tokens` 才看得见。顺带解释了 §7.210 为什么选 32 当
+"小预算"：在 `kvcache_block_size=32` 下 32 就是能设的最小值，再小会被抬回来。
+
+prefill 侧预算是**精确**生效的，不是近似：8 个 token 的 prompt 配 32 token 预算，每步正好 4 条
+（4 × 8 = 32），8 条 prompt 用 2 个 prefill step；预算 64 时一步吞吐全部 8 条（`n_tokens=64`）。
+逐条累加的账就是 `scheduler.py:81` 的 `remaining = self.max_num_batched_tokens - num_batched_tokens`，
+`remaining == 0` 时 `break`（`scheduler.py:82-83`）。九档预算下的输出**全部 8/8 与对照逐 token 相同**，
+池子排空回满 16/16、`preemptions` 全 0——预算只改变步数与批形，不改变算术。
+
+decode 侧则完全不看预算。`scheduler.py:110` 的循环条件是 `while self.running and
+len(scheduled_seqs) < self.max_num_seqs`，`num_batched_tokens` 在这个分支里一次都没被读。预算固定 32，
+把 `max_num_seqs` 抬到 16/64/128，实测 decode 步的 token 数就是 16/64/128：
+
+| 预算 | max_num_seqs | 池 | prefill 步 | decode 每步 token | 相对预算 |
+| --- | --- | --- | --- | --- | --- |
+| 32 | 16 | 32 | 4 | 16 | 0.5 倍 |
+| 32 | 64 | 96 | 16 | 64 | 2 倍 |
+| 32 | 128 | 160 | 32 | 128 | 4 倍 |
+
+预算是同一个 32，decode 步却能排到它的 4 倍——因为这一步的批量只受 `max_num_seqs` 限制，而 prefill
+那边 4 条/步的节奏没有变（prefill 步数 4/16/32 正好是 prompt 条数除以 4）。所以"给一个小预算就能压住
+长批量"是错的：要压 decode 批量得调 `max_num_seqs`；要压单步 prefill 的 token 数才调这个预算，而且下限是
+块大小。这条对门禁口径有直接含义：`benchmarks/bench_gate.py:222-230` 传的是
+`max_num_batched_tokens=2048`、`max_num_seqs=16`，B=8 形状下 decode 一步 8 个 token，两个闸都没被顶到，
+所以门禁测出来的 ITL 与本节这些越界形状无关。
+
+caveats：
+
+1. 形状小：`max_model_len=64`、8 token prompt、池 32-160 块，远不是门禁的 2048/256 块形状；本节只量
+   "预算在哪一侧生效"与"抬到多少"，不把 decode 批量的倍数换算成毫秒。
+2. 地板值绑定 `kvcache_block_size`（32）。换块大小（16/64）时地板会跟着动，本节没测；也没有验证
+   `max_num_batched_tokens` 与 `max_model_len` 之间是否有第二条耦合上限。
+3. 越界臂的池刻意取成"一条一块"（`max_num_seqs` 块 + 余量），每条序列占 1 块、`preemptions` 全 0，
+   所以这里没有抢占混进来；长序列占多块时 decode 批量与池压力的相互作用不在本节。
+4. 只覆盖 greedy、4 个生成 token；采样路径与预算无关（采样在 postprocess 之后按序列做）。
+5. 前缀缓存关着，decode 侧没有"共享块免块"的分支要算。
+6. 每臂一个新引擎，RSS 读数跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209-§7.211），本节不报内存。
