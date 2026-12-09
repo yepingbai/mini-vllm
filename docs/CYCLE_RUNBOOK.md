@@ -14445,3 +14445,72 @@ caveats:
 - `bs=1` × 分块 prefill 超出 `max_model_len` 的截断路径仍未测（`bs=1` 的 chunk 粒度是 1，截断点永远对齐）。
 
 探针：`/data/home/lucasbai/dsh_output/013308/bs1_share/{bs1_share_probe.py,bs1_share_probe.json}`。
+### 7.244 `kvcache_block_size=1` × 分块 prefill：chunk 的粒度是 **token 预算**而不是块，但 `Config` 会把预算悄悄抬到 `kvcache_block_size`；分块头一次就把**整条 prompt 的块**订走；截断点精确落在 `max_model_len`
+
+§7.243 的 caveat 里写了"`bs=1` 的 chunk 粒度是 1，截断点永远对齐"——这句话是**错的**，本轮实测纠正它。
+chunk 的切法只看 `max_num_batched_tokens`（`scheduler.py:80-96` 的 token 计数），块大小只在
+`Config.__post_init__` 里以"预算下限"的方式出现（`config.py:70-72`：`max_num_batched_tokens` 小于
+`kvcache_block_size` 时被抬到块大小）。所以同一条预算在 `bs=1` 与 `bs=4` 下切出的 chunk 不一样多。
+
+探针（合成小模型、`max_model_len=12`、prompt 6 token → ids `[2,2,3,4,5,6]`、参考补全
+`[5,5,5,23,32,2]`、`max_tokens=6` 时 `finish_reason="length"`；`max_num_seqs=3`、`enforce_eager=True`），
+挂只读记录到 `Scheduler._schedule`、`BlockManager.allocate`、`Scheduler.preempt`，逐步打印
+`num_scheduled_tokens` / `num_cached_tokens` / 块表长度 / 序列状态。
+
+| 臂 | 块大小 | 预算 | prefill 步数 | 首块数 | 结果 ids |
+| --- | --- | --- | --- | --- | --- |
+| `ref1` | 1 | 12 | 1（6 token） | 6 | `[5,5,5,23,32,2]` |
+| `ref4` | 4 | 12 | 1（6 token） | 2 | 同上 |
+| `ch1` | 1 | 2 | **3**（2+2+2） | **6**（一次订满） | 同上 |
+| `ch4` | 4 | 2 → **被抬到 4** | **2**（4+2） | 2 | 同上 |
+| `trunc` | 1 | 2 | 3 | 6 | 同上（`max_tokens=100` 仍只出 6 个补全 token） |
+| `pch` | 1 | 3 | 2（3+3） | 6 | 3 条全部同上（5 次抢占） |
+
+**第一条：预算低于块大小时被静默抬高，切块形状因此依赖块大小。** `ch1` 预算 2、`bs=1`，prefill 走 3 步，
+每步 `num_scheduled_tokens=2`；`ch4` 同样预算 2，但 `Config` 把它抬到 4，prefill 走 2 步
+（第一步 4 token、第二步 2 token）。也就是说"预算 2"在 `bs=4` 下并不是 2——`max_num_batched_tokens`
+的**实际值**要到 `Config` 之后才能读，直接拿入参做容量推算会差一倍。§7.243 caveat 里
+"`bs=1` 的 chunk 粒度是 1"的说法同时被否定：粒度是 token，`bs=1` 只是**没有**下限抬升这条路径。
+
+**第二条：分块 prefill 在**第一块**就把整条 prompt 的块订走，而不是按块渐进分配。**
+`ch1` 第一次 `allocate` 记到 `blocks_at_alloc=6`（`num_blocks=6`），此时只算了 2 个 token，
+`free` 从 12 掉到 6；`ch4` 同理一次订 2 块（`free` 3→1）。`can_allocate`（`block_manager.py:141-161`）
+按整条 `seq.num_blocks` 判断能不能放下，`allocate` 也一次建满块表。所以**分块省的是计算，不是 KV 预留**：
+一条 6-token prompt 在 `bs=1` 下即便分 3 步算完，也全程占着 6 块，池子在这期间无法再容纳第二条同长 prompt。
+`ch1` 的 trace 里 `WAITING` 状态持续两步（`cached` 0→2→4），第三步才转 `RUNNING`，但块表长度从第一步起就是 6。
+
+**第三条：`max_model_len` 截断与分块 prefill 互不干扰，截断点精确。**
+`trunc` 臂 prompt 6 token、`max_tokens=100`：补全正好 6 个 token（`6+6=12=max_model_len`），
+`finish_reason="length"`，ids 与参考一致；decode 步的 `cached` 从 6 逐格涨到 11，第 12 个 token 那步收尾，
+块表最后是 12 块（`bs=1` 下一 token 一块）。因为 `_finish_reason`（`scheduler.py:174-185`）的
+`length_limit = min(max_tokens, max_model_len - num_prompt_tokens)` 用的是 prompt 长度，与 prompt 分几步
+prefill 完无关，所以 chunk 边界不会让截断点漂移。
+
+**第四条：分块 prefill 与抢占叠加时，抢占只发生在 decode 段，分块头不会被抢。**
+`pch` 臂 3 条同 prompt、预算 3、池 12 块：5 次抢占全部记到 `status=RUNNING` 且
+`num_scheduled_tokens=0`、`cached == num_tokens - 1` 的序列上——都是 decode 段被
+`Scheduler.preempt`（`scheduler.py:109-121`）挑中的；处在 `WAITING` 的分块头（第一步后 cached 3 < 6）
+从未被抢占。这与 `_requeue_unaccounted`（`scheduler.py:141-160`）只扫 `running` 的事实一致：
+被丢弃的一步只可能属于已 `RUNNING` 的序列，分块头没有"已调度未记账"的 token 可丢。
+
+**第五条：分块 prefill 让跨请求共享"边算边可见"。** `pch` 里 seq 11 先分两块算完 prompt，
+seq 12、13 的 `allocate` 直接 `cached_blocks=5`（6 token 里只差最后一块，按"最后一块不共享"的规则），
+各自只需再算 1 个 token 就转 `RUNNING`；抢占后的重 prefill 又吃到 `cached=7`/`8`/`9`。
+所以分块 prefill 反而让后到请求更早命中前缀——与 §7.243 第三条"成批 add 的请求互相看不见哈希"
+互补：先到者的哈希是**一步一发布**的（`hash_blocks` 在 `postprocess` 里），分块让它发布得更早。
+
+**第六条：三条分块臂的结果与 `bs=1`/`bs=4` 的单请求参考逐位相同。** `pch` 3 条都等于
+`[5,5,5,23,32,2]`，收尾 `free=12/12`、`kv_cache_usage=0.0`、`preemptions=5`。分块 + 抢占 + 共享三者叠加
+没有改变贪心轨迹，也没有留下残块。
+
+caveats:
+
+- 合成小模型：toy tokenizer、`eos=-1`、`ignore_eos=True`，只比 ids/reason，不比文本逐字；
+- 没有性能数字：本轮是 release-safety 文档记录，未跑门禁，B8 复用上次公开中位数；
+- 结果对入队顺序敏感（抢占次数/受害者），不保证跨进程复现；
+- 只测单线程 CPU，无 TP>1、无 async 引擎、无 stop/stop_token_ids；
+- 没有构造"故障步丢弃后 `_requeue_unaccounted` 恢复分块头"的路径（需要注入异常），只从代码与抢占记录
+  推断分块头不会进入该恢复逻辑；
+- `max_num_batched_tokens` 的抬升只验证了 `bs=1`/`bs=4` 两档，没测 `bs=16` 等更大块下的行为。
+
+探针：`/data/home/lucasbai/dsh_output/015505/bs1_chunk/{bs1_chunk_probe.py,bs1_chunk_probe.json}`。

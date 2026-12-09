@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "015505",
+    "id": "bs1-chunked-prefill-truncation",
+    "note": "文档记录：chunk 粒度是 token 预算，但 Config 把预算抬到 kvcache_block_size（同预算 2 在 bs=1 切 3 块、bs=4 切 2 块），纠正 §7.243 caveat；分块头第一块就订满整条 prompt 的块；max_model_len 截断精确；抢占只发生在 decode 段，分块头不被抢；分块让跨请求共享边算边可见"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}
