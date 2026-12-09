@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "kvcache_block_size=1 与 chunked prefill/preempt/_requeue_unaccounted 叠加时：（1）chunk 切分只由 max_num_batched_tokens 决定，与块大小无关——10-token prompt、预算 4，bs=1 与 bs=4 都是 4/4/2 三段、3 步、cached 0→4→8→10；差别在 admission：bs=1 一次占满 10 块（池子 512 剩 502），bs=4 只占 3 块（剩 509）；预填 hash_blocks 都是 3 次调用，但 bs=1 哈希 10 块（4+4+2）、bs=4 只 2 块（1+1+0）。（2）chunked prefill 不能降低 admission 的块需求：33-token prompt + 12 块池子 + 预算 4，bs=1 的 can_allocate=-1、schedule 抛 'KV cache is too small to run a single sequence: 12 total blocks x 1 tokens, sequence 2 needs 33 blocks'；bs=4 的 can_allocate=0、块表 9、首步 4 token、剩 3 块。（3）decode 抢占：池子 8 块、两条 4-token prompt、预算 2、max_tokens=2，bs=1 第 4 步因 a 需要第 6 块而抢占 b（num_preemptions=1），整轮 6 步、哈希 11 块（a 5 / b 6）；bs=4 0 次抢占、5 步、只哈希 2 块。被抢占的 b 重新准入时命中 3 块（num_blocks-1=4），cached=3、num_tokens=5，只重算 2 token。（4）池子等于 prompt 长度时 bs=1 在第一个 decode 步抛致命错误：两条 10-token prompt、max_tokens=2，池子 10 块 → '10 total blocks x 1 tokens, sequence 15 needs 11 blocks'（预填完占满 10 块，补上第 1 个生成 token 需要第 11 块，can_append 失败且 running 已空 → preempt(seq) 后仍无物可调度 → scheduler.py:127-135 抛错）；池子 11/12 都能跑完（4 步、0 抢占）；同样 10 块 bs=4 能同时准入两条并在 2 步内跑完。bs=1 的经验边界是 池子 >= prompt + max_tokens - 1。（5）_requeue_unaccounted 只扫 running：bs=1 的分块队头 cached<num_tokens 时仍在 waiting（scheduled=3、cached=0、块表 9），丢步只是把 num_scheduled_tokens 覆盖掉、下一轮重算同一段（cached/块表不变）；队列里有第二条时队头独占总预算、b 本轮不准入（块表 0、free 55/64）。decode 步被丢弃的 running 序列会 requeue：bs=1+前缀缓存重算 1 token（命中 5/6 块）、无缓存重算 6 token 哈希 6 块；bs=4+前缀缓存重算 2 token、无缓存 6 token 但只 1 次整块哈希。纯调度器/块管理器算术，无 perf 变量，不跑门禁。",
+    "measured": true,
+    "variable": "kvcache_block_size=1 与 chunked prefill/preempt/requeue 的叠加几何（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "bs1-chunked-prefill-preempt-geometry"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

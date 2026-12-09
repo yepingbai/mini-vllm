@@ -13516,3 +13516,112 @@ caveats：
    `enable_prefix_caching=False` 时的 `bs=1`（那种配置下块表仍是每 token 一项，但没有索引可复用）。
 5. 探针落 `/data/home/lucasbai/dsh_output/214758/bs1/{bs1_probe.py,bs1_probe.json}`；纯调度器算术，
    不产生任何性能数字。
+
+### 7.235 把 `kvcache_block_size=1` 放进那三条"异步"路径：chunk 切分与 `bs=4` 逐字相同（4/4/2、3 步），但 admission 仍要一次占满整段 prompt（33-token prompt + 12 块池子直接 `RuntimeError`）；池子等于 prompt 长度时第一个 decode 就抛"too small to run a single sequence"，而 `bs=4` 的同样 10 块能同时装下两个请求
+
+§7.234 的量法都是"一步把 prompt 吃完"，caveat 4 明说没测 `bs=1` 与 chunked prefill / preempt /
+`_requeue_unaccounted` 的叠加。这一节把它们叠起来，仍然只用 `Scheduler` + 真实 `BlockManager`（无模型、
+无 forward），量的是记账、块需求与重算代价。
+
+**第一条：chunk 的切分只由 `max_num_batched_tokens` 决定，与块大小无关；同一条 10-token prompt、预算 4，
+`bs=1` 与 `bs=4` 都是 4/4/2 三段、3 步吃完。**
+
+| `bs` | 每步 `scheduled` | `cached` 轨迹 | admission 时的块表 | 池子剩余（512 块） | 预填 `hash_blocks` 调用 | 预填哈希块数 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 4 / 4 / 2 | 0→4→8→10 | **10** | 502 | 3 | **10**（4+4+2） |
+| 4 | 4 / 4 / 2 | 0→4→8→10 | **3** | 509 | 3 | **2**（1+1+0） |
+
+切分点一模一样（`scheduler.py:85-96` 的 `remaining` 与 `scheduled_seqs` 门控），差别在 admission：
+`can_allocate`/`allocate`（`block_manager.py:141-180`）在**第一次** schedule 就按 `seq.num_blocks` 把整段 prompt
+的块全部分配掉，`chunk` 只切 token 预算、不动块预算。所以 `bs=1` 下"分块预填"占用的池子从一开始就是
+10 块（整段 prompt），`bs=4` 是 3 块。哈希侧同理：`hash_blocks` 每次调用哈希"本步跨过的块"
+（`block_manager.py:211-212`），`bs=1` 是每步 4/4/2 个 token 各成一个块，`bs=4` 只在第 4/8 个 token 处闭合块
+（最后一次 `end == start`、哈希 0 块）。
+
+**第二条：chunked prefill 不能降低 admission 的块需求——33-token prompt 在 12 块池子里，`bs=1` 被直接拒绝，
+`bs=4` 照常分块预填。**
+
+| `bs` | `seq.num_blocks` | `can_allocate` | 结果 | 第一步 | 池子剩余 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **33** | **-1** | `RuntimeError: KV cache is too small to run a single sequence: 12 total blocks x 1 tokens, sequence 2 needs 33 blocks (raise num_kvcache_blocks or lower max_model_len)` | 无 | — |
+| 4 | 9 | 0 | 准入，`scheduled=[4]`、块表 9 | 4 token | 3 |
+
+预算 4 只意味着"这一步只算 4 个 token"，不意味着"只要 4 块的池子"：`can_allocate` 比较的是
+`seq.num_blocks`（`block_manager.py:151-159`），`bs=1` 下它就是 33。这一条是 §7.234 "能不能跑等价于池子块数
+≥ 序列长度" 的**动态版本**：不是只有超长 prompt 会撞上，`max_num_batched_tokens` 再小也救不了。
+
+**第三条：`bs=1` 在 decode 阶段更早触发抢占，但被抢占的序列能靠自己的哈希索引少重算。**
+
+`bs=1` / `bs=4`，池子 8 块、两条 4-token prompt、预算 2（每条 prompt 分两段预填）、`max_tokens=2`：
+
+| `bs` | 步数 | 首次抢占步 | `num_preemptions` | `hash_blocks` 调用（a/b） | 哈希块数（a/b） | 结局 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 6 | 第 4 步 | **1** | 3 / 3 | **5 / 6** | a 先 decode，b 被抢占后重 prefill |
+| 4 | 5 | — | 0 | 3 / 3 | 1 / 1 | 两条同一 decode 步完成 |
+
+`bs=1` 第 4 步：`a` 的 `num_tokens` 已 6（4 prompt + 预填补上的第 1 个 token），块表 5、`free=0`，
+`can_append` 要求第 6 块（`_needs_new_block`，`block_manager.py:191-198`）失败 → decode 分支
+`preempt(self.running.pop())`（`scheduler.py:107-113`）把 `b` 退回 waiting，`b` 的 4 块被释放。
+`b` 重新准入时 `can_allocate` 命中 3 块（`num_blocks-1 = 4`，最后一个块不共享），`cached=3`、
+`num_tokens=5`，于是只重算 2 个 token——`bs=1` 的"一次重 prefill"被前缀缓存削成"重算尾部"。
+整轮 `bs=1` 哈希 11 块 vs `bs=4` 2 块，多出来的是每 token 一块的 per-block 开销。
+
+**第四条：池子刚好等于 prompt 长度时，`bs=1` 在第一个 decode 步抛致命错误；同样 10 块，`bs=4` 能同时跑两条。**
+
+两条 10-token prompt、`max_tokens=2`、预算 1024：
+
+| `bs` | 池子 | 两条同时准入 | 步数 | 抢占 | 结果 |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 10 | 否（只有 a） | 1 | 1 | **`RuntimeError: 10 total blocks x 1 tokens, sequence 15 needs 11 blocks`** |
+| 1 | 11 | 否 | 4 | 0 | 跑完（a 的两步 decode 用掉第 11 块，结束后 b 再准入） |
+| 1 | 12 | 否 | 4 | 0 | 跑完，a 结束释放 12 块给 b |
+| 4 | 10 | **是** | 2 | 0 | 两条都跑完（各 3 块，预填后 `free=4`） |
+
+池子 10 那格：`a` 预填完占满 10 块，`postprocess` 补上第 1 个 token 后 `num_tokens=11`，decode 需要第 11 块；
+`while not can_append` 里 `running` 已空 → `preempt(seq)` 释放 `a` 自己 → `scheduled_seqs` 仍空 →
+`scheduler.py:127-135` 抛"too small to run a single sequence"。注意这不是"池子太小以至于连一条都跑不了"
+（10 块刚好装下 prompt），而是"**生成的第 1 个 token 没有块可放**"被报成同一条致命错误。
+`bs=1` 的经验边界是 `池子 ≥ prompt 长度 + max_tokens - 1`（10+2 需要 11 块），`bs=4` 是
+`ceil((prompt+max_tokens)/4)` 每序列、10 块能装两条。
+
+**第五条：`_requeue_unaccounted` 在 `bs=1` 下只对 `running` 有意义；分块预填的队头还停在 `waiting`，
+被丢弃的一步只是把 `num_scheduled_tokens` 覆盖掉，数据没有损失。**
+
+`bs=1`、预算 3、9-token prompt：
+
+| 观测点 | 值 |
+| --- | --- |
+| 第一段 schedule 后 | `status=WAITING`、`scheduled=3`、`cached=0`、块表 **9**（整段预分配）、仍在 `waiting` |
+| 是否被当成 `running` | 否（`counted_as_running=false`） |
+| 丢掉这一步后重新 schedule | 仍是 3 token，`cached=0`、块表 9 不变 |
+| 队列里有第二条（9-token）时 | 队头 `a` 占掉预算，`b` 本轮**不准入**、块表 0，`free=55`（池子 64） |
+
+`_requeue_unaccounted`（`scheduler.py:141-160`）遍历的是 `running`，而 `bs=1` 的分块队头在 `cached < num_tokens`
+时根本没被 `popleft()` 进 `running`（`scheduler.py:97-99`），所以"丢步"对它等价于"这一步没发生"，
+下一轮重算同一个 `remaining` 即可。真正会进 `running` 的是 decode 步被丢弃的序列，那条路径的代价是：
+
+| 配置 | 重准入后 `cached` | 重算 token | 重算哈希块 |
+| --- | --- | --- | --- |
+| `bs=1` + 前缀缓存 | 5 / 6 | **1** | 1 |
+| `bs=1` 无前缀缓存 | 0 | **6** | 6 |
+| `bs=4` + 前缀缓存 | 4 / 6 | 2 | 0（块已闭合） |
+| `bs=4` 无前缀缓存 | 0 | 6 | 1（`hash_blocks` 一次哈希整块） |
+
+（5 个已写 KV 的 token、1 个待算 token；`bs=1` 的 `num_blocks-1=5` 全命中，`bs=4` 只命中 1 块。）
+关掉前缀缓存时 `bs=1` 要重算 6 个 token、6 次 per-token 哈希，`bs=4` 只要 1 次整块哈希——这是
+"丢一步"在两种块大小下的真实代价差。
+
+caveats：
+
+1. 全部臂都是 `Scheduler` + 真实 `BlockManager` + `SimpleNamespace` config，**没有模型/forward/KV 张量**：
+   步数、块数、`hash_blocks` 调用数是记账事实，不是吞吐或显存测量。
+2. 第一/二条的 prompt 是 10 / 33 token，池子 512 / 12 块；第三条池子 8 块、两条 4-token prompt、预算 2；
+   第四条池子 10/11/12 块、`max_tokens=2`——所有"需要多少块"的结论都绑定这些固定几何，
+   换成别的 `max_tokens` 只是把 `prompt + max_tokens - 1` 平移。
+3. 第五条的"重算 token 数"来自 `cached_after_readmit` 与 `num_tokens` 之差，是调度器记账；
+   `hash_blocks` 的块数是按 `(cached+scheduled)//bs - cached//bs` 计算的，没有把 `allocate` 内部的
+   重算前缀哈希链（`block_manager.py:166-169`）算进"重算代价"，那一项已在 §7.234 第三条单独量过。
+4. 没有测 `bs=1` 与前缀缓存**跨请求**共享叠加抢占的组合（第三条的重用是序列自己的哈希）；
+   也没有测 `bs=1` 下的 chunk 超出 `max_model_len` 的截断路径。
+5. 探针落 `/data/home/lucasbai/dsh_output/221155/bs1chunk/{bs1_probe.py,bs1_probe.json}`；
+   纯调度器/块管理器算术，不产生任何性能数字，也不进任何门禁。
