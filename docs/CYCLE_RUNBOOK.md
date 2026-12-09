@@ -14575,3 +14575,94 @@ caveats:
 - 结果对入队顺序敏感，不保证跨进程逐位复现；只测单线程 CPU，无 TP>1、无 async 引擎。
 
 探针：`/data/home/lucasbai/dsh_output/021632/holdback_preempt/{holdback_preempt_probe.py,holdback_preempt_probe.json}`。
+### 7.246 多字节 stop 串 × `_safe_prefix`：holdback 按**字符**算（`"中文"` 扣 1 个字符，不是 5 个字节），被切开的字符先被 `_commit` 压住、从不进流；剥 `U+FFFD` 那一步只在**整段重解兜底**分支里可观测（换回旧算式会放出停串首字符）
+
+§7.237 的 caveat 6 一直开着："没测含 `U+FFFD`/多字节字符的 stop 串与 `_safe_prefix` holdback 的交互"。
+本轮把它量掉：桩 tokenizer 的 id 装的是**原始 UTF-8 字节片段**（`1 → e4`、`2 → b8 ad`，单独解出 `U+FFFD`、
+合起来才是 `中`），所以"一个字符被切到两个 token 上"是真实发生的，而不是伪造的标志位。
+同时把 `_safe_prefix`（`detokenizer.py:125-137`）里"先剥尾部 `U+FFFD`、再扣 holdback"两步的旧算式
+（直接按 `len(text)` 扣）在同一份数据上并排算出来对照。
+
+**静态面。** `_holdback = max(len(s) for s in stop) - 1`（`:60`）对 stop 串取的是 `len(str)`，即**字符**数；
+`_safe_prefix` 的 `end` 先 `len(text.rstrip("\\ufffd"))`、再减 `_holdback`；`_commit`（`:161-176`）在
+`final=False` 时看到解出的增量以 `U+FFFD` 结尾就**不提交**、等下一个 token；`update`（`:195-214`）的顺序是
+"commit → `_first_stop` → 发 `_safe_prefix`"，所以命中停串的那一步**先冻结再取前缀**；`finalize`（`:216-276`）
+的最后一行才 `text.rstrip("\\ufffd")`。
+
+**holdback 的单位是字符。** 五个 stop 串的实测：
+
+| stop 串 | `len()`（字符） | UTF-8 字节 | `_holdback` | 若按字节算 |
+| --- | --- | --- | --- | --- |
+| `"w5 w5 w5"` | 8 | 8 | 7 | 7 |
+| `"中"` | 1 | 3 | **0** | 2 |
+| `"中文"` | 2 | 6 | **1** | 5 |
+| `"中文。"` | 3 | 9 | **2** | 8 |
+| `"中a文"` | 3 | 7 | **2** | 6 |
+
+**六个臂的流式结果**（桩 id 序列逐步喂给 `update`，最后 `finalize`；`joined = "".join(frames)+final`）：
+
+| 臂 | stop 串 | holdback | 逐步 frame | `joined` | 结尾状态 |
+| --- | --- | --- | --- | --- | --- |
+| `multibyte_stop` | `"中文"` | 1 | `''` / `''` / `''` / `''` | `""` | `frozen`，`by_stop=True` |
+| `single_char_stop` | `"。"` | **0** | `''` / `中` / `''` / `文` / `''` | `"中文"` | `frozen`，`by_stop=True` |
+| `ascii_prefix_stop` | `"a中"` | 1 | `''` / `''` / `''` / `''` | `""` | `frozen`，`by_stop=True` |
+| `nonmatching_multibyte` | `"中文"` | 1 | `''` / `''` / `中` | `"中z"` | `by_stop=False` |
+| `fallback_fffd` | `"bc"` | 1 | `''` / `''` / `''` | `""` | `frozen`，`by_stop=True` |
+| `literal_fffd_stop` | `"\ufffd"` | **0** | `''` / `''` | `""` | `frozen`，`by_stop=True` |
+
+`multibyte_stop` 的 `_text` 轨迹是 `"" → 中 → 中 → 中文`：第 3 步只到了 `文` 的第一个字节（`e6`），
+`_decode_pending` 解出 `中` + `U+FFFD`，`_commit` 因尾部 `U+FFFD` 拒收，`_text` 停在前一步的 `中`；
+第 4 步补齐 `96 87` 才一次收进 `文` 并立刻命中停串。七条臂的 `frames_with_fffd` 记录全为空——
+**没有任何一帧含 `U+FFFD`，也没有任何一帧含停串的首字符**。
+
+**第一条：holdback 按字符算，多字节 stop 只扣"一个字符"，不是"几个字节"。**
+`stop="中文"`（6 字节）扣 1、`"中文。"`（9 字节）扣 2；若按字节扣会变成 5 和 8。差别在短补全上会变成
+"整段发不出去"：`"中文。"` 3 个字符、字节口径的 holdback 是 8，`len(text) - 8` 恒为 0，文本要到 8 个字符以后
+才有第一个增量；字符口径下第 1 个字符就按规则放出（`multibyte_stop` 配合 `nonmatching_multibyte`：
+非停串文本 `中z` 的两帧是 `''`、`中`，`finalize` 补 `z`，延迟正好一个字符）。
+
+**第二条：正常流式路径里 `_text` 永远不会以 `U+FFFD` 结尾，所以 `_safe_prefix` 的剥字符分支在流上是死代码。**
+`_commit` 的 `not final and text.endswith(U+FFFD)` 提前返回，把不完整的字符挡在 `_text` 之外；六个臂里
+`_text` 每次被观测都以完整字符结尾（`multibyte_stop` 第 3 步是 `中`，不是 `中\ufffd`）。
+这个分支唯一的可观测入口是 `_commit` 的**整段重解兜底**（`:163-168`，源码里标了 `pragma: no cover`）：
+只要 `_decode_pending` 返回 `None`，`_text` 就被整段 `decode` 覆盖，尾部 `U+FFFD` 会留下来。
+
+**第三条：把兜底分支构造出来以后，旧算式与新算式的差别就是"停串首字符是否被放出"。**
+`fallback_fffd` 臂的桩让 `decode([1])` 解 `a`、`decode([1,2])` 解 `b\ufffd`（不以 `a` 开头 → 两次前缀检查失败
+→ 整段重解），第 2 步 `_text` 就是 `b\ufffd`。此时 `stop="bc"`、holdback 1：
+
+| 步 | `_text` | 实际 frame | 旧算式会发的字符 |
+| --- | --- | --- | --- |
+| `[1]` | `a` | `''` | `''` |
+| `[1,2]` | `b\ufffd` | `''` | **`b`**（停串首字符） |
+| `[1,2,3]` | `bc` | `''` | `b` |
+
+第 2 步旧算式 `len("b\ufffd") - 1 = 1` → 发 `b`，正是停串 `"bc"` 的第一个字符；新算式先剥掉 `U+FFFD`
+（剩 `b`，长度 1）再扣 1 → 空串。第 3 步补齐成 `bc` 后 `_first_stop` 命中、`_frozen=True`，`joined` 是空串。
+所以注释里那句"扣在 `U+FFFD` 上等于少扣一个真实字符"在**这条路径上**是可复现的；`decode` 调用序列
+（`[1]`、`[1,2]`、`[1,2,3]`）也确认两次都走了整段重解，没有一次正常的窗口增量。
+
+**第四条：holdback=0 的单字符多字节 stop 也安全，靠的是 `update` 里"先扫后发"的顺序，不是 holdback。**
+`single_char_stop`（stop `"。"`）的 frame 序列是 `''`/`中`/`''`/`文`/`''`：`。` 到达的那一步先被 `_commit`
+收进 `_text`、随即被 `_first_stop` 命中并 `_frozen`，`update` 返回的是停串**之前**的前缀，所以 `。` 一个字节也没进流；
+旧算式在第 5 步会给出 `中文。`（整段），差别同样只体现在"扫之前 vs 扫之后"。反过来，`"a中"` 臂说明 holdback=1
+的代价是**多压一个字符**：第 1 步 `_text="a"` 就发不出 `a`，尽管那时还没有任何 `中` 的迹象。
+
+**第五条：stop 串本身等于 `U+FFFD` 时，命中被推迟到"坏字节后面还有 token"**
+（`literal_fffd_stop`：id 7 是孤立 `0xff`）。第 1 步 `update([7])` 返回空串且 `_text` 仍为空（拒收尾部 `U+FFFD`），
+第 2 步补上 `z` 后 `_text="\ufffdz"`、`_first_stop` 在 0 命中并切空。若补全正好停在坏字节上，
+`finalize` 的 `_commit(final=True)` 会收下它并在 `rstrip` **之前**做停串搜索，三种 reason
+（`length`/`stop`/`None`）实测都是 `final=''`、`by_stop=True`——字符串停条件在 `finalize` 里不按 reason 门控
+（与 §7.245 的 id 裁剪不同），这是注释里写明的 legacy 行为。
+
+caveats:
+
+- 全部是桩 tokenizer（id → 原始字节片段），没有在 Qwen 的 BPE 上复现；toy 词表本身是 ASCII 的 `w<id>`，
+  引擎级 HTTP 流跑不出多字节补全，所以本节没有 `AsyncLLMEngine` 实测；
+- `fallback_fffd` 臂是**构造**出来的（桩故意让窗口不以上下文为前缀），它证明的是兜底分支的行为，
+  不是真实 tokenizer 会走这条路的证据（§7.237 的 finding 2 仍然成立）；
+- 只比 frame/文本/`_text`，没有量时间；holdback 按字符数计的代价（多压 1 个字符）没有折算成延迟；
+- stop 串与 `min_tokens` 保护区同时生效、以及 stop 串重叠（`"中文"` 与 `"中文。"` 同时给）仍未测；
+- 结果对喂入顺序敏感，不保证跨进程逐位复现；单线程、无 TP>1、无 async 引擎。
+
+探针：`/data/home/lucasbai/dsh_output/023827/fffd_stop/{fffd_stop_probe.py,fffd_stop_probe.json}`。
