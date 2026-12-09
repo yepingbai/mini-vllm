@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "074022",
+    "id": "prefix-cache-block-granularity",
+    "note": "文档记录：前缀缓存按整块命中、永不共享最后一块；16 token 相同 prompt 命中 3 块（12 token）重算 4，block_size=1 时命中 15；尾块 hash 已登记，候选更长时命中 4 块；复用语义透明"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

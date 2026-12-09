@@ -15676,3 +15676,125 @@ caveats:
 - 本轮是 release-safety 文档记录，未跑门禁、未改代码。
 
 探针：`/data/home/lucasbai/dsh_output/071833/preempt/{preempt_probe.py,preempt_probe.json,preempt_three.py,preempt_three.json}`。
+
+
+### 7.259 前缀缓存按**整块**命中且**永不共享最后一块**：16 token / block 4 的相同 prompt 最多命中 3 块（12 token），`block_size=1` 下只命中 15；命中语义完全透明，但 `stats()` 里没有任何命中计数
+
+§7.253 量到"同一条 prompt 的块能被复用"，§7.258 量到"抢占后重算量被残留缓存部分抵消"，但**命中粒度**一直没量：
+多长的公共前缀才算命中？块内不对齐的那部分算不算？为什么完全相同的 prompt 也要重算一截？缓存什么时候失效？
+本轮分三层：`BlockManager.can_allocate` 纯查询（无副作用，先让一条序列真 prefill 一遍把 hash 登记上）、
+`Scheduler.schedule` 的排队记账、以及真模型引擎层的"共享 vs 独跑"输出对比。配置：toy 模型、
+`max_model_len=32`、block 默认 4、`num_kvcache_blocks=64`、prompt 由 `w1..wN` 的 id 组成、greedy。
+
+| A. 先跑 base(16 token) 再查询候选（block=4，池 64） | base | 候选 | `can_allocate` | 命中 token | `num_cached_tokens` | 重算 token |
+| --- | --- | --- | --- | --- | --- | --- |
+| 完全相同 | 16 | 16 | **3** | **12** | 12 | **4** |
+| 完全相同、base 已结束并释放 | 16 | 16 | 3 | 12 | 12 | 4 |
+| 公共前缀 8 | 16 | 8+8 | 2 | 8 | 8 | 8 |
+| 公共前缀 11 | 16 | 11+5 | **2** | **8** | 8 | 8 |
+| 公共前缀 5 | 16 | 5+11 | 1 | 4 | 4 | 12 |
+| 无公共前缀 | 16 | 16 | 0 | 0 | 0 | 16 |
+| 完全相同、`enable_prefix_caching=False` | 16 | 16 | 0 | 0 | 0 | 16 |
+| 候选更长（16+8 = 24） | 16 | 24 | **4** | **16** | 16 | 8 |
+| 候选更短（8 token，前缀全在缓存里） | 16 | 8 | **1** | **4** | 4 | 4 |
+
+| B. block_size 变体（其余同上） | block | 候选 | `can_allocate` | 命中 token | 重算 token |
+| --- | --- | --- | --- | --- | --- |
+| 完全相同 16 token | 1 | 16 | **15** | 15 | **1** |
+| 完全相同 8 token（base 恰好 1 块） | 8 | 8 | **0** | 0 | 8 |
+| 同一 base，候选长到 16 token（2 块） | 8 | 16 | 1 | 8 | 8 |
+
+| C. 命中之后怎么排 | 观察 |
+| --- | --- |
+| 候选 `num_tokens=16` / `cached=12` | `num_scheduled_tokens = 4`，块表 4 项，直接进 `RUNNING` |
+| 该 pass 的产出 | 只有候选这一条（4 token），`is_prefill=True`；base **没被调度** |
+| 下一个 pass | `[(base,1,decode), (cand,1,decode)]` —— base 的 decode 被推迟一步 |
+| 同一 pass 内到达两条相同 prompt | 准入时 `cached = [0,0]`；`postprocess` 之后各自 `num_cached_tokens = 16` |
+
+| D. 引擎层：共享复用是否语义透明（真 tiny 模型，`max_tokens=8`） | 文本 / ids / reason 与"独跑"比较 |
+| --- | --- |
+| A（16 token）跑完后 B（共享前 8 token）复用 | `text_equal` / `ids_equal` / `reason_equal` 全 **True** |
+| C（与 A 完全相同，命中 3 块） | 全 **True** |
+| 关掉前缀缓存的同一组 | 输出同上，`stats()` 全是 0/0/64 |
+
+| E. 淘汰：跑完 → 释放 → 块被回收（池 16，block 4，base 占 0–3） | 事件 | hash 条目 | base 4 块条目存活 | `can_allocate(base)` |
+| --- | --- | --- | --- | --- |
+| warm 后 | 块表 `[0,1,2,3]` | 4 | — | 3 |
+| `deallocate` 后（空闲表 `[4…15,3,2,1,0]`） | 引用计数归零 | **仍 4** | 0/1/2/3 全 True | 3 |
+| 回收块 3 | `_retract_hash` | 3 | 3 → False | 1（短候选） |
+| 回收块 2 | 同上 | 2 | 2 → False | 1（短候选） |
+| 回收块 1 | 同上 | 1 | 1 → False | −1（空闲不够） |
+| 回收块 0 | 同上 | **0** | 0 → False | −1 |
+
+**第一条：命中粒度是整块，且必须是"从第 0 块开始的连续块"。** `can_allocate`（`block_manager.py:141-161`）逐块
+`compute_hash` 并把 `h` 链进上一块的 hash，任何一块查不到（或 `blocks[block_id].token_ids != token_ids`）
+就 `break`。所以公共前缀 11 个 token 只命中 2 块 = 8 token，**块内那 3 个对齐 token 不算**——18 token / block 4
+时命中率是 floor(18/4)*4 = 16，误差上界是 block_size − 1。想让误差变小只能调小 `kvcache_block_size`，
+代价是块表和块数变多。
+
+**第二条：最后一块永不共享，`can_allocate` 里的循环是 `range(seq.num_blocks - 1)`（`:150`）。**
+注释写明理由："最后一块可能还没填满"。后果是**完全相同的 prompt 也必然重算一截**：16 token / block 4
+命中 3 块（12 token），重算 4 token；block_size = 1 时这条规则最刺眼——16 token 只命中 **15**，永远差最后 1 个 token。
+也就是说"前缀缓存命中率"的上限不是 100%，而是 (num_blocks − 1) / num_blocks，prompt 越短、块越大，损失比例越高。
+
+**第三条：尾块的 hash 其实登记了，只是等它不再是尾块才能用。** `hash_blocks`（`:207-221`）把
+`(cached + scheduled) // block_size` 之前的块全部登记，16 token 恰好 4 块，所以第 4 块的 hash 也在表里；
+候选长到 24 token 时 `range(5)` 覆盖到它，命中立刻变成 **4 块 / 16 token**（A 表最后两行）。
+同理 block_size = 8 且 base 恰好 8 token 时 base 的**唯一**一块就是尾块，命中 **0**；候选长到 16 token 后命中 1 块。
+可以把它理解成"缓存是按块写的，但读取端保留了一块的安全余量"。
+
+**第四条：候选能命中的上限还受它自己的块数限制，短请求吃不到全部缓存。** base 16 token 的 2 块（8 token）
+都在缓存里，候选只有 8 token 时 `num_blocks = 2`、`range(1)`，只能命中 **1 块 / 4 token**（A 表最后一行）。
+所以"缓存里有什么"和"这次能拿多少"是两个数：前者是 base 的块数，后者是 `min(公共前缀块数, 候选块数 − 1)`。
+短请求（一个块的 prompt）永远命中 0。
+
+**第五条：命中只影响 prefill 要跑的 token 数，账算得很干净。** 准入时
+`num_tokens = seq.num_tokens - num_cached_blocks * block_size`（`scheduler.py:84-87`），
+`allocate` 把 `num_cached_tokens` 设成 `num_cached_blocks * block_size`（`block_manager.py:180`），
+于是 16 token / 命中 3 块 → `num_scheduled_tokens = 4`，块表仍然 4 项（命中的 3 块共享、尾块新分配），
+序列直接进 `RUNNING`（C 表第一行）。重算是"补最后一块"，不是"从头再来"。
+
+**第六条：省的是算力，不是 step。** prefill pass 一有产出就 `return`（`scheduler.py:105-106`），
+所以哪怕只是 4 个 token 的"缓存命中 prefill"，也会独占这一个 pass，把已经在跑的序列的 decode 推迟一步
+（C 表：pass1 只有候选，pass2 才是 base 与候选各 1 个 token）。高频短请求 + 大 prompt 共享前缀的场景里，
+这条会让 TPOT 抖动，而不只是吞吐问题。
+
+**第七条：同一 pass 内到达的两个相同 prompt 不共享。** `hash_blocks` 在 `postprocess` 里跑，
+准入时两条都还查不到对方的条目，`cached = [0,0]`；`postprocess` 之后两条各自把 4 块登记上
+（`num_cached_tokens = 16`，是"我自己已 prefill 的 token 数"，不是"我命中别人的"）。
+这条和 §7.253 的结论一致，放在这里是为了说明：**缓存命中发生在"跨 pass"**，批内并发相同 prompt 不省。
+
+**第八条：`enable_prefix_caching=False` 时根本不做查询。** `can_allocate` 第一步
+`if not self.enable_prefix_caching: return 0`（`:143-144`），`hash_blocks` 也直接 `return`；
+A 表那一行是 0 命中、0 条目，和"没有公共前缀"在结果上无法区分——所以关掉缓存不会引入正确性差异，
+只会多算。
+
+**第九条：跑完不等于失效，块被回收才失效。** `deallocate` 里 `_deallocate_block` 调 `_handoff_hash`
+（`:133-136`），把 hash 条目的所有权移交给还在共享这条前缀的 twin，**并不删除**条目（E 表第二行：释放后条目仍是 4，
+`can_allocate(base)` 仍是 3，A 表"base 已结束"那行同样命中 12 token）。真正删除发生在
+`_allocate_block` → `_retract_hash`（`:114-119`），也就是块被别的请求拿走时。E 表把这条链逐块量了：
+每回收一块，恰好对应那一条 hash 消失（`entries_alive` 由 True 变 False），回收满 4 块后条目归 0、命中归零。
+空闲表是 FIFO（`popleft`），所以淘汰顺序只由分配顺序决定，**没有 LRU、没有按命中率加权**——一个刚用完的前缀
+可能比一个冷门前缀更早被回收。
+
+**第十条：共享复用是语义透明的。** 引擎层 A（16 token）跑完后 B（共享前 8 token）与 C（与 A 完全相同）
+在同一引擎里复用缓存，输出与"每条都在全新引擎里独跑"逐字节相同（`text_equal` / `ids_equal` / `reason_equal`
+全 True，D 表）。命中块被多条序列共享时 `ref_count += 1`（`block_manager.py:169-171`），释放走引用计数，
+没有"谁先结束就把别人的 KV 清了"的问题——至少在 greedy、单进程、toy 模型下如此。
+
+**第十一条：可观测性缺口。** 同步 `LLMEngine.stats()` 只有
+`waiting / running / num_kvcache_blocks / num_free_kvcache_blocks / kv_cache_usage / preemptions` 六个字段
+（D 表最后一列全是 0），**没有**命中块数、命中率、节省的 prefill token 数；异步门面的 `stats()` 多了 token 总量，
+也同样没有缓存指标。运维侧无法回答"缓存到底生效了没有"，只能靠计时推断。
+
+caveats:
+
+- toy 模型 + 构造 token（`w1..wN`），只保证调度与记账正确，与真实文本前缀的 hash 分布无关；
+- 命中块数对 `block_size` 极敏感，本轮只扫了 1 / 4 / 8 三档，没有扫 16 / 32 / 256（引擎默认 256，
+  那样 16 token 的 prompt 连一块都占不满，命中恒为 0）；
+- 没有构造 hash 碰撞去触发 `can_allocate` 里 `blocks[block_id].token_ids != token_ids` 那条防御分支，
+  该分支本轮始终是"查不到就 break"的路径；
+- 淘汰实验是手工 `_allocate_block` 推空闲表的，不是真实并发压力下的自然淘汰；没有量"缓存被误淘汰后重算"的成本；
+- 单进程、`enforce_eager`、无 TP；跨进程/跨引擎的缓存不共享（每引擎自己一份 `hash_to_block_id`）；
+- 没有计时：命中带来的端到端加速比、以及第六条对 TPOT 的影响，需要计时路径，本轮不跑；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码。
