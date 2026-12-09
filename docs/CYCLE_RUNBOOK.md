@@ -12047,3 +12047,74 @@ caveats：
 5. F 臂的 token 序列与参照臂不可比（prompt 不同），它只用来量长度上限。
 6. 每臂一个新引擎，RSS 跨臂不可比（同 §7.209-§7.212），且各臂 `preemptions` 全 0、池子排空回满 16/16，
    所以抢占没有混进这些数字。
+### 7.214 eos 分支和 `stop_token_ids` 是**同一支判定**：同一个 id 走两条入口得到逐 token 相同的结果（1 个 token、`stop`、`num_tokens` 11），唯一开关是 `ignore_eos`（同一个 token 在 `ignore_eos=True` 下只是普通 token，跑满 8 个后报 `length`）；但 eos 在自然生成下几乎不可达——8 个 prompt × 16 token 与 3 个 prompt × 96 token 的贪心扫描 0 命中；另外 `token_ids` 与 `text` 可以完全对不上：特殊 token 作停止时 `token_ids=[151667]` 而 `text` 是空串
+
+§7.213 的 caveat 1 说 eos 分支"没走到"，因为参照臂 12 个 token 里没有 eos。本节把这条补上：先扫自然生成能不能撞到 eos，
+再用**注入 eos**（把 `llm.scheduler.eos` 在探针里改成一个模型确实会生成的普通 token）把分支本身走通，最后对照
+`stop_token_ids` 入口，确认两者是不是同一支。
+
+口径：
+
+1. 本机 32 逻辑核 / 16 物理核，`torch 2.15.0+cpu`、`set_num_threads(8)`、`set_num_interop_threads(1)`，fp32。
+2. 形状：`max_model_len=256`、`max_num_seqs=2`、`kvcache_block_size=32`、`num_kvcache_blocks=32`、
+   `enforce_eager=True`、前缀缓存关、`max_num_batched_tokens=2048`；`temperature=0.0` 贪心。
+3. 自然生成扫描（`eos_scan.json` / `eos_scan2.json`）：8 个不同类型的 prompt（英文句子、数字序列、
+   代码、chat 模板、空行、问答、重复短句）各 16 个贪心 token，再加 3 个 prompt（chat 模板、
+   数字序列、重复短句）各 96 个贪心 token，检查输出里有没有 `eos`（词表索引 151645）。
+4. 注入方式：新建引擎后把 `llm.scheduler.eos` 赋成参照轨迹的第一个 token（`576`），不改源码、
+   不改 `config.eos`。这一条很重要，理由见下面第四条事实。
+
+| 臂 | eos 从哪来 | `ignore_eos` | 生成 token | 条数 | finish_reason | `num_tokens` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 参照 | 真 eos | True | 576 3974 13876 38835 374 264 3668 304 | 8 | `length` | 18 |
+| A | 注入 576 | False | 576 | 1 | `stop` | 11 |
+| B | 注入 576 | True | 576 3974 13876 38835 374 264 3668 304 | 8 | `length` | 18 |
+| C | 注入 576，`min_tokens=3` | False | 576 3974 13876 38835 374 264 3668 304 | 8 | `length` | 18 |
+| D | 真 eos 走 `stop_token_ids=[151645]` | False | 576 3974 13876 38835 374 264 3668 304 | 8 | `length` | 18 |
+| E | `stop_token_ids=[576]`（不做注入） | False | 576 | 1 | `stop` | 11 |
+| F | 255 token prompt，只够 1 个 token | True | 916 | 1 | `length` | 256 |
+
+**第一条：两条入口是同一支。** A 臂（把 `scheduler.eos` 注入成 576）得到 `[576]`、`stop`、`num_tokens=11`；
+E 臂不碰 eos、直接把 576 放进 `stop_token_ids`，得到**逐 token 完全相同**的结果（`same_as_A=true`）。
+这不是巧合，两处判定挨着写：`scheduler.py:181-182` 先查 `stop_token_ids`，`:183-184` 再查
+`not params.ignore_eos and token_id == self.eos`，同一段代码、同一个 `return "stop"`。
+
+**第二条：`ignore_eos` 是唯一的开关。** B 臂保持注入但把 `ignore_eos=True`，同一个 576 就只是普通 token，
+序列跑满 `max_tokens=8` 才报 `length`，`num_tokens=18`。也就是说"是不是 eos"这件事完全由这个布尔值决定，
+id 本身没有特殊地位。
+
+**第三条：自然生成下 eos 几乎不可达。** 11 个 prompt、192 个贪心 token 里 `eos` 一次都没出现
+（扫描结果落在 `eos_scan.json` 与 `eos_scan2.json` 的 `eos_pos: null`）。这个 0.6B base 模型倾向于
+续写而不是收尾——chat 模板那个 prompt 会吐 `<|im_end|>`（151667）也不吐 eos。所以 A/B/C/E 这些臂只能靠注入，
+而门禁的 12 个精度用例与 B8 吞吐路径上 eos 分支实际上不走；§7.213 之所以"没走到"，不是构造失误，是这条路径
+本来就冷。
+
+**第四条：eos id 在代码里有两份拷贝，注入只改了其中一份。** `scheduler.py:22` 的
+`self.eos = config.eos` 是判停用的那份；采样器的屏蔽读的是另一个对象——`model_runner.py:627` 的
+`eos, vocab_size = self.config.eos, self.config.vocab_size`。C 臂就是这条的证据：注入 576 之后
+`min_tokens=3` 本应在前两步把 576 从 logits 里屏蔽掉，但实测第一个 token 仍然是 576——因为
+`prepare_bans`（`model_runner.py:617-650`）盯的还是真正的 151645，它把 576 当普通 token 放行；
+停止之所以没发生，靠的是 `scheduler.py:179-180` 那句 `num_completion_tokens < min_tokens` 的事后否决，
+于是跑满 8 个报 `length`。换句话说 §7.213 写的"两层实现"（采样前屏蔽 + 判停时否决）在这条臂里各自独立地
+工作了一次，而且指向了不同的 id。
+
+**第五条：`token_ids` 与 `text` 可以完全对不上。** chat prompt 配 `stop_token_ids=[151667]`
+（`<|im_end|>`，一个 special token）时，公共 API 交回 `token_ids=[151667]`、`finish_reason="stop"`，
+而 `text` 是**空串**——增量 detokenizer 默认 `skip_special_tokens=True`（`detokenizer.py:30`、`:72`），
+特殊 token 不进文本。同一节 §7.213 里普通 token 作停止时 `text` 是它的字面（`'\n '`）。所以"文本里看不见
+停止 token"不代表它不在 `token_ids` 里，反过来也成立。
+
+F 臂是上下边界那一条的复核：255 token 的 prompt 配 `max_model_len=256`，`length_limit` 被压到 1，
+`max_tokens=8` 也只生成 1 个 token、`num_tokens` 正好停在 256（`scheduler.py:176-177`）。
+
+caveats：
+
+1. 注入 eos 是探针级实验，改的是 `scheduler.eos` 这个属性，不是模型行为；真实 eos 的平台期（模型自发收尾）
+   本节只给"11 个 prompt 没撞到"这个上界，不能说它永不发生——换 instruct 版模型或换 chat 模板就会变。
+2. `temperature` 分支本节顺带试了 1e-5 与 1.1e-5 两档，token 与贪心相同，但相同 token 不能反推"走了哪条
+   分支"（`sampler.py:144-146` 的 `greedy = temperatures <= 1e-5` 只是代码事实），所以本节不下结论。
+3. 注入时只改了 `scheduler.eos`、没改 `config.eos`，这个不对称是**故意**的（它暴露了第四条事实），
+   但它也让 C 臂不能当作"min_tokens 对 eos 生效"的证据；要看那条得同时改两处，本节没做。
+4. 只覆盖贪心；核采样下 eos 是否被抽出、`skip_special_tokens` 与停止字符串的交互都没量。
+5. 形状小：prompt 10 token、8 个生成 token、池 32 块；`preemptions` 全 0、池子排空回满，抢占没有混进来。
+6. 每臂一个新引擎，RSS 跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209-§7.213），本节不报内存。
