@@ -13191,3 +13191,81 @@ caveats：
 6. 探针落 `/data/home/lucasbai/dsh_output/200533/bansampler/{bansampler_probe.py,bansampler_probe.json}`；
    `ModelRunner.prepare_bans` 用 `Stub` 伪 `self`（只提供 `config.eos/vocab_size` 与 `_to_device`）直接调用，
    没有起引擎，所以本节不产生任何性能数字。
+
+### 7.231 停止**token id** 的裁剪被 `reason` 门控、停止**字符串**的裁剪没有：同一段 7 个 token、同一个 ` press` 标记，`max_tokens=7` 时 reason=`length` → 41 字符**标记文本照发**；`max_tokens=11` 时 reason=`stop` → 35 字符被裁；把同一个标记改写成 stop 字符串，`max_tokens=7` 也裁成 35 且 reason 翻成 `stop`
+
+`Scheduler._finish_reason` 的判定顺序是长度优先（`scheduler.py:176-182`：先比
+`num_completion_tokens >= length_limit`，再比 `stop_token_ids`），而它是在 token 已经 append 之后被调用的
+（`postprocess` 在 `:200-201` 先 `append_token` 再算 reason）。于是"最后一个允许的 token 恰好是一个配置的
+停止 id"这条路径是可达的，且 reason 是 `length` 而不是 `stop`。`IncrementalDetokenizer.finalize` 对 id 的裁剪
+要求 `reason in (None, "stop")`（`detokenizer.py:237-263`），对字符串的裁剪没有这个门（`:265-274`）：
+
+| 收尾原因 | 配置形式 | 标记的文本 | `finished_by_stop` | `generate` 报的 reason |
+| --- | --- | --- | --- | --- |
+| `stop` | `stop_token_ids=[X]` | **裁掉** | 否 | `stop` |
+| `length` | `stop_token_ids=[X]` | **照发** | 否 | `length` |
+| `stop` | `stop=["<X 的文本>"]` | 裁掉 | 是 | `stop` |
+| `length` | `stop=["<X 的文本>"]` | **裁掉** | 是 | **翻成 `stop`** |
+
+也就是说：**同一个标记、同一批 token，只因为"谁先触发"不同，客户端要么看到它、要么看不到它**；
+而且"看不见"这件事只对字符串形式无条件成立——id 形式要靠 reason 恰好是 `stop`。
+
+**第一条：词表级三个标记，全部复现。** Qwen3 词表里 `###`=14374、`\n\n`=271、` Paris`=12095 都是单 token，
+`base_text = decode(CONT_IDS[:10])` 41 字符，接上该 id 后 44 / 43 / 47 字符：
+
+| 标记 | id 收尾 + `stop` | id 收尾 + `length` | 字符串收尾 + `length` | 字符串收尾 + `stop` | 无任何 stop 配置 + `length` |
+| --- | --- | --- | --- | --- | --- |
+| `###` | 41，`fbs=False` | **44（`…The###`）** | 41，`fbs=True` | 41，`fbs=True` | 44 |
+| `\n\n` | 41，`fbs=False` | **43（`…The\n\n`）** | 41，`fbs=True` | 41，`fbs=True` | 43 |
+| ` Paris` | 41，`fbs=False` | **47（`…The Paris`）** | **0**，`fbs=True` | **0**，`fbs=True` | 47 |
+
+第三列的 ` Paris` 行是 0 而不是 41：字符串裁剪扫的是"文本里第一次出现"（`_first_stop`），而 ` Paris` 正是
+`base_text` 的第一个字符（`CONT_IDS[0]` 就是 12095），所以整段被剪空——这**不是** bug，是 §7.225 的
+`find` 语义；它同时说明两个机制并不等价：**id 裁剪只看 `token_ids[-1]`，字符串裁剪看任意位置**。
+
+**第二条：id 裁剪是"尾 token only"，位置一移开就完全不裁。** 把 `###` 放到倒数第二个（`…###` + ` .`）：
+42 字符、`Rome.### .` 原样返回；`\n\n` 41 字符、` Paris` 45 字符同理。所以一个中途出现过的停止 id 不会被
+回头清理，只有"最后一个 token"这个位置有意义。
+
+**第三条：`eos` 在 `skip_special_tokens=False` 下会露出来。** `eos=151645` 的可见文本是 `<|im_end|>`：
+
+| 配置 | 文本长度 | 结尾 | `fbs` |
+| --- | --- | --- | --- |
+| `stop_token_ids=[eos]` + `stop` | 41 | `…Rome. The` | 否 |
+| `stop_token_ids=[eos]` + `length` | **51** | **`…The<\|im_end\|>`** | 否 |
+| `stop_token_ids=[eos]` + `stop` + `skip_special_tokens=True` | 41 | `…Rome. The` | 否 |
+
+这是同一条 gating 的后果：`max_tokens` 恰好落在 eos 上时，客户端拿到的是聊天模板的结束哨兵原文，
+而 `ignore_eos=False` 的请求本来"应该"以 `stop` 收尾。
+
+**第四条：`reason="stop"` 时裁剪在每一个前缀长度上都精确成立。** 对 `n=1..20` 全长扫描
+（`stop_token_ids=[14374]`、`reason="stop"`），`finalize` 的结果与 `decode(CONT_IDS[:n])` **逐字符相等 20/20**
+——`finalize` 里那段"窗口非前缀稳定就重新解码、再退到公共前缀"的兜底（`detokenizer.py:241-262`）在这条路径上
+没有留下标记残渣。
+
+**第五条：端到端确实存在，而且不需要构造停止串。** 贪心 Qwen3-0.6B、prompt
+`The history of the printing press begins`，先跑 `max_tokens=24, ignore_eos=True` 得到 24 个 token，取
+`k=7`（token 3493，文本 ` press`，前缀 35 字符，` press` 在全文只出现一次）：
+
+| 臂 | `max_tokens` | 完成 token | 报的 reason | 文本 | 是否以 ` press` 结尾 |
+| --- | --- | --- | --- | --- | --- |
+| `stop_token_ids=[3493]` | **7** | 7 | **`length`** | 41 字符（`…of the printing press`） | **是** |
+| `stop_token_ids=[3493]` | 11 | 7 | `stop` | 35 字符（`…of the printing`） | 否 |
+| `stop=[" press"]` | **7** | 7 | **`stop`**（翻） | 35 字符 | 否 |
+
+三臂的模型 token 流完全相同（贪心 + 同一 prompt，前 7 个 token 逐位一致），差别只有 `max_tokens` 与
+"标记以 id 还是字符串声明"。第一臂就是 `test_sampler` 之外没人测过的那条：**客户端显式用 `stop_token_ids`
+要求丢弃 ` press`，但请求正好卡在长度上限上，于是 ` press` 被发了出来**。
+
+caveats：
+
+1. 词表级只用了 3 个单 token 标记（`###`/`\n\n`/` Paris`）+ eos；多 token 的停止序列在 id 路径上不存在
+   （id 是单 token 概念），跨 token 的字符串路径见 §7.224/§7.225。
+2. 端到端只测了一个 prompt、一种贪心续写、一个 `k`；` press` 之所以被选中是因为它在全文唯一出现，
+   其他 k 的臂没有扫。
+3. `reason=None`（`abort()` 提前收尾那条路径）落在同一个 `reason in (None,"stop")` 白名单里，本节按代码读它
+   会裁，但**没有实测**（`abort` 的 finalize 调用点没有构造）。
+4. `min_tokens` 没有和本节叠加：窗口内 prepare_bans 已经把 stop id 挡掉，窗口外才轮到本节，两者不冲突但未合测。
+5. 词表级探针 `lengthstop_probe.py` 只起 tokenizer 与 detokenizer，不起引擎；端到端 `engine_probe.py`
+   每臂一个新 `LLM`（引擎级 RSS 跨臂不可比，同 §7.209-§7.230），都不产生性能数字。
+6. 探针落 `/data/home/lucasbai/dsh_output/203040/lengthstop/{lengthstop_probe.py,lengthstop_probe.json,engine_probe.py,engine_probe.json}`。
