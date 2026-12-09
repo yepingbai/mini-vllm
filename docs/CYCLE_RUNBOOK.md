@@ -14373,3 +14373,75 @@ caveats：
 5. 未测 `tensor_parallel_size>1` 时 worker 侧（`__getstate__` 搬运 geometry 的那条路径）的守卫行为，
    也未测 async 引擎两实例共存的路径。
 6. 探针落 `/data/home/lucasbai/dsh_output/010637/two_engines/{two_engines_probe.py,two_engines_probe.json}`。
+### 7.243 `kvcache_block_size=1` × **跨请求**前缀共享 × 抢占：共享块按引用计数活着，被抢占者的重 prefill 直接吃别人的前缀（重算量从 5 个 token 掉到 1 个），受害者永远是队尾
+
+§7.242 与更早的 `bs=1` 抢占记录留下两个空档：那次的"重用"只是一条序列**自己**的哈希，在重 prefill 时少算尾部；
+`bs=1` 与**跨请求**共享叠加抢占没有测，`bs=1` 的分块截断也没有测。本轮补第一条（第二条仍开着）。
+
+`bs=1` 把每个 token 变成一整块，`BlockManager.can_allocate`（`block_manager.py:141-161`）的"最后一块永不共享"
+规则意味着一条 `n` token 的 prompt 最多与同前缀序列共享 `n-1` 块。探针用合成小模型（`block_size=1`、
+`max_model_len=10`、`max_num_seqs=4`、`num_kvcache_blocks` 分别 64/10/10、`enforce_eager=True`），
+prompt 固定 `"w1 w2 w3 w4"` → ids `[2, 2, 3, 4]`，参考补全（roomy 池、`max_tokens=6`）为
+`[2, 65, 2, 65, 2, 102]` / `"w65 w65 w102"` / `finish_reason="length"`（4 prompt + 6 = `max_model_len`）。
+探针在 `BlockManager.allocate/deallocate`、`Scheduler.preempt` 上挂只读记录，逐次打印块表、每块 `ref_count`、
+`num_cached_tokens`、空块数与哈希索引条目数。
+
+| 臂 | 池子 | 请求 | 结果 |
+| --- | --- | --- | --- |
+| `share` | 64 块 | A 先跑完，B 用同一 prompt | B 的 allocate `cached_blocks=3`、`num_cached_tokens=3`；A/B ids 与参考逐位相同 |
+| `tight` | 10 块 | 4 条同 prompt，`max_tokens=6` | **10 次抢占**，4 条结果全部 `[2,65,2,65,2,102]`；结束时 `free=10/10`、`ref_hist` 全 0 |
+| `owner` | 10 块 | 2 条同 prompt，手动逐步 | 队尾 seq 13 被抢占 3 次，队头 seq 12 **一次没被抢占**；两条结果都与参考一致 |
+| `redo` | 10 块 | 紧臂跑完后同 prompt 再来一条 | 仍命中 3 个缓存块（`top_hashes=9`），ids 是参考前缀 |
+
+**第一条：`bs=1` 的跨请求共享按引用计数正确叠加抢占。** `tight` 臂里 4 条同 prompt 序列同时在跑时，
+共享的 prompt 块 `0-3` 的 `ref_count` 一度到 **4**；先完成的序列 `deallocate` 只把引用减到 3，
+块仍留在 `used_block_ids` 里。探针每一步都扫 `running`/`waiting` 的块表：**没有任何一步**出现
+重复块、`ref_count=0` 的活块、或块表里有块不在 `used_block_ids`（`live_problems` 全空），
+整臂结束后 `free=10/10`、`ref_hist={"0": 10}`。
+
+**第二条：被抢占者的重 prefill 直接复用别人的存活前缀，重算量随轮次下降。** `bs=1` 下每次重 prefill 的
+`num_cached_tokens` 按"自己已有的 token 数"命中缓存，而且命中的是**任意存活序列**的块：
+
+| 重 prefill 时刻 | `num_tokens` | `cached_blocks` | 实际重算 token |
+| --- | --- | --- | --- |
+| seq 7 第 4 次 | 9 | 8 | **1** |
+| seq 8 第 4 次 | 6 | 5 | 1 |
+| seq 9 第 2 次 | 6 | 5 | 1 |
+| seq 7 第 1 次 | 6 | 5 | 1 |
+| seq 8 第 1 次 | 5 | 4 | 1 |
+
+（`cached` 只等于 `num_tokens - 1`，因为最后一块永不共享；也就是说 `bs=1` 下每次重 prefill 恰好只能省到
+"最后一个 token 之前的全部"——这比 §7.2xx 记录的"序列复用自己哈希"更强，因为它吃的是**别人**的 KV。）
+
+**第三条：同一步里成批 add 的请求互相看不见对方的哈希，共享发生在第一次 prefill 之后。**
+`tight` 臂前两条（seq 6、7）的 allocate 都是 `cached_blocks=0`，各自拿了 4 块新块；第三条（seq 8）
+才命中 3 块（`refs {4:2, 5:2, 6:2}`）。原因在 `Scheduler.postprocess`（`scheduler.py:187-193`）：
+`hash_blocks(seq)` 在**一步跑完之后**才把前缀哈希写进 `hash_to_block_id`，而 `can_allocate` 在
+`add_request`/`schedule` 时就查表。所以"同时提交同一 prompt 的一批请求"不会互相共享，只有后续轮次
+（或后来者）才共享——这不是缺陷，但会让"批内共享"的预期落空。
+
+**第四条：抢占受害者仍是 `running.pop()`（队尾），"前缀拥有者被抢占"在合法配置下不会发生。**
+`owner` 臂两条同 prompt：seq 12 是前缀拥有者却一次没被抢占，seq 13 被抢占 3 次。这不是巧合：
+`Config` 校验池子至少装得下一条 `max_model_len` 序列（`num_kvcache_blocks >= max_model_len / block_size`），
+单条序列永远 `can_append` 成功，抢占只在有第二条序列抢块时发生，而 `Scheduler.preempt(self.running.pop())`
+（`scheduler.py:166-172`）挑的是队尾。想测"拥有者被抢"必须构造队头先入 waiting 的交错场景，
+本轮没有构造。
+
+**第五条：空池仍持有哈希索引是设计行为，不是块泄漏。** 三个臂结束时 `free == total`
+（64/64、10/10），但 `top_hashes` 仍有 9（`tight` 收尾 7）条：`BlockManager._deallocate_block`
+（`block_manager.py:123-138`）对引用归零的块只做 `_handoff_hash`，不删索引，块的 KV 依然有效可复用；
+真正回收是 `_allocate_block`（`:114-121`）里的 `_retract_hash`。`redo` 臂因此还能命中 3 个缓存块。
+
+**第六条：`bs=1` 的结果与 `bs=4` 的参考一致。** 参考补全长 6、文本 `"w65 w65 w102"`；`tight` 4 条、
+`owner` 2 条全部逐位相同。抢占 10 次、重新 prefill 10 次都没有改变贪心轨迹。
+
+caveats:
+
+- 合成小模型：toy tokenizer / `eos=-1`（配置里的 `eos` 不参与本轮，`ignore_eos=True`），
+  `text` 与 `decode(token_ids)` 的逐字比较对 `bs=1` 无意义，本文只比 ids 和 reason；
+- 没有性能数字：本轮是 release-safety 文档记录，没跑门禁，B8 复用上次公开中位数；
+- 结果对顺序敏感（抢占次数与入队顺序有关），不保证跨进程逐位复现；
+- 只测单线程 CPU，没有 TP>1、没有 async 引擎、没有 `stop`/`stop_token_ids`（stop 与抢占的组合见 §7.241）；
+- `bs=1` × 分块 prefill 超出 `max_model_len` 的截断路径仍未测（`bs=1` 的 chunk 粒度是 1，截断点永远对齐）。
+
+探针：`/data/home/lucasbai/dsh_output/013308/bs1_share/{bs1_share_probe.py,bs1_share_probe.json}`。
