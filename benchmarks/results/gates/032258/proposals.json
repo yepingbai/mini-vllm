@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "`_requeue_unaccounted` 何时真的触发（scheduler 纯账目 3 阶段 + 引擎注入 4 臂）：（1）常规失败走不到它：ModelRunner.run 第 1/2 次调用抛 RuntimeError 时，引擎的 except BaseException 回滚逐条 abort，失败后 waiting 0 / running 0 / free 8，维修函数 calls=0；（2）唯一入口是回滚里的 abort 也失败：此时留下孤儿（running 1 / free 7），下一次 schedule 的 requeue_log calls=1、requeued=[10]；（3）孤儿毒死下一次 generate()：第二次抛 KeyError('10')（detokenizers 表是 per-call 的），但第二次自己的 rollback 能 abort，第三次输出与 clean 逐字相同——docstring 的 'every later call' 悲观一次；（4）维修 = preempt 三件套减去抢占计数：num_preemptions 恒 0；（5）顺序被反转：running [0,1] → waiting [1,0]，下一次 scheduled [1,0]；（6）块账是平的（free 6→6，abort 后 8），代价是整条重 prefill，num_tokens 未变；（7）decode 中途的孤儿（num_cached_tokens>0）重 prefill 后同样自愈（'w63 w63 w63' == clean_w7w8）。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "`_requeue_unaccounted` 的触发条件与孤儿恢复语义（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "requeue-unaccounted-orphan-recovery"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

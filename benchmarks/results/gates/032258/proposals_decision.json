@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "032258",
+    "id": "requeue-unaccounted-orphan-recovery",
+    "note": "文档记录：维修函数在常规失败路径下 calls=0（引擎回滚抢先清空队列）；只有 abort 也失败留下孤儿时触发，孤儿让下一次 generate() 抛 KeyError(seq_id)、但只毒一次；维修不记抢占计数且会反转顺序"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

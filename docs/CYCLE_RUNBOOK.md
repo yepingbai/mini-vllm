@@ -14752,3 +14752,82 @@ caveats:
   修法（窗口内也拦住发送，或 legacy 分支不翻转 reason）留给后续有性能变量的循环评估。
 
 探针：`/data/home/lucasbai/dsh_output/030033/min_tokens_floor/{min_tokens_floor_probe.py,min_tokens_floor_probe.json,min_tokens_engine_probe.py,min_tokens_engine_probe.json}`。
+### 7.248 `_requeue_unaccounted` 的三层实测：引擎自己的回滚让它**一次都不触发**（`calls=0`）；只有回滚里的 `abort` 也失败才留下孤儿——孤儿会让**下一次** `generate()` 以 `KeyError(seq_id)` 死掉，但引擎在一个 call 内就能自愈
+
+`Scheduler._schedule` 的第一行（`scheduler.py:68`）调 `_requeue_unaccounted()`（`scheduler.py:141-164`），
+docstring 描述的场景是"`schedule` 已经把 `num_scheduled_tokens` 记上、但这一步没走到 `postprocess`"，
+即调度步被吞。前面几节量的是 KV 账、chunked prefill、抢占的代价，都没量过这条维修路径**什么时候真的会被用到**、
+修完之后队列/块/抢占计数变成什么。本轮两层：part A 只碰调度器，手工制造"`schedule` 完不 `postprocess`"的步；
+part B 在引擎层给 `ModelRunner.run` 注入异常，看真实失败回滚与维修函数谁先动手。结论先说：
+**常规失败路径下维修函数是死代码（`calls=0`），唯一实测入口是"回滚自己也失败"**；而孤儿虽会毒死下一次
+`generate()`，也只毒一次。
+
+配置：`num_kvcache_blocks=8`、`kvcache_block_size=4`（池 32 token）、`max_num_seqs=2`、
+`max_num_batched_tokens=16`、`max_model_len=16`；两条 seq 是 `w1 w2`（2 token）与 `w3 w4 w5`（3 token）。
+
+| 观测点（part A） | `scheduled` | `running` 队列 | `num_scheduled_tokens`（seq0 / seq1） | 块（每条） | `free_blocks` | `num_preemptions` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 首次 `schedule()` | `[0,1]`，`is_prefill=True` | `[0,1]` | 2 / 3 | 1 | 6 | 0 |
+| 丢掉这一步（不跑 `postprocess`） | — | 仍 `[0,1]`，两条都 `RUNNING` | 2 / 3（没清） | 1 | 6 | 0 |
+| 第二次 `schedule()` | `[1,0]`，`is_prefill=True` | `[1,0]` | 2 / 3（清零后重填） | 1 | 6 | 0 |
+| `abort` 两条之后 | — | `[]` | 0 / 0 | 0 | 8 | 0 |
+
+| 臂（part B） | 注入 | 首次 `generate()` | 失败后引擎状态 | 维修函数 | 第二次 | 第三次 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `prefill_drop` | `ModelRunner.run` 第 1 次调用抛 `RuntimeError` | 抛 `RuntimeError` | waiting 0 / running 0 / free 8 | `calls=0` | `"w102 w100 w96"`（= clean） | — |
+| `decode_drop` | 第 2 次调用抛 | 抛 `RuntimeError` | 0 / 0 / 8 | `calls=0` | `"w64 w65 w78"`（= clean_w3w4） | — |
+| `orphan_abort_failed` | 第 1 次抛 + `Scheduler.abort` 首次也抛 | 抛 `RuntimeError` | 0 / **1** / **7** | `calls=1`，`requeued=[10]` | 抛 **`KeyError('10')`** | `"w41 w32 w49"`（= clean_w5w6） |
+| `decode_orphan` | 第 3 次调用（首次 decode）抛 + `abort` 首次也抛 | 抛 `RuntimeError` | 0 / **1** / **7** | `calls=1`，`requeued=[13]` | 抛 **`KeyError('13')`** | `"w63 w63 w63"`（= clean_w7w8） |
+
+**第一条：普通失败根本轮不到维修函数。** 引擎的 `except BaseException`（`llm_engine.py:239-253`）对
+`waiting + running` 逐条 `scheduler.abort`（每条包 `try/except Exception: pass`），两次注入失败后
+`state_after_failure` 全是 waiting 0 / running 0 / free 8、`num_preemptions` 0，下一次 `_requeue_unaccounted`
+扫 `running` 里带 `num_scheduled_tokens` 的 seq 扫不到任何东西，`calls=0`。docstring 的前置条件
+"调用者把这一步扔了"在引擎自己的异常路径上被回滚抢先满足了——维修函数只是**绕过 `LLMEngine` 直接驱动
+scheduler**（或回滚失败）时的兜底。
+
+**第二条：唯一实测入口是"回滚自己也失败"。** 两个 orphan 臂里 `Scheduler.abort` 的第一次调用也被注入抛异常、
+被 `except Exception: pass` 吞掉，那条 seq 就留在 running、它的块没还（free 7 而不是 8），下一次 schedule
+`calls=1`。也就是说这条维修路径的真实触发条件是 `abort` 失败，而 `abort` 失败本身是未定义行为——
+量到的是"兜底兜底"的语义，不是常规路径的性能特征。
+
+**第三条：孤儿的毒性正好一次。** 维修后 seq 被 `appendleft` 回 waiting、以 `is_prefill=True` 重新 prefill，
+`postprocess` 产出后走到 `detokenizers[seq.seq_id]`（`llm_engine.py:221`）；那张表是**每次 `generate()` 新建的**
+（`llm_engine.py:180`），孤儿不在里面，于是 `KeyError` 的键就是 seq_id（`'10'` / `'13'`）。第二次 call 抛
+`KeyError` 后它自己的 `except BaseException` 回滚这次能正常 `abort`（注入只生效一次），状态清成 0/0/8，
+第三次输出与 clean 臂逐字一致、reason 同为 `length`。所以 `llm_engine.py:239-253` 那句
+"because nothing ever dequeues it, every later call would die the same way"偏悲观：**只会死一次**，
+第二次的 rollback 顺手把孤儿收了。
+
+**第四条：维修 = `preempt` 的三件套减去抢占计数。** `scheduler.py:158-164` 的五个动作（移出 running、
+`status=WAITING`、`is_prefill=True`、`num_scheduled_tokens=0`、`deallocate`）与 `preempt`（`scheduler.py:166-172`）
+完全相同，区别只是**不 `num_preemptions += 1`**。part A 实测 `num_preemptions` 恒 0：维修不记指标，
+抢占率/吞吐报表里看不见它。
+
+**第五条：队列顺序被反转。** `waiting.appendleft(seq)` 按 running 顺序逐条左插，`[0,1]` 变 `[1,0]`，
+第二次 `schedule()` 的 `scheduled` 就是 `[1,0]`。输出正确性不受影响（两条都重新 prefill），
+但同批请求的相对次序会变——对入队顺序敏感的批处理/复现性要记一笔。
+
+**第六条：账是平的，代价是整条重 prefill。** 维修先 `deallocate`、下一轮再 `allocate`，part A 第二次
+`schedule()` 后 free 仍 6、每条仍 1 块，与第一次完全相同；`num_tokens` 没变（2 / 3），
+`num_cached_tokens` 仍是 0（part A 的 prefill 没真跑 forward，账面上从来没有 cached token）。
+所以这条路径不泄漏块、也没有让 `num_tokens` 越过已有 KV（docstring 担心的"被当成 decode 步进"没有发生），
+代价是"把已经丢弃的那一步的 prefill 全部重算"。
+
+**第七条：decode 中途的孤儿也能自愈到正确文本。** `decode_orphan` 在第一次 decode 的 forward（第 3 次调用）
+失败，此时 `num_cached_tokens > 0`、已产出 1 个 token；维修函数不看 cached、整条重新 prefill（含已生成的 token），
+第三次结果 `"w63 w63 w63"` 与 `clean_w7w8` 逐字相同。说明"整条重算"在语义上是正确的——即便它把已经算过的
+KV 全扔了、且这条 seq 的输出已经丢过一次。
+
+caveats:
+
+- 异常是**注入**的（monkeypatch `ModelRunner.run` / `Scheduler.abort`），不是真 OOM/超时/客户端断开，
+  真实触发时序可能不同；`abort` 失败被 `except Exception: pass` 吞掉这件事本身也没在日志里留痕；
+- toy 模型 + `w<id>` 词表，只有 2 条 seq、8 块，没有并发、没有 `AsyncLLMEngine`、没有 TP>1；
+- part A 是纯账目观测（不跑 forward），`num_cached_tokens` 恒 0，无法展示"丢掉的 decode 步已有 KV"的块拷贝代价；
+- `orphan_abort_failed` / `decode_orphan` 的 `KeyError` 是**未定义行为**的实测，不是承诺；
+- 只比状态/文本/ids/reason，没有量时间；重 prefill 的代价没有折算成延迟；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码；`llm_engine.py:239-253` 的注释比实测悲观一个 call，
+  属于注释该收紧（不是行为缺陷），修法留给后续有性能变量的循环。
+
+探针：`/data/home/lucasbai/dsh_output/032258/requeue/{requeue_probe.py,requeue_probe.json}`。
