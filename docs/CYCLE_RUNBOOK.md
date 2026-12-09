@@ -15436,3 +15436,87 @@ caveats:
 - 本轮是 release-safety 文档记录，未跑门禁、未改代码；第一/二/五/六条都是既有实现的行为，本轮第一次量到。
 
 探针：`/data/home/lucasbai/dsh_output/061005/eos_reason/{eos_probe.py,eos_probe.json}`。
+### 7.256 异步门面（`AsyncLLMEngine`）与同步引擎逐 token 完全一致，但 **abort / 断连的请求不计入 `stats()` 的 token 总量**（`requests` 计入、token 不计入）；abort 的终止帧 delta 为空、且粒度是一个 step
+
+§7.255 顺着 `finish_reason` 走到 eos 与 `min_tokens`，两条线索都停在同步引擎（`LLMEngine`）里。
+真正被客户端摸到的是异步门面 `AsyncLLMEngine`：它有独立的工作线程、自己的 detokenizer 副本、自己的提前停止与取消逻辑
+（`async_engine.py:_process` / `_finish` / `_abort_request`）。本轮把同一台引擎从门面外面走一遍，
+问的问题是"同步里量到的东西，异步是否也成立"，以及"abort 一个正在流式的请求到底发生什么"。
+配置：toy 模型、`max_model_len=16`、`max_num_seqs=4`、`max_num_batched_tokens=16`、block=4、`num_kvcache_blocks=0`（哨兵 → 16 块）、
+prompt `"w1 … w10"`（10 token）、greedy（`temperature=0.0`）、`ignore_eos=True`、`max_tokens=6`。
+
+| A. 六个场景（同一配置，每个场景一个独立引擎） | 帧数 | 终止帧 | 结果 |
+| --- | --- | --- | --- |
+| 同步 `LLM.generate` | — | — | `"w100 w96 w5 w5 w5 w5"` / `[100,96,5,5,5,5]` / **length** |
+| 异步单流（`request_id="r1"`，读完） | 6 | delta `" w5"`、reason length | 与同步**逐字节相同** |
+| 第 2 帧后 `await engine.abort("abort-me")` | 4 | delta **`""`**、reason **abort**、文本 `"w100 w96 w5"` | 多生成 1 个 token 才停 |
+| 第 2 帧后客户端 `break` + `aclose()` | 2（客户端只收到 2） | 无终止帧 | 引擎侧被 abort，无孤儿 |
+| `gather` 两个并发（`c1`/`c2`，`max_tokens=4`） | 4 / 4 | 都是 length | 逐请求保序、互不串味 |
+| `abort("never-existed")` 后发新请求 | 3 | length | abort 静默 no-op |
+| `shutdown()` 之后 | — | — | `generate` 抛 `RuntimeError("engine has been shut down")`，`abort` **不抛** |
+
+`parity` 块把三条独立证据对起来：`"".join(delta)` = 最终 `text` = 同步 `text`（`delta_join_equals_final` /
+`equals_sync` / `ids_equal_sync` / `reason_equal_sync` 全 True，6 帧）。单流的 usage 也是逐帧单调的：
+`11 → 12 → 13 → 14 → 15 → 16`（prompt 恒为 10）。
+
+| B. `stats()` 的计数账本（每个场景跑完、引擎仍存活时读） | requests | prompt_tokens | generation_tokens | active |
+| --- | --- | --- | --- | --- |
+| 单流（1 个正常结束） | 1 | 10 | 6 | 0 |
+| abort 臂（abort + 1 个正常结束） | **2** | **10** | **4** | 0 |
+| 断连臂（break + 1 个正常结束） | **2** | **10** | **4** | 0 |
+| 并发臂（2 个都正常结束） | 2 | 20 | 8 | 0 |
+| 未知 abort 臂（1 个正常结束） | 1 | 10 | 3 | 0 |
+
+**第一条：门面没有改写语义。** 单流的 6 个 delta 拼接、最终 `text`、`token_ids`、`finish_reason` 与同步
+`LLM.generate` **逐字节相同**（`parity` 四个布尔全 True）。也就是说 §7.251–§7.255 在同步侧量到的 token 预算、
+stop 切点、reason 折叠，从异步门面出去以后一个都没变。
+
+**第二条：两种终止帧的 delta 语义不一样。** 正常结束时终止帧的 delta 是**非空**的（`_process` 里
+`delta += detokenizer.finalize(...)`，`async_engine.py:480`），本臂第 6 帧 delta `" w5"`；
+而 abort 的终止帧 delta 是**空串**——因为终止帧不是 `_process` 造的，是 `_finish` 直接
+`CompletionOutput(index=0, text=..., token_ids=..., finish_reason=reason)`（`:400-425`），**根本没传 delta**（默认 `""`）。
+本臂 `"".join(delta)` 仍等于 `text`，但只是因为多出来的那个 token 已经在上一帧用 delta 发过了；
+客户端若写 `if out.delta:` 来判断"有没有新内容"，在 abort 帧上会以为没内容，而 `text`/`token_ids` 其实可能已经变长。
+
+**第三条：abort 不是即时的，粒度是一个 step。** 客户端在第 2 帧（2 个 token）时发 abort，最终停在 3 个 token——
+`_finish` 用的是 `detokenizer.emitted` 与 `seq.completion_token_ids` 的**当时值**，而在途的 step 已经把 token 追加进序列了，
+所以这一个 token 既进了 `text`/`token_ids`，也进了终止帧的 `usage.completion_tokens=3`。
+abort 的控制消息在 worker 循环**顶部**被 drain（`_engine_loop` 里 `_drain_control()` 在 `step()` 之前，`:291-306`），
+因此它能拦住"下一个 step"，但撤不掉"已经 step 完、还没发帧"的那一个 token。取消是"最多再生成一个 step"，不是零成本。
+
+**第四条：断连（客户端 `break`）不留孤儿。** `generate` 的 `finally` 置 `state.cancelled = True` 并往控制队列投
+`("abort", request_id)`（`:236-253`）；随后同一个引擎上的新请求拿到完整 4 帧、reason length，`active_requests` 回到 0，
+16 块全空闲。断连路径没有把序列留在解码到 `max_tokens` 的状态。
+
+**第五条：abort / 断连的请求不进 token 总量——这是本轮唯一一条缺陷类行为。** `requests` 在 `_submit` 里加
+（`async_engine.py:364`，即"被接纳"就加），而 `prompt_tokens` / `generation_tokens` 只在 `_process` 的**正常结束**分支里累加
+（`:483-484`）；`_finish`（abort/错误路径，`:400`）从头到尾没碰 `_totals`。于是 B 表第二、三行：
+**requests=2 但 prompt_tokens=10**（被 abort 的那 10 个 prompt token 蒸发），
+abort 臂连已经生成并交付给客户端的 3 个 token 也没进总量（generation_tokens=4 全部来自第二个请求）。
+第四行的并发臂两个都正常结束，20/8 完全正确——所以这不是"并发漏账"，是"非正常结束漏账"。
+用 `stats()` 算平均 prompt 长度或平均生成长度会系统性偏低，且偏低程度取决于 abort 比例。
+
+**第六条：未知 id 的 abort 是静默 no-op。** `_abort_request` 里 `state is None` 直接 `return`（`:378-380`），
+不抛、不记日志；随后同一引擎的新请求完整跑完（3 帧、length），计数 `requests=1` 也说明那个幽灵 abort 没有留下任何痕迹。
+
+**第七条：`shutdown()` 之后 `generate` 与 `abort` 的态度不对称。** `generate` 走 `_raise_if_closed()` 并对
+"关闭与入队之间"的竞态再补一次检查（`:215-231`），抛 `RuntimeError("engine has been shut down")`；
+`abort` 只调 `_raise_if_fatal()`（`:254-256`），**没有** closed 检查，所以关闭后调用它静默成功（`abort_raised: null`）。
+`is_fatal()` 在所有臂都是 False——本轮没有触发工作线程死亡的路径。
+
+**第八条：收尾干净。** 六个场景每个都 `0/0/16` 块、`kv_cache_usage 0.0`、`active_requests 0`、`is_fatal False`；
+所有引擎都在 `finally` 里 `shutdown()`，没有留下线程。
+
+caveats:
+
+- toy 模型 + `w<id>` 词表、greedy、单 prompt；真实 tokenizer 的增量解码（多字节 UTF-8 被切开）会改变 delta 的切法，
+  但第二条（`_finish` 不填 delta）与第五条（`_totals` 只在 `_process` 累加）与词表无关，是代码结构；
+- 第三条"多生成一个 token"是**观察**不是保证：它取决于 abort 消息落到 worker 队列的时间点，
+  区间是 0 到"一个 step 内能生成的 token 数"，本轮只跑了这一次；
+- 第五条只读记账，本轮按 release-safety 约定**不改代码**；`requests` 与 token 总量口径不一致是否需要修，
+  留给有代码变更额度的 cycle；
+- 没测 `_fail` / `_fail_with` 的致命路径（工作线程死亡、`_fatal` 置位后 `_fail_pending`），那需要人为制造 step 异常；
+- 没测 HTTP/OpenAI 兼容层（仓库里只有本地门面），也没量延迟与吞吐（`asyncio` 开销未测）；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码；第一/二/四/六/七条是既有行为，本轮第一次量到。
+
+探针：`/data/home/lucasbai/dsh_output/063207/async_parity/{async_probe.py,async_probe.json}`。
