@@ -12178,3 +12178,56 @@ caveats：
 4. 池子那组用合成 token id（1000..1223），不保证是合法词表里的常见 token，只用来压块数；`preemptions` 全 0。
 5. 每臂一个新引擎，RSS 跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209-§7.214），本节不报内存。
 6. 共享块的内容正确性只由"输出逐 token 相同"间接支撑，没有逐块比对 KV 张量。
+### 7.216 哈希索引只有**一个 owner**：同一步进队的两个同 prompt 请求各占一套块、后登记的那个拿走索引（0 与 2 号块同哈希、索引指向 2）；owner 被 abort 时条目**当场移交给还活着的孪生块**（→ 0），第三个请求因此能共享 0 号块（ref=2、只付一个新块）；而条目若落在空闲块上，同样的前缀就一分钱折扣都没有——1 块空闲、2 块长的请求，条目指向空闲块判 -1（拒绝），指向活块判 1（进得去）
+
+§7.215 说共享块 ref 加一、缓存块结束后仍可命中，但没碰"索引条目只有一个 owner"这件事。`_handoff_hash`
+（`block_manager.py:77-99`）和 `_retract_hash`（`:100-108`）就是为它写的，本节把它们的触发条件量出来。
+
+口径：
+
+1. 本机 32 逻辑核 / 16 物理核，`torch 2.15.0+cpu`、`set_num_threads(8)`、`set_num_interop_threads(1)`，fp32。
+2. 形状：`max_model_len=320`、`max_num_seqs=4`、`kvcache_block_size=32`、`num_kvcache_blocks=32`、
+   `max_num_batched_tokens=2048`、`enforce_eager=True`、`enable_prefix_caching=True`、`temperature=0.0` 贪心。
+3. prompt 40 token（2 块），`max_tokens=6`；用 `add_request` + 手推 `step()` 在请求活着时读块表。
+4. 两个同 prompt 请求在**同一个 `schedule()` 里**进队（一次 `add_request` 之后不 step，再 `add_request`），
+   这样两边分配块时都还没有任何哈希，走不到 `can_allocate` 的共享分支。
+
+| 时点 | 空闲块 | 索引指向 | 有哈希的块 | refs |
+| --- | --- | --- | --- | --- |
+| A 两个请求都活着 | 28 | 2 号 | 0、2（同哈希） | 0/1/2/3 全 1 |
+| B abort 掉 owner（s2） | 30 | **0 号** | 0、2 | 0:1, 1:1 |
+| C 第三个同 prompt 进队 | 29 | 0 号 | 0、2 | **0:2**, 1:1, 4:1 |
+| D 全部结束 | 32 | 0 号 | 0、2 | 空 |
+
+**第一条：同一步进队不让共享，但两份块都登记同一个哈希。** A 臂里 s1 拿 `[0, 1]`、s2 拿 `[2, 3]`，
+ref 全是 1，可 0 号与 2 号块的 `hash` 都是 7680134629294998021——`hash_blocks` 按 seq 逐个登记，
+后跑的那个把 `hash_to_block_id[h]` 覆盖成自己的块号，所以**索引只能指向一个 owner**（这里是 2 号，s2）。
+
+**第二条：owner 死掉时条目移交给活着的孪生块。** B 臂 abort s2，`deallocate` 把 2、3 号块还回空闲表
+（28 → 30），`_deallocate_block` 先调 `_handoff_hash`：2 号块是条目 owner，而 0 号块哈希相同且 `ref_count > 0`，
+于是索引改指 0 号。注意 2 号块的 `hash` 与它的 KV 都没被擦（`hash_of_block` 里 2 号还在），
+只有索引换了个 owner——这正是 `_deallocate_block` 注释里那段推理：块进空闲表后 `can_allocate` 仍会读到它的 id、
+匹配 token ids、数一个缓存块，却因为"owner 不在 `used_block_ids` 里"不给折扣。
+
+**第三条：移交的直接收益是第三个请求能共享。** C 臂再发一个同 prompt，块表是 `[0, 4]`：0 号块与幸存者共用、
+ref 从 1 变 2，只新分配 4 号块一个（空闲 30 → 29），`processed` 一步就到 40（32 缓存 + 8 新算）。
+如果索引还指着已被 abort 的 2 号块，`can_allocate` 就不会给这一块的折扣（见第四条）。
+
+**第四条：折扣的有无完全取决于 owner 是死是活。** E 臂把空闲表压到只剩 1 块，拿一个 2 块长的 prompt 问
+`can_allocate`：条目指向空闲的 0 号块时返回 -1（需要 2 块、只有 1 块 → 拒绝）；把同一个 0 号块标成 live
+（放进 `used_block_ids`）后返回 1（共享 1 块、只要 1 个新块 → 进得去）。同一个前缀、同一个空闲表，
+差别只在 `block_manager.py:158-159` 那句 `if block_id in self.used_block_ids: num_new_blocks -= 1`。
+E 臂是**故意构造**的（手动改 `used_block_ids`），不是自然调度路径，只用来单独称这一句代码的权重。
+
+**第五条：索引活到最后一个块被回收，不跟请求走。** D 臂所有请求结束后空闲 32、`used` 空，
+索引仍是 1 条、指向 0 号块，0 号与 2 号块的哈希都还在（2 号是已回收的旧 owner，条目已不在它身上）。
+`_retract_hash` 只在块被真正回收（`_allocate_block` 从空闲表取走）时才删条目，或者在有活孪生时再移交。
+
+caveats：
+
+1. E 臂手动动过 `used_block_ids` 与 `free_block_ids`，只用来说明折扣的判据；A–D 四臂是真实调度路径。
+2. 只测了"首块相同、其余不同"这一种孪生关系；多块前缀、部分块相同、以及三个以上孪生的移交顺序没量。
+3. `hash_to_block_id` 是内部字典，公共 API 看不到；A/B/C 三臂的可见输出相同（`finish_reason` 都是 `length`）。
+4. 前缀缓存关掉时本节所有机制都不存在（`hash_blocks` 直接 return、索引恒空），见 §7.215。
+5. 每臂一个新引擎，RSS 跨臂不可比（每换一个引擎涨约 2383.9 MB），本节不报内存；`preemptions` 全 0。
+6. abort 用的是 `abort_request(seq_id)`，走 `scheduler.abort`（§7.211 的路径），不是外部超时。
