@@ -14085,3 +14085,111 @@ caveats：
    `max_model_len` 预算同时耗尽的组合。
 7. 该引擎默认开启 prefix caching，本节只扫了 `stop` 参数，没有隔离缓存命中/未命中；caveat 3 里那个跨进程差异是否与缓存有关也未定位。
 8. 探针落 `/data/home/lucasbai/dsh_output/235327/stopstr/{stopstr_probe.py,stopstr_probe.json}`。
+
+### 7.240 `stop_token_ids` 走的是另一条路：id 在 `min_tokens` 窗口内被从 logits 屏蔽（窗口内画不出它，轨迹因此永久改道），`length` 判定排在 id 之前（同一个 token 在 `max_tokens=1` 下是 `length`、文本保留；在 `max_tokens=8` 下是 `stop`、文本被裁掉），而 id 的 text 裁剪会把该 token 自己的整段文本（含前导空格）一起删掉，字符串 stop 只删匹配到的那几个字符
+
+`stop_token_ids` 的语义有三处与 `stop` 字符串不同：`ModelRunner.prepare_bans`（`model_runner.py:628-646`）在
+请求还处于 `min_tokens` 窗口内时把 id 从 logits 里**屏蔽**，所以那一步根本画不出它；`Scheduler._finish_reason`
+（`scheduler.py:174-185`）先判长度上限、再判 `min_tokens`、最后才判 id；`Detokenizer.finalize`
+（`detokenizer.py:216-276`）只在 `reason in (None, "stop")` 时裁掉 id 对应的 token 文本。下面用合成小模型
+（`max_model_len=32`、贪心、8 token 基线 `ids=[102, 100, 96, 5, 5, 5, 5, 5]`、`text="w102 w100 w96 w5×5"`）逐条量。
+
+**第一条：id 命中时文本被裁掉，`token_ids` 保留那条 id。**
+
+| 臂 | `stop_token_ids` | 结果 |
+| --- | --- | --- |
+| 命中第 2 个 token | `[100]` | `ids=[102, 100]`、text **4 字符**（`"w102"`）、`stop` |
+| 命中第 1 个 token | `[102]` | `ids=[102]`、text **0 字符**、`stop` |
+| 两条 id | `[96, 100]` | `ids=[102, 100]`、text 4 字符、`stop`（先到的 100 赢，不是列表里靠前的 96） |
+| 从未出现 | `[7]` | `ids` 8 条、text 28 字符、`length` |
+
+`"w102 w100"` 被裁成 `"w102"`：裁掉的是 **`ids[:-1]` 的 decode**，不是"删掉字符串 `w100`"。
+
+**第二条：`length` 判定在 id 之前——同一个 token，两种 reason、两种文本。**
+
+| 臂 | 参数 | 结果 |
+| --- | --- | --- |
+| 长度先到 | `stop_token_ids=[102], max_tokens=1` | `ids=[102]`、text **`"w102"`**（未裁）、reason **`length`** |
+| id 先到 | `stop_token_ids=[102], max_tokens=8` | `ids=[102]`、text **`""`**（裁掉）、reason **`stop`** |
+
+同一条 id、同一段 token 序列，只因为"预算是否同时到顶"就决定了文本里有没有 `"w102"`。`finalize` 的
+`reason in (None, "stop")` 门控（`:235-241`）是这条不对称的实现点；§7.237 在停止串路径上量过同一门控的
+另一侧（`abort` 时不裁 id），本节是同一条规则的"`length` 侧"。
+
+**第三条：`min_tokens` 窗口内 id 被屏蔽，请求轨迹因此永久改道。**
+
+| 臂 | 参数 | `ids` | 结果 |
+| --- | --- | --- | --- |
+| 窗口内屏蔽后再次出现 | `[100], min_tokens=3` | `[102, 33, 33, 57, 93, 100]` | 6 条、text **20 字符**（`"w102 w33 w33 w57 w93"`）、`stop` |
+| 窗口内屏蔽后不再出现 | `[102], min_tokens=3` | `[93, 100, 96, 5, 5, 5, 5, 5]` | 8 条、text **27 字符**、`length` |
+
+基线前两个 token 是 `102, 100`；`min_tokens=3` 让前两次 draw（`n+1 < 3`）把 id 打成 `-inf`，于是
+`[100]` 那臂的开头变成 `102, 33, 33`（100 被换掉），直到第 6 个 token 才重新画出 100 并停下；`[102]` 那臂的
+第一 token 从 102 变成 93，之后 102 再没出现，请求一路跑到 `length`。也就是说：**客户端要求停的 id 如果落在
+`min_tokens` 窗口里，模型就再也不会在窗口内产生它，而屏蔽改变了贪心轨迹**——`[102]` 那臂连"停"都没发生。
+
+**第四条：id 裁剪删的是 token 的整段文本，字符串 stop 删的只是匹配到的字符。**
+
+| 臂 | 参数 | 文本 | 说明 |
+| --- | --- | --- | --- |
+| id 停 | `[100]` | `"w102"`（4 字符） | token 100 的文本是 `" w100"`（含前导空格），整段被删 |
+| 字符串先停 | `stop="w100", stop_token_ids=[5]` | `"w102 "`（5 字符） | 只删 `"w100"`，前导空格留下 |
+| id 先停 | `stop="w96", stop_token_ids=[100]` | `"w102"`（4 字符） | id 在位置 2、字符串要到位置 3，id 赢 |
+
+同样是"停在 w100"，id 路径给出 `"w102"`、字符串路径给出 `"w102 "`：差的就是 token 文本里的前导空格。
+两条路径的命中时机也不同——id 在 `_finish_reason` 里按 token 判、字符串在 detokenizer 里按字符判，谁先到谁赢。
+
+**第五条：越界 id 与 `-1` 哨兵都被接受，然后静默失效。**
+
+| 臂 | `stop_token_ids` | 结果 |
+| --- | --- | --- |
+| `-1`（本模型的 eos 哨兵） | `[-1]` | 8 条、28 字符、`length`（与无 stop 相同） |
+| 词表外 | `[999]`（vocab=128） | 8 条、28 字符、`length`（与无 stop 相同） |
+| 128 条 | `list(range(128))` | 接受 |
+| 129 条 | `list(range(129))` | `ValueError: stop_token_ids must contain at most 128 ids, got 129` |
+
+`SamplingParams` 只校验"是不是整数"（`:185-199`），不校验范围；`prepare_bans` 用
+`0 <= token_id < vocab_size` 过滤（`model_runner.py:639`），`_finish_reason` 的 `token_id in ...` 又永远
+碰不到负数，所以 `-1` 和 `999` 都是"合法但什么也不做"。本模型的 `eos` 就是 `-1` 哨兵，因此"把 eos 放进
+stop 列表"在这颗模型上等于没放。
+
+**第六条：批里一条按 id 停，另一条不受影响，块表逐项还原。**
+
+| 观测点 | 结果 |
+| --- | --- |
+| 调用前 | waiting 0 / running 0 / 空闲块 8 |
+| `"w1"` + `stop_token_ids=[100]` | `ids=[102, 100]`、text 4 字符、`stop` |
+| `"w2"`（无 stop） | 8 条、28 字符、`length` |
+| 调用后 | waiting 0 / running 0 / 空闲块 **8**、`preemptions=0` |
+| 之后健康请求 | 3 条、11 字符、`length` |
+
+**第七条：异步流不泄漏停止 id 的文本，usage 数 token 不数文本。**
+
+| 观测点 | 结果 |
+| --- | --- |
+| baseline | 8 token、28 字符、usage 2/8/10 |
+| `stop_token_ids=[100]` | text 4 字符、`token_ids` 2 条、`stop`、deltas `["w102", ""]` |
+| delta 拼接 | `"w102"` == 终态 text；**不含** `"w100"` |
+| usage | `prompt=2, completion=2, total=4`（completion 等于 `len(token_ids)`） |
+| 停止后 | 空闲块 8、waiting 0、running 0、`requests=2`、`is_fatal=False`、`active=0` |
+| 之后健康请求 | `length`、7 字符 |
+
+第二条 delta 是空串：`update` 在最后一条 token 是 stop id 时把该 token 从 `pending` 里摘掉
+（`detokenizer.py:199-206`），所以停止 token 的文本从来不会作为 delta 发出去——同一段文本在同步路径上是
+"发出去再裁掉"，在异步流上"根本没发"。
+
+caveats：
+
+1. 合成小模型 + 玩具 tokenizer（词表 128），`wN` 的 token id 恰好是 `N`，基线的 8 个 token 由贪心决定；
+   真实 Qwen3 的 id 与文本不对应，但"id 按 token 判、字符串按字符判"的差异不变。
+2. 本模型的 `eos` 是 `-1` 哨兵，所以 `ignore_eos=False` + eos 对照臂没有单独测；`-1` 那条只证明了"负数
+   在屏蔽与判定两侧都被过滤/永不命中"。
+3. `min_tokens` 窗口的边界（`n+1 < min_tokens`）以及"屏蔽导致轨迹改道"在 §7.237 量过一次（那一轮换了
+   停止串与 id 的组合），本节是从 `stop_token_ids` 的公开参数复现，两条 id 臂的 `ids` 序列与前一轮不同是
+   因为参数不同。
+4. 没测 128 条上限附近的性能影响（每步 `set(params.stop_token_ids)` 重建），也没有量时间/吞吐：本节不构成
+   perf gate。
+5. 未测 stop id 与 `max_model_len` 边界同时到顶的组合，也未测 preemption 之后的停止 id 语义。
+6. `text_eq_trimmed_decode` 字段在本节是无意义的（它拿 `ids` 全序列比），所有文本结论都直接对照
+   `decode(ids[:-1])`。
+7. 探针落 `/data/home/lucasbai/dsh_output/001803/stopid/{stopid_probe.py,stopid_probe.json}`。

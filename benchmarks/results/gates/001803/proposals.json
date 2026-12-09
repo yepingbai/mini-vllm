@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "stop_token_ids 的端到端语义（合成小模型，基线 ids=[102,100,96,5,5,5,5,5]）：（1）id 命中时 text 被裁成 decode(ids[:-1])：stop=[100] → ids=[102,100]、text 4 字符 'w102'；stop=[102] → text=''；（2）length 判定在 id 之前：同一个 id=102，max_tokens=1 给 reason=length 且 text='w102'（未裁），max_tokens=8 给 reason=stop 且 text=''；（3）min_tokens 窗口内 id 被 prepare_bans 屏蔽且永久改道：[100]+min_tokens=3 → ids=[102,33,33,57,93,100]、6 条、20 字符；[102]+min_tokens=3 → 首 token 变 93、102 再不出现、8 条跑到 length；（4）id 裁剪删整段 token 文本（含前导空格）→ 'w102'，字符串 stop 只删匹配字符 → 'w102 '，差一个空格；（5）越界 [999] 与 eos 哨兵 [-1] 都被接受但静默失效（8 条/length），128 条上限、129 条 ValueError；（6）批内一条按 id 停（2 条/4 字符）不影响另一条跑满 8 条，事后空闲块 8、preemptions=0；（7）异步流第二条 delta 为空（停止 token 的文本从未发出）、delta 拼接==text、usage completion=2=len(token_ids)、停止后 requests+1、is_fatal False、块全归还。纯文档记录，无 perf 变量，不跑门禁。",
+    "measured": true,
+    "variable": "stop_token_ids 的屏蔽窗口、reason 门控裁剪与越界 id 语义（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "stop-token-ids-ban-and-trim"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]
