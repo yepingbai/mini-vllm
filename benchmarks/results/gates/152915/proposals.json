@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "kvcache_block_size=1 边界（block_manager.py:191-199、:207-217）：块表长度恒为 num_tokens-1，每生成一个 token 新开一块（20 token prompt + 12 token 生成 = 31 块，占 80 块池子 39%）；hash_blocks 每步登记一条、跑完 31 条；同 prompt 第二个请求共享 19/20 块（refs 0-18=2、只付 1 个新块）；关缓存块表形状逐格相同、索引恒空（0 条）；块 32 对照组同 32 token 只占 1 块",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "approved",
+  "id": "block-size-1-boundary"
+ },
+ {
+  "agent": "w2",
+  "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+  "measured": false,
+  "variable": "调度顺序",
+  "verdict": "refuted",
+  "id": "prefill-insertion-itl-b1"
+ },
+ {
+  "agent": "w3",
+  "claim": "改 memcpy 路径可让 prefill 每 token 从 2.3 ms 降到 1.8 ms",
+  "measured": false,
+  "variable": "内存拷贝",
+  "verdict": "refuted",
+  "id": "linear-bandwidth-ceiling-b3"
+ },
+ {
+  "agent": "w4",
+  "claim": "allocator trim 能把跨引擎 RSS 增量 2383.9 MB 压到 1000 MB 以内",
+  "measured": false,
+  "variable": "内存分配器",
+  "verdict": "refuted",
+  "id": "allocator-trim-rss-channel-b4"
+ },
+ {
+  "agent": "w5",
+  "claim": "把 top_k/top_p 合并进同一次 softmax 前筛选，temp=1 核采样吞吐提升 3%",
+  "measured": false,
+  "variable": "采样路径",
+  "verdict": "refuted",
+  "id": "sampler-topktopp-temb1-nucleus-b5"
+ },
+ {
+  "agent": "w6",
+  "claim": "perf_index 三例比值在 1.03 附近会翻转，改 pooling 方式能稳定判据",
+  "measured": false,
+  "variable": "估计器",
+  "verdict": "refuted",
+  "id": "estimator-flip-census-b6"
+ },
+ {
+  "agent": "w7",
+  "claim": "k7 _CONTEXT 单例跨引擎泄漏可用析构重置修掉且不改调度行为",
+  "measured": false,
+  "variable": "全局上下文",
+  "verdict": "refuted",
+  "id": "context-singleton-cross-engine-k7"
+ },
+ {
+  "agent": "w8",
+  "claim": "发布版本快照可从 v011 升到 v012 而无需新门禁数据",
+  "measured": false,
+  "variable": "发布元数据",
+  "verdict": "refuted",
+  "id": "release-version-snapshot-k8"
+ }
+]

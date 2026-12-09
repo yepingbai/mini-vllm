@@ -12372,3 +12372,62 @@ caveats：
    分块预填与抢占叠加都没量。
 5. 内部状态（`ref_count`、`used_block_ids`、`hash_to_block_id`）是读出来的，可见输出没比对；同 prompt 的输出一致性见 §7.215。
 6. 每臂一个新引擎，RSS 跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209-§7.217），本节不报内存。
+### 7.219 `kvcache_block_size=1` 是最苛刻的边界：块表长度恒等于 `num_tokens - 1`，每生成一个 token 就新开一块（20 token prompt + 12 token 生成 = 31 块、占掉 80 块池子的四成），`hash_blocks` 每步都登记一条（31 条）；共享退化成"每个 token 一块"的整段前缀（20 块共享 19 块、ref 全 2），最后一 token 那块照旧不共享；关缓存时块表长得一模一样、索引恒空
+
+`_needs_new_block`（`block_manager.py:191-199`）的注释点名了 `block_size == 1`：用 `len(seq) % block_size == 1` 判"要不要新块"在 1 上永远不成立，
+块表会停在 prompt 长度，前缀缓存开着时 `hash_blocks` 会 IndexError、关着时静默覆写 KV。本节把这条边界真跑一遍，看它现在对不对、代价多大。
+
+口径：
+
+1. 本机 32 逻辑核 / 16 物理核，`torch 2.15.0+cpu`、`set_num_threads(8)`、`set_num_interop_threads(1)`，fp32。
+2. 形状：`kvcache_block_size=1`、`max_model_len=64`、`num_kvcache_blocks=80`、`max_num_seqs=4`、
+   `max_num_batched_tokens=2048`、`enforce_eager=True`、`temperature=0.0` 贪心；prompt 20 token（重复英文句）。
+3. 每步读 `block_manager`（`block_table` 长度、`num_free_blocks`、`hash_to_block_id` 条数）。
+4. 对照组 D 用同 prompt 但 `kvcache_block_size=32`（池 10 块）。
+
+| 时点 | `num_tokens` | 块表长度 | 空闲块 | 哈希条数 |
+| --- | ---: | ---: | ---: | ---: |
+| A step 0（prefill + 1 token） | 21 | 20 | 60 | 20 |
+| A step 5 | 26 | 25 | 55 | 25 |
+| A step 10 | 31 | 30 | 50 | 30 |
+| A 结束（12 token 生成完） | 32 | 31 | 80 | 31 |
+| B 第二个同 prompt 请求进队后 | 各 21 | 20 / 20 | 59 | 20 |
+| C（关缓存）step 5 | 25 | 24 | 56 | 0 |
+| D（块 32）step 0 | 21 | 1 | 9 | 0 |
+
+**第一条：块表不再"冻结"，每 token 一块。** A 组每一步 `块表长度 = num_tokens - 1`：20 token prompt 一进来就占 20 块，
+之后每生成一个 token 在下一步的 `may_append` 里多开一块。`len(seq) % 1 == 1` 这个写法在 1 上确实永远为假，
+而 `_needs_new_block` 用的是 `len(block_table) < (len(seq) - 1) // block_size + 1`，等价于"索引 `len-1` 是否已开块"，
+所以 1 上照样每步涨一块——注释里担心的两种坏结局（`hash_blocks` IndexError、静默覆写）在 A/C 两组都没出现。
+
+**第二条：`hash_blocks` 每步登记一条，索引随 token 数线性长。** A 组跑完 `n_hashes=31`，正好等于最终块数；
+每一步的条数都等于当步块表长度（20 → 31）。原因还是 `hash_blocks` 的 `start = num_cached_tokens // block_size`、
+`end = (num_cached_tokens + num_scheduled_tokens) // block_size`（`block_manager.py:207-217`）——`block_size=1` 时
+每个 token 都落在自己的块边界上，于是每个新 token 都算"新完成了一块"。
+
+**第三条：1 块/token 的池子几乎不装东西。** A 组 32 个 token 吃掉 31 块，80 块的池子（= 80 个 token 槽）被一个请求占掉
+39%；同样 32 个 token 在块 32 下只要 1 块（D 组 `块表长度=1`、池 10 块只掉 1 块）。`num_kvcache_blocks=80` 与
+`max_model_len=64` 的搭配也说明这个形状的容量是按"块数 ≥ 序列 token 数"算的，不是按字节。
+
+**第四条："最后一个块不共享"在 1 上变成"最后一个 token 不共享"。** B 组先让一个请求 prefill 完（20 块），
+再发一个完全相同的 prompt：`can_allocate` 的循环走 `num_blocks - 1 = 19` 块，19 块全部命中（refs 0-18 都是 2），
+第二个请求只新分配 1 块（空闲 60 → 59），块表 `[0..18, 20]`。整段前缀共享的比例在块 1 下是 19/20，
+在块 32 下（20 token = 1 块）是 0/1——共享粒度越细越接近"全共享"，代价是块表长度线性于 token 数。
+
+**第五条：关缓存只影响索引，不影响块表形状。** C 组（`enable_prefix_caching=False`）每一步的块表长度与 A 组逐格相同
+（21/20、22/21、…），空闲块同速下降，`hash_to_block_id` 始终 0 条；跑完 `free=80`、`used` 空。
+A 组跑完索引仍留 31 条（§7.215 的"只还块不擦 KV"），C 组 0 条。
+
+caveats：
+
+1. 只跑了 20–32 个 token 的小形状：块表 31 条、池 80 块；更长的序列（几百 token、块表几百条）没量，
+   `hash_blocks` 的 O(块数) 遍历与 `_handoff_hash` 的线性扫描在块 1 下会被放大多少，本节没有计时。
+2. `block_size=1` 下每条哈希的键仍是 64 位 xxhash + `token_ids` 复核，本节没构造碰撞；`can_allocate` 里
+   `blocks[block_id].token_ids != token_ids` 那道复核在块 1 下等价于"单 token 相同"。
+3. 注释里描述的两个坏结局（IndexError / 静默覆写）**没有被复现**，但本节也没有回退那段代码去证明"改了就会坏"——
+   只能说现行实现对 1 正常，不能说"注释描述的现象不存在于任何版本"。
+4. 池子容量的结论只对 `num_kvcache_blocks=80`、`max_model_len=64` 这个具体搭配成立；块字节数由
+   `_kv_block_bytes`（`model_runner.py`）按"每块固定槽数"算，块 1 下每块仍占同样的字节，所以内存利用率极低，
+   这一点本节只按块数记账、没有量 RSS。
+5. 每臂一个新引擎，RSS 跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209-§7.218），本节不报内存；`preemptions` 全 0。
+6. 只测贪心与单请求/双请求两种并发，`max_num_seqs=4` 但实际只用到 2；分块预填与抢占没混进来。
