@@ -13103,3 +13103,91 @@ caveats：
 5. 每臂一个新引擎（RSS 跨臂不可比，同 §7.209-§7.228）；探针落
    `/data/home/lucasbai/dsh_output/194340/flooropen/{flooropen_probe.py,flooropen_probe.json,flip_probe.py,flip_probe.json}`，
    `flooropen_probe.py` 是词表级对照 + 引擎级"这条路径存在"，`flip_probe.py` 是 reason 翻转的端到端取证。
+
+### 7.230 `min_tokens` 的 ban 是**先于 `top_k`/`top_p` 的整行赋值**，所以它不移除候选、只把排名整体下移：raw top-2 全被 ban 时 `top_k=2` 仍返回 2 个 token（raw 排名 2/3，质量按被放行 logit 归一化）；"先截断后 ban"在同一输入上会剩下 **0 个**有限项。反过来，在全 `-inf` 退化行的兜底里 `top_k`/`top_p` 完全不生效，支撑集是"未 ban 的 15 个 id"
+
+`ModelRunner.prepare_bans`（`model_runner.py:617-660`）把"这一行现在不能抽"的 id 拼成扁平 `(row, id)` 对，
+`Sampler.forward` 在**贪心短路之前**、`_apply_top_k` / `_apply_top_p` **之前**用 `index_put` 把这些位置写成 `-inf`
+（`sampler.py:126-140`）。顺序是这里唯一重要的事：ban 是"先把位置写成 `-inf`"，不是"从候选集里删掉"，
+所以后面所有算子看到的都是一行**已经被 ban 过**的 logits。词表级探针（`vocab=16`，`eos=1`，`stop=7`，
+logits 依次 `1 > 7 > 3 > 5 > 9 >` 其余 11 个并列 `-6.0`），每臂 2000 次抽样（贪心臂 1 次、`top_k=1` 臂 50 次）：
+
+**第一条：被 ban 的 argmax 让贪心下移一位，而不是报错。** 无 ban 抽 `eos`（raw 排名 0）；ban `eos` 后抽 id 7（raw 排名 1）；
+只 ban `stop`（排名 1）时 `eos` 照旧（排名 0）——ban 是逐 id 赋值，不是"从窗口起点往后连锁排除"。
+
+**第二条：`top_k` 的切点落在被 ban 的行走，所以保留集大小恒为 k，与 ban 掉几个无关。** `top_k=2` 时：
+
+| 臂 | 保留 id（raw 排名） | 观测计数 | 解析概率 |
+| --- | --- | --- | --- |
+| 无 ban | `eos`(0) / `stop`(1) | 1623 / 377 | 0.8176 / 0.1824 |
+| ban 掉 raw top-2 | id 3(2) / id 5(3) | 1626 / 374 | 0.8176 / 0.1824 |
+| `top_k=3` + ban raw top-2 | id 3(2) / id 5(3) / id 9(4) | 1529 / 388 / 83 | 0.7856 / 0.1753 / 0.0391 |
+
+前两行概率一样是巧合（相邻 logit 间距都 1.5）；第三行才是关键：**保留集不是均匀的**，质量按被放行的 logit 归一化，
+所以"ban 之后 `top_k` 仍取 k 个"不等于"补进来的是等概率的替补"。
+
+**第三条：反事实是 0 个有限项，不是少 2 个。** 同一行 logits 上做算术对照：
+`_apply_top_k(raw, 2)` 在**未 ban** 的行上保留 `{eos, stop}`，再把 ban 盖上去，剩 **0 个**有限项
+（`finite_entries_left=0`），`softmax` 得到整行 `NaN`；而实际代码因为 ban 在前，保留集是 `{3, 5}`。
+这就是 `sampler.py:126-140` 那句注释"removed BEFORE the greedy short-circuit"的实际含义：
+把 ban 放在 `top_k` 之后，一个 `top_k=2` 的请求会整行 `-inf`，只能靠退化兜底随机挑一个——那正好把 `top_k` 也一起废掉。
+
+**第四条：`top_k=1` 在被 ban 的行走上仍然确定，但落在 raw 排名 1。** ban `eos` + `top_k=1`，50 次全是 id 7——
+`top_k=1` 的语义是"取被 ban 行的最大者"，不是"取全词表最大者"。`top_p` 同理，而且**头部 token 恒被保留**
+（`_apply_top_p`：`drop = (cumsum - probs) > top_p`，头 token 的 `cumsum - probs = 0`）：
+
+| `top_p=0.45` 臂 | 保留 | 观测 |
+| --- | --- | --- |
+| 无 ban | `eos`（p=0.776 已超 0.45） | 2000/2000 |
+| ban `eos` | `stop`（p=0.780） | 2000/2000 |
+| ban `eos` + `stop` | id 3（p=0.786） | 2000/2000 |
+
+所以 `top_p` 不可能被 ban 弄成空集，它永远保留最好的**被放行** token；能弄空一行的只有 ban 本身覆盖整行。
+
+**第五条：退化兜底里 `top_k`/`top_p` 全部失效，支撑集是"有限 logits"再"去掉被 ban 的"。** 整行 `-inf` 的输入
+（合法来源是 §`test_sampler_degenerate_row_fallback` 里 `repetition_penalty=1e-40` 的 fp32 溢出）走
+`sampler.py` 的 `degenerate` 分支：`support = isfinite(scaled)` → 计数 0 → `empty` → 兜底用 `allowed = ~blocked`：
+
+| 臂（全 `-inf` 行） | 抽到的不同 id | `top_k=1` 是否被遵守 | `eos` 是否出现 |
+| --- | --- | --- | --- |
+| 无 ban，`top_k=1` | 16（每个约 50/800） | 否 | 是 |
+| ban `eos`，`top_k=1` | **15**（43–61/800） | **否** | **否** |
+| ban 全部 16 个 id | 16 | 否 | 是（最后兜底） |
+
+注意第二行：这是一个 `top_k=1` 的请求，兜底却均匀抽了 15 个 id 中的任意一个——因为 `top_k` 作用在同一行全 `-inf` 的
+logits 上，切完还是全 `-inf`，兜底不重放 `top_k`/`top_p`。这符合注释写的"fail closed inside the row's own support"，
+但代价是**这个 token 可能不在 top_k 里**；它仍然是"未被 ban 的 id"，所以 `min_tokens` 的保证（前 N 个 token 不放
+eos/stop）没有被破坏。
+
+**第六条：`prepare_bans` 的窗口与批内逐行。** 一个 8 行混合批（`vocab=16, eos=1`）：
+
+| 行 | `nct` | `min_tokens` | `ignore_eos` | `stop_token_ids` | 结果 |
+| --- | --- | --- | --- | --- | --- |
+| 0 | 0 | 3 | False | `[7]` | 出 `{1,7}` |
+| 1 | 1 | 3 | False | `[7]` | 出 `{1,7}`（`1+1 < 3`） |
+| 2 | 2 | 3 | False | `[7]` | **不出**（`2+1 >= 3`，窗口已关） |
+| 3 | 0 | 0 | False | `[7]` | **不出**（`min_tokens=0` 无窗口） |
+| 4 | 0 | 5 | True | `[]` | **不出**（`ignore_eos` 去掉 eos 后为空） |
+| 5 | 0 | 5 | False | `[7, 99, -1]` | 出 `{1,7}`（越界/`-1` 被**过滤**，不是 clamp） |
+| 6 | 0 | 5 | False | `0..15` | **不出**（`len(banned) >= vocab_size` 被跳过） |
+| 7 | 1 | 5 | False | `[7,7]` | 出 `{1,7}`（重复 id 合成一对） |
+
+扁平对实际是 `[[0,1],[0,7],[1,1],[1,7],[5,1],[5,7],[7,1],[7,7]]`，`rows=[0,1,5,7]`、`ids=[1,7]`。
+第 6 行说明**第五条的"ban 覆盖整词表"兜底在窗口路径上到不了**——`prepare_bans` 在行级就把它跳过了，
+所以采样器里那个 `fallback` 是纯防御；没有窗口的批（`nct=9/mt=3` + `mt=0`）返回 `(None, None)`，不分配张量。
+
+caveats：
+
+1. 合成词表 16、单一手写 logits；真实 `vocab_size=151936` 下的近似并列（`top_k` 的 tie-fill 分支）没有被走到——
+   本节的 `top_k` 切点都落在 5 个互异 logit 之上，11 个并列 `-6.0` 的 id 只作为"被切掉"的背景。
+2. 固定 `temperature=1.0`；`-inf / temp` 对任何 `temp > 0` 仍是 `-inf`，但 `temperature<=1e-5` 的贪心分支在
+   第四条之外没有单独扫过。
+3. 没有和 `repetition_penalty` 叠加：惩罚在 ban **之前**做（`sampler.py:126` 先 penalty 后 ban），
+   对被惩罚成 `inf` 再被 ban 成 `-inf` 的 id 应该是幂等的，本探针没有构造这一臂。
+4. `min_tokens` 的端到端行为（"前 N 个 token 里不出现 eos/stop"）由既有测试覆盖，本节只测采样器算术，
+   没有再跑引擎级对照。
+5. 抽样均走全局流（`seeds=None`），2000 次下观测与解析概率差 ≤0.003；`degen_ban_eos_topk1` 的 15 个 id
+   在 800 次里是 43–61，均匀性没有做统计检验。
+6. 探针落 `/data/home/lucasbai/dsh_output/200533/bansampler/{bansampler_probe.py,bansampler_probe.json}`；
+   `ModelRunner.prepare_bans` 用 `Stub` 伪 `self`（只提供 `config.eos/vocab_size` 与 `_to_device`）直接调用，
+   没有起引擎，所以本节不产生任何性能数字。
