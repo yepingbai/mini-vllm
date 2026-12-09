@@ -15179,3 +15179,87 @@ caveats:
   不是本轮引入的缺陷。
 
 探针：`/data/home/lucasbai/dsh_output/045946/seed_repro/{seed_probe.py,seed_probe.json}`。
+### 7.253 分块 prefill 只切"队头"、预算只算 prefill：`max_num_batched_tokens=4` 把 10 token 的 prompt 切成 4+4+2 三步，但 KV 块在第一步就按整条序列（3 块）记账；同批到达的相同 prompt 不会共享（哈希发生在 postprocess），只有后到的那条才拿到 3 块共享；`max_num_seqs` 与 token 预算是两道独立的闸门
+
+§7.252 是采样侧，本轮回到调度侧一个此前只按代码读过、没量过的机制：分块 prefill（chunked prefill）。
+`Scheduler._schedule` 的 prefill 循环（`scheduler.py:74-101`）用 `remaining = max_num_batched_tokens - num_batched_tokens`
+限制每一步排多少 token，并注释"只有队头可以被切分"。本轮用 `max_num_batched_tokens=4`、`kvcache_block_size=4`
+把这条路径逼出来，顺带量批内重复 prompt 的共享时机。
+
+| 臂（part A，`budget=4`、prompt 10 token、8 块池） | 本步排的 token | 该 seq | 池 |
+| --- | --- | --- | --- |
+| 第 1 pass | 4 | **`WAITING`**、`blocks=3`（已按整条 seq 分配）、`cached=4` | free 5 / 8 |
+| 第 2 pass | 4 | 仍 `WAITING`、`cached=8` | free 5 |
+| 第 3 pass | **2**（10−8） | `RUNNING`、`cached=10`、`is_prefill=False` | free 5 |
+| 第 4/5 pass | 1 / 1（decode） | `cached=11/12` | free 5 |
+
+| 臂（part B，`budget=4`、两条 10 token、12 块池） | 本步排的 token | a | b |
+| --- | --- | --- | --- |
+| 第 1 pass | `[4]` | `WAITING`、3 块、cached 4 | 0 块、cached 0（free 9） |
+| 第 2 pass | `[4]` | `WAITING`、cached 8 | 0 块、cached 0 |
+| 第 3 pass | **`[2, 2]`** | `RUNNING`、cached 10 | **`RUNNING`、3 块、cached 10**（free 8） |
+| 第 4–6 pass | `[1,1]` | decode | decode |
+
+| 臂（part C，真引擎 `budget=4`） | 结果 | 状态 |
+| --- | --- | --- |
+| `single`（10 token prompt + 2） | `"w100 w96"`、`length` | 0 / 0 / 8 |
+| `three_long_prompts`（同批三条） | 三条都 `"w100 w96"`，顺序保持 | 0 / 0 / 8、preemptions 0 |
+| `max_num_seqs=1`（三次单条） | 每条 `"w102 w100"` | 0 / 0 / **4**（0 哨兵 = 1×4） |
+
+| 臂（part D，20 块池、`budget=16`、`max_num_seqs=2`、16 token prompt） | 排的 token | s1 / s2 / s3 | free |
+| --- | --- | --- | --- |
+| 同批 s1+s2 第一次 pass | `[s1]` 16 | s1 4 块 cached 16；**s2 0 块 cached 0** | 16 |
+| 第二次 pass | `[s2]` **4** | s2 **4 块**（3 块共享 + 1 块新）、cached 16 | 15 |
+| 第三条 s3 到达 | `[s1,s2]` 1+1（decode） | **s3 0 块，留在 waiting**（`max_num_seqs` 已满） | 15 |
+| s1、s2 退出后 | `[s3]` **4** | s3 **4 块**（3 块共享 + 1 块新）、cached 16 | 16 |
+
+**第一条：分块 prefill 真的生效，10 token 的 prompt 被切成 4+4+2 三步。**
+`part A` 的前三次 pass 分别排 4、4、2 个 token，第三次正好补齐 `num_cached_tokens == num_tokens`，这一瞬间
+`status` 从 `WAITING` 变 `RUNNING`、`is_prefill` 变 `False`，之后每次 pass 排 1 个 token 做 decode。
+`part B` 的 `[2,2]` 更清楚：队头 a 在本 pass 用掉剩余预算的 2（补完自己），**剩下的 2 个 token 预算被新的队头 b
+用掉**——所以"只有队头能被切分"是**每一 pass** 的规则，不是"一条长 prompt 独占到底"。
+
+**第二条：KV 块在第一步就按整条序列记账，分块不省显存。** `part A` 第 1 pass 只排了 4 个 token，但
+`seq.block_table` 已经有 **3 块**、`free_blocks` 从 8 掉到 5（10 token ÷ 4 = 3 块）。原因是 prefill 循环在
+设置 `num_scheduled_tokens` 之前就调用 `block_manager.allocate(seq, num_cached_blocks)`（`scheduler.py:96-98`），
+分配的是整条序列需要的块。分块 prefill 省的是**单步激活/计算量**，不是 KV 容量——池子的大小仍然由
+"同时驻留的序列总长度"决定。
+
+**第三条：token 预算只管 prefill，decode 步不受它约束。** `part A` 的 decode、`part D` 第三 pass 的 `[1,1]`
+都在 `max_num_batched_tokens` 已经用满或超过的情形下照样排 1 token/序列：`remaining` 只在 prefill 循环里算
+（`scheduler.py:80`），decode 循环（`:103-117`）没有预算检查。这是合理的（decode 每条只 1 token），但也意味着
+`max_num_batched_tokens` 不是"单步 token 总数上限"，而只是"单步 prefill token 上限"。
+
+**第四条：`max_num_seqs` 与 token 预算是两道独立的闸门。** `part D` 第三条 s3 到达时，池子里还有 15 块空闲、
+token 预算也没被占（两条都在 decode、各 1 token），但 `max_num_seqs=2` 已经被两条运行中的序列占满
+（`num_active = len(self.running)`，`scheduler.py:73`），所以 s3 直接留在 waiting、0 块。要让位只能等
+s1/s2 退出——本轮用 abort 模拟，退出后 s3 立刻被接纳。
+
+**第五条：同批到达的相同 prompt 不会共享，只有"后到"的那条才共享。** `part D` 第一次 pass 里 s1 拿满 16 token、
+s2 连块都没分配；第二次 pass s2 才被接纳，`can_allocate` 返回 **3 块**（s1 的 4 块里最多共享 `num_blocks-1=3`
+块，末块永不共享，与 §7.250 第四条一致），于是 s2 只需要 **1 块新块**、只排 **4** 个 token（16−12）。
+原因是 `hash_blocks` 发生在 `postprocess` 里，同一步的两个 prefill 谁都没被哈希，所以"批内去重"并不存在；
+共享的前提是"前一条已经跑过至少一步 postprocess"。
+
+**第六条：真引擎在 `budget=4` 下仍能完成 10 token 的 prompt。** `part C` 的单条与同批三条都返回正确文本、
+顺序保持、池账 0/0/8、`preemptions=0`；三条同批请求并不是并行 prefill，而是被切成多个 pass 依次推进，
+对调用方不可见（`generate()` 只返回结果）。`max_num_seqs=1` 那条还顺带复核了 §7.250 的 0 哨兵公式：
+`max_num_seqs × ceil(max_model_len/block_size) = 1 × 4 = 4` 块，与 `max_num_seqs=2` 时的 8 块一致。
+
+**第七条：`Config` 会把过小的预算静默抬到 `kvcache_block_size`。** `config.py:70-72`：`max_num_batched_tokens`
+小于块大小时直接改写为块大小（注释："A single prefill chunk must be able to fill at least one block"）。
+本轮传的 4 正好等于块大小所以没有触发；传 1 会被抬成 4 而不是报错——又一个"静默修正而不是拒绝"的输入边界
+（与 §7.251 第四条的 `max_tokens` 截断同类）。
+
+caveats:
+
+- toy 模型 + `w<id>` 词表，`max_model_len=16`、块 4、池 8–20 块，边界数字只在这个尺度上成立；
+- `part A` 的 decode pass 里 `cached` 会超过 `num_tokens`（11、12 > 10）：桩 harness 不追加采样出的 token，
+  只推进 `num_cached_tokens`，这是测量脚手架的人为结果，不是被测代码的行为；
+- 没有量时间，所以"分块 prefill 的收益/代价"（激活峰值、每步开销）完全没有折算；
+- 只测单引擎同步 `generate()`，没有与抢占（§7.250 第七条的 preemption 1）叠加，也没有 `max_num_seqs` > 2 的批；
+- `hash_blocks` 的块粒度共享只在这个 4 token 块上验证；真实 BPE 的 token 边界会改变"哪些块能共享"；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码；第一条的"队头才能切"与第七条"静默抬预算"都是既有设计，
+  本轮第一次量到，不是新引入的缺陷。
+
+探针：`/data/home/lucasbai/dsh_output/052153/chunk_batch/{batch_probe.py,batch_probe.json}`。
