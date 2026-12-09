@@ -12750,3 +12750,71 @@ caveats：
    需求量，被抢的请求很可能下一步就被重新接纳，那种"抢占—重入"抖动本节没有构造。
 5. `preemptions` 增量与总步数用时只按 step 计数，没有计时（`bs=1` 每步开销很小，步数差不等于墙钟差）。
 6. 每臂一个新引擎，RSS 跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209-§7.222）。
+
+### 7.224 长的停止串只推迟**中间增量**、不推迟**判定**：`_holdback` 取全表最大长度减一，但 `_first_stop` 搜的是完整的 `_text`，命中那一步又是一次性补齐——所以给一条短停止串配一条 20 字符的哨兵，前 4 步一个字都不吐、每步恒定少 15 字符，收尾却和短串单跑一模一样（20 token、85 字符、`stop`）
+
+`detokenizer.py` 里三处对 `stop` 的处理各用各的长度口径：`_holdback = max(len(s))-1`（`:60`）、
+`_first_stop(text, floor)` 在**完整** `self._text` 上 `text.find(s, floor)` 取最小下标（`:121-123`）、
+命中后 `update` 走冻结分支直接 `_emit(self._text[:index])`（`:205-210`），**不经过 `_safe_prefix`**。
+于是"最长停止串"只该影响发射节奏，不该影响停在哪、也不该影响停得早不早。本节把这个推论量化。
+
+形状：prompt `The capital of France is`，贪心 `max_tokens=20`（`ignore_eos=True`），沿用 §7.221 的已知续写
+ids `[12095,13,576,6722,315,15344,374,21718,13,576,6722,315,17689,374,24081,13,576,6722,315,5616]`，
+解出来 90 字符 `" Paris. The capital of Italy is Rome. The capital of Spain is Madrid. The capital of China"`。
+`China` 在 85、` Italy` 在 22、`Italy` 在 23；哨兵 `SENTINEL-DO-NOT-EMIT`（20 字符）全文不出现。
+A 组把 ids 逐 token 喂 `IncrementalDetokenizer`，每步记 `len(emitted)`；B 组同一组 `stop` 走
+`LLMEngine.generate()`，比对文本与 token 数。
+
+| 停止串 | `_holdback` | 判定于第几个 token | 结果字符数 | 引擎 token 数 / reason | 文本一致 |
+| --- | --- | --- | --- | --- | --- |
+| `["China"]` | 4 | 20 | 85 | 20 / stop | 是 |
+| `["China", 哨兵]` | 19 | 20 | 85 | 20 / stop | 是 |
+| `[哨兵, "China"]` | 19 | 20 | 85 | 20 / stop | 是 |
+| `[" Italy"]` | 5 | 6 | 22 | 6 / stop | 是 |
+| `["Italy", " Italy"]` | 5 | 6 | 22 | 6 / stop | 是 |
+| `[" Italy", "Italy"]` | 5 | 6 | 22 | 6 / stop | 是 |
+| `["China", "Italy"]` | 4 | 6 | 23 | 6 / stop | 是 |
+| `["Italy", "China"]` | 4 | 6 | 23 | 6 / stop | 是 |
+
+**第一条：判定步与 `_holdback` 无关。** 前两行同样的 20 步、85 字符，`stop` 也落在同一步；把哨兵写在
+`China` 前面（第三行）逐位一模一样——`_first_stop` 用 `min(positions)`，与 `stop` 列表顺序无关，
+§7.221 里那条"列表顺序"疑虑在这里可以用同形数据关掉。
+
+**第二条：中间增量恰好少 `_holdback` 的差值。** 每步 `len(emitted)`：
+
+| n | 1 | 2 | 3 | 4 | 5 | 10 | 15 | 19 | 20 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `["China"]`（hb 4） | 2 | 3 | 7 | 15 | 18 | 37 | 64 | 80 | 85 |
+| `["China", 哨兵]`（hb 19） | 0 | 0 | 0 | 0 | 3 | 22 | 49 | 65 | 85 |
+| 差 | 2 | 3 | 7 | 15 | 15 | 15 | 15 | 15 | 0 |
+
+差在 n=1..4 不是 15 而是"整段被吞"（`19 > len(text)` 时 `_safe_prefix` 返回空串），从 n=5 起到 n=19
+恒等于 `19-4=15`，第 20 步归零。也就是说 **长停止串的代价是"流式延迟"而不是"少吐字"**：中间每步少吐的
+正好是 holdback 差值，判定那一步一次补齐（该步 delta `20` 对 `5`），最终 `emitted` 完全相同。
+`holdback` 是 `max` 而不是逐串生效，所以一条永不出现的长哨兵能拖慢**所有**增量——这是
+"`stop` 越多越慢"的真实机理（每步 `_safe_prefix` 的裁剪位置），不是判定成本。
+
+**第三条：` Italy` 与 `Italy` 差一个空格 = 差一个字符。** 第四节行（22）与第七节行（23）：`" Italy"`
+在 22、`"Italy"` 在 23，`min` 取到带空格那个，于是结果尾巴是 `...capital of`（不带空格）；只写 `"Italy"`
+时尾巴是 `...capital of `（带空格）。两种写法都"对"，但**截断点差一个字符**，而 `stop` 是调用方给的字符串，
+引擎不替它剥空白。把两个都写进列表并不能让结果变成"最干净的那个"——仍是 `min`，即 22。
+
+**第四条：长度上限与停止串撞在同一步时，长度上限输。** 第 20 个 token 正好是 `max_tokens=20` 的最后一个，
+`scheduler._finish_reason` 又是先查长度（§7.220），按理会记 `length`。实测 A 组在第 20 步 `_frozen=True`、
+`emitted=85`；`generate()` 里 `results[...]["reason"]` 写的是
+`"stop" if detokenizer.finished_by_stop else ...`（`llm_engine.py:229-231`），而 `finalize` 对**停止串**
+不看 `reason`（只有 `stop_token_ids` 那条路才用 `reason` 把关）：直接 `finalize(ids, reason="length")`
+仍然得到 85 字符、`finished_by_stop=True`，无 `stop` 的对照是 90。所以同一份 20 token 输出，带 `stop=["China"]`
+报 `stop` 且砍掉尾部 5 字符，不带就报 `length` 且全文保留——**"长度优先"这条规则只对停止 token id 生效，
+对停止字符串不生效**。
+
+caveats：
+
+1. 只有一条 20 token 的固定续写、一个 prompt；"判定步相同"是在这条轨迹上量到的，不是对所有轨迹的证明。
+2. 哨兵选 20 字符是为了让差值 15 明显；`_holdback` 是 `max(len)-1`，没有扫 1..N 各长度，也没测
+   `stop` 里带空串（`_first_stop` 用 `if s` 过滤空串，本节未构造）。
+3. 只观察 `emitted`/`delta` 长度与最终文本，没有测每步 `update` 的墙钟；"越长越慢"是裁剪位置的推论。
+4. B 组每臂一个新引擎（RSS 跨臂不可比，同 §7.209-§7.223），A 组不建引擎。
+5. `min_tokens > 0` 与长 `_holdback` 的叠加本节没跑（§7.221 只扫了单停止串的 `min_tokens`）；
+   `_floor` 与 `_holdback` 是两个独立口径，叠加后的边界仍待测。
+6. 探针落 `/data/home/lucasbai/dsh_output/171700/holdback/{holdback_probe.py,holdback_probe.json}`。
