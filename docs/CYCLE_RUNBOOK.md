@@ -13269,3 +13269,89 @@ caveats：
 5. 词表级探针 `lengthstop_probe.py` 只起 tokenizer 与 detokenizer，不起引擎；端到端 `engine_probe.py`
    每臂一个新 `LLM`（引擎级 RSS 跨臂不可比，同 §7.209-§7.230），都不产生性能数字。
 6. 探针落 `/data/home/lucasbai/dsh_output/203040/lengthstop/{lengthstop_probe.py,lengthstop_probe.json,engine_probe.py,engine_probe.json}`。
+
+### 7.232 第三个"不是 `stop`"的收尾原因 `abort`：`stop_token_ids` 的标记**照发**（44/43/47 字符），`stop=[...]` 的标记**照裁**并把 reason 翻成 `stop`；真正带 `reason="abort"` 的终态只在异步引擎存在，同步 `generate` 遇到它是 `KeyError`
+
+`Scheduler.abort`（`scheduler.py:38-48`）只做三件事：从两个队列里摘掉、`deallocate`、置
+`status=FINISHED` + `finish_reason="abort"`。它**自己不 finalize detokenizer**——终态文本由调用方写：
+
+| 调用点 | 传给 `finalize` 的 reason | 客户端最终看到的 reason |
+| --- | --- | --- |
+| `AsyncLLMEngine._abort_request` → `_finish(state,"abort")`（`async_engine.py:377-384`、`:400-432`） | `"abort"` | `abort` |
+| `_process` 里 `finished_by_stop` 抢占（`:456-460`） | 覆写成 `"stop"` | `stop` |
+| `LLM.generate` 的停止串抢占（`llm_engine.py:222-226`） | 覆写成 `"stop"` | `stop` |
+| `LLM.generate` 的异常回滚（`:186-198`、`:242-256`） | 不写 | 抛异常，无结果 |
+
+`detokenizer.py:237-263` 的 id 裁剪白名单是 `reason in (None,"stop")`，`abort` **不在**里面；`:265-274` 的
+字符串裁剪没有这个门。于是 `abort` 这个第三种收尾原因走的是**两套不同的语义**：
+
+**第一条：词表级复现，`id_abort` 与 `id_length` 逐字符相同，`string_abort` 与 `string_stop` 逐字符相同。**
+Qwen3 tokenizer、`base_text=decode(CONT_IDS[:10])` 41 字符、`N=10`：
+
+| 标记 | 无 stop 配置 + `abort` | id + `abort` | id + `stop` | id + `length` | 字符串 + `abort` | 字符串 + `stop` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `###`(14374) | 44 | **44**，`fbs=False` | 41 | 44 | **41**，`fbs=True` | 41，`fbs=True` |
+| `\n\n`(271) | 43 | **43**，`fbs=False` | 41 | 43 | **41**，`fbs=True` | 41，`fbs=True` |
+| ` Paris`(12095) | 47 | **47**，`fbs=False` | 41 | 47 | **0**，`fbs=True` | 0，`fbs=True` |
+
+也就是说：**同一次取消、同一批 token，只要标记是用 `stop_token_ids` 声明的，客户端就会看到标记原文**
+（`…The###`、`…The\n\n`、`…The Paris`）；用 `stop=[...]` 声明的则被剪掉。第三列的 0 还是 §7.231 那条
+`_first_stop` 语义（` Paris` 就是 `base_text[0]`），不是 abort 引入的新行为。
+
+**第二条：位置同样只认"尾 token"。** `id + abort` 且标记在倒数第二个（`…###` + ` .`）：`###` 42 字符
+（原样 `Rome.### .`）、`\n\n` 41 字符、` Paris` 45 字符——**一个都不裁**。§7.231 的"尾 token only"对
+`abort` 完全一样。
+
+**第三条：`eos` 在 `abort` 下也会露出来。** `stop_token_ids=[151645]` + `abort` →
+51 字符、`…The<|im_end|>`、`fbs=False`；同配置 + `stop` → 41 字符、`…Rome. The`。
+所以"`ignore_eos=False` 的请求不该把结束哨兵发出去"这条性质，在 `length` 和 `abort` 两个 reason 上都不成立。
+
+**第四条：端到端（异步）`abort` 确实存在，而且会**冲刷** `_holdback`。** 合成小模型（`prompt="w1 w2 w3"`，
+贪心基线 8 token = `[5,93,100,96,5,5,5,5]`，逐 token 文本 `w5/w93/w100/w96/…`），`abort_after k=3`：
+
+| 臂 | 流式最后一段 | 终态文本 | 终态 token 数 | 终态 reason |
+| --- | --- | --- | --- | --- |
+| `plain_abort` | 11 字符（`w5 w93 w100`） | **15 字符**（`w5 w93 w100 w96`） | 4 | **`abort`** |
+| `stop_id_race`（stop id=100） | 6 字符 | 6 字符（`w5 w93`） | 3 | **`stop`**（abort 抢输） |
+| `stop_string_race`（`stop=["w100"]`） | 3 字符 | 7 字符（`w5 w93 `） | 3 | `stop` |
+| `holdback_flush`（`stop=["__never_emitted_marker__"]`，holdback 19） | 三次全 `''` | **15 字符** | 4 | `abort` |
+
+第一行是本节的主要端到端事实：**终态文本比最后一条流式 delta 多 4 个字符**。原因是
+`IncrementalDetokenizer` 对停止串保留了 `_holdback = max(len(s))-1` 个字符不发（`:275` 附近），
+`_finish` 里的 `finalize(..., "abort")` 走 `_commit(..., final=True)` 把尾巴一次性交出去（第四行把它放大到
+19 个字符：流式三次全空，终态 15 字符）。客户端如果按"最后一条 delta 之后没有内容"来拼接，会在
+`finish_reason="abort"` 的终态上多收到一段——这在 `stop` 路径上不明显（标记被裁掉，尾巴通常是空），
+`abort` 路径上就看得见。
+
+**第五条：停止条件**不会**输给 abort——它先落地。** `stop_id_race` / `stop_string_race` 两臂都配了
+`abort_after=3`，而第 3 个 token 正好是 100：`_finish_reason`（`scheduler.py:174-185`）在 `append_token`
+之后就把 `finished/stop` 定下来了，`_process` 用 `output.finish_reason` finalize，控制面的 `abort`
+到达时 `state.finished` 已经是 True，`_abort_request` 直接 return（`:377-379`）。所以"用 abort 取消一个
+命中停止 token 的请求"得到的 reason 是 `stop` 而不是 `abort`，两臂的 id/文本也按 `stop` 裁剪（3 token、
+6/7 字符）。要拿到 `abort` 终态，取消必须发生在**停止条件尚未命中**的那一步之后。
+
+**第六条：同步 `LLM.generate` 没有 abort 出口，探针注入 abort 得到的是 `KeyError`。** 子类化 `LLM` 在
+`step()` 里对第一个存活 seq 调 `abort_request`：`abort()` 把它从 `running` 摘掉，`is_finished()` 随后为真，
+`while` 循环在 `results` 里**没有**填过这个 `seq_id`，最后一行
+`return [results[seq_id] for seq_id in order]`（`llm_engine.py:257`）抛 `KeyError: 8`。这不是新缺陷，
+而是"同步 API 的取消面根本不存在"的直接后果：
+
+- `generate()` 内部只有两处 `abort`：停止串抢占（会把 reason 覆写成 `stop`）和异常回滚（整批 raise）；
+- 其余任何 `abort` 都会让被取消的请求从结果里**消失**，而不是带 `reason="abort"` 返回；
+- 所以 `finish_reason="abort"` 对同步客户端来说是不可达的终态——文档里若写了它，只在异步路径上成立。
+
+caveats：
+
+1. Part A 用真实 Qwen3 tokenizer + 真实 `IncrementalDetokenizer`，但 `reason` 是直接传进去的字符串，
+   没有起引擎；3 个单 token 标记（`###`/`\n\n`/` Paris`）+ eos，多 token 停止串未覆盖。
+2. Part B/C 用的是**合成小模型**（临时目录里手搓 config/tokenizer），词表极小、token 76 等 piece 是为
+   "让 stop id 恰好落在第 3 步"手工挑的；它不是 Qwen，不能用于任何质量/性能结论。
+3. 两个 race 臂是时序敏感的（控制队列在每个 step 顶部 drain），每臂只观测**一次**，没有重复采样；
+   "abort 抢输"这一点由代码路径（`state.finished` 提前 return）决定，不依赖这次观测的偶然性。
+4. `holdback_flush` 臂的 19 字符 holdback 来自一个人造的 20 字符串停止串，只为放大冲刷量；真实场景
+   holdback 通常是 1-3 字符。
+5. 没有和 `min_tokens` 叠加（§7.230 的窗口 + 本节的裁剪是两条独立门），也没有测 `_abort_all`/shutdown
+   的 reason 字符串。
+6. 每个引擎臂一个新 `LLM`/`AsyncLLMEngine`，引擎级 RSS 跨臂不可比（同 §7.209-§7.231），本节**不产生**
+   任何性能数字。
+7. 探针落 `/data/home/lucasbai/dsh_output/205905/abortdetok/{abort_probe.py,abort_probe.json}`。
