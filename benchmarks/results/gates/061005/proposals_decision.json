@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "061005",
+    "id": "eos-reason-and-min-tokens-ban",
+    "note": "文档记录：eos/stop id/stop 字符串在 finish_reason 上都折叠成 stop，length 优先；min_tokens 是在抽样前把 id 的 logits 置 -inf（改写抽样结果，不只是延迟停止）；eos 的文本不被 finalize 裁剪而 stop id 会被裁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

@@ -15351,3 +15351,88 @@ caveats:
   本轮第一次量到并记录，不是新引入的缺陷。
 
 探针：`/data/home/lucasbai/dsh_output/054810/stop_strings/{stop_probe.py,stop_probe.json}`。
+### 7.255 `finish_reason` 只有 length / stop / abort 三个值，而 eos、`stop_token_ids`、`stop` 字符串全被折叠成 `stop`；`min_tokens` 不是"延迟判断"而是抽样前把 logits 置 `-inf` **改写抽样结果**；eos 与同一个 id 写成 stop id 的文本处理还不一样
+
+§7.254 量了 `stop` 字符串的切点，本轮补它旁边两个从没量过的邻居：**EOS 到底算哪一类结束**、**`min_tokens` 究竟在哪一层生效**。
+`Scheduler._finish_reason`（`scheduler.py:174-185`）的判定顺序是 `length` → `min_tokens` 窗口 → `stop_token_ids` → `eos`，
+四条分支只返回两个值；`abort` 是 `Scheduler.abort` 直接写进 `seq.finish_reason` 的第三个值（`scheduler.py:48`），
+`outputs.py:17` 的注释也只列了这三个。toy 模型 eos = token **1**。
+
+| A. 纯判定矩阵（`_finish_reason`，eos=1） | token | 结果 |
+| --- | --- | --- |
+| 默认（`ignore_eos=False`） | 1 | **stop** |
+| `ignore_eos=True` | 1 | None（继续生成） |
+| `min_tokens=3`、已完成 1 个 | 1 | None（窗口内） |
+| `min_tokens=3`、已完成 3 个 | 1 | **stop** |
+| `max_tokens=2`、已完成 2 个 | 1 | **length**（长度优先） |
+| prompt 15、已完成 1 个（`num_tokens=16`） | 1 | **length**（撞 `max_model_len`） |
+| `ignore_eos=True` + `stop_token_ids=[1]` | 1 | **stop**（id 通道独立于 eos） |
+| `stop_token_ids=[100]` | 100 | **stop** |
+| `stop_token_ids=[100]`、`min_tokens=3`、已完成 1 个 | 100 | None |
+| prompt 15、`max_tokens=5`、已完成 1 个 | 100 | **length**（`length_limit=1`） |
+
+| B. 真引擎（temperature=1.0、seed=6，eos 落在第 6 个 token） | ids | 文本 | reason |
+| --- | --- | --- | --- |
+| `ignore_eos=True` | 8 个，含 1 | `"w91 w123 w57 w74 w42 w43"` | length |
+| `ignore_eos=False` | `[…,1]` 6 个 | `"w91 w123 w57 w74 w42"` | **stop** |
+| `stop_token_ids=[1]` | 同上 6 个 | 同上 | **stop**（与 eos 逐字节相同） |
+| `ignore_eos=False`、`skip_special_tokens=False` | 6 个 | `"…w42 <eos>"` | stop |
+| `stop_token_ids=[1]`、`skip_special_tokens=False` | 6 个 | `"…w42"` | stop（**被裁掉**） |
+| `ignore_eos=True`、`min_tokens=8` | 与第一行完全相同 | 同第一行 | length |
+| `ignore_eos=False`、`min_tokens=8` | `[…,42,**75**,77,0]` | `"…w42 w75 w77"` | length（**eos 被 ban 后换了 token**） |
+| `ignore_eos=False`、`min_tokens=4` | 同第二行 | 同第二行 | stop（eos 在窗口外） |
+
+| C. greedy + `min_tokens`（一臂就够看出改写） | ids | reason |
+| --- | --- | --- |
+| 无 stop | `[102,100,96,5]` | length |
+| `min_tokens=3`（只 ban eos） | `[102,100,96,5]`（不变） | length |
+| `stop_token_ids=[100]` | `[102,100]` | stop |
+| `stop_token_ids=[100]` + `min_tokens=3` | **`[102,33,33,57]`** | length |
+
+**第一条：`reason` 折叠三种"正常结束"。** 模型自己吐 eos、命中 `stop_token_ids`、命中 `stop` 字符串（§7.254）
+三条路径在 `finish_reason` 上都是 `stop`；能拿到的信息只有 `length`（撞长度上限）、`stop`（"以某种方式停止"）、
+`abort`（被取消）。第一张表与第二张表里 eos 与 `stop_token_ids=[1]` 的 ids、文本、reason **逐字节相同**，
+客户端无法区分"模型自然说完"与"被 stop 截断"——要区分只能自己解 token。
+
+**第二条：长度优先于 eos。** `_finish_reason` 先算 `length_limit = min(max_tokens, max_model_len - num_prompt_tokens)`
+（`:176`），已完成数达到它就返回 `length`，**即使这个 token 正是 eos**。矩阵里 `max_tokens=2` 与
+`prompt 15 / max_model_len 16` 两臂都是 `length`；后者还说明 `max_model_len` 会独立于 `max_tokens` 生效
+（`max_tokens=5` 但 `length_limit=1`）。
+
+**第三条：`ignore_eos` 与 `stop_token_ids` 是两条独立通道。** `ignore_eos=True` 只关掉 eos 分支（矩阵第二行 None），
+把同一个 id 写进 `stop_token_ids` 仍然返回 `stop`（第七行）——所以"忽略 eos"不等于"忽略这个 token"。
+
+**第四条：`min_tokens` 在抽样前就改写分布。** 这是本轮最实质的一条。`ModelRunner.prepare_bans`
+（`model_runner.py:619-647`）在窗口内把 eos/`stop_token_ids` 的 logits 置 `-inf`，所以被 ban 的 id **根本不会被抽到**，
+而不是"抽到了再丢掉"。C 表最直接：greedy 下 `100` 是第二步的最优，`min_tokens=3` + `stop_token_ids=[100]` 把它 ban 掉后
+抽到次优 `33`，而 `33` 又改变了后续（`[102,33,33,57]`）——**同一请求加一个 `min_tokens` 会得到一条完全不同的文本**，
+不只是"多生成几个 token 再停"。B 表的第七行是同一个现象在 eos 上：seed=6 的第 6 个 token 本应是 eos，被 ban 后变成 75、再变成 77。
+
+**第五条：eos 的文本与 stop id 的文本处理不对称。** `skip_special_tokens=True`（默认）时两者都看不到，
+但把它关掉就不一样：eos 结束时文本是 `"…w42 <eos>"`（eos 的 token 文本留在 completion 里），
+而同一个 token 写成 `stop_token_ids=[1]` 时被 `finalize` 的 id 裁剪去掉（`detokenizer.py:236-240`），文本是 `"…w42"`。
+ids 与 reason 完全一致，只有文本不同——因为 `finalize` 只认识 `stop_token_ids`，不认识 `config.eos`。
+
+**第六条：`min_tokens` 对 eos 的 ban 依赖 `ignore_eos`。** `prepare_bans` 只在 `not params.ignore_eos` 时把 eos
+加进 banned 集合（`model_runner.py:635-636`）；所以 `ignore_eos=True` + `min_tokens=8` 的 ids 与不设 `min_tokens`
+**完全相同**（B 表第六行 vs 第一行）——此时"窗口保护"对 eos 形同虚设，只有 stop id 仍被 ban。
+
+**第七条：两处窗口判定差一但语义对齐。** `prepare_bans` 用 `num_completion_tokens + 1 >= min_tokens`（抽样前，
+banned 的是"将要生成的第 n+1 个"），`_finish_reason` 用 `num_completion_tokens < min_tokens`（追加后），
+两边都落在同一个窗口上：矩阵里 `min_tokens=3`、已完成 1 → None，已完成 3 → stop。
+
+**第八条：收尾干净。** 所有引擎臂跑完 `0/0/16` 块、`is_fatal False`；seed 搜索在 0–6 内命中（seed=6 的第 6 个 token 是 eos），
+每次 `generate` 都返回正常结果，没有把引擎留在坏状态。
+
+caveats:
+
+- toy 模型 + `w<id>` 词表，eos 是 `<eos>` = id 1；真实 tokenizer 的 eos 文本形态（`<|im_end|>` 等）不同，
+  但第五条的机制（`finalize` 只认识 `stop_token_ids`）与词表无关；
+- `skip_special_tokens` 是 `SamplingParams` 的字段（默认 True），本轮把它关掉只是为了**看见**差异，默认配置下客户端看不到；
+- seed 搜索只到 6，且只用一个 prompt；换 prompt/模型时 eos 出现的位置会变，第四条的"换成哪个 token"不可外推；
+- greedy 臂只用一个 `stop_token_ids=[100]`，没有测多个 id 同时被 ban 的交互；
+- 没有量时间与吞吐（`prepare_bans` 的 per-step 成本在 `sampling_params.py` 注释里有 85ms/step@1e6 的历史测量，本轮未复测）；
+- async 引擎（`async_engine.py`）的 abort → `_finish(state, "abort")` 路径本轮只读代码、未跑；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码；第一/二/五/六条都是既有实现的行为，本轮第一次量到。
+
+探针：`/data/home/lucasbai/dsh_output/061005/eos_reason/{eos_probe.py,eos_probe.json}`。
