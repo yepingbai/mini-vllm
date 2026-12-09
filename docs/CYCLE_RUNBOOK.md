@@ -13956,3 +13956,132 @@ caveats：
    `model_runner` 实际分配出多少块；`-1`/`0` 在 CPU 上的定容分支本节没跑。
 7. 异步臂每个引擎新建；超长拒绝与健康请求在同一个引擎内先后执行，未测"拒绝与在飞请求并发"。
 8. 探针落 `/data/home/lucasbai/dsh_output/232533/maxlen/{maxlen_probe.py,maxlen_probe.json}`。
+
+### 7.239 `stop` 字符串的三层语义：空串在**校验层**就被丢掉（不是"命中 0 位置"），空白符是**内容**并占用 4 条上限，`min_tokens` 的字符 floor 会把窗口内出现的 stop 串**静默跳过**、请求继续跑到下一次出现——客户端拿到的文本里就含着它想停的那个串，而字符切点落在 token 中间时返回文本还会以 stop 串的一个前缀结尾
+
+`stop` 从 wire 到文本要过三道关：`SamplingParams.__post_init__`（`sampling_params.py:148-210`）做类型校验、
+空串过滤和 4 条上限；`Detokenizer._first_stop`（`detokenizer.py:121-123`）在**已累计文本**里找最小命中位置，
+起点被 `min_tokens` 的字符 floor 顶住；`LLMEngine.generate`（`llm_engine.py:224-231`）把"detokenizer 看到 stop"
+翻译成 `scheduler.abort(seq)` 但对客户端报 `stop`。下面用合成小模型（`max_model_len=32`、贪心、
+`ignore_eos=True`、16 token 基线文本 `T`）逐层量。
+
+**第一条：空 stop 串在校验层被过滤掉，行为与"没有 stop"逐字段相同。**
+
+| 输入 | `params.stop` | 端到端结果 |
+| --- | --- | --- |
+| `stop=""` | `[]` | 58 字符、16 token、`length`（与 baseline 相同） |
+| `stop=[""]` | `[]` | 同上 |
+| `stop=["", "ZZZ"]` | `["ZZZ"]` | 同上（`ZZZ` 从未出现） |
+| `stop="ZZZ"` | `["ZZZ"]` | 同上，`length` |
+| `stop=" "` | `[" "]` | **4 字符**（`"w102"`）、2 token、`stop`、命中 idx=4 |
+| `stop=[" ", "\t", "\n"]` | 3 条 | 同上（`max_stop_len=1`） |
+
+`sampling_params.py:172-173` 的 `self.stop = [s for s in (self.stop or []) if s]` 是主防线，`_first_stop` 里
+`for s in self.stop if s`（`:122`）是同一约定的第二道。所以空串**不会**变成"在 offset 0 立即命中"——那正是
+注释里点名要避免的行为。空白符不同：`" "` 是 truthy，被当作真实内容保留，`max_stop_len` 因此是 1。
+
+**第二条：4 条上限在过滤**之后**检查，于是"空串免费、空白符收费"。**
+
+| 输入 | 结果 |
+| --- | --- |
+| 5 条空串 `[""]*5` | 接受，`stop == []` |
+| 4 条空白 | 接受，保留 4 条 |
+| 5 条空白 `[" "]*5` | `ValueError: stop must contain at most 4 sequences, got 5` |
+| 4 条真实 + 2 条空串 | 接受，保留 4 条 |
+| 5 条真实 + 1 条空串 | `ValueError: ... got 5` |
+| `stop=("w5", "w6")`（tuple） | 接受并规格化成 list |
+
+**第三条：类型错误被指名成 `ValueError`，不会漏到 detokenizer 的 `len(s)` 上。**
+
+| 输入 | 报错 |
+| --- | --- |
+| `stop=5` | `stop must be a string or a list of strings, got int` |
+| `stop=[b"w5"]` | `stop entries must be strings, got bytes` |
+| `stop=[None]` | `stop entries must be strings, got NoneType` |
+| `stop_token_ids=[True]` | `stop_token_ids entries must be integers, got True (bool)` |
+| `stop_token_ids=[1.9]` | `... got 1.9 (float)` |
+| `stop_token_ids=["7"]` | `... got '7' (str)` |
+
+这正是 `sampling_params.py:148-199` 注释描述的那条防线：`bool`/`float`/`str` 若被 `int()` 静默转换，请求里
+"要停的 id"和调度器比较的 id 就不是同一个；而 `bytes`/`None` 若漏进去，会在 `IncrementalDetokenizer.__init__`
+的 `len(s)` 处抛非 `ValueError`，把整个 worker 线程钉死。
+
+**第四条：命中位置是字符级，token 序列是 token 级——两者可以不一致。**
+
+| 臂 | `stop` | 结果 |
+| --- | --- | --- |
+| 跨 token | `"w100 w96 "`（跨 3 个 token） | text **5 字符**（`"w102 "`）、**4 token**、`stop`、idx=5 |
+| 单 token 内 | `" "` | text 4 字符、2 token、idx=4 |
+| 尾部 | `" w97"` | text 54 字符、16 token、idx=54 |
+| 起点 0 | `"w"` | text **0 字符**、**1 token**、`stop`、idx=0 |
+| 重复条目 | `["w100 w96 ", "w100 w96 "]` | 与单条逐字段相同 |
+| 4 条并存 | `[T[2:4], T[6:9], T[10:12], T[14:16]]` | text **2 字符**（`"w1"`）、1 token、idx=2 |
+| 从未出现 | `"ZZZ"` | 58 字符、16 token、`length` |
+
+跨 token 那行是核心不对称：文本按字符切在 5，但 `token_ids` 有 4 条（第 4 条 token 的文本被整段裁掉，token 本身
+仍在结果里）。`text` 是字符级前缀，`token_ids` 是 token 级完整序列——异步 `usage.completion_tokens` 数的是后者
+（见第八条）。4 条并存取的是**最小命中位置**（`_first_stop` 的 `min(positions)`），重复条目不影响结果。
+
+**第五条：`min_tokens` 的字符 floor 会把窗口内的 stop 匹配静默跳过。**
+
+| 臂 | `stop` | `min_tokens` | floor（字符） | 首次命中 | 实际命中 | 结果 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 无 floor | `"02 "` | 0 | 0 | 2 | 2 | text 2 字符（`"w1"`）、2 token、`stop` |
+| 有 floor | `"02 "` | 5 | 19 | 2（跳过） | 43 | text **43 字符**、14 token、`stop` |
+| 无 floor | `"w102"` | 0 | 0 | 0 | 0 | text **0 字符**、1 token、`stop` |
+| 有 floor | `"w102"` | 3 | 13 | 0（跳过） | 41 | text **41 字符**，且**以 `"w102"` 开头** |
+| 命中在 floor 后 | `"w9"` | 2 | 9 | 10 | 10 | text 10 字符（`"w102 w100 "`）、3 token |
+
+floor 是 `decode(token_ids[:min_tokens])` 与累计文本的**公共前缀**长度（`detokenizer.py:90-119`），它只保护
+`min_tokens` 窗口内的字符不被 stop 截断——副作用是：请求里要求停的那个串如果第一次出现在窗口内，就**永远不被
+honour**，请求继续生成到它的下一次出现。`"w102"` + `min_tokens=3` 那行最刺眼：返回文本的第一段就是 `"w102"`，
+`finish_reason` 仍是 `stop`，没有任何告警；客户端无法从结果里看出"它想在第一个 `w102` 停"。
+
+**第六条：字符切点可以落在 token 中间，返回文本会以 stop 串的一部分结尾。**
+`"02 "` + `min_tokens=5` 的 43 字符串以 `"w1"` 结尾——那正是第二次出现的 `"w102"` 的前两个字符：`text[:idx]`
+保留命中点之前的全部字符，而 `idx=43` 落在 `"w102"` 的第二个字符之后。也就是说"文本里不含 stop 串"这个
+直觉只在命中点恰好落在 token 边界时成立。
+
+**第七条：批里一条因 stop 中止，另一条不受影响，事后块表逐项还原。**
+
+| 观测点 | 结果 |
+| --- | --- |
+| 调用前 | waiting 0 / running 0 / 空闲块 8 |
+| prompt `"w1"` + `stop="2 w"` | text **3 字符**（`"w10"`）、2 token、`stop` |
+| prompt `"w2"`（无 stop） | 16 token、`length`（未被拖慢或截断） |
+| 调用后 | waiting 0 / running 0 / 空闲块 **8**、`preemptions=0` |
+| 之后一条健康请求 | 3 token、`length` |
+
+引擎在 `llm_engine.py:224-228` 调的是 `self.scheduler.abort(seq)`——调度器侧 `seq.finish_reason` 会是
+`"abort"`（`scheduler.py:44-52`）——但下一行 `output.finish_reason = "stop"` 覆盖了对外结论，`results` 里写
+`"stop"`。块在 abort 里归还，所以批里剩下的序列照常跑完。
+
+**第八条：异步流的 delta 拼接等于终态文本，usage 数的是 token 不是字符。**
+
+| 观测点 | 结果 |
+| --- | --- |
+| baseline（无 stop） | 58 字符、16 token、usage 2/16/18 |
+| `stop="2 w"` | text **3 字符**（`"w10"`）、`token_ids` 2 条、`stop`、delta 拼接 3 字符 == text |
+| usage | `prompt=2, completion=2, total=4`（completion 等于 `len(token_ids)`，不是文本字符数） |
+| 停止后 | 空闲块 8、waiting 0、running 0、`requests` +1、`is_fatal=False`、`active=0` |
+| 之后健康请求 | `length`、7 字符 |
+
+所以"文本被裁剪"不减少计费 token：`"w10"` 只有 3 个字符，但产出过 `w102`、`w100` 两条 token，usage 记 2。
+
+caveats：
+
+1. 合成小模型 + 玩具 tokenizer（词表 128、每个 `wN` 恰 1 token），`ignore_eos=True` 保证基线文本长度固定为
+   16 token / 58 字符；真实 Qwen3 tokenizer 下"58 字符"对应的 token 数不同，"字符切点 vs token 边界"的具体
+   偏移也不同。
+2. 玩具词表的整序列 `decode` 与增量文本不完全一致（整序列 decode 里有一个 `<unk>`），所以 baseline 的
+   `text == decode(token_ids)` 为 false；本节所有结论都分别用 `text` 与 `token_ids` 两个独立量表述，没有依赖
+   这个等式。
+3. 同一进程内按固定顺序重复跑 3 次，结果逐字段一致；但把 `min_tokens` 那一条单独放进一个干净进程跑，得到
+   13 token / 42 字符（探针内是 14 / 43）——说明贪心在这颗玩具模型上**跨进程不保证逐 token 可复现**。因此
+   表中的具体字符数只在本节记录的执行顺序下有效，"跳过窗口内命中"这条机制不受影响。
+4. `stop` 与 `stop_token_ids` 同时给出的优先级本节没测（§7.237 只量了 `finalize` 对 stop id 的 reason 门控）。
+5. 没有量时间/吞吐：本节不产生性能数字，也不构成 perf gate。
+6. 未测含 `U+FFFD`/多字节字符的 stop 串与 `_safe_prefix` holdback 的交互；也未测 `stop` 命中与
+   `max_model_len` 预算同时耗尽的组合。
+7. 该引擎默认开启 prefix caching，本节只扫了 `stop` 参数，没有隔离缓存命中/未命中；caveat 3 里那个跨进程差异是否与缓存有关也未定位。
+8. 探针落 `/data/home/lucasbai/dsh_output/235327/stopstr/{stopstr_probe.py,stopstr_probe.json}`。
