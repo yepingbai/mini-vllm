@@ -14912,3 +14912,101 @@ caveats:
   不是本轮引入的缺陷，只是第一次被量到。
 
 探针：`/data/home/lucasbai/dsh_output/034629/abort_semantics/{abort_probe.py,abort_probe.json}`。
+### 7.250 KV 池的容量边界是"启动即拒"，不是"运行时失败"：下界由 `Config` 用 `ceil(max_model_len/block_size)` 挡住，`0`/`-1` 是两种不同的自动定容，调度器里那条 `RuntimeError("KV cache is too small…")` 只有绕过校验才够得着；顺带量到 scheduler-only 探针的 `Sequence.block_size` 陷阱
+
+前几轮一直在"池子够用"的前提下量调度（§7.248 的 requeue、§7.249 的 abort 都只用到 2–8 块、8 块池）。
+本轮反过来问：**池子开小了会怎样**——是启动时被拦，还是跑到一半炸？分三层量：
+part A 只构造 `Config`（不建引擎）看拒绝消息；part B 用"刚好等于下界"的 4 块池跑调度器；
+part C 用 `num_kvcache_blocks=0` 这个自动定容哨兵建真引擎，再补一个"装不下两条满长请求"的 5 块池。
+结论：**下界是构造期校验，运行时那条防御分支在合法配置下不可达**；容量不足在合法范围内退化为
+"等待/抢占"，输出与错误语义都不变——只有 `Sequence.block_size` 没发布的探针会自己造出一个假失败。
+
+| 臂（part A，只构造 `Config`，`max_model_len=16`、`kvcache_block_size=4`、下界 4 块） | 结果 |
+| --- | --- |
+| `pool_2_of_4` | `ValueError: num_kvcache_blocks=2 cannot hold a single sequence of max_model_len=16 tokens at kvcache_block_size=4 (needs at least 4 blocks): raise num_kvcache_blocks to >= 4 or lower max_model_len` |
+| `pool_3_of_4` | 同上，只是 `=3` |
+| `pool_0_exact` | 通过；`num_kvcache_blocks` 保持 `0`（哨兵在 `ModelRunner.__init__` 里才解析） |
+| `max_model_len_0` | `ValueError: max_model_len must be positive, got 0` |
+| `max_num_seqs_0` | `ValueError: max_num_seqs must be positive, got 0`（先于块下界报出） |
+| `blocks_negative_2` | `ValueError: num_kvcache_blocks must be -1 or >= 0, got -2` |
+
+| 臂（part B，调度器，4 块池 = 下界） | 调度结果 | 池账 | 该 seq |
+| --- | --- | --- | --- |
+| `pool_full_blocks_arrival` 第一条满长（16 token） | `[0]` prefill | free 0 / 4，usage 1.0 | `num_blocks=4`、`blocks=4`、`num_scheduled_tokens=16` |
+| 同上，随后再排一次 | `[0]` decode（无异常） | free 0 | — |
+| 同上，新到一条 10 token | 该条留在 waiting，`blocks=0` | free 0，preemptions 0 | `WAITING`，`num_blocks=3` |
+| `twin_8_over_8`（8 token 复用缓存过的 8 token） | `[3]` prefill | free 2 / 4，usage 0.5 | `num_blocks=2`、`num_cached_tokens=4`、`num_scheduled_tokens=4` |
+| `prefix_9_over_8`（9 token 复用同一前缀） | `[5]` prefill | free 1 / 4，usage 0.75 | `num_blocks=3`、`num_cached_tokens=8`、`num_scheduled_tokens=1` |
+| `defensive_error_bypass`（校验后把池改成 2） | **`RuntimeError: KV cache is too small to run a single sequence: 2 total blocks x 4 tokens, sequence 6 needs 3 blocks (raise num_kvcache_blocks or lower max_model_len)`** | free 2 / 2，usage 0.0 | 留在 `WAITING`、`blocks=0` |
+| `abort_still_waiting`（池满时 abort 一个从未分块的等待者） | — | abort 前 free 0 → abort 后 **free 0** | `FINISHED` / `abort`，块 0 |
+
+| 臂（part C，真引擎，`num_kvcache_blocks=0`，`max_model_len=16`、`max_num_seqs=2`） | 输出 | 之后状态 |
+| --- | --- | --- |
+| `clean` `"w1 w2"` | `"w102 w100 w96"`，`length` | 0 / 0 / **8 块**（0 哨兵解析成 8，不是 4） |
+| `exact_fill` 10 token prompt + `max_tokens=6`（正好 16 = `max_model_len`） | `"w100 w96 w5 w5 w5 w5"`，`length` | 0 / 0 / 8，preemptions 0（最后一步用满池，长度结束后仍完整归还） |
+| `batch_of_two` 两条同样的 10+6 | 两条文本逐字相同，`length`/`length` | 0 / 0 / 8，preemptions 0（8 块恰好装下 4+4） |
+| `tight_pool` 换 5 块池跑同一对请求 | 两条文本仍逐字相同，`length`/`length` | 0 / 0 / 5，**preemptions 1**；之后 `"w102 w100 w96"` ✓ |
+
+**第一条：容量下界是构造期硬校验，报错信息把三个量都点名了。** `2` 与 `3` 两个臂都在 `Config.__post_init__`
+里被拒（`config.py:97-107`），消息里带着 `num_kvcache_blocks`、`max_model_len`、`kvcache_block_size` 与算出的
+`needs at least 4 blocks`，并直接给出两条出路（抬块数或降 `max_model_len`）。也就是说**"池子小于一条满长序列"
+这个状态在 API 层不可表示**，不会拖到第一次 `schedule()` 才炸。
+
+**第二条：两个哨兵不是"最小值"，语义不同。** `num_kvcache_blocks=0` 表示"按 `max_model_len` 精确开池"，
+实测在 `max_model_len=16`、`block_size=4`、`max_num_seqs=2` 下解析成 **8 块**——正好是
+`max_num_seqs × ceil(max_model_len/block_size)`，即"每条序列都能满长驻留"的容量，而不是单条序列的下界 4。
+`-1` 表示按可用显存估算，本轮没有实测（CPU 上会开出上千块，量它没有意义，只读代码：解析同样发生在
+`ModelRunner.__init__`，`Config` 里两个哨兵都原样保留）。
+
+**第三条：合法范围内的"装不下"是等待，不是错误。** 满长序列占满 4 块后，新到的 10 token 请求留在 `waiting`、
+`block_table` 为空、`num_scheduled_tokens=0`，`schedule()` 只返回正在 decode 的那条，既不抛也不抢占
+（`num_preemptions` 仍 0）。`scheduler.py:110-127` 的 prefill 侧 `break` 是背压，不是失败路径。
+
+**第四条：前缀复用省的是"整块"，而且末块永不共享。** 8 token 的孪生请求只共享 1 块（`num_cached_tokens=4`、
+只需再排 4 token、共 2 块、free 2）；9 token 对同一 8 token 前缀共享 2 块（`num_cached_tokens=8`、再排 1 token、
+共 3 块、free 1）。这与 `BlockManager.can_allocate`（`block_manager.py:141-162`）里
+"最多共享 `num_blocks-1` 块"的实现一致：末块可能还在被追加填充，共享它会让两条序列写同一块。
+
+**第五条：运行时那条 `RuntimeError` 只有绕过校验才够得着，而且它本身是干净的。**
+把已经通过校验的 `Config` 事后改成 2 块，`Scheduler.__init__` 照单全收，第一次 `schedule()` 才抛
+`KV cache is too small to run a single sequence: …`；抛之前池子一块没动（free 2 / 2、usage 0.0），
+请求留在 waiting。也就是说这条分支是**防御性断言**而不是正常容量路径，它把"配置非法"变成"首步显式失败"
+而不是越界写——但它对调用方是 `RuntimeError` 而非 `ValueError`，语义上属于内部不变量被破坏。
+
+**第六条：`num_kvcache_blocks=0` 的引擎能把池子用到最后一格而不出错。** 10 token prompt + 6 token 生成长度
+正好 16 = `max_model_len`，最后一步需要第 4 块，`length` 结束之后 8 块全部归还（0/0/8、preemptions 0）。
+同批两条同样的满长请求在 8 块池里恰好 4+4 住下，也不触发抢占。
+
+**第七条：池子比"两条满长"小一点时，退化形式是抢占，不是失败。** 5 块池里同一对请求仍然逐字返回正确文本，
+但中途记了 **1 次抢占**：两条 prompt 相同，前缀复用让第二条在第一条还没跑完时就挤进了 1 块的空间，
+随后双方都要第 4 块、free 只剩 1，decode 侧的 `while not can_append` 把队尾那条抢占掉，等第一条结束后再放回。
+对调用方这就是"慢一点"，没有任何错误或文本差异——`num_preemptions` 是唯一可见的痕迹（§7.248 已确认它不计 requeue）。
+
+**第八条：`Sequence.block_size` 是 scheduler-only 探针的隐形陷阱，本轮第一次把它量出来。**
+`Sequence.__init__` 把块大小从**类属性**抄进实例（`sequence.py:31-67`，类默认 256），而发布真实值的地方只有
+`LLMEngine.__init__`（`llm_engine.py:38`）与 `ModelRunner.__init__`（`model_runner.py:74`）。不建引擎、
+直接 `Scheduler(cfg)` + 手搓 `Sequence` 的探针因此会得到 `block_size=256` 的序列配 `block_size=4` 的
+`BlockManager`：10 token 的序列 `num_blocks` 算成 **1**（正确是 3），调度器照单分配 1 块（配额被低估），
+直到 `postprocess` 里的 `hash_blocks` 在 `block_manager.py:217` 抛 `IndexError: list index out of range`。
+本轮的 `geometry_mismatch` 臂把这个假失败复现了一遍（`stale_num_blocks=1`，`published_num_blocks=3`），
+正式臂则统一在文件头调用 `Sequence.set_block_size(cfg.kvcache_block_size)`。
+
+**第九条：把 §7.248/§7.249 的调度器臂在正确几何下重跑，结论不变。**
+`recheck_requeue`：两条 2/3 token 序列先排成 `[8,9]`（各 1 块、free 2），未 postprocess 再排一次被
+`_requeue_unaccounted` 倒序成 `[9,8]`、仍 free 2、`num_preemptions` 仍 0——与 §7.248 逐项一致。
+`recheck_abort`：abort 已分块者恰好归还其块（free 2→3→4），`num_scheduled_tokens=3`/`is_prefill=True` 的残留
+照旧，重复 abort 是 no-op；池满时 abort 一个从未分块的等待者 `free` 前后都是 0（`abort_still_waiting`）。
+需要说明的是 §7.248 用的是 2/3 token 序列，在 256 与 4 两种几何下都只占 1 块，所以它当时引用的
+块数/free 值不受这个陷阱影响；受影响的是"块数"这类需要换算的量，本轮起统一显式发布。
+
+caveats:
+
+- toy 模型 + `w<id>` 词表，池子只有 4/5/8 块、最多 2 条序列，没有并发批、没有 TP>1；
+- `-1`（按可用内存定容）没有实测，只读代码；CPU 上它会开出上千块，量不出边界行为；
+- `tight_pool` 的"1 次抢占"是从 `num_preemptions` 与池账反推的路径，没有逐步打印调度决策；
+- part A 只验证构造期消息，没有验证 `LLM(...)` 把这些 `ValueError` 原样透出（引擎层会包一层，未测）；
+- 只比状态/文本/ids/reason/块账，没有量时间；"抢占一次"的延迟代价没有折算；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码；第八条的探针陷阱是本轮发现的**测量缺陷**，
+  不是被测代码的缺陷（真实引擎总会发布块大小）。
+
+探针：`/data/home/lucasbai/dsh_output/040900/kv_capacity/{capacity_probe.py,capacity_probe.json}`。
