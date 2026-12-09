@@ -11974,3 +11974,76 @@ caveats：
 4. 只覆盖 greedy、4 个生成 token；采样路径与预算无关（采样在 postprocess 之后按序列做）。
 5. 前缀缓存关着，decode 侧没有"共享块免块"的分支要算。
 6. 每臂一个新引擎，RSS 读数跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209-§7.211），本节不报内存。
+### 7.213 停止条件的账：stop token 是**先写进输出再停**（`scheduler.py:200` 在 `_finish_reason` 之前 append），所以 `generate()` 交回的 `token_ids` 末位就是它；`length` 优先于 `stop`（第 3 个 token 是 stop 时 `max_tokens=3` 报 `length`、`max_tokens=4` 才报 `stop`）；`min_tokens` 不是事后否决而是**采样前的 logits 屏蔽**（`model_runner.py:617-650`），屏蔽 17 后贪心改选 16，轨迹因此整条改道——`min_tokens=4` 配 `max_tokens=12` 时原定的 stop 根本不出现、只能跑到 `length`；长度上限是 `min(max_tokens, max_model_len - prompt)`，60 token prompt 配 `max_model_len=64` 只给 4 个 token
+
+§7.211 记到 `finish_reason` 只有 `stop`/`length`/`abort` 三种取值，但没量它们各自的语义边界。本节把
+`_finish_reason`（`scheduler.py:174-185`）的判定顺序、stop token 的归属、`min_tokens` 的实现层次量了一遍，
+三处结论都和"读名字能猜到的"不一样。
+
+口径：
+
+1. 本机 32 逻辑核 / 16 物理核，`torch 2.15.0+cpu`、`set_num_threads(8)`、`set_num_interop_threads(1)`，fp32。
+2. 形状：`max_model_len=128`（夹逼臂改成 64）、`max_num_seqs=4`、`kvcache_block_size=32`、
+   `num_kvcache_blocks=16`、`enforce_eager=True`、前缀缓存关、`max_num_batched_tokens=2048`；
+   16 token 的确定性 prompt（夹逼臂用 60 token 的同族 prompt）、`temperature=0.0`（贪心）、`ignore_eos=True`。
+3. 参照臂 `max_tokens=12` 拿到 12 个贪心 token：`[198, 220, 17, 15, 17, 18, 12, 15, 19, 12, 16, 15]`，
+   里面**没有** `eos`（`llm.scheduler.eos` 那个 id），所以本节走的是 stop-token 分支而不是 eos 分支。
+4. 各臂一个新引擎，手工 `llm.step()` 到 `is_finished()`，记每个 `StepOutput.token_id`、`finished`、
+   `finish_reason`、序列的 `num_tokens`/`num_completion_tokens`/`finish_reason` 与池子回收。
+
+| 臂 | 参数 | 生成 token | 条数 | finish_reason | 与参照前缀相同 | 被禁 id 出现在输出里 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 参照 | `max_tokens=12` | 198 220 17 15 17 18 12 15 19 12 16 15 | 12 | `length` | 基准 | — |
+| A | 停 17（第 3 个），`max_tokens=12` | 198 220 17 | 3 | `stop` | 是 | 是（17） |
+| B | 同上，`max_tokens=3` | 198 220 17 | 3 | `length` | 是 | 是（17） |
+| C | 同上，`max_tokens=4` | 198 220 17 | 3 | `stop` | 是 | 是（17） |
+| D | `min_tokens=4`，停 17 与 15 | 198 220 16 13 16 13 16 13 16 13 16 13 | 12 | `length` | 否 | 否 |
+| E | `min_tokens=4`，停 17，`max_tokens=4` | 198 220 16 13 | 4 | `length` | 否 | 否 |
+| G | `min_tokens=4`，停 16，`max_tokens=4` | 198 220 17 15 | 4 | `length` | 是 | 否 |
+| I | `min_tokens=12`，停 17，`max_tokens=12` | 198 220 16 13 16 13 16 13 16 13 16 13 | 12 | `length` | 否 | 否 |
+| F | 60 token prompt + `max_model_len=64`，`max_tokens=32` | 279 1809 11 537 | 4 | `length` | — | — |
+
+**第一处：stop token 属于输出。** `postprocess` 先把 token 写进序列（`scheduler.py:200` 的
+`seq.append_token(token_id)`）再问 `_finish_reason`（`:201`），所以被"停止"的那个 token 已经在
+`token_ids` 里了：A 臂 `[198, 220, 17]` 的末位正是触发停止的 17，`num_tokens=19`（16 prompt + 3），
+不是 18。这不是内部细节——公共 API 也一样：`generate()` 交回的 `token_ids` 是 `[198, 220, 17]`，
+`finish_reason="stop"`，`includes_stop_token=true`。同一个响应里 `text` 只有 2 个字符（`'\n '`）而
+`token_ids` 有 3 项，文本与 token 数不必相等（增量 detokenizer 的合成结果），这一点只作观察，本节不解释。
+
+**第二处：`length` 先判。** `_finish_reason` 的第一支是长度（`scheduler.py:176-177`），长度上限
+`min(params.max_tokens, self.max_model_len - seq.num_prompt_tokens)`，判的是**append 之后**的
+`num_completion_tokens`。于是同一组 token、只改 `max_tokens`：B 臂（`max_tokens=3`）报 `length`，
+C 臂（`max_tokens=4`）报 `stop`——第 3 个 token 明明是 stop token，但长度闸先扣下，`finish_reason` 就
+写成 `length`。要区分"正好卡在边界"与"真被 stop 拦住"，只能看 `max_tokens` 与 token 数是否相等，不能
+只看 `finish_reason`。F 臂是同一支的另一半：`length_limit` 不只由 `max_tokens` 决定，60 token prompt 配
+`max_model_len=64` 时上限被压到 4，`max_tokens=32` 也只给 4 个 token，`num_tokens` 停在 64。
+
+**第三处：`min_tokens` 是采样前的屏蔽，不是事后否决。** `_finish_reason` 里那段
+`if seq.num_completion_tokens < params.min_tokens: return None`（`scheduler.py:179-180`）看起来只是"先别停"，
+但真正生效的机制在采样器：`model_runner.py:617-650` 的 `prepare_bans` 在窗口内把 eos/stop id 收进
+`ban_ids`，`sampler.py:134-146` 用 `index_put(-inf)` 把它们的 logits 打成负无穷**然后**才走贪心
+`argmax`。所以被禁的 id 不是"抽到了再丢掉"，而是**根本抽不到**，贪心会改选次优——E 臂把参照第 3 个 token
+17 禁掉后，输出变成 `198 220 16 13`：17 不见了，位置被 16 顶上，之后整条轨迹跟着改道（参照第 4 个是 15，
+E 的第 4 个是 13）。G 臂是这条的反证：改成禁 16，轨迹**逐 token 与参照相同**（`198 220 17 15`），说明屏蔽
+是按 id 精确生效的，不是把整行 logits 打乱；17 与 16 正是那一步的头两名，禁一个就落到另一个。
+
+这条改道的后果是"原定的停止条件可能永远不出现"：D 臂同时停 17 与 15、`min_tokens=4`，本意是"第 4 个 token
+15 处停"，但前 3 步 17 被禁、轨迹改走 `16 13 16 13…`，15 再没出现过，最后跑到 `max_tokens=12` 报
+`length`。I 臂把它推到极端：`min_tokens=12` 与 `max_tokens=12` 相等时，屏蔽窗口覆盖全部 12 步，
+`stop` 在结构上不可能发生（实测 12 个 token 里没有任何被禁 id，`finish_reason=length`）。窗口边界也由此
+确定：`prepare_bans` 用 `num_completion_tokens + 1 >= min_tokens` 放行（`model_runner.py:630-632`），比
+`_finish_reason` 的 `num_completion_tokens < min_tokens`（`:179`）早一格，两处是同一个窗口的两种写法。
+
+caveats：
+
+1. eos 分支（`scheduler.py:183-184`）本节**没走到**：参照臂 12 个 token 里没有 `eos`，所有 stop 都由
+   `stop_token_ids` 触发。`ignore_eos=False` 下模型自然收尾的行为没有数。
+2. `stop`（字符串停止）走的是另一条路：`llm_engine.py:224-230` 在 detokenizer 发现 stop 字符串时
+   `scheduler.abort(seq)` 并把 `finish_reason` 改写成 `stop`——那是 §7.211 的 abort 路径，本节没测。
+3. 只覆盖贪心。核采样下屏蔽同样存在（`sampler.py:148-153` 才走缩放、top-k/top-p 与 softmax），但"改选次优"变成
+   "重新归一化"，轨迹改变的幅度没法用逐 token 相同来判定。
+4. 形状小：16 token prompt、12 个生成 token、池 16 块；`min_tokens` 与长生成（几百 token）的交互、
+   以及屏蔽对采样分布的实际影响都没量。
+5. F 臂的 token 序列与参照臂不可比（prompt 不同），它只用来量长度上限。
+6. 每臂一个新引擎，RSS 跨臂不可比（同 §7.209-§7.212），且各臂 `preemptions` 全 0、池子排空回满 16/16，
+   所以抢占没有混进这些数字。
