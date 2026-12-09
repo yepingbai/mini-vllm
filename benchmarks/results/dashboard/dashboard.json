@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-09T18:57:24+0800",
+ "generated_at": "2026-12-09T19:22:05+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "47c44ad4",
-  "head_subject": "release(181154): 归档 ledger 行与 no_gate 记录（release-safety）"
+  "head_sha": "4c3a6194",
+  "head_subject": "release(185331): 归档 ledger 行与 no_gate 记录（release-safety）"
  },
  "summary": {
-  "cycles": 1057,
+  "cycles": 1058,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -12695,6 +12695,18 @@
    "n": 1057,
    "run_id": "185331",
    "created_at": "2026-12-09T18:57:16+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1058,
+   "run_id": "192028",
+   "created_at": "2026-12-09T19:22:01+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
