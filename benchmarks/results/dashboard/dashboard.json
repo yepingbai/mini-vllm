@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T07:17:11+0800",
+ "generated_at": "2026-12-10T07:39:01+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "63bec841",
-  "head_subject": "release: cycle 065732 no_gate record (§7.257 async fatal worker path and KV accounting)"
+  "head_sha": "37db1a5d",
+  "head_subject": "release: cycle 071833 no_gate record (§7.258 preemption victim and recompute accounting)"
  },
  "summary": {
-  "cycles": 1087,
+  "cycles": 1088,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13055,6 +13055,18 @@
    "n": 1087,
    "run_id": "065732",
    "created_at": "2026-12-10T06:58:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1088,
+   "run_id": "071833",
+   "created_at": "2026-12-10T07:20:20+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

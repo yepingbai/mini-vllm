@@ -15594,3 +15594,85 @@ caveats:
 - 本轮是 release-safety 文档记录，未跑门禁、未改代码；第二条/第三条/第五条是既有实现的行为，本轮第一次量到。
 
 探针：`/data/home/lucasbai/dsh_output/065732/fatal_path/{fatal_probe.py,fatal_probe.json}`。
+### 7.258 抢占只发生在 decode pass，victim 永远是 `running` 队尾（最近进来的那条）；抢占丢掉**整条序列**的 KV 与 `num_cached_tokens`（已生成 token 保留），重算量被残留的 prefix cache 部分抵消；输出与不抢占时逐字节相同
+
+§7.250 只量到"池子合法但不够大时会等/会抢占"，§7.248 量到 `_requeue_unaccounted` 这个不计数版的"退回重算"。
+抢占本身（谁被踢、踢掉什么、重算多少、输出会不会变）一直没量过。本轮分两层：调度器层逐 pass 记录状态转移（假 token，
+完全确定），引擎层用紧/松两种池子跑同一组真实请求对比输出。配置：toy 模型、`max_model_len=32`、block=4、
+`max_num_batched_tokens=32`（两序列臂）/48（三序列臂）、prompt 各 16 token、`max_tokens=6`、greedy。
+
+| A. 两序列、8 块（16+16 prompt 恰好占满） | pass | 调度 | 块（A / B） | 空闲 |
+| --- | --- | --- | --- | --- |
+| 0 | prefill | `[A,B]`，32 token（预算 32 一次用满） | 4 / 4 | **0** |
+| 1 | decode | `[A]`：A 要第 5 块 → **抢占 B** | 5 / **0** | 3 |
+| 2–4 | decode | `[A]`（B 在 waiting，但需 5 块 > 3 空闲，`can_allocate == -1` 直接 break） | 5 / 0 | 3 |
+| 5 | decode | `[A]` 撞 `length` 结束 | 0 / 0 | **8** |
+| 6 | prefill | `[B]` 只重算 **9** 个 token（cached 8，命中自己留下的 2 块） | 0 / 5 | 3 |
+| 7–10 | decode | `[B]` 到 `length` | 0 / 0 | **8** |
+
+B 被抢占时的状态：`cached 16 → 0`、`blocks 4 → 0`、`status RUNNING → WAITING`，但 `num_tokens` 仍是 **17**
+（16 prompt + 1 个已生成的 token 留着）。也就是说丢的是 KV，不是进度。
+
+| B. 三序列、12 块（12 块恰好占满） | pass | 调度 | 事件 |
+| --- | --- | --- | --- |
+| 0 | prefill | `[0,1,2]`，48 token | 12 块全占，空闲 0 |
+| 1 | decode | `[0,1]` | **队尾的 2 被踢**（`victims_in_order = [2]`），空闲 4 → 2 |
+| 2–4 | decode | `[0,1]` | 2 在 waiting 等块 |
+| 5 | decode | `[0,1]` | 两条同时撞 `length` 结束，空闲 12 |
+| 6 | prefill | `[2]` | 重算（部分命中自己的 prefix cache），空闲 7 |
+| 7–10 | decode | `[2]` | 到 `length` |
+
+| C. 引擎层对比（真实 tiny 模型，两个不同 prompt，`max_tokens=6`） | 池 | 文本 / ids / reason | `preemptions` | 结束时空闲块 |
+| --- | --- | --- | --- | --- |
+| tight | 8 块 | 与 roomy **逐字节相同** | **1** | 8 / 8 |
+| roomy | 64 块 | — | 0 | 64 / 64 |
+
+**第一条：抢占只发生在 decode pass。** prefill 准入遇到 `can_allocate == -1` 是 `break`（`scheduler.py:84-86`），
+不会去抢已经在跑的序列；只有 decode pass 的 `while not self.block_manager.can_append(seq)` 里才会 `preempt`
+（`:111-117`）。后果是新请求在池子满时只能等：两序列臂里 B 从 pass 1 等到 pass 5（4 个 pass 什么都没跑），
+三序列臂里 2 等到两条都结束。短请求插不进长请求的批次，哪怕"踢掉一条马上能腾出空间"。
+
+**第二条：victim 永远是 `running` 的队尾，也就是最近被接纳的那条。** decode pass 先 `popleft` 队头，
+需要块时 `self.running.pop()` —— 踢的是剩下的最后一条。两序列臂踢 B（B 在 A 后面），三序列臂
+`victims_in_order = [2]`（队尾的 2，而不是更早的 0 或 1）。所以策略是"保护最老的、牺牲最新的"，
+不是按长度或剩余 token 选 victim；队头只有在自己是唯一在跑的序列时才会踢自己（`else: preempt(seq)`）。
+
+**第三条：抢占丢的是整条序列的 KV，粒度不是"最旧的一块"。** `preempt` 调 `block_manager.deallocate`
+（`block_manager.py:182-189`），它按块表逆序减引用计数、`num_cached_tokens = 0`、`block_table.clear()`——
+4 块一起退，`cached 16 → 0`。但序列的 `num_tokens`、`completion_token_ids` 不动（B 仍是 17 个 token），
+所以它回来时要把这 17 个 token 重新 prefill 一遍，而不是从断点续上。
+
+**第四条：重算量被残留的 prefix cache 部分抵消，且量不确定。** A 表 pass 6：B 只需要重算 **9** 个 token 而不是 17，
+因为 `can_allocate` 在 B 自己的旧块里还认出了 2 个（8 token）仍带 hash、且 `token_ids` 对得上，
+`allocate` 直接把它们重新持有（`num_cached_tokens = 2*4 = 8`）。剩下 2 个块在 B 被踢后已经分配给了 A 的 decode，
+`_allocate_block` 里的 `_retract_hash` 把 hash 撤了，所以断链。**重算量 ∈ [0, 全部 token]**，取决于被回收了几块，
+不是固定成本；这也意味着"抢占代价"没有单一数字，只能给区间。
+
+**第五条：被抢的序列回到 waiting 队头，但它下一轮仍可能轮不到。** `preempt` 里 `self.waiting.appendleft(seq)`
+（`scheduler.py:166-172`），所以它排在所有新请求前面；A 表 pass 2–4 它确实被优先看，但 `can_allocate` 需要 5 块、
+只有 3 块空闲，于是每轮都 break —— 优先级不等于能跑，块不够还是要等。
+
+**第六条：抢占不改变输出。** C 表 tight（8 块，抢占 1 次）与 roomy（64 块，抢占 0 次）的 `text`、`token_ids`、
+`finish_reason` 三元组逐字节相同（`text_equal` / `ids_equal` / `reasons_equal` 全 True），三序列臂的 completion 也一致
+（差异只是 seq_id 全局计数器不同：紧池子造的是 0/1/2，松池子造的是 3/4/5）。抢占只是让某些序列晚一点跑完，
+不是让它们跑出别的内容——至少在 greedy、`enforce_eager`、toy 模型下如此。
+
+**第七条：计数口径。** 一次抢占 `num_preemptions += 1`（`scheduler.py:167`），`stats()["preemptions"]` 直接透出；
+两序列臂 1 次、三序列臂 1 次、roomy 0 次。`_requeue_unaccounted`（§7.248 的"步被丢弃"修复路径）**不加**这个计数，
+所以不能用 `preemptions` 判断"有没有发生过重算"，只能用 `passes` 里 prefill 是否重跑。
+
+**第八条：收尾干净。** 两种池子在引擎层跑完后 `waiting = running = 0`、空闲块回到 8/8 与 64/64、
+两条请求都是 `length`；调度器臂的 `cached` 在结束时归 0（结束即 deallocate）。
+
+caveats:
+
+- toy 模型 + 假 token（调度器臂用固定 id 100），只保证调度与记账正确，与真实采样无关；引擎臂用的是真模型但只有一个 prompt 组合；
+- 8 / 12 块的池子是**故意**卡在"刚好占满"的边界上，抢占的时机对块数极敏感，换一个块数可能一次都不抢；
+- 第四条的重算量依赖 `hash_to_block_id` 里哪些条目还活着，本轮只观察到一个实例（9 token），不能当作典型值；
+- 没有测一次 decode pass 连续抢多条（`while` 循环最多踢到只剩一条）——本轮两条臂都只踢了一条就够用了；
+- 没有测抢占发生在 chunked prefill 半途（waiting 里的序列不会被抢占，prefill 半途的序列已经在 running 里，
+  但本轮 prompt 都在一个 pass 内填完，没有半途状态）；
+- 没有量时间：抢占本身（deallocate + 重新 prefill）的墙钟成本、以及它对 TPOT 的影响，需要计时路径，本轮不跑；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码。
+
+探针：`/data/home/lucasbai/dsh_output/071833/preempt/{preempt_probe.py,preempt_probe.json,preempt_three.py,preempt_three.json}`。

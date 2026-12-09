@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "071833",
+    "id": "preemption-victim-and-recompute-accounting",
+    "note": "文档记录：抢占只在 decode pass 发生、victim 是 running 队尾；丢掉整条序列 KV 但保留已生成 token，重算被残留 prefix cache 部分抵消；输出与不抢占逐字节相同"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}
