@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "分块预填的账：1024 token 拆成 4×256 与一次装完差 −0.7%，拆成 2×512 便宜 15.8%，而拆到 128 贵 38.2%、拆到 64 贵 89.2%；步数由预算决定，块一掉到 256 以下就跌回 16 线程",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "approved",
+    "id": "chunked-prefill-budget"
+  },
+  {
+    "agent": "w2",
+    "claim": "每多一步 prefill 要付约 164 ms 与块长几乎无关的固定成本：32 到 192 token 的 5 个点拟合 a=163.9 ms、b=1.308 ms/token，残差 2.3% 以内，用它预测 44 token 的尾巴是 221.5 ms，实测 235.5 ms",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "chunked-prefill-budget-w2"
+  },
+  {
+    "agent": "w3",
+    "claim": "164 ms 不是权重带宽下限：2.384 GB 按同机流式读 70.5 GB/s 只要 33.8 ms；64 token 的一步里 112 次 aten::mm 已经要 170.4 ms（单次 1.52 µs，占 72%），1024 token 时单次 10.65 µs，小 M 只有大 M 的七分之一效率",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "chunked-prefill-budget-w3"
+  },
+  {
+    "agent": "w4",
+    "claim": "256 出现两次且重合：Config 把预算抬到不小于块长（config.py:70-72），宽池门槛也是 256（model_runner.py:29），所以默认块长 256 下除余数块外每块都 ≥256、都走 24 线程；块长 32 时 128/64 的块看到 16 线程",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "chunked-prefill-budget-w4"
+  },
+  {
+    "agent": "w5",
+    "claim": "余数块会掉回窄池：300 token 的提示、块长 256、预算 256 切成 [256, 44]，两块分别 24 与 16 线程、509.3 + 235.5 = 744.8 ms，而同一提示装进一块只要 584.5 ms，贵 27.4%",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "chunked-prefill-budget-w5"
+  },
+  {
+    "agent": "w6",
+    "claim": "只切队首、从不跨请求拼块：2×768 在预算 512 时切成 512/256/512/256，n_seqs 始终是 1；而 4×128 在预算 512 时一步装完 4 条（795.6 ms），压到 256 变 +35.4%、压到 128 变 +61.1%",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "chunked-prefill-budget-w6"
+  },
+  {
+    "agent": "w7",
+    "claim": "批到宽池之外没有更快：两条 768 并成一步（1536 token、n_seqs=2、positions 在序列边界重新起算）走 16 线程、3313.1 ms，而两块 768 各走 24 线程两次运行是 3090.3 与 3545.7 ms，差别在 ±7% 以内且方向相反",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "chunked-prefill-budget-w7"
+  },
+  {
+    "agent": "w8",
+    "claim": "本节的数字必须钉在 float32：dtype=auto 走 checkpoint 分支解析成 bf16（config.json 的 torch_dtype），同一条 1024 token 的 prefill 从 2336.6 ms 涨到 11557.6 ms（每 token 2.28 对 11.29 ms），decode 反而从 56.2-70.2 降到 41.2-65.6 ms",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "chunked-prefill-budget-w8"
+  }
+]
