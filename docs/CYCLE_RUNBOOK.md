@@ -12431,3 +12431,75 @@ caveats：
    这一点本节只按块数记账、没有量 RSS。
 5. 每臂一个新引擎，RSS 跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209-§7.218），本节不报内存；`preemptions` 全 0。
 6. 只测贪心与单请求/双请求两种并发，`max_num_seqs=4` 但实际只用到 2；分块预填与抢占没混进来。
+
+### 7.220 生成长度的下界不是 0：`max_tokens=0`、`min_tokens>max_tokens`、`prompt == max_model_len` 三种写法全在门口被拒（`sampling_params.py:143-145` 与 `llm_engine.py:77-81` 两处 `ValueError`），真正能跑到的 `length_limit` 最小值是 1——31 token prompt 配 `max_model_len=32` 只生成 1 个 token 就以 `length` 收尾；生成 1 个 token 与"`stop` 只出现在 prompt 里"两臂都正常收尾并一块不剩地还清池子
+
+§7.152 留了一条明写的空白：那张 `_finish_reason` 的表是**直接调函数**量出来的，`max_tokens=0` 以及 `min_tokens` 大于
+长度上限的组合"从来没有走 `SamplingParams`/`Config` 端到端跑过"（本文件第 6936 行附近）。本节把这条空白补上，结论是
+那两个分支在公开 API 上**够不到**：不是实现里有保护，而是根本进不到 `_finish_reason`。
+
+**第一条：五组非法组合全被 `SamplingParams.__post_init__` 拒掉，一行都没进引擎。** 探针只在构造参数对象这一步就
+拿到异常，`LLM(...)` 都没建：
+
+| 写法 | 结果 |
+| --- | --- |
+| `max_tokens=0` | `ValueError: max_tokens must be >= 1` |
+| `max_tokens=0, min_tokens=3` | 同上（先撞 `max_tokens` 那道） |
+| `max_tokens=-1` | 同上 |
+| `max_tokens=3, min_tokens=5` | `ValueError: min_tokens must be in [0, max_tokens]` |
+| `max_tokens=2, min_tokens=-1` | 同上 |
+
+对应代码是 `sampling_params.py:143-145`：先 `max_tokens < 1` 两道，再 `min_tokens < 0 or min_tokens > max_tokens`
+一道。所以"`max_tokens=0` 会立刻 `length`"这个分支，以及"`min_tokens` 比长度上限还大、eos 禁令永远解不掉"这个分支，
+在 `LLM.generate()` 这条路径上都是死代码——它们只可能被绕过参数对象直接 `_finish_reason(...)` 的内部调用碰到，
+也就是 §7.152 那种测法。
+
+**第二条：`prompt == max_model_len` 也被拒，而且判的是 `>=`。** `llm_engine.py:77-81` 在 `add_request` 里先算
+`len(prompt) >= self.config.max_model_len` 再抛 `ValueError: prompt has 32 tokens, max_model_len is 32`；把 prompt
+加到 40 个 token（`max_model_len` 仍是 32）得到同样一句 `prompt has 40 tokens, max_model_len is 32`。注释里写得很
+直白：调度器永远放不下一个装不进 `max_model_len` 的序列，"它会先抢占再死锁"，所以这层必须自己拦。
+
+这条 `>=` 恰好把 `_finish_reason` 里 `length_limit = min(params.max_tokens, self.max_model_len - seq.num_prompt_tokens)`
+的 `0` 值也一起封死了：prompt 最多 `max_model_len - 1` 个 token，于是 `length_limit >= 1` 恒成立。换句话说，
+**可达的 `length_limit` 下界是 1，不是 0**。
+
+**第三条：真的跑到下界，就只生成一个 token。** 三臂都是 31 token prompt + `max_model_len=32`（`length_limit=1`）：
+
+| 臂 | `max_tokens` | 其它 | 生成 | 收尾 | `num_tokens` |
+| --- | --- | --- | --- | --- | --- |
+| E | 4 | — | 1 个 | `length` | 32 |
+| F | 1 | — | 1 个 | `length` | 32 |
+| G | 1 | `ignore_eos=True` | 1 个 | `length` | 32 |
+
+三臂都在**同一个 step 内**跑完（`num_tokens` 从 31 直接到 32、状态 `FINISHED`），跑完 `free=8`（池子 8 块全部
+回到空闲表）。也就是说序列最长只能占到 `max_model_len` 个 token 的位置（31 + 1），多一个都没有。
+`ignore_eos` 在这里不起作用：长度先到，eos 根本没机会参与判断（`_finish_reason` 的顺序是 length → min_tokens →
+stop_token_ids → eos）。
+
+采样点是 postprocess 之后，所以三臂抓到的那一行 `block_table` 已经是空表——序列 finish 时同一步就 `deallocate`
+了，瞬时占用的那块在外部看不见。这不是"没占块"，是"占完立刻还"。
+
+**第四条：`max_tokens=1, min_tokens=1, ignore_eos=True` 也正好一个 token。** 20 token prompt、`max_model_len=64`，
+生成 `[576]`、`finish_reason=length`、`num_tokens=21`，同样一个 step 收尾、`free` 回到 32。`min_tokens=1` 与
+`max_tokens=1` 相等是允许的（`min_tokens` 的上界就是 `max_tokens`），此时 eos 禁令只覆盖第 1 个 token，而长度上限
+也在第 1 个 token 上，两条约束在同一点重合，不冲突。
+
+**第五条：`stop` 串只出现在 prompt 里，不会触发停止。** prompt 是 `hello world stop here`（4 个 token）、
+`stop=["hello"]`、`max_tokens=6`：生成 6 个 token（`271, 32313, 11, 773, 279, 1196`）、`finish_reason=length`、
+`num_tokens=10`，跑完 `free=32`。停止串匹配只看**生成**出来的文本增量，回看 prompt 不算命中——这一点与
+`IncrementalDetokenizer` 的持有窗口（holdback）设计一致：它维护的是输出侧缓冲，不是"prompt 尾巴 + 输出"的拼接。
+本臂没有构造"停止串跨 prompt/输出边界"的情况（那需要生成文本恰好以 prompt 末尾的字符开头），留作后续。
+
+caveats：
+
+1. 只跑了 `Qwen3-0.6B` + 贪心（`temperature=0.0`）+ `block_size=32` + `enforce_eager=True`；采样型（`temperature>0`）
+   下 `length_limit=1` 的行为没测，理论上一样但没量。
+2. `max_model_len=32`、池 8 块、prompt 31 token 是刻意挑的最小可跑形状；更长序列下 `length_limit` 的边界行为
+   （比如 `max_model_len=2048`、prompt 2047 token）没跑，本节只证明"最小值是 1"这个端点。
+3. 两处 `ValueError` 都按消息文本核对过，但只测了这五种写法；`min_tokens` 与 `stop_token_ids`、`stop` 与
+   `ignore_eos` 的其它组合没穷举。
+4. HTTP 层有自己的一份重复守卫（`server/api_server.py:421`、`:569` 同样的 `prompt has N tokens` 文案），本节没有
+   起服务、只走 `LLM` 进程内路径，那一份没被覆盖。
+5. 每臂一个新引擎，RSS 跨臂不可比（每换一个引擎涨约 2383.9 MB，同 §7.209-§7.219）；`preemptions` 全 0。
+6. §7.152 那张直接调 `_finish_reason` 的表**不因此作废**：它描述的是函数本身的分支顺序，本节说的是那些分支在
+   公开 API 上够不到；两者合起来才是完整结论——`length_limit=0` 的分支存在、可测、但不可达。

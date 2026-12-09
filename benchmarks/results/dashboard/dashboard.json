@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-09T15:30:01+0800",
+ "generated_at": "2026-12-09T15:51:47+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "ceafbddb",
-  "head_subject": "release(150717): 归档 ledger 行与 no_gate 记录（release-safety）"
+  "head_sha": "3c209fec",
+  "head_subject": "release(152915): 归档 ledger 行与 no_gate 记录（release-safety）"
  },
  "summary": {
-  "cycles": 1049,
+  "cycles": 1050,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -12599,6 +12599,18 @@
    "n": 1049,
    "run_id": "152915",
    "created_at": "2026-12-09T15:30:00+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1050,
+   "run_id": "154935",
+   "created_at": "2026-12-09T15:51:44+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

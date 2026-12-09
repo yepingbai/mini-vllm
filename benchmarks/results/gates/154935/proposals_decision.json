@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "154935",
+  "id": "genlen-lower-bound-door",
+  "note": "文档记录：生成长度下界——非法 spec 在参数对象阶段拒，prompt>=max_model_len 在引擎入口拒，可达 length_limit 最小 1；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}
