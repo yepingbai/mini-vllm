@@ -14666,3 +14666,89 @@ caveats:
 - 结果对喂入顺序敏感，不保证跨进程逐位复现；单线程、无 TP>1、无 async 引擎。
 
 探针：`/data/home/lucasbai/dsh_output/023827/fffd_stop/{fffd_stop_probe.py,fffd_stop_probe.json}`。
+### 7.247 `min_tokens` 保护区 × 停串：floor 的分界是**精确**的（起点早一个字符就永不生效）；窗口没填满时 `finalize` 仍按 legacy 裁停串，但流式早已把**整个停串**发上线——`"".join(deltas)` 比最终 `text` 长 10 个字符，且 `finish_reason` 被翻成 `stop`
+
+§7.237 只把 `min_tokens` 量到"保护区挡住了 stop 串"和"窗口填满时停串被跳过"，没量**floor 的边界在哪**，
+也没量"窗口没填满就结束时"流式与最终文本是否还一致。本轮两层一起量：桩 tokenizer 上逐 token 记录 `_floor`
+的返回值（`n_tokens / floor / len(text)`），再用真引擎的 `AsyncLLMEngine` 把同一请求流式与非流式各跑一遍、
+比对 `"".join(deltas)` 与最终 `text`。
+
+**静态面。** `_floor`（`detokenizer.py:75-119`）在 `min_tokens <= 0` 时返回 0；在 `len(token_ids) < min_tokens`
+时返回 `len(text)`（"整段都受保护"，`text.find(s, len(text))` 只能匹配到末尾，而非空停串匹配不到）；
+窗口填满后返回 `decode(token_ids[:min_tokens])` 与 `_text` 的**公共前缀长度**，并缓存。`update`（`:195-214`）把
+这个 floor 交给 `_first_stop`，即"停串只允许在 floor 之后结束"。`finalize`（`:216-276`）在
+`len(token_ids) >= min_tokens` 时照样用 `_floor`，**否则退回 `floor=0`**（注释里写明这是 legacy 截断：
+窗口永远填不满，客户端也不该看到停串之后的文本）。
+
+**桩上的 floor 边界**（id 1..5 各解一个字符 `a,b,c,d,e`，所以文本下标 = 已生成 token 数）：
+
+| 臂 | stop 串 | `min_tokens` | `(n_tokens → floor)` | 逐步 frame | `"".join` | 停串是否进正文 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `no_min` | `"abc"` | 0 | 0 / 0 / 0 | `''` / `''` / `''` | `""` | 否（`by_stop`） |
+| `span_min2` | `"abc"` | 2 | 1→1，2→2，3→2，4→2，5→2 | `''` / `''` / `a` / `b` / `c` | `"abcde"` | **是**（起点 0 < floor 2） |
+| `at_min2` | `"cde"` | 2 | 1→1，2→2，3→2，4→2，5→2 | `''` / `''` / `a` / `b` / `''` | `"ab"` | 否（起点 2 = floor 2） |
+| `at_min3` | `"cde"` | 3 | 1→1，2→2，3→3，4→3，5→3 | `''` / `''` / `a` / `b` / `c` | `"abcde"` | **是**（起点 2 < floor 3） |
+| `short_window` | `"cde"` | 10 | 1→1，2→2，3→3，4→4，5→5 | `''` / `''` / `a` / `b` / `c` | `"abc"`，最终 `text="ab"` | 裁了，但**流里已发 `c`** |
+
+**引擎上的六个臂**（toy Qwen3，prompt `"w1 w2"` 补全 `[102,100,96]`=`"w102 w100 w96"`；
+prompt `"w1 w2 … w10"` 在 `max_model_len=16` 下只剩 6 个补全位置，补全 `[100,96,5,5,5,5]`=`"w100 w96 w5 w5 w5 w5"`）：
+
+| 臂 | 停条件 | reason | 补全 ids | 最终 `text` | `"".join(deltas)` | 相等 |
+| --- | --- | --- | --- | --- | --- | --- |
+| `plain` | 无 | length | 3 | `"w102 w100 w96"` | 同左 | ✅ |
+| `stop_no_window` | `stop="w96"` | stop | 3 | `"w102 w100 "` | 同左 | ✅ |
+| `window_filled` | 同上 + `min_tokens=2` | stop | 3 | `"w102 w100 "` | 同左 | ✅ |
+| `trunc_no_min` | `stop="w5 w5"`，长 prompt | stop | 4 | `"w100 w96 "` | 同左 | ✅ |
+| `trunc_unfilled` | 同上 + `min_tokens=10` | **stop** | **6** | `"w100 w96 "` | **`"w100 w96 w5 w5 w"`** | ❌ 多 10 字符 |
+| `trunc_filled` | 同上 + `min_tokens=6` | length | 6 | `"w100 w96 w5 w5 w5 w5"` | 同左 | ✅（停串两遍都在正文里） |
+
+**第一条：floor 的分界是精确的，不是"大约"。** `span_min2` 的 floor 从第 3 步起固定是 2（`"ab"`），
+停串 `"abc"` 起点是 0 → `text.find("abc", 2)` 永远失败，请求不裁、继续跑完到 `"abcde"`；
+`at_min2` 的停串 `"cde"` 起点正好 2 → 第 5 步 `find("cde", 2)` 命中、`joined="ab"`。
+把 `min_tokens` 从 2 抬到 3（`at_min3`）只把 floor 挪到 3，同一个停串就**再也不会命中**——分界在字符级，
+差一个字符就是"裁"与"不裁"的差别。
+
+**第二条：跨边界的停串不是"晚裁"，而是"永不裁"。** `span_min2` / `at_min3` 到第 5 步 floor 仍是 2/3，
+停串起点在 floor 之前，函数从此不再回头；引擎臂 `trunc_filled`（`min_tokens=6`）把这条放大成真文本：
+最终 `text="w100 w96 w5 w5 w5 w5"`，停串 `"w5 w5"` 出现**两遍**，`finish_reason` 是 `length`。
+这是设计取舍（保护区里的匹配不能遮蔽后面的合法匹配，`_floor` 的注释写的就是这个），但代价要写清楚：
+**一旦停串起点落进保护区，它在这条请求里就彻底失效**，不是"等窗口过了再裁"。
+
+**第三条：窗口没填满时，`finalize` 用 `floor=0` 补裁，但流式阶段一个字符都没少发——停串整串上线。**
+`trunc_unfilled` 的 `min_tokens=10`、可用补全只有 6 个（`max_model_len` 截断），`len(token_ids)=6 < 10`：
+流式期间每次 `update` 的 floor 都是 `len(text)`，`_first_stop` 什么都匹配不到，而 `_safe_prefix` 按 holdback 4
+一路放行，6 条增量拼出 `"w100 w96 w5 w5 w"`；`finalize` 走 legacy 分支 `floor=0`、在文本下标 9 处找到
+`"w5 w5"`、把最终 `text` 裁成 `"w100 w96 "`。于是同一请求的**流式输出比最终文本多 10 个字符，且多出来的
+正是停串本身（`"w5 w5"` 加上下一个 `w`）**——"停串永不误发"在这条路径上不成立，`_emit` 也撤不回来
+（§7.237 的"增量不会被撤回"边界在这里第一次被真实触发）。桩臂 `short_window` 是同一机制的 1 字符版本
+（流里 `"abc"`、最终 `"ab"`）。
+
+**第四条：这条路径的入口只有 `max_model_len` 截断（和 abort），不是 `max_tokens`。**
+`SamplingParams.__post_init__`（`sampling_params.py:146`）强制 `min_tokens <= max_tokens`，
+所以"正常长度结束"必然把窗口填满；`trunc_unfilled` 能构造出来，是因为 prompt 占掉 10 个位置、
+`max_model_len=16` 只留 6 个补全位置，而 `min_tokens=10`。也就是说这是**长 prompt + 大 `min_tokens`** 的组合，
+不是随手能配出来的，但它不需要任何异常注入。
+
+**第五条：`finish_reason` 会被 `finalize` 的命中翻转。** `trunc_unfilled` 的调度器因 `max_model_len` 返回
+`length`、补全只有 6 个 token（`max_tokens=10`），结果里的 `finish_reason` 却是 `"stop"`：
+`llm_engine.py:231` 的 `reason = "stop" if detokenizer.finished_by_stop else (output.finish_reason or "stop")`
+——`finalize` 在 legacy 分支里把 `finished_by_stop` 置了真，reason 就被改写。所以
+**`finish_reason="stop"` 不等于"调度器因停条件结束"**，客户端拿到的 `token_ids` 长度也会比 reason 暗示的短。
+
+**第六条：窗口填满且停串起点在 floor 之后时，行为与 §7.237 一致（流式 == 最终文本、流里无完整停串）。**
+`stop_no_window` / `window_filled` / `trunc_no_min` 三臂 `concat == text`：holdback（`"w96"` 2 字符、
+`"w5 w5"` 4 字符）恰好把停串压在检测点之后，检测发生在停串补齐的那一步，`update` 先扫后发，所以
+多出来的前缀字符一个都没发。差异全部集中在"floor 挡住了检测、但没有挡住发送"的路径上。
+
+caveats:
+
+- 桩臂用的是"一 token 一字符"的拼接 tokenizer，floor 的字符级边界在真 BPE 上会换成"一 token 多字符"，
+  边界值需要重测；引擎臂只有 toy 词表（`w<id>` 全是 ASCII）；
+- `trunc_unfilled` 靠 `max_model_len` 截断构造，`abort`（客户端断开）走的同一 `floor=0` 分支没有实测；
+- `min_tokens` 保护区与 holdback 的**代价**没量化：窗口内每步仍在发字符，holdback 只按停串长度扣，
+  两者叠加时"多压多少字符"没有折算成延迟；
+- 只比 frame/文本/reason，没有量时间；单线程、单引擎、无 TP>1；结果对入队顺序敏感；
+- 本轮是 release-safety 文档记录，未跑门禁，也没有改代码——上面第一/三条是**契约违反的实测证据**，
+  修法（窗口内也拦住发送，或 legacy 分支不翻转 reason）留给后续有性能变量的循环评估。
+
+探针：`/data/home/lucasbai/dsh_output/030033/min_tokens_floor/{min_tokens_floor_probe.py,min_tokens_floor_probe.json,min_tokens_engine_probe.py,min_tokens_engine_probe.json}`。
