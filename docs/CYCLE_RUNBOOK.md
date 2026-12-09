@@ -13355,3 +13355,87 @@ caveats：
 6. 每个引擎臂一个新 `LLM`/`AsyncLLMEngine`，引擎级 RSS 跨臂不可比（同 §7.209-§7.231），本节**不产生**
    任何性能数字。
 7. 探针落 `/data/home/lucasbai/dsh_output/205905/abortdetok/{abort_probe.py,abort_probe.json}`。
+
+### 7.233 "被丢弃的一步"的修复 `_requeue_unaccounted` 只扫 `running`：多个被丢弃的序列按**逆序**回到队首、插到已在排队的请求**前面**（预算紧时旁观者整轮拿不到 token）；它把 `num_cached_tokens` 清零却保留哈希索引，所以"一次重 prefill"在开前缀缓存时只重算 3/11 个 token、关掉时要重算 11/11；`num_preemptions` 不计数
+
+`Scheduler._schedule`（`scheduler.py:67`）第一件事就是 `_requeue_unaccounted()`（`:141-160`）：把 `running` 里
+`num_scheduled_tokens != 0` 的序列摘出来，置 `WAITING`/`is_prefill=True`/计数归零/`deallocate`，然后
+**`waiting.appendleft`**。单序列的正常修复已有测试（`tests/test_scheduler_unaccounted_step.py`），本节测的是
+多序列下这条修复**没有**被测试覆盖的四面：顺序、公平性、观测口径、真实重算量。
+
+**第一条：多个被丢弃的序列按逆序回来，并且插队。** 两个序列 `a`(2 token)/`b`(3 token) 在同一 pass 被 admit，
+该 pass 的 `postprocess` 被跳过（= forward 抛异常），下一次 `_schedule`：
+
+| 观测点 | `waiting` 顺序 | `running` 顺序 |
+| --- | --- | --- |
+| 被丢弃时 | `[]` | `[a, b]` |
+| `_requeue_unaccounted()` 之后 | **`[b, a]`** | `[]` |
+| 下一次 `schedule()` 返回 | **`[b, a]`** | `[b, a]` |
+
+`appendleft` 是逐个做的，所以"最后进 `running` 的最先回到队首"——修复后的重 prefill 顺序与原始 admit 顺序**相反**。
+
+**第二条：它会插到"已经在排队"的请求前面。** 预算 `max_num_batched_tokens=8`：`d`(8 token) 先被 admit 到
+`running` 然后被丢弃；随后 `w`(4 token) 进 `waiting`（在修复之前就在排队）。下个 pass：
+
+| 量 | 值 |
+| --- | --- |
+| 该 pass 返回的序列 | **只有 `d`** |
+| `d.num_scheduled_tokens` | 8（预算吃满） |
+| `w.num_scheduled_tokens` | **0** |
+| `w` 的状态 | 仍是 `WAITING`，`cached=0`，`blocks=0` |
+
+也就是说：**一次失败的重试可以把它后面所有请求整整推后一个 pass**，而修复点在 `waiting[0]` 上每次都优先；
+如果同一个 pass 反复失败（例如 forward 稳定抛出），排在它后面的请求永远拿不到 token。这不是 bug 报告里
+的"公平性调优"，而是修复的**明确取舍**（`is_prefill` 重算优先于 FIFO），但没有任何注释/测试把它写成契约。
+
+**第三条：修复是幂等的，且块全部还回去。** 10 token 的序列被丢弃后 `free_blocks 5 → 8`（3 个块全部归还）、
+`block_table` 清空、状态 `WAITING`、`num_tokens=10`/`completion=0` 不变；再调一次 `_requeue_unaccounted()`
+得到**逐字段相同**的状态，`waiting.count(seq) == 1`（不会重复入队）。
+
+**第四条：`num_preemptions` 不涨。** 丢弃后 0，修复后仍是 0，显式 `preempt()` 才变 1。所以统计里的
+`preemptions` **数不到**"因为失败而重排"的扰动，被丢弃的 pass 在 stats 上和正常 pass 没有区别。
+
+**第五条：`num_scheduled_tokens != 0` 不是"有未完成工作"的可靠观测口径。** 修复只扫 `running`，`waiting` 里的
+chunked-prefill 头**保留着上一次的陈旧计数**：
+
+| 观测点 | `h`(12 token, 预算 8) 状态 | `scheduled` | `cached` | `blocks` | `free` |
+| --- | --- | --- | --- | --- | --- |
+| 第一 pass 之后（被丢弃） | `WAITING`（队头） | **8（陈旧）** | 0 | 3 | 5 |
+| 再调 `_requeue_unaccounted()` | 同上，**完全没变** | 8 | 0 | 3 | 5 |
+| 下一 pass `schedule()` 之后 | 同上 | 8（被重算成同值） | 0 | 3 | 5 |
+| 该 pass `postprocess()` 之后 | 同上 | 0 | **8** | 3 | 5 |
+
+第三行的"重算成同值"是关键：prefill 分支对**已有 block_table** 的序列走 `num_tokens - num_cached_tokens`
+（`scheduler.py:85-89`），不会重复 `allocate`（`free` 5→5），所以陈旧的 8 被覆盖成正确的 8，不会重复计费；
+但任何按 `num_scheduled_tokens > 0` 判断"这个请求还有活没干"的外部观察（stats、日志、测试断言）在
+`waiting` 上会误判。
+
+**第六条："一次重 prefill"的真实重算量取决于前缀缓存。** `deallocate` 会把 `num_cached_tokens` **清零**
+（`block_manager.py:188`），但 `hash_to_block_id` 里的索引**保留**（2 个块，前后都是 2）。于是重算量由
+重新 admit 时的 `can_allocate` 决定：
+
+| 配置 | 派发前 `cached` | 修复后 `cached` | `can_allocate` 命中块 | 重算 token | 占比 |
+| --- | --- | --- | --- | --- | --- |
+| 前缀缓存开 | 10 | **0** | 2（8 token） | **3** | 3/11 |
+| 前缀缓存关 | 10 | **0** | 0 | **11** | 11/11 |
+
+开缓存时 `resume_scheduled=3`（10 token 的 prompt 里只有 8 个 token 落在可共享的整块上，最后一个块永远不共享，
+`block_manager.py:149-150`），关缓存时整段 11 个 token 重算。所以文档/注释里"one re-prefill of a sequence
+whose output was already lost"这句话在关缓存时就是**整条序列重算**，不是"补最后一块"。
+
+**第七条：丢弃期间引擎仍然是"活的"。** 丢弃后 `is_finished()` 为 `False`（序列还在 `running`），所以 stepping
+循环会继续、修复点会被走到；如果选择 `abort` 而不是重试，则是块清空 + `finish_reason='abort'`（终态语义见 §7.232）。
+
+caveats：
+
+1. 全部臂都是 `Scheduler` + 真实 `BlockManager` + `SimpleNamespace` config，**没有模型、没有 forward**；
+   "被丢弃的一步"用"不调用 `postprocess`"模拟，这正是 forward 抛异常留下的状态，但真实异常路径（例如
+   forward 写了一部分 KV 才抛）没有被走到——那种情况下 `deallocate` 会把已写的块一起丢掉，重算量不变、
+   但已花的算力白费，本节没有量化。
+2. 块几何固定 `block_size=4`、8 块、预算 8/16、`max_model_len=64`；顺序/插队结论来自 `appendleft` 本身，
+   不依赖这些数字，但"重算 3/11"是这组几何下的具体值。
+3. 公平性结论只观测了**一个** pass；"持续失败时无限饿死"是从代码路径（重排后总在 `waiting[0]`）推的，
+   没有跑 N 轮统计。
+4. 没有和 `block_size=1`、preempt+requeue+chunked-prefill 三合一、`_abort_all` 叠加。
+5. 探针落 `/data/home/lucasbai/dsh_output/212555/requeue/{requeue_probe.py,requeue_probe.json}`；纯调度器算术，
+   不产生任何性能数字。

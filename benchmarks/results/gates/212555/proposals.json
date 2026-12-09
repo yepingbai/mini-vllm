@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "『被丢弃的一步』的修复 Scheduler._requeue_unaccounted（scheduler.py:141-160，在 _schedule:67 最前面调用）只扫 running 里 num_scheduled_tokens != 0 的序列，逐个 waiting.appendleft：（1）多个被丢弃的序列按逆序回来——a(2 token)/b(3 token) 同 pass 被 admit 后丢弃，waiting 从 [] 变成 [b,a]，下一次 schedule() 的返回顺序也是 [b,a]；（2）它插到已在排队的请求前面——预算 8 时 d(8 token) 被丢弃后修复，pass 只返回 [d]（scheduled=8），早已在 waiting 的 w(4 token) 该 pass scheduled=0、仍 WAITING；（3）幂等——再调一次逐字段相同、waiting.count==1、free_blocks 5→8、block_table 清空；（4）num_preemptions 不涨（丢弃后 0、修复后 0、显式 preempt() 才 1）；（5）waiting 里的 chunked-prefill 头不被扫描，陈旧的 num_scheduled_tokens=8 保留到下一 pass 被重算成同值，且不会重复 allocate（free 5→5）；（6）deallocate 把 num_cached_tokens 清零（block_manager.py:188）但保留 hash_to_block_id（2 个块前后不变），于是重算量由 can_allocate 决定：前缀缓存开 → 命中 2 块(8 token)、重算 3/11；关 → 重算 11/11；（7）丢弃期间 is_finished() 为 False（序列仍 resident），abort 则清块并置 finish_reason='abort'。纯调度器/块管理器算术，无 perf 变量，不跑门禁。",
+    "measured": true,
+    "variable": "“被丢弃的一步”修复在多序列下的顺序/公平性/观测口径（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "requeue-unaccounted-multi-seq-edges"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]
