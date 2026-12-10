@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T22:03:05+0800",
+ "generated_at": "2026-12-10T22:26:29+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "c47f353c",
-  "head_subject": "release: cycle 213635 release-safety record (no gate, v011 unchanged)"
+  "head_sha": "bf5c881e",
+  "head_subject": "release: cycle 220435 release-safety record (no gate, v011 unchanged)"
  },
  "summary": {
-  "cycles": 1120,
+  "cycles": 1121,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13451,6 +13451,18 @@
    "n": 1120,
    "run_id": "213635",
    "created_at": "2026-12-10T21:38:56+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1121,
+   "run_id": "220435",
+   "created_at": "2026-12-10T22:06:08+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

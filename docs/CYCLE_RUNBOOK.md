@@ -20577,3 +20577,141 @@ prompt 级校验（`/v1/completions` 侧，同一套消息体）：
 - 未覆盖多 worker/多进程下的 `/metrics` 聚合（本轮只有单引擎快照）；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/213635/api/api_server_probe.py`、`api_server_probe.json`（71 条观测）。
+
+### 7.291 `server/cli.py`：两个子命令的参数面、`_engine_kwargs` 翻译表、`main` 分派与两条命令体
+
+`cli` 是唯一把「命令行字符串」变成「引擎构造参数」的层：它决定哪些默认值属于 CLI（`--max-num-seqs 512`
+而不是引擎的 16）、哪些属于模型（`--max-model-len None`）、以及 `--no-prefix-caching` 这种否定式开关如何翻成
+`enable_prefix_caching=True`。本轮用「只解析不执行」的探针：`build_parser()` 直接 `parse_args`，`main` 用记录型
+`_serve`/`_generate` 顶替，两条命令体再用桩 `LLM`/桩 `AsyncLLMEngine`/桩 `uvicorn.run` 跑通（`cli_probe.py`，
+46 条观测）。全程不载权重、不绑端口。
+
+#### A. argparse 表面：所有拒绝都是 exit 2，只有版本是 exit 0
+
+| 输入 | 结果 |
+| --- | --- |
+| `--version` | `exit 0`，stdout `mini-vllm 0.1.0` |
+| 无子命令 | `exit 2`，`the following arguments are required: command` |
+| `bogus` 子命令 | `exit 2`，`argument command: invalid choice: 'bogus' (choose from 'serve', 'generate')` |
+| `serve` 缺 `--model` | `exit 2`，`the following arguments are required: --model` |
+| `serve --nope 1` | `exit 2`，`unrecognized arguments: --nope 1` |
+| `generate` 缺 `--prompt` | `exit 2`，`the following arguments are required: --prompt` |
+| `serve --port abc` | `exit 2`，`argument --port: invalid int value: 'abc'` |
+
+`add_subparsers(required=True)` 让「只敲 `mini-vllm`」也是一种用法错误，而不是静默打印帮助。
+
+#### B. 两个子命令的默认值
+
+| 参数 | `serve` | `generate` |
+| --- | --- | --- |
+| `--model` | 必填 | 必填 |
+| `--host` / `--port` | `0.0.0.0` / `8000` | — |
+| `--served-model-name` / `--api-key` | `None` / `None` | — |
+| `--default-max-tokens` | `256` | — |
+| `--log-level` | `info` | 无此参数 |
+| `--prompt` | — | `append`，三个 `--prompt` 得 `["a","b","c"]` |
+| `--max-tokens` | — | `128` |
+| `--temperature` / `--top-p` / `--top-k` | — | `0.6` / `1.0` / `-1` |
+| `--repetition-penalty` / `--ignore-eos` | — | `1.0` / `False` |
+
+引擎组（两个子命令共用同一张表）：
+
+| 参数 | 默认值 |
+| --- | --- |
+| `--max-model-len` | `None`（交给模型上限） |
+| `--max-num-seqs` | `512` |
+| `--max-num-batched-tokens` | `16384` |
+| `--gpu-memory-utilization` | `0.9` |
+| `--tensor-parallel-size` | `1` |
+| `--enforce-eager` | `False` |
+| `--device` / `--dtype` | `auto` / `auto` |
+| `--kvcache-block-size` | `256` |
+| `--num-kvcache-blocks` | `-1`（按内存推导） |
+| `--no-prefix-caching` | `False` |
+| `--seed` | `0` |
+
+#### C. `_engine_kwargs`：12 个键、一个否定式开关、两个哨兵值
+
+| 观测 | 结果 |
+| --- | --- |
+| 键集合 | `device, dtype, enable_prefix_caching, enforce_eager, gpu_memory_utilization, kvcache_block_size, max_model_len, max_num_batched_tokens, max_num_seqs, num_kvcache_blocks, seed, tensor_parallel_size` |
+| 默认值 | 见上表，`enable_prefix_caching=True`、`num_kvcache_blocks=-1`、`max_model_len=None` |
+| `--no-prefix-caching --num-kvcache-blocks 64 --enforce-eager --max-model-len 0` | `[enable_prefix_caching=False, 64, True, 0]`（`max_model_len=0` 原样透传，CLI 不拦） |
+| `serve` 与 `generate` 的翻译结果 | 完全相同（共用 `_add_engine_args`） |
+
+`--no-prefix-caching` 是唯一需要取反的键；其余全部同名直传。
+
+#### D. `main` 分派与日志级别
+
+| 观测 | 结果 |
+| --- | --- |
+| `serve` 的返回值 | 透传 `0` |
+| `generate` 的返回值 | 透传 `7`（`main` 不改写退出码） |
+| 分派顺序 | `["serve", "generate"]`，由 `args.command` 决定，`else` 一律走 `generate` |
+| `--log-level debug` | `basicConfig(level=10)` → `DEBUG` |
+| `--log-level verbose`（非法值） | `basicConfig(level=20)` → 回退 `INFO`（`getattr(logging, "VERBOSE".upper(), INFO)`） |
+| `generate`（无 `--log-level`） | `basicConfig(level=20)` → `getattr(args, "log_level", "info")` 兜底 |
+| format | 含 `%(asctime)s`、`%(levelname)s`、`%(name)s` |
+
+#### E. `_generate` 命令体
+
+| 观测 | 结果 |
+| --- | --- |
+| 引擎构造 | `LLM("/m", **12 个引擎键)`，与 `serve` 同表 |
+| `SamplingParams` | `temperature 0.25 / top_p 0.8 / top_k 40 / repetition_penalty 1.2 / ignore_eos True / max_tokens 5` 全部原样映射 |
+| 批量调用 | `generate(prompts, params, use_tqdm=False)`（离线路径不打进度条） |
+| 输出块 | `### prompt: 'p1'` → 文本 → `--- finish_reason=stop tokens=2` → 空行，逐 prompt 重复 |
+| 输出少于 prompt | `zip` 截断：2 prompt / 1 output → 只打印 1 块，退出码仍 `0` |
+| 输出为空 | 什么都不打印，退出码 `0`，仍调用 `llm.exit()` |
+| 越界采样值 | `--temperature -1` 由 argparse 接受，`SamplingParams` 抛 `ValueError: temperature must be >= 0`（CLI 不做范围校验） |
+
+#### F. `_serve` 命令体
+
+| 观测 | 结果 |
+| --- | --- |
+| 引擎 | `AsyncLLMEngine("/m", **12 个引擎键)` |
+| 分词器 | 单独 `AutoTokenizer.from_pretrained("/m", use_fast=True)`，与引擎同路径 |
+| 服务名 | 未指定时取 `engine.config.served_model_name`（观测到 `from-config`），指定时 `alias` 覆盖 |
+| `create_app` | 位置参 `(engine, tokenizer)` + 关键字 `served_model_name / api_key / default_max_tokens` |
+| `default_max_tokens` | 默认 `256`，显式 `7` 透传 |
+| `api_key` | 默认 `None`，显式 `k` 透传 |
+| `uvicorn.run` | `app=create_app(...)` 的返回值，`host/port/log_level` 原样：`127.0.0.1/9001/warning` 与 `0.0.0.0/8000/info` |
+| 返回值 | `0` |
+
+`create_app` 拿到的是「同一个引擎对象」与「另一个分词器对象」：注释说明引擎那份归引擎线程，聊天模板与
+`/v1/tokenize` 不能与它抢。
+
+#### 本轮发现
+
+1. 所有用法错误统一 exit 2，唯一 exit 0 的提前退出是 `--version`。
+2. 子命令 `required=True`，所以「只敲命令名」也是错误而非帮助。
+3. `serve` 与 `generate` 共用 `_add_engine_args`，两边引擎默认值逐键相同。
+4. CLI 的 `max_num_seqs` 默认 512，与门禁配置里的 16 不是一回事：CLI 默认面向服务，门禁显式收窄。
+5. `kvcache_block_size` 默认 256，门禁用 32；同样是两层默认值，不可互相推断。
+6. `max_model_len=None` 表示「用模型自己的上限」，CLI 不写死任何长度。
+7. `num_kvcache_blocks=-1` 是「按内存推导」的哨兵，不是「零块」；显式给 0 才是零块。
+8. `--max-model-len 0` 会被 CLI 原样透传，范围校验不在这一层。
+9. `--no-prefix-caching` 是唯一取反的键，翻成 `enable_prefix_caching=False`。
+10. 12 个引擎键全部同名直传，没有改名或类型转换。
+11. `main` 透传子命令的返回值，不把 `generate` 的结果改写成 0 或 1。
+12. 未知子命令走 `else` 分支之前就被 argparse 拦下，`_generate` 实际不可达 `command != "generate"` 的路径。
+13. 非法 `--log-level` 静默回退 `INFO`，不报错。
+14. `generate` 没有 `--log-level`，靠 `getattr(args, "log_level", "info")` 兜底。
+15. `generate` 的输出格式固定三行一块（prompt repr、文本、finish_reason+token 数）加一个空行。
+16. 输出条数少于 prompt 条数时 `zip` 静默截断，不报「数量不一致」。
+17. 空输出列表不打任何块，仍 exit 0 并调用 `llm.exit()`。
+18. 采样参数的范围校验只在 `SamplingParams`，CLI 层零校验（`temperature=-1` 直到构造参数才炸）。
+19. `--default-max-tokens` 默认 256，帮助文本自己写明「OpenAI 默认 16」，是有意分歧。
+20. `serve` 为分词器单独建一份实例，避免与引擎线程共享；两者都从同一个 `--model` 路径来。
+21. `create_app` 的两个位置参数是 `(engine, tokenizer)`，其余三个是关键字参数，签名顺序即依赖顺序。
+22. `served_model_name` 的三级来源：命令行 > `engine.config.served_model_name`（由模型目录 basename 推导）。
+
+#### caveats
+
+- 两条命令体都用桩对象跑通（桩 `LLM`、桩 `AsyncLLMEngine`、桩 `AutoTokenizer`、桩 `create_app`、桩 `uvicorn.run`），未载权重、未启动 uvicorn、未监听端口；
+- `--version` / 用法错误的观测是 argparse 的行为，不是本项目逻辑；
+- 桩引擎的 `config.served_model_name` 是手填字符串，真实推导（模型目录 basename）只在 `Config` 层验证过，本轮未重跑；
+- 未覆盖环境变量、配置文件、`sys.argv` 的真实入口（探针直接调 `main(argv)`）；
+- `--max-model-len 0` 只证明 CLI 透传，未追到 `Config` 对它如何处理；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/220435/cli/cli_probe.py`、`cli_probe.json`（46 条观测）。
