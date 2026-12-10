@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-11T06:12:01+0800",
+ "generated_at": "2026-12-11T06:50:54+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "54e9968d",
-  "head_subject": "merge cycle 055559: dashboard headline takes the newest accepted row (no_gate, rejected)"
+  "head_sha": "67273088",
+  "head_subject": "merge cycle 063828: trailing-slash 307 Location is path-relative (no_gate, rejected)"
  },
  "summary": {
-  "cycles": 1139,
+  "cycles": 1140,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -13679,6 +13679,18 @@
    "n": 1139,
    "run_id": "055559",
    "created_at": "2026-12-11T06:08:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1140,
+   "run_id": "063828",
+   "created_at": "2026-12-11T06:50:45+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

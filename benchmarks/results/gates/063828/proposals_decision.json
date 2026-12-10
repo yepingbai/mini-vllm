@@ -1,0 +1,13 @@
+{
+  "approved": {
+    "cycle": "063828",
+    "id": "api-307-location-path-relative-20261211-063828",
+    "note": "release-safety 修复：trailing-slash 307 的 Location 相对化（不再回显客户端 Host），+14 行中间件 + 17 条新测试"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 2,
+  "deferred": 5,
+  "recorded": 1,
+  "note_extra": "w8 的复核结论为 MIXED：核心数字复现，散文九处订正记入 runbook §7.310.J"
+}
