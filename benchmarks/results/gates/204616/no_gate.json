@@ -51,11 +51,11 @@
     "artifact": "benchmarks/results/gates/204616/pytest.json",
     "failed": 0,
     "passed": 4491,
-    "raw": "4491 passed, 1 warning in 1068.06s (0:17:48)",
+    "raw": "4491 passed, 1 warning in 1070.32s (0:17:50)",
     "suite_size": 4491
   },
   "runbook_section": "§7.288",
   "runbook_heading": "engine/async_engine.py：单线程引擎 + 双队列门面、request_id 认领、abort/shutdown/fatal 四条收尾路径",
   "probe_dir": "/data/home/lucasbai/dsh_output/204616/async",
-  "note": "release-safety record: no perf lane is open; runbook §7.288 added（async_engine.py 门面收尾路径）。（1）3 块流：delta W/X/Y、text 累计、reason length、usage 终态 [1,3,4]/中途 [1,1,2]。（2）默认 id req-+32 十六进制；同 id 在飞 → ValueError already in flight；取消/完成后可复用。（3）abort() 中途终止：6 块、末块 reason abort、text 保留；未知 id 静默。（4）aclose 后 active_requests=0、假引擎收到该 seq 的 abort。（5）stats：9 键；running/waiting/kv 为上一步快照（空闲时 running=1），active/totals 实时。（6）干净 shutdown 不置 fatal；关闭后 generate → RuntimeError has been shut down；控制队列空、二次幂等。（7）step 崩 boom：在飞收到 fatal state RuntimeError、fatal_error 原异常、exit() 被调用、新请求同错。（8）add_request 的 ValueError 是单请求级，引擎继续服务。（9）stop=\"C\" 先命中：reason stop、text \"AB\"、token_ids [0,1,2]、worker 主动 abort。（10）shutdown 时在飞请求收到 finished/abort 终态块。探针落 /data/home/lucasbai/dsh_output/204616/async/{async_probe.py,async_probe.json}（19 个观测点）；不产生性能数字，本轮未改代码。"
+  "note": "release-safety record: no perf lane is open; runbook §7.288 added（async_engine.py 门面收尾路径）。（1）3 块流：delta W/X/Y、text 累计、reason length、usage 终态 [1,3,4]/中途 [1,1,2]。（2）默认 id req-+32 十六进制；同 id 在飞 → ValueError already in flight；取消/完成后可复用。（3）abort() 中途终止：6 块、末块 reason abort、text 保留；未知 id 静默。（4）aclose 后 active_requests=0、假引擎收到该 seq 的 abort。（5）stats：9 键；running/waiting/kv 为上一步快照（空闲时 running=1），active/totals 实时。（6）干净 shutdown 不置 fatal；关闭后 generate → RuntimeError has been shut down；控制队列空、二次幂等。（7）step 崩 boom：在飞收到 fatal state RuntimeError、fatal_error 原异常、exit() 被调用、新请求同错。（8）add_request 的 ValueError 是单请求级，引擎继续服务。（9）stop=\"C\" 先命中：reason stop、text \"AB\"、token_ids [0,1,2]、worker 主动 abort。（10）shutdown 时在飞请求收到 finished/abort 终态块。探针落 /data/home/lucasbai/dsh_output/204616/async/{async_probe.py,async_probe.json}（19 个观测点）；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1070.32s (0:17:50), EXIT=0。"
 }
