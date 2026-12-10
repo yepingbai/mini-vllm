@@ -18494,3 +18494,169 @@ subject 是最长的形态，先替它才不会被更短的分支名切断。回
 它不参与推理路径，不改任何 `mini_vllm/` 模块，也不改变 `--check` 判"真 stale"
 的能力——真正的内容差异仍然会被抓出来（`test_a_drifted_dashboard_is_reported_stale`
 等 5 个用例一起复跑通过）。全量套件修复后是 4491 passed（比上轮多 1 个新用例）。
+
+### 7.277 平台层：环境变量的三种读法、线程数公式的平台假设、一条不可达的 CUDA 分支
+
+§7.273 读 `Config`、§7.274 读命令行，这一轮读它们下面的 `mini_vllm/platform.py`
+（267 行）：设备解析、注意力后端选择、prefill 线程数、`torch.compile` 开关、
+内存探测。全是纯 Python，探针
+`/data/home/lucasbai/dsh_output/160921/platform/platform_probe.py` 通过改
+`os.environ`、替换 `os.cpu_count`、替换 `torch.cuda.is_available`/`torch.compile`
+来观察，不加载模型、不起服务、不写仓（结果在同目录 `platform_probe.json`，
+90 个观测点）。cgroup 那一半（`cgroup_memory_headroom_bytes` 的祖先遍历）
+已有 `tests/test_platform_cgroup.py` 覆盖，这里只碰它的调用方。
+
+#### A. `resolve_device`：`auto` 只认字面量，env 值原样穿过
+
+| 输入 | 结果 | 说明 |
+|------|------|------|
+| `"cpu"` / `"cuda"` / `"cuda:1"` | 原样 | 显式值直通 |
+| `"CUDA"` | `"CUDA"` | 只比 `lower()`，返回值不归一 |
+| `"AUTO"` / `"Auto"` | `cpu` | 大小写不敏感地进 env/探测分支 |
+| `"auto "` / `" auto"` | `"auto "` / `" auto"` | **不 strip**：带空格就不算 auto，原样返回给下游 |
+| `""` / `None` | `cpu` | 假值当 auto 处理 |
+| env `MINI_VLLM_DEVICE="cuda"` + 显式 `"auto"` | `cuda` | env 覆盖探测 |
+| env `"CUDA"` | `"CUDA"` | 不做 lower，下游 `is_cuda("CUDA")` 是 `False` |
+| env `" cuda"` | `" cuda"` | 空格保留，`torch.device(" cuda")` 直接是非法值 |
+| env `""` | `cpu` | 空串等于未设置（四个变量里只有它这么宽容） |
+| 显式 `"cpu"` + env `"cuda"` | `cpu` | 显式值优先 |
+| 补丁 `torch.cuda.is_available=True`，无 env | `cuda` | 探测分支正常 |
+
+#### B. `is_cuda`：前缀匹配、大小写敏感、`None` 恒假
+
+| 入参 | 结果 |
+|------|------|
+| `"cuda"` / `"cuda:1"` / `"cuda:2"` / `torch.device("cuda")` | `True` |
+| `"cudafoo"` | **`True`**（只查 `startswith("cuda")`） |
+| `"CUDA"` | `False` |
+| `"cpu"` / `None` | `False`（`str(None)` 是 `"None"`） |
+
+#### C. `attention_backend`：`lower()` 只用于匹配，报错信息丢原值，空串直接炸
+
+| 环境 | 设备 | 结果 |
+|------|------|------|
+| 未设置 | cpu / None | `naive` |
+| `"FLASH"` / `"Flash"` | cpu / cuda | `flash`（返回值也是小写） |
+| `"naive"` | cuda | `naive`（env 覆盖探测） |
+| 未设置 | `"cuda"` + flash_attn 可导入 | `flash` |
+| 未设置 | `"cuda"` 无 flash_attn | `naive` |
+| `" flash"` | cpu | `ValueError: unknown MINI_VLLM_ATTN=' flash'` |
+| `"Triton"` | cpu | `ValueError: unknown MINI_VLLM_ATTN='triton'`（原值大小写丢了） |
+| `"triton"` | cpu | 同上 |
+| `""` | cpu | **`ValueError: unknown MINI_VLLM_ATTN=''`**：空串既不等于 auto 也不等于两个合法值 |
+
+#### D. `prefill_threads`：`configured` 只当哨兵，公式假设 logical = 2 × physical
+
+本机 `os.cpu_count()=32`：wide `24`、narrow `16`。
+
+| `configured` | wide | narrow |
+|--------------|------|--------|
+| 未传 | 24 | 16 |
+| `1` | 24 | 16 |
+| `8` | 24 | 16 |
+| `0` / `-5` | 1 | 1 |
+
+| 补丁 `os.cpu_count()` | wide | narrow |
+|-----------------------|------|--------|
+| `1` / `2` / `3` | 1 | 1 |
+| `8` | 4 | 4 |
+| `15` | 7 | 7 |
+| `16` | **12** | 8 |
+| `17` | 12 | 8 |
+| `32` | 24 | 16 |
+| `48` / `64` | 24 | 16 |
+| `None`（回落 8） | 4 | 4 |
+
+| env `MINI_VLLM_PREFILL_THREADS` | wide | narrow |
+|---------------------------------|------|--------|
+| `"0"` / `"-5"` | 1 | 16 |
+| `" 12 "` | 12 | 16 |
+| `"24"` | 24 | 16 |
+| `"99"` | **99** | 16 |
+| `""` | 24（回落默认） | 16 |
+| `"abc"` / `"1e3"` | `ValueError: MINI_VLLM_PREFILL_THREADS='abc' is not an integer` | 16 |
+
+#### E. `compile_enabled` / `maybe_compile`：白名单不 strip，编译失败静默回退
+
+| 输入 | `compile_enabled()` |
+|------|---------------------|
+| 无 env，cpu 机 | `False` |
+| 无 env，补丁 cuda 可用 | `True` |
+| `"1"` / `"true"` / `"TRUE"` / `"yes"` / `"on"` | `True` |
+| `" On"`（前导空格） | **`False`** |
+| `"0"` / `"false"` / `""` / `"2"` / `"enable"` | `False` |
+
+`maybe_compile`：关编译时返回**同一个函数对象**（装饰器两种写法都是 identity）；
+开编译时按 `dynamic` 转给 `torch.compile`（探针里 `dynamic=False/True` 都收到对应值）；
+`torch.compile` 抛异常时**静默返回原函数**，调用方拿不到任何信号。
+
+#### F. 环境变量普查与不可达的 CUDA 分支
+
+| 变量 | 读取位置 | 解析 | 空串 | 非法值 |
+|------|----------|------|------|--------|
+| `MINI_VLLM_DEVICE` | `platform.py:16` | `get`，不 strip | 当作未设置 | 任意字符串都收（`" cuda"`、`"CUDA"`） |
+| `MINI_VLLM_ATTN` | `platform.py:52` | `get(..., "auto").lower()` | **报错** | `ValueError`（信息里是 lower 后的值） |
+| `MINI_VLLM_PREFILL_THREADS` | `platform.py:104` | `int()` + `max(1, ·)` | 当未设置 | `ValueError`；**无上限**（99 就是 99） |
+| `MINI_VLLM_COMPILE` | `platform.py:117` | `lower() in (...)` 白名单 | 当 `False`（覆盖 cuda 默认） | 静默 `False` |
+| `MINI_VLLM_CGROUP_ROOT` | `platform.py:157` | 路径，`get(..., 默认)` | 空串=根目录 | 不存在则读不到、按无限制处理 |
+| `MINI_VLLM_KV_MIRROR_MB` | `model_runner.py:301` | 裸 `int()` | 当未设置 | `ValueError`（栈直接冒到启动） |
+| `MINI_VLLM_KV_MIRROR_MAXLEN` | `model_runner.py:304` | 裸 `int()` + `or 默认` | `int("")` → **`ValueError`**（不是 `or`） | `ValueError`；`"0"` 被 `or` 当默认 |
+
+**第一条：`auto` 是一个"字面量协议"，不是"任意空白包裹的关键字"。**
+`resolve_device("auto ")` 原样返回 `"auto "`（A 表），`MINI_VLLM_DEVICE="CUDA"`
+原样返回 `"CUDA"`；下游 `is_cuda("CUDA")` 是 `False`（B 表），
+于是"设了 CUDA 环境变量"在进程里表现为"当成 CPU 跑"，且没有任何一处打印警告。
+只有 `""`/`None` 会被当假值重新走探测。
+
+**第二条：`is_cuda` 是前缀匹配，`"cudafoo"` 也算 CUDA。**
+`str(device).startswith("cuda")` 对 `"cuda:7"` 这种带序号的形式是对的，
+但 `"cudafoo"`、`"cuda_typo"` 同样为真（B 表）；反过来 `"CUDA"` 为假。
+一个函数同时是"大小写敏感"和"前缀宽松"，两种错法方向相反。
+
+**第三条：`attention_backend` 的空串是第三种状态，而且报错信息会改写用户输入。**
+`MINI_VLLM_ATTN=""` 既不是 auto 也不是合法值，直接 `ValueError`（C 表）——
+同一个 `platform.py` 里 `MINI_VLLM_DEVICE=""` 被当成未设置。
+`lower()` 之后才拼错误信息，`"Triton"` 的报错写的是 `'triton'`，用户按报错去搜
+环境变量会搜到一个自己没设过的值。
+
+**第四条：`prefill_threads(configured)` 的正数参数完全无效，只有 `<=0` 有意义。**
+`configured=8` 和未传参的结果一模一样（D 表的第一张），只有 `0`/`-5` 被当成
+"给我 1 个线程"；也就是说这个参数不是"配置的线程数"，而是一个
+"用户显式要过线程吗"的哨兵。真正的 decode 线程数在 `ModelRunner` 里设置，
+这个函数只负责 prefill 的宽度。
+
+**第五条：线程公式把 `logical` 直接除以 2 当物理核数，SMT 只在 `physical>=8` 时才用。**
+`logical=16 → physical=8 → wide=12`，`logical=17 → 仍 12`（`physical=8`），
+`logical=32 → 24` 撞上限，`logical=8 → 4`（不加 SMT）。所以"16 核机器"与
+"8 核 16 线程"在这套算法里是同一种机器，而 nproc 报 16 的容器里
+`physical=8` 会把 wide 定成 12、narrow 定成 8——都低于容器真实可用的 16 个逻辑核。
+
+**第六条：`MINI_VLLM_PREFILL_THREADS` 覆盖的是"宽"路径，且不受 24 上限约束。**
+`"99"` 就是 99 线程（D 表第二张），`" 12 "` 被 `int()` 吃掉空格，`"0"`/`"-5"`
+被 `max(1, ·)` 夹到 1；`wide=False` 时整条 env 路径都不读（narrow 恒为
+`min(16, physical)`）。对比 `MINI_VLLM_COMPILE` 的 `" On"` 因为不 strip 而落回
+`False`（E 表）：同一个文件里，一个变量容忍空白、另一个不容忍。
+
+**第七条：`available_memory_bytes` 的 CUDA 分支不可达。**
+函数体是 `if is_cuda(): free, _ = torch.cuda.mem_get_info(); ...`
+（`platform.py:255`），而 `is_cuda()` 的默认参数是 `None`，`str(None)` 是
+`"None"`，所以这个 `if` 恒假（B 表）——只有 `model_runner.py` 那些
+`is_cuda(self.device)` 传了设备的调用点才可能为真。探针里把
+`torch.cuda.mem_get_info` 换成哨兵函数后返回值仍是 `MemAvailable`
+（`44863500288` 字节），说明它走的是 CPU 的 `min(MemAvailable, cgroup headroom)`。
+同样的 `min` 逻辑在 F 表的三组补丁下都正确：headroom 为 `None` 时返回
+`MemAvailable`，`400 < 1000` 取 400，`4000 > 1000` 取 1000。
+
+caveats:
+- 结论来自直接调函数 + 替换 `os.environ`/`os.cpu_count`/`torch.cuda.is_available`/
+  `torch.compile`，没有在真 CUDA 机器上跑；`flash_attn_available` 与
+  `triton_available` 的模块级缓存（`_FLASH_ATTN`/`_TRITON`）本轮直接替换函数，
+  没有验证"先失败后成功"的缓存语义；
+- 线程数是"函数算出多少"，不是"OpenMP 实际起了多少"；`set_num_threads` 之后的
+  实际并行度需要 `torch.get_num_threads()` 才能确认，本轮没有跨进程测量；
+- `MINI_VLLM_KV_MIRROR_MB`/`MAXLEN` 的非法值行为是从 `model_runner.py:301-304`
+  的裸 `int()` 读出来的，没有构造 `ModelRunner` 去触发（要加载模型）；
+- cgroup 祖先遍历、`memory.high` 的语义不在本轮范围内
+  （`tests/test_platform_cgroup.py` 已覆盖）；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，
+  `perf_index` 不适用。

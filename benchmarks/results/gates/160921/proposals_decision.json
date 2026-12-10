@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "160921",
+    "id": "platform-env-thread-math-ledger",
+    "note": "文档记录：平台层——auto 只认字面量、is_cuda 前缀匹配、线程公式假设 logical=2×physical、prefill env 无上限、可用内存的 CUDA 分支不可达"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

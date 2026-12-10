@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T16:07:46+0800",
+ "generated_at": "2026-12-10T16:30:56+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "1385ae80",
-  "head_subject": "release: cycle 151356 prerelease snapshot (§7.276 request schema ledger)"
+  "head_sha": "df2daabe",
+  "head_subject": "release: cycle 160921 prerelease snapshot (§7.277 platform env ledger)"
  },
  "summary": {
-  "cycles": 1106,
+  "cycles": 1107,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13283,6 +13283,18 @@
    "n": 1106,
    "run_id": "151356",
    "created_at": "2026-12-10T15:15:45+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1107,
+   "run_id": "160921",
+   "created_at": "2026-12-10T16:11:06+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

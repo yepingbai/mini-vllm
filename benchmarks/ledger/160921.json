@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "160921",
+  "created_at": "2026-12-10T16:11:06+0800",
+  "branch": "bench-dev-improved-160921-agent1",
+  "proposal_id": "platform-env-thread-math-ledger",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:platform-env-thread-math-ledger",
+  "tl_signoff": "SIGNED:160921",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open; no perf variable built",
+  "notes": "runbook §7.277 platform env/thread math/available_memory CUDA branch; probe dsh_output/160921/platform (90 observations); no gate run, perf_index=1.0 placeholder, B8 reused 78.76",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/160921/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
