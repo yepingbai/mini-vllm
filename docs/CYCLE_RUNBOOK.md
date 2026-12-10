@@ -21757,3 +21757,164 @@ JSON 时不容易被拒，但也意味着**不能从请求体里区分「客户�
 - 未覆盖 `n>1` 时候选索引与 `usage` 计数的一致性（属于 `api_server` 的职责，不在 schema）；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/010409/protocol/protocol_probe.py`、`protocol_probe.json`（54 条观测）。
+
+### 7.299 `layers/layernorm.py` + `layers/rotary_embedding.py`：两个「精度靠 dtype 决定」的小模块
+
+`layers/layernorm.py` 56 行（RMSNorm + 残差融合）与 `layers/rotary_embedding.py` 47 行（RoPE + 预置 cos/sin 表）是
+最后两个未记录的 layer 模块。两者都有一个共同特征：**数值路径由 dtype 而不是由参数决定**——RMSNorm 的归一化
+永远走 f32，但输出 dtype 取决于 `weight` 的 dtype；RoPE 的 cos/sin 表永远是 f32，但 `apply_rotary_emb` 会把结果
+折回输入 dtype。本轮用只读探针把两条路径都跑了一遍（`rope_norm_probe.py`，28 条观测，小张量、不载权重）。
+
+#### A. RMSNorm 的形状与默认值
+
+| 观测 | 结果 |
+| --- | --- |
+| `RMSNorm(8).eps` | `1e-06` |
+| `weight` | shape `[8]`、初值全 `1.0`、dtype `torch.float32`（即**构造时的默认 dtype**） |
+| `rms_forward` 与手工 `x * rsqrt(mean(x²)+eps) * w` | f32 下 `max_abs_diff = 0.0` |
+| `module._norm(x)` 与模块级 `_norm(x, eps)` | `0.0`（前者只是后者的绑定） |
+| `forward(x)` / `forward(x, residual)` | `Tensor` / `tuple`（长度 2），分派按 `residual is None` |
+| 1-D/2-D/3-D 输入 | 形状不变（只对最后一维做归约） |
+
+`weight` 的 dtype 跟着 `torch.get_default_dtype()` 走，这一点在真实路径里很重要：`ModelRunner` 在构造模型前
+`torch.set_default_dtype(config.dtype)`，所以线上 `weight` 是 bf16；但**单独构造**的 `RMSNorm` 默认是 f32。
+
+#### B. 输出 dtype 由 `weight` 决定，不由输入决定
+
+| 输入 | `weight` | 输出 |
+| --- | --- | --- |
+| f32 | f32 | f32（且是**新张量**，不是原地） |
+| bf16 | f32（默认构造） | **f32**——`out.to(bf16) * weight(f32)` 提升回 f32 |
+| bf16 | bf16（`set_default_dtype(bf16)` 下构造） | bf16，与 f32 参考实现的最大偏差 `5.05e-3` |
+| int64 | f32 | f32，值是 `[0, 0, 1, 1]`——**先折回 int64 再乘 weight**，1.46 被截成 1 |
+
+第三行是「归一化在 f32、输出折回原 dtype」的完整形态：`_norm` 内部 f32，`out.to(orig_dtype)` 之后再乘
+`weight`，所以最终 dtype 是 `weight` 的 dtype。第二行说明**如果 weight 没跟着转 bf16，RMSNorm 会把整条残差流
+悄悄升到 f32**（数值上更准，但显存与带宽都不是 bf16 的预算）。第四行是这条路径的极端后果：整数输入会被
+截断，归一化的意义全部丢失——不过模型里不会出现整数激活。
+
+#### C. 残差融合：f32 与 bf16 的残差含义不同
+
+| 观测 | 结果 |
+| --- | --- |
+| f32：`add_rms_forward(x, residual)` | 输出等于 `norm(x+residual)*w`（偏差 `0.0`），返回的 `residual` **等于** `x+residual` 且是新张量 |
+| bf16：同上 | 返回的 `residual` 是**精确和再舍入到 bf16**（`residual_rounding_err = 7.8e-3`） |
+| bf16：输出 | 用**未舍入的 f32 和**做归一化（与 f32 参考实现的偏差 `3.1e-3`） |
+| 混合（x=bf16, residual=f32） | 输出 f32、返回的 `residual` 是 **bf16**——`total.to(orig_dtype)` 只看 `x.dtype` |
+
+第三行是最容易看漏的一处：同一个函数返回的 `residual` 已经舍入到 bf16，而 `out` 是用**舍入前**的 f32 和算的。
+于是 `out` 与「对返回的 residual 再做一次 norm」并不严格等价——层间复用返回的 `residual` 时，后续层的输入是
+bf16 版本，本层的输出是 f32 版本算的。这不是 bug（bf16 残差是显存预算的要求），但意味着**残差流跨层是有损的**，
+而且损失发生在 `out` 计算之后。
+
+第四行说明混合 dtype 时返回的 residual 会被降到 `x.dtype`，调用方若指望它保持 f32 会静默拿到 bf16。
+
+#### D. 退化 eps：0 与负数都变成 NaN
+
+| `eps` | 全零输入 |
+| --- | --- |
+| `1e-6` | `[0, 0, 0, 0]` |
+| `0.0` | `[NaN, NaN, NaN, NaN]`（`rsqrt(0) = inf`，`0 * inf = NaN`） |
+| `-1e-6` | `[NaN, NaN, NaN, NaN]` |
+
+`eps` 没有任何下界校验（`RMSNorm(hidden, eps=-1)` 直接接受），但它来自 checkpoint 的 `rms_norm_eps`，不是用户
+输入。全零向量本身在真实激活里几乎不会出现，所以这条只作为「eps 必须是正数」的边界记录。
+
+#### E. RoPE 的表：显式 f32、非持久 buffer、按位置索引
+
+| 观测 | 结果 |
+| --- | --- |
+| 缓存形状（`head_size=8`, `max_position=16`） | `[16, 1, 8]`——**cos 与 sin 拼在最后一维**，中间留一维给 head 广播 |
+| 缓存 dtype | `torch.float32`（源码里 `dtype=torch.float` 写死，**不跟**默认 dtype 走） |
+| `state_dict()` | `[]`——`register_buffer(..., persistent=False)`，不进权重文件 |
+| `_non_persistent_buffers_set` | `{'cos_sin_cache'}` |
+| 第 0 行 | cos 全 `1.0`、sin 全 `0.0`（位置 0 是恒等旋转） |
+| 第 1 行 | cos/sin 与 `cos(inv_freq)`/`sin(inv_freq)` 完全一致（`inv_freq = [1.0, 0.1, 0.01, 0.001]`） |
+| Qwen3 实际尺寸（`head_size=128`, `max_position=40960`, `base=1e6`） | `[40960, 1, 128]` f32 = **20 971 520 B ≈ 20 MiB** |
+
+表是 `freqs.cos()` 与 `freqs.sin()` 一次性 `cat` 出来的，因此**没有可以调频率的旋转位置缩放**（无 NTK/YaRN），
+`max_position_embeddings` 就是硬上界。20 MiB 是常驻内存（非持久 buffer 不会被 `load_model` 覆盖，但会被
+`module.to(dtype)` 转换，见 §G）。
+
+#### F. `rotary_dim` 必须等于 `head_size`；前半/后半分块，不是交错
+
+| 观测 | 结果 |
+| --- | --- |
+| `RotaryEmbedding(8, 4, …)`、`(8, 6, …)` | `AssertionError: partial rotary embeddings are not supported` |
+| `RotaryEmbedding(3, 3, …)`（奇数 head） | **不报错**（构造期通过），缓存是 `[4,1,4]` |
+| 同上，前向 `x` 最后一维 3 | 输出最后一维是 **4**——`chunk` 得 2+1、广播后拼成 4，形状被静默加宽 |
+| 位置 0 前向 | `q`/`k` 逐位不变（`torch.equal` 为真） |
+| 位置 5 前向 | 值改变、每头范数变化 `2.4e-7`（旋转保范，误差来自 f32 累加） |
+| 手算 `x=[1,2,3,4]`、`cos=0`、`sin=1` | 得 `[-3,-4,1,2]`——`chunk(2, -1)` 是**前半/后半**（rotate_half），交错写法会得 `[-2,1,-4,3]` |
+
+奇数 `head_size` 是这组断言唯一的漏网：`arange(0, 3, 2)` 只取到 `[0, 2]`，`inv_freq` 长度 2，`cat(cos,sin)`
+给出 **4** 列；前向时 `x` 的最后一维 3 被 `chunk` 切成 2+1，`x2`（长度 1）对 `cos`（长度 2）做广播，结果两段都是
+2 列，`cat` 回 **4** 列——**不报错，只是把 head 维度悄悄加宽了**。Qwen3 的 128 是偶数，这条只是边界；但它是
+「构造期 assert 只看 `rotary_dim == head_size`、不看奇偶」的后果。
+
+#### G. 位置索引的三个边界：越界、负数（回绕）、浮点（拒）
+
+| `positions` | 结果 |
+| --- | --- |
+| `[3]`（`max_position=4`，最后一格） | 正常，输出 `[1,1,8]` |
+| `[4]` | `IndexError: index 4 is out of bounds for dimension 0 with size 4` |
+| `[-1]` | **正常**，且结果与 `[3]` 逐位相同（Python 负索引回绕） |
+| `[-1]` vs `[0]` | 不同（确认不是被钳到 0） |
+| `[1.0]`（float） | `IndexError: tensors used as indices must be long, int, byte or bool tensors` |
+| `[2]`（int32） | 正常（int32 也在允许集里） |
+| `[[1]]`（2-D） | 正常，输出多一维 `[1,1,1,8]`（`cos` 也带上位置维） |
+
+负数回绕是唯一「静默给出错误结果」的边界：`positions` 由 `ModelRunner` 用 int64 从 `context_lens` 生成，正常路径
+不会为负；但任何把 `pos` 算成 `-1` 的调用都会悄悄拿到表尾那一行，不会报错。
+
+#### H. `apply_rotary_emb` 与 `get_rope` 的共享状态
+
+| 观测 | 结果 |
+| --- | --- |
+| bf16 输入 + f32 表 | 输出 bf16，且与输入逐位相等（cos=1/sin=0 的恒等旋转） |
+| f32 输入 | 不做 `x.float()` 转换（`x.dtype is _f32` 直接跳过），少四次 dispatch |
+| `module.to(torch.bfloat16)` | `cos_sin_cache` 跟着变成 bf16，输出 bf16，第 7 行 cos 的误差 `1.46e-3` |
+| `get_rope(8,8,4,1e4)` 两次 | **同一个对象**（`lru_cache(maxsize=8)`，`cache_info` 为 `hits=1, misses=2`） |
+| 两次调用之间 `a.to(bf16)` | 第二次拿到的仍是同一个对象，dtype 已经是 **bf16** |
+
+后两行是共享状态的直接后果：`get_rope` 返回的是**进程级单例**，谁对它调一次 `.to(dtype)`，之后所有拿到同一个
+key 的调用方都看到新 dtype。当前 Qwen3 只有一种 RoPE 配置，因此这不会出事；但它意味着「表的 dtype」不是
+构造参数的一部分，而是**被第一次 `module.to()` 的调用方决定的全局状态**。
+
+#### 本轮发现
+
+1. `RMSNorm.weight` 初值全 1，dtype 取构造时的 `torch.get_default_dtype()`（线上由 `ModelRunner` 设成 bf16）。
+2. `eps` 默认 `1e-6`，无任何校验；`eps=0` 或负值时全零输入给出 NaN。
+3. `rms_forward` 先升 f32 归一化、再折回原 dtype、最后乘 `weight`。
+4. 因此输出 dtype 由 `weight` 决定：bf16 输入 + f32 weight 会得到 **f32** 输出。
+5. bf16 全链路与 f32 参考实现的最大偏差 `5.05e-3`。
+6. 整数输入会先折回整数（截断）再乘 weight，归一化结果被丢弃。
+7. `forward(x)` 返回张量、`forward(x, residual)` 返回二元组。
+8. f32 残差路径：返回的 `residual` 就是 `x+residual`（新张量），`out` 与参考实现偏差 `0.0`。
+9. bf16 残差路径：返回的 `residual` 是精确和舍入到 bf16（误差 `7.8e-3`），而 `out` 用未舍入的 f32 和算。
+10. 混合 dtype 时返回的 residual 被降到 `x.dtype`（bf16），不是 f32。
+11. 归约只在最后一维，1-D/2-D/3-D 形状都不变。
+12. `maybe_compile` 在未开启编译时就是恒等装饰器（`rms_forward.__name__` 仍是 `rms_forward`，无 `__wrapped__`）。
+13. RoPE 缓存 `[max_position, 1, head_size]`，cos 与 sin 拼在最后一维。
+14. 缓存 dtype 写死 f32，不跟默认 dtype；但会被 `module.to(dtype)` 转换，转 bf16 后 cos 误差 `1.46e-3`。
+15. 缓存是 `persistent=False` 的 buffer：不在 `state_dict` 里，也不被权重加载覆盖。
+16. Qwen3 实际表 `[40960,1,128]` f32 ≈ 20 MiB 常驻。
+17. 位置 0 是恒等旋转；位置 p 的 cos/sin 与 `cos/sin(p·inv_freq)` 完全一致。
+18. `rotary_dim != head_size` 抛 `AssertionError: partial rotary embeddings are not supported`。
+19. 奇数 `head_size` 构造期不报错（`arange` 少一格），前向把最后一维从 3 **静默加宽到 4**。
+20. 旋转是前半/后半分块（rotate_half），不是交错；位置 5 的范数误差 `2.4e-7`。
+21. 位置超过 `max_position-1` 抛 `IndexError`；负数位置**回绕**到表尾且不报错；浮点位置被拒。
+22. `get_rope` 是 `lru_cache(maxsize=8)` 的进程级单例，`.to()` 的 dtype 变更会被后续所有调用方看到。
+
+#### caveats
+
+- 探针只跑小张量（`head_size=8/16/128`、`max_position≤40960`），没有构造模型、没有载权重，因此「线上 weight 是
+  bf16」来自 `model_runner.py` 设置默认 dtype 的静态阅读，不是本轮实测的模型前向；
+- bf16 与 f32 参考实现的偏差是在随机小张量上的单次测量，不是统计意义上的精度评估；
+- `add_rms_forward` 的「out 用未舍入和、residual 用舍入和」是从数值比较推断的实现细节，没有用真实层间残差流
+  验证累积误差；
+- `get_rope` 的共享状态只测了同一进程内的两次调用，未覆盖多引擎/多线程场景；
+- 未覆盖 `apply_rotary_emb` 在其它 `cos`/`sin` 形状不匹配场景下的行为（只测了奇数 head 这一种「静默加宽」）；
+- 未覆盖 `positions` 为负在真实 `ModelRunner` 路径上是否可能出现（本轮只测函数行为）；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/012620/rope/rope_norm_probe.py`、`rope_norm_probe.json`（28 条观测）。

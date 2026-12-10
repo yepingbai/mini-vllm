@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "012620",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-012620-agent1",
+  "base_sha": "8212cff84e94db6c93f5b1b6e19e68315a1e19c6",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:layernorm-rope-dtype-driven-precision",
+  "tl_signoff": "SIGNED:012620",
+  "tl_approved": true,
+  "tl_proposal_id": "layernorm-rope-dtype-driven-precision",
+  "approved_proposal": "layernorm-rope-dtype-driven-precision",
+  "one_variable": "文档记录：RMSNorm 输出 dtype 由 weight 决定、bf16 残差流有损点、RoPE 表显式 f32 与非持久 buffer、负位置回绕、奇数 head 静默加宽、get_rope 共享状态",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/012620/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/012620/no_gate.json",
+    "benchmarks/results/gates/012620/proposals.json",
+    "benchmarks/results/gates/012620/proposals_decision.json",
+    "benchmarks/results/gates/012620/timed_path_proof.json",
+    "benchmarks/results/gates/012620/pytest.json",
+    "benchmarks/ledger/012620.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/012620/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1052.58s (0:17:32)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.299",
+  "runbook_heading": "layernorm.py + rotary_embedding.py：两个「精度靠 dtype 决定」的小模块",
+  "probe_dir": "/data/home/lucasbai/dsh_output/012620/rope",
+  "note": "release-safety record: no perf lane is open; runbook §7.299 added（layers/layernorm.py + layers/rotary_embedding.py）。（1）RMSNorm.weight 初值全 1，dtype 跟构造时默认 dtype（线上 bf16）；eps 默认 1e-6 无校验。（2）归一化走 f32，但输出 dtype 由 weight 决定：bf16 输入 + f32 weight 得 f32 输出。（3）bf16 全链路与 f32 参考偏差 5.05e-3；int64 输入先截断再乘 weight。（4）bf16 add_rms 返回的 residual 是舍入到 bf16 的精确和，而 out 用未舍入 f32 和算（偏差 3.1e-3）。（5）混合 dtype 时返回的 residual 被降到 x.dtype。（6）RoPE 缓存 [max_position,1,head_size]，cos/sin 拼在末维，dtype 写死 f32，persistent=False 不进 state_dict。（7）Qwen3 表 [40960,1,128] f32 ≈ 20 MiB；module.to(bf16) 后 cos 误差 1.46e-3。（8）rotary_dim != head_size 被 assert 拒；奇数 head_size=3 不报错，前向把最后一维从 3 静默加宽到 4。（9）旋转是前半/后半分块；位置 0 恒等、位置 5 范数误差 2.4e-7。（10）位置越界抛 IndexError，负数回绕到表尾（与 max_position-1 逐位相同），浮点位置被拒。（11）get_rope 是 lru_cache(maxsize=8) 的进程级单例，.to(bf16) 会被后续调用方看到。探针落 /data/home/lucasbai/dsh_output/012620/rope/{rope_norm_probe.py,rope_norm_probe.json}（28 个观测点）；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1052.58s (0:17:32), EXIT=0。"
+}

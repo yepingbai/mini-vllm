@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "012620",
+    "id": "layernorm-rope-dtype-driven-precision",
+    "note": "文档记录：RMSNorm 输出 dtype 由 weight 决定、bf16 残差流有损点、RoPE 表显式 f32 与非持久 buffer、负位置回绕、奇数 head 静默加宽、get_rope 共享状态"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}
