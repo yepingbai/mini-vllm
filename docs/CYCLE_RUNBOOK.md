@@ -19459,3 +19459,108 @@ logits `[0, 9, 1, 2]`，ban id 1：
 - CPU 上 `maybe_compile` 不改变语义，`torch.compile`/CUDA graph 下的静态分支与 `index_put` 行为未测；
 - 与随机性有关的结论都钉了 seed（或统计 200 次分布），`seed=-1` 的全局流只验证了「返回合法 id」；
 - release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
+
+### 7.282 `utils/detokenizer.py`：增量解码的三种「不许发出」——半字符、stop 串的保留窗口、待定 stop id——以及改写已发文本后的重新对齐
+
+本节只读 `mini_vllm/utils/detokenizer.py`（276 行）：用一个可编程的假 tokenizer（只按 id 拼片段，可选整串
+cleanup）驱动 `IncrementalDetokenizer.update/finalize`，并直接调 `_floor` / `_safe_prefix` / `_first_stop`
+看内部算术。不加载 Qwen 词表、不起服务、不跑门禁；31 个观测点
+（`/data/home/lucasbai/dsh_output/181346/detok/{detok_probe.py,detok_probe.json}`）。
+
+#### A. 基本增量：一次只发新增，重复喂同一列表不发东西
+
+片段表 `["a","b","c","!","x"]`，无 stop：
+
+| 观测 | 结果 |
+| --- | --- |
+| 依次 `update([0])` / `[0,1]` / `[0,1,2]` | 增量 `"a"` / `"b"` / `"c"`，`finalize` 再发 `""` |
+| 首次就喂整段 `[0,1,2]` | 一次发 `"abc"`（`_committed==0` 时直接整体解码） |
+| 再次喂 `[0,1]` | 增量 `""`（`len(ids) <= _committed` 早退） |
+
+#### B. stop 串：`len(stop)-1` 个字符的保留窗口，命中即冻结并丢掉 stop 文本
+
+| 观测 | 结果 |
+| --- | --- |
+| `stop=["ZZ"]`（不命中） | 保留窗口 1：增量 `""`, `"a"`, `"b"`；`finalize` 补 `"c"` |
+| `stop=["bc"]`（`"abc"` 命中） | 增量 `""`, `"a"`, 第三步 `""`；`frozen=True`、`finished_by_stop=True`，累计只发 `"a"` |
+| 冻结后再 `update`/`finalize` | 都返回 `""`（`_frozen` 早退，重复输出被挡住） |
+| `stop=[""]` | 空串被 `_first_stop` 跳过，保留窗口 0，`update([0,1])` 直接发 `"ab"` |
+| `stop=["ab"]` 命中在文本第 0 位 | 增量 `""`、累计 `""`、`frozen=True`（什么都不发是对的，stop 之前没有内容） |
+
+#### C. `min_tokens`：低于窗口时整段保护，之后按「与隔离解码一致的公共前缀」当下界
+
+片段 `["a","b","c","!","x"]`，`stop=["c"]`，`min_tokens=4`：
+
+| 观测 | 结果 | 说明 |
+| --- | --- | --- |
+| 只到 `[0,1,2]`（3 < 4） | 增量 `"abc"`，未冻结 | 窗口内出现 stop 也不截，整段都是受保护文本 |
+| `[0,1,2,3]` 再 `[0,1,2,3,0]` | 增量 `"abc!"`, `"a"`，floor=4 | 下界 = `decode(ids[:4])` 与文本的公共前缀长度 |
+| 前面的 `"c"`（第 2 位）+ 后面的 `"c"`（第 4 位） | 增量 `"ab"`, `"c"`, `"!"`, `""`；冻结、累计 `"abc!"` | 搜索从 floor 起，早出现的 stop 不遮蔽后面合法的那个 |
+| `finalize([0,1,2], "length")`（3 < 4 就因长度结束） | 返回 `"ab"`、`finished_by_stop=True` | 窗口永远满足不了，退回旧的截断语义 |
+| `min_tokens=0` | `_floor` 直接返回 0 | 零成本路径 |
+
+「搜索从 floor 开始」和「先找最早再判断是否在窗口内」是两种语义：后者会被窗口内那次命中挡住，
+之后再也不停，请求只能靠 `max_tokens` 结束。
+
+#### D. `stop_token_ids`：先扣住末尾的 stop id，再由 `finalize` 的 `reason` 决定剪不剪
+
+片段 `["a","###","b"]`，`stop_token_ids=[1]`：
+
+| 观测 | 结果 | 说明 |
+| --- | --- | --- |
+| `update([0])` / `update([0,1])` + `finalize(..., "stop")` | 增量 `"a"`, `""`；最终增量 `""`，累计 `"a"` | 末尾 id 被 `token_ids[:-1]` 扣住，stop 时不留 `"###"` |
+| 同样序列 + `finalize(..., "length")` | 最终增量 `"###"`，累计 `"a###"` | 长度限制落在同一个 id 上时它是正文，必须保留 |
+| `finalize(..., None)` | 仍按旧语义剪（累计 `"a"`） | 兼容不知道 reason 的调用方 |
+| `finalize(..., "abort")` | 不剪（`"###"` 保留） | 只有 `"stop"`/`None` 触发裁剪 |
+| 同时配 `stop=["###"]` | 该步增量 `""`、未冻结，`finalize` 后累计 `"a"` | id 被扣住时 stop 串根本搜不到，最后由 id 裁剪收尾 |
+| 扣住后下一轮没有报 stop | `update([0,1])` 返回 `""`，随后 `finalize([0,1,2],"length")` 给 `"###b"` | 扣住是暂时的，正常 token 最多晚一步、不会丢 |
+
+#### E. 半字符与「文本被改写」两种需要重对齐的情况
+
+| 观测 | 结果 |
+| --- | --- |
+| 多字节字符被切在 token 边界（`decode([4,5])` 以 `\ufffd` 结尾） | 第一步增量 `""`（不提交），补上下一 token 后一次发 `"E中!"` |
+| `_safe_prefix("abc\ufffd")`，`stop=["END"]` | `"a"`：先剥掉 `\ufffd` 再减 1 个保留字符；没有 stop 时是 `"abc"` |
+| cleanup 把 `"a "` 改写成 `"a."`（已发文本被改） | 增量 `"a "` 然后 `"."`，累计 `"a."`；不是冻结在 `"a "` |
+| 改写后 `finalize` | 增量 `"."`（与已发文本求公共前缀后重新对齐） |
+| 改写后再喂同一列表 | 增量 `""`，不重复发 |
+| 窗口不前缀稳定（`decode(["a"," "])="a "`、`decode(["a"," ","."])="a."`） | `_decode_pending` 返回 `None`，退回整体重解码：解码调用长度序列 `[2, 2, 3, 3]` = 首段整体(2)、上下文(2)、窗口(3)、整体重解(3) |
+
+#### F. 内部算术与常量
+
+| 观测 | 值 |
+| --- | --- |
+| `CONTEXT_TOKENS` | 4 |
+| `_floor`，`min_tokens=0` | 0 |
+| `_floor`，`len(ids)=2 < min_tokens=5` | `len(text)=3`（`find(s, 3)` 只能匹配末尾，非空 stop 不会命中） |
+| `_floor` 连续两次（同一 `_text`，`min_tokens=2`） | 都是 2；第二次复用缓存 `_floor_len=2`，`_floor_prefix="ab"` |
+| `_first_stop("abc", 0)`，`stop=["zz"]` | -1 |
+
+#### 本轮发现
+
+1. `update` 的增量是「本次 `_safe_prefix` 与已发文本的公共前缀之后的差」，所以重复喂同一列表永远发空串，
+   不会重复输出。
+2. stop 串的保留窗口是 `max(len(stop))-1`，且它被记在**剥掉尾部 `\ufffd` 之后**的长度上；
+   把窗口记在 `len(text)` 上会多放出一个字符，正好是 stop 串的首字符。
+3. stop 串命中后 `_frozen=True`，之后的 `update`/`finalize` 都返回空串——冻结是单向的，没有解冻路径。
+4. `min_tokens` 的下界保护不是「找到最早出现再判断位置」，而是「从下界开始搜」：窗口内的命中不会遮蔽窗口后的合法命中，
+   否则请求会永远停不下来。
+5. `min_tokens` 下界取「隔离解码的 `min_tokens` 前缀」与累加文本的公共前缀，而不是 `len(prefix)`：
+   `clean_up_tokenization_spaces` 这类改写会让隔离解码比真实上下文更长，取长度会指过 stop 串。
+6. 该下界带缓存（`_floor_len` 只增不减），并且只在 `_text` 被整体替换时失效；否则 `min_tokens=2048` 的请求每步都要
+   重扫 2048 个字符。
+7. `stop_token_ids` 的末尾 id 在 `update` 里被 `token_ids[:-1]` 扣住，裁剪推迟到 `finalize` 且只在 `reason in (None,"stop")` 时发生：
+   `"length"` 落在同一个 id 上是正文，`None` 保留旧行为。
+8. 扣住是自愈的：下一轮 `update`/`finalize` 传完整列表就把合法 token 补上，最多延迟一步、不会丢。
+9. 尾部 `\ufffd` 在半字符补全前不提交（`_commit` 里 `not final and text.endswith("\ufffd")`），因此客户端不会看到替换字符。
+10. tokenizer 改写已发文本时 `_emit` 不是冻结而是「跳过分歧字符后重新同步」，最终文本与整体解码一致；
+    窗口不前缀稳定时 `_decode_pending` 返回 `None`，`_text` 被整体重解码替换（探针里能数到那次 size=3 的调用）。
+11. `finalize` 末尾统一 `rstrip("\ufffd")`，并且 `stop_token_ids` 的裁剪在 stop 串之前执行——两条裁剪路径的顺序是固定的。
+
+#### caveats
+
+- 假 tokenizer 只实现了「按 id 拼片段 + 可选整串替换」，真实 Qwen tokenizer 的 byte-level BPE、`clean_up_tokenization_spaces`
+  与特殊 token 语义未覆盖，因此「真实文本下保留窗口与下界的边界字符」不在本轮证据范围内；
+- 没有经过 `Engine`/`async_engine` 的流式回调，「`reason` 由谁传、传得对不对」不在本轮范围；
+- `update`/`finalize` 的调用顺序按测试用例设计，未做随机化 fuzz；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
