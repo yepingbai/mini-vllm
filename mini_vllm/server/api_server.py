@@ -17,6 +17,7 @@ import uuid
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -277,6 +278,19 @@ def create_app(
             response = _unauthorized()
         else:
             response = await call_next(request)
+        location = response.headers.get("location")
+        if location:
+            # Starlette's trailing-slash 307 is built from the client's own Host
+            # header (starlette/routing.py: URL(scope=redirect_scope)), so an
+            # attacker-chosen Host is echoed back as an absolute URL.  Emit a
+            # path-only reference instead: RFC 7231 sec 7.1.2 allows it and every
+            # HTTP client resolves it against the request URL, so the 307 keeps
+            # working for missing-slash clients.
+            parts = urlsplit(location)
+            if parts.scheme in ("http", "https") and parts.netloc == request.url.netloc:
+                response.headers["location"] = urlunsplit(
+                    ("", "", parts.path, parts.query, parts.fragment)
+                )
         elapsed = (time.perf_counter() - start) * 1000
         if request.url.path not in PUBLIC_PATHS:
             logger.info("%s %s -> %d (%.1f ms)", request.method, request.url.path, response.status_code, elapsed)
