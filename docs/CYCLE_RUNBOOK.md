@@ -20126,3 +20126,114 @@ cgroup v2 的代码路径——也是唯一一条会把「容器限额」和「�
 - 未触发真实 `torch.compile` 编译（只验证开关与关闭时的零包装路径），GPU 路径与本机无关（`cuda_device_count=0`）；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/202308/platform/platform_probe.py`、`platform_probe.json`（32 条观测）。
+
+### 7.288 `engine/async_engine.py`：单线程引擎 + 双队列门面、request_id 认领、abort/shutdown/fatal 四条收尾路径
+
+`async_engine.py` 把同步的 `LLMEngine` 包进一个 worker 线程，用「入站队列 + 控制队列」与 asyncio
+世界相连：`generate()` 是异步生成器，每个 `RequestOutput` 是一个流式块，`_DONE` 是终止哨兵。
+本轮把 `LLMEngine` 换成一个按脚本吐 token 的假引擎（真线程、真队列、真 future），19 条观测覆盖
+正常流、认领冲突、客户端离开、abort API、关闭、线程崩溃与单请求失败八条路径。
+
+#### A. 正常流式：累计值 + 本步 delta
+
+| 观测 | 结果 |
+| --- | --- |
+| `max_tokens=3` 的块数 | 3，`finished` 依次 `False/False/True` |
+| 每块 `delta` | `W`、`X`、`Y` |
+| 每块 `text` | `W`、`WX`、`WXY`（累计） |
+| 每块 `token_ids` | `[100]`、`[100,101]`、`[100,101,102]`（累计） |
+| 终止块 `finish_reason` | `length` |
+| 终止块 `usage` | `prompt=1, completion=3, total=4` |
+| 中途块 `usage` | `prompt=1, completion=1, total=2`（每块都带） |
+| 引擎步数 | 3（一个 token 一步） |
+| 默认 `request_id` | `req-` + 32 位十六进制，共 36 字符 |
+
+#### B. request_id 认领：在飞冲突拒绝、结束后可复用
+
+| 观测 | 结果 |
+| --- | --- |
+| 同一 id 第二次 `generate`（第一条仍在飞） | `ValueError: request_id 'busy' is already in flight` |
+| 第一条被取消后再用该 id | 正常，1 块，`text="W"` |
+| 第一条正常完成后再用该 id | 正常，1 块 |
+
+认领是 `dict.setdefault` 的单次 C 操作，所以两个并发的 `generate` 不会都赢；输的一方不碰槽位。
+
+#### C. abort：异步消息、终态 `reason="abort"`
+
+| 观测 | 结果 |
+| --- | --- |
+| 流到第 5 块时 `await abort("ab1")` | 共 6 块，前 5 块 `finished=False`，末块 `True` / `abort` |
+| 终态文本 | `WXYZA`（已产出的 token 保留） |
+| `abort("never-existed")` | 不抛错，静默 |
+
+#### D. 客户端离开：`aclose()` 触发取消
+
+| 观测 | 结果 |
+| --- | --- |
+| 取到第 1 块后 `agen.aclose()` | `active_requests=0`（引擎侧把序列收掉） |
+| 假引擎收到的 abort | `[6]`（就是该请求的 seq_id） |
+
+`generate` 的 `finally` 先把 `state.cancelled` 置位再投递 `("abort", id)`，worker 的 `_submit` 也会
+在准入前看这个标记，所以「客户端在入队与准入之间离开」不会白占一个调度槽和一个 KV 块。
+
+#### E. `stats()` 的口径：活值 vs 上一步快照
+
+| 字段 | 来源 |
+| --- | --- |
+| `active_requests`、`requests`、`prompt_tokens`、`generation_tokens` | 实时（`_requests`/`_totals`） |
+| `waiting`、`running`、`kv_cache_usage`、两个 block 计数 | 上一次 `step()` 后 `_refresh_stats()` 的快照 |
+
+空闲时采样到 `running=1` 而假引擎队列已空（`active_requests=0`、残留序列 `[]`）：因为不再 `step()`，
+这三个字段停在最后一步的值。计数型 totals 只在终态输出时累加（本轮 `requests=7`、`prompt=4`、`generation=6`）。
+
+#### F. 关闭与致命错误
+
+| 观测 | 结果 |
+| --- | --- |
+| `await shutdown()`（干净） | 返回；`is_fatal()` 仍 `False` |
+| 关闭后 `generate` | `RuntimeError: engine has been shut down`，且不置 fatal |
+| 关闭后控制队列 | 空（`_control.empty()` 为真） |
+| 第二次 `shutdown()` | 幂等，不抛 |
+| step 抛 `RuntimeError("boom")` | 在飞请求收到 `RuntimeError: engine is in a fatal state: boom`，`is_fatal()` 为真，`fatal_error` 是原始 `RuntimeError`，`active_requests=0`，引擎 `exit()` 被调用 |
+| 崩溃后再 `generate` | 同样 `fatal state` 错误 |
+| `add_request` 抛 `ValueError`（空 prompt） | `generate` 直接抛该 `ValueError`，**不置 fatal**，`active_requests=0`；引擎继续服务下一个请求（`text="WX"`） |
+| shutdown 时有在飞请求 | 该请求收到 6 块，末块 `finished=True` / `reason="abort"`，引擎 `exit()` 被调用，控制队列空 |
+
+#### G. stop 串在 worker 侧短路
+
+| 观测 | 结果 |
+| --- | --- |
+| `stop=["C"]`、`max_tokens=10` | 3 块；末块 `reason="stop"` |
+| 终态 `text` / `token_ids` | `"AB"` / `[0,1,2]`（文本剪掉 stop 串，token 保留） |
+| 假引擎收到的 abort | `[1]`（worker 主动 `abort_request`） |
+
+`_process` 看到 `detokenizer.finished_by_stop` 而调度器还没说结束时，会主动 abort 序列并把
+`output.finished` 改写成 `True`、`reason="stop"`——否则这条请求会继续解码到 `max_tokens`。
+
+#### 本轮发现
+
+1. 每个流式块都带累计 `text`/`token_ids` 与本步 `delta`；非终止块 `finish_reason` 为 `None`。
+2. `usage` 每块都在，非终止块给的是当时值。
+3. `request_id` 在完成后与取消后都可复用；在飞时复用被 `ValueError` 拒绝。
+4. 认领用 `dict.setdefault`，输的一方不覆写、不 pop 别人的槽位。
+5. `abort()` 是投递到控制队列的异步消息，终态输出 `reason="abort"` 且保留已产出的文本。
+6. 客户端 `aclose()` → `finally` 置 `cancelled` 并投递 abort，worker 收掉序列，`active_requests` 归零。
+7. `shutdown()` 先置 `_shutdown` 再入队，所以新 `generate` 在门面层就被拒，不存在「已入队但无人消费」的窗口。
+8. 关闭后 `generate` 抛 `RuntimeError: engine has been shut down`，且引擎不算 fatal（干净关闭不是故障）。
+9. `shutdown()` 幂等，并清空控制队列（避免每次废弃请求留一条消息）。
+10. worker 步骤循环崩溃时，在飞请求收到 `engine is in a fatal state: <原异常>` 的 `RuntimeError`，`__cause__` 指向原异常。
+11. `add_request` 失败是单请求级的：抛原异常、不置 fatal、不影响其他请求。
+12. stop 串由 worker 判定：命中即 `abort_request` 并把该步改写成终止步，`text` 剪裁而 `token_ids` 保留。
+13. 关闭时在飞请求拿到 `reason="abort"` 的终态块，而不是被静默丢弃。
+14. `stats()` 里 `waiting`/`running`/`kv_cache_usage` 是上一步的快照，空闲时不会自动归零；`active_requests` 与 totals 才是实时的。
+15. 默认 `request_id` 是 `req-`+32 位十六进制。
+16. 终态输出在 `_requests` 摘除之后才 `_emit`，所以客户端看到 `finished=True` 时该 id 已可安全复用。
+
+#### caveats
+
+- 假引擎按脚本吐 token（`StepOutput` 直接构造），真实 `LLMEngine`/`Scheduler`/`ModelRunner` 未参与；无 KV、无 TP、无 CUDA；
+- stop 串的剪裁与 holdback 细节来自 §7.282 的 `IncrementalDetokenizer`，本轮只观察 worker 层的组合行为；
+- 并发压力只用 `time.sleep` 人为放慢单步（10ms）来制造在飞窗口，不是真实调度争用；
+- 未测真实 HTTP/SSE 层与 `asyncio` 事件循环关闭时的边界（只测了 `_emit` 对已关闭 loop 的 `RuntimeError` 兜底代码存在）；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/204616/async/async_probe.py`、`async_probe.json`（19 条观测）。

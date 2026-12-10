@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T20:44:49+0800",
+ "generated_at": "2026-12-10T20:47:57+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "44a6db72",
+  "head_sha": "bdb7b460",
   "head_subject": "release: cycle 202308 no_gate record (runbook §7.287)"
  },
  "summary": {
-  "cycles": 1117,
+  "cycles": 1118,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13415,6 +13415,18 @@
    "n": 1117,
    "run_id": "202308",
    "created_at": "2026-12-10T20:24:05+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1118,
+   "run_id": "204616",
+   "created_at": "2026-12-10T20:47:52+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

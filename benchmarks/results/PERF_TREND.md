@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1117**
+- accepted / 总轮次：**11 / 1118**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1139,6 +1139,7 @@
 | 1115 | `193125` | 2026-12-10T19:32:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open; runbook §7.285 (engine/llm_engine.py generate() 编排) added |
 | 1116 | `195515` | 2026-12-10T19:57:47 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open |
 | 1117 | `202308` | 2026-12-10T20:24:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open |
+| 1118 | `204616` | 2026-12-10T20:47:52 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open |
 
 ## 读图规则
 
