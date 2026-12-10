@@ -16598,3 +16598,115 @@ caveats:
 - 多卡（tp>1）路径全部未覆盖：本轮 tp_size 恒为 1，`mask`/`all_reduce`/`gather` 分支只读了代码；
 - 空序列借最后一行是 `ParallelLMHead` 的行为，调度器正常不会产生空序列，属于"手工 batch"的陷阱；
 - 没有量性能，本轮不构造 perf 变量；release-safety 文档记录，未跑门禁、未改代码。
+### 7.267 checkpoint 加载器拒绝矩阵实测：形状广播 / int8 / fp8 / 缺失分片 / 重复键 / 绑定别名都会报错，但报错不是原子的——拒绝发生在第二阶段，排序在前的权重已经写进参数，打包投影会留下"一半是 checkpoint、一半是哨兵"
+
+§7.266 记了 norm 权重永远是 fp32，其中一条推论是"checkpoint 里的 dtype 不会改参数 dtype"。本轮顺着这条
+把 `utils/loader.py` 的整张拒绝矩阵跑了一遍：用一个 5 参数的 tiny 模型（qkv 打包、gate_up 打包、
+o_proj、embed、lm_head）+ 手工写的 safetensors，逐条验证哪些坏 checkpoint 会被拒、消息带什么数字，
+以及**被拒之后模型被写到了什么程度**：`/data/home/lucasbai/dsh_output/104648/loader/`。
+
+| A. 正确加载（8 个 key，5 个参数） | 结果 |
+| --- | --- |
+| 5 个参数与期望值 | 全部逐位相等 |
+| qkv 行序 | q `[0:64]`、k `[64:96]`、v `[96:128]`（8/4/4 头 × head_dim 8） |
+| gate_up 行序 | gate `[0:32]`、up `[32:64]` |
+| fp16 checkpoint 载入 fp32 模型 | 加载成功，参数仍是 **fp32**，值等于 `half().float()`（逐位） |
+
+| B. 拒绝矩阵（safetensors key 按字母序处理） | 异常 / 关键词 | 写入足迹 |
+| --- | --- | --- |
+| `q_proj.weight` 形状 `(1,64)`（目标 `(64,64)` 分片） | `ValueError`：`right-align the tensor and repeat its size-1 dimensions` | 5/5 参数被改动（见 C） |
+| `q_proj.weight` 形状 `(128,64)`（整块 qkv 塞进 q 分片） | 同上，`sizes differ at dimension(s) 0` | 同上 |
+| `embed_tokens.weight` int8 | `ValueError`：`which is not a floating-point weight` | **5/5 仍是哨兵** |
+| `embed_tokens.weight` fp8_e4m3fn | `ValueError`：`sub-byte floating-point *storage* format` | **5/5 仍是哨兵** |
+| 缺 `k_proj`+`v_proj` 分片 | `ValueError`：`packed projection(s) did not arrive in full: qkv_proj.weight received ['q'] but needs ['k','q','v']` | **5/5 仍是哨兵**（第一阶段拦下） |
+| 缺 `o_proj` 整参数 | `ValueError`：`1 parameter(s) never arrived … o_proj.weight` | o_proj 仍是哨兵，其余 4 个已加载 |
+| 同一 key 出现在两个文件、值不同 | `ValueError`：`appears in both 00.safetensors and 01.safetensors`、`mismatch … : 1` | 5/5 已加载（拒绝在第二次写入时） |
+| 同一 key 两个文件、值相同 | 加载成功（幂等拆分） | 5/5 已加载 |
+| 绑定别名（lm_head 与 embed 同存储）值相同 | 加载成功（4 个参数） | 4/4 已加载 |
+| 绑定别名值不同 | `ValueError`：`tied alias, but they carry different values (mismatch … : 7.04503)` | 1/4 仍是哨兵 |
+| 纯未知 key `rotary_emb.inv_freq` | **不报错**，warning：`matches no parameter of Tiny; skipping it` | 5/5 已加载 |
+| 未知的打包分片 `model.layers.99…q_proj.weight` | `ValueError`：`is a shard of the packed projection 'qkv_proj' … no destination parameter` | **5/5 仍是哨兵** |
+| 已融合 key `gate_up_proj.weight` | `ValueError`：`stores the already-fused projection` | **5/5 仍是哨兵** |
+| 空目录 / 不存在的目录 | `FileNotFoundError`：`no *.safetensors found in …` | **5/5 仍是哨兵** |
+
+| C. 拒绝的写入足迹（哨兵 `-777`；key 字母序 embed→gate→k→lm→o→q→up→v） | 结果 |
+| --- | --- |
+| 坏 key 是 `q_proj`（第 6 个） | qkv **mixed**（只有 k 的 64:96 被写）、gate_up **mixed**（只有 gate 的 0:32）、o/embed/lm 已加载，up/v 从未处理 |
+| 坏 key 是 `v_proj`（最后） | qkv **mixed**（q、k 已写，v 缺）、gate_up/o/embed/lm 全部已加载 |
+| 坏 key 是 `embed_tokens`（第 1 个） | 5/5 仍是哨兵 |
+
+**第一条：正确加载是逐位可验证的，打包行序就是 q/k/v 与 gate/up。** A 表：8 个 key 写进 5 个参数后
+每个参数都与手工拼出来的期望张量逐位相等；qkv 的三段按 `q`、`k`、`v` 顺序拼接，gate_up 按 `gate`、
+`up` 顺序拼接，与 `QKVParallelLinear.weight_loader` 里 `shard_offset` 的加法一致
+（`linear.py:203-215`）。这条是下面所有拒绝的基准：没有它，"拒绝"就只是在拒绝一个本来也装不对的东西。
+
+**第二条：checkpoint 的 dtype 不会改模型 dtype，fp16 文件装进 fp32 模型就是 fp32。**
+A 表最后一行：把 8 个张量全部存成 fp16 再加载，加载成功，参数仍是 **fp32**，且值与
+`half().float()` 逐位相等——也就是说精度在 `copy_` 那一刻按 checkpoint 截断，之后模型继续用 fp32 算。
+这与 §7.266 第五条是同一件事的两端：模型精度由**参数创建时的 dtype**决定，`--dtype float16` 要想真的
+改变计算精度，必须在建模型时就建 fp16 参数，而不是靠加载一个 fp16 checkpoint。
+
+**第三条：形状广播是最危险的一类，拒绝消息把"会被复制成 2048 行"讲清楚了。** B 表前两行：
+`(1,64)` 塞进 `(64,64)` 分片、`(128,64)` 塞进 `(64,64)` 分片都被拒，消息里带源形状、目标形状、
+以及"它是 `qkv_proj.weight`（形状 `(128,64)`）的分片视图"三层信息，并说明 `copy_` 会右对齐 + 广播。
+第二种情况值得单独记：一个**完整的** qkv 张量（形状正好是打包参数的总形状）也不能顶替一个分片，
+因为 loader 先 `narrow` 到 shard，此时形状对不上就拒绝——它不会"聪明地"把整块切开。
+
+**第四条：整数码与 fp8 码都被当成"不是权重"拒绝。** int8 那条走 `_require_float_kind` 的
+`is_floating_point()` 分支；fp8_e4m3fn 的 `is_floating_point()` 是 True，所以靠 `itemsize < 2` 拦
+（`loader.py:17-26`），消息点明"fp8 是带 scale 的编码、这个 loader 不读 `*_scale_inv` 侧车"。
+两条都在**第一个 key**（embed 字母序最前）就拒绝，所以模型 5/5 参数保持哨兵——这类错误是干净的。
+
+**第五条：打包分片缺失在第一阶段就被拦，整参数缺失要到第二阶段末尾。** B 表第 5、6 行：
+缺 k/v 时 `arrived` 集合只有 `{'q'}`，与 mapping 要求的 `{'k','q','v'}` 不等，
+在第一阶段（`loader.py:251-283`）就抛，一个字节都没写；而"整个 `o_proj` 没出现"只能在所有文件读完后
+从 `named_parameters()` 反查，此时其它 4 个参数已经写好，o_proj 保持哨兵。这也意味着
+"缺一个打包分片"比"缺一个普通参数"更早失败、代价更小。
+
+**第六条：重复 key 的判定是"同槽位且值不同"，值相同则允许。** B 表第 7、8 行：同一个
+`o_proj.weight` 出现在两个文件、值差 1.0 时抛 `appears in both …`，并给出最大元素差 1；
+值完全相同时加载成功。这是对的取舍——分片导出偶尔会在两个文件里重复同一个 key（值相同），
+真正的危险是两个副本不一致时的"后写覆盖"，所以判定放在 `(data_ptr, shard)` 槽位上而不是 key 名上。
+
+**第七条：绑定别名（tied embedding）用同一条规则，值不同就拒绝并报出差异量级。**
+B 表第 9、10 行：`lm_head.weight` 与 `embed_tokens.weight` 共享存储时，值相同则加载成功（4 个参数），
+值不同则抛 `tied alias, but they carry different values (mismatch … : 7.04503)`。这条把
+`config.tie_word_embeddings` 的真假变成了可检查的事实：一个声明 tied 但导出了两份不同权重的
+checkpoint 不会被"最后一个 key 赢"悄悄吞掉。
+
+**第八条：未知 key 有两副面孔——普通 key 只 warning，打包分片 key 直接拒绝。**
+B 表第 11、12 行：`rotary_emb.inv_freq` 这种与任何参数都不匹配的普通 key 只记一条
+`matches no parameter of Tiny; skipping it`，加载继续且 5/5 参数正确；但
+`model.layers.99…q_proj.weight` 的 owner 是 `q_proj`、在打包 mapping 里，于是会被改写成
+`…qkv_proj.weight` 并去 `get_parameter`，找不到就抛"checkpoint 声明了模型没有的层/模块"。
+同一个"未知 key"因为是否属于打包投影而得到完全不同的处理，这是有意的（普通多余张量无害，
+打包分片缺失会留下 `torch.empty` 垃圾），但读代码的人容易以为"未知 key 一律跳过"。
+
+**第九条：报错不是原子的——拒绝发生在第二阶段，排序在前的权重已经写进参数。**
+C 表是本轮最值得记的一条：`load_model` 的 docstring 说"The whole checkpoint is planned, and
+validated, before a single byte is copied"（`loader.py:235`），但形状/dtype 校验其实在第二阶段的
+`_admit` 里逐张量做（`loader.py:322`），所以一个坏张量只会阻止**它自己和它之后**的写入。
+坏 `q_proj`（字母序第 6）时：embed、o、lm 已完整加载，gate_up 只有 gate 那半、qkv 只有 k 那半，
+up/v 从未被处理——两个打包参数处于"一半 checkpoint、一半 `-777` 哨兵"的状态。
+坏 `v_proj`（字母序最后）时只差 v，但 qkv 同样是 mixed。
+第一阶段能保证的只是"名字/完整性"，不能保证"每个张量的形状和 dtype"。
+
+**第十条：这条足迹的实际影响取决于调用方，但它把"重试一次就好"变成了错误假设。**
+如果调用方在异常后丢弃模型对象（当前 `LLM` 初始化路径就是这样），半写状态随对象一起被回收，
+影响为零；但任何"加载失败后原地重试/换一个 checkpoint 再试"的调用方会拿到一个
+qkv 里混着上一份 checkpoint 的 k、这一份的 q 的参数，而且没有任何标记说明它是脏的。
+干净的修法是在第一阶段把每个 `(dst, src)` 的形状/dtype 也预演一遍（`_admit` 已经能做到不写字节），
+代价是对每个张量多一次 `f.get_tensor` + 一次 `copy_` 拦截——本轮只记录，不改代码。
+
+caveats:
+
+- tiny 模型是手工搭的 5 参数模型（qkv 8/4 头、gate_up 2×32、词表 32），不是 Qwen3-0.6B；
+  真实的 300+ 张量、多分片、`model.layers.N` 命名没有覆盖；
+- 全部 `tp_size=1`：`ColumnParallelLinear`/`RowParallelLinear`/`VocabParallelEmbedding` 的
+  多卡 `narrow`/`chunk` 路径只读了代码，没有在 tp>1 下跑；
+- safetensors 的 key 顺序是实现细节（本轮观测到是字母序），C 表的足迹依赖它；
+  换一个写入顺序，"哪些参数已写"会变，但"非原子"这个结论不变；
+- `load_model` 内部会临时替换 `torch.Tensor.copy_`（`_admit`），本轮探针与它共存，没有单独验证
+  多线程/并发加载下这个替换的行为；
+- 没有量加载耗时；`--dtype float16` 的真实建模型路径未覆盖（第二轮 §7.266 第五条只测了模块级 dtype）；
+- release-safety 文档记录，未跑门禁、未改代码。

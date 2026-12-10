@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T10:45:21+0800",
+ "generated_at": "2026-12-10T11:17:34+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "a6389046",
-  "head_subject": "publish cycle 102351 (§7.266 layer numerics and shape contracts)"
+  "head_sha": "6c011fc3",
+  "head_subject": "publish cycle 104648 (§7.267 checkpoint loader refusal matrix)"
  },
  "summary": {
-  "cycles": 1096,
+  "cycles": 1097,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13163,6 +13163,18 @@
    "n": 1096,
    "run_id": "102351",
    "created_at": "2026-12-10T10:25:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1097,
+   "run_id": "104648",
+   "created_at": "2026-12-10T10:48:24+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
