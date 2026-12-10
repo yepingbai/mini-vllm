@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T18:34:45+0800",
+ "generated_at": "2026-12-10T19:01:33+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "3f7e34e8",
-  "head_subject": "publish: cycle 181346 (rejected, no_gate) — §7.282 detokenizer.py incremental decoding contracts"
+  "head_sha": "126d741a",
+  "head_subject": "publish(cycle 183623): ledger + gates + dashboard (v011)"
  },
  "summary": {
-  "cycles": 1112,
+  "cycles": 1113,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13355,6 +13355,18 @@
    "n": 1112,
    "run_id": "181346",
    "created_at": "2026-12-10T18:15:27+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1113,
+   "run_id": "183623",
+   "created_at": "2026-12-10T18:38:41+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -19564,3 +19564,123 @@ cleanup）驱动 `IncrementalDetokenizer.update/finalize`，并直接调 `_floor
 - 没有经过 `Engine`/`async_engine` 的流式回调，「`reason` 由谁传、传得对不对」不在本轮范围；
 - `update`/`finalize` 的调用顺序按测试用例设计，未做随机化 fuzz；
 - release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
+
+### 7.283 `engine/scheduler.py`：只有队头能切块、`num_active` 把常驻序列算进 `max_num_seqs`、抢占是 LIFO、丢步的序列要退回 prefill、以及长度优先的 `_finish_reason`
+
+本节只读 `mini_vllm/engine/scheduler.py`（214 行）：用 `SimpleNamespace` 假配置 + 玩具 `Sequence`
+（`block_size=4`，前缀缓存关闭以保证块账目确定）手工驱动 `schedule` / `postprocess` / `abort` /
+`_requeue_unaccounted` / `_finish_reason`，不加载权重、不起服务、不跑门禁；24 个观测点
+（`/data/home/lucasbai/dsh_output/183623/sched/{sched_probe.py,sched_probe.json}`）。
+
+#### A. 准入：token 预算、只有队头能切、`max_num_seqs` 计的是「本轮触碰的序列数」
+
+配置 `num_kvcache_blocks=8`、`kvcache_block_size=4`、`max_num_batched_tokens=8`、`max_num_seqs=2`：
+
+| 观测 | 结果 | 说明 |
+| --- | --- | --- |
+| 单个 6 token prompt | `(0, 6, RUNNING, 2 块)`、`is_prefill=True`、free 8→6 | 一个 prefill 步走完整 prompt |
+| 之后 `postprocess([9])` | `cached=6`、`tokens=7`、`completion=1` | `num_cached_tokens` 记的是 KV 已写的 token 数，比 `num_tokens` 少一个 |
+| 队头 4 + 队尾 12 | 只出 `(1, 4, RUNNING, 1)`，12 仍在 waiting | `remaining < num_tokens and scheduled_seqs` 时 break：队尾不许插队切块 |
+| 单个 12 token prompt | 第一步 `(3, 8, WAITING, 3)`、输出 `(None, False)`；第二步 `(3, 4, RUNNING, 3)` | 队头可以自己跨步切；`num_scheduled_tokens` 是 8/4，`cached` 8 后补齐 |
+| 三个 4 token prompt、`max_num_seqs=2` | admitted `[4, 5]`，第三个留在 waiting | `num_active < max_num_seqs` 才准入 |
+| 1 个常驻 running + 1 个新 waiting | 新请求照样被准入（`num_active` 从 1 起算），第 3 个就不行 | 修的是「只看本轮的 `scheduled_seqs`」导致的常驻集膨胀 |
+
+最后一条是这轮改动的核心：`num_active = len(self.running)` 起手，每次准入再 +1，
+所以「常驻 running + 本轮新准入」一起受 `max_num_seqs` 约束；只数本轮 `scheduled_seqs`
+会让 mid-run 到达的请求把常驻集撑到 KV 池耗尽。
+
+#### B. decode：一次一个 token，块表只在 token 打开新块时增长
+
+配置同 A，序列 4 token prompt 起步：
+
+| 观测 | 结果 |
+| --- | --- |
+| 第一次 decode | `(9, 1, is_prefill=False)`、块表 2 块 |
+| postprocess 后再 schedule | 仍然 2 块、free 6（第 5 个 token 不打开新块） |
+| 序列长到 7 token | 块表仍 2 块（第 9 个 token 才会要第 3 块） |
+
+`can_append` 用 `len(block_table) < (len(seq)-1)//block_size + 1` 判断，而不是
+`len(seq) % block_size == 1`：后者在 `block_size == 1` 时永远不成立，块表会冻在 prompt 长度上。
+
+#### C. 抢占：池子不够时先抢「最后一个」running，抢完还不够就报错
+
+`num_kvcache_blocks=2`、`block_size=4`（池子 8 个 token），两个 4 token prompt：
+
+| 观测 | 结果 | 说明 |
+| --- | --- | --- |
+| 两个都 prefill 完 | running `[[10, 1 块], [11, 1 块]]`、free 0 | 池子刚好被两块占满 |
+| 下一轮 decode | running `[10]`、waiting `[11]`、`preemptions=1` | `preempt(self.running.pop())` 抢的是队尾 11 |
+| 被抢序列的状态 | `is_prefill=True`、`status=WAITING`、`num_cached_tokens=0`、块表清空 | 抢占 = 退回 prefill 重算 |
+| prompt 就要 3 块、池子只有 1 块 | `RuntimeError: KV cache is too small to run a single sequence: 1 total blocks x 4 tokens, sequence 12 needs 3 blocks (raise num_kvcache_blocks or lower max_model_len)` | 准入阶段 `can_allocate=-1` 直接 break，随后无步可跑就报这个 |
+| 4 token 序列解码到第 5 个 token 时无法 append | 同一个 `RuntimeError`（needs 2 blocks），`preemptions=1`、waiting 里是它自己、`is_prefill=True` | 解码阶段连自己都抢掉，之后没有可跑的步，仍然报同一句 |
+
+抢占会丢 KV、但不丢 token：被抢序列回到 waiting 队头、`num_cached_tokens=0`，
+下一次 prefill 会重算它的整段 prompt。`num_preemptions` 是唯一计数器，
+`stats()["preemptions"]` 直接读它。
+
+#### D. 丢步的常驻序列：`_requeue_unaccounted` 退回 prefill 且不计抢占
+
+| 观测 | 结果 |
+| --- | --- |
+| 已准入的 6 token 序列（2 块、free 6），把 `num_scheduled_tokens` 手动置为 3（模拟 forward 抛错、这一步没进 postprocess） | 状态 RUNNING、`is_prefill` 仍是 False |
+| 调 `_requeue_unaccounted()` | status WAITING、`is_prefill=True`、块表清空、free 回 8、`preemptions` 仍是 0、序列在 waiting 队头 |
+| 再 `schedule()` | 一次 `(14, 6, RUNNING, 2)` 重新 prefill 整个 prompt、`is_prefill=True` |
+
+关键在于「这一步的 token 没写进 KV，但 `num_scheduled_tokens` 已经记上了」：
+不退回 waiting 的话，下一轮只会走 decode 分支，`num_tokens` 会跑在真实 KV 之前，
+之后每个 `generate()` 都被污染。退回的代价是重算一次 prefill，这正是「输出已丢」的诚实修复。
+
+#### E. `_finish_reason`：长度优先，然后才是 `min_tokens`、stop id、eos
+
+| 观测（prompt 4 token） | 结果 |
+| --- | --- |
+| `max_tokens=3`，completion 3 | `"length"`（即使这一步的 token 是 stop id / eos） |
+| `max_tokens=3`，completion 2 | `"stop"`（回到 stop id 判定） |
+| `min_tokens=5`、`stop_token_ids=[0]`，completion 2 | `None`（`min_tokens` 未满足时 stop id 与 eos 都不算停） |
+| 同上，completion 5 | `"stop"` |
+| `stop_token_ids=[0]`、completion 1 | `"stop"` |
+| 普通 eos=0、completion 1 | `"stop"` |
+| `ignore_eos=True`、completion 1 | `None` |
+| 普通 token 5、completion 1 | `None` |
+| `max_model_len=6`、`max_tokens=100`、prompt 4，completion 2 | `"length"`（`min(max_tokens, max_model_len - num_prompt_tokens)` = 2） |
+| 同上 completion 1 | `None` |
+
+#### F. postprocess / abort / stats
+
+| 观测 | 结果 |
+| --- | --- |
+| 未结束的一步 | `StepOutput(token=9, finished=False, reason=None)`，序列仍 RUNNING |
+| `max_tokens=1` 的 4 token 序列（free 7） | `StepOutput(token=0, finished=True, "length")`、status FINISHED、free 回 8、从 running 移除、`is_finished()` 为 True |
+| 切块 prefill 的中间步 | `StepOutput(None, False)`，不 append token（`is_prefill and cached < num_tokens` 分支） |
+| `abort` 一个 running 序列 | 从 running 移除、块表清空、free 7、status FINISHED、`finish_reason="abort"` |
+| `abort` 一个 waiting 序列，再 abort 一次 | 都不抛；status 仍 FINISHED、reason 仍 `"abort"` |
+| 全部 abort 后 | `is_finished()` 为 True；`stats()` = `waiting 0、running 0、blocks 8、free 8、usage 0.0、preemptions 0` |
+
+#### 本轮发现
+
+1. prefill 准入同时受三件事约束：`max_num_batched_tokens` 的剩余额度、`max_num_seqs` 的 `num_active`、
+   以及 `can_allocate` 的空闲块数；三者任一不够就停，而且 `can_allocate == -1` 是 break 不是跳过队头。
+2. 只有队头能跨步切块（`remaining < num_tokens and scheduled_seqs` → break）：否则长 prompt 会一直排在
+   短请求前面切片，短请求永远等不到。
+3. `num_active` 从 `len(self.running)` 起算，常驻序列因此占 `max_num_seqs` 名额；这是「mid-run 请求把常驻集撑爆 KV」的修复点。
+4. prefill 步返回 `is_prefill=True`，decode 步返回 False；两者的区分只看本步前 prefill 循环是否产出了序列。
+5. decode 一次一个 token，块表只在 `(len(seq)-1)//block_size` 跨块时增长；`can_append` 的判据覆盖 `block_size == 1`。
+6. 池子不够时抢占顺序是 LIFO：`preempt(self.running.pop())` 先抢队尾；被抢序列回到 waiting 队头并清空 `num_cached_tokens`。
+7. 连队尾都抢不到（running 空了）时抢自己，然后仍无步可跑 → `RuntimeError: KV cache is too small to run a single sequence: …`，
+   错误里带 total blocks、block_size、需要的块数与建议。
+8. `_requeue_unaccounted` 只修「已记 `num_scheduled_tokens` 但没进 postprocess」的序列：退回 WAITING + `is_prefill=True`
+   + 释放块，且**不**增加 `num_preemptions`（没发生抢占）。
+9. `_finish_reason` 的顺序是 length → `min_tokens` → stop id → eos：长度限制永远优先，`min_tokens` 未满足时
+   stop id 与 eos 都不算停。
+10. 长度上限取 `min(max_tokens, max_model_len - num_prompt_tokens)`，所以 prompt 越长可用 completion 越短。
+11. `postprocess` 对切块 prefill 的中间步只做 `hash_blocks`/`num_cached_tokens` 记账，不 append token、不产出 content。
+12. `abort` 对 waiting/running/已结束三种状态都安全（`remove` 包了 `ValueError`），并且一定把 `finish_reason` 置成 `"abort"`。
+
+#### caveats
+
+- 全部用手工构造的 `Sequence` 与 `SimpleNamespace` 假配置（`block_size=4`、前缀缓存关闭），
+  真实 `Config`（`AutoConfig` 解析、`num_kvcache_blocks` 自动估算）与 Qwen 的真实序列长度未覆盖；
+- 前缀缓存开启时的 `can_allocate` 共享块路径、`hash_blocks` 的命中/淘汰只走了关闭分支，不在本轮证据范围；
+- 没有真实 forward：`postprocess` 的 `token_ids` 是手工给的，`Scheduler` 与 `ModelRunner` 的真实耦合
+  （`prepare_bans`、logits 形状）不测；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
