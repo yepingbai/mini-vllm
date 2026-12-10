@@ -18660,3 +18660,217 @@ caveats:
   （`tests/test_platform_cgroup.py` 已覆盖）；
 - release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，
   `perf_index` 不适用。
+
+### 7.278 三个小数值层：RoPE 的越界与广播、RMSNorm 的 eps 与 dtype、embedding/LM head 的 id 与行数契约
+
+§7.277 读的是模型下面的 `platform.py`，这一轮回到模型最底层，读三个"叶子"文件：
+`mini_vllm/layers/rotary_embedding.py`（47 行）、`layers/layernorm.py`（56 行）、
+`layers/embed_head.py`（77 行），合计 180 行。三个文件都是纯张量算术，探针
+`/data/home/lucasbai/dsh_output/163224/layers/layers_probe.py` 用 head_size=8、
+vocab=10、hidden=4 的玩具张量直接调函数，不加载 Qwen 权重、不起服务、不写仓，
+75 个观测点（其中 15 个是"预期报错"路径），结果在同目录 `layers_probe.json`。
+`tests/test_prefill_threads.py` 已覆盖 `wide_prefill_applies` 与线程变宽，
+`tests/test_platform_cgroup.py` 覆盖 cgroup 遍历，都不在本轮范围内。
+
+#### A. `RotaryEmbedding.__init__`：cos/sin 表的形状、dtype 与持久化
+
+| 构造 | 观测 |
+|------|------|
+| `RotaryEmbedding(8, 8, 16, 10000.0)` | `cos_sin_cache` 形状 `(16, 1, 8)`，dtype `float32` |
+| 同上，`state_dict()` | **空**（`persistent=False`，表不进 checkpoint） |
+| 同上，`requires_grad` | `False` |
+| `RotaryEmbedding(8, 4, 16, 10000.0)` | `AssertionError: partial rotary embeddings are not supported` |
+| `RotaryEmbedding(2, 2, 8, 10000.0)` | 形状 `(8, 1, 2)`，即 head_size 减半、行数由 `max_position_embeddings` 决定 |
+| 表的第 0 行 | 前一半 cos 全 `1.0`、后一半 sin 全 `0.0` |
+| 表的第 15 行前四个 cos | `[-0.75969, 0.07074, 0.98877, 0.99989]`（频率按维度两两减半） |
+
+#### B. `forward`：形状保持、位置索引的三种越界行为、dtype 往返
+
+输入 `q,k` 为 4 token × 2 head × 8，位置 0..3：
+
+| 观测 | 结果 |
+|------|------|
+| 输出形状 | `(4, 2, 8)` / `(4, 2, 8)`，dtype 与输入一致 |
+| 与公式 `y1=x1·cos-x2·sin, y2=x2·cos+x1·sin` | 一致 |
+| 位置 0 | q/k **逐位不变**（bit-identical） |
+| 每个 head 的 L2 范数 | 保持（旋转是正交变换） |
+| 输入 bf16 / fp16 / fp64 | 输出 bf16 / fp16 / fp64，cache 恒 fp32 |
+| bf16 相对 fp32 的误差 | `0.003895`（`2^-8` 量级，即只舍入一次，不是两次 bf16 相乘） |
+| 位置 15（`max_position-1`） | 正常 |
+| 位置 16 | `IndexError: index 16 is out of bounds for dimension 0 with size 16` |
+| 位置 **-1** | **不报错**，结果与位置 15 逐位相同 |
+| 位置 -100 | `IndexError: index -100 is out of bounds ...` |
+| head_size=7（奇数） | `RuntimeError: The size of tensor a (3) must match the size of tensor b (4)` |
+| 2D 位置 `(2,2)` + 2 token | **静默广播**成 `(2, 2, 2, 8)`，不报错 |
+| 非连续 token 轴（`big[::2]`） | 可运行，输出连续，且与 `.contiguous()` 副本结果一致 |
+| int64 输入 | 输出仍是 int64，值被**截断**（见第一条） |
+| 位置传 python list | 可运行（走 `__getitem__` 的高级索引） |
+| `apply_rotary_emb` 单独调用 `(3,8)` | `(3, 8)` |
+| cos 只有 2 行 vs 3 token | `RuntimeError: The size of tensor a (3) must match the size of tensor b (2)` |
+| cos 只有 1 行 vs 3 token | 广播成功，`(3, 8)` |
+
+#### C. `get_rope` 的 `lru_cache(maxsize=8)`
+
+| 调用 | 观测 |
+|------|------|
+| 同参数两次 | 返回**同一个对象**（`a is b` 为真） |
+| `base=10000`（int）与 `base=10000.0`（float） | 命中同一个 cache 项（Python 里 `10000 == 10000.0` 且 `hash` 相同） |
+| `base=10000.0` vs `base=5000.0` | 两个不同对象；位置 1 的前四个 cos/sin 分别是 `[0.5403, 0.995, 0.99995, 1.0]` 与 `[0.5403, 0.99294, 0.9999, 1.0]` |
+| 连续 9 组不同参数（maxsize=8） | `currsize=8`，`misses=9`；再取第 1 组时**重新构造**（`misses=10`），最早的项被淘汰 |
+
+#### D. `RMSNorm`：eps 没有下界，输出 dtype 由 `weight` 决定
+
+玩具 `hidden=4`，输入行 `[1,2,3,4]` 与 `[0.5,-0.5,0,2]`：
+
+| 观测 | 结果 |
+|------|------|
+| 与 `x/sqrt(mean(x²)+eps)` 比较 | 一致 |
+| 单位 weight，行 `[1,2,3,4]` | `[0.365148, 0.730297, 1.095445, 1.460593]` |
+| 尺度不变性（`x` vs `100x`） | 一致 |
+| 零向量，eps=1e-6 | 全 `0.0` |
+| 零向量，**eps=0** | **全 `NaN`**（`0 × inf`） |
+| eps=-1e-3，输入全 1 | `1.0005`（`rsqrt(1-1e-3)`），**不报错** |
+| eps=-2.0，输入全 1 | 全 `NaN`（方差+eps 为负） |
+| bf16 输入 + fp32 weight | 输出 **fp32** |
+| bf16 输入 + bf16 weight | 输出 bf16 |
+| `add_rms_forward` fp32 | residual 恰为 `x + residual`（新张量，非原地） |
+| `add_rms_forward` bf16 | residual 回到 bf16，且等于 `(x.float()+r.float()).to(bf16)` |
+| fp32 `x` + bf16 residual | residual 变 **fp32**（dtype 跟 `x` 走） |
+| `forward(x, None)` vs `rms_forward(x)` | 逐位相同 |
+| 1D 输入 / 空 batch `(0,4)` | `(4,)` / `(0,4)` |
+| int64 输入 | 输出 fp32；bool 输入也输出 fp32 |
+| hidden 8 打进 4 宽的 norm | `RuntimeError`（尺寸不匹配，但信息里不出现 "hidden_size"） |
+| 默认 eps | `1e-06` |
+
+`add_rms_forward` 的 bf16 分支是先提升到 fp32 相加、再单独把和舍回 bf16 作为新的
+residual，norm 用的是**未舍入的和**；所以 residual 与 out 的 dtype 可以不同
+（D 表第 11、12 行），残差流和归一化输出不是同一个精度。
+
+#### E. `VocabParallelEmbedding` / `weight_loader`：行数查得死，列数不查
+
+| 观测 | 结果 |
+|------|------|
+| tp_size=1 构造 vocab=10、dim=4 | 每分区 10 行，`vocab_range=[0,10]`，weight `(10,4)` |
+| `weight.weight_loader` 属性 | 已挂上（供加载框架按参数名回调） |
+| 初始 weight | `torch.empty`，不是全 0 也不是 NaN（是未初始化垃圾） |
+| ids `[0,9]` | 取到第 0 行与第 9 行 |
+| 重复 id `[3,3]` | 两行相同（`[12..15, 12..15]`） |
+| id=10（等于 vocab） | `IndexError: index out of range in self` |
+| id=-1 | 同样 `IndexError`，**不绕回最后一行** |
+| float id | `RuntimeError: Expected tensor for argument #1 'indices' to have ... Long, Int` |
+| 2D id `(2,2)` | 输出 `(2,2,4)`，多出一维 |
+| 空 id 张量 | `(0, 4)` |
+| `weight_loader` 恰好 10 行 | 首末行复制正确 |
+| 11 行 / 9 行 | `ValueError: embedding table mismatch: the checkpoint has 11 rows but the model declares num_embeddings=10; ...` |
+| 1D 40 元素张量 | 同一个 `ValueError`，但信息里写的是 **"40 rows"** |
+| 10 行 8 列 | `RuntimeError: The size of tensor a (4) must match the size of tensor b (8)`（列数不查，落到 `copy_`） |
+| bf16 源拷进 fp32 参数 | 静默按 fp32 存（`copy_` 做 dtype 转换，不报错） |
+
+#### F. `ParallelLMHead`：prefill 只认 `cu_seqlens_q[1:]-1`，不校验它覆盖多少行
+
+玩具 vocab=10、hidden=4，`x` 有 3 行：
+
+| 观测 | 结果 |
+|------|------|
+| `bias=True` | `AssertionError: LM head bias is not supported` |
+| decode（`is_prefill=False`） | `(3, 10)`，每行等于 `x @ Wᵀ` |
+| prefill，`cu_seqlens_q=[0,2,3]` | `(2, 10)`，保留第 1、2 行 |
+| prefill，`cu_seqlens_q=[0,3]`（单序列 3 token） | `(1, 10)`，只留第 2 行 |
+| prefill，`cu_seqlens_q=[0,2]` 而 `x` 有 3 行 | `(1, 10)`，**第 2 行被静默丢掉** |
+| `is_prefill=True` 但 `cu_seqlens_q=None` | `TypeError: 'NoneType' object is not subscriptable` |
+| 未设 context | `(3, 10)`，等价于 decode 路径 |
+| `isinstance(head, VocabParallelEmbedding)` | `True`（LM head 复用 embedding 的权重切分与 `weight_loader`） |
+
+**第一条：RoPE 的 dtype 契约是"提升到 fp32 算、再降回输入 dtype"，代价是整型输入会被静默截断。**
+`apply_rotary_emb` 在 `x.dtype is not float32` 时先 `.float()`，算完再 `.to(x.dtype)`
+（`rotary_embedding.py:19-24`）。bf16 输入的相对误差是 `0.003895`，正好落在
+`2^-8` 的一次舍入上，说明 cache 的 fp32 精度被完整用上了；但同一个分支对
+int64 输入也照做：位置 1 的 fp32 结果是 `[-0.90, 2.69, 2.97, 3.00, 4.15, 3.28, 3.03, 3.00]`，
+转回 int64 变成 `[0, 2, 2, 2, 4, 3, 3, 3]`——**负值向零取整，不是报错**。
+RoPE 本来只该收浮点张量，但这里没有 dtype 断言，错用会在下游以"数值偏了"的形式出现。
+
+**第二条：位置索引有三种行为，`-1` 是合法的"最后一个位置"。**
+`self.cos_sin_cache[positions]`（`rotary_embedding.py:40`）直接用张量做下标：
+`max_position` 与更远的负值抛 `IndexError`，而 `-1` 静默绕回第 15 行（B 表），
+结果与位置 `max_position-1` 逐位相同。Qwen3-0.6B 的 `max_position_embeddings=40960`，
+所以位置 `-1` 等价于"第 40959 个位置"的旋转角——一个错误的 `positions` 计算
+如果只错成 `-1`，不会报错，只会让整段注意力悄悄错位到表尾。
+
+**第三条：奇数 `head_size` 会在 `chunk` 处崩，构造函数只断言了 `rotary_dim == head_size`。**
+`torch.chunk(7, 2)` 切成 4 和 3，`y1 = x1 * cos - x2 * sin` 两边的最后一维对不上，
+报的是 `The size of tensor a (3) must match the size of tensor b (4)`（B 表）——
+信息里既没有 "head_size" 也没有 "must be even"。`__init__` 里只查了
+`rotary_dim == head_size`（`rotary_embedding.py:31`），偶数性没人管；
+Qwen3 的 head_dim 是 128，这条对现网模型是潜在而非现实风险。
+
+**第四条：位置张量的形状不做校验，2D 位置会静默广播成 4D 输出。**
+`positions` 是 `(2,2)`、query 是 2 token 时，cache 索引得到 `(2,2,1,8)`，
+per-token 轴被广播，输出变成 `(2,2,2,8)`（B 表）——不报错，只是形状错。
+反过来 `apply_rotary_emb` 自身允许 cos 只有 1 行（`(1,4)` 配 3 token 广播成 `(3,8)`），
+所以"正确的调用形状"没有唯一约束：少一行能跑、多一维能跑，只有"行数既不是 1 也不匹配"
+才报错。上游 `prepare_prefill`/`run_model` 传的是 `(num_tokens,)`，目前靠约定而不是校验。
+
+**第五条：cos/sin 表 `persistent=False`，`get_rope` 用 8 项 LRU 在全进程共享实例。**
+表不进 `state_dict`（A 表），所以加载 checkpoint 时既不会覆盖它、也不会检查
+checkpoint 里有没有对应的 rope 参数——表的正确性完全由 `head_size`/`base`/`max_position`
+三个构造参数决定。`get_rope` 的 key 是这四个参数的元组，`base=10000` 与 `base=10000.0`
+命中同一项（C 表），第 9 组参数会淘汰最早的（`misses` 从 9 到 10）；
+因为返回的是**同一个 module 对象**，任何对返回值的原地修改（比如
+`cos_sin_cache` 的 dtype 转换）会传播到所有持有者。
+
+**第六条：`eps` 没有下界，`eps=0` 的零向量直接产出 NaN。**
+`_norm` 是 `x * rsqrt(x.pow(2).mean(-1) + eps)`（`layernorm.py:12-14`）：
+eps=0 且整行全零时是 `0 × inf = NaN`（D 表），eps=-1e-3 时 `rsqrt(0.999)` 给出 `1.0005`
+且**完全不报错**，eps=-2.0 才因为 `rsqrt(负数)` 变 NaN。默认 `1e-6` 只是"不等于 0"，
+构造函数没有 `eps > 0` 的断言，配置里写负值会一路跑到前向才以 NaN 的形式暴露。
+
+**第七条：`RMSNorm` 的输出 dtype 由 `weight` 决定，而不是输入。**
+`rms_forward` 把 `x` 提升到 fp32 归一化再降回 `x.dtype`，然后 `out * self.weight`
+（`layernorm.py:33`）——这一步的 dtype 由 `weight` 定：bf16 输入 + fp32 weight 得到
+**fp32 输出**（D 表）。Qwen3 权重是 bf16，所以现网是 bf16 出 bf16；
+但只要某个 checkpoint 的 norm 权重是 fp32（HF 常见），这一层就会把整条残差流
+悄悄升到 fp32，显存与带宽随之翻倍，且没有任何日志。
+
+**第八条：`add_rms_forward` 的 residual 是"提升后相加再舍回"，与 out 的精度不同步。**
+bf16 分支里 `total = x.float() + residual.float()`，`residual = total.to(bf16)`，
+而归一化用的是**未舍入的 `total`**（`layernorm.py:42-47`）：residual 回到 bf16、
+out 却按 `weight` 的 dtype 出（D 表第 11、12 行验证了 `residual_matches_promoted_sum=True`）。
+fp32 `x` 配 bf16 residual 时 residual 变 fp32——dtype 跟 `x` 走，跟 `residual` 无关。
+也就是说残差流和归一化输出可以长期停在不同精度上，这个"混精度残差"是设计选择，
+但代码里没有一行注释说明它是有意的。
+
+**第九条：embedding 的 id 校验完全交给 `F.embedding`，负 id 不绕回。**
+`F.embedding` 对 `id == num_embeddings` 与 `id == -1` 都给
+`IndexError: index out of range in self`（E 表），float id 给 `RuntimeError`，
+而 2D id 会静默多出一维 `(2,2,4)`。`VocabParallelEmbedding.forward` 在
+`tp_size > 1` 时才做 mask 与 `all_reduce`（`embed_head.py:49-55`），
+tp=1 时是裸 `F.embedding`——越界检查、负值语义、维度语义三者都由 PyTorch 决定，
+模型侧一行防御都没有。
+
+**第十条：`weight_loader` 把行数查成硬约束，却把列数和 dtype 留给 `copy_`。**
+`expected_rows = shard_size * tp_size`，不等就抛带完整解释的 `ValueError`
+（`embed_head.py:35-44`，E 表第 12-13 行）。但 1D 张量会被算成 "40 rows"（信息误导），
+10 行 8 列则落到 `copy_` 的尺寸错误（信息里没有 vocab/embedding_dim），
+bf16 源拷进 fp32 参数是**静默转换**。行数这条防的是 §7.276 之前修过的
+"截断更长词表"事故，列数与精度仍然没有同级别的检查。
+
+**第十一条：LM head 的 prefill 选行只看 `cu_seqlens_q[1:]-1`，不校验它是否覆盖全部行。**
+`last_indices = context.cu_seqlens_q[1:] - 1`（`embed_head.py:68`）：
+`[0,2,3]` 从 3 行里取第 1、2 行是对的，但 `[0,2]` 配 3 行时**第 2 行被静默丢掉**
+（F 表），`is_prefill=True` 而 `cu_seqlens_q=None` 直接
+`TypeError: 'NoneType' object is not subscriptable`。`Context` 的两个字段
+（`is_prefill` 与 `cu_seqlens_q`）没有一致性约束，`set_context` 也不校验
+`cu_seqlens_q[-1] == num_tokens`；正确性依赖 `prepare_prefill` 一直传对。
+
+caveats:
+- 全部结论来自直接调函数 + 玩具张量（head_size=8、vocab=10、hidden=4），
+  没有加载 Qwen3-0.6B 权重，也没有跑真实前向；`0.003895` 这个 bf16 相对误差
+  是一次随机抽样的结果，换种子会在 `2^-8` 附近浮动；
+- `tp_size > 1` 的分支（mask、`all_reduce`、`dist.gather`）没有触发：
+  那需要 `torch.distributed` 初始化，本轮只有 tp=1；
+- 没有真 CUDA 设备，`maybe_compile` 打开后的 `torch.compile` 行为不在本轮范围
+  （§7.277 的 E 表覆盖了开关本身）；
+- 越界/负位置/NaN 这些是"函数在玩具输入下的行为"，不是"现网会触发"；
+  §7.278 只记录契约边界，没有构造端到端复现；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，
+  `perf_index` 不适用。

@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "163224",
+    "id": "layers-rope-norm-embed-ledger",
+    "note": "文档记录：三个小数值层——RoPE 的越界/负位置/广播、RMSNorm 的 eps 无下界与 dtype 由 weight 决定、embedding 的 id 校验与 weight_loader 行数契约、LM head 的 prefill 选行不校验覆盖"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}
