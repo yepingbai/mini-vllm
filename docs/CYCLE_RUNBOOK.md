@@ -20237,3 +20237,175 @@ cgroup v2 的代码路径——也是唯一一条会把「容器限额」和「�
 - 未测真实 HTTP/SSE 层与 `asyncio` 事件循环关闭时的边界（只测了 `_emit` 对已关闭 loop 的 `RuntimeError` 兜底代码存在）；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/204616/async/async_probe.py`、`async_probe.json`（19 条观测）。
+
+### 7.289 `engine/model_runner.py`：批几何与槽位算术、CPU 侧 KV 定容、稠密镜像的失败即弃、图捕获的 batch 阶梯
+
+`ModelRunner` 是唯一谈设备的层：它把 `Sequence` 列表翻译成 `input_ids/positions/slot_mapping/
+context_lens/cu_seqlens/block_tables`，调采样器，并在 CUDA 上把 decode 录成图。本轮用「不载权重」的
+只读探针：`object.__new__(ModelRunner)` 后手工填属性、真实 `Sequence`、桩模型只记录调用（`model_runner_probe.py`，
+72 条观测）。目的不是跑性能，而是把「什么样的批会被接受、槽位落在哪、什么时候退回 gather」写成可核对的表。
+
+#### A. 两个纯函数谓词：`mix_seed_with_step` 与 `wide_prefill_applies`
+
+| 输入 | 结果 |
+| --- | --- |
+| `mix_seed_with_step(s, 0)`，`s∈{0,1,7,2^40}` | 原样返回 `s`（首 token 不变） |
+| `mix_seed_with_step(7, 1/2)` | 都不等于 7，且互不相等、可重放 |
+| 2000 个不同 seed，固定 step=9 | 2000 个互不相同的输出（对 seed 单射） |
+| `seed+j, j=0..3`，step=4 | 4 个仍互不相同 |
+| 掩码 | `_SEED_MASK = 2^63-1`；采样值恒非负 |
+
+| positions | `wide_prefill_applies` |
+| --- | --- |
+| `arange(300)` | `True` |
+| `arange(255)` | `False`（下限 `_WIDE_PREFILL_MIN_TOKENS=256`） |
+| `arange(256)` | `True` |
+| `[0..127, 0..127]`（两个短 prompt 拼接） | `False`（区间在每个边界重启） |
+| `[0..199, 0..99]` | `False` |
+| 单元素 `[5]` | `False` |
+| `[0,1,2,4,5,6..299]`（有洞） | `False` |
+| `arange(300,600)`（续跑的 chunk） | `True`（只由长度决定） |
+| `arange(300,400)`（100 token 的 chunk） | `False`（连续但不够长） |
+
+宽度谓词只看几何：`prepare_prefill` 把每段 `range(start,end)` 拼平，所以「整批 positions 严格 +1」等价于
+「单条长序列」。chunked prefill 的续跑段仍是严格递增，故宽池对它是可用的；短 chunk 被长度下限挡掉。
+
+#### B. `prepare_prefill`：槽位算术与 `block_tables` 的出场条件
+
+`block_size=32`、`block_table=[5,9,12]`：
+
+| 场景 | 观测 |
+| --- | --- |
+| 全长 70 token（`cached=0`） | `input_ids=70`，positions `0..69`，`cu_seqlens_q=k=[0,70]`，`max_seqlen_q=70`，`block_tables=None`，70 个槽位跨 `160..191`、`288..319`、`384..389` |
+| 同一序列续跑（`cached=40`，`scheduled=32`） | `input_ids=32`，positions `40..71`，槽位 `296..319`（24 个）+ `384..391`（8 个），`block_tables=[[5,9,12]]` |
+| 两序列 70+40 | `cu_seqlens=[0,70,110]`，`block_tables=None` |
+| 空 block_table（warmup） | 槽位 `[]`（不发散、不索引 `block_table[0]`） |
+
+两个细节：首块从 `block*32 + start%32` 起算，所以续跑不会覆盖前缀的槽位；`block_tables` 只在
+`cu_seqlens_k[-1] > cu_seqlens_q[-1]`（有已缓存前缀）时才建，纯 prefill 不付这块带宽。
+
+#### C. `prepare_decode`：一行一 token，`block_tables` 右补 `-1`
+
+| 字段 | 观测（`len=70` 与 `len=38` 两行） |
+| --- | --- |
+| `input_ids` | `[168, 136]`（各自 `last_token`） |
+| `positions` | `[69, 37]` |
+| `slot_mapping` | `[389, 421]`（`last_block*32 + last_block_num_tokens-1`） |
+| `context_lens` | `[70, 38]` |
+| `block_tables` | `[[5,9,12],[7,13,-1]]` |
+| `mirror_rows` | `None`（批内行号就是恒等映射） |
+
+#### D. 采样三件套：形状由批决定，无需求时零分配
+
+| 观测 | 结果 |
+| --- | --- |
+| 贪心行（`temperature=0, top_k=5, top_p=0.7`） | `top_k=-1`、`top_p=1.0`（调用方设置被覆盖），`temperature=0.0` |
+| 非贪心行 | 原样透传（`top_k=40`、`top_p=0.95`） |
+| 全部 `repetition_penalty=1.0` | `token_ids=None`、`cu_seqlens=None`（不分配历史张量） |
+| `penalty=0.9` 与 `1.5` 混批 | 两者都要历史：`history=[1,2,3,1,2,3,4]`、`cu_seqlens=[0,3,7]` |
+| 全未设 seed | `prepare_seeds` 返回 `None` |
+| 一个 seed=11、一个未设 | `[11, -1]` |
+| seed=11 且 `num_completion_tokens=3` | `[546607290143406812]`，等于 `mix_seed_with_step(11,3)` |
+
+`min_tokens` 的窗口被前移到「抽样之前」：
+
+| 场景 | `prepare_bans` |
+| --- | --- |
+| `min_tokens=3`、完成 0 个、`stop=[7,9]`、`eos=2` | `ids=[2,7,9]`、`rows=[0,0,0]` |
+| 同请求完成 2 个 token | `(None, None)`（`2+1>=3`，窗口关闭） |
+| `ignore_eos=True`、`stop=[7,-1,999999]` | `ids=[7]`（`-1` 与越界 id 被过滤而非钳位） |
+| 两行都禁 eos | `ids=[2,2]`、`rows=[0,1]` |
+| `ignore_eos=True` 且无 stop | `(None, None)` |
+| `vocab_size=3` 且禁满整个词表 | `(None, None)`（宁可不禁，也不造全 `-inf` 行） |
+
+#### E. `allocate_kv_cache`：CPU 侧按最坏批定容，两种拒绝都不上钳
+
+`num_kv_heads=8`、`head_dim=64`、`fp32`、`block_size=32` → 每块 262144 B。
+
+| 场景 | 结果 |
+| --- | --- |
+| `num_kvcache_blocks=0`、`max_model_len=2048`、`max_num_seqs=16` | 取到 1024 块（`ceil(2048/32)*16`），`kv_cache=(2,2,1024,32,8,64)` |
+| 同上但可用内存只有 64000000×2 B | 244 块（`budget//block_bytes`），字节数 63963136 ≤ 预算 64000000 |
+| 可用内存放大 100 倍 | 仍 1024 块（最坏批优先于预算） |
+| 显式 `num_kvcache_blocks=64` | 保留 64，跳过自动定容 |
+| 显式 10（< `ceil(2048/32)=64`） | `RuntimeError: … 10 blocks x 32 tokens cannot hold a single sequence of max_model_len=2048 … needs at least 64 blocks …` |
+| 可用内存 < 一个块 | `RuntimeError: not enough memory for a single KV-cache block; lower max_model_len/max_num_seqs or gpu_memory_utilization`，且配置里的块数留在 0 |
+| 层绑定 | `layers[0].k_cache` 与 `kv_cache[0,0]` 同一 `data_ptr`，`layers[1]` 的 k/v 偏移都是 67108864 B |
+
+#### F. 稠密 KV 镜像：五道「失败即弃」闸门
+
+分配：
+
+| 条件 | 结果 |
+| --- | --- |
+| 非 eager（有图） | `kv_mirror=None`（录图会把 `mirror_index` 冻在捕获值上） |
+| `MINI_VLLM_KV_MIRROR_MB=0` | 不分配 |
+| `max_num_seqs=1`（只够 1 行） | 不分配，`mirror_seqs=0` |
+| `MAXLEN=100000`、`max_model_len=512` | `stride=512`（先钳到 `max_model_len`），`rows=16`，形状 `(2,2,16,512,8,64)`，`k_mirror` 已接线 |
+| 默认 | `stride=160`（`MIRROR_MAX_LEN_DEFAULT`），`rows=16` |
+
+`plan_kv_mirror` 的放弃条件（任一命中就整批退回 gather，不做部分写）：
+
+| 场景 | `_mirror_plan` |
+| --- | --- |
+| batch=1 的 decode | `None`（`_cache_view` 已经零拷贝） |
+| 等长两行 decode（各 32） | `{…: (0,31,32), …: (1,31,32)}` |
+| 参差 decode（32 与 18） | `None` |
+| 3 行 > 2 row | `None` |
+| `end=32 > stride=16` | `None` |
+| prefill 有 32 token 前缀（`scheduled=8`） | `(0,32,40)`，且 `mirror_index=[32..39]`，重建行与 `_gather_cached` 逐元素相等 |
+| 新序列替换一个不在批内的旧序列 | 旧序列的行被回收（LRU），活着的行不动 |
+| 旧序列已 finished | 下一次 plan 释放该行 |
+
+#### G. 执行层：三条 decode 路径、线程对、图捕获阶梯
+
+| 观测 | 结果 |
+| --- | --- |
+| `torch.set_num_threads(1)` 后 prefill 300 token | 前向内 `torch.get_num_threads()=24`（宽池），返回后恢复 1 |
+| 同配置下 100 token 的批 | 前向内 16（窄池），返回后恢复 1 |
+| 已配置 64 线程 | 不改动（`target<=configured` 直接返回），前向内 64 |
+| eager decode bs=4 | `forward(4)` + `compute_logits(4)`，无图 |
+| 非 eager、`graph_bs=[1,2,4,8]`、bs=3 | 重放 bs=4 的图；`slot_mapping=[5,6,7,-1,-1,-1,-1,-1]`（先整体置 -1 再填前 bs）、`context_lens=[9,9,9,0,0,0,0,0]`、`block_tables` 前 3 行拷贝、其余清零；模型只被调 `compute_logits(3)` |
+| 非 eager 但 `graphs` 里没有选中的 bs | `KeyError`（`next()` 选到 4，字典无此键），不回退 eager |
+| bs=513 | 绕过图，直接 `forward(513)` |
+| `max_num_seqs=16` 的捕获阶梯 | `[1,2,4,8,16]`，5 张图共用一个 pool |
+| `max_num_seqs=3000` | `[1,2,4,8,16,32,…,512]`，36 张图（上限 512） |
+
+#### 本轮发现
+
+1. `mix_seed_with_step` 在 step 0 是恒等，之后才混入步号；本轮的 2000 个 seed 全部保持互不相同。
+2. 掩码保证派生 seed 落在 torch 接受的 int64 非负区间，不会因溢出变成负数。
+3. `wide_prefill_applies` 判的是「整批 positions 严格 +1」，这是 `prepare_prefill` 拼接方式的直接推论。
+4. 因此单条长 prompt 与「续跑的 chunk」都能用宽池，而两个短 prompt 拼批永远不能，与 prompt 数量无关。
+5. 长度下限先于形状判定生效：100 token 的连续 chunk 也拿不到宽池。
+6. prefill 槽位从 `block*32 + start%32` 起算，续跑不会覆盖已有前缀的槽位。
+7. `block_tables` 只在存在已缓存前缀（`cu_seqlens_k > cu_seqlens_q`）时构建，纯 prefill 不付这份带宽。
+8. warmup 的空 block_table 只贡献 0 个槽位，不会索引 `block_table[0]`。
+9. decode 的 `block_tables` 右补 `-1`，`slot = last_block*32 + last_block_num_tokens-1`。
+10. 贪心行的 `top_k/top_p` 由 `prepare_sample` 归一（-1 / 1.0），调用方设置不生效。
+11. 重复惩罚只要偏离 1.0（含 0.9 这种「加成」方向）就必须带历史张量，否则行为静默改变。
+12. `prepare_seeds` 对整批未设 seed 的请求返回 `None`，不分配也不改采样分支。
+13. `min_tokens` 的禁选窗口在抽样前生效（`n+1 < min_tokens`），与 `Scheduler._finish_reason` 的判定窗口对齐。
+14. 越界/负的 stop id 被过滤而不是钳位；整表禁满时宁可不禁，避免造出全 `-inf` 行。
+15. CPU 侧 KV 池先按「最坏批」定容，再受 `min(0.5, util)` 预算约束，两者取小。
+16. 两种拒绝（不足一块、不足一条满长序列）都直接抛错且不向上钳，避免静默超预算。
+17. 镜像分配有四道前置闸门（有图、预算 0、行数 <2、窗口先钳到 `max_model_len`）。
+18. `plan_kv_mirror` 是整批全有或全无：batch=1、参差批、行数不够、超窗口任一命中就整套退回 gather。
+19. 镜像行的重建就是「把 gather 会读的那批槽位拷进稠密行」，探针逐元素比对相等。
+20. 行回收用「不在本步批内」+LRU，而不是只看 finished：abort/断连不会让镜像退化成永久 gather。
+21. 宽池生效依赖「配置线程数小于目标」，已配置更宽时不做任何改动（也不降回来）。
+22. 图重放前 `slot_mapping` 整体置 -1、`context_lens` 清零，所以未用到的行不会读到上一步的残余。
+23. 图路径依赖「捕获阶梯一定覆盖所选 bs」；本轮观测到 `next()` 选到未捕获的 bs 时以 `KeyError` 暴露，而不是静默回退。
+24. bs>512 一律走 eager，图只服务短批。
+25. 捕获阶梯是 `1,2,4,8` 再按 16 递增到 `min(max_num_seqs,512)`，全部图共享一个 pool。
+
+#### caveats
+
+- 探针不载权重：`ModelRunner.__init__` 的真实装载、`warmup_model`、`load_model` 与真实 `forward` 都未参与；
+- 桩模型的 `forward/compute_logits` 只记录调用与线程数，不产生有意义的 logits，采样值不是模型输出；
+- CUDA 图那一节用假的 `CUDAGraph`/`torch.cuda.graph`/`synchronize` 顶替，只验证阶梯与变量清零逻辑，未在真 GPU 上捕获；
+- KV 定容用注入的 `available_memory_bytes` 与缩小形状的 `hf_config`，字节数与真实 Qwen3-0.6B（28 层、8 KV 头、head_dim 128、bf16）不同数量级；
+- 镜像重建的相等性只在本探针的小张量上比对，未覆盖跨 block 的碎片化 block_table；
+- 图路径的 `KeyError` 是探针手工造出的「缺键」状态，真实 `capture_cudagraph` 总会填满阶梯，因此属不可达路径，仅记录其失败形态；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/211041/model_runner/model_runner_probe.py`、`model_runner_probe.json`（72 条观测）。

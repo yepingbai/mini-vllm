@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T20:47:57+0800",
+ "generated_at": "2026-12-10T21:14:20+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "bdb7b460",
-  "head_subject": "release: cycle 202308 no_gate record (runbook §7.287)"
+  "head_sha": "16be7f45",
+  "head_subject": "test: cycle 204616 full suite green (4491 passed, 1070.32s)"
  },
  "summary": {
-  "cycles": 1118,
+  "cycles": 1119,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13427,6 +13427,18 @@
    "n": 1118,
    "run_id": "204616",
    "created_at": "2026-12-10T20:47:52+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1119,
+   "run_id": "211041",
+   "created_at": "2026-12-10T21:14:13+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

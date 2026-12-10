@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "211041",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-211041-agent1",
+  "base_sha": "16be7f45f38141f83d98d354e945708ad9744096",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:model-runner-batch-geometry-kv-sizing-mirror-capture",
+  "tl_signoff": "SIGNED:211041",
+  "tl_approved": true,
+  "tl_proposal_id": "model-runner-batch-geometry-kv-sizing-mirror-capture",
+  "approved_proposal": "model-runner-batch-geometry-kv-sizing-mirror-capture",
+  "one_variable": "文档记录：model_runner.py 的批几何与槽位算术、采样三件套短路、CPU 侧 KV 定容与两种拒绝、稠密镜像的分配闸门与计划失败模式、执行层三条路径与图捕获阶梯",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/211041/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/211041/no_gate.json",
+    "benchmarks/results/gates/211041/proposals.json",
+    "benchmarks/results/gates/211041/proposals_decision.json",
+    "benchmarks/results/gates/211041/timed_path_proof.json",
+    "benchmarks/results/gates/211041/pytest.json",
+    "benchmarks/ledger/211041.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/211041/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1070.32s (0:17:50)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.289",
+  "runbook_heading": "engine/model_runner.py：批几何与槽位算术、CPU 侧 KV 定容、稠密镜像的失败即弃、图捕获的 batch 阶梯",
+  "probe_dir": "/data/home/lucasbai/dsh_output/211041/model_runner",
+  "note": "release-safety record: no perf lane is open; runbook §7.289 added（model_runner.py 批几何与定容）。（1）mix_seed_with_step step0 恒等；2000 seed 单射；掩码 2^63-1。（2）wide_prefill_applies = 长度≥256 且 positions 严格 +1；两个短 prompt 拼批为假，续跑 chunk 可为真。（3）prefill 全长 70：cu_seqlens [0,70]、block_tables None、槽位 160..191/288..319/384..389；续跑 cached=40 得 296..319+384..391 且建 block_tables；纯 prefill 不建；warmup 空表零槽位。（4）decode：slot 389/421、context_lens [70,38]、block_tables 右补 -1。（5）采样：贪心归一 top_k=-1/top_p=1.0；惩罚 0.9 与 1.5 都要历史；全未设 seed → None；混批 [11,-1]。（6）min_tokens 窗口前移；-1/999999 stop 被过滤；整表禁满则放弃。（7）CPU KV：1024 块/块 262144 B；预算受限 244 块且不超预算；两种拒绝（不足一块、不足满长序列）都抛错不上钳。（8）镜像：四道分配闸门；计划全有或全无（batch=1/参差/行不够/超窗口）；重建与 gather 逐元素相等；LRU+非批内回收。（9）线程对 24/16 只在配置更小时生效并恢复；eager/graph/bs>512 三条 decode 路径；slot_mapping 置 -1、余行清零。（10）捕获阶梯 16→5 张、3000→36 张共一 pool。探针落 /data/home/lucasbai/dsh_output/211041/model_runner/{model_runner_probe.py,model_runner_probe.json}（72 个观测点）；不产生性能数字，本轮未改代码。"
+}
