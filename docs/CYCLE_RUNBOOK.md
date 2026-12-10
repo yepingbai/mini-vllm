@@ -20409,3 +20409,171 @@ context_lens/cu_seqlens/block_tables`，调采样器，并在 CUDA 上把 decode
 - 图路径的 `KeyError` 是探针手工造出的「缺键」状态，真实 `capture_cudagraph` 总会填满阶梯，因此属不可达路径，仅记录其失败形态；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/211041/model_runner/model_runner_probe.py`、`model_runner_probe.json`（72 条观测）。
+
+### 7.290 `server/api_server.py`：请求归一化与校验边界、SSE 帧序、错误面与鉴权矩阵
+
+`api_server` 是唯一把 HTTP 语义翻成引擎调用的层：它决定「一个 prompt 字段到底是一段文本还是十段文本」、
+「哪些失败必须是 400、哪些必须是 500」、以及流式响应在什么时刻还能改状态码。本轮用 `TestClient` + 桩引擎
+（`api_server_probe.py`，71 条观测）逐条把这些边界钉成表：桩 `Tok` 一个字符一个 id、`len=40`、
+`apply_chat_template` 可返回 dict 串；桩 `FakeEngine` 按脚本产出 `StepOutput`。全程不载权重、不发请求到真端口。
+
+#### A. `_normalize_prompts`：一个裸 int 列表就是「一段已分词 prompt」
+
+| 输入 | 归一化结果 |
+| --- | --- |
+| `"hi"` | `["hi"]` |
+| `[]` | `[]`（空批，交给下游报错） |
+| `[1,2,3]` | `[[1,2,3]]`（**一个** tokenized prompt，不是三个文本） |
+| `["a","b"]` | `["a","b"]` |
+| `[[1,2],[3]]` | `[[1,2],[3]]` |
+| `7`（int） | `HTTPException(400, "prompt must be a string, token list or a list of them")` |
+
+这一条是 `/v1/completions` 最容易踩的歧义：客户端把「批」写成 `[[1,2],[3]]` 才是两条，写 `[1,2,3]`
+是一条。归一化不猜，形状由最外层元素类型决定。
+
+#### B. `_sse` 与鉴权：一个公开路径，两种 key 校验失败
+
+| 观测 | 结果 |
+| --- | --- |
+| `_sse({"a":1})` | `'data: {"a": 1}\n\n'` |
+| `_sse("[DONE]")`（字符串） | `'data: [DONE]\n\n'`（不再 json 编码） |
+| `_sse({"t":"中文"})` | `'data: {"t": "中文"}\n\n'`（`ensure_ascii=False`，中文原样上线） |
+| 未配 key | 任一请求放行 |
+| `Bearer k1` / `bEaReR k1` / `Bearer  k1 ` | 通过（scheme 大小写不敏感、credential 去空白） |
+| 错 key / 缺 scheme | 拒绝 |
+| `PUBLIC_PATHS` | `["/health"]` |
+
+`api_key` 自身在 `create_app` 就被校验，且**故意**拒绝带空白的键：
+
+| 传入 | 结果 |
+| --- | --- |
+| `""` 或 `"  "` | `ValueError: api_key must be a non-empty string; pass None to disable authentication` |
+| `" k1"` 或 `"k1 "` | `ValueError: api_key must not have leading or trailing whitespace: the client credential is trimmed before comparison, so a padded key could never authenticate any request` |
+
+第二条是「让不可达状态在启动时就失败」的范例：既然客户端凭证会被 trim，带空白的服务端键就永远匹配不上，
+与其让它静默 401，不如启动即报错。
+
+#### C. 元信息面：`/`、`/health`、`/version`、`/v1/models`、`/metrics`
+
+| 路由 | 观测 |
+| --- | --- |
+| `/` | `{"message":"mini-vllm API server","version":"0.1.0","model":"served-name","docs":"/docs","endpoints":[…5 条]}` |
+| `/health` | `200 {"status":"ok","uptime":0.2}`；配 key 后仍 200 |
+| `/health`（引擎 fatal） | `503 {"status":"error","uptime":0.2,"detail":"boom"}` |
+| `/version` | `{"version":"0.1.0","model":"served-name"}` |
+| `/v1/models` | `object=list`，含 `served-name` 与 `org/model`，`max_model_len=64` |
+| `/v1/models/{id}` | `served-name`→200、`default`→200、`org/model`→200、未知→404 |
+| `/metrics` | `text/plain`，18 行、6 条 `# TYPE`、6 个值（`requests_total 7`、`prompt_tokens_total 11`、`generation_tokens_total 13`、`running 2`、`waiting 1`、`kv_cache_usage_ratio 0.25`） |
+| 配 key 后 `/docs`、`/openapi.json`、`/version`、`/metrics` | 全部 401（连文档页也一起关） |
+| 401 响应 | body `{"error":{"message":"invalid or missing API key","type":"invalid_request_error","code":"invalid_api_key"}}` + `WWW-Authenticate: Bearer` |
+
+#### D. `/v1/tokenize`、`/v1/detokenize`：回包形状跟着请求走
+
+| 请求 | 回包 |
+| --- | --- |
+| 单个字符串 | `{"count":2,"max_model_len":64,"tokens":[15,16]}` |
+| 单元素列表 `["x"]` | `{"count":2,"tokens":[[15,16]]}`（**嵌套**，形状跟请求不跟条数） |
+| 两条、`add_special_tokens=False` | `{"count":4,"tokens":[[14,15],[1,21]]}` |
+| detokenize | `{"text":"ABC"}` |
+
+`count` 是 token 总数（跨批累加），不是条目数。
+
+#### E. `/v1/completions`：`index = prompt_index*n + candidate`，prompt token 只计一次
+
+| 观测 | 结果 |
+| --- | --- |
+| 单条非流式 | `object=text_completion`、`id` 前缀 `cmpl`、`created` 为 int、`finish_reason=length`、`usage={3,2,5}`、默认 `max_tokens=8` |
+| 2 prompt × n=2 | 4 次引擎调用；`choice_indexes=[0,1,2,3]`；`request_ids=["cmpl-<32hex>-0-0","-0-1","-1-0","-1-1"]`；`usage={6,8,14}`（prompt 6=3×2，completion 8） |
+| `seed=100, n=3` | 候选 seed `[100,101,102]`（互相不同且可重放） |
+
+`usage.prompt_tokens` 按 prompt 计而非按 choice 计，是这里唯一容易被漏掉的账。
+
+#### F. 流式：帧序、`include_usage` 的额外块、两种错误的中断方式
+
+| 场景 | 帧序列 |
+| --- | --- |
+| 普通流 | 2 个 delta 帧（第二帧带 `finish_reason:"length"`）→ `[DONE]`；`content_type: text/event-stream`、`Cache-Control: no-cache`、`X-Accel-Buffering: no` |
+| `stream_options.include_usage=true` | delta 帧 → 一个 `choices=[]` 且带 `usage` 的块 → `[DONE]` |
+| 2 prompt × n=2 流 | 10 帧，`usage={6,8,14}`，`indexes_seen=[0,1,2,3]`，usage 块 `choices=[]` |
+| 引擎在流中抛异常（可恢复） | `{"error":{"message":"bad prompt","type":"engine_error"}}` 后仍发 `[DONE]` |
+| 引擎 fatal（流中途） | 只发一条 `engine_error`，**不发** `[DONE]` |
+| 引擎 fatal（进 handler 即知） | `500 {"error":{"message":"internal server error","type":"server_error"}}`（在 `StreamingResponse` 提交 200 之前拦下） |
+| 引擎 fatal（非流式） | `200` + 正常 body（fatal 只挡启动与流式） |
+
+三条 SSE 头都得有：缺 `X-Accel-Buffering` 时反代会把整条流缓冲成一次性响应。
+
+#### G. `/v1/chat/completions` 与错误面
+
+| 观测 | 结果 |
+| --- | --- |
+| 单条 | `object=chat.completion`、`message={role:"assistant",content:"ABC"}`、`id` 前缀 `chatcmpl`、模板文本以 `add_special_tokens=False` 重编码（26 个 token） |
+| `content` 为 parts 列表 + 额外 kwargs | 正常；`seeds=[null,null]`、`template_dict` 原样传给模板、`kwargs={"enable_thinking":false}` |
+| 无 `apply_chat_template` 的 tokenizer | 退回「纯文本 transcript + `assistant: `」结尾，200 |
+| `messages=[]` | `400 {"error":{"message":"messages must not be empty","type":"invalid_request_error"}}` |
+| 消息内容为空串 | 200（模板骨架仍非空，所以不触发空 prompt） |
+| 模板后 35 token、`max_model_len=8` | `400 "prompt has 35 tokens, max_model_len is 8"` |
+| 流式 | 首帧 `delta={"role":"assistant","content":""}`，随后内容帧，末帧 `delta={}` + `finish_reason`，再 `[DONE]` |
+| 流式 + `include_usage` | 6 帧，usage 块 `choices=[]` 紧邻 `[DONE]` |
+| `max_completion_tokens=5` 与 `max_tokens` 同时给 | 取 `max_completion_tokens`（回包 `finish_reason=length`、completion 5） |
+
+prompt 级校验（`/v1/completions` 侧，同一套消息体）：
+
+| 输入 | 状态 / 文案 |
+| --- | --- |
+| `prompt=[]` | 400 `prompt must not be empty` |
+| `prompt=""` | 400 `prompt must contain at least one token` |
+| 64 token、`max_model_len=64` | 400 `prompt has 64 tokens, max_model_len is 64` |
+| token id 50（词表 40） | 400 `prompt token id 50 is outside the model vocabulary [0, 40)` |
+| token id -1 | 400 `prompt token id -1 is outside the model vocabulary [0, 40)` |
+| 词表大小不可知 | 500 `cannot validate prompt token ids: the model vocabulary size is unavailable`（fail-closed） |
+| 表 40 行但 tokenizer 只命名 20 个，id=25 | 400 `… outside the model vocabulary [0, 20)`（取 `min`，gap 里的 id 也拒） |
+| `seed=2^63-1, n=2` | 400 `seed + n - 1 must be <= 9223372036854775807` |
+| `temperature=-1` | 400 `{"error":{"message":"temperature: Input should be greater than or equal to 0","type":"invalid_request_error"}}` |
+
+异常面：
+
+| 场景 | 结果 |
+| --- | --- |
+| handler 抛 `ValueError("engine said no")` | 400 `{"error":{"message":"engine said no","type":"invalid_request_error"}}` |
+| handler 抛其它异常 | 500 `{"error":{"message":"internal server error","type":"server_error"}}`（不透传内部信息） |
+| 未知路由 | 404 `{"detail":"Not Found"}` |
+| lifespan 内 `/health` | 200 `status=ok`、`shutdown_engine=False` |
+| lifespan 退出 | `shutdown_engine=True` 时调用引擎 `shutdown`，`False` 时不调用 |
+
+#### 本轮发现
+
+1. 裸 int 列表是**一段**已分词 prompt；只有 `[[…],[…]]` 才是批。归一化不猜客户端意图。
+2. 非法的 `prompt` 类型在归一化就变成 400，不会走到 token 化或引擎。
+3. `_sse` 对字符串不再 json 编码，所以 `[DONE]` 与 JSON 帧共用一条通道而无引号。
+4. `ensure_ascii=False` 让中文在线上是 UTF-8 原文而非 `\uXXXX`，SSE 客户端无需二次解码。
+5. 鉴权 scheme 大小写不敏感、凭证去空白；因此带空白的服务端 key 在 `create_app` 就被拒绝，而不是永久 401。
+6. 空 key 与纯空白 key 都按「未配置」的反面处理：要求显式 `None` 才关鉴权。
+7. `/health` 是唯一公开路径；一旦配 key，`/docs` 与 `/openapi.json` 也一起 401。
+8. `/health` 在 fatal 状态下 503 并带 `detail`，这是唯一把内部错误原样回给客户端的路径。
+9. `/v1/models/{id}` 接受 `served-name`、`default` 与真实 `model_path` 三种别名。
+10. `/metrics` 是固定 6 条 `# TYPE` 的 Prometheus 文本，不随请求数变化行数。
+11. `/v1/tokenize` 的回包形状跟**请求**的嵌套层级走：单元素列表回嵌套列表，即使只有一条。
+12. `count` 是跨批累加的 token 总数，不是条目数。
+13. `index = prompt_index * n + candidate`，`request_id` 同构（`cmpl-<uuid>-<p>-<c>`）。
+14. `usage.prompt_tokens` 按 prompt 计一次，只有 completion 按 choice 累加；2×2 时是 `{6,8,14}` 而不是 `{12,8,20}`。
+15. `seed` 对 n 个候选做 `seed+j`，既分散又可重放；溢出在采样参数层就以 400 拦下。
+16. 可恢复的流内异常后仍补 `[DONE]`，客户端不必靠断连判断结束。
+17. fatal 是「不补 `[DONE]` 的硬中断」；且它只在 handler 入口与流中途检查，非流式请求照常返回 200。
+18. 词表校验 fail-closed：拿不到大小就 500，而不是放过可能越界的 id。
+19. 词表上界取 `min(表行数, tokenizer 命名数)`，落在 gap 里的 id 也会被拒。
+20. `chat` 的模板文本用 `add_special_tokens=False` 重编码，避免 BOS 被加两次。
+21. 没有模板的 tokenizer 会退回纯文本 transcript（以 `assistant: ` 结尾），而不是报错。
+22. `messages=[]` 在协议层就被拦；但内容为空串仍能过，因为模板骨架本身非空。
+23. `max_completion_tokens` 优先于 `max_tokens`。
+24. `ValueError`→400 带原文、其它异常→500 只回 `internal server error`，内部分支不会被当成客户端错误。
+25. `shutdown_engine=False` 时 lifespan 不调用引擎 `shutdown`，便于在同一进程里复用引擎。
+
+#### caveats
+
+- 全部观测走 `TestClient` 与桩引擎/桩分词器，未起 uvicorn、未走真实 HTTP/1.1 分块与反代；
+- 桩 `Tok` 是「一字符一 id」的假分词器（`len=40`），`count`、`max_model_len` 与模板 token 数都只在本桩下成立；
+- 桩引擎按脚本产出 `StepOutput`，`finish_reason`、usage 与文本都不是模型输出；
+- 未覆盖并发、请求取消（客户端断连）、以及 `abort` 在流式路径上的时序；
+- 未覆盖多 worker/多进程下的 `/metrics` 聚合（本轮只有单引擎快照）；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/213635/api/api_server_probe.py`、`api_server_probe.json`（71 条观测）。
