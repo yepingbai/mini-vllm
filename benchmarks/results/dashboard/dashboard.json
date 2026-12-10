@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T12:10:25+0800",
+ "generated_at": "2026-12-10T12:56:00+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "593f6f96",
-  "head_subject": "publish cycle 114718 (§7.269 detokenizer stream contract)"
+  "head_sha": "9e572a8a",
+  "head_subject": "publish cycle 121151 (§7.270 sampling params schema)"
  },
  "summary": {
-  "cycles": 1099,
+  "cycles": 1100,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13199,6 +13199,18 @@
    "n": 1099,
    "run_id": "114718",
    "created_at": "2026-12-10T11:49:05+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1100,
+   "run_id": "121151",
+   "created_at": "2026-12-10T12:14:28+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

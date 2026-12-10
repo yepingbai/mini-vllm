@@ -17048,3 +17048,217 @@ caveats:
 - 字节级 fake 的 `decode` 用 `errors="replace"`，与真实 tokenizer 对半个字符给出的 `\ufffd`
   个数可能不同（一个 vs 两个），只影响中间态字符串，不影响"是否发出 `\ufffd`"的结论；
 - release-safety 文档记录，未跑门禁、未改代码。
+### 7.270 `SamplingParams` 的校验矩阵实测：float 字段收 `bool` 而 int 字段拒 `bool`、numpy 标量在同一个文件里有两套口径、空白 stop 能计入名额、`stop_token_ids` 不做词表范围检查
+
+§7.269 走的是 detokenizer，本轮往上游一层：`sampling_params.py` 是"用户输入到引擎"之间唯一的
+关口，它的 `__post_init__` 决定了哪些请求在分配 Sequence/KV 块之前就被 400 掉。本轮只构造
+`SamplingParams`、读它的两个 property、调 `check_seed_overflow`，不开引擎、不跑模型；
+另外用三行 torch 证明了 `bool` 温度进到采样器张量之后到底是什么。
+证据在 `/data/home/lucasbai/dsh_output/121151/sampling/{sampling_probe.py,sampling_probe2.py,sampling_probe.json}`；
+本轮无 perf 变量、不跑门禁、不改代码。
+
+| A. `temperature` 与 `greedy`（`greedy = temperature <= 1e-5`） | 构造结果 | `greedy` |
+| --- | --- | --- |
+| `0` / `0.0` / `-0.0` / `5e-324`（denormal） | 全部接受 | `True` |
+| `1e-6` / `1e-5` | 接受 | **`True`** |
+| `1.0000001e-5` / `1e-4` / `1.0` / `2.0` | 接受 | `False` |
+| `-0.1` | `ValueError: temperature must be >= 0` | – |
+| `nan` / `inf` / `-inf` | `ValueError: temperature must be finite, got nan`（等） | – |
+| `"1.0"` / `None` | `ValueError: temperature must be a finite number, got '1.0'` | – |
+| `True` / `False` | **接受**，字段原样保存为 `bool` | `False` / `True` |
+
+| B. 三个 float 字段的接受阶梯（`temperature` / `top_p` / `repetition_penalty`） | 结果 |
+| --- | --- |
+| `top_p` = `1e-300` / `1e-9` / `0.5` / `1.0` | 接受（下界只要求 `> 0`，没有最小概率） |
+| `top_p` = `0.0` / `-0.0` / `-0.1` / `1.0000001` | `ValueError: top_p must be in (0, 1]` |
+| `top_p` = `nan` / `inf` | `ValueError: top_p must be finite, got ...` |
+| `top_p` = `"0.5"` / `None` | `ValueError: top_p must be a finite number, got ...` |
+| `top_p` = `True` | **接受**，字段是 `True`（bool），等价于 `1.0` |
+| `top_p` = `False` | `ValueError: top_p must be in (0, 1]`（`False` 就是 `0.0`） |
+| `repetition_penalty` = `1e-9` | 接受（只要求 `> 0`，`1e-9` 会把历史 token 的 logit 压到接近 0） |
+| `repetition_penalty` = `0.0` / `-1.0` | `ValueError: repetition_penalty must be > 0` |
+| `repetition_penalty` = `True` | **接受**，字段是 `True` |
+| `temperature` = `np.float64(0.5)` / `np.float32(0.5)` | 接受（没有 `isinstance(float)` 检查，`isfinite` 就够） |
+
+| C. 整数口径：同一个文件里，`top_k`/`max_tokens`/`min_tokens`/`seed` 用 `isinstance(int)`，`stop_token_ids` 用 `numbers.Integral` | 结果 |
+| --- | --- |
+| `top_k=5`（int） | 接受 |
+| `top_k=np.int64(5)` / `np.int32(5)` | **拒绝**：`top_k must be an integer, got 5`（消息里的 `5` 与合法的 int `5` 同字面，看不出类型） |
+| `top_k=np.bool_(True)` | 拒绝：`top_k must be an integer, got True` |
+| `top_k=True` / `max_tokens=True` / `min_tokens=True` | 拒绝：`... must be an integer, got True`（`_require_int` 显式排 bool） |
+| `seed=np.int64(5)` | 拒绝：`seed must be a non-negative integer`（连值都不打印） |
+| `stop_token_ids=[np.int64(7), np.int32(8)]` | **接受**，归一化成 `[7, 8]`（`numbers.Integral` + `int()`） |
+| `stop_token_ids=np.int64(7)`（标量） | 拒绝：`got int64`（标量不是 list/tuple） |
+| `stop_token_ids=np.array([1,2])` / `stop=np.array(["a","b"])` | 两个都拒绝：`got ndarray` |
+| `stop_token_ids=[1.9]` / `[True]` / `["7"]` / `[None]` / `[inf]` | 拒绝，消息点名 `(float)`/`(bool)`/`(str)`/`(NoneType)` |
+
+| D. `stop` 的过滤与名额（`_MAX_STOP_SEQUENCES=4`） | 结果 |
+| --- | --- |
+| `stop="END"` / `("a","b")` | 接受，统一成 list |
+| `stop=""` / `["", ""]` / `[""]*5` | 接受，归一化成 `[]`（空串被 `if s` 滤掉，**不计名额**） |
+| `stop=["", "a", "b", "c", "d"]`（5 个条目） | **接受**，剩 4 个 |
+| `stop=" "` / `[" "]` | **接受**，`stop=[" "]`、`max_stop_len=1` |
+| `stop=[" "]*4` | 接受（4 个空白串占满名额） |
+| `stop=[" "]*5` | **拒绝**：`stop must contain at most 4 sequences, got 5` |
+| `stop=["a","b","c","d","e"]` | 拒绝，同上 |
+| `stop=["a","a"]` | 接受，`max_stop_len=1`（重复项不做去重） |
+| `stop=[1]` / `[None]` / `[b"a"]` / `[["a"]]` | 拒绝：`stop entries must be strings, got int`（等） |
+| `stop=3` / `{"a":1}` / `{"a"}` / 生成器 | 拒绝：`stop must be a string or a list of strings, got int`（等） |
+| `max_stop_len`（`["ab","cdef","",""]`） | `4`，且 `stop` 已滤成 `["ab","cdef"]`；默认 `0` |
+
+| E. 校验顺序（一条请求踩多个错时只报最先执行的那个） | 报出的错 |
+| --- | --- |
+| `temperature=nan, top_p=0.0` | `temperature must be finite`（finite 三项最先） |
+| `min_tokens=True, max_tokens=0`（`min_tokens` 同时越界） | `min_tokens must be an integer`（**类型先于范围**） |
+| `top_p=0.0, top_k=-2` | `top_p must be in (0, 1]`（范围先于 `top_k < -1`） |
+| `seed=1.5, max_tokens=0` | `seed must be a non-negative integer` |
+| `stop=["a","b","c","d",1]`（越界 + 类型错） | `stop entries must be strings, got int`（**类型先于名额**） |
+| `stop_token_ids=[True]*129`（越界 + 类型错） | `stop_token_ids entries must be integers, got True (bool)` |
+| `stop=["a","b","c","d","e"], stop_token_ids=[None]` | 报 `stop_token_ids`（`stop` 的名额检查排在最后） |
+
+| F. `bool` 进到采样器之后（`temperature=True`） | 结果 |
+| --- | --- |
+| `SamplingParams(temperature=True).temperature` | `True`，`type` 是 `bool` |
+| `.greedy` | `False`（`True <= 1e-5` 为假） |
+| `model_runner.prepare_sample` 的 `torch.float32` 转换 | `[1.0]` |
+| 采样器的 `temperatures <= 1e-5` 掩码 | `False` → 走 `logits / 1.0` 的随机采样路径 |
+| `top_k=True` / `max_tokens=True` | 拒绝（与 `temperature=True` 相反） |
+
+| G. `stop_token_ids` 与词表范围（`_MAX_STOP_TOKEN_IDS=128`） | 结果 |
+| --- | --- |
+| `[-5]` / `[10**12]` | **接受**（不做 `0 <= id < vocab_size` 检查） |
+| `[7, 7]` | 接受（不去重） |
+| `list(range(128))` / `list(range(129))` | 接受 / 拒绝 `must contain at most 128 ids, got 129` |
+| `1.9` / `True` / `"7"` / `None` / `inf` | 拒绝（见 C 表） |
+| `7`（标量）/ `{"a":1}` | 拒绝：`stop_token_ids must be a list of integers, got int` |
+
+| H. `seed` 与 `check_seed_overflow` | 结果 |
+| --- | --- |
+| `seed=None` / `0` / `2**63-1` | 接受 |
+| `seed=2**63` / `-1` | `ValueError: seed must be in [0, 9223372036854775807]` |
+| `seed=5.0` / `True` / `"5"` / `np.int64(5)` | `ValueError: seed must be a non-negative integer` |
+| `check_seed_overflow(None, 2)` / `(MAX, 1)` / `(MAX-1, 2)` | 通过（返回 `None`） |
+| `check_seed_overflow(MAX, 2)` | `ValueError: seed + n - 1 must be <= 9223372036854775807` |
+| `check_seed_overflow(MAX, 0)` / `(MAX, -3)` | **通过**（`n <= 1` 直接 return） |
+
+| I. 其余字段 | 结果 |
+| --- | --- |
+| 默认值 | `temperature=1.0, max_tokens=64, min_tokens=0, top_k=-1, top_p=1.0, repetition_penalty=1.0, seed=None, ignore_eos=False, stop=[], stop_token_ids=[], skip_special_tokens=True` |
+| `top_k=0` | 归一化成 `-1`（`top_k=-1` 原样保留，两者初始化后不可区分） |
+| `min_tokens=64, max_tokens=64`（默认 max） | 接受；`min_tokens=65` → `min_tokens must be in [0, max_tokens]` |
+| `max_tokens=2**63` / `2**62` | **接受**（没有上界） |
+| `ignore_eos="false"` / `skip_special_tokens="no"` | **接受**，字段原样是 `str`（`ignore_eos=0`、`=None` 也接受） |
+| `SamplingParams(bogus=1)` | `TypeError: ... unexpected keyword argument 'bogus'`（slots + dataclass 生成签名） |
+| `setattr(p, "brand_new_field", 1)` | `AttributeError`（`@dataclass(slots=True)`，没有 `__dict__`） |
+
+**第一条：greedy 的判据是 `<= 1e-5`，所以 `temperature=1e-5` 是贪心、`1.0000001e-5` 不是；而 `bool` 走的是另一条路。**
+A 表第一、二行：`1e-5` 落在 `greedy=True` 一侧，`1e-4` 落在另一侧，边界是闭区间。这个阈值同时出现在
+两处——`SamplingParams.greedy`（`sampling_params.py:214`）和采样器的张量比较
+（`layers/sampler.py:144`）——本轮用 F 表确认两边一致：`temperature=True` 在 Python 侧
+`greedy=False`，转成 `torch.float32` 是 `1.0`，采样器掩码也是 `False`。所以没有任何"两个判据打架"
+的窗口；真正值得注意的是别处：`bool` 被当成 `float` 收下了，而 `repr` 会打印
+`SamplingParams(temperature=True, ...)`，读起来像"打开温度"这个开关，实际含义是
+**"T=1.0 的随机采样，不是贪心"**。用户如果以为 `temperature=True` 等于"用温度采样"没问题，
+但如果以为它等于"关掉随机性"，结果正好相反——贪心那一侧是 `False`（`False == 0`）。
+
+**第二条：float 字段收 `bool`、int 字段拒 `bool`，同一个构造函数里两套标准。**
+F 表最后一行与 C 表对照：`temperature=True`、`top_p=True`、`repetition_penalty=True` 全部接受，
+字段里存的就是 `True`；而 `top_k=True`、`max_tokens=True`、`min_tokens=True` 全部拒绝，
+`seed=True` 也拒绝。机制是 `_require_finite` 只做 `math.isfinite`（`isfinite(True)` 为真），
+`_require_int` 才显式排 bool（源码注释写明了"`bool` is an `int` subclass, so it is rejected
+explicitly"）。这一条本身不会产生错误输出——`torch.float32` 把 `True` 变成 `1.0`，语义上就是
+`temperature=1.0`、`top_p=1.0`、`repetition_penalty=1.0`——但两个后果是真的：字段类型不再可信
+（`isinstance(p.temperature, float)` 为假），以及 `top_p=True` / `top_p=False` 一个收一个拒，
+`False` 报的错是 `top_p must be in (0, 1]`，看不出"你传了个布尔值"。
+
+**第三条：整数有三套写法、三种结果，其中 numpy 标量被拒时报的错自相矛盾。**
+C 表把 `top_k` 的同一份输入按三种拼法排了一遍：`top_k=5` 接受；`top_k=np.int64(5)` 拒绝，
+消息是 `top_k must be an integer, got 5`——**消息里那个 `5` 与合法输入的字面一模一样**，
+用户拿着 400 的正文无法知道"这个 5 为什么不是整数"。`stop_token_ids` 则相反，
+它走 `numbers.Integral`（源码注释解释了为什么：`int()` 会把 `1.9`/`True`/`"7"` 静默改写，
+所以先验证再 `int()` 归一化），于是 `[np.int64(7)]` 被接受、被转成 `[7]`。也就是说
+"numpy 整数能不能用"取决于你填哪个字段：`stop_token_ids` 可以，`top_k`/`max_tokens`/`min_tokens`/`seed`
+不可以。第三个缺口是 `np.ndarray`：`stop=np.array(["a"])` 与 `stop_token_ids=np.array([1,2])`
+都被拒（`got ndarray`），而这类数组在 numpy 风格的调用方里很常见——它至少报了类型名，比 C 表第二行强。
+另外 `np.bool_(True)` 与 `True` 报错文本相同（都是 `got True`），也分不出类型。
+
+**第四条：`stop` 的"空串过滤"只对真空串生效，空白串既保留又占名额。**
+D 表：`stop=[""]*5` 归一化成 `[]`（免费通过），但 `stop=[" "]*5` 报
+`stop must contain at most 4 sequences, got 5`。源码注释说 "Bounded *after* the filter above:
+an all-blank list must still be free, otherwise a request that stops on nothing would pay a 400"，
+这里 "all-blank" 实际只指空串；`" "` 是 truthy，`if s` 留住了它，于是它既是一个**活的 stop**
+（`max_stop_len=1`，detokenizer 的 holdback 为 0，输出里第一个空格就终止），又计入 4 个名额。
+同一张表还说明重复项不去重（`["a","a"]` 合法，`max_stop_len=1`），所以"4 个名额"买不到 4 个
+不同的终止串，可以被同一个串占满。好的一面是类型错误排在名额之前（E 表第五、六行），
+所以 `["a","b","c","d",1]` 报的是"条目必须是字符串"而不是"超过 4 个"——这条顺序是对的，
+先报能一次改对的错。
+
+**第五条：`stop_token_ids` 不做词表范围检查，越界 id 静默无效，兜底在 `prepare_bans` 而不是校验层。**
+G 表：`[-5]` 与 `[10**12]` 都能构造成功。往下游看，`engine/model_runner.py:639` 的
+`banned = {token_id for token_id in banned if 0 <= token_id < vocab_size}` 会把它们过滤掉，
+注释写的是"A -1 eos sentinel or an out-of-range stop id would silently ban the wrong row entries
+under negative indexing, so filter, never clamp"——所以负 id 不会靠 Python 的负索引误伤词表尾部
+（那会真的 ban 掉别的 token）。`Scheduler._finish_reason`（`scheduler.py:181`）用
+`token_id in params.stop_token_ids` 直接比较，没有过滤，但被比较的 token 永远在
+`[0, vocab_size)` 里，所以也安全。净效果是"越界 id 不会造成错误行为，只会静默地永不起作用"：
+用户写错一个 id，没有 400、没有日志、生成也不会停。这一层选择"不校验范围"是有理由的
+（`SamplingParams` 不认识 tokenizer 的 vocab_size），但代价要记在文档里。
+
+**第六条：`min_tokens` 的上界只跟 `max_tokens` 比，不跟实际长度上限比，于是存在"合法但不可满足"的组合。**
+I 表：`max_tokens` 完全没有上界（`2**63` 收），`min_tokens` 只被约束在 `[0, max_tokens]` 里。
+但调度器真正的长度上限是 `min(params.max_tokens, max_model_len - num_prompt_tokens)`
+（`scheduler.py:176`），而 ban 窗口的判据是 `num_completion_tokens + 1 < min_tokens`
+（`model_runner.py:632`）。所以 `min_tokens=10**6, max_tokens=10**6` 是合法参数，实际却会
+在 prompt 之外的 `max_model_len - prompt` 步就因 `length` 结束，而整个生成过程都落在 ban 窗口内——
+eos 与 stop id 被全程禁止，请求只能跑到长度上限。这不是崩溃（`length` 分支先判），
+但"前 10^6 个 token 不许停"这条约束在 2048 上下文里永远无法满足，schema 层没有任何提示。
+这一条是读代码得出的（`scheduler.py:176`、`model_runner.py:632`、`sampling_params.py:146`），
+本轮没有起引擎验证生成的终止原因。
+
+**第七条：`check_seed_overflow` 是单边的，`n <= 1` 直接放行；HTTP 侧的 `n` 约束兜住了负数，直接调用方没有。**
+H 表最后两行：`(MAX_SEED, 0)` 与 `(MAX_SEED, -3)` 都通过，因为函数开头是
+`if seed is None or n <= 1: return`。`n <= 0` 没有候选，不溢出是对的；但函数也没有拒绝 `n <= 0`
+本身——它只负责"最后一个候选的 seed 不溢出 int64"，`n` 的合法性在别处。
+`server/protocol.py:22` 里 `n: int = Field(default=1, ge=1, le=8)` 把负数挡在 HTTP 之外，
+所以线上不可达；直接 `import` 调 `SamplingParams` 的 Python 调用方（以及测试）可以传 0 或负数
+并静默通过。`seed` 的上界检查本身是闭区间（`2**63-1` 收，`2**63` 拒），`(MAX-1, 2)` 通过、
+`(MAX, 2)` 拒绝，边界正确。
+
+**第八条：两个 bool 标志位完全不过校验，字符串会原样存下来并按真值参与判断。**
+I 表：`ignore_eos="false"` 与 `skip_special_tokens="no"` 都被接受，字段里存的就是
+`"false"`/`"no"`（`ignore_eos=0`、`ignore_eos=None` 同样接受）。消费点全是真值判断：
+`scheduler.py:183` 的 `if not params.ignore_eos and token_id == self.eos`、
+`model_runner.py:635` 的 `if not params.ignore_eos`、`detokenizer.py:72` 的
+`tokenizer.decode(..., skip_special_tokens=self.skip_special_tokens)`。于是
+`ignore_eos="false"` 是 truthy——eos **不再**终止生成，语义与字面意思相反；这是 JSON 里
+`"false"` 字符串的经典坑。HTTP 侧因为 pydantic 会把 `"false"` 强制成 `False`（`protocol.py:26-27`
+声明为 `bool`）所以线上不受影响，但 `SamplingParams` 是公开的 Python 入口，
+`test_*` 与 CLI 都是直接构造它。这台机器上 `server/cli.py:115` 的 `ignore_eos=args.ignore_eos`
+来自 argparse，是真正的 bool，所以当前唯一能踩到的是"直接把 `SamplingParams` 当 API 用"的代码。
+
+**第九条：`top_k=0` 被归一化成 `-1`，而 greedy 下 `top_p`/`top_k` 虽然被采样器覆盖仍要过严格校验。**
+I 表第二行：`top_k=0` → `-1`，`top_k=-1` 原样保留，初始化之后两者不可区分（源码注释说明这是
+vLLM 兼容：`0` 与 `-1` 都表示"关闭"）。另一处是校验与使用不一致：`model_runner.py:577-578`
+对 greedy 行显式下发 `top_k=-1`、`top_p=1.0`（`p.top_k if not p.greedy else -1`），
+也就是说贪心时这两个字段根本不会被采样器读；但 `SamplingParams` 仍然拒绝
+`temperature=0.0, top_p=0.0` 与 `temperature=0.0, top_k=2**31`。类 docstring 写的是
+"`temperature == 0` means greedy decoding (`top_k`/`top_p` are ignored)"，
+"ignored" 只发生在采样器里，schema 层是"ignored but still validated"——对"我已经设了
+`temperature=0`，`top_p` 随便填个 0 表示不管"的调用方，这个 400 是意外的。反过来也说明
+限制是保守的：`top_k` 的上界（`<= 2**31-1`，因为每行 top-k 掩码是 int32）在贪心行上永远用不到。
+
+caveats:
+
+- 只构造了 `SamplingParams` 并读 property，没有起引擎/调度器，所以"某个参数在生成时到底怎么被消费"
+  只在第八条、第九条、第六条里按代码行号引用，没有实测端到端行为；
+- 第六条（`min_tokens` 不可满足）与第五条（越界 stop id 静默无效）是读代码得出的结论，
+  没有构造真实请求验证"eos 被全程 ban、最后以 length 结束"与"越界 id 从不匹配"；
+- numpy 的版本决定了 `repr(np.int64(5))` 是 `5` 还是 `np.int64(5)`；本机是 numpy 1.x 风格，
+  所以在 2.x 上 C 表第二行的报错文本会变成 `got np.int64(5)`，结论"看不出类型"会减弱，
+  但"拒绝 numpy 标量"这一行为不变；
+- 没有测 `AsyncEngine`/`LLM` 层对 `SamplingParams` 的二次加工（例如 `n > 1` 时候选参数的
+  `replace`），`check_seed_overflow` 的真实调用点只看了 `api_server.py:174`；
+- 没有验证 `top_k`/`top_p` 的"关闭"语义在非 greedy 行上与采样器 `_apply_top_k`/nucleus 的
+  具体交互（§未覆盖：`layers/sampler.py` 的 top-k/top-p 分支已在更早的章节里按 kernel 行为记过，
+  本轮不重复）；
+- release-safety 文档记录，未跑门禁、未改代码。
