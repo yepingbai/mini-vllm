@@ -23197,3 +23197,301 @@ NaN 那条是 schema 层与引擎层一致性的关键：拒绝发生在 `add_re
 - 本轮另有一条**未验证**的候选留给后续周期：`plan_kv_mirror` 的 batch-1 提前返回用
   `len(seqs) < 2` 表达「块表连续」，在默认 `enable_prefix_caching=True` 下不成立
   （门禁强制 `--no-prefix-cache` 所以测不到），本轮**没有**复验，不得当作结论引用。
+
+### 7.307 `BlockManager`：块分配、前缀共享、哈希交接，以及 `_handoff_hash` 的 O(num_blocks) 扫描
+
+前面几轮把**一条请求怎么走完**（§7.303–§7.306）和**token 怎么被挑出来**都记完了，只剩中间那层
+「KV 块从哪来、凭什么复用、什么时候还回去」没有自己的小节：`mini_vllm/engine/block_manager.py`
+（221 行）与 `mini_vllm/engine/sequence.py` 的块几何。本轮用**纯 Python 探针**（不加载权重、
+不跑门禁）把分配/共享/交接/容量判定逐条钉住，并在最后量一次**准入路径**的代价
+（`_handoff_hash` 对每个被释放的块扫全部 `blocks`）。门禁几何不变
+（`block_size=32`、`num_kvcache_blocks=256`、`max_model_len=2048`）。
+（`bm_probe.py` 67 条观测 + `bm_cost.py`/`bm_cost2.py` 21 条计时观测，只读、不改代码。）
+
+先说结论的边界：**本轮没有可跑的性能变量**。门禁用 `--no-prefix-cache`，于是
+`hash_blocks` 是 no-op、所有 `block.hash == -1`，`_handoff_hash` 在第一个条件就短路——
+F 节量到的 `184 µs`（512 token）在门禁路径上是 `5.2 µs`。所以这是**文档/审计记录，
+`perf_index` 记 0.0000**，O 节的微秒只用来给「就算把这层抹掉能换多少」定一个上界。
+
+#### A. 几何：256 块、空池、100 token 拆 4 块、末块 4 token
+
+| 观测 | 结果 |
+| --- | --- |
+| `num_total_blocks` / `num_free_blocks` | `256` / `256` |
+| `kv_cache_usage` | `0.0` |
+| `used_block_ids` / `hash_to_block_id` | `0` / `0` |
+| 100 token 的 `num_blocks` | `4` |
+| `block_size`（序列构造时捕获） | `32` |
+| `last_block_num_tokens` | `4` |
+
+`kv_cache_usage = 1 - free/total`，池子按 `num_kvcache_blocks` 开，**不随请求增长**；
+100 token 的末块只有 4 个 token，所以「末块永不共享」的规则对短 prompt 代价最大。
+
+#### B. 冷分配：`can_allocate` 返回 0，4 块全新建，`hash_blocks` 只登记 3 块
+
+| 观测 | 结果 |
+| --- | --- |
+| `can_allocate`（无缓存） | `0` |
+| 分配后 `block_table` | 4 个互不相同的 id |
+| `num_cached_tokens` | `0` |
+| `kv_cache_usage` | `0.015625`（= 4/256） |
+| 各块 `ref_count` | `[1, 1, 1, 1]` |
+| `hash_blocks` 后哪些块有 hash | `[True, True, True, False]`（末块不登记） |
+| `hash_to_block_id` 条目数 | `3` |
+
+`hash_blocks` 的区间是 `start = num_cached_tokens // block_size`、
+`end = (num_cached_tokens + num_scheduled_tokens) // block_size`，**整除**——所以只有填满的块
+才登记，末块（4 token）留在索引之外。这正是「末块永不共享」的实现点。
+
+#### C. 相同 prompt 在飞时共享 3 块：引用计数 +1、只多花 1 块
+
+| 观测 | 结果 |
+| --- | --- |
+| 重复 prompt 的 `can_allocate` | `3`（= `num_blocks - 1`） |
+| 前 3 块 id 是否相同 | `True` |
+| 前 3 块 `ref_count` | `[2, 2, 2]` |
+| `num_cached_tokens` | `96` |
+| `num_free_blocks` | `252 → 251`（只花 1 块） |
+
+共享块的复用走 `ref_count += 1`，不重新分配；第 4 块（末块）按「可能只填了一半」重建。
+所以前缀缓存对**完全相同**的 prompt 省的正好是 `num_blocks - 1` 块，不是全部。
+
+#### D. 长度恰好是 `block_size` 整数倍的 prompt 反而共享得少：96 token 共享 2，97 token 共享 3
+
+| prompt | `num_blocks` | `can_allocate` |
+| --- | --- | --- |
+| 96 token（3 整块） | 3 | `2` |
+| 97 token（3 整块 + 1 token） | 4 | `3` |
+
+`can_allocate` 的循环是 `range(seq.num_blocks - 1)`：对 96 token 就是 `range(2)`，
+**第 3 块（满的）也不看**。这是「末块可能只填了一半」这条安全规则的副作用——
+96 token 与 97 token 只差 1 个 token，共享量却从 2 变 3。对门禁的 2048 token
+（64 块）是 63/64 = 98.4%，可忽略；对 1–2 块的短 prompt 是 0–50%。
+
+#### E. 单块 prompt 永不共享；97 token 能共享到 3 块
+
+| 观测 | 结果 |
+| --- | --- |
+| 10 token（1 块）重复 | `can_allocate = 0` |
+| 97 token vs 已缓存的 96 token | `can_allocate = 3` |
+
+单块时 `range(0)` 直接空转、函数返回 0，哪怕内容一模一样、KV 就在池子里。
+这是 E 节与 D 节同一条规则的两个端点。
+
+#### F. 释放后再来同一 prompt：哈希留着、索引不动、共享 3 块
+
+| 观测 | 结果 |
+| --- | --- |
+| 释放孪生后 `num_free_blocks` | 回到 `252` |
+| `hash_to_block_id` 条目数 | `3`（**没有删**） |
+| 被释放块的 `hash` | 仍非 `-1` |
+| 原持有者 `ref_count` | `2 → 1` |
+| 第三个相同 prompt 的 `can_allocate` | `3` |
+| 共享块的 `ref_count` | `2`（原持有者仍在飞） |
+
+`_deallocate_block` **只做交接、不删索引**：块的 KV 还有效，索引留着让下一个相同前缀
+直接命中；真正的删除发生在 `_allocate_block`（块被回收去装别的 token 时）。
+
+#### G. 哈希交接：索引从将死的 owner 转给活着的孪生；没有孪生就留着
+
+| 观测 | 结果 |
+| --- | --- |
+| 两个相同 prompt 在飞时 owner 指针 | 指向两者之一 |
+| 释放 owner 后 `hash_to_block_id[h0]` | == 活孪生的块 id |
+| 索引条目数 | 仍为 `3` |
+| 再把孪生也释放 | 条目**保留**（指向空闲块） |
+
+`_handoff_hash` 处理的是「一个 hash 只能有一个索引条目」的退化：两个相同 prompt 在飞时，
+后登记者拥有该条目；owner 走向空闲表时把条目交给**还活着**的孪生。不交接的后果写在
+`_deallocate_block` 的注释里：`can_allocate` 只会为 `used_block_ids` 里的 owner 打折，
+条目指向空闲块时会把「已驻留」的前缀当成新块收费，最后以一个假的
+`KV cache is too small` 拒绝本来能装下的请求。反过来，`_retract_hash`（回收路径）会先尝试
+交接、交不出去才真删。
+
+#### H. 容量判定：有活孪生时 `free=1` 就能装下 3 块请求；`free=0` 时 2 token 请求也被拒
+
+| 观测 | 结果 |
+| --- | --- |
+| 3 块请求、前 2 块有活孪生、`free=1` | `can_allocate = 2`，装得下 |
+| `free=0`、2 token 请求（1 块） | `-1`（拒绝） |
+| 同上，释放一个 3 块请求后 | `0`（接受） |
+
+`can_allocate` 先把 `num_new_blocks = seq.num_blocks`，每命中一个**活着的**缓存块减 1，
+最后才比 `len(free_block_ids) >= num_new_blocks`。所以判定的是「**新**块够不够」，
+不是「总块够不够」——这是前缀缓存真正省容量的地方。
+
+#### I. 前缀不匹配时只共享到分叉前的整块
+
+| 观测 | 结果 |
+| --- | --- |
+| 完全相同 | 共享 `3` 块 |
+| 第 40 个 token 不同 | 共享 `1` 块（块 1 是 token 32–63） |
+| 第 32 个 token 不同 | 共享 `1` 块 |
+
+分叉落在哪个块，就从那个块起全部作废——粒度为 `block_size`，不是 token。
+
+#### J. 解码期的块增长边界：第 129 个 token 才开新块，而不是第 128 个
+
+| 序列长度 | `block_table` 长度 | `_needs_new_block` |
+| --- | --- | --- |
+| 100 | 4 | `False` |
+| 128 | 4 | `False` |
+| 129 | 5 | `True` |
+| 160 | 5 | `False` |
+| 161 | 6 | `True` |
+
+`_needs_new_block` 用 `len(block_table) < (len(seq) - 1) // block_size + 1` 而不是
+`len(seq) % block_size == 1`：解码第 n 步写的是下标 `len(seq)-1` 的 KV，129 个 token 时
+写的是下标 128 = 块 4 的第一个位置，所以那一步才需要块。
+
+#### K. `block_size=1` 时块表逐 token 增长——这不是巧合，是那条推导式的回归防线
+
+| 序列长度 | `block_table` 长度 | `_needs_new_block` |
+| --- | --- | --- |
+| 5 | 5 | `False` |
+| 6 | 6 | `True` |
+| 7 | 7 | `True` |
+
+`block_size == 1` 时 `len(seq) % block_size == 1` 永不成立，块表会冻在 prompt 长度上：
+开前缀缓存时 `hash_blocks` 越界，关着时静默覆盖 KV。用块表长度推导就没有这个洞。
+
+#### L. 关掉前缀缓存：只做容量判定、不登记哈希、不共享
+
+| 观测 | 结果 |
+| --- | --- |
+| `can_allocate` | `0`（够）或 `-1`（不够），没有中间值 |
+| `hash_blocks` 后各块 hash | 全 `-1` |
+| `hash_to_block_id` | `0` 条目 |
+| 重复 prompt 共享 | `0` |
+
+这就是门禁看到的配置（`scripts/run_gate.py` 固定传 `--no-prefix-cache`）：F 节的哈希交接
+在门禁上一次都不会发生。
+
+#### M. 序列层输入守卫：空/浮点/NaN 被拒，`bool` 被接受
+
+| 输入 | 结果 |
+| --- | --- |
+| `[]` | `ValueError: prompt must contain at least one token` |
+| `[1.5]` | `ValueError: prompt token id 1.5 (float) is not an integer` |
+| `[float("nan")]` | `ValueError: prompt token id nan (float) is not an integer` |
+| `[True]` | **接受**（`True` 是 `numbers.Integral`，按 token id 1 服务） |
+
+`[True]` 这条与 `sampling_params._require_int` 的处理**不一致**：那边显式拒绝 `bool`，
+这边放行。后果很轻（`True` 就是 1，不会越界），但它说明「整数校验」在两个入口是两套规则。
+
+#### N. 哈希链：确定性、前缀链式、无符号 64 位（不落在 int64 内）
+
+| 观测 | 结果 |
+| --- | --- |
+| 同一 prompt 两次 `hash_blocks` 的 hash 链 | 相同 |
+| 链长 / 去重数 | `3` / `3` |
+| `h0 == compute_hash(block0, -1)` | `True` |
+| `h1 == compute_hash(block1, h0)` | `True` |
+| 所有 hash 是否落在 int64 | `False` |
+
+`_hash` 的快速路径是 `xxhash.xxh64().intdigest()`，返回**无符号** 64 位，可以 `>= 2**63`；
+`-1` 是「无 hash」的哨兵，与任何真实 hash 都不冲突。哈希只当 dict 键用、从不参与张量运算，
+所以无符号没问题——但如果将来有人把它塞进 `np.int64`，会静默溢出。
+
+#### O. 准入路径的代价：交接扫描 O(num_blocks)，门禁上为 0、默认配置下 184 µs/512 token
+
+| 场景 | `_deallocate_block` 中位 | 相对门禁分母 |
+| --- | --- | --- |
+| 512 token、前缀缓存开、已登记 hash | `184.08 µs` | 约 `0.29%` of prefill_512 ttft（`876.6 ms`） |
+| 512 token、前缀缓存开、未登记 hash | `5.48 µs` | `0.006%` |
+| 512 token、前缀缓存**关**（= 门禁） | `5.24 µs` | `0.006%` |
+| 2048 token、开、已登记 | `709.97 µs` | 约 `1.1%` of b1 step（`63.4455 ms`） |
+| 2048 token、开、未登记 | `17.86 µs` | `0.028%` |
+| 2048 token、关 | `18.60 µs` | `0.029%` |
+| `hash_blocks`（63 块） | `228.64 µs` | — |
+| 分配 64 块 + 登记（build） | `1251.81 µs` | — |
+
+机制很直接：`_handoff_hash` 的第二个条件是
+
+```python
+for other in self.blocks:                      # 256 次
+    if other is not block and other.hash == ...:
+```
+
+每个带 hash 的块释放时扫全部 256 块，64 块请求 = `64 × 256` 次 Python 迭代。
+门禁路径上 `block.hash == -1`，第一个条件就返回，所以**一分钱不花**。
+诚实上界：512 token 的一次释放占 prefill ttft 的 `0.29%`，而 `perf_index >= 1.03`
+需要单例约 `9%`——把这层完全抹掉也只有 `1.001` 量级，不构成可跑变量。
+
+
+#### P. 轮次间的块发放是 FIFO 轮转：4 轮门禁**每轮**都拿到 62 个全新块
+
+| 轮次 | 新发放块数（`cache_off`） | 累计触碰过的块 id |
+| --- | --- | --- |
+| 1 | `62` | `62` |
+| 2 | `62` | `124` |
+| 3 | `62` | `186` |
+| 4 | `62` | `248` |
+| 5 | `8` | `256` |
+| 6 | `0` | `256` |
+
+`free_block_ids` 是 `deque`：分配 `popleft()`、释放 `append()`，所以**释放顺序决定下一次发放顺序**，
+整池 256 个 id 会按 FIFO 轮转一遍。一轮门禁的三个案例（b1 5 块、b8 40 块、prefill 17 块，
+含解码尾部新开块）正好 62 块，4 轮 = 248 块 < 256，**第 1–4 轮的每个案例都落在从没写过的新块上**，
+第 5 轮才补上剩下 8 块、第 6 轮起全部复用。
+
+这个观测本身只是分配器行为；它之所以值得记，是因为「新块 = 首次触碰 = 缺页」这条链路是
+**轮次相关**的：如果首触代价不可忽略，median-of-4 的估计器会在前几轮带一个递减的公共偏移。
+本轮**没有**测缺页代价（那是另一个 lane），所以这里只记录「每轮 62 个全新块、共 111,104 页」
+（`62 × 1792`）这个分配器事实，不推导任何毫秒数。
+
+#### Q. 前缀缓存打开时每轮只有 10 个新块
+
+| 轮次 | 新发放块数（`cache_on`） | 累计 |
+| --- | --- | --- |
+| 1 | `24` | `24` |
+| 2 | `10` | `34` |
+| 3 | `10` | `44` |
+| 4 | `10` | `54` |
+
+开缓存时大部分块被哈希命中复用，每轮新增的正好是「不可共享的尾块」：b1 末块 1 + b8 每序列末块 8
++ prefill 末块 1 = 10。第 1 轮多出的 14 块是索引还没建立时的冷启动。
+
+#### 本轮发现
+
+1. 池子 256 块、`kv_cache_usage = 1 - free/total`；100 token 拆 4 块，末块 4 token。
+2. `hash_blocks` 只登记**填满**的块（整除区间），末块永不进索引——这是「末块永不共享」的实现点。
+3. 相同 prompt 在飞时共享 `num_blocks - 1` 块（100 token → 3），引用计数 +1、只多花 1 块。
+4. 长度恰为 `block_size` 整数倍时反向吃亏：96 token 共享 2 块，97 token 共享 3 块（`range(num_blocks-1)`）。
+5. 单块 prompt 永远共享 0 块；对门禁的 2048 token 是 63/64，影响可忽略。
+6. 释放只交接不删索引：哈希留着、条目不动、下一个相同前缀直接命中；真删发生在回收时。
+7. `_handoff_hash` 把索引从将死 owner 转给活孪生；没有活孪生时条目保留指向空闲块。
+8. 容量判定比的是**新**块数（活缓存块打折），所以 `free=1` 能装 3 块请求，`free=0` 连 1 块都拒。
+9. 前缀共享粒度为 `block_size`：第 40 个 token 分叉 → 只共享 1 块。
+10. 解码开新块的边界是第 129 个 token（写下标 128），`block_size=1` 时逐 token 增长——推导式覆盖两种几何。
+11. 关前缀缓存时 `hash_blocks` 是 no-op、`hash == -1`、`_handoff_hash` 首个条件即短路：门禁上零成本。
+12. 序列层接受 `bool` 作 token id（`True` → 1），与 `sampling_params` 拒绝 `bool` 的规则不一致。
+13. 哈希链确定性、前缀链式、无符号 64 位（可 `>= 2**63`），`-1` 是哨兵；只作 dict 键，未参与张量。
+14. `_handoff_hash` 的扫描是 O(num_blocks)/块：512 token 释放 `184 µs`（占 prefill ttft 0.29%）、2048 token `710 µs`（占 b1 step 1.1%）；门禁路径 `5.2 µs`。**上界不够 1.03，不构成 perf 变量**。
+15. 门禁不覆盖本轮任何代码路径的**计时**（`--no-prefix-cache` 把 F/G/O 节的分支全部关掉），所以本轮 `perf_index` 记 0.0000。
+16. 块发放是 FIFO 轮转（`popleft`/`append`）：门禁 4 轮每轮拿到 62 个**从没写过**的新块（累计 248/256），第 5 轮才补齐；开前缀缓存时每轮只有 10 个新块（三条序列的尾块）。
+17. 这个轮转让「首触缺页」成为**轮次相关**的公共偏移；本轮只记录分配器事实（每轮 62 块 = 111,104 页），**没有**测缺页代价，也不据此推任何毫秒。
+
+
+#### caveats
+
+- 本轮**没有跑门禁**；`perf_index` 记 0.0000 是因为门禁开 `--no-prefix-cache`、F/G/O 节的分支在门禁上不可达，
+  不是「跑了没提升」；B8 沿用上次公开中位数，未重测；
+- O 节的微秒是**同进程内中位数**（`n=200–300`，loadavg `3.1–6.4`），不是门禁计时；与
+  `63.4455 ms` / `876.6 ms` 的百分比只是**量级上界**，不能当 `perf_index` 的预测；
+- 探针只覆盖 `block_size=32`（以及 `block_size=1` 一条回归线）、`num_blocks` 4/8/16/256、
+  单引擎单线程；`num_blocks` 极端小（< 请求块数）与并发调度下的交错分配未覆盖；
+- 共享/交接的所有结论都建立在**手动按调度器顺序调用** `can_allocate → allocate → hash_blocks → deallocate`
+  上；真实调度器里 `hash_blocks` 在 prefill 之后调用、`may_append` 在解码步调用，本轮没有跑真实引擎交叉验证；
+- M 节的 `bool` 放行只验证了 `Sequence` 构造，`add_request` 的范围守卫是否也放行 `True` 未单独验证
+  （按代码路径会放行，但本轮没测）；
+- N 节只验证了 `xxhash` 快速路径存在时的行为，`ImportError` 回退到 `hashlib` 的分支未强制触发；
+- O 节的 2048 token 场景在门禁里不可达（`max_model_len=2048` 但 gate 用 512/1/8 token 的 prompt），
+  列出来只为给上界，不作为「门禁有 1.1% 可捡」的依据；
+- release-safety 文档记录：本轮无 perf 变量、未改代码，`perf_index` 不适用；B8 沿用 78.76 tok/s；
+- 探针与数据：`/data/home/lucasbai/dsh_output/045037/block_manager/bm_probe.py`、
+  `bm_probe.json`（67 条观测）、`bm_cost.py`、`bm_cost2.py`（21 条计时观测）、
+  `bm_rotate.py`、`bm_rotate2.py`（轮转：P/Q 两节）；
+- P/Q 节的块数是**模拟调度顺序**（每案例先整体分配、再整体释放）得到的，真实调度器里请求会交错到达；
+  62/10 这两个数字对「一轮三个案例」的顺序敏感，不能当并发混合负载的常数；
+- P 节的 111,104 页只是分配器侧的页数上界；这些页是否真的缺页、每次缺页多少微秒，本轮**没有**测。

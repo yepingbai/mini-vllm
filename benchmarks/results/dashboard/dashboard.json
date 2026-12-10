@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-11T04:49:11+0800",
+ "generated_at": "2026-12-11T05:22:52+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "e6aa48ea",
-  "head_subject": "release: publish cycle 041534 (runbook §7.306, no_gate)"
+  "head_sha": "facc2899",
+  "head_subject": "release: publish cycle 045037 (runbook §7.307, no_gate)"
  },
  "summary": {
-  "cycles": 1136,
+  "cycles": 1137,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13643,6 +13643,18 @@
    "n": 1136,
    "run_id": "041534",
    "created_at": "2026-12-11T04:28:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1137,
+   "run_id": "045037",
+   "created_at": "2026-12-11T05:03:37+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
