@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "093525",
+    "id": "rope-convention-precision-boundaries",
+    "note": "文档记录：RoPE 是半维交错 rotate_half 约定、表布局 cos|sin、旋转算术 fp32 精确而端到端误差由 fp32 三角表主导（长位置最大 3.2e-3）；位置上界排他、下界静默回绕；分块预填 positions 连续且 slot 逐 token 对齐；rope_scaling 只认 rope_theta，linear/yarn 被静默忽略"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

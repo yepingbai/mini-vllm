@@ -16181,3 +16181,144 @@ caveats:
 - 没有接调度器量 `min_tokens` 的 ban 布线（`prepare_bans`），也没有量 `stop_token_ids` 与 ban 的交互；
 - 没有量性能（`_seeded_multinomial` 的 Python 循环每行一个 generator 在 batch 大时的开销是已知代价）；
 - 本轮是 release-safety 文档记录，未跑门禁、未改代码。
+### 7.264 RoPE 的约定、精度与位置布线实测：半维交错（rotate_half）约定正确、fp32 三角表在 40960 位置内最大偏差 3.2e-3、分块预填的绝对位置与 slot 对齐；但 `rope_scaling` 只认 `rope_theta`，linear/yarn 被静默忽略
+
+位置是唯一从请求侧进入模型的连续量，而 RoPE 是唯一消费它的算子；§7.260/§7.255 只记过 `n`/分块预填的
+`positions` 布线，从没量过旋转约定本身、cos/sin 表的精度和位置越界行为。本轮用一个只读探针
+（CPU float32、Qwen3-0.6B 的真实几何 `head_dim=128`、`base=1e6`、`max_position=40960`，另配 `head_dim=8`
+的约定实验）把这几件事一起量了。探针不写仓库：`/data/home/lucasbai/dsh_output/093525/rope/`。
+
+| A. 旋转约定（head_dim=8，position=3，输入是 dim 0 的 one-hot） | 半维交错（本实现） | 逐维交错（另一种常见约定） |
+| --- | --- | --- |
+| 非零输出维度 | dim 0 = **-0.989992**、dim 4 = **+0.141120** | dim 0 = -0.989992、dim 1 = +0.141120 |
+| 配对 | `(0,4),(1,5),(2,6),(3,7)` | `(0,1),(2,3),(4,5),(6,7)` |
+| 结论 | 等于 HF `rotate_half`/GPT-NeoX | 不是本实现 |
+
+| B. 数值精度（T=96，H=16，KV=2，D=128，位置含 0/1/1023/16383/32767/40959） | query | key |
+| --- | --- | --- |
+| 端到端 vs float64 参考，max abs | 1.83e-5 | 1.55e-5 |
+| 只用 float64 表、fp32 旋转的误差 | 2.45e-7 | 2.25e-7 |
+| 范数相对误差（normwise） | 4.88e-7 | — |
+| 输出幅值 max abs | 4.72 | — |
+| dtype | float32 进 / float32 出 | 同 |
+
+| C. fp32 三角表误差（`base=1e6`、D=128、表 40960×1×128，占 20 MB） | 值 |
+| --- | --- |
+| position 0 / 1 / 255 | 0 / 4.8e-8 / 9.9e-6 |
+| 1023 / 4095 / 16383 | 3.45e-5 / 2.65e-4 / 6.54e-4 |
+| 32767 / 40959 | 1.26e-3 / 2.02e-3 |
+| 全表 max abs（position 40897） | **3.20e-3** |
+| 全表最大角度误差 | 3.30e-3 rad（出现在最高频维，`inv_freq≈0.806`） |
+
+| D. 不变量与边界 | 结果 |
+| --- | --- |
+| 旋转保范数（相对变化 max） | 8.58e-8 |
+| 同一向量、同一位置两次旋转 | 逐位相同 |
+| 同一位置两个不同向量的点积 | 等于未旋转点积（误差 2.6e-7） |
+| 位置 5 与 913（Δ=908）的点积 | 70.584159 vs fp64 公式 70.584025（误差 1.3e-4，相对 1.9e-6） |
+| position = 40960（= `max_position`） | `IndexError: index 40960 is out of bounds …` |
+| position = -1 | **不报错**，等价于 position 40959（静默回绕到表尾） |
+| int32 位置的张量 | 接受 |
+| float 位置的张量 | `IndexError: tensors used as indices must be long, int, byte or bool` |
+| 空位置 `[]` | 输出 shape `[0,1,128]`，不抛 |
+
+| E. dtype 与奇数 head_dim | 结果 |
+| --- | --- |
+| fp16 入参 | 输出 fp16，vs float64 误差 1.62e-3 |
+| bf16 入参 | 输出 bf16，vs float64 误差 1.41e-2（约为 fp16 的 8.7 倍） |
+| 表 dtype（fp16/bf16 模型下） | 始终 float32 |
+| `RotaryEmbedding(7,7,…)` 构造 | 接受（只断言 `rotary_dim == head_size`） |
+| `apply_rotary_emb` 收到奇数 D | `RuntimeError: The size of tensor a (4) must match … (7)` |
+
+| F. 分块预填的位置与 slot（block_size=4，block_table `[7,9,11]`，共 10 token） | 结果 |
+| --- | --- |
+| 第一块 cached=0/scheduled=4 | positions `[0,1,2,3]`，slots `[28,29,30,31]` |
+| 第二块 cached=4/scheduled=6 | positions `[4..9]`，slots `[36,37,38,39,44,45]` |
+| 从块中间开始：cached=2/scheduled=4 | positions `[2..5]`（输入 `[104..107]`），slots `[30,31,36,37]` |
+| decode（len=10，cached=9） | 输入 `[109]`，position `[9]` |
+| 两条序列同批预填 | positions `[0,1,2,3, 0,1,2,3,4]`（每条序列从 0 起，不是全局连续） |
+
+| G. `get_rope` 缓存、平台与 `rope_scaling` | 结果 |
+| --- | --- |
+| 同参数两次调用 | 同一对象（`lru_cache(maxsize=8)`） |
+| base 10000 vs 10000.5 | 不同对象、不同表 |
+| 9 个不同 key | 首 key 被逐出，重建一次表 0.36 ms |
+| 表 buffer | `persistent=False` |
+| CPU 上 `compile_enabled()` / `torch.compile` 包装 | `False`；`forward` 就是原函数（`maybe_compile` no-op） |
+| `rope_scaling={"type":"linear","factor":2.0}` | 表与不传时**逐位相同**（被忽略） |
+| `rope_scaling={"type":"yarn","factor":4.0,…}` | 同上（被忽略） |
+| `rope_scaling={"rope_theta":500000.0}` | 生效（row1 第 2 维 0.99929297 vs 0.99950004） |
+
+**第一条：旋转约定是半维交错，不是逐维交错。** A 表：给 dim 0 一个 one-hot，旋转后只有 dim 0 和 dim 4 非零，
+说明配对是 `(i, i+D/2)`，即 HF `rotate_half`/GPT-NeoX 约定；逐维交错（GPT-J 式）会把能量放进 dim 1。
+这决定了端口权重的写法：任何按 `(x[2i], x[2i+1])` 旋转的实现都会与仓库静默错位，且错位不报错、只损失精度。
+`apply_rotary_emb` 里 `chunk(2, dim=-1)` + `cat` 就是这一约定的直接实现（`rotary_embedding.py:15-24`）。
+
+**第二条：表布局是「前半 cos、后半 sin」，与 float64 参考逐位一致。** 缓存 shape `[maxpos,1,D]`，
+`forward` 里再 `chunk(2,-1)` 拆开；A 表位置 3 的 cos/sin 与 fp64 参考差 0 / 1.9e-9（后者只是 fp32 三角函数的舍入）。
+
+**第三条：旋转算术本身是 fp32 精确的，端到端误差全部来自 fp32 三角表。** B 表：给定表时 fp32 旋转与
+float64 只差 2.5e-7（就是 fp32 乘加的舍入）；把 float64 表塞进同一个 buffer 后端到端误差从 1.83e-5 降到同一量级，
+证明 1.83e-5 全是表误差。对 0.6B 的 logits 来说这个量可以忽略，但它意味着"与 float64 参考实现对齐"只能到 1e-5。
+
+**第四条：fp32 表的误差随位置增长，长上下文最大 3.2e-3。** C 表：position 1023 时 3.4e-5，16383 时 6.5e-4，
+40897 时 3.2e-3。原因是 `positions × inv_freq` 用 fp32 算角度，pos=40959 时角度到 8765 rad，
+fp32 在该量级的间距已经 ~1e-3；最高频维（`inv_freq≈0.806`，每 token 约 0.8 rad）最先受影响。
+3.2e-3 的 cos/sin 偏差落在幅值约 4.7 的激活上仍是 fp32 噪声级，但如果哪天真要 32k+ 外推或与 fp64 基准比
+token 级一致，先要把表升级成 fp64 或做分段归约。
+
+**第五条：保范数与相对位置语义都成立。** D 表：范数相对变化 8.6e-8（纯舍入）；同一位置旋转同一向量逐位相同；
+同一位置两个向量的点积等于未旋转点积（2.6e-7）；Δ=908 的点积与 `Σ(x1²+x2²)cos(908·θ)` 的 fp64 公式
+只差 1.3e-4（相对 1.9e-6）。也就是说 RoPE 只编码相对位移，缓存里存的是"绝对位置旋转过的 key"，
+query 用自己位置旋转后点积自动得到相对角——这正是 §7.261 里 KV cache 能跨 chunk 复用的前提。
+
+**第六条：位置边界是「上界排他、下界静默回绕」，不对称。** D 表：`max_position=40960` 时传 40960 抛
+`IndexError`（不会静默取到 0），但传 -1 不报错而是取到最后一行（40959）。当前 `prepare_prefill`/`prepare_decode`
+只会产生 `range(start,end)` 和 `len(seq)-1`，永远非负，所以生产路径安全；但任何外部直接调
+`RotaryEmbedding.forward` 的测试/工具把 -1 当"填充"就会拿到一个看起来合法、其实是最后一个位置的旋转。
+另外 int32 位置被接受（索引会提升），float 位置被拒绝——说明这条边界由 torch 索引规则决定，不是仓库自己校验的。
+
+**第七条：分块预填的绝对位置与 slot 映射逐 token 对齐。** F 表三种切法（整块边界、块中间、跨块）下，
+positions 严格是 `0..n-1` 的连续切片，slots 是 `block_table[i]×block_size + offset`，长度与 positions 相同；
+块中间开始（cached=2）时前 2 个 token 落在 block 0 的偏移 2/3（slots 30/31），后 2 个落在 block 1 的 36/37。
+decode 的 position 是 `len(seq)-1`，与 KV cache 里已有 `len-1` 个 token 的偏移一致。两条序列同批时
+positions 每条从 0 重新开始（`prepare_prefill` 的 `range(start,end)` 是 per-seq 的），不是全局累加——
+这正是 §7.261 里 batched decode 需要 `context_lens` 逐行区分的原因。
+
+**第八条：`rope_scaling` 只读 `rope_theta`，linear/yarn 被静默忽略。** G 表：传
+`{"type":"linear","factor":2.0}` 或 `{"type":"yarn","factor":4.0,…}` 时 cos/sin 表与不传逐位相同（甚至连对象都相同，
+被 `lru_cache` 合并）；只有 `{"rope_theta":500000.0}` 生效。源码就是 `qwen3.py:54-55` 的一句
+`rope_theta = rope_scaling.get("rope_theta", rope_theta)`，`factor`/`type`/`original_max_position_embeddings`
+都没有被消费。Qwen3-0.6B 本身的 `config.json` 是 `rope_scaling: null`，所以本模型不受影响；但任何
+带 `factor` 的 Qwen3 变体（或把 Llama/YaRN 配置直接搬过来）都会"加载成功、位置编码悄悄不对"，
+而且不抛异常、不留日志。这是一条应该在文档里明说的限制，而不是继续假装支持 `rope_scaling`。
+
+**第九条：半精度模型的表仍是 fp32，bf16 的舍入比 fp16 差 8.7 倍。** E 表：fp16/bf16 入参时
+`apply_rotary_emb` 先 `x.float()` 再算、最后 `.to(dtype)` 回来，表不降精度；fp16 端到端 1.62e-3、
+bf16 1.41e-2。bf16 的尾数只有 8 位，这个量级是格式本身决定的，不是 RoPE 的 bug；但它提醒 bf16 部署时
+"位置编码误差"已经和 fp32 表误差（3.2e-3）同量级，二者不能再互相抵消地讨论。
+
+**第十条：奇数 head_dim 是「构造能过、前向才炸」的潜伏路径。** E 表：`RotaryEmbedding(7,7,…)` 只断言
+`rotary_dim == head_size`，能构造；`apply_rotary_emb` 里 `chunk(2,-1)` 得到 3/4 两半，`cat` 时
+`RuntimeError`。仓库里所有模型的 `head_dim` 都是偶数（Qwen3-0.6B 是 128），所以这是一条潜伏约束：
+换一个奇数 head_dim 的架构（或用户自定义）会在第一次前向才失败，而不是在加载时。
+
+**第十一条：CPU 上 `@maybe_compile` 是恒等装饰器，本轮量到的就是线上路径。** G 表：
+`compile_enabled()` 为 False（`platform.py:116-121` 在 CPU 上默认关）、`triton_available()` 为 False，
+`RotaryEmbedding.forward` 没有被 Dynamo 包装。所以上面所有数字都是 `enforce_eager=True` 的 CPU 门禁配置下
+真实执行的代码，不是编译后的另一种语义；反过来，CUDA graph/`torch.compile` 冻结 buffer 的场景没有覆盖
+（`cos_sin_cache` 是 `persistent=False` 的 buffer，冻结后按位置索引读，理论上安全但未验证）。
+
+caveats:
+
+- CPU + float32，只测了 Qwen3-0.6B 的一组几何（D=128、base=1e6、max_position=40960）；别的 base/head_dim
+  没有扫，C 表的绝对误差不能直接外推到 base=1e4 或 D=64；
+- float64 参考是"数学真值"，但没有和 HF `transformers` 的 fp32 实现做 token 级 logits 对照，1.83e-5 是
+  对数学而不是对另一个工程实现；
+- 约定实验用的是 one-hot + 单头小表（D=8），足以分辨配对方式，但没有覆盖非连续/带 stride 的 q/k 布局
+  （layout 一节只验证了 strided 输入与 contiguous 逐位相同、输入未被原地修改）；
+- 位置越界只测了 `RotaryEmbedding.forward` 一层，没有走完整 `LLM.generate`（`max_model_len` 在
+  `config.py:77-81` 已按 `max_position_embeddings` 夹紧，理论上到不了 40960）；
+- 没有量 RoPE 的性能（每次 forward 两次 `chunk`+`cat` 的拷贝开销是已知代价，未在本轮 gate 口径下计时）；
+- `rope_scaling` 的结论来自源码 + 表对照，没有构造一个真实带 `factor` 的 Qwen3 权重验证端到端输出偏移；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码。
