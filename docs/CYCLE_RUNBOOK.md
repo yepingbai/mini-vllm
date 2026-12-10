@@ -16322,3 +16322,118 @@ caveats:
 - 没有量 RoPE 的性能（每次 forward 两次 `chunk`+`cat` 的拷贝开销是已知代价，未在本轮 gate 口径下计时）；
 - `rope_scaling` 的结论来自源码 + 表对照，没有构造一个真实带 `factor` 的 Qwen3 权重验证端到端输出偏移；
 - 本轮是 release-safety 文档记录，未跑门禁、未改代码。
+### 7.265 调度器的预算与生命周期账本实测：token 预算/`max_num_seqs` 是硬上限、只有队头能分块、新请求到达会整步压掉 decode；掉步的两条修复路径一条是全量重预填、一条是幂等重排；抢占牺牲队尾且被抢者要等赢家腾块
+
+§7.258/§7.256 记过抢占挑谁、§7.264 记过分块预填的 positions/slot，但调度器自己的账本——
+`max_num_batched_tokens` 是否真的封顶、`max_num_seqs` 是否把常驻请求算进去、被丢弃的 step 怎么补救、
+抢占后受害者的块从哪来——一直只有注释在声明。本轮用只读探针（真实 `Scheduler`+`BlockManager`，
+合成序列 + 只做记账的 postprocess，不做模型前向）把这些量了一遍：
+`/data/home/lucasbai/dsh_output/095953/sched_budget/`。
+
+| A. 预算与并发上限（budget=8，max_num_seqs=3，prompt 5/4/3/10） | 结果 |
+| --- | --- |
+| 第 1 步 | prefill，只收 seq0 的 **5** token（剩 3 也不切下一个 4-token 请求） |
+| 第 2 步 | prefill，收 seq1 4 + seq2 3 = 7 token |
+| 第 3–7 步 | decode，每步 3 token |
+| 等 3 个常驻都结束后 | seq3 才进：prefill 8 + 2 两块 |
+| 每步 token 数 max / 预算 | **8 / 8** |
+| 每步序列数 max / 上限 | **3 / 3** |
+
+| B. 只有队头能分块（prompt 20 在前，prompt 3 在后） | 结果 |
+| --- | --- |
+| 大队列切分 | `8, 8, 4` |
+| 后面的 3-token 请求 | 等 **2 步**，轮到后一次收满 3 token |
+| 小请求是否被切 | 否（首块就是 3） |
+
+| C. 新请求到达时的 prefill 优先（max_num_seqs=3，2 个常驻在 decode） | 结果 |
+| --- | --- |
+| 新请求那一步 | **只有 prefill**（1 条、4 token），两个常驻的 decode 被整步推迟 |
+| 下一步 | decode 3 条（2 常驻 + 新请求），每步 1 token |
+| prefill 时已用块 | 6 |
+
+| D. 被丢弃的 decode step（拿到 1 token 的活、从不 postprocess） | 结果 |
+| --- | --- |
+| 丢步前 | prompt 6 已 prefill 并追加 1 token，`num_tokens=7` |
+| 下一次 `schedule` 看到 | 该序列回到 `waiting`，`num_cached_tokens=0`，block_table 清空 |
+| 实际重跑 | **prefill 7 token**（不是补 1 token），块表重建 2 项 |
+| 抢占计数 | 不变（0） |
+
+| E. 被丢弃的 prefill 分块（队头已拿到 8 token 的活、从不 postprocess） | 结果 |
+| --- | --- |
+| 陈旧计数 | `num_scheduled_tokens=8`、`num_cached_tokens=0`、块表 5 项 |
+| 下一次 `schedule` | 重新排 **8** token，`num_cached_tokens` 仍 0（幂等） |
+
+| F. 抢占（4 块 × 4 token，两条 8-token 序列） | 结果 |
+| --- | --- |
+| 两条都 prefill 后 | used 4 / free 0 |
+| 赢家要第 3 块时 | 抢占队尾受害者，free 变 1、赢家 used 3，`num_preemptions=1` |
+| 受害者等待 | 连续 **6 步** free 只有 1（需要 2 块）无法重预填 |
+| 赢家结束释放后 | 受害者才 prefill，free 4 → 1 |
+
+| G. 错误路径 | 消息 |
+| --- | --- |
+| 池子装不下单条 | `KV cache is too small to run a single sequence: 2 total blocks x 4 tokens, sequence 13 needs 5 blocks …` |
+| 空调度器 | `scheduler has nothing to run` |
+
+| H. 随机负载（78 步、24 个随机 prompt、6 块池、4 并发） | 结果 |
+| --- | --- |
+| 违反预算 / 并发上限 | 0 / 0 |
+| 块守恒（used+free=total）违反 | 0 |
+| 同一序列同时在两个队列 / 块表超用 | 0 / 0 |
+| `num_cached_tokens > num_tokens` 或空块表却有缓存 | 0 |
+| 抢占次数 / 完成 prompt | 10 / 24 |
+
+**第一条：token 预算是硬上限，且宁可不填满也不切第二个请求。** A 表第 1 步：预算 8、队头要 5，
+后面的请求需要 4，剩余 3 不够——调度器**不**把 4 切成 3+1，而是让这 3 个 token 的位置空着进入下一步。
+原因是 `remaining < num_tokens and scheduled_seqs` 这条 break（`scheduler.py:92`）：只有队头可以跨步切分，
+后面的请求要么整条收下、要么整条等。好处是不让长 prompt 永远骑在短请求前面，代价是每步预算可能留空。
+
+**第二条：`max_num_seqs` 把常驻请求算进去，所以新请求会被推迟而不是挤掉老请求。** A 表里 3 个常驻在 decode 时，
+第 4 个 10-token 请求一直等到它们结束才被接纳；`num_active = len(self.running)`（`scheduler.py:77`）是这条的开关。
+这也是 §7.232 里"请求到达后 running 集合不再无限膨胀"的机制——没有它，`waiting` 会一直并入直到 KV 池耗尽。
+
+**第三条：prefill 优先会整步压掉 decode，ITL 会看到一次台阶。** C 表：2 个常驻正在逐 token 解码，
+一个新请求到达的那一步只跑了 prefill（1 条 4 token），两个常驻的 decode 被推迟一整步；下一步才恢复成 3 条 decode。
+`if scheduled_seqs: return scheduled_seqs, True`（`scheduler.py:105-106`）是"本步是 prefill 步"的语义，
+不是"顺手再 decode 一点"。对在线服务这意味着新请求的首 token 不会被 decode 饿死，但已在线请求的 ITL 会抖一下。
+
+**第四条：被丢掉的 decode step 走"全量重预填"，不是"补 1 token"。** D 表：拿到的活是 1 token 的 decode，
+没有 postprocess 就丢了；下一次 `schedule` 先跑 `_requeue_unaccounted`（`scheduler.py:68`），
+它做的是 `preempt` 的三件事减去计数，而 `BlockManager.deallocate` 会把 `num_cached_tokens` 清 0、块表清空
+（`block_manager.py:182-189`），于是下一轮从头 prefill 整个 7 token。正确性没问题（不会把没写过的 KV 当成已有），
+代价是整条 prompt 的重算；这也解释了为什么"异常后恢复"在长 prompt 上很贵——它不是免费重试。
+
+**第五条：被丢掉的 prefill 分块是幂等重排，不会重复计账。** E 表：队头已经拿到 8 token 的活但没跑，
+`num_scheduled_tokens` 是陈旧的 8；下一次 `schedule` 重新算出同样的 8（`num_tokens - num_cached_tokens`），
+因为 `num_cached_tokens` 只在 `postprocess` 里推进，所以不会出现"缓存了 16 个 token 的账、只写了 8 个"。
+这一条和第 4 条合起来说明：掉步的两种形态（running 里的 decode、waiting 队头的 chunk）都由
+"缓存计数只在 postprocess 推进 + deallocate 清 0"这两个不变量兜住。
+
+**第六条：抢占牺牲队尾，且受害者要等赢家腾出块才能回来。** F 表：4 块池、两条 8-token 序列各占 2 块；
+赢家要第 3 块时 `can_append` 失败，`preempt(self.running.pop())` 把队尾受害者整条释放（2 块），
+赢家拿到 1 块继续；接下来 6 步 free 只有 1，受害者需要 2 块所以起不来，直到赢家跑完释放 4 块才重预填。
+`num_preemptions` 只加 1（不是每次重试都加）。这个"宁可让受害者等、也不反复抢占"的取舍避免了抖动，
+但受害者可能被一条不断变长的赢家饿住——§7.258 记的尾部策略在这里表现为可观测的延迟。
+
+**第七条：错误路径的消息带足了排障数字。** G 表：池子装不下单条时消息里有总块数、块大小、序列需要的块数
+（"2 total blocks x 4 tokens, sequence 13 needs 5 blocks"），并且是 `RuntimeError` 而不是静默空转；
+空调度器是明确的 "scheduler has nothing to run"。注意 `Config` 在构造期就会拦住
+`num_kvcache_blocks < ceil(max_model_len/block_size)`（本轮先撞到的是 `ValueError`），所以调度器这条
+RuntimeError 只在"prompt 比 `max_model_len` 还长"这类运行时输入上才可达。
+
+**第八条：随机负载下账本守恒，0 违反。** H 表：78 步、24 个随机 prompt（1–10 token）、6 块池、4 并发，
+每一步检查预算、并发、块守恒、块表不超用、队列无重复、缓存不超序列长度、空块表不带缓存——全部 0 违反；
+期间发生 10 次抢占、24 条全部完成。这条是对上面各条的交叉验证：单点行为正确不代表组合起来守恒，
+而组合起来确实是守恒的。
+
+caveats:
+
+- 探针不跑模型前向：postprocess 只做记账（`num_cached_tokens += num_scheduled_tokens`、追加一个 dummy token、
+  调 `_finish_reason`），所以"KV 是否真的写对"由 §7.264/§7.261 覆盖，本轮只验证调度账本；
+- 全部用 CPU + tiny 配置（block_size 4、词表 128、`enable_prefix_caching=False`）；前缀缓存开启时的
+  块共享/引用计数没有覆盖，§7.259 只覆盖了整块命中；
+- 抢占场景是手工构造的 4 块小池，生产 256 块的时序、以及 prefill 抢占（`can_allocate == -1` 那条 break）
+  没有在本轮复现；
+- "受害者等 6 步"是这套 4 块配置下的观测，不能当成一般延迟上界；
+- 没有量性能（每步的 Python 调度开销未计时，本轮也不构造 perf 变量）；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码。
