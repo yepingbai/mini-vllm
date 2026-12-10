@@ -23891,3 +23891,151 @@ runbook 在 `:18827-18830` 与 `:21886` 已经写对了「输出 dtype 由 weigh
   每条车道一份 `proposal.json`；`checks/repo_copy/{baseline,fixed_stale,fixed_consistent}.out` 是三次全量跑的原始输出；
   `dash/{dashboard_before.json,dashboard_after.json,patch_full.diff}` 是产物前后态；`cli/{port_probe.py,port_probe.json}`
   是 4 例端口实测。
+
+### 7.310 补齐斜杠 307 的 `Location` 回显了客户端的 `Host`：一个 14 行中间件改写，以及七条被降级的候选
+
+本轮仍是 **release-safety 记录**：16 条编号性能车道全部关闭，**没有开新的 perf 车道**，
+`perf_index` 不适用。本轮落地的是一个**已确证的头形式缺陷**（上一轮 §7.309 末尾只登记为候选、未授权编辑）：
+服务发出的**每一处** 307 都把自己的 `Location` 写成绝对 URL，而绝对 URL 里的 host
+是**调用方自己发来的 `Host` 头**——于是任意客户端都能让服务回一个指向自己域名的重定向。
+修法是在既有请求中间件里把**同源绝对** `Location` 改写成 path-only 引用（+14 行）。
+
+先说明本轮的口径：
+
+- **没有跑门禁**。B8 `78.76 tok/s` 是 v011 的**候选值**（`033005`），不是本轮新测；
+  `perf_index` 记 `1.0` 是 no-gate 的占位，不是测量；
+- 本轮改了 **2 个文件**（`mini_vllm/server/api_server.py` +14、新增 `tests/test_api_server_redirect_location.py` 108 行），
+  计时路径（`benchmarks/bench_gate.py`、`mini_vllm/engine/`、`mini_vllm/layers/`）**零改动**；
+- 8 条只读车道的提案全部落盘在 `/data/home/lucasbai/dsh_output/063828/<lane>/proposal.json`，
+  批准**恰好一条**（`api-307-location-path-relative-20261211-063828`），其余 6 条降级、1 条被证否。
+
+#### A. 缺陷：307 的 `Location` 由 `URL(scope=redirect_scope)` 构造，host 取的是请求自己的 Host
+
+`starlette/routing.py:719-731` 的补齐斜杠分支先造一个 `redirect_scope`，再 `URL(scope=redirect_scope)`
+（`starlette/datastructures.py`）→ `responses.py:218` 渲染成绝对 URL。scope 里的 `server`/`headers`
+来自**当前请求**，所以：
+
+```
+GET /health/   Host: evil.example:8080
+→ 307  Location: http://evil.example:8080/health
+```
+
+本服务的 13 条路由**全部**注册为无斜杠（`@app.get("/health")` 等），因此它发出的**唯一**一类 307
+就是这一条路径——也就是说**不存在一个不回显 Host 的 307**。星plex 1.10.0 **没有**相对重定向开关
+（`routing.py:719-731` → `URL(scope=…)` → `responses.py:218` 全程没有可配置项），
+所以只能在响应出站前改写。
+
+#### B. 题面字面的配方复现不了：只有「带斜杠」那一臂会重定向
+
+上一轮登记的候选写法是「请求**不带**斜杠的路径会被 307 补斜杠」——**方向反了**。
+所有路由都**不带**斜杠，所以 `/health` 直接 200、无 `Location`；只有 `/health/` 才 307。
+按字面配方做 A/B 会得到「两边都是 200」的假阴性。w1 把两条臂都跑了才定位到：
+
+| 请求 | 状态 | `Location`（修前） |
+|---|---|---|
+| `GET /health` | 200 | 无 |
+| `GET /health/` | 307 | `http://evil.example:8080/health` |
+
+#### C. 修法：在既有 `log_requests` 中间件里改写同源绝对 `Location`
+
+```python
+# api_server.py:281-295（新增，位于既有中间件内、日志行之前）
+location = response.headers.get("location")
+if location:
+    parts = urlsplit(location)
+    if parts.scheme in ("http", "https") and parts.netloc == request.url.netloc:
+        response.headers["location"] = urlunsplit(("", "", parts.path, parts.query, parts.fragment))
+```
+
+三个设计点：
+
+1. **只改同源**。`parts.netloc == request.url.netloc` 是比较「即将发出的 Location 的 host」与
+   「本次请求自己的 host」。跨源 `Location`（比如未来某个代理/上游写的）**原样保留**——
+   它不是本服务编出来的，改写它才是越权；
+2. **path-only 是合法的**。RFC 7231 §7.1.2 明确允许相对引用，任何 HTTP 客户端都按请求 URL 解析；
+   实测「跟着 307 走」仍拿到 200（`test_the_missing_slash_convenience_still_works`）；
+3. **放在中间件里，不是加一条路由**。307 是 Starlette 在路由层**之前**产生的，唯一能看到它的地方
+   就是出站中间件；这也顺手覆盖了 `_unauthorized()` 那条不经 `call_next` 的分支。
+
+#### D. A/B：53 个请求 × 13 条路由，状态码与非 Location 头零差异
+
+`Host: evil.example:8080`、`follow_redirects=False`：
+
+| 臂 | 修前 | 修后 |
+|---|---|---|
+| 无斜杠 13 条 | 200 ×13，无 `Location` | 200 ×13，无 `Location` |
+| 带斜杠 13 条 | 307 ×13，`http://evil.example:8080/health` | 307 ×13，`/health` |
+| 带斜杠 + query 13 条 | 307 ×13，`…/health?x=1` | 307 ×13，`/health?x=1` |
+| 百分号编码 2 条 | 307 ×2，`…/v1/models/a%20b` | 307 ×2，`/v1/models/a%20b` |
+| **Host 回显计数** | **28/28** | **0/28** |
+| 状态码改动 | — | **0** |
+| 非 `Location` 响应头差异 | — | **0** |
+
+#### E. 测试见证：父提交上 14/17 失败，本提交 17/17 通过
+
+新增 `tests/test_api_server_redirect_location.py`（17 条，覆盖 6 条路由 × 相对性/不回显 + query +
+百分号编码 + 跟随仍 200 + 普通响应不凭空多出 `Location` + 307 状态与其余头不变）。
+**反向见证**（把 patch 撤掉再跑）：
+
+```
+=== BASELINE（patch 撤回）===   14 failed, 3 passed
+=== PATCH RESTORED ===         17 passed
+```
+
+留下的 3 条正是「守卫型」断言（跟随仍 200、普通响应无 `Location`、状态码不变）——它们在坏代码上也成立，
+所以**不能**用来证明修复；这一点写进文件头 docstring。整个 API 套件（7 个文件）**90 passed**。
+
+#### F. 两条备选都量过并否掉
+
+| 备选 | 结果 | 为什么不选 |
+|---|---|---|
+| `FastAPI(redirect_slashes=False)` | 13/13 变 404 | 把便利功能整个删掉，且**顺带暴露** envelope 缺陷（404 是 `{"detail":…}`），是两个变量 |
+| 显式复制带斜杠路由 | 8 处仍漏 | 4 条内置 doc 路由（`/docs`、`/openapi.json` 等）是 `starlette.routing.Route`，不是 `APIRoute`，复制装饰器覆盖不到 |
+
+#### G. 其余七条车道：一条证否、六条降级（一轮一个变量）
+
+- **证否（w5）**：「存在一条 1.03 的单变量性能通道」——**没有**。`perf_index = (r_b1·r_b8·r_pre)^(1/3)`
+  （`scripts/run_gate.py:418`，门槛 `:117`），88 个 measured gate 上公式不符 **0** 例。单 case 过线需
+  **r = 1.03³ = 1.092727**：b1 要减 **5.3839 ms**（/63.4455）、b8 减 **8.4595 ms**（/99.69）、prefill 减 **74.3868 ms**（/876.6）。
+  实测能拿到的最好比值 **1.0901**（b8 KV 镜像，`gates/133419`，交错 A/B，n=28），距 1.0927 差 **0.24%**
+  → index **1.0292 raw / 1.0278 去偏**。16 个编号门 + `prec` 的天花板全在 **1.003–1.0278**；
+  **唯一**越过 1.03 的界（b8 gather+store 全删，**1.0523**）要求删掉整条分页 KV 路径，不是单变量。
+  仪器侧：4 轮 MDE **1.0423**，A/A 空带 **0.9695–1.0316**（`111224` 在**零代码 delta** 下打到 1.0316），
+  **最小可证效应 ≈ 1.042 > 门槛**。此后 **766 个 no_gate 周期 / 9 天零新证据**。
+- **降级 1（w2）**：路由级 404/405 回 `{"detail":…}`。机制否掉了两个常见误修：只删 FastAPI 那个 handler key
+  **不够**；两个都删会落到 `text/plain` 兜底。正解是**覆盖 `starlette.exceptions.HTTPException`** 并透传
+  `exc.headers`。A/B：只变 4 个 body，`Allow` 保留，7 静态 + 4 动态 200 逐字节相同。**它一次改 4 个 body 形状，
+  与已批准的 Location 同处一文件**，按「一轮一个变量」不并做。
+- **降级 2（w3）**：`--port` 裸 `type=int`。`70000` → 日志 70000 但**实际绑 4464**；`65536` → 绑**临时端口**；
+  `-1` → Errno −8 / exit 3；`0` 合法（必须保留）。修法 15 行校验 → 越界 exit 2 不绑定。
+  **诚实的下限**：exit 2 仍要 4.5–4.9 s，因为 `import mini_vllm` 拉 torch（`-X importtime` 3.98 s），argparse 本身 0.37 ms。
+- **降级 3（w4）**：`RuntimeError("failed to initialize the engine")` 把真实原因吞进 `__cause__`。
+  一行改动把 `self._init_error` 插进消息；4 例（不存在模型 / `--dtype int8` / `--max-model-len -5` /
+  `--num-kvcache-blocks 1`）**exit 码、行数、3 个 traceback block、链式 `ValueError` 全不变**，只有末行变具体。
+  顺带证否：`--max-model-len 999999` **不失败**，静默 clamp 到 40960 后正常起服务。
+- **降级 4（w6）**：`qwen3.py` 的 `getattr(config,"rope_theta",1000000)` 是**死字面量**（055559 的证否成立）。
+  真 0.6B 权重、fp32、固定 8 token prefill：28/28 次查表 `has_attr=False`，base 经 `qwen3.py:54-55` 仍是 1000000；
+  `cos_sin_cache` sha256 `03fab4befc1f5904…`、输出 sha256 `09f2f05b62605a6a…`、sum `196.0491485595703` **前后一致**；
+  哨兵 `rope_theta=12345` 仍解析成 1e6。脆弱点只在 canonical-only config 下存在（旧 1e6 / 新 500000）。
+  **注意默认值是 1e4 不是 1e6**——1e6 是 checkpoint 数据，不是代码默认。
+- **降级 5（w7）**：两处**独立**静默。`config.py:77-81` 的 clamp 无任何日志（`999999`→40960、exit 0、0 警告）；
+  `cli.py:64` 的 `--log-level` 裸字符串 → `bogus` 在 **18.4 s 之后**、`uvicorn/config.py:420` 抛 `KeyError: 'bogus'`。
+  它其实是**两个**变量（clamp 改 `Config` 34 个调用点；log-level 只改 parser），必须分开报。
+- **降级 6（w8）**：独立复核 §7.309 的 8 条主张（进行中）。**本轮决策不依赖它**——批准变量由 w1 的 53 请求 A/B
+  与本分支 17 条测试的正反向见证独立支撑。
+
+#### H. 诚实边界
+
+- 这是**头形式**修复，不改任何状态码、不改任何 body、不改计时路径，**不产生**任何性能主张；
+- 跨源 `Location` 那条分支**没有端到端测试**——服务目前没有任何路由会发出跨源 `Location`，
+  造一个就要往 app 里塞测试专用路由，收益不抵成本。它是一行防御，写在注释里；
+- 307 的「补齐斜杠」便利功能**保留**（不是 `redirect_slashes=False`）；
+- 本轮**没有**碰 `main`，`check_evidence` 与 `prelease_publish --check` 在发布序列里各跑一次（见账本）。
+
+#### I. 探针与数据
+
+- `/data/home/lucasbai/dsh_output/063828/api307/`：`proposal.json`、`candidate_b.patch`、
+  `before_after.json`、`probe.py`、`before.json`、`probe_{a,b,c}.json`（三臂原始响应）、`repo_copy/`；
+- `/data/home/lucasbai/dsh_output/063828/{envelope,port,cause,rope,clamp,lane,verify}/proposal.json`：
+  六条降级车道 + 一条证否车道的完整数据（`clamp/` 11 份原始 CLI 日志、`port/` 9 例 bind 表、
+  `lane/gate_inventory.tsv` 88 行门禁清单、`rope/hashes*.json` 三次哈希）。

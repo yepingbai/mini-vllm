@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "063828",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-063828-agent1",
+  "base_sha": "e271036e6e9ee60201c8e1f3157d4947dd609ad1",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 的 HTTP 头形式修复（trailing-slash 307 的 Location 相对化），未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:api-307-location-path-relative-20261211-063828",
+  "tl_signoff": "SIGNED:063828",
+  "tl_approved": true,
+  "tl_proposal_id": "api-307-location-path-relative-20261211-063828",
+  "approved_proposal": "api-307-location-path-relative-20261211-063828",
+  "one_variable": "`mini_vllm/server/api_server.py` 中补齐斜杠 307 的 `Location` **形式**：由 Starlette 生成的同源绝对 URL（host 取自请求自己的 `Host` 头，`GET /health/` + `Host: evil.example:8080` → `Location: http://evil.example:8080/health`）改为 path-only 引用（`/health`），改写点放在既有 `log_requests` 出站中间件（`:281-295`，+14 行）；跨源 `Location` 原样保留。状态码、body、其余响应头、计时路径全部不变。",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused the last published B8 median (= v011 candidate 78.7643590802359; no gate run this round)",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/063828/timed_path_proof.json",
+  "changed_files": [
+    "benchmarks/ledger/063828.json",
+    "benchmarks/results/gates/063828/no_gate.json",
+    "benchmarks/results/gates/063828/proposals.json",
+    "benchmarks/results/gates/063828/proposals_decision.json",
+    "benchmarks/results/gates/063828/pytest.json",
+    "benchmarks/results/gates/063828/timed_path_proof.json",
+    "mini_vllm/server/api_server.py",
+    "tests/test_api_server_redirect_location.py"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/063828/pytest.json",
+    "failed": 0,
+    "passed": null,
+    "raw": null,
+    "suite_size": null
+  },
+  "runbook_section": "§7.310",
+  "runbook_heading": "补齐斜杠 307 的 Location 回显了客户端的 Host：一个 14 行中间件改写，以及七条被降级的候选",
+  "probe_dir": "/data/home/lucasbai/dsh_output/063828",
+  "note": "release-safety record: **no perf lane is open**；本轮落地 307 `Location` 相对化（runbook §7.310）。（1）缺陷：`starlette/routing.py:719-731` 的补齐斜杠分支用 `URL(scope=redirect_scope)` 造目标，scope 里的 host 是**请求自己**的，于是 `GET /health/` 带 `Host: evil.example:8080` 回 `Location: http://evil.example:8080/health`；本服务 13 条路由**全部**无斜杠，所以它发出的**唯一**一类 307 全在回显 Host。（2）题面配方**方向反了**：不带斜杠的路径直接 200，只有带斜杠才 307。（3）修法：既有 `log_requests` 中间件里把**同源绝对** `Location` 改写为 path-only（RFC 7231 §7.1.2 允许），跨源原样保留；+14 行含 `urlsplit/urlunsplit` import。（4）A/B（53 请求 × 13 路由，`Host: evil.example:8080`，`follow_redirects=False`）：Host 回显 **28/28 → 0/28**，状态码改动 **0**，非 Location 头差异 **0**，带 query 仍 `/health?x=1`，百分号编码仍保留 `%20`。（5）反向见证：把 patch 撤掉，新测试 **14 failed / 3 passed**；装上 **17 passed**；API 套件 **90 passed**。（6）备选都量过并否掉：`redirect_slashes=False` → 13/13 变 404 且顺带暴露 envelope 缺陷；复制带斜杠路由 → 4 条内置 doc 路由（`starlette.routing.Route`）仍漏 8 处；starlette 1.10.0 **没有**相对重定向开关。（7）另外七条车道：w5 **证否**「存在 1.03 单变量 perf 通道」（单 case 需 r=1.092727；实测最好 1.0901 差 0.24%；仪器 MDE 1.0423 > 门槛；此后 766 个 no_gate 周期 / 9 天零新证据）；w2（404/405 envelope）、w3（`--port` 范围）、w4（init 错误原因）、w6（rope_theta 死字面量）、w7（clamp 静默 + `--log-level` KeyError，实为**两个**变量）六条**降级**，按「一轮一个变量」不在本轮并做；w8 独立复核仍在进行，本轮决策不依赖它。（8）诚实边界：跨源 `Location` 分支**没有**端到端测试（服务没有任何路由会发跨源 Location），是一行写进注释的防御。"
+}
