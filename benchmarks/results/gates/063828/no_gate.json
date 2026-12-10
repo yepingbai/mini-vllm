@@ -45,6 +45,7 @@
     "benchmarks/results/gates/063828/proposals_decision.json",
     "benchmarks/results/gates/063828/pytest.json",
     "benchmarks/results/gates/063828/timed_path_proof.json",
+    "docs/CYCLE_RUNBOOK.md",
     "mini_vllm/server/api_server.py",
     "tests/test_api_server_redirect_location.py"
   ],
