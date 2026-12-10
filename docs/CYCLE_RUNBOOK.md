@@ -18208,3 +18208,223 @@ caveats:
   `.pyc`、没有源文件，本轮没有把它当既有覆盖引用；
 - release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，
   `perf_index` 不适用。
+
+### 7.276 请求 schema 与采样参数构建：pydantic 的约束面、`or` 短路与 `ChatMessage.text()` 的类型缝
+
+§7.274 记的是命令行这层"没有校验层"，这一轮看 HTTP 这层"校验层到底拦住了什么"：
+`mini_vllm/server/protocol.py`（102 行，4 个请求模型 + `ChatMessage` + `Usage`）、
+`server/api_server.py:167-188` 的 `_build_sampling_params` 翻译，以及
+`engine/outputs.py`（45 行，4 个输出 dataclass）。全部是纯 Python：不加载模型、
+不起 uvicorn，探针 `/data/home/lucasbai/dsh_output/151356/protocol/protocol_probe.py`
+直接构造 pydantic 模型、调 `_build_sampling_params`、检查 dataclass 默认值
+（结果在同目录 `protocol_probe.json`，90 余个观测点）。不覆盖路由层的 400/500
+包封与 SSE 分帧，那些留在 caveats。
+
+#### A. `CompletionRequest` 的字段约束：两侧各查一半，中间是 `or` 短路
+
+| 字段 | 声明 | 实测通过 | 实测拒绝 |
+|------|------|----------|----------|
+| `prompt` | `str \| list[str] \| list[int] \| list[list[int]]`，必填 | `"hi"`、`[]`、`[[1,2],[3]]` | 缺省 `missing`；`None` 四条分支全报 `string_type/list_type` |
+| `model` | `str \| None` | `None`、`"m"` | `123` → `string_type` |
+| `max_tokens` | `int \| None, ge=1` | `1`、`"5"`→5、`True`→**1** | `0`/`-1` → `greater_than_equal`；`1.5` → `int_from_float` |
+| `temperature` | `float, ge=0.0` | `0.0`、**`inf`** | `-1.0`、`nan` → `greater_than_equal` |
+| `top_p` | `float, gt=0, le=1` | `1.0` | `0.0`、`1.5`、`nan`（`nan` 撞 `le` 分支） |
+| `top_k` | `int = -1`，**无约束** | `-5`、`0`、`2**40` | `1.5` → `int_from_float` |
+| `min_tokens` | `int, ge=0`，无上界 | `0`、`999` | `-1` |
+| `repetition_penalty` | `float, gt=0` | `1.0` | `0.0`、`-2.0`、`nan` |
+| `seed` | `int \| None, 0..2**63-1` | `0`、`2**63-1`、`True`→**1** | `-1`、`2**63`、`1.5` |
+| `n` | `int, 1..8` | `1`、`8`、`True`→**1** | `0`、`9`、`1.5` |
+| `stream` | `bool = False` | `True`、`1`、`"false"`、`"no"`→**False** | — |
+| `stop` | `str \| list[str] \| None` | `"x"`、`["a","b"]`、`[]`、5000 字符 | `123`、`[1,2]`、`["a",2]` |
+| `stop_token_ids` | `list[int] \| None` | `[]`、`[-5]`、`["5"]`→[5]、`[True]`→[1]、`[2**40]` | `[1.5]`、`5` |
+| `stream_options` | `dict \| None` | `{}`、`{"include_usage": true}` | — |
+
+pydantic v2 的 lax 模式把这些"整数"字段的 `bool`/数字字符串都收下：`max_tokens=True`
+变成 1、`seed=True` 变成 1、`n=True` 变成 1、`stop_token_ids=["5"]` 变成 `[5]`；
+`stream="no"` 变成 `False`。所以"字段类型是 int"并不等于"JSON 里必须是数字"。
+`top_k` 是唯一**没有**任何 schema 约束的采样字段（`-5`、`2**40` 都过），
+`min_tokens` 只有下界、没有"不得超过 `max_tokens`"的上界——两条都由
+`SamplingParams` 在更下游拒（见 D 表）。`temperature` 的 `inf` 也是 schema 放行、
+下游才拒。
+
+#### B. `ChatMessage.text()`：逐 part 拼接，类型缝在 `or ""`
+
+| `content` | `text()` | 说明 |
+|-----------|----------|------|
+| `"hello"` | `"hello"` | 字符串直通 |
+| `None` | `""` | 空内容 |
+| `[]` | `""` | 空 part 列表 |
+| `[{"type":"text","text":"a"},{"text":"b"}]` | `"ab"` | `type` 缺省也算 text |
+| `[{"type":"image_url","image_url":{...}}]` | `""` | 非 text 且无 `text` 字段：丢弃 |
+| `[{"type":"image_url","text":"seen"}]` | **`"seen"`** | 第二个 `elif isinstance(part.get("text"), str)` 把**任意 type** 的 `text` 也拼进来 |
+| `[{"type":"text","text":123}]` | **`TypeError: sequence item 0: expected str instance, int found`** | `part.get("text","") or ""` 不校验类型，`"".join` 在最后一步才炸 |
+| `[{"text":123}]` | 同上 `TypeError` | `type` 缺省同样走第一分支 |
+| `["raw"]` / `{"type":"text","text":"x"}` | `ValidationError` | `content` 的 part 必须是 dict |
+
+`text()` 的契约是"把 OpenAI 的 content 拍平成文本"，但两条分支的谓词不同：
+第一条 `part.get("type") in (None, "text")`，第二条只要求 `isinstance(part.get("text"), str)`。
+于是 `{"type":"image_url","text":"seen"}` 这种"图片 URL + 标注文字"的 part
+会被当成提示词拼进去（B 表第六行），而 `{"type":"text","text":123}` 不是
+被跳过、也不是 ValidationError，而是在 `"".join` 处抛 `TypeError`——
+一个 500 而不是 400。`ChatMessage` 本身对 `role` 只查 `str`（`role=1` 被拒），
+`content` 的 part 形状完全没有 schema 校验（`list[dict[str, Any]]`）。
+
+#### C. `ChatCompletionRequest`：`effective_max_tokens` 的 `or` 短路与 `messages` 的空表
+
+| 场景 | 结果 |
+|------|------|
+| `max_tokens=9, max_completion_tokens=5` | `effective_max_tokens == 5`（completion 优先） |
+| 只给 `max_tokens=9` | `9` |
+| 只给 `max_completion_tokens=5` | `5` |
+| 都不给 | `None` → `_build_sampling_params` 用 `raw or default_max_tokens` 兜底 |
+| `max_completion_tokens=0` | `ValidationError`（`ge=1`） |
+| `max_completion_tokens=True` | `effective_max_tokens == 1` |
+| `messages=[]` | 通过；`messages` 缺失/`"hi"` 被拒 |
+| `chat_template_kwargs="x"` | `dict_type`；`None`/`{}`/`{"enable_thinking":false}` 通过 |
+
+`effective_max_tokens` 是 `self.max_completion_tokens or self.max_tokens`，
+因为两边都有 `ge=1`，`0` 在 schema 层就被拒，`or` 的假值分支实际只有 `None`。
+`messages=[]` 能过 schema，随后 `_render_chat_prompt` 会拼出 `"assistant: "`
+（`api_server.py:161-163`）——也就是空对话会变成一个只有 assistant 前缀的提示，
+不是 400。这和 `prompt=[]` 同类：schema 允许空容器，拒绝点被推给下游。
+
+#### D. schema → `SamplingParams`：`or` 兜底、`top_k=0` 归一化、三处"schema 放行、这里才拒"
+
+| 请求 | 构建结果 |
+|------|----------|
+| 全默认 | `max_tokens=128`（`None or default`）、`top_k=-1`、`stop=[]`、`stop_token_ids=[]` |
+| `max_tokens=1` | `1`（`1 or 128` 走真值分支，不被兜底吞掉） |
+| `top_k=0` | 归一化成 `-1`（`SamplingParams` 的语义：0 与 -1 都表示关闭） |
+| `top_k=-5` | `ValueError: top_k must be -1/0 (disabled) or a positive integer` |
+| `stop="END"` | `["END"]`（字符串被包成单元素列表） |
+| `stop=["a","b"]` | `["a","b"]` |
+| `stop` 5 条 | `ValueError: stop must contain at most 4 sequences, got 5` |
+| `stop_token_ids` 129 条 | `ValueError: stop_token_ids must contain at most 128 ids, got 129` |
+| `stop_token_ids` 128 条 | 通过 |
+| `min_tokens=999, max_tokens=5` | `ValueError: min_tokens must be in [0, max_tokens]` |
+| `temperature=inf` | `ValueError: temperature must be finite, got inf` |
+| `temperature=nan` | schema 层已拒（`ge=0`） |
+| `seed=2**63-1, n=8` | `ValueError: seed + n - 1 must be <= 9223372036854775807` |
+| `seed=2**63-8, n=8` | 通过（`seed+n-1` 恰好等于上界） |
+| `seed=2**63-1, n=1` | 通过（`check_seed_overflow` 在 `n<=1` 时直接返回） |
+
+`_build_sampling_params`（`api_server.py:167-188`）的职责比"翻译"多一点：它是
+**第二道校验**。temperature 上界、top_k 下限、stop 条数、min_tokens 与 max_tokens
+的关系、`seed+n-1` 的 int64 上界，全都只在这里查，schema 里没有。这也解释了
+D 表第一行 `max_tokens=None` 时 `raw or default_max_tokens` 的兜底：schema 的
+`max_tokens` 是可选的，而 `SamplingParams.max_tokens` 必须有值。
+
+#### E. `TokenizeRequest` / `DetokenizeRequest` / `Usage`：同一份"宽进"约定下的三个例外
+
+| 模型 | 观测 |
+|------|------|
+| `TokenizeRequest.prompt=[1,2]` | `ValidationError`（`list[str]`，**不接受** token id） |
+| `TokenizeRequest.prompt=[["a"],["b"]]` | `ValidationError`（不做嵌套） |
+| `TokenizeRequest.add_special_tokens` | `1`→True、`0`→False、`"false"`→False、`"no"`→False |
+| `DetokenizeRequest.tokens=["5"]` | `[5]` |
+| `DetokenizeRequest.tokens=[True]` | `[1]` |
+| `DetokenizeRequest.tokens=[-1]` | 通过（无词表范围检查） |
+| `DetokenizeRequest.tokens=[1.5]` | `int_from_float` |
+| `Usage(prompt_tokens=-1, completion_tokens=-2, total_tokens=-3)` | 通过（三个字段无约束） |
+| `Usage(..., weird="x")` | **静默丢弃**：`model_dump()` 只有 3 个字段，`getattr(..., "weird")` 是 `MISSING` |
+
+`Usage` 是这份文件里唯一**没有** `model_config = _LENIENT` 的模型（`protocol.py:99-102`），
+于是它的未知字段走 pydantic 默认的 `extra="ignore"`：不报错、也不保留，
+而 `CompletionRequest`/`ChatCompletionRequest`/`ChatMessage` 的未知字段会留在
+`model_extra` 里（A 表末行：`presence_penalty`/`logit_bias`/`logprobs` 原样保留）。
+"允许未知字段"的约定在同一个文件里出现了两种实现：四处 `_LENIENT` + 一处默认忽略。
+
+#### F. `outputs.py` 的 dataclass：默认值、共享可变对象与 `slots` 的缺席
+
+| 观测 | 结果 |
+|------|------|
+| `CompletionOutput()` | `index=0, text="", token_ids=[], finish_reason=None, delta=""` |
+| 两个实例的 `token_ids` | **不共享**（`field(default_factory=list)`，`is` 为 False） |
+| `UsageInfo()` | 三个 0 |
+| `CompletionOutput().unexpected = 1` | 允许（dataclass 无 `slots`，可挂任意属性） |
+| `StepOutput(None, 1, False)` | `TypeError: missing 1 required positional argument: 'finish_reason'` |
+| `RequestOutput("id","p",[1],[...])` | `TypeError: missing 'finished'` |
+| `RequestOutput(..., usage=None)` | `usage` 保持 `None` |
+
+`CompletionOutput.token_ids` 用的是 `field(default_factory=list)`，所以默认值
+不会在实例间串（F 表第二行）；`UsageInfo` 三个字段仍是位置参数、无默认以外的约束
+（负值可通过，见 E 表）。`RequestOutput` 的 5 个必填字段没有默认值，
+`usage` 是唯一的可选字段；`StepOutput.finish_reason` 的注释写了
+`"stop" | "length" | "abort"` 三个值，但类型是 `str | None`，没有枚举校验——
+`finish_reason="weird"` 会被原样带进 API 响应（探针里只检查了构造，没有发请求）。
+
+**第一条：schema 只查"形状与一半范围"，另一半在 `_build_sampling_params`，两层的错误类型不同。**
+A 表与 D 表对照：`temperature=inf`、`top_k=-5`、`min_tokens=999`、`stop` 5 条、
+`stop_token_ids` 129 条、`seed+n-1` 溢出，六种情况都是 **schema 通过、构建期
+`ValueError`**。schema 层的拒绝是 pydantic 的 `ValidationError`（路由层映射成 400），
+构建期是裸 `ValueError`（`api_server.py` 在请求路径里捕获，映射成 400；
+`tests/test_api_server.py:578-597` 正是在测这两条的"shaped 400"）。
+所以"请求参数校验"实际上是两套规则、两种异常、两个位置；改其中一层不会同步另一层。
+
+**第二条：`temperature` 的上界缺失是 schema 里唯一一个"类型对但值域漏"的浮点字段。**
+`Field(default=1.0, ge=0.0)`（`protocol.py:27`）没有上界，也没有 `allow_inf_nan=False`，
+所以 `inf` 通过；`nan` 只是被 `ge=0` 的假值比较"顺手"挡下（NaN 与任何数比较都为假）。
+`SamplingParams` 的 `_require_finite` 才显式拒 `inf`。这意味着 `temperature=1e308`
+能过 schema、在构建期通过（有限）、最终进采样器——它在数学上是"近乎 one-hot 的
+均匀分布"的极端，但没有上界检查。
+
+**第三条：`top_k` 是唯一零约束的采样字段，`0` 与 `-1` 在构建期被合并。**
+A 表：`top_k=-5`/`0`/`2**40` 都过 schema；D 表：`-5` 在构建期被拒，
+`0` 被归一化成 `-1`。`SamplingParams` 的注释把 `top_k==0` 定义成"关闭"，
+但 schema 的默认值是 `-1`，于是同一语义有两个字面量；`top_k=2**40` 既不是
+`-1`/`0` 也不是"合理的 k"，`SamplingParams` 只检查"正数"，不检查上界，
+它会作为张量形状参数一路带到采样器（本机词表 151936，`top_k=2**40` 在
+`torch.topk` 处可能被截断或抛错，未在本轮验证）。
+
+**第四条：`ChatMessage.text()` 把"任意 type 里带 `text` 字符串"都拼进提示词，非字符串 `text` 抛 `TypeError`。**
+B 表第六、七行：`{"type":"image_url","text":"seen"}` 返回 `"seen"`，
+而 `{"type":"text","text":123}` 在 `"".join` 处抛 `TypeError`
+（`protocol.py:57-59` 的 `part.get("text","") or ""` 不做类型检查）。
+第二条分支 `elif isinstance(part.get("text"), str)` 本意大概是"未知 type 但有文本"，
+它同时也覆盖了 `image_url` 这类本应被忽略的 part；如果客户端把图片描述放在
+`text` 字段（部分 OpenAI 兼容客户端会这么做），它会被当成用户消息。
+
+**第五条：`prompt=[]`、`messages=[]`、`stop=[]` 都被 schema 收下，空容器的拒绝点在下游或不存在。**
+A 表 `prompt=[]` 通过、C 表 `messages=[]` 通过；`stop=[]` 也通过并变成
+`SamplingParams(stop=[])`。`prompt=[]` 最终会在 `Sequence.__init__` 的
+`prompt must contain at least one token`（§7.271）处失败，`messages=[]` 则
+拼出 `"assistant: "` 正常走完（C 节）。`tests/test_api_server_empty_prompt.py`
+已经专门钉住了空 prompt 的 400 形状（T1–T5），所以这一条是"已经处理过的边界"，
+值得记的是它**不在 schema 层**：同一份 `prompt` 字段对 `""`、`[]`、`[[]]` 的
+反应分别是 400（路由层的显式检查）、下游异常、下游异常。
+
+**第六条：`Usage` 是唯一静默丢弃未知字段的模型，"lenient"约定在这个文件里有两种实现。**
+E 表末两行：`Usage(weird="x")` 的 `model_dump()` 只有三个字段、属性不存在；
+而 `CompletionRequest(presence_penalty=0.5)` 会保留 `model_extra`。
+`Usage` 没有 `model_config = _LENIENT`（`protocol.py:99-102`），走 pydantic
+默认的 `extra="ignore"`。对响应模型来说"忽略"是正确的（客户端不该给 Usage 加字段），
+但它与同文件四处 `extra="allow"` 的注释（"OpenAI clients send plenty of parameters
+we do not implement"）形成两种行为：请求模型保留未知字段、响应模型丢弃。
+
+**第七条：`DetokenizeRequest` 的 token 只查 `int`，不查词表范围；`TokenizeRequest` 反而不收 token id。**
+E 表：`tokens=["5"]`→`[5]`、`[True]`→`[1]`、`[-1]` 通过、`[1.5]` 被拒；
+`TokenizeRequest(prompt=[1,2])` 被拒（只收 `str | list[str]`）。两个"token 面"
+的模型方向相反：detokenize 宽进（负数、越界、布尔都进 tokenizer），
+tokenize 窄进（只收文本）。`detokenize` 路由把 `tokens` 直接交给
+`tokenizer.decode`，负索引在 HF tokenizer 里可能被解释成特殊 token 或抛错，
+本轮没有发请求验证。
+
+**第八条：`outputs.py` 的四个 dataclass 没有 `slots`、没有枚举、没有负值检查，契约全靠调用方。**
+F 表：`CompletionOutput` 可挂任意属性、`StepOutput.finish_reason` 接受任意字符串、
+`UsageInfo` 接受负数、`RequestOutput` 的五个必填字段只能位置/关键字传。
+`token_ids` 用了 `default_factory`（默认值不串实例），这是四个 dataclass 里
+唯一一处防御性写法；其余三个（`UsageInfo`、`StepOutput`、`RequestOutput`）
+连"字段值域"都没有声明——`_emit`/`_process` 填什么就是什么。
+
+caveats:
+- 全部结论来自直接构造 pydantic 模型与 dataclass，没有起 uvicorn、没有发 HTTP 请求，
+  所以"schema 拒绝 → 400 包封"的映射是按 `api_server.py` 的异常处理读出来的，
+  只有 `tests/test_api_server.py:578-597` 覆盖的两条有端到端证据；
+- `top_k=2**40` 与 `detokenize tokens=[-1]` 的**下游**行为（`torch.topk` /
+  `tokenizer.decode`）没有验证，只验证了它们能过 schema；
+- `temperature=1e308` 的采样行为未测；
+- `ChatMessage.text()` 的 `TypeError` 是否真的变成 500 取决于路由层的
+  `except Exception` 形状（`api_server.py` 有 typed error envelope），本轮只到
+  函数边界；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，
+  `perf_index` 不适用。

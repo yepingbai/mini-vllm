@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T15:12:27+0800",
+ "generated_at": "2026-12-10T15:15:50+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "3571290c",
+  "head_sha": "047b0179",
   "head_subject": "release: cycle 144718 prerelease snapshot (§7.275 BlockManager ledger)"
  },
  "summary": {
-  "cycles": 1105,
+  "cycles": 1106,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13271,6 +13271,18 @@
    "n": 1105,
    "run_id": "144718",
    "created_at": "2026-12-10T14:50:15+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1106,
+   "run_id": "151356",
+   "created_at": "2026-12-10T15:15:45+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
