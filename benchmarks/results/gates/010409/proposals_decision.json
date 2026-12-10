@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "010409",
+    "id": "protocol-laxness-map-and-normalize-assumptions",
+    "note": "文档记录：pydantic 松紧线、prompt 四形态与 _normalize_prompts 判族、bool/str 宽松转换、extra=allow 后果、text() 不对称守卫"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

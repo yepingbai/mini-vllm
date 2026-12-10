@@ -21593,3 +21593,167 @@ worker 侧的副本**没有 prompt**（`token_ids == []`），任何在 worker �
 - 未覆盖多候选（`outputs` 长度 > 1）的消费路径，仓库里目前没有这样的生产者；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/004142/outputs/outputs_probe.py`、`outputs_probe.json`（45 条观测）。
+
+### 7.298 `server/protocol.py`：OpenAI 兼容 schema 的松紧线——pydantic 管住了上下界，管不住 bool 和 int 的互换
+
+`server/protocol.py` 102 行，是 HTTP 边界上唯一被 pydantic 校验的地方（pydantic 2.13.5）。六个模型里有五个显式
+`extra="allow"`（`_LENIENT`），一个（`Usage`）留默认 `ignore`；数值上下界只写在少数几个字段上，其余靠下游。
+本轮用只读探针把「哪些非法输入会被 400、哪些会一路走到引擎」钉住（`protocol_probe.py`，54 条观测），并对着
+`api_server` 的三个消费点核对了字段的实际去向。
+
+#### A. 松紧的一览
+
+| 模型 | `extra` | 必填字段 | 有上下界的字段 |
+| --- | --- | --- | --- |
+| `CompletionRequest` | `allow` | `prompt` | `max_tokens ≥ 1`、`temperature ≥ 0`、`0 < top_p ≤ 1`、`min_tokens ≥ 0`、`repetition_penalty > 0`、`0 ≤ seed ≤ 2**63-1`、`1 ≤ n ≤ 8` |
+| `ChatMessage` | `allow` | `role` | 无 |
+| `ChatCompletionRequest` | `allow` | `messages` | 与 `CompletionRequest` 相同，外加 `max_completion_tokens ≥ 1` |
+| `TokenizeRequest` | `allow` | `prompt` | 无 |
+| `DetokenizeRequest` | `allow` | `tokens` | 无 |
+| `Usage` | 默认（`ignore`） | 无 | 无（负值也收） |
+
+`top_k` 是**唯一没有上下界**的采样字段：`-1`、`0`、`-99`、`10**18` 全部通过（`top_k` 的正规化在
+`SamplingParams` 里做，见 §7.294）。`Usage` 不 lenient 也不校验：多传的字段被静默丢掉，`prompt_tokens=-1` 照样
+构造。
+
+#### B. `prompt` 的四形态联合：靠「第一个元素是不是 int」判族
+
+| 观测 | 结果 |
+| --- | --- |
+| `prompt="hi"` / `["a","b"]` / `[1,2]` / `[[1,2],[3]]` | 四种都通过，分别得到 `str` / `list[str]` / `list[int]` / `list[list[int]]` |
+| `prompt=[1,"a"]`（混合） | 报 **5 条**校验错误（`str`、`list[str][0]`、`list[int][1]`、`list[list[int]][0/1]`），全部列出 |
+| `prompt=[True, False]` | **通过并变成 `[1, 0]`**——`list[int]` 分支按 pydantic 的 lax 规则把 bool 读成 int |
+| `prompt=[]` | 通过（schema 允许空列表，空判在 handler） |
+
+`api_server._normalize_prompts` 的分族逻辑是 `isinstance(prompt[0], int)`：`[1,2]` → 单条 token prompt
+（`[[1,2]]`）；`[[1,2],[3]]` → 两条；`[]` → `[]`（handler 回 400 `prompt must not be empty`）。因为
+`bool` 是 `int` 的子类，`prompt=[True, False]` 会被当成**单条 token prompt**——只是 pydantic 已经先把它变成
+`[1, 0]`，所以真正到达 `_normalize_prompts` 时看到的是 int。
+
+| `_normalize_prompts` 输入 | 输出 |
+| --- | --- |
+| `"hi"` | `["hi"]` |
+| `["a", "b"]` | `["a", "b"]` |
+| `[1, 2]` | `[[1, 2]]` |
+| `[[1, 2], [3]]` | `[[1, 2], [3]]` |
+| `[]` | `[]` |
+| `[[]]` | `[[]]`——非空批次里的一条空 token prompt，靠后面的 `length == 0` 检查拦下 |
+| `[True, False]`（绕过 schema 直接调） | `[[True, False]]`——bool 被当成 token id |
+| `[[1, 2], 3]`（schema 造不出的混合） | 原样返回；`3` 会被当成「字符串 prompt」送进 `tokenizer.encode(3)` |
+| `5` | `HTTPException(400): prompt must be a string, token list or a list of them` |
+
+#### C. 数值上界：int 与 float 的互换由 pydantic 决定
+
+| 字段 | 拒绝的输入 | 错误类型 |
+| --- | --- | --- |
+| `max_tokens` | `0`、`-5` | `greater_than_equal` |
+| `max_tokens` | `3.7` | `int_from_float`（`3.0` 与 `"7"` 都通过） |
+| `temperature` | `-0.1`、`NaN`、`-inf` | `greater_than_equal`（`+inf` **通过**） |
+| `top_p` | `0.0` | `greater_than` |
+| `top_p` | `1.5` | `less_than_equal` |
+| `min_tokens` | `-1` | `greater_than_equal` |
+| `repetition_penalty` | `0.0` | `greater_than` |
+| `seed` | `-1` / `2**63` | `greater_than_equal` / `less_than_equal` |
+| `n` | `0` / `9` | `greater_than_equal` / `less_than_equal` |
+
+两条值得记住的边界：**`temperature=NaN` 被拒**（`NaN >= 0` 为假，和 `SamplingParams._require_finite` 的
+结论一致），但 **`temperature=+inf` 通过** schema——它会在 `SamplingParams` 的有限性检查里被拒（§7.294），
+所以那条防线不能省。另外 `3.0` 这种「整值 float」被宽松接受，`3.7` 才报 `int_from_float`。
+
+#### D. bool 与 str 的宽松转换：这是 schema 里最松的一段
+
+| 输入 | 结果 |
+| --- | --- |
+| `stream=True` / `1` / `"true"` / `"false"` / `0` | 全部通过，`"false"` 得到 `False` |
+| `stream=2` / `"maybe"` | `bool_parsing` 错误 |
+| `skip_special_tokens="false"` / `0` / `"true"` / `1` | `False` / `False` / `True` / `True` |
+| `stop_token_ids=["5"]` | 通过并变成 `[5]` |
+| `stop_token_ids=[True]` | 通过并变成 `[1]` |
+| `stop_token_ids=[3.7]` | `int_from_float` |
+| `stop="a"` / `["a","b"]` / `[]` | 通过（空 list 合法） |
+| `stop=[1]` | `string_type`（两条候选分支各报一次） |
+
+即：HTTP 上「字符串 `"false"`」与「数字 `0`」等价于布尔假；`"5"` 等价于 `5`。这两条宽松规则让 `curl` 手写
+JSON 时不容易被拒，但也意味着**不能从请求体里区分「客户端显式关掉」与「客户端没写」**——`stream` 默认 `False`
+与 `stream="false"` 在模型里是同一个值。
+
+#### E. `effective_max_tokens`：`or`，不是 `max()`
+
+| 观测 | 结果 |
+| --- | --- |
+| 只给 `max_completion_tokens=4` | `4` |
+| 只给 `max_tokens=5` | `5` |
+| 两个都给（`max_tokens=5`, `max_completion_tokens=4`） | **`4`**（新字段优先，不是取大） |
+| 都不给 | `None`（下游回落 `default_max_tokens`） |
+| `max_completion_tokens=0` | 校验拒绝，所以 `or` 的「0 会退化成另一个」这个坑在 schema 层就被堵住了 |
+
+`_build_sampling_params` 里写的是 `max_tokens=raw_max_tokens or default_max_tokens`——`None` 与 `0` 都落到默认值，
+而 schema 保证 `max_tokens`/`max_completion_tokens` 至少是 1，所以这层 `or` 只处理 `None`。
+
+#### F. `extra="allow"` 的实际后果
+
+| 观测 | 结果 |
+| --- | --- |
+| `CompletionRequest(prompt="x", presence_penalty=1.5)` | 可通过 `.presence_penalty` 读到 `1.5`，也出现在 `model_extra` 里 |
+| 再 `model_dump()` | `presence_penalty` **出现在 dump 结果里**（1.5） |
+| `CompletionRequest(prompt="x", max_completion_tokens=7)` | 存进 `model_extra`，但 `CompletionRequest.model_fields` 里没有这个字段——`/v1/completions` 收到它等于**静默忽略** |
+| `ChatMessage(role="u", content="x", tool_calls=[1])` | 存在 `model_extra`（工具调用不会被解析，只留原样） |
+| `model="does-not-exist"` | 只做 `str | None` 校验，不校验模型名是否存在 |
+
+`extra="allow"` 的设计意图写在文件头的注释里（OpenAI 客户端会带 `presence_penalty`/`logit_bias` 之类）；代价是
+**拼错的字段名不会报错**（`max_token=` 会被当额外字段收下，`max_tokens` 保持 `None`），以及 `model_dump()` 会把
+这些字段再吐回去——如果哪天把 dump 结果直接回给客户端，额外字段会一起穿过去。
+
+#### G. `ChatMessage.text()`：两条分支的守卫强度不一样
+
+| `content` | `text()` |
+| --- | --- |
+| `None` | `""` |
+| `"hi"` | `"hi"` |
+| `[{"type":"text","text":"a"}]` | `"a"` |
+| `[{"text":"b"}]`（无 `type`） | `"b"`——`type` 为 `None` 也算文本 |
+| `[{"type":"image_url","text":"c"}]` | `"c"`——非 text 类型但只要 `text` 是 str 也被拼进来 |
+| `[{"type":"text","text":5}]` | **`TypeError: sequence item 0: expected str instance, int found`** |
+| `[{"type":"image_url","text":5}]` | `""`——第二条分支有 `isinstance(..., str)` 守卫 |
+| `[{"type":"text"}]`（无 `text` 键） | `""`（`or ""` 兜住缺省） |
+| `[]` | `""` |
+| 两段文本 | 直接 `"".join`，不插分隔符 |
+| `["raw"]` / `content=5` | schema 层就拒绝（`list[dict[str,Any]]` / `str`） |
+
+第一分支 `parts.append(part.get("text", "") or "")` 没有 `isinstance(str)` 守卫，第二分支有——所以同一份
+`content` 里，`type="text"` 的整数 `text` 会让 `text()` 抛 `TypeError`，而 `type="image_url"` 的整数 `text`
+被安静跳过。这是 schema（`dict[str, Any]`）放行、方法内部守卫不对称的组合结果；调用点在
+`api_server` 的 chat 模板渲染路径上，异常会变成 500 而不是 400。
+
+#### 本轮发现
+
+1. 六个模型里五个 `extra="allow"`，`Usage` 用默认 `ignore`。
+2. 必填字段只有 `prompt`、`role`、`messages`、`prompt`（tokenize）、`tokens` 五处。
+3. 上下界只覆盖 7 个采样字段；`top_k` 完全没有界（`10**18` 也通过）。
+4. `prompt` 是四形态联合，混合列表会一次报出全部 5 条候选分支错误。
+5. `prompt=[True,False]` 被 lax 规则变成 `[1,0]`，bool 与 int 在 HTTP 层不可区分。
+6. `_normalize_prompts` 用「第一个元素是不是 int」判族，bool 也算 int。
+7. `[[]]` 能通过 schema 与 normalize，靠 handler 的 `length == 0` 检查拦下。
+8. `max_tokens=3.0` 通过、`3.7` 报 `int_from_float`；`"7"` 也通过。
+9. `temperature=NaN` 被 schema 拒，`+inf` 通过（要在 `SamplingParams` 再拦一次）。
+10. `stream`/`skip_special_tokens` 接受 `"true"`/`"false"`/`0`/`1`，只有 `2`/`"maybe"` 被拒。
+11. `stop_token_ids=["5"]` → `[5]`、`[True]` → `[1]`；`[3.7]` 被拒。
+12. `stop=[]` 合法；`stop=[1]` 报 `string_type`（两条分支各一条）。
+13. `seed` 的 schema 上界是 `2**63-1`，`seed+n-1` 的溢出不在 schema 层（在 `check_seed_overflow`）。
+14. `effective_max_tokens` 是 `max_completion_tokens or max_tokens`，两者都给时新字段胜出。
+15. 额外字段可通过属性读到、出现在 `model_dump()` 里，但拼错的字段名不会报错。
+16. `max_completion_tokens` 对 `/v1/completions` 是额外字段，静默忽略。
+17. `ChatMessage.text()` 两条分支守卫不对称：`type="text"` 的整数 `text` 抛 `TypeError`。
+18. `Usage` 无校验：负 token 数、额外字段都不报。
+
+#### caveats
+
+- 探针只做模型构造/校验/dump 与 `_normalize_prompts` 的直接调用，没有起 HTTP 服务，因此「哪些错误最终是 400、
+  哪些是 500」来自读 `api_server` 的静态推断，不是本轮实测的响应码；
+- `_normalize_prompts` 的混合列表（`[[1,2], 3]`）与 bool token 两条是**绕过 schema** 直接调用得到的，pydantic
+  不会产出这两种形态，记录它们只为标出该函数的假设边界；
+- `NaN`/`inf` 在 JSON 里不是标准字面量，本轮是用 Python 对象直接构造的，未验证 HTTP 上 `1e999` 之类文本的解析行为；
+- 未覆盖 `stream_options`/`chat_template_kwargs` 的内容校验（两者都是 `dict[str, Any]`，任意键值都通过）；
+- 未覆盖 `n>1` 时候选索引与 `usage` 计数的一致性（属于 `api_server` 的职责，不在 schema）；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/010409/protocol/protocol_probe.py`、`protocol_probe.json`（54 条观测）。
