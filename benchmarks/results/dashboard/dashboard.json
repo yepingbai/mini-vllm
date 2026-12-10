@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-11T03:00:02+0800",
+ "generated_at": "2026-12-11T03:22:39+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "acfb0e40",
-  "head_subject": "release: cycle 023802 — runbook §7.302 cross-module scheduler/cache record; rejected/no_gate (no perf lane open)"
+  "head_sha": "5c96f8c9",
+  "head_subject": "release: cycle 030129 — runbook §7.303 generate() end-to-end record; rejected/no_gate (no perf lane open)"
  },
  "summary": {
-  "cycles": 1132,
+  "cycles": 1133,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13595,6 +13595,18 @@
    "n": 1132,
    "run_id": "023802",
    "created_at": "2026-12-11T02:40:30+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1133,
+   "run_id": "030129",
+   "created_at": "2026-12-11T03:03:31+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

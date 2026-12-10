@@ -22406,3 +22406,165 @@ tail 被挡在门外而不是被切一半）；`remaining == 0` 直接 break。�
 - 抢占实验只有 4 块池 + 3 个请求这一种形状，未扫描「抢占后重新 prefill 是否命中自己刚释放的缓存」这类更深的组合；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；B8 沿用上次公开中位数；
 - 探针与数据：`/data/home/lucasbai/dsh_output/023802/cache_cache_integration/cache_probe.py`、`cache_probe.json`（23 条观测）。
+
+### 7.303 `llm_engine.generate` 端到端：真实 Qwen3-0.6B 上的贪心可复现性、前缀缓存命中与准入闸门
+
+前面各节都是「单模块只读探针」，§7.302 用伪 token 驱动了调度器与块分配器。本轮把整条链路接上真模型：
+`tokenizer → add_request → Scheduler → ModelRunner.forward → Sampler → postprocess → IncrementalDetokenizer`
+在门禁几何（`16 / 2048 / 32 / 256`、`max_model_len=2048`、`enforce_eager=True`、CPU）上跑真实
+`LLMEngine.generate()`，看只有跨层才会出现的性质：**贪心是否可复现、前缀缓存是否改变输出、缓存到底在
+哪一层生效、批量顺序、stop 字符串、准入闸门、trace 形状与收尾账本**。
+（`generate_probe.py`，15 条观测；只读，不写权重、不改代码。）
+
+#### A. 引擎装配：bf16 / CPU、EOS 取自 tokenizer、池 8192 token
+
+| 观测 | 结果 |
+| --- | --- |
+| 权重加载墙钟 | 冷缓存 `7.122 s`；之后同一进程内两次构造 `1.712 s` / `1.553 s` |
+| `config.device` / `dtype` | `cpu` / `torch.bfloat16` |
+| `config.eos` | `151645`，与 `tokenizer.eos_token_id` **相同**（引擎用 tokenizer 覆盖了配置值） |
+| `served_model_name` | `Qwen3-0.6B`（`basename(model)`） |
+| 门禁几何 | `max_model_len=2048`、`max_num_seqs=16`、`max_num_batched_tokens=2048`、`kvcache_block_size=32`、`num_kvcache_blocks=256` → 池 `8192` token |
+| 静止时 `stats()` | waiting 0、running 0、free 256、usage `0.0`、preemptions 0 |
+
+#### B. 默认 `SamplingParams()` **不是**贪心：同一个 prompt 两次输出不同
+
+| 观测 | 结果 |
+| --- | --- |
+| `SamplingParams().temperature` | `1.0` |
+| `SamplingParams().greedy` | `False` |
+| 第一次 `generate(["The capital of France is"], max_tokens=8)` | `[12095, 11, 323, 279, 6722, 315, 15344, 374]` |
+| 第二次、同引擎、同参数 | `[7436, 30, 2130, 13, 320, 7985, 279, 4396]`（**不同**） |
+| 引擎 `seed` | `0`（`seed_everything(config.seed)` 只在构造时调一次） |
+
+这是本轮最值得记的一条：**不显式写 `temperature=0` 的两次调用不能互相当作回归基线**。RNG 在
+`LLMEngine.__init__` 里播种一次，之后每个 decode step 都继续消耗同一条流，所以「同参数 = 同输出」
+只在贪心（或显式固定 `seed` 且从零开始的引擎）下成立。上面第二次的 `hash_entries=0` 也说明：
+这个 5 token 的 prompt 连一条缓存哈希都没留下（见 E 节）。
+
+#### C. 贪心：同引擎重复与「关缓存的独立引擎」三次完全一致
+
+| 运行 | `token_ids` |
+| --- | --- |
+| 第一次 `temperature=0.0` | `[12095, 13, 576, 6722, 315, 15344, 374, 21718]` |
+| 第二次、同引擎 | 同上 |
+| 第三次、新引擎且 `enable_prefix_caching=False` | 同上 |
+
+文本为 `" Paris. The capital of Italy is Rome"`，`finish_reason="length"`。关缓存的引擎
+`blocks_with_hash=0`（缓存确实没参与），输出仍逐 token 相同——**前缀缓存不改变结果**，这是缓存路径
+可以被信任的前提。
+
+#### D. 前缀缓存在引擎层真的生效：81 token 的 prompt 第二次只 prefill 17 个 token
+
+| 观测 | 结果 |
+| --- | --- |
+| prompt 长度 | `81` token（`"The quick brown fox jumps over the lazy dog. " × 8`） |
+| 块分解 | `3` 块（`ceil(81/32)`） |
+| 首次跑完后的哈希条目 | `2` 条（前两块被写满并登记，最后一块不满不登记） |
+| 带 hash 的块数 | `2` |
+| 用同 token 构造 `Sequence` 调 `can_allocate` | 返回 `2`（可复用两块） |
+| **第二次的实际 prefill token 数** | **`17`**（`81 − 2×32`，见 trace 的 `prefill n_tokens=[17]`） |
+| 两次输出 | token 完全相同（贪心） |
+| 收尾 free 块 | `256`（全部归还；哈希条目保留） |
+
+`trace` 里 `prefill_tokens=[5, 5, 5, 5, 81, 17, 10, 5]` 把整轮 8 次 prefill 都列了出来：中间的 `81`
+是首次长 prompt，紧随其后的 **`17`** 就是命中缓存的第二次——这是「缓存省掉了 64 个 token 的 prefill」
+最直接的证据（不是估算，是引擎自己算出的 `num_scheduled_tokens`）。
+
+#### E. 比一块短的 prompt 永远不建缓存
+
+| 观测 | 结果 |
+| --- | --- |
+| `"The capital of France is"` 的 token 数 | `5` |
+| `kvcache_block_size` | `32` |
+| 跑完后的 `hash_to_block_id` | **空**（0 条） |
+| 块里 `hash != -1` 的数量 | `0` |
+
+原因在 `hash_blocks` 的区间：`start = num_cached_tokens // 32 = 0`、`end = (0+5) // 32 = 0`，
+`start == end` 直接返回。所以「短 prompt 的缓存命中率恒为 0」不是失效，而是**根本没有块被写满**。
+这与 §7.302 的「最后一块永不共享」是同一条规则的两种表现。
+
+#### F. 批量：顺序与每请求长度都保持
+
+| 观测 | 结果 |
+| --- | --- |
+| 输入 | `["The capital of France is", "2 + 2 ="]`，各自 `max_tokens` 6 / 3 |
+| 返回条数 | `2` |
+| `prompt_token_ids` | 与 `tokenizer.encode()` 逐项相同、顺序一致（`first_prompt_is_first_prompt=True`） |
+| 生成 token 数 | `[6, 3]`（各自的 `max_tokens` 生效，不是统一长度） |
+| `finish_reason` | 两个都是 `length` |
+
+#### G. stop 字符串：命中即停，且停止符不回显
+
+| 观测 | 结果 |
+| --- | --- |
+| 参数 | `max_tokens=32`、`stop=["."]`、`temperature=0` |
+| `finish_reason` | `stop`（不是 `length`） |
+| 生成 token 数 | `28`（< 上限 32，说明是 stop 提前结束） |
+| 文本里是否含 `"."` | **否**（停止符被 detokenizer 扣住，不进入 `text`） |
+
+#### H. 准入闸门与 abort：都在进入调度器之前被拒绝
+
+| 场景 | 结果 |
+| --- | --- |
+| 3000 token 的 prompt（`max_model_len=2048`） | `ValueError: prompt has 3000 tokens, max_model_len is 2048`，未入队 |
+| token id `151941`（`vocab_size=151936`） | `ValueError: prompt token id 151941 is outside the model vocabulary [0, 151669)`；注意上界是 **151669**（tokenizer 词表大小），比 embedding 表的 151936 更严 |
+| `add_request` 后立刻 `abort_request` | waiting `1 → 0`、`status=FINISHED`、`finish_reason="abort"`、`is_finished()=True` |
+
+两条闸门都在 `add_request` 里、`Scheduler.add` 之前完成，因此被拒的请求不会占块、也不会污染后续
+`generate()`（这正是 §7.285 里记录的「准入失败要回滚」的另一半：单条请求在入口就已挡住）。
+
+#### I. `trace` 回调：7 个字段、正数表示 prefill、负数表示 decode
+
+| 观测 | 结果 |
+| --- | --- |
+| 字段 | `schedule_ms`、`forward_ms`、`postprocess_ms`、`step_ms`、`is_prefill`、`n_seqs`、`n_tokens` |
+| 整轮步数 | `78` = `8` 次 prefill + `70` 次 decode |
+| prefill 的 `n_tokens` | `[5, 5, 5, 5, 81, 17, 10, 5]`（正数 = 本步处理的 prompt token 数） |
+| decode 的 `n_tokens` | `{-1, -2}`（负数 = 本步生成的 token 数，取负） |
+| 计时字段类型 | 全为 `int`/`float`，非 bool |
+| 单次 prefill 样例 | `schedule 0.019 ms` / `forward 84.5 ms` / `postprocess 0.029 ms` / `step 84.6 ms` |
+
+CPU 上 `forward` 占了 `step` 的 99.9%，`schedule` 与 `postprocess` 各在 0.02–0.03 ms 量级——这与
+「Python 侧调度不是瓶颈」的判断一致（本轮不据此提任何性能主张，见 caveats）。
+
+#### J. 收尾账本：块全归还、哈希保留、无抢占
+
+| 观测 | 结果 |
+| --- | --- |
+| `stats()` | waiting 0、running 0、free `256`、usage `0.0`、preemptions `0` |
+| `free + used` | `256 + 0 = 256` |
+| 哈希条目 / 带 hash 的块 | `3` / `3`（长 prompt 的 2 条 + stop 那轮留下 1 条） |
+| freelist 上每块 `ref_count` | 全为 `0` |
+| `is_finished()` | `True` |
+
+#### 本轮发现
+
+1. 真实 0.6B 在 CPU/bf16 上冷加载 `7.122 s`、热加载 `1.553–1.712 s`；`eos` 由 tokenizer 覆盖为 `151645`。
+2. `SamplingParams()` 默认 `temperature=1.0`，`greedy=False`：同引擎、同参数两次 `generate` 输出**不同**（`12095…` vs `7436…`）。
+3. RNG 只在引擎构造时 `seed_everything(0)` 一次，之后按步消耗；不写 `temperature=0` 的两次调用不可互为基线。
+4. `temperature=0` 时同引擎重复、以及关缓存的独立引擎，三次输出逐 token 完全一致。
+5. 关缓存引擎 `blocks_with_hash=0`，说明「输出一致」不是在缓存未生效的前提下侥幸成立。
+6. 81 token prompt → 3 块，首次登记 2 条哈希；第二次 prefill 只处理 **17** 个 token（`81−64`），trace 可见。
+7. 命中缓存的那次 prefill 与首次输出 token 完全相同——前缀缓存不改变贪心结果。
+8. 比 `block_size` 短的 prompt（5 token）跑完 `hash_to_block_id` 为空、0 块带 hash：`hash_blocks` 的 `start==end`。
+9. 批量 2 个 prompt：顺序保持、`prompt_token_ids` 与 `tokenizer.encode` 一致、各自 `max_tokens`（6/3）独立生效。
+10. `stop=["."]` 在 28 token 处提前结束，`finish_reason="stop"`，停止符不进入 `text`。
+11. 3000 token prompt 在 `add_request` 抛 `ValueError`，未入队、未占块。
+12. 越界 token id 的上界是 **151669**（tokenizer 词表），严于 embedding 表的 `151936`。
+13. `abort_request` 对未 step 的请求即刻生效：waiting 归零、`finish_reason="abort"`、`is_finished()=True`。
+14. trace 回调 7 字段形状稳定：prefill `n_tokens` 为正、decode 为负；`forward` 占 `step` 的 99.9%，`schedule`/`postprocess` 在 0.02–0.03 ms 量级。
+15. 全部跑完后块全归还（free=256）、`ref_count` 全 0、哈希保留 3 条、`preemptions=0`。
+
+#### caveats
+
+- 本轮**没有跑门禁**，上面所有时间数字（加载、`forward_ms`、`step_ms`）都是单次墙钟，不是基准，
+  不可与 B8 或 `perf_index` 比较；
+- 只测 `Qwen3-0.6B` 一个模型、`cpu`/`bf16` 一个后端、门禁几何一套参数；其他模型/后端未覆盖；
+- 温度 1.0 的「两次输出不同」是**预期行为**而非缺陷，本轮只记录它足以让「同参数重跑」成为无效基线；
+- B 节的两次采样恰好都没有命中缓存（`hash_entries=0`），这是 5 token prompt 的必然结果（E 节），不是采样导致；
+- stop 用例只测了 `["."]` 一个停止符与一段文本；多停止符、跨 token 边界的停止符未覆盖；
+- 越界 id 的观测只测了一个值（`vocab_size+5`），负 id 与「在 151669–151936 之间的 id」未逐一验证；
+- `trace` 的 `forward_ms` 是 CPU 上单次前向，受线程数与调度影响，只能当量级看；
+- release-safety 文档记录：本轮无 perf 变量、未改代码，`perf_index` 不适用；B8 沿用上次公开中位数；
+- 探针与数据：`/data/home/lucasbai/dsh_output/030129/generate_integration/generate_probe.py`、`generate_probe.json`（15 条观测）。
