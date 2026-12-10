@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T13:20:44+0800",
+ "generated_at": "2026-12-10T13:44:01+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "3fbba3ce",
-  "head_subject": "publish cycle 125731 (§7.271 sequence state invariants)"
+  "head_sha": "306344a5",
+  "head_subject": "publish cycle 132216 (§7.272 context lifecycle)"
  },
  "summary": {
-  "cycles": 1101,
+  "cycles": 1102,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13223,6 +13223,18 @@
    "n": 1101,
    "run_id": "125731",
    "created_at": "2026-12-10T13:00:51+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1102,
+   "run_id": "132216",
+   "created_at": "2026-12-10T13:23:52+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -17439,3 +17439,152 @@ caveats:
 - decode 形状 pickle 的"token 内容为空"是否会影响 `plan_kv_mirror`（`model_runner.py:396-433`
   里用 `len(seq)`/`seq.seq_id`）没有实测，本轮只记录了属性层面的缺失；
 - release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
+### 7.272 模块级 `Context` 的生命周期实测：`set_context` 是换对象不是改对象、张量只存引用不拷贝、`reset_context()` 不在 `finally` 里、两个线程 400/800 次跨读
+
+§7.271 走到了 `Sequence` 的序列化边界，本轮补上它旁边那颗"每步发布一次"的全局：
+`mini_vllm/utils/context.py` 的 `_CONTEXT`。注意力层与 lm head 都不接收元数据参数
+（`attention.py:387`、`embed_head.py:65` 各自 `get_context()`），所以一个 step 的批布局
+（`cu_seqlens_q`/`slot_mapping`/`context_lens`/`block_tables`/mirror 索引）只能靠这颗全局传递。
+本轮只做 `set_context`/`get_context`/`reset_context` 与多线程/异常路径的构造实验，不开引擎、
+不跑模型、不碰 CUDA。
+证据在 `/data/home/lucasbai/dsh_output/132216/context/context_probe.py` 与同目录的 `context_probe.json`；
+本轮无 perf 变量、不跑门禁、不改代码。
+
+| A. 生命周期：`reset_context()` 建默认值，`set_context()` 换一个新对象 | 结果 |
+| --- | --- |
+| reset 之后 | `is_prefill=False`、`max_seqlen_q/k=0`、六个张量字段全 `None`、`decode_memo=None` |
+| `get_context() is get_context()` | `True`（同一对象，直到有人 set/reset） |
+| `before = get_context(); set_context(...); after = get_context()` | `before is after` 为 **`False`**（换对象），`before` 仍是默认值 |
+| 新对象 | `is_prefill=True`、`cu_seqlens_q=[0,2]`、`slot_mapping=[3,4]`、未传的字段仍 `None`（不会继承上一步） |
+| 再 `set_context(False, slot_mapping=[1])` | 上一步的 `cu_seqlens_q`/`max_seqlen_*` 全部消失（重建，不残留） |
+
+| B. 张量字段只存引用，不拷贝 | 结果 |
+| --- | --- |
+| `set_context(False, slot_mapping=slot)` 后 `slot.fill_(99)` | `get_context().slot_mapping` 变成 `[99, 99]` |
+| 同上，`lens.add_(7)` | `context.context_lens` 变成 `[12]` |
+| `get_context().slot_mapping is slot` | `True` |
+| 下一次 `set_context` 之后 | 旧张量不再被引用（只在新对象里存在） |
+
+| C. `set_context` 不校验任何字段 | 结果 |
+| --- | --- |
+| `set_context("yes")` | 接受，`is_prefill="yes"`（字符串，真值为真 → 走 prefill 分支） |
+| `set_context(1, max_seqlen_q=-7, max_seqlen_k=10**6)` | 接受，负长度与百万长度原样保存 |
+| `set_context(False, slot_mapping=torch.zeros(2, dtype=torch.float64))` | 接受，`float64` 原样保存 |
+| `set_context(False, cu_seqlens_q="not a tensor")` | 接受，字段里就是字符串 `'not a tensor'` |
+| `set_context(False, None, None, 0, 0, slot, block_tables_tensor)` | **不报错**：`block_tables` 被存进第 7 个位置参数 `context_lens`，真正的 `block_tables` 是 `None` |
+
+| D. `decode_memo`：注释说"随 step 消亡"，实际只在 `set_context` 被调用时才消亡 | 结果 |
+| --- | --- |
+| 默认 `decode_memo` | `None` |
+| `get_context().decode_memo = {"slots_nonneg": True}` 后再 `get_context()` | 仍是 `{"slots_nonneg": True}`（挂在模块级单例上，不自己消失） |
+| `set_context(...)` 之后 | `decode_memo` 回到 `None` |
+| 再写入 memo 后 `reset_context()` | `None` |
+| `Context(decode_memo={"x": 1})`（直接构造） | 接受（dataclass 字段有默认值，位置/关键字都可以） |
+| `setattr(Context(), "bogus", 1)` | `AttributeError`（`@dataclass(slots=True)`） |
+
+| E. 进程内两个"引擎"与两个线程看到的是同一颗全局 | 结果 |
+| --- | --- |
+| A 发布 `slot_mapping=[10]`，取 `a_view`，B 发布 `[20]` | `a_view.slot_mapping=[10]`（快照保住），`get_context()` 是 `[20]`，`a_view is get_context()` 为 `False` |
+| 两个线程各发自己的 `slot_mapping` 再 barrier、互读 400 轮 | 800 次读取里 **400 次读到对方的值**（`cross_reads=400`，如 `["B", 0]`） |
+| 交错期间有没有锁/版本号 | 没有——`set_context` 只是一次赋值，`get_context` 只是读引用 |
+
+| F. 异常路径 | 结果 |
+| --- | --- |
+| `set_context(...)` 之后 `raise RuntimeError`，不调 reset | 异常抛出后 `get_context()` 仍是这一步的 `slot_mapping=[7]`、`context_lens=[3]` |
+| 手动 `reset_context()` | 回到全 `None` |
+
+**第一条：`set_context` 是"换对象"而不是"改对象"，这一条同时解释了 reset 的实现与"forward 期间不会被中途发布打断"。**
+A 表第二、三行：`set_context` 里是 `global _CONTEXT` 再赋一个新 `Context(...)`（`context.py:64-77`），
+所以保存旧引用的读者看到的是**旧快照**；`reset_context()` 同样只是换回默认对象（`context.py:80-81`）。
+`attention.py:387` 与 `embed_head.py:65` 都在 `forward` 开头取一次 `context = get_context()`，
+于是一次 forward 内部的三处读取用的是同一个对象——即使另一个线程在 forward 中途发布新批，
+这次 forward 也不会读到半新半旧的布局。这是这套设计**好**的一面：更新粒度为对象，
+读者拿到的是不可变快照（字段虽然可变，但引擎侧没人原地改）。
+
+**第二条：张量字段只存引用，调用方原地改 buffer 会直接穿透到 context。**
+B 表：`slot.fill_(99)` 之后 context 里就是 `[99, 99]`，`is` 比较为真。今天安全是因为
+`prepare_prefill`/`prepare_decode` 每步都用 `self._to_device(...)` 新建张量
+（`model_runner.py:512-517`、`:543-548`），发布之后没有人再去写这些新张量。
+唯一"发布之后还要写"的地方是 CUDA graph 路径：`capture_cudagraph` 把 `graph_vars` 的切片
+发布进去（`model_runner.py:790-795`），而 `run_model` 在每次 replay 前会
+`graph_vars["slot_mapping"].fill_(-1)` 再覆盖（`:686-687`）——也就是说 context 里那份
+`slot_mapping` 与 `graph_vars` 是同一块内存，只是 replay 前会被重新填好，所以结果仍然正确。
+这台机器 `enforce_eager=True`、没有 CUDA，这条路径不可达；记录它是为了说明"别名"不是纯粹
+的理论问题：任何"发布后再写同一个缓冲区"的改动都会静默改变已发布的布局。
+
+**第三条：`set_context` 十个参数零校验，`is_prefill` 可以是字符串、长度可以是负数。**
+C 表前四行：`is_prefill="yes"` 存进去就是 `"yes"`，而消费点是真值判断
+（`embed_head.py:65` 的 `if context.is_prefill`、`attention.py` 的分支），所以字符串会被当成
+prefill；`max_seqlen_q=-7` 与 `max_seqlen_k=10**6` 原样保存，它们会被传进 varlen 注意力；
+`slot_mapping` 传 `float64` 张量也接受，而索引运算要求整型；`cu_seqlens_q="not a tensor"`
+也接受，第一次 `context.cu_seqlens_q[1:]` 才会 `TypeError`。这些错误的共同点是
+**报错点离写入点很远**：写错的人看到的是注意力 kernel 里的 shape/dtype 报错，而栈里没有
+`set_context` 这一帧。考虑到 `set_context` 只被 `model_runner` 的两处调用，风险是低的；
+但它是 public 函数，测试与未来的后端会直接调。
+
+**第四条：位置参数与关键字参数混用，第 7 位是 `context_lens` 而不是 `block_tables`，传错不报错。**
+C 表最后一行：`set_context(False, None, None, 0, 0, slot, block_tables_tensor)` 把
+`block_tables` 放到了第 7 个位置，结果被存进 `context_lens`（`[[0,1]]`，dtype 也对），
+`block_tables` 还是 `None`——没有异常、没有日志。签名是
+`(is_prefill, cu_seqlens_q, cu_seqlens_k, max_seqlen_q, max_seqlen_k, slot_mapping,
+context_lens, block_tables, mirror_index, mirror_rows)`（`context.py:52-63`），
+而调用处两种风格都有：prefill 是位置传参（`model_runner.py:518-528`，第 7 位显式传 `None`
+表示"没有 context_lens"），decode 全用关键字（`:552-560`）。prefill 那行之所以还能读，
+是因为它给第 7 位写了 `None`；一旦有人图省事删掉那个 `None` 并顺手把 `block_tables` 往前挪，
+就会踩到本行。
+
+**第五条：`reset_context()` 不在 `finally` 里，`run()` 抛异常时上一个 step 的布局留在全局。**
+F 表：`set_context` 之后抛 `RuntimeError`，`get_context()` 仍然是那一步的 `slot_mapping=[7]`、
+`context_lens=[3]`。`ModelRunner.run()` 里 `reset_context()` 是最后一条普通语句
+（`model_runner.py:767`），没有 `try/finally`；`capture_cudagraph` 那条路径同样是顺序语句
+（`:803`）。单请求失败不会杀进程（HTTP 层捕获后继续服务），所以下一次 `step()` 之前，
+任何 `get_context()` 的读者看到的都是**失败那一步**的布局。实际影响被两层挡住：
+（1）下一个 step 的 `prepare_prefill`/`prepare_decode` 会先发布新对象；
+（2）那次 forward 之前没人读 context。真正的窗口是"异常被捕获后、下一个 step 的 prepare 之前"
+有代码读 context（例如诊断/日志/另一个引擎的层调用），这时拿到的是脏数据；
+以及 `_step_memo` 里的 memo 会跟着这个对象一起留着。
+
+**第六条：`decode_memo` 的"step-scoped"只在 `set_context` 真的被调用时成立，模块级单例上的 memo 会一直留着。**
+D 表第二行：`get_context().decode_memo = {...}` 之后下一次 `get_context()` 还是同一个对象、
+还是那个 dict；`attention._step_memo`（`attention.py:237-250`）正是这么写的：
+`memo = getattr(context, "decode_memo", None)`，为空就建一个并 `context.decode_memo = memo`。
+于是"每步重建"只在每步都 `set_context` 时成立；单元测试里直接调注意力层（不起 `ModelRunner`）
+时，memo 会挂在 import 时创建的 `_CONTEXT` 上，跨测试用例存活。注释写的是
+"A fresh Context is built by every set_context() call, so the memo is step-scoped by construction
+and cannot leak across steps"（`context.py:38-42`）——句子是对的，但"by construction"依赖
+调用方每步都调用 `set_context`；`_step_memo` 自己也留了后路（拿不到 dict 的鸭子类型上下文
+用一次性 dict），说明作者知道有不走 `set_context` 的读者。`set_context` 不接受 `decode_memo`
+参数（签名里没有），所以正常路径上每步必为 `None`（D 表第三行），这一条是"直接调层"的边界。
+
+**第七条：进程内只有一个 `Context`，两个引擎是最后一写者赢；引擎侧的"单线程"约束挡住了这一点，但注释没写。**
+E 表第一行：A 发布 `[10]`、B 发布 `[20]` 之后，全局是 `[20]`，A 的旧引用还停在 `[10]`。
+`LLMEngine` 的 docstring 写得很清楚："The engine is intentionally not thread safe: exactly one
+thread may call step/add_request. The async server wrapper enforces that by owning a dedicated
+engine thread."（`llm_engine.py:25-27`）。所以"两个引擎同进程"是契约外用法；
+但 `context.py` 的模块 docstring 只说"the scheduler step publishes the batch layout here"，
+没写"每进程只允许一个引擎"。§7.251 之后的 k7 提案（`context-singleton-cross-engine-k7`）
+被反复驳回，驳回理由是"这是契约外用法、不是性能变量"；本轮补上了它的**实测形态**：
+不是"配置串味"，而是"最后一次 `set_context` 生效"，且任何在两步之间 `get_context()` 的读者
+拿到的是别人的布局（E 表第二行的 400/800 就是它的定量版本）。
+
+**第八条：跨线程实测 400/800 次读到对方的值——没有同步，也没有版本号。**
+E 表第二行：两个线程各自 `set_context`、barrier、互读 400 轮，800 次读取里正好 400 次读到
+另一个线程的值（barrier 保证了发布已发生，所以这是"读到别人的"而不是"读到旧的"）。
+这不是 bug（引擎契约是单线程），但它把"Context 是进程级可变全局"这件事从猜测变成数字：
+只要有人在同一个进程里并发跑两个 `ModelRunner`（例如 `AsyncEngine` 的引擎线程 + 一个
+直接调层的探针），布局就会互相覆盖，而且是**静默**的——`slot_mapping` 是合法的 int32 张量，
+不会触发任何断言。
+
+caveats:
+
+- 只做 `set_context`/`get_context`/`reset_context` 与线程/异常实验，**没有起引擎、没有跑模型**，
+  所以"脏 context 会让下一次 forward 读错布局"是按消费点（`attention.py:387`、`embed_head.py:65`）
+  推断的，没有实测错误输出；
+- E 表的 400/800 是 barrier 强制交错的结果，用来证明"没有同步"，**不代表真实并发下的频率**；
+  真实频率取决于两个引擎的 step 是否重叠，本轮没有测；
+- 第二条的 CUDA graph 别名（`graph_vars` 与 context 共享内存）只按代码推断，本机
+  `enforce_eager=True` 且无 CUDA，两处路径（`model_runner.py:686-687`、`:790-795`）都不可达；
+- 第五条"异常后 context 仍发布"是直接实验（F 表），但"上层捕获异常后继续服务"这条链路
+  没有端到端验证（`AsyncEngine` 的异常处理未读）；
+- 没有测 `_step_memo` 在真实 attention 里省下多少时间（那是性能问题，本轮不构建 perf 变量）；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
