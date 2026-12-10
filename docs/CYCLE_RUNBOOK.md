@@ -23495,3 +23495,195 @@ for other in self.blocks:                      # 256 次
 - P/Q 节的块数是**模拟调度顺序**（每案例先整体分配、再整体释放）得到的，真实调度器里请求会交错到达；
   62/10 这两个数字对「一轮三个案例」的顺序敏感，不能当并发混合负载的常数；
 - P 节的 111,104 页只是分配器侧的页数上界；这些页是否真的缺页、每次缺页多少微秒，本轮**没有**测。
+
+### 7.308 RoPE 表的**补集**：20 MiB 常驻、单例共享、索引边界与门禁死分支，以及 §7.307 O 节分母订正
+
+§7.278 与 §7.299 已经写过 `layers/rotary_embedding.py` 的**形状/半分裂布局/越界/`lru_cache`**，
+所以本轮不重复那两块。本轮补的是它们没量的那一半：这张表**占多大、被谁共享、在门禁上到底跑不跑、
+跑起来多少钱**，以及一条**只能靠算术推出的尺寸缺陷**（按 HF 字段开表而不是按 `max_model_len`）。
+同时本轮必须订正上一节 §7.307 O 节的一个**分母错误**（见 F 节），因为 runbook 是 append-only。
+
+两条测量口径要先说清楚，否则数字不可比：
+
+- TL 自己的探针在 **16 torch 线程**下跑（默认），而**引擎/门禁固定 8 线程**
+  （`run_gate.py` 的 `--threads 8`、`bench_gate.py` 的 `torch.set_num_threads`）。
+  E 节同时给出 8 线程（w1）与 16 线程（TL）两组数，**只能各自比比值，不能混用绝对值**；
+- 门禁**没有跑**。本节的微秒是**同进程内中位数**，loadavg 2.1–12.9 的合租 32 核机器上，
+  绝对值不可移植，只有交错比值可用。`perf_index` 记 0.0000，这是记录不是主张。
+（TL 探针 `rope_probe.py`/`rope_share.py` 共 44 条观测；w1 独立探针 8 个文件 128 条观测，
+两者在 20 MiB / 半分裂 / `lru_cache` 单例 / 越界行为上互相独立复现。）
+
+#### A. 几何：`(40960, 1, 128)` fp32 = 20.0 MiB，是 KV 池的 **1.116%**
+
+| 观测 | 结果 |
+| --- | --- |
+| `cos_sin_cache.shape` | `(40960, 1, 128)` |
+| dtype | `torch.float32`（与模型 dtype **无关**） |
+| 元素数 | `5,242,880` |
+| 字节数 | `20,971,520 B` = `20.0 MiB` |
+| 门禁 KV 池（fp32 `[2,28,256,32,8,128]`） | `1,879,048,192 B` = `1.75 GiB` |
+| **占比** | `1.116071%`（约每 89.6 份池子 1 份表） |
+| `state_dict()` 是否含此表 | 否（`register_buffer(..., persistent=False)`） |
+| 构造后的常驻 RSS 增量 | `21.0 MiB`（w1，`VmHWM` 峰值 **49.52 MiB**） |
+
+构造期峰值远大于常驻：`freqs` 10.5 MB + `cos` 10.5 MB + `sin` 10.5 MB + `cat` 出来的 21 MB
+**同时存活**，所以峰值 ~49.5 MiB、稳态 21 MiB。这是一次性开销（引擎构造期，在门禁计时之外），
+但它是**常驻**的：表跟着 `RotaryEmbedding` 模块活到引擎销毁。
+
+#### B. 一个只能靠算术看出来的尺寸缺陷：按 HF 字段开表，不按 `max_model_len`
+
+| 事实 | 代码位置 |
+| --- | --- |
+| `max_position` 取自 `config.max_position_embeddings` | `models/qwen3.py:106` → `:56` → `:59` |
+| 该字段来自 `AutoConfig`（HF config） | `config.py:75` |
+| `max_model_len` 被 clamp 到同一个 HF 上界 | `config.py:77-81` |
+| **没有**任何地方把 `max_model_len` 传进 `get_rope` | `grep` 全仓唯一调用点 `qwen3.py:56` |
+
+Qwen3-0.6B 的 `max_position_embeddings = 40960`，门禁 `max_model_len = 2048`：
+
+| 量 | 值 |
+| --- | --- |
+| 实际需要行数 | `2048` → `1,048,576 B` = `1.0 MiB` |
+| 实际开出 | `40960` 行 → `20.0 MiB` |
+| **永不使用的行** | `38,912` 行 = `19,922,944 B` = **`19.9 MB`** |
+| 倍数 | `20x` |
+
+所以「表比门禁窗口大 20 倍」是**确定的**，不是估计。它**不是** perf 变量：省的是一次性
+构造期的 19.9 MB 常驻内存，`perf_index` 的三个比值一个都不会动（门禁是时间门禁，不是内存门禁）。
+如实记账：这是**内存/容量**面的缺陷，登记在案，等有一条内存门禁时才可判定。
+
+#### C. 单例共享：28 层共用**一个**对象、**一块**显存；没有 `lru_cache` 就是 560 MiB
+
+`get_rope` 是 `@lru_cache(maxsize=8)`。共享性用**tiny Qwen3**（改层数）直接证明：
+
+| 层数 | 不同 rope 对象数 | 不同 buffer 数 | `data_ptr` 是否相同 | `cache_info` |
+| --- | --- | --- | --- | --- |
+| 2 | `1` | `1` | 是 | `hits=1, misses=1` |
+| 4 | `1` | `1` | 是 | `hits=4, misses=0` |
+
+关键算术前置：如果**没有**这个 `lru_cache`，28 层各自建表 = `28 × 20 MiB` = **`560 MiB`**，
+是 1.75 GiB KV 池的 **30%**。也就是说这条缓存不是一个微优化，而是 0.6B 在 1.75 GiB 池子上
+**能不能起得来**的分界。反过来说：它的失效代价也很大——
+
+| 观测 | 值 |
+| --- | --- |
+| 命中（同参数） | `2.98 µs` |
+| 9 个不同 key 之后 `currsize` | `8`，最老的一条被逐出 |
+| 逐出后重建同一 key | `4.4–7.0 ms`（≈ 命中的 **1600x**，冷建 `10.5–17.6 ms`） |
+| 逐出顺序 | LRU，不是 FIFO（被 touch 过的 k1 存活，k2 被逐出） |
+
+门禁上只有**一个** `get_rope` key（单模型、单 `head_dim`、单 `max_position`），所以 8 槽位
+**永远不逐出**；逐出只有在同进程换模型/换 `max_position` 时才可能。这条记为「安全余量而非风险」。
+
+#### D. 索引与 dtype 的边界：门禁上哪些分支是**死的**
+
+| 输入 | 行为 |
+| --- | --- |
+| `positions=[0]` / `[40959]` | 正常 |
+| `positions=[40960]` | `IndexError: index 40960 is out of bounds for dimension 0 with size 40960` |
+| `positions=[-1]` | **静默**回绕到最后一行（与 `40959` 逐位相同，与 0 不同），无异常、无 clamp |
+| `positions` 2-D `(4,1)` 或 `(2,2)` | 静默广播出多余维度（`(4,4,2,8)` / `(2,2,2,8)`），或 `RuntimeError` |
+| 0-dim 标量 `positions` | **静默**把一次旋转应用到所有 token |
+| 重复 / 乱序 positions | 正常（逐行 gather，不要求有序） |
+| float / bool positions | `IndexError` |
+
+dtype 路径（`apply_rotary_emb` 里 `x if x.dtype is _f32 else x.float()`）：
+
+| 观测 | 值 |
+| --- | --- |
+| fp32 vs float64 参考 | `max_abs 2.14e-7`（w1 独立复现 `2.45e-7`，~1 eps） |
+| bf16 vs float64 参考 | `max_abs 0.0154`（w1：`0.0145`；**31.4% 的元素**差 1 个 bf16 ulp） |
+| fp16 vs float64 参考 | `max_abs 0.0021` |
+| float64 输入 | 被 `x.float()` **降级到 fp32** 计算，输出只带 fp32 精度 |
+| 模长保持（fp32） | 相对偏差 `1.66e-7` ≈ `0.76 eps` |
+
+门禁 dtype 恒为 `float32`（`bench_gate.py:222`），所以 `x.float()` 与 `out.to(dtype)` 两行在门禁上
+**不会被走到**：这是**死分支**。bf16 的 31.4% 一位误差也不是缺陷——它比原生 bf16 计算更准
+（fp32 中间量保住了表精度），只是**不是**「真实值的正确舍入 bf16」。这条只影响非门禁部署。
+
+#### E. 成本：一次前向 28 次、每次 2 个 `apply`，`chunk+cat` 约等于 9 个 elementwise 的价
+
+| 观测（同进程中位数） | 8 线程（w1） | 16 线程（TL） |
+| --- | --- | --- |
+| prefill 512 的 rope（单层一次 forward） | `846.9 µs` | `676.45 µs`（其中 `apply` 仅 `350.06 µs`） |
+| decode b8 | `91.72 µs` | `83.51 µs` |
+| decode b1 | `67.22 µs` | `81.99 µs` |
+| 折 28 层：prefill 512 | `23.7 ms` | `19.17 ms` |
+| 相对「一次 elementwise pass」的倍数 | `9.42x` / `8.95x` / `8.78x` | — |
+| 每层 `module.forward` 次数 / `apply_rotary_emb` 次数 | `28` / `56` per model forward | 同 |
+
+`9x` 这个倍数说明的是**派发+分配**成本（`_chunk`/`_cat` 各分配一次），不是「门禁上有 9 倍可捡」：
+把 `chunk+cat` 改成切片写回也只是这 9 倍里的一部分，而 rope 在整个 prefill 里只有 `19–24 ms`
+（上一轮把非 GEMM 逐项列清后，prefill 的可归因非 GEMM 总量是 `220 ms`）。**这就是为什么它是文档记录**。
+
+门禁可达性（静态链 + tiny 模型计数，不是跑门禁）：`bench_gate.py:218-230 → LLMEngine.generate →
+ModelRunner.run_model → Qwen3Model.forward → Qwen3Attention.forward:82 → rotary_emb.forward`，
+28 层 prefill+decode **都走**。门禁上的**死分支**清单：
+
+1. `x.float()` / `out.to(dtype)`（dtype 恒 fp32）；2. 负 positions；3. `positions >= 40960`；
+4. 2-D / 标量 positions；5. float/bool positions；6. 整型输入截断；7. 部分旋转的 `assert`；
+8. 奇数 `head_size` 的加宽；9. `lru_cache` 逐出（单 key）；10. `torch.compile`
+（`enforce_eager=True` 且无 CUDA → `compile_enabled()` 恒 `False`，装饰器是恒等）。
+
+一条与文档有关的新事实：在 **transformers 5.17.0** 上 `config.rope_theta` **已不存在**
+（搬进 `rope_scaling`/`rope_parameters`），所以 `qwen3.py` 实际用的是**字面量 `1e6` 兜底**；
+对 Qwen3-0.6B 数值上正确（`rope_theta` 就是 1e6），但「从 config 读 `rope_theta`」这条路径**已经死了**。
+换一个 `rope_theta ≠ 1e6` 的 checkpoint 会**静默用错 base**——这是下一周期值得单独验的候选。
+
+#### F. 订正：§7.307 O 节把 **b1 step** 的分母写成了 **prefill_512 ttft**
+
+§7.307 O 节（表 O、`诚实上界` 段、第 14 条）三处写「`184.08 µs` = prefill_512 ttft 的 `0.29%`」。
+用本节同一批数字复算：
+
+| 表达式 | 结果 |
+| --- | --- |
+| `184.08 µs / 876.6 ms` | `0.021%` ← **正确**（prefill_512 ttft） |
+| `184.08 µs / 63.4455 ms` | `0.2901%` ← §7.307 写的就是这个数，分母是 **b1 step** |
+| `5.24 µs / 876.6 ms` | `0.0006%` ← §7.307 写成 `0.006%`（差 10 倍） |
+| `709.97 µs / 63.4455 ms` | `1.119%`（§7.307 的 `1.1%`，这条分母是对的） |
+
+因此：
+
+- 表 O 第 1 行的 `0.29%` → **`0.021%`**；`诚实上界` 段与第 14 条同改；
+- 表 O 第 2/3 行的 `0.006%` → **`0.0006%`**；
+- 由 `0.29%` 推出的「抹掉也只有 `1.001` 量级」→ 实际约 **`1.0002` 量级**。
+
+结论**不变且更强**：`_handoff_hash` 在门禁上根本没有 hashed 路径（`--no-prefix-cache`），
+即使按虚高的 `0.29%` 算也离 `1.03` 差两个数量级。这条订正只改三段散文里的 6 个字符，
+不改任何代码、不改任何 `perf_index`、不改任何已发布产物；写在这里是因为 runbook 只追加。
+
+#### 找到的（按可验证性排序）
+
+1. 表 `(40960,1,128)` fp32 = **20.0 MiB**，占 1.75 GiB 门禁 KV 池的 **1.116%**，常驻。
+2. **尺寸缺陷（内存面）**：按 HF `max_position_embeddings` 开表而不是 `max_model_len`，
+   门禁下 38,912 行永不使用 = **19.9 MB** 常驻浪费（20x）；不是 perf 变量。
+3. **单例共享是硬需求**：28 层共用 1 个对象/1 块 buffer（tiny 模型 `data_ptr` 相同）；
+   若无 `lru_cache` 就是 `560 MiB` = 池子的 **30%**。
+4. `lru_cache` 单 key 永不逐出；逐出后重建 `4.4–7.0 ms` vs 命中 `2.98 µs`（**1600x**），LRU 非 FIFO。
+5. 构造期峰值 `49.52 MiB`（freqs/cos/sin/cat 同时存活）> 稳态 `21 MiB`。
+6. 索引边界：`40960` 抛 `IndexError`；**`-1` 静默回绕**；2-D/标量 positions **静默广播**。
+7. dtype：门禁 fp32 走快路径，`.float()` 是**死分支**；bf16 有 **31.4%** 元素 1 ulp 的双重舍入；
+   float64 输入被静默降到 fp32。
+8. 成本：prefill 512 单层 `676–847 µs`（8/16 线程），折 28 层 `19–24 ms`，约 `9x` 一个 elementwise pass；
+   门禁上 rope **确实执行**，但**没有**可换的 1.03。
+9. transformers **5.17.0** 上 `config.rope_theta` 已不存在，实际走字面量 `1e6` 兜底；
+   换非 1e6 的 checkpoint 会**静默用错 base**（下一周期候选）。
+10. 10 条门禁死分支已逐条枚举；`compile_enabled()` 恒 `False`，`maybe_compile` 是恒等。
+11. §7.307 O 节三处分母错误已订正（`0.29%→0.021%`、`0.006%→0.0006%`、`1.001→~1.0002`）。
+
+#### caveats
+
+- 本轮**没有跑门禁**，`perf_index` 记 `0.0000` 是因为 rope 在门禁上虽**执行**但只有内存面缺陷、
+  时间面没有够 1.03 的变量，**不是**「跑了没提升」；B8 沿用上次公开中位数 `78.76 tok/s`，未重测；
+- TL 探针是 **16 torch 线程**、引擎是 **8 线程**，E 节两组绝对微秒**不可互换**，只能各自比比值；
+- 微秒/毫秒都是同进程内中位数（`n=7–60`），loadavg `2.1–12.9`，与 `876.6 ms`/`63.4455 ms`
+  的百分比只是**量级上界**，不能当 `perf_index` 预测；
+- 「门禁执行 rope」是**静态调用链 + tiny 模型计数**得出的，不是跑门禁得出的；
+- 没有跑完整的 Qwen3-0.6B 前向（1.5 GB 权重），28 层折算是 `28 × 单层` 的乘法，不含层间干扰；
+- bf16/fp16 误差是单次固定种子的取样，不是精度研究；
+- F 节的订正只覆盖**§7.307 O 节**这段散文；表 O 的微秒本身（184.08/5.24/5.48）w1 已独立复现
+  （188.25/5.63/6.13 µs），**只有分母错**，值没错；
+- release-safety 文档记录：本轮无 perf 变量、未改代码，`perf_index` 不适用；B8 沿用 `78.76 tok/s`；
+- 探针与数据：`/data/home/lucasbai/dsh_output/052424/rope_tl/rope_probe.py`、`rope_probe.json`
+  （35 条观测）、`rope_share.py`、`rope_share.json`（9 条观测）；
+  w1 独立探针 `/data/home/lucasbai/dsh_output/052424/rope/`（8 个文件、128 条观测）。
