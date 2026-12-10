@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T17:49:57+0800",
+ "generated_at": "2026-12-10T18:12:19+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "efe43093",
-  "head_subject": "publish: cycle 172739 (rejected, no_gate) — §7.280 attention.py paged KV view, -1 slot semantics, mirror contract, decode memo"
+  "head_sha": "b22adda7",
+  "head_subject": "publish: cycle 175129 (rejected, no_gate) — §7.281 sampler.py sampling contracts"
  },
  "summary": {
-  "cycles": 1110,
+  "cycles": 1111,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13331,6 +13331,18 @@
    "n": 1110,
    "run_id": "172739",
    "created_at": "2026-12-10T17:30:11+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1111,
+   "run_id": "175129",
+   "created_at": "2026-12-10T17:53:05+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
