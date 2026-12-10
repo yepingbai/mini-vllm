@@ -21918,3 +21918,207 @@ key 的调用方都看到新 dtype。当前 Qwen3 只有一种 RoPE 配置，因
 - 未覆盖 `positions` 为负在真实 `ModelRunner` 路径上是否可能出现（本轮只测函数行为）；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/012620/rope/rope_norm_probe.py`、`rope_norm_probe.json`（28 条观测）。
+### 7.300 `models/qwen3.py` + `models/llama.py` + `models/__init__.py`：模型装配、注册表与「谁来调 `__call__`」
+
+`models/qwen3.py` 176 行（Attention / MLP / DecoderLayer / Model / ForCausalLM）、`models/llama.py` 24 行
+（三个只翻 `use_qk_norm` 开关的子类）、`models/__init__.py` 25 行（注册表 + `get_model_class`），是模型层的最后
+一段未记录代码。本轮用只读探针把装配逻辑跑了一遍（`models_probe.py`，64 条观测，全部是小尺寸模型：
+`hidden=32`、4 头 / 2 KV 头、`head_dim=8`、2 层、vocab 64，不载权重、不构造引擎）。
+
+读这三个文件最容易漏掉的不是某一行数学，而是**两层约定**：装配期（注册表 + config 取值）和运行期
+（谁走 `nn.Module.__call__`、谁走裸 `.forward`、前向需要 `set_context()` 发布什么）。下面按这两层分开记。
+
+#### A. 注册表：一个普通 dict，第一个命中就返回
+
+| 观测 | 结果 |
+| --- | --- |
+| 注册键 | `LlamaForCausalLM` / `MistralForCausalLM` / `Qwen2ForCausalLM` / `Qwen3ForCausalLM`（4 个） |
+| `MODEL_REGISTRY` 类型 | `dict`（模块级、无副本） |
+| `architectures=["Qwen3ForCausalLM"]` | 返回 `Qwen3ForCausalLM` |
+| `architectures=["LlamaForCausalLM","Qwen3ForCausalLM"]` | 返回 `LlamaForCausalLM`——**按列表顺序取第一个能识别的** |
+| `architectures=["UnknownForCausalLM","Qwen2ForCausalLM"]` | 返回 `Qwen2ForCausalLM`（跳过不认识的） |
+| `architectures=[]` / `None` / 无该属性 | `ValueError: unsupported architecture(s) []; supported: [...]`（排序后的键） |
+| 运行时插入 `MODEL_REGISTRY["ProbeForCausalLM"]` | 立刻可命中（`get_model_class` 每次读活字典），删除后长度回到 4 |
+| `architectures="Qwen3ForCausalLM"`（字符串） | `ValueError`，消息里把整个字符串当一个元素打印 |
+
+最后一行是唯一有意思的边界：`get_model_class` 对 `architectures` 直接 `for arch in ...`，所以字符串会被逐**字符**
+遍历。这里没有「把字符串当单元素」的兜底，只是每个字符都不在注册表里，于是整串出现在错误消息里——碰巧读起来
+是对的（`unsupported architecture(s) 'Qwen3ForCausalLM'`），但那是打印了原字符串，不是匹配成功。代价是：如果
+真有人注册了一个单字符架构名（`"Q"`），字符串 `"Qwen3..."` 会命中它。
+
+`ValueError` 消息带 `sorted(MODEL_REGISTRY)`，所以**加一个模型就自动出现在错误消息里**，不需要同步第二份清单。
+
+#### B. 继承与 `use_qk_norm`：三处开关、两层覆盖
+
+| 观测 | 结果 |
+| --- | --- |
+| `LlamaForCausalLM.__mro__[:4]` | `Llama → Qwen3ForCausalLM → Module → object` |
+| `issubclass(Qwen2ForCausalLM, LlamaForCausalLM)` | `True` |
+| `issubclass(MistralForCausalLM, Qwen2ForCausalLM)` | `False`（Mistral 与 Qwen2 是兄弟，都直接继承 Llama） |
+| 类属性 `use_qk_norm` | Qwen3 `True`；Llama / Qwen2 / Mistral 全 `False` |
+| `packed_modules_mapping` | 三个子类与 Qwen3 **同一个对象**（`is` 为真），键 `q_proj/k_proj/v_proj/gate_proj/up_proj` |
+| Qwen3 config 里 `use_qk_norm=False` | 构造出的 attention **没有** `q_norm` |
+| Llama config 里 `use_qk_norm=True` | 构造出的 attention **有** `q_norm` |
+| 无 `q_norm` 时访问 `.q_norm` | `AttributeError: 'Qwen3Attention' object has no attribute 'q_norm'` |
+
+有效值来自 `getattr(config, "use_qk_norm", self.use_qk_norm)`：**config 优先，类属性只是默认**。所以「Llama 不做
+qk-norm」不是硬约束，一个带了 `use_qk_norm=True` 的 Llama config 会静默拿到 Qwen3 的 qk-norm 行为。反向也成立：
+把 Qwen3 的 config 设成 `False` 就退化成 Llama 结构。参数量因此不是常数（见 G 节：18 vs 19）。
+
+`packed_modules_mapping` 是同一个 dict 对象，`load_model` 若改写它会波及所有子类；当前只读。
+
+#### C. Attention 的几何：`head_dim` 用 `or` 取默认
+
+| 观测 | 结果 |
+| --- | --- |
+| `hidden=32, heads=4, kv=2, head_dim=8` | `q_size=32`、`kv_size=16`、`_split_sizes=[32,16,16]`、`scaling=8**-0.5=0.35355` |
+| `qkv_proj.weight` | `[64, 32]`（`(q+k+v)` 行） |
+| `o_proj.weight` | `[32, 32]`（输入 `total_heads*head_dim=32`） |
+| `qkv_bias` | 默认 `None`；`config.attention_bias=True` 时是长度 64 的 bias |
+| `head_dim=None` | 回落到 `hidden//heads = 8` |
+| `head_dim=0` | **也回落到 8**（`head_dim or ...`，0 是 falsy） |
+| `head_dim=1` | 按 1 用（`q_size=4`） |
+| `head_dim=-1` | 构造期 `RuntimeError: Trying to create tensor with negative dimension -8: [-8, 32]` |
+| `hidden=32, heads=5, head_dim=None` | `head_dim=6`、`q_size=30`，`o_proj` 的输入也是 30——**不是 32** |
+
+最后一行是这个文件里唯一「能构造出来但几何不闭合」的组合：`hidden_size // num_heads` 向下取整到 6，于是
+`heads*head_dim=30 < hidden_size=32`，`o_proj` 也跟着只用 30 个输入特征。前向仍然能跑（q/k/v 都是 30 维），
+但**每一层都会丢掉 hidden 的最后 2 维**，并且 `qkv_proj` 的输入是完整的 32——它只是把 32 投影到 30。当前
+Qwen3 的 1024/16=64 整除，所以这条路径只在「config 与 hidden 不匹配」时出现，没有任何断言拦它。
+
+`head_dim=0` 那一行是 `or` 与 `is None` 的差别：写 0 想表达「没有头维度」的人会静默拿到默认值。
+
+#### D. `rope_scaling`：只认 `rope_theta`，`type`/`factor` 全被忽略
+
+| config | 与「无 rope_scaling」的缓存比较 |
+| --- | --- |
+| `{"type":"yarn","factor":4}` | **逐位相同**（`max_abs_diff = 0.0`） |
+| `{"rope_theta":500000.0,"type":"yarn","factor":4}` | 等同于 `rope_theta=500000`（与纯 `rope_theta` 配置逐位相同），与默认差 `1.98` |
+| `[["type","yarn"]]`（非 dict） | 逐位相同（`isinstance(rope_scaling, dict)` 为假，整块跳过） |
+| `None` | 逐位相同 |
+| config 完全没有 `rope_theta` | 用 `1e6`（`getattr(config,"rope_theta",1000000)`），与显式 1e6 差 `1.99` |
+
+`Qwen3Attention` 里只有两行碰 `rope_scaling`：`if isinstance(rope_scaling, dict): rope_theta = rope_scaling.get(...)`。
+也就是说 yarN / linear / dynamic 这类**缩放本身没有实现**，能被读到的只有藏在 dict 里的 `rope_theta`。一个带
+`"type":"yarn","factor":4` 的 config 会静默按未缩放 RoPE 跑——长上下文外推会退化，但不会报错。探针把这一点
+测成了逐位可复现的：yarn 配置和无配置的 `cos_sin_cache` 完全相同。
+
+缓存本身的形状是 `[max_position, 1, head_dim]`（探针的 `[64, 1, 8]`），与 §7.299 的 RoPE 记录一致。
+
+#### E. MLP：`hidden_act` 只接受小写 `silu`
+
+| 观测 | 结果 |
+| --- | --- |
+| `hidden_act="silu"` | `act_fn` 是 `SiluAndMul` |
+| `hidden_act="gelu"` | `AssertionError: unsupported activation: gelu` |
+| `hidden_act="SiLU"` | `AssertionError: unsupported activation: SiLU`（**大小写敏感**） |
+| `gate_up_proj.weight`（hidden 32 / intermediate 64） | `[128, 32]`（gate 与 up 拼在一起） |
+| `down_proj.weight` | `[32, 64]` |
+
+断言在 `__init__` 里且消息带上了实际值，所以「config 拼错」在构造期就会炸，不会跑到第一个 token。
+
+#### F. `tie_word_embeddings`：共享存储、不共享 Parameter
+
+| 观测 | 结果 |
+| --- | --- |
+| `tie_word_embeddings=True` | `lm_head.weight.data_ptr() == embed_tokens.weight.data_ptr()`（**同一块存储**） |
+| 同上 | `lm_head.weight is not model.embed_tokens.weight`（**两个不同的 `Parameter` 对象**） |
+| 同上，对 embed 第 0 行原地写 7.0 | `lm_head.weight[0]` 立刻变成全 7.0 |
+| `state_dict()`（tied） | 两个键 `model.embed_tokens.weight` / `lm_head.weight`，`data_ptr` 相同 |
+| 默认（untied） | 两个 `data_ptr` 不同 |
+| config 缺 `tie_word_embeddings` 属性 | `AttributeError: 'types.SimpleNamespace' object has no attribute 'tie_word_embeddings'` |
+
+第 4 行与第 1 行合起来看：**tied 的 `state_dict()` 里仍然有两个键，指向同一块存储**。`load_state_dict` 会按
+键序把两份权重各写一次到同一块内存上——只要两份值相同（HF checkpoint 里本来就是这样）就没问题，一旦两份
+不同，谁后写谁生效，而且没有任何警告。第 6 行说明这里用的是 `config.tie_word_embeddings` 直接取值（不是
+`getattr(..., False)`）：缺字段是 `AttributeError`，不是静默 untied。
+
+#### G. 前向契约：必须先 `set_context()`，返回 `(hidden, residual)` 二元组
+
+| 观测 | 结果 |
+| --- | --- |
+| 不调 `set_context` 直接 `Qwen3Model.forward` | `AttributeError: 'NoneType' object has no attribute 'tolist'`（来自 `_naive_decode` 的 `context_lens`） |
+| 首个 DecoderLayer 调用 | `residual` 参数是 `None`、传入的 `hidden_states` **就是** embedding 输出那个对象 |
+| 层返回值 | 二元组；返回的 `residual` 是**新存储**（`data_ptr` 不同），`hidden_states` 是张量 |
+| 单序列 3 token 前向 | `hidden [3, 32]`、`compute_logits` 在 prefill 下只保留每序列最后一 token → `[1, 64]` |
+| ragged `(2,1)` 前向 | `hidden [3, 32]`；第 1 序列与单独跑 `(2,)` 的最大差 `0.0`，第 2 序列与单独跑 `(1,)` 的最大差 `0.0` |
+| 两次相同输入 | 逐位相同（`max_abs_diff = 0.0`） |
+| 前向是否改参数 | 18 个参数**一个都没变** |
+| 参数/模块计数（tied=False） | 19 个 `named_parameters`、33 个 `modules`；带 qk-norm |
+| `torch.inference_mode()` 下 | 正常返回 `[1, 32]`，`requires_grad=False` |
+
+第一行是装配层与运行层的接缝：模型对象本身不持有 batch 布局，布局在 `utils/context.py` 的模块级 `Context` 里，
+默认值是**decode**（`is_prefill=False`、`context_lens=None`）。所以「忘了 `set_context`」的表现是一条来自
+`_naive_decode` 的 `NoneType.tolist()`，而不是「缺少上下文」这种能直接读懂的错误。
+
+第五行的两处 `0.0` 是本轮最值得记的正面结果：ragged prefill 里每条序列看到的注意力范围与它单独跑时**逐位相同**，
+没有跨序列泄漏，也没有依赖批内兄弟序列的浮点累加顺序。
+
+#### H. 谁走 `__call__`、谁走裸 `.forward`：hook 的实际覆盖面
+
+探针在 2 层模型上注册了 6 个 hook，跑一次完整的 `Qwen3Model.forward`：
+
+| hook 位置 | 触发次数 |
+| --- | --- |
+| `layers[0]` 的 `forward_pre_hook` | **1** |
+| `layers[0].self_attn` 的 `forward_pre_hook` | **0** |
+| `layers[0].self_attn` 的 `forward_hook` | **0** |
+| `layers[0].self_attn.qkv_proj` 的 `forward_hook` | **0** |
+| `layers[0].mlp` 的 `forward_hook` | **0** |
+| `layers[0].input_layernorm` 的 `forward_hook` | **0** |
+| 直接 `self_attn(positions, x)`（dunder） | `forward_hook` **1** |
+| `compute_logits(...)` | `lm_head` 的 `forward_hook` **1** |
+| `Qwen3ForCausalLM.forward(...)` | `self.model` 的 `forward_hook` **1** |
+
+这张表把「热路径省掉 hook 检查」的代价与边界都测出来了：`Qwen3Attention.forward` 里对 `qkv_proj` / `q_norm` /
+`k_norm` / `rotary_emb` / `attn` / `o_proj` 一律调裸 `.forward`，`Qwen3MLP.forward` 对 `gate_up_proj` / `act_fn` /
+`down_proj` 也一样，`Qwen3DecoderLayer.forward` 对 `self_attn` / `mlp` / `post_attention_layernorm` 也是——所以
+**在层内部注册的 hook 全部不触发**。而 `Qwen3Model.forward` 用的是 `layer(...)`（dunder）、`Qwen3ForCausalLM.forward`
+用的是 `self.model(...)`（dunder）、`Qwen3Model.forward` 末尾的 `self.norm(...)` 也是 dunder，`compute_logits` 用的
+是 `self.lm_head(...)`（dunder）——这些**会**触发。
+
+后果有两面：profiler / activation-hook 工具挂在内层模块上会静默看到 0 次调用；反过来，`self.norm` 走 dunder 是
+刻意的（§7.299 记的 `add_rms_forward` 二元组返回要被 `nn.Module.__call__` 正常转发）。注释里「engine 不注册 hook/
+autocast」是当前事实，不是机制约束——将来谁加一个 `torch.autocast` 或 forward hook 到 `q_proj` 上，热路径不会
+应用它。
+
+#### 本轮发现
+
+1. 注册表是普通 dict，`get_model_class` 按 `architectures` 列表顺序取**第一个**能识别的键，未识别项静默跳过。
+2. 错误消息带 `sorted(MODEL_REGISTRY)`，新增模型不需要同步第二份清单。
+3. `architectures` 为字符串时被逐字符遍历；单字符架构名会让这种输入意外命中。
+4. 空列表 / `None` / 缺属性都归到同一个 `ValueError`，消息一致（`unsupported architecture(s) []`）。
+5. `get_model_class` 每次读活字典，运行时注册立刻生效。
+6. 三个子类只翻 `use_qk_norm` 类属性；Mistral 与 Qwen2 是兄弟，不互为子类。
+7. 有效 `use_qk_norm` 来自 `getattr(config, "use_qk_norm", self.use_qk_norm)`：config 两边都能覆盖类默认。
+8. 无 `q_norm` 时访问属性抛 `AttributeError`（不是返回 `None`）。
+9. `packed_modules_mapping` 四个类共享同一个 dict 对象，5 个键。
+10. `head_dim` 用 `or` 取默认：`None` 与 `0` 都回落，`-1` 在构造期抛 `RuntimeError`。
+11. `hidden=32, heads=5` 时 `head_dim=6`、`q_size=30 < hidden=32`，几何不闭合且无断言（每层丢 2 维）。
+12. `rope_scaling` 只读其中的 `rope_theta`；`type`/`factor` 对缓存**零影响**（逐位相同）。
+13. 非 dict 的 `rope_scaling` 被整块跳过；config 缺 `rope_theta` 时默认 `1e6`。
+14. `hidden_act` 只接受小写 `silu`，其它（包括 `SiLU`）在 `__init__` 抛带值的 `AssertionError`。
+15. tied embedding 共享存储但**不共享 Parameter 对象**，原地写会互相看见。
+16. tied 的 `state_dict()` 仍有两个键指向同一存储；两份值不同时后写者生效且无警告。
+17. 缺 `tie_word_embeddings` 字段是 `AttributeError`，不是默认 untied。
+18. 前向必须先 `set_context()`；默认 `Context` 是 decode 形状，报错来自 `_naive_decode` 的 `NoneType.tolist()`。
+19. 首层 `residual=None`，传入的 `hidden_states` 就是 embedding 输出对象；层返回 `(hidden, residual)` 且 residual 是新存储。
+20. ragged `(2,1)` 批里每条序列的输出与单独跑逐位相同（两处 `max_abs_diff=0.0`）。
+21. prefill 下 `compute_logits` 每序列只留最后一 token（3 token / 2 序列 → `[2, 64]`）。
+22. 相同输入两次前向逐位相同，且前向不改任何参数（18/18 未变）。
+23. 参数/模块计数：19 个参数、33 个模块（含 qk-norm）；`inference_mode` 下正常。
+
+#### caveats
+
+- 探针用小模型（`hidden=32`、2 层、vocab 64），因此「ragged 逐位相同」「确定性」是在这个尺寸与这个 CPU 后端
+  （naive）上测的，没有覆盖 `backend="flash"`（本机无 CUDA，`_flash_forward` 不可达）；
+- 第 G 节的前向都走**预填充**路径（`is_prefill=True`、无 KV cache、`slot_mapping` 连续）；decode 路径、
+  prefix-cache 的 `block_tables` 分支本轮没有在模型层再测（§7.283–§7.289 已覆盖调度/引擎侧）；
+- 「不调 `set_context` 就报错」只测了 `Qwen3Model.forward` 一种入口，没测 `ModelRunner` 里是否还有别的入口；
+- hook 覆盖面测的是 `forward_hook`/`forward_pre_hook`，没有测 backward hook（模型是推理路径）；
+- 未测 `packed_modules_mapping` 被下游 `load_model` 实际使用时的行为（本轮只证明它是共享 dict）；
+- `tie_word_embeddings` 的「两份值不同时后写者生效」是从 `state_dict` 键序推断的，没有构造两份不同权重实测；
+- 第 11 条（`heads=5`）只证明「能构造、几何不闭合」，没有跑前向验证 2 维被丢掉的具体数值路径；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；B8 沿用上次公开中位数；
+- 探针与数据：`/data/home/lucasbai/dsh_output/014917/models/models_probe.py`、`models_probe.json`（64 条观测）。
+

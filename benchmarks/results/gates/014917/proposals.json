@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/models/qwen3.py（176 行）+ models/llama.py（24 行）+ models/__init__.py（25 行）契约二十四条（只读探针：小模型 hidden=32/4 头/2 KV 头/head_dim=8/2 层/vocab 64，不载权重、不构造引擎，64 个观测点）：（1）注册表是普通 dict，4 个键；get_model_class 按 architectures 列表顺序取第一个能识别的键，未识别项静默跳过；（2）空列表/None/缺属性统一抛 ValueError，消息带 sorted(MODEL_REGISTRY)；（3）architectures 为字符串时被逐字符遍历（单字符架构名会意外命中）；get_model_class 每次读活字典，运行时注册立刻生效；（4）三个子类只翻 use_qk_norm 类属性（Llama/Qwen2/Mistral=False、Qwen3=True），Mistral 与 Qwen2 是兄弟；（5）有效值来自 getattr(config,'use_qk_norm',self.use_qk_norm)：config 两边都能覆盖类默认；无 q_norm 时访问抛 AttributeError；（6）packed_modules_mapping 四个类共享同一个 dict 对象，5 个键；（7）head_dim 用 `or` 取默认：None 与 0 都回落，-1 在构造期抛 RuntimeError；（8）hidden=32/heads=5 时 head_dim=6、q_size=30 < hidden=32，几何不闭合且无断言（每层丢 2 维）；（9）rope_scaling 只读其中的 rope_theta，type/factor 对缓存零影响（与无配置逐位相同）；非 dict 整块跳过，缺 rope_theta 默认 1e6；（10）hidden_act 只接受小写 silu，gelu/SiLU 在 __init__ 抛带值的 AssertionError；gate_up [128,32]、down [32,64]；（11）tied embedding 共享存储但不共享 Parameter 对象，原地写会互相看见；state_dict 仍有两个键指向同一存储；（12）缺 tie_word_embeddings 字段抛 AttributeError（不是默认 untied）；（13）前向必须先 set_context()：默认 Context 是 decode 形状，报错来自 _naive_decode 的 NoneType.tolist()；（14）首层 residual=None 且传入的 hidden_states 就是 embedding 输出对象；层返回 (hidden,residual)，residual 是新存储；（15）ragged (2,1) 批里每条序列的输出与单独跑逐位相同（两处 max_abs_diff=0.0）；（16）prefill 下 compute_logits 每序列只留最后一 token（3 token/2 序列 → [2,64]）；（17）相同输入两次前向逐位相同、前向不改任何参数（18/18 未变）；19 个参数、33 个模块；inference_mode 下正常；（18）hook 覆盖面：完整前向里 layers[0].forward_pre_hook 触发 1 次，而 self_attn/qkv_proj/mlp/input_layernorm 的 hook 全部 0 次；（19）直接 self_attn(...) 走 dunder 时 hook 触发 1 次；compute_logits 触发 lm_head hook、CausalLM.forward 触发 model hook；（20）原因是 Attention/MLP/DecoderLayer 内部一律调裸 .forward，而 Model/ForCausalLM 用 dunder 调用；（21）qkv_proj [64,32]、o_proj [32,32]、_split_sizes=[32,16,16]、scaling=8**-0.5；attention_bias 打开时 bias 长度 64；（22）RoPE 缓存形状 [max_position,1,head_dim]=[64,1,8]；（23）ValueError 消息带排序后的键，新增模型不需要同步第二份清单；（24）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "注册表的首个命中语义与活字典读取、config 对 use_qk_norm 的双向覆盖、head_dim 的 `or` 默认与几何不闭合、rope_scaling 只认 rope_theta、tied 权重共享存储、前向对 set_context 的隐式依赖、以及「内层裸 .forward 让 hook 静默失效、外层 dunder 让 hook 生效」的分界（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "models-registry-and-forward-contract"
+  },
+  {
+    "agent": "w2",
+    "claim": "遇到第一个不认识的架构就该报错，而不是跳过继续找",
+    "measured": false,
+    "variable": "静默跳过",
+    "verdict": "refuted",
+    "id": "registry-raise-on-first-miss-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "注册表应在 import 时拷贝一份，避免运行时被改",
+    "measured": false,
+    "variable": "活字典",
+    "verdict": "refuted",
+    "id": "registry-copy-at-import-b2"
+  },
+  {
+    "agent": "k4",
+    "claim": "Llama 子类应硬编码不做 qk-norm，忽略 config",
+    "measured": false,
+    "variable": "config 可覆盖",
+    "verdict": "refuted",
+    "id": "qknorm-hardcode-llama-k3"
+  },
+  {
+    "agent": "k5",
+    "claim": "head_dim 必须显式给出，不要 `or` 回落",
+    "measured": false,
+    "variable": "0/None 都回落",
+    "verdict": "refuted",
+    "id": "headdim-require-explicit-k4"
+  },
+  {
+    "agent": "k6",
+    "claim": "非空 rope_scaling 应直接报不支持，而不是静默忽略 scaling",
+    "measured": false,
+    "variable": "只认 rope_theta",
+    "verdict": "refuted",
+    "id": "rope-scaling-assert-unsupported-k5"
+  },
+  {
+    "agent": "k7",
+    "claim": "tied 时应共用一个 Parameter 对象而不是只共享 .data",
+    "measured": false,
+    "variable": "两个 Parameter",
+    "verdict": "refuted",
+    "id": "tie-share-parameter-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "缺少 set_context 时应报「未发布 batch 布局」而不是 NoneType.tolist()",
+    "measured": false,
+    "variable": "decode 形状报错",
+    "verdict": "refuted",
+    "id": "model-require-context-k7"
+  }
+]
