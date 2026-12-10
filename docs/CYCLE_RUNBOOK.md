@@ -19118,3 +19118,206 @@ caveats:
   （tp=1 下 `divide` 会先拦住 `__init__`，要绕过得手工构造）；
 - release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，
   `perf_index` 不适用。
+
+### 7.280 `layers/attention.py`：零拷贝视图的成立条件、`-1` 槽位在三条路径上的三种语义、mirror 的写读契约与 step memo
+
+§7.279 读的是 Linear 的分发中心，这一轮读 `mini_vllm/layers/attention.py`（418 行）——
+它是整个仓里唯一同时拥有"分页 KV 写、分页 KV 读、稠密 mirror 写、稠密 mirror 读、
+prefill 掩码"五条数据通路的文件，也是 `docs/CYCLE_RUNBOOK.md` 里被引用最多次却没被系统读过的一层。
+探针 `/data/home/lucasbai/dsh_output/172739/attention/attention_probe.py` 用
+block_size=2、2 个 kv head、head_dim=2、8 个 block 的玩具张量直接调六个内部函数，
+不加载 Qwen 权重、不起服务、不写仓，50 个观测点（其中 6 条预期报错路径），
+结果在同目录 `attention_probe.json`。已有测试的面先划清：`tests/test_attention_kv.py:33-88`
+覆盖 `_cache_view` 的连续/碎片两态、batch=1 与 gather 的等价、快路径与 masked 路径等价、
+`-1` 槽位跳过；`tests/test_attention_ragged_decode.py:122-175` 覆盖 ragged 掩码分支与
+等长非掩码分支、以及"每行结果与 batch 最大值无关"。本轮只补它们没钉的：
+**`-1` 落在有效区间时的两种语义、memo 的 step 作用域、`scale` 参数、mirror 的写跳过条件、
+空映射与空 cache 的报错位置、GQA 回落**。
+
+#### A. `_cache_view` 与 `_gather_cached`：一个只做视图，一个会静默少读
+
+cache `[8, 2, 2, 2]`（block_size=2、2 kv head、head_dim=2）按 token 编号填值
+（第 t 个 token 的值是 `t*100` 起的常量）：
+
+| 观测 | 结果 |
+|------|------|
+| 升序表 `[0,1,2]`、length 5 | 视图 `(5,2,2)`，**共享 storage**，byte offset `0`，等于 flat 前 5 行 |
+| 首块为 4 的表 `[4,5]`、length 3 | byte offset **128**（= 8 token × 2 head × 2 dim × 4 B），等于 flat 第 8..10 行 |
+| 碎片表 `[0,2,3]`、length 5 | `None` |
+| `[0,-1,1]`、length 5 | `None` |
+| 首块 `-1` 的表 `[-1,1]`、length 3 | `None` |
+| 空表、length 0 | `None` |
+| 多余的 id（`[0,1,2,3]`、length 3） | 仍是视图（只取需要的 2 个块） |
+| `_gather_cached([0,1,2], 5)` | `(5,2,2)`，等于 flat 前 5 行，**新 storage**（是拷贝） |
+| `_gather_cached([0,-1,1], 6)` | `(4,2,2)`：请求 6 行只返回 4 行，**不报错** |
+| `_gather_cached([0], 0)` | `RuntimeError: empty block table while gathering the KV cache` |
+| `_gather_cached([0,1,2,3], 3)` | `(3,2,2)`，多余块不读 |
+
+#### B. `store_kvcache` 的 torch 落点：快路径、masked 路径与 dtype
+
+| 观测 | 结果 |
+|------|------|
+| 快路径，slots `[0,3]` | 只有 0/3 被写成 7.0，slot 4 保持 `[[400,401],[402,403]]`，返回 `None` |
+| slots `[1,-1]`（自动判 `slots_nonneg=False`） | 只写 slot 1，**最后一个 slot 未被覆盖** |
+| slots `[-1,-1]` | 一个字节都没改 |
+| slots `[1,-1]` 但显式传 `slots_nonneg=True` | `IndexError: index_copy_(): index -1 is out of bounds for dimension 0 with size 16` |
+| bf16 key/value → fp32 cache | 静默 `to(float32)`，slot 2 变成 3.0 |
+| 空映射直接调 `_store_kvcache_torch` | `RuntimeError: min(): Expected reduction dim to be specified ...`（`min()` 在空张量上） |
+| 空映射走公开入口 `store_kvcache` | 直接 return（`attention.py:124` 的 `numel()==0` 守卫） |
+| `slot_mapping=None` | 直接 return |
+| slot 99（越界） | `IndexError: index_copy_(): index 99 is out of bounds ... size 16` |
+| int32 映射 | 可用（显式 `.to(torch.long)`） |
+
+#### C. 稠密 mirror 的写：`row*stride+pos` 与三个跳过条件
+
+| 观测 | 结果 |
+|------|------|
+| `mirror_index=[0*4+1, 2*4+3]`，mirror `(3,4,2,2)` | flat[1] 与 flat[11] 被写，flat[0] 保持 0 |
+| bf16 行 → fp32 mirror | 静默转换，cell 2.0 |
+| `mirror_index` 长度（2）≠ key 行数（1） | mirror **完全没写**（`mirror_touched=False`），cache 照常写 |
+| `k_mirror`/`v_mirror` 为空张量 | 视为"没有 mirror"，只写 cache |
+
+#### D. `_naive_decode`：batch=1 丢 `-1`、batch≥2 读块 0、memo 在 Context 上
+
+| 观测 | 结果 |
+|------|------|
+| batch=1 连续表 length 5 | 与逐请求参考**逐位相等**；memo 键 `block_ids`/`len0` |
+| batch=1 碎片表 `[0,2,5,0]` length 6 | 走 gather 拷贝，逐位相等 |
+| 复用同一个 Context，把 `context_lens` 从 5 改成 9 | 结果仍等于长度 5 的结果（`memo_len0` 仍 5），新建 Context 才等于长度 9 |
+| batch=1，表 `[0,-1,1]`、length 5 | 形状 `(1,2,2)`，结果**等于 length 4** 的结果：少看一个 token，不报错 |
+| batch=2 等长（4,4） | 非掩码分支，`uniform=True`，memo 键 `lens`/`max_len`/`uniform`，逐位相等 |
+| batch=3 不等长（3,5,4） | 掩码分支，`uniform=False`，逐位相等 |
+| GQA（4 q head / 2 kv head） | `enable_gqa` 生效，逐位相等 |
+| batch=2 表 `[[0,1],[2,-1]]`、长度（4,3） | 结果与"正确的 `[[2,3]]`"差 **100.0**：`-1` 被 `clamp_(min=0)` 成 block 0，第三个 token 读到 block 0 的数据 |
+| mirror 行 `0..B-1` 与 cache 同值 | 与 paged 结果逐位相等 |
+| `mirror_rows=[1,0]`（行序反转，mirror 内容也反） | 逐位相等：`index_select(0, rows)` 按 batch 序还原 |
+| batch(3) > mirror 行数(2) | 回落 paged gather，结果仍逐位相等 |
+| `max_len`(6) > mirror 宽度(4) | 回落，逐位相等 |
+| `mirror_rows` 长度（3）≠ batch（2） | 回落，逐位相等 |
+
+#### E. `_naive_prefill`：两种掩码、`scale` 未被使用、`-1` 在这里会报错
+
+| 观测 | 结果 |
+|------|------|
+| 两条序列 `cu=[0,2,5]`、`first_pos=0` | `is_causal=True`，与逐序列 causal 参考逐位相等 |
+| `scale=1.0` vs `scale=0.25` | 输出**逐位相同**（参数没被用） |
+| chunked prefill：`cu_q=[0,2]`、`cu_k=[0,5]`（`first_pos=3`） | 显式 `k_pos<=q_pos` 掩码，与手写参考逐位相等 |
+| 同上但带 prefix-cache 表 `[[0,1,2]]` | 从 cache gather，逐位相等 |
+| 表里含 `-1`（`[[0,-1,2]]`，`cu_k=[0,5]`） | `RuntimeError: The size of tensor a (4) must match the size of tensor b (5) at non-singleton dimension 3` |
+| 空 batch（`cu_q=[0]`） | `(0,2,2)` |
+
+#### F. `Attention.forward` 的四条前置与一个回落
+
+| 观测 | 结果 |
+|------|------|
+| cache 未接（numel 0）+ prefill（warmup） | 正常出 `(3,2,2)`，两个 cache 仍是空的，memo `slots_nonneg=False` |
+| cache 接好 + decode | 先写后算：slot 0 变成 11.0，memo `slots_nonneg=True` |
+| decode 且 cache 为空 | `IndexError: Dimension out of range (expected to be in range of [-1, 0], but got 1)` |
+| `backend="flash"` 在 CPU | 静默走 naive，结果与 `_naive_decode` 逐位相等 |
+| 同一 Context 内先 `slot_mapping=[-1]` 再改成 `[0]` | memo 仍是 `False`（按步算），第二次写入走 masked 路径，slot 0 仍被正确写成 2.0 |
+| 接了 mirror 且 `mirror_index` 非空 | cache 与 mirror 写入同一行（都是 8.0） |
+| 强制让 `enable_gqa` 抛 `TypeError` | 回落 `repeat_interleave` 与 `enable_gqa` 结果逐位相等 |
+
+**第一条：`_cache_view` 的零拷贝只在"整表是一段连续升序、且首块非负"时成立，其余一律 `None` 回落。**
+A 表第 3-6 行：碎片、含 `-1`、首块 `-1`、空表四种情况都返回 `None`，
+判据是 `block_ids[:num_blocks]` 上 `block_id == first + i` 的逐项相等（`attention.py:190-196`），
+不是"首尾连续"这种近似条件——所以一个被前缀缓存复用了首块、后面接新块的表
+（首块 3、后续 0/1）不会被误判为视图。视图是 cache 的**别名**（A 表第 1 行
+`shares_storage=True`），decode 的 SDPA 直接在这段存储上算，没有任何额外拷贝。
+
+**第二条：`_gather_cached` 把 `-1` 当"不存在"过滤掉，长度不足时只截断不补齐。**
+A 表第 9 行：请求 6 行、表里有一个 `-1`，返回 `(4,2,2)`。这一层没有任何
+"gathered rows == length" 的断言，因此 `-1` 落在**有效区间内**时（而不是表尾填充位），
+batch=1 的 decode 会静默少看 token：D 表第 4 行里 length 5 的结果与 length 4 逐位相同。
+`length=0` 是唯一会报错的情形（A 表第 10 行），错误信息
+`empty block table while gathering the KV cache` 说的是"表空"，实际触发条件只是
+`ids` 为空——包括"表非空但首块是 `-1`"。
+
+**第三条：同一个 `-1`，batch=1 丢一行、batch≥2 读块 0，两条路径语义相反且都不报错。**
+batch=1 走 `_gather_cached`（丢），batch≥2 走 `block_tables[:, :num_blocks].clamp_(min=0)`
+（`attention.py:325`，把 `-1` 变成块 0）。D 表 batch=2 那行：表 `[[0,1],[2,-1]]`、长度 3，
+结果与"正确表 `[[2,3]]`"差 100.0——正好是我给 cache 每个 token 加的步长，
+即第三个 token 读到 block 0 的第 1 个 token（前两个 token 用的是 block 2）。
+在 prefill 侧，同一个 `-1` 又变成形状错误（E 表最后一行）
+`The size of tensor a (4) must match the size of tensor b (5)`。
+三种路径、三种行为、零条注释说明——这是本轮最值得记下来的一条：
+`-1` 只应该出现在表尾的填充位，任何把它放进有效区间的调用都会得到"看起来正常"的错答案。
+
+**第四条：快路径的正确性依赖调用方算好的 `slots_nonneg`，而这个 flag 是步内 memo。**
+B 表第 4 行：显式传 `slots_nonneg=True` 而映射里有 `-1`，`index_copy_` 抛
+`index -1 is out of bounds`——不是静默写错，这比预期好；但它意味着这个 flag 是
+"调用方保证"而不是"函数自己校验"的契约。`Attention.forward` 在
+`attention.py:392-399` 每步算一次并存进 `decode_memo`，之后 28 层共用；
+F 表第 5 行证明同一 Context 内改 `slot_mapping` 后 flag 仍是旧的 `False`，
+只是多走一次 masked 路径（正确性不受影响，因为 masked 路径对全正值等价）。
+
+**第五条：KV cache 的 dtype 混合是被静默支持的。**
+B 表第 5 行：bf16 的 key/value 写进 fp32 cache，`to(flat_k.dtype)` 静默转换；
+C 表第 2 行：mirror 同理。快路径的判据是 `key.dtype == flat_k.dtype`
+（`attention.py:70`），不相等就落到 masked 路径——也就是说"精度不匹配"不会报错，
+只会让每一步多走一遍布尔掩码与 `index_copy_`。如果哪天想跑 bf16 KV cache + fp32 模型，
+这条会把"配置错了"表现成"慢一点"，而不是"数值不对"。
+
+**第六条：mirror 的写有三个静默跳过条件，写失败只会在后续 decode 里退化。**
+`store_kvcache` 的 mirror 分支条件是 `mirror_index is not None and
+mirror_index.numel() == key.size(0) and k_mirror.numel() > 0`（`attention.py:142`）。
+C 表第 3 行：`mirror_index` 长度和 key 行数不匹配时 mirror **完全没写**，
+cache 照常写，且没有任何返回信号；C 表第 4 行：mirror 是空张量时视为"未启用"。
+功能上可自愈（D 表的回落路径会读 paged cache，结果仍逐位相等），
+但"mirror 悄悄没写"和"mirror 被禁用"在日志里无法区分。
+
+**第七条：mirror 的读有五个前置条件，`mirror_rows` 与 `mirror_index` 不在同一坐标系。**
+D 表 33/34/35 三行分别触发"batch 超过行数"、"上下文超过镜像宽度"、"行号表长度不符"，
+三种情况都静默回落到 paged gather 且结果正确——这是好的设计，但条件分散在
+`attention.py:300-307` 的一行布尔与 `:315-321` 的分支里，没有集中的校验函数。
+`mirror_index` 是 `row * stride + position` 的**扁平位置**（C 表第 1 行），
+`mirror_rows` 是"batch 第 i 项拥有哪一行"的**行号**（D 表 `[1,0]` 那行），
+两个都叫 row，含义不同，且都不校验行号是否越界。
+
+**第八条：decode 的 memo 挂在 `Context` 上，复用 Context 会读到陈旧元数据。**
+D 表第 3 行：把 `context_lens` 从 5 改成 9 再调，输出仍等于长度 5 的结果，
+`memo_len0` 仍是 5；只有新建 Context 才正确。这在引擎里安全
+（`set_context` 每步新建 `Context`，`utils/context.py:64-76`），在测试或手写调用里
+就是静默错答案。memo 的键也随 batch 大小变：batch=1 只缓存 `block_ids`/`len0`，
+batch>1 缓存 `lens`/`max_len`/`uniform`（D 表 1/4/5 行），
+两个分支互不复用，所以同一个 Context 先 batch=1 再 batch=2 不会串味——但也没有清理逻辑。
+
+**第九条：`_naive_prefill` 收了 `scale` 却从不使用，CPU 后端的 `Attention.scale` 是死配置。**
+E 表第 2 行：`scale=1.0` 与 `scale=0.25` 输出逐位相同，因为 `_sdpa`
+（`attention.py:151-165`）不传 `scale`，用的是 SDPA 默认的 `1/sqrt(E)`。
+`Attention.__init__` 存的 `self.scale`（`:347`）只在 `_flash_forward` 里被用
+（`:372`、`:382`）。也就是说在 CPU/naive 后端，任何"调 attention scale"的配置
+都不会生效，而精度用例 12/12 也不会因此失败——它只是不生效。
+
+**第十条：prefill 的掩码只有两个分支，`first_pos==0 and seqlen_q==seqlen_k` 才用 `is_causal`。**
+E 表第 1/3/4 行：plain causal（`cu_q==cu_k`）走 `is_causal=True`，
+chunked（`first_pos=3`）与 prefix-cache 两种都走显式 `k_pos <= q_pos` 掩码，
+三条都与手写参考逐位相等；空 batch 返回 `(0,2,2)`。
+掩码是 `k_pos.unsqueeze(0) <= q_pos.unsqueeze(1)`（`:223-225`），
+形状 `(seqlen_q, seqlen_k)`，`_sdpa` 直接吃——没有 4D 扩展，
+所以它依赖 SDPA 对 2D mask 的广播规则，这一点没有断言保护。
+
+**第十一条：`Attention.forward` 的四条前置决定"这次调用是否可跑"，但只报 IndexError 不报原因。**
+F 表：cache 未接时 prefill 可用、decode 直接
+`IndexError: Dimension out of range (expected to be in range of [-1, 0], but got 1)`
+（来自对空 cache 的 `reshape`，信息里没有任何"cache 没有接上"的字样）；
+`backend="flash"` 在 CPU 上静默用 naive（`:414` 的 `q.is_cuda`）；
+GQA 的 `TypeError` 回落（`:160-165`，标注 `# pragma: no cover`）本轮用 monkeypatch
+强制触发，`repeat_interleave` 与 `enable_gqa` 结果逐位相等。
+四条里只有 `mirror_index` 一条是"显式 None 即禁用"的清晰契约，其余三条靠空张量/设备
+判断，报错质量参差。
+
+caveats:
+- 全部结论来自玩具张量（block_size=2、2 kv head、head_dim=2、8 block、fp32），
+  没有加载 Qwen3-0.6B 权重、没有跑真实前向、没有 28 层缓存；`100.0`/
+  `2.38e-07` 这类数字只在本轮构造的取值下成立，机制结论与数值无关；
+- Triton 的 `store_kvcache_kernel`（`attention.py:28-58`，CUDA-only）与
+  `_flash_forward`（`:358-384`，需要 flash-attn）完全没有执行：本机是 CPU，
+  `triton_available()` 为假；两条路径的结论来自读代码而非观测；
+- 第 3 条的"batch≥2 读块 0"是用 `[[2,-1]]` 与 `[[2,3]]` 两次结果相减验证的，
+  没有去读 `model_runner` 是否真的会产出这种表；§7.280 只断言"若出现会怎样"；
+- 第 8 条的 memo 陈旧问题只在"复用同一个 Context"时出现，`set_context` 的
+  新对象语义下不存在；本轮没有跑引擎，所以没有证据说引擎会复用；
+- mirror 的预算/分配（`test_kv_mirror_budget.py`、`test_kv_mirror.py`）不在本轮范围，
+  本轮只测写入落点与读路径条件；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
