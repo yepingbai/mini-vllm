@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T09:12:17+0800",
+ "generated_at": "2026-12-10T09:34:00+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "092f6c69",
-  "head_subject": "publish cycle 085148 (§7.262 incremental detokenizer stream parity)"
+  "head_sha": "7643724d",
+  "head_subject": "publish cycle 091343 (§7.263 sampler batch-order independence)"
  },
  "summary": {
-  "cycles": 1092,
+  "cycles": 1093,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13115,6 +13115,18 @@
    "n": 1092,
    "run_id": "085148",
    "created_at": "2026-12-10T08:53:17+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1093,
+   "run_id": "091343",
+   "created_at": "2026-12-10T09:14:52+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
