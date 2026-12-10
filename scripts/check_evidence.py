@@ -2784,13 +2784,26 @@ def check_dashboard_versions(rep, paths, versions_counts=None):
         versions_counts[1] += len(missing)
         out.append("versions[] omits frozen bundle(s) on disk: " + ", ".join(missing[:5]))
 
+    # The summary must describe the newest row the writer considered its
+    # headline.  ``make_dashboard.build_model`` selects the newest *accepted*
+    # measured row (falling back to the newest measured row only when the
+    # archive has none), so re-deriving "the last row with any candidate"
+    # here made this arm tautological: it blessed a board whose headline was
+    # a rejected run.  The board's compact rows carry ``decision`` (not the
+    # derived ``accepted`` boolean), so that is what is read.
     latest = None
+    latest_accepted = None
     if isinstance(cycles, list):
         for row in cycles:
             if not isinstance(row, dict):
                 continue
-            if any(_a22_num(row.get(k)) is not None for k in ("b1", "b8", "prefill_ms")):
-                latest = row
+            if not any(_a22_num(row.get(k)) is not None
+                       for k in ("b1", "b8", "prefill_ms")):
+                continue
+            latest = row
+            if str(row.get("decision") or "") == "accepted":
+                latest_accepted = row
+    latest = latest_accepted or latest
     if latest is not None:
         compare("summary.latest_cycle", str(summary.get("latest_cycle") or ""),
                 str(latest.get("run_id") or ""))
@@ -3055,7 +3068,9 @@ def check_index_board(rep, paths, board_counts=None):
     re-derives five of them from the archive itself: the cumulative chain from
     the newest bundle (``:.3f`` + ``×``), the accepted/total pair from the
     bundle count and the ledger row count, and B1/B8/prefill from the newest
-    *measured* ledger row using make_dashboard's own number rule.  The sixth
+    *accepted* ledger row -- the newest measured row only when the archive holds
+    no accepted row, which is what ``make_dashboard.build_model`` does -- using
+    make_dashboard's own number rule.  The sixth
     cell names the publish commit and is deliberately not bound (its witness is
     git, not the archive); it is stated in the print line.  Codes:
     ``A27-index-board-drift`` and ``A27-index-board-unreadable``.
@@ -3135,13 +3150,25 @@ def check_index_board(rep, paths, board_counts=None):
     cum = _a22_num(newest.get("cumulative")) if isinstance(newest, dict) else None
     compare("cumulative", plain[0], "\u2014" if cum is None else f"{cum:.3f}\u00d7")
     compare("accepted / total", plain[4], f"{len(bundles)} / {len(entries)}")
+    # Same headline rule as ``make_dashboard.build_model`` (and as A24/A34
+    # above): the newest *accepted* row that measured something, falling back
+    # to the newest measured row only when the archive never accepted anything.
+    # Re-deriving "the last row with any candidate" blessed a board whose
+    # headline came from a rejected experiment -- measured on the committed
+    # board: the newest measured row is run 130001 (rejected, B8 82.38 tok/s)
+    # while the published headline is run 033005 (accepted, B8 78.76 tok/s).
     latest = None
+    latest_accepted = None
     for entry in entries:
-        if any(_a22_case(entry, c, k, "out_tok_s" if k == "primary_tok_s" else None)
-               is not None for c, k in (("decode_b1", "primary_tok_s"),
-                                        ("decode_b8", "primary_tok_s"),
-                                        ("prefill_512", "ttft_p50_ms"))):
-            latest = entry
+        if not any(_a22_case(entry, c, k, "out_tok_s" if k == "primary_tok_s" else None)
+                   is not None for c, k in (("decode_b1", "primary_tok_s"),
+                                            ("decode_b8", "primary_tok_s"),
+                                            ("prefill_512", "ttft_p50_ms"))):
+            continue
+        latest = entry
+        if str(entry.get("decision") or "") == "accepted":
+            latest_accepted = entry
+    latest = latest_accepted or latest
     if latest is not None:
         b1 = _a22_case(latest, "decode_b1", "primary_tok_s", "out_tok_s")
         b8 = _a22_case(latest, "decode_b8", "primary_tok_s", "out_tok_s")
@@ -3871,14 +3898,24 @@ def check_dashboard_summary(rep, paths, summary_counts=None):
         summary_counts[3] += 1
         return
     summary_counts[0] = 1
+    # Same rule as ``make_dashboard.build_model``: the headline row is the
+    # newest accepted row that measured something, falling back to the newest
+    # measured row when the archive never accepted anything.  See A24 above for
+    # why ``decision`` and not the derived ``accepted`` flag.
     measured = None
+    accepted_measured = None
     for row in reversed(rows):
         if not isinstance(row, dict):
             continue
-        if any(_a22_num(row.get(key)) is not None
-               for key in ("b1", "b8", "prefill_ms")):
+        if not any(_a22_num(row.get(key)) is not None
+                   for key in ("b1", "b8", "prefill_ms")):
+            continue
+        if measured is None:
             measured = row
+        if str(row.get("decision") or "") == "accepted":
+            accepted_measured = row
             break
+    measured = accepted_measured or measured
     first = rows[0] if isinstance(rows[0], dict) else {}
     out = []
     wants = [("latest_cycle", measured.get("run_id") if measured else None),

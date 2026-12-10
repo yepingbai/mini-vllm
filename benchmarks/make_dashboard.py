@@ -836,7 +836,14 @@ def _fill(template: str, **values) -> str:
 
 
 def build_model(cycles: list[dict], versions: list[dict], meta: dict) -> dict:
-    measured = latest_measured(cycles)
+    # The headline speaks about the *released* level, so it is the newest row
+    # that was actually accepted, not merely the newest row that happened to
+    # measure something.  Until cycle 055559 this read ``latest_measured``, so a
+    # rejected experiment (run 130001, B8 82.38) owned the B1/B8/prefill cards
+    # while the last accepted release (run 033005, B8 78.76) was 4.6% slower on
+    # the same page that PERF_TREND.md already printed correctly.  The fallback
+    # keeps the old behaviour for an archive with no accepted row at all.
+    measured = latest_accepted(cycles) or latest_measured(cycles)
     accepted = [c for c in cycles if c["accepted"]]
     first = cycles[0] if cycles else None
 

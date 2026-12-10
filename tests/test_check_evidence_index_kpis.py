@@ -8,9 +8,10 @@ witness.
 
 A27 re-derives five cells: the cumulative chain from the newest bundle, the
 accepted/total pair from bundle and ledger counts, and B1/B8/prefill from the
-newest ledger row that measured anything, using make_dashboard's own number
-rule.  The sixth cell names the publish commit; its witness is git, not the
-archive, so it stays unbound by design.
+newest *accepted* ledger row (the newest row that measured anything only when
+the archive has no accepted row), using make_dashboard's own number rule.  The
+sixth cell names the publish commit; its witness is git, not the archive, so it
+stays unbound by design.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ if str(ROOT) not in sys.path:
 from scripts import check_evidence as ce  # noqa: E402
 
 
-def _row(run_id, created_at, b1=16.4, b8=82.4, pf=902.0):
+def _row(run_id, created_at, b1=16.4, b8=82.4, pf=902.0, decision="rejected"):
     cases = {}
     if b1 is not None:
         cases["decode_b1"] = {"candidate": {"primary_tok_s": b1}}
@@ -34,7 +35,7 @@ def _row(run_id, created_at, b1=16.4, b8=82.4, pf=902.0):
         cases["decode_b8"] = {"candidate": {"primary_tok_s": b8}}
     if pf is not None:
         cases["prefill_512"] = {"candidate": {"ttft_p50_ms": pf}}
-    return {"run_id": run_id, "created_at": created_at, "decision": "rejected",
+    return {"run_id": run_id, "created_at": created_at, "decision": decision,
             "metrics": cases}
 
 
@@ -129,3 +130,16 @@ def test_a_page_without_the_strip_is_unreadable_not_a_drift(tmp_path):
 
     assert rep == []
     assert counts[3] == 1
+
+
+def test_the_decode_cells_follow_the_newest_accepted_row_not_the_newest_measured(tmp_path):
+    # The headline row is the newest *accepted* one: a later rejected
+    # experiment must not be able to take the front board's cards.  Measured on
+    # the committed board: newest measured is 130001 (rejected, B8 82.38) while
+    # the published headline is 033005 (accepted, B8 78.76).
+    rows = [_row("900001", "2026-12-03T00:55:53+0800", decision="accepted"),
+            _row("900002", "2026-12-03T01:00:00+0800", b1=16.9, b8=85.1, pf=915.0)]
+    rep, counts = _scan(_tree(tmp_path, board=_board(pair="1 / 2"), rows=rows))
+
+    assert rep == []
+    assert counts[2] == 5
