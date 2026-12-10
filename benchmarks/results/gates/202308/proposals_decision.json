@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "202308",
+    "id": "platform-device-threads-cgroup-headroom",
+    "note": "文档记录：显式>env>探测的优先级、wide/narrow 线程对与 env 只覆盖 wide、compile 开关真值集合、cgroup v2 祖先走查与 high/current 的 fail-closed 语义"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

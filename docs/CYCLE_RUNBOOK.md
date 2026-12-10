@@ -20023,3 +20023,106 @@ duplicate-key 的判据是 `(data_ptr, shard)` 槽位而不是 `data_ptr`：合�
 - 未覆盖 `--dtype` 下真实量化 checkpoint 的 `*_scale_inv` sidecar（loader 明确不读它，本轮只验证拒绝路径）；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/195515/loader/loader_probe.py`、`loader_probe.json`（22 条观测）。
+
+### 7.287 `mini_vllm/platform.py`：设备/后端选择、prefill 宽窄线程对、compile 开关与 cgroup 头寸走查
+
+`platform.py` 决定四件在启动时就要定死的事：跑在哪个 device、attention 用哪个后端、prefill 用多少
+线程、以及「还剩多少内存可以拿来开 KV cache」。前三个是环境变量的语义，最后一个是唯一会读到
+cgroup v2 的代码路径——也是唯一一条会把「容器限额」和「整机空闲」搞混、进而把 OOM kill 变成
+「没有更多内存」错误的地方。本轮用 32 条观测把四条路径全部打出来；cgroup 部分用假树 +
+`MINI_VLLM_CGROUP_ROOT` + monkeypatch 进程 cgroup 路径，不碰宿主机真实限额。
+
+#### A. 设备与 attention 后端
+
+| 观测 | 结果 |
+| --- | --- |
+| `resolve_device("auto")`（CPU 机） | `cpu` |
+| 显式值 `cuda:3` / `AUTO` | `cuda:3` 原样返回；`AUTO` 按大小写不敏感识别为自动 → `cpu` |
+| `MINI_VLLM_DEVICE=meta` + `auto` | `meta` |
+| `MINI_VLLM_DEVICE=meta` + 显式 `cpu` | `cpu`（显式实参压过环境变量） |
+| `is_cuda(None)` / `"cuda:1"` / `"cpu"` | `False` / `True` / `False` |
+| `attention_backend("cpu")`，未设 env | `naive` |
+| `MINI_VLLM_ATTN=FLASH`（大写）+ cpu | `flash`（env 先小写归一，且不再检查可用性） |
+| `MINI_VLLM_ATTN=weird` | `ValueError: unknown MINI_VLLM_ATTN='weird'` |
+
+「显式 > 环境 > 探测」的优先级是清楚的；值得注意的是 `is_cuda` 是纯前缀判断，`None` 被 `str()`
+成 `"None"` 后返回 `False` 而不抛错，所以调用方不会因为漏传 device 而炸。
+
+#### B. prefill 线程：宽窄是一对，env 只覆盖宽的那一半
+
+| 观测 | 结果 |
+| --- | --- |
+| 本机形状 | `os.cpu_count()=32`，`physical=16` |
+| `prefill_threads()`（wide） | `24` = `min(24, 32, 16*3//2)` |
+| `prefill_threads(wide=False)` | `16` = `min(16, 16)` |
+| `configured=0` / `-3` | 都是 `1` |
+| `MINI_VLLM_PREFILL_THREADS=5` | wide `5`，narrow 仍 `16` |
+| `MINI_VLLM_PREFILL_THREADS=0` | wide 钳到 `1` |
+| `MINI_VLLM_PREFILL_THREADS=abc` | `ValueError: … is not an integer` |
+
+`env` 只作用于 wide 分支，是因为 decode 跟随的窄计数不能被它带偏（§7.279 的门禁记录里，24 线程
+用在每次 prefill 上曾让 decode_b8 掉 2.4–2.9%）。非法的 env 值报错而不是静默回落默认——线程数
+是性能变量，静默改值等于让门禁测的东西和用户跑的东西不是一回事。
+
+#### C. `torch.compile` 开关
+
+| `MINI_VLLM_COMPILE` | `compile_enabled()` |
+| --- | --- |
+| 未设置（CPU 机） | `False` |
+| `1` / `TRUE` / `on` / `yes` | `True` |
+| `0` / `maybe` | `False` |
+
+关闭时 `maybe_compile(fn)` 与 `maybe_compile()(fn)` 都返回原函数（`is` 相同），不引入包装层。
+
+#### D. cgroup v2 内存头寸：自身 + 每级祖先，取最紧
+
+| 假树 | 结果 |
+| --- | --- |
+| 自身 `max=1000, current=400` | `600` |
+| 自身 `max=5000,current=100`，根 `max=2000,current=1500` | `500`（祖先更紧） |
+| `max="max"`、`high=800`、`current=300` | `500`（high 当 ceiling） |
+| `max="max"`、`high=800`、`current=900` | `None`（high 已超但无硬限 → 跳过该层） |
+| `max=1000`、`current` 文件缺失 | `0`（fail closed） |
+| `max=1000`、`current=4000` | `0`（钳位，不返回负数） |
+| `max="garbage"`、`current=10` | `None`（非整数值当缺失） |
+| 进程 cgroup 路径为空（非 v2） | `None` |
+
+#### E. 汇总到 `available_memory_bytes()`
+
+| 观测 | 结果 |
+| --- | --- |
+| headroom=600 时 | `available=600`，等于 `min(MemAvailable, 600)` |
+| 无 cgroup 限额时 | 等于 `_mem_available_bytes()`（本轮实测 `42,073,915,392` B ≈ 39.2 GiB） |
+| `cuda_device_count()` | `0`，且带 `lru_cache(maxsize=1)`，进程内只问 torch 一次 |
+
+`MemAvailable` 是整机口径，容器内 `MemoryMax=1G` 时它会说「还有 39 GiB」；所以 CPU 路径必须取两者
+的较小值，否则 KV cache 会按整机预算来开，进程被内核杀掉而不是报「内存不足」。
+
+#### 本轮发现
+
+1. 设备优先级：显式实参 > `MINI_VLLM_DEVICE` > `torch.cuda.is_available()`；`auto` 大小写不敏感。
+2. 除 `auto` 外的显式值一律原样返回，`resolve_device` 不做可用性校验（错误推迟到使用处）。
+3. `is_cuda` 是 `str(device).startswith("cuda")`，`None` 安全返回 `False`。
+4. `MINI_VLLM_ATTN` 先小写归一；`flash`/`naive` 直接返回，不再问硬件是否支持。
+5. 非法 `MINI_VLLM_ATTN` 立即报错并回显原值。
+6. wide 线程数 = `min(24, logical, physical*3//2)`；`physical` 是 `logical//2` 的估计，不读真实拓扑。
+7. narrow 线程数 = `min(16, physical)`，与 wide 构成一对；`MINI_VLLM_PREFILL_THREADS` 只覆盖 wide。
+8. 非正的 configured/env 值都钳到 1；非整数 env 报错。
+9. `compile_enabled()` 在 GPU 上默认开、CPU 上默认关；真值集合是 `1/true/yes/on`。
+10. `maybe_compile` 在关闭时零包装返回原函数。
+11. cgroup 头寸走「自身 → 每一级祖先」，取 `ceiling - memory.current` 的最小值。
+12. ceiling 优先 `memory.max`，缺失或 `"max"` 时退到 `memory.high`（强制回收节流，也是真上限）。
+13. `memory.high` 已超且该层无硬限时**跳过**该层，而不是报 0——此时进程是被节流而非将被杀。
+14. `memory.current` 不可读时按「已用满」处理（headroom 0），不把缺失当 0 用量。
+15. 头寸钳在 0，绝不返回负数（负数会让下游 KV 算术反号）。
+16. 非整数 cgroup 文件内容视为缺失，不抛错。
+17. `available_memory_bytes()` 在 CPU 上取 `min(MemAvailable, cgroup headroom)`，GPU 上取 `torch.cuda.mem_get_info()[0]`。
+18. `cuda_device_count()` 用 `lru_cache(maxsize=1)`，CUDA 可见性变化在同一进程内不会被看到。
+
+#### caveats
+
+- cgroup 部分是假树 + monkeypatch `_cgroup_self_path`，未在真实容器限额（`MemoryMax`/`MemoryHigh`）下验证；
+- `_mem_available_bytes()` 读的是真实 `/proc/meminfo`，因此 `available_memory_bytes()` 的绝对值随宿主负载变化；
+- 未触发真实 `torch.compile` 编译（只验证开关与关闭时的零包装路径），GPU 路径与本机无关（`cuda_device_count=0`）；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/202308/platform/platform_probe.py`、`platform_probe.json`（32 条观测）。
