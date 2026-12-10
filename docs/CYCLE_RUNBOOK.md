@@ -21445,3 +21445,151 @@ worker 侧的副本**没有 prompt**（`token_ids == []`），任何在 worker �
 - `append_token` 的无校验行为是有意的（采样器只会给 int），本轮只记录边界、不主张修改；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/001222/sequence/sequence_probe.py`、`sequence_probe.json`（27 条观测）。
+
+### 7.297 `engine/outputs.py`：四个纯数据类——没有 slots、没有冻结、没有一个不变式
+
+`engine/outputs.py` 45 行，装的是引擎、异步包装层与 API server 之间传的三个对象（外加一个 `StepOutput` 专供
+调度器→引擎）。它全部是 `@dataclass` 默认配置：**不冻结、不带 slots、`eq=True`、字段全是公开属性，构造期一个
+断言都没有**。因此这里的契约不在类里，而在**构造现场**：谁填 `usage`、谁把 `delta` 拆出来、谁在别处改
+`finished`。本轮用只读探针把类的可见行为钉住（`outputs_probe.py`，45 条观测），并静态核对了三个构造现场。
+
+#### A. 四个类的形状
+
+| 类 | 字段（顺序即位置参数顺序） | 必填 | 默认 |
+| --- | --- | --- | --- |
+| `StepOutput` | `seq`, `token_id`, `finished`, `finish_reason` | 全部 4 个 | 无 |
+| `CompletionOutput` | `index`, `text`, `token_ids`, `finish_reason`, `delta` | 0 个 | `0` / `""` / `default_factory=list` / `None` / `""` |
+| `UsageInfo` | `prompt_tokens`, `completion_tokens`, `total_tokens` | 0 个 | 三个都是 `0` |
+| `RequestOutput` | `request_id`, `prompt`, `prompt_token_ids`, `outputs`, `finished`, `usage` | 前 5 个 | `usage=None` |
+
+| 观测 | 结果 |
+| --- | --- |
+| `StepOutput()` | `TypeError: missing 4 required positional arguments: 'seq', 'token_id', 'finished', and 'finish_reason'` |
+| `RequestOutput()` | `TypeError: missing 5 required positional arguments: 'request_id', 'prompt', 'prompt_token_ids', 'outputs', and 'finished'` |
+| `CompletionOutput()` | `(0, '', [], None, '')` |
+| `UsageInfo()` | `(0, 0, 0)` |
+| `RequestOutput("r1", "hi", [1,2], [], False).usage` | `None` |
+
+只有 `CompletionOutput.token_ids` 用 `default_factory`；`RequestOutput.outputs` 虽然也是 list 语义，但**必填**，
+必须由构造者显式给一个列表（见 §D 的别名观测）。
+
+#### B. 可变默认独立，但传进来的列表被直接持有
+
+| 观测 | 结果 |
+| --- | --- |
+| `a, b = CompletionOutput(), CompletionOutput()`；`a.token_ids.append(9)`、`a.text += "x"` | `a = (0, 'x', [9], None, '')`、`b = (0, '', [], None, '')`、`a.token_ids is b.token_ids` 为 `False` |
+| `ids = [1,2]`；`CompletionOutput(token_ids=ids)`；`ids.append(3)` | 对象内 `token_ids = [1,2,3]`，`is` 为 `True` |
+| `outputs = []`；`RequestOutput("r", None, [], outputs, True)`；`outputs.append(...)` | `req.outputs` 长度变成 `1`，`is` 为 `True` |
+
+`default_factory` 挡住的是「所有实例共享一个默认 list」这个经典坑；它**不**挡调用方把自己的 list 递进来之后
+继续修改。因此 `async_engine` 三处构造都用 `list(seq.completion_token_ids)` / `list(seq.prompt_token_ids)` 复制
+一份再交出去——复制发生在调用方，不在 dataclass 里。
+
+#### C. 类型只在注解层，运行时一律放行
+
+| 观测 | 结果 |
+| --- | --- |
+| `StepOutput(None, 1, True, "stop")` | 正常构造（`seq=None` 不报错） |
+| `StepOutput(None, "7", False, None)` | `token_id == "7"`（字符串也收） |
+| `StepOutput(None, 1, True, "boom")` | `finish_reason == "boom"`，不校验 `"stop"/"length"/"abort"` 三值 |
+| `RequestOutput(3, 4, "x", "y", "z")` | 正常构造，`finished == "z"`（真值字符串） |
+| `__match_args__` | 四个类都按字段顺序给出（可用于位置模式匹配） |
+| `StepOutput.__annotations__["seq"]` | 字符串 `"Sequence"`（源码里加了引号） |
+| `typing.get_type_hints(StepOutput)` | `NameError: name 'Sequence' is not defined` |
+| `hasattr(mini_vllm.engine.outputs, "Sequence")` | `False`（只有 `TYPE_CHECKING` 分支导入） |
+
+最后两行是同一个决定的两种表现：`Sequence` 只在 `if TYPE_CHECKING:` 里导入，避免 `outputs` ↔ `sequence` 的
+运行期耦合（`sequence.py` 也反过来不 import outputs）。代价是任何想在运行期反射 `StepOutput` 注解的工具
+（`get_type_hints`、`pydantic`、`dataclasses-json`）都会在 `Sequence` 上炸，必须先手工补 `sys.modules`。
+
+#### D. `usage` 不会自己求和，三个字段各自独立
+
+| 观测 | 结果 |
+| --- | --- |
+| `UsageInfo(prompt_tokens=5, completion_tokens=2)` | `(5, 2, 0)`——`total_tokens` 仍是 `0` |
+| `UsageInfo(-1, -2, -3)` | 照样构造，负数不拦 |
+| `dataclasses.asdict(UsageInfo(1,2,3))` | `{'prompt_tokens': 1, 'completion_tokens': 2, 'total_tokens': 3}` |
+
+`total_tokens` 是**调用方的责任**：`async_engine._usage` 显式传 `prompt_tokens + completion_tokens`；而
+「从未被接纳就 abort」的路径直接 `UsageInfo()`，于是 prompt/completion/total 全是 0（真实 prompt 已经数过，但
+这条路径不报）。任何按 `usage.total_tokens` 收钱的消费者必须知道这两种 0 不是同一件事。
+
+#### E. 相等、hash、repr、拷贝、pickle
+
+| 观测 | 结果 |
+| --- | --- |
+| 两个不同 `DummySeq` 的 `StepOutput` 比较 | `False`（`seq` 按 `==` 比，`Sequence` 没定义 `__eq__`，所以退化成身份比较） |
+| 同一个 `seq` 的两个 `StepOutput` | `True` |
+| `CompletionOutput() == CompletionOutput()` | `True`；改一个字段后 `False` |
+| `__hash__` | `None`（`eq=True` 且 `frozen=False` → 不可哈希） |
+| `repr(CompletionOutput(token_ids=[1]))` | `CompletionOutput(index=0, text='', token_ids=[1], finish_reason=None, delta='')` |
+| `repr(StepOutput(DummySeq(), 5, True, "stop"))` | `StepOutput(seq=<dummy-seq>, token_id=5, finished=True, finish_reason='stop')` |
+| `copy.copy` | `token_ids` 与原件**同一个 list** |
+| `copy.deepcopy` | list 被复制，`deep == out` 为 `True` |
+| `pickle` 往返 `CompletionOutput(index=2, text='hi', token_ids=[1], finish_reason='length', delta='i')` | 相等，`astuple` 还原为 `(2, 'hi', [1], 'length', 'i')` |
+| `pickle` 往返 `UsageInfo(1,2,3)` | `(1, 2, 3)` |
+
+`StepOutput` 的相等语义因此是「同一个序列对象 + 同样四个字段」；把它放进 set/dict 会直接 `TypeError`。
+
+#### F. 三个构造现场：类的纪律其实在调用方
+
+| 现场 | 代码形态 | 该现场保证了什么 |
+| --- | --- | --- |
+| `scheduler.postprocess`（分块 prefill） | `StepOutput(seq, None, False, None)` | `token_id is None` 与 `finished=False` 一起表示「这一步没吐 token」 |
+| `scheduler.postprocess`（正常/收尾） | `StepOutput(seq, token_id, False/True, None/reason)` | `finished=True` 时 `finish_reason` 非空；`finished=False` 时为 `None` |
+| `async_engine` 中途发射 | `RequestOutput(..., outputs=[CompletionOutput(..., delta=delta)], finished=False, usage=self._usage(seq))` | 未完成也带 `usage`（流式用量是**当时**的累计） |
+| `async_engine` 终态 / `_finish` | `finished=True`，`usage` 同上，`_finish` 在「从未接纳」时用 `UsageInfo()` | 终态一定带 `usage`，但可能全 0 |
+| `api_server` 流式 | 读 `completion.delta`，非空才发 chunk | `delta == ""` 表示这一步没有新文本（分块 prefill 或纯前缀命中） |
+
+`async_engine` 还有一处**原地改** `StepOutput` 的地方：detokenizer 先撞上 stop string 时，它把 `output.finished`
+置 `True`、`output.finish_reason` 置 `"stop"` 再走终态分支。`StepOutput` 之所以不能 `frozen=True`，就是为了这一处；
+换句话说，「`StepOutput` 不可变」这个直觉在代码里已经被打破了，读代码时不能假设 `postprocess` 交出来的对象
+一定等于最终结论。
+
+#### G. 没有不变式：四种「不该出现」的组合都能构造
+
+| 观测 | 结果 |
+| --- | --- |
+| `finished=False` 且 `outputs=[]` | 允许 |
+| `finished=False` 且 `usage=UsageInfo(prompt_tokens=1)` | 允许（`total_tokens` 仍是 0） |
+| `CompletionOutput(index=-1)` | 允许 |
+| `UsageInfo(-1, -2, -3)` | 允许 |
+| `RequestOutput(..., finished=True, usage=None)` | 允许（`usage` 的默认值就是 `None`） |
+
+这些约束全部由生产者自觉维持：`index` 恒为 0（引擎一次只服务一条序列的一个候选）、`usage` 在 `finished=True`
+时非 `None`、`outputs` 非空。消费者侧（`api_server`）目前只读第一个 `outputs[0]`，所以「多个候选」这个
+`list` 形状是留给未来的，没有任何代码在读 `outputs[1:]`。
+
+#### 本轮发现
+
+1. 四个类都是默认配置的 `@dataclass`：不冻结、无 slots、`eq=True`、不可哈希。
+2. `StepOutput` 四个字段全必填，`RequestOutput` 前五个必填、`usage` 默认 `None`。
+3. `CompletionOutput.token_ids` 用 `default_factory`，实例之间不共享 list。
+4. 但调用方递进来的 list 会被直接持有（`async_engine` 因此自己 `list(...)` 复制）。
+5. `RequestOutput.outputs` 是必填参数且被直接持有，不是复制。
+6. 运行时没有任何类型/取值校验：`seq=None`、`token_id="7"`、`finish_reason="boom"`、`finished="z"` 都能构造。
+7. `finish_reason` 的三值（`stop`/`length`/`abort`）只写在注释里，构造期与运行期都不校验。
+8. `Sequence` 只在 `TYPE_CHECKING` 下导入，`outputs`↔`sequence` 无运行期依赖。
+9. 代价是 `typing.get_type_hints(StepOutput)` 直接 `NameError`。
+10. `UsageInfo.total_tokens` 不自动求和，`UsageInfo(5,2)` 的 total 是 `0`。
+11. `async_engine._usage` 显式传 `prompt + completion`；未接纳即 abort 的路径给全 0 的 `UsageInfo()`。
+12. `StepOutput` 的相等按字段走，`seq` 因 `Sequence` 无 `__eq__` 而退化为身份比较。
+13. `copy.copy` 共享 `token_ids`，`copy.deepcopy` 不共享；pickle 往返相等。
+14. 三个 `StepOutput` 构造点都在 `scheduler.postprocess`，`token_id is None` 专表分块 prefill 未完。
+15. `async_engine` 会原地改 `StepOutput.finished`/`finish_reason`（stop string 抢先命中），故该类不能冻结。
+16. `api_server` 只经 `completion.delta` 判断「这一步有没有新文本」。
+17. `outputs` 是 list 但只有 `outputs[0]` 被读，多候选只是形状预留。
+18. 无任何不变式强制：空 `outputs`、负 `index`、负 `usage`、`finished=True` 配 `usage=None` 都合法。
+
+#### caveats
+
+- 探针只实例化/拷贝/pickle 这四个数据类，没有经过 `Scheduler`/`AsyncEngine`/`api_server`，因此「这些字段在真实
+  步进中如何变化」来自静态阅读，不是本轮实测；
+- 「`async_engine` 原地改 `StepOutput`」是从源码读出的，未构造 stop-string 场景跑一遍；
+- `get_type_hints` 的 `NameError` 只测了 `StepOutput`；`RequestOutput`/`CompletionOutput` 的注解能在运行期解析
+  （观测已记录），但没有覆盖 `from __future__ import annotations` 生效时的差异；
+- 未覆盖 `dataclasses.asdict`/`astuple` 在 `StepOutput` 上的行为（它会 `deepcopy` 整个 `Sequence`，本轮只测了
+  `CompletionOutput`/`UsageInfo`）；
+- 未覆盖多候选（`outputs` 长度 > 1）的消费路径，仓库里目前没有这样的生产者；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/004142/outputs/outputs_probe.py`、`outputs_probe.json`（45 条观测）。

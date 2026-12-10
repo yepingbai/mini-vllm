@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-11T00:40:07+0800",
+ "generated_at": "2026-12-11T01:02:41+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "64ca9e66",
-  "head_subject": "publish: cycle 001222 snapshot (rejected, no_gate, §7.296)"
+  "head_sha": "272c36d2",
+  "head_subject": "publish: cycle 004142 snapshot (rejected, no_gate, §7.297)"
  },
  "summary": {
-  "cycles": 1126,
+  "cycles": 1127,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13523,6 +13523,18 @@
    "n": 1126,
    "run_id": "001222",
    "created_at": "2026-12-11T00:14:24+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1127,
+   "run_id": "004142",
+   "created_at": "2026-12-11T00:43:15+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
