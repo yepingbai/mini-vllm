@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-11T03:50:02+0800",
+ "generated_at": "2026-12-11T04:13:54+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "db7ea9b6",
-  "head_subject": "release: publish cycle 032402 (runbook §7.304, no_gate)"
+  "head_sha": "dbcad599",
+  "head_subject": "release: publish cycle 035138 (runbook §7.305, no_gate)"
  },
  "summary": {
-  "cycles": 1134,
+  "cycles": 1135,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13619,6 +13619,18 @@
    "n": 1134,
    "run_id": "032402",
    "created_at": "2026-12-11T03:28:07+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1135,
+   "run_id": "035138",
+   "created_at": "2026-12-11T03:53:09+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

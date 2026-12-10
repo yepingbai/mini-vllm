@@ -22787,3 +22787,194 @@ Qwen3 的模板默认开启 thinking，所以前 8 个 token 全在 ` thinking` 
 - `usage` 口径差异是**预期设计**（HTTP 按 prompt 计费、引擎按序列计数），本轮只记录它足以让「拿 `/metrics` 反推账单」失败；
 - release-safety 文档记录：本轮无 perf 变量、未改代码，`perf_index` 不适用；B8 沿用上次公开中位数；
 - 探针与数据：`/data/home/lucasbai/dsh_output/032402/http_api/http_probe.py`、`http_probe.json`（42 条观测）。
+
+### 7.305 `AsyncLLMEngine` 并发、abort 与关停：批次组成改变贪心输出、`request_id` 预约、取消与关停边界
+
+§7.303/§7.304 都是**单请求**链路（一个 `generate`、一次 HTTP 请求）。本轮转向门面层
+`mini_vllm/engine/async_engine.py`：一个引擎线程 + N 个协程的并发语义。记录只有并发驱动才会出现的
+性质——**三路同时流式时的块扇出、同一 prompt 在「单独解码」与「三路批处理」下贪心结果是否一致、
+`abort()` 的返回时序与尾帧、在飞 `request_id` 的预约与复用、任务取消后的引擎状态、以及 `shutdown()`
+之后门面的拒绝方式**。门禁几何不变（`16 / 2048 / 32 / 256`、`max_model_len=2048`、`enforce_eager=True`），
+`Qwen3-0.6B` 在 CPU 上以 **bf16** 运行（引擎默认取模型 `torch_dtype`，未显式传 `dtype`）。
+（`async_probe.py`，16 条观测；只读，不写权重、不改代码。）
+
+#### A. 装配：一条 daemon 线程、热加载 1.631 s、静止账本全零
+
+| 观测 | 结果 |
+| --- | --- |
+| `AsyncLLMEngine(...)` 返回时 | 引擎线程已就绪（`.tokenizer` 可读） |
+| 线程名 / daemon | `mini-vllm-engine` / `True` |
+| 线程存活 | `is_alive()=True` |
+| 热加载墙钟 | `1.631 s`（同进程内第二次构造） |
+| `dtype` / `device` | `torch.bfloat16` / `cpu` |
+| `max_num_seqs` | `16` |
+| 静止 `stats()` | `waiting=0,running=0,requests=0,prompt_tokens=0,generation_tokens=0,active_requests=0` |
+| `is_fatal()` | `False` |
+
+`bf16` 不是门禁配置（门禁是 `float32`）：本轮没传 `dtype`，引擎按模型 `torch_dtype` 解析成 bf16。
+下面 C 节的数值差异与此有关，读的时候要记住这一点。
+
+#### B. 三路并发：一个 step 里扇出三条流，每请求 6 帧、账本 20+18
+
+| 观测 | 结果 |
+| --- | --- |
+| 并发方式 | `asyncio.gather` 三个 `drain(generate(...))`，`max_tokens=6`、`temperature=0` |
+| 每请求帧数 | `6 / 6 / 6`（一 token 一帧） |
+| `finish_reason` | 三条都是 `length` |
+| 文本 | `" Paris. The capital of France"` / `" 4, so the sum"` / `" The quick brown fox is a"` |
+| 三条文本互不相同 | `True` |
+| 请求结束后 `stats()` | `running=0, waiting=0, requests=3, prompt_tokens=20, generation_tokens=18, free=256, usage=0.0` |
+| 并发墙钟 | `0.557 s` |
+
+`prompt_tokens=20` = 三个 prompt 的 token 数之和；`generation_tokens=18` = `3×6`。三条流在同一批里
+被调度，互不串流（各自的 `request_id` 与文本都对得上）。
+
+#### C. 本轮核心发现：**贪心输出取决于批次组成**，不是「同 prompt 必然同输出」
+
+| 运行（同一引擎、同一贪心参数、同一 prompt） | `fan-0` 的文本 |
+| --- | --- |
+| 三路并发（batch = 3） | `" Paris. The capital of France"` |
+| 串行单跑（batch = 1） | `" Paris. The capital of Italy"` |
+| 再跑一次三路并发（batch = 3） | `" Paris. The capital of France"`（与第一次**相同**） |
+| 再跑一次串行单跑（batch = 1） | `" Paris. The capital of Italy"`（与第一次**相同**） |
+
+| 判据 | 结果 |
+| --- | --- |
+| `fan_repeatable` | `True` |
+| `serial_repeatable` | `True` |
+| `prompt0_diverges` | `True`（第 5–6 个 token 分叉：`France` vs `Italy`） |
+| 另两个 prompt 是否分叉 | `" 4, so the sum"` 与 `" The quick brown fox is a"` 在两种形状下**相同** |
+
+这不是随机性：两种批次形状各自**逐 token 可复现**，只是形状一变结果就可能变。原因是 bf16 下
+matmul 的归约顺序随 batch 维度变化，logits 的末位差异在近似并列的候选上换了 argmax。
+§7.303 记录的「贪心三次一致」是在**固定 batch 形状**（单条）下测的，与本轮不矛盾——但也说明
+**不能把「同 prompt + temperature=0」当作跨批次的回归基线**：先对齐 batch 形状，或比较
+`prompt_token_ids` + 生成 token 数，而不是逐 token 文本。
+
+#### D. 并发 vs 串行的墙钟差不是加速比
+
+| 形状 | 墙钟 |
+| --- | --- |
+| 三路并发 | `0.557 s` |
+| 三次串行 | `0.876 s` |
+| 比值 | `1.57×` |
+
+串行那三次**命中并发那三次留下的前缀缓存**（同 prompt、同引擎、缓存开），并发那三次是冷 prefill；
+两个数字混了「批处理」和「缓存」两个因素，不能当吞吐结论，也不进入任何性能主张。
+
+#### E. 在飞 `stats()`：`running=1`、`active_requests=1`、1 个块在占
+
+| 观测 | 结果 |
+| --- | --- |
+| 请求 | `max_tokens=200`，0.4 s 后采样 |
+| `running` / `waiting` | `1` / `0` |
+| `active_requests` | `1` |
+| `num_free_kvcache_blocks` | `255`（`32` token 的 prompt 占 1 块） |
+| `kv_cache_usage` | `0.0039`（`1/256`） |
+
+在飞时 `active_requests`（实时 `len(_requests)`）与 `running`（上一步快照）都是 1，两者一致；
+它们分叉只发生在引擎空闲之后（见 §7.304 J 节与下面 I 节）。
+
+#### F. `abort()`：11 ms 内返回，尾帧 `finished=True` + `finish_reason="abort"`，只生成 9 token
+
+| 观测 | 结果 |
+| --- | --- |
+| 调用点 | 请求已流式输出 9 帧后 `await engine.abort("abort-1")` |
+| `abort()` 到生成器返回 | `0.02 s` |
+| 总帧数 | `10`（9 个 token 帧 + 1 个终止帧） |
+| 尾帧 `finished` | `True` |
+| 尾帧 `finish_reason` | `abort` |
+| `usage.completion_tokens` | `9`（远小于上限 200） |
+| 尾帧 `text` 长度 | `9` 字符 |
+
+`abort()` 不是「让生成器抛异常」，而是投一条控制消息、由工作线程 `_abort_request` 走 `_finish`，
+把**终止帧**（`finished=True`、`reason="abort"`）连同 `_DONE` 一起交给等待的协程；客户端看到的是
+一次正常结束，只是原因不同。终止帧之后 `stats()` 里的 `running` 仍是陈旧快照（`1`），
+`active_requests` 已归零——与 §7.304 J 节同一机制。
+
+#### G. 未知 id 的 abort 是静默 no-op；abort 之后引擎立刻可服务
+
+| 操作 | 结果 |
+| --- | --- |
+| `await engine.abort("never-existed")` | 不抛异常 |
+| abort 后新请求（`max_tokens=2`） | `0.082 s` 返回、`finish_reason="length"`、文本 `"Question\n"` |
+| abort 后 `is_fatal()` | `False` |
+
+`abort()` 只做 `_raise_if_fatal` + 投队列，不校验 id；`_abort_request` 对 `None`/已 `finished` 直接
+返回。所以重复 abort、abort 一个拼错的 id 都不会破坏引擎。
+
+#### H. `request_id` 在飞时被预约：重复 id 报 `ValueError`，原请求不受影响、结束后可复用
+
+| 观测 | 结果 |
+| --- | --- |
+| 先起一个 `request_id="dup-1"` 的长请求（`max_tokens=200`） | 在飞 |
+| 再用同一 id 起第二个请求 | `ValueError: request_id 'dup-1' is already in flight` |
+| 拒绝后原请求的 `active_requests` | 仍为 `1`（槽位没有被顶掉） |
+| 原请求随后被 abort | `finish_reason="abort"`、`completion_tokens=8` |
+| 原请求结束后再用 `"dup-1"` | 成功，`finish_reason="length"`、文本 `" 4"` |
+
+`_claim` 用 `dict.setdefault` 做原子预约：抢输的一方在**入队之前**就抛错，且不 pop 槽位；
+预约从 `claim` 持续到工作线程投出终止帧之后。这正是「两个并发请求用同一个 id 时，A 的 token 被
+detokenize 进 B 的流」那个旧 bug 的防线。
+
+#### I. 取消协程任务：`CancelledError` 直接抛给客户端，引擎侧转为 abort，但 gauge 仍旧陈旧
+
+| 观测 | 结果 |
+| --- | --- |
+| 操作 | 长请求（`max_tokens=200`）在飞 0.4 s 后 `task.cancel()` |
+| 等待结果 | `CancelledError`（`task.cancelled()=True`） |
+| 0.6 s 后 `stats()` | `active_requests=0`、`running=1`（陈旧）、`free=255`（陈旧）、`kv=0.0039`（陈旧） |
+| `is_fatal()` | `False` |
+| 之后新请求 | `finish_reason="length"`、文本 `"Question\n"` |
+
+`generate()` 的 `finally` 会 `state.cancelled = True` 并投 `("abort", id)`，所以取消协程与调用
+`abort()` 在引擎侧走同一条路：序列被丢弃、块归还。430 ms 后的采样仍是上一步快照，说明
+「空闲时 stats 不刷新」是门面层的普遍行为，不是某一轮的特例。
+
+#### J. `shutdown()`：23 ms 内线程退出、控制队列排空、**不是** fatal；之后 generate 被拒、abort 静默
+
+| 观测 | 结果 |
+| --- | --- |
+| `await engine.shutdown()` 墙钟 | `0.024 s` |
+| 线程 `is_alive()` | `False` |
+| `is_fatal()` | `False`（干净关停不等于致命错误） |
+| `stats()` | `waiting=0,running=0,free=256,usage=0.0,requests=12,generation_tokens=42` |
+| 控制队列 | `empty()=True`（关停时主动排空，不留给下一轮） |
+| 关停后 `generate(...)` | `RuntimeError: engine has been shut down` |
+| 关停后 `abort(...)` | **不抛**（静默 no-op） |
+| 关停后 `is_fatal()` | 仍 `False` |
+
+`_raise_if_closed` 让 `generate` 在**创建协程/入队之前**就拒绝，避免「请求排进一个没人读的队列、
+`await` 永远挂住」。`abort` 只检查 fatal，不检查 shutdown，所以关停后 abort 是 no-op 而不是异常——
+对调用方来说这是可接受的（abort 本来就是「尽力而为」），但与 `generate` 的严格拒绝不对称，
+写客户端时要知道。
+
+#### 本轮发现
+
+1. `AsyncLLMEngine` 在 `__init__` 返回时线程已就绪；线程名 `mini-vllm-engine`、daemon、热加载 `1.631 s`。
+2. 未显式传 `dtype` 时引擎按模型 `torch_dtype` 解析为 **bf16**（门禁是 fp32），本轮所有数值都在 bf16 下。
+3. 三路并发扇出正常：每请求 6 帧、`finish_reason` 全 `length`、三条文本互不相同，账本 `prompt=20`、`generation=18`、结束后 `running=0`。
+4. 同一 prompt、同一贪心参数：三路批处理得到 `"…France"`，单独解码得到 `"…Italy"`。
+5. 两种形状各自**可复现**（重复跑仍是 France / Italy），所以不是随机采样，而是批次组成改变了 bf16 归约顺序导致的 argmax 分叉。
+6. 三个 prompt 中只有第一个分叉，另两个在两种形状下相同——分叉只发生在近似并列的候选上。
+7. §7.303 的「贪心三次一致」成立于**固定 batch 形状**；跨批次不能把逐 token 文本当回归基线。
+8. 三路并发 `0.557 s` vs 三次串行 `0.876 s`（`1.57×`），但串行命中了并发的缓存，**不能**当加速比或性能主张。
+9. 在飞时 `running=1`、`active_requests=1`、`free=255`、`kv=0.0039`，两个计数一致。
+10. `abort()` 20 ms 内让生成器返回：10 帧、尾帧 `finished=True`、`finish_reason="abort"`、只生成 9 token（上限 200）。
+11. abort 未知 id 静默 no-op；abort 后新请求 `0.082 s` 正常完成、引擎非 fatal。
+12. 在飞 id 被 `_claim` 预约：重复 id 抛 `ValueError: request_id 'dup-1' is already in flight`，原请求槽位不受影响。
+13. 原请求结束后同一 id 可复用（成功生成、`finish_reason="length"`）。
+14. 取消协程任务得到 `CancelledError`，引擎侧转为 abort（`active_requests` 归零），但 `running/free/kv` 快照陈旧到下一次 step。
+15. `shutdown()` 24 ms 内让线程退出、控制队列排空、`is_fatal()` 仍 `False`；之后 `generate` 抛 `RuntimeError: engine has been shut down`，而 `abort` 静默 no-op。
+
+#### caveats
+
+- 本轮**没有跑门禁**，所有时间数字（`1.631 s` 加载、`0.557/0.876 s`、`0.024 s` 关停）都是单次墙钟，不是基准，不可与 B8 或 `perf_index` 比较；
+- 运行 dtype 是 **bf16**（引擎默认），不是门禁的 fp32；C 节的批次分叉是否在 fp32 下同样出现、出现频率如何，本轮**没有**测；
+- 只测 `Qwen3-0.6B` 一个模型、`cpu` 一个后端、门禁几何一套参数；其他模型/后端/batch 宽度未覆盖；
+- C 节只观察了 batch=1 与 batch=3 两种形状、3 个 prompt、6 个 token；batch=2/16、更长生成、以及「分叉后是否回汇」都未验证；
+- D 节的并发 vs 串行受前缀缓存混淆，本轮明确**不**据此提任何吞吐结论；
+- 任务取消只在「已流式若干帧后」取消一种时机测试；取消发生在 prefill 期间、或 `add_request` 之前（`state.cancelled` 分支）未覆盖；
+- 关停只测了干净路径；工作线程崩溃（`_fatal`）后的 `_fail_pending` 行为沿用既有测试，本轮未构造；
+- release-safety 文档记录：本轮无 perf 变量、未改代码，`perf_index` 不适用；B8 沿用上次公开中位数；
+- 探针与数据：`/data/home/lucasbai/dsh_output/035138/async_engine/async_probe.py`、`async_probe.json`（16 条观测）。
