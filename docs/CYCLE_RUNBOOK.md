@@ -22978,3 +22978,222 @@ detokenize 进 B 的流」那个旧 bug 的防线。
 - 关停只测了干净路径；工作线程崩溃（`_fatal`）后的 `_fail_pending` 行为沿用既有测试，本轮未构造；
 - release-safety 文档记录：本轮无 perf 变量、未改代码，`perf_index` 不适用；B8 沿用上次公开中位数；
 - 探针与数据：`/data/home/lucasbai/dsh_output/035138/async_engine/async_probe.py`、`async_probe.json`（16 条观测）。
+
+### 7.306 采样契约：`sampling_params` 校验、`top_k`/`top_p`/惩罚的保留集、种子可复现与 detokenizer 的停止窗口
+
+§7.303–§7.305 覆盖的是**怎么把 token 算出来再送出去**（`generate()`、HTTP/SSE、并发门面）。
+本轮补最后一层：**token 算出来之后按什么规则挑一个**——`mini_vllm/sampling_params.py`（219 行）、
+`mini_vllm/layers/sampler.py`（207 行）、`mini_vllm/utils/detokenizer.py`（276 行）三段。
+门禁几何不变（`16 / 2048 / 32 / 256`、`max_model_len=2048`、`enforce_eager=True`）；
+schema/sampler/detokenizer 三节是纯张量与纯 Python 观测，E2E 一节用真实 `Qwen3-0.6B`
+（引擎默认 **bf16**，非门禁 fp32）。**81 条观测，只读、不改代码。**
+
+需要先说清本轮变量的性质：四个门禁生成器
+（`benchmarks/bench_gate.py` 与三个同源 runner）全部固定 `temperature=0.0`，
+所以在门禁路径上 `_apply_top_k`、`_apply_top_p`、`_apply_repetition_penalty`、
+`_seeded_multinomial` **一个分支都到不了**——`Sampler.forward` 在 `greedy.all()` 处就
+`return logits.argmax(-1)`。本轮因此是**文档/审计记录，`perf_index` 记 0.0000，
+不是性能主张**；K 节的计时只给同进程内比例，不给门禁数字。
+
+#### A. schema 校验：27 个非法输入全部 `ValueError`，且错误消息点名出错字段
+
+| 输入 | 结果 |
+| --- | --- |
+| `temperature=nan` / `inf` / `-inf` | `ValueError`，消息含 `temperature` |
+| `temperature=-0.1` | `ValueError`（下界 0） |
+| `top_p=nan` / `1.5` / `-0.5` | `ValueError`，消息含 `top_p` |
+| `top_k=True`（`bool` 冒充 `int`） | `ValueError`（`_require_int` 显式拒绝 `bool`） |
+| `top_k=2**31` / `-2` | `ValueError`；`top_k=2**31-1` 接受 |
+| `max_tokens=0` / `-1` | `ValueError` |
+| `seed=-1` / `2**63` | `ValueError`；`2**63-1` 接受 |
+| `stop_sequences` 5 条（上限 4） | `ValueError` |
+| `stop_token_ids` 129 个（上限 128） | `ValueError` |
+| `repetition_penalty=0` / `nan` | `ValueError` |
+
+27 个非法输入**没有一条**落到 `assert`/`IndexError`/静默 clamp：全部是带字段名的 `ValueError`。
+`_MAX_SEED=2**63-1`、`_MAX_TOP_K=2**31-1`、`_MAX_STOP_SEQUENCES=4`、`_MAX_STOP_TOKEN_IDS=128`
+四条上界都是**闭区间**（等于上界接受，上界 +1 拒绝），`check_seed_overflow(seed, n)` 另有
+`seed + n` 溢出检查。
+
+#### B. 贪心短路在 `top_k`/`top_p` 之前，但在 ban 之后：`top_k` 被忽略、ban 仍然生效
+
+| 观测 | 结果 |
+| --- | --- |
+| 同一 batch 全贪心 + `top_k=1` | `argmax` 路径，`top_k` 不进 `_apply_top_k` |
+| 贪心行 logits `[5.0, 9.0, 1.0]`、`top_k=1`、ban `{9}` | 仍返回 `5`（被 ban 的 9 不因 `top_k` 改写而复活） |
+| 贪心行 logits `[5.0, 9.0, 1.0]`、`top_k=1`、无 ban | 返回 `9`（`top_k=1` 不改变 argmax） |
+| `top_k=0` | 归一化为 `-1`（关闭），不是「保留 0 个」 |
+
+`Sampler.forward` 的顺序是 `logits → apply_bans → greedy 短路 → _apply_top_k → _apply_repetition_penalty
+→ _apply_top_p → multinomial`。所以「贪心 + `top_k=1`」与「贪心」逐 token 相同（J 节 E2E 用真实
+模型复验：`top_k=1 + temperature=1.0` 与纯贪心**逐字节相同**），而 ban 在短路之前，永远不会被
+`top_k` 的筛选逻辑吃掉。
+
+#### C. `top_k` 保留集：值切 + 同值按索引升序补齐，且**与批次组成无关**
+
+| 观测 | 结果 |
+| --- | --- |
+| logits `[0.0, 1.0, 1.0, 2.0]`、`k=1` | 保留 `[3]` |
+| 同上 `k=2` | 保留 `[2,3]`（值切保住 3，同值 1.0 的 `[1,2]` 里补索引小的 2） |
+| logits `[0.0, 0.0, 0.0, 0.0]`、`k=2` | 保留 `[0,1]`（全并列时按索引） |
+| `k=3`（并列 4 个值） | 保留 `[0,1,2]` |
+| 单独跑 vs 与另一行拼 batch | 保留集完全相同 |
+| `_apply_top_k` 的 `active = top_k > 0` | 全 batch 统一判定；某行 `k<=0` 时该行不裁剪 |
+
+实现是 `max_k = int(top_k.max())` 后一次 `topk` 取阈值、再 `>=` 比较、再按升序索引补齐到每行
+自己的 `k`（`neighbour_k` 逐行）。并列打破规则是**索引升序**，且不依赖 batch 里其他行——这一点
+让「同一 prompt 换 batch 宽度」在采样侧不产生差异（§7.305 的跨批次分叉来自 bf16 归约顺序，
+不是这里的筛选）。
+
+#### D. `top_p`：`0.1` 只保 1 个、`1.0` 是严格 no-op
+
+| 观测 | 结果 |
+| --- | --- |
+| logits `[2.0, 1.0, 0.1, 0.0]`、`top_p=0.1` | 保留 1 个（最大概率已超阈值） |
+| 同上 `top_p=1.0` | 不改动（`(top_p >= 1.0).all()` 整批短路） |
+| `top_p=0.75` | 按累计概率升序截断，至少保 1 个 |
+
+`_apply_top_p` 用 `torch.sort` 对**整个 vocab** 排序，且守卫是 `(top_p >= 1.0).all()`
+——**全 batch 统一判定**，只要有一行 `top_p<1.0`，整批都进排序。这与 C 节 `top_k` 的逐行
+`active` 不对称，是 K 节那个「一行激活 = 整批代价」的根因。
+
+#### E. 重复惩罚：`0.5` 抬升、`2.0` 压制、`1.000004` 视为 no-op、`|p-1|<=1e-5` 判定
+
+| 观测 | 结果 |
+| --- | --- |
+| logits `[2.0, 1.0]`、出现过 `0`、`penalty=0.5` | `0` 的 logit 抬升（`2.0 → 4.0`），argmax 不变 |
+| 同上 `penalty=2.0` | `0` 的 logit 压到 `1.0`，argmax 从 `0` 翻到 `1` |
+| `penalty=1.000004` | 与 `1.0` 逐位相同（no-op，落在 `|p-1|<=1e-5` 带内） |
+| `penalty=1e-40` | **不抛异常**，在行内 fail-closed：返回 `2`；ban 仍被尊重 |
+| 输入 logits 是否被原地改 | 否（先 `clone()`） |
+
+`_apply_repetition_penalty` 对**正 logit 除以 `p`、负 logit 乘以 `p`**（不是统一除），所以
+`p<1` 与 `p>1` 都能用同一个公式表达「抬升/压制」。`1e-40` 那条是本轮唯一一个**不抛异常**的
+越界输入：`1e-40 > 0` 通过了 schema 的下界校验，进入 kernel 后除出 `inf`/`nan`，再被
+`argmax` 的 fail-closed 兜住——**schema 层允许、kernel 层不崩**，这个缝隙值得记住。
+
+#### F. 种子：同 seed 同结果、与位置无关、被 ban 的 id 40 次抽样从未出现
+
+| 观测 | 结果 |
+| --- | --- |
+| logits `[0.0, 0.0, 0.0]`、`seed=7`、20 次 | 每次都是 `1` |
+| 同上 `seed=8`、20 次 | 每次都是 `2` |
+| 同一 seed 放在 batch 第 0 行 vs 第 3 行 | 抽样结果相同（逐行独立 generator） |
+| ban `{0}`、40 次抽样 | 抽到 `0` 的次数 = 0 |
+| `seed=-1` | 表示「不设种子」（`prepare_seeds` 语义），不是错误 |
+
+`_seeded_multinomial` 带 `@torch.compiler.disable`，每行一个 `torch.Generator`，
+所以「同 seed 的第 n 次生成」可复现、且不受同 batch 其他行影响。E2E 侧复验：
+`seed=42` 两次生成文本相同，`seed=43` 不同。
+
+#### G. detokenizer 增量解码：CJK+emoji 15 token 逐帧拼回原文，零 `\ufffd`
+
+| 观测 | 结果 |
+| --- | --- |
+| 15 token（CJK + emoji）逐帧 `update()` | 拼接 == 完整解码串，中间帧无 `\ufffd` |
+| 尾部 `\ufffd` | 被 holdback 住，`finalize` 时补齐 |
+| 跨 token 的 UTF-8 边界 | 不产生半个字符 |
+| `skip_special_tokens=True` | 特殊 token 不出现 |
+
+`CONTEXT_TOKENS=4`：每帧只把「最后 4 个 token 的解码结果」与已发文本做差分，避免
+`decode(all)` 的二次复杂度；`\ufffd` 结尾说明该 token 还没凑齐一个完整字符，就地 holdback。
+
+#### H. `min_tokens` 挡得住 `update` 的提前停止，但挡不住 `finalize(reason="length")` 的截断
+
+| 观测 | 结果 |
+| --- | --- |
+| `min_tokens=0` | 2 token 就停 |
+| `min_tokens=6` | 9 token 才停 |
+| `min_tokens=10` | 12 token（到 `max_tokens`） |
+| 生成中触发 stop string、但 `n+1 < min_tokens` | 不返回，继续解码 |
+| `finalize(token_ids, reason="length")` | **直接截断**，不检查 `min_tokens` |
+
+`_floor()` 的语义是「`min_tokens` 之前不许因 stop 而结束」，但它是**生成循环**的保护，
+不是 `finalize` 的：外部以 `reason="length"` 收尾时，`finalize` 按传入 token 直接解码。
+0/6/10 三档给出 2/9/12 的单调 token 数，说明 `min_tokens` 生效且不越界。
+
+#### I. `stop_token_ids` 只在 `reason="stop"` 时被裁掉
+
+| 观测 | 结果 |
+| --- | --- |
+| 生成 24 token（含 stop id）、`reason="stop"` | 输出 23 token（stop id 被裁） |
+| 同上、`reason="length"` | 输出 24 token（stop id **保留**） |
+| stop string `"世界"` | 任何一帧都不含 `"世界"`，最终文本 == 3 字前缀 |
+
+这就是 `finalize` 里 `if reason == "stop"` 那个分支的全部作用：同一个 token 序列，
+**归因不同，输出长度差 1**。E2E 侧用真实模型复验：stop id 取 `ids[3]=6722`（`" capital"`），
+`reason="stop"` 时在 4 token 处收尾、文本 `" Paris. The"`。
+
+#### J. E2E（真实 `Qwen3-0.6B`、bf16）：贪心可复现、`top_k=1` 等价、stop 与 `min_tokens` 的窗口
+
+| 观测 | 结果 |
+| --- | --- |
+| 加载墙钟 | `2.298 s` |
+| 贪心 8 token（两次） | `" Paris. The capital of Italy is Rome"`，两次逐字节相同 |
+| `top_k=1 + temperature=1.0` | 与纯贪心**逐字节相同**（B 节的短路在真实模型上成立） |
+| `seed=42` 两次 | 相同；`seed=43` 不同 |
+| `stop=["Paris"]` | 输出只有 `" "`（holdback = `max(len(stop))-1` = 4） |
+| `stop_token_ids=[6722]` | 4 token 结束、文本 `" Paris. The"` |
+| `min_tokens=0/6/10` | 2/9/12 token（单调） |
+| `repetition_penalty=2.0` | 输出与 `1.0` 不同 |
+| `temperature=nan` | 在**任何序列被创建之前**拒绝；之后引擎健康（`0.196 s` 完成下一请求） |
+
+NaN 那条是 schema 层与引擎层一致性的关键：拒绝发生在 `add_request` 之前，
+`active_requests` 没有残留，引擎不需要重试或重置。
+
+#### K. 守卫代价（同进程、交错、比例值）：`top_p` 的全批守卫让「一行激活」等于「整批激活」
+
+| 形状 | `argmax` | `_apply_top_p(0.9)` | 混合 batch 只 1 行激活 | 全关守卫 |
+| --- | --- | --- | --- | --- |
+| B1 | `0.282 ms` | `58.06 ms` | — | `0.009 ms` |
+| B8 | `3.396 ms` | `26.218 ms` | `62.995 ms` | `0.010 ms` |
+
+三件事，**只作比例读**：
+1. `top_p` 比 `argmax` 贵两个数量级（B1 `206×`、B8 `7.7×`）——`torch.sort` 排整 vocab；
+2. 全关守卫只要 `0.01 ms`，即「门禁路径几乎零成本」；
+3. 混合 batch 只 1 行 `top_p<1` 时是 `62.995 ms`，**比 B1 全激活的 `58.06 ms` 还贵**
+   ——`(top_p >= 1.0).all()` 是全批判定，一行激活就把整批拖进排序。B1 与 B8 的绝对值倒挂
+   （`58` vs `26`）是负载噪声，不能读成「batch 越大越快」。
+
+#### 本轮发现
+
+1. schema 层 27 个非法输入全部 `ValueError` 且点名字段，四条上界都是闭区间，`bool` 被显式拒绝。
+2. `top_k=0` 归一化为 `-1`（关闭），不是「保留 0 个」；`2**31-1` 接受、`2**31` 拒绝。
+3. `Sampler.forward` 的贪心短路在 `top_k`/`top_p` **之前**、在 ban **之后**：贪心行忽略 `top_k`，但尊重 ban。
+4. `top_k` 并列打破按索引升序，保留集与 batch 组成无关；`top_p` 的守卫却是**全批**判定。
+5. `top_p=1.0` 是严格 no-op（整批短路），`top_p=0.1` 只保 1 个；`top_p` 需排整个 vocab。
+6. 重复惩罚先 `clone`，正 logit 除以 `p`、负 logit 乘以 `p`；`|p-1|<=1e-5` 视为 no-op。
+7. `penalty=1e-40` 通过 schema 却不崩：kernel 层除出 `inf`/`nan` 后被 `argmax` fail-closed 兜住，ban 仍生效。
+8. 种子逐行独立 generator（`@torch.compiler.disable`），同 seed 同结果且与 batch 位置无关；被 ban 的 id 40 次抽样从未出现。
+9. detokenizer 用 `CONTEXT_TOKENS=4` 增量差分，CJK+emoji 15 token 逐帧拼回原文、零 `\ufffd`。
+10. `min_tokens` 只保护生成循环，`finalize(reason="length")` 直接截断；`stop_token_ids` 只在 `reason="stop"` 时被裁。
+11. E2E 复验：贪心两次逐字节相同，`top_k=1 + temperature=1.0` 与贪心逐字节相同，`seed=42` 可复现、`seed=43` 不同。
+12. `temperature=nan` 在任何序列创建前被拒，引擎不需要重置。
+13. **门禁不覆盖本轮任何分支**：四个生成器固定 `temperature=0.0`，`top_k`/`top_p`/惩罚/抽样四段代码在门禁上一行都跑不到，所以本轮 `perf_index` 记 0.0000。
+14. 混合 batch 一行 `top_p<1` 的代价（`62.995 ms`）≥ 全激活 B1（`58.06 ms`）：`(top_p >= 1.0).all()` 的整批守卫使「部分行采样」没有价格优势；这条只有在一个**采样类** perf 变量被授权时才有意义，本轮不据此提任何性能主张。
+
+#### caveats
+
+- 本轮**没有跑门禁**；`perf_index` 记 0.0000 是因为**门禁路径不经过本轮任何代码分支**，
+  不是「跑了但没提升」；B8 沿用上次公开中位数，未重新测量；
+- K 节所有毫秒都是**同进程交错的比例观测**，采样时 loadavg 在 `13–31` 之间波动，
+  绝对值不可跨轮比较、不可当门禁数字；B1/B8 的 `58` vs `26` 倒挂就是噪声，只读比例；
+- K 节的 `_apply_top_p` 绝对值和 w5 自报的 `15.76 ms`（b1）/`23.73 ms`（b8）不一致，
+  本轮**没有**做归因（可能是 vocab 大小、线程数或负载不同），只保留「`top_p` 比 `argmax` 贵
+  1–2 个数量级」这个量级结论；
+- A 节的 27 个非法输入是**枚举式**抽样，不是穷举；`sampling_params.py` 里未列出的字段
+  （如 `logprobs`、`ignore_eos`）本轮未逐项构造；
+- schema/sampler/detokenizer 三节是纯张量/纯 Python 观测，与真实模型无关；E2E 一节是**单个模型
+  （`Qwen3-0.6B`）、单个后端（`cpu`）、bf16**，fp32 下逐 token 文本是否相同本轮未测；
+- E2E 的 `stop=["Paris"]` 只验证了 holdback 长度，没有验证「stop 串跨越 4 个 token 以上」的
+  分段匹配；
+- `min_tokens` 只测了 0/6/10 三档、`max_tokens=12` 一种形状；`min_tokens > max_tokens` 的
+  行为未覆盖；
+- G 节只测了一条 15 token 的 CJK+emoji 序列，多字节边界是否还有别的组合（如 4 字节 emoji
+  紧邻 ASCII）未穷举；
+- release-safety 文档记录：本轮无 perf 变量、未改代码，`perf_index` 不适用；B8 沿用上次公开中位数 78.76 tok/s；
+- 探针与数据：`/data/home/lucasbai/dsh_output/041534/sampling/sampling_probe.py`、
+  `sampling_probe.json`（81 条观测：schema 42 / sampler 16 / detok 11 / e2e 12）；
+- 本轮另有一条**未验证**的候选留给后续周期：`plan_kv_mirror` 的 batch-1 提前返回用
+  `len(seqs) < 2` 表达「块表连续」，在默认 `enable_prefix_caching=True` 下不成立
+  （门禁强制 `--no-prefix-cache` 所以测不到），本轮**没有**复验，不得当作结论引用。

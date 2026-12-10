@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "041534",
+  "created_at": "2026-12-11T04:28:49+0800",
+  "branch": "bench-dev-improved-041534-agent1",
+  "proposal_id": "decode-sampling-20261210-201500",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:decode-sampling-20261210-201500",
+  "tl_signoff": "SIGNED:041534",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open",
+  "notes": "runbook §7.306 采样栈契约（81 条只读观测）；门禁四生成器固定 temperature=0.0，本轮所有分支不可达，perf_index 0.0000；下一周期候选：plan_kv_mirror len(seqs)<2 守卫（prefix cache 默认开启下失效，attn-kv 自报 6.56x 单拷贝比例、门禁 0 收益）、api-server 307 回显 Host、memory-capacity 首触页流、gemm-linear prefill 非 GEMM 归因、runtime-threads 环境变量取值域",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/041534/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 采样契约记录，未构建可跑门禁的性能变量"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
