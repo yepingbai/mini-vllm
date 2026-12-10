@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "run_id": "111903",
+  "created_at": "2026-12-10T11:22:30+0800",
+  "branch": "bench-dev-improved-111903-agent1",
+  "proposal_id": "platform-policy-matrix-ledger",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:platform-policy-matrix-ledger",
+  "tl_signoff": "SIGNED:111903",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open",
+  "notes": "runbook 7.268 platform runtime policy matrix: empty-string env vars behave four different ways (MINI_VLLM_ATTN='' is a hard ValueError, DEVICE='' falls back to auto, PREFILL_THREADS='' is ignored, COMPILE='' is False); device strings are never validated (Config accepts cudafoo/' auto'/cuda:7 on a 0-GPU host, rejection lands in torch.set_default_device and is_cuda is prefix-based); MINI_VLLM_ATTN=flash is accepted with no availability check and the effective path is gated by q.is_cuda; every prefill widens (configured 8 -> 24 for a 300-token single sequence, 16 for a 100-token one) and the env override can only raise; cgroup headroom fails closed on memory.current but open on a malformed memory.max. Probe at /data/home/lucasbai/dsh_output/111903/platform/. No perf variable, no gate.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/111903/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

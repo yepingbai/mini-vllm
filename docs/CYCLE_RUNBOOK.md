@@ -16710,3 +16710,200 @@ caveats:
   多线程/并发加载下这个替换的行为；
 - 没有量加载耗时；`--dtype float16` 的真实建模型路径未覆盖（第二轮 §7.266 第五条只测了模块级 dtype）；
 - release-safety 文档记录，未跑门禁、未改代码。
+### 7.268 平台策略实测：四个环境变量对"设成空串"有四种反应、设备字符串一路透传到 `torch.set_default_device` 才炸、`MINI_VLLM_ATTN=flash` 在纯 CPU 主机上被无条件接受、prefill 线程加宽对每个 prefill 都生效（短 prefill 也从 8 抬到 16）、cgroup headroom 对 usage 失败关闭而对 limit 失败打开
+
+§7.265 到 §7.267 走的是"引擎内部的行为契约"（调度、逐层数值、加载器拒绝）。本轮换到最外面一层：
+`platform.py` 的运行时策略——设备解析、注意力后端选择、`torch.compile` 开关、prefill 线程数、
+cgroup 内存余量。这些函数都不需要跑模型，所以探针是纯函数的：把环境变量逐个设过去、把
+`os.cpu_count` 与 `torch.cuda.*` 打桩、用 `MINI_VLLM_CGROUP_ROOT` 搭假 cgroup 树，再读回返回值；
+`_run_prefill` 用一个只记录 `torch.get_num_threads()` 的 stub 模型调用，验证加宽与 `finally` 还原。
+证据在 `/data/home/lucasbai/dsh_output/111903/platform/{platform_probe.py,platform_probe.json,device_downstream.py,downstream.json}`；
+本轮无 perf 变量、不跑门禁、不改代码。
+
+| A. 设备解析（本机 `torch.cuda.is_available()=False`） | `resolve_device` | `is_cuda` |
+| --- | --- | --- |
+| `"auto"` / `"Auto"` / `"AUTO"` / `""` | `cpu` | `False` |
+| `"cpu"` | `cpu` | `False` |
+| `"CPU"` | **`CPU`**（原样） | `False` |
+| `"cuda"` / `"cuda:1"` | 原样透传 | `True` |
+| `"cudafoo"`（不是合法设备） | **原样透传** | **`True`** |
+| `"xpu"`（本机无此设备） | 原样透传 | `False` |
+| `" auto"`（前导空格） | **`" auto"`**（不 strip） | `False` |
+| `MINI_VLLM_DEVICE=cuda` + `"auto"` | `cuda` | — |
+| `MINI_VLLM_DEVICE=cuda` + 显式 `"cpu"` | `cpu`（显式优先） | — |
+| `MINI_VLLM_DEVICE=""` + `"auto"` | `cpu`（空串当没设） | — |
+| `MINI_VLLM_DEVICE=bogus` + `"auto"` | **`bogus`** | — |
+
+| B. 透传之后由谁拒绝 | 结果 |
+| --- | --- |
+| `torch.device("cudafoo")` | `RuntimeError: Expected one of cpu, cuda, ipu, xpu, … device type at start of device string: cudafoo` |
+| `torch.device("CPU")` | 同上（大写类型名不被接受） |
+| `torch.device(" auto")` | `RuntimeError: Invalid device string: ' auto'` |
+| `torch.device("xpu")` | 成功（只解析字符串，不看硬件） |
+| `Config(model=Qwen3-0.6B, device="cudafoo")` | **成功**，`config.device == "cudafoo"` |
+| `Config(..., device=" auto")` / `device="cuda:7"`（0 卡） | **成功** |
+| `torch.cuda.manual_seed_all(0)`（CPU build） | 静默 no-op，不抛 |
+
+| C. `attention_backend` / `compile_enabled`（`flash_attn` 与 `triton` 均未安装） | 结果 |
+| --- | --- |
+| `MINI_VLLM_ATTN` 未设 / `auto` | `naive` |
+| `flash` / `FLASH` / `Flash` | **`flash`**（小写化后接受，不查可用性） |
+| `naive` / `Naive` | `naive` |
+| `flashattn` | `ValueError: unknown MINI_VLLM_ATTN='flashattn'` |
+| `""`（设了但为空） | **`ValueError: unknown MINI_VLLM_ATTN=''`** |
+| `MINI_VLLM_COMPILE` 未设 | `False`（CPU 默认关） |
+| `1` / `true` / `TRUE` / `yes` / `on` | `True` |
+| `0` / `false` / `no` / `off` / `""` / `2` | `False` |
+| `"True "`（尾空格） | **`False`**（不 strip） |
+| `maybe_compile(fn)` 关闭时 | 返回原函数本身（`wrapped is fn`），`@maybe_compile` 同理，调用正常 |
+
+| D. `prefill_threads`，按 `os.cpu_count()` 打桩（本机 logical 32 / physical 16） | `wide=True` | `wide=False` |
+| --- | --- | --- |
+| logical 1 / 2 | 1 / 1 | 1 / 1 |
+| logical 4 / 8 / 12 | 2 / 4 / 6 | 2 / 4 / 6 |
+| logical 16 | **12** | 8 |
+| logical 24 | **18** | 12 |
+| logical 32（本机） | **24** | 16 |
+| logical 48 / 64 / 96 | 24（封顶） | 16（封顶） |
+| `configured=0` / `-5` | 1 / 1 | 1 |
+| `configured=4` / `32` | **24 / 24**（正数被忽略） | — |
+| env `8` / `24` | 8 / 24 | — |
+| env `0` / `-3` | 1 / 1 | — |
+| env `" 10 "` | 10（`int()` 吃空白） | — |
+| env `4` + `wide=False` | — | **16**（env 只作用于 wide） |
+| env `abc` | `ValueError: MINI_VLLM_PREFILL_THREADS='abc' is not an integer` | — |
+
+| E. `wide_prefill_applies(positions)`（下限 `_WIDE_PREFILL_MIN_TOKENS=256`） | 结果 |
+| --- | --- |
+| 单序列 0..255（正好 256） | **`True`**（`< 256` 才拒） |
+| 单序列 0..254（255 个） | `False` |
+| 单序列 0..299 / 500..799 / 1000..1255 | `True`（只看是否严格 +1，起点无关） |
+| 两条 128 + 128 / 两条 200 + 200 | `False`（每个序列边界都重置） |
+| 0..199 接 201..256（有缺口） | `False` |
+| 空 tensor / decode 的 0..7 | `False`（空走长度早退，不碰 `[1:]`） |
+
+| F. `_run_prefill` 的线程切换（stub 模型记录调用时的 `torch.get_num_threads()`） | 进入时 | 返回后 |
+| --- | --- | --- |
+| configured 8 + 300 token 单序列 | **24** | 8 |
+| configured 8 + 100 token 单序列 | **16** | 8 |
+| configured 16 + 300 token | 24 | 16 |
+| configured 16 + 100 token | 16（不切换） | 16 |
+| configured 32 + 300 token | 32（`target<=configured`，不切换） | 32 |
+| configured 8 + 300 token + env `4` | **8**（不切换，4 ≤ 8） | 8 |
+| configured 8 + 300 token + env `24` | 24 | 8 |
+| configured 8 + 300 token，模型抛 `RuntimeError` | 24 | **8**（`finally` 还原，异常继续上抛） |
+
+| G. `cgroup_memory_headroom_bytes`（假树，路径取本进程真实的 `/proc/self/cgroup`） | 结果 |
+| --- | --- |
+| 本层 `memory.max=1GiB`、`current=300MiB` | 724 MiB（759169024） |
+| 只有 `memory.high=512MiB`、`current=300MiB`（未超） | 212 MiB（222298112） |
+| 只有 `memory.high=512MiB`、`current=600MiB`（**已超**） | **`None`**（跳过该层，无祖先 limit） |
+| 有 `max=1GiB`、缺 `memory.current` | **0**（usage 不可证 → 失败关闭） |
+| `memory.current="max"` | **0** |
+| `max=100MiB` < `current=300MiB` | 0（clamp） |
+| `max="max"` 且 `high="max"` | `None` |
+| `max="abc"`（乱码） | **`None`**（当成没限制，继续往上） |
+| 本层无文件、父层 `max=2GiB`/`current=1GiB` | 1 GiB |
+| 两层祖先都 `max=2GiB`、`current` 1GiB 与 0 | 1 GiB（取最紧） |
+| 本层 2GiB/1GiB + 父层 1200MiB/1GiB | **176 MiB**（父层更紧） |
+| 整棵树没有 `memory.*` 文件 | `None` |
+| `available_memory_bytes()`（本层 `max=400MiB`、`current=100MiB`） | 300 MiB（314572800），本机 MemAvailable 约 41.95 GiB |
+| `cuda_device_count()` | 0，`cache_info()` = hits 1 / misses 1 / maxsize 1 |
+
+**第一条：同一个"设了但为空"的环境变量，四个开关有四种反应。** C 表与 A 表对照：
+`MINI_VLLM_ATTN=""` 直接 `ValueError` 让引擎建不起来；`MINI_VLLM_DEVICE=""` 被 `if env:` 当成没设、
+静默回落到 auto；`MINI_VLLM_PREFILL_THREADS=""` 同样被 `if env:` 忽略、静默用默认宽度；
+`MINI_VLLM_COMPILE=""` 被 `is not None` 接住、`"" not in (…)` 判成 `False`（恰好等于默认）。
+也就是说 `export MINI_VLLM_ATTN=`（清空而不是 unset）这种常见写法是唯一会炸的一个，而且错误消息里
+打印的是**小写化之后**的空串 `unknown MINI_VLLM_ATTN=''`，看不出原始大小写。同一张表里还有第二处
+不对称：`MINI_VLLM_COMPILE="True "`（尾空格）判成 `False`，而 `MINI_VLLM_PREFILL_THREADS=" 10 "`
+因为走 `int()` 反而被正确接受——两个"布尔/整数环境变量"对空白的处理是相反的。
+
+**第二条：设备字符串从不校验，坏值一路活到 `ModelRunner` 里的 `torch.set_default_device`。**
+A 表：`resolve_device` 只把 `auto`（大小写无关）翻成 cuda/cpu，别的一律原样返回——`"CPU"`、`"cudafoo"`、
+`" auto"`、`"cuda:7"` 全部原样。B 表是后果：`Config.__post_init__`（`config.py:74`）只调一次
+`resolve_device` 就把值存进 `config.device`，所以 `Config(device="cudafoo")`、`Config(device=" auto")`、
+`Config(device="cuda:7")` 在一台 0 卡机器上**全部构造成功**，真正的拒绝发生在后面
+`torch.set_default_device(self.device)`（`model_runner.py:113`），抛的是 torch 自己的
+`Expected one of cpu, cuda, …` / `Invalid device string`——**消息里没有 `MINI_VLLM_DEVICE`、也没有
+`--device` 字样**，用户拿着这条错误很难定位到是哪个环境变量。更隐蔽的是 `is_cuda` 用的是
+`str(device).startswith("cuda")`：`"cudafoo"` 判为 `True`，于是 `seed_everything`（`llm_engine.py:268`）
+会走进 CUDA 分支调 `torch.cuda.manual_seed_all`；本机 CPU build 上这个调用是静默 no-op，所以
+"设备名拼错"在 0 卡机器上不会立刻暴露，要等到建模型的 `set_default_device` 才炸。
+
+**第三条：`MINI_VLLM_ATTN=flash` 是"请求"不是"承诺"，读它的地方不查可用性，真正决定路径的是
+`q.is_cuda`。** C 表：本机 `flash_attn_available()` 与 `triton_available()` 都是 `False`，但
+`MINI_VLLM_ATTN=flash` 照样返回 `flash`——`attention_backend` 只做字符串合法化。这个值到
+`attention.py:414` 才被和设备一起检查（`if self.backend == "flash" and q.is_cuda and …`），所以纯 CPU 上
+它有两种结局：`kvcache_block_size=256` 时静默走 naive（后端字段仍是 `flash`，日志里看不出来）；
+默认的 `block_size=32` 时先在 `model_runner.py:103` 撞上
+`the flash-attn paged backend requires kvcache_block_size % 256 == 0`——**这条消息只提 block size，
+一个字都没提"你在 CPU 上没有 flash-attn"**，是最容易误诊的一条。合法化与可用性检查分开本身不算错
+（可用性检查在热路径上更贵），但错误消息应该把"请求了 flash 但本机不可用"说出来。
+
+**第四条：`wide_prefill_applies` 只决定"16 还是 24"，而 `_run_prefill` 对每一个 prefill 都加宽。**
+E 表给出谓词边界：256 个 token 是**包含**的（`< 256` 才返回 False），并且只看"严格 +1"，所以从
+偏移 500 或 1000 开始的 256/300 个位置（chunked prefill 的续块）也算 wide，而两条 prompt 拼起来
+（128+128、200+200）即使总数超过 256 也不算。F 表是本轮最值得记的一行：`configured=8` 时，
+300 token 的单序列进入时是 24 线程，**100 token 的单序列进入时也是 16**——因为
+`prefill_threads(wide=False)` 返回"每个物理核一线程、封顶 16"，而 `_run_prefill` 只在
+`target <= configured` 时才跳过切换。这与 docstring 里"everything else must keep the shipped 16"
+是一致的（它说的就是 16，不是 decode 的 8），但和"只有单条长 prompt 才加宽"的直觉不一致：
+短 prefill 同样要付一次 `set_num_threads(16)` + 还原（docstring 说这对是 0.50 µs，所以代价可忽略），
+真正的 SMT 宽度（24）才由谓词把关。
+
+**第五条：`target <= configured` 意味着只加宽、不下调，env 覆盖在实践中也只能抬高。**
+F 表两行：`configured=32` 时 `target=24`，直接 `return self.model(...)`，进入时仍是 32；
+env `4` + `configured=8` 时 `target=4 ≤ 8`，同样不切换，预填阶段跑在 8 线程上。
+D 表还给出一个更极端的组合：logical 8（physical 4）的主机上 `wide=4`、`narrow=4`，
+若用户 `--threads 8`，预填时既不会降到 4 也不会升，完全等于 decode 的线程数。
+所以 `MINI_VLLM_PREFILL_THREADS` 的真实语义是"**上限**，且只有比当前线程数大时才生效"，
+想用它把预填线程压小是做不到的（只能改 `--threads`，而那会同时压低 decode）。
+
+**第六条：`available_memory_bytes` 的 CUDA 分支是死代码。** 它第一行是 `if is_cuda():`——**不带参数**，
+而 `is_cuda(None)` 是 `str(None).startswith("cuda")`，永远 `False`（A 表 "None" 行）。
+本轮把 `torch.cuda.is_available` 打桩成 `True`、把 `torch.cuda.mem_get_info` 打桩成"一被调用就抛"，
+`available_memory_bytes()` 仍返回 MemAvailable（45042106368），说明它根本没进 CUDA 分支。
+当前唯一调用点在 `model_runner.py:251` 的 CPU `else` 里，所以没有现实后果；但函数名与 docstring
+承诺的是"CUDA 上返回显存空闲"，任何新调用点（比如以后给 CUDA 路径复用）都会静默按主机内存算。
+
+**第七条：cgroup headroom 对 usage 失败关闭、对 limit 失败打开——方向相反。**
+G 表：`memory.current` 缺失或写成 `"max"` 时 headroom = **0**（代码注释里写明"usage we cannot prove
+is usage we must assume: fail closed"），下游是启动时那句
+`not enough memory for a single KV-cache block`；而 `memory.max` 写成 `"abc"` 时
+`_cgroup_int` 返回 `None`，被当成"这个 cgroup 没有限制"继续往祖先找，最终 `None` →
+`available_memory_bytes` 返回整机的 41.95 GiB。也就是说一个**拼错的 limit 文件**会静默退化成
+"无限制"，而一个拼错的 usage 文件会硬拒——两者都是"读不懂"，但风险方向相反：前者让进程
+按整机内存规划 KV cache 然后被内核杀，后者只是让启动失败。取最紧的逻辑本身是对的
+（本层 2GiB/1GiB + 父层 1200MiB/1GiB → 176 MiB；两层祖先取 1 GiB；只在祖先设 limit 也生效）。
+
+**第八条：`memory.high` 单独存在且已经超限时，"最紧的那层"被整个丢掉。**
+G 表第 3 行：`memory.high=512MiB`、`current=600MiB`、没有祖先 limit 时返回 `None`。
+代码注释（`platform.py:230-237`）解释了取舍：`memory.high` 只是强制回收的节流阀不是杀开关，
+"已经超了"说明内核此刻在限流而不是即将 OOM，报 0 会把一个还活着的进程变成硬启动拒绝，
+所以跳过该层、让真正的 `memory.max` 决定。代价是：如果没有祖先 `memory.max`，
+调用方看到的是"完全没有限制"，而这恰恰是最应该紧张的一种状态。未超时它又确实当 ceiling 用
+（212 MiB 那行），所以同一个文件"超了就当没限制、没超就当限制"——这个非单调性是刻意设计的，
+但读 docstring 的"The result is clamped at 0: a limit below current usage means no headroom"
+很容易以为超限一律返回 0。
+
+**第九条：本机实测量级。** logical 32 / physical 16 的 EPYC 7K62 上，`prefill_threads()` 默认
+**24**、`wide=False` 为 **16**，即默认配置下每个 prefill 都会从 `--threads` 的计数切到 16 或 24
+再切回来；`cuda_device_count()` 为 0 且 `lru_cache(maxsize=1)` 已生效（hits 1 / misses 1）；
+本机 cgroup 是 `user.slice/…/dsh-subprocess-*.scope`，真实树里没有 `memory.max`，
+所以 `available_memory_bytes()` 等于 MemAvailable（约 41.95 GiB），KV cache 预算按整机算。
+
+caveats:
+
+- 探针是纯函数级的，没有建引擎、没有跑模型；`_run_prefill` 用的是只记录线程数的 stub 模型，
+  `self.model` 的真实 `compute_logits` 路径没走到；
+- 线程矩阵靠给 `os.cpu_count` 打桩，真实 16c/32t 主机只验证了 logical 32 这一列
+  （wide 24 / narrow 16）；`physical = logical // 2` 在非 SMT 主机上是错的这一已知简化没有重新验证；
+- cgroup 全部用 `MINI_VLLM_CGROUP_ROOT` 假树 + 本进程真实 `/proc/self/cgroup` 路径，
+  没有真的把进程放进 `MemoryMax` 限制里跑（真限制会直接影响 pytest 本身）；
+  `_cgroup_self_path` 的"非 v2 主机返回空串"分支无法伪造，只读了代码；
+- `MINI_VLLM_ATTN=flash` 在 GPU 主机上的真实路径无法验证（本机 0 卡、无 flash-attn），
+  只验证了 CPU 上"接受 + 被 `q.is_cuda` 挡回 naive"与 block_size 检查两条；
+- `torch.compile` 在本机恒为关闭（CPU 默认），`maybe_compile` 只验证了"关闭时返回原函数"，
+  编译路径（`torch.compile` 成功/失败回退）没有触发；
+- release-safety 文档记录，未跑门禁、未改代码。
