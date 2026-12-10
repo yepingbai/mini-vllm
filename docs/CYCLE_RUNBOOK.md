@@ -15798,3 +15798,100 @@ caveats:
 - 单进程、`enforce_eager`、无 TP；跨进程/跨引擎的缓存不共享（每引擎自己一份 `hash_to_block_id`）；
 - 没有计时：命中带来的端到端加速比、以及第六条对 TPOT 的影响，需要计时路径，本轮不跑；
 - 本轮是 release-safety 文档记录，未跑门禁、未改代码。
+
+
+### 7.260 HTTP 层把 `n` 扇出成 n 条独立序列：引擎侧 prompt token 是 n 倍，但响应 `usage.prompt_tokens` 只记一次（实测 5 个请求/8 条序列：响应合计 20 vs 引擎 32）；`max_tokens` 超上下文被静默夹到 28 而不是报错
+
+§7.256 量的是异步门面，§7.259 量的是前缀缓存，中间那层"OpenAI 兼容 HTTP 接口"一直只靠 `tests/test_api_server*.py`
+的单点断言。本轮把它整层的翻译规则量一遍：一次请求变成几条序列、每条带什么参数、响应体里的 `usage` 与
+`/metrics` 里的引擎计数是不是同一个口径。两条臂：桩引擎（记录每次 `engine.generate(prompt, params, request_id)`
+的入参，输出固定两帧，无需模型）与真 tiny 模型引擎（`AsyncLLMEngine` + `TestClient`，`max_model_len=32`、
+block 4、greedy/温度 1 各一组）。
+
+| A. 扇出（桩引擎，单条 prompt 16 token） | `generate` 调用 | request_id | 候选 seeds | 响应 `usage.prompt_tokens` | 引擎侧 prompt 合计 |
+| --- | --- | --- | --- | --- | --- |
+| `n=1` | 1 | `cmpl-…-0-0` | null | 16 | 16 |
+| `n=2` | **2** | `cmpl-…-0-0`、`-0-1` | null, null | **16** | **32** |
+| `n=3, seed=7` | 3 | `…-0-0/1/2` | **7, 8, 9** | 16 | 48 |
+| 同一请求重放（`n=3, seed=7`） | 3 | 同上 | **7, 8, 9** | 16 | 48 |
+| `prompt=[p1,p2]` × `n=2` | **4** | `…-0-*`、`…-1-*` | null | **32** | **64** |
+
+| B. 参数翻译（桩引擎抓到的 `SamplingParams`） | 请求 | 交给引擎 |
+| --- | --- | --- |
+| `max_tokens` 缺省 | `{"prompt": …}` | `max_tokens=256`（`default_max_tokens`） |
+| chat 同时给两个上限 | `max_tokens=5, max_completion_tokens=3` | **3**（`effective_max_tokens` 用 `or`） |
+| chat 只给 `max_tokens` | `max_tokens=5` | 5 |
+| `stop` 4 条 | `["a","b","c","d"]` | 4 条，全应用 |
+| `stop` 5 条 | 同上加 `"e"` | **400** `stop must contain at most 4 sequences, got 5` |
+| `stop` 带空串 | `["","a","","b","c"]` | `["a","b","c"]`（空串在计数前被丢掉，仍是合法 3 条） |
+| `stop_token_ids` 128 / 130 | `range(128)` / `range(130)` | 128 应用 / **400** `at most 128 ids, got 130` |
+| 未知字段 | `logprobs=5, best_of=3, suffix="xx", echo=true` | **200**，`choices[0]["logprobs"]` 恒为 **null** |
+
+| C. 流式帧（桩引擎，`n=2`） | 帧数 | 帧序列 | usage 块 |
+| --- | --- | --- | --- |
+| `stream=true` | 5 | delta ×4 → `[DONE]` | **无** |
+| `+ stream_options.include_usage` | 6 | delta ×4 → **usage** → `[DONE]` | `choices: []`，prompt 16（只记一次）、completion 8 |
+
+| D. 真引擎（prompt 4 token，`max_model_len=32`） | 结果 |
+| --- | --- |
+| `n=2, temperature=0` | 两份候选文本**完全相同**（`w65 w65`），`finish_reason=length`，usage prompt 4 / completion 8 |
+| `n=2, temperature=1, seed=11` | 两份不同（`w98 w71 w70 w37` / `w9 w26 w31 w21`）；同请求重放 → `choices` **完全一致** |
+| `max_tokens=100` | 200，`completion_tokens=28`、`finish_reason=length`（上下文只剩 28，静默夹紧） |
+| `max_tokens` 缺省（256） | 同上：28 / `length` |
+| 5 个 HTTP 请求 / 8 条序列 | `/metrics`：`requests_total 8`、`prompt_tokens_total 32`；响应 usage 合计 **20** |
+
+**第一条：`n` 是"扇出成 n 条完全独立的序列"，不是一份 prompt 复制 n 次。** 服务端按
+`i * body.n + j` 生成 job，request_id 是 `<request_id>-<prompt_index>-<candidate>`（A 表），每条候选都会走一遍
+`engine.generate` → `add_request` → 独立的 KV 块与 prefill。所以引擎侧 prompt token 是 **n × 单条**
+（`prompt=[p1,p2]` × `n=2` 时是 4 × 16 = 64），而响应 `usage.prompt_tokens` 只记一次（32）——
+差额 (n−1) × prompt 完全由服务端吞掉。真引擎臂给出同方向的数：5 个请求 / 8 条序列，`/metrics` 是 32，
+响应 usage 合计是 20（D 表最后一行）。做容量评估必须看 `/metrics`，做计费必须看响应，两个口径都不假，但不能混用。
+
+**第二条：候选之间靠 `seed + j` 拆开，`seed=None` 时没有这个保护。** `_candidate_params`
+（`api_server.py:190-200`）在 `j > 0` 时返回 `replace(params, seed=params.seed + j)`，A 表量到 7/8/9；
+`check_seed_overflow` 保证 `seed + n − 1` 不越过 int64。重放同一请求拿到同样的 seeds（可复现）。
+但 `seed=None` 时 n 条候选共用进程全局 RNG 流（`SamplingParams` 注释明确保留这条历史路径），
+既不可跨重启复现，也不保证两份不同。更极端的是 greedy：`temperature=0` 下 n 条候选算出**逐字节相同**的文本
+（D 表第一行 `w65 w65`），服务端没有任何去重，n 倍算力换 1 份结果。
+
+**第三条：`max_tokens` 缺省值是 256，而这个值可以超过上下文长度，超出部分被静默夹紧。** `_build_sampling_params`
+用 `raw_max_tokens or default_max_tokens`（`api_server.py:165-187`），HTTP 层不检查"请求的 token 数 + prompt
+是否超过 `max_model_len`"；夹紧发生在引擎里（`_finish_reason` 的 `length_limit = min(max_tokens, max_model_len - prompt)`）。
+实测 `max_tokens=100` 与缺省的 256 都返回 **200** + `completion_tokens=28` + `finish_reason=length`，
+响应体里没有任何"你要的 100 被砍到 28"的字段。客户端只能靠 `length` 猜，而 `length` 在正常撞上限时也是同一个值。
+
+**第四条：`stop` / `stop_token_ids` 超限是 400 而不是静默截断。** 5 条 stop → 400
+`stop must contain at most 4 sequences, got 5`；129+ 个 stop id → 400 `at most 128 ids`。
+上限检查在**空串过滤之后**（`sampling_params.py:201-213`），所以 `["","a","","b","c"]` 是合法的 3 条，
+不会因为"请求里写了 5 个位置"被拒——这两条规则一起量才看得出边界在哪。
+
+**第五条：未知字段被静默接受，`logprobs` 永远是 null。** `protocol.py` 的模型全是 `extra="allow"`，
+`logprobs=5` / `best_of=3` / `suffix` / `echo` 都拿到 200，`choices[0]["logprobs"]` 是 `null` 而不是缺字段。
+对 OpenAI SDK 的调用方来说，"要了 logprobs 拿到 null"和"支持但这次没算"在类型上无法区分。
+
+**第六条：流式默认不带 usage。** 不开 `stream_options.include_usage` 时只有 delta 帧和 `[DONE]`（C 表），
+开了之后多一个 `choices: []` 的 usage 块（OpenAI 的形状），prompt 仍然只记一次、completion 累加所有候选。
+所以"流式 + n>1"下，客户端要么自己累加 delta，要么打开 include_usage 拿服务端聚合值，没有第三条路。
+
+**第七条：greedy + `n>1` 是纯浪费，但服务端不阻止也不提示。** 没有任何"`temperature=0` 时 n 必须为 1"的校验，
+也没有"n 份候选文本相同则合并"的逻辑。反过来说这也意味着 `n` 的正确性不依赖采样：greedy 下多份候选共享同一轨迹，
+结果一致反而是个免费的确定性检查。
+
+**第八条：request_id 的命名把"哪个 prompt 的第几个候选"编码进去了。** `<cmpl-uuid>-<i>-<j>`
+（A 表），因此同一请求的多个候选在引擎侧是不同 request，ack/abort/日志都能分开；但客户端只看得到外层
+`id`（`cmpl-uuid`），流式帧里也是外层 id——按候选追踪只能靠 `choices[].index`。
+
+**第九条：这一层的 4xx 都是 OpenAI 形状的 `{"error": {...}}`。** 本轮实测的两条（stop 超限、stop_token_ids 超限）
+都是 `type=invalid_request_error` 的 400，空 prompt / 超长 prompt 走同一套 `HTTPException` → `error_response` 路径
+（`api_server.py:386-421`）；`ValueError` 由 `value_error_handler` 统一兜住
+（`api_server.py:711-713`），未预期异常走 500 `server_error`。也就是说 schema 校验失败与引擎参数校验失败
+对客户端是同一个形状，只有 message 不同。
+
+caveats:
+
+- 桩引擎的输出是固定的两帧，只用于观察"HTTP 层传了什么"，不涉及真实采样；真引擎臂才量真实文本；
+- 真引擎臂的 prompt 只有 4 token（`w1 w2 w3 w4`），`max_model_len=32`，所以"上下文只剩 28"这个数字只对这套配置成立；
+- `n` 的算力倍数是从引擎 `prompt_tokens` 反推的，没有直接计时；n 条候选是否真的并行 decode 取决于调度器（§7.253/§7.258 已量）；
+- 没有覆盖鉴权、断连、fatal 流（`tests/test_api_server_*` 已有单点断言），也没有压测并发；
+- 没有量 `usage` 在流式下多候选的边界（部分候选失败时 usage 块是否仍然发出）——本轮桩引擎不失败；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码。
