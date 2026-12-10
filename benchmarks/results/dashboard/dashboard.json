@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T19:01:33+0800",
+ "generated_at": "2026-12-10T19:29:54+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "126d741a",
-  "head_subject": "publish(cycle 183623): ledger + gates + dashboard (v011)"
+  "head_sha": "6087d276",
+  "head_subject": "publish(cycle 190302): ledger + gates + dashboard (v011)"
  },
  "summary": {
-  "cycles": 1113,
+  "cycles": 1114,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13367,6 +13367,18 @@
    "n": 1113,
    "run_id": "183623",
    "created_at": "2026-12-10T18:38:41+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1114,
+   "run_id": "190302",
+   "created_at": "2026-12-10T19:05:09+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

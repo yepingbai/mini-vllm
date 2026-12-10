@@ -19684,3 +19684,119 @@ cleanup）驱动 `IncrementalDetokenizer.update/finalize`，并直接调 `_floor
 - 没有真实 forward：`postprocess` 的 `token_ids` 是手工给的，`Scheduler` 与 `ModelRunner` 的真实耦合
   （`prepare_bans`、logits 形状）不测；
 - release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
+
+### 7.284 `engine/block_manager.py`：链式前缀哈希、`hash_blocks` 只登记「整块」、`can_allocate` 的「最后一块永不共享」、索引所有者的双生移交与回收撤销
+
+本节只读 `mini_vllm/engine/block_manager.py`（221 行），用玩具 token 列表直接驱动 `BlockManager`
+（`block_size=4`、`Sequence.set_block_size(4)`、不加载权重、不起服务），共 27 个观测点
+（`/data/home/lucasbai/dsh_output/190302/bm/{bm_probe.py,bm_probe.json}`）。探针把
+`can_allocate → allocate → hash_blocks` 三步按 `Scheduler.postprocess` 的顺序串起来，并额外构造
+「先各自分配、后各自登记」的双生块（两条相同 prompt 在登记前都已拿到自己的块）。
+
+#### A. 哈希：块内容 + 前缀哈希链
+
+| 观测 | 结果 |
+| --- | --- |
+| `compute_hash([1,2,3,4])` 两次 | 相同（`0x73f859a04f669e6d`） |
+| 带前缀 vs 不带前缀 | `0x0b4f08559fe144c1` ≠ `0x73f859a04f669e6d` |
+| 同样的 `[5,6,7,8]`、不同前缀 | `0x87884241753df3e` ≠ `0xd6700da8ede9fbbb` |
+
+哈希把前缀哈希（8 字节小端）和本块 token 字节一起送入 `xxhash.xxh64`（缺 `xxhash` 时退回 `sha1` 前 8 字节），
+所以「同块内容 + 不同前缀」不会命中同一个缓存条目；这也意味着命中判定天然是**前缀连续的**。
+
+#### B. `hash_blocks` 只登记本步新跨满的整块
+
+| 观测 | 结果 |
+| --- | --- |
+| 8 token prompt（2 块） | `table=[0,1]`、`cached_tokens=0`、2 个条目，**两块的哈希都被登记**（含最后一个满块） |
+| 6 token prompt | `table=[0,1]`、只有 1 个条目（第二块未填满，不登记） |
+| 已 `cached=4`、本步只跑 1 个 token | 条目数不变（`start == end` 直接 return） |
+| 第二块跨满 | `table=[0,1,2]`、条目 3 个，第二块的哈希接在第一块哈希之后（`0x87884241753df3e`） |
+
+`start = cached // block_size`、`end = (cached + scheduled) // block_size`，中间那些整块一次性登记；
+块哈希取 `blocks[block_table[start-1]].hash` 作前缀，所以**从中间续跑**也能接上正确的哈希链。
+
+#### C. `can_allocate` 的共享折扣，以及「最后一块永不共享」
+
+| 观测 | 结果 |
+| --- | --- |
+| 第一条 8 token prompt | `shared=0`、free 8→6 |
+| 之后 12 token prompt（前 8 token 相同） | `shared=2`、3 块里只新分配 1 块、free 6→5、被共享两块 `ref_count=2` |
+| 之后再来一条 8 token prompt（完全相同） | `shared=1`——**只共享第一块**，第二块另分配（`table=[0,3]`），此时索引里有 3 个条目 |
+
+差别来自 `for i in range(seq.num_blocks - 1)`：最后一块「可能还没填满」，因此**永远不参与共享**。
+于是同样的前缀，更长的新请求能共享到 `num_blocks-1` 块，等长的新请求只能共享到 `num_blocks-2` 块——
+即便那条满块已经在索引里（B 段已看到它被登记）。这是「宁可多算一块，也不共享半块」的取舍：
+共享半块会让两条序列写同一块的同一位置。
+
+#### D. 索引只有一个所有者：`_handoff_hash` 把条目交给活着的双生块
+
+| 观测 | 结果 |
+| --- | --- |
+| 两条相同 8 token prompt 各自分配（登记前） | `A table=[0,1]`、`B table=[2,3]`，`refs={0:1,1:1,2:1,3:1}` |
+| 各自 `hash_blocks` 之后 | 条目 `h0→2`、`h1→3`（**后登记的那条**拥有条目） |
+| `deallocate(B)` | 条目变成 `h0→0`、`h1→1`（移交给 A 的活块）；`entry_survives=True`；被释放的块仍保留自己的 `hash`，但已不在 `used_block_ids` |
+| 再来一条相同 8 token prompt | `shared=1`、`table=[0,4]`、`block0.ref_count=2`、所有者确实在 `used_block_ids` 里 |
+| 只有一条序列、无活双生块时 `deallocate` | 条目**留在被释放的块上**（`owner=0`、`after=0`、`live_holders=[]`），不删除 |
+
+`can_allocate` 只对「所有者在 `used_block_ids` 里」的命中块减免块数。如果所有者已经被释放、条目却还指着它，
+命中数照样算、减免却没有——于是同一个前缀既被算成「已缓存」又被收一次新块，池子刚好够时就会误报
+`KV cache is too small`。`_handoff_hash` 因此只在**有活双生块**时改指向，绝不删除：
+被释放块的 KV 仍然有效、仍然可复用（这正是「下游请求能捡现成前缀」的来源），真正的删除留给回收路径。
+
+#### E. 回收（`_allocate_block`）才真正撤销条目
+
+| 观测 | 结果 |
+| --- | --- |
+| 一条 8 token 序列登记后 `deallocate` | 条目仍在（`{h0→0, h1→1}`） |
+| 池子 4 块，随后两条不同的 8 token prompt 依次复用块 2,3 与 1,0 | 两个旧条目都消失（`h0_present=False`、`h1_present=False`），只剩新块自己的条目 |
+| 池子 5 块，双生块移交后回收**非所有者**的旧块 3 | 条目 `h1→1`（活块）保持不变，回收不收走它 |
+
+`_retract_hash` 先试移交（同一个哈希还有活块就改指向），移不了才删——注释里那句
+「回收所有者不等于前缀消失」就是这个分支。少了它，一条序列结束后它登记过的所有前缀都会从索引消失，
+前缀缓存在最需要复用的时刻（上一轮刚跑完）失效。
+
+#### F. 关闭前缀缓存、`block_size==1` 与账目
+
+| 观测 | 结果 |
+| --- | --- |
+| `enable_prefix_caching=False`，两条相同 8 token prompt | 都 `shared=0`、块不同、索引 0 个条目 |
+| 同上，池子 2 块、请求 3 块 | `can_allocate=-1`（只看空闲块数） |
+| 同上，池子 4 块、请求 3 块 | `can_allocate=0` |
+| `block_size=1`，3 token prompt 再 append 一个 token | `table` 3→4、`needs_new_block=True`，而 `len(seq) % 1 == 1` 恒为 `False` |
+| 池子 4 块、4 token 序列 append 第 5 个 token | `needs_new_block=True`、`can_append=True`（free 3） |
+| 池子 1 块、同样 append | `needs_new_block=True`、`can_append=False`（free 0） |
+| 空池 / 两块在用 / 全部释放 | `free=8 usage=0.0`、`free=6 usage=0.25`、`free=8 usage=0.0`（`cached_tokens=0`、`table=[]`、**索引条目保留**） |
+| `Block.reset()` | `ref_count=1`、`hash=-1`、`token_ids=[]` |
+
+`_needs_new_block` 用 `len(block_table) < (len(seq)-1)//block_size + 1`：decode 要写的 token 下标是
+`len(seq)-1`，只有该下标打开新块时才需要新块。取模写法 `len(seq) % block_size == 1` 在
+`block_size == 1` 时恒假（F 段第一行实测），块表会冻在 prompt 长度上，前缀缓存开启时
+`hash_blocks` 立刻 `IndexError`，关闭时则静默覆写 KV。
+
+#### 本轮发现
+
+1. 块哈希是链式的：`hash(prefix_hash, token_bytes)`，所以命中天然按前缀连续匹配，跨块复用不会串味。
+2. `hash_blocks` 登记 `[cached/bs, (cached+scheduled)/bs)` 区间里的**整块**，包含本步刚填满的最后一块。
+3. 因此「已登记的满块」与「可共享的块」不是同一集合：`can_allocate` 的循环是 `range(num_blocks-1)`，最后一块永不共享。
+4. 等长 prompt 只能共享 `num_blocks-2` 块，更长 prompt 能共享 `num_blocks-1` 块——多出来的那块纯属「最后一块可能是半块」的安全余量。
+5. 未填满的尾块不登记（6 token prompt 只有 1 个条目），所以短尾不会制造假命中。
+6. 本步没跨满任何块时 `start == end`，`hash_blocks` 不做事（decode 的绝大多数步属于这一类）。
+7. 索引「一个哈希一个所有者」，后登记者覆盖前者；这是设计而非缺陷。
+8. 所有者离开 `used_block_ids` 时必须把条目交给活着的双生块（`_handoff_hash`），否则减免与命中会脱钩，池子刚好够时误报 KV 不足。
+9. 没有活双生块时条目留在被释放的块上——被释放块的 KV 仍是有效缓存，删掉等于自废复用。
+10. 真正的删除只发生在回收（`_allocate_block`）路径：块要被覆写，索引必须停止描述它；此时仍先试移交。
+11. `can_allocate` 的减免条件是「命中块的所有者在 `used_block_ids` 里」，命中数（返回值）与计费块数是两个独立量。
+12. `_needs_new_block` 的块表判据覆盖 `block_size == 1`；取模写法在该配置下恒假，会冻住块表。
+13. `deallocate` 逆序释放块表、把 `num_cached_tokens` 归零并清空 `block_table`，但**不动**索引条目。
+14. `kv_cache_usage = 1 - free/total` 只反映块占用，不反映索引里积压的可复用前缀。
+
+#### caveats
+
+- 全部用玩具 token 列表与手工 `Sequence`（`block_size` 4 和 1 两种），真实 Qwen3-0.6B 的
+  `num_kvcache_blocks` 自动估算（由显存/`max_model_len` 推出）与上千块的规模未覆盖；
+- 「先分配后登记」的双生块构造对应的是同一 prefill 步里两条相同 prompt 都被准入的情形，
+  真实调度下这种交错是否出现、多频繁，本轮没有测（探针只验证机制成立时的账目）；
+- `xxhash` 快路径与 `hashlib` 回退路径只走了前者（环境里 `xxhash` 可用），回退分支未执行；
+- 没有真实 forward 与 `postprocess`，`hash_blocks` 的入参 `num_cached_tokens`/`num_scheduled_tokens` 是手工设置的；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
