@@ -16907,3 +16907,144 @@ caveats:
 - `torch.compile` 在本机恒为关闭（CPU 默认），`maybe_compile` 只验证了"关闭时返回原函数"，
   编译路径（`torch.compile` 成功/失败回退）没有触发；
 - release-safety 文档记录，未跑门禁、未改代码。
+### 7.269 增量 detokenizer 的流式契约实测：多字节字符被扣到完整才发、`min_tokens` 是"永久丢弃窗口内的 stop"而不是"延后"、stop id 只在 reason 为 stop 时裁剪、重写型 tokenizer 的 delta 拼不回全文
+
+§7.268 走的是平台策略，本轮回到最贴近用户的一层：`utils/detokenizer.py` 的
+`IncrementalDetokenizer`。流式接口的正确性没法从最终字符串看出来——最终串对了，客户端收到的
+delta 序列仍可能多一个字符、少一个字符或者出现 `\ufffd`。所以本轮用三个 tokenizer 逐 token 喂：
+真实的 Qwen3 tokenizer（多字节汉字与特殊 token）、一个字节级 fake（可控地制造半个 UTF-8 字符）、
+一个会重写前一个字符的 fake（`decode(["a"," "])` 是 `"a "` 而 `decode(["a"," ","."])` 是 `"a."`，
+即 `clean_up_tokenization_spaces` 的行为），每次记 delta、`emitted`、`finalize` 与是否冻结。
+证据在 `/data/home/lucasbai/dsh_output/114718/detok/{detok_probe.py,detok_probe.json}`；
+本轮无 perf 变量、不跑门禁、不改代码。
+
+| A. 无 stop 的普通流（Qwen3 tokenizer，`CONTEXT_TOKENS=4`） | 结果 |
+| --- | --- |
+| `你好，世界`（3 token）逐步 delta | `["你好", "，", "世界"]` |
+| 每一步 `emitted == decode(ids[:i])` | **3/3 全等**（词表头/前导空格的重写没有发生） |
+| 4 字节字符 `𠀀` 被切成 3 个 token（`[172, 63219, 222]`） | delta `["", "", "𠀀"]`，**任何一步都没有 `\ufffd`** |
+| 上述流的最终 `emitted` | `𠀀`，与 `decode(整段)` 逐位相等 |
+| 中间夹一个 eos token，`skip_special_tokens=True` | delta `["你好", "", "世界"]`（eos 贡献空串） |
+| 同上，`skip_special_tokens=False` | delta `["你好", "<\|im_end\|>", "世界"]` |
+| 两种 skip 设置的 `emitted` | 都等于各自的 `decode(整段)` |
+
+| B. stop 字符串（Qwen3 tokenizer） | delta / finalize | 是否泄漏 stop |
+| --- | --- | --- |
+| `"你好，世界。"`，stop `["。"]`（len 1，holdback 0） | delta `["你好，世界"]`，一次切掉 | 否 |
+| `"你好，世界"`，stop `["世界"]`（holdback 1） | delta `["你好，"]` | 否 |
+| `"你好，世界"`，stop `["END"]`（不出现） | delta `["你好，"]` + finalize `"世界"` | 否 |
+| `"你好"`，stop `["你好，世界"]`（stop 比全文长，holdback 4） | delta `[""]` + finalize `"你好"` | 否 |
+| stop 列表含空串 `["", "。"]` | 等价于 `["。"]`（空串被 `if s` 过滤） | 否 |
+
+| C. `min_tokens` 与 stop `["。"]`，文本 `。a。`（3 token，`decode(ids[:2])="。a"`） | 发出的文本 | 停在哪 |
+| --- | --- | --- |
+| `min_tokens=0` | `""` | 第 1 个 token（index 0）立刻停 |
+| `min_tokens=1` | `"。a"` | 第 3 个 token（index 2），**第 1 个 `。` 被永久忽略** |
+| `min_tokens=2` | `"。a"` | 同上（保护 `"。a"`） |
+| `min_tokens=3` | `"。a。"` | **不停**（`finished_by_stop=False`），跑满长度 |
+
+| D. `stop_token_ids=[5]`，token 序列 `a b !`（`!` 是 stop id） | update 阶段 | finalize 之后 |
+| --- | --- | --- |
+| `reason="stop"` | `"ab"`（尾 token 被扣住） | `"ab"`（裁剪） |
+| `reason="length"` | `"ab"` | **`"ab!"`**（保留，长度结束） |
+| `reason="abort"` | `"ab"` | **`"ab!"`**（保留） |
+| `reason=None`（旧调用方） | `"ab"` | `"ab"`（裁剪） |
+| 尾部连续两个 stop id `[a b ! !]`，`reason="length"` | `"ab!"`（只有最后一个被扣住） | `"ab!!"` |
+
+| E. 半个 UTF-8 字符 + stop holdback（字节级 fake，stop `["XY"]`，holdback 1） | 结果 |
+| --- | --- |
+| `[a, b, 中_byte1]` | `""`（`_commit` 见尾部 `\ufffd` 不推进 `_committed`） |
+| `[a, b, byte1, byte2]` | `""` |
+| `[a, b, byte1, byte2, byte3]`（字符完整） | `"ab"`（holdback 1 留住 `中`） |
+| `finalize` | `"中"` |
+| 拼起来 | `"ab中"`，无 `\ufffd`、无丢字 |
+
+| F. 会重写前一个字符的 tokenizer（`decode(["a"," "])="a "`、`decode(["a"," ","."])="a."`） | 结果 |
+| --- | --- |
+| 逐步 delta | `["a", " ", "."]`，拼起来 **`"a ."`** |
+| `emitted` | **`"a."`**（= `decode(整段)`） |
+| delta 串接 == 全文？ | **否**（多一个空格；`_emit` 的 resync 只改内部 buffer，撤不回已发出的字符） |
+| 加 stop `["."]` | delta `["a", " ", ""]`，拼起来 `"a "`，比最终文本 `"a"` 多一个空格 |
+
+**第一条：无 stop 时契约很强——每一步的 `emitted` 都等于"到目前为止整体解码"，delta 串接就是全文。**
+A 表第二行：`你好，世界` 三个 token 的每一步 `emitted` 与 `tokenizer.decode(ids[:i])` 逐位相等，
+delta 依次是 `"你好"`、`"，"`、`"世界"`。这说明 Qwen3 的 tokenizer 对这三步是前缀稳定的，
+`_decode_pending` 的"窗口结果必须以 context 独立解码为前缀"检查通过、没有走全量重解码。
+`CONTEXT_TOKENS=4` 是这套增量解码的窗口宽度，探针把每一步都验了一遍，没有出现"少一个字/多一个字"。
+
+**第二条：跨 token 的多字节字符是"整窗重试"，不是"记住半个字符"。**
+`𠀀`（U+20000）在 Qwen3 里正好被切成 3 个 token，单 token 解码分别是 `\ufffd`、`\ufffd\ufffd`、`\ufffd`。
+A 表第三行：delta 是 `["", "", "𠀀"]`——前两步一个字符都不发，第三步一次发完，
+并且**任何一步都没有 `\ufffd`**。机制在 `_commit`：`if not final and text.endswith(_REPLACEMENT_CHAR): return`，
+它连 `_committed` 都不推进，所以下一次 update 会从同一个位置重新解码整个待定窗口
+（`_decode_pending` 的 `new_ids` 仍是全部未提交 token）。这比"把半个字符存起来"简单，代价是
+最坏情况下多解一次窗口；对 4 字节字符最多重试 3 次。
+
+**第三条：特殊 token 的"跳过"是空 delta，不是"少一个字符"。**
+A 表后四行：`skip_special_tokens=True` 时 eos 那一步 delta 是空串，前后两段文本各自成 delta，
+`emitted` 与 `decode(整段, skip_special_tokens=True)` 相等；`False` 时 `<|im_end|>` 原样出现在流里。
+两种设置都与对应的整体解码逐位相等，说明 `decode()` 的 `skip_special_tokens` 被原样传给了 tokenizer，
+detokenizer 自己没有再做过滤——这是对的（否则 `<|im_end|>` 会被双份处理）。
+
+**第四条：stop 的 holdback 是"按最长 stop 留 n-1 个字符"，且切点落在 stop 之前。**
+B 表：stop `。`（holdback 0）时最后一步直接吐出全部正文并冻结；stop `世界`（holdback 1）时
+只发到 `"你好，"`；stop 不出现时正文照常流出、`finalize` 补齐尾部；stop 比全文还长
+（holdback 4）时整段被压到 `finalize` 才吐出，delta 是空串。四行都没有泄漏 stop 文本。
+另有一处实现细节：`_holdback = max(len(s)) - 1`，空串留在列表里不影响（`max` 取最长那个），
+而 `_first_stop` 用 `if s` 把空串过滤掉——所以 `stop=["", "。"]` 与 `["。"]` 等价，不会每步都在
+位置 0 匹配到空串。
+
+**第五条：`min_tokens` 的语义是"永久丢弃保护窗口内的 stop"，不是"延后到窗口结束再停"。**
+C 表是本轮最容易误读的一条。`min_tokens=0` 时第一个 `。`（index 0）就让请求立刻停在空串；
+`min_tokens=1` 的保护窗口是 `decode(ids[:1])="。"`、`=2` 的是 `decode(ids[:2])="。a"`，两者都覆盖第一个 `。`，它**再也不会被考虑**
+（`_floor` 从窗口长度开始 `find`），请求一直到第三个 token 的 `。`（index 2）才停，发出 `"。a"`；
+`min_tokens=3` 时保护窗口覆盖了全文，两个 `。` 都在窗口内，于是**请求根本不停**
+（`finished_by_stop=False`），一路跑到长度上限。docstring 只写了"窗口内的 match 不能遮蔽后面合法的
+match"（这条本轮验证了：`min_tokens=1/2` 确实停在后面那个），但没有写反面——
+"如果窗口内那一个是全文唯一的 stop，它就被彻底丢弃"。这个语义本身与 `min_tokens` 的定义
+（前 N 个 token 不允许被停）一致，但用户很容易以为"先忍到第 N 个 token 再停"。
+
+**第六条：`stop_token_ids` 只在 `reason == "stop"` 时裁剪，`update` 阶段先扣住尾 token 保证不泄漏。**
+D 表：三种 reason 下 update 阶段发出的都是 `"ab"`（stop id 的文本 `!` 还没提交），
+差别在 `finalize`：`"stop"` 裁掉、`"length"`/`"abort"` 保留、`None` 按旧行为裁掉。
+`update` 里那句 `pending = token_ids[:-1] if token_ids[-1] in stop_token_ids` 是"暂扣"，
+下一次 update（或 finalize）会带着完整列表重新提交，所以长度结束的合法 token 最多晚一步、不会丢。
+D 表最后一行说明暂扣只作用于**最后一个** token：`[a b ! !]` 在 update 阶段已经提交了第一个 `!`
+（发出 `"ab!"`），finalize 只处理末尾那个，于是长度结束时结果是 `"ab!!"`——两个 stop id 的文本
+都保留，符合"长度结束 = 普通内容"的规则。
+
+**第七条：holdback 的算术作用在"剥掉尾部 `\ufffd` 之后"的末端，所以不会把配额浪费在不发射的字符上。**
+E 表：`[a, b, 半个中]` 与 `[a, b, 两个字节]` 两步都是空串（`_commit` 因尾部 `\ufffd` 不推进），
+字符完整的那一步一次发出 `"ab"`——注意不是 `"ab中"`，因为 stop `XY` 的 holdback 是 1，
+`_safe_prefix` 先把尾部 `\ufffd` 剥掉、再从那个末端扣 1 个字符。若按 `len(text)` 扣，
+半个字符那一步就会提前放出 `"ab"` 里的 `b`，那正是源码注释里记的 bug
+（"spending one holdback character on the U+FFFD that is not being emitted"）。finalize 补发 `"中"`，
+整条流拼起来是 `"ab中"`，无 `\ufffd`、无丢字。
+
+**第八条：对"会重写前一个字符"的 tokenizer，delta 拼不回全文——这是流式协议本身的缺口。**
+F 表：`decode(["a"," "])="a "`、`decode(["a"," ","."])="a."` 时，逐步 delta 是 `["a", " ", "."]`，
+拼起来 `"a ."`，而 `emitted` 与最终文本都是 `"a."`。`_emit` 里的 resync 分支（公共前缀 + 取差集）
+只能把内部 buffer 修正到新值，**已经发给客户端的那个空格收不回来**；加 stop `["."]` 时同样多一个空格
+（delta `["a", " ", ""]` 对最终 `"a"`）。真实 Qwen3 tokenizer 上本轮没有触发（A 表 plain 流逐位相等，
+它用 byte-level BPE 自己处理空格，不靠 `clean_up_tokenization_spaces`），但这条分支正是为
+`clean_up_tokenization_spaces=True` 的老式 tokenizer 写的——在那类 tokenizer 上，流式客户端会看到
+比最终答案多一个空格的文本，而服务端 `emitted` 看起来完全正确。
+
+**第九条：`finalize` 幂等，冻结之后 `update` 返回空串。**
+E/F 之外的补充测：第一次 `finalize([a,b])` 返回 `"ab"`，第二次返回 `""`，之后 `update([a,b,.])`
+也是 `""`，`emitted` 停在 `"ab"`。这对"客户端断流后又调了一次 finish"的路径是必要的，
+但要注意它意味着 **finalize 之后再 append 的 token 永远不会出现**——如果上层有"先 finalize 再
+补一个 token"的用法，那个 token 会被静默吃掉。
+
+caveats:
+
+- 只测了 `IncrementalDetokenizer` 本身，没有跑 `async_engine`/`api_server` 的流式出口，
+  所以"客户端实际收到的 SSE 分片"与这里的 delta 之间的映射没有验证；
+- Qwen3 tokenizer 只用了 `你好，世界`、`𠀀`、eos 三类样本；BPE 的 merge 跨窗口边界导致
+  `_decode_pending` 返回 `None`（全量重解码）的分支在真实 tokenizer 上没有触发，
+  只用 fake 覆盖了"重写型"这一种；
+- `min_tokens` 只测了 `。a。` 这一组短文本，`min_tokens` 很大（如 2048）时的 `_floor_len`
+  增量缓存没有单独测（§未覆盖：`_floor_len` 只在 `_text` 被整体重写时重置）；
+- 字节级 fake 的 `decode` 用 `errors="replace"`，与真实 tokenizer 对半个字符给出的 `\ufffd`
+  个数可能不同（一个 vs 两个），只影响中间态字符串，不影响"是否发出 `\ufffd`"的结论；
+- release-safety 文档记录，未跑门禁、未改代码。
