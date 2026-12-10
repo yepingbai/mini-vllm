@@ -23687,3 +23687,207 @@ ModelRunner.run_model → Qwen3Model.forward → Qwen3Attention.forward:82 → r
 - 探针与数据：`/data/home/lucasbai/dsh_output/052424/rope_tl/rope_probe.py`、`rope_probe.json`
   （35 条观测）、`rope_share.py`、`rope_share.json`（9 条观测）；
   w1 独立探针 `/data/home/lucasbai/dsh_output/052424/rope/`（8 个文件、128 条观测）。
+
+### 7.309 dashboard 头条取行的 accepted 过滤：一次写入端修复必须同时改三条断言，以及 §7.308 的九处订正
+
+本轮仍是 **release-safety 记录**：16 条编号性能车道全部关闭，**没有开新的 perf 车道**，
+`perf_index` 不适用。但本轮落地了一个**已确证的生成端缺陷**（上一轮 w5 只做登记、未授权编辑）：
+在线 dashboard 的「头条」取行**没有 accepted 过滤**，于是首页把一次**被拒的实验**当成了当前水平。
+修法只有一行，但它牵动**三条**重算同一规则的证据断言——其中一条（A27）在两份提案里都没被算进去，
+是本分支**先只改两条断言后实测抓到**的。本轮还顺带订正 §7.308 的九处数字（w8 逐条复算），
+以及三条 RMSNorm 文档（w4）。
+
+先说明本轮的口径：
+
+- **没有跑门禁**。B8 `78.76 tok/s` 是 v011 的**候选值**（`033005`），不是本轮新测；
+  `perf_index` 记 `1.0` 是 no-gate 的占位，不是测量；
+- 本轮改了**生成脚本 + 证据断言 + tracked 产物 + 测试**，因此有代码 diff（8 个文件、219 增 31 删）；
+  计时路径（`benchmarks/bench_gate.py`、`mini_vllm/engine/`、`mini_vllm/layers/`）**零改动**；
+- 所有「锁步证明」都在 `cp -a` 副本里跑，全量 `check_evidence.py` 约 69–71 s。
+
+#### A. 缺陷：`latest_measured` 返回「最后一行有任何 case 候选」，从不问这一行是否被接受
+
+`benchmarks/make_dashboard.py` 里有两个取行函数：
+
+```python
+:314  def latest_measured(cycles):     # 最后一行有任何非空 case 候选
+:321  def latest_accepted(cycles):     # 最后一行 accepted —— 零调用（死代码，f83d2aa2 加的）
+:839      measured = latest_measured(cycles)          # 调用点
+:870-877  summary["latest_cycle"/"latest_perf_index"/"b1"/"b8"/"prefill_ms"/...]
+```
+
+`build_model` 只调 `latest_measured`，`latest_accepted` 从未被调用。档案里这两条规则在
+**同一天指向两个不同的 run**：
+
+| 取行规则 | run | `decision` | `created_at` | B1 tok/s | B8 tok/s | prefill ms | `perf_index` |
+|---|---|---|---|---|---|---|---|
+| `latest_measured`（旧，committed 板） | `130001` | **rejected** | 2026-12-03T13:06 | 16.44 | 82.38 | 901.73 | 0.9888 |
+| `latest_accepted`（新） | `033005` | accepted | 2026-12-03T03:37 | **15.9362** | **78.7644** | **901.63** | **1.0995477010754384** |
+
+`033005` 就是冻结 bundle **v011**。也就是说 committed 首页的 B1/B8 各把发布水平**高估**了约
+3.2% / 4.6%，而那条跑的 `perf_index` 是 **0.9888（低于 1）**——它连「没变差」都不成立。
+这不是舍入问题：上一轮把头条误记成 `082254`/v009 是舍入碰撞（n216 B8 `82.40019` vs n373 `82.38294`，
+都圆成 82.4），真实来源是 n=373 的 `130001`。
+
+#### B. 同义反复：A24 与 A34 用**同一套**无 accepted 规则重算，坏板上照样 PASS
+
+`scripts/check_evidence.py` 里有三条臂各自重算「headline 是哪一行」：
+
+| 臂 | 位置 | 读什么 | 旧规则 | 改后 |
+|---|---|---|---|---|
+| A24 `check_dashboard_versions` | `:2787` | `dashboard.json` 的 `cycles[]` 反向 | 最后一行有任何 b1/b8/prefill | 最新 **accepted**，回落到最新 measured |
+| A27 `check_index_board` | `:3144` | `index.html` 的 `<section class="kpis">` KPI 条 | 最新 measured 的 ledger 行 | 同上 |
+| A34 `check_dashboard_summary` | `:3890` | `dashboard.json` 的 compact 行 | 最后一行有任何 b1/b8/prefill | 同上 |
+
+A24 与 A34 的旧规则**逐字等于**写入端的 `latest_measured`，所以它们比较的是
+「`build_model` 抄下来的值」与「`build_model` 会抄下来的值」——一句话和它自己比。
+坏板（头条 `130001`）之所以 PASS，不是因为板对，而是因为断言不问 accepted。
+
+A27 更隐蔽：它解析的是 `index.html` 的**渲染结果**，自身用 ledger 重算，所以写入端一旦改规则、
+产物一旦重生成，A27 立刻变成**唯一一个红臂**。
+
+#### C. 锁步证明：三次全量跑，只改写入端会让恰好三条臂变红
+
+w2 在 `cp -a` 副本里跑了三次全量（`dsh_output/055559/checks/repo_copy/`）：
+
+| # | 代码 | dashboard 产物 | 结果 | 错误 | 警告 | 耗时 |
+|---|---|---|---|---|---|---|
+| 1 | 原始 | shipped（头条 `130001`） | **PASS** | 0 | 480 | 69.1 s |
+| 2 | 写入端 + A24 + A27 + A34 新规则 | **不重发**（仍是 `130001`） | **FAIL** | **3**：`A24`、`A27`、`A34` | 480 | 68.7 s |
+| 3 | 同上 | 重新生成（头条 `033005`） | **PASS** | 0 | 480 | 71.1 s |
+
+第 2 次是**回归见证**：新断言不再自证，且其余 470 余条臂全绿，说明没有第四条臂也在
+比较「最后一行」。第 3 次的 diff 只有 12 行计数器（dead-statement `6582→6589`、
+host-path `13531→13540`、call-signature `10988→10989`），**警告签名逐条一致**。
+
+本分支实际走的路径比 w2 的第 2 次更早一步：只改了写入端 + A24/A34 并重生成板，
+pristine A27 立刻报
+
+```
+A27-index-board-drift: B1 decode: board prints '15.9 tok/s', the archive implies '16.4 tok/s';
+                       B8 decode: board prints '78.8 tok/s', the archive implies '82.4 tok/s'
+```
+
+（`counts [1,5,3,0]`；prefill 在 0 dp 上碰巧一致：`902 ms`）。这正是「三条断言**必须**一起改」
+的实测证据，而不是推理。
+
+#### D. 修后 summary 与影响面：只有 `dashboard.json` + `index.html` 变
+
+修后 `python benchmarks/make_dashboard.py`（0.48 s）写出：
+
+| 键 | 值 |
+|---|---|
+| `summary.latest_cycle` | `033005` |
+| `summary.latest_perf_index` | `1.0995477010754384` |
+| `summary.b1` / `b8` / `prefill_ms` | `15.93615381587703` / `78.7643590802359` / `901.6266828402877` |
+| `summary.b1_delta` / `b8_delta` / `prefill_delta` | `+189.7% vs #1` / `+106.1% vs #1` / `-35.0% vs #1` |
+| `summary.cumulative` / `accepted` / `cycles` | `2.8371683108159402` / `11` / `1138`（**不变**） |
+
+后一行是重要的**否定证据**：累计链、accepted 计数、行数与版本数都不受影响——它们本来就没用头条取行，
+错的只有 8 个 summary 键。
+
+影响面（w1 逐产物核过）：变的是 `dashboard.json` + `index.html`；**不变**的是
+`PERF_TREND.md`、`figs/*.svg`、`live-cycles-data.js`、`live.html`、`ledger-index.json`、
+`gate_registry.json`。`PERF_TREND.md` 本来就印 `15.94 / 78.76`，所以这次修是把**互相矛盾**的两份产物对齐，
+而不是把一个正确的数字改错。仓库里**没有任何测试**钉住 `82.38 / 16.44 / 130001`。
+runbook `:483`、`:497-498`、`:9577` 引用旧数字，但那是**历史叙述与附录**，不改写，只在本节追加。
+
+#### E. 测试：7 条新用例，红先、绿后
+
+| 文件 | 新增 | 钉住什么 |
+|---|---|---|
+| `tests/test_dashboard.py` | 3 | 头条可以比最新 measured 行**更旧**（accepted）；delta 用 `+162.5% vs #1` 判别旧行；无 accepted 行时回落最新 measured；**committed 板头条必须是 accepted 行** |
+| `tests/test_check_evidence_dashboard_versions.py` | 1 | A24 的 `summary.latest_*` 跟随最新 accepted 行 |
+| `tests/test_check_evidence_dashboard_summary.py` | 2 | A34：accepted 行可以比最新 measured 行旧（不是漂移）；**rejected 行占住头条就是漂移** |
+| `tests/test_check_evidence_index_kpis.py` | 1 | A27 的 decode 单元跟随最新 accepted 行，不让更晚的 rejected 行抢走 |
+
+红先是实测的：新断言 + **旧**板 → A24 报 `130001` vs `033005`、A34 报一行、A27 报两格；
+重生成板后 A24 `[1,60,60,0]`、A34 `[1,8,8,0]`、A27 `[1,5,5,0]`，零 finding。
+四个直接相关的测试文件 `49 passed`；11 个 dashboard/证据/发布态测试文件 `145 passed`。
+A27 的 `_row()` 原本硬编码 `decision="rejected"`，本轮给它加了参数，否则新规则的回落在 fixture 上不可见。
+
+#### F. §7.308 的九处订正（w8 逐条复算）
+
+| # | §7.308 原文 | 实测/复算 | 性质 |
+|---|---|---|---|
+| 1 | `560 MiB = 池子的 30%` | `560/1792 = **31.25%**` | 算术 |
+| 2 | `38,912 行 = 19.9 MB` | `19,922,944 B = **19.0 MiB**`（= 19.9 MB 十进制） | 单位混用 |
+| 3 | bf16「31.4% 元素**差 1 个 ulp**」 | 31.4% 元素**不相等**，最大 **9.1 bf16 ulp** | 上界写小 |
+| 4 | `28 × 676.45 µs = 19.17 ms` | **18.94 ms** | 乘法 |
+| 5 | `1.66e-7 ≈ 0.76 eps` | **1.39 eps**（0.76 来自 w1 的 9.10e-8） | 取错分子 |
+| 6 | 2-D `(2,2)` positions 广播成 `(2,2,2,8)` | **恒 `RuntimeError: size of tensor a (4) must match b (2)`**，永不广播 | 行为写错 |
+| 7 | float positions → `IndexError` | float 确实 `IndexError`，但 **bool `(40960,)` mask 静默选子集、int32 静默接受** | 漏两种 |
+| 8 | w1 观测数 `128` | **100** | 计数 |
+| 9 | 「`perf_index` 记 0.0000」 | **1.0**（no-gate 占位） | 口径 |
+
+F 段（§7.307 O 节的百分比订正）三处——`0.021%`、`0.0006%`、`~1.0002`——**全部核对为正确**；
+反而是 §7.307 自己写的「抹掉也只有 `1.001`」内部不自洽（`0.29%` 蕴含 `1.0029`），本轮一并记下。
+**§7.308 的结论在九处订正后依然成立**：表常驻、单例共享是硬需求、索引边界、门禁 fp32 快路径、
+没有可换的 1.03。
+
+#### G. 三条 RMSNorm 文档订正（w4）
+
+| 位置 | 原文 | 订正 |
+|---|---|---|
+| `:16440`、`:16544-16545`、`:7468` | 「norm 权重**永远是 fp32**，半精度输入被提升回 fp32」 | weight 的 dtype 是**构造时的** `torch.get_default_dtype()`；`model_runner.py:112` 先 `set_default_dtype(config.dtype)` 才建模型，所以 `--dtype bfloat16` 下 weight 是 **bf16**、输出也是 bf16。正确规则是「输出 dtype = promote(输入 dtype, weight.dtype)」；fp16 默认 + bf16 输入仍出 fp32。门禁自己的 `--dtype float32` 是这句话从未被驳倒的原因 |
+| `:10395` | `add_rms_forward` 单次 **133.8 µs**（200 次平均，三轮 134.6/133.4/133.8） | 不可作 per-call 引用：同进程同形状**保活 200 个输出**就从 `105.1 µs` 变 `686.1 µs`（**6.53x**），进程内第一组 200 次 `1477.4 µs`（14x），1 线程 `2350 µs`，32 线程 `33.0 ms`。诚实写法是**带条件的区间**，不是 0.1 µs 精度的均值 |
+| `:16464-16465`、`:16531` | 「`x=1e19` 时 `x²=1e38` 已经溢出 fp32 max 3.4e38」 | **1e38 < 3.4e38，`x²` 不溢出**；溢出的是 fp32 **归约求和**。阈值 `sqrt(fp32max/n)`：hidden 1024 → **5.76461e17**（bisect 比值 1.0000）、n=128（`q_norm`/`k_norm` 的 head_dim）→ `1.63048e18`、n=2048 → `4.07619e17`。`5.7e17` 输出完好、`5.8e17` 整行**静默变 0**（全 finite、无 NaN、无异常） |
+
+runbook 在 `:18827-18830` 与 `:21886` 已经写对了「输出 dtype 由 weight 决定」，所以缺陷是**局部且自相矛盾**的，
+不是全书的立场。另外 w4 报了一条环境陷阱：`/tmp/mini_vllm/` 是一份 12 月 1 日的**旧副本**，`layernorm.py` 不同；
+任何放在 `/tmp` 下的脚本都会静默 import 它（w4 前两次探针就中招，之后全部改到 `dsh_output/055559/norm/scripts/` 下并打印解析路径）。
+
+#### H. 本轮证伪两条
+
+1. **w4 的「mmap 阈值」子命题**：`26.7 ms / 129 µs / 1490 µs / 3186 µs / 208 µs` 这几个数在 `docs/` 下
+   **grep 零命中**，唯一发表的 per-call 是 `:10395` 的 `133.8 µs`；而 `200 × 133.8 µs = 26.76 ms`，
+   所以「26.7 ms」几乎肯定是把 **200 次总量**读成了单次（200x 单位错），不是分配器假象。
+   `MALLOC_MMAP_THRESHOLD_=128MB` 在本机**没有**提速（`1471.6` vs `1245.3 µs`）。
+   但**实质缺陷更严重**（见 G 表第 2 行），所以只否掉归因，保留结论。
+2. **w5 的「`rope_theta` 兜底是活 bug」**：transformers 5.17.0 确实删了顶层 `config.rope_theta`，
+   `qwen3.py:110` 的 `1e6` 兜底**确实执行**；但 `:54-55` 紧接着从 `config.rope_scaling` 重读，
+   而 5.17 的 `convert_rope_params_to_dict` **总是**填该字典，于是 base 正确解析为 `1000000`，
+   `1e6` 字面量是**死代码**，`cos_sin_cache` 的 sha256 `03fab4befc1f5904` 未变。**没有任何门禁数字受影响**。
+   它仍是 wrong-by-construction（依赖下游偶然救援、读私有归一化细节、忽略规范名 `rope_parameters`、
+   默认 `1e4` 与 `1e6` 矛盾），所以登记为**潜在脆弱性**，等下次触碰 `qwen3.py` 时顺带 6 行修掉。
+
+#### I. 车道与下一周期候选（只登记，本轮不动）
+
+`perf_index` 的门没有开：16/16 编号车道 + prec 全关闭；最好实测上限 **1.0278**（差 bar 0.21%）、
+最好投影 1.0280；4 轮门禁零假设带 `0.9735–1.0375`、MDE **1.0423**，没有存活杠杆大于最小可证效应。
+69 个已测门禁里 4 accepted（`033005 1.0995`、`172002 1.0436`、`082254 1.048`、`091641 1.1659`）、
+65 rejected（其中 15 个过 bar 仍被拒）、1032 个 `no_gate`；最后一次接受是 2026-12-03T03:30。
+唯一合法开口是**instrument 本身**（bar/rounds/estimator），那需要人工批准的标定提案，不属于本循环。
+
+下一周期候选（按「已证程度 × 低风险」排序，本轮只登记）：
+
+| 候选 | 变量数 | 状态 |
+|---|---|---|
+| api-server：非根路由 307 用客户端 `Host` 拼 `Location`；router 404/405 不走项目信封 | 2（必须分开） | 已复现（86 测试前后全绿）；信封修法**必须覆盖 `starlette.exceptions.HTTPException` 基类键**并透传 `exc.headers`，删注册无效 |
+| CLI `--port` 取值域校验（`70000→绑 4464` 却打印 70000、`65536→临时端口`、`-1→exit 3`）；init `__cause__` 透出 | 2（必须分开，保留 `--port 0` 合法） | 已复现 |
+| `--max-model-len 999999` 被 `Config` 静默夹到 40960 仍起服务；`--log-level bogus` → `KeyError: 'bogus'` | 2 | 已复现（w7 更正：前者**不会**失败） |
+| `qwen3.py` 的 `rope_theta` 兜底健壮化（6 行） | 1 | 潜在脆弱性，非活 bug |
+
+#### caveats
+
+- 本轮**没有跑门禁**：`perf_index` 记 `1.0` 是 no-gate 占位；B8 `78.76` 是 v011 候选值，**不是本轮测量**；
+- 锁步证明的三次全量跑都在 `cp -a` 副本里，`check_evidence.py` **只读**（无 `open(...,"w")`、无 `mkdir`、
+  无 `shutil`，subprocess 只有 `git cat-file/for-each-ref/log`），全量运行只刷新 `__pycache__`；
+- 第 2 次跑的 3 个错误号码是 w2 复现的；本分支自己的 A27 复现是同一臂的同一现象，但**代码路径不同**
+  （本分支已改 A24/A34 且已重生成板），所以两条证据不能混为一次运行；
+- accepted 的判据：断言读 compact 行的 `decision`（板行不带 `gates`/`accuracy`），写入端用
+  `accepted_cycle()`；今天两者**等价**（11 decision-accepted = 11 `accepted_cycle` = 11 bundle）。
+  residual 类：将来若有 `decision=accepted` 但 `accepted_cycle` 为假的行，写入端与三条断言会**分叉**；
+  要彻底消掉，得让 compact 行携带 `accepted`，或让断言读原始 ledger 并复刻 `accepted_cycle`；
+- 影响面「只有两个产物变」是**当年档案**上的结论；将来重生成会按新规则写，历史数字不再复现；
+- runbook `:483`、`:497-498`、`:9577` 的旧数字是**历史叙述/附录**，按 append-only 不改写，以本节为准；
+- §7.308 的九处订正只改**数字与机制描述**，不改该节结论；节内 `perf_index 记 0.0000` 那句现在读作
+  「当时的口径写错了」，正确值是 `1.0`；
+- w4 的微秒来自 loadavg 4.4–9.5 的合租 32 核机器，**只有交错比值可用**；w7 的端口探针是独立进程实测，
+  含 9 秒权重加载，绝对值不可移植；
+- 本轮改了 8 个文件（生成脚本、证据断言、两个 tracked 产物、四份测试），**计时路径零改动**，
+  所以 `timed_path_proof.json` 记 `measured: false`；
+- 探针与数据：`/data/home/lucasbai/dsh_output/055559/{dash,checks,lane,norm,rope2,api,cli,verify}/`，
+  每条车道一份 `proposal.json`；`checks/repo_copy/{baseline,fixed_stale,fixed_consistent}.out` 是三次全量跑的原始输出；
+  `dash/{dashboard_before.json,dashboard_after.json,patch_full.diff}` 是产物前后态；`cli/{port_probe.py,port_probe.json}`
+  是 4 例端口实测。

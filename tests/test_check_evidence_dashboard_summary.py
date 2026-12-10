@@ -21,9 +21,16 @@ if str(ROOT) not in sys.path:
 from scripts import check_evidence as ce  # noqa: E402
 
 
-def _row(run_id, n, b1=None, b8=None, prefill=None, perf_index=None):
-    return {"n": n, "run_id": run_id, "decision": "rejected",
+def _row(run_id, n, b1=None, b8=None, prefill=None, perf_index=None,
+         decision="rejected"):
+    return {"n": n, "run_id": run_id, "decision": decision,
             "perf_index": perf_index, "b1": b1, "b8": b8, "prefill_ms": prefill}
+
+
+def _delta(now, before):
+    if not now or not before:
+        return ""
+    return f"{(now / before - 1.0) * 100:+.1f}% vs #1"
 
 
 def _board(rows):
@@ -122,3 +129,43 @@ def test_board_without_rows_is_unreadable(tmp_path):
     rep, counts = _scan(tree)
     assert rep == []
     assert counts == [0, 0, 0, 1]
+
+
+RELEASE_AND_ATTEMPT = [
+    _row("900000", 1, b1=5.5, b8=30.0, prefill=1400.0, perf_index=1.1),
+    _row("900001", 2, b1=15.936, b8=78.764, prefill=901.63, perf_index=1.0995,
+         decision="accepted"),
+    _row("900002", 3, b1=16.44, b8=82.38, prefill=901.73, perf_index=0.9888),
+]
+
+
+def _acceptance_board():
+    """A correct board after cycle 055559: the rejected row measures, but the
+    headline still speaks about the last accepted release (row 2)."""
+    board = _board(RELEASE_AND_ATTEMPT)
+    head, first = RELEASE_AND_ATTEMPT[1], RELEASE_AND_ATTEMPT[0]
+    board["summary"].update({
+        "latest_cycle": head["run_id"],
+        "latest_perf_index": head["perf_index"],
+        "b1": head["b1"], "b8": head["b8"], "prefill_ms": head["prefill_ms"],
+        "b1_delta": _delta(head["b1"], first["b1"]),
+        "b8_delta": _delta(head["b8"], first["b8"]),
+        "prefill_delta": _delta(head["prefill_ms"], first["prefill_ms"]),
+    })
+    return board
+
+
+def test_headline_may_be_an_older_accepted_row_than_the_newest_measured_one(tmp_path):
+    """Cycle 055559 made "the row the summary speaks about" the newest *accepted*
+    row; A34 used to re-derive "the newest measured row", so it blessed a summary
+    owned by a rejected experiment (the pre-055559 board did exactly that)."""
+    rep, counts = _scan(_tree(tmp_path, _acceptance_board()))
+    assert rep == []
+    assert counts == [1, 8, 8, 0]
+
+
+def test_a_rejected_row_owning_the_headline_is_drift(tmp_path):
+    """The same three rows, summarised the old way: the arm must now red."""
+    rep, _ = _scan(_tree(tmp_path, _board(RELEASE_AND_ATTEMPT)))
+    assert [r["check"] for r in rep] == ["A34-dashboard-summary-drift"]
+    assert "900002" in rep[0]["msg"]

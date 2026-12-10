@@ -197,3 +197,30 @@ def test_no_board_on_disk_is_not_counted(tmp_path):
 
     assert rep == []
     assert counts == [0, 0, 0, 0]
+
+
+def test_summary_latest_follows_the_newest_accepted_row(tmp_path):
+    """Cycle 055559: A24 re-derived "the newest measured row" with the writer's
+    old rule, so it agreed with a board whose headline was a rejected run."""
+    rows = [
+        {"n": 1, "run_id": "900000", "created_at": "2026-12-03T00:00:00+0800",
+         "decision": "rejected", "perf_index": 1.1, "cumulative": 1.0,
+         "b1": 5.5, "b8": 30.0, "prefill_ms": 1400.0, "perf_ok": True},
+        {"n": 2, "run_id": "900001", "created_at": "2026-12-03T00:55:53+0800",
+         "decision": "accepted", "perf_index": 1.0969, "cumulative": 1.0969,
+         "b1": 15.936, "b8": 78.764, "prefill_ms": 901.63, "perf_ok": True},
+        {"n": 3, "run_id": "900002", "created_at": "2026-12-03T01:10:00+0800",
+         "decision": "rejected", "perf_index": 0.9888, "cumulative": 1.0969,
+         "b1": 16.44, "b8": 82.38, "prefill_ms": 901.73, "perf_ok": False},
+    ]
+    good = _tree(tmp_path / "good", cycles=rows)
+    rep, counts = _scan(good)
+    assert rep == []
+    assert counts[0] == 1 and counts[1] == counts[2] > 0
+
+    bad = _tree(tmp_path / "bad", cycles=rows,
+                summary=_summary(latest_cycle="900002", latest_perf_index=0.9888,
+                                 b1=16.44, b8=82.38, prefill_ms=901.73))
+    rep, _ = _scan(bad)
+    assert [r["check"] for r in rep] == ["A24-dashboard-versions-drift"]
+    assert "900002" in rep[0]["msg"]

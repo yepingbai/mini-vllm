@@ -314,3 +314,59 @@ def test_an_unreadable_index_is_still_tolerated(tmp_path):
     (root / "v001" / "manifest.json").write_text(json.dumps({"version": "v001"}))
     (root / "index.json").write_text("not json at all")
     assert [v["version"] for v in dash.load_versions(root)] == ["v001"]
+
+
+# --------------------------------------------------------------------------- #
+# headline row selection (cycle 055559)
+# --------------------------------------------------------------------------- #
+
+
+def _headline_cycle(run_id, decision, accepted, b1, b8, prefill, perf_index=1.0):
+    return {
+        "run_id": run_id, "decision": decision, "accepted": accepted,
+        "perf_index": perf_index, "cumulative": 1.0,
+        "cases": {
+            "decode_b1": {"candidate": b1},
+            "decode_b8": {"candidate": b8},
+            "prefill_512": {"candidate": prefill},
+        },
+    }
+
+
+def test_headline_ignores_a_newer_rejected_experiment():
+    """The B1/B8/TTFT cards are the released level, so a rejected attempt that
+    happened to measure must not overwrite them (cycle 055559: run 130001,
+    B8 82.38, owned the cards while the last accepted release was 78.76)."""
+    cycles = [
+        _headline_cycle("900000", "rejected", False, 5.5, 30.0, 1400.0),
+        _headline_cycle("900001", "accepted", True, 15.936, 78.764, 901.63, 1.0995),
+        _headline_cycle("900002", "rejected", False, 16.44, 82.38, 901.73, 0.9888),
+    ]
+    model = dash.build_model(cycles, [], dash.git_meta())
+
+    assert model["summary"]["latest_cycle"] == "900001"
+    assert model["summary"]["latest_perf_index"] == 1.0995
+    assert model["summary"]["b8"] == 78.764
+    assert model["summary"]["b8_delta"] == "+162.5% vs #1"
+
+
+def test_headline_falls_back_to_the_newest_measured_row_when_nothing_was_accepted():
+    cycles = [
+        _headline_cycle("900000", "rejected", False, 5.5, 30.0, 1400.0),
+        _headline_cycle("900001", "rejected", False, 16.44, 82.38, 901.73, 0.9888),
+    ]
+    model = dash.build_model(cycles, [], dash.git_meta())
+
+    assert model["summary"]["latest_cycle"] == "900001"
+    assert model["summary"]["b8"] == 82.38
+
+
+def test_the_committed_board_headlines_an_accepted_cycle():
+    """Guards the real archive, not just the selector: the published summary
+    must name a cycle whose ledger row re-derives as accepted."""
+    cycles = dash.load_cycles()
+    model = dash.build_model(cycles, dash.load_versions(), dash.git_meta())
+    accepted = [c for c in cycles if c["accepted"]]
+    assert accepted, "ledger has no accepted cycle"
+    assert model["summary"]["latest_cycle"] == accepted[-1]["run_id"]
+    assert model["summary"]["b8"] == accepted[-1]["cases"]["decode_b8"]["candidate"]
