@@ -17588,3 +17588,205 @@ caveats:
   没有端到端验证（`AsyncEngine` 的异常处理未读）；
 - 没有测 `_step_memo` 在真实 attention 里省下多少时间（那是性能问题，本轮不构建 perf 变量）；
 - release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
+
+### 7.273 `Config.__post_init__` 的校验矩阵实测：`model` 目录门先于一切、`tp` 与 `gpu_memory_utilization` 只比大小不查类型、`max_model_len=True` 静默变成 1、dtype 排在最末
+
+§7.272 收尾了每步发布一次的 `Context`，本轮往上走一层，测引擎启动前唯一那道"配置闸门"：
+`mini_vllm/config.py` 的 `Config.__post_init__`。它是 `LLM(...)`/`python -m mini_vllm.server`
+唯一的入参校验点（`llm_engine.py:36-38` 用 `fields(Config)` 过滤 kwargs，未知键被静默丢弃，
+已知键全部原样交给 dataclass），而 `config.py` 整个文件里只有 10 个显式 `raise`，
+其中 8 个集中在 `__post_init__`、2 个在 `_resolve_dtype`，其余字段一个字都没查。本轮只构造 `Config`
+（不落盘模型、不起引擎、不分配 KV cache、不碰 CUDA），把每个字段的接受/拒绝/静默改写三态跑成矩阵。
+证据在 `/data/home/lucasbai/dsh_output/134535/config/config_probe.py`、
+同目录的 `config_probe.json`，以及补测类型混淆的 `config_types.py` / `config_types.json`；
+本轮无 perf 变量、不跑门禁、不改代码。
+
+| A. 校验顺序：固定书写顺序，不是"最严重的先报" | 结果 |
+| --- | --- |
+| `model='/nope'` + `kvcache_block_size=0` | `ValueError: model must be a local directory, got: '/nope'`（model 门赢） |
+| `kvcache_block_size=0` + `tensor_parallel_size=9` | `ValueError: kvcache_block_size must be positive` |
+| `tensor_parallel_size=9` + `gpu_memory_utilization=0` | `ValueError: tensor_parallel_size must be in [1, 8]` |
+| `gpu_memory_utilization=0` + `max_model_len=0` | `... gpu_memory_utilization must be in (0, 1], got 0` |
+| `max_model_len=0` + `max_num_seqs=0` | `... max_model_len must be positive, got 0` |
+| `max_num_seqs=0` + `num_kvcache_blocks=-2` | `... max_num_seqs must be positive, got 0` |
+| `num_kvcache_blocks=-2` + `dtype='int8'` | `... num_kvcache_blocks must be -1 or >= 0, got -2` |
+| `num_kvcache_blocks=1` + `dtype='int8'` | `... cannot hold a single sequence ... (needs at least 160 blocks)` |
+| `dtype='int8'` + `max_num_batched_tokens=-100` | `ValueError: unsupported dtype: 'int8'`（batched 已被静默改成 256） |
+| `model='.'` | 过了目录门，死在 `AutoConfig`：`ValueError: Unrecognized model in .. Should have a model_type key ...` |
+
+| B. 数值守卫：接受什么、拒绝什么 | 结果 |
+| --- | --- |
+| `kvcache_block_size=0 / -1` | `ValueError: kvcache_block_size must be positive`；`1` 通过 |
+| `tensor_parallel_size=0 / 9` | `ValueError: tensor_parallel_size must be in [1, 8]`；`8` 通过 |
+| `tensor_parallel_size=1.0` / `True` | **都通过**（`1 <= tp <= 8` 只比大小，存进去就是 `1.0`/`True`） |
+| `gpu_memory_utilization=0 / -0.1 / nan / 1.5` | 4 个都 `ValueError: ... must be in (0, 1], got ...`（NaN 被故意挡在这条比较上） |
+| `gpu_memory_utilization=1.0` / `True` | **都通过**，后者在 repr 里是 `true` |
+| `gpu_memory_utilization='0.5'` | `TypeError: '<' not supported between instances of 'int' and 'str'`（不是 `ValueError`） |
+| `max_num_seqs=0 / -1` | `ValueError: max_num_seqs must be positive, got ...` |
+| `num_kvcache_blocks=-2` | `ValueError: num_kvcache_blocks must be -1 or >= 0, got -2` |
+| `num_kvcache_blocks=-1 / 0 / 160` | 都通过（`160` 是 `min_blocks` 的下界，正好等于下界） |
+| `num_kvcache_blocks=159 / 1` | 都 `ValueError: ... (needs at least 160 blocks): raise num_kvcache_blocks to >= 160 or lower max_model_len` |
+| `num_kvcache_blocks=160` + `kvcache_block_size=32` | `ValueError: ... (needs at least 1280 blocks)`（下界随块大小重算） |
+
+| C. 静默改写：不报错、不留痕的三处 | 结果 |
+| --- | --- |
+| `max_num_batched_tokens=0 / 8 / 255 / -100` | 全部变成 `256`（= `kvcache_block_size`，`if < block_size` 就直接赋值，负数也走这条） |
+| `max_num_batched_tokens=256` | 保持 `256`（等于下界） |
+| `max_num_batched_tokens=8.5` | 变成 `256` 且**类型从 float 变 int** |
+| `max_num_batched_tokens='abc'` / `None` | `TypeError: '<' not supported between instances of 'str'/'NoneType' and 'int'` |
+| `kvcache_block_size=32` + `max_num_batched_tokens=8` | `max_num_batched_tokens` 跟着变成 `32`（下界是块大小，不是常数） |
+| `max_model_len=None` | `40960`（`int(max_position_embeddings)`） |
+| `max_model_len=100000` | **静默钳到 `40960`**，无警告 |
+| `max_model_len=4096 / '4096'` | 都是 `4096`（字符串被 `int()` 收下） |
+| `max_model_len=4096.9` | `4096`（截断，不四舍五入） |
+| `max_model_len=True` | **`1`**：`min(int(True), 40960) == 1`，然后 `1 >= 1` 通过 |
+| `max_model_len=0 / -5` | `ValueError: max_model_len must be positive, got ...` |
+| `max_model_len='abc'` | `ValueError: invalid literal for int() with base 10: 'abc'` |
+
+| D. dtype 有两条通道，两条的宽容度不一样 | 结果 |
+| --- | --- |
+| `'auto'` | `torch.bfloat16`（来自 checkpoint 的 `config.json`） |
+| `'half' / 'float16' / 'bfloat16' / 'float' / 'float32'` | `float16 / float16 / bfloat16 / float32 / float32` |
+| `'FLOAT16'`（大写） | `ValueError: unsupported dtype: 'FLOAT16'`（查表大小写敏感） |
+| `'float64' / 'int8' / 'float8_e4m3fn'` | 都 `ValueError: unsupported dtype: '<原样>'` |
+| `torch.float64` | **通过**（`_RUNTIME_DTYPES` 里有 float64） |
+| `torch.int8` / `torch.uint8` | `ValueError: unsupported dtype from dtype: torch.int8 (mini-vllm can only run torch.float16, torch.bfloat16, torch.float32, torch.float64; torch.set_default_dtype refuses integer and float8 types, ...)` |
+| `None / 1 / ''` | 都 `ValueError: unsupported dtype: None/1/''` |
+| checkpoint 声明 `"dtype": "int8"` | `ValueError: unsupported dtype from checkpoint '<dir>': torch.int8 (...)`（source 精确到目录） |
+| checkpoint 声明 `"float16"` / `"bfloat16"` | `torch.float16` / `torch.bfloat16` |
+| checkpoint 无 dtype 元数据 | `torch.float32`（兜底） |
+| checkpoint 声明 `"not-a-dtype"` | `AttributeError: module 'torch' has no attribute 'not-a-dtype'`（不是 `ValueError`） |
+| checkpoint 声明 `"float8_e4m3fn"` | `ValueError: unsupported dtype from checkpoint ...: torch.float8_e4m3fn (...)` |
+
+| E. 一个字符都不查的字段 | 结果 |
+| --- | --- |
+| `eos=-5` / `eos=10**12` / `eos='eos'` / `eos=None` | 全部通过（词表范围、类型都不看） |
+| `seed=-1` / `seed=2**70` / `seed='seed'` | 全部通过（`seed_everything` 才用，负值/字符串在 `random.seed` 处才炸） |
+| `enable_prefix_caching=0` / `'no'` | 全部通过（真值语义，`'no'` 为真 → 缓存其实是开的） |
+| `enforce_eager=1` | 通过 |
+| `device='cuda'`（本机无 GPU） | **通过**，`config.device == 'cuda'`（`resolve_device` 对显式值原样透传） |
+| `device=''` / `device='AUTO'` | 都落到 `cpu`（空值/大小写 auto 都走自动探测） |
+| `served_model_name=''` | 通过，服务名就是空串 |
+| `served_model_name='x'` / `123` | 通过（int 也收，`/v1/models` 里会是数字） |
+
+| F. `token_id_upper_bound`：用 tokenizer 收窄，收不窄就退回表宽 | 结果 |
+| --- | --- |
+| `(151936)` 不传 tokenizer | `151936` |
+| `(151936, Qwen3-0.6B tokenizer)` | `151669`（`len(tokenizer)`，Qwen3 的 267 个"可嵌入但叫不出名字"的 id 被挡掉） |
+| `(151936, 零长 tokenizer)` | `151936`（`0 < named` 不成立） |
+| `(151936, 不可 len 的 tokenizer)` | `151936`（`len()` 抛 `TypeError` 被吞成 0） |
+| `(151936, len=100 的 tokenizer)` | `100`（比表窄就以窄的为准） |
+
+**第一条：校验顺序是源码书写顺序，报错的是"第一个不合格的字段"，不是"最致命的字段"。**
+A 表每一行都是两个字段同时非法，被报的总是写在前面的那个。顺序是：
+`model` 目录 → `kvcache_block_size` → `tensor_parallel_size` → `gpu_memory_utilization`
+→ 静默改写 `max_num_batched_tokens` → `resolve_device` → `AutoConfig`
+→ `max_model_len` 钳制 → `max_model_len` 正值 → `max_num_seqs` → `num_kvcache_blocks`
+→ `min_blocks` 下界 → `_resolve_dtype()` → `served_model_name` 兜底（`config.py:54-114`）。
+两个后果值得记：（1）`model='.'` 通过了目录门，却在 `AutoConfig.from_pretrained`
+以 `Unrecognized model in ..` 失败（A 表最后一行），报错文本里的路径带上了两个点，
+用户看不出是哪个参数；（2）`dtype` 排在最末，所以"配错 dtype + 配错内存"永远先报内存，
+而 dtype 才是那个会一路走到 `torch.set_default_dtype` 才炸的字段——这正是 §7.270 里
+"报错点离写入点远"的同一种形状，只是这次离得更远（跨进程/跨子进程）。
+
+**第二条：`tensor_parallel_size` 只用 `1 <= tp <= 8` 比较，因此 `1.0` 与 `True` 都合法，且与模型层数无关。**
+B 表第三行：`tp=1.0`、`tp=True` 都通过，值原样保存（`world_size` 就是 `1.0`）。
+这条 check 只写了一次比较、没有 `isinstance(int)`，与 §7.270 里 `SamplingParams`
+的 float 字段收 `bool` 是同一类问题；区别是这里**下游真的会用它做整除**：
+`model_runner.py:77` 的 `self.world_size = config.tensor_parallel_size`，随后
+`num_key_value_heads // self.world_size`、`hidden_size // world_size` 一类分片计算，
+float 会得到 float、bool 会得到 int。同时这条 check 也不知道模型几何：Qwen3-0.6B 是 28 层，
+`tp=3/5/6/7/8` 都不整除，`tp=8` 照样通过（B 表第二行），要到 `ModelRunner` 里逐层分片时
+才以别的形状报错。取值范围 `[1, 8]` 本身也是硬编码的机器假设（本机 16 物理核）。
+
+**第三条：`gpu_memory_utilization` 的类型没查，`True` 会被当成 1.0 收下，字符串则抛 `TypeError`。**
+B 表第四、五行：`nan`/`0`/`-0.1`/`1.5` 都被同一条比较挡下（NaN 的比较为假，属于**有意**的
+副作用，`config.py:59-68` 的注释也这么写）；但 `True` 通过并存成 `true`，`'0.5'` 抛出的是
+`TypeError` 而不是 `ValueError`——调用方若 `except ValueError` 就会漏掉这个分支。
+在 CPU 上这个值只影响 `min(0.5, util)` 的上限（`model_runner.py:251`），所以 `True`
+（=1.0）与默认 0.9 在这里完全等价，错配不会显形；只有在 CUDA 上它才会变成"承诺了不存在的显存"。
+
+**第四条：`max_num_batched_tokens` 被静默抬到 `kvcache_block_size`，负数也不例外，且 float 会被顺带转成 int。**
+C 表第一、三行：`0/8/255/-100` 全部变成 `256`，`8.5` 变成 `256`（`if self.max_num_batched_tokens
+< self.kvcache_block_size: self.max_num_batched_tokens = self.kvcache_block_size`，
+`config.py:69-72`）。这条改写的历史理由写在注释里（"一个 prefill chunk 至少要能填满一个块"），
+它同时起到"负数兜底"的作用——`-100` 不会报错，而是变成 256。但 `'abc'`/`None` 抛出的是
+裸 `TypeError`（比较运算符），所以"非整数"这一类输入的错误信息取决于 Python 运算符，
+不取决于这个字段。另外这条改写发生在 `resolve_device` **之前**，也就是说
+`max_num_batched_tokens` 的下界与设备无关（CPU 上同样抬到块大小）。
+
+**第五条：`max_model_len` 有两处静默改写——向上钳到 `max_position_embeddings`、向下 `int()` 截断——`True` 会在两处之间变成 1。**
+C 表第八到十二行：`100000` 被静默钳到 `40960`（`min(int(self.max_model_len), int(max_positions))`，
+`config.py:81-85`），没有 warning、没有日志；`'4096'` 被 `int()` 收下；`4096.9` 截断成 `4096`；
+`True` 变成 `min(1, 40960) == 1`，然后 `if self.max_model_len < 1` 恰好不成立，**通过**。
+也就是说 `Config(model=..., max_model_len=True)` 是一个"1 token 上下文窗口"的合法配置：
+它不会在任何一处报错，但调度器会认为每条序列最多 1 个 token，`min_blocks` 会是 1，
+KV 池按 1 块算，服务起来之后每个请求都在第一步就 EOS/被截断。这是本轮最"安静"的一行：
+一个布尔字面量穿过两道检查，变成最极端的合法值。钳制本身也值得记一笔——
+用户要 `max_model_len=100000`（超过模型位置编码）时，得到的不是拒绝而是 `40960`，
+从 API 上无法区分"你要的"和"你得到的"。
+
+**第六条：`num_kvcache_blocks=0` 是"按 `max_model_len` 精确开池"还是"自动定容"，两处注释与实现不一致，而 `min_blocks` 守卫正是靠这条注释豁免 0。**
+B 表第八、九行：`-1`、`0`、`160` 都通过，`159`/`1` 被拒；守卫是
+`if 0 < self.num_kvcache_blocks < min_blocks`（`config.py:104`），注释说
+"``0`` means 'size the pool from available memory'"与"`0` means 'size the pool exactly from
+max_model_len'"（`config.py:91-93`）两种说法在同一段里都出现过。实现一侧只有一处判据：
+`model_runner.py:232` 是 `if config.num_kvcache_blocks <= 0:`，`0` 与 `-1` 走**同一条**
+自动定容分支，而该分支在 CPU 上算的是
+`worst_case = ceil(max_model_len/block_size) * max_num_seqs` 再 `min(worst_case, budget//block_bytes)`
+（`model_runner.py:245-251`）——即"整批满长度"，不是"单条满长度"。
+于是 `0` 的真实语义是"自动"，与注释里的"精确"不是一回事；而 `min_blocks` 豁免 0 的理由
+引用的正是那条不一致的注释。按本机默认（`max_num_seqs=512`、块 256），`worst_case` 是
+`160*512=81920` 块，再被 RAM 预算截断——与 `160` 相差三个数量级。这条不改代码，
+但它说明"配置字段的注释"在这个文件里已经是第二真相源，而它与 `model_runner` 的判据不同步。
+
+**第七条：dtype 的两条通道宽容度不同——字符串表 5 个别名且大小写敏感，`torch.dtype` 通道放行 `float64`，checkpoint 里的非法名字抛 `AttributeError`。**
+D 表：字符串只认 `float16/half/bfloat16/float/float32`（大写 `FLOAT16` 被拒，`float64` 作为
+**字符串**被拒）；`torch.float64` 作为 **dtype 对象**却通过，因为 `_RUNTIME_DTYPES` 里有它
+（`config.py:23`），而 `float64` 不在 `_STR_DTYPE_TO_TORCH` 里（`config.py:13-19`）。
+两条通道的语义因此不对称：`dtype='float64'` 报 `unsupported dtype`，`dtype=torch.float64`
+却在 CPU 上真的会跑双精度（`torch.set_default_dtype` 接受它），与门禁契约
+（`benchmarks/bench_gate.py:222-230` 的 cpu/float32）不同——`perf_index` 只对"同一 dtype
+的两棵树"有意义，所以这是一条"配置合法但门禁不可比"的口子。
+第三条通道（checkpoint 声明）在类型上更松：`getattr(torch, "not-a-dtype")` 直接抛
+`AttributeError`（D 表倒数第二行），不是 `ValueError`，也不带"哪个模型/哪个字段"的上下文；
+而 checkpoint 无元数据时兜底 `float32`，与 Qwen3 实际 `bfloat16` 不同（本机走的是
+`"dtype": "bfloat16"` 这条，所以 D 表第一行是 bfloat16）。
+
+**第八条：`eos`、`seed`、`enable_prefix_caching`、`enforce_eager`、`device`、`served_model_name` 一个字符都没查，其中 `eos` 还会在引擎里被 tokenizer 覆盖。**
+E 表：`eos=-5/10**12/'eos'/None` 全通过，`seed=-1/2**70/'seed'` 全通过，
+`enable_prefix_caching='no'` 通过且为真（字符串真值 → 前缀缓存照开），
+`device='cuda'` 在无 GPU 的本机也通过（`resolve_device` 对显式值**原样透传**，
+`platform.py:12-13`），`served_model_name=''` 与 `123` 都通过。
+`eos` 的特别之处在于它根本不是运行期真相：`llm_engine.py:44` 有一行
+`config.eos = self.tokenizer.eos_token_id`，在 `Config` 构造之后把用户传的值无条件覆盖掉；
+所以 `eos=-5` 唯一的影响是"如果 tokenizer 没有 eos，则 -5 会活下来"。
+`seed` 则相反，它是真用的（`seed_everything(config.seed)` → `random.seed` / `np.random.seed` /
+`torch.manual_seed`，`llm_engine.py:41`、`:260-270`），而 `-1` 在 `random.seed` 里是合法值
+（与 §7.270 里 `SamplingParams.check_seed_overflow` 的单边检查是同一类问题）。
+`device='cuda'` 这条最像"配置合法、运行必炸"：`is_cuda('cuda')` 为真，于是
+`attention_backend` 会去找 flash-attn、`allocate_kv_cache` 会走 `torch.cuda.mem_get_info()`，
+报错点是 CUDA 初始化而不是这一行。
+
+**第九条：`token_id_upper_bound` 的收窄是"能收窄就收窄、收不窄就退回表宽"，所以它挡的是 267 个"叫不出名字"的 id，挡不住 tokenizer 比表窄得多的模型。**
+F 表：Qwen3-0.6B 上 `151936 → 151669`（正是"能嵌入、`decode` 出来是空串"的那 267 个 id）；
+零长 tokenizer 与不可 `len()` 的 tokenizer 都退回 `151936`；`len=100` 的 tokenizer 把上界
+收到 `100`。这条函数的文档字符串把动机讲得很清楚（静默数据丢失），实现也照做了；
+唯一没有的是"tokenizer 比表宽"的分支——`0 < named < limit` 之外一律用表宽，
+所以一个 `len=200000` 的 tokenizer 会把上界留在 `151936`，而它其实能命名更多 id。
+这不是本轮的 bug，只是它与 `add_request` 的 `low < 0 or high >= vocab_size`
+（`llm_engine.py:93-104`）是两套不同的边界，前者管"叫得出名字"，后者管"嵌得进去"。
+
+caveats:
+
+- 只构造 `Config`，**没有起引擎、没有分配 KV cache、没有跑模型**；所以第六条里
+  "`0` 会走自动定容"是按 `model_runner.py:232` 的判据读出来的，没有实测
+  `num_kvcache_blocks` 的最终值（那需要 4.7 GB 级别的 KV 池）；
+- B 表的 `tp=1.0`/`True`、C 表的 `max_model_len=True` 都是**构造期**接受，
+  没有验证"下游会不会炸"；第五条里"每个请求第一步就截断"是按 `min_blocks`/
+  调度器语义推的，没有端到端跑；
+- E 表的 `eos` 被 tokenizer 覆盖是代码阅读（`llm_engine.py:44`），没有实测
+  "tokenizer 无 eos 时 -5 活下来"这条分支；
+- `device='cuda'` 只证明 `Config` 接受，没有在本机触发 CUDA 路径（无 GPU）；
+- 没有测 `AutoConfig.from_pretrained` 的网络/离线分支（本机模型是本地目录）；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
