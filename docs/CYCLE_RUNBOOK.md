@@ -17957,3 +17957,254 @@ caveats:
   `SamplingParams` 的构造点推断的，没有端到端发请求；
 - 第三条的"默认值重复"是 `cli.py` 与 `config.py` 两处字面量的对比，没有测"未来改一处"的场景；
 - release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
+
+### 7.275 `BlockManager`：块分配、引用计数与前缀哈希索引的实际契约
+
+上一轮把 `mini-vllm` 的 CLI 参数面记完（§7.274），这一轮下沉一层，只看 paged KV 的
+块账本：`mini_vllm/engine/block_manager.py`（221 行）。它不碰模型、不碰 CUDA，全部行为
+都能用 `BlockManager(num_blocks, block_size)` 加几个 `Sequence` 直接问出来，因此
+`/data/home/lucasbai/dsh_output/144718/block/block_probe.py` 写了 23 个用例，把
+`block_table`/`ref_count`/`free_block_ids`/`hash_to_block_id`/`num_cached_tokens` 当作
+观测量（block_size 取 4 与 1，num_blocks 取 0/1/2/4/8/16，结果落在同目录
+`block_probe.json`）。不涉及调度器并发、抢占与 GPU block-table 消费，那些留在 caveats。
+
+#### A. 探测用例与几何基线
+
+| # | 用例 | 构造 | 观测点 |
+|---|------|------|--------|
+| 1 | `lifecycle` | 10 token / bs4 / 8 块 | 表长 3、free 8→5、usage 0→0.375、回收回 0 |
+| 2 | `exact_multiple` | 8 token / bs4 | 恰好 2 块、usage 0.5、满块仍可 append |
+| 3 | `empty_manager` | `num_blocks=0/-1` | 空池上的 `kv_cache_usage` |
+| 4 | `prefix_share` | 两条 8 token 同前缀 | 共享块、`ref_count`、`num_cached_tokens` |
+| 5 | `single_block_never_shared` | 4 token（=1 块） | 末块不共享 |
+| 6 | `readopt_cached_free` | 释放后再申请同前缀 | "cached but evicted" 分支 |
+| 7 | `cached_but_free_refusal` | 2 块池 + 常驻已释放前缀 | 假性拒绝 |
+| 8 | `hash_owner_handoff` | 两块同 hash、owner 释放 | 索引改指活 twin |
+| 9 | `hash_retract_on_recycle` | 无 twin、块被回收 | 索引删除 |
+| 10 | `no_prefix_caching` | `enable_prefix_caching=False` | 哈希面完全关闭 |
+| 11 | `hash_blocks_partial` | 10 token 满 prefill | 末块不登记 |
+| 12 | `hash_blocks_incremental` | 12 token 分 3 个 4-token chunk | 登记 1→2→3 条 |
+| 13 | `append_geometry` | 4 token 起逐步 +1 | `_needs_new_block` 的边界 |
+| 14 | `append_block_size_one` | bs1 逐步 +1 | 每 token 一块 |
+| 15 | `append_zero_length` | `num_tokens=0` | 不申请块 |
+| 16 | `hash_edges` | 空/布尔/浮点/负数/2^70/换序 | `compute_hash` 定义域 |
+| 17 | `misuse` | 重复 allocate / 重复 deallocate | 断言与静默 |
+| 18 | `deallocate_shared_twice` | 共享块两次回收 | 引用计数下行 |
+| 19 | `allocate_with_bad_cached_count` | `num_cached_blocks=99/-1` | 越界与负计数 |
+| 20 | `may_append_unallocated` | 未 allocate 直接 append | 表长与 `num_blocks` 脱节 |
+| 21 | `hash_blocks_overrun` | `num_scheduled_tokens=40` | 越表登记 |
+| 22 | `stale_index_token_mismatch` | 索引指向同 hash 异内容块 | `token_ids` 兜底比较 |
+| 23 | `append_when_full` | 1 块池写满后 append | `may_append` 的前置条件 |
+
+#### B. 生命周期：表、引用与 free 队列都按"块 id"记账
+
+| 操作 | `block_table` | `ref_count` | `num_free_blocks` | `kv_cache_usage` |
+|------|---------------|-------------|-------------------|------------------|
+| 10 token 初始 | `[]` | — | 8 | 0.0 |
+| `allocate(seq, 0)` | `[0,1,2]` | `[1,1,1]` | 5 | 0.375 |
+| `deallocate(seq)` | `[]` | — | 8 | 0.0 |
+| 8 token（整 2 块） | `[0,1]` | `[1,1]` | 6/8 | 0.5 |
+| 重复 `allocate` | 不变 | — | — | — |
+
+重复 `allocate` 撞在 `assert not seq.block_table`（`block_manager.py:164`），抛的是
+**裸 `AssertionError`（消息为空）**；重复 `deallocate` 则是**静默无操作**——因为
+`deallocate` 先 `for block_id in reversed(seq.block_table)` 再 `seq.block_table.clear()`
+（`block_manager.py:183-189`），第二次进循环时表已空。所以"重复释放"不会把
+`ref_count` 减成负数，但也没有任何幂等性检查：如果调用方自己清过表再释放，
+块就永久泄漏在 `used_block_ids` 里（B 表最后一行没有走到，因为断言先失败）。
+
+#### C. 前缀共享：末块永不共享，常驻但已释放的块要再收一次费
+
+| 场景 | `can_allocate` | 申请后表 | 共享 | `num_cached_tokens` | free |
+|------|----------------|----------|------|---------------------|------|
+| 8 token 同前缀，已有 2 块常驻且在用 | 1 | `[0,2]` | 块 0 | 4 | 6→5 |
+| 4 token（1 块）同前缀 | 0 | `[新]` | 无 | 0 | — |
+| 释放后再来同 8 token | 1 | `[0,2]` | 块 0（从 free 队列摘回） | 4 | 8→6 |
+| 2 块池，前缀常驻但 owner 已释放、只剩 1 free | **-1** | — | 名义共享 | — | 1 |
+| `enable_prefix_caching=False` | 0 | — | 无（哈希面 0 条） | 0 | — |
+
+三条几何都是硬编码在 `can_allocate` 的 `for i in range(seq.num_blocks - 1)`
+（`block_manager.py:150`）：**最后一块永远不参与前缀匹配**，所以长度 ≤ `block_size`
+的 prompt 永远零复用（C 表第二行，`hash_to_block_id` 里其实有 1 条登记），任何
+prompt 的末块每次都要新分配。C 表第三行更具体：两条 8 token 序列里第二块内容完全
+相同、且都以"常驻已释放"的形式躺在 free 队列里，`can_allocate` 只给 1（只认块 0），
+`allocate` 于是新拿块 2、把块 1 留在原地——**同一份 KV 常驻却仍多收一块**。
+C 表第四行是这条规则的代价面：2 块池里两条块都常驻（hash 条目 2 条、
+`blocks[0].token_ids` 仍是 `[1,2,3,4]`），只因 `used_block_ids` 为空、
+`num_new_blocks` 没被折扣（`block_manager.py:157-158` 只在
+`block_id in self.used_block_ids` 时减一），`can_allocate` 返回 -1——一个
+"KV 明明够"的假性拒绝。`_handoff_hash`（`block_manager.py:77-98`）只在
+"owner 要进 free 队列但还有活 twin"时把条目改指过去，救不了"owner 已释放、
+没有活 twin"的常驻块；后者的 KV 要等块被真正回收才会被 `_retract_hash` 删掉。
+
+#### D. 哈希：`int64` 视图、前缀链、交接与回收
+
+| 输入 | 结果 |
+|------|------|
+| `compute_hash([])` | `17241709254077376921` |
+| `compute_hash([], 0)` | `3803688792395291579` |
+| `compute_hash([1])` | `11468921228449061269` |
+| `compute_hash([1], 0)` | `6134716232587585787` |
+| `compute_hash([2], compute_hash([1]))` | `789722305716434177`（链式 ≠ 平铺） |
+| `compute_hash([True])` vs `[1]` | **相同** |
+| `compute_hash([1.5])` vs `[1]` | **相同**（`np.asarray(..., int64)` 截断） |
+| `compute_hash([-1])` | `9642548396912002761`，通过 |
+| `compute_hash([2**70])` | `OverflowError: Python int too large to convert to C long` |
+| `[1,2]` vs `[2,1]` | `5411092459628516524` / `4706925099738444331`，不同 |
+| owner 释放（有活 twin） | `{h:0}` → `{h:1}`，被释放块保留 `hash`/`token_ids`，free 3 |
+| owner 回收（无 twin） | 条目保留到回收；回收顺序 `2,3,0`，回收 0 后 `{}`，块重置为 `(-1, [])` |
+| 索引指向同 hash 异内容块 | `can_allocate` 0（靠 `token_ids !=` 兜底，`block_manager.py:154`） |
+
+`compute_hash` 的签名是 `list[int]`，但没有任何类型校验：`bool` 与 `float` 被
+`np.asarray(..., dtype=np.int64)` 静默转成整数（`True`→1、`1.5`→1），于是
+`compute_hash([True]) == compute_hash([1])`、`compute_hash([1.5]) == compute_hash([1])`；
+`2**70` 才抛 `OverflowError`。`Sequence` 侧对 token 有 `numbers.Integral` 检查（§7.271），
+所以正常路径进不来，但这是"公开 classmethod 的定义域比 `Sequence` 宽"的一个口子。
+前缀参数 `-1` 是一个正常命名空间（空列表 `-1` 与 `0` 的哈希不同），所以 `-1`
+不能当"空前缀"的哨兵之外的任何含义使用。
+
+#### E. 误用面：越界靠 `KeyError`/`IndexError`，负计数静默腐化
+
+| 滥用 | 结果 | 位置 |
+|------|------|------|
+| `allocate(seq, 99)` | `KeyError: 8356527653647720045` | `block_manager.py:169` |
+| `allocate(seq, -1)` | **通过**：1 块序列得到 2 条表项、`num_cached_tokens=-4`、多占 1 块 | `:178` `range(-1, num_blocks)` |
+| `may_append` 于满池 | `IndexError: pop from an empty deque` | `:115` |
+| `may_append` 于未分配的长序列 | 只补 1 块（表 1 vs `num_blocks=3`） | `:198` |
+| `hash_blocks` 超表登记 | `IndexError: list index out of range` | `:217` |
+| `num_blocks=0` 或 `-1` | `ZeroDivisionError`（`1 - 0/0`） | `:75` |
+| `deallocate` 两次 | 静默无操作（表已清空） | `:183` |
+| 共享块两次释放 | `refs [2,1]→[1,1]`，free 6，全释放后 8、哈希条目留 2 条 | `:182-189` |
+
+`can_allocate` 的返回值是"可共享块数 **或** -1"，这两种语义共用同一个 `int`；
+调度器在 `scheduler.py:84-86` 显式 `if num_cached_blocks == -1: break` 才安全。
+探针里"直接 `allocate(seq, can_allocate(seq))`"的便利写法就会把 -1 当计数传进去：
+`range(-1, num_blocks)` 多分配一块、`num_cached_tokens` 变负、
+`len(block_table) > seq.num_blocks`，之后 `_needs_new_block` 永远为假、
+`hash_blocks` 的 `start = -4 // 4 = -1` 会踩到 `seq.block(-1)` 的断言。
+这不是现有代码的 bug（引擎侧检查了哨兵），但它说明"哨兵值 = 合法返回值"的
+接口在下一个调用方手里一定会出问题。
+
+#### F. 与既有测试的对应
+
+| 行为 | 既有覆盖 |
+|------|----------|
+| 分配互异块 / 回收 / 池满拒绝 | `tests/test_block_manager.py::test_allocate_hands_out_distinct_blocks` 等 |
+| 前缀复用 / 不同 token 不命中 / 关闭缓存 | `test_prefix_cache_reuses_full_blocks`、`test_prefix_cache_miss_on_different_tokens`、`test_prefix_caching_disabled_never_reuses` |
+| 共享块释放不回收 KV | `test_deallocate_shared_block_decrements_without_freeing` |
+| 共享前缀仍不够时的拒绝 | `test_can_allocate_refuses_when_a_shared_prefix_still_does_not_fit` |
+| bs1 每 token 一块 | `test_block_size_one_allocates_one_block_per_decode_token`（参数化两种缓存开关） |
+| hash 稳定 / 前缀敏感 | `test_compute_hash_is_stable_and_prefix_sensitive` |
+| 释放路径的哈希交接 | `tests/test_prefix_cache_free_path_handoff.py`（3 条）、`test_prefix_index_ownership.py`（回收/重指派 2 条）、`test_prefix_cache_surviving_owner.py`（3 条） |
+| **负数 `num_cached_blocks` 腐化、`num_blocks=0/-1` 除零、`may_append` 越界、`hash_blocks` 超表、`compute_hash` 的 bool/float 截断、末块常驻块不再利用** | **无** |
+
+`tests/` 里与块管理相关的用例集中在 `test_block_manager.py`（14 条）与三份"前缀索引
+归属"专项（8 条），覆盖的是**正向契约**；上表最后一行列的六项在探针里都能稳定复现，
+但没有任何测试把它们钉住——它们要么需要构造非法调用，要么需要观察"本可以复用却
+没有复用"的浪费，都不是正常调度路径会走到的状态。
+
+**第一条：`can_allocate` 的 -1 与"可共享块数"共用一个 `int`，除零、负计数、越界三者都是裸异常。**
+`allocate(seq, -1)` 通过 `range(-1, seq.num_blocks)`（`block_manager.py:178`）为
+一个 1 块序列追加了 **2** 条表项，并把 `num_cached_tokens` 写成 `-4`；这一次
+分配还从 free 队列多拿走一块。`allocate(seq, 99)` 则是 `KeyError`（`:169`），
+因为 `hash_to_block_id[h]` 直接下标。`num_blocks=0` 时 `kv_cache_usage` 是
+`1 - 0/0` → `ZeroDivisionError`（`:75`），`num_blocks=-1` 与 `0` 同样构造成功
+（`deque(range(-1))` 为空、`blocks` 为空）。`Config` 层对 `num_kvcache_blocks`
+有 `0 < blocks < min_blocks` 的守卫但放过 `0`/`-1`（§7.273 第六条），
+`BlockManager` 拿到的都是已经解析过的正整数，所以这条在线上不显形；但它是
+"分配器的入参契约只写在调用方"的又一处证据。
+
+**第二条：末块永不共享是硬编码的保守规则，代价是"常驻同内容块被跳过、再付一块"。**
+`for i in range(seq.num_blocks - 1)`（`:150`）让长度 ≤ block_size 的 prompt
+零复用，也让每次 prefill 的末块必然新分配。探针的 `readopt_cached_free` 把代价
+量化了：8 token 两条序列、两块都已常驻且已释放，`can_allocate` 只认块 0
+（`cached=1`），`allocate` 新取块 2，块 1 原样留在 free 队列——`free 8→6`，
+本可以是 `8→7`。规则本身有理由（末块可能半满），但它没有区分"末块恰好满"
+（`len % block_size == 0`，此时内容确定可共享），所以最坏情况下每条同前缀请求
+多付一个块。这是 release-safety 记录里"已知浪费"，不是缺陷。
+
+**第三条：`can_allocate` 对"常驻但已释放"的前缀收费，2 块池里会给出假性拒绝。**
+`num_new_blocks` 只在 `block_id in self.used_block_ids` 时减一（`:157-158`），
+而 `can_allocate` 的匹配循环对 free 里的块照样 `num_cached_blocks += 1`；
+于是"前缀 KV 都在、free 只剩 1 块、请求要 2 块"时返回 -1（`cached_but_free_refusal`），
+尽管那两块 KV 都还在。`_handoff_hash` 的注释（`:77-98`）把这个现象写成了
+"an entry pointing at a free block charges a fresh block … and can refuse a
+request that would otherwise fit"，并在**有活 twin** 时把条目改指过去；
+没有活 twin 时它按设计不动（`:88-90`：释放块的 KV 是有意保留的），
+所以这条拒绝依然可能发生。它的触发条件是"池恰好卡在边界"，正常调度下会被
+`preempt` 兜底（`scheduler.py:111-116`），但拒绝本身不是"池真的不够"。
+
+**第四条：`may_append` 不查 `can_append`，也不查表长，满池抛 `IndexError`、未分配时只补一块。**
+`may_append`（`:203-205`）只问 `_needs_new_block`，然后 `_allocate_block()`
+直接 `popleft()`；满池时 free 队列空，抛的是 `IndexError: pop from an empty deque`
+（`:115`），不是拒绝。`scheduler.py:111` 用 `while not can_append(seq)` 兜住，
+所以线上是"先查后写"；但 `may_append` 自己的契约里没有这条前置条件。
+同一个函数在"未 `allocate` 的长序列"上只补 **1** 块：10 token、需 3 块的序列
+`may_append` 后表长 1，随后 `hash_blocks` 在 `:217` 越界（`IndexError`）。
+两次失败都来自"表长是唯一真相"，而表长只在 `allocate`/`may_append` 里被写。
+
+**第五条：`hash_blocks` 完全信任 `num_cached_tokens + num_scheduled_tokens`，超表即 `IndexError`，欠表则静默 no-op。**
+`start = num_cached_tokens // block_size`、`end = (num_cached_tokens + num_scheduled_tokens) // block_size`
+（`:211-212`）；`num_scheduled_tokens=40` 而表只有 3 条时，`end=10`，循环在
+`seq.block_table[i]` 处抛 `IndexError`（`:217`）。反过来 `start == end` 时直接
+`return`（`:213`），"登记 0 个块"与"已经登记过"不可区分。10 token 的满 prefill
+登记 2 块、末块 `hash=-1`/`token_ids=[]`（`hash_blocks_partial`），与第二条的
+末块规则一致；`hash_blocks_incremental` 显示分块 prefill 每 4 token 加 1 条，
+`num_cached_tokens` 是唯一的进度游标。
+
+**第六条：`compute_hash` 的定义域比 `Sequence` 宽——`bool`/`float` 被 int64 视图静默截断，`2**70` 抛 `OverflowError`。**
+`np.asarray(token_ids, dtype=np.int64)`（`:63`）把 `True` 与 `1.5` 都变成 `1`，
+于是 `[True]`、`[1.5]`、`[1]` 三者同 hash；`[2**70]` 抛
+`OverflowError: Python int too large to convert to C long`。
+`Sequence` 的 `numbers.Integral` 检查（§7.271）挡住了正常路径，
+但 `compute_hash` 是 `@classmethod` 的公开 API，`tests/` 只测了
+`[1,2,3,4]`/`[1,2,3,5]`/带 prefix 三种合法输入
+（`test_compute_hash_is_stable_and_prefix_sensitive`）。空列表与
+`prefix=0` 是两个不同命名空间（`17241709254077376921` vs `3803688792395291579`），
+所以 `-1` 只适合当"无前缀"哨兵。
+
+**第七条：哈希索引的交接/回收语义是对的，但 `_handoff_hash` 是 O(num_blocks) 全表扫描且只比 hash 不比 token。**
+`hash_owner_handoff` 验证了条目从块 0 改指到活 twin 块 1、被释放块保留
+`hash`/`token_ids`；`hash_retract_on_recycle` 验证了无 twin 时条目保留到回收，
+回收顺序 `2,3,0` 的最后一步把条目删空、块重置为 `(-1, [])`。
+`_handoff_hash`（`:94-97`）的匹配条件是 `other.hash == block.hash and other.ref_count > 0`，
+不看 `token_ids`；如果 xxhash64 碰撞到另一条前缀，条目会指向内容不同的块。
+`can_allocate` 侧有 `self.blocks[block_id].token_ids != token_ids` 的兜底
+（`:154`，`stale_index_token_mismatch` 里把 `token_ids` 改掉后 `can_allocate`
+退化成 0），所以碰撞在 `can_allocate` 处会被拒；但 `_handoff_hash` 与
+`allocate` 的 `hash_to_block_id[h]` 直接下标都没有这层比较。
+全表扫描的代价在块数大时是每个释放块 O(num_blocks)（`_deallocate_block` 每条
+释放都调一次），这是 CPU 上可接受的取舍，不是缺陷，但值得记在"块数放大后的
+热点"清单里。
+
+**第八条：`ref_count` 的下行只在 `deallocate` 里发生，共享块两次释放是安全的；但 `deallocate` 无幂等检查，靠"清表"掩盖第二次调用。**
+`deallocate_shared_twice`：共享块 `refs [2,1]`，释放 owner 后 `[1,1]`、free 6、
+块仍在 `used_block_ids`；两条都释放后 free 8、`used` 空、哈希条目留 2 条
+（KV 仍可复用）。`misuse` 里连续两次 `deallocate` 第二次是纯 no-op，
+`refs` 全 0、free 4——因为 `seq.block_table.clear()`（`:189`）让第二次循环
+空转。这既是"重复释放安全"的原因，也是"调用方自己清表后再释放会漏块"的原因：
+`deallocate` 没有 `assert seq.block_table` 之类的守卫，也没有"这块是否还在
+`used_block_ids`"的校验。
+
+**第九条：块账本的观测量只有四个，`kv_cache_usage` 把共享块只算一次，这是共享收益的唯一可见面。**
+`prefix_share`：8 token 两条序列共享块 0，`used` 从 `{0,1}` 变 `{0,1,2}`
+（三条表项、三块物理 KV 中的两块被两条序列指向），`usage 0.25→0.375`，
+`free 6→5`——共享省下的是 **1 块**，`usage` 按物理块算，不按逻辑表项算。
+`num_total_blocks`/`num_free_blocks`/`kv_cache_usage`/`hash_to_block_id` 之外
+没有"多少块被共享"的计数器，所以"前缀缓存命中率"只能从 `hash_to_block_id`
+条目数与 `num_cached_tokens` 间接推。这也是 release-safety 记录里
+"CPU 上无独立观测面"的延续。
+
+caveats:
+- 全部结论来自直接构造 `BlockManager`/`Sequence`，没有经过 `Scheduler` 的
+  waiting/running 队列、抢占（`scheduler.py:111-116`）与真实 prefill chunk；
+  "假性拒绝"与"末块多付"在端到端里的实际频率未测；
+- `hash_blocks` 的越界用例是手工改 `num_scheduled_tokens` 造出来的，正常
+  调度器不会给出超表的值（`scheduler.py:96` 用 `min(...)` 夹过）；
+- `num_blocks=0/-1` 的除零在 `Config` 层已被 `min_blocks` 守卫拦住
+  （§7.273 第六条放过 0/-1，但 `model_runner.py:232` 会先按 RAM 预算解析成
+  正整数），本轮的 0/-1 是直接调 `BlockManager` 的构造；
+- `tests/test_block_manager_double_alloc_guard.py` 只有 `__pycache__` 里的
+  `.pyc`、没有源文件，本轮没有把它当既有覆盖引用；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，
+  `perf_index` 不适用。
