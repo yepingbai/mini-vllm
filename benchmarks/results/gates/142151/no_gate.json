@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "142151",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-142151-agent1",
+  "base_sha": "9c4937b7f0feecec7b6f509db69480391c43c09f",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:cli-argparse-surface-ledger",
+  "tl_signoff": "SIGNED:142151",
+  "tl_approved": true,
+  "tl_proposal_id": "cli-argparse-surface-ledger",
+  "approved_proposal": "cli-argparse-surface-ledger",
+  "one_variable": "文档记录：mini-vllm CLI 的解析面——argparse 是唯一校验层、12/16 字段与默认值重复、前缀缩写命中、serve/generate 的 flag 不对称、采样参数晚于权重加载才报",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/142151/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/142151/no_gate.json",
+    "benchmarks/results/gates/142151/proposals.json",
+    "benchmarks/results/gates/142151/proposals_decision.json",
+    "benchmarks/results/gates/142151/timed_path_proof.json",
+    "benchmarks/results/gates/142151/pytest.json",
+    "benchmarks/ledger/142151.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/142151/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1064.69s (0:17:44)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.274",
+  "runbook_heading": "`mini-vllm` 命令行的实测：argparse 就是全部校验层、12/16 个引擎字段暴露且默认值与 `Config` 逐字重复、`--log-level` 只挂在 `serve` 上、坏采样参数要等权重加载完才报",
+  "probe_dir": "/data/home/lucasbai/dsh_output/142151/cli",
+  "note": "release-safety record: no perf lane is open; runbook §7.274 added（mini-vllm CLI 解析面）。（1）结构：无参数 exit=2（command required）、-h/--version exit=0、未知子命令/未知 flag exit=2、serve 缺 --model 与 generate 缺 --prompt 都 exit=2、--enforce-eager=false 报 ignored explicit argument。（2）类型：4096.9/0x1000 被 int 拒，1_000→1000、-5 通过；--max-num-seqs -1、--num-kvcache-blocks -7、--kvcache-block-size 0 都通过；--gpu-memory-utilization nan/inf/1.5 通过（nan/inf 是真 float）；--dtype float64/int8 通过；--device ''/cuda 通过。（3）前缀：--max-mod 256 → max_model_len=256；--max-tokens 8/9 last-wins 为 9。（4）映射：_engine_kwargs 12 键，默认值与 Config 全部相等；未暴露 eos/served_model_name/hf_config/model；--no-prefix-caching 把 True 变 False（唯一开关，无 '开' 的形式）。（5）日志：--log-level 只在 serve 子解析器；generate 无该 flag（exit=2），root level 恒 INFO；serve --log-level debug/WARNING 生效（10/30），verbose/bogus 静默落 INFO(20)。（6）采样：默认 SamplingParams 接受（temperature=0.6、top_k=-1、max_tokens=128、greedy=False）；--max-tokens 0/-1 → max_tokens must be >= 1；--temperature -0.5 → must be >= 0；nan → must be finite；--top-k 0 → 归一化 -1；-5 → must be -1/0 or positive；--top-p 0/1.5 → must be in (0,1]；--repetition-penalty 0 → must be > 0；这些都在 LLM(...) 之后才发生。（7）serve：--port 0/-1/70000 通过、8000.5 被拒；--host '' 与 --served-model-name '' 通过（后者在 _serve 的 or 里回退目录名）；--default-max-tokens 0/-5 通过而 SamplingParams(max_tokens=0) 拒绝；--api-key '' 被 create_app 的 ValueError 挡下。（8）tests/ 里 build_parser/_engine_kwargs 零命中，唯一相关的 test_check_evidence_doc_cli_flags.py 测的是 A198。探针落 /data/home/lucasbai/dsh_output/142151/cli/{cli_probe.py,cli_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1064.69s (0:17:44), EXIT=0。"
+}

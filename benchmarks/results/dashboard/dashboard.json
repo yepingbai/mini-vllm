@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T14:20:21+0800",
+ "generated_at": "2026-12-10T14:43:38+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "9fd07bb4",
-  "head_subject": "publish cycle 134535 (§7.273 config validation matrix)"
+  "head_sha": "7343c86a",
+  "head_subject": "publish cycle 142151 (§7.274 cli argparse surface)"
  },
  "summary": {
-  "cycles": 1103,
+  "cycles": 1104,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13247,6 +13247,18 @@
    "n": 1103,
    "run_id": "134535",
    "created_at": "2026-12-10T13:48:09+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1104,
+   "run_id": "142151",
+   "created_at": "2026-12-10T14:24:10+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

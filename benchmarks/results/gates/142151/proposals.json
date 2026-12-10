@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini-vllm CLI（server/cli.py，139 行）解析面的八条记录（只读探针：只构造 parser、解析 argv、检查 _engine_kwargs 映射，main() 用 _serve/_generate 打桩，不加载模型、不起 uvicorn）：（1）CLI 没有自己的校验层：全部校验就是 argparse 的 int()/float()，所以 --max-num-seqs -1、--max-model-len -5、--num-kvcache-blocks -7、--kvcache-block-size 0 都解析成功，--gpu-memory-utilization nan/inf 拿到真正的 float('nan')/float('inf')，--dtype int8/float64 原样下传；int() 的边角：1_000 被接受、0x1000/4096.9 被拒；（2）allow_abbrev 默认开：--max-mod 256 静默命中 --max-model-len（max_model_len=256），--max-tokens 8 --max-tokens 9 是 last-wins；（3）_engine_kwargs 暴露 12/16 个 Config 字段且默认值逐字相等（max_model_len=None/max_num_seqs=512/max_num_batched_tokens=16384/gpu=0.9/tp=1/eager=False/device=auto/dtype=auto/block=256/blocks=-1/prefix=True/seed=0），未暴露 eos/served_model_name/hf_config/model；serve 的 --served-model-name 不进 Config；（4）--no-prefix-caching 是双重否定（只有关的开关），--no-prefix-caching=false 报 ignored explicit argument；（5）--log-level 只挂在 serve：generate --log-level debug 是 exit=2，generate 的 root level 恒 INFO；serve --log-level verbose 不报错，getattr 兜底静默退回 INFO；（6）_generate 里 LLM(...) 在 SamplingParams(...) 之前（cli.py:109-116）：--max-tokens 0/-1、--temperature -0.5/nan、--top-p 0/1.5、--repetition-penalty 0、--top-k -5 全部被 argparse 收下，等权重加载 + KV 分配完成后才在 SamplingParams 抛 ValueError；--top-k 0 归一化成 -1；（7）serve 网络参数零校验：--port 0/-1/70000 都通过（只有 8000.5 被 int 拒），--host '' 照收，--default-max-tokens 0/-5 通过而 api_server.py:177 的 raw_max_tokens or default_max_tokens 会让每个省略 max_tokens 的请求在 SamplingParams 处失败（启动成功、逐请求失败）；--api-key '' 反而被 create_app 拒；（8）tests/ 下与 CLI 相关的只有 test_check_evidence_doc_cli_flags.py（测 A198 文档 flag 检查），grep build_parser/_engine_kwargs 在 tests 里零命中，139 行 CLI 无回归保护。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "mini-vllm CLI 的 argparse 解析面与 kwargs 映射（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "cli-argparse-surface-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

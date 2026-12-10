@@ -17790,3 +17790,170 @@ caveats:
 - `device='cuda'` 只证明 `Config` 接受，没有在本机触发 CUDA 路径（无 GPU）；
 - 没有测 `AutoConfig.from_pretrained` 的网络/离线分支（本机模型是本地目录）；
 - release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
+
+### 7.274 `mini-vllm` 命令行的实测：argparse 就是全部校验层、12/16 个引擎字段暴露且默认值与 `Config` 逐字重复、`--log-level` 只挂在 `serve` 上、坏采样参数要等权重加载完才报
+
+§7.273 测的是 `Config.__post_init__` 这道闸门，本轮测它上游唯一的人工入口：
+`mini_vllm/server/cli.py`（139 行，`python -m mini_vllm serve|generate`）。
+CLI 是"用户第一次接触引擎"的地方，也是唯一一个**不经过 HTTP schema**、直接把字符串
+变成 `Config`/`SamplingParams` 字段的路径，所以它的宽容度决定了错误在什么阶段出现。
+本轮只构造 parser、解析 argv、检查 `_engine_kwargs` 的映射，并把 `main()` 的
+`_serve`/`_generate` 打桩后调用（不加载模型、不起 uvicorn、不分配 KV cache、不碰 CUDA）。
+证据在 `/data/home/lucasbai/dsh_output/142151/cli/cli_probe.py` 与同目录的 `cli_probe.json`；
+本轮无 perf 变量、不跑门禁、不改代码。
+
+| A. 子命令结构与退出码 | 结果 |
+| --- | --- |
+| 无参数 | `exit=2`：`the following arguments are required: command`（子命令是 required） |
+| `-h` / `--version` | 都是 `exit=0`（`mini-vllm 0.1.0`） |
+| `frobnicate` | `exit=2`：`invalid choice: 'frobnicate' (choose from 'serve', 'generate')` |
+| `serve` 缺 `--model` | `exit=2`：`the following arguments are required: --model` |
+| `generate` 缺 `--prompt` | `exit=2`：`the following arguments are required: --prompt` |
+| `generate --prompt a --prompt b` | 通过，`--prompt` 是 `action="append"`（一个 flag 一个 prompt） |
+| 未知 flag `--bogus 1` | `exit=2`：`unrecognized arguments: --bogus 1` |
+| `--enforce-eager=false` | `exit=2`：`ignored explicit argument 'false'`（`store_true` 不接受赋值） |
+| `--max-mod 256` | **通过**，`max_model_len=256`（`allow_abbrev` 默认开，前缀唯一即命中） |
+| `--max-tokens 8 --max-tokens 9` | 通过，后者生效（argparse 的 last-wins） |
+
+| B. argparse 的 `type=int`/`float` 就是 Python 的 `int()`/`float()` | 结果 |
+| --- | --- |
+| `--max-model-len 4096.9` | `exit=2`：`invalid int value: '4096.9'` |
+| `--max-model-len 0x1000` | `exit=2`：`invalid int value: '0x1000'` |
+| `--max-model-len 1_000` | **通过**，`1000`（下划线分隔符被 `int()` 接受） |
+| `--max-model-len -5` | 通过，`-5`（负数不是"非法"，只是下界检查在 `Config` 里） |
+| `--max-num-seqs -1` / `--max-num-seqs 1.5` | 前者通过（`-1`），后者 `exit=2`（`invalid int value: '1.5'`） |
+| `--num-kvcache-blocks -7` | 通过，`-7` |
+| `--kvcache-block-size 0` | 通过，`0` |
+| `--gpu-memory-utilization nan` | 通过，值就是 `float('nan')` |
+| `--gpu-memory-utilization inf` | 通过，值就是 `float('inf')` |
+| `--gpu-memory-utilization 1.5` | 通过，`1.5` |
+| `--dtype float64` / `--dtype int8` | 都通过（字符串原样进 `Config`） |
+| `--seed -1` | 通过 |
+| `--device ''` / `--device cuda`（本机无 GPU） | 都通过（`''` 在 `resolve_device` 里落到 `cpu`，`cuda` 原样保留） |
+
+| C. `_engine_kwargs` 的映射：12 个字段、默认值与 `Config` 逐字相同 | 结果 |
+| --- | --- |
+| 键集合 | `device, dtype, enable_prefix_caching, enforce_eager, gpu_memory_utilization, kvcache_block_size, max_model_len, max_num_batched_tokens, max_num_seqs, num_kvcache_blocks, seed, tensor_parallel_size`（12 个） |
+| `serve` 与 `generate` 的默认值 | 完全相同：`max_model_len=None`、`max_num_seqs=512`、`max_num_batched_tokens=16384`、`gpu_memory_utilization=0.9`、`tp=1`、`enforce_eager=False`、`device='auto'`、`dtype='auto'`、`kvcache_block_size=256`、`num_kvcache_blocks=-1`、`enable_prefix_caching=True`、`seed=0` |
+| 与 `Config` 默认值对比 | 12 个全部相等（`Config` 的 `max_model_len=None`、`max_num_seqs=512`、`max_num_batched_tokens=16384`、`gpu_memory_utilization=0.9`、`tp=1`、`eager=False`、`device='auto'`、`dtype='auto'`、`block=256`、`blocks=-1`、`prefix=True`、`seed=0`） |
+| 没有暴露的 `Config` 字段 | `eos`、`served_model_name`、`hf_config`、`model`（`model` 是位置参数，`hf_config` 由 `AutoConfig` 填） |
+| `--no-prefix-caching` 不加 / 加上 | `enable_prefix_caching=True` / `False`（`not args.no_prefix_caching`） |
+| `--enforce-eager` 不加 / 加上 | `False` / `True` |
+
+| D. `generate` 的采样参数：argparse 收下，`SamplingParams` 才拒 | 结果 |
+| --- | --- |
+| 默认（`--temperature 0.6 --top-p 1.0 --top-k -1 --max-tokens 128`） | `SamplingParams` 接受，`greedy=False` |
+| `--max-tokens 0` / `-1` | `ValueError: max_tokens must be >= 1` |
+| `--temperature -0.5` | `ValueError: temperature must be >= 0` |
+| `--temperature nan` | `ValueError: temperature must be finite, got nan` |
+| `--top-k 0` | **接受并归一化成 `-1`**（"0 = 关闭"，§7.270 的老行为） |
+| `--top-k -5` | `ValueError: top_k must be -1/0 (disabled) or a positive integer` |
+| `--top-p 0` / `--top-p 1.5` | 都是 `ValueError: top_p must be in (0, 1]` |
+| `--repetition-penalty 0` | `ValueError: repetition_penalty must be > 0` |
+| `--ignore-eos` | 接受，落到 `ignore_eos=True` |
+
+| E. `serve` 专属参数：网络与默认值一个都不查 | 结果 |
+| --- | --- |
+| `--port 0` / `--port -1` / `--port 70000` | 三个都通过（`--port 8000.5` 才是 `exit=2` 的 `invalid int value`） |
+| `--host ''` | 通过（空串照收） |
+| `--served-model-name ''` | 通过解析；但 `_serve` 的 `args.served_model_name or engine.config.served_model_name`（`cli.py:91`）会把空串当假值，回退成目录名，所以空名不是真的生效 |
+| `--api-key ''` | 通过解析，但 `create_app` 会 `ValueError: api_key must be a non-empty string`（这条链上唯一严格的一环） |
+| `--default-max-tokens 0` / `-5` | 都通过解析；`SamplingParams(max_tokens=0)` → `ValueError: max_tokens must be >= 1` |
+| `--default-max-tokens 1` | `SamplingParams` 接受 |
+| `--log-level bogus` | 通过解析（字符串，无 choices） |
+
+| F. `main()` 的日志与分发 | 结果 |
+| --- | --- |
+| `generate`（无 log 参数） | `rc=0`，分发到 `_generate`，root level = `INFO(20)` |
+| `serve` 默认 | `rc=0`，分发到 `_serve`，`INFO(20)` |
+| `serve --log-level debug` | `DEBUG(10)`（`getattr(logging, "DEBUG")`） |
+| `serve --log-level WARNING` | `WARNING(30)`（`.upper()` 生效） |
+| `serve --log-level verbose`（拼错） | **不报错**，静默落到 `INFO(20)` |
+| `generate --log-level debug` | `exit=2`：`unrecognized arguments: --log-level debug` |
+| `generate --port 9000` | `exit=2`：`unrecognized arguments: --port 9000` |
+
+**第一条：CLI 没有自己的校验层——它的全部"校验"就是 argparse 的 `type=int`/`float`，其余一律放行。**
+B 表：`--max-num-seqs -1`、`--max-model-len -5`、`--num-kvcache-blocks -7`、`--kvcache-block-size 0`
+全部解析成功；`--gpu-memory-utilization nan/inf` 不但通过，拿到的还是真正的 `float('nan')`/`float('inf')`
+（`nan` 会让 §7.273 那条 `not 0 < util <= 1` 为真而拒绝，但拒绝发生在 `Config` 里，
+不是在这里）；`--dtype int8/float64` 原样往下传。这套分工本身是合理的（CLI 薄、`Config` 厚），
+代价是**报错的名字是后者的**：`--num-kvcache-blocks -7` 得到的是
+`num_kvcache_blocks must be -1 or >= 0, got -7`，用户得知道这是 `Config` 的消息。
+`int()` 的两个边角值得记：`1_000` 被接受（Python 3.6+ 的下划线字面量），`0x1000`/`4096.9` 被拒——
+即"越像代码的输入越容易通过"，与直觉相反。
+
+**第二条：`allow_abbrev` 默认开着，`--max-mod 256` 静默命中 `--max-model-len`。**
+A 表倒数第二行：`--max-mod` 唯一前缀匹配 `--max-model-len`，于是 `max_model_len=256`。
+这不是本项目引入的（argparse 的默认行为），但 `build_parser()` 没有传 `allow_abbrev=False`，
+而 CLI 的 flag 有一堆同前缀的兄弟（`--max-model-len`/`--max-num-seqs`/`--max-num-batched-tokens`、
+`--max-tokens`），所以"打了一半就回车"的后果是**改错一个字段**而不是报错。
+`--max-tokens 8 --max-tokens 9` 的 last-wins（A 表最后一行）是同一类"静默覆盖"。
+
+**第三条：12/16 个 `Config` 字段有 CLI 入口，且默认值在两个文件里逐字重复——今天一致，没有任何测试把它们钉在一起。**
+C 表：`_engine_kwargs` 返回 12 个键，与 `Config` 的默认值全部相等；没有入口的是
+`eos`、`served_model_name`、`hf_config`、`model`（`model` 是 `--model` 位置参数，
+`hf_config` 由 `AutoConfig` 覆盖）。`eos` 缺席的代价接近零（§7.273 已记：`llm_engine.py:44`
+会用 `tokenizer.eos_token_id` 覆盖它），`served_model_name` 在 `serve` 上是**另一条路径**：
+`--served-model-name` 直接进 `create_app(served_model_name=...)`（`cli.py:91-98`），
+不进 `Config`，所以 `serve` 时"服务名"有两个来源（CLI 优先，`Config` 的目录名兜底），
+而 `generate` 完全没有这个名字。真正的风险是那 12 个默认值：`argparse` 的 `default=` 与
+`Config` 的字段默认值是两份独立的字面量，本轮实测相等，但 §7.273 已经证明 `Config`
+会在 `__post_init__` 里改写其中两个（`max_num_batched_tokens` 与 `max_model_len`），
+所以"CLI 默认 = Config 默认"只在特定块大小下成立（`--kvcache-block-size 32768` 时
+CLI 的 `16384` 会被静默抬到 `32768`）。
+
+**第四条：`--no-prefix-caching` 是双重否定，只有"关"的开关没有"开"的开关；`store_true` 让 `=false` 直接报错。**
+C 表第五行 + A 表：默认 `enable_prefix_caching=True`，唯一的开关是 `--no-prefix-caching`
+（`not args.no_prefix_caching`），所以"显式打开"只能靠"不写这个 flag"；
+`--no-prefix-caching=false` 得到 `ignored explicit argument 'false'`（`store_true` 不接受值）。
+`--enforce-eager` 是同一形状但没有否定形式，所以这两个布尔字段的 CLI 表面不对称：
+一个只能关、一个只能开。
+
+**第五条：`--log-level` 只挂在 `serve` 上，而 `logging.basicConfig` 是全局的——`generate` 永远停在 INFO，拼错的级别静默无效。**
+F 表：`generate --log-level debug` 是 `exit=2`（这个 flag 在 `generate` 子解析器里不存在），
+`generate` 的 root level 恒为 `INFO`；`serve --log-level verbose` 不报错，`getattr(logging,
+"VERBOSE".upper(), logging.INFO)` 取到默认值 `INFO`，于是"拼错日志级别"的效果是"没有效果"。
+`main()` 里那句 `getattr(args, "log_level", "info")`（`cli.py:130`）的 `getattr` 兜底正是为
+`generate` 这种"没有该属性"的子命令写的——它不是防御性编程，是结构不对称的补丁。
+用户若想在离线批量生成时看到 DEBUG 日志，CLI 没有提供任何入口（只能改代码或设 `logging` 根配置）。
+
+**第六条：坏采样参数要等模型加载完才报——`_generate` 里 `LLM(...)` 排在 `SamplingParams(...)` 之前。**
+D 表：`--max-tokens 0`、`--temperature -0.5`、`--top-p 0`、`--repetition-penalty 0`、`--top-k -5`
+都通过了 argparse，然后在 `SamplingParams` 抛 `ValueError`。而 `cli.py:109-116` 的顺序是
+`llm = LLM(args.model, **_engine_kwargs(args))` 再 `params = SamplingParams(...)`：
+也就是说这些错误要等 `Config` 构造、tokenizer 加载、**0.6B 权重加载 + KV cache 分配**
+全部完成之后才出现，进程以未捕获的 traceback 退出（exit 1）。`Config` 侧的错（如
+`--kvcache-block-size 0`、`--dtype int8`）反而更便宜——`llm_engine.py:36-38` 第一件事就是
+构造 `Config`，在加载权重之前。同一份 CLI 上"哪个参数先报错"因此相差一个数量级的时间，
+而这一点在 `--help` 里完全看不出来。`--top-k 0` 是唯一的例外：`SamplingParams` 把它
+归一化成 `-1`（D 表第五行，与 §7.270 的记录一致），所以"0 表示关闭"是合法的。
+
+**第七条：`serve` 的网络参数零校验，`--default-max-tokens 0` 是"启动成功、逐请求失败"。**
+E 表：`--port 0/-1/70000` 都通过（只有小数被 `int` 拒），真正的错误留给 uvicorn 的 bind；
+`--host ''` 照收（按 socket 惯例等价于绑全部接口，而默认本来就是 `0.0.0.0`，所以这条更多是
+"没有校验"而不是"新增暴露"）；`--default-max-tokens 0/-5` 通过解析，而
+`_build_sampling_params` 写的是 `max_tokens=raw_max_tokens or default_max_tokens`
+（`api_server.py:177`），于是**每一个省略 `max_tokens` 的请求**都会在 `SamplingParams` 处
+`max_tokens must be >= 1`——服务能起来、健康检查能过，只有真实请求失败。
+同一个文件里的 `--api-key ''` 反而被 `create_app` 挡下（`api_server.py:243-251`），
+是这条链上唯一一处"启动即拒"的参数。
+
+**第八条：139 行 CLI 在 `tests/` 里零引用，本轮每一条都是第一次被记录。**
+`tests/` 下与 CLI 相关的只有 `test_check_evidence_doc_cli_flags.py`，它测的是
+`check_evidence` 的 A198 检查（文档里引用的 flag 必须被某个 parser 接受），
+**不 import `mini_vllm.server.cli`、不执行 `build_parser`/`_engine_kwargs`/`main`**；
+`grep -rn "build_parser\|_engine_kwargs" tests` 无命中。所以 `--no-prefix-caching` 的反向映射、
+`--log-level` 的子命令不对称、12 个默认值的重复定义，全部没有回归保护：改 `Config`
+默认值或改 `argparse` 默认值时，没有任何测试会失败。
+
+caveats:
+
+- 只构造 parser、解析 argv，并把 `_serve`/`_generate` 打桩后调用 `main()`；
+  **没有加载模型、没有起 uvicorn、没有分配 KV cache、没有跑 `generate`**，
+  所以第六条"要等权重加载完"是按 `cli.py:109-116` 的语句顺序推断的，没有实测加载耗时；
+- E 表 `--port -1/70000` 只证明 argparse 接受，uvicorn 具体报什么错没有实测；
+- `--host ''` "等价绑全部接口"是按 socket 惯例的说法，未起服务验证；
+- `--default-max-tokens 0` 的"逐请求失败"是按 `api_server.py:177` 的 `or` 短路 + 
+  `SamplingParams` 的构造点推断的，没有端到端发请求；
+- 第三条的"默认值重复"是 `cli.py` 与 `config.py` 两处字面量的对比，没有测"未来改一处"的场景；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。

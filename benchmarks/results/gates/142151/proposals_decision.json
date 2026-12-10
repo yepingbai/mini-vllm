@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "142151",
+    "id": "cli-argparse-surface-ledger",
+    "note": "文档记录：CLI 解析面——argparse 是唯一校验层、12/16 字段暴露且默认值重复、allow_abbrev 前缀命中、--log-level 只在 serve、坏采样参数晚于权重加载才报"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}
