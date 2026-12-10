@@ -21161,3 +21161,143 @@ fatal」。因此本模块的注释几乎全在解释**为什么这个检查必�
 - 「上限 4 / 128」的取值理由来自源码注释与 OpenAI 文档语义，本轮只验证了边界数值本身；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/232220/sampling/sampling_probe.py`、`sampling_probe.json`（56 条观测）。
+
+### 7.295 `config.py`：构造期把「跑不起来的配置」全部折成一句话，以及 `auto` 到底读的是谁
+
+`config.py` 189 行，做两件事：把「模型目录 + 一堆旋钮」解析成一个可用的 `Config`，以及在**构造期**（而不是
+第一次 forward）把九类不可能运行的配置拒掉。这个模块的每个检查都在回答同一个问题：这个错误如果晚一步
+出现，会以什么形状炸？本轮的只读探针读真实 Qwen3-0.6B 的 `config.json`（不 mmap 权重），并合成七个只有
+`config.json` 的假模型目录来覆盖 `auto`/`hf_config` 各分支（`config_probe.py`，37 条观测）。
+
+#### A. 真实 checkpoint 上的默认值
+
+| 字段 | 默认 |
+| --- | --- |
+| `max_num_batched_tokens` / `max_num_seqs` | `16384` / `512` |
+| `max_model_len` | `40960`（= checkpoint 的 `max_position_embeddings`） |
+| `gpu_memory_utilization` / `tensor_parallel_size` | `0.9` / `1` |
+| `enforce_eager` / `device` | `False` / `"cpu"`（`resolve_device("auto")` 的结果） |
+| `dtype` | `torch.bfloat16`（`auto` 读 checkpoint 的 `dtype`） |
+| `eos` / `kvcache_block_size` / `num_kvcache_blocks` | `-1` / `256` / `-1`（按可用内存定容） |
+| `enable_prefix_caching` / `seed` | `True` / `0` |
+| `served_model_name` | `"Qwen3-0.6B"`（路径 basename） |
+| `hf_config` | `Qwen3Config` |
+
+`slots=True`（实例无 `__dict__`，`Config.__slots__` 16 项）；`vocab_size=151936`、`num_hidden_layers=28` 两个只读
+别名直接透传 `hf_config`。
+
+#### B. 构造期拒绝面：九条，每条都带字段名
+
+| 传入 | 结果 |
+| --- | --- |
+| 不存在的目录 | `ValueError: model must be a local directory, got: '/…/does-not-exist'` |
+| 一个**文件**路径（`…/config.json`） | 同上（`os.path.isdir` 为假就拒，不区分「不存在」与「不是目录」） |
+| `kvcache_block_size=0` | `ValueError: kvcache_block_size must be positive` |
+| `tensor_parallel_size=0` / `9` | `ValueError: tensor_parallel_size must be in [1, 8]`；`8` 通过 |
+| `gpu_memory_utilization=0.0` | `ValueError: gpu_memory_utilization must be in (0, 1], got 0.0` |
+| `gpu_memory_utilization=nan` | 同上句式，`got nan`——NaN 让 `0 < x <= 1` 为假，因此被同一条检查收下 |
+| `gpu_memory_utilization=1.5` | 同上句式，`got 1.5`；`1.0` 通过 |
+| `max_num_seqs=0` | `ValueError: max_num_seqs must be positive, got 0` |
+| `num_kvcache_blocks=-2` | `ValueError: num_kvcache_blocks must be -1 or >= 0, got -2` |
+| `max_model_len=0` | `ValueError: max_model_len must be positive, got 0` |
+
+`max_model_len=0` 这条值得注意：`0` 在 `num_kvcache_blocks` 里是「按 `max_model_len` 精确定容」的合法值，但在
+`max_model_len` 本身上**不是**「auto」（`None` 才是），所以它先被 `min(0, 40960)=0` 钳住、再被正数检查拒掉。
+
+#### C. 两条「钳制」：一条抬上去、一条压下来
+
+| 传入 | 结果 |
+| --- | --- |
+| `max_model_len=None` | 取 checkpoint 的 `max_position_embeddings`（假模型 `2048`，Qwen3 `40960`） |
+| `max_model_len=100000` | **压到** `2048`（`min(int(x), int(max_positions))`），不报错 |
+| `max_model_len=512` | 保留 `512`（小于 checkpoint 上限时不做任何改写） |
+| `max_num_batched_tokens=32`、`kvcache_block_size=256` | **抬到** `256`，静默改写对象字段 |
+| `max_num_batched_tokens=4096` | 保留 `4096` |
+
+两条钳制方向相反、都不报错：`max_model_len` 只能变小（超出模型位置编码的请求本来也跑不了），
+`max_num_batched_tokens` 只能不小于一个块（否则单个 prefill chunk 连一块 KV 都填不满，调度器永远排不出步）。
+
+#### D. 块预算：`min_blocks` 的下界只在 `(0, min_blocks)` 区间生效
+
+| 观测 | 结果 |
+| --- | --- |
+| `max_model_len=2048, kvcache_block_size=256` 的 `min_blocks` | `8`（向上取整） |
+| `num_kvcache_blocks=7` | `ValueError: num_kvcache_blocks=7 cannot hold a single sequence of max_model_len=2048 tokens at kvcache_block_size=256 (needs at least 8 blocks): raise num_kvcache_blocks to >= 8 or lower max_model_len` |
+| `num_kvcache_blocks=8` | 通过（边界正好够一条满长序列） |
+| `num_kvcache_blocks=0` | 通过（`0` = 按 `max_model_len` 精确定容，豁免） |
+| `num_kvcache_blocks=-1` | 通过（按可用内存定容，豁免） |
+
+豁免的两个值是 `-1` 与 `0`，正好对应 `num_kvcache_blocks` 的两种「自动」语义；`0 < n < min_blocks` 才是
+「一条满长序列都放不下」的荒谬配置。
+
+#### E. `dtype` 的四种输入形态与同一张允许表
+
+| `dtype` | 结果 |
+| --- | --- |
+| `"auto"`（checkpoint 声明 `bfloat16`） | `torch.bfloat16` |
+| `"AUTO"`（checkpoint 无 dtype 元数据） | `torch.float32`（大小写不敏感；无元数据的兜底是 f32，不是模型常用的 bf16） |
+| `"float16"` / `"half"` | `torch.float16` |
+| `"float"` / `"float32"` | `torch.float32` |
+| `"bfloat16"` | `torch.bfloat16` |
+| `torch.float64`（直接给 `torch.dtype`） | 通过——`_RUNTIME_DTYPES` 允许 f64 |
+| `torch.int8` | `ValueError: unsupported dtype from dtype: torch.int8 (mini-vllm can only run torch.float16, torch.bfloat16, torch.float32, torch.float64; torch.set_default_dtype refuses integer and float8 types, …)` |
+| `"int8"` / `"float8_e4m3fn"` / `0` | `ValueError: unsupported dtype: 'int8'` / `'float8_e4m3fn'` / `0`（字符串表里没有就直接拒） |
+| checkpoint 声明 `"dtype": "int8"` 且 `dtype="auto"` | `ValueError: unsupported dtype from checkpoint '/…/int8_dtype': torch.int8 (…)`——**同一条允许表**，错误里带模型路径 |
+| checkpoint 只有 `torch_dtype: "float16"` | `torch.float16`（`dtype` 缺失时回落到 `torch_dtype`） |
+| checkpoint 无任何 dtype 元数据 | `torch.float32` |
+
+`float8` 是这张表存在的核心理由：它是浮点类型，`is_floating_point` 会放行，但 `torch.set_default_dtype` 拒绝，
+所以只能用白名单而不是类型谓词。
+
+#### F. `served_model_name` 与 `token_id_upper_bound`
+
+| 观测 | 结果 |
+| --- | --- |
+| 未显式给 | 路径 basename（`plain`）；带尾斜杠的路径同样得到 `plain`（`basename(normpath(...))`） |
+| 显式给 `"alias"` | 保留 `"alias"` |
+| `token_id_upper_bound(100, None)` | `100` |
+| 词表 100、tokenizer `len=80` | `80`（取小者） |
+| 词表 100、tokenizer `len=200` | `100` |
+| 词表 100、tokenizer `len=0` | `100`（`0 < named` 为假，不缩窄） |
+| 词表 100、tokenizer `len=100` | `100` |
+| tokenizer 的 `__len__` 抛 `TypeError` | `100`（捕 `TypeError` 后退回表上界） |
+| Qwen3 真实词表 | `151936` |
+
+`token_id_upper_bound` 解决的是「表里有、词表里没有」的那 267 个 id：它们能被嵌入、被 prefill，然后
+`decode` 返回空串——一个完全没有报错的静默数据丢失。取两者较小值就把这件事变成一次普通拒绝。
+
+#### 本轮发现
+
+1. `Config` 是 16 槽 `slots=True` dataclass，唯一必填字段是 `model`（必须是已存在的目录）。
+2. 路径检查不区分「不存在」与「是文件」：`os.path.isdir` 为假就同一条消息。
+3. 九类构造期拒绝全部带字段名，错误文本可以直接指路。
+4. `gpu_memory_utilization` 用 `0 < x <= 1` 一并挡掉 `0`、负数、`NaN` 与 `>1`，无需单独的 `isfinite`。
+5. `tensor_parallel_size` 的合法区间是 `[1, 8]`，两端都拒。
+6. `max_model_len=0` 不是「auto」：它被 `min()` 钳到 0，再被正数检查拒；`None` 才是 auto。
+7. `max_model_len` 大于 checkpoint 上限时**静默压小**，不报错。
+8. `max_num_batched_tokens` 小于 `kvcache_block_size` 时**静默抬高**到块大小。
+9. 两条钳制方向相反、都不告知调用方，只有字段值可观测。
+10. `min_blocks = ceil(max_model_len / kvcache_block_size)`，`7` 与 `8` 是「拒/收」的分界。
+11. 块预算下界只对 `0 < n < min_blocks` 生效；`-1` 与 `0` 两种自动语义都豁免。
+12. `dtype` 接受 `"auto"`（大小写不敏感）、字符串表别名、`torch.dtype` 三种形态。
+13. `auto` 读的是 checkpoint 的 `dtype`，缺失时回落 `torch_dtype`，两者都没有则 `float32`。
+14. 无论来源是字符串、`torch.dtype` 还是 checkpoint，最终都过同一张 `_RUNTIME_DTYPES` 白名单。
+15. 白名单含 `float64`、不含 `float8`——后者是浮点类型，必须靠白名单而不是类型谓词拒绝。
+16. 字符串表外的名字（`"int8"`、`"float8_e4m3fn"`、`0`）在查表阶段就报 `unsupported dtype: …`。
+17. checkpoint 声明的坏 dtype 在错误里带模型路径，便于区分「参数错」与「模型错」。
+18. `served_model_name` 默认是 `basename(normpath(model))`，尾斜杠不影响结果。
+19. `token_id_upper_bound` 取词表行数与 tokenizer 命名数的较小值，把「能嵌入但不能命名」的 id 域变成拒绝。
+20. `tokenizer` 无 `__len__`、`len=0`、或长度不小于词表时，一律保持词表上界（不缩窄）。
+21. `vocab_size` / `num_hidden_layers` 是只读别名，直接透传 `hf_config`。
+22. 构造 `Config` 就会 `AutoConfig.from_pretrained(..., trust_remote_code=True)`，即构造即读元数据。
+
+#### caveats
+
+- 探针只读 `config.json` 元数据，没有加载权重、没有建模型，因此「配置解析正确」与「模型真能按此配置跑起来」之间仍有距离；
+- 假模型目录是 7 份手写 `config.json`，只覆盖 `llama` 一种 `model_type` 与 `dtype`/`torch_dtype`/无元数据三种分支，不覆盖 `trust_remote_code` 的真实自定义类；
+- 源码里 `getattr(hf_config, "max_position_embeddings", 4096)` 的 `4096` 兜底**未被触发**：`AutoConfig` 会给 `llama` 回填 2048，本轮只能记录「该路径不可达」，不能记录它的取值；
+- `resolve_device("auto")` 在本机只走 CPU 分支，CUDA 分支未验证；
+- `min_blocks` 的那条观测是探针内的算术复算，真正的证据是错误消息里打印的 `needs at least 8 blocks`；
+- 未覆盖 `Config` 与 `ModelRunner`/`Scheduler` 的对接（例如 `num_kvcache_blocks=-1` 时最终定容成多少）；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/234651/config/config_probe.py`、`config_probe.json`（37 条观测），假模型目录同目录下 `fake_models/`。
