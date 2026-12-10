@@ -20715,3 +20715,118 @@ prompt 级校验（`/v1/completions` 侧，同一套消息体）：
 - `--max-model-len 0` 只证明 CLI 透传，未追到 `Config` 对它如何处理；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/220435/cli/cli_probe.py`、`cli_probe.json`（46 条观测）。
+
+### 7.292 `utils/context.py` + `utils/parallel.py`：单步上下文靠「换对象」而不是「清字段」，并行状态是进程级而非线程级
+
+这两个模块合起来只有 106 行，却承担两件容易出错的事：把每步的批几何以**模块全局**的形式交给模型层（模型层
+不接收 metadata 参数），以及在没有 `torch.distributed` 的前提下提供 rank/size。前者靠「每次 `set_context` 新建
+一个 `Context`」而不是原地改字段来保证步间隔离，后者靠模块级两个 int。本轮用只读探针验证这两条纪律的
+**边界**（`context_probe.py`，32 条观测）：不载权重，只造张量与线程。
+
+#### A. `Context` 的形状：11 个字段、`slots=True`、张量字段默认 `None`
+
+| 观测 | 结果 |
+| --- | --- |
+| 字段顺序 | `is_prefill, cu_seqlens_q, cu_seqlens_k, max_seqlen_q, max_seqlen_k, slot_mapping, context_lens, block_tables, mirror_index, mirror_rows, decode_memo` |
+| 默认值 | `is_prefill=False`、两个 `max_seqlen_*` 为 `0`、其余 7 个张量字段与 `decode_memo` 全 `None` |
+| `slots=True` | 实例无 `__dict__`（`hasattr(ctx,"__dict__")` 为 `False`） |
+| 写未知字段 | `AttributeError: 'Context' object has no attribute 'not_a_field'` |
+| `Context() == Context()` | `True`；`Context(is_prefill=True) == Context()` | `False` |
+| `repr` | `Context(is_prefill=False, cu_seqlens_q=N…` |
+
+`slots=True` 是这里的第一道防线：层里写错字段名会立刻炸，而不是静默挂上一个没人读的属性。
+
+#### B. 换对象纪律：`get` 稳定、`set` 换新、旧对象不受影响
+
+| 观测 | 结果 |
+| --- | --- |
+| 连续两次 `get_context()` | 同一对象 |
+| `set_context(True, cu_seqlens_q=t, max_seqlen_q=3)` 后 | `get_context()` 与之前**不是**同一对象；`cu_seqlens_q is t`；`max_seqlen_q=3` |
+| 同一时刻旧引用 | 仍是 `is_prefill=False`、`cu_seqlens_q=None`、`max_seqlen_q=0` |
+| 再 `set_context(False, …)` | 上一步的对象原样保留（`is_prefill=True` 不变），新对象是 `is_prefill=False` |
+| `set_context(True)` 只给位置参 | 其余字段回到默认（`None`/`0`/`None`） |
+
+这条纪律的直接收益是：任何持有旧 `Context` 引用的代码（含图捕获期间的闭包）都不会看到下一步的字段被改写。
+
+#### C. 位置参数契约：模型层被调用的顺序写死在 `set_context` 签名里
+
+`set_context(is_prefill, cu_seqlens_q, cu_seqlens_k, max_seqlen_q, max_seqlen_k, slot_mapping, context_lens, block_tables, mirror_index, mirror_rows)`，共 10 个参数，**没有** `decode_memo` 形参。
+
+| 传入 | 观测 |
+| --- | --- |
+| `set_context(True, cu, cu, 5, 6, slots, None, bt, mirror_index=slots)` | `max_seqlen_q=5`、`max_seqlen_k=6`、`slot_mapping is slots`、`context_lens is None`（第 7 位）、`block_tables is bt`（第 8 位）、`mirror_index is slots`、`mirror_rows=None` |
+
+`prepare_prefill` 正是这样调的（第 7 位显式传 `None`，因为 prefill 不看 `context_lens`）；`prepare_decode` 改用
+关键字传参。两种风格在同一签名下共存，靠位置表钉住语义。
+
+#### D. `decode_memo` 的生命周期：随对象一起死，不随字段清空
+
+| 观测 | 结果 |
+| --- | --- |
+| 写入 `ctx.decode_memo = {"seqlens": [3,4]}` | `get_context().decode_memo` 立刻可见 |
+| 随后 `set_context(False, …)` | 新上下文的 `decode_memo` 是 `None`，旧引用仍持有 `{"seqlens":[3,4]}` |
+| `reset_context()` 之后 | 同样 `None`，旧引用仍持有原 memo |
+| `_step_memo` 两次取同一上下文 | 第二次返回**同一** dict（进程内 memo 生效） |
+| `_step_memo` 跨一次 `set_context` | 两次返回不同 dict，旧 dict 内容保留 |
+| `_step_memo` 喂 `__slots__=()` 的鸭子类型对象 | 返回新的空 dict，对象上不挂 `decode_memo`（`hasattr` 为 `False`），每次重算 |
+
+`attention.py` 的注释「`set_context` builds a fresh `Context` per step, so anything memoised here dies with the
+step」在探针里是可复现的事实：memo 不是被清空的，是被连同对象一起替换掉的。
+
+#### E. 调用点普查（排除两个模块自身）
+
+| 符号 | 调用点 |
+| --- | --- |
+| `set_context` | `engine/model_runner.py` ×3（`prepare_prefill`、`prepare_decode`、`capture_cudagraph`） |
+| `reset_context` | `engine/model_runner.py` ×2（`step` 末尾、图捕获每张图之后） |
+| `get_context` | `engine/model_runner.py` ×1（图重放填 `graph_vars`）、`layers/attention.py` ×1、`layers/embed_head.py` ×1 |
+| `init_parallel_state` | `engine/model_runner.py` ×1（建模型之前） |
+| `get_tp_rank` | `layers/embed_head.py` ×1、`layers/linear.py` ×1 |
+| `get_tp_size` | `layers/embed_head.py` ×1、`layers/linear.py` ×4、`models/qwen3.py` ×1 |
+
+写入方只有 `ModelRunner` 一处，读取方是三个层；`llm_engine.py` 里出现的 `mp.get_context("spawn")` 是
+`multiprocessing` 的同名方法，与本节无关（普查用词边界正则把点号前缀排除了）。
+
+#### F. `parallel`：两个模块级 int，进程共享、无锁、最后一次写赢
+
+| 观测 | 结果 |
+| --- | --- |
+| 默认 | `rank=0`、`size=1` |
+| `init_parallel_state(3, 8)` | `3 / 8` |
+| `init_parallel_state("2", 2.9)` | `2 / 2`（`int()` 强转，浮点截断而非四舍五入） |
+| 再 `init(0, 1)` | `0 / 1`（无「只允许初始化一次」保护） |
+| 子线程读取 | 看到主线程设置的 `3 / 8`（非线程局部） |
+| 子线程写入 `(5, 16)` | 主线程随后读到 `5 / 16` |
+| 模块属性 | 只有 `_TP_RANK`、`_TP_SIZE`；无 `threading.local` |
+| 源码 | 不 `import torch`，但注释里提到 `torch.distributed`（只在 `world_size>1` 时才碰） |
+
+#### 本轮发现
+
+1. `Context` 是 11 字段 `slots=True` 的 dataclass，张量字段默认 `None`、标量字段默认 `0/False`。
+2. `slots=True` 让「写错字段名」立刻 `AttributeError`，不会静默多出一个属性。
+3. `get_context()` 在两次 `set_context` 之间是同一对象，可以安全缓存引用。
+4. `set_context()` 永远新建对象，因此旧引用不会被下一步改写。
+5. 隔离靠「换对象」达成，不靠「清字段」：没有一步是把旧 `Context` 的字段逐个置空。
+6. `set_context` 有 10 个参数，`decode_memo` 不在其中，所以 memo 无法跨步显式播种。
+7. 位置参数表（第 7 位 `context_lens`、第 8 位 `block_tables`）是 `prepare_prefill` 显式传 `None` 的原因。
+8. `prepare_decode` 用关键字传参，同一签名下两种风格并存。
+9. `decode_memo` 随上下文对象一起消失，旧对象上的 memo 仍可读，便于排查「上一测试留下」的脏数据。
+10. `_step_memo` 在同一步内是同一 dict，跨步一定不同 dict，与注释宣称的生命周期一致。
+11. `_step_memo` 对不能挂属性的鸭子类型上下文退化为「每次重算」，不抛错。
+12. 写入方只有 `ModelRunner`：三个 `set_context` 覆盖 prefill / decode / 图捕获。
+13. `reset_context` 只在两处收尾（`step` 末尾、每张图捕获后），保证异常路径之外的常态清理。
+14. 读取方是 `attention`、`embed_head`、`ModelRunner` 三处，模型层不接收 metadata 参数。
+15. `parallel` 的两个 int 是进程级状态：子线程能读也能改，主线程立刻看到。
+16. `init_parallel_state` 用 `int()` 强转，字符串与浮点都被接受（`2.9 → 2`），不做取值校验。
+17. 没有「只初始化一次」的保护，最后一次写赢，因此多引擎同进程会互相覆盖。
+18. `parallel` 不引入 torch，保持 CPU 路径无需 `torch.distributed` 初始化。
+
+#### caveats
+
+- 探针只用 `torch.arange`/`zeros` 造元数据张量，没有真实模型、没有真实前向，也未验证「模型层读到的 metadata 与当步批完全一致」；
+- `_step_memo` 的两条观测只覆盖「同一步内缓存」与「跨步失效」，未覆盖 `attention.py` 里 memo 各键的具体计算；
+- 调用点普查是基于源码词边界正则的静态计数，不排除死代码或注释中的调用；
+- 线程观测只用一个子线程，未覆盖并发写竞争（模块级赋值在 CPython 下原子，但顺序不确定）；
+- `parallel` 的 `world_size>1` 分支（真正碰 `torch.distributed`）未被触发；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/222802/context/context_probe.py`、`context_probe.json`（32 条观测）。
