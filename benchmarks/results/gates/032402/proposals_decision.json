@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "032402",
+    "id": "http-api-end-to-end-integration",
+    "note": "文档记录：真实 0.6B 上 HTTP/SSE 服务端端到端（OpenAI 信封、tokenize 形状、流式帧语法、chat 模板 kwargs、9 类 4xx 同信封、usage 与引擎计数口径差异、断连 abort 与陈旧 gauge）"
+  },
+  "filed": 7,
+  "record": "no_gate",
+  "refuted": 6
+}

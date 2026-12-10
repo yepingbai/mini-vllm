@@ -22568,3 +22568,222 @@ CPU 上 `forward` 占了 `step` 的 99.9%，`schedule` 与 `postprocess` 各在 
 - `trace` 的 `forward_ms` 是 CPU 上单次前向，受线程数与调度影响，只能当量级看；
 - release-safety 文档记录：本轮无 perf 变量、未改代码，`perf_index` 不适用；B8 沿用上次公开中位数；
 - 探针与数据：`/data/home/lucasbai/dsh_output/030129/generate_integration/generate_probe.py`、`generate_probe.json`（15 条观测）。
+
+### 7.304 HTTP/SSE 服务端端到端：真实 Qwen3-0.6B 上的 OpenAI 兼容信封、流式语法、计费口径与断连语义
+
+§7.303 把引擎链路接到了真模型，但入口一直是 Python API。本轮换成进程内 HTTP：用
+`create_app(AsyncLLMEngine(Qwen3-0.6B), tokenizer, served_model_name="Qwen3-0.6B")` 装配真实
+FastAPI 应用，再经 `fastapi.testclient.TestClient` 走完整 ASGI 栈（含 lifespan、鉴权中间件、异常
+处理器、`StreamingResponse`），在门禁几何（`16 / 2048 / 32 / 256`）上记录只有 HTTP 层才会暴露的
+性质：**OpenAI 信封形状、SSE 帧语法、`usage` 与引擎计数器的口径差异、两套词表上界、鉴权边界、
+以及客户端中途断连后引擎的真实状态**。
+（`http_probe.py`，42 条观测；只读，不写权重、不改代码。）
+
+#### A. 装配与生命周期：工厂 0.018 s，引擎热加载 2.311 s，只有 `/health` 是公开路径
+
+| 观测 | 结果 |
+| --- | --- |
+| `AsyncLLMEngine` 构造 + `tokenizer` 就绪 | `2.311 s`（热缓存） |
+| `create_app(...)` 工厂本身 | `0.0181 s` |
+| `max_model_len` | `2048` |
+| `config.vocab_size` / `len(tokenizer)` | `151936` / `151669` |
+| `kvcache_block_size` / `num_kvcache_blocks` | `32` / `256` |
+| `PUBLIC_PATHS` | `["/health"]`（唯一免鉴权路径） |
+| `TestClient` 生命周期 | 进入即触发 lifespan，退出时 `shutdown_engine=True` 调 `engine.shutdown()` |
+
+#### B. 元数据面：`/v1/models` 接受服务名与 `default` 别名，但**模型绝对路径永远路由不到**
+
+| 请求 | 状态 | 结果 |
+| --- | --- | --- |
+| `GET /` | 200 | `{"message":"mini-vllm API server","version":"0.1.0","model":"Qwen3-0.6B","docs":"/docs","endpoints":[...]}` |
+| `GET /health`（无 key） | 200 | `{"status":"ok","uptime":2.4}`——公开路径，鉴权中间件直接放行 |
+| `GET /version` | 200 | `{"version":"0.1.0","model":"Qwen3-0.6B"}` |
+| `GET /v1/models` | 200 | `object="list"`、1 条、`id="Qwen3-0.6B"`、`owned_by="mini-vllm"`、`root="/data/home/lucasbai/models/Qwen3-0.6B"`、`max_model_len=2048`、`created` 为 int |
+| `GET /v1/models/Qwen3-0.6B` | 200 | 返回同一条模型卡 |
+| `GET /v1/models/default` | 200 | 别名命中，返回 `id="Qwen3-0.6B"` |
+| `GET /v1/models/not-a-model` | 404 | `{"error":{"message":"model 'not-a-model' not found","type":"invalid_request_error"}}` |
+| `GET /v1/models//data/home/lucasbai/models/Qwen3-0.6B` | 404 | `{"detail":"Not Found"}`（Starlette 路由层，**不是**应用信封） |
+| 同上、把 `/` 编码成 `%2F` | 404 | 仍是 `{"detail":"Not Found"}`（ASGI 先解码再路由，多段路径照旧不匹配） |
+
+`get_model` 里明明把 `engine.model_path` 列为可接受 id，但 `{model_id}` 是单段路径参数，
+带斜杠的字符串在路由层就被拒了——这条分支在 HTTP 上不可达。别把「按路径取模型」写进客户端。
+
+#### C. 鉴权：401 信封带 `WWW-Authenticate`，`api_key` 在构造期就拒绝空串与首尾空白
+
+| 场景 | 结果 |
+| --- | --- |
+| `create_app(api_key="")` | 构造期 `ValueError: api_key must be a non-empty string; pass None to disable authentication` |
+| `create_app(api_key=" secret ")` | 构造期 `ValueError: api_key must not have leading or trailing whitespace: ...` |
+| `GET /v1/models` 无 `Authorization` | 401、`WWW-Authenticate: Bearer`、`{"error":{"message":"invalid or missing API key","type":"invalid_request_error","code":"invalid_api_key"}}` |
+| `Authorization: Bearer nope` | 401，同信封 |
+| `Authorization: Bearer secret-key` | 200，返回模型卡 |
+| `Authorization: Bearer  secret-key `（两侧空白） | 200——`_authorize` 对客户端凭据 `strip()` 后比较，服务端 key 带空白才被禁止 |
+| `GET /health`（同一把锁的应用、无 key） | 200 |
+
+中间件在 `call_next` 之前就返回 401，所以被拒请求不会进入路由处理器、不会碰引擎。
+
+#### D. `/metrics`：7 个族、初值全 0、计数器单调
+
+| 指标 | 初值 | 收尾值 |
+| --- | --- | --- |
+| `mini_vllm_requests_total` | 0 | 13 |
+| `mini_vllm_prompt_tokens_total` | 0 | 74 |
+| `mini_vllm_generation_tokens_total` | 0 | 76 |
+| `mini_vllm_running_requests` | 0 | 0 |
+| `mini_vllm_waiting_requests` | 0 | 0 |
+| `mini_vllm_kv_cache_usage_ratio` | 0.0 | 0.0 |
+| 响应类型 | `text/plain`，每族带 `# HELP` / `# TYPE` | 同左 |
+
+`requests` 数的是**序列**不是 HTTP 请求（`n=2` 的请求贡献 2），且被 `_submit` 计数的序列即使随后
+abort 也算过；它不能当 QPS 指标用。`prompt_tokens` / `generation_tokens` 同属引擎侧口径，见 J 节
+与 HTTP `usage` 的差异。
+
+#### E. tokenize / detokenize：响应形状跟随**请求**形状，单元素批量仍是批量
+
+| 请求 | 结果 |
+| --- | --- |
+| `{"prompt":"Hello world"}` | `count=2`、`max_model_len=2048`、`tokens=[9707,1879]`（扁平的 int 列表） |
+| `{"prompt":["Hi","Hello world"]}` | `count=3`、`tokens` 长度 `[1,2]` |
+| `{"prompt":["Hi"]}`（单元素批量） | `count=1`、`tokens=[[13048]]`（**嵌套**，仍是批量） |
+| `{"tokens":[9707,1879],"skip_special_tokens":true}` | `text="Hello world"`，与原文逐字符相同 |
+
+单元素批量的形状是最容易被客户端写错的一处：它按 `isinstance(body.prompt, str)` 分支，而不是按
+列表长度。遍历 `tokens` 的客户端在只有一条 prompt 时会拿到 int 而不是 list。
+
+#### F. `/v1/completions`：非流式与 SSE 的增量逐字符拼接后完全一致
+
+| 观测 | 非流式 | 流式 |
+| --- | --- | --- |
+| 状态 / 类型 | 200 `application/json` | 200 `text/event-stream; charset=utf-8`，`Cache-Control: no-cache` |
+| `id` 前缀 / `object` | `cmpl-` / `text_completion` | 每帧同一 `id` |
+| `text` | `" Paris. The capital of Italy is Rome"` | 逐帧 `choices[0].text` 拼接 = 同一字符串 |
+| `finish_reason` | `length` | 最后一帧 `length`；首帧为 `null` |
+| 帧数 | — | 9 行 `data:` = 8 个载荷 + `[DONE]` |
+| `logprobs` | `null` | `null` |
+| `usage` | `{prompt 5, completion 8, total 13}` | 默认**没有** usage 帧（`has_usage_chunk=false`） |
+| `stream_options={"include_usage":true}` | — | 10 帧：多出一帧 `choices=[]` 且带 `usage{5,8,13}`，位置在 `[DONE]` 之前 |
+| 加了 usage 帧后文本 | — | 仍与非流式逐字符相同（usage 帧没有 `text` 字段） |
+
+`prompt_tokens=5` 与 `len(tokenizer.encode("The capital of France is"))` 相等；`greedy`
+（`temperature=0`）下流式与非流式命中的是同一串 token。
+
+#### G. `/v1/chat/completions`：模板把 3 token 的消息变成 11 token 的 prompt，SSE 首帧只发角色
+
+| 观测 | 结果 |
+| --- | --- |
+| `id` 前缀 / `object` | `chatcmpl-` / `chat.completion` |
+| `choices[0].message` | `role="assistant"`、`content=" thinking\nOkay, the user just said"` |
+| `finish_reason` | `length`（`max_tokens=8`） |
+| `usage` | `{prompt 11, completion 8, total 19}` |
+| 模板用 token 数 | `11`，与 `usage.prompt_tokens` **相等** |
+| 原始消息 `"Say hi."` 的 token 数 | `3`（模板加了 `<|im_start|>…<|im_end|>` 与 `assistant` 前缀） |
+| 模板前缀 | `"<|im_start|>user\nSay hi.<|im_end|>\n<|im_start|>a"` |
+| 流式帧数 | 11 = 1 角色帧 + 8 内容帧 + 1 结束帧 + `[DONE]` |
+| 首帧 `delta` | `{"role":"assistant","content":""}`，`finish_reason=null`；角色只在第 0 帧出现一次 |
+| 结束帧位置 | 第 9 帧（0 基）`finish_reason="length"`、`delta={}` |
+| 内容拼接 | 与非流式 `message.content` 逐字符相同 |
+
+Qwen3 的模板默认开启 thinking，所以前 8 个 token 全在 ` thinking` 段里——`content` 看起来像半句话，
+是 `max_tokens` 截断而非服务端丢字。
+
+#### H. `chat_template_kwargs` 会改变 prompt 长度与输出起点
+
+| 观测 | 默认 | `{"enable_thinking": false}` |
+| --- | --- | --- |
+| 模板 token 数 | `11` | `15`（尾部多出 ` thinking\n\n</think>\n\n`） |
+| `usage.prompt_tokens` | `11` | `15`（与模板逐 token 对齐） |
+| `content` | `" thinking\nOkay, the user just said"` | `"Hello! How can I assist you today"` |
+| 是否以 ` thinking` 开头 | 是 | **否** |
+
+同一个 `messages` 因模板参数不同而 prompt 长度不同、首个生成 token 的语义也不同；把 chat 请求的
+`prompt_tokens` 当常量做容量估算会低估 4 个 token（本例中约 36%）。
+
+#### I. 错误路径：全部 4xx 都是同一 OpenAI 信封，且不污染引擎
+
+| 请求 | 状态 | `error.message` |
+| --- | --- | --- |
+| `prompt=""` | 400 | `prompt must contain at least one token` |
+| `prompt=[]` | 400 | `prompt must not be empty` |
+| `max_tokens=0` | 400 | `max_tokens: Input should be greater than or equal to 1` |
+| `prompt=[0..2047]`（2048 个 id） | 400 | `prompt has 2048 tokens, max_model_len is 2048` |
+| `prompt=[10,11,151936]` | 400 | `prompt token id 151936 is outside the model vocabulary [0, 151669)` |
+| `prompt=[10,11,151700]`（在 embedding 表内、tokenizer 之外） | 400 | 同上，上界仍是 **151669** |
+| `prompt=[10,-1]` | 400 | `prompt token id -1 is outside the model vocabulary [0, 151669)` |
+| `messages=[]` | 400 | `messages must not be empty` |
+| 带未实现字段 `logit_bias` | 200 | —（`_LENIENT` 允许未知字段，请求正常生成 2 token） |
+
+所有 4xx 的 `error.type` 都是 `invalid_request_error`；请求 schema 校验失败也被
+`RequestValidationError` 处理器转成同一信封（`max_tokens:` 前缀来自字段路径）。越界 id 的上界是
+`min(151936, 151669) = 151669`：`_model_vocab_size` 取 tokenizer 的命名上界，所以「能嵌入但解码为
+空串」的 267 个 id 在 HTTP 入口就被 400 挡住，而不是静默产出空补全。跑完这一串错误后引擎仍
+`fatal=False`、`/health` 200、running/waiting 归零。
+
+#### J. `usage` 与引擎计数器是两套口径；客户端断连不会让序列继续烧算力，但会让 gauge 变陈旧
+
+**计费口径**（一次受控的 `n=2` 请求，前后各读一次 `/metrics`）：
+
+| 观测 | 值 |
+| --- | --- |
+| HTTP `usage` | `{prompt 5, completion 12, total 17}` |
+| `requests_total` 增量 | `2`（每条候选一个序列） |
+| `prompt_tokens_total` 增量 | `10`（`2 × 5`，每条序列各记一次 prompt） |
+| `generation_tokens_total` 增量 | `12`（= `usage.completion_tokens`） |
+| 候选文本 | `" Paris. Collaborative problem-solving"` / `" Paris; the capital of Germany"`（两条不同，`seed=7` 时按 `seed+j` 分流） |
+
+也就是说：HTTP 层每个 **prompt** 只计一次 prompt token，引擎层每条 **序列** 各计一次；`n>1` 时两者
+相差 `n` 倍，`/metrics` 的 `prompt_tokens_total` 不能直接当计费量。
+
+**断连语义**（`max_tokens=200` 的流，读到第 3 帧后关闭响应）：
+
+| 关闭后采样 | running | waiting | active_requests | free blocks | kv usage |
+| --- | --- | --- | --- | --- | --- |
+| 0.2 s | 1 | 0 | **0** | 255 | 0.0039 |
+| 0.7 s | 1 | 0 | 0 | 255 | 0.0039 |
+| 1.7 s | 1 | 0 | 0 | 255 | 0.0039 |
+| 3.7 s | 1 | 0 | 0 | 255 | 0.0039 |
+
+`active_requests` 是 `len(self._requests)` 的**实时值**，它在第一个采样点就已经是 0：`generate()` 的
+`finally` 把 `("abort", request_id)` 投进控制队列，工作线程 `_abort_request` → `engine.abort_request`
+→ `_finish` 已经执行，序列被丢弃（没有继续 decode 到 200 token）。而 `running` / `free` / `kv usage`
+来自 `_stats` 快照，`_refresh_stats()` 只在 `engine.step()` 之后调用；引擎空闲时不再 step，
+所以它一直显示 abort 前最后一步的读数。随后发一个 2 token 的新请求（200、`finish_reason="length"`、
+文本 `"Question\n"`）触发 step，收尾读数回到 `running=0`、`waiting=0`、`usage=0.0`、`free=256`——
+块确实被 abort 归还了，陈旧的只是 gauge。
+
+`AsyncLLMEngine.stats()` 里没有 `preemptions` 键（`_refresh_stats` 不复制它），`/metrics` 也没有这一
+族；想要抢占计数必须直接问 `LLMEngine`。
+
+#### 本轮发现
+
+1. 真实 0.6B 上 `create_app` 工厂耗时 `0.0181 s`、引擎热加载 `2.311 s`；`PUBLIC_PATHS` 只有 `/health`。
+2. `/`、`/health`、`/version`、`/v1/models` 返回的字段与 OpenAI 客户端预期一致；`/v1/models/default` 是可用别名。
+3. `GET /v1/models/<绝对路径>` 在路由层就是 404（原始与 `%2F` 编码都一样），`get_model` 的 `engine.model_path` 分支在 HTTP 上不可达。
+4. 未带 key 访问 `/v1` 返回 401 + `WWW-Authenticate: Bearer` + `code="invalid_api_key"`；`/health` 无 key 仍 200。
+5. `api_key=""` 与首尾带空白的 key 在构造期就 `ValueError`，不会静默地「无鉴权启动」或「永远 401」。
+6. 客户端凭据两侧空白会被 `strip()` 后接受，服务端 key 带空白则被禁止——两侧规则不对称是有意的。
+7. `/metrics` 7 个族、初值全 0、计数器单调；`requests_total` 数的是序列（`n=2` 记 2，abort 的也算），不是 HTTP 请求数。
+8. `/v1/tokenize` 的响应形状跟随请求形状：单字符串回扁平 int 列表，单元素批量回嵌套列表 `[[13048]]`。
+9. `/v1/detokenize` 对 `[9707,1879]` 还原出 `"Hello world"`，逐字符相同。
+10. 非流式 completion 的 `text` 与流式 8 个 `data:` 帧的增量拼接逐字符相同，末帧 `[DONE]`。
+11. 默认流式**没有** usage 帧；`stream_options.include_usage=true` 才多出 `choices=[]` + `usage` 的一帧，位置在 `[DONE]` 前。
+12. chat 模板把 3 token 的 `"Say hi."` 变成 11 token prompt，`usage.prompt_tokens` 与模板 token 数精确相等。
+13. chat 流式首帧只发 `{"role":"assistant","content":""}`，角色出现一次，结束帧 `delta={}` + `finish_reason`。
+14. `chat_template_kwargs={"enable_thinking":false}` 把 prompt 从 11 token 变成 15 token，`content` 也不再以 ` thinking` 开头。
+15. 9 类错误请求全部返回同一 `{"error":{...}}` 信封与 `invalid_request_error`；越界 id 的上界是 tokenizer 的 151669，不是 embedding 的 151936。
+16. 未实现字段（`logit_bias`）被 `extra="allow"` 接受，请求正常完成（200）。
+17. `n=2` 时 HTTP `usage` 只计一次 prompt（5），引擎 `prompt_tokens_total` 计两次（10）；两套口径不能混用。
+18. 客户端读到第 3 帧关闭后，`active_requests` 立刻为 0（序列已 abort，不会跑满 200 token），但 `running/free/kv` gauge 会陈旧到下一次 step。
+19. `AsyncLLMEngine.stats()` 缺 `preemptions` 键，`/metrics` 也没有对应族。
+
+#### caveats
+
+- 本轮**没有跑门禁**，所有时间数字（`2.311 s` 加载、`0.0181 s` 工厂）都是单次墙钟，不是基准，不可与 B8 或 `perf_index` 比较；
+- 只测 `Qwen3-0.6B` 一个模型、`cpu`/`bf16`（`enforce_eager=True`）后端、门禁几何一套参数；其他模型/后端未覆盖；
+- 用 `TestClient` 走的是进程内 ASGI，不经过真实 socket、uvicorn 与反向代理，因此**没有**测到网络层超时、连接复用、`X-Accel-Buffering` 的实际生效情况；
+- SSE 的帧数依赖 `max_tokens=8` 的步数（贪心下一 token 一帧），换参数或开 `min_tokens` 会得到不同帧数，不能把「9 帧」当协议常量；
+- 断连用例只测了「读到第 3 帧关闭」一种时机；关闭发生在 prefill 期间、或在 `add_request` 之前（`state.cancelled` 分支）未逐一覆盖；
+- 陈旧 gauge 的采样最长只到 3.7 s，未验证「空闲数分钟」后是否仍是同一快照；
+- 鉴权只测了一个 key；多 key、轮换、`/docs` 与 `/openapi.json` 是否在 `PUBLIC_PATHS` 之外的行为未覆盖（本轮它们属于需要鉴权的路径）；
+- `usage` 口径差异是**预期设计**（HTTP 按 prompt 计费、引擎按序列计数），本轮只记录它足以让「拿 `/metrics` 反推账单」失败；
+- release-safety 文档记录：本轮无 perf 变量、未改代码，`perf_index` 不适用；B8 沿用上次公开中位数；
+- 探针与数据：`/data/home/lucasbai/dsh_output/032402/http_api/http_probe.py`、`http_probe.json`（42 条观测）。
