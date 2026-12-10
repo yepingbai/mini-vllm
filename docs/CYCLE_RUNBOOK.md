@@ -22245,3 +22245,164 @@ import 了 `model_runner`/`loader`/`models`——但它意味着**任何 CLI 冷
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；B8 沿用上次公开中位数；
 - 探针与数据：`/data/home/lucasbai/dsh_output/021426/entry/entry_probe.py`、`entry_probe.json`（39 条观测）。
 
+
+### 7.302 `scheduler.py` + `block_manager.py` + `sequence.py` 的跨模块联动：门禁几何下的前缀缓存、分块预填充与抢占
+
+§7.283 / §7.284 / §7.296 分别记录了调度器、块分配器与请求状态的**单文件**契约。本轮换一个角度：
+把三者接起来，按门禁自己的几何（`max_num_seqs=16`、`max_num_batched_tokens=2048`、
+`kvcache_block_size=32`、`num_kvcache_blocks=256`、`max_model_len=2048`）真实地跑
+`Scheduler.schedule` → `BlockManager` → `Scheduler.postprocess` 这条链，看**跨模块的不变量**是否成立。
+探针用确定性伪 token 代替模型前向（不载权重、不起引擎、不写 KV），只驱动这两个真函数
+（`cache_probe.py`，23 条观测）。
+
+#### A. 门禁几何：8192 token 的池子，每个满长请求 64 块
+
+| 观测 | 结果 |
+| --- | --- |
+| 门禁配置（真实 `Config` 解析） | `16` / `2048` / `2048` / `32` / `256` / `enable_prefix_caching=True` / `enforce_eager=True` |
+| 池容量 | `256 × 32 = 8192` token |
+| 一个 `max_model_len=2048` 的请求 | `ceil(2048/32) = 64` 块 |
+| 池子最多同时容纳几个满长请求 | `256 // 64 = 4` |
+| `Sequence.block_size` 的进程级默认 | `256`（**不是** `Config` 给的 32） |
+| 发布几何的位置 | `LLMEngine.__init__`（`llm_engine.py:38`）与 `ModelRunner.__init__`（`model_runner.py:74`）调 `Sequence.set_block_size(config.kvcache_block_size)` |
+| 发布之后的块分解 | 96 token → 3 块；32 → 1；1 → 1；2048 → 64 |
+| `max_num_batched_tokens` 下限 | 请求 16、`kvcache_block_size=32` → `Config` 夹成 `32`（一个 chunk 至少要能填满一块） |
+
+几何有**两个发布点**：`Config.kvcache_block_size` 管调度器与块分配器，`Sequence.block_size` 管
+`num_blocks` / `block(i)`（也就是喂给 `compute_hash` 的 token 切片）。两者不同步时，故障不在构造期出现：
+
+| 状态 | 调度器 `block_size` | `Sequence.block_size` | `num_blocks` | `block_table` 长度 | 结果 |
+| --- | --- | --- | --- | --- | --- |
+| 只建 `Scheduler`，未发布 | `32` | `256`（类默认） | `1` | `1` | 第一次 `postprocess` 抛 `IndexError: list index out of range` |
+
+`schedule()` 本身是成功的（`can_allocate` 用 `seq.num_blocks=1` 算，分配 1 块），崩在 `hash_blocks`
+按 `num_cached_tokens // block_manager.block_size = 3` 去索引只有 1 个元素的 `block_table`。
+这就是「探针必须先 `set_block_size`」的原因，也是引擎必须在建请求前发布几何的原因。
+
+#### B. 单个请求的一生：一步 prefill，之后一步一 token
+
+96 token 的 prompt、`max_tokens=8`、`ignore_eos=True`：
+
+| 观测 | 结果 |
+| --- | --- |
+| 第一步 | prefill、1 个序列、`num_scheduled_tokens=96`、**同时吐出 1 个 token** |
+| 总步数 | `8`（1 次 prefill + 7 次 decode） |
+| 结束原因 | `length`（`max_tokens=8` 先到） |
+| `num_tokens` | `104`（96 + 8） |
+| 结束后的空闲块 | 回到 `256`（全部归还） |
+| 残留的哈希条目 | `3`（块归还但 KV 仍可复用，索引有意保留） |
+| 抢占次数 | `0` |
+
+`postprocess` 的判据是「prefill 且 `num_cached_tokens < num_tokens`」：prompt 一步填满时该条件为假，
+所以**首个生成 token 与 prefill 在同一步产出**，不是多花一步。
+
+#### C. 前缀复用分三层：答案不同，取决于 owner 还在不在 used 集合里
+
+同一段 96 token 的 prompt（3 块）在四种状态下被再次提交：
+
+| 场景 | `can_allocate` 返回 | `num_cached_tokens` | 实际 `block_table` | 消耗新块 |
+| --- | --- | --- | --- | --- |
+| A：前一个请求**已结束**（owner 已 free，哈希仍在） | `2` | `64` | `[0, 1, 4]` | **3**（256 → 253） |
+| B：两个**同时存活**的孪生请求 | `2` | `64` | `[0, 1, 3]` vs A 的 `[0, 1, 2]` | **1** |
+| C：prompt 只有 **1 块**（32 token） | `0` | `0` | `[2]` | 1 |
+| D：共享 64 token 前缀后**分叉** | `2` | `64` | `[0, 1, 4]` | 1 |
+
+- **B 行**是真正的共享：`b_blocks=[0,1,3]` 与 `a_blocks=[0,1,2]` 前两块同 id，引用计数 `[2, 2, 1]`，
+  只新增最后一块（`free 253 → 252`）。
+- **A 行**是「复用」而不是「共享」：`can_allocate` 能凭哈希返回 2 个可复用块，但 owner 不在
+  `used_block_ids` 里，`num_new_blocks` 不减 2，于是**按 3 块收账**；随后 `allocate` 又从 freelist
+  把同样的 0/1 号块领回来（`hash_entries` 仍指向 `ref_count=0`、`used=false` 的两块）。所以
+  「哈希命中」与「省下块」是两件事，前者不需要 owner 活着，后者需要。
+- **C 行**印证 `can_allocate` 的循环上界 `range(seq.num_blocks - 1)`：最后一块可能只填了一半，
+  永远不参与共享，因此单块 prompt 的复用率恒为 0。
+- **D 行**说明共享是按块链**从前往后**走的：第 3 块 token 不同，链在 `i=2` 断开，前 2 块照常复用。
+
+#### D. 哈希链：位置敏感、前缀敏感、可重算
+
+| 观测 | 结果 |
+| --- | --- |
+| 同一段 32 token 的根哈希 `h(-1, tokens)` | `2804603716928168227` |
+| 同一段 token 作为第 2 块 `h(h_root, tokens)` | `10371082569099572051`（≠ 根哈希） |
+| 同一段 token 但前缀换成别的块 | `1350071242641642400`（三者互不相同） |
+| 重算根哈希 | 与首次相同（`root_equals_rerun=True`） |
+
+块哈希是**链式**的：`h_i = H(h_{i-1} ‖ block_i)`，所以「相同 token 出现在不同位置」不会误命中，
+「前缀不同、后缀相同」也不会误命中。索引里最终留下 2 条（64 token 的 prompt = 2 块）。
+
+#### E. 预算与准入：`max_num_seqs` 是硬上限，token 预算是硬边界
+
+| 场景 | 观测 |
+| --- | --- |
+| 20 个 16-token 请求、预算 2048 | 准入 **16** 个（`max_num_seqs` 上限），4 个仍排队，本步只用掉 `256` token |
+| 预算 `128`：100 token + 20 token 两个请求 | **两个都进**（120 ≤ 128），剩 `8` token |
+| 预算 `110`：同样两个请求 | 只进 head（100），tail 仍排队、`block_table=[]`，剩 `10` token 空转 |
+| 预算 `64`：一个 512-token 的 prompt | **8 个 chunk**，每步 `64`、`num_cached_tokens` 64→128→…→512，块表一次给满 16 块，前 7 步不吐 token，第 8 步（下标 7）才出第一个 |
+
+两条规则在这里都能看见：`remaining < num_tokens and scheduled_seqs` 时**只允许队头被切**（E 行第二例
+tail 被挡在门外而不是被切一半）；`remaining == 0` 直接 break。分块预填充不改块表大小——`allocate`
+在准入时就把整个 prompt 的 16 块一次性占到，`hash_blocks` 只是每步把新填满的 2 块登记进索引。
+
+#### F. 抢占、拒绝与归还
+
+| 场景 | 观测 |
+| --- | --- |
+| 池 4 块、3 个 32-token 请求 | prefill 占 3 块（free=1）；decode 只进 2 个，`preemptions=1`，1 个退回 waiting（`num_cached_tokens=0`、`block_table=[]`、`status=WAITING`） |
+| 池 2 块 + 96-token prompt | `RuntimeError: KV cache is too small to run a single sequence: 2 total blocks x 32 tokens, sequence 40 needs 3 blocks (raise num_kvcache_blocks or lower max_model_len)`，`preemptions=0`，请求仍在 waiting |
+| `enable_prefix_caching=False`，同 prompt 两次 | `can_allocate=0`、`num_cached_tokens=0`、`num_scheduled_tokens=96`（全量重算）；`hash_to_block_id` 为空，256 个块里 `hash != -1` 的为 **0** |
+| 运行中 `abort` | `free 253 → 256`（归还 3 块），`status=FINISHED`、`finish_reason="abort"`、队列清空 |
+| 一步被丢弃（`schedule` 后不 `postprocess`） | 下一次 `schedule` 走**重新 prefill**（`is_prefill=True`、`num_scheduled=96`），块 id 由 `[0,1,2]` 换成 `[3,4,5]`，`preemptions` 仍为 `0` |
+| `max_model_len=40`、32 token prompt、`max_tokens=64` | 生成 8 个 token 后停在 `num_tokens=40`，`finish_reason="length"` |
+
+「抢占」与「修复」都回收了块，但只有前者加 `num_preemptions`：丢弃步的修复复用 `preempt` 的三处状态变更
+（状态、`is_prefill`、`deallocate`），唯独不计数——因为什么都没被抢。块 id 变了是**可证伪的证据**：
+真的重新走过 `allocate`，而不是仅把计数器重置。
+
+#### G. 账本一致性：四条不变量在运行中都成立
+
+| 不变量 | 观测 |
+| --- | --- |
+| `num_free_blocks + len(used_block_ids) == num_total_blocks` | `254 + 2 == 256`、`253 + 3 == 256` |
+| freelist 长度与计数一致 | `len(free_block_ids) == num_free_blocks` |
+| used 里每块 `ref_count > 0`，free 里每块 `ref_count == 0` | 两侧均为真 |
+| `len(block_table) == ceil(num_cached_tokens / block_size)` | 64 token 的请求：`2 == 2` |
+| `kv_cache_usage` | 静止 `0.0`；占 2 块时 `0.0078125`（= 2/256） |
+
+`stats()` 的五个字段（waiting / running / total / free / usage / preemptions）与块分配器的内部结构
+逐项对得上，没有「统计数与真实占用漂移」的情况。
+
+#### 本轮发现
+
+1. 门禁几何：256 块 × 32 token = 8192 token 池；一个满长（2048）请求 64 块，池子最多同时跑 4 个满长请求。
+2. `max_num_batched_tokens` 小于 `kvcache_block_size` 时被 `Config` 夹到块大小（16 → 32），保证一个 chunk 能填满一块。
+3. 块几何有**两个**发布点：调度器读 `Config.kvcache_block_size`，`Sequence` 读类属性；`Config` 不负责发布后者。
+4. 两者不一致时 `schedule()` 成功、`postprocess()` 在 `hash_blocks` 里抛 `IndexError`——故障延迟到第一次写 KV 之后。
+5. 96-token prompt 一步 prefill 完成并**在同一步**吐出首个生成 token；`max_tokens=8` 共 8 步，结束原因 `length`。
+6. 请求结束后块全部归还（free 回到 256），但 3 条哈希条目保留——KV 仍可复用。
+7. 「已结束请求的缓存复用」与「两个存活请求的共享」结果不同：前者 `can_allocate=2` 却仍收 3 块，后者只收 1 块。
+8. 根因是 `can_allocate` 只在 owner 位于 `used_block_ids` 时才从 `num_new_blocks` 里扣减；哈希命中本身不需要 owner 存活。
+9. 最后一块永不共享（`range(num_blocks - 1)`），所以 32-token 单块 prompt 的复用率恒为 0。
+10. 分叉只截断链条不污染前缀：共享 64 token 后分叉，前 2 块照常复用、`num_cached_tokens=64`。
+11. 块哈希链式且位置敏感：同一段 token 作根块/第 2 块/换前缀，三个哈希互不相同；重算稳定。
+12. `max_num_seqs=16` 是硬上限：20 个请求一步只进 16 个，剩下 4 个排队，token 预算只用掉 256/2048。
+13. token 预算按队列顺序装填：128 预算装下 100+20 两个请求（剩 8）；110 预算只装下 head，tail 的 `block_table` 保持空。
+14. 分块预填充只在准入时分配整段块表（512 token → 16 块），每步登记新填满的块，前 7 步不吐 token。
+15. 池 4 块 × 3 个 32-token 请求时 decode 触发 1 次抢占，被抢者 `num_cached_tokens` 归 0、块表清空、退回队头。
+16. 池装不下单个序列时抛 `RuntimeError` 并在消息里报出总块数、块大小、序列需求与两个可调旋钮。
+17. `enable_prefix_caching=False` 时同 prompt 全量重算，`hash_to_block_id` 为空、所有块的 `hash` 保持 `-1`。
+18. 运行中 `abort` 精确归还 3 块（253 → 256），`finish_reason="abort"`，且不产生性能输出。
+19. 丢弃一步后的修复走完整重新 prefill（块 id `[0,1,2]` → `[3,4,5]`），且不增加 `num_preemptions`。
+20. 四条账本不变量（free+used 守恒、freelist 长度、ref_count 两侧、块表长度 = ceil(cached/block)）在运行中全部成立。
+
+#### caveats
+
+- 探针用**确定性伪 token** 代替模型前向（`next_token = (last*3+1) % 151936`），因此验证的是调度器与块分配器的
+  记账逻辑，不是数值正确性；不载权重、不建引擎、不分配 KV 张量；
+- 调度器用的几何是 `SimpleNamespace`（直接喂 `Scheduler`），只有 A 节第一行用了真实 `Config` 解析模型
+  `config.json`；两者数值相同，但 `SimpleNamespace` 绕过了 `Config.__post_init__` 的校验（这也是能构造出
+  「池 2 块」这种 `Config` 会拒绝的配置的原因）；
+- 观测里的块 id（如 `[0,1,4]`）依赖 freelist 的 FIFO 顺序，是这一次运行的顺序，不是稳定契约；
+- 「已结束请求的缓存复用」中 `can_allocate=2` 但收 3 块，是代码注释里显式写明的语义（owner 必须存活才折扣），
+  本轮只是把它量出来，不主张应改；
+- 抢占实验只有 4 块池 + 3 个请求这一种形状，未扫描「抢占后重新 prefill 是否命中自己刚释放的缓存」这类更深的组合；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；B8 沿用上次公开中位数；
+- 探针与数据：`/data/home/lucasbai/dsh_output/023802/cache_cache_integration/cache_probe.py`、`cache_probe.json`（23 条观测）。

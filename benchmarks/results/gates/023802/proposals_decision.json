@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "023802",
+    "id": "scheduler-prefix-cache-integration",
+    "note": "文档记录：门禁几何下的 schedule→postprocess 跨模块不变量（几何双发布点、共享 vs 复用收账、最后一块不共享、哈希链、预算装填、分块预填充、抢占与账本守恒）"
+  },
+  "filed": 7,
+  "record": "no_gate",
+  "refuted": 6
+}
