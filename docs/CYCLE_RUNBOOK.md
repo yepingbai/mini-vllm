@@ -19800,3 +19800,118 @@ cleanup）驱动 `IncrementalDetokenizer.update/finalize`，并直接调 `_floor
 - `xxhash` 快路径与 `hashlib` 回退路径只走了前者（环境里 `xxhash` 可用），回退分支未执行；
 - 没有真实 forward 与 `postprocess`，`hash_blocks` 的入参 `num_cached_tokens`/`num_scheduled_tokens` 是手工设置的；
 - release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
+
+### 7.285 `engine/llm_engine.py`：`generate()` 的三道准入闸门与全或无回滚、stop 串越权终止、结果按 prompt 顺序回填、`trace` 钩子与失败清场
+
+本节只读 `mini_vllm/engine/llm_engine.py`（269 行）与 `engine/outputs.py`（45 行）：用
+`object.__new__(LLMEngine)` 跳过 `__init__`（不下载 tokenizer、不起 `ModelRunner`、不加载权重），
+接上**真实** `Scheduler`（`SimpleNamespace` 假配置）+ 假 tokenizer（id→字符、可声明长度）+ 假 runner
+（按预设 token 流回填、可定时抛错），驱动 `add_request`/`generate`/`step`/`abort_request`，19 个观测点
+（`/data/home/lucasbai/dsh_output/193125/gen/{gen_probe.py,gen_probe.json}`）。
+
+#### A. 三道准入闸门：长度用 `>=`、词表取「表大小与 tokenizer 命名数」的较小者、非整数在 `Sequence` 里就挡
+
+| 观测（`max_model_len=8`，表 100 行、tokenizer 命名 60 个 id） | 结果 |
+| --- | --- |
+| 8 token prompt | `ValueError: prompt has 8 tokens, max_model_len is 8` |
+| 7 token prompt | 接受：`seq_id=0`、`status=WAITING`、进入 `scheduler.waiting` |
+| token id `-1` / `70` / `60` | 都是 `ValueError: prompt token id … is outside the model vocabulary [0, 60)` |
+| token id `59` | 接受 |
+| `3.5` | `ValueError: prompt token id 3.5 (float) is not an integer` |
+| 空列表 `[]` | `ValueError: prompt must contain at least one token` |
+| tokenizer 无法定长（`len(...) == 0`） | 上界回到表大小：`99` 接受、`100` 拒绝（`[0, 100)`） |
+| `"abc"` 字符串 prompt | 走 `tokenizer.encode` → `[18, 19, 20]` |
+
+长度闸门是 `len(prompt) >= max_model_len`：等于上限也拒绝，因为调度器无法给「prompt 就占满上下文」的序列
+留出任何生成位。词表闸门用 `token_id_upper_bound(vocab_size, tokenizer)`——Qwen3-0.6B 的表有 151936 行而
+tokenizer 只命名 151669 个 id，落在中间的 id 能嵌入却 decod 成空串，所以上界取两者较小值。
+
+#### B. 成批准入是「全或无」：一条坏 prompt 会把这一批已准入的全部退回
+
+| 观测 | 结果 |
+| --- | --- |
+| `generate([[1,2,3,4],[1..8]])`（第二条 8 token） | 抛 `ValueError: prompt has 8 tokens, max_model_len is 8`；事后 `waiting=[]`、`running=[]`、`free=16`、`usage=0.0` |
+| 紧接着 `generate([[1,2,3,4]])` | 正常完成（`text="FFFF"`、`token_ids=[5,5,5,5]`、`reason="length"`），`free` 仍 16 |
+| 失败时的进度条 | `bars_closed=False`——准入回滚路径**不**关 tqdm（只有步循环的 `except` 会 `close`） |
+
+回滚走 `scheduler.abort(seq)`：把已准入的序列从 waiting 摘掉、释放块、置 `FINISHED`/`"abort"`。
+不这么做的话，孤儿序列会被**下一次** `generate()` 步进，而那次调用的 `detokenizers` 表里没有它，
+在 `detokenizers[seq.seq_id]` 处必崩——而且没人出队，之后每次调用都在同一处崩。
+
+#### C. 结束原因：stop 串可以让引擎越过调度器直接终止，且结果 reason 以 stop 串为准
+
+| 观测 | 结果 |
+| --- | --- |
+| `max_tokens=5`、`stop=["Z"]`，第一个 token 就是 `25`（解码成 `'Z'`） | 只发生 **1 次** forward（`calls=[{n:1, is_prefill:true, scheduled:[6]}]`）；`StepOutput(finished=False, reason=None, token_id=25)`；结果 `text=""`、`token_ids=[25]`、`reason="stop"`；结束后 `free=16` |
+| `max_tokens=2`、无 stop | 2 次 forward；`StepOutput` 依次 `(False, None, 5)`、`(True, "length", 6)`；`text="FG"`、`token_ids=[5,6]`、`reason="length"` |
+| `max_tokens=1` 且同一步命中 stop 串 | 调度器给 `length`（`StepOutput(True, "length", 25)`），结果的 `reason` 被覆盖成 `"stop"` |
+
+stop 串的判定发生在**引擎层**：调度器认为序列还能继续（`reason=None`），detokenizer 发现累计文本里出现 stop 串后，
+`generate` 主动 `scheduler.abort(seq)` 并把 `StepOutput` 改写成 `finished=True`/`"stop"`——所以它省掉了后续所有 decode 步。
+`text` 里不含 stop 串本身（`"Z"` 被剪掉，只剩 `""`），但 `token_ids` 保留了那个 token：文本与 id 的口径本就不一致。
+最后一行是 `reason` 的优先级：`"stop" if detokenizer.finished_by_stop else (output.finish_reason or "stop")`，
+即 stop 串 > 调度器给的原因 > 兜底 `"stop"`。
+
+#### D. 每 prompt 独立的 `SamplingParams`，结果按**输入顺序**回填
+
+| 观测 | 结果 |
+| --- | --- |
+| 3 条 prompt，`max_tokens` 分别 3/1/2 | 结果顺序与 prompt 顺序一致（`prompt_token_ids` 逐条对上），`token_ids` 长度 `[3,1,2]`、`reason` 全 `"length"`、进度条 `update=3` |
+| `SamplingParams` 列表长度不匹配 | `ValueError: number of prompts (2) and sampling_params (1) must match` |
+| 单个 `SamplingParams` | 被复制成 `[params] * len(prompts)` |
+
+完成顺序与输入顺序无关（`results` 是按 `seq_id` 存的字典），返回值通过 `order`（准入时的 `seq_id` 列表）重排；
+少一条就会在列表推导处 `KeyError`，所以「所有序列都以某种方式结束」是这条路径的隐含前提。
+
+#### E. `trace` 钩子：正数=prefill token、负数=decode token
+
+| 观测 | 结果 |
+| --- | --- |
+| `max_tokens=2` 的一次生成 | 2 条记录：`{is_prefill:true, n_seqs:1, n_tokens:4, schedule_ms/forward_ms/postprocess_ms/step_ms 均 ≥0}`、`{is_prefill:false, n_seqs:1, n_tokens:-1}` |
+| `trace=None` | 正常生成，无记录 |
+| 进度条 postfix | 键为 `Prefill`/`Decode`，值为 `"<int>tok/s"`；prefill 步后 `Decode` 仍是 `"0tok/s"` |
+
+`step()` 里 `num_tokens = sum(num_scheduled_tokens) if is_prefill else -len(seqs)`，
+所以 decode 步的「token 数」是负的序列数——`generate` 正是靠符号把同一变量拆成 prefill/decode 两个吞吐。
+
+#### F. 步内失败清场、`abort_request` 与输出对象
+
+| 观测 | 结果 |
+| --- | --- |
+| runner 在第 2 次调用抛 `RuntimeError` | 异常照原样抛出；`waiting=[]`、`running=[]`、`free=16`、`usage=0.0`、进度条 `closed=True` |
+| 失败后再生成 | 正常完成（`text="FF"`、`token_ids=[5,5]`、`free=16`） |
+| `abort_request(seq_id)`（序列在 waiting） | 从 waiting 摘掉、`status=FINISHED`、`finish_reason="abort"`、`is_finished()` 变 False（另一条还在 waiting） |
+| `abort_request(999999)` | 不抛（两层循环都找不到就静默返回） |
+| 输出对象默认值 | `CompletionOutput(index=0, text="", token_ids=[], delta="", finish_reason=None)`；`UsageInfo` 三个 0；`RequestOutput.usage` 默认 `None`；`StepOutput` 字段 `seq/token_id/finished/finish_reason` |
+
+失败清场遍历的是 `scheduler.waiting + scheduler.running` 的**全部**内容（不只是这一批的 `admitted`），
+因为步循环可能已经让序列进出过 running；清完再 `raise`，保证下一次 `generate()` 从干净状态起跑。
+`CompletionOutput.delta` 是给流式用的「本步新增文本」，离线 `generate` 从不写它（恒为 `""`）。
+
+#### 本轮发现
+
+1. 长度闸门是 `>=`：prompt 占满 `max_model_len` 时直接拒绝，而不是留给调度器去抢占/死锁。
+2. 词表闸门取 `min(表行数, len(tokenizer))`：落在两者之间的 id 能嵌入但 decod 成空串，属于静默数据丢失。
+3. 词表闸门只看 `min(prompt)`/`max(prompt)` 两个极值——合法域是连续区间，两个端点足够精确。
+4. 非整数 token 在 `Sequence.__init__` 就被挡（`ValueError: … is not an integer`），早于任何块分配。
+5. `tokenizer.encode` 只在 prompt 是 `str` 时调用；`list[int]` 原样使用。
+6. 成批准入全或无：`except BaseException` 里逐条 `scheduler.abort`，坏 batch 不留孤儿。
+7. 准入回滚不 `pbar.close()`，而步循环的失败路径会关——同一个函数里两条清理路径不一致（观测到 `bars_closed=False`）。
+8. stop 串由引擎层判定：命中后主动 `abort`，把调度器的「还能继续」改写成 `finished=True`/`"stop"`，省掉后续 decode。
+9. stop 串命中的那一步 `StepOutput.finished` 可能是 `False`（调度器视角），结果里的 `reason` 却已经是 `"stop"`。
+10. 结果 `reason` 优先级：stop 串 > 调度器原因 > 兜底 `"stop"`；与 `max_tokens` 同步命中时覆盖率后者。
+11. `text` 剪掉 stop 串、`token_ids` 保留命中 token，两者口径不同（`text=""` 而 `token_ids=[25]`）。
+12. 结果按输入顺序回填（`order` 里的 `seq_id`），与完成先后无关；`pbar.update(1)` 每条结束的序列加一。
+13. `step()` 的 token 计数带符号：prefill 正、decode 负（`-len(seqs)`），`generate` 靠符号分流两个吞吐。
+14. 步内任何异常都会把 `waiting+running` 全部 abort 后原样抛出，下一次 `generate()` 仍可用。
+15. `abort_request` 对不存在的 `seq_id` 静默成功；`abort` 对已结束序列也安全。
+16. `CompletionOutput.delta` 离线路径恒为空串，流式才有意义。
+
+#### caveats
+
+- 引擎是 `object.__new__` 拼出来的：没有 `Config`/`AutoConfig` 解析、没有真实 tokenizer 词表、没有
+  `ModelRunner`（张量并行、CUDA graph、KV 写入全未覆盖），`model_runner.call("run", ...)` 由桩按预设 token 流回填；
+- `add_request` 的 `token_id_upper_bound` 只用假 tokenizer 的 `len()` 验证，真实 Qwen3 分词器的 151669/151936 数值未跑；
+- `tqdm` 被替换成记录桩，只验证 postfix 键与值形态，未验证真实进度条渲染；
+- stop 串的剪裁细节来自 `IncrementalDetokenizer`（§7.282 已单独测过），本轮只观察 `generate` 层的组合行为；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
