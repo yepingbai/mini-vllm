@@ -18206,8 +18206,41 @@ caveats:
   正整数），本轮的 0/-1 是直接调 `BlockManager` 的构造；
 - `tests/test_block_manager_double_alloc_guard.py` 只有 `__pycache__` 里的
   `.pyc`、没有源文件，本轮没有把它当既有覆盖引用；
-- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，
-  `perf_index` 不适用。
+- release-safety 文档记录，未跑门禁、未改推理代码（只附带修了一处发布工具缺陷，
+  见下）；本轮无 perf 变量，`perf_index` 不适用。
+
+#### 附带修复：`mask_volatile` 先替换分支名会吃掉上一个提交的 subject
+
+上面那张 caveat 原本写的是"未改代码"，改的原因是这一轮的全量套件第一次跑出
+6 个红：`tests/test_prelease_check.py` 里 6 个 provenance 用例全部报
+`stale: benchmarks/results/dashboard/index.html`，而 `prelease_publish.py --check`
+在干净树上也报同一条 stale。
+
+定位：把新渲染的 `index.html` 与仓里那份做逐字符 diff，差异只有 KPI 卡片
+"当前 <branch>" 的 note 一处。渲染器把 subject 截到 46 字符
+（`make_dashboard.py:1008` 的 `[:46]`），所以那一格写的是
+`release: cycle 144718 prerelease snapshot (§7.` —— 而 `dashboard.json` 里记的是
+完整 subject。`mask_volatile`（`prelease_publish.py:169-200`）按 provenance
+逐条替换："当前提交"那条先把 `prerelease` 全局替成 `<BRANCH>`，等轮到
+"仓里记的那条"时，它的截断 subject 里已经不含 `prerelease` 了，
+`subject[:46]` 匹配不上，于是这一格被判定成内容差异。
+
+这不是这一轮引入的：只要"上一个提交的 subject 里含分支名"就必现——而每个发布
+提交的 subject 都是 `release: cycle <id> prerelease snapshot (§7.NNN ...)`，
+所以从本轮起每一轮都会红。之前一直是绿的，是因为更早的发布提交 subject 写作
+`publish cycle 142151 (§7.274 ...)`，不含分支名，恰好绕过了这个顺序问题。
+
+修法：`mask_volatile` 改成三段式——先把**所有** provenance 的 subject 形态
+（原文、截断、HTML 转义两种）替换掉，再统一替 sha，最后统一替分支名。
+subject 是最长的形态，先替它才不会被更短的分支名切断。回归用例
+`tests/test_prelease_check.py::test_mask_volatile_blanks_a_committed_subject_naming_the_branch`
+用 `144718`/`151356` 两个真实 subject 复现：当前那条的 branch 与上一条 subject
+里的 `prerelease` 同名，旧实现下断言失败、新实现下 `masked.count("<SUBJECT>") == 1`。
+
+影响面只有发布/自检工具（`scripts/prelease_publish.py` 的 `mask_volatile`）：
+它不参与推理路径，不改任何 `mini_vllm/` 模块，也不改变 `--check` 判"真 stale"
+的能力——真正的内容差异仍然会被抓出来（`test_a_drifted_dashboard_is_reported_stale`
+等 5 个用例一起复跑通过）。全量套件修复后是 4491 passed（比上轮多 1 个新用例）。
 
 ### 7.276 请求 schema 与采样参数构建：pydantic 的约束面、`or` 短路与 `ChatMessage.text()` 的类型缝
 
@@ -18426,5 +18459,38 @@ caveats:
 - `ChatMessage.text()` 的 `TypeError` 是否真的变成 500 取决于路由层的
   `except Exception` 形状（`api_server.py` 有 typed error envelope），本轮只到
   函数边界；
-- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，
-  `perf_index` 不适用。
+- release-safety 文档记录，未跑门禁、未改推理代码（只附带修了一处发布工具缺陷，
+  见下）；本轮无 perf 变量，`perf_index` 不适用。
+
+#### 附带修复：`mask_volatile` 先替换分支名会吃掉上一个提交的 subject
+
+上面那张 caveat 原本写的是"未改代码"，改的原因是这一轮的全量套件第一次跑出
+6 个红：`tests/test_prelease_check.py` 里 6 个 provenance 用例全部报
+`stale: benchmarks/results/dashboard/index.html`，而 `prelease_publish.py --check`
+在干净树上也报同一条 stale。
+
+定位：把新渲染的 `index.html` 与仓里那份做逐字符 diff，差异只有 KPI 卡片
+"当前 <branch>" 的 note 一处。渲染器把 subject 截到 46 字符
+（`make_dashboard.py:1008` 的 `[:46]`），所以那一格写的是
+`release: cycle 144718 prerelease snapshot (§7.` —— 而 `dashboard.json` 里记的是
+完整 subject。`mask_volatile`（`prelease_publish.py:169-200`）按 provenance
+逐条替换："当前提交"那条先把 `prerelease` 全局替成 `<BRANCH>`，等轮到
+"仓里记的那条"时，它的截断 subject 里已经不含 `prerelease` 了，
+`subject[:46]` 匹配不上，于是这一格被判定成内容差异。
+
+这不是这一轮引入的：只要"上一个提交的 subject 里含分支名"就必现——而每个发布
+提交的 subject 都是 `release: cycle <id> prerelease snapshot (§7.NNN ...)`，
+所以从本轮起每一轮都会红。之前一直是绿的，是因为更早的发布提交 subject 写作
+`publish cycle 142151 (§7.274 ...)`，不含分支名，恰好绕过了这个顺序问题。
+
+修法：`mask_volatile` 改成三段式——先把**所有** provenance 的 subject 形态
+（原文、截断、HTML 转义两种）替换掉，再统一替 sha，最后统一替分支名。
+subject 是最长的形态，先替它才不会被更短的分支名切断。回归用例
+`tests/test_prelease_check.py::test_mask_volatile_blanks_a_committed_subject_naming_the_branch`
+用 `144718`/`151356` 两个真实 subject 复现：当前那条的 branch 与上一条 subject
+里的 `prerelease` 同名，旧实现下断言失败、新实现下 `masked.count("<SUBJECT>") == 1`。
+
+影响面只有发布/自检工具（`scripts/prelease_publish.py` 的 `mask_volatile`）：
+它不参与推理路径，不改任何 `mini_vllm/` 模块，也不改变 `--check` 判"真 stale"
+的能力——真正的内容差异仍然会被抓出来（`test_a_drifted_dashboard_is_reported_stale`
+等 5 个用例一起复跑通过）。全量套件修复后是 4491 passed（比上轮多 1 个新用例）。

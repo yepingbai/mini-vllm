@@ -96,6 +96,30 @@ def test_mask_volatile_blanks_the_html_escaped_provenance_header():
     assert "deadbeef" not in masked
 
 
+def test_mask_volatile_blanks_a_committed_subject_naming_the_branch():
+    # The dashboard records the commit that was HEAD when it was published, so a
+    # committed subject can itself name the branch ("release: cycle 144718
+    # prerelease snapshot ...").  Replacing the current provenance's branch
+    # before trying that older subject rewrote it into "<BRANCH>" and left its
+    # truncated form unmatchable, so --check called a fresh dashboard stale on
+    # every tree whose previous commit subject names the branch.
+    old = "release: cycle 144718 prerelease snapshot (§7.275 BlockManager ledger)"
+    new = "release: cycle 151356 prerelease snapshot (§7.276 request schema ledger)"
+    html = (
+        '<div class="kpi-value">047b0179</div>'
+        f'<div class="kpi-note">{old[: pp._SUBJECT_WIDTH]}</div>'
+        '<span class="badge">prerelease @ 047b0179</span>'
+    )
+    masked = pp.mask_volatile(
+        html, [("prerelease", "56313b30", new), ("prerelease", "047b0179", old)]
+    )
+
+    assert old[: pp._SUBJECT_WIDTH] not in masked
+    assert "prerelease" not in masked
+    assert "047b0179" not in masked
+    assert masked.count("<SUBJECT>") == 1
+
+
 def test_fresh_dashboard_is_not_reported_stale(dashboard_copy):
     # The committed artifacts are exactly what the ledger's render produces, so
     # only the (masked) provenance header may differ.

@@ -180,7 +180,9 @@ def mask_volatile(text: str, provenances: list[tuple[str, str, str]]) -> str:
     Only values that the renderer copies verbatim from git are replaced, so a
     genuine content difference still shows up.
     """
+    subject_forms = []
     for branch, sha, subject in provenances:
+        forms = set()
         if subject:
             # The HTML renderer escapes the header, so a subject containing
             # ``"``/``&``/``<``/``>`` appears as ``&quot;``/``&amp;``/... in
@@ -191,11 +193,23 @@ def mask_volatile(text: str, provenances: list[tuple[str, str, str]]) -> str:
             for form in list(forms):
                 forms.add(html.escape(form))
                 forms.add(html.escape(form, quote=False))
-            for form in forms:
-                if form:
-                    text = text.replace(form, "<SUBJECT>")
+        subject_forms.append(forms)
+
+    # Every subject goes first, for every provenance: a committed subject can
+    # itself contain a later provenance's branch name (the dashboard records the
+    # commit that was HEAD at publish time, e.g. ``release: cycle 144718
+    # prerelease snapshot ...``).  Replacing the branch mid-loop rewrote that
+    # older subject into ``<BRANCH>`` before its own form was tried, so the
+    # truncated subject stayed in place and --check called a fresh dashboard
+    # stale on every tree whose previous commit subject names the branch.
+    for forms in subject_forms:
+        for form in forms:
+            if form:
+                text = text.replace(form, "<SUBJECT>")
+    for _, sha, _ in provenances:
         if sha:
             text = text.replace(sha, "<SHA>")
+    for branch, _, _ in provenances:
         if branch:
             text = text.replace(branch, "<BRANCH>")
     return _TS_RE.sub("<TIMESTAMP>", text)

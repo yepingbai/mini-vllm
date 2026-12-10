@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-10T15:15:50+0800",
+ "generated_at": "2026-12-10T16:07:46+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "047b0179",
-  "head_subject": "release: cycle 144718 prerelease snapshot (§7.275 BlockManager ledger)"
+  "head_sha": "1385ae80",
+  "head_subject": "release: cycle 151356 prerelease snapshot (§7.276 request schema ledger)"
  },
  "summary": {
   "cycles": 1106,
