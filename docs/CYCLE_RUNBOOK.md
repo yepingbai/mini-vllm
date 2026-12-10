@@ -20830,3 +20830,147 @@ step」在探针里是可复现的事实：memo 不是被清空的，是被连�
 - `parallel` 的 `world_size>1` 分支（真正碰 `torch.distributed`）未被触发；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/222802/context/context_probe.py`、`context_probe.json`（32 条观测）。
+
+### 7.293 `layers/activation.py` + `layers/embed_head.py`：SwiGLU 门的静默广播，与词表分片的两条算术契约
+
+这两个模块一共 96 行（`activation.py` 19 行、`embed_head.py` 77 行），是 `models/qwen3.py` 里唯一被直接实例化
+的三个层（`SiluAndMul`、`VocabParallelEmbedding`、`ParallelLMHead`）。它们都不接收 metadata 参数，几何信息
+全部来自模块全局上下文与 `parallel` 的 rank/size，因此本轮要钉的是**形状契约**与**分片算术**：门控在什么
+形状下会静默广播、词表分片靠哪两个等式成立、tp>1 的 embedding 到底接受什么形状的 token id。探针
+`layers_probe.py` 给出 36 条观测，不载权重、不建模型，tp>1 分支用记录型 `dist` 桩替换（真进程组需要
+`init_process_group`）。
+
+#### A. `SiluAndMul`：只切最后一维，任意前导维都接受
+
+| 输入形状 | 输出形状 | 与手写公式 `silu(x[..., :d]) * x[..., d:]` 一致 |
+| --- | --- | --- |
+| `(2, 4)` | `(2, 2)` | 是 |
+| `(2, 3, 6)` | `(2, 3, 3)` | 是 |
+| `(8,)` | `(4,)` | 是 |
+| `(0, 4)` | `(0, 2)` | 是（空批不炸） |
+| `(1, 2, 2, 4)` | `(1, 2, 2, 2)` | 是（4 维透传） |
+
+`torch.equal(act(x), manual)` 在 `(3, 8)` 上**逐位相等**，说明实现就是两条语句、没有额外的 cast 或缩放：
+`x, y = torch.chunk(x, 2, -1)` 之后 `silu(x) * y`，前半是门、后半是值。
+
+#### B. dtype、device、非连续、以及「奇数维会静默广播」
+
+| 观测 | 结果 |
+| --- | --- |
+| `float32` / `bfloat16` | 输出 dtype 分别是 `float32` / `bfloat16`，形状 `(2, 2)`；无内部提升 |
+| device | `cpu`（层里不写死设备，跟着输入走） |
+| 非连续输入 `torch.randn(8, 8)[:, ::2]` | `is_contiguous()=False`，输出 `(8, 2)`，值与手写公式 `allclose` |
+| 最后一维 `3` | `torch.chunk(3, 2)` 切成 `(1, 2)` 与 `(1, 1)`，乘法**广播**成功，输出 `(1, 2)`，值 `[2.193…, 5.285…]` |
+| 最后一维 `5` | `RuntimeError: The size of tensor a (3) must match the size of tensor b (2) at non-singleton dimension 1` |
+
+奇数维的两种结局不一样，这是本轮最值得记的一条：切出 `(2, 1)` 时 PyTorch 沿最后一维广播，门控会拿**一个**
+值去乘两列，静默产出形状正确、语义错误的结果；切出 `(3, 2)` 时才因为两半不相等而报错。也就是说「维度必须是
+偶数」这条约束**没有被断言**，而是靠调用方（`qwen3.py` 的 `intermediate_size` 恒为偶数）保证。
+
+#### C. import 期别名与 compile 状态：两条快路径都在模块加载时冻结
+
+| 观测 | 结果 |
+| --- | --- |
+| 把 `torch.chunk`、`F.silu` 换成抛 `AssertionError` 的桩之后再调 `forward` | 仍返回 `(2, 2)`，两个桩都没被调用 |
+| `SiluAndMul.forward.__name__` | `forward`（未被 dynamo 包装） |
+| `hasattr(SiluAndMul.forward, "_torchdynamo_orig_callable")` | `False` |
+| `compile_enabled()` | `False`（无 CUDA，`MINI_VLLM_COMPILE` 未设） |
+| 参数/缓冲 | `parameters()` 与 `buffers()` 的元素和都是 `0` |
+
+`_chunk = torch.chunk` / `_silu = F.silu` 是模块级赋值，所以 monkeypatch `torch.chunk` 影响不到已经 import
+的层——这既是「快路径稳定」的好处，也是「测试里换实现」这类手法在这里必然失效的原因。`@maybe_compile` 在
+关闭时返回原函数，`forward` 上没有任何 torch.compile 痕迹。
+
+#### D. `VocabParallelEmbedding` 在 tp=1：就是一张全表
+
+| 观测 | 结果 |
+| --- | --- |
+| `VocabParallelEmbedding(100, 8)` | `weight (100, 8)`、`num_embeddings=100`、`num_embeddings_per_partition=100`、`[vocab_start_idx, vocab_end_idx]=[0, 100]`、`tp_size=1` |
+| loader 挂载 | `emb.weight.weight_loader is emb.weight_loader` 为 `False`——每次属性访问都生成新的绑定方法对象，真正挂到 `Parameter` 上的是 `__init__` 里那一个绑定方法（`__func__` 与模块方法相同） |
+| `weight_loader(param, table)` 后 | `torch.equal(emb.weight.data, table)` 为 `True`（窄切 `[0:100]` 即全表） |
+| 前向 `ids=[[1,2],[3,4]]` | 输出 `(2, 2, 8)`，与 `F.embedding(ids, emb.weight)` **逐位相等** |
+
+tp=1 时 forward 走的是「不做 mask、不做 all_reduce」的直通分支，因此三维 id 也照常工作（见 F 节的对比）。
+
+#### E. loader 的错误面：三条等式，三条不同的话术
+
+| 传入 | 结果 |
+| --- | --- |
+| 101 行（多一行） | `ValueError: embedding table mismatch: the checkpoint has 101 rows but the model declares num_embeddings=100; the vocabulary must agree exactly, because slicing a longer table would silently drop token ids and a shorter one cannot fill the table` |
+| 99 行（少一行） | 同上句式，`99 rows` |
+| 标量张量 | `ValueError: … the checkpoint has 0 rows …`（`shape[0]` 取不到，报 0 而不是崩溃） |
+| `num_embeddings=101, tp=2` | `AssertionError: num_embeddings % tp_size != 0`（构造期就拒绝，不等 loader） |
+| tp=2 且传 101 行 | 消息变成 `… num_embeddings=100 (per-partition 50, tp=2); …`，即错误里同时给出全局词表与每卡分片 |
+
+这三条等式是：`rows == num_embeddings`（loader 断言）、`num_embeddings % tp_size == 0`（构造断言）、
+`shard_size == num_embeddings // tp_size`（窄切宽度）。第三条没有独立断言，由前两条推出。
+
+#### F. tp=2 的 embedding：只接受**扁平** token id，每步一次 `all_reduce`
+
+| 观测 | 结果 |
+| --- | --- |
+| rank 1 的分片 | `tp_rank=1`、`[50, 100]`、`weight (50, 8)`、`per_partition=50` |
+| loader 后 | `torch.equal(weight, table[50:])` 为 `True` |
+| 前向 `ids=[60, 70]`（本卡区间内） | 输出 `(2, 8)`，与 `table[[60, 70]]` 逐位相等；`calls=[("all_reduce", [2, 8])]` |
+| 前向 `ids=[10]`（对端区间） | 本卡先返回**全零** `(1, 8)`，再由 `all_reduce` 补齐；`calls=[("all_reduce", [1, 8])]` |
+| 前向 `ids=[[10, 60]]`（2 维） | `RuntimeError: The size of tensor a (2) must match the size of tensor b (8) at non-singleton dimension 2` |
+| 前向 `ids=[[[10, 60]]]`（3 维） | `RuntimeError: … at non-singleton dimension 3` |
+| 每次前向的通信次数 | `1`（`all_reduce`，在本地查表之后） |
+
+原因在 `forward` 的 `mask.unsqueeze(1)`：它假设 id 是 `(num_tokens,)`，`mask` 变成 `(N, 1)` 才能和
+`(N, hidden)` 对齐。2 维 id 时 `mask.unsqueeze(1)` 得到 `(1, 1, 2)`，最后一维撞上 `hidden=8` 直接报错。
+这**不是**缺陷：`model_runner` 喂进来的就是扁平 token id（prefill 把整批 token 首尾相接成一维），所以
+「tp>1 分支只支持扁平 id」是与引擎布局一致的隐式契约，只是没有写成断言，也没有文档。
+
+#### G. `ParallelLMHead`：prefill 只算每条序列的最后一个 token，tp>1 在 rank 0 拼列
+
+| 观测 | 结果 |
+| --- | --- |
+| `bias=True` | `AssertionError: LM head bias is not supported` |
+| tp=1 prefill，`cu_seqlens_q=[0,3,7]`、hidden 7 行 | 输出 `(2, 100)`；与 `F.linear(hidden[[2, 6]], W)` `allclose`；与整批 `F.linear(hidden, W)[[2,6]]` **不**逐位相等（微批面板路径的浮点顺序不同） |
+| tp=1 prefill 单序列，`cu_seqlens_q=[0,5]` | 输出 `(1, 100)`，等于 `F.linear(hidden[4:5], W)` |
+| tp=1 decode，`context_lens=[1]*7` | 输出 `(7, 100)`，与整批 `F.linear(hidden, W)` `allclose`（7 行 ≤ `_BMM_PANELS=8`，走面板路径） |
+| 无上下文（`reset_context()` 后直接调） | 输出 `(7, 100)`——默认 `is_prefill=False`，按 decode 全行出 logits |
+| tp=2 prefill，rank 0 | 输出 `(2, 100)`，`calls=[("gather", [2, 50], True)]`（带 `gather_list`） |
+| tp=2 decode，rank 0 | 输出 `(7, 100)`，`calls[-1]=("gather", [7, 50], True)` |
+| tp=2 rank 1 | 返回 `None`（只有 rank 0 持有拼好的 logits） |
+
+prefill 的取行公式是 `cu_seqlens_q[1:] - 1`：对 `[0,3,7]` 取第 2、6 行，正是两条序列的末 token。tp>1 时每卡
+先算自己的 50 列，再 `dist.gather` 到 rank 0 用 `torch.cat(..., -1)` 拼回 100 列；因此除 rank 0 之外所有 rank
+都拿到 `None`，下游采样只在 rank 0 进行。
+
+#### 本轮发现
+
+1. `SiluAndMul` 只对最后一维做二分，前导维任意（含 0 与 4 维），空批不报错。
+2. 输出与手写公式 `silu(x[..., :d]) * x[..., d:]` 在 `(3, 8)` 上逐位相等，实现无隐藏缩放。
+3. dtype 原样透传（`float32`/`bfloat16` 都不提升），device 跟随输入。
+4. 非连续输入可以正常切分与相乘，输出形状正确、值一致（输出本身不保证连续）。
+5. 最后一维为奇数时**不一定报错**：切成 `(2, 1)` 会沿最后一维广播，静默给出「形状正确、语义错误」的结果。
+6. 只有两半宽度不等（如 5 → 3/2）时才会 `RuntimeError`，「必须偶数」没有任何显式断言。
+7. `_chunk`/`_silu` 在 import 期绑定：替换 `torch.chunk`/`F.silu` 不会影响已加载的层。
+8. `@maybe_compile` 在 CPU 上返回原函数，`forward` 上没有 dynamo 包装痕迹（`_torchdynamo_orig_callable` 不存在）。
+9. `SiluAndMul` 无参数、无缓冲，是纯函数式模块。
+10. `VocabParallelEmbedding` 在 tp=1 时 `[start, end]=[0, num_embeddings]`，前向退化为一次 `F.embedding`。
+11. `weight.weight_loader` 是挂在 `Parameter` 上的绑定方法；`is` 比较为 `False` 只是因为每次取属性都新建绑定对象。
+12. loader 的 `rows == num_embeddings` 断言给出完整因果说明（多切会丢 id、少切填不满），且标量输入报 `0 rows` 而非崩溃。
+13. `num_embeddings % tp_size != 0` 在构造期就 `AssertionError`，失败点早于任何权重加载。
+14. tp>1 的 mismatch 消息额外带 `(per-partition 50, tp=2)`，把全局词表与分片宽度一起打印。
+15. tp=2 的分片是连续块：rank 1 得到 `table[50:]`，不是交错采样。
+16. tp>1 的 embedding 前向**只接受一维 id**；二维/三维 id 会在 `mask.unsqueeze(1)` 处按 `hidden` 维报 shape 错误。
+17. 对端区间的 id 在本卡先得到全零，再由一次 `all_reduce` 补齐；每次前向恒一次集合通信。
+18. `ParallelLMHead` 拒绝 `bias`，prefill 只对 `cu_seqlens_q[1:]-1` 这些行算 logits。
+19. prefill 的取行结果与「先整批算再抽行」只是 `allclose` 而非逐位相等，微批面板路径的浮点顺序可见。
+20. decode 全行出 logits，且无上下文时默认按 decode 处理（不会误走 prefill 分支）。
+21. tp>1 的 head 在 rank 0 用 `gather` + `cat(-1)` 拼列，其余 rank 返回 `None`。
+
+#### caveats
+
+- 探针只用随机小张量，没有真实 checkpoint、没有真实模型前向，也没有验证分片权重与真实 Qwen3-0.6B 词表（151936 行）的对应关系；
+- tp>1 的 `dist` 是记录型桩：`all_reduce` 原样返回、`gather` 往 `gather_list` 里填带 `+1000*i` 偏移的副本，因此**通信次数与张量形状**可信，**真实的列顺序与跨卡数值正确性**未被验证；
+- `activation.first_half_is_gate` 一条不具区分力（两种朝向都得到 0），门控朝向的证据来自 `matches_formula` 的逐位相等；
+- `lm_head.decode_micro_batch_panels` 的第二项是探针里写死的 `True`，真正测到的只有 `7 <= _BMM_PANELS`；面板路径的数值保真由 `lm_head.decode_all_rows` 的 `allclose` 覆盖；
+- 奇数维只测了 `3` 与 `5` 两个取值，未穷举「切出的两半恰好等宽」的更大奇数（不存在）与广播在更高维下的表现；
+- 未测 `weight_loader` 与 `utils/loader.py` 的对接路径（本轮只直接调用参数上的 loader）；
+- 未触发真实 `torch.distributed`，`world_size>1` 的进程组建立过程不在本轮范围；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/225150/layers/layers_probe.py`、`layers_probe.json`（36 条观测）。
