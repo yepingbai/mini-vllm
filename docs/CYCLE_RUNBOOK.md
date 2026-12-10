@@ -15994,3 +15994,100 @@ caveats:
 - 没有量 block table 的"洞"（如 `[0,-1,2]`）——`prepare_block_tables` 只会尾部填充，中间有洞说明上游有 bug；
 - 没有直接计时，C 表的读放大是从 gather 形状算出来的，不是 wall-clock；
 - 本轮是 release-safety 文档记录，未跑门禁、未改代码。
+
+### 7.262 增量反分词在真实字节级 BPE 上逐字节等价：5/5 文本（含 CJK/emoji/混合）流式拼回与一次性 decode 相同、0 个 U+FFFD 泄漏；跨 token 的 4 字节字符（"𠀀" = 3 个 token，单体 decode 全是 U+FFFD）也能逐字节重建；stop 字符串在 update 阶段就冻结；唯一窄口是 min_tokens 未达成而提前结束时，finalize 的截断撤回不了已经发出去的文本
+
+§7.256 量的是异步门面把 delta 送出去，§7.260 量的是 HTTP 层怎么组装帧，中间那个真正决定"客户端看到什么字"的
+`IncrementalDetokenizer` 一直没单独量过。它的难点全在边界上：一个汉字的 UTF-8 字节可能被 BPE 切成多个 token，
+每个 token 单独 decode 都是 `U+FFFD`；stop 字符串可能横跨两个 token；`min_tokens` 又要求"窗口内出现的 stop 不算数"。
+本轮只用 tokenizer + 这个类，不加模型：把 token 一个个喂给 `update()`，把 delta 串起来，再和一次性
+`tokenizer.decode(ids)` 逐字节比。tokenizer 是 Qwen3-0.6B 的 fast 字节级 BPE。
+
+| A. 流式拼回 vs 一次性 decode（无 stop） | token 数 | 字符数 | 完全相等 | 流里 U+FFFD | 空 delta | 单帧最大字符 |
+| --- | --- | --- | --- | --- | --- | --- |
+| ASCII 句子 | 10 | 44 | 是 | 0 | 0 | 6 |
+| 中英混排（"分页 KV 缓存…"） | 22 | 33 | 是 | 0 | **1** | 6 |
+| emoji + 中文（"🙂🙃 … 你好，世界！"） | 13 | 29 | 是 | 0 | 0 | 6 |
+| 制表符/换行/重音（"a  b\t\tc\n\n…"） | 17 | 27 | 是 | 0 | **1** | 6 |
+| 多空格（"  leading and   multiple   spaces  "） | 8 | 35 | 是 | 0 | 0 | 9 |
+
+| B. UTF-8 被切成多个 token 的字符 | token 序列 | 每个 token 单体 decode | 流式结果 | 流里 U+FFFD | 空 delta |
+| --- | --- | --- | --- | --- | --- |
+| "𠀀"（U+20000，4 字节） | `[172, 63219, 222]` | `�` / `��` / `�` | **"𠀀"** | 0 | 2 |
+| "🧋"（U+1F9CB） | `[123908, 233]` | `�` / `�` | **"🧋"** | 0 | 1 |
+| "󠄀"（U+E0100） | `[175, 254, 226, 222]` | 4 个 `�` | **"󠄀"** | 0 | 3 |
+
+| C. stop 字符串（流式文本 / 是否泄漏 / 冻结标志） | 请求文本 | 流式输出 | stop 泄漏 | `finished_by_stop` | final delta |
+| --- | --- | --- | --- | --- | --- |
+| stop=`###` | `The answer is 42### trailing junk` | `The answer is 42` | 否 | True | `""` |
+| stop=`42###`（跨 token） | 同上 | `The answer is ` | 否 | True | `""` |
+| stop=`\n\n` | `line one\n\nline two` | `line one` | 否 | True | `""` |
+| stop=`####`（长度 4） | `x####y` | `x` | 否 | True | — |
+
+| D. `min_tokens` 的两种命运 | 请求 | 结果 |
+| --- | --- | --- |
+| 窗口后还有合法 stop（`min_tokens=6`） | `ab##cd##efgh##ij`（8 token） | 切在**第二个** `##` → `ab##cd##efgh`，`finished_by_stop=True` |
+| 窗口永远没到（`min_tokens=99`，length 结束） | `ab##cd##ef`（5 token） | 流式已发 `ab##cd##e`（含 `##`），finalize 返回 `""`，**截断撤不回来** |
+
+| E. `stop_token_ids` 按 reason 门控（`hello ###`，最后一个是 stop id） | 流式 delta | final | 最终文本 | 裁掉 stop 文本 |
+| --- | --- | --- | --- | --- |
+| `reason="stop"` | `["hello", " ", ""]` | `""` | `hello ` | 是 |
+| `reason="length"` | `["hello", " ", ""]` | `"###"` | `hello ###` | **否**（该 token 是普通内容） |
+| `reason=None`（legacy） | 同上 | `""` | `hello ` | 是 |
+
+| F. `skip_special_tokens`（`done` + EOS） | 开关 | 流式文本 | 一次性 decode | 相等 |
+| --- | --- | --- | --- | --- |
+| 默认 | True | `done` | `done` | 是 |
+| 关掉 | False | `done<|im_end|>` | `done<|im_end|>` | 是 |
+
+**第一条：增量拼回与一次性 decode 逐字节等价。** A 表 5/5 完全相等，长度从 27 到 44 字符都对上；
+`_emit` 的"客户端已看到的前缀被 tokenizer 改写"回退分支（`_emit` 里 `text.startswith(self.emitted)` 的 else）
+一次都没触发——在这一组正常文本上，增量缓冲始终是最终文本的前缀。空 delta 只出现在
+"这一步还没凑出一个完整字符"的 token 上（CJK 1 次、混合 1 次、4 字节字符 2–4 次），不是丢字。
+
+**第二条：跨 token 的多字节字符是两道防线的合力。** B 表：`"𠀀"` 被 Qwen3 切成 3 个 token，每个 token 单独
+`decode` 都是 `U+FFFD`，但流式输出 0 个 `U+FFFD`、拼回正好是 `"𠀀"`；`"🧋"`（2 token）、`"󠄀"`（4 token）同样。
+机制是 `_commit` 在 `not final and text.endswith("\ufffd")` 时直接返回（推迟提交，`detokenizer.py:238-241`），
+加上 `_safe_prefix` 对缓冲尾部 `rstrip("\ufffd")`（`:203-212`）——前者防"提交半个字符"，后者防"已提交缓冲里
+的尾部半个字符被算进可发长度"。少了任何一道，客户端都会看到 `�`。
+
+**第三条：stop 字符串在 `update` 阶段就冻结，不靠 finalize 兜底。** C 表三种 stop（含跨 token 的
+`42###`、纯换行的 `\n\n`）流式文本都恰好是 stop 之前的全部内容，`finished_by_stop=True`、`finalize` 的
+delta 为空。也就是说 normal 路径下 stop 的"扣住"由每步的 `_first_stop` + `_holdback` 完成，
+finalize 只是补最后一刀；`_holdback = max(len(stop))-1` 保证最坏情况下最多扣 3 个字符（长度 4 的 stop），
+代价是最后一个字符最多晚一步发出。
+
+**第四条：`min_tokens` 的 floor 语义是"从 floor 起找最早匹配"，不是"过滤掉窗口内的匹配"。**
+D 表第一行：`ab##cd##efgh##ij`、`min_tokens=6`，窗口内（token 6 之前）那个 `##` 不切，窗口后的
+第二个 `##` 切成 `ab##cd##efgh`。这条正是 `_floor` 注释里说的差别——若实现成"先在全文找最早匹配、
+发现它在窗口内就拒绝"，这个请求会**永远不停**；现在它停在第一个合法位置。
+
+**第五条：`min_tokens` 没达成而提前结束时，finalize 的截断撤不回已发出的文本。**
+D 表第二行：`min_tokens=99`、只有 5 个 token，`##` 出现在第 3 个字符。流式阶段 `_floor` 返回
+`len(text)`（整个文本都受保护），所以 `_first_stop` 找不到匹配、`_safe_prefix` 每步只扣 1 个字符，
+客户端已经收到 `ab##cd##e`。finalize 按"没到 min_tokens → floor=0 走 legacy 截断"算出 `ab`，
+但 `_emit` 只能把 `emitted` 改短、无法撤回已发送的字符，于是返回的 final delta 是 `""`，
+客户端手里的文本仍是 `ab##cd##e`——**含 stop 字符串**。这是 stream/final 不一致的一个窄口：
+只在 `min_tokens` 未达成且请求因 length/max_model_len 提前结束时出现（正常 stop 结束不会走到这里）。
+
+**第六条：`stop_token_ids` 的裁剪按 reason 门控，且 update 阶段会临时扣住末尾那个 id。**
+E 表：`reason="stop"` 裁掉 `###`、`reason="length"` 保留（同一个 id 在长度结束时是普通内容）、
+`reason=None` 按 legacy 裁。三次的流式 delta 都是 `["hello", " ", ""]`——最后一个空串就是
+`update` 里 `pending = token_ids[:-1]` 把末尾 stop id 扣住的结果；length 结束由 finalize 补发 `"###"`，
+所以"扣一个 token"不会丢字，只延迟一步。这与 §7.247 量的 abort/长度路径是同一条设计。
+
+**第七条：`skip_special_tokens` 只影响 decode 参数，流式与一次性同口径。** F 表：默认 `<|im_end|>` 被吞掉，
+关掉后作为普通文本流出（`done<|im_end|>`），两种都与一次性 `decode` 相等。因此"EOS 会不会出现在 completion 里"
+完全由这个开关决定，与 stop 字符串/stop id 逻辑无关——客户端要干净文本就必须保持默认 True。
+
+caveats:
+
+- 只量了 Qwen3-0.6B 的 fast 字节级 BPE；sentencepiece/慢速 tokenizer 的 `decode` 语义（前导空格、`▁`）
+  没有覆盖，`_decode_pending` 的"上下文窗口不前缀稳定 → 全量重 decode"回退分支在本轮一次都没触发；
+- `_floor_prefix` 的"孤立 decode 比真实文本长"（`clean_up_tokenization_spaces` 把 `" ."` 改成 `"."`）
+  这条防御分支没有构造出来，Qwen3 fast tokenizer 不做这种改写；
+- 没有接引擎/HTTP，所以 `min_tokens` 与调度器 `_finish_reason` 的交互（长度优先于 stop id）是按 reason
+  参数手工模拟的，不是端到端实测；
+- 没有量 `reason="abort"` 与 `n>1` 多候选共享同一个 detokenizer 的情形；
+- 没有量性能（每步 decode 窗口的 CPU 开销），本轮只关心文本正确性；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码。
