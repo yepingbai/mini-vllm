@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "分页 KV 索引的七条数值/语义记录（只读探针，float64，手写 softmax 参考，块表乱序 + 非连续 + -1 填充）：（1）21 个 decode 例中 19 个正常例与参考逐元素相等（最大绝对误差 6.7e-16），覆盖 block_size 1/2/4/8/32、GQA(8,2)/MQA(8,1)/MHA(4,4)、ragged/uniform/skewed、batch=1 与 batched 两分支；（2）batch 内一次 gather 与逐条 batch=1 结果完全相同（差 0）；（3）_cache_view 只在块表是升序连续段时启用（可从任意 first 块开始），与 _gather_cached 差 0.0，15 个乱序块表全部返回 None；（4）ragged decode 按 max_len 统一取块，短行 -1 填充被 clamp 成 block 0，读放大 60 slot vs 26 活跃 token（2.3 倍），padding 位置靠 key_mask 后置屏蔽；（5）mask 不是算术护盾：把 NaN 放进短行 padding lane，该行输出 NaN（另一行正常），而 KV cache 是 torch.empty；（6）.to(long).clamp_(min=0) 就地改写 int64 调用方块表（-1 → 0），生产 int32 下必然拷贝所以无害；（7）分块 prefill（cached 5 + new 3，first_pos=5）显式 mask 精确（1.11e-15），无 off-by-one。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "分页 KV 索引数学与 ragged/前缀缓存 decode 的屏蔽语义（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "paged-kv-index-numerics"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

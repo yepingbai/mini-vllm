@@ -15895,3 +15895,102 @@ caveats:
 - 没有覆盖鉴权、断连、fatal 流（`tests/test_api_server_*` 已有单点断言），也没有压测并发；
 - 没有量 `usage` 在流式下多候选的边界（部分候选失败时 usage 块是否仍然发出）——本轮桩引擎不失败；
 - 本轮是 release-safety 文档记录，未跑门禁、未改代码。
+
+### 7.261 分页 KV 索引在 float64 下与手写参考逐元素相等（1e-16 级）：block_size 1–32、乱序块表、GQA/MQA/MHA、ragged 批次全对上；但 ragged decode 是"按 max_len 统一 gather 再 mask"，屏蔽不是算术护盾——padding lane 里放一个 NaN 就能把该行输出打成 NaN，而 KV cache 是 `torch.empty`
+
+§7.259 量的是"哪些 token 能命中前缀缓存"，§7.258 量的是"预占时丢哪些块"，两者都假设分页索引本身是对的。
+本轮单独量这一层：把 KV 随机写进分页缓存，块表故意打乱（非连续、乱序、带 `-1` 填充），再用一个
+独立的手写 float64 注意力（repeat_interleave 展开 GQA + 显式 softmax，不走 SDPA）当参考，逐元素比
+`_naive_decode` / `_naive_prefill` / `_cache_view` / `_gather_cached` 的输出。两条臂：21 个 decode 例
+（block_size 1/2/4/8/32 × (Hq,Hkv) = (8,2)/(4,4)/(8,1) × 长度组合 [1,3,5,8,9]/[7,7]/[12,1]，外加升序块表与
+poison 例）和 12 个 prefill 例（cached 5 + new 3 的分块、以及 cached 0 的整段）。
+
+| A. decode 精确性（float64，块表乱序） | 例数 | 最大绝对误差 batch vs 参考 | batch=1 vs 参考 | batch vs batch=1 |
+| --- | --- | --- | --- | --- |
+| block_size=1 | 3 | 6.7e-16 | 6.7e-16 | 0 |
+| block_size=2 / 4 / 8 | 9 | 4.4e-16 ~ 6.7e-16 | 3.3e-16 ~ 6.7e-16 | 0 |
+| block_size=32 | 3 | 6.7e-16 | 5.3e-16 | 0 |
+| ragged / uniform / skewed | 15/2/1 | 全部 < 1e-15 | 全部 < 1e-15 | 0 |
+
+| B. `_cache_view` 快路径（batch=1 分支先试零拷贝视图） | 块表形态 | 返回值 | 与 `_gather_cached` 之差 |
+| --- | --- | --- | --- |
+| 升序连续段，first=0（block_size 1/4/8） | `[0]` / `[0,1]` / `[0,1,2]` | 非 None，启用 | **0.0** |
+| 升序连续段，first≠0（第二/第三条序列） | `[3,4,5]` 等 | 非 None，启用 | **0.0** |
+| 乱序块表（15 个 shuffle 例） | 如 `[4,1,0]` | **None** → 回退 gather | 0.0（gather 本身正确） |
+
+| C. ragged decode 的读放大（block 4，lens `[1,3,5,8,9]`） | 值 |
+| --- | --- |
+| max_len / 每行 gather 的块数 | 9 / `ceil(9/4)=3` |
+| 每行读的 slot 数 / batch 合计 | 12 / **60** |
+| 活跃 token 数 | 26 |
+| 白算的 lane 数（被 mask 掉） | **34（2.3×）** |
+
+| D. 屏蔽与数据（poison 例，lens `[1,9]`，NaN 放在第 0 行 padding lane） | 结果 |
+| --- | --- |
+| 零填充缓存（同布局） | 两行都与参考一致（< 1e-15） |
+| NaN 在"第 0 行 context_len 之外"的 lane | **第 0 行输出 NaN**，第 1 行正常 |
+| 块表 `-1` 填充条目（decode 前 → 后） | 2 → **0**（int64 输入被就地 clamp） |
+
+| E. prefill gather（分块，cached 5 + new 3） | 例数 | 最大绝对误差 |
+| --- | --- | --- |
+| block_size 1/4/8 × (8,2)/(4,4) | 8 | 4.4e-16 ~ 1.1e-15 |
+| cached 0 整段 | 4 | 4.4e-16 ~ 8.9e-16 |
+
+**第一条：分页索引数学是精确的。** 19 个正常 decode 例（除 poison 外全部）与手写参考的最大绝对误差
+6.7e-16（float64 的舍入量级，即"逐元素相等"），且 batch 内一次 gather 与逐条 batch=1 的结果**完全相同**
+（差 0）。覆盖 block_size 1/2/4/8/32（含 `block_size > 序列长度`、`block_size=1` 的退化）、乱序/非连续/带洞
+块表、GQA（8 头查 2 个 KV 头）、MQA（8 查 1）、MHA（4 查 4）、ragged/uniform/skewed 三种批次形状，
+以及 `_naive_decode` 的两个分支（batch==1 与 batched）。
+
+**第二条：`_cache_view` 的启用条件就是"块表是一段升序连续"。** 它允许从任意 `first` 块开始
+（`_cache_view` 用 `first * block_size` 算偏移），升序例全部启用、与 `_gather_cached` 差 0.0；
+15 个乱序块表全部返回 `None` 走 gather（`attention.py:180-202`）。也就是说快路径不会"悄悄读错"：
+要么精确命中，要么退回拷贝路径，没有第三条分支。`block_size=1` 时 `num_blocks=length`，判定不变。
+
+**第三条：ragged decode 的语义是"按 max_len 统一 gather，再靠 mask 后置屏蔽"，不是"不读 padding"。**
+批内每行都按 `max_len`（最长那行）取 `ceil(max_len/block_size)` 个块，短行块表末尾的 `-1` 被
+`clamp_(min=0)` 成 **block 0**，于是短行会真的去读 block 0 的 KV；这些位置最后由
+`key_mask = arange(max_len) < context_lens`（`attention.py:326`）置零。C 表就是代价：
+lens `[1,3,5,8,9]` 时读 60 个 slot、只有 26 个是活跃 token，**2.3 倍白算**——这也是 §7.254 里
+decode 的 batch 缩放不线性的一个来源。
+
+**第四条：mask 不是算术护盾——padding lane 里的 NaN 会污染整行输出。** D 表：同一布局、同一块表，
+缓存零填充时两行都对；只把 NaN 写进"第 0 行 context_len 之外"的那个 slot（block 0 slot 3），
+第 0 行输出直接变 NaN，第 1 行不受影响。原因是 bool mask 走 SDPA 的 `masked_fill(-inf)` 语义，
+而 `softmax` 里 `0 * NaN = NaN`——被屏蔽的分数仍是 NaN。这不是纯理论：KV cache 用的是
+**`torch.empty`**（`model_runner.py:271`、`:319`）而不是 `torch.zeros`，未初始化内存里出现 NaN/inf
+取决于分配器历史（同一进程先前放过 NaN 张量、或页复用），一旦出现，任何一个"本批里最短的序列"
+都会拿到 NaN 输出。正确性目前靠"这类值不会出现"的隐含假设，而不是靠代码。
+
+**第五条：`clamp_` 会就地改写调用方的块表，只在 int32 下侥幸无害。**
+`ids = block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)`（`attention.py:325`）：`Tensor.to`
+在 dtype 已经匹配时返回 `self`（不拷贝），`clamp_` 就写回了原张量。D 表最后一行是实测——
+int64 块表的两个 `-1` 在 decode 之后变成 `0`。生产路径 `prepare_block_tables` 返回 `torch.int32`
+（`model_runner.py:467-470`），`.to(long)` 必然拷贝，所以现在没影响；但这条依赖很隐蔽：一旦有人把
+runner 的 block_tables 改成 int64（省一次 cast），同一步里后续依赖 `-1` 的读者就会被静默破坏
+（`_cache_view` 的 `if ids[0] < 0: return None`、`_gather_cached` 的 `if b >= 0`）。
+
+**第六条：前缀缓存/分块 prefill 的 gather 也精确，没有 off-by-one。** E 表：块表乱序、cached 5 + new 3
+（`first_pos = seqlen_k - seqlen_q = 5`）时，`_naive_prefill` 用显式 mask
+（`k_pos <= q_pos`，`attention.py:239-241`）而不是 `is_causal`，12 个例子最大误差 1.11e-15。
+"从缓存里 gather 前缀、但 causal 偏移少算/多算一位"是这类代码最典型的 bug，本轮没有复现。
+
+**第七条：精确性只在 naive 后端成立，flash 后端的分页约定没有量。** `_flash_forward` 把
+`context.block_tables` 直接交给 `flash_attn_with_kvcache` / `flash_attn_varlen_func`
+（`attention.py:358-384`），其对"块表含 `-1` 填充""短行按 max_len 取块"的约定与本轮量到的
+naive 语义并不必然一致（flash-attn 通常要求块表有效项连续、且不读 `context_lens` 之外的块）。
+CPU-only 环境跑不了，这里只能记为未覆盖面。
+
+caveats:
+
+- 只在 naive 后端、CPU、float64 上量；flash-attn 的两条路径（`flash_attn_varlen_func` 的 `block_table`、
+  `flash_attn_with_kvcache` 的 `block_table`）没有 GPU 可跑，未覆盖；
+- 参考实现是手写 softmax（float64），不是第二套内核；GQA 的 head 映射按 `repeat_interleave` 约定，
+  与 `_sdpa(enable_gqa=True)` 的语义对齐，但没有跨 torch 版本验证 `enable_gqa` 的映射顺序；
+- poison 例是人为构造（把 NaN 写进 padding lane），生产是否真会遇到未初始化 NaN 取决于分配器历史，
+  本轮没有尝试在真引擎里复现；
+- 没有量 dense decode mirror（`k_mirror`/`v_mirror`）：`mirror_index=None` 强制走 paged gather，
+  而 mirror 同样是 `torch.empty`（`model_runner.py:319`），内存风险同第四条但未实测；
+- 没有量 block table 的"洞"（如 `[0,-1,2]`）——`prepare_block_tables` 只会尾部填充，中间有洞说明上游有 bug；
+- 没有直接计时，C 表的读放大是从 gather 形状算出来的，不是 wall-clock；
+- 本轮是 release-safety 文档记录，未跑门禁、未改代码。

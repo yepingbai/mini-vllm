@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-10T08:27:21+0800",
+ "generated_at": "2026-12-10T08:50:26+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "1f9c115f",
-  "head_subject": "publish cycle 080625 (§7.260 HTTP n-fanout and usage accounting)"
+  "head_sha": "2dadea86",
+  "head_subject": "publish cycle 082843-r2 (§7.261 paged KV index numerics)"
  },
  "summary": {
-  "cycles": 1090,
+  "cycles": 1091,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 0.9887597382090458,
@@ -13091,6 +13091,18 @@
    "n": 1090,
    "run_id": "080625",
    "created_at": "2026-12-10T08:08:24+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1091,
+   "run_id": "082843-r2",
+   "created_at": "2026-12-10T08:31:21+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
