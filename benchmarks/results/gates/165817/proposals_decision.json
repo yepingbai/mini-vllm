@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "165817",
+    "id": "linear-panel-plan-cache-tp-ledger",
+    "note": "文档记录：linear.py 的面板 plan（四个前置条件、numel 阈值边界）、plan 缓存的三处隐患（键不含 shape/dtype、无淘汰且持有权重强引用、bias is None 死分量）、面板路径在小 N 上不逐位相等、tp 构造期快照与 shard 偏移契约"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

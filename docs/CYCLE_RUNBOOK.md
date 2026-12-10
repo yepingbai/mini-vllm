@@ -18874,3 +18874,247 @@ caveats:
   §7.278 只记录契约边界，没有构造端到端复现；
 - release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，
   `perf_index` 不适用。
+
+### 7.279 `layers/linear.py` 的解码面板：`_panel_plan` 的四个前置条件、plan 缓存的三处隐患、tp 状态的构造期快照
+
+§7.278 读的是三个纯算术叶子文件，这一轮往上一层，读 `mini_vllm/layers/linear.py`
+（237 行）与 `mini_vllm/utils/parallel.py`（25 行）：前者是"所有 Linear 共用一条
+`_linear` + 一个 `_panel_plan` 决策"的分发中心，也是 `linear.py:1-109` 那 80 行注释里
+全部 perf 数字的落点；后者是 tp rank/size 的唯一来源。探针
+`/data/home/lucasbai/dsh_output/165817/linear/linear_probe.py` 用 in=4、out=16 的玩具
+权重直接调 `_panel_plan` / `_linear` / 四个 `weight_loader`，再构造一个 tp=2 的层观察
+构造期快照，不加载 Qwen 权重、不起服务、不写仓，47 个观测点（其中 4 个是预期报错路径），
+结果在同目录 `linear_probe.json`。已有测试覆盖的面先划清：
+`tests/test_linear_panel_dispatch_pin.py:73-120` 按字面值钉住三个常量与四条分支
+（rows 9 回落、大权重 4 面板、batch-1 不走串行 GEMV），
+`tests/test_linear_layout.py:93-144` 钉住真实 0.6B 形状上 rows∈{1,8} 的逐位相等、
+rows 5/6/7 的容差上界，`tests/test_linear_single_row_fallthrough.py:73-99` 钉住
+padded 分支与 rows=0 短路。本轮不重复这些，只补它们没钉的：**plan 缓存的键与生命周期、
+面板路径的数值边界在小形状上会破、tp 快照与 shard 偏移的契约**。
+
+#### A. `_panel_plan`：四个前置条件与两种面板数
+
+`_panel_plan(weight, bias)`（`linear.py:32-47`）只有两个出口，`None` 或
+`(n_panels, 视图, out_features)`，视图是 `weight.view(n, out/n, in).transpose(1, 2)`：
+
+| 输入（fp32 玩具权重，in=4） | 返回 |
+|------------------------------|------|
+| `(16,4)` 连续，无 bias | 8 panel，`out_features=16`，视图 `(8,4,2)`，stride `[8,1,4]` |
+| `(8,4)` | 8 panel，视图 `(8,4,1)`，stride `[4,1,4]`（每 panel 1 行） |
+| `(24,4)` | 8 panel，视图 `(8,4,3)`，stride `[12,1,4]` |
+| `(10,4)`（行数 % 8 ≠ 0） | `None` |
+| `(16,4)` + bias `(16,)` | `None` |
+| `(16,4)` + `bias=None` 显式 | 同第一行（`None` 与"未给"不可区分） |
+| 1D `(16,)` | `None` |
+| 3D `(2,8,4)` | `None` |
+| 非连续 `(4,16).t()`（即 `(16,4)` 转置视图） | `None` |
+| `(4,16).t().contiguous()`（回到连续 `(16,4)`） | 同第一行 |
+| `(64000,1000)`，numel = 64,000,000 **恰等于**阈值 | **4** panel，视图 `(4,1000,16000)`，stride `[16000000,1,1000]` |
+| `(63992,1000)`，numel = 63,992,000（差 8,000 个元素） | 8 panel，视图 `(8,1000,7999)` |
+| `(65534,1000)` 超阈值但行数 % 8 ≠ 0 | `None` |
+| 三个常量 | `_BMM_PANELS=8`、`_BMM_PANELS_LARGE=4`、`_LARGE_WEIGHT_ELEMS=64_000_000` |
+
+阈值是 `>=` 且判的是 **numel**（`linear.py:41-45`），注释（`:26-28`）明确写了"用行数
+做阈值的话 151,936 行不可达，第一次尝试就是这样变成静默 no-op 的"——A 表第 11/12 行
+就是这条注释的实测：差 8,000 个元素（0.0125%）就从 4 面板翻到 8 面板，没有任何日志。
+
+#### B. plan 缓存：键只有两个分量，无淘汰，且持有权重强引用
+
+`_linear` 的缓存只有三行（`linear.py:88-95`），键是 `(weight.data_ptr(), bias is None)`：
+
+| 观测 | 结果 |
+|------|------|
+| `cache=None` 连续 3 次 | 每次重算（`plan_calls=3`），无缓存 |
+| `cache={}` 连续 3 次 | 只算 1 次（`plan_calls=1`），`cache_len=1` |
+| 键的形状 | 2 元组：`key[0]` 是 `weight.data_ptr()`，`key[1]` 是 `bias is None`（本例 `True`） |
+| 重绑 weight（两个不同 storage） | `cache_len=2`，两条各持一个 data_ptr，**没有淘汰** |
+| 同 data_ptr、换 shape | 复用旧 plan → `RuntimeError: Expected size for first two dimensions of batch2 tensor to be: [8, 8] but got: [8, 4].` |
+| 同一 weight 先带 bias 再不带 | `cache_len=2`，两条的 plan 分别是 `None` 与真 plan，`key[1]` 分别是 `False`/`True` |
+| 重绑后旧 storage | 仍被 `entry[0]` 持有（`old_ptr` 在 `held_ptrs` 里，旧 storage 未释放） |
+
+#### C. dispatch 与数值：面板路径"逐位相等"是形状的运气，不是保证
+
+`_linear` 的入口判断只有两行（`linear.py:81`）：`x.dim() == 2 and 0 < x.size(0) <= 8`。
+weight `(16,4)`、行数 1..10：
+
+| rows | 路径 | 与 `F.linear` 逐位相等 | max abs diff |
+|------|------|--------------------------|--------------|
+| `1` | 面板 bmm | **是** | `0.0` |
+| `2` / `3` / `4` / `5` / `6` / `7` | 面板 bmm | 否 | `2.38e-07` |
+| `8` | 面板 bmm | 否 | `4.77e-07` |
+| `9` / `10` | `F.linear`（超出 `<=8`） | 是 | `0.0` |
+
+其余 dispatch 观测：
+
+| 观测 | 结果 |
+|------|------|
+| `rows=0` | `F.linear`，输出 `(0,16)` |
+| 3D `(2,3,4)`（prefill 形状） | `F.linear`，逐位相等 |
+| weight `(10,4)`（行数 % 8 ≠ 0）+ rows=1 | **padded 路径**：与单行 `F.linear` 不等（`1.19e-07`），与两行 `F.linear` 的第 0 行**逐位相等** |
+| 同上，rows=3 | 走 direct，逐位相等 |
+| weight `(16,4)` + bias，rows=3 | direct（bias 关掉面板分支），逐位相等 |
+| 非连续 weight，rows=3 | direct，逐位相等 |
+| 非连续 `x`（`base[::2]`，stride 2），rows=3 | **仍走面板 bmm**，与 contiguous 副本的 `F.linear` 差 `2.38e-07` |
+| 面板输出 vs 手写 8 段 `bmm` 再拼 | 逐位相等（`linear.py:99-101` 的列序注释正确） |
+| bf16 weight，rows=2 | 仍走面板，与 `F.linear` 差 `0.0`（bf16 太粗，舍入被吃掉） |
+| `in_features=1`，rows=1 | 可运行，`(1,16)` |
+| `out[:rows]`（rows ≤ 8） | no-op（输出本来就是 8 行） |
+
+C 表第一段和第 2 段是同一个机制的两面：`_linear` 的返回值**不是** `F.linear` 的
+逐位复本，而 `tests/test_linear_layout.py:104` 之所以能钉"rows 1/8 逐位相等"，
+是因为在 `[4096,1024]`、`[151936,1024]` 这些形状上 N 足够大、两条路径落进同一个
+累加序；把 N 缩到 2（本轮的玩具面板）就立刻露出 `2.38e-07`/`4.77e-07`。
+换句话说，"面板不改 logits"这条 v010/v011 的论据是**形状特定的实测结论**，
+不是路径的不变量——这一点在 §7.251 那一轮的分支保护里没有写。
+
+#### D. tp 状态：模块全局 + 构造期快照，没有"重建"入口
+
+| 观测 | 结果 |
+|------|------|
+| 默认（`parallel.py:10-11`） | `(0, 1)` |
+| `init_parallel_state(1, 2)` | `(1, 2)`；传 `"1", "2"` 被 `int()` 强转；恢复 `(0,1)` 后读回 `(0,1)` |
+| tp=2 时构造层，再 reset 到 tp=1 | `get_tp_size()` 已是 1，但 `layer.tp_size` 仍是 **2**，weight 按 2 切（`(8,4)`） |
+| `divide(16,4)` | `4` |
+| `divide(10,3)` | `AssertionError: 10 not divisible by 3` |
+| QKV 的 head 数 | 在 `super().__init__` **之前**用 `get_tp_size()` 算（`linear.py:194-199`） |
+
+`LinearBase.__init__` 把 rank/size 存进 `self.tp_rank`/`self.tp_size`（`linear.py:124-125`），
+此后 `weight_loader`（`:156-161`、`:174-180`、`:202-216`、`:223-231`）与 `forward`
+（`:149`、`:164`、`:234`）全程用这两个快照，TP 状态在进程内是"只读一次"的。
+唯一设置点是 `model_runner.py:88`，在构建模型之前调用——顺序反了不报错，
+层会永久按 tp=1 切分。
+
+#### E. 四个 `weight_loader` 的 shard 偏移（tp=1 下实测）
+
+| 层 | 载入后的布局 |
+|----|--------------|
+| `ColumnParallelLinear(4,16)` 载入 `(16,4)` | 整表：首行 `[0,1,2,3]`，末行 `[60,61,62,63]` |
+| `RowParallelLinear(16,4)` 载入 | weight `(4,16)`，bias `(4,)` = `[0,1,2,3]` |
+| `RowParallelLinear` 的 bias | 1D 参数直接 `copy_`（`:225-227`），各 rank 都是全量复本 |
+| `MergedColumnParallelLinear([4,8])` | `output_size=12`；shard 0 落 0-3 行，shard 1 落 4-11 行 |
+| 同上，`loaded_shard_id=2` | `IndexError: list index out of range`（没有范围断言） |
+| `QKVParallelLinear(4,2,4,2)` | weight `(16,4)`；q 0-7、k 8-11、v 12-15 |
+| 同上，省略 kv heads | `num_kv_heads=4`，weight `(24,4)` |
+| 同上，`loaded_shard_id="qk"` | `AssertionError:`（**空信息**，`:204`） |
+| MergedColumn 的两套切分 | 偏移用 `sum(output_sizes[:id]) // tp_size`（`:176`），数据用 `chunk(tp_size, tp_dim)[tp_rank]`（`:179`） |
+
+#### F. `LinearBase` 的参数注册
+
+| 观测 | 结果 |
+|------|------|
+| `bias=False` | `register_parameter("bias", None)`（`:132`），`named_parameters()` 里没有 bias |
+| `bias=True` | bias `(16,)` |
+| `weight.weight_loader` | 挂在**参数对象**上（`:127`），不在 module 上 |
+| `LinearBase(...).forward(x)` | `NotImplementedError`（基类可实例化） |
+| `_linear_cache` | 每个 module 一个 `{}`（`:123`），三处 forward 都传它（`:149`/`:164`/`:234`） |
+
+**第一条：`_panel_plan` 的四个前置条件里，只有"行数 % 8"是取整条件，其余三个是类型/布局条件。**
+`bias is not None`、`dim != 2`、`not is_contiguous()`、`size(0) % 8 != 0`（`linear.py:34-39`）。
+A 表里 `(8,4)`→每 panel 1 行、`(24,4)`→每 panel 3 行，说明"8 面板"是把**输出维**
+尽可能均分，不是把 batch 分块；`rows` 与 `n_panels` 是两个无关的量（`bmm` 的第一维是
+`x.expand(n_panels, -1, -1)` 复制出来的），这也是 `linear.py:60-65` 说"每个 panel 是
+独立 GEMM"的意思。
+
+**第二条：面板视图是零拷贝，`transpose(1,2)` 让 stride 变成 `[8,1,4]`，`bmm` 接受它。**
+A 表第 1 行的 stride 就是证据：`weight.view(8,2,4).transpose(1,2)` 没有任何 copy，
+`out_features` 也原样返回。C 表"面板输出 vs 手写 8 段 bmm"逐位相等，验证
+`linear.py:99-101` 的 `transpose(0,1).reshape(rows, out_features)` 列序拼接正确
+（面板 c 持有列 `c*panels .. (c+1)*panels-1`）。
+
+**第三条：阈值判的是 numel 且是 `>=`，边界上差 8,000 个元素就换面板数。**
+A 表第 11/12 行：`(64000,1000)` 恰好 64,000,000 走 4 面板，`(63992,1000)` 走 8 面板，
+两者都还能整除 8，所以只有 numel 这一个判据在动。注释（`:22-27`）记录了 4 面板的
+收益（8 面板 78 MB 只有 ~34 GB/s，4 面板 155 MB 到 ~52 GB/s），但阈值两侧都没有
+日志、没有断点——一个略小于阈值的 head 会静默退回 8 面板，这在 §7.224 的 perf 曲线里
+只会表现为"这一步慢了一点"。
+
+**第四条：`bias is None` 写在键里是死分量，同一 weight 的两种调用留下两条 entry。**
+因为 `_panel_plan` 在 `bias is not None` 时**恒**返回 `None`（`:35`），键的第二个分量
+只可能是 `True`（能产生真 plan 的那条）——B 表"先带 bias 再不带"留下
+`cache_len=2`、`plans=[True, False]`、`keys=[False, True]` 正是这个冗余的证据。
+`False` 那条 entry 永远只会被"带 bias 的调用"命中，缓存里存的是 `(weight, None)`，
+即一个纯占位；功能上无害，但它让"缓存大小 = 见过的 weight 数"这个直觉在
+`RowParallelLinear`（rank 0 带 bias、其他 rank 不带）上不成立。
+
+**第五条：键不含 shape 与 dtype，同 data_ptr 换 shape 会复用旧 plan 并崩在 bmm 里。**
+B 表第 5 行：同一个 storage 先以 `(16,4)` 建 plan，再以 `(8,4)` 的形状喂进去，
+拿到的还是 8 面板 `(8,4,2)` 的视图，`bmm` 直接
+`RuntimeError: Expected size for first two dimensions of batch2 tensor to be: [8, 8] but got: [8, 4]`。
+这不是理论风险：`weight_loader` 全部用 `param.data.copy_`（`:146`、`:161`、`:180`、
+`:216`、`:226`/`:231`）就是为了保住 data_ptr，而 `embed_head.py` 的 tied LM head 会在
+加载后**重绑**权重（注释 `:85-87` 自己写了这一点），那时 data_ptr 变、plan 重算，
+缓存里却多一条旧 entry。
+
+**第六条：缓存无淘汰且 `entry[0]` 持有权重强引用，重绑后旧 storage 不释放。**
+B 表最后一行：重绑后 `cache_len=2`，`held_ptrs` 里仍有旧 `data_ptr`，旧 storage
+（本例 256 B）没有被回收。`_linear_cache` 是 per-module 的普通 dict（`:123`），
+生命周期跟 module 一样长；对 622 MB 的 `[151936,1024]` head 来说，一次
+"换成新的 LM head"就是一次 622 MB 的静默留存，而代码里没有任何 `clear()` 或弱引用。
+
+**第七条：面板路径与 `F.linear` 不逐位相等，小 N 时差 2.38e-07 / 4.77e-07。**
+C 表第一段：只有 rows=1 逐位相等，rows=2..7 差 `2.38e-07`、rows=8 差 `4.77e-07`；
+direct 路径（rows 9/10）则严格相等。同样，padded 分支在 rows=1 上给出 `1.19e-07`
+（C 表第 3 行），而 `tests/test_linear_single_row_fallthrough.py` 的注释
+（`:20-22`）也承认"value-preserving but not bit-exact"。所以 `tests/test_linear_layout.py:104`
+在真实形状上钉住的"rows 1/8 逐位相等"是 **N 足够大时的实测巧合**：N=2 的玩具面板
+立刻破坏它。这条要写下来的原因很实际——任何"面板路径不可能改变 logits"的推理
+都是错的，正确的说法是"在 0.6B 的四个 gated 形状上实测没变"。
+
+**第八条：非连续的 `x` 仍然走 `bmm`，dispatch 只看 `dim()==2` 与行数。**
+C 表"非连续 x"一行：`base[::2]`（stride 2）在 rows=3 时依旧进面板分支，
+`bmm` 接受这个 layout，结果与 `.contiguous()` 副本的 `F.linear` 差 `2.38e-07`。
+反过来非连续 **weight** 会退回 direct（A 表第 9 行），因为视图不能再切面板。
+入口的 `0 < x.size(0)` 也解释了 rows=0 为什么走 `F.linear`——空 batch 不配面板。
+
+**第九条：tp 状态是"构造期快照 + 模块全局"，顺序错了不报错。**
+D 表第 3 行：tp=2 时建的层在 reset 回 tp=1 之后仍是 `tp_size=2`、weight 仍是 `(8,4)`。
+`init_parallel_state`（`parallel.py:15-18`）只有 int 强转、没有"已初始化则拒绝"的守卫，
+`LinearBase.__init__`（`:124-125`）每次构造都读一次，`QKVParallelLinear`
+（`:194-199`）甚至在 `super().__init__` 之前读 `get_tp_size()` 算 head 数。
+`model_runner.py:88` 是唯一的正确调用点；如果哪天有人先 `build_model()` 再设 tp，
+模型会按 tp=1 建好并安静地跑，唯一的迹象是权重形状不对——而 `weight_loader` 的
+`narrow`/`copy_` 在 tp=1 下形状自洽，不会抛。
+
+**第十条：只有 `divide` 有断言，`chunk` 那条路没有。**
+D 表 `divide(10,3)` → `AssertionError: 10 not divisible by 3`（带信息）。
+但 `MergedColumnParallelLinear` 与 `QKVParallelLinear` 的装载都写
+`loaded_weight.chunk(tp_size, tp_dim)[self.tp_rank]`（`:179`、`:215`）：`chunk` 在
+不可整除时返回**少于 tp_size 个块**，越界抛的是 `IndexError`（信息里没有层名、
+没有 shape、没有 tp_size），而不是 `divide` 那种可读断言。E 表最后一行同时说明
+MergedColumn 有两套独立的切分公式（偏移用 `sum//tp`、数据用 `chunk[tp_rank]`），
+一旦 `output_sizes` 某一项不能被 tp 整除，两者会错位。
+
+**第十一条：shard 越界的三种报错信息质量差三个量级。**
+E 表：`MergedColumn` 的 `shard_id=2` → `IndexError: list index out of range`（无上下文）；
+`QKV` 的 `"qk"` → `AssertionError:`（**空信息**，`linear.py:204` 的 assert 没写 message）；
+而 `embed_head.py:35-44` 的 `weight_loader` 是带完整解释的长 `ValueError`（§7.278 第十条）。
+同一个仓里三套风格，排障时差距是"看日志能否定位"与"必须读源码"的区别。
+
+**第十二条：`LinearBase` 可实例化但 `forward` 抽象，`_linear_cache` 在基类就建好。**
+F 表：`bias=False` 走 `register_parameter("bias", None)`（`:132`），`weight_loader`
+挂在参数上（`:127`），所以外部加载器只要拿到 `param` 就能调；基类的 `forward`
+直接 `NotImplementedError`（`:137-138`），`_linear_cache = {}`（`:123`）在基类初始化，
+四个子类都复用它。这意味着任何新 Linear 子类只要忘了传 `self._linear_cache`，
+面板路径就退化成"每次重算 plan"，功能正确但每步多一次 `_panel_plan`
+（B 表第 1 行），没有任何报警。
+
+caveats:
+- 全部结论来自直接调函数 + 玩具张量（in=4、out=16、head_size 不参与），
+  没有加载 Qwen3-0.6B 权重、没有跑真实前向；`2.38e-07`/`4.77e-07`/`1.19e-07`
+  是特定随机权重的一次抽样，换种子会在同量级浮动，不构成误差上界；
+- 第 7 条只说明"这两条路径在小 N 上不逐位相等"，**没有**测量这对 12 条
+  accuracy 用例或 B8 曲线的实际影响；`tests/test_linear_layout.py` 在真实形状上的
+  逐位相等本轮没有重跑（它属全量套件）；
+- tp>1 的 `forward`（`RowParallelLinear` 的 `dist.all_reduce`，`:235-236`）与前向
+  数值没有触发：那需要 `torch.distributed` 进程组。第 9 条是"构造期快照"的
+  代码推导 + D 表实测（快照不回写），不是 tp=2 端到端跑通；第 4 条提到的
+  "rank 0 带 bias / 其他 rank 不带"也只观测到 tp=1 下的 dispatch 差异
+  （C 表 bias 一行），没有两个 rank 的实际数值对比；
+- 大权重只测了 `_panel_plan` 返回的视图形状（`(64000,1000)`、`(63992,1000)`），
+  没有对这一尺寸真的做 `bmm`；`linear.py:22-27`、`:60-76` 里的耗时/带宽数字
+  都是历史测量，本轮没有重测；
+- `MergedColumnParallelLinear`/`QKVParallelLinear` 的 `chunk` 不可整除行为
+  （第十条）是按 `torch.chunk` 语义推的，本轮没有构造不可整除的 `output_sizes`
+  （tp=1 下 `divide` 会先拦住 `__init__`，要绕过得手工构造）；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，
+  `perf_index` 不适用。
