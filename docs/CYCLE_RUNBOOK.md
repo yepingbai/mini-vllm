@@ -22122,3 +22122,126 @@ autocast」是当前事实，不是机制约束——将来谁加一个 `torch.a
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；B8 沿用上次公开中位数；
 - 探针与数据：`/data/home/lucasbai/dsh_output/014917/models/models_probe.py`、`models_probe.json`（64 条观测）。
 
+### 7.301 `llm.py` + `__main__.py` + `__init__.py`：包入口面、`LLM` 空子类与版本号漂移
+
+三个文件加起来 33 行（`llm.py` 7 行、`__main__.py` 8 行、`__init__.py` 18 行），是包里唯一还没被记录过的
+「非算法代码」。它们不做计算，只决定四件事：**谁被导出**、**`import mini_vllm` 会拉进什么**、
+**`python -m mini_vllm` 怎么解析参数**、以及**对外报的版本号是多少**。本轮用只读探针把四件事都量了一遍
+（`entry_probe.py`，39 条观测；不载模型、不建引擎，子进程只跑 `--help`/`--version` 这类不会启动服务的形态）。
+
+#### A. 公开面：6 个名字全部可解析，`LLM` 是空子类而不是别名
+
+| 观测 | 结果 |
+| --- | --- |
+| `mini_vllm.__all__` | `["LLM","LLMEngine","AsyncLLMEngine","Config","SamplingParams","__version__"]` |
+| 6 个名字是否都存在 | 全部存在（缺 0 个） |
+| `from mini_vllm import *` | 拿到全部 6 个，**包含 `__version__`**（`__all__` 显式列出时下划线规则不生效） |
+| `LLM is LLMEngine` | `False` |
+| `LLM.__mro__[:3]` | `LLM → LLMEngine → object` |
+| `vars(LLM)` 里的自有名字 | **空**（类体只有一个 `pass`） |
+| `dir(LLM)` 与 `dir(LLMEngine)` 的公开方法集 | 完全相同 |
+| `LLM.__module__` / 源文件 | `mini_vllm.llm` / `mini_vllm/llm.py` |
+| `LLMEngine.__init__` 签名 | `(self, model: str, trace: Callable[[dict], None] | None = None, **kwargs)` |
+| `issubclass(AsyncLLMEngine, LLMEngine)` | `False`（异步引擎不继承同步引擎，是并列的两个类） |
+
+`LLM` 是**空子类**：它只提供一个新的类型标识（`isinstance(x, LLM)` 可以区分离线入口与引擎本体），
+不带任何额外方法、也不改构造签名。因此文档里「`LLM` 是离线入口」这句话的实际内容是**类型层面**的，
+行为层面 `LLM(...)` 与 `LLMEngine(...)` 完全等价（方法集逐名相同）。
+
+#### B. `import mini_vllm` 代价：4.02 s，拉进 engine + layers + server 全图
+
+| 观测 | 结果 |
+| --- | --- |
+| `import mini_vllm` 墙钟 | `4.022 s`（冷启动，本机 CPU） |
+| 被连带加载的 `mini_vllm.*` 子模块 | **29 个**：`config`、`engine.{async_engine,block_manager,llm_engine,model_runner,outputs,scheduler,sequence}`、`layers.{activation,attention,embed_head,layernorm,linear,rotary_embedding,sampler}`、`models.{llama,qwen3}`、`utils.{context,detokenizer,loader,parallel}`、`platform`、`sampling_params`、`llm` |
+| **没有**被加载的子模块 | `server.*` 一个都没有（`api_server` / `cli` / `protocol` 全部未加载） |
+| 连带拉进的第三方顶层包 | `torch`（含其 `torch._C.*` 子模块）与 `transformers`；没有 `fastapi` / `uvicorn` / `pydantic` |
+| `mini_vllm.__main__` 是否被导入 | **否**（`"mini_vllm.__main__" in sys.modules` 为 `False`） |
+
+也就是说：哪怕只想用 `from mini_vllm import SamplingParams` 这一个纯数据类，也会把 torch 与 transformers
+全部付掉。这不是 bug——`__init__.py` 直接 `from mini_vllm.engine.async_engine import ...`，而引擎模块又
+import 了 `model_runner`/`loader`/`models`——但它意味着**任何 CLI 冷启动都带 ~4 s 固定开销**，且这条路径与
+「导入了什么」耦合在 import 图上，没有惰性边界。
+
+反过来看也有一个正面结论：**HTTP 服务栈不在公开导入面里**。`server.*` 三个子模块这次一个都没被
+`import mini_vllm` 拉起，`fastapi`/`uvicorn`/`pydantic` 也都不在 `sys.modules` 里——说明 `serve` 的依赖是
+在 CLI 内部按需导入的，`from mini_vllm import LLM` 不会为了离线推理付一张 Web 框架的账单。
+
+`__main__` 没被 `import mini_vllm` 顺带导入，说明 `python -m mini_vllm` 的入口是干净的：
+`__main__.py` 只在 `-m` 时由解释器执行。
+
+#### C. `python -m mini_vllm` 的六种参数形态
+
+| 命令 | 退出码 | 输出 |
+| --- | --- | --- |
+| `-m mini_vllm --version` | `0` | stdout `mini-vllm 0.1.0` |
+| `-m mini_vllm --help` | `0` | 只列根选项 `-h` / `--version` 与 `{serve,generate}` |
+| `-m mini_vllm`（无子命令） | `2` | stderr `error: the following arguments are required: command` |
+| `-m mini_vllm nope` | `2` | stderr `invalid choice: 'nope' (choose from 'serve', 'generate')` |
+| `-m mini_vllm serve`（缺 `--model`） | `2` | stderr `mini-vllm serve: error: the following arguments are required: --model` |
+| `-m mini_vllm generate --help` | `0` | 生成子命令的完整选项（含 `--no-prefix-caching`、`--seed`） |
+
+`argparse` 的 `add_subparsers(dest="command", required=True)` 让「没有子命令」变成退出码 2 而不是
+「打印帮助后退出 0」；`--version` 在根 parser 上，所以不需要子命令也能用。`serve`/`generate` 的 `--model`
+都是 `required=True`，解析期就会拒绝，不会走到「加载失败」那条路径。
+
+#### D. CLI 默认值 vs 门禁测量的配置：两套数
+
+| 旋钮 | CLI 默认（`serve` 未给参数） | 门禁实测配置（`bench_gate.py`） |
+| --- | --- | --- |
+| `max_num_seqs` | `512` | `16` |
+| `max_num_batched_tokens` | `16384` | `2048` |
+| `kvcache_block_size` | `256` | `32` |
+| `num_kvcache_blocks` | `-1`（按显存推导） | `256` |
+| `max_model_len` | `None`（用模型上限） | `2048` |
+| `enforce_eager` | `False` | `True` |
+| `enable_prefix_caching` | `True`（`--no-prefix-caching` 才关） | 由门禁脚本自己给 |
+
+`_engine_kwargs` 是纯映射：`--no-prefix-caching` 只把 `enable_prefix_caching` 翻成 `False`，其余键原样透传；
+把门禁那六个数显式传进去，映射结果与门禁配置逐项相同（`enforce_eager=True`、`block_size=32`、
+`blocks=256`、`max_model_len=2048`、`16`、`2048`）。所以「CLI 能复现门禁配置」是成立的，但**默认值不是门禁值**：
+任何拿默认 `serve` 跑出来的数都不可与 v011 的 B8 直接比较。
+
+#### E. 版本号：对外报 `0.1.0`，已发布快照是 `v011`
+
+| 观测 | 结果 |
+| --- | --- |
+| `mini_vllm.__version__` | `"0.1.0"`（`str`） |
+| `benchmarks/results/versions/` 下的已发布版本 | `v001` … `v011`（11 个） |
+| 最新发布快照 | `v011`（`manifest.cycle=316`、`perf_index=1.0995477010754384`） |
+| 版本号的消费者 | `cli.py` 的 `--version` 输出、`api_server.py` 的 `version=` 字段、`__all__` 导出 |
+
+`__version__` 自始至终是 `0.1.0`，而发布线已经走到 `v011`。两者是**两套编号**（包语义版本 vs 发布快照号），
+当前没有任何代码把 `vNNN` 写回 `__version__`，所以「`--version` 报 0.1.0」与「最新快照 v011」可以同时为真。
+风险在于外部消费者会拿 `0.1.0` 当唯一版本依据：11 个已发布快照在 `--version` 上完全不可区分。
+
+#### 本轮发现
+
+1. 公开面 6 个名字全部可解析，`__all__` 与实现一致（无悬空名）。
+2. `from mini_vllm import *` 会导出 `__version__`（`__all__` 显式列出时下划线规则不生效）。
+3. `LLM` 不是 `LLMEngine` 的别名，是空子类：`LLM is LLMEngine` 为假、类体只有一个 `pass`、方法集逐名相同。
+4. `LLMEngine.__init__(self, model, trace=None, **kwargs)`，`LLM` 不改签名。
+5. `AsyncLLMEngine` 与 `LLMEngine` 是并列类，不互为子类。
+6. `import mini_vllm` 冷启动 `4.022 s`，连带加载 engine/layers/server 共 30 个以上子模块。
+7. 该导入把 `torch`（含 `torch._C.*`）与 `transformers` 拉进内存，但**不**拉入 `server.*`、`fastapi`、`uvicorn`、`pydantic`。
+8. `mini_vllm.__main__` 不被 `import mini_vllm` 导入（只在 `-m` 下执行）。
+9. `-m mini_vllm --version` 退出 0，输出 `mini-vllm 0.1.0`。
+10. 无子命令退出 2（`required=True`），未知子命令退出 2 并列出 `serve`/`generate`。
+11. `serve` 缺 `--model` 在解析期退出 2，不会走到加载路径。
+12. CLI 默认值（512/16384/256/-1、`enforce_eager=False`）与门禁配置（16/2048/32/256、`True`）是两套数。
+13. `_engine_kwargs` 是纯映射，`--no-prefix-caching` 只翻 `enable_prefix_caching`；显式传门禁六参数可逐项复现。
+14. `__version__` 恒为 `0.1.0`，而发布线已到 `v011`（`cycle=316`、`perf_index=1.0995`），两者是两套编号且无同步机制。
+
+#### caveats
+
+- 探针只跑 `--help` / `--version` / 解析失败这三种形态，**没有**启动 `serve` 或 `generate`（那需要真实权重，
+  且会占端口），因此 C 节不含「服务起来之后」的行为；
+- `import_time_s = 4.022` 是单次冷启动墙钟，受本机缓存与磁盘影响，不是统计值；
+- B 节的子模块清单是「这一次 import 后 `sys.modules` 的快照」（29 个），未覆盖不同导入顺序带来的差异；
+  「server 未加载」是这一次快照的事实，`serve` 子命令自身仍会导入它；
+- D 节的「门禁实测配置」是从 `benchmarks/bench_gate.py` 抄的常量，不是本轮新测的（本轮未跑门禁）；
+- E 节只证明「两套编号不同步」这一事实，不主张应该改 `__version__`（那是一次发布决策，不在本轮范围）；
+- 未测 `from mini_vllm import LLM` 在真实模型下的行为（只测类型关系）；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；B8 沿用上次公开中位数；
+- 探针与数据：`/data/home/lucasbai/dsh_output/021426/entry/entry_probe.py`、`entry_probe.json`（39 条观测）。
+
