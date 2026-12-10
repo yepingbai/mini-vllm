@@ -17262,3 +17262,180 @@ caveats:
   具体交互（§未覆盖：`layers/sampler.py` 的 top-k/top-p 分支已在更早的章节里按 kernel 行为记过，
   本轮不重复）；
 - release-safety 文档记录，未跑门禁、未改代码。
+### 7.271 `Sequence` 的三层契约实测：构造只挡 `Integral`、块几何是构造时快照、pickle 只搬"调度器可见状态"，而 `block()` 唯一的边界保护是裸 `assert`
+
+§7.270 走的是 `SamplingParams`（用户输入到引擎的关口），本轮再往下一层：`Sequence` 是真正携带
+"prompt + 已生成 token + 块表"的对象，`add_request` 里构造一次，之后被调度器改长度、被
+`ModelRunner` 读块前缀、被杀掉时按块归还。本轮只做四件事——构造、读 property、pickle 往返、
+`copy.copy`——不开引擎、不跑模型、不碰 KV 池。
+证据在 `/data/home/lucasbai/dsh_output/125731/sequence/{sequence_probe.py,sequence_probe2.py,sequence_probe.json,sequence_probe2.json}`；
+本轮无 perf 变量、不跑门禁、不改代码。
+
+| A. 构造的输入矩阵（`Sequence.__init__`） | 构造结果 | 之后 `append_token(9)` |
+| --- | --- | --- |
+| `[1,2,3]` | 接受，`token_ids` 是 `list` | 正常，`num_tokens 3→4` |
+| `(1,2,3)`（tuple） | **接受**，`token_ids` 仍是 `tuple` | `AttributeError: 'tuple' object has no attribute 'append'` |
+| `b"\x01\x02\x03"`（bytes） | **接受**，`token_ids` 是 `bytes` | `AttributeError: 'bytes' object has no attribute 'append'` |
+| `range(1,4)` | **接受**，`token_ids` 是 `range` | `AttributeError: 'range' object has no attribute 'append'` |
+| 生成器 `(i for i in (1,2,3))` | **拒绝**：`TypeError: cannot pickle 'generator' object`（来自 `copy()`） | – |
+| `np.array([1,2,3])` | **拒绝**：`ValueError: The truth value of an array with more than one element is ambiguous`（来自 `if not token_ids`） | – |
+| `{1: "a"}` | **拒绝**：`KeyError: -1`（过了真值与循环，倒在 `token_ids[-1]`） | – |
+| `[]` | **拒绝**：`ValueError: prompt must contain at least one token` | – |
+| `[1.0, 2.0]` / `[np.float64(5.0)]` | 拒绝：`prompt token id 1.0 (float) is not an integer` / `... (float64) ...` | – |
+| `["1","2"]` / `[None]` / `[nan]` | 拒绝，消息点名 `(str)` / `(NoneType)` / `(float)` | – |
+| `[True, False]`（bool） | **接受**，`token_ids` 是 `[True, False]`，`last_token` 是 `False` | 正常，`num_tokens 2→3` |
+| `[np.int64(5), np.int32(6)]` | **接受**，条目原样保留（`repr` 打印 `[5, 6]`） | 正常 |
+| `[-5, 7]` / `[10**12]` | **接受**（无词表范围检查） | 正常 |
+
+| B. 块几何：`num_blocks = ceil(n / block_size)`，恰好在整块边界上不多开一块 | 结果 |
+| --- | --- |
+| `bs=4`，n=1/3/4/5/8/9 | `1/1/1/2/2/3` 块；n=4 与 n=8 的 `last_block_num_tokens` 是 `4`，n=5、n=9 是 `1` |
+| `bs=32`，n=31/32/33/64/65 | `1/1/2/2/3` 块；n=32 的块 0 长 32、`last_block_num_tokens=32` |
+| `bs=256`，n=255/256/257/512/513 | `1/1/2/2/3` 块（与 bs=32 同构，只有边界值在挪） |
+| `block(0)` / `block(num_blocks-1)` | 首块满长、尾块 `last_block_num_tokens` 长 |
+| `block(-1)` / `block(num_blocks)` | `AssertionError`（**无消息**）；`python -O` 下两者都返回 `[]`，不抛 |
+| `set_block_size(64)` 造 seq → `set_block_size(16)` 再造 | 老对象 `block_size=64`、`num_blocks=2`、`block(0)` 长 64；新对象 `16/7/16`（构造时快照生效） |
+
+| C. `set_block_size` 不做任何校验，坏值要等到读 property 才炸 | 结果 |
+| --- | --- |
+| `set_block_size(0)` | 构造**成功**；随后 `num_blocks`/`last_block_num_tokens`/`block(0)` 全部 `ZeroDivisionError` |
+| `set_block_size(-1)` | `num_blocks=-1`、`last_block_num_tokens=1`、`block(0)` → `AssertionError` |
+| `set_block_size(32.0)` | `num_blocks=1.0`（**float**）、`last_block_num_tokens=3.0`、`block(0)` → `TypeError: slice indices must be integers` |
+| `set_block_size("32")` / `set_block_size(None)` | `TypeError: unsupported operand type(s) for +: 'int' and 'str'` / `... 'NoneType'` |
+
+| D. `token_ids` 是活列表、`num_tokens` 是独立计数器，两者可以脱钩 | 结果 |
+| --- | --- |
+| `seq.token_ids += [77, 78]`（3 token 的 seq） | `num_tokens=3`、`len(token_ids)=5`、`len(seq)=3`、`num_completion_tokens=0`、`completion_token_ids=[77,78]` |
+| 之后再 `append_token(4)` | `num_tokens=4`、`len(token_ids)=6`（`block(0)` 会切出 6 个） |
+| `seq[3] = 42`（赋值） | `AttributeError: 'Sequence' object has no attribute '__setitem__'`（只有 `__getitem__`） |
+| `block(0)` 返回的列表 `.append(99)` | 无副作用（切片是副本）；`seq[0:3]` 也是副本 |
+| `prompt_token_ids.append(99)` | 无副作用（`num_prompt_tokens` 仍是 3） |
+
+| E. pickle 与浅拷贝都只保留"被传输的那部分状态" | 结果 |
+| --- | --- |
+| prefill 态（`[21,22,23]` + 1 个生成 token）往返 | `is_prefill=True`、`token_ids=[21,22,23,24]`、`block0` 同长、`num_completion_tokens=1` |
+| decode 态（`[11,12,13,14]` + `15`，`is_prefill=False`）往返 | `num_tokens=5`、`num_prompt_tokens=4`、`num_cached_tokens=3`、`block_table` 原样，但 `token_ids=[]`、`last_token=15` |
+| 同上，读派生量 | `prompt_token_ids=[]`、`completion_token_ids=[]`、`num_blocks=1`、`block(0)=[]`、`block(last)=[]` |
+| 同上，再 `append_token(16)` | `token_ids=[16]`（新 token 变成下标 0）、`num_tokens=6`、`completion_token_ids` 仍 `[]` |
+| `copy.copy(seq)` / `deepcopy(seq)` | 走同一对 `__getstate__`/`__setstate__`：副本缺 `seq_id`、`status`、`sampling_params`、`finish_reason`，`sh.is_finished` → `AttributeError: no attribute 'status'`；浅拷贝共享 `token_ids`，深拷贝不共享 |
+| 老 6 元组 payload（decode 形状）`__setstate__` | `is_prefill=False`、`token_ids=[]`、`last_token=42`、`block_size` 取当前类值 |
+| 老 6 元组 payload（prefill 形状） | `is_prefill=True`、`token_ids` 原样、`block_size` 取当前类值（`128`） |
+
+| F. 其余计数器与默认值 | 结果 |
+| --- | --- |
+| 初始 `status` / `num_cached_tokens` / `num_scheduled_tokens` / `finish_reason` / `block_table` | `WAITING` / `0` / `0` / `None` / `[]` |
+| `seq_id` 连造三个 | `10, 11, 12`（类级 `count()`，单调、不回收） |
+| 不传 `sampling_params` | 每个对象拿到**各自的** `SamplingParams()`（改 `a.max_tokens=7` 后 `b.max_tokens=64`） |
+| `Sequence([1,2,3]).block_size` | `256`（类默认值，构造时复制到实例） |
+
+**第一条：容器的类型从未被检查，`copy()` 原样保留了参数的容器类型，于是错误被推迟到第一个 decode step。**
+A 表前三行：`tuple`、`bytes`、`range` 全部构造成功。机制在 `sequence.py:50`
+`self.token_ids: list[int] = copy(token_ids)`——`copy()` 只做浅拷贝，不改变类型；随后的
+`num_tokens = len(self.token_ids)`、`last_token = token_ids[-1]` 对三者都成立，所以构造函数
+一声不响地通过。伤害发生在 `append_token`（`sequence.py:107-110`）：`self.token_ids.append(...)`
+在 tuple/bytes/range 上不存在，`AttributeError` 从**预填充之后的第一步 decode** 抛出来，
+此时调度器已经给这个 seq 分了块、`num_cached_tokens` 也已经推进过。同表后两行是另外两种
+"容器不对"的形态：生成器倒在 `copy()`（`TypeError: cannot pickle 'generator' object`，报错完全
+不提"prompt"），`np.ndarray` 倒在 `if not token_ids`（多元素数组的真值不明确）。
+`dict` 更隐蔽：它真值为真、循环遍历键（`1` 是 `Integral` 所以通过校验），最后倒在
+`token_ids[-1]` → `KeyError: -1`。也就是说 `__init__` 的校验只管"每个元素是不是整数"，
+不管"这个可迭代物能不能追加"——而后者是它后面十几次调用的前提。
+
+**第二条：`bool` 和 numpy 整数都能当 token id，负数和 `10**12` 也能过，词表区间是在上一层挡的。**
+A 表后三行：`[True, False]` 构造成功且 `append_token` 正常（`True` 就是 `1`、`False` 就是 `0`，
+`F.embedding` 会把它们当成合法的第 1/第 0 行）；`[np.int64(5), np.int32(6)]` 成功且条目**原样**
+保留为 numpy 标量（`repr` 打印 `[5, 6]`，与 int 同字面）；`[-5]`、`[10**12]` 也成功。
+`__init__` 用 `numbers.Integral`（`sequence.py:42`）而不是 `isinstance(x, int)`，所以 bool 与
+numpy 整数按设计被接受；`0 <= id < vocab_size` 这条区间**不在这里**，它在
+`engine/llm_engine.py:93-104`：`low, high = min(prompt), max(prompt)`，`low < 0 or high >= vocab_size`
+就抛 `prompt token id ... is outside the model vocabulary`。分层本身是对的（`Sequence` 不认识
+tokenizer），但它意味着**绕过 `add_request` 直接 `Sequence(...)` 的调用方（测试、未来的 worker
+反序列化、脚本）拿到的对象可以带着 `-5` 或 `10**12` 一直走到 embedding**——注释里提到的正是这条
+路径的历史：range guard 不在时，一个坏 id 会在 `prepare_prefill` 里抛，而回滚只包住
+`add_request` 循环，于是这个 seq 被永久搁浅、还每次 `generate()` 泄漏一个块。
+
+**第三条：块几何是纯 `ceil`、整块边界不多开，而且 `block_size` 的"构造时快照"确实生效。**
+B 表把 `bs=4/32/256` 三档在同一组相对位置（`bs-1`、`bs`、`bs+1`、`2bs`、`2bs+1`）上排开，
+形状完全一致：`n == k*bs` 时正好 `k` 块且尾块满长，`n == k*bs+1` 时才多开一块。
+`num_blocks = (num_tokens + block_size - 1) // block_size`（`sequence.py:96`）没有
+`max(1, ...)`，因为 `num_tokens >= 1` 由构造保证。最后一行是上一次修复的回归验证：
+`set_block_size(64)` 造的对象在类值被改成 `16` 之后仍然按 64 切（`num_blocks=2`、首块长 64），
+新对象按 16 切——这说明 `self.block_size = Sequence.block_size`（`sequence.py:61`）的实例捕获
+没有被绕过。这一条是"当前行为正确"的记录，不是缺陷。
+
+**第四条：`block()` 唯一的边界保护是裸 `assert`，`-O` 下越界会返回空列表而不抛。**
+B 表倒数第二行：`block(-1)` 与 `block(num_blocks)` 在正常解释器里抛 `AssertionError`，
+**消息是空的**（`assert 0 <= i < self.num_blocks`，`sequence.py:104`，没有断言消息）。
+probe2 用子进程跑了同一段代码加 `-O`：两个越界调用都返回 `[]`，程序继续。
+危害不是"越界读内存"（Python 切片自己会截断），而是**空列表是一个合法的哈希输入**：
+`block(i)` 的返回值正是前缀缓存 `compute_hash` 的输入，`[]` 与任何"空块"同哈希，
+于是一条被错误索引的请求会命中一个本不属于它的前缀、复用错误的 KV。当前 `run_gate`/`pytest`
+都跑非优化解释器，所以这是**潜在**缺陷而非线上缺陷；但它是最便宜能修的一处
+（换成显式 `raise IndexError` 即可），本轮按"只记录不改代码"处理。
+
+**第五条：`set_block_size` 零校验，最坏的两个值（`0` 和 `-1`）都能让构造成功、让之后每次读块属性崩。**
+C 表：`set_block_size(0)` 之后 `Sequence([1,2,3])` **构造成功**（构造函数只碰 `Sequence.block_size`
+并赋给实例，不做除法），但任何 `num_blocks`/`last_block_num_tokens`/`block(i)` 都是
+`ZeroDivisionError`；`-1` 更糟，`num_blocks` 返回 `-1`（一个"负数块数"），
+`last_block_num_tokens` 返回 `1`，`block(0)` 才被 assert 拦住。
+`32.0` 让 `num_blocks` 返回 `1.0`（float），`block(0)` 才报 `slice indices must be integers`；
+`"32"`/`None` 在 `+` 上就 `TypeError`。这个 setter 是 public classmethod
+（`sequence.py:70`），调用点是 `model_runner.py:74` 与 `llm_engine.py:38`，两处传的都是
+`config.kvcache_block_size`（经 `config` 校验过），所以线上不可达；但"块大小"是这套引擎里
+最像常量的参数，一个 `set_block_size(0)` 的笔误在构造阶段完全静默，直到第一个请求进来才炸，
+而且炸点（`num_blocks`）与写入点（`set_block_size`）相隔很远。
+
+**第六条：`token_ids` 是活列表、`num_tokens` 是独立计数器，二者可以脱钩；没有任何 setter 帮它们对齐。**
+D 表第一行：3 个 token 的 seq 上直接 `token_ids += [77, 78]` 之后，`num_tokens` 还是 `3`、
+`len(token_ids)` 是 `5`、`len(seq)` 是 `3`（`__len__` 返回 `num_tokens`，`sequence.py:73-74`），
+`num_completion_tokens` 还是 `0`，但 `completion_token_ids`（按 `num_prompt_tokens` 切片）已经
+吐出 `[77,78]`——同一个对象上的两个"完成 token 数"给出不同答案。`__getitem__` 存在但
+**没有 `__setitem__`**（D 表第三行 `AttributeError`），所以唯一能改内容的路径就是 `token_ids` 本身，
+而它绕过了计数器。反过来，`block(i)`/`prompt_token_ids`/`[0:3]` 都是切片副本（D 表第四、五行），
+改副本不影响对象——这让"读到的块"和"实际的块"不会静默分叉，是好的那一半。
+现实里的写者只有 `append_token`（同时加两个计数器）与调度器的 `postprocess`，所以本条是
+"接口没有护栏"，不是"现在就有 bug"；它的价值在于说明为什么测试里手搓 `seq.token_ids` 之后
+必须同步 `num_tokens`。
+
+**第七条：pickle 只搬"调度器可见状态"，decode 形状的 payload 反序列化后 `block()` 与
+`prompt_token_ids` 全是空的，而 `copy.copy` 会静默产出一个缺 `status`/`seq_id` 的对象。**
+E 表第二、三行：decode 态往返后 `num_tokens=5`、`num_prompt_tokens=4`、`num_cached_tokens=3`、
+`block_table` 都在，但 `token_ids=[]`（`__getstate__` 在 decode 态只传 `last_token`，
+`sequence.py:115`），于是 `prompt_token_ids`、`completion_token_ids`、`block(0)`、`block(last)`
+**全部是 `[]`**，而 `num_blocks` 仍然报 `1`、"看起来正常"。第四行更清楚：
+`append_token(16)` 之后新 token 落在下标 0，`completion_token_ids` 仍是 `[]`（切片起点 4 > 长度 1）。
+文档里写明这套表示是给 TP worker 的（`sequence.py:112-113` 的注释），而 worker 侧
+`model_runner.py` 的 `run()` 只在**驱动进程**里读 `seq.sampling_params`（`:575`、`:608`、`:631`），
+shm 上走的是 `pickle.dumps([method_name, *args])`（`:179`），args 是张量不是 `Sequence`——
+所以今天没有 `Sequence` 真的过这道 pickle，缺陷是潜伏的：任何未来"把 seq 发给 worker"的改动
+都会拿到一个 `sampling_params` 缺失（`prepare_sample` 立刻 `AttributeError`）、token 内容为空的
+对象。`copy.copy`/`deepcopy` 走同一对函数（E 表第五行），所以进程内浅拷贝也会丢掉
+`seq_id`/`status`/`sampling_params`/`finish_reason`（`is_finished` 直接崩）——这比 pickle 更危险，
+因为 `copy` 通常被当作"无损复制"。好消息是老 6 元组 payload 仍能正确反序列化
+（E 表最后两行，`is_prefill` 按 `last_state` 是否 list 推断），向后兼容没断。
+
+**第八条：`seq_id` 来自类级计数器、`status` 从 `WAITING` 开始、`sampling_params` 逐对象新建，
+三处默认值都没有共享可变状态。**
+F 表：连造三个对象拿到 `10, 11, 12`（`count()` 单调、不复用，`abort` 之后 id 也不会回收，
+所以"id 唯一"这条调度器依赖的假设成立）；不传 `sampling_params` 时每个对象拿到各自的实例
+（改 `a.max_tokens=7` 不影响 `b`），这否掉了"默认参数共享"这个经典坑。唯一可议的是写法
+`sampling_params or SamplingParams()`（`sequence.py:47` 与 `llm_engine.py:105`）：
+它对**假值**参数会换成默认值。`SamplingParams` 是 `@dataclass(slots=True)`、没有 `__bool__`/`__len__`，
+所以任何实例都是真值，今天不可达；但如果哪天有人传一个空 `dict` 或自定义的假值 params 包装，
+它会被静默换成默认参数而不是报错。
+
+caveats:
+
+- 只构造了 `Sequence`、读 property、做 pickle/`copy`，**没有起引擎**，所以"第一个 decode step
+  才炸"（第一条）与"坏 id 走到 embedding 才炸"（第二条）是按代码路径推断的，没有实测端到端；
+- `block()` 在 `python -O` 下返回 `[]` 是用子进程跑 `python -O -c ...` 得到的直接证据，
+  但"空列表导致前缀缓存错误命中"是推论（`compute_hash` 的输入取自 `block(i)`，本轮没有跑
+  前缀缓存去验证碰撞）；
+- 第一、二条的危害都以"绕过 `add_request`"为前提；`LLM`/`AsyncEngine`/HTTP 三条正常入口都会
+  先过 `llm_engine.py:93-104` 的区间检查与 `len(prompt) >= max_model_len` 检查，所以线上
+  不可达，记录的是 `Sequence` 自身的契约边界；
+- `set_block_size` 的坏值矩阵（第五条）只覆盖了 `0`/`-1`/`32.0`/`"32"`/`None`，
+  没有测更大的负数或 bool（`True` 等于块大小 1，按 F 表逻辑应当"可用但语义荒谬"）；
+- decode 形状 pickle 的"token 内容为空"是否会影响 `plan_kv_mirror`（`model_runner.py:396-433`
+  里用 `len(seq)`/`seq.seq_id`）没有实测，本轮只记录了属性层面的缺失；
+- release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
