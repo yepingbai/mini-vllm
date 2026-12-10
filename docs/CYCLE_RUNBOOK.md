@@ -21301,3 +21301,147 @@ fatal」。因此本模块的注释几乎全在解释**为什么这个检查必�
 - 未覆盖 `Config` 与 `ModelRunner`/`Scheduler` 的对接（例如 `num_kvcache_blocks=-1` 时最终定容成多少）；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/234651/config/config_probe.py`、`config_probe.json`（37 条观测），假模型目录同目录下 `fake_models/`。
+
+### 7.296 `engine/sequence.py`：调度器眼里的一个请求——几何在构造时冻结，pickle 只带七个半字段
+
+`engine/sequence.py` 162 行，是调度器与 worker 之间唯一的状态载体。它有三条容易看漏的纪律：**块几何在构造时
+抄一份**（不跟着类属性走）、**prompt 只做整数校验**（`append_token` 完全不校验）、以及 **pickle 只带
+scheduler 需要的那几项**（`seq_id`/`status`/`sampling_params` 都不跨进程）。本轮用只读探针把这三点连同
+六个派生属性一起钉住（`sequence_probe.py`，27 条观测），只造 `Sequence`、只 pickle，不碰引擎。
+
+#### A. 构造：一条拒绝、两个漏网、一份拷贝
+
+| 观测 | 结果 |
+| --- | --- |
+| `Sequence([])` | `ValueError: prompt must contain at least one token` |
+| `[1, 2.5]` | `ValueError: prompt token id 2.5 (float) is not an integer` |
+| `[None]` | `ValueError: prompt token id None (NoneType) is not an integer` |
+| `["5"]` | `ValueError: prompt token id '5' (str) is not an integer` |
+| `[True, False]` | **通过**——`bool` 是 `numbers.Integral` 的子类 |
+| `[np.int64(7), np.int32(8)]` | 通过（`numbers.Integral` 放行，`int64`/`int32` 都算整数） |
+| 传入列表之后再 `append(99)` | 序列内仍是 `[1, 2, 3]`，`token_ids is held` 为 `False`（`copy()` 过一道） |
+
+「分数 id 被 `torch.tensor(..., int64)` 静默截断」「NaN id 通过所有比较、在 `prepare_prefill` 里才炸（此时 KV 块
+已记账）」是这条逐元素检查要挡的两件事；它挡不住 `bool`，因为 Python 的 `bool` 就是 `int`。
+
+#### B. 初始状态与身份
+
+| 字段 | 初值 |
+| --- | --- |
+| `status` | `SequenceStatus.WAITING` |
+| `is_prefill` | `True` |
+| `last_token` / `num_tokens` / `num_prompt_tokens` | 末 token / 长度 / 长度 |
+| `num_cached_tokens` / `num_scheduled_tokens` | `0` / `0` |
+| `block_table` / `finish_reason` | `[]` / `None` |
+| `sampling_params` | 传入的那个对象；不传则新建 `SamplingParams()`（`max_tokens=64`），且不同序列不共享 |
+| `seq_id` | `next(Sequence.counter)`：连续两个序列相差 1 |
+
+`seq_id` 在探针里从 2 开始（前面已构造过两个），说明计数器是**类级**的、跨实例单调，且不受 `__init__` 失败
+影响（失败发生在 `next()` 之前）。
+
+#### C. 块几何在构造时冻结：`set_block_size` 只影响后来者
+
+| 观测 | 结果 |
+| --- | --- |
+| `Sequence.set_block_size(4)` 后构造，再 `set_block_size(8)` | 该实例 `block_size` 仍是 `4`；类属性是 `8`；此后新建的实例是 `8` |
+| `set_block_size(...)` 返回值 | `None` |
+| 10 个 token、`block_size=4` | `num_blocks=3`、`last_block_num_tokens=2`、`block(0)=[0,1,2,3]`、`block(2)=[8,9]` |
+| 8 个 token（此时 `block_size` 已回到 `256`，整数倍情形） | `num_blocks=1`、`last_block_num_tokens=8`、`block(0)=[0..7]` |
+| 5 个 token、`block_size=4` | `num_blocks=2`、`last_block_num_tokens=1`、`block(1)=[4]` |
+| `block(num_blocks)` / `block(-1)` | `AssertionError`，**无消息** |
+
+`__init__` 里 `self.block_size = Sequence.block_size` 这一行是「几何属于准入它的那个引擎」的具体实现：
+若每次 `num_blocks`/`block(i)` 都读类属性，第二个引擎（或一次重配）就会把活着的序列重新切块，
+`block(i)` 返回更长的前缀（正是 `compute_hash` 的输入），块表尾部变得不可索引。
+
+#### D. 派生访问器：切出来的都是新列表
+
+| 观测 | 结果 |
+| --- | --- |
+| `len(seq)` / `seq[0]` / `seq[-1]` / `seq[1:]` | `3` / `1` / `3` / `[2, 3]`（切片返回 `list`） |
+| `prompt_token_ids` / `completion_token_ids` / `num_completion_tokens` | `[1,2,3]` / `[]` / `0` |
+| `append_token(42)` 之后 | `token_ids=[1,2,3,42]`、`last_token=42`、`num_tokens=4`、`num_prompt_tokens=3`、`num_completion_tokens=1`、`prompt=[1,2,3]`、`completion=[42]`；`num_cached_tokens`/`num_scheduled_tokens`/`block_table` **不变** |
+| `prompt_token_ids is seq.token_ids` | `False`；两次取 `prompt_token_ids` 也不是同一对象 |
+| `is_finished` | 仅 `FINISHED` 为 `True`；`WAITING`/`RUNNING` 都是 `False` |
+| `SequenceStatus` | `WAITING=1`、`RUNNING=2`、`FINISHED=3`（`auto()` 的顺序即值） |
+
+`append_token` 只改三个字段（`token_ids`、`last_token`、`num_tokens`），`num_cached_tokens` 由调度/前向另行推进——
+这正是文档里「decode 时 `num_cached_tokens` 比 `num_tokens` 落后一」的由来。
+
+#### E. `append_token` 不做类型校验（与构造期不对称）
+
+| 调用 | 结果 |
+| --- | --- |
+| `append_token(3.7)` | 接受，`token_ids` 变成 `[1, 2, 3.7]` |
+| `append_token(None)` | 接受，`token_ids` 变成 `[1, 2, 3.7, None]` |
+
+构造期逐元素校验的注释明确写着「在 KV 记账之前拒绝」，而生成路径的这个入口是**信任调用方**的：采样器只会
+给出 `int`，所以这里没有第二道检查。这是一处有意的不对称，但也是一处「若有人手工喂 token 就会静默污染」
+的边界。
+
+#### F. pickle：八个元素的「调度器视图」，identity 与 params 不跨进程
+
+`__getstate__` 返回 8 元组，各元素类型实测为 `int, int, int, int, list, list|int, int, bool`：
+
+| 观测 | 结果 |
+| --- | --- |
+| prefill 的 state | `(6, 6, 0, 0, [], [0,1,2,3,4,5], 256, True)` |
+| decode 的 state（`is_prefill=False`、末 token 9） | `(7, 6, 0, 0, [], 9, 256, False)`——第 6 项从列表变成**单个 int** |
+| prefill roundtrip | `token_ids` 完整、`last_token=5`、`is_prefill=True`、`block_size=256` |
+| decode roundtrip | `token_ids=[]`、`last_token=9`、`is_prefill=False`、`num_tokens=7` |
+| roundtrip 后 `hasattr` | `seq_id`/`status`/`sampling_params`/`finish_reason` 全部 **`False`**；只有 `token_ids` 在 |
+| `block_table` 与原件 | pickle 前 `[7,8]`；原件 `append(9)` 后还原对象的仍是 `[7,8]` |
+| 手工喂 8 元组 `(3,3,0,0,[],[1,2,3],8,True)` | `token_ids=[1,2,3]`、`last_token=3`、`is_prefill=True`、`block_size=8` |
+
+decode 路径只传 `last_token`、不传整个 `token_ids`：worker 只需要「这一步要算什么」，不需要历史文本；代价是
+worker 侧的副本**没有 prompt**（`token_ids == []`），任何在 worker 里读完整序列的代码都会读到空表。
+
+#### G. 六元组的向后兼容：`is_prefill` 由「第 6 项是不是 list」推断
+
+| 观测 | 结果 |
+| --- | --- |
+| 喂 6 元组 `(7,6,0,0,[],9)`（decode 形态） | `token_ids=[]`、`last_token=9`、`is_prefill=False`、`block_size=256`（重读类属性） |
+| 喂 6 元组 `(3,3,0,0,[],[4,5,6])`（prefill 形态） | `token_ids=[4,5,6]`、`last_token=6`、`is_prefill=True` |
+| 在 `set_block_size(4)` 期间喂同一个 6 元组 | `block_size` 变成 **`4`**，即被当前类属性重新切块 |
+
+最后一行正是 8 元组存在的理由：老格式没有几何信息，只能重读 `Sequence.block_size`，于是一个 `bs=4` 的请求在
+另一个引擎发布 `bs=8` 之后被还原，就会被按 `8` 重新分解。新格式把 `block_size` 与 `is_prefill` 一起运过去，
+`__setstate__` 不再推算。
+
+#### 本轮发现
+
+1. 空 prompt 在构造期被拒（`prompt must contain at least one token`）。
+2. 非整数 id（`float`/`None`/`str`）逐个被拒，错误里带 `repr` 与类型名。
+3. `bool` 因为 `numbers.Integral` 而漏过整数检查，`True`/`False` 会被当作 token id。
+4. numpy 整数（`int64`/`int32`）通过同一个 `numbers.Integral` 检查。
+5. `token_ids` 是 `copy()` 过的，调用方之后修改原列表不影响序列。
+6. `seq_id` 来自类级 `itertools.count`，跨实例单调、每次构造 +1。
+7. 不传 `sampling_params` 时每条序列各自新建默认对象，不共享。
+8. 初始 `status=WAITING`、`is_prefill=True`、`num_cached_tokens=0`、`block_table=[]`、`finish_reason=None`。
+9. 实例在构造时抄下 `Sequence.block_size`，之后 `set_block_size` 只影响新实例。
+10. `num_blocks = ceil(num_tokens / block_size)`，`last_block_num_tokens` 是尾块长度（整数倍时等于 `block_size`）。
+11. `block(i)` 用 `assert` 守边界，越界（含负数）抛裸 `AssertionError`，没有消息。
+12. `len`/`__getitem__` 直接透传 `token_ids`，切片返回新的 `list`。
+13. `prompt_token_ids`/`completion_token_ids` 每次访问都切一份新列表，不能拿来做身份比较。
+14. `num_completion_tokens` 恒为 `num_tokens - num_prompt_tokens`，`append_token` 后立刻 +1。
+15. `is_finished` 只认 `FINISHED`；枚举值是 `auto()` 的 `1/2/3`。
+16. `append_token` 只改 `token_ids`/`last_token`/`num_tokens`，不碰缓存计数与块表。
+17. `append_token` 不做类型校验：`3.7` 与 `None` 都能进 `token_ids`（构造期有检查、生成路径没有）。
+18. pickle 的 8 元组是 `(num_tokens, num_prompt_tokens, num_cached_tokens, num_scheduled_tokens, block_table, last_state, block_size, is_prefill)`。
+19. `last_state` 在 prefill 是 token 列表、在 decode 是单个 `last_token`（int）。
+20. 还原对象没有 `seq_id`/`status`/`sampling_params`/`finish_reason`——identity 与采样参数不跨进程。
+21. decode 形态的还原对象 `token_ids == []`，worker 侧读不到历史 token。
+22. `block_table` 随 pickle 复制，之后原件的修改不会泄漏到副本。
+23. 6 元组老格式靠「第 6 项是否 list」推断 `is_prefill`，并重读类属性做块几何。
+24. 因此老格式在 `set_block_size` 之后会被重新切块——这正是新格式把 `block_size` 一起传的理由。
+
+#### caveats
+
+- 探针只构造/pickle `Sequence`，没有经过 `Scheduler`/`ModelRunner`，因此「这些字段在真实步进中如何变化」不在本轮范围；
+- 「整数倍」的块几何（`num_blocks=1`、`last_block_num_tokens=8`）是在 `block_size=256` 下测的，没有在 `block_size=4` 下重复；两类值都由同一条 `ceil` 公式推出，但只有一档被实测；
+- 未验证 `bool` token id 走完 prefill 的实际后果（是否会被 `torch.tensor` 变成 0/1）；
+- 未覆盖 `__setstate__` 收到长度既非 6 也非 8 的 payload（会直接解包失败，未测其异常类型）；
+- 未覆盖 `Sequence.counter` 在多线程/多进程下的行为；
+- `append_token` 的无校验行为是有意的（采样器只会给 int），本轮只记录边界、不主张修改；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/001222/sequence/sequence_probe.py`、`sequence_probe.json`（27 条观测）。
