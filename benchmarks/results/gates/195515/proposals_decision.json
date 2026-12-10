@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "195515",
+    "id": "loader-two-phase-admission-guards",
+    "note": "文档记录：两阶段 plan/apply 与全有或全无拒绝、copy_ 记录式的形状/dtype 判定、packed 完整性由模型侧驱动、tied alias 与重复 key 的写一次规则、缺失与未知张量分流"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

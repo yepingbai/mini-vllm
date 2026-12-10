@@ -19915,3 +19915,111 @@ stop 串的判定发生在**引擎层**：调度器认为序列还能继续（`r
 - `tqdm` 被替换成记录桩，只验证 postfix 键与值形态，未验证真实进度条渲染；
 - stop 串的剪裁细节来自 `IncrementalDetokenizer`（§7.282 已单独测过），本轮只观察 `generate` 层的组合行为；
 - release-safety 文档记录，未跑门禁、未改代码；本轮无 perf 变量，`perf_index` 不适用。
+
+### 7.286 `mini_vllm/utils/loader.py`：两阶段装载与「张量不是权重值」的六类拒绝
+
+`loader.py` 的 `load_model()` 是唯一把 safetensors 里的字节搬进 `nn.Parameter` 的地方，也是全仓
+最容易被「exit code 0 的静默错值」穿透的接口：`Tensor.copy_` 会 cast、会右对齐、会广播 size-1 维，
+三种行为都能让一个形状/类型不对的张量「成功」写进参数。本轮用一个玩具模型（3 行 × 4 列的 packed
+qkv、4×4 的 plain 投影、6 行词表、tied 的 `embed`/`lm_head` 共享 storage）配 22 条观测，把装载器
+的判定面逐条打出来。
+
+#### A. 正常路径：packed 分片按 q/k/v 落位，plain 逐元素照抄
+
+| 观测 | 结果 |
+| --- | --- |
+| `q_proj`/`k_proj`/`v_proj` 三片 | 拼成 `qkv_proj.weight` 的 `[9, 4]`，行序为 q、k、v |
+| `o_proj`/`embed`/`lm_head`/`layer2` | 与 checkpoint 逐元素 `torch.equal` 为真 |
+| 加载完成后 | 参数全为有限值，无 `torch.empty` 残留 |
+
+分片落位由参数自带的 `weight_loader` 决定（真实代码里是 `QKVParallelLinear` 的
+`param.data[shard * rows : (shard + 1) * rows].copy_(loaded)`），装载器不猜偏移。
+
+#### B. 多余张量：只报告、不致命
+
+| 观测 | 结果 |
+| --- | --- |
+| `rotary_emb.inv_freq`、`lm_head.bias` | 各一条 warning（`matches no parameter … skipping it`），其余张量照常加载 |
+
+「checkpoint 多出来」与「checkpoint 少了」被严格区分：多出来的是陈旧键，少了的是未初始化内存。
+
+#### C. 形状：`src.shape == dst.shape` 是唯一放行条件
+
+| checkpoint 张量 | destination | 结果 |
+| --- | --- | --- |
+| `(1, 4)` | whole `(4, 4)` | 拒绝，`the sizes differ at dimension(s) 0`，参数保持哨兵值 `7.0` |
+| `(4,)` | whole `(4, 4)` | 拒绝，`it is 1-D but the destination is 2-D` |
+| `(1, 4)` 的 q 分片 | shard view `(3, 4)` | 拒绝，并同时点名 `a shard view of parameter 'qkv_proj.weight' with shape (9, 4)` |
+| `(4, 4)`，loader 自己 `narrow` 到 `(2, 4)` | whole `(4, 4)` | 拒绝，追加 `the loader had already narrowed the checkpoint tensor from shape (4, 4)` |
+
+判定发生在 `_admit()` 里：它把 `torch.Tensor.copy_` 临时换成一个只记录 `(dst, src)`、不写入的桩，
+先让 loader 跑完它自己的 narrow/chunk，再对每个 pair 比对形状。因此这一步对任意 sharding 方案都成立，
+而且**校验失败时参数一个字节都没被改**（上面三个哨兵值都是观测到的）。
+
+#### D. dtype 类型：非浮点码与 sub-byte 存储格式都拒绝
+
+| checkpoint dtype | 参数 dtype | 结果 |
+| --- | --- | --- |
+| `torch.int8` | `torch.float32` | 拒绝，`not a floating-point weight … copy_ would cast the integer codes themselves in as the weight values` |
+| `torch.float8_e4m3fn` | `torch.float32` | 拒绝，`sub-byte floating-point *storage* format`，点名 `*_scale_inv` sidecar 与 `~448` 量级 |
+| `torch.float16` / `torch.bfloat16` | `torch.float32` | 允许，落到 fp32 参数（`atol` 2e-3 / 2e-2 内一致） |
+
+fp8 这一类只能靠 `itemsize < 2` 识别——`is_floating_point()` 对它返回 True，形状也完全正确，
+若只看形状与「是不是浮点」就会把 `[-448, 448]` 的量化码当权重铺满参数。
+
+#### E. packed 完整性：由模型侧参数驱动，缺零片与缺一片同罪
+
+| 场景 | 结果 |
+| --- | --- |
+| 只有 `q_proj`，缺 `k`/`v` | 拒绝，`qkv_proj.weight received ['q'] but needs ['k', 'q', 'v']` |
+| q/k/v 全缺 | 拒绝，`received [] but needs ['k', 'q', 'v']` |
+| checkpoint 直接给已融合的 `qkv_proj.weight` | 拒绝，`already-fused projection 'qkv_proj'`，并列出应有的 shard 列表 |
+| mapping 指向模型没有的 `ghost_proj` | 拒绝，`no destination parameter 'ghost_proj.weight'` |
+
+完整性检查遍历的是 `model.named_parameters()` 与 mapping 反推的期望集合，而不是「已经见到了哪些
+shard」。这一点是本文件的关键设计：若从观测侧驱动，一个整片都没到的 projection 根本不会进入
+`arrived`，就会被降级成 warning 级的「缺失参数」而带着 `torch.empty` 行照常起跑。
+
+同样地，packed shard 的 destination 在**阶段一**就 `get_parameter` 解析，而不是留给阶段二的
+copy 循环——否则「多一层」的陈旧导出会先把大部分参数写好，再在 `ModuleList` 上抛
+`AttributeError`，留下一个半加载的模型。
+
+#### F. tied alias、重复 key 与缺失参数
+
+| 场景 | 结果 |
+| --- | --- |
+| tied 的 `embed`/`lm_head` 值不同 | 拒绝，`both target the same storage because 'lm_head.weight' is a tied alias … mismatch at the largest element: 1` |
+| tied 且值相同 | 通过，只写一次，`data_ptr` 仍相等 |
+| 同一 key 出现在两个文件、值不同 | 拒绝，`appears in both a.safetensors and b.safetensors … one destination slot (parameter 'o_proj.weight', shard None) … mismatch at the largest element: 2` |
+| 同一 key 两个文件值相同 | 通过 |
+| 缺 `layer2.weight` | 拒绝，`1 parameter(s) never arrived …: layer2.weight` |
+| 目录里没有 `*.safetensors` | `FileNotFoundError: no *.safetensors found in …` |
+| loader 自己抛 `RuntimeError` | 包装成 `ValueError`，保留 `(RuntimeError: cannot map shard)` |
+
+duplicate-key 的判据是 `(data_ptr, shard)` 槽位而不是 `data_ptr`：合法的 q/k/v 三片落在同一参数的
+三个不同 shard id 上，必须互不冲突；而同一个 key 在两个文件里重复，才会映射到同一个 `(param, shard)`。
+
+#### 本轮发现
+
+1. 装载是两阶段：阶段一只读 key 名、解析 destination、算完整性，不写任何字节；阶段二才对已验证的 plan 落地。
+2. 因此各类拒绝都是「全有或全无」：观测中三例被拒的参数仍保持调用前的哨兵值。
+3. 形状判据是 `src.shape == dst.shape`，而不是「能否 copy_」——能 copy_ 恰恰是危险所在（右对齐 + size-1 广播）。
+4. `_admit()` 通过替换 `torch.Tensor.copy_` 拿到 loader 自己选定的 `(dst, src)`，所以与 sharding 方案解耦。
+5. dtype 有两类拒绝：非浮点（int8 量化码）与 sub-byte 浮点（fp8/fp4），后者只能靠 itemsize 识别。
+6. 浮点族 cast 被明确放行，这是 `--dtype float16|bfloat16` 能工作的前提。
+7. packed 完整性从模型侧驱动，`received=[]` 与 `received=['q']` 报同一个错，不会静默放过整片缺失。
+8. 「已融合 checkpoint」用 owner 与 fused 名的**精确**匹配识别；子串匹配会让 `up_proj in gate_up_proj` 误判。
+9. packed destination 在阶段一 resolve，避免半加载。
+10. tied alias 以 `data_ptr` 判等，值必须完全一致才算合法重写。
+11. 重复 key 用 `(data_ptr, shard)` 槽位检测，正常的 q/k/v 三片不会误报。
+12. 未知张量只 warning 跳过；缺失参数分 tied（warning）与非 tied（`ValueError`）两类。
+13. loader 抛出的异常被包装成带原始类型与消息的 `ValueError`。
+14. 一处潜在缺陷：完整性检查用 `param_name.split(".")[-2]` 取 owner，若某个参数名不含点（顶层参数）会抛 `IndexError`。真实模型参数全部嵌套，故当前不可达，但错误信息会退化成 `IndexError` 而非可读的 `ValueError`。
+
+#### caveats
+
+- 玩具模型（4×4 参数、9×4 packed、6 行词表），未加载真实 Qwen3-0.6B 权重；safetensors 文件是本轮现场写的小文件；
+- 未覆盖真实 TP loader（`ColumnParallelLinear`/`RowParallelLinear`/`VocabParallelEmbedding`）的偏移细节，只用等价语义的窄化 loader 代替；
+- 未覆盖 `--dtype` 下真实量化 checkpoint 的 `*_scale_inv` sidecar（loader 明确不读它，本轮只验证拒绝路径）；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/195515/loader/loader_probe.py`、`loader_probe.json`（22 条观测）。
