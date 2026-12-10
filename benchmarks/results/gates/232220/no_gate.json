@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "232220",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-232220-agent1",
+  "base_sha": "4f7a6a22762bcba235bbe6f0064823cff53db2d7",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:sampling-params-guard-ordering-bounds",
+  "tl_signoff": "SIGNED:232220",
+  "tl_approved": true,
+  "tl_proposal_id": "sampling-params-guard-ordering-bounds",
+  "approved_proposal": "sampling-params-guard-ordering-bounds",
+  "one_variable": "文档记录：sampling_params 的守卫次序与四类上界、stop/stop_token_ids 的归一化与类型纪律",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/232220/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/232220/no_gate.json",
+    "benchmarks/results/gates/232220/proposals.json",
+    "benchmarks/results/gates/232220/proposals_decision.json",
+    "benchmarks/results/gates/232220/timed_path_proof.json",
+    "benchmarks/results/gates/232220/pytest.json",
+    "benchmarks/ledger/232220.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/232220/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1050.55s (0:17:30)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.294",
+  "runbook_heading": "sampling_params.py：把「一个坏请求」挡在 KV 分配之前——四类守卫的次序与三个上界",
+  "probe_dir": "/data/home/lucasbai/dsh_output/232220/sampling",
+  "note": "release-safety record: no perf lane is open; runbook §7.294 added（sampling_params.py）。（1）11 字段 slots=True；stop 传 None 但构造后为 []；未知关键字构造期 TypeError。（2）三个浮点字段先 math.isfinite：nan/inf/-inf 都报 must be finite；非数值被重写成 ValueError 并保住字段名。（3）有限但越界沿用四条老消息（>= 0 / (0, 1] / > 0）。（4）计数型只认 int：bool、float、nan 在比较之前被拒，max_tokens=nan 报「必须是整数」。（5）top_k=0 原地改写成 -1；-2 被拒；上界 2**31-1 因 int32 张量溢出发生在 KV 分配之后。（6）seed 只接受 None 或 [0, 2**63-1]；seed+n-1 溢出独立成 check_seed_overflow（n 不在本类上）。（7）stop：str 包成列表、空串丢弃、上限 4 且在过滤之后计数；tuple 被接受。（8）stop_token_ids 从强转改为类型校验：[1.9]/[True]/['7']/[None] 全变成带字段名的 ValueError；numpy 整数经 numbers.Integral 放行。（9）stop_token_ids 上限 128；stop 与 stop_token_ids 都重建新列表不与调用方共享。（10）greedy 是 temperature <= 1e-5 的属性，校验层不因它放松任何范围检查。探针落 /data/home/lucasbai/dsh_output/232220/sampling/{sampling_probe.py,sampling_probe.json}（56 个观测点）；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1050.55s (0:17:30), EXIT=0。"
+}

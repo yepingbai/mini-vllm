@@ -20974,3 +20974,190 @@ prefill 的取行公式是 `cu_seqlens_q[1:] - 1`：对 `[0,3,7]` 取第 2、6 �
 - 未触发真实 `torch.distributed`，`world_size>1` 的进程组建立过程不在本轮范围；
 - release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
 - 探针与数据：`/data/home/lucasbai/dsh_output/225150/layers/layers_probe.py`、`layers_probe.json`（36 条观测）。
+
+### 7.294 `sampling_params.py`：把「一个坏请求」挡在 KV 分配之前——四类守卫的次序与三个上界
+
+`sampling_params.py` 219 行，是整个引擎**唯一**一处集中校验用户采样参数的地方，也是少数几个「拒绝得越早
+越值钱」的模块：`Scheduler.schedule` 一分配 KV 块，坏参数的代价就从「一个 400」变成「一个常驻序列 + 引擎
+fatal」。因此本模块的注释几乎全在解释**为什么这个检查必须排在那个之前**。本轮用只读探针把四条守卫线、
+三个硬上界和一个跨字段检查全部钉住（`sampling_probe.py`，56 条观测），只构造对象，不跑采样。
+
+#### A. 形状与默认值：11 字段、`slots=True`、可变默认值各自独立
+
+| 观测 | 结果 |
+| --- | --- |
+| 字段顺序 | `temperature, max_tokens, min_tokens, top_k, top_p, repetition_penalty, seed, ignore_eos, stop, stop_token_ids, skip_special_tokens` |
+| 默认值 | `1.0, 64, 0, -1, 1.0, 1.0, None, False, [], [], True` |
+| `slots=True` | 实例无 `__dict__` |
+| 传未知关键字 `not_a_field=1` | `TypeError: SamplingParams.__init__() got an unexpected keyword argument 'not_a_field'` |
+| `SamplingParams() == SamplingParams()` | `True`；与 `top_p=0.5` 的实例比 `False` |
+| 两个实例的可变字段 | 向 `a.stop_token_ids` 追加 3 后 `b.stop_token_ids` 仍是 `[]`，`a.stop is b.stop` 为 `False` |
+
+注意「未知关键字」在 `slots=True` 下仍由 `__init__` 的签名报 `TypeError`，而不是像裸 `slots` 类那样在赋值时
+报 `AttributeError`——两者都在构造期失败，区别只在错误类型。
+
+#### B. 非有限值守卫：**先于**一切范围检查，且把 `TypeError` 重写成 `ValueError`
+
+| 传入 | 结果 |
+| --- | --- |
+| `temperature=nan` | `ValueError: temperature must be finite, got nan` |
+| `temperature=inf` | `ValueError: temperature must be finite, got inf` |
+| `top_p=nan` | `ValueError: top_p must be finite, got nan` |
+| `top_p=-inf` | `ValueError: top_p must be finite, got -inf` |
+| `repetition_penalty=nan` | `ValueError: repetition_penalty must be finite, got nan` |
+| `temperature="1.0"` | `ValueError: temperature must be a finite number, got '1.0'`（`math.isfinite` 的 `TypeError` 被转写，字段名保住） |
+| `temperature=None` | `ValueError: temperature must be a finite number, got None` |
+
+这一层存在的理由写在 `_require_finite` 的 docstring 里：`NaN` 让 `value < 0` 与 `value <= 0` **同时为假**，
+`+inf` 又能通过「不能太小」的检查，两者都会穿过范围守卫进入采样器（前者让 `torch.multinomial` 抛
+`invalid multinomial distribution`，后者静默变成均匀采样）。所以三个浮点字段一律先 `math.isfinite`。
+
+#### C. 有限值的范围检查：四条老消息保持不变
+
+| 传入 | 结果 |
+| --- | --- |
+| `temperature=-0.1` | `ValueError: temperature must be >= 0` |
+| `temperature=0.0` | 通过（`0.0`） |
+| `top_p=0.0` | `ValueError: top_p must be in (0, 1]` |
+| `top_p=1.0000001` | `ValueError: top_p must be in (0, 1]` |
+| `top_p=1.0` / `top_p=1e-12` | 都通过（下界是开区间，上界是闭区间） |
+| `repetition_penalty=0.0` | `ValueError: repetition_penalty must be > 0` |
+
+#### D. 计数型字段只认 `int`：`bool`、`float`、`NaN` 都在比较之前被拒
+
+| 传入 | 结果 |
+| --- | --- |
+| `top_k=2.0` | `ValueError: top_k must be an integer, got 2.0` |
+| `top_k=True` | `ValueError: top_k must be an integer, got True`（`bool` 是 `int` 子类，显式排除） |
+| `max_tokens=nan` | `ValueError: max_tokens must be an integer, got nan`——**不是** `max_tokens must be >= 1` |
+| `max_tokens=0` | `ValueError: max_tokens must be >= 1` |
+| `min_tokens=-1` / `min_tokens=65`（> `max_tokens`） | 都是 `ValueError: min_tokens must be in [0, max_tokens]` |
+| `min_tokens=64`（`== max_tokens`） | 通过（闭区间） |
+
+`max_tokens=nan` 的报错文本是这一节的证据：`_require_int` 在 `if self.max_tokens < 1` 之前跑，所以 NaN 得到
+的是「类型不对」而不是「值太小」——后者对 NaN 恒为假，根本不会触发。
+
+#### E. `top_k`：`0` 被改写成 `-1`，上界是 int32
+
+| 传入 | 结果 |
+| --- | --- |
+| `top_k=0` | 构造成功，对象上的 `top_k` 变成 `-1`（**原地归一化**，不是仅内部解释） |
+| `top_k=-1` | 通过 |
+| `top_k=-2` | `ValueError: top_k must be -1/0 (disabled) or a positive integer` |
+| `top_k=2**31-1` | 通过 |
+| `top_k=2**31` | `ValueError: top_k must be <= 2147483647 (the per-row sampler tensor is int32), got 2147483648` |
+
+上界的理由同样是「失败点太晚」：`ModelRunner.prepare_sample` 把 `top_k` 装成 int32 张量，溢出发生在
+`Scheduler.schedule` 已经分配 KV 之后，于是那行序列常驻、之后每一步（哪怕只为别的健康请求）都在同一行上
+重复抛错。词表最大也到不了 2**31，所以这个上界没有拒绝任何本来能采样的请求。
+
+#### F. `seed` 与跨字段检查：`seed + n - 1` 不在 `__post_init__` 里
+
+| 传入 | 结果 |
+| --- | --- |
+| `seed=None` / `seed=0` / `seed=2**63-1` | 通过 |
+| `seed=-1` / `seed=2**63` | `ValueError: seed must be in [0, 9223372036854775807]` |
+| `seed=True` / `seed=1.5` | `ValueError: seed must be a non-negative integer` |
+
+`check_seed_overflow(seed, n)` 的七种输入：
+
+| `seed` | `n` | 结果 |
+| --- | --- | --- |
+| `None` | 5 | 通过（无种子直接返回） |
+| 0 | 1 | 通过（`n <= 1` 直接返回） |
+| 0 | 2 | 通过 |
+| `MAX` | 1 | 通过 |
+| `MAX` | 2 | `ValueError: seed + n - 1 must be <= 9223372036854775807` |
+| `MAX-1` | 2 | 通过（边界正好落在 `MAX`） |
+| 0 | 0 | 通过（`n <= 1` 提前返回，`n=0` 不做负数检查） |
+
+`SamplingParams` 不知道候选数 `n`（`n` 在请求体上），所以这条检查被拆成独立函数，由 `api_server.py:174`
+在**构造之前**调用（`check_seed_overflow(body.seed, body.n)`）；若放在 `__post_init__` 里，就只能靠
+`dataclasses.replace` 复制对象时静默回绕。
+
+#### G. `stop`：字符串自动包成列表、空串被丢弃、上限 4 条且**在过滤之后**才数
+
+| 传入 | 结果 |
+| --- | --- |
+| `stop=None` | `[]` |
+| `stop="END"` | `["END"]` |
+| `stop=""` | `[]` |
+| `stop=["", "ab"]` | `["ab"]` |
+| `stop=("a", "b")`（tuple） | `["a", "b"]`（接受 `tuple`，产出 `list`） |
+| `stop=7`（标量） | `ValueError: stop must be a string or a list of strings, got int` |
+| `stop=["a", 7]` | `ValueError: stop entries must be strings, got int` |
+| 4 条 | 通过 |
+| 5 条 | `ValueError: stop must contain at most 4 sequences, got 5` |
+| 5 条空串 | 通过，`stop == []`（先过滤后计数，blank 列表不花钱） |
+| `["ab", "abcd"]` | `max_stop_len == 4`；无 stop 时 `max_stop_len == 0` |
+| 外部列表 `["x"]` 构造后再 `append("y")` | 对象内仍是 `["x"]`，且 `stop` 不是那个外部列表 |
+
+`stop` 的上限 4 对齐 OpenAI 文档的行为；它能省下的开销是**每 token** 级别的：`Scheduler._finish_reason` 每步
+做 `token_id in params.stop_token_ids` 线性扫描、`ModelRunner.prepare_bans` 每行每步重建 `set()`、
+`Detokenizer._first_stop` 每 token 对已累积文本做一次 `str.find`。
+
+#### H. `stop_token_ids`：从「强转」改成「校验」，含 numpy 整数
+
+| 传入 | 结果 |
+| --- | --- |
+| `None` | `[]` |
+| `(1, 2)`（tuple） | `[1, 2]` |
+| `[True]` | `ValueError: stop_token_ids entries must be integers, got True (bool)` |
+| `[1.9]` | `ValueError: … got 1.9 (float)`（**不**再静默截断成 1） |
+| `["7"]` | `ValueError: … got '7' (str)` |
+| `[None]` | `ValueError: … got None (NoneType)`（过去是 `TypeError`，`ValueError→400` 的处理器接不住） |
+| `[np.int64(7)]` | 通过，存成 Python `int` 的 `7`（`numbers.Integral` 放行，`int()` 归一化） |
+| `5`（标量） | `ValueError: stop_token_ids must be a list of integers, got int` |
+| 128 个 id | 通过 |
+| 129 个 id | `ValueError: stop_token_ids must contain at most 128 ids, got 129` |
+| 外部列表追加后 | 对象内不变（总是重建新列表） |
+
+这里最值得记的是「强转 vs 校验」的区别：`int()` 会把 `1.9` 变成 `1`、把 `True` 变成 `1`、把 `"7"` 变成 `7`，
+调用方要的 id 和真正比较的 id 就不是同一个；而 `[None]`/`[{"a":1}]` 抛的是 `TypeError`、`[inf]` 抛
+`OverflowError`，都不是 `api_server` 的 `ValueError→400` 能命名的形状。
+
+#### I. 派生属性与四个常量
+
+| 观测 | 结果 |
+| --- | --- |
+| `greedy` | `temperature=0.0` → `True`；`1e-5` → `True`；`1.1e-5` → `False`；`0.5`/`1.0` → `False` |
+| `temperature=0.0` 且 `top_p=0.0` | 仍 `ValueError: top_p must be in (0, 1]`——greedy 不放松校验 |
+| 常量 | `_MAX_SEED=2**63-1`、`_MAX_TOP_K=2**31-1`、`_MAX_STOP_SEQUENCES=4`、`_MAX_STOP_TOKEN_IDS=128` |
+
+`greedy` 的阈值是 `<= 1e-5` 而不是 `== 0`，所以 1e-5 与 1.1e-5 落在阈值两侧；而校验层不看 `greedy`，
+`temperature=0` 的请求照样要为 `top_p` 合法负责。
+
+#### 本轮发现
+
+1. `SamplingParams` 是 11 字段 `slots=True` dataclass，默认值中 `stop` 为 `None` 但构造后一定是列表。
+2. 未知关键字在构造期报 `TypeError`（来自 `__init__` 签名），语义上仍然拒绝。
+3. 两个实例的可变字段互不共享，默认工厂与 `__post_init__` 的重建各挡一层。
+4. 三个浮点字段先过 `math.isfinite`，再进范围检查：`NaN` 不会被 `< 0`/`<= 0` 漏过。
+5. `inf`/`-inf` 与 `NaN` 走同一条消息（`must be finite`），不再静默变成均匀采样。
+6. 非数值（字符串、`None`）被 `math.isfinite` 的 `TypeError` 捕获后重写成 `ValueError` 并保住字段名。
+7. 有限但越界的值仍用原来的四条消息（`>= 0`、`(0, 1]`、`> 0`），文本没有变化。
+8. 计数型字段只接受真正的 `int`：`bool`、`float`、`NaN` 在比较之前就被拒。
+9. `max_tokens=nan` 得到「必须是整数」而非「必须 >= 1」——顺序可观测。
+10. `top_k=0` 被原地改写成 `-1`，`-1` 与正数等价放行，`-2` 被拒。
+11. `top_k` 上界是 int32 上限，理由是溢出发生在 KV 分配之后、会让坏行常驻。
+12. `seed` 只接受 `None` 或 `[0, 2**63-1]` 的 `int`，`bool` 与浮点被拒。
+13. `seed + n - 1` 的溢出检查独立成 `check_seed_overflow`，因为 `n` 不在 `SamplingParams` 上。
+14. `check_seed_overflow` 对 `None`、`n<=1` 直接返回，`n=0` 也直接返回（不校验负数）。
+15. `stop` 接受 `str` 或 `list`/`tuple`，字符串被包成单元素列表。
+16. 空串 stop 被丢弃，且「上限 4」在过滤之后才数，全 blank 列表不触发 400。
+17. `stop` 与 `stop_token_ids` 都重建新列表，不与调用方共享可变对象。
+18. `stop_token_ids` 从强转改为类型校验后，`[1.9]`/`[True]`/`["7"]` 全部变成带字段名的 `ValueError`。
+19. `numbers.Integral` 让 numpy 整数通过并被归一化成 Python `int`，`bool` 被单独排除。
+20. `stop_token_ids` 上限 128，`stop` 上限 4，`top_k` 上限 `2**31-1`，`seed` 上限 `2**63-1`。
+21. `greedy` 是 `temperature <= 1e-5` 的属性，校验层不因它放松任何范围检查。
+22. `max_stop_len` 是无 stop 时的 `0`，用于 detokenizer 的保留窗口。
+
+#### caveats
+
+- 探针只构造 `SamplingParams`，没有跑采样、没有验证「这些参数最终如何影响 logits 分布」；
+- 未覆盖 `api_server.py` 里 JSON body → `SamplingParams` 的那一层（缺字段、`n`、`stop` 为 `null` 等映射），只验证了 `check_seed_overflow` 被调用这一点；
+- `numpy` 未安装时的行为、以及 `torch` 张量作为 id 输入的行为都未测；
+- 未触发 `dataclasses.replace` 的 seed 拆分路径（`api_server` 之外的用法）；
+- 「上限 4 / 128」的取值理由来自源码注释与 OpenAI 文档语义，本轮只验证了边界数值本身；
+- release-safety 文档记录：本轮无 perf 变量、未跑门禁、未改代码，`perf_index` 不适用；
+- 探针与数据：`/data/home/lucasbai/dsh_output/232220/sampling/sampling_probe.py`、`sampling_probe.json`（56 条观测）。
