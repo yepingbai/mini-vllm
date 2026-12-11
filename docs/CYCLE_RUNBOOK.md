@@ -31381,3 +31381,80 @@ heartbeat → release。
 7. lane5 Phase A/B（timed path，且 Phase A 字节惰性、需先设计可证伪形态）。
 8. reader 侧 `proposal_id` 祖父化（4 条历史例外）。
 9. `bench_gate.py:351-356` 的 `MINI_VLLM_PREFILL_THREADS`（需门禁档期）。
+
+### L. 落地记录与发布链（M2 之后写，数字全部来自本轮命令输出）
+
+本节在 M2 之后追加，所以 M1/M2 的 sha 可以写进来；M3（本节自身）的 sha 不可自引用，由下一轮的
+`gates/062311/pytest.json:published.final_head` 与 `git log` 复核。§H 预告要单独记的两处实况见 **L3**。
+
+**L1. 链条（base → B1 → 套件 → 文档测试 → B2 → M1 → M2 → M3）。**
+
+| 提交 | sha | 时钟（+0800） | 内容 |
+| --- | --- | --- | --- |
+| base（prerelease） | `026cf506982f4ae130f03ae2a569acd5829554d8` | `06:21:13` | cycle `052914` 的 M3（§7.338.L） |
+| B1 | `c616cd5541ae49bf5d41231c936b660b8f9876f0` | `06:40:51` | 5 文件 `+270/−3`：`prelease_publish.py +28/−1`、`version_snapshot.py +8`、`make_live_dashboard.py +9/−2`，两个新测试 135 + 93 行 |
+| 全量套件（干净 B1 树） | **4724 passed, 1 xfailed, 1 warning in 1121.31 s (0:18:41)**，`FULL_SUITE_EXIT=0` | `06:41:0x` → `06:59:5x` | 日志 `dsh_output/062311/pytest_full.log`；不传 `--timeout`、`env -u MINI_VLLM_PREFILL_THREADS`、不接管道，退出码写进日志本身 |
+| 文档测试（6 个读 runbook 的文件） | **51 passed, 0.59 s**，`DOC_EXIT=0` | `07:00:0x` | 日志 `dsh_output/062311/doc_tests.log`；在追加 §7.339 A–K 之后的最终文档状态上跑，六个文件一次调用 |
+| B2 | `71641a7e` | `07:03:12` | 7 文件 `+686`：§7.339 A–K（+222）、`gates/062311/` 五份（415 行）、`benchmarks/ledger/062311.json`（49 行，4741 B） |
+| M1 | `cc397a49` | `07:03:36` | `git merge --no-ff` 进 `prerelease`，12 文件 `+956/−3` = B1 ∪ B2 |
+| M2 | `b09a66a8` | `07:04:29` | `prelease_publish.py --run-id 062311` 重生成的 10 份产物，`changed: M×10`（含 `gates/062311/pytest.json` 的 `published` 段） |
+| M3 | 本节（追加 L 段） | — | 只改文档，不碰产物、不碰台账 |
+
+推送与复核：`git push origin prerelease`（`026cf506..b09a66a8`）+ `git branch -f bench-dev-improved-062311-agent1
+HEAD` + `git push -f origin bench-dev-improved-062311-agent1`（远端**新**分支）。写本节之前用 `timeout 60 git
+ls-remote origin refs/heads/prerelease refs/heads/bench-dev-improved-062311-agent1` 复核：两个 ref 都等于
+`b09a66a878ca466aeac1dbefad8aa7c9bf610659`（M2），不一致 0 处。本节（M3）是之后再推一次的纯文档提交，两个 ref
+会一起前进到它；它的 sha 由下一轮 `gates/062311/pytest.json:published.final_head` 与 `git log` 复核。
+`gates/062311/pytest.json:published.final_head` 记的是 **M1** 的树（`contract: run-tree-sha/1`），即「被发布的那
+棵树」，不含 M2 的产物提交——这是该字段的定义，不是漏记。`prerelease` 全程**没有** force-push。
+
+**L2. 登记表读数**（`prelease_publish.py --run-id 062311` 与 `check_release_state.py` 的输出）。
+
+| 读数 | 值 |
+| --- | --- |
+| 登记表行 | `#1169 062311 · rejected`，`perf_index 1.0000`（`no_gate` 占位值，本轮没有门禁读数） |
+| `ledger_cycles` | 1169 |
+| `accepted` / `versions` / `dashboard_accepted` | 11 / 11 / 11 |
+| `cumulative` | `2.8371683108159402`（逐位未变：本轮不产生 perf 数） |
+| `ahead_of_main` | 2180（`main` = `882232ae84d92749c9360b637e74bab96829bd32`，本轮未碰；B1 时刻 2177，此后每提交一次 +1） |
+
+`check_release_state.py` 同时报 `ok true`、`problems []`。B8 那一栏继续是 v011 的 78.76 tok/s，趋势图本轮不动。
+
+**L3. §H 预告的两处实况（都在真实档案上，不靠推断）。**
+
+(a) **`update_index` 在健康目录上「返回旧值、零写入」。** `prelease_publish.py:1336` 的
+`py("scripts/version_snapshot.py", "--latest")` 在 `07:04:2x` 真的执行了，`versions/index.json` 的 mtime 仍是
+`2026-12-03 03:37:08.107461996`（与 `versions/v011` 同一秒，即上次冻结那一刻），`git status` 里它**不在** `M`
+列表里，目录内也没有 `.index.json.*.tmp` 之类残留 → 走的是「读到 11 个快照、与目录一致 → `return previous`」
+那条路，没有 `os.replace`。
+(b) **摘要那一行是 `versions  : v011  (11 个快照)`，且没有 `! versions/index.json` 行。** 这正是本轮补丁要的
+形状：健康 dict 走 `parsed=True` 的正常分支（`:1405-1421`），两条新 `!` 文案一条都没打印。
+(c) **与 §H 的预测有出入，记在这里而不是悄悄改掉。** §H 写的是「摘要会读 `versions  : v012`」——那是假设本轮
+会冻结一个新 bundle。实际 `--latest` **没有**冻结：本轮裁决是 `rejected`，`--latest` 只冻结「最新一个待冻结的
+accepted cycle」，没有新的 accepted cycle 待冻结，于是目录停在 11 个、编号停在 v011。这个差异本身是更强的证据：
+**一次真实发布经过新代码，一个字节都没写。**
+
+**L4. 发布后必须成立的三条（本轮全部成立，逐条给读数）。**
+
+(a) `python scripts/check_evidence.py --since 062311` → **0 ERROR / 456 WARN / `RESULT: PASS` / `EXIT=0`**。
+发布前同一条命令是 **13 ERROR / 460 WARN / `RESULT: FAIL (13 new error(s))` / `EXIT=1`**，13 条正好是那批投影
+漂移（看板 A22 drift、A25 live-cycles、A26 ledger-index、A27–A32 指数/热度/表格/区间/收敛理由/热格、A35 timeline、
+A37，登记表 A44/A45）——它们是「产物还没重生成」的读数，由 M2 清掉，不是被抑制；两次日志
+`dsh_output/062311/check_evidence_{pre,post}.log` 都在。
+(b) `python scripts/check_release_state.py` → `ok true`、`problems []`、`ledger_cycles 1169`、`accepted 11`、
+`versions 11`、`ahead_of_main 2180`。
+(c) `python scripts/prelease_publish.py --check --run-id 062311` → `changed : 无（产物已是最新）`、`EXIT=0`。
+
+**L5. 结论字段（与 §H 一致，不重复声称）。** `decision rejected`、`kind no_gate`、`perf_index 1.0`、B8
+**78.76 → 78.76**（未重测）、`acc -/12`、`ver -`；**本轮没有开任何性能车道，没有跑门禁。** 不开门禁的许可来自
+`timed_path_proof.json` 的 `timed_path_intersection: []`，而它为空的原因是 `mini_vllm/**` 在 `base..B1` 之间
+**逐字节相同**（改动全在 `scripts/`、`benchmarks/make_live_dashboard.py`、`tests/`），**不是**「它反正不会变快」。
+
+**L6. 本轮的两点观察。**
+
+1. **一条早就存在的告警，不是本轮引入。** publish 开头打了一条 `! proposal binding: 1 archived row(s) cite an
+   approval their decision file never recorded`：`ledger/151003.json` 引 `profile-attribution`，而
+   `gates/151003/proposals_decision.json` 记的是 `151003-profile-attribution`。台账 append-only，工具按设计
+   **只报不修**；它与队列里「读侧 `proposal_id` 祖父条款（4 条历史例外）」是同一条线，本轮没有动它。
+2. **文档测试那条不写死秒数。** §7.339.D2 记的是 `4724 = 4710 + 14`（4710 是 052914 的基线），而不是某次运行的
+   耗时；秒数每轮都在抖（本轮 append 前后分别 `0.57 s` / `0.59 s`），写进不变量会在下一轮变成假话。
