@@ -30118,3 +30118,162 @@ B8 **78.76 → 78.76**（未重测）、`acc -/12`、`ver -`；**本轮没有开
 2. **两次网络抖动。** `git push origin prerelease` 第一次返回 `Connection closed by 57.155.223.240 port 22`，
    重试一次成功（`e253333c..b6e5d3f7`）；随后的 `git fetch` 挂住，改用 `timeout 60 git ls-remote` 复核两个
    ref（见 L1），没有靠「推完就当推上去了」推断。`prerelease` 全程**没有** force-push。
+
+## §7.335 cycle 033606 — G5 是唯一靠「非空字符串」过关的门禁，本轮把它变成写入时的硬约束
+
+### A. 一句话
+
+`scripts/record_ledger.py:419` 的 G5 检查是 `if accepted and not args.tl_signoff`——一个**真值测试**，
+紧接着 `:428` 又把 `bool(args.tl_signoff)` 写进 `G5_review`。于是裸 `SIGNED`、`ok`、`x` 都能让 G5 变绿，
+并被 `:460` 原样写进**追加式**台账，事后无法修改。`docs/RELEASE_STANDARD.md:351` 定义的收据是
+`SIGNED:<proposal_id>`（「缺签名不 merge」），`:498` 的样例行也是 `"SIGNED:attn-kv-20261130-113000"`；
+裸 token 绑不住任何提案。本轮让 accepted 行的 `--tl-signoff` 必须匹配 `SIGNED:\S+`，并把这件事实
+同时写进四份仍在说裸 `SIGNED` 的活文档。
+
+### B. 裁决（8 条落盘，批准恰好 1 条）
+
+| lane | 提案 | 裁决 | 一句话理由 |
+| --- | --- | --- | --- |
+| lane8 `verification` | `033606-lane8-signoff-prefix-guard` | **APPROVED** | G5 是唯一没有机械校验的门禁；`scripts/`+`tests/` 不在计时路径上，不需要门禁；现有 fixture 本身就是 RED |
+| lane7 `api-server` | `033606-lane7-gather-abandoned-generators` | DEFER（最强次席） | 裸 `asyncio.gather` + `_collect` 无 `try/finally aclose()`，首个异常后兄弟生成器继续解码到 max_tokens；但修复落在 `server/api_server.py`、红绿更细腻，本轮让位 |
+| lane5 `decode-sampling` | `033606-lane5-sampler-exit-vocab-bound` | DEFER | 输入侧有 `token_id_upper_bound`、输出侧是裸 `argmax`，不对称成立；但真修法在计时路径上，且「argmax 会落进 267-id 空洞」未证 |
+| lane1 `attn-kv` | `033606-lane1-gather-length-contract` | DEFER | `b >= 0` 过滤后 `[:length]` 无长度断言是真实静默截断，但唯一修法是一行 assert，落在 `layers/attention.py`（计时路径、无档期） |
+| lane2 `gemm-linear` | `033606-lane2-panel-cache-key-tail` | DEFER | 正确指出 shape-complete 键仍不闭合同指针别名洞（`as_strided`、dtype view），但给刚建的文件再加两条 xfail 只是攒已知坏断言 |
+| lane3 `runtime-threads` | `033606-lane3-affinity-observability-guard` | REJECT | 测量有价值且纠正了队列行号，但交付物要改 `scripts/run_gate.py`（本仓约定：门禁脚本必须独占一轮），其余是实测 0.0000 的启动告警 |
+| lane6 `memory-capacity` | `033606-lane6-kvcache-blocks-zero-contract` | REJECT | 会把 `num_kvcache_blocks=0` 今天的两义性（`config.py:86` vs `:94-95`）钉成契约，让歧义更难拆 |
+| lane4 `prefill-sched` | `033606-lane4-scheduler-info-insufficient` | 无提案（诚实空） | 通读 214 + 221 行，未能构造可达的 stuck 状态或块账目越界，四个候选不变量均已被现有测试钉住 |
+
+### C. 变量与实现（一个变量：G5 的收据格式）
+
+**C1. 写入侧。** `scripts/record_ledger.py` 新增 `SIGNOFF_FORM`、`_SIGNOFF_RE = re.compile(r"SIGNED:\S+", re.ASCII)`
+与 `signoff_format_error()`（`:240`）：accepted 行在 `:448` 调用它，先判空（消息同时给出期望形态），
+再对 `.strip()` 后的值做 `fullmatch`。裸 `SIGNED`、`SIGNED:`（空载荷）、`SIGNED :x`（冒号前有空格）、
+`signed:x`（大小写不是自由变体）、`SIGNEDx`、`APPROVED:x` 全部拒绝，消息里带期望形态与违规值。
+拒绝发生在任何写盘之前，所以**不会留下残行**——台账是追加式的，一条畸形的 G5 事后无法编辑掉。
+
+**C2. 存储形态。** 校验通过后把 `args.tl_signoff` 收敛为 `.strip()` 后的收据再入库。理由不是洁癖：
+若允许 `"SIGNED:x\n"` 入行，那么一个做 `startswith("SIGNED:")` 的读者会拒绝**写入侧刚刚接受**的收据，
+这正是本轮要消灭的那一类不可读行。
+
+**C3. rejected/timeout 不变。** 格式规则只加在 accepted 上；`rejected` 行写裸 `SIGNED` 仍然逐字节照旧，
+`G5_review` 仍是 `False`（测试 (e) 钉住）。这是有意的：收据只在「声称通过 G5」时才有意义。
+
+**C4. 活文档四处对齐（不修就是文档说谎）。** `RELEASE_STANDARD.md:29` 的 G5 行（`TL \`SIGNED\``）、
+`SCHEDULED_CYCLE_PROMPT.md:30` 的 `--tl-signoff <SIGNED 或 REJECTED>`、`CYCLE_RUNBOOK.md:174`
+（「只有 `SIGNED` 才允许」）与 `:11311`（§9 可复用 prompt 第 5 条）。`:351`、`:498` 本来就对，未动。
+
+**C5. 两处既有 fixture。** `tests/test_record_ledger_atomic.py:78` 用裸 `SIGNED` 走 accepted 路径并成功——
+**这就是本轮立项的 RED**；已改成真实收据，并把裸 `SIGNED` 这个用例搬进新文件当**拒绝**用例，覆盖没有被删掉。
+`tests/test_ledger_g3_verdict_type.py:47` 用 `"ok"` 走 accepted 路径（它钉的是 G3 的 verdict 类型，不是收据），
+同样改成收据；这一处**超出批准的五文件范围**，由 TL 在裁决后追认（§F.5 记录）。
+
+### D. 验证（不变量 ↔ 测试）
+
+| 不变量 | 测试 | 为什么它值得钉 |
+| --- | --- | --- |
+| 合法收据写入 G5=true，且入库值是 `.strip()` 后的收据 | `test_a_bound_signoff_is_recorded_verbatim_with_g5_true`、`test_surrounding_whitespace_is_stripped_before_matching` | 一条 G5 通过的 row 必须自带可绑定签名 |
+| 六种畸形收据全部拒绝，且**不留行** | `test_an_unbound_signoff_is_refused_before_any_write`（6 参数化） | 追加式存储下，「先写后校验」等于没校验 |
+| 空收据的消息仍给出期望形态 | `test_a_missing_signoff_still_names_the_expected_form` | 拒绝消息是唯一的使用者文档 |
+| rejected 行仍接受裸 `SIGNED`，G5=false | `test_a_rejected_row_keeps_todays_behaviour_for_a_bare_signoff` | 防止把「拒绝」误扩成「拒绝记拒绝」 |
+| CLI 与 helper 同源，无旁路 | `test_the_helper_is_the_single_source_of_the_rule` | 规则只有一份实现，才不会被第二个调用点绕过 |
+
+**D1. RED（修复前，实测两个入口）。**
+
+1. 把 `git show HEAD:scripts/record_ledger.py` 导出到 `/tmp/red033606/`（**工作树零改动**）后跑真实 CLI：
+   `--tl-signoff SIGNED --decision accepted` → `wrote .../999001.json`、`EXIT=0`、
+   `G5_review=True tl_signoff='SIGNED'`。
+2. 新测试对旧的「真值」语义：把 helper 猴补成 `return None`（同样不碰仓库文件）→ **8 failed, 3 passed**。
+
+**D2. GREEN（修复后）。**
+
+| 命令 | 结果 |
+| --- | --- |
+| 同一条 CLI（裸 `SIGNED`，accepted） | `EXIT=1`，stderr `refusing to record accepted: --tl-signoff 'SIGNED' is not SIGNED:<proposal_id>`，`ledger/` 目录**不存在** |
+| 同一条 CLI（`"  SIGNED:proposal-999001\n"`） | `EXIT=0`，`G5_review=True`，`tl_signoff='SIGNED:proposal-999001'`（已收敛） |
+| `pytest -q tests/test_ledger_signoff_prefix.py` | **11 passed**（0.16 s） |
+| `pytest -q tests/test_record_ledger_atomic.py` | **10 passed**（0.22 s） |
+| `pytest -q tests/test_record_ledger*.py` | **29 passed**（0.52 s） |
+| `pytest -q tests/test_ledger_*.py` | **112 passed**（2.14 s） |
+| 6 个读 runbook 的文档测试 | **51 passed**（3.99 s；§7.335 追加**之后**重跑，`doc_tests.log` 末行 `DOC_EXIT=0`） |
+
+RED 与 GREEN 的逐条输出在 `dsh_output/033606/redgreen.log`；收敛后的样例行在 `signoff_row_sample.json`。
+
+### E. 台账
+
+`benchmarks/ledger/033606.json`：`kind no_gate`、`decision rejected`、`perf_index 1.0`（占位）、`rounds 0`、
+`gates.G0_scope true`、`gates.G1_tests true`、`gates.G5_review false`、`timed_path_untouched true`。
+**没有跑门禁**：16 条性能车道全部关闭，本轮改动是 `scripts/` + `tests/` + `docs/`，三者都不在
+`timed_path_files` 上（`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e…`），所以
+`timed_path_intersection` 为空——许可来自「没有构建任何性能变量」，不是「反正不会变快」。
+
+### F. 讨论与本轮自我更正
+
+1. **为什么不顺手加读者侧规则。** 加了就得给历史行开口子：本仓 1164 行里 accepted 11 行，其中
+   **7 行**是 `SIGNED:` 前缀、**4 行**不是（`033005` 的 `APPROVED_ONE`，`082254`/`091641`/`172002` 三行
+   直接是一整句英文散文）。读者侧规则要么把这 4 行判成缺陷（它们已经合入、无法追溯修），
+   要么配一张 grandfather 表——那是另一个变量、另一轮的事。本轮**只做写入侧**，这 4 行原样保留。
+2. **为什么必须同轮改文档。** 只改写入侧会让 `RELEASE_STANDARD.md:29`、`SCHEDULED_CYCLE_PROMPT.md:30`、
+   `CYCLE_RUNBOOK.md:174/:11311` 四处**活文档**继续教人写裸 `SIGNED`，而下一次调用会被拒绝。
+   文档不是「顺带的」：本轮变量的定义就写在它们里面。
+3. **为什么不批准 lane7（最强次席）。** 它指出的泄漏是真的（首异常后兄弟生成器继续解码、唯一 abort 路径
+   `async_engine.py:242-252` 不执行），但修复在 `mini_vllm/server/api_server.py`，测试要么起真实服务、
+   要么桩掉整条 `_collect` 链，红绿比本轮细腻得多；10 分钟预算里我只批准一个能一次做对的变量。
+   它已排在 §K 第 1 项。
+4. **lane3 的测量纠正了队列里的行号。** 队列写「env=8 早返回在 `model_runner.py:716-717`」，
+   实测实际在 `platform.py:104-109`；`prefill_threads()` 在 `taskset -c 0-7` 下仍返回 24，
+   因为 `platform.py:100` 只读 `os.cpu_count()`。这些数字是**车道自报**，TL 未重跑；
+   本轮只采信它「不批准」的结论，不采信任何需要重跑的数字。
+5. **一处越界，追认而非隐藏。** `tests/test_ledger_g3_verdict_type.py:47` 用 `"ok"` 走 accepted 路径，
+   严格化后该文件转红（族内 1 failed / 111 passed）。它不在批准的五文件里，但不改就过不了 G1，
+   而它钉的是 G3 的类型而非收据，性质与 `test_record_ledger_atomic.py:78` 完全同类。TL 追认这一处
+   4 行改动（`"ok"` → `"SIGNED:135001"` + 两行注释），并在 §C.5 明写；若判为越界，revert 该 hunk 即可。
+
+### G. 取证与自查
+
+- 本轮 TL 亲手跑的：pre-fix CLI（用 `git show HEAD:` 导出的脚本副本，工作树零改动）、post-fix 的三条 CLI、
+  两个族测试、六个文档测试、全量套件（见 `gates/033606/pytest.json`）、1164 行的收据普查
+  （`benchmarks/ledger/*.json` → accepted 11 / `SIGNED:` 7 / 非前缀 4）。
+- worker 自报、本轮未重跑的数字：lane3 的 `taskset` 亲和性读数与 `prefill_threads()` 返回值、
+  lane1 的 `96 vs 128` 实测、lane6 的 `33 passed`、lane5 的行号清单。它们只用于「是否值得开工」的判断，
+  没有一条被写进台账当作事实。
+- 没有跑门禁、没有跑 12 条 golden、没有动 `benchmarks/golden/`、没有动 `main`。
+
+### H. 发布链
+
+B1（源码+用例+四处文档，`03:45:06`）→ 全量单测（干净 B1 树）→ 本节 A–K → 文档测试（6 个读 runbook 的文件）→
+`gen_artifacts.py`（staged 到 `dsh_output/033606/gate_staged/`，断言 `HEAD==B1`、干净树 ⊆ {docs M, ledger ??}）→
+`cp -n gate_staged/*` 进 `benchmarks/results/gates/033606/` → `make_ledger_row.py`（手写 `no_gate` 行）→
+`check_evidence.py --since 033606` → B2（文档+产物+台账）→ M1（`git merge --no-ff` 进 `prerelease`）→
+`prelease_publish.py --run-id 033606` → M2 → push 两个 ref → M3（§7.335.L）。
+
+### I. 与 `main` 的距离
+
+本轮不动 `main`（`882232ae84d92749c9360b637e74bab96829bd32`），只推 `prerelease` 与
+`bench-dev-improved-033606-agent1` 两个 ref。推进后的距离读数与发布后三条复验写在 §7.335.L。
+
+### J. 本轮修正/证伪的队列条目
+
+| 队列条目（§7.334.K） | 本轮结论 |
+| --- | --- |
+| #5 `tl_signoff` 前缀语义 + 写入点守卫 | **落地**（本轮唯一变量）：写入侧守卫已加，四处活文档对齐。历史 4 行非前缀 accepted 行按「只做写入侧」原样保留 |
+| #2 `prelease_publish.py` 的 3 处 `json.loads` | 复核：文件里 12 处 `json.loads` 多数已有守卫，可达且未捕获的是 `:221/:692/:776`（经 `:260`/`:806`）。本轮未动 |
+| #3 `run_gate.py:499` + `:771` | 复核存在；按约定必须独占一轮，本轮与其他变量同轮即违规，未动 |
+| #6 `Attention.scale` 构造校验 | **证伪为死代码**：唯一生产者是 `qwen3.py:44` 的 `head_dim**-0.5`，构造器 `:361` 要求必填 `float`；`None` 只在 `_sdpa` 辅助函数合法，真契约已有 `tests/test_attention_scale_forwarding.py:62-118` 钉住。从队列移除 |
+| #7 prefill 宽度按亲和性钳位 | 行号纠正：env 早返回在 `platform.py:104-109`，不是 `model_runner.py:716-717`；`min(logical, affinity)` 在 gate cpuset 上是数值 no-op，真隐患是 `taskset` 被静默忽略 |
+| #1 面板缓存键加 shape | 未动（计时路径，无档期）。lane2 补充：该键仍不闭合 `as_strided`/dtype-view 同指针别名 |
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.334.K）
+
+0. **G5 读者侧规则 + 4 行 grandfather 表（本轮遗留的另一半）** —— 写入侧已严，读者侧仍未查；
+   落之前先决定 `033005/082254/091641/172002` 这 4 行是「历史豁免」还是「永久 WARN」。
+1. **`api_server` 的 gather 抛弃生成器（lane7）** —— 非流式两个 handler 的 `_collect` 加 `try/finally: aclose()`，
+   首异常后 cancel + await 兄弟任务；SSE 侧的 `task.cancel()` 不 await 同轮或次轮。服务器不在计时路径上，不需要门禁。
+2. **采样出口侧词表上界（lane5）** —— 需门禁档期 + 全词表 argmax 审计；判据是「空洞 id 不再流出」，不是 `perf_index`。
+3. **`_gather_cached` 的长度断言（lane1）** —— 一行 assert，落在计时路径，需门禁档期。
+4. **面板缓存键加 shape（`linear.py`，需门禁档期）** —— 与 lane2 的两条残余洞（`as_strided`、dtype view）
+   同一轮做，改完把 `xfail(strict=True)` 改写成通过断言。
+5. **`prelease_publish.py` 的 3 处 `json.loads`（`:221/:692/:776`）** —— `scripts/` 单文件，不需门禁。
+6. **`run_gate.py:499` + `:771`（独占一轮）** —— 必须在任何性能轮之前做完。
+7. **`taskset` 被静默忽略的观测性（lane3）** —— 若要动 `run_gate.py:731` 记录 affinity，必须独占一轮。
+8. **scheduler 的两个待证问题（lane4）** —— abort 路径是否以子集调用 `postprocess`；chunked head 跨抢占时
+   `deallocate` 把 `num_cached_tokens` 归零与已采样 token 的关系。需要脚本化 transcript，不是静态阅读。
