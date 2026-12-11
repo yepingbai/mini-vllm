@@ -473,6 +473,202 @@ def archive_proposal_mismatches() -> list[str]:
     return [msg for msg in (proposal_approval_mismatch(p.stem) for p in sorted(LEDGER.glob("*.json"))) if msg]
 
 
+#: A gate record names the commit its tests ran on in one of these fields.
+#: ``check_evidence`` A314 audits exactly these three (and the same five inside
+#: ``published``); ``tests/test_prelease_publish_run_tree.py`` pins the two
+#: lists together so the stamp and the arm cannot drift apart.
+RUN_TREE_FIELDS = ("head", "run_head", "final_head")
+
+#: The block :func:`stamp_run_tree` writes back, next to the claim it backs.
+#: Only ``PUBLISHED_CLAIM_FIELDS`` inside it are read as claims: ``final_tree``
+#: is a *tree* object and ``refs_containing`` is the answer, neither of which a
+#: ref can reach, so treating them as commits would invent a false positive.
+PUBLISHED_BLOCK = "published"
+PUBLISHED_CLAIM_FIELDS = ("head", "run_head", "final_head", "data_commit", "published_commit")
+
+#: Stamped into the block so a later reader can tell these fields came from git
+#: at publish time rather than from someone's editor.
+RUN_TREE_CONTRACT = "run-tree-sha/1"
+
+_SHA_RE = re.compile(r"[0-9a-fA-F]{7,40}")
+
+
+def gate_pytest_path(run_id: str, gates_dir: Path | None = None) -> Path:
+    """``gates/<run_id>/pytest.json``, the record the run-tree SHA lives in."""
+    base = GATES if gates_dir is None else Path(gates_dir)
+    return base / run_id / "pytest.json"
+
+
+def _shown(path: Path) -> str:
+    return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
+
+
+def run_tree_claims(record) -> list[tuple[str, str]]:
+    """``(field, sha)`` pairs a gate record names as the tree its tests ran on."""
+    if not isinstance(record, dict):
+        return []
+    claims: list[tuple[str, str]] = []
+    for field in RUN_TREE_FIELDS:
+        value = record.get(field)
+        if isinstance(value, str) and _SHA_RE.fullmatch(value.strip()):
+            claims.append((field, value.strip()))
+    block = record.get(PUBLISHED_BLOCK)
+    if isinstance(block, dict):
+        for field in PUBLISHED_CLAIM_FIELDS:
+            value = block.get(field)
+            if isinstance(value, str) and _SHA_RE.fullmatch(value.strip()):
+                claims.append((f"{PUBLISHED_BLOCK}.{field}", value.strip()))
+    return claims
+
+
+def _refs_containing(sha: str) -> list[str] | None:
+    """Every ref that can reach ``sha``, or ``None`` when git cannot answer.
+
+    ``for-each-ref`` with no pattern lists all of ``refs/``, which is the same
+    question ``git rev-list --all`` answers.  The ``None`` half matters: a
+    ``git`` that fails prints nothing, and "no ref reaches it" must never be
+    inferred from an empty answer git did not give.
+    """
+    proc = run(["git", "for-each-ref", "--contains", sha, "--format=%(refname)"], check=False)
+    if proc.returncode != 0:
+        return None
+    return sorted(line for line in proc.stdout.splitlines() if line)
+
+
+def _claim_problem(sha: str) -> str | None:
+    """Why ``sha`` cannot be the commit a published record names."""
+    if run(["git", "cat-file", "-e", f"{sha}^{{commit}}"], check=False).returncode != 0:
+        return f"names {sha}, which is not a commit in this repository"
+    refs = _refs_containing(sha)
+    if refs is None:
+        return f"names {sha}, and git could not say which refs reach it"
+    if not refs:
+        return (
+            f"names {sha}, which no ref reaches (the object still exists, but "
+            "nothing points at it: an amend, rebase or squash left it behind)"
+        )
+    return None
+
+
+def run_tree_stamp(head: str | None = None) -> tuple[dict | None, str | None]:
+    """The ``published`` fields for ``head``, or ``(None, why)`` if unknowable.
+
+    ``head`` defaults to ``git rev-parse HEAD`` -- the tree whose run the record
+    reports, at the moment of publication.  The publish commit is written
+    *after* this, so it is this commit's child and the SHA stays reachable from
+    the branch for good; 105523 amended after the run instead, which is how its
+    ``head``/``run_head``/``final_head`` ended up naming a commit no ref holds.
+
+    A HEAD no ref reaches (detached, or a commit built nowhere) is refused
+    rather than stamped: the block exists to be checkable, and a value a reader
+    cannot check out certifies nothing.
+    """
+    head = head or git("rev-parse", "HEAD", check=False)
+    if not head:
+        return None, "HEAD does not resolve to a commit (no .git, or an unborn branch)"
+    if run(["git", "cat-file", "-e", f"{head}^{{commit}}"], check=False).returncode != 0:
+        return None, f"HEAD {head} is not a commit object"
+    refs = _refs_containing(head)
+    if refs is None:
+        return None, f"git could not say which refs reach HEAD {head}"
+    if not refs:
+        return None, (
+            f"HEAD {head} is not reachable from any ref (detached HEAD, or a commit "
+            "nothing points at): the record would name a tree no reader can check out"
+        )
+    tree = git("rev-parse", f"{head}^{{tree}}", check=False)
+    return {
+        "contract": RUN_TREE_CONTRACT,
+        "final_head": head,
+        "final_tree": tree,
+        "refs_containing": refs,
+    }, None
+
+
+def run_tree_problem(run_id: str, gates_dir: Path | None = None, head: str | None = None) -> str | None:
+    """Why this run's record cannot be published, or ``None`` when it can.
+
+    0f refuses this for the run ``--run-id`` names: every commit its record
+    claims -- the hand-written ``head``/``run_head``/``final_head`` *and* the
+    five inside ``published`` -- has to be a commit some ref reaches, and the
+    stamp about to be written counts as a claim too.  Checked against the record
+    as it stands *and* as it will stand, so re-publishing cannot overwrite a bad
+    ``final_head`` with a good one and lose the evidence of it.
+
+    Deliverable-only refusal, like 0e: the archive already holds such rows
+    (101251, 105523) and the ledger is append-only, so a bare refusal to publish
+    at all would wedge the cycle.  ``check_evidence`` A314 reports them instead.
+
+    A gate dir with no ``pytest.json``, or one that does not parse, is not this
+    check's turf -- ledger_integrity and A314 own those, and a second quieter
+    refusal here would only make the same defect digestible twice.
+    """
+    path = gate_pytest_path(run_id, gates_dir)
+    if not path.is_file():
+        return None
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(record, dict):
+        return None
+    stamp, why = run_tree_stamp(head)
+    if stamp is None:
+        return f"{_shown(path)}: {why}"
+    effective = dict(record)
+    block = record.get(PUBLISHED_BLOCK)
+    merged = dict(block) if isinstance(block, dict) else {}
+    merged.update({key: value for key, value in stamp.items() if key != "contract"})
+    merged["contract"] = stamp["contract"]
+    effective[PUBLISHED_BLOCK] = merged
+    order: list[str] = []
+    fields: dict[str, list[str]] = {}
+    for field, sha in [*run_tree_claims(record), *run_tree_claims(effective)]:
+        key = sha.lower()
+        if key not in fields:
+            fields[key] = []
+            order.append(key)
+        if field not in fields[key]:
+            fields[key].append(field)
+    for key in order:
+        problem = _claim_problem(key)
+        if problem is not None:
+            return f"{_shown(path)} ({', '.join(fields[key])}) {problem}"
+    return None
+
+
+def stamp_run_tree(run_id: str, gates_dir: Path | None = None, head: str | None = None) -> tuple[list[str], str | None]:
+    """Record the published tree in the gate record; ``(changed fields, why)``.
+
+    Idempotent: a second publish of the same head rewrites nothing, so the
+    stamp does not dirty the tree on a retry.  Everything else in the file --
+    the note, the flake block, a hand-written ``published.status`` -- is left
+    exactly as it was: this tool may only add what it can derive from git.
+    """
+    path = gate_pytest_path(run_id, gates_dir)
+    if not path.is_file():
+        return [], None
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return [], f"{_shown(path)} cannot be read ({exc})"
+    if not isinstance(record, dict):
+        return [], f"{_shown(path)} is not a gate record"
+    stamp, why = run_tree_stamp(head)
+    if stamp is None:
+        return [], f"{_shown(path)}: {why}"
+    block = record.get(PUBLISHED_BLOCK)
+    merged = dict(block) if isinstance(block, dict) else {}
+    merged.update({key: value for key, value in stamp.items() if key != "contract"})
+    merged["contract"] = stamp["contract"]
+    if merged == block:
+        return [], None
+    changed = sorted(key for key in stamp if merged.get(key) != (block or {}).get(key))
+    record[PUBLISHED_BLOCK] = merged
+    path.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    return changed, None
+
+
 def unfrozen_bundles() -> list[str]:
     """Accepted cycles whose immutable ``versions/vNNN`` bundle is missing.
 
@@ -818,6 +1014,19 @@ def main() -> int:
                 "because this row is the approval every later reader repeats")
             return 1
 
+    # 0f) the record must name a tree a reader can check out ---------------- #
+    # Before step 1, and before the stamp below, because the whole point of a
+    # run-tree SHA is that `git rev-list` (or `for-each-ref --contains`) finds
+    # it: a record whose head nothing reaches certifies a tree nobody can
+    # reproduce, and publishing it is exactly how 105523 shipped one.
+    if args.run_id:
+        problem = run_tree_problem(args.run_id)
+        if problem is not None:
+            say(problem)
+            say("refusing to publish: the gate record names a run-tree commit no ref reaches, "
+                "so the published evidence would point at a tree nobody can check out")
+            return 1
+
     # the archive's own binding, reported rather than refused --------------- #
     mismatches = archive_proposal_mismatches()
     if mismatches:
@@ -827,6 +1036,25 @@ def main() -> int:
             say(f"  {message}")
         if len(mismatches) > 3:
             say(f"  ... {len(mismatches) - 3} more")
+
+    # 0g) record the tree this publish certifies --------------------------- #
+    # `git rev-parse HEAD` *here* -- after the amend/merge, before the artifacts
+    # and before `--commit` -- is the tree whose tests the record reports.  The
+    # commit that carries this file afterwards is its child, so the SHA stays
+    # reachable from the branch, which is what A314 audits.  Stamping after the
+    # commit would need another amend, and that is the defect (105523).
+    if args.run_id and not args.check:
+        changed_fields, why = stamp_run_tree(args.run_id)
+        if why is not None:
+            say(why)
+            say("refusing to publish: the run-tree SHA cannot be recorded, so the record "
+                "would ship a hand-written claim nothing can verify")
+            return 1
+        if changed_fields:
+            say(
+                f"run-tree-sha: {_shown(gate_pytest_path(args.run_id))} "
+                f"published.{', published.'.join(changed_fields)} stamped from git"
+            )
 
     # 1) version bundle --------------------------------------------------- #
     unfrozen: list[str] = []

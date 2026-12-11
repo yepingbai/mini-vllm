@@ -25564,3 +25564,205 @@ worker 的自报数字写进账本（见 §7.316.G 第 2 条）。
 **发布提交的 SHA 与树关系**（§7.316.K 的第 3、4 步）：由 M2 数据提交写入
 `gates/121851/pytest.json` 的 `published` 字段（`run_head = 5ba25f87`、发布提交 = M1、
 `tree(B2) == tree(M1)` 的核对输出）。**本节不预先声称相等**——那正是 §7.316.F/E1 的错误。
+
+---
+
+### 7.317 「跑出这些数字的那棵树」：写端不写、读端不问（A314 + 0f/0g），以及复核 121851 的四处订正
+
+本轮 run id `134302`，基commit `77664d4d`（121851 的 M2），分支 `bench-dev-improved-134302-agent1`。
+**没有性能车道开放**（16 条 perf lane 仍全部关闭），所以这是又一轮 `no_gate`：
+`perf_index=1.0`、B8 沿用 `78.76`、`acc -/12`、`ver=-`。批准 **1** 条变量，来自 §7.316.E 的**队首第 1 位**。
+
+#### A. 一句话
+
+门禁记录里「这些通过数是在哪棵树上跑出来的」那个字段，**写端没有机器写、读端没有机器问**，
+所以它可以永久指向一棵谁都 checkout 不出来的树 —— 而这不是假设：`benchmarks/results/gates/105523/pytest.json`
+的 `head`/`run_head`/`final_head` 三处都写着 `6c852764`，`benchmarks/results/gates/101251/pytest.json:9` 的 `head`
+是 `1c18e240`，**两个 SHA 都没有任何 ref 可达**（`git rev-list --all | grep -c` 都是 0，
+`git cat-file -e` 都成功：对象只是留在对象库里），而 105523 自己的 `note` 还逐字声称
+「本文件里这个 SHA 与发布树是同一个 commit」。
+
+#### B. 为什么是这一条（不是跳队）
+
+§7.316.E 的表把这一条排在第 1 位，理由是**连续第二轮**根证据不可达，而且 105523 那一轮
+还在 artifact 里专门否认了它。本轮照办。w8 的独立复核（§G）另外给出了「下一轮应把 A243 的
+witness 解引用从 parity 分支里提出来」的建议 —— 那是**本轮新发现**的变量，不是本轮的队首，
+也不在本轮 8 条提案里，所以它进 §K 的下一轮排序，不在本轮抢位。
+
+#### C. 补丁：一个变量，两端一起修
+
+| 文件 | 行数 | 做什么 |
+|---|---|---|
+| `scripts/check_evidence.py` | **+212 / −1** | 新 arm **A314-run-tree-sha** + dispatch + `run()` 签名 + 计数器 + 一行打印 |
+| `scripts/prelease_publish.py` | **+228 / −0** | 新步 **0f**（记录里不可锚定的 `head`/`run_head`/`final_head` → 拒绝发布，exit 1）与 **0g**（发布时由 `git` 盖章写 `published` 块，含 `run_head`、`final_head`、`tree_*`） |
+| `tests/test_check_evidence_run_tree_sha.py` | **+189** | 新测试 |
+| `tests/test_prelease_publish_run_tree.py` | **+331** | 新测试 |
+
+不动 `mini_vllm/`、不动计时路径、不动 `evidence_baseline.json`、不改任何历史门禁目录（归档只读）。
+
+**读端的语义分层**（这是本条唯一需要判断的地方）：
+
+- 记录带 `published` 块（**机器写的**，含义是「发布器在这棵树上盖过章」）→ 它的
+  `head`/`run_head`/`final_head` 每个都必须是**某个 ref 能走到的 commit**，否则 **ERROR**；
+- 记录没有 `published` 块（历史 1109 个门禁目录，字段是人手写的）→ 同样的检查降为
+  **advisory WARN**，消息里逐字写明「这条 record 早于 publish-head 契约」。
+
+这条分层是刻意的：**1109 个历史目录不能一夜变红**，而「以后不许再写不可锚定的声明」必须硬。
+代价写在 §H：这条修**不可能**把 101251/105523 变绿，它只能如实地说出来。
+
+#### D. 红/绿（worker 自证，TL 已逐条重跑，见 §E）
+
+**写端**（`red_writer_probe.py` 驱动 `prelease_publish.main()`，归档里那条记录的 `final_head`
+指向不可达 `6c852764`）：
+
+- 未打补丁：`rc=0`、`published` 块为 `null`、记录原样发布（`w1/logs/red_writer_unpatched.log`）；
+- 打补丁后：`rc=1`，拒绝并打印
+  `benchmarks/results/gates/105523/pytest.json: HEAD 6c852764... is not reachable from any ref`
+  （`w1/logs/red_writer_patched.log`）。
+
+**读端**（玩具仓：造一个被 amend 掉的提交再让记录引用它）：
+
+- 带 `published` 块 → `run-tree-sha: 1 record(s) ..., 2 unanchored (ERROR)`，一条 ERROR
+  点名 `published.final_head, run_head` 与那个 SHA，`RESULT: FAIL`，exit 1（`a314_dangling_error.log`）；
+- 去掉 `published` 块只剩手写三字段 → `0 unanchored (ERROR), 3 unanchored (advisory)`，
+  1 条 WARN，ERRORS 从 3 降回 2（`a314_dangling_advisory.log`）。两次玩具跑都是 `RESULT: FAIL`，
+  那 2 条是玩具目录自己没有 ledger 行 / `gate.json` 带来的，**与本补丁无关**，两次之间唯一的差就是 A314。
+
+**新测试**：`30 passed in 1.47s`（TL 在本轮分支上实测）。
+
+#### E. TL 独立实测（本轮分支 `bench-dev-improved-134302-agent1`，打完补丁、未提交）
+
+| 命令 | 结果 |
+|---|---|
+| `python -m pytest tests/test_check_evidence_run_tree_sha.py tests/test_prelease_publish_run_tree.py -q` | **`30 passed in 1.47s`**，exit 0 |
+| `python scripts/check_evidence.py` | **exit 0**，`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 441`，`RESULT: PASS` |
+| 同上日志第 264 行 | `run-tree-sha: 3 record(s) naming a run-tree commit, 9 claim(s) read, 5 anchored to a ref, 0 unanchored (ERROR), 4 unanchored (advisory), 0 not classifiable` |
+| `python scripts/check_release_state.py` | **exit 0**，`problems: []`（0 条） |
+| `python scripts/prelease_publish.py --check` | **exit 0**，`changed: 无（产物已是最新）` |
+
+**WARNINGS 439 → 441（+2）**，两条都点名历史目录，逐字为
+`101251 WARN A314-run-tree-sha ... 1c18e240... in head` 与
+`105523 WARN A314-run-tree-sha ... 6c852764... in final_head, head, run_head`。
+**+2 是这条补丁唯一改变的 advisory 数**，且**必须这样引用**：441 只在「补丁已打、数据目录尚未落盘」
+这个时刻成立，B2 之后是否变化取决于新门禁目录里有没有不可锚定的字段（本轮写的是可锚定的）。
+
+#### F. 本轮 8 条车道的台账（批准 1 / deferred 6 / recorded 1）
+
+| 车道 | 判决 | 一行结论 |
+|---|---|---|
+| **w1 运行树 SHA** | **approved** | 见 §C–E。队首第 1 位，本轮唯一变量 |
+| w2 `prelease_publish.py:449` `approved` 非 dict | deferred | +2/−1，与 `record_ledger.py:302-303` 逐字同形；**红 `5 failed, 6 passed in 0.44s`（`AttributeError` @ `:449`）/ 绿 `11 passed in 0.31s`**；`--check` 与 `check_evidence` 输出 diff 为空。失败面比任务书更宽：`archive_proposal_mismatches()` 在 `main():822` **无条件**调用同一函数，所以归档里任意一条非 dict `approved` 会打死**不带 `--run-id` 的裸 `--check`**（已复现）。修后语义是「不声明任何 id」而**不是**「拒绝发布」——畸形裸字符串批准从此静默放行（修前更糟：跑都跑不完），登记为 residual risk |
+| w3 A17+A19 顶层非 dict | deferred | +4/−0，2 hunk（`if not isinstance(decision, dict): continue` ×2，与同文件 A18 逐字同形）。**提案在时限后（14:25）才落盘**，逐字登记为 deferred：本轮不批准、不引用它的任何数字。实测：非对象 `proposals_decision.json` 下未打补丁 find 集与 `{}` 版完全相同（A17 fixture 1431、A19 fixture 1328）但**整次扫描在打印前 abort**；打补丁后真实仓库 pre/post 输出 md5 同为 `2352bc91…`、归档副本前后同为 `ERRORS 0 / WARNINGS 1324`；计数器如实少算 1（非对象连 legacy 记录都不是）|
+| w4 `check_release_state --ref` 侧 bundle | deferred | +26/−0，2 hunk，`bundles` 只从工作树取（`:184-187`），`--ref` 只被问了文件名与计数（`:189-190`）；红 `3 failed, 1 passed in 1.37s` / 绿 `4 passed in 0.81s`；`--ref synth-no-v011` 未打补丁 exit 0 + `problems: []`、打补丁 exit 1 |
+| w5 `config.py` 三处静默改写要 WARNING | deferred（第 5 次） | +29/−2，189→216 行，新测试 128 行 9 例，红 `5 failed, 4 passed` / 绿 `9 passed`；**默认路径 stdout/stderr 逐字节不变（0 B）** |
+| w6 `PERF_TREND.md:9` 冻结「8 版」 | deferred（第 5 次） | 256 行 / 5 文件 / 9 hunk。实测 HEAD 上 `PERF_TREND.md:10` 已是 `11 / 1146`（任务书写 1145，是上一轮数字）。修法是 `CHAIN_NOTE` 模板化 + `chain_note(len(accepted))` + manifest 记 `chain_versions`；**字节级自证：557587 → 557588，公共前缀 391 B + 公共后缀 557195 B = 557586 = 原长−1**，全文件只差一个字节（`'8'`→`'11'`）；端点字面量 `2.01× / 1.90–2.11 / 204001` 一字未动。它在自己的树上跑出的全量是 **`4568 passed, 1190.77s`**（不是本轮的树，不能写进本轮账本） |
+| w7 KV cache 零初始化 / 非有限值守卫 | deferred（设计轮） | `NOT_MERGEABLE_THIS_ROUND`：三个候选（11/15/23 行）各自踩在 G3 看不见或过不去的路径上。(a) 零初始化只在建池时可见、对 `run_case` 计时窗口不可见，+1.75 GiB RSS；(b) masked gather-scrub 在**每个**门禁用例里都不可达（5880 次 decode 调用 0 条 masked lane），只会拿到 `perf_index==1.00` 而撞死在 `>=1.03`；(c) fail-loud 是唯一门禁可见的（0.12–0.5 ms/step），也是唯一把静默错 token 变成硬错的。**本轮没有任何候选经过真实门禁** |
+| w8 复核 121851 | recorded | 12 claims / 9 errata / 4 new_defect，仓库零写入。见 §G |
+
+#### G. 复核 121851：4 条要记住的订正
+
+1. **A243 的新 arm 有假阴性（new_defect，最高优先）**：`if float(index)!=1.0: WARN; continue`
+   与 `timed_path_untouched is not True → continue` 都在 witness 解引用**之前**，
+   所以实测 `perf_index=1.02/0.99/1.03` + 非空交集只出 `('WARN','A243-no-gate-parity')`、**零 ERROR**；
+   `untouched=false` 则零报告。换句话说「no_gate 行不得与自己的许可证矛盾」**只在作者同时写 1.0 和 true 时成立**，
+   旁路成本是一个字段值。
+2. **「补丁前后同一个 439」只在数据提交之后成立**：B1 自己的提交信息写的是 `WARNINGS 440`
+   （docs 已引 `gates/121851/` 而目录未落盘，A114 +1），§7.316.C 的表把它标成「分支上」是不准的。
+   另外 439 是「真仓库 + 真 baseline 绝对路径」的属性：整棵 `da6ea78f` 检出 = **1324** WARN、
+   `cp -a` 副本 = **498**。引用这个数必须同时说前提。
+3. **`gates/121851/pytest.json` 的 `published.this_commit_M2` 为 false**：
+   `git diff --name-only 51622662 77664d4d` = **11** 个文件（9 个 publish 产物 + 2 个 gate JSON），
+   字段却说「只改 {pytest.json,no_gate.json}」—— 与它自己刚批评的 E1 同形状。
+4. **§7.316.F 的 E9 是假的**：§7.315.J（`:25243-25261`）的 7 行表里**没有** run_head/final_head 那一行，
+   那句话在 §7.315.F/E2（`:25124-25126`）；真实形状是**跨节冲突**，不是同表自打脸。
+   E1 另有引用漂移（`final_head` 在 `benchmarks/results/gates/105523/pytest.json:12`，E1 写 `:17-19` 是 flake 字段）；
+   E8 诊断对但「本轮因此分字段写」**未落地**（全仓无 `first_run_artifact`）。
+   E2/E3/E4/E5/E6 全部成立。
+
+「5 例逐格钉住」也判 narrower：第 4 行说「散文/非字符串/空串」实际只喂了 list，
+第 5 行「不存在 / 不是 JSON 对象」只钉了「不存在」。
+
+#### H. 诚实边界（这条修**不能**做什么）
+
+- **不能**把 101251/105523 变绿：门禁目录不可改、账本只追加，所以它们永远是 advisory WARN。
+  真正闭环发生在**下一次**发布：0f/0g 让写端从此拒绝不可锚定的声明。
+- **0f 是新拒绝，会咬人**：如果本轮自己的记录在发布时写着不可达的 `head`（或发布者 HEAD 处于
+  detached / 孤儿提交），这一轮就发布不了。这是**刻意的 fail-closed**，代价是必须先修记录字段。
+  本轮 B1 是分支上的正常提交，可锚定，所以不触发。
+- 本节**没有**性能结论（`mini_vllm/` 零改动），**没有**跑真实门禁（无车道），
+  **没有**重写历史归档，**没有**验证 w7 那条 8.6% 静默错 token 的复现条件
+  （§7.316 里的 `mini_vllm/sampling/sampler.py` 与 `tests/test_sampler.py` 两个路径是错的，
+  真实路径是 `mini_vllm/layers/sampler.py`；且那段 8.6% 依赖 128 KiB 探针池的 brk/mmap 边界，
+  换成真实 1.75 GiB 池后 `torch.empty` 事实上是零 —— 见本轮 w7 的 `count_nonzero_after_build=0`）。
+- **不把 worker 的自报数字写进账本**：§E 的 5 行全部是 TL 在本轮分支上自己跑出来的；
+  w6 的 `4568 passed / 1190.77s`、w2 的 `11 passed`、w4 的 `4 passed`、w5 的 `9 passed`
+  都只写进本节的「车道台账」列，不进 `no_gate.json` 的 measured 字段。
+
+#### I. 路径
+
+- 提案：`/data/home/lucasbai/dsh_output/134302/w{1..8}/proposal.json`
+  （8/8 全部存在；w3 的在时限后 14:25 才落盘，已在 §F 说明）；w1 的补丁 `w1/sha_arm.diff`、`w1/tests.diff`；
+- TL 实测日志：`/data/home/lucasbai/dsh_output/134302/tl_check_evidence_patched.log`、
+  `tl_release_state_patched.log`、`tl_prelease_check_patched.log`；
+- 新测试：`tests/test_check_evidence_run_tree_sha.py`、`tests/test_prelease_publish_run_tree.py`；
+- 门禁目录：`benchmarks/results/gates/134302/`（`proposals.json` / `proposals_decision.json` /
+  `no_gate.json` / `timed_path_proof.json` / `pytest.json`）；
+- 账本：`benchmarks/ledger/134302.json`。
+
+#### J. 教训
+
+1. **「字段被读过」不等于「字段被验过」**。A309 问的是「这个对象还在不在」
+   （`git cat-file --batch-check`），A314 问的是「有没有 ref 能走到它」——后者才是
+   「这棵树能不能 checkout」的同义词。一个被 amend 掉的提交在对象库里活得好好的，
+   所以**对象存在性**是这个问题最弱的那个代理。
+2. **同一个变量的两端必须同轮修**。只修读端，历史行永远是 WARN 且下一次照写；
+   只修写端，历史行没人说。本轮 +440 行里 228 行是写端，212 行是读端。
+3. **advisory 数的引用必须带前提**（仓库形态、目录是否落盘、补丁是否已打）。
+   本轮自己的 441 就同时依赖后两条。
+4. 复核别人的轮次时，**先核对被引用的行号与文件是否存在**：§7.316.F/E9 与 E1 的两处偏差
+   都不是判断错，而是**引用漂移**——它比判断错更难发现，因为判断本身是对的。
+
+#### K. 下一轮排序（不改前表，只追加）
+
+| # | 变量 | 为什么 |
+|---|---|---|
+| **1（新）** | 把 A243 的 witness 解引用从 `perf_index==1.0` 分支里提出来 | 本轮整轮收益压在「计时路径零改动可被证伪」上，而这个收益被两个**作者可写字段**旁路（§G1）。修法就是 121851 那 +29 行想做但插错位置的事，代价远小于任何 deferred 车道 |
+| 2 | `prelease_publish.py:449` `approved` 非 dict（w2） | 在发布路径上，+2/−1，红绿齐备（§F） |
+| 3 | A17+A19 两处一起（w3） | 单独修 A17 不闭环，同一 `run()` 更晚的 A19 仍会 abort |
+| 4 | `check_release_state --ref` 侧 bundle（w4） | +26/−0，2 hunk |
+| 5 | `config.py` 三处静默改写要 WARNING（w5） | 第 5 次；默认路径逐字节不变已证 |
+| 6 | `PERF_TREND.md:9` 冻结「8 版」（w6） | 第 5 次；同页 `:10` 已是 `11 / 1146` |
+| **0（正确性，不占 release-safety 车道位）** | KV cache 零初始化 / 非有限值守卫（w7） | 改计时路径，必须单独一轮带性能门禁。w7 本轮把三个候选的门禁可见性算清楚了：只有 fail-loud 可见 |
+
+#### L. 本轮实测（数据提交补记；本节由紧随 B1 的数据提交写入）
+
+| 项 | 值 | 怎么得到的 |
+|---|---|---|
+| 全量套件 | **4591 passed, 1 warning in 1108.23s (0:18:28)**, exit 0 | `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > …/suite/pytest_full.log 2>&1`，跑在分支提交 `b78167b0` 上；`4591 = 4561 + 30`（本轮新增 30 例）|
+| 唯一 warning | `StarletteDeprecationWarning`（fastapi/testclient 用 httpx）| 既有 warning，非本轮引入 |
+| 墙钟可比性 | **不可比**：1108.23s vs 基线 1081.02s（+2.5%）| 这一轮机器上有别的会话在跑服务与探针（load ≈ 5.9），中途还杀掉两条 worker 自己起的全量套件（pid 165466/165452，它们把权威那次拖慢到 2.2×）。这个差额记在环境上，不记在代码上 |
+| `check_evidence.py`（补丁后、数据文件落盘前）| ERRORS **0** / WARNINGS **442** / PASS | 运行树 SHA 扫描行：`4 record(s) naming a run-tree commit, 11 claim(s) read, 7 anchored to a ref, 0 unanchored (ERROR), 4 unanchored (advisory)` |
+| `check_evidence.py`（门禁目录 + 账本落盘、9 个发布产物尚未重生成）| ERRORS **13** / WARNINGS **446** | 见下段。**这 13 条全部是「投影落后一行」，由 `prelease_publish.py` 重新生成产物清掉，不是靠手改** |
+| 账本行 | `benchmarks/ledger/134302.json`，`created_at 2026-12-11T14:44:10+0800`，`kind no_gate`，`decision rejected`，`G1_tests true` | `record_ledger.py --comparison gates/134302/no_gate.json` |
+| 真实门禁 | **没跑**（无性能车道）| `mini_vllm/` 零改动；`perf_index` 固定 1.0，B8 78.76 → 78.76 |
+
+**那 13 条 ERROR 的形状（写下来是为了下一轮不要被它吓到）**：账本从 1146 行变成 1147 行、
+`benchmarks/results/dashboard/` 与 `gate_registry.json` 还是上一轮的投影，于是
+
+- `A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37` 逐字都是「board prints 1146 / 1147，
+  the ledger implies 1147」这一件事的 11 个面（汇总数、live-cycles 载荷、索引、headline KPI、
+  热力轴、逐行表、区间格、CV/理由格、时间轴、热力判决点）；
+- `A44/A45` 是 `gate_registry.json` 的摘要 sha 与缺行（`1 ledger row(s) are missing: 134302`）；
+- 同因的还有 3 条 `A91-dashboard-tally-drift` WARN。
+
+**它们只能由 `prelease_publish.py --run-id 134302` 清掉**：那个脚本一次性重写 9 个产物
+（`GATE_REGISTRY.md`、`PERF_TREND.md`、`dashboard/{dashboard.json,index.html,ledger-index.json,live-cycles-data.js,live.html}`、
+`figs/perf_trend.svg`、`gate_registry.json`）。所以本轮 `check_evidence` 的权威数字是**发布之后**那一次，
+本节不预先声称。
+
+**发布提交的 SHA 与树关系**：本轮起由 `prelease_publish.py` 的 **0g** 在发布时用 git 盖章写
+`gates/134302/pytest.json` 的 `published` 块（`contract: run-tree-sha/1`、`final_head`、
+`final_tree`、`refs_containing`），手写的 `head`/`run_head` 仍是 B1 `b78167b0`。
+`final_head` 是**这次发布所在的那个提交**（M1 合并提交），M2 是它的子提交且只带数据产物——
+两者的差额不再靠一句「只改 2 个文件」来自证，因为 121851 的 `published.this_commit_M2` 正是这么写错的
+（§7.317.G3）。**本节不预先声称 `tree(M2)` 与 `final_tree` 相等**。
