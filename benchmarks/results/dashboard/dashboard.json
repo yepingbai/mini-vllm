@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-12T03:11:30+0800",
+ "generated_at": "2026-12-12T04:05:54+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "1fabaf1a",
-  "head_subject": "Merge branch 'bench-dev-improved-023757-agent1' into prerelease"
+  "head_sha": "0c205e9d",
+  "head_subject": "Merge cycle 033606: G5 receipt format becomes a write-time constraint"
  },
  "summary": {
-  "cycles": 1164,
+  "cycles": 1165,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -13979,6 +13979,18 @@
    "n": 1164,
    "run_id": "023757",
    "created_at": "2026-12-12T03:05:57+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1165,
+   "run_id": "033606",
+   "created_at": "2026-12-12T04:04:25+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
