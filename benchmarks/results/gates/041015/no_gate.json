@@ -1,0 +1,119 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "041015",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-041015-agent1",
+ "base_sha": "cadcba1e68f7e4081212358e9134a03fd5ea1dc6",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一变量是两个非流式 handler 的失败路径：它们 await 一个裸 `asyncio.gather`，gather 只传播第一个异常、不取消兄弟 awaitable，于是 n>1 时一个候选失败后幸存候选继续解码到 max_tokens；这些生成器随后正常耗尽，而 `AsyncLLMEngine.generate` 的 finally 只在 `if not state.finished` 时排 abort，所以引擎唯一的放弃请求路径永不执行。新的 `_collect_all` 先 cancel、再 await（return_exceptions=True）、最后 aclose 全部生成器，并原样重抛同一个异常对象。改动是 `mini_vllm/server/` 与 `tests/`，两者都不在计时路径上；没有构建任何可测吞吐变量，`(n-1)×max_tokens` 的浪费本轮没有测量。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:041015-lane7-gather-abandoned-generators",
+ "tl_signoff": "SIGNED:041015",
+ "tl_approved": true,
+ "tl_proposal_id": "041015-lane7-gather-abandoned-generators",
+ "approved_proposal": {
+  "id": "041015-lane7-gather-abandoned-generators",
+  "lane": "lane7",
+  "title": "Non-streaming /v1/completions and /v1/chat/completions abandon sibling `_collect` generators after the first error; close them so the engine's abort path actually runs",
+  "verdict": null
+ },
+ "one_variable": "非流式 `/v1/completions` 与 `/v1/chat/completions` 在一个候选抛异常时关闭兄弟候选的 `_collect` 生成器：cancel 掉排干任务、await 它们（return_exceptions=True）、再 aclose 每个生成器，然后原样重抛同一个异常对象。成功路径的顺序与 usage 累加不变。没有构建任何性能变量。",
+ "change_scope": [
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_gather_abort.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/041015.json",
+  "benchmarks/results/gates/041015/no_gate.json",
+  "benchmarks/results/gates/041015/proposals.json",
+  "benchmarks/results/gates/041015/proposals_decision.json",
+  "benchmarks/results/gates/041015/pytest.json",
+  "benchmarks/results/gates/041015/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_gather_abort.py"
+ ],
+ "proposals": {
+  "filed": 8,
+  "filed_lanes": [
+   "lane1",
+   "lane2",
+   "lane3",
+   "lane4",
+   "lane5",
+   "lane6",
+   "lane7",
+   "lane8"
+  ],
+  "not_filed": [],
+  "lane_count": 8,
+  "approved": "041015-lane7-gather-abandoned-generators",
+  "record": "benchmarks/results/gates/041015/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：没有构建性能变量，改动只在服务端非流式 handler 的失败路径与测试，被测的推理路径一个字符都没变。"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/041015/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/041015.json",
+  "benchmarks/results/gates/041015/no_gate.json",
+  "benchmarks/results/gates/041015/proposals.json",
+  "benchmarks/results/gates/041015/proposals_decision.json",
+  "benchmarks/results/gates/041015/pytest.json",
+  "benchmarks/results/gates/041015/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_gather_abort.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/041015/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "a64fa756784ae2fb30a2c8f595789d71281c5fd8",
+  "passed": 4688,
+  "failed": 0,
+  "duration_s": 1109.15,
+  "artifact": "benchmarks/results/gates/041015/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.336",
+ "runbook_heading": "cycle 041015 — 裸 `gather` 抛出首个异常后，兄弟候选仍在解码；本轮把「先 cancel、再 await、后 aclose」钉成唯一形状",
+ "probe_dir": "/data/home/lucasbai/dsh_output/041015",
+ "notes": [
+  "8 个车道全部落盘，批准恰好 1 条（lane7）；没有迟到件——最后一份提案 mtime 04:14:21，早于裁决 04:14:40、也早于 B1 04:19:50。",
+  "全量套件 4688 passed, 1 xfailed, 1 warning in 1109.15s (0:18:29)（干净 B1 树，FULL_SUITE_EXIT=0）。",
+  "RED 一条：把 `git show cadcba1e:mini_vllm/server/api_server.py` 导出到 /tmp（工作树零改动）后跑同一份 L2 用例，得到 `AssertionError: sibling still running at response time: ['a:0', 'b:0', 'a:closed', 'b:1']`（1 failed）；patch 后同一条 1 passed。",
+  "清理顺序 cancel → await → aclose 是实测约束，不是风格：对正被活任务迭代的异步生成器 aclose 会抛 RuntimeError('already running')；这条由 lane7 的红绿过程得到。",
+  "`(n-1)×max_tokens` 的浪费本轮没有测量。lane7 自报的 token 计数、lane5 的范数、lane3 的亲和性读数、lane4 的 transcript 都只用于「是否值得开工」的判断，一律未重跑，也未写入本行。",
+  "队列纠正一条（lane8）：`prelease_publish.py` 未加守卫的 `json.loads` 只有 1 处（`:221`，经 `:260-262`），不是 3 处——`:692` 已被 `:847-851` 守卫，`:776` 在 `render_stamped` 的 `try/except (ValueError, IndexError)` 内。"
+ ],
+ "created_at": "2026-12-12T04:39:00+0800"
+}
