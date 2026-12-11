@@ -1,0 +1,108 @@
+{
+ "schema_version": 1,
+ "cycle": "230802",
+ "filed": [
+  "230802-lane1-attention-scale-threading",
+  "230802-lane2-no-reachable-panel-defect",
+  "230802-lane3-affinity-width-input",
+  "230802-lane4-scheduler-no-proposal",
+  "230802-lane5-no-t0-decode-defect",
+  "230802-lane6-no-cpu-kv-defect",
+  "230802-lane7-pytest-json-commit-identity-no-proposal",
+  "230802-lane8-finalize-stop-shadow"
+ ],
+ "lane_count": 8,
+ "approved": "230802-lane8-finalize-stop-shadow",
+ "record": "benchmarks/results/gates/230802/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/230802/lane*/proposal.json，8/8 全部提交（时点取自各 proposal.json 的 mtime，全部早于裁决 23:17:48，本轮无迟到登记）。approved 恰好 1 条（lane8：finalize 的 stop 搜索起点）。worker 自报数字一律标注「自报」，TL 亲验过的结论写在本文件同目录的 proposals_decision.json 与 §7.329.E。",
+ "proposals": [
+  {
+   "id": "230802-lane1-attention-scale-threading",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Thread Attention.scale into the portable SDPA paths (prefill + decode) so a non-default softmax scale stops being silently ignored",
+   "one_variable": "Which softmax scale the portable SDPA path actually applies: today it is hardwired to `head_dim**-0.5` and silently ignores `Attention.scale`, after the patch it applies `self.scale` (identical value for Qwen3, correct value for anything else).",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/230802/lane1/proposal.json",
+   "filed_clock": "23:13:45"
+  },
+  {
+   "id": "230802-lane2-no-reachable-panel-defect",
+   "lane": "lane2",
+   "status": "declined",
+   "verdict": "NO_PROPOSAL",
+   "title": "No reachable GEMM/linear defect on the CPU fp32 path: the packed-panel cache is value-correct, write-through, one entry per module, and its data_ptr key is sound because the entry pins the storage",
+   "one_variable": "None - this round proposes no variable, because the packed-panel cache on the CPU fp32 path is value-correct (panel == F.linear within the pinned 1.64e-04 rows-5/6/7 band, bit-exact at rows 1 and 8), write-through under the only load path (param.data.copy_), exactly one entry per module, and its data_ptr key cannot go stale while the entry pins the storage - so there is nothing to fix today and the one missing guardrail is already deferred.",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/230802/lane2/proposal.json",
+   "filed_clock": "23:11:57"
+  },
+  {
+   "id": "230802-lane3-affinity-width-input",
+   "lane": "lane3",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "prefill_threads must derive its width from the process CPU mask, not os.cpu_count(): 24 workers on a 4-CPU taskset/cpuset today",
+   "one_variable": "In prefill_threads, replace the single width input `os.cpu_count()` with the process's own usable CPU count `len(os.sched_getaffinity(0))` (falling back to os.cpu_count() when unavailable), leaving the logical//2, *3//2, 24 and 16 arithmetic untouched.",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/230802/lane3/proposal.json",
+   "filed_clock": "23:11:46"
+  },
+  {
+   "id": "230802-lane4-scheduler-no-proposal",
+   "lane": "lane4",
+   "status": "declined",
+   "verdict": "NO_PROPOSAL",
+   "title": "No variable in scheduler prefill/accounting survives a reachability test; no patch proposed",
+   "one_variable": "The single variable examined was scheduler prefill/decode pass ordering plus its block-accounting side effects, and it turned out to have no reachable defect to change.",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/230802/lane4/proposal.json",
+   "filed_clock": "23:16:31"
+  },
+  {
+   "id": "230802-lane5-no-t0-decode-defect",
+   "lane": "lane5",
+   "status": "declined",
+   "verdict": "NO_PROPOSAL",
+   "title": "No temperature-0 defect found in decode/sampling/finish-reason after a 1500-case greedy invariant sweep",
+   "one_variable": "none: no variable is proposed - the single candidate this lane would have patched (a temp-0-reachable finish-reason or min_tokens defect) does not exist after a 1500-case greedy invariant sweep.",
+   "confidence": "medium-high: the sweep is behavioural, on the repo's own tiny Qwen3 tokenizer/model (WordLevel, prefix-stable, every token contributes non-empty text), so it exercises the holdback and cross-token stop paths but not a byte-level BPE tokenizer that rewrites earlier characters mid-stream; those paths are covered by the 'final' reasoning in evidence #2 and by the existing tokenizer-rewrite tests.",
+   "filed_at": "/data/home/lucasbai/dsh_output/230802/lane5/proposal.json",
+   "filed_clock": "23:16:46"
+  },
+  {
+   "id": "230802-lane6-no-cpu-kv-defect",
+   "lane": "lane6",
+   "status": "declined",
+   "verdict": "NO_PROPOSAL",
+   "title": "No CPU-eager-reachable defect in KV-block accounting or the eager KV mirror; only the latent graph-setter StopIteration exists and it stays unreachable under enforce_eager",
+   "one_variable": "No single variable is proposed, because no CPU-eager-reachable defect was found in the KV-block accounting or the eager KV mirror.",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/230802/lane6/proposal.json",
+   "filed_clock": "23:13:39"
+  },
+  {
+   "id": "230802-lane7-pytest-json-commit-identity-no-proposal",
+   "lane": "lane7",
+   "status": "declined",
+   "verdict": "NO_PROPOSAL",
+   "title": "No self-contained release-safety variable: the pytest.json commit-identity fail-open has no single writer to fix and no archive-internal cutover that flags zero files",
+   "one_variable": "None qualifies: the only proposed variable stamps `head` in a writer that produced 0 of 1105 archived records, and every reader-side enforcement requires an archive cutover that newly flags 35 to 1090 immutable files.",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/230802/lane7/proposal.json",
+   "filed_clock": "23:14:38"
+  },
+  {
+   "id": "230802-lane8-finalize-stop-shadow",
+   "lane": "lane8",
+   "status": "approved",
+   "verdict": "PATCH_READY",
+   "title": "finalize(): search the stop cut at/after len(emitted) instead of vetoing the whole cut on an already-streamed leftmost match",
+   "one_variable": "In finalize(), the stop-cut candidate set changes from 'the global leftmost match, accepted only if it is at/after emitted' to 'the leftmost match at/after max(floor, len(emitted))' -- one search offset.",
+   "confidence": 0.62,
+   "filed_at": "/data/home/lucasbai/dsh_output/230802/lane8/proposal.json",
+   "filed_clock": "23:14:08"
+  }
+ ]
+}
