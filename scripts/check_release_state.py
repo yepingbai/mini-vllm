@@ -30,6 +30,7 @@ silently multiplying the chain.
 from __future__ import annotations
 
 import argparse, json, math, subprocess, sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,6 +47,34 @@ GATES = {"G0_scope", "G1_tests", "G2_accuracy", "G3_performance", "G4_reproducib
 # (2026-11-30T17:26:54+0800); the seven earlier accepted rows predate the
 # recorder writing the flag at all and stay grandfathered as None.
 TEST_EVIDENCE_SINCE = "2026-11-30T17:00:00"
+# The boundary is an instant, not a string prefix.  Compared as text, a row
+# with no ``created_at`` at all collapses to ``""`` and sorts before every
+# boundary; so does a genuine UTC spelling of an instant *after* it
+# (``2026-11-30T10:00:00Z`` is 18:00+08:00).  Both silently switched the
+# obligation off, which is the one direction this check must never fail.
+_TEST_EVIDENCE_BOUNDARY = datetime.fromisoformat(TEST_EVIDENCE_SINCE).replace(
+    tzinfo=timezone(timedelta(hours=8)))
+
+
+def _before_test_boundary(created_at) -> bool:
+    """True only for a stamp that proves the row predates the boundary.
+
+    Missing, empty, non-string, offset-less and unparseable stamps all return
+    False: an unreadable timestamp is not evidence of age, so the row is
+    judged rather than grandfathered.
+    """
+    if not isinstance(created_at, str) or not created_at.strip():
+        return False
+    text = created_at.strip()
+    if len(text) > 5 and text[-5] in "+-" and text[-4:].isdigit():
+        text = f"{text[:-2]}:{text[-2:]}"  # %z writes +0800; 3.10 needs the colon
+    try:
+        stamp = datetime.fromisoformat(text)
+    except (TypeError, ValueError):
+        return False
+    if stamp.tzinfo is None:
+        return False  # no offset => cannot be placed against a +0800 boundary
+    return stamp < _TEST_EVIDENCE_BOUNDARY
 
 
 def _accepted_without_test_evidence(cycles) -> list[str]:
@@ -61,7 +90,7 @@ def _accepted_without_test_evidence(cycles) -> list[str]:
     for cycle in cycles:
         if cycle["decision"] != "accepted":
             continue
-        if str(cycle.get("created_at") or "") < TEST_EVIDENCE_SINCE:
+        if _before_test_boundary(cycle.get("created_at")):
             continue
         gates = cycle["gates"] if isinstance(cycle["gates"], dict) else {}
         if gates.get("G1_tests") is not True:
