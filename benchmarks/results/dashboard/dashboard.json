@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-11T22:25:30+0800",
+ "generated_at": "2026-12-11T23:02:59+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "f282f275",
-  "head_subject": "merge cycle 215620: refuse a truthy non-object `approved` instead of crashing"
+  "head_sha": "0df8943c",
+  "head_subject": "merge cycle 223042: stop a finalize() cut from retracting streamed deltas"
  },
  "summary": {
-  "cycles": 1157,
+  "cycles": 1158,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -13895,6 +13895,18 @@
    "n": 1157,
    "run_id": "215620",
    "created_at": "2026-12-11T22:24:05+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1158,
+   "run_id": "223042",
+   "created_at": "2026-12-11T23:01:28+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
