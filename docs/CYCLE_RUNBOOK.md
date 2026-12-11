@@ -25258,3 +25258,309 @@ unsupported by artifact` + 1×`1-4 substantiated by the probe artifacts, 5 is ha
 | `:2619`（§7.87 区）「8 版」 | 冻结字面量 | 未变，仍是 w4 的降级项（第四次重提） |
 | `:7857-7865` | 两个方向的 `max_num_batched_tokens` 改写「都不写日志」 | 对正数钳位仍准确；0/负数是 w6 的降级项（第二次重提），尚未合入 |
 | `mini_vllm/server/api_server.py:66-67` | `_model_vocab_size` 返回 embedding 表行数 | 实际是 `min(表行数, tokenizer 命名数)`，见 §7.315.F/E5 |
+
+### 7.316 一句「计时路径未动」的自证：A243 从未打开它引用的 witness，以及 §7.315 的九处订正、一条已复现的静默错 token 与发布方法的改变
+
+本轮落地的仍是**既定队列的第一项**：§7.315.E 与 `gates/105523/no_gate.json` 的 note 都写了
+「A243 不解引用 witness」是下一轮第一位。同时本轮的审计车道（w8，复核 105523）提出一个更强的
+下一轮第一位（**运行树 SHA 必须机械可导出**，见 §7.316.F/E1），本轮**没有跳队去抢它**——
+它被登记在 §7.316.E 的表头，等下一轮。理由与 §7.315 相同：自己写下的顺位，跳一次就不再是约束。
+
+#### A. 探针矩阵：五种 witness 形状，修前修后各一次
+
+被修的是 `scripts/check_evidence.py::check_no_gate_parity`（A243）。这条 arm 读
+`no_gate.json` 的 `timed_path_untouched` + `perf_index`，判「声称计时路径未动却记录 parity」；
+`no_gate.json` 同时带着一个**指针** `timed_path_proof`，指向同一目录下的 `timed_path_proof.json`，
+而那份 witness 里有一个 `timed_path_intersection` 数组——**声称的许可证**。修前：A3 只把
+`timed_path_proof` 当一个字段读，A108 也只当字段读，A243 只读 claim，**这个指针从来没有被打开过**。
+
+| witness 形状 | 修前 | 修后 |
+|---|---|---|
+| `timed_path_intersection` 非空（自相矛盾） | 静默（`[1,1,0]`，零报告） | **1 条 ERROR** `A243-timed-path-proof-intersection`，消息里带 witness 路径 + 交集文件名 + `measured` 值 |
+| 指针写成本仓相对路径（`benchmarks/results/gates/<id>/...`） | 静默 | **1 条 ERROR**（第二候选路径命中） |
+| 交集为空数组（自洽） | 静默 | 静默 |
+| 指针是散文（非字符串 / 空串） | 静默 | 静默（不做联合声明） |
+| witness 文件不存在 / 不是 JSON 对象 | 静默 | 静默 |
+
+矩阵由 `tests/test_check_evidence_no_gate_proof_intersection.py` 逐格钉住（5 例，见 §D）。
+「修前」这一列不是推理：在 `git archive` 出来的未打补丁树上跑同一份测试文件是
+**2 failed, 3 passed**（两条 ERROR 断言在修前拿不到任何报告）。
+
+#### B. 为什么这条缺陷值得一轮
+
+`no_gate.json` 的 `timed_path_untouched` 是本仓库**最常被引用的安全声明**：它是一句
+「这一轮没碰计时路径，所以 `perf_index=1.0` 是合法的」，而 `timed_path_proof.json` 是这句话的
+许可证。§7.315.G 已经承认「清单是作者手写的，没有脚本校验」——但比那更弱的是：**连作者自己写的
+许可证都没人打开**。于是同一目录里的两份文件可以互相矛盾，而仓库的 1110 个门禁目录里
+**没有任何检查会因为这种矛盾而响**。
+
+这与 §7.315 修的那条是同一个形状（写端声称、读端不校验），但严重性更高一档：
+§7.315 的失败模式是「工具崩了、没写出坏行」，这条的失败模式是「**两份都写成了，且互相打脸**」。
+
+#### C. 修：+29 行，一个文件，一条 ERROR
+
+`scripts/check_evidence.py`，插在 `ngpar_counts[1] += 1`（现 `:22936`）之后、函数结束之前：
+
+- 只在 `timed_path_proof` 是**非空字符串**时才解引用（散文指针不做联合声明）；
+- 候选路径两个，按序试：**先** `dirname(no_gate.json)/proof`，**再** `repo/proof`；
+  第一个能 `json.load()` 成功的胜出（这正是本仓库两种历史写法）；
+- 解出来的不是 JSON 对象 → 静默；
+- `timed_path_intersection` 是**非空 list** → 恰好一条 ERROR，消息里写清
+  `measured`、交集文件名、以及「A3/A108/A243 都只读字段，指针从未被打开」；
+- `ngpar_counts` 的语义不变：仍是 `[rows, parity_rows, misses]`，本条不新增计数桶，
+  所以 A243 现有的统计口径与 105523 之前完全一致。
+
+**为什么是 ERROR 不是 WARN**：门禁目录不可改写（历史记录不可改），矛盾的两份文件里
+至少一份是假的，而这句话又是 `perf_index=1.0` 的许可证。按本仓库的既定口径
+（`benchmarks/results/gates/*/` 不可变 → 修不了 → 立即 ERROR 并指名），这类「不可修的真缺陷」
+一律 ERROR；可以修的才降到 WARN。
+
+**误报为零，且是量出来的**：在真实仓库（1110 个门禁目录）上跑
+`python scripts/check_evidence.py`：
+
+| 跑法 | ERRORS | WARNINGS | RESULT |
+|---|---|---|---|
+| 未打补丁的脚本（`git worktree` 取 `da6ea78f` 的 `scripts/`，cwd 仍是本仓） | 0 | **439** | PASS |
+| 本轮的脚本（分支上） | 0 | **439** | PASS |
+
+同一个 439，说明补丁在 1110 个历史目录上**既没有制造新 WARNING，也没有漏掉本该报的**，
+并且当前仓库自洽（没有哪个历史 `no_gate.json` 与自己的 witness 矛盾——真出现就是 ERROR，
+这也是这条 arm 的用处）。注：把未打补丁的脚本放到 `git worktree` 里、**以 worktree 为 cwd**
+跑会得到 2457 条 WARNING——那不是基线，是路径解析差异造成的噪声，记录在此以免被当成两组基线。
+
+#### D. 测试：红先绿后
+
+新增 `tests/test_check_evidence_no_gate_proof_intersection.py`（101 行，5 例）：
+
+| 用例 | 钉住的行为 |
+|---|---|
+| `test_witness_with_a_nonempty_intersection_reds_the_claim` | 非空交集 → 恰好 1 条 ERROR，消息含 witness 路径与 `mini_vllm/engine/llm_engine.py`，`counts == [1,1,0]` |
+| `test_repo_relative_pointer_is_resolved_too` | 第二候选（仓相对）也要命中，消息里是仓相对路径 |
+| `test_witness_with_an_empty_intersection_stays_clean` | 自洽的 witness 静默，计数不变 |
+| `test_prose_list_pointer_makes_no_joint_claim` | 散文指针静默 |
+| `test_missing_witness_makes_no_joint_claim` | witness 缺失静默 |
+
+- **红**：`git archive HEAD benchmarks/ mini_vllm/` 到 `/tmp/red121851`，用**未打补丁**的
+  `check_evidence.py` 跑这份测试 → `2 failed, 3 passed in 1.06s`（两条 ERROR 断言分别
+  在第 56–60 行与第 70–72 行拿不到报告）。
+- **绿**：分支上打补丁后，四个 no-gate 相关模块
+  （`test_check_evidence_no_gate_proof_intersection.py` + 既有的三条 A243 模块）
+  → `45 passed in 0.65s`。
+- **全量**：见 §7.316.H（本节写作时尚未跑，数字由紧随其后的数据提交填入）。
+
+#### E. 下一轮优先级（本轮不改排序，只把它写下来）
+
+| # | 变量 | 为什么是这个位置 |
+|---|---|---|
+| **1** | **运行树 SHA 机械导出 + 新 arm：`head`/`run_head`/`final_head` 不能解析到任何 ref 就 ERROR** | w8 复核 105523 的 33 条声明，3 条 false 里有 2 条挂在这上面：`pytest.json` 把 `6c852764` 写成「与发布树同一个 commit、这次没有孤立 SHA 问题」，而 `git rev-list --all \| grep -c ^6c852764` = **0**。这是**连续第二轮**根证据不可达，且这一轮 artifact 还专门否认了它。1109 个历史目录让这条 arm 的误报一次就能看清（老行必须按 schema 白名单豁免） |
+| 2 | `prelease_publish.py:449` 的 `approved` 非 dict 读（w3） | 与本轮同源，且**在发布路径上**：0e 步 traceback，exit 1（好在第一次写盘在 `:844`，所以不会半写）。`record_ledger.py` 与 A17 都有守卫，只剩这一处 |
+| 3 | A17+A19 顶层非 dict 守卫（w4） | A17 单独修**不闭环**：同一 `run()` 里更晚的 A19（`:2302`）有同样未守卫的读，整体仍会 abort（CLI 一行不输出 + traceback + exit 1）。w4 自己写明了这一点，所以它是一条需要「两处一起」的变量 |
+| 4 | `check_release_state.py` 的 `--ref` 侧 bundle 检查（w2） | `bundles` 只从工作树取，`--ref` 只被问了两件事（ledger 文件名、dashboard accepted 计数）。+20/−0，2 个 hunk |
+| 5 | `mini_vllm/config.py` 的 `max_model_len` 静默钳位要 WARNING（w5，第 5 次） | 静默改变语义、用户拿不到任何信号；但同时要处理 `:70-72`（非正 `max_num_batched_tokens` 被静默抬到 block size）与 `:77`（凭空 `4096` 的 `getattr` 默认） |
+| 6 | `PERF_TREND.md:9` 冻结的「8 版」（w6，第 5 次） | 同页 `:10` 已是「11 / 1145」，一眼可见的自相矛盾。4 个文件 +25/−6 + 72 行测试 |
+| **0（正确性，不占 release-safety 的车道位）** | **KV cache 零初始化 / 非有限值守卫** | 见 §7.316.G2：silent wrong token，**8.6% 可复现**，是至今发现的最高严重度。但它**改计时路径**，必须单独一轮带性能门禁，不能混进 no-gate 轮 |
+
+#### F. §7.315 的九处订正（原文不改）
+
+w8 复核了 105523 的全部 33 条声明：**23 条成立 / 7 条真但过窄 / 3 条 false**，另给 9 条 errata、
+8 条 new_defect。下面 9 条按「会不会误导下一个读的人」排序。§7.315 的原文一个字不改。
+
+**E1（false）：`benchmarks/results/gates/105523/pytest.json`（`:11,17,18,19`）
++ `benchmarks/results/gates/105523/no_gate.json:87` + §7.315 说
+`run_head == final_head == 6c852764`，且「跑前跑后同一个 commit，不存在孤立 SHA 问题」。**
+`6c852764` **无任何 ref 可达**（`git rev-list --all | grep -c ^6c852764` = 0）；
+它被 `12:17:18` 的 `da6ea78f` amend 掉了，而那次跑在 `11:58:33–12:16:40`，即
+**测试跑在一个 38 秒后就不存在的 commit 上**。被测代码与发布树逐字节相同是真的；
+「被测 commit 与发布 commit 是同一个」是假的。这正是 §7.315.E2 亲手列出、并声称已修的那类错误
+——**修的是字段，不是机制**。
+**本轮的应对**：发布方法改了，不再 amend（§7.316.K）。
+
+**E2（真但过窄 → 事实上不可复算）：§7.315.G 与 ledger/no_gate/runbook 反复引用的
+「54 files, 357+3 → 360 passed in 30.60s」。**
+按 `tests/*.py` 名字匹配 `ledger|prelease|record` 只有 **35 个文件**（今天收集 410 条）；
+去掉 1110 门禁扫描器后，34 个文件的子集实测 **276 passed in 70.41s**。
+**没有任何 artifact 记录那条命令**，而这个数字已经从 runbook 传播进 ledger 与 `no_gate.json`。
+本轮自己遵守这条：§7.316 里出现的每个数字都注明是「本机实测」还是「引用」，且不把
+worker 的自报数字写进账本（见 §7.316.G 第 2 条）。
+
+**E3（false）：§7.315.A 与 §7.315.H 引用 `w1/probes/approved_shape_probe.py`。**
+该文件不存在（`dsh_output/105523/w1/probes/` 只有 `a17_toplevel_probe.py`、
+`prelease_same_line_probe.py`、`repro_cli.py`）。那张矩阵的真实来源是
+`tests/test_record_ledger_proposal_binding.py -k non_dict` 在未打补丁树上的 3 failed /
+4 passed，加上 `repro_cli.py` 的独立复现。**引用一个不存在的探针路径，比没有探针更糟**：
+下一个人会照它去找。
+
+**E4（false）：§7.315.F 说「w8 复核了 101251 的 25 条声明 → 21/3/1」。**
+`dsh_output/101251/w8/proposal.json` 里**没有 claims 数组**（那个 lane 是
+`check_release_state --ref` 的实现车道）。21/3/1 这个分解没有归档来源。本轮 §7.316.F 的
+23/7/3 引用的是 `dsh_output/121851/w8/proposal.json` 的 `counts` 字段，**有文件可查**。
+
+**E5（行号错）：§7.315.E5 与 `:25300`（J 表）把 `api_server.py` 的 `_model_vocab_size` 写成
+`:66-67`。** 应为 `:67`（docstring 那句）与 `:87`（`return token_id_upper_bound(vocab_size, tokenizer)`）。
+
+**E6（行号错）：§7.315 把 A17 的读取写成 `check_evidence.py:2111-2113`。** 实为
+`:2110-2111`（读起于 2110，`isinstance` 续行在 2111）。
+
+**E7（措辞歧义）：§7.315.G2 与 `pytest.json` 的「两次运行的合计都是 4556 条」。**
+「合计」可被读成求和（9111）。准确说法：**两遍各自收集 4556 条**；第一遍
+`1 failed + 4555 passed`，第二遍 `4556 passed`。
+
+**E8（数字缺证据标签）：`pytest.json.flake` 的第一遍
+「`1 failed, 4555 passed in 1081.04s`」没有任何落盘输出**（被 `| tail -5` 截断）。
+应显式加 `first_run_artifact: null` + 一句「散文数字，非测量」。本轮 `pytest.json` 因此
+把「测量」与「引用」分字段写。
+
+**E9（自己打脸）：§7.315.J 的表把 `mini_vllm/server/api_server.py:66-67` 列为「已过期但本轮不动」，
+而同表另一行说 §7.315 新增的 E2 修法是「加了 `run_head`/`final_head` 对」。**
+后半句在 E1 已证伪。J 表的存在本身没问题（它只描述旧行），问题在于**它把一条已被 E1
+证伪的修法当成既成事实写进了「本轮不动」的清单**，读的人会以为那处已是绿的。
+
+#### G. 诚实边界（本轮）
+
+1. **没有跑性能门禁，`perf_index=1.0` 不是测出来的。** 16 条编号性能车道全部关闭，
+   本轮没有构建任何性能变量，`B8 = 78.76 tok/s` 是**复用 v011 的中位数**，不是本轮实测。
+   `accuracy` 未跑（12 条 golden 与本变量无关）。`ver=-`：本轮没有新版本快照。
+2. **worker 的自报数字一律不当账。** 本轮 8 条车道里，w6 的「`PERF_TREND.md:9` 从 8 版变 11 版、
+   其他数值字符零变化」、w2 的「253 → 273 行」、w5 的「17+/1−」都是 worker 自报；
+   它们**只影响优先级排序**，不进 ledger、不进 `no_gate.json`、不进 §7.316 的实测表。
+   §7.316.F/E2 就是这条规则的学费。
+3. **A243 这条新 arm 只覆盖「指针能解引用且自相矛盾」这一种失败。** 它不能证明
+   `timed_path_files` 清单本身是对的（清单仍由作者手写，`grep -rn timed_path_files scripts/*.py`
+   → 0 命中；这是 w8 new_defect，未修）。也不能覆盖「witness 里 `measured: true` 但
+   `perf_index` 却被写成 1.0」这类不一致——那是另一个方向，本轮不动。
+4. **`timed_path_proof.json` 的指针解析是「第一个能 json.load 的候选胜出」。**
+   如果两份候选都存在且内容不同（目前不存在这种目录），静默取第一个。这是**已知的宽松处**，
+   写在这里而不是当成没问题。
+5. **本轮的全量套件只在分支提交上跑一次**（见 §7.316.H 与 K）。若它有 flake，
+   会像 §7.315.G2 一样在 `pytest.json.flake` 里如实记录，不会重跑掩盖。
+6. **§7.316.F 的九处订正来自 w8 的复核，TL 抽查了其中 4 条**（E1 的 `rev-list` 计数、
+   E3 的探针目录、E5 的两个行号、E4 的 claims 缺失），**不是 9 条全抽查**。
+   未抽查的 5 条按 w8 原文记录，标注「未独立复核」。
+
+#### G2. 静默错 token 的根因：`torch.empty` 的 KV cache + `0 * NaN` + 贪心先于有限性检查
+
+§7.206 留下的开放问题（「批量贪心第 4 个 token 出 0、参考 15，差 0.56，
+不能用批噪声解释」）和 §7.315.G2 记录的 `test_batched_requests_match_individual_runs`
+偶发失败，本轮由 w7 查到了机制。**这是至今发现的最高严重度缺陷**：不报错、不告警、
+`finish_reason` 健康、token 静默变成 0。
+
+链条（每一环都有独立测量，不是推理）：
+
+1. `mini_vllm/engine/model_runner.py:271` 用 `torch.empty` 申请 KV cache——**未初始化**，
+   内容继承分配器上一次的字节。
+2. 解码按块 gather、再把尾部 mask 掉（`mini_vllm/layers/attention.py:322-340`）：
+   块内 13 个已写 token、gather 宽度 16，第 13..15 个槽位**从未写过**也被读进 attention。
+3. bool mask 变成 SDPA 的 `masked_fill(-inf)`：被 mask 的 score 是 `-inf`，但被 mask 的
+   **value** 乘的 softmax 权重恰好是 `0.0`，于是 `0 * NaN = NaN`——**一个非有限 lane
+   就能把整行 attention 输出（以及经残差 + layernorm 的所有 logit）打成 NaN**。
+   有限垃圾（如 `1e9`）是惰性的，**实测无害**。
+4. 贪心采样在任何有限性处理之前就短路到 `logits.argmax`（`mini_vllm/sampling/sampler.py:145-146`；
+   `:154-200` 的加固只覆盖非贪心路径）。`argmax(all-NaN) = 0` → **发出 token 0**。
+
+**为什么 prompt 0 的最后一个 token**：解码第 3 步是 prompt 0 第一次拿到第 4 个块
+（block table `[0,1,2,9]`），该块只有 slot 0 被写，slot 1..3 是整个 4-token 生成里
+唯一可达的「从未写过」lane。prompt 1（8 token，正好 2 块）与 prompt 2（16 token，正好 4 块）
+在这一步没有空档，所以记录的失败里它们的 token 是对的。
+
+**为什么罕见**：128 KiB 的 KV cache 请求正好压在 glibc 初始 `M_MMAP_THRESHOLD`（128 KiB）上，
+新进程里走 mmap、**零填充**，所以 `0/45` 次裸引擎构建、`0/5563` 次裸执行从未出事。
+长寿命的 4556 条测试进程会动态抬高该阈值（glibc 在释放 mmap 块时抬），此后同类请求走 brk 堆、
+继承前序测试留下的内容；**释放过含 NaN/inf 的同尺寸块后，继承几乎必然**（p9：20/20 立即复用即非有限）。
+把分配器「预热」后，失败率变成 **6/70 = 8.6%**。
+
+**端到端证据（未改引擎代码）**：只在 prompt 0 从未写过的块尾放 NaN，复现出与记录**逐位相同**的
+`[[15,50,21,0],[20,38,5,3],[60,34,53,80]]` vs 参考 `[[15,0,0,0],[20,0,0,0],[60,34,53,80]]`；
+把 k/v 在 SDPA 前洗干净则与参考完全一致。
+
+**本轮不改它**，两个理由：(a) `torch.zeros` 或有限性守卫都**在计时路径上**，必须单独一轮带
+性能门禁；(b) 修法有两条路（初始化 vs 在 `sampler` 里对非有限 logits 抛错），
+后者是 fail-loud 但会改变行为契约，需要一轮自己讨论。**它是 §7.316.E 的第 0 项。**
+
+#### H. 产物与日志路径
+
+| 文件 | 作用 |
+|---|---|
+| `benchmarks/results/gates/121851/{proposals,proposals_decision}.json` | 8 条提案 + TL 裁决（1 approved / 5 deferred / 2 recorded） |
+| `benchmarks/results/gates/121851/no_gate.json` | 本轮 no-gate 记录（18 个 changed_files = 9 authored + 9 publish 重生成） |
+| `benchmarks/results/gates/121851/timed_path_proof.json` | 计时路径自证（本轮改动是构建期工具，`mini_vllm/` 零改动） |
+| `benchmarks/results/gates/121851/pytest.json` | 全量套件实测（数字由数据提交写入，见 §7.316.K） |
+| `benchmarks/ledger/121851.json` | 账本行（append-only） |
+| `tests/test_check_evidence_no_gate_proof_intersection.py` | 5 例，红先绿后 |
+| `dsh_output/121851/w1/a243_w1.diff` | 补丁本体（+29/−0） |
+| `dsh_output/121851/w2` … `w6` | 五条 deferred 车道的完整提案 |
+| `dsh_output/121851/w7/proposal.json` | §7.316.G2 的完整试验矩阵（含 6/70、0/5563、p9 的 20/20） |
+| `dsh_output/121851/w8/proposal.json` | 对 105523 的 33 条复核 + 9 条 errata + 8 条 new_defect |
+| `/tmp/121851_pytest_run1.log` | 全量套件的**完整**输出（不截断，见 §7.316.I 第 1 条） |
+
+#### I. 三条教训
+
+1. **全量 pytest 的输出必须落盘，绝不接 `| tail`。** §7.315 已经因为 `| tail -5` 丢掉了
+   唯一一次失败的 traceback，那一轮的 `flake` 至今只有散文。本轮起固定
+   `> /tmp/121851_pytest_run1.log 2>&1`，先看 exit code，再看文件。
+2. **「加了一个字段」不等于「修了一个机制」。** §7.315 加了 `run_head`/`final_head` 两个字段，
+   并在 note 里**声称**两者与发布树是同一个 commit——于是同一个错误从「没记 SHA」变成
+   「记了一个假的相等」。机制级的修法是**机械导出 + 不可达就拒绝发布**（§7.316.E 第 1 项），
+   而不是再手写一个字段。本轮因此连发布方法都改了（§7.316.K）。
+3. **worker 的数字在进账本之前必须自己量。** 「54 files, 360 passed in 30.60s」从 runbook
+   一路传进 ledger 与 `no_gate.json`，而它既没有命令、也没有日志，实际复算差得很远
+   （35 files / 276 passed）。审计车道的价值不在它夸的那几句，而在它敢说「这条我没找到证据」。
+
+#### J. 已过期但本轮不动的行
+
+删除 0 行（`docs/CYCLE_RUNBOOK.md` 只追加）。下列旧描述现在指向已变化的代码或已证伪的说法：
+
+| 位置 | 现在说的 | 实际 |
+|---|---|---|
+| `§7.315.J` 的第三行 | 101251 的全量跑在「已发布的 HEAD `1c18e240`」 | `1c18e240` 已被 amend、无 ref 可达（§7.315.F/E2）；**同一形状在 105523 又发生一次**（§7.316.F/E1） |
+| `§7.315.G` 的「54 files / 360 passed」 | 8 条车道测试的一次实测 | 复算为 35 files / 276 passed（34 文件子集），原命令无归档（§7.316.F/E2） |
+| `§7.315.A` / `§7.315.H` 的 `w1/probes/approved_shape_probe.py` | 探针路径 | **文件不存在**（§7.316.F/E3） |
+| `§7.315.F` 的「w8 复核 101251 的 25 条 → 21/3/1」 | 审计分解 | `dsh_output/101251/w8/proposal.json` 无 claims 数组（§7.316.F/E4） |
+| `§7.315.E` 表里的「A243 解引用 witness」（第一顺位） | 下一轮修 | **本轮已修**（+29 行，5 例） |
+| `§7.315.E` 表的其余五项 | 下一轮队列 | 未动，仍按 §7.316.E 的 1–6 排队（其中 w2/w3/w4/w5/w6 本轮已重新提交、**未批准**） |
+| `§7.206` 的「批量贪心出 0、无法用批噪声解释」 | 开放问题 | **机制已查明**（§7.316.G2），代码未修 |
+| `gates/105523/pytest.json` 的 `flake` 段 | 「仍然没有解释」 | 现象已可解释为 §7.316.G2 的静默 NaN → token 0；**那一遍的具体脏 tensor 未被观测**，仍是推断 |
+| `mini_vllm/server/api_server.py:66-67` | `_model_vocab_size` 的位置 | `:67` 与 `:87`（§7.316.F/E5） |
+| `gates/105523/pytest.json` 的 `head`/`run_head`/`final_head` | 三者相等、与发布树同一 commit | `6c852764` 不可达，`final_head` 应为 `da6ea78f`（§7.316.F/E1） |
+
+#### K. 发布方法的改变：不再 amend，改成「分支上跑 → 合入 → 数据提交」
+
+§7.316.F/E1 的根因是发布流程本身：先 `--amend` 把套件数字塞进合并提交，再 force-push，
+于是**运行时的那个 SHA 必然被改掉**。改法的核心是让「跑过测试的 commit」成为**祖先**而不是
+被改写的对象：
+
+1. **B1**：分支提交，只含代码修复 + 测试 + 本节。**在这个 commit 上跑全量套件**
+   （`/tmp/121851_pytest_run1.log`）——B1 是之后的合并提交的祖先，永远可达。
+2. **B2**：数据提交，写入 `pytest.json` / `no_gate.json` / `ledger` / 本节 H 小节，
+   全部引用 `run_head = B1`。B2 相对 B1 只改数据文件，`git diff --name-only B1 B2` 可逐个核对。
+3. **合入**：`git merge --no-ff B2` 到 `prerelease` 得 M1，`tree(M1) == tree(B2)`
+   （可核对：`git diff --name-only B2 M1` 为空），再 `prelease_publish.py --run-id 121851`
+   重生成 9 个发布产物。
+4. **M2**：把「实际发布提交是 M1、`tree(B2)==tree(M1)` 已核对、以及 publish 重生成的 9 个
+   文件」写回 `pytest.json`/`no_gate.json`，作为 M1 的**子提交**（只改数据文件）。
+   `final_head = M1` 因此是可解析的**父提交**，而不是一个被 amend 掉的孤儿。
+
+代价是多一个数据提交；收益是 artifact 里每一个 SHA 都能被 `git rev-list` 找到，
+并且「跑的是哪棵树 / 发布的是哪棵树 / 两者差在哪」三件事各自可复算。
+下一轮把第 1 项（机械导出 + 不可达即 ERROR）做掉之后，这条流程应当由脚本强制，
+而不是靠本节的手工约定。
+
+#### L. 本轮实测（数据提交补记；本节由紧随 B1 的数据提交写入）
+
+| 项 | 值 | 怎么得到的 |
+|---|---|---|
+| 全量套件 | **4561 passed, 1 warning in 1081.02s (0:18:01)**, exit 0 | `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /tmp/121851_pytest_run1.log 2>&1`，跑在分支提交 `5ba25f87` 上；`4561 = 4556 + 5`（本轮新增 5 例） |
+| 唯一 warning | `StarletteDeprecationWarning`（fastapi/testclient 用 httpx） | 既有 warning，非本轮引入 |
+| `check_evidence.py` | ERRORS **0** / WARNINGS **439** / PASS | 分支上，补丁前后同一个 439（§7.316.C） |
+| `check_release_state.py` | `"problems": []` | 分支上 |
+| 账本行 | `benchmarks/ledger/121851.json`，`created_at 2026-12-11T13:36:16+0800`，`kind no_gate`，`decision rejected`，`G1_tests true` | `record_ledger.py --comparison gates/121851/no_gate.json` |
+| 105523 的 flake 是否复现 | **没有复现** | 本轮只跑一遍且不重跑掩盖；根因见 §7.316.G2（代码未修） |
+
+**一条过程记录（不是缺陷，但要说清）**：本节刚追加、而 `benchmarks/results/gates/121851/` 还没落盘的那十几分钟里，
+`check_evidence.py` 的 WARNINGS 从 439 变成 **440**——多出来的那条是 `A114-doc-gate-id`：
+「`CYCLE_RUNBOOK.md` 指向 `gates/121851/`，但归档里没有这个目录」。等数据提交把门禁目录写进去后，
+它自己消失（回到 439）。记在这里是因为：**同一棵树在不同时刻会有不同的 advisory 数**，
+引用「439」时必须同时说明当时目录是否已落盘，否则这个数就变成了 D02 那类不可复算的数字。
+
+**发布提交的 SHA 与树关系**（§7.316.K 的第 3、4 步）：由 M2 数据提交写入
+`gates/121851/pytest.json` 的 `published` 字段（`run_head = 5ba25f87`、发布提交 = M1、
+`tree(B2) == tree(M1)` 的核对输出）。**本节不预先声称相等**——那正是 §7.316.F/E1 的错误。

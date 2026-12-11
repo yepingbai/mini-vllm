@@ -1,0 +1,49 @@
+{
+ "approved": {
+  "id": "121851-a243-timed-path-witness",
+  "lane": "w1",
+  "title": "A243 打开它引用的 timed_path_proof witness：no_gate 行不能与自己的许可证矛盾",
+  "one_variable": "scripts/check_evidence.py +29/−0（check_no_gate_parity 内，parity 行计数之后）",
+  "reason": "§7.315.E 表头与 gates/105523/no_gate.json 的 note 都写明「A243 不解引用 witness」是下一轮第一顺位；红先绿后（2 failed/3 passed → 5 passed），1110 个历史门禁目录上零误报（ERRORS 0 / WARNINGS 439 前后一致），单文件、不动计时路径、不动 mini_vllm/。"
+ },
+ "filed": 8,
+ "record": {
+  "id": "121851-kvcache-nan-silent-token",
+  "lane": "w7",
+  "why": "最高严重度的发现（静默错 token，8.6% 可复现），但修法在计时路径上，必须单独一轮带性能门禁；本轮只记录根因与试验矩阵。"
+ },
+ "approved_count": 1,
+ "deferred": [
+  {
+   "id": "121851-release-state-ref-bundle",
+   "lane": "w2",
+   "rank": 4
+  },
+  {
+   "id": "121851-prelease-approved-read-guard",
+   "lane": "w3",
+   "rank": 2
+  },
+  {
+   "id": "121851-a17-a19-toplevel-guards",
+   "lane": "w4",
+   "rank": 3
+  },
+  {
+   "id": "121851-config-clamp-warning",
+   "lane": "w5",
+   "rank": 5
+  },
+  {
+   "id": "121851-perf-trend-chain-derived",
+   "lane": "w6",
+   "rank": 6
+  }
+ ],
+ "refuted": [],
+ "recorded": [
+  "121851-kvcache-nan-silent-token",
+  "121851-audit-105523"
+ ],
+ "note_extra": "下一轮队列（§7.316.E 的完整版）：1) 运行树 SHA 机械导出 + 不可达即 ERROR（w8 提，本轮未做）；2) w3；3) w4（A17+A19 要一起）；4) w2；5) w5（第 5 次）；6) w6（第 5 次）；0) KV cache 零初始化/有限性守卫（必须带性能门禁，不占 release-safety 车道位）。"
+}
