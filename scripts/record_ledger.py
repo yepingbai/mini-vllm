@@ -348,6 +348,41 @@ def citation_identity_mismatch(comparison, comparison_path, run_id):
     return None
 
 
+def load_comparison(path):
+    """Read the comparison this row will copy verbatim, or refuse in one line.
+
+    ``main`` used to call ``json.loads(Path(args.comparison).read_text())``
+    directly, so the last step before a row is written was the only unguarded
+    parse in the writer: a truncated comparison exited 1 with a 16-line
+    traceback that never named the file, and a comparison whose top level was a
+    list exited 1 with ``AttributeError: 'list' object has no attribute 'get'``
+    from ``accuracy_identity_mismatches`` (:216), because only
+    ``citation_identity_mismatch`` type-checked its argument.  The row itself is
+    append-only, so the refusal has to be legible *before* anything is written:
+    both readers (``check_evidence``/A10, ``prelease_publish``) can only report
+    a malformed artifact after the fact, and neither can name the argument the
+    caller actually passed.
+
+    Only the two shapes that make the comparison unusable are refused here: an
+    unreadable or unparseable file, and a top level that is not a JSON object.
+    A parseable object with missing or wrong-typed fields is *not* this
+    function's business -- the identity checks above and the G0-G6 gates below
+    each answer for one field, and rejecting them here would duplicate rules the
+    archive already relies on.
+    """
+    comparison_path = Path(path)
+    try:
+        payload = json.loads(comparison_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit(
+            f"error: cannot read comparison {comparison_path.resolve()}: {exc}")
+    if not isinstance(payload, dict):
+        raise SystemExit(
+            f"error: comparison {comparison_path.resolve()} is "
+            f"{type(payload).__name__}, not a JSON object")
+    return payload
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--comparison", required=True)
@@ -364,7 +399,7 @@ def main() -> None:
     parser.add_argument("--notes", default="")
     args = parser.parse_args()
 
-    comparison = json.loads(Path(args.comparison).read_text())
+    comparison = load_comparison(args.comparison)
     citation_mismatch = citation_identity_mismatch(
         comparison, Path(args.comparison), args.run_id)
     if citation_mismatch:
