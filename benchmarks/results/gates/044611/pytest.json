@@ -26,5 +26,13 @@
   ],
   "result": "51 passed in 2.23s（DOC_EXIT=0，doc_tests.log）",
   "when": "§7.337 追加进 docs/CYCLE_RUNBOOK.md 之后"
+ },
+ "published": {
+  "final_head": "63071754203289e9c9f6b223bf23525eef5d9fe1",
+  "final_tree": "d71f02b04b566115faab8774172aa728043b2445",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
  }
 }
