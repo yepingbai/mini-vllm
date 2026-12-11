@@ -391,6 +391,25 @@ def create_app(
 
     @app.post("/v1/detokenize")
     async def detokenize(body: DetokenizeRequest):
+        # ``tokenizer.decode`` is not a validator: a negative or >2**32 id
+        # raises a bare ``OverflowError`` from the C tokenizer, and an id in the
+        # table/tokenizer gap silently decodes to ''.  Both are client mistakes,
+        # so apply the same vocabulary bound the prompt path already enforces
+        # instead of letting the first one surface as an untyped 500.
+        if body.tokens:
+            vocab_size = _model_vocab_size(engine)
+            if vocab_size is None:
+                return error_response(
+                    500,
+                    "cannot validate token ids: the model vocabulary size is unavailable",
+                    type_="server_error",
+                )
+            bad_id = _first_invalid_token_id(body.tokens, vocab_size)
+            if bad_id is not None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"token id {bad_id} is outside the model vocabulary [0, {vocab_size})",
+                )
         return {"text": tokenizer.decode(body.tokens, skip_special_tokens=body.skip_special_tokens)}
 
     # -------------------------------------------------------------- completions

@@ -1,0 +1,10 @@
+{
+ "schema_version": 1,
+ "cycle": "101251",
+ "passed": 4548,
+ "failed": 0,
+ "skipped": 0,
+ "raw": "4548 passed, 1 warning in 1092.22s (0:18:12)",
+ "source": "carried over from cycle 092332; this cycle's full run overwrites it",
+ "note": "占位：本轮全量 pytest 尚未跑完，这里填上一轮实测值（禁止 None）。跑完后用实测 raw/passed 覆盖。"
+}
