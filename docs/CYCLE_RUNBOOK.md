@@ -25543,3 +25543,24 @@ worker 的自报数字写进账本（见 §7.316.G 第 2 条）。
 并且「跑的是哪棵树 / 发布的是哪棵树 / 两者差在哪」三件事各自可复算。
 下一轮把第 1 项（机械导出 + 不可达即 ERROR）做掉之后，这条流程应当由脚本强制，
 而不是靠本节的手工约定。
+
+#### L. 本轮实测（数据提交补记；本节由紧随 B1 的数据提交写入）
+
+| 项 | 值 | 怎么得到的 |
+|---|---|---|
+| 全量套件 | **4561 passed, 1 warning in 1081.02s (0:18:01)**, exit 0 | `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /tmp/121851_pytest_run1.log 2>&1`，跑在分支提交 `5ba25f87` 上；`4561 = 4556 + 5`（本轮新增 5 例） |
+| 唯一 warning | `StarletteDeprecationWarning`（fastapi/testclient 用 httpx） | 既有 warning，非本轮引入 |
+| `check_evidence.py` | ERRORS **0** / WARNINGS **439** / PASS | 分支上，补丁前后同一个 439（§7.316.C） |
+| `check_release_state.py` | `"problems": []` | 分支上 |
+| 账本行 | `benchmarks/ledger/121851.json`，`created_at 2026-12-11T13:36:16+0800`，`kind no_gate`，`decision rejected`，`G1_tests true` | `record_ledger.py --comparison gates/121851/no_gate.json` |
+| 105523 的 flake 是否复现 | **没有复现** | 本轮只跑一遍且不重跑掩盖；根因见 §7.316.G2（代码未修） |
+
+**一条过程记录（不是缺陷，但要说清）**：本节刚追加、而 `benchmarks/results/gates/121851/` 还没落盘的那十几分钟里，
+`check_evidence.py` 的 WARNINGS 从 439 变成 **440**——多出来的那条是 `A114-doc-gate-id`：
+「`CYCLE_RUNBOOK.md` 指向 `gates/121851/`，但归档里没有这个目录」。等数据提交把门禁目录写进去后，
+它自己消失（回到 439）。记在这里是因为：**同一棵树在不同时刻会有不同的 advisory 数**，
+引用「439」时必须同时说明当时目录是否已落盘，否则这个数就变成了 D02 那类不可复算的数字。
+
+**发布提交的 SHA 与树关系**（§7.316.K 的第 3、4 步）：由 M2 数据提交写入
+`gates/121851/pytest.json` 的 `published` 字段（`run_head = 5ba25f87`、发布提交 = M1、
+`tree(B2) == tree(M1)` 的核对输出）。**本节不预先声称相等**——那正是 §7.316.F/E1 的错误。

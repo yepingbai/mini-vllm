@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "121851",
+  "created_at": "2026-12-11T13:36:16+0800",
+  "branch": "bench-dev-improved-121851-agent1",
+  "proposal_id": "121851-a243-timed-path-witness",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:121851-a243-timed-path-witness",
+  "tl_signoff": "SIGNED:121851",
+  "decision": "rejected",
+  "reason": "no perf lane is open; release-safety record",
+  "notes": "no_gate。批准 w1（A243 解引用 timed_path_proof witness，+29/−0），1110 个历史门禁目录零误报（ERRORS 0 / WARNINGS 439 补丁前后一致），5 例红先绿后（未打补丁 2 failed/3 passed → 5 passed，四个 no-gate 模块 45 passed）。全量套件在分支提交 5ba25f87 上跑一遍：4561 passed, 1 warning in 1081.02s（exit 0），完整日志 /tmp/121851_pytest_run1.log（不再 |tail），4561 = 上一轮 4556 + 本轮新增 5 例。记录两条不产出代码的车道：w7 查明静默错 token 根因（torch.empty KV cache + 被 mask 的 0*NaN + 贪心先于有限性检查；预热分配器后 6/70=8.6% 复现；代码未修，修法在计时路径上）；w8 复核 105523 的 33 条声明（23/7/3）+ 9 条 errata，其中 E1（被测 SHA 6c852764 无 ref 可达却声称与发布树同一 commit）改变本轮发布方法：分支上跑 → 合入 → 数据提交，不再 amend，故 run_head=5ba25f87 是发布提交的祖先。perf_index=1.0 未测（16 条车道全关），B8 复用 v011 78.76，acc 未跑，ver=-。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/121851/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}
