@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "cycle": "134302",
+  "passed": 4591,
+  "failed": 0,
+  "skipped": 0,
+  "raw": "4591 passed, 1 warning in 1108.23s (0:18:28)",
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/134302/suite/pytest_full.log 2>&1  （不传 --timeout；该 pytest 不支持，传了会 exit 4；也绝不接 `| tail`，§7.316.I 第 1 条）",
+  "head": "b78167b0b5c7b050f420153920cf8726f33cff88",
+  "run_head": "b78167b0b5c7b050f420153920cf8726f33cff88",
+  "note": "实测（本轮唯一一遍全量，在分支提交 B1 上跑）：末行 `EXIT=0`。`run_head` = 跑测试时的那棵树 = B1 = `b78167b0b5c7b050f420153920cf8726f33cff88`，它是**之后的发布提交的祖先**，所以 `git rev-list` 找得到它。**本轮起这个字段不再只靠手写**：`prelease_publish.py` 的新步 0g 会在发布时把 `published` 块从 HEAD 盖上去，步 0f 会拒绝任何写着无 ref 可达 SHA 的记录（§7.317.C）。注意：该表与发布树之间的差异**只应是数据文件**，具体列在 `published.diff_run_head_to_published` 里（由 M2 数据提交写入，不在这里预先声称）。相对上一轮 4561 条的变化全部来自本轮新增的 30 例（`tests/test_check_evidence_run_tree_sha.py` 与 `tests/test_prelease_publish_run_tree.py`）。",
+  "flake": {
+    "runs_this_cycle": 1,
+    "result": "green",
+    "why_one_run": "本轮只跑一遍，且不重跑掩盖：若它红了，`failed` 会如实是 (非 0) 并附完整日志路径。",
+    "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_runs` 在 105523 的第一遍里红过一次（1 failed / 4555 passed / 1081.04s）；105523 之后未再复现。根因候选见 §7.316.G2，但本轮 w7 已把它的适用条件收窄（真实 1.75 GiB 池下 `torch.empty` 事实上是零），代码未修。"
+  }
+}

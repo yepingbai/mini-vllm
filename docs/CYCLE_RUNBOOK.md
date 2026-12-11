@@ -25646,13 +25646,13 @@ witness 解引用从 parity 分支里提出来」的建议 —— 那是**本轮
 **+2 是这条补丁唯一改变的 advisory 数**，且**必须这样引用**：441 只在「补丁已打、数据目录尚未落盘」
 这个时刻成立，B2 之后是否变化取决于新门禁目录里有没有不可锚定的字段（本轮写的是可锚定的）。
 
-#### F. 本轮 8 条车道的台账（批准 1 / deferred 5 / recorded 2）
+#### F. 本轮 8 条车道的台账（批准 1 / deferred 6 / recorded 1）
 
 | 车道 | 判决 | 一行结论 |
 |---|---|---|
 | **w1 运行树 SHA** | **approved** | 见 §C–E。队首第 1 位，本轮唯一变量 |
 | w2 `prelease_publish.py:449` `approved` 非 dict | deferred | +2/−1，与 `record_ledger.py:302-303` 逐字同形；**红 `5 failed, 6 passed in 0.44s`（`AttributeError` @ `:449`）/ 绿 `11 passed in 0.31s`**；`--check` 与 `check_evidence` 输出 diff 为空。失败面比任务书更宽：`archive_proposal_mismatches()` 在 `main():822` **无条件**调用同一函数，所以归档里任意一条非 dict `approved` 会打死**不带 `--run-id` 的裸 `--check`**（已复现）。修后语义是「不声明任何 id」而**不是**「拒绝发布」——畸形裸字符串批准从此静默放行（修前更糟：跑都跑不完），登记为 residual risk |
-| w3 A17+A19 顶层非 dict | recorded | **未在时限内落盘 `proposal.json`**：`w3/evidence/` 里有 pre/post 日志与 `one_variable.diff`，但没有成文的提案，本轮不批准、不引用它的任何数字 |
+| w3 A17+A19 顶层非 dict | deferred | +4/−0，2 hunk（`if not isinstance(decision, dict): continue` ×2，与同文件 A18 逐字同形）。**提案在时限后（14:25）才落盘**，逐字登记为 deferred：本轮不批准、不引用它的任何数字。实测：非对象 `proposals_decision.json` 下未打补丁 find 集与 `{}` 版完全相同（A17 fixture 1431、A19 fixture 1328）但**整次扫描在打印前 abort**；打补丁后真实仓库 pre/post 输出 md5 同为 `2352bc91…`、归档副本前后同为 `ERRORS 0 / WARNINGS 1324`；计数器如实少算 1（非对象连 legacy 记录都不是）|
 | w4 `check_release_state --ref` 侧 bundle | deferred | +26/−0，2 hunk，`bundles` 只从工作树取（`:184-187`），`--ref` 只被问了文件名与计数（`:189-190`）；红 `3 failed, 1 passed in 1.37s` / 绿 `4 passed in 0.81s`；`--ref synth-no-v011` 未打补丁 exit 0 + `problems: []`、打补丁 exit 1 |
 | w5 `config.py` 三处静默改写要 WARNING | deferred（第 5 次） | +29/−2，189→216 行，新测试 128 行 9 例，红 `5 failed, 4 passed` / 绿 `9 passed`；**默认路径 stdout/stderr 逐字节不变（0 B）** |
 | w6 `PERF_TREND.md:9` 冻结「8 版」 | deferred（第 5 次） | 256 行 / 5 文件 / 9 hunk。实测 HEAD 上 `PERF_TREND.md:10` 已是 `11 / 1146`（任务书写 1145，是上一轮数字）。修法是 `CHAIN_NOTE` 模板化 + `chain_note(len(accepted))` + manifest 记 `chain_versions`；**字节级自证：557587 → 557588，公共前缀 391 B + 公共后缀 557195 B = 557586 = 原长−1**，全文件只差一个字节（`'8'`→`'11'`）；端点字面量 `2.01× / 1.90–2.11 / 204001` 一字未动。它在自己的树上跑出的全量是 **`4568 passed, 1190.77s`**（不是本轮的树，不能写进本轮账本） |
@@ -25701,7 +25701,7 @@ witness 解引用从 parity 分支里提出来」的建议 —— 那是**本轮
 #### I. 路径
 
 - 提案：`/data/home/lucasbai/dsh_output/134302/w{1..8}/proposal.json`
-  （w3 缺失，已在 §F 说明）；w1 的补丁 `w1/sha_arm.diff`、`w1/tests.diff`；
+  （8/8 全部存在；w3 的在时限后 14:25 才落盘，已在 §F 说明）；w1 的补丁 `w1/sha_arm.diff`、`w1/tests.diff`；
 - TL 实测日志：`/data/home/lucasbai/dsh_output/134302/tl_check_evidence_patched.log`、
   `tl_release_state_patched.log`、`tl_prelease_check_patched.log`；
 - 新测试：`tests/test_check_evidence_run_tree_sha.py`、`tests/test_prelease_publish_run_tree.py`；
@@ -25733,3 +25733,36 @@ witness 解引用从 parity 分支里提出来」的建议 —— 那是**本轮
 | 5 | `config.py` 三处静默改写要 WARNING（w5） | 第 5 次；默认路径逐字节不变已证 |
 | 6 | `PERF_TREND.md:9` 冻结「8 版」（w6） | 第 5 次；同页 `:10` 已是 `11 / 1146` |
 | **0（正确性，不占 release-safety 车道位）** | KV cache 零初始化 / 非有限值守卫（w7） | 改计时路径，必须单独一轮带性能门禁。w7 本轮把三个候选的门禁可见性算清楚了：只有 fail-loud 可见 |
+
+#### L. 本轮实测（数据提交补记；本节由紧随 B1 的数据提交写入）
+
+| 项 | 值 | 怎么得到的 |
+|---|---|---|
+| 全量套件 | **4591 passed, 1 warning in 1108.23s (0:18:28)**, exit 0 | `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > …/suite/pytest_full.log 2>&1`，跑在分支提交 `b78167b0` 上；`4591 = 4561 + 30`（本轮新增 30 例）|
+| 唯一 warning | `StarletteDeprecationWarning`（fastapi/testclient 用 httpx）| 既有 warning，非本轮引入 |
+| 墙钟可比性 | **不可比**：1108.23s vs 基线 1081.02s（+2.5%）| 这一轮机器上有别的会话在跑服务与探针（load ≈ 5.9），中途还杀掉两条 worker 自己起的全量套件（pid 165466/165452，它们把权威那次拖慢到 2.2×）。这个差额记在环境上，不记在代码上 |
+| `check_evidence.py`（补丁后、数据文件落盘前）| ERRORS **0** / WARNINGS **442** / PASS | 运行树 SHA 扫描行：`4 record(s) naming a run-tree commit, 11 claim(s) read, 7 anchored to a ref, 0 unanchored (ERROR), 4 unanchored (advisory)` |
+| `check_evidence.py`（门禁目录 + 账本落盘、9 个发布产物尚未重生成）| ERRORS **13** / WARNINGS **446** | 见下段。**这 13 条全部是「投影落后一行」，由 `prelease_publish.py` 重新生成产物清掉，不是靠手改** |
+| 账本行 | `benchmarks/ledger/134302.json`，`created_at 2026-12-11T14:44:10+0800`，`kind no_gate`，`decision rejected`，`G1_tests true` | `record_ledger.py --comparison gates/134302/no_gate.json` |
+| 真实门禁 | **没跑**（无性能车道）| `mini_vllm/` 零改动；`perf_index` 固定 1.0，B8 78.76 → 78.76 |
+
+**那 13 条 ERROR 的形状（写下来是为了下一轮不要被它吓到）**：账本从 1146 行变成 1147 行、
+`benchmarks/results/dashboard/` 与 `gate_registry.json` 还是上一轮的投影，于是
+
+- `A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37` 逐字都是「board prints 1146 / 1147，
+  the ledger implies 1147」这一件事的 11 个面（汇总数、live-cycles 载荷、索引、headline KPI、
+  热力轴、逐行表、区间格、CV/理由格、时间轴、热力判决点）；
+- `A44/A45` 是 `gate_registry.json` 的摘要 sha 与缺行（`1 ledger row(s) are missing: 134302`）；
+- 同因的还有 3 条 `A91-dashboard-tally-drift` WARN。
+
+**它们只能由 `prelease_publish.py --run-id 134302` 清掉**：那个脚本一次性重写 9 个产物
+（`GATE_REGISTRY.md`、`PERF_TREND.md`、`dashboard/{dashboard.json,index.html,ledger-index.json,live-cycles-data.js,live.html}`、
+`figs/perf_trend.svg`、`gate_registry.json`）。所以本轮 `check_evidence` 的权威数字是**发布之后**那一次，
+本节不预先声称。
+
+**发布提交的 SHA 与树关系**：本轮起由 `prelease_publish.py` 的 **0g** 在发布时用 git 盖章写
+`gates/134302/pytest.json` 的 `published` 块（`contract: run-tree-sha/1`、`final_head`、
+`final_tree`、`refs_containing`），手写的 `head`/`run_head` 仍是 B1 `b78167b0`。
+`final_head` 是**这次发布所在的那个提交**（M1 合并提交），M2 是它的子提交且只带数据产物——
+两者的差额不再靠一句「只改 2 个文件」来自证，因为 121851 的 `published.this_commit_M2` 正是这么写错的
+（§7.317.G3）。**本节不预先声称 `tree(M2)` 与 `final_tree` 相等**。
