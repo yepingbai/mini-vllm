@@ -29828,3 +29828,60 @@ B2（文档+产物+台账）→ M1（`git merge --no-ff` 进 `prerelease`）→
    先做 taskset 下的 SMT 研究（该 cpuset 只有 4 个物理核，见 `CLOSED_DOORS.md:192`）。
 7. **A314 定位 WARN（lane6）** —— WARN-vs-ERROR 已按证据定案（WARN），真实档案上 diff=0；
    它今天不改变任何输出，所以只在「同时改别的检查器规则」的轮次里搭车。
+
+### L. 落地记录与发布链（M2 之后写，数字全部来自本轮命令输出）
+
+本节在 B2 之后追加，所以 M1/M2 的 sha 可以写进来；M3（本节自身）的 sha 不可自引用，
+由下一轮的 `gates/020039/pytest.json:published.final_head` 与 `git log` 复核。
+
+**L1. 链条（base → B1 → 套件 → B2 → M1 → M2 → M3）。**
+
+| 提交 | sha | 时钟（+0800） | 内容 |
+| --- | --- | --- | --- |
+| base（prerelease） | `90293468d71e44880c94f6bfafe3e8d46d19e70d` | — | cycle `005918` 的 M3 |
+| B1 | `202e82e637abff38f12267e52096f5f13664b2fe` | `02:09:46` | 2 文件 `+179/−1`：`scripts/record_ledger.py`（`+36/−1`，新增 `load_comparison()`）、`tests/test_record_ledger_comparison_guard.py`（新，143 行） |
+| 全量套件（干净 B1 树上跑） | **4669 passed, 1 warning in 1118.64 s (0:18:38)**，`FULL_SUITE_EXIT=0` | `02:09:54` → `02:28:33` | 日志 `dsh_output/020039/pytest_full.log`；**不传 `--timeout`**、`env -u MINI_VLLM_PREFILL_THREADS`、不接 `\| tail`，退出码写进日志本身 |
+| 文档测试（6 个读 runbook 的文件，在最终文档状态上重跑） | **51 passed, 0.74 s**，`DOC_EXIT=0` | `02:28:59` | 日志 `dsh_output/020039/doc_tests.log`；标记同样写在日志里（漏写会让 `gen_artifacts.py` 断言失败） |
+| B2 | `83ac988950ba46c51d9cda35bdb5a1f09e9694c5` | `02:30:47` | 7 文件 `+622`：§7.333 A–K（+185）、`gates/020039/` 五份产物、`benchmarks/ledger/020039.json`（2476 B） |
+| M1 | `9ec35450a1ea063c49c86439fe4dcca31f4755bb`（tree `a7aad17cb1d64d4e3aad59ed431d3218dbce7e4a`） | `02:30:55` | `git merge --no-ff` 进 `prerelease`，9 文件 `+801/−1` = B1 ∪ B2 |
+| M2 | `208875122f9301eba514812bae1241226b625928` | `02:31:31` | `prelease_publish.py --run-id 020039` 重生成的 10 份产物，`changed: M×10`（含 `gates/020039/pytest.json` 的 `published` 段） |
+| M3 | 本节（追加 L 段） | — | 只改文档，不碰产物、不碰台账 |
+
+推送：`git push origin prerelease`（`90293468..20887512`）+ `git branch -f bench-dev-improved-020039-agent1 HEAD`
++ `git push -f origin bench-dev-improved-020039-agent1`（新分支）。推送后 `git fetch` 复核：
+`HEAD == origin/prerelease == origin/bench-dev-improved-020039-agent1 == 208875122f9301eba514812bae1241226b625928`，
+不一致 0 处。`gates/020039/pytest.json:published.final_head` 记的是 **M1** 的树（`contract: run-tree-sha/1`），
+即「被发布的那棵树」——它不含 M2 的产物提交，这是该字段的定义，不是漏记。
+
+**L2. 登记表读数**（`prelease_publish.py --run-id 020039` 与 `check_release_state.py` 的输出）。
+
+| 读数 | 值 |
+| --- | --- |
+| 登记表行 | `#1163 020039 · rejected · 12-12`，`perf_index` 未评估 / `null`（`GATE_REGISTRY.md:1215`） |
+| `ledger_cycles` | 1163 |
+| `accepted` / `versions` / `dashboard_accepted` | 11 / 11 / 11 |
+| `cumulative` | `2.8371683108159402`（**逐位未变**：本轮不产生 perf 数） |
+| `ahead_of_main` | 2149（`main` = `882232ae84d92749c9360b637e74bab96829bd32`，本轮未碰） |
+
+`no_gate` 行按契约 `perf_index=1.0` 参与计数但**没有门禁读数**；B8 那一栏继续是 v011 的 78.76 tok/s，
+趋势图本轮不动。
+
+**L3. 发布后必须成立的三条（本轮全部成立，逐条给命令与读数）。**
+
+(a) `python scripts/check_evidence.py --since 020039` → **0 ERROR / 455 WARN / `RESULT: PASS` / `EV=0`**。
+发布前是 13 ERROR / 459 WARN，差值正好是那 13 条投影漂移（看板 A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37
++ 登记表 A44/A45）——它们是「产物还没重生成」的读数，由 M2 清掉，不是被抑制。
+(b) `python scripts/check_release_state.py` → `ok true`、`problems []`、`ledger_cycles 1163`、`accepted 11`、
+`ahead_of_main 2149`。
+(c) `python scripts/prelease_publish.py --check` → `changed: 无（产物已是最新）`。
+
+**L4. 结论字段（与 §H 一致，不重复声称）。** `decision rejected`、`kind no_gate`、`perf_index 1.0`、
+B8 **78.76 → 78.76**（未重测）、`acc -/12`、`ver -`；**本轮没有开任何性能车道，没有跑门禁。**
+不开门禁的许可来自 `timed_path_proof.json` 的 `timed_path_intersection: []`（只碰 `scripts/` 与 `tests/`，
+二者都不在 `timed_path_files` 上），**不是**「它反正不会变快」。
+
+**L5. 本轮的一处自我更正（写在这里而不是悄悄改掉）。** `dsh_output/020039/b1.json` 最初写的是
+`"guarded_loads": 3`——这个键名会被读成「3 处未守卫」，而它数的是**调用点**。已改为三个键：
+`unguarded_json_loads_remaining: 5`、`record_ledger_loads_total: 3`、`record_ledger_loads_unguarded: 0`。
+同一类问题还有一处：本节草稿把新测试文件写成 190 行，实测 **143 行**（`wc -l`）。
+两个数都已按被测对象重取，正文与产物同步。
