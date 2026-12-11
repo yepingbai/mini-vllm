@@ -1,0 +1,115 @@
+{
+ "run_id": "194332",
+ "cycle": "194332",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-194332-agent1",
+ "base_sha": "9be4f396efd765d8c19a48c5eb9b8367e506e177",
+ "approved": {
+  "id": "194332-w7-test-evidence-anchor",
+  "lane": "w7",
+  "title": "Anchor an accepted row's G1_tests=true to the pytest.json the recorder read it from",
+  "one_variable": "accepted 行的 G1_tests=true 必须能被重放：check_release_state 用写端自己的 tests_passed 重新判读该行 gate_artifact 兄弟目录（无引用则 gates/<run_id>/）里的 pytest.json，重放结果不是 True 就写成 problems。",
+  "verdict": "PATCH_READY",
+  "reason": "本轮唯一变量。TL 亲验：4 条 accepted-true 行（033005/082254/091641/172002）重放全 True，真档案 1153 行 accepted 11 / versions 11 / cumulative 2.8371683108159402 / problems [] 0 回翻；RED 补丁前 4 failed 21 passed、GREEN 25 passed；37 条历史 true-未绑定行一条不修（且都不是 accepted）。",
+  "landed": {
+   "files": [
+    "scripts/check_release_state.py",
+    "tests/test_release_state.py",
+    "tests/test_release_state.py"
+   ],
+   "commit": "5650aad4592891cbe8634c634d9a33d5143d9160"
+  }
+ },
+ "approved_id": "194332-w7-test-evidence-anchor",
+ "tl_signoff": "SIGNED:194332-w7-test-evidence-anchor",
+ "filed": [
+  "194332-w1-approved-shape",
+  "194332-w2-kvpad-finite",
+  "194332-w3-scanner-shape-guards",
+  "194332-w4-greedy-finite",
+  "194332-w5-frozen-errata",
+  "194332-w6-run-tree-contract",
+  "194332-w7-test-evidence-anchor",
+  "194332-w8-absolute-paths"
+ ],
+ "lane_count": 8,
+ "rejected": {
+  "w1": "TL 自数 768 份 proposals_decision.json = dict 455 / null 3 / absent 310 / truthy-non-dict 0，今天暴露 0；补丁自报 +2/−1。留作下一轮最小项（队列第 0）：它的爆炸半径经 archive_proposal_mismatches()（:1216，读于 :1195 任何写之前）覆盖整个归档。",
+  "w2": "驳回前提：w2 自报在真模型上把整个 kv_cache 与 kv_mirror 填 NaN 后，token id 与 logits 与干净池逐位相同（4/4 步全有限）；batch-1 decode 无 mask、只读 [0,ctx_len)。真实缺陷在另一处：attention.py:337-338 的 bool key_mask 降成加性 -inf，NaN + (−inf) = NaN，只在注入 NaN 的 ragged batch 上可复现，且 zeros 修法没有 RED/GREEN 判据。",
+  "w3": "自报 301 个 json.load 站点里 9 处无 isinstance 守卫；/tmp 副本注入 []/42/null → 0 行 RESULT 中止。今天都是 fail-closed（exit 1），补的是可诊断性不是判决；同一份 proposals_decision.json 一轮被读 11536 次（768 个文件），逐点 guard 会出 2–4 条重复 finding，必须先做共享 helper —— 体量超过本轮。",
+  "w4": "驳回前提：base 的 greedy 就是裸 logits.argmax，nan_to_num 只出现在 temperature>0 的退化分支；w4 自报所有修法 1.46–4.0× argmax 成本（nan_to_num 1.5×、masked_fill 2.4–4.0×、isfinite().all() +446 µs/step），而 12/12 精度门禁在有限 logits 上是逐位 no-op，无法为成本背书。",
+  "w5": "真缺陷：三处冻结 README 都写「8 版」，三个机器见证齐全；修法纯新增、零扫描风险，还能清掉 A110 警告。但它不改任何判决，让位给能改判决的 w7。队列第 1。",
+  "w6": "1 个写入端（prelease_publish.py:492 → :582 读回自己写的常量）、0 个判决消费者；自报 /tmp 受控 A/B 下 check_evidence 与 check_release_state 输出逐字节相同 —— bump 是纯装饰。队列第 4。",
+  "w8": "19:58:54 落盘，晚于裁决 12 秒，未参与本轮比较（按迟到登记）。内容可用：257 个斜杠字面量里只有 3 处活外部依赖（tests/test_kv_mirror_budget.py:146 的 config sha256 660db3b7…f27dd、/proc/meminfo、/proc/sys/kernel/pid_max），与 191000-w8 结论一致，留队列第 3。"
+ },
+ "lanes": [
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "w5",
+  "w6",
+  "w7",
+  "w8"
+ ],
+ "filed_clocks": {
+  "w1": "19:46:29",
+  "w2": "19:51:14",
+  "w3": "19:50:44",
+  "w4": "19:50:04",
+  "w5": "19:50:07",
+  "w6": "19:52:59",
+  "w7": "19:48:50",
+  "w8": "19:58:54"
+ },
+ "decision_clock": "19:58:42",
+ "decision_clock_note": "裁决首次写入 19:58:42；随后追加 w8 迟到登记与驳回理由，文件 mtime 变为 19:59:06，所以这里记的是观察到的首次写入时点，不是当前 mtime",
+ "filed_after_decision": {
+  "w8": "19:58:54",
+  "note": "裁决写入于 19:58:42；w8 于 19:58:54 落盘（晚 12 秒），未参与本次裁决，按迟到登记，判决理由不变（本轮只允许一个变量，w7 已采纳）。"
+ },
+ "late_filed": {
+  "w1": "19:46",
+  "w2": "19:51",
+  "w3": "19:50",
+  "w4": "19:50",
+  "w5": "19:50",
+  "w6": "19:52",
+  "w7": "19:48",
+  "w8": "19:58"
+ },
+ "not_filed": [],
+ "one_variable": "accepted 行的 G1_tests=true 必须能被重放：check_release_state 用写端自己的 tests_passed 重新判读该行 gate_artifact 兄弟目录（无引用则 gates/<run_id>/）里的 pytest.json，重放结果不是 True 就写成 problems。",
+ "census_correction": "裁决文本（tl/decision.json）写「12 条 accepted 行」，实测 canonical accepted = 11 条 （20261130-004831 / 011820 / 031005 / 040006 / 042006 / 044012 / 081008 / 172002 / 082254 / 091641 / 033005）；其中 G1_tests=true 4 条、null 7 条。以 11 为准；4 条 true 的重放 verdict 全为 True。",
+ "census": {
+  "ledger_rows": 1153,
+  "accepted": 11,
+  "accepted_g1_true": [
+   "172002",
+   "082254",
+   "091641",
+   "033005"
+  ],
+  "accepted_g1_null": [
+   "20261130-004831",
+   "011820",
+   "031005",
+   "040006",
+   "042006",
+   "044012",
+   "081008"
+  ],
+  "g1_values": {
+   "true": 930,
+   "false": 6,
+   "null": 217
+  },
+  "true_replay": {
+   "green": 893,
+   "nofile": 14,
+   "red": 7,
+   "unknown": 16
+  },
+  "source": "TL 亲跑（load_cycles + record_ledger.tests_passed 重放）；true_replay 分桶来自 w7 自报、TL 抽样复核"
+ }
+}
