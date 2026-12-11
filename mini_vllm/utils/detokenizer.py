@@ -271,9 +271,14 @@ class IncrementalDetokenizer:
             # so the stop's first character was delivered; cutting behind
             # ``self.emitted`` would hand the client a delta stream longer than
             # the final text and relabel a ``length``/``abort`` as ``"stop"``.
+            # A match behind ``self.emitted`` is therefore *passed over*, never
+            # used to veto the search: it can coexist with a second, still
+            # unstreamed stop that is a legal cut, and taking the global
+            # leftmost match would then serve that stop string to the client.
+            # ``update`` already searches from its floor for the same reason.
             floor = self._floor(text, token_ids) if len(token_ids) >= self.min_tokens else 0
-            index = self._first_stop(text, floor)
-            if index >= 0 and index >= len(self.emitted):
+            index = self._first_stop(text, max(floor, len(self.emitted)))
+            if index >= 0:
                 text = text[:index]
                 self.finished_by_stop = True
         self._frozen = True
