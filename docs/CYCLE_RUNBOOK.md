@@ -29643,3 +29643,188 @@ WARNINGS 从 459 降到 455（少掉的 4 条同样是投影前的临时不一�
 4. **`--check` 与 `check_release_state` 的顺序有讲究。** `prelease_publish.py --check` 在
    M2 之后立刻返回「无（产物已是最新）」，但 `check_release_state.py` 此时还是 `ok: false`
    ——前者只看**工作区**，后者看**远端**。推送前看到 `ok: false` 不要以为产物有问题。
+
+## §7.333 cycle 020039 — `record_ledger` 写点前最后一次 parse：坏 comparison 给出 16 行 traceback 且 **0 次**提到文件名（证据工具轮，续）
+
+上一轮（§7.332）把 `scripts/` 下最后一个无守卫的 `json.load`（`check_evidence.load_baseline`）堵上了，
+收尾时把「6 处无守卫的 `json.loads`」写进了队列 #1，并点名 `record_ledger.py:367` 先做，因为它是**写点**：
+坏输入会直接变成一行 append-only 的台账。本轮就做这一处。
+
+### A. 选题与裁决（8 个只读 worker，全部先交 JSON）
+
+8 个 worker 按 `docs/TEAM_PROTOCOL.md` 的角色分工，全部只读，先把提案写到
+`dsh_output/020039/lane<N>/proposal.json`，TL 只批准 1 个。`tl/decision.json` 记 `decided_at 02:09:34`，
+8 份提案的 mtime 落在 `02:03:37`–`02:09:16`，**全部早于裁决时间**。
+
+| lane | 提案 id | 自评 | TL 裁决 | 一句话理由 |
+| --- | --- | --- | --- | --- |
+| 1 | `…-affinity-clamped-prefill-width` | APPROVE | **DEFER** | 改 prefill 线程宽度 = timed path 变量，本轮无门禁档期（但顺手证伪了队列 #7 的前提） |
+| 2 | `…-vocab-exit-narrow` | DEFER | **DEFER** | 出口侧上界是真洞，但唯一能改这个 id 的文件在 timed path 上，必须带门禁 |
+| 3 | `…-panel-cache-key-pin` | APPROVE | **DEFER** | 本轮第二强：linear 面板缓存键零覆盖、失效时静默错宽；但它是纯 pin（不动 `mini_vllm/`） |
+| 4 | `…-a110-citation-location` | APPROVE | **DEFER** | A110 子集修复可行，收益是让检查器少报 1 条 WARN（今天只有 1 条），排在真缺陷之后 |
+| 5 | `…-tl-signoff-docs-form` | APPROVE | **DEFER** | docs-only 零风险，但 lane5 自己纠正了 brief 的文件位置，且形态语义未定 |
+| 6 | `…-a314-locator-warn` | APPROVE | **DEFER** | WARN/ERROR 已按证据判为 WARN，真实档案上 diff=0（今天不可达） |
+| 7 | `…-attention-scale-ctor-guard` | APPROVE | **DEFER** | 纯预防（全树 1 处构造且恒为有限正 float），文件在 `layers/` 清单上 |
+| 8 | `…-record-ledger-comparison-read-guard` | APPROVE | **APPROVED** | 队列 #1：写点前最后一个无守卫 parse，单文件 + 新测试，`timed_path_intersection` 为空 |
+
+裁决标准按 `TEAM_PROTOCOL.md` §5 的三条优先级：先「真缺陷 vs 纯预防」，再「写点 vs 读点」，最后
+「能否在一轮内闭合」。lane3 是唯一在第一条上与 lane8 打平的（都是真缺陷），差别在第二条：lane3 发现的
+失效模式**今天不发生**（缓存条目持有 weight 强引用，见 §7.333.F 末尾），它要钉住的是一条未文档化的不变量；
+lane8 的缺陷**今天就会发生**，而且发生在写入之前。
+
+### B. 变量（唯一）
+
+只改一个读点：`scripts/record_ledger.py` 的 `main()` 第一条语句
+
+```python
+comparison = json.loads(Path(args.comparison).read_text())
+```
+
+换成 `comparison = load_comparison(args.comparison)`，并在 `main()` 上方新增一个 35 行的
+`load_comparison`。diff 是 `1 file changed, 36 insertions(+), 1 deletion(-)`（`scripts/record_ledger.py`）
+外加一个新测试文件 143 行。行号口径要说清：**修前**那次读取在 `:367`，**修后**同一个语句在 `:402`，
+而同文件另两处读取修前修后都是 `:297`（`proposal_approval_mismatch`）与 `:434`（`pytest.json`）。**没有第二处 parse、没有第二条规则**：`proposal_approval_mismatch`（:297）
+与 `pytest.json`（:434）本来就在 `except (OSError, ValueError)` 里，G0–G6、三处身份检查、原子写
+（`_write_entry`）全部逐字未动。
+
+拒绝的两种形态只有两种，且都是「这份 comparison 不可用」：
+
+| 形态 | 今天的表现（实测，`red.log`） | 打补丁后 |
+| --- | --- | --- |
+| 截断/坏 JSON | exit 1、**16 行** stderr、路径出现 **0 次**、末行 `JSONDecodeError` | exit 1、**1 行**：`error: cannot read comparison /abs/path: Unterminated string …` |
+| 顶层是 list | exit 1、**10 行**、路径 0 次、末行 `AttributeError: 'list' object has no attribute 'get'`（`:216`） | exit 1、**1 行**：`error: comparison /abs/path is list, not a JSON object` |
+| 顶层是 null | exit 1、10 行、`AttributeError: 'NoneType' …`（`:216`） | 1 行：`… is NoneType, not a JSON object` |
+| 文件不存在 | exit 1、13 行、路径 1 次（在 OSError 文本里） | 1 行：`error: cannot read comparison /abs/path: [Errno 2] …` |
+| 目录 | exit 1、13 行 | 1 行：`… Is a directory` |
+| 非法 UTF-8 | exit 1、`UnicodeDecodeError` | 1 行：`… cannot read comparison …` |
+
+注意 list/null 那两行：修前异常**不在读点**，而在三帧之外的 `accuracy_identity_mismatches`（`:216`）——
+`citation_identity_mismatch` 是唯一做了 `isinstance(comparison, dict)` 的消费者，所以类型混淆被下一个
+消费者以 `AttributeError` 的形式暴露。这就是把守卫放在读点、而不是放在每个消费者的理由。
+
+### C. 施工（RED → GREEN）
+
+1. **RED（行为面，用 HEAD 的脚本跑同一组输入）**：`git show HEAD:scripts/record_ledger.py > /tmp/rl_head.py`，
+   再用**同一个 CLI 命令形状**分别打 HEAD 副本与工作区脚本，得到 `red.log` 里的 before/after 表（6 个形态 ×
+   4 个列：exit / stderr_lines / path_occ / tail）。这不是 pytest 的 RED，而是**用户看到的东西**的 RED，
+   上一轮 §7.332 已确认这种读数比断言更容易复核。
+2. **GREEN**：新增 `tests/test_record_ledger_comparison_guard.py`，12 条用例（1 条参数化 ×3）：
+   7 条拒绝（截断、空文件、list、null/str/int、缺文件、目录、非法 UTF-8）、2 条**保留行为**
+   （合法 dict 原样返回、`{}` 不被拒绝——防止守卫长成第二套字段规则）、1 条 CLI 端到端
+   （证明 `main()` 真的接到了守卫，而不只是函数可 import）。`12 passed in 0.42s`。
+3. **同族回归**：`tests/test_record_ledger_atomic.py`、`test_record_ledger_proposal_binding.py`、
+   `test_ledger_g1_unreadable.py`、`test_ledger_g2_gate.py` + 新文件 = `56 passed in 1.70s`。
+4. **B1**：`202e82e637abff38f12267e52096f5f13664b2fe`（`02:09:46`）。
+
+`load_comparison` 同时把 `encoding="utf-8"` 显式写上（原来是 `read_text()` 吃 locale 默认），与本文件
+`:297` 的读法一致；这一步在 UTF-8 主机上不改变任何输入的结果，只让非法字节变成上面那行而不是
+`UnicodeDecodeError` 的 traceback。
+
+### D. 验证（不变量）
+
+| 不变量 | 怎么验 | 结果 |
+| --- | --- | --- |
+| 合法 comparison 仍被原样记录 | 同族测试 56 条 + `_write_entry` 的原子性/竞争用例 | 全绿 |
+| `{}` 仍是合法输入（守卫不抢字段规则） | `test_a_parseable_object_is_not_rejected_for_missing_fields` | 通过 |
+| 拒绝信息是**一行**且**含绝对路径** | `_refusal()` 对 7 个形态逐个断言 `\n not in message` 且 `str(path.resolve()) in message` | 通过 |
+| 不在计时路径上 | `scripts/` 不在 `timed_path_files`；`bench_gate.py` 不 import `scripts/` | `timed_path_intersection: []` |
+| 生产写入字节不变 | 本轮没跑门禁、没有 accepted 行；台账新增的是本轮自己的 `no_gate` 行 | 见 §7.333.E |
+
+### E. 台账
+
+`decision=rejected`、`kind=no_gate`、`failure_reasons` 为空——本轮不是失败，是**没有性能
+变量可测**。`perf_index=1.0` 是「未测量」的占位（`no_gate` 行的契约值），不是「测出来是 1.0」；
+B8 一栏继续复用 v011 的 78.76 tok/s，`ver=-`（只有 accepted 才冻版本）。`timed_path_untouched`
+写 True，许可来自 §7.333.D 的最后一行，不是「反正不会变快」。
+
+### F. 本轮修正/证伪的三个队列前提
+
+1. **队列 #7「prefill 宽度钳位是 no-op」——证伪（lane1）。** 真实行为是：`configured=8` 时目标是
+   24（wide）/16（narrow），`model_runner.py:714-721` 会**加宽**；把 `MINI_VLLM_PREFILL_THREADS`
+   设成 8 会让 `target <= configured` 成立，从而**整个跳过** `set_num_threads`——那是关掉加宽，
+   不是「什么都不做」。真正的洞是 `platform.py:100-113` 从不查询亲和性掩码：`taskset -c 0-7`
+   下 `os.cpu_count()` 仍报 32、affinity 8，而 `prefill_threads()` 给出 24。lane1 提议的上限
+   `min(logical, affinity)` 在门禁 cpuset（affinity 32）上**数值全等**（24/16 不变），所以
+   `perf_index` 动不了；但它是 timed path 变量，按规则仍需门禁档期，本轮只能 DEFER。
+   同时 lane1 指出「这只是 no-op」的算术前提本身错了——队列条目已按此重写（见 §7.333.K）。
+2. **队列 #3「docs 里的 bare `SIGNED` 在两份文档」——位置纠正（lane5）。** `CYCLE_RUNBOOK.md:172/:205`
+   与 `TEAM_PROTOCOL.md:176` 早就是 `SIGNED:<id>` 形态；真正自相矛盾的是
+   `RELEASE_STANDARD.md:29`（`TL \`SIGNED\``）与 `SCHEDULED_CYCLE_PROMPT.md:30`
+   （`--tl-signoff <SIGNED 或 REJECTED>`），而同一份 prompt 的 `:26` 已经写 `SIGNED:<id>`。
+   另一处过度承诺：`SIGNED:<proposal_id>` 这个形态在已发布行里只有 87 条符合，
+   **281 条签的是 run_id**——所以下一轮若加写入点守卫，只能做**前缀**校验。
+3. **lane2 对「mask 成本 +41.31/+39.59 µs」的复核——该数字不是 per-row mask（lane2 自测，非本轮门禁）。**
+   lane2 在自己的机器上量（torch 2.15.0+cpu、8 线程、5 warmup/50 reps，命令写在提案里）：
+   全宽 mask+fill 是 **49.77 µs @bs1 → 200.36 µs @bs8（4.0×）**，而每次调用现建
+   `arange(V) < U` 的形态是 **59.83/61.60 µs**；纯 tail fill 只要 5.99/6.24 µs。也就是说上一轮
+   那份 `+41.31 µs @bs1 / +39.59 µs @bs8` 的「batch 无关」不是 per-row mask 的形状。这些数字
+   是 lane2 自报、我没有复测。
+
+顺带记录 lane3 的发现（下一轮 #1）：生产路径的每一个 linear 都传 `cache=self._linear_cache`
+（`linear.py:149/164/234`），但**测试里 14 个 `_linear(` 调用点无一传 cache**，这条分支零覆盖；
+键是 `(weight.data_ptr(), bias is None)`（`linear.py:91`），`out_features` 直接决定 reshape
+宽度（`:96-102`），所以键失效**不会报错**：lane3 的只读探针把 big 的 plan 种到 small 的键下，
+`_linear` 返回 `(1,4096)` 而期望 `(1,1024)`，随后在残差 add 里静默广播。今天之所以不发生，
+是因为缓存条目 `(weight, plan)` 持有 weight 的强引用、storage 无法被回收——这条不变量**没有任何
+注释或测试**，这是 lane3 提案的全部价值。
+
+### G. 取证与自查
+
+- 8 份提案、`tl/decision.json`、`red.log`、`green.log`、`family.log`、`census*.log` 全部在
+  `dsh_output/020039/`，`lane*/proposal.json` 原样保留（worker 自报的数字没有被我改写）。
+- 按 `check_evidence.py` 的口径，本轮是 `no_gate`：`scripts/` 不在 `timed_path_files`，
+  因此**没有** `perf_index`、**没有** B8 读数、**没有** 版本号。台账里 `perf_index=1.0` 是
+  `no_gate` 行的契约值，不是测出来的。
+- 一次 grep 陷阱值得记下：`grep -c 'json.loads' scripts/record_ledger.py` 现在回 **4**，其中
+  `:354` 是 `load_comparison` docstring 里那行**引用原代码**的文字，不是调用点。真实调用点是
+  `:297`（guarded）、`:375`（新，wrapper 内 guarded）、`:434`（guarded）——**0 处无守卫**。
+  下一轮做 census 的人如果只看 grep 计数会把 4 当成 4 个调用点。
+
+### H. 发布链
+
+B1（源码+用例，`02:09:46`）→ 全量单测（4669 passed）→ 本节 A–K → 文档测试（6 个读 runbook
+的文件）→ `gen_artifacts.py`（staged 到 `dsh_output/020039/gate_staged/`，断言 HEAD==B1、
+干净树 ⊆ {docs M, ledger ??}）→ `cp -n gate_staged/*` 进 `benchmarks/results/gates/020039/`
+→ `make_ledger_row.py`（手写 `no_gate` 行）→ `check_evidence.py --since 020039` →
+B2（文档+产物+台账）→ M1（`git merge --no-ff` 进 `prerelease`）→
+`prelease_publish.py --run-id 020039` → M2（台账+快照+看板）→ push 两个 ref → M3（§7.333.L）。
+具体 sha 与时钟见 L1，而不是写在这里——M1/M2 的 sha 不能自引用地写进被它们包含的文档。
+
+### I. 与 `main` 的距离
+
+本轮不动 `main`（`882232ae84d92749c9360b637e74bab96829bd32`），只推 `prerelease` 与
+`bench-dev-improved-020039-agent1` 两个 ref。推进后的距离读数见 L3。
+
+### J. 本轮修正/证伪的队列条目
+
+| 队列条目 | 本轮结论 |
+| --- | --- |
+| #1 六处无守卫 `json.loads`，先做 `record_ledger.py:367` | **落地 1/6**：`record_ledger.py` 归零（3 个调用点全部 guarded）。剩 5 处：`prelease_publish.py:221/:225/:692/:776`、`run_gate.py:499` |
+| #3 `tl_signoff` 先改文档 | **部分推翻**：要改的文件不是 runbook/team-protocol，而是 `RELEASE_STANDARD.md:29` + `SCHEDULED_CYCLE_PROMPT.md:30`；且只能做前缀校验 |
+| #4 `Attention.scale` 构造校验 | **成立但降级**：全树 1 处构造点、恒为有限正 float，属纯预防；`None` 必须豁免（`attention.py:161-163/:272/:390/:400` 都表示「后端默认」），且 bool 必须显式挡掉（`isinstance(True, numbers.Real)` 为真） |
+| #6 A110 检查器缺陷 | **拆分可行**：非空文件谓词 + 首个命中的行号是 `+16/−6` 的子集修复，今日 71 个 `.md` 里 0 个空文件、58/58 引用仍可解析；「要求 path:line」会把可解析引用从 38 砍到 16，必须 DEFER |
+| #7 prefill 宽度钳位 | **前提证伪**，见 §7.333.F1；新任务变成「查询亲和性」，且仍需门禁档期 |
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.332.K）
+
+0. **linear 面板计划缓存的 pin（lane3）** —— 只新增 `tests/test_linear_panel_plan_cache.py`，
+   不动 `mini_vllm/`。要钉三件事：缓存键的 `data_ptr` 分量被打掉时必须 RED；缓存条目持有
+   weight 强引用（因此 `data_ptr` 不可能被回收）这条不变量要被注释 + 断言；`copy_` 装权重后
+   命中不重算。**注意**：现在之所以安全是因为强引用，改 `weakref` 就会变成静默错宽。
+1. **`json.loads` 剩下的 5 处** —— `prelease_publish.py:221/:225/:692/:776`、`run_gate.py:499`。
+   `run_gate.py` 是门禁脚本本身，改动要**单独一轮、且不与任何 perf 变量同轮**。
+2. **A110 子集修复（lane4）** —— `+16/−6`，非空文件谓词 + 行号；先把「0 字节文件」与「计划里提到」
+   两件事分开落，第三件（要求 `path:line`）单独提案。
+3. **采样出口侧词表上界（lane2）** —— 需要门禁档期。落之前先定：narrow 形式（`logits[:, :151669]`）
+   在 golden 上可证 no-op（12×16=192 个冻结 id，T=0.0，最大 id 118139，0 个 ≥ 151669），
+   所以它的判据应该是**下一个真实 hole id 不会再流出去**，而不是 `perf_index`。
+4. **`tl_signoff` 前缀语义 + 写入点守卫（lane5）** —— 先在两份文档里把形态说清（`SIGNED:<id>`，
+   且历史 281 行签 run_id 合法），再加 `startswith("SIGNED:")` 的写入点守卫；4 条畸形 accepted 行
+   （033005 / 082254 / 091641 / 172002）只有在加**读侧**规则时才需要 grandfather 表。
+5. **`Attention.scale` 构造校验（lane7）** —— `+16/−0` 单文件 + 新测试；`None` 豁免、bool 挡掉、
+   非有限/0/负值拒绝，且不得 `float()` 强转。
+6. **prefill 宽度按亲和性钳位（lane1）** —— 新形态：`min(logical, affinity)`，在 affinity 32 的
+   门禁 cpuset 上数值全等，所以它只有在 **`taskset -c 0-7` 的带门禁测量**里才有可观测差异；
+   先做 taskset 下的 SMT 研究（该 cpuset 只有 4 个物理核，见 `CLOSED_DOORS.md:192`）。
+7. **A314 定位 WARN（lane6）** —— WARN-vs-ERROR 已按证据定案（WARN），真实档案上 diff=0；
+   它今天不改变任何输出，所以只在「同时改别的检查器规则」的轮次里搭车。
