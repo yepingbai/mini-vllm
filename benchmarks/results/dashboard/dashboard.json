@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-12T06:18:00+0800",
+ "generated_at": "2026-12-12T07:04:04+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "ea809859",
-  "head_subject": "merge: cycle 052914 — publish the gate record atomically (no_gate, correctness record)"
+  "head_sha": "cc397a49",
+  "head_subject": "merge: cycle 062311 — a non-object versions/index.json is named, not raised"
  },
  "summary": {
-  "cycles": 1168,
+  "cycles": 1169,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14027,6 +14027,18 @@
    "n": 1168,
    "run_id": "052914",
    "created_at": "2026-12-12T06:16:22+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1169,
+   "run_id": "062311",
+   "created_at": "2026-12-12T07:01:51+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

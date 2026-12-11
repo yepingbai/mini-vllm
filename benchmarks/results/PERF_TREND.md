@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1168**
+- accepted / 总轮次：**11 / 1169**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1190,6 +1190,7 @@
 | 1166 | `041015` | 2026-12-12T04:39:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是非流式 handler 的失败路径——首异常后 cancel + await + aclose 兄弟候选生成器，而不是让它们解码到 max_tokens，不构建任何可跑门禁的性能变量 |
 | 1167 | `044611` | 2026-12-12T05:18:35 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是发布前 `--check` 解析 dashboard JSON 的失败路径——坏文件/非对象 JSON 变成一条点名的 `(unreadable: …)` 过期项而不是未捕获异常，不构建任何可跑门禁的性能变量 |
 | 1168 | `052914` | 2026-12-12T06:16:22 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是已归档 gate 记录的发布戳写入——从 truncate-in-place 改成同目录暂存 + fsync + os.replace，写失败不再留下截断的半文件，也不构建任何可跑门禁的性能变量 |
+| 1169 | `062311` | 2026-12-12T07:01:51 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是两个读者如何对待一个顶层不是 JSON 对象的 versions/index.json——发布摘要具名拒绝、目录写入者从 manifest 自愈、live seed 的 except 放宽到 OSError，不构建任何可跑门禁的性能变量 |
 
 ## 读图规则
 
