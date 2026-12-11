@@ -30562,3 +30562,188 @@ heartbeat 一次、收尾再一次；本轮缺了中途那一次——不是「�
 （占位）、`accuracy.passed null`、`gates.G2_accuracy/G3_performance false`、`G5_review false`
 （行本身是 rejected/no_gate，G5 不适用；`tl_signoff` 仍按 §7.335 的格式写成 `SIGNED:041015`，
 `signoff_format_error` 返回 `None`，`make_ledger_row.py` 里已断言）。
+
+## §7.337 cycle 044611 — `--check` 遇到坏 `dashboard.json` 死在字符偏移上；本轮让它点名文件、把结论留在 `stale` 里继续往下查
+
+### A. 一句话
+
+`prelease_publish.py --check` 的职责是「把提交过的派生产物和重渲染结果比一遍，列出所有过期文件」。它比较
+`dashboard.json` 时两侧都走 `_masked_json`，而入参解析是裸的 `json.loads(blob)`（原 `:221`）：只要**已提交**的
+`dashboard.json` 坏掉，`JSONDecodeError` 就从 `stale_dashboard_paths` 一路抛出 `main` 的 step 4，报错既不点名
+文件、又让后面的 `stale_derived_paths`（`:350-357` 的 registry / trend 两项）根本没跑——一份文件坏掉，整天
+`--check` 的结论就只剩「崩了」。合法但不是对象的 JSON（`[]`、`"x"`）更糟：`json.loads` 过了，`data.pop` /
+`.get` 抛 `TypeError` / `AttributeError`，任何 `except ValueError` 都接不住；同一处 `committed_provenance`
+（`:246`）把 `.get("git")` 直接挂在 `json.loads(...)` 上，`[]` 一样当场炸。本轮把这条路径改成
+`MaskedJsonError(ValueError)` + 调用点记一条 `<path> (unreadable: …)` 进 `stale` 再 `continue`，
+非对象记录按「没有 provenance 可掩」处理，文件本身仍由调用点报过期；成功路径逐字节不变。
+
+### B. 裁决（8 条落盘，批准恰好 1 条）
+
+| lane | 提案 | 裁决 | 一句话理由 |
+| --- | --- | --- | --- |
+| lane8 `publish-engineering` | `044611-lane8-unreadable-dashboard-json` | **APPROVED** | §7.336.K 队列 #0，上一轮已让位一次；唯一同时满足「缺陷可达且已复现 + 不在计时路径 + 红绿确定（不需跑 publish、不需子进程）」的候选 |
+| lane1 `prefill-sched` | `044611-lane1-preempt-stale-resident-ref` | REJECT | 状态缺口是真的（`preempt()` `:166-171` 只改目标队列 → 同一 `Sequence` 同时驻留 running 与 waiting，实测 `waiting == [0, 0]`），但同样的两行修复已归档为 deferred 103200（`.orchestrator/deferred/103200/prefill-sched.patch:102-110`），且改在计时路径上 |
+| lane2 `attn-kv` | `044611-lane2-gather-cached-silent-truncation` | DEFER | `_gather_cached` 只挡「全空块表」（`:190`），部分短缺被 `[:length]`（`:191`）静默截短——实测 2 块 / len 100 返回 `torch.Size([64,8,128])`；但上游当前确有保证（`block_manager.py:198`），属缺断言，且断言落在 `mini_vllm/layers/` 计时路径上 |
+| lane3 `gemm-linear` | `044611-lane3-panel-key-shape` | DEFER | 缓存键确实不含 shape（`linear.py:91`），但「M=1 与 M=8 冲突」是假的（plan 从不读行数，实测 1/8/1 逐位相同、缓存始终 1 条）；真缺陷是同一 storage 的窄视图，已由 `test_linear_panel_plan_cache.py:161` 的 strict xfail 钉住；键修复在计时路径 |
+| lane4 `runtime-threads` | `044611-lane4-thread-width-gate-adjudication` | DEFER | 只读裁定：`model_runner.py:714-718` 把 prefill 宽池开到 24，`--threads 8` 只是 decode 计数，两个门禁脚本都不设也不记录 `MINI_VLLM_PREFILL_THREADS`；线程宽度是性能变量，要占门禁档期，且路线**不算关闭**（004224 实测 index 1.0672，只输在 CV） |
+| lane5 `decode-sampling` | `044611-lane5-sampler-vocab-hole` | DEFER | 空洞 id 可达且已端到端证实（5 条路径全按 logits 宽 151936 取样、`layers/` 下 `vocab_size` 零命中、`decode([151700]) == ''`）；但修复点在 `sampler.py` 计时路径，且 `Sampler` 没有注入词表上界的入口 |
+| lane6 `verification` | `044611-lane6-run-gate-index-two-aggregations-audit` | REJECT（诚实空） | 「两种汇总口径」不存在：`:418` 与 `:701` 是同式三次方根，差别只是聚合层级；`comparison.json` 的 `perf_index` 与打印同出一个 dict（`:744`/`:779`/`:782`）；逐轮中位数是 **AND** 的第二条规则，不是另一套估计量 |
+| lane7 `correctness` | `044611-lane7-docstring-callsite-census` | DEFER | 提案主体是 `tests/test_linear_panel_plan_cache.py:29-31` 的普查数字（「0 of the 15」）——实测 18 个 `_linear` 调用点、3 个传 cache 且全在本文件，数字确实陈旧且与该段自述的用意矛盾；但它与队列 #2「缓存键加 shape + 翻 strict xfail」是同一段文字，分开改会把这几行改两遍，所以并入那一跳。它顺带答的队列 #7（G5 读者侧规则）结论是**REJECT 空转**：写侧 `bool(...)` 值域不含 None/str，台账 1166/1166 齐全、`no_gate.json` 1060/1060 连 `gates` 键都没有，规则永不发火；唯一非空的 `tl_signoff→proposal_id` 绑定会在不可变历史行上炸 4 条 ERROR |
+
+### C. 变量与实现（一个变量：`--check` 里 dashboard JSON 解析的异常安全）
+
+**C1. 解析点不再裸抛。** `MaskedJsonError(ValueError)` 放在 `_masked_json` 之前，docstring 写明它存在的理由；
+`_masked_json` 里 `json.loads(blob)` 包 `except ValueError` → `raise MaskedJsonError(f"not valid JSON ({exc})")`，
+紧跟 `if not isinstance(data, dict): raise MaskedJsonError("expected a JSON object, got <type>")`。
+`generated_at` 的 pop、`git` 的归一化、`mask_volatile` + `sort_keys` 的规范化一个字没动。
+
+**C2. 调用点把失败变成一条 stale，而不是一次崩溃。** `stale_dashboard_paths` 的 JSON 分支包
+`except (OSError, MaskedJsonError) as exc: stale.append(f"{rel} (unreadable: {exc})"); continue`。
+这样 `stale_derived_paths` 仍会跑完 registry / trend 两项，最后的拒绝仍由**原有**的 STALE + `exit 1`
+（`:1373-1388`）发出——本轮没有新增退出码、没有新增「过期」的语义，`--check` 仍然只读（渲染在 `TemporaryDirectory` 里）。
+
+**C3. 同一处 parse 的第二个洞：`committed_provenance`。** 写测试时才暴露：`:246` 是
+`json.loads(path.read_text()).get("git") or {}`，`[]` 过 `json.loads` 后在 `.get` 上抛 `AttributeError`，
+`except (OSError, json.JSONDecodeError)` 接不住。改成先解析、判 `dict`，非对象返回空三元组，`git` 值非 dict 同样
+返回空三元组（「没有 provenance 可掩」），文件本身仍由 C2 报过期。**只包 `:221` 是不够的**——这是裁决条件第 6 条
+把 `:246` 纳入同一变量的原因，也是本轮「一处修复变两处」的诚实记录。
+
+**C4. 成功路径为什么是逐字节不变的。** 新增分支只在不变量已经被破坏时进入；可读文件的处理顺序
+（pop → git 归一化 → `mask_volatile` → `sort_keys`)完全没变，因此 `--check` 对「只差 `generated_at`」的两份
+dashboard 仍然判 up-to-date（`test_check_still_accepts_a_stamp_only_difference` 钉住）。
+
+**C5. 未动的边界。** `benchmarks/`（含 dashboard 渲染器与所有 golden）、台账、`check_evidence.py`、
+`record_ledger.py`、任何阈值/口径零改动；`run_gate.py` 零改动。本轮 B1 只改两个文件：
+`scripts/prelease_publish.py`（+30/−5）与新增 `tests/test_prelease_masked_json_corrupt.py`（115 行）。
+本节 runbook 追加属于**本轮记录**（B2），不是被批准的补丁内容。
+
+**C6. 一处顺序不规则，照实写：裁决记录晚于 B1。** `tl/decision.json` 的落盘时间是 `04:55:37`，比 B1 提交
+`04:55:09` **晚 28 s**；更关键的是它的 9 条条件里，第 6 条（把 `committed_provenance` 的 `[]` 洞纳入同一变量）
+与第 9 条（`53 passed at construction time`）只有在补丁和测试跑完之后才写得出来。所以这份裁决是
+「批准唯一变量 → 实现中写测试又暴露一处同类洞 → 把范围就地扩到同一变量」的**事后记录**，不是先于代码的
+预登记。初稿里 `decided_at` 写的 `04:56:30` 是手敲值，既晚于 B1 又对不上文件自己的 mtime，已在文件里改成
+mtime 并留下 `decided_at_note`，台账与 `gates/044611/proposals_decision.json` 都带 `decision_record_lag_s_after_b1=28`。
+不为了使先后好看而回填时间戳：本轮真实的顺序就是这样，唯一的补救是把它写下来——批准的范围没变（条件 1 的
+两个文件就是 B1 的两个文件），被扩进范围的第二处洞确实是同一个变量（同一处 parse 的失败路径），但「谁先谁后」
+不能靠改数字解决。
+
+### D. 验证（不变量 ↔ 测试）
+
+| 不变量 | 测试 | 为什么它值得钉 |
+| --- | --- | --- |
+| 坏字节不得以裸 `JSONDecodeError` 逃出解析点，且消息要带原因 | `test_masked_json_rejects_invalid_json`（4 组：`""` / `not json` / `{"perf_index": ` / `{"a": 1,}`） | 「崩了」与「这份文件坏了」是两种运维事实；后者才可修 |
+| 合法但非对象的 JSON 也不得逃出（`TypeError`/`AttributeError` 不是 `ValueError`） | `test_masked_json_rejects_json_that_is_not_an_object`（5 组：`[]` `"x"` `3` `null` `true`） | 这是 lane8 提案外、写测试才发现的那半个洞 |
+| 成功路径语义不变：`generated_at` 仍被丢弃、`git` 仍被归一化 | `test_masked_json_still_drops_the_stamp_and_normalises_git` | 防「修失败路径把掩码语义改了」，那会让 `--check` 对一切 dashboard 报过期 |
+| `--check` 点名文件、且**继续**检查后面的文件 | `test_check_reports_a_corrupt_dashboard_json_and_keeps_checking`（3 组） | 断言 `stale[0]` 是 `dashboard.json (unreadable: …)` **且** `index.html` 的过期也在同一次调用里出现 |
+| 只有渲染戳不同的可读 artifact 仍判 up-to-date | `test_check_still_accepts_a_stamp_only_difference` | C4 的回归钉 |
+
+**D1. RED（修复前，同一份测试跑未打补丁的模块）。** 把 `git show c9111a4d:scripts/prelease_publish.py` 与
+测试文件放进 `/tmp/044611-red/`（其余条目软链回仓库，工作树零改动），同一条命令：
+`12 failed, 2 passed in 0.38s`。失败形态分三类，逐条在 `dsh_output/044611/redgreen.log`：
+① 2 个 reject 用例里 9 次 `AttributeError: module 'scripts.prelease_publish' has no attribute 'MaskedJsonError'`；
+② `{` 用例里 `json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes`
+（从 `stale_dashboard_paths` 直接逃出，**没有**路径、**没有**原因）；
+③ `[]` / `"x"` 用例里 `AttributeError: 'list' object has no attribute 'get'` 与
+`'str' object has no attribute 'get'`，位置 `scripts/prelease_publish.py:232`——即 C3 那个洞。
+
+**D2. GREEN（修复后）。**
+
+| 命令 | 结果 |
+| --- | --- |
+| `pytest -q tests/test_prelease_masked_json_corrupt.py` | **14 passed**（0.24 s，TL 亲手；RED 的 12 条全部翻绿，2 条成功路径用例两棵树都绿） |
+| 新增文件 + 4 个相邻 prelease 测试（`proposal_binding` / `refusal_before_commit` / `publish_commit_scope` / `version_gate`） | **53 passed in 2.19s**（TL 亲手） |
+| 全量套件（干净 B1 `2f28fa32`，无 `--timeout`，`env -u MINI_VLLM_PREFILL_THREADS`） | **4702 passed, 1 xfailed, 1 warning in 1109.05s (0:18:29)**，`FULL_SUITE_EXIT=0` |
+| 6 个读 runbook 的文档测试 | **51 passed in 2.23s**（§7.337 追加**之后**重跑，`doc_tests.log` 末行 `DOC_EXIT=0`） |
+
+### E. 台账
+
+`benchmarks/ledger/044611.json`：`kind no_gate`、`decision rejected`、`perf_index 1.0`（占位）、`rounds 0`、
+`gates.G0_scope true`、`gates.G1_tests true`、`gates.G5_review false`、`timed_path_untouched true`。
+**没有跑门禁**：16 条性能车道全部关闭，本轮改动是 `scripts/prelease_publish.py` + `tests/`，两者都不在
+`timed_path_files` 上，`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e…`，所以 `timed_path_intersection` 为空。
+许可来自「本轮没有构建任何性能变量」，**不是**「这段代码不可能变快」：`--check` 只在发布前跑一次、不在解码步上，
+本轮对它**没有做任何时间测量**，任何速度断言都不得写进台账或本节。
+
+### F. 讨论与本轮自我更正
+
+1. **为什么又是 lane8 的这条，而不是 lane7 的 docstring。** lane7 的提案是真的、也是可施工的（
+   `tests/test_linear_panel_plan_cache.py:29-31` 写「0 of the 15」，实测该文件自己就有 3 个带 cache 的调用点），
+   但它与「缓存键加 shape 后翻 strict xfail」是同一段文字，分开改会让下一次改动把这句话再改一遍；而 lane8 这条
+   是上一轮 §7.336.K 的队列 #0，已经让位过一次，且修的是「一份坏文件让整天 `--check` 只剩崩溃」——后果等级不同。
+2. **lane8 的计数复核：是 4 处未包 try，但只有 1 处可达。** 全文件 12 处 `json.loads`，8 处在 `try` 内，
+   4 处在外（`:221` `:225` `:692` `:776`）。上一轮笔记说 `:692` 在 `:847-851` 的保护内——**错**：它是
+   `record_style` 的语句，由 `render_stamped:806` 调用，而那个 `try` 到 `:806` 才开始；`:776` 也不是
+   「`render_stamped` 自己的 try」保护，而是 `render_stamped:832` 的 `except (ValueError, IndexError)`。
+   两处都只解析**已经被 `json.loads` 验证过**的字节，所以不可由坏文件触达；`:225` 同 blob。真正可达的只有 `:221`
+   （经 `:260-262`）。这条更正写进了台账 notes。
+3. **测试写出来才发现一半的洞（本轮最重要的自我更正）。** 裁决时我以为范围是 `_masked_json` 一个函数；
+   把 `[]` 喂进 `stale_dashboard_paths` 的第一次运行在 `committed_provenance` 上炸了 `AttributeError: 'list'
+   object has no attribute 'get'`（原 `:232`）。所以本轮不是「一处 parse 加壳」，而是「这条路径上两个 parse 点
+   都被同一个非对象输入打穿」——`MaskedJsonError` 只管第一个，第二个必须按「没有 provenance」处理。若只诚实
+   复述提案，这里就会留一个「`[]` 仍然崩」的假修复。
+4. **为什么不把「不可读」直接算成 `stale` 就完事。** 那会丢掉「这份文件坏了」与「这份文件过期了」的区别，
+   而两者的修法不同（重跑渲染 vs 修 JSON）。所以消息里保留 `(unreadable: <原因>)`，路由仍是原来的 `stale` 列表，
+   退出码仍由原有的 STALE 分支给出。
+6. **裁决记录里两条 lane 的 id 写错了，按落盘的 `proposal.json` 改正（发布前，不是事后美化）。**
+   组台账时脚本按 id 取裁决，先在 lane1 上 `KeyError`：记录里写的是 `…-preempt-duplicate-resident`，   而 lane1 落盘的 id 是 `…-preempt-stale-resident-ref`（内容与理由一直指的是同一件事，只是 id 是我照标题   转述的）。顺着核对 8 份 `proposal.json`，lane7 更严重：记录里写的是 `…-g5-review-reader-side-rule` / REJECT，   而 lane7 真正落盘的提案是 `…-docstring-callsite-census`、自报 **APPROVE**——它把 G5 读者侧的取证放在    `notes` 里，我却把那个小节当成了提案 id、又把它 notes 里的 REJECT 当成了对提案的裁决。三处一起改：   `tl/decision.json` 的 lane1/lane7 条目、§B 表两行、以及由此变化的裁决普查——从（4 defer / 3 reject / 1 honest empty，那是错的）变成**（5 defer / 2 reject / 1 honest empty）**：lane7 的 docstring 修正并入队列 #2，   计为 DEFER 而不是 REJECT。`gen_artifacts.py` 里加了结构守卫：每个裁决 id 必须对应一份真实落盘的 `proposal.json`，且「落盘 id 集合 = 裁决 id 集合 ∪ {approved}」——这个错误之所以能活到组台账，就是因为   之前只按 lane 名索引、没按 id 对账。
+5. **不写任何成本数字。** `--check` 的耗时、`json.loads` 的开销、CRLF 大小，本轮**一条都没有测**；本节不出现
+   任何「快/慢」的断言。
+
+### G. 取证与自查
+
+- 本轮 TL 亲手跑的：新测试文件（14 passed / 0.24 s）、新增文件 + 4 个相邻 prelease 测试（53 passed / 2.19 s）、
+  干净 B1 树上的全量套件（见 `gates/044611/pytest.json`）、6 个文档测试、发布链上的三条复验。
+- RED 是我自己重跑的（`/tmp/044611-red/` 镜像 + prepatch 模块），不是复述 lane8 的自报；日志里 12 条失败与
+  三类异常各出现几次都可数。
+- 只核对了「`_masked_json` 只有一个调用点」这一点（`grep -n _masked_json` 仅 `:219` 定义 + `:260-262` 调用），
+  否则加异常类型会留下第二个静默调用点。
+- worker 自报、本轮未重跑的数字：lane1 的 `waiting == [0, 0]` 复现、lane2 的 `(64,8,128)`/`(1,16,128)` 形状、
+  lane3 的 1/8/1 逐位相同与 4 个 `divide()` 调用点、lane4 的 24 线程与 004224 读数、lane5 的 5 条路径与
+  `decode([151700]) == ''`、lane6 的 `:418`/`:701` 原文、lane7 的 1060/1166 普查。
+- 没有跑门禁、没有跑 12 条 golden、没有动 `benchmarks/golden/`、没有动 `main`。
+
+### H. 发布链
+
+B1（源码 + 新测试，`04:55:09`，两文件 +145/−5）→ 全量单测（干净 B1 树）→ 本节 A–K → 文档测试（6 个读 runbook
+的文件）→ `gen_artifacts.py`（staged 到 `dsh_output/044611/gate_staged/`，断言 `HEAD==B1`、干净树 ⊆ {docs M,
+ledger ??}）→ `cp -n gate_staged/*` 进 `benchmarks/results/gates/044611/` → `make_ledger_row.py`（手写 `no_gate` 行）
+→ `check_evidence.py --since 044611` → B2（文档 + 产物 + 台账）→ M1（`git merge --no-ff` 进 `prerelease`）→
+`prelease_publish.py --run-id 044611` → M2 → push 两个 ref → M3（§7.337.L）→ 再 push → 复验两个 ref →
+heartbeat → release。
+
+### I. 与 `main` 的距离
+
+本轮不动 `main`（`882232ae84d92749c9360b637e74bab96829bd32`），只推 `prerelease` 与
+`bench-dev-improved-044611-agent1` 两个 ref。B1 时 `ahead_of_main` = **2166**；推进后的距离读数与发布后三条复验
+写在 §7.337.L。
+
+### J. 本轮修正/证伪的队列条目
+
+| 队列条目（§7.336.K） | 本轮结论 |
+| --- | --- |
+| #0 `prelease_publish.py:221` 的 `json.loads` 守卫 | **落地**（本轮唯一变量）：`MaskedJsonError` + 调用点转 stale；并发现同路径第二洞 `:246`（`[]` 的 `.get` 崩溃）一并修 |
+| #1 `_gather_cached` 长度断言 + 两条 strict-xfail | 待办不变，证据升级：2 块 / len 100 → `(64,8,128)`（截短）；batch==1 decode 返回 `(1,16,128)` logits **无异常**；且 B>1 decode 不走该助手（`attention.py:342-346` 自带一份 gather） |
+| #2 采样出口侧词表上界 | 待办不变，证据升级：`grep vocab_size mini_vllm/layers/` **零命中**，5 条路径全按 `logits.shape[-1]`；`Sampler` 无 `__init__`，需先加注入入口；`sampler.py:186` 的全宽 fallback 会把尾巴复活，必须同改 |
+| #3 面板缓存键加 shape | 待办不变。附带纠正：`_linear_panel_plan` 这个符号**不存在**，真名 `linear.py:32 _panel_plan`；「M=1 与 M=8 冲突」为假；`divide()` 是 `linear.py:12` 裸 assert、4 个构造期调用点、0 个带 cache；「19 个调用点 / 3 个带 cache」是 `tests/` 里 `_linear(` 的计数，不是 `divide()` |
+| #4 `platform.py` 线程宽度裁定 | 升级为「必须占门禁档期」：`--threads 8` 只是 decode 计数，prefill 宽池 = `min(24, logical, physical*3//2)`；门禁既不设也不记录 `MINI_VLLM_PREFILL_THREADS`，外层 shell 的值会静默渗入。004224 的 1.0672 说明路线**不算关闭** |
+| #5 scheduler tripwire / 关闭队列 #8 | 以「已有 deferred 项」处理：`preempt()` 的重复驻留是真的（`waiting == [0, 0]`），但修复已归档 103200；现有两个测试只断言 waiting 一侧（`test_scheduler.py:300`、`test_benchmarks.py:453`） |
+| #6 `run_gate.py:499` + `:771` | **证伪并关闭**：不存在两种汇总口径；`perf_index` 落盘 == 打印（同一 dict），逐轮中位数是 AND 的第二条规则。真正可做的是「终端摘要只印 pooled index、不印也在判决的逐轮中位数」这一报告完整性缺口 |
+| #7 G5 读者侧规则 + grandfather 表 | **REJECT 为永远不发的空转**：写侧 `bool(...)` 已把值域钉成 bool，台账 1166/1166 齐全。若要做读者侧，唯一非空的规则是 `proposal_id` 绑定（11 条 accepted 里 4 条点名别处），需 grandfather 4 行 + 写侧配合 |
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.336.K）
+
+0. **`_gather_cached` 部分短缺断言 + 同一提交的 strict-xfail 测试（lane2）** —— 一行 assert 落在
+   `mini_vllm/layers/attention.py:184`（以及 `:342-346` 的重复 gather），需门禁档期；pin 与 assert 同批落地。
+1. **采样出口侧词表上界（lane5）** —— 需门禁档期；先给 `Sampler` 加 `token_id_upper_bound` 注入，再
+   `logits[:, bound:] = -inf`，`sampler.py:186` 的全宽 fallback 同改；判据是「空洞 id 不再流出」，不是 `perf_index`。
+2. **面板缓存键加 shape（`linear.py:91`）+ `test_linear_panel_plan_cache.py:29-31` 的 docstring 数字 + 翻
+   两条 strict xfail（lane3/lane7）** —— 同一提交；顺带决定 `divide()` 裸 assert 是否换成显式 `raise`。需门禁档期。
+3. **`Scheduler.preempt` 的重复驻留（lane1 / deferred 103200）** —— 修复等容量契约；可先落**免门禁**的一半：
+   一条 strict-xfail 测试钉「`preempt()` 会移除旧驻留引用」（今天必红，`tests/` 不在计时路径）。
+4. **`bench_gate.py:351-356` 的 config 块记录 `MINI_VLLM_PREFILL_THREADS`（lane4）** —— 免门禁、不碰阈值，
+   让「外层 shell 的线程数」在门禁产物里可见；是线程宽度裁定的前置证据。
+5. **`run_gate.py` 终端摘要补印逐轮中位数（lane6）** —— 涉及 `check_evidence` / `record_ledger` 读者，按五文件
+   报告类改动对待，不要当一行改。
+6. **`prelease_publish.py:1336` 的 `OSError` 未捕获（lane8 附带发现）** —— 缺 `versions/index.json` 时 summary
+   阶段仍 traceback，与本轮同形，优先级低于本轮那条。
+7. **读者侧 `proposal_id` 绑定规则（lane7）** —— 需先把 4 条历史例外 grandfather 掉；在此之前不加读者侧规则。

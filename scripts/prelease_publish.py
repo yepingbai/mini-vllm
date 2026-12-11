@@ -216,9 +216,23 @@ def mask_volatile(text: str, provenances: list[tuple[str, str, str]]) -> str:
     return _TS_RE.sub("<TIMESTAMP>", text)
 
 
+class MaskedJsonError(ValueError):
+    """A committed JSON artifact could not be compared: bad JSON or not an object.
+
+    ``--check`` must report a corrupt artifact as *stale*, with its path, instead
+    of dying on a bare ``JSONDecodeError`` mid-comparison: the traceback names no
+    file and skips the remaining staleness checks (see ``stale_derived_paths``).
+    """
+
+
 def _masked_json(blob: str, provenances: list[tuple[str, str, str]]) -> dict:
     """Parse, drop the render stamp, mask provenance, and re-serialise canonically."""
-    data = json.loads(blob)
+    try:
+        data = json.loads(blob)
+    except ValueError as exc:
+        raise MaskedJsonError(f"not valid JSON ({exc})") from exc
+    if not isinstance(data, dict):
+        raise MaskedJsonError(f"expected a JSON object, got {type(data).__name__}")
     data.pop("generated_at", None)
     if isinstance(data.get("git"), dict):
         data["git"] = {"branch": "<BRANCH>", "head_sha": "<SHA>", "head_subject": "<SUBJECT>"}
@@ -229,8 +243,15 @@ def committed_provenance() -> tuple[str, str, str]:
     """Provenance recorded *inside* the committed dashboard, if readable."""
     path = DASHBOARD / "dashboard.json"
     try:
-        recorded = json.loads(path.read_text()).get("git") or {}
+        recorded = json.loads(path.read_text())
     except (OSError, json.JSONDecodeError):
+        return ("", "", "")
+    if not isinstance(recorded, dict):
+        # Legal JSON that is not an object (``[]``, ``"x"``) has no provenance
+        # to mask; ``--check`` reports the file itself as unreadable elsewhere.
+        return ("", "", "")
+    recorded = recorded.get("git") or {}
+    if not isinstance(recorded, dict):
         return ("", "", "")
     return (
         str(recorded.get("branch") or ""),
@@ -257,9 +278,13 @@ def stale_dashboard_paths(provenances: list[tuple[str, str, str]]) -> list[str]:
                 stale.append(f"{rel} (missing)")
                 continue
             if name.endswith(".json"):
-                same = _masked_json(fresh.read_text(), provenances) == _masked_json(
-                    committed.read_text(), provenances
-                )
+                try:
+                    same = _masked_json(fresh.read_text(), provenances) == _masked_json(
+                        committed.read_text(), provenances
+                    )
+                except (OSError, MaskedJsonError) as exc:
+                    stale.append(f"{rel} (unreadable: {exc})")
+                    continue
             else:
                 same = mask_volatile(fresh.read_text(), provenances) == mask_volatile(
                     committed.read_text(), provenances
