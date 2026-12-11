@@ -14,5 +14,13 @@
   "result": "green",
   "why_one_run": "本轮没有废跑：门禁目录在跑之前不存在，所以第一遍就是有效遍。",
   "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_runs` 在 105523 的第一遍里红过一次，之后未复现；本轮没碰到。"
+ },
+ "published": {
+  "final_head": "e56348f47e59c2aa840301d8c9d1f0459f816fee",
+  "final_tree": "eab7870f36c4ae6519b4668ad3b1f0cd88200ffb",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
  }
 }
