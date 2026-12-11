@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "002315",
+ "created_at": "2026-12-12T00:51:06+0800",
+ "branch": "bench-dev-improved-002315-agent1",
+ "proposal_id": "002315-lane3-rmsnorm-fp64-widening",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:002315-lane3-rmsnorm-fp64-widening",
+ "tl_signoff": "SIGNED:002315",
+ "decision": "rejected",
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是 RMSNorm 视为「已足够精确」的 dtype 集合——float64 因此不再被降到 float32，而 float32 分支文本未变，没有构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 00:27:17 / lane2 00:26:37 / lane3 00:28:21 / lane4 00:26:32 / lane5 00:33:05 / lane6 00:27:11 / lane7 00:33:56 / lane8 00:29:50，全部早于裁决 00:34:12 与 B1 提交 00:35:00；无迟到登记）；全量套件 4648 passed, 1 warning in 1116.87s (0:18:36)（B1 e8c167cd，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS）。本轮唯一变量：RMSNorm 的加宽判据由 `orig_dtype is _f32` 改为 `orig_dtype in (_f32, torch.float64)`。float64 是 config.py 准入、tests/test_config_dtype_validation.py 钉住、model_runner.py 会真的用来建整个模型的运行时 dtype，但旧判据把它当成「比 fp32 窄」，于是每个 norm 都过一次 float32，`add_rms_forward` 还把残差流本身按 float32 重写（28 层累积）。改前实测（H=1024 seed 0 对精确 float64 参考）：rms 2.940364995929201e-07 / add 3.046728065392301e-07 / residual 3.0459782252023615e-07；改后逐位相等。RED 在真的回滚过 layernorm.py 的树上跑最终版测试：3 failed 2 passed（两条通过的正是 fp16/fp32 分支，说明本轮没有顺手改半精度）；GREEN 5 passed；家族 39 passed。float32 与 fp16/bf16 三条分支文本未变，fp16/bf16 输出 torch.equal 恒等，所以门禁固定的 float32 路径逐位中性——本轮**确实**改了计时路径上的文件（layers/ 在 timed_path_files 里），所以 timed_path_untouched 写 False，不起门禁的许可来自位中性而不是「没碰计时路径」；§7.331 追加后读文档的 6 个测试文件重跑见 gates/002315/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/002315/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

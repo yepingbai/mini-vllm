@@ -1,0 +1,79 @@
+{
+ "run_id": "002315",
+ "cycle": "002315",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-002315-agent1",
+ "base_sha": "e521decb20f7cb85b1c225cc07efb5b2f2ddb825",
+ "decided_at": "00:34:12",
+ "approved": {
+  "id": "002315-lane3-rmsnorm-fp64-widening",
+  "lane": "lane3",
+  "title": "RMSNorm 把「非 float32」一律当 fp16 处理：config 准入且测试钉住的 float64 模型，残差流每层被静默降到 fp32",
+  "one_variable": "RMSNorm 的加宽判据：`orig_dtype is _f32`（float64 因此走**降精度**分支，过一遍 float32 再算 norm，add_rms_forward 还把残差流按 float32 重写，28 层累积）→ `orig_dtype in (_f32, torch.float64)`。不改 dtype 准入（config.py）、不改模型构建（model_runner.py）、不改 eps/权重/kernel；float32/fp16/bf16 三条分支文本未变。",
+  "verdict": "PATCH_READY",
+  "reason": "本轮唯一「配置层准入、执行层降精度」的静默错值：float64 被 config 接受、被测试钉住、被 model_runner 用来建模型，却被 norm 的 `orig_dtype is _f32` 判成需要加宽，每层过一次 float32，残差流被重写，28 层累积。TL 亲验：改前 rms 2.940364995929201e-07 / add 3.046728065392301e-07 / residual 3.0459782252023615e-07（H=1024 seed 0 对精确 float64 参考），改后逐位相等；RED 3 failed 2 passed、GREEN 5 passed、家族 39 passed；float32 分支文本未变、fp16/bf16 输出 torch.equal 恒等，所以计时的 float32 门禁路径位中性。",
+  "approval_conditions": [
+   "float32 分支必须逐字不变（`_wide` 只做成员判断，不新增 cast），否则计时的 float32 门禁路径会被无谓改动",
+   "float16/bfloat16 仍必须走原来的 x.float() 加宽分支（RED 里必须仍然通过），否则等于把半精度也改了",
+   "新增测试必须证明 float64 改前确实被降精度（RED 3 failed），而不是只证明改后通过",
+   "不得触碰 config.py / model_runner.py：本轮只改 norm 的判据，dtype 准入与模型构建方式不动",
+   "测试里对 `.float()` 的 spy 断言要区分「模块自己 cast」与「参考实现 cast」，否则会数出假调用"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "00:27:17",
+  "lane2": "00:26:37",
+  "lane3": "00:28:21",
+  "lane4": "00:26:32",
+  "lane5": "00:33:05",
+  "lane6": "00:27:11",
+  "lane7": "00:33:56",
+  "lane8": "00:29:50"
+ },
+ "late_filed": [],
+ "verdicts": {
+  "1": {
+   "verdict": "deferred",
+   "reason": "真实缺陷且已实测量化（taskset -c 0-7 下 cpu_count 仍报 32、affinity 8，宽度取 24/16 → GEMM 512x1024@1024x3072 中位 15 次 8 线程 7.00 ms vs 24 线程 10.38 ms，1.48x；全掩码超订 24 线程 4.03 ms vs 32 线程 15.64 ms），但它在 32-CPU 的门禁宿主上恒为 no-op（width 已经是 24/16），本轮没有第二次门禁机会可用来证明 taskset 场景；而且提案把「宽度来源 + 拓扑折半 + is_cuda」三件事捆在一起。下一轮拆成 A（min(..., _available_cpus())，必须在 taskset 下手测）与 B（is_cuda 默认设备语义，本机不可验证）。RED 日志已存 lane1_red.log（6 条 AttributeError: module 'mini_vllm.platform' has no attribute '_available_cpus'），补丁已按轮规回滚。"
+  },
+  "2": {
+   "verdict": "deferred",
+   "reason": "构造期守卫（scale 非实数/非正/非有限 → ValueError，attention.py:361-367），纯预防、无 config 入口、默认路径位中性；但它和本轮已批的 lane3 同属「加一道守卫」，一轮只批一个变量，且它不修复任何现存可见错误。下轮候选。"
+  },
+  "3": {
+   "verdict": "approved",
+   "reason": "float64 是 config.py 准入、tests/test_config_dtype_validation.py 钉住、model_runner.py 会真的用它建整个模型的运行时 dtype，但 layernorm 的加宽判据是 `orig_dtype is _f32`，于是 float64 走的是**降精度**分支：每个 norm 过一次 float32（约 3e-7 相对误差），且 add_rms_forward 把残差流本身按 float32 重写，28 层累积。TL 亲验：改前 rms 2.940364995929201e-07 / add 3.046728065392301e-07 / residual 3.0459782252023615e-07（H=1024 seed 0 对精确 f64 参考），改后逐位相等；RED 3 failed 2 passed、GREEN 5 passed、家族 39 passed；float32/fp16/bf16 三个分支文本未变（fp16/bf16 输出 torch.equal 恒等），所以计时的 float32 门禁路径位中性，本轮不需要门禁也不需要 golden。"
+  },
+  "4": {
+   "verdict": "deferred",
+   "reason": "export 前提成立（/data/home/lucasbai/models/Qwen3-0.6B/config.json = 726 B，sha256 660db3b7…f27dd 正好等于 benchmarks/golden/golden.json:model.config_sha256），但落地要新增 benchmarks/golden/** 下的快照文件并改 _config_candidates 顺序，而 benchmarks/golden/** 是 docs/TEAM_PROTOCOL.md:213-214 的 TL 保护区，需要专门一轮。"
+  },
+  "5": {
+   "verdict": "deferred",
+   "reason": "出口无界的证据链这轮补强了（gap 行 [151669,151936) 的 embedding 范数 0.302–0.361，不是零填充；真实 fp32 forward 下 gap softmax 质量 T=1 时 1.594e-07、T=2 时 2.273e-04；Sampler 对 151700 在 temp 0/1 都直接返回），但最小可信版本是 3 文件 4 处 + 5 个测试、自估 60 分钟，且 mask 落在计时路径上（自报 87.5 µs/step @bs1），本轮锁只有 30 分钟、全量套件已占 18.5 分钟，装不下「改 + RED/GREEN + 全量 + 门禁」；另外 stop-id 校验属于未合并的 2c30f2fd 对象，是另一个变量。下轮优先。"
+  },
+  "6": {
+   "verdict": "deferred",
+   "reason": "A314 盲区复核成立（scripts/check_evidence.py:18488-18491 对 head 不是 40-hex 只做 rtsha_counts[5] += 1，run_tree_claims 在 head=='unknown' 时返回 []；归档 1107 份 pytest.json 中 17 份有 head、17/17 都是 40-hex、0 份散文），修法是 :18491 之后补一条带定位的 WARN，并同轮改 tests/test_check_evidence_run_tree_sha.py:96-101。它仍是「加检查器」类，与已批变量同类，留待专门一轮。"
+  },
+  "7": {
+   "verdict": "deferred",
+   "reason": "复核把 runbook 的说法修正了一半：AST 扫描 10 个 scripts/*.py 共 329 次 json 解析，其中 json.load 285 次恰好 1 处无守卫（check_evidence.py:28776），json.loads 44 次有 6 处无守卫，所以「唯一」只在 load 口径下成立；实测 8 帧 traceback、stderr 无文件名、exit 1，[1,2,3] 还会从 JSONDecodeError 变成 AttributeError，因此 +4/−1 不够、要到 +6/−1；影响面几乎为零（一个生产调用点、一个测试调用点）。是清晰的单文件单变量，但同样属于守卫类，本轮只批一个，留待下轮（可作下轮首选项）。"
+  },
+  "8": {
+   "verdict": "deferred",
+   "reason": "复核确认 tl_signoff 在整个 scripts/ 与 mini_vllm/ 里只有 3 处写侧、零读者（全树无字面量 SIGNED），归档 11 条 accepted 里 4 条形态违规（033005 APPROVED_ONE / 082254 approved: / 091641 approved pre-construction: / 172002 TL agent1: per-var approved），且 G5_review 就是 bool(tl_signoff)（record_ledger.py:393），真正的 fail-open 是只判真假不判形态。但落地要同轮改 tests/test_record_ledger_atomic.py:78、tests/test_ledger_g3_verdict_type.py:47 与 docs/SCHEDULED_CYCLE_PROMPT.md:30（该行字面允许裸 SIGNED，与 TEAM_PROTOCOL:176 自相矛盾），是 3 文件变量而非单文件；读者臂还要 7 个接线点 + baseline。留待专门一轮。"
+  }
+ },
+ "census": {
+  "proposals_filed": 8,
+  "approved": 1,
+  "deferred": 7,
+  "declined": 0,
+  "mini_vllm_files_changed": 1,
+  "dtype_branches_preserved_verbatim": 3,
+  "tests_added": 5,
+  "measured_relative_error_before": 2.940364995929201e-07,
+  "measured_relative_error_after": 0.0
+ }
+}
