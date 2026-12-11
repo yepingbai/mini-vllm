@@ -45,6 +45,7 @@ import argparse
 from dataclasses import dataclass
 import html
 import json
+import os
 import re
 import subprocess
 import sys
@@ -541,6 +542,48 @@ def _shown(path: Path) -> str:
     return str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else str(path)
 
 
+def _write_text_atomic(path: Path, text: str) -> None:
+    """Publish ``text`` at ``path``: the old bytes or the new ones, never a prefix.
+
+    ``path.write_text`` truncates and then writes in place, which is fine for a
+    file this tool also renders from scratch but not for the gate record it
+    *rewrites*: a crash, SIGKILL or ENOSPC mid-write leaves a truncated
+    ``gates/<run>/pytest.json`` that nothing rebuilds, that ``stamp_run_tree``
+    itself refuses to publish on the next attempt (``return 1`` at the call
+    site), and that ``git add -A benchmarks`` would sweep into the publish
+    commit because ``benchmarks/results/`` is a derived root.
+
+    The bytes are therefore staged in a temporary file in the *same* directory
+    (same filesystem, so the publish is one atomic step), flushed and fsynced,
+    and only then moved onto the final name with ``os.replace`` -- the same
+    shape as ``record_ledger._write_entry`` and the ``versions/vNNN`` bundle
+    publish.  Nothing about the success path changes: the bytes written are
+    exactly ``text``, and a failure still raises (it is not swallowed into a
+    ``(changed, why)`` return, which would let a publish run complete without
+    the run-tree SHA it promised to record).
+    """
+    # ``mkstemp`` files are 0600; a gate record is world-readable today and the
+    # publish commit is shared evidence, so keep the destination's mode (or the
+    # 0644 a plain ``write_text`` would have produced for a new file).
+    mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
+    staged = tempfile.NamedTemporaryFile(
+        "w", encoding="utf-8", dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp", delete=False
+    )
+    try:
+        with staged as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(staged.name, mode)
+        os.replace(staged.name, path)
+    except BaseException:
+        try:
+            os.unlink(staged.name)
+        except OSError:
+            pass
+        raise
+
+
 def run_tree_claims(record) -> list[tuple[str, str]]:
     """``(field, sha)`` pairs a gate record names as the tree its tests ran on."""
     if not isinstance(record, dict):
@@ -887,7 +930,7 @@ def stamp_run_tree(run_id: str, gates_dir: Path | None = None, head: str | None 
         return [], None
     changed = sorted(key for key in stamp if merged.get(key) != (block or {}).get(key))
     record[PUBLISHED_BLOCK] = merged
-    path.write_text(render_stamped(raw, record, merged), encoding="utf-8")
+    _write_text_atomic(path, render_stamped(raw, record, merged))
     return changed, None
 
 
