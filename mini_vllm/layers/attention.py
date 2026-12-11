@@ -148,21 +148,37 @@ def store_kvcache(
 # --------------------------------------------------------------------------- #
 
 
-def _sdpa(q: torch.Tensor, k: torch.Tensor, v: torch.Tensor, mask=None, is_causal: bool = False):
-    """SDPA with grouped-query attention support across torch versions."""
+def _sdpa(
+    q: torch.Tensor,
+    k: torch.Tensor,
+    v: torch.Tensor,
+    mask=None,
+    is_causal: bool = False,
+    scale: float | None = None,
+):
+    """SDPA with grouped-query attention support across torch versions.
+
+    ``scale=None`` keeps torch's own ``1/sqrt(E)`` default, so callers that do
+    not care stay bit-identical; callers that do care must pass it explicitly
+    or their ``softmax_scale`` silently evaporates on this backend.
+    """
     use_gqa = q.size(1) != k.size(1)
     try:
         if use_gqa:
             return F.scaled_dot_product_attention(
-                q, k, v, attn_mask=mask, is_causal=is_causal, enable_gqa=True
+                q, k, v, attn_mask=mask, is_causal=is_causal, enable_gqa=True, scale=scale
             )
-        return F.scaled_dot_product_attention(q, k, v, attn_mask=mask, is_causal=is_causal)
+        return F.scaled_dot_product_attention(
+            q, k, v, attn_mask=mask, is_causal=is_causal, scale=scale
+        )
     except TypeError:  # pragma: no cover - torch < 2.5
         if use_gqa:
             repeat = q.size(1) // k.size(1)
             k = k.repeat_interleave(repeat, dim=1)
             v = v.repeat_interleave(repeat, dim=1)
-        return F.scaled_dot_product_attention(q, k, v, attn_mask=mask, is_causal=is_causal)
+        return F.scaled_dot_product_attention(
+            q, k, v, attn_mask=mask, is_causal=is_causal, scale=scale
+        )
 
 
 def _gather_cached(k_cache: torch.Tensor, v_cache: torch.Tensor, block_ids: list[int], length: int):
@@ -229,6 +245,7 @@ def _naive_prefill(q, k, v, k_cache, v_cache, context, scale):
             v_i.transpose(0, 1).unsqueeze(0),
             mask=mask,
             is_causal=is_causal,
+            scale=scale,
         )
         out[q_start:q_end] = o.squeeze(0).transpose(0, 1)
     return out
@@ -252,7 +269,7 @@ def _step_memo(context) -> dict:
     return memo
 
 
-def _naive_decode(q, k_cache, v_cache, context, k_mirror=None, v_mirror=None):
+def _naive_decode(q, k_cache, v_cache, context, k_mirror=None, v_mirror=None, scale=None):
     """Decode attention with one batched SDPA per layer instead of one per request.
 
     All requests in a decode step share the same query position, so their KV
@@ -288,6 +305,7 @@ def _naive_decode(q, k_cache, v_cache, context, k_mirror=None, v_mirror=None):
             q[0:1].transpose(0, 1).unsqueeze(0),
             k_i.transpose(0, 1).unsqueeze(0),
             v_i.transpose(0, 1).unsqueeze(0),
+            scale=scale,
         )
         return o.squeeze(0).transpose(0, 1)
 
@@ -332,10 +350,10 @@ def _naive_decode(q, k_cache, v_cache, context, k_mirror=None, v_mirror=None):
     if "uniform" not in memo:
         memo["uniform"] = all(length == max_len for length in lengths)
     if memo["uniform"]:
-        o = _sdpa(q_b, k_b, v_b)
+        o = _sdpa(q_b, k_b, v_b, scale=scale)
     else:
         key_mask = torch.arange(max_len, device=q.device).unsqueeze(0) < context_lens.unsqueeze(1)
-        o = _sdpa(q_b, k_b, v_b, mask=key_mask.unsqueeze(1).unsqueeze(2))
+        o = _sdpa(q_b, k_b, v_b, mask=key_mask.unsqueeze(1).unsqueeze(2), scale=scale)
     return o.squeeze(2)
 
 
@@ -415,4 +433,6 @@ class Attention(nn.Module):
             return self._flash_forward(q, k, v, context)
         if context.is_prefill:
             return _naive_prefill(q, k, v, k_cache, v_cache, context, self.scale)
-        return _naive_decode(q, k_cache, v_cache, context, self.k_mirror, self.v_mirror)
+        return _naive_decode(
+        q, k_cache, v_cache, context, self.k_mirror, self.v_mirror, scale=self.scale
+    )

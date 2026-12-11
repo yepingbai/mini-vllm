@@ -104,9 +104,9 @@ def _spy_sdpa(monkeypatch):
     calls: list[object] = []
     real = A._sdpa
 
-    def spy(q, k, v, mask=None, is_causal=False):
+    def spy(q, k, v, mask=None, is_causal=False, scale=None):
         calls.append(mask)
-        return real(q, k, v, mask=mask, is_causal=is_causal)
+        return real(q, k, v, mask=mask, is_causal=is_causal, scale=scale)
 
     monkeypatch.setattr(A, "_sdpa", spy)
     return calls
