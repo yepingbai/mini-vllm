@@ -44,7 +44,9 @@ def record(tmp_path, **overrides):
          "--branch", "b",
          "--decision", "accepted",
          "--tl-approval", "ok",
-         "--tl-signoff", "ok"],
+         # G5 wants SIGNED:<proposal_id> (033606); the value is incidental
+         # here -- these tests pin the G3 verdict type, not the receipt.
+         "--tl-signoff", "SIGNED:135001"],
         capture_output=True, text=True,
     )
 
