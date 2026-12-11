@@ -171,7 +171,7 @@ scripts/ci_local.sh --baseline-ref prerelease --out /tmp/cycle
 - 对照 `RELEASE_STANDARD.md` §6 打勾；
 - 输出 `SIGNED:<proposal_id>` 或 `REJECTED:<reason>`。
 
-只有 `SIGNED` 才允许：
+只有 `SIGNED:<proposal_id>` 才允许：
 
 ```bash
 git add -A
@@ -11308,7 +11308,7 @@ positions 在每个序列边界重新起算，于是 `wide=False`、看到 16 �
 > 2) 并行启动 8 个只读 specialist 各交 1 份 JSON 提案（角色见 docs/TEAM_PROTOCOL.md）。
 > 3) 把提案原样交给 TL；只有 TL 回复 APPROVED 才能让对应 agent 施工。
 > 4) 施工后跑 `scripts/ci_local.sh`（单测+golden+ABBA 门禁）。
-> 5) 只有 TL 回复 SIGNED 且门禁全绿，才 commit/push 并合入 prerelease；
+> 5) 只有 TL 回复 `SIGNED:<proposal_id>` 且门禁全绿，才 commit/push 并合入 prerelease；
 >    绝不碰 main。失败也要写 ledger、保留分支、释放锁。
 > 6) 最后用一行汇报结果和证据路径。
 > 预算 10 分钟；超时就保留分支、标记 timeout、不合入。

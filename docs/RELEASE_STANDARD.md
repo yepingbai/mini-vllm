@@ -26,7 +26,7 @@
 | G2 | Accuracy | golden 12/12 exact；无 NaN；默认 fp32 greedy 不变 | `accuracy.json` |
 | G3 | Performance | 同轮成对 `perf_index ≥ 1.03`；B1/B8 ≥0.98×；prefill ≤1.0526×（`1/0.95`） | `comparison.json` |
 | G4 | Reproducibility | 同模型哈希/线程/负载；CV ≤8%；无并发压测 | `gate_*.json` + env |
-| G5 | Review | TL `SIGNED`；diff 已看；回滚方案明确 | review 记录 |
+| G5 | Review | TL `SIGNED:<proposal_id>`；diff 已看；回滚方案明确 | review 记录 |
 | G6 | Merge hygiene | 线性历史；未改 golden/阈值；分支已 push | git 记录 |
 | G7 | Release | 连续 3 accepted + 全量 core + 24h soak + 人工审批 | release checklist |
 

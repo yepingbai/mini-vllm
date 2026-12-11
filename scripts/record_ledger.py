@@ -233,6 +233,34 @@ def accuracy_identity_mismatches(comparison) -> list:
     return reasons
 
 
+SIGNOFF_FORM = "SIGNED:<proposal_id>"
+_SIGNOFF_RE = re.compile(r"SIGNED:\S+", re.ASCII)
+
+
+def signoff_format_error(signoff: str) -> str | None:
+    """G5: an accepted row's ``--tl-signoff`` must be ``SIGNED:<proposal_id>``.
+
+    ``RELEASE_STANDARD.md:351`` defines the receipt as ``SIGNED:<proposal_id>``
+    ("缺签名不 merge"), and the recorded sample carries
+    ``"SIGNED:attn-kv-20261130-113000"``.  The writer only tested truthiness
+    (``not args.tl_signoff``), so the bare token ``SIGNED`` -- which binds no
+    proposal and cannot be tied to the row's ``--proposal-id`` -- recorded a
+    G5 pass.  ``SIGNED:`` with an empty payload, ``SIGNED :x`` (space before the
+    colon) and lowercase ``signed:x`` are equally unbound and equally accepted.
+    The value is matched and then stored after ``.strip()``: a receipt is the
+    token, not the whitespace around it, and a row holding ``"SIGNED:x\n"``
+    would fail a reader's ``startswith("SIGNED:")`` -- the very unreadable-row
+    class this check exists to prevent.
+    """
+    if not signoff:
+        return (f"refusing to record accepted: missing --tl-signoff "
+                f"(expected {SIGNOFF_FORM})")
+    if _SIGNOFF_RE.fullmatch(signoff.strip()) is None:
+        return (f"refusing to record accepted: --tl-signoff {signoff!r} is not "
+                f"{SIGNOFF_FORM}")
+    return None
+
+
 def accuracy_gate(comparison) -> bool:
     """G2: an accuracy square may only be green on a bound, exact, run-local payload
     that also names the run ``G3`` timed.
@@ -416,8 +444,12 @@ def main() -> None:
     accepted = args.decision == "accepted"
     if accepted and not (perf_ok and accuracy_ok):
         raise SystemExit("refusing to record accepted: performance or accuracy gate did not pass")
-    if accepted and not args.tl_signoff:
-        raise SystemExit("refusing to record accepted: missing --tl-signoff")
+    if accepted:
+        signoff_error = signoff_format_error(args.tl_signoff)
+        if signoff_error:
+            raise SystemExit(signoff_error)
+        # Store the receipt, not the whitespace around it (see the docstring).
+        args.tl_signoff = args.tl_signoff.strip()
 
     gates = {
         "G0_scope": bool(args.tl_approval),
