@@ -26349,3 +26349,23 @@ print(f([{"run_id":"999","created_at":"2026-12-03T10:00:00+0800","decision":"acc
 6. **w8 的下半场**：把 `TEST_EVIDENCE_SINCE` 从手工时间戳收敛为「recorder 首写该标志的
    `run_id + created_at` 双锚」；同一条 `checks` 循环纳入 `G5_review`（需先定义 merge 口径）。
 7. **v009–v011 的 errata 落位**随第 3 项一起做，不单独开轮。
+
+### L. 发布链与本轮实测数字
+
+| 环节 | SHA / 值 | 说明 |
+| --- | --- | --- |
+| base（prerelease） | `85df27e5f6f967e22425309340d4bad0c38660d5` | cycle 154705 的 M2 |
+| B1（代码+测试+本节 A–K） | `63d85fd19d46c520c59fd24a0c084db43b7d4292`（tree `8150a53c6cc7e5a9fe6ef7b92f15eae41397a46c`） | `+29/−0` 一行文件 + 新增 5 例测试 |
+| 全量套件（干净 B1 树上跑） | **4602 passed, 1 warning in 1107.28 s (0:18:27)**，`EXIT=0` | 日志 `/data/home/lucasbai/dsh_output/163707/pytest_full.log`；**不传 `--timeout`**、`env -u MINI_VLLM_PREFILL_THREADS`、不接 `| tail`、跑之前 `gates/163707/` 不存在 |
+| B2（门禁产物 + 账本 + 本节 L） | 见 `git log --oneline` | 5 份产物：`proposals.json`（8 filed / 8 lanes / `lane_count 8`）、`proposals_decision.json`（`approved` + 顶层 `approved_id`）、`pytest.json`、`timed_path_proof.json`、`no_gate.json` |
+| 账本行 | `benchmarks/ledger/163707.json` | `created_at 2026-12-11T17:09:10+0800`、`kind no_gate`、`decision rejected`、`perf_index 1.0`、`gates.G1_tests True`（本轮自己这一行就带测试证据） |
+| M1 / M2 | 由 `prelease_publish.py --run-id 163707` 输出并记在 `gates/163707/pytest.json:published.final_head` | 不写进本节：L 属于 B2，M1/M2 在 B2 之后才存在，写进来就得再开一次提交（append-only 的代价） |
+
+**发布后必须成立的三条**（与 §7.319.L6 同口径，留给下一轮复核）：
+(a) `python scripts/check_evidence.py --since 163707` → `ERRORS: 0`；
+(b) `python scripts/check_release_state.py` → `problems: []`，且 `ledger_cycles 1150` / `accepted 11`；
+(c) `python scripts/prelease_publish.py --check` → `changed: 无`。
+
+**本轮的一条纪律**：`gates/163707/` 必须在全量套件**跑完之后**才落树。`tests/test_check_evidence*.py`
+里的「真实归档」用例会扫 `benchmarks/results/gates/`，半成品目录会被它们扫到并让整套变红
+（§7.318.J6 踩过一次）。本轮按此顺序执行：B1 → 全量 → 落产物 → B2。
