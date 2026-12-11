@@ -26622,6 +26622,9 @@ TL 用一次**真实回归**证明它是假绿：把 §7.321 修好的写端改�
 反例也写清楚：本轮 `w7`（accepted 行 `G1_tests` 锚点换成归档 stamp）已独立复核过，`w5`（冻结 README
 的 `8 版` 用 append-only `ERRATA.md` 更正）机器见证也已具备，两者都是**纯新增/纯口径**改动，扫描面小；
 而「唯一守卫是假绿 + HEAD 红」是每轮都在付的利息，优先。
+**事后要记一笔**：`w1`（`accepted_cycle` 复核发布门槛，队列第 0）在 18:49 才落盘，晚于本轮判决。
+它本来就在上一轮 `§7.321.K` 的第 0 位，TL 的选择是「不中途换变量」（B1 已提交、全量套件已开跑），
+它继续留在队列第 0，TL 已亲验它在干净档案上无副作用（见 §F）。
 
 ### C. 缺陷链（主体 / 期望 / 路径 / 后果）
 
@@ -26664,12 +26667,17 @@ TL 用一次**真实回归**证明它是假绿：把 §7.321 修好的写端改�
 
 ### F. 本轮 8 个 lane 的判决（全部只读；提案在 `dsh_output/181235/w*/proposal.json`）
 
+8/8 全部落盘，但只有 5 条早于判决（w2 18:26 / w5 18:23 / w7 18:22 / w8 18:27 / w6 18:30 落盘）；
+**w1 18:49、w3 18:46、w4 18:51 都晚于 B1 提交时点（18:43:10）**，它们的数字一律是自报——TL 只亲验了
+`w1` 在干净档案上的无副作用（见下表 w1 行），w3/w4 的自报**未经复核**，§I.3/§I.4 记录了它们与
+`171344` 对应车道的分歧。
+
 | lane | 提案 | 判决 | 关键事实 |
 | --- | --- | --- | --- |
-| w1 | 未落盘 | 未采纳（截止 B1 提交时点未落盘） | 只读车道在 18:15 后未再写文件；TL 于 18:41 催收后仍未落盘。本轮判决不依赖它，B2 若落盘再补记 |
+| w1 | `181235-w1-release-bar` | 备选（队列第 0；18:49 落盘，晚于 B1 提交时点，B2 补记） | `accepted_cycle()` 复核了行内每一条自述，**唯独不复核发布门槛**：`perf_index` 只要不是 `None` 就算 accepted。TL 亲验（clone 上打补丁）：干净档案仍 `exit 0 / problems [] / accepted 11 / cumulative 2.8371683108159402`；同一行 `accepted_cycle` 在 base 接受 `perf_index=0.97`，补丁后拒绝（`1.0299` 拒、`1.03` 收）。自报（构造 0.97x 自洽档案 → `exit 1` + 5 条 problems、不铸 `v012`）未逐项复核。补丁 2 文件 |
 | w2 | `181235-w2-approved-shape` | 备选（队列第 1） | `scripts/prelease_publish.py:450` 仍是全文件唯一无守卫读（行号因 §7.321 落地由 449 → 450）；766 份 decision 普查：`approved` 为 dict **453** / missing **310** / null **3** / 非对象 **0**；崩溃发生在任何写之前；真实命中 1 例（`082002-r2`）已在 `37ecbe54` 被修，无半途发布 |
-| w3 | 未落盘 | 未采纳（截止 B1 提交时点未落盘） | 目录自始至终为空；TL 于 18:41 催收后仍未落盘。B2 若落盘再补记 |
-| w4 | 未落盘 | 未采纳（截止 B1 提交时点未落盘） | 该车道在 `/tmp` 独立副本上跑了全量套件（18:40 日志已 1.1 MB），TL 于 18:41 要求先收口 proposal 后仍未落盘；不阻塞本轮 |
+| w3 | `181235-w3-scanner-shape-guards` | 备选（队列第 2；18:46 落盘，晚于 B1 提交时点，B2 补记） | 形状守卫的**崩溃面比 `171344` r3 自报的更大**：13 个读点/11 个 arm（`check_dir` L224/L227、pytest L339、A17 2111、A19 2300、A20 2379、A21 2489、A36 4128/4131、A112 10942、A190 16731、registry 28106/28192/28307、baseline 28786）；注入 `[]` 到 `no_gate.json` 时旧代码 **72.76 s 之后**才炸在 L227（整轮白跑）。自报：base 0 ERROR/505 WARN，patched clean 同为 0/505（505 行 finding 只差一条自指 A273 行号），注入后 exit 0 / 507 WARN；新测试 34 例（base 33 failed/1 passed → patched 34 passed）。**与 r3 的 +15/−0、507 WARN、10 failed→26 passed 冲突，两套数字都未经 TL 逐项复核**，见 §I.3 |
+| w4 | `181235-w4-greedy-oracle` | 备选（队列第 3；18:51 落盘，晚于 B1 提交时点，B2 补记） | greedy 归约 `argmax` → `max(nan_to_num(logits, nan=-inf, posinf=+inf, neginf=-inf), dim=-1).indices`，`sampler.py:146`（快路径）与 `:207`（混合批）必须同改。自报：torch 2.15.0+cpu 的 `argmax` 在含 NaN 行上返回**第一个 NaN 的下标**（200 次 × 线程 1/2/4/8/16 确定性），故先擦后归约；`lm_head.weight[12345]` 一行 NaN → 恰好 1 个 NaN logit，base 返回 **12345**、真最大 **92013**；85 例 oracle（base 22 failed/63 passed → patched 85 passed），采样器相关 185 + greedy-e2e 184 两侧全绿。成本自报 b1 **0.919** / b8 **0.894** / b32 **0.931**（`b32` 与 `171344` r7 的 0.908 不一致，噪声带自报 0.96–1.09 比 A/A 0.97–1.03 宽）。另证：整行 NaN（KV-pad 那一类）两条路径都返回 token 0，与本缺陷正交 |
 | w5 | `181235-w5-frozen-errata` | 记录（队列第 4） | 生成器侧的 `CHAIN_NOTE` 已在 `c9ffb07e` 修好；残留的 `8 版` 只在**冻结**的 v009/v010/v011 里（正确值 9/10/11），冻结提交 `7c7b4ccf`/`0e02b0d7`/`4ca43ffe`；改法 = 新增 `versions/ERRATA.md`（append-only，冻结文件一字不动） |
 | w6 | `181235-w6b-test-source-of-truth` | **采纳（本轮唯一变量）** | 见 A/C/D/E：主体、期望、临时目录三处都指向被测树；旧文件在真实回归上假绿（5/5 无反应）且 HEAD 红 |
 | w7 | `181235-w7-test-evidence-anchor` | 备选（队列第 6） | TL 独立复核：`git log -S 'G1_tests' -- scripts/record_ledger.py` 只有 `d6471881` + `0594af4a`；`0594af4a:scripts/record_ledger.py:45` 起就写 `"G1_tests": None`；7 条 null accepted 行的 `gates/<id>/` 目录 **7/7 不存在** → 根因是「没有归档证据」而非「recorder 还不会写」，与 §7.321.I.4 一致；补丁 = 3 文件，验证器输出逐字节相同 |
@@ -26694,13 +26702,23 @@ TL 用一次**真实回归**证明它是假绿：把 §7.321 修好的写端改�
 `B8 78.76 → 78.76 tok/s`、`acc -/12`、`ver = -`（不新增 vNNN），代码/文档照常进树。
 与 §7.319/§7.320/§7.321 同口径：「rejected」= 没有性能结论，不是代码没落地。
 
-### I. 对 §7.321 的两处更正（append-only，不回改）
+### I. 对 §7.321 的四处更正（append-only，不回改）
 
 1. §7.321.D/E 写「新增 6 例」「RED：未打补丁时 6 例中一条失败」——那 6 例里 **4 例的被测模块是
    `/tmp/probe171344/patched/` 下的副本**，RED 也是在**副本**上做的。对**本仓**而言，这 4 例在
    `171344` 落地后从未证明过任何事（§E 的变异实验：0 反应）。
 2. §7.321.E 的「GREEN：22 passed」包含了同一个副本模块；「22」这个数字本身可复现，但它**不构成**
    「本仓写端被这 4 例守住」的证据。本轮之后，这条守卫才第一次真正指向 `scripts/prelease_publish.py`。
+3. §7.321.F 的 r3 行（「+15/−0」「10 failed → 26 passed」「非对象时 507 WARN」「1.4 s 中止」）本轮
+   被 `w3` 用同一命题重测后**逐条给出不同数字**：+92/−9（helper + 12 处守卫）、33 failed/1 passed →
+   34 passed、clean 0 ERROR/**505** WARN（507 只出现在注入之后的 patched）、注入 `no_gate.json` 时是
+   **72.76 s 后**炸在 `check_dir:227`（不是 1.4 s 的 A17）。两条车道都只交了自报，TL **没有**逐项
+   复核这场冲突；写在这里的意思是：下一轮真要把这条落树，**先自己测一遍**，不要引用任何一个自报数字。
+
+4. §7.321.F 的 r7 行（greedy 修法「B=32 **0.908×**」）本轮 `w4` 用同一变体重测得到 **0.931×**（整 forward）
+   / **0.961×**（孤立算子），并把 A/A 噪声带自报成 0.96–1.09（比账本口径 0.97–1.03 宽）。两条车道用的是
+   不同 harness、不同进程数，TL **没有**复核这场分歧；但它意味着「r7 更快」这个结论在 b32 上**不成立**，
+   下一轮落这条时要按自己的 A/A 重测，不能引用 r7 的 0.87–0.91。
 
 ### J. 复现命令（只读/可还原，均在 repo 根）
 
@@ -26730,8 +26748,10 @@ git checkout -- scripts/prelease_publish.py
 0. **`accepted_cycle` 复核发布门槛**（`perf_index < GATE → False`）：后果最重、今天 0/11 命中、
    补丁几行，且要顺带修 `tests/test_gate_tooling.py:118-125` 那个「accepted fixture 在门槛以下」的旧 fixture。
 1. **`approved` 形状守卫**（`scripts/prelease_publish.py:450`）：潜在，一旦出现就是发布中途炸。
-2. **A17/A19 顶层形状守卫**：把「整次扫描中止」降级为一条 WARN；同族还有 `scripts/check_evidence.py:214/224/227`、
-   A20/A36/A112/A21、`load_baseline` 未守卫。
+2. **扫描器形状守卫（`w3`，比 `171344` r3 铺得宽）**：13 个读点/11 个 arm 一起收（`check_dir` L224/L227、
+   pytest L339、A17 2111、A19 2300、A20 2379、A21 2489、A36 4128/4131、A112 10942、A190 16731、
+   registry 28106/28192/28307、baseline 28786）；一个 helper 返回 None 让调用方跳过读，畸形件只付 1 条
+   finding。注意两个已知残留：畸形件从 abort(exit 1) 变成 PASS(exit 0)、同一 decision 文件出 2 条 finding。
 3. **greedy 有限性**：补丁已证更快（0.87–0.91×），但需要自带不可退化口径（同进程交替 A/B +
    全有限位相同的 oracle），且必须与 KV pad lane 的 NaN 分开落。
 4. **`versions/ERRATA.md`**：机器见证已具备，落文件时把「冻结 sha + `ls-tree` 前缀行数」写进文件本身。
@@ -26743,4 +26763,48 @@ git checkout -- scripts/prelease_publish.py
 
 ### L. 落地记录与发布链（B1 之后写，数字都是本轮 TL 自己跑出来的）
 
-（本轮 B2 时填写，见下一条提交。）
+**L1. 链条（base → B1 → 套件 → B2）。**
+
+| 环节 | SHA / 值 | 说明 |
+| --- | --- | --- |
+| base（prerelease） | `65a1e88b347f24014557895f929b878cbf55e904` | cycle `171344` 的 M2 |
+| B1（测试重写 + 本节 A–K） | `b0ee7c12abcf1010a7f4025bf42bae84e6f86d11`（tree `516e20af01d0599b7da9b07a0d048b597101dcd6`） | 2 文件 `+225/−65`（`tests/test_prelease_text_fidelity.py` `+135/−64`、runbook）；`mini_vllm/` 零改动、`scripts/prelease_publish.py` 零改动 |
+| 全量套件（干净 B1 树上跑） | **4608 passed, 1 warning in 1111.23 s (0:18:31)**，`EXIT=0` | 日志 `dsh_output/181235/pytest_full.log`；**不传 `--timeout`**、`env -u MINI_VLLM_PREFILL_THREADS`、不接 `\| tail`；跑之前 `gates/181235/` 不存在 |
+| B2（5 份产物 + 账本 + 本节 L） | 见 `git log --oneline` | `proposals.json`（8 filed / `lane_count 8` / `approved` 1 条）、`proposals_decision.json`（顶层 `approved_id` + `late_filed` + `not_filed: []`）、`pytest.json`、`timed_path_proof.json`、`no_gate.json` |
+| 账本行 | `benchmarks/ledger/181235.json` | `kind no_gate`、`decision rejected`、`perf_index 1.0`、`gates.G1_tests True`（本轮这一行自带测试证据）、26 键 |
+| M1 / M2 | 由 `prelease_publish.py --run-id 181235` 产出，记在 `gates/181235/pytest.json:published.final_head` | 不写进本节：L 属于 B2，M1/M2 在 B2 之后才存在（append-only 的代价，同 §7.320.L 处理） |
+
+套件跑在 `18:43:37` 起、`19:02:0x` 止；跑的过程中我改了 runbook（B1 之后的那段），所以套件严格说
+跑的是 **B1 的代码 + 稍后定稿的文档**。收尾时把 6 个读 `docs/CYCLE_RUNBOOK.md` 的测试文件单独重跑
+一次（在最终文档状态上）：**51 passed**，用来确认文档改动不会让套件结论过期。
+
+**L2. 本轮 TL 自己跑出来的四个数（其余一律标「自报」）。**
+
+1. **新测试在 HEAD 上绿**：`pytest -q tests/test_prelease_text_fidelity.py` → **6 passed, 3.25 s**；
+   换 `cwd` 到 `/tmp` 再跑一次 → **6 passed**（旧的 `/tmp` 副本版正是在这里露馅的）。
+2. **变异证明（假绿对照）**：把写端改回 `json.dumps(record, indent=1, ensure_ascii=False)` 后
+   **新文件 5 failed / 1 passed**（5 条行为测试全反应），**旧文件仍 1 failed / 5 passed 且失败集合一字不差**
+   ——「旧守卫对本仓的真实回归 0 反应」这件事是实测的，不是推断。证据 `dsh_output/181235/tl/mutation_proof.txt`。
+3. **档案基数**：1098 份 `gates/*/pytest.json` + 1151 行账本 = **2249 枚举**，**2246 字节复真**，
+   3 条手改件进 `MIXED_LAYOUT`。期望从精确 `== 2244` 改成**下界 2249**（基数只会增；旧断言在 HEAD 上
+   本来就红：`2246 == 2244`）。
+4. **w1 补丁的副作用（唯一被复核的晚到车道）**：在 `65a1e88b` 的 clone 上打补丁后
+   `check_release_state.py` 仍 `exit 0` / `problems: []` / `accepted 11` / cumulative
+   `2.8371683108159402`；同一行 `accepted_cycle` 在 base 接受 `perf_index=0.97`，补丁后拒绝
+   （`1.0299` 拒、`1.03` 收）。**结论：这条补丁不改变今天的发布状态，只堵住将来。**
+
+**L3. 第 7 条自我更正：车道落盘时点。** 我在 §B/§F 里先写的「w1 18:46 / w3 18:47 / w4 18:52、
+B1 提交 18:45」有 4 个数字与事实不符。真相（`git log -1 --format=%ci b0ee7c12` 与各
+`proposal.json` 的 mtime）：**B1 提交 `18:43:10`**、**w1 `18:49` / w3 `18:46` / w4 `18:51`**、
+w2 `18:26`（我写过 18:22）。判决本身不变（三条仍然晚于 B1 提交），但**时点不再来自我的记录，而是
+由 `gen_artifacts.py` 直接读文件 mtime 与 `git log` 生成**——同一类错误的修法和本轮主题一致：
+**证据必须来自被测对象，不能来自转述**。产物与账本已按 mtime 重生成，本节 §B/§F 同步改正。
+
+**L4. 发布后必须成立的三条（留给下一轮复核）。**
+`prelease_publish.py --run-id 181235` 重写 9 份产物之后：
+(a) `python scripts/check_evidence.py --since 181235` → `ERRORS: 0`；
+(b) `python scripts/check_release_state.py` → `problems: []`，`ledger_cycles 1152` / `accepted 11`；
+(c) `python scripts/prelease_publish.py --check` → `changed: 无`。
+
+**L5. 结论字段（与 §H 一致，不重复声称）。** `decision rejected`、`kind no_gate`、`perf_index 1.0`、
+B8 **78.76 → 78.76**（未重测）、`acc -/12`、`ver -`；**本轮没有开任何性能车道，没有跑门禁。**
