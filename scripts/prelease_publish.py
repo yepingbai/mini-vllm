@@ -42,6 +42,7 @@ Usage::
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 import html
 import json
 import re
@@ -637,6 +638,189 @@ def run_tree_problem(run_id: str, gates_dir: Path | None = None, head: str | Non
     return None
 
 
+# --------------------------------------------------------------------------- #
+# Text-fidelity helpers (cycle 171344): re-serialise only the block this tool
+# owns.  ``stamp_run_tree`` used to rewrite the whole record with a hard-coded
+# ``indent=1``, so an author's ``indent=2`` file was fully reflowed by a 4-field
+# stamp.  These helpers sniff the author's exact byte style and splice the
+# ``published`` member in place, preserving every other byte.
+# --------------------------------------------------------------------------- #
+@dataclass(frozen=True)
+class RecordStyle:
+    indent: int | None
+    ensure_ascii: bool
+    sort_keys: bool
+    trailing_newline: bool
+    compact: bool = False
+
+    def dumps(self, record) -> str:
+        sep = (",", ":") if self.compact else None
+        text = json.dumps(
+            record,
+            indent=self.indent,
+            ensure_ascii=self.ensure_ascii,
+            sort_keys=self.sort_keys,
+            separators=sep,
+        )
+        return text + ("\n" if self.trailing_newline else "")
+
+
+def _style_candidates():
+    for ensure_ascii in (False, True):
+        for sort_keys in (False, True):
+            for indent in (1, 2, 4, None):
+                yield RecordStyle(indent, ensure_ascii, sort_keys, True)
+                yield RecordStyle(indent, ensure_ascii, sort_keys, False)
+            yield RecordStyle(None, ensure_ascii, sort_keys, True, compact=True)
+            yield RecordStyle(None, ensure_ascii, sort_keys, False, compact=True)
+
+
+def record_style(raw: str) -> RecordStyle:
+    """The exact ``dumps`` style that reproduces ``raw``, else a sniffed fallback."""
+    data = json.loads(raw)
+    for style in _style_candidates():
+        if style.dumps(data) == raw:
+            return style
+    lines = raw.splitlines()
+    indent = None
+    for line in lines[1:3]:
+        stripped = line.lstrip(" ")
+        width = len(line) - len(stripped)
+        if stripped:
+            indent = width or None
+            break
+    return RecordStyle(
+        indent=indent,
+        ensure_ascii=not any(ord(ch) > 127 for ch in raw),
+        sort_keys=False,
+        trailing_newline=raw.endswith("\n"),
+    )
+
+
+def _skip_ws(text: str, i: int) -> int:
+    while i < len(text) and text[i] in " \t\r\n":
+        i += 1
+    return i
+
+
+def _string_end(text: str, i: int) -> int:
+    i += 1
+    while i < len(text):
+        ch = text[i]
+        if ch == "\\":
+            i += 2
+            continue
+        if ch == '"':
+            return i + 1
+        i += 1
+    raise ValueError("unterminated string")
+
+
+def _value_end(text: str, i: int) -> int:
+    i = _skip_ws(text, i)
+    ch = text[i]
+    if ch == '"':
+        return _string_end(text, i)
+    if ch in "[{":
+        depth = 0
+        while i < len(text):
+            ch = text[i]
+            if ch == '"':
+                i = _string_end(text, i)
+                continue
+            if ch in "[{":
+                depth += 1
+            elif ch in "]}":
+                depth -= 1
+                if depth == 0:
+                    return i + 1
+            i += 1
+        raise ValueError("unbalanced container")
+    while i < len(text) and text[i] not in ",]} \t\r\n":
+        i += 1
+    return i
+
+
+def _top_level_members(text: str):
+    """``[(key, key_start, value_start, value_end)]`` for the root object."""
+    i = _skip_ws(text, 0)
+    if i >= len(text) or text[i] != "{":
+        raise ValueError("not an object")
+    i += 1
+    members = []
+    while True:
+        i = _skip_ws(text, i)
+        if i >= len(text):
+            raise ValueError("unterminated object")
+        if text[i] == "}":
+            return members
+        if text[i] == ",":
+            i += 1
+            continue
+        if text[i] != '"':
+            raise ValueError(f"expected key at {i}")
+        key_start = i
+        i = _string_end(text, i)
+        key = json.loads(text[key_start:i])
+        i = _skip_ws(text, i)
+        if text[i] != ":":
+            raise ValueError("expected ':'")
+        i = _skip_ws(text, i + 1)
+        value_start = i
+        i = _value_end(text, i)
+        members.append((key, key_start, value_start, i))
+
+
+def _column(text: str, pos: int) -> int:
+    return pos - (text.rfind("\n", 0, pos) + 1)
+
+
+def _render_value(value, style: RecordStyle, base_column: int) -> str:
+    body = json.dumps(
+        value,
+        indent=style.indent,
+        ensure_ascii=style.ensure_ascii,
+        sort_keys=style.sort_keys,
+    )
+    if style.indent is None or "\n" not in body:
+        return body
+    lines = body.split("\n")
+    pad = " " * base_column
+    return lines[0] + "\n" + "\n".join(pad + line for line in lines[1:])
+
+
+def render_stamped(raw: str, record, block) -> str:
+    """The record's bytes with only its top-level ``published`` member changed."""
+    style = record_style(raw)
+    try:
+        members = _top_level_members(raw)
+        for key, key_start, value_start, value_end in members:
+            if key == PUBLISHED_BLOCK:
+                rendered = _render_value(block, style, _column(raw, key_start))
+                return raw[:value_start] + rendered + raw[value_end:]
+        rendered = _render_value(
+            block, style, _column(raw, members[-1][1]) if members else 0
+        )
+        if not members:
+            close = raw.rindex("}")
+            return raw[:close] + '"published": ' + rendered + raw[close:]
+        last_end = members[-1][3]
+        if style.indent is None:
+            # single-line author document: stay on that line
+            return raw[:last_end] + ', "published": ' + rendered + raw[last_end:]
+        key_column = _column(raw, members[-1][1])
+        return (
+            raw[:last_end]
+            + ",\n"
+            + " " * key_column
+            + '"published": '
+            + rendered
+            + raw[last_end:]
+        )
+    except (ValueError, IndexError):
+        return style.dumps(record)
+
+
 def stamp_run_tree(run_id: str, gates_dir: Path | None = None, head: str | None = None) -> tuple[list[str], str | None]:
     """Record the published tree in the gate record; ``(changed fields, why)``.
 
@@ -649,7 +833,8 @@ def stamp_run_tree(run_id: str, gates_dir: Path | None = None, head: str | None 
     if not path.is_file():
         return [], None
     try:
-        record = json.loads(path.read_text(encoding="utf-8"))
+        raw = path.read_text(encoding="utf-8")
+        record = json.loads(raw)
     except (OSError, ValueError) as exc:
         return [], f"{_shown(path)} cannot be read ({exc})"
     if not isinstance(record, dict):
@@ -665,7 +850,7 @@ def stamp_run_tree(run_id: str, gates_dir: Path | None = None, head: str | None 
         return [], None
     changed = sorted(key for key in stamp if merged.get(key) != (block or {}).get(key))
     record[PUBLISHED_BLOCK] = merged
-    path.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    path.write_text(render_stamped(raw, record, merged), encoding="utf-8")
     return changed, None
 
 

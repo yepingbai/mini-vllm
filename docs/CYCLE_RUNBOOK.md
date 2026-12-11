@@ -26369,3 +26369,214 @@ print(f([{"run_id":"999","created_at":"2026-12-03T10:00:00+0800","decision":"acc
 **本轮的一条纪律**：`gates/163707/` 必须在全量套件**跑完之后**才落树。`tests/test_check_evidence*.py`
 里的「真实归档」用例会扫 `benchmarks/results/gates/`，半成品目录会被它们扫到并让整套变红
 （§7.318.J6 踩过一次）。本轮按此顺序执行：B1 → 全量 → 落产物 → B2。
+
+## §7.321 cycle 171344 — 发布器写入端会把作者文件整篇重排：`stamp_run_tree` 只该接上自己那一块（发布安全轮）
+
+### A. 一句话
+
+`scripts/prelease_publish.py:668` 是全仓唯一一处写 `gates/<id>/pytest.json` 的地方，它用**硬编码的
+`indent=1`** 把整条记录 `json.dumps` 回去 —— 一次只追加 4 个字段的「打戳」，会把作者写的
+`indent=2` 记录逐行重排。这不是推测：**真实发布提交** `134302` / `145004` / `154705` 三例都是
+`18 行 → 26 行`、**18 行里 16 行被销毁**（`git show <sha>^:…` 与 `<sha>:…` 逐行 diff 实测）。
+本轮把写入端改成「嗅出作者字节风格 + 只做顶层 `published` 成员的定位替换」：265 条 `indent=2`
+记录上，旧路径平均销毁 **8.69** 行（最差 `120804`：46 行里 43 行）、新路径平均 **0.98** 行
+（且这 1 行只是收尾 `}` 所在行被重新排布，**作者成员行 0 行被销毁**）。只改发布器写端一个函数，
+`git diff --stat` = `+187/−2`，不动 `mini_vllm/`、不动计时路径、不动账本历史、不动阈值/golden。
+
+### B. 为什么这一轮做它（而不是别的那 7 条）
+
+`§7.320.K` 队列把这一条列在第 0 位，本轮 7 条备选的实测事实如下（全部只读 lane，数字见 §F）：
+
+1. **可达性**：它是唯一一条「在流水线自己产出的数据上**已经反复发生**」的缺陷。1097 条 gate 记录里
+   **265 条是 `indent=2`**，生产路径每次发布都会撞上；而队列第 1 项（approved 形状守卫）在 **765** 份
+   `proposals_decision.json` 里 **0 命中**，第 4 项（A17/A19）在真实树上 **0 ERROR / 505 WARN 改动前后
+   一致**，第 5 项（run-tree `/2`）历史只有 **4** 行带 `refs_containing` 且**无判决消费者**。
+2. **它破坏的是 append-only 承诺**：`RELEASE_STANDARD` 要求产物可追溯、只追加；一次打戳把作者 16 行
+   抹成 8 行再散成 24 行，等于把「证据文件」改写成「工具的输出格式」。改的是**写入端**，不是事后修数据
+   （历史已被重排的 265 条不回收、不回填）。
+3. **零语义改动可证**：`merged == block` 早退（`:664-665`）一字未动；`record[PUBLISHED_BLOCK] = merged`
+   仍在；只有「怎么写回去」变了。真实仓库 `prelease_publish.py --check` 仍是 `changed: 无`（exit 0，
+   2.5 s），带 `published` 的 5 条记录用自身 block 重渲染**逐字节相同**（5/5）。
+
+反例也写清楚：本轮 r8 找到的 `accepted_cycle` 缺 `perf_index >= GATE`（一条自洽重发的低于门槛轮次会被
+放行成 release）**后果最重**，但今天 **0/11** 条 accepted 行低于门槛，属「将来会错」；r7 的 greedy
+有限性修复实测反而更快（`max(nan_to_num(...))` 是今天 `argmax` 的 0.91×/0.87×/0.91×），但它是
+**行为变更**（全非有限行落 token 0）且必须自带一次不可退化的证据，不能和写端保真同轮落地；r6 的
+`versions/ERRATA.md` 本轮已经把 9/10/11 做成**机器见证**（不再靠推断），但它是纯新增文档，扫描面为零，
+优先级低于每轮都会发生的写端重排。
+
+### C. 缺陷链（写点 / 读点 / 判据 / 目标集合）
+
+| 环节 | 位置 | 事实 |
+| --- | --- | --- |
+| 读点 | `prelease_publish.py:652`（旧）/ 现 `:833-834` | `raw = path.read_text()` → `record = json.loads(raw)`；旧代码只留 `record`，`raw` 被丢弃 |
+| 判据 | `:664-665` | `if merged == block: return [], None` —— 内容未变时**不写**（生产路径绝大多数是 no-op） |
+| 写点 | `:668`（旧）→ 现 `:853` | `path.write_text(json.dumps(record, indent=1, ensure_ascii=False) + "\n")` |
+| 目标集合 | `gates/<run_id>/pytest.json` | 1097 条 dict 记录；**账本 1150 行不在写目标里**（`benchmarks/ledger/*.json` 只被读：`:430/:471-473/:718`） |
+| 风格普查 | `record_style()` 逐条复真 | `indent=1` 826 / `indent=2` **266** / 单行 compact 5；其中 3 条（`121236`/`123320`/`235932`）手改过、任何风格都不复真 → 走 fallback |
+| 后果 | 发布提交 | `134302`/`145004`/`154705`：18→26 行、16 行销毁、24 行新增（16 重排 + 8 行新块） |
+
+### D. 改了什么
+
+`scripts/prelease_publish.py`（`+187/−2`，单个写函数 + 一组纯文本助手）：
+
+1. `RecordStyle`（`@dataclass(frozen=True)`：`indent`/`ensure_ascii`/`sort_keys`/`trailing_newline`/`compact`）
+   与 `record_style(raw)`：用 40 个候选风格把 `json.loads(raw)` 重新 dump 一遍，**第一个与原文逐字节
+   相等的**就是作者风格；都不等时退回「按前几行缩进宽度嗅探 + `ensure_ascii` 取反 + 保留结尾换行」。
+2. `_skip_ws` / `_string_end` / `_value_end` / `_top_level_members(text)` / `_column`：
+   在**已经通过 `json.loads` 的合法 JSON 文本**上定位顶层成员区间（不重写解析器语义，只为拿到
+   `key_start/value_start/value_end` 三个偏移）。
+3. `_render_value(value, style, base_column)`：把新块按作者风格渲染，并把多行块的后续行对齐到
+   `published` 键所在列。
+4. `render_stamped(raw, record, block)`：找到 `published` 成员 → **只替换它的值区间**；没有该成员 →
+   在最后一个成员之后按同样风格追加（单行作者文档就留在同一行）；任何 `ValueError/IndexError` →
+   退回 `style.dumps(record)`（风格级复真，2244/2247 条逐字节等价）。
+5. `stamp_run_tree` 只改两处：保留 `raw`；写入改为 `path.write_text(render_stamped(raw, record, merged))`。
+   **no-op 判据、`changed` 计算、返回消息、调用点全部不动。**
+
+`tests/test_prelease_text_fidelity.py`（新增 6 例）：`indent=1`/`indent=2`/单行 compact/无结尾换行/
+中文转义 + `sort_keys`/幂等与前缀后缀保留。
+
+### E. 验证（本机实测，全部在 `bench-dev-improved-171344-agent1` 上）
+
+- RED：未打补丁时 6 例中「`indent=2` 记录只该动 `published` 成员」一条失败（旧代码整篇 `indent=1`）。
+- GREEN：`python -m pytest -q tests/test_prelease_text_fidelity.py tests/test_prelease_publish_run_tree.py`
+  → **22 passed in 1.82 s**（6 新 + 16 既有 run-tree）。
+- 真实仓库：`python scripts/prelease_publish.py --check` → `changed: 无（产物已是最新）`、`versions v011`、
+  `elapsed 2.5 s`、exit 0；`git status` 只剩本轮的 `M scripts/prelease_publish.py` 与新增测试。
+- 幂等：1097 条 gate 记录中带 `published` 的 5 条，用自身 block 重渲染 → **5/5 逐字节相同**。
+- 路径普查（TL 自己跑的独立脚本，不引用 lane 数字）：1097 条 → **1089** 条走「clean splice」
+  （风格复真 + 输出可解析 + 除插入点外字节全保留）、**5** 条走「已有 `published` 的替换分支」、
+  **3** 条走 fallback（上述手改文件，输出仍可解析、成员值全对）。
+- 伤害对照（同一 265 条 `indent=2`，旧路径 vs 新路径，`difflib.ndiff` 计「被销毁的原文行」）：
+  旧 **mean 8.69 / max 43**（`120804` 46→43、`150354` 38→36、`063119` 28→26）；
+  新 **mean 0.98 / max 1**，且被销毁的那 1 行是收尾 `}`（追加成员必然重排），**作者成员行 0 行**。
+- 真实提交复核：`git show 7928460^:…/134302/pytest.json` vs `git show 7928460:…` → 18→26 行、
+  16 行销毁、24 行新增；`145004`（`93436c8`）、`154705`（`85df27e`）同形。**这三例是旧代码在生产上
+  已经造成的破坏，不是合成实验。**
+
+### F. 本轮 8 个 lane 的判决（全部只读，提案在 `dsh_output/171344/r*/proposal.json`）
+
+| lane | 提案 | 判决 | 关键事实 |
+| --- | --- | --- | --- |
+| r1 | `171344-r1-d1-text-fidelity` | **采纳（本轮唯一变量）** | 见 C/D/E：写目标只有 1097 条 gate 记录（**账本 0 条**）；265 条 `indent=2`；真实提交 16/18 行被销毁；新路径作者行 0 销毁 |
+| r2 | `171344-r2-approved-shape` | 备选（队列第 1） | `:449` 是全文件唯一无守卫读；765 份 decision：`approved` 452 object / 310 missing / 3 null / **0** 非对象；`approved: ["x"]` 在两条调用路径都以同一 `AttributeError` 中止，且发生在**任何写之前**；7 failed/4 passed → 11 passed |
+| r3 | `171344-r3-a17-a19` | 备选（潜在，崩溃面大） | A17 `:2111` / A19 `:2300` 对顶层非对象 `.get` 无守卫，`run()`/`main()` 无 `except`；注入 `[]` 后旧代码 1.4 s 中止且不打印 `ERRORS:`、新代码 71.7 s 完成 `0 ERROR / 507 WARN`；干净树改动前后同为 `0 ERROR / 505 WARN`；+15/−0；10 failed → 26 passed |
+| r4 | `171344-r4-run-tree-sha-v2` | 备选（契约变更） | `refs_containing` 是打戳时刻快照、**无判决消费者**（`run_tree_claims`/A314 均排除）；历史 **4** 行带该字段，今天分别可达 11/9/7/5 个 ref、`lost=[]`；`/2` = 只改注释与常量，+63/−1，16→18 passed |
+| r5 | `171344-r5-test-evidence-anchor` | 备选（队列第 6；17:51 落盘，晚于 B1 提交，B2 补记） | 手工时间戳 → 「行自己的归档 stamp」：义务 = 归档了 `gates/<id>/pytest.json` **或** `created_at >= 2026-11-30T17:26:54+0800`（最早的带 stamp accepted 行 `172002`）。6 个设计实测：C3 单独有 1 个 FN（未来 accepted 行干脆不归档 stamp 就永久逃逸），C3+ 才 **0 FP / 0 FN**；C1 是 offset-naive 字面量（`+0000` 拼法可逃逸，`/tmp` 端到端复现）、C2 判「recorder 是否写字段」得 **7 FP**、C2b 在 `172002` 上 **1 FN**、C4 循环自证。16/16 自测通过；另**证伪 §7.320.B** 的一处成因，见 §I.4 |
+| r6 | `171344-r6-frozen-errata` | 记录（队列第 3） | 在三个冻结提交上重放 `_chain_versions`：v009=9 / v010=10 / v011=11（`git ls-tree -r <sha> benchmarks/ledger | wc -l` = 216/218/316，`math.prod` 与各 `cumulative` 精确相等）；根因是 `_readme` 插值的 `CHAIN_NOTE` 里 `8 版` 字面量（写于只有 8 条时），**从未在冻结时计算**；补丁 = 新增 `versions/ERRATA.md` + 守卫测试，8 passed、`check_evidence` 0 ERROR、WARN 3605→3604 |
+| r7 | `171344-r7-greedy-finiteness-cost` | 备选（行为变更） | 两处可达 greedy 洞 `:146`（gate 路径）与 `:207`（混合批）；`max(nan_to_num(...))` vs 今天 `argmax`：B=1 **0.913×**、B=8 **0.874×**、B=32 **0.908×**，整 forward 0.942×/0.896×；全有限 20/20 位相同；新测试 2/4 在 base 失败、补丁后 4/4 通过 |
+| r8 | `171344-r8-accepted-bypasses-release-bar` | 备选（后果最重，潜在） | `accepted_cycle` 复核了行内每个自述字段，**唯独不复核发布门槛**；合成自洽的低于门槛轮次：今天 `exit 0 / ok:true / problems []`，补丁后 `exit 1` + 5 条 problems；今天 **0/11** 条 accepted 低于门槛（最近 `081008` 1.0352）；另有 `tests/test_gate_tooling.py:118-125` 的 fixture 本来就把 accepted 行放在 1.02（低于门槛）并断言链是 1.071 |
+
+### G. 风险与明确不做的部分
+
+- **fallback 会重排 3 条手改记录**（`121236`/`123320`/`235932`）：任何风格都不复真，退回风格级
+  `dumps`。输出仍是合法 JSON、成员值全对，但会重排——这是**已知且有意**的退化路径，不追求 100% 逐字节。
+- **第二个解析器**：`_top_level_members` 只处理「已 `json.loads` 通过的文本」，异常一律 fallback；
+  但它不处理重复键语义（重复键时命中第一个区间），也不处理 BOM。写在这里，下一轮不要当未知行为。
+- **不做回填/不修历史**：265 条已被旧代码重排过的记录保持原样（append-only）；本轮只保证**之后的**
+  发布不再重排。`benchmarks/ledger/` 一行不写（它本来就不是写目标）。
+- **不动 no-op 判据**：`merged == block` 早退仍是唯一「不写」通道；本轮没有把写端变成「每次都写」。
+- **不动 `version_snapshot.py` 的整文件写**：README/manifest 是生成物，本轮变量只限发布器写端。
+- **本轮没有 perf lane 可开**（16 条全关），所以不跑门禁、不产 `gate.json`；B8 数字沿用基线。
+
+### H. 本轮判决字段（写进账本/看板的口径）
+
+`decision = rejected`（本轮无 perf 变量、无门禁）、`kind = no_gate`、`perf_index = 1.0`、
+`B8 78.76 → 78.76 tok/s`、`acc -/12`、`ver = -`（不新增 vNNN）、代码/文档照常进树。
+「rejected」指的是**没有性能结论**，不是「代码没落地」——落地的是发布安全修复，与 §7.319/§7.320 同口径。
+
+### I. 对 §7.320.B 的四处更正（append-only，不回改）
+
+1. §7.320.B 写「2245 个写目标（1096 gate + 1149 ledger）」——**错**：`stamp_run_tree` 只写
+   `gates/<id>/pytest.json`（`:668` 唯一写点，路径助手 `:496-499`），**账本 1149 行是只读的**，
+   写目标是 **1097** 条。
+2. §7.320.B/F 写「`indent=2` 有 1321 个」——那是把只读账本一起算进去的普查；**写目标里 `indent=2`
+   是 265 条**（266 条按嗅探计，含 1 条不复真）。
+3. §7.320.B 的「~63.6 行被触碰 / ~85% 纯重排」只对「gate + 账本混合集」成立；**只算写目标**时是
+   平均 **20.94 行被触碰**、**8.69 行被销毁**、最差 **43 行**。三处都以本轮 §E 的独立测量为准。
+4. §7.320.B 说「最早的 accepted 行 `172002` 带 `G1_tests`，更早的七行**在 recorder 会写这个字段之前**
+   就产生了」——**后半句错**。`scripts/record_ledger.py` 从它的首个提交 `0594af4a`（2026-11-30
+   00:31:01）起就在写入 `gates['G1_tests']: None`；`d6471881` 只把读者改成三态，没有引入该字段。
+   `git show 581301f9:benchmarks/ledger/20261130-004831.json` 里七个 gate key 齐全，含
+   `G1_tests: null`。那七行为 `null` 的真正原因是**没有归档证据**：`gate_artifact: null`，且
+   `benchmarks/results/gates/<id>/` 七个全不存在（7/7 `dir_exists=no`），recorder 旁边没有
+   `pytest.json` 可读，于是写了 `None`。所以正确的豁免口径是「该行没有归档证据」，不是
+   「recorder 当时还不会写这个字段」——前者的可验证性来自仓库本身，后者要靠逐行 `git show` 考古。
+
+### J. 复现命令（只读，均在 repo 根）
+
+```bash
+python -m pytest -q -p no:cacheprovider tests/test_prelease_text_fidelity.py tests/test_prelease_publish_run_tree.py
+python scripts/prelease_publish.py --check                       # changed: 无 / exit 0
+git show 7928460^:benchmarks/results/gates/134302/pytest.json | wc -l   # 18
+git show 7928460:benchmarks/results/gates/134302/pytest.json  | wc -l   # 26
+python - <<'PY'   # 写目标普查：1097 条 / indent=2 已复真 265 条 / 旧路径平均销毁 8.69 行
+import sys, json, glob, pathlib, difflib, statistics
+sys.path.insert(0, 'scripts'); import prelease_publish as pp
+block = {"contract": "run-tree-sha/1", "final_head": "0"*40, "final_tree": "0"*40}
+rows = []
+for p in sorted(glob.glob('benchmarks/results/gates/*/pytest.json')):
+    raw = pathlib.Path(p).read_text(); rec = json.loads(raw)
+    if not isinstance(rec, dict) or pp.PUBLISHED_BLOCK in rec: continue
+    st = pp.record_style(raw)
+    if st.indent != 2 or st.dumps(rec) != raw: continue
+    old = json.dumps(dict(rec, published=block), indent=1, ensure_ascii=False) + "\n"
+    new = pp.render_stamped(raw, rec, block)
+    rows.append((len([l for l in difflib.ndiff(raw.splitlines(), old.splitlines()) if l.startswith('- ')]),
+                 len([l for l in difflib.ndiff(raw.splitlines(), new.splitlines()) if l.startswith('- ')])))
+print(len(rows), 'records; old mean %.2f max %d; new mean %.2f max %d' %
+      (statistics.mean(r[0] for r in rows), max(r[0] for r in rows),
+       statistics.mean(r[1] for r in rows), max(r[1] for r in rows)))
+PY
+```
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.320.K）
+
+0. **r8 的发布门槛复核**（`accepted_cycle` 加 `perf_index < GATE → False`）：后果最重（低于门槛的
+   自洽重发会被放行成 release），今天 0/11 命中，补丁只有几行，且顺带要修
+   `tests/test_gate_tooling.py:118-125` 那个「accepted fixture 在门槛以下」的旧 fixture。
+1. **r2 的 approved 形状守卫**（`prelease_publish.py:449`）：潜在，但一旦出现就是发布中途炸。
+2. **r3 的 A17/A19 顶层形状守卫**（+15/−0）：把「整次扫描中止」降级为一条 WARN；同族还有
+   `check_dir:214/224/227`、A20、A36、A112、A21、`load_baseline` 未守卫，可同轮一起收。
+3. **r7 的 greedy 有限性**：补丁已证「更快」（0.87–0.91×），但需要**自带不可退化口径**
+   （同一进程内交替 A/B + 全有限位相同的 oracle），且必须与 KV pad lane 的 NaN 分开落。
+4. **r6 的 `versions/ERRATA.md`**：机器见证内容已具备（重放 `_chain_versions` + 精确 cumulative 乘积），
+   落文件时把「冻结提交 sha + `ls-tree` 前缀行数」写进文件本身。
+5. **r4 的 run-tree `/2`**：只改常量与注释，等第 0/1 项之后再落（契约变更不与写端改动同轮）。
+6. **r5 的 `TEST_EVIDENCE_SINCE` 双锚**：手工时间戳 → 「归档了 `gates/<id>/pytest.json` 的该行必须
+   带 `G1_tests=true`；未归档的按祖父边界 `2026-11-30T17:26:54+0800`（`172002` 的 `created_at`）豁免」，
+   实测 0 FP / 0 FN（其余 5 个设计分别有 7 FP / 1 FN / 可逃逸），同一条 `checks` 循环再纳入
+   `G5_review`（需先定义 merge 口径）。
+7. **发布器写端的其他整文件写者**：`version_snapshot.py` 生成的 `README.md`/`index.json` 是否也会重排
+   作者内容（本轮未测），以及 `record_ledger.py` 新行写入风格。
+
+### L. 落地记录与发布链（B1 之后写，数字都是本轮 TL 自己跑出来的）
+
+| 环节 | SHA / 值 | 说明 |
+| --- | --- | --- |
+| base（prerelease） | `e52920c0d0e665cf4b432f8dfdf1cbbc5da2b557` | cycle 163707 之后的 prerelease 头 |
+| B1（发布器写端 + 测试 + 本节 A–K） | `0184f4d441d87b44160e0e91d75977783fd12e5c`（tree `cd67d3117545c809541b0b0afce7ff75b1e2f99d`） | 3 文件 `+187/−2`：`scripts/prelease_publish.py`（写端 + 风格嗅探 + 顶层成员定位替换）、`tests/test_prelease_text_fidelity.py`（新，6 例）、`docs/CYCLE_RUNBOOK.md`（§7.321 A–K）；`mini_vllm/` 零改动，`benchmarks/bench_gate.py` sha 不变 |
+| 全量套件（干净 B1 树上跑） | **4608 passed, 1 warning in 1116.15 s (0:18:36)**，`EXIT=0` | 日志 `/data/home/lucasbai/dsh_output/171344/pytest_full.log`；`env -u MINI_VLLM_PREFILL_THREADS`、**不传 `--timeout`**、不接 `| tail`、跑之前 `gates/171344/` 不存在。4608 = 上轮 4602 + 本轮 6 例 |
+| B2（门禁产物 + 账本 + 本节 L） | 见 `git log --oneline` | 5 份产物：`proposals.json`（8 filed / 8 lanes / `lane_count 8`）、`proposals_decision.json`（`approved` + 顶层 `approved_id` + `lanes`）、`pytest.json`、`timed_path_proof.json`、`no_gate.json` |
+| 账本行 | `benchmarks/ledger/171344.json` | `created_at 2026-12-11T17:59:33+0800`、`kind no_gate`、`decision rejected`、`perf_index 1.0`、`gates.G1_tests True` |
+| M1 / M2 | 由 `prelease_publish.py --run-id 171344` 输出，记在 `gates/171344/pytest.json:published.final_head` | 不写进本节：L 属于 B2，M1/M2 在 B2 之后才存在 |
+
+**L1. 顺序纪律。** `gates/171344/` 在全量套件**跑完之后**才落树（`§7.318.J6`：真实档案测试会扫
+`benchmarks/results/gates/`，半成品目录会让它们假红）。本轮执行顺序：B1 → 全量 → 落产物 → B2。
+跑套件时工作树 0 行修改（`git status --porcelain` 空），暂存目录在 `dsh_output/171344/gate_staged/`。
+
+**L2. 套件耗时的一处诚实说明。** 1116.15 s 比上一轮的 1107.28 s 长 **0.8%**；同期有一条只读 lane
+（r5）在 `/tmp` 的独立副本上跑了它自己的全量套件（它自报 4613 passed —— 那是**它的副本**，
+含它自己的新测试，与本轮账本的 4608 不是同一个数）。本轮账本/门禁只认本表这一遍。
+
+**L3. r5 迟到与补记。** `w5` 车道在 17:51 才落盘（晚于 B1 提交时点 17:44），B1 提交时按 7/8 filed
+写过一版；B2 里把 `proposals.json` / `proposals_decision.json` / `no_gate.json` 统一改成 **8/8 filed**：
+`deferred 6 (w2,w3,w4,w5,w6,w8) + needs_design 1 (w7) + approved 1 (w1) = 8`，
+并在 `no_gate.json:note` 与 §F 的 r5 行明记「17:51 落盘，晚于 B1 提交时点」。**没有改任何 worker 的
+提案内容**，只把它的结论纳入判决表。
+
+**L4. 发布后必须成立的三条**（与 §7.319.L6 同口径，留给下一轮复核）：
+(a) `python scripts/check_evidence.py --since 171344` → `ERRORS: 0`；
+(b) `python scripts/check_release_state.py` → `problems: []`；
+(c) `python scripts/prelease_publish.py --check` → `changed: 无`。

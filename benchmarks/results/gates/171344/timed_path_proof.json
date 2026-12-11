@@ -1,0 +1,89 @@
+{
+ "schema_version": 1,
+ "cycle": "171344",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/171344.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/171344/no_gate.json",
+  "benchmarks/results/gates/171344/proposals.json",
+  "benchmarks/results/gates/171344/proposals_decision.json",
+  "benchmarks/results/gates/171344/pytest.json",
+  "benchmarks/results/gates/171344/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_text_fidelity.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851 -> 134302 -> 145004 -> 154705 -> 163707 -> 171344",
+  "what_changed_is_not_on_the_timed_path": "本轮源码改动是发布器的写回字节（`scripts/prelease_publish.py` 的 `stamp_run_tree` 及其纯文本助手）+ 一条测试 + 一段 runbook；`git diff --name-only e52920c0..HEAD | grep -c '^mini_vllm/'` = 0。这是连续第八次「mini_vllm/ 零改动」。`prelease_publish.py` 不被 `bench_gate.py` 导入，只在发布工具链里运行。",
+  "counting_method": "`changed_files_this_cycle` = 本轮全部改动文件（authored ∪ publish 重生成），与 `no_gate.json:changed_files` 同一集合；本轮没有一条落在 `timed_path_files` 上（`git diff --name-only e52920c0..HEAD | grep -c '^mini_vllm/'` = 0）。"
+ },
+ "evidence": {
+  "write_point": "scripts/prelease_publish.py:668 (base) -> :853 (B1)",
+  "write_targets": 1097,
+  "write_targets_note": "`gates/*/pytest.json` 的 dict 记录数；`benchmarks/ledger/*.json` 是只读的（不被 stamp_run_tree 写）",
+  "ledger_rows_written_by_publish": 0,
+  "indent_census": {
+   "1": 826,
+   "2": 266,
+   "single_line_compact": 5
+  },
+  "indent2_roundtrip": 265,
+  "fallback_records": [
+   "121236",
+   "123320",
+   "235932"
+  ],
+  "destroyed_author_lines": {
+   "old_mean": 8.69,
+   "old_max": 43,
+   "old_max_cycle": "120804",
+   "new_mean": 0.98,
+   "new_max": 1,
+   "new_note": "剩余 1 行是追加成员必然重排的收尾 `}`，作者成员行 0 行被销毁"
+  },
+  "real_publish_commits": {
+   "134302": {
+    "commit": "79284603969e7d30bc386ded80c39697b8028785",
+    "lines": "18->26",
+    "destroyed": 16,
+    "added": 24
+   },
+   "145004": {
+    "commit": "93436c8fbf15027766bfff298b105e675fe09e0d",
+    "lines": "18->26",
+    "destroyed": 16,
+    "added": 24
+   },
+   "154705": {
+    "commit": "85df27e5f6f967e22425309340d4bad0c38660d5",
+    "lines": "18->26",
+    "destroyed": 16,
+    "added": 24
+   }
+  },
+  "idempotence": "5/5 条已带 `published` 的记录用自身 block 重渲染逐字节相同",
+  "check": "`python scripts/prelease_publish.py --check` -> `changed: 无` / exit 0 / 2.5 s"
+ }
+}
