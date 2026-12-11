@@ -16,8 +16,8 @@
   "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_runs` 在 105523 的第一遍里红过一次，之后未复现；本轮没碰到。"
  },
  "published": {
-  "final_head": "158361afb0865104d21f70f623f6265abb66a50d",
-  "final_tree": "eeacaf69b21f3712c74010396fc9f89598e23854",
+  "final_head": "c46b2243b5dbaf5f54edf464146f5a2d3246347c",
+  "final_tree": "33db9056763941c36042b1bee415da7720b09199",
   "refs_containing": [
    "refs/heads/prerelease"
   ],
