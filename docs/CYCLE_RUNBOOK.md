@@ -28086,3 +28086,52 @@ python scripts/prelease_publish.py --check; echo "EXIT=$?"
 理由见 §F 的 lane6：`_fatal` ⟹ 循环已退出（`async_engine.py:310/:315` 是唯一赋值点，循环体 `:293-307` 无），
 随后 `:316 _fail_pending()` 清空 `_requests`（`_abort_all` 成死路径）、`:319 _engine.exit()` 拆 KV 池
 ⇒ 冻结快照零容量后果。
+
+### L. 落地记录与发布链（B1 之后写，数字都是本轮 TL 自己跑出来的）
+
+**1. 全量套件（唯一一遍，跑在干净的 B1 树上）**
+
+| 项 | 值 |
+| --- | --- |
+| 命令 | `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q`（不传 `--timeout`、不接管道、日志重定向） |
+| 树 | `96352664`（B1），`git status --porcelain` 为空，`gates/215620/` 在跑之前不存在 |
+| 结果 | **`4626 passed, 1 warning in 1105.75s (0:18:25)`**，末行 `FULL_SUITE_EXIT=0` |
+| 与上轮 | 4622 → **4626**（+4，正是本轮新增的 4 条 `approved` 形状用例） |
+
+**2. 读文档的 6 个测试文件（§7.327 追加进 `docs/CYCLE_RUNBOOK.md` 之后必须重跑）**
+
+`test_check_evidence_doc_cli_flags` / `docs_commands` / `document_references` /
+`runbook_commands` / `runbook_gate_values` / `specialist_roster` → **51 passed in 0.89s**
+（`doc_tests.log`；与上一轮同为 51，本轮只追加一节，不改既有条目）。
+
+**3. 发布链（按顺序，每个数字都对得上）**
+
+| 步 | 提交 | 事实 |
+| --- | --- | --- |
+| B1 | `96352664`（22:04:51） | `scripts/prelease_publish.py` +13/−1、`tests/test_prelease_proposal_binding.py` +55，2 个文件 |
+| B2 | `7ee717d3` | `docs/CYCLE_RUNBOOK.md` §7.327 A–K + `gates/215620/` 5 份 + `ledger/215620.json`，共 9 个文件 |
+| pre-B2 `check_evidence --since 215620` | — | **13 个新 ERROR**：11 条 dashboard 漂移（A22 / A25–A32 / A35 / A37）+ A44 + A45（投影比账本少一行）—— 与预期逐条一致，`ce_preb2.log` |
+| M1 | `f282f275` | `git checkout prerelease && git merge --no-ff`，9 个文件 / +746 / −1 |
+| publish | — | `prelease_publish.py --run-id 215620`：9 个投影重盖，registry **1157** entries，`cycles 1157 · accepted 11 · measured 1106 · 累计 2.837×`，`gates/215620/pytest.json` 的 `published.final_head = f282f275` |
+| M2 | `d7c496c2` | 9 个投影的改动 + `pytest.json` 的 `published` 块 |
+| 推送 | — | `c1041a2a..d7c496c2 prerelease`；分支 `bench-dev-improved-215620-agent1` 被 `-f` 指到 M2 并新建于远端 |
+| M3 | 本提交 | §7.327.L |
+
+**4. 门禁与发布状态（推送后重跑，全部绿）**
+
+- `python scripts/check_evidence.py --since 215620` → **`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 447`，
+  `RESULT: PASS`**（`ce_post.log`）。
+- `python scripts/check_release_state.py` → `{"ledger_cycles": 1157, "accepted": 11, "versions": 11,
+  "cumulative": 2.8371683108159402, "problems": []}`（`state_post.log`）。推送**前**同一命令只有 1 条
+  problem：`origin/prerelease lacks benchmarks/ledger/215620.json -- publish push not landed yet?` —— 这是
+  预期的那一条，推送后消失。
+- `python scripts/prelease_publish.py --check` → **exit 0**，`changed : 无（产物已是最新）`。
+- `main` 仍是 `882232ae`，本轮没有碰过它。
+
+**5. 本轮没有任何性能或精度测量（如实记录）**
+
+- `perf_index = 1.0` 表示**未测量**，不是「测出来刚好 1.0」；B8 78.76 tok/s 是**上一次已发布的中位数**
+  （v011 candidate 78.7643590802359），不是本轮读到的数。
+- `accuracy.passed = null`，`G2_accuracy` / `G3_performance` 都是 `false`：本轮没有跑 `run_gate.py`，
+  也没有跑 12 条 golden —— 变量在发布工具的读者端，不在生成或计时路径上。
+- `git diff --name-only c1041a2a..96352664 | grep -c '^mini_vllm/'` = **0**：连续第十四次「`mini_vllm/` 零改动」。
