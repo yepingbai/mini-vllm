@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1149**
+- accepted / 总轮次：**11 / 1150**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1171,6 +1171,7 @@
 | 1147 | `134302` | 2026-12-11T14:44:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open. 本轮唯一源码改动是离线证据扫描器与发布器的字段（运行树 SHA 的写端 A314 + 读端 0f/0g），没有构建任何可跑门禁的性能变量，perf_index 固定 1.0。 |
 | 1148 | `145004` | 2026-12-11T15:43:11 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open; the only source change is the branch position of one evidence arm |
 | 1149 | `154705` | 2026-12-11T16:28:44 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open; the only source variable is the chain-length source in the release-doc generators (CHAIN_NOTE literal '8 版' -> derived from the accepted sequence). mini_vllm/ is untouched by construction (git diff --name-only 93436c8f..HEAD \| grep -c '^mini_vllm/' = 0), so perf_index stays 1.0 and B8 is not re-measured. |
+| 1150 | `163707` | 2026-12-11T17:09:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open; 唯一变量是发布端只读 verifier 的 accepted 行 G1_tests 判决口径（+29/−0），mini_vllm/ 零改动 |
 
 ## 读图规则
 
