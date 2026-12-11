@@ -112,7 +112,24 @@
   "benchmarks/results/figs/perf_trend.svg",
   "benchmarks/results/gate_registry.json"
  ],
- "changed_files_rule": "`changed_files` = `authored_files` ∪ `regenerated_artifacts_by_publish`；后者由 `prelease_publish.py --run-id 171344` 重写（版本号不新增，因此 `versions/index.json` 与 `figs/perf_abs.svg` 内容不变、不在集合里）。",
+ "changed_files_rule": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "0184f4d441d87b44160e0e91d75977783fd12e5c",
+  "passed": 4608,
+  "failed": 0,
+  "duration_s": 1116.15,
+  "artifact": "benchmarks/results/gates/171344/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "0184f4d441d87b44160e0e91d75977783fd12e5c",
+  "passed": 4608,
+  "failed": 0,
+  "duration_s": 1116.15,
+  "artifact": "benchmarks/results/gates/171344/pytest.json",
+  "tree_clean_when_run": true
+ },
  "runbook_section": "§7.321",
  "runbook_heading": "cycle 171344 — 发布器写入端会把作者文件整篇重排：`stamp_run_tree` 只该接上自己那一块（发布安全轮）",
  "probe_dir": "/data/home/lucasbai/dsh_output/171344",
