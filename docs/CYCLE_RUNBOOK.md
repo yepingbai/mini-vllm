@@ -30053,3 +30053,68 @@ push 两个 ref → M3（§7.334.L）。
    非有限/0/负值拒绝，不得 `float()` 强转。属纯预防，排在有真实缺陷的条目之后。
 7. **prefill 宽度按亲和性钳位（lane1）** —— 先做 `taskset -c 0-7 / 0-3 / 0-15` 的 SMT 研究
    （该 cpuset 只有 4 个物理核，见 `CLOSED_DOORS.md:192`），再决定 `min(logical, affinity)` 的形式。
+
+### L. 落地记录与发布链（M2 之后写，数字全部来自本轮命令输出）
+
+本节在 M2 之后追加，所以 M1/M2 的 sha 可以写进来；M3（本节自身）的 sha 不可自引用，
+由下一轮的 `gates/023757/pytest.json:published.final_head` 与 `git log` 复核。
+
+**L1. 链条（base → B1 → 套件 → B2 → M1 → M2 → M3）。**
+
+| 提交 | sha | 时钟（+0800） | 内容 |
+| --- | --- | --- | --- |
+| base（prerelease） | `e253333c38c1f9cea119a9ded79018f7bf423ff3` | `02:36:12` | cycle `020039` 的 M3 |
+| B1 | `0b813a07583603f0fd17263103bea2a232059164` | `02:46:44` | 1 文件 `+176`：新增 `tests/test_linear_panel_plan_cache.py`（`mini_vllm/**` 零改动） |
+| 全量套件（干净 B1 树上跑） | **4674 passed, 1 xfailed, 1 warning in 1117.74 s (0:18:37)**，`FULL_SUITE_EXIT=0` | `02:47:0x` → `03:05:2x` | 日志 `dsh_output/023757/pytest_full.log`；**不传 `--timeout`**、`env -u MINI_VLLM_PREFILL_THREADS`、不接 `\| tail`，退出码写进日志本身 |
+| 文档测试（6 个读 runbook 的文件，在最终文档状态上重跑） | **51 passed, 0.57 s**，`DOC_EXIT=0` | `03:06:0x` | 日志 `dsh_output/023757/doc_tests.log`；标记同样写在日志里 |
+| B2 | `4095647972dabcc6008a870f271e7c1458fe06dc` | `03:09:53` | 7 文件 `+622`：§7.334 A–K（+168）、`gates/023757/` 五份产物、`benchmarks/ledger/023757.json`（3168 B，49 行） |
+| M1 | `1fabaf1a04245af1f104d428a8d63cf68079261e`（tree `3b5f4a5e067d8311a315c0e2cbab129b26159302`） | `03:11:26` | `git merge --no-ff` 进 `prerelease`，8 文件 `+798` = B1 ∪ B2 |
+| M2 | `b6e5d3f7874841fa5acee28b42d3621fb073245f` | `03:11:35` | `prelease_publish.py --run-id 023757` 重生成的 10 份产物，`changed: M×10`（含 `gates/023757/pytest.json` 的 `published` 段） |
+| M3 | 本节（追加 L 段） | — | 只改文档，不碰产物、不碰台账 |
+
+推送：`git push origin prerelease`（`e253333c..b6e5d3f7`）+ `git branch -f bench-dev-improved-023757-agent1 HEAD`
++ `git push -f origin bench-dev-improved-023757-agent1`（新分支）。推送后复核（`git ls-remote`，带 60 s 超时）：
+`refs/heads/prerelease == refs/heads/bench-dev-improved-023757-agent1 == b6e5d3f7874841fa5acee28b42d3621fb073245f`，
+不一致 0 处。`gates/023757/pytest.json:published.final_head` 记的是 **M1** 的树（`contract: run-tree-sha/1`），
+即「被发布的那棵树」，不含 M2 的产物提交——这是该字段的定义，不是漏记。
+
+**L2. 登记表读数**（`prelease_publish.py --run-id 023757` 与 `check_release_state.py` 的输出）。
+
+| 读数 | 值 |
+| --- | --- |
+| 登记表行 | `#1164 023757 · rejected · 12-12`，`perf_index 1.0000`（占位值，本轮没有门禁读数） |
+| `ledger_cycles` | 1164 |
+| `accepted` / `versions` / `dashboard_accepted` | 11 / 11 / 11 |
+| `cumulative` | `2.8371683108159402`（**逐位未变**：本轮不产生 perf 数） |
+| `ahead_of_main` | 2154（`main` = `882232ae84d92749c9360b637e74bab96829bd32`，本轮未碰；此值是 M2 时刻的快照，每提交一次就 +1） |
+
+`no_gate` 行按契约 `perf_index=1.0` 参与计数但**没有门禁读数**；B8 那一栏继续是 v011 的 78.76 tok/s，
+趋势图本轮不动。
+
+**L3. 发布后必须成立的三条（本轮全部成立，逐条给命令与读数）。**
+
+(a) `python scripts/check_evidence.py --since 023757` → **0 ERROR / 455 WARN / `RESULT: PASS` / `EV=0`**。
+发布前是 13 ERROR / 459 WARN，差值正好是那 13 条投影漂移（看板 A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37
++ 登记表 A44/A45）——它们是「产物还没重生成」的读数，由 M2 清掉，不是被抑制。
+(b) `python scripts/check_release_state.py` → `ok true`、`problems []`、`ledger_cycles 1164`、`accepted 11`、
+`ahead_of_main 2154`。
+(c) `python scripts/prelease_publish.py --check` → `changed: 无（产物已是最新）`。
+
+**L4. 结论字段（与 §H 一致，不重复声称）。** `decision rejected`、`kind no_gate`、`perf_index 1.0`、
+B8 **78.76 → 78.76**（未重测）、`acc -/12`、`ver -`；**本轮没有开任何性能车道，没有跑门禁。**
+不开门禁的许可来自 `timed_path_proof.json` 的 `timed_path_intersection: []`，而它为空的原因是
+`mini_vllm/**` 在 `base..B1` 之间**逐字节相同**（`git diff --name-only` 只列出那个新测试文件），
+**不是**「它反正不会变快」。
+
+**L5. 本轮的两处自我更正（写在这里而不是悄悄改掉）。**
+
+1. **发布器跑早了。** §H 的契约顺序是 B2 → M1 → `prelease_publish.py` → M2，我实际先跑了发布器
+   （在 feature 分支上），于是 `git checkout prerelease` 被 10 份脏产物挡住。处理方式：对那 **10 份
+   派生产物**执行 `git restore`（`GATE_REGISTRY.md`、`PERF_TREND.md`、`dashboard/{dashboard.json,index.html,
+   ledger-index.json,live-cycles-data.js,live.html}`、`figs/perf_trend.svg`、`gate_registry.json`、
+   `gates/023757/pytest.json`），然后合入、在 `prerelease` 上重跑发布器。这些文件由脚本确定性重生成，
+   不是手写内容，重跑后 `git status` 只剩上面那 10 个 `M`，信息零丢失；`published.final_head` 也因此
+   正确地落在 M1（`1fabaf1a`）而不是 B2 的父提交上。**这不是用 `stash`/`reset` 处理源码或台账。**
+2. **两次网络抖动。** `git push origin prerelease` 第一次返回 `Connection closed by 57.155.223.240 port 22`，
+   重试一次成功（`e253333c..b6e5d3f7`）；随后的 `git fetch` 挂住，改用 `timeout 60 git ls-remote` 复核两个
+   ref（见 L1），没有靠「推完就当推上去了」推断。`prerelease` 全程**没有** force-push。
