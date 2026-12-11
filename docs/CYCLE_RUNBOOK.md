@@ -29303,3 +29303,83 @@ B1 时点实测（`git rev-list --count main..HEAD`）：**2136**，`main` 仍�
 7. **`Attention` 面板零拷贝契约测试** —— 纯护栏，无 correctness 主张。
 8. **runbook 引用的 `ERRATA.md` 不存在（清 A110 的唯一途径）** —— 要么补文件，要么改引用；
    §7.330.J 已实测「补版本数字」不可能清掉 A110。
+
+### L. 落地记录（M1/M2 与发布后复验）
+
+**L1. 发布链表**（数字全部来自本轮命令输出）。
+
+| 提交 | sha | 内容 |
+| --- | --- | --- |
+| B1 | `e8c167cddfa6eba76ea635f6cdb5a1321188da2e`（00:31:31） | 2 文件：`mini_vllm/layers/layernorm.py`（+10/−2）、`tests/test_layernorm_fp64_precision.py`（新，+123） |
+| B2 | `f84bfe448b704ad02ed75e492bd579bab65cd181`（00:52:54） | 7 文件 +635：§7.331 A–K（+218）、`gates/002315/` 五份产物（+368）、`benchmarks/ledger/002315.json`（+49） |
+| M1 | `792d127f44aeb7511d094f722f82c25d624ac46b`（00:52:56） | `git merge --no-ff`，9 文件 +768/−2 = B1 ∪ B2；M1 的 tree 就是 `gates/002315/pytest.json:published.final_head` 记的那棵 |
+| M2 | `8674650ac03b98a2ebeab8e49b16c2805569bfbe`（00:53:04） | `prelease_publish.py --run-id 002315` 重生成的 10 份产物，`changed: M×10` |
+| M3 | 本节（`docs/CYCLE_RUNBOOK.md` 追加 L 段） | 只改文档，不碰产物 |
+
+推送：`git push origin prerelease`（`e521decb..8674650a`）+ `git branch -f bench-dev-improved-002315-agent1 HEAD`
++ `git push -f origin bench-dev-improved-002315-agent1`（新分支）。推送后 `git fetch` 复核：
+`HEAD == origin/prerelease == origin/bench-dev-improved-002315-agent1 == 8674650ac03b98a2ebeab8e49b16c2805569bfbe`，不一致 0 处。
+
+**L2. 登记表读数**（`prelease_publish.py --run-id 002315` 的输出）：
+`cycles 1161 · accepted 11 · measured 1110 · 累计 2.837×`；本轮行 `#1161 rejected · perf_index 1.0000`。
+`measured` 从 1109 涨到 1110 不是「多了一次测量」——`no_gate` 行按契约 `perf_index=1.0` 参与计数
+但**没有门禁读数**，B8 那一栏仍是 v011 的 78.76 tok/s。
+
+**L3. 发布后必须成立的三条（本轮全部成立，逐条给命令与退出码）。**
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| 证据一致性 | `python scripts/check_evidence.py --since 002315` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 455` / `RESULT: PASS` |
+| 发布态 | `python scripts/check_release_state.py` | `"ok": true`、`"problems": []`、`"ahead_of_main": 2139`，`EXIT=0` |
+| 产物最新 | `python scripts/prelease_publish.py --check` | `changed: 无（产物已是最新）` |
+
+`ahead_of_main 2139` = 上一轮 M4 后的 2135 + 本轮 4 个提交（B1/B2/M1/M2）。M3（本节）本身也是
+一个提交，所以**M3 推送后**再跑同一命令得到的是 `ahead_of_main: 2140`，差的就是这一条文档提交。
+`main` 仍是 `882232ae84d92749c9360b637e74bab96829bd32`，本轮 0 次触碰。
+
+**L4. 发布前 vs 发布后的差异，逐字记录。**
+
+落树产物但**尚未跑发布器**时，`check_evidence.py --since 002315` 是
+`ERRORS: 13 (0 baselined, 13 new); WARNINGS: 459`——13 条全部是「派生视图落后于账本」：
+`dashboard` 的 A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37（账本多了第 1161 行，
+dashboard 五件套还是 1160 行）与 `gate_registry` 的 A44/A45（registry 缺 run 002315）。
+跑 `prelease_publish.py --run-id 002315` 后这 13 条全部归零，**没有一条是真缺陷**；
+WARNINGS 从 459 降到 455（少掉的 4 条是投影前的临时不一致告警）。
+
+推送**之前**跑 `check_release_state.py` 得到 `"ok": false` 与一条 problem：
+`origin/prerelease lacks benchmarks/ledger/002315.json -- publish push not landed yet?`，
+`ahead_of_main` 是 2135。这是**预期态**（远端还没收到 M2），推送 + `git fetch` 后重跑即
+`"ok": true` / `problems: []` / `ahead_of_main: 2139`。两个读数都留在
+`check_release_state.log`，不覆盖。
+
+**L5. 本轮自己踩的坑（下一轮别再踩）。**
+
+1. **`make_ledger_row.py` 里手写的 `B1_CLOCK` 是错的，而且错得有用。** 我按「B1 大约在
+   00:35」填了 `B1_CLOCK = "00:35:00"`，真实值是 **00:31:31**（`git log --format='%h %ad'`）。
+   这条字符串被写进了 `benchmarks/ledger/002315.json` 的 `notes`，原句是
+   「全部早于裁决 00:34:12 与 B1 提交 00:35:00」。台账行 append-only 且已推送，
+   **本轮不重写**——正确的时钟与正确的语句写在这里：
+
+   - 八份提案 mtime：`00:26:32`–`00:33:56`；
+   - `tl/decision.json` 写于 `00:34:12` —— **八份提案确实全部早于裁决**（这是
+     `gen_artifacts.py` 断言的那一条，成立）；
+   - **B1 提交于 `00:31:31`，早于 lane5（`00:33:05`）与 lane7（`00:33:56`）落盘**。
+     因为我在 00:31 就把当时已经到手的 lane3 补丁提交了，而 lane5/lane7 当时还在跑。
+     所以「提案全部早于 B1」这句话对这两条**不成立**，只有「全部早于裁决」成立。
+
+   这不是「迟到登记」虚构（八份文件都真实存在、时钟都早于裁决、B2 在裁决之后），
+   但它是**流程事实与自述不一致**，必须记在这里。下一轮两条改进：
+   (a) 手写时钟一律 `git log --format=%ad` 取真值，禁止估；
+   (b) 若在 8/8 落盘前就提交 B1，则台账 notes 只能声称「提案早于裁决」，
+      不能声称「早于 B1」——或者干脆等 8/8 落盘再提交 B1。
+2. `_write_entry` 只写行文件、**不重建 `gate_registry.json`**；registry/dashboard 是
+   `prelease_publish.py` 第 2 步的产物。所以「账本行写完 → 立刻跑 `check_evidence`」必然
+   看到 A44/A45 两条 ERROR，这是预期态。
+3. pytest 的 `-q` 输出重定向到文件时是**块缓冲**：日志大小长时间不涨不代表卡住
+   （本轮 00:45 时日志停在 38% 十几分钟，进程 100% CPU，最终 1116.87s 正常结束）。
+   判断死活要看进程状态，不要看日志文件的增长。
+
+**L6. 留给下一轮复核的三条**（与 §7.330.L6 同口径）：
+(a) `check_evidence.py --since 002315` 仍是 `ERRORS: 0`；
+(b) `check_release_state.py` 仍是 `problems: []`；
+(c) `prelease_publish.py --check` 仍是 `changed: 无`。
