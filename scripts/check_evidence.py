@@ -28773,7 +28773,12 @@ def find_gates():
     return None
 def load_baseline(path):
     if not path or not os.path.exists(path): return set(), "none"
-    with open(path, encoding="utf-8") as f: b = json.load(f)
+    try:
+        with open(path, encoding="utf-8") as f: b = json.load(f)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"error: cannot read baseline {os.path.abspath(path)}: {exc}")
+    if not isinstance(b, dict):
+        raise SystemExit(f"error: baseline {os.path.abspath(path)} is {type(b).__name__}, not a JSON object")
     # A finding has a cycle, except the whole-archive ones, which are reported
     # once at cycle "-" (A9-nothing-scanned, A11-envelope-malformed/-missing).
     # Those keys cannot be baselined: the freeze guard above compares the cycle
