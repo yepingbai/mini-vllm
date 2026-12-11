@@ -22,6 +22,7 @@ from urllib.parse import urlsplit, urlunsplit
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 import mini_vllm
 from mini_vllm.config import token_id_upper_bound
@@ -715,20 +716,30 @@ def create_app(
     # ------------------------------------------------------------------- errors
     # OpenAI clients expect `{"error": {...}}` bodies, so every 4xx is shaped alike.
     def error_response(
-        status_code: int, message: str, code: str | None = None, type_: str = "invalid_request_error"
+        status_code: int,
+        message: str,
+        code: str | None = None,
+        type_: str = "invalid_request_error",
+        headers: dict[str, str] | None = None,
     ) -> JSONResponse:
         error = {"message": message, "type": type_}
         if code:
             error["code"] = code
-        return JSONResponse(status_code=status_code, content={"error": error})
+        return JSONResponse(status_code=status_code, content={"error": error}, headers=headers)
 
     @app.exception_handler(ValueError)
     async def value_error_handler(request: Request, exc: ValueError):
         return error_response(400, str(exc))
 
-    @app.exception_handler(HTTPException)
-    async def http_error_handler(request: Request, exc: HTTPException):
-        return error_response(exc.status_code, str(exc.detail))
+    # Starlette's router raises ``starlette.exceptions.HTTPException`` -- the
+    # base of the FastAPI subclass -- for a 404 (no route matched) and a 405
+    # (path matched, method did not), so the handler must be registered on the
+    # base class or those responses fall through to FastAPI's default
+    # ``{"detail": ...}`` body.  ``exc.headers`` carries the 405 ``Allow`` list
+    # (and any future ``WWW-Authenticate``); dropping it would be a regression.
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error_handler(request: Request, exc: StarletteHTTPException):
+        return error_response(exc.status_code, str(exc.detail), headers=exc.headers)
 
     @app.exception_handler(Exception)
     async def unhandled_error_handler(request: Request, exc: Exception):
