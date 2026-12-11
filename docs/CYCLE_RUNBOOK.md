@@ -27764,3 +27764,42 @@ PY
 6. `lane3` prefill 物理核数探测：只在非 SMT/受限主机改值，门禁主机 no-op；需要 `/sys` 不可读时的回退测试。
 7. `lane5` 采样出口词表上界：只在退化兜底/高温极限可达（0.176%/token），golden 结构上暴露不出来。
 8. `w4` `pytest.json` 的 commit 身份：先落写端（`ci_local.sh` 用 git 派生 `head`），再谈 equality。
+
+### L. 落地记录与发布链（B1 之后写，数字都是本轮 TL 自己跑出来的）
+
+1. **全量套件（干净 B1 树上）**：`1f926a77` 检出后跑
+   `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q`（不传 `--timeout`、不接 `| tail`，
+   重定向到 `dsh_output/211602/pytest_full.log`）→ **4622 passed, 1 warning in 1103.69s (0:18:23)**，
+   `FULL_SUITE_EXIT=0`。上一轮基线 4616 passed，差的 6 条就是本轮新增的 6 条 stamp 包含性用例。
+   顺序照旧：**先**在 B1 上跑全量，**再**写文档，**再**重跑读文档的 6 个测试文件。
+2. **B2**：`aedee70d`（`docs/CYCLE_RUNBOOK.md` §7.326 + `benchmarks/results/gates/211602/` 5 份
+   + `benchmarks/ledger/211602.json`）。文档改动落在全量套件之后，所以按协议重跑了 6 个读文档的测试文件：
+   **51 passed in 2.76s**（`doc_tests.log`）。
+3. **B2 前先踩了一次自己的坑（照实记）**：第一版 `no_gate.json` 漏了 `timed_path_untouched` 与
+   `test_suite` 两个键，`check_evidence.py` 立刻报 **15** 条 new error
+   （`A3-required` + `A5-timed_path_untouched`）。补上这两个键（以及上一轮同款的全部键）后
+   才回到预期的 **13** 条：dashboard 漂移 11 条（`A22`、`A25`–`A32`、`A35`、`A37`）加
+   `A44-registry-digest-drift`、`A45-registry-projection-drift`。也就是说：**证据工件的形状是被检查器
+   钉住的，少一个键就会当场变红**，这比事后审计便宜得多。
+4. **M1 合并**：`prerelease` 从 `4b99fed4` 出发，`git merge --no-ff bench-dev-improved-211602-agent1`
+   → **`e14d1fb7`**。合并后立刻跑 `python scripts/prelease_publish.py --run-id 211602`（exit 0，2.3s），
+   重盖 9 处投影：`GATE_REGISTRY.md`、`PERF_TREND.md`、`dashboard.json`、`index.html`、
+   `ledger-index.json`、`live-cycles-data.js`、`live.html`、`figs/perf_trend.svg`、`gate_registry.json`，
+   外加 `gates/211602/pytest.json` 长出 `published` 块（含 `final_head`）。
+5. **M2**：`aeb8998b`（9 处投影 + `pytest.json`）。随后 `git push origin prerelease`，
+   `git branch -f bench-dev-improved-211602-agent1 HEAD` 再 `git push -f origin …`，`git fetch` 后
+   `origin/prerelease` = `aeb8998b`。
+6. **推送后三条闸门全绿**：
+   - `python scripts/check_evidence.py --since 211602` → `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 447`，
+     `RESULT: PASS`（`ce_post.log`）—— 上面那 13 条全被重盖戳消掉，一条没留。
+   - `python scripts/check_release_state.py` → `exit 0`，`"ledger_cycles": 1156`，`"problems": []`
+     （`state_post.log`）。推送**前**这份输出里本该有一条
+     `origin/prerelease lacks benchmarks/ledger/211602.json`（已实测到），推送后归零。
+   - `python scripts/prelease_publish.py --check` → `changed: 无（产物已是最新）`。
+7. **锁**：`cycle_guard.py heartbeat --run-id 211602` 与 `cycle_guard.py release --run-id 211602`
+   （两个子命令都只吃 `--run-id`，不吃 `--agent`）。
+8. **本行**（§L 本身）在 M2 之后追加，按纪律**不再**进 B2、也不再重跑全量：它只增文档字节，
+   不改任何被检查器读取的字段。M1/M2 的 sha 写在 `gates/211602/pytest.json:published.final_head` 里。
+9. **本轮结论**：`rejected` / `no_gate` / `perf_index 1.0` / B8 78.76→78.76 tok/s / `acc -/12` / `ver -`。
+   没有开任何 perf 车道，也没跑 gate —— 16 条 perf 车道全部关闭的现状没变，这一轮是发布安全轮，
+   代码与文档照常合并，但账本上的判决是 `rejected`。
