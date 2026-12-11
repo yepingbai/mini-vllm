@@ -26575,7 +26575,27 @@ PY
    （A22 / A25–A32 / A35 / A37）+ A44 + A45，全部是「新账本行还没被投影」的那一类，由发布重盖清掉
    （`dsh_output/194332/ce_preb2.log`）。
 
-#### L.3 发布链（提交后补）
+#### L.3 发布链（数字取自 `gates/194332/pytest.json:published` 与 `publish.log`）
+
+| 环节 | SHA / 值 | 说明 |
+| --- | --- | --- |
+| base（`prerelease`） | `9be4f396efd765d8c19a48c5eb9b8367e506e177` | cycle 191000 发布后的 `prerelease` 头 |
+| B1 | `5650aad4592891cbe8634c634d9a33d5143d9160`（tree `0c0692c46cc3fbf424df1301781b735826e1e367`） | 2 文件 `+111/−0`（本文件 §D） |
+| B2 | `1d280e483be11019a2dc2f2bd7f7284f07857390` | 5 份 `gates/194332/*.json` + `benchmarks/ledger/194332.json` + 本节 A–K |
+| M1 | `e21575e5aa9442cf52ff751cd6f2935432437b62`（tree `16d075cdfac638d53326b3cb83e4dc519bb4beb9`） | `git merge --no-ff bench-dev-improved-194332-agent1` |
+| M2 | `prelease_publish.py --run-id 194332` 之后 `git add -A` 的提交 | 重盖九份投影 + 本节 L.3/L.4；`pytest.json:published.final_head` 记的就是它 |
+
+**执行顺序纪律。** B1 → 全量套件（`gates/194332/` 尚不存在）→ 写 §7.324 A–K → 落五份产物 + 账本行 →
+B2 → M1 → `prelease_publish` → M2 → push。`gates/194332/` 在套件跑完之后才落树，否则真实归档测试会读到
+半成品目录（§7.318.J6 的教训）。发布耗时 `2.3s`，`publish.log` 里九份投影逐个 `M`，另外
+`gates/194332/pytest.json` 被补上 `published` 块（`final_head` / `final_tree` / `contains_gate`）。
+
+#### L.4 发布后必须成立的三条（与 §7.319.L6 同口径）
+
+(a) `python scripts/check_evidence.py --since 194332` → `ERRORS: 0`；
+(b) `python scripts/check_release_state.py` → `problems: []`；
+(c) `python scripts/prelease_publish.py --check` → `changed: 无（产物已是最新）`。
+本轮的三条实测结果写在紧随其后的 M3 提交里（push 之前 (a)(c) 可达，(b) 必须等 push 落地）。
 
 | 环节 | SHA / 值 | 说明 |
 | --- | --- | --- |
