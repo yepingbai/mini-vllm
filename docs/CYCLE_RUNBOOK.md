@@ -30485,3 +30485,80 @@ M3（§7.336.L）→ 再 push → 复验两个 ref → heartbeat → release。
    `test_scheduler.py:266-304` 的差异。
 6. **`run_gate.py:499` + `:771`（独占一轮）** —— 必须在任何性能轮之前做完。
 7. **G5 读者侧规则 + 4 行 grandfather 表（§7.335.K #0 遗留）** —— 写入侧已严，读者侧仍未查。
+
+### §7.336.L 发布实况、读数与三处自我更正
+
+**L1. 链上的每一跳。** `B1 a64fa756`（`04:19:50`，两文件 +196/−9）→ 干净 B1 树上的全量套件
+`4688 passed, 1 xfailed, 1 warning in 1109.15s (0:18:29)`、`FULL_SUITE_EXIT=0` → §7.336 A–K 追加进
+`docs/CYCLE_RUNBOOK.md` → 6 个读 runbook 的文件 `51 passed in 2.49s`、`DOC_EXIT=0` →
+`gen_artifacts.py` staged 5 个产物（断言 `HEAD==B1`、干净树 ⊆ {`M docs/CYCLE_RUNBOOK.md`,
+`?? benchmarks/ledger/041015.json`}、`git diff --name-only cadcba1e..a64fa756` 恰为批准的两文件、
+`bench_gate.py` sha256 未变）→ `cp -n` 进 `benchmarks/results/gates/041015/` →
+`make_ledger_row.py` 经 `record_ledger._write_entry` 写 `benchmarks/ledger/041015.json`
+（`created_at 2026-12-12T04:39:05+0800`，4442 字节）→ `check_evidence.py --since 041015` →
+`B2 1c09c50d` → `M1 d32b86e9`（`git merge --no-ff`，tree `2fc72f63`）→
+`prelease_publish.py --run-id 041015`（registry **1166** 条、dashboard 1166 cycles、2.2 s）→
+`M2 9089af80`（tree `4ac304c4`）→ push 两个 ref。本节（§7.336.L）追加之后，又把同一组 6 个读 runbook
+的文件在**最终文档状态**上重跑一遍：`51 passed`、`DOC_AFTER_L_EXIT=0`（`doc_tests_after_L.log`）——
+文档定稿这件事本身也要被检查过，而不是只检查它定稿之前的样子。
+
+**L2. 发布前后的证据检查（同一条命令，同一台机器）。**
+
+| 时点 | 结果 | ERROR | WARN |
+| --- | --- | --- | --- |
+| 发布前（B2 之前，台账已写、投影未重建） | `RESULT: FAIL (13 new error(s))` | 13 | 459 |
+| 发布后（M2 之后） | `RESULT: PASS` | 0 | 455 |
+
+13 条 ERROR 全是**投影漂移**，与上轮同一组：dashboard 11 条（A22 摘要、A25 `live-cycles-data.js`、
+A26 `ledger-index.json`、A27 记分板、A28 cycle 轴、A29 逐轮表、A30 实测格、A31 max-CV/reason、
+A32 热力格、A35 时间线条、A37 热力决策）+ 两个 registry（A44 digest、A45 projection）。
+新行一落盘，这些投影就落后一行；publish 重建后归零。日志：`check_evidence_pre.log`（233 KB）、
+`check_evidence_post.log`。WARN 从 459 降到 455，少的 4 条全是 dashboard 投影类（1 条 `A192-trend-summary`、
+3 条 `A91-dashboard-tally-drift`），随 publish 重建消失，**不是**本轮修掉了历史 WARN——其中 `A306`（`084008` 行缺时区）、`A311`（`102101` 行 branch 名字与
+stamp 不符）、`A313`（`011820` 的 branch 已不存在）、`A273`（`A16`/`A17` 编号撞车）等在发布后仍在，
+本轮一条都没碰。
+
+**L3. 两个 ref 的复验（push 之后立刻做，共三条）。**
+
+1. `git ls-remote origin prerelease bench-dev-improved-041015-agent1`
+   → 两个 ref 都是 `9089af80c2adfd7495ea2a5074bdbb0cff78a2dd`。
+2. `git rev-parse prerelease` / `git rev-parse HEAD` → 都是 `9089af80`；`git status --porcelain` 空。
+3. `main` 仍是 `882232ae84d92749c9360b637e74bab96829bd32`（未动）；M2 时
+   `git rev-list --count main..prerelease` = **2164**（这个数每 commit 都变，这是 M2 的快照；
+   上轮 M2 是 2159，差的 5 就是上轮的 B1/B2/M1/M2/M3 与本轮已落的三跳）。
+
+`prerelease` 是**快进推送**（`cadcba1e..9089af80`），从未 force-push；只有本轮自己的
+`bench-dev-improved-041015-agent1` 用 `-f` 对齐到 M2。
+
+**L4. 锁与时钟（一处流程瑕疵，照实记）。** 本轮 `04:10:15` `start`，TTL 30 分钟，标称过期点
+`04:40:15`；全量套件在 `04:38:30` 结束，仍在 TTL 内，但收尾（写 §L 前的 publish 与两次证据检查）
+越过了 `04:40:15`，而 `heartbeat` 直到 `04:42:13` 才跑（`{"ok": true, "run_id": "041015",
+"age_s": 0.0}`），**晚于标称过期点约 2 分钟**。期间没有第二个 agent 取锁：`cycle_guard.py status`
+显示的仍是本轮的 `run_id/agent/branch`（`locked: true`，`owner.started_at 2026-12-12T04:10:15+0800`）。
+代价是：若这 2 分钟里有别的 agent `start`，它会判定 stale 并 realign，本轮的锁就丢了。上轮是**中途**
+heartbeat 一次、收尾再一次；本轮缺了中途那一次——不是「反正没人抢」的理由，记在这里。
+收尾前会再 heartbeat 一次并 `release`。
+
+**L5. 三处自我更正（发生在发布之前，不是事后美化）。**
+
+1. **`gen_artifacts.py` 第一次跑就红了，红得对。** 我把 `AUTHORED` 写成「本轮全部 authored 文件」，
+   但脚本用 `git diff --name-only BASE_SHA..B1` 去比对——`docs/CYCLE_RUNBOOK.md` 是 B1 **之后**
+   （B2）才追加的，不在那段 diff 里，于是 `AssertionError: ['mini_vllm/server/api_server.py',
+   'tests/test_api_server_gather_abort.py']`。修法不是放宽断言，而是把 `PATCHED`（批准补丁，必须
+   等于 `BASE..B1`）与 `AUTHORED`（含文档节，写进 `change_scope`/`changed_files`）分开；
+   「本轮改了什么」与「这一跳改了什么」本来就不是同一个集合。
+2. **D2 表里两个秒数写反了。** 先写的是「1.46 s，lane7 自报；TL 重跑 1.45 s」；实际的
+   `redgreen.log` §3 是 lane7 的 `3 passed in 1.45s`，TL 重跑是 `1.46 s`。§G 里引用 TL 数字的那处
+   也跟着改成 1.46 s。两个数只差 0.01 s，但「谁跑的」不能混。
+3. **三组行号是打补丁前的位置。** 草稿里写 `:485-497`/`:631-643`（usage 累加）、
+   `_stream_completions :511-586`、`_stream_chat :657+`；补丁插入 32 行后，实际是
+   `:515-525`/`:666-676`、`_stream_completions :543`、`_stream_chat :690`。C2/C5 已在追加前改好。
+   保留的旧行号只有一处是**故意的**：§A 与 §C 说「原 `:480`/`:625` 是裸 `gather`」——那是
+   `cadcba1e` 上的位置，必须按补丁前读。
+
+**L6. 本轮没有做的事（清单，防止下一轮误读）。** 没有跑门禁、没有跑 12 条 golden、没有动
+`benchmarks/golden/`、没有动 `main`、没有 `git stash`/`reset`、没有把 `(n-1)×max_tokens` 的浪费
+写成数字。16 条性能车道全部关闭，所以台账 `kind no_gate`、`decision rejected`、`perf_index 1.0`
+（占位）、`accuracy.passed null`、`gates.G2_accuracy/G3_performance false`、`G5_review false`
+（行本身是 rejected/no_gate，G5 不适用；`tl_signoff` 仍按 §7.335 的格式写成 `SIGNED:041015`，
+`signoff_format_error` 返回 `None`，`make_ledger_row.py` 里已断言）。
