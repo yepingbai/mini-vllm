@@ -30852,3 +30852,222 @@ worktree 自己的 ref/路径解析造成的，与本轮无关，所以那组数
 （行本身是 rejected/no_gate，G5 不适用；`tl_signoff` 按 §7.335 的格式写成 `SIGNED:044611`，
 `signoff_format_error` 返回 `None`，`make_ledger_row.py` 里已断言）。B8 仍是最近一次已发布的
 `78.76 tok/s`（v011 candidate），**不是**本轮的测量值。
+
+## §7.338 cycle 052914 — 发布戳把已归档的 gate 记录**就地重写**，写到一半崩掉就留下截断的半文件；本轮改成同目录暂存 + fsync + `os.replace`
+
+### A. 一句话
+
+`prelease_publish.py` 在 0g) 步（`:1305-1319`）把本次发布认证的树 SHA 写进**已经归档**的
+`benchmarks/results/gates/<run>/pytest.json`，用的却是 `path.write_text(...)`（原 `:890`）——先 `truncate` 再写。
+这一处与全工具其它「从零渲染」的写完全不同：它不是可再生的派生产物，是**证据原来那一份**。写到一半崩溃
+（SIGKILL、ENOSPC、断电）的后果三连：① 这个文件**没有任何工具能重建**（`gen_artifacts.py` 当初是 staged 好
+`cp -n` 过来的，源在 `dsh_output/<run>/gate_staged/`，那是会话目录、不随仓库走）；② 下一次 publish 会**自锁**——
+`stamp_run_tree` 读不动它就在 `:1318` `return 1`，而这条 `return 1` 正是本轮**不该**去掉的那个拒绝；③ 半文件会被
+`git add -A benchmarks` 扫进发布提交推走，因为 `DERIVED_ROOTS`（`:1130`）含 `benchmarks/results/`，`is_derived_artifact`
+（`:1134-1135`）认为它是「工具渲染的、可以随便提交的派生产物」。本轮把这一处写改成「同目录临时文件 →
+`flush` → `os.fsync` → `os.replace`」，形状抄 `record_ledger._write_entry` 与 `versions/vNNN` 的既有做法；
+成功路径写的字节**逐字节相同**，失败仍然抛（不吞成 `(changed, why)`，否则会出现「发布跑完了但承诺的树 SHA 没记上」）。
+
+### B. 裁决（8 条落盘，批准恰好 1 条）
+
+| lane | 提案 | 裁决 | 一句话理由 |
+| --- | --- | --- | --- |
+| lane8 `publish-engineering` | `052914-lane8-atomic-gate-record-stamp` | **APPROVED** | 唯一「后果不可逆 + 失败路径自锁 + 半文件会被推走」的一条；且改在 `scripts/`，不在计时路径，红绿确定（不需跑 publish、不需子进程） |
+| lane1 `prefill-sched` | `052914-lane1-preempt-residency-contract-xfail` | DEFER | 状态缺口是真的（`preempt()` `:166-171` 只动 waiting 一侧），但引擎侧不传驻留序列给 `preempt`（`:110-115` 只传 waiting 里的），是公开方法的契约缺口；修复已归档 deferred 103200。它是纯 `tests/` 的 strict-xfail 钉，零风险，留作「随时可夹带」的一轮 |
+| lane2 `attn-kv` | `052914-lane2-gather-short-table-xfail-pin` | DEFER | `_gather_cached` 的 `[:length]` 静默截短是真的（实测 2 块 / len 100 → `(64,8,128)`），但 reachability 被它自己否掉（写侧算术一致），且 `b>1` 的重复 gather（`:342-346`）是另一条分支，一条钉盖不住两处；一行 assert 在 `mini_vllm/layers/` 上，需门禁档期 |
+| lane3 `gemm-linear` | `052914-lane3-panel-cache-key-shape` | DEFER | 键确实不含 shape（`linear.py:91`），非连续别名 maxdiff 14.88（修后 9.5e-07）；但它自己**证伪**了队列里「M=1/M=8 撞键」（plan 不读行数，1/8/1 逐位相同），且引擎可达性未成立、键表达式在计时路径上（352 ns/call ≈ 0.062%/step）→ 必须门禁档期 |
+| lane4 `block-manager` | `052914-lane4-block-manager-invariants-closed` | REJECT（诚实空） | 十条不变量、19018 步 / 120 种子随机检查零违规；唯一用户可见的洞（`allocate` 的 assert-only `assert not seq.block_table`）正是已归档并已实测否决的 175339，重提等于重复一次关闭的实验 |
+| lane5 `decode-sampling` | `052914-lane5-sampler-vocab-bound-entry` | DEFER | 纠正了队列里的事实错误：`sampler.py` 里**没有** `len(tokenizer)` 分支（`grep -c tokenizer` = 0），`:186` 是退化行 fallback；它提的零拷贝切片 `logits[..., :vocab_bound]` 比 `-inf` 填充更省。但本轮只做 Phase A（入口 + 默认 no-op），**不闭合空洞**；Phase B 的 2+1 行接线在计时路径上 → 门禁档期 |
+| lane6 `verification` | `052914-lane6-gate-summary-rounds` | DEFER | 缺口是真的（`:780-787` 只印 pooled index，而判据第二条正是逐轮中位数），但它正确地否掉了队列 #4（`bench_gate.py` 的 sha 是 26 个归档见证，无档期不可重定基）；新增四个键的报告改动值得独占一轮 |
+| lane7 `correctness` | `052914-lane7-versions-index-nonobject-reader` | DEFER | 真实且已量 RED/GREEN，并纠正队列 #6 的**框架**（缺文件那半早被 `:1359` 守住，真正可达的是**非对象 JSON**，与 044611 修掉的 `committed_provenance` 同形状）；但它发生在 `:1413` 拒绝与 `:1416` 提交**之前**，后果是必然非零退出的响亮失败，不是档案损毁 → 排序让给 lane8 |
+
+普查：**1 approve / 6 defer / 0 其他 reject / 1 honest-empty reject**。8 条全部落盘（最后一条 `05:50:58`），
+裁决文件 `tl/decision.json` 的 mtime 是 `05:51:39`（`decision_record_written_at`），11 条条件。
+
+### C. 变量与实现（一个变量：已归档 gate 记录的重写是否原子）
+
+**C1. `_write_text_atomic(path, text)`（`:545`）。** 三步：同目录 `tempfile.NamedTemporaryFile(delete=False,
+prefix=f".{path.name}.", suffix=".tmp")` → 写入 + `flush()` + `os.fsync(fileno())` → `os.chmod` 保留权限 →
+`os.replace(staged.name, path)`。`except BaseException` 时 `os.unlink` 暂存文件（`unlink` 自身失败也吞掉）
+再 `raise`。用 `BaseException` 而不是 `Exception`：`KeyboardInterrupt`（Ctrl-C 打断一次发布）是最常见的
+「写到一半」，它也必须清掉暂存文件、也不得吞掉。
+
+**C2. 为什么是 `dir=str(path.parent)`。** `tempfile` 默认落在 `/tmp`，那是另一个文件系统，`os.replace` 会退化成
+「复制 + 删除」，中间态又回来了。同目录保证一次 `rename(2)`，这是这个函数唯一的原子性来源。
+
+**C3. 权限为什么必须显式保留。** `mkstemp`/`NamedTemporaryFile` 建的文件是 **0600**，而 gate 记录今天是
+`0640`（`benchmarks/results/` 的既有文件）。`os.replace` 搬的是 inode，所以不写这一行就会把一份共享证据
+从 `0640` 静默改成 `0600`（别人读不到），而 JSON 内容完全合法、测试也不会红。新文件按 `write_text` 的
+默认 `0644` 处理——这是「与改动前行为一致」的那一半。
+
+**C4. 调用点只改一个字符级的语义。** `:933` `path.write_text(render_stamped(raw, record, merged),
+encoding="utf-8")` → `_write_text_atomic(path, render_stamped(raw, record, merged))`。`render_stamped` 的
+输出没动，所以**成功路径字节相同**（`test_stamp_run_tree_publishes_the_whole_record` 与
+`test_stamp_run_tree_is_still_idempotent` 钉住：第二次调用仍返回 `([], None)`）。
+
+**C5. 失败路径仍然抛，不吞。** 这是本轮最容易做错的地方：`stamp_run_tree` 的返回类型是 `(list[str], str | None)`，
+很容易把写失败改成 `return [], "..."`，结果是「发布继续跑完，但记录里承诺的树 SHA 没写上」——比崩溃更糟，
+因为它留下的是一个**看起来成功**的档案。所以 `_write_text_atomic` 只负责写，异常原样上抛，
+`stamp_run_tree` 的签名与 `:1318` 的 `return 1` 一个字没改。
+
+**C6. 未动的边界。** `benchmarks/`（含 `bench_gate.py` 与所有 golden）、台账、`check_evidence.py`、
+`record_ledger.py`、任何阈值/口径零改动；`:1318` 那条拒绝保留；`--check` 只读。本轮 B1 只改两个文件：
+`scripts/prelease_publish.py`（+44/−1）与新增 `tests/test_prelease_stamp_atomic_write.py`（196 行）。
+本节 runbook 追加属于**本轮记录**（B2），不是被批准的补丁内容。
+
+**C7. `import os` 是新增的。** 文件原本不 import `os`（用 `Path` 与 `subprocess` 就够）。第一次写测试时
+在 `pp.os` 上 `monkeypatch` 直接 `AttributeError`，于是顺手确认了「模块里没有 `os`」这件事本身：
+新增的 `import os`（`:48`）是本轮唯一的 import 变化，`tempfile` 原本就已导入（`render_stamped` 用）。
+
+### D. 验证（不变量 ↔ 测试）
+
+| 不变量 | 测试 | 为什么它值得钉 |
+| --- | --- | --- |
+| 写完之后目标内容是**新的**、且目录里**不留**暂存文件 | `test_atomic_write_replaces_content_and_leaves_no_temp` | 原子写最常见的失败是「留下 `.pytest.json.xxx.tmp`」，那会被 `git add -A benchmarks` 扫进提交 |
+| 目标不存在时按 `0644` 建、已存在时**保留**原 mode（`0640`） | `test_atomic_write_creates_a_world_readable_file_when_absent` / 上一条 | C3：`os.replace` 搬 inode，权限不显式保留就会被静默收紧 |
+| `os.replace` 失败时**旧字节完好**、暂存文件被清 | `test_failed_replace_keeps_the_old_bytes` | 「要么旧的、要么新的，绝不半份」 |
+| `os.fsync` 失败时同样旧字节完好 | `test_failed_fsync_keeps_the_old_bytes` | 落盘失败早于 rename，也必须不留痕 |
+| `stamp_run_tree` 发布**整条**记录（不只是 changed 字段），且第二次幂等 | `test_stamp_run_tree_publishes_the_whole_record` / `test_stamp_run_tree_is_still_idempotent` | 防「改成原子写顺手改了合并语义」 |
+| 写失败后记录**仍可解析**（不是半份），且异常照旧上抛 | `test_stamp_run_tree_leaves_a_parseable_record_when_the_write_fails` | C5：这是「拒绝继续」而不是「假装成功」 |
+| **差分**钉：同一份注入（`Path.write_text` 撕裂 + `os.replace` 抛错）下，旧发布器留半份、新发布器留整份 | `test_a_crash_while_publishing_never_leaves_a_partial_record` | 唯一一条**同时**打在两种发布器上的断言；它证明的是「换成原子写确实消除了半文件」，不是「新函数自己好用」 |
+
+**D1. RED（修复前，同一份测试跑未打补丁的模块）。** `/tmp/052914-red/`：`scripts/*.py` 全部软链回仓库，
+只有 `prelease_publish.py` 是从 base（`73ad8db3`）取出的 pre-patch 副本（md5 `d150f0ee…`，与
+`git show 73ad8db3:scripts/prelease_publish.py` 一致，`grep -c _write_text_atomic` = 0）；`tests/*.py`
+软链回仓库、新测试文件复制进镜像。工作树零改动。同一条命令：**`6 failed, 2 passed in 1.24s`**（重跑
+`1.59s`，失败集合相同）。三类形态，逐条在 `dsh_output/052914/redgreen.log`：
+
+1. **4 条的 `AttributeError: module 'scripts.prelease_publish' has no attribute '_write_text_atomic'`**
+   （两条 `test_atomic_write_*`、`test_failed_replace_*`、`test_failed_fsync_*`）——这一组只说明「新函数
+   还不存在」，**不是缺陷证据**，我在 D1 里照实标明。
+2. **`test_stamp_run_tree_leaves_a_parseable_record_when_the_write_fails`：`Failed: DID NOT RAISE OSError`**
+   ——这一条是缺陷证据：旧发布器根本不调 `os.replace`，所以「rename 失败」这个注入**永远不会发生**，
+   记录在注入点之前就已经被就地覆盖了。测试报「没抛」而不是「内容不对」，恰好说明失败注入打在空气上。
+3. **`test_a_crash_while_publishing_never_leaves_a_partial_record`：
+   `json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 4 column 56 (char 100)`**
+   ——真缺陷：撕裂写之后，`gates/<run>/pytest.json` 被截成半份，解析器走到第 4 行第 56 列（char 100）就断了，
+   `json.loads` 读不动。这就是 §A 里「没有任何工具能重建」的那份文件。（用例是差分设计：同时把 `Path.write_text`
+   改成写一半再抛、把 `os.replace` 改成直接抛，所以两种发布器都会被同一个失败注入打到——旧树留下半份，
+   新树留下原样。）
+
+2 条通过的是 C4 的成功路径用例（`publishes_the_whole_record` / `still_idempotent`）——它们钉的是「行为不变」，
+两棵树都该绿；如果它们在 RED 里也红，说明测试写错了而不是代码错了。
+
+**D2. GREEN（修复后）。**
+
+| 命令 | 结果 |
+| --- | --- |
+| `pytest -q tests/test_prelease_stamp_atomic_write.py` | **8 passed**（0.14 s，TL 亲手；RED 的 6 条全部翻绿，2 条成功路径用例两棵树都绿） |
+| 相邻 prelease 测试：`pytest -q tests/test_prelease_*.py` | **145 passed in 28.58s**（TL 亲手重跑，命令与结果追加进 `redgreen.log`） |
+| 再加 `tests/test_record_ledger_atomic.py`（同形状的原子写，本轮的参照实现） | **155 passed in 28.29s** |
+| 全量套件（干净 B1 `2259d66a`，无 `--timeout`，`env -u MINI_VLLM_PREFILL_THREADS`） | **4710 passed, 1 xfailed, 1 warning in 1119.84s (0:18:39)**，`FULL_SUITE_EXIT=0`（4702 是上轮基线，+8 正好是本轮新用例；xfail 数不变） |
+| 6 个读 runbook 的文档测试 | **51 passed in 0.83s**（本节追加**之后**跑，`doc_tests.log` 末行 `DOC_EXIT=0`；把这一格改成带数字的版本之后又在最终文档状态上重跑一遍，见 §L1） |
+
+**D2.1 一处在场记录里缺了命令。** `redgreen.log` 的 `== adjacent:` 段只留了 `149 passed in 28.30s`，**没记它跑的是哪一批**
+（当时选的是一组 prelease/ledger 相邻文件，事后无法无歧义复原）。这是取证缺口，不靠猜补：D2 表里改用两条
+可复现的显式命令与它们自己的读数（145 / 155），并把命令追加进同一份 `redgreen.log`。原来的 149 行保留在原处，
+不删、不改——它在场过，只是不完整。
+
+### E. 台账
+
+`benchmarks/ledger/052914.json`：`kind no_gate`、`decision rejected`、`perf_index 1.0`（占位）、`rounds 0`、
+`gates.G0_scope true`、`gates.G1_tests true`、`gates.G5_review false`、`timed_path_untouched true`。
+**没有跑门禁**：16 条性能车道全部关闭，本轮改动是 `scripts/prelease_publish.py` + `tests/`，两者都不在
+`timed_path_files` 上，`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`，
+所以 `timed_path_intersection` 为空。许可来自「本轮没有构建任何性能变量」，**不是**「这段代码不可能变快」：
+`stamp_run_tree` 每次发布只跑一次、不在解码步上，本轮对它**没有做任何时间测量**，任何速度断言都不得写进
+台账或本节。唯一相关的事实是「多了一次 `fsync`」——那是**持久性**换来的成本，不是性能改进，不量化、不宣称。
+
+### F. 讨论与本轮自我更正
+
+1. **为什么这一条比 lane7 更该占本轮的唯一变量。** 两条都是「一份坏/半份的 JSON 让工具崩掉」，但方向相反：
+   lane7 的输入是**外部**坏文件，后果是必然的响亮失败（`return` 之前的 `AttributeError`，rc 非零，
+   产物没提交）；lane8 的输入是**本工具自己**写出来的，后果是**不可逆的档案损毁**——`gates/<run>/pytest.json`
+   没有重建路径（源在会话目录 `dsh_output/<run>/gate_staged/`，不随仓库走），而且半文件会被当作派生产物
+   提交推走，把一次本地崩溃变成一条永久错误的历史证据。可逆性等级不同，所以排序不是「谁更常见」。
+2. **「自锁」是准确的，别把它写成崩溃（初稿写错过一次）。** 半文件不是 traceback：`stamp_run_tree` 自己的
+   `except (OSError, ValueError)`（`:916-919`）把 `JSONDecodeError` 接住、返回 `(_, why)`，`:1318` 打印
+   `refusing to publish: the run-tree SHA cannot be recorded` 并 `return 1`。所以失败形态是**每一次发布都被
+   同一条拒绝挡住**、直到有人手工修好那份记录——没有栈、没有摘要之外的信号，比崩溃更难被发现，也更值得记。
+   本轮不动那条 `return 1`：它是「记录读不动就不要发布」的正确拒绝，删掉它才是真错误。
+3. **权限那一行是写测试才发现的，不是设计时想到的。** 第一版 `_write_text_atomic` 没有 `os.chmod`，
+   `test_..._replaces_content...` 里顺手加的 `mode == 0o640` 断言红了，才发现 `NamedTemporaryFile` 是 0600。
+   这一处不加测试就会静默发生：JSON 合法、内容正确、只有 `ls -l` 能看出来。属于「测试比我先看到」的第二次
+   （上一次是 044611 的 `committed_provenance`）。
+4. **两次 RED 的差别照实记。** 第一次 RED 是 6 条全 `AttributeError`（连差分那条也是），等于没证到缺陷；
+   重写成「monkeypatch 模块级 `os.replace` / `os.fsync`」并加了差分用例之后，才有了 D1 里的第 2、3 类形态。
+   第一版 RED 的日志没有保留（覆盖了），这是诚实性上的一个缺口：只剩 `redgreen.log` 里的最终版。
+5. **不写任何成本数字。** `fsync` 的代价、`os.replace` 的开销、`--check` 的耗时，本轮**一条都没有测**；
+   本节不出现任何「快/慢」的断言，`E` 节也明确写了这是持久性不是性能。
+6. **一处措辞更正（发在发布前）。** lane3 落盘的 `honest_empty` 是**字符串**（一段自述），不是 bool；
+   裁决与台账按「非空即真」以外的口径处理（本轮把它当 false，因为 lane3 是 DEFER 不是诚实空）。
+   这是 worker 侧的 schema 缺陷，记在这里而不是悄悄兼容掉：`proposal.json` 的 `honest_empty` 应为 bool，
+   下一个 cycle 的 prompt 里要写明。
+
+### G. 取证与自查
+
+- 本轮 TL 亲手跑的：新测试文件（8 passed / 0.14 s）、相邻 prelease 测试（149 passed / 28.30 s）、
+  干净 B1 树上的全量套件（见 `gates/052914/pytest.json`）、相邻 prelease 测试（145 passed / 28.58 s）、
+  加 `test_record_ledger_atomic.py`（155 passed / 28.29 s）、6 个文档测试、发布链上的三条复验。
+- RED 是我自己重跑的（`/tmp/052914-red/` 镜像 + 从 base 取出的 pre-patch 模块，md5 已核），不是复述
+  lane8 的自报；日志里 6 条失败与三类异常各出现几次都可数。
+- 只核对了「`path.write_text` 在 `stamp_run_tree` 里只有一个调用点」这一点（`grep -n "path.write_text(render_stamped\|_write_text_atomic(path"`：
+  `:933` 一处），否则加壳会留下第二个仍在撕裂写的调用点。
+- 核对了 `DERIVED_ROOTS`（`:1130`）确实含 `benchmarks/results/`，即 §A 的第 ③ 条不是推测。
+- worker 自报、本轮未重跑的数字：lane1 的重复驻留复现、lane2 的 `(64,8,128)` 形状、lane3 的 maxdiff 14.88 /
+  9.5e-07 与 352 ns/call、lane4 的 19018 步 / 120 种子、lane5 的 122 次归档精度 run / 最大观测 id 118139 /
+  `grep -c tokenizer` = 0、lane6 的 `:418`/`:701`/`:780-787` 原文、lane7 的 `/tmp` 镜像 RED/GREEN。
+- 没有跑门禁、没有跑 12 条 golden、没有动 `benchmarks/golden/`、没有动 `main`。
+
+### H. 发布链
+
+B1（源码 + 新测试，`05:54:31`，两文件 +240/−1）→ 全量单测（干净 B1 树）→ 本节 A–K → 文档测试（6 个读 runbook
+的文件）→ `gen_artifacts.py`（staged 到 `dsh_output/052914/gate_staged/`，断言 `HEAD==B1`、干净树 ⊆ {docs M,
+ledger ??}）→ `cp -n gate_staged/*` 进 `benchmarks/results/gates/052914/` → `make_ledger_row.py`（手写 `no_gate` 行）
+→ `check_evidence.py --since 052914` → B2（文档 + 产物 + 台账）→ M1（`git merge --no-ff` 进 `prerelease`）→
+`prelease_publish.py --run-id 052914` → M2 → push 两个 ref → M3（§7.338.L）→ 再 push → 复验两个 ref →
+heartbeat → release。
+
+**这一轮 publish 会**走到本轮新写的代码**（`--run-id 052914` 就是要给 `gates/052914/pytest.json` 打戳），
+所以 §L 里要单独记一条：那次 `_write_text_atomic` 在真实档案上的运行结果，以及「暂存文件没有残留」的检查。
+
+### I. 与 `main` 的距离
+
+本轮不动 `main`（`882232ae84d92749c9360b637e74bab96829bd32`），只推 `prerelease` 与
+`bench-dev-improved-052914-agent1` 两个 ref。B1 时 `ahead_of_main` = **2169**；推进后的距离读数与发布后三条复验
+写在 §7.338.L。
+
+### J. 本轮修正/证伪的队列条目
+
+| 队列条目（§7.337.K） | 本轮结论 |
+| --- | --- |
+| #0 `_gather_cached` 部分短缺断言 + strict-xfail | 待办不变（lane2）：证据升级为「2 块 / len 100 → `(64,8,128)`」；并确认 `b>1` 的重复 gather 是**另一条**分支，需单独立案 |
+| #1 采样出口侧词表上界 | 待办不变（lane5），但**框架改了**：`sampler.py` 里没有 `len(tokenizer)` 分支（`grep -c tokenizer` = 0），`:186` 是退化行 fallback；修法从「`-inf` 填充」改为「零拷贝切片 `logits[..., :vocab_bound]`」；入口问题（`Sampler` 无 `__init__`）确认存在 |
+| #2 面板缓存键 + docstring + 翻 xfail | 待办不变（lane3）：**证伪**「M=1/M=8 撞键」（plan 不读行数，1/8/1 逐位相同）；`divide()` 判定不改；docstring 的真实数字是 19 处调用 / 3 处带 cache |
+| #3 `Scheduler.preempt` 重复驻留 | 待办不变（lane1 / deferred 103200）；补充：引擎侧不传驻留序列，所以是公开契约缺口而非线上 bug |
+| #4 `bench_gate.py:351-356` 记录 `MINI_VLLM_PREFILL_THREADS` | 本轮**不采纳** lane6 的建议性否定，但同意它「要占档期」的理由削弱了这条的优先级：本轮无门禁档期，改 sha 会让新 gate 与 26 个归档见证不可比。队列保留，措辞改为「无档期不得动 `bench_gate.py`」 |
+| #5 `run_gate.py` 终端摘要逐轮中位数 | 待办（lane6），证据升级：缺口在 `:780-787`，而逐轮值 `:701-703` 与中位数 `:446` 都已经算好了，缺的只是打印 |
+| #6 `prelease_publish.py:1336` OSError | **框架纠正**（lane7）：缺文件那半早被 `:1359` 的 `if index.exists():` 守住；真正可达的是**非对象 JSON**（`[]`/`"v001"`/`null`/`3`/`true` 在 `.get` 上抛 `AttributeError`），与 044611 修的 `committed_provenance` 同形状。队列保留，措辞改为「非对象 JSON 的读取守卫」 |
+| #7 读者侧 `proposal_id` 绑定 | 待办不变：需先 grandfather 4 条历史例外 |
+| （新）#8 `stamp_run_tree` 之后仍就地重写的其它位置 | 本轮只改这一处。**未查**：`prelease_publish.py` 里是否还有别的「重写已归档证据」的写点。本轮不声称「全工具已原子化」——只声称 `:933` 这一处 |
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.337.K）
+
+0. **`versions/index.json` 非对象 JSON 的读取守卫（lane7）** —— 免门禁、`scripts/` 不在计时路径；同一提交
+   顺带补 `make_live_dashboard.collect_seed:69` 与 `prelease_publish.py:1007-1011` 的不可读 index 测试覆盖。
+   这是上一轮 §7.337.K #6 的**改写版**（不是缺文件、不是 OSError）。
+1. **`_gather_cached` 部分短缺断言 + 同一提交的 strict-xfail（lane2）** —— 一行 assert 落在
+   `mini_vllm/layers/attention.py:184`，`b>1` 的重复 gather（`:342-346`）单独立案；需门禁档期。
+2. **采样出口侧词表上界（lane5）** —— 需门禁档期；先加 `Sampler` 的注入入口（Phase A，默认 no-op 可免门禁
+   单轮），再做切片接线（Phase B）；`sampler.py:186` 的退化行 fallback 必须同改。
+3. **面板缓存键加 shape + `test_linear_panel_plan_cache.py:29-31` 的 docstring 数字 + 翻两条 strict xfail
+   （lane3）** —— 同一提交；需门禁档期。
+4. **`Scheduler.preempt` 的重复驻留（lane1 / deferred 103200）** —— 可先落免门禁的一半（strict-xfail 测试，
+   `tests/` 不在计时路径），修复等容量契约。
+5. **`run_gate.py` 终端摘要补印逐轮中位数（lane6）** —— 涉及 `check_evidence` / `record_ledger` 读者，按五文件
+   报告类改动对待。
+6. **`bench_gate.py` config 块记录 `MINI_VLLM_PREFILL_THREADS`（lane4）** —— **无门禁档期不得动**：`662ccd3e…`
+   是 26 个 `timed_path_proof.json` 与 1132 个 gate 目录的见证，改它要一次专门的、可复算的档期。
+7. **读者侧 `proposal_id` 绑定规则** —— 需先把 4 条历史例外 grandfather 掉。
+8. **「还有哪些写点在校改已归档证据」的普查** —— 本轮只修了 `stamp_run_tree` 一处，没有普查；下一次碰
+   `prelease_publish.py` 的写路径时顺带做（读者：`git grep -n "write_text\|write_bytes" scripts/`）。
