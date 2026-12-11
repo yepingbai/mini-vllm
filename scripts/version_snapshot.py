@@ -627,6 +627,14 @@ def update_index(versions_dir: Path, manifests: list[dict]) -> dict:
             previous = json.loads(path.read_text())
         except json.JSONDecodeError:
             previous = {}
+        # The catalogue is *derived* from the manifests above, so a file that
+        # parses to something that is not an object carries nothing worth
+        # preserving -- rebuild it instead of calling .items() on a list.  A
+        # writing run reaches this first: prelease_publish.py step 1 spawns
+        # ``version_snapshot.py --latest`` before its summary, so the old
+        # AttributeError aborted the publish with a traceback naming no file.
+        if not isinstance(previous, dict):
+            previous = {}
         if {k: v for k, v in previous.items() if k != "updated_at"} == payload:
             return previous  # nothing changed: do not dirty the tree every cycle
     path.write_text(json.dumps(index, indent=1, ensure_ascii=False) + "\n")
