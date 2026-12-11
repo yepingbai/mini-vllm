@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-11T18:04:30+0800",
+ "generated_at": "2026-12-11T18:11:02+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "c46b2243",
-  "head_subject": "cycle 171344: runbook L5 records the no_gate test_suite correction"
+  "head_sha": "330a742b",
+  "head_subject": "cycle 171344: escape table pipes and resolve the A3 citation path in runbook L5"
  },
  "summary": {
   "cycles": 1151,
