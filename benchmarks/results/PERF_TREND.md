@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1163**
+- accepted / 总轮次：**11 / 1164**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1185,6 +1185,7 @@
 | 1161 | `002315` | 2026-12-12T00:51:06 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是 RMSNorm 视为「已足够精确」的 dtype 集合——float64 因此不再被降到 float32，而 float32 分支文本未变，没有构建任何可跑门禁的性能变量 |
 | 1162 | `005918` | 2026-12-12T01:53:02 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是证据检查器读 baseline 的入口守卫——它把坏 baseline 的 18 行 traceback 与 `AttributeError` 换成一行带绝对路径的 SystemExit，不构建任何可跑门禁的性能变量 |
 | 1163 | `020039` | 2026-12-12T02:29:04 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是台账写入器读 comparison 的入口守卫——它把坏 comparison 的 16 行 traceback （路径 0 次出现）与 list/null 顶层的 `AttributeError` 换成一行带绝对路径的 SystemExit，不构建任何可跑门禁的性能变量 |
+| 1164 | `023757` | 2026-12-12T03:05:57 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是一个测试文件——它钉住面板计划缓存的 strong-ref 不变量（entry[0] 写而不读）并把同 storage 窄视图的静默错宽钉成 strict xfail，不构建任何可跑门禁的性能变量 |
 
 ## 读图规则
 
