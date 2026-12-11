@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1159**
+- accepted / 总轮次：**11 / 1160**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1181,6 +1181,7 @@
 | 1157 | `215620` | 2026-12-11T22:24:05 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一源码变量在发布工具的读者端——决定文件的 approved 字段若不是对象就地拒绝而不是崩，mini_vllm/ 零改动 |
 | 1158 | `223042` | 2026-12-11T23:01:28 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量在 detokenizer 的 stop 截断——已流出的 delta 不许回撤，它没有构建任何可跑门禁的性能变量 |
 | 1159 | `230802` | 2026-12-11T23:40:44 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量在 detokenizer 的 stop 搜索起点——已流出的匹配只能越过、不能否决后面合法的更晚匹配，它没有构建任何可跑门禁的性能变量 |
+| 1160 | `234634` | 2026-12-12T00:11:55 | rejected | 1.000 | — → — | — → — | — → — | None/None | correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是把 `Attention.scale` 接进 CPU naive 后端的 SDPA 调用链——它是「声明了但从不生效」的死参数修复，现行配置下与 torch 默认值逐位相同，没有构建任何可跑门禁的性能变量 |
 
 ## 读图规则
 
