@@ -1,0 +1,37 @@
+{
+ "schema_version": 1,
+ "cycle": "234634",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/234634.json",
+  "benchmarks/results/gates/234634/no_gate.json",
+  "benchmarks/results/gates/234634/proposals.json",
+  "benchmarks/results/gates/234634/proposals_decision.json",
+  "benchmarks/results/gates/234634/pytest.json",
+  "benchmarks/results/gates/234634/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/layers/attention.py",
+  "tests/test_attention_ragged_decode.py",
+  "tests/test_attention_scale_forwarding.py"
+ ],
+ "timed_path_intersection": [
+  "mini_vllm/layers/attention.py"
+ ],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851 -> 134302 -> 145004 -> 154705 -> 163707 -> 171344 -> 181235 -> 191000 -> 194332 -> 203845 -> 211602 -> 215620 -> 223042 -> 230802 -> 234634",
+  "what_changed_is_on_the_timed_path_and_why_no_gate": "本轮**确实**改了计时路径上的文件：mini_vllm/layers/attention.py（`Attention.forward` → `_naive_prefill` / `_naive_decode` → `_sdpa`，bench_gate 的 decode/prefill 循环每次都走）。改动内容是把构造期就固定下来的 `self.scale` 作为关键字参数传下去，不新增任何张量运算：① 现行配置 `Qwen3Attention.scaling = head_dim**-0.5`（models/qwen3.py:42）恰好等于 torch 的默认 scale；② `F.scaled_dot_product_attention(q,k,v)` 与 `F.scaled_dot_product_attention(q,k,v,scale=d**-0.5)` 在 D=64/96/128 上 `torch.equal=True`、maxdiff 0.0（torch 2.15.0+cpu）；③ 因此无论 torch 内部分支怎么走，这一步的输出与改动前逐位相同，不存在可以被门禁测出的性能变量——跑门禁只会把一个恒等变换记成一次噪声读数。",
+  "counting_method": "`changed_files_this_cycle` = 本轮全部改动文件（authored ∪ publish 重生成），与 no_gate.json:changed_files 同一集合；`timed_path_intersection` 是它与 `timed_path_files` 的交集，本轮为 1 个文件，如实列出。"
+ },
+ "note": "no gate was run this round; the B8 figure is the last published median, not a measurement. Unlike §7.329 (detokenizer, off the timed path) this cycle edits a timed-path file, so `timed_path_untouched` is False and the licence for not gating is bit-neutrality, not distance."
+}

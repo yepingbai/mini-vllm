@@ -1,0 +1,81 @@
+{
+ "run_id": "234634",
+ "cycle": "234634",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-234634-agent1",
+ "base_sha": "1c2d3ac8ede55190b9e9c64755f5af1ede3ca350",
+ "decided_at": "23:50:20",
+ "approved": {
+  "id": "234634-lane2-attention-scale-forwarding",
+  "lane": "lane2",
+  "title": "把 Attention.scale 真正送进 portable SDPA（naive prefill/decode 双侧），并新增一条非默认 scale 的守卫测试",
+  "one_variable": "SDPA 实际使用的 softmax scale 取值来源：从 torch 内部默认 1/sqrt(E) → 显式传入 `Attention.scale`。`_sdpa` 新增 `scale: float | None = None` 并在 GQA / 普通 / torch<2.5 回退三个分支上转发；`_naive_prefill` 把一直收着却 0 引用的 `scale` 传给 `_sdpa`；`_naive_decode` 在 `v_mirror` **之后**新增 `scale=None` 并在 batch==1、batched-uniform、batched-ragged 三处转发。不改 dtype、不改线程数、不改 kernel、不改 mask 语义。",
+  "verdict": "PATCH_READY",
+  "reason": "本轮唯一变量，也是 §7.329.K 的第 0 条（连续六轮列在队首、连续六轮未落地）。TL 亲验：改前 4 条新用例 TypeError（decode 侧没有形参）、1 条 `assert not True`（prefill 侧形参存在但被忽略，fp64 下两个 scale 的输出完全相等）；改后 16 passed、家族 181 passed、相邻 48 passed；默认路径位中性由 `F.sdpa(q,k,v)` vs `scale=D**-0.5` 在 D=64/96/128 的 torch.equal 直接证实。同时也证伪了上一轮 lane1 给这个题目的包装：scale 是构造期 float，没有 per-token 运算，不存在「预计算/线程化」的收益。",
+  "approval_conditions": [
+   "_sdpa 的 scale 形参默认 None，默认路径必须逐位不变（torch.equal 佐证）",
+   "_naive_decode 的新形参必须追加在 v_mirror 之后，否则 test_kv_mirror 的 8 处位置传参静默错位",
+   "tests/test_attention_ragged_decode.py:107-110 的 spy 必须同轮加 scale= 形参，否则 3 条 TypeError",
+   "两条 decode 分支（:335 uniform / :338 ragged）必须同轮改，否则同一 step 两条路用不同 scale",
+   "新增守卫测试必须证明非默认 scale 真的改变结果（否则等于没修）"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "23:48:56",
+  "lane2": "23:48:52",
+  "lane3": "23:48:24",
+  "lane4": "23:49:14",
+  "lane5": "23:49:04",
+  "lane6": "23:49:51",
+  "lane7": "23:49:58",
+  "lane8": "23:48:56"
+ },
+ "late_filed": [],
+ "verdicts": {
+  "1": {
+   "verdict": "declined",
+   "reason": "no_proposal：本轮实测 os.cpu_count()=32 与 sched_getaffinity=32 一致，宽度恒为 24/16，改动前后逐位相同；且该条目实际捆绑三个语义变量（宽度来源/拓扑折半/无参 is_cuda），拆开各是半个修法。下一轮拆成 A（affinity+ci 取 min，须在 taskset 下手测）与 B（is_cuda 默认设备语义，本机不可验证）。"
+  },
+  "2": {
+   "verdict": "approved",
+   "reason": "唯一直接消除「声明了但不生效」死参数的改动，且只动 mini_vllm/layers/attention.py 一个引擎文件；默认路径 torch.equal 位中性已实测，spy 破坏点与 8 处位置传参风险都已定位。队列第 0 条（六轮未修）。"
+  },
+  "3": {
+   "verdict": "declined",
+   "reason": "no_proposal（守卫为本轮有效产出）：dtype 单来源、量化入口 raise、golden 未触碰；候选 .contiguous() 均为恒 no-op。"
+  },
+  "4": {
+   "verdict": "deferred",
+   "reason": "题目前提被证伪（:258 skip 在本机不触发、config 存在），真正的缺陷（无 checkpoint 时字面量自证）成立，但需同轮新增 golden 快照文件 + 改 _config_candidates 顺序 + 删 skip，触碰 TL 保护区，留待专门一轮。"
+  },
+  "5": {
+   "verdict": "deferred",
+   "reason": "入口有界、出口无界的真实不对称成立，但改 logits 上界要同轮改 prepare_bans 的 index_put 域，且本轮没有第二次门禁机会；107 列裁切属于采样语义变量，留待专门一轮。"
+  },
+  "6": {
+   "verdict": "deferred",
+   "reason": "A314 盲区（head 写成非 commit-id 时只计数不报）成立且可修，但与本轮已批的 attention 同属「加检查器」，一轮只批一个；下轮优先。"
+  },
+  "7": {
+   "verdict": "deferred",
+   "reason": "前提（301 处 / 7 处无守卫）实测不成立（288 处、仅 4 处无守卫），收窄到 load_baseline 的单点修法成立且风险最低，下轮可直接落地。"
+  },
+  "8": {
+   "verdict": "deferred",
+   "reason": "A 被证伪（versions/README.md 不存在、A110 只看 basename 不看数字）；B（tl_signoff 零读者，11/11 非空但仅 7/11 带 SIGNED:）成立，需同 commit 给 4 条已发布行加 baseline，留待专门一轮。"
+  }
+ },
+ "census": {
+  "proposals_filed": 8,
+  "approved": 1,
+  "deferred": 5,
+  "declined": 2,
+  "mini_vllm_files_changed": 1,
+  "sdpa_scale_call_sites_forwarded": 6,
+  "torch_backend_branches_covered": 3,
+  "decode_branches_covered": 3,
+  "prefill_branches_covered": 2,
+  "tests_added": 5,
+  "spy_signatures_updated": 1
+ }
+}

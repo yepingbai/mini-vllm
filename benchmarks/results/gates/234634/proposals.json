@@ -1,0 +1,108 @@
+{
+ "schema_version": 1,
+ "cycle": "234634",
+ "filed": [
+  "234634-lane1-prefill-threads-affinity-noop",
+  "234634-lane2-attention-scale-forwarding",
+  "234634-lane3-no-safe-single-var",
+  "234634-lane4-golden-gate-config-snapshot",
+  "234634-lane5-vocab-tail-clip",
+  "234634-lane6-a314-unshaped-claim",
+  "234634-lane7-check-evidence-baseline-unreadable",
+  "234634-lane8-tl-signoff-reader"
+ ],
+ "lane_count": 8,
+ "approved": "234634-lane2-attention-scale-forwarding",
+ "record": "benchmarks/results/gates/234634/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/234634/lane*/proposal.json，8/8 全部提交（时点取自各 proposal.json 的 mtime，全部早于裁决 23:50:20）。approved 恰好 1 条（lane2：Attention.scale 接线）。worker 自报数字一律标注「自报」，TL 亲验过的结论写在本文件同目录的 proposals_decision.json 与 §7.330.C/§J。",
+ "proposals": [
+  {
+   "id": "234634-lane1-prefill-threads-affinity-noop",
+   "lane": "lane1",
+   "status": "declined",
+   "verdict": "NO_PROPOSAL",
+   "title": "否决：platform.prefill_threads 改用 sched_getaffinity 在本机是恒等变换，且与 is_cuda() 无参 bug 不同变量，无法作为「一轮一个变量」的可评分改动",
+   "one_variable": "无。候选里其实含三个互相独立的语义变量：(1) 宽度来源 cpu_count → affinity（platform.py:100）；(2) 同文件 is_cuda() 无参调用恒为 False 的默认设备语义（platform.py:22-23 与 :255）；(3) physical = logical // 2 这个拓扑假设（platform.py:101，与 benchmarks/bench_cpu.py:102 的 SMT-aware physical_cores() 是两种口径）。任选其一都不足以修好队列第 3 条想修的「真错值」，而全改则违反单变量约束。",
+   "confidence": 0.86,
+   "filed_at": "/data/home/lucasbai/dsh_output/234634/lane1/proposal.json",
+   "filed_clock": "23:48:56"
+  },
+  {
+   "id": "234634-lane2-attention-scale-forwarding",
+   "lane": "lane2",
+   "status": "approved",
+   "verdict": "PATCH_READY",
+   "title": "把 Attention.scale 真正送进 portable SDPA（naive prefill/decode 双侧），并新增一条非默认 scale 的守卫测试",
+   "one_variable": "SDPA 实际使用的 softmax scale 取值来源（由 torch 内部默认 → 显式传入 Attention.scale）。不改 dtype、不改线程数、不改 kernel 选择、不改 mask 语义、不做任何预计算/线程化重构。",
+   "confidence": 0.42,
+   "filed_at": "/data/home/lucasbai/dsh_output/234634/lane2/proposal.json",
+   "filed_clock": "23:48:52"
+  },
+  {
+   "id": "234634-lane3-no-safe-single-var",
+   "lane": "lane3",
+   "status": "declined",
+   "verdict": "NO_PROPOSAL",
+   "title": "Linear/quantisation red-line guard: fp32 口径未被改动，本轮无可测的单变量安全题",
+   "one_variable": "none — 无提案；若下一轮要做，唯一候选是把 mini_vllm/layers/embed_head.py:69 的 .contiguous() 去掉（该调用在 tensor 高级索引之后恒为 no-op）",
+   "confidence": 0.86,
+   "filed_at": "/data/home/lucasbai/dsh_output/234634/lane3/proposal.json",
+   "filed_clock": "23:48:24"
+  },
+  {
+   "id": "234634-lane4-golden-gate-config-snapshot",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "把 726 B 的 Qwen3-0.6B config.json 固化成 benchmarks/golden/qwen3-0.6b-config.json，作为 _config_candidates() 的最后一个回退，删掉 tests/test_kv_mirror_budget.py:258 的 skip，让「磁盘上的 config 与钉住的 28/8/128 几何一致」这条断言在所有主机上真跑",
+   "one_variable": "config 几何断言的输入来源：从「仅主机上存在的 checkpoint config」改为「主机 config 优先、benchmarks/golden/qwen3-0.6b-config.json 兜底」，并据此删除 :258 的 skipif（同一件事：让该断言无条件执行）。除此之外不改任何断言内容、常量或阈值。",
+   "confidence": 0.8,
+   "filed_at": "/data/home/lucasbai/dsh_output/234634/lane4/proposal.json",
+   "filed_clock": "23:49:14"
+  },
+  {
+   "id": "234634-lane5-vocab-tail-clip",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Clip the sampled logits to the tokenizer vocabulary so a decoded-completion id can never be one the engine rejects as a prompt",
+   "one_variable": "The upper bound of the id domain handed to the sampler: logits[..., :upper] and the ban-id filter are both expressed against one `self.logits_upper_bound`, which defaults to config.vocab_size and is narrowed to token_id_upper_bound(config.vocab_size, tokenizer) by the engine. No other sampling semantics (temperature/top-k/top-p/penalty/seed/ban ordering) change.",
+   "confidence": 0.62,
+   "filed_at": "/data/home/lucasbai/dsh_output/234634/lane5/proposal.json",
+   "filed_clock": "23:49:04"
+  },
+  {
+   "id": "234634-lane6-a314-unshaped-claim",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "A314 只数不报：pytest.json 里写成非 commit-id 的 head 既逃过 checker 的报错，也逃过发布守卫",
+   "one_variable": "A314 对『形如 claim 字段但值不是 commit id』的值的处置：从『静默丢弃/只加计数』改为『产出 WARN 并列出 path+cycle』（同时把非字符串值纳入 claim 读取，用 str() 呈现）。只改 check_evidence.py 的 A314 这一条 arm，不动阈值、不动 A309、不动 prelease_publish 的发布行为。",
+   "confidence": 0.45,
+   "filed_at": "/data/home/lucasbai/dsh_output/234634/lane6/proposal.json",
+   "filed_clock": "23:49:51"
+  },
+  {
+   "id": "234634-lane7-check-evidence-baseline-unreadable",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "check_evidence 的 load_baseline 是唯一无守卫的 json.load：坏 baseline 从「校准文件坏了」变成一条无文件名的 JSONDecodeError traceback",
+   "one_variable": "load_baseline 里那一次 json.load 的失败面：从「未捕获 JSONDecodeError/OSError 直接冒 traceback」改为「一条带 path 与原始异常信息的 SystemExit」，返回值契约、known/frozen 过滤逻辑、其余 287 处调用一律不动。",
+   "confidence": 0.6,
+   "filed_at": "/data/home/lucasbai/dsh_output/234634/lane7/proposal.json",
+   "filed_clock": "23:49:58"
+  },
+  {
+   "id": "234634-lane8-tl-signoff-reader",
+   "lane": "lane8",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "give tl_signoff a reader: accepted rows must carry a SIGNED: signoff (A117), legacy 4 rows grandfathered",
+   "one_variable": "whether check_evidence.py contains a read-side arm that requires an accepted row's tl_signoff to start with 'SIGNED:' (one new check function + one dispatch line + grandfather entries for the 4 pre-existing rows). record_ledger.py, TEAM_PROTOCOL.md and every other arm stay byte-identical.",
+   "confidence": 0.74,
+   "filed_at": "/data/home/lucasbai/dsh_output/234634/lane8/proposal.json",
+   "filed_clock": "23:48:56"
+  }
+ ]
+}
