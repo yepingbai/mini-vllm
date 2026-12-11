@@ -29885,3 +29885,171 @@ B8 **78.76 → 78.76**（未重测）、`acc -/12`、`ver -`；**本轮没有开
 `unguarded_json_loads_remaining: 5`、`record_ledger_loads_total: 3`、`record_ledger_loads_unguarded: 0`。
 同一类问题还有一处：本节草稿把新测试文件写成 190 行，实测 **143 行**（`wc -l`）。
 两个数都已按被测对象重取，正文与产物同步。
+
+## §7.334 cycle 023757 — 面板计划缓存的键是对的，但让它对的那条不变量**从未被读过**（测试轮）
+
+### A. 一句话
+
+`mini_vllm/layers/linear.py:91` 的 `_linear_cache` 用 `(weight.data_ptr(), bias is None)` 做键，
+`:94` 存 `(weight, plan)`——元组第 0 项 `entry[0]` **从来没有被读**（`:93` 只判 `entry is None`，
+`:95` 只取 `entry[1]`），它的唯一作用是把 weight 的 storage 钉住，使 `data_ptr` 不可能被回收给别的张量。
+这条不变量是「键正确」的**全部理由**，却没有注释、没有测试，而且**缓存分支在测试里是死代码**
+（15 个 `_linear(...)` 测试调用点，0 个传 cache）。本轮只新增 `tests/test_linear_panel_plan_cache.py`：
+5 条通过的不变量 + 1 条 `xfail(strict=True)`，后者钉住今天仍然活着的静默错宽——同一 storage、同一
+`in_features`、更少 `out_features` 的视图命中旧条目，返回 `(1,4096)` 而正确值是 `(1,1024)`。
+
+### B. 为什么这一轮做它（而不是别的那几条）
+
+1. **队列第 0**（§7.333.K 第 0 项）。它同时满足两个条件，8 条提案里只有它两个都满足：
+   (a) 缺陷今天可复现（TL 亲自用 `--runxfail` 打开 xfail，见 §C），(b) **不可能动任何读数**——
+   纯测试文件，`timed_path_intersection` 为空。
+2. **它补的是一个覆盖率黑洞**：缓存分支在测试里 0 命中。一个从不被测试执行的快路径，其不变量
+   只能靠读代码的人记住；lane3 的实测正是「记住这件事的人并不存在」——`entry[0]` 的写而不读，
+   在代码里看起来像冗余。
+3. **反例逐条说明**：lane2（采样出口上界）是真缺陷但在计时路径上、且其 no-op 主张未证（golden 是
+   greedy，288 个冻结 id 里 0 个落在 hole 内，只能算必要条件）；lane8（`prelease_publish.py` 的
+   `json.loads`）是强亚军，但队列第 0 优先，且一轮只许一个变量；lane1/lane7 被各自车道判 DEFER
+   （一个在门禁 cpuset 上数值全等，一个是纯预防且 `layers/` 在计时路径上）；lane6 被自己的车道
+   DROP（0/1110 命中，两个「便宜改进」已经在 `tests/test_check_evidence_run_tree_sha.py` 里）。
+
+### C. 施工（RED → GREEN）
+
+唯一的变量是**新增一个测试文件**，`mini_vllm/**` 一个字节都没改（`git diff --stat` 只有
+`tests/test_linear_panel_plan_cache.py` +176）。
+
+RED（把 xfail 打开，看它到底为什么红）：
+
+```
+python -m pytest -q tests/test_linear_panel_plan_cache.py --runxfail -k narrowed
+E   assert torch.Size([1, 4096]) == (1, 1024)
+E     At index 1 diff: 4096 != 1024
+1 failed, 5 deselected in 0.16s
+```
+
+这不是「断言写错」：`wide = randn(4096, 8)`、`narrower = wide.narrow(0, 0, 1024)` 的 `data_ptr` 相同、
+`in_features` 相同、`is_contiguous()` 为真，于是 `cache.get((ptr, True))` 直接返回宽 4096 的旧 plan，
+`out_features` 恒为 4096。**今天没有任何代码能拦住它**（`weight_loader` 的 `copy_` 不会改 shape，
+但任何人都可以 `narrow` 出一个同 storage 的窄视图，而 `_linear` 是公开函数）。
+
+GREEN（正常跑）：
+
+```
+python -m pytest -q tests/test_linear_panel_plan_cache.py
+5 passed, 1 xfailed in 0.34s          # EXIT=0
+python -m pytest -q tests/test_linear_layout.py tests/test_linear_panel_dispatch_pin.py \
+    tests/test_linear_panel_plan_cache.py tests/test_linear_single_row_fallthrough.py
+27 passed, 1 xfailed in 2.27s         # FAMILY_EXIT=0
+```
+
+`xfail(strict=True)` 的含义是**它会自己到期**：只要有人把键改成 shape-complete
+（`(data_ptr, weight.shape, bias is None)`），这条测试立刻变成 XPASS，套件转红，逼改动者回来把它
+改写成「已经修好了」的断言。这是本轮唯一一条「替下一轮留下绊线」的设计。
+
+### D. 验证（不变量）
+
+| 不变量 | 测试 | 为什么它值得钉 |
+| --- | --- | --- |
+| 一步填缓存、下一步复用同一个 plan 对象 | `test_module_cache_is_populated_and_reused` | 若每步重建 plan，`_panel_plan` 的 `view/transpose` 会变成每步开销；测试同时钉住键的形状 `(ptr, True)` |
+| 两个不同 storage 永不共享条目，且各自条目持有自己的 weight | `test_two_weights_never_share_an_entry` | 这是「键唯一」的正向表述；`entry[0] is weight` 是身份断言，不是相等断言 |
+| 模块被删掉后条目仍然钉住 weight（`weakref`） | `test_entry_pins_the_storage` | **本轮的核心不变量**：`entry[0]` 是写而不读的，只有它能阻止 `data_ptr` 被回收；测试用 `del module; gc.collect()` 后 `weakref()` 仍非 None 来证明 |
+| `copy_` 保持键、复用 plan、输出跟随新权重 | `test_copy_keeps_the_key_and_tracks_new_values` | 同时钉住两件事：`weight_loader` 的 `copy_` 不改指针（所以键命中），而 plan 不含**值**（所以不该重建）。断言 `is plan_object` 是「不重建」的直接证据 |
+| 带 bias 的权重没有 plan，但仍然入缓存 | `test_biased_weight_falls_through_but_is_still_cached` | `_panel_plan` 对 bias 非 None 返回 None；键的第二项 `bias is None` 正是为这条分支记录原因 |
+| 窄视图不得命中旧宽度 | `test_narrowed_weight_is_a_silent_stale_hit`（`xfail strict`） | 今天红、修好后 XPASS——见 §C |
+
+「生产写入字节不变」这一栏本轮怎么填：`mini_vllm/**` 零改动，`timed_path_intersection` 为空，
+没有构建任何可跑门禁的性能变量，所以本轮**没有跑门禁**（许可来自「没有变量」，不是「反正不会变快」）。
+
+### E. 台账
+
+`benchmarks/ledger/023757.json`：`kind no_gate`、`decision rejected`、`perf_index 1.0`（未评估占位）、
+`rounds 0`、`gates.G1_tests True`（本轮这一行自带测试证据）、`timed_path_untouched True`。
+`timed_path_proof.json` 的 `timed_path_intersection: []` 是本轮唯一的「不起门禁」许可来源：
+`changed_files_this_cycle` 只有 `tests/test_linear_panel_plan_cache.py`（加上本轮自己写的文档与产物），
+与 `timed_path_files`（`bench_gate.py`、`llm_engine.py`、`async_engine.py`、`layers/`、`models/`）交集为空。
+注意 `tests/` 与 `scripts/` 都不在 `timed_path_files` 上，但 `linear.py` **在**——所以本轮特意不碰它。
+
+### F. 本轮修正/证伪的队列前提
+
+1. **「`_linear_cache` 在 `linear.py:91` 创建」——半错**：`:91` 是**键表达式**，字典本体在 `:123`
+   （`self._linear_cache = {}`）。这不影响缺陷，但会影响下一轮按队列去找代码的人。
+2. **「14 个测试调用点传 no cache」——数错**：实际 **15** 个（`test_linear_layout` 5 /
+   `test_linear_panel_dispatch_pin` 5 / `test_linear_single_row_fallthrough` 3 /
+   `test_lm_head_last_token` 1 / `test_models` 1；第 16 个 `grep` 命中是 `real_linear(` 的子串）。
+   本轮这 15 个**仍然全部不传 cache**——新增的覆盖只在新文件里，这是刻意的（不动既有测试的形状）。
+3. **「`copy_` 之后要断言 plan 被重算」——这条作为不变量是空的**：`copy_` 保持 `data_ptr`，
+   键命中，**根本不会重算**，也没有理由重算（plan 只依赖 shape/布局）。本轮把它改写成
+   「键保持 + 输出跟随新值 + plan 对象同一」三个可证的事实。
+4. **「更好的生产修法是把 shape 放进键」——成立，但本轮刻意不做**：`key = (weight.data_ptr(),
+   weight.shape, bias is None)` 会让「strong ref 不变量」不再承重，代价是每步一次小元组比较。
+   不做它的理由不是成本，而是**同轮做会让本轮的 pin 变成空断言**（键已经不靠 strong ref 了），
+   而且 `linear.py` 在计时路径上，改它就必须开一个性能轮。它已进 §7.334.K 第 1 项。
+5. **8/8 最终都落盘，但第 8 份是迟到件**：lane4（A110 子集修复）的 `proposal.json` mtime 是
+   **`02:49:15`**，晚于裁决 `02:45:48` 与 B1 提交 `02:46:44`——裁决时它不存在，所以本轮**不能**批准它
+   （一轮一个变量，施工已经开始）。台账记 `filed_proposals: 8` + `late_filed: [lane4 @ 02:49:15]`，
+   而不是「7/8 落盘」也不是把它算成及时件。它的内容仍然有效，且**修正了队列里的四个数**：
+   `A110_REF` 与 A111 共享（`:10809/:10863`）、解析集在 `:10737-10743`、`add()` 在 `:10757-10760` 只传
+   `path`；basename-global 是 docstring `:10728-10729` 写明的契约，所以缺的是「0 字节 / 无行号引用」；
+   「58/58 可解析」不准（工具打印 **59** 个 `(doc,ref)`、58 解析、1 drift：`CYCLE_RUNBOOK.md:26240 →
+   ERRATA.md`）；「38→16」不可复现，实测 **38 → 19**。A110 条目留在 §7.334.K 第 0 项。
+
+### G. 取证与自查
+
+- 本轮 TL 亲手跑的：`--runxfail` 的 RED 输出（§C）、新文件 5 passed 1 xfailed、同族 27 passed
+  1 xfailed、全量套件（见 `gates/023757/pytest.json`）、`grep` 计数（15 / 0）、
+  `git diff --stat`（只有新测试文件）。
+- worker 的数字一律标注来源：lane1 的 `taskset` 亲和性读数、lane2 的微秒数、lane7 的 `numbers.Real`
+  探针都是**车道自报**，本轮没有重跑；被 TL 用来做裁决的只有「行号 + 是否存在」这类可静态复核的事实，
+  以及我自己跑的测试。
+- 没有跑门禁、没有跑 12 条 golden、没有动 `benchmarks/golden/`、没有动 `main`。
+
+### H. 发布链
+
+B1（只含新测试，`02:46:44`）→ 全量单测（干净 B1 树）→ 本节 A–K → 文档测试（6 个读 runbook 的文件）→
+`gen_artifacts.py`（staged 到 `dsh_output/023757/gate_staged/`，断言 `HEAD==B1`、
+干净树 ⊆ {docs M, ledger ??}）→ `cp -n gate_staged/*` 进 `benchmarks/results/gates/023757/` →
+`make_ledger_row.py`（手写 `no_gate` 行）→ `check_evidence.py --since 023757` → B2（文档+产物+台账）→
+M1（`git merge --no-ff` 进 `prerelease`）→ `prelease_publish.py --run-id 023757` → M2 →
+push 两个 ref → M3（§7.334.L）。
+
+### I. 与 `main` 的距离
+
+本轮不动 `main`（`882232ae84d92749c9360b637e74bab96829bd32`），只推 `prerelease` 与
+`bench-dev-improved-023757-agent1` 两个 ref。推进后的距离读数与发布后三条复验写在 §7.334.L。
+
+### J. 本轮修正/证伪的队列条目
+
+| 队列条目（§7.333.K） | 本轮结论 |
+| --- | --- |
+| #0 面板计划缓存的 pin | **落地**（本轮唯一变量）。顺带修正三处前提：字典在 `:123` 不在 `:91`；调用点 15 个不是 14 个；「`copy_` 后重算」是空断言 |
+| #1 剩下 5 处 `json.loads` | **数错**：实为 **6** 处（`run_gate.py:771` 被漏掉）。`prelease_publish.py` 的 3 处可达、`+8/−2` 单文件即可清（lane8 实测 16 行 traceback、路径 0 次）；`run_gate.py` 两处按约定必须单独一轮 → 顺延 |
+| #2 A110 子集修复 | **迟到件**（`02:49:15` 落盘，晚于裁决与 B1）：本轮不批准、不施工；它把「58/58」修正为 **59 个 (doc,ref) / 58 解析 / 1 drift**，并指出非空文件谓词今天 0 命中（71 个 `.md`、0 空文件） |
+| #4 `tl_signoff` 前缀语义 | 复核成立：`RELEASE_STANDARD.md:29` 与 `:351` 自相矛盾（前者裸 `SIGNED`、后者 `SIGNED:<proposal_id>`）；重数 1163 行 ⇒ prose 571 / `SIGNED:<run_id>` **282**（旧记 281 已过期）/ `SIGNED:<proposal_id>` 87 / 裸 `SIGNED` 1 / 空 222 |
+| #5 `Attention.scale` 构造校验 | 复核成立但维持 DEFER：全树 1 处构造点、无 config/CLI 表面、`attention.py` 在计时路径上 |
+| #6 prefill 亲和性 | 复核成立但维持 DEFER：门禁 cpuset 上亲和性 32 == `os.cpu_count()` 32，**数值全等**；`taskset -c 0-7` 下 `prefill_threads()` 仍是 24（lane1 自报实测） |
+| #7 A314 定位 WARN | **DROP**：0/1110 命中，两个便宜改进已存在于 `tests/test_check_evidence_run_tree_sha.py` |
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.333.K）
+
+0. **A110 子集修复（lane4 迟到件，`02:49:15`）** —— 上一轮定价 `+16/−6`；本轮提案迟到，未批准。
+   落之前先读它修正的四个数：解析集在 `:10737-10743`、`add()` 在 `:10757-10760` 只传 `path`、
+   basename-global 是 docstring `:10728-10729` 的**明文契约**（所以真正缺的是「0 字节 / 无行号引用」），
+   以及工具真实输出是 **59 个 (doc,ref) / 58 解析 / 1 drift**（不是 58/58）。输出变化只有那条 WARN
+   多出 `:26240`；「38→16」的说法作废（实测 38 → 19）。
+1. **面板缓存键加 shape（`linear.py`，需门禁档期）** —— `key = (weight.data_ptr(), weight.shape,
+   bias is None)`。这是比 pin 更彻底的修法：让 §D 那条 strong-ref 不变量不再承重，并让
+   `tests/test_linear_panel_plan_cache.py::test_narrowed_weight_is_a_silent_stale_hit` 从 xfail 转 XPASS。
+   **它改的是 `mini_vllm/layers/linear.py`，在计时路径上**，所以必须开性能轮；改完记得回来把那条
+   xfail 改写成通过断言（strict 会让套件替我们提醒）。
+2. **`prelease_publish.py` 的 3 处 `json.loads`（lane8）** —— `+8/−2`，单文件，错误路径；不起门禁。
+   `:225`/`:776` 今天不可达也要一并写清「为什么不可达」，别留成假覆盖。
+3. **`run_gate.py:499` + `:771`（单轮、不与任何 perf 变量同轮）** —— 门禁脚本自身的读入口，
+   要单独一轮，且必须在开性能轮之前做完（否则门禁自己会在坏 JSON 上给 16 行 traceback）。
+4. **采样出口侧词表上界（lane2）** —— 需门禁档期 + 全词表 argmax 审计（288 个冻结 id 全部在
+   151669 以下是必要条件，不是充分条件）；判据是「下一个真实 hole id 不会再流出去」，不是 `perf_index`。
+5. **`tl_signoff` 前缀语义 + 写入点守卫（lane5）** —— 先改 `RELEASE_STANDARD.md:29` 与
+   `SCHEDULED_CYCLE_PROMPT.md:30` 两处裸 `SIGNED`，再加 `startswith("SIGNED:")` 的写入点守卫；
+   4 条畸形 accepted 行（033005 / 082254 / 091641 / 172002）只在加**读侧**规则时才需要 grandfather 表。
+6. **`Attention.scale` 构造校验（lane7）** —— `+16/−0` 单文件 + 新测试；`None` 豁免、bool 先挡、
+   非有限/0/负值拒绝，不得 `float()` 强转。属纯预防，排在有真实缺陷的条目之后。
+7. **prefill 宽度按亲和性钳位（lane1）** —— 先做 `taskset -c 0-7 / 0-3 / 0-15` 的 SMT 研究
+   （该 cpuset 只有 4 个物理核，见 `CLOSED_DOORS.md:192`），再决定 `min(logical, affinity)` 的形式。
