@@ -28536,3 +28536,228 @@ python /data/home/lucasbai/dsh_output/223042/tl/probe_engine_old.py
    （8 个 detokenizer 文件 + 8 个相邻读者），131 passed 这个数本身是实测的；§E.3 已按 16 个文件写清，
    并留下 `sibling.log`（131 passed / 4.93s / `SIB_EXIT=0`）。已发布的 gate artifact 不再改动，
    以本节与 §E.3 为准。
+
+## §7.329 cycle 230802 — 已经被流出去的 stop 不该「一票否决」后面合法的 stop：`finalize()` 的搜索起点要与 `update()` 同规（产品正确性轮，§7.328 的补漏）
+
+### A. 一句话
+
+上一轮（§7.328）给 `finalize()` 的 stop 截断加了「不许切到 `self.emitted` 之前」这条护栏，
+但护栏写成了**全有或全无**：`index = self._first_stop(text, floor)`（改动前 `:275`）取的是**全局最左**匹配，
+只要那个最左匹配落在已流出文本里，整个截断就被否掉（`if index >= 0 and index >= len(self.emitted)`，改动前 `:276`）。
+于是「一个 stop 已经流出 + 后面还有一个尚未流出的 stop」这种收尾，
+**把配置里的 stop 串原样交给了调用方**：
+
+- `stop=['ab','z']`、`min_tokens=5`、token `a b c z`：`update()` → `'abc'`（`'z'` 被 holdback 扣住），
+  `finalize('length')` 改动前返回 **`'abcz'`** —— `'z'` 在 index 3，正好等于 `len(emitted)`，
+  **是合法切点**，却被 index 0 的 `'ab'` 一票否决；
+- `stop=['abcd','z']`、`min_tokens=10`、token `a b c d x y z`：`update()` → `'abcd'`（holdback 3），
+  `finalize('length')` 返回 **`'abcdxyz'`**，而正确结果是 `'abcdxy'`。
+
+本轮只改**搜索起点**这**一个变量**：`:280` 改成
+`index = self._first_stop(text, max(floor, len(self.emitted)))`，`:281` 的否决条件收回成 `if index >= 0:`。
+语义与 `update()` 早就钉住的那条完全一致——**位于门槛之下的匹配要「越过」，不是用来否决整次搜索**
+（`tests/test_detokenizer_min_tokens_stop_string.py:59`
+`test_skipped_early_match_does_not_shadow_a_later_match`）。
+`_floor` / `_safe_prefix` / `_holdback` / `_commit` / `_emit` / `update()` 一律不动；
+「不回撤」这条上一轮的不变量原样保留（切点永远不早于 `len(self.emitted)`）。
+两条反例收尾从 `finish_reason='length'` + 泄漏 stop 串，变成 `finish_reason='stop'` + 干净文本。
+
+### B. 为什么这一轮做它（而不是队列里的那几条）
+
+1. **它是上一轮修法自己带出来的缺口，不是新缺陷**。§7.328 的护栏假设「不合法的切点只有一个方向：
+   切到已流出文本之前」。lane8 用反例证明还有第二个方向：**合法切点与已流出匹配共存**时，
+   取全局最左的那次搜索会把这个合法切点一起丢掉。这属于「同一个 bug 的相邻边界」，
+   两行收窄就能闭合，成本 10 分钟，收益是「stop 串不再泄漏到客户端」。
+2. **可达性就在已发布的 API 上，且不需要任何非默认参数**：`scheduler.py:176`
+   `length_limit = min(params.max_tokens, self.max_model_len - seq.num_prompt_tokens)`
+   会让长 prompt 的 `length_limit` 小于 `min_tokens` ⇒ 请求必然在窗口内收尾（`finalize` 的
+   `len(token_ids) >= self.min_tokens` 为假 ⇒ floor 归 0），而 `update()` 在窗口内是**正常流式**的，
+   于是「一个 stop 已流出」是常态而不是构造。`stop` 与 `min_tokens` 都是公开的 `SamplingParams` 字段
+   （`sampling_params.py:102` / `:110`）。
+3. **它是「两种投影给出两个答案」**：非流式路径拿到 `'abcz'`（含 stop 串），
+   `finish_reason` 是 `length`（`llm_engine.py:231` / `async_engine.py:481` 用 `finished_by_stop` 改写 reason，
+   而这里 `finished_by_stop` 是 `False`）。调用方按 `stop` 探测会认为「模型没停」，
+   按文本判断会认为「模型输出了配置要求禁止出现的串」。这不是显示问题。
+4. **修法是最小语义收窄，上一轮的两条 pin 与全部 17 条既有 detokenizer 断言都保持绿**（§E）。
+   新用例只多了一次 `update()` 调用就红了三条，说明**状态机的覆盖要看调用顺序**，不是看断言条数。
+5. **对计时路径逐位 no-op**：`benchmarks/bench_gate.py:152`、`:256` 与 `benchmarks/make_golden.py:139`
+   的 `SamplingParams` 都不带 `stop`、`min_tokens` 默认 0 ⇒ 整个 `if self.stop:` 块在门禁与 golden 上
+   一次都不执行。这也是本轮**不跑** `run_gate.py` 的原因（§L.5）。
+6. 其余车道为什么让位：
+   - `lane1`（`Attention.scale` 穿进 SDPA）连续**六轮**让位：真静默错值，但只在非默认 `scale` 下成立，
+     `qwen3.py:42` 的 `head_dim**-0.5` 恰是 SDPA 默认值 ⇒ 门禁逐位不变；补丁是 10 处签名/穿参 +
+     `tests/test_attention_ragged_decode.py:107` 的 spy 签名，约 30 分钟，队列位次保持 §K.0；
+   - `lane3`（`platform.prefill_threads` 用 `os.cpu_count()` 而不是 `len(os.sched_getaffinity(0))`）
+     是**真错值**（`taskset -c 0-3` 下宽 24 / 窄 16，本应 2），但 seam 测试
+     `tests/test_prefill_threads.py:71-78` monkeypatch 的是 `os.cpu_count`，补丁必须与测试同一轮落地；
+     门禁主机真实 affinity 与 `cpu_count` 相同 ⇒ 对门禁 no-op。它是本轮的第二选择，进 §K.3；
+   - `lane2` / `lane4` / `lane5` / `lane6` / `lane7` 各自明确判「没有值得做的变量」，
+     并各自交了可核的关闭理由（§F）。
+
+### C. 缺陷链（写端 / 读者 / 可达性 / 判决）
+
+| 环节 | 事实（行号为本轮改动后的真实位置） |
+| --- | --- |
+| 写端（搜索） | `detokenizer.py:121-123` `_first_stop` 返回 `min(positions)`；`floor` 只决定 `text.find` 的**起点**，不能表达「不早于 X 的最左匹配之外还要越过已流出段」 |
+| 写端（截断） | `detokenizer.py:279-283`：`floor = self._floor(...) if len(token_ids) >= self.min_tokens else 0`；随后 `_first_stop(text, max(floor, len(self.emitted)))`，`if index >= 0:` 即切 |
+| 写端（对照） | `detokenizer.py:209-213`：`update()` 用 `_first_stop(self._text, self._floor(...))`，**没有**「全局最左再否决」这一步 ⇒ 两条路径规则不一致才是根因 |
+| 读者（谁在用这个返回值） | `llm_engine.py:231` 与 `async_engine.py:481`：`finished_by_stop` 为真时把 `finish_reason` 改写成 `"stop"`；`async_engine.py:480` 把 `finalize()` 的返回值追加进 SSE 的 `delta` |
+| 可达性 | `scheduler.py:176`：`length_limit = min(params.max_tokens, self.max_model_len - seq.num_prompt_tokens)`，长 prompt ⇒ `length_limit < min_tokens` ⇒ 窗口内收尾；`async_engine.py:404` 的 abort/error 收尾同样调 `finalize` |
+| 判决 | 受损对象是**调用方看到的文本与 finish_reason**（同一请求两种投影不一致）；影响面是「带 stop 且窗口内收尾」的所有请求；修法两行、无跨文件耦合 ⇒ 本轮做 |
+
+### D. 改了什么（唯一变量）
+
+`mini_vllm/utils/detokenizer.py`，一个 hunk、两处文本（+7/−2）：
+
+```python
+# 改动前
+            floor = self._floor(text, token_ids) if len(token_ids) >= self.min_tokens else 0
+            index = self._first_stop(text, floor)
+            if index >= 0 and index >= len(self.emitted):
+# 改动后
+            floor = self._floor(text, token_ids) if len(token_ids) >= self.min_tokens else 0
+            index = self._first_stop(text, max(floor, len(self.emitted)))
+            if index >= 0:
+```
+
+同一 hunk 里把上一轮「护栏」那段注释收窄成实际规则（`detokenizer.py:265-279`）：
+已流出的匹配要**越过**、不能用来否决；`update()` 出于同一理由也从自己的 floor 起搜。
+新文件 `tests/test_detokenizer_finalize_stop_shadow.py`（+107，4 条用例）：
+
+| 用例 | 断言 |
+| --- | --- |
+| `test_streamed_stop_does_not_shadow_a_legal_later_stop` | `stop=['ab','z']` / `min_tokens=5`：`update([0,1,2,3])=='abc'`；`finalize('length')` 后 `emitted=='abc'`、`final==''` |
+| `test_long_streamed_stop_does_not_shadow_a_short_later_stop` | `stop=['abcd','z']` / `min_tokens=10`：`update([0..6])=='abcd'`；`finalize('length')` 后 `emitted=='abcdxy'`、`'z' not in emitted` |
+| `test_both_finish_by_stop_because_the_cut_landed_on_a_stop` | 切点确实落在 stop 串上 ⇒ `finished_by_stop is True`（reason 可以被合法改写成 `stop`） |
+| `test_a_streamed_stop_with_no_legal_later_match_still_keeps_the_text` | **反向护栏**：`stop=['ab']` 且没有更晚的合法匹配 ⇒ 文本保持 `'abc'`、`finished_by_stop is False`（§7.328 的形状不变） |
+
+### E. 验证（TL 本机亲跑，全部在 `bench-dev-improved-230802-agent1` = `183285e0` 上）
+
+1. **RED（补丁前，`red.log`）**：`python -m pytest tests/test_detokenizer_finalize_stop_shadow.py -q`
+   → **3 failed, 1 passed**（`RED_EXIT=1`）。失败信息就是泄漏本身：
+   `finalize returned 'abcz'`、`finalize returned 'abcdxyz'`、`finished_by_stop` 为 `False`；
+   第 4 条反向护栏在补丁前就是绿的（它描述的是上一轮已经修好的行为）。
+2. **GREEN（补丁后，`green.log`）**：同一命令
+   → **21 passed in 0.73s**（4 条新用例 + 上一轮 `test_detokenizer_finalize_no_retraction.py` 的 8 条 +
+   `test_detokenizer_min_tokens_stop_string.py` 的 9 条，3 个文件 4+8+9=21，`GREEN_EXIT=0`）。
+3. **detokenizer 家族（9 个文件，`family.log`）**：**64 passed in 1.42s**（`FAMILY_EXIT=0`），
+   上一轮同一集合是 60 passed，差的 4 条正是本轮新增。
+4. **相邻读者（8 个文件，`sibling.log`）**：`test_sampling_params_stop_{cap,token_ids,types}` /
+   `test_min_tokens_pre_draw_ban` / `test_async_engine` / `test_llm_engine_admission` /
+   `test_api_server_detokenize_bounds` / `test_check_evidence_request_finish_closure`
+   → **88 passed, 1 warning in 3.40s**（`SIB_EXIT=0`）。17 个文件合计 **152 passed**。
+5. **数字都是 TL 自己跑的**：worker 的 `13 trials / 5 prefix-invariant failures` 等数字标注为「worker 自报」，
+   本节没有一条引用它。TL 亲验的是上表四条用例的失败/通过状态与三份 `pytest` 退出码。
+6. **本轮没有跑 `run_gate.py`，也没有跑 12 条 golden**：理由见 §B.5 / §L.5，
+   `perf_index = 1.0` 表示**未测量**，不是测出来刚好 1.0。
+
+### F. 本轮 8 个 lane 的判决（全部只读；提案在 `dsh_output/230802/lane*/proposal.json`）
+
+| lane | 提案 id | 判决 | 一句话理由（TL 亲核过的部分） |
+| --- | --- | --- | --- |
+| lane1 | `230802-lane1-attention-scale-threading` | deferred | `attention.py:151` `_sdpa` 无 `scale` 形参、`:255` `_naive_decode` 也没有，只有 prefill `:417-418` 传了 `self.scale`；RED 是 `scale=` 抛 `TypeError`、`_naive_prefill(...,0.10)` 与 `(...,0.25)` `torch.equal` 为真；10 点补丁 + spy 签名，约 30 分钟 ⇒ §K.0 |
+| lane2 | `230802-lane2-no-reachable-panel-defect` | no proposal | 面板视图只读、`(weight, plan)` 的 ref 钉住存储、`mini_vllm/` 无 `.to/.half/.set_/.resize_/view(dtype)`、引擎单线程 ⇒ 只剩已推迟的 dtype 复解释护栏 |
+| lane3 | `230802-lane3-affinity-width-input` | deferred | `platform.py:100` 用 `os.cpu_count()`；`taskset -c 0-3` 下宽 24 / 窄 16（应 2）；真 affinity 32 == `cpu_count` ⇒ 门禁 no-op；但 seam `tests/test_prefill_threads.py:71-78` monkeypatch `os.cpu_count`，补丁与测试必须同轮 ⇒ §K.3 |
+| lane4 | `230802-lane4-scheduler-no-proposal` | no proposal | `scheduler.py:78-103` 先跑 prefill 段、decode 段 `:105-121` 只在没有 prefill 的 pass 里跑 ⇒ 头块饿死不可能；`length_limit==0` 被 `llm_engine.py:78-81` 挡住；`scheduler.py:179-180` 与 `model_runner.py:632` 是精确互补 |
+| lane5 | `230802-lane5-no-t0-decode-defect` | no proposal | 576 例 + 扩展 sweep（`max_tokens` × `min_tokens` × 1/2/3 字符 stop × `stop_token_ids` × `ignore_eos`）0 违例；两个 flag 分别是「stop 匹配落在更长 token 内部」与 min_tokens 窗口，都已 pin |
+| lane6 | `230802-lane6-no-cpu-kv-defect` | no proposal | `model_runner.py:76` 强制 `enforce_eager`、`:111-112` 从不 capture ⇒ `:682` 的裸 `next(...)` 在本机不可达；KV 记账探针全绿 |
+| lane7 | `230802-lane7-pytest-json-commit-identity-no-proposal` | no proposal | `ci_local.sh:41/44/46` 不是归档 `pytest.json` 的写端（0/1105 匹配；`CYCLE_RUNBOOK.md:750` 写明是手写）；归档 1090 份无 claim ⇒ 档案级决定 |
+| lane8 | `230802-lane8-finalize-stop-shadow` | **approved** | 本轮唯一变量：把 finalize 的搜索起点改成 `max(floor, len(emitted))`，两行，RED→GREEN 由 TL 亲跑 |
+
+裁决时点 `23:17:48`，最后一份提案 mtime `23:16:46`，8/8 全部早于裁决、无迟到登记
+（`tl/decision.json` 的 `filed_clocks` 与各文件 mtime 逐条相等，`gen_artifacts.py` 里再核一遍）。
+
+### G. 风险与明确不做的部分
+
+1. **会变短的输出**：这两条形状下 text 比改动前**短**（`'abcz'`→`'abc'`、`'abcdxyz'`→`'abcdxy'`），
+   但短掉的正是「配置要求不能出现」的 stop 串及其之后的内容。没有测试 pin 泄漏行为。
+2. **非前缀稳定分词器的既有 caveat 不变**：`_commit` 在窗口不可前缀稳定时做全量重解码，
+   这条路径本轮不动；`test_detokenizer_rewrite_resync.py` / `test_detokenizer_finalize_resync.py` 全绿。
+3. **`finished_by_stop` 会在这两条形状上从 `False` 变 `True`**，从而 `finish_reason` 由 `length` 变 `stop`。
+   这是**修正**：切点确实落在 stop 串上，`stop` 才是真实原因。反向护栏
+   （`test_a_streamed_stop_with_no_legal_later_match_still_keeps_the_text`）保证没有合法匹配时仍是 `length`。
+4. **不改的东西**：`_floor` 的语义、`holdback` 的算法、`_safe_prefix` 的 U+FFFD 处理、
+   `stop_token_ids` 的尾部裁剪、`update()` 的任何一行。**没有**为了这条改动去重写 pin 或放宽断言。
+5. **不做性能测量**：这条在 `generate()` 的收尾路径上，门禁计时走 `step()`；把它塞进门禁只会得到一个
+   「未测量」的 1.0（§L.5 已如实记录）。
+
+### H. 复现命令（照抄可跑）
+
+```bash
+cd /home/lucasbai/code/mini-vllm
+git checkout bench-dev-improved-230802-agent1        # 183285e0
+
+# RED：在未打补丁的 detokenizer.py 上（把 :280 换回 _first_stop(text, floor) 且 :281 加回
+# `and index >= len(self.emitted)`）应当 3 failed, 1 passed
+env -u MINI_VLLM_PREFILL_THREADS python -m pytest tests/test_detokenizer_finalize_stop_shadow.py -q
+
+# GREEN：本分支 HEAD
+env -u MINI_VLLM_PREFILL_THREADS python -m pytest \
+  tests/test_detokenizer_finalize_stop_shadow.py \
+  tests/test_detokenizer_finalize_no_retraction.py \
+  tests/test_detokenizer_min_tokens_stop_string.py -q     # 21 passed
+
+# 家族 + 相邻读者
+env -u MINI_VLLM_PREFILL_THREADS python -m pytest tests/test_detokenizer*.py -q          # 64 passed
+env -u MINI_VLLM_PREFILL_THREADS python -m pytest tests/test_sampling_params_stop_cap.py \
+  tests/test_sampling_params_stop_token_ids.py tests/test_sampling_params_stop_types.py \
+  tests/test_min_tokens_pre_draw_ban.py tests/test_async_engine.py \
+  tests/test_llm_engine_admission.py tests/test_api_server_detokenize_bounds.py \
+  tests/test_check_evidence_request_finish_closure.py -q                                  # 88 passed
+```
+
+### I. 观测到的边界（写清楚，避免下一轮重复踩）
+
+1. **「加一条护栏」和「把搜索起点右移」不是同一件事**。§7.328 把「切到已流出之前」判为非法，
+   于是加了 `index >= len(self.emitted)`；但 `_first_stop` 返回的是**全局最左**，
+   这个条件实际上把「存在一个已流出的匹配」当成了「整次搜索作废」。
+   **修护栏时要问：被否掉的是「这个切点」还是「这次搜索」**——上一轮选错了对象。
+2. **同一状态机的两条出口必须同规**：`update()` 早在 `test_skipped_early_match_does_not_shadow_a_later_match`
+   里钉了「越过、不否决」，`finalize()` 却没有。**改一个出口时要把另一个出口的既有 pin 找出来对齐**，
+   这比再加三条断言更省事。
+3. **`min_tokens` 窗口内收尾时 floor 恒 0**：`len(token_ids) >= self.min_tokens` 为假 ⇒ floor 归 0，
+   于是「窗口内 + 已流出 stop」是唯一能同时满足「有已流出匹配」「有合法更晚匹配」的组合，
+   也是这两条反例为什么必须用 `min_tokens` 大于生成长度来构造。**下一轮写 detokenizer 用例时先想清楚 floor。**
+4. **`finished_by_stop` 是 API 可见的派生量**：`llm_engine.py:231` / `async_engine.py:481` 用它改写
+   `finish_reason`。改它的置位条件必须同时读这两个改写点，并显式决定「停止原因该报什么」。
+5. **单条件改动的主要成本仍是那一遍全量**：本轮 `mini_vllm/` 只改一个 hunk，但要付一遍 18 分钟套件
+   （§L.1）。这条已经连续两轮成立，下一轮默认按「改动一起、全量一遍」排时间。
+6. **`tl_signoff` 仍然零读者**（本轮 lane8 复验）：`grep -rn tl_signoff scripts/ mini_vllm/` 只有
+   `scripts/record_ledger.py:384,393,425` 三处**写端**（`bool()` / echo），`mini_vllm/` 0 处。
+   这条留在 §K.9，本轮不改。
+
+### J. 为什么这条算发布安全轮（而不是「第十六次只改工具」）
+
+1. **它改的是产品路径**：`git diff --name-only 2ca4763c..183285e0 | grep -c '^mini_vllm/'` = **1**
+   （`mini_vllm/utils/detokenizer.py`）。连续两轮把变量放在引擎里，不是工具链。
+2. **它守的是「配置里的 stop 串不许出现在输出里」这条对外承诺**：这条比「多一条测试」更接近
+   发布标准的「对外契约不许静默变化」；同时它是上一轮修法的**自证**——上一轮说「只有切到已流出之前
+   才非法」，本轮用反例把这句话改准：**合法的更晚切点也必须被采用**。
+3. **RED 是用户可见的**：`'abcz'` / `'abcdxyz'` 里就有调用方配置的 stop 串，而 `finish_reason` 说 `length`。
+   补丁后 21 条（3 文件）/ 64 条（家族）/ 88 条（相邻读者）全绿。
+4. **它不改任何门禁输入**：`perf_index = 1.0` 仍是**未测量**，B8 78.76 tok/s 仍是上一次已发布的中位数
+   （v011 candidate 78.7643590802359），`acc = -/12`。本轮**没有**跑 `run_gate.py`（§L.5）。
+5. **它把「上一轮的修法要接受下一轮的反例」写成了流程**：lane8 的职责就是攻击上一轮的结论，
+   本轮它攻破了，于是本轮只改那一个偏移量——**不顺手改 `_floor`、不顺手加第二变量**。
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.328.K）
+
+0. **`Attention.scale` 穿进 portable SDPA（真静默错值，六轮未修，仍在第 0）** ——
+   `attention.py:151` `_sdpa` 无 `scale` 形参、`:203` prefill 形参 0 引用、`:255` decode 无形参；
+   10 点补丁已在本轮验证过（默认路径逐位相同、非默认与 float64 差 8.94e-07）。
+   落地时必须一起改 `tests/test_attention_ragged_decode.py:107` 的 spy 签名（否则 3 条 `TypeError`）。
+1. **`ci_local.sh` 的 `pytest.json` 没有 commit 身份（真 fail-open）** —— 卡点仍是归档 1090 份无 claim，
+   要先定「历史文件不补、只对新写入要求」的措辞。
+2. **graph capture 的 bs 集合不覆盖 `max_num_seqs`（真崩，latent）** —— `model_runner.py:783-784` /
+   `:682` 裸 `next(...)`；CPU-only + `enforce_eager` ⇒ 纯 latent。
+3. **`platform.prefill_threads` 宽度改用可用 CPU 集（本轮 lane3，真错值）** ——
+   `platform.py:100` → `len(os.sched_getaffinity(0))`（带回退）；**必须同轮**改
+   `tests/test_prefill_threads.py:71-78` 的 monkeypatch 目标（改成 patch `os.sched_getaffinity`），
+   否则 `cpu_count=8 want 4 got 24` 这类断言会红；顺带 `platform.py:255` 的无参 `is_cuda()`。
+4. **`w2` frozen `versions/README.md` ERRATA** —— `8→9/10/11`，清掉 A110（仍欠着）。
+5. **`lane2` 面板零拷贝契约测试** —— 纯护栏，无 correctness 主张。
+6. **`lane5` 采样出口侧词表上界** —— greedy 不可达（top1−tail_max 最小 10.0017），T=1 5.6e-05/token。
+7. **扫描器 `json.load` 共用 helper** —— 301 处调用、7 处无守卫。
+8. **726 B config → `benchmarks/golden/`**，删 `tests/test_kv_mirror_budget.py:258` 的 skip。
+9. **`tl_signoff` 零读者（本轮 lane8 复验仍为零）** —— 要么加读者校验 `SIGNED:` 前缀，要么把
+   `TEAM_PROTOCOL.md:176` 的要求改成实际执行的样子。
