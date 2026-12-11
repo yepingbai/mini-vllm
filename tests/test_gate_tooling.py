@@ -114,7 +114,10 @@ def test_trend_keeps_rejected_cycles_and_chains_only_accepted(tmp_path, monkeypa
     for run_id, decision, index, b1 in (
         ("a", "accepted", 1.05, 5.25),
         ("b", "rejected", 1.01, 5.05),
+        # "c" says accepted but sits below the 1.03 release bar, so it must not
+        # chain; "d" is accepted and clears the bar, so the chain is 1.05*1.04.
         ("c", "accepted", 1.02, 5.1),
+        ("d", "accepted", 1.04, 5.2),
     ):
         (ledger / f"{run_id}.json").write_text(json.dumps(entry(run_id, decision, index, b1)))
 
@@ -122,7 +125,8 @@ def test_trend_keeps_rejected_cycles_and_chains_only_accepted(tmp_path, monkeypa
     text = (results / "PERF_TREND.md").read_text()
     assert "`a`" in text and "`b`" in text and "`c`" in text
     assert "rejected" in text
-    assert "1.071" in text  # 1.05 * 1.02, accepted only
+    assert "1.092" in text  # 1.05 * 1.04: only accepted rows that also clear 1.03
+    assert "1.071" not in text  # would be 1.05 * 1.02, i.e. a below-bar row chaining
     assert (results / "figs" / "perf_trend.svg").stat().st_size > 0
     assert (results / "figs" / "perf_abs.svg").stat().st_size > 0
     assert "unit test \\| reason" in text
