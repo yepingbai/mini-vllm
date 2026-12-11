@@ -28215,7 +28215,7 @@ python scripts/prelease_publish.py --check; echo "EXIT=$?"
 
 ### D. 改了什么（唯一变量）
 
-`mini_vllm/utils/detokenizer.py`（+6/−1）：`finalize()` 的 stop 截断条件
+`mini_vllm/utils/detokenizer.py`（+8/−4：一个条件 + 五行新注释 + 三行旧注释收窄）：`finalize()` 的 stop 截断条件
 `if index >= 0:` → `if index >= 0 and index >= len(self.emitted):`，
 并把 `:266-269` 那段「客户端不该看到 stop 之后的文本」的旧理由**收窄成它还能成立的部分**
 （「窗口内收尾时 stop 仍是边界」），新理由写在紧跟着的五行注释里。
@@ -28256,7 +28256,10 @@ common-prefix 重同步）与 `update()`（`:195-213`）。
 3. **相邻读者一起绿**：detokenizer 8 文件 + `test_engine_e2e` + `test_async_engine` +
    `test_async_engine_shutdown_window` + `test_async_request_id_window` +
    `test_api_server_detokenize_bounds` + `test_scheduler` + `test_scheduler_tail_preempt` +
-   `test_scheduler_unaccounted_step` → **131 passed, 1 warning in 5.02s**（`sibling.log`）。
+   `test_scheduler_unaccounted_step` = **16 个文件** → **131 passed, 1 warning in 4.93s**
+   （`sibling.log`，`SIB_EXIT=0`；首遍同样是 131 passed / 5.02s，为了留下日志在推送后重跑了一遍，
+   两次只差 0.09s）。`gates/223042/no_gate.json` 的 notes 把这组写成「9 个文件」是笔误，
+   实际是 16 个文件、131 条，以本节为准。
 4. **engine 级实测（改动前 vs 改动后，同一进程内 monkeypatch 旧条件，不碰工作树）**：
 
    | 项 | 改动前 | 改动后 |
@@ -28470,3 +28473,66 @@ python /data/home/lucasbai/dsh_output/223042/tl/probe_engine_old.py
 9. **`tl_signoff` 零读者（本轮 lane8 复验仍为零）** —— `record_ledger.py:393` 只用 `bool()` 判 G5，
    不校验 `SIGNED:` 前缀；要么加读者、要么把 `TEAM_PROTOCOL.md:176` 的要求改成实际执行的样子。
    改的是**历史准则**，要先想清楚。
+
+### L. 落地记录与发布链（B1 之后写，数字都是本轮 TL 自己跑出来的）
+
+**1. 全量测试（一条命令，一遍有效遍）**
+
+| 项 | 值 |
+| --- | --- |
+| 命令 | `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q`（不传 `--timeout`，不接管道） |
+| 树 | 干净的 B1 `21a0d302`，`benchmarks/results/gates/223042/` 在跑之前不存在 |
+| 结果 | **4634 passed, 1 warning in 1106.28s (0:18:26)**，末行 `FULL_SUITE_EXIT=0` |
+| 与上轮 | 4626 → **4634**（+8，正是本轮新增的 8 条 `finalize` 用例） |
+
+**2. 读文档的 6 个测试文件（§7.328 追加进 `docs/CYCLE_RUNBOOK.md` 之后必须重跑）**
+
+`test_check_evidence_doc_cli_flags` / `docs_commands` / `document_references` /
+`runbook_commands` / `runbook_gate_values` / `specialist_roster` → **51 passed in 0.54s**
+（`doc_tests.log`；与上一轮同为 51，本轮只追加一节，不改既有条目）。
+
+**3. 发布链（按顺序，每个数字都对得上）**
+
+| 步 | 提交 | 事实 |
+| --- | --- | --- |
+| B1 | `21a0d302`（22:41:05） | `mini_vllm/utils/detokenizer.py` +8/−4、`tests/test_detokenizer_finalize_no_retraction.py` +159，2 个文件、+167/−4 |
+| B2 | `6e613128` | `docs/CYCLE_RUNBOOK.md` §7.328 A–K + `gates/223042/` 5 份 + `ledger/223042.json`，共 7 个文件、+729 |
+| pre-B2 `check_evidence --since 223042` | — | **13 个新 ERROR**：11 条 dashboard 漂移（A22 / A25–A32 / A35 / A37）+ A44 + A45（投影比账本少一行）—— 与预期逐条一致，`pre_b2_evidence.log` |
+| M1 | `0df8943c` | `git checkout prerelease && git merge --no-ff`，9 个文件 / +896 / −4 |
+| publish | — | `prelease_publish.py --run-id 223042`：9 个投影重盖，registry **1158** entries，`cycles 1158 · accepted 11 · measured 1107 · 累计 2.837×`，`gates/223042/pytest.json` 的 `published.final_head = 0df8943c` |
+| M2 | `94e4d74a` | 9 个投影的改动 + `pytest.json` 的 `published` 块，共 10 个文件 |
+| 推送 | — | `21e2f755..94e4d74a prerelease`；分支 `bench-dev-improved-223042-agent1` 在远端由新建变成 M2（`git branch -f` + `git push -f`） |
+| M3 | 本提交 | §7.328.L + 本节第 6 小节的两处数字更正 |
+
+**4. 门禁与发布状态（推送后重跑，全部绿）**
+
+- `python scripts/check_evidence.py --since 223042` → **`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 448`，
+  `RESULT: PASS`**（`post_publish_evidence.log`）。
+- `python scripts/check_release_state.py` → `{"ledger_cycles": 1158, "accepted": 11, "versions": 11,
+  "cumulative": 2.8371683108159402, "ahead_of_main": 2123, "problems": []}`（`release_state.log`）。
+  **如实记一笔**：前几轮都在推送**前**跑一次、期望只看到「`origin/prerelease` 还缺这一行」那一条；
+  本轮只在推送**后**跑了一次（`problems: []`），没有留下推送前的那一份 —— 少了一次对照，
+  但 `pre-B2` 的 13 条与推送后的 0 条仍把「投影落后 → 追平」这条链夹住了。
+- `python scripts/prelease_publish.py --check` → exit 0，`changed : 无（产物已是最新）`。
+- `main` 仍是 `882232ae`，本轮没有碰过它；`cycle_guard.py release --run-id 223042` 返回
+  `{"released": true}`（heartbeat 先跑，`age_s` 0.0）。
+
+**5. 本轮没有任何性能或精度测量（如实记录）**
+
+- `perf_index = 1.0` 表示**未测量**，不是「测出来刚好 1.0」；B8 78.76 tok/s 是**上一次已发布的中位数**
+  （v011 candidate 78.7643590802359），不是本轮读到的数。
+- `accuracy.passed = null`，`G2_accuracy` / `G3_performance` 都是 `false`：本轮没有跑 `run_gate.py`，
+  也没有跑 12 条 golden —— 变量在 `finalize()` 的 stop 分支，而门禁与 golden 的 `SamplingParams`
+  都不带 stop、`min_tokens` 默认 0，该分支在这些路径上根本不执行。
+- `git diff --name-only 21e2f755..21a0d302 | grep -c '^mini_vllm/'` = **1**：连续十四轮零改动之后，
+  本轮第一次把变量放回引擎；但它不在计时路径上（`benchmarks/bench_gate.py` 全文 0 次 `detokenizer`，
+  计时循环只有 `engine.step()`，`IncrementalDetokenizer` 只在 `generate()` 里被构造）。
+
+**6. 本轮的两处数字更正（写错就改，不留着）**
+
+1. §D 原写 `detokenizer.py`「+6/−1」，实际 `git diff --numstat` 是 **+8/−4**（一个条件 + 五行新注释 +
+   三行旧注释收窄），已在本提交里改正。改的不是代码——B1 的内容一字未动，改的是对它的描述。
+2. `gates/223042/no_gate.json` 的 notes 把相邻套件写成「9 个文件」，实际执行并记录的是 **16 个文件**
+   （8 个 detokenizer 文件 + 8 个相邻读者），131 passed 这个数本身是实测的；§E.3 已按 16 个文件写清，
+   并留下 `sibling.log`（131 passed / 4.93s / `SIB_EXIT=0`）。已发布的 gate artifact 不再改动，
+   以本节与 §E.3 为准。
