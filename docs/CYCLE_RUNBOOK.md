@@ -24521,3 +24521,259 @@ J#6（92 行 vs 108 行）、J#7（1+4+2+1=8 对账）也成立。
 | `:24237` | 同上 | 同上 |
 
 `README.md:163` 与 `:20462` 的那两行**不是**这一批（它们讲的是 `/health` 的 503 形状，本轮刻意没动）。
+
+### 7.313 账本只能写一次，所以校验必须在写之前：`record_ledger.py` 的 `--proposal-id` 过去从不与裁决文件对账，以及 §7.312 的五处再订正
+
+本轮仍是 **release-safety 记录**：16 条编号性能车道全部关闭，**没有开新的 perf 车道**，
+`perf_index` 不适用。本轮落地的是上一轮（§7.312 G 降级 2）登记、本轮授权编辑的
+**写入侧缺陷**：`scripts/record_ledger.py` 把 `--proposal-id` **原样**写进台账行，
+从不与 `benchmarks/results/gates/<run_id>/proposals_decision.json` 里那个**真正被批准**的
+`approved.id` 比较。于是它可以写下一行「引用了 TL 从未批准的提案」的台账，exit 0；
+而台账是 **append-only**（`:41-77` 的原子创建，已存在的目标文件一律拒绝覆盖），
+这行写下去就撤不回来。更刺眼的是：这个仓库的**两个下游读方早就会拒绝这一行**——
+`check_evidence.py` 的 `A17-approval-unbound` 判为硬 ERROR（`:2052-2126`，报错在 `:2120`），
+`prelease_publish.py` 的 `proposal_approval_mismatch` 判为拒绝发布（`:415-458`，拒绝在 `:814-817`）。
+**规则不是没人写，而是只缺在写入侧那一个地方**，而写入侧恰好是唯一不可逆的一侧。
+
+先说明本轮的口径：
+
+- **没有跑门禁**。B8 `78.76 tok/s` 仍是 v011 的候选值（`033005`），不是本轮新测；
+  `perf_index` 记 `1.0` 是 no-gate 的占位，不是测量；12 条 golden **没有跑**。
+- 本轮改了 **2 个文件**（`scripts/record_ledger.py` +38、新增
+  `tests/test_record_ledger_proposal_binding.py` 73 行 / 4 条测试），
+  计时路径（`benchmarks/bench_gate.py`、`mini_vllm/engine/`、`mini_vllm/layers/`、
+  `mini_vllm/models/`）**零改动**；改的是一个离线写账本的 CLI 工具和一个测试文件，
+  `bench_gate.py` 对 `http/uvicorn/fastapi/api_server/socket/starlette` 的出现次数实测仍全为 0。
+- 8 条只读车道的提案全部落盘在 `/data/home/lucasbai/dsh_output/092332/<lane>/proposal.json`，
+  批准**恰好一条**（`092332-ledger-proposal-binding`），其余 4 条降级、2 条被证否、1 条复核入档。
+
+#### A. 缺陷：写入侧接受一个自己的下游会硬否的输入
+
+探针不碰真实档案：在 `repo_copy` 里造一个最小 `gates/999001/`（`comparison.json` +
+`proposals_decision.json`，批准 `999001-real-lane`），然后照常调用记账器。
+
+| 步骤 | 命令 / 输入 | 修前 | 修后 |
+|---|---|---|---|
+| 1 | `--proposal-id totally-invented` | exit **0**，打印 `wrote .../ledger/999001.json`，行内 `proposal_id: "totally-invented"` | exit **1**，stderr 拒绝，**不写行** |
+| 2 | 对第 1 步的行跑 `check_evidence.py gates/999001` | `ERROR A17-approval-unbound ... row cites proposal totally-invented but .../proposals_decision.json approved 999001-real-lane; the ledger is append-only, so this row would carry an approval nobody granted` | 无 A17 行（A17 计数 0） |
+| 3 | `--proposal-id 999001-real-lane`（批准的那个） | exit 0，写行 | exit 0，写行 |
+| 4 | `--proposal-id real-lane` + 裁决文件批准 `999001-real-lane`（legacy 前缀形） | exit 0，写行 | exit 0，写行 |
+| 5 | 删掉 `proposals_decision.json` 再写 | exit 0，写行 | exit 0，写行（没有可绑的裁决就不绑） |
+
+修后的拒绝原文：
+
+```
+refusing to record: row cites proposal totally-invented but
+/data/home/lucasbai/dsh_output/092332/ledger/repo_copy/benchmarks/results/gates/999001/proposals_decision.json
+approved 999001-real-lane
+```
+
+**这不是「多一道保险」，而是把一条已经存在于两个读方的规则补到唯一不可逆的那一侧。**
+第 2 行的 `check_evidence` 输出是这条缺陷的判决书：修前它一字不差地写着
+「this row would carry an approval nobody granted」——它知道，它只是**在行写完之后**才知道。
+
+顺带记录一条同源的不对称（不是本轮变量）：`record_ledger.py` 里
+`max_num_seqs` / `num_kvcache_blocks` / `kvcache_block_size` 三个 count 都有具名
+`ValueError`，只有 `max_num_batched_tokens` 的钳位会把 0 与负数一并吞掉（w6 车道，
+本轮降级，见 G 表）。
+
+#### B. 已经关闭的三面，和唯一还开着的那一面
+
+| 面 | 状态 | 证据 |
+|---|---|---|
+| 读方：`check_evidence.py` | **已关闭** | `A17-approval-unbound`，`:2052-2126`，`:2120` 报错 |
+| 发布方：`prelease_publish.py` | **已关闭** | commit `75e04273` 加了 `proposal_approval_mismatch`（`:415-458`）、`:814-817` 拒绝、`:461-473` 列出全档不一致 |
+| 写入方：`record_ledger.py` | **本轮关闭** | 修前 `main()`（`:368-375`）只查 `citation_identity_mismatch` 与 `accuracy_identity_mismatches`，`entry['proposal_id']` 在 `:383` 原样落地；无任何测试钉住旧行为 |
+| 人工旁路 | **不关闭**（按构造） | 手写 `cp` / 编辑 / `git checkout` 一行台账仍能绕过；append-only 是约定不是 OS 锁 |
+
+`scripts/` 下唯一写 `benchmarks/ledger/<run_id>.json` 的路径就是 `record_ledger.py`
+（对 `LEDGER` / `benchmarks/ledger` 的 grep 无第二个写入方）；
+`gate_registry.py` / `check_release_state.py` / `prelease_publish.py` / `ledger_integrity.py`
+都只读；`version_snapshot.py:574` 的 `shutil.copyfile(row, versions/vNNN/ledger.jsonl)`
+是把行**拷进**版本包，从不创建或修改台账行。所以「只有一处写入方」这个前提实测成立。
+
+#### C. 修法（`scripts/record_ledger.py`，+38 行，0 删除）
+
+```python
+def proposal_approval_mismatch(run_id: str, proposal_id: str) -> str | None:
+    """Why the approval this row cites is not the one its gate directory records.
+    ...
+    """
+    decision_path = GATE_EVIDENCE_ROOT / run_id / "proposals_decision.json"
+    if not decision_path.is_file():
+        return None
+    try:
+        decision = json.loads(decision_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(decision, dict):
+        return None
+    approved = (decision.get("approved") or {}).get("id")
+    if not isinstance(approved, str) or not approved:
+        return None
+    cited = str(proposal_id or "")
+    if cited == approved or approved == f"{run_id}-{cited}":
+        return None
+    return (f"refusing to record: row cites proposal {cited or '(blank)'} but "
+            f"{decision_path} approved {approved}")
+
+
+# main()，紧跟 citation_mismatch 之后、构建 entry 之前：
++    approval_mismatch = proposal_approval_mismatch(args.run_id, args.proposal_id)
++    if approval_mismatch:
++        raise SystemExit(approval_mismatch)
+```
+
+三处刻意的不作为，都是照着 A17 抄的，不是省事：
+
+- **裁决文件不存在 → 不绑**。历史上有 gate 目录没有 `proposals_decision.json`；
+  「没有声明」不等于「声明了别的」。
+- **裁决文件读不出 / 不是 dict / 没有 `approved.id` → 不绑**。那是 A10 与 A17 的地盘，
+  在这里再造一个更安静的拒绝，只会让同一份坏档案有两个不同的报错人。
+- **接受 legacy `<run_id>-<cited>` 前缀**。真实行 `151003` 引 `profile-attribution`，
+  裁决文件批准 `151003-profile-attribution`；A17 认这一对（不报错），所以写入侧也认。
+
+补丁来源是 082327 的候选（`/data/home/lucasbai/dsh_output/082327/tooling/proposal.json`
+的 `one_variable_fix.diff`）：在 `61aa8df3` 上 `git apply --check` = 0，无行偏移漂移，
+`index 91f1d1ac..af812c6d`，与 082327 的 diff 逐 hunk 相同（`cmp` 只差一个提取时带出的空行）。
+
+#### D. 测试：4 条新增，1 条在未修树上红
+
+`tests/test_record_ledger_proposal_binding.py`（73 行，用 `monkeypatch` 把
+`rl.GATE_EVIDENCE_ROOT` 与 `sys.argv` 重定向到 `tmp_path`，run id `164007-r2`，批准 `lane-a`）：
+
+| 用例 | 未修树 | 修后 |
+|---|---|---|
+| 引未批准 id → 拒绝且**一行都没写** | **FAILED**：`Failed: DID NOT RAISE SystemExit`，并打印 `wrote .../ledger/164007-r2.json` | passed |
+| 引批准 id → 写行 | passed | passed |
+| legacy `<run_id>-<cited>` 形 → 接受 | passed | passed |
+| 没有裁决文件 → 不绑 | passed | passed |
+
+- 新增文件：未修 **1 failed, 3 passed**（2.45 s），修后 **4 passed**（0.14 s）。
+- 既有 9 个 ledger/prelease 文件（`test_record_ledger_atomic` / `test_ledger_g1_gate` /
+  `test_ledger_g1_unreadable` / `test_ledger_g1_zero_collection` / `test_ledger_g2_gate` /
+  `test_ledger_g3_verdict_type` / `test_ledger_g4_structural` / `test_ledger_integrity` /
+  `test_prelease_proposal_binding`）：未修 **118 passed**，修后 **118 passed**。
+- 本轮的完整性回归选集（`test_record_ledger* test_prelease* test_ledger* test_check_evidence*`）：
+  **3438 passed in 1028.99s**（修后）。
+- 探针顺序有个坑：`test_record_ledger_atomic` 用的是**未重定向**的 `GATE_EVIDENCE_ROOT`，
+  所以合成目录 `gates/999001` 必须先删掉再跑既有选集，否则它会去绑那个目录。
+
+#### E. 诚实边界：写入侧与 A17 一致，与 `prelease_publish` **不一致**
+
+这是本轮最容易被说错的一句话，所以单列：
+
+- **对 A17：一致。** 在 exact id 与 legacy `<run_id>-<cited>` 两种形状上，
+  writer 返回 `None` 的位置**正好**是 A17 不报 `A17-approval-unbound` 的位置；
+  其余所有非空批准 id 上都拒绝，正好是 A17 报错的位置。规则文本与跳过条件都是照抄的。
+- **对 `prelease_publish`：不一致。** 它只接受**严格相等**，不认 legacy 前缀。
+  真实行 `151003` 就是那对：A17 一声不吭，`prelease_publish` 报
+  `ledger row 151003 cites proposal profile-attribution but ... approved 151003-profile-attribution`，
+  `archive_proposal_mismatches()` 返回的**恰好就是这一条**。
+- **所以不能说「writer 与 prelease 一致」。** 准确说法是：
+  writer 现在拒绝的是 **A17 的集合**，它是 prelease 拒绝集合的**真超集**。
+- 这个残差是**先于本轮存在**的，且被 `tests/test_prelease_proposal_binding.py:70-84`
+  （`test_the_archive_reports_the_one_known_disagreement`）**故意钉住**。
+  本轮既没有制造它也没有扩大它：修前 writer 接受**任何** id，prelease 的每一条不一致本来都可写；
+  修后 writer 只接受 A17 的集合，是严格收缩。
+
+**被否掉的两种「让它俩一致」的方案**：
+
+1. **把 prelease 放宽到认 legacy 前缀** —— 会静默接受 20 条 legacy 行，
+   等于单方面改发布策略，需要 TL 明确裁决，不是一条 bugfix 能夹带的。
+2. **把 writer 收紧到严格相等** —— 会与 A17 冲突，并且**拒绝本档案自己的 legacy 约定**
+   （`151003` 那一对就会立刻写不进去），属于用一个新缺陷换一个旧残差。
+
+结论：**A17 是规范面**（它是 ERROR 级、覆盖全档、有 legacy 规则），
+prelease 的严格相等记为**已知残差**。两变量，留给后续轮次仲裁。
+
+#### F. 8 条车道
+
+| 车道 | 提案 id | 判定 | 一句话 |
+|---|---|---|---|
+| w1 tooling/evidence | `092332-ledger-proposal-binding` | **approved** | 本轮变量：写入侧绑定 `--proposal-id` |
+| w2 loader/config | `config-max-model-len-clamp-warning` | deferred (ready) | `max_model_len` 超限被静默钳位；补 1 行 WARNING，数值不变；2 passed / 回归 77 |
+| w6 model construction | `loader-max-num-batched-tokens-nonpositive` | deferred (ready) | 非正 `max_num_batched_tokens` 被静默改写成 block size；CLI `-1000` 跑完一次正常生成（5.025 s）；拒绝后即时 ValueError；47 passed |
+| w4 evidence tooling | `A243-timed-path-proof-intersection` | deferred (ready) | A243 从不打开 `timed_path_proof` 见证；伪造 proof 后仍 PASS；+29 行后 ERROR；4/4 |
+| w3 release bookkeeping | `perf-trend-version-count-literal` | deferred (ready) | `PERF_TREND.md` 第 9 行仍写「8 版」而同页写 11；4 文件 +25/−6；第三次重提 |
+| w5 api-server | `location-rewrite-latent-092332` | **refuted** | `Location` 改写只在 handler 自发绝对 Location 时出错，本仓库无该生产者；无可达缺陷 → 不满足 ready |
+| w7 detokenizer | `lane-detok-real-092332-w7` | **refuted** | 真实 Qwen3 BPE 上 250/250 串、3438/3438 前缀检查、0 U+FFFD、27+53 stop 用例 0 失败；跨多字节 stop 与尾部 hold-back 都正确；早期「多字节跨块」残差关闭 |
+| w8 audit | `audit-082327-092332` | recorded | 对 082327 的独立复核：5 处 §7.312 订正 + 5 项新发现（全在记录/证据面） |
+
+1 approved + 4 deferred + 2 refuted + 1 recorded = 8 filed，与 `proposals.json` 逐条对账。
+
+#### G. 本轮没有做的事（诚实边界）
+
+- **没有跑门禁**，没有 `run_gate.py`，没有 12 条 golden，`accuracy.passed` 是 `null` 而不是 0。
+- **没有跑完整 `prelease_publish.py` 流水线**之外的东西；发布链只用正常入口跑。
+- **没有重写 §7.312**：w8 的五处订正逐条记在下面的 I 节，原文一个字没动（档案 append-only 的同一原则）。
+- **没有改 §7.7 的三道闸描述**：它现在对「第 3 道闸只查有没有、不校验 `APPROVED:<id>`」的说法已经过期，
+  行号也整体 +38/+3 偏移。记录在 K 节，不在本轮动它。
+- 合成探针 `gates/999001` 在 `repo_copy` 里创建后已删除；真实档案 `benchmarks/ledger/` 的
+  1143 行**一行都没有被重新校验或改写**。
+- 20 条 legacy `<run_id>-<cited>` 行仍然可写；`151003` 仍然是 prelease-only 的不一致。
+
+#### H. 探针路径
+
+| 用途 | 路径 |
+|---|---|
+| 本轮车道产物 | `/data/home/lucasbai/dsh_output/092332/<lane>/proposal.json`（ledger / config / trend / tooling / location / loader / detok / audit） |
+| 打补丁用的副本 | `/data/home/lucasbai/dsh_output/092332/ledger/repo_copy` |
+| 从 082327 提出的候选补丁 | `/data/home/lucasbai/dsh_output/092332/ledger/prior_patch.diff` |
+| 校正版补丁（与 prior 相同） | `/data/home/lucasbai/dsh_output/092332/ledger/corrected.diff` |
+| 新测试的原始副本 | `/data/home/lucasbai/dsh_output/092332/ledger/prior_new_test.py` |
+| 合成夹具（已删，可重建） | `repo_copy/benchmarks/results/gates/999001/{comparison.json,proposals_decision.json}` |
+| 只读的真实仓库 | `/data/home/lucasbai/code/mini-vllm`（本轮开始与结束 `git status --porcelain` 均为空） |
+
+#### I. §7.312 的五处再订正
+
+w8 的独立复核（`/data/home/lucasbai/dsh_output/092332/audit/proposal.json`）对上一轮正文逐条核对，
+五处需要订正。**§7.312 原文不改**，以此处为准：
+
+1. **405 那一行的口径错了。** §7.312.A 的表把 `HEAD /v1/models`、`HEAD /health` 也放进
+   「31 B → 73 B」的**变体**组，但 HEAD 响应**没有 body**（修前修后都是 0 B），
+   它们属于「仅 `Allow` 保留、body 不变」的那一半。真正改 body 的 405 是 16 条，
+   本来就已经把这两个 HEAD 排除在外——错的是表格的分类叙述，不是计数。
+2. **「17 个不变里包含 `/health` 的 503」在档案上站不住。** 那句断言是真的
+   （503 body 58 B 修前修后相同，另有独立探针），但 **40 例矩阵里没有任何 503 请求**，
+   所以它不是这 40 例的产物。断言与证据的绑定关系是错的。
+3. **「17 个不变 … body sha256 相同」对 200 响应是假的。** 200 的 `created` / `id`
+   每次运行都变，sha256 因此不同（长度相同）；只有**规范化后**的形状一样。
+   `401` / `400` / `404` 的 body 才是真正逐字节相同。这是把一个「形状不变」说成了「字节不变」。
+4. **§7.312.I#3 的方向对、字面量错。** 一个普通的 4 token / 4 head query，代码给出的是
+   `(4, 4, 4, 128)`（head_dim 128）或 `(4, 4, 4, 8)`（head_dim 8），**不是** `(4, 4, 2, 128)`。
+   结论（head 维没被当 batch 维）成立，示例形状不可复现。
+5. **裁决记录的指针错了一节。** `gates/082327/proposals_decision.json` 的 `note_extra` 说
+   五处订正记在「runbook §7.312.**J**」，实际在 §7.312.**I**；J 是「三条教训」。
+   本轮新裁决记录的 `note_extra` 已按本节改写为 §7.313.J（教训）/ §7.313.I（订正）两处对齐。
+
+附带核查（不改任何结论）：`beacc229` 那个更早的 amend 提交仍然存在但**不是 HEAD 的祖先**；
+`diff beacc229..61aa8df3` 只有 2 个文件（`pytest.json` 的 1073.78→1080.70 + note、`no_gate.json`），
+即两次 amend 确实只修了 pytest 数字与标签，没有夹带别的东西。
+另外「v011 candidate」这个说法容易被读成「未接受的候选版本」：`033005` 是一个**已接受**的循环，
+「candidate」是 A/B 里的 candidate 臂。
+
+#### J. 三条教训
+
+1. **校验要放在不可逆的那一侧。** 这条缺陷的三面里，两面（ERROR 检查、发布拒绝）都已经写好，
+   而且写得比写入侧严得多——但它们都在行**已经落盘之后**才发声。append-only 的档案里，
+   「事后发现」等于「永久保留」。**先问哪一步不能撤销，再决定校验放哪。**
+2. **镜像规则时要连「跳过条件」一起镜像。** A17 有三条沉默：没有文件、没有 `approved.id`、
+   记录不可读。只抄比较式、不抄沉默，会在老档案上炸出一堆新拒绝，
+   于是修 bug 的补丁会被迫回滚。本轮把三条沉默一起抄了，并各写了一条测试钉住。
+3. **「下游会拒绝」不是「上游不必校验」的理由，但「下游规则更严」也不是「上游要跟它一样严」。**
+   prelease 的严格相等比 A17 严；跟它对齐会拒掉档案自己的 legacy 行。
+   发现两方规则不一致时，正确动作是**选出规范面并把另一方记为残差**，
+   而不是把两边都改成中间值——那会让两份档案同时变错。
+
+#### K. 已经过期但本轮不动的行
+
+（`record_ledger.py` 插入 38 行、`main()` 插入 3 行，下列行号是**修前**的引用，修后整体后移）
+
+| 行 | 现在说的 | 实际 |
+|---|---|---|
+| `:397-420` | accepted 行过「三道闸」，第 3 道「都不校验 `APPROVED:<id>` 与 `proposals.json` 是否对得上——那是 `check_evidence.py` 的活」 | 写入侧现在**也**绑 `proposals_decision.json`；该描述已过期，且 `:306`/`:310`/`:331-380`/`:336-344`/`:345-346`/`:360-380` 等引用行号整体 +35（函数）/ +3（调用）偏移 |
+| `:203` | 记账命令示例 | 命令本身仍然正确；但拒绝原因多了一种，被 refuse 时不要盲目重试 |
+| `:2619`（§7.87 区） | 「8 版」字面量 | 未变，仍是 w3 的降级项（第三次重提） |
+| `:7857-7865` | 两个方向的 `max_num_batched_tokens` 改写「都不写日志」 | 对**正数**钳位仍然准确；0 与负数是 w6 的另一件事，尚未合入 |
+

@@ -274,6 +274,41 @@ def accuracy_gate(comparison) -> bool:
     return acc.get("mode") in (None, "exact")
 
 
+def proposal_approval_mismatch(run_id: str, proposal_id: str) -> str | None:
+    """Why the approval this row cites is not the one its gate directory records.
+
+    ``record_ledger`` copied ``--proposal-id`` verbatim: nothing compared it with
+    ``gates/<run_id>/proposals_decision.json``, the file the TL actually approved.
+    A row could therefore cite a proposal nobody granted and exit 0 -- and the row
+    is append-only, so the archive keeps it.  Both of the tooling's later readers
+    refuse such a row: ``check_evidence`` reports it as a hard
+    ``A17-approval-unbound`` ERROR and ``prelease_publish`` refuses to publish it,
+    so the writer was the only place the rule was missing.  The comparison is the
+    one A17 makes: the cited id, or the legacy ``<run_id>-<cited>`` convention the
+    legacy era used in the decision file (151003 is that pair).  A gate directory
+    with no decision file, or one that records no approved id, makes no claim and
+    is not checked; an unreadable record is A10's and A17's turf, not a second,
+    quieter refusal here.
+    """
+    decision_path = GATE_EVIDENCE_ROOT / run_id / "proposals_decision.json"
+    if not decision_path.is_file():
+        return None
+    try:
+        decision = json.loads(decision_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(decision, dict):
+        return None
+    approved = (decision.get("approved") or {}).get("id")
+    if not isinstance(approved, str) or not approved:
+        return None
+    cited = str(proposal_id or "")
+    if cited == approved or approved == f"{run_id}-{cited}":
+        return None
+    return (f"refusing to record: row cites proposal {cited or '(blank)'} but "
+            f"{decision_path} approved {approved}")
+
+
 def citation_identity_mismatch(comparison, comparison_path, run_id):
     """Refuse a comparison that belongs to a different cycle than this row.
 
@@ -333,6 +368,9 @@ def main() -> None:
         comparison, Path(args.comparison), args.run_id)
     if citation_mismatch:
         raise SystemExit(citation_mismatch)
+    approval_mismatch = proposal_approval_mismatch(args.run_id, args.proposal_id)
+    if approval_mismatch:
+        raise SystemExit(approval_mismatch)
     unbound = accuracy_identity_mismatches(comparison)
     if unbound:  # surface the contradiction as a reason, so the row records why
         comparison["failure_reasons"] = list(comparison.get("failure_reasons") or []) + unbound

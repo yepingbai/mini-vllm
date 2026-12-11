@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-11T09:02:05+0800",
+ "generated_at": "2026-12-11T09:53:01+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "19dec4c5",
-  "head_subject": "merge cycle 082327: router 404/405 unified error envelope (no_gate, rejected)"
+  "head_sha": "76d86eb0",
+  "head_subject": "merge cycle 092332: record_ledger proposal binding before the irreversible write (no_gate, rejected)"
  },
  "summary": {
-  "cycles": 1142,
+  "cycles": 1143,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -13715,6 +13715,18 @@
    "n": 1142,
    "run_id": "082327",
    "created_at": "2026-12-11T09:01:55+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1143,
+   "run_id": "092332",
+   "created_at": "2026-12-11T09:50:29+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
