@@ -1,0 +1,39 @@
+{
+  "run_id": "145004",
+  "cycle": "145004",
+  "branch": "bench-dev-improved-145004-agent1",
+  "base_sha": "79284603969e7d30bc386ded80c39697b8028785",
+  "approved": {
+    "id": "145004-a243-witness-hoist",
+    "lane": "w1",
+    "title": "A243: dereference timed_path_proof independently of perf_index parity",
+    "one_variable": "`scripts/check_evidence.py` +4/−3（一个 hunk：`continue` → `else:`，witness 解引用移出 parity 分支；同时把 ERROR 文案从「pins perf_index at parity」改成「publishes perf_index=<值> beside that claim」）与新测试 +41（2 例）。",
+    "verdict": "PATCH_READY",
+    "reason": "§7.317.K 表第 1 位（w8 复核 134302 的 new_defect 第 1 条）逐字要求「把 A243 的 witness 解引用从 `perf_index==1.0` 分支里提出来」。TL 独立实测：玩具仓 base = 1 条 WARN/0 条 ERROR、打完 = WARN+ERROR；`untouched=false` 的两种形状两个方向都沉默；定向测试 `1 failed, 6 passed`（未打补丁）→ `21 passed`（打完）；真实仓库 `ERRORS: 0; WARNINGS: 442`、`RESULT: PASS`，442 条 warning 行逐行相同。**没有引用 worker 自报的任何数字。**"
+  },
+  "filed": [
+    "w1",
+    "w2",
+    "w3",
+    "w4",
+    "w5",
+    "w6",
+    "w7",
+    "w8"
+  ],
+  "lane_count": 8,
+  "approved_count": 1,
+  "deferred": [
+    "145004-prelease-approved-guard",
+    "145004-a17-a19-toplevel-guard",
+    "145004-release-state-ref-bundle",
+    "145004-config-clamp-warning",
+    "145004-perf-trend-chain-note",
+    "145004-kvcache-nan-fix-design"
+  ],
+  "refuted": [],
+  "recorded": [
+    "145004-audit-134302"
+  ],
+  "note_extra": "下一轮队列（§7.318.K）：1) w2（发布路径 `approved` 非 dict，+2/−1，裸 `--check` 崩溃已复现）；2) w3（A17+A19 必须一起）；3) w4（`check_release_state --ref` 侧 bundle）；4) w5（第 6 次）；5) w6（第 6 次）；6) w8 的 D1/D2（0g 的 `indent=1` 硬编码 + `published` 块缺 `written_by`，纯家务但污染「M2 只改这 10 个文件」的自证）；7) w2 的 fail-closed 跟进（畸形 `approved` 应拒绝发布）；0) w7 的 KV cache 守卫（必须单独一轮带性能门禁）。"
+}

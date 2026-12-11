@@ -25864,7 +25864,7 @@ toyB/toyC 在两个方向都沉默，是**刻意的范围声明**，不是漏测
 | w4 `check_release_state --ref` 侧 bundle | deferred | +26/−0，2 hunk；`--ref synth-no-v011` 未打补丁 exit 0 + `problems: []`、打完 exit 1 并点名 `['v011']`；`prerelease` / `origin/prerelease` 前后皆绿；`main` 本身是红的（0 行账本、0 个 bundle）所以不能当绿对照；ref 侧与工作树的 versions 清单逐行相同（67 个文件） |
 | w5 `config.py` 三处静默改写要 WARNING | deferred（第 6 次） | +29/−2，189→216 行，137 行 / 9 例测试；红 `4 failed, 5 passed` / 绿 `9 passed`；**默认路径 stdout/stderr 逐字节不变（0 B / 0 B）**；真实 Qwen3-0.6B 上跑门禁用的那组 kwargs 也是 0 B。代价：runbook 里 167 处 `config.py:NNN` 引用会漂 |
 | w6 `PERF_TREND.md:9` 冻结「8 版」 | deferred（第 6 次） | 5 文件 / 9 hunk / +211−7；未打补丁重生成**逐字节不变**（`557943 B`）；打完 `557944 B`，公共前缀 391 + 公共后缀 557551 = 557942 = 原长−1，**全文件只差一个字节**（`'8'`→`'11'`）；反向对照：把旧文件留在原地 → `prelease_publish.py --check` exit 1 `stale: … (committed 557943 B, renderer produces 557944 B)`；冻结的 v009/v010/v011 README 未变 |
-| w7 KV cache 零初始化 / 非有限值守卫 | deferred（设计轮，第 2 次） | 仍是 `NOT_MERGEABLE_THIS_ROUND`，但本轮把三个候选的**门禁可见性**又推进一步：bool mask 里 NaN/±inf 会污染整行（`micro_sdpa.json` 的 `boolmask_nan/inf/neginf` 全部 `finite: false`），而 `1e30` 哨兵是逐位相同的（`max_abs_delta: 0.0`）；探针脚本第一次跑挂了（HF cache snapshot 里没有 `*.safetensors`，真实权重在 `/data/home/lucasbai/models/Qwen3-0.6B`），已改用真实路径重测。任何候选都要改计时路径，必须单独一轮带性能门禁，本轮不占位 |
+| w7 KV cache 零初始化 / 非有限值守卫 | deferred（设计轮，第 2 次） | `NOT_MERGEABLE_THIS_ROUND`，但本轮把整条链证明完了：`model_runner.py:271` 的 `torch.empty(2,28,256,32,8,128)` = **1.879 GB** 未初始化；`attention.py:322-340` 的 gather 先把整块 32 token 物化再切到 `max_len`，于是 `[len_i, max_len)` 的 pad lane 被读进来、由 **bool** mask 在 `:337-338` 屏蔽；`sampler.py:144-146` 的 `argmax` 既不查有限性也不报警。**关键新事实**：CPU SDPA 不会清理被 mask 的 lane —— 真实 decode 形状上 NaN/±Inf 在 pad lane 里都会让整行 `finite=False`（只有 `1e30` 哨兵逐位相同），而 `argmax` 把 NaN 读成索引 1234、把全 NaN 行读成 token 0。实测：混合长度 8×128 的 **127/127** 个 decode step 每一步都踩到 pad lane（9,408 lane/step），而门禁自己的 `decode_b8` 是 8 条恰好 128 token 的 prompt → **0 lane、0/127 step**，结构性看不见；只污染 pad lane 就能让 **6/8 行**在第一个 decode token 上分叉（另 2 行没有 pad lane，逐位相同）。三个候选的账：(a) 零初始化每步不可见 → `1.000`；(b) 采样端 fail-closed 每步 **−0.047 ms**（0.045%）→ `1.0003`；(c) 清理 gather 每步 **+1.34 ms**（1.3%）→ `0.991`，再加行归约 18.3% → `0.894`（跌破 0.98）。**决定性算术**：整个杠杆是 105.3 ms 步长里的 **0.243 ms** 采样尾（0.23%），所以 `perf_index ≤ 1.0023 ≪ 1.03` —— 对三个候选都**与噪声无关地**过不了门禁。建议单独一轮正确性轮：红→绿 + 12/12 + 全量 pytest，性能只作非回归哨兵（floor 0.98/0.95），明确**不**用 `>=1.03` |
 | w8 复核 134302 | recorded | 12 claims / 7 errata / 4 new_defect，仓库零写入。见 §G |
 
 #### G. 复核 134302：3 条 false + 4 条订正
@@ -25902,7 +25902,7 @@ toyB/toyC 在两个方向都沉默，是**刻意的范围声明**，不是漏测
 
 #### I. 路径
 
-- 提案：`/data/home/lucasbai/dsh_output/145004/w{1..8}/proposal.json`（**B1 提交时 7/8 落盘**：w7 是一条设计轮，15:07 还在写第二个探针，尚未写 `proposal.json`；数据提交会补记它的实际落盘时间）；
+- 提案：`/data/home/lucasbai/dsh_output/145004/w{1..8}/proposal.json`（**8/8 全部存在**；w7 是设计轮，跑了 27 分钟后在 **15:20** 才落盘，结论 `NOT_MERGEABLE_THIS_ROUND`，只进 §F 台账与 §K 的第 0 位）；w7 的探针与测量在 `w7/{probe.py,probe2.py,micro_sdpa.py,measurements.json,measurements2.json}`；
   w1 的补丁 `w1/one_variable.diff`、玩具 `w1/toy.py`（**注意它硬编码了 `/tmp/r1_a243`**）；
 - TL 实测：`/data/home/lucasbai/dsh_output/145004/tl/a243_toy.py`、`/tmp/ce_base_145004.txt`、
   `/tmp/ce_patched_145004.txt`、`/tmp/ce_base_withtests_145004.txt`；
@@ -25924,6 +25924,7 @@ toyB/toyC 在两个方向都沉默，是**刻意的范围声明**，不是漏测
    在真实仓库上跑它，测的是那份打过补丁的副本 —— 红/绿必须由 TL 用指向真实 `scripts/` 的探针复跑。
 5. 复核别人的轮次时，**先核对被引用的字段与目录计数是否存在**：§G1 的「机器写」与 §G5 的
    「承诺的字段」都不是判断错，而是**前提漂移**——它比判断错更难发现，因为检查本身没错。
+6. **门禁目录只能在全量套件之后落盘**。本轮第一遍全量（15:08 起）与写 `gates/145004/` 并行，`tests/test_check_evidence*.py` 里 8 条「真实归档」用例扫到半成品目录（`no_gate.json` 在、账本行与 `pytest.json` 不在）后失败，得到 `8 failed, 4585 passed`。那是**顺序错**，不是代码错，但它会浪费一整遍 15 分钟并留下一份会被误读的日志。正确顺序：B1 提交 → 干净树上跑全量 → 再写门禁目录与账本 → B2。
 
 #### K. 下一轮排序（不改前表，只追加）
 
@@ -25936,4 +25937,31 @@ toyB/toyC 在两个方向都沉默，是**刻意的范围声明**，不是漏测
 | 5 | `PERF_TREND.md:9` 冻结「8 版」（w6） | 第 6 次；同页 `:10` 已与 manifest 一致 |
 | **6（新）** | 0g 的 `indent=1` 硬编码 + `published` 块缺 `written_by`（w8 的 D1/D2） | 一处 `re.search(r'\n( +)\S', raw)` 嗅探 + 一行戳记，纯家务；但它同时污染「M2 只改这 10 个文件」的自证 |
 | **7（新）** | w2 的 fail-closed 跟进：畸形 `approved` 应拒绝发布而不是「不声明 id」 | 修完 §K1 之后剩下的一半；单独一轮，避免一条补丁两个语义 |
-| **0（正确性，不占 release-safety 车道位）** | KV cache 零初始化 / 非有限值守卫（w7） | 改计时路径，必须单独一轮带性能门禁 |
+| **0（正确性，不占 release-safety 车道位）** | KV cache 非有限值守卫（w7 的 C1，采样端 fail-closed） | 改计时路径，必须单独一轮。**门禁用 `>=1.03` 会永远失败**：杠杆是 105.3 ms 里的 0.243 ms 采样尾，上限 `1.0023`；所以那一轮的门禁语义要改成「红→绿 + 12/12 + 非回归哨兵（floor 0.98/0.95）」，`perf_index >= 1.03` 交给别的 perf 杠杆 |
+
+#### L. 本轮实测（数据提交补记；本节由紧随 B1 的数据提交写入）
+
+| 项 | 值 | 怎么得到的 |
+|---|---|---|
+| 全量套件 | **`4593 passed, 1 warning in 1109.36s (0:18:29)`**, exit 0 | `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/145004/suite/pytest_full_b1_clean.log 2>&1`，跑在**干净的**分支提交 `a79db11c` 上；`4593 = 4591 + 2`（本轮新增 2 例）|
+| 第一遍为什么作废 | `8 failed, 4585 passed in 905.59s`（`suite/pytest_full.log`）| **不是代码失败**：那一遍与写 `gates/145004/` 并行，8 条「真实归档」用例扫到半成品门禁目录（`no_gate.json` 在、账本行与 `pytest.json` 不在）后 `ce.main` 返回 1。把目录移出工作树、回到干净 B1 重跑才是上一行。**下一轮起：门禁目录必须在全量套件之后落盘**（§J6）|
+| 唯一 warning | `StarletteDeprecationWarning`（fastapi/testclient 用 httpx）| 既有 warning，非本轮引入 |
+| 墙钟可比性 | **可比**：1109.36s vs 基线 1081.02s（+2.6%），vs 上一轮 1108.23s | 这一轮机器上同样有别的会话（load ≈ 5），但有效遍的步长与上一轮几乎相同，**不把差额记在代码上**：本轮 `mini_vllm/` 零改动 |
+| `check_evidence.py`（B1 提交后、数据落盘前）| ERRORS **0** / WARNINGS **443** / PASS | 442 + 1：多出来的那条是 A114 —— runbook 已经引 `gates/145004/` 而目录此时还没提交。数据落盘后回到 442（发布后再看一次）|
+| `check_release_state.py`（B1）| exit 0，`problems: []`，`ahead_of_main: 2069` | `tl_release_state_B1.log` |
+| `prelease_publish.py --check`（B1）| exit 0，`changed: 无（产物已是最新）` | `tl_prelease_check_B1.log` |
+| 账本行 | `benchmarks/ledger/145004.json`，kind `no_gate`，decision `rejected`，`perf_index 1.0`，`G1_tests true` | `record_ledger.py --comparison gates/145004/no_gate.json` |
+| 真实门禁 | **没跑**（无性能车道）| `mini_vllm/` 零改动；`perf_index` 固定 1.0，B8 78.76 → 78.76 |
+
+| `check_evidence.py`（门禁目录 + 账本落盘、9 个发布产物尚未重生成）| ERRORS **13** / WARNINGS **447** | 13 条全是同一族「投影落后一行」（见下），由 `prelease_publish.py` 重生成产物清掉 |
+
+**那 13 条的形状**（写下来是为了下一轮不要被吓到）：账本从 1147 行变成 1148 行，
+而 `benchmarks/results/dashboard/` 与 `gate_registry.json` 还是上一轮的投影，于是会出现上一轮同样的
+「投影落后一行」家族（`A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37` + `A44/A45` 与 3 条 `A91` WARN）。
+**它们只能由 `prelease_publish.py --run-id 145004` 重写那 9 个产物清掉**，不允许手改。
+本轮 `check_evidence` 的权威数字是**发布之后**那一次，本节不预先声称它是 442。
+
+**发布提交的 SHA 与树关系**：0g 会在发布时把 `published` 块（`contract: run-tree-sha/1`、`final_head`、
+`final_tree`、`refs_containing`）从 HEAD 盖进 `gates/145004/pytest.json`；手写的 `head`/`run_head` 仍是 B1 `a79db11c`。
+**注意 134302 的教训（§G5）**：本记录**不承诺**任何 `published.diff_run_head_to_published` 之类的派生字段 ——
+要么 0g 真的写它，要么不写这句。**本节也不预先声称 `tree(M2)` 与 `final_tree` 相等**。

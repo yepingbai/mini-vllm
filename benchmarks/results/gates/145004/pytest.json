@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "cycle": "145004",
+  "passed": 4593,
+  "failed": 0,
+  "skipped": 0,
+  "raw": "4593 passed, 1 warning in 1109.36s (0:18:29)",
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/145004/suite/pytest_full_b1_clean.log 2>&1  （不传 `--timeout`；该 pytest 不支持，传了会 exit 4。也绝不接 `| tail`。**在干净的 B1 树上跑**：先把本轮的门禁目录移出工作树，因为半成品门禁目录会被「真实归档」那几个测试发现，见下面 note）",
+  "head": "a79db11c8cb16e9673d31d48310291276c9f9150",
+  "run_head": "a79db11c8cb16e9673d31d48310291276c9f9150",
+  "note": "实测（本轮唯一一遍**有效**的全量）：末行 `EXIT=0`。`run_head` = 跑测试时的那棵树 = B1 = `a79db11c8cb16e9673d31d48310291276c9f9150`，它是之后发布提交的祖先。**这一遍是本轮第二次跑**：第一次（15:08 起，`suite/pytest_full.log`）在写门禁目录的过程中跑，结果 `8 failed, 4585 passed in 905.59s`，8 条全部来自 `tests/test_check_evidence*.py` 的「真实归档」用例 —— 它们扫到了半成品 `gates/145004/`（`no_gate.json` 已在、账本行与 `pytest.json` 还没有），于是 `ce.main(...)` 返回 1。这不是代码缺陷，是**流程顺序错**：门禁目录必须在全量套件之后才落盘（§7.318.J6）。干净树上重跑 4593 passed / 1109.36s / EXIT=0。相对上一轮 4591 条的变化全部来自本轮新增的 2 例（`tests/test_check_evidence_no_gate_proof_intersection.py`）。",
+  "flake": {
+    "runs_this_cycle": 2,
+    "result": "green",
+    "why_one_run": "第一遍无效（原因见 note，是环境/顺序，不是代码），有效遍只有一遍；若它红了，`failed` 会如实是非 0 并附完整日志路径。",
+    "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_runs` 在 105523 的第一遍里红过一次；那之后未再复现。根因候选见 §7.316.G2，本轮没有碰到它。"
+  }
+}
