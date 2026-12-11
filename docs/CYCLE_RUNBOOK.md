@@ -26464,7 +26464,7 @@ print(f([{"run_id":"999","created_at":"2026-12-03T10:00:00+0800","decision":"acc
 | r3 | `171344-r3-a17-a19` | 备选（潜在，崩溃面大） | A17 `:2111` / A19 `:2300` 对顶层非对象 `.get` 无守卫，`run()`/`main()` 无 `except`；注入 `[]` 后旧代码 1.4 s 中止且不打印 `ERRORS:`、新代码 71.7 s 完成 `0 ERROR / 507 WARN`；干净树改动前后同为 `0 ERROR / 505 WARN`；+15/−0；10 failed → 26 passed |
 | r4 | `171344-r4-run-tree-sha-v2` | 备选（契约变更） | `refs_containing` 是打戳时刻快照、**无判决消费者**（`run_tree_claims`/A314 均排除）；历史 **4** 行带该字段，今天分别可达 11/9/7/5 个 ref、`lost=[]`；`/2` = 只改注释与常量，+63/−1，16→18 passed |
 | r5 | `171344-r5-test-evidence-anchor` | 备选（队列第 6；17:51 落盘，晚于 B1 提交，B2 补记） | 手工时间戳 → 「行自己的归档 stamp」：义务 = 归档了 `gates/<id>/pytest.json` **或** `created_at >= 2026-11-30T17:26:54+0800`（最早的带 stamp accepted 行 `172002`）。6 个设计实测：C3 单独有 1 个 FN（未来 accepted 行干脆不归档 stamp 就永久逃逸），C3+ 才 **0 FP / 0 FN**；C1 是 offset-naive 字面量（`+0000` 拼法可逃逸，`/tmp` 端到端复现）、C2 判「recorder 是否写字段」得 **7 FP**、C2b 在 `172002` 上 **1 FN**、C4 循环自证。16/16 自测通过；另**证伪 §7.320.B** 的一处成因，见 §I.4 |
-| r6 | `171344-r6-frozen-errata` | 记录（队列第 3） | 在三个冻结提交上重放 `_chain_versions`：v009=9 / v010=10 / v011=11（`git ls-tree -r <sha> benchmarks/ledger | wc -l` = 216/218/316，`math.prod` 与各 `cumulative` 精确相等）；根因是 `_readme` 插值的 `CHAIN_NOTE` 里 `8 版` 字面量（写于只有 8 条时），**从未在冻结时计算**；补丁 = 新增 `versions/ERRATA.md` + 守卫测试，8 passed、`check_evidence` 0 ERROR、WARN 3605→3604 |
+| r6 | `171344-r6-frozen-errata` | 记录（队列第 3） | 在三个冻结提交上重放 `_chain_versions`：v009=9 / v010=10 / v011=11（`git ls-tree -r <sha> benchmarks/ledger \| wc -l` = 216/218/316，`math.prod` 与各 `cumulative` 精确相等）；根因是 `_readme` 插值的 `CHAIN_NOTE` 里 `8 版` 字面量（写于只有 8 条时），**从未在冻结时计算**；补丁 = 新增 `versions/ERRATA.md` + 守卫测试，8 passed、`check_evidence` 0 ERROR、WARN 3605→3604 |
 | r7 | `171344-r7-greedy-finiteness-cost` | 备选（行为变更） | 两处可达 greedy 洞 `:146`（gate 路径）与 `:207`（混合批）；`max(nan_to_num(...))` vs 今天 `argmax`：B=1 **0.913×**、B=8 **0.874×**、B=32 **0.908×**，整 forward 0.942×/0.896×；全有限 20/20 位相同；新测试 2/4 在 base 失败、补丁后 4/4 通过 |
 | r8 | `171344-r8-accepted-bypasses-release-bar` | 备选（后果最重，潜在） | `accepted_cycle` 复核了行内每个自述字段，**唯独不复核发布门槛**；合成自洽的低于门槛轮次：今天 `exit 0 / ok:true / problems []`，补丁后 `exit 1` + 5 条 problems；今天 **0/11** 条 accepted 低于门槛（最近 `081008` 1.0352）；另有 `tests/test_gate_tooling.py:118-125` 的 fixture 本来就把 accepted 行放在 1.02（低于门槛）并断言链是 1.071 |
 
@@ -26557,7 +26557,7 @@ PY
 | --- | --- | --- |
 | base（prerelease） | `e52920c0d0e665cf4b432f8dfdf1cbbc5da2b557` | cycle 163707 之后的 prerelease 头 |
 | B1（发布器写端 + 测试 + 本节 A–K） | `0184f4d441d87b44160e0e91d75977783fd12e5c`（tree `cd67d3117545c809541b0b0afce7ff75b1e2f99d`） | 3 文件 `+187/−2`：`scripts/prelease_publish.py`（写端 + 风格嗅探 + 顶层成员定位替换）、`tests/test_prelease_text_fidelity.py`（新，6 例）、`docs/CYCLE_RUNBOOK.md`（§7.321 A–K）；`mini_vllm/` 零改动，`benchmarks/bench_gate.py` sha 不变 |
-| 全量套件（干净 B1 树上跑） | **4608 passed, 1 warning in 1116.15 s (0:18:36)**，`EXIT=0` | 日志 `/data/home/lucasbai/dsh_output/171344/pytest_full.log`；`env -u MINI_VLLM_PREFILL_THREADS`、**不传 `--timeout`**、不接 `| tail`、跑之前 `gates/171344/` 不存在。4608 = 上轮 4602 + 本轮 6 例 |
+| 全量套件（干净 B1 树上跑） | **4608 passed, 1 warning in 1116.15 s (0:18:36)**，`EXIT=0` | 日志 `/data/home/lucasbai/dsh_output/171344/pytest_full.log`；`env -u MINI_VLLM_PREFILL_THREADS`、**不传 `--timeout`**、不接 `\| tail`、跑之前 `gates/171344/` 不存在。4608 = 上轮 4602 + 本轮 6 例 |
 | B2（门禁产物 + 账本 + 本节 L） | 见 `git log --oneline` | 5 份产物：`proposals.json`（8 filed / 8 lanes / `lane_count 8`）、`proposals_decision.json`（`approved` + 顶层 `approved_id` + `lanes`）、`pytest.json`、`timed_path_proof.json`、`no_gate.json` |
 | 账本行 | `benchmarks/ledger/171344.json` | `created_at 2026-12-11T17:59:33+0800`、`kind no_gate`、`decision rejected`、`perf_index 1.0`、`gates.G1_tests True` |
 | M1 / M2 | 由 `prelease_publish.py --run-id 171344` 输出，记在 `gates/171344/pytest.json:published.final_head` | 不写进本节：L 属于 B2，M1/M2 在 B2 之后才存在 |
@@ -26582,7 +26582,7 @@ PY
 (c) `python scripts/prelease_publish.py --check` → `changed: 无`。
 
 **L5. 第 7 条自我更正：本轮自己的 `no_gate.json` 漏了 `test_suite` 块。** 第一次落 B2 后
-`check_evidence.py --since 171344` 报 **1 条 ERROR**：`A3-required … 171344/no_gate.json:1:
+`check_evidence.py --since 171344` 报 **1 条 ERROR**：`A3-required … benchmarks/results/gates/171344/no_gate.json:1:
 missing ['test_suite']` —— 上一轮（`163707`/`154705`）的同类记录都在 `changed_files_rule` 与
 `runbook_section` 之间带这个块，我漏了。补的是 `command` / `head 0184f4d4` / `passed 4608` /
 `failed 0` / `duration_s 1116.15` / `artifact gates/171344/pytest.json` / `tree_clean_when_run true`。
