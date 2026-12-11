@@ -23136,8 +23136,8 @@ def check_no_gate_parity(rep, paths, ngpar_counts=None):
                 "halves of one row were never set against each other and the dashboard "
                 "quotes an index whose proof says it cannot exist -- the row is immutable, "
                 "so the miss stays advisory", path, loc(path, '"perf_index"'))
-            continue
-        ngpar_counts[1] += 1
+        else:
+            ngpar_counts[1] += 1
         proof = data.get("timed_path_proof")
         if not isinstance(proof, str) or not proof.strip():
             continue
@@ -23158,7 +23158,8 @@ def check_no_gate_parity(rep, paths, ngpar_counts=None):
         if isinstance(hit, list) and hit:
             add(rep, name, "ERROR", "A243-timed-path-proof-intersection",
                 f"benchmarks/results/gates/{name}/no_gate.json swears the timed path was "
-                "untouched and pins perf_index at parity, but its own witness "
+                f"untouched and publishes perf_index={index!r} beside that claim, "
+                "but its own witness "
                 f"{wpath!r} records measured={witness.get('measured')!r} and "
                 f"timed_path_intersection={hit!r}: the proof that licenses the claim lists "
                 "files that moved on the timed path, so the two documents in one gate "

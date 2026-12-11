@@ -99,3 +99,44 @@ def test_missing_witness_makes_no_joint_claim(tmp_path):
     rep, counts = _scan([str(ledger)])
     assert rep == []
     assert counts == [1, 1, 0]
+
+
+def test_a_measured_index_beside_the_claim_is_judged_by_the_witness_too(tmp_path):
+    """The index arm must not short-circuit the witness arm.
+
+    A row that swears the timed path was untouched and publishes a *measured*
+    index (1.02) beside that claim is already worth a WARN, but the pointer it
+    cites still has to be opened: if that witness records a non-empty
+    ``timed_path_intersection`` the two documents contradict each other, which is
+    an ERROR, not an advisory.  Before the hoist the ``continue`` in the index
+    branch dropped the row here and the contradiction was never reported.
+    """
+    ledger = _gate(
+        tmp_path,
+        body=_row(timed_path_proof="timed_path_proof.json", perf_index=1.02),
+        witness={"measured": True,
+                 "timed_path_intersection": ["mini_vllm/engine/llm_engine.py"]})
+    rep, counts = _scan([str(ledger)])
+    levels = sorted((r["check"], r["level"]) for r in rep)
+    assert levels == [("A243-no-gate-parity", "WARN"),
+                      ("A243-timed-path-proof-intersection", "ERROR")]
+    assert any("1.02" in r["msg"] for r in rep if r["level"] == "ERROR")
+    assert counts == [1, 0, 1]
+
+
+def test_a_row_that_measures_its_index_may_still_have_a_moved_witness(tmp_path):
+    """``untouched=False`` + an agreeing witness is not a contradiction.
+
+    The row concedes the timed path was measured, so a non-empty intersection is
+    the licence rather than a double claim; hoisting the deref must not turn this
+    shape red.  Reporting it would be a second variable.
+    """
+    ledger = _gate(
+        tmp_path,
+        body=_row(timed_path_proof="timed_path_proof.json",
+                  perf_index=1.02, timed_path_untouched=False),
+        witness={"measured": True,
+                 "timed_path_intersection": ["mini_vllm/engine/llm_engine.py"]})
+    rep, counts = _scan([str(ledger)])
+    assert rep == []
+    assert counts == [0, 0, 0]

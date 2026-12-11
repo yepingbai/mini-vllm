@@ -25766,3 +25766,174 @@ witness 解引用从 parity 分支里提出来」的建议 —— 那是**本轮
 `final_head` 是**这次发布所在的那个提交**（M1 合并提交），M2 是它的子提交且只带数据产物——
 两者的差额不再靠一句「只改 2 个文件」来自证，因为 121851 的 `published.this_commit_M2` 正是这么写错的
 （§7.317.G3）。**本节不预先声称 `tree(M2)` 与 `final_tree` 相等**。
+
+### 7.318 一条 `continue` 就是一条旁路：A243 的 witness 解引用被 parity 分支挡住（+4/−3），以及复核 134302 的七条订正
+
+本轮 run id `145004`，基commit `79284603`（134302 的 M2），分支 `bench-dev-improved-145004-agent1`。
+**没有性能车道开放**（16 条 perf lane 仍全部关闭），所以这是连续第二轮 `no_gate`：
+`perf_index=1.0`、B8 沿用 `78.76`、`acc -/12`、`ver=-`。批准 **1** 条变量，来自 §7.317.K 的**队首第 1 位**。
+
+#### A. 一句话
+
+A243 那条「`no_gate` 行不得与它自己引用的许可证矛盾」的检查，**只在同一行同时写着
+`perf_index == 1.0` 且 `timed_path_untouched == true` 时才会打开那份 witness** ——
+`continue` 插在 `if float(index) != 1.0:` 分支里，于是旁路成本就是**一个字段值**：
+作者把 `perf_index` 从 `1.0` 改成 `1.02`，矛盾就从 ERROR 降级成一条 advisory WARN，
+而 `timed_path_untouched` 写成 `false` 则连 WARN 都没有。这句话不是推理，是本轮 w1 的玩具仓
+和 TL 的复跑（§D）逐字测出来的。
+
+#### B. 为什么是这一条（不是跳队）
+
+§7.317.K 把它排在第 1 位，它是 w8 复核 134302 时发现的 `new_defect` 第 1 条。
+这是**连续第三轮**在同一块区域打补丁：121851 加了 witness 臂（+29 行）但插在 parity 分支里，
+134302 给它加了 `published` 契约却没动这个位置，本轮把那两行挪出去。
+它的价值等于「整轮 `no_gate` 结论可被证伪」这件事本身 —— 全仓 `timed_path_untouched=true`
+的 1003 条声明里，能被这份 witness 反向验证的 262 条，任何一条都能靠改一个数字绕过检查。
+
+#### C. 补丁：一个变量，两处形状
+
+| 文件 | 行数 | 做什么 |
+|---|---|---|
+| `scripts/check_evidence.py` | **+4 / −3**（1 hunk） | 把 `continue` + `ngpar_counts[1] += 1` 改成 `else:` + `ngpar_counts[1] += 1`，让 witness 解引用从 parity 分支里提出来；同时把 ERROR 文案从 `and pins perf_index at parity` 改成 `and publishes perf_index={index!r} beside that claim` |
+| `tests/test_check_evidence_no_gate_proof_intersection.py` | **+41**（2 例） | `test_a_measured_index_beside_the_claim_is_judged_by_the_witness_too`（红/绿钉住提升后的路径）与 `test_a_row_that_measures_its_index_may_still_have_a_moved_witness`（范围钉：`untouched=false` + 一致 witness 必须保持沉默） |
+
+不动 `mini_vllm/`、不动计时路径、不动 `evidence_baseline.json`、不改任何历史门禁目录（归档只读）。
+
+**文案为什么必须在同一个 hunk 里改**：提升之后，这条臂会对 `perf_index=1.02` 的行开火，
+而旧文案会打出「**pins perf_index at parity**」——一句在 1.02 上明显是假话的诊断。
+把新路径接进旧文案，等于用一条假消息去报另一条真缺陷。所以 `+4/−3` 里的 2 行是文案。
+
+**范围的取舍（这是本条唯一需要判断的地方）**：
+
+- `perf_index != 1.0` + 非空交集 → **WARN（索引臂）+ ERROR（witness 臂）**，两条都留；
+- `timed_path_untouched == false` + 非空交集 → **沉默**。这一行自己承认「计时路径被测量过」，
+  非空交集是它的许可证而不是双份声明，报它就是**第二个变量**（且会误伤所有真实测量行）；
+- witness 缺失 / 不可读 / 不是对象 / 指针是散文 → 沉默，A3 与 A108 已经分别管「字段在不在」，
+  本臂只回答「两个文档是否互相矛盾」；全仓约 740 个 `timed_path_proof` 是散文条目。
+
+#### D. 红/绿（TL 实测，不是 worker 自报）
+
+**玩具仓**（`dsh_output/145004/tl/a243_toy.py`，直接 import 真实仓库的 `scripts/`；
+w1 自带的 `toy.py` 把 `REPO` 硬编码成它自己的副本 `/tmp/r1_a243`，直接跑它测的不是仓库，见 §J4）：
+
+| 行 | 未打补丁 | 打完 |
+|---|---|---|
+| `900001-toyA`（`untouched=true`, `perf_index=1.02`, 交集非空） | **1 条 WARN、0 条 ERROR**，`counts [1, 0, 1]` | **WARN + ERROR**，`counts [1, 0, 1]` |
+| `900002-toyB`（`untouched=false`, `perf_index=1.0`, 同一 witness） | 沉默 | 沉默 |
+| `900003-toyC`（`untouched=false`, `perf_index=1.02`, 同一 witness） | 沉默 | 沉默 |
+
+toyB/toyC 在两个方向都沉默，是**刻意的范围声明**，不是漏测：`untouched=false` 的行在第一道闸
+（`if data.get("timed_path_untouched") is not True: continue`）就被挡下，本轮没有动那道闸。
+
+**测试**：
+
+- 未打补丁：`python -m pytest -q tests/test_check_evidence_no_gate_proof_intersection.py` →
+  **`1 failed, 6 passed`**（红的正是 toyA 那一条；范围钉那条在两个方向都绿，因为它钉的是「不要动」）；
+- 打完：`python -m pytest -q tests/test_check_evidence_no_gate_parity.py tests/test_check_evidence_no_gate_proof_intersection.py`
+  → **`21 passed in 0.24s`**（19 条既有 + 2 条新增）。
+
+#### E. 真实归档的不变性，以及一处对 worker 自证的更正
+
+| 命令 | 结果 |
+|---|---|
+| `python -m pytest -q tests/test_check_evidence_no_gate_parity.py tests/test_check_evidence_no_gate_proof_intersection.py` | **`21 passed in 0.24s`**，exit 0 |
+| `python scripts/check_evidence.py` | **exit 0**，`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 442`，`RESULT: PASS` |
+| 未打补丁 vs 打完，同一棵树（测试文件不变） | **442 条 warning 行逐行相同**（剔除下面两行自扫描统计后 `cmp` 通过），**零条新增/消失** |
+
+**w1 说的「补丁前后逐字节相同」不准确，这里更正**：整份输出有 **2 行**不同，都是这条臂
+扫描**自己**产出的统计行（`scripts/` 包括 `check_evidence.py` 本身）：
+
+- `dead-statement: 6634 → 6635 block(s)`：新加的 `else:` 给 AST 添了一个非空 `orelse` 列表，
+  扫描器按 `body`/`orelse`/`finalbody` 计块，正好 +1；
+- `host-path: 13701 → 13702 string(s)`：ERROR 文案的第三个字面量从普通字符串变成带一个插值的
+  f-string，`ast.Constant` 由 1 个变成 2 个（`"untouched and publishes perf_index="` 与
+  `" beside that claim, "`），正好 +1。
+
+两处都是**被测对象自己的源码形状**，不是 warning 数的变化。这也说明「补丁前后逐字节相同」
+这种自证必须限定在**warning 行**上，而不是整份输出（§J3）。真实归档上 262 条可解析 witness
+的 `timed_path_intersection` **全部为空集**，所以本补丁在仓库上**零误报**，也**零新报**——
+它闭的是「未来/玩具仓能绕过」这个口子，不是「现在就有一条红」。
+
+#### F. 本轮 8 条车道的台账（批准 1 / deferred 6 / recorded 1）
+
+| 车道 | 判决 | 一行结论 |
+|---|---|---|
+| **w1 A243 witness 解引用** | **approved** | 见 §C–E。§7.317.K 队首第 1 位，本轮唯一变量 |
+| w2 `prelease_publish.py:449` `approved` 非 dict | deferred | +2/−1，与 `record_ledger.py:302-303` 形状相同（worker 比对 `identical: True`）；红 `8 failed, 8 passed` / 绿 `16 passed`；**裸 `--check` 的崩溃已复现**：`main():1031 → archive_proposal_mismatches():473 → :449`，所以归档里任意一条非 dict `approved` 会打死不带 `--run-id` 的整次运行。修后语义是「不声明任何 id」而**不是**「拒绝发布」，畸形裸字符串批准从此静默放行，登记为 residual risk，建议单独一条 fail-closed |
+| w3 A17+A19 顶层非 dict | deferred | +4/−0，2 hunk（`if not isinstance(decision, dict): continue`，与同文件 A18 逐字同形）；红 `[]`/`"x"`/`42`/`null` 都是 13 行 traceback、无汇总；绿为完整 312 行报告；**只修 A17 仍在 `check_evidence.py:2302` abort**，所以两条必须一起；真实仓库前后同为 `442 / PASS` |
+| w4 `check_release_state --ref` 侧 bundle | deferred | +26/−0，2 hunk；`--ref synth-no-v011` 未打补丁 exit 0 + `problems: []`、打完 exit 1 并点名 `['v011']`；`prerelease` / `origin/prerelease` 前后皆绿；`main` 本身是红的（0 行账本、0 个 bundle）所以不能当绿对照；ref 侧与工作树的 versions 清单逐行相同（67 个文件） |
+| w5 `config.py` 三处静默改写要 WARNING | deferred（第 6 次） | +29/−2，189→216 行，137 行 / 9 例测试；红 `4 failed, 5 passed` / 绿 `9 passed`；**默认路径 stdout/stderr 逐字节不变（0 B / 0 B）**；真实 Qwen3-0.6B 上跑门禁用的那组 kwargs 也是 0 B。代价：runbook 里 167 处 `config.py:NNN` 引用会漂 |
+| w6 `PERF_TREND.md:9` 冻结「8 版」 | deferred（第 6 次） | 5 文件 / 9 hunk / +211−7；未打补丁重生成**逐字节不变**（`557943 B`）；打完 `557944 B`，公共前缀 391 + 公共后缀 557551 = 557942 = 原长−1，**全文件只差一个字节**（`'8'`→`'11'`）；反向对照：把旧文件留在原地 → `prelease_publish.py --check` exit 1 `stale: … (committed 557943 B, renderer produces 557944 B)`；冻结的 v009/v010/v011 README 未变 |
+| w7 KV cache 零初始化 / 非有限值守卫 | deferred（设计轮，第 2 次） | 仍是 `NOT_MERGEABLE_THIS_ROUND`，但本轮把三个候选的**门禁可见性**又推进一步：bool mask 里 NaN/±inf 会污染整行（`micro_sdpa.json` 的 `boolmask_nan/inf/neginf` 全部 `finite: false`），而 `1e30` 哨兵是逐位相同的（`max_abs_delta: 0.0`）；探针脚本第一次跑挂了（HF cache snapshot 里没有 `*.safetensors`，真实权重在 `/data/home/lucasbai/models/Qwen3-0.6B`），已改用真实路径重测。任何候选都要改计时路径，必须单独一轮带性能门禁，本轮不占位 |
+| w8 复核 134302 | recorded | 12 claims / 7 errata / 4 new_defect，仓库零写入。见 §G |
+
+#### G. 复核 134302：3 条 false + 4 条订正
+
+1. **`published` 块不是「机器写」的同义词**（new_defect D2，最需要记住的一条）：
+   A314 把「带 `published` 块」当作机器来源的证据，但 `gates/121851/pytest.json` 早就有一个人手写的
+   `published` 块（`status`、`how_verified` 一类散文），而 §7.317.C 逐字说这个块是「机器写的」。
+   今天的升级方向是 fail-closed 所以不危险，但**前提是假的**：块里没有 `written_by` 之类的标记。
+2. **§7.317.C 的字段清单是错的**：0g 写的块**只有** `{contract, final_head, final_tree, refs_containing}`，
+   没有 `run_head`、也没有 `tree_*` 家族；`run_head` 是块外手写的 B1 值。「不靠手写」的结论对，字段表错。
+3. **「历史 1109 个门禁目录」是估的**：`77664d4d` 上是 **1111 个目录 / 1094 个 `pytest.json`**，
+   今天 1112 / 1095；带 `published` 字典的只有 2 条，所以 advisory 层今天约 1093 条，不是 1109。
+4. **442 与 441 描述的是同一个边界的两份快照**：§7.317.E 写 `3 record(s) / 9 claim(s) / 5 anchored / 441`，
+   §7.317.L 写 `4 / 11 / 7 / 442`，而 442 是**今天裸跑**的数；那一次的「权威」运行其实带了
+   `--since 134302`（522 个目录 / 438 条）。§7.317.J3 自己立了「引用 advisory 数必须带前提」的规矩，
+   §7.317.L 破了它。**本轮的数字一律带命令**（§E 是裸跑 + 全仓）。
+5. **`gates/134302/pytest.json` 的 `note` 承诺了一个不存在的字段**（new_defect D3）：
+   `published.diff_run_head_to_published` 只在 121851 里存在。归档不可改，所以这条**如实登记为 errata**，
+   不静默修补；今后要么让 0g 真的写它（它有能力：`git diff --name-only run_head..final_head`），要么删掉这句承诺。
+6. **0g 用 `indent=1` 重写了整份记录**（new_defect D1）：`gates/134302/pytest.json` 有 **16 行纯空白差异**，
+   worker 的直方图（1095 条记录）是 `{1 空格: 824, 2 空格: 266, 无: 5}`，写端 38 处 `indent=1` vs 24 处 `indent=2`。
+   它污染了「M2 只改这 10 个文件」这个自证，也给 stamped 块和整份重排版之间加了噪音。归下一轮家务，不占车道。
+7. **`refs_containing` 是发布时刻的快照**：今天 5 个 ref 可达 `6a44d67c`（3 个本地 + 2 个远端），
+   记录里写的是 1。没有东西重新推导或校验这个字段（new_defect D4）——它是一张照片，不是一条定理。
+
+#### H. 诚实边界（这条修**不能**做什么）
+
+- **不能**把仓库里任何一条现有记录变绿或变红：真实归档 262 条可解析 witness 的交集全是空集，
+  所以本轮 `check_evidence` 前后都是 `0 ERROR / 442 WARN`。它闭的是「旁路存在」这件事，
+  不是「有一条错记录」这件事。
+- **没有**性能结论（`mini_vllm/` 零改动），**没有**跑真实门禁（无车道），**没有**重写历史归档，
+  **没有**修 `untouched=false` 那道闸（那是有意的范围，见 §C）。
+- **不把 worker 的自报数字写进账本**：§E 全部是 TL 在本轮分支上自己跑的；w2 的 `8 failed / 16 passed`、
+  w4 的 exit 1、w5 的 `9 passed`、w6 的 `557944 B` 只进 §F 的车道列，不进 `no_gate.json` 的 measured 字段。
+
+#### I. 路径
+
+- 提案：`/data/home/lucasbai/dsh_output/145004/w{1..8}/proposal.json`（**B1 提交时 7/8 落盘**：w7 是一条设计轮，15:07 还在写第二个探针，尚未写 `proposal.json`；数据提交会补记它的实际落盘时间）；
+  w1 的补丁 `w1/one_variable.diff`、玩具 `w1/toy.py`（**注意它硬编码了 `/tmp/r1_a243`**）；
+- TL 实测：`/data/home/lucasbai/dsh_output/145004/tl/a243_toy.py`、`/tmp/ce_base_145004.txt`、
+  `/tmp/ce_patched_145004.txt`、`/tmp/ce_base_withtests_145004.txt`；
+- 新测试：`tests/test_check_evidence_no_gate_proof_intersection.py`（+41，2 例）；
+- 门禁目录：`benchmarks/results/gates/145004/`（`proposals.json` / `proposals_decision.json` /
+  `no_gate.json` / `timed_path_proof.json` / `pytest.json`）；
+- 账本：`benchmarks/ledger/145004.json`。
+
+#### J. 教训
+
+1. **检查器的能力等于它所在的分支位置**。121851 的行数、语义、文案都写对了，唯独 `continue` 放错了
+   一个缩进层级，于是「这一行不得与自己的许可证矛盾」只在作者**同时**写下 `1.0` 和 `true` 时成立。
+   写检查器时，先问「哪些字段能让这段代码走不到」，再问「它查得对不对」。
+2. **文案是合同的一部分**。提升一条检查的适用范围，必须同时改它的诊断话术，否则新路径会用旧文案撒谎
+   （`pins perf_index at parity` 在 1.02 上就是假话）。
+3. **自扫描工具的自证要限定在被测对象上**。本轮补丁改的正是 `check_evidence.py` 自己扫描的 `scripts/`，
+   所以整份输出必然有 2 行统计变化；「逐字节相同」这种说法只能用在 warning 行上。
+4. **worker 的玩具仓可能是它自己的副本**。w1 的 `toy.py` 里 `REPO = "/tmp/r1_a243"`，
+   在真实仓库上跑它，测的是那份打过补丁的副本 —— 红/绿必须由 TL 用指向真实 `scripts/` 的探针复跑。
+5. 复核别人的轮次时，**先核对被引用的字段与目录计数是否存在**：§G1 的「机器写」与 §G5 的
+   「承诺的字段」都不是判断错，而是**前提漂移**——它比判断错更难发现，因为检查本身没错。
+
+#### K. 下一轮排序（不改前表，只追加）
+
+| # | 变量 | 为什么 |
+|---|---|---|
+| **1** | `prelease_publish.py:449` `approved` 非 dict（w2） | 在发布路径上，+2/−1，红绿齐备；裸 `--check` 的崩溃已复现（§F） |
+| 2 | A17+A19 两处一起（w3） | 单独修 A17 不闭环，同一 `run()` 更晚的 A19 仍会 abort |
+| 3 | `check_release_state --ref` 侧 bundle（w4） | +26/−0，2 hunk，红绿齐备 |
+| 4 | `config.py` 三处静默改写要 WARNING（w5） | 第 6 次；默认路径逐字节不变已证 |
+| 5 | `PERF_TREND.md:9` 冻结「8 版」（w6） | 第 6 次；同页 `:10` 已与 manifest 一致 |
+| **6（新）** | 0g 的 `indent=1` 硬编码 + `published` 块缺 `written_by`（w8 的 D1/D2） | 一处 `re.search(r'\n( +)\S', raw)` 嗅探 + 一行戳记，纯家务；但它同时污染「M2 只改这 10 个文件」的自证 |
+| **7（新）** | w2 的 fail-closed 跟进：畸形 `approved` 应拒绝发布而不是「不声明 id」 | 修完 §K1 之后剩下的一半；单独一轮，避免一条补丁两个语义 |
+| **0（正确性，不占 release-safety 车道位）** | KV cache 零初始化 / 非有限值守卫（w7） | 改计时路径，必须单独一轮带性能门禁 |
