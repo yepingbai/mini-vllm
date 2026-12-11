@@ -26203,3 +26203,169 @@ file*（它读到的是 `approved.title`，因为 A220 优先取 title，而 tit
 (b) `check_release_state.py` → `problems: []`；
 (c) `prelease_publish.py --check` → `changed: 无`。
 L3 的 13 ERROR 与 1 条 A91 WARN **必须变成 0**，否则说明发布没有真的重算投影。
+
+## §7.320 cycle 163707 — accepted 行的 `G1_tests` 从不被复核：把「测试绿」从记录字段改成判决条件（发布安全轮）
+
+### A. 一句话
+
+`scripts/record_ledger.py:433` 把 `tests_passed()` 的三态写进账本行的 `gates.G1_tests`，但唯一的
+发布端复核者 `scripts/check_release_state.py:141-147` 只对 `("G2_accuracy", "G3_performance")` 两名
+门禁做 `is not True` 判决 —— **`G1_tests` 写进了 1149 行、被 0 处判决**。于是「单测红或没跑」的轮次
+只要 `G2/G3` 为真，照样算出 `perf_index`、乘进 `cumulative`、在 `versions/` 里占一个 `vNNN`、
+被 dashboard 计进 `accepted`。本轮把复核口径扩一名：`TEST_EVIDENCE_SINCE = "2026-11-30T17:00:00"`
+之后的 accepted 行必须 `G1_tests is True`，否则 `ok: false` 并列出 `run_id`。改一个消费者文件
+（`git diff --stat` = `+29/−0`），不动 `mini_vllm/`、不动计时路径、不动阈值/golden/账本历史。
+
+### B. 为什么这一轮做它（而不是别的那 7 条）
+
+`§7.319.K` 队列里没有这一条 —— 它是本轮 w8 在「写而永不读 / 读而永不失败 / 档案形状与读者不符」
+三类扫描里找出来的**新**缺陷，属第二类（读而永不失败）。选它，按权重排三条：
+
+1. **可达性 11/11，不是潜在形状**。队列第 1 项（w1 的 approved 守卫）在 764 份
+   `proposals_decision.json` 里 **0 命中**（451 object / 310 missing / 3 null / 0 non-object，
+   `null` 已被 `or {}` 吃掉），第 2 项（w2 的 A17/A19 形状守卫）在真实树上 **0 ERROR / 444 WARN
+   改动前后逐字一致**，第 7 项（w7 的 `/2` 契约）历史里只有 **3** 行带 `refs_containing`、且
+   **没有判决消费者**。它们的共同点是「将来会错」。本轮这条是「现在这条链上每一条 accepted 行都
+   靠一个没人复核的字段」，w8 的合成实验给出了判决级证据：把一条 accepted 行的 `G1_tests` 改成
+   `false`，HEAD 的 verifier 仍然 `ok: true`。
+2. **修的是判决，不是文案**。只把 7 条 legacy 行的 `G1_tests` 补成 `true` 是改历史账本（禁），
+   只加一条 WARN 是加噪声；把「accepted ⇒ 测试绿」写进 `checks` 列表，才是让这条链的**下一个**
+   accepted 行必须自证。
+3. **零行为改动可证**：只读判断，真实仓库 `ok: true` / `problems: []` / `ledger_cycles 1149` /
+   `accepted 11` / `versions 11` / `cumulative 2.8371683108159402` / `ahead_of_main 2077` 全部不变。
+   本轮**没有** perf lane 可以开（16 条全关），所以不跑门禁、不产 `gate.json`。
+
+反例也写清楚：w3 的 D1 写端保真（`_record_indent`）证据更硬（2245 个写目标里 1321 个 `indent=2`，
+强制写时 ~85% 是纯重排噪声），但它是**发布器写路径**改动，爆炸半径大于一个只读 verifier；w6 的
+`versions/ERRATA.md` 是纯新增文档、扫描面为零，但它记的三处 `9/10/11 版` 是**推出来的**（
+`8 版` 字面量 vs 当时已有的 `vNNN` 目录数），不是机器见证的数字，不宜作为本轮唯一变量进树；
+w4/w5 是同一处缺陷的两半（KV pad lane 的 NaN 与 greedy 的 `nan_to_num`），w5 实测 greedy b1
+`0.2505 → 0.3796 ms`（perf_index **0.66**）、b32 `0.9304 → 1.0848`（**0.858**），
+在 CPU-only、A/A 噪声带 0.97–1.03 的条件下无法证明不退化 —— 不许为了「对」付一间不可证的税。
+
+### C. 缺陷链（写端 / 读端 / 判决点）
+
+| 环节 | 位置 | 事实 |
+| --- | --- | --- |
+| 写端 | `scripts/record_ledger.py:121 tests_passed()` → `:433` `gates` 块 | `G1_tests` 三态：`True` / `False` / `None`（无测试证据） |
+| 档案 | `benchmarks/ledger/*.json` 1149 行 | 11 条 accepted：**4** 条 `True`、**7** 条 `None`、**0** 条 `False` |
+| 读端 | `scripts/check_release_state.py:141-147` | 只遍历 `("G2_accuracy","G3_performance")` |
+| 判决 | 同文件 `:232` `(not bad_gates, …)` | `G1_tests` 不参与 `ok` |
+| 后果 | `perf_index` → `cumulative` → `versions/vNNN` → dashboard `accepted` | 红套件轮次照样乘进链 |
+
+`G1_tests=None` 的 7 条全部早于 `2026-11-30T17:00:00`（recorder 开始写该标志之前），
+第一条真正带的 accepted 行是 `172002`（`2026-11-30T17:26:54+0800`）。边界按 `created_at`
+而不是 `run_id`：`run_id` 是钟形但**跨日不单调**，排序会误判。
+
+### D. 改了什么
+
+1. `scripts/check_release_state.py`：新增 `TEST_EVIDENCE_SINCE` 常量与
+   `_accepted_without_test_evidence(cycles)`（跳过非 accepted、跳过边界前的 legacy 行、
+   `gates` 非 dict 时按空处理、`is not True` 即记），在 `bad_gates` 之后调用一次，
+   并把 `(not bad_test_evidence, …)` 插进 `checks`（在 `bad_gates` 那条之后、`bad_index` 之前）。
+2. `tests/test_check_release_state_test_evidence.py`（新增 5 例）：红套件报错、缺证据报错、
+   绿通过、边界前 legacy 豁免且常量值被钉住、rejected 行忽略。
+
+### E. 验证（本机实测）
+
+- RED：新增测试在未打补丁的树上 `ImportError: cannot import name 'TEST_EVIDENCE_SINCE'`（w8 记录）。
+- GREEN：`python -m pytest tests/test_check_release_state_test_evidence.py -q` → **5 passed in 0.12s**。
+- 邻居回归：`tests/test_release_state.py tests/test_release_state_load_shape.py tests/test_prelease_check.py
+  tests/test_prelease_publish_run_tree.py` → **74 passed in 26.04s**。
+- 真实仓库：`python scripts/check_release_state.py` → `ok: true`、`problems: []`、`ledger_cycles 1149`、
+  `accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、
+  `ahead_of_main 2077`（与本轮基线逐字段相同）。
+
+### F. 本轮 8 个 lane 的判决（全部只读，提案在 `dsh_output/163707/w*/proposal.json`）
+
+| lane | 提案 | 判决 | 关键事实 |
+| --- | --- | --- | --- |
+| w1 | `163707-w1-prelease-approved-shape` | 备选（队列第 1，潜在） | 764 份 decision：451 object / 310 missing / 3 null / **0** 非对象；补丁 +11 返回可读拒绝；未打补丁与打补丁的档案重放 sha256 同为 `8914028d…`（21570 B） |
+| w2 | `163707-w2-a17-a19` | 备选（潜在） | A17 `:2111` / A19 `:2302` 的中止是「非对象上 `.get`」而非 raise；补丁 +16/−0；真实树 748 行、改动前后都是 `0 ERROR/444 WARN`、`diff -u` 0 行，71.877→71.831 s |
+| w3 | `163707-w3-d1-text-fidelity` | 备选（写端，半径大） | 纠正 w8 早期数字：2245 写目标（1096 gate + 1149 ledger）= indent=1 **919** / indent=2 **1321** / compact 5 / tab 0；**生产路径 100% no-op**（`merged == block` 早退）；强制写时 indent=2 记录约 63.6 行被触碰、其中 ~85% 是纯重排；强制写复真 2012/2245 |
+| w4 | `163707-w4-kv-pad-nan-causal` | 记录（推翻上轮结论） | 见 §I 自我更正 |
+| w5 | `163707-w5-greedy-finiteness-design` | 不进树（成本不可证） | `_greedy_argmax` 的 `nan_to_num(nan=-inf,posinf=+inf,neginf=-inf).argmax(-1)` 在 `:146` 与 **`:207`**（第三处洞，本轮才发现）；全有限 20/20 位相同；新测试 HEAD `2 failed / 2 passed` → 补丁 `4 passed`；成本见 §B |
+| w6 | `163707-w6-frozen-errata` | 记录（进队列） | v009/v010/v011 的 `README.md:8` 全部印 `8 版`，三条除 `cumulative`（2.213×/2.580×/2.837×）外逐字相同；冻结文件 sha256 未变（`3b710af2…`/`d5217a43…`/`713428fc…`）；**建议位形=新增 `versions/ERRATA.md`**（扫描面为零）；`index.json` 因两个整文件写者被否，`versions/vNNN/ERRATA.json` 因 3 条 A13 ERROR 被否。**过程违规**：w6 直接把这个文件写进了真实仓库（只读 lane 不许写），已自行删除，本轮工作树干净，未采纳该文件 |
+| w7 | `163707-w7-run-tree-sha-v2` | 备选（契约变更） | `refs_containing` **没有判决消费者**（`run_tree_claims` 排除它、A314 走 `PUBLISHED_CLAIM_FIELDS`）；历史 **3** 行带该字段、3/3 已漂移，全部是纯增长（134302 1→9、145004 1→7、154705 1→5）、`lost=[]`；`/2` = `final_head` 可达为硬判据 + 快照降为参考；回填被否 |
+| w8 | `163707-w8-accepted-row-test-evidence` | **采纳（本轮唯一变量）** | 见 C/D/E；另复核 154705 树 5/5 自洽（`PERF_TREND` `11 版`/`11 / 1149`、dashboard 1149/11/2.8371683108159402、ledger-index 1149、registry 1149 + digest 重算一致、`gates/154705` `lane_count 8`、`final_head d7781722`） |
+
+### G. 风险与明确不做的部分
+
+- **fail-closed 方向**：新规则让 `check_release_state.py` 在「合法跳过测试（`--skip-tests`）却被
+  accepted」时 `exit 1` 挡住 go-push。这正是想要的语义（``RELEASE_STANDARD`` 的 accepted 定义
+  含测试绿），但要写在这里而不是让下一轮的人当 bug 改掉。
+- **不纳入 `G5_review`**：`G6_merge=false` 是 pre-merge 语义，「accepted 行的 merge 口径」需要先
+  定义，直接要求 `true` 会误伤全部历史行。
+- **不改 `record_ledger.py` 写路径**：不给历史账本补 `G1_tests`，不重写已冻结行。
+- **不动 `TEST_EVIDENCE_SINCE` 的实现方式**（手工时间戳）：收敛为「recorder 首次写该标志的
+  `run_id + created_at` 双锚」是下一轮的事，见 §K。
+
+### H. 结论字段（与 §7.319.H 同一口径）
+
+本轮无 perf lane 可开，属发布安全轮：`decision rejected`、`kind no_gate`、`perf_index 1.0`、
+B8 **78.76 → 78.76**（未重测）、`acc -/12`、`ver -`。树动了（`+29/−0` 代码 + 5 例测试 + 本节），
+**但没有任何计时路径或阈值被触碰，所以不得声称门禁跑过**。
+
+### I. 自我更正：上一轮 §7.319.F/G5 的 NaN 结论被本轮 w4 推翻（append-only）
+
+上一轮 w7 与 §7.319 的正文把「短 prompt 下 KV pad lane 未屏蔽导致 151936/151936 全 NaN、
+greedy 静默返回 token 0」写成**真实模型缺陷**。本轮 w4 在一台干净 CPU 进程里重放：`torch.empty`
+拿到的池页在本机**是零页**，因此 **0 个非有限值，argmax 785 = solo 结果**。那个症状只在
+**池被 NaN 污染过**（同一进程里先跑过污染实验）时复现。三条结论要按这个改写：
+
+1. **(b) 屏蔽 K/V pad 行是真修**：短 token 结果与 solo 逐位相等、与「零池同批」位相同；
+2. **(a) 把池清零**只能「修」一个本机从不失败的情形，不能算修；
+3. **(c) `nan_to_num` 保留 argmax 0**，不是修。
+
+顺带记录一条**不能用**的判据：`torch.equal(mixed, solo)` 即使是正确代码也是 `False`
+（max-abs `4.101e-05` / `1.287e-05`，SDPA 归约顺序差异），可用的不变式是「池内容不变性」。
+`model_runner.py:271` 的 `torch.empty(2,28,256,32,8,128)` 在 `allocate_kv_cache` 里、只在
+`__init__` 调一次，**不在 step 循环里**。门禁对此盲（8×128 prompt）。
+**这一条只更正叙述，不改任何已发布产物**：`versions/v009–v011` 冻结不动，`PERF_TREND` 里也没有
+NaN 级别的断言。
+
+### J. 复现命令
+
+```bash
+python -m pytest tests/test_check_release_state_test_evidence.py -q          # 5 passed
+python scripts/check_release_state.py | python -c 'import json,sys;d=json.load(sys.stdin);print(d["ok"],d["problems"])'
+python -c 'from scripts.check_release_state import _accepted_without_test_evidence as f;\
+print(f([{"run_id":"999","created_at":"2026-12-03T10:00:00+0800","decision":"accepted",\
+"gates":{"G1_tests":False}}]))'
+```
+
+### K. 下一轮队列（按可达性重排，替换 §7.319.K）
+
+0. **w3 的 D1 写端保真**（`_record_indent` + `_dump_record_like`）：2245 个写目标里 1321 个
+   `indent=2`，强制写时 ~85% 是纯重排噪声；只改发布器写路径，只动「本该幂等」的那一半。
+1. **w1 的 approved 形状守卫**（`prelease_publish.py:449`，队列老第 1）：潜在，但形状一旦出现
+   就是 `AttributeError` 炸在发布中途。
+2. **w5 + w4 的 greedy/KV 有限性**：必须先立一个**可证不退化**的口径（CPU-only 下 0.66 的
+   perf_index 说明「加一次 host 同步」不行），否则不进树；两半不能同一轮落。
+3. **w6 的 `versions/ERRATA.md`**：三处 `8 版` 应为 `9/10/11 版`，零扫描面；需要一个**机器见证**
+   的数字来源（当前是推出来的），并且此后的 lane 一律**提案内带文件内容**、不许写真仓库。
+4. **w2 的 A17/A19 形状守卫**（+16/−0，树级 0 差异）。
+5. **w7 的 run-tree 契约 `/2`**（`final_head` 可达为硬判据）。
+6. **w8 的下半场**：把 `TEST_EVIDENCE_SINCE` 从手工时间戳收敛为「recorder 首写该标志的
+   `run_id + created_at` 双锚」；同一条 `checks` 循环纳入 `G5_review`（需先定义 merge 口径）。
+7. **v009–v011 的 errata 落位**随第 3 项一起做，不单独开轮。
+
+### L. 发布链与本轮实测数字
+
+| 环节 | SHA / 值 | 说明 |
+| --- | --- | --- |
+| base（prerelease） | `85df27e5f6f967e22425309340d4bad0c38660d5` | cycle 154705 的 M2 |
+| B1（代码+测试+本节 A–K） | `63d85fd19d46c520c59fd24a0c084db43b7d4292`（tree `8150a53c6cc7e5a9fe6ef7b92f15eae41397a46c`） | `+29/−0` 一行文件 + 新增 5 例测试 |
+| 全量套件（干净 B1 树上跑） | **4602 passed, 1 warning in 1107.28 s (0:18:27)**，`EXIT=0` | 日志 `/data/home/lucasbai/dsh_output/163707/pytest_full.log`；**不传 `--timeout`**、`env -u MINI_VLLM_PREFILL_THREADS`、不接 `| tail`、跑之前 `gates/163707/` 不存在 |
+| B2（门禁产物 + 账本 + 本节 L） | 见 `git log --oneline` | 5 份产物：`proposals.json`（8 filed / 8 lanes / `lane_count 8`）、`proposals_decision.json`（`approved` + 顶层 `approved_id`）、`pytest.json`、`timed_path_proof.json`、`no_gate.json` |
+| 账本行 | `benchmarks/ledger/163707.json` | `created_at 2026-12-11T17:09:10+0800`、`kind no_gate`、`decision rejected`、`perf_index 1.0`、`gates.G1_tests True`（本轮自己这一行就带测试证据） |
+| M1 / M2 | 由 `prelease_publish.py --run-id 163707` 输出并记在 `gates/163707/pytest.json:published.final_head` | 不写进本节：L 属于 B2，M1/M2 在 B2 之后才存在，写进来就得再开一次提交（append-only 的代价） |
+
+**发布后必须成立的三条**（与 §7.319.L6 同口径，留给下一轮复核）：
+(a) `python scripts/check_evidence.py --since 163707` → `ERRORS: 0`；
+(b) `python scripts/check_release_state.py` → `problems: []`，且 `ledger_cycles 1150` / `accepted 11`；
+(c) `python scripts/prelease_publish.py --check` → `changed: 无`。
+
+**本轮的一条纪律**：`gates/163707/` 必须在全量套件**跑完之后**才落树。`tests/test_check_evidence*.py`
+里的「真实归档」用例会扫 `benchmarks/results/gates/`，半成品目录会被它们扫到并让整套变红
+（§7.318.J6 踩过一次）。本轮按此顺序执行：B1 → 全量 → 落产物 → B2。
