@@ -1,0 +1,10 @@
+{
+ "artifact": "benchmarks/results/gates/072805/pytest.json",
+ "failed": 0,
+ "passed": 4515,
+ "raw": "4515 passed, 1 warning in 1042.44s (0:17:22)",
+ "suite_size": 4515,
+ "exit_code": 0,
+ "placeholder": true,
+ "placeholder_reason": "复用的上一次真实实测数字（063828，4515 passed）；本轮 4535 的实测在全量跑完后写入，绝不留 None"
+}

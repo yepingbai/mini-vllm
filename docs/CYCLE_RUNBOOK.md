@@ -24092,3 +24092,237 @@ cumulative `2.8371683108159402` = 11 个 accepted index 之积；三臂 `A24 [1,
 本轮的记录因此是**两次全量跑**：第一次（占位 `None`，4506/9，9 条全部由占位引起）、
 第二次（占位为实数，见 `pytest.json` 的最终值）。**结论：账本类工件只允许写「已经发生过的真实数字」，
 占位也不例外。**
+
+### 7.311 `--port` 不是整数就完事的：70000 记 70000 却绑 4464、65536 绑临时端口、-1 等引擎建完才报 `Errno -8` —— 一个 16 行的 argparse `type=`，以及 §7.310 复核里的两处再订正
+
+本轮仍是 **release-safety 记录**：16 条编号性能车道全部关闭，**没有开新的 perf 车道**，
+`perf_index` 不适用。本轮落地的是一个**入口参数值域缺陷**（§7.310 G 降级 2 登记、本轮授权编辑）：
+`--port` 只有裸 `type=int`，整数被原样交给 `loop.create_server()`，而 `getaddrinfo`
+把端口号**按 65536 取模**——于是日志里写的端口和进程真正绑的端口可以是两个数，
+中间没有任何一行说它们不一样。修法是给 `--port` 一个 argparse `type=`（+16/−1 行）。
+
+先说明本轮的口径：
+
+- **没有跑门禁**。B8 `78.76 tok/s` 仍是 v011 的**候选值**（`033005`），不是本轮新测；
+  `perf_index` 记 `1.0` 是 no-gate 的占位，不是测量；
+- 本轮改了 **2 个文件**（`mini_vllm/server/cli.py` +16/−1、新增 `tests/test_cli_port_argument.py` 89 行），
+  计时路径（`benchmarks/bench_gate.py`、`mini_vllm/engine/`、`mini_vllm/layers/`）**零改动**；
+- 8 条只读车道的提案全部落盘在 `/data/home/lucasbai/dsh_output/072805/<lane>/proposal.json`，
+  批准**恰好一条**（`cli-port-range-validation-20261211-072805`），其余 4 条降级、2 条被证否、1 条复核入档。
+
+#### A. 缺陷：端口号在 `getaddrinfo` 里被取模，日志写的和实绑的不是一个数
+
+`mini_vllm/server/cli.py:70` 原本是 `serve.add_argument("--port", type=int, default=8000)`，
+解析出来的整数一路进 `uvicorn.run(port=…)` → `asyncio.loop.create_server()` → `getaddrinfo(host, port)`。
+`ai_socktype` 那条路径把端口当作**字符串服务名**解析，越界的数值因此被折回 16 位。九个值实测（`port/before_after.json`）：
+
+| `--port` | 修前：日志端口 / 实绑端口 / 退出 | 修后 |
+|---|---|---|
+| `0` | 0 / 40645（OS 选的，uvicorn 另打一行）/ SIGTERM | 0 / 41133 / SIGTERM（**语义不变**） |
+| `1` | 1 / 无 / exit 3 `[Errno 13] permission denied` | 同左（**见 §H**） |
+| `8000` | 8000 / 8000 / SIGTERM | 同左 |
+| `65535` | 65535 / 65535 / SIGTERM | 同左 |
+| `65536` | **65536 / 39487** / SIGTERM | 无日志 / 无绑定 / **exit 2** |
+| `70000` | **70000 / 4464** / SIGTERM | 无日志 / 无绑定 / **exit 2** |
+| `-1` | **-1 / 无** / exit 3，`[Errno -8] Servname not supported for ai_socktype` | 无日志 / 无绑定 / **exit 2** |
+| `abc` | 无 / 无 / exit 2 | 同左（消息更具体） |
+| `8000.5` | 无 / 无 / exit 2 | 同左（消息更具体） |
+
+`70000` 那一行是**最难发现**的一种：进程正常起、正常服务、日志写 70000、`ss` 里是 4464，
+客户端连 70000 会被拒——而运维手上唯一的信息是那行日志。`-1` 那一行是最**晚**的一种：
+
+```
+INFO:     Application startup complete.
+ERROR:    [Errno -8] Servname not supported for ai_socktype
+INFO:     Waiting for application shutdown.
+```
+
+`api_server.py:258` 的 `mini-vllm API server ready (model=Qwen3-0.6B, max_model_len=40960)`
+**已经打出来了**——引擎建完、应用启动完、然后才在 socket 层死掉（修前 8.819 s，CLI 日志在 7.746 s）。
+
+#### B. 为什么「静默改端口」比「报错退出」差
+
+三条判据，都不是风格问题：
+
+1. **可观测性**：越界值下进程**永不退出**，`systemd`/`k8s` 的 `Restart` 策略永远不触发，探活如果打在
+   应用层（`/health` 在新端口上是通的）也永远不报警；
+2. **一致性**：日志、`/v1/models`、dashboard 三处都说 70000，只有内核 socket 表说 4464；
+3. **可逆性**：`--port 0` 是**合法**的（让 OS 选端口），所以「端口 0/异常」不能用手脚区分；
+   一旦允许取模，`0` 和 `65536` 在解析层就不可区分了。
+
+因此修法必须是**解析期拒绝**，不是运行期修正。`0..65535` 是唯一自洽的接受域。
+
+#### C. 修法：`_port()` 作为 argparse `type=`，`from None`
+
+```python
+def _port(value: str) -> int:
+    """argparse ``type=`` for --port: 0 is legal (ephemeral), 1..65535 is a real TCP port."""
+    try:
+        port = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(
+            f"invalid port {value!r}: expected an integer in 0..65535"
+        ) from None
+    if not 0 <= port <= 65535:
+        raise argparse.ArgumentTypeError(
+            f"port must be in 0..65535 (0 = ephemeral), got {port}"
+        )
+    return port
+```
+
+四个设计点：
+
+1. **`type=` 而不是在 `serve()` 里检查**。`serve()` 先建引擎、再 `uvicorn.run`（见 §A 的 8.8 s），
+   在 `serve()` 里检查等于「建完引擎再报错」——这正是 `-1` 修前的行为；
+2. **`from None`**。`ArgumentTypeError` 会被 argparse 捕获成 `error: …` + exit 2；
+   不加 `from None` 的话 `int()` 的 `ValueError` 会成为 `__cause__`，在 `-X dev` 或
+   `PYTHONWARNINGS` 下可能被打印成链，破坏「一行错误」的形态；
+3. **`0` 合法**。`--port 0` 是「让 OS 选端口」的标准写法，把它拒掉是**删功能**；
+4. **消息同时给值和给域**。`port must be in 0..65535 (0 = ephemeral), got 70000` —— 运维不用查文档。
+
+#### D. A/B：九个值的解析矩阵，合法值逐位不变
+
+`parse_only_{baseline,fixed}.json`（in-process，不建引擎，0.066 ms/次）：
+修前 `0/1/8000/65535/65536/70000/-1` **全部接受为 int**，只有 `abc`/`8000.5` 被拒；
+修后 `0/1/8000/65535` 接受且**值与类型不变**，`65536/70000/-1` 与 `abc/8000.5` 一起 exit 2。
+默认值仍是 `8000`（不是 `None`，也不是 `65535`）。端到端九行见 §A 表。
+
+**耗时口径**：修后非法值 exit 2 仍要 **4.66–4.83 s**，因为 `python -m mini_vllm` 先 `import mini_vllm`，
+把 torch + transformers 拉起来（`-X importtime` 累计 4.97 s，`mini_vllm` 自身 4113 ms 里 1462 ms 是 torch）。
+argparse 自身 **0.066 ms**。修前 `abc`/`8000.5` 也是 4.96–5.00 s —— 也就是说**这个 4.7 s 不是修法引入的**，
+是 import 税；修法把「要建引擎的 8.8 s」降到「不建引擎的 4.7 s」。
+
+#### E. 测试见证：20/20，且「早于模型加载」是可观测的
+
+新增 `tests/test_cli_port_argument.py`（20 条）：
+
+- 4 条合法值（`0/1/8000/65535`）解析为 `int` 且值不变；
+- 1 条 `--port 0` 的临时端口语义 + 默认值仍是 8000；
+- 4 条越界（`65536/70000/-1/-65536`）exit 2；
+- 4 条非整数（`abc/8000.5/''/8o00`）exit 2；
+- 3 条消息文本（被拒的值在 stderr、`0..65535` 在 stderr）；
+- 3 条**顺序证明**：`python -m mini_vllm serve --model /nonexistent --port 70000` 必须 exit 2、
+  stderr **无 `Traceback`**、且 stderr 里有那个值 —— 如果端口校验被挪到任何下游位置，
+  `--model /nonexistent` 会先炸出 traceback，这三条就会红；
+- 1 条 `serve --help` 仍文档化该 flag（见 §K）。
+
+CLI 相关全量（20 条新 + `test_check_evidence_readme_references.py` 20 条）**40 passed**。
+
+#### F. 三条被否掉的备选
+
+| 备选 | 结果 | 为什么不选 |
+|---|---|---|
+| 在 uvicorn 侧夹取（`port % 65536`） | 立刻绑上、日志仍写原值 | **继续撒谎**，且 `65536` 与 `0` 变得不可区分 |
+| 在 `serve()` 里检查 | exit 2 但要 **8.8 s** | 引擎已经建完，`-1` 修前的行为就是它 |
+| 只在文档里写「请勿越界」 | — | 无法执行；`--port 0` 的合法性与越界值在文档里长得一样 |
+
+#### G. 其余七条车道：两条证否、四条降级、一条复核（一轮一个变量）
+
+- **证否（w5）**：「存在一条 1.03 的单变量性能通道」——**没有**。门槛仍是
+  `perf_index = (r_b1·r_b8·r_pre)^(1/3) >= 1.03`（`scripts/run_gate.py:418`，`:117`），
+  单 case 要自扛 **r = 1.03³ = 1.092727**，即丢掉自身 **8.4858%**的毫秒数。按当前分母
+  （b1 **62.7504 ms**、b8 **101.5688 ms**、prefill **901.6267 ms**，v011/`033005`）是
+  **−5.3249 / −8.6190 / −76.5105 ms**。**最好的未烘焙单 case 比 1.0195**（b8）；
+  **最好的历史值 1.0879 是零代码 delta 的 A/A**，不是变量。**门 12** 用当前分母重算是 **1.0433**
+  （高于门槛），它今天看着「关着」只因支撑算术过期，而且要求删 12 个 op、最大一处 10.73 ms。
+  仪器侧：4 轮 MDE **1.0422**（t3 1.0382、8 轮 1.0393），每轮 sd **2.63%**；
+  此后 **767 个 no_gate 周期**。**计时路径**：`benchmarks/bench_gate.py` 的 import 只有
+  argparse/hashlib/json/math/os/statistics/subprocess/sys/time/pathlib + torch/transformers +
+  `from mini_vllm import LLMEngine, SamplingParams`，对 http/uvicorn/FastAPI/api_server/socket **零引用**，
+  上一轮的 Location 中间件连 import 期都进不了门禁。
+- **证否（w8）**：104 个只读观测（tiny Qwen3 随机权重，CPU/fp32/eager）：6 种 batch size × 50 条贪心 prompt、
+  12 种长度、preemption/capacity 压力臂、async/sync 逐 stream 一致、stop/max_tokens 边界 ——
+  **0 mismatch、0 block 泄漏、0 hang、0 错异常类型**。能叫出名字的异常都已被现有测试/commit 关掉。
+  残余未探：`tensor_parallel_size>1`、flash-attn/CUDA graph、跨 chunk 的多字节 UTF-8。
+- **降级 1（w1，下轮首选）**：路由级 404/405 回 `{"detail":…}`。Starlette 路由抛**基类**
+  `starlette.exceptions.HTTPException`，而 envelope 处理器注册在 **`fastapi.exceptions.HTTPException`（子类）**
+  —— 永不命中；FastAPI `applications.py:1029` 又给基类 key 预置了 detail 形状的默认处理器。
+  40 请求矩阵里 body 形状变 **23**、不变 **17**，状态码与 `Content-Type` **零改动**；
+  三种框架级形状 22 B/31 B/19 B → 64 B/73 B/61 B。**只删子类 key 不够**；两个 key 都删会落到
+  `text/plain` 兜底（`Allow` 仍在）；正解是**覆盖基类 key 并透传 `exc.headers`**。9 条新测试 5 条在未修版本上失败。
+- **降级 2（w3）**：`RuntimeError("failed to initialize the engine")` 把真原因吞进 `__cause__`。
+  `async_engine.py:65` 一行 f-string 把 `_init_error` 插进消息，仍 `from`、仍 `RuntimeError`；
+  4 例（不存在模型 / `--dtype int8` / `--max-model-len -5` / `--num-kvcache-blocks 1`）exit 码、stderr 行数
+  （41/47/41/41）、3 个 traceback block、1 个 chain 标记、2 处 `ValueError` **全不变**，只有末行变具体。
+  兄弟路径审计：包内**没有**第二个 init 包装器；`api_server.py:116` 是流式错误路径，独立变量。
+- **降级 3（w4）**：`qwen3.py:110` 的 `getattr(config,"rope_theta",1000000)` 是**死字面量**
+  （transformers 5.17.0 的 Qwen3 配置**没有**顶层 `rope_theta`，28 层 28 次都查到 False），
+  而 `:54-55` 又从 `config.rope_scaling` 救回 base，两边凑出 1000000，**恰好正确**。
+  位精确：`cos_sin_cache` sha256 `03fab4be…`、输出 sha256 `09f2f05b…`、sum `196.0491485595703` 前后一致。
+  唯一真实后果是**换一个 canonical-only 的 checkpoint 会静默用错 base**（规范 500000 会被读成 1e6）——
+  潜在脆弱性，不是活 bug。
+- **降级 4（w6）**：两处**独立**静默。`cli.py:64` 的 `--log-level` 裸字符串 → `bogus` 过 argparse、
+  把引擎建完（7.98 s）才在 `uvicorn/config.py:420 configure_logging()` 抛 `KeyError: 'bogus'`（exit 1）；
+  修法是 `choices`（14 条测试，含与 `uvicorn.config.LOG_LEVELS` 的漂移守卫）。
+  `config.py:77-81` 的 clamp 静默改写请求值 —— **订正 §7.310**：不是「无任何日志」，
+  `api_server.py:258` 有一行 INFO 报**生效值**，缺的是**请求值**，且 `--log-level warning` 及以上该行 0 字节。
+  clamp 本身是对的（RoPE 表只建 `max_position_embeddings` 项，越界即 IndexError）。两个面 = 两个变量。
+- **复核（w7）**：独立复核 §7.310 的 7 条主张与 §J 的 9 处订正，结论 **MIXED** —— 5 条确认、
+  1 条计数不可复现、1 条过度概括（且自身两处写错），另报 4 处新缺陷，见 §J。**本轮决策不依赖它**：
+  批准变量由 w2 的九行 bind 表与本分支 20 条测试独立支撑。
+
+#### H. 诚实边界
+
+- 这是**解析期值域**修复：不改默认值、不改绑定行为、不改计时路径、**不产生**任何性能主张；
+- **`--port 1` 仍然失败**（非 root 下 `[Errno 13] permission denied`，exit 3）。1–1023 是特权端口，
+  这个 guard **不是权限 guard**；它只保证「解析出来的整数是一个可能的 TCP 端口」。
+  把 1–1023 也拒掉是另一个决定（会挡住 root/`CAP_NET_BIND_SERVICE` 的合法用法），本轮不做；
+- `--port 0` 的日志仍是 `0`（uvicorn 另打一行真实端口）—— 这是有意保留的，不是漏改；
+- 端口校验**只在 `serve` 子命令**上；`generate` 没有 `--port`，本轮的 20 条测试里有一条把这种不对称记为现状；
+- 本轮**没有**碰 `main`，`check_evidence` 与 `prelease_publish --check` 在发布序列里各跑一次（见账本）。
+
+#### I. 探针与数据
+
+- `/data/home/lucasbai/dsh_output/072805/port/`：`before_after.json`（九行端到端）、
+  `port_probe_{baseline,fixed}.json`、`parse_only_{baseline,fixed}.json`（in-process 解析矩阵）、
+  `floor.json`（`-X importtime` 的 4.97 s 及 top 模块）、`logs/{baseline,fixed}/serve_port_*.log`（九份原始日志）；
+- `/data/home/lucasbai/dsh_output/072805/{envelope,cause,rope,config,lane,hunt,audit}/proposal.json`：
+  其余七条车道的完整数据（`envelope/` 四个 probe 臂、`cause/logs/` 四例失败 stderr、
+  `rope/hashes*.json` 三次哈希、`config/` 8 行 clamp 表 + 5 行 log-level 表、
+  `lane/gate_inventory.json` 88 行门禁清单、`hunt/` 8 个探针、`audit/` 5 个独立探针）。
+
+#### J. §7.310 与其账本的七处订正（w7 逐条复核 bfbc2ee9）
+
+w7 用独立探针（不复用 §7.310 的脚本）复核上一轮，**核心行为与数字全部复现**，但有七处需要订正：
+
+1. **§7.310 K 的「首跑 4506 passed / 9 failed」计数与分布不可复现**。把 `pytest.json` 的 `passed`
+   置 `None` 后，那两个文件给出 **7 failed / 59 passed**（`test_check_evidence_ledger.py` 6 条、
+   `test_check_evidence_scan_scope.py` 1 条）。**原因判断是对的**（`E1-pytest-int` 报
+   `pytest.passed=None is not an int`，而这两组用例断言「真实档案应当 PASS」），
+   错的是「9 条」和「4506」这两个数。4515 的复跑 w7 没做（时间），所以那一半仍属**未复核**。
+2. **§J 第 6 条引错了节号，且结论不完整**。原文写「§7.308 的 F6」，实为 **§7.309** 的 F 行 6。
+   内容也漏了一半：`(4,1)` 配 **2** 个 token 会**静默**返回 `(4,2,2,128)`（不只 4 个 token 报错）。
+3. **§J 第 7 条同样引错节号，且「仅当 `#True` == token 数时才静默」是错的**。`#True == 1` 也静默广播：
+   `#True` 为 1 和 4 时静默，0/2/3/5 时 `RuntimeError`，长度不对时 `IndexError`；
+   int32/int64 **过得了 dtype 检查**、随后在 broadcast 处失败；float 直接 `IndexError`。
+4. **§J 第 9 条的计时小数只是换了一个单次运行数**（`814.87/856.19/1097.99/1.2824/673.86/437.13` 有产物支撑，
+   但与原值一样是单次），**「不是常数」的定性结论成立、小数不成立**这一点应显式写出。
+5. **§7.310 的 `changed_files` 只列 9 条，而发布提交实改 18 条**（漏的正是 9 个重生成产物：
+   `GATE_REGISTRY.md`、`PERF_TREND.md`、`gate_registry.json`、`index.json`、`dashboard.json`、
+   `index.html`、`ledger-index.json`、`live-cycles-data.js`、`live.html`、`figs/perf_trend.svg`），
+   **正是 §J 第 3 条刚学到的错**。本轮的做法是把两个集合**分列**：
+   `changed_files`（作者手写）+ `regenerated_artifacts_by_publish`（发布重写），并在 `changed_files_rule`
+   里写明理由；发布后再按 `git diff --name-only` 回填实际集合。
+6. **runbook 写测试文件「108 行」，实际 92 行**。行数是可数的，这类数字应当 `wc -l` 取。
+7. **§7.310 的 `proposals_decision.json` 三个计数之和是 9，而 `filed` 是 8**（`deferred 5 + refuted 2 +
+   recorded 1 + approved 1`）。本轮按 `proposals.json` 逐条对账：`1 + 4 + 2 + 1 = 8`，并把等式写进 `note_extra`。
+8. **§D 的百分号编码行与档案矛盾**：档案里 `%2e` 走的是 `/v1/models/.`（12 次 404 被藏起来了），
+   不是文中所写的 `a%20b`；`%20` 那一对本身是对的。
+
+这八条**不改历史段落**（§7.310 是账本，保留原样），订正记在这里。
+第 1、5、7 条是同一类：**计数与集合必须对着产物数，不能对着叙述数**；
+第 2、3 条是同一类：**引节号要 `grep`，不要凭上下文**。
+
+#### K. 本轮的流程教训：`--help` 在子命令上，`pytest.json` 的占位仍必须是实数
+
+**（1）`serve --help` 不是 `--help`。** 新测试的第一版里我写了
+`assert "--port" in build_parser().format_help()`，当场 **1 failed / 19 passed** ——
+`--port` 是 `serve` 子解析器的参数，根解析器的 help 只列出子命令名。改成
+`parse_args(["serve","--help"])` 捕获 `SystemExit(0)` + `capsys` 之后 20/20。
+教训：**测试断言的「文档可见性」要断在 flag 真正挂着的那个 parser 上**；否则这条测试既不能证明
+flag 存在，也会在别人重排 help 时给出假红。
+
+**（2）`pytest.json` 的占位继续用实数。** §7.310 K 的教训本轮直接复用：占位写**上一次真实全量跑的
+4515**，而不是 `None`；全量跑完（4535 passed）再改写 `pytest.json` 与 `no_gate.json` 的 `test_suite`。
+`check_evidence.py` 的 `E1-pytest-int` 与 9 条读档案的测试都要求 `passed` 是 `int`，
+而它们**跑在发布之前**，所以占位不是形式问题，是顺序问题。
