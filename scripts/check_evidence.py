@@ -18332,6 +18332,210 @@ def check_gate_base_sha(rep, paths, gbs_counts=None):
         gbs_counts[1] += 1
 
 
+# A314: the commit-id fields a gate record may use for "the tree this gate ran
+# on".  ``base_sha`` is A309's (the tree the candidate was measured against) and
+# ``tree``/``sha`` are git tree objects, abbreviations and prose, so neither is
+# in this list -- see _gate_run_tree_claims.
+_A314_CLAIM_FIELDS = ("head", "run_head", "final_head")
+_A314_PUBLISHED_FIELDS = ("head", "run_head", "final_head", "data_commit", "published_commit")
+_A314_SHA = re.compile(r"[0-9a-fA-F]{7,40}")
+
+
+def _gate_run_tree_claims(repo):
+    """Yield (path, field, sha, has_publish_block) for every commit a gate record names.
+
+    The whitelist is the whole scope of A314.  ``head``, ``run_head`` and
+    ``final_head`` are the three names the archive has used for "the tree this
+    gate ran on"; inside ``published`` the same three plus the two commits that
+    carried the result into the published tree.  ``base_sha`` is excluded
+    because A309 already owns it and it names the tree the candidate was
+    *measured against*, not the one that ran; ``tree`` and ``sha`` are excluded
+    because they hold git tree objects, abbreviated ids and prose (``060005``'s
+    ``tree`` is the sentence "branch ... @ 9423c8e"), so a commit-id check would
+    report artifacts that never made a commit claim.
+    """
+    gates = os.path.join(repo, "benchmarks", "results", "gates")
+    if not os.path.isdir(gates):
+        return
+    for name in sorted(os.listdir(gates)):
+        path = os.path.join(gates, name, "pytest.json")
+        if not os.path.isfile(path):
+            continue
+        try:
+            with open(path, encoding="utf-8") as handle:
+                row = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        published = row.get("published")
+        has_block = isinstance(published, dict)
+        sites = []
+        for field in _A314_CLAIM_FIELDS:
+            sha = row.get(field)
+            if isinstance(sha, str) and sha.strip():
+                sites.append((field, sha.strip()))
+        if has_block:
+            for field in _A314_PUBLISHED_FIELDS:
+                sha = published.get(field)
+                if isinstance(sha, str) and sha.strip():
+                    sites.append(("published." + field, sha.strip()))
+        for field, sha in sites:
+            yield path, field, sha, has_block
+
+
+def _commit_objects(repo, shas):
+    """Map each sha that names a commit to its full object name (abbreviations resolved).
+
+    One ``git cat-file --batch-check`` answers for every id: an abbreviation
+    comes back full, a name no object holds comes back ``missing``, and a tree
+    object does not peel to a commit, so the three cases the arm must separate
+    are separated by the authority the field cites.
+    """
+    wanted = sorted({sha for sha in shas if sha})
+    resolved = {}
+    if not wanted:
+        return resolved
+    stdin = "".join(sha + "^{commit}\n" for sha in wanted)
+    try:
+        done = subprocess.run(["git", "-C", repo, "cat-file", "--batch-check=%(objectname)"],
+                              input=stdin, capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.SubprocessError):
+        return resolved
+    if done.returncode != 0:
+        return resolved
+    for sha, line in zip(wanted, done.stdout.splitlines()):
+        name = line.strip()
+        if _A314_SHA.fullmatch(name) and len(name) == 40:
+            resolved[sha] = name
+    return resolved
+
+
+def _unreached_commits(repo, shas):
+    """The full shas no ref reaches, or ``None`` when git cannot answer at all.
+
+    "Reached" is the question ``git rev-list --all`` answers: a commit a reader
+    can still check out by branch, remote-tracking branch or tag counts, and one
+    that survives only in the object database does not.  An unreadable
+    repository answers ``None`` -- the arm then reports nothing rather than
+    guessing, the same degradation A309 takes.
+    """
+    unreached = set()
+    for sha in sorted({sha for sha in shas if sha}):
+        try:
+            done = subprocess.run(["git", "-C", repo, "for-each-ref", "--contains", sha,
+                                   "--format=%(refname)"],
+                                  capture_output=True, text=True, timeout=300)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if done.returncode != 0:
+            return None
+        if not done.stdout.strip():
+            unreached.add(sha)
+    return unreached
+
+
+def check_gate_run_tree_sha(rep, paths, rtsha_counts=None):
+    """A314: the commit a gate record says it ran on must be reachable from a ref.
+
+    ``pytest.json`` is where a cycle writes down which tree produced its test
+    result, and the archive's provenance story rests on that one commit id:
+    nothing followed it.  A309 asks the same question about ``base_sha`` (the
+    tree the candidate was *measured against*) and only asks whether the object
+    still exists, so a commit amended out of every branch passes it.  The
+    failure is on disk twice: ``gates/105523`` names ``6c852764`` as ``head``,
+    ``run_head`` and ``final_head`` while stating in the same file that this is
+    the published tree with no orphan sha, and no ref reaches it; ``gates/101251``
+    names ``1c18e240`` the same way.  Both objects still exist, so the weak
+    question answers yes and the one a reader actually asks -- can I check this
+    tree out? -- answers nothing.
+
+    Severity follows what the record claims.  A record carrying a ``published``
+    block asserts publish-time provenance, i.e. that a reader can walk from the
+    published tree back to the run, so an unanchored commit there is an ERROR:
+    the block is machine-shaped, the archive is immutable, and the write side
+    (``scripts/prelease_publish.py``) now stamps that block from ``HEAD`` and
+    refuses to publish a record whose claims it cannot anchor.  A record with
+    only the hand-written run-time fields predates that contract -- nothing
+    mechanical produced them and nothing could have kept them true across the
+    amend/merge that follows a gate -- so it is a WARN naming the same sha:
+    visible on every run, never silently green, and never a hard failure for
+    history that cannot be rewritten.  Enrollment is by that block, not by cycle
+    id or schema generation: both known-bad records carry ``cycle`` (so the
+    schema-era gate covers them) and both sort below GEN2 (so the id gate would
+    exempt them), and neither key says whether a machine or a human wrote the
+    field.
+
+    Honest limit: reachability is not proof that the tree ran the tests.  A
+    record can name a perfectly reachable commit that never ran pytest, and this
+    arm cannot see the difference; what it removes is the strictly weaker state
+    where the named tree cannot be checked out at all.
+
+    ``rtsha_counts`` is [record(s) naming a commit, claim(s) read, claim(s)
+    anchored to a ref, claim(s) unanchored and held to ERROR, claim(s)
+    unanchored and advisory, claim(s) this arm could not classify].
+    """
+    rtsha_counts = rtsha_counts if rtsha_counts is not None else []
+    rtsha_counts[:] = [0, 0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None:
+        return
+    repo = os.path.dirname(os.path.dirname(root))
+    claims = list(_gate_run_tree_claims(repo))
+    if not claims:
+        return
+    rtsha_counts[0] = len({path for path, _field, _sha, _block in claims})
+    shaped = [(path, field, sha, block) for path, field, sha, block in claims
+              if _A314_SHA.fullmatch(sha)]
+    rtsha_counts[1] = len(shaped)
+    rtsha_counts[5] = len(claims) - len(shaped)
+    resolved = _commit_objects(repo, [sha for _path, _field, sha, _block in shaped])
+    unreached = _unreached_commits(repo, set(resolved.values()))
+    if unreached is None:
+        rtsha_counts[5] += len(shaped)
+        return
+    groups = {}
+    for path, field, sha, block in shaped:
+        exists = sha in resolved
+        name = resolved[sha] if exists else sha
+        group = groups.setdefault((path, name), {"fields": [], "block": block, "exists": exists})
+        if field not in group["fields"]:
+            group["fields"].append(field)
+        if exists and name not in unreached:
+            rtsha_counts[2] += 1
+            continue
+        if block:
+            rtsha_counts[3] += 1
+        else:
+            rtsha_counts[4] += 1
+    for (path, name), group in sorted(groups.items()):
+        if group["exists"] and name not in unreached:
+            continue
+        fields = ", ".join(sorted(group["fields"]))
+        cycle = os.path.basename(os.path.dirname(path))
+        where = ("%s names %s in %s as the tree this gate ran on" % (os.path.basename(path), name, fields))
+        if group["exists"]:
+            state = ("the object still exists but no ref reaches it: `git rev-list --all` cannot "
+                     "walk to it, so the commit survives only in the object database and a reader "
+                     "who follows the field to the tree behind the counts gets a commit that was "
+                     "amended or rebased away")
+        else:
+            state = ("no commit object in this repository has that name: the field parses as a "
+                     "commit id and nothing under refs/ or in the object database answers to it")
+        if group["block"]:
+            add(rep, cycle, "ERROR", "A314-run-tree-sha",
+                where + ", and " + state + " -- while the published block beside it is exactly "
+                "the claim that a reader can walk from the published tree back to the run",
+                path, "")
+            continue
+        add(rep, cycle, "WARN", "A314-run-tree-sha",
+            where + ", but " + state + ". Advisory because this record predates the publish-head "
+            "contract (it carries no `published` block, so no machine wrote or re-checked the "
+            "field); scripts/prelease_publish.py now stamps that block from HEAD and refuses to "
+            "publish a record whose claims it cannot anchor",
+            path, "")
+
+
 _A308_SKIP = ("results", "figs", "__pycache__", ".git", "versions", "node_modules")
 
 
@@ -28774,7 +28978,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         fen_counts=None, fpv_counts=None,
         fua_counts=None,
         feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None,
-        rxc_counts=None, mdt_counts=None, gbs_counts=None, dci_counts=None,
+        rxc_counts=None, mdt_counts=None, gbs_counts=None, rtsha_counts=None, dci_counts=None,
         lbs_counts=None, ccc_counts=None,
         lbp_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
@@ -29399,6 +29603,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_regex_literal(rep, paths, rxc_counts)
     check_markdown_table(rep, paths, mdt_counts)
     check_gate_base_sha(rep, paths, gbs_counts)
+    check_gate_run_tree_sha(rep, paths, rtsha_counts)
     check_doc_cycle_id(rep, paths, dci_counts)
     check_ledger_branch_stamp(rep, paths, lbs_counts)
     check_commit_cycle_citation(rep, paths, ccc_counts)
@@ -29619,6 +29824,7 @@ def main(argv=None):
     rxc_counts = []
     mdt_counts = []
     gbs_counts = []
+    rtsha_counts = []
     dci_counts = []
     lbs_counts = []
     ccc_counts = []
@@ -30032,6 +30238,7 @@ def main(argv=None):
         rxc_counts=rxc_counts,
         mdt_counts=mdt_counts,
         gbs_counts=gbs_counts,
+        rtsha_counts=rtsha_counts,
         dci_counts=dci_counts,
         lbs_counts=lbs_counts,
         ccc_counts=ccc_counts,
@@ -30746,6 +30953,10 @@ def main(argv=None):
           f"{mdt_counts[2]} whose cell count differs from the header")
     print(f"gate-base-sha: {gbs_counts[0]} artifact(s) read, {gbs_counts[1]} base_sha(s) the repo "
           f"holds, {gbs_counts[2]} it does not")
+    print(f"run-tree-sha: {rtsha_counts[0]} record(s) naming a run-tree commit, "
+          f"{rtsha_counts[1]} claim(s) read, {rtsha_counts[2]} anchored to a ref, "
+          f"{rtsha_counts[3]} unanchored (ERROR), {rtsha_counts[4]} unanchored (advisory), "
+          f"{rtsha_counts[5]} not classifiable")
     print(f"doc-cycle-id: {dci_counts[0]} document(s) read, {dci_counts[1]} cycle id citation(s), "
           f"{dci_counts[2]} nothing holds")
     print(f"ledger-branch-stamp: {lbs_counts[0]} row(s) read, {lbs_counts[1]} cycle "
