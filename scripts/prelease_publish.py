@@ -1396,14 +1396,38 @@ def main() -> int:
         say(f"! ledger 行被改写（应为只追加）：{path}")
 
     # 6) summary ---------------------------------------------------------- #
+    # The summary is the one place that decides whether the catalogue can be
+    # summarised at all, so it says so in one line instead of dying on it.  A
+    # top-level value that parses but is not an object used to raise
+    # AttributeError ('list' object has no attribute 'get') out of an
+    # ``except json.JSONDecodeError``, and an unreadable file raised
+    # PermissionError from read_text() -- both after steps 1-5, before
+    # ``--commit``, and with no file named.  ``latest`` stays unknown: the
+    # vNNN/manifest.json snapshots are what the boards read, and a damaged
+    # catalogue cannot change them.
     latest = None
     if VERSIONS.exists():
         index = VERSIONS / "index.json"
         if index.exists():
+            parsed = False
             try:
-                latest = json.loads(index.read_text()).get("latest")
+                catalogue = json.loads(index.read_text())
+                parsed = True
+            except OSError as exc:
+                say(
+                    f"! versions/index.json cannot be read ({type(exc).__name__}): the catalogue "
+                    "it lists cannot be summarised; the snapshots on disk are unaffected"
+                )
             except json.JSONDecodeError:
-                latest = None
+                pass
+            if parsed:
+                if isinstance(catalogue, dict):
+                    latest = catalogue.get("latest")
+                else:
+                    say(
+                        f"! versions/index.json is not a JSON object (got {type(catalogue).__name__}): "
+                        "the catalogue it lists cannot be summarised; the snapshots on disk are unaffected"
+                    )
     files = [
         "benchmarks/results/dashboard/index.html",
         "benchmarks/results/dashboard/dashboard.json",

@@ -66,8 +66,15 @@ def collect_seed(versions_dir: Path = VERSIONS) -> dict:
     if index_path.exists():
         try:
             index = json.loads(index_path.read_text())
-        except json.JSONDecodeError:
+        except (OSError, json.JSONDecodeError):
             index = {"versions": []}
+        else:
+            # Same fallback as an unparseable catalogue: the seed is embedded,
+            # so a value the page cannot map over would be frozen into
+            # live.html.  ``make_dashboard.load_versions`` and
+            # ``version_snapshot._load_index`` treat a non-object the same way.
+            if not isinstance(index, dict):
+                index = {"versions": []}
     manifests: dict[str, dict] = {}
     for path in sorted(versions_dir.glob("*/manifest.json")):
         # Same predicate as ``make_dashboard.load_versions``: the glob decides
