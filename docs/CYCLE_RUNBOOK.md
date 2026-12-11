@@ -24777,3 +24777,223 @@ w8 的独立复核（`/data/home/lucasbai/dsh_output/092332/audit/proposal.json`
 | `:2619`（§7.87 区） | 「8 版」字面量 | 未变，仍是 w3 的降级项（第三次重提） |
 | `:7857-7865` | 两个方向的 `max_num_batched_tokens` 改写「都不写日志」 | 对**正数**钳位仍然准确；0 与负数是 w6 的另一件事，尚未合入 |
 
+
+### 7.314 同一个 token id，两个端点两个状态码：`/v1/detokenize` 把客户端笔误报成 500 或一个空串，以及 §7.313 的六处订正
+
+本轮批准的唯一变量是 w7：`mini_vllm/server/api_server.py` 的 `/v1/detokenize` 在调用
+`tokenizer.decode` **之前**复用 prompt 路径已有的两个函数做词表边界校验（+19 行，0 删除，单文件）。
+没有打开任何性能通道，账本行是 `no_gate` / `rejected`。
+
+#### A. 缺陷（8 行探针矩阵，tiny WordLevel tokenizer，vocab 128）
+
+| # | 请求 | 修前 | 修后 |
+|---|---|---|---|
+| 1 | `POST /v1/detokenize {"tokens": [-1]}` | **500** `{"error":{"message":"internal server error","type":"server_error"}}` | **400** `{"message":"token id -1 is outside the model vocabulary [0, 128)","type":"invalid_request_error"}` |
+| 2 | `{"tokens": [4294967296]}` | **500** 同上 | **400** `token id 4294967296 is outside ...` |
+| 3 | `{"tokens": [9999]}`（表/词表间隙） | **200** `{"text":""}` —— 静默空解码 | **400** `token id 9999 is outside ...` |
+| 4 | `{"tokens": [3, 4]}`（控制：合法） | 200 `{"text":"w3 w4"}` | 200 `{"text":"w3 w4"}`（逐字节不变） |
+| 5 | `{"tokens": []}`（控制：空表） | 200 `{"text":""}` | 200 `{"text":""}`（不变） |
+| 6 | `POST /v1/completions {"prompt": [-1]}`（契约参照） | 400 `prompt token id -1 is outside the model vocabulary [0, 128)` | 同一 400（未改） |
+| 7 | 连续 500 之后的 `GET /health` | 200 `{"status":"ok",...}` | 200（进程存活，不是崩溃） |
+| 8 | 被拒请求之后的 `{"tokens":[3,4]}` | 200 `w3 w4` | 200 `w3 w4`（无引擎污染） |
+
+一个客户端笔误，三种不同结局：`-1` 与 `2**32` 被报成 **服务器自己的错**（5xx），
+`9999` 被报成 **成功**（200 + 空串）。而同一个 `-1` 在 `/v1/completions` 上是如假包换的 400。
+
+#### B. 为什么「500」和「200 空串」是同一件事
+
+`tokenizer.decode` 不校验输入，它只转换：
+
+1. `-1` / `> 2**32-1`：C 侧做整型转换，抛 `OverflowError('out of range integral type conversion
+   attempted')`。`api_server.py` 的通用异常 handler 只把 `ValueError` 归为 4xx，
+   `OverflowError` 落进兜底分支 → `500 server_error`。
+2. `9999`：在 embedding 表的范围里、但不在 tokenizer 的命名范围里，`decode` 不报错，
+   直接返回 `""`。调用方拿到 `{"text": ""}`，无法区分「这段 id 就是空」和「你给的 id 不存在」。
+
+两者都是**调用方的输入问题**，却分别被归给了服务器和「成功」。本仓库的归属规则写在 §I
+（`tests/test_api_server_error_envelope.py` 钉住 4xx=客户端 / 5xx=我们），
+`/v1/completions` 也早就按这条规则拒同样的 id —— 缺的只是 `/v1/detokenize` 没做。
+`101251/w7/proposal.json` 的 `probe_matrix` 是这张表的原始记录。
+
+#### C. 修法（`mini_vllm/server/api_server.py`，+19/−0）
+
+复用的是 completions 路径**已经在用**的两个模块级函数，不新增任何机制：
+
+- `_model_vocab_size(engine)`（`api_server.py:66`）：从 `config.vocab_size` / tokenizer 取可信上界，
+  取不到返回 `None`；
+- `_first_invalid_token_id(tokens, vocab_size)`（`:90`）：返回第一个越界 id，全合法返回 `None`。
+
+```python
+    @app.post("/v1/detokenize")
+    async def detokenize(body: DetokenizeRequest):
+        # ``tokenizer.decode`` is not a validator: a negative or >2**32 id
+        # raises a bare ``OverflowError`` from the C tokenizer, and an id in the
+        # table/tokenizer gap silently decodes to ''.  Both are client mistakes,
+        # so apply the same vocabulary bound the prompt path already enforces
+        # instead of letting the first one surface as an untyped 500.
+        if body.tokens:
+            vocab_size = _model_vocab_size(engine)
+            if vocab_size is None:
+                return error_response(
+                    500,
+                    "cannot validate token ids: the model vocabulary size is unavailable",
+                    type_="server_error",
+                )
+            bad_id = _first_invalid_token_id(body.tokens, vocab_size)
+            if bad_id is not None:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"token id {bad_id} is outside the model vocabulary [0, {vocab_size})",
+                )
+        return {"text": tokenizer.decode(body.tokens, skip_special_tokens=body.skip_special_tokens)}
+```
+
+三个刻意的取舍：
+
+1. **空表不校验**（`if body.tokens`）。空表是合法的「什么都不解码」，`decode([])` 本来就是 `""`；
+   为它去解析词表只会让一个纯离线调用依赖模型配置。
+2. **词表上界取不到时 fail-closed 返回 500**，与 prompt 路径同一姿态：宁可拒绝，
+   也不猜一个边界然后把合法 id 拒掉。
+3. **只加校验，不改 decode 参数**：`skip_special_tokens` 的行为一字未动，
+   所以合法输入（第 4、5、8 行）逐字节不变。
+
+#### D. 测试：5 条，未修树上 4 红
+
+`tests/test_api_server_detokenize_bounds.py`：
+
+| 测试 | 未修树 | 为什么 |
+|---|---|---|
+| `test_out_of_vocabulary_id_is_a_typed_client_error[-1]` | **FAIL** | 500，不是 400 |
+| `test_out_of_vocabulary_id_is_a_typed_client_error[4294967296]` | **FAIL** | 500，不是 400 |
+| `test_out_of_vocabulary_id_is_a_typed_client_error[9999]` | **FAIL** | 200 空串，不是 400 |
+| `test_completions_agrees_with_detokenize_on_the_same_id` | **FAIL** | 两个端点的状态码/错误类型不一致 |
+| `test_valid_ids_and_the_empty_list_still_decode` | pass | 控制组：合法 id 与空表的既有行为 |
+
+实测（`env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q`）：
+
+- 未修树（`git checkout -- mini_vllm/server/api_server.py`，测试文件保留）：`4 failed, 1 passed`；
+- 修后：`5 passed`；
+- 相邻回归：`tests/test_api_server.py` + `tests/test_api_server_error_envelope.py` + 新文件 → `45 passed`。
+
+#### E. 为什么批准 w7，而不是另外六条 ready 和审计的第一顺位
+
+本轮 8 条车道全部到位：1 条 approved、6 条 deferred、1 条 recorded（审计）。
+六条 deferred 全部是 ready、验证完整、可立即合并的补丁：
+
+| 车道 | 变量 | 规模 | 为什么本轮让位 |
+|---|---|---|---|
+| w1 | `check_ledger_accuracy` 的准入发现改报 A16（A273「一个 id 一个函数」） | 2 文件 +38/−24 | 只改告警归属，`ERRORS` 仍是 0，不影响任何拒绝/放行 |
+| w2 | `max_model_len` 被静默钳位时发 WARNING（第三次重提） | +17/−1 | 纯诊断，stdout 逐字节不变 |
+| w3 | PERF_TREND 的「8 版」改为由账本派生（第三次重提） | 4 文件 +20/−6 | 只影响生成物文字，不影响机制 |
+| w4 | A243 打开 `timed_path_proof` 见证 | +29 | 证据工具硬化；现存 124 份 witness 里只有 2 份带交集、且都是空集，本轮补上不产生新发现 |
+| w5 | 非正 `max_num_batched_tokens` 拒绝而非静默改写 | +9 | 只影响非法输入，默认路径不变 |
+| w8 | `check_release_state.py` 校验 `--ref` 树里的 `versions/vNNN` bundle | 脚本 +20 | 发布校验硬化，只在部分发布时发声 |
+
+批准 w7 的理由只有一条，但是决定性的：**它是唯一一个打中用户可见契约违反的车道**。
+其余六条改的是「作者侧看到什么」或「工具在异常输入上是否发声」；
+w7 改的是「HTTP 调用方拿到什么」。5xx 的语义是「服务器自己坏了」——
+把一个 token id 笔误报成 500，会让调用方去重试、去扩容、去查日志，而正确的反应是改请求。
+
+**下一轮第一顺位是审计的 new_defect #1，不是这六条中的任何一条。** 上一轮（§7.313）自己引入的
+`scripts/record_ledger.py` 缺陷被 w6 复现并被本轮 TL 复验：
+
+```python
+approved = (decision.get("approved") or {}).get("id")     # {"approved": "lane-a"} → AttributeError
+```
+
+`A17`（`check_evidence.py:2112-2114`）用 `isinstance(decision.get("approved"), dict)` 守住这个形状，
+写入侧没有守。它在安全性质上是 **fail-closed**（不写坏行、不误放行），只是报错形态是 traceback
+而不是文档承诺的 `refusing to record`，所以本轮让位给 w7；修法是把那一行换成同样的 isinstance 守卫
+（非 dict 视作「没有 `approved.id`」，即跳过绑定）+ 一条 `{"approved": "lane-a"}` 用例，约 3 行。
+
+#### F. §7.313 的六处订正（w6 独立复核，本轮全部复验）
+
+w6 对 §7.313 的 14 条声明逐条复核：11 条 verified、2 条真但过窄、**1 条 false**。
+§7.313 原文不改，订正记在这里：
+
+1. **（false）§7.313.E 把拒绝集的方向写反了。** 原文说 writer 的拒绝集是
+   `prelease_publish` 的「真超集」；实际是**真子集**——prelease 还会拒 legacy 前缀行
+   （真实行 `151003`）和 `proposals_decision.json` 存在但不可读的行（`:436-442`），
+   这两种 writer 都放行。正确表述：**writer == A17 的集合；prelease 的集合严格更大。**
+2. **§7.313.B 的行号错。** 修前 `def main()` 在 `:315`，两道既有校验在 `:332-335`（citation）
+   与 `:336-338`（accuracy）；原文的 `:368-375` 是 G1 的 accepted 拒绝块，`:383`
+   （`entry['proposal_id']`）是那句话里唯一正确的修前行号。本轮已按 `61aa8df3:scripts/record_ledger.py`
+   逐行核对。
+3. **§7.313.C 的「跳过条件已一起镜像」不完整。** `approved` 是 truthy 非 dict 时写入侧**不**跳过，
+   而是抛 `AttributeError`（§7.314.E）。A17 的同名跳过是实现的，writer 的不是。
+4. **§7.313.I#5 自己的指针又错一节。** 它声称本轮（092332）的 `note_extra` 已把五处订正对齐到
+   §7.313.J（教训）/§7.313.I（订正）；实际 `gates/092332/proposals_decision.json` 的 `note_extra`
+   结尾写的是「已记入 runbook §7.313.J（§7.312 原文不改）」，而订正正文在 §7.313.**I**。
+   即「订正指针错误」这件事本身又重演了一次。
+5. **§7.313.D 的 `3438 passed in 1028.99s` 与 `2.45 s`/`0.14 s` 没有产物支撑。**
+   `gates/092332/` 只记录了全量 `4548 / 1092.22s`，没有任何文件记录那个 3438 测试的超集或单文件耗时。
+   这类数字要么标「自报」，要么附运行输出——本轮把这条规则同样用在自己身上（§7.314.G）。
+6. **不可读裁决文件的归属要分清。** A17 对不可读文件也是**静默跳过**，真正拒绝它的是
+   `prelease_publish.py:436-442`；所以「writer 收敛到 A17 的沉默、prelease 更严」才是准确说法，
+   §7.313.B/C 里「那是 A10 与 A17 的地盘」把责任给了不该给的一方。
+
+w6 另外记下两项不属本轮变量的观察（不改）：092332 的 `pytest.json`/`test_suite_note` 把全量运行的
+中途 HEAD 写成「发布 HEAD（`64db8eae`）」，而 `64db8eae` 是已被 `3303ca1d` 取代的旧 merge；
+以及 A17 自己的 `check_ledger_approval` 对**顶层**非 dict 的裁决文件没有 isinstance 守卫
+（既有不对称，writer 会跳过、A17 会崩）。
+
+#### G. 诚实边界
+
+1. **没有跑性能门禁，也没有跑 12 条 golden。** 16 条编号性能车道全部关闭；
+   `perf_index=1.0`、`b8_tok_s=78.76` 都是沿用 v011 的已发布中位数，不是本轮实测。
+2. **计时路径零改动，但改动确实在 `mini_vllm/` 下。** `bench_gate.py` 的 sha256 与 092332 相同
+   （`662ccd3e…6523`），全文不含 `server` 字样；`mini_vllm/__init__.py` 只 import
+   config / engine.async_engine / engine.llm_engine / llm / sampling_params，不 import server。
+   所以 `mini_vllm/server/api_server.py` 不在 LLMEngine 的 import 闭包里 —— 这是「不可达」，
+   不是「没改源码」。
+3. **只探了 tiny WordLevel tokenizer（vocab 128）。** 真实 Qwen3-0.6B 的 151669 上界
+   与 267 个表/词表间隙 id 来自本 runbook，没有在真实 tokenizer 上重测。
+4. **只走 Starlette `TestClient`。** uvicorn/H11 在 500 之后是否保持 keep-alive、
+   客户端是否会复用同一条连接重试，没有探；多 worker 部署下各 worker 各自算边界也没有探。
+5. **未检查仓库内是否有人故意用越界 id 当哨兵调用 `/v1/detokenize`**（`benchmarks/`、`scripts/`）。
+   本轮只确认现有 45 条 server 测试全绿。
+6. **同族的其它 500 仍在，且刻意不在本轮。** `ChatMessage.text()` 收到非字符串 part、
+   `/v1/tokenize` 与两个生成端点的孤立代理项（`"\ud800"`）都能打出 500；它们是真的，
+   但同时修就会变成「两个变量」。
+7. **全量测试在本轮实测，不是自报。** `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q`
+   （不传 `--timeout`）→ **4553 passed, 1 warning in 1096.26s (0:18:16)**，exit 0；
+   相对上一轮 4548 增加的 5 条全部来自新测试文件。跑前跑后 HEAD 都是 `1c18e240`、工作树干净，
+   没有 092332 那种「全量跑到一半工作树被推进」的边界问题。原始记录在
+   `benchmarks/results/gates/101251/pytest.json`。
+
+#### H. 探针与复现
+
+原始探针在 `/data/home/lucasbai/dsh_output/101251/w7/`：
+
+| 文件 | 作用 |
+|---|---|
+| `probe_real_engine.py` | 真引擎 + TestClient 的 8 行矩阵（§7.314.A 的表） |
+| `probe1.py`…`probe7.py` | 逐条定位：OverflowError 来源、9999 的空解码、envelope 形状 |
+| `probe_stream_disconnect.py` | 同一类 5xx 在流式端点的表现（未纳入本轮） |
+| `detokenize_bounds.diff` | 19 行补丁本体（`git apply --check` 在 `3303ca1d` 上干净） |
+| `repo/tests/test_api_server_detokenize_bounds.py` | 5 条测试的原始文件 |
+
+#### I. 三条教训
+
+1. **「不报错」不等于「成功」。** 这轮缺陷的两个面之所以是同一件事，是因为它们都没有
+   经过判断：一个把异常漏给兜底 handler，一个把不存在的 id 解成空串。**一个从不失败的
+   转换函数，通常只是把失败推迟给了读结果的人。**
+2. **契约一致性要用同一个输入去撞两个端点。** `/v1/completions` 早就拒 `-1` 了；
+   如果早有人拿同一个 id 同时打两个端点，这个不一致在第一天就会暴露。
+   写测试时应该优先写「两个入口对同一输入给同一答案」，而不是各写一遍单点断言。
+3. **fail-closed 的缺陷仍然要排在队里，但不能插队。** `AttributeError` 没写出坏行，
+   安全性质成立；它坏的是可读性和「文档承诺的拒绝形态」。当一条 ready 的用户可见契约修复
+   和一条 fail-closed 的自伤回归同时在队列里，先修前者，再把后者钉成下一轮第一顺位——
+   **插队的标准是「谁会因此看到错误的结果」，不是「谁让我自己难看」。**
+
+#### J. 已过期但本轮不动的行
+
+删除 0 行，所以下面这些旧描述仍然指向已经变化的代码或已经过时的语义：
+
+| 位置 | 现在说的 | 实际 |
+|---|---|---|
+| `api_server.py:391` 附近（本轮 guard 之前） | 「detokenize 直接把 body.tokens 交给 tokenizer.decode」 | 现在先过词表边界；`:391` 之后的 `return` 行号整体 +19 |
+| §7.313.K 的表 | `record_ledger.py` 的行号偏移（+35 函数 / +3 调用） | 仍然准确；但该表第 1 行的「写入侧现在也绑 proposals_decision.json」需要补一句：绑定时 `approved` 非 dict 会抛 AttributeError（下一轮修） |
+| §7.313.E | writer 拒绝集是 prelease 的「真超集」 | 反了，见 §7.314.F#1 |
+| `:2619`（§7.87 区）「8 版」 | 冻结字面量 | 未变，仍是 w3 的降级项（第三次重提） |
+| `:7857-7865` | 两个方向的 `max_num_batched_tokens` 改写「都不写日志」 | 对正数钳位仍准确；0/负数是 w5 的降级项，尚未合入 |
