@@ -264,12 +264,16 @@ class IncrementalDetokenizer:
                 text = text[:common]
         if self.stop:
             # A request that finished for another reason (length, max_model_len)
-            # before reaching ``min_tokens`` keeps the legacy truncation: the
-            # window can never be satisfied, and the client should still not see
-            # text past the stop string.
+            # before reaching ``min_tokens`` cannot satisfy the window, so a stop
+            # string inside it is still a boundary.
+            # The cut is only legal while it removes text the caller has not seen
+            # yet.  ``update`` holds back at most ``len(stop) - 1`` characters,
+            # so the stop's first character was delivered; cutting behind
+            # ``self.emitted`` would hand the client a delta stream longer than
+            # the final text and relabel a ``length``/``abort`` as ``"stop"``.
             floor = self._floor(text, token_ids) if len(token_ids) >= self.min_tokens else 0
             index = self._first_stop(text, floor)
-            if index >= 0:
+            if index >= 0 and index >= len(self.emitted):
                 text = text[:index]
                 self.finished_by_stop = True
         self._frozen = True
