@@ -29026,3 +29026,62 @@ B1 时点实测（`git rev-list --count main..HEAD`，00:10 采样）：**2130**
 7. **`Attention` 面板零拷贝契约测试** —— 纯护栏，无 correctness 主张。
 8. **runbook 引用的 `ERRATA.md` 不存在（清 A110 的唯一途径）** —— 要么补这个文件，要么
    把 runbook 里那处引用改成实际存在的文档；`8→9/10/11` 那条按 §J 实测已作废。
+
+### L. 落地记录（M1/M2 与发布后复验）
+
+**L1. 发布链表**（数字全部来自本轮命令输出，不引他人日志）。
+
+| 提交 | sha | 内容 |
+| --- | --- | --- |
+| B1 | `66b95d9e16cc6adf5f6b94057cd34a64b49db6aa`（23:51:59） | 3 文件：`mini_vllm/layers/attention.py`（+29/−9）、`tests/test_attention_ragged_decode.py`（+2/−2，spy 加 `scale=`）、`tests/test_attention_scale_forwarding.py`（新，+133） |
+| B2 | `4b908ebf9321551e8b11f4121e72097b347de09b`（00:14:41） | 7 文件：§7.330 A–K（+202）、`gates/234634/` 五份产物（+374）、`benchmarks/ledger/234634.json`（+49） |
+| M1 | `d0aa1a27c001ef76c6bd6e6724677447b77c8af5`（00:14:47） | `git merge --no-ff`，10 文件 = B1 ∪ B2；M1 的 tree 就是 `gates/234634/pytest.json:published.final_head` 记的那棵 |
+| M2 | `66745bcf3fdd1c2bad2df9f4089bdaf540741603`（00:14:55） | `prelease_publish.py --run-id 234634` 重生成的 9 份产物（registry / 三张 md / svg / dashboard 五件套），`changed: M×9` |
+| M3 | 本节（`docs/CYCLE_RUNBOOK.md` 追加 L 段） | 只改文档，不碰产物 |
+
+推送：`git push origin prerelease`（`1c2d3ac8..66745bcf`）+ `git branch -f bench-dev-improved-234634-agent1 HEAD`
++ `git push -f origin bench-dev-improved-234634-agent1`（新分支）。推送后 `git fetch` 复核：
+`HEAD == origin/prerelease == 66745bcf3fdd1c2bad2df9f4089bdaf540741603`，不一致 0 处。
+
+**L2. 登记表读数**（`prelease_publish.py --run-id 234634` 的输出）：
+`cycles 1160 · accepted 11 · measured 1109 · 累计 2.837×`；本轮行 `#1160 rejected · perf_index 1.0000`。
+第 1160 行是本轮，`measured` 从 1108 涨到 1109 不是「多了测量」——`no_gate` 行按契约
+`perf_index=1.0` 参与计数但**没有门禁读数**，所以 B8 那一栏仍是 v011 的 78.76 tok/s。
+
+**L3. 发布后必须成立的三条（本轮全部成立，逐条给命令与退出码）**。
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| 证据一致性 | `python scripts/check_evidence.py --since 234634` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 451` / `RESULT: PASS`，`EXIT=0` |
+| 发布态 | `python scripts/check_release_state.py` | `"problems": []`、`"ahead_of_main": 2133`，`EXIT=0` |
+| 产物最新 | `python scripts/prelease_publish.py --check` | `changed: 无（产物已是最新）`，`EXIT=0` |
+
+`ahead_of_main 2133` = 上一轮 M3 的 2129 + 本轮 4 个提交（B1/B2/M1/M2）。`main` 仍是
+`882232ae84d92749c9360b637e74bab96829bd32`，本轮 0 次触碰。
+
+**L4. 发布前 vs 发布后的差异，逐字记录。** 落树产物但**尚未跑发布器**时，
+`check_evidence.py --since 234634` 是 `ERRORS: 13 (0 new)`——13 条全部是「派生视图落后于账本」：
+`dashboard` 的 A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37（账本多了一行、dashboard/index.html/
+ledger-index.json/live-cycles-data.js 还是 1159 行）与 `gate_registry` 的 A44/A45（registry 缺
+run 234634）。跑 `prelease_publish.py --run-id 234634` 后这 13 条全部归零，**没有一条是真缺陷**。
+WARNINGS 也从 **455 → 451**（少掉的 4 条是 registry/dashboard 投影前的临时不一致告警）。
+
+第一次落产物时还出现过 `ERRORS: 14`：多出的那条是 A10，原因是我把产物写在了
+`dsh_output/234634/gate_staged/`（暂存区），忘了 `cp -n` 到 `benchmarks/results/gates/234634/`，
+于是账本行引用的 `gate_artifact` 在树里不存在。**这是操作顺序问题，不是产物内容问题**：
+`cp` 之后立刻回到 13 条。§7.318.J6 的纪律（先跑完全量再落树）没被违反——暂存目录一直在
+`dsh_output/` 下，全量套件跑的时候树是干净的。
+
+**L5. 本轮自己踩的两个坑（下一轮别再踩）。**
+
+1. `scripts/record_ledger.py` 的 `_write_entry` 只写行文件，**不重建 `gate_registry.json`**；
+   registry/dashboard 是 `prelease_publish.py` 第 2 步的产物。所以「账本行写完 → 立刻跑
+   `check_evidence`」必然看到 A44/A45 两条 ERROR，这是预期态，不是要手改 registry。
+2. 手写台账行的脚本里，`filed_clocks` 的每个值就是 `"HH:MM:SS"` 字符串（不是带 `filed_at`
+   的对象）。第一版按对象取下标，直接 `TypeError: string indices must be integers`；改成
+   兼容两种形态后一次通过。**手写行脚本要先 dump 一遍暂存产物再取值**，别照抄上一轮的字段形状。
+
+**L6. 留给下一轮复核的三条**（与 §7.329.L4 同口径）：
+(a) `check_evidence.py --since 234634` 仍是 `ERRORS: 0`；
+(b) `check_release_state.py` 仍是 `problems: []`；
+(c) `prelease_publish.py --check` 仍是 `changed: 无`。
