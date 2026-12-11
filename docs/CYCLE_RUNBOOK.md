@@ -26538,7 +26538,7 @@ PY
    `tests/test_gate_tooling.py:118-125` 那个「accepted fixture 在门槛以下」的旧 fixture。
 1. **r2 的 approved 形状守卫**（`prelease_publish.py:449`）：潜在，但一旦出现就是发布中途炸。
 2. **r3 的 A17/A19 顶层形状守卫**（+15/−0）：把「整次扫描中止」降级为一条 WARN；同族还有
-   `check_dir:214/224/227`、A20、A36、A112、A21、`load_baseline` 未守卫，可同轮一起收。
+   `scripts/check_evidence.py:214/224/227`、A20、A36、A112、A21、`load_baseline` 未守卫，可同轮一起收。
 3. **r7 的 greedy 有限性**：补丁已证「更快」（0.87–0.91×），但需要**自带不可退化口径**
    （同一进程内交替 A/B + 全有限位相同的 oracle），且必须与 KV pad lane 的 NaN 分开落。
 4. **r6 的 `versions/ERRATA.md`**：机器见证内容已具备（重放 `_chain_versions` + 精确 cumulative 乘积），
@@ -26591,3 +26591,156 @@ missing ['test_suite']` —— 上一轮（`163707`/`154705`）的同类记录�
 `pytest.json:published` 并把 dashboard 的 `git.head_sha` 指到修正提交），所以本轮
 `prerelease` 上是 `M2 → 记录修正 → M2'` 三层，而不是两层。没有 amend、没有改写已发布的历史，
 `versions/` 仍是 v011（不新增版本号）。
+
+## §7.322 cycle 181235 — 上一轮的保真测试根本没测本仓：测试的主体与期望都必须来自被测树（发布安全轮）
+
+### A. 一句话
+
+`tests/test_prelease_text_fidelity.py` 是 §7.321 为「发布器写端保真」落的唯一守卫，但它有四个硬事实：
+① 被测模块是从 **`/tmp/probe171344/patched/prelease_publish.py` 这个副本**里 import 的（`PATCHED`），
+本仓 `scripts/prelease_publish.py` 从未被执行；② `REPO = Path("/home/lucasbai/code/mini-vllm")` 是硬编码
+绝对路径；③ 档案基数被钉成 `assert exact == 2244`，而 `171344` 自己一落树就把它变成 **2246** →
+**HEAD（`65a1e88b`）上这个文件本来就是红的**（`1 failed, 5 passed`，`AssertionError: 2246 == 2244`）；
+④ 一旦 `/tmp/probe171344` 不在，整个文件在 collect 阶段就 error（`"run build_patch.py first"`）。
+TL 用一次**真实回归**证明它是假绿：把 §7.321 修好的写端改回 `json.dumps(record, indent=1)`，旧文件
+仍是 `1 failed, 5 passed`（唯一失败还是那条基数钉子），**5 条行为测试 0 反应**；同一棵树上改好的文件
+是 `5 failed, 1 passed`。本轮只改这一个测试文件（`+71/−64`）：主体 = 被测树的 `scripts/prelease_publish.py`
+（`spec_from_file_location`），期望 = 被测树档案的**下界**与实测集合，临时目录一律用 pytest `tmp_path`。
+
+### B. 为什么这一轮做它（而不是别的那几条）
+
+1. **它让「绿」失去意义**：这是本仓唯一一处断言「打戳只动 `published` 成员」的地方，而它断言的
+   是 `/tmp` 里的一份拷贝。同一轮里 `w6` 最初的判断是「这条红与我的命题无关」，TL 在真树上复现后才
+   定性：**红是真的，绿是假的**——两个方向都坏。
+2. **HEAD 是红的**：全量套件 4608 例里含着这一条红，任何「测试全绿」的陈述都不成立，`G1_tests`
+   这条判决口径也拿不到可信输入。修它不是为了好看，是为了让下一轮的门槛回到「可判」。
+3. **修法只有一种是对的**：把 `2244` 改成 `2246` 会让下一轮再红一次（每轮 +2 条记录），把
+   `/tmp` 副本复制进仓库则等于给被测代码配一份影子副本——两者都会把「守卫」变成「维护负担」。
+   正确解是让**基数成为下界**（只增不减的档案）、让**手改集合成为显式集合**（新增手改文件应当报错，
+   由人决定是否纳入）。
+
+反例也写清楚：本轮 `w7`（accepted 行 `G1_tests` 锚点换成归档 stamp）已独立复核过，`w5`（冻结 README
+的 `8 版` 用 append-only `ERRATA.md` 更正）机器见证也已具备，两者都是**纯新增/纯口径**改动，扫描面小；
+而「唯一守卫是假绿 + HEAD 红」是每轮都在付的利息，优先。
+
+### C. 缺陷链（主体 / 期望 / 路径 / 后果）
+
+| 环节 | 位置（`65a1e88b` 的旧文件） | 事实 |
+| --- | --- | --- |
+| 主体 | `:26 PATCHED = Path("/tmp/probe171344/patched/prelease_publish.py")` → `spec_from_file_location` | 被测的是副本；本仓 `scripts/prelease_publish.py` 在本文件里**一次都没被打开** |
+| 期望 | `:108 assert exact == 2244` | 精确等值；`171344` 落树自身 +2 → 2246，红 |
+| 路径 | `:25 REPO = Path("/home/lucasbai/code/mini-vllm")`；`:27 PROBE = Path("/tmp/probe171344/test_gates")` | 换机器/换 cwd 即失效；缺 `/tmp` 时 collect error |
+| 临时目录 | 直接写 `/tmp/probe171344/...` | 并发跑两次会互相踩；与 `tmp_path` 无关 |
+| 后果 | 全量套件 | `1 failed, 5 passed`（红在基数）；即使把基数改对，5 条行为测试对真实回归 **0 反应** |
+
+### D. 改了什么（`tests/test_prelease_text_fidelity.py`，`+71/−64`，单文件）
+
+1. `REPO = Path(__file__).resolve().parents[1]`，`SUBJECT = REPO / "scripts" / "prelease_publish.py"`；
+   `load_subject()` 用 `importlib.util.spec_from_file_location` 载入**被测树自己的**模块，并**先注册
+   `sys.modules[spec.name]`**（`@dataclass` 解析注解要经过 `sys.modules`，不注册会 `AttributeError`）。
+2. `ARCHIVE_FLOOR = 2249`（`65a1e88b` 的枚举数）替代精确等值，注释写清三条纪律：正常周期只增不减、
+   真删记录的提交才可以下调、**永远不要为了让红变绿去刷新它**。
+3. `MIXED_LAYOUT = {"121236","123320","235932"}`：这三个手改记录任何 `json.dumps` 风格都不复真，
+   是**显式**例外集合；第 4 个手改文件出现时测试会红，由人决定是否纳入（而不是靠 `endswith` 猜）。
+4. `stage(tmp_path, run_id)`：把档案里的记录**拷进 `tmp_path`** 再打戳，断言写回的是这份拷贝；
+   全部 6 例只读 `REPO`，不写仓库一个字节，也不碰 `/tmp` 固定路径。
+5. 6 例的行为断言与 §7.321 一致（`indent=2` 不重排 / 无结尾换行保留 / `\uXXXX` 风格保留 /
+   手写 `new_tests` 单行保留 / 二次打戳逐字节 no-op / 单行 compact 不被展开），但现在是**对真模块**。
+
+### E. 验证（本机实测，全部在 `bench-dev-improved-181235-agent1` = `65a1e88b` + 本轮补丁上）
+
+- GREEN：`python -m pytest -q tests/test_prelease_text_fidelity.py` → **6 passed in 3.25 s**；
+  从 `/tmp` 作为 cwd 再跑一遍 → **6 passed in 1.27 s**（可移植性当面验证）。
+- 无绝对路径：`grep -n '/tmp\|/home/lucasbai' tests/test_prelease_text_fidelity.py` 只命中 docstring
+  里的一句说明，无路径常量。
+- **RED 对照（TL 亲做，`git checkout --` 还原）**：把 `scripts/prelease_publish.py:853` 的
+  `path.write_text(render_stamped(...))` 改回 `path.write_text(json.dumps(record, indent=1, ensure_ascii=False))`
+  → 新文件 **5 failed, 1 passed**（1 条 `record_style().dumps` 不经过写点，理应仍绿）。
+- **假绿对照（同一变异、旧文件）**：`git show 65a1e88b:tests/test_prelease_text_fidelity.py` 跑在同一棵
+  变异树上 → **1 failed, 5 passed**，失败集合与**未变异时完全相同**（都是那条 `2244`）：
+  5 条行为测试对真实回归 0 反应。证据 `/data/home/lucasbai/dsh_output/181235/tl/mutation_proof.txt`。
+- 档案基数：`gates/*/pytest.json` **1098** + `ledger/*.json` **1151** = **2249** 枚举，**2246** 逐字节复真，
+  余 3 条即 `MIXED_LAYOUT`。
+
+### F. 本轮 8 个 lane 的判决（全部只读；提案在 `dsh_output/181235/w*/proposal.json`）
+
+| lane | 提案 | 判决 | 关键事实 |
+| --- | --- | --- | --- |
+| w1 | 未落盘 | 未采纳（截止 B1 提交时点未落盘） | 只读车道在 18:15 后未再写文件；TL 于 18:41 催收后仍未落盘。本轮判决不依赖它，B2 若落盘再补记 |
+| w2 | `181235-w2-approved-shape` | 备选（队列第 1） | `scripts/prelease_publish.py:450` 仍是全文件唯一无守卫读（行号因 §7.321 落地由 449 → 450）；766 份 decision 普查：`approved` 为 dict **453** / missing **310** / null **3** / 非对象 **0**；崩溃发生在任何写之前；真实命中 1 例（`082002-r2`）已在 `37ecbe54` 被修，无半途发布 |
+| w3 | 未落盘 | 未采纳（截止 B1 提交时点未落盘） | 目录自始至终为空；TL 于 18:41 催收后仍未落盘。B2 若落盘再补记 |
+| w4 | 未落盘 | 未采纳（截止 B1 提交时点未落盘） | 该车道在 `/tmp` 独立副本上跑了全量套件（18:40 日志已 1.1 MB），TL 于 18:41 要求先收口 proposal 后仍未落盘；不阻塞本轮 |
+| w5 | `181235-w5-frozen-errata` | 记录（队列第 4） | 生成器侧的 `CHAIN_NOTE` 已在 `c9ffb07e` 修好；残留的 `8 版` 只在**冻结**的 v009/v010/v011 里（正确值 9/10/11），冻结提交 `7c7b4ccf`/`0e02b0d7`/`4ca43ffe`；改法 = 新增 `versions/ERRATA.md`（append-only，冻结文件一字不动） |
+| w6 | `181235-w6b-test-source-of-truth` | **采纳（本轮唯一变量）** | 见 A/C/D/E：主体、期望、临时目录三处都指向被测树；旧文件在真实回归上假绿（5/5 无反应）且 HEAD 红 |
+| w7 | `181235-w7-test-evidence-anchor` | 备选（队列第 6） | TL 独立复核：`git log -S 'G1_tests' -- scripts/record_ledger.py` 只有 `d6471881` + `0594af4a`；`0594af4a:scripts/record_ledger.py:45` 起就写 `"G1_tests": None`；7 条 null accepted 行的 `gates/<id>/` 目录 **7/7 不存在** → 根因是「没有归档证据」而非「recorder 还不会写」，与 §7.321.I.4 一致；补丁 = 3 文件，验证器输出逐字节相同 |
+| w8 | `181235-w8-whole-file-writers` | 记录（负结果） | 17 个整文件写者里 **16** 个是纯生成物（可逐字节重生成）；重生成 6 份产物**逐字节相同**；`versions/vNNN/README.md` 的 M 提交 **0** → 队列第 7 项可关闭 |
+
+### G. 风险与明确不做的部分
+
+- **下界不是等值**：`ARCHIVE_FLOOR = 2249` 只保证「枚举没塌、记录没被删到 2249 以下」；档案**变大**
+  不再报错（这是有意的——每轮 +2 条是常态）。真正的守卫是 `exact + len(failed) == len(files)`
+  与 `failed == MIXED_LAYOUT` 两条：任何一条记录风格不复真、又不是三份手改件，就红。
+- **手改集合是硬编码**：第 4 个手改记录会让测试红，需要人加一行。这是**信号**不是缺陷；
+  但在 CI 上表现为「上一个周期刚红过」，写在这里以免被当成回归。
+- **不动发布器、不动档案、不动账本**：本轮零生产代码改动；`scripts/prelease_publish.py` 一个字节不改
+  （`git diff --stat` 只有那一个测试文件），所以 `--check` 的 `changed: 无` 不受影响。
+- **不回填历史**：`§7.321` 里基于 `/tmp` 副本做的 RED 结论不回收、不重写；本轮 §I 以 append-only
+  方式更正它的适用范围。
+- **本轮没有 perf lane 可开**（16 条全关），不跑门禁、不产 `gate.json`；B8 数字沿用基线。
+
+### H. 本轮判决字段（写进账本/看板的口径）
+
+`decision = rejected`（无 perf 变量、无门禁）、`kind = no_gate`、`perf_index = 1.0`、
+`B8 78.76 → 78.76 tok/s`、`acc -/12`、`ver = -`（不新增 vNNN），代码/文档照常进树。
+与 §7.319/§7.320/§7.321 同口径：「rejected」= 没有性能结论，不是代码没落地。
+
+### I. 对 §7.321 的两处更正（append-only，不回改）
+
+1. §7.321.D/E 写「新增 6 例」「RED：未打补丁时 6 例中一条失败」——那 6 例里 **4 例的被测模块是
+   `/tmp/probe171344/patched/` 下的副本**，RED 也是在**副本**上做的。对**本仓**而言，这 4 例在
+   `171344` 落地后从未证明过任何事（§E 的变异实验：0 反应）。
+2. §7.321.E 的「GREEN：22 passed」包含了同一个副本模块；「22」这个数字本身可复现，但它**不构成**
+   「本仓写端被这 4 例守住」的证据。本轮之后，这条守卫才第一次真正指向 `scripts/prelease_publish.py`。
+
+### J. 复现命令（只读/可还原，均在 repo 根）
+
+```bash
+python -m pytest -q -p no:cacheprovider tests/test_prelease_text_fidelity.py      # 6 passed
+grep -n '/tmp\|/home/lucasbai' tests/test_prelease_text_fidelity.py                # 只剩 docstring
+python - <<'PY'   # 档案基数：1098 + 1151 = 2249 枚举，2246 复真，3 条手改
+import glob, json, pathlib, sys
+sys.path.insert(0, 'scripts'); import prelease_publish as pp
+files = sorted(glob.glob('benchmarks/results/gates/*/pytest.json')) + sorted(glob.glob('benchmarks/ledger/*.json'))
+exact, mixed = 0, []
+for p in files:
+    raw = pathlib.Path(p).read_text()
+    got = pp.record_style(raw).dumps(json.loads(raw))
+    if got == raw: exact += 1
+    else: mixed.append(p)
+print(len(files), exact, mixed)
+PY
+# 假绿对照（会改一个字节，务必用 checkout 还原）
+sed -i 's|path.write_text(render_stamped(raw, record, merged), encoding="utf-8")|path.write_text(json.dumps(record, indent=1, ensure_ascii=False), encoding="utf-8")|' scripts/prelease_publish.py
+python -m pytest -q tests/test_prelease_text_fidelity.py        # 5 failed, 1 passed
+git checkout -- scripts/prelease_publish.py
+```
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.321.K）
+
+0. **`accepted_cycle` 复核发布门槛**（`perf_index < GATE → False`）：后果最重、今天 0/11 命中、
+   补丁几行，且要顺带修 `tests/test_gate_tooling.py:118-125` 那个「accepted fixture 在门槛以下」的旧 fixture。
+1. **`approved` 形状守卫**（`scripts/prelease_publish.py:450`）：潜在，一旦出现就是发布中途炸。
+2. **A17/A19 顶层形状守卫**：把「整次扫描中止」降级为一条 WARN；同族还有 `scripts/check_evidence.py:214/224/227`、
+   A20/A36/A112/A21、`load_baseline` 未守卫。
+3. **greedy 有限性**：补丁已证更快（0.87–0.91×），但需要自带不可退化口径（同进程交替 A/B +
+   全有限位相同的 oracle），且必须与 KV pad lane 的 NaN 分开落。
+4. **`versions/ERRATA.md`**：机器见证已具备，落文件时把「冻结 sha + `ls-tree` 前缀行数」写进文件本身。
+5. **run-tree `/2`**：只改常量与注释，等第 0/1 项之后再落。
+6. **`TEST_EVIDENCE_SINCE` 双锚**：实测 0 FP / 0 FN（其余 5 个设计分别有 7 FP / 1 FN / 可逃逸）。
+7. **仓库里其他测试的绝对路径**：本轮 `w6` 普查到 `/tmp/` 出现在 **18 个文件 30 行**、
+   `/home/lucasbai` 出现在 **8 个文件 15 行**（`tests/test_kv_mirror_budget.py:146` 有 env 覆盖 +
+   仓内相对回退，是唯一一条已带兜底的）。这是**同一类**假绿/不可移植风险的下一个面。
+
+### L. 落地记录与发布链（B1 之后写，数字都是本轮 TL 自己跑出来的）
+
+（本轮 B2 时填写，见下一条提交。）
