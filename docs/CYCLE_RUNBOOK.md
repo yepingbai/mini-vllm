@@ -29056,7 +29056,7 @@ B1 时点实测（`git rev-list --count main..HEAD`，00:10 采样）：**2130**
 | 发布态 | `python scripts/check_release_state.py` | `"problems": []`、`"ahead_of_main": 2133`，`EXIT=0` |
 | 产物最新 | `python scripts/prelease_publish.py --check` | `changed: 无（产物已是最新）`，`EXIT=0` |
 
-`ahead_of_main 2133` = 上一轮 M3 的 2129 + 本轮 4 个提交（B1/B2/M1/M2）。`main` 仍是
+`ahead_of_main 2133` = 上一轮 M3 的 2129 + 本轮 4 个提交（B1/B2/M1/M2）。M3（本节）本身也是一个提交，所以**M3 推送后**再跑同一命令得到的是 `ahead_of_main: 2134`，差的就是这一条文档提交；三条检查在 M3 之后仍是 `ERRORS: 0` / `problems: []` / `changed: 无`。`main` 仍是
 `882232ae84d92749c9360b637e74bab96829bd32`，本轮 0 次触碰。
 
 **L4. 发布前 vs 发布后的差异，逐字记录。** 落树产物但**尚未跑发布器**时，
