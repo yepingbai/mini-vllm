@@ -1,0 +1,11 @@
+{
+ "schema_version": 1,
+ "cycle": "105523",
+ "passed": 4553,
+ "failed": 0,
+ "skipped": 0,
+ "raw": "4553 passed, 1 warning in 1096.26s (0:18:16)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q  （不传 --timeout；该 pytest 不支持，传了会 exit 4）",
+ "head": "PLACEHOLDER",
+ "note": "占位：数值 4553/1096.26s 是上一轮（101251）的**实测值**，绝不留 None。本轮全量尚未跑完，跑完后本文件与 no_gate.test_suite 一起回填并 amend。"
+}

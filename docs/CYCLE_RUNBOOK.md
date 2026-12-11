@@ -24997,3 +24997,214 @@ w6 另外记下两项不属本轮变量的观察（不改）：092332 的 `pytes
 | §7.313.E | writer 拒绝集是 prelease 的「真超集」 | 反了，见 §7.314.F#1 |
 | `:2619`（§7.87 区）「8 版」 | 冻结字面量 | 未变，仍是 w3 的降级项（第三次重提） |
 | `:7857-7865` | 两个方向的 `max_num_batched_tokens` 改写「都不写日志」 | 对正数钳位仍准确；0/负数是 w5 的降级项，尚未合入 |
+
+### 7.315 写端与读端必须同意：`approved` 是一个字符串时账本工具 traceback 退出，而 A17 静默跳过同一份文件，以及 §7.314 的五处订正
+
+本轮仍是 **release-safety 记录**：16 条编号性能车道全部关闭，**没有开新的 perf 车道**，
+`perf_index` 记 `1.0` 是 no-gate 的占位而不是测量，B8 `78.76 tok/s` 沿用 v011 候选值
+（`033005`），12 条 golden **没有跑**。
+
+本轮落地的是 §7.314.E 亲手登记为「下一轮第一顺位」的那一条——**不是新点子，是既定队列**：
+`scripts/record_ledger.py::proposal_approval_mismatch()`（092332 为「台账行的 `--proposal-id`
+必须与裁决文件里真正被批准的 id 一致」这条绑定规则新增的函数）只守卫了 decision 的**顶层**形状
+（`:300-301` 的 `if not isinstance(decision, dict): return None`），却把嵌套的
+`approved` 当成一定有 `id` 的对象来读：
+
+```python
+approved = (decision.get("approved") or {}).get("id")      # :302，守卫之前
+```
+
+一份 `benchmarks/results/gates/<run_id>/proposals_decision.json` 只要写成
+`{"approved": "lane-a"}`（或 list、或数字），这一行就是
+`AttributeError: 'str' object has no attribute 'get'`，**在写任何台账行之前**抛出去，
+进程以 traceback 退出 1。而工具其余部分对坏输入一律是**受控的** `SystemExit`（带一句人话），
+所以这不是「拒绝了」，是「崩了」——两者的区别在于：前者告诉你规则，后者只告诉你栈。
+
+更关键的一点：**同一个文件，读取端早就会处理**。`check_evidence.py` 的
+`check_ledger_approval`（A17，`:2111-2113`）对**逐字相同**的一行读做了守卫：
+
+```python
+approved = (decision.get("approved") or {}).get("id") \
+    if isinstance(decision.get("approved"), dict) else None
+```
+
+于是同一份 decision 文件在 A17 眼里是「无名可指 → 不做绑定声明 → 跳过」，
+在写入端眼里是「崩」。**写端与读端对同一份文件给出两个判断**，而写端喂的正是读端。
+
+#### A. 探针矩阵：一个形状一个结局
+
+在 `ce59dc4c` 的纯净树上，用 `monkeypatch` 把 `GATES`/`LEDGER` 指向 tmp 树，逐个形状跑
+`record_ledger.py` 的绑定检查（探针 `.../w1/probes/approved_shape_probe.py`）：
+
+| `approved` 的写法 | 未修（`:302` 无守卫） | 修后 | 应该是什么 |
+|---|---|---|---|
+| `{"id": "lane-a"}`（档案中唯一实际出现过的形状） | 正常比较 | 正常比较（逐字不变） | 一致 → 写行 |
+| `{"id": "other"}` | `SystemExit` + 人话拒绝，不落行 | 同（逐字不变） | 不一致 → 拒绝 |
+| `"lane-a"` | **AttributeError traceback，exit 1** | 不做绑定声明，行按既有规则写入 | 没有 id 可指 |
+| `["lane-a"]` | **AttributeError traceback，exit 1** | 同上 | 同上 |
+| `7` | **AttributeError traceback，exit 1** | 同上 | 同上 |
+| 顶层不是 dict（`["lane-a"]` 整个文件） | `:300-301` 已 `return None` → 写行 | 同 | 无裁决可读 |
+| 文件不存在 | `:295-299` 已 `return None` → 写行 | 同 | 无裁决可读 |
+
+四行「不变」是这条守卫的边界：**只有嵌套的 `approved` 类型放开了，其余每一个拒绝路径都逐字保留**。
+
+#### B. 为什么这是「一件事」而不是三件事
+
+str / list / int 三种形状看起来是三条缺陷，实际是**同一个未守卫的读**：
+`(x or {}).get("id")` 只在 `x` 是 dict（或假值）时才安全，而调用点假设了它一定是 dict。
+一条 `isinstance` 就把三种形状一起收掉，所以本轮是**一条参数化测试 / 一个变量**，
+不是三条变量。这一点必须说清楚，否则下一轮会有人把它们当成三件事重排一遍优先级。
+
+#### C. 修法：与读取端逐字一致的两行
+
+```python
+approved = (decision.get("approved") or {}).get("id") \
+    if isinstance(decision.get("approved"), dict) else None
+```
+
+`git diff` 只有 `+2/−1`（`scripts/record_ledger.py`，1 文件）。选择「抄读取端」而不是
+「自己发明一个错误类型」的理由是：**同一个语义在两个模块里必须只有一种写法**，
+否则下一次改动又会分叉。这条守卫不新增机制、不新增配置、不新增异常类型。
+
+#### D. 测试：红先于绿，且红的理由要对
+
+新增 `tests/test_record_ledger_proposal_binding.py` 的
+`test_a_non_dict_approved_makes_no_claim_instead_of_crashing`，
+`@pytest.mark.parametrize("approved_raw", ["lane-a", ["lane-a"], 7])`，+26 行。`--out-dir`
+被 `monkeypatch` 到 `tmp_path`，所以**真实 `benchmarks/ledger/` 一行都不会被写**。
+
+| 状态 | 命令 | 结果 |
+|---|---|---|
+| 未修 | `python -m pytest tests/test_record_ledger_proposal_binding.py -q` | **3 failed, 4 passed in 0.25s**；三条都从 `record_ledger.py:302` 抛 `AttributeError: 'str'/'int' object has no attribute 'get'` |
+| 修后 | 同上 | **7 passed in 0.16s**（重复 0.21s / 0.26s 仍 7 passed） |
+| 相邻（w1 车道） | 54 个名字含 `ledger`/`prelease`/`record` 的文件 | 未修 357 passed + 3 failed → 修后 **360 passed in 30.60s**（差额恰为新增 3 条） |
+| 相邻（TL 复跑） | `test_record_ledger_atomic` + 本文件 + `test_prelease_proposal_binding` + `test_prelease_check` + `test_ledger_integrity` | **67 passed in 22.65s** |
+
+红的理由必须写下来：三条失败是 **traceback**，不是 `SystemExit`。
+如果 RED 的理由是「拒绝了」，那这条测试测的就不是本轮的缺陷。
+
+#### E. 为什么是 w1，以及下一轮先做谁
+
+本轮 8 条车道全部 ready（w8 是审计），**没有一条比 w1 更新鲜**：
+
+| 车道 | 内容 | 为什么本轮不让它上 |
+|---|---|---|
+| w2 | A16 臂号（与 101251/w1 逐字节相同，清掉仓库自己每次扫描都在报的 `WARN A273`） | 纯卫生级：`498→497` WARNING，无用户可见后果 |
+| w3 | `max_model_len` 钳位 WARNING（第 4 次重提） | 诊断面现代码改动，优先级低于「工具崩溃」 |
+| w4 | `PERF_TREND` 的 `8 版` → 由账本派生（第 4 次重提） | 纯文字层 |
+| w5 | **A243 从不解引用 `timed_path_proof`** | 技术上更重，但它是审计臂的洞；需要自己一轮 |
+| w6 | 非正 `max_num_batched_tokens` 静默改写成 `kvcache_block_size` | **行为变更**，不该和形状守卫挤一轮 |
+| w7 | `check_release_state.py --ref` 从不问 `vNNN` bundle（发布后置 fail-open） | 同上，需要自己一轮 |
+
+**下一轮第一顺位：w5（A243 解引用 witness），w7 紧随。**
+理由是一条完整的逻辑链：本轮 `timed_path_untouched=true` 之所以成立，靠的是
+(a) `bench_gate.py` 逐字节未变、(b) 本轮 `mini_vllm/` 零改动。而 w5 证明
+**A243 至今不会打开 `timed_path_proof.json` 这个见证**，w8 又证明
+**`timed_path_files` 是作者手写、`grep scripts/` 零命中**——于是
+「改了 A 目录就把 A 从清单里删掉」永远能让声明变绿。这两个洞合起来才是
+「计时路径零改动」这句声明的闭环。w5 单文件 +29 行、红绿已备（未修 2 红 / 修后 5 绿，
+档案 1109 个 gate 目录零误红），是目前最便宜的一步。
+
+#### F. §7.314 的五处订正（原文不改）
+
+由 w8 对 101251 的 25 条声明逐条复核得出：**21 verified / 3 真但过窄 / 1 false**。
+订正写在这里，§7.314 的原文一个字不改（历史记录不可改写，读的人要能看到当时的写法）。
+
+**E1（false）：§7.314.B#2 说 9999「在 embedding 表的范围里、但不在 tokenizer 的命名范围里」。**
+因果的后半句对（`decode([9999])` 返回 `''`，不抛异常），但前半句错：本轮**全部**探针都用
+tiny WordLevel tokenizer，`len(tokenizer) = 128`、`config.vocab_size = 128`，
+9999 既不在表 `[0,128)` 里、也不在词表里——它压根不是「表/词表间隙 id」，而是**纯粹的越界整数**。
+`decode` 之所以不报错，是因为它只查 tokenizer，**既不查表也不查范围**（C 侧只有在整型转换
+溢出时才抛）。真正「在表里、不在词表里」的只有真实 Qwen 的 `[151669, 151936)` 那 267 个 id。
+
+**E2（真但过窄）：§7.314.G#7 与 `gates/101251/pytest.json` 的 `note.head` 说全量在「已发布的
+HEAD（`1c18e240`）」上跑。** 运行时为真（reflog 显示 `1c18e240` 存在于 10:33:50–10:53:54，
+18m16s 落在窗口内），但 **`1c18e240` 随后被 amend 成 `ce59dc4c`**，
+`git branch -a --contains 1c18e240` 为空、「`git log --all` 里 0 命中」——**没有任何 ref 能解析
+这个被写进 artifact 的 SHA**。这与 §7.314.F 结尾刚刚批评 092332 的写法是同一类错误。
+**本轮的处理**：`pytest.json` 同时记录 `run_head`（运行时的 HEAD）与 `final_head`（amend 后的
+发布 HEAD），并在 `note` 里写明两者的 amend 关系——不再只留一个孤立 SHA。
+
+**E3（真但过窄）：`timed_path_untouched=true` / 台账 notes 的「计时路径零改动」。**
+真子句成立（`bench_gate.py` 逐字节未变、其 import 闭包不含 `mini_vllm/server/`），
+但 101251 **确实改了 `mini_vllm/` 下的源码**（`mini_vllm/server/api_server.py`，+19），
+而 `timed_path_files` 里根本没有 `mini_vllm/server/`。且 `timed_path_files` 是
+**作者自写、无脚本定义/校验**的清单（`grep -rn timed_path_files scripts/*.py` → 0 命中，
+全档只有 3 份 proof 带这个字段且清单完全相同）。所以这个字段的准确含义是
+「作者声明的计时入口集合」，**不是机器判决**。
+
+**E4（口径可辩护但要对账）：§7.314.F 开头把 w6 对 §7.313 的 14 条复核写成
+「11 verified / 2 真但过窄 / 1 false」。** w6 的原始 status 字面值是
+10×`verified` + 1×`true but narrower than claimed` + 1×`suite size verified; duration
+unsupported by artifact` + 1×`1-4 substantiated by the probe artifacts, 5 is half false`
++ 1×`false`。合并成 11/2/1 需要把「suite size verified / duration unsupported」归进
+前两类之一，而 §7.314.F#5 自己又把那条的时长部分判为无支撑。合并不算撒谎，但对不上账。
+
+**E5（低）：`mini_vllm/server/api_server.py:66-67` 的 `_model_vocab_size` docstring 说返回
+「the embedding table's row count」，实际返回 `min(embedding 行数, tokenizer 命名数)`
+（`token_id_upper_bound`）。** 101251 的新守卫依赖它，按 docstring 阅读会误判
+`151669..151936` 间隙 id 的归属。纯注释问题，建议与 `config.token_id_upper_bound` 的措辞对齐。
+
+#### G. 诚实边界
+
+1. **没有跑门禁**。`perf_index = 1.0` 是 no-gate 占位；B8 78.76 是 v011 的候选值。
+   任何「本轮 X tok/s」的说法都是假的。
+2. **只在 tmp 树上复现**。`GATES`/`LEDGER` 被 `monkeypatch` 到 `tmp_path`，
+   真实 `benchmarks/ledger/` 里没有被造出非 dict 的 decision 文件，也没有一行台账因此改变。
+3. **两条同源欠账不在本变量内**（one variable per round）：
+   `scripts/prelease_publish.py:449` 有**逐字相同**的未守卫读（w1 探针在纯净树上复现
+   `AttributeError: 'str' object has no attribute 'get'`，它只守了顶层形状）；
+   A17 本身对**顶层**非 dict 的 decision 文件也会崩（w1 探针复现
+   `AttributeError` 在 `check_evidence.py:2111`，而写入端对同一形状是 `return None`）。
+   两条都记在 `gates/105523/proposals_decision.json` 的 `note_extra` 里。
+4. **全量 pytest 的数值**：见 `benchmarks/results/gates/105523/pytest.json`。
+   写作本节时该数字尚未产生，占位用的是上一轮**实测**的 4553（**绝不写 `None`**），
+   跑完后回填并 amend 进同一条 merge commit。
+5. **其它车道的数字全部是「在该车道自己的隔离副本里」测的**，不是本轮发布树上的测量；
+   它们在负载下不可比，只作方向性证据。
+6. **指令说「不许请求人工批准 / 不许提权」，本轮遵守**：没有向人提问、没有请求
+   sandbox 升级、没有 `stash`/`reset`/`checkout -- .`，`main` 未被触碰。
+7. **§7.314 的原文不改**，即使 E1 已被证明是 false；订正写在 §7.315.F。这是本仓库
+   处理历史记录的一贯做法：改历史比留一条有标记的错更糟。
+
+#### H. 探针与复现
+
+原始材料在 `/data/home/lucasbai/dsh_output/105523/`：
+
+| 文件 | 作用 |
+|---|---|
+| `w1/proposal.json` | 缺陷陈述、+2/−1 补丁、红绿原始输出、`not_verified` 三条 |
+| `w1/probes/approved_shape_probe.py` | §7.315.A 那张矩阵（str / list / int / 顶层非 dict / 缺失） |
+| `w1/probes/prelease_same_line_probe.py` | `prelease_publish.py:449` 的同源崩溃（欠账 1） |
+| `w1/probes/a17_toplevel_probe.py` | A17 对顶层非 dict 的崩溃（欠账 2） |
+| `w1/one_variable.diff` | 补丁本体 |
+| `w1/repo/tests/test_record_ledger_proposal_binding.py` | 测试文件（+26 行） |
+| `w2` … `w7` | 六条 deferred 车道的完整提案（下一轮队列） |
+| `w8/proposal.json` | 对 101251 的 25 条声明复核 + 5 条 errata + 4 条 new_defect |
+
+#### I. 三条教训
+
+1. **写端必须与读端同意，否则「安全」只是没人读到。** 这条缺陷之所以拖了三个轮次
+   才被修，是因为它在 fail-closed 上已经安全（崩之前没写出坏行），于是每一轮都让位给
+   「更急」的东西。但**写端与读端对同一份输入给出两个判断**本身就是缺陷：
+   修哪一端不重要，重要的是两端只有一种写法。
+2. **「崩溃」和「拒绝」是两种产品。** 工具其余部分对坏输入是人话 + `SystemExit`；
+   这里是 traceback + exit 1。用户看到的差别不是「有没有挡住」，而是
+   「我该改什么」——**一个不告诉你规则的拒绝，等于没拒绝。**
+3. **自己写下的「下一轮第一顺位」要照办，否则优先级表就是装饰。**
+   本轮 w1 不是最好的点子（w5/w7 都更重），但它是三份文件里白纸黑字排第一的那条。
+   跳队一次，后面每一次的「下轮优先」都不再有约束力。
+
+#### J. 已过期但本轮不动的行
+
+删除 0 行（`docs/CYCLE_RUNBOOK.md` 只追加），所以下面这些旧描述仍然指向已经变化的代码或语义：
+
+| 位置 | 现在说的 | 实际 |
+|---|---|---|
+| `§7.313.K` 的表 + `§7.314.J` 的最后一行 | 「`approved` 非 dict 会抛 AttributeError（下一轮修）」 | **本轮已修**（`record_ledger.py:302` 加 isinstance 守卫）；`prelease_publish.py:449` 的同源读仍未修 |
+| `§7.314.B#2` | 9999「在 embedding 表的范围里」 | false，见 §7.315.F/E1 |
+| `§7.314.G#7`、`gates/101251/pytest.json` 的 `note.head` | 全量跑在「已发布的 HEAD 1c18e240」 | `1c18e240` 已被 amend 掉、无 ref 可达，见 §7.315.F/E2 |
+| `gates/101251/timed_path_proof.json` 的 `timed_path_files` | 作者声明的计时入口清单 | 无脚本校验；且 101251 确实改了 `mini_vllm/server/`，见 §7.315.F/E3 |
+| `:2619`（§7.87 区）「8 版」 | 冻结字面量 | 未变，仍是 w4 的降级项（第四次重提） |
+| `:7857-7865` | 两个方向的 `max_num_batched_tokens` 改写「都不写日志」 | 对正数钳位仍准确；0/负数是 w6 的降级项（第二次重提），尚未合入 |
+| `mini_vllm/server/api_server.py:66-67` | `_model_vocab_size` 返回 embedding 表行数 | 实际是 `min(表行数, tokenizer 命名数)`，见 §7.315.F/E5 |
