@@ -26595,7 +26595,24 @@ B2 → M1 → `prelease_publish` → M2 → push。`gates/194332/` 在套件跑�
 (a) `python scripts/check_evidence.py --since 194332` → `ERRORS: 0`；
 (b) `python scripts/check_release_state.py` → `problems: []`；
 (c) `python scripts/prelease_publish.py --check` → `changed: 无（产物已是最新）`。
-本轮的三条实测结果写在紧随其后的 M3 提交里（push 之前 (a)(c) 可达，(b) 必须等 push 落地）。
+本轮的三条实测结果（`dsh_output/194332/`）：
+
+| 检查 | 什么时候跑 | 结果 |
+| --- | --- | --- |
+| (a) `check_evidence.py --since 194332` | M2 提交之后、push 之前 | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 446` / `RESULT: PASS`（`ce_final_preserve.log`） |
+| (c) `prelease_publish.py --check` | M2 提交之后、push 之前 | `versions: v011 (11 个快照)` / `changed: 无（产物已是最新）`（`publish_check_preserve.log`） |
+| (b) `check_release_state.py` | `git push` + `git fetch` 之后 | `exit 0`，`{"ok": true, "ledger_cycles": 1154, "accepted": 11, "versions": 11, "cumulative": 2.8371683108159402, "problems": []}`（`state_final.log`） |
+
+**M2 =** `6fb4a484`（`cycle 194332 publish 2: restamp the nine projections`），已 push 到
+`origin/prerelease`；`gates/194332/pytest.json:published.final_head` 记的是 M1 `e21575e5`，
+即 publish 读到的树，不是 M2 自己。**本节的 L.4 结果补记与 §E 的第 6 条是同一个纪律**：
+文档改完之后必须再跑一遍读文档的测试：本轮跑了两次，`51 passed in 0.80s`（A–K 追加后）与
+`51 passed in 2.39s`（本节补记后，当时机器上有并发负载），两次都是 51/51。（`doc_tests_after_7324.log` / `doc_tests_final.log`）
+
+**一处发布后的警告变化**：`WARNINGS` 从发布前的 454 降到 450（`--since` 口径 446），
+掉的是 `A192-trend-summary` 1 条与 `A91-dashboard-tally-drift` 3 条 —— 都是「新行还没被投影」的
+那一类，重盖之后自然消失。逐规则 diff（`ce_preb2.rules` vs `ce_post.rules`）显示**没有新增规则、
+没有一条计数上升**，所以本轮没有引入新警告类。
 
 | 环节 | SHA / 值 | 说明 |
 | --- | --- | --- |
