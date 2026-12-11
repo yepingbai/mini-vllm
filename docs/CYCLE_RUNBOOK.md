@@ -27325,3 +27325,222 @@ pytest -q tests/test_release_state.py    # 25 passed
 6. 新增候选：`pytest.json` 里加 commit sha（对应 §G.3 的「stamp 属于哪棵树」），与 `w6` 的 `run-tree-sha` 一起设计。
 
 ### L. 落地记录与发布链（B1 之后写，数字都是本轮 TL 自己跑出来的）
+## §7.325 cycle 203845 — 读不出的时间戳不能当豁免券：G1 证据边界的两个读者（发布安全轮）
+
+### A. 一句话
+
+上一轮（§7.324）给 accepted 行的 `G1_tests: true` 接上了读者端重放，但那条新检查把**其余所有值**
+显式交给旧的边界检查（`scripts/check_release_state.py:91-92` 的注释就是「the boundary check above
+owns every other value」）。而那条边界检查的判据是一句裸字符串比较
+`str(cycle.get("created_at") or "") < TEST_EVIDENCE_SINCE`：`created_at` 缺失、为空、是整数、
+只有日期、或者带 `Z` 后缀，都会被排到边界字符串之前，于是**一条 accepted 行可以在两条检查都不判的
+情况下成链**——没有任何测试证据也能通过发布判据。本轮只改这一处判据的形状：边界是**一个时刻**，
+不是**一个字符串前缀**；只有能被解析、且确实早于 `2026-11-30T17:00:00+08:00` 的 `created_at`
+才换到豁免，其余一律进判决。真档案 0 回翻（1154 行账本 / 11 条 accepted，改前改后各 0 条 judged）。
+
+### B. 为什么这一轮做它（而不是队列里的前几条）
+
+1. **它是上一轮那条检查的对偶缺口，而且缺口在代码里被显式写成了「归别人管」**：C2 遇到
+   `G1_tests != True` 就 `continue`（`:91-92`），把责任推给 C1；C1 的第一句就是「早于边界就跳过」。
+   两条检查各自都「有理由」，合起来漏掉一格。这类洞不能靠加检查条数补，只能把判据本身修对。
+2. **其中一格是真错判，不只是漏判**：`2026-11-30T10:00:00Z` 是 18:00+08:00，在边界**之后**，
+   但按字符串排在 `2026-11-30T17:00:00` **之前**，被当成 legacy 豁免。TL 用 RED 用例把这条钉住了
+   （`test_utc_spelling_after_the_boundary_is_judged`）。
+3. **今天就能证明它 0 回翻**：TL 实测 1154 行账本、**11** 条 canonical accepted；旧判据 judged **0** 条、
+   新判据 judged **0** 条，两种判据下的豁免集合**完全相同**（集合差为空）。真档案里唯一无时区时间戳是
+   `084008`（`2026-11-30T08:52:29`），它是 `rejected`，不进入这条检查。
+4. **不派生边界，只修比较方式**：`w7` 专门去评估了「把 `TEST_EVIDENCE_SINCE` 从账本
+   `min(created_at)` 派生」的方案，判 **CONFIRM（不改）**：派生边界今天与常量等价（`2026-11-30T17:26:54+0800`，
+   即 `172002`），但 `created_at` 是写端 `time.strftime` 生成的、`ledger_integrity` 只校验形状，
+   `min()` 非增，豁免窗口会随账本追加**单向变宽**（首个缺口 26m54s，且该窗口里已经躺着
+   `165003`/`170256`/`171253` 三条 rejected 行）。所以本轮**字节不动那个常量**，只改怎么用它。
+5. 其余车道为什么让位：`w1`（approved 形状守卫）今天 0 命中、是诊断性补丁；`w2`（ERRATA.md）纯文档；
+   `w3`（扫描器 7 处裸 `json.load`）要 50–65 行共享 helper + 去重，超单变量预算；`w4` 判 DEFER
+   （无自动写端，要求新键会让 4/4 现有 accepted 行 fail-closed）；`w5` 是测试基建；`w6`（attention 的
+   NaN 掩码）可达性 UNKNOWN 且动 `mini_vllm/` 热路径，按发布标准继续压住。
+
+### C. 缺陷链（写端 / 两条读者 / 测试）
+
+| 环节 | 位置（`2678baec`） | 事实 |
+| --- | --- | --- |
+| 写端 | `scripts/record_ledger.py:420` | `created_at` = `datetime.now().astimezone().strftime("%Y-%m-%dT%H:%M:%S%z")`，即 `+0800` 无冒号形式；值由记录时刻决定，不校验 |
+| 校验器 | `scripts/ledger_integrity.py` | 只校验行的形状/可读性，**不**校验 `created_at` 可解析、不校验单调性 |
+| 读者 C1 | `check_release_state.py:62-69`（旧） | `if str(cycle.get("created_at") or "") < TEST_EVIDENCE_SINCE: continue` —— 字符串序，`None`/`""`/整数全部塌成 `""`，永远「早于边界」 |
+| 读者 C2 | `check_release_state.py:87-109` | 只处理 `G1_tests is True`；其余值 `continue`，注释写明归 C1 管 |
+| 读者 3 | `check_evidence.py` | `G1_tests` 全文出现 **0** 次；`TEST_EVIDENCE_SINCE` 出现 **0** 次 |
+| 测试 | `tests/test_check_release_state_test_evidence.py:46-50` | 只钉了常量字面量与一条 `08:20:58+0800` 的 legacy 用例，**没有**任何「时间戳读不出来」的用例 |
+
+后果链：一个把 `created_at` 写坏（或漏写）的 accepted 行，会在 C1 里塌成 `""` 而被豁免，在 C2 里
+因为 `G1_tests` 不是 `True` 而被跳过——`cumulative` 照乘、`versions/vNNN` 照铸、`check_release_state`
+照 `problems: []`。C2 是「`true` 必须能重放」，C1 是「`false`/`null` 不许豁免」；两条都要求**行能说清自己
+是什么时候的**，而这个前提此前从未被检查。
+
+### D. 改了什么（2 文件，`+66/−1`）
+
+1. **`scripts/check_release_state.py`**（`+31/−1`）：
+   - 新增 `from datetime import datetime, timedelta, timezone`；
+   - 新增模块级 `_TEST_EVIDENCE_BOUNDARY = datetime.fromisoformat(TEST_EVIDENCE_SINCE).replace(tzinfo=timezone(timedelta(hours=8)))`
+     —— 常量**字符串**照旧（`TEST_EVIDENCE_SINCE` 一字不动，测试与文档里对它的引用全部不变），
+     只在旁边导出一个时刻；
+   - 新增 `_before_test_boundary(created_at) -> bool`：非字符串/空白 → `False`；`+0800` 形式补冒号
+     （Python 3.10 的 `fromisoformat` 需要，`requires-python >=3.10`）；`fromisoformat` 失败 → `False`；
+     **没有时区 → `False`**（无法与 +0800 边界比较，就不该当豁免）；只有解析成功且带时区且确实更早 → `True`；
+   - 调用点由 `if str(cycle.get("created_at") or "") < TEST_EVIDENCE_SINCE: continue` 改成
+     `if _before_test_boundary(cycle.get("created_at")): continue`。
+2. **`tests/test_check_release_state_test_evidence.py`**（`+36`）：新增 4 条用例（`_cycle_without_created_at`
+   辅助函数 + 4 个测试）：
+   - `test_a_missing_created_at_is_not_grandfathered`（键缺失 + `G1_tests=None` → 1 条 problem）；
+   - `test_empty_and_epoch_stamps_are_judged`（`""` / `"   "` / `0` / `1_800_000_000` 全部判）；
+   - `test_a_stamp_without_an_offset_is_judged`（`2026-11-30T08:52:29` 与 `2026-11-30`，即档案里
+     `084008` 那两种形状，判）；
+   - `test_utc_spelling_after_the_boundary_is_judged`（`2026-11-30T10:00:00Z` = 18:00+0800，判 —— 这是旧判据的**错判**）。
+   文件总例数 9（原 5 + 新 4）。
+3. **没有动**：常量字符串、C2 anchor、两条 `checks` 元组、账本、`versions/`、`mini_vllm/`、任何生成器。
+
+### E. 验证（TL 本机亲跑，全部在 `bench-dev-improved-203845-agent1` = `fbafc25f` 上）
+
+1. **RED（补丁前）→ GREEN（补丁后），同一棵树**：先只加测试、不动源码，
+   `pytest -q tests/test_check_release_state_test_evidence.py` → **4 failed, 5 passed**（红的正是 4 条新用例；
+   日志 `dsh_output/203845/red_tests.log`）；再落源码补丁 → **9 passed**，
+   连相邻的 `tests/test_release_state.py` 一起 **34 passed in 3.89s**（`green_tests.log`）。
+2. **真档案 0 回翻**：`python scripts/check_release_state.py` → `exit 0`，
+   `{"ledger_cycles": 1154, "accepted": 11, "versions": 11, "cumulative": 2.8371683108159402, "problems": []}`
+   （`state_b1.log`）。两种判据在真档案上的对照由 TL 单独算过：
+   旧判据 judged **0** / 新判据 judged **0** / 豁免集合差 **∅** / 无一行翻转。
+3. **边界探针（TL 重跑 `w8` 的自报项）**：`created_at` 键缺失 → 1 条；`""` → 1 条；`0` → 1 条；
+   `2026-11-30`（只有日期）→ 1 条；`2026-11-30T08:52:29`（无时区）→ 1 条；
+   `2026-11-30T10:00:00Z` → 1 条；legacy `2026-11-30T08:20:58+0800` → 0 条。全部在用例里，不靠手算。
+4. **普查口径**：1154 行账本、accepted 11 行（`G1_tests`：true 4 / null 7 / false 0）、
+   无时区时间戳全库仅 `084008` 一行（rejected）。上一轮同一口径是 1153 行 / accepted 11 —— 差的一行
+   是上一轮自己的账本行，不是订正。**独立见证**：本轮 B2 前的 `check_evidence.py` 自己也点了这一行
+   （`scripts WARN A306-ledger-timestamp benchmarks/ledger/084008.json:1: … created_at '2026-11-30T08:52:29',
+   which does not name the offset … parses as naive time`，`ce_preb2.log:769`）——意思是「无时区戳读不出、
+   不能拿去排序」不是我一个人从源码推的结论，仓里本来就有一个检查器在说同一件事。
+5. **全量套件**：见 §L（干净 B1 树上跑，不传 `--timeout`、`env -u MINI_VLLM_PREFILL_THREADS`、不接 `| tail`）。
+6. **读本文档的 6 个测试文件**（`test_check_evidence_doc_cli_flags / docs_commands / document_references /
+   runbook_commands / runbook_gate_values / specialist_roster`）在**本节追加之后**重跑：见 §L.4。
+   顺序不变：先在 B1 上跑全量、再写文档、再重跑这 6 个文件。
+
+### F. 本轮 8 个 lane 的判决（全部只读；提案在 `dsh_output/203845/w*/proposal.json`）
+
+**8/8 全部落盘**（`w7` 20:41:31 / `w4` 20:41:49 / `w5` 20:42:04 / `w1` 20:42:16 / `w6` 20:42:34 /
+`w2` 20:42:48 / `w8` 20:43:18 / `w3` 20:49:56），全部早于裁决 **20:50:25** 与 B1 提交 **20:51:02**
+（`w3` 是最后一个，但仍在裁决之前）。**本轮无迟到登记。批准恰好 1 条**：`w8`。
+
+| lane | 提案 | 判决 | 一句话 |
+| --- | --- | --- | --- |
+| w1 | `approved` 形状守卫（`prelease_publish.py:450`） | deferred（队列第 0） | TL 自数 769 份 `proposals_decision.json` = dict 456 / absent 310 / null 3 / truthy-non-dict **0**；自报 `+4/−1`，爆炸半径经 `archive_proposal_mismatches()`（`:1216`，读于任何写之前）覆盖整个归档 |
+| w2 | 冻结 README「8 版」errata | deferred（队列第 1） | 三处 `README.md:8` 都写「8 版」，真值 9/10/11（`math.prod(perf_index)` 复算 + `git ls-tree` 双向见证）；新增 `versions/ERRATA.md` 可清 A110（自报 WARN 3605→3604），冻结字节不动 |
+| w3 | 扫描器 7 处裸 `json.load` | deferred（队列第 2） | 自报 301 处 `json.load(s)` 里 7 处完全裸用、4 处 `or {}` 只挡 `[]`/`null` 不挡 `42`；一处坏的 `no_gate.json` 让整次 69s 扫描作废（0 行 finding）；同一份文件单轮被解析中位数 15 次 → 必须按路径去重 |
+| w4 | `pytest.json` 的 commit 身份 | **DEFER** | 无自动写端（只有 `ci_local.sh:41,44,46` 三个裸字面量，`run_gate.py` 算出了 `candidate_sha` 却不写戳）；1101 份 stamp 里仅 44 份带 commit 形状的键，4 条 `G1_tests: true` 的 accepted 行 **0** 命中；先落写端 |
+| w5 | 726 B config 进 `benchmarks/golden/` | deferred（队列第 3） | 宿主文件 726 B、sha256 `660db3b7…f27dd`，仓内 0 份同 sha 副本；单文件 baseline `6 passed in 0.12s`；删掉 `:258` 的 skip 后「缺文件」才会响 |
+| w6 | attention 的 NaN 掩码 | deferred（队列第 4） | **改正了上一轮的行号归因**：`attention.py:337-338` 传的是**布尔** `key_mask`，由 torch 内部转 −inf，所以「NaN + (−inf)」是 torch 内部行为；实测只往被 mask 的 pad 列注入 NaN → 整行 NaN，`masked_fill` 修法在有限输入下逐位相同；但生产可达性 UNKNOWN（只有 `torch.empty` footprint） |
+| w7 | `TEST_EVIDENCE_SINCE` 派生 vs 硬编码 | **CONFIRM**（不改） | 派生边界今天与常量集合差 ∅，但 `min()` 非增、`created_at` 不可信 → 豁免窗口单向变宽（首个缺口 26m54s，窗口非空）；建议的更小硬化（测试把常量钉到档案里第一条带 G1 的 accepted 行）留下轮 |
+| **w8** | **豁免判据改成可解析时刻** | **approved** | 本轮唯一变量，落进 B1 `fbafc25f` |
+
+### F2. `w8` 额外报出的三个 fail-open（本轮**不**修，登记为下一轮）
+
+`w8` 在对抗性复核里还试出了新 anchor（C2）的三条路径级 fail-open，全部**只登记不修**，因为它们与
+本轮的「豁免判据」不是同一个变量：
+
+1. **相对路径穿越**：`gate_artifact = "gates/111/../../../../../outside/x.json"` 时，`Path.is_relative_to(root)`
+   是纯词法判断，判为「在仓内」，而 `resolve()` 落在仓外 —— 一份仓外的绿 stamp 可以认证一条 accepted 行。
+2. **绝对路径指向仓外**：同一后果，只是不用穿越。
+3. **stamp 是符号链接**：`relative_to` 打印的是仓内路径，实际内容来自链接目标。
+
+这三条都要求「先解析、再要求 `resolved.relative_to(root.resolve())`」，属于下一轮（队列第 5），
+本轮的单变量契约不允许夹带。`w8` 同时确认了这些情形**是 fail-closed 的**：非 dict JSON、
+`{"passed": "true"}`、非法 UTF-8、空文件、叫 `pytest.json` 的目录、`chmod 000` 的 gate 目录，
+都会给出 `verdict=None` 的 problem。
+
+### G. 风险与明确不做的部分
+
+1. **不改常量、不改 C2**：`TEST_EVIDENCE_SINCE` 仍是 `"2026-11-30T17:00:00"` 硬编码字符串，C2 anchor
+   一字不动。本轮只把「怎么用这个常量」改对（`w7` 的 CONFIRM 与本轮变量同向，不冲突）。
+2. **对无时区时间戳是收紧**：一条 accepted 行的 `created_at` 若没有时区（或只有日期），现在会**变红**
+   而不是被祖父化。这是有意的 fail-closed：读不出的时间戳不是年龄的证据。代价写在前面 —— 真档案里
+   这种行今天 **0** 条（`084008` 是 rejected，不进本检查）。
+3. **只修判据，不修路径**：见 §F2，三条路径级 fail-open 留给下一轮。
+4. **不修历史行**：账本 append-only，任何既有行的 `created_at` 一个字节都不动。
+5. **`mini_vllm/` 零改动、无门禁**：连续第十二次。本轮不宣称任何性能数字（§H）。
+
+### H. 本轮判决字段（写进账本/看板的口径）
+
+| 字段 | 值 | 为什么 |
+| --- | --- | --- |
+| `decision` | `rejected` | 16 条性能车道全部关闭，本轮没有可跑门禁的性能变量 |
+| `gates.G1_tests` | `true` | 全量套件绿（§L） |
+| `gates.G2_accuracy` / `G3_performance` | `false` / `false` | 未跑 12 golden、未跑门禁 |
+| `perf_index` | `1.0` | 没有测量，不乘链（`cumulative: null`） |
+| B8 | 78.76 → 78.76 tok/s | 复用 `v011` candidate 的中位数，**不是本轮实测** |
+| `accuracy` | `passed: null`（`-/12`） | 变量在发布判据上，不在生成/计时路径上 |
+| `gate_artifact` | `benchmarks/results/gates/203845/no_gate.json` | 类型 `no_gate` |
+| `ver` | `-` | 没有铸新版本 |
+
+### I. 与 §7.324 的衔接（append-only，不回改）
+
+1. §7.324 写「1153 行账本」是**当时**的数字；它自己的账本行落地后，本轮实测 `load_cycles()` =
+   **1154** 条、accepted 仍是 **11**、cumulative 仍是 **2.8371683108159402**。接力，不是更正。
+2. §7.324.G.2 写「不动边界：`TEST_EVIDENCE_SINCE` 与 `_accepted_without_test_evidence()` 一字不改」。
+   本轮**仍然不改常量**，但改了 C1 的**比较方式** —— 那一条在上一轮被「不夹带」压住，本轮成为变量本身。
+   上一轮 ±0 的东西，这一轮被证明是一个 fail-open 缺口。
+3. 两条检查现在的分工是**闭合**的：accepted × `G1_tests` ∈ {True, False, None, 其它} ×
+   `created_at` ∈ {早于边界, 边界之后, 读不出} 的所有格子里，只有「早于边界且能证明」那一格被豁免，
+   其余每一格至少被一条检查判。这个覆盖表由 `w8` 枚举、TL 用 4 条新用例把关键格钉住。
+
+### J. 复现命令（只读/可还原，均在 repo 根）
+
+```bash
+# 1) 判据本体（只读）
+python scripts/check_release_state.py; echo EXIT=$?      # 期望 exit 0 / problems []
+
+# 2) 两种判据在真档案上的对照（只读；期望两者都是 0，集合差为空）
+python - <<'PY'
+import json
+from pathlib import Path
+from datetime import datetime, timedelta, timezone
+S = "2026-11-30T17:00:00"
+B = datetime.fromisoformat(S).replace(tzinfo=timezone(timedelta(hours=8)))
+rows = [json.loads(p.read_text()) for p in Path("benchmarks/ledger").glob("*.json")]
+def parse(ca):
+    if not isinstance(ca, str) or not ca.strip():
+        return None
+    t = ca.strip()
+    if len(t) > 5 and t[-5] in "+-" and t[-4:].isdigit():
+        t = f"{t[:-2]}:{t[-2:]}"
+    try:
+        return datetime.fromisoformat(t)
+    except (TypeError, ValueError):
+        return None
+old = new = 0
+for r in rows:
+    if r.get("decision") != "accepted":
+        continue
+    g = (r.get("gates") or {}).get("G1_tests") if isinstance(r.get("gates"), dict) else None
+    if g is True:
+        continue
+    if not (str(r.get("created_at") or "") < S):
+        old += 1
+    p = parse(r.get("created_at"))
+    if not (p is not None and p.tzinfo is not None and p < B):
+        new += 1
+print("judged old/new:", old, new)   # 期望 0 0
+PY
+
+# 3) RED/GREEN（改前先存 diff，改后用 git apply 还原；不要 git checkout 整个文件）
+pytest -q tests/test_check_release_state_test_evidence.py tests/test_release_state.py  # 期望 34 passed
+```
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.324.K）
+
+0. `w1` `approved` 形状守卫（`prelease_publish.py:450`）：`+4/−1`，今天 0 命中，但它是唯一能让
+   `archive_proposal_mismatches()` 在写之前就崩的形状；补丁最小、可先做（连续第二轮排在第 0）。
+1. `w2` 冻结 README errata：新增 `benchmarks/results/versions/ERRATA.md`（v009/v010/v011 的「8 版」→ 9/10/11），
+   冻结文件字节不动，顺手清掉 A110。
+2. `w3` 扫描器形状守卫：先做 `load_json_object()` 共享 helper + ERROR 级 + 按路径去重，再逐点接。
+3. `w5` `tests/test_kv_mirror_budget.py` 的 726 B config 进 `benchmarks/golden/`（把 `:258` 的 skip 变无条件）。
+4. `w6` `attention.py` 的 pad NaN：先有可复现 RED 判据与「有限输入逐位相同」的背书，再决定动不动 `mini_vllm/`。
+5. 新增：C2 anchor 的三条路径级 fail-open（相对穿越 / 绝对仓外 / 符号链接）——先 resolve 再要求落在仓内。
+6. `w4` `pytest.json` 的 commit 身份：先落写端（`ci_local.sh` 用 git 派生 `head`），再谈 equality。
+7. `w7` 的更小硬化：用测试把 `TEST_EVIDENCE_SINCE` 钉到档案里第一条带 `G1_tests` 的 accepted 行，
+   并钉住「边界前的 accepted 集合恰好是那 7 条 legacy 行」。
