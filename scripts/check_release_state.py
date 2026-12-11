@@ -128,12 +128,28 @@ def _accepted_test_evidence_unbound(cycles, entries, root: Path) -> list[str]:
             # Rows recorded before gate_artifact was stamped still name their
             # cycle by run_id; the gate directory convention is all they have.
             stamp = root / "benchmarks/results/gates" / cycle["run_id"] / "pytest.json"
+        # Lexical containment is not evidence.  ``stamp.is_relative_to(root)``
+        # compares path *parts*, so ``gates/1/../../../../outside`` (or an
+        # absolute citation, or a symlinked stamp) reads a green file outside
+        # the archive while still printing a repo-relative label.  Resolve both
+        # sides -- /home/lucasbai is an alias of /data/home/lucasbai here, so a
+        # one-sided resolve would call a legitimate in-repo stamp foreign -- and
+        # let a failed containment mean "unbound", never "certified".
         try:
-            verdict = tests_passed(json.loads(stamp.read_text(encoding="utf-8")))
+            resolved = stamp.resolve()
+            label = str(resolved.relative_to(root.resolve()))
+        except (OSError, RuntimeError, ValueError):
+            # Outside the archive (ValueError), or unresolvable: a symlink cycle
+            # raises RuntimeError on 3.11/3.12 and OSError on 3.13.  Both are
+            # reported, never raised -- an uncaught error here would abort main()
+            # and replace the release go/no-go report with a crash.
+            resolved, label = None, str(stamp)
+        try:
+            verdict = (tests_passed(json.loads(resolved.read_text(encoding="utf-8")))
+                       if resolved is not None else None)
         except (OSError, ValueError):
             verdict = None
         if verdict is not True:
-            label = str(stamp.relative_to(root)) if stamp.is_relative_to(root) else str(stamp)
             bad.append(f"{cycle['run_id']}: G1_tests=true but {label} does not report a "
                        f"green suite (verdict={verdict!r})")
     return bad
