@@ -97,7 +97,8 @@
   "suite_size": 4561,
   "raw": "4561 passed, 1 warning in 1081.02s (0:18:01)",
   "run_head": "5ba25f87dd1023a133443e4307bf689d9bc4c2f8",
-  "note": "在分支提交 B1 上跑的唯一一遍全量，完整输出在 /tmp/121851_pytest_run1.log；B1 是发布提交的祖先（本轮不再 amend，§7.316.K）。相对上一轮 4556 条的变化来自本轮新增的 5 例。"
+  "note": "在分支提交 B1 上跑的唯一一遍全量，完整输出在 /tmp/121851_pytest_run1.log；B1 是发布提交的祖先（本轮不再 amend，§7.316.K）。相对上一轮 4556 条的变化来自本轮新增的 5 例。 发布提交 51622662fd14beba95aea0b522777ce6e7938c0d 与数据提交 ade285513fb7b0767475e6382d2332877122b2aa 的树相同（`git diff --name-only ade285513fb7b0767475e6382d2332877122b2aa 51622662fd14beba95aea0b522777ce6e7938c0d` 为空），run_head 是它的祖先；详见 pytest.json 的 published 字段。",
+  "published_commit": "51622662fd14beba95aea0b522777ce6e7938c0d"
  },
  "runbook_section": "§7.316",
  "runbook_heading": "一句「计时路径未动」的自证：A243 从未打开它引用的 witness，以及 §7.315 的九处订正、一条已复现的静默错 token 与发布方法的改变",
