@@ -29575,3 +29575,71 @@ B2（文档+产物+台账）→ M1（`--no-ff` 合入 `prerelease`）→ `prelea
    的文件名」当引用，三件事都应该各修一件；修好之前，任何 `ERRATA.md` 都是给检查器看的。
 7. **prefill 宽度钳位（lane1）** —— 需要 `taskset -c 0-7` 下先做 `physical = logical // 2`
    与 SMT 悬崖的研究，否则单变量钳位会在这个 cpuset 上直接变慢。
+
+### L. 落地记录（M1/M2 与发布后复验）
+
+**L1. 发布链表**（数字全部来自本轮命令输出）。
+
+| 提交 | sha | 内容 |
+| --- | --- | --- |
+| B1 | `eb25c1a607e04e2b7c8d01dcc1683058cd27f2e1`（01:32:58） | 2 文件：`scripts/check_evidence.py`（+6/−1）、`tests/test_check_evidence_load_baseline_guard.py`（新，+108） |
+| B2 | `2b53185164de6b1e2cb886b267af5f34f58ae1f1`（01:54:39） | 7 文件 +621：§7.332 A–K（+192）、`gates/005918/` 五份产物（+400）、`benchmarks/ledger/005918.json`（+49） |
+| M1 | `31777dca2610ed1baf04e65cd0c8416fe6a218a1`（01:54:51） | `git merge --no-ff`，9 文件 +735/−1 = B1 ∪ B2；M1 的 tree 就是 `gates/005918/pytest.json:published.final_head` 记的那棵 |
+| M2 | `c837074c561912d0786e16daf49102d1cf1eff22`（01:55:00） | `prelease_publish.py --run-id 005918` 重生成的 10 份产物，`changed: M×10` |
+| M3 | 本节（`docs/CYCLE_RUNBOOK.md` 追加 L 段） | 只改文档，不碰产物 |
+
+推送：`git push origin prerelease`（`d6ab90ac..c837074c`）+ `git branch -f bench-dev-improved-005918-agent1 HEAD`
++ `git push -f origin bench-dev-improved-005918-agent1`（新分支）。推送后 `git fetch` 复核：
+`HEAD == origin/prerelease == origin/bench-dev-improved-005918-agent1 == c837074c561912d0786e16daf49102d1cf1eff22`，不一致 0 处。
+
+**L2. 登记表读数**（`prelease_publish.py --run-id 005918` 的输出）：
+`cycles 1162 · accepted 11 · measured 1111 · 累计 2.837×`；本轮行 `#1162 rejected · perf_index 1.0000`。
+`measured` 从 1110 涨到 1111 仍是同一个性质：`no_gate` 行按契约 `perf_index=1.0` 参与计数
+但**没有门禁读数**，B8 那一栏继续是 v011 的 78.76 tok/s。
+
+**L3. 发布后必须成立的三条（本轮全部成立，逐条给命令与退出码）。**
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| 证据一致性 | `python scripts/check_evidence.py --since 005918` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 455` / `RESULT: PASS` |
+| 发布态 | `python scripts/check_release_state.py` | `"ok": true`、`"problems": []`、`"ahead_of_main": 2144` |
+| 产物最新 | `python scripts/prelease_publish.py --check` | `changed: 无（产物已是最新）` |
+
+`ahead_of_main 2144` = 上一轮 M3 后的 2140 + 本轮 4 个提交（B1/B2/M1/M2）。M3（本节）本身也是
+一个提交，所以**M3 推送后**再跑同一命令得到的是 `ahead_of_main: 2145`，差的就是这一条文档提交。
+`main` 仍是 `882232ae84d92749c9360b637e74bab96829bd32`，本轮 0 次触碰。
+
+**L4. 发布前 vs 发布后的差异，逐字记录。**
+
+落树产物但**尚未跑发布器**时，`check_evidence.py --since 005918` 是
+`ERRORS: 13 (0 baselined, 13 new); WARNINGS: 459`——13 条全部是「派生视图落后于账本」：
+`dashboard` 的 A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37（账本多了第 1162 行，dashboard
+五件套还是 1161 行）与 `gate_registry` 的 A44/A45（registry 缺 run 005918）。跑
+`prelease_publish.py --run-id 005918` 后这 13 条全部归零，**没有一条是真缺陷**；
+WARNINGS 从 459 降到 455（少掉的 4 条同样是投影前的临时不一致）。
+
+推送**之前**跑 `check_release_state.py` 得到 `"ok": false` 与一条 problem：
+`origin/prerelease lacks benchmarks/ledger/005918.json -- publish push not landed yet?`，
+`ahead_of_main` 是 2140。这是**预期态**（远端还没收到 M2），推送 + `git fetch` 后重跑即
+`"ok": true` / `problems: []` / `ahead_of_main: 2144`。
+
+**L5. 本轮自己踩的坑与新立的规矩。**
+
+1. **全量套件跑完之后我才改了一行 docstring，于是 amend 了 B1。** 测试文件的模块 docstring
+   原来写 `` `load_baseline` is the only unguarded ``json.load```，补丁落地后这句话在现在时
+   就不成立了，我改成 `was the only unguarded`。但那时**全量套件已经在旧 B1 上跑完**
+   （`4657 passed in 1118.20s`）。处理方式：`git commit --amend` 让 B1 的树等于最终树，
+   然后只重跑受影响的 9 条用例（`9 passed in 1.98s`，`green_after_amend.log`），并且在这里
+   写明「全量那一遍的树与最终 B1 的唯一差别是这一行 docstring」。下一轮的规矩：**任何要改
+   测试文件的念头，都要在启动全量套件之前定稿**——否则就得像我这样，在一份 19 分钟的
+   全量结果旁边挂一条 caveat。
+2. **手写时钟的坑这次没踩。** §7.331.L5.1 记的教训落地成了一个文件：`b1.json` 里只放
+   `b1` 与 `b1_clock`，由 `git rev-parse` / `git log --format=%ad` 写入；
+   `gen_artifacts.py` 与 `make_ledger_row.py` 都从它读，并断言 `max(提案 mtime) < b1_clock`。
+   所以台账里那句「8/8 既早于裁决、也早于 B1」是**机器算出来的**，不是我填的。
+3. **「6 个 `File` 帧」和 lane2 的「8 帧」都对，只是口径不同。** 我直接 `import` 模块调用
+   `load_baseline` 得到 6 帧；lane2 走的是 `python scripts/check_evidence.py`，`main()`
+   再叠两帧。写进文档时我把两个口径都标了来源，没有把其中一个说成唯一读数。
+4. **`--check` 与 `check_release_state` 的顺序有讲究。** `prelease_publish.py --check` 在
+   M2 之后立刻返回「无（产物已是最新）」，但 `check_release_state.py` 此时还是 `ok: false`
+   ——前者只看**工作区**，后者看**远端**。推送前看到 `ok: false` 不要以为产物有问题。
