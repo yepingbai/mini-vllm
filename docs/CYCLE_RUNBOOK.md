@@ -26808,3 +26808,270 @@ w2 `18:26`（我写过 18:22）。判决本身不变（三条仍然晚于 B1 提
 
 **L5. 结论字段（与 §H 一致，不重复声称）。** `decision rejected`、`kind no_gate`、`perf_index 1.0`、
 B8 **78.76 → 78.76**（未重测）、`acc -/12`、`ver -`；**本轮没有开任何性能车道，没有跑门禁。**
+
+## §7.323 cycle 191000 — `accepted` 不只是「decision 写了 accepted」：发布门槛必须进判决口径（发布安全轮）
+
+### A. 一句话
+
+`benchmarks/make_dashboard.py:119 accepted_cycle()` 是全仓唯一决定「这条账本行算不算 accepted」的判据：
+它把行内 `decision` / `gates` / `accuracy` / `cases` / `failure_reasons` 全部重新推导一遍，**唯独没有和
+发布门槛 `GATE = 1.03` 比**——`:136`（`b9f4f928`）只有一句 `if cycle.get("perf_index") is None: return False`。
+后果不是显示问题：这一条判据的产物是**永久的**（`cumulative` 链会把它乘进去，`scripts/version_snapshot.py`
+会为它铸一个 `versions/vNNN`）。本轮把这个判据改成「`perf_index` 是有限数且 `>= GATE`」，浏览器端同一
+判据（`benchmarks/make_live_cycles.py:328` 的 `finalize`）同步，fixture 里那条「accepted 但在门槛以下」
+的 `1.02` 行改为**必须不再成链**，并新增一条 `1.04` 行证明成链仍然发生。
+
+### B. 为什么这一轮做它（而不是别的那几条）
+
+1. **队列第 0**（§7.322.K 第 0 项），后果最重：判错一次就是历史错误，且**两个**下游都不可撤销
+   （cumulative 是整个趋势图的乘数；vNNN 是冻结版本）。
+2. **今天就能证伪，而且证明它 0 回翻**：TL 实测 1152 行账本 / **11** 条 accepted / **0** 条低于 1.03，
+   最低 `081008 = 1.0351848503047913`；打补丁前后 accepted 集合 **11 条 run_id 逐个相同**、
+   cumulative 链 **2.8371683108159402 逐位相同**（§E）。
+3. **旧 fixture 把漏洞写成了规格**：`tests/test_gate_tooling.py`（`b9f4f928`）里造了
+   `("c", "accepted", 1.02, …)`，然后 `assert "1.071" in text  # 1.05 * 1.02, accepted only`
+   ——「一条低于门槛的 accepted 行参与成链」是**被测试钉死的期望**，所以修判据必须同时修期望，
+   否则「测试绿」与「门槛对」是两件事。
+4. 反例也写清楚：本轮 `w2`（`approved` 形状守卫）是**潜在**（0/767 命中）、`w4`（greedy 有限性）是
+   行为变更 + 自报成本、`w5`（ERRATA）纯文档——都比第 0 项的后果小。
+
+### C. 缺陷链（判据 / 四个消费端 / 测试）
+
+| 环节 | 位置（`b9f4f928`） | 事实 |
+| --- | --- | --- |
+| 判据 | `make_dashboard.py:136 if cycle.get("perf_index") is None: return False` | 只区分「有没有值」，不区分「够不够」 |
+| 消费端 1 | `load_cycles()`：`cumulative *= perf_index` | 一条 `0.97` 的 accepted 行会让累计**倒退**，却仍算 accepted |
+| 消费端 2 | `scripts/version_snapshot.py` | accepted → 铸 `versions/vNNN`，**永久冻结** |
+| 消费端 3 | `benchmarks/make_trend.py:39` | 趋势图每个点都过同一函数 |
+| 消费端 4 | `scripts/check_release_state.py:231` | 「canonical `accepted_cycle()`」不一致即 `problems` |
+| 浏览器端 | `make_live_cycles.py:328` `r.perf_index != null` | 看板 JS 自己算一遍，与 Python 是**两份独立实现**，任一侧都能漂 |
+| 测试 | `tests/test_gate_tooling.py:115-127` | 断言 `1.071` 在树里 = 把缺陷钉成规格 |
+
+### D. 改了什么（6 文件，`+17/−6`）
+
+1. **`benchmarks/make_dashboard.py`**（`+8/−1`）：`perf_index = _num(cycle.get("perf_index"))`，
+   `if perf_index is None or perf_index < GATE: return False`。用 `_num()` 而不是裸 `float()`：
+   `0.0 / "abc" / NaN / inf` 一律折成「缺失」，与文件里其他取数的口径一致（`_num` 自 `:105` 起就在）。
+   注释里写明「0/11 archived accepted rows are below 1.03 (lowest 1.0351848503047913, cycle 081008)」，
+   让下一个人一眼看到「收紧不等于回翻」。
+2. **`benchmarks/make_live_cycles.py`**（`+1/−1`）：浏览器端镜像
+   `const accepted = r.decision === 'accepted' && num(r.perf_index) != null && num(r.perf_index) >= GATE;`。
+   `GATE` 已经由生成器注入（`:43` 从 `make_dashboard` import，`:250` 以 `const GATE = __GATE__;` 带进 JS），
+   所以这里不是新常量，是**同一个常量**的第二个消费点。
+3. **`tests/test_gate_tooling.py`**（`+5/−1`）：fixture 四行 = `a 1.05` / `b rejected 1.01` /
+   `c accepted 1.02`（门槛以下，必须不成链）/ `d accepted 1.04`（成链），断言
+   `assert "1.092" in text`（1.05×1.04）与 `assert "1.071" not in text`（1.05×1.02，低于门槛的那条）。
+   注意 `c` 仍然**在树里**（`assert "`c`" in text` 保留）：改的是「算不算 accepted」，不是「记不记录」。
+4. **三份派生产物**：`benchmarks/results/dashboard/live-cycles.html`（1 行 = 那段 JS 判据，其余逐字节不变）、
+   `ledger-index.json` 与 `live-cycles-data.js`（**只有** `generated_at` / `built_at` 时间戳变，
+   `git diff --numstat` 三行都是 `1/1`；`runs` 数组与 union 数据逐字节相同）。
+   这不是「顺手改生成物」，是 `tests/test_live_cycles.py::test_committed_artifacts_are_up_to_date`
+   要求提交物与生成器一致；判据在 JS 里，所以产物必须跟着走。
+
+### E. 验证（TL 本机亲跑，全部在 `bench-dev-improved-191000-agent1` = `b9f4f928` + 本轮补丁）
+
+1. **门槛语义（同一份 charted record 上做 A/B，`033005` 的真实记录改 `perf_index`）**：
+
+   | `perf_index` | base `accepted_cycle` | patched |
+   | --- | --- | --- |
+   | 0.97 | **True** | **False** |
+   | 1.0299 | **True** | **False** |
+   | 1.03（恰好等于门槛） | True | **True** |
+   | 1.05 | True | True |
+
+   即：`>=` 而不是 `>`（1.03 收），且 `0.97` 在旧代码里是真的 accepted。
+2. **真档案 0 回翻**：`load_cycles()` 1152 条，accepted 集合 base/patched **完全相同**（11 条：
+   `20261130-004831 / 011820 / 031005 / 040006 / 042006 / 044012 / 081008 / 172002 / 082254 / 091641 / 033005`），
+   每条 `cumulative` 相同，末值 **2.8371683108159402**。
+3. **发布状态不变**：`python scripts/check_release_state.py` → `exit 0`，
+   `ledger_cycles 1152 / accepted 11 / versions 11 / dashboard_accepted 11 / cumulative 2.8371683108159402 / problems []`。
+4. **GREEN**：`pytest -q tests/test_gate_tooling.py` → **5 passed**。
+5. **RED 对照（TL 亲做，`git checkout --` 还原）**：把 `benchmarks/make_dashboard.py` 换回
+   `b9f4f928` 的版本（判据退回 `is None`）→ **1 failed, 4 passed**，失败的正是那条
+   `assert "1.071" not in text`（低于门槛的 `c` 又参与成链了）。还原后文件 sha 与提交一致。
+6. **消费端批**（8 个读这套派生产物的测试文件：`test_gate_tooling / test_dashboard / test_live_cycles /
+   test_trend_canonical_accepted / test_release_state / test_check_evidence_dashboard_chain /
+   test_check_evidence_live_cycles_data / test_live_dashboard`）→ **111 passed in 11.80 s**。
+7. **全量套件**：见 §L（干净 B1 树上跑，不传 `--timeout`、`env -u MINI_VLLM_PREFILL_THREADS`、不接 `| tail`）。
+
+### F. 本轮 8 个 lane 的判决（全部只读；提案在 `dsh_output/191000/w*/proposal.json`）
+
+**8/8 全部落盘**，且都早于 B1 提交（19:16:41）；但 `w3` 的 19:15:26 晚于**裁决写入** 19:14:47，
+所以它按「迟到、未参与裁决」登记（`proposals_decision.json:filed_after_decision`），判决不变。
+除 `w1` 外，所有数字**一律自报**，TL 未逐项复核（本轮复核的只有 `w1` 的语义与真档案 0 回翻，见 §E）。
+
+| lane | 提案 | 判决 | 关键事实 |
+| --- | --- | --- | --- |
+| w1 | `191000-w1-release-bar` | **采纳（本轮唯一变量）** | 见 §A/§C/§D/§E：判据 `is None` → `>= 1.03`，JS 镜像，fixture 补 1.02/1.04 两行 |
+| w2 | `191000-w2-approved-shape` | 备选（队列第 0） | `scripts/prelease_publish.py:450` 仍是唯一无守卫读（`(decision.get("approved") or {}).get("id")`）；0/767 命中非对象；崩溃在任何写之前；历史命中 1 例（`082002-r2`）已在 `37ecbe54` 修；`gates/105523` 有同一命题的记录 |
+| w3 | `191000-w3-scanner-shape-guards` | 备选（队列第 2；19:15:26 迟到 39 s） | 自报 AST 扫 304 个 `json.load` 站点，10 处无 `isinstance(dict)` 守卫：`check_evidence.py:214(224/227) / 335(339) / 1721(1254) / 2107(2110) / 2297(2300) / 2376(2379) / 2486(2489) / 4108(4128) / 10939(10942) / 28776(28786)`；1 目录副本注入 `[]` → **0.385 s** 崩在 `check_dir:227`、stdout **0 行**、无 `RESULT`；`42`/`null` 崩在 `check_dir:224`；`run()/main()` 无兜底（只有 `:31083 sys.exit(main())`）。与 §7.322 记录的「13 读点 / 72.76 s」**数字不一致**，两套都是自报，见 §I.2 |
+| w4 | `191000-w4-greedy-oracle` | 备选（队列第 3） | `sampler.py:146`、`:207` 的 `argmax` 先 `nan_to_num` 再归约；自报 torch 2.15.0+cpu 的 `argmax` 在含 NaN 行返回**第一个 NaN 下标**，`lm_head.weight[12345]` 一行 NaN → base 返回 `12345`、真最大 `92013`；自报 92,720 向量 oracle：HEAD 31,755 不匹配 → patched 0；成本自报 **+193 µs/step**（这是它继续排队的原因） |
+| w5 | `191000-w5-frozen-errata` | 记录（队列第 4） | 冻结 `v009/v010/v011/README.md` 里的「8 版」应为 9/10/11，冻结提交 `7c7b4ccf` / `0e02b0d7` / `4ca43ffe`；改法 = append-only `ERRATA.md`，冻结文件一字不动 |
+| w6 | `191000-w6-run-tree-v2` | 记录（队列第 5） | `/2` 是契约版本 `run-tree-sha/2`，仓库里漂的只是常量与注释，**0 个判决消费者**；自报 1099 份 `pytest.json` 里 7 份有 `published`、6 份还是 `/1` |
+| w7 | `191000-w7-test-evidence-anchor` | 记录（队列第 6） | `G1_tests` 锚点：自报 217 条 null 行（183 有目录 / 34 无目录）；`TEST_EVIDENCE_SINCE` 是 `check_release_state.py:48` 的硬编码常量 —— 与 §7.322 里 w7 的「归档 stamp」方案是**同一命题的两个设计**，落之前需二选一 |
+| w8 | `191000-w8-absolute-paths` | 记录（队列第 7） | 现存的活绝对路径依赖只剩 1 处：`tests/test_kv_mirror_budget.py:146` 探 `/data/home/lucasbai/models/Qwen3-0.6B/config.json`（有 env 覆盖 + 仓内相对回退）；6 passed / 0.13 s；建议把 726 B 的 config 提交到 `benchmarks/golden/` |
+
+### G. 风险与明确不做的部分
+
+- **`>=` 的边界**：`1.03` 恰好等于门槛算通过（与 `run_gate.py` 的「`perf_index >= 1.03`」同口径）。
+  如果有人把门槛改成 `1.035`，这条判据自动跟着变——因为它是**同一个 `GATE` 常量**，不是抄来的字面量。
+- **`_num()` 把非有限值折成缺失**：`NaN / inf / "abc"` 会让一行 accepted 变成「不算 accepted」。
+  这是**收紧**方向，且档案里 0 命中；但它意味着「perf_index 写成字符串」不再被静默接受——
+  这是有意的（写端 `record_ledger.py` 存的是数字）。
+- **两条独立实现仍然存在**：Python（`accepted_cycle`）与 JS（`finalize`）各算一遍，本轮只保证
+  **两处判据相同**，没有把 JS 改成调用 Python。要彻底消掉这条双写，得让 `make_live_cycles.py`
+  直接产出 `accepted/cumulative` 而不是让浏览器重算——那是另一个变量，本轮不动。
+- **不动 `mini_vllm/`、不动档案、不动账本**：本轮 `git diff b9f4f928..B1` 只有 6 个文件，
+  `mini_vllm/` **零改动**，`benchmarks/bench_gate.py` sha 不变（`662ccd3e…`），
+  `benchmarks/ledger/*` 与 `benchmarks/results/versions/*` **一个字节不改**。
+- **本轮没有 perf lane 可开**（16 条全关），不跑门禁、不产 `gate.json`；B8 沿用 v011 中位数。
+
+### H. 本轮判决字段（写进账本/看板的口径）
+
+`decision = rejected`（无 perf 变量、无门禁）、`kind = no_gate`、`perf_index = 1.0`、
+`B8 78.76 → 78.76 tok/s`、`acc -/12`、`ver = -`（不新增 vNNN），代码/文档照常进树。
+与 §7.319–§7.322 同口径：「rejected」= 没有性能结论，不是「代码没落地」。
+
+### I. 对 §7.322 的四处更正（append-only，不回改）
+
+1. §7.322.K 第 0 项写「顺带修 `tests/test_gate_tooling.py:118-125` 那个 accepted fixture 在门槛以下的旧 fixture」
+   ——行号对不上：旧 fixture 的元组在 `:114-117`，断言在 `:122-127`；真正钉死缺陷的是
+   `assert "1.071" in text  # 1.05 * 1.02`。本轮把 `c` 留在 fixture 里、只把期望改成「不许成链」，
+   并**新增** `d 1.04`，所以「低于门槛的行还在树里」这件事依然被测到，只是期望反了。
+2. §7.322.F 的 w3 行与 §7.322.I.3 记的是「13 个读点 / 11 个 arm / 注入后 72.76 s 才炸」；
+   本轮 `w3` 用 AST 重扫得到「304 个 `json.load` 站点 / 10 处无形状守卫」，注入 `[]` 后 **0.385 s** 就炸。
+   **两套数字都只来自自报**，TL 没有复核任何一套（§7.322.I.3 已经预警过这件事）。本轮写在这里的意思是：
+   落这条之前必须自己重测一遍，而且**崩溃时间不是重点**（恢复扫描比 0.4 s 还是 73 s 都更贵的是
+   「整轮报告丢失」这件事本身）。
+3. §7.322.L3 的基数是「1098 份 `gates/*/pytest.json` + 1151 行账本 = 2249」；到本轮是
+   **1099 + 1152 = 2251**。`ARCHIVE_FLOOR = 2249` 是**下界**，它仍然成立，不需要动
+   （这正是 §7.322.D.2 想要的效果：正常周期只增不减）。
+4. §7.322.L1 写「B1 = 测试重写 + 本节 A–K」；本轮 B1 **只含代码与测试**（`+17/−6`），
+   本节 A–K 与 §L 一起进 B2。原因是本轮的全量套件在 B1 提交后立刻开跑，而文档改动会被 12 个测试文件读；
+   把文档放进 B1 会让「跑出这些数字的那棵树」与 `pytest.json:head` 不一致。代价是 B1 的提交信息里
+   没有文档，收益是 `head == run_head` 严格成立（见 §L1）。
+
+### J. 复现命令（只读/可还原，均在 repo 根）
+
+```bash
+# 1) 门槛语义：同一份 charted record，base vs patched
+git show b9f4f928:benchmarks/make_dashboard.py > /tmp/md_base.py
+python - <<'PY'
+import importlib.util, sys
+from pathlib import Path
+def load(p, n):
+    s = importlib.util.spec_from_file_location(n, p); m = importlib.util.module_from_spec(s)
+    sys.modules[n] = m; s.loader.exec_module(m); return m
+base, new = load('/tmp/md_base.py', 'b'), load('benchmarks/make_dashboard.py', 'n')
+L = Path('benchmarks/ledger')
+rec = [c for c in new.load_cycles(L) if c['run_id'] == '033005'][0]
+for pi in (0.97, 1.0299, 1.03, 1.05):
+    r = dict(rec); r['perf_index'] = pi
+    print(pi, base.accepted_cycle(r), new.accepted_cycle(r))
+PY
+# 2) 真档案 0 回翻
+python - <<'PY'
+import importlib.util, sys
+from pathlib import Path
+def load(p, n):
+    s = importlib.util.spec_from_file_location(n, p); m = importlib.util.module_from_spec(s)
+    sys.modules[n] = m; s.loader.exec_module(m); return m
+L = Path('benchmarks/ledger')
+base, new = load('/tmp/md_base.py', 'b2'), load('benchmarks/make_dashboard.py', 'n2')
+a = [(c['run_id'], c['cumulative']) for c in base.load_cycles(L) if c['accepted']]
+b = [(c['run_id'], c['cumulative']) for c in new.load_cycles(L) if c['accepted']]
+print(len(a), a == b, a[-1][1])
+PY
+# 3) 发布状态（应 exit 0 / problems []）
+python scripts/check_release_state.py | tail -12
+# 4) RED 对照（会改一个文件，务必还原）
+git show b9f4f928:benchmarks/make_dashboard.py > benchmarks/make_dashboard.py
+python -m pytest -q tests/test_gate_tooling.py     # 1 failed, 4 passed
+git checkout -- benchmarks/make_dashboard.py
+```
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.322.K）
+
+0. **`approved` 形状守卫**（`scripts/prelease_publish.py:450`）：潜在（0/767），但一旦命中就是
+   发布中途炸；补丁 1 行 + 1 条测试，风险最低。
+1. **扫描器形状守卫（`w3`）**：10 处读点一起收（行号见 §F），一个 `load_object()` helper 让调用方
+   早退并发 1 条 `-shape` finding；必须保持 **ERROR 级**（WARN 会把 abort(1) 变成 PASS(0)），
+   且同一份 `proposals_decision.json` 被读两次（`:2107` / `:2297`）会出两条 finding —— 先在
+   `gates/999999` 副本上把这两条残留测掉。
+2. **greedy 有限性**：行为变更 + 自报 `+193 µs/step`，必须自带退化口径（同进程交替 A/B + 全有限位
+   相同的 oracle），且与 KV-pad 的整行 NaN 分开落。
+3. **`versions/ERRATA.md`**：纯新增文件，把「冻结 sha + `ls-tree` 前缀行数」写进文件本身。
+4. **`run-tree-sha/2`**：只改常量与注释，0 个判决消费者，等第 0/1 项之后再落。
+5. **`TEST_EVIDENCE_SINCE` 双锚**：与 w7 的「归档 stamp」二选一；两个设计都有各自的 FP/FN 面。
+6. **测试里的绝对路径**：唯一活依赖是 `tests/test_kv_mirror_budget.py:146`；把 726 B 的
+   `config.json` 提交到 `benchmarks/golden/` 即可摘掉。
+7. **浏览器端 JS 与 Python 的双写**：本轮只让两处**判据相同**，没有消掉双写；
+   若要消，让 `make_live_cycles.py` 直接产出 `accepted/cumulative`（下一个变量，不要与门槛混在一起）。
+
+### L. 落地记录与发布链（B1 之后写，数字都是本轮 TL 自己跑出来的）
+
+**L1. 链条（base → B1 → 套件 → B2）。**
+
+| 环节 | SHA / 值 | 说明 |
+| --- | --- | --- |
+| base（prerelease） | `b9f4f928b0805e4881b536ae7ddd460f78f73f7a` | cycle `181235` 的 M2 |
+| B1（判据 + JS 镜像 + 测试 + 三份投影） | `f7af6eb3ca472880fa54607213ef89a9c245c6ce`（tree `807f1c69e9f2a8eea103801611307050552891d6`） | 提交 `19:16:41`，6 文件 `+17/−6`：`benchmarks/make_dashboard.py`、`benchmarks/make_live_cycles.py`、`tests/test_gate_tooling.py`、`benchmarks/results/dashboard/{live-cycles.html,live-cycles-data.js,ledger-index.json}`；`mini_vllm/` 零改动、`scripts/prelease_publish.py` 零改动 |
+| 全量套件（干净 B1 树上跑） | **4608 passed, 1 warning in 1113.80 s (0:18:33)**，`FULL_SUITE_EXIT=0` | 日志 `dsh_output/191000/pytest_full.log`；**不传 `--timeout`**、`env -u MINI_VLLM_PREFILL_THREADS`、不接 `\| tail`；开跑时 `gates/191000/` 不存在 |
+| B2（5 份产物 + 账本 + 本节 L） | 见 `git log --oneline` | `proposals.json`（8 filed / `lane_count 8` / `approved` 1 条）、`proposals_decision.json`（顶层 `approved_id` + `filed_after_decision` + `late_filed`）、`pytest.json`、`timed_path_proof.json`、`no_gate.json` |
+| 账本行 | `benchmarks/ledger/191000.json` | `created_at 2026-12-11T19:36:09+0800`、`kind no_gate`、`decision rejected`、`perf_index 1.0`、`gates.G1_tests True`（本轮这一行自带测试证据）、26 键 |
+| M1 / M2 | 由 `prelease_publish.py --run-id 191000` 产出，记在 `gates/191000/pytest.json:published.final_head` | 不写进本节：L 属于 B2，M1/M2 在 B2 之后才存在（append-only 的代价，同 §7.320.L / §7.322.L 处理） |
+
+套件的 `1113.80 s` **不能与 §7.322 的 `1111.23 s` 相比**：本轮套件跑的时候机器上有别的会话在跑
+（外部 `weengine` 的 pytest + 一次 `--collect-only`，`loadavg` 约 2.5，套件本身只用 8 线程）。这一段是
+免责，不是解释——**本轮没有任何性能结论来自这次套件**。
+
+**L2. 本轮 TL 自己跑出来的数（其余一律标「自报」）。**
+
+1. **门槛语义（base vs patched，同一份 charted record `033005`）**：`perf_index` 取 `0.97` → base
+   `True` / patched `False`；`1.0299` → `True` / `False`；`1.03` → `True` / `True`；`1.05` →
+   `True` / `True`。边界落在 `1.03` 上，不是落在 `1.0299` 上。证据 `dsh_output/191000/tl/bar_proof.txt`。
+2. **真档案 0 回翻**：同一份 `benchmarks/ledger/` 上，base 与 patched 的 accepted 集合都是
+   **11 条、run_id 逐条相同**，累计都是 `2.8371683108159402`。也就是说，今天看板上的 11 条
+   **全都在 1.03 之上**（最低 `081008 = 1.0351848503047913`），这条补丁**不改今天的发布状态**，
+   只堵住将来。
+3. **变异证明（假绿对照）**：把 `benchmarks/make_dashboard.py` 换回 `b9f4f928` 的版本
+   （`git show b9f4f928:benchmarks/make_dashboard.py > benchmarks/make_dashboard.py`）后
+   `pytest -q tests/test_gate_tooling.py` → **1 failed, 4 passed**；`git checkout --` 还原后
+   **5 passed**（还原文件 sha `b1d58d59…`）。证据 `dsh_output/191000/tl/mutation_proof.txt`。
+   ——新 fixture 里的 `1.02` 那一行就是为了让「旧口径也会把它串进累计」这件事变成可测的。
+4. **投影三件套不是手写的**：只改 Python 判据、没重生成时
+   `tests/test_committed_artifacts_are_up_to_date` 当场红；`python3 benchmarks/make_live_cycles.py`
+   之后回绿。提交进 B1 的三个文件里，`live-cycles.html` 的 diff **正好 1 行**（就是那句 JS 判据），
+   两个 JSON 只差 `generated_at` / `built_at`（`git diff --numstat` 三行全是 `1/1`），
+   11 条 accepted 的输出逐字节相同。
+5. **发布前的 ERROR 集合是可预期的**：B2 提交后、发布前 `check_evidence.py --since 191000` →
+   `ERRORS: 13`，即 **11 条看板投影漂移（A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37）+ A44 + A45**
+   （文案都是「archive 有 1153 行 / 投影有 1152 行」）。这 13 条由发布器重写 9 份投影清掉，
+   不是「顺手修干净」的。B2 之前 `check_release_state.py` → `exit 0`、`problems []`、
+   `ledger_cycles 1152` / `accepted 11` / `cumulative 2.8371683108159402`（那时新账本行还没写）。
+6. **文档自检**：读 `docs/CYCLE_RUNBOOK.md` 的 6 个测试文件（`test_check_evidence_doc_cli_flags` /
+   `_docs_commands` / `_document_references` / `_runbook_commands` / `_runbook_gate_values` /
+   `_specialist_roster`）在**最终文档状态**（含本节 L）上重跑 → **51 passed in 0.80 s**。
+
+**L3. 本轮的两处自我更正（append-only，不回改上面的段落）。**
+
+1. **判决时点不再来自我的转述**。`dsh_output/191000/tl/decision.json` 事后补正过一次：w1 的 filed
+   时点我先写成 `19:15`，实为 `19:14`；w3 的 `19:15:26` 是**裁决文件落盘之后**才写的，因此
+   记进 `filed_after_decision` 而不是当成「参与本轮比较」。补正之后 `decision.json` 的 mtime 已
+   **不是**裁决时刻，所以 `gen_artifacts.py` 里的 `decision_clock` 是**字面量 `19:14:47`**，
+   并断言 `decision.json` 的 mtime 严格大于它、把这个理由写进产物注脚；
+   所有 filed 时点一律读 `proposal.json` 的 mtime。与 §7.322.L3 同一条修法：
+   **证据必须来自被测对象，不能来自转述**。
+2. **A–K 与 L 同批进 B2**（`### K` 之前的 `### I` 已写过理由，这里补数字）：全量套件跑在干净 B1
+   树上，而 B1 里没有 §7.323。文档定稿后把 6 个读 runbook 的测试文件重跑（见 L2.6，51 passed），
+   用来确认「文档晚于套件」不会让套件结论过期。代价是 B1 的提交信息里没有文档，
+   收益是 `pytest.json:head == 真跑那棵树`。
+
+**L4. 发布后必须成立的三条（留给下一轮复核）。**
+`prelease_publish.py --run-id 191000` 重写 9 份产物之后：
+(a) `python scripts/check_evidence.py --since 191000` → `ERRORS: 0`；
+(b) `python scripts/check_release_state.py` → `problems: []`，`ledger_cycles 1153` / `accepted 11`；
+(c) `python scripts/prelease_publish.py --check` → `changed: 无`。
+
+**L5. 结论字段（与 §H 一致，不重复声称）。** `decision rejected`、`kind no_gate`、`perf_index 1.0`、
+B8 **78.76 → 78.76**（未重测）、`acc -/12`、`ver -`；**本轮没有开任何性能车道，没有跑门禁。**

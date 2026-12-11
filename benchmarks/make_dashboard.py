@@ -133,7 +133,14 @@ def accepted_cycle(cycle: dict) -> bool:
     """
     if str(cycle.get("decision") or "") != "accepted":
         return False
-    if cycle.get("perf_index") is None:
+    # The bar is part of the definition, not a separate display concern: a row
+    # that says "accepted" at 0.97 still multiplies the cumulative chain and can
+    # still be frozen into a version bundle, so the release threshold has to be
+    # checked here or it is not checked at all.  0/11 archived accepted rows are
+    # below 1.03 (lowest 1.0351848503047913, cycle 081008), so this tightens the
+    # predicate without retro-invalidating the chain.
+    perf_index = _num(cycle.get("perf_index"))
+    if perf_index is None or perf_index < GATE:
         return False
     gates = cycle.get("gates") or {}
     if not isinstance(gates, dict):

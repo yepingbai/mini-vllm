@@ -279,7 +279,7 @@ function finalize(records) {
   ));
   let cumulative = 1;
   return sorted.map((r, i) => {
-    const accepted = r.decision === 'accepted' && r.perf_index != null;
+    const accepted = r.decision === 'accepted' && num(r.perf_index) != null && num(r.perf_index) >= GATE;
     if (accepted) cumulative *= r.perf_index;
     return {...r, n: i + 1, accepted, cumulative};
   });
