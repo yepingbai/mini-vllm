@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "154705",
+  "created_at": "2026-12-11T16:28:44+0800",
+  "branch": "bench-dev-improved-154705-agent1",
+  "proposal_id": "154705-w6-chain-note-version-count",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:154705-w6-chain-note-version-count",
+  "tl_signoff": "SIGNED:154705",
+  "decision": "rejected",
+  "reason": "release-safety record: no perf lane is open; the only source variable is the chain-length source in the release-doc generators (CHAIN_NOTE literal '8 版' -> derived from the accepted sequence). mini_vllm/ is untouched by construction (git diff --name-only 93436c8f..HEAD | grep -c '^mini_vllm/' = 0), so perf_index stays 1.0 and B8 is not re-measured.",
+  "notes": "8/8 lanes filed. Approved: w6 chain-note derivation. Three premises refuted by workers: w2 (missing 'approved' key does not crash; present-but-truthy-non-object does), w5 (the sampling branch is not a check: an all-NaN row returns 10/13 under sampling while greedy returns 0), w7 (real Qwen3-0.6B, block 256, prompt 65/129: the short row's first decode step is 151936/151936 NaN and argmax->0, while the gate's decode_b8 prompts are all length 128 so the gate is structurally blind to pad lanes). Deferred: w2 approved-shape guard (queue #1), w3 A17+A19 (queue #2), w8-D1 indent fidelity (queue #3), w4 contract/2, w1+w5 merged greedy-finiteness design. Full suite 4597 passed / 1120.85 s on clean B1 (c9ffb07e).",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/154705/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

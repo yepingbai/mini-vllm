@@ -26082,6 +26082,10 @@ sentinel 门禁，见 §K0）；拒绝 w2/w3/w8-D1（都是**潜在/静默**缺�
 5. **门禁对 pad lane 完全瞎**这件事本轮之前只是「怀疑」，现在是**真模型实测**（§F w7）：
    短 prompt 的首个 decode step 输出全 NaN。这不再是「性能上过不了 1.03」的问题，而是
    **正确性 + 门禁覆盖**的问题，已升为 §K0。
+6. **我写的门禁记录自己字段不对**（A18 + A220 抓到，详见 §L4）。这条是 TL 自己犯的，不是 worker：
+   我把 `filed` 写成 lane 名（`w1..w8`）并漏了 `lane_count`，两边（decision 与 `no_gate.json`）
+   自洽所以 A18 的「集合比较」先绿，但档案里 215 份同类记录用的是**提案 id** —— **自查要对着
+   档案的多数形状，不是对着自己两边自洽**。
 
 ### H. 诚实边界
 
@@ -26103,7 +26107,8 @@ sentinel 门禁，见 §K0）；拒绝 w2/w3/w8-D1（都是**潜在/静默**缺�
 - w6：`patch` 在 JSON 内（8481 chars）、`/tmp/w6_{pristine,sim,apply3}/`
 - w7：`probe_model.log`、探针脚本、`patch`/`next_round` 在 JSON 内
 - w8：`measurements.json`、`d1.patch`、`toy_d1.py`、`ce_*.txt`
-- TL：`tl_bare_patched.log`（443 WARN）、`suite/`（全量日志）、门禁目录 `benchmarks/results/gates/154705/`
+- TL：`tl_bare_patched.log`（443 WARN）、`suite/`（全量日志）、`gate_staged/`（落树前的暂存）、
+  `ce_midpublish{,2,3}.log`（§L3 的三个状态）、门禁目录 `benchmarks/results/gates/154705/`
 
 ### J. 教训
 
@@ -26133,3 +26138,68 @@ sentinel 门禁，见 §K0）；拒绝 w2/w3/w8-D1（都是**潜在/静默**缺�
 4. w4 `contract` 升 `/2` + 快照语义（注意：v1 两条记录 append-only 保留）。
 5. w1 与 w5 合并成一个设计（谁在 greedy 前把非有限值变成可判定值），配 sentinel 门禁。
 6. 已冻结 `versions/v009–v011/README.md` 的 `8 版`：errata 登记（不改写）。
+
+### L. 落地记录（B1 之后写，全部是本轮 TL 自己跑出来的数）
+
+**L1. B1 与全量套件。** `c9ffb07e`（9 文件，`+262/−9`；`mini_vllm/` 零改动），tree
+`238bc63da11d595ed7447c1cde449e47d3693e62`。门禁产物**先暂存在
+`dsh_output/154705/gate_staged/`**，等套件跑完才落树（`§7.318.J6`：真实档案测试会扫
+`benchmarks/results/gates/`，半写目录会让 8 个测试假红）。套件命令：全量 `pytest -q`，
+**不带 `--timeout`**、`env -u MINI_VLLM_PREFILL_THREADS`，输出重定向到文件（不接 `tail`）：
+
+```
+4597 passed, 1 warning in 1120.85s (0:18:40)   EXIT=0
+```
+
+日志：`dsh_output/154705/suite/pytest_full_b1.log`。跑套件时工作树只剩两个**未跟踪**的
+暂存目录，`git status` 里没有任何已跟踪文件的修改 —— 这是「干净 B1」的定义。
+
+**L2. 门禁目录与台账。** 套件绿之后才写
+`benchmarks/results/gates/154705/`（`proposals.json`、`proposals_decision.json`、
+`pytest.json`、`timed_path_proof.json`、`no_gate.json`）与
+`benchmarks/ledger/154705.json`（`created_at 2026-12-11T16:28:44+0800`、`kind no_gate`、
+26 键）。`no_gate.json` 记 `changed_files 23 / authored_files 15 /
+regenerated_artifacts_by_publish 8`，`test_suite.passed 4597`，
+`pytest.json` 的 `head` 与 `run_head` 都是 `c9ffb07e`，`flake.runs_this_cycle: 1`
+（本轮没有 flake，一次跑完）。
+
+**L3. 扫描器的三个状态（本节唯一的数字对比）。**
+
+| 状态 | ERRORS | WARNINGS | 说明 |
+|---|---|---|---|
+| B1 树，门禁目录未落 | **0** | **443** | 与补丁前同数（§D 末行） |
+| 门禁目录落树后 | **14** | 445 | 其中 2 条是我自己的记录字段错，见 L4 |
+| 修完记录字段后 | **13** | **444** | 13 = dashboard 11（A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37）+ A44 + A45；444 = 443 + A91 |
+
+这 13 条 + A91 的共同前提是**同一件事**：账本已经 1149 行，而
+`dashboard/*`、`gate_registry.json` 的投影还停在 1148 行。**只有
+`prelease_publish.py --run-id 154705` 能把它们清掉**（它在发布时重算 9 份产物）；
+在发布前把它们当「错误」修是错的 —— 那等于手改投影，正是 `§7.318` 立 0f/0g 要禁的事。
+中途日志：`dsh_output/154705/ce_midpublish{,2,3}.log`。
+
+**L4. 第 6 条自我更正：门禁记录自己的字段。** 第一次落树后 `A18` 报
+`lane_count None != 8 filed lane(s)`，`A220` 报 *approves a proposal its own record does not
+file*（它读到的是 `approved.title`，因为 A220 优先取 title，而 title 不是 id）。两处都不是
+发布滞后，是我写错了：
+
+1. `filed` 应放**提案 id**（档案里 215 份 `(False,True,True)` 形状的记录都是这么写的），
+   我放的是 lane 名 `w1..w8`；
+2. `proposals_decision.json` 漏 `lane_count`；
+3. A220 取 `approved.title` 优先于 `approved.id`，所以补一个顶层的 `approved_id`（字符串），
+   它按 `approved → approved_proposal → chosen → approved_id` 的顺序被读到。
+
+修法保持 worker 自己写的 id 原样（含 `w3-/w4-/w5-/w7-/w8-` 前缀不一致 —— 那正是
+「filed ids kept as workers wrote them」的意思），lane 名移到新字段 `lanes`。
+修完 A18/A220 归零，13 条剩下的全是 L3 的投影滞后。
+**自查的教训**：A18 比的是 decision 与同轮 `no_gate.json` 的 `proposals` 块，两边都写 lane 名
+时它照样绿 —— **两边自洽不等于符合档案**，要对着多数形状写。
+
+**L5. 结论字段（与 §H 一致，不重复声称）。** `decision rejected`、`kind no_gate`、
+`perf_index 1.0`、B8 **78.76 → 78.76**（未重测）、`acc -/12`、`ver -`。
+
+**L6. 发布后必须成立的三条（留给下一轮复核）。**
+`prelease_publish.py --run-id 154705` 重写 9 份产物之后：
+(a) `check_evidence.py --since 154705` → `ERRORS: 0`；
+(b) `check_release_state.py` → `problems: []`；
+(c) `prelease_publish.py --check` → `changed: 无`。
+L3 的 13 ERROR 与 1 条 A91 WARN **必须变成 0**，否则说明发布没有真的重算投影。
