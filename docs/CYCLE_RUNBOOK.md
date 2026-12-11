@@ -30326,3 +30326,162 @@ B1（源码+用例+四处文档，`03:45:06`）→ 全量单测（干净 B1 树�
 
 **L6. 与 `main` 的距离。** `main` 仍是 `882232ae84d92749c9360b637e74bab96829bd32`，未动。
 M2 时 `git rev-list --count main..prerelease` = **2159**（这个数每个 commit 都会变，这里是 M2 的快照）。
+
+## §7.336 cycle 041015 — 裸 `gather` 抛出首个异常后，兄弟候选仍在解码；本轮把「先 cancel、再 await、后 aclose」钉成唯一形状
+
+### A. 一句话
+
+`create_completion` / `create_chat_completion` 的非流式路径把 `_collect` 协程丢给裸 `asyncio.gather`（原
+`api_server.py:480`、`:625`）。`gather` 只**传播**第一个异常，不取消其余 awaitable：只要 `n>1`，一个候选失败后
+剩下的候选会继续解码到 `max_tokens`，而调用方早已拿到 500。更糟的是这些生成器随后**正常耗尽**，而
+`AsyncLLMEngine.generate` 的 `finally`（`async_engine.py:242-252`）只在 `if not state.finished` 时才排
+`('abort', request_id)`——「正常耗尽」就是 `finished`，于是引擎唯一的放弃请求路径**永远不执行**，废弃序列只能靠
+跑完整个长度退场。本轮新增 `_collect_all`：按 job 顺序建生成器，异常时 cancel → await → `aclose()` 全部，然后原样
+重抛**同一个异常对象**。
+
+### B. 裁决（8 条落盘，批准恰好 1 条）
+
+| lane | 提案 | 裁决 | 一句话理由 |
+| --- | --- | --- | --- |
+| lane7 `api-server` | `041015-lane7-gather-abandoned-generators` | **APPROVED** | 唯一同时满足「可达的真实缺陷 + 不在计时路径 + 红绿确定」的候选；两条前轮已因预算推迟，现居队列首位 |
+| lane8 `verification` | `041015-lane8-check-unreadable-dashboard-json` | DEFER（次席） | `--check` 遇到不可解析的 dashboard.json 抛裸 `JSONDecodeError`（只有字符偏移、不点名文件）；`scripts/` 单文件、改动小，但本轮让位；顺带把队列 #5 从「3 处」纠正为「**1 处**」 |
+| lane5 `decode-sampling` | `041015-lane5-sampler-exit-vocab-bound` | DEFER | 现队列里证据最扎实的**需门禁**项：空洞 id 151700 经 5 条采样路径原样流出，但所有正解都在被测解码步上 |
+| lane4 `prefill-sched` | `041015-lane4-preempt-stream-invariant` | DEFER | 以「否定」回答队列 #8：chunked head 从不被抢占、重 prefill 逐字节一致、abort 不到 `postprocess`——没有缺陷可修，只剩一个可选 tripwire |
+| lane1 `attn-kv` | `041015-lane1-gather-length-pin` | DEFER | 截断测量是新的（`[0,1]`/len 100 → `(64,4,8)`，无异常），但两条 strict-xfail 钉的是我们**打算改掉**的行为，应与门禁断言同轮落地 |
+| lane3 `runtime-threads` | `041015-lane3-affinity-clamp` | REJECT | 测量真实（cpu_count 32 / affinity 8 → 宽 24 窄 16），但改的是 `platform.py` 的线程宽度——本仓里线程宽度就是性能变量；且要连带改 `test_prefill_threads.py:71-78` 的语义，是第二个变量 |
+| lane2 `gemm-linear` | `041015-lane2-no-gate-free-candidate` | 无提案（诚实空） | 唯一真修法（面板缓存键）在计时路径上，周边可免门禁的都已被钉住；留下两条观察：`test_linear_panel_plan_cache.py:29-31` 的 docstring 数字是错的，`linear.py:11-13` 的 `divide()` 是裸 assert（`-O` 下静默） |
+| lane6 `memory-capacity` | `041015-lane6-no-gate-free-capacity-candidate` | 无提案（诚实空） | 重申上轮 REJECT：`config.py:86` 与 `:94-95` 对 `num_kvcache_blocks=0` 的两种理解没拆清之前，不许把它钉成契约 |
+
+### C. 变量与实现（一个变量：失败路径的清理形状）
+
+**C1. 助手形状。** `_collect(agen)`（`:205`）不再自己造生成器，只负责把一个迭代器排干；新增
+`_collect_all(engine, jobs)`（`:215`）：先按 job 顺序建 `generators`，再 `asyncio.create_task(_collect(agen))`
+（`:234`），`try: return await asyncio.gather(*tasks)`；`except BaseException:` 逐个 `cancel()` →
+`await asyncio.gather(*tasks, return_exceptions=True)` → `raise`；`finally:` 逐个 `await agen.aclose()`。
+
+**C2. 顺序不是风格，是正确的必要条件。** 对一个正被活任务迭代的异步生成器调 `aclose()` 会抛
+`RuntimeError('aclose(): asynchronous generator is already running')`。所以「cancel 完立刻 aclose」是错的，
+必须先把任务**等回来**（`return_exceptions=True`，否则 `CancelledError` 会在这里二次抛出、盖掉原异常）。
+这一条由 lane7 的红绿过程实测得到，不是推演。
+
+**C3. 成功路径逐字节不变。** 生成器创建顺序 = job 顺序（`n` 个候选的 `-{j}` 顺序不变），结果顺序 =
+`gather` 的入参顺序，因此 `:515-525` 与 `:666-676` 的 `zip`/`enumerate` 与 usage 累加一个字都不用改；
+`_collect_all` 的清理只在 `BaseException` 已经传播之后才跑。
+
+**C4. 不直接调 `abort()`。** 清理留给生成器自己的 `finally`（`async_engine.py:242-252`），这样引擎的
+`_requests` 记账与 abort 消息不可能互相矛盾。若在助手里手动 `abort(request_id)`，就等于绕过
+`state.cancelled` 的判定，把一个「客户端走了」的事件伪装成外部 abort。
+
+**C5. 未动的边界。** 流式两个 handler（`_stream_completions` `:543`、`_stream_chat` `:690`）未改：它们走
+`task.cancel()`，语义不同、本轮不碰。`mini_vllm/engine/**`、`scripts/`、`benchmarks/` 零改动。本轮 B1 只改两个文件：
+`mini_vllm/server/api_server.py`（+42/−9）与 `tests/test_api_server_gather_abort.py`（新增 154 行）。
+§7.336 这一节的 runbook 追加属于**本轮记录**（B2），不是被批准的补丁内容——裁决条件第 1 条禁止的是「补丁改 docs」。
+
+### D. 验证（不变量 ↔ 测试）
+
+| 不变量 | 测试 | 为什么它值得钉 |
+| --- | --- | --- |
+| 旧形状的证词：裸 `gather` 下兄弟跑满 `max_tokens` 且从不被取消 | `test_the_old_bare_gather_shape_drains_siblings` | 它在**两棵树上都绿**，这是有意的：它记录 `_collect_all` 存在的理由，不是红绿判据 |
+| 异常离开助手前，所有生成器已关闭，幸存者远未跑满，且 teardown 走 cancel 而非耗尽 | `test_collect_all_closes_the_survivors_before_the_error_leaves` | 本轮唯一会翻绿的断言；`emitted(b) < TOKENS` 同时证明「停下来过」与「不是被跑满」 |
+| 抛出的是**同一个异常对象**，且创建顺序 = job 顺序 | 同上（`raised.value is boom`、`engine.calls`） | 包一层 `HTTPException` 会改变响应码/错误码，等同于静默改 API |
+| 成功路径返回顺序不变，已耗尽的生成器 `aclose()` 是 no-op（每个恰好一次） | `test_collect_all_returns_results_in_job_order_on_success` | 防止「修失败路径把成功路径顺序改了」这类回归 |
+
+**D1. RED（修复前，同一份测试代码跑未打补丁的模块）。** lane7 把
+`git show cadcba1e:mini_vllm/server/api_server.py` 导出到 `/tmp/prepatch/`（工作树零改动）后跑同一个 L2 用例：
+`AssertionError: sibling still running at response time: ['a:0', 'b:0', 'a:closed', 'b:1']`
+→ `assert 'b:closed' in [...]` 失败，**1 failed**。逐条输出在 `dsh_output/041015/redgreen.log`。
+
+**D2. GREEN（修复后）。**
+
+| 命令 | 结果 |
+| --- | --- |
+| `pytest -q tests/test_api_server_gather_abort.py` | **3 passed**（1.45 s，lane7 自报；TL 重跑 1.46 s） |
+| 同一条 L2 用例（patch 后树） | **1 passed**（6.17 s） |
+| 服务器族 12 个文件（`test_api_server*.py` + `test_async_engine*.py` + 新文件） | **126 passed, 1 warning**（8.03 s，TL 亲手） |
+| 全量套件（干净 B1 `a64fa756`，无 `--timeout`，`env -u MINI_VLLM_PREFILL_THREADS`） | **4688 passed, 1 xfailed, 1 warning in 1109.15s（0:18:29），`FULL_SUITE_EXIT=0`** |
+| 6 个读 runbook 的文档测试 | **51 passed in 2.49s（`DOC_EXIT=0`，`doc_tests.log`）** |
+
+### E. 台账
+
+`benchmarks/ledger/041015.json`：`kind no_gate`、`decision rejected`、`perf_index 1.0`（占位）、`rounds 0`、
+`gates.G0_scope true`、`gates.G1_tests true`、`gates.G5_review false`、`timed_path_untouched true`。
+**没有跑门禁**：16 条性能车道全部关闭，本轮改动是 `mini_vllm/server/` + `tests/`，两者都不在
+`timed_path_files` 上，`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e…`，所以 `timed_path_intersection` 为空。
+许可来自「本轮没有构建任何性能变量」，**不是**「这段代码不可能变快」——`(n-1)×max_tokens` 的浪费本轮**没有测量**，
+任何数字都不得写进台账或本节当作实测。
+
+### F. 讨论与本轮自我更正
+
+1. **为什么是 lane7 而不是 lane5。** lane5 的证据更硬（真实 `lm_head.weight` 有 267 个非零空洞行、范数
+   0.30–0.36 对比具名 0.93，五条采样路径都会把 151700 原样返回），但它的每一条正解都落在被测的解码步上
+   （`Sampler.forward` 里收窄/屏蔽 logits、加载时裁 `lm_head` 行、或 host 侧钳位），必须占一个门禁档期；
+   而门禁本轮不开。lane7 的服务端改动不在计时路径上，可以当场做完并当场验证。
+2. **为什么把「证词」留在仓库里，尽管它不会变红。** 只留一条会翻绿的断言，等于把「为什么需要这个助手」交给
+   记忆。证词用一个本地复刻的旧形状（`_old_collect` + `asyncio.gather`）把「兄弟跑满 20 个 token、`b:cancelled`
+   根本不出现」写死；它同时对两棵树成立，所以它不是红绿判据——这一点在文件 docstring 里明写，避免下一个人
+   误以为它是回归测试。
+3. **lane7 的第一次 RED 是错的，两次。** 第一次断言写在 `with TestClient(...)` 块之后——teardown 本身就会取消
+   幸存者，两棵树都「绿」；第二次没加 `raise_server_exceptions=False`，Starlette 把异常重新抛出，500 根本没到
+   断言。最终把日志快照挪到**响应返回的瞬间**、并在块内断言，才拿到可信的 RED。这说明 L2 层天生脆，
+   裁决条件第 6 条因此允许丢 L2、但**不许**削弱 L1；实际交付里 L2 只存在于 `redgreen.log`（仓外），
+   仓内文件是纯 L1（假异步生成器，无引擎、无 FastAPI），1.45 s（lane7）/ 1.46 s（TL 重跑）跑完。
+4. **一处队列纠正。** 队列 #5 写着 `prelease_publish.py` 有 3 处未加守卫的 `json.loads`（`:221/:692/:776`）。
+   lane8 逐个查证：真正可达且未捕获的**只有 1 处**——`:221`（经调用点 `:260-262`）；`:692` 重新解析的是
+   `:847-851` 已经守卫过的字节；`:776` 位于 `render_stamped` 的 `try/except (ValueError, IndexError)`
+   （`:806`/`:833`）之内。§K 与队列已按 1 处改写。
+5. **不写任何成本数字。** 「一个坏候选烧掉 `(n-1)` 条全长解码」这句话只能在「未测量」的限定下出现。lane7
+   自报的 token 计数、lane5 的范数、lane3 的亲和性读数、lane4 的 transcript 哈希，全部只用于「是否值得开工」
+   的判断，TL 一条都没有重跑，因此没有一条进入台账。
+
+### G. 取证与自查
+
+- 本轮 TL 亲手跑的：新测试文件（3 passed / 1.46 s）、12 个服务器族文件（126 passed / 8.03 s）、
+  干净 B1 树上的全量套件（见 `gates/041015/pytest.json`）、6 个文档测试、发布链上的三条复验。
+- 只核对了「无第二个调用点」这一点：`_collect` 在本轮之后仅被 `_collect_all` 调用（`grep` 全仓）——
+  否则把签名从 `(engine, prompt, params, request_id)` 改成 `(agen)` 会留下一个静默的坏调用点。
+- worker 自报、本轮未重跑的数字：lane7 的 token 计数与 6.17 s L2、lane1 的 `(64,4,8)`/`(96,4,8)` 形状、
+  lane3 的 `taskset` 读数、lane4 的 `[628,891,680,47]`、lane5 的 267 行/范数、lane8 的 3→1 站点普查。
+- 没有跑门禁、没有跑 12 条 golden、没有动 `benchmarks/golden/`、没有动 `main`。
+
+### H. 发布链
+
+B1（源码 + 新测试，`04:19:50`，两文件 +196/−9）→ 全量单测（干净 B1 树）→ 本节 A–K → 文档测试（6 个读 runbook
+的文件）→ `gen_artifacts.py`（staged 到 `dsh_output/041015/gate_staged/`，断言 `HEAD==B1`、干净树 ⊆
+{docs M, ledger ??}）→ `cp -n gate_staged/*` 进 `benchmarks/results/gates/041015/` → `make_ledger_row.py`
+（手写 `no_gate` 行）→ `check_evidence.py --since 041015` → B2（文档 + 产物 + 台账）→ M1
+（`git merge --no-ff` 进 `prerelease`）→ `prelease_publish.py --run-id 041015` → M2 → push 两个 ref →
+M3（§7.336.L）→ 再 push → 复验两个 ref → heartbeat → release。
+
+### I. 与 `main` 的距离
+
+本轮不动 `main`（`882232ae84d92749c9360b637e74bab96829bd32`），只推 `prerelease` 与
+`bench-dev-improved-041015-agent1` 两个 ref。推进后的距离读数与发布后三条复验写在 §7.336.L。
+
+### J. 本轮修正/证伪的队列条目
+
+| 队列条目（§7.335.K） | 本轮结论 |
+| --- | --- |
+| #1 `api_server` 的 gather 抛弃生成器（lane7） | **落地**（本轮唯一变量）：`_collect_all` 取代两处裸 `gather`；L1 三条断言；流式 side 未动 |
+| #5 `prelease_publish.py` 的 3 处 `json.loads` | **纠正为 1 处**：仅 `:221`（经 `:260-262`）真实可达；`:692` 已被 `:847-851` 守卫；`:776` 在 `render_stamped` 的 `try/except` 内 |
+| #3 `_gather_cached` 的长度断言（lane1） | 待办不变。补充实测：合成 `(8,32,4,8)` 缓存下 `[0,1]`/len 100 → `(64,4,8)`、`[0,-1,2,3]` → `(96,4,8)`，**只有全 padding 才抛异常** |
+| #2 采样出口侧词表上界（lane5） | 待办不变，且证据升级：真实 `lm_head.weight` 的 267 个空洞行非零（范数 0.30–0.36），tokenizer 把空洞 id 解码成空串 |
+| #8 scheduler 的两个待证问题（lane4） | **以否定关闭**：chunked head 从不被抢占（留在 waiting，`preempt()` 只看 running）；单 token 后抢占重 prefill 逐字节一致（`[628,891,680,47]`）、块账目回到 4/4；abort 不到 `postprocess`（唯一调用点 `llm_engine.py:132`）。可选 tripwire 与 `test_scheduler.py:266-304` 重叠 |
+| #4 面板缓存键加 shape | 待办不变（计时路径，无档期）。附带：`test_linear_panel_plan_cache.py:29-31` 的 docstring 说「0 of 15 调用点传 cache」，实测是 19 个调用点 / 3 个带 cache / 3 个在该文件内——与翻 strict xfail 同轮改 |
+| #7 `taskset` 被静默忽略的观测性（lane3） | 升级为 REJECT 理由：`platform.py` 的线程宽度在本仓属于性能变量，「门禁主机上是恒等」不足以免门禁；要落地必须占门禁档期或先有一份「`platform.py` 线程宽度不在计时路径」的书面裁定 |
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.335.K）
+
+0. **`prelease_publish.py:221` 的 `json.loads` 守卫（lane8）** —— 一处，`scripts/` 单文件，不需门禁；
+   `--check` 遇到坏 dashboard 应点名文件而不是吐字符偏移。已纠正为「1 处」，不是 3 处。
+1. **`_gather_cached` 的长度断言 + 两条 strict-xfail（lane1）** —— 一行 assert 落在计时路径，需门禁档期；
+   pin 与该 assert **同一提交**落地，不提前。
+2. **采样出口侧词表上界（lane5）** —— 需门禁档期 + 全词表 argmax 审计；判据是「空洞 id 不再流出」，
+   不是 `perf_index`；退化行 fallback（`sampler.py:154-198`）也要同一条上界。
+3. **面板缓存键加 shape（`linear.py`，需门禁档期）** —— 同轮改 `test_linear_panel_plan_cache.py:29-31`
+   的 docstring 数字与两条 strict xfail，并决定 `divide()` 裸 assert 是否换成显式 `raise`。
+4. **`platform.py` 线程宽度的档次裁定（lane3）** —— 要么给一份「线程宽度不在计时路径」的书面裁定，
+   要么占门禁档期；在此之前 `taskset -c 0-7` 下的 3x 超订保持不修。
+5. **scheduler 可选 tripwire（lane4）** —— 若不做，队列 #8 以「未发现缺陷」关闭；若做，先说明它与
+   `test_scheduler.py:266-304` 的差异。
+6. **`run_gate.py:499` + `:771`（独占一轮）** —— 必须在任何性能轮之前做完。
+7. **G5 读者侧规则 + 4 行 grandfather 表（§7.335.K #0 遗留）** —— 写入侧已严，读者侧仍未查。

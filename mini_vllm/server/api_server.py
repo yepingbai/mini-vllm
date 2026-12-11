@@ -202,14 +202,46 @@ def _candidate_params(params: SamplingParams, j: int) -> SamplingParams:
     return replace(params, seed=params.seed + j)
 
 
-async def _collect(engine: AsyncLLMEngine, prompt, params: SamplingParams, request_id: str):
-    """Drain a request and return its final :class:`RequestOutput`."""
+async def _collect(agen):
+    """Drain one ``engine.generate`` iteration and return its final output."""
     last = None
-    async for output in engine.generate(prompt, params, request_id):
+    async for output in agen:
         last = output
     if last is None:  # pragma: no cover - defensive
         raise HTTPException(status_code=500, detail="engine produced no output")
     return last
+
+
+async def _collect_all(engine: AsyncLLMEngine, jobs):
+    """Return the final :class:`RequestOutput` of every ``(prompt, params, id)`` job.
+
+    ``asyncio.gather`` propagates the first exception but leaves the other
+    awaitables running, so a bare ``gather`` over :func:`_collect` would let the
+    surviving candidates decode on after the caller already has an error.
+    :meth:`AsyncLLMEngine.generate` only queues its abort when the generator is
+    closed while unfinished (``async_engine.generate``'s ``finally``), and a
+    generator that exhausts normally looks finished, so the abandoned sequences
+    would never be aborted.  The generators are therefore created here, in job
+    order, and closed on the first failure.  The order is not negotiable:
+    cancel the drain tasks, *await* them, and only then ``aclose()`` -- closing
+    a generator that a live task is still iterating raises
+    ``RuntimeError('aclose(): asynchronous generator is already running')``.
+    The original exception object is re-raised unchanged.
+    """
+    generators = [
+        engine.generate(prompt, params, request_id) for prompt, params, request_id in jobs
+    ]
+    tasks = [asyncio.create_task(_collect(agen)) for agen in generators]
+    try:
+        return await asyncio.gather(*tasks)
+    except BaseException:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        raise
+    finally:
+        for agen in generators:
+            await agen.aclose()
 
 
 def _usage_dict(usage) -> dict:
@@ -477,8 +509,8 @@ def create_app(
                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
             )
 
-        results = await asyncio.gather(
-            *[_collect(engine, prompt, p, rid) for _, prompt, rid, p in jobs]
+        results = await _collect_all(
+            engine, [(prompt, p, rid) for _, prompt, rid, p in jobs]
         )
         choices = []
         prompt_tokens = completion_tokens = 0
@@ -622,11 +654,12 @@ def create_app(
                 headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
             )
 
-        results = await asyncio.gather(
-            *[
-                _collect(engine, prompt_ids, _candidate_params(params, j), f"{request_id}-{j}")
+        results = await _collect_all(
+            engine,
+            [
+                (prompt_ids, _candidate_params(params, j), f"{request_id}-{j}")
                 for j in range(body.n)
-            ]
+            ],
         )
         choices = []
         completion_tokens = 0
