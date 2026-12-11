@@ -26463,7 +26463,7 @@ print(f([{"run_id":"999","created_at":"2026-12-03T10:00:00+0800","decision":"acc
 | r2 | `171344-r2-approved-shape` | 备选（队列第 1） | `:449` 是全文件唯一无守卫读；765 份 decision：`approved` 452 object / 310 missing / 3 null / **0** 非对象；`approved: ["x"]` 在两条调用路径都以同一 `AttributeError` 中止，且发生在**任何写之前**；7 failed/4 passed → 11 passed |
 | r3 | `171344-r3-a17-a19` | 备选（潜在，崩溃面大） | A17 `:2111` / A19 `:2300` 对顶层非对象 `.get` 无守卫，`run()`/`main()` 无 `except`；注入 `[]` 后旧代码 1.4 s 中止且不打印 `ERRORS:`、新代码 71.7 s 完成 `0 ERROR / 507 WARN`；干净树改动前后同为 `0 ERROR / 505 WARN`；+15/−0；10 failed → 26 passed |
 | r4 | `171344-r4-run-tree-sha-v2` | 备选（契约变更） | `refs_containing` 是打戳时刻快照、**无判决消费者**（`run_tree_claims`/A314 均排除）；历史 **4** 行带该字段，今天分别可达 11/9/7/5 个 ref、`lost=[]`；`/2` = 只改注释与常量，+63/−1，16→18 passed |
-| r5 | `171344-r5-test-evidence-dual-anchor` | （见 §L 记录） | `TEST_EVIDENCE_SINCE` 手工时间戳 → recorder 首写双锚；本轮未进树 |
+| r5 | `171344-r5-test-evidence-anchor` | 备选（队列第 6；17:51 落盘，晚于 B1 提交，B2 补记） | 手工时间戳 → 「行自己的归档 stamp」：义务 = 归档了 `gates/<id>/pytest.json` **或** `created_at >= 2026-11-30T17:26:54+0800`（最早的带 stamp accepted 行 `172002`）。6 个设计实测：C3 单独有 1 个 FN（未来 accepted 行干脆不归档 stamp 就永久逃逸），C3+ 才 **0 FP / 0 FN**；C1 是 offset-naive 字面量（`+0000` 拼法可逃逸，`/tmp` 端到端复现）、C2 判「recorder 是否写字段」得 **7 FP**、C2b 在 `172002` 上 **1 FN**、C4 循环自证。16/16 自测通过；另**证伪 §7.320.B** 的一处成因，见 §I.4 |
 | r6 | `171344-r6-frozen-errata` | 记录（队列第 3） | 在三个冻结提交上重放 `_chain_versions`：v009=9 / v010=10 / v011=11（`git ls-tree -r <sha> benchmarks/ledger | wc -l` = 216/218/316，`math.prod` 与各 `cumulative` 精确相等）；根因是 `_readme` 插值的 `CHAIN_NOTE` 里 `8 版` 字面量（写于只有 8 条时），**从未在冻结时计算**；补丁 = 新增 `versions/ERRATA.md` + 守卫测试，8 passed、`check_evidence` 0 ERROR、WARN 3605→3604 |
 | r7 | `171344-r7-greedy-finiteness-cost` | 备选（行为变更） | 两处可达 greedy 洞 `:146`（gate 路径）与 `:207`（混合批）；`max(nan_to_num(...))` vs 今天 `argmax`：B=1 **0.913×**、B=8 **0.874×**、B=32 **0.908×**，整 forward 0.942×/0.896×；全有限 20/20 位相同；新测试 2/4 在 base 失败、补丁后 4/4 通过 |
 | r8 | `171344-r8-accepted-bypasses-release-bar` | 备选（后果最重，潜在） | `accepted_cycle` 复核了行内每个自述字段，**唯独不复核发布门槛**；合成自洽的低于门槛轮次：今天 `exit 0 / ok:true / problems []`，补丁后 `exit 1` + 5 条 problems；今天 **0/11** 条 accepted 低于门槛（最近 `081008` 1.0352）；另有 `tests/test_gate_tooling.py:118-125` 的 fixture 本来就把 accepted 行放在 1.02（低于门槛）并断言链是 1.071 |
@@ -26486,7 +26486,7 @@ print(f([{"run_id":"999","created_at":"2026-12-03T10:00:00+0800","decision":"acc
 `B8 78.76 → 78.76 tok/s`、`acc -/12`、`ver = -`（不新增 vNNN）、代码/文档照常进树。
 「rejected」指的是**没有性能结论**，不是「代码没落地」——落地的是发布安全修复，与 §7.319/§7.320 同口径。
 
-### I. 对 §7.320.B 三处数字的更正（append-only，不回改）
+### I. 对 §7.320.B 的四处更正（append-only，不回改）
 
 1. §7.320.B 写「2245 个写目标（1096 gate + 1149 ledger）」——**错**：`stamp_run_tree` 只写
    `gates/<id>/pytest.json`（`:668` 唯一写点，路径助手 `:496-499`），**账本 1149 行是只读的**，
@@ -26495,6 +26495,14 @@ print(f([{"run_id":"999","created_at":"2026-12-03T10:00:00+0800","decision":"acc
    是 265 条**（266 条按嗅探计，含 1 条不复真）。
 3. §7.320.B 的「~63.6 行被触碰 / ~85% 纯重排」只对「gate + 账本混合集」成立；**只算写目标**时是
    平均 **20.94 行被触碰**、**8.69 行被销毁**、最差 **43 行**。三处都以本轮 §E 的独立测量为准。
+4. §7.320.B 说「最早的 accepted 行 `172002` 带 `G1_tests`，更早的七行**在 recorder 会写这个字段之前**
+   就产生了」——**后半句错**。`scripts/record_ledger.py` 从它的首个提交 `0594af4a`（2026-11-30
+   00:31:01）起就在写入 `gates['G1_tests']: None`；`d6471881` 只把读者改成三态，没有引入该字段。
+   `git show 581301f9:benchmarks/ledger/20261130-004831.json` 里七个 gate key 齐全，含
+   `G1_tests: null`。那七行为 `null` 的真正原因是**没有归档证据**：`gate_artifact: null`，且
+   `benchmarks/results/gates/<id>/` 七个全不存在（7/7 `dir_exists=no`），recorder 旁边没有
+   `pytest.json` 可读，于是写了 `None`。所以正确的豁免口径是「该行没有归档证据」，不是
+   「recorder 当时还不会写这个字段」——前者的可验证性来自仓库本身，后者要靠逐行 `git show` 考古。
 
 ### J. 复现命令（只读，均在 repo 根）
 
@@ -26536,7 +26544,39 @@ PY
 4. **r6 的 `versions/ERRATA.md`**：机器见证内容已具备（重放 `_chain_versions` + 精确 cumulative 乘积），
    落文件时把「冻结提交 sha + `ls-tree` 前缀行数」写进文件本身。
 5. **r4 的 run-tree `/2`**：只改常量与注释，等第 0/1 项之后再落（契约变更不与写端改动同轮）。
-6. **r5 的 `TEST_EVIDENCE_SINCE` 双锚**：手工时间戳 → 「recorder 首写该标志的 `run_id + created_at`」，
-   同一条 `checks` 循环再纳入 `G5_review`（需先定义 merge 口径）。
+6. **r5 的 `TEST_EVIDENCE_SINCE` 双锚**：手工时间戳 → 「归档了 `gates/<id>/pytest.json` 的该行必须
+   带 `G1_tests=true`；未归档的按祖父边界 `2026-11-30T17:26:54+0800`（`172002` 的 `created_at`）豁免」，
+   实测 0 FP / 0 FN（其余 5 个设计分别有 7 FP / 1 FN / 可逃逸），同一条 `checks` 循环再纳入
+   `G5_review`（需先定义 merge 口径）。
 7. **发布器写端的其他整文件写者**：`version_snapshot.py` 生成的 `README.md`/`index.json` 是否也会重排
    作者内容（本轮未测），以及 `record_ledger.py` 新行写入风格。
+
+### L. 落地记录与发布链（B1 之后写，数字都是本轮 TL 自己跑出来的）
+
+| 环节 | SHA / 值 | 说明 |
+| --- | --- | --- |
+| base（prerelease） | `e52920c0d0e665cf4b432f8dfdf1cbbc5da2b557` | cycle 163707 之后的 prerelease 头 |
+| B1（发布器写端 + 测试 + 本节 A–K） | `0184f4d441d87b44160e0e91d75977783fd12e5c`（tree `cd67d3117545c809541b0b0afce7ff75b1e2f99d`） | 3 文件 `+187/−2`：`scripts/prelease_publish.py`（写端 + 风格嗅探 + 顶层成员定位替换）、`tests/test_prelease_text_fidelity.py`（新，6 例）、`docs/CYCLE_RUNBOOK.md`（§7.321 A–K）；`mini_vllm/` 零改动，`benchmarks/bench_gate.py` sha 不变 |
+| 全量套件（干净 B1 树上跑） | **4608 passed, 1 warning in 1116.15 s (0:18:36)**，`EXIT=0` | 日志 `/data/home/lucasbai/dsh_output/171344/pytest_full.log`；`env -u MINI_VLLM_PREFILL_THREADS`、**不传 `--timeout`**、不接 `| tail`、跑之前 `gates/171344/` 不存在。4608 = 上轮 4602 + 本轮 6 例 |
+| B2（门禁产物 + 账本 + 本节 L） | 见 `git log --oneline` | 5 份产物：`proposals.json`（8 filed / 8 lanes / `lane_count 8`）、`proposals_decision.json`（`approved` + 顶层 `approved_id` + `lanes`）、`pytest.json`、`timed_path_proof.json`、`no_gate.json` |
+| 账本行 | `benchmarks/ledger/171344.json` | `created_at 2026-12-11T17:59:33+0800`、`kind no_gate`、`decision rejected`、`perf_index 1.0`、`gates.G1_tests True` |
+| M1 / M2 | 由 `prelease_publish.py --run-id 171344` 输出，记在 `gates/171344/pytest.json:published.final_head` | 不写进本节：L 属于 B2，M1/M2 在 B2 之后才存在 |
+
+**L1. 顺序纪律。** `gates/171344/` 在全量套件**跑完之后**才落树（`§7.318.J6`：真实档案测试会扫
+`benchmarks/results/gates/`，半成品目录会让它们假红）。本轮执行顺序：B1 → 全量 → 落产物 → B2。
+跑套件时工作树 0 行修改（`git status --porcelain` 空），暂存目录在 `dsh_output/171344/gate_staged/`。
+
+**L2. 套件耗时的一处诚实说明。** 1116.15 s 比上一轮的 1107.28 s 长 **0.8%**；同期有一条只读 lane
+（r5）在 `/tmp` 的独立副本上跑了它自己的全量套件（它自报 4613 passed —— 那是**它的副本**，
+含它自己的新测试，与本轮账本的 4608 不是同一个数）。本轮账本/门禁只认本表这一遍。
+
+**L3. r5 迟到与补记。** `w5` 车道在 17:51 才落盘（晚于 B1 提交时点 17:44），B1 提交时按 7/8 filed
+写过一版；B2 里把 `proposals.json` / `proposals_decision.json` / `no_gate.json` 统一改成 **8/8 filed**：
+`deferred 6 (w2,w3,w4,w5,w6,w8) + needs_design 1 (w7) + approved 1 (w1) = 8`，
+并在 `no_gate.json:note` 与 §F 的 r5 行明记「17:51 落盘，晚于 B1 提交时点」。**没有改任何 worker 的
+提案内容**，只把它的结论纳入判决表。
+
+**L4. 发布后必须成立的三条**（与 §7.319.L6 同口径，留给下一轮复核）：
+(a) `python scripts/check_evidence.py --since 171344` → `ERRORS: 0`；
+(b) `python scripts/check_release_state.py` → `problems: []`；
+(c) `python scripts/prelease_publish.py --check` → `changed: 无`。

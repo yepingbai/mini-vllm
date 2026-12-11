@@ -1,0 +1,45 @@
+{
+ "run_id": "171344",
+ "cycle": "171344",
+ "branch": "bench-dev-improved-171344-agent1",
+ "base_sha": "e52920c0d0e665cf4b432f8dfdf1cbbc5da2b557",
+ "approved": {
+  "id": "171344-r1-d1-text-fidelity",
+  "lane": "w1 / r1",
+  "title": "发布器写端只该接上自己那一块：`stamp_run_tree` 不许用硬编码 `indent=1` 重排作者记录",
+  "one_variable": "`scripts/prelease_publish.py` 的写回字节：`:853` 从 `json.dumps(record, indent=1, ensure_ascii=False)` 改为 `render_stamped(raw, record, merged)`（嗅出作者风格 + 只替换顶层 `published` 成员区间，异常退回风格级 dump）。`merged == block` 的 no-op 判据、`changed` 计算与全部返回消息不变。",
+  "verdict": "PATCH_READY",
+  "reason": "§7.320.K 队列第 0 位，也是唯一一条「在流水线自己产出的数据上已经反复发生」的缺陷：1097 条 gate 写目标里 265 条是 `indent=2`，真实发布提交 134302/145004/154705 各把 18 行里的 16 行销毁。TL 亲验：22 passed（6 新 + 16 既有）；真实仓库 `--check` 仍是 `changed: 无`（exit 0 / 2.5 s）；1097 条普查 1089 条 clean splice / 5 条替换分支 / 3 条 fallback；265 条 indent=2 上作者行销毁 8.69 → 0.98（剩余 1 行是收尾 `}`）。"
+ },
+ "approved_id": "171344-r1-d1-text-fidelity",
+ "filed": [
+  "171344-r1-d1-text-fidelity",
+  "171344-r2-approved-shape",
+  "171344-r3-a17-a19",
+  "171344-r4-run-tree-sha-v2",
+  "171344-r5-test-evidence-anchor",
+  "171344-r6-frozen-errata",
+  "171344-r7-greedy-finiteness-cost",
+  "171344-r8-accepted-bypasses-release-bar"
+ ],
+ "lane_count": 8,
+ "rejected": {
+  "w2": "潜在形状：765 份 decision 里 `approved` 非对象 0 命中（452 object / 310 missing / 3 null）；崩溃在任何写之前。守卫正确，队列第 1 位。",
+  "w3": "潜在形状：真实树 0 ERROR / 505 WARN 改动前后一致（`diff` 只有 meta 计数与 A119 收集数）；两臂一起落才有可观测差异。队列第 2 位。",
+  "w4": "契约变更、`refs_containing` 无判决消费者、历史只有 4 行；不与写端改动同轮。队列第 5 位。",
+  "w5": "把手工时间戳换成「行自己的归档 stamp」（0 FP / 0 FN，另证伪 §7.320.B 的一处成因）；它是本轮所改判据的下游，先落写端保真更划算。队列第 6 位。",
+  "w6": "机器见证已具备（冻结提交上重放 9/10/11 且 cumulative 乘积精确相等），但纯新增文档、扫描面为零，优先级低于每轮都发生的写端重排。队列第 4 位。",
+  "w7": "行为变更（全非有限 greedy 行落 token 0）且需要自带不可退化口径；成本已证更快（0.874–0.913×），但必须与 KV pad lane 的 NaN 分开落。队列第 3 位。",
+  "w8": "后果最重但今天 0/11 命中（最低 accepted 为 081008 的 1.0352）；`accepted_cycle` 缺 `perf_index >= GATE`。队列第 0 位（下一轮队首）。"
+ },
+ "lanes": [
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "w5",
+  "w6",
+  "w7",
+  "w8"
+ ]
+}
