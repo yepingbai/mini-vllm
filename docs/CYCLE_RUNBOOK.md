@@ -29085,3 +29085,221 @@ WARNINGS 也从 **455 → 451**（少掉的 4 条是 registry/dashboard 投影�
 (a) `check_evidence.py --since 234634` 仍是 `ERRORS: 0`；
 (b) `check_release_state.py` 仍是 `problems: []`；
 (c) `prelease_publish.py --check` 仍是 `changed: 无`。
+## §7.331 cycle 002315 — RMSNorm 把「非 float32」一律当成 fp16：config 准入的 float64 模型在 norm 里被静默降到 float32，残差流每层被重写一次（产品正确性轮）
+
+与 §7.329/§7.330 同形：16 条 perf lane 早已全部关账，本轮不开性能通道。交付物是
+「一个**配置层准入、执行层降精度**的静默错值缺陷被消除」+ 5 条把它钉住的用例。
+
+### A. 选题与裁决（8 个只读 worker，全部先交 JSON）
+
+| lane | 角色 | 提案 | kind | 裁决 |
+| --- | --- | --- | --- | --- |
+| 1 | 调度/线程宽度 | `002315-lane1-affinity-clamp-prefill-width` | PATCH_READY | deferred（真缺陷、已实测 1.48×，但门禁宿主上恒 no-op，需专门一轮 + `taskset`） |
+| 2 | Attention/KV | `002315-lane2-attention-scale-ctor-validation` | PATCH_READY | deferred（纯预防、无 config 入口、不修任何现存可见错误；与已批条目同属「加守卫」） |
+| 3 | Linear/norm 精度 | `002315-lane3-rmsnorm-fp64-widening` | PATCH_READY | **approved** |
+| 4 | 内存/golden | `002315-lane4-golden-config-snapshot` | PATCH_READY | deferred（前提成立，但触碰 `benchmarks/golden/**` TL 保护区） |
+| 5 | Tokenizer/采样 | `002315-lane5-sampler-gap-mask` | PATCH_READY | deferred（证据链本轮补强，实际存在；3 文件/4 处 + 5 测试 + 落在计时路径上，本轮锁装不下） |
+| 6 | 证据方法学 | `002315-lane6-a314-unshaped-claim-warn` | PATCH_READY | deferred（A314 盲区复核成立，加检查器类） |
+| 7 | 正确性/工具 | `002315-lane7-check-evidence-baseline-unreadable` | PATCH_READY | deferred（复核把「唯一」修正为 load 口径 1/285、loads 口径 6/44，且 +4/−1 不够、要 +6/−1） |
+| 8 | 发布工程 | `002315-lane8-signoff-form-guard` | PATCH_READY | deferred（零读者确认；但落地是 3 文件变量，不是单文件） |
+
+八份 `proposal.json` 的落盘时钟是 `00:26:32`–`00:33:56`，裁决 `tl/decision.json` 写于
+`00:34:12`，**全部晚于八份提案**（`gen_artifacts.py` 会重算 mtime 逐条断言）。
+本轮八条全是 `PATCH_READY`——没有一条 `no_proposal`，所以裁决只做「八选一」。
+
+为什么批 lane3：它是本轮唯一「改一个引擎文件、消除一个**已经在配置层被准入**的错值、
+且能用精确算术把「改前确实错」量化出来」的条目。它不新增检查器、不新增配置项、
+不碰 TL 保护区，并且在 float32 上逐字不变——这让「不起门禁」有硬证据，而不是靠
+「反正不会变快」的口头保证。
+
+### B. 变量（唯一）
+
+**RMSNorm 的加宽判据：`orig_dtype is _f32`（于是 float64 走**降精度**分支）→
+`orig_dtype in (_f32, torch.float64)`。**
+
+不改 dtype 准入（`config.py` 一行没动）、不改模型构建（`model_runner.py` 一行没动）、
+不改 eps、不改权重初始化、不改任何 kernel。只把「哪些 dtype 的算术已经不比 fp32 窄」
+这个集合写对。
+
+### C. 施工（RED → GREEN）
+
+**1. 缺陷形状**
+
+| 位置 | 改前 | 后果 |
+| --- | --- | --- |
+| `layernorm.py:36`（`rms_forward`） | `xf = x if orig_dtype is _f32 else x.float()` | float64 输入被 `.float()` **窄化**成 float32 再算 norm |
+| `layernorm.py:44`（`add_rms_forward`） | 同上，且 `residual = total.to(orig_dtype)` | 残差流本身被以 float32 精度重写，**28 层累积** |
+| `layernorm.py:41/:55` | `return out * self.weight` | 权重是 float32 时把乘积再提回 float32（半精度路径的既有行为，本轮不动） |
+
+注意这不是「精度不够」的抱怨：`float64` 是 `mini_vllm/config.py` 准入的运行时 dtype
+（`tests/test_config_dtype_validation.py` 明确钉住这一点），`model_runner.py` 会真的按
+配置的 dtype 建整个模型。也就是说**引擎一边允许你用 float64，一边在每层 norm 上把它
+悄悄降回 float32**，而且不报错、不警告。这是「入口声明 / 执行路径」不对称，与 §7.330
+的 `Attention.scale`、以及队列里的采样出口上界是同一类缺陷。
+
+**2. 改前错多少（H=1024，seed 0，对精确 float64 参考）**
+
+| 量 | 改前绝对误差 | 改后 |
+| --- | --- | --- |
+| `rms_forward` 输出 | `2.940364995929201e-07` | 逐位相等（`atol=1e-12` 通过） |
+| `add_rms_forward` 的归一化输出 | `3.046728065392301e-07` | 逐位相等 |
+| `add_rms_forward` 返回的残差流 | `3.0459782252023615e-07` | `torch.equal(new_residual, x + residual)` |
+
+7 位有效数字的静默丢失，每层一次，28 层。残差那一项更严重：它不是「中间结果不准」，
+而是**把 state 写坏了**——后面的层拿到的输入已经被降精度过。
+
+**3. RED（`git checkout -- mini_vllm/layers/layernorm.py` 后在原树里跑最终版测试）**
+
+```
+3 failed, 2 passed in 0.19s
+RED_EXIT=1
+FAILED test_float64_rms_forward_is_exact          AssertionError: 2.940364995929201e-07
+FAILED test_float64_residual_stream_stays_float64 AssertionError: the residual stream must not be rounded
+FAILED test_float64_never_calls_float_cast        AssertionError: float64 was narrowed through float32: [float64, float64, float64]
+```
+
+两条**通过**的是 `test_half_precision_still_widens_to_float32` 与
+`test_float32_still_takes_the_narrow_path_without_a_cast`——它们本来就该在改前通过，
+因为本轮不动 fp16/bf16/fp32 三个分支。RED 里有「通过的用例」不是噪声，而是这次改动的
+边界证据（详见 §C.5）。
+
+**4. 改法**
+
+```python
+_wide = (_f32, torch.float64)          # 算术不窄于 fp32 的 dtype
+xf = x if orig_dtype in _wide else x.float()          # rms_forward
+if orig_dtype in _wide:                                # add_rms_forward
+    total = x + residual
+    residual = total
+else:                                                  # 逐字未变
+    total = x.float() + residual.float()
+    residual = total.to(orig_dtype)
+```
+
+float32/fp16/bf16 三条路径的**文本一个字符都没变**（`_f32 in _wide` 恒真，fp16/bf16 走
+同一 else 分支）。所以计时的 float32 门禁路径位中性不是「期望」，而是「同一段代码」。
+
+**5. GREEN 与四个约束**
+
+`green.log`：`5 passed in 0.15s`；家族（`test_config_dtype_validation` +
+`test_loader_packed_orphan` + `test_loader_refuses_fp8_dtype` +
+`test_loader_refuses_nonfloat_dtype` + 新文件）`39 passed in 0.68s`。
+
+写进 `decision.json` 的 `conditions`，也是本轮实际踩到的：
+
+- **float32 分支必须逐字不变** —— 一旦给 fp32 也加一次 `in` 判断之外的 cast，计时的
+  float32 路径就被无谓改动了，那时「不起门禁」立刻失去依据；
+- **fp16/bf16 必须仍然加宽** —— 这是原分支存在的理由，RED 里它必须仍然立刻通过；
+- **新测试必须证明「改前确实错」** —— 所以 RED 跑在真的回滚过的树上，而不是用 monkeypatch
+  伪造旧行为；
+- **不得碰 `config.py` / `model_runner.py`** —— 变量是「判据」，不是「准入」。
+
+**6. 本轮自己踩的两个坑（下一轮直接省掉）**
+
+1. 第一版 `test_half_precision_still_widens_to_float32` 断言 `out.dtype is dtype`，
+   改后**失败**——因为 `RMSNorm.weight` 是 float32，`out * self.weight` 会把半精度结果
+   提回 float32。这是**既有行为**（改前也一样），是我的断言写错了，不是补丁错了。
+   修正后的断言是「每次调用恰好一次 `.float()`」+「与本轮无关的既有 dtype 提升」。
+2. 第二版用 spy 数 `.float()` 次数，但**参考实现那一行自己也会 cast**（
+   `norm._norm(x.float()).to(dtype).float()`），于是数出 3 次而不是 1 次；改成
+   `real_float(x)` 绕开 spy、并对「模块自身」的 cast 单独计数后才稳定。
+   **spy 类测试要区分「被测代码的调用」与「测试辅助代码的调用」**，否则断言数的是自己。
+
+### D. 门禁：本轮**没有**跑 `run_gate.py`
+
+理由（比 §7.330 更硬）：本轮的改动在计时的 float32 路径上**文本未变**。
+`bench_gate.py` 固定 `cpu/float32`（`662ccd3e…` 未变），float32 输入下
+`orig_dtype is _f32` 与 `orig_dtype in (_f32, float64)` 是同一条 else-free 路径，
+所以：
+
+- 期望吞吐变化 **0**（不是「很小」，是同一条指令流）；
+- 唯一变化发生在 float64，而门禁从不跑 float64；
+- `perf_index` 记 `1.0` 表示「未测量」，B8 复用最近一次已发布中位数 `78.76` tok/s，
+  精度记 `-/12`（**没有**跑 12 条 golden，理由同上：float32 路径逐字未变，
+  golden 的 token 不可能变化）。
+
+台账里 `timed_path_untouched` 必须写 **False**：`mini_vllm/layers/layernorm.py` 在
+`timed_path_files`（`layers/`）里。不起门禁的许可来自「float32 分支文本未变 +
+fp16/bf16 `torch.equal` 恒等」这条位中性证明，**不是**来自「没碰计时路径」。
+这条区别在 §7.329 之后被反复强调，本轮照写。
+
+### E. 全量测试
+
+| 项 | 值 |
+| --- | --- |
+| 命令 | `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q`（不传 `--timeout`，不接管道） |
+| 树 | 干净的 B1 `e8c167cd`（`git status --porcelain` 空），`benchmarks/results/gates/002315/` 在跑之前不存在 |
+| 结果 | `4648 passed, 1 warning in 1116.87s (0:18:36)`，`FULL_SUITE_EXIT=0`（= 基线 4643 + 本轮新增 5 条） |
+| 日志 | `/data/home/lucasbai/dsh_output/002315/pytest_full.log` |
+
+实测 4648 与「基线 4643 + 本轮新增 5 条」精确一致——这条对账是事后核对，不是事前预期
+反填（跑之前 `gates/002315/` 不存在，日志只此一份）。
+
+旁证（不是全量的替代）：`red.log` `3 failed, 2 passed`、`green.log` `5 passed`、
+`green_family.log` `39 passed in 0.68s`。
+
+### F. 文档
+
+本节 §A–§K 与 §L 延续前两轮口径：只写 TL 自己跑出来的数字与命令输出，worker 自报的
+测量一律标注「自报」并只作为裁决理由，不作为事实来源。
+
+### G. 取证与自查
+
+`gen_artifacts.py` 硬断言（任何一项不符就失败）：HEAD 必须等于 B1、脏树只允许
+`docs/CYCLE_RUNBOOK.md`(M) 与台账/登记表(??)、`bench_gate.py` 的 sha256 未变、全量日志
+末行与 `test_suite.passed` 一致、8 份提案 mtime 全部早于裁决时钟、`layernorm.py` 里
+真的出现了 `_wide = (_f32, torch.float64)` 且 `add_rms_forward` 的 else 分支仍含
+`x.float() + residual.float()`（证明半精度分支没被顺手改掉）。
+
+### H. 发布链
+
+B2/M1/M2/M3 的 sha 与推送前后复验写在 **§L**（那是本轮第二个提交追加的，写 §A–§K 时
+它们还不存在）。发布链的唯一事实来源是 `benchmarks/results/gates/002315/pytest.json` 的
+`published.final_head`，不是本文自述。
+
+### I. 与 `main` 的距离
+
+B1 时点实测（`git rev-list --count main..HEAD`）：**2136**，`main` 仍是
+`882232ae84d92749c9360b637e74bab96829bd32`（本轮全程未碰 `main`）。上一轮 M4 后是
+2135，差的 1 就是本轮 B1；M1/M2/M3 之后以 §L 的复验值为准。
+
+### J. 本轮修正/证伪的队列条目
+
+| §7.330.K | 题面说法 | 本轮实测 | 结论 |
+| --- | --- | --- | --- |
+| #2 | `load_baseline` 是 `scripts/` 下**唯一**无守卫的 `json.load`，`+4/−1` 够 | AST 扫 10 个 `scripts/*.py`：329 次 JSON 解析（`json.load` 285 次，**1** 处无守卫 `check_evidence.py:28776`；`json.loads` 44 次，**6** 处无守卫）。实测 8 帧 traceback、stderr 无文件名、`[1,2,3]` 报 `AttributeError` 而非 `JSONDecodeError` | 「唯一」只在 `load` 口径成立；`+4/−1` **不够**，要 `+6/−1`（加 `isinstance(b, dict)`），否则列表 payload 仍 traceback |
+| #1 | `tl_signoff` 零读者 → 加成 ERROR 检查，同 commit 给 4 条已发布行写 baseline | 全树 `scripts/` + `mini_vllm/` 无字面量 `SIGNED`，确实零读者；但归档 11 条 accepted 里 **4** 条形态违规（`033005` `APPROVED_ONE`、`082254` `approved: …`、`091641` `approved pre-construction: …`、`172002` `TL agent1: per-var approved`），而 `G5_review` 就是 `bool(args.tl_signoff)`（`record_ledger.py:393`） | 真正的 fail-open 是「**只判真假不判形态**」，不是「没人读」；最小修法是写入点形态守卫（`^SIGNED:\S`），**不需要** baseline |
+| #4 | 采样出口无界，改上界须同轮改 `prepare_bans` | gap 行 `[151669,151936)` 的 embedding 范数 0.302–0.361（命名行 0.361–0.393），**不是零填充**；真实 fp32 forward 下 gap softmax 质量 T=1 时 `1.594e-07`、T=2 时 `2.273e-04`（自报）；`Sampler` 对 151700 在 temp 0/1 都直接返回 | 耦合只在「**收窄 lm_head 宽度**」这个形状下成立（实测 `IndexError` 于 `sampler.py:135`）；改成在 `Sampler.forward` 里把 `[limit, vocab_size)` 列置 `-inf` **不需要**碰 `prepare_bans` |
+| #5 | 726 B config 快照是「删掉 `:258` skip」就能测 | `models/Qwen3-0.6B/config.json` = 726 B，sha256 `660db3b7…f27dd` 恰等于 `golden.json:model.config_sha256`；`:258` 的 skip 在本机不触发 | 快照确实可做，但真缺陷是「无 checkpoint 时字面量自证」；且触碰 TL 保护区 |
+| #6 | `platform.prefill_threads` 拆 A/B | `taskset -c 0-7` 下 `cpu_count` 仍报 32、affinity 8，宽度取 24/16 → GEMM 512×1024@1024×3072（15 次中位）8 线程 `7.00 ms` vs 24 线程 `10.38 ms` = **1.48×**；全掩码超订 24 线程 `4.03 ms` vs 32 线程 `15.64 ms`（自报） | 缺陷**真实且可测**，但在 32-CPU 门禁宿主上恒 no-op；必须 `taskset` 下测，需专门一轮 |
+| #3 | A314 对非 commit-id 的 head 只计数不报 | 归档 1107 份 `pytest.json` 中 17 份带 `head`、17/17 都是 40-hex、0 份散文，`rtsha_counts=[17,51,47,0,4,0]` | 盲区成立但**当前归档里没有被利用**；修法是 `:18491` 后加定位 WARN |
+
+### K. 下一轮队列（替换 §7.330.K）
+
+0. **`load_baseline` 的 JSON 守卫（lane7）** —— `check_evidence.py:28774-28786`，`+6/−1`，
+   单文件单变量，blast radius 一个生产调用点 + 一个测试调用点，实测五种坏形状都能变成
+   一行带绝对路径的 `SystemExit`。**本轮最干净的候选。**
+1. **采样出口侧词表上界（lane5）** —— 在 `Sampler.forward` 里把 `[limit, vocab_size)`
+   置 `-inf`，limit 由 `llm_engine.py:44` 从 tokenizer 传入（仿 `config.eos` 模式，
+   缺失时 fail-open），**不需要**改 `prepare_bans`（那是「收窄 lm_head」形状的耦合）。
+   自报代价 87.5 µs/step @bs1（0.14% of 62.7504 ms）、204.6 µs @bs8，需自己重测。
+2. **`platform.prefill_threads` A 臂（lane1）** —— 宽度取
+   `min(os.cpu_count(), len(sched_getaffinity(0)))`，必须在 `taskset -c 0-7` 下证明
+   宽度从 24/16 降到 8，并同轮改 `tests/test_prefill_threads.py` 的 monkeypatch 目标。
+   B 臂（`platform.py:255` 无参 `is_cuda()`）继续 latent。
+3. **`tl_signoff` 形态守卫（lane8）** —— 落在写入点 `record_ledger.py:384`（accepted 必须
+   匹配 `^SIGNED:\S`），单文件语义，但要同轮改
+   `tests/test_record_ledger_atomic.py:78`、`tests/test_ledger_g3_verdict_type.py:47`
+   与 `docs/SCHEDULED_CYCLE_PROMPT.md:30`（该行字面允许裸 `SIGNED`，与
+   `docs/TEAM_PROTOCOL.md:176` 自相矛盾）——**先修文档矛盾，再谈守卫**。
+4. **A314 的定位 WARN（lane6）** —— `check_evidence.py:18491` 之后，对非 40-hex 的 head
+   产出带 `cycle:path` 的 WARN；同轮改 `tests/test_check_evidence_run_tree_sha.py:96-101`。
+5. **`benchmarks.golden` 的 726 B config 快照（lane4）** —— 新增
+   `benchmarks/golden/qwen3-0.6b-config.json`（726 B，sha256 `660db3b7…f27dd`）作为
+   `_config_candidates()` 的**最后一个**候选；批准范围必须显式写「只新增、不改
+   `golden.json`」，因为那是 TL 保护区。
+6. **`Attention` 构造侧 scale 校验（lane2）** —— `attention.py:361-367`，非实数/非正/非有限
+   直接 `ValueError`；位中性，纯预防。
+7. **`Attention` 面板零拷贝契约测试** —— 纯护栏，无 correctness 主张。
+8. **runbook 引用的 `ERRATA.md` 不存在（清 A110 的唯一途径）** —— 要么补文件，要么改引用；
+   §7.330.J 已实测「补版本数字」不可能清掉 A110。
