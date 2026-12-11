@@ -30747,3 +30747,100 @@ heartbeat → release。
 6. **`prelease_publish.py:1336` 的 `OSError` 未捕获（lane8 附带发现）** —— 缺 `versions/index.json` 时 summary
    阶段仍 traceback，与本轮同形，优先级低于本轮那条。
 7. **读者侧 `proposal_id` 绑定规则（lane7）** —— 需先把 4 条历史例外 grandfather 掉；在此之前不加读者侧规则。
+
+### §7.337.L 发布实况、读数与五处自我更正
+
+**L1. 链上的每一跳。** `B1 2f28fa32`（`04:55:09`，两文件 +145/−5）→ 干净 B1 树上的全量套件
+`4702 passed, 1 xfailed, 1 warning in 1109.05s (0:18:29)`、`FULL_SUITE_EXIT=0` → §7.337 A–K 追加进
+`docs/CYCLE_RUNBOOK.md`（+185 行）→ 6 个读 runbook 的文件 `51 passed in 2.23s`、`DOC_EXIT=0` →
+`gen_artifacts.py` staged 5 个产物（断言 `HEAD==B1`、干净树 ⊆ {`M docs/CYCLE_RUNBOOK.md`,
+`?? benchmarks/ledger/044611.json`}、`git diff --name-only c9111a4d..2f28fa32` 恰为批准的两文件、
+`bench_gate.py` sha256 未变、9 条条件、8 份提案、裁决 id 必须对应真实落盘提案）→ `cp -n` 进
+`benchmarks/results/gates/044611/` → `make_ledger_row.py` 经 `record_ledger._write_entry` 写
+`benchmarks/ledger/044611.json`（`created_at 2026-12-12T05:18:35+0800`，4304 字符 / 6297 字节）→
+`check_evidence.py --since 044611` → `B2 99806d59`（7 文件 +625）→ `M1 63071754`
+（`git merge --no-ff`，tree `d71f02b0`）→ `prelease_publish.py --run-id 044611`（registry **1167** 条、
+dashboard 1167 cycles / 11 versions、2.1 s、10 个投影文件）→ `M2 e14ab79c`（tree `ca0595e2`）→ push 两个 ref。本节（§7.337.L）追加之后，又把同一组 6 个读 runbook
+的文件在**最终文档状态**上重跑一遍：`51 passed in 0.99s`、`DOC_AFTER_L_EXIT=0`（`doc_tests_after_L.log`）。因为「文档定稿」本身也要被检查过，
+而不是只检查它定稿之前的样子。
+
+**L2. 发布前后的证据检查（同一条命令、同一棵树、同一台机器）。**
+
+| 时点 | 结果 | ERROR | WARN |
+| --- | --- | --- | --- |
+| 发布前（B2 之前，台账已写、投影未重建） | `RESULT: FAIL (13 new error(s))` | 13 | 459 |
+| 发布后（M2 之后） | `RESULT: PASS` | 0 | 455 |
+
+13 条 ERROR 全是**投影漂移**，与上轮同一组：dashboard 11 条（A22 摘要、A25 `live-cycles-data.js`、
+A26 `ledger-index.json`、A27 记分板、A28 cycle 轴、A29 逐轮表、A30 实测格、A31 max-CV/reason、
+A32 热力格、A35 时间线条、A37 热力决策）+ 两个 registry（A44 digest、A45 projection）。新行一落盘，
+这些投影就落后一行；publish 重建后归零。WARN 从 459 降到 455，少的 4 条全是 dashboard 投影类
+（1 条 `A192-trend-summary`、3 条 `A91-dashboard-tally-drift`，逐条 diff 过），随 publish 重建消失，
+**不是**本轮修掉了历史 WARN——`A306`（`084008` 行缺时区）、`A311`（`102101` 行 branch 名与 stamp 不符）、
+`A313`（`011820` 的 branch 已不存在）、`A273`（`A16`/`A17` 编号撞车）等在发布后仍在，本轮一条都没碰。
+
+**L2.1 这两行数字是怎么来的（方法要说清）。** 发布前那次 `check_evidence.py` 的 stdout 只读了末尾
+（`| tail -25`），没有落盘——所以「13 条 ERROR」是当场看到的，而「459 条 WARN」不是。M2 之后立刻补做：
+在**同一工作树**里 `git checkout --detach 99806d59`（B2 那个提交）跑同一条命令、落盘到
+`check_evidence_pre.log`，得到 `ERRORS: 13 (0 baselined, 13 new); WARNINGS: 459`，再切回 `prerelease`。
+这是**复现**，不是「当时那一遍的日志」，本节按复现写。第一次尝试是在 `/tmp` 的 detached worktree 里重跑，
+结果 2,499 条 WARN——其中 1,154 条 `A55-branch-missing`、548 条 `A50-changed-file-missing` 是那个
+worktree 自己的 ref/路径解析造成的，与本轮无关，所以那组数字整个丢弃；「换一棵树重算」不是「重算同一件事」。
+
+**L3. 两个 ref 的复验（push 之后立刻做，共三条）。**
+
+1. `git ls-remote origin prerelease bench-dev-improved-044611-agent1`
+   → 两个 ref 都是 `e14ab79c3d5e2d5f84b88097569ecb65fcf20d58`。
+2. `git rev-parse prerelease` / `git rev-parse HEAD` → 都是 `e14ab79c`；`git status --porcelain` 空。
+3. `main` 仍是 `882232ae84d92749c9360b637e74bab96829bd32`（未动）；M2 时
+   `git rev-list --count main..prerelease` = **2169**（B1 时 2166；差的 3 是 B2/M1/M2，M3 之后还会 +1）。
+
+`prerelease` 是**快进推送**（`c9111a4d..e14ab79c`），从未 force-push；只有本轮自己的
+`bench-dev-improved-044611-agent1` 用 `-f` 对齐到 M2。
+
+**L4. 锁与时钟（一处流程瑕疵，比上轮更糟，照实记）。** 本轮 `04:46:11` `start`，TTL 30 分钟，
+标称过期点 `05:16:11`；全量套件 `05:13:41` 结束，还在 TTL 内，但后面的文档测试、产物生成、台账、
+证据检查、B2/M1/publish/M2 一路把时间推到 `05:19` 之后——**越过了 `05:16:11`**，而收尾的 `heartbeat`
+要到 `05:27` 左右（`cycle_guard.py status` 在 `05:25:05` 报 `age_s 2334.2`、`locked: true`、owner 仍是
+本轮的 `run_id/agent/branch`）。也就是说：中途**一次心跳都没有**，最后约 11 分钟是「锁已过标称 TTL、
+只是没人来抢」。代价与上轮同一类：这 11 分钟里若有别的 agent `start`，它会判定 stale 并 realign，
+本轮就丢锁。上轮缺的是中途那一次，本轮连收尾都晚了——记在这里，不拿「反正没人抢」当理由。
+收尾前会再 `heartbeat` 一次并 `release`。
+
+**L5. 五处自我更正（全部发生在发布之前或发布当次，不是事后美化）。**
+
+1. **裁决记录的时间是我手敲的，而且顺序本身就不对。** `tl/decision.json` 初稿写 `decided_at 04:56:30`，
+   而文件 mtime 是 `04:55:37`、B1 是 `04:55:09`——那个数既晚于 B1 又对不上任何时钟。更要紧的是，
+   它的第 6 条条件（把 `committed_provenance` 的 `[]` 洞纳入范围）与第 9 条（`53 passed at construction
+   time`）只有在补丁和测试跑完之后才写得出来，所以这份裁决**本来就是事后记录**，不是先于代码的预登记。
+   处理：把 `decided_at` 改成文件自己的 mtime，并在文件里留 `decided_at_note` 说明改法与原因；
+   `proposals_decision.json` 与台账都记 `decision_record_lag_s_after_b1 = 28`。不为了让先后好看而回填时间戳。
+2. **裁决里两条 lane 的提案 id 写错了，lane7 连裁决词都是错的。** 组台账时 `gen_artifacts.py` 先报
+   `KeyError: '044611-lane1-preempt-stale-resident-ref'`——记录里写的是 `…-preempt-duplicate-resident`
+   （我照标题转述的），落盘的是 `…-preempt-stale-resident-ref`。顺着把 8 份 `proposal.json` 与裁决逐条对账，
+   lane7 更严重：记录里是 `…-g5-review-reader-side-rule` / REJECT，而 lane7 真正落盘的提案是
+   `…-docstring-callsite-census`、自报 **APPROVE**——它把 G5 读者侧的取证放在 `notes` 小节里，我把那个
+   小节当成了提案 id，又把 notes 里的 REJECT 当成了对提案的裁决。三处一起改（`tl/decision.json` 的两条、
+   §B 表两行、裁决普查），普查因此从错的 **(4 defer / 3 reject / 1 honest empty)** 更正为
+   **(5 defer / 2 reject / 1 honest empty)**：lane7 的 docstring 修正并入队列 #2，计 DEFER。
+   并给 `gen_artifacts.py` 加了结构守卫（每条裁决 id 必须对应一份真实落盘提案；落盘 id 集合 = 裁决 id
+   集合 ∪ {approved}）——这个错误能活到组台账，就是因为之前只按 lane 名索引、没按 id 对账。
+3. **B1 的时钟在草稿里是错的。** 草稿写 `04:58:04`，`git log` 是 `04:55:09`；§7.337 的 D/H/L 三处已改。
+   这类数字只有一个来源（提交本身），手抄就会错。
+4. **队列里 lane8 的旧笔记错了两处（上一轮留下的）。** 上一轮说 `:692` 在 `:847-851` 的保护内——错，
+   它是 `record_style` 的语句，由 `render_stamped:806` 调用，那个 `try` 到 `:806` 才开始；`:776` 也不是
+   「`render_stamped` 自己的 try」，而是 `render_stamped:832` 的 `except (ValueError, IndexError)`。
+   全文件 12 处 `json.loads`：8 处在 `try` 内，4 处在外（`:221`/`:225`/`:692`/`:776`），**只有 `:221`
+   可从坏文件到达**。§F2 与台账 notes 已按这条写。
+5. **`gen_artifacts.py` 里两条条件断言写成了永真式。** `assert X == "approved" if cond else True` 这种
+   形状在 cond 为真时毫无意义；已删掉，换成一条真正的断言（`by_lane["lane8"] not in verdicts`，
+   即被批准的 id 不得同时出现在驳回列表里）。第一次运行还先后在「顺序断言」和「lane id KeyError」上红过——
+   两次红都是对的，红出来的正是 L5.1 与 L5.2。
+
+**L6. 本轮没有做的事（清单，防止下一轮误读）。** 没有跑门禁、没有跑 12 条 golden、没有动
+`benchmarks/golden/`、没有动 `main`、没有 `git stash`/`reset`、没有测 `--check` 的耗时、没有把任何
+「快/慢」写成数字。16 条性能车道全部关闭，所以台账 `kind no_gate`、`decision rejected`、`perf_index 1.0`
+（占位）、`accuracy.passed null`、`gates.G2_accuracy/G3_performance false`、`G5_review false`
+（行本身是 rejected/no_gate，G5 不适用；`tl_signoff` 按 §7.335 的格式写成 `SIGNED:044611`，
+`signoff_format_error` 返回 `None`，`make_ledger_row.py` 里已断言）。B8 仍是最近一次已发布的
+`78.76 tok/s`（v011 candidate），**不是**本轮的测量值。
