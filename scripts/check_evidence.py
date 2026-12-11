@@ -22934,6 +22934,35 @@ def check_no_gate_parity(rep, paths, ngpar_counts=None):
                 "so the miss stays advisory", path, loc(path, '"perf_index"'))
             continue
         ngpar_counts[1] += 1
+        proof = data.get("timed_path_proof")
+        if not isinstance(proof, str) or not proof.strip():
+            continue
+        witness = None
+        wpath = proof
+        for cand in (os.path.join(os.path.dirname(path), proof),
+                     os.path.join(repo, proof)):
+            try:
+                with open(cand, encoding="utf-8") as f:
+                    witness = json.load(f)
+                wpath = os.path.relpath(cand, repo)
+                break
+            except (OSError, ValueError):
+                continue
+        if not isinstance(witness, dict):
+            continue
+        hit = witness.get("timed_path_intersection")
+        if isinstance(hit, list) and hit:
+            add(rep, name, "ERROR", "A243-timed-path-proof-intersection",
+                f"benchmarks/results/gates/{name}/no_gate.json swears the timed path was "
+                "untouched and pins perf_index at parity, but its own witness "
+                f"{wpath!r} records measured={witness.get('measured')!r} and "
+                f"timed_path_intersection={hit!r}: the proof that licenses the claim lists "
+                "files that moved on the timed path, so the two documents in one gate "
+                "directory contradict each other and at least one of them is false -- A3 "
+                "reads timed_path_proof only as a field, A108 only as a field and A243 "
+                "only read the claim, so the pointer was never opened and the claim was "
+                "never set against its own licence -- the row is immutable, so the miss "
+                "is reported ERROR", path, loc(path, '"timed_path_proof"'))
 
 
 def check_gate_suite_pair(rep, paths, gspair_counts=None):
