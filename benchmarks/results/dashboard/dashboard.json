@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-11T14:48:07+0800",
+ "generated_at": "2026-12-11T15:44:44+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "6a44d67c",
-  "head_subject": "Merge cycle 134302: run-tree SHA written by git (A314 + publish step 0f/0g), 8-lane record, no perf lane open"
+  "head_sha": "ab3b8ee7",
+  "head_subject": "cycle 145004 publish: merge the A243 witness hoist into prerelease"
  },
  "summary": {
-  "cycles": 1147,
+  "cycles": 1148,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -13775,6 +13775,18 @@
    "n": 1147,
    "run_id": "134302",
    "created_at": "2026-12-11T14:44:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1148,
+   "run_id": "145004",
+   "created_at": "2026-12-11T15:43:11+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
