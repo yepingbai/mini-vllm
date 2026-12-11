@@ -29383,3 +29383,195 @@ WARNINGS 从 459 降到 455（少掉的 4 条是投影前的临时不一致告�
 (a) `check_evidence.py --since 002315` 仍是 `ERRORS: 0`；
 (b) `check_release_state.py` 仍是 `problems: []`；
 (c) `prelease_publish.py --check` 仍是 `changed: 无`。
+
+## §7.332 cycle 005918 — `load_baseline` 是 `scripts/` 下最后一个无守卫的 `json.load`：坏 baseline 给出 18 行 traceback 且**不打印文件名**（产品正确性 / 证据工具轮）
+
+与 §7.329–§7.331 同形：16 条 perf lane 全部关账，本轮不开性能通道。交付物是
+「证据链唯一的裸 `json.load` 被收口」+ 9 条用例，代价 `+6/−1` 源码行。
+
+为什么这个缺陷值得一轮：它是**上一次守卫遗漏的同一个洞的第五个实例**。整个发布链
+（`prelease_publish.py`、`record_ledger.py`、`run_gate.py`、`check_evidence.py`）在写
+artefact 时都做了 `try/except` 与形状校验，但「读回」这一侧只有一个函数没做，而它恰好
+是**唯一被用户直接传路径进来**的函数（`--baseline`）。于是同一个坏文件在写侧得到一行
+带路径的错误，在读侧得到 18 行 traceback。
+
+### A. 选题与裁决（8 个只读 worker，全部先交 JSON）
+
+| lane | 角色 | 提案 | kind | 裁决 |
+| --- | --- | --- | --- | --- |
+| 1 | 调度/线程宽度 | `platform.prefill_threads` affinity clamp | PATCH_READY→**DEFER** | deferred（自身复核把「压到 8 线程更好」证伪：目标 cpuset 上钳位后 **18.13 ms vs 13.06 ms，慢 1.39×**） |
+| 2 | 证据方法学 | `load_baseline` 的 JSON 守卫 | PATCH_READY | **approved** |
+| 3 | Tokenizer/采样 | 采样出口侧词表上界 `[limit, vocab_size)` | PATCH_READY | deferred（自报**门禁强制**：改 `layers/sampler.py` + `engine/llm_engine.py`，而收益只有 0.066% of B1，门禁分辨率之下） |
+| 4 | 内存/golden | `benchmarks/golden/` 的 726 B config 快照 | PATCH_READY | deferred（lane 自己修正了前提：**没有任何证据臂读 `config.json`**，唯一收益是一个 skipif 永不再触发） |
+| 5 | 发布工程 | `tl_signoff` 形态矛盾的**文档**修法 | PATCH_READY | deferred（只关矛盾不关洞；写入点仍收任意非空串） |
+| 6 | 证据方法学 | A314 静默计数器改成带 `cycle:path` 的 WARN | PATCH_READY | deferred（**本轮第二强**：在真实档案上打补丁是 no-op，`+18/−1`） |
+| 7 | Attention/KV | `Attention.scale` 构造侧校验 | PATCH_READY | deferred（纯预防：全树只有 1 处构造且传合法 float） |
+| 8 | 发布工程 | 新建 `ERRATA.md` 以清 A110 | PATCH_READY | deferred（为过检查器而写文件；A110 是**按 basename 全局**匹配，0 字节也能清） |
+
+八份 `proposal.json` 的落盘时钟是 `01:03:48`–`01:20:10`，裁决 `tl/decision.json` 写于
+`01:20:28`，B1 提交于 `01:32:58`——**八份提案既早于裁决、也早于 B1**。
+（上一轮 §7.331.L5.1 踩过「B1 早于 lane5/lane7 落盘」的坑，本轮把 B1 压到 8/8 全部到手
+之后才提交，因此这句话这次可以完整地写。）
+
+为什么批 lane2，而不是同样 `PATCH_READY` 的 lane6：
+
+1. **可复现的坏行为 vs 不可见的信息缺口**。lane2 的六种坏输入今天全部以 traceback 或
+   错误类型收场，每一种都能在命令行上重现；lane6 是「本该有 WARN 的地方没有」，读者
+   今天看不到任何症状。
+2. **blast radius**：lane2 是**单文件单函数** `+6/−1`；lane6 是 `+18/−1`，而且 lane6
+   自己把「机器戳的 `published` 块里出现散文值」是否该升级成 ERROR 列为**未决问题**，
+   这就已经是两个变量了。
+3. **被批的那一条不需要作任何语义判断**：lane5 要在两份文档之间选一个「合法形态」，
+   lane8 要为清 WARN 而造文件，lane6 要决定 WARN vs ERROR；lane2 只是把已有的
+   `SystemExit` 契约补到最后一个漏掉的入口。
+
+### B. 变量（唯一）
+
+**`load_baseline` 的读入口：裸 `json.load` → `try/except (OSError, ValueError)` +
+`isinstance(b, dict)`，两者都以一行带绝对路径的 `SystemExit` 收场。**
+
+不改 baseline 的语义（`known` 集合、`frozen_at` 字符串、`-:<check>` 的冻结规则一行没动）、
+不改 6 处无守卫的 `json.loads`（那是下一轮的变量）、不改任何调用点。
+
+### C. 施工（RED → GREEN）
+
+**1. 缺陷形状（数字全部本轮实测）**
+
+| 输入 | 改前（`/tmp/base_ce_mod.py`，路径经 `sys.argv` 传入） | 改后 |
+| --- | --- | --- |
+| 截断 JSON | **exit 1 / stderr 18 行 / 6 个 `File` 帧 / 路径出现 0 次**，末行只有 `JSONDecodeError: Expecting value: line 1 column 15 (char 14)` | 1 行：`error: cannot read baseline /tmp/trunc_baseline.json: Expecting value: line 1 column 15 (char 14)` |
+| `[1,2,3]` | exit 1 / **7 行 traceback** / 末行 `AttributeError: 'list' object has no attribute 'get'` | 1 行：`error: baseline /tmp/bad_baseline.json is list, not a JSON object` |
+
+「路径出现 0 次」这条要说准：traceback 里**没有** baseline 的路径，因为 `JSONDecodeError`
+的消息只有行列号。如果调用方自己的源码行恰好内联了路径字面量（我第一次用
+`ce.load_baseline("/tmp/trunc_baseline.json")` 复现时就是这样），路径会从**调用方那一帧**
+露出来——那是复现脚本的假象，不是检查器的行为，所以正式读数改成经 `sys.argv` 传参。
+lane2 自报的是 CLI 口径的 **8 帧**（`main()` 多两帧），与这里的 6 帧同源。
+
+**2. `scripts/` 下 JSON 解析的守卫普查（我自己跑的 AST，不是转述）**
+
+| 口径 | 总数 | 无守卫 | 位置 |
+| --- | --- | --- | --- |
+| `json.load`（父提交 `d6ab90ac`） | 285 | **1** | `check_evidence.py:28776` |
+| `json.load`（本补丁之后） | 285 | **0** | — |
+| `json.loads` | 44 | **6** | `prelease_publish.py:221/:225/:692/:776`、`record_ledger.py:367`、`run_gate.py:499` |
+
+合计 329 次解析、父提交 7 处无守卫。所以队列里那条「`load_baseline` 是 `scripts/` 下唯一
+无守卫的 `json.load`」**只在 `load` 口径成立**；`loads` 口径还有 6 处，本轮不动。
+
+**3. 改法**
+
+```python
+def load_baseline(path):
+    if not path or not os.path.exists(path): return set(), "none"
+    try:
+        with open(path, encoding="utf-8") as f: b = json.load(f)
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"error: cannot read baseline {os.path.abspath(path)}: {exc}")
+    if not isinstance(b, dict):
+        raise SystemExit(f"error: baseline {os.path.abspath(path)} is {type(b).__name__}, not a JSON object")
+```
+
+`OSError` 与 `ValueError` 两支都是必需的：目录路径抛 `IsADirectoryError`（`OSError` 而非
+`ValueError`），非法 UTF-8 抛 `UnicodeDecodeError`（`ValueError` 而非 `JSONDecodeError`）。
+`isinstance(b, dict)` 是第二支的**独立**条件——`[1,2,3]`、`null`、`"str"` 都能安全通过
+`json.load`，然后在下一行的 `b.get(...)` 上炸掉。
+
+**4. RED → GREEN（真实树，非 /tmp 副本）**
+
+| 阶段 | 命令 | 结果 |
+| --- | --- | --- |
+| RED | `pytest tests/test_check_evidence_load_baseline_guard.py -q` | `6 failed, 3 passed` / `RED_EXIT=1` |
+| GREEN | 同上（补丁后） | `9 passed in 0.40s` / `GREEN_EXIT=0` |
+
+RED 的 6 条正好是六种坏形状（截断、`[1,2,3]`、`null`、`"str"`、目录、非法 UTF-8），通过的
+3 条是「既有行为不许变」（空路径/不存在路径 → `(set(), "none")`、shipped baseline →
+`(set(), "None")`、正常 dict → 原样返回）。
+
+RED 阶段还抓到我自己写测试时的一个错：我最初断言 `frozen == payload.get("frozen_at")`，
+而 shipped baseline 里 `"frozen_at": null`，函数把它 `str()` 成 `'None'`——这是**既有**行为。
+按「一轮一个变量」不修它，改为把既有行为钉住并注明范围外。
+
+### D. 验证（不变量）
+
+| 检查 | 命令 | 结果 |
+| --- | --- | --- |
+| 相邻家族 | `pytest test_check_evidence_ledger.py test_check_evidence_baseline_identity.py test_check_evidence_definition_shadow.py -q` | `74 passed in 679.22s` / `FAMILY_EXIT=0`（与 lane2 在 /tmp 副本上的 74 passed / 682.79s 独立吻合） |
+| 检查器自身 | `python scripts/check_evidence.py --since 005918` | `ERRORS: 0 / WARNINGS: 455` / `RESULT: PASS`——**补丁前后逐字相同**，这是「不改变任何判定」的直接证据 |
+| 全量单测 | `pytest -q`（无 `--timeout`、无管道，日志落盘） | `4657 passed, 1 warning in 1118.20s (0:18:38)` / `FULL_SUITE_EXIT=0`（上一轮 4648 + 新增 9 条 = 4657） |
+| 门禁 | 未跑 | 无性能变量：16 条 perf lane 全关；`load_baseline` 不在计时路径上，`run_gate.py` 从不调用它 |
+
+### E. 台账
+
+`decision=rejected`、`kind=no_gate`、`failure_reasons` 为空——本轮不是失败，是**没有性能
+变量可测**（与 §7.331 同一套记账契约：`perf_index=1.0` 是「未测量」的占位，不是「测出来
+是 1.0」）。B8 一栏继续复用 v011 的 78.76 tok/s，`ver=-`（只有 accepted 才冻版本）。
+
+### F. 本轮触发但**没有**落地的两个真缺陷（写给下一轮）
+
+1. **6 处无守卫的 `json.loads`**（见 §7.332.C2 的表）。它们和本轮修的是同一个病，
+   但分布在三个发布脚本里，是三个变量，不能搭本轮的车。
+2. **A110 按 basename 全局匹配**（lane8 实测：`A110_REF = re.compile(r'\b([A-Z][A-Z0-9_]{2,}\.md)\b')`，
+   在 4 份文档里抽大写 `.md` 名，然后在整棵树的 `os.walk` 里**按裸文件名**解析）。
+   后果：新建一个 0 字节的 `ERRATA.md` 也能把它清掉。lane8 因此在 /tmp 副本上实测
+   「515 WARN / 1 A110 → 514 WARN / 0 A110」，同时明说这个补丁会**奖励造文件**。
+   清 WARN 不是这个检查的目的，所以本轮不批。
+
+### G. 取证与自查
+
+- 提案：`/data/home/lucasbai/dsh_output/005918/lane{1..8}/proposal.json`（8/8 全部落盘）。
+- 裁决：`/data/home/lucasbai/dsh_output/005918/tl/decision.json`（`decided_at 01:20:28`，
+  `approved=005918-lane2-load-baseline-json-guard`，7 条 conditions）。
+- RED/GREEN/家族：同目录 `red.log`、`green.log`、`green_family.log`（都带 `*_EXIT=` 尾行）。
+- 全量：同目录 `pytest_full.log`（带 `FULL_SUITE_EXIT=`）。
+- 门禁：无（`no_gate`，产物见 `benchmarks/results/gates/005918/`）。
+
+### H. 发布链
+
+B1（源码+用例）→ 全量单测 → 本节 A–K → 文档测试 → `gen_artifacts.py` →
+`cp -n gate_staged/*` → `make_ledger_row.py` → `check_evidence --since 005918` →
+B2（文档+产物+台账）→ M1（`--no-ff` 合入 `prerelease`）→ `prelease_publish.py --run-id 005918`
+→ M2（台账+版本快照+看板）→ push → M3（§7.332.L）。具体 sha 见 L1。
+
+### I. 与 `main` 的距离
+
+本轮不动 `main`（`882232ae84d92749c9360b637e74bab96829bd32`），只推 `prerelease` 与
+`bench-dev-improved-005918-agent1` 两个 ref。距离读数见 L3。
+
+### J. 本轮修正/证伪的队列条目
+
+| 队列条目 | 本轮结论 |
+| --- | --- |
+| 「`load_baseline` 是 `scripts/` 下唯一无守卫的 `json.load`」 | **成立但只在 `load` 口径**：285 次 `load` 中 1 处无守卫；`loads` 44 次里还有 6 处。原条目的「唯一」如果被读成「所有解析」，就是错的 |
+| 「`+6/−1` 够」 | **成立**：`git diff --stat` 为 `6 insertions(+), 1 deletion(-)`，与我自己的 AST 普查一并复核 |
+| 「新加一个测试文件即可，不需要改既有测试」 | **成立**：既有家族 74 passed 无需改动；新增 9 条用例（6 红 3 绿） |
+| 「prefill 宽度钳位在 8 线程上更快」（lane1 的自报前提） | **证伪**：目标 cpuset 上钳位到 4 线程 **慢 1.39×**（18.13 ms vs 13.06 ms，median of 15），8 线程才是 11.06 ms。钳位只在 affinity 16 时占优 |
+| 「有证据臂靠 `config.json` 才能工作」（lane4 的前提） | **证伪**：没有任何证据臂读它；唯一收益是一个 skipif 永不再触发 |
+| 「A110 只能靠新建 `ERRATA.md` 清掉」 | **成立但方式可疑**：basename 全局匹配，0 字节文件也能清——所以「能清」不等于「该清」 |
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.331.K）
+
+0. **A314 的定位 WARN（lane6）** —— `check_evidence.py:18491` 之后改成带 `cycle:path` 的
+   WARN，`+18/−1`，同轮改 `tests/test_check_evidence_run_tree_sha.py:96-101`。本轮第二强，
+   在真实档案上是 no-op（`18 records / 54 claims / 0 not classifiable`，WARN 455 不变）。
+   落之前先把 lane6 自己标记的未决问题定下来：机器戳的 `published` 块里出现散文值，
+   是 WARN 还是 ERROR。
+1. **`json.loads` 的 6 处无守卫（本轮 §7.332.C2 的表）** —— `prelease_publish.py:221/:225/:692/:776`、
+   `record_ledger.py:367`、`run_gate.py:499`。三个文件，建议拆 2–3 轮，先做
+   `record_ledger.py:367`（写入点，坏输入会直接进台账）。
+2. **采样出口侧词表上界（lane3）** —— 4 文件 `+26/−0`，自报 mask 成本 bs1 **+41.31 µs**
+   （0.0658% of 62.7504 ms）、bs8 **+39.59 µs**，T=1 间隙质量中位 **1.796e-07**、T=2
+   **2.772e-04**。lane3 自己判「**门禁强制**」（改 `layers/` 与 `engine/`），所以要排一轮
+   带门禁的档期，不能塞进 correctness 轮。
+3. **`tl_signoff` 形态守卫（lane5）** —— 先落 lane5 已写好的**文档** `+2/−2`（两份文档都
+   改成 `SIGNED:<proposal_id>`），下一轮再加写入点守卫；顺序不能反，否则报错信息会引用
+   一条文档说合法的形态。4 条历史畸形行需要显式 grandfather 表。
+4. **`Attention` 构造侧 scale 校验（lane7）** —— `+16/−0` 单文件，纯预防但零风险：
+   全树 1 处构造传合法 float，`None` 必须豁免而不是先解析默认值。
+5. **`benchmarks.golden` 的 726 B config 快照（lane4）** —— 批的时候范围必须写
+   「只新增、不改 `golden.json`」；注意 `prelease_publish --commit` 会因脏的 golden 文件
+   拒绝执行（exit 3），必须与补丁同一个提交。
+6. **A110 的检查器缺陷（lane8 的副产物）** —— basename 全局匹配 + 无行号 + 把「计划里提到
+   的文件名」当引用，三件事都应该各修一件；修好之前，任何 `ERRATA.md` 都是给检查器看的。
+7. **prefill 宽度钳位（lane1）** —— 需要 `taskset -c 0-7` 下先做 `physical = logical // 2`
+   与 SMT 悬崖的研究，否则单变量钳位会在这个 cpuset 上直接变慢。

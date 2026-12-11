@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "005918",
+ "created_at": "2026-12-12T01:53:02+0800",
+ "branch": "bench-dev-improved-005918-agent1",
+ "proposal_id": "005918-lane2-load-baseline-json-guard",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:005918-lane2-load-baseline-json-guard",
+ "tl_signoff": "SIGNED:005918",
+ "decision": "rejected",
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是证据检查器读 baseline 的入口守卫——它把坏 baseline 的 18 行 traceback 与 `AttributeError` 换成一行带绝对路径的 SystemExit，不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 01:09:27 / lane2 01:20:10 / lane3 01:11:59 / lane4 01:03:48 / lane5 01:08:28 / lane6 01:13:04 / lane7 01:10:16 / lane8 01:10:34，全部早于裁决 01:20:28 与 B1 提交 01:32:58；无迟到登记）；全量套件 4657 passed, 1 warning in 1118.20s (0:18:38)（B1 eb25c1a6，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS）。本轮唯一变量：`load_baseline`（scripts/check_evidence.py:28774）的读入口由裸 `json.load` 改为 `try/except (OSError, ValueError)` + `isinstance(b, dict)`，两支都以一行带绝对路径的 `SystemExit` 收场。它是 `scripts/` 下 285 次 `json.load` 里最后一处没有 `try` 的调用（TL 自跑 AST：父提交 1 处无守卫，补丁后 0 处；`json.loads` 另有 6 处无守卫，本轮明确不动，位置写在 runbook §7.332.C2）。改前实测（路径经 sys.argv 传入，避免复现脚本自己的源码行把路径泄漏出来）：截断 JSON → exit 1 / stderr 18 行 / 6 个 File 帧 / 路径出现 0 次，末行只有 `JSONDecodeError: Expecting value: line 1 column 15 (char 14)`；`[1,2,3]` → 7 行 traceback，末行 `AttributeError: 'list' object has no attribute 'get'`。改后同一输入各为 1 行，分别含绝对路径与类型名。RED 6 failed 3 passed（RED_EXIT=1）；GREEN 9 passed（GREEN_EXIT=0）；相邻家族 74 passed（FAMILY_EXIT=0，679.22s）；检查器自身输出 `check_evidence.py --since 005918` 在补丁前后逐字相同（0 ERROR / 455 WARNING）。本轮**没有**动计时路径上的文件：`load_baseline` 全树只有一个生产调用点（check_evidence.py:29191）和一个测试调用点（tests/test_check_evidence_ledger.py:539），run_gate.py / bench_gate.py / mini_vllm/** 都不调用它，所以 timed_path_untouched 写 True，不起门禁的许可来自「没有构建任何性能变量」；§7.332 追加后读文档的 6 个测试文件重跑见 gates/005918/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/005918/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

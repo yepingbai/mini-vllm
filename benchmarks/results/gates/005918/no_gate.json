@@ -1,0 +1,115 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "005918",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-005918-agent1",
+ "base_sha": "d6ab90ac721ff3e6cc4860cdc9522dc8da2608f2",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一变量是 `load_baseline` 的读入口守卫——它是 `scripts/` 下 285 次 `json.load` 里最后一处没有 `try` 的调用（父提交 AST 实测 1 处无守卫，本补丁后 0 处）。坏 baseline 今天给出 18 行 traceback / 6 个 File 帧 / stderr 上 0 次路径，非对象 payload 给出 `AttributeError: 'list' object has no attribute 'get'`；守卫后两支都是 1 行带绝对路径的 `SystemExit`。检查器自身输出在补丁前后逐字相同（455 WARN / 0 ERROR），且该函数不在 计时路径上（run_gate.py 从不调用它），没有构建任何可测吞吐变量。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:005918-lane2-load-baseline-json-guard",
+ "tl_signoff": "SIGNED:005918",
+ "tl_approved": true,
+ "tl_proposal_id": "005918-lane2-load-baseline-json-guard",
+ "approved_proposal": {
+  "id": "005918-lane2-load-baseline-json-guard",
+  "lane": "lane2",
+  "title": "load_baseline: guard the unguarded json.load and reject non-dict baseline payloads (+6/-1)",
+  "verdict": "PATCH_READY"
+ },
+ "one_variable": "`load_baseline`（check_evidence.py:28774）的读入口：裸 `json.load` → `try/except (OSError, ValueError)` + `isinstance(b, dict)`，两支都以一行带绝对路径的 `SystemExit` 收场。不改 baseline 语义（known 集合 / frozen_at / `-:<check>` 冻结规则）、不改 6 处无守卫的 `json.loads`、不改任何调用点。",
+ "change_scope": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_load_baseline_guard.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/005918.json",
+  "benchmarks/results/gates/005918/no_gate.json",
+  "benchmarks/results/gates/005918/proposals.json",
+  "benchmarks/results/gates/005918/proposals_decision.json",
+  "benchmarks/results/gates/005918/pytest.json",
+  "benchmarks/results/gates/005918/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_load_baseline_guard.py"
+ ],
+ "proposals": {
+  "filed": [
+   "005918-lane1-prefill-affinity-clamp",
+   "005918-lane2-load-baseline-json-guard",
+   "005918-lane3-sampler-exit-vocab-bound",
+   "005918-lane4-golden-config-snapshot",
+   "005918-lane5-signoff-form-doc-fix",
+   "005918-lane6-a314-located-warn",
+   "005918-lane7-attention-scale-ctor-validation",
+   "005918-lane8-errata-a110-file"
+  ],
+  "lane_count": 8,
+  "approved": "005918-lane2-load-baseline-json-guard",
+  "record": "benchmarks/results/gates/005918/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：没有构建性能变量，且改动在一个只被证据检查器调用的读取函数里，推理路径一个字符都没变（`load_baseline` 不在 `mini_vllm/` 内，也不被 run_gate.py 调用）。"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/005918/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/005918.json",
+  "benchmarks/results/gates/005918/no_gate.json",
+  "benchmarks/results/gates/005918/proposals.json",
+  "benchmarks/results/gates/005918/proposals_decision.json",
+  "benchmarks/results/gates/005918/pytest.json",
+  "benchmarks/results/gates/005918/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_load_baseline_guard.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/005918/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "eb25c1a607e04e2b7c8d01dcc1683058cd27f2e1",
+  "passed": 4657,
+  "failed": 0,
+  "duration_s": 1118.2,
+  "artifact": "benchmarks/results/gates/005918/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.332",
+ "runbook_heading": "cycle 005918 — `load_baseline` 是 `scripts/` 下最后一个无守卫的 `json.load`：坏 baseline 给出 18 行 traceback 且不打印文件名（产品正确性 / 证据工具轮）",
+ "probe_dir": "/data/home/lucasbai/dsh_output/005918",
+ "notes": [
+  "8/8 车道提案落盘，批准恰好 1 条（lane2）；lane1 自我复核后 DEFER，其余 6 条 deferred，各有具体理由与实测（见 proposals_decision.json）。",
+  "裁决时钟 01:20:28；最后一份提案 mtime 01:20:10，B1 提交于 01:32:58——8/8 既早于裁决、也早于 B1（上一轮 §7.331.L5.1 的坑本轮没有再踩）。",
+  "RED 6 failed 3 passed（RED_EXIT=1）；GREEN 9 passed（GREEN_EXIT=0）；相邻家族 74 passed（FAMILY_EXIT=0，679.22s）。",
+  "全量套件 4657 passed, 1 warning in 1118.20s (0:18:38)（干净 B1 树，FULL_SUITE_EXIT=0）。",
+  "本轮**没有**动计时路径上的文件，所以 timed_path_untouched 写 True；不起门禁的许可来自「没有构建任何性能变量」+「`load_baseline` 不被 run_gate.py 调用」，不是「反正不会变快」。"
+ ],
+ "created_at": "2026-12-12T01:52:57+0800"
+}
