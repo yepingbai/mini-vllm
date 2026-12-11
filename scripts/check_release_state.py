@@ -69,6 +69,46 @@ def _accepted_without_test_evidence(cycles) -> list[str]:
                        f"accepted row created at/after {TEST_EVIDENCE_SINCE}")
     return bad
 
+def _accepted_test_evidence_unbound(cycles, entries, root: Path) -> list[str]:
+    """A ``G1_tests: True`` square must be re-derivable from the cited artifact.
+
+    ``_accepted_without_test_evidence`` above only asks whether the *row* says
+    True.  The flag is written once by ``record_ledger`` from
+    ``Path(comparison).parent / "pytest.json"`` and no reader ever opens that
+    file again, so a True square is a claim with no witness.  Here the writer's
+    own tri-state parser is replayed over the writer's own path, and only a
+    green verdict certifies the square: ``None`` -- missing, unreadable,
+    skipped or zero-collection -- leaves the claim unbound, because that is
+    exactly what the writer records as ``None``, never as ``True``.
+    """
+    from scripts.record_ledger import tests_passed  # the writer's own tri-state
+
+    bad: list[str] = []
+    for cycle in cycles:
+        if cycle["decision"] != "accepted":
+            continue
+        gates = cycle["gates"] if isinstance(cycle["gates"], dict) else {}
+        if gates.get("G1_tests") is not True:
+            continue  # the boundary check above owns every other value
+        row = entries.get(cycle["run_id"]) or {}
+        cited = row.get("gate_artifact")
+        if isinstance(cited, str) and cited:
+            artifact = Path(cited)
+            stamp = (artifact if artifact.is_absolute() else root / artifact).parent / "pytest.json"
+        else:
+            # Rows recorded before gate_artifact was stamped still name their
+            # cycle by run_id; the gate directory convention is all they have.
+            stamp = root / "benchmarks/results/gates" / cycle["run_id"] / "pytest.json"
+        try:
+            verdict = tests_passed(json.loads(stamp.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            verdict = None
+        if verdict is not True:
+            label = str(stamp.relative_to(root)) if stamp.is_relative_to(root) else str(stamp)
+            bad.append(f"{cycle['run_id']}: G1_tests=true but {label} does not report a "
+                       f"green suite (verdict={verdict!r})")
+    return bad
+
 def load(src: "str | Path") -> dict:
     """Parse JSON from a path or ``git show`` output; {} when unusable.
 
@@ -204,6 +244,8 @@ def main() -> int:
             bad_accuracy.append(f"{cycle['run_id']}: accuracy {exact}/{total} exact is "
                                 f"not a clean sweep while G2_accuracy is true")
 
+    bad_test_anchor = _accepted_test_evidence_unbound(cycles, entries, root)
+
     summary = (load(root / "benchmarks/results/dashboard/dashboard.json").get("summary") or {})
     printed = summary.get("accepted")
     printed_chain = summary.get("cumulative")
@@ -232,6 +274,8 @@ def main() -> int:
         (not bad_gates, "gate not true on an accepted row: " + "; ".join(bad_gates)),
         (not bad_test_evidence, "accepted row without a green unit-test gate: "
                                 + "; ".join(bad_test_evidence)),
+        (not bad_test_anchor, "accepted row's G1_tests cannot be re-derived from its "
+                              "pytest.json: " + "; ".join(bad_test_anchor)),
         (not bad_index, "perf_index disagrees with the row's own metrics: "
                         + "; ".join(bad_index)),
         (not bad_accuracy, "accuracy block is not a clean sweep: "

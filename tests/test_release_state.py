@@ -110,6 +110,11 @@ def make_repo(tmp_path: Path) -> Path:
 
     _git(repo, "checkout", "-q", "-b", "prerelease")
     _write(repo / "benchmarks/ledger/081008.json", ACCEPTED)
+    # The accepted row asserts ``G1_tests: True``; the verifier now replays the
+    # recorder's own parser over the stamp beside the cited artifact, so the
+    # fixture has to carry the evidence the square claims.
+    _write(repo / "benchmarks/results/gates/081008/pytest.json",
+           {"passed": 5, "failed": 0})
     _publish(repo, "081008", "v001", accepted=1, cumulative=PERF)
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "publish 081008")
@@ -356,3 +361,65 @@ def test_manifest_without_a_declared_version_fails_closed(tmp_path):
     code, report = run(repo)
     assert code == 1
     assert any("lie about its slot" in p for p in report["problems"]), report["problems"]
+
+
+def _stamp(repo: Path, payload) -> None:
+    """Rewrite the stamp the accepted row's ``G1_tests: True`` claims."""
+    _write(repo / "benchmarks/results/gates/081008/pytest.json", payload)
+
+
+def test_accepted_row_whose_g1_square_has_no_stamp_fails(tmp_path):
+    """A true square with nothing beside it is a claim, not evidence.
+
+    The recorder writes ``G1_tests`` once from ``<comparison>/pytest.json`` and
+    no reader used to open that file again, so a deleted (or never written)
+    stamp left an accepted row asserting a green suite with no witness.
+    """
+    repo = make_repo(tmp_path)
+    (repo / "benchmarks/results/gates/081008/pytest.json").unlink()
+    code, report = run(repo)
+    assert code == 1
+    assert any("cannot be re-derived" in p and "G1_tests=true" in p
+               for p in report["problems"]), report["problems"]
+
+
+def test_accepted_row_whose_stamp_reports_a_red_suite_fails(tmp_path):
+    """The stamp that says failed=1 must not certify a true square."""
+    repo = make_repo(tmp_path)
+    _stamp(repo, {"passed": 12, "failed": 1})
+    code, report = run(repo)
+    assert code == 1
+    assert any("cannot be re-derived" in p and "verdict=False" in p
+               for p in report["problems"]), report["problems"]
+
+
+def test_accepted_row_whose_stamp_is_a_skipped_suite_fails_closed(tmp_path):
+    """A skipped suite records ``None`` at write time, so true is unbound."""
+    repo = make_repo(tmp_path)
+    _stamp(repo, {"passed": None, "skipped": True})
+    code, report = run(repo)
+    assert code == 1
+    assert any("cannot be re-derived" in p and "verdict=None" in p
+               for p in report["problems"]), report["problems"]
+
+
+def test_stamp_beside_the_cited_artifact_wins_over_the_convention(tmp_path):
+    """The row's own citation decides which stamp is replayed, not the path.
+
+    A green stamp in the ``gates/<run_id>/`` convention directory must not
+    rescue a row whose cited artifact sits in a red one.
+    """
+    repo = make_repo(tmp_path)
+    row = dict(ACCEPTED, gate_artifact="benchmarks/results/gates/bundle/row.json")
+    _write(repo / "benchmarks/ledger/081008.json", row)
+    _write(repo / "benchmarks/results/gates/bundle/row.json", {"run_id": "081008"})
+    _write(repo / "benchmarks/results/gates/bundle/pytest.json",
+           {"passed": 5, "failed": 0})
+    code, report = run(repo)
+    assert code == 0, report["problems"]
+    _write(repo / "benchmarks/results/gates/bundle/pytest.json",
+           {"passed": 5, "failed": 2})
+    code, report = run(repo)
+    assert code == 1
+    assert any("cannot be re-derived" in p and "gates/bundle/pytest.json" in p
+               for p in report["problems"]), report["problems"]
