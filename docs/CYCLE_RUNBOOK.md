@@ -30277,3 +30277,52 @@ B1（源码+用例+四处文档，`03:45:06`）→ 全量单测（干净 B1 树�
 7. **`taskset` 被静默忽略的观测性（lane3）** —— 若要动 `run_gate.py:731` 记录 affinity，必须独占一轮。
 8. **scheduler 的两个待证问题（lane4）** —— abort 路径是否以子集调用 `postprocess`；chunked head 跨抢占时
    `deallocate` 把 `num_cached_tokens` 归零与已采样 token 的关系。需要脚本化 transcript，不是静态阅读。
+
+### L. 发布链读数与三处自我更正
+
+**L1. 两个 ref（推完实测，不是推断）。** `timeout 60 git ls-remote origin` 的结果：
+
+| ref | sha |
+| --- | --- |
+| `refs/heads/prerelease` | `e18ae31223b0f0d77eff5dbedfaaa808bebd8deb` |
+| `refs/heads/bench-dev-improved-033606-agent1` | `e18ae31223b0f0d77eff5dbedfaaa808bebd8deb` |
+
+链条：`89fea290`（base）→ B1 `edac2a31` → B2 `8231a1d0` → M1 `0c205e9d`（`--no-ff`）→
+发布器 → M2 `e18ae312`。M1 的 `published.final_head/final_tree` 写在
+`gates/033606/pytest.json:published`，本轮**没有**在文本里自引 M2/M3 的 sha。
+
+**L2. 门禁目录与行。** `benchmarks/results/gates/033606/` 五个文件（`no_gate`、`proposals`、
+`proposals_decision`、`pytest`、`timed_path_proof`），台账行 `benchmarks/ledger/033606.json` 3224 B；
+注册表 `entries` 1165 条、`ledger_digest` 已重算，与磁盘上 1165 个行文件、11 个 accepted 一致。
+
+**L3. `check_evidence --since 033606` 前后对照。**
+
+| 时点 | 结果 | ERROR | WARN |
+| --- | --- | --- | --- |
+| M2 之前（投影未重盖） | `FAIL (13 new error(s))` | 13（dashboard A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37 + registry A44/A45） | 459 |
+| M2 之后（投影已重盖） | `PASS` | 0 | 455 |
+
+13 条全是「投影比台账旧一行」，没有一条落在这轮新建的行或门禁目录上；差掉的 4 条 WARN 也是同一批
+投影告警（`A26`/`A29`/`A35`/`A37` 各自的计数行）。原始输出在 `dsh_output/033606/check_evidence_{pre,post}.log`。
+
+**L4. 三处自我更正（都记下来，不抹平）。**
+
+1. **文档测试的秒数写错过一次。** A–K 的 D2 表里先写的是追加前的读数（`51 passed / 0.56 s`）；
+   追加 §7.335 之后重跑得到 `51 passed / 3.99 s`（`DOC_EXIT=0`），已把表里那格改成实测值并注明「追加后」。
+   测试数量没变（两遍都是 51），变的是耗时和被读的文档。
+2. **`gen_artifacts.py` 的断言把「引用」当成了「教学」。** 我原本让脚本断言
+   `docs/CYCLE_RUNBOOK.md` 全文不含 `只有 \`SIGNED\` 才允许`；结果本轮 §C.4 为了说明「旧文档错在哪」
+   引用了这句话本身，断言立刻红。改成只检查 §7.335 之前的正文（引用不是指令），并把这条区分写进脚本注释。
+   这也说明「全文 grep」式的自查对本仓的叙述型文档是错的工具。
+3. **两个行号在草稿里写错了。** §C.1 引 `signoff_format_error()` 在 `:236`、调用点在 `:444`，
+   实测是 `:240` 与 `:448`（`:236`/`:444` 是加注释前的旧位置）。bump 之后靠
+   `grep -n "signoff_format_error\|args.tl_signoff = args.tl_signoff.strip()"` 复核；`:419`/`:428`
+   是**修复前**（base `89fea290`）的行号，用 `git show 89fea290:scripts/record_ledger.py` 验过，留着不动。
+
+**L5. 锁。** 本轮锁 03:36:06 起、TTL 30 分钟，而全量套件单独就跑了 18 分 33 秒
+（`1113.30s`，比上一轮的 1117.74s 略快），整轮跨过 30 分钟。所以中途做过一次
+`cycle_guard.py heartbeat --run-id 033606`（`{"ok": true, "age_s": 0.0}`，只 touch 锁与 owner，
+不伪造任何产物），收尾前再 heartbeat 一次并 `release`。没有靠「反正没人抢」推断锁还在。
+
+**L6. 与 `main` 的距离。** `main` 仍是 `882232ae84d92749c9360b637e74bab96829bd32`，未动。
+M2 时 `git rev-list --count main..prerelease` = **2159**（这个数每个 commit 都会变，这里是 M2 的快照）。
