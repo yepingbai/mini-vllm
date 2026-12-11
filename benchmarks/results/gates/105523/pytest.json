@@ -1,0 +1,25 @@
+{
+ "schema_version": 1,
+ "cycle": "105523",
+ "passed": 4556,
+ "failed": 0,
+ "skipped": 0,
+ "raw": "4556 passed, 1 warning in 1080.16s (0:18:00)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q  （不传 --timeout；该 pytest 不支持，传了会 exit 4）",
+ "head": "6c852764371674873a5292045546fd1edbcc8df5",
+ "note": "实测（第二遍，发布后）：`env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q` → **4556 passed, 1 warning in 1080.16s（0:18:00）**，exit 0。相对上一轮 4553 增加的 3 条全部来自本轮新增的参数化用例（`test_a_non_dict_approved_makes_no_claim_instead_of_crashing` 的 str/list/int 三个 case）。唯一的 warning 是既有的 fastapi/testclient StarletteDeprecationWarning。**head 口径**（订正 101251 的写法）：`run_head` = 运行时 HEAD = `final_head` = `6c852764`，跑前跑后 `git rev-parse HEAD` 与 `git status` 都相同（工作树干净、中途无推进），所以本文件里这个 SHA 与发布树是同一个 commit，不存在「runbook 写了一个后来被 amend 掉的孤立 SHA」的问题（那是 §7.315.F/E2 记录的上一轮错误）。**第一遍不是绿的**，见下方 `flake` 字段与 §7.315.G2——两次运行的合计都是 4556 条。",
+ "run_head": "6c852764371674873a5292045546fd1edbcc8df5",
+ "final_head": "6c852764371674873a5292045546fd1edbcc8df5",
+ "flake": {
+  "run": 1,
+  "when_before": "2026-12-11T11:39 前后（同一 HEAD 6c852764，发布后第一遍）",
+  "result": "1 failed, 4555 passed, 1 warning in 1081.04s (0:18:01)",
+  "failed_node": "tests/test_engine_e2e.py::test_batched_requests_match_individual_runs",
+  "traceback_captured": false,
+  "why_not_captured": "那一遍的输出被 `python -m pytest -q 2>&1 | tail -5` 截断，断言细节（哪个 prompt、哪个 token 位、两侧的值）随管道丢弃。这是本轮的操作失误：全量 pytest 的输出必须落盘到文件，不能只留 tail。第二遍因此改成 `> /tmp/105523_pytest_run2.log 2>&1`。",
+  "isolated_rerun": "同一 HEAD 上单独跑该节点 → 1 passed in 2.40s；整文件 `tests/test_engine_e2e.py` 连跑 3 次 → 每次 23 passed（1.38s / 1.32s / 1.09s）",
+  "second_full_run": "4556 passed, 0 failed（本文件记录的这次）",
+  "prior_occurrence": "runbook §7.206 已记录过同类偶发：批量贪心第 4 个 token 出 0、参考 15，并据此量了批噪声上限 6.9e-05、192 个贪心步的最小 top1−top2 余量 1.871；那次失败的差是 0.56（噪声的约 8000 倍），结论是**不能用批处理噪声解释，须另开一轮按「退化行」去查**。本轮是第二次出现，仍然没有解释，也没有本轮证据指向根本原因。",
+  "caused_by_this_cycle": "不可能由本轮的变量引起：本轮唯一的代码改动是 `scripts/record_ledger.py`（+2/−1，离线写账本 CLI）与其测试，`mini_vllm/` 与 `tests/test_engine_e2e.py` 逐字节未变。这是推断，不是证明——它依赖「该测试不 import record_ledger」，可由 `grep` 复核，见 §7.315.G2。"
+ }
+}

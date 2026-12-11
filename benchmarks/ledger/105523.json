@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "105523",
+  "created_at": "2026-12-11T11:38:55+0800",
+  "branch": "bench-dev-improved-105523-agent1",
+  "proposal_id": "105523-ledger-approved-shape-guard",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:105523-ledger-approved-shape-guard",
+  "tl_signoff": "SIGNED:105523",
+  "decision": "rejected",
+  "reason": "no perf lane is open; release-safety record",
+  "notes": "账本写入端形状守卫（§7.314.E 亲手登记的第一顺位，本轮照队列执行）：scripts/record_ledger.py::proposal_approval_mismatch 第 302 行对嵌套 approved 的读未守卫，(decision.get('approved') or {}).get('id') 遇到 approved 为字符串/列表/数字的 proposals_decision.json 直接 AttributeError traceback 退出 1（在写任何行之前），而读取端 A17（check_evidence.py:2111-2113）对逐字相同的读有 isinstance 守卫并静默跳过——同一份文件，写端崩、读端略过。修法 +2/−1 单文件：抄读取端的 isinstance(..., dict) 守卫；dict 形状与全部拒绝规则逐字不变。测试 +26 行 1 条参数化（str/list/int）：未修 3 failed/4 passed（红的理由是 AttributeError traceback 而非 SystemExit），修后 7 passed；w1 车道 54 个 ledger/prelease/record 文件 357+3 → 360 passed in 30.60s；TL 复跑 5 个文件 67 passed in 22.65s。诚实边界：只在 monkeypatch 的 tmp 树复现，真实档案未造非 dict decision 文件；prelease_publish.py:449 的同源未守卫读与 A17 对顶层非 dict 的崩溃按 one-variable 排除在外（§7.315.F/G3）；未跑门禁、未跑 12 条 golden，perf_index=1.0 是 no-gate 占位，B8 78.76 沿用 v011 候选值；本轮 mini_vllm/ 零改动（比上一轮更强），bench_gate.py sha256 仍 662ccd3e…6523。下一轮第一顺位：w5（A243 从不解引用 timed_path_proof，1000 条 parity 行中 259 条指针可解析，单文件 +29 行红绿已备），w7（check_release_state.py --ref 从不问 vNNN bundle）紧随——两者合起来才是 timed_path_untouched 的闭环。runbook §7.315。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/105523/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

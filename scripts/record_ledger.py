@@ -299,7 +299,8 @@ def proposal_approval_mismatch(run_id: str, proposal_id: str) -> str | None:
         return None
     if not isinstance(decision, dict):
         return None
-    approved = (decision.get("approved") or {}).get("id")
+    approved = (decision.get("approved") or {}).get("id") \
+        if isinstance(decision.get("approved"), dict) else None
     if not isinstance(approved, str) or not approved:
         return None
     cited = str(proposal_id or "")

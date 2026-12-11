@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-11T10:33:45+0800",
+ "generated_at": "2026-12-11T11:39:01+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "8c1286a8",
-  "head_subject": "merge cycle 101251: /v1/detokenize vocabulary bound before decode (400 not 500/empty 200) (no_gate, rejected)"
+  "head_sha": "4ae798fc",
+  "head_subject": "merge cycle 105523: ledger writer agrees with A17 on a non-dict approved (no_gate, rejected)"
  },
  "summary": {
-  "cycles": 1144,
+  "cycles": 1145,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -13739,6 +13739,18 @@
    "n": 1144,
    "run_id": "101251",
    "created_at": "2026-12-11T10:33:37+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1145,
+   "run_id": "105523",
+   "created_at": "2026-12-11T11:38:55+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

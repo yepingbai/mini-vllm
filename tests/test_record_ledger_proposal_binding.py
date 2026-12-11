@@ -71,3 +71,29 @@ def test_a_cycle_without_a_decision_file_has_nothing_to_bind(tmp_path, monkeypat
     (gates / "164007-r2" / "proposals_decision.json").unlink()
     assert _record(monkeypatch, gates, comparison, "anything", ledger).exists()
 
+
+@pytest.mark.parametrize("approved_raw", ["lane-a", ["lane-a"], 7])
+def test_a_non_dict_approved_makes_no_claim_instead_of_crashing(
+        tmp_path, monkeypatch, approved_raw):
+    """``approved`` is not always an object; a scalar is "no claim", not a crash.
+
+    ``record_ledger`` read ``(decision.get("approved") or {}).get("id")``
+    unguarded, so a decision file whose ``approved`` is a plain string (or a
+    list, or a number) killed the recorder with
+    ``AttributeError: 'str' object has no attribute 'get'`` *before* any row was
+    written -- an exit traceback, not the controlled ``SystemExit`` refusal the
+    rest of the tooling raises.  A17 (``check_evidence.check_ledger_approval``)
+    already guards the same read with ``isinstance(..., dict)`` and silently
+    skips such a file, so the writer must agree with the reader it feeds: a
+    non-dict ``approved`` names no id, the gate directory makes no claim, and
+    the row is written unchanged by the binding rule.
+    """
+    gates, comparison, ledger = _tree(tmp_path, cited="totally-invented")
+    (gates / "164007-r2" / "proposals_decision.json").write_text(
+        json.dumps({"run_id": "164007-r2", "approved": approved_raw,
+                    "filed": ["lane-a"], "lane_count": 1})
+    )
+    row = _record(monkeypatch, gates, comparison, "totally-invented", ledger)
+    assert row.exists()
+    assert json.loads(row.read_text())["proposal_id"] == "totally-invented"
+
