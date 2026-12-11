@@ -24326,3 +24326,198 @@ flag 存在，也会在别人重排 help 时给出假红。
 4515**，而不是 `None`；全量跑完（4535 passed）再改写 `pytest.json` 与 `no_gate.json` 的 `test_suite`。
 `check_evidence.py` 的 `E1-pytest-int` 与 9 条读档案的测试都要求 `passed` 是 `int`，
 而它们**跑在发布之前**，所以占位不是形式问题，是顺序问题。
+
+### 7.312 404/405 的 `{"detail": ...}` 不是「FastAPI 的默认」，而是信封挂错了一层：一次基类注册 + `exc.headers` 透传，以及 §7.311.J 的五处再订正
+
+本轮仍是 **release-safety 记录**：16 条编号性能车道全部关闭，**没有开新的 perf 车道**，
+`perf_index` 不适用。本轮落地的是上一轮（§7.311 G 降级 1）登记、本轮授权编辑的
+**HTTP 错误面缺陷**：`mini_vllm/server/api_server.py` 把「OpenAI 风格错误信封」的
+`exception_handler` 注册在 `fastapi.exceptions.HTTPException`（**子类**）上，
+而 Starlette 的 router 抛的是 `starlette.exceptions.HTTPException`（**基类**）——
+于是**未注册路径的 404** 与**方法不匹配的 405** 根本不经过项目自己的信封，
+落到 FastAPI 在 `add_exception_handler` 里 `setdefault` 的基类处理器，返回 `{"detail": ...}`。
+修法是**改一个注册键**（+ 透传 `exc.headers`），+16/−5 行。
+
+先说明本轮的口径：
+
+- **没有跑门禁**。B8 `78.76 tok/s` 仍是 v011 的**候选值**（`033005`），不是本轮新测；
+  `perf_index` 记 `1.0` 是 no-gate 的占位，不是测量；
+- 本轮改了 **2 个文件**（`mini_vllm/server/api_server.py` +16/−5、新增
+  `tests/test_api_server_router_envelope.py` 115 行 / 9 条测试），
+  计时路径（`benchmarks/bench_gate.py`、`mini_vllm/engine/`、`mini_vllm/layers/`、
+  `mini_vllm/models/`）**零改动**；`bench_gate.py` 对 `http/uvicorn/fastapi/api_server/socket/starlette`
+  的出现次数实测全为 0，`mini_vllm/server/` 也不在 `benchmark` 的 import 链上；
+- 8 条只读车道的提案全部落盘在 `/data/home/lucasbai/dsh_output/082327/<lane>/proposal.json`，
+  批准**恰好一条**（`ENVELOPE-ROUTER-404-405-082327`），其余 3 条降级、3 条被证否、1 条复核入档。
+
+#### A. 缺陷：同一个 app 里两套 4xx 形状，取决于异常由谁抛
+
+40 个请求的差分矩阵（`envelope/probe_baseline.json` / `probe_after.json`，两个文件都由
+`envelope/probe.py` 生成，`PYTHONHASHSEED=0` 固定后逐字节比较）：
+
+| 类别 | 条数 | 修前 body | 修后 body | status | CT | Allow |
+|---|---|---|---|---|---|---|
+| 路由层 404（`/nope`、`/v1/nope`、`/deeply/nested/unknown`、`/v1/models/nope/extra`、`POST /nope`、`%2F` 编码路径） | 6 | `{"detail":"Not Found"}` 22 B | `{"error":{"message":"Not Found","type":"invalid_request_error"}}` 64 B | 404→404 | `application/json` 不变 | — |
+| 路由层 405（`GET /v1/completions`、`OPTIONS /health`、`HEAD /v1/models`、doc 路由等） | 16 | `{"detail":"Method Not Allowed"}` 31 B | 同形状信封 73 B | 405→405 | 不变 | `Allow` 保留 |
+| 路由里显式抛 Starlette 基类（探针路由 `418 teapot`） | 1 | `{"detail":"teapot"}` 19 B | 信封 61 B | 418→418 | 不变 | 自定义头 `X-Probe` 保留 |
+| 应用层 404（`GET /v1/models/nope`）、400 校验、400 `ValueError`、401、全部 200 | 17 | —— | **逐字节相同**（body sha256 相同） | = | = | = |
+
+**总账：23 个 body 变形状，17 个不变，0 个 status 变化，0 个 `Content-Type` 变化，0 个错误码变化。**
+「变」的全部是「由 router 而非路由函数产生的 4xx」；「不变」的包括 `/health` 的 503
+（那一个自带 `{"status":"error","detail":...}`，本轮**刻意不动**）。
+
+#### B. 机制：为什么「挂子类」等于没挂，而「删子类」也不够
+
+`fastapi/applications.py` 在 `add_exception_handler` 里对 `HTTPException` 做了一次
+`setdefault`：只要基类键还空着，就塞一个返回 `{"detail": ...}` 的默认处理器。
+而 `api_server.py` 注册在子类键上，两个键于是**同时存在**。三种变体实测（上一轮 `072805` 的探针，本轮复核仍成立）：
+
+| 变体 | 404 `/nope` | 结论 |
+|---|---|---|
+| 原样（子类键 + FastAPI 默认基类键） | 404 `{"detail":"Not Found"}` 22 B | 信封不生效 |
+| **只删**子类键 | 404 `{"detail":"Not Found"}` 22 B | 不生效——基类键仍然被默认处理器占着 |
+| **两个键都删** | 404 `Not Found` 9 B，`text/plain` | 更糟：连 JSON 都不是 |
+| 本轮（**基类键**注册自己的处理器） | 404 信封 64 B | 生效，且 405 的 `Allow` 靠 `exc.headers` 透传保住 |
+
+所以正确的变量不是「删掉谁」，而是**注册在哪一层**。少一行 `headers=exc.headers`，
+405 就会丢掉 `Allow`（客户端据此判断可用方法），这也是本轮把 header 透传算进同一个变量的原因——
+它不是一个附加功能，是这个注册键成立的必要条件。
+
+#### C. 修法（`mini_vllm/server/api_server.py`，+16/−5）
+
+```python
+from starlette.exceptions import HTTPException as StarletteHTTPException  # 新增
+
+    def error_response(
+        status_code: int,
+        message: str,
+        code: str | None = None,
+        type_: str = "invalid_request_error",
+        headers: dict[str, str] | None = None,      # 新增
+    ) -> JSONResponse:
+        ...
+        return JSONResponse(status_code=status_code, content={"error": error}, headers=headers)
+
+    # Starlette 的 router 对「未注册路径」与「方法不匹配」抛的是基类 HTTPException，
+    # 所以处理器必须挂在基类上；exc.headers 携带 405 的 Allow（以及未来的 WWW-Authenticate）。
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error_handler(request: Request, exc: StarletteHTTPException):
+        return error_response(exc.status_code, str(exc.detail), headers=exc.headers)
+```
+
+`fastapi.HTTPException` 仍然保留在 `api_server.py:22` 的 import 与 10 处 `raise` 里
+（它继承基类，处理器的匹配走 `isinstance`，子类实例自然命中基类处理器），
+所以**没有死代码、没有第二个处理器**：`app.exception_handlers` 里
+`fastapi.exceptions.HTTPException` 这个键消失了，`starlette.exceptions.HTTPException`
+指向本项目的 `http_error_handler`。
+
+#### D. 测试：9 条，其中 5 条在未修树上必须红
+
+`tests/test_api_server_router_envelope.py`（115 行，9 条）：
+
+| 测试 | 未修树 | 为什么 |
+|---|---|---|
+| `test_unknown_path_404_uses_the_envelope` | **FAIL** | body 是 `{"detail": ...}` |
+| `test_multi_segment_unknown_path_404_uses_the_envelope` | **FAIL** | 同上 |
+| `test_wrong_method_405_uses_the_envelope_and_keeps_allow` | **FAIL** | 同上（同时断 `Allow`） |
+| `test_options_405_uses_the_envelope_and_keeps_allow` | **FAIL** | 同上 |
+| `test_starlette_raised_http_exception_uses_the_envelope_and_keeps_its_headers` | **FAIL** | 显式抛基类也走默认 `{"detail"}` |
+| `test_head_405_keeps_allow` | pass | 只断 status + `Allow`，不断 body（守的是 header 不被新处理器吃掉） |
+| `test_app_level_404_body_is_byte_identical` | pass | 控制组：应用层 404（`/v1/models/nope`，77 B）不能被顺手改掉 |
+| `test_400_bodies_keep_their_own_type` | pass | 控制组：`RequestValidationError` 的 400（77/79/72 B）不变 |
+| `test_success_paths_are_untouched` | pass | 控制组：200 路径不变 |
+
+**修前 5 failed / 4 passed，修后 9 passed。** 三条控制组故意在未修树上就通过——
+它们是「不要过度注册」的反向守卫，不是见证者，测试文件的 docstring 里写明了这一点。
+回归面：7 个 API 测试文件（`test_api_server*.py`）**90 passed**，加上新文件共 **99 passed**。
+
+`Allow` 的**顺序**有个坑：Starlette 对 `Allow` 做 `", ".join(self.methods)`，而 `methods` 是
+`set`，所以 doc 路由会给出 `GET, HEAD` 或 `HEAD, GET`（取决于字符串哈希种子）。
+这不是本补丁引入的：固定 `PYTHONHASHSEED=0` 重跑，两棵树在 40 个用例上 **0 处差异**；
+18 个带 `Allow` 的用例里 `Allow` 的**集合**全部一致。测试因此断集合，不断字符串。
+
+#### E. 被否决的替代方案（前两条实测，后两条是设计判断）
+
+1. **只在每个路由上手工补 404/405 处理**：覆盖不到「未注册路径」和 `/docs`、`/openapi.json`
+   这类自动路由（矩阵里 16 条 405 有一半来自它们）。未实测，属覆盖率推理。
+2. **用中间件统一改写响应体**：要吞 `StreamingResponse` 才能改 body，`/v1/completions` 的 SSE
+   会被破坏；未实测，属设计判断。
+3. **只删 FastAPI 那个默认基类键**：实测反而落到 `text/plain`（见 B 表），更糟。
+4. **子类化 `APIRoute`/`Router` 覆盖 `not_found`/`handle`**：能修，但要把整个 router 换成自研实现，
+   改动面比 16 行大一个数量级，且会与 FastAPI 的版本演进对撞。
+
+#### F. 八条车道的结果（`benchmarks/results/gates/082327/proposals.json`）
+
+| 车道 | 状态 | 结果 |
+|---|---|---|
+| api-server（w1） | **approved** | 路由层 404/405/基类异常统一进信封，`Allow` 保留；40 用例矩阵 23 变 17 不变，0 status/CT 变化 |
+| loader/config（w5） | deferred（ready） | `max_model_len` 超 `max_position_embeddings` 时静默钳位、**零诊断**；补一行 WARNING 即修（数值不变） |
+| tooling/evidence（w6） | deferred（ready） | `record_ledger.py` 不校验 `--proposal-id` 与 `proposals_decision.json` 是否一致，能写出账本之后再被 A17 ERROR 拒绝（账本 append-only，无法撤回） |
+| release（w7） | deferred（ready） | `PERF_TREND.md:9` 的「8 版」是生成器里的冻结字面量，同页 `:10` 却是 11/1141、`versions/index.json` 也是 11 版 |
+| sampling（w2） | refuted | 201 passed；三组探针 12/12、13/13、25/25 全部成立，两个「接受但下游无效」的值不可能被兑现 |
+| memory/KV（w3） | refuted | 57 passed；`BlockManager` 随机压力 30×600 次操作 0 条不变式违背 |
+| scheduler（w4） | refuted | 差分 oracle 40 跑/736 步/11 次真实抢占/0 token 不一致；两条「chunked prefill 期间被抢占」形状是**结构不可达**而非未测 |
+| audit（w8） | recorded | 072805 六组断言 5 组 CONFIRMED、1 组 OVER-GENERAL；另给 §7.311.J 五处订正（见 J） |
+
+#### G. 诚实边界
+
+- **只用 `TestClient`，没有起真的 uvicorn**：`Allow` 顺序、keep-alive、HTTP/2 都不在本次验证范围；
+- `/health` 的 503 致命路径、500「engine produced no output」**没有单独跑**（前者形状不同、刻意不改；
+  后者走的是 `builtins.Exception` 处理器）；
+- SSE/断流（`_refuse_fatal_stream`）与 websocket 未测；
+- `fastapi/applications.py:1029` 这个**行号**本轮未复核（只复核了行为），fastapi 0.165.0 / starlette 1.10.0；
+- 未跑全量测试之前的一切结论都是局部的；全量数字见 `pytest.json`。
+
+#### H. 探针与工件
+
+`/data/home/lucasbai/dsh_output/082327/envelope/`：`probe.py`、`probe_baseline.json`、
+`probe_after.json`、`probe_baseline_seed0.json`、`probe_after_seed0.json`、`envelope.patch`、
+`tests_add.patch`、`proposal.json`。
+
+#### I. 对 §7.311.J 的再订正（w8 独立复核，本轮全部复验）
+
+§7.311.J 自报「八处订正」，其中五处本身有问题：
+
+1. **标题与条数不符**：J 的标题写「七处订正」，正文列了 8 条（#1–#8）；
+2. **J#5 多列一个文件**：说「9 个重生成产物」却列了 10 个，并把
+   `benchmarks/results/versions/index.json` 算进去——该文件在 `e271036e..bfbc2ee9` 里
+   **0 次出现**，§7.311 自己的 `changed_files_rule` 也写明它没变；
+3. **J#3 的 int32 分句写错**：`(4,1)` 位置配 4 个 token 在 int32/int64 下**同样**静默广播成
+   `(4,4,2,128)`，只有形状真的不兼容才报错；bool 那半段（`#True==1`、0/2/3/5 → `RuntimeError`、
+   长度不对 → `IndexError`）**完全正确**；
+4. **J#8 的定性方向错**：档案里确实存在 `/v1/models/a%20b`（修前 307 + Host 回显、修后相对路径），
+   真正的缺陷是 pct 分支的 **12 个隐藏 404** 与 `§7.310.D` 的 `13+13+13+2=41` 对不上正文「53 个请求」；
+5. **J#4 的时间小数**（814.87 / 856.19 / …）无法指向任何具体工件，**未验证**。
+
+J#1（`passed=None` 时的首跑计数）**完全成立**，本轮独立复现为 **7 failed / 59 passed**（账本 6 条 + scan_scope 1 条）；
+J#6（92 行 vs 108 行）、J#7（1+4+2+1=8 对账）也成立。
+
+#### J. 三条教训
+
+**（1）「异常处理器注册在哪个类上」是一个可测的契约。** 判断方法不是读 FastAPI 文档，
+而是把 `app.exception_handlers` 的键打出来、再跑一个「删掉某个键」的变体树。
+本轮三种变体（原样 / 删子类 / 删两个）的 404 body 分别是 `{"detail"}`22 B、`{"detail"}`22 B、
+`text/plain` 9 B——**只读代码会得出「删掉子类键就好了」的错误结论**。
+
+**（2）差分矩阵要带「不该变」的那一半。** 本轮 40 个用例里有 17 个是控制组
+（应用层 404、400、401、200 与 `/health` 503），正是它们挡住了「顺手把所有 4xx 都重排一遍」的诱惑。
+只统计「多少条变对了」的矩阵，无法区分「修对了」和「改多了」。
+
+**（3）`Allow` 的顺序不是契约，集合才是。** 如果测试断言 `Allow == "GET, HEAD"`，
+它会随 `PYTHONHASHSEED` 在别人的机器上随机红；固定种子的差分对比才是判断「本补丁有没有引入差异」的正解。
+
+#### K. 本轮改动使这 6 行正文变旧（只登记，不改写历史）
+
+以下几行把「路由层 404/405 返回 `{"detail": ...}`」当作**现状**陈述。本轮之后它们过时了，
+但历史章节按惯例不改写，只在此登记（`grep -n` 可复核当前行号）：
+
+| 行 | 原文 | 现在应该是什么 |
+|---|---|---|
+| `:20539` | `\| 未知路由 \| 404 {"detail":"Not Found"} \|` | 404 信封 `{"error":{"message":"Not Found","type":"invalid_request_error"}}` 64 B |
+| `:22605` | `404 \| {"detail":"Not Found"}（Starlette 路由层，**不是**应用信封）` | 现在是应用信封；括号里的定性失效 |
+| `:22606` | `同上、把 / 编码成 %2F \| 404 \| 仍是 {"detail":"Not Found"}` | 实测 `404_encoded_slash` 22 B → 64 B 信封 |
+| `:23992` | 307/404 变体表里引用 `{"detail"}` 的一行 | 同上 |
+| `:24005` | 同上 | 同上 |
+| `:24237` | 同上 | 同上 |
+
+`README.md:163` 与 `:20462` 的那两行**不是**这一批（它们讲的是 `/health` 的 503 形状，本轮刻意没动）。
