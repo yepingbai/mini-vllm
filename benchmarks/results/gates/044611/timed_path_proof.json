@@ -1,0 +1,35 @@
+{
+ "schema_version": 1,
+ "cycle": "044611",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/044611.json",
+  "benchmarks/results/gates/044611/no_gate.json",
+  "benchmarks/results/gates/044611/proposals.json",
+  "benchmarks/results/gates/044611/proposals_decision.json",
+  "benchmarks/results/gates/044611/pytest.json",
+  "benchmarks/results/gates/044611/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_masked_json_corrupt.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851 -> 134302 -> 145004 -> 154705 -> 163707 -> 171344 -> 181235 -> 191000 -> 194332 -> 203845 -> 211602 -> 215620 -> 223042 -> 230802 -> 234634 -> 002315 -> 005918 -> 020039 -> 023757 -> 033606 -> 041015 -> 044611",
+  "what_changed_is_not_on_the_timed_path": "本轮改动是 `scripts/prelease_publish.py`（发布前 `--check` 的异常安全）、一个新的 `tests/` 文件与 `docs/CYCLE_RUNBOOK.md`。`timed_path_files` 列的是 `mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/` 与 `benchmarks/bench_gate.py`——`scripts/` 与 `tests/` 不在其上（`git diff --name-only` 里连 `mini_vllm/` 与 `benchmarks/` 都没有，engine/layers/models 一个字节都没改）。所以交集为空。",
+  "licence_is_not_a_speed_claim": "不跑门禁的许可来自「本轮没有构建任何性能变量」，不是「这段代码不可能变快」。`--check` 只在发布前跑一次、不在解码步上，本轮也没有测量它的耗时，不写数字。",
+  "counting_method": "`changed_files_this_cycle` = 本轮全部改动文件（authored ∪ publish 重生成），与 no_gate.json:changed_files 同一集合；`timed_path_intersection` 是它与 `timed_path_files` 的交集，本轮为空，如实列出。"
+ },
+ "note": "no gate was run this round; the B8 figure is the last published median, not a measurement. The changed files are one publish-script guard, one test file and the runbook -- none of them on the timed path -- so the licence for not gating is that no performance variable was constructed, not that the change cannot be faster."
+}

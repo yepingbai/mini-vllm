@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "044611",
+ "created_at": "2026-12-12T05:18:35+0800",
+ "branch": "bench-dev-improved-044611-agent1",
+ "proposal_id": "044611-lane8-unreadable-dashboard-json",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:044611-lane8-unreadable-dashboard-json",
+ "tl_signoff": "SIGNED:044611",
+ "decision": "rejected",
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是发布前 `--check` 解析 dashboard JSON 的失败路径——坏文件/非对象 JSON 变成一条点名的 `(unreadable: …)` 过期项而不是未捕获异常，不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 04:52:49 / lane2 04:49:59 / lane3 04:50:00 / lane4 04:49:38 / lane5 04:51:13 / lane6 04:51:13 / lane7 04:51:33 / lane8 04:50:50），全部早于裁决 04:55:37 与 B1 提交 04:55:09，本轮无迟到件；全量套件 4702 passed, 1 xfailed, 1 warning in 1109.05s (0:18:29)（B1 2f28fa32，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS）。本轮唯一变量：发布前自检 `--check` 里 dashboard JSON 解析的异常安全。`stale_dashboard_paths`（`scripts/prelease_publish.py:221`）把两侧内容都交给 `_masked_json`，但 `_masked_json` 自己是一次裸 `json.loads`：一份坏掉的已提交 `benchmarks/results/dashboard/dashboard.json` 会让 `json.decoder.JSONDecodeError` 从 `stale_dashboard_paths` 里直接逃出到 `main`，运行者看到的是一行「检查崩了」而不是「哪个文件坏了」，而且它后面的 registry/trend 两项检查（`stale_derived_paths`）根本不会跑——一个坏文件把其余真实过期项一起吞掉。合法但非对象的 JSON（`[]`、`\"x\"`）同样当场炸：`data.pop` 抛 `TypeError`/`AttributeError`，任何 `except ValueError` 都接不住。修法是把解析失败归一成一个 `MaskedJsonError(ValueError)` （消息里带解码器原话，既不吞错也不换异常族），调用点据它记一条 `<path> (unreadable: <原因>)` 进 `stale` 再 `continue`，于是退出码仍由既有的 STALE 路径给出、`--check` 仍然只读。写测试时才发现第二个洞：`committed_provenance`（原 `:246`）写的是 `json.loads(...).get(\"git\")`，`[]` 一样当场抛 `AttributeError`——只包 `:221` 是假修复，所以裁决条件第 6 条把这一处并进同一变量：非对象记录按「没有 provenance」返回空三元组，文件本身仍由调用点报过期。成功路径逐字节不变（同一个 `generated_at` 丢弃、同一套 git 归一化、同一个 `mask_volatile(..., sort_keys=True)` 规范化），只有无法解析的输入走新分支。另有一处组台账时才发现的错：裁决记录初稿给 lane1/lane7 写了错的提案 id（lane7 甚至把它的 notes 小节当成 id、把 worker 的 APPROVE 记成 REJECT）。按 8 份落盘 `proposal.json` 逐条对账后已改正，并给 `gen_artifacts.py` 加了「裁决 id 必须对应真实落盘提案」的结构守卫；因此裁决普查由 (4/3/1) 更正为 (5 defer / 2 reject / 1 honest empty)——lane7 的 docstring 修正并入队列 #2，计 DEFER。一处顺序不规则也写在这里：裁决记录 `tl/decision.json` 落盘于 04:55:37，比 B1 提交 04:55:09 晚 28 s，且其条件第 6、9 条只有在补丁与测试跑完之后才写得出来——所以这份裁决是「批准唯一变量、实现中又发现 `committed_provenance` 那处同类洞后就地扩到同一变量」的事后记录，不是先于代码的预登记；初稿的 `decided_at` 04:56:30 是手敲值、对不上任何时钟，已改成文件 mtime 并在文件里留下 `decided_at_note`，本行不为了先后好看回填时间戳。新增 `tests/test_prelease_masked_json_corrupt.py`（115 行 / 5 条 14 例，全绿；纯 L1，monkeypatch `pp.DASHBOARD` 与 `pp.tempfile` 到临时目录，不跑 publish、不起子进程）。RED 用 `git show c9111a4d:scripts/prelease_publish.py` 导出到 /tmp 的 pre-fix 镜像取得（其余条目软链回仓库，工作树零改动）：`12 failed, 2 passed in 0.38s`，恰好三类形态——9 例 `AttributeError: module 'scripts.prelease_publish' has no attribute 'MaskedJsonError'`、1 例从 `stale_dashboard_paths` 逃出的 `json.decoder.JSONDecodeError: Expecting property name`、2 例 `scripts/prelease_publish.py:232` 的 `AttributeError: 'list'/'str' object has no attribute 'get'`；patch 后同一文件 14 passed，加上相邻 4 个 prelease 测试文件共 53 passed（TL 亲手重跑）。本轮没有测量 `--check` 的耗时，也没有任何加速/变慢的主张可写进本行。队列计数二次更正（lane8，逐处复核）：全文件 12 处 `json.loads`，8 处在 try 内、4 处在外（`:221`/`:225`/`:692`/`:776`），只有 `:221` 能从一份坏文件到达；上一轮笔记说 `:692` 被 `:847-851` 守卫是错的——它由 `render_stamped:806` 调用，那个 try 在其之后才开始；`:776` 则由 `render_stamped:832` 的 `except (ValueError, IndexError)` 兜住，而不是它自己那一段。`scripts/`、`tests/`、`docs/` 都不在 `timed_path_files`，`mini_vllm/engine/**`、`mini_vllm/layers/`、`mini_vllm/models/` 与 `benchmarks/bench_gate.py` 零改动（sha256 仍是 662ccd3e…），所以 timed_path_untouched 写 True，不起门禁的许可来自「本轮没有构建任何性能变量」——不是「这段代码不可能变快」。§044611 追加后读文档的 6 个测试文件重跑见 gates/044611/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/044611/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}
