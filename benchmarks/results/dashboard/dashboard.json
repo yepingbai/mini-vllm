@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-12T00:14:51+0800",
+ "generated_at": "2026-12-12T00:53:01+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "d0aa1a27",
-  "head_subject": "merge: cycle 234634 — Attention.scale 送入 portable SDPA（正确性轮，no gate）"
+  "head_sha": "792d127f",
+  "head_subject": "merge: cycle 002315 — RMSNorm float64 widening"
  },
  "summary": {
-  "cycles": 1160,
+  "cycles": 1161,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -13931,6 +13931,18 @@
    "n": 1160,
    "run_id": "234634",
    "created_at": "2026-12-12T00:11:55+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1161,
+   "run_id": "002315",
+   "created_at": "2026-12-12T00:51:06+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
