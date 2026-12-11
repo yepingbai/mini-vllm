@@ -1,0 +1,108 @@
+{
+ "schema_version": 1,
+ "cycle": "215620",
+ "filed": [
+  "215620-lane1-attention-scale-threading",
+  "215620-lane2-panel-view-zero-copy-contract",
+  "215620-lane3-prefill-width-from-available-cpus",
+  "215620-lane4-no-variable-worth-a-round",
+  "215620-lane5-sampler-vocab-bound",
+  "215620-lane6-decline-terminal-kv-release",
+  "215620-lane7-approved-field-shape-guard",
+  "215620-lane8-ci-local-pytest-head"
+ ],
+ "lane_count": 8,
+ "approved": "215620-lane7-approved-field-shape-guard",
+ "record": "benchmarks/results/gates/215620/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/215620/lane*/proposal.json，8/8 全部提交（时点取自各 proposal.json 的 mtime，全部早于裁决 22:04:43，本轮无迟到登记）。approved 恰好 1 条（lane7：`approved` 字段形状守卫）。worker 自报数字一律标注「自报」，TL 亲验过的结论写在本文件同目录的 proposals_decision.json 与 §7.327.E。",
+ "proposals": [
+  {
+   "id": "215620-lane1-attention-scale-threading",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Portable attention ignores Attention.scale: thread it into _sdpa/_naive_decode/_naive_prefill (0 perf claim, default path bit-exact)",
+   "one_variable": "把已存在的 `Attention.scale` 从 `forward` 穿过 `_sdpa`/`_naive_decode`/`_naive_prefill` 一路传到 `F.scaled_dot_product_attention(scale=...)`，不改任何其它行为",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/215620/lane1/proposal.json",
+   "filed_clock": "21:59:32"
+  },
+  {
+   "id": "215620-lane2-panel-view-zero-copy-contract",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "面板快速路径的两条未覆盖契约：零拷贝视图（data_ptr/strides/无 clone）与 data_ptr identity 计划的重新规划",
+   "one_variable": "只新增一个测试文件，钉住 `_panel_plan` 返回的面板是 weight 存储上的零拷贝视图（data_ptr/strides/无 clone）以及以 data_ptr 为键的计划缓存在重绑存储后重新规划；mini_vllm/ 一行不改。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/215620/lane2/proposal.json",
+   "filed_clock": "22:01:09"
+  },
+  {
+   "id": "215620-lane3-prefill-width-from-available-cpus",
+   "lane": "lane3",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "prefill 宽度改由「进程可用 CPU 集 ∩ cgroup 配额」及其 SMT 组数推导（门禁主机 24/16 逐位不变）",
+   "one_variable": "prefill_threads 的宽度输入：从「宿主 os.cpu_count() + 硬编码 logical//2」换成「进程可用 CPU 集（affinity ∩ cgroup cpu.max）的 SMT 组数」；24 上限、env override、narrow 分支、全部调用点与 finally 复原都不动。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/215620/lane3/proposal.json",
+   "filed_clock": "21:59:39"
+  },
+  {
+   "id": "215620-lane4-no-variable-worth-a-round",
+   "lane": "lane4",
+   "status": "declined",
+   "verdict": "NO_PROPOSAL",
+   "title": "No variable worth a round: five targeted corners (saturation+completion reorder, budget 0/1, num_kvcache_blocks=1, empty prompt, abort-in-prefill) are all correct under the fixed gate config; the one real defect found (mid-step abort after schedule) is structurally unreachable",
+   "one_variable": "none - no change proposed",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/215620/lane4/proposal.json",
+   "filed_clock": "22:03:39"
+  },
+  {
+   "id": "215620-lane5-sampler-vocab-bound",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "Bound the sampler's candidate domain by the nameable vocabulary (151669), not the embedding table (151936)",
+   "one_variable": "Sampler 的候选 token 域：从 embedding 表宽 151936 收窄到 token_id_upper_bound()=151669（一次 -inf 掩码；其余惩罚/ban/top-k/top-p/采样顺序与数值不变）",
+   "confidence": "medium",
+   "filed_at": "/data/home/lucasbai/dsh_output/215620/lane5/proposal.json",
+   "filed_clock": "22:00:14"
+  },
+  {
+   "id": "215620-lane6-decline-terminal-kv-release",
+   "lane": "lane6",
+   "status": "declined",
+   "verdict": "PATCH_READY",
+   "title": "判不值得：终态退役不释放 KV 不是容量泄漏（fatal ⟹ 步进循环已退出、runner 已拆），建议把队列第 1 条从容量车道撤下",
+   "one_variable": "只改 §7.326.F2 的定级与 §K 队列第 1 条的措辞：把『异步退役泄漏（潜伏容量缺陷）』改写为『shutdown/crash 收尾快照，fatal ⟹ 循环已退出且 runner 已拆，零容量后果』，并从容量车道队列里撤下（零代码）。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/215620/lane6/proposal.json",
+   "filed_clock": "22:00:28"
+  },
+  {
+   "id": "215620-lane7-approved-field-shape-guard",
+   "lane": "lane7",
+   "status": "approved",
+   "verdict": "PATCH_READY",
+   "title": "prelease_publish 的 approved 字段：把 AttributeError 崩溃换成一行可读拒绝（崩溃集合不变）",
+   "one_variable": "只把 scripts/prelease_publish.py:450 一处 `approved` 的读取从「直接 .get」改成「先判 isinstance(dict) 再 .get，非 dict 真值返回 :443 同款拒绝串」；不动其它任何判据、不动 archive 扫描的「报告而非拒绝」语义、不动测试断言之外的文件。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/215620/lane7/proposal.json",
+   "filed_clock": "22:00:35"
+  },
+  {
+   "id": "215620-lane8-ci-local-pytest-head",
+   "lane": "lane8",
+   "status": "deferred",
+   "verdict": "PATCH_READY",
+   "title": "ci_local.sh 写 pytest.json 时落下 git 派生的 head：queue 8 的写端（+2/−0），让 A314 从第一份新 stamp 起就有可审的树",
+   "one_variable": "pytest.json 的写端从「只写 passed/failed」变成「多一个 git 派生的 head」，head 与 run_gate 的 candidate.sha 取自同一次 HEAD、同一个 --candidate-repo；读端、阈值、历史文件一律不动。",
+   "confidence": "high",
+   "filed_at": "/data/home/lucasbai/dsh_output/215620/lane8/proposal.json",
+   "filed_clock": "22:01:34"
+  }
+ ]
+}
