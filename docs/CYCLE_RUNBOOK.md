@@ -31159,3 +31159,225 @@ M2 时 `git rev-list --count main..prerelease` = **2175**（B1 时 2169；这个
 四次都是 `DOC_EXIT=0`，数量恒为 51。这里**不**声称最后一格与当前字节严格同一状态：每改一次本节，
 上一格就变成「上一版文档」的读数，而秒数本身是机器负载的函数、不是文档的函数（0.53–0.86 s 全落在噪声里）。
 要复现就在当前字节上跑同一条命令；数量 51 与 `DOC_EXIT=0` 才是被钉的不变量。
+## §7.339 cycle 062311 — 顶层不是对象的 `versions/index.json`：一个读者抛 `AttributeError` 在发布摘要里，另一个在写入运行的第一件事上；本轮一个具名拒绝、一个从 manifest 自愈
+
+### A. 一句话
+
+`benchmarks/results/versions/index.json` 是**派生文件**（每个字段都从 `vNNN/manifest.json` 来），但它的两个读者
+都把「解析出来的东西」当成 dict：`scripts/prelease_publish.py:1404` 的 `json.loads(index.read_text()).get("latest")`
+与 `scripts/version_snapshot.py:630` 的 `previous.items()`，两处都只挡了 `json.JSONDecodeError`。于是
+`[]` / `"v001"` / `null` / `3` / `true` 这种**语法合法、类型不对**的目录会抛
+`AttributeError: 'list' object has no attribute 'get'`（resp. `'items'`），读不动的文件则抛
+`PermissionError` 从 `read_text()` 里直接逃出。两个 traceback 都**不指名文件**，而且都发生在最坏的位置：
+摘要那一处是第 6 步（第 1–5 步已经写完盘、裁决与 `--commit` 还没开始），目录重建那一处是**每个写入运行做的
+第一件事**（第 1 步 spawn `version_snapshot.py --latest` 早于摘要）。本轮：摘要在坏目录上打印
+`! versions/index.json is not a JSON object (got list): the catalogue it lists cannot be summarised; the
+snapshots on disk are unaffected` 一行、`latest` 留作未知、rc 与健康路径逐字节不变；`update_index` 用它本来
+就从那里派生的 manifest 重建目录（幂等，内容等于健康运行写出的那份）；live dashboard 的 seed 只把 except
+放宽到 `OSError`（非对象退化为空 seed），与同文件 `:89` 与 `make_dashboard.py:303-307` 的既有做法一致。
+
+### B. 裁决（8 条落盘，批准恰好 1 条）
+
+| lane | 提案 | 裁决 | 一句话理由 |
+| --- | --- | --- | --- |
+| lane7 `correctness` | `062311-lane7-index-catalogue-non-object` | **APPROVED** | 队列第 0 项、连续两轮被携带；6/6 红实测；失败点是每个 `--check` 都走的路径与每个写入运行的第一件事；修法抄本仓库已有的三条同形状处理，`scripts/` + `tests/` 不在计时路径 |
+| lane1 `prefill-sched` | `062311-lane1-preempt-guard-before-mutate` | DEFER | 缺口是真的（`preempt` 先 mutate 后检查，同一 `Sequence` 同时驻留 `running` 与 `waiting`，两个仓内测试正钉着这个行为），但它改的是**公开方法契约**、要同时动三个测试文件，爆炸半径比 lane7 大；队列第二位 |
+| lane2 `attn-kv` | `062311-lane2-gather-token-arity-unpinned` | REJECT（诚实空） | 队列前提过期（`attention.py:184-193` 今天没有 assert）；真缺口是 token arity，从合法调用方不可达；`b>1` 分支的 `clamp_(min=0)` 是另一条；在计时路径上 |
+| lane3 `gemm-linear` | `062311-lane3-no-gate-free-linear-fix` | REJECT（诚实空） | `linear.py:91` 的 cache key 确实漏了行数（有 stale hit），`divide()` 是裸 assert；但都在计时路径上，必须门禁档期；「M=1/M=8 相撞」仍被证伪 |
+| lane4 `block-manager` | `062311-lane4-kvcache-zero-contract` | DEFER | 不变量确实闭合（23 测试 + 600 次随机试验零违反）；真发现是**文档自相矛盾**（`config.py:86` 对 `:94-95`，实测 0/-1 都给 1000 blocks，对文档写的 64 是 15.6×）；零运行时改动，紧迫度低于 lane7 |
+| lane5 `decode-sampling` | `062311-lane5-sampler-hole-phase-a-inert` | REJECT（诚实空） | 洞可从公开路径到达，但真实 logits 上 T=1 只有 1.594e-07/token；Phase A 是**字节惰性**（`co_code`/`co_consts`/`dis` 全等）因而不可证伪；在计时路径上 |
+| lane6 `verification` | `062311-lane6-gate-summary-per-round` | DEFER | 纯 stdout：每轮 `perf_index` 早就算好、append 并绑进台账（`A12_COPIED` 含 `"rounds"`），缺口只是摘要 `print` 位于两份 JSON 写完之后；它的自哈希轮换（`run_gate.py:727`）值得和有门禁档期的一轮一起解释 |
+| lane8 `gepa` | `062311-lane8-write-census-no-remaining-class-a` | REJECT（诚实空） | 普查型：`scripts/prelease_publish.py` 的 6 个写盘点位里 class a 已清、class b 四处都是台账派生且有字节校验、class c 一处是 stage+rename；顺带指出 `version_snapshot.py:673` 会原地重写冻结的 `vNNN/dashboard.html`（范围外，进队列） |
+
+普查：**1 approve / 3 defer / 4 honest-empty reject**。8 条全部落盘（最后一条 `06:30:48`），裁决
+`06:37:42`（`tl/decision.json`），11 条条件。与本轮开始时的预期一致：16 条性能车道全部关闭，所以三条在计时
+路径上的候选（lane2/lane3/lane5）无论多真都只能等档期，实际可建的只有四份免门禁件。
+
+### C. 变量与实现（一个变量：两个读者如何对待一个顶层不是对象的目录）
+
+**C1. 发布摘要（`scripts/prelease_publish.py:1405-1431`）。** 原来是四行：
+
+```python
+try:
+    latest = json.loads(index.read_text()).get("latest")
+except json.JSONDecodeError:
+    latest = None
+```
+
+现在分成**三种**结果，而不是两种：解析成功且是 dict（照旧取 `latest`）、解析成功但不是 dict（打印具名行，
+`latest` 留 `None`）、根本没解析成功（`OSError` 或 `JSONDecodeError`，其中 `OSError` 打印
+`! versions/index.json cannot be read (PermissionError)` 一行）。行文里同时说清「目录列不出摘要」与
+「盘上的快照不受影响」——后者是事实：`vNNN/manifest.json` 才是两块看板读的东西。
+
+**C2. 为什么需要一个显式的 `parsed` 标志。** `null` 是一个**解析成功**的 JSON 值，它的 `type(catalogue).__name__`
+是 `NoneType`。第一版写成 `elif catalogue is not None`，于是 JSON `null` 被当成「解析失败」静默吞掉、**不打印
+具名行**——参数化用例 `(None, "NoneType")` 当场把这个实现 bug 抓出来（见 §F2）。现在的形状是
+`parsed = False; try: catalogue = json.loads(...); parsed = True; except ...` ，`if parsed:` 之外不再判断
+值本身，于是 5 种非对象（`list`/`str`/`NoneType`/`int`/`bool`）走同一行。
+
+**C3. 目录重建（`scripts/version_snapshot.py:633-637`）。** `update_index` 的增量快捷路径读 `previous` 只为了
+「没变就别每个 cycle 都把树弄脏」，而 `payload` 完全来自 `manifests`。所以修法不是兜异常，而是
+`if not isinstance(previous, dict): previous = {}`——一份不是对象的目录**没有东西可保留**，重建出来的内容
+与健康运行写出的那份相同（`test_the_rebuild_is_idempotent` 钉住第二次不再重写）。
+
+**C4. snapshot 侧**不**兜 `OSError`（第一版兜了，退回来了）。** 一个连读都读不动的文件同样写不进去
+（`write_text` 会再抛一次 `PermissionError`），把读失败吞成 `previous = {}` 只会把真错误藏起来；那一侧的
+变量因此收窄成「合法 JSON 但不是对象 → 重建」，读不动仍是真错误，具名报告由发布摘要负责（`--check` 是
+每次发布都会跑的那条路径）。对应的「snapshot 不可读」用例在 GREEN 之后删掉了，红绿两次日志都保留。
+
+**C5. live dashboard 的 seed（`benchmarks/make_live_dashboard.py:68-77`）。** 这个读点原本就是**最健壮**的
+一个：非对象不会崩（原值被嵌进 `SEED`，页面在 `:328` 用 `(SEED.index && SEED.index.versions) || []` 兜住），
+只有不可读会抛 `PermissionError` 穿过 `collect_seed` → 发布前置检查（`:1245` 只 catch `ValueError`）。
+本轮把 except 放宽到 `(OSError, json.JSONDecodeError)`（与本文件 `:89` 处理 manifest 的形状一致），并把非对象
+也退化成 `{"versions": []}`——seed 是**嵌进** `live.html` 的，一个页面映射不了的值会被冻进产物里。
+
+**C6. 没有变的东西。** `--check` 的退出码（坏目录仍是 0，与今天一致）；健康目录的摘要行
+（`versions  : v011`，且**没有** `!` 行）；健康目录的磁盘字节（`update_index` 发现 payload 相同就直接
+`return previous`，一个字节都不写）；`latest` 若不是字符串（如 `{"latest": 3}`）仍照印 `3`——收紧它是独立的
+一格，本轮不做；没有引入第二个真值来源（重建只读 manifest）。
+
+**C7. 边界。** `benchmarks/results/`（含被诊断的 `index.json`）、`benchmarks/bench_gate.py`、所有 golden、
+台账、`check_evidence.py`、`record_ledger.py`、任何阈值/口径零改动。B1 只改三个源码文件（+42/−3）与两个新
+测试文件（135 + 93 行）。本节 runbook 追加属于**本轮记录**（B2），不是被批准的补丁内容。
+
+### D. 验证（不变量 ↔ 测试）
+
+| 不变量 | 测试 | 为什么它值得钉 |
+| --- | --- | --- |
+| 5 种非对象目录都打印**同一行**具名拒绝，且 `versions  : —` | `test_a_non_object_catalogue_is_named_in_the_summary[...]`（参数化 5 条） | 一行盖住 list/str/NoneType/int/bool；少一种就是又一条 traceback |
+| 不可读目录也具名（`PermissionError`），rc 仍 0 | `test_an_unreadable_catalogue_is_named_in_the_summary` | 原来这个异常从 `read_text()` 直接逃出，连 `except` 都没经过 |
+| `--check` **不**修目录（坏文件原样留着） | 上一组的 `assert json.loads(...) == payload` | 「具名」不等于「顺手改」，`--check` 必须只读 |
+| 健康目录照旧只印 `versions  : v011`、没有 `!` 行 | `test_a_healthy_catalogue_is_unchanged` | 新分支不能把健康路径也带上噪音 |
+| 5 种非对象目录都从 manifest 重建，且盘上留下的是对象 | `test_a_non_object_catalogue_is_rebuilt_from_the_manifests[...]` | 重建的目标形态就是「一个对象、latest=v001」 |
+| 重建幂等（第二次不再写盘） | `test_the_rebuild_is_idempotent` | 否则每个 cycle 都会把树弄脏，`--check` 报 stale |
+| 健康目录被原样返回、**零字节写入** | `test_a_healthy_catalogue_is_returned_without_a_write` | 本轮最重要的「没有副作用」断言 |
+
+**D1. RED（base 源码 + 最终测试文件，同一份测试）。** 先把三个源码文件的改动存成
+`dsh_output/062311/lane7.patch`（85 行），`git checkout --` 三个文件回到 base
+（`026cf506982f4ae130f03ae2a569acd5829554d8`），跑最终的两个测试文件：**12 failed, 2 passed in 0.97s**，
+`RED_EXIT=1`（`dsh_output/062311/red_lane7.log`）。失败形态三类，逐条可数：
+
+1. **5 条 `AttributeError: 'list' object has no attribute 'get'` at `scripts/prelease_publish.py:1404`**
+   （`test_a_non_object_catalogue_is_named_in_the_summary` 的 5 个参数）——摘要里的真缺陷。
+2. **1 条 `PermissionError: [Errno 13] Permission denied` 从 `pathlib` 的 `io.open` 逃出**
+   （`test_an_unreadable_catalogue_is_named_in_the_summary`）——`except json.JSONDecodeError` 管不到的那一半。
+3. **6 条 `AttributeError: 'list' object has no attribute 'items'` at `scripts/version_snapshot.py:630`**
+   （重建的 5 个参数 + 幂等用例）——写入运行的第一件事。
+
+2 条通过的是两个健康路径护栏（`a_healthy_catalogue_is_unchanged` 与
+`a_healthy_catalogue_is_returned_without_a_write`）——它们钉的是「行为不变」，两棵树都该绿；如果它们在 RED
+里也红，说明测试写错了而不是代码错了。
+
+**D2. GREEN（打回 `lane7.patch` 之后）。**
+
+| 命令 | 结果 |
+| --- | --- |
+| `pytest -q tests/test_prelease_index_non_object.py tests/test_version_snapshot_index_non_object.py` | **14 passed in 0.24s**，`GREEN_EXIT=0`（`green_lane7.log`；RED 的 12 条全部翻绿，2 条护栏两棵树都绿） |
+| 相邻发布/snapshot 子集：`pytest -q tests/test_prelease_check.py tests/test_prelease_manifest_preflight.py tests/test_version_snapshot_{contract,immutable,bundle_atomic}.py` | **61 passed in 22.34s** |
+| 看板与基准：`pytest -q tests/test_live_dashboard.py tests/test_live_cycles.py tests/test_prelease_publish_commit_scope.py tests/test_benchmarks.py` | **108 passed in 5.58s** |
+| 两条可复现的相邻回归（命令追加在 `redgreen.log` 尾部） | **75 passed in 24.95s**（发布/snapshot 子集 + 两个新文件，`ADJ1_EXIT=0`）/ **122 passed in 6.00s**（看板与基准 + 两个新文件，`ADJ2_EXIT=0`） |
+| 全量套件（干净 B1 `c616cd55`，无 `--timeout`，`env -u MINI_VLLM_PREFILL_THREADS`） | **4724 passed, 1 xfailed, 1 warning in 1121.31s (0:18:41)**，`FULL_SUITE_EXIT=0`（4724 = 上轮 4710 + 本轮 14，xfail 数不变） |
+| 6 个读 runbook 的文档测试（本节追加**之后**） | ****51 passed**（追加前 `0.57s`；本节追加后重跑仍 51 通过，`DOC_EXIT=0`，见 `doc_tests.log`——节内文本只改动耗时读数，通过数不变，故不把第二遍的秒数当结论）**，`doc_tests.log` 末行 `DOC_EXIT=0` |
+
+### E. 台账
+
+`benchmarks/ledger/062311.json`：`kind no_gate`、`decision rejected`、`perf_index 1.0`（占位）、`rounds 0`、
+`gates.G0_scope true`、`gates.G1_tests true`、`gates.G5_review false`、`timed_path_untouched true`。
+**没有跑门禁**：16 条性能车道全部关闭，本轮改动是 `scripts/` 两个文件、`benchmarks/make_live_dashboard.py`
+与 `tests/` 两个文件——`timed_path_files` 列的是 `mini_vllm/engine/llm_engine.py`、
+`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/` 与 `benchmarks/bench_gate.py`，
+`make_live_dashboard.py` **不在**其上，`bench_gate.py` 的 sha256 仍是
+`662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`，所以 `timed_path_intersection` 为空。
+许可来自「本轮没有构建任何性能变量」，**不是**「这段代码不可能变快」：三个读点都在发布/构建期、不在解码步上，
+本轮对它们的耗时**一条都没测**，任何速度断言都不得写进台账或本节。`perf_index 1.0` 是占位，不是实测。
+
+### F. 讨论与本轮自我更正
+
+1. **为什么这一条比 lane1 更该占本轮的唯一变量。** lane1 的缺口（`Scheduler.preempt` 先 mutate 后检查，
+   同一 `Sequence` 同时驻留两个 deque）可能比 lane7 更「像 bug」，但它改的是**公开方法契约**：一个前置
+   `RuntimeError` 会让三个测试文件里的既有断言失效，也就是说它不是「加一层保护」，而是「改一个对外承诺」。
+   而且引擎侧够不到它（`:113`/`:115` 传的都是非驻留序列），所以它没有用户可见后果，只有契约缺口。lane7 相反：
+   失败点是**每个 `--check` 都走**的路径与**每个写入运行的第一件事**，修法只是把「不命名文件的 AttributeError」
+   换成「具名的一行」，并让派生文件按它自己的派生规则自愈，既不改契约也不改退出码。排序是「改动面 × 可达性」，
+   不是「谁更像 bug」。
+2. **`null` 那个实现 bug 是参数化用例抓到的，不是设计时想到的。** 第一版 `elif catalogue is not None` 把
+   JSON `null` 当成解析失败静默吞掉：`json.loads("null")` 成功、返回 `None`，于是「非对象」与「没解析成功」
+   被混成一类，`NoneType` 这一种就**不打印**具名行——而它恰好是最容易真实出现的一种（有人把文件清空成
+   `null`）。改成显式 `parsed` 标志后 5 种走同一分支。同一类教训上一轮也出现过（`honest_empty` 的字符串
+   真值），所以本轮的 D 表把「5 种都走同一行」当成一条**独立**不变量来钉。
+3. **第一版在 snapshot 侧兜了 `OSError`，是错的，退了回来。** 理由见 C4：读不动 = 写不动，吞掉读失败只会把
+   真错误藏起来。这条不是「少写一个 except」，而是「不要用宽 except 掩盖一个自己会再抛的失败」。对应的用例
+   在 GREEN 之后删掉，红绿两次日志都留着，删掉的理由写在这里而不是悄悄消失。
+4. **这是三轮里第二次由 lane7 提出同一个缺口，第一次是框架错了。** 052914 的 lane7 说的是「缺文件」那一半
+   （早被 `:1359` 守住），本轮纠正成「非对象 JSON」——与 044611 修掉的 `committed_provenance` 同形状。
+   队列条目连续两轮没被建，本身就是本次排序的依据之一：一个「真、但每轮都被更急的事挤掉」的条目，比一条新的
+   真条目更该占位。
+5. **不写任何成本数字。** `--check` 的耗时、重建目录的耗时、那一行 `!` 的代价，本轮**一条都没有测**；
+   本节不出现任何「快/慢」的断言。
+
+### G. 取证与自查
+
+- 本轮 TL 亲手跑、亲眼看过的：RED（base 源码 + 最终测试，12 failed / 2 passed / `RED_EXIT=1`）、GREEN
+  （14 passed / 0.24 s）、相邻发布/snapshot 子集（61 passed / 22.34 s）、看板与基准（108 passed / 5.58 s）、
+  干净 B1 树上的全量套件、6 个文档测试、发布链上的三条复验。
+- RED 不是复述 lane7 的自报：我先把改动存成 patch、把三个源码文件 `git checkout --` 回 base，再跑同一批
+  测试；三条 traceback 的行号（`:1404` / `:630` / `PermissionError`）都是我这一遍的读数。
+- 核对了三个读点在**当前健康树**上的行为：`index.json` 是 dict（`count 11`、`latest v011`），所以三个分支
+  都不触发，健康路径字节不变（有 `test_a_healthy_catalogue_is_unchanged` 与
+  `test_a_healthy_catalogue_is_returned_without_a_write` 两条护栏）。
+- 核对了 `collect_seed` 的非对象行为**在改动前就不崩**（lane7 的观察），所以那一处只放宽 except、不新增
+  拒绝——把「已经对的」改成「更严格的」是扩大变量。
+- worker 自报、本轮未重跑的数字：lane1 的 `running == [0,0]` / `num_tokens 7→9`、lane2 的 `(64,8,128)` 与
+  `_cache_view` 的 `(100,8,128)`、lane3 的 stale hit `(1,4096)` vs `(1,1024)`、lane4 的 1000 blocks vs 文档
+  64（15.6×）与 23 测试 + 600 次随机试验、lane5 的 1.594e-07 vs 1.757e-03、lane6 的 `[1.0364,1.0669,1.0868,1.0361]`、
+  lane8 的 6 个写盘点位。一律只用于「是否值得开工」的判断，未重跑、未写入本行结论。
+- 没有跑门禁、没有跑 12 条 golden、没有动 `benchmarks/golden/`、没有动 `main`。
+
+### H. 发布链
+
+B1（源码 + 新测试，`06:40:51`，三源码 +42/−3、两测试 228 行）→ 全量单测（干净 B1 树）→ 本节 A–K →
+文档测试（6 个读 runbook 的文件）→ `gen_artifacts.py`（staged 到 `dsh_output/062311/gate_staged/`，断言
+`HEAD==B1`、干净树 ⊆ {docs M, ledger ??, gates/{RUN_ID}/ ??}）→ `cp -n gate_staged/*` 进
+`benchmarks/results/gates/062311/` → `make_ledger_row.py`（手写 `no_gate` 行）→ `check_evidence.py --since
+062311` → B2（文档 + 产物 + 台账）→ M1（`git merge --no-ff` 进 `prerelease`）→
+`prelease_publish.py --run-id 062311` → M2 → push 两个 ref → M3（§7.339.L）→ 再 push → 复验两个 ref →
+heartbeat → release。
+
+**这一轮 publish 会走到本轮新写的代码**：`--run-id 062311` 时第 1 步的 `version_snapshot.py --latest` 会走
+`update_index`（健康目录 → 直接 `return previous`，零写入），第 6 步的摘要会读 `index.json`（健康 dict →
+`versions  : v012`）。§L 里单独记这两处的实际观察，以及「没有 `! versions/index.json` 行、没有意外改写」的检查。
+
+### I. 与 `main` 的距离
+
+本轮不动 `main`（`882232ae84d92749c9360b637e74bab96829bd32`），只推 `prerelease` 与
+`bench-dev-improved-062311-agent1` 两个 ref。B1 时 `ahead_of_main` = **2177**；推进后的距离读数与发布后
+三条复验写在 §7.339.L。
+
+### J. 本轮修正/证伪的队列条目
+
+1. **lane7 自己纠正了队列里的框架**（第三轮）：缺文件那一半早被守住，真正可达的是**非对象 JSON**。这一条
+   本轮被建掉了。
+2. **lane2 证伪了队列 #6 的前提**：`attention.py:184-193` 今天没有 assert（只有空输入的 `RuntimeError`），
+   队列说的「未钉住的断言」不存在；真实缺口是 token arity，且不可达。
+3. **lane3 再次证伪「M=1/M=8 撞键」**：`plan` 不读行数，1/8/1 逐位相同；`tests/test_linear_panel_plan_cache.py:29-31`
+   的 docstring 数字是对的（该文件外 15 个调用点，总共 18 个，3 个走缓存，恰好一个 strict xfail）。
+4. **lane4 纠正了队列对 `num_kvcache_blocks=0` 的读法**：不是「按 max_model_len 精确取」，而是
+   `min(ceil(max_model_len/bs)*max_num_seqs, budget//block_bytes)`（`model_runner.py:233/:248-252`），0 与 −1
+   都得到 1000 blocks。
+5. **lane5 再次确认 Phase A 不可证伪**（`co_code`/`co_consts`/`dis` 全等），并给出真实命中率量级
+   （1.594e-07/token，退化 fallback 1.757e-03/token）。
+6. **lane8 的普查结论**：`prelease_publish.py` 已无 class-a 写点；范围外新发现
+   `version_snapshot.py:673` 会用裸 `write_text` 原地重写冻结的 `vNNN/dashboard.html`，与该模块 `:576` 自己
+   写下的「a vNNN must never be rewritten」矛盾（从 publisher 不可达）。
+
+### K. 带进下一轮的队列
+
+1. lane1 `Scheduler.preempt` 前置守卫（公开契约 + 三个测试文件）。
+2. lane4 `config.py:86`/`:94-95` 的 `num_kvcache_blocks=0` 文档契约 + `tests/test_engine_e2e.py:233-236` 只钉 echo。
+3. lane6 `run_gate.py:780-787` 摘要带每轮 `perf_index`（连同 `:727` 自哈希轮换的解释）。
+4. lane8 范围外：`version_snapshot.py:673` 原地重写冻结的 `vNNN/dashboard.html`。
+5. lane2 gather token arity 守卫（timed path，需门禁档期）。
+6. lane3 `linear.py:91` cache key 漏行数 / `divide()` 裸 assert（timed path，需门禁档期）。
+7. lane5 Phase A/B（timed path，且 Phase A 字节惰性、需先设计可证伪形态）。
+8. reader 侧 `proposal_id` 祖父化（4 条历史例外）。
+9. `bench_gate.py:351-356` 的 `MINI_VLLM_PREFILL_THREADS`（需门禁档期）。

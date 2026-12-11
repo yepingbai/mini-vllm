@@ -1,0 +1,114 @@
+{
+ "run_id": "062311",
+ "cycle": "062311",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-062311-agent1",
+ "base_sha": "026cf506982f4ae130f03ae2a569acd5829554d8",
+ "decided_at": "06:37:42",
+ "decided_at_note": "真实时钟值，8 份提案全部落盘之后（lane7 06:30:48 最晚）、任何代码改动之前。本轮 8 份提案里没有 052914 那种迟到 9 分钟的车道，最晚与最早相差约 4 分钟（lane8 06:26:39）。",
+ "decision_precedes_b1": true,
+ "decision_conditions_quote_implementation": true,
+ "code_existed_at_decision_time": "unknown -- the conditions name the intended refusal line and the manifest-rebuild source, so the record was written with the plan in hand, but no artifact dates the code bytes",
+ "approved": {
+  "id": "062311-lane7-index-catalogue-non-object",
+  "lane": "lane7",
+  "one_variable": "两个读 `benchmarks/results/versions/index.json` 的地方如何对待「顶层是合法 JSON 但不是对象」（以及读不动）：今天 `.get(...)` / `.items()` 会在 `except json.JSONDecodeError` 之外抛 `AttributeError`；改动后发布摘要用一行 `! versions/index.json is not a JSON object (got list)` 具名拒绝、`latest` 留作未知，`version_snapshot.update_index` 用它本来就从那里派生的 `vNNN/manifest.json` 重建目录。第三个读点（live dashboard 的 seed）只把 except 放宽到 `OSError`。没有构建任何性能变量。",
+  "reason": "8/8 车道落盘（lane8 06:26:39 / lane2 06:27:09 / lane6 06:28:05 / lane3 06:28:22 / lane1 06:28:25 / lane4 06:28:43 / lane5 06:29:19 / lane7 06:30:48），三份诚实空（lane2/lane3/lane5/lane8 中 lane2/3/5 落在计时路径上、lane8 是写路径普查）、四份有实货（lane1/lane4/lane6/lane7）。本轮没有已开档期的性能车道——16 条性能车道全部关闭，任何计时路径上的变量（lane2/lane3/lane5）都必须等门禁档期，因此四份免门禁候选里选一份建。选 lane7，理由是它是队列第 0 项、已连续两轮被携带，而且它的证据形态最硬：6/6 红在 1.20s 内实测（`[]`/`\"v001\"`/`null`/`3`/`true` 五种非对象 + chmod 000 的不可读），index.json 本体未被触碰，失败点是每个 `--check` 运行都会走的路径（scripts/prelease_publish.py:1404 在摘要里、在裁决之前、在 `if args.commit:` :1462 之前）以及每个写入运行做的第一件事（:1336 起 `version_snapshot.py --latest`，早于 `if args.commit:`），而它把一个不命名任何文件的 AttributeError 变成一行具名的拒绝，并让写入运行用已有的 manifest 派生逻辑自愈——这是本仓库已经写下的房屋模式（make_dashboard.py:303-307、version_snapshot.py:101-107、check_evidence.py:9582-9597），不是新政策。车道本身在 scripts/ 与 tests/，不在计时路径上（timed_path_files 不含 scripts/、benchmarks/make_live_dashboard.py 与 tests/），对当前健康树零影响（实测 index.json 是 dict，count=11，latest=v011）。对比其余三条：lane1 的 preempt 前置守卫是真的（同一 Sequence 同时驻留 running 与 waiting，且两个仓内测试正在把这个行为钉住：tests/test_scheduler.py:300 与 tests/test_benchmarks.py:451-453），但它改的是公开方法 `Scheduler.preempt` 的契约、并且要同时改三个测试文件，爆炸半径明显更大，本轮 DEFER 而不是否决；lane4 是纯注释/文档契约（config.py:86 与 :94-95 互相矛盾，实测 0/-1 都得到 1000 blocks 而不是文档写的 64，相差 15.6×），代码零改动，价值真实但紧迫度低；lane6 的每轮 perf_index 已经算出来并绑进 ledger（check_evidence.py:106 的 A12_COPIED 含 \"rounds\"），缺口只是摘要 print 位于 raw.json/comparison.json 写完之后，纯 stdout 问题，而且它的自哈希轮换（run_gate.py:727）会给未来 ledger 行带来一个需要解释的褶皱——留到有门禁档期时一起做更划算。",
+  "approval_conditions": [
+   "范围恰好是 lane7 自己在 files 里列的五个文件：scripts/prelease_publish.py、scripts/version_snapshot.py、benchmarks/make_live_dashboard.py、tests/test_prelease_index_non_object.py（新）、tests/test_version_snapshot_index_non_object.py（新）。不新增第六个文件，不动 benchmarks/results/、不动阈值、不动 golden、不动 ledger 与 check_evidence 臂、不动 bench_gate.py。",
+   "先红后绿：两个新测试文件必须先在没有补丁的树上跑出 6/6 红（五个非对象负载 + 一个不可读），再打补丁跑到全绿；红绿两段日志都留在 dsh_output/062311/ 下。",
+   "健康路径逐字节不变：对当前 `{\"schema_version\":1,...,\"latest\":\"v011\"}`，`--check` 仍然只打印 `versions  : v011` 且**没有** `!` 行，rc 仍是 0；version_snapshot 对健康 index 的派生结果逐字节不变（现有 tests/test_version_snapshot*.py 保持全绿即为证）。",
+   "拒绝语必须具名：那一行必须同时写出文件名与实测的顶层类型（`got list|str|NoneType|int|bool`），不允许只写一句泛泛的 invalid JSON；latest 在非对象情况下留作未知而不是猜一个值。",
+   "update_index 的自愈只允许从 vNNN/manifest.json 重建——即它今天已经用来派生 index 的同一来源；不引入第二个真值来源，不从 git 历史或 ledger 里读版本号。",
+   "不可读文件走 OSError 而不是 PermissionError 逃出 collect_seed；三个读点对非对象/不可读的处理必须彼此一致（publish 具名拒绝、snapshot 自愈、dashboard 退化为空 seed），不允许其中一处改成抛新异常。",
+   "不改退出码：非对象时 `--check` 仍返回 0（今天也是 0），`--commit` 的返回码路径不动；如果实现过程中发现必须改退出码才能自洽，停下来在提案里写明，不要顺手改。",
+   "非字符串 latest（如 {\"latest\": 3}）保持今天的行为（照印 `3`），本轮不收紧——lane7 已明确把它划出范围，收紧是独立一格。",
+   "tests/ 只加两个新文件，不修改任何既有测试；如果既有测试断言了旧的 traceback 形态，先停下来报告，不允许为了让新测试过而放宽既有断言。",
+   "全套 pytest 必须在干净树上、不帶 --timeout、`env -u MINI_VLLM_PREFILL_THREADS`、重定向到日志、退出码写进日志尾部再读；6 个文档读取测试必须在一次调用里跑（test_check_evidence_{doc_cli_flags,docs_commands,document_references,runbook_commands,runbook_gate_values,specialist_roster}.py），DOC_EXIT 同样写进日志。",
+   "本轮没有性能变量：不跑 run_gate.py，不声明任何 perf_index，B8 保持 78.76→78.76，acc 记 `-/12`，ver 记 `-`；ledger 记 kind no_gate / decision rejected（机构约定：无门禁轮的 decision 字段记 rejected），perf_index 记 1.0 占位并在 note 里写明这是占位不是实测。"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "06:28:25",
+  "lane2": "06:27:09",
+  "lane3": "06:28:22",
+  "lane4": "06:28:43",
+  "lane5": "06:29:19",
+  "lane6": "06:28:05",
+  "lane7": "06:30:48",
+  "lane8": "06:26:39"
+ },
+ "proposal_clock_ties_with_decision": [],
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "06:40:51",
+ "verdicts": [
+  {
+   "id": "062311-lane1-preempt-guard-before-mutate",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "真实缺口，本轮只缓不否：Scheduler.preempt（mini_vllm/engine/scheduler.py:166-171）先 mutate 后检查，于是一个仍然驻留的 Sequence 会同时进 running 和 waiting；引擎侧够不到它（:113/:115 传的都是非驻留序列），但两个仓内测试够得到——tests/test_scheduler.py:300 得到 running == [0,0]、下一次 schedule() 把同一个 Sequence 返回两次、postprocess 把 num_tokens 从 7 推到 9；tests/test_benchmarks.py:451-453 得到 waiting == [0,0]，与 docs/CYCLE_RUNBOOK.md:30585 记的形态一致。前置 RuntimeError 守卫是免门禁的绊线，但它改的是公开方法契约、并且要同时改三个测试文件，blast radius 比 lane7 大；队列里排下一位。"
+  },
+  {
+   "id": "062311-lane2-gather-token-arity-unpinned",
+   "verdict": "rejected",
+   "honest_empty": true,
+   "reason": "诚实空 + 计时路径。队列前提已经过期：attention.py:184-193 那里今天没有 assert（只有空输入情况的 RuntimeError 在 :189-190）；真正没被钉住的是 token arity（`[0,1]` 配 length=100 得到 (64,8,128)，_cache_view 在 :300 返回一个非 None 的 (100,8,128) 视图、读到第 2-3 个 block），但它从合法调用方不可达；b>1 分支 :341-346 里 :343 的 clamp_(min=0) 把 -1 别名成 block 0，车道自己把它标为独立问题。timed_path=true，等门禁档期。"
+  },
+  {
+   "id": "062311-lane3-no-gate-free-linear-fix",
+   "verdict": "rejected",
+   "honest_empty": true,
+   "reason": "诚实空 + 计时路径。linear.py:91 的 cache key 漏掉了 :47 读的权重行数（实测有 stale hit：(1,4096) vs 正确的 (1,1024)）；divide() 在 :12 是裸 assert（`python -O` 下 divide(100,3)==33）。此前「M=1/M=8 相撞」的说法仍被证伪；tests/test_linear_panel_plan_cache.py:29-31 的 docstring 数字是对的（该文件外 15 个调用点、总共 18 个、3 个走缓存 :144/:168/:172，恰好一个 strict xfail 在 :153）。timed_path=true，等门禁档期一起做。"
+  },
+  {
+   "id": "062311-lane4-kvcache-zero-contract",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "真实但是纯文档/注释：block manager 的不变量确实已经闭合（23 个测试 + 600 次随机试验零违反）；真发现是文档自相矛盾——config.py:86 与 :94-95 说 0 会「按 max_model_len 精确地从池子里取」，实测 0 得到 1000 blocks、-1 也得到 1000 blocks，对文档写的 64 是 15.6×，因为 model_runner.py:233 是 `if config.num_kvcache_blocks <= 0:`、:248-252 才按 min(ceil(max_model_len/bs)*max_num_seqs, budget//block_bytes) 定量，而 tests/test_engine_e2e.py:233-236 只钉住了 echo。修法是注释+help+一个测试、零运行时改动，价值真实但紧迫度低于 lane7。"
+  },
+  {
+   "id": "062311-lane5-sampler-hole-phase-a-inert",
+   "verdict": "rejected",
+   "honest_empty": true,
+   "reason": "诚实空 + 计时路径。洞确实能从公开路径到达（greedy argmax / multinomial 都返回过 151700；detokenizer 把它吞了：update([9707,151700]) == ''），但真实 logits 上 T=1 的命中率是 1.594e-07/token（洞内最大 logit −3.3041 对 17.4989，rank 90465），只有在退化路径 sampler.py:186 的 fallback 里才是 1.757e-03/token；而 Phase A（给 __init__ 注入 vocab_bound=None）是字节惰性的（co_code/co_consts/dis 全等），因此不可证伪。timed_path=true。"
+  },
+  {
+   "id": "062311-lane6-gate-summary-per-round",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "真实但纯 stdout：摘要 print 在 scripts/run_gate.py:780-787，跑在 raw.json（:716）与 comparison.json（:779）写完之后，所以只影响终端；每轮 perf_index 其实已经算好（:701）、追加（:702）、打印（:703）并绑进 ledger（check_evidence.py:106 的 A12_COPIED 含 \"rounds\"，例如 benchmarks/ledger/001005.json 记 [1.0364,1.0669,1.0868,1.0361]）；摘要点能拿到的变量是 comparison[\"rounds\"]（:435 的 values 是 decide() 的局部量）。褶皱在于 run_gate.py:727 的自哈希会把 provenance.gate_script_sha256 永久轮换给未来 ledger 行，A73（check_evidence.py:7597-7667，WARN 级）容忍但不解释；留给有门禁档期的一轮一起做。"
+  },
+  {
+   "id": "062311-lane8-write-census-no-remaining-class-a",
+   "verdict": "rejected",
+   "honest_empty": true,
+   "reason": "诚实空（普查型）：scripts/prelease_publish.py 的 6 个写盘调用点里，class a 只剩 :933 一处且 052914 已修（helper 在 :545-581），class b 四处（registry :1360、trend :1372、dashboard :1387、live boards :1389-1390）都是 ledger 派生且有字节校验，class c 一处（版本包 :1336，stage + os.rename 在 version_snapshot.py:582-594）；除 sys.stderr.write :127 与临时句柄 :574 之外没有别的写点。顺带标出范围外的 scripts/version_snapshot.py:673 会用裸 write_text 原地重写一个冻结的 vNNN/dashboard.html，与该模块自己 :576 写的「a vNNN must never be rewritten」矛盾，但从 publisher 不可达（--latest 只走 :1336；--refresh-dashboards :713 从不传）。进队列。"
+  }
+ ],
+ "verdict_field_note": "计数取 `verdict`（TL 的裁决）。本轮 8 份提案都没有 worker 自评的 recommendation 字段（与 052914 不同），所以没有 `worker_recommended` 可记。",
+ "verdict_list_shape": "本轮 `rejected[]` 只列 7 条非批准车道（052914 列了全部 8 条），两个形状都由 gen_artifacts 从文件读，不假设。",
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 0,
+  "approved": 1,
+  "deferred": 3,
+  "rejected": 4,
+  "honest_empty": 4,
+  "honest_empty_schema": "all eight proposal files carry a real bool this cycle",
+  "source_lines_changed": {
+   "added": 42,
+   "removed": 3
+  },
+  "files_changed": 3,
+  "tests_added": 14,
+  "tests_passing": 14,
+  "adjacent_regression_tests_passing": 75,
+  "timed_path_files_touched": 0,
+  "golden_or_threshold_touched": 0,
+  "cost_measured": false,
+  "catalogue_readers_reviewed": 3,
+  "catalogue_readers_fixed": 3
+ }
+}
