@@ -1,0 +1,90 @@
+{
+ "run_id": "023757",
+ "cycle": "023757",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-023757-agent1",
+ "base_sha": "e253333c38c1f9cea119a9ded79018f7bf423ff3",
+ "decided_at": "02:45:48",
+ "approved": {
+  "id": "023757-lane3-linear-cache-pin",
+  "lane": "lane3",
+  "one_variable": "只新增 `tests/test_linear_panel_plan_cache.py`：5 条通过的不变量 + 1 条 `xfail(strict=True)`，钉住 `linear.py:91` 的 `(weight.data_ptr(), bias is None)` 键、`:94` 存 `(weight, plan)` 里`entry[0]` 的 strong-ref 承重作用（写而不读），以及同 storage 窄视图命中旧宽度这个今天仍然活着的静默错宽。`mini_vllm/**` 一个字节不改。",
+  "verdict": "FILE as a test-only guardrail (test_plan above, 4 pass + 1 strict xfail). Do NOT schedule a gate run, do NOT touch mini_vllm/**. Honest framing to carry into the record: the strong-reference invariant is real, is the only thing making the `(data_ptr, bias is None)` key correct, is never read (`entry[0]` is write-only at :94), and is untested (0/15 test call sites pass a cache). If the team prefers one change to the production file, the strictly better fix than pinning is a 2-line key tightening — `key = (weight.data_ptr(), weight.shape, bias is None)` — which makes the invariant non-load-bearing at the cost of one small tuple compare per step; I recommend NOT bundling that with the pin test (it would make the pin vacuous and re-open the gate question), and I recommend against any reference-counting/weakref cleanup, which would actively break the key.",
+  "reason": "Queue item 0 of docs/CYCLE_RUNBOOK.md §7.333.K, and the only candidate that both (a) reaches a real, reproduced silent-corruption path -- same data_ptr, same in_features, fewer out_features returns a (1,4096) panel plan for a 1024-row weight -- and (b) cannot move any measured number: it is test-only, so timed_path_intersection stays empty and no gate is required or run. Lane3 also corrected the queue wording twice (the dict is created at linear.py:123, not :91; 15 call sites pass no cache, not 14) and showed the cached branch is dead under test today (0 occurrences of cache=/_linear_cache/_panel_plan in tests/), which is exactly the blind spot a pin should close.",
+  "approval_conditions": [
+   "Test-only: the only file added or changed is tests/test_linear_panel_plan_cache.py. No edits under mini_vllm/**, none to scripts/, docs/ or benchmarks/golden/.",
+   "The hazard case must be an xfail(strict=True) test that reproduces the silent mismatch and names it as live today; it must not be written as a passing regression guard, and it must flip to XPASS the moment a shape-keyed guard lands.",
+   "The copy_ case asserts (a) the data_ptr is preserved so the cache entry is reused and (b) the output equals the F.linear reference for the new values. It must not assert 'the plan is re-planned after copy_', which is vacuous because copy_ keeps the pointer.",
+   "Tests must drive the real _linear path and real Linear modules (populating the per-module _linear_cache), not a local reimplementation of the panel math.",
+   "No key tightening (weight.shape in the key) in this round even though lane3 recommends it as the better production fix: bundling it would make the pin vacuous and re-open the gate question."
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "02:41:33",
+  "lane2": "02:42:47",
+  "lane3": "02:41:33",
+  "lane4": "02:49:15",
+  "lane5": "02:41:08",
+  "lane6": "02:42:22",
+  "lane7": "02:42:51",
+  "lane8": "02:42:15"
+ },
+ "not_filed": [],
+ "late_filed": [
+  "023757-lane4-a110-subset"
+ ],
+ "b1_clock": "02:46:44",
+ "verdicts": [
+  {
+   "id": "023757-lane1-prefill-affinity",
+   "verdict": "deferred",
+   "reason": "DEFER by its own lane and confirmed by measurement: on the gate cpuset affinity 32 == os.cpu_count() 32, so min(logical, affinity) cannot move any gate number; the real fix needs a taskset/cgroup study first. Also corrects the queue: env=8 early-return is legitimate, not a defect."
+  },
+  {
+   "id": "023757-lane2-sampler-vocab-bound",
+   "verdict": "deferred",
+   "reason": "Real correctness asymmetry (inputs are range-checked, sampled outputs are not), but it is on the timed path and lane2 itself says the zero-cost claim is unverified and golden cannot prove the no-op (greedy-only, 0/288 frozen ids ever in the hole). Needs a gate slot plus a full-vocab argmax audit; not this cycle."
+  },
+  {
+   "id": "023757-lane4-a110-subset",
+   "verdict": "deferred",
+   "reason": "Not filed within the window (see not_filed)."
+  },
+  {
+   "id": "023757-lane5-tl-signoff-prefix",
+   "verdict": "deferred",
+   "reason": "Doc-only confirmation of an already-recorded conflict; a prefix-only guard retroactively rejects 0 of 1163 rows but accepts 7 of 11 accepted rows and rejects the 4 malformed ones only by policy, not by evidence of harm. Good next-cycle doc round, not this one."
+  },
+  {
+   "id": "023757-lane6-a314-locator",
+   "verdict": "deferred",
+   "reason": "DROPPED by its own lane with evidence: 0 of 1110 archived gate records put prose in a whitelisted field, and both cheap improvements already exist in tests/test_check_evidence_run_tree_sha.py. Strictly piggyback material."
+  },
+  {
+   "id": "023757-lane7-attention-scale-validation",
+   "verdict": "deferred",
+   "reason": "DEFER: pure prevention. One internal construction site, always head_dim**-0.5, no config/CLI surface, and attention.py is on the timed path, so it buys a gate scheduling cost for a guard that never fires today."
+  },
+  {
+   "id": "023757-lane8-json-loads-prelease_publish",
+   "verdict": "deferred",
+   "reason": "Strong runner-up: reproduced 16-line tracebacks with no filename at 3 reachable sites, +8/-2 single file, no gate needed. Deferred only because queue item 0 outranks it and one variable per round; also correctly corrected the count 5 -> 6 (run_gate.py:771 was missed) and kept the gate script out of scope."
+  }
+ ],
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 1,
+  "approved": 1,
+  "deferred": 7,
+  "source_lines_changed": {
+   "added": 0,
+   "removed": 0
+  },
+  "tests_added": 6,
+  "tests_passing": 5,
+  "tests_xfail_strict": 1,
+  "linear_call_sites_in_tests_before": 15,
+  "linear_call_sites_passing_a_cache_before": 0
+ }
+}
