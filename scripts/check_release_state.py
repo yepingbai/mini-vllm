@@ -42,6 +42,32 @@ from scripts.ledger_integrity import LedgerIntegrityError  # noqa: E402
 DECISIONS = {"accepted", "rejected", "inconclusive", "timeout", "skipped"}
 GATES = {"G0_scope", "G1_tests", "G2_accuracy", "G3_performance", "G4_reproducibility",
          "G5_review", "G6_merge"}
+# The first accepted row that actually carries G1_tests=true is 172002
+# (2026-11-30T17:26:54+0800); the seven earlier accepted rows predate the
+# recorder writing the flag at all and stay grandfathered as None.
+TEST_EVIDENCE_SINCE = "2026-11-30T17:00:00"
+
+
+def _accepted_without_test_evidence(cycles) -> list[str]:
+    """Accepted rows after the boundary must carry ``G1_tests is True``.
+
+    ``bad_gates`` below re-checks only G2/G3, so a row accepted while its unit
+    suite was red (``G1_tests: false``) or never ran (``None``) still multiplied
+    the chain and shipped in a bundle.  Legacy rows before the recorder wrote
+    the flag are exempt by timestamp, not by run_id (run_ids are clock-shaped
+    but not monotonic across days).
+    """
+    bad: list[str] = []
+    for cycle in cycles:
+        if cycle["decision"] != "accepted":
+            continue
+        if str(cycle.get("created_at") or "") < TEST_EVIDENCE_SINCE:
+            continue
+        gates = cycle["gates"] if isinstance(cycle["gates"], dict) else {}
+        if gates.get("G1_tests") is not True:
+            bad.append(f"{cycle['run_id']}: G1_tests={gates.get('G1_tests')!r} on an "
+                       f"accepted row created at/after {TEST_EVIDENCE_SINCE}")
+    return bad
 
 def load(src: "str | Path") -> dict:
     """Parse JSON from a path or ``git show`` output; {} when unusable.
@@ -142,6 +168,7 @@ def main() -> int:
         for name in ("G2_accuracy", "G3_performance"):
             if gates.get(name) is not True:
                 bad_gates.append(f"{cycle['run_id']}: {name}={gates.get(name)!r}")
+    bad_test_evidence = _accepted_without_test_evidence(cycles)
     # The chain multiplies ``perf_index``; the row's own metrics are the only
     # evidence that number was measured rather than typed, and no artifact
     # disagrees with it as long as they were all regenerated from it.
@@ -203,6 +230,8 @@ def main() -> int:
         (not integrity_problem, integrity_problem),
         (not bogus, f"accepted rows fail canonical accepted_cycle(): {bogus}"),
         (not bad_gates, "gate not true on an accepted row: " + "; ".join(bad_gates)),
+        (not bad_test_evidence, "accepted row without a green unit-test gate: "
+                                + "; ".join(bad_test_evidence)),
         (not bad_index, "perf_index disagrees with the row's own metrics: "
                         + "; ".join(bad_index)),
         (not bad_accuracy, "accuracy block is not a clean sweep: "
