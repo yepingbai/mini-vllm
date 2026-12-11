@@ -447,7 +447,19 @@ def proposal_approval_mismatch(run_id: str) -> str | None:
         return None  # ledger_integrity owns an unreadable row
     if not isinstance(row, dict):
         return None
-    approved = (decision.get("approved") or {}).get("id")
+    approved_field = decision.get("approved")
+    if approved_field and not isinstance(approved_field, dict):
+        # ``"approved": "<id>"`` is the obvious hand-written shape, and reading
+        # ``.get("id")`` off it used to raise ``AttributeError`` from inside the
+        # archive scan below -- which runs unconditionally, so one malformed file
+        # took down every later publish (``--check`` included) with a traceback
+        # naming neither the run nor the file.  Refuse it in the words :443
+        # already uses for a non-object record.  Falsy non-objects stay on the
+        # old path on purpose: the refusal set is exactly the set that crashed,
+        # so no archived decision file (0/771 hold a truthy non-object) changes
+        # behaviour.
+        return f"gates/{run_id}/proposals_decision.json is not a decision record"
+    approved = (approved_field or {}).get("id")
     if not isinstance(approved, str) or not approved:
         return None
     cited = str(row.get("proposal_id") or "")

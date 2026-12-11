@@ -27803,3 +27803,286 @@ PY
 9. **本轮结论**：`rejected` / `no_gate` / `perf_index 1.0` / B8 78.76→78.76 tok/s / `acc -/12` / `ver -`。
    没有开任何 perf 车道，也没跑 gate —— 16 条 perf 车道全部关闭的现状没变，这一轮是发布安全轮，
    代码与文档照常合并，但账本上的判决是 `rejected`。
+
+## §7.327 cycle 215620 — `approved` 不是对象就不是决定：一次坏形状不该永久卡死发布工具（发布安全轮）
+
+### A. 一句话
+
+`scripts/prelease_publish.py:450` 用 `(decision.get("approved") or {}).get("id")` 读决定文件里的批准记录，
+所以一份手写成 `"approved": "<id>"` 的 `proposals_decision.json` 会在**任何写之前**抛
+`AttributeError: 'str' object has no attribute 'get'`。这本身只是 fail-closed 的崩，难看但不出错数据；
+**真正被低估的是它的调用点**：`archive_proposal_mismatches()`（`:1228`）在每一轮、包括 `--check`，
+都**无条件**遍历全部 1156 行账本、逐份打开 771 个 `proposals_decision.json`，而它内部走的就是同一个函数。
+于是**一次坏形状会永久卡死整个发布工具**，且 traceback 里既没有 run_id 也没有文件路径。
+本轮只改这一处：`approved` 先判 `isinstance(..., dict)`，真值非对象用 `:443` 已有的
+「is not a decision record」措辞拒绝并指名 run。**拒绝集合 == 今天的崩溃集合**（falsy 非对象仍走原路径），
+真档案 0 翻转（771 份：458 dict / 310 无键 / 3 null / **0 份真值非 dict**）。
+
+### B. 为什么这一轮做它（而不是队列里的前几条）
+
+1. **它在 §7.326.K 队列里连续第四轮排第 0，而前三个理由都写错了重点**。前两轮的记录理由是「唯一一条
+   *崩* 而不是 *错* 的」，读起来像「后果最轻」；lane7/lane8 本轮各自独立复核后发现后果其实最重：
+   `:1228` 的 archive 扫描是无条件执行的，一次坏形状之后**所有**轮次的 publish（含 `--check` 与
+   `--run-id`）都会在同一点崩，且报错不指名 run_id 或文件——要人肉二分 771 份文件才能定位。
+   写进文档的「它只是崩」是错的，本轮连措辞一起修（见 §I.4）。
+2. **修法与三处兄弟读者逐字同构，不是新判据**：`record_ledger.py:302`、
+   `check_evidence.py:2113`、`check_evidence.py:5877` 读同一个 `approved` 字段时**都**带 `isinstance` 守卫，
+   只有 `prelease_publish.py:450` 是例外。本轮是把既有惯例补齐。
+3. **今天 0 命中，但不是假想**：`approved` 是人手写进 gate 目录的文件字段，`"approved": "215620-lane7"`
+   是最自然的写法；三个兄弟读者为了防它专门加了守卫，说明这个形状被认为**会发生**。
+   本轮用 +3/−1 让它发生时变成一句话，而不是让发布工具变砖。
+4. **两侧都有先例可对照**：同一函数 `:442` 已经对 `not isinstance(decision, dict)` 返回
+   `"is not a decision record"`；本轮的新拒绝串**逐字复用同一句**，所以「决定文件形状不对」只有一种说法。
+5. 其余车道为什么让位：
+   - `lane8` 提的是**同一件事**的对抗性复核（它自己也把 `approved` 守卫排在队列第 0），它另发现的
+     `ci_local.sh` 无 commit claim 是**真 fail-open**，但改的是 `pytest.json` 的**写端形状**，
+     会让未来每一份测试记录多一个需要与 HEAD 对齐的 claim，风险面比「加一个 isinstance」大一个量级
+     —— 本轮把它顶到队列第 0（§K），下一轮做；
+   - `lane1` 的 `Attention.scale` 是**真静默错值**（`_naive_prefill(..., 0.25)` 与 `(..., 0.10)` 输出
+     `torch.equal=True`，而正确值差 1.2644），但**只在非默认 scale 下成立**，门禁 `head_dim**-0.5`
+     逐位不变 —— 它已经排了四轮，本轮仍让位给「会永久卡死发布」的那条，但队列位次上调（§K.1）；
+   - `lane3` 的核数探测在门禁主机（32 逻辑 / 32 affinity / 16 SMT 组）**逐位 no-op**，
+     只在 `taskset -c 0-3` 这类环境下改变行为，属「非门禁主机才生效」；
+   - `lane6` 本轮**自己把上轮那条判死了**（见 §F），`lane4` 继续判「没有值得做的变量」，
+     `lane2` 是纯测试契约，`lane5` 自报 greedy 不可达。
+
+### C. 缺陷链（写端 / 读者 / 崩溃点 / 判决）
+
+| 环节 | 位置（`c1041a2a`，本轮改动前） | 事实 |
+| --- | --- | --- |
+| 写端 | `benchmarks/results/gates/<run>/proposals_decision.json` | 人手写的 JSON；`approved` 期望是 `{"id": "<proposal_id>", ...}`，但没有任何 schema 或写端校验 |
+| 读者（取字段） | `scripts/prelease_publish.py:450` | `approved = (decision.get("approved") or {}).get("id")`：没有 `isinstance` 守卫，真值非 dict 直接 `.get` |
+| 崩溃点（当轮） | `:1207`（0e） | `proposal_approval_mismatch(args.run_id)` 在 `:1207` 调用，抛在 `:450`；此时**没有任何写**（全文件唯一 `write_text` 在 `:865`，由 0g 调用） |
+| 崩溃点（永久） | `:1228` → `:474-486` | `archive_proposal_mismatches()` 无条件遍历 `LEDGER.glob("*.json")`，对每行再调同一函数 → **一份坏文件让此后每一轮 publish 都崩**，含 `--check` |
+| 判决（本轮修复） | `:450-462` | `approved_field` 真值且非 dict → 返回 `gates/<run>/proposals_decision.json is not a decision record`（与 `:443` 同句）；falsy 非对象（`""` / `[]` / `0` / `false` / `{}`）仍走 `(approved_field or {})` 原路径 |
+
+补充事实（TL 自己核过，不是采信 worker）：
+
+- `prelease_publish.py` 全文只有**一处** `write_text`（`:865`，`stamp_run_tree`），由 0g 在 `:1228` **之后**调用；
+  0e（`:1207`）与 archive 扫描（`:1228`）之前只有 `git rev-parse` / `for-each-ref` / `cat-file` / `status`
+  与读文件。所以今天这个形状确为 **fail-closed**：不会产出错数据，代价是工具变砖 + 报错无指向。
+- archive 扫描的语义是**报告而非拒绝**（`:1228-1236`，`say` 不 `return 1`），这是上一轮 `151003` 那条
+  append-only 矛盾定的约定。本轮**不动**这个语义：只让坏形状不再崩，不把它升级成拒绝——
+  否则一份历史坏文件会永久拒绝所有发布，那正是我们要消灭的那个失效模式。
+
+### D. 改了什么（唯一变量）
+
+`scripts/prelease_publish.py`（+13/−1）：`approved` 的读取从「直接 `.get`」改成「先判 `isinstance(dict)`
+再 `.get`，真值非 dict 返回 `:443` 同款拒绝串」。
+刻意**保留** falsy 非对象走原路径，理由写在代码注释里：**拒绝集合必须等于今天的崩溃集合**，
+这样 771 份历史决定文件的行为逐份不变（实测取到的 `approved` id 差异 0 份）。
+
+`tests/test_prelease_proposal_binding.py`（+55 行，4 条用例）：
+
+- `test_a_string_approved_field_is_refused_not_a_crash` —— `{"approved": "lane-a"}` → 返回「not a decision record」
+  且含 run_id（RED：今天是 `AttributeError`）；
+- `test_every_truthy_non_object_approval_shape_is_refused_the_same_way` —— `str` / `list` / `int` / `bool`
+  四种真值形状逐一钉住「同一句话」（RED）；
+- `test_a_missing_or_null_approved_field_keeps_the_binding_quiet` —— `{}` / `null` / `[]` / `""`
+  四种 falsy 形状**保持静默**，钉住 310+3 份历史形态不被新守卫误伤（新增护栏，改前改后都绿）；
+- `test_the_archive_reports_a_malformed_approval_without_dying` —— `archive_proposal_mismatches()`
+  面对坏形状返回 1 条消息而不是抛出（RED，对应 `:1228` 的无条件扫描）。
+
+### E. 验证（TL 本机亲跑，全部在 `bench-dev-improved-215620-agent1` = `96352664` 上）
+
+1. **RED（补丁前）→ GREEN（补丁后），同一棵树**：先只加 4 条用例、不动源码 →
+   `pytest -q tests/test_prelease_proposal_binding.py` → **3 failed, 8 passed**，失败原因逐字是
+   `AttributeError: 'str' object has no attribute 'get'`，栈顶 `scripts/prelease_publish.py:450`
+   （`dsh_output/215620/red.log`）；再落源码补丁 → **11 passed**（`green.log`）。
+2. **相邻读者一起绿**：`tests/test_check_evidence_approval.py` + `tests/test_prelease_publish_run_tree.py`
+   + `tests/test_prelease_refusal_before_commit.py` + `tests/test_check_release_state_stamp_containment.py`
+   → **35 passed in 2.28s**（`sibling.log`）。合计本轮相关的 5 个文件 **46 passed**。
+3. **真档案 0 回翻**：`python scripts/prelease_publish.py --check` → **exit 0**，
+   `changed : 无（产物已是最新）`，`cycles 1156 · accepted 11 · measured 1105 · 累计 2.837×`，
+   archive 报告仍是**同样那一条** `151003`（`changed` 之外的输出逐行未变，`check.log`）。
+4. **形状普查（TL 自己数，命令见 §H.2）**：`benchmarks/results/gates/*/proposals_decision.json`
+   共 **771** 份 → `dict` **458** / 无 `approved` 键 **310** / `null` **3**（`130001-r2`、`150001`、`025204`）
+   / 真值非 dict **0** / 不可解析 **0**。与 lane7、lane8 各自独立数出的数字**完全一致**。
+5. **全量**：`env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q`（干净 B1 树，`gates/215620/` 在跑之前不存在，
+   不带 `--timeout`、不接管道）→ **`4626 passed, 1 warning in 1105.75s (0:18:25)`**，末行 `FULL_SUITE_EXIT=0`
+   （`pytest_full.log`）。上一轮基线 4622，差的 4 条就是本轮新增的用例。
+
+### F. 本轮 8 个 lane 的判决（全部只读；提案在 `dsh_output/215620/lane*/proposal.json`）
+
+| lane | 角色 | 提案 | 判决 |
+| --- | --- | --- | --- |
+| 1 | attn-kv | `215620-lane1-attention-scale-threading` | deferred（队列位次上调到 §K.1） |
+| 2 | gemm-linear | `215620-lane2-panel-view-zero-copy-contract` | deferred（纯测试契约） |
+| 3 | runtime-threads | `215620-lane3-prefill-width-from-available-cpus` | deferred（门禁主机 no-op） |
+| 4 | prefill-sched | `215620-lane4-no-variable-worth-a-round` | 明确判「没有值得做的变量」 |
+| 5 | decode-sampling | `215620-lane5-sampler-vocab-bound` | deferred（自报 greedy 不可达） |
+| 6 | memory-capacity | `215620-lane6-decline-terminal-kv-release` | 作者自判「不值得」，**把 §7.326.F2 那条判死** |
+| 7 | verification | `215620-lane7-approved-field-shape-guard` | **approved** |
+| 8 | verification-adversarial | `215620-lane8-ci-local-pytest-head` | deferred（顶到 §K.0） |
+
+**lane1（attn-kv）** —— `Attention.scale` 仍在被丢弃，四轮未修：`attention.py:151` 的 `_sdpa` 没有
+`scale` 形参；`:203` 的 prefill 形参在函数体内 **0 次引用**；`:255` 的 decode 连形参都没有；
+而 flash 后端（`:372`/`:382`）是传的。实测 `_naive_prefill(..., 0.25)` 与 `(..., 0.10)` 输出
+`torch.equal == True`（正确值差 **1.2644**，即静默错值），而 `qwen3.py:42` 的 `head_dim**-0.5`
+恰是 SDPA 默认值，转发后 prefill 与 4D GQA decode 均 `maxdiff 0.0` ⇒ **默认路径可证 bit-exact**。
+这是**真缺陷**（非默认参数下静默算错），但不影响门禁数字，本轮让位。
+
+**lane2（gemm-linear）** —— 新增 `tests/test_linear_panel_zero_copy_contract.py` 钉住
+`linear.py:47` 的面板零拷贝视图（8p strides `(524288,1,1024)`、4p `(38895616,1,1024)`、`data_ptr` 相等）
+与 `:91-95` 的 `data_ptr` identity 缓存重绑语义；理由是 `tests/` 里 `cache=` / `_linear_cache` **0 次出现**，
+现有断言只比 bmm 批大小与数值（`tests/test_linear_layout.py:100-101`），而「视图换成拷贝」逐位相同、
+门禁只看 12×16 token 却要付 +2.38 GB。判 deferred：无 correctness 主张，纯护栏。
+
+**lane3（runtime-threads）** —— `platform.prefill_threads` 的宽度输入改为
+「affinity ∩ cgroup `cpu.max` 的 SMT 组数」：门禁主机实测 `os.cpu_count()=32` / affinity `32` /
+SMT 组 `16`、无 `cpu.max` ⇒ 返回 **24/16 与今天逐位相同**；而 `taskset -c 0-3` 下今天实测
+`32/4/24`，即在 4 个可用 CPU 上开 24 线程。判 deferred：**门禁主机 no-op**，与非门禁环境的
+正确性问题，不构成一轮性能轮候选。
+
+**lane4（prefill-sched）** —— 连续第二轮判「没有值得做的变量」，但**换了一批新探针**（不复述上轮的
+10k fuzz）：6055 步 KV 内容恒等 fuzz（前缀缓存 ON/OFF、`block_size` 1/2/4/8、池 1–16、注入 abort，
+断言每个被复用的前缀块确实持有它声称的 token），`max_num_seqs` 恰好饱和 + 完成重排、
+prefill 预算恰 0/1、`num_kvcache_blocks=1`、空 prompt、chunked prefill 头部 abort；
+4/10 步饱和不变量审计 0 违约；8-prompt 小模型（`max_num_seqs` 2/3/4、预算 2048→8、16 块紧池）
+与 `max_num_seqs=1` 参考**token 完全一致**。唯一可执行缺陷：`schedule()` 与 `postprocess()`
+之间调 `abort()` 会在前缀缓存开着时让 `block_manager.hash_blocks` 抛 `IndexError`，
+但**在门禁配置里结构上不可达**（所有 abort 调用点都在单引擎线程的步与步之间）。
+
+**lane5（decode-sampling）** —— 仍提「采样出口侧词表上界」：三条出口（`sampler.py:145-146` greedy argmax、
+`:204` multinomial、`:186` 退化兜底全词表）都在 151936 列上取值，而 `llm_engine.py:99` 的上界只在**入口侧**。
+本轮新增只读实测把可达性档位改准：尾部 267 列 decode 一律返回 `''` 不抛错（151669/151700/151935/151936 四例），
+真实模型 9 步 greedy 的 top1−tail_max 最小 **10.0017**（上轮 16.5429）⇒ 门禁 greedy **不可达**；
+T=1 尾部 softmax 质量均值 **5.6e-05/token**（128 token 请求约 0.7% 静默丢一个 token），
+退化兜底 0.176%/token ⇒ 标 `confidence: medium`，按 correctness 条目裁决。判 deferred。
+
+**lane6（memory-capacity）** —— **本轮把上一轮自己报的那条判死了**，这是本轮第二重要的产出：
+它复现了同一现象（`shutdown()` 与 crash 两条路径都停在 `free=61/64, running=1, is_finished=False,
+block_table=[0,1,2]`，`abort_request` 调用 0 次），但回答了一个上轮没回答的问题 —— **`_fail` 之后引擎
+是否继续服务**：`_fatal` 只在 `async_engine.py:310`（except）与 `:315`（finally）赋值，
+循环体 `:293-307`（条件 `:292`）内**没有赋值点**，所以 fatal ⟹ 循环已退出；随后 `:316 _fail_pending()`
+清空 `_requests`（实测 `[]`，使 `:317 _abort_all` 成为死路径），`:319 _engine.exit()` 经
+`llm_engine.py:62-67` 的 `del self.model_runner` 拆掉 KV 池（实测 `_thread.is_alive()=False`、
+`_exited=True`、新 generate 抛 `engine is in a fatal state`）。**结论：61/64 是死线程的冻结快照，
+零容量后果。** 因此 §7.326.F2 与 §7.326.K.1 的定级本轮改写为「已判死」（见 §K 末尾）。
+
+**lane7（verification）** —— approved，见 §D。
+
+**lane8（verification-adversarial）** —— 独立复现了同一件事（自己写 `/tmp/lane8/repro.py`，
+monkeypatch `prelease_publish` 的 `LEDGER`/`GATES` 指向假树）：`str`/`list`/`int`/`bool` 四种真值形状
+**全部** `AttributeError`，栈顶 `:450`，早于全文件唯一 `write_text`（`:865`）；shape 普查 771 份与 lane7 一致。
+它另交三份独立发现：`ci_local.sh` 是 `pytest.json` **唯一写端**且三行裸字面量（`:41`/`:44`/`:46`，全文 0 次 git）
+⇒ 提交身份是「根本没算」而非「算出来扔掉」（`run_gate.py:578` 算的 `candidate_sha` 进了 `:607` 的
+`comparison.json`，而 `run_gate.py` 全文 0 次出现 `pytest.json`）；归档 1103 份 `pytest.json` 里 **1090 份
+无任何 commit claim**，`check_evidence.py:18485` 的 `if not claims: return` 直接放过；
+以及账本里 `tl_signoff` **零读者**（`scripts/`+`benchmarks/`+`tests/` 0 次读取，`record_ledger.py:393`
+只用 `bool()` 判 G5），结果全部 4 条 `G1_tests: true` 的 accepted 行 `tl_signoff` 都是散文而非
+`TEAM_PROTOCOL.md:176` 要求的 `SIGNED:<proposal_id>`。三项都进 §K，本轮不改。
+
+### G. 风险与明确不做的部分
+
+**唯一的语义变化**：真值非 dict 的 `approved` 从 `AttributeError` 变成 `return "... is not a decision record"`。
+两者都是 exit 1、都在任何写之前、对外的判决都是「拒绝」，只有可读性变了；且新消息**指名 run 与文件**。
+
+**刻意保留的三件事**：
+
+1. **falsy 非对象不动**（`""` / `[]` / `0` / `false` / `{}`）—— 今天它们走 `(approved_field or {})` 变成 `{}`、
+   静默通过。若把它们也拒绝，拒绝集合就**大于**今天的崩溃集合，会新卡住 310+3 份历史形态里的
+   `[]` / `""` 之类。本轮的判据是「拒绝集合 == 崩溃集合」，所以只拦真值非对象。
+2. **archive 扫描仍是报告而非拒绝**（`:1228-1236` 的 `say` 不 `return 1`）—— 那是上一轮为 append-only
+   账本 `151003` 定的约定，本轮不动。若把它升级成拒绝，一份历史坏文件会永久拒绝所有发布，
+   正是本轮要消灭的那个失效模式。
+3. **不动 `mini_vllm/`、不动任何计时路径、不动 golden、不动账本与投影**：本轮 +13/−1 全在
+   `scripts/` 的一个函数里，外加 4 条用例。
+
+**残余风险（写明）**：若未来某轮真的把 `approved` 写成 `"approved": "<id>"`，该轮 publish 会被**拒绝**
+（今天是崩）。这是同一条 fail-closed 语义、不是新引入的卡点，但届时需要人手改决定文件或改行 ——
+而 append-only 纪律下改决定文件要留痕。这是**有意的**：让「形状不对」变成一句指名的话，
+胜过一次静默通过或一次无指向的 900 行 traceback。
+
+### H. 复现命令（照抄可跑）
+
+```bash
+cd /home/lucasbai/code/mini-vllm
+
+# 1) RED / GREEN（同一棵树：先 git checkout 96352664 的源码补丁之前那份）
+env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q tests/test_prelease_proposal_binding.py
+
+# 2) `approved` 形状普查（本轮 458 / 310 / 3 / 0 / 0）
+python - <<'PY'
+import json, glob, collections
+c = collections.Counter()
+for p in glob.glob('benchmarks/results/gates/*/proposals_decision.json'):
+    try: d = json.load(open(p, encoding='utf-8'))
+    except Exception: c['unparseable'] += 1; continue
+    if not isinstance(d, dict): c['non-object'] += 1; continue
+    a = d.get('approved', '__MISSING__')
+    if a == '__MISSING__': c['missing'] += 1
+    elif a is None: c['null'] += 1
+    elif isinstance(a, dict): c['dict'] += 1
+    else: c[f'truthy-non-dict:{type(a).__name__}'] += 1
+print(dict(c))
+PY
+
+# 3) 真档案 0 回翻（退出码 0，changed: 无）
+python scripts/prelease_publish.py --check; echo "EXIT=$?"
+
+# 4) 手工复现崩溃（补丁前）：任意 gate 目录把 approved 改成字符串
+#    sed -i 's/"approved": {[^}]*}/"approved": "x"/' benchmarks/results/gates/<run>/proposals_decision.json
+#    然后 python -c 'from scripts import prelease_publish as pp; pp.archive_proposal_mismatches()'
+#    → AttributeError: 'str' object has no attribute 'get'  (scripts/prelease_publish.py:450)
+```
+
+### I. 观测到的边界（写清楚，避免下一轮重复踩）
+
+1. **「崩溃」不等于「后果轻」**：本轮最大的收获是分清两种失败的**爆炸半径**。
+   fail-closed 的崩看起来比 fail-open 的静默安全，但如果它出现在**无条件扫描**里，
+   `closed` 的对象就不是「那一轮」而是「此后所有轮」，且没有指向性。判级要看**谁被拦下**，
+   不是看「崩还是错」。
+2. **拒绝集合必须等于崩溃集合**：给「今天会崩的输入」加守卫时，最容易顺手把「今天静默通过的输入」
+   也一起拒绝。771 份历史文件里 310 份无 `approved` 键、3 份 `null` —— 一个 `is not None` 的守卫就会
+   把它们全部变成拒绝。本轮的写法（`if approved_field and not isinstance(...)`）是**逐个形状**核对过的。
+3. **`--check` 与 `--run-id` 共用同一条 archive 扫描**：所以「本轮没有坏文件」不能推出「工具健康的」，
+   只能推出「今天没触发」。测这类守卫必须测**扫描函数本身**，不能只测当轮路径。
+4. **文档里的判级理由会过期**：§7.326.K 关于这条写的是「唯一一条 *崩* 而不是 *错* 的」，被三轮引用，
+   但它是**按后果轻重排的序、理由却写成了按失败形态**。本轮把它改成按爆炸半径陈述（§B.1）。
+5. **两处独立普查可以互相校验**：lane7 与 lane8 各自遍历 771 份文件、用各自脚本数形状，
+   得到完全相同的 458/310/3/0 —— 这比任何一方的自报都可信，也是本轮 TL 敢照抄这两个数字的原因。
+
+### J. 为什么这条不是「又一次只改工具」
+
+1. **它修的是发布链的可用性，不是风格**：`prelease_publish.py` 是每一轮 cycle 收尾**必经**的那道门
+   （restamp 9 个投影 + 写 `published` 块）。它一旦崩，本轮就无法完成 publish，账本与投影停在半途。
+   这不是「测试更好看」，是**发布能不能做完**。
+2. **它让 fail-closed 保住 fail-closed**：今天的行为已经不出错数据（`:1228` 在任何写之前），
+   本轮**没有**把任何静默通过改成拒绝，只把「拒绝」从 traceback 换成一句话 —— 也就是说，
+   修复前后的**判决完全相同**，改的只有可定位性与「不会连带卡死后续轮次」。
+3. **它与三处兄弟读者对齐**：`record_ledger.py:302`、`check_evidence.py:2113`、`:5877` 早就有这个守卫。
+   本仓的判据是「同一字段在所有读者里读法一致」，本轮把最后一处例外抹平，而不是发明新规则。
+4. **它有可执行的 RED**：三条用例在补丁前**真的红**（`AttributeError` @ `:450`），补丁后真绿；
+   四条 falsy 形状是护栏，改前改后都绿 —— 这两种颜色的分工在 §E.1 写清了。
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.326.K）
+
+0. **`ci_local.sh` 的 `pytest.json` 没有 commit 身份（真 fail-open，新第 0）** ——
+   `scripts/ci_local.sh:41/44/46` 三行裸字面量是 `pytest.json` 的唯一写端，全文 0 次 git；
+   `run_gate.py:578` 算出的 `candidate_sha` 写进了 `:607` 的 `comparison.json`，而 `run_gate.py`
+   全文 0 次出现 `pytest.json`。归档 1103 份里 **1090 份无任何 commit claim**，
+   `check_evidence.py:18485` 的 `if not claims: return` 从不要求「必须有 claim」。
+   修法 +2 行派生 `head`；**风险点**：新 claim 必须与实际 HEAD 关系一致，否则未来会产生一批新 ERROR
+   —— 落地前要用一份 stub 验证「门禁后 HEAD 前移」不会让新 claim 变成不可达。
+1. **`Attention.scale` 穿进 portable SDPA（真静默错值，四轮未修）** —— `attention.py:151` `_sdpa` 无 `scale`
+   形参、`:203` prefill 形参 0 引用、`:255` decode 无形参；`_naive_prefill(...,0.25)` 与 `(...,0.10)`
+   `torch.equal=True` 而正确值差 1.2644。默认 `head_dim**-0.5` 逐位不变（可证 bit-exact），
+   所以是**纯 correctness 条目**；落地要点：`scale` 只能在 SDPA 的 `scale=` 入参上生效，
+   不能顺手把 `1/sqrt(head_dim)` 写死两遍（`qwen3.py:42` 已经把它的值算好了）。
+2. **`platform.prefill_threads` 宽度改用可用 CPU 集** —— affinity ∩ cgroup `cpu.max` 的 SMT 组数；
+   门禁主机（32/32/16、无 `cpu.max`）**逐位 no-op**，只在 `taskset` / cgroup 限额下改变行为。
+3. **`w2` frozen `versions/README.md` ERRATA** —— `8→9/10/11`，清掉 A110（仍欠着）。
+4. **`lane2` 面板零拷贝契约测试** —— `tests/` 里 `cache=` / `_linear_cache` 0 次出现；纯护栏。
+5. **`lane5` 采样出口侧词表上界** —— 尾部 267 列 decode 返回 `''`；greedy 不可达（top1−tail_max 最小 10.0017），
+   T=1 5.6e-05/token。
+6. **扫描器 `json.load` 共用 helper** —— 301 处调用、7 处无守卫。
+7. **726 B config → `benchmarks/golden/`**，删 `tests/test_kv_mirror_budget.py:258` 的 skip。
+8. **`tl_signoff` 零读者（新）** —— `record_ledger.py:393` 只用 `bool()` 判 G5，不校验 `SIGNED:` 前缀；
+   全部 4 条 `G1_tests: true` 的 accepted 行都是散文（`172002:9`、`091641:9`、`033005:9`、`082254:9`）。
+   要么加读者、要么把要求改成实际执行的样子 —— 但改的是**历史准则**，需要先想清楚。
+
+**已判死（从队列移除）**：`async_engine` 的终止退役 KV 释放（原 §7.326.K.1 / §7.326.F2 定级）。
+理由见 §F 的 lane6：`_fatal` ⟹ 循环已退出（`async_engine.py:310/:315` 是唯一赋值点，循环体 `:293-307` 无），
+随后 `:316 _fail_pending()` 清空 `_requests`（`_abort_all` 成死路径）、`:319 _engine.exit()` 拆 KV 池
+⇒ 冻结快照零容量后果。
