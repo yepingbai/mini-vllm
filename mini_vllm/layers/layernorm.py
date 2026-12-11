@@ -7,6 +7,14 @@ from mini_vllm.platform import maybe_compile
 
 _rsqrt = torch.rsqrt
 _f32 = torch.float32
+# Dtypes whose arithmetic is already at least as precise as the fp32 the
+# widening branch computes in.  ``float64`` belongs here: ``config.py`` admits
+# it, ``tests/test_config_dtype_validation.py`` pins it and
+# ``model_runner.py`` builds the whole model in it, but ``orig_dtype is _f32``
+# sent it down the *narrowing* branch, so every norm round-tripped through
+# float32 (~3e-7 relative) and the residual stream was rewritten at that
+# precision on every one of the 28 layers.
+_wide = (_f32, torch.float64)
 
 
 def _norm(x: torch.Tensor, eps: float) -> torch.Tensor:
@@ -26,7 +34,7 @@ class RMSNorm(nn.Module):
     @maybe_compile
     def rms_forward(self, x: torch.Tensor) -> torch.Tensor:
         orig_dtype = x.dtype
-        xf = x if orig_dtype is _f32 else x.float()
+        xf = x if orig_dtype in _wide else x.float()
         out = self._norm(xf)
         if out.dtype is not orig_dtype:
             out = out.to(orig_dtype)
@@ -35,7 +43,7 @@ class RMSNorm(nn.Module):
     @maybe_compile
     def add_rms_forward(self, x: torch.Tensor, residual: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
         orig_dtype = x.dtype
-        if orig_dtype is _f32:
+        if orig_dtype in _wide:
             total = x + residual
             residual = total
         else:
