@@ -28824,3 +28824,205 @@ B1/B2/M1/M2 的行表数都是 `git show --numstat` 直接读的，`no_gate.json
 `test_suite.passed`（4638）、`proposals`（8/8）、`filed_clocks`（8 条，全部早于裁决 `23:17:48`）
 在 `gen_artifacts.py` 里都有断言把它钉在实测值上（该脚本会重读 `pytest_full.log` 的末行、
 重算 8 个 `proposal.json` 的 mtime 并与 `tl/decision.json` 逐条比对，任何一项不符就直接失败）。
+
+## §7.330 cycle 234634 — `Attention.scale` 在 CPU naive 路径上是一条「声明了但从不生效」的死参数：SDPA 三个分支 + 两条 decode + 两条 prefill 同轮接线（产品正确性轮）
+
+与 §7.329 同形：本轮**不开性能通道**（16 条 perf lane 早已全部关账），交付物是
+「一个静默错值缺陷被消除」+「一条队列条目（第 0 条，挂了六轮）被清掉」。
+
+### A. 选题与裁决（8 个只读 worker，全部先交 JSON）
+
+| lane | 角色 | 提案 | kind | 裁决 |
+| --- | --- | --- | --- | --- |
+| 1 | 调度/批处理 | `234634-lane1-prefill-threads-affinity-noop` | no_proposal | declined（本轮实测三口径一致，见 §J） |
+| 2 | Attention/KV | `234634-lane2-attention-scale-forwarding` | PATCH_READY | **approved** |
+| 3 | Linear/量化红线 | `234634-lane3-no-safe-single-var` | no_proposal | declined（守卫结论有效，候选 `.contiguous()` 恒 no-op） |
+| 4 | 内存分配 | `234634-lane4-golden-gate-config-snapshot` | PATCH_READY | deferred（题面前提被证伪，真缺陷另立） |
+| 5 | Tokenizer/采样 | `234634-lane5-vocab-tail-clip` | PATCH_READY | deferred（入口有界/出口无界成立，改上界须同轮改 bans 域） |
+| 6 | 基准方法学 | `234634-lane6-a314-unshaped-claim` | PATCH_READY | deferred（A314 盲区成立，与 lane8 同为「加检查器」，一轮只批一个） |
+| 7 | 正确性/测试 | `234634-lane7-check-evidence-baseline-unreadable` | PATCH_READY | deferred（前提不成立、单点修法成立，下轮可直接落地） |
+| 8 | 发布工程 | `234634-lane8-tl-signoff-reader` | PATCH_READY | deferred（A 被证伪；B 成立但需同 commit 给 4 条已发布行加 baseline） |
+
+八份 `proposal.json` 的落盘时钟是 `23:48:24`–`23:49:58`，裁决 `tl/decision.json` 写于
+`23:50:20`，**全部晚于八份提案**（`gen_artifacts.py` 会重算 mtime 逐条断言）。
+
+为什么批 lane2：它是唯一「改一个引擎文件、消除一个静默错值、且有现成测试可验证」的条目，
+而且正是 §7.329.K 的第 0 条（连续六轮写在队列首位、连续六轮没落地）。
+lane2 自己还证伪了上一轮 lane1 给这个题目的包装：**不是**「scale 线程化/预计算」——
+`scale` 是构造期 Python float（`models/qwen3.py:42` 的 `head_dim**-0.5`），attention 全文 0 次
+`math.sqrt`，没有 per-token scale 运算，所谓「预计算收益」是 0；真正的缺陷是另一件事。
+
+### B. 变量（唯一）
+
+**SDPA 实际使用的 softmax scale 取值来源：从 torch 内部默认 → 显式传入 `Attention.scale`。**
+
+不改 dtype、不改线程数、不改 kernel 选择、不改 mask 语义、不做任何重构。`scale=None`
+时逐位等于改动前（§C.2 有实测），所以这不是「调参」，是把一条**从声明到执行之间断掉的线接上**。
+
+### C. 施工（RED → GREEN）
+
+**1. 缺陷形状（改前 `attention.py` 的三处断点）**
+
+| 位置 | 改前 | 后果 |
+| --- | --- | --- |
+| `_sdpa`（原 `:151`） | 形参只有 `mask/is_causal` | 三个 torch 分支（GQA / 普通 / `except TypeError` 回退）全部吃 `1/sqrt(E)` |
+| `_naive_prefill`（`:203` 收 `scale`） | 函数体 **0 次引用** `scale`；`:226` 的 `_sdpa(...)` 不传 | 声明了，永不生效 —— 最坏的一种：不报错、不警告 |
+| `_naive_decode`（原 `:255`） | **根本没有** `scale` 形参 | `:287` / `:335` / `:338` 三处 `_sdpa` 全部吃默认 |
+
+对照：flash 后端 `:372`/`:382` 一直传 `softmax_scale=self.scale`。同一个 `Attention` 类，
+两条后端在「用哪个 scale」上不对称——这就是实锤，不是猜测。
+
+**2. 位中性（默认路径不变，实测）**
+
+`torch 2.15.0+cpu`，`F.scaled_dot_product_attention(q,k,v)` vs `scale=d**-0.5`：
+
+| D | `torch.equal` | maxdiff | `scale=1.0` 时 equal |
+| --- | --- | --- | --- |
+| 64 | True | 0.0 | False |
+| 96 | True | 0.0 | False |
+| 128 | True | 0.0 | False |
+
+前两列说明 `scale=None`/显式传默认值是同一个 kernel、同一个结果（现行配置
+`head_dim**-0.5` 恰好等于 torch 默认，所以本轮**不应**有任何吞吐或 golden 变化）；
+第三列说明这个参数真的接上了。
+
+**3. RED（在 `prerelease` 的干净 worktree 里跑新测试，`red.log`）**
+
+`git worktree add /tmp/red234634 prerelease` + 只拷入新测试文件：
+
+```
+4 × TypeError: _naive_decode() got an unexpected keyword argument 'scale'
+1 × AssertionError: prefill ignored scale=     (assert not True)
+RED_EXIT=1 → 5 failed
+```
+
+那 4 条 `TypeError` 是「形参不存在」；第 5 条才是本轮最重要的一条证据：
+`_naive_prefill(q,k,v,...,1.0)` 与 `_naive_prefill(q,k,v,...,D**-0.5)` 在 **float64** 下
+`torch.equal == True` —— scale 被**静默丢弃**，连数值都不变。改前如果有人给这个模型
+配一个非默认 `softmax_scale`（YaRN、自定义 rope、非方形 head），CPU 后端会一声不响地
+用另一个 scale 算完，权重、golden、精度都是绿的。
+
+**4. GREEN 与结构约束**
+
+`green.log`：`16 passed in 1.42s`（新 5 条 + ragged 4 条 + attention_kv 3 条 + kv_mirror 4 条）。
+四条必须同轮满足的约束（写进 `decision.json` 的 `conditions`）：
+
+- `_naive_decode` 的新形参**追加在 `v_mirror` 之后** —— `tests/test_kv_mirror.py:55/66/75/83`
+  是位置传参，插错位置会静默错位而不报错；
+- `tests/test_attention_ragged_decode.py:107-110` 的 spy 必须同轮加 `scale=None` 形参，
+  否则 `:130/:159/:175` 三条会 `TypeError`（本轮 `2 +2` 正是这一处）；
+- `:353`（uniform）与 `:356`（ragged key-mask）必须同轮改，只改一支会让同一个 step 里
+  两条 decode 路用不同 scale；
+- `except TypeError` 的 torch<2.5 回退分支也必须带 `scale=scale` —— 否则在老 torch 上
+  完美复刻本轮这个 bug，只是藏进 `pragma: no cover`。
+
+**5. 新增守卫（`tests/test_attention_scale_forwarding.py`，133 行 5 条）**
+
+| 测试 | 钉住什么 |
+| --- | --- |
+| `test_default_scale_is_bit_identical_to_torch_default` | `scale=None` 与显式默认值逐位相同（现行配置不变） |
+| `test_batch1_decode_uses_the_passed_scale` | batch==1 分支：float64 对**手写** `softmax(qkᵀ·s)v` 比对（含 GQA 头展开），1e-12 |
+| `test_batched_uniform_decode_uses_the_passed_scale` | 等长 batch 分支同时满足「非默认值确实变结果」与「等于逐行 batch==1 的结果」 |
+| `test_batched_ragged_decode_uses_the_passed_scale` | 不等长 batch 分支同上（padding 位置不许泄漏） |
+| `test_prefill_forwards_the_scale_on_both_mask_branches` | prefill 两条 mask 分支（plain-causal / mid-sequence 显式 mask）都吃到 scale |
+
+GQA 参考实现踩过一次坑：`H=8/HKV=4` 下手写参考必须 `repeat_interleave` 展开 KV 头，
+否则是形状错误而不是数值错误；改完才拿到 1e-12 级一致性。
+
+### D. 门禁：本轮**没有**跑 `run_gate.py`
+
+理由（按 §7.329 同规）：本轮的变量在**语义**上是「用哪个 scale」，不是「更快」。
+`self.scale == head_dim**-0.5 == torch 默认`（§C.2 实测 `torch.equal`），所以：
+
+- 期望吞吐变化 **0**，任何 tok/s 读数都只能是噪声（`perf_index` 空分布带 0.97–1.03）；
+- 拿未测量的门禁数字去写 `accepted` 是造假；拿噪声去写 `rejected` 会污染登记表；
+- 因此本轮按 `no_gate` 记账：`perf_index=1.0`（未测量）、B8 `78.76→78.76` tok/s、
+  精度 `-/12`（**没有**跑 12 条 golden）。
+
+这一条要在台账里写清楚，而不是留白。
+
+### E. 全量测试
+
+| 项 | 值 |
+| --- | --- |
+| 命令 | `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q`（不传 `--timeout`，不接管道） |
+| 树 | 干净的 B1 `66b95d9e`（`git status --porcelain` 空），`benchmarks/results/gates/234634/` 在跑之前不存在 |
+| 结果 | `4643 passed, 1 warning in 1112.67s (0:18:32)`，`FULL_SUITE_EXIT=0`（= 基线 4638 + 本轮新增 5 条） |
+| 日志 | `/data/home/lucasbai/dsh_output/234634/pytest_full.log` |
+
+旁证（不是全量的替代）：`sibling.log` `48 passed in 2.86s`（models + engine_e2e + kv_mirror +
+attention_kv + ragged + scale_forwarding）；`family.log` `181 passed, 4462 deselected`。
+
+### F. 文档
+
+本节 §A–§K 与 §L 同前一轮口径：只写 TL 自己跑出来的数字，不引别人的日志。
+
+### G. 取证与自查
+
+`gen_artifacts.py` 硬断言（任何一项不符就失败）：HEAD 必须等于 B1、脏树只允许
+`docs/CYCLE_RUNBOOK.md`(M) 与台账/登记表(??)、`bench_gate.py` 的 sha256 未变、
+全量日志末行与 `test_suite.passed` 一致、8 份提案 mtime 全部早于裁决时钟。
+
+### H. 发布链
+
+本节的 B2/M1/M2/M3 四个 sha 与推送前后的复验结果，按既有口径写在 **§L** 里——那是本轮
+第二个提交（M3）追加的，写入 §A–§K 时它们还不存在，所以这里不预先填任何 sha。
+发布链的唯一事实来源是 `benchmarks/results/gates/234634/pytest.json` 的
+`published.final_head`，不是本文自述。
+
+### I. 与 `main` 的距离
+
+B1 时点实测（`git rev-list --count main..HEAD`，00:10 采样）：**2130**，`main` 仍是
+`882232ae84d92749c9360b637e74bab96829bd32`（本轮全程未碰 `main`）。上一轮 M3 后是 2129，
+差的 1 就是本轮 B1。M1 合并后这个数会加 2（M1 + M2），M3 再加 1，以 §L 的复验值为准。
+
+### J. 本轮证伪的队列条目（六条，逐条给实测）
+
+| §7.329.K | 题面说法 | 本轮实测 | 结论 |
+| --- | --- | --- | --- |
+| #3 | `platform.py:100` 用 `os.cpu_count()` 会高报 | `os.cpu_count()=32`、`len(sched_getaffinity)=32`、`cpu.max=32` **三者一致**，宽度恒 24/16，改动前后逐位相同 | 前提在本机不可达；且该条目捆绑三个变量（宽度来源/拓扑折半/无参 `is_cuda()`），拆成 A/B 两轮才有意义 |
+| #4 | frozen `versions/README.md` ERRATA `8→9/10/11` 能清 A110 | `benchmarks/results/versions/README.md` **不存在**（版本目录里是 `v009/v010/v011/README.md:8` 写「8 版」）；A110 只按 basename 解析文档引用，**不看数字**；唯一缺名是 runbook 引用的 `ERRATA.md` | 「补数字」不可能清掉 A110，题面写错了目标 |
+| #8 | 删 `test_kv_mirror_budget.py:258` 的 skip 让 726 B config 断言真的跑 | skip 条件是 `_gate_config_path() is None`，本机 **1 passed**（config 存在）；真缺陷是「无 checkpoint 时 `_gate_hf_config()` 用同一组字面量自证」 | 目标错位：要修的是自证，不是 skip |
+| #7 | 301 处 `json.load`、7 处无守卫、可加共享 helper | AST 实测 **288** 处、284 在 try 内、**4** 处无守卫（`check_evidence.py:28776`、`test_config_dtype_validation.py:64/:132`、`.orchestrator/...:163`） | 数量级差一半，且共享 helper 会碰 ~21 点两种语义 → 散弹式，不适合一轮一个变量 |
+| #2 | graph capture 的 bs 集合不覆盖 `max_num_seqs` | `model_runner.py:76` 的 CPU-only `enforce_eager=True` 下整支不可达 | 维持 latent，本轮不投 |
+| #1 | `ci_local.sh` 的 `pytest.json` 没有 commit 身份 | `benchmarks/results/gates/ci_local/` **目录不存在**（只有 `scripts/ci_local.sh`）；1106 份 `pytest.json` 里 16 份带 head 且全为 40-hex、1090 份无 claim | 题面指错了对象；真盲区是 lane6 找到的「head 写成非 commit-id 时只计数不报」 |
+
+这一节是本轮的第二份产出：**队列里有六条描述已经和树脱节**。下一轮队列按本表重写，
+不再复述旧措辞。
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.329.K）
+
+0. **`_naive_decode` 的 `scale` 已经接线，但 `Attention` 构造侧没有校验** —— 本轮只做
+   「把 `self.scale` 传下去」；`models/qwen3.py:42` 仍然硬算 `head_dim**-0.5`，没有任何
+   地方允许模型配置覆盖它，也没有测试断言「配置里的 scale 与构造参数一致」。这是同一
+   家族的下一环，但它需要一个**新配置项**，属于另一个变量。
+1. **`tl_signoff` 零读者（lane8，真 fail-open）** —— `scripts/record_ledger.py:384/393/425`
+   只写不读；`docs/TEAM_PROTOCOL.md:176` 要求 `SIGNED:<proposal_id>`，而 11 条 accepted 行里
+   只有 7 条带 `SIGNED:`。加读取侧检查必须**同 commit** 给 4 条已发布行写
+   `scripts/evidence_baseline.json`（那将是 baseline 机制首次真正使用）。
+2. **`load_baseline` 是 `scripts/` 下唯一无守卫的 `json.load`（lane7）** —— 收窄后的修法
+   只需 `check_evidence.py:28776` 一处 `+4/−1`，坏 baseline 从无文件名的
+   `JSONDecodeError` trace 变成一行带 path 的 `SystemExit`；风险最低，可直接落地。
+3. **A314 盲区：`pytest.json` 的 head 写成非 commit-id 时只计数不报（lane6）** ——
+   `check_evidence.py:18488-18491` 只加 `rtsha_counts[5]`、不 `add()`，`run_tree_claims`
+   返回 `[]`，于是 head 可填任意文本而仍算「已声明」。修法是让 A314 对这种形态产出
+   定位 WARN，不动阈值、不动发布行为。
+4. **采样出口侧词表上界（lane5，真不对称）** —— 入口 `config.py:163-190` 已裁到
+   tokenizer 词表（越界 prompt 直接 `ValueError`），而 `qwen3.py:168` 的 head 仍按
+   `config.vocab_size=151936` 建、sampler 对整行做 argmax/softmax，于是**引擎能吐出一个
+   它自己拒绝当输入接受的 id**（151669–151935，267 个，解码为 `''`）。
+   改上界必须**同轮**改 `prepare_bans`（`model_runner.py:627/:639-640`）的 index 域，
+   否则 gap 里的 stop id 会变成越界 `index_put`。
+5. **`benchmarks.golden` 里的 726 B config 快照（lane4）** —— 无 checkpoint 时
+   `_gate_hf_config()` 用同一组字面量自证；正确修法是加
+   `benchmarks/golden/qwen3-0.6b-config.json`（726 B，sha256 `660db3b7…f27dd`，恰等于
+   `golden.json` 的 `model.config_sha256`）作为 `_config_candidates()` 的**最后一个**候选，
+   并删 `:258` 的 skip。触碰 TL 保护区，批准范围必须显式写「只新增、不改 `golden.json`」。
+6. **`platform.prefill_threads` 拆成 A/B 两轮（lane1）** —— A：宽度取
+   `min(os.cpu_count(), len(sched_getaffinity(0)), cpu.max)`，同轮改 `bench_gate.py:266`、
+   `run_gate.py:731`、`tests/test_prefill_threads.py:71-78`（monkeypatch 目标换成
+   `os.sched_getaffinity`），且必须在 `taskset -c 0-7` 下手测才算生效；B：`platform.py:255`
+   无参 `is_cuda()` 的默认设备语义（纯 latent，本机不可验证）。
+7. **`Attention` 面板零拷贝契约测试** —— 纯护栏，无 correctness 主张。
+8. **runbook 引用的 `ERRATA.md` 不存在（清 A110 的唯一途径）** —— 要么补这个文件，要么
+   把 runbook 里那处引用改成实际存在的文档；`8→9/10/11` 那条按 §J 实测已作废。
