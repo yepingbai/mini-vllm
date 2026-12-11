@@ -27584,3 +27584,183 @@ pytest -q tests/test_check_release_state_test_evidence.py tests/test_release_sta
 9. **本轮结论**：`rejected` / `no_gate` / `perf_index 1.0` / B8 78.76→78.76 tok/s / `acc -/12` / `ver -`。
    没有开任何 perf 车道，也没跑 gate —— 16 条 perf 车道全部关闭的现状没变，这一轮是发布安全轮，
    代码与文档照常合并，但账本上的判决是 `rejected`。
+
+## §7.326 cycle 211602 — 词法包含不是证据：G1 见证的 stamp 必须先 resolve 再判仓内（发布安全轮）
+
+### A. 一句话
+
+上一轮（§7.325）把 G1 的**豁免判据**从字符串前缀改成可解析时刻，把「读不出的时间戳不能当豁免券」钉住了；
+但同一个函数里还有第二处纯词法判断：`_accepted_test_evidence_unbound()` 用
+`(root / gate_artifact).parent / "pytest.json"` 拼出 stamp 路径后**直接 open**，而唯一的「在不在仓内」
+检查只用来**印报错标签**（旧 `:136` 的 `stamp.is_relative_to(root)`），从不参与判决。于是三种路径形态
+——相对穿越、绝对仓外、符号链接——都能让一份**仓外的绿 stamp** 认证一条 `G1_tests: true` 的 accepted 行。
+本轮只改这一处：**先把 stamp `resolve()`，再要求它落在 `root.resolve()` 之内**；不在仓内一律记 problem。
+真档案 0 翻转（1155 行账本 / accepted 11 / `G1_tests: true` 4 行全部是仓内相对路径、非链接）。
+
+### B. 为什么这一轮做它（而不是队列里的前几条）
+
+1. **它是上一轮同一个函数的另一半缺口**：上一轮修的是「怎么读 `created_at`」，这一轮修的是「怎么读路径」。
+   两处共用一个坏习惯——**用字符串形状代替事实**（字符串前缀当时间、字符串前缀当位置）。
+2. **今天就能复现，不是假想**：TL 本机用三行 Python（临时目录，不碰仓库）各复现一次，
+   三条全部拿到 `problems == []`（即「认证通过」）：
+   - 相对穿越：`benchmarks/results/gates/1/../../../../../outside/comparison.json`，`is_relative_to(root)` 为真，
+     `resolve()` 落在仓外；
+   - 绝对仓外：`/tmp/.../comparison.json`；
+   - 符号链接：仓内 `gates/1/pytest.json` 链到仓外一份 `{"passed": true}`。
+3. **账本里已经有这种形状的行**：`124848` 与 `130141` 的 `gate_artifact` 都指向 `/tmp/gate.../comparison.json`
+   （`130141` 的 `G1_tests` 还是 `true`）。两行都是 `rejected`，所以今天不进这条检查——但写端
+   `record_ledger.py:438` 是 `str(args.comparison)` 自由字符串，**没有任何东西阻止一条 accepted 行长成这样**。
+   本轮把「长成这样就不算证据」写进判据，并用一条用例钉住「历史 rejected 行不被误伤」。
+4. **仓里已有正确写法可对照**：`scripts/check_evidence.py:177-199` 的 `artifact_root()` 会 `normpath` 后拒绝
+   `../` 前缀（`A10-artifact-outside`），说明「引用路径必须落在归档内」是本仓既定判据，缺的只是 C2 这一处。
+5. 其余车道为什么让位：`lane8` 独立复核了同样三条 fail-open 并**同意**把它排在队列第 0 条（`approved` 形状守卫）
+   之前——因为形状守卫是 **fail-closed 的 loud 崩**（`prelease_publish.py:450` 抛 `AttributeError`，但发生在
+   `:1195`/`:1216` 任何写之前，不会产出错数据），而这条是 **fail-open 的静默放行**；`lane6` 找到的异步引擎退役
+   泄漏是**潜伏状态**（两条路径之后都 `_engine.exit()` 拆 runner，今天没有容量后果），`lane3` 的核数探测会改
+   非门禁主机的线程宽度，`lane1`/`lane5` 的可达性都只在非默认参数下成立，`lane2` 是纯测试契约，
+   `lane4` 明确判「没有值得做的变量」（10k 次 model-free fuzz 0 违约）。
+
+### C. 缺陷链（写端 / 读者 / 判决）
+
+| 环节 | 位置（`4b99fed4`） | 事实 |
+| --- | --- | --- |
+| 写端 | `scripts/record_ledger.py:438` | `"gate_artifact": str(args.comparison)`，argv 原样字符串，无形状校验 |
+| 读者（拼路径） | `scripts/check_release_state.py:126` | `stamp = (artifact if artifact.is_absolute() else root / artifact).parent / "pytest.json"`：绝对路径原样取 parent，相对路径只做拼接，**无 `resolve()`、无包含判据** |
+| 读者（开文件） | `:132-135` | `tests_passed(json.loads(stamp.read_text()))`；只要文件能读且 `passed` 为真就 `True`，`read_text` **跟随符号链接** |
+| 判决（旧的唯一包含性） | `:136` | `label = str(stamp.relative_to(root)) if stamp.is_relative_to(root) else str(stamp)`：只在 `verdict is not True` 分支执行，即**只用于印标签**，从不拦截 |
+| 本轮修复 | `:131-150` | 先 `resolved = stamp.resolve()` + `resolved.relative_to(root.resolve())`；`(OSError, RuntimeError, ValueError)` → `verdict = None`（fail-closed），且标签用 resolved 路径 |
+
+### D. 改了什么（唯一变量）
+
+`scripts/check_release_state.py`（+18/−2）：把「stamp 的路径判据」从**纯词法标签**改成**解析后包含**。
+`root` 与 `stamp` **两侧都 resolve**（本机 `/home/lucasbai` 是 `/data/home/lucasbai` 的别名，单边 resolve
+会把仓内合法文件误判成仓外）。异常兜底刻意放宽到 `(OSError, RuntimeError, ValueError)`：
+`resolve()` 在符号链接环上 3.11/3.12 抛 `RuntimeError`、3.13 抛 `OSError`，两种都必须变成**一条 problem**
+而不是让 `main()` 崩掉——发布判决的 go/no-go 信号不能变成 crash。
+
+`tests/test_check_release_state_stamp_containment.py`（新增 126 行，6 条用例）：
+穿越 / 绝对仓外 / 符号链接 三条 RED；符号链接环一条回归护栏；真档案 4 条 accepted 行保持绿一条；
+`124848`/`130141` 两条 rejected 引用 `/tmp` 的行不被误判一条。
+
+### E. 验证（TL 本机亲跑，全部在 `bench-dev-improved-211602-agent1` = `1f926a77` 上）
+
+1. **RED（补丁前）→ GREEN（补丁后），同一棵树**：先只加测试、不动源码 →
+   `pytest -q tests/test_check_release_state_stamp_containment.py` → **3 failed, 3 passed**
+   （红的正是穿越/绝对/链接三条，断言都是 `len(bad)==1, got []`；日志 `dsh_output/211602/red.log`）；
+   再落源码补丁 → **6 passed**（`green.log`）。相邻
+   `tests/test_check_release_state_test_evidence.py` + `tests/test_release_state.py` 一起 **40 passed in 4.11s**。
+   > 注：符号链接环那条用例今天**本来就是 fail-closed**（`read_text` 抛 ELOOP 被旧 `:133` 接住），
+   > 所以它不是 RED 而是新判据的回归护栏 —— 这一条 `lane7` 自报、TL 复核后照实记录。
+2. **真档案 0 回翻**：`python scripts/check_release_state.py` → `exit 0`，
+   `{"ledger_cycles": 1155, "accepted": 11, "versions": 11, "cumulative": 2.8371683108159402, "problems": []}`
+   （`state_b1.log`）。4 条 `G1_tests: true` 的 accepted 行 `172002 / 091641 / 033005 / 082254` 的
+   `gate_artifact` 全是 `benchmarks/results/gates/<run>/comparison.json`（相对、无穿越），其 `pytest.json`
+   非符号链接、resolve 后在仓内、verdict 均 `True`。
+3. **三条 fail-open 的独立复现（TL 自己写，不是采信 worker）**：临时目录造出真实目录骨架后，
+   穿越/绝对/链接三种各返回 `problems == []`（即认证成功）；打补丁后同一段代码各返回 1 条 problem。
+   **第一次复现时穿越那条返回了 `None`（看似 fail-closed），原因是假 root 里没有 `benchmarks/` 目录，
+   `..` 在 `open()` 时于不存在的中间目录上 ENOENT** —— 补出目录骨架后 fail-open 才显形。
+   这条弯路写在这里，因为它说明「在假树上复现路径缺陷」很容易得到假阴性。
+4. **历史形状不被误伤**：真档案里引用 `/tmp` 的两行（`124848` rejected、`130141` rejected + `G1_tests: true`）
+   在 `:117` 的 `decision != "accepted"` 就被跳过，新判据下仍是 0 条 problem（有用例钉住）。
+5. **普查口径**：1155 行账本、accepted 11 行（`G1_tests`：true 4 / null 7 / false 0）。
+   与上一轮同一口径（上一轮 1155 = 上一轮的 1154 + 它自己那行）。
+6. **全量套件**：见 §L（干净 B1 树上跑，不传 `--timeout`、`env -u MINI_VLLM_PREFILL_THREADS`、不接 `| tail`）。
+7. **读本文档的 6 个测试文件**在**本节追加之后**重跑：见 §L.4。
+
+### F. 本轮 8 个 lane 的判决（全部只读；提案在 `dsh_output/211602/lane*/proposal.json`）
+
+**8/8 全部落盘**（`lane7` 21:19:13 / `lane3` 21:20:28 / `lane8` 21:21:21 / `lane2` 21:22:11 /
+`lane1` 21:22:50 / `lane5` 21:23:58 / `lane6` 21:24:54 / `lane4` 21:25:39），全部早于裁决 **21:25:47**。
+**本轮无迟到登记。批准恰好 1 条**：`lane7`。
+
+| lane | 提案 | 判决 | 一句话 |
+| --- | --- | --- | --- |
+| lane1 | `Attention.scale` 真正传给 SDPA | deferred | `attention.py:203` 的 `scale` 形参在函数体内 0 次引用、`:255` 的 decode 连形参都没有；shipped Qwen3 用 `head_dim**-0.5` 恰是 SDPA 默认值（`torch.equal=True`），但 `scale=0.25` 时输出偏差 0.2396 且不报错——真 API 缺陷，只是默认路径不可达 |
+| lane2 | `_linear` 面板零拷贝视图契约测试 | deferred | strides `(524288,1,1024)`、`data_ptr()==weight.data_ptr()`、rows=1/8 上 0 次 `contiguous()`；契约一旦变成拷贝，4616 条测试全绿、golden 逐位不变、门禁看不见 +2.38 GB（`CLOSED_DOORS.md` #4）——纯测试，无行为改动 |
+| lane3 | prefill 物理核数用拓扑探测 | deferred | `platform.py:100-101` 硬编码 `os.cpu_count() // 2`，非 SMT/受限主机上静默只给一半核数（`docs/CYCLE_RUNBOOK.md:16901` 自认「已知简化、从未验证」）；门禁主机实测 32/32/16 ⇒ 24/16 与今天逐位相同（no-op），但会改非门禁主机的线程宽度 |
+| lane4 | **无提案**（明确判「没有值得做的变量」） | declined | 门禁负载（8×128=1024 token 一个 2048 预算的 prefill step、8192 token 池、`--no-prefix-cache`）碰不到任何调度自由度；边界缺陷已被 `600d5047`/`7fd94db6`/`2b007399` 修掉，10k 次 model-free fuzz 0 违约、59 条 scheduler/block/e2e 测试全绿 |
+| lane5 | 采样出口侧的词表上界 | deferred | `token_id_upper_bound()` 3 个调用点全在入口侧；`Sampler.forward` 的 argmax/multinomial/退化兜底在完整 151936 列上取值，而 tokenizer 只命名 151669 个 id，尾部 267 行非零却能 `decode` 成 `''`；真实 logits 下 greedy 不可达（间距 16.5429），只有退化兜底把命中率抬到 0.176%/token |
+| lane6 | 异步引擎终态退役释放 KV | deferred | `_finish`（`:400`，`_abort_all:385` 调用）与 `_fail`（`:144`）都不调 `engine.abort_request`，而 `_fail_with`/`_abort_request`/`_submit` 都调；确定性复现 `shutdown()` 后仍 `free=61/64, running=1`；但两条路径之后都 `_engine.exit()` 拆 runner，**今天没有容量后果**，是潜伏状态 |
+| **lane7** | **stamp 先 resolve 再判仓内** | **approved** | 本轮唯一变量，落进 B1 `1f926a77` |
+| lane8 | 对抗性复核（同一条 + `approved` 形状） | deferred（证据并入 lane7） | 独立复现三条 fail-open 各拿到 `problems=0`；`approved` 形状守卫（`prelease_publish.py:450` 无 `isinstance(...,dict)`）今天 3/3 复现 `AttributeError`，但在任何写之前 → fail-closed；主动把票投给 lane7 |
+
+### F2. `lane6` 报出的异步退役泄漏（本轮**不**修，登记为队列）
+
+`lane6` 用纯 CPU tiny 引擎确定性复现：在途请求被 abort/crash 之后，
+`shutdown()` 完成时 KV 池仍是 `free=61/64, running=1, is_finished=False, block_table=[0,1,2]`，
+而客户端已经收到 `finished=True/abort`。两条路径是 `_abort_all():385`（只 `_finish` 不 abort）与
+`_fail_pending():170`（只 `_fail` 不 abort）。修法是把释放收敛到 `_finish`/`_fail` 的退役点、并把
+`_abort_request`/`_submit` 里的**预释放移走**（否则 `tests/test_async_engine.py:396` 的
+`calls == [seq.seq_id]` 会变成两次而变红）。不修的理由是它今天**不可观测**：两条路径之后都会
+`_engine.exit()` 拆掉 `model_runner`，块池随进程消失——它挡住的是「退役请求仍挂在 running」这个
+不可能状态，要等下一个「复用/预热引擎」或「退役后抓 metrics」的改动才会变成真泄漏。
+
+### G. 风险与明确不做的部分
+
+1. **不改写端、不改 C1、不改常量**：`record_ledger.py:438` 仍写 `str(args.comparison)`，
+   `TEST_EVIDENCE_SINCE` 与上一轮的 `_before_test_boundary()` 一字不动。本轮只加一条**读者端**的包含判据。
+2. **对「门禁在 /tmp 跑、产物没搬进仓」的轮次是收紧**：这种 accepted 行现在会**变红**。
+   这是有意的 fail-closed：仓外的一份绿 stamp 无法证明这次的发布树里跑过什么。
+   代价写在前面——真档案里这种形状目前**只出现在 rejected 行**（`124848`/`130141`），翻转 0。
+3. **不追「为什么写端允许自由字符串」**：给 `record_ledger` 加形状校验会让 2 条历史行 fail-closed，
+   属于另一个变量（队列第 6 条的同类问题）。
+4. **不动 `mini_vllm/`**：本轮零性能变量，**没有构建任何可跑门禁的东西**，所以不跑 `run_gate.py`，
+   账本记 `no_gate` / `rejected` / `perf_index 1.0`。
+
+### H. 复现命令（照抄可跑）
+
+```bash
+cd /home/lucasbai/code/mini-vllm
+
+# 1) 当前判据：三条 fail-open 各返回 []（= 认证通过）
+python -m pytest -q tests/test_check_release_state_stamp_containment.py   # 补丁前 3 failed 3 passed
+
+# 2) 真档案：0 翻转
+python scripts/check_release_state.py | tail -3
+
+# 3) 只看这一条检查
+python - <<'PY'
+import pathlib, sys
+sys.path.insert(0, ".")
+from scripts.check_release_state import _accepted_test_evidence_unbound, load
+from benchmarks.make_dashboard import load_cycles
+root = pathlib.Path(".").resolve()
+entries = {p.stem: load(p) for p in sorted((root/"benchmarks/ledger").glob("*.json"))}
+print(_accepted_test_evidence_unbound(load_cycles(root/"benchmarks/ledger"), entries, root))  # 期望 []
+PY
+```
+
+### I. 观测到的边界（写清楚，避免下一轮重复踩）
+
+1. **假 root 会让路径缺陷假阴性**：`..` 在 `open()` 时要求中间目录真实存在，所以只造
+   `repo/` 而不造 `repo/benchmarks/results/gates/1/` 时，穿越路径会 ENOENT → `verdict=None`
+   → 看起来「已经 fail-closed」。复现必须造出完整目录骨架。
+2. **`is_relative_to` 是词法判断**：它比较的是 `PurePath` 的 parts，不碰文件系统，所以
+   `a/../../b` 只要前缀是 `a` 就判「在 `a` 内」。任何用它当安全判据的地方都要先 `resolve()`。
+3. **两侧都要 resolve**：本机 `/home/lucasbai` 是 `/data/home/lucasbai` 的符号链接别名；
+   只 resolve 一侧会把仓内文件判成仓外（假红），这类假红比假绿更容易在评审里被"顺手修掉"。
+
+### J. 为什么这条不是「又一次只改工具」
+
+因为它是**同一条判据在两个方向上的第二次失守**：上一轮证明「读不出的时间戳不能豁免」，
+这一轮证明「读得到的路径不等于仓内的路径」。两次的根因都是**拿字符串形状当事实**。
+真正被保护的是发布链的最后一道闸门：`G1_tests: true` 是「这套代码跑过绿的测试」这句话的**唯一**书面凭证，
+而它的见证文件今天可以被一份仓外文件顶替。修完之后，这条凭证第一次有了**位置**约束。
+
+### K. 下一轮队列（按可达性 + 后果重排，替换 §7.325.K）
+
+0. `w1`/`lane8` `approved` 形状守卫（`prelease_publish.py:450`）：`+4/−1`，今天 0 命中，
+   但它是唯一能让 `archive_proposal_mismatches()` 在写之前就崩的形状（fail-closed，loud）。
+   连续第三轮排在第 0 —— 因为它小、且是唯一「崩」而不是「错」的那条。
+1. `lane6` 异步引擎终态退役释放（`async_engine.py`）：先把 `_finish`/`_fail` 接上
+   `engine.abort_request`、并把 `_abort_request`/`_submit` 的预释放移进去（保证恰好一次）；
+   `tests/test_async_engine.py:396` 的调用次数断言会挡住双释放。
+2. `w2` 冻结 README errata：新增 `benchmarks/results/versions/ERRATA.md`（v009/v010/v011 的「8 版」→ 9/10/11），
+   冻结文件字节不动，顺手清掉 A110。
+3. `w3` 扫描器形状守卫：先做 `load_json_object()` 共享 helper + ERROR 级 + 按路径去重，再逐点接。
+4. `w5` `tests/test_kv_mirror_budget.py` 的 726 B config 进 `benchmarks/golden/`（把 `:258` 的 skip 变无条件）。
+5. `lane1` `Attention.scale` 传参：默认路径 bit-exact，但非默认 scale 今天静默无效；补一条契约测试即可。
+6. `lane3` prefill 物理核数探测：只在非 SMT/受限主机改值，门禁主机 no-op；需要 `/sys` 不可读时的回退测试。
+7. `lane5` 采样出口词表上界：只在退化兜底/高温极限可达（0.176%/token），golden 结构上暴露不出来。
+8. `w4` `pytest.json` 的 commit 身份：先落写端（`ci_local.sh` 用 git 派生 `head`），再谈 equality。
