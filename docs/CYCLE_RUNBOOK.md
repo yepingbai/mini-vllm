@@ -26580,3 +26580,14 @@ PY
 (a) `python scripts/check_evidence.py --since 171344` → `ERRORS: 0`；
 (b) `python scripts/check_release_state.py` → `problems: []`；
 (c) `python scripts/prelease_publish.py --check` → `changed: 无`。
+
+**L5. 第 7 条自我更正：本轮自己的 `no_gate.json` 漏了 `test_suite` 块。** 第一次落 B2 后
+`check_evidence.py --since 171344` 报 **1 条 ERROR**：`A3-required … 171344/no_gate.json:1:
+missing ['test_suite']` —— 上一轮（`163707`/`154705`）的同类记录都在 `changed_files_rule` 与
+`runbook_section` 之间带这个块，我漏了。补的是 `command` / `head 0184f4d4` / `passed 4608` /
+`failed 0` / `duration_s 1116.15` / `artifact gates/171344/pytest.json` / `tree_clean_when_run true`。
+补完重跑三检：`ERRORS: 0 / WARNINGS: 444`、`problems: []`、`changed: 无`。
+**代价要说清**：这需要一次记录修正提交 + 一次重发布（`prelease_publish.py` 会重打
+`pytest.json:published` 并把 dashboard 的 `git.head_sha` 指到修正提交），所以本轮
+`prerelease` 上是 `M2 → 记录修正 → M2'` 三层，而不是两层。没有 amend、没有改写已发布的历史，
+`versions/` 仍是 v011（不新增版本号）。
