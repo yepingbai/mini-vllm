@@ -64,7 +64,7 @@ def test_a_failed_build_publishes_no_partial_slot(tmp_path, monkeypatch):
     versions = _versions_dir(tmp_path)
     ledger = _ledger_dir(tmp_path, "900001")
 
-    def boom(_manifest):
+    def boom(_manifest, _chain_versions):
         raise OSError("simulated crash between bundle writes")
 
     monkeypatch.setattr(snap, "_readme", boom)

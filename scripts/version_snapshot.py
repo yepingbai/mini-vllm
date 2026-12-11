@@ -401,7 +401,18 @@ def _trend_json(cycles: list[dict], cycle: dict) -> str:
     return json.dumps(payload, indent=1, ensure_ascii=False) + "\n"
 
 
-def _readme(manifest: dict) -> str:
+def _chain_versions(cycles: list[dict], cycle: dict) -> int:
+    """How many accepted versions the cumulative product includes by ``cycle``."""
+    count = sum(1 for c in cycles if c.get("accepted") and c.get("n", 0) <= cycle["n"])
+    if count < 1:
+        raise BundleError(
+            f"refusing to freeze a bundle for run {cycle['run_id']!r}: it is not "
+            "an accepted member of the chain its README would describe"
+        )
+    return count
+
+
+def _readme(manifest: dict, chain_versions: int) -> str:
     cases = manifest.get("cases") or {}
     lines = [
         f"# mini-vllm {manifest['version']} · run `{manifest['run_id']}`",
@@ -411,7 +422,7 @@ def _readme(manifest: dict) -> str:
         f"- 候选 commit：`{manifest.get('candidate_sha') or '—'}`",
         f"- 基线 commit：`{manifest.get('baseline_sha') or '—'}`（ref `{manifest.get('baseline_ref') or 'prerelease'}`）",
         f"- perf_index：**{manifest.get('perf_index'):.4f}×**（门禁 ≥ {GATE:.2f}，当轮 ABBA 同基线）",
-        f"- 累计 accepted 轮几何链乘（非端到端）：**{manifest.get('cumulative'):.3f}×**——{CHAIN_NOTE}",
+        f"- 累计 accepted 轮几何链乘（非端到端）：**{manifest.get('cumulative'):.3f}×**——{chain_versions} 版{CHAIN_NOTE}",
         "- 精度：" + (manifest.get("accuracy") or "—") + " · CV_max："
         + ("—" if manifest.get("cv_max") is None else f"{manifest['cv_max']}%"),
         "",
@@ -575,7 +586,9 @@ def build_bundle(
         (staging / "manifest.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False) + "\n")
         (staging / "metrics.csv").write_text(_metrics_csv(cycle))
         (staging / "trend.json").write_text(_trend_json(cycles, cycle))
-        (staging / "README.md").write_text(_readme(manifest))
+        (staging / "README.md").write_text(
+            _readme(manifest, _chain_versions(cycles, cycle))
+        )
         (staging / "dashboard.html").write_text(_version_dashboard(cycles, cycle, manifest))
         os.rename(staging, target)
     except BaseException:

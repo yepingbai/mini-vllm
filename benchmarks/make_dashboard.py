@@ -62,7 +62,7 @@ AA_LOW, AA_HIGH = 0.98, 1.02
 #: gates/204001/no_gate.json key ``endpoint_ab``; tests/test_chain_label.py
 #: pins this string to that measurement so it cannot drift.
 CHAIN_LABEL = "累计链乘（非端到端）"
-CHAIN_NOTE = "8 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）"
+CHAIN_NOTE = "逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）"
 
 #: case name -> (label, kind). ``kind`` decides which metric is "primary".
 #: compact labels for narrow cards / table headers

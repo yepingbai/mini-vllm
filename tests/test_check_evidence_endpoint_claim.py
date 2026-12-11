@@ -1,6 +1,6 @@
 """A36: the endpoint sentence above the trend table is bound to its measurement.
 
-``CHAIN_NOTE`` tells the reader the 8-version chain product is not an end-to-end
+``CHAIN_NOTE`` tells the reader the cumulative chain product is not an end-to-end
 number and offers gate ``204001`` as the one run that measured the base against
 the tip.  That sentence is prose, and ``tests/test_chain_label.py`` re-asserts
 the same literals, so it pins the note to itself: if the measurement moved and
