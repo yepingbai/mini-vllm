@@ -31071,3 +31071,91 @@ heartbeat → release。
 7. **读者侧 `proposal_id` 绑定规则** —— 需先把 4 条历史例外 grandfather 掉。
 8. **「还有哪些写点在校改已归档证据」的普查** —— 本轮只修了 `stamp_run_tree` 一处，没有普查；下一次碰
    `prelease_publish.py` 的写路径时顺带做（读者：`git grep -n "write_text\|write_bytes" scripts/`）。
+
+### L. 发布链读数（M2 之后写；数字全部来自本轮命令输出）
+
+**L1. 两个 ref（`git ls-remote` 实测，不是推断）。**
+
+| ref | sha |
+| --- | --- |
+| `refs/heads/prerelease` | `3efd33dd19ca3396e96f7a11e264e324b3d9fbaf` |
+| `refs/heads/bench-dev-improved-052914-agent1` | `3efd33dd19ca3396e96f7a11e264e324b3d9fbaf` |
+| `refs/heads/main`（未动） | `882232ae84d92749c9360b637e74bab96829bd32` |
+
+链条：`73ad8db3`（base，= 044611 的 M4）→ B1 `2259d66a` → B2 `bb194c1b` → M1 `ea809859`（`--no-ff`）→
+发布器 → M2 `3efd33dd`。M1 的 `published.final_head/final_tree` 写在
+`gates/052914/pytest.json:published`（`final_head` = `ea809859…`、`final_tree` = `1bf17384…`、
+`contract` = `run-tree-sha/1`、`refs_containing` = `["refs/heads/prerelease"]`），
+本节**不**自引 M2/M3 的 sha 当作「发布器记录的」——它们是 `git log` 的读数，来源不同就不混写。
+
+**L1.1. 这张表会自己过期，别把它当最终值。** 表里的两个 sha 是 **M2 push 之后**的 `ls-remote` 读数；
+而写这张表的 §L 提交本身又会让 `prerelease` 再前进一格（M3），所以任何「最终 sha」一旦写进文档，
+在它被提交的那一秒就已经过期——这不是笔误，是文档引用自身所在分支的固有性质。上一轮为此专门补了
+§7.337.L3.1，本轮不等复验发现：**要最终值只有一条路，`timeout 60 git ls-remote origin refs/heads/prerelease`**；
+文档里给的是「M2 时推上去的是什么」，不是「现在是什么」。
+
+**L2. 门禁目录与台账行。** `benchmarks/results/gates/052914/` 五个文件（`no_gate`、`proposals`、
+`proposals_decision`、`pytest`、`timed_path_proof`），与 `dsh_output/052914/gate_staged/` `diff -r` 一致
+（发布器只改 `pytest.json` 加 `published` 块）。台账行 `benchmarks/ledger/052914.json` 7859 B（UTF-8 字节；
+脚本自报 payload 5120 字符）。注册表 `entries` 1168 条、`ledger_digest` 已重算为
+`sha256:b15464bb…`（与 `check_evidence` 的 A44 读数同一串），磁盘上 1168 个行文件、11 个 accepted。
+
+**L3. `check_evidence --since 052914` 前后对照。**
+
+| 时点 | 结果 | ERROR | WARN |
+| --- | --- | --- | --- |
+| M2 之前（投影未重盖） | `FAIL (13 new error(s))` | 13（dashboard A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37 + registry A44/A45） | 459 |
+| M2 之后（投影已重盖） | `PASS` | 0 | 455 |
+
+13 条全是「投影比台账旧一行」（A45 直接点名 `052914` 缺失），没有一条落在这轮新建的行或门禁目录的内容上；
+差掉的 4 条 WARN 是同一批投影计数告警（`A26`/`A29`/`A35`/`A37`）。原始输出在
+`dsh_output/052914/check_evidence_{pre,post}.log`。这是**预期**形状：先 FAIL 后 PASS 才算证明投影是重盖出来的，
+而不是凭空本来就对。
+
+**L4. 本轮新代码在真实档案上跑了一次（这是本轮唯一「端到端」证据，不是单测）。** `prelease_publish.py --run-id 052914`
+（`dsh_output/052914/publish.log`，`PUB_EXIT=0`，`elapsed 2.3s`）改写了 `gates/052914/pytest.json`，走的就是
+B1 里的 `_write_text_atomic`。事后实测：① 目录里**没有** `*.tmp` 残留（`find benchmarks/results/gates -name '*.tmp'`
+为空）；② 文件 mode 仍是 `-rw-r--r--`（0644，与 `cp -n` 建它时一致）——`os.chmod` 保留目标 mode 那一行在真实路径上
+生效了，不是只在 monkeypatch 的测试里成立；③ 记录仍是合法 JSON，`published` 块四个字段齐全。
+反过来说：这只证明「成功路径在这种小记录上没问题」，**没有**证明断电/ENOSPC 下的行为（那需要真崩，没做，也不声称）。
+
+**L5. 发布前改过一次台账行（未提交、未发布、未被引用）。** 第一版 `make_ledger_row.py` 在 `06:15:58` 写出的行，
+`notes` 里说 8 条提案「全部早于裁决 05:50:58」——lane1 的 mtime 恰好**等于**裁决时钟（秒级分辨率下的同秒），
+这句话是错的。发现后没有就地改写（写入器 `_write_entry` 本身就拒绝覆盖已存在的行），而是确认该文件是
+`??`、无提交历史、未被注册表/文档引用之后 `rm` 掉，改断言与措辞（`<=` + 点名同秒的那一条）再重新生成为
+`06:16:22`。两件事都记在这里：一次**在发布前**的「删除并重写未发布的产物」是允许的，因为还没有任何读者能引用它；
+如果它已经被 M1/M2 推走，正确做法是新增一条更正记录而不是改历史。
+
+**L6. 本轮的三处自我更正（都落在产物里，不抹平）。**
+
+1. **裁决计数取错了字段，被断言当场抓住。** `gen_artifacts.py` 的 `verdict_word()` 原本读
+   `decision.rejected[].recommended`（worker 自己的推荐），而本轮 6 条 worker 推荐 APPROVE、TL 改判 DEFER，
+   于是脚本把 census 算成 7 approve / 1 reject 并在 `assert ... == (6, 1, 1)` 处红。改成读 `verdict`（TL 的裁决），
+   并把两个字段同时留档（`proposals_decision.json:verdicts[].worker_recommended` +
+   `verdict_field_note`）。这不是「脚本写错了一个数字」，是两种裁决在记录里长得一样、只有字段名能区分。
+2. **`rejected[]` 的形状与 044611 不同。** 本轮 8 条全在 `rejected[]` 里（被批准的 lane8 以 `verdict: APPROVE`
+   也在其中），044611 只列 7 条。原来的 `assert len(...) == 7` 直接红；改成从文件读 8、再断言「只有被批准的
+   那一条 verdict 是 approve」，形状差异写进 `verdict_list_shape`，没有把 7 当常量迁就过去。
+3. **提案时钟的边界从 `<` 改成 `<=`。** 8 份 `proposal.json` 的 mtime 里，lane1 与 `decided_at` 同秒（它把 preempt
+   复现跑到 out-of-repo 副本上，比其余 7 份迟约 9 分钟）。把断言改成 `<=`、点名同秒的那一条（`clock_ties ==
+   ["lane1"]`）、并把「同秒」写进产物与台账行，而不是把秒数凑成不同值。
+
+**L7. 锁。** 本轮锁 `05:29:14` 起、TTL 30 分钟；全量套件单独跑了 18 分 39 秒（`1119.84s`），整轮跨过 30 分钟，
+所以中途做过 heartbeat（`05:50`、`05:58:18`、`06:10:00`，只 touch 锁与 owner，不伪造任何产物），
+收尾前再 heartbeat 一次并 `release --run-id 052914`。没有靠「反正没人抢」推断锁还在。
+
+**L8. 与 `main` 的距离。** `main` 仍是 `882232ae84d92749c9360b637e74bab96829bd32`，未动。
+M2 时 `git rev-list --count main..prerelease` = **2175**（B1 时 2169；这个数每个 commit 都会变，这里是 M2 的快照）。
+
+**L9. §L 追加之后重跑的文档测试。** 6 个读 `CYCLE_RUNBOOK.md` 的文件一次调用，四次读数：
+
+| 时点 | 读数 | 日志 |
+| --- | --- | --- |
+| §L 追加前（A–K 定稿） | `51 passed in 0.83s` | `doc_tests.log` |
+| §L 追加后 | `51 passed in 0.86s` | `doc_tests_after_L.log` |
+| 插入 L1.1 后 | `51 passed in 0.80s` | `doc_tests_after_L11.log` |
+| 改写本节之后 | `51 passed in 0.53s` | `doc_tests_final_state.log` |
+
+四次都是 `DOC_EXIT=0`，数量恒为 51。这里**不**声称最后一格与当前字节严格同一状态：每改一次本节，
+上一格就变成「上一版文档」的读数，而秒数本身是机器负载的函数、不是文档的函数（0.53–0.86 s 全落在噪声里）。
+要复现就在当前字节上跑同一条命令；数量 51 与 `DOC_EXIT=0` 才是被钉的不变量。
