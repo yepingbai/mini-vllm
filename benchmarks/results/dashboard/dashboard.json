@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-12T00:53:01+0800",
+ "generated_at": "2026-12-12T01:54:55+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "792d127f",
-  "head_subject": "merge: cycle 002315 — RMSNorm float64 widening"
+  "head_sha": "31777dca",
+  "head_subject": "merge(correctness): guard the last unguarded json.load in scripts/ (§7.332)"
  },
  "summary": {
-  "cycles": 1161,
+  "cycles": 1162,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -13943,6 +13943,18 @@
    "n": 1161,
    "run_id": "002315",
    "created_at": "2026-12-12T00:51:06+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1162,
+   "run_id": "005918",
+   "created_at": "2026-12-12T01:53:02+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
