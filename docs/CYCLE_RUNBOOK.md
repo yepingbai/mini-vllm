@@ -27544,3 +27544,43 @@ pytest -q tests/test_check_release_state_test_evidence.py tests/test_release_sta
 6. `w4` `pytest.json` 的 commit 身份：先落写端（`ci_local.sh` 用 git 派生 `head`），再谈 equality。
 7. `w7` 的更小硬化：用测试把 `TEST_EVIDENCE_SINCE` 钉到档案里第一条带 `G1_tests` 的 accepted 行，
    并钉住「边界前的 accepted 集合恰好是那 7 条 legacy 行」。
+
+### L. 落地记录与发布链（B1 之后写，数字都是本轮 TL 自己跑出来的）
+
+1. **全量套件（干净 B1 树上）**：`fbafc25f` 检出后跑
+   `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q`（不传 `--timeout`、不接 `| tail`，
+   重定向到 `dsh_output/203845/pytest_full.log`）→ **4616 passed, 1 warning in 1099.01s**，
+   `FULL_SUITE_EXIT=0`。上一轮基线 4612 passed，差的 4 条就是本轮新增的 4 条边界用例。
+   顺序照旧：**先**在 B1 上跑全量，**再**写文档，**再**重跑读文档的那 6 个测试文件。
+2. **B2**：`112b27ed`（`docs/CYCLE_RUNBOOK.md` 219 行 + `benchmarks/results/gates/203845/` 5 份
+   + `benchmarks/ledger/203845.json`）。文档改动落在全量套件之后，所以按协议重跑了 6 个读文档的测试文件：
+   **51 passed in 2.36s**（`doc_tests_after_7325.log`）。§E.4 最后一句是在这份日志之前补的
+   （`A306` 那条 WARN 是 B2 前 `check_evidence.py` 自己点的，作为「无时区戳读不出」的独立见证），
+   补完才跑的那 51 条。
+3. **B2 前的 13 条 ERROR 是预期的那 13 条**：`check_evidence.py` 报
+   `ERRORS: 13 (0 baselined, 13 new)`，逐条是 dashboard 漂移 11 条（`A22`、`A25`–`A32`、`A35`、`A37`）
+   加 `A44-registry-digest-drift`、`A45-registry-projection-drift`（后者正是「`203845` 这一行还没进 registry」）。
+   没有第 14 条，也没有一条落在本轮改的判据上。
+4. **M1 合并**：`prerelease` 从 `2678baec` 出发，`git merge --no-ff bench-dev-improved-203845-agent1`
+   → **`ac9ae0d2`**。合并后立刻跑 `python scripts/prelease_publish.py --run-id 203845`（exit 0，2.3s），
+   重盖 9 处投影：`GATE_REGISTRY.md`、`PERF_TREND.md`、`dashboard.json`、`index.html`、
+   `ledger-index.json`、`live-cycles-data.js`、`live.html`、`figs/perf_trend.svg`、`gate_registry.json`，
+   外加 `gates/203845/pytest.json` 长出 `published` 块（含 `final_head`）。
+5. **M2**：`e5652722`（9 处投影 + `pytest.json`）。随后 `git push origin prerelease`，
+   `git branch -f bench-dev-improved-203845-agent1 HEAD` 再 `git push -f origin …`（本轮分支被改写为
+   含 M2 的合并后形态，这是发布链的既定动作），`git fetch` 后 `origin/prerelease` = `e5652722`。
+6. **推送后三条闸门全绿**：
+   - `python scripts/check_evidence.py --since 203845` → `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 446`，
+     `RESULT: PASS`（`ce_post.log`）—— 上面那 13 条全被重盖戳消掉了，一条没留。
+   - `python scripts/check_release_state.py` → `exit 0`，`"problems": []`（`state_post.log`）。
+     推送**前**这份输出里本该有一条 `origin/prerelease lacks benchmarks/ledger/203845.json`，推送后归零。
+   - `python scripts/prelease_publish.py --check` → `changed: 无（产物已是最新）`。
+7. **锁**：`cycle_guard.py heartbeat --run-id 203845` → `{"ok": true, ...}`；
+   `cycle_guard.py release --run-id 203845` → `{"released": true}`。两个子命令都只吃 `--run-id`，
+   不吃 `--agent`（本轮踩过一次 argparse 报错）。
+8. **本行**（§L 本身）在 M2 之后追加，按纪律**不再**进 B2、也不再重跑全量：它只增文档字节，
+   不改任何被检查器读取的字段。M1/M2 的 sha 写在 `gates/203845/pytest.json:published.final_head` 里，
+   不写进本文档正文自指。
+9. **本轮结论**：`rejected` / `no_gate` / `perf_index 1.0` / B8 78.76→78.76 tok/s / `acc -/12` / `ver -`。
+   没有开任何 perf 车道，也没跑 gate —— 16 条 perf 车道全部关闭的现状没变，这一轮是发布安全轮，
+   代码与文档照常合并，但账本上的判决是 `rejected`。
