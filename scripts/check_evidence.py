@@ -4060,7 +4060,7 @@ A36_GATE = re.compile(r"gates/(\d{6})")
 def check_endpoint_claim(rep, counts=None, root=None):
     """A36: the endpoint sentence above the trend table is bound to its measurement.
 
-    ``CHAIN_NOTE`` tells the reader the 8-version chain product is not an
+    ``CHAIN_NOTE`` tells the reader the cumulative chain product is not an
     end-to-end number, and offers gate ``204001`` as the one run that measured
     the base against the tip.  That sentence is prose: a reader has no way to
     tell whether 2.01x and the 1.90-2.11 interval still describe the run they

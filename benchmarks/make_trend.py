@@ -162,7 +162,7 @@ def main(out_dir: Path | None = None) -> None:
     if latest:
         lines += [
             f"- 最近 accepted：`{latest['run_id']}`，perf_index **{fmt(latest['perf_index'])}**",
-            f"- 累计 accepted 倍数（几何链乘，非端到端）：**{fmt(cumulative)}×**——{CHAIN_NOTE}",
+            f"- 累计 accepted 倍数（几何链乘，非端到端）：**{fmt(cumulative)}×**——{len(accepted)} 版{CHAIN_NOTE}",
             f"- accepted / 总轮次：**{len(accepted)} / {len(entries)}**",
             f"- 最新 B1：**{fmt(metric(latest, 'decode_b1', 'candidate', 'decode_tok_s') or metric(latest, 'decode_b1', 'candidate', 'out_tok_s'), 2)} tok/s**；"
             f"B8：**{fmt(metric(latest, 'decode_b8', 'candidate', 'decode_tok_s') or metric(latest, 'decode_b8', 'candidate', 'out_tok_s'), 2)} tok/s**；"

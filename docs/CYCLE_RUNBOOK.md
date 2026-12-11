@@ -25965,3 +25965,241 @@ toyB/toyC 在两个方向都沉默，是**刻意的范围声明**，不是漏测
 `final_tree`、`refs_containing`）从 HEAD 盖进 `gates/145004/pytest.json`；手写的 `head`/`run_head` 仍是 B1 `a79db11c`。
 **注意 134302 的教训（§G5）**：本记录**不承诺**任何 `published.diff_run_head_to_published` 之类的派生字段 ——
 要么 0g 真的写它，要么不写这句。**本节也不预先声称 `tree(M2)` 与 `final_tree` 相等**。
+
+---
+
+## §7.319 cycle 154705 — 「N 版」是渲染数据，不是字面量：把链长从 `CHAIN_NOTE` 里取出（发布安全轮）
+
+### A. 一句话
+
+`benchmarks/make_dashboard.py:65` 的 `CHAIN_NOTE` 把版本数焊进常量（`"8 版…"`），被
+`benchmarks/make_trend.py:165` 与 `scripts/version_snapshot.py:414` 原样插值，于是
+`benchmarks/results/PERF_TREND.md:9` 至今印 **8 版**，而**同页下一行 `:10` 印 `11 / 1148`**、
+`versions/index.json` 的 `count` 是 11、磁盘 11 个 `vNNN` 目录、账本 11 条 accepted —— 四处互相矛盾。
+本轮把「链长」从常量里拿掉，改为**各写出方用自己已经算出的 accepted 序列数渲染**：
+`CHAIN_NOTE` 退化为不含数字的免责句，`make_trend.py` 用 `len(accepted)`，
+`version_snapshot.py` 新增 `_chain_versions(cycles, cycle)` 回算「截至被冻结那一轮的 accepted 数」。
+端点实测子句 `2.01×（95% CI 1.90–2.11，gates/204001）` **逐字不动**。
+
+### B. 为什么这一轮做它（而不是别的那 7 条）
+
+`§7.318.K` 队列第 5 项。选它的理由有三条，按权重排：
+
+1. **它是唯一一条「现在就写在发布产物里的错话」**。其余 7 条是崩溃守卫（w2/w3，当前档案里
+   **零命中**形状）、语义契约（w4）、写端字节保真（w8）、设计（w5/w7）：都是「将来会错」。
+   `PERF_TREND.md:9` 是「现在读者打开就看见错」，而且同一页 `:10` 就是反证。
+2. **修的是类，不是实例**。只把 `'8'` 改成 `'11'` 是一行字面量替换，下一次 accepted 立刻再错一次
+   （`§7.318.G4` 记录的 442/441 就是这种「手工跟读数字」留下的疤）。派生写法把「链长」变成
+   待渲染数据的函数，下一次 accepted 自动写 12。
+3. **可以字节级证明「只变了应该变的那一个字节」**，而且**不改任何读者判决**：
+   `code` 层 4 个文件、`docs` 层 0 个判据、`mini_vllm/` 零改动、阈值/golden/账本零触碰。
+
+反例也说清楚：**`§7.318.K` 队列第 1 项（w2 的 approved 守卫）优先级仍然最高**，本轮没取它，
+是因为它是**潜在**崩溃（763 个 `proposals_decision.json` 里 0 个命中「approved 存在但不是对象」的形状），
+而本轮 8 个 lane 里有 3 个（w1/w5/w7）都指向同一条**可达**的正确性缺陷（NaN pad lane → greedy 静默返回
+token 0，见 §F）。队列顺序不等于本轮选择，理由写在这里而不是让读者猜。
+
+### C. 补丁与变量范围
+
+| 文件 | 变化 | 作用 |
+| --- | --- | --- |
+| `benchmarks/make_dashboard.py:65` | `CHAIN_NOTE` 去掉 `8 版`前缀 | 免责句只保留不随数据变的命题 |
+| `benchmarks/make_trend.py:165` | `——{CHAIN_NOTE}` → `——{len(accepted)} 版{CHAIN_NOTE}` | 趋势页用同函数内既算乘积用的那个 `accepted` 列表计数 |
+| `scripts/version_snapshot.py` | 新增 `_chain_versions(cycles, cycle)`（`+11`）；`_readme(manifest)` → `_readme(manifest, chain_versions)`；`build_bundle` 传参 | 冻结新 bundle 时用**账本 accepted 前缀**计数，不用磁盘 `versions/` |
+| `tests/test_chain_note_count.py` | 新增 72 行 / 4 例 | 钉**派生**而不是钉数字 |
+| `tests/test_version_snapshot_bundle_atomic.py:67` | 假 `_readme` 签名同步 | monkeypatch 兼容 |
+| `scripts/check_evidence.py:4063`、`tests/test_check_evidence_endpoint_claim.py:3` | 两处 docstring 去掉 `8-version` 字样 | 同一变量的散文半边 |
+| `benchmarks/results/PERF_TREND.md:9` | `8 版` → `11 版`（**1 字节**：`8`→`11`） | 生成物，由 `make_trend.py` 重生成，不是手改 |
+
+**为什么计数源是账本 accepted 前缀、不是 `versions/index.json` 或目录数**：`build_bundle` 在
+`os.rename(staging, target)`（`:589`）**之前**写 README，而 `update_index` 在循环**之后**（`:688`）
+才更新索引 —— 冻结新版本的第 N 个 bundle 时，索引与目录仍是 N−1。用它们会让 v012 的 README 印
+`11 版`，即**同一个 bug 换个位置复发**。`_chain_versions` 只认 `cycles`（`snapshot()` 用完整账本调用它），
+`count < 1` 时抛 `BundleError` 兜底（不是静默写 0）。
+
+**变量边界**：`single_variable = 链长的来源`。不含：任何阈值/评测口径/golden/账本行/计时路径；
+不含对已冻结 `versions/v009–v011/README.md` 的改写（那 3 份里仍是 `8 版`，**append-only**，
+登记为 errata 而不是篡改冻结产物，见 §G3）；不含 `make_dashboard.py` 里 KPI 副标题的
+`f'{summary["accepted"]} 版…'`（`:1006`，**本来就是动态的**，是本轮写法的既有先例）。
+
+### D. TL 红/绿（自己跑过的）
+
+| 断言 | 命令 | 结果 |
+| --- | --- | --- |
+| 新测试在**未打补丁**树上红 | `/tmp/w6_pristine`（只放新测试） | `4 failed`（2 条断言实际印 `8 版`，2 条 `AttributeError: _chain_versions`），w6 记录 |
+| 新测试在补丁树上绿 | `pytest tests/test_chain_note_count.py tests/test_chain_label.py -q` | **9 passed / 1.01 s**（TL 亲跑） |
+| 相邻回归（发布/快照/证据 8 个文件） | `pytest tests/test_prelease_trend_check.py tests/test_version_snapshot_{bundle_atomic,immutable,contract}.py tests/test_check_evidence_{endpoint_claim,cumulative_chain}.py tests/test_chain_label.py tests/test_chain_note_count.py -q` | **52 passed / 3.53 s**（TL 亲跑） |
+| 趋势重生成**逐字节等于**补丁里的那一行 | `make_trend.main(tmp)` 后与工作树 `PERF_TREND.md` 比 | `equal True`，两份都 `558172 B` / `sha256 b280250d…`（TL 亲跑） |
+| 打补丁后真实树证据扫描**不变** | `python scripts/check_evidence.py`（裸跑） | `ERRORS: 0 / WARNINGS: 443 / PASS`，与补丁前 w8 的干净树基线**同数**（TL 亲跑；说明 `check_evidence.py` 那处 docstring 改动没有推动自扫计数） |
+
+### E. 字节级不变性（这一节存在的理由：`§7.318.E` 的教训）
+
+上一轮 w1 声称「真实仓输出 byte-identical」，实测有 2 行自扫汇总位移（`§7.318.E`）。
+所以这一轮把「哪些字节变了、哪些没变」写成可复核的算式：
+
+- `PERF_TREND.md`：`558171 → 558172 B`；公共前缀 **391** + 公共后缀 **557779** = 558170 = 原长 − 1；
+  即全文件**唯一**不同区间是偏移 391 的 `b'8'` → `b'11'`。`2.01×`（1→1 次）、`1.90–2.11`（1→1）、
+  `204001`（3→3）、`2.837×`（2→2）出现次数**不变**。
+- `figs/perf_trend.svg`、`figs/perf_abs.svg`、`dashboard/*`、`gates/*`、`versions/index.json`：
+  重生成后**逐字节不变**（w6 在 /tmp 副本上验；TL 只复核了趋势那一份，其余按 w6 记录）。
+- **反向对照**（防止「重生成器什么都不写也算通过」）：`stale_trend_paths()` 在**旧**文件上会报
+  `committed 558171 B, renderer produces 558172 B`，打完补丁即静默 —— 这条对照是「绿不是假绿」的证据。
+
+### F. 8 lane 表（全部只读；`git status` 全程由 TL 盯）
+
+| lane | id | 结论 | 规模 | 一句话 |
+| --- | --- | --- | --- | --- |
+| w1 调度/批处理 | `154705-w1-greedy-nonfinite-argmax` | **PATCH_READY** | `sampler.py +27/−2`，测试 5 failed→8 passed | 合法 `repetition_penalty=1e-40` 把 logit 除成 `+inf`，真引擎 greedy 返回 `[2,2,2,2,2]`；同参数采样正常。`torch.argmax` 对 500 个随机行验证 NaN/+inf 必赢 |
+| w2 Attention/KV（发布工程） | `154705-prelease-approved-block-shape` | **PATCH_READY** | `scripts +15/−3`、`tests +81/−0`，6 failed→32 passed | **证伪了上一轮记的复现条件**：缺 `approved` 键走不到 `.get`（763 份档案 310 缺键 + 3 null，全量 0 崩溃）；真崩溃只在 `approved` **存在但非对象**（`"…"`/list/true/42）→ `:449 AttributeError`。守卫选 **fail-closed**（缺键继续 skip 因为有无物可绑的历史依赖） |
+| w3 Linear/量化 | `w3-154705-a17-a19` | **PATCH_READY** | `+4/−0`，2 hunk，5 failed→5 passed | A17 先崩于 `:2111`（条件表达式自解引用），只加 A17 仍崩于 A19 `:2302`（base 实为 `:2300`）；两臂必须一起落，真实树补丁前 70.20 s / 0E / 443W，补丁后 73.63 s **同 0/443**，`diff -u` 0 行 |
+| w4 内存分配 | `w4-154705-refs-snapshot-contract` | **PATCH_READY** | `+36/−1`，17 passed，RED 1 failed | `refs_containing` 漂移实测：145004 写 1 条，当日 5 条（3 本地 + 2 远端）；历史 M=2 带该字段的**全部 2 条**都与今日不符、且**纯增**（0 条记录 ref 消失）。方案：`contract` 升 `/2` + docstring 写明「写时快照」 |
+| w5 Tokenizer/采样 | `w5-154705-greedy-nonfinite` | **NEEDS_DESIGN** | 探针 + `candidate.diff`，2 failed→2 passed | **纠正了本轮给我的前提**：采样分支 `:154-203` 不是断言、只是修复异常，全 NaN 行采样返回 10/13 而 greedy 返回 0；断言 `isfinite().all()` 会在**合法**输入上误报（`penalty=1e-45` 溢出 `+inf`，真 argmax 应 3 却 8 返回 7），且违反 `tests/test_sampler_degenerate_row_fallback.py` 的「浪费一个 token、绝不 brick」契约；正解是 `nan_to_num(nan=-inf)`（改计时路径 → 必须单独一轮） |
+| w6 基准方法学 | `154705-w6-chain-note-version-count` | **APPROVED** | 见 §C | 本轮唯一变量 |
+| w7 正确性 | `w7-154705-kv-pad-lane-sentinel` | **NOT_MERGEABLE_THIS_ROUND** | 探针 + 2 条修复 diff | **独立复核成立且比上一轮更狠**：真 Qwen3-0.6B（block 256、prompt 65/129）第一 decode step 短行 **151936/151936 全 NaN**、`argmax→0`，长行不变 —— 即 **NaN pad lane 真的能到输出**，而门禁 `decode_b8` 的 8 条 prompt 长度**全 128**（uniform、零 pad lane）→ 门禁对这条完全瞎。plain「pad 后不变」测试是**红**（1 failed/2 passed/1 xfail），strict-xfail 才绿 → 无安全切片 |
+| w8 发布工程 | `w8-154705-d1-write-side-text-fidelity` | **PATCH_READY（只 D1）** | `prelease_publish.py +24/−2`，3 hunk | D1 缩进回流：145004 的 `pytest.json` 变更是 `17−/25+ = 42` 行，其中只有 8 行是 `published` 块，其余是 15 行缩进回流 + `}`/尾换行；补丁后同一记录重打戳 = `12 0`（**纯插入**），1095 份记录里 **1079 份字节还原**。D2（`written_by`）**主动拆轮**：`written_by` 对 134302/145004 不可回溯（「缺字段=手写」为假），要给真信息得把 A314 分档键从 `has_block` 改成 `contract` = 判决语义变化 |
+
+批准/拒绝理由（TL，署名 agent1）：批准 w6；拒绝 w1/w5（两条都在**计时路径**上加工作，
+而 w5 已证明「加断言」的形状会误报且违反既有契约 —— 正确形状（`nan_to_num`）必须单占一轮并配
+sentinel 门禁，见 §K0）；拒绝 w2/w3/w8-D1（都是**潜在/静默**缺陷，档案零命中或只是 diff 噪声，
+下轮按队列继续）；拒绝 w4（契约升版会影响历史记录语义，需要先想清楚读者判决）；拒绝 w7（红测试会打挂
+4593 绿基线，本轮不允许）。
+
+### G. 本轮对自己的更正（写下来是因为错的部分比对的部分更值得记）
+
+1. **我给 w2 的起点假设是错的**。我在 prompt 里写「缺 `approved` 键会让它崩」，w2 实测证伪：
+   缺键走的是 `(None or {})` → 安全返回。真触发是 **present-but-truthy-non-object**。
+   **教训：把「上一轮的记法」当假设下发时，必须同时要求 worker 复现它，而不是复述它。** 本轮 8 条
+   prompt 都写了「自己 grep 确认行号」，但只有 w2/w5/w7 真的去证伪了前提 —— 这 3 条恰恰是本轮最有价值的产出。
+2. **我自己的队列记忆也不准**。我在 w5 prompt 里写「队列第 4 项是 sampler」，w5 指出真实第 4 项是
+   `config.py`。队列在 `§7.318.K`，我引用时没有回读原文。
+3. **`versions/v009–v011/README.md` 里仍是 `8 版`，本轮不改**。理由：冻结 bundle 是 append-only
+   证据（`§7.318` 的更正 #5 就是「已发布记录的 errata 只能追加」）。这 3 份 README 的 `8 版`
+   登记为 errata：**它们描述的是冻结当时那一轮的链，不是今天的链**，与 `PERF_TREND.md` 的性质不同
+   （后者是**每次发布都重写**的活文档）。这条区分本轮第一次写清。
+4. **`check_evidence.py` 的 docstring 改动也在变量里**：它把 `8-version chain product` 改成
+   `cumulative chain product`。这不是「顺手改」，而是同一个错话的另一处副本；但它落在扫描器自身的
+   源码里，所以我额外验了裸跑 WARN 数（443 → 443，未变，§D 末行）。
+5. **门禁对 pad lane 完全瞎**这件事本轮之前只是「怀疑」，现在是**真模型实测**（§F w7）：
+   短 prompt 的首个 decode step 输出全 NaN。这不再是「性能上过不了 1.03」的问题，而是
+   **正确性 + 门禁覆盖**的问题，已升为 §K0。
+6. **我写的门禁记录自己字段不对**（A18 + A220 抓到，详见 §L4）。这条是 TL 自己犯的，不是 worker：
+   我把 `filed` 写成 lane 名（`w1..w8`）并漏了 `lane_count`，两边（decision 与 `no_gate.json`）
+   自洽所以 A18 的「集合比较」先绿，但档案里 215 份同类记录用的是**提案 id** —— **自查要对着
+   档案的多数形状，不是对着自己两边自洽**。
+
+### H. 诚实边界
+
+- **没跑门禁**。16 个性能车道仍然全关（`docs/CLOSED_DOORS.md`），本轮没有任何可跑的性能变量：
+  `perf_index` 固定 1.0，B8 **78.76 → 78.76**（未重测，沿用 v011 的口径），accuracy 无 `n/12` 可填。
+- 本轮**改的是发布文档的生成层**，`mini_vllm/` 零改动 —— 所以「B8 不变」不是测量结果，
+  是**没测**；两者在台账里必须写成不同的字（`no_gate` 的 `metrics` 记 `null`）。
+- `figs/*`、`dashboard/*`、`versions/index.json` 的「逐字节不变」是 **w6 在 /tmp 副本上**测的；
+  TL 只自己复核了 `PERF_TREND.md` 那一份。谁测的写谁，不合并成「本轮验证了」。
+- 全量套件的数字在 §L（B2 补写），本节不预先声称。
+
+### I. 产物路径
+
+- 8 份提案：`/data/home/lucasbai/dsh_output/154705/w{1..8}/proposal.json`（8/8 齐）
+- w2：`final.patch`、`toy_before.log`、`red_pytest.log`、`scan_before.txt`、`scan_after.txt`
+- w3：`/tmp/w3_154705/`（副本树）、`patch` 在 JSON 内
+- w4：`patch` 在 JSON 内（`+36/−1`）
+- w5：`probe.py`、`probe2.py`、`identity.py`、`test_greedy_nan.py`、`candidate.diff`
+- w6：`patch` 在 JSON 内（8481 chars）、`/tmp/w6_{pristine,sim,apply3}/`
+- w7：`probe_model.log`、探针脚本、`patch`/`next_round` 在 JSON 内
+- w8：`measurements.json`、`d1.patch`、`toy_d1.py`、`ce_*.txt`
+- TL：`tl_bare_patched.log`（443 WARN）、`suite/`（全量日志）、`gate_staged/`（落树前的暂存）、
+  `ce_midpublish{,2,3}.log`（§L3 的三个状态）、门禁目录 `benchmarks/results/gates/154705/`
+
+### J. 教训
+
+1. **一个数字在几个地方出现，就有几个地方会漂**：`8 版` 有 3 个消费者（趋势、版本 README、KPI 副标题），
+   其中 1 个（KPI）**本来就是动态的** —— 同一份数据两个写法并存，说明「谁渲染谁计数」从来没有约定过。
+   派生写法把约定钉死：**写数字的人必须自己数**。
+2. **「冻结产物」与「活文档」的 errata 处理必须分开**：v009–v011 README 是冻结证据（只登记），
+   `PERF_TREND.md` 是每次发布重写（必须修）。混在一起就会得出「要么全改要么全不改」的错误结论。
+3. **潜在缺陷 vs 可达缺陷**：本轮 8 条里 3 条（w1/w5/w7）落在同一片区域（NaN/Inf 越过 mask 到 greedy），
+   而且它们互相**证伪对方的修法**（w1 的「只检查中选值」被 w5 的合法输入反例顶住，w5 的「全扫断言」
+   被 w1 的性能与既有契约顶住）。三条同时到，说明下一轮该做的是**一个设计**，不是挑一条补丁。
+4. **prompt 里的前提要标成假设，并要求证伪**。本轮 3 处前提被证伪（w2 触发条件、w5「采样分支有检查」、
+   我自己对队列第 4 项的引用），每一处证伪都直接改变了该不该做、怎么做。
+5. **跨 lane 的共同盲区值得单列**：门禁 `decode_b8` 的 8 条 prompt 长度全 128 → 门禁对 pad lane
+   结构性失明。这不是「噪声」，是**覆盖缺口**，必须写进下一轮设计而不是写进「性能上过不了线」。
+
+### K. 下一轮队列（按优先级；括号里是证据出处）
+
+0. **KV pad lane 正确性轮（w7 §F）**：真模型已证明短 prompt 首个 decode step 输出全 NaN。
+   设计要点：NaN/±Inf 毒值 + `1e30`/`0` 对照；RED = 输出非有限或 token 变化；GREEN = `torch.equal`
+   逐位 + `acc 12/12` + 全量 0 failed；**perf floor 用 0.98 而不是 ≥1.03**（这不是性能轮）；
+   修复候选 `model_runner.py:271` `empty`→`zeros` 或 `sampler.py:144-146` fail-closed（二者择一；
+   w5 警告 `isfinite().all()` 形状会误报，优先无同步的 `nan_to_num(nan=-inf)`）。
+1. w2 approved 守卫（fail-closed）——队列第 1 位，本轮被可达性更高的 w6 顶掉一轮。
+2. w3 A17+A19（必须同落）。
+3. w8 D1 缩进保真（`+24/−2`，1079/1095 份字节还原）→ 之后才是 D2a 写端戳记、D2b A314 分档。
+4. w4 `contract` 升 `/2` + 快照语义（注意：v1 两条记录 append-only 保留）。
+5. w1 与 w5 合并成一个设计（谁在 greedy 前把非有限值变成可判定值），配 sentinel 门禁。
+6. 已冻结 `versions/v009–v011/README.md` 的 `8 版`：errata 登记（不改写）。
+
+### L. 落地记录（B1 之后写，全部是本轮 TL 自己跑出来的数）
+
+**L1. B1 与全量套件。** `c9ffb07e`（9 文件，`+262/−9`；`mini_vllm/` 零改动），tree
+`238bc63da11d595ed7447c1cde449e47d3693e62`。门禁产物**先暂存在
+`dsh_output/154705/gate_staged/`**，等套件跑完才落树（`§7.318.J6`：真实档案测试会扫
+`benchmarks/results/gates/`，半写目录会让 8 个测试假红）。套件命令：全量 `pytest -q`，
+**不带 `--timeout`**、`env -u MINI_VLLM_PREFILL_THREADS`，输出重定向到文件（不接 `tail`）：
+
+```
+4597 passed, 1 warning in 1120.85s (0:18:40)   EXIT=0
+```
+
+日志：`dsh_output/154705/suite/pytest_full_b1.log`。跑套件时工作树只剩两个**未跟踪**的
+暂存目录，`git status` 里没有任何已跟踪文件的修改 —— 这是「干净 B1」的定义。
+
+**L2. 门禁目录与台账。** 套件绿之后才写
+`benchmarks/results/gates/154705/`（`proposals.json`、`proposals_decision.json`、
+`pytest.json`、`timed_path_proof.json`、`no_gate.json`）与
+`benchmarks/ledger/154705.json`（`created_at 2026-12-11T16:28:44+0800`、`kind no_gate`、
+26 键）。`no_gate.json` 记 `changed_files 23 / authored_files 15 /
+regenerated_artifacts_by_publish 8`，`test_suite.passed 4597`，
+`pytest.json` 的 `head` 与 `run_head` 都是 `c9ffb07e`，`flake.runs_this_cycle: 1`
+（本轮没有 flake，一次跑完）。
+
+**L3. 扫描器的三个状态（本节唯一的数字对比）。**
+
+| 状态 | ERRORS | WARNINGS | 说明 |
+|---|---|---|---|
+| B1 树，门禁目录未落 | **0** | **443** | 与补丁前同数（§D 末行） |
+| 门禁目录落树后 | **14** | 445 | 其中 2 条是我自己的记录字段错，见 L4 |
+| 修完记录字段后 | **13** | **444** | 13 = dashboard 11（A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37）+ A44 + A45；444 = 443 + A91 |
+
+这 13 条 + A91 的共同前提是**同一件事**：账本已经 1149 行，而
+`dashboard/*`、`gate_registry.json` 的投影还停在 1148 行。**只有
+`prelease_publish.py --run-id 154705` 能把它们清掉**（它在发布时重算 9 份产物）；
+在发布前把它们当「错误」修是错的 —— 那等于手改投影，正是 `§7.318` 立 0f/0g 要禁的事。
+中途日志：`dsh_output/154705/ce_midpublish{,2,3}.log`。
+
+**L4. 第 6 条自我更正：门禁记录自己的字段。** 第一次落树后 `A18` 报
+`lane_count None != 8 filed lane(s)`，`A220` 报 *approves a proposal its own record does not
+file*（它读到的是 `approved.title`，因为 A220 优先取 title，而 title 不是 id）。两处都不是
+发布滞后，是我写错了：
+
+1. `filed` 应放**提案 id**（档案里 215 份 `(False,True,True)` 形状的记录都是这么写的），
+   我放的是 lane 名 `w1..w8`；
+2. `proposals_decision.json` 漏 `lane_count`；
+3. A220 取 `approved.title` 优先于 `approved.id`，所以补一个顶层的 `approved_id`（字符串），
+   它按 `approved → approved_proposal → chosen → approved_id` 的顺序被读到。
+
+修法保持 worker 自己写的 id 原样（含 `w3-/w4-/w5-/w7-/w8-` 前缀不一致 —— 那正是
+「filed ids kept as workers wrote them」的意思），lane 名移到新字段 `lanes`。
+修完 A18/A220 归零，13 条剩下的全是 L3 的投影滞后。
+**自查的教训**：A18 比的是 decision 与同轮 `no_gate.json` 的 `proposals` 块，两边都写 lane 名
+时它照样绿 —— **两边自洽不等于符合档案**，要对着多数形状写。
+
+**L5. 结论字段（与 §H 一致，不重复声称）。** `decision rejected`、`kind no_gate`、
+`perf_index 1.0`、B8 **78.76 → 78.76**（未重测）、`acc -/12`、`ver -`。
+
+**L6. 发布后必须成立的三条（留给下一轮复核）。**
+`prelease_publish.py --run-id 154705` 重写 9 份产物之后：
+(a) `check_evidence.py --since 154705` → `ERRORS: 0`；
+(b) `check_release_state.py` → `problems: []`；
+(c) `prelease_publish.py --check` → `changed: 无`。
+L3 的 13 ERROR 与 1 条 A91 WARN **必须变成 0**，否则说明发布没有真的重算投影。

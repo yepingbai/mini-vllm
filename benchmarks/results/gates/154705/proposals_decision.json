@@ -1,0 +1,45 @@
+{
+ "run_id": "154705",
+ "cycle": "154705",
+ "branch": "bench-dev-improved-154705-agent1",
+ "base_sha": "93436c8fbf15027766bfff298b105e675fe09e0d",
+ "approved": {
+  "id": "154705-w6-chain-note-version-count",
+  "lane": "w6",
+  "title": "「N 版」是渲染数据：链长由 accepted 序列派生，不再焊进 CHAIN_NOTE",
+  "one_variable": "链长的来源。`benchmarks/make_dashboard.py:65` 的 `CHAIN_NOTE` 去掉 `8 版` 前缀；`benchmarks/make_trend.py:165` 用同函数内既算乘积用的 `len(accepted)` 渲染；`scripts/version_snapshot.py` 新增 `_chain_versions(cycles, cycle)`（按账本 accepted 前缀回算，不用磁盘 versions/ 目录 —— 冻结新 bundle 时它仍是 N−1）并把它传进 `_readme`；两处 docstring 里 `8-version` 字样同改；`PERF_TREND.md:9` 由生成器重生成（1 字节）。",
+  "verdict": "PATCH_READY",
+  "reason": "§7.318.K 队列第 5 项。选它而不是队首的 w2，是因为它是**唯一一条现在就写在发布产物里的错话**（`PERF_TREND.md:9` 印 `8 版`，同页 `:10` 印 `11 / 1148`），而且修的是类不是实例。TL 亲验：新测试 9 passed；相邻 8 个文件 52 passed；`make_trend` 重生成与工作树 `equal True`（两份 558172 B / sha256 b280250d…）；裸跑 `check_evidence` 0 ERROR / 443 WARN 与补丁前同数。**没有引用 worker 自报的任何数字，除了标注为「w6 记录」的 /tmp 侧观测。**"
+ },
+ "approved_id": "154705-w6-chain-note-version-count",
+ "filed": [
+  "154705-w1-greedy-nonfinite-argmax",
+  "154705-prelease-approved-block-shape",
+  "w3-154705-a17-a19",
+  "w4-154705-refs-snapshot-contract",
+  "w5-154705-greedy-nonfinite",
+  "154705-w6-chain-note-version-count",
+  "w7-154705-kv-pad-lane-sentinel",
+  "w8-154705-d1-write-side-text-fidelity"
+ ],
+ "lane_count": 8,
+ "rejected": {
+  "w1": "正确的方向，但改的是 decode 计时路径（`sampler.py` +27/−2、每次 decode 多一次 O(B) gather）。w5 已证明同一区域的补丁形状互相证伪，本轮只落一个文档生成层变量；并入 §K5 的合并设计。",
+  "w2": "潜在缺陷：763 份 `proposals_decision.json` 里 0 份命中「approved 存在但非对象」的形状，全量扫描 0 崩溃。守卫本身（fail-closed）设计正确，队列第 1 位，下一轮优先。",
+  "w3": "潜在缺陷：真实树补丁前后 0 ERROR / 443 WARN 逐行相同，两臂一起落才有可观测差异。队列第 2 位。",
+  "w4": "`contract` 升 `/2` 会改变历史记录的读者语义；快照漂移本身已由 A314 的 durable 不变量（`final_head` 可达）覆盖，需要先想清楚判决再落。",
+  "w5": "证伪了本轮下发的「采样分支有检查」前提，并给出合法输入反例（`penalty=1e-45` 溢出 +inf）。正解 `nan_to_num(nan=-inf)` 改计时路径 → 必须单独一轮配 sentinel 门禁。",
+  "w7": "红测试会打挂 4593 绿基线（plain「pad 后不变」实测 1 failed/2 passed/1 xfail）；但它产出了本轮最重要的发现（真模型短 prompt 首步输出全 NaN），已升为 §7.319.K0 的独立正确性轮。",
+  "w8": "只 D1（缩进保真）可用，且 D2 被它自己证明必须拆成 D2a/D2b。diff 噪声不是可达缺陷，队列第 3 位。"
+ },
+ "lanes": [
+  "w1",
+  "w2",
+  "w3",
+  "w4",
+  "w5",
+  "w6",
+  "w7",
+  "w8"
+ ]
+}
