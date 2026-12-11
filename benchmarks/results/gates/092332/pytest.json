@@ -1,0 +1,11 @@
+{
+ "schema_version": 1,
+ "cycle": "092332",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+ "timeout_flag_used": false,
+ "exit_code": 0,
+ "passed": 4544,
+ "failed": 0,
+ "raw": "4544 passed, 1 warning in 1073.78s (0:17:53)",
+ "note": "占位值：取自 082327 在发布 HEAD 上的实测。092332 的全量跑完后以实测重写本文件与 no_gate.test_suite。"
+}
