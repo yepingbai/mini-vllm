@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-11T19:06:54+0800",
+ "generated_at": "2026-12-11T19:40:21+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "e56348f4",
-  "head_subject": "cycle 181235 publish 1: fold in the cycle branch"
+  "head_sha": "35bc8252",
+  "head_subject": "cycle 191000 publish 1: fold in the cycle branch"
  },
  "summary": {
-  "cycles": 1152,
+  "cycles": 1153,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -13835,6 +13835,18 @@
    "n": 1152,
    "run_id": "181235",
    "created_at": "2026-12-11T19:03:40+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1153,
+   "run_id": "191000",
+   "created_at": "2026-12-11T19:36:09+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1152**
+- accepted / 总轮次：**11 / 1153**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1174,6 +1174,7 @@
 | 1150 | `163707` | 2026-12-11T17:09:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open; 唯一变量是发布端只读 verifier 的 accepted 行 G1_tests 判决口径（+29/−0），mini_vllm/ 零改动 |
 | 1151 | `171344` | 2026-12-11T17:59:33 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open (16 lanes all closed); publish-path byte fidelity fix, mini_vllm/ untouched, no perf variable built |
 | 1152 | `181235` | 2026-12-11T19:03:40 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一源码变量是测试文件本身（被测模块 = 本仓 scripts/prelease_publish.py），mini_vllm/ 零改动 |
+| 1153 | `191000` | 2026-12-11T19:36:09 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一源码变量是「accepted 的判据是否复核发布门槛 GATE」——Python accepted_cycle 与其浏览器端 JS 镜像，mini_vllm/ 零改动 |
 
 ## 读图规则
 
