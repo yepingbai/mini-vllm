@@ -28761,3 +28761,66 @@ env -u MINI_VLLM_PREFILL_THREADS python -m pytest tests/test_sampling_params_sto
 8. **726 B config → `benchmarks/golden/`**，删 `tests/test_kv_mirror_budget.py:258` 的 skip。
 9. **`tl_signoff` 零读者（本轮 lane8 复验仍为零）** —— 要么加读者校验 `SIGNED:` 前缀，要么把
    `TEAM_PROTOCOL.md:176` 的要求改成实际执行的样子。
+
+### L. 落地记录与发布链（B1 之后写，数字都是本轮 TL 自己跑出来的）
+
+**1. 全量测试（一条命令，一遍有效遍）**
+
+| 项 | 值 |
+| --- | --- |
+| 命令 | `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q`（不传 `--timeout`，不接管道） |
+| 树 | 干净的 B1 `183285e0`，`benchmarks/results/gates/230802/` 在跑之前不存在 |
+| 结果 | **4638 passed, 1 warning in 1109.89s (0:18:29)**，末行 `FULL_SUITE_EXIT=0` |
+| 与上轮 | 4634 → **4638**（+4，正是本轮新增的 4 条 `finalize` 用例） |
+
+**2. 读文档的 6 个测试文件（§7.329 追加进 `docs/CYCLE_RUNBOOK.md` 之后必须重跑）**
+
+`test_check_evidence_doc_cli_flags` / `docs_commands` / `document_references` /
+`runbook_commands` / `runbook_gate_values` / `specialist_roster` → **51 passed in 2.56s**
+（`doc_tests.log`，`DOC_EXIT=0`；与上一轮同为 51，本轮只追加一节、不改既有条目）。
+
+**3. 发布链（按顺序，每个数字都对得上）**
+
+| 步 | 提交 | 事实 |
+| --- | --- | --- |
+| B1 | `183285e0`（23:18:46） | `mini_vllm/utils/detokenizer.py` +7/−2、`tests/test_detokenizer_finalize_stop_shadow.py` +107，2 个文件、+114/−2 |
+| B2 | `d6b74109` | `docs/CYCLE_RUNBOOK.md` §7.329 A–K + `gates/230802/` 5 份 + `ledger/230802.json`，共 7 个文件、+621 |
+| pre-B2 `check_evidence --since 230802` | — | **13 个新 ERROR**：A22 / A25–A32 / A35 / A37（11 条 dashboard 漂移）+ A44 + A45（registry 比账本少一行）—— 与预期逐条一致，`pre_b2_evidence.log` |
+| M1 | `14e7218a` | `git checkout prerelease && git merge --no-ff`，9 个文件 / +735 / −2 |
+| publish | — | `prelease_publish.py --run-id 230802`：10 个投影重盖，registry **1159** entries，`cycles 1159 · accepted 11 · measured 1108 · 累计 2.837×`，`gates/230802/pytest.json` 的 `published.final_head = 14e7218a`、`published.refs_containing = [refs/heads/prerelease]`（`run-tree-sha/1`） |
+| M2 | `d7210437` | 10 个投影（含 `pytest.json` 的 `published` 块），+68/−34 |
+| 推送 | — | `2ca4763c..d7210437 prerelease`；分支 `bench-dev-improved-230802-agent1` 远端由不存在变为 M2（`git branch -f` + `git push -f`） |
+| M3 | 本提交 | §7.329.L（本节） |
+
+**4. 门禁与发布状态（推送后重跑，全部绿）**
+
+- `python scripts/check_evidence.py --since 230802` → **`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 448`，
+  `RESULT: PASS`**（`post_publish_evidence.log`）。
+  **如实记一笔**：pre-B2 那一遍的 WARNINGS 是 **452**（比 448 多 4 条），推送后回到 448 ——
+  多出来的 4 条正是「这一行还没进投影」的同一批漂移在 warning 级别的伴生项，随投影追平而消失；
+  两遍的 ERROR 数（13 → 0）与 warning 数（452 → 448）都在本节留了原始日志。
+- `python scripts/check_release_state.py` → `{"ok": true, "run_id": "230802", "branch": "prerelease",
+  "ledger_cycles": 1159, "accepted": 11, "versions": 11, "dashboard_accepted": 11,
+  "cumulative": 2.8371683108159402, "ahead_of_main": 2128, "problems": []}`（`release_state.log`）。
+  **如实记一笔**（与上一轮同一处流程缺口）：本条也是**只在推送后**跑的，没有留下推送前那一份；
+  pre-B2 的 13 条与推送后的 0 条仍把「投影落后 → 追平」这条链夹住了。
+- `python scripts/prelease_publish.py --check` → exit 0，`changed : 无（产物已是最新）`。
+- `main` 仍是 `882232ae`，本轮没有碰过它。
+
+**5. 本轮没有任何性能或精度测量（如实记录）**
+
+- `perf_index = 1.0` 表示**未测量**，不是「测出来刚好 1.0」；B8 78.76 tok/s 是**上一次已发布的中位数**
+  （v011 candidate 78.7643590802359），不是本轮读到的数。
+- `accuracy.passed = null`，`G2_accuracy` / `G3_performance` 都是 `false`：本轮没有跑 `run_gate.py`，
+  也没有跑 12 条 golden —— 变量在 `finalize()` 的 stop 分支，而门禁与 golden 的 `SamplingParams`
+  都不带 stop、`min_tokens` 默认 0，该分支在这些路径上根本不执行。
+- `git diff --name-only 2ca4763c..183285e0 | grep -c '^mini_vllm/'` = **1**：本轮把变量放在引擎里，
+  但它不在计时路径上（`benchmarks/bench_gate.py` 全文 0 次 `detokenizer`，计时循环只有 `engine.step()`，
+  `IncrementalDetokenizer` 只在 `generate()` 里被构造）。
+
+**6. 本轮没有需要更正的数字**
+
+B1/B2/M1/M2 的行表数都是 `git show --numstat` 直接读的，`no_gate.json` 与 `ledger/230802.json` 里的
+`test_suite.passed`（4638）、`proposals`（8/8）、`filed_clocks`（8 条，全部早于裁决 `23:17:48`）
+在 `gen_artifacts.py` 里都有断言把它钉在实测值上（该脚本会重读 `pytest_full.log` 的末行、
+重算 8 个 `proposal.json` 的 mtime 并与 `tl/decision.json` 逐条比对，任何一项不符就直接失败）。
