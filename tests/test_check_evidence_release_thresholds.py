@@ -85,3 +85,26 @@ def test_a_tree_without_the_documents_is_not_an_error(tmp_path):
     rep, counts = _scan(repo)
     assert rep == []
     assert counts == [0, 0, 0]
+
+
+def test_a_drift_is_hard_so_the_run_fails(tmp_path):
+    """A drift between the standard and the gate must be an ERROR, not advice.
+
+    MARKER: a103-level-folds-into-exit-code-170621
+
+    `main()` folds on the level and nothing else:
+    `hard = [f for f in rep if f["level"] == "ERROR"]`, then
+    `bad = [f for f in hard if ...not in known]`, then `return 1 if bad else 0`.
+    So asserting the level here *is* asserting the exit code, without paying
+    ~72 s for a full end-to-end scan: with an empty baseline an ERROR-level
+    A103 row lands in `bad` and main returns 1, and there is no path that
+    folds an ERROR row into WARNINGS.
+    """
+    drifted = TABLE.replace("| `T_b8` 比值 | \u2265 0.98 |", "| `T_b8` 比值 | \u2265 0.97 |")
+    rep, counts = _scan(_repo(tmp_path, table=drifted))
+    assert counts == [5, 5, 1]
+    assert [f["check"] for f in rep] == ["A103-release-threshold-drift"]
+    assert [f["level"] for f in rep] == ["ERROR"], (
+        "a threshold the standard states and the gate does not enforce must be "
+        "hard: at WARN the run still prints RESULT: PASS and exits 0"
+    )

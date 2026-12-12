@@ -10245,7 +10245,7 @@ def check_release_thresholds(rep, paths, relth_counts=None):
         if stated is None or enforced is None:
             relth_counts[2] += 1
             missing = A103_DOC if stated is None else A103_WRITER
-            add(rep, 'docs', 'WARN', 'A103-release-threshold-drift',
+            add(rep, 'docs', 'ERROR', 'A103-release-threshold-drift',
                 f'{missing} no longer states the {key} threshold {name} that the other side enforces; '
                 f'a threshold stated in one place and enforced in another cannot be checked by a reader '
                 f'of either', doc if stated is None else writer)
@@ -10254,7 +10254,7 @@ def check_release_thresholds(rep, paths, relth_counts=None):
         stated_value, stated_direction = stated
         if stated_direction != direction:
             relth_counts[2] += 1
-            add(rep, 'docs', 'WARN', 'A103-release-threshold-drift',
+            add(rep, 'docs', 'ERROR', 'A103-release-threshold-drift',
                 f'{A103_DOC} states {key} {stated_direction} {stated_value:g}, but {A103_WRITER} '
                 f'enforces {direction} {enforced:g} ({name}); the direction is what a reader takes from '
                 f'the table, and a release that satisfies this row would violate the gate it documents '
@@ -10263,7 +10263,7 @@ def check_release_thresholds(rep, paths, relth_counts=None):
         if abs(stated_value - enforced) <= 1e-9:
             continue
         relth_counts[2] += 1
-        add(rep, 'docs', 'WARN', 'A103-release-threshold-drift',
+        add(rep, 'docs', 'ERROR', 'A103-release-threshold-drift',
             f'{A103_DOC} states {key} = {stated_value:g}, but {A103_WRITER} enforces {enforced:g} '
             f'({name}); the document that defines what a release requires and the code that decides it '
             f'disagree, so one of them is wrong and neither re-reads the other', doc)
