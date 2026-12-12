@@ -36579,3 +36579,46 @@ lane7 的 79.43/65.58 是在"同一组 5 个张量重复 28 次"的代理里量�
     两个 run（920 s / 1157.20 s）的差别只在档案状态，被测代码都是同一个 `9f55ccc7`。
 - `check_evidence.py`：写 gates 目录后、账本行前预期 A6 的 1 ERROR；账本行后、发布前预期 13 ERROR
   （A22/A25-A32/A35/A37 + A44/A45）；发布后应为 `ERRORS: 0`，实测值写在本节末尾的补记里。
+
+### §7.363.L 发布后记（cycle 030321，2026-12-13 03:56，agent1）
+
+本轮已发布，**没有被接受**：唯一被批准的变量在提交前被自己的预筛证伪，零代码变更，所以账本行按
+`decision: rejected`、`kind: no_gate`、`perf_index` 写占位 1.0（与 015712/010304/001411 等同一口径），
+`b8_tok_s` 沿用 015712 发布行的 78.76（carried，本轮没有计时）。
+
+| 事实 | 实测值 |
+| --- | --- |
+| 账本行 | `benchmarks/ledger/030321.json`（第 **1193** 行） |
+| B1 | **无**——本轮零代码变更，分支相对 base `9f55ccc7` 的代码 diff 为空（施工在提交前已还原） |
+| 发布提交 | `e0812df2`（03:56，"cycle 030321 M2: publish row 1193 (lane7 panels refuted pre-commit, no gate)"） |
+| 全量套件 | `4814 passed, 1 xfailed, 1 warning in 1157.20s (0:19:17)`，`FULL_SUITE_EXIT=0`，跑在干净 `9f55ccc7` 树上（**第二遍**，第一遍的 8 条红见 §7.363.H） |
+| 发布后自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 503`、`RESULT: PASS`（`postpublish_check.log`） |
+| `check_release_state.py` | `ok: true`、`ledger_cycles 1193`、`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2285`、`problems []` |
+| `git rev-list --count main..prerelease` | **2285**（与工具一致；`main` 仍是 `882232ae`） |
+| 版本目录 | 仍是 `v011`（拒绝的行不冻结版本，11 个快照没有变化） |
+| `published` 块 | `final_head 9f55ccc7`、`final_tree d953c15f`（= `9f55ccc7^{tree}` 逐字相同；`run_tree_stamp()` 取发布时的 HEAD，M2 提交在其后，与 015712 的记法一致）、`refs_containing` 含 cycle 分支与 `prerelease` |
+
+**发布后的普查前进一格**：摘要行是
+`1193 row(s) read, 68 stating config, 64 stating provenance, 64 stating both, 4 config without provenance`
+——上一轮（015712）是 `1192 / 67 / 63 / 63 / 4`。差的那一格就是本轮：config +1、provenance +1、both +1，
+config-without-provenance **仍是 4**（A315 仍只打印那四条历史记录）。
+
+**发布后做过一次自纠，如实记**：发布后第一次跑 `check_evidence.py` 得到 `WARNINGS: 504`，多出来的一条是
+**A108-proposal-decision-binding**，说 `030321/proposals_decision.json` 把 lane7 记为批准提案、但
+`proposals.filed` 里没有它（我第一版把 `proposals.filed` 写成了计数 `8`，不是清单）。修法不是删字段，
+而是把裁决文件升级到档案里较新的那套 schema：顶层加 `filed`（8 个提案 id）与 `lane_count: 8`，
+`no_gate.json` 与 `proposals_decision.json` 的 `proposals` 都写成
+`{filed:[8 个 id], required:8, approved:<lane7 id>, approved_lane:"lane7", record:"benchmarks/results/gates/030321/proposals_decision.json"}`
+（与 235003/235006 同一形状）。这样 **A18**（裁决 vs 产物的 `filed`/`lane_count`/`record` 指针）、
+**A108**（approved ∈ filed 且 == 账本行 `proposal_id`）、**A220**（同一文件不得批一个它没交的提案）
+三条一起从"跳过"变成"命中且一致"，重跑 `prelease_publish.py --run-id 030321`（2.4s，只重生成派生产物）
+后回到 `WARNINGS: 503`。这一步发生在 M2 之前，所以 `e0812df2` 里就是最终形态；账本行本身不含
+`proposals` 字段（与 015712 的行逐键相同），不需要重记。
+
+**这一节与前几节的关系**：§7.363 是正节（候选被自己的验收步骤杀掉、三组复测、七份被拒提案的队列），
+本节只补发布后的数字。两处过程披露（裁决文件写过两次、全量套件第一遍因档案状态自伤）
+分别在 §7.363.D 与 §7.363.H，预登记副本在 `dsh_output/030321/tl/decision_preregistered.json`。
+
+下一轮队列第一顺位仍是 §7.363.G#1（lane3 的 A20 数值比较，25 分钟、日志逐字节相同的干净修复），
+第二顺位是 §7.363.G#2（lane1 的不可用 `threads` 拒收，40 分钟、拒收面 0/1192）；面板数这条线按
+§7.363.C 划掉——它在真实逐层形状上不是杠杆。
