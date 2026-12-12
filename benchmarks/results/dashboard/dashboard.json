@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-12T10:31:59+0800",
+ "generated_at": "2026-12-12T11:08:56+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "d04be351",
-  "head_subject": "merge: cycle 100024 -- preempt() detaches a preempted sequence before requeueing it"
+  "head_sha": "0b9af343",
+  "head_subject": "merge: cycle 103610 — refuse a checkpoint shard longer than the axis it fills"
  },
  "summary": {
-  "cycles": 1173,
+  "cycles": 1174,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14087,6 +14087,18 @@
    "n": 1173,
    "run_id": "100024",
    "created_at": "2026-12-12T10:30:24+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1174,
+   "run_id": "103610",
+   "created_at": "2026-12-12T11:05:50+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

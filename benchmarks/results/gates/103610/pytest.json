@@ -26,5 +26,13 @@
   ],
   "result": "51 passed in 0.53s（DOC_EXIT=0，doc_tests.log）",
   "when": "§7.344 追加并填完占位之后；填充后重跑一遍，两遍都追加在同一份日志里"
+ },
+ "published": {
+  "final_head": "0b9af343c0f4f1966719cf2a2036f95114f22030",
+  "final_tree": "7bce78dadbb0aa49363a732cda8e7b663b6d5909",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
  }
 }

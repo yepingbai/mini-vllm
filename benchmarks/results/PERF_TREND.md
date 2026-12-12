@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1173**
+- accepted / 总轮次：**11 / 1174**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1195,6 +1195,7 @@
 | 1171 | `083443` | 2026-12-12T09:12:45 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是冻结看板的 `generated_at` 取哪个钟——`--refresh-dashboards` 承诺只做模板修复，却把每个已冻结 vNNN/dashboard.html 的「生成于」改成当天（真实归档 11/11，同 bundle 的 README.md 仍写 manifest['snapshot_at'] 且标注内容不可回改）；现在钉到快照自己的钟，刷新一个模板已最新的 bundle 变成字节恒等；不构建任何可跑门禁的性能变量 |
 | 1172 | `091810` | 2026-12-12T09:52:09 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是冻结前置条件在哪一刻评估——三个拒绝点原来只写在 build_bundle 里，而 snapshot 的刷新循环与 bundle 发布排在它们之前，于是 `refusing to write; nothing was changed` 这句退出语在不可变证据已被改写之后才打印（真实归档副本：8/11 块看板被改写；--backfill 发布 v012 而 index 仍停在 count=11/latest=v011，A87 只算 WARN）；现在抽成 _freeze_preconditions 并在任何写盘前对全部 pending 预检（fail-closed，与 prelease_publish 先跑 0c–0f 同一套学说），成功路径字节不变；不构建任何可跑门禁的性能变量 |
 | 1173 | `100024` | 2026-12-12T10:30:24 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是 Scheduler.preempt() 是否先摘除再入队——修前它把被抢占的 sequence 放回 waiting 并释放 KV，却从不从 running 摘掉，于是同一序列被两个队列拥有：下一次 prefill 再 append 一份（running.count==2），一步解码写两个 token、两行 KV 而 postprocess 只按一个 zip 项清账，num_cached_tokens 永久落后；两行成员判断与 _requeue_unaccounted / abort 对齐；改动只落 mini_vllm/engine/scheduler.py 与一个新测试，preempt() 在门禁几何下调用 0 次（实测，含负控），不构建任何可跑门禁的性能变量 |
+| 1174 | `103610` | 2026-12-12T11:05:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是两个 narrow 分片加载器是否在 narrow 之前校验源轴等于未切分的整轴——修前 Tensor.narrow 夹住越界起点、只在窗口跑出末尾时才抛，偏长的 checkpoint 张量被静默截断成前 shard_size 片（CP 权重 [8,8]→[4,8] 保留第 0-3 行、CP bias [8]→[4]、RP 权重 [4,16]→[4,8] 保留第 0-7 列），加载成功而权重是错的；一个模块级 helper 与两处调用在 narrow 之前抛 ValueError，改动只落 mini_vllm/layers/linear.py 与一个新测试；该文件虽在计时文件集内，但被改的 weight_loader 只在 load_model 走一次（真实 0.6B 加载 112 次调用全部接受、生成 8 token 期间 0 次），不构建任何可跑门禁的性能变量 |
 
 ## 读图规则
 
