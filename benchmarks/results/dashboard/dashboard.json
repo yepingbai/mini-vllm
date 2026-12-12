@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-12T09:14:16+0800",
+ "generated_at": "2026-12-12T09:53:47+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "4ab3c5be",
-  "head_subject": "merge(cycle 083443): pin a frozen dashboard badge to the bundle clock"
+  "head_sha": "b8f8dcff",
+  "head_subject": "merge: cycle 091810 preflight freeze refusals (release-safety record)"
  },
  "summary": {
-  "cycles": 1171,
+  "cycles": 1172,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14063,6 +14063,18 @@
    "n": 1171,
    "run_id": "083443",
    "created_at": "2026-12-12T09:12:45+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1172,
+   "run_id": "091810",
+   "created_at": "2026-12-12T09:52:09+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
