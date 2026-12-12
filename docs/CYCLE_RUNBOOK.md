@@ -35074,3 +35074,36 @@ A64 从此报告「G3/G4 汇总行整行不存在」这件事故，而不是把�
 6. lane5 `top_ks=` 复数入口的判别性用例（把 `top_ks=` 真的传进 `Sampler.forward`）。
 7. lane7 `tests/test_kv_mirror_budget.py:301` 的恒定中项（改成 `20 * MiB < ROW_BYTES` 才有判别力）。
 8. `docs/CYCLE_RUNBOOK.md:59` 的 `cycle_guard.py:471` 陈旧引用（真默认值 `:485`）。
+
+### L. 发布结果（实测值，写在这里的都是跑出来的）
+
+| 检查 | 结果 |
+| --- | --- |
+| 发布前 `check_evidence --since 200748` | `RESULT: FAIL (13 new error(s))`、`ERRORS: 13 (0 baselined, 13 new); WARNINGS: 497`——13 条全是投影漂移（A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37/A44/A45），即「账本行已写、投影未重盖」的预期态（`prepublish_check.log`，`PREPUB_EXIT=1`） |
+| B1 `2299f13d`（`20:24:16`） | 3 files, +84/−17：`scripts/check_evidence.py` +41/−1、`tests/test_check_evidence_a64_summary_row.py` +37/−12、`tests/test_check_evidence_standard_thresholds.py` +6/−4 |
+| 全量 pytest | `4774 passed, 1 xfailed, 1 warning in 1157.09s (0:19:17)`、`FULL_SUITE_EXIT=0`（`full_suite.log`）；干净树上**只跑一遍**，起跑前 `git status --porcelain` 为空 |
+| M2 `prelease_publish.py --run-id 200748` | `RC=0`、`run 200748: #1185 rejected · perf_index 1.0000`、`cycles 1185 · accepted 11 · measured 1134 · 累计 2.837×`、`versions v011 (11 个快照)`、`elapsed 2.3s`（`publish_m2.log`）；重盖 9 个投影 + 新增账本行 + `gates/200748/` 5 个 JSON = 15 files, +664/−35（`351d369f`） |
+| 发布后 `check_evidence --since 200748` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 493`、**`RESULT: PASS`**（`postpublish_check.log`，`POSTPUB_EXIT=0`） |
+| 发布后 `prelease_publish --check` | `CHECK_EXIT=0`、`changed` 无（产物已是最新）、`versions v011 (11 个快照)`、`elapsed 2.5s`（`postpublish_publish_check.log`） |
+| B2 `9d22e4c6`（`20:49`） | §7.355 A–K：1 file, +112（`docs/CYCLE_RUNBOOK.md`） |
+| M1 `git merge --no-ff` 进 `prerelease` | `2e0f310f`（`20:50:53`），19 files changed, +860/−52 |
+| push | `git push origin prerelease bench-dev-improved-200748-agent1`：`68328161..2e0f310f prerelease -> prerelease`、`351d369f..9d22e4c6 bench-dev-improved-200748-agent1`（`push_m1.log`，`PUSH_EXIT=0`；**无 force**） |
+| push 后 `check_release_state.py` | `ok true`、`problems []`、`ahead_of_main 2260`、`ledger_cycles 1185`、`accepted 11`、`versions 11`、`cumulative 2.8371683108159402`（`release_state_post_push.log`，`STATE_EXIT=0`） |
+| 读文档的用例（§7.355 A–K 定稿后） | 6 个文件一次调用 `51 passed in 0.95s`（`DOC_EXIT=0`，`doc_tests.log`） |
+
+`WARNINGS` 从 497（发布前）降到 493（发布后）不是「本轮修掉了一批警告」：下降项是投影类弱提示
+（新行进了账本、投影重盖后不再成立），本轮**没有**改任何一条检查规则——B1 的 numstat 只有 A64 那一处新增规则
+与两个测试文件的断言。`--since` 只决定「哪些目录参与判定」，`WARNINGS` 绝对值因此不能跨轮比较；
+能跨轮比较的是同一轮发布前后的差与 arm 直方图本身。
+
+`ahead_of_main` 的实测口径：base `68328161` 是 2256，加 B1 `2299f13d`、M2 `351d369f`、B2 `9d22e4c6`、
+M1 `2e0f310f` 四个提交 = **2260**（`git rev-list --count main..prerelease` 也是 2260），M3 再 +1 ⇒ 下一轮 base **2261**。
+`main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`；推的是 `prerelease` 与
+`bench-dev-improved-200748-agent1`，两端在 push 后是同一个树：`git diff prerelease bench-dev-improved-200748-agent1` 为空（实测差异 0 文件），
+`prerelease` 是 `2e0f310f`、cycle 分支是 `9d22e4c6`，后者只多一个被 merge 收进来的历史形状。
+
+本节的一条口径更正（下次别踩）：`prelease_publish` 必须在**账本行已存在**的树上跑，而账本行又要求
+`gates/<id>/pytest.json` 先落盘，所以本轮的顺序是「全量 → 写 `gates/` 5 个 JSON → `record_ledger` → `publish`」，
+`publish` 与 `merge` 都发生在 cycle 分支上、`prerelease` 只做 `merge --no-ff` 接收；这与上一轮
+「先 merge 再 publish」的顺序不同但等价——差别只在于 `--check` 在 merge 之后跑，所以它验证的正是
+`prerelease` 上的那一份。
