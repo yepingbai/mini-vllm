@@ -33563,3 +33563,188 @@ M3 这一个文档提交再 +1，所以**下一轮的 base 是 2226**（下一�
 `tests/test_check_evidence_specialist_roster.py`），pytest 报 `file or directory not found`、0 tests
 ran；改正文件名后同一命令 `51 passed`。那次退出码 4 是命令行手误、不是用例失败，但它照样留在日志里，
 没有重写。
+
+## §7.349 cycle 143901（2026-12-12 14:39:01，agent1）
+
+### A. 一句话
+
+`scripts/prelease_publish.py` 的 `main()` 在 **step 5** 才求值 `ledger_history_violations()`，而那时 **0g**
+已经把 `published{final_head,contract}` 盖进了 `benchmarks/results/gates/<run>/pytest.json`，`version_snapshot
+--latest` 已经冻结了不可回的 `vNNN`，注册表/趋势/看板三组渲染也已经落盘——七处写盘之后才打印
+「refusing to publish」并 `RC=1`。一次被工具自己判定为「拒绝发布」的运行，因此**已经为这次拒绝生产了证据**，
+而且那个版本号无法归还。本轮把求值点搬到新的 **0h**（`0g` 之前、`0f` 之后），让「只追加账本被改写」这条
+拒绝在所有写盘之前生效：**+56/−14，两个文件，计时路径零改动**。与上一轮（§7.348）最本质的不同是——
+上一轮修的是「永远不会红的断言」，只能靠变异体证明；本轮修的是一个**今天就能红**的缺陷，RED 是真的
+pytest 失败（`2 failed, 4 passed`），其中一条失败直接打印出 `stamped == ['150004']`。
+
+### B. 提案阶段（8 条只读车道，全部在裁决之前落盘）
+
+| 车道 | 角色 | 提案 id | 结论 |
+| --- | --- | --- | --- |
+| lane1 | 调度/批处理 | `143901-lane1-bounded-prefill-streak-needs-rebase-two-mode-gate` | DEFER（deferred 补丁已不可应用；需两种 prefix-cache 模式各跑一次门禁） |
+| lane2 | Attention/KV | `143901-lane2-block-table-clamp-write-through` | DEFER（潜伏：两个生产者的 block table 都是 int32） |
+| lane3 | Linear/量化禁区 | `143901-lane3-rotary-fp32-table-needs-dtype-round` | DEFER（fp32 表在门禁位置只差 3.435e-05，需专门 dtype 轮） |
+| lane4 | 内存分配 | `143901-lane4-kvcache-0-sentinel-doc` | DEFER（`0`/`-1` 别名与假注释为真，但仍需权重+KV 预算作第二变量） |
+| lane5 | Tokenizer/采样 | `143901-lane5-sampler-vocab-hole-default-path` | DEFER（默认路径实测漏词表洞 200/200，修法要 3 个文件） |
+| lane6 | 基准方法学 | `143901-lane6-bench-gate-sha-provenance` | DEFER（加键后仍零判别力：无任何 `.py` 读该名字） |
+| lane7 | 正确性/测试 | `143901-lane7-dead-empty-report-placeholder-assert` | DEFER（真死断言，但连续第三轮 tests-only 不划算） |
+| lane8 | 发布工程 | `143901-lane8-ledger-refusal-before-first-write` | **APPROVED** |
+
+提案文件的 mtime 是 `14:43:09`–`14:48:21`，裁决文件 `tl/decision.json` 是 `14:54:16`，B1 是 `14:57`：
+**提案 → 裁决 → 施工**的顺序可以从文件时钟复核，`tl/proposal_mtimes.json` 另存了 8 份提案的 sha256。8 份
+都不是空提案；最终 **1 APPROVE / 7 DEFER / 0 REJECT / 0 DROP**。
+
+### C. TL 裁决（`tl/decision.json`，14:54:16 落盘，早于 B1）
+
+批准 `lane8`，理由归纳成三条：
+
+1. **它是唯一一条「不落地」的原因是结构性的、而不是证据不足的**。§7.348 的 K.1 把它排到下一轮第一顺位，
+   但同时写明「它改的正是本赛季每轮都要用的发布器」——那条理由对**每一轮**都成立，所以「等一个不用发布器的
+   轮次」等于永远等。真正该看的不是「要不要改正在用的工具」，而是**改错的方向朝哪边**。
+2. **失败方向严格更安全**（TL 在裁决前逐行读过）：谓词是 `git diff --name-only --diff-filter=MDR -- benchmarks/ledger`
+   的 worktree+index 两次读（`scripts/prelease_publish.py:140-160`），七个写手没有一处碰
+   `benchmarks/ledger`（0g → `gates/<run>/pytest.json`；step 1 → `versions/`；step 2 → 2 个注册表文件；
+   step 3 → 趋势图；step 4a/4b/4c → 看板 6 个文件）。所以**搬动不可能改变答案**；而搬动之后，这个块自身的
+   任何 bug 都表现为「`RC!=0` 且零写盘」，比现状「`RC=1` 且七处写盘已完成、`published` 块已盖章」严格更优。
+3. **成功路径本轮会被真实验证，拒绝路径的唯一可能见证者就是单测**。要真实见证拒绝路径，必须先真的改写一条
+   tracked 账本行，而账本是只追加、不可回退的——那本身就是本轮禁止的动作。所以等待「能被真门禁见证」是
+   自相矛盾的；能被见证的一半（成功路径）本轮自己发布时正好走一遍，不能被见证的一半必须靠测试钉住，而
+   这个模块已经有正确的骨架（`tests/test_prelease_refusal_before_commit.py:45-99` 用 stub 的 git 驱动真 `main()`）。
+
+TL 自己测的containment：`tests/test_prelease_*.py` 全族（16 个模块）在干净 base `1c51b895` 上是
+`152 passed in 29.35s`；直接受影响的两个模块是 `21 passed in 1.98s`。
+
+其余 7 条 DEFER 各有一条硬理由：**lane7** 是真死断言（`assert "暂无" in report or "未采集" in report or report`，
+因为 `benchmarks/make_report.py:578` 永远加标题，报告 1990 字符非空），但上一轮刚做过一轮死断言，连续第三轮
+tests-only 会把队列里唯一一条**有失败模式**的发布器缺陷继续往后推；**lane1** 的 deferred 补丁
+`.orchestrator/deferred/110939/pfs-110939-bounded-prefill-streak.patch` 今天 `git apply --check` 已经失败
+（`scheduler.py:65`，基 blob `36ec2de` vs 今天 `f8c1d1c`，+39 行），且门禁 `scripts/run_gate.py:475` 硬编码
+`--no-prefix-cache`，两种模式要跑两遍（每遍 207–224 s 墙钟）；**lane3** fp32 cos/sin 表在门禁实际位置
+（≤527）只差 `3.435e-05`，是门限一半 `2.19e-3` 的 1/64，需要专门 dtype 轮；**lane5** 是真的会漏
+（`Sampler` 全宽 151936、无 `__init__`，贪心返回 151800，默认参数 200/200 与 258/2000 次抽到洞内 id），
+但修法要动 `sampler.py` + `model_runner.py:119` + `llm_engine.py:56` 三个文件，是第二个变量；**lane6**
+的 census 更正很重要（见 J），但加一个没人读的键仍然是零判别力；**lane4** 的假注释为真，但它的真修法是
+预算上界；**lane2** 的两个生产者都发 int32，今天咬不到人。
+
+### D. 施工与验证
+
+**D1. 改动**（B1 `275e049a52ee23f2961017c319131061045b6a88`，`14:57`，`2 files changed, 56 insertions(+), 14 deletions(-)`）：
+
+- `scripts/prelease_publish.py`（+21/−12）：删掉 step 5 的三行求值/打印块；在 `0f` 的 archive 报告之后、
+  `0g` 之前插入 **0h**（求值 + `! ledger 行被改写` 三行 + `ledger history: N tracked row(s) ...` +
+  `return 1`）；尾部 `if stale or blocked or ledger_history: return 1` 收窄为 `if stale or blocked: return 1`。
+  拒绝文案逐字保留，退出码不变；唯一可见差异是**同时**存在 stale 与账本违规时打印顺序（账本先），
+  已在测试与本节如实写明。
+- `tests/test_prelease_refusal_before_commit.py`（+35/−2）：新增
+  `test_ledger_violation_refuses_before_the_first_artifact_write`（用 `stamp_run_tree` 作第一个写手的证人：
+  被拒绝的运行**不得**盖 0g 章），并把 `test_refusal_block_is_above_the_commit_block` 重锚成两条：
+  求值点 < `stamp_run_tree(args.run_id)`、拒绝块 < `if args.commit:`。
+
+**D2. RED 是真的红**：先只改测试（脚本未动）跑同一模块 → `2 failed, 4 passed in 1.15s`
+（`dsh_output/143901/red.log`，末行 `RED_EXIT=1`）。两条失败正是新加的守卫：
+`AssertionError: refused run already stamped the gate record: ['150004'] -- the ledger check is downstream of the
+first write again`（**这就是缺陷本身**：被拒绝的那次真的盖章了），以及
+`the append-only ledger check is below 0g's stamp again`（源码顺序 pin）。这里不需要变异体：缺陷今天活着。
+
+**D3. GREEN 与相邻回归**：改脚本后同一模块 `6 passed in 1.01s`（`green.log`，`GREEN_EXIT=0`）；
+`tests/test_prelease_*.py` 全族 `153 passed in 27.53s`（`prelease_family.log`，`FAMILY_EXIT=0`），
+基线 152 + 新增 1 条，条数对得上。
+
+**D4. 这次改动不是什么**（必须写清）：
+
+- **不是放宽或收紧任何门槛**：`stale`/`blocked` 的判定与退出码一字未动，`--check` 语义未动。
+- **不是新增一条检查**：谓词、文案、退出码都是既有的，只是**求值位置**提前；没有新增 arm、没有新增产物。
+- **不动一个字节的计时路径**：`benchmarks/bench_gate.py`、`mini_vllm/**`、`scripts/run_gate.py` 逐字节未动
+  （`git diff --name-only` 只有上面两个文件），`bench_gate.py` 的 sha256 仍是
+  `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`。
+- **不改写任何历史账本行**：本轮发的是**新增**行，因此不会触发 0h 的拒绝（见 §L 的实测 `RC=0`）。
+
+**D5. 时间路径自证**：`scripts/` 不在 `timed_path_files` 的五个路径里；`git show --numstat` 只有
+`scripts/prelease_publish.py` 与 `tests/test_prelease_refusal_before_commit.py`；生成器里断言过没有路径以
+`mini_vllm/`、`benchmarks/` 开头。本轮不跑引擎探针：改的是发布器的控制流，一次推理走不到它。
+
+**D6. 文档测试（6 个读本文件的用例，一次调用）**：``51 passed``、`DOC_EXIT=0`
+（`dsh_output/143901/doc_tests.log`）。本节定稿后**再跑一遍**追加在同一份日志里，计数必须一致（基线 51）。
+
+**D7. 全量套件**：干净 B1 树（`275e049a`）→ ``4758 passed, 1 xfailed, 1 warning in 1148.57s (0:19:08)``，末行 `FULL_SUITE_EXIT=0`
+（`dsh_output/143901/full_suite.log`，`env -u MINI_VLLM_PREFILL_THREADS`、不传 `--timeout`、不接管道）。
+
+### E. 台账
+
+`benchmarks/results/gates/143901/no_gate.json`：`decision rejected`、`passed false`、`perf_index 1.0`、
+`rounds 0`、`metrics/baseline/candidate null`、`accuracy.passed null`（未跑 12 条 golden）、
+`main_touched false`、B8 `78.76`（复述 v011 的 `78.7643590802359`，不是本轮实测）。
+
+`timed_path_untouched` 写 `true`，`timed_path_intersection` 为空数组，理由见 D5（`git diff --name-only`
+可复核）。
+
+### F. 变量与「为什么没有门禁」
+
+唯一变量：**「只追加账本被改写」这条拒绝，是在写盘之前还是之后裁决**。它不改变任何一次 forward、不改变
+任何发布出来的数字，16 条性能车道已全部关闭，所以 `perf_index 1.0` 是**占位**而非实测，`b8_tok_s 78.76`
+是从 v011 复述的基准值。跑一次门禁只会拿到 0.97–1.03 的噪声——把它写成「本轮性能」才是撒谎。
+
+### G. 与 base 的 diff
+
+`git diff --numstat 1c51b895..275e049a` = `21 12 scripts/prelease_publish.py` + `35 2 tests/test_prelease_refusal_before_commit.py`
+（共 `+56/−14`，2 个文件）。未动 `benchmarks/golden/`、`scripts/run_gate.py`、`benchmarks/bench_gate.py`、
+`mini_vllm/`、`benchmarks/results/`、`docs/RELEASE_STANDARD.md`，未改任何阈值、线程数或负载。
+
+### H. 发布链
+
+B1（`275e049a`）→ 干净树上全量套件 → 本节 A–K 与 6 个文档测试 → `gen_artifacts.py` 只在
+`dsh_output/143901/gate_staged/` 里生成产物 → 全量跑完后才 `cp -n` 进 `benchmarks/results/gates/143901/`
+→ `make_ledger_row.py` → 发布前 `check_evidence --since 143901`（预期 FAIL，投影漂移）→ B2 → M1
+`git merge --no-ff` 进 `prerelease` → **M2 会真的走一遍本轮改过的成功路径**（这也是 D2 之外唯一能真实见证
+0h 的方式）→ M3 §L → push 两个 ref → 发布后三条检查。
+
+```bash
+python scripts/prelease_publish.py --check --run-id 143901   # 先 dry verify，RC 必须 0
+python scripts/check_evidence.py --since 143901
+python scripts/prelease_publish.py --run-id 143901
+python scripts/check_release_state.py
+```
+
+### I. 与 `main` 的距离
+
+`main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）。本轮 base
+`1c51b895` 的 `ahead_of_main` 是 **2226**；B1 之后 **2227**；M2 时 **2230**（base + B1/B2/M1/M2），
+M3 再 +1 → 下一轮的 base 是 **2231**（§L 记实测值）。
+
+### J. 本轮修正/证伪的队列条目
+
+- **修好了**：队列项 1「`prelease_publish.py` 发布原子性」——上一轮（§7.348 K.1）明确列为下一轮第一顺位，
+  本轮落地：0h 前置于 0g，RED 是真的红（`2 failed`，`stamped == ['150004']`），修后 `6 passed`、全族
+  `153 passed`。从队列移出。
+- **更正前提（lane6）**：上一轮记的「`bench_gate.py` 只有两个历史内容、且都等于 HEAD」是**假**——两个提交
+  是两个不同 blob（`662ccd3e…` @HEAD/b2533b00 vs `396f0d1d…` @0594af4a，106+/46−）。摘要在全历史上**可
+  区分**，今天零判别力纯粹因为**无读者**（A73 只读 `provenance.gate_script_sha256`）。这反而提高了「将来把
+  A73 指向它」的价值。另：provenance 字面量今天在 `run_gate.py:725-737`（8 键）；69 份 comparison 中 60 份
+  有 provenance（48 份 6 键 + 12 份 8 键）；159 份 proof 中 38 份有 `timed_path_check`，其中 **37** 份带
+  `bench_gate_sha256` 且取值唯一。
+- **更正前提（lane3）**：`docs/SCHEDULED_CYCLE_PROMPT.md:137` 的锚点 `linear.py:58` 已陈旧，真实 1–8 行门禁
+  在 `linear.py:99`；`tests/test_linear_layout.py` 是 14 个 test item / 14 条断言。
+- **更正前提（lane8）**：队列里写的「8 个产物」是**顶层命名产物**的口径；按代码，写盘锚点是 7 处、落到约
+  17 个文件（0g 1 + step1 7 + step2 2 + step3 3 + step4a 2 + step4b 1 + step4c 3）。本轮按实测重列。
+- **新增**：lane7 的 `tests/test_make_report.py:373` 恒真断言（` or report`）作为**下一个 tests-only 槽位**，
+  连同 `tests/test_sampling_params_finite.py:199` 的 `len(...) >= 0`。
+- **维持**：A103 从 `WARN` 升到 `ERROR` 仍是独立一项；A64（`check_evidence.py:6416-6421`）的静默跳过仍是
+  「同一类失明的第二处」。
+
+### K. 带进下一轮的队列
+
+1. lane7 `tests/test_make_report.py:373` 去掉 ` or report`（armed 谓词已核：空报告 True、3323 字符报告 False）
+   + `tests/test_sampling_params_finite.py:199` 的 `len(...) >= 0`（**下一个 tests-only 槽位**）。
+2. lane4 `mini_vllm/config.py:94-95` 的假注释（`0 = 按 max_model_len 精确分配`，真实语义是 `<= 0` 与 `-1` 同义，
+   见 `model_runner.py:233`）+ `tests/test_engine_e2e.py:405-406`，以及按「权重 + KV 总预算」设上界
+   （`config.py:102` / `model_runner.py:261-268`）；几何上限已证伪，不要再提。
+3. lane3 `layers/rotary_embedding.py:32-36` fp32 → fp64 cos/sin 表（需专门 dtype 轮 + 门禁），顺带修
+   `docs/SCHEDULED_CYCLE_PROMPT.md:137` 的陈旧锚点。
+4. lane1 `Scheduler` 连续 prefill-only 上界：先 rebase `.orchestrator/deferred/110939/…patch`，并把
+   `scripts/run_gate.py:475` 的 `--no-prefix-cache` 参数化，才能在两种模式下各跑一次门禁。
+5. lane5 采样器词表洞的默认路径上界（3 个文件：`sampler.py`、`model_runner.py:119`、`llm_engine.py:56`）；
+   不要再提 `vocab_limit=None`（构造上惰性）。
+6. lane6 `run_gate.py:725-737` 增记 `bench_gate_sha256`，**但必须与「把 A73 指向它」同一个变量**，否则仍是
+   零判别力；`benchmarks/bench_gate.py` 一字节不动。
+7. lane2 `attention.py:343` int64 block table 的 `clamp_` 写穿（潜伏，等该文件下次被编辑时顺手做）。
+8. `check_evidence.py` A103 `WARN→ERROR`；A64 静默跳过失明（`:6416-6421`）；A73 维持 WARN。
