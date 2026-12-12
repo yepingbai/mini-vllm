@@ -411,6 +411,43 @@ def load_comparison(path):
     return payload
 
 
+# Why a config-bearing row may legitimately have no provenance.  ``run_gate``
+# always writes one (:725), so the only comparisons that state a config and no
+# provenance are the hand-authored ``no_gate`` records the runbook tells the
+# operator to write, and not one of them can copy an argv from anywhere.
+UNAVAILABLE_PROVENANCE_WHY = (
+    "comparison carries config but no provenance object; no gate invocation "
+    "was recorded to copy argv/script digest from")
+
+
+def _ledger_provenance(comparison: dict):
+    """The provenance value the entry should freeze.
+
+    ``config`` (:501) and ``provenance`` (:502) are copied independently, and
+    every ``no_gate`` comparison states a config and nothing else, so the row
+    used to freeze ``provenance: null`` beside a fully stated config: it names
+    the machine and stays silent about where the numbers came from, which is
+    exactly what A315-config-without-provenance has to accuse.
+
+    The absence is knowable at write time, so it is *stated*: a config-bearing
+    comparison with no provenance records ``{"kind": "unavailable", "why":
+    ...}`` instead of an unstated null, and a reader can tell "no gate ran"
+    from "the field was dropped".  Nothing is invented -- the marker holds no
+    fact the archive does not already have.
+
+    Two shapes are returned untouched: a comparison that already states a
+    provenance value (including a wrong-typed one -- replacing junk with the
+    marker would hide the defect), and a comparison with no config at all,
+    which keeps the ``None`` it had.
+    """
+    provenance = comparison.get("provenance")
+    if provenance is not None:
+        return provenance
+    if not isinstance(comparison.get("config"), dict):
+        return provenance
+    return {"kind": "unavailable", "why": UNAVAILABLE_PROVENANCE_WHY}
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--comparison", required=True)
@@ -499,7 +536,7 @@ def main() -> None:
         # only in the free-form reason prose).
         "kind": comparison.get("kind"),
         "config": comparison.get("config"),
-        "provenance": comparison.get("provenance"),
+        "provenance": _ledger_provenance(comparison),
         "rounds": comparison.get("rounds"),
         "model": {"path": comparison.get("model"), "sha256": comparison.get("model_sha256")},
         "gate_artifact": str(args.comparison),
