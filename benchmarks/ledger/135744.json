@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "135744",
+ "created_at": "2026-12-12T14:32:07+0800",
+ "branch": "bench-dev-improved-135744-agent1",
+ "proposal_id": "lane7",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:lane7",
+ "tl_signoff": "SIGNED:135744",
+ "decision": "rejected",
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是 tests/test_live_dashboard.py::test_prefill_direction_is_documented 这条守卫能不能失败。修前它是 assert \"lower_is_better\" not in html or True——带字面量 True 的 BooleanOp，恒真，于是整个测试退化成上一行的 assert \"prefill_512\" in html，对「页面必须声明 ratio 已按方向归一」零约束；而它是全仓库唯一的守卫（git grep -n \"or True\" -- \"*.py\" 只此一处）。删掉那句话、把它说反、或把 metrics.csv 的原始方向词泄进表头，整套套件照样全绿。修法是三条真谓词（正文含 'ratio 已按方向归一' 片段、整页不含 lower_is_better、CASES 里 prefill_512 仍是 better:'low'）加一个 _page_body() 把 #seed JSON 剥掉；+35/-2，只有那一个文件。mini_vllm/、scripts/、benchmarks/ 逐字节未动（git show --numstat 只有那一个文件，且断言过没有任何路径以这三个前缀开头），tests/ 从来不在门禁计时 tuple 里，benchmarks/bench_gate.py 的 sha256 仍是 662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523，不构建任何可跑门禁的性能变量；改的是一条断言，不碰 logits/tokenizer/KV cache，一次推理根本走不到它，因此本轮不起门禁、perf_index 写占位的 1.0。RED 的形态是变异体逃逸而不是红 pytest：修前那棵树不可能有红的 pytest，那条断言的毛病恰恰是永远不红；五个内存内变异体对修前表达式 5/5 全放过、对修后谓词 5/5 全抓住。",
+ "notes": "8/8 车道落盘（lane1 14:07:09 / lane2 14:01:50 / lane3 14:04:50 / lane4 14:04:33 / lane5 14:03:31 / lane6 14:01:58 / lane7 14:02:50 / lane8 14:04:27），裁决文件写在 2026-12-12T14:08:20+0800，B1 提交在 14:08:51——**提案 → 裁决 → 施工，顺序正确**：三个时钟都能从文件本身复核，台账按事实写 `proposals_written_after_b1: false` / `decision_precedes_b1: true`；全量套件 4757 passed, 1 xfailed, 1 warning in 1142.66s (0:19:02)（B1 83fd61b0，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS；读文档的 6 个文件在 §7.348 追加并填完占位后重跑：51 passed in 0.77s（DOC_EXIT=0，doc_tests.log））。本轮唯一变量：**`tests/test_live_dashboard.py::test_prefill_direction_is_documented` 这条守卫能不能失败**。修前它是 `assert \"lower_is_better\" not in html or True`——带字面量 `True` 的 BooleanOp，恒真，于是整个测试退化成上一行的 `assert \"prefill_512\" in html`，对「页面必须声明 ratio 已按方向归一」零约束；而它是全仓库唯一的守卫（`git grep -n \"or True\" -- \"*.py\"` 只此一处，B1 之后为空）。这句话本身是有主的：`benchmarks/make_live_dashboard.py:533` 写着「ratio 已按方向归一（>1 一律更快，prefill 亦然）」，并被生成进 `benchmarks/results/dashboard/live.html:477`；它同时是 `prefill_512`（ms，`better:'low'`）与两条 decode（tok/s，`better:'high'`）同表比较的唯一依据——对比面板据此决定 `av / bv` 还是 `bv / av`（`make_live_dashboard.py:606`）。修法是三条真谓词：正文（剥掉 `#seed` JSON 之后）必须含 `ratio 已按方向归一` 的**片段**（不钉整句，改写尾句不红、删掉或说反才红）、整页任何位置不得出现原始 `metrics.csv` 方向词 `lower_is_better`、`CASES` 里 `prefill_512` 必须仍是 `better:'low'`；另加 `_page_body()` 用 `re.sub` 去掉 `<script id=\"seed\" type=\"application/json\">…</script>`，让「只在数据里出现」不能冒充「页面对读者说过」。改动 **35 增 / 2 删**、1 个文件（只有 `tests/test_live_dashboard.py`），测试节点数前后都是 22（新增的 `_page_body` 是辅助函数，不是测试），B1 树上 `python -m pytest tests/test_live_dashboard.py -q` 是 22 passed，与修前同一条命令相同。**RED 的形态必须说清：修前那棵树不可能有红的 pytest**——那条断言恒真、页面今天又是对的，所以「先写一个失败的测试」在这里没有物理形式，它的毛病恰恰是永远不红。能红的证据只能是变异体会不会逃逸：`lane7_mutation_probe.py`（仓库外运行、只读仓库）导入真实生成器、用真实 `collect_seed()` 建出真页面，再对 `live._JS` 做五处**内存内**改动（不写仓库文件）——M1、M2、M3、M4、M5——（删句、说反、塞方向词进表头、只藏在 #seed JSON 里、把 prefill_512 翻成 higher-is-better）喂给修前的表达式是 5/5 全放过，喂给修后的三条谓词是 5/5 全抓住（`mutate.log` 的 `mutants=5 escaped_shipped=5 caught_replacement=5`、`MUTATION_EXIT=0`）。这一步是「能不能失败」的证明，不是「跑不跑得过」的证明。相邻回归（一次调用跑 `tests/test_dashboard.py` 与 `tests/test_live_dashboard.py`）46 passed（`REGRESS_EXIT=0`）：两个文件都读同一份已提交产物（`dashboard/index.html`、`dashboard/live.html`），只改测试断言不会动它们的输入。**这次改动不是什么，也要说清**：不是行为改变（页面一个字没改、`live.html` 没重新生成、生成器没动）；不是新增承诺（守的是早已写下并已生成的句子）；不放宽也不收紧任何门槛（`check_evidence.py` 不读这个页面、门禁不读这个页面、`docs/RELEASE_STANDARD.md` 零改动、阈值/golden/线程数/负载全部未动）；也不证明浏览器里怎么渲染（源码级契约测试，不跑 JavaScript，同文件其它源码级用例已把这条限制写进 docstring）。坠落半径是**静态可证**的，不是抄上一轮：本轮全部改动文件（authored ∪ publish 重生成共 18 个路径）与门禁计时 tuple（`benchmarks/bench_gate.py`、`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`）逐条前缀匹配，交集为空数组；`git show --numstat` 只有那一个文件，且断言过没有任何路径以 `mini_vllm/`、`scripts/`、`benchmarks/` 开头；`git grep -l test_live_dashboard mini_vllm/` 输出为空；`benchmarks/bench_gate.py` 的 sha256 仍是 662ccd3e…，`benchmarks/golden/`、`scripts/run_gate.py`、`docs/RELEASE_STANDARD.md` 本轮零改动。注意 `mini_vllm/engine/model_runner.py` **不在** tuple 里，`scripts/` 与 `tests/` 也从来不在——这不是「本轮运气好」，是 tuple 的写法决定的。改的是一条断言：不产生、不消费任何 logits，不碰 tokenizer、不碰 KV cache，一次推理根本走不到它，所以没有跑引擎探针（跑探针只会得到「当然没变」），`timed_path_proof.json` 把「为什么没跑」写清而不是把没跑的东西写成跑过。因此 `timed_path_untouched` 如实写 **true**、交集为空数组；`scripts/check_evidence.py` 的 A243（`check_no_gate_parity`，`:23079`）只检查 `timed_path_untouched is True` 的行，本行因此**被它覆盖**，它要求的 `perf_index == 1.0` 与空交集都成立。本轮 TL 亲验、不是自报的数字：`or True` 全仓唯一且 B1 后为空、那句话确实在 `make_live_dashboard.py:533` 且已写进 `live.html:477`、`CASES` 里 `prefill_512` 确实是 `better:'low'`、三条待加谓词在真实 `build_html(collect_seed())` 上确实成立、五个变异体确实 5/5 逃逸与 5/5 被抓（`mutate.log`，TL 自己跑的脚本）。worker 自报、本轮只抽查未重跑的数字：lane1 的 28 步 prefill-only 饥饿复现、lane3 的 3.202483e-03 表误差与 9.433e-04 相对误差、lane4 的 `RuntimeError` 堆栈、lane5 的 +7.2/+10.8 µs 与 3.03/3.24 µs 视图成本、lane8 的 `RC=1` 与 2 passed 修法探针。它们只用于「是否值得开工」的判断，没有一条进台账数字。为什么只批这一条：本轮是**没有性能变量**的轮次，能安全落地的只有「不可能改变任何运行行为」的改动。7 条 DEFER 里，lane8（发布原子性：写 8 个产物后才发现 ledger 被改动并 RC=1，且被拒绝的那次仍留下 published 块）是行为缺陷里最强的一条，但它改的正是本轮发布要用的 `scripts/prelease_publish.py`——用同一个脚本发这一轮的版、同时改它的写盘顺序，是没必要的风险，已列下一轮队列首位；lane1（`Scheduler` 连续 prefill-only 上界，实测 28 步饥饿）形状最像性能变量，但改的是准入策略，提案自己就要求门禁在两种 prefix-cache 模式下重跑；lane3（`layers/rotary_embedding.py:32-33` 的 fp32 cos/sin 表）落在计时 tuple 里，需要专门的 dtype 轮；lane6（`bench_gate_sha256` 进 `comparison.provenance`）作者自己承认今天**零判别力**（`bench_gate.py` 历史上只有两个内容且都等于 HEAD），价值是前瞻性，输给一条「现在是死的」守卫。**A103 仍然只是 WARN**：方向反转现在**可见**（多五条 `A103-release-threshold-drift`），但 `RESULT: PASS`、exit 0，**不拦发布**；`WARN`→`ERROR` 与 A64（`check_evidence.py:6416-6421` 把 `≥/≤` 硬编码在正则里、方向一反转 `compared` 从 5 变 0 就静默跳过）都在 `queue_carried` 里，本轮明确不做——任何「反转现在会让 release 失败」的说法都是错的。perf_index 1.0 是占位、不是实测；本轮没有测量任何时间，台账与本行都不含加速/变慢主张；`b8_tok_s 78.76` 是复述 v011 的基准值，`acc -/12` 是如实写法。`gates/135744/` 在全量套件跑完之后才落树（`tests/test_check_evidence*.py` 的真实归档用例会扫 `benchmarks/results/gates/`，半成品目录会被扫到并让整套变红）。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/135744/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

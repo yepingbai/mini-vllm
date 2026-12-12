@@ -185,10 +185,43 @@ def test_loader_handles_file_protocol(html):
     assert "内嵌" in html
 
 
+def _page_body(html: str) -> str:
+    """The page with the embedded ``#seed`` JSON stripped out.
+
+    A string that survives only inside the seed blob is *data*, not something
+    the page says to a reader, so it must not be able to witness a claim about
+    the visible copy.  Mutant M4 below exists to keep this true.
+    """
+    return re.sub(
+        r'<script id="seed" type="application/json">.*?</script>', "", html, flags=re.S
+    )
+
+
 def test_prefill_direction_is_documented(html):
-    # ratio is direction-normalised (>1 always faster); the page must say so.
+    """The page must *say* that ratios are direction-normalised, and say it right.
+
+    ``prefill_512`` is measured in ms (``better:'low'``) while the decode cases
+    are tok/s (``better:'high'``); the loader's compare panel relies on that
+    row to divide ``av / bv`` instead of ``bv / av``.  The contract is stated in
+    ``benchmarks/make_live_dashboard.py`` -- "ratio 已按方向归一（>1 一律更快,
+    prefill 亦然）" -- and this test pins three independent halves of it:
+
+    1. the sentence is in the visible body (deleting or inverting it fails);
+    2. the raw ``metrics.csv`` direction vocabulary never leaks into the page
+       (it would tell a reader to invert the ms column);
+    3. ``prefill_512`` is still classified ``better:'low'`` in the CASES table
+       that feeds both the header labels and the compare delta.
+
+    This is a source-level contract test: no JavaScript runs, so it proves the
+    page carries the promise and the classification, not that a browser renders
+    it -- the same limitation as the other source-level tests in this file.
+    """
+    body = _page_body(html)
     assert "prefill_512" in html
-    assert "lower_is_better" not in html or True
+    assert "ratio 已按方向归一" in body, "页面正文必须说明 ratio 已按方向归一"
+    assert "lower_is_better" not in html, "raw metrics.csv direction word leaked into the page"
+    row = re.search(r"\{key:'prefill_512'[^}]*better:'low'", body)
+    assert row is not None, "prefill_512 must stay better:'low' (ms: lower is faster)"
 
 
 def _row_click_handler(html: str) -> str:
