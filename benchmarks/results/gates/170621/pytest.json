@@ -1,10 +1,10 @@
 {
  "schema_version": 1,
  "cycle": "170621",
- "passed": 0,
+ "passed": 4762,
  "failed": 0,
  "skipped": 0,
- "xfailed": 0,
+ "xfailed": 1,
  "raw": "4762 passed, 1 xfailed, 1 warning in 1133.94s (0:18:53)",
  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/170621/full_suite.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一条命令的日志",
  "head": "96b130ec3bd5bdd9cabfeab6cc16d4c187fadf0d",
@@ -28,5 +28,5 @@
   "result": "51 passed in 2.81s（DOC_EXIT=0）",
   "note": "6 个文件一次调用；每次都是 6 个文件、51 passed 基线。条数与退出码记在 dsh_output/170621/doc_tests.log，本字段记最后一遍。"
  },
- "created_at": "2026-12-12T17:52:21+08:00"
+ "created_at": "2026-12-12T17:55:43+08:00"
 }
