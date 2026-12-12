@@ -13,6 +13,24 @@ def divide(numerator: int, denominator: int) -> int:
     return numerator // denominator
 
 
+def _require_full_shard(loaded_weight: torch.Tensor, tp_dim: int, full_size: int, what: str) -> None:
+    """Refuse a checkpoint shard whose source axis is not the full unsharded axis.
+
+    ``Tensor.narrow`` clamps an out-of-range *start* and only raises when the
+    window runs off the end, so a source tensor that is **too long** on the
+    sharded axis is silently truncated to its first ``shard_size`` entries: the
+    load succeeds and the model keeps weights from the wrong slice.  The too
+    short direction already raises, so only the upper bound is checked here.
+    """
+    actual = loaded_weight.size(tp_dim)
+    if actual != full_size:
+        raise ValueError(
+            f"{what}: checkpoint tensor has extent {actual} on axis {tp_dim}, but the "
+            f"full unsharded axis is {full_size}; refusing to narrow a mismatched shard "
+            f"(a longer source would be silently truncated, a shorter one already raises)"
+        )
+
+
 # Column panels used by the decode ``torch.bmm`` path.  Splitting the output
 # features into panels turns one small-M GEMM into C independent GEMMs that ride
 # the batch dimension of ``bmm``, so the intra-op pool parallelises them even
@@ -156,6 +174,10 @@ class ColumnParallelLinear(LinearBase):
     def weight_loader(self, param: nn.Parameter, loaded_weight: torch.Tensor) -> None:
         param_data = param.data
         shard_size = param_data.size(self.tp_dim)
+        _require_full_shard(
+            loaded_weight, self.tp_dim, shard_size * self.tp_size,
+            f"ColumnParallelLinear(tp_rank={self.tp_rank}/{self.tp_size})",
+        )
         start_idx = self.tp_rank * shard_size
         loaded_weight = loaded_weight.narrow(self.tp_dim, start_idx, shard_size)
         param_data.copy_(loaded_weight)
@@ -226,6 +248,10 @@ class RowParallelLinear(LinearBase):
             param_data.copy_(loaded_weight)
             return
         shard_size = param_data.size(self.tp_dim)
+        _require_full_shard(
+            loaded_weight, self.tp_dim, shard_size * self.tp_size,
+            f"RowParallelLinear(tp_rank={self.tp_rank}/{self.tp_size})",
+        )
         start_idx = self.tp_rank * shard_size
         loaded_weight = loaded_weight.narrow(self.tp_dim, start_idx, shard_size)
         param_data.copy_(loaded_weight)

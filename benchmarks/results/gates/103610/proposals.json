@@ -1,0 +1,111 @@
+{
+ "schema_version": 1,
+ "cycle": "103610",
+ "filed_lanes": [
+  "lane1",
+  "lane2",
+  "lane3",
+  "lane4",
+  "lane5",
+  "lane6",
+  "lane7",
+  "lane8"
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "103610-lane3-linear-shard-extent",
+ "record": "benchmarks/results/gates/103610/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/103610/lane*/proposal.json，时点取自各 proposal.json 的 mtime：它们在 10:38:28–10:39:51，裁决文件 2026-12-12T10:40:31，B1 在 10:43:35——**提案 → 裁决 → 施工，顺序正确**，上一轮的「提案落盘晚于 B1」没有重演。approved 恰好 1 条（lane3：两个 narrow 加载器在 narrow 之前校验源轴等于未切分的整轴）。worker 自报数字一律标注为自报；TL 亲验的结论写在 §7.344.D。",
+ "proposals": [
+  {
+   "id": "103610-lane1-sched-counter-audit",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "read-only audit of num_scheduled_tokens provenance across schedule()/postprocess()/_requeue_unaccounted()/abort(); no code change proposed",
+   "claim": "The carried-over candidate is NOT realizable: no sequence can enter a step with a stale num_scheduled_tokens, because both scheduled paths assign it unconditionally (scheduler.py:96 for every prefill admission, scheduler.py:118 for every decode head) before the sequence is appended to scheduled_seqs (2 assignment sites, 2 append sites), and postprocess() zeroes it on every accounted step (scheduler.py:204-205). The only sequence that can hold a non-zero counter across a step boundary is one whose step was dropped, and for those the running half is repaired by _requeue_unaccounted (scheduler.py:158-164) and the waiting half (a chunked-prefill head) is harmlessly overwritten on the next prefill pass. A 400-trial fuzz of Scheduler driving schedule/postprocess/dropped-step/abort found no other method that can leave a sequence in two queues, duplicate it in one queue, or over-account tokens.",
+   "declared_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/103610/lane1/proposal.json",
+   "filed_clock": "10:39:16"
+  },
+  {
+   "id": "103610-lane2-block-table-coverage-guard",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "One new private method ModelRunner.check_block_tables(seqs, is_prefill) (≈12 lines) plus one call site at run():745, immediately after the existing check_block_size_agrees() precedent. No other line changes; no change to prepare_*, to attention.py, or to any schedule/allocation logic.",
+   "claim": "ModelRunner.run() (mini_vllm/engine/model_runner.py:743) never verifies at step entry that each scheduled Sequence's block_table covers the token positions the step is about to write/read, yet the three consumers fail in three different ways: (a) decode with B>=2 is SILENT AND CROSS-REQUEST — prepare_decode (:549) pads every row to max_len with the -1 sentinel via prepare_block_tables (:467-470), and attention.py:343 does block_tables[:, :num_blocks].to(torch.long).clamp_(min=0), so a row that is one block short does not crash: its -1 padding is remapped to block 0 and the step attends to whichever sequence currently owns block 0, i.e. another request's KV, producing plausible but wrong tokens (an inter-request KV read, not merely garbage); (b) decode with B==1 (attention.py:287-302) is silent too — _gather_cached (:184-192) filters the -1s out, so the returned context is simply shorter than context_lens[0], SDPA has q_len=1 and no mask, and nothing raises; (c) prefill with a short table is loud but misattributed: :500/:504/:506 index seq.block_table[i] directly (IndexError naming a list index, not the invariant), while a wholly empty table is not even loud — :490 'if not seq.block_table: continue' drops that sequence's slots, so slot_mapping ends up shorter than input_ids and the failure surfaces layers later inside _store_kvcache_torch's index_copy_ (attention.py:70-76) as a source/destination row-count error. Only a fully empty table in decode raises today, and only by accident at :540 (seq.block_table[-1]). The invariant that is actually relied on but never stated is: len(seq.block_table) >= ceil(end/block_size) with end = len(seq) for decode and end = num_cached_tokens + num_scheduled_tokens for prefill, no sentinel inside [0, ceil(end/block_size)), and num_cached_tokens % block_size == 0. One guard at step entry turns all three into one loud RuntimeError that names the sequence, its table length and the required block count.",
+   "declared_timed_path": true,
+   "filed_at": "/data/home/lucasbai/dsh_output/103610/lane2/proposal.json",
+   "filed_clock": "10:38:47"
+  },
+  {
+   "id": "103610-lane3-linear-shard-extent",
+   "lane": "lane3",
+   "status": "approved",
+   "verdict": null,
+   "one_variable": "Add one extent assertion inside the two narrow loaders (a 3-line module-level helper `_require_full_shard(loaded_weight, tp_dim, expected, what)` called before each narrow at linear.py:160, :161-adjacent bias path, and :230): require `loaded_weight.size(tp_dim) == param_data.size(tp_dim) * self.tp_size` exactly. Nothing else changes - no offset, no chunked loader (Merged/QKV already raise via copy_ shape mismatch at tp=1), no loader.py, no tp plumbing.",
+   "claim": "The two narrow-based weight loaders in mini_vllm/layers/linear.py (ColumnParallelLinear.weight_loader:156-161, RowParallelLinear.weight_loader:223-231) never check the source extent they narrow: `loaded_weight.narrow(tp_dim, rank*shard_size, shard_size)` clamps silently, so a checkpoint tensor that is LONGER on the sharded axis than the model's full axis is accepted and truncated to the first `shard_size` slice. loader.py's _admit/_require_exact_shape cannot see this because it judges the (dst, src) pair *after* the loader already narrowed both sides, so the pair matches shape-for-shape. Verified today: 3 cases load with no error and wrong values (ColumnParallel weight [8,8] -> param [4,8] keeps rows 0-3, ColumnParallel bias [8] -> [4], RowParallel weight [4,16] -> [4,8] keeps cols 0-7), including end-to-end through load_model(). The source shorter than expected already raises (narrow out-of-range -> wrapped ValueError), so the missing half is the upper bound.",
+   "declared_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/103610/lane3/proposal.json",
+   "filed_clock": "10:39:30"
+  },
+  {
+   "id": "103610-lane4-free-twin-hash-handoff",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "the liveness predicate inside BlockManager._handoff_hash (ref_count > 0 -> token_ids still equal to the prefix being retired), so _retract_hash deletes an entry only when no block anywhere still holds that prefix",
+   "claim": "`_handoff_hash` only offers a prefix-hash entry to twins with `ref_count > 0`, so when the index owner is recycled by `_allocate_block` while every other twin is free-but-valid, `_retract_hash` deletes an entry that still describes resident KV: the freed twin keeps token_ids=[1,2,3,4] (and its KV bytes) yet an identical prompt gets can_allocate()==0 cached blocks instead of 1, charging a fresh block for a prefix that is physically resident. Under a tight pool this turns into spurious preemption / \"KV cache is too small\" refusals; the fix is to widen the liveness predicate to 'any block that still holds this exact prefix', preferring live twins.",
+   "declared_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/103610/lane4/proposal.json",
+   "filed_clock": "10:39:51"
+  },
+  {
+   "id": "103610-lane5-vocab-hole-mask",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Whether the sampler can draw a token id the tokenizer cannot name: mask logits[:, vocab_limit:] to -inf immediately before the Sampler call (vocab_limit = token_id_upper_bound(config.vocab_size, tokenizer), published once at engine construction the same way config.eos is at llm_engine.py:44), and correct the two comments that state the table as the support. Sampling math, top-k/top-p/temperature, repetition penalty, seeds, bans, the tokenizer, golden data, thresholds and every admission guard stay byte-identical; for a tokenizer whose len equals vocab_size (all tests, tiny model) vocab_limit == vocab_size and the mask is a no-op on an empty slice.",
+   "claim": "The sampler's support is the LM head's row count, not the tokenizer's named range. Qwen3-0.6B has vocab_size=151936 (config.py:155-156) but len(tokenizer)=151669, so ids 151669-151935 (267 columns) are drawable at T>0 and decode to '' (measured: 25 hole ids in 23040 draws at T=5, ~0.11% of draws). Config.token_id_upper_bound (config.py:163-178) already names this hole, but it is applied ONLY to the input direction - prompt ids (llm_engine.py:95-103), /v1/detokenize and stop_token_ids (api_server.py:81-87, 98-129). Nothing in the output direction is bounded: ModelRunner.run (model_runner.py:748-762) hands the full [B,151936] logits to Sampler.forward (sampler.py:109-146), and both exits - greedy argmax (sampler.py:146) and multinomial (sampler.py:203-204) - draw over all 151936 columns. The doc text that makes the false premise is api_server.py:99-105: it justifies rejecting out-of-vocabulary stop ids with 'the sampler draws only inside [0, vocab_size)', and config.py:163-178 fixes only the ids that ARRIVE; neither statement is false about the table but both present the table as the sampler's domain, which is exactly the conflation that lets the hole be drawn. Separately, sampler.py:126-128 ('banned ids (eos / stop) are removed BEFORE the greedy short-circuit so they cannot be drawn at all') describes only the min_tokens window, since prepare_bans (model_runner.py:632) skips every row when min_tokens=0 (the default, sampling_params.py:96) and returns (None, None): with the default params stop ids are NOT removed before the draw, they are drawn and then classified by Scheduler._finish_reason (scheduler.py:193-196), so stop-id 'rejection' is not what happens either. Fix: mask the hole once per step, before the sampler, with the same bound the input doors already use.",
+   "declared_timed_path": true,
+   "filed_at": "/data/home/lucasbai/dsh_output/103610/lane5/proposal.json",
+   "filed_clock": "10:39:15"
+  },
+  {
+   "id": "103610-lane6-a103-direction-binding",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "A103's binding contract only: make scripts/check_evidence.py compare the declared comparison direction as well as the number for each threshold row, and bind the two statements it does not read at all (the round-median consistency bar and --sentinel-max-cv). No change to any threshold VALUE, no change to run_gate.py behaviour, no change to what decides a gate.",
+   "claim": "The CV/consistency numbers already agree (A103 parses release standard CV=0.08 and run_gate --max-cv default=0.08, same units, doc '<=' vs code 'value > limit' = same direction), so the deferred 'A315' item is mis-numbered: no arm A315 exists (highest is A314 at scripts/check_evidence.py:18335, and docs/CYCLE_RUNBOOK.md:32432 itself says the A-series numbering must be re-derived). The real defect is one level down: A103 binds only the NUMERIC value of each threshold, not the invariant that makes it a threshold. (a) A103_ROW (scripts/check_evidence.py:10158) matches the direction glyph [>=<=] but captures only label+number, and the comparison at :10249 is abs(stated-enforced)<=1e-9, so a doc row can be flipped to the opposite comparison and the arm stays green. (b) The median round-direction rule the gate actually spends is a bare literal: scripts/run_gate.py:446 `elif median(values) <= 1.0:` uses the literal 1.0, not CONSISTENCY_THRESHOLD (declared at scripts/run_gate.py:45 and copied into comparison.json config at :637), and no arm reads either the literal or the doc's round-geomean row, because that row's comparison is '>' and A103_ROW only accepts >=/<=. So the number recorded as 'the consistency threshold this run was judged by' can differ from the number the predicate compares, and both A103 (doc<->source) and A71 (:7217-7218, source<->archive config) compare values only, never direction and never the spend site. Same class also leaves --sentinel-max-cv 0.20 (run_gate.py:127), which the standard states in prose at docs/RELEASE_STANDARD.md:238-239, outside A103_KEYS entirely.",
+   "declared_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/103610/lane6/proposal.json",
+   "filed_clock": "10:39:15"
+  },
+  {
+   "id": "103610-lane7-dashboard-tautology-guard",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Replace the tautological line 191 with assertions that actually read the contract sentence and its negation marker (seed JSON stripped), so the test fails when the generator's direction sentence is inverted.",
+   "claim": "tests/test_live_dashboard.py:191 is `assert \"lower_is_better\" not in html or True`; the literal `or True` makes the BoolOp unconditionally truthy, so test_prefill_direction_is_documented degenerates to its first line (`assert \"prefill_512\" in html`) and the page's ratio-direction contract (benchmarks/make_live_dashboard.py:533, \"ratio 已按方向归一（>1 一律更快，prefill 亦然）\") has no executable guard at all.",
+   "declared_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/103610/lane7/proposal.json",
+   "filed_clock": "10:38:28"
+  },
+  {
+   "id": "103610-lane8-vsnap-dashboard-atomic",
+   "lane": "lane8",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Replace the one in-place write_text at scripts/version_snapshot.py:729 with: read current bytes, `continue` when equal (zero writes on the common path -- the invariant test_version_snapshot_preflight.py:137 already asserts), else write through a local _atomic_write_text() helper that stages .{name}.{pid}.tmp in the same directory, flush+fsync, os.replace, best-effort dir fsync. Reuse the same helper at :670 for index.json. No new module, no change to build_bundle's staging+rename, no manifest/schema change, no bytes of any artifact change.",
+   "claim": "The queue item names scripts/atomic_io.py, which does not exist in this repo; the atomic-write helpers live in scripts/record_ledger.py and, for version bundles, scripts/version_snapshot.py itself. The real defect is there: the --refresh-dashboards loop (scripts/version_snapshot.py:729) does `(versions_dir/manifest['_dir']/'dashboard.html').write_text(html)` unconditionally, i.e. O_TRUNC on a file inside an already-published immutable vNNN whose sibling manifest.json (line 591 'files': list(BUNDLE_FILES), 621) already declares dashboard.html complete, while the catalogue writer at :670 sixty lines above *does* short-circuit on an unchanged payload. Because tests/test_version_snapshot_refresh_clock.py pins generated_at to manifest['snapshot_at'], a template-current refresh ends byte-identical (asserted by tests/test_version_snapshot_preflight.py:137), so the write is provably redundant -- its only remaining effect is a truncate window on a frozen artifact. Interleaving: (1) build_bundle publishes vNNN via os.rename at :623, so vNNN/dashboard.html is cited by a committed ledger row; (2) a later run takes the :729 write_text, which truncates the frozen file to 0 bytes before the (identical) payload lands; (3) a concurrent reader -- check_evidence.py A13 _a13_dashboard_drift (:1391-1432, 'dashboard.html is empty, so it renders nothing'), make_dashboard, or a human file:// open -- sees manifest.json claiming a complete bundle beside a 0-byte dashboard and reports tampering/drift on a bundle nobody modified. If the process dies inside that window (SIGKILL, ENOSPC/EDQUOT on a full results disk), the 0-byte file is permanent and policy-forbidden to repair, because a vNNN must never be rewritten: the repair is a manual rm -rf of a pushed evidence directory. Secondary, weaker interleaving: the same truncate-then-write at :670 for the derived versions/index.json can show a partial catalogue to a concurrent make_dashboard/prelease reader (self-heals from manifests, so lower severity).",
+   "declared_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/103610/lane8/proposal.json",
+   "filed_clock": "10:38:36"
+  }
+ ]
+}
