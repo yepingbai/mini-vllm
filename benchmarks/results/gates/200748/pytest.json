@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "cycle": "200748",
+  "passed": 4774,
+  "failed": 0,
+  "skipped": 0,
+  "xfailed": 1,
+  "raw": "4774 passed, 1 xfailed, 1 warning in 1157.09s (0:19:17)",
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/200748/full_suite.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一条命令的日志",
+  "head": "2299f13d0d2886cd425f3bac78479d6af2fa4e21",
+  "run_head": "2299f13d0d2886cd425f3bac78479d6af2fa4e21",
+  "note": "实测：`4774 passed, 1 xfailed, 1 warning in 1157.09s (0:19:17)`，`FULL_SUITE_EXIT=0`。跑在干净提交树上——B1 `2299f13d` 在 20:24:16 提交，全量随后起跑，起跑前 `git status --porcelain` 为空；`docs/CYCLE_RUNBOOK.md` 的 §7.355 与 `gates/200748/` 都是这一遍跑完之后才写的，所以这一遍不会踩到上一轮那种「gates 目录存在、账本行还没有」的真实档案不一致。不传 `--timeout`、不经管道（管道会把退出码变成 `tail` 的）、`env -u MINI_VLLM_PREFILL_THREADS` 让线程池走默认值。与上一轮（190205，4773 passed + 1 xfailed）相比 +1 条：本轮 `tests/test_check_evidence_a64_summary_row.py` 新增的 `test_deleted_rows_are_not_masked_by_the_decision_table`，没有删除或 skip 任何节点。本轮只跑了一遍全量，没有红遍、没有重跑。",
+  "flake": {
+    "runs_this_cycle": 1,
+    "result": "green",
+    "why_one_run": "只跑一遍是因为第一遍就绿，且这一遍之前仓库里没有任何本轮生成物（gates/200748/ 是跑完之后写的），不存在上一轮那种「自己提前写进仓库的 artifact 被真实档案用例抓住」的自伤路径；不是「重试到绿」。",
+    "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_run` 是仓库里的已知偶发项；本轮这一遍里它是绿的，没有单独重跑、也没有把它标成 skip。"
+  },
+  "doc_reading_tests": null,
+  "created_at": "2026-12-12T20:46:12+08:00",
+  "published": {
+    "final_head": "2299f13d0d2886cd425f3bac78479d6af2fa4e21",
+    "final_tree": "c821b71108fc257e46c322d507b1c30be2af1537",
+    "refs_containing": [
+      "refs/heads/bench-dev-improved-200748-agent1"
+    ],
+    "contract": "run-tree-sha/1"
+  }
+}
