@@ -36752,7 +36752,7 @@ lane1 与 lane3 争夺同一个值 `"8"` 的判定，**不能同轮落**——�
 | `check_release_state.py` | `ok: true`、`ledger_cycles 1194`、`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2288`、`problems []`（`postpublish_release_state.json`） |
 | `git rev-list --count main..prerelease` | **2288**，这是 **M2 发布时刻**的计数（`main` 仍是 `882232ae`）。三档可核：`main..cb735ddb` 2286、`main..6fde5356` 2287、`main..727e0b7d` 2288；M3 与 M3b 两个纯文档提交在其后，所以今天直接跑这条命令会多出两格（2290），差距全部是本节与它的两次引用更正 |
 | 版本目录 | 仍是 `v011`（11 个快照；`benchmarks/results/versions/` 里没有新目录） |
-| `published` 块 | `final_head 727e0b7d`、`final_tree 2e6ccc19`（= `727e0b7d^{tree}` 逐字相同；`run_tree_stamp()` 取发布时的 HEAD，M3 提交在其后，与 030321 的记法一致）、`refs_containing` 含 `refs/heads/bench-dev-improved-040355-agent1`、`refs/heads/prerelease`、`origin` 两条 |
+| `published` 块 | `final_head 6fde5356`、`final_tree 1bbf9498`（= `6fde5356^{tree}` 逐字相同；盖章记的是**套件跑的那棵树**，发布提交 `727e0b7d` 是它的子提交）、`refs_containing` 只有 `refs/heads/bench-dev-improved-040355-agent1`（盖章那一刻只有 cycle 分支；`prerelease` 与 `origin` 两条是推送之后才包含它，不在记录里）。**原件在 M3 里被手改成 `727e0b7d`/`2e6ccc19` 并加了一段解释，理由（「取发布时的 HEAD」）是错的；本次更正见 §7.365.D，记录已按 M2 提交字节还原** |
 | 提案绑定 | `proposal-decision-binding: 302 claim(s) ... 0 drift`、`sibling-decision: 3987 field(s) ... 0 disagreeing`、`gate-dir-copy-pairing: 5228 ... 0 with the two copies disagreeing`、`approval: 496 bindable ... 496 matched, 0 unbound` |
 
 **发布后的普查前进一格**：摘要行是

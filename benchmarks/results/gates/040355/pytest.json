@@ -19,15 +19,11 @@
  "doc_reading_tests_note": "这一栏沿用前几轮的写法留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮只往 `docs/CYCLE_RUNBOOK.md` 追加一节 §7.364，没有改任何被文档读取测试钉住的契约。",
  "created_at": "2026-12-13T04:45:00+0800",
  "published": {
-  "final_head": "727e0b7d793903e4c626e15312e3e02f06a52109",
-  "final_tree": "2e6ccc1901b63ef665fbad5373054ea7385c700a",
+  "final_head": "6fde53560e5b09fd5f088b3b1c2637304945348c",
+  "final_tree": "1bbf9498b2e9154bd4cd01278a0f25299dac5975",
   "refs_containing": [
-   "refs/heads/bench-dev-improved-040355-agent1",
-   "refs/heads/prerelease",
-   "refs/remotes/origin/bench-dev-improved-040355-agent1",
-   "refs/remotes/origin/prerelease"
+   "refs/heads/bench-dev-improved-040355-agent1"
   ],
-  "contract": "run-tree-sha/1",
-  "note": "`final_head` 是本轮 M2 发布提交 `727e0b7d`（`run_tree_stamp()` 取发布那一刻的 HEAD，本节 §7.364.L 的 M3 提交在其后，与 030321 的记法一致）；`final_tree` = `727e0b7d^{tree}`；`refs_containing` 是 `git for-each-ref --contains 727e0b7d` 的原样输出。"
+  "contract": "run-tree-sha/1"
  }
 }

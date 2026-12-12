@@ -122,3 +122,58 @@ def test_other_scripts_are_not_consulted(tmp_path):
     rep, counts = _scan(tmp_path, docs={"a.md": "`scripts/record_ledger.py --run-id x`\n"})
     assert counts == [1, 1, 1]
     assert "record_ledger.py" in rep[0]["msg"]
+
+
+def test_git_owned_span_is_not_this_scripts_claim(tmp_path):
+    body = "the diff `git diff --numstat a..b` touches `scripts/run_gate.py`\n"
+    rep, counts = _scan(tmp_path, docs={"CYCLE_RUNBOOK.md": body})
+    assert rep == []
+    assert counts == [1, 1, 0]
+
+
+def test_span_owner_beats_the_lines_first_mention(tmp_path):
+    rep, counts = _scan(tmp_path, scripts={
+        "record_ledger.py": 'parser.add_argument("--run-id")\n',
+        "check_evidence.py": 'parser.add_argument("--since")\n'},
+        docs={"CYCLE_RUNBOOK.md":
+              "`scripts/record_ledger.py` then `check_evidence --since 123456`\n"})
+    assert rep == []
+    assert counts == [1, 2, 0]
+
+
+def test_basename_parser_reference_after_the_flag_is_consulted(tmp_path):
+    rep, counts = _scan(tmp_path, scripts={
+        "prelease_publish.py": 'parser.add_argument("--run-id")\n',
+        "record_ledger.py": 'parser.add_argument("--decision")\n'},
+        docs={"a.md": "`--decision` choices (`record_ledger.py:326`) "
+                      "beside `scripts/prelease_publish.py`\n"})
+    assert rep == []
+    assert counts == [1, 2, 0]
+
+
+def test_valid_flag_in_a_neighbouring_span_is_still_checked(tmp_path):
+    body = "`python scripts/run_gate.py` (default `--roundz 4`)\n"
+    rep, counts = _scan(tmp_path, docs={"CYCLE_RUNBOOK.md": body})
+    assert counts == [1, 2, 1]
+    assert rep[0]["check"] == "A198-doc-cli-flag"
+    assert "--roundz" in rep[0]["msg"]
+
+
+def test_missing_script_branch_is_unchanged(tmp_path):
+    body = "`python scripts/nope.py --rounds 4` and `git diff --stat`\n"
+    rep, counts = _scan(tmp_path, docs={"CYCLE_RUNBOOK.md": body})
+    assert counts == [1, 1, 1]
+    assert "scripts/nope.py" in rep[0]["msg"]
+
+
+def test_flag_no_cited_parser_defines_still_fires(tmp_path):
+    rep, counts = _scan(tmp_path, scripts={
+        "run_gate.py": GATE,
+        "check_evidence.py": 'parser.add_argument("--since")\n'},
+        docs={"a.md": "`scripts/run_gate.py` then `check_evidence --bogus 1`\n"})
+    assert counts == [1, 2, 1]
+    assert "--bogus" in rep[0]["msg"]
+    # the message still names the line's first cited script (run_gate.py) even
+    # though the flag was judged against check_evidence.py; only the wording is
+    # coarser than the judgement -- recorded as a residual in the runbook.
+    assert "scripts/run_gate.py" in rep[0]["msg"]

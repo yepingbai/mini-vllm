@@ -17464,26 +17464,88 @@ def check_test_docstring_arm(rep, paths, testdoc_counts=None):
 A198_SCRIPT = re.compile(r"scripts/([a-z_]+[.]py)")
 A198_FLAG = re.compile(r"(?<!\w)(--[a-z0-9][a-z0-9-]*)")
 A198_OPTION = re.compile(r'add_argument\(\s*["\'](--[a-z0-9-]+)')
+A198_BARE = re.compile(r"(?<![\w/.-])([a-z][a-z0-9_]*[.]py)(?![\w])")
+A198_WRAPPER = {"python", "python2", "python3", "py", "uv", "sudo", "env", "time", "nohup",
+                "bash", "sh", "exec", "command"}
+
+
+def _a198_span(line, pos):
+    """The inline-code span containing `pos`, or None."""
+    for match in re.finditer(r"`+([^`]*)`+", line):
+        if match.start() <= pos < match.end():
+            return match.start(), match.end(), match.group(1)
+    return None
+
+
+def _a198_program(text):
+    """The program a command fragment names, skipping interpreter/wrapper tokens."""
+    for token in text.split():
+        token = token.strip("'\"")
+        if not token or token[0] in "-<$":
+            return None
+        token = re.sub(r":\d+(-\d+)?$", "", token)
+        base = os.path.basename(token)
+        if base in A198_WRAPPER:
+            continue
+        return base
+    return None
+
+
+def _a198_resolve(program, accepted):
+    if program in accepted:
+        return program
+    if program + ".py" in accepted:
+        return program + ".py"
+    return None
+
+
+def _a198_owners(line, accepted):
+    """Every scripts/ parser the line cites, by full path or bare basename."""
+    seen, owners = set(), []
+    for match in A198_SCRIPT.finditer(line):
+        name = match.group(1)
+        if name in accepted and name not in seen:
+            seen.add(name)
+            owners.append(name)
+    for match in A198_BARE.finditer(line):
+        name = match.group(1)
+        if name in accepted and name not in seen:
+            seen.add(name)
+            owners.append(name)
+    return owners
+
+
+def _a198_span_owner(line, pos, accepted):
+    """(script name or None, is_foreign) for the inline span that holds `pos`."""
+    span = _a198_span(line, pos)
+    if span is None:
+        return None, False
+    prefix = line[span[0]:pos]
+    cited = [(m.start(), m.group(1)) for m in A198_SCRIPT.finditer(prefix)
+             if m.group(1) in accepted]
+    cited += [(m.start(), m.group(1)) for m in A198_BARE.finditer(prefix)
+              if m.group(1) in accepted]
+    if cited:
+        return max(cited)[1], False
+    program = _a198_program(prefix.replace("`", " "))
+    if program is None:
+        return None, False
+    resolved = _a198_resolve(program, accepted)
+    return (resolved, False) if resolved is not None else (None, True)
 
 
 def check_doc_cli_flags(rep, paths, docflag_counts=None):
     """A198: a doc that quotes a script's command line must quote its flags.
 
-    ``README.md`` and the pages under ``docs/`` are the archive's operator
-    manual: they show the commands a cycle runs, naming a script and the flags
-    it accepts.  A184 checks the links between pages, A183 the decimals the pages
-    quote, A115 whether a workflow pins the gate's own settings, but nothing
-    resolves a documented command line against the parser it describes.  A flag
-    the script renamed or dropped leaves the manual instructing a command that
-    exits on an unknown argument, and a page naming a script the tree no longer
-    keeps is a dead reference with the same effect.
-
-    The arm reads each page line that cites ``scripts/<name>.py``, collects the
-    ``--flags`` on that same line, and requires the script to exist and its
-    ``add_argument`` calls to accept every flag.  A page that cites no script is
-    not a claim; a script the checker cannot read is left to the arms that own
-    it.  The pages and the parsers are both committed, so the drift stays
-    advisory.
+    The arm now binds every ``--flag`` on a page line to the parsers the line
+    cites -- the ``scripts/<name>.py`` paths and the bare ``<name>.py`` basenames
+    the page names -- instead of to the first path only.  A flag is a claim about
+    the line's tooling, so it is satisfied when any cited parser defines it; the
+    arm fires only when no cited parser does.  A flag inside an inline span that
+    belongs to a different program (``git diff --numstat``) is not a claim about
+    any script and is skipped, not accused.  Neighbouring spans stay in scope:
+    a flag quoted in the next code span of the same line is still checked, which
+    is what the first span-scoped draft lost.
 
     ``docflag_counts`` is [page line(s) read, claim(s) resolved (each cited script and each
     flag), unresolved].
@@ -17540,9 +17602,15 @@ def check_doc_cli_flags(rep, paths, docflag_counts=None):
                     "immutable, so the drift stays advisory" % (page, number, name), path, number)
                 continue
             docflag_counts[1] += 1
-            for flag in A198_FLAG.findall(line):
+            owners = _a198_owners(line, accepted)
+            for match in A198_FLAG.finditer(line):
+                flag = match.group(1)
+                span_owner, foreign = _a198_span_owner(line, match.start(), accepted)
+                if foreign:
+                    continue
                 docflag_counts[1] += 1
-                if flag in accepted[name]:
+                candidates = [span_owner] if span_owner is not None else owners
+                if any(flag in accepted[owner] for owner in candidates):
                     continue
                 docflag_counts[2] += 1
                 add(rep, "docs", "WARN", "A198-doc-cli-flag",
