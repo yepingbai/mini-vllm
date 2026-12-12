@@ -32642,3 +32642,23 @@ python scripts/check_release_state.py
    `timed_path=true`，代价已量：B=16 时 1.386µs/步）。
 5. lane7 `tests/test_live_dashboard.py:191` 的空转断言（`... or True`）。
 6. 更早队列遗留：`num_kvcache_blocks=0/-1` 的注释假契约（注释承诺 64，实测 1024）。
+
+### L. 发布结果（实测值，写在这里的都是跑出来的）
+
+| 检查 | 结果 |
+| --- | --- |
+| 发布前 `check_evidence --since 103610` | `RESULT: FAIL (13 new error(s))`——全部是投影漂移（A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37 看板 11 条、A44/A45 注册表 2 条），即「行已存在、投影还没重盖」，与 §7.343 的同一阶段同形 |
+| M2 `prelease_publish.py --run-id 103610` | `#1174 rejected · perf_index 1.0000`，`changed` 列 10 个文件；`elapsed 2.3s` |
+| 发布后 `check_evidence --since 103610` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 481`、**`RESULT: PASS`** |
+| 发布后 `prelease_publish --check` | `changed 无（产物已是最新）` |
+| 发布后 `check_release_state.py` | `ok true`、`problems []`、`ledger_cycles 1174`、`accepted 11`、`versions 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2205` |
+| `git ls-remote origin prerelease` / `… 103610-agent1` | 两个 ref 都是 `7a3d040e4a4ebed50f0239991abba4d2a4c73113`（M2 之后的 HEAD，实测；M3 提交后再推一次，两个 ref 各自前进一个提交） |
+
+`ahead_of_main 2205` 与 §I 的推算一致：base `f413405e` 是 2201，加上 B1、B2、M1、M2 四个提交。
+M3 这一个文档提交再 +1，所以**下一轮的 base 是 2206**（下一轮开跑时用 `check_release_state` 复核）。
+
+`main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）。
+
+文档测试：本节追加后重跑 6 个读本文件的用例，`51 passed`、`DOC_EXIT=0`（第 4 次，全部追加在
+`dsh_output/103610/doc_tests.log` 同一份日志里；`gates/103610/pytest.json:doc_reading_tests` 记的是第 3 次的
+秒数，两者只比条数与退出码，不比秒数）。
