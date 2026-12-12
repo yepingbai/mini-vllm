@@ -26,5 +26,13 @@
   ],
   "result": "51 passed in 0.87s（DOC_EXIT=0，doc_tests.log）",
   "when": "§7.347 追加并填完占位之后；6 个文件一次调用跑完，基线 51 条"
+ },
+ "published": {
+  "final_head": "1c404f5f2923e3053dfe180ed06f7047d5f162cb",
+  "final_tree": "d05bd0c7548ee634f64c20c09cb7485caa7eab0f",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
  }
 }

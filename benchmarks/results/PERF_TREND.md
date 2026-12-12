@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1176**
+- accepted / 总轮次：**11 / 1177**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1198,6 +1198,7 @@
 | 1174 | `103610` | 2026-12-12T11:05:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是两个 narrow 分片加载器是否在 narrow 之前校验源轴等于未切分的整轴——修前 Tensor.narrow 夹住越界起点、只在窗口跑出末尾时才抛，偏长的 checkpoint 张量被静默截断成前 shard_size 片（CP 权重 [8,8]→[4,8] 保留第 0-3 行、CP bias [8]→[4]、RP 权重 [4,16]→[4,8] 保留第 0-7 列），加载成功而权重是错的；一个模块级 helper 与两处调用在 narrow 之前抛 ValueError，改动只落 mini_vllm/layers/linear.py 与一个新测试；该文件虽在计时文件集内，但被改的 weight_loader 只在 load_model 走一次（真实 0.6B 加载 112 次调用全部接受、生成 8 token 期间 0 次），不构建任何可跑门禁的性能变量 |
 | 1175 | `111545` | 2026-12-12T12:02:25 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是刷新路径写一个已冻结 bundle 的 versions/vNNN/dashboard.html 时，是原地截断写还是同目录临时文件 + os.replace 的原子发布——修前 Path.write_text 以 'w' 打开、先截断再写，RED 实测把 31043 字节的冻结看板留成 64 字节前缀，而 git add -A 会提交这段前缀、没有任何路径会重建它（prelease_publish 跑 --latest 时不带 --refresh-dashboards；check_evidence A98 只给 WARN）；一个模块级 helper（同目录 .tmp + fsync + chmod + os.replace，异常先 unlink 再抛出）与一处调用修好它，成功路径逐位不变（真实 11 个 bundle 在修复前后两个形状下刷新出完全相同的 11 个看板 sha256）；改的两个文件都在计时 tuple 之外，且运行期实测 scripts.* 从未进入 sys.modules，不构建任何可跑门禁的性能变量 |
 | 1176 | `121051` | 2026-12-12T13:00:19 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是 A103 读发布标准 §4.4 的阈值表时是否捕获并比较方向符号（≥/≤）。修前 A103_ROW 把字形放在未捕获的字符类里、只返回数字，于是 CV ≥ 0.08 与 CV ≤ 0.08 是同一行、T_b8 ≤ 0.98 能通过一道「低于 0.98 就拦住」的门：实测把真实表五行方向全部反转，修前报 0 条发现、5/5「compared with the gate code」、0 drift，整套 check_evidence 打印 ERRORS: 0 / WARNINGS: 484 / RESULT: PASS / exit 0，修后同一张表报 5 条 A103 发现。修法是捕获字形、给 A103_KEYS 增加 direction 字段、在量级比较之前加方向分支（WARN，刻意不升 ERROR——那会移动过/不过的门槛）；真实表上方向与量级都与门禁逐行相等，所以报告不动（ce_patched_full.log 仍是 0 drift、WARNINGS: 484、PASS）。改的两个文件都在门禁计时 tuple 之外、mini_vllm/ 下 0 处 import 该检查器，不构建任何可跑门禁的性能变量 |
+| 1177 | `130626` | 2026-12-12T13:50:26 | rejected | 1.000 | — → — | — → — | — → — | None/None | release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是 scripts/cycle_guard.py::_reattach 重建锁之后要不要把重建前的目录时钟（atime/mtime，纳秒）恢复回去。修前一次写错 --run-id 的 release 会把一把 3600 s 的锁改写成 0 s（lane8 实测 [3600.0, 0.0, 0.0, 0.0]，随后的 acquire(30) 返回 False）：一次手误换来最多一整个 TTL(30 min)的锁不可回收，重复手误可以一直顶着。修法是重建前 aside.stat()、子项搬回后 os.utime(LOCK, ns=...)；失败路径与今天逐字节相同，os.utime 失败则 except OSError: pass 退化成今天的行为。改的两个文件都在门禁计时 tuple 之外、mini_vllm/ 下 0 处 import 该脚本、_reattach 只有1 个调用点且在 owner-mismatch 分支内（本轮自己的 release 走 owner 匹配直接 _drop()，进不到它），不构建任何可跑门禁的性能变量；改的是锁目录的 mtime，不碰 logits/tokenizer/KV cache，一次推理根本走不到这个脚本，因此本轮不起门禁、perf_index 写占位的 1.0。这是一个有意的行为改变（真的超过 TTL 且没心跳的锁变得可被立刻拿走，这是文档明写的契约），但不是「修复了永久死锁」：一次 reattach 只把时钟回拨一次。 |
 
 ## 读图规则
 
