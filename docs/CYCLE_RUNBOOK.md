@@ -35902,3 +35902,215 @@ A315 逐行读旧文件，所以 `WARNINGS` 从 503 到 503 不是"没效果"，
 与 `timed_path_files` 交集为空；`benchmarks/bench_gate.py` 的 sha256 仍是
 `662ccd3e…6523`；本轮没有起门禁、没有跑 bench、没有跑 12 条 golden，
 `acc -/12`、`b8 78.76`（复述 v011 / 行 `033005`）都是如实写法。
+
+## §7.361 契约写了键，不等于写了能用的值：`version_snapshot` 不再冻结空的 `dtype`/`device`（cycle 010304，2026-12-13 01:03:04，agent1）
+
+§7.359 那轮（232842）给 `_freeze_preconditions` 加的是**存在性**：`contract` 必须写出
+model/dtype/device/threads 四个键。它当时把自己的边界写在注释里、也写对了——
+「presence only, because the archive records what `dtype` *is* nowhere」。问题是
+`presence` 挡不住 `""`：空串是一个**写出来的键**，不是一个缺席的键。于是同一句注释
+既解释了为什么不判值，也默许了一个没有任何测量能在其下跑过的包被冻进不可回改的目录。
+
+这一轮把「写出来」推到「能用」，只针对**写者自己提供的两个值**。判据一处、两个调用者共用，
+不新增拒绝面：真实档案 11 个包全过（`dtype`/`device` 的值一份不差），只有写者自己写坏才会红。
+
+### §7.361.A 缺陷的确切位置
+
+HEAD `scripts/version_snapshot.py`（存在性条款，`:603-610`）：
+
+```python
+    absent = [key for key in CONTRACT_KEYS if contract.get(key) is None]
+    if absent:
+        raise BundleError(
+            f"refusing to freeze {version}: run {cycle['run_id']!r} would freeze "
+            f"a contract that does not state {', '.join(absent)}; every frozen "
+            "bundle must state model, dtype, device and threads, and a key absent "
+            "from an immutable version can never be added afterwards"
+        )
+```
+
+`contract` 由 `_contract()`（`:336-361`）造出，四个键里两个是写者字面量、两个来自行：
+
+```python
+    contract = {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}
+```
+
+`model` 来自 `provenance.argv` 的 `--model`（取 basename）、`threads` 来自 `config.threads`，
+两者**缺席时回落到这一行字面量**（七个 legacy 包 v001-v007 正是如此）；
+`dtype` 与 `device` 没有任何一行记录过，所以它们**只能**来自这一行——也就是说，
+这两个值写坏了，除了写者没有任何人有可能知道。
+
+`_freeze_preconditions` 有两个调用者：`build_bundle()`（`:664`，写包前）和 `snapshot()`
+里的**无写入预检**（`:831`，`for cycle in pending: … _freeze_preconditions(…, dry_run=False)`）。
+预检放在重刷看板之前，是更早一轮修「拒绝仍会重写不可回改的看板」时加的；本轮的条款写在
+两者共用的助手内部，所以两个入口自动一致，不需要第二处判据。
+
+### §7.361.B HEAD 上有多安静（实测）
+
+在 HEAD 的整棵树上（`/tmp/lane1_010304/head`，`scripts/version_snapshot.py` 与 `105e60f1` 的
+HEAD 版本逐字节相同），把 `_contract` 注入成 `{"dtype": "", "device": "cpu", …}` 后跑真实的 CLI
+（`--backfill`，与 `python scripts/version_snapshot.py` 同一条 `sys.exit(main())` 路径）：
+
+```
+  + v001  run=172002  cycle#1  perf_index=1.0436  cumulative=1.044
+versions: 1 个新快照，共 1 个
+HEAD_FREEZE_EXIT=0
+v001 manifest contract: {"model": "Qwen3-0.6B", "dtype": "", "device": "cpu", "threads": 8}
+```
+
+**exit 0、没有一句抱怨、`dtype: ""` 已经写进不可回改的 `v001`**（`probe/red_freeze.log`）。
+
+读者端同样安静。把那个包和它的账本行交给 `check_evidence.py`（fixture 的
+`benchmarks/` 旁边放一份 checker，让它的 `ROOT` 指向 fixture）：
+
+```
+contract: 1 bundle(s) considered, 1 bindable to their row, 1 matched,
+          0 legacy skipped, 0 not stating all four keys
+          (dtype is not recorded, so its value is not bound)
+```
+
+五格计数 `[1, 1, 1, 0, 0]` = 考虑 1 / 可绑 1 / **matched 1** / legacy 0 / 缺键 0
+（`probe/a20_accepts_empty_dtype.log`）。机制在 A20 自己的代码里：`absent = [k for k in
+A20_CONTRACT_KEYS if contract.get(k) is None]`——空串不是 `None`；而 A20 的 docstring 与结尾注释
+都明说「不管 `dtype` 的值」。所以**写侧是唯一还来得及说话的地方**，这与 §7.359 的结论方向相反：
+那一轮是写者哑了、读者能看见；这一轮是读者按设计不看，写者是唯一知情者。
+
+### §7.361.C 判据：能判的只有两个键，逐条说明为什么
+
+`scripts/version_snapshot.py:609-640` 新增（存在性条款之后、`return source` 之前）：
+
+```python
+    unusable = [
+        key
+        for key in CONTRACT_LITERAL_KEYS
+        if not isinstance(contract.get(key), str) or not contract.get(key).strip()
+    ]
+    if unusable:
+        detail = ", ".join(f"{key}={contract.get(key)!r}" for key in unusable)
+        raise BundleError(
+            f"refusing to freeze {version}: run {cycle['run_id']!r} would freeze "
+            f"a contract that states {detail}, not a non-empty string; dtype and "
+            "device are this writer's own literals -- no row records either -- so a "
+            "blank one is a defect in the writer, and an immutable version can "
+            "never be corrected afterwards"
+        )
+```
+
+常量挨着 `CONTRACT_KEYS`（`:647`）：
+
+```python
+CONTRACT_LITERAL_KEYS = ("dtype", "device")
+```
+
+判据的边界逐条列清楚，因为**「为什么不判另外两个」和「为什么判这两个」同样重要**：
+
+| 输入 | 本轮判据 | 理由 |
+| --- | --- | --- |
+| `dtype = ""` | 拒绝 | 写者字面量写坏了，没有别的事实来源 |
+| `dtype = 0` / `["float32"]` / `False` | 拒绝（非 `str`） | 同上；非文本连「格式对不对」都无从谈起 |
+| `device = "   "` | 拒绝 | 只含空白的串等于没写，`.strip()` 判的就是这个 |
+| `dtype = None`（或键缺失） | 仍由**存在性条款**先说，措辞 `does not state device` | 不改变 §7.359 已发布的语义与文案；新条款只接手「存在但不可用」 |
+| `model = ""` / `threads = 0` | **不判** | `model`/`threads` 来自行（含 legacy 回落），判值等于把回落当成行的陈述；`threads` 还是 int，文本型判据会把 11 个真实包全拒掉 |
+| 真实档案 11 个包 | 全过 | 见 §7.361.E |
+
+`model` 的回落路径本身挡得住空串（`_model_arg` 取 basename，`if name:` 才写入），所以不判它
+并不留一个已知的洞；`threads = 0` 则会真的冻结（见 §7.361.G 第 1 条，实测）。
+
+### §7.361.D RED → GREEN（实测）
+
+新文件 `tests/test_version_snapshot_contract_usability.py`（+190 行，7 个用例）在 HEAD 整棵树上：
+
+```
+5 failed, 2 passed in 0.53s
+RED_EXIT=1
+```
+
+红的是五条钉新行为的用例（空 `dtype` 被拒且一个目录都不建、非字符串 `dtype`、只含空白的
+`device`、拒绝时早先的看板不被重刷、以及「真实档案的每个包都仍满足这条判据」——最后一条在
+HEAD 上红是因为 `CONTRACT_LITERAL_KEYS` 还不存在，`AttributeError`，这本身也是「这条判据
+在 HEAD 上没有任何形式」的直接证据）。**在 HEAD 上照样通过的 2 条是 pass-to-pass 守卫**：
+「`None` 仍由存在性条款先说话」和「没有 `config`/`provenance` 的 legacy 行仍能冻结」。
+这两条从设计上就不该红——所以把 7 条全说成「RED 的证据」是不诚实的，真反例是 5 条。
+
+打补丁后同一个文件 **7 passed in 0.17s**，同目录的存在性兄弟文件
+`tests/test_version_snapshot_contract_presence.py` 仍 **8 passed**（没有把 §7.359 的语义改坏）。
+`scripts/version_snapshot.py` 的改动是 `+39/-3`：判据 14 行、注释 16 行、常量 6 行、旧注释 3 行改 1 行。
+
+打补丁的树就是提交的树，不是另一份代码：`/tmp/lane1_010304/patched/scripts/version_snapshot.py`
+与 B1 后的 `scripts/version_snapshot.py` `diff -q` 为空。GREEN 的真实行为也单独跑了一遍 CLI：
+
+```
+version_snapshot: refusing to freeze v001: run '172002' would freeze a contract that states dtype='',
+                  not a non-empty string; dtype and device are this writer's own literals -- no row
+                  records either -- so a blank one is a defect in the writer, and an immutable version
+                  can never be corrected afterwards
+version_snapshot: refusing to write; nothing was changed
+GREEN_EXIT=1
+```
+
+而且 `versions_dir` 根本没被创建（`ls: cannot access …/v_green`）——拒绝发生在预检里，
+一个 `vNNN`、一个 `.tmp-*` 都没留下（`probe/green_refusal.log`）。
+
+### §7.361.E 不能拒的东西：真实档案
+
+不是构造的 fixture，是把仓库里 11 个真实 `manifest.json` 逐个套上这条判据：
+
+```python
+bundles 11
+refusals under the new rule: 0 []
+contracts: 1 distinct
+```
+
+11 个包、0 次拒绝、`contract` 只有**一种**取值（`{"model": "Qwen3-0.6B", "dtype": "float32",
+"device": "cpu", "threads": 8}`——四个键逐字相同）。legacy 形态（行里没有 `config`/`provenance`）
+另有用例钉住：仍冻结出上面那一份字面量契约，`manifest.json` 正常落盘。
+这两条一起构成「本轮只拒绝写者自己的缺陷、不拒绝任何真实输入」的证据，而它们本身是
+pass-to-pass 守卫——**它们红了才说明改错了方向**。
+
+### §7.361.F 读者端为什么一行都不用改
+
+| 读者 | 读 `contract` 的哪一部分 | 本轮之后 |
+| --- | --- | --- |
+| A20（`check_evidence.py:2386-2430`） | 只判存在性 + `model`/`threads`/`device` 与行的一致性，`dtype` 的值按设计不绑 | 计数不变；本轮不新增 arm |
+| A13（bundle vs 行） | 比的是行字段与包里的 `ledger.jsonl`，不读 `contract` 的 dtype | 不变 |
+| `version_snapshot` 自己的看板/趋势 | `_fmt`/契约展示，原样打印 | 不变 |
+| `prelease_publish.py` | 只 stamp `published` 块与校验树，不读 `contract` 的值 | 不变 |
+
+所以这是一个**纯写侧、单变量**的改动：没有新 arm、没有新 WARN、没有新 ERROR 面。
+A20 仍然不判 `dtype` 的值——这条债留着（§7.361.G 第 2 条），本轮故意不动它，理由和 §7.359
+不动 A315 一样：一次只换一个变量。
+
+### §7.361.G 本轮留下的债（都写进了 `no_gate.json` 的 reason）
+
+1. **`model`/`threads` 仍只判存在性，`threads = 0` 会真的冻结**。实测（提交后的树，
+   行里 `config.threads = 0`）：`created v001 contract {… "threads": 0}`
+   （`probe/threads_zero_still_freezes.log`）。`_num(0)` 返回 `0.0`、`is not None` 成立、
+   存在性通过——和 `dtype: ""` 是同一类缺陷，只是它在行的另一侧。不修的理由是单变量：
+   判它需要先决定「`threads: 0` 是写者缺陷还是行的事实」，那是另一个问题。
+2. **A20 仍不绑 `dtype` 的值**。今天档案里没有坏包（0 个），但假如有（本轮之前冻结的、
+   或有人手改的），读侧依然沉默。要补这条得加一条值判据或铸一个新 arm，是独立一轮的变量。
+3. **裁决书列了 7 条用例名，实际文件名不同**（见 §7.361.H）。其中「一次点名两个不可用键」
+   这一条**没有**专门的用例：`detail` 的 `join` 只有单键用例覆盖到，双键同时不可用时
+   输出两个 `key=repr` 这件事没有被测试钉住。这是真实覆盖缺口，进下一轮队列。
+4. **入口约束没有写进代码**：拒绝只在 `_freeze_preconditions` 里，两个现有入口都走它；
+   将来若新增第三条写版本的路径而不经过助手，这条判据会被绕过。本轮没有加断言/钩子去钉它
+   （会变成第二个变量）。
+
+### §7.361.H 过程披露
+
+- **用例名漂移**：裁决书 `assertion_sites_expected_to_flip` 写的是**预期**的 7 个用例名
+  （`test_blank_dtype_is_refused_before_anything_is_written`、`test_whitespace_device_is_refused_and_named`、
+  `test_non_string_literal_is_refused`、`test_refusal_names_every_unusable_key_at_once`、
+  `test_the_refusal_does_not_refresh_frozen_boards`、`test_real_archive_still_freezes_every_bundle`、
+  `test_legacy_rows_still_freeze_from_the_literal_fallback`）。落地文件的 7 个名字是另外一套，
+  **数量与分工对得上（5 红 + 2 守卫），名字一条都对不上**；且上面第 3 条指出「一次点名两个键」
+  没有落地。裁决文件全程只写一次、没有回改，漂移记在这里和账本行里。
+- **RED 由 TL 独立重跑，不是转述 worker 的日志**：`/tmp/lane1_010304/head` 是 HEAD 整棵树
+  （`scripts/version_snapshot.py` 与 HEAD 逐字节相同），跑出 5 failed / 2 passed。
+  A20 的 `matched` 也由 TL 独立复跑（把 checker 拷到 fixture 旁、`ROOT` 指向 fixture），
+  `probe/a20_accepts_empty_dtype.log`。worker 的 `patched` 树与提交代码逐字节相同，
+  所以 GREEN 不是「另一份代码恰好过」。
+- **上一轮遗留的两条不实基线**在裁决里已记为 deferred 理由，这里只留一句索引：
+  lane4 声称的 RED 在 HEAD 上不成立（`Config(num_kvcache_blocks=-5)` 早已抛
+  `ValueError`，`mini_vllm/config.py:93-100`）；lane7 的 `WARNINGS: 3742` 与 HEAD 的 503
+  不可比（那是裸 clone 下 git 依赖臂的结果）。
