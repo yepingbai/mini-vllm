@@ -1,9 +1,9 @@
 {
- "generated_at": "2026-12-12T17:53:59+0800",
+ "generated_at": "2026-12-12T17:55:51+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "ac68e62f",
-  "head_subject": "merge cycle 170621: A103 release-threshold drift is a hard error"
+  "head_sha": "062daacf",
+  "head_subject": "fix(cycle-170621): pytest.json recorded passed=0 (inverted count regex)"
  },
  "summary": {
   "cycles": 1182,
