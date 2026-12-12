@@ -18383,6 +18383,60 @@ def check_ledger_branch_present(rep, paths, lbp_counts=None):
             % (run_id, branch), path, "")
 
 
+def check_ledger_config_provenance(rep, paths, cfgp_counts=None):
+    """A315: a ledger row that states a config object must also state a provenance object.
+
+    A row's ``config`` object names the machine a run happened on and its ``provenance`` object
+    names where the numbers came from; the writer copies both out of the same comparison
+    document, but independently, so a comparison that carries ``config`` and no ``provenance``
+    produces a row that states the machine and stays silent about the source.  Nothing reads the
+    pair, so "the provenance object vanished" and "the provenance object is intact" are
+    byte-identically green in every summary.  The rows are append-only, so the arm reports the
+    asymmetry instead of touching it, and it does not accuse the mirror case (provenance without
+    config), which the archive holds zero of: the finding is about a row that states a machine
+    and no source, not about a row that states a source and no machine.
+
+    ``cfgp_counts`` is [row(s) read, stating config, stating provenance, stating both, stating
+    config without provenance].
+    """
+    cfgp_counts = cfgp_counts if cfgp_counts is not None else []
+    cfgp_counts[:] = [0, 0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None or not os.path.isdir(root):
+        return
+    for name in sorted(os.listdir(root)):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(root, name)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                row = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        cfgp_counts[0] += 1
+        config = row.get("config")
+        provenance = row.get("provenance")
+        stated_config = config if isinstance(config, dict) else None
+        stated_provenance = provenance if isinstance(provenance, dict) else None
+        if stated_config is not None:
+            cfgp_counts[1] += 1
+        if stated_provenance is not None:
+            cfgp_counts[2] += 1
+        if stated_config is not None and stated_provenance is not None:
+            cfgp_counts[3] += 1
+        if stated_config is None or stated_provenance is not None:
+            continue
+        cfgp_counts[4] += 1
+        run_id = row.get("run_id") or name[:-5]
+        add(rep, "ledger", "WARN", "A315-config-without-provenance",
+            "ledger row %s states a config object but no provenance object: the row records the "
+            "machine the run happened on and not where its numbers came from, so a reader cannot "
+            "tell a run whose provenance was never written from one whose provenance was dropped"
+            % run_id, path, "")
+
+
 _A309_ARTIFACTS = ("no_gate.json", "comparison.json")
 
 
@@ -29122,7 +29176,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None,
         rxc_counts=None, mdt_counts=None, gbs_counts=None, rtsha_counts=None, dci_counts=None,
         lbs_counts=None, ccc_counts=None,
-        lbp_counts=None):
+        lbp_counts=None, cfgp_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -29144,6 +29198,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     landed_counts[:] = [0, 0, 0, 0]
     contract_counts = contract_counts if contract_counts is not None else []
     contract_counts[:] = [0, 0, 0, 0, 0]
+    cfgp_counts = cfgp_counts if cfgp_counts is not None else []
+    cfgp_counts[:] = [0, 0, 0, 0, 0]
     kpi_counts = kpi_counts if kpi_counts is not None else []
     kpi_counts[:] = [0, 0, 0, 0]
     projection_counts = projection_counts if projection_counts is not None else []
@@ -29750,6 +29806,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_ledger_branch_stamp(rep, paths, lbs_counts)
     check_commit_cycle_citation(rep, paths, ccc_counts)
     check_ledger_branch_present(rep, paths, lbp_counts)
+    check_ledger_config_provenance(rep, paths, cfgp_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -29971,6 +30028,7 @@ def main(argv=None):
     lbs_counts = []
     ccc_counts = []
     lbp_counts = []
+    cfgp_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -30384,7 +30442,7 @@ def main(argv=None):
         dci_counts=dci_counts,
         lbs_counts=lbs_counts,
         ccc_counts=ccc_counts,
-        lbp_counts=lbp_counts)
+        lbp_counts=lbp_counts, cfgp_counts=cfgp_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -31212,6 +31270,9 @@ def main(argv=None):
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
           f"{contract_counts[3]} legacy skipped, {contract_counts[4]} not stating "
           f"all four keys (dtype is not recorded, so its value is not bound)")
+    print(f"config-provenance: {cfgp_counts[0]} row(s) read, "
+          f"{cfgp_counts[1]} stating config, {cfgp_counts[2]} stating provenance, "
+          f"{cfgp_counts[3]} stating both, {cfgp_counts[4]} config without provenance")
     hard = [f for f in rep if f["level"] == "ERROR"]
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")
