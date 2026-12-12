@@ -36750,7 +36750,7 @@ lane1 与 lane3 争夺同一个值 `"8"` 的判定，**不能同轮落**——�
 | 全量套件 | `4817 passed, 1 xfailed, 1 warning in 1154.45s (0:19:14)`，`FULL_SUITE_EXIT=0`，跑在干净 `6fde5356` 树上（**只有一遍**：跑套件时 `gates/040355/` 尚未创建，030321 那种"档案状态自伤"不适用） |
 | 发布后自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 503`、`RESULT: PASS`（`postpublish_check.log`） |
 | `check_release_state.py` | `ok: true`、`ledger_cycles 1194`、`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2288`、`problems []`（`postpublish_release_state.json`） |
-| `git rev-list --count main..prerelease` | **2288**（与工具一致；`main` 仍是 `882232ae`）。三档可核：`main..cb735ddb` 2286、`main..6fde5356` 2287、`main..727e0b7d` 2288 |
+| `git rev-list --count main..prerelease` | **2288**，这是 **M2 发布时刻**的计数（`main` 仍是 `882232ae`）。三档可核：`main..cb735ddb` 2286、`main..6fde5356` 2287、`main..727e0b7d` 2288；M3 与 M3b 两个纯文档提交在其后，所以今天直接跑这条命令会多出两格（2290），差距全部是本节与它的两次引用更正 |
 | 版本目录 | 仍是 `v011`（11 个快照；`benchmarks/results/versions/` 里没有新目录） |
 | `published` 块 | `final_head 727e0b7d`、`final_tree 2e6ccc19`（= `727e0b7d^{tree}` 逐字相同；`run_tree_stamp()` 取发布时的 HEAD，M3 提交在其后，与 030321 的记法一致）、`refs_containing` 含 `refs/heads/bench-dev-improved-040355-agent1`、`refs/heads/prerelease`、`origin` 两条 |
 | 提案绑定 | `proposal-decision-binding: 302 claim(s) ... 0 drift`、`sibling-decision: 3987 field(s) ... 0 disagreeing`、`gate-dir-copy-pairing: 5228 ... 0 with the two copies disagreeing`、`approval: 496 bindable ... 496 matched, 0 unbound` |
@@ -36774,7 +36774,7 @@ config-without-provenance **仍是 4**（A315 仍只打印那四条历史记录�
 **这一步发生在 M2 之前**，所以 `727e0b7d` 里就是最终形态；账本行在 M2 之前写出、其字段不含
 `one_variable`，因此不需要重记（行是不可回改的，也不该为一句散文重记）。
 
-（同一步还改了本节自己的一个引用写法：初稿把那条 A169 的位置写成 `040355/no_gate.json:4`，发布后自检的 **A54-citation-unresolved** 立刻抓到——相对路径解析不到、同名文件有 1088 个，读者跟过去什么也没有；改成 `benchmarks/results/gates/040355/no_gate.json:4` 后回到 `WARNINGS: 503`。这是文档引用、不是证据，所以它只算一次"写完自己查一遍"。）
+（同一步还改了本节自己的一个引用写法，并且**改了两次**：初稿把那条 A169 的位置写成短形式——只有周期目录、文件名和行号，而树里没有那条短路径（同名文件还有 1088 个），读者跟过去什么也没有；发布后自检的 **A54-citation-unresolved** 立刻抓到，改成带全路径的写法后回到 `WARNINGS: 503`。但第二次说明这件事时又把短形式原样引了一遍，于是同一格警告再次出现（`WARNINGS: 504`），M3 提交 `2a00920b` 里带着它；本段改为不再复述那条短路径，`WARNINGS` 才回到 503。教训很小但具体：**在 runbook 里引用一个错误路径，等于把它变成第二个错误引用**——要写就写"它少了什么"，不要把坏写法抄进来。这是文档引用、不是证据，所以它只算一次"写完自己查一遍"。）
 
 **这一节与 §7.364 的关系**：§7.364 是正节（A20 的比较规则统一、RED→GREEN 实测、真实归档逐项一致、
 四份性能 lane 的算术自我关闭、下一轮队列），本节只补发布后的数字。两处 carried 断言的更正
