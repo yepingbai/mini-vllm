@@ -35718,3 +35718,146 @@ summary 行也随之从 `1188 行 / 63 config / 60 provenance / 60 both / 3 conf
 因为计数之前先把本地 `prerelease` fast-forward 到了 `origin/prerelease`；
 上一轮（224001-r3）这两个数字差了 1（工具 2271 / git 2272），差的是"本地 ref 落后一个发布提交"，
 不是工具算错——这条差异上一轮已记在 §7.358.L，本轮把顺序调整过来，所以它没有复现。
+## §7.360 行里写了机器，就该写清「来源为什么没有」：`record_ledger` 不再冻结 null（cycle 001411，2026-12-13 00:32:42，agent1）
+
+§7.358 铸了 A315，§7.359 收尾时那条 arm 把矛头指回了本轮的行：`benchmarks/ledger/232842.json`
+写着 `config` 的五个键、写着 `device: cpu`、`threads: 8`，却把 `provenance` 留成 `null`。
+它不是伪造，也不是漏抄——`run_gate.py` 只在门禁比较里写 provenance（`:725`），而 `no_gate`
+比较是操作者手写的，压根没有 argv 可抄。于是每个 `no_gate` 轮次都会生产一行「点名了机器、
+不说数字从哪来」的记录，然后被 A315 永久指控；`benchmarks/ledger/` 是追加不可改的，
+被指控的四行（205219、213706、224001-r3、232842）谁都修不了。
+
+### §7.360.A 缺陷的确切位置
+
+`scripts/record_ledger.py` 的 entry 字面量里，两行相邻、互不相干：
+
+```python
+        "config": comparison.get("config"),
+        "provenance": comparison.get("provenance"),
+```
+
+`config` 有对象、`provenance` 没有，是两个独立的事实，写者把它们各自抄一遍就完事。
+`null` 在这里是**两种情况的同一个字符**：门禁跑了但来源被丢掉（该报警），和门禁根本没跑
+（没有来源可写）。读侧分不出来，所以 A315 只能按「config 是 dict 且 provenance 不是 dict」指控——
+对 `no_gate` 行来说这是**真指控、假缺陷**。
+
+写侧是唯一还来得及说清楚的地方：只有写者知道「这条比较里从来没有 provenance 对象」。
+
+### §7.360.B 为什么不是 REFUSE
+
+同一轮实测了拒绝写法：在 `entry = {` 之前对「config 是 dict 且 provenance 不是 dict」抛
+`SystemExit`，同一条 232842 比较 **exit 1**、stderr `refusing to record: comparison carries
+config and no provenance`、一行都不写。
+
+这条拒绝会**堵死 no_gate 轮次的唯一记账路径**——而四行被指控的记录全都出自这条路径。
+拒绝不修复任何一行，只让下一轮无法记账，所以本轮选 RECORD（把「没有」写出来），不选 REFUSE。
+
+### §7.360.C 判据：一个值，两种不动的形态
+
+`scripts/record_ledger.py` 新增在 `main()` 之前（`:418-448`）的常量与助手：
+
+```python
+UNAVAILABLE_PROVENANCE_WHY = (
+    "comparison carries config but no provenance object; no gate invocation "
+    "was recorded to copy argv/script digest from")
+
+
+def _ledger_provenance(comparison: dict):
+    provenance = comparison.get("provenance")
+    if provenance is not None:
+        return provenance
+    if not isinstance(comparison.get("config"), dict):
+        return provenance
+    return {"kind": "unavailable", "why": UNAVAILABLE_PROVENANCE_WHY}
+```
+
+调用点只改一行（`:539`，原来是 `comparison.get("provenance")`）。判据的边界是三条：
+
+| 输入形态 | 冻结值 | 理由 |
+| --- | --- | --- |
+| 有 config 对象、provenance 为 `None`/缺键 | `{"kind": "unavailable", "why": ...}` | 这正是要说明的那种缺席 |
+| provenance 已经是任何非 `None` 值（含错类型） | 原值字节不变 | 错类型本身是缺陷，替换成 marker 会把它藏起来 |
+| 没有 config 对象（provenance 也是 `None`） | 仍是 `None` | 没有「写了 config 却不说来源」这个形态可说明 |
+
+marker 里**只**有 `kind` 与 `why` 两个键：不写 `argv`、不写 `gate_script_sha256`、不写
+`torch_version`——那些是门禁才有的事实，写进来就是编造。
+
+### §7.360.D RED → GREEN（实测）
+
+新文件 `tests/test_record_ledger_provenance_marker.py`（+179 行，6 个用例）在
+`git archive 0ee78947` 的整棵树上（`/tmp/red001411`，未打补丁）：
+
+```
+4 failed, 2 passed in 0.52s
+RED_EXIT=1
+```
+
+红的是四条钉新行为的用例（marker 内容、A315 的 `isinstance` 守卫、marker 的键集合、
+调用点必须走助手）；**在 HEAD 上照样通过的 2 条是 pass-to-pass 守卫**——「有 provenance 就
+字节不变」和「两者都没有就仍是 null」。这两条从设计上就不该红，它们的价值在于防回归，
+所以把 6 条全说成「RED 的证据」是不诚实的：真反例是 4 条。
+
+打补丁后同一个文件 **6 passed in 0.17s**。整套 `scripts/record_ledger.py` 的改动是
+`+38/-1`（常量 4 行、助手 26 行、注释 8 行、调用点 1 行改 1 行）。
+
+真实档案也被走了一遍（不是构造的 fixture）：把
+`benchmarks/results/gates/232842/no_gate.json` 交给打补丁后的写者（`/tmp/probe001411`），
+得到 `config` 与档案里的**完全相同**（`config equal: True`）、`provenance` 是 marker；
+与档案里那一行逐字段比，只有 `agent / created_at / gates / notes / provenance / reason /
+tl_approval / tl_signoff` 不同——其中除 `provenance` 外全是命令行传入的探针字段。
+
+### §7.360.E 读者端逐条实测
+
+| 读者 | 判据 | marker 到达时 |
+| --- | --- | --- |
+| A315（`check_evidence.py:2404`） | `row.get("provenance") if isinstance(..., dict) else None` | 计为「写了 provenance」，新行的 5 格计数 `[1,1,0,0,1] → [1,1,1,1,0]`，WARN 消失 |
+| A70（`:7285-7289`） | `isinstance(provenance, dict)` 后取 `argv` | 取不到 `argv`，跳过，计数 `[0,0,0]` 不变 |
+| A73（`:7762-7765`） | 同上，取 `gate_script_sha256` | 跳过 |
+| A75（`:7929-7932`） | 同上，取 `argv` | 跳过 |
+| A168（`:14857-14860`） | 只读 `gates/<id>/comparison.json`，本轮的件是 `no_gate.json` | 不进入这条 arm |
+| A20 / `version_snapshot` | `isinstance(..., dict)` + `get("torch_version")` / 三个取值助手 | 输出逐项相同（`_model_arg`、`_baseline_ref`、`_gate_bar`、`_contract` 全等） |
+
+「marker 不会被当成真 provenance」这件事也落进了测试：
+`test_marker_is_a_provenance_object_for_A315s_isinstance_guard` 断言 `isinstance(prov, dict)`
+为真（A315 的守卫必须数它），同时断言 `argv` / `gate_script_sha256` / `torch_version`
+三个键都不在 marker 里（A70/A73/A75 必须继续跳过它）。
+
+### §7.360.F 档案没有变，也不该变
+
+B1 前后各跑一次 `check_evidence.py`，两份日志逐字相同：
+
+| 时点 | 结果 | 摘要行 |
+| --- | --- | --- |
+| B1 前（`pre_b1_baseline.log`） | `RESULT: PASS`、`ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 503` | `1189 行 / 64 config / 60 provenance / 60 both / 4 config without provenance` |
+| B1 后（`post_b1_check.log`） | 同上 | 同上（`:302`） |
+
+四行被指控的 `no_gate` 记录（205219、213706、224001-r3、232842）**仍然被指控**，
+`WARNINGS` 仍是 503。这是写侧改动的必然结果：档案不可回改，A315 逐行读旧文件。
+要减少那四条只有两条路——改写历史（违反不可回改）或改读侧（那是另一轮的变量，见 §7.360.G）。
+
+### §7.360.G 本轮留下的债（都写进了 `no_gate.json` 的 reason）
+
+1. **marker 在结构上就是一个 provenance 对象**。A315 从此无法在**新行**上区分「来源被丢掉」
+   与「来源本来就没有」，除非读者去看 `kind`/`why`。本轮故意不动检查器（保持单变量、
+   不铸新 arm），这条区分留给下一轮。
+2. **A12 会换一种方式开火**。`A12_COPIED` 含 `provenance`，所以一个**被接受**的
+   `no_gate` 行会在 marker 上触发 `A12-row-vs-artifact`（实测：null 时 `[1,0,0]`、
+   marker 时 `[1,1,0]`，一次 ERROR）。今天这种形态**零行**（四个 `no_gate` 行全是
+   `rejected`），但它把一类 WARN 换成了一类 ERROR，必须记着。
+3. **文档没动**。runbook 的 P7 仍教操作者手写「带 config、不带 provenance」的 `no_gate`
+   比较；本轮之后这些行会带 marker，P7 里还没有这句话。
+4. **四行永久被指控**。追加不可回改，A315 逐行读文件；本轮只能阻止**下一条**。
+
+### §7.360.H 过程披露
+
+- **计数漂移**：裁决书 `assertion_sites_expected_to_flip` 列了 6 条用例，读起来像「6 条全红」；
+  实测是 **4 failed + 2 passed**。裁决文件全程只写一次、没有回改，漂移记在这里和账本行里。
+- **提案自身的缺陷**：lane6（`top_k` 列构造测试）把 `gate_required` 写成 `true`，
+  理由是「新测试会进 `pytest -q`」（`scripts/ci_local.sh:43`）——那是**套件成员资格**，
+  不是 `timed_path_files`。它的 `files` 里列的 `model_runner.py`/`sampler.py` 只是阅读对象、
+  没有一行改动。本轮在裁决里记为提案缺陷，不据此起门禁。
+- **被撤回的数字**：lane8 用 12 个测量臂、跑两遍复现了 KV scatter 的代价（paged-only
+  1.012 ms、store+mirror 1.811 ms 每 B8 步），并证明历史上反复引用的 **5.33 ms/步**
+  只在 **512 行预填充存 KV**（5.63 ms）时成立；按 B8 78.76 tok/s（101.574 ms/步）算，
+  整条 line item 的上限是 `r_b8 1.01815 ⇒ perf_index 1.00601`，离 1.03 还差 4.76 倍。
+  本轮没有据此动引擎代码（正确），撤回留在它的提案里，附录等下一轮。
