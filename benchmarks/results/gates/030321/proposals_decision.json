@@ -1,0 +1,171 @@
+{
+ "run_id": "030321",
+ "cycle": "030321",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-030321-agent1",
+ "base_sha": "9f55ccc7a0489cb56de45ea586999361720e3540",
+ "decided_at": "2026-12-13T03:17:20+08:00",
+ "decided_clock": "03:17:20",
+ "decided_at_note": "裁决文件只写一次；本时间戳与文件 mtime 同源。",
+ "decision_precedes_b1": true,
+ "proposals_written_after_b1": false,
+ "proposals_written_after_b1_note": "8 份提案 mtime 最晚 03:16:24，B1 在其后提交；裁决后不再改写任何提案。",
+ "proposals_written_after_decision": [],
+ "proposals_written_after_decision_note": "裁决写入时 8 份提案均已落盘（见 filed_clocks）；此后没有新提案。",
+ "decision_conditions_quote_implementation": true,
+ "code_existed_at_decision_time": false,
+ "decision": "rejected",
+ "kind": "no_gate",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "gate_pending_note": "本字段在预登记版本里写的是“TL 批准唯一变量并因此提交 gate”；该变量在提交前被实测否决，执行路径改为 no_gate，预登记原文见 tl/decision_preregistered.json 的同名字段。",
+ "approved_proposal": "lane7-030321-row-dependent-decode-panel-count",
+ "one_variable": "The panel count C of the `torch.bmm` decode path in `_linear` (mini_vllm/layers/linear.py, `_BMM_PANELS = 8` at :42 / `_panel_plan` at :56 / bmm call at :116) becomes a function of the decode row count only: C=8 for rows <= 2 (unchanged b1), C=4 for 4 <= rows <= 8 (b8). Nothing else changes: the same weights, the same value-preserving [C, out/C, in] view, no dtype change, no new op, no change to the head branch (`_BMM_PANELS_LARGE = 4`, which already picks 4), and prefill (rows > 8) still bypasses the panel path entirely. —— 该变量被批准后、在提交前被路径内实测否决，未落地。",
+ "main_touched": false,
+ "failure_reasons": [
+  "面板数 b8 变量未通过提交前预筛：真实逐层形状上 C4 不快于 C8（逐层 0.907–0.991，冷流 0.963–1.038，端到端 21.34 vs 21.25 ms）"
+ ],
+ "approved": {
+  "id": "lane7-030321-row-dependent-decode-panel-count",
+  "lane": "lane7",
+  "title": "Decode GEMM panel count must fall from 8 to 4 at batch 8: one variable in linear.py, -13.85 ms/step in decode_b8, neutral in b1/prefill",
+  "single_variable": "The panel count C of the `torch.bmm` decode path in `_linear` (mini_vllm/layers/linear.py, `_BMM_PANELS = 8` at :42 / `_panel_plan` at :56 / bmm call at :116) becomes a function of the decode row count only: C=8 for rows <= 2 (unchanged b1), C=4 for 4 <= rows <= 8 (b8). Nothing else changes: the same weights, the same value-preserving [C, out/C, in] view, no dtype change, no new op, no change to the head branch (`_BMM_PANELS_LARGE = 4`, which already picks 4), and prefill (rows > 8) still bypasses the panel path entirely.",
+  "why": "The decode step is a pure weight-streaming problem and the panel dimension is the only thing setting how fast BLAS reads those weights. Measured now on the real Qwen3-0.6B fp32 weights (8 threads, same contract as the gate), summed over 28 layers x {q,o,gate,up,down} plus the tied head = 2.149 GB streamed once per forward: at M=8, C=8 costs 79.43 ms (27.1 GB/s) while C=4 costs 65.58 ms (32.8 GB/s) and C=2 65.76 ms -- the same bytes, 13.85 ms apart (17.4%), because 8 panels narrow each GEMM to N=256..768 and the small-M kernel stops streaming. At M=1 the ordering inverts and C=8 is already the best of {2,4,8,16}: 77.04 / 44.76 / 29.56 / 29.43 ms, so the current constant is right for b1 and wrong for b8. Production b8 is exactly this shape: 8 rows, and only the 622 MB head gets 4 panels while every other weight gets 8 (linear.py:56-73). Carried (last cycle's profiler, not re-measured this round): decode_b1 step 65.4 ms with aten::bmm 41.14 ms; decode_b8 step 100.9 ms with aten::bmm 69.63 ms (69% of the step); SDPA 2.42/6.63, KV store 1.49/3.30, sampler 0.32, engine 0.8. So bmm is the dominant term in b8 and it is the term this variable moves. Headroom check that makes this credible rather than lucky: b1's 65.4 ms moves 2.38 GB (28 layers ~63 MB + 622 MB head, fp32) = 36 GB/s, and the machine's measured streaming floor is 67.7 GB/s (torch.sum over the 622 MB head, 9.19 ms) / 66.9 GB/s (dot); the M=1 panel aggregate already hits 72.7 GB/s on 2.149 GB, i.e. the b1 GEMM path is near floor and must not be touched, while the M=8 path at 27.1 GB/s is 2.4x off it. The obvious head-only tweak is refuted by the same numbers: switching the head to C=8 for rows=1 buys 12.12 -> 9.57 ms (2.55 ms, b1 only) = perf_index 1.013, below target, and 0 in b8 where the head already uses 4.",
+  "files": [
+   "mini_vllm/layers/linear.py"
+  ],
+  "expected_effect": {
+   "b8_step_ms_before": 100.9,
+   "b8_bmm_ms_before": 69.63,
+   "measured_panel_ratio_M8": 0.8256,
+   "b8_bmm_ms_after": 57.48,
+   "b8_step_ms_after": 88.75,
+   "r_b8": 1.137,
+   "r_b1": 1.0,
+   "r_pre": 1.0,
+   "perf_index_ceiling": 1.044,
+   "perf_index_basis": "(1.000 * 1.137 * 1.000) ** (1/3); b1 and prefill are neutral by construction (rows=1 keeps C=8, rows=512 bypasses the panel path)",
+   "break_even": "perf_index 1.03 needs r_b8 >= 1.0927, i.e. >= 8.56 ms of the 12.15 ms predicted saving (70% transmission, 12.3% of bmm). The measured panel delta is 17.4% of bmm, a 1.39x margin.",
+   "if_only_half_transmits": "6.1 ms -> r_b8 1.064 -> perf_index 1.021, a miss; hence the gate must confirm the step delta, not the microbenchmark"
+  },
+  "risk": "1) The 13.85 ms is a standalone microbenchmark; if the b8 step overlaps GEMM with KV/attention work the step delta could be smaller -- break-even is 70% transmission, so a 30% loss still misses. 2) The M=8 numbers come from a proxy layer (q,o,gate,up,down as separate tensors, repeated 28x) rather than the engine's fused qkv, so absolute times differ from the profiler (mine 79.43 vs carried 69.63 for bmm); only the within-M ratio is used, and it is measured on identical bytes and tensors. 3) The plan cache key at linear.py:107 is (weight.data_ptr(), bias is None) and would silently keep the rows=8 plan for a rows=1 step if the row bucket is not folded into the key -- this is the most likely way to make b1 regress 2.6x (77.04 ms) and the gate would catch it as a b1 regression. 4) Any case with 3 <= rows <= 7 is untested by the gate; the rule keeps C=8 for rows <= 2 and C=4 for 4..8, so rows=3 gets C=4 by the bucket, unmeasured. 5) Correctness is preserved exactly: each output element is still the same K-ordered dot product, only the column blocking changes, so the accuracy gate should be bit-identical -- if it is not, the change is wrong.",
+  "test_plan": "1) Unit-level: for one [out,in] weight and rows in {1,2,4,8}, assert `_linear` output equals `F.linear` bit-exactly for both panel buckets (the existing linear tests should already parametrize this; add the rows=4..8 bucket). 2) Assert the plan cache returns a different entry for rows=1 vs rows=8 on the same weight (the regression this change can most easily introduce). 3) Microbenchmark inside the candidate checkout: rerun the M=1/M=8 aggregate sweep and require ratio >= 0.87 (i.e. at least half the predicted 13.85 ms) before spending a gate. 4) One ABBA gate (scripts/run_gate.py, 2 rounds) and require perf_index >= 1.03 with r_b1 >= 0.995 and r_pre >= 0.995; the pass criterion is the step-level delta, not the microbenchmark. 5) Accuracy gate must be unchanged/bit-identical; any drift means the panel view is not value-preserving. Do not run the full test suite; run only tests touching mini_vllm/layers/linear.py and the gate's own contract tests.",
+  "gate_required": true,
+  "gate_required_note": "提案自评 gate_required=false（因为它自认为只是投影/分块改动），TL 判定相反：它改的是被 benchmark 实测的 decode 路径，所以必须过 gate（run_gate.py --rounds 4 --accuracy）。",
+  "landed": null
+ },
+ "filed_clocks": {
+  "lane1": "03:12:13",
+  "lane2": "03:16:24",
+  "lane3": "03:14:36",
+  "lane4": "03:12:58",
+  "lane5": "03:14:26",
+  "lane6": "03:16:05",
+  "lane7": "03:12:25",
+  "lane8": "03:12:30"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1": null,
+ "b1_clock": null,
+ "verdicts": {
+  "lane1": "rejected",
+  "lane2": "rejected",
+  "lane3": "rejected",
+  "lane4": "rejected",
+  "lane5": "rejected",
+  "lane6": "rejected",
+  "lane7": "approved",
+  "lane8": "rejected"
+ },
+ "verdict_field_note": "只批一个变量；其余 7 份按原因写入 not_approved_ids。",
+ "queue_carried": [
+  "lane1",
+  "lane2",
+  "lane3",
+  "lane4",
+  "lane5",
+  "lane6",
+  "lane8"
+ ],
+ "note_process": "8 个只读 worker 在裁决前各写 1 份提案；TL 只批 1 个。",
+ "not_approved_ids": [
+  {
+   "id": "lane1-030321-unusable-threads-refusal",
+   "lane": "lane1",
+   "reason": "与 lane2 同一条读取/写入链上的重叠变量：lane2 在读取端把\"存在的坏值\"变成 ERROR，lane1 在写入端拒收；本轮只批一个，lane1 的可行性与 0/1192 拒收面写入 §7.363.G 作为下一轮候选。"
+  },
+  {
+   "id": "lane2-030321-a20-threads-positive-int",
+   "lane": "lane2",
+   "reason": "与 lane3 争夺同一个 A20 clause：lane2 判\"类型必须是正整数\"，lane3 判\"比较必须按数值\"。两者都要改 check_evidence.py 的同一个 contract-vs-row 判定段，本轮不能同时落。lane2 的 RED/GREEN 记录保留为下一轮材料。"
+  },
+  {
+   "id": "lane3-030321-a20-threads-numeric-compare",
+   "lane": "lane3",
+   "reason": "A20 数值比较是干净的 25 分钟修复，但它是\"读取端容忍写入端已经规范化过的文本\"，属可读性与一致性，不改变任何被冻结的产物；本轮把唯一的变量名额给了一个有实测 1.044 上限的性能候选。"
+  },
+  {
+   "id": "lane4-030321-manifest-chokepoint-tripwire",
+   "lane": "lane4",
+   "reason": "§7.361.G#4 被证伪（唯一写者 build_bundle 必过 _freeze_preconditions，11/11 重冻结 0 拒收），剩余产物是一个新的测试模块——是护栏，不是变量；该证伪写入 §7.363.G。"
+  },
+  {
+   "id": "lane5-030321-bf16-bytes-refuted-harness-dtype-knob",
+   "lane": "lane5",
+   "reason": "bf16 估算被它自己的实测推翻（本机 bf16 bmm 是慢路径，B8 103.87→253.99 ms/step，0.409x，且 2/8 贪心序列漂移），所以它没有给出可建的性能变量；harness dtype 旋钮默认 fp32、效应恒为 1.000，留作下一轮工具材料。"
+  },
+  {
+   "id": "lane6-030321-proposal-scope-vs-landed",
+   "lane": "lane6",
+   "reason": "提案范围-落地对照的普查很有价值（26/26 精确、127 未配对、0/157 有行数估计），但它自己也说明不会抓住 015712 的行数漂移，且是 WARN 级新 arm；写入 §7.363.G 的下一轮队列。"
+  },
+  {
+   "id": "lane8-030321-a198-flag-command-position",
+   "lane": "lane8",
+   "reason": "A198 的 15 个假阳性分类与\"只算命令尾\"的收紧都成立，但它删的是 WARN 假阳性（504→489），不改变任何被发布的证据；本轮让位给性能变量。"
+  }
+ ],
+ "notes": "本轮的候选池第一次包含一个被实测支撑的 b8 单变量（面板数随行数变），其余 7 份都是证据链/护栏材料，写入 §7.363.G。 补记：本轮把唯一的变量名额给了 lane7，它在提交前被自己的预筛杀掉，所以零代码变更、no_gate、perf_index=1.0；被它挤掉的名额里，§7.362 队列的第一、二顺位（lane3 的 A20 数值比较、lane1 的不可用 threads 拒收）本轮都有完成品，写入 §7.363.E/G 作为下一轮第一顺位。裁决文件写过两次，预登记副本 tl/decision_preregistered.json 保留。",
+ "proposals": {
+  "filed": [
+   "lane1-030321-unusable-threads-refusal",
+   "lane2-030321-a20-threads-positive-int",
+   "lane3-030321-a20-threads-numeric-compare",
+   "lane4-030321-manifest-chokepoint-tripwire",
+   "lane5-030321-bf16-bytes-refuted-harness-dtype-knob",
+   "lane6-030321-proposal-scope-vs-landed",
+   "lane7-030321-row-dependent-decode-panel-count",
+   "lane8-030321-a198-flag-command-position"
+  ],
+  "required": 8,
+  "approved": "lane7-030321-row-dependent-decode-panel-count",
+  "approved_lane": "lane7",
+  "record": "benchmarks/results/gates/030321/proposals_decision.json"
+ },
+ "decision_rewritten_after_measurement": true,
+ "decision_preregistered_copy": "/data/home/lucasbai/dsh_output/030321/tl/decision_preregistered.json",
+ "decision_rewritten_note": "本文件写过两次，两次都可查：第一版（mtime 03:17:20，原样冻结在 tl/decision_preregistered.json）把本轮预登记为 decision=\"accepted\"、kind=\"gate\"，即“TL 已批准 lane7，通过与否待门禁实测”。施工后、提交前，提案 test_plan 第 3 步的预筛不通过（逐层 A/B 0.907–0.991，冷流三次 1.038/0.963/0.996，端到端 21.34 vs 21.25 ms），候选在提交前还原，没有可测对象，于是执行路径改为 no_gate，本文件在测量之后被改写成 rejected/no_gate。被冻结的是“批准哪个变量”（第一版里已固定为 lane7），改动的是“这轮是否提交门禁”这一由测量决定的分支；两份文件并存以便读者自行判断差异。",
+ "gate_aborted": true,
+ "gate_aborted_reason": "提交前预筛不通过：真实逐层形状上面板数不是杠杆（见 failure_reasons）。起门禁只能测到噪声（预期 perf_index≈1.0 或轻微倒退），故未运行 run_gate.py，rounds=0。",
+ "approved_build_outcome": "built, measured, refuted before any commit, reverted: linear.py 被改成随行数选面板（并把 plan 缓存键折进 row bucket）、两个测试引脚同步更新；三次 A/B 后全部 git checkout -- 还原，相对 base 9f55ccc7 的代码 diff 为空。",
+ "reverted_files": [
+  "mini_vllm/layers/linear.py",
+  "tests/test_linear_layout.py",
+  "tests/test_linear_panel_dispatch_pin.py"
+ ],
+ "verdicts_note": "lane7 的 verdict 仍是 approved（批的是变量，不变）；该变量落地结果为 approved_build_outcome，本轮 cycle 结论为 rejected/no_gate。",
+ "lane_count": 8,
+ "filed": [
+  "lane1-030321-unusable-threads-refusal",
+  "lane2-030321-a20-threads-positive-int",
+  "lane3-030321-a20-threads-numeric-compare",
+  "lane4-030321-manifest-chokepoint-tripwire",
+  "lane5-030321-bf16-bytes-refuted-harness-dtype-knob",
+  "lane6-030321-proposal-scope-vs-landed",
+  "lane7-030321-row-dependent-decode-panel-count",
+  "lane8-030321-a198-flag-command-position"
+ ],
+ "filed_note": "8 个只读 worker 各交 1 份提案，全部早于裁决落盘；id 与 gates/030321/proposals.json 的 filed_lanes 一一对应。"
+}

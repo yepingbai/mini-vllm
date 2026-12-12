@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-13T02:51:30+0800",
+ "generated_at": "2026-12-13T03:57:38+0800",
  "git": {
-  "branch": "bench-dev-improved-015712-agent1",
-  "head_sha": "c3d0c2ec",
-  "head_subject": "cycle 015712 B1: refuse to freeze a contract whose threads is not a positive integer"
+  "branch": "bench-dev-improved-030321-agent1",
+  "head_sha": "9f55ccc7",
+  "head_subject": "cycle 015712 M3: 7.362.L post-publish numbers (1192, e866f362, ahead 2283)"
  },
  "summary": {
-  "cycles": 1192,
+  "cycles": 1193,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14315,6 +14315,18 @@
    "n": 1192,
    "run_id": "015712",
    "created_at": "2026-12-13T02:48:49+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1193,
+   "run_id": "030321",
+   "created_at": "2026-12-13T03:54:10+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

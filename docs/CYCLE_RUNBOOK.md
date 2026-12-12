@@ -36427,3 +36427,155 @@ B1 树上（gates 目录还没写）`ERRORS: 0 / WARNINGS: 503`、账本行落�
 文本 `"8"` 被 A20 指控 `[1,1,0,0,0]`），第二顺位是 `"abc"`/`""` 静默回落到字面量 8；
 性能侧按 lane7 的 `refute-all`，下一个真杠杆是「字节」（fp32→bf16）或形状专用 kernel，
 两者都超出单变量轮次，需要在队列里单独立项。
+
+## §7.363 门禁前的自筛杀掉了一个候选：b8 面板数在真实逐层形状上不传导（cycle 030321，2026-12-13 03:03:21，agent1）
+
+本轮是八提案、一裁决的常规轮：8 个只读 worker 各写 1 份提案（最晚 03:16:24 落盘），
+TL 只批 1 个（`lane7-030321-row-dependent-decode-panel-count`），其余 7 份的证伪与普查
+写进 §7.363.G。批下来的变量是**把 decode 的 `torch.bmm` 面板数从常量 8 改成随行数变**
+（rows≤2 保持 8，rows 3..8 用 4），改一个文件 `mini_vllm/layers/linear.py`。
+结论先说：**它在提交前被提案自己的验收步骤杀掉了，本轮零代码变更、没跑门禁。**
+
+### §7.363.A 提案说了什么，数字有多大
+
+lane7 的提案自带一组实测（我把它当"carried，未复测"引用）：真实 Qwen3-0.6B fp32 权重、
+8 线程、2.149 GB/forward 的代理聚合上，M=8 用 8 面板是 79.43 ms（27.1 GB/s），用 4 面板是
+65.58 ms（32.8 GB/s），**差 13.85 ms / 17.4%，同样字节**；M=1 时顺序反过来（C=8 29.56 ms
+vs C=4 44.76 ms），所以它要求"随行数变"而不是"改成 4"。按
+`perf_index=(r_b1·r_b8·r_pre)^(1/3)` 外推：b8 的 bmm 69.63 ms 省 12.15 ms，r_b8=1.137，
+上限 **1.044**，破 1.03 只需要 70% 的传导。
+
+这份提案的 `test_plan` 第 3 条自己写了必须满足的前置条件：*"在候选 checkout 里重跑 M=1/M=8
+聚合扫描，要求 ratio ≥ 0.87（至少传导一半）再花门禁"*。TL 批准后先做这一步——也就是下面三组测量——
+而不是直接起门禁。
+
+### §7.363.B 三组复测：都不传导
+
+三组都在候选 checkout（`linear.py` 已改成随行数选面板）里跑，8 线程，脚本留在
+`/data/home/lucasbai/dsh_output/030321/probe/panel_ab.py` 与 `/tmp/panel_{layer,cold}.py`。
+
+1. **逐层热缓存 A/B**（rows=8，真实宽度 `[4096,1024]`/`[6144,1024]`/`[1024,3072]`，
+   每形状 15 次取最小）：C8/C4 = **0.991 / 0.907 / 0.928**。比值 <1 表示 4 面板更慢。
+2. **冷流 A/B**（28 层 × 4 投影 = **1.76 GB** 工作集，跨 pass 交替 C8/C4，跑 3 个 pass）：
+   ratio **1.038 / 0.963 / 0.996**。C8 的 1.76 GB 用 56.5–61.8 ms，即 **28–31 GB/s**，
+   与门禁档案里 b8 `aten::bmm` 69.63 ms / ~2.4 GB ≈ 34 GB/s 同一量级——冷流条件确实复现了，
+   但两个面板数的差别没有复现。
+3. **端到端 `_linear` 聚合**（五个真实宽度含 622 MB 头）：rows=8 是 new **21.34 ms** vs
+   const8 **21.25 ms**；rows=1 是 12.32 vs 11.95 ms。两者都落在同一噪声带（±3%），
+   而 rows=1 的那条按理应当**完全相同**（rows=1 仍走 8 面板），它差 3% 正好标出噪声底。
+
+### §7.363.C 为什么不传导（这是本节要留下的知识）
+
+lane7 的 79.43/65.58 是在"同一组 5 个张量重复 28 次"的代理里量的。代理在两个方面偏离真实模型：
+
+- **头本来就不是 8 面板**。622 MB 的 `[151936,1024]` 走 `_BMM_PANELS_LARGE=4`（`linear.py:49-51`），
+  两个 arm 里它都是 4，所以"17.4%"只可能来自普通权重；
+- **普通权重单层只有 8–25 MB**，28 层重复扫描时它们在 256 MB 的 L3 里反复命中，代理却把
+  同一组张量重复 28 次堆成 2.1 GB 的冷流幻觉。真实 b8 一步虽然也要搬 2.4 GB，但那是**每层不同的
+  张量**，逐层 8–25 MB 的单元在预算内被流式读取时，面板数对带宽不再有杠杆——本节的第 2 组测量
+  就是这个条件下的结果（冷流工作集 1.76 GB，比值仍在噪声里）。
+
+一句话：**面板数是"小 M 的并行度"技巧，不是"字节"技巧；它在 b1 有效（那里已经是最优），
+在 b8 的真实逐层形状上不成立。** 提案 `risk` #2 自己写了"代理而非引擎里的 fused qkv"，
+这次是那行风险兑现了。
+
+### §7.363.D 过程披露：裁决文件写过两次，预登记副本保留
+
+这是本轮唯一需要读者警惕的过程细节，如实记录：
+
+- **第一版**（`dsh_output/030321/tl/decision.json`，03:17:20 落盘）把本轮预登记为
+  `decision: "accepted" / kind: "gate" / passed: null / perf_index: null`，字段 `gate_pending_note`
+  写明"批准一个性能变量并因此提交门禁，通过与否以 gate.json/comparison.json 为准"。
+- 施工后、提交前，第 3 条前置条件不通过。若此时仍起门禁，测到的是 1.0 附近（甚至因为缓存键
+  改动而轻微倒退），于是本轮按"证伪"收口：**零代码变更 + `no_gate` 行**。
+- 但 `no_gate.json` 与 `proposals_decision.json` 若在 `decision`/`kind` 上不一致，A169 会报错
+  （两者都在时逐字段比对）。所以裁决文件在**测量之后**被改写成
+  `decision: "rejected" / kind: "no_gate" / passed: false / perf_index: 1.0 / b8_tok_s: 78.76`，
+  **第一版原样冻结**在 `dsh_output/030321/tl/decision_preregistered.json`，两份都可查。
+- 这不是"按结果改裁决"：批准哪个变量在第一版里已经冻结（lane7），改的只是"这轮是否提交门禁"
+  这个由测量决定的执行路径；预登记副本让读者可以自己判断差了多少。
+
+另一处披露：`no_gate.json` 的 `one_variable` 字段写的是"lane7 的单变量 + 该变量被批准后、
+在提交前被路径内实测否决，未落地"，不是把被否决的变量说成落地变量；`authored_files` 是空列表。
+
+### §7.363.E 本轮没做的事，以及它的代价
+
+- **没跑门禁**（`run_gate.py`）：没有候选可测；起门禁只会花约 6–20 分钟测噪声。
+- **没跑 12 条 golden 精度用例**：`accuracy.cases = null`，最终行写 `acc -/12`。
+- **没有落地任何变量**。这是本轮的真实代价，而且代价不小：§7.362 结尾给下一轮列的
+  第一顺位（写侧 `int()` 强转 vs 读侧不强转，文本 `"8"` 被 A20 指控 `[1,1,0,0,0]`）与
+  第二顺位（`"abc"`/`""` 静默回落到字面量 8）**这一轮都有人交卷**：
+  lane3 的 `lane3-030321-a20-threads-numeric-compare`（25 分钟，改动后 checker 日志逐字节相同，
+  `ERRORS: 0 / WARNINGS: 503`）与 lane1 的 `lane1-030321-unusable-threads-refusal`
+  （拒收面 0/1192 行、0/11 bundle）。它们被一个"看起来更像性能"的名额挤掉了。
+  把这件事写下来，是因为**下一轮的第一顺位就是它们**，不是重开面板数。
+
+### §7.363.F 本轮的数字账（全部为实测或明确标注 carried）
+
+| 量 | 值 | 来源 |
+|---|---|---|
+| M=8 代理聚合 C=8 / C=4 | 79.43 / 65.58 ms（−17.4%） | carried，lane7 提案 |
+| 逐层热缓存 C8/C4（rows=8） | 0.991 / 0.907 / 0.928 | 本轮实测 |
+| 冷流 1.76 GB C8/C4（三次） | 1.038 / 0.963 / 0.996 | 本轮实测 |
+| 端到端 `_linear` rows=8 / rows=1 | 21.34 vs 21.25 / 12.32 vs 11.95 ms | 本轮实测 |
+| 冷流 C8 带宽 | 28–31 GB/s（1.76 GB / 56.5–61.8 ms） | 本轮实测 |
+| b8 bmm（门禁档案） | 69.63 ms / ~2.4 GB ≈ 34 GB/s | carried，§7.362 |
+| 提案外推上限 | perf_index 1.044，破 1.03 需 70% 传导 | carried，lane7 计算 |
+| 本轮 perf_index | 1.0（无候选） | 无测量 |
+| b8_tok_s | 78.76（carried，015712 发布行） | 无测量 |
+
+### §7.363.G 其余七份提案的去向（下一轮队列）
+
+1. **lane3（第一顺位）** `lane3-030321-a20-threads-numeric-compare`：A20 的 contract-vs-row 比较
+   从裸 `!=` 改成 A13 已在同一对值上用的数值规则（`_a13_float` 两侧，`check_evidence.py:1166-1168`）。
+   实测：文本 `"8"` 现在让 A20 计数 `[1,1,0,0,0]` 并报 1 条 ERROR，同一对值在 A13 里是安静的；
+   打补丁后整份 checker 日志逐字节相同（`ERRORS: 0 / WARNINGS: 503`，A20 `11/4/4/7/0`），
+   合成行 `[1,1,0,0,0]` → `[1,1,1,0,0]`。25 分钟。
+2. **lane1（第二顺位）** `lane1-030321-unusable-threads-refusal`：`_freeze_preconditions` 对
+   `config` 是对象且含 `threads` 键、而 `_num(...)` 为 None 的行拒收（不再静默回落到字面量 8）。
+   实测拒收面 **0/1192 行**、0/11 已接受行、11/11 bundle 仍冻成 `threads: 8`；`"abc"`/`""`/`null`
+   在 HEAD 上都会冻成 8（`probe_snapshot.py`）。40 分钟。
+3. **lane2** `lane2-030321-a20-threads-positive-int`：读取端要求 `contract["threads"]` 是正整数，
+   即使它与行一致。RED：合成 bundle（真 v011 manifest + 行 033005）把 contract/row 都写 0
+   → 计数 `[1,1,1,0,0]`、0 条 A20 发现；GREEN：`[1,1,0,0,1]`，11/11 真 bundle 不受影响。
+   与 lane3 抢同一段代码，不能同轮落。
+4. **lane4** `lane4-030321-manifest-chokepoint-tripwire`：**证伪了 §7.361.G#4 的"第三条写路径"**——
+   唯一写者是 `version_snapshot.py:758` 的 `build_bundle`，它必过 `_freeze_preconditions`（:694）；
+   11/11 重冻结 0 拒收。剩下的产物是一个钉住"唯一写者/守卫在前"的测试模块，是护栏不是变量。
+5. **lane5** `lane5-030321-bf16-bytes-refuted-harness-dtype-knob`：**推翻了自己上一轮的估算**——
+   本机（EPYC 7K62，只有 avx2）bf16 bmm 是慢路径，面板形状慢 92–220×，B8 从 103.87 → 253.99 ms/step
+   （0.409×），且 2/8 贪心序列漂移。所以"fp32→bf16 省 50% 字节、上限 1.35"在本机不成立；
+   它提的最小一步是给 `bench_gate.py` 加默认 fp32 的 `--dtype` 旋钮（效应恒为 1.000），属工具。
+6. **lane6** `lane6-030321-proposal-scope-vs-landed`：提案文件声明 vs 落地清单的普查——
+   157 个有落地清单的 gate 轮里只有 30 份被批准提案点名文件（5 份可长期保存），26/26 精确、0 漂移；
+   **0/157 带机器可读的行数估计**，所以 015712 的 `+19/-0` vs `37/7` 无法判断是系统性还是一次性，
+   能确证的缺陷是"这一对根本不存在"。拟建 A316（WARN 级），50 分钟，且自认抓不住 015712 的行数漂移。
+7. **lane8** `lane8-030321-a198-flag-command-position`：A198 的 24 条里只有 15 条来自 flag 分支，
+   **15 条全是假阳性、0 真阳性**（6 条 `--numstat`、1 条 `--name-only`、4 条 `--since`、3 条
+   `--no-prefix-cache`、1 条 `--decision`）；其余 9 条是另一条分支（缺失脚本）不是 flag 漂移。
+   收紧到"只算命令尾"后 24 → 9（总量 504 → 489），83 条命令位引用全部保留，12/12 既有测试绿。
+
+### §7.363.H 校核
+
+- 8 份提案全部早于裁决：最晚 mtime 03:16:24，裁决 03:17:20，提交在裁决之后。
+- 分支 `bench-dev-improved-030321-agent1` 相对 base `9f55ccc7` 的代码 diff 为空
+  （施工中的三个文件在提交前已 `git checkout --` 还原），`main` 未触碰。
+- `benchmarks/bench_gate.py` sha256 仍是 `662ccd3e…6523`（冻结值）。
+- 全量 pytest 一共跑了两遍，第一遍红、第二遍绿，经过如下（不修饰）：
+  - **第一遍（03:20 起，920.39 s）**：`8 failed, 4806 passed, 1 xfailed`，`FULL_SUITE_EXIT=1`。
+    8 条失败**全部**来自我把 `benchmarks/results/gates/030321/` 目录写在了跑套件之前：
+    `test_check_evidence.py::test_repo_gate_dirs_exit_zero`、`test_check_evidence_ledger.py` 的 6 条
+    "real archive" 用例、以及 `test_check_evidence_scan_scope.py::test_the_real_archive_still_passes_by_default_discovery`，
+    断言里明写 `'cycle': '030321', 'level': 'ERROR', 'check': 'A6-changed-file-missing'`——
+    也就是我自己在别处预期的"gates 目录已存在而账本行还没有"的那 3 条 ERROR（A6 ×2 + A7 ×1）被这些
+    只看真实档案的测试抓到了。`tests/conftest.py` 的 autouse fixture 只把 `prelease_publish.GATES` 指到不存在的路径，
+    没有覆盖 `check_evidence` 的默认发现路径，所以这 8 条照旧读真实档案。015712 之所以没踩到，只是因为它先跑套件、
+    后写 gates 目录（§7.362 白纸黑字写了这一点），不是它做对了什么。
+  - **第二遍（03:37 起）**：把 `gates/030321/` 整体移到 `dsh_output/030321/gates_staged/030321`，
+    `git status --porcelain` 为空、`HEAD=9f55ccc7`，再跑：`4814 passed, 1 xfailed, 1 warning in 1157.20s (0:19:17)`，`FULL_SUITE_EXIT=0`
+    （日志 `dsh_output/030321/full_suite_clean.log`，第一遍日志保留为 `full_suite.log`）。
+    跑完之后才把 gates 目录放回、写账本行、打 M2 提交——顺序与本项目的既有约定一致。
+  - 这条弯路值得写进本节：**档案一致性测试会读真实 gate 目录，所以"先写 gates 再跑套件"必然自伤**；
+    两个 run（920 s / 1157.20 s）的差别只在档案状态，被测代码都是同一个 `9f55ccc7`。
+- `check_evidence.py`：写 gates 目录后、账本行前预期 A6 的 1 ERROR；账本行后、发布前预期 13 ERROR
+  （A22/A25-A32/A35/A37 + A44/A45）；发布后应为 `ERRORS: 0`，实测值写在本节末尾的补记里。

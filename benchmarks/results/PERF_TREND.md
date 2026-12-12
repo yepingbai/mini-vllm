@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1192**
+- accepted / 总轮次：**11 / 1193**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1252,6 +1252,24 @@ RED 是实测的（HEAD 整棵树，未打补丁）：新增 `tests/test_version
 判据是运行时自己的：torch 对 `set_num_threads(0)`/`(-1)` 抛 `set_num_threads expects a positive integer`（实测），门禁在 `bench_gate.py:298` 把线程数交给 torch，所以被拒的输入只可能是「这一行记了一次不可能发生的运行」。拒绝面为零（实测）：1191 行账本 0 行会被拒（`config.threads` 分布 `{"None": 1125, "8": 66}`）；11/11 个已冻结包 `threads` 全是 8；11 个 accepted 行 0 拒绝（4 行自写 int 8、7 行 legacy 回落字面量 8）；`dtype` 与 `threads` 同时坏时仍然先报 `dtype`，§7.361 的七条用例一条没改、全绿。RED→GREEN 实测：HEAD 源码上新用例 3 failed / 11 passed（`DID NOT RAISE BundleError`），条款落地后 14 passed、两个契约测试文件 22 passed、`-k version_snapshot` 家族 126 passed。
 本轮**没有**性能变量，这是 lane7 量出来的 `refute-all`，不是没找：B1 步 65.4 ms / B8 步 100.9 ms，`aten::bmm` 41.14 / 69.63 ms（B8 的 72%），SDPA 2.42 / 6.63，KV store 1.49 / 3.30，sampler 0.32，引擎开销 0.8；带宽地板 65.2 GB/s 而 B8 的 GEMM 段只有 33 GB/s；最好的候选（避开 batch-1 paged KV gather，2.362 ms vs 0.029 ms 视图）只帮 B1、且改的是 `engine/model_runner.py`（不在计时元组里），新池子上现有代码本来就走视图。上限 `perf_index` 1.0121（把 profiler 的 4.53 ms 全算上 1.0242），要摸到 1.03 需要 b1 与 b8 两边各再省 3.5 ms/步，而五组独立 GEMM 扫描与手写 bmm 全是负结果：那 72% 是 BLAS 地板。下一个真杠杆是字节（fp32→bf16，B8 上上限约 1.35）或形状专用 kernel，都是多文件、超出单变量。所以没有起门禁、没有跑 `bench_gate.py`、没有跑 12 条 golden，本轮如实记 `rejected`、`perf_index` 用 1.0 占位（与 010304 同一写法）。
 留下的债（都实测过、都写进 notes）：文本 `"8"` 被强转成 int 8 后被 A20 指控（计数 `[1,1,0,0,0]`）；JSON `true` 到契约时已是 int 1、A20 matched；`"abc"`/`""` 静默回落到字面量 8（包声称一个行里从没写过的线程数）；`--model --model=Qwen3-8B` 这种打错的 argv 会冻出 `model: "--model=Qwen3-8B"`；§7.361.G#4（第三条写路径绕过 `_freeze_preconditions`）依然成立。这五条各是一个独立变量，本轮为守住单变量一条都没碰。 |
+| 1193 | `030321` | 2026-12-13T03:54:10 | rejected | 1.000 | — → — | — → — | — → — | None/None | 证据记录：本轮唯一的变量在**提交前**被它自己的验收步骤证伪，所以零代码变更、没起门禁。
+
+TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/layers/linear.py` 的 decode 面板数 `_BMM_PANELS = 8`（:42，`_panel_plan` :56，`torch.bmm` :116）改成随行数走——rows<=2 保持 8，4<=rows<=8 用 4，头（622 MB，`_BMM_PANELS_LARGE=4`）本来就走 4、prefill（rows>8）本来就绕开面板路径。提案自带实测：真实 Qwen3-0.6B fp32 权重、8 线程、2.149 GB/forward 的代理聚合上，M=8 用 C=8 是 79.43 ms（27.1 GB/s）、C=4 是 65.58 ms（32.8 GB/s），同一批字节差 13.85 ms（17.4%）；按 `perf_index=(r_b1·r_b8·r_pre)^(1/3)` 外推 b8 的 `aten::bmm` 69.63 ms 省 12.15 ms → 上限 1.044，破 1.03 只要 70% 传导。它自己写 `gate_required=false`，TL 判定相反（改的是被计时器测的 decode 路径）并要求过门禁。
+
+但在花门禁之前先执行了提案 `test_plan` 第 3 步（"在候选 checkout 里重跑 M=1/M=8 聚合扫描，要求 ratio ≥ 0.87 再花门禁"）。三次测量都说不传导：
+1) 逐层热缓存 A/B（rows=8，真实宽度 `[4096,1024]`/`[6144,1024]`/`[1024,3072]`，每形状 15 次取最小）：C8/C4 = **0.991 / 0.907 / 0.928**，4 面板并不更快；
+2) 冷流 A/B（28 层×4 投影 = **1.76 GB** 工作集，跨 pass 交替 C8/C4，三个 pass）：ratio **1.038 / 0.963 / 0.996**，落在噪声里；C8 的 1.76 GB 用 56.5–61.8 ms = **28–31 GB/s**，与门禁档案里 b8 bmm 69.63 ms / ~2.4 GB ≈ 34 GB/s 同量级，说明冷流条件确实复现了，但两个面板数的差别没复现；
+3) 端到端 `_linear` 聚合（五个真实宽度含 622 MB 头）：rows=8 是 new **21.34 ms** vs const8 **21.25 ms**，rows=1 是 12.32 vs 11.95 ms（rows=1 按设计两臂相同，那 3% 就是噪声底）。
+
+解释：79.43/65.58 是在"同一组 5 个张量重复 28 次"的代理里量的。代理在两处偏离真实模型——头在两个 arm 里本来就都是 4 面板，所以 17.4% 只可能来自普通权重；而普通权重单层只有 8–25 MB，28 层重复扫描时在 256 MB L3 里反复命中，真实 b8 一步搬的 2.4 GB 是**每层不同的**张量。面板数是"小 M 的并行度"技巧而不是"字节"技巧：它在 b1 有效（那里已是最优，C∈{2,4,8,16} 实测 77.04/44.76/29.56/29.43 ms），在 b8 的真实逐层形状上不成立。提案 `risk` #2 自己写了"代理而非引擎里的 fused qkv"，这次是那行风险兑现了。
+
+因此源码一个字节没改：`linear.py` 与两个测试引脚（`tests/test_linear_layout.py`、`tests/test_linear_panel_dispatch_pin.py`）在提交前全部 `git checkout --` 还原，cycle 分支相对 base `9f55ccc7` 的代码 diff 为空；`benchmarks/bench_gate.py` sha256 仍是 `662ccd3e…6523`。没有起 `run_gate.py`（rounds=0）、没有跑 12 条 golden（`acc -/12`），`perf_index` 用 1.0 占位、`b8_tok_s` 沿用 015712 发布行的 78.76（carried，本轮无计时）。
+
+过程披露（两条，都不修饰）：
+1) **裁决文件写过两次**。第一版（mtime 03:17:20）把本轮预登记为 `decision="accepted"/kind="gate"`（"已批准 lane7，通过与否待门禁"），原样冻结在 `dsh_output/030321/tl/decision_preregistered.json`；测量后执行路径改为 no_gate，裁决文件在测量之后被改写成 `rejected/no_gate`，两份都可查。改的是"这轮是否提交门禁"这个由测量决定的分支，"批准哪个变量"在第一版里已经冻结。
+2) **全量套件跑了两遍**，第一遍红。03:20 起的第一遍是 `8 failed, 4806 passed, 1 xfailed`（`FULL_SUITE_EXIT=1`），8 条失败全部因为我把 `benchmarks/results/gates/030321/` 写在了跑套件之前，断言里明写 `'cycle': '030321', 'check': 'A6-changed-file-missing'`——正是「gates 目录已存在、账本行还没有」的 3 条 ERROR 被 `test_check_evidence*` 的 real-archive 用例抓到（`tests/conftest.py` 的 autouse fixture 只把 `prelease_publish.GATES` 指走，没覆盖 `check_evidence` 的默认发现路径）。把 gates 目录整体移出树、确认 `git status --porcelain` 为空后重跑，第二遍绿。两遍跑的都是同一个提交 `9f55ccc7`，变的只是档案状态；两份日志都在（`dsh_output/030321/full_suite.log` / `full_suite_clean.log`）。
+
+代价与下一轮：本轮没落地任何变量，而被挤掉的 7 份里有 §7.362 队列的前两顺位——lane3 的 A20 数值比较（改后 checker 日志逐字节相同，`ERRORS: 0 / WARNINGS: 503`，合成行 `[1,1,0,0,0]`→`[1,1,1,0,0]`，25 分钟）与 lane1 的不可用 `threads` 拒收（拒收面 0/1192 行、0/11 bundle，40 分钟）。下一轮第一顺位是它们，不是重开面板数；面板数这条线可以从候选池里划掉（写入 §7.363.C）。 |
 
 ## 读图规则
 
