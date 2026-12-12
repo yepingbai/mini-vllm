@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "cycle": "152935",
+ "passed": 4758,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "raw": "4758 passed, 1 xfailed, 1 warning in 1144.91s (0:19:04)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/152935/full_suite.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一条命令的日志",
+ "head": "43c1624757cb70b045c1b6154dd2a2888ca6f627",
+ "run_head": "43c1624757cb70b045c1b6154dd2a2888ca6f627",
+ "note": "实测（本轮唯一一遍全量）：`4758 passed, 1 xfailed, 1 warning in 1144.91s (0:19:04)`，`FULL_SUITE_EXIT=0`。跑在干净提交树上——B1 `43c16247` 在 15:40:24 提交，全量随后起跑，此时 `git status --porcelain` 为空；`docs/CYCLE_RUNBOOK.md` 的 §7.350 是在全量跑完之后才写的。不传 `--timeout`、不经管道（管道会把退出码变成 `tail` 的）、`env -u MINI_VLLM_PREFILL_THREADS` 让线程池走默认值。与上一轮（143901，4758 passed）相比条数不变：本轮只把两条恒真断言改成等值断言，没有新增/删除 test 节点。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "green",
+  "why_two_runs": "全量只跑一遍；两个单文件的多次运行是 GREEN 与两个 RED 反向对照，不是重试。",
+  "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_run` 是仓库里的已知偶发项；本轮全量里它是绿的，没有重跑、也没有把它标成 skip。"
+ },
+ "doc_reading_tests": {
+  "files": [
+   "tests/test_check_evidence_doc_cli_flags.py",
+   "tests/test_check_evidence_docs_commands.py",
+   "tests/test_check_evidence_document_references.py",
+   "tests/test_check_evidence_runbook_commands.py",
+   "tests/test_check_evidence_runbook_gate_values.py",
+   "tests/test_check_evidence_specialist_roster.py"
+  ],
+  "result": "51 passed（DOC_EXIT=0，doc_tests.log 目前 2 次调用全绿；每次都是 6 个文件一次调用、51 passed；本文件记的是最后一次的条数与退出码，§L 之后还会再追加一次）",
+  "when": "§7.350 定稿之后（含补提案 mtime 的那 1 行之后）；6 个文件一次调用跑完，基线 51 条"
+ }
+}
