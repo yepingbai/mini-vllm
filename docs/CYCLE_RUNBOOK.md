@@ -33526,3 +33526,40 @@ M3 再 +1 → 下一轮的 base 是 **2226**（§L 记实测值）。
    lane5 `Sampler(vocab_limit)` 的调用点传递（第二个变量）。
 7. `check_evidence.py:6416-6421` A64 的「文档不再声明就静默跳过」失明；A103 从 `WARN` 升到 `ERROR`
    仍是独立的一项（今天写反方向仍然 `RESULT: PASS`）。
+
+### L. 发布结果（实测值，写在这里的都是跑出来的）
+
+| 检查 | 结果 |
+| --- | --- |
+| 发布前 `check_evidence --since 135744` | `RESULT: FAIL (13 new error(s))`、`ERRORS: 13 (0 baselined, 13 new); WARNINGS: 486`——13 条全是投影漂移（A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37 看板 11 条、A44/A45 注册表 2 条），即「行已存在、投影还没重盖」，与 §7.344–§7.347 的同一阶段同形（`prepublish_check.log`） |
+| B1 / B2 | `83fd61b0ca2f76c00ea6fd70ce0d6b08ff60d14a` / `67a56186a1907b52aee959f7fbe6a720a5c40b10` |
+| M1 `git merge --no-ff` 进 `prerelease` | `6e1589b93a676a54b76fdaff1e80a268c0b809fb`（8 files changed, 846 insertions(+), 2 deletions(-)） |
+| M2 `prelease_publish.py --run-id 135744` | `#1178 135744 · rejected · 12-12 14:32`，`changed` 列 10 个文件；`elapsed 2.4s`；提交 `019badf758b23fbca1679bdde39d628c1ceac584`（10 files changed, 68 insertions(+), 34 deletions(-)） |
+| 发布后 `check_evidence --since 135744` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 482`、**`RESULT: PASS`**（`postpublish_check.log`） |
+| 发布后 `prelease_publish --check` | `changed 无（产物已是最新）` |
+| 发布后 `check_release_state.py` | `ok true`、`problems []`、`ledger_cycles 1178`、`accepted 11`、`versions 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2225` |
+| `git ls-remote origin prerelease` / `… 135744-agent1` | 两个 ref 都是 `019badf758b23fbca1679bdde39d628c1ceac584`（M2 之后的 HEAD，实测；M3 提交后两个 ref 再各前进一个提交） |
+
+`ahead_of_main 2225` 与 §I 的推算一致：base `b63557d5` 是 2221，加上 B1、B2、M1、M2 四个提交。
+M3 这一个文档提交再 +1，所以**下一轮的 base 是 2226**（下一轮开跑时用 `check_release_state` 复核）。
+
+`main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）。
+
+发布前那 13 条 error 一条都没指向本轮的新代码或新账本行：A44/A45 说的是注册表还差 135744 这一行，
+其余 11 条是看板/索引少一行导致的整体错位；重盖投影后同一命令 0 条 error。WARNINGS 从 486 降到 482
+不是「本轮修掉了 4 条警告」：逐条比对两份日志的 arm 直方图，消失的正好是
+`A91-dashboard-tally-drift` ×3 与 `A192-trend-summary` ×1——两条都是投影类弱提示，新行进了账本、
+投影重盖之后它们不再成立（`diff` 只显示这两个 arm 的减少，其余 arm 计数逐条相同）；本轮没有修改任何
+一条检查规则，新增/消失的警告全部来自账本与投影的新旧，而不是规则变化。
+
+本轮 `prerelease` 的发布链没有重演 lane8 记下的发布原子性缺陷：`prelease_publish.py` 这次
+`RC=0`、`changed` 十项全部落盘、也没有生成被拒绝的 `published` 块——因为本轮的账本行是**新增**而非
+改写历史（lane8 那个 `RC=1` 属于「一轮之内既改历史行又要发布」，队列第 1 项仍等一个专门的轮次）。
+
+文档测试：本节追加后重跑 6 个读本文件的用例，`51 passed`、`DOC_EXIT=0`（追加在
+`dsh_output/135744/doc_tests.log` 同一份日志里，这是第 2 遍；`gates/135744/pytest.json:doc_reading_tests`
+记的是第 1 遍的秒数，两者只比条数与退出码，不比秒数）。同一份日志第 7–9 行留着一次 `DOC_EXIT=4`：
+第一次命令把第 6 个用例写成 `tests/test_specialist_roster.py`（真名
+`tests/test_check_evidence_specialist_roster.py`），pytest 报 `file or directory not found`、0 tests
+ran；改正文件名后同一命令 `51 passed`。那次退出码 4 是命令行手误、不是用例失败，但它照样留在日志里，
+没有重写。
