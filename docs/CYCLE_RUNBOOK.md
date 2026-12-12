@@ -37046,3 +37046,39 @@ vs 上上轮 `1194/69/65/65/4`、WARNINGS 491、行 26 键）；2 条不可复�
   `benchmarks/results/gates/063438/` 还不存在（§7.364.H 的自伤教训）。
 - `benchmarks/bench_gate.py` sha256 与冻结值一致；`mini_vllm/` 零改动；`main` 未触碰。
 - 8 份提案 `gate_required` 全 false；四条性能 lane 的数字都是**上界或负数**，没有一份把「实测比值」写成「实测收益」。
+
+### §7.366.L 发布后记（cycle 063438，2026-12-13 07:25，agent1）
+
+本轮已发布，**没有被接受**：唯一被批准的变量是检查器新增 arm（A316 `check_ledger_config_threads`），
+不在 TIMED 集合内，没有性能变量可测，所以账本行按 `decision: rejected`、`kind: no_gate`、
+`perf_index` 写占位 1.0，`b8_tok_s` 不落行（carried 的 78.76 只在 `no_gate.json` 与散文里），版本仍是 `v011`。
+
+| 事实 | 实测值 |
+| --- | --- |
+| 账本行 | `benchmarks/ledger/063438.json`（第 **1196** 行，26 键，与 1195 行逐键相同） |
+| B1 | **无**——批准物不在 TIMED 内，本轮不开门禁（`timed_path_proof.json` 的两个交集都是空数组） |
+| 施工提交 | `59d598b9`（"cycle 063438: A316 WARN arm for a ledger row whose config.threads is not a positive integer"，3 文件 +317/−2） |
+| 发布提交（M2） | `ea0bcd75`（07:25，"bench(063438): ledger row 1196 + dashboard (A316 config-threads WARN arm, no gate)"，15 文件 +595/−35；`a3d97a02..ea0bcd75` 合计 18 文件 +912/−37） |
+| 全量套件 | `4837 passed, 1 xfailed, 1 warning in 1169.10s (0:19:29)`，`FULL_SUITE_EXIT=0`，跑在干净 `59d598b9` 树上（**只有一遍**：第一次起套件时 §7.366 还没进施工提交，于是杀掉、把 §7.366 `commit --amend` 进 `59d598b9` 后重跑，跑的是最终树；跑套件时 `gates/063438/` 尚未创建） |
+| 发布后自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 491`、`RESULT: PASS`（`prodpublish_check.log`） |
+| `check_release_state.py` | `ok: true`、`ledger_cycles 1196`、`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2294`、`problems []`（`postpublish_release_state.json`） |
+| `git rev-list --count main..prerelease` | **2294**，这是 **M2 发布时刻**的计数（`main` 仍是 `882232ae`）。两档可核：`main..59d598b9` 2293、`main..ea0bcd75` 2294；§7.366.L 这个纯文档提交在其后，所以今天直接跑这条命令会多出一格（2295），差距全部是本节 |
+| 版本目录 | 仍是 `v011`（11 个快照；`benchmarks/results/versions/` 里没有新目录） |
+| `published` 块 | `final_head 59d598b9`、`final_tree 00915997`（= `59d598b9^{tree}` 逐字相同；盖章记的是**套件跑的那棵树**，发布提交 `ea0bcd75` 是它的子提交）、`refs_containing` 只有 `refs/heads/bench-dev-improved-063438-agent1`（盖章那一刻只有 cycle 分支；`prerelease` 与 `origin` 两条是推送之后才包含它，不在记录里） |
+| 提案绑定 | `proposal-decision-binding: 306 claim(s) ... 0 drift`、`sibling-decision: 4005 field(s) ... 0 disagreeing`、`gate-dir-copy-pairing: 5254 ... 0 with the two copies disagreeing`、`approval: 498 bindable ... 498 matched, 0 unbound` |
+
+**发布后的普查前进一格**：摘要行是
+`1196 row(s) read, 71 stating config, 67 stating provenance, 67 stating both, 4 config without provenance`
+——上一轮（051401）是 `1195 / 70 / 66 / 66 / 4`。差的那一格就是本轮：config +1、provenance +1、both +1。
+新增的 A316 汇总行是 `config-threads: 1196 row(s) read, 71 stating threads, 71 a positive integer, 0 present but not a positive integer`：
+真实归档里 71 行写了 `threads`，全部是正整数，今天 0 命中——这正是它被定为 **WARN** 而不是 ERROR 的理由，
+能触发它的只有未来的写入端（laneE 的那个变量）。
+
+**两处瞬时警告已按时序消失**：施工提交后自检是 `WARNINGS 493`，多的 A114（§7.366 引用 `gates/063438/`
+但目录还不存在）与 A312（`59d598b9` 自报 cycle 063438 但账本还没有这一行）都是「证据还没落盘」的产物；
+账本行 + gate 目录落盘后回到 **491**，与本轮开跑前的基线逐位相同。
+
+**自普查位移（施工后 → 发布后不变，全部来自新增的 def/文档串/调用）**：
+`id-citation 1804→1811`、`definition-shadow 799→800`、`dead-statement 6686→6697`、
+`host-path 14000→14017`、`call-signature 11535→11564`（文件 493→494）、`regex-literal 271→271`、
+`doc-cli-flags [579,722,12]→[584,727,12]`（5 条新 claim 全是本节引用的脚本，无新增未知）。
