@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-13T03:57:38+0800",
+ "generated_at": "2026-12-13T04:49:15+0800",
  "git": {
-  "branch": "bench-dev-improved-030321-agent1",
-  "head_sha": "9f55ccc7",
-  "head_subject": "cycle 015712 M3: 7.362.L post-publish numbers (1192, e866f362, ahead 2283)"
+  "branch": "bench-dev-improved-040355-agent1",
+  "head_sha": "6fde5356",
+  "head_subject": "bench(check): A20 compares contract.threads numerically, as A13 already did"
  },
  "summary": {
-  "cycles": 1193,
+  "cycles": 1194,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14327,6 +14327,18 @@
    "n": 1193,
    "run_id": "030321",
    "created_at": "2026-12-13T03:54:10+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1194,
+   "run_id": "040355",
+   "created_at": "2026-12-13T04:49:08+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

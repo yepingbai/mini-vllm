@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1193**
+- accepted / 总轮次：**11 / 1194**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1270,6 +1270,9 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 2) **全量套件跑了两遍**，第一遍红。03:20 起的第一遍是 `8 failed, 4806 passed, 1 xfailed`（`FULL_SUITE_EXIT=1`），8 条失败全部因为我把 `benchmarks/results/gates/030321/` 写在了跑套件之前，断言里明写 `'cycle': '030321', 'check': 'A6-changed-file-missing'`——正是「gates 目录已存在、账本行还没有」的 3 条 ERROR 被 `test_check_evidence*` 的 real-archive 用例抓到（`tests/conftest.py` 的 autouse fixture 只把 `prelease_publish.GATES` 指走，没覆盖 `check_evidence` 的默认发现路径）。把 gates 目录整体移出树、确认 `git status --porcelain` 为空后重跑，第二遍绿。两遍跑的都是同一个提交 `9f55ccc7`，变的只是档案状态；两份日志都在（`dsh_output/030321/full_suite.log` / `full_suite_clean.log`）。
 
 代价与下一轮：本轮没落地任何变量，而被挤掉的 7 份里有 §7.362 队列的前两顺位——lane3 的 A20 数值比较（改后 checker 日志逐字节相同，`ERRORS: 0 / WARNINGS: 503`，合成行 `[1,1,0,0,0]`→`[1,1,1,0,0]`，25 分钟）与 lane1 的不可用 `threads` 拒收（拒收面 0/1192 行、0/11 bundle，40 分钟）。下一轮第一顺位是它们，不是重开面板数；面板数这条线可以从候选池里划掉（写入 §7.363.C）。 |
+| 1194 | `040355` | 2026-12-13T04:49:08 | rejected | 1.000 | — → — | — → — | — → — | None/None | 本轮批准的唯一变量是检查器修复，不是性能变量：A20 的 contract-vs-row 线程比较从裸 `!=` 换成 A13 已经在同一对值上使用的数值规则（`_a13_float` 两侧，`scripts/check_evidence.py:2415-2418` 对 `:1166-1168`），任一侧解析不出数字时回落字面量相等（等于 HEAD 行为，不新增静默面）。`scripts/check_evidence.py` 与 `tests/` 都不在 TIMED 集合（`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`）内，按口径不需要门禁，所以 `perf_index` 记 1.0、`kind` 记 `no_gate`、不新增版本快照。
+
+实测（本轮自己跑的，不是 carried）：合成 bundle 把同一份真 `v011/manifest.json` 的 `contract.threads` 写成文本 `"8"`、对应行 `config.threads` 是整数 `8` —— HEAD 上 A20 计 `[1,1,0,0,0]` 并报 1 条 `A20-contract-drift` ERROR，同一对值在 A13 里是安静的；打补丁后 `[1,1,1,0,0]`、0 发现，而 `"4"` vs `8`、`16` vs `8` 仍然报 1 条漂移（数值规则没有吞掉真实分歧）。真实归档整份 checker：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 503`、`RESULT: PASS`，A20 普查 `11 bundle(s) considered, 4 bindable, 4 matched, 7 legacy skipped, 0 not stating all four keys`，与 HEAD 逐项相同。 |
 
 ## 读图规则
 
