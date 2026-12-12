@@ -35107,3 +35107,143 @@ M1 `2e0f310f` 四个提交 = **2260**（`git rev-list --count main..prerelease` 
 `publish` 与 `merge` 都发生在 cycle 分支上、`prerelease` 只做 `merge --no-ff` 接收；这与上一轮
 「先 merge 再 publish」的顺序不同但等价——差别只在于 `--check` 在 merge 之后跑，所以它验证的正是
 `prerelease` 上的那一份。
+
+## §7.356 锁的租约必须是持有人记下的那个（`acquire()` 读 `owner.json` 的 `lock_ttl_min`）
+
+### A. 缺的是什么：租约只被宣告，从未被记录
+
+`cycle_guard.py` 的锁有一个「租约」概念，但它只存在于两处**宣告**里，从不落盘成本人自己的记录：
+
+- `acquire(ttl_min)` 判一个**已被持有**的锁是否过期时，用的是**来者**的参数——
+  `scripts/cycle_guard.py:208` `if age <= _lease_ttl_min(owner, ttl_min) * 60:`（改前是 `ttl_min * 60`）。
+  TTL 属于持有人的声明，判断却由下一个敲门的人做，这是本轮要改的那一件事。
+- `cmd_start` 把 `args.ttl_min` 一路传下来（`:339 ensure_branch(args.agent, args.run_id, args.ttl_min)`，
+  函数签名在 `:404 ttl_min: int = 30`），`ensure_branch` 把它写进 start **收据**（`:426 "lock_ttl_min": ttl_min`），
+  而它同时写下的 owner 记录（`:409-418`）改前正好**七个**字段：
+  `run_id`/`agent`/`branch`/`base_sha`/`started_at`/`pid`/`host`，没有 ttl。
+
+于是有两条真实的谎，方向相反：
+
+| 场景 | 宣告 | 实际 | 后果 |
+|---|---|---|---|
+| `start --ttl-min 90`，同伴跑默认 30 | 90 分钟 | 同伴一过 `age > 1800 s` 就判过期并抢走 | 90 分钟的周期在第 31 分钟被第二个周期踩上，两个周期同时跑 bench，数字全部失效 |
+| `start --ttl-min 5`，同伴跑默认 30 | 5 分钟 | 同伴一直 `lock_busy` 到第 30 分钟 | 声明的短租约被静默延长 6 倍，回收语义与宣告无关 |
+
+这不是「文档没说清」而是**文档与实现直接不符**：`docs/CYCLE_RUNBOOK.md:59-60` 逐字告诉运维
+「`start` payload 里回显的 `lock_ttl_min` 就是它」，而 `tests/test_cycle_guard_ttl_receipt.py:8-10`
+自己就写着「收据是生效 TTL 的唯一记录（`owner.json` 没有 `ttl` 字段）」——一个说谎的收据，
+运维没有任何第二个来源可对账。
+
+**本轮持有的这把锁就是活证据**：B1 之前读 `.orchestrator/cycle.lock/owner.json`，正是那七个字段、
+没有 `lock_ttl_min`；也就是说本轮自己宣布的 30 分钟租约同样只存在于收据里（这同时说明回落分支不是摆设，
+而是历史上每一把锁都要走的路径）。
+
+### B. 改法：租约进记录，判据读记录，没有记录才用来者的值
+
+三处改动，全部在 `scripts/cycle_guard.py`：
+
+1. 新增 `_lease_ttl_min(owner, ttl_min)`（`:188-200`）：记录里 `lock_ttl_min` 是 `int`、不是 `bool`、且 `>= 1`
+   就用它，否则回落到来者的 `ttl_min`；
+2. `acquire()` 的过期判据改用它（`:208`），`owner` 复用它本来就在 `:206` 读到的那个，不增加任何 I/O；
+3. `ensure_branch` 的 owner 记录加一行 `"lock_ttl_min": ttl_min`（`:417`，紧跟 `"host"`），与收据里那一行同值——
+   公告与记录因此**不可能**互相矛盾。
+
+一字节不动的东西（这是「一个变量」的边界）：`lock_age_s()` 的 mtime 时钟（`:64-68`）、
+rename-first 的抢占协议（`:211-219`）、`release_checked` 的所有权证明与 `_reattach`、
+全部退出码、`lock_busy` payload 的字段（`:319-320`）、收据里 `lock_ttl_min` 的取值来源（仍是 `args.ttl_min`）。
+
+方向性要说清楚：短租约现在**更早**失效（记录 5 分钟、同伴默认 30 分钟时，从第 30 分钟提前到第 5 分钟）——
+那是持有人自己的声明，而 `heartbeat`（`:461-487`）本来就是用来续租的。`--ttl-min 0` 被当作「没有可用记录」
+回落到来的值，这正是 `tests/test_cycle_guard_ttl_receipt.py:15-16` 明确不钉的退化值。
+
+### C. 判别力：红的是三条，对照的那一条改前改后都必须绿
+
+`tests/test_cycle_guard_recorded_lease.py`（新增，122 行，4 个用例，`tmp_path` + `os.utime` 定龄，不睡不联网）：
+
+| 用例 | 改前 | 改后 |
+|---|---|---|
+| 记录 90 分钟，来者默认 30，锁龄 1860 s ⇒ 不被抢 | **FAILED**（`acquired is True`，锁被抢） | PASSED |
+| 记录 5 分钟，锁龄 360 s ⇒ 已过期 | **FAILED**（仍然 `lock_busy`） | PASSED |
+| `owner.json` 没有租约 ⇒ 用来者的值（**对照**） | PASSED（必须） | PASSED |
+| `ensure_branch(ttl_min=90)` ⇒ 记录里有 90 | **FAILED**（`KeyError: 'lock_ttl_min'`） | PASSED |
+
+RED 实测 `3 failed, 1 passed`（失败的正是上表三条 FAILED，对照那条是唯一的 pass——如果它红了，
+说明改法破坏了历史锁的回收，测试文件才是错的）。GREEN 实测 `4 passed in 0.12s`；
+8 个 guard 套件 + `test_gate_tooling` = `51 passed in 1.16s`，既有 47 条**没有一条断言被改**：
+它们的 fixture 都写没有 ttl 的 `owner.json`（`test_cycle_guard_reattach_age.py:53`、
+`test_cycle_guard_heartbeat_ownership.py:33`/`:124-126`、`test_cycle_guard_release.py` 四处、
+`test_cycle_guard_release_exit.py:45`、`test_gate_tooling.py` 的无主目录），所以它们**按构造**走回落分支——
+这就是「改并发语义却不动既有断言」的正当理由，而不是运气。
+
+唯一被改的既有文本是 `tests/test_cycle_guard_ttl_receipt.py:8-10` 的三行 docstring：它原来断言
+「`owner.json` 没有 ttl 字段」，本轮之后这句话不成立了，所以改成「收据仍是运维读到的那个数，
+而同一个值现在也存进 `owner.json`，`acquire()` 读它来判持有的锁」。这只是让注释继续说实话，不是第二个变量。
+
+### D. 为什么不起门禁
+
+`timed_path_files` 是 `benchmarks/bench_gate.py`、`mini_vllm/engine/llm_engine.py`、
+`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`。
+本轮 authored 的 3 个路径（`scripts/cycle_guard.py` +17/−1、`tests/test_cycle_guard_recorded_lease.py` +122、
+`tests/test_cycle_guard_ttl_receipt.py` +6/−3）与这个 tuple 的交集**为空**；authored ∪ regenerated
+共 16 个路径与 tuple 的前缀匹配交集也是空。`benchmarks/bench_gate.py` 的 sha256 仍是
+`662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`。
+所以没有性能变量：`perf_index` 写占位 1.0、`b8_tok_s` 复述 v011 的 78.76、`accuracy.passed` 为 null
+（`acc -/12` 是如实写法：既没有性能变量，也没有跑 12 条 golden）。全量：`4778 passed, 1 xfailed`
+（上一轮 4774 + 本轮新增 4 条），`FULL_SUITE_EXIT=0`，单遍绿、无重跑。
+
+### E. 操作面：本轮改的正是持有本轮锁的那个脚本
+
+这是上一轮把这件工作 deferred 的唯一理由（`docs/CYCLE_RUNBOOK.md:35067-35068` 把它排成「下一轮第一顺位」），
+所以本轮的处理是：B1 之前先确认 `cmd_release` 的函数体、`release_checked`、`_reattach` 一字节没有被 diff 碰到；
+B1 之后 `python scripts/cycle_guard.py status` 仍如实报出本轮锁（`run_id 205219`、owner 七字段完整、`age_s` 正常），
+release 依然由打过补丁的脚本正常执行；全量跑完、`gates/205219/` 写完之后才 release。
+回落分支在这里是**护身符**：本轮自己的锁没有 `lock_ttl_min`，所以它走的就是回落路径，
+「改完之后连自己这把锁都判错」这种情况不可能发生——它要么按来者的 30 分钟走（与改前一致），要么被记录接管。
+
+### F. 本轮发现但未修的债务（写进队列，不塞进这一个变量）
+
+1. `lock_busy` payload（`scripts/cycle_guard.py:319-320`）只报 holder 与 `age_s`，不报**持有人声明的租约**。
+   改完之后「这把锁什么时候真的会死」的答案已经不是我自己的 TTL 了，payload 却仍然不告诉来者。
+   这是同一个 payload 上**第二个**可独立测试的契约（`test_cycle_guard_start_exit.py:126-129` 也在断言它），
+   所以留给下一轮。
+2. `acquire()` 里 `LOCK.mkdir()`（`:219`）到 `ensure_branch` 的 `OWNER.write_text`（`:419`）之间有一个
+   **锁存在但 `owner.json` 不存在**的窗口，此时来者读到 `owner is None`、只能用**自己的** TTK 判断。
+   记录租约修不了这个次序问题；要修就得在 `acquire()` 里写一份临时 owner（或者原子地创建目录+文件），
+   而那会动 `release_checked` 依赖的所有权证明——另一个变量。
+3. 「记录被手改就能永久占锁」不是新增能力：今天靠 `heartbeat` 一样能做到，所以不单独立项。
+4. `docs/CYCLE_RUNBOOK.md:59-65` 那条 bullet 的**全部**源码锚点都已经漂了
+   （`--ttl-min` 默认值引成 `:471`、真正在 `:501`；`:174-191` → `:188-210`；`:431-456`/`:454-456` → heartbeat 的
+   `:461-487`；`:459` → `:489-492`）。append-only 规矩下它要一条自己的订正 bullet。
+
+### G. 流程记录与下一轮队列
+
+8 个只读 worker（禁改仓库、禁 git 变更、禁 pytest/bench）各写 1 份 `proposal.json` 到
+`/data/home/lucasbai/dsh_output/205219/laneN/`，最晚一份 21:10:22 落盘；裁决 21:10:47 单次写入，
+之后没改过；B1 21:11:59 提交——裁决严格早于施工。8 份提案里 7 份 deferred，理由与位置都写在
+`gates/205219/proposals_decision.json`。三份提案带着本轮最硬的可复核实测，值得记下来：
+
+- lane2 用 b8 的 100.2 ms 步长与 252 MiB/step 的拷贝量算出 head-major mirror 的账面收益是 4.13 ms
+  ⇒ b8 比值 ≈ 1.0425，但 b1 与 prefill_512 根本不规划 mirror 行，所以 `perf_index ≈ (1.0·1.0425·1.0)^(1/3) ≈ 1.014`
+  **低于 1.03**，于是它主动放弃门禁。这是本轮最重要的一个「不做」决定：唯一看起来够大的性能杠杆，账算下来不够。
+- lane6 用 1185 行账本重新数了 census：真实是 `[1185 行, config 60, provenance 60, config∧¬provenance 0, 都不是 1125]`，
+  而被带过来的 `[60,60,0,1125]` 是**行**口径（A20 的 manifest 计数是 `[11,4,4,7]`）；顺带推翻了「301 条 arm 被测试钉住」
+  这个假设——没有任何测试钉住 arm 计数。
+- lane8 在 `/tmp` 上用 `cp -a` 的字节级副本证明：删掉 `versions/v003/manifest.json` 的 `contract.dtype` 之后，
+  A20 输出与未篡改的副本**逐字节相同**、`ERRORS: 0`、`RESULT: PASS`——同一族「东西没了和东西没问题读法一样」的洞。
+
+下一轮队列（按价值/风险比排）：
+
+1. lane8 A20 的 `contract` 存在性维度（4 格计数 → 5 格，且必须同一提交里反转
+   `test_a_bundle_without_a_contract_is_not_accused:120-128` 那条「沉默才是对的」断言）；
+2. lane2 head-major `kv_mirror` 分配 **配对** 删掉多余的 paged store（10.95 ms/step ⇒ 比值 1.093 ⇒ `perf_index ≈ 1.0300`，
+   紧贴 1.03 的门槛，必须真的测）；
+3. lane6 A315 `config ∧ ¬provenance`（7 点接线 + 5 格计数 + append 的 census 说明）；
+4. lane3 `linear.py` 的 9 处内容锚定（8 处可强制、9 处里 1 处在不可变的 gate 归档里，只能记债）；
+5. lane7 runbook 的 TTL bullet 订正（`:471` → `:501`，`:174-191` → `:188-210`），建立在新的租约语义之上；
+6. lane4 `num_kvcache_blocks=0` 的文档含义 + 强制用例（先把提案 id 里多出来的那个 `m` 删掉）；
+7. lane5 `top_k` 逐行列接线的判别用例；
+8. 本条 F.1、F.2（`lock_busy` 报租约、`mkdir` → `owner.json` 的窗口）。
+
+一处口径更正，下次别踩：`scripts/cycle_guard.py` 的行号在**每一轮**都会漂（本轮 `ensure_branch` 从 `:404` 起、
+`acquire` 从 `:203` 起），所以任何引用它的文档都该引**代码原文**而不是行号——这正是队列第 4 项（lane3）
+要一起解决的那个真问题。

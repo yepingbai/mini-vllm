@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-12T20:48:25+0800",
+ "generated_at": "2026-12-12T21:31:55+0800",
  "git": {
-  "branch": "bench-dev-improved-200748-agent1",
-  "head_sha": "2299f13d",
-  "head_subject": "fix(evidence): A64 reports a deleted G3/G4 summary row instead of skipping it"
+  "branch": "bench-dev-improved-205219-agent1",
+  "head_sha": "7f02af38",
+  "head_subject": "cycle 205219 B1: judge a held lock by its owner's recorded lease"
  },
  "summary": {
-  "cycles": 1185,
+  "cycles": 1186,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14231,6 +14231,18 @@
    "n": 1185,
    "run_id": "200748",
    "created_at": "2026-12-12T20:46:19+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1186,
+   "run_id": "205219",
+   "created_at": "2026-12-12T21:31:47+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

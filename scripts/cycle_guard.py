@@ -185,12 +185,27 @@ def release_lock() -> dict:
     return release_checked(force=True)
 
 
+def _lease_ttl_min(owner: dict | None, ttl_min: int) -> int:
+    """The TTL that governs a *held* lock: its owner's declared lease.
+
+    The caller's argument belongs to the caller; the record is the only place the
+    holder's declaration survives (``ensure_branch`` writes it at start), so a
+    ``--ttl-min 90`` cycle keeps its 90 minutes against a default peer.  A record
+    without a usable lease -- every lock taken before the field existed -- falls
+    back to the caller's value, which is also how a stuck lock stays reclaimable.
+    """
+    recorded = (owner or {}).get("lock_ttl_min")
+    if isinstance(recorded, int) and not isinstance(recorded, bool) and recorded >= 1:
+        return recorded
+    return ttl_min
+
+
 def acquire(ttl_min: int) -> tuple[bool, dict | None]:
     STATE.mkdir(parents=True, exist_ok=True)
     if LOCK.exists():
         owner = read_owner()
         age = lock_age_s()
-        if age <= ttl_min * 60:
+        if age <= _lease_ttl_min(owner, ttl_min) * 60:
             return False, owner
         # Stale: the previous cycle crashed or exceeded the TTL. Move it aside
         # atomically, then retry mkdir; never remove a lock that may be active.
@@ -399,6 +414,7 @@ def ensure_branch(agent: str, run_id: str | None, ttl_min: int = 30) -> None:
         "started_at": now_iso(),
         "pid": os.getpid(),
         "host": os.uname().nodename,
+        "lock_ttl_min": ttl_min,
     }
     OWNER.write_text(json.dumps(owner, indent=2) + "\n")
     emit({

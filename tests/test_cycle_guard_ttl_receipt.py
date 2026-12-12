@@ -5,9 +5,12 @@ the ``start`` payload *is* the TTL" -- the number ``acquire()`` compares the loc
 age against.  ``acquire(args.ttl_min)`` honours ``--ttl-min`` (default 30), but
 the receipt emitted by ``ensure_branch`` used to carry a hardcoded ``30``, so
 ``start --ttl-min 45`` produced a payload promising 30 minutes while the lock
-lived 45.  The receipt is the only record of the effective TTL (``owner.json``
-has no ``ttl`` field), so a lying receipt is the only thing an operator has to
-go on when deciding whether a lock may be stolen.
+lived 45.  The receipt is what an operator reads, so a lying receipt is the only
+thing they have to go on when deciding whether a lock may be stolen -- and since
+cycle 205219 the same value is also *stored* in ``owner.json`` as
+``lock_ttl_min``, where ``acquire()`` reads it to judge a held lock by its own
+declared lease (``tests/test_cycle_guard_recorded_lease.py``).  The echo stays
+``args.ttl_min`` so that the announcement and the record cannot disagree.
 
 These tests drive ``cmd_start`` and the real ``main`` dispatch and pin both
 directions: a non-default TTL is echoed, and the default path still prints
