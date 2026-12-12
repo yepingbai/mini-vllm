@@ -32228,3 +32228,210 @@ M3 这一个文档提交再 +1，所以下一轮的 base 是 2196。
 
 **本轮的一条纪律（再次确认）**：`gates/091810/` 在全量套件跑完之后才落树——`tests/test_check_evidence*.py`
 的「真实归档」用例会扫 `benchmarks/results/gates/`，半成品目录会被扫到并让整套变红。
+
+## §7.343 cycle 100024（2026-12-12 10:00:24，agent1）
+
+### A. 一句话
+
+`Scheduler.preempt()` 把被抢占的 sequence 放回 `waiting`、释放它的 KV，却**从不把它从 `running` 里摘掉**
+（`mini_vllm/engine/scheduler.py:166`）。于是同一个 `Sequence` 在抢占之后同时被两个队列拥有：下一次
+prefill 从 `waiting` 收它并**再 append 一份**进 `running`（`running.count(seq)==2`），下一次 decode 把
+这两份都派给模型，一步解码为同一个请求写两个 token、两行 KV，而 `postprocess` 只按一个 zip 项清账，
+`num_cached_tokens` 从此永久落后 `num_tokens`——引擎状态被写坏，且没有任何断言或日志。紧邻的
+`_requeue_unaccounted`（`:158-164`）与 `abort` 都先摘除，`preempt()` 是唯一漏掉这一步的入队路径。
+本轮在 `num_preemptions += 1` 之前加两行成员判断（含注释 +12 行），加一个 86 行、无模型、0.2 秒的
+新测试，**不在门禁可达的路径上**（§D6 实测门禁几何下 `preempt()` 调用 0 次），所以本轮没有门禁。
+
+### B. 裁决（8 条落盘，批准恰好 1 条）
+
+8 份提案都在 `/data/home/lucasbai/dsh_output/100024/lane*/proposal.json`（`honest_empty` 全为假）。
+裁决写在 `dsh_output/100024/tl/decision.json`（`decided_at 2026-12-12T10:11:06+0800`、`filed_proposals 8`、
+census `{approve:1, defer:7}`、`approval_conditions` 6 条、`queue_carried` 9 条）。
+
+| lane | 提案 | 裁决 | 一句话理由 |
+| --- | --- | --- | --- |
+| 1 | `100024-lane1-preempt-detach` | **APPROVE** | 唯一一条「公共方法把引擎状态写坏」的两行修复：抢占后同一 sequence 可被调度两次，一步解码写两 token、`num_cached_tokens` 永久落后；RED 被 worker 与 TL 各自独立复现，计时路径完全不可达 |
+| 2 | `100024-lane2-step-kv-coverage-guard` | DEFER | block-table 覆盖确实是三条分页读路径唯一的屏障（360 次 append 0 短表，故今日潜伏；故障注入会正常返回分叉 token），但修法是在 `model_runner.run()` 每个 step 加 fail-closed 检查，改动面比本轮变量大一个量级，需要自己的证据链 |
+| 3 | `100024-lane3-linear-shard-extent-truncation` | DEFER | 真缺陷、真 RED（3 条 DID NOT RAISE：`[8,8]` 权重进 `ColumnParallelLinear(8,4)` 静默截断），但它是 3 个调用点 + 新助手，且要与已回滚的 `loader.py` tp-span 改动一起评审 |
+| 4 | `100024-lane4-kvcache-zero-sentinel-false-contract` | DEFER | `0` 与 `-1` 是精确别名（`model_runner.py:233` 单个 `<= 0` 分支；实测 1e6 blocks 时两者都得 1024，而非注释承诺的 64），但修法只有注释 + runbook + 测试，运行期零变化 |
+| 5 | `100024-lane5-stop-id-draw-range-claim` | DEFER | 前提确实假：抽样器在整条 151936 列 logits 行上抽样、没有词表掩码，23040 次 T=5 抽样命中 25 个空洞 id；但只改 docstring，真正的修法（词表掩码）要门禁档期 |
+| 6 | `100024-lane6-a315-consistency-predicate-binding` | DEFER | 好提案（源码对源码：`run_gate.py:446` 的字面量必须就是 `CONSISTENCY_THRESHOLD`），但它扩的是检查器覆盖面，不修运行期缺陷 |
+| 7 | `100024-lane7-live-dir-vacuous-assert` | DEFER | 空转断言属实（`assert "lower_is_better" not in html or True`，变异证明今日仍绿），但只管一条看板措辞，值得单独一轮 |
+| 8 | `100024-lane8-atomic-frozen-board-refresh` | DEFER | 最后一个直接写进不可变 bundle 的点（`:729` 的 `write_text`，截断到最后一个字节之间被杀就留半块），但修法要新模块 `scripts/atomic_io.py` + 一个调用点；上一轮刚动过 `version_snapshot.py` |
+
+**排序说明（诚实记录，含一处流程瑕疵）**：8 份 `proposal.json` 的 mtime 是 `10:10:53`，B1 提交在
+`10:10:17`，`tl/decision.json` 写盘在 `10:11:06`——**提案文件的写盘时间比 B1 晚 36 秒，裁决又晚 13 秒**。
+这些时间戳只记录「文件落盘」的那一刻：8 条结论来自更早的 8 个只读车道（它们在 `10:05`–`10:10` 之间
+跑完并各自给出提案），是我把结论压缩成 `proposal.json` 时 B1 已经提交了。**这是本轮的流程瑕疵**：
+正确的顺序是先落盘提案、再提交代码树；本轮没有做到，所以产物里按事实记录（`proposals_decision.json`
+的 `decision_precedes_b1: false`、`proposals_written_after_b1: true`、`no_gate.json` 的 notes、
+账本行 notes 四处），而不是把时间戳改成好看的顺序。`check_evidence.py` 不读 `decided_at`。
+
+### C. 变量与实现
+
+**唯一变量**：`preempt()` 先摘除再入队——即它是否先把 sequence 从 `running`/`waiting` 摘除，
+再把它当作 waiting 的 prefill 放回队首。
+
+修前 `preempt()` 的整个函数体是：
+
+```python
+def preempt(self, seq: Sequence) -> None:
+    self.num_preemptions += 1
+    seq.status = SequenceStatus.WAITING
+    seq.is_prefill = True
+    self.block_manager.deallocate(seq)
+    self.waiting.appendleft(seq)
+```
+
+修后在 `num_preemptions += 1` **之前**插入两行（`mini_vllm/engine/scheduler.py:167-178`，两条判断在 `:175-178`）：
+
+```python
+if seq in self.running:
+    self.running.remove(seq)
+if seq in self.waiting:
+    self.waiting.remove(seq)
+```
+
+为什么这是对的、且不是「多加了两行防御」：
+
+1. **同族两个入队路径都这么做**。`_requeue_unaccounted`（`:158-164`）第一步就是 `self.running.remove(seq)`
+   再 `appendleft`；`abort` 也一样先摘除。`preempt()` 是第三个入队路径，缺了这一步就是三份代码
+   三种写法。
+2. **两个引擎调用点在这里是 no-op**。`_schedule()` 只在 `:113 self.preempt(self.running.pop())` 与
+   `:115`（seq 来自 `:110 self.running.popleft()`）调用它——传进来的 sequence 已经被弹出，两条成员判断
+   恒为假，代价是抢占路径上两次 O(`max_num_seqs`) 的 deque 扫描。
+3. **成员判断是同一性，不是相等**。`Sequence` 没有定义 `__eq__`/`__hash__`，`in` 落到默认的
+   `is`，不会误删同 prompt 的另一个请求（`tests/test_scheduler_preempt_detach.py` 的第三段
+   就依赖这一点）。
+4. **有意不动的部分**：`num_scheduled_tokens` 仍不清零（现状由 prefill 分支覆盖，见 §K 队列）、
+   `status`/`is_prefill`/`num_cached_tokens`/`deallocate`/`appendleft` 的顺序不变、`num_preemptions`
+   仍只 +1、`_requeue_unaccounted`/`abort`/`_schedule`/`block_manager` 一个字符没改。
+
+### D. 验证（不变量 ↔ 测试）
+
+**D1. 新增用例（`tests/test_scheduler_preempt_detach.py`，1 个函数，86 行）**
+
+| 不变量 | 断言 |
+| --- | --- |
+| 抢占后序列不再可被从 `running` 调度 | `assert list(scheduler.running).count(seq) == 0`（今日实际 1） |
+| 重新 prefill 只把它收回一次 | `assert list(scheduler.running).count(seq) == 1`（今日 2） |
+| 一次 decode 只推进一个 token，且缓存账对得上 | `seq.num_tokens` 只 +1、`seq.num_cached_tokens == seq.num_tokens - 1`（今日 +2、8 vs 9） |
+
+夹具是裸 `Scheduler`（`max_num_seqs=4`、`max_num_batched_tokens=16`、`max_model_len=128`、
+`kvcache_block_size=8`、`num_kvcache_blocks=16`、前缀缓存关），不加载模型、不跑 forward，
+`0.18s` 内结束。
+
+**D2. RED → GREEN（同一棵树，先红后绿）**
+
+未修树（`scheduler.py` 仍是 base 版本、只加新测试）：`red_lane1.log` →
+`1 failed in 0.18s`，失败在 `:69` 的 `assert list(scheduler.running).count(seq) == 0`，实际 `1 == 0`，
+末行 `RED_EXIT=1`。修后 `green_lane1.log` → `37 passed in 0.42s`，`GREEN_EXIT=0`（新用例 + `test_scheduler.py`
++ `test_scheduler_tail_preempt.py` + `test_scheduler_unaccounted_step.py` + `test_block_manager.py`）。
+
+**D3. 相邻回归（一次调用）**：`tests/test_engine_e2e.py` + `tests/test_async_engine.py` → `40 passed in 2.73s`，
+`ADJ_EXIT=0`（`adjacent.log`）。
+
+**D4. 文档测试（6 个读 runbook 的文件，一次调用）**：`51 passed`，末行 `DOC_EXIT=0`（`doc_tests.log`；6 个文件一次调用，只比对
+用例数 51，不比秒数）。这 6 个文件把 runbook 里的 ```bash 块拿去和真实脚本的 argparse 对表，
+所以本节新增的命令必须真能跑——新增的 `git diff --stat`、`python -m pytest`、
+`preempt_reachability.py` 都不带未定义参数，测试才能全绿。
+
+**D5. TL 自己的复现（不是 worker 自报）**：`/tmp/c100024/repro_preempt.py`（`block_size=8`、16 blocks、
+6-token prompt），修前 `after preempt: running.count(seq)=1 waiting.count(seq)=1`、
+`schedule#1 running=2`、`schedule#2 scheduled=2 same seq twice=2`、
+`tokens appended by one decode step: 2`；修后同脚本 `running.count=0`、`running=1`、`scheduled=1`、
+`+1`、`num_cached_tokens == num_tokens-1`。脚本与输出都在 `dsh_output/100024/repro_preempt.py`。
+
+**D6. 门禁可达性（本轮「不跑门禁」的许可证，不是速度断言）**：
+`dsh_output/100024/preempt_reachability.py` 导入 `benchmarks/bench_gate.py` 本体（几何与 case 都取自
+那个文件，不是抄一份），把 `Scheduler.preempt` 包一层计数器，跑完门禁的三个 case：
+
+| 几何 | `preempt()` 调用次数 | 结果 |
+| --- | --- | --- |
+| 门禁本体（256 blocks × 32 tokens，`decode_b1`/`decode_b8`/`prefill_512`） | **0** | 三个 case 全部完成，`still_running`/`still_waiting` 皆空 |
+| 负控（16 blocks、`max_model_len=256`、只跑 `decode_b8`） | **1**（seq 15） | `128` 个输出 token 正确产出，跑完两队列皆空 |
+
+负控的作用是证明计数器不空转：KV 一旦不够，抢占确实发生（1 次），并且**修后的**调度器在真实抢占
+下把请求跑完、队列清空。所以「门禁里 `preempt()` 不可达」是实测，不是推理——门禁要 36 个 block
+（8×144 token）而池子有 256 个，抢占条件（分配不到块）不可能成立。
+
+**D7. 全量套件**：干净 B1 树（`49a6abe7`，跑前 `git status --porcelain` 为空、`gates/100024/` 不存在）
+→ `4739 passed, 1 xfailed, 1 warning in 1142.96s (0:19:02)`，末行 `FULL_SUITE_EXIT=0`（`pytest_full.log`，不传 `--timeout`、不接 `| tail`）。
+
+### E. 台账
+
+`benchmarks/results/gates/100024/no_gate.json`：`decision rejected`、`passed false`、
+`perf_index 1.0`、`b8_tok_s 78.76`（复用最近一次已发布的 B8 中位数 `78.7643590802359`，本轮没跑门禁）、
+`accuracy.passed null`（`-/12`：被测推理路径一个字符没变，没有构建性能变量）、
+`rounds 0`、`timed_path_untouched true`、`main_touched false`。同一目录另有 `proposals.json`、
+`proposals_decision.json`、`pytest.json`、`timed_path_proof.json`。账本行 `benchmarks/ledger/100024.json`
+由 `scripts/make_ledger_row.py` 生成，`--since 100024` 的发布前状态是 FAIL（缺发布戳），发布后必须 PASS。
+
+### F. 讨论与本轮自我更正
+
+1. **严重度要写准**：今天能触发这条缺陷的调用者是「直接调公开方法」的人（新测试就是这么调的），
+   引擎自己的两个调用点都先弹出，所以它在 `LLMEngine`/HTTP 路径上不可达。上一轮（§7.342 lane1）
+   正是因此把它判为 DEFER；本轮的判断是：**一个公开方法不该有「调用者必须先把 sequence 摘掉」这种
+   未写明的先决条件**，而且这条先决条件从未写下来过——文档字符串只说「放回队首」。
+2. **同一文件有先例**：cycle 174001（§7.x）改的也是 `mini_vllm/engine/scheduler.py`（`_requeue_unaccounted`），
+   那一轮的 `no_gate.json` 同样是 `timed_path_untouched true` + `perf_index 1.0`，理由同样是
+   「在正常一步里不做任何事」。本轮沿用这条判据，并把它升级成实测（§D6）。
+3. **本轮没有做的事**：`preempt()` 仍不清 `num_scheduled_tokens`。它今天被 prefill 分支覆盖，
+   但「抢占一个已调度未 postprocess 的序列」这条路径没有被本轮验证；写进 §K 队列，不在这里顺手改。
+4. **仍然没修的大项**：lane2（步入口 KV 覆盖守卫）是本轮 8 条里唯一可能造成**静默错 token** 的，
+   它留在队列首位。本轮选小变量不是因为它不重要，而是因为一个 16 分钟周期的证据链容不下
+   「每步检查 + 代价测量 + 12 条 golden」。
+
+### G. 取证与自查
+
+- `git diff --name-only 59185303..49a6abe7` = `mini_vllm/engine/scheduler.py`、
+  `tests/test_scheduler_preempt_detach.py`，**恰好**这两个；`+98/−0`。
+- `benchmarks/bench_gate.py` sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`；
+  `git diff 59185303..49a6abe7 -- benchmarks/ benchmarks/golden/ scripts/run_gate.py` 为空。
+- `git diff --name-only 59185303..49a6abe7 -- benchmarks/results/versions` 为空：仓库里 11 个冻结
+  bundle 一个字节没动。
+- 没有触碰 `main`（`main` 仍 `882232ae84d92749c9360b637e74bab96829bd32`），没有 stash/reset，
+  没有改任何阈值或评测口径。
+
+### H. 发布链
+
+B1（代码 + 测试，`49a6abe7`）→ 干净树上全量套件 → 本节的 A–K 与 6 个文档测试 → `gen_artifacts.py`
+只在 `dsh_output/100024/gate_staged/` 里生成产物 → 全量跑完后才 `cp -n` 进
+`benchmarks/results/gates/100024/` → `make_ledger_row.py` → 发布前 `check_evidence --since 100024`
+（预期 FAIL）→ B2（本节 + 产物 + 账本行）→ `git merge --no-ff` 进 `prerelease`（M1）→
+`prelease_publish.py --run-id 100024`（M2）→ §L（M3）→ push 两个 ref → 发布后三条检查。
+
+```bash
+python scripts/check_evidence.py --since 100024
+python scripts/prelease_publish.py --run-id 100024
+python scripts/check_release_state.py
+```
+
+### I. 与 `main` 的距离
+
+`main` 是 `882232ae84d92749c9360b637e74bab96829bd32`（`origin/main` 同），全程未动
+（`main_touched false`）。本轮 base `59185303` 的 `ahead_of_main` 是 **2196**；M2 时是
+**2200**（base + B1/B2/M1/M2 各 1），M3 这一个文档提交再 +1 → 下一轮的 base 是 **2201**（§L 记实测值）。
+
+### J. 本轮修正/证伪的队列条目
+
+- **修好了**：队列项「`preempt()` 把被抢占的 sequence 留在 `running` 里」（上一轮 lane1 DEFER）本轮落地，
+  从队列移出。
+- **证伪**：`bench_gate.py` 里根本没有 `MINI_VLLM_PREFILL_THREADS` 这个名字（lane6 的 `grep` rc=1）——
+  上一轮队列里这条应删除而不是继续携带；`run_gate.py` 总是传 `--serve` 并在 `:318-321` 返回。
+- **再次确认**：`num_kvcache_blocks=0` 与 `-1` 是精确别名（lane4 实测 1e6 blocks 时两者都 1024），
+  队列里「0 应该得到 64」是假阳性，但「注释承诺 64」这句本身仍是假契约（§K）。
+- **再次确认**：抽样器不做词表掩码，151669–151935 可被抽到（lane5：23040 次抽样命中 25 个空洞 id），
+  stop-id 拒绝的措辞是假前提。
+
+### K. 带进下一轮的队列
+
+1. lane2 `model_runner.run()` 步入口的 block-table 覆盖守卫（首选；需自证每步代价，并配 12 条 golden）。
+2. lane3 两个 narrow 分片加载器的 `_require_full_shard()`（构建期；与已回滚的 `loader.py` tp-span 改动一起评审）。
+3. lane8 `scripts/atomic_io.py` + `version_snapshot.py:729`（以及 `:670` 索引写、`:694`、`:653` 自愈路径）。
+4. lane6 A315「声明的阈值必须就是 `decide()` 花掉的那个值」（检查器覆盖面；需重算 A 系列编号）。
+5. lane7 `tests/test_live_dashboard.py:191` 的空转断言（一条谓词）。
+6. lane4 `num_kvcache_blocks=0` 的假契约 + runbook 对应段落（注释与文档一起改）。
+7. lane5 stop-id 拒绝的措辞（真正的词表掩码仍需门禁档期）。
+8. `preempt()` 不清 `num_scheduled_tokens`：本轮有意不动，若要改需单独一轮并验证「抢占一个已调度
+   未 postprocess 的序列」。
