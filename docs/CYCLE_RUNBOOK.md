@@ -34697,3 +34697,237 @@ M1 `620a0ac3`、M2 `34eeb1c5` 三个提交 = **2250**；M3（本段）再 +1，�
 `tests/test_check_evidence_specialist_roster.py`，一次调用）：§7.353 A–K 定稿后 `51 passed in 0.75s`（`DOC_EXIT=0`），
 §L 写完再一遍 `51 passed in 0.57s`（`DOC2_EXIT=0`），两遍都追加在 `dsh_output/175853/doc_tests.log`；
 `gates/175853/pytest.json` 的 `doc_reading_tests` 字段记的是第一遍，两处只比条数与退出码。
+
+## §7.354 cycle 190205（2026-12-12 19:02:05，agent1）
+
+### A. 一句话
+
+`scripts/cycle_guard.py` 的 `start` 收据（`:410`）把 `"lock_ttl_min": 30` **写死**，而锁真正执行的 TTL 是
+`args.ttl_min`（`:324` 传参 → `ensure_branch(..., ttl_min)` → `acquire(ttl_min)`，过期判在 `:192-193`
+的 `age <= ttl_min * 60`）。于是 `cycle_guard.py start --ttl-min 45` 拿到的是「锁 45 分钟、收据 30 分钟」，
+而 `docs/CYCLE_RUNBOOK.md:59-60` 逐字承诺「`start` payload 里回显的 `lock_ttl_min` 就是它」——这是**文档契约与实现的直接不符**，
+不是风格问题：下一个按收据判断「锁什么时候过期」的人/脚本会算错 15 分钟。本轮把 `:410` 的取值来源从常量 `30` 改成 `ttl_min`，
+三处行内替换（`:324` 传 `args.ttl_min`、`:389` 加一个带默认值的形参、`:410` 用形参），并新增 3 条把「非默认 TTL 会被回显」
+钉住的用例。改动 3 个文件、+108/−6，全部落在 `scripts/` 与 `tests/`——**都在计时 tuple 之外**，所以这是发布可审计性变量而不是
+性能变量：本轮不起门禁、`perf_index` 记占位 1.0、B8 前后同值。判别力是**实测**出来的（D2/D3/D6）：未打补丁的源上
+`2 failed, 1 passed`（`assert 30 == 45`、`assert 30 == 90`），打补丁后 `7 passed`，且默认调用（无 `--ttl-min`）的收据
+**字节级不变**（对照组 `30 -> 30` 通过）。
+
+### B. 提案阶段（8 条只读车道，全部在裁决之前落盘，全部早于 B1）
+
+| 车道 | 角色 | 提案 id | 结论 |
+| --- | --- | --- | --- |
+| lane1 | 调度/批处理 | `190205-lane1-start-receipt-ttl-echo` | **APPROVED**（收据回显常量 30 而锁执行 `args.ttl_min`，文档 `:59-60` 明写两者相等；1 行级修法 + 新测试，落在计时 tuple 外可以真落地，且正是 §7.353 K.1 的队列第 1 项） |
+| lane2 | Attention/KV | `190205-lane2-decode-block-table-alias-clamp` | DEFER（worker 自评也是 DEFER；int64 调用方的 `-1` 哨兵被 `clamp_` 改掉是实测的，但 `layers/attention.py:343` 在计时 tuple 内 ⇒ 必须 gate，而安全拷贝到不了 1.03） |
+| lane3 | Linear/量化禁区 | `190205-lane3-linear-anchor-content-pin` | DEFER（9 处引用 / 6 个文件 / 11 个锚点全部指错行，真闸 `linear.py:99`，漂移 58→81→99；纯引用完整性，吞吐收益恰为 0） |
+| lane4 | 内存分配 | `190205-lane4-kv-blocks-sentinel-doc-alignment` | DEFER（`0` 与 `-1` 在 `model_runner.py:233` 逐位同义；池 512/1024 与「按 `max_model_len` 精确开池」差 16 倍；全是注释/文档 + 一个测试） |
+| lane5 | Tokenizer/采样 | `190205-lane5-sampler-support-set-pin` | DEFER（词表洞已在 HEAD 修好，`9e436831`/`1257d591` 都是 HEAD 的祖先；真缺口只是「没有测试把 `top_ks=` 传进 `Sampler.forward`」⇒ 补覆盖不是修缺陷） |
+| lane6 | 基准方法学 | `190205-lane6-config-without-provenance` | DEFER（worker 自己驳倒了携带项的原形：给 28 行历史行报 WARN 只涨噪声、不改退出码；替代方案 `config ∧ ¬provenance` 判别力真但要在 `check_evidence.py` 新增一个 arm 并一次接全四个自检臂） |
+| lane7 | 正确性/测试 | `190205-lane7-kv-mirror-headroom-bytes` | DEFER（`tests/test_kv_mirror_budget.py:301` 只比较两个测试本地常量；但 `:298` 在 279/315/400 三个变异下已先变红 ⇒ 收窄为「断言精度」而非文件级盲区） |
+| lane8 | 发布工程 | `190205-lane8-a64-summary-row-absence` | DEFER（**本轮判别力最强**：删掉 `RELEASE_STANDARD.md` §1 的 G3/G4 两行后 A64 的 `stdt_counts` 从 `[10,10,0]` 掉到 `[6,6,0]`、findings 仍 0；但落点要翻转一条专门钉住当前静默的既有用例，工作量比 lane1 大一个量级，排定下一轮第一顺位） |
+
+最终 **1 APPROVED / 7 DEFER / 0 REJECT / 0 DROP**（worker 自评 7 BUILD / 1 DEFER）。
+裁决文件 `tl/decision.json` 落盘 `19:08:06`，B1 提交 `19:09:26`——`decision_precedes_b1` 是如实的 true；
+8 份提案的 mtime 是 `19:04:07`–`19:05:57`（lane1 `19:04:07`、lane2 `19:04:16`、lane8 `19:04:22`、lane3 `19:04:32`、
+lane7 `19:04:37`、lane5 `19:04:54`、lane4 `19:04:55`、lane6 `19:05:57`），全部早于裁决，故
+`proposals_written_after_decision` 为空。**这一轮没有重写提案**：8 条车道各写 1 次、1 份 JSON，没有替换 worker。
+
+### C. TL 裁决（`tl/decision.json`，`19:08:06` 落盘，内容定于 B1 之前）
+
+批准 `lane1`，四条硬理由（逐字见 `decisions.lane1.reason`）：
+
+1. **缺陷可复现，且读的是真实的 `args`**：`:410` 的字面量 `30` 与 `:301` 的 `acquire(args.ttl_min)` 不是同一个来源；
+   worker 用 tmp 目录 + monkeypatch 的探针在 `ttl_min=45` 下复现「过期判定用 45 分钟、收据写 30 分钟」。
+   `docs/CYCLE_RUNBOOK.md:59-60` 逐字写了两者相等，所以这是契约不符。
+2. **改动面 1 行级、默认路径字节不变**：默认调用（无 `--ttl-min`）时 `args.ttl_min == 30 == 旧常量`，
+   收据输出逐字节相同，所以不惊动任何既有断言；全仓 `grep lock_ttl_min` 只有 `:410` 与 `RUNBOOK:60` 两处，
+   **没有任何代码消费者**，改成真值没有下游解析风险。
+3. **它读的是已解析的 `args`**：不新增分支、不改 `acquire()` 的过期/抢占语义、不改 argparse 默认值、
+   不改 `owner.json` 字段集合、不改任何退出码。
+4. **它落在计时 tuple 之外**：`scripts/` 与 `tests/` 都不在 `timed_path_files` 里 ⇒ 按协议不跑门禁、
+   `timed_path_untouched: true`、`perf_index 1.0` 占位；这是一个**能在本轮真正落地**的变量，而不是又一条
+   「注定 rejected 却把缺陷留在原地」的记录。
+
+**为什么不是判别力最强的 lane8**：lane8 能把「G3/G4 汇总行消失」从 0 findings 变成 2 条 ERROR（判别力确实本轮最强），
+但它的落点要翻转 `tests/test_check_evidence_a64_summary_row.py:121` 这条专门钉住当前静默的用例，并把同文件 7 处
+`counts == [10,10,0]` 机械改成 12——工作量与风险都比「3 行 + 1 个新文件」大一个量级。而 §7.353 K.1 与 §7.353 的
+`queue_order_note` **两次**把 lane1 写成「下一轮第一顺位」；再推一次，队列就只是文档装饰。所以本轮清队头，
+lane8 排定下一轮第一顺位（与 lane6 的 `config ∧ ¬provenance` 竞争，lane8 因零噪声 + 已有三路判别力证据占优）。
+
+**一条操作风险，裁决时就写进了本轮 runbook**：本轮锁正由这个脚本持有，`release` 也要用它。万一改坏语法，
+本轮 `release` 会失败、锁会挂满 30 分钟。所以施工顺序是「先跑 8 个既有 guard 套件全绿，再提交 B1」，
+并且 `cmd_release` / `cmd_heartbeat` 路径本轮**一字节不动**（D1 的 numstat 只有 3 行落在 `cycle_guard.py`，
+且三行都在 `cmd_start`/`ensure_branch`/收据这三处）。
+
+### D. 施工与验证
+
+**D1. 改动**（B1 `0a9d672b7dee91b4a4736631ac2ffbd06b024a99`，`19:09:26`，
+`3 files changed, 108 insertions(+), 6 deletions(-)`，numstat 恰为 `3 3 scripts/cycle_guard.py` +
+`6 3 tests/test_cycle_guard_start_exit.py` + `99 0 tests/test_cycle_guard_ttl_receipt.py`）：
+
+- `scripts/cycle_guard.py`：三处**行内**替换，总行数不变（无行号位移）——
+  `:324` 的调用点由 `ensure_branch(args.agent, args.run_id)` 改成 `ensure_branch(args.agent, args.run_id, args.ttl_min)`；
+  `:389` 的签名 `def ensure_branch(agent: str, run_id: str | None) -> None:` 加上 `ttl_min: int = 30`（默认值保住既有内部调用方的字节级行为）；
+  `:410` 的 `"lock_ttl_min": 30` 改成 `"lock_ttl_min": ttl_min`。`acquire()`、`cmd_heartbeat`、`cmd_release`、
+  argparse 默认值 `30`、`owner.json` 的 7 个字段、全部退出码**一字节不动**。
+- `tests/test_cycle_guard_start_exit.py`：`:116-121` 的既有权宜 lambda 由两参改成三参
+  `lambda a, r, t: cut.append((a, r, t))`，断言从 `[("agent1", "172001")]` 改成
+  `[("agent1", "172001", 30)]`（`--ttl-min` 未传 ⇒ 默认 30），并在注释里写明「第三个实参是 TTL」。
+  这 6 行是**诚实的最小代价**：`ensure_branch` 原本没有 TTL 形参，任何让它读 TTL 的做法都要改这一个既有用例。
+- `tests/test_cycle_guard_ttl_receipt.py`（新文件，99 行，3 条用例）：fixture 用 `monkeypatch` 把 `STATE`/`LOCK`/`OWNER`
+  指到 `tmp_path`、把 `base_ref_refusal` 与 `git` 打桩，`_args()` 以 `{"agent": "agent1", "run_id": "192599", "ttl_min": 30}`
+  为底，然后三条：`test_a_non_default_ttl_is_echoed_by_the_receipt`（`ttl_min=45` ⇒ 收据 `45`，RED 的主动力）、
+  `test_the_default_ttl_still_reads_30`（对照组：默认仍然是 `30`，证明没有过度修改）、
+  `test_the_cli_plumbs_ttl_min_into_the_receipt`（走真 `main()` + `--ttl-min 90` ⇒ 收据 `90`，
+  证明 CLI 到 payload 这条链路也通，而不只是 API）。
+
+**D2. RED**：把 `scripts/cycle_guard.py` 回退成 `git show 1c8891af:scripts/cycle_guard.py` 写回、**保留**新测试文件，
+跑 `python -m pytest -q tests/test_cycle_guard_ttl_receipt.py` → `2 failed, 1 passed in 0.16s`、`RED_EXIT=1`（`red_ttl.log`）。
+失败文本正是 `assert 30 == 45`（`:71`）与 `assert 30 == 90`（`:99`），通过的那条是 `30 -> 30` 的对照组——**它本来就该通过**。
+一处方法学失误记在这里：新用例第一次跑时写的是 `assert cmd_start(...) == 0`，而 `cmd_start` 成功时返回 `None`
+（`assert None == 0` 假红）；同时初版 `run_id` 用了 `172001`，被 `resolve_run_id`（`:354-371`）解析成 `172001-r2`
+（该 id 有真实档案，会走另一条路径）。两处修成 `(cmd_start(...) or 0) == 0` 与 `run_id="192599"` 之后，
+RED 才是上面那条「只因为 TTL 不对而红」。
+
+**D3. GREEN**：B1 树上新文件 + 它改动的那一个既有文件一起跑 `7 passed in 0.20s`（`green_ttl.log`，`GREEN_EXIT=0`；
+7 = `tests/test_cycle_guard_ttl_receipt.py` 的 3 条 + `tests/test_cycle_guard_start_exit.py` 的 4 条），
+新文件单独跑 `3 passed in 0.12s`；
+8 个 guard 套件（`test_cycle_guard_base_ref` / `..._heartbeat_ownership` / `..._reattach_age` /
+`..._release_exit` / `..._release` / `..._run_id` / `..._start_exit` / `..._ttl_receipt`）一次调用 `42 passed in 1.00s`
+（`green_guard_suites.log`，`GUARD_EXIT=0`；基线 39 passed，加新文件的 3 条正是 39→42，**没有删除或 skip 任何节点**）。
+这一遍是在**提交 B1 之前**跑的，原因见 C 段的操作风险：本轮锁由这个脚本持有。
+
+**D4. 全量 pytest**：在**干净的已提交 B1 树**上 `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q`
+（不带 `--timeout`、不接管道、重定向到日志、末尾追加 `FULL_SUITE_EXIT=$?`）：
+``4773 passed, 1 xfailed, 1 warning in 1151.18s (0:19:11)``（`full_suite_r2.log`）。
+
+**第一遍全量是红的，责任在我、不在 B1**（`full_suite.log`，`8 failed, 4765 passed, 1 xfailed`、`FULL_SUITE_EXIT=1`）：
+8 条全是「扫真实档案」的用例——`tests/test_check_evidence.py::test_repo_gate_dirs_exit_zero`、
+`tests/test_check_evidence_ledger.py` 的 6 条（`..._real_ledger_resolves_every_in_archive_citation` / `..._dispersion_half_is_advisory` /
+`..._real_archive_binds_its_one_cited_row` / `..._bind_line` / `..._bundle_line` / `..._identity_line`）、
+`tests/test_check_evidence_scan_scope.py::test_the_real_archive_still_passes_by_default_discovery`。
+根因是**我在全量起跑之后（19:10）就把 `benchmarks/results/gates/190205/` 的三个 JSON 写进了仓库**，
+于是「有 gates 目录、没有账本行」这种真实档案不一致被那些用例如实抓住——这正是它们存在的意义，不是误报。
+处置与验证：把整个 `benchmarks/results/gates/190205/` 移到仓库外（`dsh_output/190205/parked_gates_r1/`）→
+`git status --porcelain` 为空 → 把那 8 条所属的两个文件重跑一遍 `66 passed in 867.70s`（`RESCOPE_EXIT=0`）→
+再跑第二遍全量，即上面这条绿数。§7.354 与 `gates/190205/` 都是第二遍跑完之后才落盘的。
+上一轮写下的纪律「§7.3xx 与 `gates/` 都要等全量跑完再落盘」本轮**只遵守了一半**（文档没写、artifacts 先写了），
+代价是白跑一遍 15 分钟的全量，如实记在这里。
+
+**D5. 读文档的用例**：本轮改了 `docs/CYCLE_RUNBOOK.md`，所以 6 个读本文件的用例必须在**所有文档改动之后**重跑
+（`tests/test_check_evidence_doc_cli_flags.py`、`..._docs_commands.py`、`..._document_references.py`、
+`..._runbook_commands.py`、`..._runbook_gate_values.py`、`tests/test_check_evidence_specialist_roster.py`，一次调用，基线 `51 passed`）。
+本轮跑两遍：本节定稿之后一遍、§L 写完再一遍，条数与退出码追加在 `dsh_output/190205/doc_tests.log`
+（第一遍 `51 passed in 2.38s`，`DOC_EXIT=0`，`doc_tests.log`）。
+
+**D6. 判别力：三路实测 + 一条「默认路径不变」的对照**：
+
+| 路 | 源码 | 调用 | 收据里的 `lock_ttl_min` | 结果 |
+| --- | --- | --- | --- | --- |
+| A | 基线 `1c8891af` | `cmd_start(ttl_min=45)` | `30` | `2 failed, 1 passed`（`RED_EXIT=1`） |
+| B | 基线 `1c8891af` | `--ttl-min 90`（真 `main()`） | `30` | 同上，`assert 30 == 90` |
+| C | 本轮 B1 | `cmd_start(ttl_min=45)` / `--ttl-min 90` | `45` / `90` | `7 passed`（`GREEN_EXIT=0`） |
+| D（对照） | 基线 `1c8891af` | 默认（无 `--ttl-min`） | `30` | **通过**——这就是「默认路径字节不变」的证据 |
+
+四路唯一变的是「`:410` 读常量还是读 `ttl_min`」，跑的是同一份 `cycle_guard.py`（守卫逻辑、git 打桩、tmp 状态目录全部相同）。
+D 路是关键的一条：它证明这次修改**没有把默认行为改掉**，否则本轮就会变成「修一个回显、动一次默认语义」的净损失。
+
+### E. 台账
+
+`benchmarks/results/gates/190205/` 里生成 5 个产物（`no_gate.json`、`pytest.json`、`timed_path_proof.json`、
+`proposals.json`、`proposals_decision.json`）→ `scripts/record_ledger.py` → 发布前 `check_evidence --since 190205`
+（预期 FAIL，投影漂移）→ B2 → M1 `git merge --no-ff` 进 `prerelease` → M2 `prelease_publish.py --run-id 190205` →
+M3 §L → push 两个 ref → 发布后三条检查。账本行是「非 perf 变量」口径：`decision=rejected`、`kind=no_gate`、
+`perf_index=1.0`（**占位值，不是量测值**）、`timed_path_untouched=true`、`b8_tok_s 78.76`（照抄 v011 的 `78.7643590802359`）、
+`accuracy.passed=null`（`acc -/12` 是如实写法）、`rounds 0`。
+
+### F. 变量与「为什么没有门禁」
+
+变量是**一条收据字段的取值来源**：`cycle_guard.py start` 回显的 `lock_ttl_min` 是常量 `30` 还是本次真正生效的 `ttl_min`。
+它不改变任何一步 forward、不产生也不消费任何 logits、不进 `benchmarks/bench_gate.py` 的任何路径。
+门禁量的是 B8 吞吐与贪心逐 token 一致性，计时 tuple 恰好是 `benchmarks/bench_gate.py`、
+`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`；
+本轮的 numstat 三个路径（`scripts/cycle_guard.py`、`tests/test_cycle_guard_start_exit.py`、
+`tests/test_cycle_guard_ttl_receipt.py`）与 tuple 的交集**为空**，authored ∪ regenerated 的 19 个路径与 tuple 的交集也是空
+（`timed_path_proof.json`）。`benchmarks/bench_gate.py` 的 sha256 仍是
+`662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`（`bench_gate_sha_frozen: true`）。
+所以按 `RELEASE_STANDARD.md` 的二分，本轮**没有构建性能变量**，不起门禁；跑门禁只会把「未改动计时路径」再证一遍。
+
+### G. 与 base 的 diff
+
+- base：`1c8891af3ee7020d8bd35be54a5ead707abfb02a`（上一轮 §L 文档提交，`ahead_of_main 2251`）。
+- B1：`0a9d672b`（3 files, +108/−6）。
+- B2：文档 + 台账行（§7.354 A–K + `benchmarks/results/gates/190205/` 5 个 JSON + 账本 1 行）。
+
+### H. 发布链
+
+```bash
+python scripts/record_ledger.py ...                            # 写入本轮账本行（只追加，拒改历史行）
+python scripts/check_evidence.py --since 190205                # 预期 FAIL：投影漂移（行已存在、投影未重盖）
+git commit ...                                                 # B2
+git merge --no-ff bench-dev-improved-190205-agent1             # M1 → prerelease
+python scripts/prelease_publish.py --run-id 190205             # M2 → 只在这里重盖三组投影
+python scripts/check_evidence.py --since 190205                # 预期 PASS / ERRORS: 0
+python scripts/check_release_state.py
+```
+
+`main` 全程不动，也不推 `main`。
+
+### I. 与 `main` 的距离
+
+`main` 仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）。本轮 base `1c8891af` 的
+`ahead_of_main` 是 **2251**；B1 `0a9d672b` 之后 **2252**；B2 之后 **2253**（实测值见 §L）；
+M1/M2/M3 三个提交再各 +1，下一轮 base 的实测值同样记在 §L。
+
+### J. 本轮修正/证伪的队列条目
+
+- **完成了**：队列第 1 位「lane1 `scripts/cycle_guard.py` 锁 TTL 记录（只修记录、不改抢占语义）」——§7.353 K.1 的配方本轮落地。
+  从队列移出。它同时证实了「1 行级修法也能有真实判别力」这件事：RED 的两条失败不是构造出来的，而是
+  `--ttl-min 45` / `--ttl-min 90` 两个真实入参下收据说谎。
+- **更正（lane1 提案自己的工作量的说法）**：提案说「1 行，`args` 在同一作用域」——**不成立**：`ensure_branch`
+  的签名里没有 `args`（`:389`），要从 `cmd_start` 把 `args.ttl_min` 递进去，所以诚实的下界是
+  `cycle_guard.py` **3 行**（调用点 + 形参 + 收据）+ `tests/test_cycle_guard_start_exit.py` **1 行**（既有假 lambda 加第三个参数）
+  + 新文件的 3 条用例。numstat 的 `3 3` / `6 3` 就是这件事的实测。
+- **更正（`owner.json` 的字段集合）**：携带项记「receipt 与 `owner.json` 两处/4 行」，实测 `owner.json` 的 OWNER dict
+  只有 7 个字段、**没有 ttl**（`:395-402`），所以正确说法是「只有收据一处」。
+- **更正（既有 guard 套件的条数）**：携带项记「39 → 40」，实测是 **39 → 42**（新文件带 3 条用例，不是 1 条）。
+- **量化（lane8，判别力最强的候选）**：删掉 `docs/RELEASE_STANDARD.md` §1 的 G3/G4 两行后，A64 的 `stdt_counts`
+  从 `[10,10,0]` 掉到 `[6,6,0]`、`findings` 仍为 **0**——静默丢掉 4 条本该校验的发布门槛；同一份文档缺 §4.4 行有 A103 的
+  ERROR 兜底（`[5,4,1]`），缺汇总行没有，不对称成立。删行前后 A103 均为 `[5,5,0]`，两臂不重复计。
+- **证伪（lane6，worker 自己驳倒了携带项的原形）**：给 28 行历史行报 WARN 只让 `WARNINGS` 从 495 涨到 523、退出码不变，
+  且那 28 行全部早于 provenance 纪元、不可变 ⇒ 纯历史噪声。替代方案 `config ∧ ¬provenance`：1183 行历史命中 **0**、
+  仿真新行命中 **1**、剥离真实行 `130001` 的 `provenance` 后命中 **1**，判别力从「不可触发」变成「可触发」。
+- **量化（lane2）**：int64 调用方的 `-1` 哨兵被 `clamp_` 从 `6` 改成 `4`（实调用链，不是构造），int32 对照不变；
+  今天安全只因为 `model_runner.py:470` 与 `:780` 钉死 int32。另：`attention.py:343` 在真实 gate 负载上 **0/84** 次执行
+  （全走 dense-mirror 分支），连判别力都要靠构造。
+- **量化（lane4）**：`0` 与 `-1` 在 `model_runner.py:233` 的 `<= 0` 上逐位同义；池大小 512（bs64）/1024（bs32），
+  与「`0` = 按 `max_model_len` 精确开池」差 **16 倍**；落点比队列记的多一类：`config.py:94-95` 的假话、
+  `config.py:86` 的真话错位、`tests/test_engine_e2e.py:405` 的副本，以及 `docs/CYCLE_RUNBOOK.md:7886-7888` 把假话
+  当成「与 `:96-98` 注释一致」的交叉验证——这句最有害。
+- **量化（lane5，证据升级）**：洞确实已在 HEAD 修好（`9e436831`/`1257d591` 都是 HEAD 的祖先），独立复核
+  72 组暴力并列行 + 300 组随机 batch + 4×4096 真实 seeded 抽样 = **0 违规、0 支持集外 token**；真缺口只是
+  `grep 'top_ks='` **0 命中**（没有测试把 `top_ks=` 传进 `Sampler.forward`）。
+- **收窄（lane7）**：`tests/test_kv_mirror_budget.py:301` 的 `20 < 35` 是常量折叠（AST 里无任何 `ModelRunner` 引用），
+  但 279/315/400 三个变异下同函数 `:298` **已先变红** ⇒ 它不是文件级盲区，价值是「断言精度 / 防伪绿灯」而非新增覆盖。
+- **更正（lane3）**：`linear.py:NN` 陈旧锚点是 **9 处引用 / 6 个文件 / 11 个锚点**，真闸 `linear.py:99`，漂移 58→81→99；
+  pristine 树上 9 failed → 重指后绿。
+
+### K. 带进下一轮的队列
+
+1. lane8 `scripts/check_evidence.py` A64 的「汇总行缺席」语义（只加「G3/G4 行存在性」一维、以行标签 `^\|\s*G3\s*\|`
+   判存在，**不能按值正则判**——删掉 G4 后 `CV <= N%` 仍能命中文档别处的散文；今天真树 0 findings 故升 ERROR 不烧历史）。
+   **下一轮第一顺位**（零噪声 + 已有三路判别力证据）。
+2. lane6 `check_evidence.py` 新增 `config ∧ ¬provenance` arm（写路径 `record_ledger.py:501-502` 的静默 null；
+   1183 行历史 0 命中；按它自己列的四个自检臂 reachability / arm-id-emission / counter-wiring / counter-render
+   **必须一次改全**，并同步 counter-arity 与 arm 清单）。与第 1 位竞争。
+3. lane3 九处 `linear.py:NN` 陈旧锚点（6 个文件，真闸 `:99`，漂移 58→81→99；纯散文 + 一条 assert 文案 + 一条内容钉测试）。
+4. lane7 `tests/test_kv_mirror_budget.py:301` 的恒定中项（改成 `20 * MIB < ROW_BYTES` 才有判别力；只动 `tests/`）。
+5. lane4 `config.py:86` 与 `:94-95` 自相矛盾的 `num_kvcache_blocks` 注释（真值 `ceil(max_model_len/block)*max_num_seqs`；
+   语义上 `0 ≡ -1`；另需改 `docs/CYCLE_RUNBOOK.md:7886-7888` 那句有害的交叉验证，以及 `tests/test_engine_e2e.py:405` 的副本）。
+6. lane2 `mini_vllm/layers/attention.py:343` → `.to(torch.long, copy=True)`（一行，**在计时 tuple 内，必须 gate**：
+   `run_gate.py --rounds 4 --accuracy`，`perf_index≥1.03` 才算过）。先要 `PROPOSAL_NON_PERF_LANDING.md` 定稿，
+   否则它会第三次撞上同一堵墙。
+7. lane5 采样器支持集覆盖（补一条把 `top_ks=` 真的传进 `Sampler.forward` 的用例；洞本身已在 HEAD 修好）。
+8. `docs/CYCLE_RUNBOOK.md:59` 的 `scripts/cycle_guard.py:471` 引用已陈旧：base 上 `:471` 是 `acquire(args.ttl_min)`
+   调用点，真正的 argparse 默认值在 `:485`。本轮**没有**顺手改这一行（本 runbook 的既有段落不改写，
+   只在本节记录这条漂移），因为改它会动一个「读文档的用例」正在校验的引用文本，属于独立的变量。

@@ -321,7 +321,7 @@ def cmd_start(args: argparse.Namespace) -> int:
             return 1
 
         git("checkout", "prerelease")
-        ensure_branch(args.agent, args.run_id)
+        ensure_branch(args.agent, args.run_id, args.ttl_min)
     except NoFreeRunId as exc:
         # No identifier is provably free: refuse loudly instead of reusing an
         # archived one.  Release the lock taken above so the next cycle can run,
@@ -386,7 +386,7 @@ def resolve_run_id(base_run_id: str | None, agent: str, limit: int = MAX_RUN_ID_
     )
 
 
-def ensure_branch(agent: str, run_id: str | None) -> None:
+def ensure_branch(agent: str, run_id: str | None, ttl_min: int = 30) -> None:
     run_id = resolve_run_id(run_id, agent)
     base_sha = git("rev-parse", "HEAD")
     branch = f"bench-dev-improved-{run_id}-{agent}"
@@ -407,7 +407,7 @@ def ensure_branch(agent: str, run_id: str | None) -> None:
         "branch": branch,
         "base_sha": base_sha,
         "repo": str(ROOT),
-        "lock_ttl_min": 30,
+        "lock_ttl_min": ttl_min,
         "hint": "release with: python scripts/cycle_guard.py release --run-id " + run_id,
     })
 
