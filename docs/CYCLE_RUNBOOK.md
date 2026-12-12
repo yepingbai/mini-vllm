@@ -32179,3 +32179,52 @@ base 是 cycle 083443 的 M3（`02734de5…`），比 `main` 多 2191 个提交�
    `mini_vllm/server/api_server.py` 里「采样器只在 `[0, vocab_size)` 内取 token」这句已被证伪的措辞。
 8. `bench_gate.py:351-356` 的 `MINI_VLLM_PREFILL_THREADS`（需门禁档期）。
 9. lane3 `divide()` 的 `-O` 守卫：**建议退役**，除非将来启用 tp>1/CUDA 路径。
+
+### L. 落地记录与发布链（M2 之后写，数字全部来自本轮命令输出）
+
+| 环节 | SHA / 值 | 说明 |
+| --- | --- | --- |
+| base（prerelease） | `02734de5e2f4d7781698fef37c2c36673cab95ba` | cycle 083443 的 M3（`check_release_state` 记的 `ahead_of_main 2191` 就是从它算的） |
+| B1（代码 + 测试，**不含本节 A–K**） | `ede0f1d4e68cd270ebe56eadeb72a2a702f87ddc` | `09:29:21`，subject `fix(version_snapshot): refuse a freeze before it writes immutable evidence`；`git diff --numstat base..B1` = `42 7 scripts/version_snapshot.py`、`144 0 tests/test_version_snapshot_preflight.py`，共 `+186/−7`、2 个文件、`2 files changed, 186 insertions(+), 7 deletions(-)` |
+| 全量套件（干净 B1 树上跑） | **4738 passed, 1 xfailed, 1 warning in 1142.84 s (0:19:02)**，`FULL_SUITE_EXIT=0` | `dsh_output/091810/pytest_full.log`；**不传 `--timeout`**、`env -u MINI_VLLM_PREFILL_THREADS`、不接 `\| tail`；跑之前 `git status --porcelain` 为空且 `gates/091810/` 不存在；`4738 = 4735 基线 + 3 条新用例` |
+| 文档测试（6 个读本文件的用例，一次调用） | 追加 A–K 前 `51 passed in 0.55s` → 追加 A–K 后 `51 passed in 2.62s` → 追加本节 L 后 `51 passed in 0.78s`，填完本节占位符后 `51 passed in 1.00s`，四次均 `DOC_EXIT=0` | `dsh_output/091810/doc_tests.log`（四遍都在同一份日志里，且每次都是 6 个文件一次调用；只比条数与退出码） |
+| B2（产物 + 账本 + 本节 A–K） | `fc8d259d664482edb3a73a18f8aacb58fa34d482` | 5 份产物 + `benchmarks/ledger/091810.json` + 本节 A–K；`7 files changed, 694 insertions(+)` |
+| 账本行 | `benchmarks/ledger/091810.json` | `created_at 2026-12-12T09:52:09+0800`、`kind no_gate`、`decision rejected`、`perf_index 1.0`、`rounds 0`、`timed_path_untouched true`、B8 `78.76 → 78.76`（复用 v011，不是实测）、`acc -/12`、`ver -`；`G1_tests true`，`G2/G3/G5/G6 false`，`G4 null` |
+| M1（`--no-ff` 进 prerelease） | `b8f8dcff8e2c3f9a64b74996c98b02f5bfdb02cf` | 合并提交；`9 files changed, 880 insertions(+), 7 deletions(-)` |
+| M2（`prelease_publish.py --run-id 091810`，不加 `--commit`） | `a2b26addb47ea358acf2be8be8ac696167975b33` | 10 个派生产物：`GATE_REGISTRY.md`、`PERF_TREND.md`、`gate_registry.json`、`figs/perf_trend.svg`、dashboard 5 件、`gates/091810/pytest.json`（被打上 `published.final_head`）；`versions` 仍是 `v011`，本轮不冻结新版本；`10 files changed, 68 insertions(+), 34 deletions(-)` |
+| M3（本节 L 落盘） | 本节 L 所在提交（M3 的 SHA 只能在提交后确定，`git log -1 --format=%H prerelease` 可查；下一轮 §L 的 base 行会引用它） | 只有本文件变动；提交后 `git push origin prerelease` + `git branch -f bench-dev-improved-091810-agent1 HEAD && git push -f origin <branch>` |
+
+**发布前的证据链状态**：`check_evidence.py --since 091810` = **FAIL（13 个 ERROR）**，与上一轮同一个形状、
+一条不多一条不少，全是「账本先落、发布器后算」的固定中间态：11 条 dashboard 投影滞后
+（`A22`、`A25`–`A32`、`A35`、`A37`：板子打印 1171 行/`11 / 1171`，账本是 1172 行，最新一行还停在 `083443`）
+加上 `A44`/`A45` 报 registry 落后一次重建（digest 对 1171 行、缺 `091810` 这一行）。日志
+`dsh_output/091810/check_evidence_pre_publish.log`（`PRE_EXIT=1`）。这不是本轮改动引入的缺陷：
+本轮 `versions` 没有新增 `vNNN`，所以比 083443 少的是「新 bundle 的 A87/A98」这一类，多的一条也没有。
+
+**发布后必须成立的三条**（本轮实测，同一份 `prerelease` 树）：
+(a) `python scripts/check_evidence.py --since 091810` → `ERRORS: 0 (0 baselined, 0 new)`、`RESULT: PASS`，
+`POST_EXIT=0`，日志 `check_evidence_post_publish.log`（`WARNINGS: 477`）；
+(b) `python scripts/check_release_state.py` → `"ok": true`、`"problems": []`，`ledger_cycles 1172`、
+`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、
+`ahead_of_main 2195`。
+**push 之前先跑过一次，如实记下**：`ok false`、`ahead_of_main 2191`，唯一 problem 是
+`origin/prerelease lacks benchmarks/ledger/091810.json -- publish push not landed yet?`——这正是该检查器
+存在的理由（本地 `prerelease` 已经领先 origin），`git push origin prerelease` 之后重跑才变绿。
+(c) `python scripts/prelease_publish.py --check` → `changed: 无（产物已是最新）`。
+
+**与 `main` 的距离**：`main` 是 `882232ae84d92749c9360b637e74bab96829bd32`（`origin/main` 同），
+全程未动（`main_touched false`）。M2 时 `ahead_of_main` = **2195**（base 2191 + B1/B2/M1/M2 各 1）；
+M3 这一个文档提交再 +1，所以下一轮的 base 是 2196。
+
+**这一轮的 publish 不经过本轮新代码**：`prelease_publish.py` 不调用 `version_snapshot.py`、也不重写
+`versions/`（它只读 `versions/` 与 `benchmarks/results/`）。所以 §L 不会有「新代码被真实发布走过」这种
+观察；本轮唯一的运行时证据是 §D2 的 RED/GREEN 与 §D5 的真实归档副本，以及 `archive_repro.log` 里
+修前/修后四段输出。**仓库里的 11 个 bundle 本轮一个字节都没动。**
+
+**这一轮的排序事实（不粉饰）**：提案 mtime 都在 `09:2x`，B1 在 `09:29:21`，`tl/decision.json` 的
+`decided_at` 是 `09:29:37`——裁决文件写在 B1 之后 16 秒。产物里三处都按事实记录（`proposals_decision.json`
+的 `decision_precedes_b1: false`、`no_gate.json` 的 notes、账本行 notes），没有把时间戳改成好看的顺序；
+`check_evidence.py` 不读 `decided_at`，所以这条只能靠记录本身诚实。
+
+**本轮的一条纪律（再次确认）**：`gates/091810/` 在全量套件跑完之后才落树——`tests/test_check_evidence*.py`
+的「真实归档」用例会扫 `benchmarks/results/gates/`，半成品目录会被扫到并让整套变红。
