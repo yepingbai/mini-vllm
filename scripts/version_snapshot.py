@@ -469,6 +469,19 @@ def _version_dashboard(cycles: list[dict], cycle: dict, manifest: dict) -> str:
         "dirty": False,
     }
     model = build_model(prefix, [manifest], meta)
+    # Two callers feed this renderer: the freeze itself, and --refresh-dashboards,
+    # which rewrites an existing vNNN/dashboard.html in place to apply a template
+    # fix.  ``build_model`` stamps ``generated_at`` from the wall clock
+    # (make_dashboard.py:874), so a refresh used to walk every archived board's
+    # badge forward to the day it ran -- measured on the real archive: 11/11
+    # boards moved, e.g. v011 2026-12-03T03:37:08+0800 -> the run's day -- while
+    # the sibling README.md in the same immutable bundle kept stamping
+    # ``manifest['snapshot_at']`` and says 内容不可回改.  Two files of one frozen
+    # bundle then disagreed about when it was frozen, and the flag's own help
+    # scopes it to "template fixes only".  Pin the one clock the bundle already
+    # carries -- set before this render in ``build_bundle`` -- so refreshing a
+    # template-current bundle is byte-identical.
+    model["generated_at"] = manifest.get("snapshot_at") or model["generated_at"]
     title = f"mini-vllm {manifest['version']} · 版本快照"
     subtitle = f"{manifest['run_id']} · ×{manifest['perf_index']:.4f} · 截至第 {cycle['n']} 轮"
     return render_html(model, title=title, subtitle=subtitle)
