@@ -6436,6 +6436,13 @@ STD_SUMMARY_PATTERNS = (
     ("max_cv", r"CV\s*([\u2265\u2264><]=?)\s*([0-9.]+)\s*%", "ceiling"),
 )
 
+#: The two rows the section-1 summary table is read for, by *label*.  The patterns
+#: above skip a row they cannot parse, which is right for a value that is stated
+#: differently but wrong for a row that is simply gone: a deleted row parses exactly
+#: like an absent-but-fine one, so the table's two headline rows are checked for
+#: existence separately (anchored with ``re.M`` because ``^`` must mean line start).
+STD_SUMMARY_ROW_LABELS = ("G3", "G4")
+
 
 def check_standard_thresholds(rep, paths, stdt_counts=None):
     """A64: the documented gate thresholds must be the ones run_gate.py holds.
@@ -6457,7 +6464,18 @@ def check_standard_thresholds(rep, paths, stdt_counts=None):
     state a bar the gate does not apply.  A threshold the document stops
     stating is skipped rather than guessed, and the arm never edits either side.
 
-    ``stdt_counts`` is [values compared, agreeing, contradicted].
+    "Stops stating" is why the two rows are also checked for *existence*, by
+    label, in a pass of their own: a value pattern that cannot find its row is
+    skipped as unstated, which is the right reading for a threshold spelled
+    differently but indistinguishable from a row that was deleted, and deleting
+    one leaves the arm quiet while a reviewer's headline bar vanishes.  The pass
+    only runs when ``run_gate.py`` yielded at least one number, so a repository
+    whose gate states nothing is not told its document is incomplete.
+
+    ``stdt_counts`` is [values compared, agreeing, contradicted]; the two
+    existence checks are counted in the same triple, so a document stating both
+    rows scores two more comparisons than the five threshold values and the five
+    summary values that this arm compares.
     """
     stdt_counts = stdt_counts if stdt_counts is not None else []
     stdt_counts[:] = [0, 0, 0]
@@ -6490,6 +6508,28 @@ def check_standard_thresholds(rep, paths, stdt_counts=None):
     if m:
         for case, value in re.findall(r"\"([a-z0-9_]+)\"\s*:\s*([0-9.]+)", m.group(1)):
             want[case] = float(value)
+    # The existence pass runs first: a reviewer reads the two headline rows before
+    # the decision table, and a row that is gone cannot be compared at all, so its
+    # absence is reported instead of being silently skipped by the value pass below.
+    # It is guarded on ``want`` so a repository whose run_gate.py states nothing
+    # (or states it in another form) is not told its document is incomplete on the
+    # strength of thresholds this arm could not read.
+    if want:
+        for label in STD_SUMMARY_ROW_LABELS:
+            stdt_counts[0] += 1
+            m_row = re.search(r'^\|\s*' + label + r'\s*\|', text, re.M)
+            if m_row:
+                stdt_counts[1] += 1
+                continue
+            stdt_counts[2] += 1
+            add(rep, 'RELEASE_STANDARD', 'ERROR', 'A64-standard-threshold-drift',
+                f"docs/RELEASE_STANDARD.md's summary table has no {label} row, but "
+                f"scripts/run_gate.py holds the thresholds that row is the reviewer's "
+                f"first sight of: a row deleted from the document reads exactly like a "
+                f"row that never drifted, so the value pass above skips it and a merge "
+                f"could be approved on a standard that no longer states this bar -- "
+                f"neither side is edited here",
+                doc, loc(doc, '| ' + label + ' |'))
     for key, pattern in STD_THRESHOLD_PATTERNS:
         m = re.search(pattern, text)
         target = want.get(key)

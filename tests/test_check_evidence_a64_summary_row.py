@@ -65,7 +65,7 @@ def _doc(**over):
 def test_agreeing_summary_rows_add_five_comparisons(tmp_path):
     rep, counts = _scan(_repo(tmp_path))
     assert rep == []
-    assert counts == [10, 10, 0]
+    assert counts == [12, 12, 0]
 
 
 def test_summary_index_the_gate_does_not_hold_is_a_hard_error(tmp_path):
@@ -74,7 +74,7 @@ def test_summary_index_the_gate_does_not_hold_is_a_hard_error(tmp_path):
     assert rep[0]["level"] == "ERROR"
     assert rep[0]["check"] == "A64-standard-threshold-drift"
     assert "perf_index" in rep[0]["msg"] and "0.9" in rep[0]["msg"][:80]
-    assert counts == [10, 9, 1]
+    assert counts == [12, 11, 1]
 
 
 def test_summary_prefill_is_read_as_the_reciprocal_bound(tmp_path):
@@ -82,7 +82,7 @@ def test_summary_prefill_is_read_as_the_reciprocal_bound(tmp_path):
     assert len(rep) == 1
     assert rep[0]["level"] == "ERROR"
     assert "prefill_512" in rep[0]["msg"]
-    assert counts == [10, 9, 1]
+    assert counts == [12, 11, 1]
 
 
 def test_summary_cv_is_read_in_percent(tmp_path):
@@ -90,7 +90,7 @@ def test_summary_cv_is_read_in_percent(tmp_path):
     assert len(rep) == 1
     assert rep[0]["level"] == "ERROR"
     assert "max_cv" in rep[0]["msg"]
-    assert counts == [10, 9, 1]
+    assert counts == [12, 11, 1]
 
 
 def test_a_flipped_operator_is_a_drift(tmp_path):
@@ -98,7 +98,7 @@ def test_a_flipped_operator_is_a_drift(tmp_path):
     assert len(rep) == 1
     assert rep[0]["level"] == "ERROR"
     assert "perf_index" in rep[0]["msg"]
-    assert counts == [10, 9, 1]
+    assert counts == [12, 11, 1]
 
 
 def test_the_shared_b1_b8_statement_covers_both_floors(tmp_path):
@@ -107,7 +107,7 @@ def test_the_shared_b1_b8_statement_covers_both_floors(tmp_path):
     assert {f["level"] for f in rep} == {"ERROR"}
     blob = " ".join(f["msg"] for f in rep)
     assert "decode_b1" in blob and "decode_b8" in blob
-    assert counts == [10, 8, 2]
+    assert counts == [12, 10, 2]
 
 
 def test_a_decision_table_drift_is_still_one_warn(tmp_path):
@@ -115,10 +115,32 @@ def test_a_decision_table_drift_is_still_one_warn(tmp_path):
     assert len(rep) == 1
     assert rep[0]["level"] == "WARN"
     assert "perf_index = 1.02" in rep[0]["msg"]
-    assert counts == [10, 9, 1]
+    assert counts == [12, 11, 1]
 
 
-def test_a_document_without_the_summary_rows_stays_quiet(tmp_path):
+def test_deleted_rows_are_not_masked_by_the_decision_table(tmp_path):
+    """The whole point of the existence pass: the numbers are still stated below."""
+    root = _repo(tmp_path)
+    doc = DOC.format(**CANON)
+    for label, cell in (
+            ("G3", "| G3 | Performance | 同轮成对 `perf_index ≥ 1.03`；B1/B8 ≥ 0.98×；"
+                   "prefill ≤ 1.0526×（`1/0.95`） | comparison |\n"),
+            ("G4", "| G4 | Reproducibility | 同模型哈希/线程/负载；CV ≤ 8%；无并发压测 | gate |\n")):
+        assert cell in doc, label
+        doc = doc.replace(cell, "")
+    for label in ("G3", "G4"):
+        assert "| " + label + " |" not in doc
+    (tmp_path / "repo" / "docs" / "RELEASE_STANDARD.md").write_text(doc,
+                                                                   encoding="utf-8")
+    rep, counts = _scan(root)
+    assert [r["check"] for r in rep] == ["A64-standard-threshold-drift"] * 2
+    assert [r["level"] for r in rep] == ["ERROR", "ERROR"]
+    # Five decision-table values still agree and nothing drifted: only the two
+    # deleted rows are reported, which is exactly the failure the value pass hides.
+    assert counts == [7, 5, 2]
+
+
+def test_a_summary_table_without_the_g3_g4_rows_is_an_error(tmp_path):
     base = tmp_path / "repo"
     (base / "benchmarks" / "ledger").mkdir(parents=True)
     (base / "docs").mkdir()
@@ -128,5 +150,8 @@ def test_a_document_without_the_summary_rows_stays_quiet(tmp_path):
     (base / "scripts" / "run_gate.py").write_text(
         CODE.format(**CANON), encoding="utf-8")
     rep, counts = _scan(base / "benchmarks" / "ledger")
-    assert rep == []
-    assert counts == [1, 1, 0]
+    # The row is gone, not merely wrong: the value pass cannot see it at all, so the
+    # absence itself has to be reported or a deleted row reads like a clean table.
+    assert [r["level"] for r in rep] == ["ERROR", "ERROR"]
+    assert [r["msg"].split("has no ")[1][:2] for r in rep] == ["G3", "G4"]
+    assert counts == [3, 1, 2]

@@ -8,6 +8,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import check_evidence as ce  # noqa: E402
 
 DOC = """
+| G3 | Performance | 阈值只在第 8 节的决策表里陈述 | gate |
+| G4 | Reproducibility | 同模型哈希/线程/负载；无并发压测 | gate |
 | `perf_index` | **≥ {pi}** |
 | `T_b1` 比值 | ≥ {b1} |
 | `T_b8` 比值 | ≥ {b8} |
@@ -47,7 +49,7 @@ def _scan(root):
 def test_agreeing_document_is_quiet(tmp_path):
     rep, counts = _scan(_repo(tmp_path))
     assert rep == []
-    assert counts == [5, 5, 0]
+    assert counts == [7, 7, 0]
 
 
 def test_other_index_is_flagged(tmp_path):
@@ -58,7 +60,7 @@ def test_other_index_is_flagged(tmp_path):
     assert rep[0]["check"] == "A64-standard-threshold-drift"
     assert rep[0]["level"] == "WARN"
     assert "perf_index = 1.02" in rep[0]["msg"]
-    assert counts == [5, 4, 1]
+    assert counts == [7, 6, 1]
 
 
 def test_other_floor_is_flagged(tmp_path):
@@ -67,7 +69,7 @@ def test_other_floor_is_flagged(tmp_path):
                                              "cv": "0.08"}))
     assert len(rep) == 1
     assert "decode_b1" in rep[0]["msg"]
-    assert counts == [5, 4, 1]
+    assert counts == [7, 6, 1]
 
 
 def test_other_cv_is_flagged(tmp_path):
@@ -76,7 +78,7 @@ def test_other_cv_is_flagged(tmp_path):
                                               "cv": "0.10"}))
     assert len(rep) == 1
     assert "max_cv" in rep[0]["msg"]
-    assert counts == [5, 4, 1]
+    assert counts == [7, 6, 1]
 
 
 def test_document_without_the_table_is_quiet(tmp_path):
