@@ -32847,3 +32847,27 @@ python scripts/check_release_state.py
 7. lane2 `_gather_cached` 对洞表静默压紧 / `plan_kv_mirror` 提前提交 `_mirror_filled`——均证为不可达或可
    自愈，与任何 `model_runner.py` 轮次合并。
 8. 更早队列遗留：`config.py:94-95` 的 `0 = 按 max_model_len 精确分配` 注释假契约（2 行勘误）。
+
+### L. 发布结果（实测值，写在这里的都是跑出来的）
+
+| 检查 | 结果 |
+| --- | --- |
+| 发布前 `check_evidence --since 111545` | `RESULT: FAIL (13 new error(s))`——全部是投影漂移（A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37 看板 11 条、A44/A45 注册表 2 条），即「行已存在、投影还没重盖」，与 §7.344 的同一阶段同形 |
+| M2 `prelease_publish.py --run-id 111545` | `#1175 111545 · rejected · 12-12 12:02`，`changed` 列 10 个文件；`elapsed 2.3s` |
+| 发布后 `check_evidence --since 111545` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 484`、**`RESULT: PASS`** |
+| 发布后 `prelease_publish --check` | `changed 无（产物已是最新）` |
+| 发布后 `check_release_state.py` | `ok true`、`problems []`、`ledger_cycles 1175`、`accepted 11`、`versions 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2210` |
+| `git ls-remote origin prerelease` / `… 111545-agent1` | 两个 ref 都是 `a9e5c687f6b345407f141e16aa345d8a05b7eeac`（M2 之后的 HEAD，实测；M3 提交后再推一次，两个 ref 各自前进一个提交） |
+
+`ahead_of_main 2210` 与 §I 的推算一致：base `63cde040` 是 2206，加上 B1、B2、M1、M2 四个提交。
+M3 这一个文档提交再 +1，所以**下一轮的 base 是 2211**（下一轮开跑时用 `check_release_state` 复核）。
+
+`main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）。
+
+发布前那份 FAIL 是在一个临时 worktree（M1 提交 `8b9e0298`）上复跑确认的：13 条全部是投影漂移，
+没有任何一条指向本轮的新代码或新账本行；发布后同一命令 0 条 error（`prepublish_check.log` /
+`postpublish_check.log`）。
+
+文档测试：本节追加后重跑 6 个读本文件的用例，`51 passed`、`DOC_EXIT=0`（第 3 次，全部追加在
+`dsh_output/111545/doc_tests.log` 同一份日志里；`gates/111545/pytest.json:doc_reading_tests` 记的是第 2 次的
+秒数，两者只比条数与退出码，不比秒数）。
