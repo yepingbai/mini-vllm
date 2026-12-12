@@ -35540,3 +35540,37 @@ HEAD `0fd781f2`、账本 **1187** 行：
 两节修的是同一个模式的两端：**「东西没了」与「东西没问题」读法一样**。
 §7.357 在 bundle 上补了「四个键必须都写出来」，§7.358 在账本上补了「config 与 provenance 必须一起写出来」。
 两轮都没有把检查器变成写入侧强制——写侧拒绝分别是队列第 2 位（`version_snapshot`）与第 7 位（`record_ledger`）。
+
+### §7.358.L 发布后记（实测，append-only）
+
+- 账本第 **1188** 行 `benchmarks/ledger/224001-r3.json`：`rejected`、`perf_index 1.0000`、`kind no_gate`，
+  `gates` 里 `G0_scope=true`、`G1_tests=true`、`G2_accuracy=false`、`G3_performance=false`（没有性能变量，如实），
+  `reason` 3171 字、`notes` 145 字。
+- 全量套件（干净 B1 `7ad44bbe` 树上、`gates/224001-r3/` 尚未创建时跑的）：
+  `4786 passed, 1 xfailed, 1 warning in 1153.00s (0:19:12)`，`FULL_SUITE_EXIT=0`。
+  比上一轮（4778 + 1 xfailed）多 8 条，正好是新增测试文件的 8 个用例。
+- 发布：`prelease_publish --run-id 224001-r3` → `PUBLISH_EXIT=0`，2.3s，
+  重生成 9 个派生产物 + 账本行 + `gates/224001-r3/` 五个 JSON。
+- 合并：`prerelease` `0fd781f2..04509eb6`；`bench-dev-improved-224001-r3-agent1` 作为新分支推出。
+- 发布后复核（都在同一个提交树上跑）：`check_evidence.py` → `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 502`、`RESULT: PASS`；
+  `prelease_publish --check` → `changed 无（产物已是最新）`；`check_release_state.py` → `ok true`、`ledger_cycles 1188`、
+  `accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2271`、`problems []`。
+- `main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`。
+- **本轮最值钱的一次自我验证**：发布之后 `config-provenance` 那行自己从
+  `1188 row(s) read, 63 stating config, 60 stating provenance, 60 stating both, 3 config without provenance` 读出来——
+  第 3 个命中正是**本轮自己刚写的这一行**（`no_gate.json` 带了 `config`、没有 `provenance`）。
+  也就是说 §7.358.A 说的「这个洞在新数据上立刻复现」不是推论，是这一轮亲手又造了一例：
+  `record_ledger.py:501-502` 的写侧洞在每次 `no_gate` 记录时都会再添一行。
+  因此 §7.358.C/E 里「多出恰好 2 条 WARN、WARNINGS 501」是**发布前**的真值（当时账本 1187 行）；
+  发布后是 3 条、502。两处数字都对，只是不属于同一个时刻，这里按时刻如实分开记，不回改前文。
+- **一处操作失误要如实记**：第一次 `record_ledger.py` 把 `--out-dir` 传成了 `benchmarks/results/gates/224001-r3`，
+  于是账本行被写在 gates 目录里而不是 `benchmarks/ledger/`。发现后先核对绝对路径确认为本轮刚生成的那个文件，
+  再删掉它以 `--out-dir benchmarks/ledger` 重录；最终树上只有 `benchmarks/ledger/224001-r3.json` 一份，没有重复行、
+  没有残留的 gates 内账本行（`git show --stat 04509eb6` 可见 16 个文件、账本只 1 份）。
+  这条记在这里而不是悄悄抹掉：错的是我的命令行参数，不是工具。
+- **两个时刻的必然红**（本轮实测到第一个，第二个没单独存日志、只按流程推断，故只写推断部分）：
+  写账本行之前、`gates/224001-r3/` 已存在的那几分钟里，检查器给 `1` 个 ERROR
+  （`A6-changed-file-missing`：`no_gate.json` 的 `changed_files` 引用了还不存在的 `benchmarks/ledger/224001-r3.json`），
+  见 `pre_ledger_check.log`；写行之后、发布之前的「派生产物落后于账本」那一段（上一轮实测为 13 个 ERROR）
+  本轮没有抓日志，不假装测过。判断标准不变：**发布后必须回到 0 ERROR**，本轮已回到 0。
+- 下一轮 base 是 `04509eb6`，`ahead_of_main` 起点 **2271**。
