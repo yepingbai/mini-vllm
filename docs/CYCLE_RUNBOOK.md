@@ -34412,8 +34412,9 @@ python scripts/check_release_state.py
 ### I. 与 `main` 的距离
 
 `main` 仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）。本轮 base `5f7bb1ba` 的
-`ahead_of_main` 是 **2241**；B1 之后 **2242**；B2 **2243**；M1 **2244**；M2 时 **2245**，M3 再 +1 →
-下一轮的 base 是 **2246**（§L 记实测值）。
+`ahead_of_main` 是 **2241**；B1 `96b130ec` 之后 **2242**；B2 `554c383d` **2243**；M1 `ac68e62f` **2244**；
+自伤修复 `062daacf`（`pytest.json` 的 `passed=0`）**2245**；M2 重盖章 `65bc9f8e` **2246**；M3 再 +1 →
+下一轮的 base 是 **2247**（§L 记实测值）。
 
 ### J. 本轮修正/证伪的队列条目
 
@@ -34451,3 +34452,38 @@ python scripts/check_release_state.py
    本轮实测 64/128，旧记录的 1024/32 与 64/16 都不对）。
 7. lane7 `tests/test_kv_mirror_budget.py:301` 的恒定中项（改成 `20 * MIB < ROW_BYTES` 才有判别力；只动 `tests/`）。
 8. `check_evidence.py` A64（`:6476-6477`）静默跳过——同类失明的第二处，排在 A103 之后。
+
+### L. 发布结果（实测值，写在这里的都是跑出来的）
+
+| 检查 | 结果 |
+| --- | --- |
+| 发布前 `check_evidence --since 170621` | `RESULT: FAIL (13 new error(s))`、`ERRORS: 13 (0 baselined, 13 new); WARNINGS: 498`——13 条全是投影漂移（A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37 看板 11 条 + A44/A45 注册表 2 条），即「账本行已存在、投影还没重盖」（`prepublish_check.log`，`PRE_EXIT=1`） |
+| B1 / B2 | `96b130ec`（`17:30:18`，2 files, +26/−3）/ `554c383d`（`17:52:37`，文档 + 台账行 + `gates/170621/` 5 个 JSON） |
+| M1 `git merge --no-ff` 进 `prerelease` | `ac68e62f`（10 files changed, 1084 insertions） |
+| M2 `prelease_publish.py --run-id 170621`（第一遍） | `RC=0`、`latest: #1182 170621 · rejected · 12-12 17:52`、`versions v011 (11 个快照)`、`changed` 列 10 个文件、`elapsed 2.4s`、没有 `invariant: ... refusing to publish` |
+| **第一遍 M2 之后发现的自伤**（如实记） | 发布后 `check_evidence` 报 `ERRORS: 0` 但 `WARNINGS: 494`，多出来的 3 条全是 **`gates/170621/pytest.json` 自相矛盾**：`A122-pytest-raw` / `A219-pytest-summary` / `A239-pytest-raw-copy` 都说「`raw` 引 `4762 passed` 而文件记 `passed=0`」。根因是我自己写的生成器：`dict(re.findall(r"(\d+) (word)", summary))` 得到的是「数字→单词」而不是「单词→数字」，于是每个计数都读成 0（`raw` 是原文，所以只有数字错）。修法：把映射反过来、从**同一份日志**重新生成 `pytest.json` 与 `no_gate.json`，`passed=4762 / failed=0 / xfailed=1 / skipped=0`，`gates/170621/pytest.json` 的报告数字与 `raw` 行逐项一致（提交 `062daacf`） |
+| M2 第二遍（重盖章） | `RC=0`、`changed` 6 个文件（5 个投影 + `gates/170621/pytest.json` 的 `published` 块重新盖到 `final_head 062daacf`、`final_tree 8ebba038`、`contract run-tree-sha/1`）、`elapsed 2.3s`；随后提交为 `65bc9f8e`（`17:57`） |
+| 发布后 `check_evidence --since 170621` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 491`、**`RESULT: PASS`**（`postpublish_check.log`，`POST_EXIT=0`）；170621 自己的 A122/A219/A239 三条已消失，日志里剩下的 A122/A219 两条属于历史目录 `200137`，与本节无关 |
+| 发布后 `prelease_publish --check` | `RC=0`、`changed 无（产物已是最新）`、`versions v011 (11 个快照)`、`elapsed 2.5s`（`postpublish_publish_check.log`） |
+| 发布后 `check_release_state.py`（push 前） | `ok false`、`problems ["origin/prerelease lacks benchmarks/ledger/170621.json -- publish push not landed yet?"]`——**这是 push 前的预期状态**，`ledger_cycles 1182`、`accepted 11`、`dashboard_accepted 11`、`versions 11`、`cumulative 2.8371683108159402`（`release_state_pre_push.log`）；push 之后同一条命令 `ok true` / `problems []`，`ahead_of_main 2246`（M3 之后 2247） |
+| `git ls-remote origin prerelease` / `… 170621-agent1` | M2 时两个 ref 都是 `65bc9f8e`（实测）；M3 提交后两个 ref 再各前进一个提交、彼此同 SHA（`prerelease` 走快进，`git push -f` 只用于 QA 分支同步） |
+
+`WARNINGS` 从 498（发布前）降到 491（发布后）不是「本轮修掉了一批警告」：逐条比对两份日志的 arm 直方图，下降项只有
+投影类弱提示 —— `A192-trend-summary` 1→0、`A91-dashboard-tally-drift` 3→0（和 161031 同族，新行进了账本、投影重盖后不再成立），
+再加上我自己造成、随后修掉的 `A122/A219/A239` 各 1 条；其余 arm 的计数逐项相同。本轮**没有**改任何一条检查规则：
+B1 的 numstat 只有 `scripts/check_evidence.py`（3/3，三处 level 字面量）与 `tests/test_check_evidence_release_thresholds.py`（23/0）。
+
+`ahead_of_main` 的实测口径：base `5f7bb1ba` 是 2241，加 B1 `96b130ec`、B2 `554c383d`、M1 `ac68e62f`、
+自伤修复 `062daacf`、M2 重盖章 `65bc9f8e` 五个提交 = **2246**；M3 这一个文档提交再 +1，所以**下一轮的 base 是 2247**。
+`main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）；推的是 `prerelease` 与
+`bench-dev-improved-170621-agent1`，没有 force-push `prerelease`。
+
+发布链的 5 个检查点顺序照 §H：预发布 `check_evidence` 只能是 FAIL（行已存在、投影未重盖）→ M2 重盖 → 同一条命令 PASS；
+`--check` 再确认一次「产物已是最新」；`check_release_state` 确认注册表/账本/投影三者一致。
+本轮比往常多了一次「M2 → 发现自伤 → 修 → 再 M2」的往返，代价是 §L 里这三条 WARN 与修复提交都留了记录，而不是把 494 悄悄写成 491。
+
+文档测试：本节追加后重跑 6 个读本文件的用例（`tests/test_check_evidence_doc_cli_flags.py`、`..._docs_commands.py`、
+`..._document_references.py`、`..._runbook_commands.py`、`..._runbook_gate_values.py`、
+`tests/test_check_evidence_specialist_roster.py`，一次调用），结果追加在 `dsh_output/170621/doc_tests.log` 末段
+（这是第 2 遍：§7.352 定稿后 `51 passed in 2.81s`（`DOC_EXIT=0`），§L 写完再一遍；`gates/170621/pytest.json` 的
+`doc_reading_tests` 字段记的是 B2 之前那一遍，两处只比条数与退出码）。
