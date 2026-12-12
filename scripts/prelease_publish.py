@@ -1302,6 +1302,26 @@ def main() -> int:
         if len(mismatches) > 3:
             say(f"  ... {len(mismatches) - 3} more")
 
+    # 0h) the ledger is append-only, so nothing tracked may be modified ------ #
+    # Ahead of every write below -- 0g's stamp, step 1's immutable vNNN, the
+    # registry/trend/dashboard renders -- because a refused publish used to run
+    # all of them and leave a ``published`` block in the gate record of a cycle
+    # it then declined to publish: evidence for the refusal itself.  The
+    # predicate is a ``git diff`` scoped to benchmarks/ledger, and none of those
+    # writers touch that directory, so moving the call up cannot change its
+    # answer.  It is a refusal, not a warning: a rewritten row would flow
+    # straight into the published registry and dashboard.
+    ledger_history = ledger_history_violations()
+    if ledger_history:
+        for path in ledger_history[:3]:
+            say(f"! ledger 行被改写（应为只追加）：{path}")
+        say("")
+        say(
+            f"ledger history: {len(ledger_history)} tracked row(s) modified/deleted -- "
+            "the ledger is append-only, refusing to publish"
+        )
+        return 1
+
     # 0g) record the tree this publish certifies --------------------------- #
     # `git rev-parse HEAD` *here* -- after the amend/merge, before the artifacts
     # and before `--commit` -- is the tree whose tests the record reports.  The
@@ -1390,11 +1410,6 @@ def main() -> int:
                 proc = run([sys.executable, script])
                 say(proc.stdout.strip())
 
-    # 5) sanity: the ledger is append-only, so nothing tracked may be modified
-    ledger_history = ledger_history_violations()
-    for path in ledger_history[:3]:
-        say(f"! ledger 行被改写（应为只追加）：{path}")
-
     # 6) summary ---------------------------------------------------------- #
     # The summary is the one place that decides whether the catalogue can be
     # summarised at all, so it says so in one line instead of dying on it.  A
@@ -1471,13 +1486,7 @@ def main() -> int:
                 f"publish: {len(stale)} derived artifact(s) are STALE; "
                 "freezing the newest bundle cannot repair an older one -- refusing to publish"
             )
-    if ledger_history:
-        say("")
-        say(
-            f"ledger history: {len(ledger_history)} tracked row(s) modified/deleted -- "
-            "the ledger is append-only, refusing to publish"
-        )
-    if stale or blocked or ledger_history:
+    if stale or blocked:
         return 1
 
     if args.commit:

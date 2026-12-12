@@ -1,0 +1,61 @@
+{
+ "schema_version": 1,
+ "cycle": "143901",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/143901.json",
+  "benchmarks/results/gates/143901/no_gate.json",
+  "benchmarks/results/gates/143901/proposals.json",
+  "benchmarks/results/gates/143901/proposals_decision.json",
+  "benchmarks/results/gates/143901/pytest.json",
+  "benchmarks/results/gates/143901/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_refusal_before_commit.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> ... -> 135744 -> 143901",
+  "what_changed_on_the_timed_path": "nothing. 本轮改的是 `scripts/prelease_publish.py`（发布器，`scripts/` 不在 tuple 里）与 `tests/test_prelease_refusal_before_commit.py`（`tests/` 也不在 tuple 里）。`git show --numstat` 只有这两个文件，且断言过没有任何路径落在 `benchmarks/bench_gate.py` / `mini_vllm/` / `scripts/run_gate.py` 上。`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`，`benchmarks/golden/`、`scripts/run_gate.py`、`docs/RELEASE_STANDARD.md` 本轮零改动。",
+  "what_a243_does_with_this_row": "`scripts/check_evidence.py` 的 A243（`check_no_gate_parity`，`:23079`）只检查 `timed_path_untouched is True` 的行，本行因此被它覆盖：它要求的 `perf_index == 1.0` 与空交集都成立，且 `timed_path_intersection` 非空时它会报 ERROR。",
+  "licence_is_not_a_speed_claim": "不跑门禁的许可来自「本轮没有构建任何性能变量 + 改的是发布器的控制流、引擎一个字节没变」，而不是「这段代码不可能变快」。本轮没有测任何时间，所以台账与本行都不含加速/变慢主张。",
+  "counting_method": "`changed_files_this_cycle` = 本轮全部改动文件（authored ∪ publish 重生成），与 `no_gate.json` 的 `changed_files` 同源；交集用同一份 tuple 逐条前缀匹配算出来，不是抄上一轮的 `[]`。",
+  "why_no_runtime_probe": "改的是发布脚本里的一个判据求值点：它不被任何 `mini_vllm/` 模块加载（`git grep -l test_prelease_refusal_before_commit mini_vllm/` 输出为空），一次推理根本走不到它。跑一遍引擎只会得到「当然没变」，那是装饰而不是证据，所以没跑，并把「为什么没跑」写在这里。"
+ },
+ "guard_check": {
+  "why": "被搬动的这条判据守的是「账本只可追加」：`prelease_publish.py` 会拒绝发布，如果 `benchmarks/ledger/` 里已有行被修改或删除。修前它问得太晚——`stamp_run_tree` 在 `:1312` 先把 `published{final_head,contract}` 盖进 `gates/<run>/pytest.json`，`ledger_history_violations()` 在 `:1394` 才求值，`return 1` 在 `:1474-1481`。于是被拒绝的运行留下了「已发布」的证据，而且 `version_snapshot --latest` 冻结出来的版本号无法归还。",
+  "measured_red": {
+   "raw": "2 failed, 4 passed in 1.15s",
+   "log": "/data/home/lucasbai/dsh_output/143901/red.log",
+   "witness": "stamped == ['150004']",
+   "note": "先只改测试（新增见证用例 + 把既有的源码顺序 pin 前移到 0g 的 `stamp_run_tree` 之前），在**未修改的** `prelease_publish.py` 上跑：`2 failed, 4 passed in 1.15s`、`RED_EXIT=1`。两条失败各自指向一件事：新用例打印出 `assert ['150004'] == []`（被拒绝的运行确实盖了版本号），源码 pin 打印 `assert 61768 < 57801`（判据在写盘之后）。"
+  },
+  "measured_green": {
+   "raw": "6 passed in 1.01s",
+   "log": "/data/home/lucasbai/dsh_output/143901/green.log",
+   "note": "再改 `scripts/prelease_publish.py`（把求值块搬到 0h、把尾条件收窄回 `if stale or blocked:`），同一条命令：`6 passed in 1.01s`、`GREEN_EXIT=0`。"
+  },
+  "adjacent_regression": {
+   "report": "153 passed",
+   "raw": "153 passed in 27.53s",
+   "log": "/data/home/lucasbai/dsh_output/143901/prelease_family.log",
+   "note": "整族（`tests/test_prelease_*.py`，16 个模块）一次调用：`153 passed in 27.53s`、`FAMILY_EXIT=0`；TL 在裁决前于干净 base `1c51b895` 上量的基线是 `152 passed in 29.35s`，本轮 +1 是新增的那条见证用例。"
+  },
+  "what_it_does_not_prove": "成功路径由本轮的 M2 真实发布见证（`RC=0`、10 个产物落盘、没有写出被拒绝的 `published` 块）；拒绝路径无法用一次真实发布见证——要触发它就必须改写一行只可追加的账本，而那本身是被禁止的。所以拒绝那半边只能由单元测试见证，与本文件既有的 `tests/test_prelease_refusal_before_commit.py` 同一手法。",
+  "severity": "本轮移动的是**既有**判据的求值点，不新增检查、不移动任何过/不过的门槛：谓词、文案、退出码、每个写手的实现全部不变。唯一的效果是：以后再遇到被改写的账本行，发布器在写任何产物之前就停手。",
+  "disclosed_ordering_change": "当「账本被改写」与「产物过期 / 被 block」**同时**成立时，打印顺序会变：今天先打 `stale`/`blocked` 摘要再打 ledger 拒绝，修后 ledger 拒绝先打。这是搬动求值点的必然结果，按 TL 的第 2 条批准条件在此明示，不做隐藏。",
+  "follow_up": "队列里下一项与本条无关：lane7 的 `tests/test_make_report.py:373` 恒真断言（下一个 tests-only 槽位）、lane4 的 `config.py:94-95` 假注释 + 权重/KV 预算上界、lane3 的 `rotary_embedding.py` fp32 表（需要专门的 dtype 轮）。"
+ },
+ "note": "no gate was run this round; the B8 figure is the last published median, not a measurement. The change moves a refusal predicate ahead of the first artifact write in the publisher, so timed_path_untouched is honestly true: no file the gate times was touched, and no file the engine can import changed. The licence for not gating is that no performance variable was constructed, not that the change cannot be faster."
+}
