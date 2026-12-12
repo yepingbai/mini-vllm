@@ -2321,8 +2321,11 @@ def check_landed_files(rep, paths, landed_counts=None):
             dpath, "")
 
 
+A20_CONTRACT_KEYS = ("model", "dtype", "device", "threads")
+
+
 def check_bundle_contract(rep, paths, contract_counts=None):
-    """A20: a bundle's ``contract`` must match the row's recorded environment.
+    """A20: a bundle's ``contract`` must state its four keys and match the row.
 
     Every frozen bundle carries ``contract`` -- model, dtype, device, threads --
     and every one of those four values is a writer constant: ``version_snapshot``
@@ -2332,18 +2335,28 @@ def check_bundle_contract(rep, paths, contract_counts=None):
     arm read them together, so a bundle could claim eight threads over a row
     that ran with four, or name a model the gate never loaded.
 
-    Bound here: ``contract.model`` against the basename of the row's model path,
-    ``contract.threads`` against ``config.threads``, and ``contract.device``
-    against the device tag on ``provenance.torch_version``.  STATED LIMIT:
-    ``contract.dtype`` stays unbound -- the row records no dtype at all, so it
-    remains the writer's assertion and this arm does not pretend otherwise.  A
-    row predating ``config``/``provenance`` (v001-v007) is counted as legacy
-    rather than accused.  Code: ``A20-contract-drift``.
+    Two things are bound here, in this order:
 
-    ``contract_counts`` is [bundles, bindable, matched, legacy skipped].
+    * PRESENCE -- ``contract`` must state all of model/dtype/device/threads, with
+      a non-null value.  A deleted key was otherwise invisible: before this
+      check, a manifest with ``contract.dtype`` removed produced a
+      byte-identical PASS.  Presence is all that is asked; it deliberately does
+      not bind dtype's value.
+    * AGREEMENT -- ``contract.model`` against the basename of the row's model
+      path, ``contract.threads`` against ``config.threads``, and
+      ``contract.device`` against the device tag on ``provenance.torch_version``.
+
+    STATED LIMIT: ``contract.dtype``'s VALUE stays unbound -- the row records no
+    dtype at all, so it remains the writer's assertion and this arm does not
+    pretend otherwise.  A row predating ``config``/``provenance`` (v001-v007) is
+    counted as legacy rather than accused.  Code: ``A20-contract-drift``.
+
+    ``contract_counts`` is [bundles, bindable, matched, legacy skipped, absent].
+    ``absent`` counts bundles whose contract does not state all four keys; such
+    a bundle is accused once and then not also counted bindable or legacy.
     """
     contract_counts = contract_counts if contract_counts is not None else []
-    contract_counts[:] = [0, 0, 0, 0]
+    contract_counts[:] = [0, 0, 0, 0, 0]
     root = ledger_root(paths)
     if root is None:
         return
@@ -2369,6 +2382,17 @@ def check_bundle_contract(rep, paths, contract_counts=None):
         run_id = manifest.get("run_id")
         if not isinstance(contract, dict) or not run_id:
             contract_counts[3] += 1
+            continue
+        absent = [k for k in A20_CONTRACT_KEYS if contract.get(k) is None]
+        if absent:
+            contract_counts[4] += 1
+            add(rep, str(run_id), "ERROR", "A20-contract-drift",
+                f"versions/{name}/manifest.json contract does not state "
+                + ", ".join(absent)
+                + "; every frozen bundle must name model, dtype, device and "
+                  "threads, and a key that is not stated cannot even be "
+                  "compared with the row",
+                dpath, "")
             continue
         rpath = os.path.join(root, f"{run_id}.json")
         try:
@@ -29119,7 +29143,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     landed_counts = landed_counts if landed_counts is not None else []
     landed_counts[:] = [0, 0, 0, 0]
     contract_counts = contract_counts if contract_counts is not None else []
-    contract_counts[:] = [0, 0, 0, 0]
+    contract_counts[:] = [0, 0, 0, 0, 0]
     kpi_counts = kpi_counts if kpi_counts is not None else []
     kpi_counts[:] = [0, 0, 0, 0]
     projection_counts = projection_counts if projection_counts is not None else []
@@ -31186,8 +31210,8 @@ def main(argv=None):
           f"{vtrend_counts[2]} matched, {vtrend_counts[3]} unreadable")
     print(f"contract: {contract_counts[0]} bundle(s) considered, "
           f"{contract_counts[1]} bindable to their row, {contract_counts[2]} matched, "
-          f"{contract_counts[3]} legacy skipped (dtype is not recorded, so it is "
-          f"not bound)")
+          f"{contract_counts[3]} legacy skipped, {contract_counts[4]} not stating "
+          f"all four keys (dtype is not recorded, so its value is not bound)")
     hard = [f for f in rep if f["level"] == "ERROR"]
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")

@@ -7,10 +7,11 @@ beside it does record the environment the gate ran in: ``model.path``,
 arm read them together, so a bundle could claim eight threads over a row that ran
 with four.
 
-A20 binds model, threads and device.  ``dtype`` stays unbound on purpose: the row
-records no dtype at all, so it remains the writer's assertion and the arm says so
-rather than inventing a witness.  A row predating ``config``/``provenance``
-(v001-v007) is counted as legacy, not accused.
+A20 requires the four keys to be stated at all, then binds model, threads and
+device.  ``dtype``'s VALUE stays unbound on purpose: the row records no dtype at
+all, so it remains the writer's assertion and the arm says so rather than
+inventing a witness.  A row predating ``config``/``provenance`` (v001-v007) is
+counted as legacy, not accused.
 """
 
 from __future__ import annotations
@@ -60,7 +61,7 @@ def test_a_contract_that_matches_its_row_is_bound(tmp_path):
     rep, counts = _scan(tree)
 
     assert [f for f in rep if f["check"].startswith("A20")] == []
-    assert counts == [1, 1, 1, 0]
+    assert counts == [1, 1, 1, 0, 0]
 
 
 def test_a_contract_claiming_more_threads_than_the_row_ran_is_a_drift(tmp_path):
@@ -72,7 +73,7 @@ def test_a_contract_claiming_more_threads_than_the_row_ran_is_a_drift(tmp_path):
     bad = [f for f in rep if f["check"] == "A20-contract-drift"]
     assert len(bad) == 1
     assert "16" in bad[0]["msg"] and "8" in bad[0]["msg"]
-    assert counts == [1, 1, 0, 0]
+    assert counts == [1, 1, 0, 0, 0]
 
 
 def test_a_contract_naming_another_model_is_a_drift(tmp_path):
@@ -114,18 +115,32 @@ def test_a_row_predating_config_and_provenance_is_counted_not_accused(tmp_path):
     rep, counts = _scan(tree)
 
     assert [f for f in rep if f["check"].startswith("A20")] == []
-    assert counts == [1, 0, 0, 1]
+    assert counts == [1, 0, 0, 1, 0]
 
 
-def test_a_bundle_without_a_contract_is_not_accused(tmp_path):
-    tree = _tree(tmp_path)
-    bundle = tree / "results" / "versions" / "v900"
+def test_a_manifest_without_a_contract_object_is_silent_but_a_missing_key_is_not(tmp_path):
+    # Two eras are distinguished: no contract object at all is the pre-contract
+    # archive and stays legacy (A13 owns a manifest that should have one), while
+    # a contract that omits one of its four keys is now accused -- deleting
+    # contract.dtype from a real bundle used to leave the run byte-identically
+    # green.
+    whole = _tree(tmp_path / "whole")
+    bundle = whole / "results" / "versions" / "v900"
     (bundle / "manifest.json").write_text(json.dumps({"run_id": "900001"}, indent=1))
+    rep_whole, counts_whole = _scan(whole)
 
-    rep, counts = _scan(tree)
+    assert [f for f in rep_whole if f["check"].startswith("A20")] == []
+    assert counts_whole == [1, 0, 0, 1, 0]
 
-    assert [f for f in rep if f["check"].startswith("A20")] == []
-    assert counts == [1, 0, 0, 1]
+    key = _tree(tmp_path / "key", contract={"model": "Qwen3-0.6B",
+                                            "device": "cpu", "threads": 8})
+    rep_key, counts_key = _scan(key)
+
+    bad = [f for f in rep_key if f["check"] == "A20-contract-drift"]
+    assert len(bad) == 1
+    assert "dtype" in bad[0]["msg"] and "does not state" in bad[0]["msg"]
+    # accused once, and not then also counted bindable or legacy
+    assert counts_key == [1, 0, 0, 0, 1]
 
 
 def test_a_row_whose_config_names_no_threads_still_binds_model_and_device(tmp_path):
