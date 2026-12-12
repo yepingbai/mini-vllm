@@ -95,6 +95,46 @@ def _first_invalid_token_id(prompt: list[int], vocab_size: int) -> int | None:
     return None
 
 
+def _refuse_unreachable_stop_ids(engine, stop_token_ids: list[int] | None) -> None:
+    """Reject a ``stop_token_ids`` entry the sampler can never draw.
+
+    ``stop_token_ids`` was the last token-id field on the HTTP surface that was
+    not held to the model vocabulary.  The prompt path (:465-471) and
+    ``/v1/detokenize`` (:429-443) already answer an out-of-vocabulary id with
+    ``400 invalid_request_error``, but a stop id is never embedded: it is
+    compared against sampled ids, and the sampler draws only inside
+    ``[0, vocab_size)``.  An id outside that range therefore never fires, the
+    request runs to ``max_tokens`` and returns ``finish_reason="length"``, and
+    from the client's side the stop condition was silently ignored -- the same
+    client mistake answered two different ways depending on which field it is in.
+
+    Unlike an unembeddable prompt id, an unchecked stop id cannot kill the step
+    loop, so an unknown vocabulary bound (`_model_vocab_size` returns ``None``)
+    is not turned into a new 500 here: the check is skipped and the request
+    keeps the behaviour it has today.
+
+    Called *after* ``_build_sampling_params`` on purpose.  A runaway list is a
+    shape error and ``SamplingParams.__post_init__`` already answers it with
+    ``... must contain at most N ids`` (``tests/test_api_server.py:583``); the
+    vocabulary bound is a *value* error about the ids that survived that cap,
+    so it must not preempt the shape message.
+    """
+    if not stop_token_ids:
+        return
+    vocab_size = _model_vocab_size(engine)
+    if vocab_size is None:
+        return
+    bad_id = _first_invalid_token_id(stop_token_ids, vocab_size)
+    if bad_id is not None:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"stop token id {bad_id} is outside the model vocabulary "
+                f"[0, {vocab_size})"
+            ),
+        )
+
+
 def _unauthorized(detail: str = "invalid or missing API key") -> JSONResponse:
     return JSONResponse(
         status_code=401,
@@ -488,6 +528,7 @@ def create_app(
                 )
 
         params = _build_sampling_params(body, default_max_tokens, body.stop, body.stop_token_ids)
+        _refuse_unreachable_stop_ids(engine, body.stop_token_ids)
         request_id = f"cmpl-{uuid.uuid4().hex}"
         created = int(time.time())
         model_name = body.model or served_model_name
@@ -641,6 +682,7 @@ def create_app(
             body.stop,
             body.stop_token_ids,
         )
+        _refuse_unreachable_stop_ids(engine, body.stop_token_ids)
         request_id = f"chatcmpl-{uuid.uuid4().hex}"
         created = int(time.time())
         model_name = body.model or served_model_name
