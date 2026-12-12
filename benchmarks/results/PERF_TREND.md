@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1191**
+- accepted / 总轮次：**11 / 1192**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1247,6 +1247,11 @@ RED 是实测的（HEAD 整棵树，未打补丁）：新增 `tests/test_version
 过程披露：裁决书 `assertion_sites_expected_to_flip` 写的是**预期**的用例名，落地的是另一套；裁决文件全程只写一次、没有回改，漂移记在这里、`proposals_decision.json` 和 runbook §7.361.H 里。RED 与 A20 的 `matched` 都由本轮 TL 独立重跑（不是转述 worker 的日志），worker 的 patched 树与提交代码逐字节相同。
 本轮**没有构建性能变量**，所以不起门禁：`timed_path_files` 是 `benchmarks/bench_gate.py`、`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`，本轮 authored 2 个路径与它的交集为空、authored ∪ regenerated 共 18 个路径的交集也为空；`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`（`timed_path_proof.json`）。因此 `perf_index` 写占位的 1.0、`b8_tok_s` 复述上一轮发布版本的 78.76、`accuracy.passed` 为 null（`acc -/12` 是如实写法：没有性能变量，也没有跑 12 条 golden）。
 操作面须知：本轮改的是**发布链自己会调用的脚本**（`prelease_publish.py` 在发布时会 import 它），所以 B1 提交后立刻在真实树上跑了一次 `check_evidence.py`：`RESULT: PASS`、`ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 504`、摘要行 `1190 row(s) read, 65 stating config, 61 stating provenance, 61 stating both, 4 config without provenance`（`post_b1_check.log`）。504 = 上一轮发布后的 503 + 本轮**新增的一条瞬态** `A312-commit-cycle-citation`：B1 的主题点名 `cycle 010304`，而 `benchmarks/ledger/010304.json` 还没写，逐臂直方图与 001411 的发布后日志只差这一条；账本行落盘后它自动消失（发布后再测为 503）。。档案本身没有任何变化，这也是写侧改动的必然结果。 |
+| 1192 | `015712` | 2026-12-13T02:48:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | 证据记录：`benchmarks/results/versions/` 不可回改，所以一个写坏的契约会永远坏着。§7.361（010304）把 `_freeze_preconditions` 从**存在性**推到**可用性**，但只推了 `dtype`/`device`，并把边界写在注释与 `§7.361.G#1` 里：`model`/`threads` 是从行里抄来的（`config.threads`、`provenance.argv` 的 `--model`），七个 legacy 行两者都没有、回落到写者字面量，所以按**来源**判会把回落当成行自己的声明来审。它同时量了留下的债：`config.threads = 0` 的行仍然冻成 `threads: 0`。
+本轮就关这一格，判据按**值**、不按来源。实测（不是推理）：HEAD `926bdda4` 上把 `_contract` 注入 `threads: 0` 再跑真实 `snap.snapshot(ledger_dir=…, versions_dir=…)`，读回 `v001/manifest.json` 是 `{"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 0}`，exit 0、没有一句抱怨；`-1` 同样冻成 `-1`（本轮新量）。读者端也安静：同一个包交给 A20 的 `check_bundle_contract`，计数 `[1, 1, 1, 0, 0]`、0 错误——与 `dtype` 那次不同，`threads` 有一致性检查，而行里写的正是 0，冻结值与行值相等，所以连一致性也过。两边都安静，冻结就是最后一个能拦的地方。
+判据是运行时自己的：torch 对 `set_num_threads(0)`/`(-1)` 抛 `set_num_threads expects a positive integer`（实测），门禁在 `bench_gate.py:298` 把线程数交给 torch，所以被拒的输入只可能是「这一行记了一次不可能发生的运行」。拒绝面为零（实测）：1191 行账本 0 行会被拒（`config.threads` 分布 `{"None": 1125, "8": 66}`）；11/11 个已冻结包 `threads` 全是 8；11 个 accepted 行 0 拒绝（4 行自写 int 8、7 行 legacy 回落字面量 8）；`dtype` 与 `threads` 同时坏时仍然先报 `dtype`，§7.361 的七条用例一条没改、全绿。RED→GREEN 实测：HEAD 源码上新用例 3 failed / 11 passed（`DID NOT RAISE BundleError`），条款落地后 14 passed、两个契约测试文件 22 passed、`-k version_snapshot` 家族 126 passed。
+本轮**没有**性能变量，这是 lane7 量出来的 `refute-all`，不是没找：B1 步 65.4 ms / B8 步 100.9 ms，`aten::bmm` 41.14 / 69.63 ms（B8 的 72%），SDPA 2.42 / 6.63，KV store 1.49 / 3.30，sampler 0.32，引擎开销 0.8；带宽地板 65.2 GB/s 而 B8 的 GEMM 段只有 33 GB/s；最好的候选（避开 batch-1 paged KV gather，2.362 ms vs 0.029 ms 视图）只帮 B1、且改的是 `engine/model_runner.py`（不在计时元组里），新池子上现有代码本来就走视图。上限 `perf_index` 1.0121（把 profiler 的 4.53 ms 全算上 1.0242），要摸到 1.03 需要 b1 与 b8 两边各再省 3.5 ms/步，而五组独立 GEMM 扫描与手写 bmm 全是负结果：那 72% 是 BLAS 地板。下一个真杠杆是字节（fp32→bf16，B8 上上限约 1.35）或形状专用 kernel，都是多文件、超出单变量。所以没有起门禁、没有跑 `bench_gate.py`、没有跑 12 条 golden，本轮如实记 `rejected`、`perf_index` 用 1.0 占位（与 010304 同一写法）。
+留下的债（都实测过、都写进 notes）：文本 `"8"` 被强转成 int 8 后被 A20 指控（计数 `[1,1,0,0,0]`）；JSON `true` 到契约时已是 int 1、A20 matched；`"abc"`/`""` 静默回落到字面量 8（包声称一个行里从没写过的线程数）；`--model --model=Qwen3-8B` 这种打错的 argv 会冻出 `model: "--model=Qwen3-8B"`；§7.361.G#4（第三条写路径绕过 `_freeze_preconditions`）依然成立。这五条各是一个独立变量，本轮为守住单变量一条都没碰。 |
 
 ## 读图规则
 

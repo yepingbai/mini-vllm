@@ -36167,3 +36167,214 @@ A20 仍不绑 `dtype` 的值（§7.361.F/G），那四条历史 `no_gate` 行仍
 与 `timed_path_files` 交集为空；`benchmarks/bench_gate.py` 的 sha256 仍是
 `662ccd3e…6523`；本轮没有起门禁、没有跑 bench、没有跑 12 条 golden，
 `acc -/12`、`b8 78.76`（复述 v011 / 行 `033005`）都是如实写法。
+
+## §7.362 行写了线程数，不等于写了能跑的数：`version_snapshot` 不再冻结非正的 `threads`（cycle 015712，2026-12-13 01:57:12，agent1）
+
+§7.361 那轮把「写出来」推到「能用」，但只推了两个键，并且把这个边界写进了注释与
+`§7.361.G#1`：`model` 与 `threads` 是**从行里抄来的**（`config.threads`、
+`provenance.argv` 的 `--model`），七个 legacy 行两者都没有、回落到写者字面量，
+所以「按来源判」会把回落当成行自己的声明来审——那是这轮必须不重犯的错。
+它顺手量了留下的债：`config.threads = 0` 的行**仍然**冻成 `threads: 0`。
+
+这一轮走的就是这扇门，判据按**值**、不按来源：`contract["threads"]` 必须是正整数
+（且不是 `bool`）。字面量 8 与行里写的 8 是同一个 8，所以 legacy 行照样能冻；
+而 0 / -1 描述的是一个**不可能发生过的运行**——torch 自己对 `set_num_threads(0)` 与
+`(-1)` 抛 `set_num_threads expects a positive integer`，门禁在 `bench_gate.py:298` 把
+线程数交给 torch——不可回改的目录里不该留下这种包。
+
+### §7.362.A 缺陷的确切位置
+
+HEAD `926bdda4` 的 `_contract()`（`scripts/version_snapshot.py:351-360`）：
+
+```python
+    contract = {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}
+    ...
+    config = cycle.get("config") if isinstance(cycle.get("config"), dict) else {}
+    threads = _num(config.get("threads"))
+    if threads is not None:
+        contract["threads"] = int(threads)
+```
+
+行里写了 0，`_num(0)` 就是 `0.0`，不是 `None`，于是 `int(0.0) == 0` 直接写进契约。
+`_freeze_preconditions`（`:590-640`）只问三件事：`contract` 是不是对象、四个键在不在、
+`dtype`/`device` 是不是非空字符串。`threads` 一个都没赶上——它既不是缺席，也不是
+文本，条款里根本没有它。
+
+`_num()`（`:77-82`）的行为值得抄在这里，因为它是「0 与 -1 能过、而 `"abc"` 不能过」的原因：
+
+```python
+def _num(value) -> float | None:
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    return out if out == out else None  # drop NaN
+```
+
+实测 11 个取值：`_num(0)=0.0`、`_num(-1)=-1.0`、`_num(8)=8.0`、`_num("8")=8.0`、
+`_num(None)=None`、`_num("")=None`、`_num("abc")=None`、`_num(nan)=None`、
+`_num(True)=1.0`、`_num("8.9")=8.9`、`_num(4.0)=4.0`。也就是说「缺席」「None」「空串」
+「非数字串」全都落到同一个 `None`→字面量 8，而「0」「-1」「文本 8」都走 `int()` 那一支。
+
+本轮加的条款写在 `dtype`/`device` 条款之后、`return source` 之前（一个函数、一条判据，
+两个调用者——`build_bundle()` 与 `snapshot()` 的无写入预检——自动共用）：
+
+```python
+    threads = contract.get("threads")
+    if isinstance(threads, bool) or not isinstance(threads, int) or threads <= 0:
+        raise BundleError(
+            f"refusing to freeze {version}: run {cycle['run_id']!r} would freeze "
+            f"a contract that states threads={threads!r}, not a positive integer; "
+            "a bundle that names no usable thread count describes a run that could "
+            "not have happened, and an immutable version can never be corrected "
+            "afterwards"
+        )
+```
+
+`bool` 排在前面是因为 `True` 是 `int`、且 `True == 1`；`_contract()` 今天造不出 bool
+（`int(_num(True))` 已经是 `1`），这条是为了「写者哪天开始记原始值」时判据仍然成立。
+
+### §7.362.B HEAD 上有多安静（实测）
+
+在 HEAD `926bdda4` 上把 `_contract` 注入成 `threads: 0` 再跑真实的
+`snap.snapshot(ledger_dir=…, versions_dir=…)`（临时目录，仓库不动），读回来的
+`versions/v001/manifest.json` 是：
+
+```json
+{"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 0}
+```
+
+exit 0，没有一句抱怨。`threads: -1` 同样冻成 `-1`（这一格是本轮新量的）。
+
+读者端同样安静：把这样一个包连同它的行交给 A20 的 `check_bundle_contract`，
+计数是 `[1, 1, 1, 0, 0]`、**0 错误**。原因和 §7.361 里 `dtype` 那次不同：`dtype` 是
+「存在就算过」，`threads` 是「存在 + 与行一致就算过」，而行里写的正是 0，于是
+**冻结值与行值相等**，一致性检查也过。两边都安静，所以冻结是唯一还能拦住它的地方，
+而版本目录永远不回改。
+
+### §7.362.C 判据为什么按值、不按来源
+
+三条都被实测钉住，不是推理：
+
+1. **拒绝面为零**。把 `_freeze_preconditions` 的新判据套到全部 **1191** 行账本上
+   （`snap._contract(row)` → 判 `threads` 是否正整数），会被拒的行是 **0** 行；
+   `config.threads` 的分布是 `{"None": 1125, "8": 66}`——没有任何一行写 0 / -1 / 文本 / bool。
+2. **不可回改的包全过**。`benchmarks/results/versions/v*/manifest.json` 共 **11** 个，
+   `threads` 取值集合是 `{8}`；11 个 accepted 行逐个走 `_contract`：4 行自己写了 int 8
+   （`033005`、`082254`、`091641`、`172002`），7 行既无 `config` 也无 `provenance`
+   （`011820`、`031005`、`040006`、`042006`、`044012`、`081008`、`20261130-004831`）
+   回落到字面量 8，**0 拒绝**。
+3. **生产者也造不出非正值**。门禁的 `--threads` 是 `int`、默认 8，取了值立刻交给
+   `torch.set_num_threads`，而 torch 对 0 与 -1 直接抛错（实测）。所以被拒的输入
+   只可能是「这一行记了一次不可能发生的运行」。
+
+反过来，另外两种写法被排除：按**来源**判（「值来自字面量就拒」）会拒掉 7 个 legacy 行，
+那正是 §7.361 明确不干的事；按**文本**判（像 `dtype` 那样要求非空字符串）会拒掉 11/11 个
+包和全部 7 个 legacy 行，因为 `threads` 在真实档案里都是 int。
+
+### §7.362.D RED → GREEN（实测）
+
+先写测试、后写条款，所以 RED 是真的（`probe/red_threads_clause.log`）：
+
+| 阶段 | 命令 | 结果 |
+| --- | --- | --- |
+| RED（HEAD 源码，新用例已在） | `pytest tests/test_version_snapshot_contract_usability.py -q` | **3 failed / 11 passed**，`DID NOT RAISE BundleError`，exit 1 |
+| GREEN（条款落地） | 同一条 | **14 passed**，exit 0 |
+| 两个契约测试文件 | `… + tests/test_version_snapshot_contract_presence.py` | **22 passed**，exit 0 |
+| 家族 | `pytest tests/ -k version_snapshot` | **126 passed**（RED 前是 125） |
+
+新增 7 个用例（4 个测试函数）：`0` / `-1` 参数化各一条、`True` 一条、`8`/`4`/`1`
+参数化三条（pass-to-pass 守卫）、以及扫真实档案的
+`test_every_frozen_bundle_states_a_positive_threads_count`。`True` 那条用 monkeypatch
+注入 `_contract`，因为今天 `_contract()` 造不出 bool——它是给判据留的钉子，不是描述现状。
+
+`+37 / -7`（`scripts/version_snapshot.py`）与 `+95 / -0`（测试）是真实 `git diff --numstat`；
+提案里估的是 `+19 / -0`，差在注释：`dtype`/`device` 那段旧注释里有半句
+「`threads` 是 int，所以按文本判会拒掉全部 11 个包」，这句话在条款落地后必须改成
+「按值判、按文本判会怎样」，否则文件自己和自己打架。改注释不是第二个变量。
+
+### §7.362.E 不能拒的东西：真实档案（实测）
+
+- 1191 行账本：**0 行**会被拒（上文 §7.362.C 第 1 条）。
+- 11 个已冻结的包：`threads` 全是 8，全部仍然通过；`snapshot()` 的重刷看板预检
+  对这些行仍然 0 拒绝，所以 `--backfill`／发布链的行为对现有档案完全不变。
+- 7 个 legacy 行（无 `config`、无 `provenance`）：仍然冻成
+  `{"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}`，
+  测试 `test_a_legacy_row_without_config_or_provenance_still_freezes` 保持绿的。
+- **顺序不变**：一个 `dtype` 与 `threads` 同时坏的契约仍然先报 `dtype`（§7.361 的
+  七条用例一条没改、全绿），新条款排在旧条款之后。
+
+### §7.362.F 读者端一行都不用改，以及为什么
+
+A20 仍然对 `threads: 0` 说「matched」，本轮**没有**改它：`threads` 的值是行自己的，
+A20 的一致性检查在语义上没错（包与行一致），错的是「一致就算能用」。写侧堵住之后，
+新的坏包进不来，但**已经**在档案里的包（今天没有）读侧仍然看不见——这是留的债，
+不是修好的事。`scripts/check_evidence.py` 一行未动。
+
+### §7.362.G 本轮留下的债
+
+1. **文本 `"8"` 被强转成 int 8，然后被 A20 指控**（实测计数 `[1, 1, 0, 0, 0]`，1 条
+   `contract.threads 8 != row config.threads '8'`）。写者 `int()` 强转、读侧不强转，
+   两边口径不一致；冻结是最后一个能拒的地方。这是**另一个变量**（判行的声明类型），
+   本轮不碰。
+2. **JSON `true` 到达契约时已经是 int 1**，A20 matched。要修得改 `_num` 或让 `_contract`
+   记原始值，同样是一个变量。
+3. **`"abc"` / `""` 静默回落到字面量 8**：包会声称一个行里从没写过的线程数。这比冻 0
+   更难发现，但要改 `_contract`（不是冻结条款），本轮不碰。
+4. **`--model --model=Qwen3-8B` 这种打错的 argv** 会冻出 `model: "--model=Qwen3-8B"`，
+   一个非空字符串，任何值条款都看不见。
+5. **§7.361.G#4 依然成立**：第三条写路径如果绕过 `_freeze_preconditions`，这条判据也
+   管不到它。为了守住单变量，本轮没有加挂钩。
+
+这五条都写进了 `no_gate.json` 的 `reason` 与账本行的 `notes`，下一轮可以直接取用。
+
+### §7.362.H 过程披露
+
+1. **本轮没有性能变量，这是量出来的，不是猜的**。lane7 在计时路径上逐项测量后给出
+   `refute-all`：B1 步 65.4 ms、B8 步 100.9 ms，`aten::bmm` 41.14 / **69.63 ms（B8 的 72%）**、
+   SDPA 2.42 / 6.63、KV store 1.49 / 3.30、sampler 0.32、引擎开销 0.8；带宽地板 65.2 GB/s，
+   而 B8 的 GEMM 段只有 33 GB/s；最好的候选（避开 batch-1 的 paged KV gather，2.362 ms
+   vs 0.029 ms 视图）只帮 B1、且改的是 `engine/model_runner.py`（不在计时元组里），
+   而新池子上现有代码本来就走视图路径。上限 `perf_index` **1.0121**
+   （把 profiler 的 4.53 ms 全算上也只 1.0242）：要摸到 1.03，b1 与 b8 **两边**都得省
+   3.5 ms/步，而五组独立 GEMM 扫描（panel 2–16、`W@x.T`、分块 K、M 补齐、6–20 线程）
+   与手写 bmm 全是负结果。结论：那 72% 是 BLAS 地板，下一个真杠杆是「字节」而不是
+   「调度」——fp32→bf16（B8 上上限约 1.35）或形状专用 kernel，两者都是多文件、
+   超出单变量轮次。所以本轮如实记为 `rejected`、`perf_index` 用 1.0 占位，
+   和 010304 同一种写法。
+2. **提案里估的 diff 与实测不一致**：`+19 / -0` 估的是条款本身，实测 `+37 / -7`，
+   差在必须同步改写的旧注释（§7.362.D）。数字以实测为准。
+3. **三个 worker brief（我写的）本身就是错的，worker 把它们纠正了**：
+   - lane1 的 brief 说 A315 的「config 无 provenance」普查格子还要加，它**已经在**
+     `check_evidence.py:31273-31275` 里，而且就打印 `4 config without provenance`；
+     brief 里给的行号 `:2380-2420` 与普查数字 `1190/65/61/61` 也都过期
+     （真实 `:18386-18436`、`1191/66/62/62/4`）。
+   - lane6 的 brief 说 `docs/ANALYSIS_STEP_PROFILE_2026.md` 有「55 个锚点、36 个错」；
+     实测该文档只有一行两个锚点（两个都错），55 个里有 52 个在 `CYCLE_RUNBOOK.md`。
+     「没有单一平移能修」对这份文档也不成立（两个锚点都落在第一段），而被引用的提交
+     `05bb829f` 插的是 26 行、不是 16 行。
+   - 多份 brief 把计时元组写成五个路径的 tuple，而仓库自己的是
+     `TIMED = ("mini_vllm/", "benchmarks/bench_gate.py", "scripts/run_gate.py")`
+     （`benchmarks/results/gates/075006/nonperf_landing_inventory.py:17`）；lane1 发现了这个差别。
+     两种读法对本轮文件是否落在路径上结论一致（都不在）。
+4. **8 份提案全部早于裁决**：最晚一份 mtime 02:23（lane2），裁决落盘 02:26:03；
+   `tl/decision.json` 本轮只写一次、之后未改写。8 份的 id、单变量、裁决理由都记在
+   `benchmarks/results/gates/015712/proposals.json` 与 `proposals_decision.json` 里。
+5. **本轮的 gates 目录里没有 `bench/` 结果**：没起门禁、没跑 `bench_gate.py`、
+   没跑 12 条 golden，所以 `acc -/12`、`b8 78.76 tok/s`（复述 v011 / 行 `033005`）
+   都是如实写法，不是本轮测量。
+
+### §7.362.I 全量套件（实测）
+
+在 B1 树 `c3d0c2ec` 上、`git status --porcelain` 为空的干净树跑
+`env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider`：
+
+```
+4814 passed, 1 xfailed, 1 warning in 1157.40s (0:19:17)
+FULL_SUITE_EXIT=0
+```
+
+`4814 = 4807（010304 的基线）+ 7`（本轮那 4 个测试函数里的 7 条用例）；`xfailed` 仍是 1，
+没有 skip、没有 xpass。跑之前与跑之后 `git status --porcelain` 都为空，套件没有往仓库里
+写任何东西。
+
