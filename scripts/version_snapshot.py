@@ -589,9 +589,7 @@ def _freeze_preconditions(cycle: dict, version: str, ledger_dir: Path = LEDGER) 
     # a partial contract could be frozen -- and a version directory is never
     # rewritten, so A20 could only accuse it afterwards ("a key absent from an
     # immutable version can never be added").  Ask A20's own question here, while
-    # the run can still be refused without writing: presence only, because the
-    # archive records what ``dtype`` *is* nowhere, so its value stays the writer's
-    # constant and refusing on it would refuse every row in the archive.
+    # the run can still be refused without writing.
     contract = _contract(cycle)
     if not isinstance(contract, dict):
         raise BundleError(
@@ -608,7 +606,45 @@ def _freeze_preconditions(cycle: dict, version: str, ledger_dir: Path = LEDGER) 
             "bundle must state model, dtype, device and threads, and a key absent "
             "from an immutable version can never be added afterwards"
         )
+    # Presence is not usability.  ``""`` and ``0`` are stated keys, so the check
+    # above lets them through and the bundle is frozen -- and a version directory
+    # is never rewritten, so nothing can repair it afterwards.  Measured: A20
+    # accepts a frozen ``{"dtype": "", ...}`` as "matched" (counts [1, 1, 1, 0, 0]),
+    # because presence passes and its value is deliberately unbound, so the freeze
+    # is the only place this can be caught.
+    #
+    # Which keys can be judged here is not a matter of taste.  ``model`` and
+    # ``threads`` are copied from the row and fall back to this writer's literal
+    # when the row records neither -- the seven legacy rows do exactly that -- so a
+    # value rule on them would audit the fallback as if it were the row's own
+    # statement, i.e. it would need the row's history to mean anything.  And
+    # ``threads`` is an int, so a text-shaped rule would refuse all 11 bundles,
+    # legacy and bindable alike.  ``dtype`` and ``device`` come from no row at all
+    # (A20 states the archive records no dtype), so their only source is this
+    # writer's literal: blank or non-text there is a writer defect, which is
+    # exactly what this refuses.
+    unusable = [
+        key
+        for key in CONTRACT_LITERAL_KEYS
+        if not isinstance(contract.get(key), str) or not contract.get(key).strip()
+    ]
+    if unusable:
+        detail = ", ".join(f"{key}={contract.get(key)!r}" for key in unusable)
+        raise BundleError(
+            f"refusing to freeze {version}: run {cycle['run_id']!r} would freeze "
+            f"a contract that states {detail}, not a non-empty string; dtype and "
+            "device are this writer's own literals -- no row records either -- so a "
+            "blank one is a defect in the writer, and an immutable version can "
+            "never be corrected afterwards"
+        )
     return source
+
+
+# The two names this writer types in as literals, and the only two whose value
+# ``_freeze_preconditions`` can judge without inventing history: ``model`` and
+# ``threads`` are copied from the accepted row (``provenance.argv``'s ``--model``,
+# ``config.threads``) and fall back to these literals for the seven legacy rows.
+CONTRACT_LITERAL_KEYS = ("dtype", "device")
 
 
 # The four names a frozen contract must state, in the order every reader quotes
