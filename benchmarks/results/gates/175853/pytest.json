@@ -28,5 +28,13 @@
   "result": "51 passed in 0.75s（DOC_EXIT=0）",
   "note": "6 个文件一次调用；基线 51 passed。条数与退出码记在 dsh_output/175853/doc_tests.log，本字段记最后一遍。"
  },
- "created_at": "2026-12-12T18:55:36+08:00"
+ "created_at": "2026-12-12T18:55:36+08:00",
+ "published": {
+  "final_head": "620a0ac329c80eb4383ffb851aef4253a8dc0e23",
+  "final_tree": "31f39106b5a7baf9e0432524676c593587bb6eb4",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-175853-agent1"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
