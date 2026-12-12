@@ -26,5 +26,13 @@
   ],
   "result": "51 passed（DOC_EXIT=0，doc_tests.log，本节定稿后第 2 遍；第 1 遍同样 51 passed、DOC_EXIT=0，两次调用都追加在同一份日志里）",
   "when": "§7.349 追加并填完占位之后；6 个文件一次调用跑完，基线 51 条"
+ },
+ "published": {
+  "final_head": "fe1d448b6a458cc00eb660ec916f68f5757ee626",
+  "final_tree": "19d647ce1642714237f425e03181b1c8559bba14",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
  }
 }
