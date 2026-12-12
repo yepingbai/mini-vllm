@@ -164,6 +164,18 @@ class Scheduler:
             self.waiting.appendleft(seq)
 
     def preempt(self, seq: Sequence) -> None:
+        # Detach before requeueing: a sequence that is still in ``running`` (or,
+        # defensively, already back in ``waiting``) would otherwise be schedulable
+        # twice -- the next prefill pass would admit the copy from ``waiting`` and
+        # append it to ``running`` again, and one decode step would then run the
+        # same sequence twice, writing a token and a KV row that ``postprocess``
+        # never accounts.  ``_requeue_unaccounted`` above and ``abort`` below both
+        # detach first for the same reason; the two engine call sites hand over a
+        # sequence they already popped, so these guards are no-ops there.
+        if seq in self.running:
+            self.running.remove(seq)
+        if seq in self.waiting:
+            self.waiting.remove(seq)
         self.num_preemptions += 1
         seq.status = SequenceStatus.WAITING
         seq.is_prefill = True
