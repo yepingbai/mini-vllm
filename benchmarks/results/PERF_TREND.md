@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1195**
+- accepted / 总轮次：**11 / 1196**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1278,6 +1278,11 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 实测（本轮自己跑的，不是 carried）：真实归档上 A198 从 24 条发现降到 12 条（flag 分支 15 → 3，缺脚本分支 9 → 9 不动），`doc-cli-flags: 574 page line(s) read, 722 claim(s) resolved, 12 unknown`（补丁刚打完、runbook 本节追加前是 `717`；原 `724` / `24`），整档 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 503 → 491`、`RESULT: PASS`。覆盖没有被牺牲：被检查的 flag 从 150 个（125 行）降到 143 个（118 行），丢掉的 7 个全是 `git` 的选项（`--numstat` ×6、`--name-only` ×1），被 parser 接受的 flag 丢失 0 个；另有 5 条原本误绑的 flag（`--since` ×4、`--decision` ×1）现在按真正拥有它的 parser 校验，比原来更强。6 条新用例在父提交 `e3c97930` 上 `3 failed, 15 passed`（RED），打补丁后 `18 passed`。
 
 另有两条本轮产出必须与这个变量分开记：(1) 上一轮 040355 的 `pytest.json` 的 `published` 块被我在 M3 里手改错了（写成发布提交 `727e0b7d`/`2e6ccc19`，而 `run_tree_stamp()` 盖的是**套件跑的那棵树** `6fde5356`/`1bbf9498`），本轮按 M2 提交字节还原，原始错值留在 runbook 里，不静默替换；(2) 三条 carried 断言被本轮实测推翻（laneA 的 `r_b1=1.0961` 不存在，实测 1.0714；laneB 的「SDPA 整块免费也只 1.0263」不成立，删除上界 1.1016 但可施工变量净收益为负；laneE 的 §7.364.G#2 队列项本身不成立——写入端正整数守卫早在 015712 就落地了）。四条性能 lane 全部用自己的算术关到 1.03 以下或「有大块但无可施工单变量」，所以本轮没有性能变量。 |
+| 1196 | `063438` | 2026-12-13T07:24:21 | rejected | 1.000 | — → — | — → — | — → — | None/None | 本轮批准的唯一变量是检查器工程，不是性能变量：在 `scripts/check_evidence.py` 里新增只读 WARN arm A316 `check_ledger_config_threads` —— 每一行 `benchmarks/ledger/*.json` 如果是 dict、`config` 是 dict、且**有** `threads` 键，那么值不是正整数就报：先判 `isinstance(t, bool)`（`bool` 是 `int` 的子类，只写 `isinstance(t, int)` 会放过 `True`/`False`），再判 `not isinstance(t, int)`（`"8"` 与 `8.0` 是类型漂移，不是数值判断），最后判 `t <= 0`（`0`、`-1`）。缺席的 `threads` 合法（v001–v007 的 bundle 依赖「缺席 → 回落 8」，那是 laneE 的写侧变量），`config` 不是 dict 则不是陈述、直接跳过（A315 的规则，避免同一行被两条 arm 双重指控）。它补的是 A20 的真实盲区：A20 比的是 `contract.threads` 与 `config.threads` 的**数值**，两份同样的垃圾比出来相等所以绿；A13 只在字段 present 时 `_a13_float` 强转，从不问类型与符号。`scripts/check_evidence.py` 与 `tests/` 都不在 TIMED 集合（`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`）内，按口径不需要门禁，所以 `perf_index` 记 1.0、`kind` 记 `no_gate`、不新增版本快照。
+
+实测（本轮自己跑的，不是 carried）：真实归档全量扫 **1195 行读到、70 行写了 `config`、70 行写了 `threads`、70 行都是正整数、0 行触发**，所以 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 491` 与上一轮逐位相同、`RESULT: PASS`；新增的汇总行是 `config-threads: 1195 row(s) read, 70 stating threads, 70 a positive integer, 0 present but not a positive integer`。14 条新用例在 `tests/test_check_evidence_config_threads.py`（bool true/false、0、-1、`"8"`、`8.0`、缺席、合法 8、非 dict config、陈旧计数器、混合档案、真实档案 0 命中），既有 A198/A315 的 26 条用例保持全绿。自普查位移全部来自新增的 def/文档串/调用：`id-citation 1804→1811`、`definition-shadow 799→800`、`dead-statement 6686→6697`、`host-path 14000→14017`、`call-signature 11535→11564`（文件 493→494）、`regex-literal 271→271`；`doc-cli-flags` 在补丁后是 [579,722,12]，runbook 本节追加后变 [584,727,12]（5 条新 claim 全是本节引用的脚本，无新增发现）。
+
+本轮四条性能 lane 全部用自己的算术关到 1.03 以下，所以没有性能变量：(1) laneA scheduler —— 按门禁口径实测 b1 步 56.8–57.6 ms 里 `schedule_ms` 只有 0.0123–0.0127 ms、b8 106.5 ms 里 0.0193–0.0194 ms，**整块删掉**也只有 `index ≤ 1.000135`（连 postprocess 一起归零 1.00035），且跳过 `_requeue_unaccounted` 会重新引入 stranded-sequence 缺陷；(2) laneB mirror 元素序 —— `[rows, stride, H_kv, D]` 改成 `[rows, H_kv, stride, D]` 的同进程 1 线程 ABBA 配对实测是**负的**（contiguous 605.6 µs/层 vs strided 759.3 µs/层，+25.4%），`index ≤ 1.0145` 且方向为负；(3) laneC LM-head panel —— 622 MB 的 head 在 rows=1 用 8 panels 省 2.26–2.70 ms（`r_b1 ≤ 1.0444`）⇒ `index ≤ 1.0146`，head-only 绝对天花板 1.0260，都在 A/A 噪声带 0.97–1.03 内、低于 MDE 1.0382；(4) laneD prefill 分配 —— 每 step 2632 次分配 / 5.0 GB，每次约 2.7 µs ⇒ 7.48 ms = prefill 的 0.855%，连「一次分配都不花」也只有 `index 1.0029`，唯一可施工的 metadata hoist 是 57 µs/step ⇒ ≤1.00002，且 M=512 下复写输出缓冲比朴素 `F.linear` 慢 4.52 ms/层。laneE（写侧 `_contract` 只拒「写了但解析不出」的 threads）与 laneG（A198 的 WARN 文案改成写 span owner）成立但排队；laneH 独立复核上一轮 051401 的 19 条断言全部复现、**没有发现需要更正的字节**（2 条因缺日志不可复核，已如实列出）。 |
 
 ## 读图规则
 
