@@ -35262,3 +35262,149 @@ release 依然由打过补丁的脚本正常执行；全量跑完、`gates/20521
   两次都是未发布未提交的行，当场删掉后用完整叙述重写（1295 字 `reason` + 179 字 `notes`）。
   账本行的不可变约束保护的是已发布的行，不是还没离开工作树的草稿——这条口径写在这里，下次别把它当成「删过账本行」。
 - 下一轮 base 是 `50451bb2`，`ahead_of_main` 起点 **2265**。
+
+## §7.357 契约必须被写出来：A20 先查四个键存在，再查三个键取值（cycle 213706，2026-12-12 21:37:06，agent1）
+
+### A. 缺的是什么：一个键可以整块消失，而 arm 说「没问题」
+
+`check_bundle_contract`（A20，`scripts/check_evidence.py:2324` 起）的设计是诚实的：它把 bundle 的
+`contract` 和**账本行能作证的那三个键**对账——`contract.model` 对 `model.path` 的 basename、
+`contract.threads` 对 `config.threads`、`contract.device` 对 `provenance.torch_version` 里的 wheel 标签——
+并把「row 里根本没有 dtype」这件事写成 docstring 里的 **STATED LIMIT**：`contract.dtype` 的**取值**不绑。
+
+问题在实现把「不绑取值」写成了「连存在都不看」：
+
+```python
+if not isinstance(contract, dict) or not run_id:
+    contract_counts[3] += 1
+    continue
+```
+
+只要 `contract` 是个 dict 就往下走，之后所有比较都是 `contract.get(...)`。于是**删掉一个键**和
+**写对一个值**在这条 arm 眼里不可区分：`get('dtype')` 返回 `None`，而 `None` 从来不参与任何比较。
+
+实测（`/data/home/lucasbai/dsh_output/213706/probe/`，用 `git show 4f61b984:scripts/check_evidence.py`
+把改前的模块原样加载进来，同一个 `/tmp` 树跑两遍）：
+
+| 树 | 改前判据（`4f61b984`） | 改后判据（`59ceff04`） |
+|---|---|---|
+| contract 四键齐全 | 0 findings，`[1,1,1,0]` | 0 findings，`[1,1,1,0,0]` |
+| 删掉 `contract.dtype` | **0 findings，`[1,1,1,0]`** | **1 ERROR，`[1,0,0,0,1]`** |
+
+第一行是必须的对照组：改后第 5 格为 0，说明新增维度不会把干净 bundle 也算进去。
+第二行才是本轮的全部理由——一份少了一个键的 manifest，改前与干净 manifest **逐字节相同地被判为 matched**。
+
+后果不是理论的：打包器 `version_snapshot` 少写一个键，`vNNN/manifest.json` 照进档、门禁照 PASS、
+`GATE_REGISTRY` 照把它算成 matched（matched 的分母是「能绑的 bundle」，不是「字段完整的 bundle」），
+而 version 卡上那行 `dtype` 只是写入者的一句话，没有任何东西保证这句话还在文件里。
+
+### B. 改法：先看存在、再对取值；一次指控只记一次
+
+四处改动，全部在 `scripts/check_evidence.py`，加一处测试：
+
+1. 模块常量 `A20_CONTRACT_KEYS = ("model", "dtype", "device", "threads")`（`:2324`，紧贴函数上方）——
+   把「四个键」从 docstring 里的自然语言变成可迭代的真值。
+2. `check_bundle_contract` 在拿到 `contract` dict、读行**之前**先查存在性：
+
+   ```python
+   absent = [k for k in A20_CONTRACT_KEYS if contract.get(k) is None]
+   if absent:
+       contract_counts[4] += 1
+       add(rep, str(run_id), "ERROR", "A20-contract-drift", ...)
+       continue
+   ```
+
+   三个要点：`code` **仍是 `A20-contract-drift`**（不新开 arm，所以 `A315` 依然空着留给 lane6）；
+   被指控的 bundle `continue` 掉，**不会**再被算成 bindable 或 legacy（一次指控只记一次，`[1,0,0,0,1]` 就是这条）；
+   `is None` 同时覆盖「键不存在」与「键是 null」两种写法。
+3. 计数器 4 格 → 5 格：`[bundles, bindable, matched, legacy skipped, absent]`。第 5 格是**新增**维度，
+   前四格语义一位不动（这不是把某个旧格搬位置，`run()` 的复位与 summary 行同步改）。
+4. `contract.dtype` 的**取值**照样不绑：本轮加的是「必须写出来」，不是「必须写对」。
+   行里没有 dtype 这个事实没有变，`test_dtype_is_left_unbound_and_never_accused` 仍然绿。
+
+边界写清楚，免得下一个人误读这条 arm 的覆盖：
+
+- `contract` 整个对象缺失时**仍然静默**、仍算 legacy——那是 pre-contract 时代（v001-v007）的正常形状，
+  「manifest 该有 contract 却没有」是 A13 的活，本轮不越界。
+- `device` 写成 `'gpu'` 这种**取值**错误依旧由原有的三条比较抓；存在性与取值是两条路径，不会互相顶替、也不会重复计数。
+
+### C. 测出来的红与绿
+
+- `tests/test_check_evidence_contract.py`：8 个用例，`8 passed`。
+  构造上「红」是必然而不是运气——新增断言要的那 1 个 ERROR 在 `4f61b984` 的代码里根本不存在。
+  5 处 4 元组 pin 改成 5 元组，前三个值一位不变（`:63 [1,1,1,0]→[1,1,1,0,0]`、`:75 [1,1,0,0]→[1,1,0,0,0]`、
+  `:117 [1,0,0,1]→[1,0,0,1,0]`、`:128 同`、`:142 counts[1]` 不变）。
+- `test_a_bundle_without_a_contract_is_not_accused`（`:120-128`）**被反转**：
+  它原来是「整对象缺失 → 沉默」，现在是两段：整对象缺失仍沉默（`[1,0,0,1,0]`）**且**缺一个键被指控（`[1,0,0,0,1]`）。
+  用例数没有增加（8 → 8），因为这是同一个用例的同一个断言主题：什么算「没有契约」。
+- `-k "check_evidence or gate_tooling"` 全量：`3280 passed, 1499 deselected`（17:21）。
+- 全量套件：见 `benchmarks/results/gates/213706/pytest.json`（干净提交树上跑一遍，`FULL_SUITE_EXIT=0`）。
+
+一处口径要如实写：裁决里 `assertion_sites_expected_to_flip` 把最后那处写成 `:141`，
+真实行号是 `:142`（`assert counts[1] == 1`）；`tests/test_check_evidence_contract.py` 一共 142 行，
+`:141` 是 `bad = [...]` 那一行。差一行是裁决时按提案里的「~」估算，改的时候对的是真实文件，没有改断言语义。
+
+### D. 真实档案：零噪声，第 5 格读 0
+
+11 份 `benchmarks/results/versions/*/manifest.json` 逐份读过：**11/11** 的 `contract` 都恰好带
+`['device','dtype','model','threads']` 四键、四个值都非 null。所以真实树上：
+
+```
+contract: 11 bundle(s) considered, 4 bindable to their row, 4 matched,
+          7 legacy skipped, 0 not stating all four keys (dtype is not recorded, so its value is not bound)
+ERRORS: 0 (0 baselined, 0 new); WARNINGS: 499; RESULT: PASS
+```
+
+即 `[11,4,4,7]` → `[11,4,4,7,0]`，第 2 格不动，`ERRORS`/`WARNINGS`/`RESULT` 与改前一致
+（`/data/home/lucasbai/dsh_output/213706/post_b1_check.log`，EXIT=0）。
+
+这一步是**必须**的：本轮改的是证据检查器，而它同时是 `prelease_publish --check` 与发布后自检要跑的那个脚本。
+B1 之后立刻在真实树上跑一次，确认自己没把一个踩响的 arm 带进发布链，然后才继续。
+
+### E. 观察到但本轮不修的债务（写在这里，不塞进本轮）
+
+1. **A315 `config ∧ ¬provenance`**：lane6 在真实账本上数出 `[1186 行, config 61, provenance 60,
+   config∧¬provenance 1, 都不是 1125]`，那唯一 1 行就是**上一轮的 `benchmarks/ledger/205219.json`**——
+   `record_ledger.py:501-502` 接受一份有 `config` 却 `provenance: null` 的行。
+   这已经是一个真实生产漏洞（不是假想），下一轮第一顺位。
+2. **`lock_busy` 不报持有人的租约**：`scripts/cycle_guard.py:319-320` 的 refusal payload 仍只有 holder 与 `age_s`。
+   改完 §7.356 之后，「这把锁什么时候真的会死」的答案由持有人的记录决定，payload 却还是不告诉来者。
+3. **runbook 的 in-place 更正与 append-only 冲突**：lane7 提的 `:59-65` 内容锚定订正是对的，
+   但 §7.356.F.4 已经记下同一份 stale-anchor 映射，且直接改那几行违反本文件「只追加」的既有做法
+   （`:25250`、`:24709` 都是 append）。它要作为**追加**落地，不能覆盖。
+4. **A20 只查历史，不防未来**：本轮让「已经进档的 manifest 少写一个键」可被抓到，
+   但打包器 `version_snapshot` 仍然可以写出缺键的 manifest，只是下一轮会被这条 arm 判红。
+   真正堵住要在写入侧校验——下一轮队列末尾。
+5. `kv_mirror` 的性能账（lane2）：head-major mirror 读取**已经在** `28873c66` 落地，
+   剩下能删的 paged store 只有 5.33 ms/step，b8 比值 1.0562 ⇒ `perf_index = (1.0·1.0562·1.0)^(1/3) = 1.0184 < 1.03`。
+   这是本轮**没有性能变量**的原因：不是没找到杠杆，是账算下来不够。
+
+### F. 流程记录与下一轮队列
+
+8 个只读 worker（禁改仓库、禁 git 变更、禁 pytest/bench）各写 1 份 `proposal.json` 到
+`/data/home/lucasbai/dsh_output/213706/laneN/`，最晚一份 21:47:34（lane2）落盘；裁决 21:49:07（文件 mtime）
+单次写入，之后没改过；B1 22:08:40 提交——裁决严格早于施工。8 份提案里 7 份 deferred，
+理由与位置都写在 `gates/213706/proposals_decision.json`。
+
+三份提案带着本轮最硬的可复核实测：
+
+- **lane2** 把「还剩多少性能」算成了账单：mirror 读取已发布（`28873c66` 是 base 的祖先），
+  剩下可删的 store 单独只有 5.33 ms/step ⇒ `perf_index 1.0184`，叠加被卡住的那一半才到 1.0372。
+  它还顺手指出：**12 条 golden 全是 batch-1**，所以 accuracy 对 mirror 读取这条路径结构性失明——
+  就算门禁全绿，也证明不了 mirror 读对了。这是本轮最重要的一个「不做」决定。
+- **lane8**（本轮批准）用 `git show` 拿到改前模块、在 `/tmp` 上用同一个树跑前后对比：
+  删掉 `contract.dtype` 改前 0 findings、改后 1 ERROR。
+- **lane6** 数出账本里恰好 1 行 config 无 provenance，而那行是上一轮的 `205219` 自己——
+  同一族「东西没了和东西没问题读法一样」的洞，只是这次在**写入侧**。
+
+下一轮队列（按价值/风险比排）：
+
+1. **lane6** A315 `config ∧ ¬provenance`（7 点接线 + 5 格计数 + 新测试）——它 WARN 的正是上一条账本行，
+   `record_ledger.py:501-502` 是活的生产漏洞；
+2. **lane1** `lock_busy` payload 报出持有人的有效租约（3 个键 + 1 个 helper，RED 已实测 `4 failed, 1 passed`）；
+3. **lane4** `num_kvcache_blocks=0` 的文档含义 + 强制用例，**作为追加的 erratum**（724 处引用普查已测，0 漂移）；
+4. **lane3** `linear.py` 的 9 处内容锚定（8 处可强制、1 处被 sha256 封死，只能记债）；
+5. **lane7** runbook TTL bullet 订正——必须是追加，且要等 lane1 落地、建立在新的租约语义上；
+6. **lane5** `top_k` 逐行列接线的判别用例（纯覆盖，保留它对 1e-5 边界的诚实拒绝）；
+7. **lane2** head-major `kv_mirror` 分配 **配对** 删掉多余的 paged store（`perf_index ≈ 1.0372`，必须真的起门禁）；
+8. **lane8 的后续**：把存在性校验挪到写入侧（`version_snapshot`），让新 manifest 不可能少写键。
