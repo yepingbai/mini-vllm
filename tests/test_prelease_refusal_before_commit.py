@@ -82,6 +82,30 @@ def test_history_violation_refuses_before_any_git_write(monkeypatch):
     )
 
 
+def test_ledger_violation_refuses_before_the_first_artifact_write(monkeypatch):
+    """A refused run must not stamp the gate record before it decides.
+
+    The git-write tests above only see ``add``/``commit``/``push``.  The first
+    irreversible write is earlier than those: 0g rewrites
+    ``benchmarks/results/gates/<run>/pytest.json`` with a ``published`` block,
+    which is what made a refused publish leave behind evidence of a
+    publication it then declined to perform.  ``stamp_run_tree`` is the
+    witness, because it is the first writer 0g reaches: on a run the
+    append-only ledger check refuses, it must never be called.
+    """
+    stamped: list[str] = []
+    monkeypatch.setattr(
+        pp, "stamp_run_tree", lambda run_id: (stamped.append(run_id), ([], None))[1]
+    )
+    rc, recorder = _drive(monkeypatch, blocked=False, history=True)
+    assert rc == 1
+    assert stamped == [], (
+        "refused run already stamped the gate record: "
+        f"{stamped} -- the ledger check is downstream of the first write again"
+    )
+    assert recorder.writes == []
+
+
 def test_registry_violation_refuses_before_any_git_write(monkeypatch):
     """Same for the G4 registry invariant, which shares the commit path."""
     rc, recorder = _drive(monkeypatch, blocked=True, history=False)
@@ -99,12 +123,21 @@ def test_a_clean_run_still_commits_and_pushes(monkeypatch):
 
 
 def test_refusal_block_is_above_the_commit_block():
-    """Source-order pin, so a later edit cannot quietly move it back down."""
+    """Source-order pins, so a later edit cannot quietly move them back down."""
     source = open(pp.__file__, encoding="utf-8").read()
+    # The append-only ledger check is evaluated where it stands, so pin its
+    # evaluation above the first write (0g's stamp), not merely above the
+    # commit: the write it used to sit behind runs seven artifact writers.
+    ledger_check = source.index("ledger_history = ledger_history_violations()")
+    first_write = source.index("stamp_run_tree(args.run_id)")
+    assert ledger_check < first_write, (
+        "the append-only ledger check is below 0g's stamp again: a refused "
+        "publish would write artifacts first"
+    )
     # Anchor on the refusal *decision*, not on any registry_blocks_publish() call:
     # there is an earlier preflight call site, so anchoring on the call name made
     # this pin pass on the unpatched source as well.
-    refusal = source.index("if stale or blocked or ledger_history:")
+    refusal = source.index("if stale or blocked:")
     # Anchor on the commit *branch*, not on its first statement: the block gained a
     # precondition (``--commit`` must not sweep non-artifact paths), and pinning
     # `if not changed` made an unrelated, later hardening look like a regression.
