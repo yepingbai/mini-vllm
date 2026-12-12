@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "kvcache_block_size=1 下分块 prefill × 抢占 × max_model_len 截断（合成小模型，max_model_len=12，prompt ids [2,2,3,4,5,6]，参考补全 [5,5,5,23,32,2]）：（1）chunk 粒度是 token 预算而非块，但 Config 把预算抬到 kvcache_block_size——同一条预算 2 在 bs=1 切 3 块（2+2+2）、bs=4 被抬成 4 切 2 块（4+2），纠正 §7.243 caveat 'bs=1 chunk 粒度是 1' 的错误说法；（2）分块头在第一块就订走整条 prompt 的块（bs=1 一次 6 块、free 12→6），分块省计算不省 KV 预留；（3）max_model_len 截断精确：prompt 6 + max_tokens=100 仍只出 6 个补全 token、总长 12、reason=length，chunk 边界不让截断点漂移；（4）抢占只发生在 decode 段（5 次全部 scheduled=0、cached=num_tokens-1），WAITING 的分块头从未被抢占；（5）分块让跨请求共享边算边可见：后到请求 allocate cached_blocks=5/6，只需再算 1 token；（6）三条分块臂 + 抢占臂结果全部与参考逐位相同，收尾 free=12/12。纯文档记录，无 perf 变量，不跑门禁。",
+    "measured": true,
+    "variable": "bs=1 分块 prefill 的 chunk 形状、块预留时机、max_model_len 截断与抢占叠加（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "bs1-chunked-prefill-truncation"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

@@ -1,0 +1,70 @@
+{
+  "run_id": "200748",
+  "cycle": "200748",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-200748-agent1",
+  "base_sha": "683281615d81516cc3a1f82f8bd52902dcc89aab",
+  "decided_at": "2026-12-12T20:22:21+08:00",
+  "decided_clock": "20:22:21",
+  "decision_precedes_b1": true,
+  "proposals_written_after_b1": false,
+  "proposals_written_after_b1_note": "proposal.json 的 mtime 最晚是 20:21:43（lane6），B1 `2299f13d` 在 20:24:16 提交：8 份提案全部早于施工，所以这一项写 false。",
+  "decision_precedes_b1_note": "裁决文件落盘 2026-12-12T20:22:21+08:00（mtime），B1 提交 20:24:16，`tl/decision.json` 之后再没被改写过（本轮全程只写一次）。",
+  "proposals_written_after_decision": [],
+  "proposals_written_after_decision_note": "最新提案 20:21:43 < 裁决 20:22:21，所以这一项是空列表。",
+  "decision_conditions_quote_implementation": true,
+  "code_existed_at_decision_time": false,
+  "approved": {
+    "id": "200748-lane8-a64-summary-row-existence",
+    "lane": "lane8",
+    "why": "A64 is a release-standard detector, and it silently skips a summary row that is not merely wrong but gone: deleting docs/RELEASE_STANDARD.md:27-28 moves stdt_counts [10,10,0] -> [6,6,0] with zero findings, so a reviewer's G3/G4 rows can disappear with the gate still reporting PASS. The real tree states its rows (verified: :27/:28 match ^\\|\\s*G3\\s*\\| / ^\\|\\s*G4\\s*\\|), so the new dimension is zero-noise there; it reads exactly two files (docs/RELEASE_STANDARD.md, scripts/run_gate.py), so no archive/ledger surface is touched. Smallest change on the queue with the largest confirmed blind spot.",
+    "single_variable": "add a label-anchored G3/G4 row-existence dimension to A64 (ERROR); the five value comparisons stay exactly as they are",
+    "expected_effect": "real tree A64 [10,10,0] -> [12,12,0] with 0 findings; rows deleted -> 2 ERRORs; A103 stays [5,5,0]; A64 stdout line becomes '12 documented threshold(s) ... 12 agree, 0 drift' (no test pins that string)"
+  },
+  "filed_clocks": {
+    "lane1": "20:12:36",
+    "lane2": "20:18:01",
+    "lane3": "20:17:07",
+    "lane4": "20:16:35",
+    "lane5": "20:12:50",
+    "lane6": "20:21:43",
+    "lane7": "20:12:26",
+    "lane8": "20:16:22"
+  },
+  "not_filed": [],
+  "late_filed": [],
+  "b1": "2299f13d0d2886cd425f3bac78479d6af2fa4e21",
+  "b1_clock": "20:24:16",
+  "verdicts": {
+    "lane1": "defer",
+    "lane2": "defer",
+    "lane3": "defer",
+    "lane4": "defer",
+    "lane5": "defer",
+    "lane6": "defer",
+    "lane7": "defer",
+    "lane8": "approved"
+  },
+  "verdict_field_note": "approved 只有 1 份（lane8）；defer 的 7 份都写清了「为什么这轮不做」，并按价值排序进下一轮队列。",
+  "queue_carried": [
+    "lane1 recorded lease authority (acquire compares the recorded lock_ttl_min)",
+    "lane2 head-major kv_mirror allocation in model_runner.py:319-320 (needs re-measure, likely gate-worthy)",
+    "lane3 linear.py content-pinned anchors (9 sites / 6 files)",
+    "lane6 A315 config-without-provenance (arm census must move together)",
+    "lane4 num_kvcache_blocks=0 documented meaning + enforcer",
+    "lane5 top_ks= plural entry-point test",
+    "lane7 kv mirror budget plateau edge",
+    "stale docs/CYCLE_RUNBOOK.md:59 citation (:471 -> :485)"
+  ],
+  "note_process": "裁决写在施工之前，因此 `code_existed_at_decision_time` 是 false：裁决描述的是「要做什么」，不是「已经做了什么」。审批后实际改动与提案一致（A64 只加存在性维度），外加一处提案没预见的连带修改：`tests/test_check_evidence_standard_thresholds.py` 的 fixture 本身没有 G3/G4 行，加上存在性维度后它的 4 条用例会误报缺行，所以给这个 fixture 补了两行表头（并把计数从 [5,5,0]/[5,4,1] 改成 [7,7,0]/[7,6,1]）——这属于同一变量的必然连带，不是第二个变量。",
+  "census": {
+    "filed": 8,
+    "required": 8,
+    "missing": [],
+    "filed_after_decision": []
+  },
+  "notes": [
+    "A64 is a release-standard detector, and it silently skips a summary row that is not merely wrong but gone: deleting docs/RELEASE_STANDARD.md:27-28 moves stdt_counts [10,10,0] -> [6,6,0] with zero findings, so a reviewer's G3/G4 rows can disappear with the gate still reporting PASS. The real tree states its rows (verified: :27/:28 match ^\\|\\s*G3\\s*\\| / ^\\|\\s*G4\\s*\\|), so the new dimension is zero-noise there; it reads exactly two files (docs/RELEASE_STANDARD.md, scripts/run_gate.py), so no archive/ledger surface is touched. Smallest change on the queue with the largest confirmed blind spot.",
+    "gate_required=false：`scripts/check_evidence.py` 与 `tests/` 都不在 timed_path_files 里，本轮没有性能变量，perf_index 写占位 1.0。"
+  ]
+}

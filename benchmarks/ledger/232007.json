@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "232007",
+  "created_at": "2026-12-07T23:21:34+0800",
+  "branch": "bench-dev-improved-232007-agent1",
+  "proposal_id": "gates-block-two-flags-one-constant",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:gates-block-two-flags-one-constant",
+  "tl_signoff": "SIGNED:gates-block-two-flags-one-constant",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: record_ledger.py:348-355 writes G0-G6 on every row but only G2/G3/G4 are computed. G0 is bool(args.tl_approval) and G5 is bool(args.tl_signoff) (False unless accepted), so both only witness that a non-empty CLI string was passed; G6_merge is the literal False at :355 and all 749 base rows read False, including the 11 accepted releases, so it cannot evidence a merge - ahead_of_main or git log main..prerelease can. Measured distribution over 749 base rows: G0 676T/73F, G1 549T/198N/2F, G2 114T/634F/1N, G3 11T/737F/1N, G4 638N/82T/29F, G5 46T/703F, G6 0T/749F. G3 True equals the accepted count while G2 True is 114, so accuracy alone is not the release gate. Counted on rows without a -rN suffix, with None meaning not assessed.",
+  "notes": "see docs/CYCLE_RUNBOOK.md 7.24",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/232007/proposals_decision.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

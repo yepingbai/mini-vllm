@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "161031",
+  "created_at": "2026-12-12T16:59:28+0800",
+  "branch": "bench-dev-improved-161031-agent1",
+  "proposal_id": "161031-lane1-prefill-streak-guard",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:161031-lane1-prefill-streak-guard",
+  "tl_signoff": "SIGNED:161031",
+  "decision": "rejected",
+  "reason": "correctness record: Scheduler._schedule 的 prefill 段只要收进了东西就返回（scheduler.py:105-106），而 chunked prefill 的每一步都会收进 waiting head 的一个 chunk，所以一个中途到达的长提示词能把调度器连续按在第 1 段里、self.running 里的常驻 decoder 一步也排不到；在未打补丁的树上实测：900 token 的 head 排在 1 个常驻 decoder 前面、max_num_batched_tokens=32 ⇒ 29 个连续 prefill-only 步（streak 峰值 28），常驻者 num_completion_tokens 零增长，第 30 步才动。改法是 MAX_CONSECUTIVE_PREFILL_ONLY_STEPS = 8 + 实例可覆盖的 max_consecutive_prefill_only_steps + num_prefill_only_streak 的记账与重置 + 把 decode 段逐字搬进 _schedule_decode，并且守卫带 KV headroom 前置条件（num_free_blocks >= sum(blocks_needed(seq) for seq in running)，为此 BlockManager 新增公开只读 blocks_needed），因为去掉这一项的朴素守卫在 2184 个可行形状里会把 40/21/3 个（上界 1/2/4）变成 RuntimeError: KV cache is too small to run a single sequence，把本来能跑完的 batch 变成中止；另有两个必须的偏差：重置不能写在 _requeue_unaccounted 的 for 循环之上（实测那样守卫完全失效，29 -> 29 步），以及上界不是 1 而是 8。改动 3 个文件 +183/-2，numstat 恰为 10 0 mini_vllm/engine/block_manager.py + 50 2 mini_vllm/engine/scheduler.py + 123 0 tests/test_scheduler.py；两个生产文件都在计时 tuple 之外（timed_path_files 只有 benchmarks/bench_gate.py、mini_vllm/engine/llm_engine.py、mini_vllm/engine/async_engine.py、mini_vllm/layers/、mini_vllm/models/），authored ∪ regenerated 共 20 个路径与 tuple 逐条前缀匹配交集为空，benchmarks/bench_gate.py 的 sha256 仍是 662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523，因此本轮不起门禁、perf_index 写占位的 1.0、b8_tok_s 复述 v011 的 78.76、accuracy.passed 为 null（acc -/12 是如实写法：没有构建性能变量，也没有跑 12 条 golden）。门禁对这个变量是结构上失明的：bench_gate.py:224-227 的 max_num_batched_tokens=2048 大于 prefill_512 的 512，三个 case 一次性提交，prompt 永不被分块，计数恒清零，守卫不可达。RED 是一个还活着的缺陷：在未打补丁的源上跑已提交的测试，red.log 2 failed（RED_EXIT=1）；red.log 里第二条用例当时期望值写错（4，实际 5），修正后 red_final.log 再跑一遍未打补丁源，两条各自红在自己的判据上（2 failed, 18 deselected，RED_FINAL_EXIT=1，RESTORE_CLEAN=yes），两份日志都保留。GREEN：tests/test_scheduler.py 20 passed（GREEN_EXIT=0），五个调度相关模块回归 40 passed（REG_EXIT=0）；朴素守卫的树内证法（临时删掉 headroom 一项、跑完从 /tmp 恢复、diffstat 回到 3 个文件）得到 1 failed 与那条 RuntimeError（NAIVE_EXIT=1）。全量 env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q 在干净的已提交 B1 树上 4761 passed, 1 xfailed, 1 warning in 1147.98s (0:19:07)、FULL_SUITE_EXIT=0（比上一轮 4758 多 3 条，正是本轮新增的 3 条 scheduler 用例，没有删除或 skip 节点）。",
+  "notes": "8/8 车道落盘（lane3 16:14:51 / lane2 16:15:16 / lane6 16:15:43 / lane4 16:16:24 / lane7 16:22:53 / lane8 16:23:22 / lane1 16:24:49 / lane5 16:35:25，全部早于裁决、也全部早于 B1），TL 批准恰好 1 条（lane1）、其余 7 条 deferred（lane4 是 worker 自评 DEFER）、0 REJECT；census build 7 / defer 1。时钟这一轮是顺的、不需要任何倒填：提案 mtime 16:14:51–16:35:25，tl/decision.json 落盘 2026-12-12T16:36:07，B1 a0096a02 提交 16:39:06，所以 proposals_decision.json 里 decision_precedes_b1 与 proposals_written_after_b1 都如实记 true/false。全量套件 4761 passed, 1 xfailed, 1 warning in 1147.98s (0:19:07)、FULL_SUITE_EXIT=0（干净提交树，跑前 git status --porcelain 为空；跑完才写 §7.351 并落 gates/161031/，因为真实归档用例会扫 benchmarks/results/gates/）。6 个读文档的用例在 §7.351 定稿后一次调用 51 passed、DOC_EXIT=0，改 D5 措辞后又跑一遍 51 passed、DOC_EXIT=0（pytest.json 记的是它生成时已有的那一遍，§L 会记 §L 之后那一遍）。这一轮的日志分三类，各自都在 dsh_output/161031/ 下：red.log（修前测试文本的红，其中第二条期望值写错，保留不删）、red_final.log（同一份已提交测试跑在未打补丁源上的红，两条各自红在自己的判据上）、red_naive_guard.log（临时删掉 headroom 前置条件的树内对照，RuntimeError: KV cache is too small to run a single sequence: 6 total blocks x 2 tokens, sequence 0 needs 3 blocks）。守卫的两个修正都有可复算的探针：probe_headroom.py 在朴素守卫下找不到任何 token 饥饿形状（因为它先炸了），probe_variants.py 在 2184 个可行形状里对照 none/naive/headroom 三个变体，找到 223 个能让朴素守卫抛 RuntimeError 的见证形状（上界 1/2/4 分别是 40/21/3 个），最小一个是 (blocks=6, bs=2, budget=2, plen=3, head=8, max_tokens=4, limit=1)，就是 tests/test_scheduler.py 里那条用例。perf_index 1.0 是占位、不是实测：本轮没有测量任何时间，台账与本行都不含加速/变慢主张；也没有跑 12 条 golden（accuracy.passed null），因为改的是调度公平性策略、门禁负载下守卫不可达。",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": 0,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/161031/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

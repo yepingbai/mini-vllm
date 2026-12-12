@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "235001-r2",
+  "id": "tp-linear-shard-arithmetic",
+  "note": "release-safety 记录：并行线性层切分算术与 weight_loader 窄拷贝契约实测"
+ },
+ "filed": [
+  "tp-linear-shard-arithmetic",
+  "tp-linear-shard-arithmetic-w2",
+  "tp-linear-shard-arithmetic-w3",
+  "tp-linear-shard-arithmetic-w4",
+  "tp-linear-shard-arithmetic-w5",
+  "tp-linear-shard-arithmetic-w6",
+  "tp-linear-shard-arithmetic-w7",
+  "tp-linear-shard-arithmetic-w8"
+ ],
+ "record": "benchmarks/results/gates/235001-r2/proposals.json",
+ "refuted": [
+  "tp-linear-shard-arithmetic-w2",
+  "tp-linear-shard-arithmetic-w3",
+  "tp-linear-shard-arithmetic-w4",
+  "tp-linear-shard-arithmetic-w5",
+  "tp-linear-shard-arithmetic-w6",
+  "tp-linear-shard-arithmetic-w7",
+  "tp-linear-shard-arithmetic-w8"
+ ]
+}

@@ -1,0 +1,13 @@
+{
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "result": "1 failed, 891 passed, 1 warning in 24.44s",
+ "passed": 891,
+ "failed": 1,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 886,
+ "delta": 5,
+ "new_tests": "tests/test_loader_duplicate_key.py (+5 tests: refusal names both shard files, the key and the magnitude; equal-value duplicate is idempotent and still loads; legitimate multi-shard checkpoint loads bit-equal; packed-qkv split across two files still loads; single-file load unchanged)",
+ "flake_note": "The single failure is tests/test_models.py::test_llama_batched_generation_is_consistent, the known load/order-dependent flake; it passes isolated on the patched tree (1 passed, 0.42 s) and fails identically on pristine c8dd839 (886 passed + same failure). It constructs LLM(num_kvcache_blocks=64, ...) with an explicit pool and never enters the loader's duplicate-key path.",
+ "isolated_recheck": "python -m pytest tests/test_models.py::test_llama_batched_generation_is_consistent -q -> 1 passed in 0.42s; python -m pytest tests/test_platform_cgroup.py -q -> 7 passed, 5/5 consecutive runs"
+}

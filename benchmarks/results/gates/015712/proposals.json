@@ -1,0 +1,195 @@
+{
+ "schema_version": 1,
+ "cycle": "015712",
+ "filed_lanes": [
+  {
+   "lane": "lane1",
+   "id": "lane1-015712-a315-freeze-pre-marker-rows",
+   "filed_at": "/data/home/lucasbai/dsh_output/015712/lane1/proposal.json",
+   "filed_clock": "02:03:42",
+   "single_variable": "A315's per-row emit predicate gains a closed frozenset exemption for four pre-marker rows, so those four stop being named individually (WARNINGS 503 -> 499 by the worker's own simulation) while the census cell keeps counting them.",
+   "effort_minutes": 25,
+   "gate_required": false,
+   "verdict": "reject",
+   "verdict_reason": "The worker's brief was wrong and it says so: the census cell it was asked to add already ships at `check_evidence.py:31273-31275` and already prints `4 config without provenance`, incremented immediately before the same `add(...)` at `:18431-18433`, so cell and WARN count are the same number by construction. What is left is not new evidence, it is the suppression of four existing findings, keyed on a hand-written set of four cycle ids that are *numerically larger* than the marker that postdates them -- the exact ordering trap the worker had to design around. Suppressing a finding is only defensible when the finding is wrong; these four rows genuinely carry `provenance: null`, and the census already reports them. Recorded, not approved."
+  },
+  {
+   "lane": "lane2",
+   "id": "lane2-015712-prepare-sample-row-order",
+   "filed_at": "/data/home/lucasbai/dsh_output/015712/lane2/proposal.json",
+   "filed_clock": "02:23:11",
+   "single_variable": "The row order of `ModelRunner.prepare_sample`'s per-row sampling columns relative to the batched logits rows, pinned by one new tests-only file.",
+   "effort_minutes": 50,
+   "gate_required": false,
+   "verdict": "reject",
+   "verdict_reason": "The strongest challenger and the closest call. Measured: 16 of 17 one-line column-path mutations keep all 201 pre-existing sampler/runner/engine tests green, including the production call-site mutation `prepare_sample(list(reversed(seqs)))`; the new file kills 17/17 in 1.31 s. That is a real gap and a real latent-corruption class. It loses on two counts: (i) it is tests-only with no failure at HEAD (4/4 pass on HEAD), so the round would land a green artifact and its evidence is a mutation study rather than a break the archive can see -- while the approved variable has three measured failures at HEAD; (ii) this same variable has now been filed and passed over repeatedly (`lane2-c010304`, `lane6c001411`, `lane2r3`), which suggests the honest answer is that it needs a round of its own rather than another loss. It is the recommended first candidate for the next round."
+  },
+  {
+   "lane": "lane3",
+   "id": "lane3-015712-retract-kv-store-533",
+   "filed_at": "/data/home/lucasbai/dsh_output/015712/lane3/proposal.json",
+   "filed_clock": "02:04:49",
+   "single_variable": "Documentation/measurement only: an appended runbook section retracting the '5.33 ms/step KV scatter' figure plus a read-only probe script that reproduces the corrected numbers.",
+   "effort_minutes": 40,
+   "gate_required": false,
+   "verdict": "reject",
+   "verdict_reason": "Excellent measurement and it fixes a number the archive repeats in four live places (it found `CYCLE_RUNBOOK.md:35379/:35392`, `SCHEDULED_CYCLE_PROMPT.md:98`, `CLOSED_DOORS.md:10`), including one line that quotes 5.33 while computing 5.71. Re-measured B8 decode paged-only 0.755 ms/step, store+mirror 1.512, so the removable store is 0.767 and the ceiling is `perf_index` 1.002511 -- 12.3x short. But the retraction already exists in prose at `:35860`, so this round would add a second, more precise retraction and a probe, changing no behaviour. Honest and worth landing; not the highest-value single variable this round. Strong candidate next."
+  },
+  {
+   "lane": "lane4",
+   "id": "lane4-015712-kvcache-blocks-zero-doc",
+   "filed_at": "/data/home/lucasbai/dsh_output/015712/lane4/proposal.json",
+   "filed_clock": "02:01:55",
+   "single_variable": "The documented meaning of `Config.num_kvcache_blocks == 0`: a comment-only rewrite of `config.py:94-95` (and the same sentence copied into `tests/test_engine_e2e.py:405`) to say that 0 is a second spelling of auto.",
+   "effort_minutes": 10,
+   "gate_required": false,
+   "verdict": "reject",
+   "verdict_reason": "Small, correct and well measured: `0` and `-1` give byte-identical pools (64 blocks/256 tok at mml=64/bs=4/seqs=4; 128 blocks/4096 tok at bs=32/seqs=16), i.e. 4x and 16x the 'exact' promise of 16 and 8 blocks, and the worker disproved its own option (b) by measurement (`< 0` turns 0 into `RuntimeError: not enough memory for a single KV-cache block`). It also notes that `CYCLE_RUNBOOK.md:30143/:30353` record this ambiguity as the reason lane6 was rejected twice. Ten minutes of comment, no behaviour: too small to be the round's single construction, and it edits product source (`mini_vllm/config.py`) for a documentation defect. Recommended for a cheap slot."
+  },
+  {
+   "lane": "lane5",
+   "id": "lane5-015712-lock-busy-lease",
+   "filed_at": "/data/home/lucasbai/dsh_output/015712/lane5/proposal.json",
+   "filed_clock": "02:06:42",
+   "single_variable": "`cmd_start`'s `lock_busy` payload gains exactly three keys (`lock_ttl_min`, `lease_source`, `lease_remaining_s`) from one `_lease()` helper that `_lease_ttl_min()` delegates to.",
+   "effort_minutes": 30,
+   "gate_required": false,
+   "verdict": "reject",
+   "verdict_reason": "Well measured on a throwaway clone (fresh 12/'holder'/600.0; near-TTL 5.0; expired never yields lock_busy; same lock under `--ttl-min 30` vs `60` currently prints byte-identical payloads while the real cutoff differs by 1800 s) and the TOCTOU is disclosed rather than papered over. It is an operator-experience improvement on a path that already refuses correctly, and its own open question #1 ('should `cmd_status` get the same keys?') shows the variable boundary is arbitrary: three keys in one command and not the other is a partial fix. Third priority. Recommended next."
+  },
+  {
+   "lane": "lane6",
+   "id": "lane6-015712-linear-anchor-debt-map",
+   "filed_at": "/data/home/lucasbai/dsh_output/015712/lane6/proposal.json",
+   "filed_clock": "02:04:49",
+   "single_variable": "Two numeric anchors on one line of `docs/ANALYSIS_STEP_PROFILE_2026.md:28` (`linear.py:81,93` -> `linear.py:99,127`).",
+   "effort_minutes": 5,
+   "gate_required": false,
+   "verdict": "reject",
+   "verdict_reason": "Correct and it corrects the brief: `grep -rc 'linear.py:' docs/*.md` sums to 55 but 52 of those are in `CYCLE_RUNBOOK.md`; this doc has one line carrying two anchors, and both are wrong at HEAD (`:81` is docstring prose, the guard is `:99`; `:93` is benchmark numbers, the prefill fall-through is `:127`). It also refuted the structural claim (05bb829f inserted 26 lines in three bands, boundaries 15/158/228, nothing at L140). Five minutes of doc edit, and the doc's editability question is answered from `CYCLE_RUNBOOK.md:25250`. Deserves a cheap slot, not the round."
+  },
+  {
+   "lane": "lane7",
+   "id": "lane7-015712-refute-all",
+   "filed_at": "/data/home/lucasbai/dsh_output/015712/lane7/proposal.json",
+   "filed_clock": "02:13:06",
+   "single_variable": "No variable qualifies. Measured refutation of every candidate on the timed path.",
+   "effort_minutes": 35,
+   "gate_required": false,
+   "verdict": "reject",
+   "verdict_reason": "This is the cycle's performance verdict and it is recorded, not approved. Measured: B1 step 65.4 ms, B8 step 100.9 ms, `aten::bmm` 41.14 / 69.63 ms (72% of B8), SDPA 2.42/6.63, KV store 1.49/3.30, sampler 0.32, engine overhead 0.8; bandwidth floor 65.2 GB/s vs B8's 33 GB/s GEMM phase; the best candidate (avoid the batch-1 paged KV gather, 2.362 ms fragmented vs 0.029 ms view) is B1-only, edits `engine/model_runner.py` (outside the timed tuple), and the shipped code already takes the view path on a fresh pool. Ceiling `perf_index` 1.0121 measured (1.0242 crediting the full 4.53 ms profiler figure): touching 1.03 needs >=3.5 ms/step saved in *both* b1 and b8, and five independent GEMM sweeps plus manual bmm all came out negative. Conclusion: the 72% bmm share is a BLAS floor, and the next real lever is bytes (fp32->bf16, ceiling ~1.35 on B8) or a shape-specialized kernel, both multi-file and out of a single-variable cycle's scope."
+  },
+  {
+   "lane": "lane8",
+   "id": "lane8-015712-threads-positive-contract",
+   "filed_at": "/data/home/lucasbai/dsh_output/015712/lane8/proposal.json",
+   "filed_clock": "02:08:23",
+   "single_variable": "The value of `contract['threads']` at freeze time: a bundle may only be frozen when that value is a positive, non-boolean integer. `_freeze_preconditions` gains one clause; `_contract`, `_num`, the dtype/device clause and A20 are untouched.",
+   "effort_minutes": 50,
+   "gate_required": false,
+   "verdict": "approve",
+   "verdict_reason": "APPROVED -- see `approved`."
+  }
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "filed_after_decision": [],
+ "approved": "lane8-015712-threads-positive-contract",
+ "approved_lane": "lane8",
+ "record": "8 个只读 worker 各写 1 份 proposal.json 到 `/data/home/lucasbai/dsh_output/015712/laneN/proposal.json`，全部在裁决之前落盘（最晚 02:23:11，裁决 02:26:03），裁决之后没有再写、也没有补写。本文件只转录 id / 单变量 / 工时 / 门禁需求 / 裁决，不改写提案正文。",
+ "note": "8 份提案全部早于裁决（最晚 mtime 02:23:11，裁决 02:26:03），裁决只写一次、之后未改写；本轮只有 1 个变量（lane8 的 `threads` 正数条款），另外 7 份被拒并写明理由。\nRED 证据在 `probe/red_threads_clause.log`（HEAD 源码 + 新用例：3 failed / 11 passed，`DID NOT RAISE BundleError`，RED_EXIT=1），GREEN 在 `probe/green_threads_clause.log`（14 passed），两个契约测试文件 22 passed，`-k version_snapshot` 家族 126 passed（RED 前 125）。\n提案估算与实测的差：`+19 / -0`（估）vs `+37 / -7`（实测 `git diff --numstat`），差在必须同步改写的旧注释（旧注释里「`threads` 是 int，所以按文本判会拒掉全部 11 个包」这半句在条款落地后必须改成按值判的说法）。测试 +95 / -0。\n三个 worker brief（TL 自己写的）是错的，worker 纠正了：lane1 的 brief 要求加的 A315 普查格子已经在 `check_evidence.py:31273-31275` 里、且就打印 `4 config without provenance`（brief 给的行号 `:2380-2420` 与数字 `1190/65/61/61` 都过期，真实 `:18386-18436`、`1191/66/62/62/4`）；lane6 的 brief 说 `docs/ANALYSIS_STEP_PROFILE_2026.md` 有 55 锚点 36 错，实测该文档只有一行两个锚点（两个都错），55 个里 52 个在 `CYCLE_RUNBOOK.md`，「没有单一平移」对该文档也不成立，被引用的 `05bb829f` 插的是 26 行不是 16 行；多份 brief 把计时元组写成五路径 tuple，而仓库自己的是 `TIMED = (\"mini_vllm/\", \"benchmarks/bench_gate.py\", \"scripts/run_gate.py\")`（`gates/075006/nonperf_landing_inventory.py:17`）——两种读法对本轮文件的结论一致（都不在）。\n本轮没有采集两个瞬态红的日志（gates 目录已写、账本行未写 → 预期 ERRORS 1；账本行已写、未发布 → 预期 ERRORS 13），只实测了 B1 树上与发布后各一次 `check_evidence.py`：B1 树上 `ERRORS: 0 / WARNINGS: 503`，发布后同样 `ERRORS: 0`。",
+ "proposals": [
+  {
+   "lane": "lane1",
+   "id": "lane1-015712-a315-freeze-pre-marker-rows",
+   "path": "/data/home/lucasbai/dsh_output/015712/lane1/proposal.json"
+  },
+  {
+   "lane": "lane2",
+   "id": "lane2-015712-prepare-sample-row-order",
+   "path": "/data/home/lucasbai/dsh_output/015712/lane2/proposal.json"
+  },
+  {
+   "lane": "lane3",
+   "id": "lane3-015712-retract-kv-store-533",
+   "path": "/data/home/lucasbai/dsh_output/015712/lane3/proposal.json"
+  },
+  {
+   "lane": "lane4",
+   "id": "lane4-015712-kvcache-blocks-zero-doc",
+   "path": "/data/home/lucasbai/dsh_output/015712/lane4/proposal.json"
+  },
+  {
+   "lane": "lane5",
+   "id": "lane5-015712-lock-busy-lease",
+   "path": "/data/home/lucasbai/dsh_output/015712/lane5/proposal.json"
+  },
+  {
+   "lane": "lane6",
+   "id": "lane6-015712-linear-anchor-debt-map",
+   "path": "/data/home/lucasbai/dsh_output/015712/lane6/proposal.json"
+  },
+  {
+   "lane": "lane7",
+   "id": "lane7-015712-refute-all",
+   "path": "/data/home/lucasbai/dsh_output/015712/lane7/proposal.json"
+  },
+  {
+   "lane": "lane8",
+   "id": "lane8-015712-threads-positive-contract",
+   "path": "/data/home/lucasbai/dsh_output/015712/lane8/proposal.json"
+  }
+ ],
+ "verdicts": [
+  {
+   "lane": "lane1",
+   "id": "lane1-015712-a315-freeze-pre-marker-rows",
+   "verdict": "reject",
+   "reason": "The worker's brief was wrong and it says so: the census cell it was asked to add already ships at `check_evidence.py:31273-31275` and already prints `4 config without provenance`, incremented immediately before the same `add(...)` at `:18431-18433`, so cell and WARN count are the same number by construction. What is left is not new evidence, it is the suppression of four existing findings, keyed on a hand-written set of four cycle ids that are *numerically larger* than the marker that postdates them -- the exact ordering trap the worker had to design around. Suppressing a finding is only defensible when the finding is wrong; these four rows genuinely carry `provenance: null`, and the census already reports them. Recorded, not approved."
+  },
+  {
+   "lane": "lane2",
+   "id": "lane2-015712-prepare-sample-row-order",
+   "verdict": "reject",
+   "reason": "The strongest challenger and the closest call. Measured: 16 of 17 one-line column-path mutations keep all 201 pre-existing sampler/runner/engine tests green, including the production call-site mutation `prepare_sample(list(reversed(seqs)))`; the new file kills 17/17 in 1.31 s. That is a real gap and a real latent-corruption class. It loses on two counts: (i) it is tests-only with no failure at HEAD (4/4 pass on HEAD), so the round would land a green artifact and its evidence is a mutation study rather than a break the archive can see -- while the approved variable has three measured failures at HEAD; (ii) this same variable has now been filed and passed over repeatedly (`lane2-c010304`, `lane6c001411`, `lane2r3`), which suggests the honest answer is that it needs a round of its own rather than another loss. It is the recommended first candidate for the next round."
+  },
+  {
+   "lane": "lane3",
+   "id": "lane3-015712-retract-kv-store-533",
+   "verdict": "reject",
+   "reason": "Excellent measurement and it fixes a number the archive repeats in four live places (it found `CYCLE_RUNBOOK.md:35379/:35392`, `SCHEDULED_CYCLE_PROMPT.md:98`, `CLOSED_DOORS.md:10`), including one line that quotes 5.33 while computing 5.71. Re-measured B8 decode paged-only 0.755 ms/step, store+mirror 1.512, so the removable store is 0.767 and the ceiling is `perf_index` 1.002511 -- 12.3x short. But the retraction already exists in prose at `:35860`, so this round would add a second, more precise retraction and a probe, changing no behaviour. Honest and worth landing; not the highest-value single variable this round. Strong candidate next."
+  },
+  {
+   "lane": "lane4",
+   "id": "lane4-015712-kvcache-blocks-zero-doc",
+   "verdict": "reject",
+   "reason": "Small, correct and well measured: `0` and `-1` give byte-identical pools (64 blocks/256 tok at mml=64/bs=4/seqs=4; 128 blocks/4096 tok at bs=32/seqs=16), i.e. 4x and 16x the 'exact' promise of 16 and 8 blocks, and the worker disproved its own option (b) by measurement (`< 0` turns 0 into `RuntimeError: not enough memory for a single KV-cache block`). It also notes that `CYCLE_RUNBOOK.md:30143/:30353` record this ambiguity as the reason lane6 was rejected twice. Ten minutes of comment, no behaviour: too small to be the round's single construction, and it edits product source (`mini_vllm/config.py`) for a documentation defect. Recommended for a cheap slot."
+  },
+  {
+   "lane": "lane5",
+   "id": "lane5-015712-lock-busy-lease",
+   "verdict": "reject",
+   "reason": "Well measured on a throwaway clone (fresh 12/'holder'/600.0; near-TTL 5.0; expired never yields lock_busy; same lock under `--ttl-min 30` vs `60` currently prints byte-identical payloads while the real cutoff differs by 1800 s) and the TOCTOU is disclosed rather than papered over. It is an operator-experience improvement on a path that already refuses correctly, and its own open question #1 ('should `cmd_status` get the same keys?') shows the variable boundary is arbitrary: three keys in one command and not the other is a partial fix. Third priority. Recommended next."
+  },
+  {
+   "lane": "lane6",
+   "id": "lane6-015712-linear-anchor-debt-map",
+   "verdict": "reject",
+   "reason": "Correct and it corrects the brief: `grep -rc 'linear.py:' docs/*.md` sums to 55 but 52 of those are in `CYCLE_RUNBOOK.md`; this doc has one line carrying two anchors, and both are wrong at HEAD (`:81` is docstring prose, the guard is `:99`; `:93` is benchmark numbers, the prefill fall-through is `:127`). It also refuted the structural claim (05bb829f inserted 26 lines in three bands, boundaries 15/158/228, nothing at L140). Five minutes of doc edit, and the doc's editability question is answered from `CYCLE_RUNBOOK.md:25250`. Deserves a cheap slot, not the round."
+  },
+  {
+   "lane": "lane7",
+   "id": "lane7-015712-refute-all",
+   "verdict": "reject",
+   "reason": "This is the cycle's performance verdict and it is recorded, not approved. Measured: B1 step 65.4 ms, B8 step 100.9 ms, `aten::bmm` 41.14 / 69.63 ms (72% of B8), SDPA 2.42/6.63, KV store 1.49/3.30, sampler 0.32, engine overhead 0.8; bandwidth floor 65.2 GB/s vs B8's 33 GB/s GEMM phase; the best candidate (avoid the batch-1 paged KV gather, 2.362 ms fragmented vs 0.029 ms view) is B1-only, edits `engine/model_runner.py` (outside the timed tuple), and the shipped code already takes the view path on a fresh pool. Ceiling `perf_index` 1.0121 measured (1.0242 crediting the full 4.53 ms profiler figure): touching 1.03 needs >=3.5 ms/step saved in *both* b1 and b8, and five independent GEMM sweeps plus manual bmm all came out negative. Conclusion: the 72% bmm share is a BLAS floor, and the next real lever is bytes (fp32->bf16, ceiling ~1.35 on B8) or a shape-specialized kernel, both multi-file and out of a single-variable cycle's scope."
+  },
+  {
+   "lane": "lane8",
+   "id": "lane8-015712-threads-positive-contract",
+   "verdict": "approve",
+   "reason": "APPROVED -- see `approved`."
+  }
+ ]
+}

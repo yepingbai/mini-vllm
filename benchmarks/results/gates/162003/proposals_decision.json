@@ -1,0 +1,38 @@
+{
+ "run_id": "162003",
+ "cycle": "162003",
+ "branch": "bench-dev-improved-162003-agent1",
+ "base_sha": "014d4c2",
+ "lane_count": 1,
+ "filed": [
+  "162003-golden-design"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "162003-golden-design",
+  "kind": "release-safety",
+  "single_variable": "whether benchmarks/golden/golden.json is the design its own faces declare -- every accuracy case's expected_token_ids exactly generation.max_new_tokens long, the twelve case ids unique, and the prefill_512 prompt exactly 512 tokens; 1 golden read, 25 identities recounted, 0 drift; 9 tests covering a matching golden, a short and a long expected list, a repeated id, a 128-token prefill prompt, a missing generation block, missing perf cases, a missing file and an unreadable one; no measurement",
+  "why": "golden.json is the truth A67, A68 and A72 measure everything else against, and nothing re-read its account of itself: an expected list shorter than max_new_tokens would let every 12/12 claim cover fewer tokens than the generation contract, a repeated case id would overstate how many distinct prompts agreed, and a prefill_512 prompt of 128 tokens would leave the prefill limb measuring a workload no row names. The file is read-only for this arm -- only its internal arithmetic and naming are recounted.",
+  "tl_approval": "approved as the cycle's single construction; the file every other arm trusts had no arm reading it as a claim.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_golden_design.py"
+   ],
+   "commit": "3d922a3f7d76d98a6ff074a7dab3022977d0f0c1",
+   "tests_added": 9,
+   "predicate": "len(expected_token_ids) == generation.max_new_tokens for every accuracy case, case ids unique, len(prefill_512.prompt_token_ids) == 512; a missing block or unreadable file is skipped",
+   "archive": "1 golden read, 25 identities recounted, 0 drift"
+  }
+ },
+ "carried": {
+  "read-only": "the arm never rewrites the golden and never invokes run_gate; changing golden.json is forbidden every round (benchmarks/golden/ is on the no-touch list).",
+  "one-direction": "it proves the file's numbers match its own names and blocks; it cannot prove the tokens were produced by the model it names (A68's digest arm binds the golden's hash into each accuracy claim).",
+  "immutable": "a disagreement is a WARN: the golden is frozen and the archive must not turn red."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

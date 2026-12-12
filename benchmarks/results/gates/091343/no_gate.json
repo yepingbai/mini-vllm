@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "091343",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-091343-agent1",
+  "base_sha": "1831a8f027e4bfbfd8b7c24b1e00fb9fac7b7d1c",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:sampler-batch-order-independence",
+  "tl_signoff": "SIGNED:091343",
+  "tl_approved": true,
+  "tl_proposal_id": "sampler-batch-order-independence",
+  "approved_proposal": "sampler-batch-order-independence",
+  "one_variable": "文档记录：采样器的批次无关性——同一 seed 的整批/逐行/打乱/重复调用逐 token 相同，异构参数不串味，top_k 并列与 max_k 无关；top_p 边界在起点恰等于 p 时由 fp32 舍入决定",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/091343/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/091343/no_gate.json",
+    "benchmarks/results/gates/091343/proposals.json",
+    "benchmarks/results/gates/091343/proposals_decision.json",
+    "benchmarks/results/gates/091343/timed_path_proof.json",
+    "benchmarks/results/gates/091343/pytest.json",
+    "benchmarks/ledger/091343.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/091343/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1049.71s (0:17:29)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.263",
+  "runbook_heading": "采样器的“批次无关性”实测成立：同一 seed 的 12 行 batch、逐行、打乱、重复四种调用逐 token 相同，每行独立 temperature/top_k/top_p 也不串味；top_k 并列按索引填满恰好 k 个、与同批 max_k 无关；但 top_p 的边界在“起点恰等于 p”时由 fp32 舍入决定（p=0.8 时边界 token 被丢掉）",
+  "probe_dir": "/data/home/lucasbai/dsh_output/091343/sampler",
+  "note": "release-safety record: no perf lane is open; runbook §7.263 added（采样器批次无关性与支撑集）。（1）批次无关性：12 行 seeds 0–11、temperature=1 时，整批 token [29,26,25,0,27,22,16,13,7,15,28,15] 与逐行 batch=1、行序打乱、重复调用四种方式逐 token 相同。（2）异构 batch：每行独立 temperature [1.0,0.7,1.3,0,1.0,0.5,1.7,0.9,1.0,1.1,0.6,1.0]、top_k、top_p，batch 与逐行完全一致（第 3 行 greedy）。机制是 _seeded_multinomial 每行一个 Generator，greedy 行不推进随机流。（3）不传 seed 时同入参连续两次调用结果不同、batch 与逐行不同——可复现只在显式 seed 下成立。（4）top_k 并列：行 [5,5,5,4,3,2,1,0] 上 k=1/2/3 保留 [0]/[0,1]/[0,1,2]（按值切 + 索引升序填满恰好 k），在 max_k=8 的批次里结果不变；top_k=-1 的行原样保留、不被同批 k 夹紧。（5）top_p：drop 条件是严格大于，p=0.5 保留 2 个（起点恰 0.5 的 token 1 保留）、p=0.95/0.99/1.0 保留 4 个；但 p=0.8 只保留 2 个——起点恰 0.8 的 token 2 在 fp32 里是 0.80000001 > 0.8 被丢，边界含不含由浮点决定。（6）重复惩罚：penalty=1.5 时 [2,-2,0,1] → [1.333,-3,0,1]（正除负乘）、0.5 → [4,-1,0,1]（boost）、1.0 no-op；no-op 判据是 |p-1|≤1e-5。（7）greedy：argmax token 1，ban 掉 1 后取 2（ban 先于短路）；全 -inf 行返回 token 0 不抛异常，禁掉 0–29 时返回 31（只在未禁 id 里取，不复活 min_tokens 禁掉的 eos/stop）。（8）种子：seed 7 连续 5 次 1 种结果；64 个 seed 出 27 种。探针落 /data/home/lucasbai/dsh_output/091343/sampler/{sampler_probe.py,sampler_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1049.71s (0:17:29), EXIT=0。"
+}

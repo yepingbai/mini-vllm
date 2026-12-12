@@ -1,0 +1,37 @@
+{
+ "run_id": "125017",
+ "cycle": "125017",
+ "branch": "bench-dev-improved-125017-agent1",
+ "base_sha": "d33911b",
+ "lane_count": 1,
+ "filed": [
+  "125017-accuracy-claim-content"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "125017-accuracy-claim-content",
+  "kind": "release-safety",
+  "single_variable": "whether every ledger row that states an accuracy result matches the mode/exact/total its gates/<run_id>/accuracy.json records -- six tests covering a contradicted exact count, an agreeing row, a contradicted mode, a row whose fields are null, a missing artifact and a tree without a ledger directory, no measurement.",
+  "why": "A60 binds the row's accuracy claim to the artifact's presence, never its contents. 97 rows carry gates/<run_id>/accuracy.json and assert 259 fields; nothing compared them, so the archive can report 12/12 for a run whose record says 11/12.",
+  "tl_approval": "approved as the cycle's single construction; a row reporting an accuracy result is a claim about a record and nothing re-read it.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_accuracy_content.py"
+   ],
+   "commit": "7af80a706d22abce3d1abadc7e4f5653ef45c345",
+   "tests_added": 6,
+   "predicate": "a ledger row that asserts accuracy.mode/exact/total must agree with gates/<run_id>/accuracy.json on every asserted field; a disagreement is advisory",
+   "archive": "97 rows compared, 259 fields asserted, 0 contradicted"
+  }
+ },
+ "carried": {
+  "legal-legacy": "the rows are immutable and rows that leave a field null state nothing, so a disagreement stays advisory.",
+  "truth-unread": "A62 compares the row with the record; whether the record's own 12/12 is a correct run is the gate's business, not this arm's.",
+  "presence-twin": "A60 still owns presence; A62 only opens a file A60 already found.",
+  "commit-reachability": "A56 reads the spelling only; whether the SHA is reachable from prerelease is still unwitnessed."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

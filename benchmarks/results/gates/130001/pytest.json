@@ -1,0 +1,9 @@
+{
+  "summary": "1295 passed, 1 warning",
+  "passed": 1295,
+  "failed": 0,
+  "elapsed_s": 49.17,
+  "command": "python -m pytest -q",
+  "run_id": "130001",
+  "note": "full suite green after ledger row 130001 + prelease_publish + gate_registry rebuild; 130001 lands as measured_clean (no CV trigger), so MEASURED_UNSTABLE is unchanged"
+}

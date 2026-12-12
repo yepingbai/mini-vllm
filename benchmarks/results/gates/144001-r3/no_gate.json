@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "144001-r3-dashboard-cycle-rows",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "db12c0d0",
+ "branch": "bench-dev-improved-144001-r3-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_dashboard_rows.py",
+  "README.md",
+  "benchmarks/results/gates/144001-r3/no_gate.json",
+  "benchmarks/results/gates/144001-r3/proposals_decision.json",
+  "benchmarks/results/gates/144001-r3/pytest.json",
+  ".orchestrator/proposals/144001-r3/",
+  "benchmarks/ledger/144001-r3.json"
+ ],
+ "cycle": "144001-r3",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "the frozen board prints one cycle row per point of the curve it ships; nothing re-read the table, so a row could print another cycle's ordinate, an older decision or a rounded index. 903 rows read, 903 resolved to a curve point, 3612 cells recomputed, 0 the table and the point disagree on.",
+ "one_variable": "one variable: every row of a snapshot board's cycle table must be the trend point it names. versions/vNNN/dashboard.html freezes the whole board and prints one row per cycle -- ordinate, run, landing time, decision pill and perf_index -- beside the trend.json it ships. A13 re-reads only the header badge and the version card, and A206/A207 own the curve file itself, so a row could print another cycle's ordinate, an older decision or a rounded index while the page still read as that release's history. A209 resolves each row's run to a point of the bundle's own curve and recomputes the four cells the point carries (n, perf_index to three decimals, created_at as MM-DD HH:MM, decision label). Measured on 903 rows / 3612 cells across 11 bundles with 0 drift. No threshold, no golden byte and no measurement path changed.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "144001-r3-dashboard-cycle-rows",
+  "filed": [
+   "144001-r3-dashboard-cycle-rows"
+  ],
+  "record": "benchmarks/results/gates/144001-r3/proposals_decision.json"
+ },
+ "reason": "one variable: every row of a snapshot board's cycle table must be the trend point it names. versions/vNNN/dashboard.html freezes the whole board and prints one row per cycle -- ordinate, run, landing time, decision pill and perf_index -- beside the trend.json it ships. A13 re-reads only the header badge and the version card, and A206/A207 own the curve file itself, so a row could print another cycle's ordinate, an older decision or a rounded index while the page still read as that release's history. A209 resolves each row's run to a point of the bundle's own curve and recomputes the four cells the point carries (n, perf_index to three decimals, created_at as MM-DD HH:MM, decision label). Measured on 903 rows / 3612 cells across 11 bundles with 0 drift. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/144001-r3/pytest.json",
+  "baseline": 3057,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A209 (a snapshot board's cycle table rows must be its own trend points); the rest of the archive is unchanged.",
+  "passed": 3069,
+  "raw": "3069 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_version_dashboard_rows.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

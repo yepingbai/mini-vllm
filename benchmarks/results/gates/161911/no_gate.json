@@ -1,0 +1,143 @@
+{
+  "cycle": "161911",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-161911-agent1",
+  "base_sha": "59f16dbb677f44cb8b51b366d17b77a34cc60673",
+  "head_sha": "b303fb704dcb781edf8c2d54898cbfac5784e118",
+  "approved_proposal": "api-server-161911",
+  "tl_approval": "APPROVED:api-server-161911",
+  "tl_verdict": ".orchestrator/tl/161911.json",
+  "proposals_received": 8,
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.36798849153291,
+  "b8_basis": "unchanged; no timing was run this cycle. Denominator reference is cycle 132037's decode_b8 baseline side (benchmarks/ledger/132037.json, metrics.decode_b8.baseline.primary_tok_s = 80.36799 tok/s = 99.5421205651157 ms/step). The approved change cannot move either side of any case: it adds two integer comparisons once per SamplingParams construction, and benchmarks/bench_gate.py:152 constructs SamplingParams(temperature=0.0, max_tokens=..., ignore_eos=True) with no stop list, no stop_token_ids and min_tokens=0, so every timed measurement takes the identical path. The detokenizer -- the only place a stop string is consulted -- is off the timed path entirely because run_case calls engine.add_request directly (bench_gate.py:152-157) and never generate().",
+  "one_variable": "Whether the length of stop/stop_token_ids is bounded, and where that bound lives: two module constants beside _MAX_TOP_K and two len() checks placed after the existing empty-string filter in SamplingParams.__post_init__ (mini_vllm/sampling_params.py only, +29 lines) plus tests. No other production file, no threshold, no instrument, no golden.",
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "`git diff --numstat 59f16db..b303fb7` touches mini_vllm/sampling_params.py (29 added, 0 removed), tests/test_api_server.py (44 added, 0 removed), tests/test_check_evidence_ledger.py (16 added, 5 removed) and the new tests/test_sampling_params_stop_cap.py (96 added); nothing under mini_vllm/engine/, mini_vllm/model_runner.py, mini_vllm/layers/, mini_vllm/utils/detokenizer.py, benchmarks/bench_gate.py, benchmarks/golden/, scripts/run_gate.py or benchmarks/check_accuracy.py.",
+    "Every file that benchmarks/bench_gate.py imports on the timed path (llm_engine, model_runner, scheduler, block_manager, sequence, attention, sampler, layers/*) is byte-identical to 59f16db.",
+    "The two added comparisons execute once per SamplingParams construction. The gate constructs exactly one SamplingParams per case (bench_gate.py:152) in run_case's untimed setup, i.e. three constructions for the whole gate run.",
+    "Direct self-check on the shipped greedy path: SamplingParams(temperature=0.0, max_tokens=16, ignore_eos=True) has stop == [] and stop_token_ids == [], so both new branches are len(x) > 4 / len(x) > 128 against empty lists.",
+    "scheduler.py:154 ('token_id in params.stop_token_ids') and model_runner.py:621-630 (prepare_bans) are unmodified; with an empty list/set they still cost O(1), which is what this cycle deliberately did NOT optimise (deferred as redundant at N<=128)."
+  ],
+  "defect_provenance": {
+    "symptom": "A single small HTTP request can pin a core for the whole completion: stop/stop_token_ids are untyped-length lists in server/protocol.py:24-25,:68-69, and the resulting N-element list is re-scanned per generated token by three hot paths.",
+    "why_it_is_reachable": "Both /v1/completions (:388) and /v1/chat/completions (:536) hand the raw fields to _build_sampling_params (api_server.py:148-171), which only forwards them; sampling_params.py:133-134 drops empty strings and coerces ints elementwise, preserving length. No auth, no size guard below the 7.9 MB pydantic parse.",
+    "measured_cost": "In-memory probes on this tree's real functions: Scheduler._finish_reason's list scan 8.527 ms/token at N=1e6 vs 0.004 ms at N=2; ModelRunner.prepare_bans' set rebuild 85.319 ms/step at N=1e6 with min_tokens=5; Detokenizer._first_stop 53.601 ms at N=2e5 (~268 ms at 1e6). Pydantic accepts a 1e6-id body in 76.7 ms while retaining ~40 MB of ints, which sampling_params.py:134 then duplicates.",
+    "why_now": "This exact item has been deferred in three consecutive no-gate rounds (160658 rank 2, and the two before it) because it cannot pay 1.03; it was queued as the head of the robustness list and this round has no payable candidate, so the queue advanced.",
+    "blast_radius_before": "Unbounded: N is whatever the client sends, and the cost is paid on every generated token of every sequence in the batch, for the lifetime of the request; at N~1e7 across max_num_seqs=16 an OOM kill is reachable."
+  },
+  "correctness_evidence": {
+    "T1_five_sequences_rejected": "SamplingParams(stop=['w0 ','w1 ','w2 ','w3 ','w4 ']) raises ValueError('stop must contain at most 4 sequences, got 5'). Red on base: base constructs it silently and the five strings reach the detokenizer.",
+    "T2_129_ids_rejected": "SamplingParams(stop_token_ids=list(range(129))) raises ValueError('stop_token_ids must contain at most 128 ids, got 129'). Red on base: 129 ids are accepted and Scheduler._finish_reason scans all of them per token.",
+    "T3_boundary_kept": "Exactly 4 sequences and exactly 128 ids are accepted with values unchanged, which kills an off-by-one (>=) cap and a cap that silently truncates instead of refusing. Verified by the '>=' mutant: test_stop_cap_boundary_is_kept is the only test that goes red (1 failed, 4 passed).",
+    "T4_cap_after_the_empty_filter": "SamplingParams(stop=['']*50 + ['ab']).stop == ['ab'], i.e. blank entries were already dropped before the cap and stay free; a list of 10 blanks plus 5 real sequences is still refused. Verified by the cap-before-filter mutant: test_stop_cap_counts_sequences_after_the_empty_filter is the only test that goes red (1 failed, 4 passed).",
+    "T5_defaults_untouched": "SamplingParams(), (stop=None), (stop=[]), (stop_token_ids=[]) all yield stop == [] and stop_token_ids == [], so the shipped path is unchanged.",
+    "T6_http_400_on_both_endpoints": "5 stops and 129 ids each return 400 with error.type == 'invalid_request_error' and 'at most' in the message on BOTH /v1/completions and /v1/chat/completions, through the pre-existing ValueError handler at api_server.py:675-677 rather than a 500 from inside the engine. Red on base: the same body returns 200 (1 failed, 1 passed when the two new api tests run against the base file).",
+    "T7_back_compat_e2e": "Four stop sequences still complete: finish_reason == 'stop' and the matched stop string is absent from the text, the documented OpenAI limit. This test passes on base too, by design -- it is the guard against over-tightening.",
+    "regression": "Full suite on the patched tree: 980 passed, 0 failed, 33.67 s (benchmarks/results/gates/161911/pytest.log), up from 973 at 160658 with 6 new tests plus the 1 drifted test repaired; 979 passed / 1 failed before that repair, and that failure (tests/test_check_evidence_ledger.py::test_the_identity_line_reports_the_real_archive) is reproduced on a clean 59f16db worktree, so it was pre-existing and is not caused by this change."
+  },
+  "test_suite": {
+    "command": "python -m pytest tests/ -q",
+    "passed": 980,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0,
+    "base_passed": 973,
+    "new_tests": 6,
+    "red_before": "tests/test_sampling_params_stop_cap.py does not even collect against the base file (ImportError on the two constants) and tests/test_api_server.py::test_stop_cap_is_enforced_on_both_endpoints FAILS (the 5-stop / 129-id bodies return 200), 1 failed 1 passed in 0.78 s; the back-compat test passes on both sides by design.",
+    "mutants_killed": "'>=' off-by-one cap -> test_stop_cap_boundary_is_kept red only; cap hoisted above the empty-string filter -> test_stop_cap_counts_sequences_after_the_empty_filter red only; cap deleted (base) -> both the unit module and the HTTP test red. Six mutant classes named in the proposal (cap=None, stop-only cap, another number, cap in protocol.py only, cap before the filter) are each killed by a named test.",
+    "drift_repaired": "tests/test_check_evidence_ledger.py::test_the_identity_line_reports_the_real_archive pinned the A14 coverage count to the literal 103 while the count is derived from the live archive; it was already red at 59f16db (104 cited rows). Asserting the shape (count > 1, 0 mismatches) instead of the number restores it without weakening the arm. Test-only, recorded as pre-existing, and not counted as this round's variable."
+  },
+  "flake_note": "No failure attributable to the change: the full suite ran green three times on the patched tree (980 passed, 32.87 s / 33.51 s / 33.67 s), the new unit file ran twice (5 passed, 0.05 s and 0.08 s), and tests/test_check_evidence_ledger.py ran twice after the drift repair (44 passed, 5.55 s). The single pre-existing failure was reproduced independently on a clean detached 59f16db worktree before being repaired, so it is not load- or ordering-dependent. No gate measurement exists this cycle, so no A/A band applies.",
+  "main_touched": false,
+  "changed_files": [
+    "mini_vllm/sampling_params.py",
+    "tests/test_sampling_params_stop_cap.py",
+    "tests/test_api_server.py",
+    "tests/test_check_evidence_ledger.py",
+    "benchmarks/results/gates/161911/no_gate.json",
+    "benchmarks/results/gates/161911/pytest.json",
+    "benchmarks/results/gates/161911/pytest.log"
+  ],
+  "proposals": [
+    {
+      "proposal_id": "api-server-161911",
+      "agent": "api-server",
+      "rank": 1,
+      "decision": "approved",
+      "summary": "Cap stop/stop_token_ids at 4 sequences / 128 ids in SamplingParams.__post_init__",
+      "expected_effect": "1.000000 by construction (gate-inert); the 8.527 ms/token + 85.3 ms/step + ~268 ms/token attack surface becomes a one-time 400."
+    },
+    {
+      "proposal_id": "runtime-threads-161911",
+      "agent": "runtime-threads",
+      "rank": 2,
+      "decision": "deferred",
+      "summary": "Bind each accepted row's merge to its frozen baseline_sha/baseline_ref in the release verifier",
+      "expected_effect": "~1.000; one class of false claim in an append-only artifact becomes a named non-zero exit."
+    },
+    {
+      "proposal_id": "gemm-linear-161911",
+      "agent": "gemm-linear",
+      "rank": 3,
+      "decision": "rejected-tiebreak",
+      "summary": "Bound prompt token ids at LLMEngine.add_request",
+      "expected_effect": "0.99990 (strict cost); buys liveness against a permanently wedged engine, but only on the in-process Python door."
+    },
+    {
+      "proposal_id": "verification-161911",
+      "agent": "verification",
+      "rank": 4,
+      "decision": "deferred",
+      "summary": "A15: re-derive an accepted row's summary scalars and ratios from its own sample vectors",
+      "expected_effect": "0.000% (no timed path); closes a co-tampered row+manifest+metrics.csv+index.json blind spot."
+    },
+    {
+      "proposal_id": "memory-capacity-161911",
+      "agent": "memory-capacity",
+      "rank": 5,
+      "decision": "deferred",
+      "summary": "Close the memory-capacity item permanently; convert block_manager bare asserts to raises",
+      "expected_effect": "1.0000; the -O hole is real (silent second allocate, block_table [0]->[0,1]) but needs a non-standard interpreter flag."
+    },
+    {
+      "proposal_id": "decode-sampling-161911",
+      "agent": "decode-sampling",
+      "rank": 6,
+      "decision": "deferred",
+      "summary": "Pin the gate's denominator-defining instrument with a derived contract hash + 132037 replay",
+      "expected_effect": "1.000000 exactly; bench_gate.py is a frozen surface so it needs release sign-off."
+    },
+    {
+      "proposal_id": "prefill-sched-161911",
+      "agent": "prefill-sched",
+      "rank": 7,
+      "decision": "deferred",
+      "summary": "Test-only pin of the one-unsplit-step prefill shape and the O(batch) decode host bill",
+      "expected_effect": "1.00006416 absolute ceiling if every case's host bill were deleted -- still short of 1.092727."
+    },
+    {
+      "proposal_id": "attn-kv-161911",
+      "agent": "attn-kv",
+      "rank": 8,
+      "decision": "deferred",
+      "summary": "Test-only pin of prefill slot_mapping at a mid-block chunk start (clean 1152-case scan)",
+      "expected_effect": "1.000000; no defect found, one coverage gap encoded."
+    }
+  ],
+  "deferred_findings": [
+    "runtime-threads-161911 (rank 2, queue head): the release verifier never reads git parentage. scripts/record_ledger.py:346 writes G6_merge as a literal False and nothing sets it True; scripts/check_release_state.py has a git helper (:53-55) but only runs ls-tree/rev-list/show and never rev-list --parents or merge-base --is-ancestor; version_snapshot.py:382 hardcodes baseline_ref 'prerelease' instead of copying the row's baseline.ref, and it has ALREADY drifted -- versions/v001/manifest.json says 'prerelease' while benchmarks/ledger/20261130-004831.json says 'prerelease~1', a false claim frozen in an immutable bundle that A13's manifest arm never compares. I verified the 8 accepted rows before approving anything: 172002's adder e954c2bd has p1 4e133f45 (a 2-parent merge whose p1 471c913f == 172002's baseline and p2 28873c66 == its candidate), but 044012's adder ff52e0d1 has a single parent e0917978 which IS its candidate, so 'p2 == candidate.sha' is NOT a valid rule; only 'p1 == baseline.sha plus candidate ancestry' is. Needs one measurement pass over the archive before it is coded.",
+    "gemm-linear-161911 (rank 3): LLMEngine.add_request (llm_engine.py:72-84) checks only prompt LENGTH and hands raw ids to Sequence at :82; F.embedding raises IndexError inside step()'s forward, after the scheduler moved the sequence to running, so the all-or-nothing rollback (:164-177) cannot clean it up. Measured on tests/tiny_model.py: generate([[10**6]]) raises with waiting=0 running=1 is_finished()=False, and the NEXT healthy generate(['w3 w4']) re-raises -- permanently wedged. HTTP is already closed (_first_invalid_token_id, api_server.py:81-88, :348-372) and no tokenizer output can exceed vocab_size (max added id 151668 < 151936), so the door is the in-process Python API only; that is the only reason it is rank 3 and not rank 1. 6-line fix, disjoint from this round's edit.",
+    "verification-161911 (rank 4): A11 (check_evidence.py:499-509,:610-620) re-medians each side's stored *_values into three case ratios and compares only their cube root against perf_index, then discards the ratio vector at :619; A13's _a13_triple (:851-853) reads only the scalars and even prefers the stored ratio_ttft_base_over_candidate. So the row carries two representations of one measurement, each arm reads one, and a co-tampered row+manifest+metrics.csv+index.json quadruple stays green. Measured: 105/105 case blocks today satisfy the missing invariant, which is why no arm states it. Reproduced in 1 s: decode_b8 candidate scalar 79.2357 -> 85.0 leaves perf_index untouched and check_evidence still exits 0 PASS.",
+    "memory-capacity-161911 (rank 5): recommends permanently CLOSING the platform.py:168/176 and model_runner.py:291 items with a CLOSED_DOORS row and reopen evidence -- on CPU the dense decode mirror is sized from a FIXED 300 MiB budget, over-allocation is necessarily loud (index_copy_ raises on out-of-range including negatives; the plan abandons the step when end > stride before any write), and the gate pins num_kvcache_blocks=256 so auto-sizing never runs. Its new finding: block_manager.py:80,:88,:116 enforce accounting with bare asserts that python -O deletes -- verified that the same double-allocate snippet under -O exits 0 and silently appends a second block (block_table [0]->[0,1], free 7->6), i.e. two sequences on one physical block with no error.",
+    "decode-sampling-161911 (rank 6): bench_gate.py:237/:241/:245 hardcode max_tokens 16/16/1, :152 hardcodes temperature=0.0/ignore_eos=True, :217-230 hardcodes the engine shape and :349-360 transcribes those values as independent literals; scripts/run_gate.py:541 hashes only run_gate.py, so the harness that times BOTH arms is unhashed. The definition has already moved once inside a 'bench:' commit (b2533b0). Its own per-round-paired estimator is correctly deferred as a measurement-definition change that cannot be frozen from n=4 archived runs.",
+    "prefill-sched-161911 (rank 7): the chunked-prefill split branch (scheduler.py:90-91) is still dead at this base and the timed prefill_512 window is exactly ONE engine.step(); its whole host bill is 15.9 us of 1326.672430 ms (1.00000399) and b8 decode bookkeeping is 13.2 us/step (0.0133%), so the lane is closed by arithmetic. It also caught a registry gap I confirmed: docs/CLOSED_DOORS.md at 59f16db has rows 1-14 only -- there is no #16 -- so chunked prefill was never tabulated, only argued. (It is cited as #16 in my own brief; the brief is wrong, the table is right.)",
+    "attn-kv-161911 (rank 8): an adversarial slot-mapping/prefix-refcount/block-reuse scan over 1152 cases, 27773 steps, 686 preemptions and 587 same-step free->reuse events found ZERO violations and 7/7 mutants were killed, so nothing is reported as a defect; the pin it proposes (tests/test_prefill_slot_mid_block.py, proven non-vacuous against the ':492 slot_start += start % block_size' mutant) is a coverage item. One non-defect confirmed 10 times: a content-identical twin block reallocated through block_manager.py:81-82 deletes a still-live shared block's registry entry, losing only a future sharing opportunity."
+  ],
+  "reason": "Nothing in this round can pay the bar, so no gate was run and nothing was merged as an improvement: docs/SCHEDULED_CYCLE_PROMPT.md:8 fails a run that invokes run_gate.py inside a no-gate round, all 8 proposals self-price at <=1.0000, and the arithmetic is not close -- perf_index >= 1.03 needs a product > 1.092727, a single-case change needs -8.48%, the A/A null band is 0.9694504025481641-1.0290213670611388, and 0 of the 115 artifacted rows have ever cleared 1.03 (best regime-scoped 1.01382). The TL therefore spent the round on the queue head of the robustness list -- an unbounded, remotely reachable per-token amplification -- and records an honest 1.0 rather than a measured-but-unpayable run.",
+  "notes": "Applied exactly as approved: two module constants beside _MAX_TOP_K (sampling_params.py) and two len() checks after the existing empty-string filter, ValueError raised from __post_init__ so the HTTP layer's pre-existing handler shapes the 400 on both endpoints. Chosen over rank 2 and rank 3 on reachability only (unauthenticated remote client vs an in-process caller); rank 2 stays queue head and rank 3 is a disjoint 6-line edit that can land in the same cycle as this one. Deliberately NOT done, and why: the deferred set-based rewrites of scheduler.py:154 / model_runner.py:624 are redundant at N<=128 (1.253 us membership, 2.414 us set rebuild) so bounding is the right variable, not an O(1) probe; and there is no O(1) probe for stop STRINGS in any case (earliest-of-N substring matching inside the holdback window needs a multi-pattern automaton). Correction carried into the record: scheduler.py:154 IS reached at min_tokens=0 -- the test at :152-153 only returns None when num_completion_tokens < min_tokens -- it merely costs O(1) at N=0; only model_runner.py:621-622 short-circuits. Two housekeeping notes: docs/brief_161911.md was moved out of the working tree to dsh_output/cycle-161911/ (briefs are not tracked in this repo; a copy is kept in .orchestrator/reports/), and the pre-existing red test pinned to a live archive count was repaired as a separate test-only commit so the merge lands green. prerelease stays at 59f16db for every measurement in this record; main was never touched.",
+  "recorded_at": "2026-05-01T16:41:00"
+}

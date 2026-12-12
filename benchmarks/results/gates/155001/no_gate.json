@@ -1,0 +1,48 @@
+{
+ "cycle": "155001",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-155001-agent1",
+ "base_sha": "5c899ef",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a row's published sample count must be the number of samples it keeps",
+ "one_variable": "whether the pass count each row publishes in samples -- the number every consumer reads as how many draws back the row's median, and the number the gate's own --min-samples floor was set against -- is the number of primary_tok_s_values it actually keeps; 88 rows, 528 vectors, 528 counts compared, 0 drift; 9 tests covering a count of three and of eight, a count the vector does not support, a side without a vector, a vector without a count, an empty vector flagged rather than skipped, a one-sample vector, a row without metrics and two rows counted once each, no measurement",
+ "reason": "whether the pass count each row publishes in samples -- the number every consumer reads as how many draws back the row's median, and the number the gate's own --min-samples floor was set against -- is the number of primary_tok_s_values it actually keeps; 88 rows, 528 vectors, 528 counts compared, 0 drift; 9 tests covering a count of three and of eight, a count the vector does not support, a side without a vector, a vector without a count, an empty vector flagged rather than skipped, a one-sample vector, a row without metrics and two rows counted once each, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "155001-sample-count"
+  ],
+  "approved": "155001-sample-count",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/155001/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_sample_count.py",
+  "benchmarks/results/gates/155001/proposals_decision.json",
+  "benchmarks/results/gates/155001/pytest.json",
+  "benchmarks/results/gates/155001/no_gate.json",
+  ".orchestrator/proposals/155001/",
+  "benchmarks/ledger/155001.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/155001/pytest.json",
+  "baseline": 1851,
+  "passed": 1860,
+  "failed": 0,
+  "delta": 9,
+  "raw": "1860 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-155001-agent1 with the sample-count arm in place (1860 = 1851 baseline, which already carries A77 and A78, + 9 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: all 528 published sample counts equal the number of samples stored beside them, 0 drift across 88 rows."
+}

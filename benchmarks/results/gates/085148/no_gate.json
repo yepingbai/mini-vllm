@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "085148",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-085148-agent1",
+  "base_sha": "7541ed4691799521889e211cfb73a51953d4f7b5",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:incremental-detokenizer-stream-parity",
+  "tl_signoff": "SIGNED:085148",
+  "tl_approved": true,
+  "tl_proposal_id": "incremental-detokenizer-stream-parity",
+  "approved_proposal": "incremental-detokenizer-stream-parity",
+  "one_variable": "文档记录：增量反分词的文本级边界——流式拼回与一次性 decode 逐字节相等（含跨 token 的 4 字节字符），stop 字符串在 update 阶段冻结，min_tokens 未达成而提前结束时 finalize 的截断撤不回已发文本",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/085148/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/085148/no_gate.json",
+    "benchmarks/results/gates/085148/proposals.json",
+    "benchmarks/results/gates/085148/proposals_decision.json",
+    "benchmarks/results/gates/085148/timed_path_proof.json",
+    "benchmarks/results/gates/085148/pytest.json",
+    "benchmarks/ledger/085148.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/085148/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1038.29s (0:17:18)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.262",
+  "runbook_heading": "增量反分词在真实字节级 BPE 上逐字节等价：5/5 文本（含 CJK/emoji/混合）流式拼回与一次性 decode 相同、0 个 U+FFFD 泄漏；跨 token 的 4 字节字符（“𠀀” = 3 个 token，单体 decode 全是 U+FFFD）也能逐字节重建；stop 字符串在 update 阶段就冻结；唯一窄口是 min_tokens 未达成而提前结束时，finalize 的截断撤回不了已经发出去的文本",
+  "probe_dir": "/data/home/lucasbai/dsh_output/085148/detok",
+  "note": "release-safety record: no perf lane is open; runbook §7.262 added（增量反分词的文本级边界）。（1）流式拼回 vs 一次性 decode：5/5 文本相等（ASCII 44 字符、CJK 33、emoji 29、混合 27、多空格 35），0 个 U+FFFD 泄漏，_emit 的改写回退分支一次未触发；空 delta 只出现在还没凑出完整字符的 token 上。（2）跨 token 多字节：'𠀀' → [172,63219,222]（单体 decode 全是 U+FFFD）流式重建正确、0 个 U+FFFD；'🧋' 2 token、'󠄀' 4 token 同样；机制是 _commit 的 'not final and endswith(U+FFFD) 就返回' 与 _safe_prefix 的 rstrip 两道防线。（3）stop：'###'/'42###'/'\\n\\n' 三种流式文本恰为 stop 之前内容，finished_by_stop=True、final delta 空；stop '####' 时 'x####y' 只流出 'x'（holdback=max(len)-1=3）。（4）min_tokens：'ab##cd##efgh##ij' + min_tokens=6 切在第二个 ##（floor 语义是'从 floor 起找最早匹配'，不是过滤窗口内匹配）。（5）窄口：min_tokens=99 + 5 token + length 结束时，流式已发 'ab##cd##e'（含 ##），finalize 按 legacy 算出 'ab' 但 _emit 只能改短 emitted、撤不回已发送字符，于是 final delta 为 ''，客户端仍看到 stop 文本。（6）stop_token_ids 按 reason 门控：stop/None 裁掉 '###'、length 保留（同一 id 在长度结束时是普通内容）；三次流式 delta 都是 ['hello',' ','']（末尾 stop id 被 update 临时扣住，length 时由 finalize 补发）。（7）skip_special_tokens=False 时 '<|im_end|>' 作为文本流出（'done<|im_end|>'），True 时被吞；流式与一次性同口径。探针落 /data/home/lucasbai/dsh_output/085148/detok/{detok_probe.py,detok_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1038.29s (0:17:18), EXIT=0。"
+}

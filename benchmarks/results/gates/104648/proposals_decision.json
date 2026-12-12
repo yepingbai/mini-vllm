@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "104648",
+    "id": "checkpoint-loader-refusal-matrix-ledger",
+    "note": "文档记录：加载器对形状广播/int8/fp8/缺分片/重复键/绑定别名都会拒绝，但拒绝发生在第二阶段、不是原子的；fp16 checkpoint 载入后参数仍是 fp32"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

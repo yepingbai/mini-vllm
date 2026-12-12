@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "074004-env-pin",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "13a7e0c2",
+ "branch": "bench-dev-improved-074004-agent1",
+ "changed_files": [
+  "docs/FINDING_THREAD_REACHABILITY.md",
+  "benchmarks/ledger/074004.json",
+  "benchmarks/results/gates/074004/no_gate.json",
+  "benchmarks/results/gates/074004/proposals_decision.json",
+  "benchmarks/results/gates/074004/pytest.json",
+  ".orchestrator/proposals/074004/"
+ ],
+ "cycle": "074004",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: §13.5 item 3's env-override pin). FINDING_THREAD_REACHABILITY.md §13.5 item 3 cited `mini_vllm/platform.py:74-79` for `prefill_threads()` reading `MINI_VLLM_PREFILL_THREADS` first and raising on a non-integer. Today `:74-79` is measurement prose inside the function's docstring; the read is `:104`, the `int()` conversion `:105-108`, the raise `:109`. At `54cb5cf` the block did sit at `:74-79`, so the item now gives the current coordinates and says why they moved. No numbers changed, no ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径. 4489 tests green.",
+ "one_variable": "env-pin",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/074004/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. §13.5 of docs/FINDING_THREAD_REACHABILITY.md is the list of carry-over items that no longer hold, and item 3 backs its claim by pointing at `mini_vllm/platform.py:74-79`. In today's file `:62` opens `prefill_threads()`, `:63-99` is its docstring — `:74-79` is the 16-physical/32-logical measurement paragraph — and the env override is `:104` `os.environ.get(\"MINI_VLLM_PREFILL_THREADS\")`, `:105-108` `max(1, int(env))`, `:109` `raise ValueError` for a non-integer. `git show 54cb5cf:mini_vllm/platform.py` puts the same block at `:74-79`, so the citation was true when §13.5 was written and went stale when the docstring grew; the item is written in the present tense with no per-line commit qualifier. It now cites `:104-109` and records why the coordinates moved. Whether the override is wide-branch-only is a separate question and was not adjudicated this round. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/074004/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 13a7e0c2..HEAD lists docs/FINDING_THREAD_REACHABILITY.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

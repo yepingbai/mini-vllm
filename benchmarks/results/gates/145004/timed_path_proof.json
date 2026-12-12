@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "cycle": "145004",
+  "measured": false,
+  "measured_this_round": false,
+  "b8_tok_s": 78.76,
+  "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+  "timed_path_files": [
+    "benchmarks/bench_gate.py",
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/engine/async_engine.py",
+    "mini_vllm/layers/",
+    "mini_vllm/models/"
+  ],
+  "changed_files_this_cycle": [
+    "benchmarks/ledger/145004.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html",
+    "benchmarks/results/figs/perf_trend.svg",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/gates/145004/no_gate.json",
+    "benchmarks/results/gates/145004/proposals.json",
+    "benchmarks/results/gates/145004/proposals_decision.json",
+    "benchmarks/results/gates/145004/pytest.json",
+    "benchmarks/results/gates/145004/timed_path_proof.json",
+    "docs/CYCLE_RUNBOOK.md",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_no_gate_proof_intersection.py"
+  ],
+  "timed_path_intersection": [],
+  "timed_path_check": {
+    "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+    "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851 -> 134302 -> 145004",
+    "what_changed_is_not_on_the_timed_path": "本轮源码改动是 `scripts/check_evidence.py`（+4/−3）及其一个测试文件（+41）：离线证据扫描器，`git diff --name-only 79284603..HEAD | grep -c '^mini_vllm/'` = 0。这是连续第五次「mini_vllm/ 零改动」。**注意**：本轮改的正是 A243 自己所在的扫描器，所以误报必须实测——见 §7.318.E 的 442 与逐行 `cmp`。",
+    "intersection_is_computed_not_asserted": "本文件的 `timed_path_intersection` 是本轮实际算出来的空集（`changed_files_this_cycle` 与 `timed_path_files` 无交集），不是抄上一轮。A243 会打开本文件检查这个字段；而本轮修的正是它自己的旁路：**修之前**，把本行的 `perf_index` 从 1.0 改成 1.02 就能让这条检查走不到解引用（§7.318.D 的玩具仓）。",
+    "listing_is_author_written": "`timed_path_files` 仍由作者手写，仓库内无脚本定义/校验它（已知缺口，134302 的 w7 另指出这份清单漏了 `mini_vllm/engine/model_runner.py`，KV cache 就在那里建）。"
+  },
+  "accuracy": {
+    "expected": 12,
+    "passed": null,
+    "note": "本轮未跑 12 条 golden：变量是离线证据扫描器的一个检查臂，不在生成/计时路径上"
+  },
+  "why_no_gate": "本轮是 release-safety 的证据臂修复（A243 的 witness 解引用位置），没有构建可跑门禁的性能变量；16 条编号性能车道全部关闭，任何 perf_index 都不可能在本轮被真实测出，故记 1.0 并复用 v011 的 B8 中位数。"
+}

@@ -1,0 +1,53 @@
+{
+ "cycle": "213044",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-213044-agent1",
+ "base_sha": "29c87ef",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a gate artifact's cited ledger rows must exist",
+ "one_variable": "whether every ledger row a gate artifact names as the source of its B8 is still in the archive: 363 no_gate artifacts state a b8_basis, 191 of them name a six-digit row id (ledger/<id>.json or 'row <id>'), and the arm resolves each name against benchmarks/ledger/; A6 resolves the paths a row lists in changed_files/gate_artifact and A10 walks a row to its artifact, but the citation inside the artifact's own prose is a string no checker opened, so a row renamed or pruned after the fact leaves a B8 whose stated provenance cannot be read while the artifact still counts as evidence; 192 claims, 192 resolving, 0 missing; 8 tests; no measurement",
+ "reason": "whether every ledger row a gate artifact names as the source of its B8 is still in the archive: 363 no_gate artifacts state a b8_basis, 191 of them name a six-digit row id (ledger/<id>.json or 'row <id>'), and the arm resolves each name against benchmarks/ledger/; A6 resolves the paths a row lists in changed_files/gate_artifact and A10 walks a row to its artifact, but the citation inside the artifact's own prose is a string no checker opened, so a row renamed or pruned after the fact leaves a B8 whose stated provenance cannot be read while the artifact still counts as evidence; 192 claims, 192 resolving, 0 missing; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_basis_citations.py",
+  "benchmarks/results/gates/213044/proposals_decision.json",
+  "benchmarks/results/gates/213044/pytest.json",
+  "benchmarks/results/gates/213044/no_gate.json",
+  ".orchestrator/proposals/213044/",
+  "benchmarks/ledger/213044.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/213044/pytest.json",
+  "baseline": 2120,
+  "passed": 2128,
+  "failed": 0,
+  "delta": 8,
+  "raw": "2128 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-213044-agent1 with the basis-citations arm in place (2128 = 2120 baseline, which already carries A77-A112, + 8 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. The gate artifacts and the ledger were read, never written.",
+ "note": "release-safety lane: all 192 ledger rows the gate artifacts cite as the source of their B8 are present in the archive -- 192 claims, 192 resolving, 0 missing.",
+ "proposals": {
+  "filed": [
+   "213044-basis-citations"
+  ],
+  "approved": "213044-basis-citations",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "the number quoted beside a cited row in b8_basis vs that row's primary_tok_s: REFUSED -- measured, 21 of 363 bases quote a value a naive path read rejects because the prose sometimes quotes the median of the side's samples while naming primary_tok_s (e.g. 134408 quotes 80.36799, which is the median of 132037's baseline samples, while primary_tok_s is 80.26885 on the candidate side); the writer's convention has to be established before a numeric arm can call either side drift.",
+   "a b8_basis that says 'accepted vNNN level' and cites a row: REFUSED -- 146 such rows, 10 cite a rejected harness-only row, which is legitimate: the text means vNNN's accepted level as re-measured by that row, not that the cited row was accepted.",
+   "version bundle README / metrics.csv / versions index vs the manifest beside them (A13/A87), and the gate bar stamped by the generators (one imported GATE constant): REFUSED in 212002-r2 -- already bound.",
+   "ledger tl_approval vs proposal_id: 12 immutable legacy mismatches; REFUSED -- arming it adds twelve permanent advisories.",
+   "pytest.json new_tests credits vs the files defining them: 233 bad across 470 credits; owned by A57."
+  ],
+  "record": "benchmarks/results/gates/213044/proposals_decision.json"
+ }
+}

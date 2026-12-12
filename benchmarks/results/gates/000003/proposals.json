@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "896 份 no_gate 记录里有 199 个不同顶层键，16 个骨架键占 97.0% 的键槽",
+  "id": "gate-record-schema-surface",
+  "measured": "平均 23.03 键、中位 20、最少 10、最多 35；kind 896/896，reason 887，base_sha 884",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.173（骨架键与覆盖率）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "记录长度三分档，34 键模板到 235006 就断了，末尾六份是 20 到 23 键",
+  "id": "gate-record-schema-surface-w2",
+  "measured": "≤20 键 539 份、恰好 34 键 152 份、≥34 键 166 份；末六份 20/34/20/23/21/21",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.173（键数分布）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "88 个键只出现一次，新键是表达本轮差异的默认手段，note 与 notes 并存",
+  "id": "gate-record-schema-surface-w3",
+  "measured": "110 个键出现不超过 5 次、88 个只 1 次；note 544 份、notes 118 份",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.173（一次性键）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "decision 不是枚举，12 种写法里 11 种是散文，25 份读不出枚举值",
+  "id": "gate-record-schema-surface-w4",
+  "measured": "rejected 866、null 14、散文 11；schema_version 只在 184 份里，v2 下仍有 20 键与 34 键两种",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.173（decision 写法）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "reason 是 711 种文本，最长 5323 字符，只有 78 份共用同一句",
+  "id": "gate-record-schema-surface-w5",
+  "measured": "887 份中 711 个不同取值、695 份超过 200 字符；共用句是 release-safety record",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.173（reason 语料）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "机器可读的 failure_reasons 只写了 614 份、14 种取值，与 reason / note 三者无主从",
+  "id": "gate-record-schema-surface-w6",
+  "measured": "614 份全为数组、去重 14 种；绝大多数只有 no_perf_variable 一句",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.173（三个重叠字段）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "键面两头漂移且旧键从不退休，199 是 896 轮临时议题的并集",
+  "id": "gate-record-schema-surface-w7",
+  "measured": "首 100 平均 22.9、中 100 21.8、末 100 25.3；末 50 独有 6 键、首 400 独有 74 键",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.173（漂移与不退休）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "changed_files 从空数组到 15 个文件都在，字段语义没有下界",
+  "id": "gate-record-schema-surface-w8",
+  "measured": "11 份空数组（000002、101136、120335、234625、235159 等），32 份列 15 个文件",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.173（changed_files 取值面）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

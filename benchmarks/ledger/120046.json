@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "120046",
+  "created_at": "2026-12-05T12:02:14+0800",
+  "branch": "bench-dev-improved-120046-agent1",
+  "proposal_id": "120046-trace-fraction",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:120046-trace-fraction",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: a trace's utilisation figures must be fractions of the machine. A194 reads benchmarks/results/raw/*.jsonl and requires each summary's cpu_util and kv_usage_peak, when numeric, to lie inside the closed unit interval; a missing or null field is skipped. No threshold, no golden byte and no measurement path changed.",
+  "notes": "34 traces read, 66 fields compared, 0 outside the unit interval.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/120046/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

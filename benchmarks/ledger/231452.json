@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-231452-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T23:15:15+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/231452/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a line-number citation must resolve to the mechanism it is cited for). TEAM_PROTOCOL.md 157 read '门禁一次判死：run_gate.py:213-219 记 passed=false 并以退出码 1' and RELEASE_STANDARD.md 135 '单次违规即 passed=false 退出（run_gate.py:213-219）'. Reading scripts/run_gate.py: 205-213 is the tail of a marker check, 214-219 is 'marker.unlink() / except FileNotFoundError / return False', i.e. no CV logic at all. The CV enforcement is 370-386: the per-case/per-side loop reading primary_tok_s_cv and ttft_cv against sentinel_max_cv or max_cv. docs/ANALYSIS_CV_FALSE_REJECT.md:4 already cites 373-385 for the same rule, so the docs disagreed with each other. Both sentences now say 373-386 and describe the comparison; the RELEASE_STANDARD row also notes what 213-219 actually is so the next reader is not sent there again. Verified: --max-cv default 0.08 (line 118), --sentinel-max-cv default 0.20 (line 127), and the other line citations in these docs resolve to their constructs (:243-248 median, :501-511 arg forwarding, :596/:719 loadavg, :527 pass_windows, :317 median write-back). No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+  "perf_index": 1.0,
+  "proposal_id": "231452-cv-line-citation",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. TEAM_PROTOCOL.md:157 and RELEASE_STANDARD.md:135 both say the CV rule is enforced at scripts/run_gate.py:213-219, but that span is in-flight marker cleanup ending in marker.unlink(); the CV decision is the loop at 370-386, where limit = sentinel_max_cv if sentinel else max_cv and value > limit appends the '<case>.<side>.<key>=<v>><limit>' failure reason. The two sentences now cite 373-386 and name what the loop does, so a reader who follows them lands on the code that decides the outcome instead of on unrelated bookkeeping. A third doc, ANALYSIS_CV_FALSE_REJECT.md:4, already carried the correct span, so this also removes a disagreement between docs. Checked in the same pass: --max-cv still defaults to 0.08 and --sentinel-max-cv to 0.20, the no-auto-retry statement holds, and the remaining run_gate.py line citations in the docs each land on the construct they name. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "231452",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:214238-bucket-completeness",
+  "tl_signoff": "agent1 (TL)"
+}

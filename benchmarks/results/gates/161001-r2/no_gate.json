@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "161001-r2-readme-identity",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "5debfcb9",
+ "branch": "bench-dev-improved-161001-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_readme_identity.py",
+  "README.md",
+  "benchmarks/results/gates/161001-r2/no_gate.json",
+  "benchmarks/results/gates/161001-r2/proposals_decision.json",
+  "benchmarks/results/gates/161001-r2/pytest.json",
+  ".orchestrator/proposals/161001-r2/",
+  "benchmarks/ledger/161001-r2.json"
+ ],
+ "cycle": "161001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "a snapshot README names the proposal, the agent, the baseline ref and the minute the release was cut; nothing re-read those fields, so a page crediting another cycle's proposal reads like a correct one. 11 bundles read, 44 fields compared, 0 disagreement between the README and the bundle.",
+ "one_variable": "one variable: the identity a snapshot README prints must be the identity it was cut from. Besides its numbers, each versions/vNNN/README.md names the release it describes -- the proposal that was approved, the agent that filed it, the ref the baseline was taken from and the minute the release was cut. A215 re-derives the README's numbers (run, commit prefixes, perf_index, cumulative, accuracy, CV, case table) but these four fields were never re-read, so a page could credit another cycle's proposal, name an agent the row does not carry, or place the release in a minute the bundle was not written, and read exactly like a correct one. A218 re-derives each field from the bundle's own manifest.json -- proposal_id, agent as recorded (an empty agent is printed as the em dash the writer uses for it), baseline_ref and created_at -- and requires the README to print exactly that. Measured on 11 bundles / 44 fields with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, footer-contract-line and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "161001-r2-readme-identity",
+  "filed": [
+   "161001-r2-readme-identity"
+  ],
+  "record": "benchmarks/results/gates/161001-r2/proposals_decision.json"
+ },
+ "reason": "one variable: the identity a snapshot README prints must be the identity it was cut from. Besides its numbers, each versions/vNNN/README.md names the release it describes -- the proposal that was approved, the agent that filed it, the ref the baseline was taken from and the minute the release was cut. A215 re-derives the README's numbers (run, commit prefixes, perf_index, cumulative, accuracy, CV, case table) but these four fields were never re-read, so a page could credit another cycle's proposal, name an agent the row does not carry, or place the release in a minute the bundle was not written, and read exactly like a correct one. A218 re-derives each field from the bundle's own manifest.json -- proposal_id, agent as recorded (an empty agent is printed as the em dash the writer uses for it), baseline_ref and created_at -- and requires the README to print exactly that. Measured on 11 bundles / 44 fields with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, footer-contract-line and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/161001-r2/pytest.json",
+  "baseline": 3165,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A218 (the identity a snapshot README prints must be its manifest's); the rest of the archive is unchanged.",
+  "passed": 3177,
+  "raw": "3177 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_version_readme_identity.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

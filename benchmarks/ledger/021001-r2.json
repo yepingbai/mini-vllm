@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "021001-r2",
+  "created_at": "2026-12-08T02:11:48+0800",
+  "branch": "bench-dev-improved-021001-r2-agent1",
+  "proposal_id": "reason-has-two-hand-typed-copies",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:reason-has-two-hand-typed-copies",
+  "tl_signoff": "SIGNED:reason-has-two-hand-typed-copies",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: reason exists twice, as the ledger row's top-level field and as the same field in benchmarks/results/gates/<id>/{no_gate,comparison}.json, and both are hand typed. record_ledger.py never copies the artifact's prose into the row: it only takes --reason from the command line, which is why every invocation in this runbook wraps a python3 -c read of the artifact's reason in \"$(...)\", that shell substitution being the copy. the one place the script reads a reason at :129 reads comparison.failure_reasons, a list, not the prose. the two therefore drift: 833 rows expose both copies, 288 are byte-identical and 545 differ, 97 of the differences being an empty ledger string against an artifact that explains itself, and 373 being two non-empty prose strings that disagree, only 2 of which have one side containing the other, so 371 are two independent narratives. A4 at check_evidence.py:236-237 tests str(d.get('reason') or '').strip() and raises A4-reason, but it runs on gate-dir artifacts and only when era holds, is_modern(cyc) meaning a numeric dir name >= GEN2 of 180002 at :47, or a row carrying a cycle or test_suite key; no arm reads the ledger row's reason at all. 51 of those 97 empty-ledger rows have an id >= 180002 and are modern by definition, yet their artifacts carry a non-empty reason, so A4 stays silent: what is empty is the ledger copy and what the checker reads is the artifact copy. the extreme case is 96 rejected rows whose ledger reason is the empty string and whose failure_reasons is the empty list, so the ledger says nothing whatsoever about why they were rejected, 95 of them no_gate and 1 with kind null; the explanation survives only in the gate dir, for instance 235003 with an empty ledger string against a 370-character artifact reason. failure_reasons is non-empty in just 118 of 869 rows and carries structured entries, not prose, so it is not a substitute.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/021001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "输入边界的七条记录（max_model_len=16、block=4、0 哨兵 → 8 块、toy 引擎）：（1）prompt 闸门是 >= 不是 >：16 token 对 max_model_len=16 被 ValueError 拒绝（'prompt has 16 tokens, max_model_len is 16'），因为必须留至少一个生成槽位；（2）该文案把两个相等的数并排给出、不说'必须小于'或'要留一个槽位'，读起来像通过；同一 >= 与同一文案在 api_server.py:416-421 与 :569 各有一份，两种传输一致；（3）15 token 是允许的最长 prompt：要 5 个 token 只回 1 个（w50）、reason=length；（4）空 prompt 在 Sequence.__init__(sequence.py:34) 抛 'prompt must contain at least one token'，HTTP 层另有 length==0 的 400；（5）max_tokens 超预算是静默截断：scheduler.py:176 的 min(max_tokens, max_model_len-num_prompt_tokens) 让 prompt 10 + max_tokens 10 与 prompt 10 + max_tokens 6 返回逐字相同的 6 个 id/w100 w96 w5 w5 w5 w5、同样 reason=length，调用方无从区分；（6）SamplingParams 门口校验：max_tokens<1、temperature<0、top_p 不在 (0,1]、min_tokens 不在 [0,max_tokens] 均拒；top_k=0 静默归一成 -1（既有意图）、min_tokens=0 通过；（7）abort_request(987654)（不存在的 id）是静默 no-op；七条臂之后池账均为 0/0/8、preemptions 0、is_fatal None，下一条 clean 请求逐字为 'w102 w100 w96'。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "prompt/max_tokens 输入边界与 SamplingParams 门口校验（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "input-budget-boundary"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

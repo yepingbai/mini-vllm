@@ -1,0 +1,56 @@
+{
+ "schema_version": 1,
+ "cycle": "105523",
+ "measured": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "reused the last published B8 median (v011 candidate 78.7643590802359); no gate was run this round",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/105523.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/105523/no_gate.json",
+  "benchmarks/results/gates/105523/proposals.json",
+  "benchmarks/results/gates/105523/proposals_decision.json",
+  "benchmarks/results/gates/105523/pytest.json",
+  "benchmarks/results/gates/105523/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/record_ledger.py",
+  "tests/test_record_ledger_proposal_binding.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523",
+  "bench_gate_forbidden_module_occurrences": {
+   "http": 0,
+   "uvicorn": 0,
+   "fastapi": "n/a (not re-counted this round; bench_gate.py sha256 identical to 101251 where it was 0)",
+   "api_server": 0,
+   "socket": 0,
+   "starlette": 0
+  },
+  "what_changed_is_not_on_the_timed_path": "本轮唯一的源码改动是 scripts/record_ledger.py（+2/−1，构建期工具，不在 import 闭包内）。mini_vllm/ 下**零改动**——这比 101251 更强：上一轮的 mini_vllm/server/api_server.py 是「不可达但确实改了 mini_vllm/」，本轮连 mini_vllm/ 都没碰。`git diff --name-only ce59dc4c..HEAD` 对 mini_vllm/ 前缀 0 命中。",
+  "listing_is_author_written": "`timed_path_files` 由作者手写，仓库内没有任何脚本定义/校验它（`grep -rn timed_path_files scripts/*.py` → 0 命中，w8 的 new_defect#3 正是这条）。所以本清单的解释力仅限「作者声明的计时入口集合」，不是机器判决；A243 至今不解引用本文件（w5 的缺陷），这两条限制在本轮如实记下，不当成通过的门。"
+ },
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：变量是账本写入端的形状守卫，不在生成/计时路径上"
+ },
+ "why_no_gate": "本轮是 release-safety 的工具链异常形状修复（账本写入端的 `approved` 守卫），没有构建可跑门禁的性能变量；16 条编号性能车道全部关闭，任何 perf_index 都不可能在本轮被真实测出，故记 1.0 并复用 v011 的 B8 中位数。",
+ "measured_this_round": false
+}

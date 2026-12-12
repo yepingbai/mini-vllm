@@ -1,0 +1,92 @@
+{
+ "cycle": "235159",
+ "run_id": 235159,
+ "agent": "agent1",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "t0": "2026-12-02T23:51:59+08:00",
+ "branch": "bench-dev-improved-235159-agent1",
+ "base_sha": "5a8aa71627ac35124b6527e3f5122c05bc940d01",
+ "candidate_sha": "5a8aa71627ac35124b6527e3f5122c05bc940d01",
+ "approved_proposal": null,
+ "reason": "No construction: this round was briefed on one specific lead and that lead was refuted by measurement, so there was nothing left to build. The lead carried in from 234625 lane c was 'SDPA receives non-contiguous k/v.transpose(1,2) at attention.py:330-331; if CPU SDPA materialises copies that is ~0.9 GB/step and the only remaining perf item with real upside'. Three independent lanes killed it: lane a measured CPU SDPA copying nothing on the transposed views (non-contiguous 0.867 ms vs contiguous 0.652 ms = 1.31x penalty, no aten::copy_, and forcing the contiguous() fix costs 8.30 ms), and lane b confirmed the dispatch is aten::_scaled_dot_product_flash_attention_for_cpu where the transposed view is free (0.71 vs 0.69 ms) while a manual matmul rewrite is slower than SDPA (0.45-0.60 vs 0.365 ms). Lane c closed the gather: it is 1 read + 1 write over KV bytes (587 MB/step, 12.83 ms) which is 45.7 GB/s -- the measured read wall, not a fixable inefficiency. Two further lanes refuted their own assignments: lane d found the KV mirror is already at the gate's real b8 geometry (rows=8, stride 160, 8x144 = 264.2 MB under the shipped 300 MiB/160 defaults) and already measured closed at index 1.0278, and lane e found the recorded 5.33 ms KV-store block implies 0.344 GB/s = 406x below the peak floor, i.e. the block is ~8x instrument-inflated and the only bit-exact hoistable item left inside it (the per-layer slot_mapping int64 cast at attention.py:75) is worth <=0.105 ms/step = index 1.0008. Lane f quantified the gate's power and found the ceiling on all of this: a genuine +10-13% on decode_b8 is only +3.23-4.16% on perf_index, so the bar needs +12.8% to +17.5% decode_b8 for 90% acceptance, and --reps 2 / --rounds 6 do not help (median-of-6 sd only -18%). Lane g showed the layout change would be bit-exact but worthless perf-wise. Lane h re-dated the two 'closed door' items and found #12 (prefill non-GEMM, 107.7 ms) was measured BEFORE the 091641 prefetch/thread-widening that took TTFT from 1335.4 to 876.6 ms, so its geometry is stale and it is the one genuinely open arm -- but re-profiling it is a measurement task the remaining window could not fit, and no code was built on a guess. So: no code was changed, no gate was run, and no threshold, golden file or 评测口径 was touched.",
+ "timed_path_untouched": true,
+ "timed_path_proof": "No file was modified in this round: git diff --stat against base 5a8aa71 is empty on the cycle branch, and the only files written are the artifacts under benchmarks/results/gates/235159/ plus the ledger/registry outputs of the publish step. Nothing that bench_gate.py imports changed.",
+ "main_touched": false,
+ "changed_files": [],
+ "candidate_changed_files": [],
+ "proposals": {
+  "s235a": {
+   "lane": "KV layout / SDPA transpose",
+   "verdict": "ABSTAIN",
+   "finding": "The carried lead is refuted. CPU SDPA does NOT materialise the transposed K/V: non-contiguous views cost 0.867 ms vs 0.652 ms contiguous (1.31x) with no aten::copy_ in the profile, and forcing it with an explicit (kt.contiguous(), vt.contiguous()) costs 8.30 ms per call -- 12.7x worse than the penalty it removes. No bit-exact zero-cost alternative exists: any [B,H,L,D] build needs an extra ~33 MB pass per layer."
+  },
+  "s235b": {
+   "lane": "SDPA internals / dispatch",
+   "verdict": "ABSTAIN",
+   "finding": "Dispatch resolves to aten::_scaled_dot_product_flash_attention_for_cpu, where the transposed view is free (0.71 ms vs 0.69 ms contiguous, no copy kernel). Forcing the MATH backend costs 15.2 ms vs 1.12 ms contiguous (13.6x). A hand-written matmul is 0.45-0.60 ms against SDPA's 0.365 ms, i.e. slower. Leave the attention call alone; the 1.31x layout number from lane a is a view-vs-contiguous microbenchmark, not a recoverable cost."
+  },
+  "s235c": {
+   "lane": "paged gather / KV read traffic",
+   "verdict": "ABSTAIN",
+   "finding": "The gather is irreducible by layout work: it is 1 read + 1 write over the KV bytes actually used, 587 MB per decode step, measured 12.83 ms = 45.7 GB/s, which is this host's measured read wall. reshape/slice/transpose are all views already, and both torch.cat and exact-token (non-padded) gather variants measured worse."
+  },
+  "s235d": {
+   "lane": "KV mirror",
+   "verdict": "ABSTAIN",
+   "finding": "My premise was wrong. The shipped 300 MiB / max_len 160 defaults already serve the gate's real b8 shape: rows=8 passes the len(seqs)>mirror_seqs guard at model_runner.py:405, gate lengths are uniform so the ragged bail at :413-427 does not fire, and 8 x 144 tokens = 264.2 MB fits the budget. It is already measured closed at perf_index 1.0278 (paired 120.82 -> 110.72 ms). Nothing to re-open here."
+  },
+  "s235e": {
+   "lane": "KV store",
+   "verdict": "ABSTAIN",
+   "finding": "The archived 5.33 ms for the store block is instrument-inflated ~8x: it implies 0.344 GB/s, 406x below the peak floor, and re-running the identical 56 index_copy_ + 28 casts costs 0.657 ms/step. The only bit-exact hoistable item is the per-layer slot_mapping int64 cast at attention.py:75, worth <=0.105 ms/step = index 1.0008."
+  },
+  "s235f": {
+   "lane": "gate power",
+   "verdict": "ABSTAIN",
+   "finding": "The gate cannot see what is left to build. A genuine +10-13% decode_b8 (= removing 10-13 ms) is only +3.23-4.16% on perf_index, giving P(accept) ~= 0.55-0.73 under pooled noise or 0.61-0.91 under tight A/A noise; P>=0.9 needs +12.8% to +17.5% on decode_b8. --reps 2 or --rounds 6 are immaterial (median-of-6 sd only -18%). Median gate duration 230.6 s."
+  },
+  "s235g": {
+   "lane": "correctness / tests",
+   "verdict": "ABSTAIN",
+   "finding": "Verified the layout rewrite would be bit-exact (permute(0,2,1,3) has the same strides as transpose(1,2); torch.equal 8/8) but it buys no time, so it is not worth a gate. Listed the selectors any future attention-layout change must pass: tests/test_attention_kv.py, tests/test_kv_mirror.py::test_layer_mirror_is_bit_exact_and_falls_back, tests/test_attention_ragged_decode.py, tests/test_kv_mirror_mixed_length.py, tests/test_models.py, tests/test_engine_e2e.py (~10 s total). No code changed, so none were needed."
+  },
+  "s235h": {
+   "lane": "closed doors / prior probes",
+   "verdict": "ABSTAIN",
+   "finding": "Two 'closed' items were mis-dated, one is closed for a different reason. #12 (prefill non-GEMM, 107.7 ms per step) was measured BEFORE the 091641 thread-widening that took TTFT 1335.4 -> 876.6 ms, so its geometry is stale and it is the only genuinely open prefill arm (prefill_512 must reach >=1.0927 for 1.03 from prefill alone). #8 (b1 SDPA 0.53 ms / 33 MB) is an unmeasured projection and cannot be built on. #14's patch no longer applies and half its bundle already shipped as _step_memo."
+  }
+ },
+ "search_findings": {
+  "lead_refuted": "The only remaining perf lead with claimed upside (non-contiguous K/V transpose forcing a copy inside CPU SDPA) was measured three ways and does not exist: no copy, 1.31x view penalty, and the obvious fix is 12.7x worse than the penalty.",
+  "gather_at_wall": "Paged KV gather runs at 45.7 GB/s, which is this host's measured read wall for 587 MB/step; no layout or slicing change can beat a memory-bandwidth bound.",
+  "mirror_already_served": "The KV mirror is not under-tuned for the gate: rows=8 x 144 tokens = 264.2 MB under 300 MiB, uniform lengths, already measured at 1.0278.",
+  "gate_is_the_constraint": "Even the best surviving decode arm cannot move perf_index more than ~4%, while 90% acceptance needs +12.8..+17.5% decode_b8 -- so the bar, not the code, decides verdicts now.",
+  "one_open_arm_left": "Re-profiling the prefill non-GEMM block at the current 16-thread geometry is the only untested measurement with real upside; it is a profiling job, not a construction job, and this round's window was spent refuting the carried lead instead."
+ },
+ "rule7": {
+  "t0": "2026-12-02T23:51:59+08:00",
+  "deadline": "2026-12-02T23:57:59+08:00",
+  "construction_commit": null,
+  "outcome": "no construction was started, so no rule-7 overrun was possible; the round closed on evidence rather than on a timed build"
+ },
+ "test_suite": {
+  "passed": 1291,
+  "baseline": 1291,
+  "new_tests": [],
+  "raw": "1291 passed, 1 warning in 45.80s",
+  "note": "Suite run on the unmodified cycle branch base 5a8aa71; no test was added because no code changed."
+ },
+ "accuracy": {
+  "passed": false,
+  "exact": null,
+  "total": 12,
+  "note": "not run: there is no candidate to certify"
+ },
+ "gate": {
+  "ran": false,
+  "perf_index": 1.0,
+  "note": "not run: nothing to measure, and a solo gate run would have consumed ~4 minutes to report noise"
+ },
+ "perf_index": 1.0
+}

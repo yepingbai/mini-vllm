@@ -1,0 +1,116 @@
+{
+  "cycle": "035759",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-035759-agent1",
+  "base_sha": "40755f1",
+  "approved_proposal": "verification-035759",
+  "decision": "rejected",
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 79.2357,
+  "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+  "one_variable": "Evidence verdict binding: scripts/check_evidence.py B1 now also fires when a schema-era record makes a positive pass claim (`passed is True`) while `decision` is null, absent or unparseable, so `passed: true` can no longer travel without a verdict for B3/B4/B5 to bind to. One variable (`claims_pass = d.get('passed') is True`) and one widened era-gated condition; no numeric threshold, no gate semantics, no timed path and no mini_vllm/ edit.",
+  "changed_files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence.py",
+    "benchmarks/results/gates/035759/no_gate.json",
+    "benchmarks/results/gates/035759/pytest.json",
+    "benchmarks/ledger/035759.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "git diff --stat 40755f1 -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): the only production file touched is scripts/check_evidence.py, the read-only evidence validator, which runs on committed artifacts and never inside a timed loop",
+    "the change is one variable plus one widened condition at the single B1 site (scripts/check_evidence.py:153-158): `claims_pass = d.get('passed') is True` and `if era and (d.get('decision') is not None or claims_pass) and verdict is None:`. era, REQUIRED, A3/A4/A5/A7/E0-E3, B2/B3/B4/B5 and every numeric rule are byte-identical to 40755f1",
+    "the gate was not invoked on this cycle, so no timing was burned; perf_index is recorded 1.0 because nothing was measured"
+  ],
+  "reason": "This closes the residual that cycle 034350 named and deliberately left open. B1 used to fire only when `d.get('decision') is not None`, so a schema-era record (cycle/test_suite present, cycle id sorting below the GEN2 '180002' string) could carry decision=null together with passed=true and assert a successful outcome while carrying no parseable verdict -- and B3/B4/B5 are all keyed on verdict=='passed', so nothing bound to it. The checker still exited 0 with 0 errors and RESULT PASS, both with a finite perf_index and with perf_index=null. `passed: true` is itself a positive claim, so the era-gated B1 predicate now also fires on it. The no-false-refusal half is load-bearing and it holds: a record that makes no claim (decision=null + passed=false) stays exit 0 / 0 errors, decision='maybe'+passed=true was and is refused exactly once (no double-count), passed='yes' stays B2's business, and deleting `decision` outright goes from A3-only to A3+B1. Zero retro-fail is proven, not argued: the real-tree checker output is byte-identical before and after the patch (md5 3d72cc63b66e20b16ad28ef2b1e781c6 on the real repo root, 74 dirs scanned, 0 errors, 4 pre-existing warnings, RESULT PASS, diff empty). Threshold-free, fail-closed, no xfail, no golden, no gate semantics, no mini_vllm/ edit.",
+  "defect_provenance": [
+    "scripts/check_evidence.py B1-verdict was guarded by `d.get('decision') is not None`, so an explicit JSON null (or a deleted key, once A3 was satisfied another way) removed the record from B1's scope entirely",
+    "B3-perf-index / B4 / B5 all compute `verdict = 'passed' if decision parses to passed`, so with decision=null they are all skipped and `passed: true` was never cross-checked against them -- the pass assertion was structurally unbound",
+    "`passed: true` is a claim in its own right (B2 already type-checks it as a bool and the ledger/dashboard publish it), so treating it as claim-free when decision is null was an inconsistency internal to the file",
+    "measured with the UNPATCHED checker at 40755f1 on a copy of benchmarks/results/gates/034350/no_gate.json: decision=null+passed=true with perf_index=1.0 exit 0 / 0 errors, and the same with perf_index=null exit 0 / 0 errors -- two silent passes",
+    "cycle 034350 recorded this exact residual in benchmarks/results/gates/034350/no_gate.json deferred_findings[0] ('decision=null with passed=true still passes B1/B3/B4/B5 ... Closing it is a distinct predicate change') -- this cycle is that change"
+  ],
+  "correctness_evidence": {
+    "bite": "Six-mutant matrix re-run independently by the TL (not taken from the lane's report) inside a full repo copy at 40755f1 with the pre-patch checker placed at <tree>/scripts/check_evidence.py, so ROOT=dirname(HERE) resolves exactly as in the real tree: clean 034350-derived record -> exit 0 / 0 errors on BOTH sides (no false refusal); M1 decision=null+passed=true (perf_index 1.0 kept) -> 0 errors before, 1 after (B1-verdict); M1b decision=null+passed=true+perf_index=null -> 0 before, 1 after (B1-verdict); M2 decision=null+passed=false (NO CLAIM) -> 0 before, 0 after (stays green, no false refusal); M3 decision='maybe'+passed=true -> 1 before, 1 after (already refused once, no double-count); M4 passed='yes' -> 1 before, 1 after (B2-passed-type, unaffected); M5 decision key deleted+passed=true -> 1 before (A3-required) -> 2 after (A3-required + B1-verdict).",
+    "before_after": "before (unpatched, real tree): RESULT PASS, md5 3d72cc63b66e20b16ad28ef2b1e781c6. after (patched, real tree): RESULT PASS, md5 3d72cc63b66e20b16ad28ef2b1e781c6, `diff` of the two captures empty -- zero retro-fail, byte-for-byte. Both sides run from the real repo root with the script at <tree>/scripts/check_evidence.py, so the ROOT=dirname(HERE) trap cannot fabricate A6-changed-file-missing errors.",
+    "positive_control": "the real tree is unaffected: 74 dirs scanned, 0 errors (0 baselined, 0 new), 4 pre-existing warnings (the legacy E1-pytest-int advisories on pre-schema dirs 115006/125347/130009/131730), RESULT PASS, exit 0, both before and after.",
+    "regression_matrix": [
+      "M1 decision=null + passed=true (perf_index 1.0) -> refused (B1-verdict)",
+      "M1b decision=null + passed=true + perf_index=null -> refused (B1-verdict)",
+      "M2 decision=null + passed=false -> exit 0, 0 errors (no false refusal)",
+      "M3 decision='maybe' + passed=true -> refused once (B1-verdict), unchanged",
+      "M4 passed='yes' -> refused (B2-passed-type), unchanged",
+      "M5 decision deleted + passed=true -> refused (A3-required + B1-verdict)",
+      "clean 034350-derived record (decision='rejected', passed=false) -> exit 0, 0 errors (no false refusal)"
+    ],
+    "negative_control": "the patched tests/test_check_evidence.py run against the UNPATCHED scripts/check_evidence.py (TL re-ran this in /tmp/tl-035759/repo with the pre-patch file restored in scripts/): 2 failed / 45 passed, and the two failures are exactly test_passed_true_without_a_parseable_decision_is_an_error and test_deleted_decision_with_passed_true_is_refused, while the two control tests added in the same block (no-claim stays green, pre-schema stays exempt) pass on both sides by design."
+  },
+  "test_suite": {
+    "command": "python -m pytest tests/ -q -p no:cacheprovider",
+    "result": "705 passed, 1 warning in 20.32s",
+    "baseline": 701,
+    "delta": 4
+  },
+  "proposals": [
+    {
+      "id": "verification-035759",
+      "lane": "verification",
+      "verdict": "approved",
+      "gist": "B1 second half: one variable (`claims_pass = d.get('passed') is True`) and one widened era-gated condition. decision=null+passed=true was SILENT before (exit 0, 0 errors, PASS with both perf_index=1.0 and perf_index=null) and is now refused (B1-verdict). No-false-refusal control holds: decision=null+passed=false stays green on both sides. 701 -> 705, tests/test_check_evidence.py 43 -> 47, zero retro-fail with byte-identical real-tree output (md5 3d72cc63...), negative control 2 failed / 45 passed. Threshold-free, fail-closed, no mini_vllm/ edit."
+    },
+    {
+      "id": "attn-kv-035759",
+      "lane": "attn-kv",
+      "verdict": "rejected",
+      "gist": "Banked tests/test_attention_kv_oracle.py re-verified at 40755f1 (701 -> 712 collected: 711 passed + 1 strict xfail, sha256 3b8813ff... unchanged). Both -1 doors are real holes -- deleting `if b >= 0` at attention.py:157 and `ids[0] < 0` at attention.py:176 each leave the shipped suite at 701 passed while the module fails 2 tests -- and the live _cache_view short-table spill was re-confirmed (130 rows against a 128-row materialisable capacity, silently reading unlisted block 7). But the slot-arithmetic probe found NO new hole: all four wrong-slot mutations are already killed (29/13/14 failed, and the stale-num_cached_tokens mutation by exactly one test). Hardening, not a hole fix; the _cache_view fix stays banked under G0/G5."
+    },
+    {
+      "id": "decode-sampling-035759",
+      "lane": "decode-sampling",
+      "verdict": "rejected",
+      "gist": "tests/test_seeded_sampling_stream.py extended 2 -> 7 tests plus the two banked modules: 701 -> 718 passed + 2 xfailed. DEFECT 1 is now honestly pinnable at a SCALE-FREE magnitude -- float(torch.nextafter(0,1)) = 1.4013e-45, so 1/penalty = 7.1e44 overflows fp32 for any |logit| > ~5e-7, which is why the earlier 1e-33 figure never fired at logits O(2); the assertion is only 'one token per row, in [0,vocab), never a RuntimeError'. W1/W2/W3 still kill every epsilon copy (1/1/2 failed), and the new normal tests bite a per-row penalty leak in both directions (W4 XPASS(strict), W5 2 failed). Not landed: both defects are in mini_vllm/ and need a G0/G5 ruling, and the two strict xfails share one function region so they must be dropped together."
+    },
+    {
+      "id": "memory-capacity-035759",
+      "lane": "memory-capacity",
+      "verdict": "rejected",
+      "gist": "Banked tests/test_cpu_kv_autosize.py re-verified on an IDLE box: 701 -> 710, 10/10 mutants killed (sha256 794490ca... unchanged). Closes its own guard-order census by measurement rather than by adding tests: swapping the two refusals leaves the SHIPPED suite at 701 passed green, and moving both refusals AFTER torch.empty also leaves it at 701 passed green, while the module kills both (1 failed / 3 failed) -- so both blind spots are already closed by one module and no new test was warranted. G0/G5 queue stays empty: BlockManager(0,...) kv_cache_usage ZeroDivisionError remains UNREACHABLE (ModelRunner allocates and refuses <=0 at llm_engine.py:56, before Scheduler at :57)."
+    },
+    {
+      "id": "prefill-sched-035759",
+      "lane": "prefill-sched",
+      "verdict": "rejected",
+      "gist": "The two banked modules applied verbatim, hash-verified (701 -> 706). Bites re-run: chain drop 3 failed module-only / 4 suite-wide, pre-loop branch forced to -1 -> 1 failed, preempt requeue append/insert(1)/insert(-1) -> 2 failed each. The open unaligned-`num_cached_tokens` probe is CLOSED BY PROOF, not by test: num_cached_tokens advances unaligned under chunked prefill, but hash_blocks is called immediately BEFORE the increment (scheduler.py:164 vs :165) and floors both ends, so hashed ranges tile [0, floor(c/bs)) contiguously and a block below start can never be unhashed. Empirically: 77 start>0 observations across two probe runs at block_size=4, 0 violations. No hole invented, no redundant pin added."
+    },
+    {
+      "id": "runtime-threads-035759",
+      "lane": "runtime-threads",
+      "verdict": "rejected",
+      "gist": "Deferred, measured. Staged a strict-xfail contract test (env_payload must carry affinity_mask / interop_threads / filtered OMP env) but the repo adds no file this cycle. Reproducibility hole re-confirmed from source and by a LOADED-box A/A: serve() returns at :305 before the payload is built at :339-370, so --serve/gate mode writes NO .run.json and the artifact keeps only config.threads plus provenance.cpu_count -- a COUNT, so {0..7} and {24..31} are byte-identical. OMP_PROC_BIND / OMP_PLACES / GOMP_CPU_AFFINITY are live on this libgomp-only, MKL-free build and recorded nowhere. A/A between two identical runs at loadavg 21-23: b1 out -8.98%, b8 out +17.41%, b8 decode +19.96%, prefill ttft -94.6%, with within-run cv up to 0.369 against the gate's max_cv=0.08. No runtime knob is a candidate: run_gate.py:316 hands the SAME --threads to both arms."
+    },
+    {
+      "id": "api-server-035759",
+      "lane": "api-server",
+      "verdict": "rejected",
+      "gist": "Staged tests/test_api_server_stream_engine_error_terminal.py (171 lines, 4 cases, 701 -> 705 collected: 703 passed + 2 xfailed). Contract: after a mid-stream engine error the SSE stream must not end with a bare `data: [DONE]` while no choices[].finish_reason was delivered. Fix-detection proven by mutation -- `continue` -> `return` in both error branches (completions :397-398/:440, chat :547-548/:582) turns both xfails into XPASS(strict) failures. Not landed: the fix lives in mini_vllm/server/ and needs a G0/G5 ruling; measured SSE serialisation is 7.05 us/chunk, so this lane's perf ceiling is 1.00."
+    },
+    {
+      "id": "gemm-linear-035759",
+      "lane": "gemm-linear",
+      "verdict": "rejected",
+      "gist": "Empty for the ninth consecutive cycle, and the DISPATCH BOUNDARY is now closed as well as the perf lane. All four boundary mutations are already killed by shipped tests: pivot `<=` -> `<` (7 failed, 694 passed), floor-derived panel count (6 failed, 695), floor + divisibility guard removed (7 failed, 694), dropped padding-row slice (3 failed, 698), wrong reassembly transpose (25 failed, 676). No module staged, correctly, rather than duplicating tests/test_linear_layout.py, test_linear_panel_dispatch_pin.py and test_linear_single_row_fallthrough.py. Perf status unchanged: the fp32 linear/LM-head byte floor of 2.384 GB/step caps this path at perf_index 1.0271 < 1.03, and only a precision/packing decision (G0/G5) reopens it."
+    }
+  ],
+  "deferred_findings": [
+    "verification-035759 (RESIDUAL CLOSED, was deferred_findings[0] of cycle 034350): the decision=null + passed=true pass->fail hole is now refused. Two further residuals are deliberately NOT closed and are recorded here: (a) B5-perf-index-not-finite still keys on verdict=='passed', so a decision=null+passed=true record is now refused by B1 but the diagnostic names the missing decision rather than the missing perf_index -- fail-closed either way, and widening B5 would be a second predicate change needing its own no-false-refusal proof; (b) B1 remains era-gated (era = modern or schema_era), so a genuinely pre-schema record carrying passed=true without a decision stays advisory by design -- the real tree has no such record in the era class and a test pins the exemption, but the exemption itself is a shape heuristic, not a version stamp.",
+    "runtime-threads-035759 (measurement-integrity finding, unchanged from 034350 and now re-measured): the gate artifact does not record the CPU affinity mask or any OpenMP placement variable. benchmarks/bench_gate.py collects omp/mkl env, torch.get_num_interop_threads() and the affinity count into a payload (bench_gate.py:352-354, :267), but scripts/run_gate.py always launches it with --serve (run_gate.py:316) and serve() RETURNS at bench_gate.py:305 before that payload is built (bench_gate.py:339-370), so no .run.json is ever written in gate mode and the per-side runtime facts are discarded. comparison.json records only config.threads (run_gate.py:420) and provenance.cpu_count (run_gate.py:545); cpu_count is 32 whether the process is pinned to 8 cores or free on all 32, and `OMP_PROC_BIND=spread taskset -c 0-7` changes throughput while leaving argv, gate_script_sha256, config and provenance identical. Staged contract test: /tmp/wr-035759/test_bench_gate_runtime_payload.py (strict xfail on env_payload carrying affinity_mask / interop_threads / filtered OMP env). Fail-closed shape proposed: record sorted(os.sched_getaffinity(0)), torch.get_num_threads(), torch.get_num_interop_threads() and the filtered OMP_/GOMP_/KMP_/MKL_/OPENBLAS_/NUMEXPR_ env, refuse when an unrecorded placement knob is present, and make the serve() path emit its payload -- this changes the gate artifact schema, so it needs its own review.",
+    "api-server-035759 (G0/G5 queue item, reachable by any client): a mid-stream engine exception is delivered as HTTP 200 + `data: {\"error\": ...}` + `data: [DONE]` (api_server.py:547-548 then :582 for chat, :397-398 then :440 for completions; the 200 is committed by StreamingResponse before any token). An OpenAI SDK stream parser raises nothing, sees no choices[].finish_reason, and the caller receives a truncated completion as if it succeeded. Trigger is ordinary: a fatal model-runner step sets _fatal and pushes the exception into every live request queue (async_engine.py:293-298). Now pinned by a strict xfail (/tmp/wapi-035759/staged/tests/test_api_server_stream_engine_error_terminal.py, 2 cases, XPASS(strict) under the `continue`->`return` mutation). Fix shape: track an error flag, emit the typed error frame, break before the trailing usage frame and [DONE]. Fix lives in mini_vllm/server/ -> not staged.",
+    "decode-sampling-035759 (G0/G5 queue items, both now pinned as strict xfails): DEFECT 1 -- a mixed [greedy, sampling] batch raises RuntimeError('invalid multinomial distribution (sum of probabilities <= 0)') at sampler.py:152 when a row's finite positive repetition penalty is small enough that |logit|/penalty overflows fp32; the pin uses the smallest positive fp32 (1.4013e-45) so the trigger is scale-free rather than the tuned 1e-45. DEFECT 2 -- _seeded_multinomial re-seeds a fresh torch.Generator per call (sampler.py:85-92), so a seeded row is a fixed point of the decode loop; pinned by the 64-draw non-degeneracy contract. Both live in mini_vllm/ and need a G0/G5 ruling; after either fix the corresponding strict xfail XPASSes and must be dropped in the same change.",
+    "attn-kv-035759 (G0/G5 queue item, +2-line fix banked): _cache_view trusts the length of the block table over its content, so a short cached table can be served from physical block cache[-1] -- _cache_view([3,4,5,6], 130) returns 130 rows against a 128-row materialisable capacity, reading an unlisted block (valid memory, no exception). The banked fix is 2 lines in mini_vllm/layers/attention.py and also requires updating tests/test_attention_kv.py::test_cache_view_contiguous_returns_view, which currently enshrines the 130-row spill. Pinned by the oracle module's strict xfail until the fix lands.",
+    "memory-capacity-035759 (protection is test-only, with three confirmed shipped-suite blind spots): the 8192-divisor mutation, the guard-order swap and the guards-after-torch.empty mutation ALL leave the shipped suite green at 701 passed, and are killed only in file scope by tests/test_cpu_kv_autosize.py. Do not drop or weaken that module believing the suite covers the CPU autosize branch. G0/G5 queue remains empty for this lane (the zero-block BlockManager path is unreachable).",
+    "governance consistency, still open from earlier cycles: docs/RELEASE_STANDARD.md:220 requires the recorded acceptance function to be the one that judged the run, while the gate records perf_index as a chain product (累计链乘, not end-to-end). Registered in docs/CLOSED_DOORS.md as a doc/code gap; closing it is a documentation/definition decision, not a single-variable code change.",
+    "Process observation recorded for the bank (affects measurement lanes generally): the 8-way P1 fan-out is itself the reason the perf lanes return empty -- eight agents each defaulting to 8 torch threads on 32 cores put the box at loadavg 3.6-30 during this cycle (loadavg 21-23 during the runtime-threads A/A), so the measured null band reached 9-22% on decode and 94.6% on prefill_512 against the gate's own max_cv=0.08. Same condition that produced the order-dependent sign flips behind gates 015004, 023005 and 025005."
+  ],
+  "main_touched": false
+}

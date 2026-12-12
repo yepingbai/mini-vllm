@@ -1,0 +1,7 @@
+{
+  "passed": 645,
+  "failed": 0,
+  "raw": "645 passed, 1 warning in 18.68s",
+  "baseline": 640,
+  "note": "full suite on branch bench-dev-improved-232819-agent1 after the evidence fail-closed guard; 5 new tests in tests/test_check_evidence.py (3 of them red on the pre-patch tree at 42ce4ec)"
+}

@@ -1,0 +1,9 @@
+{
+ "branch": "bench-dev-improved-214003-agent1",
+ "command": "python -m pytest -q",
+ "elapsed_s": 61.1,
+ "failed": 0,
+ "note": "full suite with the index-heat-body arm in place; 1550 baseline + 6 new A32 tests.",
+ "passed": 1556,
+ "summary": "1556 passed, 1 warning"
+}

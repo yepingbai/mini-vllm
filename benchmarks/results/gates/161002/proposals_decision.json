@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "161002",
+  "id": "marker-debt-census",
+  "note": "w1 独批：记号债普查（0 个 TODO/FIXME，缺口写成 3 NotImplementedError + 6 硬失败 + 15 assert）。"
+ },
+ "filed": [
+  "marker-debt-census",
+  "marker-debt-census-w2",
+  "marker-debt-census-w3",
+  "marker-debt-census-w4",
+  "marker-debt-census-w5",
+  "marker-debt-census-w6",
+  "marker-debt-census-w7",
+  "marker-debt-census-w8"
+ ],
+ "record": "benchmarks/results/gates/161002/proposals.json",
+ "refuted": [
+  "marker-debt-census-w2",
+  "marker-debt-census-w3",
+  "marker-debt-census-w4",
+  "marker-debt-census-w5",
+  "marker-debt-census-w6",
+  "marker-debt-census-w7",
+  "marker-debt-census-w8"
+ ]
+}

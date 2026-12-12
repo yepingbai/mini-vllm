@@ -1,0 +1,79 @@
+{
+ "approved_proposal": "profile-attribution",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.34,
+ "base_sha": "31c172e",
+ "branch": "bench-dev-improved-151003-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_STEP_PROFILE_2026.md",
+  "benchmarks/results/gates/151003/step_attribution.py",
+  "benchmarks/results/gates/151003/step_attribution.json",
+  "benchmarks/results/gates/151003/proposals_decision.json",
+  "benchmarks/results/gates/151003/pytest.json",
+  "benchmarks/results/gates/151003/no_gate.json",
+  ".orchestrator/proposals/151003/",
+  "benchmarks/ledger/151003.json",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html"
+ ],
+ "cycle": "151003",
+ "decision": "rejected",
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Read-only wrt the engine and the gate: archive arithmetic over the 135001-r2 step profile, plus eight read-only specialist proposals. No threshold, no run_gate.py, no golden case and no measurement rule changed; run_gate never started. Timebox: the finding only became actionable when the eighth lane returned at 15:13, and the approved round was a docs/ correction, so the construction commit lands about a minute past the T+6min mark (15:16:03) rather than inside it -- recorded as a small overrun, not a clean run. Two construction candidates that arrived with complete specs (r150001 publish guard, 150001-tests logits pin) were carried rather than rushed; their reviews are in proposals_decision.json so the next cycle can build them mechanically. main untouched; branch kept.",
+ "one_variable": "which operator the 135001-r2 step profile attributes to the decode step -- is `aten::mm` 49.5% the b8 body linears (the v1 reading, and the reason every lane believed decode was at the memory roofline) or a single 1024-row prefill forward that the profiled window contained (the v2 reading) -- decided by op call counts, not by measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "151003-profile-attribution",
+  "approved_round": "documentation-truth",
+  "filed": [
+   "151003-attn",
+   "151003-docs",
+   "151003-mem",
+   "151003-meth",
+   "151003-pin",
+   "151003-prof",
+   "151003-rel",
+   "151003-sched"
+  ],
+  "not_filed": [],
+  "record": "benchmarks/results/gates/151003/proposals_decision.json"
+ },
+ "reason": "The cycle's one decision is an attribution correction, not a speedup: the 135001-r2 profile window holds one prefill forward and 15 decode steps, and they separate exactly by op call count. `aten::mm` is 112 calls in both `decode_b8` and `prefill_512` (= 28 layers x 4 linears = exactly one forward) and its 1748 ms scales with prefill rows -- extrapolating prefill_512's per-row cost to the window's 1024 rows (8 seqs x 128 prompt tokens) predicts 1250 ms, while a 64-row prefill would predict 78 ms. Decode cannot emit `aten::mm` at all, because linear.py:81 routes rows <= 8 to torch.bmm: 1696 bmm calls = 1 prefill head + 15 x 113, and 644 SDPA = 8 x 28 + 15 x 28, both closing on the same 15 steps. So the 49.5% `mm` share is prefill, the decode step is bmm-dominated (70.6%) + SDPA (13.0%) = 83.7% GEMM+attention, and the v1 claim that decode linear sits at the 70.3 GB/s read wall is unsupported: 54.35 ms for 2.3839 GB is 43.9 GB/s, i.e. ~0.62x the wall (142609 measured 31.8-33.1 GB/s = 0.47-0.50x), so decode linear is ~2x away from the wall and is capped by M=8 sgemm kernel efficiency instead. No door reopens: #1/#5/#12/#16 rest on in-situ paired A/B runs (133419 n=28, 115006, 110009), not on this table, and 142609 already bounds the b8 linear prize at index <= 1.02-1.03. The 5-minute pre-scoped carry-overs (publish guard, logits pin) were reviewed to completion and carried, not rejected on merit. No engine, gate, threshold, golden case or proposal status changed; run_gate never started.",
+ "step_attribution": {
+  "script": "benchmarks/results/gates/151003/step_attribution.py",
+  "artifact": "benchmarks/results/gates/151003/step_attribution.json",
+  "doc": "docs/ANALYSIS_STEP_PROFILE_2026.md",
+  "call_counts": {
+   "decode_b8": {"aten::mm": 112, "aten::bmm": 1696, "sdpa": 644},
+   "prefill_512": {"aten::mm": 112, "aten::bmm": 1, "sdpa": 28}
+  },
+  "decomposition": {
+   "prefill_forwards": 1,
+   "decode_steps": 15,
+   "steps_independently_from_sdpa": 15,
+   "bmm_calls_per_step": 113,
+   "prefill_rows": 1024
+  },
+  "scale_check_ms": {"predicted_from_prefill_512": 1250.06, "measured": 1748.48, "predicted_for_64_rows": 78.13},
+  "decode_only_share": {"bmm": 0.706, "sdpa": 0.13, "gemm_plus_attention": 0.8361, "aten::mm": 0.0},
+  "verdict": "the 49.5% aten::mm is 100% prefill (0% of decode); decode linear is bmm at 70.6% of the step, and it runs at ~0.36-0.62x the read wall, not at it"
+ },
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/151003/pytest.json",
+  "baseline": 1295,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-151003-agent1 with the corrected doc, the verifier and the ledger row in place; no test file touched, no engine file changed.",
+  "passed": 1295,
+  "raw": "1295 passed, 1 warning"
+ },
+ "timed_path_proof": "git status --porcelain shows only docs/ANALYSIS_STEP_PROFILE_2026.md, benchmarks/results/gates/151003/, .orchestrator/proposals/151003/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/ or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

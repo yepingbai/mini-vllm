@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "212555",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-212555-agent1",
+  "base_sha": "25b42572c791f6254a0c14d83e5310246cddd4c3",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:requeue-unaccounted-multi-seq-edges",
+  "tl_signoff": "SIGNED:212555",
+  "tl_approved": true,
+  "tl_proposal_id": "requeue-unaccounted-multi-seq-edges",
+  "approved_proposal": "requeue-unaccounted-multi-seq-edges",
+  "one_variable": "文档记录：_requeue_unaccounted 只扫 running——逆序回队首、插队（旁观者可整轮 0 token）、幂等、不涨 preemptions、waiting 头陈旧计数、重算量 3/11 vs 11/11",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/212555/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/212555/no_gate.json",
+    "benchmarks/results/gates/212555/proposals.json",
+    "benchmarks/results/gates/212555/proposals_decision.json",
+    "benchmarks/results/gates/212555/timed_path_proof.json",
+    "benchmarks/results/gates/212555/pytest.json",
+    "benchmarks/ledger/212555.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/212555/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1043.19s (0:17:23)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.233",
+  "runbook_heading": "被丢弃的一步的修复 _requeue_unaccounted 只扫 running：多个被丢弃序列逆序回到队首并插队（预算紧时旁观者整轮 0 token）；num_cached_tokens 清零但哈希索引保留，重算 3/11（缓存开）vs 11/11（缓存关）；num_preemptions 不计数",
+  "probe_dir": "/data/home/lucasbai/dsh_output/212555/requeue",
+  "note": "release-safety record: no perf lane is open; runbook §7.233 added（_requeue_unaccounted 的多序列边界）。机制：_schedule（scheduler.py:67）先调 _requeue_unaccounted（:141-160）——把 running 里 num_scheduled_tokens != 0 的序列置 WAITING/is_prefill/计数归零/deallocate，再 waiting.appendleft。（1）逆序：a(2)/b(3) 同 pass admit 后丢弃 → waiting [] → [b,a]，下次 schedule() 也返回 [b,a]。（2）插队/饿死：预算 8、d(8) 丢弃后修复 → pass 只返回 [d]（scheduled=8），早已排队的 w(4) 该 pass scheduled=0、仍 WAITING；修复点总在 waiting[0]，反复失败时后面请求可无限饿死（代码推的，只观测了一个 pass）。（3）幂等：再调一次逐字段相同、waiting.count==1、free_blocks 5→8、block_table 清空、num_tokens/completion 不变。（4）num_preemptions 0→0（显式 preempt() 才 1）。（5）waiting 里的 chunked-prefill 头不被扫：12 token/预算 8 的 h 被丢弃后 scheduled 仍是 8（陈旧），下个 pass 用 num_tokens - num_cached_tokens 重算成同值、不重复 allocate（free 5→5），postprocess 后 cached=8/scheduled=0。（6）deallocate（block_manager.py:182-189）清零 num_cached_tokens 但保留 hash_to_block_id（2 块不变），重算量由 can_allocate 决定：前缀缓存开 → 命中 2 块(8 token)、recompute 3/11；关 → 0 块、recompute 11/11。（7）丢弃期间 is_finished() 为 False；abort 则清块 + finish_reason='abort'（终态语义见 §7.232）。探针落 /data/home/lucasbai/dsh_output/212555/requeue/{requeue_probe.py,requeue_probe.json}；纯 Scheduler+BlockManager 算术，无 forward、无引擎，本节不产生性能数字。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1043.19s (0:17:23), EXIT=0。"
+}

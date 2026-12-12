@@ -1,0 +1,77 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "nonperf-census-subject-forms",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "369f87c4",
+ "baseline": null,
+ "branch": "bench-dev-improved-214014-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/214014.json",
+  "benchmarks/results/gates/214014/no_gate.json",
+  "benchmarks/results/gates/214014/pytest.json",
+  "benchmarks/results/gates/214014/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "214014",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "prerelease carries two `release:` subject forms and the 075006 landed-source census only joins the first: benchmarks/results/gates/075006/nonperf_landing_inventory.py:28 is `re.match(r\"release: (\\S+)\", subj)`, so `release: land 135205 ...` is filed under the pseudo-run `land`, and :43 `by_run.get(run, [])` never fires for that row. Measured today: 1735 prerelease commits, 16 `release:` commits under 16 distinct run ids (13 normal + 3 `land`); the normal form joins 13 ledger rows, the `land` form joins none. Two of the three hidden rows did land source: 135205 (998f4424, mini_vllm/layers/sampler.py) and 140001 (06c636aa, mini_vllm/engine/model_runner.py) are therefore missing from docs/PROPOSAL_NON_PERF_LANDING.md §1, whose stock is 14 gate-less source landings rather than 12 and whose kind-absent rows are 5 (135205/140001/141216/142146/143001) rather than 2. Second trap: :39-41 skips every `kind: gate_comparison` row, so `summary.ledger_rows_scanned` is 783 of today's 843 ledger files. Nothing measured: release-engineering record, perf_index 1.0.",
+ "one_variable": "docs/CYCLE_RUNBOOK.md §7.14",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "nonperf-census-subject-forms",
+  "filed": [
+   "nonperf-census-subject-forms",
+   "nonperf-census-subject-forms-w2",
+   "nonperf-census-subject-forms-w3",
+   "nonperf-census-subject-forms-w4",
+   "nonperf-census-subject-forms-w5",
+   "nonperf-census-subject-forms-w6",
+   "nonperf-census-subject-forms-w7",
+   "nonperf-census-subject-forms-w8"
+  ],
+  "record": "benchmarks/results/gates/214014/proposals_decision.json"
+ },
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: prerelease carries two `release:` subject forms and the 075006 landed-source census only joins the first: benchmarks/results/gates/075006/nonperf_landing_inventory.py:28 is `re.match(r\"release: (\\S+)\", subj)`, so `release: land 135205 ...` is filed under the pseudo-run `land`, and :43 `by_run.get(run, [])` never fires for that row. Measured today: 1735 prerelease commits, 16 `release:` commits under 16 distinct run ids (13 normal + 3 `land`); the normal form joins 13 ledger rows, the `land` form joins none. Two of the three hidden rows did land source: 135205 (998f4424, mini_vllm/layers/sampler.py) and 140001 (06c636aa, mini_vllm/engine/model_runner.py) are therefore missing from docs/PROPOSAL_NON_PERF_LANDING.md §1, whose stock is 14 gate-less source landings rather than 12 and whose kind-absent rows are 5 (135205/140001/141216/142146/143001) rather than 2. Second trap: :39-41 skips every `kind: gate_comparison` row, so `summary.ledger_rows_scanned` is 783 of today's 843 ledger files. Nothing measured: release-engineering record, perf_index 1.0.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/214014/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 369f87c4..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:nonperf-census-subject-forms",
+ "tl_approved": true,
+ "tl_proposal_id": "nonperf-census-subject-forms",
+ "tl_signoff": "SIGNED:nonperf-census-subject-forms"
+}

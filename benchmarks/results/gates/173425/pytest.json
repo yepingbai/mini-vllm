@@ -1,0 +1,19 @@
+{
+ "command": "python -m pytest -q",
+ "passed": 995,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "summary": "995 passed, 1 warning in 34.44s",
+ "base_passed": 989,
+ "new_tests": 6,
+ "new_test_file": "tests/test_release_landing.py (6 collected)",
+ "red_before": "tests/test_release_landing.py against the base scripts/check_release_state.py (git show HEAD~1:...): 3 failed, 3 passed in 1.12 s -- T1 forged-sha, T2 published-but-unmerged and T5 nonexistent-sha all fail, T3 positive control / T4 abbreviated sha / T6 non-accepted scope pass. On the patched tree: 6 passed in 0.98 s.",
+ "mutants": {
+  "M1 always-green (_landing_problem returns '')": "killed by T1, T2, T5 -- 3 failed, 3 passed",
+  "M2 ancestry-only (ref-blob equality conjunct dropped)": "killed by T1 only -- 1 failed, 5 passed",
+  "M3 equality-only (merge-base --is-ancestor dropped)": "killed by T2 only -- 1 failed, 5 passed"
+ },
+ "flake_note": "Green twice on the patched tree (new file 6 passed 0.98 s; full suite 995 passed 34.44 s, exit 0). tests/test_release_state.py 19 passed 2.8 s. One pre-existing warning only (StarletteDeprecationWarning).",
+ "note": "No accuracy sweep and no gate were run: the change is confined to scripts/, which mini_vllm never imports, so it cannot move any timed window. Priced at exactly 1.0 by construction (see no_gate.json)."
+}

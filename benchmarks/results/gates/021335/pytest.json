@@ -1,0 +1,13 @@
+{
+ "passed": 1668,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1663,
+ "raw": "1668 passed, 1 warning in 66s",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_ledger_perf_index.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-021335-agent1: 1668 = 1663 baseline + 5 new tests for the ledger-perf-index arm."
+}

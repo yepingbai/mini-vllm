@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "072132",
+    "id": "chunked-prefill-budget",
+    "note": "文档记录：分块预填的步数、块长、线程宽度与总耗时账；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

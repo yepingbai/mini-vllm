@@ -1,0 +1,26 @@
+{
+ "schema_version": 1,
+ "cycle": "171344",
+ "passed": 4608,
+ "failed": 0,
+ "skipped": 0,
+ "raw": "4608 passed, 1 warning in 1116.15s (0:18:36)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/171344/pytest_full.log 2>&1  （不传 `--timeout`：该 pytest 不支持；也绝不接 `| tail`；日志尾部由 `tail` 事后单独读）",
+ "head": "0184f4d441d87b44160e0e91d75977783fd12e5c",
+ "run_head": "0184f4d441d87b44160e0e91d75977783fd12e5c",
+ "note": "实测（本轮唯一一遍全量）：`4608 passed, 1 warning in 1116.15s (0:18:36)`，末行 `EXIT=0`。跑在**干净的 B1 树**上（`0184f4d4`，`git status --porcelain` 0 行；`gates/171344/` 在跑之前**不存在**）。4608 = 上一轮基线 4602 + 本轮新增的 6 例（`tests/test_prelease_text_fidelity.py`）。耗时比上一轮 1107.28 s 长 0.8%，同期有只读 lane 在 /tmp 上跑自己的全量，非门禁路径改动所致。",
+ "flake": {
+  "runs_this_cycle": 1,
+  "result": "green",
+  "why_one_run": "本轮没有废跑：门禁目录在跑之前不存在，所以第一遍就是有效遍。",
+  "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_runs` 在 105523 的第一遍里红过一次，之后未复现；本轮没碰到。"
+ },
+ "published": {
+  "final_head": "330a742b099a4b1dc5bf586b40a341e9b9fda201",
+  "final_tree": "49a80d53f43929e32340f94586204593a020e0d4",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

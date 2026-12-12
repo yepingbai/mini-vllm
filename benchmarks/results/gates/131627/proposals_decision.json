@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "131627",
+  "id": "eos-branch-accounting",
+  "note": "文档记录：eos 与 stop_token_ids 是同一支判定（注入 scheduler.eos 与直接给 stop_token_ids 逐 token 相同）；ignore_eos 是唯一开关；eos 在自然生成下 11 prompt/192 token 0 命中；eos 有两份独立拷贝（scheduler.py:22 判停、model_runner.py:627 采样屏蔽），C 臂注入 + min_tokens=3 暴露之；special token 停止时 token_ids=[151667] 而 text 为空串；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

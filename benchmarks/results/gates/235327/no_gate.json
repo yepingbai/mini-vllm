@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "235327",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-235327-agent1",
+  "base_sha": "a05fa3a633b55a675f1e11b07398bce4ce3a5bce",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:stop-string-empty-whitespace-floor",
+  "tl_signoff": "SIGNED:235327",
+  "tl_approved": true,
+  "tl_proposal_id": "stop-string-empty-whitespace-floor",
+  "approved_proposal": "stop-string-empty-whitespace-floor",
+  "one_variable": "文档记录：stop 的空串被校验层丢弃、空白符是内容并占上限、字符切点与 token 边界不重合、min_tokens 的字符 floor 会静默跳过窗口内命中",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/235327/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/235327/no_gate.json",
+    "benchmarks/results/gates/235327/proposals.json",
+    "benchmarks/results/gates/235327/proposals_decision.json",
+    "benchmarks/results/gates/235327/timed_path_proof.json",
+    "benchmarks/results/gates/235327/pytest.json",
+    "benchmarks/ledger/235327.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/235327/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1028.25s (0:17:08)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.239",
+  "runbook_heading": "stop 字符串三层语义：空串在校验层被丢（不是命中 0 位置），空白符是内容并占 4 条上限，min_tokens 的字符 floor 会静默跳过窗口内命中，字符切点落在 token 中间时返回文本以 stop 串前缀结尾",
+  "probe_dir": "/data/home/lucasbai/dsh_output/235327/stopstr",
+  "note": "release-safety record: no perf lane is open; runbook §7.239 added（stop 字符串三层语义）。三道关：SamplingParams.__post_init__（sampling_params.py:148-210）类型校验 + 空串过滤 + 4 条上限；Detokenizer._first_stop（detokenizer.py:121-123）在累计文本里找最小命中位置，起点被 min_tokens 的字符 floor 顶住；LLMEngine.generate（llm_engine.py:224-231）把命中翻译成 scheduler.abort(seq) 但对客户端报 stop。（1）空串：stop=''、['']、['','ZZZ'] 都规格化成 stop==[]，端到端 58 字符/16 token/length，与 baseline 逐字段相同（采样层 filter :172-173 + _first_stop 的 `if s` 双保险）。（2）空白符：[' ','\\t','\\n'] 保留、max_stop_len=1、' ' 命中 idx=4 → 4 字符/2 token/stop；5 条空白报 'stop must contain at most 4 sequences, got 5'，而 5 条空串接受（上限在过滤之后检查）；4 条真实+2 空串接受，5 真实+1 空串报 got 5；tuple 输入被规格化成 list。（3）类型：stop=5 → 'stop must be a string or a list of strings, got int'；[b'w5']/[None] → 'stop entries must be strings, got bytes/NoneType'；stop_token_ids 的 [True]/[1.9]/['7'] → 'must be integers, got True (bool)/1.9 (float)/'7' (str)'。（4）切点：'w100 w96 '（跨 3 token）命中 idx=5 → text 5 字符 'w102 ' 但 4 条 token；' '→4/2；' w97'→54/16；'w'→text='' 且 1 条 token；重复条目与单条相同；[T[2:4],T[6:9],T[10:12],T[14:16]] → idx=2（min）、2 字符/1 token；'ZZZ'→58/16/length。（5）min_tokens floor：'02 ' 无 floor 命中 2（2 字符/2 token），min_tokens=5（floor 19）跳到 idx=43（43 字符/14 token）；'w102' 无 floor 命中 0（text 空/1 token），min_tokens=3（floor 13）跳到 idx=41，返回文本以 'w102' 开头、reason 仍 stop；'w9' min_tokens=2（floor 9）命中 10 → 10 字符/3 token。（6）43 字符串以 'w1' 结尾——第二次 'w102' 的前两个字符，证明字符切点落在 token 中间。（7）批：['w1' 带 stop='2 w', 'w2' 无 stop] → 前者 3 字符/2 token/stop、后者 16 token/length；之后 waiting 0/running 0/free 8/preemptions 0，健康请求 3 token/length。（8）异步：baseline 58 字符/16 token/usage 2/16/18；stop='2 w' → text 3、token_ids 2、stop、delta 拼接 3 == text、usage 2/2/4（completion 等于 token 数）；停止后 free 8/waiting 0/running 0/requests 3/is_fatal False/active 0；健康请求 length/7 字符。同一进程顺序重复 3 次逐字段一致；把 min_tokens 臂单独放干净进程跑得 13 token/42 字符，说明贪心在玩具模型上跨进程不保证逐 token 可复现。探针落 /data/home/lucasbai/dsh_output/235327/stopstr/{stopstr_probe.py,stopstr_probe.json}；不产生性能数字。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1028.25s (0:17:08), EXIT=0。"
+}

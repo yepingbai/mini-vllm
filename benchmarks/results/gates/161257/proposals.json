@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "停止串与 min_tokens 的交互（utils/detokenizer.py:83-123）：字符串 stop 不走「窗口内禁止停止」，而是把搜索起点抬到 decode(ids[:min_tokens]) 与上下文文本的公共前缀之后；贪心续写里 The capital of 出现在字符 8/38/70，min_tokens=0/2 → 5 token 停、3-8 → 12 token（窗内第一次出现被跳过、返回文本里保留它）、12/16 → 19 token、19/20 → 跑满 20 且 finish=length；保护窗是字符窗、判据是匹配起点（min_tokens=3 只保护 11 字符却吃掉字符 8 处的匹配；前缀 69 vs 起点 70 一字符之差决定 min16 能停、min19 不能）；对照 stop_token_ids：窗内被 prepare_bans 禁掉、第 3 位换成 15920、整段续写分叉，min8 时到 13 token 才停；另：手写 step() 循环绕过 generate() 的 detokenizer 判定，stop 串完全不生效",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "approved",
+  "id": "stop-string-min-tokens-floor"
+ },
+ {
+  "agent": "w2",
+  "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+  "measured": false,
+  "variable": "调度顺序",
+  "verdict": "refuted",
+  "id": "prefill-insertion-itl-b1"
+ },
+ {
+  "agent": "w3",
+  "claim": "改 memcpy 路径可让 prefill 每 token 从 2.3 ms 降到 1.8 ms",
+  "measured": false,
+  "variable": "内存拷贝",
+  "verdict": "refuted",
+  "id": "linear-bandwidth-ceiling-b3"
+ },
+ {
+  "agent": "w4",
+  "claim": "allocator trim 能把跨引擎 RSS 增量 2383.9 MB 压到 1000 MB 以内",
+  "measured": false,
+  "variable": "内存分配器",
+  "verdict": "refuted",
+  "id": "allocator-trim-rss-channel-b4"
+ },
+ {
+  "agent": "w5",
+  "claim": "把 top_k/top_p 合并进同一次 softmax 前筛选，temp=1 核采样吞吐提升 3%",
+  "measured": false,
+  "variable": "采样路径",
+  "verdict": "refuted",
+  "id": "sampler-topktopp-temb1-nucleus-b5"
+ },
+ {
+  "agent": "w6",
+  "claim": "perf_index 三例比值在 1.03 附近会翻转，改 pooling 方式能稳定判据",
+  "measured": false,
+  "variable": "估计器",
+  "verdict": "refuted",
+  "id": "estimator-flip-census-b6"
+ },
+ {
+  "agent": "w7",
+  "claim": "k7 _CONTEXT 单例跨引擎泄漏可用析构重置修掉且不改调度行为",
+  "measured": false,
+  "variable": "全局上下文",
+  "verdict": "refuted",
+  "id": "context-singleton-cross-engine-k7"
+ },
+ {
+  "agent": "w8",
+  "claim": "发布版本快照可从 v011 升到 v012 而无需新门禁数据",
+  "measured": false,
+  "variable": "发布元数据",
+  "verdict": "refuted",
+  "id": "release-version-snapshot-k8"
+ }
+]

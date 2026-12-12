@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "164002",
+  "created_at": "2026-12-05T16:44:22+0800",
+  "branch": "bench-dev-improved-164002-agent1",
+  "proposal_id": "164002-trend-figure",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:164002-trend-figure",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: the trend figure must plot the cycles its own ledger holds. benchmarks/results/figs/perf_trend.svg is the page a reader looks at when asking what the archive measured -- two polylines over cycle #, one for the accepted rows and one for everything that was refused, with the value axis drawn from gridlines and the cycle axis from three numbered ticks. A23 re-renders PERF_TREND.md from the ledger and A88 re-renders the report, but the figure itself was only ever byte-compared against a fresh render of itself, so a figure drawn from a stale or partial ledger, a point placed on the wrong cycle, or a value the row does not carry would pass as self-consistent. A221 reads both polylines and both axes, maps each accepted point back through the figure's own gridlines and cycle ticks, and requires the plotted value and cycle number to be the row's perf_index and its position in the created_at order, and the two point counts to be the accepted and refused rows that record a perf_index. Measured on 1 figure / 24 claims (2 point counts + 11 values + 11 cycles) with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over lane-count, summary-csv-row-identity, docs-flag-existence, gate-registry-reason, snapshot-cv-tile, branch-run-id, manifest-files-existence and fig-svg-label, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/164002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

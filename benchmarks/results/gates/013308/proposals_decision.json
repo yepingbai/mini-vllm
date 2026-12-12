@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "013308",
+    "id": "bs1-cross-request-share-preempt",
+    "note": "文档记录：bs=1 下跨请求共享只覆盖前 n-1 块且按引用计数活过抢占；重 prefill 的 cached=num_tokens-1，复用的是其它存活序列的前缀；成批 add 的请求在首次 prefill 前互相看不到哈希；受害者是队尾；空池保留哈希索引但 free==total"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

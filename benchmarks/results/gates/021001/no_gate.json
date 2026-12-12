@@ -1,0 +1,35 @@
+{
+  "cycle": "021001",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-021001-agent1",
+  "base_sha": "ccb9cb3",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+  "approved_proposal": "",
+  "one_variable": "construction timeout: no construction commit inside the T+6 window (acquired 02:10:01; the deadline passed at 02:16 while probing candidate invariants). Measured and refused, in order: (1) a row's proposal_id encoded as its run_id plus a slug -- measured, 386 of 541 rows use other naming ('' , 'revive_215701/a40026f', 'mem-001511'), so no form binds them; (2) proposals.not_filed in the gate artifact against the decision file's list -- measured, 96 of 110 pairs disagree because the artifact carries prose where the decision carries a lane list, so the two are not the same claim; (3) a version bundle's baseline_sha chaining to the previous version's candidate_sha -- measured, 0 of 10 chain (baseline_sha is the prerelease merge base at snapshot time, not the last candidate), so there is no chain to arm; (4) a manifest's accuracy string against its row's exact/total -- consistent, but only 11 claims and the version-provenance arm already binds a bundle to its row; (5) accuracy.json's git_branch/git_commit against the row -- the branch was landed as A137 in 015001 and the digest arm already pairs git_commit; (6) total against len(cases) and the per-case flags -- already owned by A67, which recounts total, exact and first_mismatch, so A136's surface overlaps it. No arm was left uncommitted; the archive is unchanged at 2328 tests.",
+  "reason": "construction timeout: no construction commit inside the T+6 window (acquired 02:10:01; the deadline passed at 02:16 while probing candidate invariants). Measured and refused, in order: (1) a row's proposal_id encoded as its run_id plus a slug -- measured, 386 of 541 rows use other naming ('' , 'revive_215701/a40026f', 'mem-001511'), so no form binds them; (2) proposals.not_filed in the gate artifact against the decision file's list -- measured, 96 of 110 pairs disagree because the artifact carries prose where the decision carries a lane list, so the two are not the same claim; (3) a version bundle's baseline_sha chaining to the previous version's candidate_sha -- measured, 0 of 10 chain (baseline_sha is the prerelease merge base at snapshot time, not the last candidate), so there is no chain to arm; (4) a manifest's accuracy string against its row's exact/total -- consistent, but only 11 claims and the version-provenance arm already binds a bundle to its row; (5) accuracy.json's git_branch/git_commit against the row -- the branch was landed as A137 in 015001 and the digest arm already pairs git_commit; (6) total against len(cases) and the per-case flags -- already owned by A67, which recounts total, exact and first_mismatch, so A136's surface overlaps it. No arm was left uncommitted; the archive is unchanged at 2328 tests.",
+  "changed_files": [
+    "benchmarks/results/gates/021001/proposals_decision.json",
+    "benchmarks/results/gates/021001/pytest.json",
+    "benchmarks/results/gates/021001/no_gate.json",
+    ".orchestrator/proposals/021001/",
+    "benchmarks/ledger/021001.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/021001/pytest.json",
+    "baseline": 2328,
+    "passed": 2328,
+    "failed": 0,
+    "delta": 0,
+    "raw": "2328 passed, 1 warning",
+    "note": "no construction this cycle; the suite on the branch is the archive's 2328 tests, unchanged."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The cycle wrote only benchmarks/results/gates/021001/, .orchestrator/proposals/021001/ and benchmarks/ledger/021001.json; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+  "note": "construction timeout: six candidate subjects measured this cycle, every one already owned, false or too thin to arm; the timebox ended before a seventh could be written. Archive unchanged at 2328 tests, 542 rows, 355 warnings. Recorded finding for the next lane: A67 already recounts total/len(cases), the per-case exact flags and first_mismatch, so the accuracy surface A136 reopened is narrower than its docstring claims."
+}

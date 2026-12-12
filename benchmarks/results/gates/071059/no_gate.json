@@ -1,0 +1,120 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "071059",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-071059-agent1",
+ "base_sha": "fe5b0421715833b735af32dacfca82e12373aaba",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一变量是 `stop_token_ids` 的取值域：该字段与采样 id 比较，采样器只在 `[0, vocab_size)` 内取 token，所以一个越界 id（负数或 ≥ vocab_size）永远不会命中——今天它被静默接受，请求跑满 `max_tokens` 并回 `finish_reason=\"length\"`，客户端以为自己的停止条件生效了。prompt 路径（`mini_vllm/server/api_server.py:495-513`）与 `/v1/detokenize`（`:472-484`）早就用同一个 `_model_vocab_size` 回 `400 invalid_request_error`；`stop` 是最后一个不一致的 token-id 字段。现在 `/v1/completions`（`:531`）与 `/v1/chat/completions`（`:685`）在 `_build_sampling_params` 之后、任何 engine 调用之前用 `_refuse_unreachable_stop_ids` 回 `400 stop token id <id> is outside the model vocabulary [0, <n>)`；未知词表（`_model_vocab_size` 返回 None）跳过检查而不是新增 500。改动是 `mini_vllm/server/api_server.py` 与一个新测试文件，都不在计时路径上；没有构建任何可测吞吐变量，本轮也没有测量任何时间。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:071059-lane5-stop-token-id-vocab-bound",
+ "tl_signoff": "SIGNED:071059",
+ "tl_approved": true,
+ "tl_proposal_id": "071059-lane5-stop-token-id-vocab-bound",
+ "approved_proposal": {
+  "id": "071059-lane5-stop-token-id-vocab-bound",
+  "lane": "lane5",
+  "title": "A stop_token_id the model cannot draw is accepted with 200 and silently never fires; bound it where prompt ids and /v1/detokenize are already bounded (off the timed path)",
+  "verdict": null
+ },
+ "one_variable": "`stop_token_ids` 的每一项必须落在采样器能抽到的区间 `[0, vocab_size)` 内，否则在调用引擎之前回 400：该字段是与采样 id **比较**的，采样器只在词表内取 token，所以越界 id 永远不会命中——请求跑满 max_tokens、回 `finish_reason=\"length\"`，客户端以为停止条件生效了。prompt 路径与 `/v1/detokenize` 早就用同一个 `_model_vocab_size` 回 `400 invalid_request_error`，`stop` 是最后一个不一致的 token-id 字段。词汇检查排在 `_build_sampling_params` **之后**：超长列表是形状错误（cap 已有既有承诺），词汇界只对通过 cap 之后剩下的 id 负责。没有构建任何性能变量。",
+ "change_scope": [
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_stop_token_id_bounds.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/071059.json",
+  "benchmarks/results/gates/071059/no_gate.json",
+  "benchmarks/results/gates/071059/proposals.json",
+  "benchmarks/results/gates/071059/proposals_decision.json",
+  "benchmarks/results/gates/071059/pytest.json",
+  "benchmarks/results/gates/071059/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_stop_token_id_bounds.py"
+ ],
+ "proposals": {
+  "filed": 8,
+  "filed_lanes": [
+   "lane1",
+   "lane2",
+   "lane3",
+   "lane4",
+   "lane5",
+   "lane6",
+   "lane7",
+   "lane8"
+  ],
+  "not_filed": [],
+  "lane_count": 8,
+  "approved": "071059-lane5-stop-token-id-vocab-bound",
+  "record": "benchmarks/results/gates/071059/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：没有构建性能变量，改动只在 API 入口的一个取值校验、一个错误文案与一个新测试文件，被测的推理路径（`mini_vllm/engine/**`、`mini_vllm/layers/`、`mini_vllm/models/`）一个字符都没变。"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/071059/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/071059.json",
+  "benchmarks/results/gates/071059/no_gate.json",
+  "benchmarks/results/gates/071059/proposals.json",
+  "benchmarks/results/gates/071059/proposals_decision.json",
+  "benchmarks/results/gates/071059/pytest.json",
+  "benchmarks/results/gates/071059/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "mini_vllm/server/api_server.py",
+  "tests/test_api_server_stop_token_id_bounds.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/071059/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "3f7c26621aa8f3cd8aa2381c2e740ec3e8ecd7e9",
+  "passed": 4733,
+  "failed": 0,
+  "duration_s": 1124.99,
+  "artifact": "benchmarks/results/gates/071059/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.340",
+ "runbook_heading": "`stop_token_ids` 是 HTTP 面上最后一个没有被词汇表界住的 token-id 字段",
+ "probe_dir": "/data/home/lucasbai/dsh_output/071059",
+ "notes": [
+  "8 个车道全部落盘，批准恰好 1 条（lane5）；最后一份提案 mtime 07:31:41，都不晚于裁决 2026-12-12T07:33:16+0800、且都早于 B1 08:00:22。",
+  "全量套件 4733 passed, 1 xfailed, 1 warning in 1124.99s (0:18:44)（干净 B1 树，FULL_SUITE_EXIT=0）。**第一遍是红的**：`1 failed, 4731 passed, 1 xfailed in 1125.59s`，红的是既有用例 `tests/test_api_server.py::test_stop_cap_is_enforced_on_both_endpoints`——第一版把词汇检查放在 `_build_sampling_params` 之前，抢走了「超长列表」的形状文案。改序（形状先于取值）、B1 `--amend`、补一条两侧用例之后重跑；第一遍的完整日志被重跑覆盖，保住的是尾部摘录（/data/home/lucasbai/dsh_output/071059/pytest_full_first_order_bug.md），这里照实记，不补一份「看起来完整」的日志。",
+  "新测试 9 条（6 个函数，3+2 参数化）：相邻回归 46 passed in 2.15s（`tests/test_api_server_stop_token_id_bounds.py` + 既有 `tests/test_api_server.py`，`GREEN_EXIT=0`，命令在 redgreen.log）。",
+  "RED（TL 亲手跑，base 源码 + 最终测试文件）：第一遍 `git checkout --` 回 base（B1 未提交时）、第二遍 `git show fe5b0421:mini_vllm/server/api_server.py >` 写回 base（B1 已提交），两次都是 6 failed / 3 passed（`RED_EXIT=1`），失败体是今天真实的 200 + `finish_reason=\"length\"`；3 条通过的是「合法 id 不变」「None」「[]」三条护栏，它们今天就该绿。打回 patch 后同一批 46 passed（9 新 + 37 既有）。",
+  "一处设计决定照实记：未知词表时**跳过**检查（fail-open），把它写成 docstring 里的一段理由而不是新增 500——一个没被检查的 stop id 不会杀死 step loop，一个未校验的 prompt id 会。这一支本轮没有测试：`tiny_model` 的界总是可解析，要有测试就得造一个 `_model_vocab_size -> None` 的假引擎，而本轮的可信度来自「RED/GREEN 都走真引擎」，不引入 mock。",
+  "worker 自报、本轮未重跑的数字：lane1 的 running==[0,0]（队列原话 7→9 未复现）、lane2 的 `_cache_view([3,4,5,6],130)` → (130,8,128) 且第 128–129 行属 block 7、lane3 的 `divide(1024,3)` 在 -O 下 341 且 rc 0、lane4 的 0 与 -1 都得到 1000 blocks 与「文档里的 64 = ceil(2048/32)」、lane6 的 median 在 decide() :446 被丢弃、lane7 的「恰好 1 条 legacy-only 行 = 151003」、lane8 的看板 29175 → 29181 B、lane5 的采样器空洞量级（中文诗句 T=1 均值 2.19e-04/token、单步最高 1.844e-03）——一律只用于「是否值得开工」的判断，未重跑、未写入本行结论。",
+  "本轮没有测量任何时间：新函数每次请求的耗时、400 相对 200 的代价一条都没测，台账与本节不出现「快/慢」断言。perf_index 1.0 是占位、不是实测。"
+ ],
+ "created_at": "2026-12-12T08:26:33+0800"
+}

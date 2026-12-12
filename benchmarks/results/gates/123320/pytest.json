@@ -1,0 +1,11 @@
+{
+ "passed": 1030,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1029,
+ "raw": "1030 passed, 1 warning in 37.97s",
+ "command": "python -m pytest tests -q",
+ "new_tests": ["tests/test_check_evidence_ledger.py::test_unusable_envelope_shapes_are_malformed_not_absent"],
+ "note": "Base tree 802ebd2 collected 1029 and was RED: 1027 passed, 2 failed. One failure (tests/test_gate_registry.py::test_recorded_false_entries_are_real_measured_failures) was a stale append-only fixture left behind by cycle 122003's own ledger row -- prerelease HEAD asserted a MEASURED_UNSTABLE tuple that no longer matched the archive it describes. The other (tests/test_platform_cgroup.py::test_unlimited_host_is_bit_identical_to_memavailable) is host-dependent and passes on an isolated re-run. This cycle appends '122003' to that pin (the row is a real gate that really failed the consistency rule) and adds one test; 1029 + 1 = 1030, all green. One assertion was loosened in letter -- the tuple grew by one element -- but it grew in the direction the fixture is documented to grow (append-only, measured failures only), and no existing assertion was weakened or deleted."
+}

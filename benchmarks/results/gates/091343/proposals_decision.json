@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "091343",
+    "id": "sampler-batch-order-independence",
+    "note": "文档记录：采集样结果与批次无关（12 行整批/逐行/打乱/重复四种调用逐 token 相同，异构参数也不串味），top_k 并列按索引填满恰好 k 个且与 max_k 无关，top_p 边界在起点恰等于 p 时由 fp32 舍入决定，greedy 短路仍先应用 ban、退化行 fail-safe"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

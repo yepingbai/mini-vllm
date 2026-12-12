@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "185003-r2",
+  "id": "branch-name-ledger-join",
+  "note": "w1 独批：976 个分支全是 agent1、词序两种、813 个 id 全部对上 ledger，仅 2 个基名无分支"
+ },
+ "filed": [
+  "branch-name-ledger-join",
+  "branch-name-ledger-join-w2",
+  "branch-name-ledger-join-w3",
+  "branch-name-ledger-join-w4",
+  "branch-name-ledger-join-w5",
+  "branch-name-ledger-join-w6",
+  "branch-name-ledger-join-w7",
+  "branch-name-ledger-join-w8"
+ ],
+ "record": "benchmarks/results/gates/185003-r2/proposals.json",
+ "refuted": [
+  "branch-name-ledger-join-w2",
+  "branch-name-ledger-join-w3",
+  "branch-name-ledger-join-w4",
+  "branch-name-ledger-join-w5",
+  "branch-name-ledger-join-w6",
+  "branch-name-ledger-join-w7",
+  "branch-name-ledger-join-w8"
+ ]
+}

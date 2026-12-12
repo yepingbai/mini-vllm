@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "225002-r2",
+  "id": "prefix-cache-block-alignment",
+  "note": "release-safety 记录：前缀缓存整块命中、末块不共享与跨请求累积三处实测"
+ },
+ "filed": [
+  "prefix-cache-block-alignment",
+  "prefix-cache-block-alignment-w2",
+  "prefix-cache-block-alignment-w3",
+  "prefix-cache-block-alignment-w4",
+  "prefix-cache-block-alignment-w5",
+  "prefix-cache-block-alignment-w6",
+  "prefix-cache-block-alignment-w7",
+  "prefix-cache-block-alignment-w8"
+ ],
+ "record": "benchmarks/results/gates/225002-r2/proposals.json",
+ "refuted": [
+  "prefix-cache-block-alignment-w2",
+  "prefix-cache-block-alignment-w3",
+  "prefix-cache-block-alignment-w4",
+  "prefix-cache-block-alignment-w5",
+  "prefix-cache-block-alignment-w6",
+  "prefix-cache-block-alignment-w7",
+  "prefix-cache-block-alignment-w8"
+ ]
+}

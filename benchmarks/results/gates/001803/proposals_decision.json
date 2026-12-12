@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "001803",
+    "id": "stop-token-ids-ban-and-trim",
+    "note": "文档记录：id 命中时 text 裁成 decode(ids[:-1])；length 判定先于 id，同一 token 因此两种 reason/两种文本；min_tokens 窗口内 id 被从 logits 屏蔽且轨迹永久改道（[102] 那臂连停都没发生）；id 裁剪删整段 token 文本、字符串只删匹配字符；越界与 -1 哨兵被接受但静默失效；批内互不影响、块表还原；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

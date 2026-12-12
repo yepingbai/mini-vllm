@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "context-global-no-sentinel: 候选审计项，量 Context 全局语义",
+  "id": "context-global-no-sentinel",
+  "measured": true,
+  "variable": "context-global-no-sentinel",
+  "verdict": "approved"
+ },
+ {
+  "agent": "w2",
+  "claim": "unset-context-shape: 候选审计项，量 Context 全局语义",
+  "id": "unset-context-shape",
+  "measured": true,
+  "variable": "unset-context-shape",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w3",
+  "claim": "set-rebinds-object: 候选审计项，量 Context 全局语义",
+  "id": "set-rebinds-object",
+  "measured": true,
+  "variable": "set-rebinds-object",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w4",
+  "claim": "reset-count-asymmetry: 候选审计项，量 Context 全局语义",
+  "id": "reset-count-asymmetry",
+  "measured": true,
+  "variable": "reset-count-asymmetry",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w5",
+  "claim": "decode-memo-lifetime: 候选审计项，量 Context 全局语义",
+  "id": "decode-memo-lifetime",
+  "measured": true,
+  "variable": "decode-memo-lifetime",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w6",
+  "claim": "thread-safety-gap: 候选审计项，量 Context 全局语义",
+  "id": "thread-safety-gap",
+  "measured": true,
+  "variable": "thread-safety-gap",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w7",
+  "claim": "mirror-rows-sentinel: 候选审计项，量 Context 全局语义",
+  "id": "mirror-rows-sentinel",
+  "measured": true,
+  "variable": "mirror-rows-sentinel",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w8",
+  "claim": "context-field-defaults: 候选审计项，量 Context 全局语义",
+  "id": "context-field-defaults",
+  "measured": true,
+  "variable": "context-field-defaults",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

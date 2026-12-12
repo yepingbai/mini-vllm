@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "201007",
+  "id": "decision-set-timeout",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/201007/no_gate.json",
+ "base_sha": "af2aacb7",
+ "branch": "bench-dev-improved-201007-agent1",
+ "cycle": "201007",
+ "decision": "rejected",
+ "filed": [
+  "decision-set-timeout",
+  "decision-set-timeout-w2",
+  "decision-set-timeout-w3",
+  "decision-set-timeout-w4",
+  "decision-set-timeout-w5",
+  "decision-set-timeout-w6",
+  "decision-set-timeout-w7",
+  "decision-set-timeout-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/201007/proposals.json",
+ "run_id": "201007"
+}

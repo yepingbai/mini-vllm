@@ -1,0 +1,8 @@
+{
+ "artifact": "benchmarks/results/gates/092025/pytest.json",
+ "failed": 0,
+ "note": "full suite re-run on this cycle's tree: 4489 passed, matching the 4489 carried from 085959",
+ "passed": 4489,
+ "raw": "4489 passed, 1 warning",
+ "suite_size": 4489
+}

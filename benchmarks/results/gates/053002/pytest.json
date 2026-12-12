@@ -1,0 +1,11 @@
+{
+ "passed": 1295,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1295,
+ "raw": "1295 passed, 1 warning in 47.34s",
+ "command": "python -m pytest -q",
+ "new_tests": [],
+ "note": "候选树（a4bd2fd，仅 block_manager.py 一处改动）全量套件，计数等于基线。"
+}

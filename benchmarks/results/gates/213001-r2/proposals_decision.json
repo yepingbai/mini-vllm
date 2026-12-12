@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "213001-r2",
+  "id": "rope-norm-and-rmsnorm-dtype",
+  "note": "release-safety 记录：RoPE 保范数与 RMSNorm dtype/eps 口径实测"
+ },
+ "filed": [
+  "rope-norm-and-rmsnorm-dtype",
+  "rope-norm-and-rmsnorm-dtype-w2",
+  "rope-norm-and-rmsnorm-dtype-w3",
+  "rope-norm-and-rmsnorm-dtype-w4",
+  "rope-norm-and-rmsnorm-dtype-w5",
+  "rope-norm-and-rmsnorm-dtype-w6",
+  "rope-norm-and-rmsnorm-dtype-w7",
+  "rope-norm-and-rmsnorm-dtype-w8"
+ ],
+ "record": "benchmarks/results/gates/213001-r2/proposals.json",
+ "refuted": [
+  "rope-norm-and-rmsnorm-dtype-w2",
+  "rope-norm-and-rmsnorm-dtype-w3",
+  "rope-norm-and-rmsnorm-dtype-w4",
+  "rope-norm-and-rmsnorm-dtype-w5",
+  "rope-norm-and-rmsnorm-dtype-w6",
+  "rope-norm-and-rmsnorm-dtype-w7",
+  "rope-norm-and-rmsnorm-dtype-w8"
+ ]
+}

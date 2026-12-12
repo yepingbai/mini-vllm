@@ -1,0 +1,97 @@
+{
+ "schema_version": 1,
+ "cycle": "121051",
+ "measured": false,
+ "measured_this_round": false,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "timed_path_files": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "changed_files_this_cycle": [
+  "benchmarks/ledger/121051.json",
+  "benchmarks/results/gates/121051/no_gate.json",
+  "benchmarks/results/gates/121051/proposals.json",
+  "benchmarks/results/gates/121051/proposals_decision.json",
+  "benchmarks/results/gates/121051/pytest.json",
+  "benchmarks/results/gates/121051/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_a103_direction.py"
+ ],
+ "timed_path_intersection": [],
+ "timed_path_check": {
+  "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+  "bench_gate_unchanged_since": "v011 candidate (cycle 033005); identical 092332 -> 101251 -> 105523 -> 121851 -> 134302 -> 145004 -> 154705 -> 163707 -> 171344 -> 181235 -> 191000 -> 194332 -> 203845 -> 211602 -> 215620 -> 223042 -> 230802 -> 234634 -> 002315 -> 005918 -> 020039 -> 023757 -> 033606 -> 041015 -> 044611 -> 052914 -> 062311 -> 071059 -> 083443 -> 091810 -> 100024 -> 103610 -> 111545 -> 121051",
+  "what_changed_on_the_timed_path": "nothing. 本轮改的两个文件是 `scripts/check_evidence.py` 与 `tests/test_check_evidence_a103_direction.py`，都在 `timed_path_files` 之外（`scripts/` 根本不在 tuple 里），所以 `timed_path_intersection` 是空数组、`timed_path_untouched` 写 true。更强的证据是 `grep -rn check_evidence mini_vllm/` = 0 命中：引擎侧没有任何模块 import 这个脚本，任何一步 forward 都不可能执行到本轮的代码。",
+  "what_a243_does_with_this_row": "`scripts/check_evidence.py` 的 A243（`check_no_gate_parity`，`:23079`）只检查 `timed_path_untouched is True` 的行，并要求 `perf_index == 1.0`、witness 的 `timed_path_intersection` 为空。本行是 true 且交集为空，因此**会被这条检查覆盖**：它要求的东西都成立。",
+  "licence_is_not_a_speed_claim": "不跑门禁的许可来自「本轮没有构建任何性能变量 + 改的是检查器、不在任何一步 forward 里」，不是「这段代码不可能变快」。捕获一个字符类的成本本轮没有测量，不写数字。",
+  "counting_method": "`changed_files_this_cycle` = 本轮全部改动文件（authored ∪ publish 重生成），与 no_gate.json:changed_files 同一集合；`timed_path_intersection` 是它与 `timed_path_files` 的交集，为空。",
+  "why_no_runtime_probe": "上一轮（§7.345）跑了真实引擎探针，是因为改的文件虽在 tuple 之外、仍属于被发布流程 import 的 `scripts/`；本轮改的是 check_evidence，`mini_vllm/` 下 0 处引用它，探针只能得到「当然没有」。静态证据在这里是完备的，因此没有跑探针，也不把没有跑的东西写成跑过。"
+ },
+ "direction_check": {
+  "why": "A103 read both sides of the release-threshold table but dropped the glyph: the changed function is exercised on the real doc and the real run_gate.py below",
+  "real_table": {
+   "pre_fix": {
+    "findings": 0,
+    "counts": [
+     5,
+     5,
+     0
+    ]
+   },
+   "post_fix": {
+    "findings": 0,
+    "counts": [
+     5,
+     5,
+     0
+    ]
+   }
+  },
+  "all_five_glyphs_inverted": {
+   "pre_fix_findings": 0,
+   "post_fix_findings": 5
+  },
+  "cv_row_inverted_only": {
+   "pre_fix_findings": 0,
+   "post_fix_findings": 1
+  },
+  "real_tree_report": {
+   "log": "/data/home/lucasbai/dsh_output/121051/ce_patched_full.log",
+   "drift_line": "release-thresholds: 5 threshold(s) stated, 5 compared with the gate code, 0 drift",
+   "summary_line": "ERRORS: 0 (0 baselined, 0 new); WARNINGS: 484",
+   "result": "PASS",
+   "real_table_rows": {
+    "perf_index": [
+     1.03,
+     "≥"
+    ],
+    "T_b1": [
+     0.98,
+     "≥"
+    ],
+    "T_b8": [
+     0.98,
+     "≥"
+    ],
+    "P_512": [
+     0.95,
+     "≥"
+    ],
+    "CV": [
+     0.08,
+     "≤"
+    ]
+   },
+   "why_the_report_cannot_move": "every documented direction equals the direction A103_KEYS declares for that key, so the new branch is unreachable on this tree; the pre-fix tree was checked out as a second worktree to diff full reports and that comparison was discarded as not comparable (the worktree lacks the untracked .orchestrator/proposals trees and the cycle branch refs, so 1162 spurious A55 findings appear there)"
+  },
+  "severity": "WARN only -- an inverted table is now visible, it does not fail the release",
+  "follow_up": "raise A103 to ERROR (check_evidence.py:10257) is a separate 1-line change in the queue; A64 (check_evidence.py:6416-6421) has the same blind spot in its hardcoded glyph patterns"
+ },
+ "note": "no gate was run this round; the B8 figure is the last published median, not a measurement. The change makes A103 capture and compare the >=/<= glyph instead of silently comparing magnitudes only. Both changed files are outside the gate's timed tuple and nothing under mini_vllm/ imports the checker, so timed_path_untouched is honestly true. The licence for not gating is that no performance variable was constructed, not that the change cannot be faster."
+}

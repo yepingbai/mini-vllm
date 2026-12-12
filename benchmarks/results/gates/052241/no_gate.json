@@ -1,0 +1,111 @@
+{
+ "cycle": "052241",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-052241-agent1",
+ "base_sha": "8d8f627",
+ "approved_proposal": "release-engineering-052241",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "scripts/version_snapshot.py _existing() now fails closed (BundleError -> exit 1, named manifest path, nothing written) on an absent, unreadable, unidentified, mislabelled or duplicated vNNN manifest instead of skipping it and letting the allocator recycle that version number. One production file, one new test module, no threshold, no gate semantics, no timed path, no mini_vllm/ edit.",
+ "changed_files": [
+  "scripts/version_snapshot.py",
+  "tests/test_version_snapshot_immutable.py",
+  "benchmarks/results/gates/052241/no_gate.json",
+  "benchmarks/results/gates/052241/pytest.json",
+  "benchmarks/ledger/052241.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 8d8f627 -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): the approved change is a publish-side script that never runs inside a timed loop",
+  "the refusal lives in _existing(), which is called from snapshot() before any build_bundle()/update_index() write; main() only maps BundleError to exit 1 and a two-line stderr message",
+  "the healthy path is unchanged: on the committed archive _next_version() is still v009, no bundle is re-minted, and prelease_publish.py --check / check_evidence.py produce identical exit codes and output before and after on an intact tree",
+  "the gate was not invoked on this cycle, so no timing was burned; perf_index is recorded 1.0 because nothing was measured"
+ ],
+ "reason": "This closes a silent, irreversible loss of published evidence. scripts/version_snapshot.py treated every vNNN directory as a free slot whenever its manifest.json could not be parsed: _existing() skipped it (base :110-121) and _next_version() (:159) only knew the manifests that did parse, so the next accepted cycle was handed that number, build_bundle() replaced all 6 files in the immutable directory (:327-332) and update_index() rebuilt the catalogue without the original version -- all with exit 0, so prelease_publish.py ran straight on and the cycle's own git add -A committed the loss. Reproduced end-to-end on a fresh copy of the base commit: truncate versions/v005/manifest.json, add an accepted ledger row 999001, run scripts/prelease_publish.py --run-id 999001 -> exit 0, v005 manifest run_id 042006 -> 999001, v005/ledger.jsonl sha256 8d90d634... -> c9ca05aa..., all 6 v005 files rewritten, index.json count 8 but run 042006 dropped, 18 tracked paths changed by one command. The state is reachable by design, not by an exotic fault: build_bundle deliberately writes ledger.jsonl before manifest.json and its own comment documents the manifest-less directory as an expected intermediate, so any crash, ENOSPC, KeyboardInterrupt, interrupted publish, truncated write or hand-edited/merge-conflicted manifest lands in it. The fix refuses before any write and names the path; the blast radius after the fix is a blocked publish that an operator must clear, instead of a destroyed version that nobody notices.",
+ "defect_provenance": [
+  "scripts/version_snapshot.py:110-121 (_existing) swallowed OSError/JSONDecodeError with `continue`, i.e. an unreadable manifest was indistinguishable from a free slot",
+  "scripts/version_snapshot.py:159 (_next_version) derived the next number from the parsed manifests only, so a skipped directory's number was handed out again",
+  "scripts/version_snapshot.py:327-332 build_bundle used mkdir(parents=True, exist_ok=True) and overwrote the immutable directory's 6 files",
+  "the interrupted-write state is documented by the code itself: build_bundle writes ledger.jsonl first and its comment (base :329-330) says 'if a later write fails, the directory has no manifest.json, so _existing ignores it and the cycle is retried'",
+  "no test, gate or --check could see it: prelease_publish.py --check exits 0 and make_dashboard silently skips the same unparsable manifest, so a wrong archive was never red anywhere"
+ ],
+ "correctness_evidence": {
+  "bite": "Reproduced independently of the lane's harness: on a pristine copy of 8d8f627, truncating versions/v005/manifest.json and running scripts/prelease_publish.py --run-id 999001 exits 0 and rewrites v005 (manifest run_id 042006 -> 999001, all 6 files, index drops 042006, 18 tracked paths changed). A bare python scripts/version_snapshot.py --backfill on an orphan v002 also exits 0 and re-mints v002, discarding its ledger.jsonl.",
+  "before_after": "before (8d8f627): exit 0, vNNN overwritten, index rewritten without the original version. after: exit 1, stderr names the exact manifest path and says 'refusing to write; nothing was changed'; the vNNN directory, its ledger.jsonl and index.json are byte-identical, and no new version directory appears.",
+  "no_false_refusal": "The healthy archive is untouched: all 8 committed manifests parse, test_archive_catalogue_reads_every_committed_bundle asserts the catalogue covers every vNNN directory and the next free version is v009, a healthy synthetic catalogue still mints v002 with all 6 BUNDLE_FILES and is idempotent on a second run, and scripts/prelease_publish.py --check plus scripts/check_evidence.py exit 0 with identical output on the intact tree before and after.",
+  "negative_control": "the new module against the UNPATCHED scripts/version_snapshot.py: 9 failed, 1 passed -- the 9 failures are the refusals (unreadable, unidentified, mislabelled, duplicate run, duplicate version, manifest-less, index untouched, CLI exit 1, archive catalogue), and the one that must stay green is the healthy-path mint.",
+  "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 727 passed, 1 warning in 20.07s (baseline 717 at 8d8f627, delta +10)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "727 passed, 1 warning in 20.07s",
+  "baseline": 717,
+  "delta": 10,
+  "failed": 0,
+  "errors": 0
+ },
+ "proposals": [
+  {
+   "id": "release-engineering-052241",
+   "lane": "release-engineering",
+   "verdict": "approved",
+   "gist": "An unreadable/absent/duplicated vNNN manifest was treated as a free slot, so the next accepted cycle overwrote the immutable bundle and dropped the version from index.json with exit 0. Proven through the real publisher (--run-id 999001: exit 0, v005 042006 -> 999001, 18 tracked paths changed) and by the bare CLI on an orphan v002. Fix: _existing raises BundleError before any write, build_bundle also refuses an existing target, main() exits 1 naming the path. 717 -> 727, negative control 9 failed / 1 passed, --check and check_evidence byte-identical before/after."
+  },
+  {
+   "id": "verification-052241",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "make_report.main's load_hw/load_env return {} for a missing file, so a results dir without hw.json still publishes an empty summary plus a false 'S0 未运行' (and 0.0% / 0 KB when env.json is missing with hw.json present). Reachable: bench_cpu S0 probe raising -> exit 0, no hw.json. Fail-closed fix + 12 tests proved, 717 -> 729, negative control 11 failed / 1 passed. Deferred to next cycle so one publish path changes at a time; the lane itself split the 0.0%/0KB variant as a non-harness partial dir."
+  },
+  {
+   "id": "runtime-threads-052241",
+   "lane": "runtime-threads",
+   "verdict": "deferred",
+   "gist": "make_trend.py and make_dashboard.py both write figs/perf_trend.svg and figs/perf_abs.svg; the publish order runs the dashboard second, so the committed figure's meaning depends on generator order. Census: exactly those two paths have two writers (everything else is single-writer). Ownership should go to make_trend (only PERF_TREND.md links them; RELEASE_STANDARD 4.6's baseline 参考线 is what make_trend draws). Sharper hand-forward: the figs are outside stale_derived_paths(), so --check exits 0 on a 7-byte garbage perf_abs.svg."
+  },
+  {
+   "id": "gemm-linear-052241",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "Live defect class: the loader validates checkpoint names, not bytes -- [1,in]->[out,in] broadcast counted as loaded, oversized rows silently truncated (undersized raise), int8 pack cast to fp32 un-dequantised, and a phase-2 shape error leaves earlier params mutated. Engine-level consequence shown (a [out,1] q_proj tiling changes decoding). The 8 staged tests are characterization pins that PASS unpatched, and the fix is frozen inside mini_vllm/utils/loader.py, so this waits for G0 as one change: phase-1 shape/dtype/finite check + inverted pins."
+  },
+  {
+   "id": "decode-sampling-052241",
+   "lane": "decode-sampling",
+   "verdict": "rejected",
+   "gist": "Real defect: repetition_penalty=1e-40 -> +inf -> all-nan logits -> nan_to_num all-zero row -> torch.multinomial raises, which kills a healthy co-batched greedy row and leaves the engine fatal for every later request (fresh-engine control returns [59,23,20]). Fix is in frozen mini_vllm/layers/sampler.py, and landing only the 2 strict-xfail pins would ship red tests with no fix, so nothing lands this cycle. Same root cause family as prefill-sched."
+  },
+  {
+   "id": "prefill-sched-052241",
+   "lane": "prefill-sched",
+   "verdict": "hold",
+   "gist": "SamplingParams accepts NaN/inf because every NaN comparison is False (temperature/ repetition_penalty); at sampler.py:138-152 the NaN row becomes all-zero probabilities and multinomial raises AFTER schedule() allocated KV, leaking a seq+block per retry and leaving the async engine fatal. Offline: free blocks 62/64 -> 61 after a second attempt. The 14-line fix is in frozen mini_vllm/sampling_params.py, so the lane correctly holds the whole change for G0. Everything else measured clean: abort mid-run drains to 64/64 with no fatal, 300 configs / 9781 steps with 0 zero-token steps, prompt+max_tokens capped exactly at max_model_len."
+  },
+  {
+   "id": "attn-kv-052241",
+   "lane": "attn-kv",
+   "verdict": "hold",
+   "gist": "Clean negative evidence: max_model_len edge is unreachable (prompt >= 128 refused, deepest decode context 127, every step wholly prefill or wholly decode), a reachable fresh+continuation prefill batch and 8 mirror decode steps are bit-exact against mirror-off, and all 10 mirror reads are non-contiguous yet equal to gather with batch-1 == batch-8. Lane perf ceilings already closed in CLOSED_DOORS."
+  },
+  {
+   "id": "memory-capacity-052241",
+   "lane": "memory-capacity",
+   "verdict": "hold",
+   "gist": "Clean negative evidence: CUDA budget arithmetic refuses before allocating (torch.empty spy 0 calls in every failure: 0 blocks, below floor, 99.9% used), pool == blocks x block_bytes exactly (util 0.9 -> 1152 blocks), over-capacity prompts refused before any queue mutation, mirror nbytes == 2*L*rows*stride*H*D*itemsize over 7 geometries, plan_kv_mirror index bound holds. Handed forward unmeasured: tensor_parallel_size > 1 floor-divides num_kv_heads while attention keeps full heads."
+  }
+ ],
+ "deferred_findings": [
+  "verification-052241 (NEXT CYCLE DEFAULT): benchmarks/make_report.py publishes without hw.json/env.json -- empty summary, false 'S0 未运行', and (missing env.json with hw.json present) '0.0% of peak compute'/'0 KB per-token KV'. Reachable through a bench_cpu S0 probe crash that exits 0. Fix + 12 tests proved (717 -> 729, negative control 11 failed / 1 passed), patch at /tmp/yv-052241/staged/make_report.patch (sha256 469efc9f...).",
+  "runtime-threads-052241: figs/perf_trend.svg and figs/perf_abs.svg still have two writers (make_trend, make_dashboard); give them one owner AND add them to stale_derived_paths() so --check sees a corrupted figure (today a 7-byte file passes --check with exit 0). Patch at /tmp/yb-052241/runtime-threads.patch.",
+  "G0/G5 batch (single change, two frozen files): finite guards in mini_vllm/sampling_params.py (14 lines, patch /tmp/ys-052241/staged/sampling_params.patch, sha256 2fc84f4a...) + the non-finite fallback in mini_vllm/layers/sampler.py, with the 5 sampling-params tests and the 2 sampler pins inverting from xfail to pass. Non-finite parameters currently make the engine permanently fatal and leak a KV block per retry.",
+  "G0/G5: mini_vllm/utils/loader.py phase-1 shape/dtype/finite check before any copy_ (a malformed checkpoint currently broadcasts, truncates or de-quantises silently and can leave earlier params mutated); invert /tmp/yg-052241/staged/test_loader_tensor_fidelity.py from characterization pins to refusals.",
+  "residual: ledger readers still skip unparseable rows (make_trend.py:33, make_dashboard.py:163, gate_registry.py:150) -- truncating ledger/172002.json drops it from 124 to 123 with all three CLIs exit 0 and artifacts rewritten. Same fail-open family as this cycle's fix; needs its own item.",
+  "residual: record_ledger.py:287 write is non-atomic, and an untracked truncated ledger row is invisible to the append-only diff guard.",
+  "residual: this cycle's refusal does not repair a damaged bundle -- it blocks the publish until an operator clears the named directory. That is deliberate (fail-closed) but means an interrupted snapshot now needs a hand step; a future --repair mode would be a separate proposal.",
+  "unmeasured: tensor_parallel_size > 1 floor-divides num_kv_heads while attention keeps full heads (memory-capacity, code-read only, needs CUDA+nccl)."
+ ],
+ "main_touched": false
+}

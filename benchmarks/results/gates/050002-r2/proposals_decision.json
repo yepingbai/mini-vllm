@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "050002-r2",
+  "id": "config-frozen-acceptance-function",
+  "note": "record the 18-key config shape, its 15 constants and the three variations that each name their row"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "798c0546",
+ "branch": "bench-dev-improved-050002-r2-agent1",
+ "cycle": "050002-r2",
+ "decision": "rejected",
+ "filed": [
+  "config-frozen-acceptance-function",
+  "config-frozen-acceptance-function-w2",
+  "config-frozen-acceptance-function-w3",
+  "config-frozen-acceptance-function-w4",
+  "config-frozen-acceptance-function-w5",
+  "config-frozen-acceptance-function-w6",
+  "config-frozen-acceptance-function-w7",
+  "config-frozen-acceptance-function-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/050002-r2/proposals.json",
+ "run_id": "050002-r2"
+}

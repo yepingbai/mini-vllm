@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "调度器每步只走一条通路：prefill 排出东西就不 decode；max_num_seqs 限的是 running+waiting 之和；decode 抢占队尾",
+  "id": "scheduler-prefill-decode-policy",
+  "measured": "max_num_seqs=2 时 3 条 8-token 请求按 prefill[0,1]→decode[0,1]→prefill[2]→decode[2] 走；max_num_seqs=4 时新到的两条让 running 的 decode 推后 1 步；3 块池子里 decode 抢占的是队尾 seq 9（cached 归 0、preemptions 1），seq 8 一次没被抢",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.152",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "prefill 与 decode 会在同一步里混合调度",
+  "id": "scheduler-prefill-decode-policy-w2",
+  "measured": "schedule 的返回是单个布尔 is_prefill；prefill 排到至少一条就在 :105-106 直接返回，decode 分支根本不执行",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "max_num_seqs 限的是每步新准入的请求条数",
+  "id": "scheduler-prefill-decode-policy-w3",
+  "measured": "num_active 初始化为 len(running)（:77），每准入一条加一，所以限的是常驻加新准入的总和；max_num_seqs=2 时 running 满员后新请求只能等",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "长 prompt 被切开后会把后面的短请求一起带进这一步",
+  "id": "scheduler-prefill-decode-policy-w4",
+  "measured": "只有队首可以被切（:92-93 break）；10-token 请求在预算 4 下走 4/4/2，前两步 postprocess 的 token_id 是 None，短请求到第四步才被准入",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "prefill 阶段块不够时会抢占 running 请求腾地方",
+  "id": "scheduler-prefill-decode-policy-w5",
+  "measured": "can_allocate 返回 -1 只是 break（:84-86），prefill 从不抢占；16-token 大请求占满 4 块后小请求静默排队，只有一条都装不下时才抛 KV cache is too small",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "没走 postprocess 的步会留下半截 KV，被当成一次 decode 继续",
+  "id": "scheduler-prefill-decode-policy-w6",
+  "measured": "_requeue_unaccounted 把 num_scheduled_tokens 非 0 的常驻请求退回 waiting 队首、释放旧块（[0,1]→[2,3]）、is_prefill 置真，且不加抢占计数，下一步整段重算 8 个 token",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "min_tokens 只在 stop 串命中后才起作用，长度判定排在它后面",
+  "id": "scheduler-prefill-decode-policy-w7",
+  "measured": "_finish_reason 先判 length（:176-178）再判 min_tokens（:179-180）；prompt 占满 max_model_len 时 length_limit 算成 0，第一个 token 就按 length 结束",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "abort 一条还没分配块的 waiting 请求会抛异常",
+  "id": "scheduler-prefill-decode-policy-w8",
+  "measured": "两条各 abort 一次都变成 FINISHED/reason=abort，块全部归还（空闲 32），队列清空；waiting 分支靠 except ValueError: pass 兜住",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

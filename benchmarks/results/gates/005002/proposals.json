@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "只读清点 results/raw 34 份 trace 与 summary.csv 20 行的对应关系",
+  "id": "summary-csv-dual-rep-max",
+  "measured": "34 份、20 点（14 双轮 + 6 单轮），182/182 逐列取大",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.178",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "bench_cpu.py 的两轮循环与 median_row 的取值下标",
+  "id": "summary-csv-dual-rep-max-w2",
+  "measured": "_point :661 每轮一份 trace；median_row :634 取 values[len//2]，n=2 即较大者",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.178",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "csv 的 out_tok_s x wall_s 是否回到 batch x output_len",
+  "id": "summary-csv-dual-rep-max-w3",
+  "measured": "14/20 行偏 >0.5%，最大 +47.1%（S3 L2048），6 个单轮点 ≤0.1%",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.178",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "14 个双轮点是否都混合了两轮",
+  "id": "summary-csv-dual-rep-max-w4",
+  "measured": "14/14 都至少一列取 r0、另一列取 r1；延迟 13/14 取慢轮、吞吐 12/14 取快轮",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.178",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "A185–A190 六条臂覆盖了 summary 的哪些列",
+  "id": "summary-csv-dual-rep-max-w5",
+  "measured": "26 列里 14 列被逐字段复算，11 列无任何重算，raw→csv 无臂",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.178",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "RESULTS.md 结论摘要的 42.3 tok/s 引的是哪一行",
+  "id": "summary-csv-dual-rep-max-w6",
+  "measured": "S2/B=16 那一行：42.28 × 13.718 = 580.00 token vs 512，+13.3%",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.178",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "ttft p50 与 p99 在表里是否真的是两个统计量",
+  "id": "summary-csv-dual-rep-max-w7",
+  "measured": "18 行有 ttft，17 行两者相等；唯一不等是 S8/B=32（分波次准入）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.178",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "S9 两份 trace 为什么没有 reps、没有 ttft/itl",
+  "id": "summary-csv-dual-rep-max-w8",
+  "measured": "文件名只有 _C<并发>，summary 缺 reps 键，csv 里 5 列为空",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.178",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

@@ -1,0 +1,18 @@
+{
+  "cycle": "181440",
+  "passed": 1186,
+  "failed": 0,
+  "baseline": 1180,
+  "summary": "1186 passed, 1 warning in 42.98s",
+  "new_tests": [
+    "tests/test_gate_pass_split.py::test_the_gate_no_longer_splits_rounds_with_the_ceiling_formula",
+    "tests/test_gate_pass_split.py::test_odd_rounds_put_the_leftover_round_against_the_candidate",
+    "tests/test_gate_pass_split.py::test_the_previous_formula_is_what_favoured_the_candidate",
+    "tests/test_gate_pass_split.py::test_even_rounds_keep_the_documented_equal_split",
+    "tests/test_gate_pass_split.py::test_the_two_windows_tile_the_round_range_with_opposite_start_orders",
+    "tests/test_gate_pass_split.py::test_a_non_positive_round_count_is_refused"
+  ],
+  "command": "python3 -m pytest tests -q",
+  "branch": "prerelease",
+  "tree": "d22c237"
+}

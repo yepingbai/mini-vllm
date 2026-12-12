@@ -1,0 +1,38 @@
+{
+ "schema_version": 1,
+ "cycle": "071059",
+ "passed": 4733,
+ "failed": 0,
+ "skipped": 0,
+ "raw": "4733 passed, 1 xfailed, 1 warning in 1124.99s (0:18:44)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q > /data/home/lucasbai/dsh_output/071059/pytest_full.log 2>&1  （不传 `--timeout`：该 pytest 不支持；也绝不接 `| tail`；日志尾部事后单独读）",
+ "head": "3f7c26621aa8f3cd8aa2381c2e740ec3e8ecd7e9",
+ "run_head": "3f7c26621aa8f3cd8aa2381c2e740ec3e8ecd7e9",
+ "note": "实测（本轮唯一一遍绿的全量）：`4733 passed, 1 xfailed, 1 warning in 1124.99s (0:18:44)`，末行 `FULL_SUITE_EXIT=0`。跑在干净的 B1 树（3f7c2662，`git status --porcelain` 为空；`gates/071059/` 在跑之前不存在）。同一棵树的第一遍是红的：`1 failed, 4731 passed, 1 xfailed in 1125.59s`（既有 cap 用例被词汇检查抢了文案），改序 + B1 amend + 补一条两侧用例后重跑：两遍之间只多了那一条两侧 pin，新测试文件是本轮唯一新增的测试（4733 passed，xfail 数不变）。",
+ "flake": {
+  "runs_this_cycle": 2,
+  "result": "green",
+  "why_two_runs": "第一遍红是**真回归**、不是抖动：它指向我自己改动的顺序问题；改序后第二遍绿，不是「重跑一次就好了」。",
+  "known_flake": "`tests/test_engine_e2e.py::test_batched_requests_match_individual_runs` 在历史上偶发慢/抖，本轮未出现。"
+ },
+ "doc_reading_tests": {
+  "files": [
+   "test_check_evidence_doc_cli_flags",
+   "test_check_evidence_docs_commands",
+   "test_check_evidence_document_references",
+   "test_check_evidence_runbook_commands",
+   "test_check_evidence_runbook_gate_values",
+   "test_check_evidence_specialist_roster"
+  ],
+  "result": "51 passed in 0.87s（DOC_EXIT=0，doc_tests.log）",
+  "when": "§7.340 追加进 docs/CYCLE_RUNBOOK.md 之后"
+ },
+ "published": {
+  "final_head": "a931b72161e1e7f5e37c3a5329ff33ad34060e43",
+  "final_tree": "956bb7007563f1a0598876c07e95eb1370e655ce",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

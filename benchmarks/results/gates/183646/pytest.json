@@ -1,0 +1,24 @@
+{
+  "cycle": "183646",
+  "kind": "pytest",
+  "branch": "bench-dev-improved-183646-agent1",
+  "tree": "99efb63",
+  "command": "python3 -m pytest tests -q",
+  "passed": 1194,
+  "failed": 0,
+  "errors": 0,
+  "warnings": 1,
+  "baseline": 1191,
+  "summary": "1194 passed, 1 warning in 43.17s",
+  "baseline_note": "prerelease d3dc569 (before this cycle's cherry-pick 99efb63) ran 1191 passed, 1 warning in 43.71s; the patched tree adds the three cases in tests/test_generate_step_failure_rollback.py and changes no existing test.",
+  "new_tests": [
+    "tests/test_generate_step_failure_rollback.py::test_failed_step_leaves_no_admitted_sequence",
+    "tests/test_generate_step_failure_rollback.py::test_engine_remains_usable_after_a_failed_step",
+    "tests/test_generate_step_failure_rollback.py::test_rollback_never_masks_the_step_error"
+  ],
+  "red_then_green": {
+    "base": "3 failed in 0.58s (unpatched mini_vllm/engine/llm_engine.py on the cycle branch before the fix)",
+    "patched": "3 passed in 0.57s",
+    "affected_files": "tests/test_generate_step_failure_rollback.py + test_llm_engine_admission.py + test_generate_sampling_params_length.py + test_async_engine.py -> 36 passed in 2.57s"
+  }
+}

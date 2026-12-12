@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "182001-r2",
+  "created_at": "2026-12-05T18:25:16+0800",
+  "branch": "bench-dev-improved-182001-r2-agent1",
+  "proposal_id": "182001-r2-round-perf-index-closure",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:182001-r2-round-perf-index-closure",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "every rounds[*].perf_index must equal the geometric mean of that round's own case ratios. A225 re-derives a comparison's ratios from the row's headline index, A223 re-reads the headline index against the artifact, and check_config_identity re-reads the config, but the per-round index printed beside the ratios it is built on was re-read by no arm: a round can report an index its own measurements do not produce -- a failing round filed as a passing one -- and the archive stays green. A230 recomputes prod(ratios)**(1/n) at abs_tol=1e-9 over 60 rows and 240 rounds: 240 close, 0 do not, 0 make no claim. No threshold, no golden byte and no measurement path changed.",
+  "notes": "release-safety arm: no timed path touched, no gate run, perf_index pinned to 1.0; v011 decode_b8 78.76 tok/s stands as the latest measured perf number",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/182001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -1,0 +1,60 @@
+{
+ "run_id": "211602",
+ "cycle": "211602",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-211602-agent1",
+ "base_sha": "4b99fed4d6b755affa81043b7f6ff3fe9aa208fc",
+ "decided_at": "21:25:47",
+ "approved": {
+  "id": "211602-lane7-stamp-resolve-containment",
+  "lane": "lane7",
+  "title": "C2 anchor: resolve the cited stamp before trusting it (close the three path-level fail-opens in check_release_state)",
+  "one_variable": "C2 anchor 里「引用 stamp 的路径判据」从纯词法标签改成先 resolve 再要求落在 root.resolve() 之内；非仓内即记 problem。公式、常量、写端、C1 判据一律不动。",
+  "verdict": "PATCH_READY",
+  "reason": "本轮唯一变量。TL 亲验：三条路径级 fail-open 各自独立复现（临时目录真实骨架，穿越/绝对仓外/符号链接各拿到 problems=[]），打补丁后各返回 1 条 problem；真档案 1155 行 / accepted 11 / G1_tests true 4 行全部仓内相对路径且非链接 → 0 翻转，problems []。RED 3 failed 3 passed、GREEN 6 passed（相邻合计 40 passed）。lane8 独立复核同一结论，并把这条排在队列第 0 条 approved 形状守卫之前，理由是形状守卫 fail-closed（写前崩），本缺陷 fail-open（静默认证）。",
+  "approval_conditions": [
+   "both sides resolved: stamp.resolve().relative_to(root.resolve())",
+   "catch (OSError, RuntimeError, ValueError) so symlink loops / broken links stay fail-closed",
+   "3 new RED cases (relative traversal with real dirs, absolute outside, symlink outside) + 1 real-archive green case + 1 fail-closed case",
+   "no change to TEST_EVIDENCE_SINCE, C1 predicate, formulas, writer, or mini_vllm/"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "21:22:50",
+  "lane2": "21:22:11",
+  "lane3": "21:20:28",
+  "lane4": "21:25:39",
+  "lane5": "21:23:58",
+  "lane6": "21:24:54",
+  "lane7": "21:19:13",
+  "lane8": "21:21:21"
+ },
+ "late_filed": [],
+ "verdicts": {
+  "lane1": "deferred",
+  "lane2": "deferred",
+  "lane3": "deferred",
+  "lane4": "declined",
+  "lane5": "deferred",
+  "lane6": "deferred",
+  "lane7": "approved",
+  "lane8": "deferred"
+ },
+ "census": {
+  "ledger_rows": 1155,
+  "accepted": 11,
+  "g1_true": 4,
+  "g1_true_rows": [
+   "172002",
+   "091641",
+   "033005",
+   "082254"
+  ],
+  "rows_citing_tmp": [
+   "124848",
+   "130141"
+  ],
+  "rows_citing_tmp_decision": "both rejected (130141 has G1_tests true)",
+  "flips_after_patch": 0
+ }
+}

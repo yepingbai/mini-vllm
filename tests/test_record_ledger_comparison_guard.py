@@ -1,0 +1,143 @@
+"""Pin the last parse before a ledger row is written to one legible refusal.
+
+``record_ledger.py`` copies ``--comparison`` verbatim into an append-only row,
+and it used to read that file with a bare
+``json.loads(Path(args.comparison).read_text())``: the one unguarded parse in
+the writer.  Two shapes were reported as tracebacks that name nothing the
+caller can act on:
+
+* a truncated/corrupt comparison exited 1 with 16 stderr lines whose last line
+  was ``json.decoder.JSONDecodeError: Unterminated string ...`` -- the path
+  appeared **nowhere** in the output (measured on ``gates/041002/comparison.json``
+  truncated to 120 bytes);
+* a comparison whose top level was a JSON list exited 1 with
+  ``AttributeError: 'list' object has no attribute 'get'`` raised in
+  ``accuracy_identity_mismatches`` (:216), i.e. a type confusion three frames
+  away from the read that allowed it.
+
+``load_comparison`` refuses exactly those two shapes with a single line naming
+the absolute path.  Everything else stays where it was: identity checks, the
+G0-G6 gates, and the atomic write are unchanged, and a parseable object with
+missing or wrong-typed fields is still judged field by field by the gates
+(tested below so the guard cannot grow into a second, quieter rule set).
+"""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from scripts import record_ledger
+
+ROOT = Path(__file__).resolve().parent.parent
+RECORD = ROOT / "scripts" / "record_ledger.py"
+
+
+def _refusal(path):
+    """Call the guarded read and return the one-line refusal it raised."""
+    with pytest.raises(SystemExit) as excinfo:
+        record_ledger.load_comparison(path)
+    message = str(excinfo.value)
+    assert message.startswith("error: "), message
+    assert "\n" not in message, f"refusal must be one line, got {message!r}"
+    assert str(Path(path).resolve()) in message, message
+    return message
+
+
+def test_truncated_json_is_refused_with_the_path(tmp_path):
+    broken = tmp_path / "trunc.json"
+    broken.write_text('{"kind": "gate_comparison", "passed": tr', encoding="utf-8")
+    message = _refusal(broken)
+    assert "cannot read comparison" in message
+    assert "Expecting value" in message or "JSONDecodeError" not in message
+
+
+def test_empty_file_is_refused_with_the_path(tmp_path):
+    empty = tmp_path / "empty.json"
+    empty.write_text("", encoding="utf-8")
+    assert "cannot read comparison" in _refusal(empty)
+
+
+def test_top_level_list_is_refused_as_a_type(tmp_path):
+    listed = tmp_path / "list.json"
+    listed.write_text("[1, 2, 3]\n", encoding="utf-8")
+    message = _refusal(listed)
+    assert message.endswith("is list, not a JSON object"), message
+
+
+@pytest.mark.parametrize(
+    "payload,type_name",
+    [("null\n", "NoneType"), ('"a string"\n', "str"), ("7\n", "int")],
+)
+def test_top_level_scalars_are_refused_as_a_type(tmp_path, payload, type_name):
+    scalar = tmp_path / f"{type_name}.json"
+    scalar.write_text(payload, encoding="utf-8")
+    assert _refusal(scalar).endswith(f"is {type_name}, not a JSON object")
+
+
+def test_missing_file_names_the_path(tmp_path):
+    missing = tmp_path / "absent.json"
+    message = _refusal(missing)
+    assert "cannot read comparison" in message
+    assert "No such file" in message or "Errno" in message
+
+
+def test_directory_instead_of_file_is_refused(tmp_path):
+    directory = tmp_path / "a_directory.json"
+    directory.mkdir()
+    assert "cannot read comparison" in _refusal(directory)
+
+
+def test_invalid_utf8_is_refused(tmp_path):
+    binary = tmp_path / "binary.json"
+    binary.write_bytes(b"\xff\xfe\x00{\x00}\x00")
+    assert "cannot read comparison" in _refusal(binary)
+
+
+def test_a_valid_object_round_trips_unchanged(tmp_path):
+    good = tmp_path / "comparison.json"
+    payload = {"kind": "gate_comparison", "passed": False, "nested": {"a": [1, 2]}}
+    good.write_text(json.dumps(payload), encoding="utf-8")
+    assert record_ledger.load_comparison(good) == payload
+
+
+def test_a_parseable_object_is_not_rejected_for_missing_fields(tmp_path):
+    """The guard must not become a second, quieter set of field rules."""
+    sparse = tmp_path / "sparse.json"
+    sparse.write_text("{}\n", encoding="utf-8")
+    assert record_ledger.load_comparison(sparse) == {}
+
+
+def test_cli_reports_the_refusal_as_one_line(tmp_path):
+    """End to end: the guard is wired into ``main``, not just importable."""
+    broken = tmp_path / "trunc.json"
+    broken.write_text('{"kind": "gate_comparison"', encoding="utf-8")
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(RECORD),
+            "--comparison",
+            str(broken),
+            "--run-id",
+            "020039",
+            "--branch",
+            "bench-dev-improved-020039-agent1",
+            "--decision",
+            "rejected",
+            "--reason",
+            "guard",
+        ],
+        cwd=str(ROOT),
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1, result.stderr
+    lines = result.stderr.strip().splitlines()
+    assert len(lines) == 1, result.stderr
+    assert lines[0].startswith("error: cannot read comparison ")
+    assert str(broken.resolve()) in lines[0]
+    assert result.stdout == ""

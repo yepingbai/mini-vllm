@@ -1,0 +1,18 @@
+{
+  "passed": 1126,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1121,
+  "summary": "1126 passed, 1 warning in 41.77s",
+  "raw": "1126 passed, 1 warning in 41.77s",
+  "command": "python3 -m pytest tests -q",
+  "new_tests": [
+    "tests/test_sequence_block_size_ownership.py::test_a_second_engine_cannot_re_decompose_a_live_sequence",
+    "tests/test_sequence_block_size_ownership.py::test_the_prefix_hash_input_does_not_move_under_a_live_sequence",
+    "tests/test_sequence_block_size_ownership.py::test_every_block_of_a_live_sequence_stays_indexable",
+    "tests/test_sequence_block_size_ownership.py::test_new_sequences_adopt_the_published_geometry",
+    "tests/test_sequence_block_size_ownership.py::test_the_class_attribute_still_reports_the_last_published_value"
+  ],
+  "note": "full suite on the patched prerelease tree (b6657c7): 1126 passed, 0 failed, which is the base commit's 1121 plus the five new cases in tests/test_sequence_block_size_ownership.py. Four of those five are the red ones: against the unpatched mini_vllm/engine/sequence.py the file is 4 failed / 1 passed, the failures being the live-geometry, hash-input, indexability and class-attribute cases. The fifth ('new sequences adopt the published geometry') passes on the base tree too, which is what stops the fix from freezing geometry process-wide."
+}

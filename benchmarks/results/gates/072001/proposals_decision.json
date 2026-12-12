@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "072001",
+  "id": "docs-file-line-citation-audit",
+  "note": "217 doc file:line citations in 39 docs: 214 land on non-blank lines, 3 on blank lines, 0 out of range, 0 unresolvable; the runbook's make_dashboard.py offset was fixed in the same round"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "c390f02d",
+ "branch": "bench-dev-improved-072001-agent1",
+ "cycle": "072001",
+ "decision": "rejected",
+ "filed": [
+  "docs-file-line-citation-audit",
+  "docs-file-line-citation-audit-w2",
+  "docs-file-line-citation-audit-w3",
+  "docs-file-line-citation-audit-w4",
+  "docs-file-line-citation-audit-w5",
+  "docs-file-line-citation-audit-w6",
+  "docs-file-line-citation-audit-w7",
+  "docs-file-line-citation-audit-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/072001/proposals.json",
+ "run_id": "072001"
+}

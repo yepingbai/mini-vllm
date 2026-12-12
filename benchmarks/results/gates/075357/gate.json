@@ -1,0 +1,125 @@
+{
+ "kind": "gate",
+ "schema_version": 2,
+ "cycle": "075357",
+ "run_id": "075357",
+ "base_sha": "a5e1d43c787854e64a01d5904457dc67a1865bd8",
+ "branch": "bench-dev-improved-075357-agent1",
+ "commit": "dfd3e38dc454e299a8ccef3911cfa9deb617e446",
+ "approved_proposal": "corr-0735-retire-publishes-idle",
+ "decision": "rejected",
+ "perf_index": 0.9961462044311886,
+ "min_perf_index": 1.03,
+ "passed": false,
+ "failure_reasons": [
+  "perf_index=0.996<1.03"
+ ],
+ "reason": "The approved change is a correctness fix with zero surface on the decode path, so the gate was expected to land at the null. It did: perf_index 0.9961, all four per-round indices inside the honest null band (0.9966/1.0056/1.0003/1.0033), 9th-of-10th consecutive bar block. Nothing merges.",
+ "one_variable": "Republish _stats at every retirement boundary instead of only after a successful step(): one _refresh_stats() at the end of _finish plus a terminal idle publish in _engine_loop's finally when the worker died fatally.",
+ "timed_path_untouched": true,
+ "timed_path_evidence": "The decode hot loop still takes exactly one _refresh_stats() per step (async_engine.py:290); the added refresh sits at the end of _finish, which only runs on retirement (abort control message, the _submit guards, _abort_all), and the fatal publish is a dict update of constants in the loop's finally. scheduler.stats() is a lock-free O(1) read of len(waiting)/len(running) plus block-manager counters, no GPU sync, no allocation on the step path.",
+ "perf": {
+  "perf_index": 0.9961462044311886,
+  "decode_b8": {
+   "baseline_tok_s": 81.0454264178748,
+   "candidate_tok_s": 82.07804803206555,
+   "ratio": 1.0127412694316211,
+   "cv_baseline": 0.0063590688254512385,
+   "cv_candidate": 0.021991669852469347,
+   "samples_per_side": 8
+  },
+  "decode_b1": {
+   "baseline_tok_s": 16.44250799122592,
+   "candidate_tok_s": 16.217160628785805,
+   "ratio": 0.9862948302922909,
+   "cv_baseline": 0.037850018184635965,
+   "cv_candidate": 0.03425463420428347,
+   "samples_per_side": 8
+  },
+  "prefill_512": {
+   "baseline_ttft_p50_ms": 1307.9190272837877,
+   "candidate_ttft_p50_ms": 1321.6512436047196,
+   "ratio_base_over_candidate": 0.9896098033521474,
+   "cv_baseline": 0.025574743292826625,
+   "cv_candidate": 0.02544831351965424,
+   "samples_per_side": 8
+  },
+  "rounds": [
+   0.9966443673785818,
+   1.0055993642901904,
+   1.0003049034905394,
+   1.003295814904742
+  ],
+  "rounds_median": 1.0018003591976408,
+  "loadavg_at_gate_end": [
+   6.96240234375,
+   5.87109375,
+   7.32763671875
+  ],
+  "duration_s": 230.40389137528837,
+  "accuracy": {
+   "mode": "exact",
+   "exact": 12,
+   "total": 12,
+   "token_agreement": 1.0,
+   "invalid_token_ids": [],
+   "passed": true,
+   "arms": [
+    "sequential"
+   ],
+   "note": "The batched arm from 073351 never landed (that cycle was rejected), so this gate's checker is the single sequential arm; a 12/12 here is not the both-arms verdict the runbook describes from 073351 on."
+  }
+ },
+ "accuracy": {
+  "mode": "exact",
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "invalid_token_ids": [],
+  "passed": true,
+  "arms": [
+   "sequential"
+  ],
+  "note": "The batched arm from 073351 never landed (that cycle was rejected), so this gate's checker is the single sequential arm; a 12/12 here is not the both-arms verdict the runbook describes from 073351 on."
+ },
+ "pytest": {
+  "baseline": 989,
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "failed": 0,
+  "errors": 0,
+  "green_after": "991 passed, 8 warnings in 34.89s",
+  "new_tests": [
+   "tests/test_async_engine.py::test_metrics_return_to_idle_after_abort",
+   "tests/test_async_engine.py::test_metrics_return_to_idle_after_fatal_worker_exit"
+  ],
+  "red_first": "2 failed in 20.82s",
+  "red_first_detail": "With the patch stashed, both new tests fail on the branch's own base: abort leaves stats at running=1 / kv_cache_usage=0.0625 while all 64 KV blocks are free; the fatal case leaves the crashed sequence in scheduler.running so the facade serves the same busy snapshot forever. With the patch: 2 passed in 0.22s.",
+  "note": "989 tests on base a5e1d43 -> 991. The two new tests exercise the abort and fatal retirement paths end-to-end through a real tiny-model engine; no timed path gains work (the refresh is one lock-free O(1) scheduler read per retirement and the fatal publish is zeros)."
+ },
+ "test_suite": {
+  "baseline_passed": 989,
+  "new_tests": 2,
+  "red_first": "2 failed in 20.82s",
+  "red_first_detail": "Both new tests fail with the patch stashed (stale running=1 / kv_cache_usage=0.0625 at zero active requests) and pass with it (2 passed in 0.22s).",
+  "green_after": "991 passed, 8 warnings in 34.89s"
+ },
+ "changed_files": [
+  "mini_vllm/engine/async_engine.py",
+  "tests/test_async_engine.py"
+ ],
+ "cycle_notes": "10th consecutive bar block. All 8 lanes returned 5 proposals + 4 no_lever; the lead killed lin-m8-splitk before construction after its own 40 s cold A/B (split-K regresses 0.74-0.82x at M=8 on all four gated shapes, parity 5e-5), leaving the gate-inert correctness fix as the only defensible variable. Accuracy is 12/12 but on the sequential arm only: 073351's batched arm never landed because that cycle was rejected.",
+ "errata": [
+  "accuracy.json git_dirty=true is the known false positive: the tree was clean (comparison.json records dirty=false for the same commit dfd3e38) and the bit sees the gate's own untracked output directory. rel-075357's census is now 42/78 dirty with 14 self-contradicting rows, 0 readers, 0 ledger rows; the one-token fix stays deferred.",
+  "From 073351 on the runbook expects an accuracy PASS to mean both arms. That is only true on branches that carry 073351's checker; prerelease (and therefore this branch) still has the sequential arm alone, so 12/12 here is weaker than the runbook language implies.",
+  "lin's linear.py:52-61 docstring still claims '~10.5 ms of a 94.3 ms batch-1 step'; the measured b1 linear is 69% of a 57 ms step. The stale 3.19 ms epilogue handoff also stands unclaimed."
+ ],
+ "deferred_next": [
+  "rel-075357: --untracked-files=no at check_accuracy.py:171 (one token, third cycle unclaimed)",
+  "samp-075357: vocabulary bounds + fractional-id rejection on stop_token_ids",
+  "meth-735: equal-length batched arm so the mirror path is actually exercised",
+  "lin follow-on: M=8 panel bmm is per-call-overhead-bound, not read-bound; any b8 win must remove calls",
+  "the 1.03 bar needs a human: it is true +2.61% while every measured lane ceiling is ~1.01",
+  "Stranded correctness work: 18 approved-but-unmerged branches including this one"
+ ],
+ "harness_finding": "Per-lane probes push loadavg to 40+, and the gate still passes when they overlap, but the gate's own loadavg at end was 6.96/5.87/7.33 this cycle with all lanes idle before launch -- the null spread (rounds 0.9966..1.0056) is consistent with the archived 1.3-1.7 pp null sd, so a 1.03 bar on a single 4-round gate remains a ~6-13% false-positive instrument rather than a 2.6% one."
+}

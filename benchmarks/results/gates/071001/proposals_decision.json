@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "071001",
+  "id": "pytest-suite-composition-arm-test-coverage",
+  "note": "4490 collected tests: 3222 arm tests in 301 files covering 271 of 310 arm ids, 772 engine/api, 299 tooling, 197 report; 40 arm ids are untested and tests/js collects nothing"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "afb3c95f",
+ "branch": "bench-dev-improved-071001-agent1",
+ "cycle": "071001",
+ "decision": "rejected",
+ "filed": [
+  "pytest-suite-composition-arm-test-coverage",
+  "pytest-suite-composition-arm-test-coverage-w2",
+  "pytest-suite-composition-arm-test-coverage-w3",
+  "pytest-suite-composition-arm-test-coverage-w4",
+  "pytest-suite-composition-arm-test-coverage-w5",
+  "pytest-suite-composition-arm-test-coverage-w6",
+  "pytest-suite-composition-arm-test-coverage-w7",
+  "pytest-suite-composition-arm-test-coverage-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/071001/proposals.json",
+ "run_id": "071001"
+}

@@ -1,0 +1,54 @@
+[
+  {
+    "agent": "agent1+w1+w2",
+    "claim": "**dashboard 头条取行缺少 accepted 过滤，是写入端缺陷；修复必须四个点同时改。** （1）缺陷：`make_dashboard.py:314-318` 的 `latest_measured` 返回「最后一行有任何非空 case 候选」，调用点 `:839`，消费 8 个 summary 键 `:870-877`；`latest_accepted(cycles)` 就在 `:321-325` 但**零调用**（死代码，`f83d2aa2` 加的）。（2）后果（实测，非推断）：committed 板上头条 `latest_cycle=130001`、`perf_index 0.9888`、B1 `16.44`、B8 `82.38`、prefill `901.73`，而 run `130001` 的 `decision=rejected`；最新 **accepted** 行是 `033005`（= 冻结 bundle v011）：`perf_index 1.0995477010754384`、B1 `15.9362`、B8 `78.7644`、prefill `901.63`。即首页把**未接受的实验**当成了当前水平，B1/B8 各高估 ~3.2%/~4.6%。（3）**同义反复**：A24 与 A34 用**同一套无 accepted 规则**重算「latest」，所以两条断言在坏板上照样 PASS；A27 用同一规则重算 index.html 的 KPI 条，是**没人计入的连带臂**。（4）锁步证明（w2 在 `cp -a` 副本里三次全量跑，69-71 s）：原始代码+原始板 → `RESULT: PASS` 0 错误 480 警告；只改写入端+三个断言、板不重发 → `FAIL` **恰好 3 个**新错误 `A24`/`A27`/`A34`，其余 470 余条臂全绿，480 警告不变；改完并重生成板 → `PASS` 0 错误 480 警告，diff 只有 12 行计数器（dead-statement 6582→6589、host-path 13531→13540、call-signature 10988→10989），警告签名逐条一致。（5）连带臂是实测抓到的：本分支先只改了写入端+A24/A34 并重生成板，pristine A27 立刻报 `B1 decode: board prints '15.9 tok/s', the archive implies '16.4 tok/s'; B8 decode: 78.8 vs 82.4`（counts [1,5,3,0]）；prefill 在 0dp 上碰巧一致（902 ms）。（6）修后 summary：`latest_cycle 033005`、`latest_perf_index 1.0995477010754384`、`b1 15.93615381587703`、`b8 78.7643590802359`、`prefill_ms 901.6266828402877`、`b1_delta +189.7% vs #1`、`b8_delta +106.1% vs #1`、`prefill_delta -35.0% vs #1`；`cumulative 2.8371683108159402`、`accepted 11`、`cycles 1138` **不变**（链条本身一直是对的）。（7）影响面（w1 逐产物核过）：只有 `dashboard.json` + `index.html` 变；`PERF_TREND.md`/`figs/*.svg`/`live-cycles-data.js`/`live.html`/`ledger-index.json`/`gate_registry.json` 不变；`PERF_TREND.md` 本来就印 15.94/78.76，所以此修是把**互相矛盾**的产物对齐；没有任何测试钉住 82.38/16.44/130001；runbook `:483`、`:497-498`、`:9577` 的旧数字是**历史/附录**，不改写，只在 §7.309 追加。（8）测试：新增 **7** 条（`test_dashboard.py` 3 条含「committed 板头条必须是 accepted 行」、`test_check_evidence_dashboard_versions.py` 1 条、`test_check_evidence_dashboard_summary.py` 2 条、`test_check_evidence_index_kpis.py` 1 条），红先绿后：新臂+旧板必红、重生成后必绿。（9）**根因层**：`decision` 是 compact 行唯一携带的判定（板行不带 gates/accuracy），writer 用 `accepted_cycle`（11/11 与 decision 等价，residual 类：将来若有 `decision=accepted` 但 `accepted_cycle` 为假的行，writer 与断言会分叉）；这一条写进 §7.309 caveats。本轮 perf_index 记 1.0，是 release-safety 记录而非性能主张；未改引擎计时路径。",
+    "measured": true,
+    "variable": "`benchmarks/make_dashboard.py:839` 的头条取行：`latest_measured(cycles)`（最后一行有任何 case 候选，**无 accepted 过滤**）→ `latest_accepted(cycles) or latest_measured(cycles)`；并同步把重算同一规则的**三条**证据断言 A24(`check_dashboard_versions`)、A27(`index_board`，index.html KPI 条)、A34(`check_dashboard_summary`) 改成 accepted-first（仅当档案里没有任何 accepted 行时才回落到最新 measured 行），再重生成 tracked 产物 `dashboard.json`/`index.html`。",
+    "verdict": "approved",
+    "id": "dashboard-headline-lockstep-20261211-055559"
+  },
+  {
+    "agent": "w4",
+    "claim": "RMSNorm 文档三处错误：weight「永远 fp32」、per-call 单值延迟、溢出阈值 ~1e19",
+    "measured": false,
+    "variable": "**三处都成立，但没有一条是 perf 变量，且 (b) 的原始数字在本树上不存在**：「26.7 ms/129 µs/1490 µs/3186 µs/208 µs」在 `docs/` 下 **grep 零命中**，唯一发表的 per-call 数是 `:10395` 的 `133.8 µs`（200 次均值），而 200×133.8 µs = **26.76 ms**，所以「26.7 ms」几乎肯定是把 200 次总量读成了单次（200x 单位错），不是 mmap 假象；并且 `MALLOC_MMAP_THRESHOLD_=128MB` 在本机**没有**提速（1471.6 vs 1245.3 µs）。但实质缺陷更严重：同进程同形状只要「保活输出」就从 **105.1 µs 变 686.1 µs（6.53x）**，进程内第一组 200 次 1477.4 µs（14x），1 线程 2350 µs，32 线程 33.0 ms —— `:10395` 的「133.8 µs，0.1 µs 精度」是被长尾污染的均值。(a) 实测成立：`layernorm.py:21` 的 `nn.Parameter(torch.ones(h))` 无 dtype 参数，`model_runner.py:112` 先 `set_default_dtype(config.dtype)` 才建模型，所以 `--dtype bfloat16` 下 weight 是 **bf16**、输出也是 bf16；fp16 默认 + bf16 输入仍出 fp32，所以正确规则是「输出 dtype = promote(输入, weight)」，不是「永远 fp32」。runbook 自相矛盾（`:18827-18830`、`:21886` 已经是对的），缺陷局限在 `:16440`/`:16544-16545`/`:7468`。(c) 精确成立：trip point 实测 **5.76461e17**（hidden 1024，bisect 与 `sqrt(fp32max/n)` 比值 1.0000），n=128 → 1.63048e18、n=2048 → 4.07619e17；`x=1e19` 时 `x²=1e38` **不**溢出（3.4e38 才是上限），溢出在 fp32 **归约求和**。结论：并入 §7.309 的文档订正段，不单独开支线、不构成门禁变量",
+    "verdict": "refuted",
+    "id": "055559-norm-doc-corrections-w4"
+  },
+  {
+    "agent": "w3",
+    "claim": "仍有未开的单变量性能车道能把 `perf_index` 推过 1.03",
+    "measured": false,
+    "variable": "**无车道可开（算术闭合）**：16/16 编号车道 + prec 全关闭；最好实测上限 **1.0278**（差bar 0.21%）、最好投影 1.0280；4 轮门禁零假设带 **0.9735–1.0375**、MDE **1.0423**，所以没有任何存活杠杆大于最小可证效应。69 个已测门禁：4 accepted（`033005 1.0995`、`172002 1.0436`、`082254 1.048`、`091641 1.1659`）、65 rejected、其中 15 个过 bar 仍被拒、1032 个 `no_gate`、最后一次接受 2026-12-03T03:30。唯一合法开口是**instrument 本身**（bar/rounds/estimator），需人工批准的标定提案",
+    "verdict": "deferred",
+    "id": "lane-scan-055559-w3",
+    "why": "不是可跑变量；登记为「需人工标定」的开口，本轮不动"
+  },
+  {
+    "agent": "w5",
+    "claim": "`qwen3.py` 的 `rope_theta` 兜底分支是活 bug，会让模型静默用错 base",
+    "measured": false,
+    "variable": "**作为活 bug 被证伪，作为潜在脆弱性成立**：transformers 5.17.0 确实删掉了顶层 `config.rope_theta`（搬进 `rope_scaling`/`rope_parameters`），`qwen3.py:110` 的 `1e6` 兜底**确实会执行**；但 `:54-55` 紧接着从 `config.rope_scaling` 重读 `rope_theta`，而 5.17 的 `convert_rope_params_to_dict` **总是**填这个字典，所以 base 正确解析为 1000000，`1e6` 字面量是**死代码**；`cos_sin_cache` sha256 `03fab4befc1f5904` 未变。没有任何门禁数字受影响，门禁也永远碰不到它。仍是 wrong-by-construction：依赖下游偶然救援、读 transformers 私有归一化细节、忽略规范名 `rope_parameters`、默认值 1e4 与 1e6 矛盾。「~6 行修法可并入下一次已触碰 `qwen3.py` 的改动」——本轮不动，登记",
+    "verdict": "deferred",
+    "id": "rope2-055559-w5-rope-theta-fallback",
+    "why": "robustness 变量，非正确性 bug、非 perf；并入将来触碰 `qwen3.py` 的改动，不单独开周期"
+  },
+  {
+    "agent": "w6",
+    "claim": "两个独立 HTTP 表面缺陷：非根路由 307 用客户端可控 `Host` 拼绝对 `Location`；路由层 404/405 绕过 OpenAI 错误信封",
+    "measured": false,
+    "variable": "两条都**真实可复现**（86 条测试前后全绿；v1 一行已验证：307+Host 回显 → 404 无 `Location`，13 条非根路由其余不变）；v2 在本环境必须描述为「router 404/405 不用项目信封」而不是「text/plain」——FastAPI 已用 `setdefault` 把 `starlette.exceptions.HTTPException` 基类键塞成 `{\"detail\":...}` 的 JSON 处理器，且 **`Allow: GET` 已在**，所以「Allow 透传」在这里是回归保护；v2 的 diff 也保持路由抛出的 HTTPException body 逐字节不变。**「删掉一个注册」不是修法**（`ExceptionMiddleware` 会重新塞 text/plain 默认处理器），必须**覆盖基类键**并透传 `exc.headers`",
+    "verdict": "deferred",
+    "id": "055559-api-router-defects-w6",
+    "why": "两个**独立**变量、都非性能（门禁不碰 HTTP，`CLOSED_DOORS #11`），必须分两个 commit；下一周期候选，本轮不落地"
+  },
+  {
+    "agent": "w7",
+    "claim": "服务端 CLI 有未校验的操作面：`--port` 越界值起错端口/直接崩；引擎初始化错误被通用 `RuntimeError` 埋掉",
+    "measured": false,
+    "variable": "**真实缺陷、全非性能**：`--port 70000` → 只绑 `70000 & 0xFFFF = 4464` 而日志仍打印 70000（探针连的是 4464）；`--port 65536` → 绑**临时端口**（实测 45959）却打印 65536；`--port -1` → 9 秒加载后 `exit 3` + `[Errno -8] Servname not supported for ai_socktype`；初始化失败 4 例（不存在模型/`--dtype int8`/`--max-model-len -5`/`--num-kvcache-blocks 1`）都 `exit 1` + 41-47 行 stderr + 3 个 traceback 块，**最后一行**恒为 `RuntimeError: failed to initialize the engine`，可行动的 `ValueError` 只在中间出现（`__cause__` 已存在但被消息掩盖）。**w7 更正一条**：`--max-model-len 999999` **不会**失败——`Config` 静默夹到 40960 仍能起服务（新的潜在缺陷）。另一条：`--log-level bogus` → `exit 1` + `KeyError: 'bogus'` at `uvicorn/config.py:420`，与 runbook `:17871`/`:20652`/`:20698` 的说法矛盾",
+    "verdict": "deferred",
+    "id": "cli-surface-055559-w7",
+    "why": "两个**独立**变量（`--port` 校验须保留 `--port 0` 合法；`__cause__` 透出会改变错误契约），与门禁计时无交集；下一周期候选，本轮不落地"
+  }
+]

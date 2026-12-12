@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "前缀缓存的孪生共享只在跨步成立：block_size=4、池 40、13 token prompt（3 个满块 + 第 4 块 1 token）。同一批 add 三条再 step()：三条各占 [0,1,2,3]/[4,5,6,7]/[8,9,10,11]、ref 全 1、空闲 28，索引由最后注册者持有——hash_blocks 在本步 prefill 之后才登记，同批请求的 can_allocate 都跑在登记之前。改为一 step 一条：B 拿到 A 的块 id 并把 ref 加到 2，C 加到 3，共享止于第 3 块（can_allocate 的 range(num_blocks-1) 不匹配最后一块），3 条实际占 3 个共享块 + 3 个私有块 = 6 块。三条跑完后 ref 全 0、空闲 40、索引仍留 4 条，空闲链表头是 [9,10,...]（deallocate 逆序追加尾部、_allocate_block 头部 popleft），新来一条不同 prompt 的 13 token 请求拿到 [9,10,11,12]——刚释放的孪生块排在队尾、最后才被复用",
+    "measured": true,
+    "variable": "前缀缓存共享时序（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "pc-twin-cross-step-fifo"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "改 memcpy 路径可让 prefill 每 token 从 2.3 ms 降到 1.8 ms",
+    "measured": false,
+    "variable": "内存拷贝",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "allocator trim 能把跨引擎 RSS 增量 2383.9 MB 压到 1000 MB 以内",
+    "measured": false,
+    "variable": "内存分配器",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "把 top_k/top_p 合并进同一次 softmax 前筛选，temp=1 核采样吞吐提升 3%",
+    "measured": false,
+    "variable": "采样路径",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "perf_index 三例比值在 1.03 附近会翻转，改 pooling 方式能稳定判据",
+    "measured": false,
+    "variable": "估计器",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "w7",
+    "claim": "k7 _CONTEXT 单例跨引擎泄漏可用析构重置修掉且不改调度行为",
+    "measured": false,
+    "variable": "全局上下文",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "w8",
+    "claim": "发布版本快照可从 v011 升到 v012 而无需新门禁数据",
+    "measured": false,
+    "variable": "发布元数据",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

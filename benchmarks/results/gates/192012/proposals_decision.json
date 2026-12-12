@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "192012",
+  "id": "release-state-check",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/192012/no_gate.json",
+ "base_sha": "fa11b21b",
+ "branch": "bench-dev-improved-192012-agent1",
+ "cycle": "192012",
+ "decision": "rejected",
+ "filed": [
+  "release-state-check",
+  "release-state-check-w2",
+  "release-state-check-w3",
+  "release-state-check-w4",
+  "release-state-check-w5",
+  "release-state-check-w6",
+  "release-state-check-w7",
+  "release-state-check-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/192012/proposals.json",
+ "run_id": "192012"
+}

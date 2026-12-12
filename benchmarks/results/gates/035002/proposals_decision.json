@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "035002",
+  "id": "context-global-no-sentinel",
+  "note": "文档记录：Context 全局单实例语义，无 perf 变量"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

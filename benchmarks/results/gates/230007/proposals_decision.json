@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "230007",
+  "id": "a74-covers-3-of-11-accepted",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/230007/no_gate.json",
+ "base_sha": "9125ae84",
+ "branch": "bench-dev-improved-230007-agent1",
+ "cycle": "230007",
+ "decision": "rejected",
+ "filed": [
+  "a74-covers-3-of-11-accepted",
+  "a74-covers-3-of-11-accepted-w2",
+  "a74-covers-3-of-11-accepted-w3",
+  "a74-covers-3-of-11-accepted-w4",
+  "a74-covers-3-of-11-accepted-w5",
+  "a74-covers-3-of-11-accepted-w6",
+  "a74-covers-3-of-11-accepted-w7",
+  "a74-covers-3-of-11-accepted-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/230007/proposals.json",
+ "run_id": "230007"
+}

@@ -1,0 +1,48 @@
+{
+ "cycle": "005001",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-005001-agent1",
+ "base_sha": "b51db3e",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the committed gate registry must pin the ledger it summarises",
+ "one_variable": "whether the ledger_digest a committed benchmarks/results/gate_registry.json carries is re-derived from the ledger bytes as committed, or trusted because the tool that wrote it can re-derive it -- four tests covering match, an added row, an edited row and a missing registry, no measurement.",
+ "reason": "The gate registry is the only published table check_evidence never opened, and the only thing that re-read its ledger_digest was gate_registry.py --check -- the writer re-deriving its own substitution. A registry left behind by a ledger that gained a row would keep its old pin and every table derived from it would stay a row short, silently. The arm recomputes the byte-level pin over the ledger as committed. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "005001-registry-ledger-digest"
+  ],
+  "approved": "005001-registry-ledger-digest",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/005001/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_registry_digest.py",
+  "benchmarks/results/gates/005001/proposals_decision.json",
+  "benchmarks/results/gates/005001/pytest.json",
+  "benchmarks/results/gates/005001/no_gate.json",
+  ".orchestrator/proposals/005001/",
+  "benchmarks/ledger/005001.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/005001/pytest.json",
+  "baseline": 1628,
+  "passed": 1632,
+  "failed": 0,
+  "delta": 4,
+  "raw": "1632 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-005001-agent1 with the registry-digest arm in place (1632 = 1628 baseline + 4 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/005001/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether the gate registry's ledger_digest is the archive it is committed with. The registry is the one published table the independent gate never opened, and its pin was re-read only by the writer's own --check. The arm recomputes the writer's byte-level pin -- sha256 over (filename, NUL, bytes, NUL) of every ledger file in sorted order -- and requires the committed registry to carry it. Measured after publish, on 443 rows: 26 artifacts state a row count, 26 compared with the archive order, 22 matched, 4 reported and 0 unresolved; registry-digest 1 registry, 1 value compared with the ledger bytes, 1 matched, 0 unreadable; version-dashboard unchanged at 9969/9969; artifact counts and metrics-identity unchanged. The four WARNs are the immutable artifact row counts A42 already reported (205005, 220003-r2, 232400, 233455). Honest boundary: the arm pins bytes, so it catches a stale or hand-edited registry but not a ledger and a registry corrupted together, and it does not re-derive the registry's per-row status tallies or its markdown page -- those stay unread. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

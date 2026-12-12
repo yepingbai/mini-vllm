@@ -1,0 +1,107 @@
+{
+ "cycle": "222002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-222002-agent1",
+ "base_sha": "303ad42e7284e1903db3fd18d2933d2f7b489823",
+ "approved_proposal": "gate-222002",
+ "supplement_proposal": null,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 (per GOV-E1). No timing was run this cycle.",
+ "one_variable": "whether an incomplete round set (the ^rounds_incomplete: failure reason) makes record_ledger.reproducibility() return False",
+ "changed_files": [
+  "scripts/record_ledger.py",
+  "tests/test_ledger_g4_structural.py",
+  "benchmarks/results/gates/222002/no_gate.json",
+  "benchmarks/results/gates/222002/pytest.json",
+  "benchmarks/ledger/222002.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat 303ad42 -- mini_vllm/ benchmarks/bench_gate.py is empty: the change is in the ledger's G4 derivation (scripts/record_ledger.py) plus its tests"
+ ],
+ "reason": "Cycle 220003 made decide() fail a gate whose round list is incomplete, but the emitted reason had no consumer in the ledger: reproducibility() scanned only anchored CV breaches and unusable samples, so a run with zero or partial complete ABBA rounds was still stamped G4_reproducibility: true, and gate_registry classified it measured_clean -- the only status quotable as 'G4 assessed and clean', and the one that counts toward gates_assessed_clean. The clause now matches ^rounds_incomplete: and returns False. rounds_not_consistent stays True on purpose: a complete but inconsistent round set is a reproducible measurement that lost on the median rule, and archived 054005/063006 carry that reason today.",
+ "defect_provenance": [
+  "scripts/run_gate.py:268-271 emits rounds_incomplete:<n>/<rounds> (landed cycle 220003)",
+  "scripts/record_ledger.py:63-68 scanned only CV_FAILURE and UNUSABLE_SAMPLE reasons",
+  "scripts/gate_registry.py classifies a row by G4, so a fabricated true is what makes 'measured_clean' quotable"
+ ],
+ "correctness_evidence": {
+  "bite": "detached worktree at 303ad42 with this cycle's tests copied in: `python -m pytest -q tests/test_ledger_g4_structural.py` FAILS pre-patch on both parametrised cases (expected False, got True); post-patch 30 passed",
+  "before_after_counts": "patched: 569 passed in the full suite (565 before + 4 new tests); tests/test_ledger_g4_structural.py 30 passed",
+  "history_unchanged": "0 of 10 archived comparison.json and 0 of 55 no_gate.json carry a rounds_incomplete reason, so no recorded G4 moves; the new test replays the 9 REAL_COMPARISONS and asserts True is unchanged",
+  "deliberate_non_change": "rounds_not_consistent:... stays True, pinned by its own test, so 054005/063006 (the archived inconsistent-median acceptances) keep their green square"
+ },
+ "test_suite": {
+  "result": "569 passed, 1 warning in 17.10s",
+  "baseline": 565,
+  "new_tests": 4
+ },
+ "proposals": {
+  "ran": 8,
+  "fresh": 6,
+  "lanes": [
+   {
+    "id": "k222",
+    "verdict": "empty",
+    "gist": "runtime: every lever outside {threads,affinity,NUMA,torch.compile,allocator,launch args} is registered with a ceiling below index 1.03; host-lane full deletion is 1.0064 product (index 1.0021); low precision is a barred gate-semantics change, not a lever"
+   },
+   {
+    "id": "a222",
+    "verdict": "empty",
+    "gist": "attention: b1 returns early via _cache_view (1680/1680 hits, 0 gathers) so the mirror is b8-only and caps at index 1.0278; even a full attention+KV deletion on b1 caps at 1.052, below the 1.0926 product the bar needs"
+   },
+   {
+    "id": "l222",
+    "verdict": "empty",
+    "gist": "linear: the one lever outside the barred set (per-panel torch.mm instead of bmm, to avoid the implicit weight repack) measured worse at M=8 (0.36-0.52x) because the bmm batch dim IS the parallel region; lane stays closed"
+   },
+   {
+    "id": "m222",
+    "verdict": "empty",
+    "gist": "memory: BlockManager 11.3 us/step = 0.011% of the b8 step, residual KV <=0.07%, full-deletion ceiling index 1.0028, ~60x short of 1.0926; preemption unreachable (512 of 8716 blocks)"
+   },
+   {
+    "id": "b222",
+    "verdict": "propose",
+    "gist": "reproduced a fabricated green square: a comparison whose only failure is rounds_incomplete:3/4 (pooled perf_index 1.05, all CVs finite) records G4_reproducibility true and gate_registry measured_clean; fix = one anchored clause, verified 0 archived rows move",
+    "outcome": "APPROVED and landed"
+   },
+   {
+    "id": "g222",
+    "verdict": "propose",
+    "gist": "CORRECTED the 221001 premise: 55 dirs scanned (not 54), E2 is live for 8 modern dirs, and the real dead zone is the failed count (32 dirs record it, all 0). Full fail-closed pytest.json reader designed (E4 shape, E5 type, E6 failed>0, E7 unbacked prose, E2 widened to raw): byte-identical output over all 55 dirs, 9 of 16 synthetic shapes flip to FAIL, 11 new tests green",
+    "outcome": "deferred to the next cycle; second approval of the round"
+   },
+   {
+    "id": "c222",
+    "verdict": "propose",
+    "gist": "reported after this ledger row was written: record_ledger.py records the G1 unit-test gate but never enforces it, and bool() collapses the tri-state so a skipped suite is stored as failed. Verified repro: clean comparison + pytest.json {passed:false} -> exit 0, decision=accepted, gates.G1_tests=false; version_snapshot --backfill then freezes it as v001 with no gates field. Fix designed and bite-proved (tri-state parse + refuse accepted when G1 is False; 2 of 5 new tests fail pre-patch, 5/5 pass post-patch, 56 existing ledger tests green); deferred, disjoint from this cycle's ROUNDS_INCOMPLETE region",
+    "outcome": "ARRIVED AFTER record_ledger RAN -- recorded here as a late report, deferred to the next cycle (second candidate alongside g222); no code from it entered this branch",
+    "late_report": true
+   },
+   {
+    "id": "t222",
+    "verdict": "pending",
+    "gist": "did not report inside this cycle's box; the sampling lane's two known items (temperature nan/inf, seeded RNG advance) both remain timed-path changes"
+   }
+  ],
+  "late_reports": 1
+ },
+ "deferred_findings": [
+  "c222 (late report, arrived after this row was written; next cycle's co-candidate with g222): scripts/record_ledger.py:120-125 flattens pytest.json with bool(), so {passed:null, skipped:true} from ci_local.sh --skip-tests is stored as G1_tests=false, and the accepted-refusal block at :106-109 checks only G2/G3/G5 -- so a RED test suite can be recorded as accepted (verified: exit 0, decision accepted, G1_tests=false) and version_snapshot.py then freezes it as an immutable vNNN whose manifest carries no gates field, leaving G1_tests=false as the only trace. Patch: tri-state parse + refuse accepted when G1 is False; 5 new tests in tests/test_ledger_g1_gate.py (2 fail pre-patch), 56 existing ledger tests stay green, 7 historical accepted-with-null-G1 entries stay legal",
+  "g222 (next cycle's candidate): check_evidence.py reads pytest.json fail-open on the failed count -- 32 dirs record failed=0 and nothing reads it; full E4/E5/E6/E7 design verified byte-identical over 55 dirs with 9 synthetic shapes flipping to FAIL. Also corrects 221001's claim: E2 is live for 8 modern dirs, dead only for the 15 newest which carry raw instead of summary",
+  "c221: eos=None crash + silent never-eos-stop confirmed end-to-end on a real LLMEngine; verified one-line patch at mini_vllm/engine/llm_engine.py:44 (None -> -1, int() otherwise) and 7 tests, but timed path => needs a measured cycle",
+  "c221 extra: llm_engine.py:44 silently discards a user-supplied eos= kwarg (LLMEngine(model, eos=5) -> -1)",
+  "c221 correction: prepare_bans does NOT lose explicit stop_token_ids (a stop-only row returns {(0,6)}); the failure is the TypeError alone. The 220003 ledger wording overstates that half",
+  "t221/t222: SamplingParams admits temperature=nan (crash in multinomial) and inf (silently uniform distribution); one math.isfinite conjunct in mini_vllm/sampling_params.py, timed path",
+  "t215: seeded sampling never advances its RNG (sampler.py:91-93); real fix needs per-sequence RNG state",
+  "structural: the release rule is 'merge only if perf_index >= 1.03', so no correctness fix inside mini_vllm/ has a landing path. Three are queued (eos=None, temperature finiteness, sampler RNG). This is a human decision, not a TL one",
+  "door #8's '3.45%' is impossible on row #5's canonised 63.4455 ms denominator (0.53/63.4455 = 0.84%); register errata still owed for door #8 and row #5",
+  "b214: report the paired per-round aggregate next to the pooled perf_index"
+ ],
+ "main_touched": false,
+ "gate_duration_s": null
+}

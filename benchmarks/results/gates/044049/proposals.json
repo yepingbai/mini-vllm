@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "分页 gather 每层拷贝 B*L*8192 字节，144→1024 时 ×28 层 88→461 ms/步",
+  "id": "decode-zero-copy-channels",
+  "measured": true,
+  "variable": "decode-zero-copy-channels",
+  "verdict": "approved"
+ },
+ {
+  "agent": "w2",
+  "claim": "镜像窗口是 160 token × 8 行 × 300 MiB，B8 门禁 144 token 全程在窗口内",
+  "id": "decode-zero-copy-channels-w2",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w3",
+  "claim": "B=1 的 _cache_view 是零拷贝，每层 0.084→0.102 ms 几乎不随上下文变",
+  "id": "decode-zero-copy-channels-w3",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w4",
+  "claim": "块表非升序或含 -1 时 _cache_view 返回 None，回落拷贝",
+  "id": "decode-zero-copy-channels-w4",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w5",
+  "claim": "镜像路径涨的是 SDPA 而不是拷贝，144→1024 只涨 19 倍",
+  "id": "decode-zero-copy-channels-w5",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w6",
+  "claim": "分页 gather 实测带宽 5.7–7.8 GB/s",
+  "id": "decode-zero-copy-channels-w6",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w7",
+  "claim": "L=161 实测比 L=144 还快，是分配器噪声不是真实收益",
+  "id": "decode-zero-copy-channels-w7",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "w8",
+  "claim": "镜像只有 enforce_eager 才分配，rows<2 直接放弃",
+  "id": "decode-zero-copy-channels-w8",
+  "measured": true,
+  "variable": "docs only",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

@@ -1,0 +1,45 @@
+{
+  "cycle": "033002",
+  "kind": "no_gate",
+  "decision": "rejected",
+  "branch": "bench-dev-improved-033002-agent1",
+  "base_sha": "0e7974e",
+  "main_touched": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "failure_reasons": [],
+  "b8_tok_s": 78.76,
+  "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+  "approved_proposal": "033002-raw-case-coverage",
+  "proposals": {
+    "filed": [
+      "033002-raw-case-coverage"
+    ],
+    "approved": "033002-raw-case-coverage",
+    "record": "benchmarks/results/gates/033002/proposals_decision.json"
+  },
+  "one_variable": "one variable: a gate's raw sample store is now bound to the three cases. A145 requires every gates/<id>/raw.json to carry both the baseline and the candidate block, and each block to hold exactly decode_b1, decode_b8 and prefill_512 with at least one stored sample per case. No threshold, no golden byte and no measurement path changed.",
+  "reason": "one variable: a gate's raw sample store is now bound to the three cases. A145 requires every gates/<id>/raw.json to carry both the baseline and the candidate block, and each block to hold exactly decode_b1, decode_b8 and prefill_512 with at least one stored sample per case. No threshold, no golden byte and no measurement path changed.",
+  "changed_files": [
+    "benchmarks/results/gates/033002/proposals_decision.json",
+    "benchmarks/results/gates/033002/pytest.json",
+    "benchmarks/results/gates/033002/no_gate.json",
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_raw_case_coverage.py",
+    "README.md",
+    ".orchestrator/proposals/033002/",
+    "benchmarks/ledger/033002.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/033002/pytest.json",
+    "baseline": 2376,
+    "passed": 2384,
+    "failed": 0,
+    "delta": 8,
+    "raw": "2384 passed, 1 warning",
+    "note": "8 new tests for A145; the rest of the archive is unchanged."
+  },
+  "timed_path_untouched": true,
+  "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_raw_case_coverage.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+  "note": "A145 lands the lane 032001 deferred: raw.json's baseline/candidate blocks were the only unowned set-coverage store the survey found. 130 sides and 260 case lists read, 0 drifted, and all 3120 stored samples carry one identical 12-field shape (cpu_util, decode_tok_s, e2e_p50_ms, itl_p50_ms, itl_p99_ms, out_tok_s, out_tokens, peak_rss_mb, tpot_p50_ms, ttft_p50_ms, ttft_p99_ms, wall_s) -- that uniform shape is the next surface a field-coverage arm could bind."
+}

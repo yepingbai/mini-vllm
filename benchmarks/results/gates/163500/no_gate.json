@@ -1,0 +1,60 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "163500",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-163500-agent1",
+ "base_sha": "4bec20cf921ce47d33b6b1764c5083fcdcb518a2",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "release-safety record: no perf lane is open",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "tl_approval": "APPROVED:block-boundary-needs-new-block",
+ "tl_signoff": "SIGNED:163500",
+ "tl_approved": true,
+ "tl_proposal_id": "block-boundary-needs-new-block",
+ "approved_proposal": "block-boundary-needs-new-block",
+ "one_variable": "文档记录：开新块的决策点是 n=bs*k+1（_needs_new_block 读 len(seq)-1，最后一块留空槽）——bs=4 时 21 token 用 5 块（预填 2 块），bs=32 时 1 块；pc 开关块表形状相同；两个同 prompt 只共享填满的第 0 块",
+ "proposals": 8,
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/152915/timed_path_proof.json",
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/163500/no_gate.json",
+  "benchmarks/results/gates/163500/proposals.json",
+  "benchmarks/results/gates/163500/proposals_decision.json",
+  "benchmarks/results/gates/163500/pytest.json",
+  "benchmarks/results/gates/163500/timed_path_proof.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/163500/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning",
+  "suite_size": 4490
+ },
+ "runbook_section": "§7.222",
+ "runbook_heading": "开新块的判据是 len(seq)-1",
+ "probe_dir": "/data/home/lucasbai/dsh_output/163500/boundary",
+ "note": "release-safety record: no perf lane is open; runbook §7.222 added（开新块判据：bs=4 时 5 token prompt 预填 2 块、观测到块表在 n=10/14/18 跳（决策点 9/13/17 = bs*k+1）、21 token 用 5 块、空闲 30→27；bs=32 同一段 21 token 全程 1 块；pc 开关块表形状逐行相同、只多 5 条哈希；两个相同 5 token prompt 并发只共享第 0 块 ref=2、第 1 块起各拿各的、新块按到达顺序交替分配、收尾 free 回 32）。探针落 /data/home/lucasbai/dsh_output/163500/boundary/boundary_probe.json。 全量套件 4490 passed, 1 warning, 1031.51 s, EXIT=0，起跑时树中已有 §7.222 终稿与 proposals/decision/timed_path_proof 三件产物。"
+}

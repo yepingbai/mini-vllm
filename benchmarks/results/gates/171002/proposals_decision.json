@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "171002",
+  "id": "derived-artifact-surface",
+  "note": "w1 独批：7.5 MB 派生产物每轮整份重写，DERIVED_FILES 有一条死路径"
+ },
+ "filed": [
+  "derived-artifact-surface",
+  "derived-artifact-surface-w2",
+  "derived-artifact-surface-w3",
+  "derived-artifact-surface-w4",
+  "derived-artifact-surface-w5",
+  "derived-artifact-surface-w6",
+  "derived-artifact-surface-w7",
+  "derived-artifact-surface-w8"
+ ],
+ "record": "benchmarks/results/gates/171002/proposals.json",
+ "refuted": [
+  "derived-artifact-surface-w2",
+  "derived-artifact-surface-w3",
+  "derived-artifact-surface-w4",
+  "derived-artifact-surface-w5",
+  "derived-artifact-surface-w6",
+  "derived-artifact-surface-w7",
+  "derived-artifact-surface-w8"
+ ]
+}

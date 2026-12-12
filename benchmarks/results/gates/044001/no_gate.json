@@ -1,0 +1,50 @@
+{
+ "cycle": "044001",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-044001-agent1",
+ "base_sha": "738198c",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.98,
+ "b8_basis": "unchanged; the 035008 A/A candidate level. No timing was run: the round is read-only and the branch tree is byte-identical to base 738198c.",
+ "one_variable": "none built. The round asked whether the 50.8 ms b1 decode step hides reclaimable host-side overhead; it does not.",
+ "changed_files": [
+  "benchmarks/results/gates/044001/no_gate.json",
+  "benchmarks/results/gates/044001/ablate_b1.json",
+  "benchmarks/results/gates/044001/attn_b1_micro.json",
+  "benchmarks/results/gates/044001/profiler_invalid.json",
+  "benchmarks/results/gates/044001/ablate_b1.py",
+  "benchmarks/results/gates/044001/attn_b1_micro.py",
+  "benchmarks/results/gates/044001/prof_b1.py",
+  "benchmarks/results/gates/044001/pytest.json",
+  "benchmarks/ledger/044001.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning",
+  "artifact": "benchmarks/results/gates/044001/pytest.json",
+  "note": "Full suite on the branch tree, which is 738198c with no edit; equals the base count."
+ },
+ "timed_path_proof": [
+  "git diff --stat 738198c -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "no gate was launched: pgrep -f scripts/run_gate.py was empty for the whole round and benchmarks/results/gates/044001/ contains no comparison*.json",
+  "the suite on this tree is 1295 passed, equal to the base count because no runtime or test file changed"
+ ],
+ "reason": "The b1 decode step is at the DRAM roofline, so there is no host overhead left to reclaim and no lever of the size the gate needs. fp32 weights are 2.38 GB and every step streams all of them: 2.38 GB / 50.8 ms = 46.9 GB/s. Removing the 0.622 GB LM head takes the step from 50.8 to 41.3 ms (65.5 GB/s for that slice); removing head AND attention leaves 37.4 ms for 1.76 GB (47.1 GB/s) -- every component lands on the same wall. Two side results are banked as hard negatives: cProfile inflates this harness 3.55x (180.6 vs 50.8 ms/step) so its frame table -- including the one behind 042106 -- is not evidence of anything; and the b1 attention math is only 24 us/layer (0.67 ms/step) with enable_gqa SDPA, while a hand-written GQA bmm is 1.94x SLOWER (46.6 us), so the 8.2 ms that 'attend-off' appears to save cannot be won back by replacing SDPA. Nothing was built, nothing was merged, and the round is charged rejected because the finding is the deliverable: it closes the last 'maybe it is overhead' hypothesis and kills a tempting build before it was attempted.",
+ "correctness_evidence": {
+  "bite": "The claim under test is falsifiable in one direction: if host overhead were reclaimable, ablating components would leave a large residual running far below the bandwidth wall. It does not -- the residual after removing head and attention is 37.4 ms for 1.76 GB, i.e. 47.1 GB/s, essentially the same 46.9 GB/s the whole step achieves. A code-overhead story predicts a residual near zero bytes-per-time; the measurement says bytes-per-time everywhere.",
+  "before_after": "before: 'the gate's b1 is 65 ms but a quiet run is 50.8, and 042106's profile blamed 17.3 ms per nn.linear call -- there may be 20 ms of Python to shave.' after: 'cProfile is 3.55x wrong; the quiet 50.8 ms is 2.38 GB of fp32 weights at 46.9 GB/s; head 9.5 ms and attention 8.2 ms are the only separable slices and both are memory-system work; no host pool exists.'",
+  "positive_control": "The 043003 quiet protocol is the control for the instrument: it reproduces at 50.8 ms / 18.3 tok/s in this round's base condition on the same tree, so the ablation baseline is the known-good fast level rather than a convenient one. The head ablation is the positive control for the method itself: the head is large, separable and its delta recovers a sensible bandwidth (65.5 GB/s), which is what a working ablation should do.",
+  "regression_matrix": [
+   "no runtime file touched, so nothing to regress: 1295 passed, equal to base",
+   "the proposed-but-not-built GQA bmm rewrite is recorded as measured-slower (1.94x) rather than deferred, so it will not be built later by mistake"
+  ]
+ },
+ "carry_queue_note": "(1) recalibrate 1.03 / 0.98 floor / zero-weight CV veto -- still human-blocking and now the only item with real upside, because the b1 step has no code headroom left; (2) derive MEASURED_UNSTABLE from reg.build_registry(); (3) document the fix(scope) landing path; (4) linear panel rows 9-16; (5) MKL_NUM_THREADS struck; (6) docs fixes; (7) ~172 unmerged branches. Closed this round: 'b1 host overhead to reclaim' and 'replace b1 SDPA with explicit GQA bmm'.",
+ "outcome_detail": "rejected: read-only round, no gate charged, no code change, branch kept, main untouched"
+}

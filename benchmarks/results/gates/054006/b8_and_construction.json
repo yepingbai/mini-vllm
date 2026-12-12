@@ -1,0 +1,37 @@
+{
+ "cycle": "054006",
+ "probes": [
+  "b8_probe.py（门禁 b8 形态下的 view/gather/mirror 计数）",
+  "b1_phase.py（decode step 分相计时）"
+ ],
+ "finding_1_b8_has_no_copy_to_remove": {
+  "question": "053002 第 4 轮 decode_b8 比值 0.963，是不是因为 b8 的 KV 读取还在走 paged gather？",
+  "method": "bench_gate 同配置（kvcache_block_size=32, num_kvcache_blocks=256, enforce_eager=True, enable_prefix_caching=True），按门禁形态喂 8 个 decode_b8 prompt，包装 _cache_view / _gather_cached / ModelRunner.plan_kv_mirror 计数。",
+  "result": {
+   "seqs": 8,
+   "view_calls": 0,
+   "gather_calls": 0,
+   "mirror_plan_decode_none": 15,
+   "mirror_plan_prefill_none": 2
+  },
+  "reading": "8 序列（门禁形态）下 b8 decode 一次 gather 都没有、也不建 mirror：batch>1 分支直接用 block table 的稠密读取，没有可删的拷贝。所以 0.963 是仪器抖动，不是 b8 的回退机制。",
+  "control": "把并发加到 24 序列（超过 16 行 mirror）时 mirror 规划全部放弃、gather 变成 448 次/轮——说明计数探针是灵敏的，8 序列下的 0 不是探针失灵。",
+  "consequence": "任何“给 b8 建 mirror/删 b8 gather”的提案都关闭；b8 只能靠通用减重，不能靠删拷贝。"
+ },
+ "finding_2_the_b1_gap_is_not_construction": {
+  "question": "carry 项 (9) 说 b1 decode 有 ~6.3 ms 构造开销（门禁引擎 60.7 ms/step vs LLM 路径 50.8 ms）。它在哪一层？",
+  "method": "用 LLMEngine 的 trace 回调取 schedule/forward/postprocess 三相，并包装 ModelRunner.plan_kv_mirror 与 prepare_* 计时，同一 b1 形态（128 tok prompt, max_tokens 16, 3 次重复, 8 线程）。",
+  "result": {
+   "step_ms_mean": 64.84,
+   "schedule_ms": 0.012,
+   "forward_ms": 64.807,
+   "postprocess_ms": 0.022,
+   "plan_kv_mirror_ms_upper_bound": 0.236,
+   "prepare_block_tables_and_inputs_ms_upper_bound": 0.017
+  },
+  "reading": "引擎壳层合计 0.034 ms/step（0.05%），plan 与 prepare 的上界加起来 0.25 ms；decode step 的 99.95% 在 run_model 里。b1 不存在 6 ms 级的构造开销可删。",
+  "why_the_6_3_ms_was_never_real": "那个差值来自跨 harness 比较：50.8 ms 是 LLM.generate 的口径，045010 已经证明 LLM.generate 与门禁自己的 engine.step 不是同一个东西（同 b8 形态 251.6 vs 101.5 ms/step，2.5x）。两个口径的差不能当作门禁路径里的可回收成本。",
+  "consequence": "carry 项 (9) 从“待解释的 6.3 ms”改判为“不存在该项；跨口径差值不可采信”，与 050006 的 mirror 归因同属一类错误。"
+ },
+ "round_status": "只读诊断轮，无候选代码、未跑门禁、未合并。下一轮仍建议围绕 053002 已证实的方向（b1 拷贝路径）之外另找变量，因为 b1 的删拷贝空间在 8 序列以下已基本用尽。"
+}

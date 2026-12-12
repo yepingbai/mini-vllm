@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-152224-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T15:22:24+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/152224/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "OPTIMIZATION_CHARTER §8 told the operator to mark a timed-out cycle `status=timeout`, and §8's next bullet printed the skip marker as `skipped:lock_busy`. Neither string exists in the artifacts: no ledger row and no gate record carries a `status` field (grep over benchmarks/ledger/*.json: 0 hits), and the tool's skip line is `cycle skipped: lock_busy` (CYCLE_RUNBOOK.md:33). What a real timebox round records is two fields, documented in RELEASE_STANDARD.md:305-310: the ledger keeps decision \"timeout\", the artifact keeps decision \"rejected\", and the timeout only shows up as failure_reasons [\"construction_timeout\"] -- exactly round 075806. The charter now spells that out and drops the invented field name, so the next timeout round copies a shape the validator and the archive both confirm. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "timeout-status-field",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: OPTIMIZATION_CHARTER §8 told the operator to mark a timed-out cycle `status=timeout`, and §8's next bullet printed the skip marker as `skipped:lock_busy`. Neither string exists in the artifacts: no ledger row and no gate record carries a `status` field (grep over benchmarks/ledger/*.json: 0 hits), and the tool's skip line is `cycle skipped: lock_busy` (CYCLE_RUNBOOK.md:33). What a real timebox round records is two fields, documented in RELEASE_STANDARD.md:305-310: the ledger keeps decision \"timeout\", the artifact keeps decision \"rejected\", and the timeout only shows up as failure_reasons [\"construction_timeout\"] -- exactly round 075806. The charter now spells that out and drops the invented field name, so the next timeout round copies a shape the validator and the archive both confirm. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "152224",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:timeout-status-field",
+ "tl_signoff": "SIGNED:timeout-status-field"
+}

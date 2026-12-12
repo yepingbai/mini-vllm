@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "064018",
+ "created_at": "2026-12-03T06:42:45+0800",
+ "branch": "bench-dev-improved-064018-agent1",
+ "proposal_id": "verification",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "钉住 16.9 ms 小算子类的成因是在位环境而非代码，并排除 co-tenant（loadavg 0.65）。把解码步真实张量抓出回放：同一个 mul_ 在位 10.24 us、回放同一张量 4.21 us、新张量 4.31（inference_mode）/4.94（普通）；张量 contiguous fp32、strides 正常。empty_like 孤立 1.76 vs 在位 3.95 us，仅占一次 norm 调用（35.86 us）的 6.1%。减 op 数是反方向：#14 实测每层 dispatch 49→36 反而 b1 +1.77 ms、b8 +2.36 ms（bit-exact）。故 16.9 ms ≈ 2800 op × 约 5-6 us 环境税，代码侧不可施工；已在作废登记新增 BC1-E1 更正 #15 的因果句（ceiling 不变）。TL 撤下上轮批准的 RMSNorm dispatch 合并（F.rms_norm 在位仅 0.5 ms）。本轮无候选代码，不跑门禁、不合并、无新版本。",
+ "notes": "证据 benchmarks/results/gates/064018/b1_env_tax.json 与两个探针。kind=no_gate。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/064018/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

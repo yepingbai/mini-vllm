@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "块池四条不变量（占用集=ref>0、自由/占用不相交、和为总数、ref 非负）在随机负载下全绿",
+  "id": "kv-block-pool-invariants",
+  "measured": "BlockManager 随机负载 36+55 组：6300 次分配 / 7000 次解码 / 5000 次回收，4 条不变量违反 0 次；索引僵尸条目峰值 97 条（池 256 时 37.9%）；handoff 扫描 0.28×池；门禁 128 块池 = 7.0 GiB / 32768 token 槽 = 14 条满长序列（max_num_seqs 的 43.8%）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.143",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "kv_cache_usage 的分子只数自由块，把可复用的僵尸块算成空闲",
+  "id": "kv-block-pool-invariants-w2",
+  "measured": "block_manager.py:74-75 只读 free_block_ids；僵尸条目峰值 97",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "提高 num_kvcache_blocks 能放宽 max_num_seqs 的并发上限",
+  "id": "kv-block-pool-invariants-w3",
+  "measured": "门禁池 128 块 / 9 块一条满长序列 = 14 条，已是 32 的 43.8%，但改配置属于引擎几何，非文档变量",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "把 _handoff_hash 的线性扫描换成 dict 索引可以降延迟",
+  "id": "kv-block-pool-invariants-w4",
+  "measured": "池 128 时 0.32 µs/次回收、约 60 块/次；占单步预算 1e-6 量级，改代码不在本轮范围",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "注释 :84-86 描述的假拒绝在真实负载里会发生",
+  "id": "kv-block-pool-invariants-w5",
+  "measured": "5607 次尝试里假拒绝 0 次；池 6 时 50.6% 的拒绝都是真装不下",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "raw jsonl 里记了 kv_usage_peak 就等于门禁产物记了 KV 统计",
+  "id": "kv-block-pool-invariants-w6",
+  "measured": "34 份 raw jsonl 有 kv_usage_peak/preemptions；gates 侧 0 条真测量",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "前缀复用在门禁负载下能省一半块",
+  "id": "kv-block-pool-invariants-w7",
+  "measured": "随机负载复用块 232/467 次分配中有 160 次带复用；门禁真实复用率未测",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "block_size 调小能提高池的 token 槽利用率",
+  "id": "kv-block-pool-invariants-w8",
+  "measured": "50,000 token 槽 = 128 块 × 256 槽是常量；改块大小属引擎几何，且会改口径",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

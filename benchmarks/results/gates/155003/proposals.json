@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "mini_vllm 包内的 import 图从没被单独盘点过：34 个模块之间到底有多少条边、有没有环、层有多深、谁是瓶颈。",
+  "id": "internal-import-graph-census",
+  "measured": "34 个模块（含 9 个 __init__.py）、64 条包内边、0 个环、11 个根、5 个入度 0、15 个入度 1；最长链 13 个模块，__main__→server.cli→server.api_server→mini_vllm→engine.async_engine→engine.llm_engine→engine.model_runner→models→models.llama→models.qwen3→layers.embed_head→layers.linear→utils.parallel；入度最高 platform 8，出度最高 engine.model_runner 9；外部顶层依赖 37 个，torch 出现在 32 个模块。",
+  "variable": "文档：§7.124 包内 import 图普查",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "这 64 条边里有没有为了断循环依赖而存在的 lazy import。",
+  "id": "internal-import-graph-census-w2",
+  "measured": "0 个环、0 个自环，64 条边里没有一条是为断环服务的；三处函数级 lazy import 都是可选的 triton 路径（platform.py:42、layers/attention.py:31），不是断环。",
+  "variable": "文档：§7.124（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "13 层深度是不是包初始化顺序堆出来的。",
+  "id": "internal-import-graph-census-w3",
+  "measured": "不是：engine、layers、server、utils 四个包的 __init__.py 一个包内名字都不 import，深度来自逐层显式引用；门面 mini_vllm/__init__.py:3-7 只 import 5 个名字。",
+  "variable": "文档：§7.124（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "入度最高的模块是不是最容易被改坏的那一层。",
+  "id": "internal-import-graph-census-w4",
+  "measured": "入度端是底座 platform 8 / config 5 / sampling_params 5 / sequence 5 / utils.parallel 4，出度端是编排 model_runner 9 / llm_engine 8，两端几乎不重叠，改底座的影响面是反的。",
+  "variable": "文档：§7.124（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "启动时会不会真的按 13 层付 13 次 import 开销。",
+  "id": "internal-import-graph-census-w5",
+  "measured": "不会：图里混着函数体内 lazy import，深度是静态引用深度，不是启动序列；triton 三处都在函数体内，CPU-only 不装也能 import 整个包。",
+  "variable": "文档：§7.124（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "有没有模块写完了却没有任何人 import。",
+  "id": "internal-import-graph-census-w6",
+  "measured": "5 个入度 0（__main__、engine、layers、server、utils）全是口径产物：子模块 import 不补父包的边，它们是包标记或进程入口，不是死代码。",
+  "variable": "文档：§7.124（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "外部依赖是不是重到不可控。",
+  "id": "internal-import-graph-census-w7",
+  "measured": "37 个顶层名字，torch 独占 32 个模块，其余是 dataclasses 7 / typing 6 / os 4 / logging 4 / transformers 3 / triton 3 / fastapi 3，重依赖只有 torch 与 transformers 两个。",
+  "variable": "文档：§7.124（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "这份图能不能当成'改了某文件要回归哪些测试'的依据。",
+  "id": "internal-import-graph-census-w8",
+  "measured": "不能：它只记源码里写了 import，不判可达性也不映射到测试，属于结构口径而非回归口径。",
+  "variable": "文档：§7.124（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

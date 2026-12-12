@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "084012",
+  "id": "corpus-drift-census",
+  "note": "bench prompts come from README.md plus examples/api_client.py (LICENSE missing, skipped by exists()); goldens come from README.md only and the frozen 512-token prefill now differs from today's README at token 205 with 304 of 512 tokens changed; 0 result files record a corpus hash"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "7db9e539261a0e1366411b6bc045a18486228430",
+ "branch": "bench-dev-improved-084012-agent1",
+ "cycle": "084012",
+ "decision": "rejected",
+ "filed": [
+  "corpus-drift-census",
+  "corpus-drift-census-w2",
+  "corpus-drift-census-w3",
+  "corpus-drift-census-w4",
+  "corpus-drift-census-w5",
+  "corpus-drift-census-w6",
+  "corpus-drift-census-w7",
+  "corpus-drift-census-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/084012/proposals.json",
+ "run_id": "084012"
+}

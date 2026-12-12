@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "stats 的 6 个键类型固定，块总数直接来自 Config 而不是按显存重算",
+  "id": "scheduler-stats-counters",
+  "measured": "空载快照 waiting 0、running 0、blocks 96、free 96、usage 0.0、preemptions 0，5 个 int 加 1 个 float",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.168（只读盘点调度器统计的 6 个数）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "waiting 是队列长度不是块占用：分块预填头在 waiting 里却已占块",
+  "id": "scheduler-stats-counters-w2",
+  "measured": "分块预填第 1 步后 waiting 1、running 0 但块表 2、free 94、usage 0.0208",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.168（只读盘点调度器统计的 6 个数）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker3",
+  "claim": "kv_cache_usage 是 1 减自由表比例并按四位小数舍入",
+  "id": "scheduler-stats-counters-w3",
+  "measured": "96 块占 1、2、3、5、95 块时报告 0.0104、0.0208、0.0312、0.0521、0.9896",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.168（只读盘点调度器统计的 6 个数）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker4",
+  "claim": "96 分之 3 的精确值 0.03125 被舍到偶数侧 0.0312",
+  "id": "scheduler-stats-counters-w4",
+  "measured": "第三块占用时报告值比四舍五入到 0.0313 少一位",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.168（只读盘点调度器统计的 6 个数）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker5",
+  "claim": "块池不足时抢占在 decode 通路发生，统计里队列一进一出、计数器加一",
+  "id": "scheduler-stats-counters-w5",
+  "measured": "4 块池两条请求：第 2 步 waiting 1、running 1、free 1、usage 0.75、preemptions 1",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.168（只读盘点调度器统计的 6 个数）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker6",
+  "claim": "被抢占请求的 cached 归零、块表清空，但 num_tokens 保留",
+  "id": "scheduler-stats-counters-w6",
+  "measured": "抢占瞬间 num_tokens 9、cached 0、块表 0，completion 仍为 [36]",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.168（只读盘点调度器统计的 6 个数）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker7",
+  "claim": "重新预填喂的是 num_tokens 个 token，含抢占前已生成的那个",
+  "id": "scheduler-stats-counters-w7",
+  "measured": "重新预填那一步步 token 数为 9 而不是 8，之后 cached 9、块表 3",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.168（只读盘点调度器统计的 6 个数）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker8",
+  "claim": "结束回空载后 6 个数看不出索引里还留着可复用缓存",
+  "id": "scheduler-stats-counters-w8",
+  "measured": "结束时 free 96、usage 0.0，但索引 2 条、2 个块带 hash；关缓存后两者为 0",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.168（只读盘点调度器统计的 6 个数）",
+  "verdict": "approved"
+ }
+]

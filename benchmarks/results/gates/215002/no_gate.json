@@ -1,0 +1,98 @@
+{
+ "cycle": "215002",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-215002-agent1",
+ "base_sha": "ecc48661bcd94100a3e8d6326344d86d27ece94c",
+ "approved_proposal": "gov-215002",
+ "supplement_proposal": null,
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 (per GOV-E1). No timing was run this cycle.",
+ "one_variable": "scripts/prelease_publish.py must fail when a tracked benchmarks/ledger row was modified, deleted or renamed, instead of only printing a warning and exiting 0",
+ "changed_files": [
+  "scripts/prelease_publish.py",
+  "tests/test_prelease_check.py",
+  "benchmarks/results/gates/215002/no_gate.json",
+  "benchmarks/results/gates/215002/pytest.json",
+  "benchmarks/ledger/215002.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat ecc4866 -- mini_vllm/ benchmarks/bench_gate.py is empty: the change is in scripts/prelease_publish.py (release tooling) and its tests, neither of which any gate case imports"
+ ],
+ "reason": "The ledger is append-only, yet the publisher's own guard was warning-only. prelease_publish.py computed the modified and staged ledger paths into local variables `touched`/`staged`, printed them, and then fell through to `if stale or blocked: return 1` where neither variable is referenced, so a normal publish (no --check) over a rewritten historical row exited 0 and re-rendered registry + dashboard FROM the tampered ledger. The check now feeds the failure condition, filtered to --diff-filter=MDR so the untracked ledger/<run_id>.json every cycle legitimately adds cannot trip it.",
+ "defect_provenance": [
+  "scripts/prelease_publish.py:390-395 (touched/staged computed, only `say(...)` used)",
+  "scripts/prelease_publish.py:448-452 (the only failure condition: `if stale or blocked: return 1`)",
+  "record_ledger.py refuses to overwrite an existing run_id, and CLOSED_DOORS.md forbids editing history, so the publisher was the one place the rule was not enforced"
+ ],
+ "correctness_evidence": {
+  "bite": "detached worktree at ecc4866 with one field of benchmarks/ledger/010008.json edited, `python scripts/prelease_publish.py --check --no-dashboard --no-trend --quiet`: BEFORE the patch exit 0 (warning printed only, no non-zero path); AFTER the patch exit 1",
+  "before_after_counts": "patched + tampered: exit 1; patched + clean tree: exit 0 (and tests/test_prelease_check.py's existing clean-tree CLI test still passes); 22 tests in tests/test_prelease_check.py, 563 in the full suite",
+  "new_row_is_not_a_violation": "the diff is filtered to --diff-filter=MDR, and the helper's test asserts the filter is present in both calls; an untracked ledger/<run_id>.json (what record_ledger.py writes every cycle) never appears in `git diff`",
+  "publish_path_nuance": "with dashboard rendering ON, --check already exited 1 on a tampered tree, but only incidentally: the tampered file changes git_provenance(), which makes the derived artifacts look stale. That is provenance staleness, not the append-only rule, and it disappears on the real publish path or with --no-dashboard, which is the hole this cycle closes"
+ },
+ "test_suite": {
+  "result": "563 passed, 1 warning in 17.59s",
+  "baseline": 560,
+  "new_tests": 3
+ },
+ "proposals": {
+  "ran": 8,
+  "fresh": 6,
+  "lanes": [
+   {
+    "id": "k215",
+    "verdict": "empty",
+    "gist": "scheduling: every remaining per-step cost in that path is host-side, inside the measured 0.235/0.288 ms lane; graph shapes capture b1 and b8 exactly, so batch/graph tuning is a no-op at the benchmarked shapes"
+   },
+   {
+    "id": "a215",
+    "verdict": "empty",
+    "gist": "attention/KV: SDPA is 1.79% of a 72.556 ms step (ceiling index 1.018, below ABBA resolution) and the residual 4.89 ms of the block is qkv/o projections already at the memory wall; the KV supremum 1.0154 is strictly dominated by the shipped mirror's in-situ 1.0278"
+   },
+   {
+    "id": "l215",
+    "verdict": "empty",
+    "gist": "linear/head: body already 56.6 of 67.3 GB/s; the whole remaining slack removed is 1.0865 single-case (index 1.0280); head panel is inside noise; low precision barred"
+   },
+   {
+    "id": "m215",
+    "verdict": "empty",
+    "gist": "allocation: b8 is served identity-row from the dense mirror, remaining KV traffic <=3.67 MB/step = 0.15% (<=1.0015x); the block-manager work is inside the host lane"
+   },
+   {
+    "id": "t215",
+    "verdict": "issue",
+    "gist": "VERIFIED a live sampling defect: _seeded_multinomial builds a fresh torch.Generator and re-seeds it on every call while the sampler is called once per decode step with the same constant seed, so all 64 probe steps drew the SAME variate (1 distinct token; one advancing generator gives 8). tests/test_sampler_seed.py passes 11/11 because it pins purity, which is precisely the property that hides it. Fix needs an advancing per-seed stream plus restating that purity contract, and truly per-request RNG wants state on Sequence (multi-file) -- deferred",
+    "outcome": "deferred; needs its own cycle and a contract restatement"
+   },
+   {
+    "id": "gov-215002",
+    "verdict": "propose",
+    "gist": "confirmed the publisher's append-only guard is warning-only by construction and reproduced it (tampered row -> normal publish exits 0 and re-renders from the tampered ledger); supplied the exact fold-in lines and warned against widening to untracked files",
+    "outcome": "APPROVED and landed"
+   },
+   {
+    "id": "b215",
+    "verdict": "pending",
+    "gist": "did not report inside this cycle's budget; the paired-estimator reporting item from 214001 remains deferred"
+   },
+   {
+    "id": "c215",
+    "verdict": "pending",
+    "gist": "did not report inside this cycle's budget; no new correctness defect surfaced from it before close"
+   }
+  ]
+ },
+ "deferred_findings": [
+  "t215/t214: seeded sampling never advances its RNG (sampler.py:91-93). Fix = advancing generator per seed + restate the purity contract in tests/test_sampler_seed.py; the honest full fix is per-sequence RNG state, which is multi-file",
+  "door #8's '3.45%' is arithmetically impossible on row #5's canonised 63.4455 ms denominator (0.53 ms / 63.4455 ms = 0.84%), i.e. the two rows use incompatible step baselines -- the same 跨负载拼接 fault #5 explicitly voids for the 1.019 index; the ceiling must be recomputed before it is used to reject anything",
+  "register errata still owed: door #8's premise and row #5's canonical 63.4455 ms b1 step (measured 72.556 ms)",
+  "b214: report the paired per-round aggregate next to the pooled perf_index"
+ ],
+ "main_touched": false,
+ "gate_duration_s": null
+}

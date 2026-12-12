@@ -1,0 +1,55 @@
+{
+ "accuracy": {
+  "expected": 12,
+  "passed": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "engine-geometry-unrecorded",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "69397dd321adf9334659941b34eb0d592458d813",
+ "baseline": null,
+ "branch": "bench-dev-improved-164001-r2-agent1",
+ "candidate": null,
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/results/gates/164001-r2/no_gate.json",
+  "benchmarks/results/gates/164001-r2/proposals.json",
+  "benchmarks/results/gates/164001-r2/proposals_decision.json",
+  "benchmarks/results/gates/164001-r2/pytest.json"
+ ],
+ "config": null,
+ "cycle": "164001-r2",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety record: §7.129 引擎几何归档缺口。7 个引擎参数（max_model_len/kvcache_block_size/num_kvcache_blocks/max_num_seqs/max_num_batched_tokens/enforce_eager/dtype）在 69 份 comparison.json 里 0/69；三处默认值：config.py None/256/-1/512/16384/False/auto、bench_gate.py:219-227 2048/32/256/16/2048/True/float32、bench_cpu.py:576-580 2304/32/128/32/4096/True；bench_gate.py:355-356 记了 block_size 与 num_kvcache_blocks 但那块从不进归档。本记录只写文档，未改内核、测试、脚本、golden 或阈值，未跑门禁。",
+ "one_variable": "",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": 8,
+ "reason": "release-safety record: no perf lane is open",
+ "rounds": 0,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/164001-r2/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/094002-r3/proposals_decision.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:engine-geometry-unrecorded",
+ "tl_approved": true,
+ "tl_proposal_id": "engine-geometry-unrecorded",
+ "tl_signoff": "SIGNED:164001-r2"
+}

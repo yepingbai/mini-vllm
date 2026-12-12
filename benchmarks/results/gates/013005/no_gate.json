@@ -1,0 +1,76 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "provenance-hashes-six-gate-script-revisions",
+ "b8_basis": "not measured this cycle. 78.76 is row 033005's candidate decode_b8, whose baseline side was 80.30 (ratio 0.9808); that row cleared the bar on prefill TTFT. No engine, gate or golden file changed here.",
+ "b8_tok_s": 78.76,
+ "base_sha": "81330190",
+ "baseline": null,
+ "branch": "bench-dev-improved-013005-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/013005.json",
+  "benchmarks/results/gates/013005/no_gate.json",
+  "benchmarks/results/gates/013005/pytest.json",
+  "benchmarks/results/gates/013005/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "013005",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "docs-only variable; no timed path touched, so no gate was burned. Full-suite pytest.json is reused from this session's green run.",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "provenance-hashes-six-gate-script-revisions",
+  "filed": [
+   "provenance-hashes-six-gate-script-revisions",
+   "provenance-hashes-six-gate-script-revisions-w2",
+   "provenance-hashes-six-gate-script-revisions-w3",
+   "provenance-hashes-six-gate-script-revisions-w4",
+   "provenance-hashes-six-gate-script-revisions-w5",
+   "provenance-hashes-six-gate-script-revisions-w6",
+   "provenance-hashes-six-gate-script-revisions-w7",
+   "provenance-hashes-six-gate-script-revisions-w8"
+  ],
+  "record": "benchmarks/results/gates/013005/proposals_decision.json"
+ },
+ "reason": "accepted release-engineering record, no perf variable: provenance is the only place a row records the machine state, and the 60 gated rows split over six different gate-script revisions. Of 866 rows, 800 carry provenance, 740 of them null, 66 carry no key at all, and the 60 dicts are exactly the gated rows in two shapes: 48 with six keys and 12 with env_start and env_end, which are loadavg triples rather than environment snapshots. In all 12 the one-minute load rises across the gate window, from 0.60-5.03 at the start to 10.77-16.56 at the end; the only accepted one, 033005, the row the 78.76 headline comes from, goes from 3.89 to 14.00. gate_script_sha256 takes six values (28, 17, 12 and three singletons); all six resolve to real historical blobs, found by hashing the 30 commits that touched the script, at fe7a905c, d22c2375, 1745023e, dd77d601, 919b986c and 390eae10. The current scripts/run_gate.py hashes to cd3846bf, which is not among them, so no archived gate ran under the gate script now in the tree, and the four accepted rows that carry provenance are spread across three revisions while the other seven accepted rows carry none. argv shows 15 flag combinations: --rounds in all 60, --accuracy in 58 with the two exceptions being 113627 and 122003, exactly the config.accuracy false rows of section 7.31, --baseline-ref in 39, --candidate-repo in 46 and --reps in 35, while cpu_count is 32 against the gate's 8 threads.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/013005/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --name-only 81330190..HEAD touches only docs/CYCLE_RUNBOOK.md; no mini_vllm/, scripts/, tests/ or benchmarks/golden/ file is in the diff.",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:provenance-hashes-six-gate-script-revisions",
+ "tl_approved": true,
+ "tl_proposal_id": "provenance-hashes-six-gate-script-revisions",
+ "tl_signoff": "SIGNED:provenance-hashes-six-gate-script-revisions"
+}

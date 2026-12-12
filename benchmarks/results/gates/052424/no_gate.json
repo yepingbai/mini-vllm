@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "052424",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-052424-agent1",
+  "base_sha": "209acad44fd2a9b69a06c3a542059ca4bfcccbf6",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 的 RoPE 表契约补集记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:rope-table-errata-20261211-053100",
+  "tl_signoff": "SIGNED:052424",
+  "tl_approved": true,
+  "tl_proposal_id": "rope-table-errata-20261211-053100",
+  "approved_proposal": "rope-table-errata-20261211-053100",
+  "one_variable": "文档记录：`layers/rotary_embedding.py` 的**补集**（§7.278/§7.299 没量的那一半）——表 `(40960,1,128)` fp32 20.0 MiB = 门禁 KV 池的 1.116%、按 HF `max_position_embeddings` 开表而不是 `max_model_len`（门禁下 19.9 MB 永不使用）、28 层共用 1 个对象（无 `lru_cache` 就是 560 MiB = 池子 30%）、逐出重建 4.4-7.0 ms vs 命中 2.98 µs、`-1` 静默回绕与 2-D/标量 positions 静默广播、bf16 31.4% 元素 1 ulp 双重舍入、10 条门禁死分支；并订正 §7.307 O 节三处分母错误（0.29% → 0.021%、0.006% → 0.0006%、1.001 → ~1.0002）",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/052424/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/052424/no_gate.json",
+    "benchmarks/results/gates/052424/proposals.json",
+    "benchmarks/results/gates/052424/proposals_decision.json",
+    "benchmarks/results/gates/052424/timed_path_proof.json",
+    "benchmarks/results/gates/052424/pytest.json",
+    "benchmarks/ledger/052424.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/052424/pytest.json",
+    "failed": 0,
+    "passed": 4491,
+    "raw": "4491 passed, 1 warning in 1041.27s (0:17:21)",
+    "suite_size": 4491
+  },
+  "runbook_section": "§7.308",
+  "runbook_heading": "RoPE 表的**补集**：20 MiB 常驻、单例共享、索引边界与门禁死分支，以及 §7.307 O 节分母订正",
+  "probe_dir": "/data/home/lucasbai/dsh_output/052424/rope_tl",
+  "note": "release-safety record: no perf lane is open; runbook §7.308 added（RoPE 表补集 + §7.307 O 节分母订正，44+128+131 条只读观测）。（1）表 `(40960,1,128)` fp32 = `20,971,520 B` = `20.0 MiB`，占门禁 1.75 GiB KV 池的 **1.116%**，常驻；构造期峰值 `VmHWM 49.52 MiB` > 稳态 21 MiB（freqs/cos/sin/cat 同时存活）。（2）**尺寸缺陷（内存面）**：`max_position` 取自 HF `max_position_embeddings`（`qwen3.py:106`）而非 `max_model_len`，门禁 `max_model_len=2048` 下 38,912 行永不使用 = **19.9 MB** 常驻浪费（20x）；不是 perf 变量。（3）**单例共享是硬需求**：`@lru_cache(maxsize=8)` 让 28 层共用 1 对象 1 buffer（`data_ptr` 相同、4 层 hits=4/misses=0）；若无缓存 28 层各建表 = `560 MiB` = 池子的 **30%**。（4）单 key 不逐出；9 key 后 `currsize=8`、LRU（非 FIFO），逐出重建 `4.4–7.0 ms` vs 命中 `2.98 µs`（1600x）。（5）索引：`40960`→IndexError；`-1` **静默回绕**；2-D/标量 positions **静默广播**。（6）dtype：门禁 fp32 走快路径，cast 分支**死**；bf16 `0.0145–0.0154` 且 **31.4% 元素** 1 ulp 双重舍入；f64 被静默降 fp32。（7）成本：prefill 512 单层 `676–847 µs`（16/8 线程），折 28 层 `19.17–23.7 ms`，~`9x` 一个 elementwise pass；门禁上 rope **确实执行**，但时间面没有够 1.03 的变量。（8）**订正 §7.307 O 节**：`184.08 µs/876.6 ms` = `0.021%`（不是 `0.29%`，后者除以 b1 step `63.4455 ms`）；`5.24/5.48 µs` = `0.0006%`（不是 `0.006%`）；「抹掉也只有 1.001」实为 `~1.0002`；结论不变且更强。（9）新事实：**transformers 5.17.0 上 `config.rope_theta` 已不存在**（搬进 `rope_scaling`/`rope_parameters`），实际走字面量 `1e6` 兜底——换 `rope_theta != 1e6` 的 checkpoint 会**静默用错 base**。本轮证伪 2 条：w1「模块未被文档化」（§7.278 B/C + §7.299 E–H 已覆盖，其 delta 是补丁大小，已并入 §7.308）；w4「仍有未开车道」（算术闭合：单案例需 r=1.092727，注册表最高单案例 1.056、整门禁 1.0278/1.0280，两变量叠加 index 1.0194，三变量叠乘 1.03926 且违反单变量规则）。下一周期候选（本轮仅登记、未复验）：**dashboard 头条取行缺 accepted 过滤**（`make_dashboard.py:314-318` `latest_measured` 无 accepted 过滤、`:839` 调用、零调用的 `latest_accepted` 在 `:321-325`；A24/A34 同规则重算故同义反复；修后预期头条 033005 / 1.0995 / b8 78.7644；上一轮的 082254 归属是舍入碰撞，真实是 n=373 run_id 130001、decision=rejected）；api-server 307 回显 `Host` + 路由层 404/405 无信封（必须覆盖 **starlette** 基类键、透传 `Allow`；两个独立变量）；CLI `--port` 未校验（70000→绑 4464 却打印 70000、65536→临时端口、-1→exit 3）与 init `__cause__` 被埋（两个独立变量，须保留 `--port 0` 合法）；norm 文档的两处订正（`--dtype bfloat16` 下 weight 是 bf16、旧 26.7 ms 是 mmap 阈值污染）；SiluAndMul 就地版只值 0.27%。探针落 /data/home/lucasbai/dsh_output/052424/rope_tl/{rope_probe.py,rope_probe.json}（35 条观测）+ rope_share.py/rope_share.json（9 条观测）+ w1 `/data/home/lucasbai/dsh_output/052424/rope/`（8 文件 128 条）+ w8 `/data/home/lucasbai/dsh_output/052424/verify/`（131 条）；不产生门禁性能数字（微秒为同进程中位数，loadavg 2.1–12.9，TL 16 线程 vs 引擎 8 线程不可混用），本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4491 passed, 1 warning in 1041.27s (0:17:21), EXIT=0。"
+}

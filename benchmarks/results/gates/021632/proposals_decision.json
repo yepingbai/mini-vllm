@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "021632",
+    "id": "stop-holdback-across-preempt",
+    "note": "文档记录：抢占落在 holdback 窗口时，detokenizer 的 emitted/committed/_text 原样跨过重 prefill，增量不重发不丢字、流里无完整停串；stop 与 stop_token_ids 同 token 命中时 id 裁剪胜出（尾部空格被丢）"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

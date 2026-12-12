@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "142002",
+  "created_at": "2026-12-05T14:21:01+0800",
+  "branch": "bench-dev-improved-142002-agent1",
+  "proposal_id": "142002-trend-point-curve",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:142002-trend-point-curve",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: a curve point's ordinal and cumulative must be what the series and the ledger produce. A207 requires n to be the point's 1-based position and rebuilds the cumulative from the accepted ledger rows in the prefix. A13 reads only the last point and A206 only each point's row.",
+  "notes": "A207 checks the curve's own coordinates: 903 points read, 903 ordinals checked, 903 cumulatives recomputed, 0 coordinate the series does not produce. Suite 3033 -> 3045 (12 new tests), 0 failed. No timed path: scripts/run_gate.py, benchmarks/bench_gate.py, benchmarks/golden/ and mini_vllm/ untouched.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/142002/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

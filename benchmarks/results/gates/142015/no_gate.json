@@ -1,0 +1,40 @@
+{
+ "approved_proposal": "artifact-proposals-block",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "b49038fb",
+ "branch": "bench-dev-improved-142015-agent1",
+ "changed_files": [
+  "benchmarks/ledger/142015.json",
+  "benchmarks/results/gates/142015/no_gate.json",
+  "benchmarks/results/gates/142015/pytest.json",
+  "benchmarks/results/gates/142015/proposals_decision.json",
+  "docs/RELEASE_STANDARD.md"
+ ],
+ "cycle": "142015",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "Last round documented the decision record side of the TL-approval binding; the artifact side was still undocumented, and that is the side every hand-written round gets wrong. `A108` (scripts/check_evidence.py:10519-10590) reads `proposals.approved` only when it is a string, then requires it to appear in `proposals.filed` and to equal the row's `proposal_id`; `A18` (:2200-2235) treats `filed` as the set of filed lanes. Write counts instead of ids and both arms classify the round as old format and skip it: of 773 gate artifacts, 245 carry the string form (the gate rounds), 190 carry counts (the hand-written no_gate rounds) and 338 carry no block at all -- so for those rounds nothing ever checked which proposal the artifact credited. RELEASE_STANDARD §10 now spells out the block, with the ids rather than the tallies. Doc-only; perf_index stays 1.0.",
+ "one_variable": "artifact-proposals-block",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/142015/proposals.json"
+ },
+ "reason": "accepted doc repair, no perf variable: Last round documented the decision record side of the TL-approval binding; the artifact side was still undocumented, and that is the side every hand-written round gets wrong. `A108` (scripts/check_evidence.py:10519-10590) reads `proposals.approved` only when it is a string, then requires it to appear in `proposals.filed` and to equal the row's `proposal_id`; `A18` (:2200-2235) treats `filed` as the set of filed lanes. Write counts instead of ids and both arms classify the round as old format and skip it: of 773 gate artifacts, 245 carry the string form (the gate rounds), 190 carry counts (the hand-written no_gate rounds) and 338 carry no block at all -- so for those rounds nothing ever checked which proposal the artifact credited. RELEASE_STANDARD §10 now spells out the block, with the ids rather than the tallies. Doc-only; perf_index stays 1.0.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/142015/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "full suite on this cycle's tree: 4489 passed, 1 warning; re-run after the merge to confirm",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat b49038fb..HEAD lists only docs/RELEASE_STANDARD.md, the ledger row and this gate directory: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true
+}

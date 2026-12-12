@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "160003",
+  "created_at": "2026-11-30T16:14:51+0800",
+  "branch": "bench-dev-improved-160003-agent1",
+  "proposal_id": "detok-emit-freeze",
+  "agent": "agent1",
+  "tl_approval": "detok-emit-freeze",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "detokenizer _emit froze for good once a tokenizer rewrote already-emitted text, silently dropping the rest of the completion while finish_reason stayed length; it now resyncs at the divergence point",
+  "notes": "Gate-inert correctness landing, no gate burned. Approved detok-emit-freeze (mini_vllm/utils/detokenizer.py `_emit` + tests/test_detokenizer_rewrite_resync.py, 3 new tests), with a mandatory supplement that scoped tests/test_dashboard.py::test_charts_never_produce_nan to the chart markup because commit 886d6e1 shipped a RED suite.\n\nWhy no gate: the changed branch was instrumented on the real Qwen3-0.6B through LLMEngine (bs=32, 256 blocks, enforce_eager, no prefix cache, greedy). A b1 16-token decode made 17 _emit calls and a 512-token prefill plus 4 decode steps made 22, and ALL of them took the prefix branch -- the rewrite branch, the only one that changed, was hit 0 times. Qwen3 is byte-level BPE with clean_up_tokenization_spaces=False, so the context-sensitive rewrite does not occur on the gate's path. Host loadavg was 7.6-9.2 at start and higher later, so no timing claim is made anywhere.\n\nPre-existing red, now green: pristine 886d6e1 measured 1 failed / 413 passed; the failure was the dashboard test matching the literal text 'NaN downstream' inside ledger entry 155137's reason string, which the dashboard quotes verbatim. Independently confirmed by corr-160003, mem-160003 and meth-160003 on untouched copies. Current: 417 passed, 0 failed.\n\nObserved suite: 417 passed (baseline 414 at 886d6e1, which was itself red). Bite-check, reverting only mini_vllm/utils/detokenizer.py: the new test fails with the stream stopped at 'hello world' and the '. again' tail lost.\n\nDeferred and re-queued in order: corr-160003 e2e preemption test (verified, stats() has 'preemptions', 1 preemption, matches HF greedy, 5 identical repeats, catches the model_runner.py:244 mutant that the current suite misses); mem-160003 Sequence.set_block_size in ModelRunner.__init__ (reproduced slot 16 vs 8, but TP>1 only and unreachable on this CPU box); doc-160003 CYCLE_RUNBOOK section 7 rewrite plus the verified stale-reference table (README:17 -> config.py:76-82; CLOSED_DOORS:80 -> 26/195/246, :82 -> 152, :84 -> 309, :116 -> 231-236; TEAM_PROTOCOL:157 -> 199-207; RELEASE_STANDARD:135 -> 199-207, :217 -> 231-236; CHARTER:93 -> 231-236; linear.py:42-43 -> 22-29); meth-160003 prelease_publish --check must not write; G4-FLOOR-1 CONFIRMED (cv() None below 2 samples, null rep skipped, single-sample median enters perf_index, None CV never checked, reproduced acceptance at 1.042 with failure_reasons []); tri-state G2/G3 cosmetic with no reader; the undefined gate-inert landing path that RELEASE_STANDARD.md:344-364 contradicts (TL-protected); the host-branch-selected -1 skip in _store_kvcache_torch (comment-only). Lanes sched/attn/lin-160003 did not return before the landing deadline and were not used.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/160003/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

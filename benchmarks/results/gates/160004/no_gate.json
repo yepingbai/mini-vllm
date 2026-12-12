@@ -1,0 +1,55 @@
+{
+  "approved_proposal": "160004-seed",
+  "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+  "b8_tok_s": 82.34,
+  "base_sha": "e3a6b8d",
+  "branch": "bench-dev-improved-160004-agent1",
+  "changed_files": [
+    "benchmarks/make_live_dashboard.py",
+    "tests/test_live_dashboard.py",
+    "benchmarks/results/gates/160004/proposals_decision.json",
+    "benchmarks/results/gates/160004/pytest.json",
+    "benchmarks/results/gates/160004/no_gate.json",
+    ".orchestrator/proposals/160004/",
+    "benchmarks/ledger/160004.json",
+    "benchmarks/results/gate_registry.json",
+    "benchmarks/results/GATE_REGISTRY.md",
+    "benchmarks/results/PERF_TREND.md",
+    "benchmarks/results/dashboard/dashboard.json",
+    "benchmarks/results/dashboard/index.html",
+    "benchmarks/results/dashboard/ledger-index.json",
+    "benchmarks/results/dashboard/live-cycles-data.js",
+    "benchmarks/results/dashboard/live.html"
+  ],
+  "cycle": "160004",
+  "decision": "rejected",
+  "kind": "no_gate",
+  "main_touched": false,
+  "notes": "Not a perf round: the follow-up 155005 left open. The version manifest is read by two boards and only make_dashboard.load_versions was fixed, so make_live_dashboard.collect_seed still answered a corrupt benchmark/results/versions/vNNN/manifest.json with `continue` -- and its output is serialised into live.html as the embedded seed, so the loss was not a transient view but a committed artifact listing one release fewer. It also made the failure harder to see: prelease_publish --check compares live.html against a fresh build of the same corrupted input, so the operator would get a stale-board mismatch instead of the corrupt manifest. collect_seed now applies 155005's predicate -- glob decides existence, present-but-unreadable, non-object or version-less raises ValueError naming the path. The auxiliary index.json keeps its tolerance in both readers (pinned by tests, and re-asserted by a new test here). Same known limit as 155005: the raise fires at step 4b, after bundle/registry/trend are written, so the tree is half-published with no commit. Deviation stated on purpose: one lane, not eight; the seven performance lanes were re-closed against the corrected decode model in 152040 (linear at the M=8 fp32 sgemm ridge, attention zero-cost bound 1.0267, memory 1.0169/1.0042, sampler tail 0.50%, scheduling 1.0278 in situ) and every ceiling is below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+  "one_variable": "whether collect_seed() raises on a present-but-unusable version manifest instead of dropping it from the embedded seed -- decided by the caller map, one rewritten test and one new one, with no measurement involved.",
+  "passed": false,
+  "perf_index": 1.0,
+  "proposals": {
+    "approved": "160004-seed",
+    "approved_round": "release-surface",
+    "filed": [
+      "160004-seed"
+    ],
+    "not_filed": [
+      "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+    ],
+    "record": "benchmarks/results/gates/160004/proposals_decision.json"
+  },
+  "reason": "Two boards read benchmarks/results/versions/vNNN/manifest.json and they must agree about what a shipped release is. 155005 taught dashboard/index.html to refuse a manifest it cannot read; live.html kept embedding a seed built by a loader that skipped it, and because the seed is serialised into the page the difference would be frozen, not transient. The predicate is now identical in both readers -- the glob decides existence, and anything found but unusable raises ValueError naming the path -- with the version-less case included because a manifest without a version cannot be keyed into the seed at all, so dropping it is the same silent loss (version_snapshot.py:153 treats the key as mandatory too). The auxiliary index.json keeps its old tolerance in both readers; a new test re-asserts it so a later change cannot quietly promote the index to ground truth. One test was rewritten because it pinned the skip (tests/test_live_dashboard.py:112 asserted the seed lists v002 while v001 was junk) and it now asserts the refusal plus the tolerant index; the caller map confirms all four call sites propagate, so the raise aborts the publish at step 4b before the summary and before any commit. No engine, gate, threshold or golden case changed; run_gate never started.",
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/160004/pytest.json",
+    "baseline": 1309,
+    "delta": 1,
+    "failed": 0,
+    "note": "full suite on branch bench-dev-improved-160004-agent1 with the seed refusal in place (1310 = 1309 baseline + 1 new test).",
+    "passed": 1310,
+    "raw": "1310 passed, 1 warning"
+  },
+  "timed_path_proof": "The construction touched only benchmarks/make_live_dashboard.py and tests/test_live_dashboard.py, committed at 53b4197; git status --porcelain otherwise shows only .orchestrator/proposals/160004/, benchmarks/results/gates/160004/ and the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+  "timed_path_untouched": true
+}

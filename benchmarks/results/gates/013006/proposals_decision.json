@@ -1,0 +1,45 @@
+{
+ "run_id": "013006",
+ "cycle": "013006",
+ "branch": "bench-dev-improved-013006-agent1",
+ "base_sha": "2e82753",
+ "lane_count": 1,
+ "filed": [
+  "013006-suite-arithmetic"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "not_filed": [],
+ "rejected": {},
+ "approved": {
+  "id": "013006-suite-arithmetic",
+  "kind": "release-safety",
+  "single_variable": "whether a record's own suite numbers agree with each other -- the prose raw ('N passed') against the int passed beside it, delta against passed minus baseline, and passed against the pytest.json shipped in the same directory -- six tests covering a clean record, contradicting prose, a delta that is not its own subtraction, a shipped count that disagrees and an artifact that states no int passed, no measurement.",
+  "why": "E1-E4 read the legacy test_suite.result string, the int passed in pytest.json and the failed/errors counts. On the schema the last two hundred cycles actually use -- int passed, baseline, delta and the prose raw, with no result string -- the prose and the arithmetic were read by nothing: a record could print raw 'N passed' with a different int beside it, or a delta that is not its own subtraction, and the run ended PASS. Both are the record's claims about its own run, requiring no benchmark and no bar.",
+  "tl_approval": "approved as the cycle's single construction; the (decision, status) and G4 tallies of the registry are now bound, and this binds the other self-description every cycle writes: its own suite numbers.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_suite_arithmetic.py"
+   ],
+   "commit": "PENDING",
+   "tests_added": 5,
+   "predicate": "test_suite.raw's 'N passed' must equal test_suite.passed (ERROR); test_suite.delta must equal passed - baseline and test_suite.passed must equal the pytest.json shipped beside it (WARN, because four immutable archive rows contradict themselves); an artifact with no int passed states nothing and is skipped",
+   "archive": "235 artifacts state suite numbers; 447 values compared with the record's own counts (89 delta + 123 raw + 235 shipped pair), 442 matched, 0 unreadable; 5 advisory contradictions, all pre-existing; registry arms unchanged; check_evidence RESULT: PASS, 0 errors, 26 warnings"
+  }
+ },
+ "carried": {
+  "suite-cross-doc-advisory": "A48's passed-vs-pytest.json and delta-vs-subtraction comparisons stay WARN: four rows in the archive contradict themselves and are immutable (three record passed: 0 with raw PENDING, one records 1291 where its pytest.json says 1278).",
+  "suite-baseline-derivation": "A48 checks delta against the baseline the record states; whether that baseline is the previous cycle's count is not re-derived (the chain has legitimate corrections, e.g. 001003 re-baselined 1633 -> 1623).",
+  "registry-status-classification": "A45 binds identity; the status column (measured_clean/unstable/not_assessed) is still the registry writer's classifier.",
+  "bundle-freeze-mechanism": "A41 can only report: a bundle is frozen at accept time.",
+  "metrics-identity-frozen": "A43 cannot repair a bundle it reports for the same reason.",
+  "artifact-prose-unread": "A42 reads one sentence pattern; other prose in an artifact stays unread.",
+  "ci-derivation-unrerun": "A36 binds the note to the record's ci95; the bootstrap behind 1.903/2.107 is not re-run.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING'.",
+  "rowclaim-immutable": "A42 can only WARN: ledger rows are immutable.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant.",
+  "empty-reason-rows": "85 of 446 rows carry no reason at all, so the reason arm only proves the page printed nothing."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

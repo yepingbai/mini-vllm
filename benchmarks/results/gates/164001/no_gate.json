@@ -1,0 +1,57 @@
+{
+  "cycle": "164001",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-164001-agent1",
+  "base_sha": "c09d71d",
+  "approved_proposal": "s163357 (carried from the 163002 scheduler lane, where it arrived after that cycle's release; its reds re-derived in-repo this cycle): cycle 162001 made a Sequence's KV block geometry per-instance, but the tensor-parallel pickle transport never carried it -- __getstate__/__setstate__ omitted both block_size and is_prefill, and __setstate__ skips __init__, so an unpickled request silently fell back to the process-global class value (re-decomposing a live request: num_blocks shrinks, block(i) -- the compute_hash input -- grows) and lost is_prefill entirely, raising AttributeError on the next pickle",
+  "decision": "rejected",
+  "timeout": false,
+  "passed": false,
+  "perf_index": 1.0,
+  "b8_tok_s": 80.25020714912088,
+  "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+  "one_variable": "one variable on the tensor-parallel transport: what a pickled Sequence carries. ModelRunner pickles every sequence on every step once world_size > 1 (model_runner.py:174) and the worker's prepare_decode reads the unpickled object's own decomposition (model_runner.py:535, :492-501), but Sequence.__getstate__ (sequence.py:114-123) sent six fields and none of them was block_size; Sequence.__setstate__ (:125-139) skips __init__, so the instance attribute captured at admission was absent on the far side and num_blocks / last_block_num_tokens / block(i) resolved through the process-global class value. is_prefill was equally absent -- __setstate__ derived 'prefill' from isinstance(last_state, list) but never assigned the flag, so a decode-state payload re-pickled with AttributeError: 'Sequence' object has no attribute 'is_prefill'. Fix: append (self.block_size, self.is_prefill) to the state tuple, unpack them in __setstate__, and accept a six-field payload from before this cycle by falling back to Sequence.block_size and isinstance(last_state, list) -- the old semantics, now written down. No other Sequence method, field or call site changed.",
+  "changed_files": [
+    "mini_vllm/engine/sequence.py",
+    "tests/test_sequence_pickle_geometry.py",
+    "benchmarks/results/gates/164001/no_gate.json",
+    "benchmarks/results/gates/164001/pytest.json",
+    "benchmarks/ledger/164001.json"
+  ],
+  "timed_path_untouched": true,
+  "timed_path_proof": [
+    "the construction commit 54dc9f8 (cherry-picked to prerelease as f4f45a8) touches two files: mini_vllm/engine/sequence.py (two fields added to the pickle tuple, two assignments plus a six-field compatibility branch in __setstate__) and the new tests/test_sequence_pickle_geometry.py.",
+    "the added work happens only inside __getstate__/__setstate__, which run solely on the tensor-parallel transport; world_size == 1 -- the whole gate run -- never pickles a Sequence, so the gate's 8x128 decode path executes exactly the same instructions.",
+    "`git diff c09d71d HEAD -- benchmarks/golden/ benchmarks/bench_gate.py scripts/run_gate.py` is empty: no golden input, no gate geometry, no threshold and no measurement convention was touched.",
+    "full suite on the patched prerelease tree: 1141 passed, 1 warning -- the base commit's 1136 plus the five new cases in tests/test_sequence_pickle_geometry.py."
+  ],
+  "reason": "A correctness landing on the tensor-parallel transport, so the 1.03 bar is not in play and no gate was burned. The defect undoes the previous cycle's ownership fix on the path that most needs it: (a) a 9-token sequence admitted at bs=4 has num_blocks 3 and block(0) == [0,1,2,3]; (b) after pickle.dumps/loads and a second engine publishing bs=8 in the same process, the transported object reports block_size 8, num_blocks 2, last_block_num_tokens 1 and block(0) == [0,1,2,3,4,5,6,7] -- that list is what BlockManager.compute_hash hashes, so the prefix index would attribute a block's hash to the wrong token span; (c) a sequence in decode state (last_state an int) arrives without is_prefill at all, so re-pickling it on the next step raises AttributeError and kills the transport. Proven red first in-repo: `python3 -m pytest tests/test_sequence_pickle_geometry.py -q` against the unpatched sequence.py is 5 failed / 0 passed; with the patch it is 5 passed, and the sequence/scheduler/block-manager neighbourhood together is 48 passed. perf_index is exactly 1.0 because nothing on the timed path changed.",
+  "correctness_evidence": {
+    "bite": "the new file pins the transport from four sides. Geometry: a bs=4, 9-token sequence keeps block_size 4, num_blocks 3, last_block_num_tokens 1 and block(0) == [0,1,2,3] after a round-trip that is followed by publishing bs=8. Hash-input stability: the per-block token lists on the far side equal the ones on the near side, and each entry of the transported block table stays indexable (block() asserts 0 <= i < num_blocks, which is how BlockManager.hash_blocks fails). Flag transport: a decode-state sequence arrives with is_prefill False and survives a second round-trip with num_tokens and last_token intact; a prefill-state sequence keeps its token list and True. Compatibility control: a six-field payload from before this cycle still unpickles, takes the published block size and gets is_prefill derived from last_state -- on the base tree that same control fails, because __setstate__ never assigned the flag at all.",
+    "red_first": "`python3 -m pytest tests/test_sequence_pickle_geometry.py -q` with mini_vllm/engine/sequence.py reverted to c09d71d (git stash of that one file): 5 failed in 0.12s -- the geometry case, the hash-input case, both flag cases and even the legacy-payload control (AttributeError at the is_prefill assertion, because the old __setstate__ stored no flag). With the patch: 5 passed, and tests/test_sequence_block_size_ownership.py + test_seq_block_size.py + test_scheduler.py + test_block_manager.py together are 48 passed.",
+    "positive_control": "tests/test_sequence_block_size_ownership.py (the 162001 regression, 5 cases) and tests/test_seq_block_size.py (the TP publication regression, 6 cases) stay green, so capturing geometry at admission still works and publication still reaches new sequences -- the transport fix adds a second reader of the same value rather than replacing it.",
+    "adjacent_regression": "tests/test_scheduler.py + tests/test_block_manager.py pass in the same run, and the full suite on the patched prerelease tree is 1141 passed, 1 warning in 42.25s."
+  },
+  "rule7_note": "T0 16:40:01, T+6 = 16:46:01. The construction commit 54dc9f8 was made at 16:40:50 = T+0:49, inside the box, and cherry-picked to prerelease as f4f45a8 immediately after; the red run (5 failed) preceded the commit. No gate existed to start, so the T+7 gate-start target does not apply. The approved variable is the carried s163357: it arrived after the 163002 release, its reds were re-derived in-repo this cycle against c09d71d rather than trusted, and the fix is two tuple fields plus a compatibility branch in one method pair, with one new test file. The eight 164001 lanes were still running when the box closed, so no fresh proposal competed for the slot; whatever they return is recorded as deferred.",
+  "proposals": [
+    {
+      "id": "s163357",
+      "lane": "scheduler / sequence transport (carried from 163002, re-verified this cycle)",
+      "verdict": "ACCEPTED and landed",
+      "gist": "The per-request block geometry pinned by 162001 did not survive the tensor-parallel pickle: __getstate__/__setstate__ carried neither block_size nor is_prefill, so a worker re-decomposed a live request against the process-global class value and lost the prefill flag. Both fields are now transported, with a six-field compatibility path.",
+      "red_count": 5
+    }
+  ],
+  "deferred_findings": [
+    "carried queue unchanged, in rank order: t163002 (3 red, A13 never reads a frozen bundle's own declared file contract -- versions/vNNN/manifest.json declares six payload files but only three are bound, so trend.json/dashboard.html/README.md can be deleted or the declaration forged and check_evidence still passes), l163002 (4 red, a checkpoint whose tokenizer declares no eos is admitted with config.eos=None; EOS is silently ignored and the first min_tokens>=2 step dies with TypeError in prepare_bans), c163612 (5 red, a model name the server does not serve is admitted on all five POST doors and echoed back), a163412 (3 red, attention.py:325 clamp_(min=0) on an int64 view writes 0 over the -1 sentinel of the shared block table), m163700 (3 red, the dense KV mirror is sized from a fixed 300 MiB budget with no relation to available memory or the paged pool already reserved), r163430 (4 red, record_ledger admits an accepted row whose perf_index is not the geometric mean of its own case ratios and check_release_state then refuses it forever), k163002 (3 red, finalize() strips a trailing U+FFFD so a length-truncated completion is not the detokenization of the token_ids returned beside it), s162001 (3 red, can_allocate demands the whole prompt's blocks up front while _schedule writes one chunk per step; needs a protocol ack), c161020 (5 red, --default-max-tokens accepted at 0/negative then 400s every request that omits the field), t162001 (3 red, invalid_token_ids copied at record_ledger.py:409 and read by nobody), r162001 (4 red, ledger_integrity.py:45-48 never checks run_id uniqueness), k160003-r2 (4 red, async handlers run blocking tokenizer work on the event loop), c162001 (7 red, seed domain), k162001 (3 red, streamed stop leak below min_tokens), t161020 (2 red, gate raw.json never read; A20 arm), r161020 (4 red, remote arm reads one scalar), m162001 (2 red, RLIMIT_AS/DATA unread), m160003-r2 (3 red, prefill_threads vs affinity mask), meth-160003-r2 (3 red, Z1 id/date), rel-160003-r2 (4 red, versions/index.json unverified), l161020 (2 red, quantised config admitted as fp32), l160003-r2 (2 red, loader skips known keys), s161020 (2 red, preemption counter dropped), m161020/m153001 (3 red, allocate_kv_cache layer count), a160003-r2 (2 red, -1 sentinel read semantics), a161020/a155012 (3 red, Attention.scale dead on naive path), s155012 (2 red, postprocess zip), rope_scaling silence (5 red), c155012 (2 red, max_model_len clamp), k155012 (2 red, stop-string length), t155012 (A18), r155012 (A19), m155012 (cgroup v1), mem154122, akv-154122, k153001, s153001, m153001, a153001, meth-153001, l153001, c153001, c154122, k154122, akv-152001, sched-152001, l152001, c152001, mem-152001, samp-152001, k151114, t151114, r151114, s151114, c151114, a151114, l151114, plus the samp/sched/lin/attn/mem/corr/meth minors. Lane a was reported exhausted in cycle 163002 (a162001: 0 red, every in-lane seam numerically exact on base)."
+  ],
+  "main_touched": false,
+  "test_suite": {
+    "passed": 1141,
+    "failed": 0,
+    "errors": 0,
+    "artifact": "benchmarks/results/gates/164001/pytest.json",
+    "result": "1141 passed, 1 warning in 42.25s",
+    "note": "full suite on the patched prerelease tree (f4f45a8): `python3 -m pytest tests -q` -> 1141 passed, 0 failed. That is the base commit's 1136 plus the five new cases in tests/test_sequence_pickle_geometry.py; no existing test needed a fixture change."
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "164001",
+  "created_at": "2026-12-02T16:42:28+0800",
+  "branch": "bench-dev-improved-164001-agent1",
+  "proposal_id": "s163357",
+  "agent": "agent1",
+  "tl_approval": "approved s163357 (carried from 163002): the 162001 per-request block geometry did not survive the tensor-parallel pickle -- __getstate__/__setstate__ carried neither block_size nor is_prefill, so a worker re-decomposed a live request against the process-global class value and lost the prefill flag; reds re-derived in-repo this cycle",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "Sequence transports block_size and is_prefill across the worker pickle instead of letting __setstate__ fall back to the class attribute; 5 red on the unpatched tree, 5 passed patched, neighbourhood 48 passed, full suite 1141 passed",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/164001/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

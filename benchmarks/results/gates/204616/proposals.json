@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini_vllm/engine/async_engine.py（519 行）门面契约十六条（只读探针：把 LLMEngine 换成按脚本吐 token 的假引擎，真线程/真队列/真 asyncio future，19 个观测点）：（1）max_tokens=3 的流：3 块、finished F/F/T、delta W/X/Y、text 累计 W/WX/WXY、token_ids 累计、reason length；（2）每块都带 usage：终态 [1,3,4]、中途 [1,1,2]；引擎步数 3；（3）默认 request_id 为 req-+32 位十六进制（36 字符）；（4）同一 id 在飞时第二次 generate → ValueError \"request_id 'busy' is already in flight\"；（5）取消后与完成后都可复用该 id；（6）abort() 中途终止：6 块、前 5 块未完成、末块 reason abort、text \"WXYZA\"，未知 id 静默；（7）客户端 aclose：active_requests=0、假引擎收到该 seq_id 的 abort；（8）stats()：9 个键；running/waiting/kv_cache_usage 是上一步快照（空闲时 running=1 而残留序列为空），active_requests/totals 实时；（9）干净 shutdown：is_fatal 仍 False；关闭后 generate → RuntimeError \"engine has been shut down\"；（10）shutdown 后控制队列空、二次 shutdown 幂等；（11）step 抛 boom：在飞请求收到 RuntimeError \"engine is in a fatal state: boom\"，is_fatal 真、fatal_error 原异常、active 0、exit() 被调用；新请求同错；（12）add_request 抛 ValueError（空 prompt）是单请求级：不置 fatal、引擎继续服务下一个请求；（13）stop=[\"C\"] 先于 max_tokens 命中：3 块、末块 reason stop、text \"AB\"、token_ids [0,1,2]、worker 主动 abort 该 seq；（14）shutdown 时有在飞请求：6 块、末块 finished/abort，exit() 被调用、控制队列空；（15）终态输出在 _requests 摘除后才 emit，客户端看到 finished 时 id 已可复用。（16）本轮未改代码，纯文档记录。",
+    "measured": true,
+    "variable": "async_engine.py 的流式块语义、request_id 认领与复用、abort/客户端离开/shutdown/fatal 四条收尾路径、stats 的活值与快照口径（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "async-engine-claim-abort-shutdown-fatal"
+  },
+  {
+    "agent": "w2",
+    "claim": "重复 request_id 直接覆写槽位更简单",
+    "measured": false,
+    "variable": "认领语义",
+    "verdict": "refuted",
+    "id": "overwrite-claim-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "abort 应同步等 worker 收完再返回",
+    "measured": false,
+    "variable": "abort 路径",
+    "verdict": "refuted",
+    "id": "sync-abort-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "stats 应在每次查询时实时 step 统计",
+    "measured": false,
+    "variable": "stats 口径",
+    "verdict": "refuted",
+    "id": "live-stats-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "fatal 时把原始异常直接抛给调用方",
+    "measured": false,
+    "variable": "fatal 包装",
+    "verdict": "refuted",
+    "id": "fatal-propagates-original-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "shutdown 交给 worker 置位即可",
+    "measured": false,
+    "variable": "关闭时序",
+    "verdict": "refuted",
+    "id": "shutdown-then-enqueue-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "关闭时直接丢弃在飞请求不输终态",
+    "measured": false,
+    "variable": "关闭收尾",
+    "verdict": "refuted",
+    "id": "drop-inflight-on-shutdown-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "客户端离开只靠 abort 消息就够",
+    "measured": false,
+    "variable": "取消标记",
+    "verdict": "refuted",
+    "id": "no-cancel-marker-k7"
+  }
+]

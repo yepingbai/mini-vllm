@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "000003",
+  "id": "gate-record-schema-surface",
+  "note": "release-safety 记录：no_gate 记录的键面、decision 写法与 reason 语料清点"
+ },
+ "filed": [
+  "gate-record-schema-surface",
+  "gate-record-schema-surface-w2",
+  "gate-record-schema-surface-w3",
+  "gate-record-schema-surface-w4",
+  "gate-record-schema-surface-w5",
+  "gate-record-schema-surface-w6",
+  "gate-record-schema-surface-w7",
+  "gate-record-schema-surface-w8"
+ ],
+ "record": "benchmarks/results/gates/000003/proposals.json",
+ "refuted": [
+  "gate-record-schema-surface-w2",
+  "gate-record-schema-surface-w3",
+  "gate-record-schema-surface-w4",
+  "gate-record-schema-surface-w5",
+  "gate-record-schema-surface-w6",
+  "gate-record-schema-surface-w7",
+  "gate-record-schema-surface-w8"
+ ]
+}

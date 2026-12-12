@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "193005",
+  "id": "http-error-envelope-census",
+  "note": "release-safety 记录：HTTP 错误信封与状态码映射实测"
+ },
+ "filed": [
+  "http-error-envelope-census",
+  "http-error-envelope-census-w2",
+  "http-error-envelope-census-w3",
+  "http-error-envelope-census-w4",
+  "http-error-envelope-census-w5",
+  "http-error-envelope-census-w6",
+  "http-error-envelope-census-w7",
+  "http-error-envelope-census-w8"
+ ],
+ "record": "benchmarks/results/gates/193005/proposals.json",
+ "refuted": [
+  "http-error-envelope-census-w2",
+  "http-error-envelope-census-w3",
+  "http-error-envelope-census-w4",
+  "http-error-envelope-census-w5",
+  "http-error-envelope-census-w6",
+  "http-error-envelope-census-w7",
+  "http-error-envelope-census-w8"
+ ]
+}

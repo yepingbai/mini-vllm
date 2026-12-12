@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "010005",
+  "id": "version-snapshot-gate-chain",
+  "note": "只读清点 11 个版本快照的版本→提交→台账→门禁四层链，量出第四层 11/11、第五层 4/11，不构建性能变量"
+ },
+ "filed": [
+  "version-snapshot-gate-chain",
+  "version-snapshot-gate-chain-w2",
+  "version-snapshot-gate-chain-w3",
+  "version-snapshot-gate-chain-w4",
+  "version-snapshot-gate-chain-w5",
+  "version-snapshot-gate-chain-w6",
+  "version-snapshot-gate-chain-w7",
+  "version-snapshot-gate-chain-w8"
+ ],
+ "record": "benchmarks/results/gates/010005/proposals.json",
+ "refuted": [
+  "version-snapshot-gate-chain-w2",
+  "version-snapshot-gate-chain-w3",
+  "version-snapshot-gate-chain-w4",
+  "version-snapshot-gate-chain-w5",
+  "version-snapshot-gate-chain-w6",
+  "version-snapshot-gate-chain-w7",
+  "version-snapshot-gate-chain-w8"
+ ]
+}

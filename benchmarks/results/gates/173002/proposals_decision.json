@@ -1,0 +1,41 @@
+{
+ "run_id": "173002",
+ "cycle": "173002",
+ "branch": "bench-dev-improved-173002-agent1",
+ "base_sha": "dc18c99",
+ "lane_count": 1,
+ "filed": [
+  "173002-registry-headline"
+ ],
+ "filed_note": "One lane built, a documented deviation from the eight-lane brief. Performance lanes: not filed -- closed against the corrected decode model in 152040.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "summary.csv vs the per-rep medians in benchmarks/results/raw/*.jsonl: probed and REFUSED this cycle -- the CSV is not the raw summary median (148 of 266 cells disagree, e.g. S1/B1/T8 ttft_p50 430.82 vs raw median 326.58), so an arm on that identity would flood; the aggregation the CSV actually uses is unknown and must be read out of bench_cpu.py before it is proposed again."
+ ],
+ "rejected": {
+  "summary-csv-vs-raw": "probed before construction: the CSV is not the median of the per-rep raw summaries (148/266 cells disagree), so the identity is unknown, not universal; refused rather than built as a flooding arm."
+ },
+ "approved": {
+  "id": "173002-registry-headline",
+  "kind": "release-safety",
+  "single_variable": "whether the four headline counts at the top of benchmarks/results/GATE_REGISTRY.md are the tallies gate_registry.json holds: the G4-E1 voided-row count, the quotable measured_clean count, the fixed exemption-set size and today's violation count, each parsed from its sentence and compared with summary.recorded_true_unmeasured, by_status.measured_clean, len(invariant.exempt_run_ids) and len(invariant.violations); 4 claims compared, 0 drift; 7 tests; no measurement",
+  "why": "The G4 page's header states, before any row, how many green squares G4-E1 voids, how many remain quotable, how big the exemption set is and how many rows violate the invariant today. A86 reads the table and the digest below them but never these sentences, and gate_registry.py --check compares the file with a freshly rendered string -- which proves the page is what the writer would print, not that the print is what the JSON counts. A header saying 58 quotable squares over a JSON holding 59 is the first number a reviewer quotes.",
+  "tl_approval": "approved as the cycle's single construction; the page's headline counts had no reader comparing them to the tallies they summarise.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_registry_headline.py"
+   ],
+   "commit": "e9b674c004842f6b8aa12037e9e3342dcc74013b",
+   "tests_added": 7,
+   "predicate": "each header sentence's number equals summary.recorded_true_unmeasured, by_status.measured_clean, len(invariant.exempt_run_ids) and len(invariant.violations)",
+   "archive": "544 lines read, 4 count claims compared, 0 drift"
+  }
+ },
+ "carried": {
+  "read-only": "parses the page and the JSON; never re-renders, never writes.",
+  "one-direction": "it proves the header restates the JSON's tallies; it cannot prove the tallies count the rows correctly (A86 replays the rows, A45-A47 the registry's projections).",
+  "immutable": "a disagreement is a WARN: the page is derived and the archive must not turn red."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

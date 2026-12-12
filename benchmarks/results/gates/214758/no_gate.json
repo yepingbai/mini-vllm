@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "214758",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-214758-agent1",
+  "base_sha": "0553e61bcd7a954f6134cd02989f8fa0c27ef592",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:kvcache-block-size-1-geometry",
+  "tl_signoff": "SIGNED:214758",
+  "tl_approved": true,
+  "tl_proposal_id": "kvcache-block-size-1-geometry",
+  "approved_proposal": "kvcache-block-size-1-geometry",
+  "one_variable": "文档记录：kvcache_block_size=1 的块表/哈希/共享几何——记账正确但块槽 11 倍、热 admit 62 次哈希、复用粒度 32/33",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/214758/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/214758/no_gate.json",
+    "benchmarks/results/gates/214758/proposals.json",
+    "benchmarks/results/gates/214758/proposals_decision.json",
+    "benchmarks/results/gates/214758/timed_path_proof.json",
+    "benchmarks/results/gates/214758/pytest.json",
+    "benchmarks/ledger/214758.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/214758/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1043.19s (0:17:23)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.234",
+  "runbook_heading": "kvcache_block_size=1 合法：每 token 一块、块表长=token 数、每步 decode 都要新块；32-token prompt 的块槽/索引是 bs=16 的 11/16 倍，热 admit 62 次哈希 vs 2 次，按块共享仍可 32/33 命中",
+  "probe_dir": "/data/home/lucasbai/dsh_output/214758/bs1",
+  "note": "release-safety record: no perf lane is open; runbook §7.234 added（kvcache_block_size=1 的几何）。机制：_needs_new_block（block_manager.py:191-198）用 (len(seq)-1)//block_size + 1 推导块表长度，注释明说为 bs=1 而写；hash_blocks（:207-221）按 start=cached//bs、end=(cached+scheduled)//bs 逐块注册；can_allocate（:141-161）逐块重算前缀哈希链、首个未命中 break，最后一个块永不共享。（1）10-token prompt + 12 个 decode 步：bs=1/bs=4 都 cached==num_tokens-1 12/12、块表==ceil(num_tokens/bs) 12/12；bs=1 每步都需新块、块表每步 +1；bs=4 只在第 3/7/11 步。（2）32-token prompt/512 块池：bs=1 → 33 blocks/32 table/32 索引/32 次 hash_blocks；bs=2 → 17/16/16/16；bs=4 → 9/8/8/8；bs=8 → 5/4/4/4；bs=16 → 3/2/2/2。bs=1 的块槽是 bs=16 的 11 倍、索引与 hash_blocks 调用 16 倍（每次调用内部只有 1 个 token，总量相同、per-block 开销不同）。（3）admission：冷 admit 恒 1 次哈希（首个未命中 break）；热 admit 2*(num_blocks-1) 次（can_allocate 与 allocate 各算一遍）——bs=1 62、bs=2 30、bs=4 14、bs=8 6、bs=16 2。（4）复用粒度：32-token 同 prompt 第二次命中 32/33 块、其 hash_blocks 只 1 次；10-token 同 prompt 命中 9/10、free 54→53、索引保持 10、9 个共享块 ref_count>1。（5）4 块池 + 8-token prompt：can_allocate -1，schedule 抛 RuntimeError（scheduler.py:127-135），信息 'KV cache is too small to run a single sequence: 4 total blocks x 1 tokens, sequence 11 needs 8 blocks (raise num_kvcache_blocks or lower max_model_len)'——bs=1 下可用长度等于池子块数。探针落 /data/home/lucasbai/dsh_output/214758/bs1/{bs1_probe.py,bs1_probe.json}；纯 Scheduler+BlockManager 算术，无 forward/无引擎，本节不产生性能数字。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1043.19s (0:17:23), EXIT=0。"
+}

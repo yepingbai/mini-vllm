@@ -1,0 +1,113 @@
+{
+ "cycle": "064602",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-064602-agent1",
+ "base_sha": "9be6501",
+ "approved_proposal": "api-server-064602",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "Whether the version-snapshot reader validates a versions/vNNN bundle against the file list its own manifest declares: _existing() now raises BundleError before cataloguing or minting when a directory named by a parseable manifest is missing one of BUNDLE_FILES. The bundle writer, index.json shape, immutability of already-published bundles, the accepted-row reader and every CLI flag keep their behaviour; no gate semantics, no timed path, no mini_vllm/ edit.",
+ "changed_files": [
+  "scripts/version_snapshot.py",
+  "tests/test_version_snapshot_immutable.py",
+  "benchmarks/results/gates/064602/no_gate.json",
+  "benchmarks/results/gates/064602/pytest.json",
+  "benchmarks/ledger/064602.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff 9be6501 -- mini_vllm/ benchmarks/bench_gate.py benchmarks/check_accuracy.py benchmarks/golden/ is empty (0 lines): the two touched files are the release-snapshot script and its test module",
+  "scripts/version_snapshot.py is imported by no benchmark, gate or accuracy path (run_gate/bench_gate/check_accuracy import nothing from it) and runs once at publish time, outside the timed window",
+  "the gate was not invoked on this cycle, so no timing was burned; perf_index is recorded 1.0 because nothing was measured",
+  "relevance to timing: the reader touches only benchmarks/results/versions bookkeeping, so it cannot move perf_index even if it regressed"
+ ],
+ "reason": "version_snapshot._existing() treated a manifest that parses and names a run as proof that the bundle is complete, but build_bundle writes manifest.json and ledger.jsonl first and the four payload files afterwards, so an interrupted snapshot (or one damaged file) leaves a bundle whose manifest is valid and whose directory is short. --backfill then reported success and exited 0, catalogued the damaged version as current, and minted the next vNNN beside it. Re-proved on 9be6501 with the real CLI in a scratch clone: copy benchmarks/results/versions, delete only v008/metrics.csv, add one accepted ledger row so a mint is due, run `version_snapshot.py --backfill --ledger-dir <scratch> --versions-dir <scratch>` -> `+ v009  run=999001  cycle#131  perf_index=1.0436  cumulative=2.204`, `versions: 1 个新快照，共 9 个`, rc 0, index count 9 / latest v009, and v008 still missing metrics.csv afterwards. Patched, the same command on a byte-identical copy prints `BundleError: .../v008/manifest.json: bundle is incomplete, missing ['metrics.csv']; the manifest declares [...6 files...] but the directory does not hold them all, refusing to catalogue or overwrite a partial immutable version directory` and `refusing to write; nothing was changed`, rc 1, no v009, index.json untouched, `diff -r` against the untouched copy clean. The failure direction is fail-closed: the refusal happens before any write, and an intact tree still mints the identical v009 with rc 0.",
+ "defect_provenance": [
+  "scripts/version_snapshot.py _existing(): the manifest cross-check only compared manifest['version'] with the directory name and manifest['run_id'] with the claimed run, never manifest['files'] with the directory contents",
+  "the immutable-bundle contract states a vNNN directory is evidence and must never be rewritten, so a partial bundle accepted here can only ever be cleared by rm -rf, which destroys the row it was supposed to preserve",
+  "063237's attn-kv verdict recorded the inverse half of this class (a crash inside version_snapshot leaves versions/v009/ledger.jsonl truncated with no manifest, prelease_publish refuses forever, --check still exits 0, only rm -rf clears it) and named bundle-dir atomicity as a separate variable; this proposal closes the detectable half that already has a manifest",
+  "no existing gate names a partial bundle: prelease_publish --check matches 6 derived files, check_evidence scans gate dirs, check_release_state validates index.html/live.html, and vNNN payload bytes are outside every one of them"
+ ],
+ "correctness_evidence": {
+  "bite": "Real CLI on 9be6501 in /tmp/tl-064602. Unpatched: incomplete v008 (metrics.csv deleted) -> rc 0, `+ v009`, `1 个新快照，共 9 个`, index 9/latest v009. Patched: rc 1, `refusing to write; nothing was changed`, index untouched, directory tree byte-identical to the pre-run copy, no v009.",
+  "before_after": "before: the damaged bundle is certified current and the next accepted cycle publishes v009 beside it, so published history advances past a version that cannot be reproduced or repaired. after: the run stops at the manifest cross-check with the missing filename named, and nothing on disk changes.",
+  "no_false_refusal": "On an intact copy of the same versions directory the patched script mints the same v009 (same run id, cycle#, perf_index 1.0436, cumulative 2.204) and exits 0, and the full suite keeps every existing test (766 -> 767, 0 failures).",
+  "negative_control": "tests/test_version_snapshot_immutable.py against the 9be6501 scripts/version_snapshot.py: 1 failed, 10 passed -- the one kill is test_incomplete_bundle_is_refused_instead_of_catalogued; against the patched script: 11 passed.",
+  "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 767 passed, 1 warning in 20.57s (baseline 766 at 9be6501, delta +1)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "767 passed, 1 warning in 20.57s",
+  "passed": 767,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 766,
+  "delta": 1
+ },
+ "proposals": [
+  {
+   "id": "api-server-064602",
+   "lane": "api-server",
+   "verdict": "approved",
+   "gist": "Refuse a versions/vNNN bundle whose manifest names a file the directory does not hold, instead of cataloguing it as current and minting the next version beside it. Measured on 9be6501: incomplete v008 -> rc 0, `+ v009`, index 9/latest v009; patched -> BundleError naming metrics.csv, rc 1, nothing written, intact tree still mints the same v009. 766 -> 767, negative control 1 failed / 10 passed."
+  },
+  {
+   "id": "attn-kv-064602",
+   "lane": "attn-kv",
+   "verdict": "deferred",
+   "gist": "Atomic single-file publish for derived artifacts (5 files, 11 write sites, 9 artifacts): a truncated gate_registry.json (39,353 -> 1,024 B) is accepted by the unpatched writers and named red by both --check gates; patched keeps it byte-identical and both gates stay 0. 766 -> 770, negative control 3 failed / 1 passed. Detected and regenerable, so it ranks below the approved undetected hole."
+  },
+  {
+   "id": "verification-064602",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "Gates the four hardcoded 'measured' recommendation sentences on presence+band (else '未验证'), intact data and all five figures byte-identical, 766 -> 772, negative control 5 failed / 79 passed. NEXT CYCLE DEFAULT (4th cycle) and must land before gemm-linear-064602."
+  },
+  {
+   "id": "memory-capacity-064602",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": ">=1 validator on --num-kvcache-blocks/--kvcache-block-size exits 2 in parse_args before any mkdir; unpatched records tokens_capacity -32/0/-128/0. 766 -> 771, negative control 4 failed / 1 passed."
+  },
+  {
+   "id": "runtime-threads-064602",
+   "lane": "runtime-threads",
+   "verdict": "deferred",
+   "gist": "--check widens 8 -> 11 derived paths by replaying make_trend then make_dashboard in publish order; intact tree prints 'derived: up to date — 11 files match a fresh render', 11/11 individually corrupted paths red and named. RESULTS.md + figs/s1-s3 remain unpoliced. 766 -> 777."
+  },
+  {
+   "id": "prefill-sched-064602",
+   "lane": "prefill-sched",
+   "verdict": "deferred",
+   "gist": "cycle_guard status consumes owner.json.started_at and reports elapsed_s/ttl_s/ttl_remaining_s/ttl_exhausted, --ttl-min 30, fails closed on started_at_unverifiable/owner_unverifiable. Observability only: it reports the mtime steal, does not remove it. 766 -> 775, negative control 8 failed / 1 passed."
+  },
+  {
+   "id": "decode-sampling-064602",
+   "lane": "decode-sampling",
+   "verdict": "deferred",
+   "gist": "11-test decode/stop contract module green on 9be6501, 766 -> 777, controls 6 failed / 5 passed and 2 failed / 9 passed; all three defects it pins sit in frozen mini_vllm/. M2 (finalize_ignores_stops) survives 11/11 mutations and should not ship as a green but vacuous pin."
+  },
+  {
+   "id": "gemm-linear-064602",
+   "lane": "gemm-linear",
+   "verdict": "deferred",
+   "gist": "Provenance-only: records the S0 GEMM denominator contract (statistic, samples, threads, dtype, shape, regime) in hw.json and prints it unconditionally. Conflict with verification-064602 proven in both orders, so it must serialize behind it. Prose gains limited to 2048x4, 882.9, 1.19."
+  }
+ ],
+ "deferred_findings": [
+  "verification-064602 (NEXT CYCLE DEFAULT, 4th cycle): the four hardcoded 'measured' recommendation sentences in benchmarks/make_report.py (~840/849/856/866) must be gated on presence+band, else print '未验证'. Patch /tmp/qv-062055/verification-062055.patch, re-validated on 9be6501 (2 files +253/-12, RESULTS.md and all five figures byte-identical, 766 -> 772, control 5 failed / 79 passed). Two measured sub-clauses still survive the gate (R2 cpu_util 0.46 vs 0.883/0.914; R3 23 -> 13 tok/s vs S8 10.12 -> 13.46) and two blank paths remain (env.json == {} publishes an empty section; all-None ttft publishes a 71-byte childless SVG).",
+  "attn-kv-064602: derived-artifact writers are still non-atomic. Patch /tmp/qa-062055/attn-kv-062055.patch (342 lines, 5 files, 11 sites / 9 artifacts) applies clean on 9be6501. The version-bundle variant is a separate variable and only half-closed now: a bundle with NO manifest still needs rm -rf, and bundle-dir atomicity is unlanded.",
+  "runtime-threads-064602: --check must police PERF_TREND.md + figs/perf_trend.svg + figs/perf_abs.svg in publish order (8 -> 11), and version payload bytes stay invisible to it while a corrupted index.json is misattributed to live.html. Patch /tmp/qb-062055/out/062055-runtime-threads-trend-check.patch.",
+  "memory-capacity-064602: --max-num-batched-tokens 0 exits 0 and records 0 while the engine clamps to 32 (16 -> 32 too); --reps 0 exits 0, writes a 'failed: list index out of range' summary.csv row and publishes an all-'—' S1 table. Both are fail-open report-emitters and deserve their own cycle.",
+  "prefill-sched-064602: the TTL is still stealable via a backdated lock mtime, and nothing yet proves the TTL exceeds a real cycle (4/130 ledger rows ran > 1800 s). Patch /tmp/064602/prefill-sched-064602.patch reports the margin but does not enforce it.",
+  "api-server-064602 secondary measured finding (not this cycle's variable, one-line fix, own cycle): `python scripts/check_evidence.py benchmarks/results/gates/DOES-NOT-EXIST` prints 'scanned 0 evidence dir(s) ... RESULT: PASS' and exits 0, and the same fail-open happens through a nonexistent MINI_VLLM_GATES.",
+  "gemm-linear-064602: the published S2 batch-1 figure is 5.43 tok/s = 0.7332% of the 882.9 GFLOPS compute peak, while the honest memory roofline is 25.8995 tok/s (AI 0.4924 FLOP/B vs ridge 14.081), i.e. the real utilisation is 20.966% of the memory roofline -- understated 28.6x.",
+  "G0/G5 batch (unchanged, highest severity in the queue): non-finite SamplingParams make the engine permanently fatal and leak a KV block per retry (/tmp/zs-053951/staged/prefill-sched.patch); loader byte validation REFUSE (/tmp/wg-055436/final/loader.patch); _apply_chat_template drops kwargs or fabricates a transcript; _cache_view short-table non-refusal; streaming zero-token prompt returns 200 + engine_error (NEEDS-REWORK, no patch). Decision packet /tmp/rz-063237/G0_DECISION_PACKET.md.",
+  "residual: at the end of this cycle no gate names a versions/vNNN bundle that has NO manifest at all, a damaged index.json is only caught indirectly via live.html, and a normal-looking `git add -A` can still commit a truncated derived artifact because --check never lists it."
+ ],
+ "main_touched": false
+}

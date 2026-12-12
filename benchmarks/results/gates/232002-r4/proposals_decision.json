@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "232002-r4",
+  "id": "cpu-kv-budget-cgroup-headroom",
+  "note": "release-safety 记录：CPU 上 KV 块数自动预算与 cgroup 内存头寸实测"
+ },
+ "filed": [
+  "cpu-kv-budget-cgroup-headroom",
+  "cpu-kv-budget-cgroup-headroom-w2",
+  "cpu-kv-budget-cgroup-headroom-w3",
+  "cpu-kv-budget-cgroup-headroom-w4",
+  "cpu-kv-budget-cgroup-headroom-w5",
+  "cpu-kv-budget-cgroup-headroom-w6",
+  "cpu-kv-budget-cgroup-headroom-w7",
+  "cpu-kv-budget-cgroup-headroom-w8"
+ ],
+ "record": "benchmarks/results/gates/232002-r4/proposals.json",
+ "refuted": [
+  "cpu-kv-budget-cgroup-headroom-w2",
+  "cpu-kv-budget-cgroup-headroom-w3",
+  "cpu-kv-budget-cgroup-headroom-w4",
+  "cpu-kv-budget-cgroup-headroom-w5",
+  "cpu-kv-budget-cgroup-headroom-w6",
+  "cpu-kv-budget-cgroup-headroom-w7",
+  "cpu-kv-budget-cgroup-headroom-w8"
+ ]
+}

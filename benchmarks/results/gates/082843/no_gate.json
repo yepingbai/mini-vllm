@@ -1,0 +1,126 @@
+{
+ "cycle": "082843",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-082843-agent1",
+ "base_sha": "b6871d9",
+ "base_sha_note": "Verified at start: refs/heads/prerelease == refs/remotes/origin/prerelease == b6871d99d458ef23075d0aafba710eab6132cf3a, admitted by cycle_guard's base_ref_refusal() (074006).",
+ "approved_proposal": "082843-decode-sampling-empty-support-ban-leak",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = benchmarks/ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877 tok/s. No timing was measured this cycle, so the level is carried, not re-derived.",
+ "one_variable": "What distribution the 081107 degenerate-row fallback uses when a row has NO finite logit at all. The landed fix drew uniformly over the whole vocabulary there, which re-admits exactly the ids ban_ids (min_tokens -> eos/stop) had forced to -inf: a row that cannot normalise no longer bricked the engine, but on the empty-support branch it silently returned a token the caller had banned. The patch keeps the finite-logit support mask unchanged and replaces only the empty row's whole-vocabulary uniform with a uniform over the ids no ban removed, retaining the whole-vocabulary arm solely for a ban that covers everything (which prepare_bans already refuses). No other variable: no parameter validation, no threshold, no epsilon, no change outside the existing `if not bool(torch.isfinite(probs).all()):` guard.",
+ "changed_files": [
+  "mini_vllm/layers/sampler.py",
+  "tests/test_sampler_degenerate_row_fallback.py",
+  "benchmarks/results/gates/082843/no_gate.json",
+  "benchmarks/results/gates/082843/pytest.json",
+  "benchmarks/results/gates/082843/accuracy.json",
+  "benchmarks/ledger/082843.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/dashboard/live-cycles-data.js"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff b6871d9 --stat: mini_vllm/layers/sampler.py +16/-5, and every changed line lives INSIDE the pre-existing `if not bool(torch.isfinite(probs).all()):` guard at sampler.py:142. The guard and its predicate are unchanged, so on every healthy step the executed instruction stream is identical and the new lines are never reached; the branch is entered only when some row is already non-finite (i.e. that step was already lost)",
+  "the timed loop, benchmarks/bench_gate.py, benchmarks/check_accuracy.py, gate thresholds (--reps/--rounds/--max-cv, 1.03) and benchmarks/golden/** are untouched (empty diff)",
+  "no kernel, no GEMM, no attention path, no scheduler, no batching and no engine file changed: the territory is the sampling fallback only, the same additive cold-path validation the 073003 sampling_params.py guard established as allowed",
+  "the gate (run_gate.py --rounds 4 --accuracy) was not invoked as a timing gate this cycle: no timing was burned, so perf_index is recorded 1.0 because nothing was measured, and b8_tok_s is the carried accepted level 79.23574815981877",
+  "healthy-path inertness measured, not argued: /tmp/tl-082843/healthy.py (seeded 4-row batch, temperatures 0.7/1.0/0.0/1.3, 6 seeds) prints byte-identical token grids on the unpatched b6871d9 worktree and the patched tree"
+ ],
+ "reason": "The fix I landed one cycle ago opened a hole of the same class it closed, and the measurement is unambiguous. On b6871d9, a row whose logits are all non-finite enters the `empty` arm of the 081107 fallback and draws uniformly over the WHOLE vocabulary, including the ids `ban_ids` set to -inf: with one banned id out of eight and 400 fixed seeds, 58/400 draws are the banned id, identical for all-NaN, all-+inf and NaN-with-banned--inf rows and with the drawn set covering all 8 ids. With the patch, 0/400 banned draws and the drawn set is exactly {0,2,3,4,5,6,7} for each of the three shapes (/tmp/tl-082843/repro.py, run against both trees by me, not just by the lane). That is a silent wrong-token emission -- a token the caller explicitly banned is returned and cannot be taken back -- so it outranks the other live candidate (a regenerable published-prose artifact) under my own severity rule, and it is a regression in code that shipped one cycle ago, which I do not get to defer while it accumulates a second version. The change is minimal and stays inside a branch that already exists, the healthy path is provably inert, and the accuracy set is greedy so it never enters the branch.",
+ "defect_provenance": [
+  "mini_vllm/layers/sampler.py (b6871d9): inside the non-finite guard, `empty = counts.squeeze(-1) <= 0` then `torch.full_like(probs, 1.0 / probs.size(-1))` -- a whole-vocabulary uniform for a row with no admissible token, with no reference to the ban mask that had already been applied to `logits` above",
+  "mini_vllm/layers/sampler.py: ban_ids are applied by `logits.index_put((ban_rows, ban_ids), -inf)` BEFORE scaling, so a banned id is non-finite by construction; `support = torch.isfinite(scaled)` therefore excludes banned ids for every row that HAS a finite logit, and the `empty` arm was the only place that forgot it",
+  "mini_vllm/core/sampling_params.py / min_tokens: ban_ids is the mechanism that keeps eos/stop out of a sequence before min_tokens, so re-admitting a banned id is a direct violation of the public min_tokens contract, not a cosmetic one",
+  "the 081107 comment itself states the intent ('so a banned / top-k / top-p masked id stays out; only a row with no admissible token at all falls back to uniform over the whole vocabulary') -- the empty arm contradicts the sentence two lines above it"
+ ],
+ "correctness_evidence": {
+  "bite": "Deterministic, at the sampler boundary, 400 fixed seeds per row shape. Unpatched b6871d9: banned id drawn 58/400 times for all-NaN, 58/400 for all-+inf and 58/400 for NaN-mixed-with-banned--inf rows, drawn set == the full vocabulary. Patched: 0/400 for each shape, drawn set == the allowed ids only. /tmp/tl-082843/repro.py, executed against /tmp/tl-082843/pristine (b6871d9) and the patched tree.",
+  "before_after": "before: a degenerate row costs one token (good) but that token may be one the caller banned (bad), with probability ~1/V. after: a degenerate row costs one token and it is always one of the ids the caller left admissible; the whole-vocabulary arm survives only for a ban that covers the entire vocabulary, which prepare_bans refuses at the API boundary.",
+  "no_false_positive": "The whole change is inside the pre-existing non-finite guard, and its predicate is unchanged, so a healthy run never enters it. Measured: /tmp/tl-082843/healthy.py returns identical token grids on b6871d9 and the patched tree for 6 seeds over a 4-row batch with a greedy row included; the 081107 degenerate-but-non-empty-support behaviour is unchanged (the pre-existing 10 tests, including the KV-ledger and healthy-digest controls, still pass).",
+  "negative_control": "tests/test_sampler_degenerate_row_fallback.py copied onto a pristine b6871d9 worktree (/tmp/tl-082843/pristine): 1 failed / 10 passed; the failure is exactly test_empty_support_fallback_never_draws_a_banned_id, so the module is not vacuous and the new test cannot pass unpatched. Patched: 11 passed.",
+  "accuracy": "python benchmarks/check_accuracy.py --model /data/home/lucasbai/models/Qwen3-0.6B --out benchmarks/results/gates/082843/accuracy.json -> PASS: exact=12/12, token_agreement=1.0000, invalid=0. The accuracy set is greedy, so it never enters the patched branch; the run is evidence that nothing else moved.",
+  "suite": "python -m pytest tests/ -q -p no:cacheprovider -> 839 passed, 1 warning in 22.99s (baseline 838 at b6871d9, delta exactly +1 = the new test)"
+ },
+ "test_suite": {
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "result": "839 passed, 1 warning in 22.99s",
+  "passed": 839,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 838,
+  "delta": 1
+ },
+ "proposals": [
+  {
+   "id": "082843-decode-sampling-empty-support-ban-leak",
+   "lane": "decode-sampling",
+   "verdict": "approved",
+   "gist": "My own 081107 fallback leaks bans: the empty-support branch was uniform over the whole vocabulary, so ids ban_ids forced to -inf can be drawn (58/400 fixed-seed draws are the banned id; 0/400 patched, drawn set == allowed set) for all-NaN, all-+inf and mixed rows. Fix keeps the support mask and makes the empty row uniform over the unbanned ids, whole-vocabulary only if a ban covers everything (which prepare_bans refuses). Healthy sha identical, 1 failed/10 passed unpatched vs 11 passed patched, suite +1."
+  },
+  {
+   "id": "082843-verification-report-claims-derived",
+   "lane": "verification",
+   "verdict": "rejected",
+   "gist": "Committed RESULTS.md already publishes numbers its own CSV contradicts (CPU 0.46 vs measured 0.883/0.914; 23->13 vs 10.12->13.46) and the pristine renderer reproduces the committed bytes exactly, so it re-publishes every cycle and --check cannot see it. 14 asserted clauses now derived; oracle exit 1 with 9 contradictions -> exit 0, missing input -> 5 INPUT MISSING. Deferred one cycle on severity (regenerable artifact vs silent wrong token), must land next."
+  },
+  {
+   "id": "082843-attn-kv-atomic-derived-publish",
+   "lane": "attn-kv",
+   "verdict": "rejected",
+   "gist": "13 in-place derived write_text sites over 11 artifacts (my earlier ready patch missed all 4 live-board ones) -> 13 same-dir mkstemp+fsync+os.replace+dir-fsync sites. Half-write-then-ENOSPC leaves the legacy artifact at 952 B with JSONDecodeError vs 35 B and parses; truncated dashboard.json now reports 2 STALE instead of dying at prelease_publish.py:175. Healthy 11-artifact sha identical. 4 failed/1 passed unpatched, 5 passed patched, suite 843."
+  },
+  {
+   "id": "082843-runtime-threads-env-json-must-equal-live-config",
+   "lane": "runtime-threads",
+   "verdict": "rejected",
+   "gist": "env.json records the typed config, not the one the engine builds: --max-model-len 999999 publishes 999999 while Config runs 40960; --max-num-batched-tokens 16 with block size 32 publishes 16 and runs 32. Patched fails closed (exit 2, names flag/requested/effective) or records the effective value; 3 failed unpatched, 3 passed patched, suite 841."
+  },
+  {
+   "id": "082843-memory-capacity-kv-budget-single-source",
+   "lane": "memory-capacity",
+   "verdict": "rejected",
+   "gist": "One platform.kv_cache_budget_bytes() consumed by both Config and ModelRunner.allocate_kv_cache; --num-kvcache-blocks 1e9 goes from a 2 TB DefaultCPUAllocator OOM to ValueError naming promised vs budgeted and the affordable count. 5 failed/1 passed unpatched, 6 passed patched, suite 843."
+  },
+  {
+   "id": "082843-prefill-sched-lease-reclaim",
+   "lane": "prefill-sched",
+   "verdict": "rejected",
+   "gist": "Lock TTL judged against the owner's recorded lease; 5 in-tree tests including the reclaimability counter-test and a fail-closed unreadable-lease case; CLI A/B shows the backdated-mtime attack evicting a live owner unpatched vs lock_busy patched. Deferred on reachability: needs touch/os.utime/rsync to backdate the mtime at all."
+  },
+  {
+   "id": "082843-gemm-linear-refuse-broadcast-lossy-cast",
+   "lane": "gemm-linear",
+   "verdict": "rejected",
+   "gist": "raise-only loader refusal for dimension mismatch, src==1 broadcast and non-lossless casts; 0 refusals on the shipped checkpoint with byte-identical state, float32 of the bf16 checkpoint measured NOT lossy. Self-declared missing-invariant guard with an unfixed false-refusal risk on value-lossless fp32 exports and --dtype float16, so it cannot land before its per-tensor round-trip test."
+  },
+  {
+   "id": "082843-api-server-empty-prompt-400",
+   "lane": "api-server",
+   "verdict": "rejected",
+   "gist": "stream=true with a zero-token prompt returned 200 + engine_error frame + [DONE] where non-stream returns 400; patched returns the same 400 envelope before the stream. 5 failed/8 passed unpatched, 13 passed patched. Lane also measured the absence of the two stronger candidates (no abandoned sequence/KV charge after early client close, no id contamination)."
+  }
+ ],
+ "deferred_findings": [
+  "verification (NEXT CYCLE DEFAULT, must land): make_report.py's 6 实测 sentences / 14 clauses are already contradicted by the committed RESULTS.md today (CPU 0.46 vs 0.883/0.914; 23->13 vs 10.12->13.46); ready patch /tmp/vf-082843/verification.patch (3 files incl. regenerated RESULTS.md), oracle exit 1 + 9 contradictions unpatched -> exit 0, 6 failed/78 passed unpatched -> 86 passed, suite 846.",
+  "attn-kv: 13 atomic derived writes; ready patch /tmp/ak-082843/attn-kv.patch (scripts/atomic_io.py + 6 callers), 4 failed/1 passed unpatched, 5 passed patched, suite 843.",
+  "runtime-threads: env.json must equal the live Config; ready patch /tmp/rt-082843/runtime-threads.patch, 3 failed unpatched, 3 passed patched, suite 841.",
+  "memory-capacity: single kv-budget definition; ready patch /tmp/mc-082843/memory-capacity.patch, 5 failed/1 passed unpatched, 6 passed patched, suite 843.",
+  "prefill-sched: recorded-lease lock with in-tree tests; ready patch /tmp/pfs-082843/prefill-sched.patch, 3 failed/2 passed unpatched, 5 passed patched, suite 842.",
+  "gemm-linear: do NOT land before a per-tensor round-trip exactness test closes the false-refusal risk on value-lossless fp32 exports; ready patch /tmp/gl-082843/gemm-linear.patch.",
+  "api-server: streaming zero-token 400; ready patch /tmp/as-082843/api-server.patch, 5 failed/8 passed unpatched, 13 passed patched.",
+  "attn-kv (dead, do not resubmit): /tmp/ak-075002 block-table coverage -- 0 violations across 5 real generate scenarios.",
+  "residual: pre-existing flake test_duplicate_live_request_id_is_refused_and_survivor_completes fails on BOTH pristine and patched trees under load; sequential runs are clean and patch deltas are the signal."
+ ],
+ "main_touched": false
+}

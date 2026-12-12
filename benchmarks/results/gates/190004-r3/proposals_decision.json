@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "190004-r3",
+  "id": "kv-block-pool-invariants",
+  "note": "release-safety 记录：KV 块池不变量与索引僵尸条目的实测盘点"
+ },
+ "filed": [
+  "kv-block-pool-invariants",
+  "kv-block-pool-invariants-w2",
+  "kv-block-pool-invariants-w3",
+  "kv-block-pool-invariants-w4",
+  "kv-block-pool-invariants-w5",
+  "kv-block-pool-invariants-w6",
+  "kv-block-pool-invariants-w7",
+  "kv-block-pool-invariants-w8"
+ ],
+ "record": "benchmarks/results/gates/190004-r3/proposals.json",
+ "refuted": [
+  "kv-block-pool-invariants-w2",
+  "kv-block-pool-invariants-w3",
+  "kv-block-pool-invariants-w4",
+  "kv-block-pool-invariants-w5",
+  "kv-block-pool-invariants-w6",
+  "kv-block-pool-invariants-w7",
+  "kv-block-pool-invariants-w8"
+ ]
+}

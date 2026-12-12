@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "4271 个 def test_ 定义收成 4490 个 node id，差值 219 条全部来自 57 个 parametrize 函数；61 个装饰器分布在 40 个文件",
+  "id": "test-suite-parametrize-skip-census",
+  "measured": "433 个 .py / 430 个模块 / 4490 条 id / 276 条带后缀 / 4214+57=4271 / 4271+219=4490",
+  "variable": "tests/test_suite_shape",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "参数化最重的是 test_counts_must_be_plain_integers，收 12 条",
+  "id": "test-suite-parametrize-skip-census-w2",
+  "measured": "test_sampling_params_finite.py:71-72 叠两层装饰器，3 字段乘以 4 坏值",
+  "variable": "tests/test_sampling_params_finite",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "每个模块的用例数中位数是 9，最多 86",
+  "id": "test-suite-parametrize-skip-census-w3",
+  "measured": "430 模块 min 1 / median 9 / max 86，单用例模块 2 个",
+  "variable": "tests/module_sizes",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "3 个 skipif 在本机条件全为假",
+  "id": "test-suite-parametrize-skip-census-w4",
+  "measured": "test_live_dashboard.py:34/:82/:244 与 test_kv_mirror_budget.py:149-153/:258",
+  "variable": "tests/skip_conditions",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "本机 node 与模型 config 都在，所以 JS 用例不跳过",
+  "id": "test-suite-parametrize-skip-census-w5",
+  "measured": "node v24.22.3 在 PATH；/data/home/lucasbai/models/Qwen3-0.6B/config.json 存在",
+  "variable": "env/node_and_config",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "0 个 skip、0 个 xfail，pyproject 没有 markers/addopts",
+  "id": "test-suite-parametrize-skip-census-w6",
+  "measured": "grep 命中 3 处全是 skipif；pyproject.toml:34-36 只有 testpaths 与 filterwarnings",
+  "variable": "pyproject/pytest_options",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "实测这 5 条用例全 ran，收集期只有 1 条第三方告警",
+  "id": "test-suite-parametrize-skip-census-w7",
+  "measured": "5 passed / 0 skipped / 18 deselected；1 条 fastapi testclient 弃用告警",
+  "variable": "tests/skipif_runtime_probe",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "tests 下没有子目录里的 .py，只有一层模块",
+  "id": "test-suite-parametrize-skip-census-w8",
+  "measured": "find tests -mindepth 2 -name *.py 为空；tests/js 只有 dom_shim.js",
+  "variable": "tests/layout",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

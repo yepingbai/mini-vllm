@@ -1,0 +1,14 @@
+{
+  "kind": "pytest",
+  "cycle": "104154",
+  "branch": "bench-dev-improved-104154-agent1",
+  "command": "python -m pytest tests/ -q -p no:cacheprovider",
+  "passed": 996,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_s": 36.93,
+  "result": "996 passed, 1 warning in 36.93s",
+  "baseline": 996,
+  "note": "No test file was added or edited this cycle: the only change is docs/CLOSED_DOORS.md, which no test reads. The count is identical to the prerelease baseline at b137fa3."
+}

@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "222802",
+    "id": "context-swap-object-discipline-parallel-state",
+    "note": "文档记录：Context 形状与换对象纪律、decode_memo 步级生命周期、位置参数契约与调用点普查、parallel 的进程级 rank/size 与强转"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

@@ -1,0 +1,91 @@
+{
+  "schema_version": 2,
+  "kind": "no_gate",
+  "run_id": "131730",
+  "created_at": "2026-11-30T13:33:31+0800",
+  "base_sha": "75d1f64",
+  "note": "No gate run: no perf variable was approved. 7 of 8 lanes abstained or were advisory (falsify-131 proposes a reopen but its proposal is a code change that cannot be implemented, validated and gated inside this cycle's time box), and every admissible single-variable ceiling measured this cycle stays at or below 1.0203 against a 1.0927 single-case requirement. TL approved exactly one main deliverable - g4-131's structural G4 fix, amended per adv-131 - plus one pure-test supplement allowed by TEAM_PROTOCOL.md:139, corr-131's top-p mixed-batch no-op pin, plus the docs errata that the G4 change itself requires and the door-#5 errata deferred from 130009. Neither the G4 helper nor the two new test files touches the executable inference path, so a gate would measure a null by construction.",
+  "lane_summary": {
+    "g4_structural": {
+      "verdict": "propose (APPROVED and landed)",
+      "defect": "scripts/record_ledger.py:48 computed G4_reproducibility as `not any('cv' in r for r in failure_reasons)` - a substring scan over prose, so it measured wording rather than reproducibility",
+      "consequences": "a cycle with no gate at all (no_gate.json, metrics=null, perf_index=null) recorded G4=true because its prose never contained 'cv' - 23 of the 52 recorded entries do this; authors were told to launder wording (SCHEDULED_CYCLE_PROMPT.md:146) and a regression test enforced the laundering (test_gate_finite_guard.py:242-249); any reason containing 'cv' inside a word silently zeroed the gate",
+      "deliverable": "reproducibility(comparison) in scripts/record_ledger.py: None for kind=no_gate or a legacy entry with no kind and no metrics; False for an anchored CV-breach reason, an unusable_sample reason, a gate_comparison that never emitted metrics, or a case/side without a finite primary_tok_s_cv/ttft_cv; True only for a complete clean measurement",
+      "why_not_a_threshold": "the CV limits are not re-derived - the anchored regex reads the reason run_gate.decide already emitted from --max-cv and the sentinel limit, so the declared decode_b8 sentinel in accepted 011820 stays green (a raw 0.08 threshold would have wrongly failed it); no bar, floor, estimator or accuracy definition is touched",
+      "replay": "read-only over all 52 ledger entries: 24 recompute True->None (23 of them recorded True, plus 094009 whose recorded value was already None), 0 measured entry moves, 0 gated True->False, the 4 existing False entries stay False",
+      "scope_correction": "130009's ledger note claimed the replay 'flips only the 5 no_gate entries'; the measured figure is 23 (6 no_gate files + 130009 + 17 legacy no-proposal cycles). Ledger entries are immutable, so the correction is recorded here and in docs/CLOSED_DOORS.md rather than by editing the old entry",
+      "proof_it_bites": "26/26 new tests pass on the patch and 26/26 fail on the pre-patch module; CLI smoke: a real comparison writes G4=true, no_gate.json writes G4=null, and the overwrite refusal still fires"
+    },
+    "g4_adversarial": {
+      "verdict": "propose (review; three findings folded into the landed patch)",
+      "finding_1": "replay magnitude was wrong (23, not 5) - corrected in the landed note and ledger",
+      "finding_2": "kind conflation: mapping every empty-metrics comparison to None hides a gated comparison that crashed before emitting metrics, which RELEASE_STANDARD section 5 calls invalid. Landed behaviour branches on kind: gate_comparison with no metrics -> False, legacy with no kind -> None",
+      "finding_3": "presence is not measurement: collect() always emits primary_tok_s_cv and ttft_cv but either can be null when every sample is unusable, and the stated rule named only primary_tok_s_cv while decide() hard-fails both. Landed check requires both keys finite on both sides of every case",
+      "finding_4": "do not threshold at 0.08: accepted 011820 is a declared decode_b8 sentinel (CV 12.8%/11.5%) permitted up to 0.20 by section 4.3, and a threshold rule would have flipped it to false. Landed rule matches the emitted reason only, and a test pins 011820 staying true",
+      "blast_radius": "no in-repo consumer reads G4 (make_dashboard stores gates but never reads them; prelease_publish and version_snapshot never look at gate booleans); null is schema-native (G1 already uses it, 094009 already records G4=null)",
+      "residual": "the 23 immutable historical entries keep their recorded true, so the G4 column has a step change from this cycle onward and the archive itself needs a separate erratum, never an edit"
+    },
+    "gate_sample_contract": {
+      "verdict": "abstain (deferred to its own proposal)",
+      "defect": "the 1.03 comparison runs on whatever sample count the loop produced: rounds=1 yields n=2/side/case and also skips the only cross-round consistency check (run_gate.py:213), rounds=2 yields n=4, --reps 0 degenerates the window slice to the whole history and only fails late as missing_metric, and nothing ever reads the `samples` field already written at run_gate.py:131",
+      "proposal": "one new --min-samples argument defaulting to 8 (the documented --reps 1 --rounds 4 yield of 2*rounds*reps), a fail-fast in main() before any worktree or model load, an additive insufficient_samples:<case>.<side>=n<min reason in decide(), and config.min_samples/expected_samples_per_side recorded in comparison.json; ~15 lines, no threshold, floor, estimator or accuracy change",
+      "why_deferred": "it adds a hard failure mode to the gate harness itself, i.e. it changes what the protocol accepts - the same class as hard rule 8's estimator/bar items - so it must travel as its own proposal and must not land in the middle of a cycle that also has to run the harness"
+    },
+    "docs_errata": {
+      "verdict": "propose (APPROVED and landed; text only)",
+      "contradiction": "130009's interleaved A/B measured 8 panels faster (B/A 1.1963) while 125347 recorded '4 panels fastest - the 8-panel premise did NOT reproduce'; both statements sit in the registry, so a later cycle could cite the sign disagreement to reopen door #5",
+      "ruling": "125347's head micro is void: probe.py ran `for P in [4,8,16]: bench(P,20)`, i.e. three contiguous blocks rather than interleaving, and the P4 arm alone drifts from an 11.56 ms first-five median to 13.00 ms last-five (+12.5%, Spearman 0.90) - a 1.44 ms within-arm drift that is 5.7x the 0.25 ms gap the lane reported as the 4-vs-8 result, so arm order and machine drift are perfectly confounded",
+      "what_survives": "125347's bit-exactness (maxdiff 0.0) stands; its own engine ABBA (n=16, 4p 59.845 / 8p 58.330) points the same way as #5, so the alleged disagreement was block-sweep versus proper A/B rather than two fair measurements",
+      "landed": "CLOSED_DOORS row 5 records the 130009 interleaved reproduction and names the 125347 micro void, a new 作废登记 section carries the full argument (ledgers are immutable, so the registry is the correction surface), reopen rule 3 now covers method corrections, and the cycle prompt carries the same pointer",
+      "ceiling": "door #5 stays closed at 1.0085-1.0147; the reproduced effect is b1-only ~2.5-4.3% (index ~1.009-1.015), far below both 1.03 and the 1.0927 single-case bar"
+    },
+    "falsify_no_lever": {
+      "verdict": "propose (perf reopen candidate for the NEXT cycle; not landed)",
+      "falsified": "the arithmetic behind CLOSED_DOORS #1 is invalid: it splices a 12.2 ms absolute from run 115006 into a 110.9 ms step from the v007 manifest, which the registry's own rule 5 forbids",
+      "same_run_measurement": "in the gate's own engine, b8 decode attention is 24.33 ms of a 114.75 ms step = 21.2%, so the all-free-attention ceiling is 1.083 rather than 1.0397; a 9.73 ms cut alone would clear the gate (b8 must reach 105.02 ms)",
+      "decomposition": "only 4.64 ms of that block is SDPA math; 19.7 ms is paged-KV bookkeeping - 6.52 ms store_kvcache (232.8 us/layer for 65 KB) plus 13.17 ms of double k_cache[ids] advanced indexing (470 us/layer), both ~2x their isolation floors of 22.6 us and ~270 us",
+      "proposal": "keep the paged cache authoritative but write each token into a per-layer dense batch mirror at store time and read mirror[:, :max_len] zero-copy in _naive_decode; bit-exact (SDPA strided vs contiguous torch.equal true), no new kernel, +1.88 GB, expected b8 114.75 -> 102.18 ms = index 1.041, honest failure floor 1.018 if only half the gather goes",
+      "why_not_this_cycle": "it is a multi-file executable-path change (attention.py + model_runner.py) that must be implemented, correctness-checked against 12/12 accuracy and then burned through a full --rounds 4 gate; that cannot fit this cycle's time box, so per the escape clause it is recorded as the leading next-cycle candidate with its corrected denominator instead of being half-attempted",
+      "dead_ends_measured": "F.rms_norm fusion is bit-exact on every gate shape but worth only index ~1.011 and is slower at M=512; forcing contiguous SDPA inputs saves 20 us and costs 60 us of copy; per-step block_tables to(long)/clamp_ is <=0.2 ms; b1 is already at the zero-copy _cache_view endpoint (812/812 hits)"
+    },
+    "correctness": {
+      "verdict": "propose (APPROVED as pure-test supplement and landed)",
+      "deliverable": "tests/test_top_p_mixed_row_noop.py - 4 tests, 0.09 s, suite 322 -> 326 passed",
+      "hole": "_apply_top_p's whole-batch guard `if bool((top_p >= 1.0).all()): return logits` is only exercised by degenerate shapes: a homogeneous [1.0] batch (where .all() and .any() are both true) and [0.5, 0.9] (where .any() is false). The shape production builds - one greedy request (top_p=1.0, per model_runner.prepare_sample) next to sampling rows - is unpinned, so `.all()` -> `.any()` makes the whole batch return early and silently disables nucleus filtering for the restrictive rows while still returning in-range tokens",
+      "proof_it_bites": "under the .any() mutation the rest of the suite is completely blind (322 passed) and exactly 4/4 new tests fail; the scalar-ification variant top_p[0] >= 1.0 kills 2/4; sampler.py restored via git checkout",
+      "already_pinned": "the 130009 index-restore hole is closed (the sorted_logits mutation now fails 6 existing tests) and the per-row threshold, the strict '>' nucleus boundary and _cache_view ceil/slice are already pinned, so the new file is scoped strictly to the batch-level guard"
+    },
+    "release_hygiene": {
+      "verdict": "propose (deferred to its own proposal)",
+      "deliverable": "a 97-line read-only scripts/check_release_state.py plus 6 pytest cases that assert ledger schema, run_id==filename, versions/v*/manifest linkage, dashboard==versions==index==accepted count equality, and that origin/prerelease actually holds the ledger file and the same dashboard count",
+      "why_deferred": "it is a second new executable script and would exceed the one-main-plus-one-test-supplement budget; it also cannot pass on this checkout as a self-check because the cycle legitimately runs on a bench branch",
+      "note": "on today's repo it exits 0 (52 entries, accepted 7 == 7 version dirs == dashboard 7 == index 7, ahead 82, behind 0), and it reproduced the observed off-branch/unpushed publish failures on a /tmp clone, so it is ready to land as its own cycle"
+    },
+    "prefill_code_structure": {
+      "verdict": "abstain (both hypotheses falsified by measurement)",
+      "h1_kv_scatter": "replacing the per-row index_copy_ prefill store with one bulk contiguous copy_ is bit-exact and 4x faster in an in-cache microbench, but SLOWER in situ (24.6/24.9 vs 21.3 ms per prefill) - the store runs at 4.8-5.5 GB/s either way, so it is cold-write/TLB bound on a ~940 MB paged cache, not per-row bound; interleaved A/B over 4 pairs gives r_pre 1.0008 with identical tokens",
+      "h2_strided_sdpa": "SDPA fed the actual in-engine strided [1,H,N,D] views costs 5.80 ms versus 5.83 ms for explicitly contiguous copies, so the q/k/v column-slice plus rope-cat layout costs nothing; the in-engine 6.01 ms/layer is contention, not an implicit repack",
+      "budget": "1058.1 ms GEMM at 426 GFLOPS (96% of the 8-thread sgemm wall) plus 168.3 ms SDPA account for 91.2% of the 1344.9 ms profile, leaving 97.1 ms across 15 op types whose largest single item is 25.5 ms of mul (rope + RMSNorm) - exactly the fusible set door 10 already measured at 1.006-1.009",
+      "ceiling": "40.4 ms = 3.0% of TTFT buys index 1.0102; the entire non-GEMM bucket caps at 1.0282 (door 12); the only non-fusible item is the 21.3 ms store at 1.0048"
+    }
+  },
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "passed": false,
+  "accuracy": {},
+  "failure_reasons": [
+    "no approved perf variable: no lane produced a single-variable, executable-path change with a measured ceiling above 1.03, and the one perf candidate (falsify-131's dense decode mirror) cannot be implemented and gated inside this cycle's time box - every admissible ceiling measured this cycle stays at or below 1.0203 while a single-case pass needs 1.0927",
+    "prefill code structure is exhausted as a gate candidate: both remaining hypotheses (bulk contiguous KV store, contiguous SDPA input) are falsified by in-situ measurement, the profile is 91.2% GEMM plus SDPA, and the whole 97.1 ms non-GEMM bucket is worth index 1.0282 (door 12) - inside the noise floor",
+    "the cycle's deliverable is measurement-integrity bookkeeping (structural G4, a pure-test pin, and two registry errata), none of which touches the executable inference path, so a gate would measure a null by construction"
+  ],
+  "next_cycle_candidate": "falsify-131's dense decode KV mirror, with CLOSED_DOORS #1's ceiling corrected from 1.0397 to 1.083 (same-run b8 attention 24.33/114.75 ms = 21.2%, not the cross-load 12.2/110.9 splice); solo-pass threshold is b8 <= 105.02 ms, i.e. 9.73 ms of the 19.70 ms paged-KV bookkeeping must go, honest failure floor index 1.018 if only half the gather is captured",
+  "aa_calibration_reference": "benchmarks/results/gates/aa_calibration/summary.json (null envelope 0.9695-1.0290 from 8 identical-code draws; mean 1.0079487, sample sd 1.75pp, z(1.03)=1.263; the 8 unique paths are enumerated in docs/RELEASE_STANDARD.md)",
+  "reference_numbers": {
+    "decode_b1_tok_s": 14.7989,
+    "decode_b8_tok_s": 67.7427,
+    "prefill_512_ttft_ms": 1356.3,
+    "source": "benchmarks/results/gates/123839/comparison.json (prerelease baseline; no gate ran this cycle)"
+  }
+}

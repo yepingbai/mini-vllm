@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "8 个 dataclass、65 个字段里 52 个有默认值（80.0%），13 个必填",
+  "id": "engine-dataclass-field-surface",
+  "measured": "AST 全量枚举",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.140 文本（只读归档，不改评测口径）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "Config 的 16 个字段只有 11 个被调用方按名字设过，5 个从没被传过",
+  "id": "engine-dataclass-field-surface-w2",
+  "measured": "合并 Config/LLM/LLMEngine 的 64 个调用点",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.140 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "eos 的默认 -1 在 llm_engine.py:44 被 tokenizer 覆盖，永远读不到",
+  "id": "engine-dataclass-field-surface-w3",
+  "measured": "源码单点核对",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.140 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "库内唯一 Config 构造点是 llm_engine.py:37 的静默过滤透传",
+  "id": "engine-dataclass-field-surface-w4",
+  "measured": "源码单点核对",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.140 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "53 个 LLM/LLMEngine 调用点只有 10 种具名 kwarg，9 种是 Config 字段",
+  "id": "engine-dataclass-field-surface-w5",
+  "measured": "AST keyword 扫描",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.140 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "_ActiveRequest.queue 从创建到销毁没有赋值点，只被读 3 次",
+  "id": "engine-dataclass-field-surface-w6",
+  "measured": "grep 属性赋值",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.140 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "StepOutput 3 个构造点全按位置，0 次关键字调用",
+  "id": "engine-dataclass-field-surface-w7",
+  "measured": "scheduler.py:197/:203/:213",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.140 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "16 个 Config 字段合计 364 次属性读取，最少 4 次",
+  "id": "engine-dataclass-field-surface-w8",
+  "measured": "正则属性读取计数",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.140 文本（只读归档，不改评测口径）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

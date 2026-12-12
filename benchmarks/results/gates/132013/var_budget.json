@@ -1,0 +1,46 @@
+{
+ "schema": 1,
+ "note": "Round values are perf_index per ABBA round. sigma_w is the pooled within-pass SD (two pairs, df 2). The predicted median SD treats the 4-round median as the mean of one order statistic from each pass (factor sqrt(2)*1.41/2 ~ 1.0 * sigma_w) -- an approximation, so read it as a scale, not an exact prediction. Anything left after subtracting it from the observed median SD is draw-to-draw (session) level.",
+ "aa": {
+  "label": "same-code A/A draws",
+  "n": 11,
+  "mean_of_means_pct": 0.3602,
+  "sd_of_medians_pct": 1.2556,
+  "sd_of_means_pct": 1.2939,
+  "pass_step_pct": {
+   "mean": -1.647,
+   "sd": 1.157,
+   "min": -3.883,
+   "max": 0.161
+  },
+  "sigma_round_within_pass_pct": {
+   "mean": 1.081,
+   "median": 0.859
+  },
+  "predicted_median_sd_from_within_pass_pct": 1.0781,
+  "unexplained_median_sd_pct": 0.6436,
+  "round_spread_pct_mean": 3.185,
+  "pass_step_share_of_round_variance": 0.3618
+ },
+ "all": {
+  "label": "all four-round draws",
+  "n": 69,
+  "mean_of_means_pct": 1.7445,
+  "sd_of_medians_pct": 3.5816,
+  "sd_of_means_pct": 3.4434,
+  "pass_step_pct": {
+   "mean": -1.051,
+   "sd": 2.364,
+   "min": -9.699,
+   "max": 5.113
+  },
+  "sigma_round_within_pass_pct": {
+   "mean": 1.854,
+   "median": 1.306
+  },
+  "predicted_median_sd_from_within_pass_pct": 1.8488,
+  "unexplained_median_sd_pct": 3.0675,
+  "round_spread_pct_mean": 4.548,
+  "pass_step_share_of_round_variance": 0.2118
+ }
+}

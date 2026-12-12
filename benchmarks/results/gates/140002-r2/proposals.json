@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "prerelease 上 1842 个提交里 19 个 merge（约百分之一），first-parent 主线 1809 个，33 个提交只能从 merge 进去；19 个 merge 有 4 个标题看起来像普通 fix/perf 提交",
+  "id": "merge-commit-census-and-hidden-merges",
+  "measured": "rev-list --merges 19；--first-parent 1809；总数 1842；标题含 merge 的 15 个；不含的 4 个为 3015d8a4 fix(loader)、db738378 fix(sampling)、3059ac52 perf(gemm)、69223823 perf(linear)",
+  "variable": "无（文件记录轮，未构建性能变量）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "19 个 merge 里只有 9 个标题点到 11 个 accepted 版本之一",
+  "id": "merge-commit-census-and-hidden-merges-w2",
+  "measured": "031005/033005/040006/042006/044012/081008/091641/172002/082254 各带 perf_index；另 10 个为被拒轮次、校验器落地与修复",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "最早两个 accepted 版本（20261130-004831 与 011820）在任何提交标题里都没有 merge 提法",
+  "id": "merge-commit-census-and-hidden-merges-w3",
+  "measured": "git log --grep 两 id 只有后续文档提交命中",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "第二个父通常是 wip(...) 分支头",
+  "id": "merge-commit-census-and-hidden-merges-w4",
+  "measured": "例 wip(threads)、wip(gemm)、bench(112435) 等",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "未处理 squash 合入，该口径看不见压成单提交的落主线",
+  "id": "merge-commit-census-and-hidden-merges-w5",
+  "measured": "--merges 字面统计",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "4 个隐藏 merge 只按标题字符串判断，未读 commit body",
+  "id": "merge-commit-census-and-hidden-merges-w6",
+  "measured": "未检查 Merge: 行",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "未验证被 merge 的树即该 run 的候选树",
+  "id": "merge-commit-census-and-hidden-merges-w7",
+  "measured": "未计算树哈希",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "14 个只在分支上的普通提交未逐个列出",
+  "id": "merge-commit-census-and-hidden-merges-w8",
+  "measured": "仅给出 33 减 19 的差额",
+  "variable": "无",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

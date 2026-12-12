@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "052153",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-052153-agent1",
+  "base_sha": "656021a9bcbc2315525e6ad10fe9b6b7c147556d",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:chunked-prefill-batch-sharing",
+  "tl_signoff": "SIGNED:052153",
+  "tl_approved": true,
+  "tl_proposal_id": "chunked-prefill-batch-sharing",
+  "approved_proposal": "chunked-prefill-batch-sharing",
+  "one_variable": "文档记录：max_num_batched_tokens 只切队头且只算 prefill token，KV 块第一步就按整条序列记账；同批重复 prompt 不共享、后到者才共享；max_num_seqs 与 token 预算相互独立",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/052153/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/052153/no_gate.json",
+    "benchmarks/results/gates/052153/proposals.json",
+    "benchmarks/results/gates/052153/proposals_decision.json",
+    "benchmarks/results/gates/052153/timed_path_proof.json",
+    "benchmarks/results/gates/052153/pytest.json",
+    "benchmarks/ledger/052153.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/052153/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1029.80s (0:17:09)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.253",
+  "runbook_heading": "分块 prefill 只切队头、token 预算只算 prefill：budget=4 把 10 token 的 prompt 切成 4+4+2，KV 块却在第一步就按整条序列（3 块）记账；同批到达的相同 prompt 不共享，只有后到的那条才拿到 3 块共享；max_num_seqs 与 token 预算是两道独立的闸门",
+  "probe_dir": "/data/home/lucasbai/dsh_output/052153/chunk_batch",
+  "note": "release-safety record: no perf lane is open; runbook §7.253 added（分块 prefill 与批内共享）。（1）part A（budget=4、prompt 10 token、8 块池）：trace 4/4/2 token，第 1 pass 即 blocks=3、free 5，第 3 pass cached 10 → RUNNING、is_prefill False，随后 1 token/step（cached 11、12）。（2）part B（budget=4、两条 10 token、12 块池）：pass1 [4]（b 0 块）、pass2 [4]、pass3 [2,2]（a 补齐、b 用剩余预算，b 3 块、free 8），之后 [1,1] decode。（3）part C（真引擎 budget=4）：single 'w100 w96'/length；three_long_prompts 三条均 'w100 w96' 顺序保持、state 0/0/8、preemptions 0、is_fatal None；max_num_seqs=1 三次均 'w102 w100'、state 0/0/4（0 哨兵 = 1×4）。（4）part D（20 块池、budget=16、max_num_seqs=2、16 token prompt）：first_pass 只排 s1（16 token、4 块、free 16），s2 0 块；second_pass 排 s2 4 token、共享 3 块（4 块中 1 块新）、cached 16、free 15；third_arrival 只 decode [1,1]，s3 被 max_num_seqs 挡住（cached 0/blocks 0）；after_predecessors_exit s3 排 4 token、4 块、cached 16、free 16。（5）机制：scheduler.py:74-101 的 remaining 只在 prefill 循环算，block_manager.allocate 在设置 num_scheduled_tokens 前按整条序列分配块；hash_blocks 只看到 postprocess 完成过的块，故同批不共享；config.py:70-72 会把过小预算静默抬到块大小。探针落 /data/home/lucasbai/dsh_output/052153/chunk_batch/{batch_probe.py,batch_probe.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1029.80s (0:17:09), EXIT=0。"
+}

@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "the cycle table's max-CV and reason cells are recomputed from the ledger row",
+ "b8_basis": "not re-measured. 82.34 is the decode_b8 candidate primary_tok_s of the same-code A/A run 123009; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.34,
+ "base_sha": "9341559",
+ "branch": "bench-dev-improved-213001-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_index_cv_reason.py",
+  "benchmarks/results/gates/213001/proposals_decision.json",
+  "benchmarks/results/gates/213001/pytest.json",
+  "benchmarks/results/gates/213001/no_gate.json",
+  ".orchestrator/proposals/213001/",
+  "benchmarks/ledger/213001.json"
+ ],
+ "cycle": "213001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether index.html's last two table cells are recomputed from the ledger row. A29 bound the row's identity and verdict columns, A30 its three measured cells; max CV is the writer's cross-case maximum -- per case the larger of the baseline and candidate CV, then the max over the cases -- so it cannot be read off any single metric block, and 原因 renders the row's reason twice, HTML-escaped in the title attribute and truncated to 150 characters plus … in the body. Neither had a witness. A31 recomputes both with make_dashboard's rules and compares after unescaping. Honest caveat, carried into the artifact: every archived row stores reason as \"\" (the text lives in notes), so the two reason slots bind vacuously today and the max-CV slot is the one carrying signal; the reason slots stand ready for the first row that fills one. Measured after publish, on 424 rows: 1 table, 424 rows, 1272 cells re-derived, 1272 matched, 0 findings. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether the table's max-CV cell (cross-case max) and its two reason renderings are recomputed from the ledger row, or trusted as text the reader can only read back -- six tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "213001-index-cv-reason-cells",
+  "approved_round": "release-safety",
+  "filed": [
+   "213001-index-cv-reason-cells"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/213001/proposals_decision.json"
+ },
+ "reason": "max CV is a cross-case max that no metric block holds, and the reason is the cycle's own argument restated; neither had a witness. A31 recomputes both. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/213001/pytest.json",
+  "baseline": 1544,
+  "delta": 6,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-213001-agent1 with the index-cv-reason arm in place (1550 = 1544 baseline + 6 new tests).",
+  "passed": 1550,
+  "raw": "1550 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/213001/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

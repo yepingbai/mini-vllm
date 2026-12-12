@@ -1,0 +1,49 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-181005-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T18:10:05+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/181005/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "RELEASE_STANDARD §4.2 describes the round-consistency rule as a median over round perf_index, and stops there. decide() also fails a run outright for two reasons whose strings appear nowhere in docs/: `consistency_not_enforced:rounds=N<2` when --rounds 1 is used without --no-consistency (run_gate.py:429-434, MIN_ROUNDS_FOR_CONSISTENCY=2 at :48), and `rounds_incomplete:<n>/<rounds>` when a round lost a case ratio so `values` is shorter than --rounds -- fail closed, not 'that round just drops out of the median' (:436-443). An operator whose gate exits on `rounds_incomplete:3/4` while perf_index is above 1.03 has nothing in the docs to explain it, and the section's own 'tolerates two rounds below 1.0' reading invites the wrong inference. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "rounds-incomplete",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: RELEASE_STANDARD §4.2 describes the round-consistency rule as a median over round perf_index, and stops there. decide() also fails a run outright for two reasons whose strings appear nowhere in docs/: `consistency_not_enforced:rounds=N<2` when --rounds 1 is used without --no-consistency (run_gate.py:429-434, MIN_ROUNDS_FOR_CONSISTENCY=2 at :48), and `rounds_incomplete:<n>/<rounds>` when a round lost a case ratio so `values` is shorter than --rounds -- fail closed, not 'that round just drops out of the median' (:436-443). An operator whose gate exits on `rounds_incomplete:3/4` while perf_index is above 1.03 has nothing in the docs to explain it, and the section's own 'tolerates two rounds below 1.0' reading invites the wrong inference. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "181005",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:rounds-incomplete",
+ "tl_signoff": "SIGNED:rounds-incomplete"
+}

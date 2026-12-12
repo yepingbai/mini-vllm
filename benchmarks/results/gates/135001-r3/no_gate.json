@@ -1,0 +1,48 @@
+{
+ "cycle": "135001-r3",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-135001-r3-agent1",
+ "base_sha": "f6f8916",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "an accuracy verdict's summary must be its own case rows",
+ "one_variable": "whether each gate's accuracy verdict -- total, exact, passed, and each case row's own exact flag and first_mismatch index -- follows from the token ids the same file keeps; 122 accuracy files, 1464 case rows recounted, 7 tests covering a consistent file, a row flag contradicting its tokens, a first_mismatch that does not follow, a total over its rows, an exact count over its rows, a passed that does not follow and a missing gates directory, no measurement",
+ "reason": "whether each gate's accuracy verdict -- total, exact, passed, and each case row's own exact flag and first_mismatch index -- follows from the token ids the same file keeps; 122 accuracy files, 1464 case rows recounted, 7 tests covering a consistent file, a row flag contradicting its tokens, a first_mismatch that does not follow, a total over its rows, an exact count over its rows, a passed that does not follow and a missing gates directory, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "135001-r3-accuracy-rows"
+  ],
+  "approved": "135001-r3-accuracy-rows",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "Performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/135001-r3/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_accuracy_rows.py",
+  "benchmarks/results/gates/135001-r3/proposals_decision.json",
+  "benchmarks/results/gates/135001-r3/pytest.json",
+  "benchmarks/results/gates/135001-r3/no_gate.json",
+  ".orchestrator/proposals/135001-r3/",
+  "benchmarks/ledger/135001-r3.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/135001-r3/pytest.json",
+  "baseline": 1757,
+  "passed": 1764,
+  "failed": 0,
+  "delta": 7,
+  "raw": "1764 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-135001-r3-agent1 with the accuracy-rows arm in place (1764 = 1757 baseline + 7 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir.",
+ "note": "release-safety lane: the 12/12 verdict is a hard merge condition and only its summary was ever read; 1464 case rows now answer for their own tokens, 0 contradicted."
+}

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "041003",
+  "created_at": "2026-12-05T04:11:13+0800",
+  "branch": "bench-dev-improved-041003-agent1",
+  "proposal_id": "041003-comparison-side-shape",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:041003-comparison-side-shape",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "one variable: a pooled side's own measurement shape is now checked. A149 requires every comparison.json case side to state exactly the nine measurements, decode_tok_s null exactly for prefill_512, finite numbers in the remaining scalars, non-empty lists of finite numbers in primary_tok_s_values and ttft_values, and a positive integer samples. No threshold, no golden byte and no measurement path changed.",
+  "notes": "A149 continues the set-coverage lane one level deeper: after the pooled block (A148), the side it holds is the next stored claim no arm re-reads. 414 sides, one shape, 0 drifted.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/041003/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

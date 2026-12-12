@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "010637",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-010637-agent1",
+  "base_sha": "364ff088f829e9263c33537e63af54aa43d283ec",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:two-engine-block-geometry",
+  "tl_signoff": "SIGNED:010637",
+  "tl_approved": true,
+  "tl_proposal_id": "two-engine-block-geometry",
+  "approved_proposal": "two-engine-block-geometry",
+  "one_variable": "文档记录：同进程第二个引擎会改写进程级块几何，守卫在每步入口 fail-fast；几何一致时两引擎独立，但裸 step() 失败会把序列卡在 RUNNING 并泄漏一块",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/010637/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/010637/no_gate.json",
+    "benchmarks/results/gates/010637/proposals.json",
+    "benchmarks/results/gates/010637/proposals_decision.json",
+    "benchmarks/results/gates/010637/timed_path_proof.json",
+    "benchmarks/results/gates/010637/pytest.json",
+    "benchmarks/ledger/010637.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/010637/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1020.58s (0:17:00)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.242",
+  "runbook_heading": "同进程两个引擎：块几何是进程级最后构造者胜（256→4→16→4），不一致时每步入口 fail-fast 而非静默错位，几何一致时两引擎独立，但裸 step() 撞守卫会把序列留在 RUNNING 并泄漏一块",
+  "probe_dir": "/data/home/lucasbai/dsh_output/010637/two_engines",
+  "note": "release-safety record: no perf lane is open; runbook §7.242 added（同进程两引擎 × 块几何）。LLMEngine.__init__（llm_engine.py:39-45）用 Sequence.set_block_size 把 kvcache_block_size 发布到类属性，Sequence.__init__（sequence.py:57-63）抄进实例，ModelRunner.check_block_size_agrees（model_runner.py:724-744）在 run() 第一行拿类属性对比本 runner 的 self.block_size。（1）类属性 256（默认）→ 4（A, bs=4/8 块）→ 16（B, bs=16/4 块）→ 4（再造一个 C）。（2）B 建后向 A add_request 的新序列捕获 block_size=16/num_blocks=1，而 A 的 BlockManager 仍按 4 记账。（3）A.generate → RuntimeError 'Sequence.block_size is 16 but this runner was built for kvcache_block_size 4 ...'；反向臂（B 先建、A 后建）→ 同一条错误的 4/16 反向版本；再造 C（bs=4）后 A 与 C 正常、B 报 4/16 错。（4）失败后 stats：A waiting 0/running 0/free 8；B waiting 0/running 0/free 4——generate 的 except 回滚把块还满。（5）裸 step 臂：add_request 后 WAITING 且 block_table 空，构造 B 后裸 A.step() 抛错，序列留 RUNNING + block_table [0]、free 7/8、kv_cache_usage 0.125；随后 A.generate 再抛同错但回滚到 free 8。（6）几何一致（两个 bs=4）：两边同 prompt 都是 ids [102,100,96,5,5,5,5,5]、28 字符、length；各自 stats 回到 8/8；seq_id 23/24；A.exit() 后 B 仍能生成（w3 → 3 条/11 字符）。（7）手动 add_request + 交替 step：共 16 步（各 8 步），两条 ids 与单引擎 generate 参考逐位相同，结束两边 8/8。探针落 /data/home/lucasbai/dsh_output/010637/two_engines/{two_engines_probe.py,two_engines_probe.json}；不产生性能数字。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1020.58s (0:17:00), EXIT=0。"
+}

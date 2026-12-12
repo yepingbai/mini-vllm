@@ -1,0 +1,48 @@
+{
+ "cycle": "024003",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-024003-agent1",
+ "base_sha": "e50d139",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a document's file.py:NNN line-number citation must point inside that file",
+ "one_variable": "whether every `file.py:NNN` line-number citation in docs/**/*.md points inside that file, resolving a bare basename only when exactly one file in the tree carries it -- six tests covering an in-range citation, a bare basename, a line past the end, a range past the end, an ambiguous basename and a document that cites no code, no measurement.",
+ "reason": "whether every `file.py:NNN` line-number citation in docs/**/*.md points inside that file, resolving a bare basename only when exactly one file in the tree carries it -- six tests, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "024003-doc-line-citations"
+  ],
+  "approved": "024003-doc-line-citations",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/024003/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_doc_line_citations.py",
+  "benchmarks/results/gates/024003/proposals_decision.json",
+  "benchmarks/results/gates/024003/pytest.json",
+  "benchmarks/results/gates/024003/no_gate.json",
+  ".orchestrator/proposals/024003/",
+  "benchmarks/ledger/024003.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/024003/pytest.json",
+  "baseline": 1678,
+  "passed": 1684,
+  "failed": 0,
+  "delta": 6,
+  "raw": "1684 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-024003-agent1 with the doc-citation arm in place (1684 = 1678 baseline + 6 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/024003/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round. The runbook argues its own rules by citing source by line number -- the cube root at run_gate.py:235, the consistency window at :501-511, the sentinel filter at :105-107, RELEASE_STANDARD.md:108 for the gate bar -- and those citations are the only reason a reader trusts the prose. Nothing re-read them: every arm reads the archive or the tree's files, none resolved a document's citation against the file it names, so a refactor that shifts run_gate.py by sixty lines would leave every citation pointing at unrelated code and the whole suite green. The same shape as the reminder text that names /home/lucasbai/... while the tree lives in /data/home/lucasbai/...: a pointer nothing re-resolves. The arm resolves each token against the tree, accepts a bare basename only when exactly one file carries it (an ambiguous basename is reported rather than guessed), and reports a range that runs past the end of the file. Read back after publish, at 454 rows: 16 documents cite code by line, 55 citations, 55 inside the file, 0 unresolved, so the arm adds a guard with 0 findings today. Archive-wide advisories stay at 77 with 0 errors, check_evidence RESULT: PASS -- changed-files 316 artifacts / 2401 paths / 2359 present; suite-arithmetic 242 artifacts / 467 values / 462 matched; ledger-perf-index 393/392; ledger-decision 332/327; suite-artifact-declared 208 / 205 declared; registry-projection 1364/1364. Also measured and rejected this cycle: binding the documented gate command's flags to run_gate.py's parser (SCHEDULED_CYCLE_PROMPT.md:19 is the only run_gate invocation in docs/ and every flag it names is accepted, so the arm would have no finding and would not bind the defaults --min-perf-index 1.03 / --max-cv 0.08 the prose states), and recomputing perf_index from the artifact's own primary_tok_s ratios (still ~1e-5, run_gate aggregates before rounding). Honest boundary: A54 reads line counts, not content -- it catches a citation that no longer addresses the file at all, not one whose line still exists but now says something else. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

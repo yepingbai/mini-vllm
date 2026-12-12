@@ -1,0 +1,138 @@
+{
+ "schema_version": 1,
+ "cycle": "023757",
+ "filed_lanes": [
+  "lane1",
+  "lane2",
+  "lane3",
+  "lane4",
+  "lane5",
+  "lane6",
+  "lane7",
+  "lane8"
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [
+  {
+   "id": "023757-lane4-a110-subset",
+   "filed_clock": "02:49:15",
+   "why": "proposal.json 落盘于 02:49:15，晚于裁决 02:45:48 与 B1 提交 02:46:44；裁决时它还不存在，所以当轮不能批准（一轮一个变量、施工已开始）。",
+   "disposition": "deferred to §7.334.K item 0；本轮不批准、不施工"
+  }
+ ],
+ "approved": "023757-lane3-linear-cache-pin",
+ "record": "benchmarks/results/gates/023757/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/023757/lane*/proposal.json，时点取自各 proposal.json 的 mtime，全部早于裁决 02:45:48 与 B1 02:46:44。lane4 的提案 mtime 是 02:49:15，晚于裁决与 B1，记 late_filed（当轮不批准、不施工）。approved 恰好 1 条（lane3：面板计划缓存的 pin）。worker 自报数字（lane1 的 taskset 读数、lane2 的微秒数、lane7 的 numbers.Real 探针）一律标注为自报；TL 亲验的结论写在 §7.334.C/F。",
+ "proposals": [
+  {
+   "id": "023757-lane1-prefill-affinity",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "one_variable": "The width SOURCE only: platform.py:100 'logical = os.cpu_count() or 8' becomes an affinity-derived 'logical = len(os.sched_getaffinity(0))' wrapped in try/except OSError with the existing 'os.cpu_count() or 8' as fallback. Untouched: min(24, ...) cap (:113), physical=logical//2 (:101), sibling_wide=physical*3//2 if physical>=8 else physical (:112), wide=False narrow cap 16 (:103), MINI_VLLM_PREFILL_THREADS override (:104-109), and the caller model_runner.py:714-722 (target<=configured early return, set/restore in finally). Co-change required same round (test seam, not a second variable): tests/test_prefill_threads.py:71-78 monkeypatches 'mini_vllm.platform.os.cpu_count'; it must patch os.sched_getaffinity instead or 'cpu_count=8 want 4 got 24'-style assertions go red. Excluded from this proposal: the no-arg is_cuda() at platform.py:255 and any change to the env-override semantics (bundling those is a separate A/B round).",
+   "expected_effect": "Honest: ZERO effect on any gate measurement. On the gate cpuset this shell measures os.cpu_count()=32 and len(os.sched_getaffinity(0))=32 (cpus 0-31, /sys topology 16 physical / 32 logical, no cgroup cpu.max), so affinity==cpu_count, logical stays 32, physical 16, sibling_wide 24 and both prefill_threads()=24 and prefill_threads(wide=False)=16 are bit-identical before and after. The change is a no-op on gate numbers and must not be sold as a speedup. Where it does bite (measured in the shell, not in the repo): under taskset -c 0-7 today wide=24 / narrow=16, after the patch logical=8 -> physical=4 -> sibling_wide=4 -> wide=4 / narrow=4; under taskset -c 0-3 today wide=24 / narrow=16, after the patch wide=2 / narrow=2. Direction of the local fix is 'stop oversubscribing 4 physical cores with 24 threads'; whether 4 is the fastest count for that cpuset is unmeasured and is exactly what a taskset-based study must establish.",
+   "touches_timed_path": null,
+   "filed_at": "/data/home/lucasbai/dsh_output/023757/lane1/proposal.json",
+   "filed_clock": "02:41:33"
+  },
+  {
+   "id": "023757-lane2-sampler-vocab-bound",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": {
+    "verdict": "accept_for_gate",
+    "confidence": "medium-high on correctness, medium on the zero-cost claim",
+    "reasoning": "The defect is real and asymmetric: the tree already refuses out-of-tokenizer-range INPUT ids via token_id_upper_bound (llm_engine.py:99, api_server.py:87) with a docstring that names this exact 267-id hole, yet the sampler's six exit paths can emit those ids and nothing downstream checks them. The fix reuses an existing tested helper, is one view instead of the two previously-priced per-step mask kernels, and its failure mode is a refusal rather than silent empty text. It is a correctness bound, not a speedup, and should be queued as such.",
+    "conditions": [
+     "Merge is gated on the full-vocab argmax audit passing; without it the no-op claim is unproven and the change is a behavior change, not a safe bound.",
+     "Timing must show no regression at bs1/bs8, or the slice must be documented as a cost paid for correctness.",
+     "Prior-lane microsecond figures must stay attributed as self-report; this lane re-measures or cites nothing.",
+     "Seeded-output fixtures in tests/ must be checked for drift."
+    ],
+    "reject_if": "The argmax audit finds any hole id winning on the golden prompts -- that would mean the golden set itself is currently producing empty decodes and the proposal is a bug report, not a bound."
+   },
+   "one_variable": "The width of the last dimension of `logits` that Sampler.forward is allowed to choose from: 151936 (lm_head rows) -> 151669 (tokenizer-named ids), applied by one slice at Sampler.forward entry. All other values (temperatures, top_k, top_p, penalties, bans, seeds, RNG order) unchanged.",
+   "expected_effect": {
+    "kind": "correctness_bound",
+    "speedup": "none claimed",
+    "detail": "This is not a speedup and must not be sold as one. The change is a last-dim slice, i.e. a strided view: no kernel, no allocation, no sync. It does NOT remove the mask+fill or the per-call `arange(V) < U` the prior lane priced, and it is strictly cheaper than both by construction (a view vs. 49.8 us bs1 / 200.4 us bs8 for full-width mask+fill, and vs. 59.8/61.6 us for `arange(V) < U`). Those four microsecond figures are PRIOR-LANE SELF-REPORT, reproduced from the assignment text; I did not re-measure them and they must not be cited as this lane's measurements. Honest risk that the slice is not even exactly free: a last-dim slice of a contiguous [B, 151936] row is non-contiguous (row stride stays 151936 while size is 151669), so downstream softmax/topk/sort may pick a slower stride-aware kernel or fall back to a copy. Direction and size unknown until measured; treat 'no slowdown' as an unverified claim, not a premise.",
+    "comparison_to_rejected_alternatives": [
+     "mask+fill full width: allocates a bool mask of shape [B,151936] and runs a fill every step -- measured by prior lane at 49.8/200.4 us; strictly redundant because the hole ids are contiguous at the tail.",
+     "per-call `arange(V) < U`: builds an index tensor per step, 59.8/61.6 us prior-lane self-report; same tail-contiguity observation makes it unnecessary.",
+     "slice at entry (this proposal): one view, zero kernels; the only cost is that the row becomes non-contiguous."
+    ]
+   },
+   "touches_timed_path": true,
+   "filed_at": "/data/home/lucasbai/dsh_output/023757/lane2/proposal.json",
+   "filed_clock": "02:42:47"
+  },
+  {
+   "id": "023757-lane3-linear-cache-pin",
+   "lane": "lane3",
+   "status": "approved",
+   "verdict": "FILE as a test-only guardrail (test_plan above, 4 pass + 1 strict xfail). Do NOT schedule a gate run, do NOT touch mini_vllm/**. Honest framing to carry into the record: the strong-reference invariant is real, is the only thing making the `(data_ptr, bias is None)` key correct, is never read (`entry[0]` is write-only at :94), and is untested (0/15 test call sites pass a cache). If the team prefers one change to the production file, the strictly better fix than pinning is a 2-line key tightening — `key = (weight.data_ptr(), weight.shape, bias is None)` — which makes the invariant non-load-bearing at the cost of one small tuple compare per step; I recommend NOT bundling that with the pin test (it would make the pin vacuous and re-open the gate question), and I recommend against any reference-counting/weakref cleanup, which would actively break the key.",
+   "one_variable": "Whether the `_linear` decode panel-plan cache has an executable contract test. Nothing in production changes: no edit to mini_vllm/**, no key change, no eviction added, no perf claim.",
+   "expected_effect": "none by construction; test-only — zero production bytes change, no perf index movement, no gate run required.",
+   "touches_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/023757/lane3/proposal.json",
+   "filed_clock": "02:41:33"
+  },
+  {
+   "id": "023757-lane4-a110-subset",
+   "lane": "lane4",
+   "status": "late_filed_deferred",
+   "verdict": "PROCEED_WITH_NARROWING: land the non-empty-file predicate + first-hit line number as the +16/-6 subset, but rewrite the premise -- the defect is the 0-byte/line-less citation, not basename-global resolution, which the docstring at :10728-10729 explicitly contracts. Keep A110_REF untouched (A111 shares it). Correct two queue figures before landing: A110 totals are 59 read / 58 resolved / 1 drift (not 58/58), and the path:line blast radius is 38 -> 19 (not 38 -> 16), which is why item 3 stays DEFER. Because the fix cannot reduce today's 1 WARN and adds no new detection on the current tree, it ranks below the real defects in §7.333.K items 1/3/5.",
+   "one_variable": "One checker predicate/citation change inside check_document_references: (1) when collecting the resolving set, admit only non-empty `.md` files (size > 0), and (2) pass the first line number in the citing document where that basename matches into add(..., line=...). No change to A110_REF, to A110_DOCS, to A110_CREATED, to the counter layout, or to any finding message wording.",
+   "expected_effect": "Measured on the current tree with `python scripts/check_evidence.py --since 023757`: A110 count before = 1 WARN, verbatim: `docs     WARN  A110-document-reference /data/home/lucasbai/code/mini-vllm/docs/CYCLE_RUNBOOK.md: docs/CYCLE_RUNBOOK.md names ERRATA.md, but no file of that name is anywhere in the tree; a reader following the reference lands on nothing`. After the fix = 1 WARN (same count, same message text). The non-empty half is a pure no-op today: the pruned walk sees 71 `.md` files (70 tracked by git, 1 untracked) and 0 of them are 0-byte. The line-number half is NOT output-neutral: the one existing A110 WARN's path field becomes `.../docs/CYCLE_RUNBOOK.md:26240` (first hit of ERRATA.md in the runbook), matching how other doc arms render `path:line` (cf. A198/A262/A310). So the prior 'no output change' wording must be narrowed to 'no count change; the single existing A110 WARN gains a line number'. Counter line unchanged in meaning: `document-references: 59 name(s) ... 58 resolving ..., 1 drift` (see evidence: prior text said 58/58, but the tool prints 59 total / 58 resolved / 1 drift).",
+   "touches_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/023757/lane4/proposal.json",
+   "filed_clock": "02:49:15"
+  },
+  {
+   "id": "023757-lane5-tl-signoff-prefix",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": "ACCEPT_AS_DOC_FIX_WITH_OPTIONAL_GUARD (not a timed/perf round). Ship the two doc-line edits and, in the same commit, the optional prefix-only writer guard; explicitly defer any baseline work for the 4 malformed accepted rows and explicitly reject an equality-based guard. Evidence for the shape conflict is already fully enumerated in CYCLE_RUNBOOK.md:29750-29754 and 29821-29822, so this is a confirmation-and-fix item, not a new investigation.",
+   "one_variable": "The admissible textual shape of `tl_signoff` (bare `SIGNED` vs `SIGNED:<id>`) as stated in docs and, optionally, enforced at the write point in scripts/record_ledger.py; the guard strength is fixed to prefix-only `startswith(\"SIGNED:\")`, never equality against proposal_id.",
+   "expected_effect": "doc + optional writer guard; 0 output change on artifacts",
+   "touches_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/023757/lane5/proposal.json",
+   "filed_clock": "02:41:08"
+  },
+  {
+   "id": "023757-lane6-a314-locator",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": "DROP for this cycle (strictly piggyback material). The WARN-vs-ERROR question is already settled by evidence, the archive delta is provably zero (0/1110 prose, 60/60 shaped, 0 not classifiable), and both proposed cheap improvements — a WARN-stability assertion and the prose/unclassified case — are already in tests/test_check_evidence_run_tree_sha.py. A doc line naming why the branch is unreachable would be net-negative: it would assert an archive fact that no checker enforces and that rots the moment one prose head lands. Revisit only if a real record ever writes a non-hex head, at which point the fixture in test_prose_in_a_claim_field_is_not_classified becomes the promotion path and the severity question must be re-answered against that record's published block.",
+   "one_variable": "None proposed for this cycle (no change). If it were ever piggybacked, the only variable would be one additional add()-WARN inside check_gate_run_tree_sha for claims excluded by _A314_SHA.fullmatch, at scripts/check_evidence.py:18491 — the finding text/level, and nothing else in the arm.",
+   "expected_effect": "none today; say so explicitly — 0 of 1110 archived gate records put prose in a whitelisted field (60/60 claims are 7-40 hex), so the locator branch would add 0 findings, 0 lines of output and 0 bytes of diff on the real archive. Current live counts: RESULT: PASS, ERRORS 0, WARNINGS 455; run-tree-sha line = 20 record(s) naming a run-tree commit, 60 claim(s) read, 56 anchored to a ref, 0 unanchored (ERROR), 4 unanchored (advisory), 0 not classifiable.",
+   "touches_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/023757/lane6/proposal.json",
+   "filed_clock": "02:42:22"
+  },
+  {
+   "id": "023757-lane7-attention-scale-validation",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": "DEFER (pure prevention). Stated plainly: no caller can pass a bad scale today — the only construction site in the whole tree is mini_vllm/models/qwen3.py:62, it passes qwen3.py:42's `head_dim**-0.5`, `Config` has no scale field, and no CLI/env knob reaches it; `grep -rn '\\bAttention(' tests/` returns 0. So this patch cannot be credited with fixing any observable bug, any accuracy number or any throughput number, and attention.py is on the timed path, which buys the layers/-gate scheduling cost for a guard that never fires on today's code. It is the narrowest honest form of the queue item (+16/-0, one file, no float() coercion, None exempt) and it turns a silent mis-temperature into a construction-time ValueError for the future config-override round (§7.333.K#0's other half); if the TL wants prevention now, this is gate-free to execute but must be reported as `expected_effect: none` with `timed_path_untouched: false` in the ledger.",
+   "one_variable": "The acceptance predicate of the `scale` argument in `Attention.__init__` only: from 'anything is stored' to 'None, or a real, finite, strictly positive number'. No arithmetic, no default, no config surface, and no change to `_sdpa` / `_naive_prefill` / `_naive_decode`, whose `scale=None` default stays exactly as documented.",
+   "expected_effect": "none; input validation only",
+   "touches_timed_path": true,
+   "filed_at": "/data/home/lucasbai/dsh_output/023757/lane7/proposal.json",
+   "filed_clock": "02:42:51"
+  },
+  {
+   "id": "023757-lane8-json-loads-prelease_publish",
+   "lane": "lane8",
+   "status": "deferred",
+   "verdict": "adopt: one single-file round in prelease_publish.py, no gate slot needed (scripts/ is not in timed_path_files). Do NOT bundle run_gate.py:499 (gate script itself; runbook §7.333.K requires its own round, never with a perf variable) nor run_gate.py:771 (a sixth unguarded site the claim missed). Leave :776 with :499/run_gate as scanner-contract work.",
+   "one_variable": "error-path handling of the two whole-file JSON reads in prelease_publish.py (dashboard compare at :259-262, stamped render at :865)",
+   "expected_effect": "error-path only; no output change on the happy path",
+   "touches_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/023757/lane8/proposal.json",
+   "filed_clock": "02:42:15"
+  }
+ ]
+}

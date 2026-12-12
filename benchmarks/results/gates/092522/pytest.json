@@ -1,0 +1,11 @@
+{
+ "baseline": 4349,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [],
+ "note": "full suite on branch bench-dev-improved-092522-agent1: 4349 passed, unchanged -- a timeout cycle writes artifacts only.",
+ "passed": 4349,
+ "raw": "4349 passed, 1 warning",
+ "skipped": 0
+}

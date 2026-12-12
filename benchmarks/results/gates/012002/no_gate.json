@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "012002-counter-render",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "04cd03d0",
+ "branch": "bench-dev-improved-012002-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_counter_render.py",
+  "README.md",
+  "benchmarks/ledger/012002.json",
+  "benchmarks/results/gates/012002/no_gate.json",
+  "benchmarks/results/gates/012002/pytest.json",
+  "benchmarks/results/gates/012002/proposals_decision.json"
+ ],
+ "cycle": "012002",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A267, which requires every counter main() hands to the checks to be read back by a print; no timed path is touched",
+ "one_variable": "counter-render",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/012002/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant is added; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/012002/pytest.json",
+  "baseline": 3831,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A267",
+  "passed": true,
+  "raw": "3845 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat base..HEAD lists scripts/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

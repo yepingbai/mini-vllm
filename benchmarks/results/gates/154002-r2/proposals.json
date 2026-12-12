@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "内核的错误口径从没被清点过：有多少种异常类型、消息怎么给、调用方能不能靠类型区分失败原因。",
+  "id": "exception-surface-census",
+  "measured": "34 个模块 0 个自定义异常类；80 条 raise 中 ValueError 52、RuntimeError 10、HTTPException 10、NotImplementedError 3、FileNotFoundError 1、变量重抛 1、工厂 1、bare 2；带消息 63 条（f-string 43 + 常量 20）。",
+  "variable": "文档：§7.123 异常口径普查",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "错误消息是否被测试钉住，钉了多少。",
+  "id": "exception-surface-census-w2",
+  "measured": "tests/ 有 152 处 pytest.raises、74 个字面量 match= 模式；63 条引擎消息只有 28 条被撞到，35 条无人钉，config 的四条尺寸校验全在无人钉那一侧。",
+  "variable": "文档：§7.123（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "捕获侧是否与抛出侧匹配。",
+  "id": "exception-surface-census-w3",
+  "measured": "42 个 except 子句落在 8 个模块（async_engine 11、platform 9、api_server 7、llm_engine 4），其中 Exception 11、BaseException 8；ValueError 抛 52 而包内只捕 6。",
+  "variable": "文档：§7.123（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "服务端是否把内核拒绝翻译成 HTTP 400。",
+  "id": "exception-surface-census-w4",
+  "measured": "没有类型桥：api_server 一处都不捕获 ValueError，它自己抛 10 个 HTTPException（全部不带消息）+ 2 个 ValueError + 1 个 RuntimeError，另在 :728 挂 RequestValidationError 处理器。",
+  "variable": "文档：§7.123（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "HTTP 错误是否带可读文本。",
+  "id": "exception-surface-census-w5",
+  "measured": "不带：10 处 HTTPException 全部只给状态码、没有 detail 文本，客户端从响应体里读不到原因。",
+  "variable": "文档：§7.123（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "抛出是否集中在少数模块。",
+  "id": "exception-surface-census-w6",
+  "measured": "集中在 14 个模块：sampling_params 19、api_server 13、loader 11、config 10 占 53 条，其余 10 个模块合计 27 条，另有 20 个模块一条都不抛。",
+  "variable": "文档：§7.123（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "bare raise 与变量重抛能否被静态计数。",
+  "id": "exception-surface-census-w7",
+  "measured": "能计数不能定类型：bare raise 2 处（llm_engine :200/:254）、变量重抛 1 处（async_engine :238）、工厂 1 处（:110，RuntimeError 靠函数签名读出）。",
+  "variable": "文档：§7.123（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "异常普查能否代替可达性证明。",
+  "id": "exception-surface-census-w8",
+  "measured": "不能：AST 只能证明某处写了 raise，不能证明它在门禁跑过的那条路径上；本节只承诺清单与计数。",
+  "variable": "文档：§7.123（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

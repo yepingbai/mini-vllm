@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "175339",
+  "created_at": "2026-12-01T18:06:01+0800",
+  "branch": "bench-dev-improved-175339-agent1",
+  "proposal_id": "memory-capacity-175339",
+  "agent": "agent1",
+  "tl_approval": "SIGNED:memory-capacity-175339",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "No-gate correctness round, rejected under the release standard because there is no gate pass (perf_index is a declared sentinel, not a measurement). Every perf lane is a measured closure this cycle: attention+KV deleted = index 1.02349 at loadavg 7.0-8.0, linear/GEMM bounded by the retired 1.027783 panel lane plus 1.0005 non-panel residue, host scheduling <= 1.0001, and the only live lever (decode-sampling B==1 KV mirror) priced at r_b1=1.082 -> index 1.0266, below the 1.092727 product.",
+  "notes": "Repairs an assert-only guard: under python -O a second BlockManager.allocate was accepted (block_table [0,1]->[0,1,2,3], free 254->252, exit 0), addressing a decode slot outside the reserved range and poisoning hash_to_block_id with a block that never received a write. Check-before-mutate RuntimeError, assert retained so the non--O path is byte-for-byte identical, unreachable on the shipped path (scheduler.py:92-93 is the single caller and is guarded). Suite 991 passed (base 989, +2 new); accuracy 12/12 exact; mutants M1/M2/M3 all killed; the -O subprocess test is mandatory because an in-process pytest passes on the broken code. Branch kept unmerged.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/175339/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": true,
+    "exact": 12,
+    "total": 12,
+    "token_agreement": 1.0,
+    "mode": "exact",
+    "git_commit": "822f1994932faf542230e58c4cae8413f41090e7",
+    "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+    "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+    "invalid_token_ids": []
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": true,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

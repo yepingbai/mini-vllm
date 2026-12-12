@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "111041",
+  "created_at": "2026-12-02T11:23:59+0800",
+  "branch": "bench-dev-improved-111041-agent1",
+  "proposal_id": "corr-111041-a15-writer",
+  "agent": "tl",
+  "tl_approval": "none landed: the single slot was reserved for corr-111041-a15-writer (the missing in_flight.json writer half of A15) and withheld after verify-111041 returned BLOCK_AS_WRITTEN on D1 (marker precedes candidate_dirty, breaking the only in-repo --out configuration where the marker is ever scanned) and D2 (unconditional unlink in the existing finally leaves a stale marker on every pre-try/SIGTERM path, which the existence-only validator reads as permanent fail-open WARN or permanent exit-1 ERROR). docs-111041's 14 stale line pointers were folded, not approved. No timed-path variable existed.",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "Tooling round parked before construction; no gate by construction. corr-111041's A15 staging-marker writer (220-line patch, git apply --check clean, patched suite 1002 passed; test-111041's 5 red-first tests 5 failed -> 5 passed, 996 -> 1001) was withdrawn after verify-111041 measured four defects against the real validator: D1 the marker is written before candidate_dirty is sampled (patched :390 vs today's :394) so any in-repo --out trips candidate_worktree_dirty - and in-repo --out is the only configuration where the marker ever reaches benchmarks/results/gates/<cycle>/ to be scanned, so the patch breaks its own use case; D2 the finally at :599 only covers exceptions inside the try at :457, so setup-region failures, KeyboardInterrupt before :457 and any SIGTERM/SIGKILL leave a stale marker that the existence-only validator (no pid, no TTL) reads as either a permanent fail-open WARN A15-inflight-skip (exit 0, dir never judged) or a permanent exit-1 A15-inflight-recorded; D4 a rerun into a recorded dir is misreported for its whole window; D3 the benefit is evening-only (A0-no-evidence exists only for ids >= 180002) and the documented --out targets are /tmp where no scan looks. With the only implementable variable withdrawn and T+6 (11:16:41) already elapsed there was no honest path to a commit, so per 宁可不合入 the cycle closes rejected and unmerged. Both perf lanes re-confirmed the bar is out of reach: perf measured the b1 non-GEMM budget at 18.5-19.4 ms of 63.4455 ms (29-31%, >=96% ATen dispatch, 2597.9 dispatches/step) with the closest legal variable (bit-exact cos_sin_cache hoist, -54 dispatches) worth only index 1.0013-1.0039; lin showed M=8 threads are a non-variable (16 threads 1.224x on large-M sgemm but 0.960-1.025x on the decode panel GEMM) and the panel-width lever lands at index about 1.023 (range 1.007-1.045), at or below door #3's 1.019. Measured population 1.0013-1.045 vs de-biased threshold 1.03757.",
+  "notes": "no gate run: candidate tree byte-identical to prerelease f868671, no timed-path and no scripts/ byte changed, changed_files empty (evidence only). Box not quiet: loadavg 1.7 -> 12.6 (perf) and 3.9 -> 13.8 (lin) inside their own blocks, corr's A/B mean flipped sign - only in-block ratios quoted. Carry: AMENDED A15 writer spec in tooling_supplement.fix (write after candidate_dirty, skip when record already present, delete iff comparison.json written, add a reader staleness rule, at most two files, no docs line numbers in the same cycle). versions/ stays v010, ver=-, G4 null; main untouched at 882232a.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/111041/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

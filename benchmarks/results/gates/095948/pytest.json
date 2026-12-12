@@ -1,0 +1,15 @@
+{
+ "passed": 996,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 994,
+ "raw": "996 passed, 1 warning in 36.87s",
+ "command": "python -m pytest tests/ -q -p no:cacheprovider",
+ "new_tests": [
+  "tests/test_prefill_threads_engine.py::test_engine_widens_only_prefill_and_returns_identical_tokens",
+  "tests/test_prefill_threads_engine.py::test_generate_leaves_the_configured_count_in_place"
+ ],
+ "red_first": "Both assertions were proved load-bearing by mutation on the production file, not by construction: replacing the `finally: torch.set_num_threads(configured)` in _run_prefill with an `except BaseException: raise` makes both tests fail (the decode forwards observe 16 instead of the configured 2); forcing the `target <= configured` early return makes the widening assertion fail. Unmutated HEAD is green, so this is a regression tripwire on a live contract, not a bug fix.",
+ "note": "994 on base 095e67f + 2 new = 996. No existing assertion changed, no production line changed."
+}

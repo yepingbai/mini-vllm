@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "074022",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-074022-agent1",
+  "base_sha": "90ec7ada148323c58ae3f5ed3a56104f278a5dfc",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:prefix-cache-block-granularity",
+  "tl_signoff": "SIGNED:074022",
+  "tl_approved": true,
+  "tl_proposal_id": "prefix-cache-block-granularity",
+  "approved_proposal": "prefix-cache-block-granularity",
+  "one_variable": "文档记录：前缀缓存按整块命中且永不共享最后一块（16 token 的相同 prompt 命中 3 块），尾块 hash 已登记、候选更长即可命中；沿用 deallocate 保留 / _allocate_block 撤销的 FIFO 淘汰；复用语义透明",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/074022/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/074022/no_gate.json",
+    "benchmarks/results/gates/074022/proposals.json",
+    "benchmarks/results/gates/074022/proposals_decision.json",
+    "benchmarks/results/gates/074022/timed_path_proof.json",
+    "benchmarks/results/gates/074022/pytest.json",
+    "benchmarks/ledger/074022.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/074022/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1026.07s (0:17:06)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.259",
+  "runbook_heading": "前缀缓存按整块命中且永不共享最后一块：16 token / block 4 的相同 prompt 最多命中 3 块（12 token），block_size=1 下只命中 15；命中语义完全透明，但 stats() 里没有任何命中计数",
+  "probe_dir": "/data/home/lucasbai/dsh_output/074022/prefix",
+  "note": "release-safety record: no perf lane is open; runbook §7.259 added（前缀缓存命中粒度、最后一块规则与淘汰时机）。（1）block=4 命中矩阵（base 16 token 先 prefill 登记 hash，再对候选做纯查询 can_allocate）：完全相同 3 块/12 token/重算 4；base 已结束仍 3 块（deallocate 保留条目）；公共前缀 8 → 2 块、11 → 2 块、5 → 1 块、0 → 0 块；enable_prefix_caching=False → 0；候选长到 24 token → 4 块/16 token；候选只有 8 token → 1 块/4 token。（2）block_size 变体：block=1 时 16 token 只命中 15（重算 1）；block=8 且 base 恰好 1 块时命中 0，候选长到 2 块后命中 1 块。（3）命中后 num_scheduled_tokens = 16-12 = 4，块表仍 4 项、直接 RUNNING；该 pass 只有候选，base 的 decode 被推迟到下一 pass（prefill pass 一有产出就 return，scheduler.py:105-106）。（4）同一 pass 内到达的两条相同 prompt：准入 cached=[0,0]，postprocess 后各自 num_cached_tokens=16。（5）淘汰（池 16、手工 _allocate_block 推空闲表）：释放后 hash 条目仍 4、can_allocate 仍 3；回收一块掉一条（4→3→2→1→0），空闲表 FIFO（popleft），无 LRU。（6）引擎层共享 vs 独跑：A(16 token)/B(共享前 8)/C(与 A 相同) 的 text/ids/reason 全等；stats() 只有 waiting/running/num_kvcache_blocks(64)/num_free(64)/kv_cache_usage(0.0)/preemptions(0)，没有命中计数。（7）机制：can_allocate 逐块链式 hash、range(num_blocks-1) 不共享最后一块（block_manager.py:141-161）；allocate 设 num_cached_tokens=num_cached_blocks*block_size（:180）；deallocate 调 _handoff_hash（:133-136）；hash_blocks 在 postprocess 登记（:207-221）；_allocate_block 调 _retract_hash（:114-119）。探针落 /data/home/lucasbai/dsh_output/074022/prefix/{prefix_probe.py,prefix_probe.json,prefix_engine.py,prefix_engine.json,prefix_evict.py,prefix_evict.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1026.07s (0:17:06), EXIT=0。"
+}

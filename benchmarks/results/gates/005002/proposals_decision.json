@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "005002",
+  "id": "summary-csv-dual-rep-max",
+  "note": "只读清点 results/raw 34 份 trace 与 summary.csv 20 行的对应关系，写成一个 runbook 小节，不动任何评测口径"
+ },
+ "filed": [
+  "summary-csv-dual-rep-max",
+  "summary-csv-dual-rep-max-w2",
+  "summary-csv-dual-rep-max-w3",
+  "summary-csv-dual-rep-max-w4",
+  "summary-csv-dual-rep-max-w5",
+  "summary-csv-dual-rep-max-w6",
+  "summary-csv-dual-rep-max-w7",
+  "summary-csv-dual-rep-max-w8"
+ ],
+ "record": "benchmarks/results/gates/005002/proposals.json",
+ "refuted": [
+  "summary-csv-dual-rep-max-w2",
+  "summary-csv-dual-rep-max-w3",
+  "summary-csv-dual-rep-max-w4",
+  "summary-csv-dual-rep-max-w5",
+  "summary-csv-dual-rep-max-w6",
+  "summary-csv-dual-rep-max-w7",
+  "summary-csv-dual-rep-max-w8"
+ ]
+}

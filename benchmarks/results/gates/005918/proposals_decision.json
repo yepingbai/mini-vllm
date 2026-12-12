@@ -1,0 +1,85 @@
+{
+ "run_id": "005918",
+ "cycle": "005918",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-005918-agent1",
+ "base_sha": "d6ab90ac721ff3e6cc4860cdc9522dc8da2608f2",
+ "decided_at": "01:20:28",
+ "approved": {
+  "id": "005918-lane2-load-baseline-json-guard",
+  "lane": "lane2",
+  "title": "load_baseline: guard the unguarded json.load and reject non-dict baseline payloads (+6/-1)",
+  "one_variable": "`load_baseline`（check_evidence.py:28774）的读入口：裸 `json.load` → `try/except (OSError, ValueError)` + `isinstance(b, dict)`，两支都以一行带绝对路径的 `SystemExit` 收场。不改 baseline 语义（known 集合 / frozen_at / `-:<check>` 冻结规则）、不改 6 处无守卫的 `json.loads`、不改任何调用点。",
+  "verdict": "PATCH_READY",
+  "reason": "本轮唯一「可复现的坏行为 + 单文件单函数 + 无需任何语义判断」的条目：`load_baseline` 是父提交 285 次 `json.load` 里唯一没有 `try` 的一处，TL 亲验改前截断 JSON 为 18 行 stderr / 6 个 File 帧 / 路径 0 次出现、`[1,2,3]` 为 `AttributeError: 'list' object has no attribute 'get'`，改后两支都是 1 行带绝对路径的 SystemExit；`git diff --stat` 为 +6/−1；检查器自身输出 455 WARN / 0 ERROR 补丁前后逐字相同；不在计时路径上。",
+  "approval_conditions": [
+   "patch lands only in scripts/check_evidence.py load_baseline; 0 other source files",
+   "guard catches OSError and ValueError (JSONDecodeError and UnicodeDecodeError are subclasses) and raises SystemExit with a single stderr line containing os.path.abspath(path)",
+   "non-dict payloads rejected via isinstance(b, dict) so [1,2,3]/null/'str' no longer die with AttributeError",
+   "accepted inputs behave identically: absent path -> (set(), 'none'); shipped scripts/evidence_baseline.json -> (set(), 'None'); tests/test_check_evidence_ledger.py:539 payload -> ({'990294:A11-index-not-reproduced'}, '2099-01-01T00:00:00+0800')",
+   "new test file must be RED on base and GREEN after the patch, one test per bad shape (invalid JSON, [1,2,3], null, 'str', directory path, invalid UTF-8)",
+   "do NOT touch the 6 unguarded json.loads sites (prelease_publish x4, record_ledger:367, run_gate:499) -- separate variable, separate round",
+   "timed_path_untouched = true; no perf gate (no perf variable constructed, all 16 perf lanes closed)"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "01:09:27",
+  "lane2": "01:20:10",
+  "lane3": "01:11:59",
+  "lane4": "01:03:48",
+  "lane5": "01:08:28",
+  "lane6": "01:13:04",
+  "lane7": "01:10:16",
+  "lane8": "01:10:34"
+ },
+ "late_filed": [],
+ "b1_clock": "01:32:58",
+ "verdicts": {
+  "1": {
+   "recommendation": "DEFER",
+   "reason": "affinity clamp overcorrects: measured 18.13 ms vs 13.06 ms (1.39x slower) on the cpuset it targets; physical=logical//2 plus SMT cliff is a second variable; premise 'affinity is 8 on this host' is false (Cpus_allowed_list 0-31)"
+  },
+  "2": {
+   "recommendation": "APPROVED",
+   "id": "005918-lane2-load-baseline-json-guard"
+  },
+  "3": {
+   "recommendation": "DEFER",
+   "reason": "gate mandatory (touches mini_vllm/layers/ and engine/llm_engine.py) yet effect is 0.066%% of B1 denominator, far below gate resolution; 4 files + new Config field is not a single-variable round"
+  },
+  "4": {
+   "recommendation": "DEFER",
+   "reason": "premise corrected by the lane itself: no evidence arm reads config.json, so the only gain is that one skipif becomes unreachable; adds a file to the TL-protected golden dir for a test-only benefit"
+  },
+  "5": {
+   "recommendation": "DEFER",
+   "reason": "docs-only fix closes the contradiction but leaves the write point accepting any non-empty string; ordering says doc fix first, and it is safe to bundle with next round's guard -- deferring loses nothing this round"
+  },
+  "6": {
+   "recommendation": "DEFER",
+   "reason": "strong and verified (patched run is a no-op on the real archive), but lane2 wins on blast radius: +6/-1 in one function vs +18/-1 plus a semantic ERROR-vs-WARN decision that lane6 itself flagged as unresolved"
+  },
+  "7": {
+   "recommendation": "DEFER",
+   "reason": "purely preventive: only one in-tree construction exists and it passes a valid float; no observed failure, so it cannot beat a reproduced one"
+  },
+  "8": {
+   "recommendation": "DEFER",
+   "reason": "creating ERRATA.md to clear A110 is checker-motivated; A110 is basename-global so a 0-byte file would also clear it -- the check's weakness deserves its own round rather than a file written to satisfy it"
+  }
+ },
+ "census": {
+  "proposals_filed": 8,
+  "approved": 1,
+  "deferred": 7,
+  "declined": 0,
+  "source_lines_changed": {
+   "added": 6,
+   "removed": 1
+  },
+  "tests_added": 9,
+  "unguarded_json_load_before": 1,
+  "unguarded_json_load_after": 0,
+  "unguarded_json_loads_out_of_scope": 6
+ }
+}

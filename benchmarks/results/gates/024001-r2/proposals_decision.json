@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "024001-r2",
+  "id": "notes-is-a-second-prose-slot",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/024001-r2/no_gate.json",
+ "base_sha": "9b4a7966",
+ "branch": "bench-dev-improved-024001-r2-agent1",
+ "cycle": "024001-r2",
+ "decision": "rejected",
+ "filed": [
+  "notes-is-a-second-prose-slot",
+  "notes-is-a-second-prose-slot-w2",
+  "notes-is-a-second-prose-slot-w3",
+  "notes-is-a-second-prose-slot-w4",
+  "notes-is-a-second-prose-slot-w5",
+  "notes-is-a-second-prose-slot-w6",
+  "notes-is-a-second-prose-slot-w7",
+  "notes-is-a-second-prose-slot-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/024001-r2/proposals.json",
+ "run_id": "024001-r2"
+}

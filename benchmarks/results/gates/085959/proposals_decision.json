@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "085959-stale-reason",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "739f8e53",
+ "branch": "bench-dev-improved-085959-agent1",
+ "changed_files": [
+  "docs/CYCLE_RUNBOOK.md",
+  "benchmarks/ledger/085959.json",
+  "benchmarks/results/gates/085959/no_gate.json",
+  "benchmarks/results/gates/085959/pytest.json",
+  "benchmarks/results/gates/085959/proposals_decision.json",
+  ".orchestrator/proposals/085959/"
+ ],
+ "cycle": "085959",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: what `acquired:false` means). CYCLE_RUNBOOK read every `acquired:false` from `cycle_guard.py start` as a held lock and told the reader to end the cycle. The guard emits that shape for seven reasons; `prerelease_stale` (`:263`) is the one this repo hits every round, its payload carries a `hint`, and it never clears by itself, so the documented action would skip every future cycle. The step now switches on `reason` and the checklist line keys on `lock_busy`. No numbers changed, no ledger row or artifact edited, no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "stale-reason",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/085959/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. CYCLE_RUNBOOK §2 printed the `start` JSON and then said `acquired=false` means the previous cycle is still running, with the action \"end now, do not wait, do not retry\". `scripts/cycle_guard.py` emits `acquired: false` for seven distinct reasons — `lock_busy` (`:290`), `prerelease_stale` (`:263`), `dirty_worktree` (`:300`), `missing_prerelease_branch` (`:240`), `missing_origin_prerelease` (`:252`), `run_id_exhausted` (`:316`), `bootstrap_failed` (`:323`) — and the second one is the everyday case here: other actors push to `prerelease` between rounds, so the local branch is behind, and the guard answers with `local_sha`/`origin_sha`/`behind_by`/`ahead_by` plus a `hint` to fast-forward. That condition does not clear on its own, so a reader following the old sentence literally would end every subsequent cycle at step one. The step now switches on `reason`: `lock_busy` ends the round, `prerelease_stale` aligns per the hint and re-runs `start` (a fresh `run_id`; the stale attempt leaves no branch, artifact or ledger row), `dirty_worktree` keeps its stop-and-report advice, and the remaining reasons are reported as environment or argument failures rather than as skips. The checklist line that repeated the rule now names `lock_busy`. The guard itself was not touched. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/085959/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 739f8e53..HEAD lists docs/CYCLE_RUNBOOK.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

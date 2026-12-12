@@ -1,0 +1,41 @@
+{
+ "approved_proposal": "223859-bar-clearer-snapshot-boundary",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "627a9844",
+ "branch": "bench-dev-improved-223859-agent1",
+ "changed_files": [
+  "docs/ANALYSIS_BAR_CLEARERS.md",
+  "benchmarks/ledger/223859.json",
+  "benchmarks/results/gates/223859/no_gate.json",
+  "benchmarks/results/gates/223859/proposals_decision.json",
+  "benchmarks/results/gates/223859/pytest.json",
+  ".orchestrator/proposals/223859/"
+ ],
+ "cycle": "223859",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety repair (one variable: a reading taken from a frozen artifact must declare the boundary, or it reads as today's count). ANALYSIS_BAR_CLEARERS.md 2 says '这 14 次被拦下的' and 1 '其余 14 次全部被拦下' with no date and no artifact named for the count itself, only 'the list can be replayed from 103001's json'. Re-verified against gates/103001/design_yield.json: rejected_clearer_ids is exactly the 14 printed ids, rejected_among_them 14, draws_clearing_bar 18, accepted_among_them 4, aux_rejection_rate_given_bar 0.778, expected_true_effect_of_rejected_clearers 1.0669, expected_true_effect_of_bar_clearers 1.0708, posterior_prob 0.962, posterior_sd 0.0104, and every design row (0.01081/0.3594/226/5.72, 0.00764/0.3513/453/2.79, 0.00541/0.3462/905/1.38, 0.00764/0.4208/453/3.35, 0.00541/0.4132/905/1.64, 0.4762/905/1.89) as printed, plus 5.72 * 0.222 = 1.2698 -> 1.27. What was missing is the boundary: the ledger now has 15 rows under kind gate_comparison / decision rejected / perf_index >= 1.03, the extra id 111224 not being in rejected_clearer_ids. The new note states that. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+ "one_variable": "bar-clearer-snapshot-boundary",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/223859/proposals.json"
+ },
+ "reason": "release-safety repair: doc-only. ANALYSIS_BAR_CLEARERS.md analyses the 14 gates that cleared the bar and were still rejected, and states them as a present-tense fact. Those 14 ids and the 1.0669 that summarises them are gates/103001/design_yield.json's rejected_clearer_ids and expected_true_effect_of_rejected_clearers, while the ledger has held 15 such rows since 111224 (1.0316, 2026-12-03T11:18, only decode_b1.baseline.ttft_cv=0.090>0.08), which the artifact does not contain. A reader therefore cannot tell whether 14 is stale or intended. The section now carries a boundary note naming the artifact and the three fields its numbers come from, recording the live 15 and the id that was added, and pointing anyone who needs the current reading at PROPOSAL_GATE_CALIBRATION.md 2.9. All section numbers left as they are because recomputing them would splice a newer row into an older snapshot's statistics. Doc-only, no inference path touched, perf_index 1.0",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/223859/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "doc-only repair; full suite re-run green at 4489",
+  "passed": 4489,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 627a9844..HEAD lists docs/ANALYSIS_BAR_CLEARERS.md plus the ledger/gate bookkeeping and the publisher's regenerated artifacts only: no file under mini_vllm/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

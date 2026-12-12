@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "194340",
+    "id": "min-tokens-window-abandoned-by-length",
+    "note": "文档记录：min_tokens 只屏蔽检测不保证长度——有效上限 min(max_tokens, max_model_len-prompt) < min_tokens 时 finalize 地板降回 0，停止串照样被剪且 reason 从 length 翻成 stop（0 字符 + stop vs 19 字符 + length，同一次取样）；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

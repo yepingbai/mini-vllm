@@ -1,0 +1,42 @@
+{
+ "approved_proposal": "none -- no lane survived measurement inside the timebox",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "7c60529e",
+ "branch": "bench-dev-improved-164622-agent1",
+ "changed_files": [
+  "benchmarks/ledger/164622.json",
+  "benchmarks/results/gates/164622/no_gate.json",
+  "benchmarks/results/gates/164622/proposals_decision.json",
+  "benchmarks/results/gates/164622/pytest.json",
+  ".orchestrator/proposals/164622/"
+ ],
+ "cycle": "164622",
+ "decision": "rejected",
+ "failure_reasons": [
+  "construction_timeout"
+ ],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "Timeout cycle: measurements only, no construction commit. The ledger stays at 737 rows, check_evidence stays at 0 errors / 385 warnings, and the source tree under vllm/, kernels/, scripts/ and tests/ is untouched -- the suite still collects 4489 tests and the last full run on this same source tree passed 4489. Four lanes were refused: base_sha (0/619 missing), duplicate JSON keys (1/5525, gitignored scratch), path-shaped gate-artifact strings (4/1700, all prose or /tmp transients), test_suite.artifact (0/734 missing). Two more were dropped unbuilt when the box ran out: a doc arm-id closure arm (A278 already owns the invariant). A52 reads the row's 'timeout' against this artifact's 'rejected' and keeps it advisory: the gate schema has no timeout verdict, and the row is immutable.",
+ "one_variable": "none built: every measured lane was already bound, too small, or transient",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 0,
+  "filed": 8,
+  "record": ".orchestrator/proposals/164622/proposals.json"
+ },
+ "reason": "construction timeout: no proposal was approved and no code was written. Six candidate pointer-resolution lanes were measured inside the box and every one died on the measurement -- gate base_sha resolvability (619 shas, 0 missing), duplicate keys inside one JSON object (5525 files, 1 hit, and it is in gitignored .orchestrator scratch), path-shaped strings in gate artifacts (1700 refs, 4 hits that are prose or /tmp transients), test_suite.artifact resolvability (734 values, 0 missing). perf_index is pinned to 1.0 because no timed path moved",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/164622/pytest.json",
+  "baseline": 4489,
+  "delta": 0,
+  "failed": 0,
+  "note": "no code change: the artifact-reading suites were re-run on this tree and the full suite's 4489 stands from the previous cycle's verified run on identical sources",
+  "passed": true,
+  "raw": "4489 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat 7c60529e..HEAD lists the ledger row and the gate/proposal bookkeeping only: no file under vllm/ or kernels/ is modified, no script and no test changes and no golden case, threshold or 评测口径 is touched",
+ "timed_path_untouched": true
+}

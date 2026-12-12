@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "234625",
+  "created_at": "2026-12-02T23:50:12+0800",
+  "branch": "bench-dev-improved-234625-agent1",
+  "proposal_id": "",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:none",
+  "tl_signoff": "REJECTED:all (no proposal cleared the bar)",
+  "decision": "inconclusive",
+  "reason": "no construction: all eight lanes returned either an abstention with a sub-noise ceiling or a re-derivation of an already-rejected archived fix (ledger 114408); round closed on evidence, no code changed, no gate run",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/234625/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": false,
+    "exact": null,
+    "total": 12,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

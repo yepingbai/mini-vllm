@@ -1,0 +1,48 @@
+{
+ "approved_proposal": "the heat table's decision row is bound to the decisions it colours and to the page's own chips",
+ "b8_basis": "not re-measured. 82.38 is the decode_b8 candidate primary_tok_s of row 130001, the newest row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 82.38,
+ "base_sha": "e591052",
+ "branch": "bench-dev-improved-223109-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_index_heat_decisions.py",
+  "benchmarks/results/gates/223109/proposals_decision.json",
+  "benchmarks/results/gates/223109/pytest.json",
+  "benchmarks/results/gates/223109/no_gate.json",
+  ".orchestrator/proposals/223109/",
+  "benchmarks/ledger/223109.json"
+ ],
+ "cycle": "223109",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "notes": "Not a perf round: whether the heat table's decision row still describes the ledger. A28 binds the axis and A32 every ratio cell; the trailing dot row was left unbound on the argument that its claim is a colour and a label rather than a number. But reading a decision off that row is exactly how the table is used, and the row is fully mechanical: one dot per shown cycle, --c from the decision's palette entry, title from the decision's label. A37 requires one dot per axis column over the same newest-40 window, binds each title to the label the ledger's decision implies, and binds each colour to the colour the page's own timeline chip uses for the same run_id -- so a re-decided row, a decision that fell back to neutral grey, and a window that no longer lines up with the axis are all findings instead of rendering. Honest boundary: the palette is not re-derived; the dot and the chip must agree with each other, so a colour changed in both places together still passes, which is a rendering decision rather than a measurement. Measured after publish, on 430 rows: 1 page, 40 dots, 82 values compared (label + chip colour), 82 matched, 0 findings, 0 unreadable. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept.",
+ "one_variable": "whether the heat table's decision row is re-derived from the ledger on every render, or trusted as a colour band the reader reads a decision from -- seven tests, no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "223109-heat-decisions",
+  "approved_round": "release-safety",
+  "filed": [
+   "223109-heat-decisions"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/223109/proposals_decision.json"
+ },
+ "reason": "a dot asserts which decision a cycle ended in; a stale label or a colour that no longer matches the page's own chip was invisible to every arm, and the row still renders as a decision band. A37 re-derives both. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/223109/pytest.json",
+  "baseline": 1582,
+  "delta": 7,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-223109-agent1 with the heat-decision arm in place (1589 = 1582 baseline + 7 new tests).",
+  "passed": 1589,
+  "raw": "1589 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/223109/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

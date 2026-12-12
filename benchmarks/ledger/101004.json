@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "run_id": "101004",
+  "created_at": "2026-11-30T10:13:17+0800",
+  "branch": "bench-dev-improved-101004-agent1",
+  "proposal_id": "memory-capacity-101004",
+  "agent": "memory-capacity",
+  "tl_approval": "",
+  "tl_signoff": "REJECTED:memory-capacity-101004",
+  "decision": "rejected",
+  "reason": "no approved proposal: 7/8 lanes abstained with code evidence; the sole proposal (per-seq zero-copy KV views for b>1 decode) was rejected before construction because it reverts v001/P-0001 batched decode attention (decode_b8 29.69->38.21 tok/s, ratio 1.287) and its 264MB/step copy premise was already falsified by the 094009 A/B (112.6-121.9ms, all inside the 3.3% A/A drift).",
+  "notes": "pytest on untouched base 0e74023: 242 passed, 1 warning in 3.70s. No gate burned (0 rounds). Key new facts this cycle: (a) gemm-linear decomposition of the 94.3ms b1 step: LM head 15.85ms at P=4 (already the measured optimum), gate_up 12.4, down 6.75, o_proj 3.72, qkv ~8.4, attention/ln/rest ~47; (b) verification flagged an unreconciled budget inconsistency - 'prefill non-GEMM 107.7ms' vs 'SDPA 5.78ms/layer x28 = 162ms' cannot both hold, and the prefill non-GEMM pool is 7.9% of that case, not 23%, so deleting 100% of attention would only reach perf_index 1.0280 < 1.03; (c) runtime-threads confirmed inference_mode is already applied (model_runner.py:318,356) and the harness owns thread/env settings. Branch retained at base, nothing merged, main untouched (882232a).",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": {},
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no_gate: sole proposal memory-capacity-101004 rejected by TL before construction"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

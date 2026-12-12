@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "223802",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-223802-agent1",
+  "base_sha": "95b2b81824743e14e7769ccdb007a79022a9a188",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:multi-stop-string-holdback-and-first-stop",
+  "tl_signoff": "SIGNED:223802",
+  "tl_approved": true,
+  "tl_proposal_id": "multi-stop-string-holdback-and-first-stop",
+  "approved_proposal": "multi-stop-string-holdback-and-first-stop",
+  "one_variable": "文档记录：多条 stop 字符串——holdback 取最长（短标记流式延后 31 字符、解冻一跳 +31）、first_stop 取最早位置、min_tokens 窗内匹配被跳过而窗外合法匹配被采用",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/223802/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/223802/no_gate.json",
+    "benchmarks/results/gates/223802/proposals.json",
+    "benchmarks/results/gates/223802/proposals_decision.json",
+    "benchmarks/results/gates/223802/timed_path_proof.json",
+    "benchmarks/results/gates/223802/pytest.json",
+    "benchmarks/ledger/223802.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/223802/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1028.38s (0:17:08)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.236",
+  "runbook_heading": "多条 stop 字符串：holdback 取最长（32 字符长标记让 3 字符标记的流式输出延后 31 字符、解冻一跳 +31），first_stop 取最早位置而非最长匹配，min_tokens 只挡字符串不挡 stop id",
+  "probe_dir": "/data/home/lucasbai/dsh_output/223802/multistop",
+  "note": "release-safety record: no perf lane is open; runbook §7.236 added（多条 stop 字符串的 holdback/first_stop/min_tokens）。机制：_holdback = max(len(s) for s in stop) - 1（detokenizer.py:60）只影响 update 的 _safe_prefix；_first_stop 对每条 find 后取 min（:126-128），是位置最早而不是最长匹配；_floor 从 decode(前 min_tokens 个 token) 开始搜（:71-114），窗内匹配不遮蔽窗外合法匹配；finalize 的 stop-id 裁剪按 reason 门控、stop-string 裁剪不门控（:237-274）。（1）12 内容 token + ###：只有 ###（holdback 2）首个非空 delta 在第 1 个 token、已发长度 4/5/9/17/20/26/29/34/35/39/47/50/52、解冻一跳 +2；加上 32 字符长标记（holdback 31）首个非空 delta 第 8 个 token、0/0/0/0/0/0/0/5/6/10/18/21/52、解冻一跳 +31；最终文本逐字相同（52 字符、fbs True）。（2）### 是第 9 个 token（位置 36），长标记第 23 个 token 结束（位置 64）：min_tokens 0/8 → 裁 36；9/10/12 → 跳过 ###、改裁长标记（64，含 ### 文本）。（3）['of Italy'@20,'Italy'@23]→20；['Italy is'@23,'is Rome'@29]→23；['###'@36,'#####'@36]→36（holdback 4）；['###'@36,长标记@55]→36。（4）stop_token_ids=[14374] + 永不出现的长 stop：reason=stop → 52 字符、fbs False（id 裁剪生效、holdback 不挡 finalize）；加上 ### 字符串后 reason=length/abort 也裁到 52、fbs True；只有长字符串时 length/abort 保留 55、fbs False。（5）length 收尾：半截长标记前缀（3 个 token、' [END OF'）整段照发（44/44、fbs False）；完整长标记裁到 36/68；### 裁到 36/39。（6）19 字符内容 < holdback 31：所有 delta 为空，finalize 补齐 19 字符（stop/length 相同、text_matches_decoded True）。探针落 /data/home/lucasbai/dsh_output/223802/multistop/{multistop_probe.py,multistop_probe.json}；纯 detokenizer 层（真实 Qwen3 tokenizer、无引擎/无模型 forward），本节不产生性能数字。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1028.38s (0:17:08), EXIT=0。"
+}

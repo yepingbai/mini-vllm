@@ -1,0 +1,7 @@
+{
+  "passed": 557,
+  "raw": "557 passed, 1 warning in 17.77s",
+  "baseline": 555,
+  "note": "555 before this cycle + 2 new tests in tests/test_generate_sampling_params_length.py",
+  "flake_seen": "tests/test_async_engine.py::test_duplicate_live_request_id_is_refused_and_survivor_completes failed once during doc-lane verification, passed 17/17 in isolation and on the full rerun"
+}

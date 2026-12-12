@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "045141",
+  "id": "provenance-argv-ten-commands",
+  "note": "record the ten argv shapes and the fact that no arm binds the out item"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "db3257a9",
+ "branch": "bench-dev-improved-045141-agent1",
+ "cycle": "045141",
+ "decision": "rejected",
+ "filed": [
+  "provenance-argv-ten-commands",
+  "provenance-argv-ten-commands-w2",
+  "provenance-argv-ten-commands-w3",
+  "provenance-argv-ten-commands-w4",
+  "provenance-argv-ten-commands-w5",
+  "provenance-argv-ten-commands-w6",
+  "provenance-argv-ten-commands-w7",
+  "provenance-argv-ten-commands-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/045141/proposals.json",
+ "run_id": "045141"
+}

@@ -1,0 +1,114 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "023757",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-023757-agent1",
+ "base_sha": "e253333c38c1f9cea119a9ded79018f7bf423ff3",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一变量是新增`tests/test_linear_panel_plan_cache.py`：`linear.py:91` 的键靠 `:94` 里那个从不被读的 `entry[0]` 钉住 storage，这条不变量无注释、无测试，且缓存分支在测试里是死代码（15 个 `_linear(...)` 测试调用点，0 个传 cache）。同 storage 的窄视图会命中旧宽度（(1,4096) 而正确值 (1,1024)），今天无任何代码拦得住；该情形钉成 `xfail(strict=True)`。纯测试文件，`mini_vllm/**` 零改动，没有构建任何可测吞吐变量。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:023757-lane3-linear-cache-pin",
+ "tl_signoff": "SIGNED:023757",
+ "tl_approved": true,
+ "tl_proposal_id": "023757-lane3-linear-cache-pin",
+ "approved_proposal": {
+  "id": "023757-lane3-linear-cache-pin",
+  "lane": "lane3",
+  "title": "Whether the `_linear` decode panel-plan cache has an executable contract test. Nothing in production changes: no edit to mini_vllm/**, no key change, no eviction added, no perf claim.",
+  "verdict": "FILE as a test-only guardrail (test_plan above, 4 pass + 1 strict xfail). Do NOT schedule a gate run, do NOT touch mini_vllm/**. Honest framing to carry into the record: the strong-reference invariant is real, is the only thing making the `(data_ptr, bias is None)` key correct, is never read (`entry[0]` is write-only at :94), and is untested (0/15 test call sites pass a cache). If the team prefers one change to the production file, the strictly better fix than pinning is a 2-line key tightening — `key = (weight.data_ptr(), weight.shape, bias is None)` — which makes the invariant non-load-bearing at the cost of one small tuple compare per step; I recommend NOT bundling that with the pin test (it would make the pin vacuous and re-open the gate question), and I recommend against any reference-counting/weakref cleanup, which would actively break the key."
+ },
+ "one_variable": "只新增 `tests/test_linear_panel_plan_cache.py`：5 条通过的不变量 + 1 条 `xfail(strict=True)`，钉住 `linear.py:91` 的 `(weight.data_ptr(), bias is None)` 键、`:94` 存 `(weight, plan)` 里`entry[0]` 的 strong-ref 承重作用（写而不读），以及同 storage 窄视图命中旧宽度这个今天仍然活着的静默错宽。`mini_vllm/**` 一个字节不改。",
+ "change_scope": [
+  "tests/test_linear_panel_plan_cache.py"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/023757.json",
+  "benchmarks/results/gates/023757/no_gate.json",
+  "benchmarks/results/gates/023757/proposals.json",
+  "benchmarks/results/gates/023757/proposals_decision.json",
+  "benchmarks/results/gates/023757/pytest.json",
+  "benchmarks/results/gates/023757/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "tests/test_linear_panel_plan_cache.py"
+ ],
+ "proposals": {
+  "filed": 7,
+  "filed_lanes": [
+   "lane1",
+   "lane2",
+   "lane3",
+   "lane4",
+   "lane5",
+   "lane6",
+   "lane7",
+   "lane8"
+  ],
+  "not_filed": [],
+  "lane_count": 8,
+  "approved": "023757-lane3-linear-cache-pin",
+  "record": "benchmarks/results/gates/023757/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：没有构建性能变量，且改动只有一个测试文件，推理路径一个字符都没变。"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/023757/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/023757.json",
+  "benchmarks/results/gates/023757/no_gate.json",
+  "benchmarks/results/gates/023757/proposals.json",
+  "benchmarks/results/gates/023757/proposals_decision.json",
+  "benchmarks/results/gates/023757/pytest.json",
+  "benchmarks/results/gates/023757/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "tests/test_linear_panel_plan_cache.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/023757/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "0b813a07583603f0fd17263103bea2a232059164",
+  "passed": 4674,
+  "failed": 0,
+  "duration_s": 1117.74,
+  "artifact": "benchmarks/results/gates/023757/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.334",
+ "runbook_heading": "cycle 023757 — 面板计划缓存的键是对的，但让它对的那条不变量从未被读过（测试轮）",
+ "probe_dir": "/data/home/lucasbai/dsh_output/023757",
+ "notes": [
+  "8 个车道全部落盘，批准恰好 1 条（lane3）；lane4（A110 子集修复）的 proposal.json mtime 是 02:49:15，晚于裁决 02:45:48 与 B1 02:46:44，所以记 late_filed、当轮不批准也不施工（一轮一个变量，施工已开始）。",
+  "裁决时钟 02:45:48；最后一份提案 mtime 02:49:15，B1 提交于 02:46:44——7/7 既早于裁决、也早于 B1。",
+  "RED 用 `--runxfail` 打开 xfail 实测（`assert torch.Size([1, 4096]) == (1, 1024)`，差 3 072 列）；GREEN 5 passed / 1 xfailed；同族 27 passed / 1 xfailed。",
+  "全量套件 4674 passed, 1 xfailed, 1 warning in 1117.74s (0:18:37)（干净 B1 树，FULL_SUITE_EXIT=0）。",
+  "timed_path_untouched 写 True 的许可来自「改动只有一个测试文件，没有构建任何性能变量」+「`mini_vllm/**` 零改动」，不是「反正不会变快」。"
+ ],
+ "created_at": "2026-12-12T03:05:49+0800"
+}

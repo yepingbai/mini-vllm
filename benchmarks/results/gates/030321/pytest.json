@@ -1,0 +1,33 @@
+{
+ "schema_version": 1,
+ "cycle": "030321",
+ "passed": 4814,
+ "failed": 0,
+ "skipped": 0,
+ "xfailed": 1,
+ "errors": 0,
+ "raw": "4814 passed, 1 xfailed, 1 warning in 1157.20s (0:19:17)",
+ "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider > /data/home/lucasbai/dsh_output/030321/full_suite_clean.log 2>&1; echo FULL_SUITE_EXIT=$? >> 同一份日志",
+ "head": "9f55ccc7",
+ "run_head": "9f55ccc7",
+ "note": "实测：`4814 passed, 1 xfailed, 1 warning in 1157.20s (0:19:17)`，`FULL_SUITE_EXIT=0`。这是本轮的**第二遍**：第一遍（03:20 起，920.39 s）是 `8 failed, 4806 passed, 1 xfailed`、`FULL_SUITE_EXIT=1`，8 条失败全部因为我把 `benchmarks/results/gates/030321/` 写在了跑套件之前，断言里明写 `'cycle': '030321', ... 'check': 'A6-changed-file-missing'`——即「gates 目录已存在、账本行还没有」的 3 条 ERROR 被 `test_check_evidence*` 的 real-archive 用例抓到（`tests/conftest.py` 的 autouse fixture 只把 `prelease_publish.GATES` 指走，没覆盖 `check_evidence` 的默认发现路径）。把 gates 目录整体移到 `dsh_output/030321/gates_staged/030321`、`git status --porcelain` 为空、`HEAD=9f55ccc7` 之后重跑，得到上面这行。`4814 = 4806（第一遍绿的那批）+ 8`（被档案状态污染的那 8 条），`xfailed` 仍是 1；两遍跑的都是同一个提交 `9f55ccc7`，被测代码没变，变的只是档案状态。第一遍日志保留为 `dsh_output/030321/full_suite.log`，第二遍为 `dsh_output/030321/full_suite_clean.log`，两遍都在。",
+ "flake": {
+  "runs_this_cycle": 2,
+  "result": "run 1 red by archive state (gates/030321 present, ledger row absent: 8 real-archive tests failed with A6-changed-file-missing for 030321); run 2 green after moving the gate dir out of the tree; no test node was flaky in the sense of failing then passing with the tree unchanged"
+ },
+ "doc_reading_tests": null,
+ "doc_reading_tests_note": "这一栏沿用前几轮的写法留 null：没有 arm 读它、`scripts/` 里也没有写它的地方。本轮只往 `docs/CYCLE_RUNBOOK.md` 追加一节 §7.363，没有改任何被文档读取测试钉住的契约。",
+ "created_at": "2026-12-13T03:53:00+0800",
+ "published": {
+  "final_head": "9f55ccc7a0489cb56de45ea586999361720e3540",
+  "final_tree": "d953c15f2c071a1d1fa8d09a9a070c45d1ca207a",
+  "refs_containing": [
+   "refs/heads/bench-dev-improved-015712-agent1",
+   "refs/heads/bench-dev-improved-030321-agent1",
+   "refs/heads/prerelease",
+   "refs/remotes/origin/bench-dev-improved-015712-agent1",
+   "refs/remotes/origin/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
+}

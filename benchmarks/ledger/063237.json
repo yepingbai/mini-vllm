@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "063237",
+  "created_at": "2026-12-01T06:45:39+0800",
+  "branch": "prerelease",
+  "proposal_id": "prefill-sched-063237",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:prefill-sched-063237",
+  "tl_signoff": ".orchestrator/tl/063237.json",
+  "decision": "rejected",
+  "reason": "One lock variable: heartbeat must prove ownership before it refreshes the TTL. Re-proved on 40a42db: a dead owner's lock at age 3600 s (> the 1800 s TTL) is taken over normally by `start`, but one bare `heartbeat` (rc 0) returns it to age 0.0 and `start` then reports lock_busy against run_id dead-000001 forever -- the dead owner never releases and the TTL can no longer expire the directory. Patched, the bare call exits 2 at parse time, the lock stays at age 3600 and `start` acquires; owner heartbeat still rc 0, foreign id rc 1, no lock rc 1, all without touching LOCK/OWNER. Suite 760 -> 766, negative control 4 failed / 2 passed against the base script. No timing was measured, so perf_index is 1.0 and the B8 level is carried at the accepted v008 value.",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/063237/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

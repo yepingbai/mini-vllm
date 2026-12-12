@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "165452",
+  "id": "preempt-self-vs-tail",
+  "note": "文档记录：抢占两分支（running 空→抢自己、非空→抢队尾），2 请求与 3 请求两种形状各测；被抢者差一块停到赢家收尾并全量重预填；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

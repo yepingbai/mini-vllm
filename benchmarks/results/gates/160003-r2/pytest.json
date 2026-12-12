@@ -1,0 +1,18 @@
+{
+  "passed": 1112,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1107,
+  "summary": "1112 passed, 1 warning in 41.56s",
+  "raw": "1112 passed, 1 warning in 41.56s",
+  "command": "python3 -m pytest -x -q",
+  "new_tests": [
+    "tests/test_sequence_token_ids.py::test_sequence_rejects_a_fractional_token_id",
+    "tests/test_sequence_token_ids.py::test_sequence_rejects_a_nan_token_id",
+    "tests/test_sequence_token_ids.py::test_integral_ids_still_build",
+    "tests/test_sequence_token_ids.py::test_the_engine_refuses_a_fractional_prompt",
+    "tests/test_sequence_token_ids.py::test_one_nan_prompt_does_not_wedge_the_engine"
+  ],
+  "note": "full suite on the patched prerelease tree (da7c02e): 1112 passed, 0 failed, which is the base commit's 1107 plus the five new cases in tests/test_sequence_token_ids.py. Four of those five are the red ones: against the unpatched mini_vllm/engine/sequence.py the file is 4 failed / 1 passed, the failures being the two unit refusals, the engine refusal, and the no-wedge case (which fails with the RuntimeError from model_runner.py:455 instead of the expected ValueError). The fifth (integral ids, including numpy int64) passes on the base tree too, which is what stops the fix from being 'refuse every prompt'."
+}

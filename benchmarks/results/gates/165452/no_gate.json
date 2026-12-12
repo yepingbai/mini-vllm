@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "165452",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-165452-agent1",
+  "base_sha": "548eb0efc1207acbb1d449949b89f215584a12f1",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:preempt-self-vs-tail",
+  "tl_signoff": "SIGNED:165452",
+  "tl_approved": true,
+  "tl_proposal_id": "preempt-self-vs-tail",
+  "approved_proposal": "preempt-self-vs-tail",
+  "one_variable": "文档记录：抢占两分支——running 空时抢自己、非空时抢队尾；bs=1 池 33 下第 5 步首次触发「抢自己」，被抢者因差一块停到赢家收尾，35 步 vs 20 步；3 请求形状两支各出现一次，52 步、preemptions=2",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/152915/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/165452/no_gate.json",
+    "benchmarks/results/gates/165452/proposals.json",
+    "benchmarks/results/gates/165452/proposals_decision.json",
+    "benchmarks/results/gates/165452/pytest.json",
+    "benchmarks/results/gates/165452/timed_path_proof.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/165452/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.223",
+  "runbook_heading": "抢占循环的两条分支（抢自己 vs 抢队尾）",
+  "probe_dir": "/data/home/lucasbai/dsh_output/165452/preempt",
+  "note": "release-safety record: no perf lane is open; runbook §7.223 added（抢占两分支：bs=1、池 33、ml=32、2 条 12 token prompt，空闲 9→1 按 2/步；第 5 步 r1 拿最后一块后 r2 弹出时 running 为空 → else preempt(seq) 抢自己（此前多轮探针从未触到的一支），被抢者回 waiting 队首、块表清空，需 16 块而空闲剩 15 → 停到赢家收尾，第 20 步整段重预填 17 token；35 步 vs 无压力 20 步、preemptions=1；3 请求形状第 18 步抢自己、第 23 步 preempt(running.pop()) 抢队尾（r6 刚跑 3 步被抢），52 步、preemptions=2）。探针落 /data/home/lucasbai/dsh_output/165452/preempt/{thrash_probe,thrash2_probe}.json。 全量套件 4490 passed, 1 warning, 1031.25 s, EXIT=0，起跑时树中已有 §7.223 终稿与 proposals/decision/timed_path_proof 三件产物。"
+}

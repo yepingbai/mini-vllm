@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "011005-r2",
+  "id": "proposal-chain-lives-outside-git",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/011005-r2/no_gate.json",
+ "base_sha": "f52ba394",
+ "branch": "bench-dev-improved-011005-r2-agent1",
+ "cycle": "011005-r2",
+ "decision": "rejected",
+ "filed": [
+  "proposal-chain-lives-outside-git",
+  "proposal-chain-lives-outside-git-w2",
+  "proposal-chain-lives-outside-git-w3",
+  "proposal-chain-lives-outside-git-w4",
+  "proposal-chain-lives-outside-git-w5",
+  "proposal-chain-lives-outside-git-w6",
+  "proposal-chain-lives-outside-git-w7",
+  "proposal-chain-lives-outside-git-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/011005-r2/proposals.json",
+ "run_id": "011005-r2"
+}

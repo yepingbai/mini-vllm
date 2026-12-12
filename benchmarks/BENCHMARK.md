@@ -308,3 +308,16 @@ harness 只依赖 torch / transformers / 本项目，**不引入 matplotlib / ps
 2. **bf16 要先探测再决定测不测**。本机 bf16 GEMM 只有 fp32 的 0.04%（无原生 BF16
    指令，torch 走模拟），此时跑 bf16 场景只会得到误导性数字，S5 自动跳过并在报告里告警。
 
+
+## 性能历史看板
+
+单轮门禁回答"这一轮值不值"，但不能回答"这条线整体长什么样"。历史视图统一在这里：
+
+| 入口 | 内容 |
+| --- | --- |
+| `benchmarks/results/dashboard/index.html` | 全部周期的 perf_index 曲线、分项曲线、比值热力、版本卡、明细表（单文件，`file://` 可开） |
+| `benchmarks/results/versions/vNNN/` | 每个合入版本的冻结产物（manifest / ledger / metrics.csv / trend / 看板快照 / README） |
+| `benchmarks/PERF_TREND.md` + `figs/*.svg` | 给 `RESULTS.md` 内嵌的轻量趋势图 |
+
+一条命令刷新全部产物：`python scripts/prelease_publish.py --run-id <id>`。
+口径、目录结构与改动方法见 `benchmarks/DASHBOARD.md`。

@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "171001-r2",
+  "created_at": "2026-12-04T17:13:32+0800",
+  "branch": "bench-dev-improved-171001-r2-agent1",
+  "proposal_id": "171001-versions-index",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:171001-versions-index",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "no measured perf variable: release-safety arm only -- the versions catalogue is checked against the vNNN manifests it lists (11 bundles, 195 identities, 0 drift); no engine, gate, threshold or golden case changed, run_gate never started",
+  "notes": "post-publish measurement: check_evidence.py over the 489-row archive -> 0 ERROR, 352 WARN (unchanged; the new row is clean and A87 reports 0/195 drift); gate_registry.py --check 489 entries, 23 void green squares, up to date; suite 1927 -> 1938 with 11 new tests; no version allocated, prerelease gains one release-safety commit",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/171001-r2/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

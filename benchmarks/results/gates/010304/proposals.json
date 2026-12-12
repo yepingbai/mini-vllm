@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "cycle": "010304",
+  "filed_lanes": [
+    {
+      "lane": "lane1",
+      "id": "lane1-010304-contract-usability",
+      "filed_at": "/data/home/lucasbai/dsh_output/010304/lane1/proposal.json",
+      "filed_clock": "01:07:47",
+      "single_variable": "In `_freeze_preconditions`, the predicate applied to the two writer-literal contract keys (`CONTRACT_LITERAL_KEYS = ('dtype', 'device')`) changes from presence (`is None`) to usability (`isinstance(value, str) and value.strip()`). `model`/`threads` keep the presence-only rule, and the reader A20 is not touched.",
+      "effort_minutes": 30,
+      "gate_required": false,
+      "verdict": "approve",
+      "verdict_reason": "The one clause the previous round deliberately left open. `_freeze_preconditions` refuses a contract whose keys are absent (`scripts/version_snapshot.py:603-610`, presence-only since 232842), but `dtype: \"\"` passes: measured on a pristine `git archive HEAD` tree, `--backfill` exits 0 and writes `v001/manifest.json` with `contract = {..., \"dtype\": \"\", ...}`, and feeding that bundle to A20 yields counts [1,1,1,0,0] with no finding -- the immutable bundle is invisible to the reader too (measured). With the clause the same input exits 1 from the write-free pre-pass, names `dtype=''`, and creates neither a `vNNN` nor a `.tmp-*` directory. It refuses nothing the archive can actually produce: `--backfill` over the real `benchmarks/ledger` still creates 11/11 bundles with contracts byte-identical to the pristine run (measured, 0 new refusals). Cost is one predicate in one file plus one test file, no engine, no timed path, no reader change. Its honest limit is stated by the worker and kept: only `dtype`/`device` are judged by value (they are this writer's own literals at `:351`), `model`/`threads` stay presence-only because a value rule there would audit a fallback for the seven legacy rows; and 2 of the 7 new tests are pass-to-pass guards, so the RED is 5 failed / 2 passed, not 7 failed."
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-010304-lock-busy-lease-ttl",
+      "filed_at": "/data/home/lucasbai/dsh_output/010304/lane2/proposal.json",
+      "filed_clock": "01:06:55",
+      "single_variable": "The presence and values of exactly three new keys -- lock_ttl_min, lease_source, lease_remaining_s -- in cmd_start's lock_busy refusal dict, with the lease-selection/staleness test factored into one helper (_lease/_lock_is_live) shared by acquire() and that payload so the two cannot disagree.",
+      "effort_minutes": 30,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Measured clean (8 failed / 1 passed at HEAD, 9 passed patched, holder payload `lease_ttl_min 12 / lease_source holder / lease_remaining_s 599.9` quoted from a real CLI run) and it is the same shape as the 232842 arm that landed in the lock, but it is operator convenience on a refusal message: nothing false is frozen and no invariant becomes enforceable. It also carries a TOCTOU the worker names itself (`acquire()` and the payload each read the age). Queue position 2: the payload is worth adding the next time a round is already touching `cycle_guard.py`."
+    },
+    {
+      "lane": "lane3",
+      "id": "lane3-010304-linear-anchor-repoint",
+      "filed_at": "/data/home/lucasbai/dsh_output/010304/lane3/proposal.json",
+      "filed_clock": "01:09:51",
+      "single_variable": "The two anchor numbers on line 28 of docs/ANALYSIS_STEP_PROFILE_2026.md, and nothing else: `mini_vllm/layers/linear.py:81,93` becomes `mini_vllm/layers/linear.py:99` 与 `linear.py:116`. Same sentence, same claim, same file, same line count (80 lines in, 80 lines out), no other doc line and no code byte touched.",
+      "effort_minutes": 25,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "The measurement is better than the proposal: 55 anchors examined, 36 wrong (the queue said 7), and the root cause is structural -- `05bb829f` inserted 16 lines, so the shift is +18 above ~L140 and +26 below it, i.e. no uniform offset can repair them. But 33 of the 36 sit in the append-only `docs/CYCLE_RUNBOOK.md` and 1 in the self-governing `docs/SCHEDULED_CYCLE_PROMPT.md:137`, so the only in-place repair covers the 2 anchors in `docs/ANALYSIS_STEP_PROFILE_2026.md`; the proposal's own vehicle for the rest is a NEW runbook section, which is a second variable. Deferred until the anchor-debt vehicle is its own round; the old->new table it produced is the artifact to carry."
+    },
+    {
+      "lane": "lane4",
+      "id": "lane4-010304-kvcache-sentinel-encoding",
+      "filed_at": "/data/home/lucasbai/dsh_output/010304/lane4/proposal.json",
+      "filed_clock": "01:09:45",
+      "single_variable": "The set of num_kvcache_blocks values that mean 'size the pool from available memory' lives in exactly one place (config.AUTO_KVCACHE_BLOCKS + config.wants_auto_kvcache) and ModelRunner.allocate_kv_cache dispatches on that predicate instead of its own `<= 0` test; the three contradicting prose loci are replaced by citations of it, and a negative value outside the set is refused at the allocator boundary instead of being read as 'auto'.",
+      "effort_minutes": 35,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Deferred, and its RED is refused as stated: at HEAD `Config(model=..., num_kvcache_blocks=-5)` raises `ValueError: num_kvcache_blocks must be -1 or >= 0, got -5` (`mini_vllm/config.py:93-100`, verified by this TL), so the claimed 'v=-5 -> 1000 silent auto' cannot be produced through construction; if it was produced by mutating the field after `__post_init__`, that is not an input path. Its 'refuse a negative non-sentinel' clause also already exists at `:93`. What is left is real but smaller: `config.py:94-95` says 0 means 'size the pool exactly from max_model_len' while `mini_vllm/engine/model_runner.py:233` treats `<= 0` as the auto branch, so the comment names a semantics the engine does not implement, and the sentinel predicate is restated in two places. Re-file as a comment/predicate-consistency round (no `wants_auto_kvcache` refactor, no new alias tuple) and it is cheap."
+    },
+    {
+      "lane": "lane5",
+      "id": "lane5-010304-kv-scatter-tripwire",
+      "filed_at": "/data/home/lucasbai/dsh_output/010304/lane5/proposal.json",
+      "filed_clock": "01:08:46",
+      "single_variable": "The provenance/form of the KV-store cost figure: replace the retracted prefill-shaped '5.33 ms per decode step' with a re-runnable B8-decode probe (scripts/perf_kv_scatter.py) that times exactly mini_vllm.layers.attention.store_kvcache and divides by the archived B8 step budget.",
+      "effort_minutes": 40,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "The tripwire is honest and cheap (script runs in 6.6 s, negative control exits 1, not collected by pytest), and its bound is the useful part: store+mirror 1.669 ms on a 101.574 ms B8 step gives `perf_index <= 1.00554`, and even freeing the store in B1+prefill+B8 gives 1.01252 -- 3.6x short of the 1.03 bar. But it is a new script whose numbers (0.763/1.669) are isolated-call measurements below lane8's (1.012/1.811), and the worker says itself they must not be re-quoted as canonical. Two incompatible probes of the same path in the same round is exactly how the 5.33 ms number survived; the next step is one agreed probe, not two. Deferred behind lane8's retraction appendix."
+    },
+    {
+      "lane": "lane6",
+      "id": "lane6-010304-sampler-column-invariants",
+      "filed_at": "/data/home/lucasbai/dsh_output/010304/lane6/proposal.json",
+      "filed_clock": "01:19:44",
+      "single_variable": "Add tests/test_sampler_columns.py pinning prepare_sample's top_ks/top_ps column construction (shape/order, greedy sentinel swap, dtype, passthrough). No production code is touched.",
+      "effort_minutes": 35,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "The strongest coverage datum of the round: 14 independently re-counted mutations of the `top_ks`/`top_ps` column path, all 14 caught by the new 7-test file, 13 of 14 surviving the entire pre-existing sampler/runner set (45 files / 446 tests), and the one pre-existing hit only catches a dtype crash. It is also tests-only: no defect exists today, so it makes an invariant enforceable but freezes no wrong value. That is a real queue item (position 3) and cheap, but this round's one variable is a write-gate clause that prevents an immutable artifact. The `gate_required` flag is correct this time (false) -- the previous round's defect was not repeated."
+    },
+    {
+      "lane": "lane7",
+      "id": "lane7-010304-ledger-provenance-unavailable-class",
+      "filed_at": "/data/home/lucasbai/dsh_output/010304/lane7/proposal.json",
+      "filed_clock": "01:16:58",
+      "single_variable": "A315 gains a second classification of the provenance value it already reads: a stated provenance dict whose \"kind\" == \"unavailable\" is named under code A315-config-provenance-unavailable (WARN, one line per row) and counted in a sixth cfgp_counts cell, while a config-bearing row whose provenance is absent/non-dict keeps the existing A315-config-without-provenance accusation and its fifth cell; no other predicate, arm, counter, summary column, writer, or archived row changes.",
+      "effort_minutes": 40,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "Deferred on its own arithmetic plus an environment discrepancy that has to be settled first. The design works (marker rows get a non-accusing code, the four old rows keep accusing, 8 failed -> 8 passed), but every future `no_gate` row would then cost one visible WARN forever: the worker measured WARNINGS 3742 -> 3743, i.e. it turns last round's marker into a permanent per-cycle warning -- the same treadmill the marker was meant to stop, only quieter. Its baseline is also not comparable to this repo: at HEAD the TL measures `WARNINGS: 503`, not 3742, so its run was almost certainly a bare clone where the git-dependent arms all warn; before any arm change is judged, that has to be re-measured on a full checkout. The idea (a counted, non-accusing class instead of a warning) is the right direction -- re-file it as a census cell, not a WARN."
+    },
+    {
+      "lane": "lane8",
+      "id": "lane8-010304-greedy-config-fuzz",
+      "filed_at": "/data/home/lucasbai/dsh_output/010304/lane8/proposal.json",
+      "filed_clock": "01:29:02",
+      "single_variable": "Add scripts/fuzz_greedy.py (new file only; no engine, gate or test file is modified).",
+      "effort_minutes": 40,
+      "gate_required": false,
+      "verdict": "defer",
+      "verdict_reason": "It found no defect, and it says so: 288 sweep cases green at HEAD, two injected mutants (silent K/V swap, preempt keeping blocks) both already caught by pytest (9 failed / 1 failed), so the script is breadth without a caught defect. Its perf measurement is the useful negative result -- B8 ~113 ms/step, `compute_logits` 18.3 ms/step reading a 622 MB head, SDPA 161 ms: weight-bandwidth bound, consistent with `CLOSED_DOORS.md`. Do not add an uncollected fuzz script whose mutants pytest already kills; the retraction appendix (lane5's bound, one probe) is the better carrier."
+    }
+  ],
+  "filed": 8,
+  "lane_count": 8,
+  "not_filed": [],
+  "late_filed": [],
+  "filed_after_decision": [],
+  "approved": "lane1-010304-contract-usability",
+  "approved_lane": "lane1",
+  "record": "8 个只读 worker 各写 1 份 proposal.json 到 `/data/home/lucasbai/dsh_output/010304/laneN/proposal.json`，全部在裁决之前落盘（最晚 01:29:02，裁决 2026-12-13T01:30:09+08:00），裁决之后没有再写、也没有补写。本文件只转录 id / 单变量 / 工时 / 门禁需求 / 裁决，不改写提案正文。",
+  "note": "本轮最值钱的证据仍在**否定自己**这一侧，而且是三条：lane4 声称的 RED 在 HEAD 上不成立——`Config(num_kvcache_blocks=-5)` 早已抛 `ValueError`（`mini_vllm/config.py:93-100`），它真正的残留只是 `config.py:94-95` 的注释与 `model_runner.py:233` 的 `<= 0` 判据不一致；lane7 的基线 `WARNINGS: 3742` 与 HEAD 的 503 不可比（裸 clone 下 git 依赖臂的结果），而它的设计会给未来每一条 `no_gate` 行永久加一条 WARN；lane8 跑了 288 个 sweep 用例、注入两个 mutant，pytest 早已抓住两者，**没有找到缺陷**，它自己也是这么写的。lane3 把「线性层锚点」逐条落到 HEAD 行号：55 个锚点、36 个错（队列里记的是 7 个），根因是结构性的（`05bb829f` 插了 16 行，L140 以上偏 +18、以下偏 +26），不是可以原地改完的活。lane1 把上一轮 §7.359 的收尾句「presence is not usability」推成判据，本轮批准它。",
+  "proposals": [
+    {
+      "lane": "lane1",
+      "id": "lane1-010304-contract-usability",
+      "path": "/data/home/lucasbai/dsh_output/010304/lane1/proposal.json"
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-010304-lock-busy-lease-ttl",
+      "path": "/data/home/lucasbai/dsh_output/010304/lane2/proposal.json"
+    },
+    {
+      "lane": "lane3",
+      "id": "lane3-010304-linear-anchor-repoint",
+      "path": "/data/home/lucasbai/dsh_output/010304/lane3/proposal.json"
+    },
+    {
+      "lane": "lane4",
+      "id": "lane4-010304-kvcache-sentinel-encoding",
+      "path": "/data/home/lucasbai/dsh_output/010304/lane4/proposal.json"
+    },
+    {
+      "lane": "lane5",
+      "id": "lane5-010304-kv-scatter-tripwire",
+      "path": "/data/home/lucasbai/dsh_output/010304/lane5/proposal.json"
+    },
+    {
+      "lane": "lane6",
+      "id": "lane6-010304-sampler-column-invariants",
+      "path": "/data/home/lucasbai/dsh_output/010304/lane6/proposal.json"
+    },
+    {
+      "lane": "lane7",
+      "id": "lane7-010304-ledger-provenance-unavailable-class",
+      "path": "/data/home/lucasbai/dsh_output/010304/lane7/proposal.json"
+    },
+    {
+      "lane": "lane8",
+      "id": "lane8-010304-greedy-config-fuzz",
+      "path": "/data/home/lucasbai/dsh_output/010304/lane8/proposal.json"
+    }
+  ],
+  "verdicts": [
+    {
+      "lane": "lane1",
+      "id": "lane1-010304-contract-usability",
+      "verdict": "approve",
+      "reason": "The one clause the previous round deliberately left open. `_freeze_preconditions` refuses a contract whose keys are absent (`scripts/version_snapshot.py:603-610`, presence-only since 232842), but `dtype: \"\"` passes: measured on a pristine `git archive HEAD` tree, `--backfill` exits 0 and writes `v001/manifest.json` with `contract = {..., \"dtype\": \"\", ...}`, and feeding that bundle to A20 yields counts [1,1,1,0,0] with no finding -- the immutable bundle is invisible to the reader too (measured). With the clause the same input exits 1 from the write-free pre-pass, names `dtype=''`, and creates neither a `vNNN` nor a `.tmp-*` directory. It refuses nothing the archive can actually produce: `--backfill` over the real `benchmarks/ledger` still creates 11/11 bundles with contracts byte-identical to the pristine run (measured, 0 new refusals). Cost is one predicate in one file plus one test file, no engine, no timed path, no reader change. Its honest limit is stated by the worker and kept: only `dtype`/`device` are judged by value (they are this writer's own literals at `:351`), `model`/`threads` stay presence-only because a value rule there would audit a fallback for the seven legacy rows; and 2 of the 7 new tests are pass-to-pass guards, so the RED is 5 failed / 2 passed, not 7 failed."
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-010304-lock-busy-lease-ttl",
+      "verdict": "defer",
+      "reason": "Measured clean (8 failed / 1 passed at HEAD, 9 passed patched, holder payload `lease_ttl_min 12 / lease_source holder / lease_remaining_s 599.9` quoted from a real CLI run) and it is the same shape as the 232842 arm that landed in the lock, but it is operator convenience on a refusal message: nothing false is frozen and no invariant becomes enforceable. It also carries a TOCTOU the worker names itself (`acquire()` and the payload each read the age). Queue position 2: the payload is worth adding the next time a round is already touching `cycle_guard.py`."
+    },
+    {
+      "lane": "lane3",
+      "id": "lane3-010304-linear-anchor-repoint",
+      "verdict": "defer",
+      "reason": "The measurement is better than the proposal: 55 anchors examined, 36 wrong (the queue said 7), and the root cause is structural -- `05bb829f` inserted 16 lines, so the shift is +18 above ~L140 and +26 below it, i.e. no uniform offset can repair them. But 33 of the 36 sit in the append-only `docs/CYCLE_RUNBOOK.md` and 1 in the self-governing `docs/SCHEDULED_CYCLE_PROMPT.md:137`, so the only in-place repair covers the 2 anchors in `docs/ANALYSIS_STEP_PROFILE_2026.md`; the proposal's own vehicle for the rest is a NEW runbook section, which is a second variable. Deferred until the anchor-debt vehicle is its own round; the old->new table it produced is the artifact to carry."
+    },
+    {
+      "lane": "lane4",
+      "id": "lane4-010304-kvcache-sentinel-encoding",
+      "verdict": "defer",
+      "reason": "Deferred, and its RED is refused as stated: at HEAD `Config(model=..., num_kvcache_blocks=-5)` raises `ValueError: num_kvcache_blocks must be -1 or >= 0, got -5` (`mini_vllm/config.py:93-100`, verified by this TL), so the claimed 'v=-5 -> 1000 silent auto' cannot be produced through construction; if it was produced by mutating the field after `__post_init__`, that is not an input path. Its 'refuse a negative non-sentinel' clause also already exists at `:93`. What is left is real but smaller: `config.py:94-95` says 0 means 'size the pool exactly from max_model_len' while `mini_vllm/engine/model_runner.py:233` treats `<= 0` as the auto branch, so the comment names a semantics the engine does not implement, and the sentinel predicate is restated in two places. Re-file as a comment/predicate-consistency round (no `wants_auto_kvcache` refactor, no new alias tuple) and it is cheap."
+    },
+    {
+      "lane": "lane5",
+      "id": "lane5-010304-kv-scatter-tripwire",
+      "verdict": "defer",
+      "reason": "The tripwire is honest and cheap (script runs in 6.6 s, negative control exits 1, not collected by pytest), and its bound is the useful part: store+mirror 1.669 ms on a 101.574 ms B8 step gives `perf_index <= 1.00554`, and even freeing the store in B1+prefill+B8 gives 1.01252 -- 3.6x short of the 1.03 bar. But it is a new script whose numbers (0.763/1.669) are isolated-call measurements below lane8's (1.012/1.811), and the worker says itself they must not be re-quoted as canonical. Two incompatible probes of the same path in the same round is exactly how the 5.33 ms number survived; the next step is one agreed probe, not two. Deferred behind lane8's retraction appendix."
+    },
+    {
+      "lane": "lane6",
+      "id": "lane6-010304-sampler-column-invariants",
+      "verdict": "defer",
+      "reason": "The strongest coverage datum of the round: 14 independently re-counted mutations of the `top_ks`/`top_ps` column path, all 14 caught by the new 7-test file, 13 of 14 surviving the entire pre-existing sampler/runner set (45 files / 446 tests), and the one pre-existing hit only catches a dtype crash. It is also tests-only: no defect exists today, so it makes an invariant enforceable but freezes no wrong value. That is a real queue item (position 3) and cheap, but this round's one variable is a write-gate clause that prevents an immutable artifact. The `gate_required` flag is correct this time (false) -- the previous round's defect was not repeated."
+    },
+    {
+      "lane": "lane7",
+      "id": "lane7-010304-ledger-provenance-unavailable-class",
+      "verdict": "defer",
+      "reason": "Deferred on its own arithmetic plus an environment discrepancy that has to be settled first. The design works (marker rows get a non-accusing code, the four old rows keep accusing, 8 failed -> 8 passed), but every future `no_gate` row would then cost one visible WARN forever: the worker measured WARNINGS 3742 -> 3743, i.e. it turns last round's marker into a permanent per-cycle warning -- the same treadmill the marker was meant to stop, only quieter. Its baseline is also not comparable to this repo: at HEAD the TL measures `WARNINGS: 503`, not 3742, so its run was almost certainly a bare clone where the git-dependent arms all warn; before any arm change is judged, that has to be re-measured on a full checkout. The idea (a counted, non-accusing class instead of a warning) is the right direction -- re-file it as a census cell, not a WARN."
+    },
+    {
+      "lane": "lane8",
+      "id": "lane8-010304-greedy-config-fuzz",
+      "verdict": "defer",
+      "reason": "It found no defect, and it says so: 288 sweep cases green at HEAD, two injected mutants (silent K/V swap, preempt keeping blocks) both already caught by pytest (9 failed / 1 failed), so the script is breadth without a caught defect. Its perf measurement is the useful negative result -- B8 ~113 ms/step, `compute_logits` 18.3 ms/step reading a 622 MB head, SDPA 161 ms: weight-bandwidth bound, consistent with `CLOSED_DOORS.md`. Do not add an uncollected fuzz script whose mutants pytest already kills; the retraction appendix (lane5's bound, one probe) is the better carrier."
+    }
+  ]
+}

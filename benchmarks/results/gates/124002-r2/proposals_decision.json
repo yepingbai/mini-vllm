@@ -1,0 +1,11 @@
+{
+ "approved": {
+  "cycle": "124002-r2",
+  "id": "golden-perf-cases-census",
+  "note": "release-safety census of the perf half of the frozen golden file"
+ },
+ "cycle": "124002-r2",
+ "filed": 8,
+ "record": "benchmarks/results/gates/124002-r2/proposals.json",
+ "refuted": 7
+}

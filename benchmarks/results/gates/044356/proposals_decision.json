@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "044356",
+  "id": "model-block-four-shapes",
+  "note": "record the four model-block shapes and the 60 rows that carry a reproducible weight identity"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "f9b16eb7",
+ "branch": "bench-dev-improved-044356-agent1",
+ "cycle": "044356",
+ "decision": "rejected",
+ "filed": [
+  "model-block-four-shapes",
+  "model-block-four-shapes-w2",
+  "model-block-four-shapes-w3",
+  "model-block-four-shapes-w4",
+  "model-block-four-shapes-w5",
+  "model-block-four-shapes-w6",
+  "model-block-four-shapes-w7",
+  "model-block-four-shapes-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/044356/proposals.json",
+ "run_id": "044356"
+}

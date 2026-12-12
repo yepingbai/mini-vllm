@@ -1,0 +1,24 @@
+{
+  "passed": 1173,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1162,
+  "summary": "1173 passed, 1 warning in 42.43s",
+  "raw": "1173 passed, 1 warning in 42.43s",
+  "command": "python3 -m pytest tests -q",
+  "new_tests": [
+    "tests/test_api_server_public_paths.py::test_metadata_doors_are_refused_without_a_credential[/]",
+    "tests/test_api_server_public_paths.py::test_metadata_doors_are_refused_without_a_credential[/version]",
+    "tests/test_api_server_public_paths.py::test_metadata_doors_are_refused_without_a_credential[/metrics]",
+    "tests/test_api_server_public_paths.py::test_metadata_doors_are_refused_without_a_credential[/openapi.json]",
+    "tests/test_api_server_public_paths.py::test_metadata_doors_are_refused_without_a_credential[/docs]",
+    "tests/test_api_server_public_paths.py::test_metadata_doors_answer_once_authenticated[/]",
+    "tests/test_api_server_public_paths.py::test_metadata_doors_answer_once_authenticated[/version]",
+    "tests/test_api_server_public_paths.py::test_metadata_doors_answer_once_authenticated[/metrics]",
+    "tests/test_api_server_public_paths.py::test_metadata_doors_answer_once_authenticated[/openapi.json]",
+    "tests/test_api_server_public_paths.py::test_health_stays_public_because_a_probe_cannot_carry_a_token",
+    "tests/test_api_server_public_paths.py::test_the_v1_routes_are_still_gated_and_none_is_publicly_listed"
+  ],
+  "note": "full suite on the patched prerelease tree (11f421c): 1173 passed, 0 failed -- the base 1162 plus the eleven new cases. The six api_server test files together are 73 passed."
+}

@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "053053",
+    "id": "compile-flag-lazy-crash",
+    "note": "文档记录：compile 开关的惰性编译与启动崩溃；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

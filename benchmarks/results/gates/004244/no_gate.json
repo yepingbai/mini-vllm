@@ -1,0 +1,48 @@
+{
+ "cycle": "004244",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-004244-agent1",
+ "base_sha": "e7e76af",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a frozen dashboard row's number must be its own place in the archive",
+ "one_variable": "whether the first cell of a versions/vNNN/dashboard.html row -- the ordinal the page numbers every cycle with -- is re-derived from the row's 1-based place in the archive order, or trusted because the writer counted it -- one test, no measurement.",
+ "reason": "A41 bound every cell of a frozen row except the first: the number. It is the row's only claim about where it sits, and both the 'up to round M' badge and the merged/total KPI are derivatives of it, so a page rendered from a shorter list would renumber itself while every other cell still matched. No engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "004244-dashboard-row-number"
+  ],
+  "approved": "004244-dashboard-row-number",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/004244/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_dashboard.py",
+  "benchmarks/results/gates/004244/proposals_decision.json",
+  "benchmarks/results/gates/004244/pytest.json",
+  "benchmarks/results/gates/004244/no_gate.json",
+  ".orchestrator/proposals/004244/",
+  "benchmarks/ledger/004244.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/004244/pytest.json",
+  "baseline": 1627,
+  "passed": 1628,
+  "failed": 0,
+  "delta": 1,
+  "raw": "1628 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-004244-agent1 with the dashboard row-number arm in place (1628 = 1627 baseline + 1 new test)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one test file; git status --porcelain otherwise shows only benchmarks/results/gates/004244/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether a frozen dashboard row's number is its own place in the archive. A41 had bound every other cell of the page -- decision, gate index, three per-case ranges, max CV, accuracy and reason -- and left the first one, the ordinal, unread, although the 'up to round M' badge and the merged/total KPI are derivatives of the same numbering. The arm compares each row's first cell with its 1-based place in (created_at, run_id) order, the order A39, A41 and A42 already share. Measured after publish, on 442 rows: 25 artifacts state a row count, 25 compared with the archive order, 21 matched, 4 reported and 0 unresolved; version-dashboard 11 bundles, 9969 values compared with the archive rows, 9969 matched, 0 unreadable (up from 9066 before this cycle); artifact counts and metrics-identity unchanged. The four WARNs are the immutable artifact row counts A42 already reported (205005, 220003-r2, 232400, 233455). Honest boundary: the ordinal is only as good as the shared archive order, so a row whose created_at moved is a row whose place moved and both it and this arm's expectation move together; a frozen bundle can be reported but never repaired. A page whose rows the archive does not hold counts unreadable rather than accused. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

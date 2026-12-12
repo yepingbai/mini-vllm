@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "012005",
+  "id": "created-at-and-run-id-are-one-timeline",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/012005/no_gate.json",
+ "base_sha": "b580af6b",
+ "branch": "bench-dev-improved-012005-agent1",
+ "cycle": "012005",
+ "decision": "rejected",
+ "filed": [
+  "created-at-and-run-id-are-one-timeline",
+  "created-at-and-run-id-are-one-timeline-w2",
+  "created-at-and-run-id-are-one-timeline-w3",
+  "created-at-and-run-id-are-one-timeline-w4",
+  "created-at-and-run-id-are-one-timeline-w5",
+  "created-at-and-run-id-are-one-timeline-w6",
+  "created-at-and-run-id-are-one-timeline-w7",
+  "created-at-and-run-id-are-one-timeline-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/012005/proposals.json",
+ "run_id": "012005"
+}

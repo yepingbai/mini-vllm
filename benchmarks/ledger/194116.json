@@ -1,0 +1,51 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-194116-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T19:41:16+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/194116/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "The first line every check_evidence.py report prints -- 'scanned 755 evidence dir(s); skipped 0 pre-None dir(s); baseline frozen_at=None' -- was undocumented, and it reads like two faults: a scan that skipped nothing but calls the bound None, and a baseline that failed to load. Neither is true. --since CYCLE (:29419) filters at :29395-29396 and defaults to None, so skipped is legitimately 0 and the 'pre-None' text is the f-string inserting a.since; measured --since 194000 gives 155 + 640 = 755, the default total. --baseline (:29420) defaults to scripts/evidence_baseline.json (:81), which ships as an empty grandfather list with \"frozen_at\": null and \"known\": [] -- JSON null becomes Python None and str() prints 'None', whereas a path that does not exist prints the different literal 'none' (:28505). Only ERRORs can be baselined (:30796-30798), whole-archive findings with a '-' cycle part are filtered out of known on purpose (:28507-28514), and the Z1-baseline-freeze guard (:29409-29412) is disabled entirely while frozen is None, so 'frozen_at=None' must not be read as 'frozen at the beginning of time'. §7.3 records all of it with the line numbers and the 755/155 measured split. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "runbook-7.3-summary-line",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: The first line every check_evidence.py report prints -- 'scanned 755 evidence dir(s); skipped 0 pre-None dir(s); baseline frozen_at=None' -- was undocumented, and it reads like two faults: a scan that skipped nothing but calls the bound None, and a baseline that failed to load. Neither is true. --since CYCLE (:29419) filters at :29395-29396 and defaults to None, so skipped is legitimately 0 and the 'pre-None' text is the f-string inserting a.since; measured --since 194000 gives 155 + 640 = 755, the default total. --baseline (:29420) defaults to scripts/evidence_baseline.json (:81), which ships as an empty grandfather list with \"frozen_at\": null and \"known\": [] -- JSON null becomes Python None and str() prints 'None', whereas a path that does not exist prints the different literal 'none' (:28505). Only ERRORs can be baselined (:30796-30798), whole-archive findings with a '-' cycle part are filtered out of known on purpose (:28507-28514), and the Z1-baseline-freeze guard (:29409-29412) is disabled entirely while frozen is None, so 'frozen_at=None' must not be read as 'frozen at the beginning of time'. §7.3 records all of it with the line numbers and the 755/155 measured split. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "194116",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:warn-census",
+ "tl_approved": true,
+ "tl_proposal_id": "runbook-7.3-summary-line",
+ "tl_signoff": "SIGNED:runbook-7.3-summary-line"
+}

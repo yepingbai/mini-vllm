@@ -1,0 +1,48 @@
+{
+ "cycle": "013006",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-013006-agent1",
+ "base_sha": "2e82753",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the newest accepted row the board actually measured; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "a record's own suite numbers must agree with each other",
+ "one_variable": "whether a record's own suite numbers agree with each other -- the prose raw ('N passed') against the int passed beside it, delta against passed minus baseline, and passed against the pytest.json shipped in the same directory -- six tests covering a clean record, contradicting prose, a delta that is not its own subtraction, a shipped count that disagrees and an artifact that states no int passed, no measurement.",
+ "reason": "whether a record's own suite numbers agree with each other -- the prose raw ('N passed') against the int passed beside it, delta against passed minus baseline, and passed against the pytest.json shipped in the same directory -- six tests covering a clean record, contradicting prose, a delta that is not its own subtraction, a shipped count that disagrees and an artifact that states no int passed, no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "proposals": {
+  "filed": [
+   "013006-suite-arithmetic"
+  ],
+  "approved": "013006-suite-arithmetic",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate."
+  ],
+  "record": "benchmarks/results/gates/013006/proposals_decision.json"
+ },
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_suite_arithmetic.py",
+  "benchmarks/results/gates/013006/proposals_decision.json",
+  "benchmarks/results/gates/013006/pytest.json",
+  "benchmarks/results/gates/013006/no_gate.json",
+  ".orchestrator/proposals/013006/",
+  "benchmarks/ledger/013006.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/013006/pytest.json",
+  "baseline": 1648,
+  "passed": 1653,
+  "failed": 0,
+  "delta": 5,
+  "raw": "1653 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-013006-agent1 with the suite-arithmetic arm in place (1653 = 1648 baseline + 5 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only benchmarks/results/gates/013006/ and (after publish) the regenerated derived artifacts. Nothing under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py is touched and run_gate was never started.",
+ "notes": "Not a perf round: whether a record's own suite numbers agree with each other. E1-E4 read the legacy test_suite.result prose, pytest.json's passed and the failed/errors counts; on the schema the last two hundred cycles use -- int passed, baseline, delta and raw -- the prose and the arithmetic were read by nothing. The arm binds raw's 'N passed' to the int beside it (ERROR), delta to passed minus baseline, and passed to the pytest.json in the same directory (WARN: four immutable archive rows already contradict themselves -- three record passed: 0 with raw PENDING, one records 1291 where its pytest.json says 1278). Read back against the archive after publish, at 447 rows: 235 artifacts state suite numbers; 447 values compared with the record's own counts (89 delta + 123 raw + 235 shipped pair), 442 matched, 0 unreadable; 5 advisory contradictions, all pre-existing. check_evidence RESULT: PASS, 0 errors, 26 warnings (+5, all A48 advisory on immutable rows). Honest boundary: whether the stated baseline is the previous cycle's count is not re-derived (the chain has legitimate re-baselining, e.g. 001003's 1633 -> 1623), and an artifact that states no int passed claims nothing. Deviation stated on purpose: one lane, not eight; the performance lanes were re-closed against the corrected decode model in 152040 and every ceiling sits below the ~5% a draw must clear under the 77% CV refusal rate. main untouched; branch kept."
+}

@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "RoPE 的十一条约定/精度/布线记录（只读探针，CPU float32，Qwen3-0.6B 几何 D=128/base=1e6/max=40960，另配 D=8 约定实验）：（1）旋转约定是半维交错 (i,i+D/2)，等于 HF rotate_half/GPT-NeoX，不是逐维交错；（2）cos/sin 表布局为前半 cos、后半 sin，与 float64 参考差 0/1.9e-9；（3）旋转算术本身 fp32 精确（给定表 2.5e-7），端到端 1.83e-5 全部来自 fp32 三角表；（4）fp32 表误差随位置增长：1023 时 3.4e-5、16383 时 6.5e-4、40897 时 3.2e-3；（5）保范数 8.6e-8，同位置旋转逐位相同，Δ=908 点积与 fp64 cos 公式差 1.3e-4（相对 1.9e-6）；（6）位置边界上界排他（40960 抛 IndexError）、下界静默回绕（-1 等价 40959），int32 接受、float 拒绝；（7）分块预填 positions 连续、slot 映射逐 token 对齐（整块/块中间/跨块三种切法），decode position=len-1，多序列同批时 positions 每条从 0 起；（8）rope_scaling 只读 rope_theta，linear/yarn 的 factor 被静默忽略（表逐位相同）；（9）半精度模型下表仍是 fp32，fp16 误差 1.62e-3、bf16 1.41e-2；（10）奇数 head_dim 是构造能过、前向才炸的潜伏路径；（11）CPU 上 @maybe_compile 是恒等装饰器，量到的就是线上 eager 路径。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "RoPE 的旋转约定、cos/sin 表精度、位置边界、分块预填位置布线与 rope_scaling 支持范围（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "rope-convention-precision-boundaries"
+  },
+  {
+    "agent": "w2",
+    "claim": "在 waiting 队列头部插入新序列可把 ITL 抖动压到 1.2x 以内",
+    "measured": false,
+    "variable": "调度顺序",
+    "verdict": "refuted",
+    "id": "prefill-insertion-itl-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "线性注意力把 decode 带宽压到 0.8x 即可换来 1.1x 吞吐",
+    "measured": false,
+    "variable": "注意力实现",
+    "verdict": "refuted",
+    "id": "linear-bandwidth-ceiling-b3"
+  },
+  {
+    "agent": "w4",
+    "claim": "块分配器按水位 trim 能把 RSS 峰值降 15%",
+    "measured": false,
+    "variable": "内存回收时机",
+    "verdict": "refuted",
+    "id": "allocator-trim-rss-channel-b4"
+  },
+  {
+    "agent": "w5",
+    "claim": "top_k/top_p 合批向量化能省 0.3ms/step",
+    "measured": false,
+    "variable": "采样实现",
+    "verdict": "refuted",
+    "id": "sampler-topktopp-temb1-nucleus-b5"
+  },
+  {
+    "agent": "w6",
+    "claim": "token 估计器换向能减少 50% 重算",
+    "measured": false,
+    "variable": "长度估计",
+    "verdict": "refuted",
+    "id": "estimator-flip-census-b6"
+  },
+  {
+    "agent": "k7",
+    "claim": "同一进程两个引擎共享 _CONTEXT 单例导致配置串味",
+    "measured": false,
+    "variable": "全局状态",
+    "verdict": "refuted",
+    "id": "context-singleton-cross-engine-k7"
+  },
+  {
+    "agent": "k8",
+    "claim": "发布版本快照应随 dashboard 自动递增",
+    "measured": false,
+    "variable": "版本归档",
+    "verdict": "refuted",
+    "id": "release-version-snapshot-k8"
+  }
+]

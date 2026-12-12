@@ -1,0 +1,21 @@
+{
+  "run_id": "201159",
+  "cycle": "201159",
+  "passed": 1237,
+  "failed": 0,
+  "errors": 0,
+  "baseline": 1232,
+  "summary": "1237 passed, 1 warning in 45.26s",
+  "tree": "9bb152e",
+  "command": "python3 -m pytest -q",
+  "new_tests": [
+    "tests/test_token_id_tokenizer_bound.py::test_the_bound_is_the_smaller_of_the_table_and_the_tokenizer",
+    "tests/test_token_id_tokenizer_bound.py::test_a_tokenizer_without_a_usable_length_leaves_the_table_bound",
+    "tests/test_token_id_tokenizer_bound.py::test_an_unnamed_id_is_refused_at_admission",
+    "tests/test_token_id_tokenizer_bound.py::test_a_named_id_at_the_edge_is_still_admitted",
+    "tests/test_token_id_tokenizer_bound.py::test_the_http_layer_uses_the_tokenizer_bound"
+  ],
+  "red_first": "with mini_vllm/engine/llm_engine.py and mini_vllm/server/api_server.py restored to the base revision (1ee0c36) and only the new test file added: `python3 -m pytest tests/test_token_id_tokenizer_bound.py -q` -> 2 failed, 3 passed in 0.68s. The two that bite are the silent ones: the engine admitted token id 100 (the table has 128 rows, the tokenizer names 100) and the HTTP layer answered 200 with an empty completion instead of 400, i.e. the request looked successful while every id in the gap decodes to ''. The three config-level cases pass on both trees by design -- they pin the bound's arithmetic and the never-widen fallbacks.",
+  "green_after": "patch: `python3 -m pytest tests/test_token_id_tokenizer_bound.py -q` -> 5 passed in 0.59s; the token-id / admission / API cluster (`test_prompt_token_range.py test_llm_engine_admission.py test_token_id_tokenizer_bound.py test_api_server_empty_prompt.py`) -> 32 passed in 1.64s, including the byte-exact message controls, so the tiny tokenizer (len 128 == vocab_size 128) keeps the old bound and no existing refusal text moved.",
+  "note": "full suite on the prerelease tree after the cherry-pick (9bb152e): 1237 passed, 0 failed -- the base 1232 plus the five new cases."
+}

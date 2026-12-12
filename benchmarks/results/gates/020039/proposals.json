@@ -1,0 +1,116 @@
+{
+ "schema_version": 1,
+ "cycle": "020039",
+ "filed": [
+  "020039-lane1-affinity-clamped-prefill-width",
+  "020039-lane2-vocab-exit-narrow",
+  "020039-lane3-panel-cache-key-pin",
+  "020039-lane4-a110-citation-location",
+  "020039-lane5-tl-signoff-docs-form",
+  "020039-lane6-a314-locator-warn",
+  "020039-lane7-attention-scale-ctor-guard",
+  "020039-lane8-record-ledger-comparison-read-guard"
+ ],
+ "lane_count": 8,
+ "approved": "020039-lane8-record-ledger-comparison-read-guard",
+ "record": "benchmarks/results/gates/020039/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/020039/lane*/proposal.json，8/8 全部提交（时点取自各 proposal.json 的 mtime，全部早于裁决 02:09:34 与 B1 02:09:46）。approved 恰好 1 条（lane8：comparison 读入口守卫）。worker 自报数字一律标注「自报」，TL 亲验过的结论写在本文件同目录的 proposals_decision.json 与 §7.333.C/F。",
+ "proposals": [
+  {
+   "id": "020039-lane1-affinity-clamped-prefill-width",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": "APPROVE",
+   "title": "Clamp the prefill thread width by the CPU affinity mask (not by taskset + env): prefill_threads() never asks torch for more workers than the process may run on",
+   "one_variable": "the upper bound on the prefill int-op width: `max(1, min(24, logical, sibling_wide))` becomes `max(1, min(24, min(logical, affinity), sibling_wide))` (and the analogous narrow `min(16, min(physical, affinity))`), with `affinity = len(os.sched_getaffinity(0))` falling back to `logical` when the call is unavailable. No other term, no env-var semantics (MINI_VLLM_PREFILL_THREADS still wins first and stays uncapped), no wide_prefill_applies threshold, no decode count.",
+   "change_class": "correctness",
+   "touches_timed_path": true,
+   "filed_at": "/data/home/lucasbai/dsh_output/020039/lane1/proposal.json",
+   "filed_clock": "02:03:51"
+  },
+  {
+   "id": "020039-lane2-vocab-exit-narrow",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": "DEFER",
+   "title": "The sampling exit is unbounded by construction (a whole-vocabulary uniform fallback can draw an id the tokenizer cannot name); the cheap fix is a narrow, not a mask — and it cannot be landed this cycle because the only place that can change the drawn id is on the handwritten timed path",
+   "one_variable": "The sampling domain width: `logits.size(-1)` (151936, the embedding table) becomes `token_id_upper_bound(config.vocab_size, tokenizer)` (151669, the ids the tokenizer can name), applied once per Sampler.forward call as a narrow view `logits = logits[:, :upper]` before the repetition-penalty / ban / greedy branches, with NO mask tensor and no per-step allocation. One integer, one slice; the uniform degenerate fallback (sampler.py:186) inherits the narrower width for free.",
+   "change_class": "defer",
+   "touches_timed_path": true,
+   "filed_at": "/data/home/lucasbai/dsh_output/020039/lane2/proposal.json",
+   "filed_clock": "02:05:19"
+  },
+  {
+   "id": "020039-lane3-panel-cache-key-pin",
+   "lane": "lane3",
+   "status": "deferred",
+   "verdict": "APPROVE",
+   "title": "linear/GEMM 无残余可过门杠杆（本 lane 对 perf 轮投 DEFER）；唯一剩下的零门禁改动 = 给 `_linear` 的 `_linear_cache` 面板计划缓存补 key 守卫 pin 测试（生产路径 0 覆盖，key 失效时静默返回错宽结果）",
+   "one_variable": "只新增一个测试文件（tests/test_linear_panel_plan_cache.py），不改 mini_vllm/ 任何一行：用 monkeypatch 分别打掉缓存键的 data_ptr 分量与 `_panel_plan` 的 `is_contiguous()`/`size(0) % 8` 分量，各要求 1 个 RED；再钉住「缓存命中复用同一 plan + copy_ 装权重后命中不变 + 换张量（新 data_ptr）必重算」三条不变式，以及「entry 持有 weight 引用，因此旧 storage 不会被释放、data_ptr 不会被回收」这条当前无文档无断言的隐含前提。",
+   "change_class": "correctness",
+   "touches_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/020039/lane3/proposal.json",
+   "filed_clock": "02:03:37"
+  },
+  {
+   "id": "020039-lane4-a110-citation-location",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": "APPROVE",
+   "title": "A110: 给唯一的 WARN 补上 file:line，并把「解析文件必须非空」写进匹配谓词（引用分类不动）",
+   "one_variable": "A110 匹配谓词里『存在』的定义：从『树里任意位置有同名 .md』改为『树里任意位置有同名的非空 .md』，同时把首个命中行号写进记录的 line 字段；引用是否算 citation 的分类逻辑一个字不改。",
+   "change_class": "correctness",
+   "touches_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/020039/lane4/proposal.json",
+   "filed_clock": "02:05:00"
+  },
+  {
+   "id": "020039-lane5-tl-signoff-docs-form",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": "APPROVE",
+   "title": "Docs-only: make `SIGNED:<proposal_id>` the only printed accept form in the two docs that still spell a bare `SIGNED` (RELEASE_STANDARD.md:29, SCHEDULED_CYCLE_PROMPT.md:30)",
+   "one_variable": "The printed accept form for `--tl-signoff` in the two docs that still permit a bare token: `TL `SIGNED`` -> `TL `SIGNED:<proposal_id>`` (RELEASE_STANDARD.md:29) and `--tl-signoff <SIGNED 或 REJECTED>` -> `--tl-signoff <SIGNED:<proposal_id> 或 REJECTED:<reason>>` (SCHEDULED_CYCLE_PROMPT.md:30). Two files, +2/-2, 0 line-count drift. No script, no mini_vllm/, no tests, no ledger row.",
+   "change_class": "docs-only",
+   "touches_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/020039/lane5/proposal.json",
+   "filed_clock": "02:07:39"
+  },
+  {
+   "id": "020039-lane6-a314-locator-warn",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": "APPROVE",
+   "title": "A314: report the not-a-commit-id shape as a located WARN (cycle:path), and settle the published-block prose question at WARN, not ERROR",
+   "one_variable": "A314's handling of the not-a-commit-id shape: silent rtsha_counts[5] counter -> one `add(rep, cycle, 'WARN', 'A314-run-tree-sha', ...)` per (record, value) naming cycle, path, field(s) and the raw value, severity fixed at WARN for both block and non-block fields. The 6 counters, the printed 'run-tree-sha:' line, the ERROR tier, the reachability question and prelease_publish.py are all untouched.",
+   "change_class": "correctness",
+   "touches_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/020039/lane6/proposal.json",
+   "filed_clock": "02:09:16"
+  },
+  {
+   "id": "020039-lane7-attention-scale-ctor-guard",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": "APPROVE",
+   "title": "Attention.__init__: fail closed on a scale that is not a positive finite real (None stays exempt)",
+   "one_variable": "One constructor-time guard on Attention.scale in mini_vllm/layers/attention.py; the stored value, all arithmetic, all SDPA/flash call sites and every other file are textually unchanged.",
+   "change_class": "correctness",
+   "touches_timed_path": true,
+   "filed_at": "/data/home/lucasbai/dsh_output/020039/lane7/proposal.json",
+   "filed_clock": "02:03:39"
+  },
+  {
+   "id": "020039-lane8-record-ledger-comparison-read-guard",
+   "lane": "lane8",
+   "status": "approved",
+   "verdict": "APPROVE",
+   "title": "Guard the last parse before a ledger row: record_ledger.py:367 must refuse a bad comparison in one line that names the path",
+   "one_variable": "The first statement of main(): `comparison = json.loads(Path(args.comparison).read_text())` becomes `comparison = load_comparison(args.comparison)`, plus one new helper. No other parse, no other rule, no other call site changes; the existing bare call is deleted, not duplicated.",
+   "change_class": "correctness",
+   "touches_timed_path": false,
+   "filed_at": "/data/home/lucasbai/dsh_output/020039/lane8/proposal.json",
+   "filed_clock": "02:04:25"
+  }
+ ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "run_id": "013005",
+  "created_at": "2026-12-08T01:33:57+0800",
+  "branch": "bench-dev-improved-013005-agent1",
+  "proposal_id": "provenance-hashes-six-gate-script-revisions",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:provenance-hashes-six-gate-script-revisions",
+  "tl_signoff": "SIGNED:provenance-hashes-six-gate-script-revisions",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: provenance is the only place a row records the machine state, and the 60 gated rows split over six different gate-script revisions. Of 866 rows, 800 carry provenance, 740 of them null, 66 carry no key at all, and the 60 dicts are exactly the gated rows in two shapes: 48 with six keys and 12 with env_start and env_end, which are loadavg triples rather than environment snapshots. In all 12 the one-minute load rises across the gate window, from 0.60-5.03 at the start to 10.77-16.56 at the end; the only accepted one, 033005, the row the 78.76 headline comes from, goes from 3.89 to 14.00. gate_script_sha256 takes six values (28, 17, 12 and three singletons); all six resolve to real historical blobs, found by hashing the 30 commits that touched the script, at fe7a905c, d22c2375, 1745023e, dd77d601, 919b986c and 390eae10. The current scripts/run_gate.py hashes to cd3846bf, which is not among them, so no archived gate ran under the gate script now in the tree, and the four accepted rows that carry provenance are spread across three revisions while the other seven accepted rows carry none. argv shows 15 flag combinations: --rounds in all 60, --accuracy in 58 with the two exceptions being 113627 and 122003, exactly the config.accuracy false rows of section 7.31, --baseline-ref in 39, --candidate-repo in 46 and --reps in 35, while cpu_count is 32 against the gate's 8 threads.",
+  "notes": "docs-only record; no timed path touched",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": {
+      "path": null,
+      "sha256": null
+    },
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/013005/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

@@ -38,6 +38,7 @@ class Qwen3Attention(nn.Module):
         self.head_dim = head_dim or hidden_size // self.total_num_heads
         self.q_size = self.num_heads * self.head_dim
         self.kv_size = self.num_kv_heads * self.head_dim
+        self._split_sizes = [self.q_size, self.kv_size, self.kv_size]
         self.scaling = self.head_dim**-0.5
         self.qkv_bias = qkv_bias
 
@@ -66,17 +67,21 @@ class Qwen3Attention(nn.Module):
             self.k_norm = RMSNorm(self.head_dim, eps=rms_norm_eps)
 
     def forward(self, positions: torch.Tensor, hidden_states: torch.Tensor) -> torch.Tensor:
-        qkv = self.qkv_proj(hidden_states)
-        q, k, v = qkv.split([self.q_size, self.kv_size, self.kv_size], dim=-1)
+        # Decode hot path: bind the submodules once per call and call .forward
+        # directly.  Every module here is dense (no forward/pre-forward hooks,
+        # no autocast wrappers are registered by the engine), so .forward is
+        # exactly what nn.Module.__call__ would invoke, minus the hook checks.
+        qkv = self.qkv_proj.forward(hidden_states)
+        q, k, v = qkv.split(self._split_sizes, dim=-1)
         q = q.view(-1, self.num_heads, self.head_dim)
         k = k.view(-1, self.num_kv_heads, self.head_dim)
         v = v.view(-1, self.num_kv_heads, self.head_dim)
         if self.use_qk_norm:
-            q = self.q_norm(q)
-            k = self.k_norm(k)
-        q, k = self.rotary_emb(positions, q, k)
-        o = self.attn(q, k, v)
-        return self.o_proj(o.flatten(1, -1))
+            q = self.q_norm.forward(q)
+            k = self.k_norm.forward(k)
+        q, k = self.rotary_emb.forward(positions, q, k)
+        o = self.attn.forward(q, k, v)
+        return self.o_proj.forward(o.flatten(1, -1))
 
 
 class Qwen3MLP(nn.Module):
@@ -88,7 +93,7 @@ class Qwen3MLP(nn.Module):
         self.act_fn = SiluAndMul()
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.down_proj(self.act_fn(self.gate_up_proj(x)))
+        return self.down_proj.forward(self.act_fn.forward(self.gate_up_proj.forward(x)))
 
 
 class Qwen3DecoderLayer(nn.Module):
@@ -116,13 +121,14 @@ class Qwen3DecoderLayer(nn.Module):
         self.post_attention_layernorm = RMSNorm(config.hidden_size, eps=config.rms_norm_eps)
 
     def forward(self, positions, hidden_states, residual):
+        ln = self.input_layernorm.forward
         if residual is None:
-            hidden_states, residual = self.input_layernorm(hidden_states), hidden_states
+            hidden_states, residual = ln(hidden_states), hidden_states
         else:
-            hidden_states, residual = self.input_layernorm(hidden_states, residual)
-        hidden_states = self.self_attn(positions, hidden_states)
-        hidden_states, residual = self.post_attention_layernorm(hidden_states, residual)
-        hidden_states = self.mlp(hidden_states)
+            hidden_states, residual = ln(hidden_states, residual)
+        hidden_states = self.self_attn.forward(positions, hidden_states)
+        hidden_states, residual = self.post_attention_layernorm.forward(hidden_states, residual)
+        hidden_states = self.mlp.forward(hidden_states)
         return hidden_states, residual
 
 

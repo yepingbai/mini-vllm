@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "205905",
+    "id": "abort-finalize-marker-policy",
+    "note": "文档记录：abort 收尾时 id 形式停止标记照发（44/43/47 字符，与 length 相同），字符串形式照裁并把 reason 翻成 stop；异步取消会把 _holdback 一次性冲刷（终态 15 字符 vs 最后流式 delta 11 字符）；命中停止条件的请求不会被 abort 改写 reason（state.finished 提前 return）；同步 generate 注入 abort 得到 KeyError 而不是 reason='abort'；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

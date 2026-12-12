@@ -1,0 +1,109 @@
+{
+  "run_id": "224001-r3",
+  "cycle": "224001-r3",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-224001-r3-agent1",
+  "base_sha": "0fd781f2b3cb3b2693ef86ff05eff251868eac84",
+  "decided_at": "2026-12-12T22:52:23+08:00",
+  "decided_clock": "22:52:23",
+  "decided_at_note": "`tl/decision.json` 里手写的 `decided_at` 与文件 mtime 同源（都是 22:52:23），本轮没有时钟转录误差：写入前取时、立刻写盘，两者相差不到 1 秒。",
+  "decision_precedes_b1": true,
+  "proposals_written_after_b1": false,
+  "proposals_written_after_b1_note": "proposal.json 的 mtime 最晚是 22:47:27，B1 `7ad44bbe` 在 22:54:43 提交：8 份提案全部早于施工（最晚一份也早 9 分钟以上），所以这一项写 false。",
+  "decision_precedes_b1_note": "裁决文件落盘 2026-12-12T22:52:23+08:00（mtime），B1 提交 22:54:43，`tl/decision.json` 之后再没被改写过（本轮全程只写一次）。",
+  "proposals_written_after_decision": [],
+  "proposals_written_after_decision_note": "最新提案 22:47:27 < 裁决 22:52:23，所以这一项是空列表。",
+  "decision_conditions_quote_implementation": true,
+  "code_existed_at_decision_time": false,
+  "approved": {
+    "id": "A315-config-without-provenance",
+    "lane": "lane6",
+    "why": "Queue #1 carried by the previous round's decision (213706 next_round_queue[0]) and the round the previous TL explicitly deferred with 'a counter-arity change is its own round'. This round has no competing counter change, so the arm can land alone. The defect is live and re-derived in this session, not inherited: at 0fd781f2 the archive holds 1187 rows, 62 state a config object, 60 state a provenance object, 60 state both, and exactly 2 state config without provenance -- benchmarks/ledger/205219.json and benchmarks/ledger/213706.json. The second hit is the row cycle 213706 appended hours ago, i.e. the hole reproduces on new data and is not legacy debt. The writer is the reason: scripts/record_ledger.py:500-502 copies `config` and `provenance` independently out of the same comparison document, and a no_gate comparison carries config while leaving provenance null. No arm reads the pair, so 'provenance vanished' and 'provenance is fine' are byte-identically green in every existing summary. Blast radius is measured and null on the real tree: the census is unchanged, ERRORS stays 0, and the only movement is WARNINGS 499 -> 501.",
+    "single_variable": "one new checker arm: whether a ledger row that STATES a config object also states a provenance object. The arm is read-only, adds no ledger field, changes no writer, and leaves A20's 5-cell contract counter, its bundle loop and its summary line byte-identical. Provenance-without-config is deliberately NOT accused (measured 0 rows at HEAD) and is recorded as deferred debt.",
+    "expected_effect": "read-only new arm; real-tree census after the arm is identical [1187 rows, 62 config, 60 provenance, 60 both, 2 config-without-provenance], emitting exactly 2 WARNs (205219, 213706) and 0 ERRORs, so 'ERRORS: 0 ... WARNINGS: 499, RESULT: PASS' becomes 'ERRORS: 0 ... WARNINGS: 501, RESULT: PASS'; one new summary line 'config-provenance: 1187 row(s) read, 62 stating config, 60 stating provenance, 60 stating both, 2 config without provenance'; A20's contract: line and its [bundles, bindable, matched, legacy skipped, absent] cells are untouched; the new test file pins the 5 cells on /tmp mirror trees plus one tolerant real-tree case",
+    "assertion_sites_expected_to_flip": [
+      "scripts/check_evidence.py:18386 new check_ledger_config_provenance() inserted after check_ledger_branch_present (A313) and before _A309_ARTIFACTS",
+      "scripts/check_evidence.py:29125 run() signature gains cfgp_counts=None after lbp_counts=None",
+      "scripts/check_evidence.py:29146 run() zeroes cfgp_counts next to the contract_counts 5-cell reset",
+      "scripts/check_evidence.py:29752 call added immediately after check_ledger_branch_present(rep, paths, lbp_counts)",
+      "scripts/check_evidence.py:29973 main() declares cfgp_counts = [] after lbp_counts = []",
+      "scripts/check_evidence.py:30387 main() passes cfgp_counts=cfgp_counts to run(...)",
+      "scripts/check_evidence.py:31214 summary printer gains one config-provenance line after the contract: block",
+      "tests/test_check_evidence_config_without_provenance.py new file (~120 lines, 7 cases)"
+    ]
+  },
+  "filed_clocks": {
+    "lane1": "22:47:27",
+    "lane2": "22:46:19",
+    "lane3": "22:45:24",
+    "lane4": "22:44:40",
+    "lane5": "22:47:04",
+    "lane6": "22:46:02",
+    "lane7": "22:46:19",
+    "lane8": "22:46:47"
+  },
+  "not_filed": [],
+  "late_filed": [],
+  "b1": "7ad44bbe686d1172fa2cc9446e0eef8a5a880231",
+  "b1_clock": "22:54:43",
+  "verdicts": [
+    {
+      "lane": "lane6",
+      "id": "A315-config-without-provenance",
+      "verdict": "approved",
+      "reason": "Queue #1, and the deferral condition the previous round attached is now satisfied. Only proposal in the batch whose finding is live on data written after the last cycle: the census was re-derived this session at 0fd781f2 (1187/62/60/60/2, hits 205219 and 213706) and the writer hole at record_ledger.py:500-502 explains it. Its census is also the only one that self-corrects the previous round's number instead of repeating it ('1186/61/60/1' was HEAD minus the row 213706 appended, and that row is the second hit). Counter-arity is isolated: 5 fresh cells, A20 untouched. Bounded surface: one function, one signature param, one reset, one call, one main() declaration, one kwarg, one printer line, one new test file."
+    },
+    {
+      "lane": "lane1",
+      "id": "lane1-224001-r3-busy-lease-payload",
+      "verdict": "defer",
+      "reason": "Queue #2 and the cheapest round in the batch (3 payload keys, 1 helper, 1 test file, no archive), with a pre-registered RED already measured (4 failed / 1 passed) and the crispest counterexample of the batch: two callers with --ttl-min 30 and 90 receive byte-identical lock_busy payloads for the same 1500 s-old lock while acquire() decided with 300 s vs 3900 s left. Deferred solely by the one-variable rule -- it is the next round's first choice if the queue is unchanged."
+    },
+    {
+      "lane": "lane8",
+      "id": "lane8-224001-r3-writer-refuses-keyless-contract",
+      "verdict": "defer",
+      "reason": "The write-side counterpart of last round's A20 presence check and a genuine hole: a partial contract is written silently today and the read side only accuses it after the bundle is immutable. Deferred because it edits the publish path itself (version_snapshot.py _freeze_preconditions, BundleError) and lands best on top of a cycle whose checker already states the contract rule, i.e. right after A315 rather than beside it."
+    },
+    {
+      "lane": "lane3",
+      "id": "lane3-224001-r3-linear-anchor-content-pin",
+      "verdict": "defer",
+      "reason": "Correct diagnosis with the honest split the batch needs (9 sites / 6 files, 8 enforceable, the 9th sealed by sha256 78a2bf8c inside ARTIFACT_ROOTS and therefore left unenforced rather than faked). Deferred on breadth: 6 file rewrites across docs/ and tests/ plus a new table-driven test is too wide for a slot already carrying a new arm."
+    },
+    {
+      "lane": "lane4",
+      "id": "lane4-224001-r3-kvblocks-zero-sentinel-erratum",
+      "verdict": "defer",
+      "reason": "Real contradiction (6 runbook loci assert an exact-L reading; model_runner.py:233 tests <= 0 so 0 == -1) and the right shape (append-only supersedes registry, zero edits). Also the honest correction of the batch: the carried '724 citations' is not reproducible under any count tried (173 occurrences / 161 lines / 191 across docs). Deferred because it needs an append-only erratum plus an enforcer test against the memory budget."
+    },
+    {
+      "lane": "lane7",
+      "id": "lane7-224001-r3-ttl-bullet-appended-correct",
+      "verdict": "defer",
+      "reason": "Best-evidenced doc finding of the batch: 4 of 5 anchors in the runbook's own §7.356.F.4 mapping are already wrong at HEAD, which is direct evidence that numeric anchors rot within a round. Deferred on ordering, not on merit -- the TTL bullet should be re-appended on top of lane1's new payload, otherwise it documents a payload that does not exist yet."
+    },
+    {
+      "lane": "lane5",
+      "id": "lane5-224001-r3-topk-per-row-column-wiring",
+      "verdict": "defer",
+      "reason": "Well-built coverage test (6 mutants emulated red, real per-row wiring path from sampling_params:97 to sampler.py:150) and it corrects the batch's arithmetic -- P(miss) at N=64 is 1.2e-10, not 1e-33, hence N=256. Coverage-only: there is no bug at HEAD, so it cannot move a release decision this round."
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-224001-r3-kv-store-deletion-below-bar",
+      "verdict": "defer",
+      "reason": "Honest self-DEFER backed by arithmetic rather than aspiration, and the most valuable negative measurement of the batch: the remaining single variable (paged-store deletion at 5.33 ms/step) yields r_b8 = 1.0581 -> perf_index 1.0190 against a 1.0927 need, and even a free store ceilings at 1.0297 < 1.03. The carried ~1.0372 was deletion stacked on the mirror allocation, i.e. two variables, and the read half already shipped in 28873c66. It also restates that all 12 golden cases are batch-1, so accuracy is structurally blind to the mirror read."
+    }
+  ],
+  "verdict_field_note": "`approved` 是**对象**（含 `id`），不是字符串：`scripts/prelease_publish.py:442` 的 `proposal_approval_mismatch()` 要求审批记录的 `approved` 能被当成决策记录读出 `id`，写成裸字符串会让发布检查报 `is not a decision record`（200748 踩过这个坑，205219 起固定写成对象）。",
+  "queue_carried": "收的是上一轮 §7.357.F 与 `/data/home/lucasbai/dsh_output/213706/tl/decision.json` 的 `next_round_queue[0]` 写下的「下一轮第一顺位」（lane6 A315 config-without-provenance）。上一轮 deferred 它的理由是「一次 counter 元数变更应当独占一轮」——A20 的 5 格计数器已经在 213706 落地，本轮不再有 counter 变更，所以它可以独占这一轮。",
+  "note_process": "8 份提案都是只读 worker 写的（禁改仓库、禁 git 变更、禁 pytest/bench），本轮 TL 在裁决前没有写过任何源码；裁决是单次写入，之后再没改。",
+  "census": {
+    "filed": 8,
+    "required": 8,
+    "missing": [],
+    "filed_after_decision": []
+  },
+  "notes": "本轮只批准 1 个变量：A315-config-without-provenance。8 份提案里 7 份 deferred，全部写明了理由与下一轮队列位置。"
+}

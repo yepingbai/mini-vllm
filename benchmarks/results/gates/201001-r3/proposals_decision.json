@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "201001-r3-pytest-new-tests",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its new test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "c7722914",
+ "branch": "bench-dev-improved-201001-r3-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_pytest_new_tests.py",
+  "README.md",
+  ".orchestrator/proposals/201001-r3/",
+  "benchmarks/results/gates/201001-r3/no_gate.json",
+  "benchmarks/results/gates/201001-r3/proposals_decision.json",
+  "benchmarks/results/gates/201001-r3/pytest.json",
+  "benchmarks/ledger/201001-r3.json"
+ ],
+ "cycle": "201001-r3",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "no arm compared a pytest.json's new_tests credit with its own passed-baseline pair. 113 artifacts credit a count, 113 close, 0 do not, 10 non-numeric.",
+ "one_variable": "one variable: the growth a pytest.json credits must be the growth its own pair computes. Last unread number in the pytest artifact -- A239 closed the quoted line, A48/A231 the pair and its delta from the row side, this closes the credit beside the pair. The arm requires numeric new_tests to equal passed - baseline; a list-of-files credit (the older spelling) or a non-numeric pair makes no claim and is counted apart. Chosen over the embedded accuracy block (A138 covers mode/exact/total/token_agreement), the accuracy per-case verdict (A238), the PERF_TREND table cells (A208), the version trend points (A206), dashboard head resolution (needs a git checkout) and the trace throughput closure (owned).",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "201001-r3-pytest-new-tests",
+  "filed": [
+   "201001-r3-pytest-new-tests"
+  ],
+  "record": "benchmarks/results/gates/201001-r3/proposals_decision.json"
+ },
+ "reason": "a shipped pytest artifact may not credit a suite growth its own numbers do not show. Each pytest.json records baseline, passed and new_tests; A231 closes the ledger row's delta, A48 binds the row's numbers to this artifact, A234 its collected total and A239 its raw line, but the credit this artifact writes was compared by no arm, so a directory could credit 27 new tests to a run whose own pair moved by 14 and every arm above still added up. A240 reads 113 shipped pytest artifacts that credit a numeric count beside a numeric pair: 113 close to passed-baseline, 0 do not, 10 carry a non-numeric pair. No threshold, no golden byte and no measurement path changed.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/201001-r3/pytest.json",
+  "baseline": 3450,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A240 (a pytest.json's new_tests credit must be its own pair's growth); the rest of the archive is unchanged.",
+  "passed": 3464,
+  "raw": "3464 passed, 1 warning"
+ },
+ "timed_path_proof": "no timed path touched: benchmarks/golden/, benchmarks/results/gates/ (except this cycle's own dir) and the engine/benchmark code are unchanged; the diff is check_evidence.py, one test file and README.md.",
+ "timed_path_untouched": true
+}

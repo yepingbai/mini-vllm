@@ -7,12 +7,21 @@ from torch import nn
 
 from mini_vllm.platform import maybe_compile
 
+_chunk = torch.chunk
+_cat = torch.cat
+_f32 = torch.float32
+
 
 def apply_rotary_emb(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor) -> torch.Tensor:
-    x1, x2 = torch.chunk(x.float(), 2, dim=-1)
+    # ``.float()``/``.to(dtype)`` are no-ops in the fp32 decode/prefill case but
+    # still dispatch; skipping them when the dtype already matches changes no
+    # value and removes four dispatches per layer.
+    xf = x if x.dtype is _f32 else x.float()
+    x1, x2 = _chunk(xf, 2, dim=-1)
     y1 = x1 * cos - x2 * sin
     y2 = x2 * cos + x1 * sin
-    return torch.cat((y1, y2), dim=-1).to(x.dtype)
+    out = _cat((y1, y2), dim=-1)
+    return out if out.dtype is x.dtype else out.to(x.dtype)
 
 
 class RotaryEmbedding(nn.Module):

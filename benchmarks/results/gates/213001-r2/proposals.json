@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "RoPE 精确保范数到 9.5e-07、位置 0 恒等；RMSNorm 在 fp16 输入上返回 fp32 输出，且 eps 加在均方上",
+  "id": "rope-norm-and-rmsnorm-dtype",
+  "measured": "pos 0 的 query/key 与输入 torch.equal；逐头范数最大差 9.54e-07、相对 8.77e-08；eps=1 全 1 输入得 0.7071；eps=0 全零得 NaN；fp16 输入 rms_forward 与 forward 都返回 fp32；get_rope lru maxsize 8，第 9 个配置淘汰首个",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.158",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "RoPE 旋转会改变向量的长度，attention 的 scale 要跟着归一化",
+  "id": "rope-norm-and-rmsnorm-dtype-w2",
+  "measured": "逐头 L2 范数旋转前后最大差 9.54e-07、相对 8.77e-08，长度不变；整行平方和恒为 head_size/2",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "位置 0 的旋转有浮点误差，不是恒等",
+  "id": "rope-norm-and-rmsnorm-dtype-w3",
+  "measured": "位置 0 的 cos 全为 1、sin 全为 0，rope(positions=0) 的输出与原张量 torch.equal 为真（query 与 key 都是）",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "RoPE 的两个半维各自保范",
+  "id": "rope-norm-and-rmsnorm-dtype-w4",
+  "measured": "前半与后半的范数可以差 2.41，只有整头的范数不变；能量在成对维度之间搬运",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "get_rope 的建表只发生一次，缓存无界",
+  "id": "rope-norm-and-rmsnorm-dtype-w5",
+  "measured": "lru_cache(maxsize=8)：同配置两次调用命中一次，喂 9 个不同 base 后 currsize 停在 8 且首个对象被淘汰",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "RMSNorm 与 LayerNorm 等价，减均值不影响结果",
+  "id": "rope-norm-and-rmsnorm-dtype-w6",
+  "measured": "对整行加常数后输出明显改变；_norm 只除均方根，不减均值",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "eps 是加在均方根上，大输入也受 eps 影响",
+  "id": "rope-norm-and-rmsnorm-dtype-w7",
+  "measured": "eps=1.0 时全 1 输入输出 0.7071（1/sqrt(2)），全 1e4 输入输出 1.0；eps 加在 mean(x^2) 上，大值上不起作用",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "RMSNorm 的输出 dtype 跟随输入，fp16 进 fp16 出",
+  "id": "rope-norm-and-rmsnorm-dtype-w8",
+  "measured": "fp16 输入的 rms_forward 与 forward 都返回 fp32：out 转回 fp16 后又与 fp32 的 weight 相乘，被提升回 fp32",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "033606",
+ "created_at": "2026-12-12T04:04:25+0800",
+ "branch": "bench-dev-improved-033606-agent1",
+ "proposal_id": "033606-lane8-signoff-prefix-guard",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:033606-lane8-signoff-prefix-guard",
+ "tl_signoff": "SIGNED:033606",
+ "decision": "rejected",
+ "reason": "correctness record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是 G5 的收据格式——accepted 行的 `--tl-signoff` 从「非空字符串」收紧为 `SIGNED:<proposal_id>`，拒绝发生在写盘前，不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 03:39:14 / lane2 03:39:14 / lane3 03:39:14 / lane4 03:39:14 / lane5 03:39:54 / lane6 03:39:29 / lane7 03:39:36 / lane8 03:38:15），全部早于裁决 03:40:30 与 B1 提交 03:45:06，本轮无迟到件；全量套件 4685 passed, 1 xfailed, 1 warning in 1113.30s (0:18:33)（B1 edac2a31，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS）。本轮唯一变量：`scripts/record_ledger.py` 的 accepted 分支从真值测试改成格式约束——`--tl-signoff` 必须在 `.strip()` 后匹配 `^SIGNED:\\S+$`（ASCII），否则在写盘前拒绝、不留半行；入库值是收敛后的收据；rejected/timeout 行与之前逐字节同义（G5 仍为 False）。旧语义是 `:419 if accepted and not args.tl_signoff` + `:428 G5_review = bool(args.tl_signoff)`，所以裸 `SIGNED`、`ok`、`x` 都能让 G5 变绿并被追加式台账永久固化。新增 `tests/test_ledger_signoff_prefix.py`（11 条，全绿），6 种畸形收据逐一钉成「拒绝且不写行」；RED 用 `git show HEAD:scripts/record_ledger.py` 导出到 /tmp 的 pre-fix 副本取得（工作树零改动）：裸 `SIGNED` 下 exit 0 且写 `G5_review: true`。历史普查：1164 行台账里 accepted 11 行，`SIGNED:` 前缀 7 行、非前缀 4 行（033005 APPROVED_ONE、082254/091641/172002 长散文）；本轮只做写入侧，这 4 行原样保留，未加祖父表。一处越界已追认：`tests/test_ledger_g3_verdict_type.py:47` 的 `ok` 改成收据（4 行），否则该族 1 failed。`scripts/`、`tests/`、`docs/` 都不在 `timed_path_files`，`mini_vllm/**` 与 `benchmarks/bench_gate.py` 零改动，所以 timed_path_untouched 写 True，不起门禁的许可来自「没有构建任何性能变量」。§7.335 追加后读文档的 6 个测试文件重跑见 gates/033606/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/033606/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

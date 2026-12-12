@@ -1,0 +1,46 @@
+{
+  "lane_summary": {
+    "guard": {
+      "verdict": "propose",
+      "proposal_id": "gate-finite-guard",
+      "effect": "NaN/Inf/zero sample -> hard failure; all-finite verdict byte-identical (10 archived artifacts, 120k fuzz)"
+    },
+    "estimator": {
+      "verdict": "propose",
+      "proposal_id": "P-120804-CV-PAIRED-RATIO",
+      "deferred": true
+    },
+    "redteam": {
+      "verdict": "propose",
+      "proposal_id": "gate-rt-120804",
+      "finding_8": "confirms the NaN false-pass independently"
+    },
+    "perf_b1": {
+      "verdict": "abstain",
+      "reason": "best shared surface (fused norm+rope) = index 1.031, inside the 0.9695-1.0290 null band"
+    },
+    "prefill": {
+      "verdict": "abstain",
+      "reason": "80.3% GEMM at 420 GFLOPS; attention hard ceiling 198 ms -> index 1.0297 < 1.03"
+    },
+    "correctness": {
+      "verdict": "propose",
+      "proposal_id": "120804-ragged-decode-keymask",
+      "deferred": true
+    },
+    "docs": {
+      "verdict": "propose",
+      "proposal_id": "docs-closed-doors-registry",
+      "deferred": true
+    },
+    "errata": {
+      "verdict": "propose",
+      "proposal_id": "ledger-errata-doc-and-arithmetic-test",
+      "deferred": true,
+      "note": "E01/E02/E03 re-checked by the lead against 115006's own in-model budget: attention+KV is 8.0+4.19=12.19 ms there, so the 073004 23.1 ms figure is a stale decomposition, not a correction; the errata rows are NOT adopted this cycle"
+    }
+  },
+  "approved": "gate-finite-guard",
+  "pytest": "274 passed, 1 warning in 5.33s",
+  "suite": "274 passed (256 pre-existing + 18 new)"
+}

@@ -1,0 +1,47 @@
+{
+ "cycle": "054006",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-054006-agent1",
+ "base_sha": "16217ff",
+ "approved_proposal": "prefill-sched",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.06,
+ "b8_basis": "unchanged; not re-measured。本轮无候选代码，未跑门禁。",
+ "one_variable": "none built。只读诊断轮：关闭 b8 拷贝与 b1 构造开销两个方向。",
+ "changed_files": [
+  "benchmarks/results/gates/054006/no_gate.json",
+  "benchmarks/results/gates/054006/b8_and_construction.json",
+  "benchmarks/results/gates/054006/b8_probe.py",
+  "benchmarks/results/gates/054006/b1_phase.py",
+  "benchmarks/results/gates/054006/pytest.json",
+  "benchmarks/ledger/054006.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "passed": 1295,
+  "failed": 0,
+  "baseline": 1295,
+  "raw": "1295 passed, 1 warning in 47.76s",
+  "artifact": "benchmarks/results/gates/054006/pytest.json",
+  "note": "Full suite on the branch tree, which is 16217ff with no edit。"
+ },
+ "timed_path_proof": [
+  "git diff --stat 16217ff -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "no gate launched: benchmarks/results/gates/054006/ contains no comparison*.json",
+  "probes import mini_vllm and read counters only; nothing was edited"
+ ],
+ "reason": "两个被排队的假设在同一轮里被证伪，都属“看起来有肉、实际没有拷贝可删”。其一：053002 第 4 轮 decode_b8 0.963 曾被怀疑是 b8 KV 读取仍走 paged gather；按门禁形态喂 8 序列实测 _cache_view 0 次、_gather_cached 0 次、mirror 规划 0 次，batch>1 分支直接按 block table 稠密读取，没有可删的拷贝（对照：24 序列超过 16 行 mirror 时 gather 立刻变 448 次/轮，证明计数器灵敏）。其二：carry 项 (9) 的“b1 有 6.3 ms 构造开销”来自 50.8 ms(LLM.generate) 与 60.7 ms(门禁 engine.step) 的跨口径比较，而 045010 早已证明这两个口径不是一回事（同 b8 形态 251.6 vs 101.5 ms/step）。本轮用 trace 三相直接把门禁路径拆开：schedule 0.012 ms + postprocess 0.022 ms，plan_kv_mirror 上界 0.236 ms、prepare_* 上界 0.017 ms，即引擎壳层合计 0.034 ms/step，99.95% 的时间在 run_model 内，b1 不存在 6 ms 级构造开销。两项均记录为关闭，避免下一轮再排。main 未触碰。",
+ "correctness_evidence": {
+  "bite": "两条假设都给出可被计数否证的判据：若 b8 真在 gather，计数器在 8 序列下不可能为 0；若 b1 有 6 ms 构造开销，trace 的 schedule+postprocess+plan+prepare 不可能只有 0.034+0.25 ms 上界。两项都在第一轮测量就给出反例。",
+  "before_after": "before: 'b8 的 0.963 是 gather 回退；b1 还有 6.3 ms 构造开销可删。' after: 'b8 没有 gather；b1 没有构造开销，那个差值跨了两个 harness。'",
+  "positive_control": "24 序列超订臂是 b8 计数的阳性对照（gather 从 0 变 448），证明“0 次”不是探针没接上。b1 侧的对照是 trace 三相之和与 step 总时长相符（0.012+64.807+0.022 = 64.841 ms），说明分相没有漏掉一段。",
+  "regression_matrix": [
+   "无运行时代码改动：1295 passed，等于基线",
+   "两个方向写入关闭清单，下一轮不再重复排队"
+  ]
+ },
+ "carry_queue_note": "(1) 重标定 1.03/0.98/CV 否决（053002 的三条 ttft_cv 里有两条在基线臂触发）—— human-blocking；(2) 由 reg.build_registry() 派生 MEASURED_UNSTABLE；(3) fix(scope) 落地路径；(4) linear panel 行 9-16；(5) MKL_NUM_THREADS 已划掉；(6) 文档修正；(7) ~172 未合并分支。REMOVED: (8) b1 前缀缓存 gather（053002 已修，1260/1260）、(9) 6.3 ms 构造开销（本轮回退为跨口径伪差）。下一变量应在调度/批形成或 prefill 稳态。已关闭：b8 KV 拷贝、mirror 抑制、engine bookkeeping、decode 线程加宽、KV 块池容量。",
+ "outcome_detail": "rejected: 只读轮，无门禁消耗、无代码改动，分支保留，main 未触碰"
+}

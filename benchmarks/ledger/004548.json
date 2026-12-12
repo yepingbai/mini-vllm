@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-004548-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-07T00:46:37+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/004548/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a finding's citation must contain the thing it cites). FINDING_THREAD_REACHABILITY.md:77 said '`start_order` 是每个 pass 的标签（`scripts/run_gate.py:512-536`），不是每轮的'. Verified: 512-527 is run_case's response parsing, 529 is `def pass_windows(rounds)` returning `list[tuple[str, int, int, tuple[str, str]]]`, 530-536 its docstring; `start_order` count in 512-536 is 0. The label is unpacked at 663 from pass_windows() and written into every round record at 688 as `\"start_order\": label`, constant per pass. The bullet now points at :663/:688 and says the value is constant inside the pass. Also re-checked the same document's :82 pooled-median citation (collect() :298, per-side calls :695-696, field medians :312-317) -- still resolves, repaired in 235057. No file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+  "perf_index": 1.0,
+  "proposal_id": "004548-start-order-citation",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. The thread-reachability finding rebuts the 'whoever runs first looks ~5% faster' misreading partly by noting that `start_order` is a per-pass label rather than a per-round one, and pinned that claim to `scripts/run_gate.py:512-536`. That span is the tail of `BenchServer.run_case` (504-527) plus `def pass_windows` (529) and its docstring; the token `start_order` occurs nowhere in it. The data flow is at :663, `for pass_index, (label, lo, hi, start_order) in enumerate(passes)`, and :688, where each round record is written with `\"start_order\": label` -- a pass-constant value. The bullet now cites those two lines, which makes the 'per-pass, not per-round' claim checkable while leaving its content (2 passes x 2 rounds, ABBA/BAAB alternating inside a pass) unchanged. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "004548",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:214238-bucket-completeness",
+  "tl_signoff": "agent1 (TL)"
+}

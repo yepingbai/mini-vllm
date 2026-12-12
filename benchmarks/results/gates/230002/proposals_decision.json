@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "230002",
+  "id": "skip-special-tokens-text-only",
+  "note": "release-safety 记录：skip_special_tokens 的文本/ token 分离、停标记覆盖与 holdback 切分实测"
+ },
+ "filed": [
+  "skip-special-tokens-text-only",
+  "skip-special-tokens-text-only-w2",
+  "skip-special-tokens-text-only-w3",
+  "skip-special-tokens-text-only-w4",
+  "skip-special-tokens-text-only-w5",
+  "skip-special-tokens-text-only-w6",
+  "skip-special-tokens-text-only-w7",
+  "skip-special-tokens-text-only-w8"
+ ],
+ "record": "benchmarks/results/gates/230002/proposals.json",
+ "refuted": [
+  "skip-special-tokens-text-only-w2",
+  "skip-special-tokens-text-only-w3",
+  "skip-special-tokens-text-only-w4",
+  "skip-special-tokens-text-only-w5",
+  "skip-special-tokens-text-only-w6",
+  "skip-special-tokens-text-only-w7",
+  "skip-special-tokens-text-only-w8"
+ ]
+}

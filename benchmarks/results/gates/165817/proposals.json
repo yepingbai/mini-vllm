@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "mini-vllm 的 linear 分发中心与 tp 状态（layers/linear.py 237 行 + utils/parallel.py 25 行）的十二条记录（只读探针：in=4/out=16 的玩具权重直接调 _panel_plan/_linear/四个 weight_loader，不加载 Qwen 权重、不起服务、47 个观测点，其中 4 条预期报错）：（1）_panel_plan 四个前置条件里只有行数 % 8 是取整条件；(8,4)/(24,4) 分别给每 panel 1/3 行，8 面板是切输出维不是切 batch；视图 (8,4,2) stride [8,1,4] 零拷贝；（2）大权重阈值判 numel 且是 >=：64000x1000（恰好 64e6）→ 4 面板 (4,1000,16000)，63992x1000（差 8000 元素）→ 8 面板，两者都没有日志；65534x1000 因行数 % 8 直接 None；（3）plan 缓存键只有 (data_ptr, bias is None)，无淘汰：cache=None 每次重算、cache={} 三次算一次；重绑 weight 后 cache_len=2 且旧 storage 仍被 entry[0] 持有不释放；同 data_ptr 换 shape 复用旧 plan 直接 RuntimeError: batch2 期望 [8,8] 实得 [8,4]；（4）键里的 bias is None 是死分量（带 bias 恒返回 None），同一 weight 两种调用留两条 entry（plans=[None,真plan]、keys=[False,True]）；（5）面板路径与 F.linear 不逐位相等：rows=1 相等、rows 2..7 差 2.38e-07、rows=8 差 4.77e-07，direct 路径 rows 9/10 严格相等；padded 分支 rows=1 差 1.19e-07 但与两行 GEMM 的第 0 行逐位相等；所以 test_linear_layout.py:104 在真实形状上钉的 rows 1/8 逐位相等是形状巧合而非路径不变量；（6）dispatch 只看 dim()==2 与 0<rows<=8：非连续 x（stride 2）仍走 bmm（差 2.38e-07），非连续 weight 退回 F.linear，rows=0 与 3D 走 F.linear；bias 关掉面板分支；（7）面板输出列序正确（与手写 8 段 bmm 逐位相等），bf16 下差 0.0，in_features=1 可跑；（8）tp 状态是模块全局 + 构造期快照：tp=2 建层后 reset 到 1，layer.tp_size 仍 2、weight 仍 (8,4)；init_parallel_state 只有 int 强转、无重复初始化守卫，QKV 在 super().__init__ 之前就读 get_tp_size()；（9）只有 divide 有可读断言（divide(10,3) → AssertionError: 10 not divisible by 3），MergedColumn/QKV 的 chunk(tp_size)[tp_rank] 不可整除时抛无上下文的 IndexError；（10）shard 布局：MergedColumn([4,8]) 落 0-3/4-11、shard_id=2 → IndexError；QKV(4,2,4,2) 的 q/k/v 在 0-7/8-11/12-15，省略 kv heads → (24,4)，shard 'qk' → 空信息 AssertionError；MergedColumn 偏移用 sum//tp、数据用 chunk，两套切分必须一致；（11）RowParallelLinear 的 bias 各 rank 都是全量复本（1D 直接 copy_），forward 只给 tp_rank 0 传 bias；（12）LinearBase 可实例化但 forward 抽象、_linear_cache 在基类建好，子类漏传就退化成每步重算 plan 且无报警。纯文档记录，无 perf 变量，不跑门禁，不改代码。",
+    "measured": true,
+    "variable": "layers/linear.py 的面板 plan 决策与缓存契约、面板/padded/direct 三条路径的数值边界、utils/parallel.py 的 tp 快照与四个 weight_loader 的 shard 偏移（文档记录，无 perf 变量）",
+    "verdict": "approved",
+    "id": "linear-panel-plan-cache-tp-ledger"
+  },
+  {
+    "agent": "w2",
+    "claim": "把 shape 加进 plan 缓存键能省掉一次视图构造",
+    "measured": false,
+    "variable": "缓存键",
+    "verdict": "refuted",
+    "id": "panel-cache-key-shape-b1"
+  },
+  {
+    "agent": "w3",
+    "claim": "把 entry[0] 换成弱引用可避免旧权重滞留",
+    "measured": false,
+    "variable": "缓存生命周期",
+    "verdict": "refuted",
+    "id": "panel-cache-weakref-b2"
+  },
+  {
+    "agent": "w4",
+    "claim": "去掉键里的 bias is None 能少一条 entry",
+    "measured": false,
+    "variable": "缓存键",
+    "verdict": "refuted",
+    "id": "panel-bias-deadkey-b3"
+  },
+  {
+    "agent": "w5",
+    "claim": "把 _LARGE_WEIGHT_ELEMS 调到 32e6 能覆盖更多 head",
+    "measured": false,
+    "variable": "面板阈值",
+    "verdict": "refuted",
+    "id": "panel-threshold-tune-b4"
+  },
+  {
+    "agent": "w6",
+    "claim": "对非连续 x 先 contiguous 再 bmm 能更快",
+    "measured": false,
+    "variable": "输入布局",
+    "verdict": "refuted",
+    "id": "panel-contiguous-x-b5"
+  },
+  {
+    "agent": "k7",
+    "claim": "按 weight dtype 分别缓存 panel 视图能省一次 transpose",
+    "measured": false,
+    "variable": "缓存键",
+    "verdict": "refuted",
+    "id": "panel-dtype-plan-k6"
+  },
+  {
+    "agent": "k8",
+    "claim": "给 init_parallel_state 加已初始化守卫能防顺序错",
+    "measured": false,
+    "variable": "tp 状态",
+    "verdict": "refuted",
+    "id": "tp-init-guard-k7"
+  }
+]

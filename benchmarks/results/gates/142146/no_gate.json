@@ -1,0 +1,100 @@
+{
+  "run_id": "142146",
+  "kind": "no_gate",
+  "branch": "bench-dev-improved-142146-agent1",
+  "base_sha": "b2668c48cd43ebee5686d60480aab08220b1699a",
+  "generated_at": "2026-11-30T14:26:16+08:00",
+  "gate_invoked": false,
+  "reason": "No perf variable this round. All four perf lanes are structurally closed and no lane produced an admissible single-variable change: attention 1.0278 (door #1, in-situ), scheduling 1.0081 (door #11 plus the running-set admission defect below, gate-inert by construction), linear 1.0074 (rows==8 panel sweep, bias-corrected to ~1.000 against a NULL control reading 0.92/0.89 under loadavg 26-31; rows==512 needs a per-shape schedule and still leaves the 26%-of-FLOPs head at 0.934), memory 1.0167 arithmetic ceiling (allocator bookkeeping only; the 293.6 MB/step KV gather in the 362 MB/step churn IS door #1, already measured at 1.0278). The memory lane's in-process interleaved A/B that removes all nine per-step input tensors (bit-identical decode) read b8 0.9926 / b1 1.0057 at CV 7-9%, i.e. below resolution. Escape clause applied per docs/SCHEDULED_CYCLE_PROMPT.md: a round whose measured ceiling is under the bar records the reason instead of burning ~6 minutes of ABBA to reconfirm 1.000. The approved change set is two client-visible accounting defects in the SSE usage shape plus their pins; the gate never constructs the API server, so no gate case can move. Suite is the whole verification for this round.",
+  "loadavg_during_lanes": "6.91 / 17.74 / 18.79 at construction time (32 logical CPUs, 8 torch threads); earlier 11-30 during the memory and linear probes",
+  "proposal_lanes": {
+    "correctness": {
+      "id": "corr-142",
+      "verdict": "propose",
+      "role": "main",
+      "landed": true,
+      "summary": "streaming /v1/chat/completions include_usage emitted usage on choice-bearing chunks and, for n>1, repeated prompt_tokens once per candidate; now one trailing chunk with choices==[] whose usage equals the non-streaming response"
+    },
+    "correctness_prev": {
+      "id": "corr-141",
+      "verdict": "propose",
+      "role": "main (deferred from 141216, landed this round)",
+      "landed": true,
+      "summary": "streaming /v1/completions include_usage emitted one usage chunk PER CHOICE; now aggregates per choice and emits one whole-request chunk before [DONE]"
+    },
+    "sampling": {
+      "id": "samp-142",
+      "verdict": "propose",
+      "role": "deferred",
+      "landed": false,
+      "summary": "top_k=0 (vLLM's preferred 'disabled' spelling) is 400 at SamplingParams while schema and kernel accept it; same lane REFUTES the previously queued '500' diagnosis (all four routes return 400 via the ValueError handler) and finds a separate live defect: min_tokens is documented but not forwarded by either request model, so {\"min_tokens\":8} silently no-ops. One-line coercion + 3-line schema field + tests; deferred to its own round."
+    },
+    "scheduling": {
+      "id": "sched-142",
+      "verdict": "propose",
+      "role": "deferred",
+      "landed": false,
+      "summary": "scheduler.py:69 prefill admission tests only len(scheduled_seqs), never len(self.running), so the running set can reach 2x max_num_seqs; reproduced with max_num_seqs=2 -> running=4, and the over-admission makes the model_runner worst-case KV reservation unsound. Gate-inert (gate uses max_num_seqs=16 with <=8 requests) but a scheduler contract fix deserves its own round with the preemption/KV interaction pinned. Second finding queued with it: scheduler.py:141 length_limit goes <=0 for a prompt >= max_model_len, so the window check is vacuous rather than enforced on the offline LLM.generate path."
+    },
+    "release": {
+      "id": "rel-142",
+      "verdict": "reject",
+      "role": "docs/guard errata",
+      "landed": false,
+      "summary": "tooling green (gate_registry --check exit 0 at 57 entries; check_release_state ok=true) but the dashboard snapshot landed at 141216 claims '当前 prerelease 377fa8ae' and dashboard.json head_sha 377fa8ae, a commit no pushed ref contains (origin/prerelease = b2668c4); neither verifier compares head_sha, and index.html/PERF_TREND counts are unguarded. Queued with a concrete fix: make check_release_state.py assert the recorded sha is reachable from origin/prerelease. This round's publish runs ON prerelease, so the snapshot it writes names the true base commit b2668c4 and the false claim disappears."
+    },
+    "attention": {
+      "id": "attn-142",
+      "verdict": "reject",
+      "ceiling_index": 1.0278
+    },
+    "linear": {
+      "id": "lin-142",
+      "verdict": "reject",
+      "ceiling_index": 1.0074
+    },
+    "memory": {
+      "id": "mem-142",
+      "verdict": "reject",
+      "ceiling_index": 1.0167
+    },
+    "methodology": {
+      "id": "meth-142",
+      "verdict": "abstain_no_landing",
+      "role": "docs errata",
+      "landed": false
+    }
+  },
+  "accepted_change": {
+    "kind": "correctness+test",
+    "summary": "Make the streaming SSE usage chunk mean the same thing on both endpoints: ONE trailing chunk immediately before [DONE], choices == [], usage covering the whole request (prompt billed once, completion summed over choices). Before this round /v1/completions emitted one usage chunk per choice and /v1/chat/completions attached usage to a choice-bearing chunk; both re-billed prompt_tokens n times for n>1 and disagreed with their own non-streaming responses for the identical payload.",
+    "files": {
+      "mini_vllm/server/api_server.py": "a70aeb702f288cbca42525c98b1d48c0e569e1513ee65ede8ca5548441f7aa93",
+      "tests/test_api_server.py": "6eaf74f25fb79ff5eb32b1ab332a366560d96b096634a6e14149a232860cc09e"
+    },
+    "completions_path": {
+      "site": "mini_vllm/server/api_server.py:_stream_completions (aggregation added at the outer generator, after the worker-cancel finally, before the [DONE] sentinel)",
+      "before": "each finished choice yielded its own {choices: [], usage: ...} chunk, so n choices produced n usage chunks each carrying the full prompt_tokens",
+      "after": "usages[index] is collected per finished choice; after the loop one chunk is emitted with choices == [] and usage = {prompt once (summed only over index % n == 0, valid because jobs indices are i*n+j), completions summed over all choices, total = sum}",
+      "why_prompt_once": "engine.generate returns a per-choice usage whose prompt_tokens is the full prompt; summing over every choice multiplies the bill by n"
+    },
+    "chat_path": {
+      "site": "mini_vllm/server/api_server.py:_stream_chat (finalization moved out of the per-choice branch)",
+      "before": "yield chunk(index, {}, None, _usage_dict(output.usage)) -- a usage-bearing chunk that still carried a choice with finish_reason null, one per candidate, each reporting the full prompt_tokens",
+      "after": "same aggregation shape as the completions sibling: one trailing chat.completion.chunk with choices == [], prompt_tokens taken once from the first finished choice, completion_tokens summed",
+      "contract": "OpenAI/vLLM spec: the include_usage chunk is a single extra event with choices == [] emitted before [DONE]; strict stream parsers otherwise see an empty-delta choice with finish_reason null and mis-associate it with the stream end"
+    },
+    "tests_added": {
+      "tests/test_api_server.py::test_stream_usage_with_multiple_choices_is_billed_once": "completions n=2: exactly 1 usage chunk, choices == [], byte-equal to the non-streaming n=2 usage, is chunks[-1] (immediately before [DONE]), and streamed text length == 2x a single choice",
+      "tests/test_api_server.py::test_chat_stream_usage_matches_non_stream_and_has_no_choice": "chat n=2: exactly 1 usage chunk equal to the non-streaming usage, choices == [], last before [DONE], no other chunk carries a usage key; then n=1 asserts the same choices == [] shape"
+    },
+    "bite": "completions test: reverting only mini_vllm/server/api_server.py (keeping the new test) gives '1 failed, 28 passed' and the new test is the only failure -- AssertionError: expected 1 whole-request usage chunk, got 2. chat test: RED at b2668c4 (2 usage chunks, prompt summed 14 vs non-stream 7) and GREEN after the fix per the lane's /tmp/corr142 run.",
+    "suite": "369 -> 371 (2 new tests), all green",
+    "gate_inert": "the gate cases go through LLM.generate / bench_gate, never through FastAPI, so no SSE shape can affect decode_b1, decode_b8 or prefill_512; no golden data, threshold, estimator or sample-count was touched"
+  },
+  "deferred_with_plan": [
+    "samp-142: top_k=0 -> -1 coercion in SamplingParams.__post_init__ + min_tokens schema field and pass-through on both request models (README:193/241 advertise a control that currently no-ops); both endpoint-visible, tests in /tmp/samp142.",
+    "sched-142: scheduler.py:69 admission must count len(self.running) + len(scheduled_seqs); pin the running-set cap and the preempt/re-prefill livelock with a pure-python scheduler test; also the vacuous max_model_len check for offline LLM.generate.",
+    "rel-142: extend check_release_state.py to assert the recorded dashboard head_sha is reachable from origin/prerelease (377fa8ae was not), and wire CYCLE_RUNBOOK §7 to the landed verifier instead of make_trend.py."
+  ]
+}

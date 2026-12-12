@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "231008-r2",
+  "created_at": "2026-12-07T23:11:49+0800",
+  "branch": "bench-dev-improved-231008-r2-agent1",
+  "proposal_id": "run-id-suffix-is-clock-collision",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:run-id-suffix-is-clock-collision",
+  "tl_signoff": "SIGNED:run-id-suffix-is-clock-collision",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: cycle_guard.py:354-371 resolve_run_id takes its base from time.strftime('%H%M%S') - no date - and appends -rN only when archive_taken() or the branch is taken, so the same clock id on a later day collides. Today the base 231008 is owned by the 2026-12-02 cycle (created_at 2026-12-02T23:18:26+0800, commit 56d4d46e) and the guard returned 231008-r2: two cycles five days apart. All 103 X/X-rN pairs in the archive are cross-day and 0 are same-day, so the suffix marks an id taken by another date rather than a same-cycle re-record, and the five pairs previously read as contradictory re-records are just different days. The lock receipt cannot distinguish the two: owner.json stores only the resolved run_id. Counted over ledger stems, with same-day meaning identical first 10 chars of created_at.",
+  "notes": "see docs/CYCLE_RUNBOOK.md 7.23",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/231008-r2/proposals_decision.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

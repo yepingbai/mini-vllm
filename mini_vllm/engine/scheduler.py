@@ -13,6 +13,14 @@ from mini_vllm.engine.block_manager import BlockManager
 from mini_vllm.engine.outputs import StepOutput
 from mini_vllm.engine.sequence import Sequence, SequenceStatus
 
+# A chunk-only prefill step may not be followed by another one while a decoder is
+# resident: without a bound, a long prompt that arrives mid-run keeps the engine
+# in pass 1 for as many steps as the prompt has chunks and the resident decoders
+# gain no token at all (measured: 29 consecutive steps at a 900-token head with
+# ``max_num_batched_tokens=32``).  The bound is a policy trade-off, exposed on the
+# instance so it can be tuned or overridden in tests.
+MAX_CONSECUTIVE_PREFILL_ONLY_STEPS = 8
+
 
 class Scheduler:
     def __init__(self, config: Config):
@@ -27,6 +35,10 @@ class Scheduler:
         self.waiting: deque[Sequence] = deque()
         self.running: deque[Sequence] = deque()
         self.num_preemptions = 0
+        # Consecutive scheduling passes that admitted only chunked (still
+        # WAITING) prefill work and therefore produced no token for anyone.
+        self.max_consecutive_prefill_only_steps = MAX_CONSECUTIVE_PREFILL_ONLY_STEPS
+        self.num_prefill_only_streak = 0
 
     # ------------------------------------------------------------------- queues
     def is_finished(self) -> bool:
@@ -59,14 +71,39 @@ class Scheduler:
 
     # --------------------------------------------------------------- scheduling
     def schedule(self) -> tuple[list[Sequence], bool]:
-        return self._schedule(allow_retry=True)
+        return self._schedule()
 
-    def _schedule(self, allow_retry: bool) -> tuple[list[Sequence], bool]:
+    def _schedule(self) -> tuple[list[Sequence], bool]:
+        self._requeue_unaccounted()
+
+        # 0. Fairness guard: a chunk-only prefill pass returns from pass 1 on
+        # every step, so a long prompt that keeps being chunked starves every
+        # resident decoder for the whole prompt.  Once the limit of such steps
+        # has gone by, force a decode pass before continuing.  The guard needs
+        # the KV headroom for every resident's next block (summed, not per
+        # sequence): decoding a resident that then cannot append would preempt it
+        # and make the engine refuse a batch it used to finish.
+        if (
+            self.running
+            and self.waiting
+            and self.num_prefill_only_streak >= self.max_consecutive_prefill_only_steps
+            and self.block_manager.num_free_blocks
+            >= sum(self.block_manager.blocks_needed(seq) for seq in self.running)
+        ):
+            return self._schedule_decode()
+
         scheduled_seqs: list[Sequence] = []
         num_batched_tokens = 0
 
         # 1. prefill: admit waiting requests, filling up the token budget
-        while self.waiting and len(scheduled_seqs) < self.max_num_seqs:
+        # scheduled_seqs is local to this call, so gating on it alone ignores the
+        # sequences already resident from earlier decode steps: with requests
+        # arriving mid-run the running set grew until the KV pool ran out.
+        # num_active charges every sequence this pass touches -- resident ones
+        # up front, plus each admission, whether it moved to running or stayed
+        # queued as a chunked-prefill head.
+        num_active = len(self.running)
+        while self.waiting and num_active < self.max_num_seqs:
             seq = self.waiting[0]
             remaining = self.max_num_batched_tokens - num_batched_tokens
             if remaining == 0:
@@ -90,10 +127,26 @@ class Scheduler:
                 seq.status = SequenceStatus.RUNNING
                 self.waiting.popleft()
                 self.running.append(seq)
+            num_active += 1
             scheduled_seqs.append(seq)
 
         if scheduled_seqs:
+            # A pass that completes at least one prompt emits a token, so it is
+            # real progress for the resident decoders, not a stall.
+            if any(
+                seq.num_cached_tokens + seq.num_scheduled_tokens == seq.num_tokens
+                for seq in scheduled_seqs
+            ):
+                self.num_prefill_only_streak = 0
+            else:
+                self.num_prefill_only_streak += 1
             return scheduled_seqs, True
+
+        return self._schedule_decode()
+
+    def _schedule_decode(self) -> tuple[list[Sequence], bool]:
+        scheduled_seqs: list[Sequence] = []
+        self.num_prefill_only_streak = 0
 
         # 2. decode: one token per running request
         while self.running and len(scheduled_seqs) < self.max_num_seqs:
@@ -111,24 +164,66 @@ class Scheduler:
                 scheduled_seqs.append(seq)
 
         if not scheduled_seqs:
-            # Every running sequence was preempted: retry the prefill pass, which
-            # can now use the freed blocks.
-            if self.running and allow_retry:
-                return self._schedule(allow_retry=False)
+            # Reaching this point means the decode pass either preempted every
+            # running sequence or ran nothing at all, and the prefill pass admitted
+            # nothing -- the pool cannot hold a single sequence.  Retrying the
+            # prefill pass cannot help: preemption freed nothing to allocate.
             if self.waiting:
                 seq = self.waiting[0]
                 raise RuntimeError(
                     "KV cache is too small to run a single sequence: "
-                    f"{self.block_manager.num_free_blocks} free blocks x {self.block_size} tokens, "
+                    f"{self.block_manager.num_total_blocks} total blocks x {self.block_size} tokens, "
                     f"sequence {seq.seq_id} needs {seq.num_blocks} blocks "
-                    "(lower max_model_len/max_num_seqs or raise num_kvcache_blocks)"
+                    "(raise num_kvcache_blocks or lower max_model_len)"
                 )
             raise RuntimeError("scheduler has nothing to run")
 
         self.running.extendleft(reversed(scheduled_seqs))
         return scheduled_seqs, False
 
+    def _requeue_unaccounted(self) -> None:
+        """Send back to ``waiting`` any resident sequence whose step was dropped.
+
+        ``schedule`` hands out work by setting ``num_scheduled_tokens`` and the
+        token only becomes cached in ``postprocess``.  A step that never reaches
+        ``postprocess`` -- the forward raised, or the caller abandoned it --
+        therefore leaves the sequence in ``running`` with a non-zero counter and
+        no KV written for it.  The next pass would skip the prefill branch (that
+        branch only reads ``waiting``) and decode it one token at a time, so a
+        prompt with zero prefilled tokens would be stepped as a decode, no prompt
+        block would ever be hashed, and ``num_tokens`` would advance past the KV
+        that exists -- poisoning every later ``generate()`` on the same engine.
+
+        Requeueing is the honest repair: the same three mutations ``preempt``
+        makes, minus the preemption counter, because nothing was preempted.  It
+        costs one re-prefill of a sequence whose output was already lost.
+        """
+        for seq in [s for s in self.running if s.num_scheduled_tokens]:
+            self.running.remove(seq)
+            seq.status = SequenceStatus.WAITING
+            seq.is_prefill = True
+            seq.num_scheduled_tokens = 0
+            self.block_manager.deallocate(seq)
+            self.waiting.appendleft(seq)
+            # The dropped step never produced a token, so it must not count
+            # toward the prefill-only streak: the history it was counted in is
+            # gone with the KV.  Resetting unconditionally above the loop would
+            # disable the guard entirely (measured: 29 -> 29 steps).
+            self.num_prefill_only_streak = 0
+
     def preempt(self, seq: Sequence) -> None:
+        # Detach before requeueing: a sequence that is still in ``running`` (or,
+        # defensively, already back in ``waiting``) would otherwise be schedulable
+        # twice -- the next prefill pass would admit the copy from ``waiting`` and
+        # append it to ``running`` again, and one decode step would then run the
+        # same sequence twice, writing a token and a KV row that ``postprocess``
+        # never accounts.  ``_requeue_unaccounted`` above and ``abort`` below both
+        # detach first for the same reason; the two engine call sites hand over a
+        # sequence they already popped, so these guards are no-ops there.
+        if seq in self.running:
+            self.running.remove(seq)
+        if seq in self.waiting:
+            self.waiting.remove(seq)
         self.num_preemptions += 1
         seq.status = SequenceStatus.WAITING
         seq.is_prefill = True

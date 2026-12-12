@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "224009",
+  "created_at": "2026-12-07T22:42:26+0800",
+  "branch": "bench-dev-improved-224009-agent1",
+  "proposal_id": "pytest-json-has-no-schema",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:pytest-json-has-no-schema",
+  "tl_signoff": "SIGNED:pytest-json-has-no-schema",
+  "decision": "rejected",
+  "reason": "accepted release-engineering record, no perf variable: benchmarks/results/gates/<run>/pytest.json has no schema (796 files, 75 distinct top-level key signatures, 29 singletons) and check_evidence.py reads only five fields - passed (:339 E1, :5300 A48), summary (:364-366 E2), failed/errors (:380-388 E4), new_tests (:5900-5904 A57); raw is read only from the ledger row's test_suite.raw (:5286) and suite_size (90 files) has no reader anywhere. E0-E4 also sit behind check_dir's record gate (:201-203), so the 27 pytest.json files in comparison-only dirs are never parsed. Measured on all 814 gate dirs today; counting rule is tuple(sorted(top keys)) in the runbook section.",
+  "notes": "see docs/CYCLE_RUNBOOK.md 7.20",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/224009/proposals_decision.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

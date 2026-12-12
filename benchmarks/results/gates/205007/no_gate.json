@@ -1,0 +1,77 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "figs-axis-semantics",
+ "b8_basis": "not measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "ac7820ab",
+ "baseline": null,
+ "branch": "bench-dev-improved-205007-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/ledger/205007.json",
+  "benchmarks/results/gates/205007/no_gate.json",
+  "benchmarks/results/gates/205007/pytest.json",
+  "benchmarks/results/gates/205007/proposals_decision.json",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "config": null,
+ "cycle": "205007",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "make_trend.py draws two figures whose axes no doc explains: xs is a ledger ROW index (range(1,len(entries)+1) at :109) labelled 'cycle #' at :125, so retry rows sit as their own x (838 rows; the last accepted is x=708); perf_trend has only two series -- accepted and 'rejected / inconclusive' (:123) -- and the red one actually carries rejected 751 + timeout 17 + inconclusive 8, while 51 rows with no perf_index (rejected 50, inconclusive 1) enter neither series and leave no gap; the y axis is a same-cycle-baseline ratio, not tok/s. perf_abs's ylabel says 'output tok/s' (:146) but throughput() (:74-89) plots decode_tok_s and only falls back to out_tok_s for old records, so B8 78.76 is a decode number; also 'decode_tok_s or out_tok_s' at :89 falls back when the measurement is exactly 0.0. baseline lines are per-cycle baselines, not a fixed reference. Nothing measured: release-engineering record, perf_index 1.0.",
+ "one_variable": "docs/CYCLE_RUNBOOK.md §7.9",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "figs-axis-semantics",
+  "filed": [
+   "figs-axis-semantics",
+   "figs-axis-semantics-w2",
+   "figs-axis-semantics-w3",
+   "figs-axis-semantics-w4",
+   "figs-axis-semantics-w5",
+   "figs-axis-semantics-w6",
+   "figs-axis-semantics-w7",
+   "figs-axis-semantics-w8"
+  ],
+  "record": "benchmarks/results/gates/205007/proposals_decision.json"
+ },
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: make_trend.py draws two figures whose axes no doc explains: xs is a ledger ROW index (range(1,len(entries)+1) at :109) labelled 'cycle #' at :125, so retry rows sit as their own x (838 rows; the last accepted is x=708); perf_trend has only two series -- accepted and 'rejected / inconclusive' (:123) -- and the red one actually carries rejected 751 + timeout 17 + inconclusive 8, while 51 rows with no perf_index (rejected 50, inconclusive 1) enter neither series and leave no gap; the y axis is a same-cycle-baseline ratio, not tok/s. perf_abs's ylabel says 'output tok/s' (:146) but throughput() (:74-89) plots decode_tok_s and only falls back to out_tok_s for old records, so B8 78.76 is a decode number; also 'decode_tok_s or out_tok_s' at :89 falls back when the measurement is exactly 0.0. baseline lines are per-cycle baselines, not a fixed reference. Nothing measured: release-engineering record, perf_index 1.0.",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/205007/pytest.json",
+  "baseline": 4490,
+  "delta": 0,
+  "failed": 0,
+  "note": "docs-only delta against the tree that produced this session's full-suite run: 4490 passed, 1 warning",
+  "passed": 4490,
+  "raw": "4490 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat ac7820ab..HEAD lists only the ledger row, this gate directory and CYCLE_RUNBOOK.md: no file under mini_vllm/, no script, no test, no golden case, no threshold and no 评测口径 is touched",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:figs-axis-semantics",
+ "tl_approved": true,
+ "tl_proposal_id": "figs-axis-semantics",
+ "tl_signoff": "SIGNED:figs-axis-semantics"
+}

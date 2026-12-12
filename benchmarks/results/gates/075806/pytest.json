@@ -1,0 +1,8 @@
+{
+ "artifact": "benchmarks/results/gates/075806/pytest.json",
+ "failed": 0,
+ "note": "second full run this round, with the gate dir in place: 4489 passed. The first run recorded in this file's history failed 9 archive-discipline tests only because this round's gate dir was still missing pytest.json.",
+ "passed": 4489,
+ "raw": "4489 passed, 1 warning",
+ "suite_size": 4489
+}

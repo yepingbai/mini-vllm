@@ -1,0 +1,108 @@
+{
+ "cycle": "203302",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-203302-agent1",
+ "base_sha": "f40ab77",
+ "approved_proposal": "rel-203302",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "b8_basis": "unchanged; accepted v008 level = ledger/172002.json metrics.decode_b8.candidate.primary_tok_s 79.23574815981877. No timing was run this cycle: the change is the ownership proof inside cycle_guard.py's heartbeat, which the gate never executes.",
+ "one_variable": "how `cycle_guard.py heartbeat` proves and refreshes ownership. Status quo reads owner.json through the *path*, compares run_id, then refreshes the *path* with Path.touch() -- a check-then-act window in which a concurrent release either (a) makes the heartbeat re-create the lock directory for a run that already released it, or (b) makes it refresh a *different* run's fresh lock and extend a foreign TTL, which is exactly what the function's own docstring says cannot happen. Landed: open the lock directory once, read owner.json and refresh the directory plus owner.json through that fd, and re-check st_nlink afterwards so a lock detached underneath the refresh reports ownership_lost instead of a false ok:true.",
+ "changed_files": [
+  "scripts/cycle_guard.py",
+  "tests/test_cycle_guard_heartbeat_ownership.py",
+  "benchmarks/results/gates/203302/no_gate.json",
+  "benchmarks/results/gates/203302/pytest.json",
+  "benchmarks/results/gates/203302/accuracy.json",
+  "benchmarks/ledger/203302.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "git diff --stat f40ab77 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py benchmarks/check_accuracy.py is empty (0 lines): the change is the cycle lock helper under scripts/ plus its tests",
+  "the heartbeat is not on the timed path at all -- scripts/run_gate.py and benchmarks/bench_gate.py never import cycle_guard, and the two new tests drive cmd_heartbeat on tmp_path locks only, opening no engine and allocating no KV"
+ ],
+ "reason": "cycle_guard.py is the only thing standing between two scheduled cycles and a corrupted benchmark, and its heartbeat was the one command in that file that still did check-then-act on a path. Every other command had already been hardened against the same race -- acquire() claims with an atomic mkdir, release_checked() renames the lock aside and compares ownership on the detached directory, _reattach() refuses to replace a directory someone re-acquired -- precisely because a path snapshot followed by a path write is not ownership. The heartbeat was left behind, and its failure mode is the worst of the set: it does not corrupt one cycle, it either keeps a dead cycle's lock alive (blocking every later cycle for the full TTL) or, in the re-acquire case, silently extends a live foreign cycle's TTL while reporting ok:true. Both directions are now pinned by tests that fail on the unpatched file (2 failed before, 16 passed after, 14 pre-existing contracts unchanged). Threshold-free, cannot move perf_index, and it hardens the scheduling substrate that every future gate depends on.",
+ "defect_provenance": [
+  "scripts/cycle_guard.py cmd_heartbeat -- `owner = read_owner()` then `LOCK.touch(); OWNER.touch()`: the run_id is proven against a snapshot of the path and then a different object at that path is refreshed",
+  "scripts/cycle_guard.py cmd_heartbeat -- Path.touch() creates a missing path, so a release landing between the check and the touch resurrects .orchestrator/cycle.lock as an ownerless directory; acquire() then sees a fresh mtime and refuses with lock_busy for the whole 30-minute TTL",
+  "scripts/cycle_guard.py cmd_heartbeat -- the re-acquire case refreshes the *new* owner's directory and owner.json, i.e. run A's heartbeat extends run B's TTL, contradicting the docstring's 'but only for the run that owns it'",
+  "tests/test_cycle_guard_heartbeat_ownership.py -- the file's 4 contracts (no_lock / missing_run_id / run_id_mismatch / owned-refresh) all drive a lock that nothing else touches concurrently, so neither race had a test that could fail"
+ ],
+ "correctness_evidence": {
+  "bite": "Red first, on the unpatched file: 2 failed, 6 passed in 0.40s. test_heartbeat_never_refreshes_a_lock_reacquired_during_the_refresh fails with 'DID NOT RAISE SystemExit' plus a captured {\"ok\": true, \"run_id\": \"run-A\", \"age_s\": 0.0} -- the old code reported success while refreshing run-B's 600 s-old lock down to 0 s. test_heartbeat_does_not_create_a_stray_lock_file_when_released_mid_flight fails with NotADirectoryError inside OWNER.touch() -- the old code re-created the lock path after a release had removed it. Both are injected at os.utime, the one seam Path.touch() itself uses, so the wrapper is exercised unchanged by both the old and the new implementation.",
+  "before_after": "before: 2 failed, 6 passed (tests/test_cycle_guard_heartbeat_ownership.py + tests/test_cycle_guard_release.py). after: 16 passed. The 4 pre-existing heartbeat contracts and the 10 release contracts are untouched and still pass, so the fd rewrite is behaviour-preserving on every documented path (no_lock / missing_run_id / run_id_mismatch / ok payload unchanged; the new failure reason ownership_lost only fires where the old code either resurrected the lock or refreshed a foreign one).",
+  "positive_control": "the new failure path is not a blanket refusal: test_heartbeat_refreshes_the_lock_it_owns (pre-existing) still gets ok:true with age_s ~0.0 through the fd path, and a real run on this cycle's own live lock returned {\"ok\": true, \"run_id\": \"203302\", \"age_s\": ...} throughout construction.",
+  "regression_matrix": [
+   "lock absent -> no_lock, exit 1 (unchanged)",
+   "owner.json unreadable/absent -> no_lock, exit 1 (unchanged)",
+   "no --run-id -> missing_run_id, exit 1 (unchanged)",
+   "run_id != owner.run_id -> run_id_mismatch + holder, exit 1 (unchanged)",
+   "owned lock -> os.utime on the dir fd and on owner.json via dir_fd, ok:true (unchanged payload)",
+   "released + re-acquired by run B mid-refresh -> ownership_lost, exit 1, run B's age preserved (was: ok:true + run B refreshed)",
+   "released with no re-acquire mid-refresh -> ownership_lost, exit 1, nothing left at the lock path (was: ownerless lock resurrected)"
+  ]
+ },
+ "test_suite": {
+  "passed": 991,
+  "failed": 0,
+  "baseline": 989,
+  "raw": "991 passed, 1 warning in 33.76s",
+  "artifact": "benchmarks/results/gates/203302/pytest.json",
+  "note": "full suite on branch bench-dev-improved-203302-agent1 after the fd-based heartbeat; 2 new tests in tests/test_cycle_guard_heartbeat_ownership.py (6 in file, up from 4), no existing assertion changed and the same 2 tests fail on the unpatched scripts/cycle_guard.py."
+ },
+ "proposals": [
+  {
+   "id": "rel-203302",
+   "lane": "release",
+   "verdict": "approved",
+   "gist": "cycle_guard.py heartbeat proved ownership against a path snapshot and then refreshed the path: a release landing in that window either resurrected the lock for a run that had already released it (acquire() then refuses for the full TTL) or refreshed a foreign run's fresh lock and extended its TTL while reporting ok:true. Now opens the lock dir once, reads and refreshes through that fd, and re-checks st_nlink so the race reports ownership_lost. Red: 2 failed on the old file; green: 16 passed."
+  },
+  {
+   "id": "ver-203302",
+   "lane": "verification",
+   "verdict": "deferred",
+   "gist": "A11 re-derives an accepted row's perf_index for self-consistency and compares its dispersion with the A/A envelope, but no arm compares the recorded value with BAR=1.03 -- B4 binds a gate record's decision=passed to the bar, and a ledger row says accepted, so a row replaying itself exactly at 1.01 is green today. 10-line predicate, zero new constants, real archive byte-identical (8 accepted rows, min 1.0352), 5 tests with 3 mutants killed. Arrived after the TL cut; queued first."
+  },
+  {
+   "id": "mem-203302",
+   "lane": "memory-capacity",
+   "verdict": "deferred",
+   "gist": "the strict MINI_VLLM_KV_MIRROR_MB / _MAXLEN reader: an unparseable or negative value is coerced instead of refused, so a typo silently changes the mirror budget. Red already reproduced at dsh_output/cycle-203302/scratch/repro_mirror_env.py. Arrived before the cut but lost to rel-203302 on one-variable cleanliness."
+  },
+  {
+   "id": "api-203302",
+   "lane": "api",
+   "verdict": "deferred",
+   "gist": "/v1/detokenize has no [0, vocab_size) bound while /v1/completions already refuses the same ids: a negative id is an OverflowError -> 500 server_error with a traceback, and an id >= vocab_size is silently dropped and returns 200 text that no longer describes the request. 17 lines reusing the two existing helpers, 4 red tests, full suite 994 passed. Arrived after the TL cut."
+  },
+  {
+   "id": "akv-203302",
+   "lane": "attn-kv",
+   "verdict": "rejected",
+   "gist": "no_lever, with the price tag: the whole decode attention+KV lane is 8.34 ms of a 99.54 ms b8 step and 1.57 ms of a 61.61 ms b1 step, of which 5.07 ms is the mandatory 250.2 MiB KV read, so the maximum legally removable residue is 3.28% on b8 and the entire b1 lane is 2.54% -- no numerically-identical single variable in this domain reaches 4% on either case. Also kills the archived 'contiguous SDPA operand' idea (measured slower at the shipped shapes)."
+  }
+ ],
+ "late_lanes": [
+  "ver (evidence A11 accepted-below-bar)",
+  "api (/v1/detokenize vocab guard)",
+  "smp (stop_token_ids)",
+  "pfs (bounded prefill deferral)",
+  "gem (b1 linear follow-up)",
+  "akv (attention/KV)"
+ ],
+ "late_lane_note": "Only rel-203302 and mem-203302 returned inside the construction window; the TL judged exactly one proposal, as the contract requires. ver (A11 accepted-below-bar) and api (/v1/detokenize vocab guard) arrived after the cut and both carry a measured red-first plan against this same base_sha -- they are the front of next round's queue, ahead of the carried backlog. smp/pfs/gem returned nothing this round.",
+ "deferred_findings": [
+  "ver-203302: A11 accepted-below-bar predicate, 10 lines, 5 tests / 3 mutants already measured on this base_sha -- top of the queue",
+  "api-203302: /v1/detokenize [0, vocab) 400 contract, 17 lines reusing _model_vocab_size/_first_invalid_token_id, 4 red tests already measured -- second",
+  "mem-203302: strict MINI_VLLM_KV_MIRROR_MB / _MAXLEN reader, red reproduced in scratch/repro_mirror_env.py",
+  "smp-203302: strict stop_token_ids (no return this round)",
+  "pfs-203302: bounded prefill deferrals (no return this round)",
+  "gem-203302: b1 linear follow-up (no return this round)",
+  "docs errata: docs/CLOSED_DOORS.md:10 and docs/SCHEDULED_CYCLE_PROMPT.md:96/:111 still publish non-derivable ceilings 1.052/1.083/1.087 against measured 1.01848/1.02349; diff written, unmerged",
+  "governance: 46 no_gate rows now, every one decision=rejected by construction (perf_index sentinel 1.0 vs the 1.03 bar), so a verified correctness fix can never reach prerelease through this path -- needs a contract ruling, not another cycle",
+  "akv-203302: fused cross-layer KV store is bit-exact and priced at 0.92% of the b8 step -- sub-threshold, do not re-propose as a gate candidate"
+ ],
+ "main_touched": false
+}

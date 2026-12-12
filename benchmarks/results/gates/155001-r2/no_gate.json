@@ -1,0 +1,45 @@
+{
+ "approved_proposal": "155001-r2-dashboard-axis",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed only scripts/check_evidence.py, its test file and README.md, so no engine, gate or golden file moved.",
+ "b8_tok_s": 78.76,
+ "base_sha": "ec9dfaed",
+ "branch": "bench-dev-improved-155001-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_version_dashboard_axis.py",
+  "README.md",
+  "benchmarks/results/gates/155001-r2/no_gate.json",
+  "benchmarks/results/gates/155001-r2/proposals_decision.json",
+  "benchmarks/results/gates/155001-r2/pytest.json",
+  ".orchestrator/proposals/155001-r2/",
+  "benchmarks/ledger/155001-r2.json"
+ ],
+ "cycle": "155001-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "the board's cycle axis is the only claim on the heat table that no arm re-derives; a column headed with the neighbouring run's id or minute reads like a correct one. 11 bundles read, 237 headers read, 711 claims checked, 0 header the curve does not place.",
+ "one_variable": "one variable: the cycle axis a snapshot board prints above its heat table must be the curve the board was cut from. Each versions/vNNN/dashboard.html heads every column with <th title=\"<run> · <MM-DD HH:MM>\">#<n></th> -- the ordinal the cells below are printed under, the run that ordinal belongs to, and the minute it was recorded. A212 resolves each cell's data-tip to its ledger row, but the header above the column only restates the axis and nothing re-reads it: a column headed #277 could carry the neighbouring run's id or minute, or an ordinal the curve never reached, and every number underneath would still resolve. A216 reads the bundle's own trend.json and requires each header's ordinal to name a point of that curve with the header's run id and that point's own minute, and the axis's ordinals to run consecutively in document order. Measured on 11 bundles / 237 headers / 711 claims with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, trend-window-length and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "155001-r2-dashboard-axis",
+  "filed": [
+   "155001-r2-dashboard-axis"
+  ],
+  "record": "benchmarks/results/gates/155001-r2/proposals_decision.json"
+ },
+ "reason": "one variable: the cycle axis a snapshot board prints above its heat table must be the curve the board was cut from. Each versions/vNNN/dashboard.html heads every column with <th title=\"<run> · <MM-DD HH:MM>\">#<n></th> -- the ordinal the cells below are printed under, the run that ordinal belongs to, and the minute it was recorded. A212 resolves each cell's data-tip to its ledger row, but the header above the column only restates the axis and nothing re-reads it: a column headed #277 could carry the neighbouring run's id or minute, or an ordinal the curve never reached, and every number underneath would still resolve. A216 reads the bundle's own trend.json and requires each header's ordinal to name a point of that curve with the header's run id and that point's own minute, and the axis's ordinals to run consecutively in document order. Measured on 11 bundles / 237 headers / 711 claims with 0 drift. No threshold, no golden byte and no measurement path changed. Chosen over summary-row-identity, branch-run-id, proposal-id-prefix, changed-files-truth, manifest-files-existence, tpot-closure, trend-window-length and env-threads-identity, each of which lacks a portable second side, drifts on the immutable archive, or re-reads a field an existing arm already owns.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/155001-r2/pytest.json",
+  "baseline": 3141,
+  "delta": 12,
+  "failed": 0,
+  "note": "12 new tests for A216 (the board's cycle axis must be the curve it sits on); the rest of the archive is unchanged.",
+  "passed": 3153,
+  "raw": "3153 passed, 1 warning"
+ },
+ "timed_path_proof": "The cycle changed only scripts/check_evidence.py, tests/test_check_evidence_version_dashboard_axis.py and README.md; no file under mini_vllm/, benchmarks/golden/, benchmarks/bench_gate.py or scripts/run_gate.py was touched and run_gate was never started.",
+ "timed_path_untouched": true
+}

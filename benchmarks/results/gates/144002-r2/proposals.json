@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "20 个模块里 35 处写盘、集中在 14 个文件；check_evidence.py 与 prelease_publish.py 自身 0 处",
+  "id": "write-site-census",
+  "measured": "write_text 32 / open 写模式 1 / os.replace 1 / shutil.copyfile 1；version_snapshot 8、gate_registry 4、make_live_cycles 4、run_gate 3",
+  "variable": "ast/write_sites",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "35 处写盘没有一个是字符串字面量目标",
+  "id": "write-site-census-w2",
+  "measured": "15 处为链式 (...).write_text，其余为变量或 f-string",
+  "variable": "ast/write_targets",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "唯一能写 benchmarks/golden/ 的是 make_golden.py:175，目标来自 --out 默认 :96",
+  "id": "write-site-census-w3",
+  "measured": "benchmarks/golden/ 只有 golden.json 一份；make_golden 在 scripts/benchmarks/tests 仅命中自身 docstring",
+  "variable": "benchmarks/make_golden",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "make_golden 对已存在目标要求 --force",
+  "id": "write-site-census-w4",
+  "measured": "benchmarks/make_golden.py:105-107 存在即 SystemExit",
+  "variable": "benchmarks/make_golden_guard",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "--check 模式把 4 个渲染脚本 shell 到临时目录后比对",
+  "id": "write-site-census-w5",
+  "measured": "prelease_publish.py:237、:271、:320 三处 tempfile 调用",
+  "variable": "scripts/prelease_publish_check",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "version_snapshot 是写盘最多的模块（8 处），一次快照产出 6 份文件",
+  "id": "write-site-census-w6",
+  "measured": "AST 计数 8；§7.112 已量每个版本目录 6 个文件",
+  "variable": "scripts/version_snapshot",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "4 个真实模块一处不写：check_evidence、check_release_state、ledger_integrity、prelease_publish",
+  "id": "write-site-census-w7",
+  "measured": "其余 2 个零写盘文件是 __init__.py",
+  "variable": "ast/read_only_modules",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "写盘以整体覆盖为主，只有 1 处 os.replace 原子改名",
+  "id": "write-site-census-w8",
+  "measured": "32 处 write_text 对 1 处 os.replace、1 处 shutil.copyfile",
+  "variable": "ast/write_modes",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

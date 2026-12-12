@@ -1,0 +1,8 @@
+{
+ "command": "python -m pytest tests/ -q -p no:randomly",
+ "elapsed_s": 57.0,
+ "failed": 0,
+ "note": "full suite on branch bench-dev-improved-200017-agent1 with the A22 projection arm in place; 1477 baseline + 8 new tests. Run after this file and the ledger row existed.",
+ "passed": 1485,
+ "summary": "1485 passed, 1 warning"
+}

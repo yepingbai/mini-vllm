@@ -1,0 +1,44 @@
+{
+ "approved_proposal": "073349-env-default",
+ "b8_basis": "v011 decode_b8 (ledger 033005)",
+ "b8_tok_s": 78.76,
+ "base_sha": "f528c487",
+ "branch": "bench-dev-improved-073349-agent1",
+ "changed_files": [
+  "README.md",
+  "benchmarks/bench_cpu.py",
+  "docs/RELEASE_STANDARD.md",
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_env_default.py",
+  "benchmarks/ledger/073349.json",
+  "benchmarks/results/gates/073349/no_gate.json",
+  "benchmarks/results/gates/073349/proposals_decision.json",
+  "benchmarks/results/gates/073349/pytest.json"
+ ],
+ "cycle": "073349",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety arm: adds A298, which re-reads the fallback every os.environ.get/os.getenv call gives and rejects a name whose fallback differs between sites; it found MINI_VLLM_BENCH_MODEL read in bench_cpu.py with one developer's model directory while run_gate.py, check_accuracy.py and bench_gate.py fall back to \"\" and fail when the knob is unset, and the harness now fails the same way; 437 files / 11 reads are clean after the fix and no timed path is touched",
+ "one_variable": "env-default",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": 1,
+  "filed": 8,
+  "record": ".orchestrator/proposals/073349/proposals.json"
+ },
+ "reason": "release-safety arm: no inference path is touched, only a new evidence invariant plus the fallback it corrected; the perf lanes stay closed, so the measured baseline of 78.76 tok/s is unchanged and no gate run is warranted",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/073349/pytest.json",
+  "baseline": 4265,
+  "delta": 14,
+  "failed": 0,
+  "note": "14 new tests for A298",
+  "passed": true,
+  "raw": "4279 passed, 1 warning"
+ },
+ "timed_path_proof": "git diff --stat f528c487..HEAD lists scripts/, benchmarks/bench_cpu.py, docs/, tests/, README.md and the ledger/gate bookkeeping only: no file under vllm/ or kernels/ is modified",
+ "timed_path_untouched": true
+}

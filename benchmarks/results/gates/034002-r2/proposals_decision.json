@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "034002-r2",
+  "id": "certificate-identity-coverage",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/034002-r2/proposals_decision.json",
+ "base_sha": "96182d1b",
+ "branch": "bench-dev-improved-034002-r2-agent1",
+ "cycle": "034002-r2",
+ "decision": "rejected",
+ "filed": [
+  "certificate-identity-coverage",
+  "certificate-identity-coverage-w2",
+  "certificate-identity-coverage-w3",
+  "certificate-identity-coverage-w4",
+  "certificate-identity-coverage-w5",
+  "certificate-identity-coverage-w6",
+  "certificate-identity-coverage-w7",
+  "certificate-identity-coverage-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/034002-r2/proposals.json",
+ "run_id": "034002-r2"
+}

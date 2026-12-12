@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "152002-r2",
+  "id": "baseline-worktree-lifecycle",
+  "note": "release-safety 文件记录，无性能变量，decision=rejected / kind=no_gate"
+ },
+ "filed": [
+  "baseline-worktree-lifecycle",
+  "baseline-worktree-lifecycle-w2",
+  "baseline-worktree-lifecycle-w3",
+  "baseline-worktree-lifecycle-w4",
+  "baseline-worktree-lifecycle-w5",
+  "baseline-worktree-lifecycle-w6",
+  "baseline-worktree-lifecycle-w7",
+  "baseline-worktree-lifecycle-w8"
+ ],
+ "record": "benchmarks/results/gates/152002-r2/no_gate.json",
+ "refuted": [
+  "baseline-worktree-lifecycle-w2",
+  "baseline-worktree-lifecycle-w3",
+  "baseline-worktree-lifecycle-w4",
+  "baseline-worktree-lifecycle-w5",
+  "baseline-worktree-lifecycle-w6",
+  "baseline-worktree-lifecycle-w7",
+  "baseline-worktree-lifecycle-w8"
+ ]
+}

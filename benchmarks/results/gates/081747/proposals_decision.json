@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "081747",
+    "id": "batched-logit-noise-floor",
+    "note": "文档记录：批间 logits 噪声底（1e-05）与 192 步贪心最小余量（1.871）的对比，外加 dtype=auto 把噪声放大到 0.17；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

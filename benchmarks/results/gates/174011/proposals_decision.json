@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "174011",
+  "id": "proposals-census",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/174011/no_gate.json",
+ "base_sha": "d57dcb51",
+ "branch": "bench-dev-improved-174011-agent1",
+ "cycle": "174011",
+ "decision": "rejected",
+ "filed": [
+  "proposals-census",
+  "proposals-census-w2",
+  "proposals-census-w3",
+  "proposals-census-w4",
+  "proposals-census-w5",
+  "proposals-census-w6",
+  "proposals-census-w7",
+  "proposals-census-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/174011/proposals.json",
+ "run_id": "174011"
+}

@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "083001-r2",
+  "id": "version-manifest-recompute",
+  "note": "11 version manifests recompute their perf_index exactly from the three case ratios; manifest.cycle equals the 1-based chronological ledger ordinal in 11/11 cases while the ledger row has no cycle key; cv_max exists only in the snapshot (0 ledger rows carry it) and accuracy is flattened to a string"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "37ecbe54ebf48854bbfe1d982dda65da1bc9fe94",
+ "branch": "bench-dev-improved-083001-r2-agent1",
+ "cycle": "083001-r2",
+ "decision": "rejected",
+ "filed": [
+  "version-manifest-recompute",
+  "version-manifest-recompute-w2",
+  "version-manifest-recompute-w3",
+  "version-manifest-recompute-w4",
+  "version-manifest-recompute-w5",
+  "version-manifest-recompute-w6",
+  "version-manifest-recompute-w7",
+  "version-manifest-recompute-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/083001-r2/proposals.json",
+ "run_id": "083001-r2"
+}

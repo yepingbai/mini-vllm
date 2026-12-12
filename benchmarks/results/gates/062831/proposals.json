@@ -1,0 +1,66 @@
+[
+  {
+    "agent": "agent1",
+    "claim": "线程数是 decode 的数值变量：以 16 为参考，1/2/4/8/12 的 16 个 decode logits 行全部不同（单行最大 8.583e-06 到 3.2663e-05、每行 143,179-149,826 个元素），而 16/24/32 三组逐位相同；prefill 那一行在 1-32 全部为 0",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "approved",
+    "id": "threads-numeric-decode"
+  },
+  {
+    "agent": "w2",
+    "claim": "prefill 的实际线程数由形状与配置共同决定：144 token 走窄池恒为 16（forward 钩子读到 [16, 8, 8, ...] 与 [16, 12, 12, ...]），配置 24/32 时命中 target <= configured 提前返回，prefill 就用 24/32",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "threads-numeric-decode-w2"
+  },
+  {
+    "agent": "w3",
+    "claim": "8 与 12 彼此逐位相同（0 个元素、0.0），16 与它们 16 行全不同（最大 1.7166e-05），两组重复两遍都一致，说明分界不是线程越多误差越大而是按线程数选了不同分块",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "threads-numeric-decode-w3"
+  },
+  {
+    "agent": "w4",
+    "claim": "17 个贪心 token 在 1-32 线程下逐个相同：1e-05 量级的 logits 抖动在这个提示的 17 步里没有翻过任何一次 argmax",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "threads-numeric-decode-w4"
+  },
+  {
+    "agent": "w5",
+    "claim": "机制只定位到引擎 decode 路径：同样 8 个线程数下 (144,1024)@(1024,3072)、(1,1024)@(1024,3072) 与 151936 宽 softmax 的 max|Δ| 全为 0.0，不是 torch matmul/GEMV/softmax 的归约差异",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "threads-numeric-decode-w5"
+  },
+  {
+    "agent": "w6",
+    "claim": "decode 单步中位：16 线程 58.1 ms、8 线程 56.0 ms、1 线程 158.0 ms（慢到 2.72 倍）、32 线程 62.4 ms（0.93 倍），8 与 16 的差别小于同臂三次之间的 6% 摆动",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "threads-numeric-decode-w6"
+  },
+  {
+    "agent": "w7",
+    "claim": "prefill 单步 12 次里 11 次在 335.9-385.8 ms，只有 32 线程的第一次访问是 479.8 ms（同臂另两次 329.9/356.7），是进程内漂移而不是臂效应",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "threads-numeric-decode-w7"
+  },
+  {
+    "agent": "w8",
+    "claim": "本节填掉 §7.86 自己写下的两个空：门禁进程内 torch.get_num_threads() 的实测采样，以及线程数变化对 logits 的数值影响；单形状单模型，不外推成放宽 prefill 池的数值安全证明",
+    "measured": true,
+    "variable": "docs only",
+    "verdict": "refuted: folded into the approved w1 lane",
+    "id": "threads-numeric-decode-w8"
+  }
+]

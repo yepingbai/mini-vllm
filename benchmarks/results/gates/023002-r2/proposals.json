@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "parallel.py 的 3 个函数/2 个全局：tp 状态在构造时快照，CPU 上 tp>1 在 model_runner.py:83 就被 NotImplementedError 拒绝（本机 nccl 不可用、gloo 可用），两处 all_reduce 无测试覆盖，分片算术离线验证为 0.0/2.4e-07",
+  "id": "tp-state-cpu-refusal",
+  "measured": true,
+  "variable": "docs/CYCLE_RUNBOOK.md §7.189（parallel.py 的 tp 状态与 CPU 上的 tp>1）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "runbook 的 §7.184 已普查过 456 处文件:行引用（refuted: folded into the approved w1 lane）",
+  "id": "tp-state-cpu-refusal-w2",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "GATE_REGISTRY.md 与 gate_registry.json 的行数一致性（refuted: folded into the approved w1 lane）",
+  "id": "tp-state-cpu-refusal-w3",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "perf_trend.svg 的点坐标反算（refuted: folded into the approved w1 lane）",
+  "id": "tp-state-cpu-refusal-w4",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "api_server 的路由装饰器数量（refuted: folded into the approved w1 lane）",
+  "id": "tp-state-cpu-refusal-w5",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "loader.py 的重复 key 与 tied 别名规则（refuted: folded into the approved w1 lane）",
+  "id": "tp-state-cpu-refusal-w6",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "bench_cpu 的 tier 与 reps 记账（refuted: folded into the approved w1 lane）",
+  "id": "tp-state-cpu-refusal-w7",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "activation.py 的 8/8 bit-exact 与未合入提交（refuted: folded into the approved w1 lane）",
+  "id": "tp-state-cpu-refusal-w8",
+  "measured": false,
+  "variable": "",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

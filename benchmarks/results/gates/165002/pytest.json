@@ -1,0 +1,24 @@
+{
+  "passed": 1152,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1141,
+  "summary": "1152 passed, 1 warning in 42.41s",
+  "raw": "1152 passed, 1 warning in 42.41s",
+  "command": "python3 -m pytest tests -q",
+  "new_tests": [
+    "tests/test_sampling_params_stop_token_ids.py::test_a_non_integral_stop_id_is_refused_rather_than_rewritten[1.9-1.9 (float)]",
+    "tests/test_sampling_params_stop_token_ids.py::test_a_non_integral_stop_id_is_refused_rather_than_rewritten[7-'7' (str)]",
+    "tests/test_sampling_params_stop_token_ids.py::test_a_non_integral_stop_id_is_refused_rather_than_rewritten[True-True (bool)]",
+    "tests/test_sampling_params_stop_token_ids.py::test_a_non_integral_stop_id_is_refused_rather_than_rewritten[None-None (NoneType)]",
+    "tests/test_sampling_params_stop_token_ids.py::test_a_non_integral_stop_id_is_refused_rather_than_rewritten[inf-inf (float)]",
+    "tests/test_sampling_params_stop_token_ids.py::test_a_non_integral_stop_id_is_refused_rather_than_rewritten[bad_entry5-{'a': 1} (dict)]",
+    "tests/test_sampling_params_stop_token_ids.py::test_a_bare_scalar_is_refused_by_name_not_by_TypeError",
+    "tests/test_sampling_params_stop_token_ids.py::test_the_refusal_names_the_offending_value",
+    "tests/test_sampling_params_stop_token_ids.py::test_real_ids_and_numpy_ints_are_still_accepted",
+    "tests/test_sampling_params_stop_token_ids.py::test_a_tuple_and_a_missing_field_still_normalise",
+    "tests/test_sampling_params_stop_token_ids.py::test_the_bounded_id_list_still_pays_its_existing_error"
+  ],
+  "note": "full suite on the patched prerelease tree (ea3581f): 1152 passed, 0 failed, which is the base commit's 1141 plus the eleven new cases in tests/test_sampling_params_stop_token_ids.py. Eight of the eleven are red against the unpatched mini_vllm/sampling_params.py (8 failed / 3 passed in 0.14s): the six malformed entry shapes, the bare scalar and the message case. The three controls -- real ids plus numpy.int64, a tuple plus None/[], and the existing _MAX_STOP_TOKEN_IDS bound -- pass on the base tree too."
+}

@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "run_id": "061009",
+  "created_at": "2026-11-30T06:20:47+0800",
+  "branch": "bench-dev-improved-061009-agent1",
+  "proposal_id": "gemm-linear-061009",
+  "agent": "agent1",
+  "tl_approval": "",
+  "tl_signoff": "REJECTED:sub_threshold_and_rss_cost",
+  "decision": "rejected",
+  "reason": "no merge: only non-abstaining proposal (gemm packed-panel weight cache, rows>=4) is bit-exact and measured +7.6% on B8 but leaves B1/prefill at 0%, so expected perf_index~1.025 (<=1.031 even with the known B1 +2% candidate bias) while costing +2.38GB resident weights (halves CPU KV budget); sub-threshold edit not worth a gate, per 060012/052008 precedent",
+  "notes": "8 proposals requested, 5 landed (1 measured proposal + 4 abstain), 3 timed out at T+11min. No gate run, no code change, branch left at base 3ff9336. Full adjudication in .orchestrator/tl/061009.json. Cross-lane leads recorded: packed-panel B8 1.12-1.15x linear slice, head panel count should follow rows, ~10% KV gather over-read from 32-token block rounding.",
+  "perf_index": null,
+  "candidate": {
+    "repo": "/data/home/lucasbai/code/mini-vllm",
+    "sha": "3ff93364b5a9341dd6382d2a2d6545cf6ddb9e41",
+    "branch": "bench-dev-improved-061009-agent1",
+    "dirty": false
+  },
+  "baseline": {
+    "ref": "prerelease",
+    "sha": "3ff93364b5a9341dd6382d2a2d6545cf6ddb9e41",
+    "worktree": null
+  },
+  "metrics": {},
+  "accuracy": {
+    "passed": false,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no_approved_proposal",
+    "gate_not_run",
+    "expected_perf_index_below_1.03"
+  ],
+  "gates": {
+    "G0_scope": false,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": 0
+}

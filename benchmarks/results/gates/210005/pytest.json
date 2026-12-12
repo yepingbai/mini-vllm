@@ -1,0 +1,13 @@
+{
+ "passed": 2111,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 2103,
+ "raw": "2111 passed, 1 warning",
+ "command": "python -m pytest -q",
+ "new_tests": [
+  "tests/test_check_evidence_decision_references.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-210005-agent1: 2111 = 2103 baseline (A77-A110 included) + 8 new tests for the decision-references arm."
+}

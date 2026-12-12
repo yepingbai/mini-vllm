@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "221155",
+    "id": "bs1-chunked-prefill-preempt-geometry",
+    "note": "文档记录：bs=1 与 chunked prefill/preempt/requeue 的叠加——chunk 切分 4/4/2 与 bs=4 相同但 admission 一次占满整段 prompt；33-token prompt + 12 块池子 bs=1 直接被拒、bs=4 正常分块；bs=1 池子 == prompt 长度时第一个 decode 步抛'needs 11 blocks'；抢占后靠自身哈希索引只重算尾部（bs=1 2 token、无缓存 6 token）；无 perf 变量，不跑门禁"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

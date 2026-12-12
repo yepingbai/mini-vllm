@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "kind": "no_gate",
+  "cycle": "134535",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-134535-agent1",
+  "base_sha": "a5b25425576a4d61fe2079fd82f63011ddffe021",
+  "decision": "rejected",
+  "passed": false,
+  "reason": "release-safety record: no perf lane is open",
+  "failure_reasons": [
+    "no_perf_variable: 本轮为 release-safety 文件记录，未构建可跑门禁的性能变量"
+  ],
+  "tl_approval": "APPROVED:config-validation-ledger",
+  "tl_signoff": "SIGNED:134535",
+  "tl_approved": true,
+  "tl_proposal_id": "config-validation-ledger",
+  "approved_proposal": "config-validation-ledger",
+  "one_variable": "文档记录：Config.__post_init__ 的字段校验/静默改写矩阵——固定校验顺序、类型不查、静默钳制、0 的语义分歧、dtype 双通道",
+  "proposals": 8,
+  "rounds": 0,
+  "perf_index": 1.0,
+  "b8_tok_s": 78.76,
+  "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+  "metrics": null,
+  "baseline": null,
+  "candidate": null,
+  "config": null,
+  "accuracy": {
+    "expected": 12,
+    "passed": null
+  },
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_duration_s": null,
+  "main_touched": false,
+  "timed_path_untouched": true,
+  "timed_path_proof": "benchmarks/results/gates/134535/timed_path_proof.json",
+  "changed_files": [
+    "docs/CYCLE_RUNBOOK.md",
+    "benchmarks/results/gates/134535/no_gate.json",
+    "benchmarks/results/gates/134535/proposals.json",
+    "benchmarks/results/gates/134535/proposals_decision.json",
+    "benchmarks/results/gates/134535/timed_path_proof.json",
+    "benchmarks/results/gates/134535/pytest.json",
+    "benchmarks/ledger/134535.json"
+  ],
+  "test_suite": {
+    "artifact": "benchmarks/results/gates/134535/pytest.json",
+    "failed": 0,
+    "passed": 4490,
+    "raw": "4490 passed, 1 warning in 1051.29s (0:17:31)",
+    "suite_size": 4490
+  },
+  "runbook_section": "§7.273",
+  "runbook_heading": "`Config.__post_init__` 的校验矩阵实测：`model` 目录门先于一切、`tp` 与 `gpu_memory_utilization` 只比大小不查类型、`max_model_len=True` 静默变成 1、dtype 排在最末",
+  "probe_dir": "/data/home/lucasbai/dsh_output/134535/config",
+  "note": "release-safety record: no perf lane is open; runbook §7.273 added（Config.__post_init__ 校验矩阵）。（1）顺序：model 目录门最先、dtype 最末；九组双错组合都报书写在前面的字段；model='.' 过目录门后死在 AutoConfig（'Unrecognized model in ..'）。（2）tp：1.0 与 True 通过并存原类型（world_size 会是 float/bool）；tp=3/5/6/7/8 与 28 层不整除也通过。（3）util：nan/0/-0.1/1.5 被拒（NaN 比较为假是有意）；True 通过存成 true；'0.5' 抛 TypeError。（4）max_num_batched_tokens：0/8/255/-100→256、8.5→256（float→int）、块大小 32 时→32；'abc'/None 抛 TypeError。（5）max_model_len：100000→40960（无警告）、4096.9→4096、'4096'→4096、True→1 且通过 >=1 检查；0/-5 报错；'abc' 抛 int() 的 ValueError。（6）num_kvcache_blocks：-1/0/160 通过、159/1 拒绝（下界 160）、块大小 32 时下界变 1280；0 的语义在 config.py:91-93 注释（精确开池）与 model_runner.py:232（<=0 自动定容）之间不一致。（7）dtype：字符串表 5 别名、大小写敏感；torch.float64 通过而 'float64' 被拒；checkpoint 'not-a-dtype' → AttributeError；checkpoint 无元数据 → float32。（8）零校验：eos/seed/enable_prefix_caching/enforce_eager/device/served_model_name 全放行；device='cuda' 在无 GPU 主机也通过；eos 会被 llm_engine.py:44 覆盖。（9）token_id_upper_bound：151936→151669；零长/不可 len() → 151936；len=100 → 100。探针落 /data/home/lucasbai/dsh_output/134535/config/{config_probe.py,config_probe.json,config_types.py,config_types.json}；不产生性能数字，本轮未改代码。 全量套件在冻结的树（起跑前已提交并推送、跑动期间零写入）上一次通过：4490 passed, 1 warning in 1051.29s (0:17:31), EXIT=0。"
+}

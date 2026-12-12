@@ -1,0 +1,97 @@
+{
+ "cycle": "135001",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-135001-agent1",
+ "base_sha": "46ed6f7",
+ "approved_proposal": "corr-135001-g3-verdict-not-truthiness: record_ledger.py's G3 square must read `passed is True`, not `bool(passed)`, or a stamped comparison whose own verdict is the string 'false' is frozen as an immutable accepted row with G3_performance true",
+ "decision": "rejected",
+ "timeout": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 80.25020714912088,
+ "b8_basis": "unchanged; accepted v010 level (run_id 091641) metrics.decode_b8.candidate.primary_tok_s. No timing and no gate were run this cycle.",
+ "one_variable": "none performance-related. The single landing is one line in scripts/record_ledger.py: `perf_ok = bool(comparison.get(\"passed\"))` -> `perf_ok = comparison.get(\"passed\") is True`, so G3 uses the same verdict rule G2 already had (`acc.get(\"passed\") is not True`, :243). Plus one new test file, tests/test_ledger_g3_verdict_type.py (6 cases). Off the timed path; no benchmark input, threshold, golden file or measurement convention touched.",
+ "changed_files": [
+  "scripts/record_ledger.py",
+  "tests/test_ledger_g3_verdict_type.py",
+  "benchmarks/results/gates/135001/no_gate.json",
+  "benchmarks/results/gates/135001/pytest.json",
+  "benchmarks/ledger/135001.json"
+ ],
+ "timed_path_untouched": true,
+ "timed_path_proof": [
+  "scripts/record_ledger.py is the ledger writer; it runs after a gate, never inside it. `grep -rn 'record_ledger' --include=*.py mini_vllm/ benchmarks/ scripts/run_gate.py` returns prose/docstrings only -- run_gate.py does not import it, so no timed code path reaches the edited line.",
+  "the changed expression is evaluated once per recorded cycle in the CLI's main path (`perf_ok = ...` right after the comparison is loaded), not per token, per step or per request.",
+  "no benchmark input, golden file, threshold or measurement convention was touched: `git diff --stat 46ed6f7 1ad4b11` = 2 files, 71 insertions, 1 deletion, and the one deletion is the old truthiness expression itself.",
+  "the real archive's report is byte-identical apart from nothing at all: `python3 scripts/check_evidence.py --since 133041` still reports ERRORS 0 (0 baselined, 0 new), WARNINGS 13, RESULT: PASS, and `scripts/check_release_state.py` reports ok true with problems []."
+ ],
+ "reason": "A correctness landing in the ledger writer, so the 1.03 bar is not in play and no gate was burned. TL approved exactly one of the seven proposals that arrived before the time cap: corr-135001-g3-verdict-not-truthiness. The defect: record_ledger.py answered the G3 performance square with `bool(comparison.get(\"passed\"))`, so every non-empty value counted as a pass -- the string \"false\" that a shell-driven producer writes (PASSED=\"$passed\"), 1, \"true\", [0], and {\"passed\": false}. With such an artifact the CLI exited 0 and froze a row decision=accepted with gates.G3_performance=true for a comparison whose own verdict says false, and ledger rows are immutable: the false accept would multiply the released chain forever. G2 had already been hardened against exactly this shape (`acc.get(\"passed\") is not True`, scripts/record_ledger.py:243), so this is the missing half of one rule, not a new policy. Proven through the public CLI on a pristine `git archive HEAD` copy, where the row was actually written: exit 0 and 'wrote .../135001.json' with decision=accepted, G3_performance=true, while the cited artifact carried passed=\"false\"; after the one-line fix the CLI exits non-zero with 'refusing to record accepted: performance or accuracy gate did not pass' and no row is written, and the legal producer is unaffected because scripts/run_gate.py:733 writes a real JSON bool.",
+ "correctness_evidence": {
+  "bite": "In-repo, through the CLI, not just a helper: tests/test_ledger_g3_verdict_type.py::test_a_stringified_gate_failure_cannot_be_recorded_accepted runs `python3 scripts/record_ledger.py --comparison <stamped comparison> --run-id 135001 --branch b --decision accepted --tl-approval ok --tl-signoff ok` with passed=\"false\" and requires a non-zero exit and that no ledger row exists. On the unpatched tree the CLI exits 0 and writes the row with G3_performance true.",
+  "red_first": "`python3 -m pytest tests/test_ledger_g3_verdict_type.py -q` on the unpatched tree -> 5 failed, 1 passed in 0.41s: the string 'false', 1, 'true', [0] and {\"passed\": false} all recorded accepted; only the explicit bool-true positive control passed. After the one-line change -> 6 passed, and the neighbouring ledger suites (test_ledger_g1_gate, test_ledger_g2_gate, test_record_ledger_atomic) are 55 passed together.",
+  "positive_control": "test_an_explicit_passed_true_is_still_accepted requires exit 0 and row['gates']['G3_performance'] is True for a real JSON bool, so the arm still admits the only legal shape; and the full suite is 1049 passed (1043 + the 6 new cases), i.e. no existing producer or test relied on the truthiness reading."
+ },
+ "rule7_note": "T0 13:50:01. Seven lane proposals were in by 13:54:2x; TL approved one at 13:54:30 and the construction result was committed at 13:55:1x = T+5:1x, inside the T+6 box (branch commit 1ad4b11). Full suite green at 13:55:41 (1049 passed, 40.90s) before any record work. No gate existed to start, so the T+7 gate-launch clause is moot. The eighth lane (mem) had not delivered a proposal file at decision time; it is recorded as a no-delivery, not as a rejection, and its queued memory.high work is carried forward unchanged.",
+ "proposals": [
+  {
+   "id": "corr-135001-g3-verdict-not-truthiness",
+   "lane": "correctness/tests",
+   "verdict": "ACCEPTED and landed",
+   "gist": "record_ledger.py:331 answered G3 with bool(comparison.get('passed')), so a stamped comparison whose own verdict is the string 'false' (or 1, 'true', [0], {'passed': false}) was recorded decision=accepted with gates.G3_performance=true -- an immutable false accept multiplying the chain. G2 already had the verdict rule at :243. Proven through the public CLI on a pristine archive copy: exit 0 and the row written before, non-zero with no row after. One-line fix + 6 appended cases; full suite 1049 passed."
+  },
+  {
+   "id": "rel-135001-A17-accuracy-unadmitted",
+   "lane": "release/evidence",
+   "verdict": "re-verified at 46ed6f7, deferred a fourth time (runner-up)",
+   "gist": "A16 admits a certificate as exact whenever exact == total, while record_ledger.accuracy_gate() (:227-267) requires 0 < total == exact, token_agreement == 1.0 and mode in (None, 'exact'), so 0/0, \"12\"/\"12\", 12/12 with token_agreement 0.5 and mode 'approx' all pass as exact. Re-extracted at this HEAD: anchors A16_CERT_NAME 1367, _no_duplicate_keys 1370-1384, check_ledger_accuracy 1386, counter reset 1403, A16 block end 1463 (A17 call site 1466), run() reset 1646, coverage print 1781-1783; both diffs apply with zero offset, 2 files / +103/-3, and the tests belong in tests/test_check_evidence_scan_scope.py (where _a16_archive/_a16_lines live), not test_check_evidence_ledger.py. Red->green: 4 failed then 4 passed, adjacent suites 66 passed. Archive before and after: 10 accepted rows considered, 3 certificates re-read, 7 skipped, ERRORS 0 / WARNINGS 13 / PASS, the transcripts differing by exactly ', 0 not admitted as exact'. Deferred because this cycle's approved variable is the ledger writer, not the reader."
+  },
+  {
+   "id": "attn-135001-no-lever-loadavg-unfalsifiable",
+   "lane": "attention/kv-cache",
+   "verdict": "no lever; pins the loadavg question the budget statements need",
+   "gist": "No attention/KV code path holds a landable defect: the 23.27 ms block is the measurement residual already recorded last cycle and the 143-token mirror fill is a gate-window artifact. The useful negative: the 99.688 ms step belongs to run 091641 (gate.json:24), and the only loadavg on file is 9.0117 / 7.4678 / 9.3286 at benchmarks/results/gates/091641/comparison.json:803-807 -- sampled after the rounds (scripts/run_gate.py:680), gate-wide, never per step, with per-pass samples dropped (060435/gate.json:58). So 'at loadavg N the budget closes' is not falsifiable from the archive and no residual door can be priced against load."
+  },
+  {
+   "id": "lin-135001-null-no-defect",
+   "lane": "gemm-linear",
+   "verdict": "null answer, with the suspicion closed",
+   "gist": "The one suspicious construct -- x.expand(n_panels,-1,-1) at mini_vllm/linear.py:98 -- is an expand-to-more-dims, so it always prepends a panel dim and cannot shrink 8 rows into the head's 4 panels; verified numerically, panel path vs F.linear differs by <= 8.4e-5 across M=1..9 at both panel counts and is exact at M in {1,4,8}. The weight-cache key (data_ptr, bias is None) cannot collide because the per-module cache retains the weight. An AST scan of every mini_vllm/*.py finds zero bare `except`; the one broad catch (loader.py:97) re-raises ValueError from exc."
+  },
+  {
+   "id": "samp-135001-round-sides-reverify",
+   "lane": "sampling/dispersion",
+   "verdict": "re-verified byte-exact, deferred",
+   "gist": "scripts/run_gate.py's blob (41f0570, 35,329 B) is identical at ae8ce8a, 46ed6f7 and HEAD, so the stored round-sides diff applies byte-exact with zero offset and no fuzz; post-patch 36,885 B (+1,556 B, matching the stored delta), py_compile OK, reverse-applies clean, anchors 264/450/455/624/636/689/718 all present. A12 is safe: record_ledger.py's `\"rounds\": comparison.get(\"rounds\")` is pure pass-through and the patch only adds sibling keys sides/loadavg_start. Honest limit: the green half could not be re-run because the previous cycle stored only the test names, not the test body; the test file is still absent at HEAD (red confirmed). No live sampler hole found: stop ids are filtered never clamped, the min-token ban is static-guarded and ban-aware, penalty indexing is per-row via cu_seqlens, and prepare_seeds cannot emit the -1 sentinel."
+  },
+  {
+   "id": "meth-135001-null-calibration-block",
+   "lane": "methodology/statistics",
+   "verdict": "patch final and apply-checked, deferred; one asserted figure does not replay",
+   "gist": "Anchors at 46ed6f7 unchanged in shape: L167 '8 次均值 1.00795', L169 '= 1.263', L174 '旧的单值 1.007', L175 ends the sentence, L176 blank, L177 the bash fence; the +19/-9 block replaces 167-175 under the same hunk header @@ -164,15 +164,25 @@, and both `git apply --check` in the repo and on a fresh archive copy succeed. One sentence in the drafted block does not replay: '全池 8 点正态近似为 10.30%' is the 4-dp artifact (real 10.33% at z = 1.2629983), and two figures were dropped for the same reason (CV 4.5714% -- sd/mean is 2.0165% -- and 134002's six-value list, which gives 1.01253/0.00900, not 1.00504/0.0202660)."
+  },
+  {
+   "id": "sched-135001-null-liveness-and-preemption",
+   "lane": "scheduler/batching",
+   "verdict": "null answer, with a stress sweep",
+   "gist": "Read scheduler.py:61-187, block_manager.py, llm_engine.py, model_runner.py's prefill slicing, sequence.py and sampling_params.py: prefill and decode passes are disjoint so nothing is scheduled twice; deallocate clears table and budget so preempt/resume is exact; length_limit clamps exactly; the head-of-queue break raises rather than stalling. A 400-config randomized stress (prefix caching on/off, 69 real preemptions) found ref_count == live refs with no leak, no double free, no lost token and no budget overshoot."
+  }
+ ],
+ "deferred_findings": [
+  "A17-accuracy-unadmitted (rel, re-verified at 46ed6f7 this cycle with zero-offset diffs, +103/-3, all anchors current: check_ledger_accuracy 1386, A17 call site 1466, run() reset 1646, print 1781-1783, tests belong in tests/test_check_evidence_scan_scope.py). Fourth deferral; the patch is now paste-ready at this HEAD, so land it next cycle unless a writer-side hole outranks it again.",
+  "mem-135001: the lane did not deliver a proposal file inside the cap, so its queued memory.high-only-ancestor widening (mini_vllm/platform.py:180-190 with the case-E carve-out and _make_cgroup(high=..., ancestor_highs=...)) is carried forward unchanged; every cgroup number remains formula arithmetic because /sys/fs/cgroup is read-only here.",
+  "samp-135001: land row['sides'][case] + loadavg_start in scripts/run_gate.py (byte-exact at this HEAD, +1,556 B, tests/test_gate_round_sides.py still absent so the test body must be written too, not just re-applied). Precondition for ever fixing A11's pseudo-replication.",
+  "meth-135001: publish the 4.2.1 block but first replace '全池 8 点正态近似为 10.30%' with the replaying 10.33% (z = 1.2629983) and do not restore CV 4.5714% (sd/mean is 2.0165%) or the six-value list that gives 1.01253/0.00900.",
+  "attn-135001: any budget statement that prices a residual door 'at loadavg N' is unfalsifiable -- the only loadavg next to the 99.688 ms step is a post-round, gate-wide 9.0117/7.4678/9.3286 (benchmarks/results/gates/091641/comparison.json:803-807); per-pass loadavg is dropped. Either record per-pass loadavg or stop conditioning on load.",
+  "corr-135001 (out of scope, next): the same truthiness class should be swept in the other boolean readers -- every `bool(x.get(...))` over a stamped verdict in scripts/ and mini_vllm/ -- since G3 was one instance of a shape G2 had already been fixed for.",
+  "Backlog unchanged: the duplicate-key hook belongs at scripts/check_evidence.py :449/:584/:1436; dangling-symlink 'missing' labels at :482/:839/:1319/:1415/:1727; the timeout regex at :255; the envelope max upper bound; run_gate.py is 0755 with no shebang; the dashboard head_sha is one commit stale."
+ ],
+ "main_touched": false,
+ "test_suite": {
+  "passed": 1049,
+  "failed": 0,
+  "errors": 0,
+  "artifact": "benchmarks/results/gates/135001/pytest.json",
+  "result": "1049 passed, 1 warning in 40.90s",
+  "note": "full suite on the patched tree: `python3 -m pytest tests -q` -> 1049 passed, 0 failed. That is 46ed6f7's 1043 plus the 6 new G3 verdict-type cases, which were run red first against the unpatched script (5 failed, 1 passed). The one warning is the pre-existing StarletteDeprecationWarning from fastapi.testclient."
+ }
+}

@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "run_id": "150354",
+  "created_at": "2026-11-30T15:10:43+08:00",
+  "command": "python -m pytest -q",
+  "passed": 390,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_s": 8.83,
+  "new_tests_this_cycle": [
+    "tests/test_async_engine.py::test_step_crash_makes_later_generate_raise",
+    "tests/test_async_engine.py::test_inflight_request_gets_error_on_crash",
+    "tests/test_async_engine.py::test_abort_after_crash_raises",
+    "tests/test_async_engine.py::test_clean_shutdown_is_not_fatal",
+    "tests/test_async_engine.py::test_request_error_is_not_fatal",
+    "tests/test_api_server.py::test_health_reports_a_dead_engine"
+  ],
+  "baseline_before_this_cycle": 384,
+  "per_file": {
+    "tests/test_async_engine.py": "5 new tests, 0.5 s, session tiny_model fixture (no real weights). test_step_crash_makes_later_generate_raise: crash the step thread, then the triggering request AND every later generate() raise RuntimeError('...fatal state: boom') inside asyncio.wait_for(20s) instead of hanging; test_inflight_request_gets_error_on_crash: a request already streaming (max_tokens=64, ignore_eos=True) when the thread dies raises rather than being silently truncated; test_abort_after_crash_raises: abort() refuses instead of putting into a control queue nobody drains; test_clean_shutdown_is_not_fatal: shutdown() leaves _fatal None and LLMEngine._exited True, so the fallback 'unexpected exit' branch cannot misfire on a graceful drain; test_request_error_is_not_fatal: a rejected over-long prompt is a per-request ValueError and the engine keeps serving.",
+    "tests/test_api_server.py": "39 passed. New test_health_reports_a_dead_engine asserts /health is 200 ok while healthy and 503 {status:error, detail} once _fatal is set, and that POST /v1/completions then returns 500 instead of hanging (client built with raise_server_exceptions=False because Starlette re-raises an unhandled engine error into the test).",
+    "rest of suite": "346 passed; no behaviour change outside the async facade and /health."
+  },
+  "bite": {
+    "method": "git checkout HEAD -- mini_vllm/engine/async_engine.py mini_vllm/server/api_server.py, re-run the new tests, then restore",
+    "result": "3 of 3 spot-checked tests fail on the unpatched source: test_step_crash_makes_later_generate_raise (AttributeError: no _fatal), test_inflight_request_gets_error_on_crash (same), test_health_reports_a_dead_engine (assert 200 == 503: /health said 'ok' for a dead engine).",
+    "witness": {
+      "probe": "/tmp/probe_hang.py (standalone, unpatched engine, step() forced to raise ValueError('boom'))",
+      "output": [
+        "attempt 1: completed without error   <- in-flight request got a silent empty finish_reason='abort'",
+        "attempt 2: HANG (no error, no result after 3s)   <- every later request hangs forever",
+        "has _fatal attribute: False"
+      ]
+    }
+  },
+  "warning": "No gate was run: the change is gate-inert (no file under the timed step path)."
+}

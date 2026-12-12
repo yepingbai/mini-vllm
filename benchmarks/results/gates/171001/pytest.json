@@ -1,0 +1,17 @@
+{
+  "passed": 1158,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1154,
+  "summary": "1158 passed, 1 warning in 43.09s",
+  "raw": "1158 passed, 1 warning in 43.09s",
+  "command": "python3 -m pytest tests -q",
+  "new_tests": [
+    "tests/test_detokenizer_finalize_resync.py::test_a_rewriting_tokenizer_does_not_leak_the_stop_token_text",
+    "tests/test_detokenizer_finalize_resync.py::test_a_rewriting_tokenizer_trims_like_the_same_stop_as_a_string",
+    "tests/test_detokenizer_finalize_resync.py::test_a_prefix_stable_tokenizer_still_trims_its_stop_id",
+    "tests/test_detokenizer_finalize_resync.py::test_a_length_finish_keeps_the_stop_id_text"
+  ],
+  "note": "full suite on the patched prerelease tree (f5adf8e): 1158 passed, 0 failed -- the base 1154 plus the four new cases. The detokenizer group alone is 49 passed."
+}

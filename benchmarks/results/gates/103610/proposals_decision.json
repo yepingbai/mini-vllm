@@ -1,0 +1,123 @@
+{
+ "run_id": "103610",
+ "cycle": "103610",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-103610-agent1",
+ "base_sha": "f413405e6808cf84e5126f76a5ea89f306f59946",
+ "decided_at": "2026-12-12T10:40:31",
+ "decision_precedes_b1": true,
+ "proposals_written_after_b1": false,
+ "proposals_written_after_b1_note": "proposal.json mtimes are 10:38:28–10:39:51, the decision file is 2026-12-12T10:40:31, B1 is 10:43:35: the filing came first this cycle, and the three clocks above are the evidence (asserted, not narrated)",
+ "decision_precedes_b1_note": "the decision file was written (2026-12-12T10:40:31) before B1 (10:43:35), and the approval conditions were written from the plan, which is why they are checkable against the diff one by one in §7.344.D",
+ "decision_conditions_quote_implementation": true,
+ "code_existed_at_decision_time": "no for the bytes B1 carries: the decision file predates B1 by 3 minutes, and the conditions are the five things the diff had to satisfy",
+ "approved": {
+  "id": "103610-lane3-linear-shard-extent",
+  "lane": "lane3",
+  "one_variable": "两个 narrow 分片加载器（`ColumnParallelLinear.weight_loader`、`RowParallelLinear.weight_loader`）在 `narrow` 之前是否校验「源张量在被切分轴上的长度 == 每片大小 × tp_size」。修前：`Tensor.narrow` 会把越界的**起点**夹住、只在窗口跑出末尾时才抛，于是**偏长**的 checkpoint 张量被静默截断成前 `shard_size` 片——ColumnParallel 权重 `[8,8]` 进 tp=2（每片 `[4,8]`）保留第 0-3 行、bias `[8]` 保留前 4 个、RowParallel 权重 `[4,16]` 保留第 0-7 列，加载成功、值却是错的。偏短方向本来就抛（`narrow` 越界），所以缺的正是上界——这也是它此前看起来「已覆盖」的原因。修后：模块级 helper `_require_full_shard()`（`mini_vllm/layers/linear.py:16`）在两个 `weight_loader` 的 `narrow` 之前各调用一次，`loaded_weight.size(tp_dim) != full_size` 就抛 `ValueError`，异常文本同时给出两个 extent 与调用方名字；`RowParallelLinear` 的 1-D bias（复制的）仍在 guard 之前早返回。改动只落 `mini_vllm/layers/linear.py`（+26）与一个新测试文件（+107）；没有构建任何性能变量。",
+  "reason": "两个 narrow 加载器（ColumnParallelLinear.weight_loader:156-161、RowParallelLinear.weight_loader:223-231）从不检查源张量在被切分轴上的长度：`narrow` 越界会夹取，所以**偏长**的 checkpoint 张量被静默截断成前 `shard_size` 片，加载成功、值却是错的。偏短方向已经会抛（narrow 越界），缺的正是上界。这是队列里唯一「不报错但权重是错的」条目——比崩溃更坏，因为模型照样跑出看似合理的 token。",
+  "approval_conditions": [
+   "只改 mini_vllm/layers/linear.py（一个模块级 helper + 两处调用）和新增的 tests/test_linear_shard_extent.py；不碰 loader.py、不碰 tp 管线（那条线以前回滚过）。",
+   "三个静默截断案例必须先红（ColumnParallel weight [8,8]→[4,8]、ColumnParallel bias [8]→[4]、RowParallel weight [4,16]→[4,8]），加了守卫后抛 ValueError 且异常文本同时给出两个 extent。",
+   "合法加载必须逐位不变：合法 [4,8]→[4,8] 与 tp=2（每片 4、全量 8）仍然 torch.equal 精确；RowParallel 的 1-D bias 是复制的，保持早返回。",
+   "必须自证不在时间路径上（100 次 forward 里 0 次加载器调用），并在台账写清「本轮无量测」。",
+   "不许为了过门禁改任何阈值、golden、线程数或负载；本轮不跑门禁（没有可跑的性能变量）。"
+  ],
+  "required_tests": [
+   "tests/test_linear_shard_extent.py",
+   "tests/test_linear_layout.py",
+   "tests/test_loader_shard_integrity.py",
+   "全量 pytest"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "10:39:16",
+  "lane2": "10:38:47",
+  "lane3": "10:39:30",
+  "lane4": "10:39:51",
+  "lane5": "10:39:15",
+  "lane6": "10:39:15",
+  "lane7": "10:38:28",
+  "lane8": "10:38:36"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "10:43:35",
+ "verdicts": [
+  {
+   "id": "103610-lane1-sched-counter-audit",
+   "verdict": "deferred",
+   "reason": "候选被证伪：每个被调度的路径都重新赋值 num_scheduled_tokens（scheduler.py:96/118 两个赋值点对两个 append 点），postprocess(:204-205) 清零，被丢的步由 _requeue_unaccounted 修补；400 配置 × ≤40 步（15% 丢步、随机 abort）的 fuzz 0 次双队列/重复/cached>num_tokens。既不能施工也动不了任何被量测的 case。"
+  },
+  {
+   "id": "103610-lane2-block-table-coverage-guard",
+   "verdict": "deferred",
+   "reason": "守卫正确且几乎免费（B=1 0.125µs / B=8 0.717µs / B=16 1.386µs 每步，<0.03%），但今天不可达：091810 已在 block_size=8 / 9 种长度 / 前缀缓存开关 / 20 次 append 下量到 0 个短表，本轮重新审计 allocate/may_append/_needs_new_block/deallocate/scheduler 也没找到新的产生者。占一个 timed-path 门禁位却拿不出 RED，留到将来某个 model_runner.py 轮次一起做。"
+  },
+  {
+   "id": "103610-lane4-free-twin-hash-handoff",
+   "verdict": "deferred",
+   "reason": "只影响命中率/容量，不在每 token 时间路径上；1024 个 auto block 远大于工作集，一次门禁量不出来。worker 自己也没能证实任何活的正确性缺陷（~6000 步物理 KV 影子回放 0 次不变式违规）。"
+  },
+  {
+   "id": "103610-lane5-vocab-hole-mask",
+   "verdict": "deferred",
+   "reason": "真缺陷（151669–151935 的 267 个 id 可被抽出，sampler.py:126-128 的注释是假前提），但它是正确性/诚实性问题，不是本轮的单变量性能改动；修复要动 2 个文件 + 每步一次 267 列填充，没有 perf_index 余量。留作非性能轮。"
+  },
+  {
+   "id": "103610-lane6-a103-direction-binding",
+   "verdict": "deferred",
+   "reason": "提案方向对（A103 只绑数字、丢掉 ≥/≤ 字形），但它自己证明队列条目 A315 根本不存在（最高是 A314），属于检查器覆盖面，不是推理引擎的一轮；而且改的是 check_evidence.py，一次验证要跑整套证据链。留下轮。"
+  },
+  {
+   "id": "103610-lane7-dashboard-tautology-guard",
+   "verdict": "deferred",
+   "reason": "测试自身缺陷（`... or True`），AST 扫全仓只有这一处 + 一处不空转的种子测试；价值真实但只是文案守卫，不够本轮的单变量。"
+  },
+  {
+   "id": "103610-lane8-vsnap-dashboard-atomic",
+   "verdict": "deferred",
+   "reason": "真缺口（version_snapshot.py:729 无条件 write_text 截断一个已冻结 bundle 的看板），值得做；但 RED 必须靠注入崩溃/ENOSPC 才能演示，确定性差，而且最坏后果是一份证据产物而不是模型输出。留作下一轮发布工程的首选。"
+  }
+ ],
+ "verdict_field_note": "计数取 `verdict`（TL 的裁决）。本轮 `decisions[]` 列 7 条非批准车道：全部 DEFER，0 DROP、0 REJECT——8 条提案都是真缺陷或真缺口，区别只在「本轮只允许一个变量」。其中 lane6、lane8 自荐 `build` 而 TL 判 DEFER：方向成立，但一个要跑整套证据链、一个的 RED 要靠注入崩溃，都超出本轮单变量。本轮提案 schema 没有 `honest_empty` 键，空提案的判据改成「文件里有没有 hypothesis / recommendation」。",
+ "queue_carried": [
+  "lane8 version_snapshot.py:729 无条件截断已冻结 bundle 的看板（下一轮发布工程首选，需注入崩溃做 RED）",
+  "lane6 A103 只绑数字不绑方向（check_evidence.py:10158/10161/10249）；同时更正：A315 不存在，最高 A314",
+  "lane5 采样器不掩 151669–151935 的 267 个词表空洞（两文件 + 每步一次填充）",
+  "lane2 model_runner.run() 步入口 block-table 覆盖守卫（今天不可达；与任何 model_runner.py 轮次合并）",
+  "lane7 tests/test_live_dashboard.py:191 的空转断言（`... or True`）",
+  "lane1 已证伪：num_scheduled_tokens 陈旧候选不可达（400 配置 fuzz）——从队列删除",
+  "lane4 已证伪：block_manager 未找到活的正确性缺陷（~6000 步影子回放）——从队列删除",
+  "更早队列遗留：`num_kvcache_blocks=0/-1` 的注释假契约（lane4 上轮已确认 0 与 -1 是精确别名）"
+ ],
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 0,
+  "lanes_recommending_build": 3,
+  "approved": 1,
+  "deferred": 7,
+  "rejected": 0,
+  "dropped": 0,
+  "honest_empty": 0,
+  "honest_empty_schema": "this round's proposal schema has no honest_empty key; an empty proposal would be one without a hypothesis, and none of the eight is",
+  "guard_calls_during_real_load": 112,
+  "guard_calls_during_generation": 0,
+  "generation_tokens": 8,
+  "source_lines_changed": {
+   "added": 133,
+   "removed": 0
+  },
+  "files_changed": 1,
+  "tests_added": 1,
+  "tests_passing": 6,
+  "adjacent_regression_tests_passing": 62,
+  "adjacent_regression_seconds": 3.84,
+  "archived_bundles_rewritten": 0,
+  "timed_path_files_touched": 1,
+  "gate_measured_files_touched": 1,
+  "golden_or_threshold_touched": 0,
+  "cost_measured": false
+ }
+}

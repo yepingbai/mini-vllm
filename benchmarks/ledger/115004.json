@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "115004",
+  "created_at": "2026-12-04T11:52:37+0800",
+  "branch": "bench-dev-improved-115004-agent1",
+  "proposal_id": "115004-landed-commit-resolvable",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:115004-landed-commit-resolvable",
+  "tl_signoff": "agent1 (TL)",
+  "decision": "rejected",
+  "reason": "release-safety lane: approved.landed.commit must spell a full 40-hex SHA; nothing measured, run_gate never started",
+  "notes": "post-publish: 457 ledger rows; A56 reads 69 decision files with an approved block, 68 state a landed commit, 0 spell a full SHA, 68 advisory misses; suite 1695 passed on branch, 1689+6.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/115004/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

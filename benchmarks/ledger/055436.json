@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "055436",
+  "created_at": "2026-12-01T06:05:24+0800",
+  "branch": "prerelease",
+  "proposal_id": "release-engineering-055436",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:release-engineering-055436",
+  "tl_signoff": "TL approved 1 of 8 (release-engineering: atomic ledger row publish), deferred verification (make_report provenance, next default), runtime-threads (--check freshness), gemm-linear (4-test atomicity module landable, loader package needs G0), decode-sampling (streaming error-contract module landable, chat-template fix needs G0) and memory-capacity (capacity-report pin); held prefill-sched (cycle_guard release race, patch specified) and attn-kv (clean negative on prefix-cache eviction). Re-ran the decisive repro myself at OS level: RLIMIT_FSIZE mid-write leaves a 1024-byte invalid-JSON row on the unpatched writer, the same run id then refuses to re-record (0/1 readable), while the patched writer leaves an empty ledger dir and the retry exits 0 (1/1 readable); payload byte-identical apart from created_at; 738 -> 746 with a 4 failed / 4 passed negative control.",
+  "decision": "rejected",
+  "reason": "scripts/record_ledger.py:287 published each ledger row with out.write_text on the final path (truncate then fill in place), so a crash, SIGKILL or ENOSPC mid-write left a partial benchmarks/ledger/<run_id>.json -- exactly the row 053951 taught every reader to refuse. One interrupted write therefore became a blocked pipeline: the retry was refused as an immutable existing row and make_trend/make_dashboard/gate_registry/prelease_publish all refused the directory until a human deleted it. Reproduced at OS level with RLIMIT_FSIZE=1024 and SIGXFSZ ignored: the unpatched writer leaves a 1024-byte invalid-JSON row ('Unterminated string starting at: line 43 column 9'), the identical run id can no longer be recorded and 0 of 1 rows is readable; patched, the same interrupted write leaves an empty ledger directory and the retry exits 0 with 1 of 1 rows readable. The row is now staged in a hidden temp file in the same directory, flushed and fsynced, then published with os.link -- atomic and EEXIST-refusing, so append-only also survives a check-then-write race, which os.replace would have broken by clobbering. Payload, filename, 'wrote <path>', the immutable-row refusal and the exit codes are unchanged.",
+  "notes": "no_gate cycle: one publish-integrity variable outside mini_vllm/, 0 lines under the timed path. Residuals recorded: derived artifacts (gate_registry.write_registry, make_trend, make_dashboard) still write non-atomically; a SIGKILL can leave an untracked .<run_id>.json.<pid>.<hex>.tmp that no *.json reader sees; nothing verifies append-only history on a shallow clone.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/055436/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

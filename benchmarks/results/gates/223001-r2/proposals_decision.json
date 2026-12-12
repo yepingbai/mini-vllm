@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "223001-r2",
+  "id": "config-construction-rewrites",
+  "note": "release-safety 记录：Config 构造期改写、14 类拒绝与 token id 收窄实测"
+ },
+ "filed": [
+  "config-construction-rewrites",
+  "config-construction-rewrites-w2",
+  "config-construction-rewrites-w3",
+  "config-construction-rewrites-w4",
+  "config-construction-rewrites-w5",
+  "config-construction-rewrites-w6",
+  "config-construction-rewrites-w7",
+  "config-construction-rewrites-w8"
+ ],
+ "record": "benchmarks/results/gates/223001-r2/proposals.json",
+ "refuted": [
+  "config-construction-rewrites-w2",
+  "config-construction-rewrites-w3",
+  "config-construction-rewrites-w4",
+  "config-construction-rewrites-w5",
+  "config-construction-rewrites-w6",
+  "config-construction-rewrites-w7",
+  "config-construction-rewrites-w8"
+ ]
+}

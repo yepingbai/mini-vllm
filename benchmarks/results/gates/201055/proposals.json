@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "增量去分词逐步只解 4+新增 token 的窗口，8 组流式增量拼接与整段文本逐字相同，压尾与 min_tokens 保护区都可实测",
+  "id": "incremental-detokenizer-stream-equals-whole",
+  "measured": "40 步 79 次 decode（1+2*39）对整段重解的 40 次；8 组 stream/non-stream 拼接全等，stop 串 w17 的增量是 w/36 w/25 三段；min_tokens 0-2 在 3 token 处 stop、3-4 跳过跑满 10；stop id 只在 reason=stop 时裁",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.150",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "增量方案减少的是 decode 调用次数",
+  "id": "incremental-detokenizer-stream-equals-whole-w2",
+  "measured": "实测调用次数反而接近翻倍（79 对 40），收益在每次调用的输入长度上",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "流式增量拼接等于整段文本在任何 tokenizer 上都成立",
+  "id": "incremental-detokenizer-stream-equals-whole-w3",
+  "measured": "桩 tokenizer 复刻 clean_up 重写后，增量拼出 a . 而整段是 a.；增量不可撤回",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "stop token id 无论 finish reason 都会被裁掉",
+  "id": "incremental-detokenizer-stream-equals-whole-w4",
+  "measured": "reason=length 时 id 文本保留（w36 w25 w17），只有 stop/None 才裁",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "min_tokens 只影响文本里 stop 串的搜索起点，不改变生成",
+  "id": "incremental-detokenizer-stream-equals-whole-w5",
+  "measured": "min_tokens 3/4 让第 3 个 token 上的 stop 被跳过，请求跑到 length 10 个 token",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "被切开的字符会先发出 U+FFFD 再由下一帧修正",
+  "id": "incremental-detokenizer-stream-equals-whole-w6",
+  "measured": "update 在看到尾部 U+FFFD 时不提交，实测先返回空串、再一次性吐出完整字符，任何一帧都没有 U+FFFD",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "流式下发与整段文本在采样请求上无法对齐",
+  "id": "incremental-detokenizer-stream-equals-whole-w7",
+  "measured": "同 seed 的采样请求 stream 与 non-stream 逐字相同；两次未播种请求本就不同（§7.149），不是去分词器问题",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "_decode_pending 的整段重解回退分支会被常规请求触发",
+  "id": "incremental-detokenizer-stream-equals-whole-w8",
+  "measured": "真实用例一次都没触发该分支，只有合成 tokenizer 触发了 _emit 的重对齐",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

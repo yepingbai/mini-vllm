@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "run_id": "005237",
+  "created_at": "2026-12-01T01:17:53+0800",
+  "branch": "bench-dev-improved-005237-agent1",
+  "proposal_id": "release-005237",
+  "agent": "agent1",
+  "tl_approval": "APPROVED:release-005237",
+  "tl_signoff": "REJECTED",
+  "decision": "rejected",
+  "reason": "A6: a changed_files citation of a benchmarks/results/gates/ or benchmarks/ledger/ artifact must still resolve on disk, so deleting an artifact can no longer silently disable the E0-E3 pytest-count family; validator-only, no timing run, perf_index recorded 1.0",
+  "notes": "",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/005237/no_gate.json",
+  "perf_index": 1.0,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null,
+    "mode": null,
+    "git_commit": null,
+    "model_sha256": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

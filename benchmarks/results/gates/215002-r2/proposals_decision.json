@@ -1,0 +1,51 @@
+{
+ "approved_proposal": "the gate the CI workflow dispatches must carry the gate's settings",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "11bb633",
+ "branch": "bench-dev-improved-215002-r2-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_workflow_gate_settings.py",
+  "benchmarks/results/gates/215002-r2/proposals_decision.json",
+  "benchmarks/results/gates/215002-r2/pytest.json",
+  "benchmarks/results/gates/215002-r2/no_gate.json",
+  ".orchestrator/proposals/215002-r2/",
+  "benchmarks/ledger/215002-r2.json"
+ ],
+ "cycle": "215002-r2",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: the workflow dispatches rounds=2 by default while the gate tool and the release standard require 4 -- 9 settings, 8 matching, 1 drift.",
+ "one_variable": "whether the gate the CI workflow dispatches carries the gate's own settings: .github/workflows/perf-gate.yml is the only automated path that stamps a gate, and every value it hands scripts/run_gate.py lives in that file -- --reps 1, --rounds \"${{ inputs.rounds }}\" and --min-perf-index \"${{ inputs.min_perf_index }}\"; the rounds input defaults to \"2\" while scripts/run_gate.py defaults --rounds to 4 and docs/RELEASE_STANDARD.md documents the four-round command, so a dispatch that leaves the field alone records a gate no release may land on; A103/A105/A106/A107 re-read the documents and the tool but nothing read the workflow, which is the artifact that actually decides what a dispatched run measures; the arm binds each dispatched value to the tool's default and each interpolated input to its input, and compares --baseline-ref/--model with the command the release standard prints; 9 settings read, 8 matching, 1 drift (rounds 2 vs 4); 8 tests; no measurement",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "215002-r2-workflow-gate-settings",
+  "approved_round": "release-safety",
+  "filed": [
+   "215002-r2-workflow-gate-settings"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "docs' ledger/<id>.json and versions/vNNN references (19 + 3): REFUSED -- every one resolves except TEAM_PROTOCOL's illustrative run id 20261130-113000, which is an example rather than a citation.",
+   "extending A113 to numbers quoted beside a cited row: only 12 quotes and the single tolerant-set miss names a different source in the same sentence; the 18 gate paths in b8_basis all resolve -- folded into a future A113 extension.",
+   "the .github/workflows/ci.yml bench smoke command: it runs bench_cpu.py, not run_gate.py, so it carries no gate setting to bind."
+  ],
+  "record": "benchmarks/results/gates/215002-r2/proposals_decision.json"
+ },
+ "reason": "whether the gate the CI workflow dispatches carries the gate's own settings: .github/workflows/perf-gate.yml is the only automated path that stamps a gate, and every value it hands scripts/run_gate.py lives in that file -- --reps 1, --rounds \"${{ inputs.rounds }}\" and --min-perf-index \"${{ inputs.min_perf_index }}\"; the rounds input defaults to \"2\" while scripts/run_gate.py defaults --rounds to 4 and docs/RELEASE_STANDARD.md documents the four-round command, so a dispatch that leaves the field alone records a gate no release may land on; A103/A105/A106/A107 re-read the documents and the tool but nothing read the workflow, which is the artifact that actually decides what a dispatched run measures; the arm binds each dispatched value to the tool's default and each interpolated input to its input, and compares --baseline-ref/--model with the command the release standard prints; 9 settings read, 8 matching, 1 drift (rounds 2 vs 4); 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/215002-r2/pytest.json",
+  "baseline": 2136,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-215002-r2-agent1 with the workflow-gate-settings arm in place (2144 = 2136 baseline, which already carries A77-A114, + 8 new tests).",
+  "passed": 2144,
+  "raw": "2144 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. The workflow, the release standard and the gate tool were read, never written.",
+ "timed_path_untouched": true
+}

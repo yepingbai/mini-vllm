@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "070002",
+ "created_at": "2026-12-03T07:04:00+0800",
+ "branch": "bench-dev-improved-070002-agent1",
+ "proposal_id": "verification",
+ "agent": "agent1",
+ "tl_approval": "APPROVED_ONE",
+ "tl_signoff": "APPROVED_ONE",
+ "decision": "rejected",
+ "reason": "把 065005 的门禁分辨率结论固化成规范文档里的非规范条文（RELEASE_STANDARD §4.2 尾：MDE 1.0423、P(pass|1.03)=0.501，与本项目实测杠杆 1.003–1.028 的对照，以及「1.01–1.02 是盲区」「改仪器需单独提案」两条纪律），并自审其稳健性：4 轮 sd 反推 1.31pp vs 8 次归档 A/A 实测 1.74pp（n=8）在抽样误差内一致；同方差 Student-t(3) 重尾下 P(pass|1.03)=0.5012、MDE 1.0382（高斯 1.0422）⇒ 结论由 2.6%/轮 的尺度决定，不由分布形状决定。本轮无候选代码，不跑门禁、不合并、无新版本（最新 v011）。",
+ "notes": "证据 benchmarks/results/gates/065005/gate_resolution.json（含 robustness 块）+ 生成脚本。kind=no_gate。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/070002/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

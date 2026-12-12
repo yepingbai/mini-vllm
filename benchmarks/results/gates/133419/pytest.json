@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "run_id": "133419",
+  "created_at": "2026-11-30T13:51:00+0800",
+  "command": "python -m pytest -q",
+  "passed": 327,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "duration_s": 6.2,
+  "new_tests_this_cycle": [
+    "tests/test_scheduler_tail_preempt.py"
+  ],
+  "baseline_before_this_cycle": 326,
+  "warning": "1 warning (tourch/Tensor.elemwise bits not relevant to gate)"
+}

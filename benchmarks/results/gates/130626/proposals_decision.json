@@ -1,0 +1,147 @@
+{
+ "run_id": "130626",
+ "cycle": "130626",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-130626-agent1",
+ "base_sha": "b7f5f2b4b1831f1e9fa67133b3face65e8983a2a",
+ "decided_at": "2026-12-12T13:28:26",
+ "decision_precedes_b1": true,
+ "proposals_written_after_b1": false,
+ "proposals_written_after_b1_note": "proposal.json mtimes 是 13:13:27–13:25:58，B1 在 13:30:24——全部早于 B1，所以如实写 false。",
+ "decision_precedes_b1_note": "裁决文件写在 2026-12-12T13:28:26（13:28:26），B1 在 13:30:24，早 1 分 58 秒。裁决里引用的行号（`:64-68`、`:110-127`、`:139-166`、`:174-191`）是**当时**的树，与 B1 之后的行号一致，因为插入点在所有引用行之后（+14 行落在 `_reattach` 内部）。",
+ "decision_conditions_quote_implementation": true,
+ "code_existed_at_decision_time": "no for the bytes B1 carries: 裁决时 `_reattach` 的 14 行改动还没落地，裁决描述的是它的规格（保存 `aside.stat()`、搬回子项后 `os.utime`、失败路径不动），落实在 B1 里；新增的 5 条用例在 B1 之后才有 RED 记录（red_lane8.log）。",
+ "approved": {
+  "id": "130626-lane8-reattach-mtime-clock",
+  "lane": "lane8",
+  "one_variable": "`scripts/cycle_guard.py::_reattach` 把锁重建完之后，是否把它重建前那一刻的目录时钟（atime/mtime，纳秒）恢复到新 `LOCK` 上。修前：`LOCK.mkdir()` 造新 inode，再逐个 `os.rename` 子项，两步都把目录 mtime 顶到当前时间，于是 `lock_age_s()`（`scripts/cycle_guard.py:64-68`，读 `LOCK.stat().st_mtime`）从 3600 s 变回 0 s；修后：重建前 `stamp = aside.stat()`，子项搬回之后 `os.utime(LOCK, ns=(st_atime_ns, st_mtime_ns))` 把时钟放回去，其余不动。",
+  "reason": "唯一一个「已发生、可复现、口径明确、修法只有一个方向」的缺陷，且它坏的是每轮 cycle 都依赖的那把锁。scripts/cycle_guard.py:64-68 的 lock_age_s() 读的是 LOCK 目录的 st_mtime；:431-456 的 heartbeat 用 LOCK.touch() 刷新它，也就是说这把「陈旧时钟」的语义就是最后一次心跳。:110-127 的 _reattach 在拒绝释放后重建锁：LOCK.mkdir() 造新 inode，再逐个 rename 子项，两步都把目录 mtime 顶到当前时间，于是「一次写错 --run-id 的 release」把一把 3600 s 的锁改写成 0 s。lane8 实测：ages [3600.0, 0.0, 0.0, 0.0]，随后 acquire(30) 返回 False；即一次手误换来最多一整个 TTL(30 min)的锁不可回收，重复手误可以一直顶着。修法只有一处语义：reattach 保留原 mtime，而不是刷新它——这也正是 :174-191 的 acquire 与 runbook 第 60 行「过期不是拒绝，是被下一个人拿走」的既定契约；今天的 bug 只是把该状态藏起来了。选它而不选其余六条 build 的三个理由：(1) 影响面是一个函数，+14/-0，且当前 cycle 自己的 release 走 owner 匹配分支直接 _drop()，根本进不到 _reattach（我已独立读 :139-166 确认）；(2) lane8 给出的不是单侧 RED，而是 3 红 + 2 绿的正控制——活锁仍不可被抢、owner 匹配的 release 不进 reattach，这两条在打补丁前后都必须绿，正好挡住「顺手把锁变成随便抢」这种过度修复；(3) 六个既有 test_cycle_guard_* 文件 34 passed（打补丁前后都是 34，说明仓库里没有任何测试钉住旧行为，也就没有隐藏的第二侧需要改）。代价与风险写在 below 与 risk 里：它让「真的超过 TTL 且没心跳的锁」在下一次 acquire 时立刻可被拿走——这是文档写明的契约，但是一个有意的行为改变，必须由人认可，不能当成纯内部重构。",
+  "approval_conditions": [
+   "只改 scripts/cycle_guard.py 的 _reattach 一个函数（+14/-0，一个 hunk，:110-127 内），加新增 tests/test_cycle_guard_reattach_age.py（5 个测试，tmp_path + os.utime，不 sleep、不联网、不碰真 .orchestrator/cycle.lock）。不新增其它文件。",
+   "明确排除：(a) 改 lock_age_s() 的基准（例如改成读 owner.json 或取 min(LOCK, OWNER)）——那是第二个变量，会把「心跳语义」整体换掉；(b) 把 _reattach 改成直接 rename 回 LOCK（会覆盖别人刚重新拿到的锁，:117-120 的 mkdir 原子性就是为此存在）；(c) 顺手改 _drop/acquire/stale 判定；(d) 失败路径（reattach 半途失败）也要「修好」——本轮刻意让失败路径保持与今天逐字节相同，utime 块放在 try/except 之后，只有成功 reattach 才执行。",
+   "os.utime 失败必须 try/except OSError: pass 吞掉，退化成今天的行为，绝不能让异常逃进 cmd_release/cmd_start 的 payload。",
+   "台账与文档里不得把这条写成「修复了锁被永久卡死」：一次 reattach 只把时钟回拨一次，症状是「每次手误多赔最多一个 TTL」，不是永久死锁。"
+  ],
+  "required_tests": [
+   "test_refused_release_keeps_the_foreign_locks_age",
+   "test_refused_release_leaves_a_stale_lock_reclaimable",
+   "test_repeated_refused_releases_do_not_lurch_the_clock",
+   "test_live_foreign_lock_is_still_not_stolen",
+   "test_owned_release_never_touches_the_reattach_path"
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "13:25:58",
+  "lane2": "13:21:23",
+  "lane3": "13:18:40",
+  "lane4": "13:15:03",
+  "lane5": "13:21:50",
+  "lane6": "13:25:12",
+  "lane7": "13:14:46",
+  "lane8": "13:13:27"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "13:30:24",
+ "verdicts": [
+  {
+   "id": "130626-lane1-num-kvcache-blocks-geometry-ceiling",
+   "lane": "lane1",
+   "verdict": "rejected",
+   "verdict_uppercase": "REJECT",
+   "reason": "它有真缺陷、真 RED、真 census（325 个显式传 num_kvcache_blocks 的测试全部不受影响），但修法的核心论证是错的，而且我已实测反证。lane1 主张上限可以精确算成 max_num_seqs × ceil(max_model_len / block_size)，理由是「超出的块永远占不到」，并给出 4000 次随机 Scheduler 运行 peak/ceiling = 1.000。这个论证只测了「同时在跑的序列占用」，漏掉了 prefix cache：mini_vllm/engine/block_manager.py:1 明写 hash based prefix caching，:88-92 明写「a freed block keeps its KV on purpose」，:206-217 hash_blocks 把已完成的块登记进 hash_to_block_id，:144-165 can_allocate 命中缓存块时 num_new_blocks 不增。也就是说池子超过「并发工作集」之后的块，是缓存保留区，直接决定命中率——这正是大盘子存在的意义。实测（本机，真 BlockManager，block_size=4，max_num_seqs=2、max_model_len=8 故几何上限=4 块；四个互不相同的 8-token prompt 依次 alloc/hash/dealloc 后再回放）：pool=4 时回放命中 [0,0,1,1] 共 2 次；pool=8 时 [1,1,1,1] 共 4 次；pool=12 时同样 4 次。即几何上限恰好把命中率砍掉一半。按 lane1 的 guard，一个「多给 KV 换命中率」的合法配置会在 __post_init__ 直接 ValueError，这是把一个可用的性能旋钮当成用户错误。因此本条不是 defer 而是 reject：按现有论证落地会引入回归；若将来要重做，正确方向是 lane4 那种「按物理内存」的上界（见下），而不是按几何算。"
+  },
+  {
+   "id": "130626-lane2-decode-block-table-clamp-alias",
+   "lane": "lane2",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "reason": "缺陷为真且已复现：attention.py:343 的 block_tables[:, :num_blocks].to(torch.long).clamp_(min=0)，当 block table 是 int64 时 .to() 是同一 storage 的 view，clamp_ 写穿回 context.block_tables，把短 ragged 行窗口内的 -1 哨兵改成 0（int32 只因 .to() 恰好复制才安全）。lane2 实测 lens [12,5]、bs=4、表 [[0,1,2],[4,5,-1]] → int32 未变异、int64 变异成 [[0,1,2],[4,5,0]]。但它是潜伏而非活缺陷：仓库内全部生产者（model_runner.py:470、:780）都发 int32，且该步的 key_mask 会遮掉被污染的位置，所以今天拿不出「错 token」的 RED。它动 mini_vllm/layers/（计时路径），一个 int64 参数化断言的红/绿不足以换来一个门禁槽位；lane2 自己也判 defer。同时记下它的负结果（有价值的排除）：60 例 engine-vs-HF 差分（bs∈{2,4,8} × prompt 长度 {1,2,3,4,5,7,8,9,15,16,17} × prefix cache 开关）fails=0，抢占 + chunked-prefill 网格 FAILS 0，也就是队列里「slot mapping/边界」与「mirror 陈旧」两条今天都不复现。"
+  },
+  {
+   "id": "130626-lane3-rotary-table-dtype",
+   "lane": "lane3",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "reason": "真问题、真量级：layers/rotary_embedding.py:32-33 把 cos/sin 表写死 dtype=torch.float，:19 又把非 fp32 激活 .float() 下来，于是 config.py:24 允许的 float64 模型在 fp32 精度上旋转 q/k；lane3 在真 Qwen3-0.6B rope 几何上实测表误差 6.7e-06@127 → 2.0e-03@40959、旋转后 q 误差 1.6e-05 → 7.1e-03，而项目此前修过的 RMSNorm fp32 往返只有 2.94e-07——差 4 个数量级。但它动 mini_vllm/layers/（计时路径），而 eth 对已发货的 fp32/bf16/fp16 是 torch.equal 逐位不变（表在 fp32 就 stay fp32），也就是说这一轮若建它，只能得到一个测不出差异的门禁数字。一个「对发货 dtype 证明无效」的计时路径改动，本轮没有预算去跑门禁并解释它的噪声；它该在一个专门的 dtype 周期里做。"
+  },
+  {
+   "id": "130626-lane4-num-kvcache-blocks-memory-bound",
+   "lane": "lane4",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "reason": "队列项为真且 lane4 把数字钉死了：ModelRunner._kv_block_bytes() = 3,670,016 B(bf16) / 7,340,032 B(fp32)，1e7 块 = 34,179.6875 GiB / 68,359.375 GiB，而 Config 在 0.003-0.007 s 内就接受了这个配置，available_memory_bytes() 报 41.41→41.30 GiB，故请求是可用内存的 828×/1655×，最后只在 torch.empty 里以一句不提字段名的 RuntimeError 结束。它比 lane1 的方向对（按物理内存设界，而不是按几何算，见 lane1 的实测反证）。没批的两个具体理由：(1) 它要在 model_runner.py 里把 _kv_block_bytes 改成委托给 Config，也就是两文件、且动的是最热的 engine 文件，而收益只是把一个必失败配置提前报错；(2) 更实质的是，Config 构造时权重还没加载，available_memory_bytes() 是「装完模型之前」的空闲内存，拿它当上界只能挡住荒谬值，挡不住「装完权重就 OOM」这个真正会咬人的区间——要把它做成有保证的检查，得把「权重+KV 的总预算」建模进去，那是下一个变量。它自报「CUDA 半边留空」（platform.py:255），也确实留空了。"
+  },
+  {
+   "id": "130626-lane5-sampler-vocab-hole",
+   "lane": "lane5",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "reason": "这是本轮证据最厚的一条：词表洞 [151669,151936) 共 267 个 id，输入侧 llm_engine.py:99-104 已经拒绝，输出侧却不设防；lane5 在真 tokenizer 上实测这 267 个 id 的 convert_ids_to_tokens() 全为 None、连续后缀，并在 128 行/100 名的 tiny checkpoint 上用 temperature=1.0 seed=1234 实测 16 个 token 里 5 个是死 id，跨进程逐字节一致。「输入拒收、输出放行」这种不对称审阅者无法辩护，所以它值得做。没批的理由只有一条，但是硬的一条：修法跨 3 个文件（layers/sampler.py + model_runner + 2 个引擎调用点传 vocab_limit），其中 sampler.py 与 llm_engine.py 都在计时路径上，而本轮的 RED 有一半是 TypeError（能力不存在）而不是行为红——按「一次只动一个变量」的口径，这已经是三个变量绑在一起。它的成本结论我留着：切片方案空心化到 +8.9 us（B=1）/ +12.3 us（B=8），占 50.53 ms 一步的 0.02%，data_ptr 不变、无新分配；而 -inf mask 方案每步 0.039 ms + 4.86 MB 分配，已被它自己否掉。下轮若要建，建议先只做 sampler 侧（Sampler.__init__(vocab_limit=...) 默认 None，零调用点改动），把「传进来」拆成第二个变量。"
+  },
+  {
+   "id": "130626-lane6-bench-gate-digest-provenance",
+   "lane": "lane6",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "reason": "缺口为真且已量化：69 份 comparison.json 里 60 份有 provenance，其中 0 份含 bench_gate.py 的摘要（也不含字符串 bench_gate），64 位摘要只以散文形式出现在 13 处、结构化地只存在于 35 个手抄的 timed_path_check.bench_gate_sha256 里，而这 35 处被 0 行 Python 读写。artifact 记了 driver（run_gate.py:727 的 gate_script_sha256），却没记真正产出这些数字的仪器——而 run_gate.py:465 是从自己的树里拉 bench_gate.py 跑的。修法也干净：scripts/run_gate.py +19/-0，一行 fail-soft 摘要函数加一个键，3 条新测试 RED 已实测（其中一条是 AttributeError，能力不存在），不复算 decide()、不碰任何已记录产物。没批的理由是时序而非价值：本轮是一个 no_gate 周期，不会产出任何新的 comparison.json，所以这条改动的效果在本轮证据里**无法被任何一个产物见证**（它的验收条件写的就是「下一次门禁」）。把一个只能被未来见证的改动放在本轮，等于让台账记录一条自己无法证伪的收益；它更适合紧挨着一次真门禁周期落地。顺带记下它排除 A64/A103 的理由也站得住（A64 的 ≥/≤ 硬编码失明与 A103 重合同五行文档，且 A103 升 ERROR 会卡在方向笔误上而放过量级笔误）。"
+  },
+  {
+   "id": "130626-lane7-dashboard-dead-assert",
+   "lane": "lane7",
+   "verdict": "deferred",
+   "verdict_uppercase": "DEFER",
+   "reason": "缺陷确认无误，而且我已经独立复核：tests/test_live_dashboard.py:191 是 `assert \"lower_is_better\" not in html or True`，BoolOp 里带字面 True，AssertionError 不可达；全仓 `or True` 只有这一处；`assert True` 的两次 grep 命中都是 fixture 里的字符串字面量，不是死断言——lane7 的 AST 普查（465 个测试模块）把这一点纠正过来了。它也是全仓唯一一条守着 live.html「ratio 已按方向归一」这条契约的可执行断言。lane7 的修法比只删 or True 强：4 个变异体全绿→全红（删方向说明、泄漏 raw lower_is_better、prefill 标成 better:'high'、比较算式写反），且我另外独立验过 arming 之后今天确实是绿的：真 build_html(collect_seed()) 里 lower_is_better=0、higher_is_better=0、方向归一=1、better:'low'=1（body 去掉 seed 块后同样成立）。判 defer 不是嫌它小，而是它和 lane8 二选一时，lane8 修的是「会让后续周期跑不动」的行为缺陷，lane7 修的是「未来某次编辑不会被抓住」的守卫；守卫再等一轮没有任何代价，而且下一轮它就是队列第一。"
+  },
+  {
+   "id": "130626-lane8-reattach-mtime-clock",
+   "lane": "lane8",
+   "verdict": "approved",
+   "verdict_uppercase": "APPROVED",
+   "reason": "见 approved.why：_reattach 重建锁目录时把 st_mtime 顶到当前时间，而 lock_age_s()（:64-68）正是以 LOCK 目录 mtime 为陈旧时钟、heartbeat（:454 LOCK.touch()）正是刷新它，于是一次写错 --run-id 的 release 把 3600 s 的锁改写成 0 s（实测 ages [3600.0, 0.0, 0.0, 0.0]），之后 acquire(30) 拒绝回收，最多赔一整个 TTL，重复手误可一直顶着。修法 +14/-0 一个 hunk，3 红 2 绿（含两条保命正控制），六个既有 cycle_guard 测试 34 passed 不受影响，且当前 cycle 自己的 release 走 owner 匹配分支，进不到这个函数。"
+  }
+ ],
+ "verdict_field_note": "计数取 TL 的裁决（APPROVED/DEFER/REJECT，小写进 `verdict`、原文进 `verdict_uppercase`）。本轮 `decisions[]` 列了全部 8 条车道，**批准的 lane8 也在里面**（不是只列被拒的），所以 1+6+1=8 与 `filed` 对得上。",
+ "queue_carried": [
+  "tests/test_live_dashboard.py:191 死断言（本轮 4/4 变异证明 + 算式钉已备好，arming 后今天为绿，下一轮第一顺位）",
+  "scripts/run_gate.py 记录 bench_gate.py 摘要（+19/-0，等一次真门禁周期一起落地，否则无人见证）",
+  "num_kvcache_blocks 按「权重+KV 总预算」设上界（不是按几何：几何上限会把 prefix-cache 命中率砍半，本轮实测 pool=4 命中 2/4、pool=8 命中 4/4）；config.py:94-95 的 `0 = 按 max_model_len 精确分配` 注释为假，应予更正",
+  "attention.py:343 int64 block table 的 clamp_ 写穿（潜伏，等该文件下次被编辑时顺手做）",
+  "layers/rotary_embedding.py 的 cos/sin 表 dtype（float64 模型实测 2.0e-03 表误差，但需一个专门的 dtype 周期）",
+  "sampler 词表洞（先只做 Sampler(vocab_limit=None) 默认关闭，把调用点传递拆成第二个变量）",
+  "check_evidence.py:6416-6421 A64 的「文档不再声明就静默跳过」失明（与 A103 重合同五行，需先定一条策略）"
+ ],
+ "note_process": "8 个 worker 全程只读仓库（git status --porcelain 为空、HEAD 始终 b7f5f2b4），各自只写一份 proposal.json 到 dsh_output/130626/laneN/，决策与 B1 之前齐备。TL 独立复核了三处：lane7 的 arming 后是否真绿（跳过 lane7 的自述，自己 build_html 数 lower_is_better/方向归一/better:'low'）；lane8 的 reattach 是不是当前 cycle 的 release 路径（自己读 :139-166）；lane1 的几何上限论证（自己用真 BlockManager 跑 pool∈{4,8,12} 的 prefix-cache 命中对比，得出与 lane1 相反的结论并据此 REJECT）。worker 自报的数字一律按自报记录，台账只把 TL 亲手跑过的数字当实测。",
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 0,
+  "approved": 1,
+  "deferred": 6,
+  "rejected": 1,
+  "dropped": 0,
+  "honest_empty": 0,
+  "source_lines_changed": {
+   "added": 152,
+   "removed": 0
+  },
+  "files_changed": 2,
+  "tests_added": 1,
+  "tests_passing": 5,
+  "adjacent_regression_tests_passing": 34,
+  "adjacent_regression_seconds": 3.01,
+  "timed_path_modules_importing_the_guard": 0,
+  "timed_path_files_touched": 0,
+  "gate_measured_files_touched": 0,
+  "golden_or_threshold_touched": 0,
+  "cost_measured": false,
+  "severity_raised_to_error": false,
+  "reattach_call_sites": 1,
+  "lock_ages_measured": [
+   3600.0,
+   0.0,
+   0.0,
+   0.0
+  ]
+ }
+}

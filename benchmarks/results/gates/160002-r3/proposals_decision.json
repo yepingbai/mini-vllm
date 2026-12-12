@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "160002-r3",
+  "id": "annotation-docstring-coverage",
+  "note": "w1 独批：注解/docstring 覆盖普查；同时按 w7 改正 §7.124 口径 4（TYPE_CHECKING 边 2 条，运行期 62 条）。"
+ },
+ "filed": [
+  "annotation-docstring-coverage",
+  "annotation-docstring-coverage-w2",
+  "annotation-docstring-coverage-w3",
+  "annotation-docstring-coverage-w4",
+  "annotation-docstring-coverage-w5",
+  "annotation-docstring-coverage-w6",
+  "annotation-docstring-coverage-w7",
+  "annotation-docstring-coverage-w8"
+ ],
+ "record": "benchmarks/results/gates/160002-r3/proposals.json",
+ "refuted": [
+  "annotation-docstring-coverage-w2",
+  "annotation-docstring-coverage-w3",
+  "annotation-docstring-coverage-w4",
+  "annotation-docstring-coverage-w5",
+  "annotation-docstring-coverage-w6",
+  "annotation-docstring-coverage-w7",
+  "annotation-docstring-coverage-w8"
+ ]
+}

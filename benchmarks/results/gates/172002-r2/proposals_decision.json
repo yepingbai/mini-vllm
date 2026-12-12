@@ -1,0 +1,39 @@
+{
+ "run_id": "172002-r2",
+ "cycle": "172002-r2",
+ "branch": "bench-dev-improved-172002-r2-agent1",
+ "base_sha": "a76466b",
+ "lane_count": 1,
+ "filed": [
+  "172002-results-report"
+ ],
+ "filed_note": "One lane built, a documented deviation from the eight-lane brief. Performance lanes: not filed -- closed against the corrected decode model in 152040.",
+ "not_filed": [
+  "performance lanes (attn, linear, mem, sched, tok, docs, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+  "164218-proposal-batch: exhausted -- both carried clean candidates are arms (A86, A87)."
+ ],
+ "rejected": {},
+ "approved": {
+  "id": "172002-results-report",
+  "kind": "release-safety",
+  "single_variable": "whether benchmarks/results/RESULTS.md is byte-for-line what benchmarks/make_report.py renders from this tree's own summary.csv/hw.json/env.json/raw: the arm loads the writer by path and calls its render_report with the loaded inputs, then compares the rendered text with the committed report line for line, naming the first divergent lines and the length mismatch; 168 lines read, 168 compared, 0 drift; 10 tests; no measurement",
+  "why": "RESULTS.md is the only published statement of absolute CPU numbers -- roofline, thread and batch scans, prefix-cache gain -- and it says in its own header that make_report.py generates it from summary.csv. No arm opened either file: the archive arms read the ledger, the gate dirs and the version bundles, and make_report.main only writes. A hand-edited headline, or a report left behind by a re-measured CSV, would keep stating numbers no row supports while every other arm stayed green.",
+  "tl_approval": "approved as the cycle's single construction; the report of absolute numbers had no reader at all.",
+  "landed": {
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_results_report.py"
+   ],
+   "commit": "4952d33724651803a4b7dddea582f8e6e45baf9f",
+   "tests_added": 10,
+   "predicate": "the committed RESULTS.md equals the text make_report.render_report produces from the tree's summary.csv/hw.json/env.json/raw, line for line",
+   "archive": "168 lines read, 168 compared, 0 drift"
+  }
+ },
+ "carried": {
+  "read-only": "reads the report and re-renders in memory; never writes, never builds figures.",
+  "one-direction": "it proves the report is the writer's output from these inputs; it cannot prove the inputs are honest (bench_cpu's own S0/S1 checks and the raw jsonl are outside its reach).",
+  "importer": "the writer is loaded by path into a private module object so a broken or missing make_report.py reports instead of crashing the validator."
+ },
+ "tl_signoff": "agent1 (TL)"
+}

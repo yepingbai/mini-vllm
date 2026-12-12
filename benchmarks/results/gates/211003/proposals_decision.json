@@ -1,0 +1,53 @@
+{
+ "cycle": "211003",
+ "kind": "no_gate",
+ "decision": "rejected",
+ "branch": "bench-dev-improved-211003-agent1",
+ "base_sha": "5498534",
+ "main_touched": false,
+ "passed": false,
+ "perf_index": 1.0,
+ "failure_reasons": [],
+ "b8_tok_s": 78.76,
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005), the archive's latest accepted B8; this cycle changed no engine file, no gate code and no golden case.",
+ "approved_proposal": "the ballot's five options must be priced by the numbers its own evidence measured",
+ "one_variable": "whether the five options in docs/BALLOT_GATE.md are priced by the numbers its own committed evidence benchmarks/results/gates/143007/ballot_cost.json measured: the arm parses the ballot's §1 bar column and its §2 six-column reading table (CV pass rate, +3% landing rate, cycles per landing, wall clock, +2% pass rate, false accepts per 100 draws) plus the three inputs stated in prose (CV clear 0.4545 / 0.8182, draw 200 s), and binds each cell to the JSON field it came from at the precision the ballot displays; A111 only resolves the names the ballot cites, so nothing re-reads the numbers a human is asked to choose between -- a hand-edited table, or a re-run of ballot_cost.py that moves a field, would leave the vote priced from evidence the file no longer holds; 38 claims, 38 matching, 0 drift; 9 tests; no measurement",
+ "reason": "whether the five options in docs/BALLOT_GATE.md are priced by the numbers its own committed evidence benchmarks/results/gates/143007/ballot_cost.json measured: the arm parses the ballot's §1 bar column and its §2 six-column reading table (CV pass rate, +3% landing rate, cycles per landing, wall clock, +2% pass rate, false accepts per 100 draws) plus the three inputs stated in prose (CV clear 0.4545 / 0.8182, draw 200 s), and binds each cell to the JSON field it came from at the precision the ballot displays; A111 only resolves the names the ballot cites, so nothing re-reads the numbers a human is asked to choose between -- a hand-edited table, or a re-run of ballot_cost.py that moves a field, would leave the vote priced from evidence the file no longer holds; 38 claims, 38 matching, 0 drift; 9 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "tests/test_check_evidence_ballot_evidence.py",
+  "benchmarks/results/gates/211003/proposals_decision.json",
+  "benchmarks/results/gates/211003/pytest.json",
+  "benchmarks/results/gates/211003/no_gate.json",
+  ".orchestrator/proposals/211003/",
+  "benchmarks/ledger/211003.json"
+ ],
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/211003/pytest.json",
+  "baseline": 2111,
+  "passed": 2120,
+  "failed": 0,
+  "delta": 9,
+  "raw": "2120 passed, 1 warning",
+  "note": "full suite on branch bench-dev-improved-211003-agent1 with the ballot-evidence arm in place (2120 = 2111 baseline, which already carries A77-A111, + 9 new tests)."
+ },
+ "timed_path_untouched": true,
+ "timed_path_proof": "The construction touched only scripts/check_evidence.py and one new test file; git status --porcelain otherwise shows only this cycle's gate artifacts, the ledger row and the gitignored proposal dir. The ballot, its evidence JSON and the gate code were read, never written.",
+ "note": "release-safety lane: all 38 priced cells the ballot shows a human are the numbers ballot_cost.json measured -- 38 claims, 38 matching, 0 drift.",
+ "proposals": {
+  "filed": [
+   "211003-ballot-evidence"
+  ],
+  "approved": "211003-ballot-evidence",
+  "approved_round": "release-safety",
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "the ballot's §3 recommendation prose vs the tables it recommends from: REFUSED -- the prose argues about the same cells in words ('4.4 轮', '0.74', '1.6-2.9 轮') and a wording check would fire on paraphrase, not on drift.",
+   "ledger tl_approval vs proposal_id: measured 12 legacy rows where an APPROVED: form names a different id (000002, 001005, 004224 ... 104009); REFUSED -- the rows are immutable, so arming it would add twelve permanent advisories.",
+   "pytest.json new_tests credits vs the files defining them: 185 dirs / 470 credits / 233 bad (parametrized ids and legacy missing files); owned by A57.",
+   "summary.csv vs the per-rep medians in benchmarks/results/raw/*.jsonl: still REFUSED (148 of 266 cells disagree, S1/B1/T8 ttft_p50 430.82 vs raw median 326.58); the CSV's aggregation must be read out of bench_cpu.py first.",
+   "root README.md's '504 tests' vs the 2119-test suite: real drift, but the count moves every cycle the suite grows, so the arm would fire by design."
+  ],
+  "record": "benchmarks/results/gates/211003/proposals_decision.json"
+ }
+}

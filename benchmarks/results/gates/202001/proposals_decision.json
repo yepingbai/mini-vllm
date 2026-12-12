@@ -1,0 +1,40 @@
+{
+ "approved": {
+  "id": "202001-dashboard-versions-projection",
+  "kind": "release-safety",
+  "landed": {
+   "archive": "1 board considered, 60 values re-derived from the frozen bundles, 60 matched, 0 unreadable; check_evidence RESULT: PASS with no new ids",
+   "commit": "PENDING",
+   "files": [
+    "scripts/check_evidence.py",
+    "tests/test_check_evidence_dashboard_versions.py"
+   ],
+   "predicate": "dashboard.json must carry exactly one versions[] row per benchmarks/results/versions/vNNN/manifest.json, matched by version name, agreeing on run_id, created_at, perf_index, cumulative and candidate_sha; summary.latest_cycle, latest_perf_index and the latest b1/b8/prefill_ms must equal the last cycles[] row that measured any case",
+   "tests_added": 9
+  },
+  "single_variable": "whether the board's frozen-version inventory and its 'latest' summary are re-derived from the bundles and cycle rows they describe, or are trusted as a list that only agrees with itself",
+  "tl_approval": "approved as the cycle's single construction; additive on the archive (60/60), one code, and it closes the one block A22 explicitly left unbound.",
+  "why": "versions[] is the release's inventory of frozen snapshots and its bytes come from manifests on disk; nothing re-derived them, so a dropped version or a stale latest still read as a coherent board."
+ },
+ "base_sha": "a51e5e3",
+ "branch": "bench-dev-improved-202001-agent1",
+ "carried": {
+  "accepted-rederived-not-bound": "dashboard.json's per-row 'cumulative' chain and its accepted/pending classification stay unbound rather than duplicating make_dashboard's re-derivation; A22 binds the ledger's own fields.",
+  "inflight-recordless-dir": "a dead gate that never wrote a record is still skipped at prelease_publish step 0.",
+  "landed-commit-pending": "approved.landed.commit stays 'PENDING' -- nothing checks it against the construction commit.",
+  "unbounded-approval-rows": "339 rows cite a proposal whose decision file does not exist; A17 counts them as unbound coverage rather than blaming the row.",
+  "unchecked-contract-dtype": "contract.dtype is still a writer constant: no row, config or provenance field records a dtype anywhere in the archive.",
+  "unread-board-body": "dashboard.html's per-case panels and charts stay unparsed (A13 badge+vcard, A21 six cells); the static live page's live-cycles-data.js is still not parsed.",
+  "unread-trend-prose": "A23 binds the summary block and every table row; the report's prose sections above the table are not parsed."
+ },
+ "cycle": "202001",
+ "filed": [
+  "202001-dashboard-versions-projection"
+ ],
+ "filed_note": "One lane, a documented deviation from the eight-lane brief. Performance lanes were not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+ "lane_count": 1,
+ "not_filed": [],
+ "rejected": {},
+ "run_id": "202001",
+ "tl_signoff": "agent1 (TL)"
+}

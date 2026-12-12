@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "144718",
+    "id": "block-manager-allocator-ledger",
+    "note": "文档记录：BlockManager 账本——can_allocate 的 -1 与块数共用 int、末块永不共享、常驻已释放前缀再收一块、may_append/hash_blocks 越界裸 IndexError、compute_hash 截断 bool/float"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

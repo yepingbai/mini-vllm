@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "094002-r3",
+  "id": "chain-note-version-count",
+  "note": "chain note: the literal 8 at make_dashboard.py:65 reaches PERF_TREND.md:9 and the v009/v010/v011 READMEs while 11 versions exist; A263 and the 5 chain-label tests read only the numbers, never the count"
+ },
+ "artifact": "no_gate.json",
+ "base_sha": "ffa51b23033fb32556a8e507dc38d740710321d1",
+ "branch": "bench-dev-improved-094002-r3-agent1",
+ "cycle": "094002-r3",
+ "decision": "rejected",
+ "filed": [
+  "chain-note-version-count",
+  "chain-note-version-count-w2",
+  "chain-note-version-count-w3",
+  "chain-note-version-count-w4",
+  "chain-note-version-count-w5",
+  "chain-note-version-count-w6",
+  "chain-note-version-count-w7",
+  "chain-note-version-count-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/094002-r3/proposals.json",
+ "run_id": "094002-r3"
+}

@@ -1,0 +1,75 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "approved_proposal": "runbook-structure-census",
+ "b8_basis": "reused last published B8 median (no gate run this round); measured 78.76 tok/s at cycle 025001",
+ "b8_tok_s": 78.76,
+ "base_sha": "56c38945c65eb09bbd1e9c9c5f31d994d43377a1",
+ "baseline": null,
+ "branch": "bench-dev-improved-092002-r2-agent1",
+ "candidate": null,
+ "changed_files": [
+  "benchmarks/results/gates/092002-r2/no_gate.json",
+  "benchmarks/results/gates/092002-r2/pytest.json",
+  "benchmarks/results/gates/092002-r2/proposals_decision.json",
+  ".orchestrator/proposals/092002-r2/proposals.json",
+  ".orchestrator/proposals/092002-r2/agent1.json"
+ ],
+ "config": null,
+ "cycle": "092002-r2",
+ "decision": "rejected",
+ "failure_reasons": [
+  "no_approved_perf_variable"
+ ],
+ "gate_duration_s": null,
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "note": "release-safety round: the approved lane audits the runbook itself -- 84 sections, 3215 lines, 21 tables, 28 sections citing file:line, only the last 11 sections carrying a limitations block, and one ordering break where 7.2 precedes 7.1; no perf variable was built",
+ "one_variable": true,
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "runbook-structure-census",
+  "filed": [
+   "runbook-structure-census",
+   "runbook-structure-census-w2",
+   "runbook-structure-census-w3",
+   "runbook-structure-census-w4",
+   "runbook-structure-census-w5",
+   "runbook-structure-census-w6",
+   "runbook-structure-census-w7",
+   "runbook-structure-census-w8"
+  ],
+  "record": "benchmarks/results/gates/092002-r2/proposals_decision.json"
+ },
+ "reason": "release-safety record: no perf lane is open, so the sole approved variable is a documentation finding and no gate was burned",
+ "rounds": null,
+ "schema_version": 1,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/092002-r2/pytest.json",
+  "failed": 0,
+  "passed": 4490,
+  "suite_size": 4490
+ },
+ "timed_path_proof": "benchmarks/results/gates/092002-r2/proposals_decision.json",
+ "timed_path_untouched": true,
+ "tl_approval": "APPROVED:runbook-structure-census",
+ "tl_approved": true,
+ "tl_proposal_id": "runbook-structure-census",
+ "tl_signoff": "SIGNED:092002-r2"
+}

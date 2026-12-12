@@ -1,0 +1,13 @@
+{
+ "baseline": 2200,
+ "command": "python -m pytest -q",
+ "errors": 0,
+ "failed": 0,
+ "new_tests": [
+  "tests/test_check_evidence_suite_note_arithmetic.py"
+ ],
+ "note": "full suite on branch bench-dev-improved-231001-agent1: 2208 = 2200 baseline (A77-A122 included) + 8 new tests for the suite-note arm.",
+ "passed": 2208,
+ "raw": "2208 passed, 1 warning",
+ "skipped": 0
+}

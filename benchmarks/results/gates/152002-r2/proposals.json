@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "基线工作树的生命周期从未被数过：名字里带 mini-vllm-baseline 的临时目录到底留不留，靠猜。",
+  "id": "baseline-worktree-lifecycle",
+  "measured": "4 个 tempfile 点（3 个 with + 1 个 mkdtemp）；/tmp 残留 8 个目录 / 7613 文件 / 81M；69 个归档门禁记录的基线路径今天 0 个存在；git worktree prune 在 scripts、benchmarks、docs 里 0 次。",
+  "variable": "文档：§7.121 临时目录与临时工作树普查",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent1",
+  "claim": "发布侧三个渲染目录（check / live / trend）可能每次发布都漏一个临时目录。",
+  "id": "baseline-worktree-lifecycle-w2",
+  "measured": "/tmp/prelease-* 为 0 个；三处都是 with TemporaryDirectory，前缀分别是 prelease-check、prelease-live、prelease-trend。",
+  "variable": "文档：§7.121（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "本仓库的手建 /tmp 工作树是否也是同一类残留，量级多少。",
+  "id": "baseline-worktree-lifecycle-w3",
+  "measured": "12 个手建工作树全部注册在本仓库，合计 142M，时间戳全在 12-01 与 12-02；工作树列表 14 行 = 1 主检出 + 12 手建 + 1 基线。",
+  "variable": "文档：§7.121（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": ".git/worktrees 的 admin 项数与工作树列表行数是否会出现不一致。",
+  "id": "baseline-worktree-lifecycle-w4",
+  "measured": "13 项对 14 行，差额正好是主检出不占 admin 项；尚无 prunable 项。",
+  "variable": "文档：§7.121（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "账本行里的 baseline.worktree 字段能否替代磁盘盘点。",
+  "id": "baseline-worktree-lifecycle-w5",
+  "measured": "不能：那一字段只记录当时写下的绝对路径（§7.54 已数过 883 行的取值形状），不记录今天还在不在。",
+  "variable": "文档：§7.121（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "清理是否有周期性机制，比如某处调用 git worktree prune。",
+  "id": "baseline-worktree-lifecycle-w6",
+  "measured": "0 次：scripts、benchmarks、docs 三棵树都没有 prune 调用，清理只靠 run_gate 的那两段 finally。",
+  "variable": "文档：§7.121（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "81M 与 7613 文件是否可直接当泄漏体积引用。",
+  "id": "baseline-worktree-lifecycle-w7",
+  "measured": "不行：81M 是 du 的块计数，7613 含 .git 指针与全部检出文件，只能作为同机同刻的规模证据。",
+  "variable": "文档：§7.121（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent1",
+  "claim": "被 SIGKILL 的门禁会不会留下 prelease 类残留，从而让 0 个残留的读数失真。",
+  "id": "baseline-worktree-lifecycle-w8",
+  "measured": "会，但未观察到：with 在 SIGKILL 下同样不清理，所以 0 个只是此刻的读数，不是不变量。",
+  "variable": "文档：§7.121（并入 w1 已批车道）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

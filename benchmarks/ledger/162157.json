@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "run_id": "162157",
+  "created_at": "2026-11-30T16:29:13+0800",
+  "branch": "bench-dev-improved-162157-agent1",
+  "proposal_id": "meth-161533-prelease-check-verify-only",
+  "agent": "agent1",
+  "tl_approval": "meth-161533-prelease-check-verify-only",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "Gate-inert release-tooling landing: scripts/prelease_publish.py --check was documented verify-only but rendered make_dashboard.py straight into benchmarks/results/dashboard and always returned 0, so a clean tree turned dirty on --check and a stale dashboard was never reported. --check now renders into a temp dir, compares with generated_at and both the current and the committed provenance masked, and exits 1 listing each stale path. No gate: scripts/ only, no engine path touched, bench_gate.py never imports this module; loadavg 15.4 -> 13.1 but nothing perf-relevant to measure.",
+  "notes": "Wave: 8 read-only lanes (sched, attn, lin, mem, samp, meth, corr, doc); 5 returned before the deadline, and doc-162157 independently rebuilt the same 116-line fix the TL had already landed.\nTL approved 1 main proposal: meth-161533-prelease-check-verify-only (carried from the deferred queue), landing on base e3538fd.\nLane results: mem found the 161533 question settled but silent -- two engines at different block sizes diverge with clean plausible tokens (reverse order raises IndexError), plus a real accepted-wrong-number (num_kvcache_blocks <= 0 auto-sizes, so -5 runs with a silent 16384-block pool though only -1/0 are documented; Config also clamps max_num_batched_tokens=4 -> 32 and max_model_len=99999 -> 256 silently). samp CONFIRMED a residual in the 160003 detokenizer fix: the resync assumes the rewrite changes one boundary char, so a merge/deletion rewrite keeps len(old)-common stale chars -- toy repro .replace('...','…') on ['a','.','.','.'] streams 'a..…' against a full 'a…', and with stop='…' the reported text is 'a' while the stream is 'a..'; also emitted can end shorter than the full decode at finalize when >=4 committed tokens decode to ''. Correct fix is K-char holdback = streaming design change, so deferred. attn closed the dense-mirror question: at loadavg 10.8-18.7 the gather is 1.27x [1.11,1.56] a dense read (22/25 pairs) but dense is 0.66x end to end (0/25) -- the mechanism does not convert to wall clock. sched corrected MY premise: at e3538fd the length guard is already unconditional and first, so the uncaught mutant is the swapped order (3 tokens, num_tokens=10 vs max_model_len=8, reason still 'length', all 29 targeted tests pass) -> a ~6 s pin, no source fix. sched-160003 (late) swept 4000 fuzz trials + 10 differential e2e configs with 0 violations.\nBite: reverting only scripts/prelease_publish.py gives 2 failed / 4 errors, and the failure output IS the defect -- the run leaves M dashboard.json and M index.html behind. First implementation false-staled index.html because masking only generated_at was not enough: the committed dashboard records the release commit c71cb77b while the tree was on e3538fd1, and the renderer copies branch/sha/subject verbatim (subject truncated to 46 chars). Mask now covers current + committed provenance. Full suite 428 passed / 0 failed / 15.67 s at loadavg 13.1 (lowest of any recent cycle).\nDeferred queue (priority): sched min_tokens pin (~6 s, no source fix); samp detokenizer deletion rewrites; meth/doc --check's own siblings (runbook P7, SCHEDULED_CYCLE_PROMPT:29-36 omits gate_registry, README:265-284 stale test list and '~10 s'); mem cross-engine block-size assert + num_kvcache_blocks<=0; attn KV oracle (4 tests / 0.09 s, verified again); lin linear.py 8-panel figures; G4-FLOOR-1 (bar proposal, TL-protected); A/A null at low load (meth-162157 did not return); gate-inert landing path (TL-protected).\nCeiling unchanged: 1.0278 best measured, 1.0295 best-end composition, 1.0141-1.0145 single-variable max; need 1.0927 on one decode case, and attn just showed the one mechanism that looked closest does not compose. 37th consecutive rejection since v007.",
+  "kind": "no_gate",
+  "config": null,
+  "provenance": null,
+  "rounds": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "gate_artifact": "benchmarks/results/gates/162157/no_gate.json",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

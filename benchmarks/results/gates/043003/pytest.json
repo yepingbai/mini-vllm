@@ -1,0 +1,11 @@
+{
+ "passed": 1295,
+ "failed": 0,
+ "errors": 0,
+ "skipped": 0,
+ "baseline": 1295,
+ "raw": "1295 passed, 1 warning in 47.27s",
+ "command": "python -m pytest -q",
+ "new_tests": [],
+ "note": "No runtime or test file changed; count equals base 8af2d9a. The 9 failures seen before this file existed were check_evidence cascade (A7-pytest-json-missing), not code."
+}

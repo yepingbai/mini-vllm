@@ -9,7 +9,7 @@ import torch.multiprocessing as mp
 from transformers import AutoTokenizer
 from tqdm.auto import tqdm
 
-from mini_vllm.config import Config
+from mini_vllm.config import Config, token_id_upper_bound
 from mini_vllm.engine.model_runner import ModelRunner
 from mini_vllm.engine.outputs import StepOutput
 from mini_vllm.engine.scheduler import Scheduler
@@ -72,6 +72,36 @@ class LLMEngine:
     def add_request(self, prompt: str | list[int], sampling_params: SamplingParams | None = None) -> Sequence:
         if isinstance(prompt, str):
             prompt = self.tokenizer.encode(prompt)
+        # The engine must reject over-long prompts itself: the HTTP layer has its
+        # own guard, but the scheduler can never place a sequence that does not
+        # fit in max_model_len (it would preempt it and then deadlock).
+        if len(prompt) >= self.config.max_model_len:
+            raise ValueError(
+                f"prompt has {len(prompt)} tokens, max_model_len is {self.config.max_model_len}"
+            )
+        # A token id outside the embedding table is the one prompt defect that
+        # cannot be caught where it surfaces: ``F.embedding`` raises inside
+        # ``step``'s forward, i.e. *after* ``Scheduler.schedule`` moved the
+        # sequence to ``running`` and charged it a KV block, and the admission
+        # rollback in ``generate`` wraps only the ``add_request`` loop.  The
+        # exception therefore escapes with the sequence stranded, and every
+        # later ``generate`` -- including one with a healthy prompt -- re-raises
+        # on the same row and leaks one more block, so a single bad id plus a
+        # retry loop drains the whole pool.  ``F.embedding``'s legal set is
+        # exactly the contiguous interval ``[0, vocab_size)``, so the two
+        # extremes decide it exactly, and the last chance to do so is here.
+        if prompt:
+            low, high = min(prompt), max(prompt)
+            # The table bound alone is too generous: an id between the tokenizer's
+            # vocabulary and the table's row count embeds happily and decodes to
+            # ``''``, so the request would succeed with empty text (filed as
+            # l200128). A tokenizer that cannot be sized keeps the wider bound.
+            vocab_size = token_id_upper_bound(self.config.vocab_size, self.tokenizer)
+            if low < 0 or high >= vocab_size:
+                raise ValueError(
+                    f"prompt token id {low if low < 0 else high} is outside the "
+                    f"model vocabulary [0, {vocab_size})"
+                )
         seq = Sequence(prompt, sampling_params or SamplingParams())
         self.scheduler.add(seq)
         return seq
@@ -127,6 +157,11 @@ class LLMEngine:
             sampling_params = SamplingParams()
         if not isinstance(sampling_params, list):
             sampling_params = [sampling_params] * len(prompts)
+        elif len(sampling_params) != len(prompts):
+            raise ValueError(
+                f"number of prompts ({len(prompts)}) and sampling_params "
+                f"({len(sampling_params)}) must match"
+            )
 
         tqdm_kwargs = {"total": len(prompts), "desc": "Generating", "dynamic_ncols": True}
         if use_tqdm:
@@ -136,49 +171,87 @@ class LLMEngine:
 
         order: list[int] = []
         detokenizers: dict[int, IncrementalDetokenizer] = {}
-        for prompt, params in zip(prompts, sampling_params):
-            seq = self.add_request(prompt, params)
-            order.append(seq.seq_id)
-            detokenizers[seq.seq_id] = IncrementalDetokenizer(
-                self.tokenizer, stop=params.stop, skip_special_tokens=params.skip_special_tokens
-            )
+        admitted: list[Sequence] = []
+        try:
+            for prompt, params in zip(prompts, sampling_params):
+                seq = self.add_request(prompt, params)
+                admitted.append(seq)
+                order.append(seq.seq_id)
+                detokenizers[seq.seq_id] = IncrementalDetokenizer(
+                    self.tokenizer,
+                    stop=params.stop,
+                    skip_special_tokens=params.skip_special_tokens,
+                    min_tokens=params.min_tokens,
+                    stop_token_ids=params.stop_token_ids,
+                )
+        except BaseException:
+            # Admission is all-or-nothing.  ``detokenizers`` is per call but the
+            # Sequences outlive it: an orphan left in ``scheduler.waiting`` is
+            # stepped by the next ``generate()``, which has no detokenizer for it
+            # and dies at the ``detokenizers[seq.seq_id]`` lookup below -- and
+            # because nothing ever dequeues it, every later call dies the same
+            # way.  Roll back through the scheduler's own abort path so a
+            # rejected batch leaves the engine exactly as it found it.
+            for seq in admitted:
+                try:
+                    self.scheduler.abort(seq)
+                except Exception:  # pragma: no cover - never mask the real error
+                    pass
+            raise
 
         results: dict[int, dict] = {}
         prefill_throughput = decode_throughput = 0.0
-        while not self.is_finished():
-            start = perf_counter()
-            outputs, num_tokens = self.step()
-            elapsed = perf_counter() - start
-            if num_tokens > 0:
-                prefill_throughput = num_tokens / elapsed
-            else:
-                decode_throughput = -num_tokens / elapsed
-            pbar.set_postfix(
-                {
-                    "Prefill": f"{int(prefill_throughput)}tok/s",
-                    "Decode": f"{int(decode_throughput)}tok/s",
-                }
-            )
-            for output in outputs:
-                seq = output.seq
-                detokenizer = detokenizers[seq.seq_id]
-                if output.token_id is not None:
-                    detokenizer.update(seq.completion_token_ids)
-                if detokenizer.finished_by_stop and not output.finished:
-                    # A stop string was produced: drop the rest of the request.
-                    self.scheduler.abort(seq)
-                    output.finished = True
-                    output.finish_reason = "stop"
-                if output.finished:
-                    detokenizer.finalize(seq.completion_token_ids)
-                    reason = "stop" if detokenizer.finished_by_stop else (output.finish_reason or "stop")
-                    results[seq.seq_id] = {
-                        "text": detokenizer.emitted,
-                        "token_ids": list(seq.completion_token_ids),
-                        "finish_reason": reason,
-                        "prompt_token_ids": list(seq.prompt_token_ids),
+        try:
+            while not self.is_finished():
+                start = perf_counter()
+                outputs, num_tokens = self.step()
+                elapsed = perf_counter() - start
+                if num_tokens > 0:
+                    prefill_throughput = num_tokens / elapsed
+                else:
+                    decode_throughput = -num_tokens / elapsed
+                pbar.set_postfix(
+                    {
+                        "Prefill": f"{int(prefill_throughput)}tok/s",
+                        "Decode": f"{int(decode_throughput)}tok/s",
                     }
-                    pbar.update(1)
+                )
+                for output in outputs:
+                    seq = output.seq
+                    detokenizer = detokenizers[seq.seq_id]
+                    if output.token_id is not None:
+                        detokenizer.update(seq.completion_token_ids)
+                    if detokenizer.finished_by_stop and not output.finished:
+                        # A stop string was produced: drop the rest of the request.
+                        self.scheduler.abort(seq)
+                        output.finished = True
+                        output.finish_reason = "stop"
+                    if output.finished:
+                        detokenizer.finalize(seq.completion_token_ids, output.finish_reason)
+                        reason = "stop" if detokenizer.finished_by_stop else (output.finish_reason or "stop")
+                        results[seq.seq_id] = {
+                            "text": detokenizer.emitted,
+                            "token_ids": list(seq.completion_token_ids),
+                            "finish_reason": reason,
+                            "prompt_token_ids": list(seq.prompt_token_ids),
+                        }
+                        pbar.update(1)
+        except BaseException:
+            # A failure inside the stepping loop leaves the sequences it was
+            # stepping in ``scheduler.waiting``/``scheduler.running``.  The
+            # detokenizer table above is per call, so an orphan would be
+            # stepped by the next ``generate()`` and kill *that* call at the
+            # ``detokenizers[seq.seq_id]`` lookup -- and because nothing ever
+            # dequeues it, every later call would die the same way.  Roll the
+            # whole batch back through the scheduler's own abort path, then
+            # let the original error through.
+            for seq in list(self.scheduler.waiting) + list(self.scheduler.running):
+                try:
+                    self.scheduler.abort(seq)
+                except Exception:  # pragma: no cover - never mask the real error
+                    pass
+            pbar.close()
+            raise
         pbar.close()
         return [results[seq_id] for seq_id in order]
 

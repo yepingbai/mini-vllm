@@ -1,5 +1,6 @@
 """Request state: prompt + generated tokens + KV-cache block table."""
 
+import numbers
 from copy import copy
 from enum import Enum, auto
 from itertools import count
@@ -31,6 +32,17 @@ class Sequence:
     def __init__(self, token_ids: list[int], sampling_params: "SamplingParams | None" = None):
         if not token_ids:
             raise ValueError("prompt must contain at least one token")
+        # ``add_request``'s range guard is exact only for integers: a fractional
+        # id is silently truncated by ``torch.tensor(..., dtype=torch.int64)``
+        # (serving a prompt the caller never sent) and a NaN id passes every
+        # comparison, then raises inside ``prepare_prefill`` -- after the
+        # scheduler already charged its blocks, leaving the sequence stranded and
+        # wedging every later ``generate()``.  Refuse it here, before any of that.
+        for token in token_ids:
+            if not isinstance(token, numbers.Integral):
+                raise ValueError(
+                    f"prompt token id {token!r} ({type(token).__name__}) is not an integer"
+                )
         from mini_vllm.sampling_params import SamplingParams
 
         self.seq_id: int = next(Sequence.counter)
@@ -39,6 +51,14 @@ class Sequence:
         self.last_token: int = token_ids[-1]
         self.num_tokens: int = len(self.token_ids)
         self.num_prompt_tokens: int = len(token_ids)
+        # The KV block geometry belongs to the engine that admitted this request,
+        # not to the process.  ``set_block_size`` publishes to the class, so
+        # resolving ``block_size`` through the class at every property access
+        # lets a second engine (or a later reconfigure) silently re-decompose a
+        # live sequence: ``num_blocks`` shrinks, ``block(i)`` returns a longer
+        # prefix -- the exact token list fed to ``compute_hash`` -- and the tail
+        # of its block table becomes unindexable.  Capture it once, here.
+        self.block_size: int = Sequence.block_size
         self.num_cached_tokens: int = 0
         self.num_scheduled_tokens: int = 0
         self.is_prefill: bool = True
@@ -100,17 +120,40 @@ class Sequence:
             self.num_scheduled_tokens,
             self.block_table,
             last_state,
+            # Transported, not recomputed: ``__setstate__`` never runs
+            # ``__init__``, and the class attribute is the *last* value any
+            # engine published.  A worker that unpickled a bs=4 request after
+            # another engine published bs=8 would otherwise re-decompose it
+            # (num_blocks shrinks, ``block(i)`` -- the ``compute_hash`` input --
+            # grows) and, because ``last_state`` is an int on the decode path,
+            # lose ``is_prefill`` entirely and raise on the next pickle.
+            self.block_size,
+            self.is_prefill,
         )
 
     def __setstate__(self, state):
-        (
-            self.num_tokens,
-            self.num_prompt_tokens,
-            self.num_cached_tokens,
-            self.num_scheduled_tokens,
-            self.block_table,
-            last_state,
-        ) = state
+        if len(state) == 6:  # payload from before the geometry was transported
+            (
+                self.num_tokens,
+                self.num_prompt_tokens,
+                self.num_cached_tokens,
+                self.num_scheduled_tokens,
+                self.block_table,
+                last_state,
+            ) = state
+            self.block_size = Sequence.block_size
+            self.is_prefill = isinstance(last_state, list)
+        else:
+            (
+                self.num_tokens,
+                self.num_prompt_tokens,
+                self.num_cached_tokens,
+                self.num_scheduled_tokens,
+                self.block_table,
+                last_state,
+                self.block_size,
+                self.is_prefill,
+            ) = state
         if isinstance(last_state, list):
             self.token_ids = last_state
             self.last_token = self.token_ids[-1]

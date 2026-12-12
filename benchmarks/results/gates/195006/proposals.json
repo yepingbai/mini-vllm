@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "seed 的可复现性有 9 条可验证的不变量，而 repetition_penalty 是唯一接上却不改结果的开关",
+  "id": "sampling-reproducibility-seed-invariants",
+  "measured": "同 seed 三次逐位相同、批组成无关、混合未播种不扰动、新引擎与 chunked prefill 都相同、16 个 seed 互不相同、8 次未播种全不同、温度 0 seed 无关、步混合保前缀；top_k 1 等于贪心、top_k 0 等于关闭；repetition_penalty 0.5 与 10.0 在 48 条序列里只改 1 条，猴补丁显示 4 次调用都改了 logits（最大 2.42）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.148",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "repetition_penalty 未接上采样链路",
+  "id": "sampling-reproducibility-seed-invariants-w2",
+  "measured": "猴补丁证明函数被调用 4 次且 4 次都改 logits，最大改动 2.42，所以是抽样的 insensitivity 而不是未接线",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "同 seed 在不同批大小下应结果不同（批不变性不成立）",
+  "id": "sampling-reproducibility-seed-invariants-w3",
+  "measured": "实测单独跑、4 行同批、反序同批三者逐位相同，批不变性成立",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "n 个候选应共享 seed 才能比较",
+  "id": "sampling-reproducibility-seed-invariants-w4",
+  "measured": "实测候选 j 的文本逐个等于单独发 seed+j，_candidate_params 的承诺可验证",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "未播种请求是可复现的（全局种子固定）",
+  "id": "sampling-reproducibility-seed-invariants-w5",
+  "measured": "实测同一请求连跑 8 次得到 8 条互不相同的序列",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "temperature 只要大于 0 就几乎不改变输出",
+  "id": "sampling-reproducibility-seed-invariants-w6",
+  "measured": "实测 0.2 与默认 1.0 在 8 个 seed 里只有 1 个相同，0.5 有 5 个、2.0 有 6 个，温度确实改变抽样",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "top_k 取 0 表示截断到 0 个候选（应当报错或全禁）",
+  "id": "sampling-reproducibility-seed-invariants-w7",
+  "measured": "实测 0 与 -1 输出相同，都等于不设 top-k",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "跨进程复现性应与同进程一致",
+  "id": "sampling-reproducibility-seed-invariants-w8",
+  "measured": "本节只验证了同进程新建引擎，跨解释器进程未测",
+  "variable": "none",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

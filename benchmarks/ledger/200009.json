@@ -1,0 +1,51 @@
+{
+ "accuracy": {
+  "exact": null,
+  "git_commit": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null,
+  "mode": null,
+  "model_sha256": null,
+  "passed": null,
+  "token_agreement": null,
+  "total": null
+ },
+ "agent": "agent1",
+ "baseline": null,
+ "branch": "bench-dev-improved-200009-agent1",
+ "candidate": null,
+ "config": null,
+ "created_at": "2026-12-07T20:00:09+0800",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "gate_artifact": "benchmarks/results/gates/200009/no_gate.json",
+ "gate_duration_s": null,
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": true,
+  "G6_merge": false
+ },
+ "kind": "no_gate",
+ "main_touched": false,
+ "metrics": null,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "notes": "The second line of the publish summary is a per-row sparkline, and nothing in docs/ explained it. sparkline() (scripts/prelease_publish.py:357-371, glyphs SPARK :86) emits one character per ledger row -- 833 today, of which only 11 are accepted versions, so the strip's spikes are mostly rejected rounds; rows with no perf_index print a middle dot (:366-367), 51 of 833 today. Glyphs are min/max-normalised against the archive itself (:362-363, :369): the lowest measured row is always the lowest glyph and every publish can restyle all history -- measured, sparkline([1.0,1.1,1.2]) = 3 glyphs low/mid/high but adding 2.0 turns the same 1.1 into the second glyph. And the 1.03 accept bar is not drawn: with the current 0.900-1.278 range, 1.00 and 1.03 both round to index 2, so a passing and a failing row look identical. §7.5 records the counting rule, the normalisation trap and the fact that the parenthesised (min-max) is the only absolute anchor. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "perf_index": 1.0,
+ "proposal_id": "sparkline-legend",
+ "provenance": null,
+ "reason": "accepted release-engineering record, no perf variable: The second line of the publish summary is a per-row sparkline, and nothing in docs/ explained it. sparkline() (scripts/prelease_publish.py:357-371, glyphs SPARK :86) emits one character per ledger row -- 833 today, of which only 11 are accepted versions, so the strip's spikes are mostly rejected rounds; rows with no perf_index print a middle dot (:366-367), 51 of 833 today. Glyphs are min/max-normalised against the archive itself (:362-363, :369): the lowest measured row is always the lowest glyph and every publish can restyle all history -- measured, sparkline([1.0,1.1,1.2]) = 3 glyphs low/mid/high but adding 2.0 turns the same 1.1 into the second glyph. And the 1.03 accept bar is not drawn: with the current 0.900-1.278 range, 1.00 and 1.03 both round to index 2, so a passing and a failing row look identical. §7.5 records the counting rule, the normalisation trap and the fact that the parenthesised (min-max) is the only absolute anchor. Nothing measured: release-engineering record, perf_index stays 1.0.",
+ "rounds": null,
+ "run_id": "200009",
+ "schema_version": 1,
+ "tl_approval": "APPROVED:warn-census",
+ "tl_approved": true,
+ "tl_proposal_id": "sparkline-legend",
+ "tl_signoff": "SIGNED:sparkline-legend"
+}

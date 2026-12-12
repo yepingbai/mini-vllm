@@ -1,0 +1,120 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "083443",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-083443-agent1",
+ "base_sha": "3545066485dcf47aa497415a4bfd0be9253c9202",
+ "decision": "rejected",
+ "passed": false,
+ "reason": "release-safety record: no perf lane is open（16 条性能车道全部关闭）。本轮唯一变量是「冻结看板的 `generated_at` 取哪个钟」。`--refresh-dashboards` 的自我承诺是「只做模板修复」（`scripts/version_snapshot.py:736` 的 help），但它原地重写 `benchmarks/results/versions/vNNN/dashboard.html`，而渲染走 `build_model()`，`generated_at` 默认取 `time.strftime(now)`（`benchmarks/make_dashboard.py:874`）——于是每刷一次，一块**不可变**看板的 `生成于` 就被改成当天。真实归档副本实测：`refreshed=11`，11/11 块看板的徽章全部移动到 `2026-12-12T08:47:2x+0800`（例：`v009 2026-12-02T08:57:32`、`v011 2026-12-03T03:37:08`），而同 bundle 的 `README.md` 仍然只写 `manifest['snapshot_at']` 并写着「内容不可回改」——一个 bundle 里两个文件对「何时冻结」各说各话。修法是把这一格钉到 `manifest['snapshot_at']`（`build_bundle` `:542` 写入、`:663` 之后才渲染），于是在冻结与刷新两条路径上取到同一个钟；修后同一副本 `refreshed=11`，`v009`–`v011` 各 0 行差异（字节恒等）、`v008` 只剩 1 行 KPI 文案、`v001`–`v007` 只剩 2 行文案差（正是该 flag 存在的理由），11/11 块徽章都等于自己 manifest 的 `snapshot_at`、`grep -l 2026-12-12` 命中 0 块。改动只有 `scripts/version_snapshot.py` 与一个新测试文件，都不在计时路径上；没有构建任何可测吞吐变量，本轮也没有测量任何时间。",
+ "failure_reasons": [],
+ "tl_approval": "APPROVED:083443-lane8-refresh-clock-pin",
+ "tl_signoff": "SIGNED:083443",
+ "tl_approved": true,
+ "tl_proposal_id": "083443-lane8-refresh-clock-pin",
+ "approved_proposal": {
+  "id": "083443-lane8-refresh-clock-pin",
+  "lane": "lane8",
+  "title": "Pin a frozen bundle's dashboard.html \"生成于\" badge to its manifest snapshot_at so --refresh-dashboards stops re-dating immutable release evidence",
+  "verdict": null
+ },
+ "one_variable": "冻结看板的 `generated_at` 取哪个钟：`_version_dashboard()` 走 `build_model()`，而 `generated_at` 默认取 `time.strftime(now)`（`benchmarks/make_dashboard.py:874`）。`--refresh-dashboards` 的存在理由是「只做模板修复」，但它原地重写 `versions/vNNN/dashboard.html`，于是每刷一次就把一块**不可变**看板的 `生成于` 改成当天——真实归档副本上 11/11 全中，而同 bundle 的 `README.md` 仍然只写 `manifest['snapshot_at']` 且写着「内容不可回改」。把这一格钉到 `manifest['snapshot_at']`（`build_bundle` 在渲染之前就已经写好）之后，刷新一个模板已最新的 bundle 变成字节恒等。没有构建任何性能变量。",
+ "change_scope": [
+  "scripts/version_snapshot.py",
+  "tests/test_version_snapshot_refresh_clock.py",
+  "docs/CYCLE_RUNBOOK.md"
+ ],
+ "changed_files": [
+  "benchmarks/ledger/083443.json",
+  "benchmarks/results/gates/083443/no_gate.json",
+  "benchmarks/results/gates/083443/proposals.json",
+  "benchmarks/results/gates/083443/proposals_decision.json",
+  "benchmarks/results/gates/083443/pytest.json",
+  "benchmarks/results/gates/083443/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/version_snapshot.py",
+  "tests/test_version_snapshot_refresh_clock.py"
+ ],
+ "proposals": {
+  "filed": 8,
+  "filed_lanes": [
+   "lane1",
+   "lane2",
+   "lane3",
+   "lane4",
+   "lane5",
+   "lane6",
+   "lane7",
+   "lane8"
+  ],
+  "not_filed": [],
+  "lane_count": 8,
+  "approved": "083443-lane8-refresh-clock-pin",
+  "record": "benchmarks/results/gates/083443/proposals_decision.json"
+ },
+ "rounds": 0,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "b8_basis": "复用最近一次已发布的 B8 中位数（v011 candidate 78.7643590802359）；本轮没有跑任何门禁",
+ "metrics": null,
+ "baseline": null,
+ "candidate": null,
+ "config": null,
+ "accuracy": {
+  "expected": 12,
+  "passed": null,
+  "note": "本轮未跑 12 条 golden：没有构建性能变量，改动是一行时钟 pin 与一个新测试文件，被测的推理路径（`mini_vllm/engine/**`、`mini_vllm/layers/`、`mini_vllm/models/`）一个字符都没变。"
+ },
+ "model": null,
+ "gate_duration_s": null,
+ "main_touched": false,
+ "timed_path_untouched": true,
+ "timed_path_proof": "benchmarks/results/gates/083443/timed_path_proof.json",
+ "authored_files": [
+  "benchmarks/ledger/083443.json",
+  "benchmarks/results/gates/083443/no_gate.json",
+  "benchmarks/results/gates/083443/proposals.json",
+  "benchmarks/results/gates/083443/proposals_decision.json",
+  "benchmarks/results/gates/083443/pytest.json",
+  "benchmarks/results/gates/083443/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/version_snapshot.py",
+  "tests/test_version_snapshot_refresh_clock.py"
+ ],
+ "regenerated_artifacts_by_publish": [
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/083443/pytest.json"
+ ],
+ "changed_files_rule": "changed_files = authored_files ∪ regenerated_artifacts_by_publish；publish 只重盖投影，不新增账本行",
+ "test_suite": {
+  "command": "env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q",
+  "head": "8720912937d007ae0d4fac56c70f09cfc7b7d0b9",
+  "passed": 4735,
+  "failed": 0,
+  "duration_s": 1136.2,
+  "artifact": "benchmarks/results/gates/083443/pytest.json",
+  "tree_clean_when_run": true
+ },
+ "runbook_section": "§7.341",
+ "runbook_heading": "`--refresh-dashboards` 承诺只做「模板修复」",
+ "probe_dir": "/data/home/lucasbai/dsh_output/083443",
+ "notes": [
+  "8 个车道全部落盘，批准恰好 1 条（lane8）；最后一份提案 mtime 08:45:57，都不晚于裁决 2026-12-12T08:48:03+0800、且都早于 B1 08:52:49。",
+  "全量套件 4735 passed, 1 xfailed, 1 warning in 1136.20s (0:18:56)（干净 B1 树，FULL_SUITE_EXIT=0）。本轮全量只跑一遍：红先发生在**单测**层（`red_lane8.log`：`2 failed`，失败体是刷新真的把徽章改到了哨兵日期），修完 `green_lane8.log` 两绿，再跑全量。",
+  "新测试 2 条：相邻回归 247 passed in 30.42s（`tests/test_version_snapshot_*.py` + `tests/test_prelease_*.py`，`ADJ_EXIT=0`，命令写在 adjacent.log 的日志头之外、由本节记录）。",
+  "RED/GREEN 都不靠 mock 引擎：RED 是「未修的代码 + 想让它通过的测试」，GREEN 是「修后的代码 + 同一条测试」，两次都走真实的 `snapshot()` 全链路（真实 ledger 行 → build_bundle → render_html）。哨兵时钟只替换 `make_dashboard.time` 一个属性，避免「两次渲染赌跨秒」的假绿。",
+  "真实归档的决定性测量是我自己跑的：`cp -a benchmarks/results/versions /tmp/...` 后调用 `snapshot(refresh_dashboards=True)`；**仓库里的 11 个 bundle 一个字节都没动**（这一点由 gen 脚本断言 `base..B1` 未触碰 `benchmarks/results/versions`，也由本轮提交范围保证）。",
+  "worker 自报、本轮只抽查未重跑的数字：lane5 的 23040 抽/12 个空洞 id 与 T=1 `1.17e-06`、T=5 `1.43e-03` 的空洞质量；lane2 的 `_cache_view` 越读 marker 序列与 prefill/decode 的不对称；lane1 的 `running:[0,0]` 复现与 47 passed 前后一致；lane6 的 monkeypatch 常量实验与 69 份 comparison.json 的 `{1.0:60, None:9}`；lane7 的 `rows=1170 bindable=472 strict_ok=471 legacy_only=1`；lane4 的 `0`/`-1` 等价与 `ceil(2048/32)=64`；lane3 的 `-O` 复现与 `get_tp_size()` 恒 1。它们只用于「是否值得开工」的判断，未重跑、未写入本行结论。",
+  "本轮没有测量任何时间：pin 一格的代价、刷新 11 块看板的耗时一条都没测，台账与本节不出现「快/慢」断言。perf_index 1.0 是占位、不是实测。"
+ ],
+ "created_at": "2026-12-12T09:12:40+0800"
+}

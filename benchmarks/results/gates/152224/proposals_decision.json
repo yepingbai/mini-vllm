@@ -1,0 +1,27 @@
+{
+ "approved": {
+  "cycle": "152224",
+  "id": "timeout-status-field",
+  "note": "TL approved the single release-engineering variable; the other seven lanes were refuted and filed above"
+ },
+ "artifact": "benchmarks/results/gates/152224/no_gate.json",
+ "base_sha": "59dad73b",
+ "branch": "bench-dev-improved-152224-agent1",
+ "cycle": "152224",
+ "decision": "rejected",
+ "filed": [
+  "timeout-status-field",
+  "timeout-status-field-w2",
+  "timeout-status-field-w3",
+  "timeout-status-field-w4",
+  "timeout-status-field-w5",
+  "timeout-status-field-w6",
+  "timeout-status-field-w7",
+  "timeout-status-field-w8"
+ ],
+ "kind": "no_gate",
+ "lane_count": 8,
+ "perf_index": 1.0,
+ "record": ".orchestrator/proposals/152224/proposals.json",
+ "run_id": "152224"
+}

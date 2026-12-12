@@ -1,0 +1,10 @@
+{
+  "approved": {
+    "cycle": "232220",
+    "id": "sampling-params-guard-ordering-bounds",
+    "note": "文档记录：sampling_params 的守卫次序与四类上界、stop/stop_token_ids 的归一化与类型纪律"
+  },
+  "filed": 8,
+  "record": "no_gate",
+  "refuted": 7
+}

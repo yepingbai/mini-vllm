@@ -1,0 +1,103 @@
+{
+ "schema_version": 1,
+ "cycle": "091810",
+ "filed_lanes": [
+  "lane1",
+  "lane2",
+  "lane3",
+  "lane4",
+  "lane5",
+  "lane6",
+  "lane7",
+  "lane8"
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "approved": "091810-lane8-preflight-validate-before-write",
+ "record": "benchmarks/results/gates/091810/proposals_decision.json",
+ "note": "8 条只读车道的提案落盘在 /data/home/lucasbai/dsh_output/091810/lane*/proposal.json，时点取自各 proposal.json 的 mtime，8 条都早于裁决 2026-12-12T09:29:37+0800，且都早于 B1 09:29:21（裁决文件 2026-12-12T09:29:37+0800 写在 B1 之后 16 秒，本轮如实记录，不声称签核在前）。approved 恰好 1 条（lane8：拒绝前先预检）。worker 自报数字一律标注为自报；TL 亲验的结论写在 §7.342.C/F/G。",
+ "proposals": [
+  {
+   "id": "091810-lane1-preempt-double-queue",
+   "lane": "lane1",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Scheduler.preempt() requeues a sequence without detaching it from running/waiting first, so a direct public call on a resident (or still-waiting) sequence leaves it in a queue twice; the next step then schedules the same Sequence object twice in one batch (measured: running.count(seq)==2, 2 tokens appended per step from one KV row; waiting path charges 12 tokens for a 6-token prompt and also ends with running.count==2).",
+   "claim": "scheduler.py:166-171 preempt() performs exactly three queue/state mutations -- status=WAITING, is_prefill=True, block_manager.deallocate(seq) -- plus waiting.appendleft(seq); it never removes seq from self.running, and it never removes an existing waiting entry before appendleft. Both in-module call sites are safe because the caller already detached the victim (scheduler.py:111-115: popleft() of the head and pop() of the tail). But preempt() is a public (non-underscore) Scheduler method with no docstring stating that precondition, and the repo's own tests call it directly on a queued sequence: tests/test_scheduler.py:300 calls it on a RUNNING seq (asserting only 'seq in scheduler.waiting', never 'seq not in scheduler.running'), and tests/test_benchmarks.py:453 calls it on a WAITING seq via engine.scheduler. In both cases the sequence ends up referenced twice (running+waiting, or waiting twice), and the next schedule() admits it twice. This is the exact residency/queue double-count shape: one request, two resident slots.",
+   "filed_at": "/data/home/lucasbai/dsh_output/091810/lane1/proposal.json",
+   "filed_clock": "09:25:36"
+  },
+  {
+   "id": "091810-lane2-kv-table-coverage-guard",
+   "lane": "lane2",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Paged KV reads never check that the block table covers `length`: an under-covering table silently drops the newest tokens (gather) or reads blocks the table never names (`_cache_view`), returning finite logits with no exception",
+   "claim": "All three paged-read paths assume the block table always provides ceil(length/block_size) blocks and never assert it. (1) `_gather_cached` (attention.py:184-193) filters out every -1 and then slices `[:length]`, so an under-covering table returns fewer than `length` rows: attention runs over a shorter context, and because the slice keeps the *prefix* it is the most recent tokens that vanish. (2) `_cache_view` (attention.py:196-216) is tried FIRST in the batch-1 decode branch (attention.py:300); it only checks that the named ids are contiguous ascending, computes offset=first*block_size and slices `length` rows out of the flat cache, so a short table silently reads blocks the table never names (other sequences' KV) and still returns the full [length, ...] shape. (3) In `_naive_prefill` the under-coverage only raises when the explicit mask is built (first_pos>0); on the plain-causal branch (`first_pos==0 and seqlen_q==seqlen_k`, attention.py:236) SDPA aligns a short K against a full-length causal mask and returns silently. One coverage predicate at the read sites converts silent wrong output into a loud failure, with zero effect on covering tables.",
+   "filed_at": "/data/home/lucasbai/dsh_output/091810/lane2/proposal.json",
+   "filed_clock": "09:26:23"
+  },
+  {
+   "id": "091810-lane3-divide-o-retire",
+   "lane": "lane3",
+   "status": "dropped",
+   "verdict": null,
+   "one_variable": "No new reachable defect in linear.py / panel path / TP helpers; retire the divide() '-O' queue item (CPU tp_size is pinned to 1)",
+   "claim": "The carried item 'divide()'s assert disappears under python -O' is a real interpreter fact but not a reachable defect on the CPU release path. mini_vllm/utils/parallel.py:10-11 seeds _TP_RANK=0/_TP_SIZE=1; the only production writer, ModelRunner.__init__ (mini_vllm/engine/model_runner.py:77,88), raises NotImplementedError('tensor parallelism requires a CUDA device') at :81-83 for any world_size>1 before it calls init_parallel_state, so get_tp_size() is identically 1 for LLM/LLMEngine on CPU. With denominator 1, divide()'s guard reduces to 'n % 1 == 0', a tautology: the assert can never fire, so erasing it under -O changes no observable behaviour (divide(n,1) is already the exact quotient, no truncation). Everything else in this lane (panel plan, bmm layouts, sgemm b8) is already pinned by four test files that pass, and the only unpinned panel-cache hazard (shape-incomplete key) is an xfail whose trigger (same data_ptr, fewer out_features) cannot be produced by weight_loader, which copy_-s into a fixed-shape parameter. So: recommend retire, not fix.",
+   "filed_at": "/data/home/lucasbai/dsh_output/091810/lane3/proposal.json",
+   "filed_clock": "09:25:46"
+  },
+  {
+   "id": "091810-lane4-kvblocks-zero-sentinel-doc",
+   "lane": "lane4",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Correct the contradictory comments on num_kvcache_blocks=0: it is an alias of the -1 auto-size sentinel, not an 'exact max_model_len' pool",
+   "claim": "Config.__post_init__ documents num_kvcache_blocks=0 twice with mutually exclusive meanings. mini_vllm/config.py:86 says '``0`` means \"size the pool from available memory\", so it is exempt', but it sits inside the max_model_len paragraph, immediately above `if self.max_model_len < 1: raise` (config.py:87-88), where 0 is in fact rejected. Eight lines later config.py:93-97 says '-1 means \"size from available memory\" and 0 means \"size the pool exactly from max_model_len\"'. The executable code has only one auto path: mini_vllm/engine/model_runner.py:233 tests `config.num_kvcache_blocks <= 0`, so 0 takes exactly the -1 branch (CUDA or CPU) and there is no code anywhere that sizes a pool 'exactly from max_model_len'. The second comment is therefore a false contract, and the two comments contradict each other. This lane's hypothesis is that the honest repair is documentation-only: state that -1 and 0 both select the auto-size branch, and that their floor exemption is safe because model_runner.py:261-268 re-applies the same `ceil(max_model_len/block_size)` floor after sizing. Rejecting 0 is NOT the fix: it would change behaviour pinned by tests/test_engine_e2e.py:233-236, and 0 cannot under-allocate (it never yields fewer blocks than -1 would, and the post-sizing floor still fires), so no defect is removed by rejecting it. Separately: no genuine off-by-one exists in block allocation, and the previously suspected '64' is correct (ceil(2048/32)=64).",
+   "filed_at": "/data/home/lucasbai/dsh_output/091810/lane4/proposal.json",
+   "filed_clock": "09:24:03"
+  },
+  {
+   "id": "091810-lane5-sampler-draw-range-wording",
+   "lane": "lane5",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "Fix the falsified draw-range premise in _refuse_unreachable_stop_ids (prose + one pinning test), not the sampler",
+   "claim": "mini_vllm/server/api_server.py:99-109 justifies the stop_token_ids 400 with 'the sampler can never draw' / 'the sampler draws only inside [0, vocab_size)' where vocab_size is the value _model_vocab_size returns, i.e. token_id_upper_bound = 151669 for Qwen3-0.6B. That premise is false: the logits row is the embedding table (151936 columns, qwen3.py:168 ParallelLMHead(config.vocab_size)), sampler.py applies no vocabulary mask at all, and the repo's real Sampler does emit ids in [151669,151936) on real checkpoint logits. The code's range check is still defensible (narrowing to ids the tokenizer can name), so the honest minimal action is to correct the false sentence in both places it is asserted and pin the actual draw range with a millisecond-scale test, leaving the [151669,151936) masking (runbook 'Phase B') explicitly deferred to a gate slot.",
+   "filed_at": "/data/home/lucasbai/dsh_output/091810/lane5/proposal.json",
+   "filed_clock": "09:25:36"
+  },
+  {
+   "id": "091810-lane6-consistency-threshold-rule-write-only",
+   "lane": "lane6",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "The consistency rule's declared+recorded+certified constants (CONSISTENCY_THRESHOLD, CONSISTENCY_RULE) are read only by the recorder; decide() enforces inline copies, and A71/A135 certify the declaration instead of the enforcer",
+   "claim": "scripts/run_gate.py declares CONSISTENCY_RULE='median' (:44) and CONSISTENCY_THRESHOLD=1.0 (:45), copies both into every comparison.json (:636 ':636' rule, :637 'threshold'), and scripts/check_evidence.py A71 (:7217-7218) + A135 both read those declarations back out of the source to certify that 'the acceptance function a row recorded must be the one still enforced' (:7272; WARN text :7361 '...a threshold nobody enforces'). But the function that actually judges the run reads neither: :446 is the inline literal 'elif median(values) <= 1.0:' and the rule name 'median' is hardcoded via the statistics.median call at :279-281, not dispatched through CONSISTENCY_RULE. So for exactly the two consistency keys the certificate binds the artifact to an object nobody executes. A static audit of the module confirms the family: of the 11 module-level constants in run_gate.py, exactly two (CONSISTENCY_RULE:44, CONSISTENCY_THRESHOLD:45) have their sole read site inside the recording block; every other constant is read by logic (CASE_FLOORS at :42 is read by decide() at :409, which is why the floors are genuinely enforced and tests/test_gate_provenance.py:96-100 can pin 'floors = CASE_FLOORS'). It is latent, not live: 1.0 == CONSISTENCY_THRESHOLD and 'median' == the hardcoded rule today, so no archived verdict is wrong and no archived certificate is false. But the hole is directional and measurable: because A71/A135 parse the declaration only, moving the enforcement site leaves both arms CLEAN, while moving the dead declaration makes both fire -- the arms are tuned to the object nobody enforces. Net: a real internal inconsistency in the certificate chain that can make a future verdict wrong (a run judged at median>0.5 that records and certifies threshold 1.0) but no archived artifact today. The root-cause fix edits decide()'s acceptance condition, i.e. the evaluation contract, so it must be its own dedicated evidence-integrity round rather than a passenger on 091810 -- defer with this write-up.",
+   "filed_at": "/data/home/lucasbai/dsh_output/091810/lane6/proposal.json",
+   "filed_clock": "09:24:07"
+  },
+  {
+   "id": "091810-lane7-approval-predicate-split",
+   "lane": "lane7",
+   "status": "deferred",
+   "verdict": null,
+   "one_variable": "record_ledger's approval rule is weaker than prelease_publish's: the writer can still emit an append-only row the publisher will never publish",
+   "claim": "The same legacy approval pair is judged by three different rules. scripts/prelease_publish.py:492 requires exact equality ('cited == approved'); scripts/record_ledger.py:335 and scripts/check_evidence.py:2116 both also accept the legacy spelling 'approved == f\"{run_id}-{cited}\"'. On the real archive the only divergent row is 151003 (row cites 'profile-attribution', gates/151003/proposals_decision.json approved '151003-profile-attribution'): prelease returns a mismatch sentence, record_ledger returns None (accept), A17 counts it matched. That divergence is inert today, but it makes the writer strictly weaker than the publisher: record_ledger can exit 0 writing a row that prelease_publish step 0e (scripts/prelease_publish.py:1275-1281) will refuse forever, and the ledger is append-only so the row can never be repaired -- exactly the failure class record_ledger's own docstring says it closed.",
+   "filed_at": "/data/home/lucasbai/dsh_output/091810/lane7/proposal.json",
+   "filed_clock": "09:24:14"
+  },
+  {
+   "id": "091810-lane8-preflight-validate-before-write",
+   "lane": "lane8",
+   "status": "approved",
+   "verdict": null,
+   "one_variable": "version_snapshot refuses after it has already rewritten frozen vNNN boards, and can publish a vNNN the catalogue omits, while printing \"nothing was changed\"",
+   "claim": "snapshot() performs its two writes (the --refresh-dashboards rewrite of every frozen vNNN/dashboard.html at :688-695, then build_bundle/os.rename at :705) and only validates a pending cycle inside build_bundle (:502 ledger source, :516 shas, :530 proposal_id). So a refusal raised at :506/:519/:532 arrives after the refresh loop mutated immutable evidence, and in --backfill after an earlier bundle was already published but before update_index (:710-711) rebuilt versions/index.json. main() then prints 'refusing to write; nothing was changed' (:753) and exits 1 over a dirty or inconsistent archive. Hoisting the three refusal checks into a pre-pass over all pending cycles (same order, same allocated version numbers, build_bundle reusing the helper) makes the refusal write-free and keeps the success path byte-identical.",
+   "filed_at": "/data/home/lucasbai/dsh_output/091810/lane8/proposal.json",
+   "filed_clock": "09:25:12"
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+  "passed": 1154,
+  "failed": 0,
+  "errors": 0,
+  "skipped": 0,
+  "baseline": 1152,
+  "summary": "1154 passed, 1 warning in 42.89s",
+  "raw": "1154 passed, 1 warning in 42.89s",
+  "command": "python3 -m pytest tests -q",
+  "new_tests": [
+    "tests/test_release_state.py::test_manifest_lying_about_its_slot_fails",
+    "tests/test_release_state.py::test_manifest_without_a_declared_version_fails_closed"
+  ],
+  "note": "full suite on the patched prerelease tree (906e2fe): 1154 passed, 0 failed -- the base 1152 plus the two new verifier cases. tests/test_release_state.py alone is 21 passed."
+}

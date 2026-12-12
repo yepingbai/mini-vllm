@@ -1,0 +1,56 @@
+{
+ "approved_proposal": "a cycle's new_tests must be files the cycle says it changed",
+ "b8_basis": "not re-measured. 78.76 is v011's decode_b8 candidate (row 033005); this cycle changed no engine file, no gate code and no golden case.",
+ "b8_tok_s": 78.76,
+ "base_sha": "28fa3a7",
+ "branch": "bench-dev-improved-000001-agent1",
+ "changed_files": [
+  "scripts/check_evidence.py",
+  "README.md",
+  "tests/test_check_evidence_new_tests_changed.py",
+  "benchmarks/results/gates/000001/proposals_decision.json",
+  "benchmarks/results/gates/000001/pytest.json",
+  "benchmarks/results/gates/000001/no_gate.json",
+  ".orchestrator/proposals/000001/",
+  "benchmarks/ledger/000001.json"
+ ],
+ "cycle": "000001",
+ "decision": "rejected",
+ "failure_reasons": [],
+ "kind": "no_gate",
+ "main_touched": false,
+ "note": "release-safety lane: every cycle's new_tests are files its own record lists -- 425 paths, 425 holding (including this cycle's own record), 0 not.",
+ "one_variable": "whether a cycle's new_tests are files the cycle says it changed: pytest.json credits suite growth to new_tests while no_gate.json lists the files touched, and A57 asks only whether the named file still exists while A19 only that landed files are a subset -- so nothing opened the two lists of one cycle together and an artifact can credit its growth to a file the same cycle's own record does not claim to have written. The arm reads the leading tests/ path token of each entry (prose notes and ::node suffixes make no claim) and requires it to appear in that cycle's changed_files; 425 paths read, 425 listed by the row that added them, 0 not; 8 tests; no measurement.",
+ "passed": false,
+ "perf_index": 1.0,
+ "proposals": {
+  "approved": "000001-new-tests-changed",
+  "approved_round": "release-safety",
+  "filed": [
+   "000001-new-tests-changed"
+  ],
+  "not_filed": [
+   "performance lanes (attn, linear, mem, sched, tok, meth): not filed -- closed against the corrected decode model in 152040, every ceiling below the ~5% a draw must clear under the 77% CV refusal rate.",
+   "a bundle's stored ratio vs its own pair: already owned -- A125 (233001).",
+   "the cumulative product along the release chain: already owned -- A126 (234001).",
+   "the two records of one decision: already owned -- A124 (232002-r2).",
+   "pytest baseline chaining: measured in 235001, no invariant (285 of 322 adjacent pairs break).",
+   "a row's approved proposal id appearing in its own filed list: measured in 235001, not universal (151003, 152040).",
+   "figure point counts: perf_trend.svg 477 points, perf_abs.svg 352, 528 rows -- different subsets, nothing binds them.",
+   "PERF_TREND.md, its summary line and the dashboard: already re-derived by A23/A13/A87."
+  ],
+  "record": "benchmarks/results/gates/000001/proposals_decision.json"
+ },
+ "reason": "whether a cycle's new_tests are files the cycle says it changed: pytest.json credits suite growth to new_tests while no_gate.json lists the files touched, and A57 asks only whether the named file still exists while A19 only that landed files are a subset -- so nothing opened the two lists of one cycle together and an artifact can credit its growth to a file the same cycle's own record does not claim to have written. The arm reads the leading tests/ path token of each entry (prose notes and ::node suffixes make no claim) and requires it to appear in that cycle's changed_files; 425 paths read, 425 listed by the row that added them, 0 not; 8 tests; no measurement. Nothing measured: no engine, gate, threshold or golden case changed; run_gate never started.",
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/000001/pytest.json",
+  "baseline": 2232,
+  "delta": 8,
+  "failed": 0,
+  "note": "full suite on branch bench-dev-improved-000001-agent1 with the new-tests-changed arm in place (2240 = 2232 baseline, which already carries A77-A126, + 8 new tests).",
+  "passed": 2240,
+  "raw": "2240 passed, 1 warning"
+ },
+ "timed_path_proof": "The construction touched scripts/check_evidence.py and one new test file; the only other edit is one README number, which A119 requires to follow the collected count. git status --porcelain otherwise shows this cycle's gate artifacts, the ledger row and the gitignored proposal dir. No engine, gate, golden case or benchmark harness file was written.",
+ "timed_path_untouched": true
+}

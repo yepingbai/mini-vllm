@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "worker1",
+  "claim": "q/k 逐头归一化的作用轴是 head_dim 而非 q_size；两种写法 shape 都合法，数值差 O(1)",
+  "id": "qk-norm-axis-and-swiglu-packing",
+  "measured": "按 head_dim 归一化与按 q_size 整条归一化最大差 0.879（相对 0.371）；q_norm.weight 形状 (8,) 等于 head_dim，不等于 q_size=32",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.159（只读盘点）",
+  "verdict": "approved"
+ },
+ {
+  "agent": "worker2",
+  "claim": "尺度不变性只在 variance 远大于 eps 时成立",
+  "id": "qk-norm-axis-and-swiglu-packing-w2",
+  "measured": "缩放 1e-3 时与未缩放结果差 1.81；1e-1 时 4.45e-03；10 与 1000 时都是 4e-05 量级（fp32 平方和舍入地板）",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.159（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker3",
+  "claim": "SwiGLU 的两半由 chunk 沿最后一维切分，前半吃 silu",
+  "id": "qk-norm-axis-and-swiglu-packing-w3",
+  "measured": "SiluAndMul 与显式 silu(x[..., :d])*x[..., d:] 逐位相等（最大差 0.0），1 维/3 维输入与非连续输入同样成立",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.159（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker4",
+  "claim": "gate_up_proj 打包顺序是 gate 在前、up 在后",
+  "id": "qk-norm-axis-and-swiglu-packing-w4",
+  "measured": "前半过 silu 复算与模块输出差 2.24e-08，反序差 2.61e-02，相差 6 个数量级",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.159（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker5",
+  "claim": "最后一维为奇数时没有显式校验，靠广播失败暴露",
+  "id": "qk-norm-axis-and-swiglu-packing-w5",
+  "measured": "49 列切成 25 与 24，抛 RuntimeError: The size of tensor a (25) must match the size of tensor b (24) at non-singleton dimension 1",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.159（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker6",
+  "claim": "use_qk_norm=False 时不建子模块，而类属性开关在子类里覆盖",
+  "id": "qk-norm-axis-and-swiglu-packing-w6",
+  "measured": "hasattr(attn, 'q_norm') 为 False；Qwen3ForCausalLM.use_qk_norm=True 且被 config 覆盖，llama.py 子类置 False",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.159（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker7",
+  "claim": "q_norm 吃 fp16 输入吐 fp32（权重是 fp32，最后一步乘法被提升）",
+  "id": "qk-norm-axis-and-swiglu-packing-w7",
+  "measured": "fp16 输入输出 dtype 为 torch.float32，fp64 输入输出 torch.float64",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.159（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "worker8",
+  "claim": "真实 0.6B 的 head_dim 是显式 128，不是 hidden 除头数",
+  "id": "qk-norm-axis-and-swiglu-packing-w8",
+  "measured": "config 中 head_dim=128、16 头、128*16=2048 与 hidden_size=1024 不等；qk 归一化逐层 7168 个参数、28672 B",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.159（只读盘点）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

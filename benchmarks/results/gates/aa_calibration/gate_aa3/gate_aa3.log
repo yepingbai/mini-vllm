@@ -1,0 +1,10 @@
+[gate] burn-in done (1 pass/side)
+[gate] round 1/2: {"round": 1, "order": "ABBA", "decode_b1": 1.031228241580937, "decode_b8": 1.0233609489636937, "prefill_512": 0.9951966231156797, "perf_index": 1.0164768936802357}
+[gate] round 2/2: {"round": 2, "order": "BAAB", "decode_b1": 1.0240021014741492, "decode_b8": 1.0474132763563169, "prefill_512": 1.0028923125672924, "perf_index": 1.0246079978761036}
+{
+  "perf_index": 1.018932026867865,
+  "passed": false,
+  "failure_reasons": [
+    "perf_index=1.019<1.03"
+  ]
+}

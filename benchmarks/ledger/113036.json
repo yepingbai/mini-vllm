@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "run_id": "113036",
+  "created_at": "2026-11-30T11:34:26+0800",
+  "branch": "bench-dev-improved-113036-agent1",
+  "proposal_id": "prefill-pack-on-demand",
+  "agent": "agent1",
+  "tl_approval": "none granted (ceiling 1.015-1.017 documented before construction)",
+  "tl_signoff": "",
+  "decision": "rejected",
+  "reason": "no landable proposal: every lane abstained with a measured ceiling below 1.03; pack-on-demand is net -371 ms because the panel pack is a transposing copy, not a memcpy",
+  "notes": "CORRECTION to ledger 112001 (append-only, so recorded here): the dual-storage variant did NOT cost '+63 MB'. 63 MB is exactly ONE layer (15,728,640 elems x 4 B); over 28 layers the body linears are 440,401,920 elems = 1761.6 MB = 1.74x the 596M-param model body, i.e. the variant added +1.762 GB resident, which is the same objection that killed proposal 061009 (+2.38 GB). Its prefill_512 'pack cost ~1.3 ms' note is off by 28x in size and ~12x in bandwidth: pack_weight is weight.view(8,N/8,K).transpose(1,2).contiguous(), a TRANSPOSING copy (inner stride K = 4 KB), measured 4.1 GB/s of output / 8.2 GB/s of traffic => 427 ms for the body, vs 48.3 GB/s memcpy => 36.5 ms. So pack-on-demand nets 52-59 ms saved minus 427 ms pack = -371 ms (perf_index ~0.92) and is closed independently of the cube-root argument. STILL TRUE from 112001: prefill_512 gains 4.5-5.4% from the packed operand, 8/8 rounds across two gates. NEW measured finding (prefill-c8): at M=512 the real cost is the EPILOGUE, not the operand -- out.transpose(0,1).reshape() is a strided 8-panel->[M,N] copy running at ~2.5 GB/s, ~3 ms per qkv call; replacing it with 8 column-block writes into a preallocated [M,N] lets the zero-copy panel VIEW (already in linear.py:78, just gated to M<=8) reach packed-level speed: x28 totals view8+blocks 963 ms vs packed8+blocks 930 vs F.linear 1064, with ZERO extra memory and a byte-identical b1 path. That is the cheapest known prefill lever (qkv 9.55 vs 9.70, gate_up 14.54 vs 15.15 ms/call) but its index ceiling is still only 1.024. STRUCTURAL (now in docs/SCHEDULED_CYCLE_PROMPT.md): perf_index is a cube root, so a single-case win needs 1.0927 (-8.5% time) and two-case wins need 1.0457 each; the best measured single-case wins are prefill +5.4% (ceiling 1.017) and b8 +4.8% (1.016). No localized optimization can pass this bar -- this, not the noise band, is why cycles 100041-112001 are all rejected.",
+  "perf_index": null,
+  "candidate": null,
+  "baseline": null,
+  "metrics": null,
+  "accuracy": {
+    "passed": null,
+    "exact": null,
+    "total": null,
+    "token_agreement": null
+  },
+  "failure_reasons": [
+    "no approved proposal: 8/8 abstain; best measured single-case ceiling 1.017 < 1.03"
+  ],
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": null,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": true,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "main_touched": false,
+  "gate_duration_s": null
+}

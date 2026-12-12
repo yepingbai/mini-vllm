@@ -1,0 +1,49 @@
+{
+  "accuracy": {
+    "exact": null,
+    "git_commit": null,
+    "golden_sha256": null,
+    "invalid_token_ids": null,
+    "mode": null,
+    "model_sha256": null,
+    "passed": null,
+    "token_agreement": null,
+    "total": null
+  },
+  "agent": "agent1",
+  "baseline": null,
+  "branch": "bench-dev-improved-192231-agent1",
+  "candidate": null,
+  "config": null,
+  "created_at": "2026-12-06T19:34:10+0800",
+  "decision": "rejected",
+  "failure_reasons": [],
+  "gate_artifact": "benchmarks/results/gates/192231/no_gate.json",
+  "gate_duration_s": null,
+  "gates": {
+    "G0_scope": true,
+    "G1_tests": true,
+    "G2_accuracy": false,
+    "G3_performance": false,
+    "G4_reproducibility": null,
+    "G5_review": false,
+    "G6_merge": false
+  },
+  "kind": "no_gate",
+  "main_touched": false,
+  "metrics": null,
+  "model": {
+    "path": null,
+    "sha256": null
+  },
+  "notes": "release-safety repair (one variable: a doc table of archive-wide counts must declare the snapshot it describes). Recomputed both BRANCH_INVENTORY §2 tables from all 750 ledger files: kinds no_gate 631 / gate_comparison 60 / unfilled 59 and decisions rejected 718 / accepted 11 / inconclusive 9 / timeout 12, versus the table's 236/53/59 and 327/11/9/1. Scanning the rows by created_at shows the table is exactly the first 348 rows, cut at 085003 (2026-12-03T08:50:49+0800; the next row is 090007 at 09:17), and matches gates/090007/branch_inventory.json's ledger_kinds and ledger_decisions item by item -- so the tables were never wrong, only silent about being a snapshot. The new paragraph states the cut, the closure (348=348), the JSON identity and the current values at 190004-r2 (750 rows), and warns that timeout 1->12 and rejected 327->718 are the drift. Refuted in the same pass (not edited): §3's 81-band closure, the 盘点时间 vs row cut, §1's 357=355+2 and 83+33+239, and the publisher name fixed in 190004-r2. Deferred as a separate variable: BRANCH_TRIAGE §2 says 82 branches with code while its own §1 quotes 83 without explaining the difference. No inference path touched: no file under mini_vllm/, no script, no threshold, no golden case, no 评测口径.",
+  "perf_index": 1.0,
+  "proposal_id": "192231-snapshot-boundary",
+  "provenance": null,
+  "reason": "release-safety repair: doc-only. docs/BRANCH_INVENTORY.md §2 listed the ledger's kind and decision counts as if they were the archive's counts. They are exact, but they are the snapshot at the 090007 inventory (first 348 rows by created_at, last one 085003) and the archive is now 750 rows: no_gate 631 (was 236), gate_comparison 60 (was 53), rejected 718 (was 327), timeout 12 (was 1). Nothing re-read those numbers, and the file's only boundary statement was the 盘点时间 line under the title, 20 lines above the tables. The section now states the cut, verifies 348=348 both ways, matches the inventory JSON item by item, and gives the current values with the drift named so a reader does not take 327 as today's rejection count. Doc-only, no inference path touched, perf_index 1.0",
+  "rounds": null,
+  "run_id": "192231",
+  "schema_version": 1,
+  "tl_approval": "APPROVED:192231-snapshot-boundary",
+  "tl_signoff": "agent1 (TL)"
+}

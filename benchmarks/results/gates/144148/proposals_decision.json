@@ -1,0 +1,10 @@
+{
+ "approved": {
+  "cycle": "144148",
+  "id": "hash-retract-on-recycle",
+  "note": "文档记录：前缀哈希条目只在块被 _allocate_block 取走重用时由 _retract_hash 处理——无活孪生则删除、有活孪生则移交、非 owner 则不动；churn 掉 owner 块后同 prompt 重新付满两块，无关 churn 不影响共享；无 perf 变量，不跑门禁"
+ },
+ "filed": 8,
+ "record": "no_gate",
+ "refuted": 7
+}

@@ -1,0 +1,272 @@
+{
+ "cycle": "092358",
+ "kind": "no_gate",
+ "branch": "bench-dev-improved-092358-agent1",
+ "base_sha": "22e8862",
+ "approved_proposal": "verification",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 83.31,
+ "b8_basis": "unchanged; not re-measured——本轮零候选代码、零新测量（只读档案：负载是否偏移 perf_index + 复核上一轮的分类）。",
+ "one_variable": "none built。本轮回答 091850 留下的两个问题：负载是『放大离散度』还是『偏移比值』，以及那张表在正确分类下是否还成立。",
+ "load_bias": {
+  "path": "benchmarks/results/gates/092358/load_bias.json",
+  "doc": "docs/PROPOSAL_HOST_ADMISSION.md",
+  "n_runs": 62,
+  "classification": {
+   "source": "cv_load_corrected.json (perf_index-matched)",
+   "counts": {
+    "plain": 49,
+    "widen": 13,
+    "unknown": 0
+   }
+  },
+  "plain_vs_L1_incl_aa": {
+   "n": 49,
+   "slope": 0.00218,
+   "se": 0.00159,
+   "t": 1.37,
+   "verdict": "not significant"
+  },
+  "plain_vs_L1_candidates_only": {
+   "n": 41,
+   "slope": 0.004021320539386444,
+   "se": 0.001713575956650687,
+   "t": 2.3467419251413966,
+   "verdict": "NOT usable as bias evidence: case-level signs disagree, only 8 high-load draws (self-selected retries), and the null hypothesis points the other way"
+  },
+  "per_case_slopes": {
+   "decode_b1": {
+    "slope": -2.6434089794180265e-05,
+    "t": -0.012808387179579167,
+    "n": 41
+   },
+   "decode_b8": {
+    "slope": -0.0018591030239986177,
+    "t": -0.6379599186313957,
+    "n": 41
+   },
+   "prefill_512": {
+    "slope": 0.014981111702663029,
+    "t": 4.404949608830559,
+    "n": 41
+   }
+  },
+  "aa_null_at_high_load": [
+   {
+    "run_id": "200739",
+    "L1": 6.2568359375,
+    "pi": 1.027357705087405
+   },
+   {
+    "run_id": "20261203-005603",
+    "L1": 14.23583984375,
+    "pi": 1.067224848940142
+   },
+   {
+    "run_id": "20261203-011232",
+    "L1": 16.3544921875,
+    "pi": 1.052857442754835
+   },
+   {
+    "run_id": "20261203-012417",
+    "L1": 12.7412109375,
+    "pi": 1.1006016331462727
+   },
+   {
+    "run_id": "20261203-013635",
+    "L1": 12.8125,
+    "pi": 1.069382867368737
+   },
+   {
+    "run_id": "20261203-014653",
+    "L1": 14.97314453125,
+    "pi": 1.0717130865363265
+   },
+   {
+    "run_id": "20261203-020455",
+    "L1": 11.83251953125,
+    "pi": 1.0935306200357056
+   },
+   {
+    "run_id": "20261203-021537",
+    "L1": 12.984375,
+    "pi": 1.0812932309784713
+   },
+   {
+    "run_id": "20261203-022348",
+    "L1": 14.533203125,
+    "pi": 0.9949690380123227
+   },
+   {
+    "run_id": "20261203-023154",
+    "L1": 13.79150390625,
+    "pi": 0.989106275452103
+   },
+   {
+    "run_id": "20261203-030207",
+    "L1": 11.349609375,
+    "pi": 1.0794708632554868
+   },
+   {
+    "run_id": "20261203-031036",
+    "L1": 14.39404296875,
+    "pi": 1.0993840196544895
+   },
+   {
+    "run_id": "20261203-033022",
+    "L1": 13.9951171875,
+    "pi": 1.0995477010754384
+   },
+   {
+    "run_id": "20261203-035023",
+    "L1": 12.38427734375,
+    "pi": 0.9862457525887077
+   },
+   {
+    "run_id": "20261203-041343",
+    "L1": 15.72607421875,
+    "pi": 0.9965074430283454
+   },
+   {
+    "run_id": "20261203-053142",
+    "L1": 16.556640625,
+    "pi": 1.0105251270036624
+   },
+   {
+    "run_id": "20261203-061214",
+    "L1": 10.76953125,
+    "pi": 1.0015505976362118
+   },
+   {
+    "run_id": "231304",
+    "L1": 6.775390625,
+    "pi": 1.0176993577395392
+   },
+   {
+    "run_id": "aa-105009",
+    "L1": 9.11328125,
+    "pi": 1.0290213670611388
+   },
+   {
+    "run_id": "aa10_122003",
+    "L1": 9.79638671875,
+    "pi": 1.0037112836897006
+   },
+   {
+    "run_id": "aa9_113627",
+    "L1": 10.14453125,
+    "pi": 1.0016785379884938
+   }
+  ],
+  "aa_verdict": "the three A/A draws at L1 12.4-14.5 read 0.9862/0.9891/0.9950, i.e. BELOW 1.0, while the two at L1 6.3/6.8 read 1.0274/1.0177: under load the null does not move up, so load does not inflate the ratio",
+  "within_run_drift": {
+   "n": 41,
+   "median_rho": -0.4,
+   "median_rho_L1_lt_8": -0.4,
+   "median_rho_L1_ge_10": -0.7,
+   "note": "later rounds read lower; worse under load. Affects the consistency rule, not the pooled bar — must not be used to relax rounds_not_consistent."
+  },
+  "mechanism": "perf_index is a ratio of two arms measured in the same window; ABBA order + median-of-4 cancels the common slow-down factor, while cv() (sd/mean across samples) is exactly what a shared factor inflates. Hence load trips --max-cv, not the bar.",
+  "conclusions": [
+   "负载不偏移 perf_index（世界 i：只放大离散度），已接受台账行的 pi 仍然可信、不需要重测",
+   "高负载侧的 A/A 零假设读数在 1.0 附近甚至略低（0.986-0.995），不构成系统性抬高",
+   "候选子集上 t=+2.35 的正斜率是自选样本 + 单 case（prefill）驱动，不作为偏移证据",
+   "轮内漂移随负载加剧（L1>=10 时 rho 中位数 -0.700），只影响一致性规则"
+  ]
+ },
+ "classification_correction": {
+  "path": "benchmarks/results/gates/092358/cv_load_corrected.json",
+  "bug": "091850 classified gate dirs by directory name + exact ledger run_id match; 12 dirs carry YYYYMMDD-HHMMSS ids with no ledger row of their own and were silently labelled 'plain', contaminating both buckets",
+  "fix": "match gate dir -> ledger row by |ledger.perf_index - run.perf_index| < 1e-4",
+  "n_dirs": 62,
+  "n_after_dedupe": 62,
+  "dup_groups": [],
+  "class_counts": {
+   "plain": 49,
+   "widen": 13,
+   "unknown": 0
+  },
+  "plain_by_L1_corrected": [
+   {
+    "range": "[0,8)",
+    "n": 32,
+    "breaches": 0,
+    "rate": 0.0
+   },
+   {
+    "range": "[8,10)",
+    "n": 5,
+    "breaches": 1,
+    "rate": 0.2
+   },
+   {
+    "range": "[10,12)",
+    "n": 4,
+    "breaches": 4,
+    "rate": 1.0
+   },
+   {
+    "range": "[12,99)",
+    "n": 8,
+    "breaches": 7,
+    "rate": 0.875
+   }
+  ],
+  "plain_before_correction": {
+   "[0,8)": [
+    32,
+    0
+   ],
+   "[8,10)": [
+    5,
+    1
+   ],
+   "[10,12)": [
+    5,
+    5
+   ],
+   "[12,inf)": [
+    16,
+    14
+   ]
+  },
+  "spearman_L1_vs_maxcv_plain": 0.7,
+  "spearman_ratio_L15_vs_maxcv_plain": 0.598,
+  "spearman_all": 0.794,
+  "cost_benefit_corrected": {
+   "L1_ge_10": "keeps 37/49 draws (76%), blocks 11/12 breaches (92%)",
+   "L1_ge_8": "keeps 32/49 draws (65%), blocks 12/12 breaches (100%)"
+  },
+  "verdict": "上一轮的结论方向不变（L1<8 仍是 0/32，L1>=10 仍是绝大多数触顶），只有比例数字变了；担心的『同一门禁被记两次』不成立（dup_groups 为空）"
+ },
+ "changed_files": [
+  "docs/PROPOSAL_HOST_ADMISSION.md",
+  "benchmarks/results/gates/092358/load_bias.py",
+  "benchmarks/results/gates/092358/load_bias.json",
+  "benchmarks/results/gates/092358/cv_load_corrected.py",
+  "benchmarks/results/gates/092358/cv_load_corrected.json",
+  "benchmarks/results/gates/092358/no_gate.json",
+  "benchmarks/results/gates/092358/pytest.json",
+  "benchmarks/ledger/092358.json"
+ ],
+ "timed_path_untouched": true,
+ "test_suite": {
+  "artifact": "benchmarks/results/gates/092358/pytest.json",
+  "baseline": 1295
+ },
+ "timed_path_proof": [
+  "git diff --stat 22e8862 -- mini_vllm/ benchmarks/bench_gate.py scripts/run_gate.py prints nothing",
+  "benchmarks/results/gates/092358/ 里没有 comparison*.json，本轮未启动 run_gate",
+  "阈值/脚本默认值/ledger schema 未改；分析脚本只读 benchmarks/results/gates/*/comparison.json 与 benchmarks/ledger/*.json",
+  "提案仍是 DRAFT，未改 CYCLE_RUNBOOK.md、未改任何判定"
+ ],
+ "reason": "091850 把『约 30% 的抽样被 CV 上限判死』接到主机负载上，但留了两个没验的口子：(1) 那张表按目录名+run_id 精确匹配分类，而 12 个门禁目录是 YYYYMMDD-HHMMSS 形式、台账里没有自己的行，被静默当成『普通』，可能污染两个桶；(2) 完全没说负载是只放大离散度，还是也偏移 perf_index 本身——若是后者，档案里 11 行 accepted 的 pi 都不可信。本轮两件都查了。分类改为按 |ledger.perf_index - run.perf_index| < 1e-4 匹配：62 个目录全部定类成功（plain 49 / widen 13 / unknown 0），按 (perf_index, rounds) 签名查重没有重复目录，修正后 L1<8 仍是 32 次 0 触顶、L1>=10 仍是 12 次里 11 次触顶——结论方向不变，只有比例数字从 64%/95% 变成 76%/92%。偏移检验：49 次普通门禁（含 8 次 A/A）上 slope +0.0022/t=+1.37 不显著；只留 41 次候选时升到 +0.0040/t=+2.35，但逐 case 符号不一致（b1 -0.01、b8 -0.64、prefill +4.40），抬升全来自 8 个高负载自选重试样本，而且零假设给出反方向——L1 12.4-14.5 的三次 A/A 读数是 0.9862/0.9891/0.9950（低于 1），L1 6.3/6.8 的两次是 1.0274/1.0177。机制上也一致：pi 是同窗口两臂比值，ABBA+中位数约掉公因子；被判死的是样本间离散度（cv()），正好是公因子放大的量。附带量到轮内漂移随负载加剧（rho 中位数 -0.400，L1>=10 时 -0.700）。结论写进 docs/PROPOSAL_HOST_ADMISSION.md §2.1 并据此修正了表与代价收益数字。未合并、无新版本（v011）。",
+ "correctness_evidence": {
+  "bite": "上一轮我把一个『量到的规律』直接写成提案数字，却没做两件最基本的自检：分类的正確性（有没有目录根本没台账行）与结论的边界（负载会不会连比值一起改）。前者会让整张表失真，后者会让档案里所有 accepted 行失信——两个都只花一次只读脚本就能查。",
+  "before_after": "before: 'CV 触顶与结束负载强相关（L1<8 0/32、L1>=10 19/21，保留 64% 抽样拦掉 95% 触顶），但没说负载会不会也偏移 pi。' after: '按 perf_index 匹配重新分类后是 L1<8 0/32、L1>=10 11/12（保留 76%、拦掉 92%），方向不变；且负载只放大离散度、不偏移 pi——49 次上 slope t=+1.37 不显著，零假设在高负载侧反而读到 0.986-0.995，所以 accepted 行的 pi 仍然可信。'"
+ },
+ "next_variable": "仪器侧两个提案（负载准入、E/H）都在等人类裁决。下一轮若无裁决：(a) 用 83 个带未落地代码的分支做『只用已测死杠杆 vs 含未测杠杆』分类，给人类可安全丢弃/可重测两栏清单；(b) 或把 CV 触顶集与 clean 集按 case 拆开，看 prefill_512 那条 +0.0150 的负载斜率是不是 TTFT 判据（ratio_ttft_base_over_candidate）特有的假象——若 prefill 的 CV 判据口径与 token/s 判据不同源，值得单独提一条口径修正。",
+ "extra": "只读轮；无 --no-ff 合并；无新版本；两个分析脚本可复跑（load_bias.py ~2 s、cv_load_corrected.py ~1 s）。"
+}

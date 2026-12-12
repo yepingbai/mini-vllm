@@ -1,0 +1,66 @@
+[
+ {
+  "agent": "agent1",
+  "claim": "runbook 的引用指到了大量不存在的行或文件",
+  "id": "runbook-citation-census",
+  "measured": "456 处引用解析到 79 个真实文件、0 处越界；但 37 个文件有两个名字（多 45 个），check_evidence.py 合并后 59 处",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.184",
+  "verdict": "approved"
+ },
+ {
+  "agent": "agent2",
+  "claim": "每节至少引用一处源码",
+  "id": "runbook-citation-census-w2",
+  "measured": "57 节（31.3%）零 `文件:行` 引用，均值 2.45 处/节",
+  "variable": "无（假设错）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent3",
+  "claim": "runbook 均匀覆盖了仓库源码",
+  "id": "runbook-citation-census-w3",
+  "measured": "被指行只占 79 个文件的 3.32%；sampler.py 57.2% 最高，make_live_dashboard.py 1/782",
+  "variable": "docs/CYCLE_RUNBOOK.md §7.184",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent4",
+  "claim": "归档探针脚本会被正文回指",
+  "id": "runbook-citation-census-w4",
+  "measured": "gates/ 下 91 份 .py，只有 1 处指到行（190244/repro_floor_overshoot.py:34），3 次提到文件名",
+  "variable": "benchmarks/results/gates/190244/repro_floor_overshoot.py:34",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent5",
+  "claim": "公开入口 LLM 一定有源码级引用",
+  "id": "runbook-citation-census-w5",
+  "measured": "mini_vllm/llm.py 只有 8 行（class LLM(LLMEngine): pass），从未被指到行",
+  "variable": "mini_vllm/llm.py",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent6",
+  "claim": "scripts/ 里每个脚本都被指到行",
+  "id": "runbook-citation-census-w6",
+  "measured": "10 个 .py 里 8 个被指到行，缺席 __init__.py 与 scripts/ledger_integrity.py（68 行）",
+  "variable": "scripts/ledger_integrity.py",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent7",
+  "claim": "39 份文档都被 runbook 引用",
+  "id": "runbook-citation-census-w7",
+  "measured": "只有 6 份被指到行，runbook 自身只出现 1 次（第 150 行）",
+  "variable": "docs/CYCLE_RUNBOOK.md:150",
+  "verdict": "refuted: folded into the approved w1 lane"
+ },
+ {
+  "agent": "agent8",
+  "claim": "引用计数与目录分布能以名字为单位读",
+  "id": "runbook-citation-census-w8",
+  "measured": "按合并后的文件归属：scripts 163 / mini_vllm 155 / benchmarks 75 / tests 27",
+  "variable": "无（口径差异）",
+  "verdict": "refuted: folded into the approved w1 lane"
+ }
+]

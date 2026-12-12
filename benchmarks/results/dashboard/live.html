@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>mini-vllm · 版本性能流</title>
+<style>
+:root{
+  --bg:#0b1016;--panel:#111a23;--panel2:#0e1620;--line:#1e2a37;--text:#e6edf3;--dim:#8fa3b8;
+  --green:#34d399;--red:#f87171;--amber:#fbbf24;--cyan:#38bdf8;--violet:#a78bfa;--slate:#64748b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",Roboto,sans-serif}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+.wrap{max-width:1500px;margin:0 auto;padding:20px 22px 60px}
+header.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:18px}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand b{font-size:18px;letter-spacing:.3px}
+.brand span{color:var(--dim);font-size:12px}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
+  border:1px solid var(--line);background:var(--panel2);font-size:12px;color:var(--dim);white-space:nowrap}
+.pill b{color:var(--text);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--slate)}
+.dot.live{background:var(--green);box-shadow:0 0 0 3px rgba(52,211,153,.15)}
+.dot.seed{background:var(--amber)}
+.dot.err{background:var(--red)}
+button,input,select{font:inherit;color:inherit;background:var(--panel2);
+  border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+button{cursor:pointer}
+button:hover{border-color:#2c3e52;background:#131f2b}
+input{min-width:280px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+h2{font-size:14px;font-weight:600;margin:26px 0 10px;color:#c8d6e5;
+  display:flex;align-items:center;gap:8px}
+h2 .hint{font-weight:400;color:var(--dim);font-size:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.grid{display:grid;gap:14px}
+.grid.kpi{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.grid.two{grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.kpi .k{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.kpi .k span{display:block;color:var(--dim);font-size:12px}
+.kpi .k b{display:block;font-size:24px;font-weight:650;letter-spacing:.4px;margin-top:4px}
+.kpi .k i{display:block;font-style:normal;color:var(--dim);font-size:11px;margin-top:2px}
+.up{color:var(--green)}.down{color:var(--red)}.flat{color:var(--dim)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+th{position:sticky;top:0;background:#101a24;color:var(--dim);font-weight:600;text-align:left;
+  padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;z-index:2}
+td{padding:8px 10px;border-bottom:1px solid #16202b;white-space:nowrap}
+tbody tr:hover{background:#131f2b}
+tbody tr.sel{background:#16283a}
+.num{text-align:right}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.muted{color:var(--dim)}
+.tag{display:inline-block;padding:1px 7px;border-radius:6px;background:#16283a;font-size:11px;
+  font-family:ui-monospace,Menlo,monospace;color:#a9c4dd}
+.badge{display:inline-block;padding:1px 6px;border-radius:5px;font-size:11px;font-variant-numeric:tabular-nums}
+.badge.good{color:#0b1016;background:var(--green)}
+.badge.bad{color:#0b1016;background:var(--red)}
+.badge.mid{color:#0b1016;background:var(--amber)}
+.scroll{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.note{color:var(--dim);font-size:11.5px;margin:8px 2px 0;line-height:1.6}
+.banner{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;
+  border:1px solid #3a2f12;background:rgba(251,191,36,.08);color:#e8c877;font-size:12.5px;margin:10px 0}
+.banner.err{border-color:#3d1d1d;background:rgba(248,113,113,.08);color:#f0a0a0}
+.banner code{background:#1a2430;padding:1px 6px;border-radius:5px;font-size:11.5px}
+.empty{color:var(--dim);font-size:13px;padding:18px 4px}
+svg text{font-size:11px;fill:#8fa3b8}
+svg .axis-line{stroke:#233040}
+.sel-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.sel-row label{color:var(--dim);font-size:12px}
+.files{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px;margin-top:10px}
+.file{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-radius:8px;
+  background:var(--panel2);border:1px solid var(--line);font-family:ui-monospace,Menlo,monospace;font-size:11.5px}
+.file b{font-weight:600;color:var(--text)}
+.file.ok b{color:var(--green)}
+.file.miss b{color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><b>mini-vllm</b><span>版本性能流 · 运行时读取 artifact</span></div>
+    <div class="spacer"></div>
+    <span class="pill"><span id="dot" class="dot seed"></span><b id="source">seed</b></span>
+    <span class="pill">读取于 <b id="loaded">—</b></span>
+    <span class="pill">build 2026-12-13T03:57:38+0800</span>
+    <button id="mode-toggle" title="在内嵌快照与实时目录之间切换">切换数据源</button>
+  </header>
+
+  <div class="sel-row">
+    <label>产物目录</label>
+    <input id="dir" value="../versions/" spellcheck="false"/>
+    <button id="reload">重新加载</button>
+    <button id="inspect">检查选中版本的产物</button>
+  </div>
+
+  <div id="banner" class="banner" style="display:none"></div>
+
+  <div id="kpis" class="grid kpi"></div>
+
+  <h2>版本曲线 <span class="hint">累计加速与每版 perf_index，坐标来自目录里的 manifest</span></h2>
+  <div id="curve" class="grid two"></div>
+
+  <h2>逐版本性能变化 <span class="hint">三个 case 各自相对当轮 baseline</span></h2>
+  <div id="bars"></div>
+
+  <h2>产物清单 <span class="hint">选中版本目录里的真实文件</span></h2>
+  <div id="artifacts" class="panel"><div class="empty">先选一个版本</div></div>
+
+  <h2>版本对比 <span class="hint">跨版本绝对速度 vs 同轮比值</span></h2>
+  <div class="sel-row">
+    <label>基准</label><select id="selA"></select>
+    <label>对比</label><select id="selB"></select>
+  </div>
+  <div id="compare"></div>
+
+  <h2>全部版本 <span class="hint">点一行选中</span></h2>
+  <div id="versions"></div>
+
+  <p class="note">
+    本页不含任何写死的性能数字：打开时 fetch <code>index.json</code> 与每个 <code>vNNN/manifest.json</code>，
+    再按需 HEAD 校验目录里的文件。http 下每 30 秒轮询一次 index，出现新版本自动重绘；
+    <code>file://</code> 下回退到构建时内嵌的快照（浏览器不允许读本地目录）。
+    数据口径见 <a href="../DASHBOARD.md">benchmarks/DASHBOARD.md</a>。
+  </p>
+</div>
+<script id="seed" type="application/json">{"built_at": "2026-12-13T03:57:38+0800", "versions_dir": "benchmarks/results/versions", "index": {"schema_version": 1, "updated_at": "2026-12-03T03:37:08+0800", "count": 11, "latest": "v011", "versions": [{"version": "v001", "run_id": "20261130-004831", "created_at": "2026-11-30T00:55:53+0800", "cycle": 1, "perf_index": 1.0969167441521719, "cumulative": 1.0969167441521719, "candidate_sha": "d99e4405", "proposal_id": "P-0001", "cases": {"decode_b1": {"baseline": 5.447051556022358, "candidate": 5.50108804930078, "ratio": 1.0099203197771605}, "decode_b8": {"baseline": 29.69353691994182, "candidate": 38.209077102901965, "ratio": 1.286780931686222}, "prefill_512": {"baseline": 1409.4080701470375, "candidate": 1387.7380080521107, "ratio": 1.0156153841497386}}}, {"version": "v002", "run_id": "011820", "created_at": "2026-11-30T01:41:24+0800", "cycle": 3, "perf_index": 1.130756377762904, "cumulative": 1.2403456043249879, "candidate_sha": "5410fe31", "proposal_id": "P-0002", "cases": {"decode_b1": {"baseline": 5.503171309264717, "candidate": 8.21421332600838, "ratio": 1.4926326774853549}, "decode_b8": {"baseline": 44.77594632944064, "candidate": 43.9118626856763, "ratio": 0.9807020573634152}, "prefill_512": {"baseline": 1373.220327310264, "candidate": 1390.3467217460275, "ratio": 0.9876819255456972}}}, {"version": "v003", "run_id": "031005", "created_at": "2026-11-30T03:24:35+0800", "cycle": 8, "perf_index": 1.2775983032600229, "cumulative": 1.5846634395416321, "candidate_sha": "2499f0df", "proposal_id": "gemm-linear-031005", "cases": {"decode_b1": {"baseline": 7.099546982426451, "candidate": 10.008373505952186, "ratio": 1.4097200188583818}, "decode_b8": {"baseline": 39.56970737777796, "candidate": 57.264537978752614, "ratio": 1.4471812346763002}, "prefill_512": {"baseline": 1393.9496371895075, "candidate": 1363.7033067643642, "ratio": 1.0221795534814007}}}, {"version": "v004", "run_id": "040006", "created_at": "2026-11-30T04:12:36+0800", "cycle": 11, "perf_index": 1.057303704257758, "cumulative": 1.6754705246292074, "candidate_sha": "d6f88296", "proposal_id": "gemm-linear-040006", "cases": {"decode_b1": {"baseline": 9.981229208959844, "candidate": 10.604024416852635, "ratio": 1.062396644226317}, "decode_b8": {"baseline": 55.070386628986626, "candidate": 60.25682047790872, "ratio": 1.0941782719606363}, "prefill_512": {"baseline": 1381.4733130857348, "candidate": 1358.6826045066118, "ratio": 1.0167741225975284}}}, {"version": "v005", "run_id": "042006", "created_at": "2026-11-30T04:33:04+0800", "cycle": 12, "perf_index": 1.0461577537118592, "cumulative": 1.7528064804565218, "candidate_sha": "ed46880d", "proposal_id": "gemm-linear-042006", "cases": {"decode_b1": {"baseline": 10.727062550501124, "candidate": 12.206772880346143, "ratio": 1.1379418012040858}, "decode_b8": {"baseline": 62.854056602922576, "candidate": 61.6218024253069, "ratio": 0.9803949936692172}, "prefill_512": {"baseline": 1362.7304024994373, "candidate": 1327.821041457355, "ratio": 1.0262907123416025}}}, {"version": "v006", "run_id": "044012", "created_at": "2026-11-30T04:49:19+0800", "cycle": 13, "perf_index": 1.1152877849240952, "cumulative": 1.9548836569889536, "candidate_sha": "e0917978", "proposal_id": "decode-sampling-044012", "cases": {"decode_b1": {"baseline": 12.512471546330502, "candidate": 15.160450639695757, "ratio": 1.211627182012799}, "decode_b8": {"baseline": 62.45156484965953, "candidate": 70.81945639514177, "ratio": 1.133990102019483}, "prefill_512": {"baseline": 1354.554041288793, "candidate": 1341.571337543428, "ratio": 1.009677236969849}}}, {"version": "v007", "run_id": "081008", "created_at": "2026-11-30T08:20:58+0800", "cycle": 29, "perf_index": 1.0351848503047913, "cumulative": 2.023665945823393, "candidate_sha": "622c4159", "proposal_id": "attn-kv-081008", "cases": {"decode_b1": {"baseline": 15.229265214911237, "candidate": 16.265930282141497, "ratio": 1.0680705899202045}, "decode_b8": {"baseline": 70.18321939623891, "candidate": 72.15030182300771, "ratio": 1.028027816958112}, "prefill_512": {"baseline": 1350.1884872093797, "candidate": 1336.4277984946966, "ratio": 1.0102966196379501}}}, {"version": "v008", "run_id": "172002", "created_at": "2026-11-30T17:26:54+0800", "cycle": 76, "perf_index": 1.043554161820279, "cumulative": 2.1118050198979734, "candidate_sha": "28873c66", "proposal_id": "lin-164007-kv-mirror-b8", "cases": {"decode_b1": {"baseline": 16.142403547533576, "candidate": 16.231463287187903, "ratio": 1.0055171300477082}, "decode_b8": {"baseline": 71.2454897290686, "candidate": 79.23574815981877, "ratio": 1.1121510773683418}, "prefill_512": {"baseline": 1350.0525206327438, "candidate": 1328.4919932484627, "ratio": 1.0162293242969127}}}, {"version": "v009", "run_id": "082254", "created_at": "2026-12-02T08:57:29+0800", "cycle": 216, "perf_index": 1.047965204985951, "cumulative": 2.21309818056774, "candidate_sha": "710c06d1", "proposal_id": "sched-082254-callsite-rewrite", "cases": {"decode_b1": {"baseline": 15.644208778580209, "candidate": 17.17142932899277, "ratio": 1.0976221023401072}, "decode_b8": {"baseline": 79.22990184297608, "candidate": 82.4001935632188, "ratio": 1.0400138286997485}, "prefill_512": {"baseline": 1341.458972543478, "candidate": 1330.5425345897675, "ratio": 1.008204501299221}}}, {"version": "v010", "run_id": "091641", "created_at": "2026-12-02T09:58:30+0800", "cycle": 218, "perf_index": 1.1659242746272722, "cumulative": 2.580304890857378, "candidate_sha": "2753a9a1", "proposal_id": "thd-091641-prefill-threads", "cases": {"decode_b1": {"baseline": 15.989747916106566, "candidate": 16.589015756827106, "ratio": 1.037478254433073}, "decode_b8": {"baseline": 80.01933683319845, "candidate": 80.25020714912088, "ratio": 1.0028851815705957}, "prefill_512": {"baseline": 1335.3930842131376, "candidate": 876.6541769728065, "ratio": 1.5232837751648118}}}, {"version": "v011", "run_id": "033005", "created_at": "2026-12-03T03:37:06+0800", "cycle": 316, "perf_index": 1.0995477010754384, "cumulative": 2.8371683108159402, "candidate_sha": "324e09d6", "proposal_id": "runtime-threads-033005", "cases": {"decode_b1": {"baseline": 15.094359687622745, "candidate": 15.93615381587703, "ratio": 1.055768786863119}, "decode_b8": {"baseline": 80.30323841966828, "candidate": 78.7643590802359, "ratio": 0.9808366465697171}, "prefill_512": {"baseline": 1157.4533022940159, "candidate": 901.6266828402877, "ratio": 1.2837389623916495}}}]}, "manifests": {"v001": {"schema_version": 1, "version": "v001", "run_id": "20261130-004831", "created_at": "2026-11-30T00:55:53+0800", "snapshot_at": "2026-11-30T09:56:25+0800", "cycle": 1, "decision": "accepted", "perf_index": 1.0969167441521719, "cumulative": 1.0969167441521719, "candidate_sha": "d99e4405", "baseline_sha": "bc0da9d8", "baseline_ref": "prerelease", "proposal_id": "P-0001", "agent": "", "accuracy": "12/12", "cv_max": 2.56, "reason": "perf_index=1.097", "cases": {"decode_b1": {"baseline": 5.447051556022358, "candidate": 5.50108804930078, "ratio": 1.0099203197771605}, "decode_b8": {"baseline": 29.69353691994182, "candidate": 38.209077102901965, "ratio": 1.286780931686222}, "prefill_512": {"baseline": 1409.4080701470375, "candidate": 1387.7380080521107, "ratio": 1.0156153841497386}}, "gate": 1.03, "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}, "ledger_entry": "benchmarks/ledger/20261130-004831.json", "files": ["manifest.json", "ledger.jsonl", "metrics.csv", "trend.json", "dashboard.html", "README.md"]}, "v002": {"schema_version": 1, "version": "v002", "run_id": "011820", "created_at": "2026-11-30T01:41:24+0800", "snapshot_at": "2026-11-30T09:56:25+0800", "cycle": 3, "decision": "accepted", "perf_index": 1.130756377762904, "cumulative": 1.2403456043249879, "candidate_sha": "5410fe31", "baseline_sha": "45a61d91", "baseline_ref": "prerelease", "proposal_id": "P-0002", "agent": "", "accuracy": "12/12", "cv_max": 12.8, "reason": "perf_index=1.131; decode_b1 1.493 (CV 1.3%), decode_b8 sentinel 0.981 (CV 11.5%, A/A mean 1.000), prefill 0.988; accuracy 12/12", "cases": {"decode_b1": {"baseline": 5.503171309264717, "candidate": 8.21421332600838, "ratio": 1.4926326774853549}, "decode_b8": {"baseline": 44.77594632944064, "candidate": 43.9118626856763, "ratio": 0.9807020573634152}, "prefill_512": {"baseline": 1373.220327310264, "candidate": 1390.3467217460275, "ratio": 0.9876819255456972}}, "gate": 1.03, "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}, "ledger_entry": "benchmarks/ledger/011820.json", "files": ["manifest.json", "ledger.jsonl", "metrics.csv", "trend.json", "dashboard.html", "README.md"]}, "v003": {"schema_version": 1, "version": "v003", "run_id": "031005", "created_at": "2026-11-30T03:24:35+0800", "snapshot_at": "2026-11-30T09:56:25+0800", "cycle": 8, "decision": "accepted", "perf_index": 1.2775983032600229, "cumulative": 1.5846634395416321, "candidate_sha": "2499f0df", "baseline_sha": "2e1a6130", "baseline_ref": "prerelease", "proposal_id": "gemm-linear-031005", "agent": "", "accuracy": "12/12", "cv_max": 7.4, "reason": "perf_index=1.278 (B1 7.10->10.01 tok/s 1.41x, B8 39.57->57.26 1.45x, prefill 1.02), all 4 rounds >1.2, CV<=7.4%, accuracy 12/12, pytest 219", "cases": {"decode_b1": {"baseline": 7.099546982426451, "candidate": 10.008373505952186, "ratio": 1.4097200188583818}, "decode_b8": {"baseline": 39.56970737777796, "candidate": 57.264537978752614, "ratio": 1.4471812346763002}, "prefill_512": {"baseline": 1393.9496371895075, "candidate": 1363.7033067643642, "ratio": 1.0221795534814007}}, "gate": 1.03, "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}, "ledger_entry": "benchmarks/ledger/031005.json", "files": ["manifest.json", "ledger.jsonl", "metrics.csv", "trend.json", "dashboard.html", "README.md"]}, "v004": {"schema_version": 1, "version": "v004", "run_id": "040006", "created_at": "2026-11-30T04:12:36+0800", "snapshot_at": "2026-11-30T09:56:25+0800", "cycle": 11, "decision": "accepted", "perf_index": 1.057303704257758, "cumulative": 1.6754705246292074, "candidate_sha": "d6f88296", "baseline_sha": "af1f0197", "baseline_ref": "prerelease", "proposal_id": "gemm-linear-040006", "agent": "", "accuracy": "12/12", "cv_max": 4.32, "reason": "perf_index=1.057 (B8 55.07->60.26 tok/s 1.094, B1 9.98->10.60 1.062, prefill TTFT 1.017), all 4 rounds >=1.049, CV<=4.3%, accuracy 12/12, pytest 220; 033007's 4-panel head path was a dead size(0)>=64M predicate, now element-based", "cases": {"decode_b1": {"baseline": 9.981229208959844, "candidate": 10.604024416852635, "ratio": 1.062396644226317}, "decode_b8": {"baseline": 55.070386628986626, "candidate": 60.25682047790872, "ratio": 1.0941782719606363}, "prefill_512": {"baseline": 1381.4733130857348, "candidate": 1358.6826045066118, "ratio": 1.0167741225975284}}, "gate": 1.03, "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}, "ledger_entry": "benchmarks/ledger/040006.json", "files": ["manifest.json", "ledger.jsonl", "metrics.csv", "trend.json", "dashboard.html", "README.md"]}, "v005": {"schema_version": 1, "version": "v005", "run_id": "042006", "created_at": "2026-11-30T04:33:04+0800", "snapshot_at": "2026-11-30T09:56:25+0800", "cycle": 12, "decision": "accepted", "perf_index": 1.0461577537118592, "cumulative": 1.7528064804565218, "candidate_sha": "ed46880d", "baseline_sha": "54f0832f", "baseline_ref": "prerelease", "proposal_id": "gemm-linear-042006", "agent": "", "accuracy": "12/12", "cv_max": 3.39, "reason": "perf_index=1.0462 (B1 10.70->12.18 tok/s 1.138, B8 0.980 path-untouched, prefill 0.974), rounds 1.048/1.067/1.045/1.031 all>1.0, CV<=3.4%, accuracy 12/12, pytest 220; M=1 pad predates the column panels and only doubled FLOPs once panels supplied the parallelism", "cases": {"decode_b1": {"baseline": 10.727062550501124, "candidate": 12.206772880346143, "ratio": 1.1379418012040858}, "decode_b8": {"baseline": 62.854056602922576, "candidate": 61.6218024253069, "ratio": 0.9803949936692172}, "prefill_512": {"baseline": 1362.7304024994373, "candidate": 1327.821041457355, "ratio": 1.0262907123416025}}, "gate": 1.03, "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}, "ledger_entry": "benchmarks/ledger/042006.json", "files": ["manifest.json", "ledger.jsonl", "metrics.csv", "trend.json", "dashboard.html", "README.md"]}, "v006": {"schema_version": 1, "version": "v006", "run_id": "044012", "created_at": "2026-11-30T04:49:19+0800", "snapshot_at": "2026-11-30T09:56:25+0800", "cycle": 13, "decision": "accepted", "perf_index": 1.1152877849240952, "cumulative": 1.9548836569889536, "candidate_sha": "e0917978", "baseline_sha": "d1615ce1", "baseline_ref": "prerelease", "proposal_id": "decode-sampling-044012", "agent": "", "accuracy": "12/12", "cv_max": 2.93, "reason": "perf_index=1.1153 (B8 62.45->70.82 +13.4%, B1 12.51->15.16 +21.2%, prefill 1.007), all 4 rounds 1.114-1.134, CV<=2.9%, accuracy 12/12 exact, pytest 220 passed; root cause: finally block re-installed a DeviceContext TorchFunctionMode so every torch op paid a python dispatch", "cases": {"decode_b1": {"baseline": 12.512471546330502, "candidate": 15.160450639695757, "ratio": 1.211627182012799}, "decode_b8": {"baseline": 62.45156484965953, "candidate": 70.81945639514177, "ratio": 1.133990102019483}, "prefill_512": {"baseline": 1354.554041288793, "candidate": 1341.571337543428, "ratio": 1.009677236969849}}, "gate": 1.03, "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}, "ledger_entry": "benchmarks/ledger/044012.json", "files": ["manifest.json", "ledger.jsonl", "metrics.csv", "trend.json", "dashboard.html", "README.md"]}, "v007": {"schema_version": 1, "version": "v007", "run_id": "081008", "created_at": "2026-11-30T08:20:58+0800", "snapshot_at": "2026-11-30T09:56:25+0800", "cycle": 29, "decision": "accepted", "perf_index": 1.0351848503047913, "cumulative": 2.023665945823393, "candidate_sha": "622c4159", "baseline_sha": "672d4b4f", "baseline_ref": "prerelease", "proposal_id": "attn-kv-081008", "agent": "", "accuracy": "12/12", "cv_max": 4.17, "reason": "perf_index=1.0352>=1.03: decode_b1 15.229->16.266 tok/s (1.068), decode_b8 70.18->72.15 (1.028), prefill_512 TTFT 1350->1336ms (1.010); CV 1.5-4.2% all <=8%; all 4 rounds >1.0 (1.064/1.020/1.045/1.013); accuracy 12/12 exact; pytest 225 passed; merged to prerelease, main untouched", "cases": {"decode_b1": {"baseline": 15.229265214911237, "candidate": 16.265930282141497, "ratio": 1.0680705899202045}, "decode_b8": {"baseline": 70.18321939623891, "candidate": 72.15030182300771, "ratio": 1.028027816958112}, "prefill_512": {"baseline": 1350.1884872093797, "candidate": 1336.4277984946966, "ratio": 1.0102966196379501}}, "gate": 1.03, "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}, "ledger_entry": "benchmarks/ledger/081008.json", "files": ["manifest.json", "ledger.jsonl", "metrics.csv", "trend.json", "dashboard.html", "README.md"]}, "v008": {"schema_version": 1, "version": "v008", "run_id": "172002", "created_at": "2026-11-30T17:26:54+0800", "snapshot_at": "2026-11-30T17:26:56+0800", "cycle": 76, "decision": "accepted", "perf_index": 1.043554161820279, "cumulative": 2.1118050198979734, "candidate_sha": "28873c66", "baseline_sha": "471c913f", "baseline_ref": "prerelease", "proposal_id": "lin-164007-kv-mirror-b8", "agent": "", "accuracy": "12/12", "cv_max": 3.27, "reason": "bounded dense KV mirror for b>=2 decode: decode_b8 71.25 -> 79.24 tok/s (ratio 1.1122), perf_index 1.0436, accuracy 12/12 exact, pytest 443 green", "cases": {"decode_b1": {"baseline": 16.142403547533576, "candidate": 16.231463287187903, "ratio": 1.0055171300477082}, "decode_b8": {"baseline": 71.2454897290686, "candidate": 79.23574815981877, "ratio": 1.1121510773683418}, "prefill_512": {"baseline": 1350.0525206327438, "candidate": 1328.4919932484627, "ratio": 1.0162293242969127}}, "gate": 1.03, "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}, "ledger_entry": "benchmarks/ledger/172002.json", "files": ["manifest.json", "ledger.jsonl", "metrics.csv", "trend.json", "dashboard.html", "README.md"]}, "v009": {"schema_version": 1, "version": "v009", "run_id": "082254", "created_at": "2026-12-02T08:57:29+0800", "snapshot_at": "2026-12-02T08:57:32+0800", "cycle": 216, "decision": "accepted", "perf_index": 1.047965204985951, "cumulative": 2.21309818056774, "candidate_sha": "710c06d1", "baseline_sha": "62e1387c", "baseline_ref": "prerelease", "proposal_id": "sched-082254-callsite-rewrite", "agent": "", "accuracy": "12/12", "cv_max": 4.43, "reason": "perf_index 1.0480 >= 1.03 with all four rounds above 1.0 (median 1.0339), every case above its floor (b8 1.0400, b1 1.0976, prefill 1.0082), accuracy exact 12/12, suite 989 green", "cases": {"decode_b1": {"baseline": 15.644208778580209, "candidate": 17.17142932899277, "ratio": 1.0976221023401072}, "decode_b8": {"baseline": 79.22990184297608, "candidate": 82.4001935632188, "ratio": 1.0400138286997485}, "prefill_512": {"baseline": 1341.458972543478, "candidate": 1330.5425345897675, "ratio": 1.008204501299221}}, "gate": 1.03, "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}, "ledger_entry": "benchmarks/ledger/082254.json", "files": ["manifest.json", "ledger.jsonl", "metrics.csv", "trend.json", "dashboard.html", "README.md"]}, "v010": {"schema_version": 1, "version": "v010", "run_id": "091641", "created_at": "2026-12-02T09:58:30+0800", "snapshot_at": "2026-12-02T09:58:33+0800", "cycle": 218, "decision": "accepted", "perf_index": 1.1659242746272722, "cumulative": 2.580304890857378, "candidate_sha": "2753a9a1", "baseline_sha": "55c1b650", "baseline_ref": "prerelease", "proposal_id": "thd-091641-prefill-threads", "agent": "", "accuracy": "12/12", "cv_max": 5.51, "reason": "perf_index 1.1659 vs the 1.03 bar, driven by one variable: the process-wide intra-op pool was created once at --threads=8, which is the decode working point, and prefill (a compute-bound GEMM phase) keeps scaling past it. Raising torch.set_num_threads to min(cpu_count//2,16)=16 only around the prefill forward, and restoring the configured count in a finally, moved prefill_512 ttft 1335.4 -> 876.6 ms (1.523x, all four rounds 1.40-1.55) and left decode alone: decode_b8 80.02 -> 80.25 tok/s (1.0029), decode_b1 15.99 -> 16.59 tok/s (1.0375). Accuracy exact 12/12 on the release golden (sha 654aaf2a", "cases": {"decode_b1": {"baseline": 15.989747916106566, "candidate": 16.589015756827106, "ratio": 1.037478254433073}, "decode_b8": {"baseline": 80.01933683319845, "candidate": 80.25020714912088, "ratio": 1.0028851815705957}, "prefill_512": {"baseline": 1335.3930842131376, "candidate": 876.6541769728065, "ratio": 1.5232837751648118}}, "gate": 1.03, "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}, "ledger_entry": "benchmarks/ledger/091641.json", "files": ["manifest.json", "ledger.jsonl", "metrics.csv", "trend.json", "dashboard.html", "README.md"]}, "v011": {"schema_version": 1, "version": "v011", "run_id": "033005", "created_at": "2026-12-03T03:37:06+0800", "snapshot_at": "2026-12-03T03:37:08+0800", "cycle": 316, "decision": "accepted", "perf_index": 1.0995477010754384, "cumulative": 2.8371683108159402, "candidate_sha": "324e09d6", "baseline_sha": "738679e5", "baseline_ref": "prerelease", "proposal_id": "runtime-threads-033005", "agent": "", "accuracy": "12/12", "cv_max": 7.58, "reason": "", "cases": {"decode_b1": {"baseline": 15.094359687622745, "candidate": 15.93615381587703, "ratio": 1.055768786863119}, "decode_b8": {"baseline": 80.30323841966828, "candidate": 78.7643590802359, "ratio": 0.9808366465697171}, "prefill_512": {"baseline": 1157.4533022940159, "candidate": 901.6266828402877, "ratio": 1.2837389623916495}}, "gate": 1.03, "contract": {"model": "Qwen3-0.6B", "dtype": "float32", "device": "cpu", "threads": 8}, "ledger_entry": "benchmarks/ledger/033005.json", "files": ["manifest.json", "ledger.jsonl", "metrics.csv", "trend.json", "dashboard.html", "README.md"]}}}</script>
+<script>
+const CASES = [
+  {key:'decode_b1',  label:'B1 decode', unit:'tok/s', digits:1, better:'high'},
+  {key:'decode_b8',  label:'B8 decode', unit:'tok/s', digits:1, better:'high'},
+  {key:'prefill_512',label:'prefill 512 TTFT', unit:'ms', digits:0, better:'low'},
+];
+const REFRESH_MS = 30000;
+const SEED = JSON.parse(document.getElementById('seed').textContent);
+
+const S = {
+  mode: 'seed',
+  dir: '../versions/',
+  index: null,
+  versions: [],
+  manifests: {},
+  errors: [],
+  loadedAt: 0,
+  online: false,
+  selected: null,
+};
+
+/* ---------------------------------------------------------------- helpers */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => (
+  {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = (v) => (v == null || Number.isNaN(Number(v)) ? null : Number(v));
+const fmt = (v, d = 2) => (num(v) == null ? '—' : num(v).toFixed(d));
+const pct = (v) => (num(v) == null ? '—' : ((v - 1) * 100 >= 0 ? '+' : '') + ((v - 1) * 100).toFixed(1) + '%');
+const cls = (v) => (num(v) == null ? 'flat' : v > 1.0005 ? 'up' : v < 0.9995 ? 'down' : 'flat');
+const badge = (v) => {
+  const c = cls(v);
+  const tone = c === 'up' ? 'good' : c === 'down' ? 'bad' : 'mid';
+  return `<span class="badge ${tone}">×${fmt(v, 3)}</span>`;
+};
+const stamp = (iso) => (iso || '').replace('T', ' ').slice(0, 16);
+
+/* ---------------------------------------------------------------- loading */
+async function fetchJson(url) {
+  const res = await fetch(url, {cache: 'no-store'});
+  if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`);
+  return await res.json();
+}
+
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length);
+  let cursor = 0;
+  const workers = new Array(Math.min(limit, items.length)).fill(0).map(async () => {
+    while (cursor < items.length) {
+      const i = cursor++;
+      out[i] = await fn(items[i], i);
+    }
+  });
+  await Promise.all(workers);
+  return out;
+}
+
+/** Read index.json + every manifest it lists. Throws when the directory is unreachable. */
+async function loadDirectory(dir) {
+  const index = await fetchJson(dir + 'index.json');
+  const listed = (index.versions || []).filter((v) => v && v.version);
+  if (!listed.length) throw new Error('index.json 里没有版本');
+
+  const manifests = {};
+  const errors = [];
+  await mapLimit(listed, 6, async (item) => {
+    try {
+      manifests[item.version] = await fetchJson(dir + item.version + '/manifest.json');
+    } catch (err) {
+      manifests[item.version] = {...item, _missing: true};
+      errors.push(`${item.version}: ${err.message}`);
+    }
+  });
+  return {index, listed, manifests, errors};
+}
+
+/** No index.json? Probe v001..vNNN so a bare directory still works. */
+async function probeDirectory(dir, ceiling = 200) {
+  const listed = [];
+  const manifests = {};
+  let misses = 0;
+  for (let i = 1; i <= ceiling && misses < 6; i += 1) {
+    const version = 'v' + String(i).padStart(3, '0');
+    try {
+      const m = await fetchJson(dir + version + '/manifest.json');
+      manifests[version] = m;
+      listed.push({version, run_id: m.run_id, created_at: m.created_at,
+                   perf_index: m.perf_index, cumulative: m.cumulative});
+      misses = 0;
+    } catch (err) {
+      misses += 1;
+    }
+  }
+  if (!listed.length) throw new Error('目录里没有找到任何 vNNN/manifest.json');
+  return {index: {versions: listed, probed: true}, listed, manifests, errors: []};
+}
+
+async function load(dir, {announce = true} = {}) {
+  try {
+    let bundle;
+    try {
+      bundle = await loadDirectory(dir);
+    } catch (err) {
+      bundle = await probeDirectory(dir);
+    }
+    S.dir = dir;
+    S.index = bundle.index;
+    S.manifests = bundle.manifests;
+    S.errors = bundle.errors;
+    S.versions = bundle.listed
+      .map((item) => normalize(item, bundle.manifests[item.version]))
+      .sort((a, b) => a.version.localeCompare(b.version));
+    S.mode = 'live';
+    S.loadedAt = Date.now();
+    S.selected = S.versions.length ? S.versions[S.versions.length - 1].version : null;
+    render();
+    if (announce) setStatus();
+    return true;
+  } catch (err) {
+    S.errors = [String(err.message || err)];
+    if (S.mode !== 'live') useSeed();
+    setStatus(`读取 ${dir} 失败：${err.message || err}`);
+    return false;
+  }
+}
+
+function normalize(item, manifest) {
+  const src = manifest || item;
+  const cases = src.cases || item.cases || {};
+  return {
+    version: item.version,
+    run_id: src.run_id || item.run_id,
+    created_at: src.created_at || item.created_at,
+    cycle: src.cycle == null ? item.cycle : src.cycle,
+    perf_index: num(src.perf_index != null ? src.perf_index : item.perf_index),
+    cumulative: num(src.cumulative != null ? src.cumulative : item.cumulative),
+    candidate_sha: src.candidate_sha || item.candidate_sha || '',
+    proposal_id: src.proposal_id || item.proposal_id || '',
+    accuracy: src.accuracy || '',
+    cv_max: num(src.cv_max),
+    cases,
+    missing: Boolean(src._missing),
+  };
+}
+
+function useSeed() {
+  // An empty array is truthy in JS, and collect_seed() deliberately emits
+  // {"versions": []} when index.json is unreadable. Falling through on
+  // truthiness would render an empty board; fall back on length instead.
+  const indexed = (SEED.index && SEED.index.versions) || [];
+  const listed = indexed.length ? indexed : Object.keys(SEED.manifests).map((v) => ({version: v}));
+  S.mode = 'seed';
+  S.index = SEED.index;
+  S.manifests = SEED.manifests;
+  S.versions = listed
+    .map((item) => normalize(item, SEED.manifests[item.version]))
+    .sort((a, b) => a.version.localeCompare(b.version));
+  S.loadedAt = Date.now();
+  S.selected = S.versions.length ? S.versions[S.versions.length - 1].version : null;
+  render();
+  setStatus();
+}
+
+/* ---------------------------------------------------------------- status */
+function setStatus(message) {
+  const dot = $('dot');
+  const label = $('source');
+  const stampEl = $('loaded');
+  if (S.mode === 'live') {
+    dot.className = 'dot live';
+    label.textContent = 'live · 直接读目录';
+  } else if (S.errors.length) {
+    dot.className = 'dot err';
+    label.textContent = 'seed · 目录不可读';
+  } else {
+    dot.className = 'dot seed';
+    label.textContent = 'seed · 内嵌快照';
+  }
+  stampEl.textContent = S.loadedAt ? new Date(S.loadedAt).toLocaleTimeString('zh-CN', {hour12: false}) : '—';
+  const banner = $('banner');
+  if (S.mode === 'live') {
+    banner.style.display = S.errors.length ? 'flex' : 'none';
+    banner.className = 'banner';
+    banner.innerHTML = S.errors.length
+      ? `部分版本产物缺失：<code>${esc(S.errors.slice(0, 3).join(' · '))}</code>`
+      : '';
+  } else {
+    banner.style.display = 'flex';
+    banner.className = 'banner';
+    banner.innerHTML = location.protocol === 'file:'
+      ? `当前是 <code>file://</code>，浏览器禁止读本地目录，显示的是构建时内嵌的快照。
+         想看实时目录：<code>python -m http.server -d benchmarks/results 8787</code>，
+         再开 <code>http://localhost:8787/dashboard/live.html</code>。`
+      : `目录读不到，已回退到内嵌快照。`;
+  }
+  if (message) {
+    banner.style.display = 'flex';
+    banner.className = 'banner err';
+    banner.textContent = message;
+  }
+}
+
+/* ---------------------------------------------------------------- render */
+/* Contract: every panel below is a pure function of S.selected and the A/B
+   selects.  Anything that changes one of them calls render(); never refresh a
+   hand-picked subset of panels, because the one you forget is the bug. */
+function render() {
+  renderKpis();
+  renderCurve();
+  renderBars();
+  renderTable();
+  renderCompareOptions();
+  renderCompare();
+  inspectArtifacts();
+}
+
+function renderKpis() {
+  const vs = S.versions;
+  const last = vs[vs.length - 1];
+  const prev = vs[vs.length - 2];
+  if (!last) {
+    $('kpis').innerHTML = '<div class="panel empty">目录里还没有版本产物。</div>';
+    return;
+  }
+  const deltaCum = prev && prev.cumulative && last.cumulative ? last.cumulative / prev.cumulative : null;
+  const cells = [
+    {label: '版本数', value: String(vs.length), hint: `${vs[0].version} → ${last.version}`},
+    {label: '累计加速', value: `×${fmt(last.cumulative, 3)}`, hint: 'accepted 几何链乘'},
+    {label: `最新 ${last.version}`, value: `×${fmt(last.perf_index, 4)}`, hint: 'perf_index · 当轮 ABBA'},
+    {label: '本版增益', value: deltaCum ? `×${fmt(deltaCum, 4)}` : '—', hint: prev ? `vs ${prev.version}` : '首个版本'},
+    {label: '最近合入', value: stamp(last.created_at).slice(5), hint: last.run_id || ''},
+    {label: '产物目录', value: S.mode === 'live' ? '已连通' : '内嵌', hint: S.dir},
+  ];
+  $('kpis').innerHTML = cells.map((c) => `
+    <div class="k"><span>${esc(c.label)}</span><b>${esc(c.value)}</b><i>${esc(c.hint)}</i></div>
+  `).join('');
+}
+
+function svgCurve(points, {width = 880, height = 260, title = '', ylabel = '', step = false, zero = false} = {}) {
+  const padL = 58, padR = 18, padT = 26, padB = 34;
+  const w = width - padL - padR, h = height - padT - padB;
+  const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+  if (!points.length) return '<div class="empty">没有数据</div>';
+  let x0 = Math.min(...xs), x1 = Math.max(...xs);
+  if (x0 === x1) { x0 -= 0.5; x1 += 0.5; }
+  let y0 = zero ? 0 : Math.min(...ys), y1 = Math.max(...ys);
+  const span = (y1 - y0) || Math.max(Math.abs(y1) * 0.1, 0.1);
+  if (!zero) { y0 -= span * 0.12; y1 += span * 0.12; }
+  const sx = (x) => padL + (x - x0) / (x1 - x0) * w;
+  const sy = (y) => padT + h - (y - y0) / (y1 - y0) * h;
+
+  let g = '';
+  for (let i = 0; i <= 4; i += 1) {
+    const value = y0 + (y1 - y0) * i / 4;
+    const y = sy(value);
+    g += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${padL + w}" y2="${y.toFixed(1)}" stroke="#233040"/>`;
+    g += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end">${value.toFixed(2)}</text>`;
+  }
+  const everyX = Math.max(1, Math.ceil(points.length / 12));
+  points.forEach((p, i) => {
+    if (i % everyX) return;
+    g += `<text x="${sx(p.x).toFixed(1)}" y="${padT + h + 16}" text-anchor="middle">${esc(p.label)}</text>`;
+  });
+
+  let d = '';
+  points.forEach((p, i) => {
+    if (i === 0) d += `M${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`;
+    else if (step) d += `L${sx(p.x).toFixed(1)},${sy(points[i - 1].y).toFixed(1)}L${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`;
+    else d += `L${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`;
+  });
+  g += `<path d="${d}" fill="none" stroke="#38bdf8" stroke-width="2"/>`;
+  points.forEach((p) => {
+    g += `<circle cx="${sx(p.x).toFixed(1)}" cy="${sy(p.y).toFixed(1)}" r="4" fill="#0b1016" stroke="#38bdf8" stroke-width="2"><title>${esc(p.tip || p.label)}</title></circle>`;
+  });
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" role="img">
+    ${title ? `<text x="${padL}" y="16" fill="#c8d6e5" style="font-size:12px;font-weight:600">${esc(title)}</text>` : ''}
+    ${ylabel ? `<text transform="translate(14,${padT + h / 2}) rotate(-90)" text-anchor="middle">${esc(ylabel)}</text>` : ''}
+    ${g}</svg>`;
+}
+
+function renderCurve() {
+  const vs = S.versions;
+  if (!vs.length) { $('curve').innerHTML = ''; return; }
+  const cum = vs.map((v, i) => ({
+    x: i + 1, y: v.cumulative == null ? 1 : v.cumulative, label: v.version,
+    tip: `${v.version} 累计 ×${fmt(v.cumulative, 4)}`,
+  }));
+  const perf = vs.map((v, i) => ({
+    x: i + 1, y: num(v.perf_index), label: v.version,
+    tip: `${v.version} perf_index ${fmt(v.perf_index, 4)}`,
+  })).filter((p) => p.y != null);
+  $('curve').innerHTML = `
+    <div class="panel">${svgCurve(cum, {title: '累计加速（几何链乘）', ylabel: '×', step: true, height: 250})}</div>
+    <div class="panel">${svgCurve(perf, {title: '每个版本的 perf_index（当轮同基线）', ylabel: 'perf_index', height: 250})}</div>`;
+}
+
+function caseScale(versions) {
+  /* Each case gets its own full-scale so a 2% B1 move is as visible as a 12% B8 move.
+     Use the 75th percentile, not the max: a first-version outlier must not flatten the column. */
+  const scales = {};
+  CASES.forEach((c) => {
+    const devs = versions
+      .map((v) => num(((v.cases || {})[c.key] || {}).ratio))
+      .filter((r) => r != null)
+      .map((r) => Math.abs(r - 1))
+      .sort((a, b) => a - b);
+    const p75 = devs.length ? devs[Math.min(devs.length - 1, Math.floor(devs.length * 0.75))] : 0;
+    scales[c.key] = Math.min(Math.max(p75 * 1.3, 0.02), 0.15);
+  });
+  return scales;
+}
+
+function renderBars() {
+  const all = S.versions.slice().reverse();
+  const vs = all.slice(0, 40);
+  if (!vs.length) { $('bars').innerHTML = ''; return; }
+  const SCALE = caseScale(S.versions);
+  const rows = vs.map((v) => {
+    const cells = CASES.map((c) => {
+      const block = (v.cases || {})[c.key] || {};
+      const ratio = num(block.ratio);
+      const cand = num(block.candidate);
+      const widthPct = ratio == null ? 0 : Math.max(Math.min(Math.abs(ratio - 1) / SCALE[c.key], 1) * 50, 1.5);
+      const color = ratio == null ? '#334155' : ratio >= 1 ? 'var(--green)' : 'var(--red)';
+      const left = ratio == null ? 50 : ratio >= 1 ? 50 : 50 - widthPct;
+      return `<td class="num" title="${esc(c.label)} ${fmt(block.baseline, c.digits)} → ${fmt(cand, c.digits)} ${c.unit}">
+        <div style="position:relative;height:9px;background:#0d1620;border-radius:4px;overflow:hidden">
+          <div style="position:absolute;left:50%;top:0;bottom:0;width:1px;background:#2a3a4b"></div>
+          <div style="position:absolute;left:${left}%;width:${widthPct}%;top:0;bottom:0;background:${color};opacity:.85"></div>
+        </div>
+        <span class="mono" style="font-size:11px">${fmt(cand, c.digits)} <span class="${cls(ratio)}">${badge(ratio)}</span></span>
+      </td>`;
+    }).join('');
+    return `<tr data-v="${esc(v.version)}"><td class="tag">${esc(v.version)}</td>
+      <td class="mono muted">${esc(stamp(v.created_at).slice(5))}</td>${cells}
+      <td class="num">${v.perf_index == null ? '—' : `<b class="${cls(v.perf_index)}">${fmt(v.perf_index, 4)}</b>`}</td>
+      <td class="num muted">${fmt(v.cumulative, 3)}</td></tr>`;
+  }).join('');
+  $('bars').innerHTML = `
+    <div class="panel">
+      <div class="scroll" style="border:0;max-height:420px">
+        <table><thead><tr><th>版本</th><th>时间</th>
+        ${CASES.map((c) => `<th class="num">${esc(c.label)}<span class="muted"> (${c.unit}, ${c.better === 'low' ? '越低越好' : '越高越好'}; 满格 ±${(SCALE[c.key] * 100).toFixed(1)}%)</span></th>`).join('')}
+        <th class="num">perf_index</th><th class="num">累计</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+      </div>
+      <p class="note">条形从 1.00 出发：向右是变快，向左是变慢。每列独立刻度（见表头的「满格」值），
+        所以同一列内可比、跨列不可比。ratio 已按方向归一（>1 一律更快，prefill 亦然）。
+        悬停看 baseline→candidate 绝对值；最小 1.5% 保证噪声级变化也看得见，
+        超过满格的早期大改动会被截断（准确倍数看 badge）。</p>
+    </div>`;
+}
+
+function renderTable() {
+  const vs = S.versions.slice().reverse();
+  if (!vs.length) { $('versions').innerHTML = ''; return; }
+  const rows = vs.map((v) => {
+    const sel = v.version === S.selected ? ' sel' : '';
+    return `<tr class="${sel}" data-v="${esc(v.version)}">
+      <td class="tag">${esc(v.version)}</td>
+      <td class="mono">${esc(v.run_id || '')}</td>
+      <td class="mono muted">${esc(stamp(v.created_at))}</td>
+      <td class="num muted">${v.cycle == null ? '—' : '#' + v.cycle}</td>
+      <td class="mono">${esc((v.candidate_sha || '').slice(0, 8) || '—')}</td>
+      <td class="num ${cls(v.perf_index)}">${v.perf_index == null ? '—' : fmt(v.perf_index, 4)}</td>
+      <td class="num">${fmt(v.cumulative, 3)}</td>
+      <td class="num muted">${v.cv_max == null ? '—' : fmt(v.cv_max, 2) + '%'}</td>
+      <td class="num muted">${esc(v.accuracy || '—')}</td>
+      <td class="muted" style="max-width:280px;overflow:hidden;text-overflow:ellipsis">${esc(v.proposal_id || '')}</td>
+    </tr>`;
+  }).join('');
+  $('versions').innerHTML = `
+    <div class="scroll"><table><thead><tr>
+      <th>版本</th><th>run_id</th><th>时间</th><th class="num">cycle</th><th>commit</th>
+      <th class="num">perf_index</th><th class="num">累计</th><th class="num">CV</th><th class="num">精度</th><th>提案</th>
+    </tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note">点一行选中它，下面的对比面板与产物清单会跟着变。</p>`;
+  document.querySelectorAll('#versions tbody tr').forEach((tr) => {
+    tr.addEventListener('click', () => {
+      S.selected = tr.dataset.v;
+      /* The note above promises both panels follow the click, so 对比 (B, the
+         version being inspected) becomes the clicked row and 基准 (A, its
+         reference) the version just before it; the oldest row has no
+         predecessor, so it compares against the next one. */
+      const idx = S.versions.findIndex((v) => v.version === S.selected);
+      if (idx > 0) $('selA').value = S.versions[idx - 1].version;
+      else if (idx === 0) $('selA').value = S.versions[Math.min(1, S.versions.length - 1)].version;
+      $('selB').value = S.selected;
+      render();
+    });
+  });
+}
+
+function renderCompareOptions() {
+  const opts = S.versions.map((v) => `<option value="${esc(v.version)}">${esc(v.version)} · ${esc(v.proposal_id || v.run_id || '')}</option>`).join('');
+  const a = $('selA'), b = $('selB');
+  /* Preserve the pair the user (or a row click) chose; only seed it the first
+     time and re-seed a value that no longer exists.  Unconditionally rewriting
+     them here is what used to snap A/B back to "previous vs latest" on every
+     render, including on each poll. */
+  const keepA = getVersion(a.value) ? a.value : null;
+  const keepB = getVersion(b.value) ? b.value : null;
+  a.innerHTML = opts; b.innerHTML = opts;
+  const vs = S.versions;
+  if (vs.length) {
+    a.value = keepA || (vs.length >= 2 ? vs[vs.length - 2].version : vs[0].version);
+    b.value = keepB || vs[vs.length - 1].version;
+  }
+}
+
+function getVersion(name) { return S.versions.find((v) => v.version === name) || null; }
+
+function renderCompare() {
+  const A = getVersion($('selA').value);
+  const B = getVersion($('selB').value);
+  if (!A || !B) { $('compare').innerHTML = ''; return; }
+  const rows = CASES.map((c) => {
+    const a = (A.cases || {})[c.key] || {};
+    const b = (B.cases || {})[c.key] || {};
+    const av = num(a.candidate), bv = num(b.candidate);
+    const change = av && bv ? (c.better === 'low' ? av / bv : bv / av) : null;
+    return `<tr><td>${esc(c.label)}</td>
+      <td class="num mono">${fmt(av, c.digits)} ${c.unit}</td>
+      <td class="num mono">${fmt(bv, c.digits)} ${c.unit}</td>
+      <td class="num"><b class="${cls(change)}">${change == null ? '—' : pct(change)}</b></td>
+      <td class="num muted">${fmt(b.ratio, 3)}</td></tr>`;
+  }).join('');
+  $('compare').innerHTML = `
+    <div class="panel">
+      <table><thead><tr><th>case</th><th class="num">${esc(A.version)} 绝对</th>
+        <th class="num">${esc(B.version)} 绝对</th><th class="num">${esc(A.version)} → ${esc(B.version)}</th>
+        <th class="num">${esc(B.version)} 同轮 ratio</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="note">跨版本绝对值是两次不同门禁跑出来的，噪声约 ±2%（详见 A/A 基线）；
+        同轮 ratio（最后一列，>1 即更快）才是当轮可信增益。</p>
+    </div>`;
+}
+
+/* ---------------------------------------------------------------- artifacts */
+async function inspectArtifacts() {
+  const version = S.selected;
+  const box = $('artifacts');
+  if (!version) { box.innerHTML = '<div class="empty">先选一个版本</div>'; return; }
+  const manifest = S.manifests[version] || {};
+  const files = manifest.files || ['manifest.json', 'ledger.jsonl', 'metrics.csv', 'trend.json', 'dashboard.html', 'README.md'];
+  box.innerHTML = '<div class="empty">读取中…</div>';
+  if (S.mode !== 'live') {
+    box.innerHTML = `<div class="empty">${esc(version)} 的产物清单需要实时目录（当前是内嵌快照）。
+      用 <code>python -m http.server</code> 打开即可逐文件校验。</div>`;
+    return;
+  }
+  const cards = await mapLimit(files, 6, async (name) => {
+    const url = S.dir + version + '/' + name;
+    try {
+      const res = await fetch(url, {method: 'HEAD', cache: 'no-store'});
+      const size = Number(res.headers.get('content-length'));
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const kb = size ? size / 1024 : 0;
+      const human = !kb ? 'empty' : kb < 10 ? kb.toFixed(1) + ' KB' : Math.round(kb) + ' KB';
+      return `<a class="file ok" href="${esc(url)}" target="_blank"><span>${esc(name)}</span><b>${human}</b></a>`;
+    } catch (err) {
+      return `<div class="file miss"><span>${esc(name)}</span><b>missing</b></div>`;
+    }
+  });
+  box.innerHTML = `<div class="files">${cards.join('')}</div>
+    <p class="note">这些就是 ${esc(version)} 目录里实际存在的 artifact，点文件名直接打开原件。</p>`;
+}
+
+/* ---------------------------------------------------------------- wiring */
+$('reload').addEventListener('click', () => load($('dir').value.trim() || '../versions/', {}));
+$('dir').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('reload').click(); });
+$('inspect').addEventListener('click', inspectArtifacts);
+$('selA').addEventListener('change', renderCompare);
+$('selB').addEventListener('change', renderCompare);
+$('mode-toggle').addEventListener('click', () => {
+  if (S.mode === 'live') { useSeed(); } else { load($('dir').value.trim() || '../versions/', {}); }
+});
+
+(async function boot() {
+  if (location.protocol === 'file:') {
+    /* Browsers refuse fetch() on local files; go straight to the embedded seed. */
+    useSeed();
+    S.errors = [];
+    setStatus();
+    return;
+  }
+  useSeed();
+  await load('../versions/', {announce: true});
+  setInterval(async () => {
+    try {
+      const res = await fetch('../versions/index.json', {cache: 'no-store'});
+      if (!res.ok) return;
+      const index = await res.json();
+      const before = JSON.stringify((S.index && S.index.versions || []).map((v) => v.version));
+      const after = JSON.stringify((index.versions || []).map((v) => v.version));
+      if (before !== after) await load('../versions/', {announce: true});
+      else if (S.mode === 'live') $('loaded').textContent = new Date().toLocaleTimeString('zh-CN', {hour12: false});
+    } catch (err) { /* keep the last good view */ }
+  }, REFRESH_MS);
+})();
+</script>
+</body>
+</html>

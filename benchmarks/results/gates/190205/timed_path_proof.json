@@ -1,0 +1,67 @@
+{
+ "schema_version": 1,
+ "cycle": "190205",
+ "timed_path_untouched": true,
+ "timed_tuple": [
+  "benchmarks/bench_gate.py",
+  "mini_vllm/engine/llm_engine.py",
+  "mini_vllm/engine/async_engine.py",
+  "mini_vllm/layers/",
+  "mini_vllm/models/"
+ ],
+ "timed_tuple_source": "docs/CYCLE_RUNBOOK.md 记的 tuple（benchmarks/bench_gate.py + 两个 engine 文件 + layers/ + models/）",
+ "changed_paths": [
+  "scripts/cycle_guard.py",
+  "tests/test_cycle_guard_start_exit.py",
+  "tests/test_cycle_guard_ttl_receipt.py"
+ ],
+ "changed_paths_vs_timed_tuple": [],
+ "authored_plus_regenerated": [
+  "benchmarks/ledger/190205.json",
+  "benchmarks/results/GATE_REGISTRY.md",
+  "benchmarks/results/PERF_TREND.md",
+  "benchmarks/results/dashboard/dashboard.json",
+  "benchmarks/results/dashboard/index.html",
+  "benchmarks/results/dashboard/ledger-index.json",
+  "benchmarks/results/dashboard/live-cycles-data.js",
+  "benchmarks/results/dashboard/live.html",
+  "benchmarks/results/figs/perf_trend.svg",
+  "benchmarks/results/gate_registry.json",
+  "benchmarks/results/gates/190205/no_gate.json",
+  "benchmarks/results/gates/190205/proposals.json",
+  "benchmarks/results/gates/190205/proposals_decision.json",
+  "benchmarks/results/gates/190205/pytest.json",
+  "benchmarks/results/gates/190205/timed_path_proof.json",
+  "docs/CYCLE_RUNBOOK.md",
+  "scripts/cycle_guard.py",
+  "tests/test_cycle_guard_start_exit.py",
+  "tests/test_cycle_guard_ttl_receipt.py"
+ ],
+ "authored_plus_regenerated_vs_timed_tuple": [],
+ "bench_gate_sha256": "662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523",
+ "bench_gate_sha_frozen": true,
+ "guard_check": {
+  "method": "对 authored ∪ regenerated 的每个路径做前缀匹配：路径 == tuple 项 或 以 `mini_vllm/layers/`、`mini_vllm/models/` 这类目录项开头即算命中",
+  "hits": [],
+  "numstat_files": [
+   "scripts/cycle_guard.py",
+   "tests/test_cycle_guard_start_exit.py",
+   "tests/test_cycle_guard_ttl_receipt.py"
+  ],
+  "note": "本轮改的是 `scripts/cycle_guard.py`（守卫脚本，不在计时 tuple 里）、既有测试 `tests/test_cycle_guard_start_exit.py`（一行 fake 的签名）与新增的 `tests/test_cycle_guard_ttl_receipt.py`；publish 会重写 10 个 benchmarks/ 下的投影文件，同样一个都不在 tuple 内，所以 `timed_path_untouched` 如实写 true，本轮不起门禁。"
+ },
+ "numstat": [
+  "3\t3\tscripts/cycle_guard.py",
+  "6\t3\ttests/test_cycle_guard_start_exit.py",
+  "99\t0\ttests/test_cycle_guard_ttl_receipt.py"
+ ],
+ "files_changed": 3,
+ "insertions": 108,
+ "deletions": 6,
+ "b1": "0a9d672b7dee91b4a4736631ac2ffbd06b024a99",
+ "b1_clock": "19:09:26",
+ "gate_would_be_blind": {
+  "why": "本轮根本没有改计时路径上的任何字节，门禁重跑只会复述「未改动计时路径」，既不能证实也不能证伪「receipt 回显的是 acquire() 真正用的 TTL」。判别力靠的是三路探针：非默认 TTL 45 时旧收据写 30（RED 2 failed，其中 `assert 30 == 45`）、命令行 `--ttl-min 90` 同一条（`assert 30 == 90`），以及默认路径的对照仍为 30——不是门禁。",
+  "source": "scripts/run_gate.py:117（--min-perf-index 默认 1.03）与 RELEASE_STANDARD.md 的二分：没有构建性能变量就不起门禁"
+ }
+}
