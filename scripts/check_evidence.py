@@ -10155,25 +10155,29 @@ def check_docs_commands(rep, paths, dcmd_counts=None):
 
 A103_DOC = 'docs/RELEASE_STANDARD.md'
 A103_WRITER = 'scripts/run_gate.py'
-A103_ROW = re.compile(r'(?m)^\|\s*(.*?)\s*\|\s*(?:\*\*)?[≥≤]\s*([\d.]+)')
-#: threshold key -> (kind, code name); kind 'floor' reads run_gate.CASE_FLOORS,
-#: 'default' reads the argparse default of that flag.
+A103_ROW = re.compile(r'(?m)^\|\s*(.*?)\s*\|\s*(?:\*\*)?([≥≤])\s*([\d.]+)')
+#: threshold key -> (kind, code name, direction); kind 'floor' reads
+#: run_gate.CASE_FLOORS, 'default' reads the argparse default of that flag, and
+#: `direction` is the comparison the gate itself applies.  The direction cannot
+#: be inferred from the flag name -- ``--min-perf-index`` bounds a ratio from
+#: below while ``--max-cv`` bounds a ratio from above -- so it is stated here
+#: beside the kind that is already stated.
 A103_KEYS = (
-    ('perf_index', 'default', 'min-perf-index'),
-    ('T_b1', 'floor', 'decode_b1'),
-    ('T_b8', 'floor', 'decode_b8'),
-    ('P_512', 'floor', 'prefill_512'),
-    ('CV', 'default', 'max-cv'),
+    ('perf_index', 'default', 'min-perf-index', '≥'),
+    ('T_b1', 'floor', 'decode_b1', '≥'),
+    ('T_b8', 'floor', 'decode_b8', '≥'),
+    ('P_512', 'floor', 'prefill_512', '≥'),
+    ('CV', 'default', 'max-cv', '≤'),
 )
 
 
 def _a103_doc_rows(text):
-    """Map threshold key -> the single number the release standard states."""
+    """Map threshold key -> the single (number, direction) the standard states."""
     states = {}
-    for label, number in A103_ROW.findall(text):
-        for key, _kind, _name in A103_KEYS:
+    for label, direction, number in A103_ROW.findall(text):
+        for key, _kind, _name, _direction in A103_KEYS:
             if key in label:
-                states.setdefault(key, []).append(float(number))
+                states.setdefault(key, []).append((float(number), direction))
                 break
     return {k: v[0] for k, v in states.items() if len(v) == 1}
 
@@ -10188,7 +10192,7 @@ def _a103_code_values(source):
             floors = ast.literal_eval(m.group(1))
         except (ValueError, SyntaxError):
             floors = {}
-    for key, kind, name in A103_KEYS:
+    for key, kind, name, _direction in A103_KEYS:
         if kind == 'floor':
             if isinstance(floors, dict) and isinstance(floors.get(name), (int, float)):
                 values[key] = float(floors[name])
@@ -10211,7 +10215,9 @@ def check_release_thresholds(rep, paths, relth_counts=None):
     doc, leaves the document that reviewers cite stating a bar the code does not
     apply (or vice versa).  This arm reads the table's rows, reads the gate's
     ``CASE_FLOORS`` literal and its ``add_argument`` defaults, and requires the
-    two to agree on every threshold the table states.
+    two to agree on every threshold the table states -- on the number *and* on
+    the direction, because ``CV <= 0.08`` and ``CV >= 0.08`` state the same
+    magnitude and opposite bars.
     """
     relth_counts = relth_counts if relth_counts is not None else []
     relth_counts[:] = [0, 0, 0]
@@ -10232,7 +10238,7 @@ def check_release_thresholds(rep, paths, relth_counts=None):
         return
     states = _a103_doc_rows(text)
     code = _a103_code_values(source)
-    for key, _kind, name in A103_KEYS:
+    for key, _kind, name, direction in A103_KEYS:
         relth_counts[0] += 1
         stated = states.get(key)
         enforced = code.get(key)
@@ -10245,11 +10251,20 @@ def check_release_thresholds(rep, paths, relth_counts=None):
                 f'of either', doc if stated is None else writer)
             continue
         relth_counts[1] += 1
-        if abs(stated - enforced) <= 1e-9:
+        stated_value, stated_direction = stated
+        if stated_direction != direction:
+            relth_counts[2] += 1
+            add(rep, 'docs', 'WARN', 'A103-release-threshold-drift',
+                f'{A103_DOC} states {key} {stated_direction} {stated_value:g}, but {A103_WRITER} '
+                f'enforces {direction} {enforced:g} ({name}); the direction is what a reader takes from '
+                f'the table, and a release that satisfies this row would violate the gate it documents '
+                f'(or the reverse), no matter which of the two numbers is the stale one', doc)
+            continue
+        if abs(stated_value - enforced) <= 1e-9:
             continue
         relth_counts[2] += 1
         add(rep, 'docs', 'WARN', 'A103-release-threshold-drift',
-            f'{A103_DOC} states {key} = {stated:g}, but {A103_WRITER} enforces {enforced:g} '
+            f'{A103_DOC} states {key} = {stated_value:g}, but {A103_WRITER} enforces {enforced:g} '
             f'({name}); the document that defines what a release requires and the code that decides it '
             f'disagree, so one of them is wrong and neither re-reads the other', doc)
 
