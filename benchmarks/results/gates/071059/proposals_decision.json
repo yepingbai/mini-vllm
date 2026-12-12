@@ -1,0 +1,123 @@
+{
+ "run_id": "071059",
+ "cycle": "071059",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-071059-agent1",
+ "base_sha": "fe5b0421715833b735af32dacfca82e12373aaba",
+ "decided_at": "2026-12-12T07:33:16+0800",
+ "decision_precedes_b1": true,
+ "decision_conditions_quote_implementation": true,
+ "code_existed_at_decision_time": "unknown -- the conditions name the intended helper, the exact 400 message shape and the two call sites, so the record was written with the plan in hand, but no artifact dates the code bytes",
+ "approved": {
+  "id": "071059-lane5-stop-token-id-vocab-bound",
+  "lane": "lane5",
+  "one_variable": "`stop_token_ids` 的每一项必须落在采样器能抽到的区间 `[0, vocab_size)` 内，否则在调用引擎之前回 400：该字段是与采样 id **比较**的，采样器只在词表内取 token，所以越界 id 永远不会命中——请求跑满 max_tokens、回 `finish_reason=\"length\"`，客户端以为停止条件生效了。prompt 路径与 `/v1/detokenize` 早就用同一个 `_model_vocab_size` 回 `400 invalid_request_error`，`stop` 是最后一个不一致的 token-id 字段。词汇检查排在 `_build_sampling_params` **之后**：超长列表是形状错误（cap 已有既有承诺），词汇界只对通过 cap 之后剩下的 id 负责。没有构建任何性能变量。",
+  "reason": "lane5 is the only proposal whose defeat is silent on the client side and measurable today: a stop_token_ids entry the sampler can never draw is accepted with 200 and the request runs to max_tokens with finish_reason=length, so the client's stop condition never fires and nothing tells them. It is the last token-id field on the HTTP surface not held to the vocabulary bound that /v1/completions' prompt path (:465-471) and /v1/detokenize (:429-443) already enforce, the fix is confined to mini_vllm/server/api_server.py (not on the timed path), and the RED/GREEN is a TestClient request, no engine step, no gate.",
+  "approval_conditions": [
+   "Only mini_vllm/server/api_server.py may change in the timed-path sense; no timed_path_files entry may differ from base..B1 (mini_vllm/layers/, models/, engine/llm_engine.py, engine/async_engine.py, benchmarks/bench_gate.py).",
+   "The vocabulary bound must be the same one the prompt path and /v1/detokenize use (_model_vocab_size), not a second definition of 'vocabulary'.",
+   "An unknown vocabulary size must NOT turn a stop-id request into a new 500: unlike a prompt id, an unvalidated stop id cannot kill the step loop, so the check is skipped when the bound is unavailable and that choice is documented.",
+   "The 400 message must name the offending id and the bound in the house shape: 'stop token id <id> is outside the model vocabulary [0, <n>)'.",
+   "Both /v1/completions and /v1/chat/completions must reject the same id the same way, before any engine call.",
+   "Valid ids (including the empty/None list) must be byte-identical in behaviour: no 200 request may change its sampling params.",
+   "The RED test must fail on base with today's actual answer (200, finish_reason='length') and pass after, through the real AsyncLLMEngine + TestClient fixture, not a mock.",
+   "No public schema/model change: stop_token_ids stays list[int] | None in the request models.",
+   "The full pytest suite must run on a clean B1 tree without --timeout and with env -u MINI_VLLM_PREFILL_THREADS, and its exit code must be recorded inside the log.",
+   "No gate may be run and no perf claim may be made; the ledger row is kind=no_gate, decision=rejected, perf_index=1.0.",
+   "main stays at 882232ae84d92749c9360b637e74bab96829bd32; the branch is bench-dev-improved-071059-agent1 and prerelease is not force-pushed."
+  ]
+ },
+ "filed_clocks": {
+  "lane1": "07:14:43",
+  "lane2": "07:16:12",
+  "lane3": "07:14:37",
+  "lane4": "07:15:11",
+  "lane5": "07:31:41",
+  "lane6": "07:14:20",
+  "lane7": "07:15:30",
+  "lane8": "07:15:14"
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1_clock": "08:00:22",
+ "verdicts": [
+  {
+   "id": "071059-lane1-preempt-queue-residency-guard",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "Real defect and a verified 6-line guard (both new assertions fail today, 18 existing scheduler tests stay green), but the state is only reachable by a direct public call on a queued/resident Sequence; no internal caller duplicates (both call sites pop first). It is a public-API contract decision (guard now, or pin the permissive contract) and deserves its own round rather than being decided inside a fix."
+  },
+  {
+   "id": "071059-lane2-kv-coverage-test-certification",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "Correct finding (tests/test_attention_kv.py:35-38 demands the 130-row shape over 4 blocks and its reference is built from the same truncating gather), and the tests-only slice is mergeable, but its value is a pin plus a fixture repair; the guard that would close the hole is in mini_vllm/layers/attention.py and needs a gate slot."
+  },
+  {
+   "id": "071059-lane3-divide-o-guard",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "The -O hole is real and measured (divide(1024,3) -> 341 under -O), but the only green form is a 1-line raise in the timed-path file, so this round can at best land a strict xfail; also falsifies the carried row-count claim, which is useful and should be recorded rather than actioned."
+  },
+  {
+   "id": "071059-lane4-kvcache-zero-sentinel-doc",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "Doc-contract mismatch is real (0 and -1 take the same auto-size branch) and the queue's '64' is a min_blocks floor, not a default; but the change is a comment plus a test that parses that comment, and the code is right. Worth a docs round, not the cycle's single variable."
+  },
+  {
+   "id": "071059-lane6-run-gate-summary-auditable",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "Best-corrected proposal of the round (per-round values are already printed and stored; what is discarded is the median decide() compared, and the round count), stdout-only, no bytes change. It is the gate's own auditability and should be its own round, not a rider."
+  },
+  {
+   "id": "071059-lane7-prelease-legacy-approval-prefix",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "The three-implementations-one-rule finding is real and the count is now exact (one legacy-only row, 151003), but the fix flips a deliberately pinned expectation in tests/test_prelease_proposal_binding.py:79-82; changing a pinned contract needs an explicit decision, not a side effect of this cycle."
+  },
+  {
+   "id": "071059-lane8-refresh-dashboard-atomic",
+   "verdict": "deferred",
+   "honest_empty": false,
+   "reason": "Same archive-integrity class as the last two accepted rounds and measured (a failed publish leaves the frozen board rewritten), but the fix moves the helper to a new module (three files plus a new test) and the third consecutive write-safety round is better spent after the refresh loop's non-idempotent badge delta is understood."
+  }
+ ],
+ "verdict_field_note": "计数取 `verdict`（TL 的裁决）。本轮 `rejected[]` 只列 7 条非批准车道，全部是 DEFER：没有一条是「提案为空」，每条都指出了一个真实缺口，只是本轮不该占位。",
+ "queue_carried": [
+  "lane6 run_gate summary: median discarded at decide() :446, print it",
+  "lane8 refresh-dashboard atomic publish (scripts/atomic_io.py move)",
+  "lane1 Scheduler.preempt residency guard or an explicit permissive-contract pin",
+  "lane7 prelease approval binding vs the two other readers (needs the pinned test decision)",
+  "lane4 kvcache zero-sentinel doc contract (comment + runbook :7888/:14955)",
+  "lane3 divide() -O guard (needs gate slot for the raise)",
+  "lane2 KV coverage guard in attention.py (needs gate slot)",
+  "lane5 sampler vocabulary hole (Phase B needs gate slot; live mass 5.9e-05/token measured)",
+  "bench_gate.py:351-356 MINI_VLLM_PREFILL_THREADS (needs gate slot)"
+ ],
+ "census": {
+  "proposals_filed": 8,
+  "proposals_not_filed": 0,
+  "proposals_late_filed": 0,
+  "approved": 1,
+  "deferred": 7,
+  "rejected": 0,
+  "honest_empty": 0,
+  "honest_empty_schema": "all eight proposal files carry honest_empty: false this cycle",
+  "source_lines_changed": {
+   "added": 42,
+   "removed": 0
+  },
+  "files_changed": 1,
+  "tests_added": 9,
+  "tests_passing": 9,
+  "adjacent_regression_tests_passing": 46,
+  "adjacent_regression_seconds": 2.15,
+  "timed_path_files_touched": 0,
+  "golden_or_threshold_touched": 0,
+  "cost_measured": false,
+  "token_id_fields_reviewed": 3,
+  "token_id_fields_held_to_the_bound": 3
+ }
+}

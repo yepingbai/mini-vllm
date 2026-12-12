@@ -31458,3 +31458,249 @@ A37，登记表 A44/A45）——它们是「产物还没重生成」的读数，
    **只报不修**；它与队列里「读侧 `proposal_id` 祖父条款（4 条历史例外）」是同一条线，本轮没有动它。
 2. **文档测试那条不写死秒数。** §7.339.D2 记的是 `4724 = 4710 + 14`（4710 是 052914 的基线），而不是某次运行的
    耗时；秒数每轮都在抖（本轮 append 前后分别 `0.57 s` / `0.59 s`），写进不变量会在下一轮变成假话。
+
+## §7.340 cycle 071059（2026-12-12 07:10:59，agent1）
+
+### A. 一句话
+
+`stop_token_ids` 是 HTTP 面上最后一个没有被词汇表界住的 token-id 字段：一个采样器永远抽不到的 id
+（负数、或 ≥ `vocab_size`）以前被静默接受，请求跑满 `max_tokens` 后回 `finish_reason="length"`，
+客户端以为自己的停止条件生效了，其实一次都没触发；`/v1/completions` 与 `/v1/chat/completions`
+现在在调用引擎之前用**同一个** `_model_vocab_size` 回 400。裁决 `rejected` / `no_gate`：
+**本轮没有开任何性能车道，没有跑门禁**，`perf_index 1.0` 是占位。
+
+### B. 裁决（8 条落盘，批准恰好 1 条）
+
+八条提案全部落盘（`dsh_output/071059/lane*/proposal.json`），普查 **1 批准 / 7 让位 / 0 空提案**，
+裁决文件 `dsh_output/071059/tl/decision.json`（`decided_at 2026-12-12T07:33:16+0800`）。
+
+| lane | proposal | 裁决 | 一句话理由 |
+| --- | --- | --- | --- |
+| 1 | `071059-lane1-preempt-queue-residency-guard` | 让位 | 真缺口（同一 `Sequence` 同时驻留两个 deque），但修法是改**公开方法契约**：前置 `RuntimeError` 会翻三个测试文件的既有断言，且引擎侧够不到；这是「改承诺」不是「加保护」 |
+| 2 | `071059-lane2-kv-coverage-test-certification` | 让位 | 只动 `tests/`，真缺口在 `attention.py` 的覆盖声明（timed path），需要门禁档期；单改测试等于把缺口钉成「已知正确」 |
+| 3 | `071059-lane3-divide-o-guard` | 让位 | 只动 `tests/` + 一条 `-O` 下会被剥掉的 `assert`，真正修法在 timed path 的 `raise`，需要门禁档期 |
+| 4 | `071059-lane4-kvcache-zero-sentinel-doc` | 让位 | 文档契约缺口（0 与 −1 都得到 1000 blocks），属文档轮；本轮只带一条 doc 变量，与 lane5 二选一 |
+| 5 | `071059-lane5-stop-token-id-vocab-bound` | **批准** | 唯一「失败在客户端是静默的、且今天就能测」的一条：200 + `finish_reason="length"`，改一处非 timed path 文件，RED/GREEN 是一次 TestClient 请求 |
+| 6 | `071059-lane6-run-gate-summary-auditable` | 让位 | 门禁可审计性值得独立一轮：要动 `scripts/run_gate.py` 的摘要格式，且必须与 `:727` 的自哈希轮换解释一起写 |
+| 7 | `071059-lane7-prelease-legacy-approval-prefix` | 让位 | 修法正确（恰好 1 条 legacy-only 行），但它会翻 `tests/test_prelease_proposal_binding.py:79-82` 这条**被钉住**的测试，需要「改钉住测试」的决策，且是连续第三轮写安全 |
+| 8 | `071059-lane8-refresh-dashboard-atomic` | 让位 | 范围外真缺口（`version_snapshot.py:681` 刷新时原地重写冻结的 `vNNN` 看板），但要新模块 `scripts/atomic_io.py`，连续第三轮写安全 → 让位 |
+
+排序依据是「改动面 × 可达性 × 失败是否可见」，不是「谁更像 bug」。lane5 的可达性是**每个**带
+`stop_token_ids` 的请求，失败是 200（不是 4xx/5xx），客户端没有任何信号。
+
+### C. 变量与实现
+
+**C1. 唯一变量。** 「`stop_token_ids` 的每一项都必须落在采样器能抽到的区间 `[0, vocab_size)` 内，
+否则在调用引擎之前回 400」——只此一条。没有顺手改采样器、没有改 `stop` 字符串路径、没有改公开 schema。
+
+**C2. 落点（2 个调用点、1 个函数、0 个 timed path 文件）。** 新函数
+`mini_vllm/server/api_server.py:98-134` 的 `_refuse_unreachable_stop_ids(engine, stop_token_ids)`：
+`stop_token_ids` 为空直接返回 → 取 `vocab_size = _model_vocab_size(engine)` → 用**既有**的
+`_first_invalid_token_id`（`:90`）找第一个坏 id → `HTTPException(400, detail=...)`。
+调用点两处，都排在 `_build_sampling_params` **之后**、任何 `engine.generate`/stream 之前：
+`/v1/completions` `:531`、`/v1/chat/completions` `:685`。放在 `_build_sampling_params` 之后是
+**故意**的，理由见 C8——第一版放在之前，被全量套件抓成红。
+
+**C3. 界是同一个界，不是第二个定义。** `grep -n _model_vocab_size mini_vllm/server/api_server.py`
+只有四处：定义 `:66`、prompt 路径 `:495`、本处 `:124`。prompt 路径与 `/v1/detokenize`
+早就用这个界回 `400 invalid_request_error`；本轮让 `stop` 与它们说同一句话，而不是引入一个新的
+「vocabulary」概念。
+
+**C4. 未知词汇表 → 跳过，不是新的 500（有意的 fail-open）。** `_model_vocab_size` 返回 `None` 时
+（今天只有「模型没有可读的 embedding 行数」这一种情况）本函数直接 `return`，保持今天的 200 行为。
+理由写进了 docstring：一个**没被检查的** stop id 不会杀死 step loop（它只是永远不命中），
+而 prompt id 会——所以「读不到界」在两条路径上不该有同一个后果。**这一支本轮没有测试**：
+`tiny_model` fixture 的界总是可解析，要有测试就得造一个 `_model_vocab_size -> None` 的假引擎，
+而这恰好是本轮明确不做的事（不做 mock）。这是已知的未覆盖面，不假装覆盖。
+
+**C5. 报错文案是房子的形状。** `stop token id <id> is outside the model vocabulary [0, <n>)`，
+与 prompt 路径的 `token id <id> is outside the model vocabulary [0, <n>)` 只差一个词：
+客户端不需要为两个字段读两条文案。`-1` 也走这一条（见 F4）。
+
+**C6. 公开面零变化。** `CompletionRequest.stop_token_ids` / `ChatCompletionRequest.stop_token_ids`
+仍是 `list[int] | None`，默认 `None`；没有新增字段、没有改 `_build_sampling_params` 的语义。
+合法的 id（含 `None`/`[]`）走的分支与改动前逐字节相同。
+
+**C7. 没有改什么（写清楚，免得下游误读）。** `mini_vllm/` 下只有 `server/api_server.py` 变，
+`mini_vllm/layers/`、`mini_vllm/models/`、`engine/llm_engine.py`、`engine/async_engine.py`、
+`benchmarks/bench_gate.py` 与 base **逐字节相同**（`timed_path_intersection: []`）。
+**采样器那 267 个 id 的空洞（`[151669, 151936)`）没修**：那是 timed path，要门禁档期。本轮只保证
+「客户端能立刻知道自己的 id 不可能命中」，不保证「任何 id 都能命中」。
+
+**C8. 顺序：形状错误先于取值错误（第一版搞反了，全量套件抓到的）。** `stop_token_ids` 太长时
+`SamplingParams.__post_init__`（`mini_vllm/sampling_params.py:209`）已经回
+`stop_token_ids must contain at most N ids`，而 `tests/test_api_server.py:583-603` 把这条钉住了——
+它用的那个「太长」的样例恰好是 `list(range(129))`，在 128 词表的小模型上**同时**越界。第一版把词汇检查
+放在 `_build_sampling_params` 之前，于是那条既有用例拿到的文案从「at most」变成了「outside the model
+vocabulary」，全量套件红一条。修法是把词汇检查挪到 `_build_sampling_params` 之后：**形状**（列表多长）
+先于**取值**（id 可不可达），词汇界只对「通过 cap 之后剩下的 id」负责。新增的
+`test_a_runaway_list_keeps_its_shape_error` 把这条顺序两侧都钉住：同一个超长列表要「at most」，
+把它减到合法长度后要「outside the model vocabulary」。
+
+### D. 验证（不变量 ↔ 测试）
+
+新文件 `tests/test_api_server_stop_token_id_bounds.py`（147 行，6 个测试函数 / 9 个用例，`VOCAB = 128`
+的小模型 `tiny_model` fixture + 真 `AsyncLLMEngine` + `TestClient`，无 mock）。
+
+| 不变量 | 用例 |
+| --- | --- |
+| 越界 id（`-1`、`vocab_size`、`9999`）一律 400 且文案逐字匹配 | `test_unreachable_stop_id_is_a_typed_client_error[-1/128/9999]`（参数化 3 例） |
+| chat 与 completions 对同一个坏 id 给同一个答案 | `test_chat_agrees_with_completions_on_the_same_stop_id` |
+| prompt 路径与 stop 路径命名**同一个界** | `test_the_prompt_path_and_the_stop_path_name_the_same_bound`（同一个 `9999`，一条 400 来自 prompt、一条来自 stop） |
+| 合法 id 不改变任何行为 | `test_a_valid_stop_id_does_not_change_the_answer`（只比 `choices` / `usage`，不比整包 JSON，见 F3） |
+| `None` / `[]` 仍然 200 | `test_absent_or_empty_stop_ids_still_work[None/[]]`（参数化 2 例） |
+| 超长列表仍拿**形状**错误，词汇检查不抢它 | `test_a_runaway_list_keeps_its_shape_error`（两侧：超长 → `at most`；减到合法长度 → `outside the model vocabulary`） |
+| 既有 cap 文案不变（回归护栏） | `tests/test_api_server.py::test_stop_cap_is_enforced_on_both_endpoints`（未改，本轮第一次全量红的就是它） |
+
+**D1. RED（base 源码 + 最终测试，我亲手跑）。** `dsh_output/071059/red_lane5.log`：
+`6 failed, 3 passed, 1 warning in 1.48s`、`RED_EXIT=1`。失败体是**今天真实的答案**，不是断言写歪：
+
+```
+AssertionError: {"id":"cmpl-b975...","object":"text_completion","created":1797032069,"model":"tiny",
+"choices":[{"text":"w123","index":0,"logprobs":null,"finish_reason":"length"}],
+"usage":{"prompt_tokens":3,"completion_tokens":2,"total_tokens":5}}
+E       assert 200 == 400
+```
+
+3 个通过的是「合法 id 不变」「`None`」「`[]`」——它们在 base 上本来就应该过，这正好说明这 6 红不是
+「测试写得让 base 必红」，而是「越界 id 那 6 条确实今天就是错的」。
+
+**D2. GREEN（最终源码 + 同一份测试 + 既有 `tests/test_api_server.py`）。** `dsh_output/071059/green_lane5.log`：
+`46 passed, 1 warning in 2.15s`、`GREEN_EXIT=0`（9 个新用例 + 既有 37 个）。同文件尾部保留 RED 那一段，
+红绿在同一份日志里；改序**之后**重跑的 RED 是 6 红，改序之前是 5 红（那时还没有 C8 那条用例）。
+
+**D3. 全量套件（干净 B1 树，无 `--timeout`，`env -u MINI_VLLM_PREFILL_THREADS`）。**
+`dsh_output/071059/pytest_full.log`：`4733 passed, 1 xfailed, 1 warning in 1124.99s (0:18:44)`、
+`FULL_SUITE_EXIT=0`，跑在 `3f7c2662`、`git status --porcelain` 为空。相对 base 的 `4724 passed` 多出的
+正是新测试文件的 9 条（xfail 1 条不变）。**同一棵树的第一遍是红的**（见 G 与 F2）：那 18:45 花了两遍。
+
+**D4. 文档测试（6 个读 runbook 的文件，一次调用）。** `dsh_output/071059/doc_tests.log`：
+`51 passed in 0.96s`、`DOC_EXIT=0`（本节追加之后跑；条数与 §7.339 的 51 一致，只写条数不写秒数）。
+
+### E. 台账
+
+`benchmarks/ledger/071059.json`：`kind no_gate`、`decision rejected`、`perf_index 1.0`（占位）、
+`rounds 0`、`gates.G0_scope true`、`gates.G1_tests true`、`gates.G5_review false`、
+`timed_path_untouched true`。
+**没有跑门禁**：16 条性能车道全部关闭，本轮改动是 `mini_vllm/server/api_server.py` 与一个新测试文件。
+`timed_path_files` 列的是 `mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、
+`mini_vllm/layers/`、`mini_vllm/models/` 与 `benchmarks/bench_gate.py`——`server/api_server.py`
+**不在**其上（`scripts/**`、`tests/`、`docs/` 也不在），`bench_gate.py` 的 sha256 仍是
+`662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`，所以 `timed_path_intersection` 为空。
+许可来自「本轮没有构建任何性能变量」，**不是**「这段代码不可能变快」：新函数在请求入口上多了一次
+列表扫描（`stop_token_ids` 通常 1–3 个元素），那次扫描的耗时本轮**一条都没测**，任何速度断言都不得
+写进台账或本节。`perf_index 1.0` 是占位，不是实测。
+
+### F. 讨论与本轮自我更正
+
+1. **为什么是 lane5，而不是更「像 bug」的 lane1/lane2/lane3。** 那三条的缺口都真，但可达性都在
+   引擎内部或测试认证层，修法分别要「改公开契约」「动 timed path 覆盖声明」「动 timed path 的
+   `raise`」。lane5 的缺口在**公开 HTTP 面**上、对**每个**带 stop id 的客户端可见，而且失败是
+   200——一个静默的失败比一个会崩的失败更该先修，因为它不会有人来报。改动面也最小：
+   一个非 timed path 文件 + 一个新测试文件。
+2. **全量套件抓到了我自己的顺序错误，这是本轮最重要的一条自我更正。** 第一版把词汇检查放在
+   `_build_sampling_params` **之前**，于是 `tests/test_api_server.py::test_stop_cap_is_enforced_on_both_endpoints`
+   红：它用 `list(range(129))` 喂一个 128 词表的小模型，既超长又越界，而它钉的是**形状**文案
+   `at most`。我第一版拿到的是「outside the model vocabulary」，也就是说**我改掉了一条既有承诺的
+   答案**——正是本轮想修的那种「同一个错误两个答案」的反面。定位后把检查挪到 `_build_sampling_params`
+   之后（形状先于取值），并新增 `test_a_runaway_list_keeps_its_shape_error` 把顺序两侧钉住。
+   代价是：B1 重做（amend）、RED/GREEN 重跑、全量套件重跑一遍。**这条如果没有全量套件就跑过去，
+   会以一个「绿的新测试 + 一条没人看的旧测试红」的形式进主干**，所以 D3 不是形式主义。
+3. **RED 第一版比整包 JSON，是错的，改了。** `test_a_valid_stop_id_does_not_change_the_answer` 起初
+   直接比 `resp.json()`，于是 `id`（每次 `uuid4`）与 `created`（每次 `time.time()`）必然不同 → 假红。
+   改成只比 `choices` 与 `usage`：**「行为不变」要钉在行为字段上，不能钉在序列化字节上**。这条不是
+   测试小技巧——它决定了这条不变量到底在断言什么。红绿两次日志都留着，改动的理由写在这里。
+4. **`-1` 一起拒，不是新增决策。** prompt 路径用的就是 `_first_invalid_token_id`，它对 `-1` 已经报
+   400；stop 侧复用同一个函数就自动一致。如果为 stop 单独放过 `-1`（「负索引在 Python 里合法」），
+   就会出现「同一个界、两个例外」，而这正是本轮要消灭的东西。
+5. **未知界 fail-open 是有意的，但它没有测试。** 见 C4。我选择「文档 + 明确不测」而不是「造个 mock
+   引擎把它测了」：本轮的可信度来自「RED/GREEN 都走真引擎」，为一条边角分支引入 mock 会把这条
+   可信度打薄。这条留在 F 里而不是藏起来。
+6. **没有把采样器的空洞一起修。** lane5 顺带量到了空洞的实际质量（worker 自报：中文诗句 T=1 下
+   均值 `2.19e-04`/token、单步最高 `1.844e-03`；英文单提示 `1.594e-07`/token），但那是 timed path 的采样热循环，Phase A 已经证明它字节惰性、
+   Phase B 需要门禁档期。**修「客户端能不能知道」和修「id 能不能命中」是两件事**，本轮只做前者。
+7. **不写任何成本数字。** 新函数每次请求的耗时、400 相对 200 的代价，本轮**一条都没有测**；
+   本节不出现任何「快/慢」的断言。
+
+### G. 取证与自查
+
+- 本轮 TL 亲手跑、亲眼看过的：RED（base 源码 + 最终测试，`6 failed / 3 passed / 1.48 s` /
+  `RED_EXIT=1`）、GREEN（`46 passed / 2.15 s` / `GREEN_EXIT=0`，9 新 + 37 既有）、**两遍**全量套件
+  （第一遍 `1 failed, 4731 passed` / `FULL_SUITE_EXIT=1` / 1125.59 s——红的就是 C8 那条既有用例；
+  改序后第二遍见 D3）、6 个文档测试、发布链上的三条复验。**第一遍的完整日志被我自己的重跑覆盖了**，
+  保住的是尾部逐字摘录 + 那条断言原文，写在 `pytest_full_first_order_bug.md` 里；第二遍的完整日志是
+  `pytest_full.log`。这里说明而不是补一份「看起来完整」的日志。
+- RED 不是复述 lane5 的自报：第一遍我用 `git checkout -- mini_vllm/server/api_server.py` 回 base
+  （那时 B1 还没提交），第二遍用 `git show fe5b0421:mini_vllm/server/api_server.py >` 写回 base
+  （B1 已提交，checkout 只会回到 B1），两次都跑同一份测试；上面那段 200 的响应体是我这一遍的读数
+  （`finish_reason":"length"`），不是推断。最终补丁存成 `dsh_output/071059/lane5.patch`（220 行）。
+- 核对了两个调用点都排在 `_build_sampling_params` 之后、任何 engine 调用之前；`/v1/completions`
+  的 prompt 校验（`:495-513`）在前、cap 校验（`_build_sampling_params` → `SamplingParams`）居中、
+  stop 词汇校验（`:531`）在后，三者用同一个 `vocab_size` 来源，顺序即 C8 那条不变量。
+- 核对了界只有一个定义（C3 的四处 `grep`），没有第二个「vocabulary」概念被引入。
+- worker 自报、本轮未重跑的数字：lane1 的 `running == [0,0]`（队列原话 `7→9` 未复现）、
+  lane2 的 `_cache_view([3,4,5,6],130)` → `(130,8,128)` 且第 128–129 行属 block 7、
+  lane3 的 `divide(1024,3)` 在 `-O` 下 `341` 且 rc 0、lane4 的 0 与 −1 都得到 1000 blocks
+  与「文档里的 64 = `ceil(2048/32)`」、lane6 的 median 在 `decide()` `:446` 被丢弃、
+  lane7 的「恰好 1 条 legacy-only 行 = 151003」、lane8 的看板 `29175 → 29181 B`。
+  一律只用于「是否值得开工」的判断，未重跑、未写入本行结论。
+- 没有跑门禁、没有跑 12 条 golden、没有动 `benchmarks/golden/`、没有动 `main`。
+
+### H. 发布链
+
+B1（源码 + 新测试，`08:00:22`，`3f7c2662`，`mini_vllm/server/api_server.py +42`、新测试 147 行，
+`+189` 总）→ 全量单测（干净 B1 树；第一遍红一条 → C8 改序 → B1 `--amend` → 第二遍）→ 本节 A–K → 文档测试（6 个读 runbook 的文件）→ `gen_artifacts.py`（staged 到
+`dsh_output/071059/gate_staged/`，断言 `HEAD==B1`、干净树 ⊆ {docs M, ledger ??, gates/{RUN_ID}/ ??}）
+→ `cp -n gate_staged/*` 进 `benchmarks/results/gates/071059/` → `make_ledger_row.py`（手写
+`no_gate` 行）→ `check_evidence.py --since 071059` → B2（文档 + 产物 + 台账）→ M1
+（`git merge --no-ff` 进 `prerelease`）→ `prelease_publish.py --run-id 071059` → M2 → push 两个 ref
+→ M3（§7.340.L）→ 再 push → 复验两个 ref → heartbeat → release。
+
+**这一轮的 publish 不经过本轮新代码**：`api_server.py` 不参与发布（publish 只读 `versions/`、
+`benchmarks/results/`、`ledger/`）。所以 §L 不会有「新代码被真实发布走过」这种观察；本轮唯一的
+运行时证据是 D1/D2 的 TestClient 请求。这一点写在这里，免得下一轮把「发布成功」误读成
+「这条 API 路径在真实服务里跑过」。
+
+### I. 与 `main` 的距离
+
+本轮不动 `main`（`882232ae84d92749c9360b637e74bab96829bd32`），只推 `prerelease` 与
+`bench-dev-improved-071059-agent1` 两个 ref。B1 时 `ahead_of_main` = **2182**（base `fe5b0421`
+本身是 **2181** = §7.339.L 记的 2180 加上那一个 M3 文档提交）。推进后的距离读数与发布后三条复验
+写在 §7.340.L。
+
+### J. 本轮修正/证伪的队列条目
+
+1. **lane1 证伪了队列对 `preempt` 后果的描述**：队列说 `num_tokens 7→9`、`running == [0,0]`，
+   实测**没有**复现；真实症状是同一个 `Sequence` 同时驻留 `waiting` 与 `running` 两个 deque
+   （读数是 `[0,0]` / `[2]`）。缺口的形状换了，所以队列条目也跟着改写（K3）。
+2. **lane2 证伪了队列 #「`attention.py` 里有未钉住的 assert」**：今天没有 assert，真实缺口是
+   `_cache_view` 的**覆盖声明**（`(130,8,128)` 里第 128–129 行其实属 block 7），而且
+   `tests/test_attention_kv.py:35-38` 正在把这个 over-claim **认证成正确**——这比缺一条测试严重。
+3. **lane3 证伪了「行数影响 cache key」**：`plan` 不读行数，`divide(1024,3)` 的缺口只在 `-O`
+   剥掉 `assert` 之后出现（`341` 且 rc 0），修法必须动 timed path 的 `raise`。
+4. **lane4 纠正了队列对 `num_kvcache_blocks=0` 的读法**：不是「按 `max_model_len` 精确取」，0 与 −1
+   **都**得到 1000 blocks；文档里那个 64 是 `min_blocks = ceil(2048/32)`，字段默认 −1。
+5. **lane6 收窄了「门禁摘要不可审计」**：每轮 `perf_index` 其实**已经**打印（`:703`）也存在
+   `comparison.json["rounds"]` 里；真正丢掉的是 `decide()` `:446` 算出来的那个**中位数**——
+   它既不打印也不落盘。缺口比队列说的小，但更精确。
+6. **lane7 把「审批前缀」收敛到一个数**：全仓恰好 **1** 条 legacy-only 行（`151003`），修它会翻
+   `tests/test_prelease_proposal_binding.py:79-82`，所以这不是「补个正则」而是「改一条被钉住的承诺」。
+7. **lane8 在范围外找到新缺口**：`version_snapshot.py:681` 的刷新循环用裸 `write_text` 原地重写
+   一个已冻结的 `vNNN/dashboard.html`，与该模块 `:576` 自己写下的「a vNNN must never be rewritten」
+   矛盾（从 publisher 不可达，但 `--refresh-dashboard` 可达）。
+
+### K. 带进下一轮的队列
+
+1. lane6 `run_gate.py` 摘要带出 `decide()` `:446` 的中位数（连同 `:727` 自哈希轮换的解释）。
+2. lane8 `scripts/atomic_io.py`：把 `_write_text_atomic` 从 `prelease_publish.py` 抽出来给
+   `version_snapshot.py:681` 的刷新用（新模块，需单独一轮）。
+3. lane1 `Scheduler.preempt` 的驻留守卫**或**显式的宽松契约钉法（二选一，要写清是不是改公开承诺）。
+4. lane7 prelease 审批绑定 vs 另外两个读侧（必须先决定 `tests/test_prelease_proposal_binding.py`
+   那两行要不要改）。
+5. lane4 `num_kvcache_blocks=0` 文档契约（`config.py:86`/`:94-95` 注释 + runbook `:7888`/`:14955`）——文档轮。
+6. lane3 `divide()` 的 `-O` 守卫（timed path，需门禁档期）。
+7. lane2 `attention.py` 的 KV 覆盖守卫（timed path，需门禁档期）。
+8. lane5 采样器词汇空洞 Phase B（timed path，需门禁档期；自报均值 `2.19e-04`/token、单步最高 `1.844e-03`）。
+9. `bench_gate.py:351-356` 的 `MINI_VLLM_PREFILL_THREADS`（需门禁档期）。
+
+### L. 落地记录与发布链（M2 之后写，数字全部来自本轮命令输出）
