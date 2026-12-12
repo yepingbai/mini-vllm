@@ -32871,3 +32871,198 @@ M3 这一个文档提交再 +1，所以**下一轮的 base 是 2211**（下一�
 文档测试：本节追加后重跑 6 个读本文件的用例，`51 passed`、`DOC_EXIT=0`（第 3 次，全部追加在
 `dsh_output/111545/doc_tests.log` 同一份日志里；`gates/111545/pytest.json:doc_reading_tests` 记的是第 2 次的
 秒数，两者只比条数与退出码，不比秒数）。
+## §7.346 cycle 121051（2026-12-12 12:10:51，agent1）
+
+### A. 一句话
+
+A103 读 `docs/RELEASE_STANDARD.md` §4.4 的阈值表、读 `scripts/run_gate.py` 的 `CASE_FLOORS` 与 argparse
+默认值，要求两边说的是**同一个门槛**——但它的行正则把 `≥`/`≤` 放在**未捕获**的字符类里
+（`(?:\*\*)?[≥≤]\s*([\d.]+)`），方向被正则吃掉，于是 `CV ≥ 0.08` 与 `CV ≤ 0.08` 是同一行、
+`T_b8 ≤ 0.98` 能通过一道「低于 0.98 就拦住」的门。本轮把方向捕获出来并参与比较：五行阈值**全部**
+反转，修前 `0` 条发现、`5/5` 条「compared」、`0 drift`、`RESULT: PASS`、exit 0；修后 `5` 条发现。
+仍然只报 `WARN`——过/不过的门槛一点没动，本轮让反转**可见**，不是让它**拦人**。
+
+### B. 提案阶段（8 条只读车道，全部在裁决之前落盘）
+
+| 车道 | 角色 | 提案 id | 结论 |
+| --- | --- | --- | --- |
+| lane1 | 调度/批处理 | `121051-lane1-abort-stale-scheduled-tokens` | DROP（计数器改成 10000，`generate()` 输出逐字节不变） |
+| lane2 | Attention/KV | `121051-lane2-kv-mirror-reachability` | DROP（两半都是活路径，`KV_MIRROR_MB=0` 造成「死」的假象） |
+| lane3 | Linear/量化禁区 | `121051-lane3-packed-extent-refuted` | DROP（extent 来自 config，`chunk(tp_size)[tp_rank]` 精确互补） |
+| lane4 | 内存分配 | `121051-lane4-kv-blocks-upper-bound` | DEFER（真缺陷，需「显式传荒谬块数」的输入；并更正旧数字） |
+| lane5 | Tokenizer/采样 | `121051-lane5-vocab-hole-output-path` | DEFER（四条结论里三条被证伪，残余只是观感） |
+| lane6 | 基准方法学 | `121051-lane6-a103-direction-dropped-by-regex` | **APPROVED** |
+| lane7 | 正确性/测试 | `121051-lane7-live-dashboard-dead-assert` | DEFER（前提被更正：删掉 `or True` 是 22 passed） |
+| lane8 | 发布工程 | `121051-lane8-refused-release-resets-lock-ttl` | DEFER（真实且量测充分，但它改的正是本轮握着的锁协议） |
+
+提案文件的 mtime 是 `12:17:44`–`12:31:04`，裁决文件 `tl/decision.json` 是 `12:34:45`，B1 是 `12:38:56`：
+**提案 → 裁决 → 施工**的顺序是对的。8 份都不是空提案；这一轮 4 条自荐 `build`（lane4、lane6、lane7、lane8，TL 只认一条），lane5 自荐
+`drop`、TL 仍判 DEFER（残余只是观感）；3 条被**证伪**（lane1/lane2/lane3 连着两轮被证伪），
+最终 1 APPROVE / 4 DEFER / 3 DROP / 0 REJECT。
+
+### C. TL 裁决（`tl/decision.json`，12:34:45 落盘，早于 B1）
+
+批准 `121051-lane6-a103-direction-dropped-by-regex`，理由归纳成三条：
+
+1. **这是「文档说的门槛」与「代码执行的门槛」之间唯一的读侧检查，而它有一半是坏的**：A103 的存在意义
+   就是「发布标准 §4.4 表和 `run_gate.py` 不许各说各话」。它把两边的数字比对了，却把方向丢了；于是
+   文档里把 `CV ≤ 0.08` 写成 `CV ≥ 0.08`（同一个数字、相反的门槛）时，检查器照样打印
+   `5 threshold(s) stated, 5 compared with the gate code, 0 drift`。这是本轮唯一「一行数字正确、整行
+   含义相反仍然全绿」的缺陷。
+2. **坠落半径实测为 0**：真实 `RELEASE_STANDARD.md` 的五行方向**一行都没写错**（`perf_index`、`T_b1`、
+   `T_b8`、`P_512` 是 `≥`，`CV` 是 `≤`），所以新加的方向分支在真实树上**不可达**，主工作区修后那一遍
+   的全量报告仍是 `5 threshold(s) stated, 5 compared with the gate code, 0 drift`、`ERRORS: 0`、
+   `WARNINGS: 484`、`RESULT: PASS`。修的是覆盖面，不是数值。（修前/修后的**整份报告**没有做成对照——
+   第二个 worktree 缺未跟踪目录与周期 ref，两份报告不可比，详见 D4。）
+3. **收敛范围是一个文件加一个新测试**，且明确**不许**顺手把 A103 从 `WARN` 升到 `ERROR`：那是第二处
+   1 行改动，会移动仓库过/不过的门槛，而本轮只允许一个变量。同理不碰 A64（它在同一天里是第二处同类
+   失明，独立登记进队列）。
+
+4 条车道自荐 `build`，TL 只施工 1 条（lane6）：lane4 的 KV 块数上界复现成本低但要动
+`mini_vllm/config.py` + `mini_vllm/engine/model_runner.py` 两个文件；lane7 的前提（删掉 `or True`
+会红）被量测**否定**；lane8 的 `_reattach` mtime 重置是本轮最「贵」的一条——它改的正是本周期赖以
+开工的锁协议，同一轮里既改又依赖它做 `heartbeat`/`release`，会把「本轮成功」和「改动正确」纠缠
+在一起。lane5 自己建议 `drop`（四条结论里三条被证伪），TL 仍判 **DEFER**：残余的采样器掩码问题
+动的是**计时 tuple** 里的文件、本轮没有可跑的性能变量，所以留在队列里而不是关掉。
+
+### D. 施工与验证
+
+**D1. 改动**（B1 `dd8e5e8e7cabae4f9451f1c6aca967e7edd3b7ce`，`12:38:56`，`32 insertions(+), 17
+deletions(-)` 加新测试文件 `75` 行）：`scripts/check_evidence.py` 四处——`:10158` 的 `A103_ROW` 捕获
+`([≥≤])`；`:10165-10171` 的 `A103_KEYS` 从 `(kind, name)` 变成 `(kind, name, direction)`，方向写在
+**已经写着 kind 的地方**（`--min-perf-index` 从下界、`--max-cv` 从上界，名字读不出来）；`:10174-10182`
+的 `_a103_doc_rows` 返回 `(number, direction)`；`:10254-10262` 在量级比较**之前**加一条方向分支，不一致
+时 `counts[2] += 1` 并报一条 `A103-release-threshold-drift`，把两个方向与两个数都写进消息里。测试
+`tests/test_check_evidence_a103_direction.py` 四条用例（匹配表干净、CV 行反转、T_b8 行反转、
+量级过期仍被抓）。
+
+**D2. RED → GREEN（同一份测试，先红后绿）**：从 base `8f72b79a` 建干净 worktree `/tmp/prefix121051`，
+只拷入新测试 → `red_lane6.log` = `2 failed, 2 passed in 0.40s`，末行 `RED_EXIT=1`，两条失败都是
+`assert 0 == 1`——**零条发现**（这就是缺陷本身：反转的行被当成正确行放过），不是「符号找不到」。
+修后 `green_lane6.log` = `4 passed in 0.35s`，`GREEN_EXIT=0`。
+
+**D3. 相邻回归（一次调用）**：`tests/test_check_evidence_a103_direction.py` +
+`tests/test_check_evidence_release_thresholds.py`（A103 的另一份用例，7 条）→ `11 passed in 0.20s`，
+`ADJ_EXIT=0`。也就是说旧用例一行没改、一条没红。
+
+**D4. 坠落半径（实测，不是论证）**：把真实 `docs/RELEASE_STANDARD.md` 与真实 `scripts/run_gate.py`
+放进同一个假 repo，分别用**修前**与**修后**两份 `check_evidence` 扫（`a103_fallout.py`）：
+真实表两边都是 `0` 条发现、`[5,5,0]`；五行方向全反转时修前 `0` 条 / 修后 `5` 条；只反转 CV 时
+修前 `0` 条 / 修后 `1` 条。整份报告的对照**没有做成**，如实记在这里：把 base `8f72b79a` 检出成第二个 worktree
+（`/tmp/prefix121051`）各跑一遍 `scripts/check_evidence.py` 之后，两份报告**不可比**——那个 worktree
+没有主工作区的**未跟踪** `.orchestrator/proposals/`、也没有本轮的周期分支 ref，于是 A55/A200/A56 在
+那里触发 1162 次（`WARNINGS: 2532` vs 主工作区的 `484`），差异全部来自工作区形态而不是本轮改动。
+这条对照被删掉而不是留着当证据。能比的只有被改的那个函数（上一段的 `a103_fallout.log`）；更强的一条是
+**结构性**的：真实表五行的方向与 `A103_KEYS` 声明的门禁方向逐行相等、五个数也与 `CASE_FLOORS` /
+argparse 默认值逐个相等，所以新加的方向分支在真实树上**不可达**，报告不可能移动（`gen_artifacts.py`
+的 `read_checked_table()` 用 `_a103_doc_rows`/`_a103_code_values` 重新解析并断言这一点）。主工作区上
+修后那一遍的实测是 `ce_patched_full.log`：`5 threshold(s) stated, 5 compared with the gate code,
+0 drift`、`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 484`、`RESULT: PASS`。
+
+**D5. 时间路径自证（本轮是静态论证，不是运行期探针）**：改的两个文件是 `scripts/check_evidence.py`
+与 `tests/test_check_evidence_a103_direction.py`。`scripts/` 根本不在门禁计时的 tuple 里，交集是空
+数组；更直接的一条是 `grep -rn check_evidence mini_vllm/` = **0 命中**，`import check_evidence` 只出现
+在 `scripts/run_gate.py:228`（惰性）与 `scripts/prelease_publish.py:62`（发布流程），引擎侧没有任何
+模块会 import 它，所以任何一步 forward 都不可能执行到本轮改的代码。本轮**没有**跑上一轮那种引擎探针
+（那需要起 0.6B 模型，而这里连 import 路径都不存在，跑探针只会得到「当然没有」）。
+
+**D6. 文档测试（6 个读 runbook 的文件，一次调用）**：`51 passed`、`DOC_EXIT=0`
+（`doc_tests.log`，`tests/test_check_evidence_{doc_cli_flags,docs_commands,document_references,runbook_commands,runbook_gate_values,specialist_roster}.py`）。D6/D7 填完之后在**最终文本**上**再跑一遍**，
+两遍追加在同一份日志里，计数必须一致（两遍都是 51）。
+
+**D7. 全量套件**：干净 B1 树（`dd8e5e8e`，跑前 `git status --porcelain` 为空、`gates/121051/` 不存在）
+→ `4752 passed, 1 xfailed, 1 warning in 1146.62s (0:19:06)`，末行 `FULL_SUITE_EXIT=0`（`pytest_full.log`，不传 `--timeout`、不接 `| tail`、
+`env -u MINI_VLLM_PREFILL_THREADS`）。
+
+### E. 台账
+
+`benchmarks/results/gates/121051/no_gate.json`：`decision rejected`、`passed false`、`perf_index 1.0`、
+`rounds 0`、`metrics/baseline/candidate null`、`accuracy.passed null`（未跑 12 条 golden）、
+`main_touched false`、B8 `78.76`（复述 v011 的 `78.7643590802359`，不是本轮实测）。
+
+`timed_path_untouched` 写 `true`，`timed_path_intersection` 是空数组，理由见 D5；这是**如实**而不是顺手：
+改的是检查器与它的测试，没有一个字节落在被计时的五个路径里。
+
+### F. 变量与「为什么没有门禁」
+
+唯一变量：**A103 的阈值行正则把 ≥/≤ 丢掉之后，检查退化成什么（以及修好它之后仍然只是 WARN）**
+——也就是 A103 读表时是否捕获并比较方向符号。它不在任何一次 forward 里执行（D5），也不改变任何发布
+出来的数字（D4：真实表 0 条发现，两边一致）。16 条性能车道已全部关闭，本轮没有可跑的性能变量，
+所以 `perf_index 1.0` 是**占位**而非实测，`b8_tok_s 78.76` 是从 v011 复述的基准值。跑一次门禁只会拿到
+0.97–1.03 的噪声，把它写成「本轮性能」才是撒谎。
+
+### G. 与 base 的 diff
+
+`git diff --numstat 8f72b79a..dd8e5e8e` = `32 17 scripts/check_evidence.py`、
+`75 0 tests/test_check_evidence_a103_direction.py`（共 `+107/−17`、2 个文件）。未动
+`benchmarks/golden/`、`scripts/run_gate.py`、`benchmarks/bench_gate.py`、`benchmarks/results/`、
+`docs/RELEASE_STANDARD.md`，未改任何阈值、线程数或负载。`scripts/check_evidence.py` 的 10 个 hunk 全部
+落在 A103 一个函数与它的两个常量/helper 上（`git diff --unified=0` 的 hunk 头逐条核过）。
+
+### H. 发布链
+
+B1（代码 + 测试，`dd8e5e8e`）→ 干净树上全量套件 → 本节 A–K 与 6 个文档测试 → `gen_artifacts.py` 只在
+`dsh_output/121051/gate_staged/` 里生成产物 → 全量跑完后才 `cp -n` 进 `benchmarks/results/gates/121051/`
+→ `make_ledger_row.py` → 发布前 `check_evidence --since 121051`（预期 FAIL，投影漂移）→ B2（本节 + 产物
++ 账本行）→ `git merge --no-ff` 进 `prerelease`（M1）→ `prelease_publish.py --run-id 121051`（M2）→
+§L（M3）→ push 两个 ref → 发布后三条检查。
+
+```bash
+python scripts/check_evidence.py --since 121051
+python scripts/prelease_publish.py --run-id 121051
+python scripts/check_release_state.py
+```
+
+### I. 与 `main` 的距离
+
+`main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）。本轮 base
+`8f72b79a` 的 `ahead_of_main` 是 **2211**；M2 时是 **2215**（base + B1/B2/M1/M2 各 1），M3 再 +1 →
+下一轮的 base 是 **2216**（§L 记实测值）。
+
+### J. 本轮修正/证伪的队列条目
+
+- **修好了**：队列项「A103 只绑数字不绑方向」（上一轮 §7.345 的 K2）。上一轮只做到「把 `≥/≤` 对调
+  整套仍 PASS」这条**观察**；本轮补上可红的证据（RED 两条 `assert 0 == 1`）、修法（捕获 + 比较方向）、
+  坠落半径（真实表 0 行写错、全量报告逐字相同）与「升级为 ERROR」的明确排除。从队列移出，
+  **WARN→ERROR 的 1 行改动**作为新条目留在队列里。
+- **证伪**：lane1 `Scheduler.abort()` 不清 `num_scheduled_tokens`——把计数器故意改成 `10000`，下一次
+  `generate()` 输出逐字节不变（`[15,50,21,15]`），8 个 in-tree abort 站点全在步间，被 abort 的 seq
+  已 `FINISHED`+detached；**没有可达的 RED**。队列项删除（连着两轮被证伪）。
+- **证伪**：lane2「KV mirror / `_gather_cached` 是死代码」——`plan_kv_mirror` 就在 `run()` 第一句
+  （`model_runner.py:745`），gate 几何 b8 下 7 次 plan / 168 次 mirror 写 / 140 次镜像读；
+  `_gather_cached` 在前缀命中时 `attention.py:233/302` 各走一次。所谓「死」是把
+  `MINI_VLLM_KV_MIRROR_MB=0` 的关闭态当常态。队列项降级为「`attention.py:142` 的一处防御性加固」。
+- **证伪**：lane3「打包 loader 的 extent 校验缺失」——extent 来自 config（`output_sizes`、
+  `num_heads*head_size`），源侧 `chunk(tp_size)[tp_rank]` 是精确互补，tp=1 与 tp=2 都做过字节级验证。
+  CPU 上 `tp_size` 恒为 1、`model_runner.py:82` 先钉住，残余只是报错信息质量。队列项删除。
+- **更正数字**：lane4 指出台账里「10000000 块 → 273437.5 GiB」只在默认 `kvcache_block_size=256`
+  下成立；gate 几何（block=32）下是 **34179.6875 GiB** = 今日可用 41.39 GiB 的 **825.8 倍**，并且
+  `RuntimeError` 在 2.12 秒后才抛出、不提字段名。队列项保留（上界校验，需一个设计决定）。
+- **更正前提**：lane7 的「删掉 `tests/test_live_dashboard.py:191` 的 `or True` 会红」是**错的**——构建
+  与已提交的页面里 `lower_is_better` 出现 **0** 次，删掉是 `22 passed`。真正该断言的是三条
+  （页面必须声明比值已按方向归一、不得泄漏原始方向标志、prefill 必须声明 low-is-better），三条变异
+  在今天的永真断言下 3/3 全绿、在新断言下 3/3 全红。队列项升格为下一轮首选。
+
+### K. 带进下一轮的队列
+
+1. lane7 `tests/test_live_dashboard.py:191` 的空转断言（+5/−1 行，三条变异已证明充分且必要）——
+   **队列首位**，纯测试、无门的代价。
+2. A103 从 `WARN` 升到 `ERROR`（`check_evidence.py:10257`）：本轮**故意**不做的第二处 1 行改动。
+   今天写反方向的文档仍然 `RESULT: PASS`；升 ERROR 之后它会拦住发布。需要先确认仓库里 0 条既有
+   发现（已实测：真实表 0 条）。
+3. A64（`check_evidence.py:6416-6421`）的同类失明：两条正则把 `≥/≤` 硬编码在模式里，`compared` 在
+   反转时 5→0。与第 2 条独立，是另一个变量。
+4. lane4 显式 `num_kvcache_blocks` 无上界（`config.py:93-107` → `model_runner.py:271`；gate 几何下
+   1e7 块 = 34179.6875 GiB）。需要先定「上界该取什么」——按可用内存、按 `max_model_len`、还是按
+   显式 opt-in。
+5. lane8 `cycle_guard._reattach` 在拒绝 release 时用 `mkdir()`+rename 重建 LOCK、把 mtime 刷成现在
+   （实测：3600 秒旧锁 → age `0.0`、`acquire(30)` False、三次重试 `[3600, 0, 0, 0]`）。7 行修法 +
+   `os.utime` 的 RED 已写好。
+6. lane5 采样器不掩 151669–151935 的 267 个词表空洞——队列项**降级**：洞 argmax 在真实前向上从不
+   出现（最好洞列排名 90,466，最坏 7096）、detokenizer 直接跳过（`detokenizer.py:71-72`，
+   有/无洞 id 的流式文本逐字节相同）、`logits_processor` 在仓库里 0 命中。唯一修点在
+   `layers/sampler.py`（计时 tuple），需要配门禁。
+7. `attention.py:142` 的 mirror 陈旧行加固（今天不可达）。`Scheduler.abort()` 的步中取消这一条
+   已按 J 段**删除**：只有 `abort_request` 变成公开的步中 API 时才需要复活。
+8. 更早队列遗留：`config.py:94-95` 的 `0 = 按 max_model_len 精确分配` 注释假契约（2 行勘误；
+   `0` 与 `-1` 是精确的 `<= 0` 别名）。
