@@ -32435,3 +32435,56 @@ python scripts/check_release_state.py
 7. lane5 stop-id 拒绝的措辞（真正的词表掩码仍需门禁档期）。
 8. `preempt()` 不清 `num_scheduled_tokens`：本轮有意不动，若要改需单独一轮并验证「抢占一个已调度
    未 postprocess 的序列」。
+
+### L. 落地记录与发布链（M2 之后写，数字全部来自本轮命令输出）
+
+| 环节 | SHA / 值 | 说明 |
+| --- | --- | --- |
+| base（prerelease） | `591853036fed63621d6707472f2da38b9336b9b0` | cycle 091810 的 M3；`ahead_of_main 2196` 就是从它算的 |
+| B1（代码 + 测试，**不含本节 A–L**） | `49a6abe7a8129d0b648f4c70894f9cbc85c8910c` | `10:10:17`，subject `fix(scheduler): detach a preempted sequence before requeueing it`；`2 files changed, 98 insertions(+)`（`mini_vllm/engine/scheduler.py` +12、`tests/test_scheduler_preempt_detach.py` +86） |
+| 全量套件（干净 B1 树上跑） | **4739 passed, 1 xfailed, 1 warning in 1142.96 s (0:19:02)**，`FULL_SUITE_EXIT=0` | `dsh_output/100024/pytest_full.log`；**不传 `--timeout`**、`env -u MINI_VLLM_PREFILL_THREADS`、不接 `\| tail`；跑之前 `git status --porcelain` 为空且 `gates/100024/` 不存在；`4739 = 4738 基线 + 1 条新用例` |
+| 文档测试（6 个读本文件的用例，一次调用） | 追加 A–K 前 `51 passed in 0.56s` → 改完 D2/D3 的秒数、填掉 `@@DOC@@`/`@@SUITE@@` 后 `51 passed in 0.84s`，追加本节 L 并填完占位符后重跑 `51 passed`，三次均 `DOC_EXIT=0` | `dsh_output/100024/doc_tests.log` 存最后一次；只比条数与退出码，不比秒数（同一棵树两次跑分别是 `2.84s` 与 `0.84s`，秒数没有信息量） |
+| B2（产物 + 账本 + 本节 A–K） | `8fe67b970a4863778c5b48416d872d6156825178` | 5 份产物 + `benchmarks/ledger/100024.json` + 本节 A–K；`7 files changed, 681 insertions(+)` |
+| 账本行 | `benchmarks/ledger/100024.json` | `created_at 2026-12-12T10:30:24+0800`、`kind no_gate`、`decision rejected`、`perf_index 1.0`、`rounds 0`、`timed_path_untouched true`、B8 `78.76 → 78.76`（复用 v011，不是实测）、`acc -/12`、`ver -`；`G1_tests true`，`G2/G3/G5/G6 false`，`G4 null` |
+| M1（`--no-ff` 进 prerelease） | `d04be3512d5b6641939d9afdf1abbae40ad1c4b2` | 合并提交；`9 files changed, 779 insertions(+)` |
+| M2（`prelease_publish.py --run-id 100024`，不加 `--commit`） | `c843566b161ee4ba050846e0d95209ac202511ef` | 10 个派生产物：`GATE_REGISTRY.md`、`PERF_TREND.md`、`gate_registry.json`、`figs/perf_trend.svg`、dashboard 5 件、`gates/100024/pytest.json`（被打上 `published.final_head`）；`versions` 仍是 `v011`，本轮不冻结新版本；`10 files changed, 68 insertions(+), 34 deletions(-)` |
+| M3（本节 L 落盘） | 本节 L 所在提交（M3 的 SHA 只能在提交后确定，`git log -1 --format=%H prerelease` 可查；下一轮 §L 的 base 行会引用它） | 只有本文件变动；提交后 `git push origin prerelease` + `git branch -f bench-dev-improved-100024-agent1 HEAD && git push -f origin <branch>` |
+
+**发布前的证据链状态**：`check_evidence.py --since 100024` = **FAIL（13 个 ERROR）**，与上一轮同一个形状、
+一条不多一条不少，全是「账本先落、发布器后算」的固定中间态：11 条 dashboard 投影滞后（`A22`、`A25`–`A32`、
+`A35`、`A37`；板子 1172 行、账本 1173 行，最新一行还停在 `091810`）加上 `A44`/`A45` 报 registry 落后
+一次重建（digest 对 1172 行、缺 `100024` 这一行）。日志 `check_evidence_pre_publish.log`
+（`ERRORS: 13 (0 baselined, 13 new)`、`RESULT: FAIL`、`EV_EXIT=1`）。13 条里没有一条指向本轮产物：
+`A243`（`no_gate.json` 的 `timed_path_untouched` 与 `perf_index` 一致性）与 `A122`（`pytest.json` 的
+passed 计数）都没有报 100024。
+
+**发布后必须成立的三条**（本轮实测，同一份 `prerelease` 树）：
+(a) `python scripts/check_evidence.py --since 100024` → `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 481`、
+`RESULT: PASS`（`EV_EXIT=0`），日志 `check_evidence_post_publish.log`；
+(b) `python scripts/check_release_state.py` → `"ok": true`、`"problems": []`，`ledger_cycles 1173`、
+`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2200`；
+(c) `python scripts/prelease_publish.py --check` → `changed: 无（产物已是最新）`。
+
+**与上一轮不同的一处纪律（不粉饰）**：上一轮在 push **之前**先跑过一次 `check_release_state.py`，看到
+`ok false` + `origin/prerelease lacks ...`；本轮**没有**先跑，是 `git push` 之后才跑，所以没有「本地领先
+origin」这条观察，第一次读数就已经是 `ok true`。少了一次经验证的 `ok false`，不是少跑了一个检查。
+
+**与 `main` 的距离**：`main` 是 `882232ae84d92749c9360b637e74bab96829bd32`（`origin/main` 同），
+全程未动（`main_touched false`）。base `59185303` 的 `ahead_of_main` 是 **2196**；M2 时 `ahead_of_main` =
+**2200**（base + B1/B2/M1/M2 各 1）；M3 这一个文档提交再 +1，所以下一轮的 base 是 **2201**。
+
+**这一轮的 publish 不经过本轮新代码**：`prelease_publish.py` 不调用 `version_snapshot.py`、也不重写
+`versions/`（只读 `versions/` 与 `benchmarks/results/`）。本轮没有任何一次真实发布走过 `preempt()`，
+仓库里 11 个 bundle 一个字节都没动；唯一的运行时证据是 §D2 的 RED/GREEN、§D5 的复现脚本、§D6 的
+可达性探针（门禁几何 0 次 / 负控 1 次）。
+
+**这一轮的排序事实（不粉饰）**：8 个 `proposal.json` 的 mtime 都在 `10:10:53`，B1 在 `10:10:17`，
+`tl/decision.json` 的 `decided_at` 是 `10:11:06`——**提案文件比 B1 晚 36 秒、裁决又晚 13 秒**。结论本身
+来自更早的 worker 报告，是我把它们压缩成文件时 B1 已经提交了；正确的顺序是先落盘提案再提交代码树，
+本轮没做到。产物里四处按事实记录（`proposals_decision.json` 的 `decision_precedes_b1: false` +
+`proposals_written_after_b1: true`、`no_gate.json` 的 notes、账本行 notes、本节），没有把时间戳改成
+好看的顺序；`check_evidence.py` 不读 `decided_at`，这条只能靠记录本身诚实。
+
+**本轮的两条纪律（再次确认）**：(1) `gates/100024/` 在全量套件跑完之后才落树——`tests/test_check_evidence*.py`
+的「真实归档」用例会扫 `benchmarks/results/gates/`，半成品目录会被扫到并让整套变红；(2) 改完本文件之后
+必须重跑那 6 个文档测试，否则「文档测试全绿」就变成对旧版本的断言。
