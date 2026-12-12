@@ -35432,3 +35432,111 @@ B1 之后立刻在真实树上跑一次，确认自己没把一个踩响的 arm 
   同一个复核也确认 12 条 golden 全是为**单条 prompt** 写的（`accuracy_cases` 12 条，各自只有
   `prompt`/`prompt_token_ids`/`expected_token_ids`，没有 batch 维度），所以 lane2 说「accuracy 对 mirror 读取结构性失明」成立。
 - 下一轮 base 是 `00aef699`，`ahead_of_main` 起点 **2268**。
+
+## §7.358 只写机器不写来源：A315 让「来源对象没写」第一次可读（cycle 224001-r3，2026-12-12 22:52:23，agent1）
+
+### §7.358.A 洞在哪一行
+
+`scripts/record_ledger.py:501-502` 是同一个字典里的两行、两个 `get`：
+
+```python
+"config": comparison.get("config"),
+"provenance": comparison.get("provenance"),
+```
+
+两者**互不约束**。一份带 `config` 却没有 `provenance` 的 comparison（`no_gate` 这一类正是如此）
+会写出一行「记下了这台机器、却没记下这些数字从哪来」的账本。这种行在**每一条现有 arm** 眼里都是绿的：
+没有任何判据同时读这两个字段，所以「来源对象根本没写」和「来源对象完好」在 summary 里逐字相同。
+这与 §7.357 是同一族洞——那一轮修的是 bundle 的 `contract` 整键消失（`A20`），
+这一轮修的是账本的 `provenance` 整键消失；前者的病根在写入侧（`version_snapshot`），后者在 `record_ledger`。
+
+### §7.358.B 普查（本轮亲自重算，不转述）
+
+HEAD `0fd781f2`、账本 **1187** 行：
+
+| 口径 | 数值 |
+| --- | --- |
+| 行数 | 1187 |
+| 写 `config` 对象 | 62 |
+| 写 `provenance` 对象 | 60 |
+| 两者都写 | 60 |
+| **只写 `config` 不写 `provenance`** | **2** |
+| 两者都没有 | 1125 |
+
+两个命中：`benchmarks/ledger/205219.json`、`benchmarks/ledger/213706.json`。
+第二个是**上一轮几小时前自己追加的那一行**，所以这个洞不是陈年旧债，在新数据上立刻复现。
+
+两行的 `provenance` 都**不是缺键，而是存在且为 `null`**，所以判据必须是
+`isinstance(row.get("provenance"), dict)`；写成 `"provenance" in row` 会把这 2 行判成绿的。
+上一轮 lane6 的普查写成「1 行」（`[1186, 61, 60, 1, 1125]`）并不是数错，
+而是它把「HEAD 减去上一轮自己追加的那一行」当成了 HEAD，而那一行本身就是第 2 个命中。
+
+### §7.358.C 判据：5 格只读计数，严重度 WARN
+
+新增 `check_ledger_config_provenance()`（`scripts/check_evidence.py`，插在 A313 之后、`_A309_ARTIFACTS` 之前）：
+
+- 计数器 5 格 `[读到的行, 写 config, 写 provenance, 两者都写, 只写 config 不写 provenance]`；
+- 命中最后一格 → 1 个 `WARN`，code `A315-config-without-provenance`（A314 是此前最高，A315 一直空着）；
+- 镜像情形 `provenance ∧ ¬config` **故意不指控**：实测真实档案里这种行 0 行，指控它只会造噪声，边界写进 docstring；
+- `provenance` 存在但为 `null` 与整键缺失**同等对待**（都不是 dict），对读者而言两者都是「来源没写」。
+
+严重度选 WARN 不是心软：那 2 行是 append-only 的历史记录，**改不动**；写成 ERROR 会让检查器在
+自己被引入的那一刻 exit 1，把一个只读观测变成一次不可修复的红。
+
+### §7.358.D 改了什么（7 点接线，全部只读）
+
+| 位置 | 改动 |
+| --- | --- |
+| `check_evidence.py`（A313 之后） | 新函数 `check_ledger_config_provenance()` + 5 格计数器 |
+| `run()` 签名 | `lbp_counts=None` 后加 `cfgp_counts=None` |
+| `run()` 复位 | `contract_counts` 5 格复位之后加 `cfgp_counts` 的 5 格复位（A20 一格不动） |
+| 调用列表 | `check_ledger_branch_present(...)` 之后加一行 |
+| `main()` 声明 | `lbp_counts = []` 后加 `cfgp_counts = []` |
+| `main()` 传参 | `lbp_counts=lbp_counts` 后加 `cfgp_counts=cfgp_counts` |
+| summary | `contract:` 块之后加一行 `config-provenance:` |
+
+净变更 `scripts/check_evidence.py` **+63/−2**、新文件 `tests/test_check_evidence_config_without_provenance.py` **+102**。
+
+### §7.358.E 改前改后（实测，不是估的）
+
+- **改前**（`pre_b1_baseline.log`，同一棵 `0fd781f2` 树的上一轮发布后自检）：
+  `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 499`，全文 **0 次** `config-provenance`。
+- **改后**（`post_b1_check.log`）：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 501`，
+  多出恰好 2 条 `A315-config-without-provenance`（205219、213706），并多出一行：
+  `config-provenance: 1187 row(s) read, 62 stating config, 60 stating provenance, 60 stating both, 2 config without provenance`。
+  普查数字一格没动——本轮加的是「这对字段现在有人读了」，不是「账本变了」。
+- **RED→GREEN**：新测试 8 个用例（7 个在 `/tmp` 树上钉 5 格语义、1 个对真实档案做**宽容**断言：
+  只承认 205219 与 213706 在其中、总数 `>= 1187`，账本追加不会把测试变红）。
+  未打补丁的 HEAD 源码上 **8 failed**（`probe/red_baseline.log`，`RED_EXIT=1`）；打补丁后 **8 passed**。
+- A 系列元测试（id 发射/归属/独立性/可报告/测试绑定/声明）与本轮新文件合跑 **100 passed**。
+- A20 的 `contract:` 行与它的 `[bundles, bindable, matched, legacy skipped, absent]` 五格**一位不动**。
+
+### §7.358.F 边界与下一轮队列
+
+本轮**只读不写**，三处边界要先说清：
+
+1. **写侧没修**：`record_ledger.py:501-502` 依然允许写出 `config` 无 `provenance` 的行，本轮只是让这个洞从
+   「不可见」变成「可见」。写侧修复进下一轮队列第 7 位。
+2. **不判内容真伪**：本轮只判「写没写出来」，不判 `provenance` 的内容是否与 comparison 文档对得上（那需要第三条对账链）。
+3. **镜像不指控**：`provenance ∧ ¬config` 记作已测债务（真实档案 0 行），不是忘了。
+
+下一轮队列（按价值/风险比排）：
+
+1. **lane1** `lock_busy` payload 报出持有人的有效租约（3 个键 + 1 个 helper，RED 已实测 `4 failed / 1 passed`）；
+   本轮最干净的反例：同一个 1500 秒的锁，`--ttl-min 30` 与 `--ttl-min 90` 两个调用者拿到的负载**逐字节相同**，
+   而 `acquire()` 分别按 300 秒与 3900 秒判断；
+2. **lane8** 写侧契约拒绝：`version_snapshot._freeze_preconditions` 在冻结前拒绝缺键 contract
+   （`/tmp` 树上已实测「改前静默写出 3 键 manifest、改后 `BundleError` 且磁盘上 0 个 `v*` 目录」）；
+3. **lane7** runbook TTL bullet 订正，**必须是追加**，而且要建立在 lane1 的新负载之上；
+4. **lane4** `num_kvcache_blocks=0` 的 erratum，作为 append-only 的取代登记
+   （6 处陈旧断言 + 3 处既有更正 + 1 处自我反驳；队列里记的「724 处引用」在任何口径下都复现不出来）；
+5. **lane3** `linear.py` 的内容锚定（9 处 / 6 文件，8 处可强制、1 处被 sha256 封死在 `ARTIFACT_ROOTS` 里只能记债）；
+6. **lane5** `top_k` 逐行列接线用例，N 从 64 提到 256（它纠正了上一轮的算术：N=64 时 P(miss)=1.2e-10，不是 1e-33）；
+7. **写侧修复** `record_ledger.py:501-502`：让 `no_gate` comparison 不可能写出 `config` 无 `provenance`（A315 现在只能侦测）；
+8. **lane2** 融合 28 层 KV scatter（5.33 ms/step 是 per-op 开销而非带宽；未测量，需先做探针）。
+
+### §7.358.G 与 §7.357 的关系
+
+两节修的是同一个模式的两端：**「东西没了」与「东西没问题」读法一样**。
+§7.357 在 bundle 上补了「四个键必须都写出来」，§7.358 在账本上补了「config 与 provenance 必须一起写出来」。
+两轮都没有把检查器变成写入侧强制——写侧拒绝分别是队列第 2 位（`version_snapshot`）与第 7 位（`record_ledger`）。

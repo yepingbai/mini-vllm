@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-12T22:32:19+0800",
+ "generated_at": "2026-12-12T23:16:03+0800",
  "git": {
-  "branch": "bench-dev-improved-213706-agent1",
-  "head_sha": "59ceff04",
-  "head_subject": "A20: a contract must state all four keys, not just agree on three"
+  "branch": "bench-dev-improved-224001-r3-agent1",
+  "head_sha": "7ad44bbe",
+  "head_subject": "A315: a row that states config must also state provenance"
  },
  "summary": {
-  "cycles": 1187,
+  "cycles": 1188,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14255,6 +14255,18 @@
    "n": 1187,
    "run_id": "213706",
    "created_at": "2026-12-12T22:29:41+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1188,
+   "run_id": "224001-r3",
+   "created_at": "2026-12-12T23:15:59+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
