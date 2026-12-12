@@ -36735,3 +36735,54 @@ lane1 与 lane3 争夺同一个值 `"8"` 的判定，**不能同轮落**——�
 - `benchmarks/bench_gate.py` sha256 与冻结值一致；`mini_vllm/` 零改动。
 - 8 份提案的 `expected_effect` 全部逐条可对照：4 份写「perf neutral, perf_index 1.0」，
   4 份写了自己的上界并声明 P(过 1.03) ≤ 3%（lane5 ~0.02、lane6 <3%、lane7 ~0.001、lane8 ~0.002）。
+### §7.364.L 发布后记（cycle 040355，2026-12-13 05:00，agent1）
+
+本轮已发布，**没有被接受**：唯一被批准的变量是检查器修复（A20 的线程比较改用 A13 的数值规则），
+不在 TIMED 集合内，没有性能变量可测，所以账本行按 `decision: rejected`、`kind: no_gate`、
+`perf_index` 写占位 1.0，`b8_tok_s` 沿用 015712 发布行的 78.76（carried，本轮零计时用例），版本仍是 `v011`。
+
+| 事实 | 实测值 |
+| --- | --- |
+| 账本行 | `benchmarks/ledger/040355.json`（第 **1194** 行，26 键，与 1193 行逐键相同） |
+| B1 | **无**——批准物不在 TIMED 内，本轮不开门禁（`timed_path_proof.json` 的两个交集都是空数组） |
+| 施工提交 | `6fde5356`（"bench(check): A20 compares contract.threads numerically, as A13 already did"，2 文件 +79/−1） |
+| 发布提交（M2） | `727e0b7d`（05:00，"cycle 040355 M2: publish row 1194 (A20 threads compared numerically, no gate)"，16 文件 +706/−35） |
+| 全量套件 | `4817 passed, 1 xfailed, 1 warning in 1154.45s (0:19:14)`，`FULL_SUITE_EXIT=0`，跑在干净 `6fde5356` 树上（**只有一遍**：跑套件时 `gates/040355/` 尚未创建，030321 那种"档案状态自伤"不适用） |
+| 发布后自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 503`、`RESULT: PASS`（`postpublish_check.log`） |
+| `check_release_state.py` | `ok: true`、`ledger_cycles 1194`、`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2288`、`problems []`（`postpublish_release_state.json`） |
+| `git rev-list --count main..prerelease` | **2288**（与工具一致；`main` 仍是 `882232ae`）。三档可核：`main..cb735ddb` 2286、`main..6fde5356` 2287、`main..727e0b7d` 2288 |
+| 版本目录 | 仍是 `v011`（11 个快照；`benchmarks/results/versions/` 里没有新目录） |
+| `published` 块 | `final_head 727e0b7d`、`final_tree 2e6ccc19`（= `727e0b7d^{tree}` 逐字相同；`run_tree_stamp()` 取发布时的 HEAD，M3 提交在其后，与 030321 的记法一致）、`refs_containing` 含 `refs/heads/bench-dev-improved-040355-agent1`、`refs/heads/prerelease`、`origin` 两条 |
+| 提案绑定 | `proposal-decision-binding: 302 claim(s) ... 0 drift`、`sibling-decision: 3987 field(s) ... 0 disagreeing`、`gate-dir-copy-pairing: 5228 ... 0 with the two copies disagreeing`、`approval: 496 bindable ... 496 matched, 0 unbound` |
+
+**发布后的普查前进一格**：摘要行是
+`1194 row(s) read, 69 stating config, 65 stating provenance, 65 stating both, 4 config without provenance`
+——上一轮（030321）是 `1193 / 68 / 64 / 64 / 4`。差的那一格就是本轮：config +1、provenance +1、both +1，
+config-without-provenance **仍是 4**（A315 仍只打印那四条历史记录）。这一点值得记下来：本轮的
+`no_gate.json` 与 030321 一样只写 `config`、不写 `provenance`，而账本行仍然"stating both"——
+因为 §7.362 落地的写侧修复（`record_ledger.py` 的 `_ledger_provenance`）在写行时把它变成
+`{"kind": "unavailable", "why": "comparison carries config but no provenance object; ..."}`，
+而 A315 认这个显式标记。**上一轮修的写侧洞，这一轮第一次在无门禁行上被实际用到**。
+
+**发布前做过一次自纠，如实记**：第一次跑 `check_evidence.py` 得到 `WARNINGS: 504`，多出来的一条是
+**A169-gate-dir-copy-pairing**，落在 `benchmarks/results/gates/040355/no_gate.json:4`：同一个裁决的两份副本写了两种 `one_variable`
+——我最初把 `no_gate.json` 的 `one_variable` 取成了 lane3 提案自述的 `single_variable`（带
+`scripts/check_evidence.py:2415-2418` 的行号，更细），而 `proposals_decision.json` 的顶层 `one_variable`
+是裁决自己的口径（带 `:1166-1168` 的对照）。修法是把 `no_gate.json` 对齐到裁决顶层的那一句
+（并把提案原文的细版留在 `proposals.json` 的 `proposals.<lane>.single_variable`，另加
+`one_variable_source` 说明来源），重跑 `check_evidence.py` 回到 `WARNINGS: 503`、040355 零发现。
+**这一步发生在 M2 之前**，所以 `727e0b7d` 里就是最终形态；账本行在 M2 之前写出、其字段不含
+`one_variable`，因此不需要重记（行是不可回改的，也不该为一句散文重记）。
+
+（同一步还改了本节自己的一个引用写法：初稿把那条 A169 的位置写成 `040355/no_gate.json:4`，发布后自检的 **A54-citation-unresolved** 立刻抓到——相对路径解析不到、同名文件有 1088 个，读者跟过去什么也没有；改成 `benchmarks/results/gates/040355/no_gate.json:4` 后回到 `WARNINGS: 503`。这是文档引用、不是证据，所以它只算一次"写完自己查一遍"。）
+
+**这一节与 §7.364 的关系**：§7.364 是正节（A20 的比较规则统一、RED→GREEN 实测、真实归档逐项一致、
+四份性能 lane 的算术自我关闭、下一轮队列），本节只补发布后的数字。两处 carried 断言的更正
+（"日志逐字节相同"应为"发现面逐条相同"；lane2 的 GREEN 元组 `[1,1,0,0,1]` 结构上不可能、
+`24 → 9`/`504 → 489` 实为 `24 → 18`/`503 → 488`）在 §7.364.D。
+
+下一轮队列第一顺位仍是 §7.364.G#1：lane5 的 linear roof 同进程 A/B——它是唯一还挂在验收线上方的路径
+（删除上界 `r_b1 = 1.0961` → `index 1.0310`），已预登记预测 b1 ratio ∈ [1.13, 1.22]，
+实测若 > 1.35 就重开这条线；第二顺位是 §7.364.G#2（lane4 的 `_freeze_preconditions` 键不可用
+`threads` 拒收，拒收面 0/1193、11/11 包 `threads: 8`），第三顺位是收窄后的 lane1（"解析后为非正整数才拒"，
+且必须排在 lane3 之后、不得同轮）。A20 的这条线到此收口：同一个值在同一份检查器里只剩一条比较规则。
