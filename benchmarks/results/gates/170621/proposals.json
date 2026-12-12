@@ -1,0 +1,220 @@
+{
+ "schema_version": 1,
+ "cycle": "170621",
+ "filed_lanes": [
+  {
+   "lane": "lane1",
+   "id": "170621-lane1-prefill-guard-headroom-inert",
+   "verdict": "defer",
+   "filed_clock": "17:12:14",
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane1/proposal.json"
+  },
+  {
+   "lane": "lane2",
+   "id": "170621-lane2-attn-blocktable-copy-writethrough",
+   "verdict": "defer",
+   "filed_clock": "17:12:05",
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane2/proposal.json"
+  },
+  {
+   "lane": "lane3",
+   "id": "170621-lane3-linear-anchor-repoint",
+   "verdict": "defer",
+   "filed_clock": "17:11:16",
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane3/proposal.json"
+  },
+  {
+   "lane": "lane4",
+   "id": "170621-lane4-kvcache-zero-alias-comment",
+   "verdict": "defer",
+   "filed_clock": "17:11:32",
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane4/proposal.json"
+  },
+  {
+   "lane": "lane5",
+   "id": "170621-lane5-sampler-tail-hole-mask",
+   "verdict": "defer",
+   "filed_clock": "17:12:10",
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane5/proposal.json"
+  },
+  {
+   "lane": "lane6",
+   "id": "170621-lane6-bench-gate-digest-paired-with-a73-reader",
+   "verdict": "defer",
+   "filed_clock": "17:12:10",
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane6/proposal.json"
+  },
+  {
+   "lane": "lane7",
+   "id": "170621-lane7-kv-mirror-tautology",
+   "verdict": "defer",
+   "filed_clock": "17:11:38",
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane7/proposal.json"
+  },
+  {
+   "lane": "lane8",
+   "id": "170621-lane8-a103-warn-to-error",
+   "verdict": "approved",
+   "filed_clock": "17:28:50",
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane8/proposal.json"
+  }
+ ],
+ "filed": 8,
+ "lane_count": 8,
+ "not_filed": [],
+ "late_filed": [],
+ "filed_after_decision": [
+  "lane8"
+ ],
+ "approved": "170621-lane8-a103-warn-to-error",
+ "approved_lane": "lane8",
+ "record": "benchmarks/results/gates/170621/proposals_decision.json",
+ "note": "8 个车道各 1 份 JSON，全部早于 B1 `96b130ec`（17:30:18）。TL 恰好批准 1 条（lane8），其余 7 条 deferred（含 lane1/lane2/lane4 三条 worker 自评就是 DEFER 的），0 REJECT。关于「提案早于裁决」这一条，本轮只对 7 条成立，对 lane8 不成立，如实记在 filed_after_decision 里：lane8 的 proposal.json 在 17:26:58 已落盘（裁决文件把它记在 decisions.lane8.proposal_mtime 里，裁决引用的 id / single_variable / test_plan 都取自那一版），裁决 17:27:46 之后，替换 worker p170621-l8b 在收尾时又重写了一次该文件（mtime 17:28:50，比裁决晚 64 秒）。重写那一版仍是同一条提案（同 id、同 single_variable、同 files、同 test_plan），但 17:26:58 的字节副本已经被覆盖、无从逐字比对，所以这里不写「全部早于裁决」。",
+ "proposals": {
+  "lane1": {
+   "id": "170621-lane1-prefill-guard-headroom-inert",
+   "role": "调度/批处理",
+   "worker_verdict": "DEFER",
+   "single_variable": "Whether the guard is allowed to reclaim headroom from the chunked (WAITING) head instead of being suppressed by it -- i.e. the headroom clause's treatment of a waiting sequence's up-front block reservation. Nothing else: the counter's increment/reset points, MAX_CONSECUTIVE_PREFILL_ONLY_STEPS, the token budget, admission rule, preemption order and postprocess stay byte-identical; blocks_needed stays a read-only helper.",
+   "files": [
+    "mini_vllm/engine/scheduler.py",
+    "tests/test_scheduler.py"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane1/proposal.json",
+   "filed_clock": "17:12:14",
+   "verdict": "deferred"
+  },
+  "lane2": {
+   "id": "170621-lane2-attn-blocktable-copy-writethrough",
+   "role": "Attention/KV cache",
+   "worker_verdict": "DEFER",
+   "single_variable": "Copy semantics of the dtype cast on the decode block-table slice: `.to(torch.long)` vs `.to(torch.long, copy=True)` (one token added to line 343, nothing else).",
+   "files": [
+    "mini_vllm/layers/attention.py:343 (the aliasing cast+clamp_ on the b>1 naive decode paged-gather path; sole site of the proposed change)",
+    "mini_vllm/layers/attention.py:287 (block_tables = context.block_tables; caller-owned tensor that the in-place clamp_ reaches)",
+    "mini_vllm/engine/model_runner.py:470 (prepare_block_tables emits torch.int32, so the buggy branch is not reachable from the eager engine)",
+    "mini_vllm/engine/model_runner.py:780 (cudagraph block-table buffer is torch.int32; also not reachable)",
+    "tests/test_attention_ragged_decode.py:60 (fixture hardcodes dtype=torch.int32 -> existing non-mutation assertion cannot exercise the aliasing branch)",
+    "tests/test_attention_ragged_decode.py:147 (existing invariant `assert torch.equal(context.block_tables, tables_before)`; correct, but green only because of the int32 fixture)",
+    "scripts/run_gate.py:117 (perf gate bar --min-perf-index default 1.03)"
+   ],
+   "declared_timed_path": [
+    "mini_vllm/layers/attention.py"
+   ],
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane2/proposal.json",
+   "filed_clock": "17:12:05",
+   "verdict": "deferred"
+  },
+  "lane3": {
+   "id": "170621-lane3-linear-anchor-repoint",
+   "role": "Linear/量化禁区 / linear layers and quantization — read-only proposal round, repo /data/home/lucasbai/code/mini-vllm",
+   "worker_verdict": "BUILD",
+   "single_variable": "Repoint the dead `linear.py:58` / `linear.py:81` / `linear.py:94` anchors to `linear.py:99` in prose, plus exactly one assert message string. No source line, no constant, no threshold, no test logic, no timing path.",
+   "files": [
+    "docs/SCHEDULED_CYCLE_PROMPT.md:137 — `（`linear.py:58`，覆盖 rows 1–8）` -> `linear.py:99`. LIVE prose, this is the cycle prompt a human reads; the citation is the sole anchor for the bit-exactness claim (rows 1,2,3,4,8 exact / 6.1e-5 at rows 5,6,7, which is unchanged by the repoint).",
+    "docs/ANALYSIS_STEP_PROFILE_2026.md:28 — `mini_vllm/layers/linear.py:81,93` -> `mini_vllm/layers/linear.py:99`. Both numbers are stale: 81 and 93 are docstring measurement prose today.",
+    "tests/test_lm_head_last_token.py:19 — module docstring `(`linear.py:58`)` -> `(linear.py:99)`. Pure docstring, not an assert, not executed.",
+    "tests/test_linear_panel_plan_cache.py:113 — THE ONE assert message: `assert pinned is not None, \"the cache must hold the weight (linear.py:94 stores it for this reason)\"` -> `linear.py:112`. Line 94 is docstring prose; the actual store is `entry = cache[key] = (weight, _panel_plan(weight, bias))` at line 112."
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane3/proposal.json",
+   "filed_clock": "17:11:16",
+   "verdict": "deferred"
+  },
+  "lane4": {
+   "id": "170621-lane4-kvcache-zero-alias-comment",
+   "role": "内存分配 / memory allocation",
+   "worker_verdict": "DEFER",
+   "single_variable": "The integer value assigned to Config.num_kvcache_blocks: 0 vs -1. It is a NON-variable for behaviour — both values are captured by the same `<= 0` predicate and produce the same block count, so there is no second independent axis to vary. A genuine single-variable experiment only exists if the code is changed to give 0 its own branch.",
+   "files": [
+    "mini_vllm/engine/model_runner.py",
+    "mini_vllm/config.py",
+    "tests/test_engine_e2e.py",
+    "README.md"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane4/proposal.json",
+   "filed_clock": "17:11:32",
+   "verdict": "deferred"
+  },
+  "lane5": {
+   "id": "170621-lane5-sampler-tail-hole-mask",
+   "role": "Tokenizer/采样 / sampling",
+   "worker_verdict": "BUILD",
+   "single_variable": "Mask the tokenizer's unnamed tail in the sampler: give Config a new field `token_id_limit` (default None = old behaviour, i.e. table bound only), fill it once in LLMEngine.__init__ right after the existing `config.eos = self.tokenizer.eos_token_id` line with the ALREADY-EXISTING helper `token_id_upper_bound(config.vocab_size, self.tokenizer)` (config.py:163), hand it to `Sampler(token_id_limit=...)` at model_runner.py:119, and in Sampler.forward right after `logits = logits.float()` do an OUT-OF-PLACE `logits = logits.index_fill(-1, torch.arange(limit, logits.shape[-1], device=...), float('-inf'))` before the greedy short-circuit, so both greedy and sampling see the narrowed support. Out-of-place/copy is mandatory for the same reason the existing ban_ids `index_put` comments give: logits may be a view of the persistent CUDA-graph output buffer and `.float()` is an identity for float32.",
+   "files": [
+    "mini_vllm/config.py (new Config field token_id_limit, default None; helper token_id_upper_bound already exists at :163 and needs no change)",
+    "mini_vllm/engine/llm_engine.py (one line after :44 `config.eos = self.tokenizer.eos_token_id`, filling config.token_id_limit) -- INSIDE the timed tuple",
+    "mini_vllm/engine/model_runner.py (:119 `self.sampler = Sampler()` -> Sampler(token_id_limit=config.token_id_limit))",
+    "mini_vllm/layers/sampler.py (index_fill the tail after `logits = logits.float()`, before the greedy short-circuit) -- INSIDE the timed tuple"
+   ],
+   "declared_timed_path": [
+    "mini_vllm/engine/llm_engine.py",
+    "mini_vllm/layers/sampler.py"
+   ],
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane5/proposal.json",
+   "filed_clock": "17:12:10",
+   "verdict": "deferred"
+  },
+  "lane6": {
+   "id": "170621-lane6-bench-gate-digest-paired-with-a73-reader",
+   "role": "基准方法学 / benchmark methodology",
+   "worker_verdict": "BUILD",
+   "single_variable": "The digest subject of the gate's provenance record plus the A73 field->path reader, changed together as one unit: provenance gains bench_gate_sha256 (subject = benchmarks/bench_gate.py) and check_gate_script_identity generalises its single hardcoded (field, path) pair into a 2-entry mapping {(gate_script_sha256 -> scripts/run_gate.py), (bench_gate_sha256 -> benchmarks/bench_gate.py)}. Nothing else changes; benchmarks/bench_gate.py itself stays byte-identical.",
+   "files": [
+    {
+     "path": "scripts/run_gate.py",
+     "change": "add one provenance line beside line 727: \"bench_gate_sha256\": hashlib.sha256((ROOT / \"benchmarks\" / \"bench_gate.py\").read_bytes()).hexdigest(), where ROOT is defined at scripts/run_gate.py:37 as Path(__file__).resolve().parent.parent. +1 line (+2 if guarded by an is_file() check so a tree without the file still stamps a row)."
+    },
+    {
+     "path": "scripts/check_evidence.py",
+     "change": "A73 only. Add a module constant near check_gate_script_identity (line 7597) mapping field -> repo-relative path; parameterise _a73_gate_script_digests(repo) into _a73_file_digests(repo, relpath) — three literal 'scripts/run_gate.py' sites become the argument (the git log pathspec ~7563, the cat-file specs f-string ~7572, and the live working-tree read ~7655-7658); loop over the mapping in check_gate_script_identity collecting recorded[field][digest], resolving each digest against its own field's history, and emitting the same WARN id A73-gate-script-unresolved with the field name in the message and loc(rec, '\"<field>\"'). ~30-40 lines touched, no new check id."
+    },
+    {
+     "path": "tests/test_check_evidence_gate_script_identity.py",
+     "change": "add 2-4 cases: a bench_gate_sha256 digest of a committed benchmarks/bench_gate.py resolves; an unknown bench_gate digest is WARNed with the field named; a row carrying only the legacy gate_script_sha256 still resolves (regression guard for the 60 rows); a row carrying both is counted once per field."
+    },
+    {
+     "path": "benchmarks/bench_gate.py",
+     "change": "MUST NOT BE TOUCHED. Current sha256 662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523 (13187 bytes) must remain the delivered byte content; if it changes, the proposed digest history gains a revision for no methodological reason and the row stamped during this cycle stops matching the reviewed script."
+    }
+   ],
+   "declared_timed_path": [
+    "benchmarks/bench_gate.py"
+   ],
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane6/proposal.json",
+   "filed_clock": "17:12:10",
+   "verdict": "deferred"
+  },
+  "lane7": {
+   "id": "170621-lane7-kv-mirror-tautology",
+   "role": "正确性/测试 (correctness and tests)",
+   "worker_verdict": "BUILD",
+   "single_variable": "Replace the constant-folded tail `== 20 < 35` on line 301 with an assertion that compares the 20 MiB headroom against the test's own derived row size (ROW_BYTES), leaving every other line, constant and test untouched.",
+   "files": [
+    "tests/test_kv_mirror_budget.py:301"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane7/proposal.json",
+   "filed_clock": "17:11:38",
+   "verdict": "deferred"
+  },
+  "lane8": {
+   "id": "170621-lane8-a103-warn-to-error",
+   "role": "发布工程",
+   "worker_verdict": "BUILD",
+   "single_variable": "The severity literal in the three add(...) calls of check_release_thresholds(): scripts/check_evidence.py:10248 (missing-side branch, 'WARN' -> 'ERROR'), :10257 (direction-mismatch branch), :10266 (magnitude-mismatch branch). Nothing else changes: no count, no message text, no regex, no threshold keys, no baseline entry.",
+   "files": [
+    "scripts/check_evidence.py:10248  add(rep, 'docs', 'WARN', 'A103-release-threshold-drift', ...) -> 'ERROR'  (stated is None or enforced is None)",
+    "scripts/check_evidence.py:10257  add(rep, 'docs', 'WARN', 'A103-release-threshold-drift', ...) -> 'ERROR'  (stated_direction != direction)",
+    "scripts/check_evidence.py:10266  add(rep, 'docs', 'WARN', 'A103-release-threshold-drift', ...) -> 'ERROR'  (abs(stated_value - enforced) > 1e-9)",
+    "tests/test_check_evidence_release_thresholds.py: appended one test (test_a_drift_is_hard_so_the_run_fails) after test_a_tree_without_the_documents_is_not_an_error, reusing the file's existing _repo()/_scan() helpers"
+   ],
+   "declared_timed_path": [],
+   "filed_at": "/data/home/lucasbai/dsh_output/170621/lane8/proposal.json",
+   "filed_clock": "17:28:50",
+   "verdict": "approved"
+  }
+ }
+}
