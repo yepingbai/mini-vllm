@@ -343,7 +343,10 @@ def _contract(cycle: dict) -> dict:
     the ``--model`` the gate was pointed at, and ``config.threads`` the thread
     count.  Both are copied when present, so a run against another checkpoint or
     another thread count freezes what it ran, not what this writer was compiled
-    with.  ``dtype`` and ``device`` are recorded nowhere in the archive and stay
+    with.  A ``threads`` that is present but not a positive integer is *refused*
+    rather than rewritten to the literal: ``_num()``'s tolerance would otherwise
+    freeze a count the row never stated.  ``dtype`` and ``device`` are recorded
+    nowhere in the archive and stay
     constants; the seven legacy bundles (v001-v007) predate ``provenance`` and
     ``config`` entirely, so the literal remains the fallback rather than a
     refusal.
@@ -355,9 +358,26 @@ def _contract(cycle: dict) -> dict:
         if name:
             contract["model"] = name
     config = cycle.get("config") if isinstance(cycle.get("config"), dict) else {}
-    threads = _num(config.get("threads"))
-    if threads is not None:
-        contract["threads"] = int(threads)
+    if "threads" in config:
+        # A *stated* thread count is judged raw, never laundered.  ``_num()`` plus
+        # ``int()`` used to map "abc"/""/null to 8, "8"/8.0 to 8 and true to 1
+        # before the positive-integer check in ``_freeze_preconditions`` could see
+        # the value, so a bundle could claim a count its row never stated and no
+        # reader could tell.  The predicate is the one A316 applies on the read
+        # side (``scripts/check_evidence.py``), so reader and writer judge the same
+        # bytes the same way; an absent key (the seven legacy rows) still falls
+        # back to the literal, and a ``config`` that is not a dict is not a
+        # statement at all.
+        raw = config["threads"]
+        if isinstance(raw, bool) or not isinstance(raw, int) or raw <= 0:
+            raise BundleError(
+                f"refusing to freeze run {cycle.get('run_id')!r}: the row states "
+                f"threads={raw!r}, which is not a positive integer, although the row "
+                "states the field; a bundle that names a thread count its row never "
+                "stated describes a machine the run did not use, and an immutable "
+                "version can never be corrected afterwards"
+            )
+        contract["threads"] = raw
     return contract
 
 
@@ -653,11 +673,11 @@ def _freeze_preconditions(cycle: dict, version: str, ledger_dir: Path = LEDGER) 
     # positive integer`` for 0 and -1 (measured), and the gate arms the count at
     # ``bench_gate.py:298``, so no successful run can produce one.  ``bool`` is
     # named first because ``True`` is an ``int`` and ``True == 1``; ``_contract``
-    # cannot emit it today (``int(_num(True))`` is already ``1``), and this keeps
-    # the predicate honest if the writer ever starts recording the raw value.
-    # Nothing legitimate is refused: 11/11 frozen bundles state 8, all 66 ledger
-    # rows that state a thread count state int 8, and the seven legacy rows still
-    # freeze the literal (measured).
+    # no longer launders one into ``1`` (it refuses a stated ``True``, §7.367), so
+    # this arm is what a hand-written or older bundle would meet.
+    # Nothing legitimate is refused: 11/11 frozen bundles state 8, all 71 ledger
+    # rows that state a thread count state int 8 (66 when §7.362 measured this),
+    # and the seven legacy rows still freeze the literal (measured).
     threads = contract.get("threads")
     if isinstance(threads, bool) or not isinstance(threads, int) or threads <= 0:
         raise BundleError(

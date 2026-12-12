@@ -37082,3 +37082,135 @@ vs 上上轮 `1194/69/65/65/4`、WARNINGS 491、行 26 键）；2 条不可复�
 `id-citation 1804→1811`、`definition-shadow 799→800`、`dead-statement 6686→6697`、
 `host-path 14000→14017`、`call-signature 11535→11564`（文件 493→494）、`regex-literal 271→271`、
 `doc-cli-flags [579,722,12]→[584,727,12]`（5 条新 claim 全是本节引用的脚本，无新增未知）。
+
+## §7.367 写出去的 bundle 也得用读进来那把尺子：`version_snapshot._contract()` 不再洗掉「说了但不是数」的 `threads`（cycle 073056，2026-12-13 07:30，agent1）
+
+§7.366.G#1 把 laneE 排在下一轮第一顺位，并写明理由：「A316 与它是同一块地的两侧：A316 管读出来的行，
+laneE 管写出去的 bundle」。本轮照此施工，登记变量为 laneH（同一件事的施工定义），
+`decision: rejected`、`kind: no_gate`——改动落在 `scripts/version_snapshot.py` 与两份测试，
+与两个 timed tuple（`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py`）的交集为空。
+
+### §7.367.A 为什么这是一条债：下游那道检查永远看不到原始字节
+
+HEAD 的 `_contract()`（`scripts/version_snapshot.py:336`）只用了三行就把 `config.threads` 收进契约：
+`config = cycle.get("config") if isinstance(cycle.get("config"), dict) else {}`、
+`threads = _num(config.get("threads"))`、`if threads is not None: contract["threads"] = int(threads)`。
+`_num()`（`:77`）的职责是「能读成数就读成数」，于是 `"abc"`/`""`/`null` 落成 `None` 并由字面量 8 兜底，
+`"8"`/`8.0` 落成 `8.0`、`int()` 后是 8，`True` 落成 `True`、`int()` 后是 **1**。
+后果不在这一层显形，而在下一层：`_freeze_preconditions` 的正整数检查（`:681-690`）看到的永远是一个洗干净的
+`int`，所以「行里写了 `threads` 但写的不是数」这件事**不可能**在那里被拒绝——它只拦得住 `0`/`-1` 这种
+「洗干净了的坏值」，而洗的过程本身已经把类型漂移变成了一个合法的 8。写出去的 bundle 是不可改的版本目录，
+读侧 A316 只能在事后报 WARN，写侧却在这一刻把 byte 固化了。
+
+### §7.367.B 谓词的四个次序细节
+
+1. **bool 先于 int**。`True`/`False` 是 `int` 的子类，只写 `isinstance(raw, int)` 会把 `True` 当成 1 放过，
+   所以先判 `isinstance(raw, bool)`。
+2. **缺席仍然回落 8**。`"threads" not in config` 直接跳过：v001–v007 的 7 条源行 `config == null`，
+   它们的 bundle 依赖「缺席 → 字面量 8」。这条回落是 §7.362 的既有语义，本轮不动。
+3. **`config` 非 dict 不是陈述**。沿用 A315/A316 的规则跳过，同一行不该被两条路径双重指控。
+4. **拒绝发生在写之前**。`BundleError` 在 `_contract()` 里抛出，早于 `versions/<vNNN>/` 与 `.tmp-*`
+   的任何落盘；集成测试（合成坏行 `run_id 999005`，`threads="8"`）断言拒绝后 `versions/` 里没有新增
+   `v*` 目录、没有 `.tmp-*`、`index.json` 字节不变。这不是「失败得干净」的修辞，是断言的字节。
+
+实现只在 `scripts/version_snapshot.py:361-380` 这一块：`if "threads" in config:` 取原始值，
+`isinstance(raw, bool) or not isinstance(raw, int) or raw <= 0` 时抛 `BundleError`，消息带 `run_id` 与 `repr(raw)`；
+否则 `contract["threads"] = raw`。字面量 8 的默认、model 的复制、下游 `:681` 的正整数检查、`CONTRACT_KEYS`、
+`_num()` 本体**都没有改**。文档串同时补了一句：说了但不是正整数的 `threads` 是*拒绝*而不是改写成字面量。
+
+### §7.367.C 实测面：今天 0 行被拒，11/11 bundle 逐字节不变
+
+- 真实档案全量扫：**1196 行、71 行写了 `threads`、71 行都是 `int 8`、0 行会被拒**。
+  新测试文件里的 real-archive sweep 断言 `stating >= 71` 且 `refused == []`，所以这个「0」是每次跑套件都重算的，
+  不是本轮的一次性观测。
+- 11/11 冻结 bundle 的 `contract.threads` 都是 8；v001–v007 的源行 `config == null`，走缺席回落。
+  提案里「11 份 bundle 中有人的 threads 不是 8」这个前提是错的（实测全部是 8），但结论不受影响：
+  本轮改的是**未来**的写侧，不是修历史。
+- 自普查位移（施工后、发布前，`preconstruct_check.log`）：`host-path 14017→14022`（10 个脚本不变，
+  多出的 5 个字符串就是新错误文案与文档串）、`call-signature 11564→11584`（文件 494→495，新测试文件）、
+  `id-citation 1811` 不变、`definition-shadow 800` 不变、`dead-statement 6697` 不变、`regex-literal 271` 不变、
+  `doc-cli-flags [584,727,12]` 不变。`ERRORS 0 / WARNINGS 491`，与上一轮发布后逐位相同；
+  `config-provenance: 1196 / 71 / 67 / 67 / 4`、`config-threads: 1196 / 71 / 71 / 0` 也与发布后逐位相同
+  ——A316 在读侧的计数不会因为写侧的谓词变化而移动一格。
+- 新测试文件 `tests/test_version_snapshot_contract_threads_stated.py` 共 181 行、**17 个节点**
+  （4+2+1+2+3+1+1+1+1+1）：文本 `"abc"`/`""`/`" 8 "`/`"8"`、浮点 `8.0`/`0.5`、`None`、`True`/`False`、
+  `0`/`-1`/`-8`、缺席→8、非 dict→8、合法 `4`/`8` 照抄、拒绝不留痕、真实档案 sweep。
+  已有 `tests/test_version_snapshot_contract_usability.py` 只改散文（模块文档串与 `bool` 用例上方注释），
+  断言一条没动；四个 `tests/test_version_snapshot*.py` 合计 **140 passed**。
+
+### §7.367.D 五条性能 lane：全部自关，最高 1.0095
+
+本轮把「还剩多少」这件事一次算到了底，五条全部以**上界**关闭，没有一条进队列可单独开轮：
+
+1. **laneA（scheduler/batching）**：按门禁口径在进程内给真实引擎打点（b1 1×128/16、b8 8×128/16，
+   15 个纯 decode step 取中位）。整块 scheduler+batching——`schedule` 0.0112/0.0186 ms、
+   `postprocess` 0.0137/0.0271、`plan_kv_mirror` 0.0065/0.0205、`prepare_decode` 0.0845/0.1071、
+   `prepare_sample` 0.0351/0.0454、seeds、bans 与 `run()` 残差——在 b1 只占 0.2285 ms / 70.33 ms = **0.325%**，
+   b8 0.3687 ms / 104.81 ms = **0.352%**。全部归零 `r_b1 = 1.00326`、`r_b8 = 1.00353` ⇒ `index ≤ 1.00226`
+   （按 gate 自己的 56.8/106.5 ms 基线是 1.00250），连 sampler 一起白送才 1.00548。
+   两个 falsifier 也测了：attention metadata 每 step 只算一次（不是每层）、`prepare_decode+block_tables`
+   合计 0.10–0.12%；唯一可施工的 staging 缓冲只值 21–25 µs/step（1.00020）。**这条线关死**。
+2. **laneB（decode KV 读侧布局）**：真实 `Attention.forward` 28 层在 gate 形状
+   （B=8、H_q=16、H_kv=8、D=128、L=143）上 attention 占 b8 7.72 ms / 99.50 ms = **7.8%**、
+   b1 2.90 ms / 56.50 ms = 5.1%，与插桩引擎的 8.6% 两个方法互证。唯一可施工变量（把 SDPA 操作数变 contiguous）
+   是**负的**：每层读侧 151.7→122.2 µs，但要花 58.8 µs 拷贝，按 28 层算 b8 净 **+0.82 ms/step 更慢**（b1 +0.34），
+   CPU-time 上拷贝是收益的 6.16 倍。关死的依据是带宽恒等式：b8 每 step 必须读 263 MB KV，
+   263 MB / 4.25 ms = **62 GB/s**，SDPA 已在它必须读的字节的带宽水平上。零成本 attention（不可能）才 1.0455，
+   最好的读侧改法 `index ≤ 1.0038`。**关死**——要再动只能换 KV 的数据类型/布局，那属于量化门，不进队列。
+3. **laneC（LM head 的 rows 感知 panel）**：把 622.3 MB 的账算到底：纯读地板 **9.008 ms**（69.1 GB/s），
+   b1 现在 4 panels 10.823 ms = 57.5 GB/s = 83.2% 地板，8 panels 9.048 ms = 68.8 GB/s = **99.6%** 地板，
+   所以 b1 的真实可回收量是 **1.775 ms** ⇒ `r_b1 = 63.4455/(63.4455−1.775) = 1.0288` ⇒ **`index 1.0095`**
+   （绝对 1.0097）。b8 的 18.535 ms 看似只有 49% 地板，但它证明了那是陷阱：M=8 fp32 GEMM 平台只有
+   175.1 GFLOP/s ⇒ 地板 14.216 ms，8 panels 的 b8 反而更慢。族天花板（head 全免费、只剩 kernel 地板）
+   也只 **1.0247**，仍在 A/A 噪声带 0.97–1.03 内、低于 MDE 1.0382。**关死**，只作为 kernel 清单第一步。
+4. **laneD（decode 分配churn）**：每 step **1533/1564 次** alloc+free = 0.54/0.55 ms，整块归零
+   `index ≤ 1.0049`；**边际分配成本实测 0.324–0.387 µs**，上一轮引用的 2.7 µs 是错的（那条数字来自 prefill
+   的尺寸无关段），本轮更正。唯一可施工的 RMSNorm scratch hoist ≤1.002。**关死**，只作清理项。
+5. **laneE（greedy argmax 尾巴）**：tail 0.42–0.51 ms，占比 sub-1% ⇒ `index ≤ 1.0040`；
+   `torch.max(...).indices` 微改 1.00075。**关死**，只作清理项。
+
+五条 lane 的数字全部是**上界或负数**，没有一份把「实测比值」写成「实测收益」；最高的 1.0095 也低于门禁 1.03 与 MDE 1.0382，所以本轮没有性能变量可施工——这与 §7.366.D 的结论同形，但这一次是**自己把自己的假设关死**，不是「没时间测」。
+
+### §7.367.E 读侧的两个发现（成立，但排队）
+
+1. **laneF：`docs/ANALYSIS_ROUNDS_VS_REPEATS.md:26` 把估计量写错了**。该行说「门禁的实际估计器是一次 draw
+   内 rounds 轮 perf_index 的中位数」，而真实估计器（`run_gate.py:708-714` → `collect()`）是
+   **三个 case 比值的几何均值，每个比值的中心是全部 8 个样本的池化中位**——这正是 `RELEASE_STANDARD.md`
+   §4.2 第 3 步要的、也是 A11 已经在强制的。laneF 重放 69 个归档 gate 的原始样本，逐位复现各自 headline
+   （误差 **0.0e+00**），并量化两个中心的差：`|池化 pi − 逐轮 pi 中位|` 最大 **3.13pp**、p90 2.51pp、
+   均值 0.87pp、**21/69 超过 1pp**，且 **3/69 会翻转 1.03 结论**（如 210135：1.0311 vs 0.9999）。
+   反证也在仓库里：`docs/CYCLE_RUNBOOK.md:902` 记录「行级 perf_index 等于其四轮值的中位数」在 **0/60** 行成立。
+   本轮不施工（一轮一变量，已批 laneH），排下一轮第一顺位：纯文档 + 一张表。
+2. **laneG：A198 的 WARN 文案还指着错的 parser**。051401（`6a822050`）把谓词改成「每个 `--flag` 对它自己
+   inline-code span 命名的 parser 判定」，但消息仍插值 `name`——即 `:17593` 的 `A198_SCRIPT.search(line).group(1)`，
+   行内**第一个** `scripts/<name>.py`，可能根本不是判它的那个 parser。谓词、severity、id、`docflag` 路径/行号、
+   `docflag_counts` 都已是 span-owner 口径，只有文案没跟。排下一轮第二顺位，只动消息分支、不动谓词。
+
+### §7.367.F 门禁与版本
+
+- 门禁：**没跑**。批准物是 `scripts/version_snapshot.py` 与两份测试，与两个 timed tuple 的交集为空，
+  开了也测不到本轮任何一行；`kind: no_gate`、`perf_index: 1.0`、`b8_tok_s` 标注 carried
+  （仍取 015712 发布行的 78.76，本轮零计时用例）。
+- 版本：**不新增**。只有 accepted 行才会被冻成版本；本轮是 `rejected`（`no_gate`），版本仍是 v011（11 个快照）。
+
+### §7.367.G 下一轮队列
+
+1. **laneF（第一顺位）**：`docs/ANALYSIS_ROUNDS_VS_REPEATS.md:26` 的估计量口径更正 + 一张
+   「池化 vs 逐轮」的实测表（69 个 gate、3.13pp、3 个翻转）。纯文档，`no_gate`。
+2. **laneG（第二顺位）**：A198 的 WARN 文案改成命名 **span owner**，并说明与行首脚本的分歧；
+   一条钉住粗文本的既有测试跟着改断言 + 一条新用例。
+3. **laneC 的 b1 8-panel head**（实测 1.775 ms、99.6% 读墙、`index 1.0095`）：只作 kernel 清单第一步，不单独开轮。
+4. **laneB 的 attention**：62 GB/s 已到 b8 必须读的字节的带宽水平；只有换 KV 数据类型/布局才可能再动，
+   属量化门，**不进队列**。
+5. **laneD 的 RMSNorm scratch hoist（≤1.002）与 laneE 的 `torch.max` 微改（1.00075）**：只作清理项。
+6. **laneA 的 scheduler/batching 线**：已按上界关闭（≤1.00250），不再进队列。
+
+### §7.367.H 校核
+
+- 8 份提案 mtime 全部早于裁决（07:35:02–07:43:20 vs 07:44:18）；裁决文件只写一次（`tl/decision.json`），
+  此后没有改过任何提案；施工在这之后（`scripts/version_snapshot.py` 的编辑时间晚于 07:44:18）。
+- 本轮 8 份提案 `gate_required` 全 false；五条性能 lane 的数字都是**上界或负数**；没有 accepted 性能变量，
+  所以没有 B1/B8 计时、没有 A/A、没有版本冻结。
+- 提交后 `git status --porcelain` 为空；全量套件跑在干净树上、且**跑之前**
+  `benchmarks/results/gates/073056/` 还不存在（§7.364.H 的自伤教训）。
+- `benchmarks/bench_gate.py` sha256 与冻结值一致；`mini_vllm/` 零改动；`main` 未触碰（仍是 `882232ae`）。

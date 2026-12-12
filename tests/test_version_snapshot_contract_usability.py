@@ -8,13 +8,15 @@ the empty value on disk (CLI exit 0), and A20 then called the bundle *matched*
 unbound.  A version directory is never rewritten, so the freeze is the only place
 that can be caught.
 
-Which keys are judged: ``dtype`` and ``device`` only.  They are this writer's own
-literals and no row records either, so a blank one can only be a defect in the
-writer.  ``model`` and ``threads`` are copied from the accepted row and fall back
-to those same literals for the seven legacy rows (v001-v007), and ``threads`` is
-an int -- so a text-shaped rule there would audit a fallback as if it were the
-row's own statement, or refuse all 11 real bundles.  The last two tests pin that
-side: a legacy-shaped row still freezes, and every frozen bundle still passes.
+Which keys ``_freeze_preconditions`` judges here: ``dtype`` and ``device`` only.  They
+are this writer's own literals and no row records either, so a blank one can only be
+a defect in the writer.  ``model`` and ``threads`` are copied from the accepted row and
+fall back to those same literals for the seven legacy rows (v001-v007), and a *stated*
+``threads`` is judged at the point it is copied -- ``_contract`` refuses anything that
+is not a non-bool positive int instead of laundering it through ``_num()``/``int()``
+(``tests/test_version_snapshot_contract_threads_stated.py``), while an absent key keeps
+the literal.  The last two tests pin that side: a legacy-shaped row still freezes, and
+every frozen bundle still passes.
 """
 
 from __future__ import annotations
@@ -230,9 +232,10 @@ def test_a_non_positive_threads_count_is_refused_before_writing(tmp_path, monkey
 
 def test_a_boolean_threads_count_is_refused_too(tmp_path, monkeypatch):
     # ``True`` is an ``int`` in Python and ``True == 1``, so a positivity rule that
-    # does not name bools first would wave it through.  ``_contract`` cannot emit
-    # it today (``int(_num(True))`` is already ``1``), so this pins the predicate
-    # against the day someone makes the writer record the raw value.
+    # does not name bools first would wave it through.  ``_contract`` now refuses a
+    # stated boolean before it can emit one (see
+    # ``test_version_snapshot_contract_threads_stated.py``), so this pins the
+    # downstream check against a monkeypatched contract.
     monkeypatch.setattr(
         snap,
         "_contract",
