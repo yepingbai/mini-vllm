@@ -115,6 +115,10 @@ def _reattach(aside: Path) -> bool:
     ``aside`` for forensics instead of being destroyed).
     """
     try:
+        stamp = aside.stat()
+    except OSError:
+        stamp = None
+    try:
         LOCK.mkdir()
     except OSError:
         return False
@@ -124,6 +128,16 @@ def _reattach(aside: Path) -> bool:
         aside.rmdir()
     except OSError:
         return False
+    # ``mkdir`` and each ``rename`` bump the directory mtime, which is the only
+    # staleness clock (``lock_age_s``, runbook "age 按锁目录 mtime 算").  Put the
+    # old one back: a refused release is never progress -- it happens only when
+    # the ownership proof failed -- so it must not rewind a lock that had
+    # already aged past the TTL into looking brand new.
+    if stamp is not None:
+        try:
+            os.utime(LOCK, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+        except OSError:
+            pass
     return True
 
 
