@@ -33748,3 +33748,36 @@ M3 再 +1 → 下一轮的 base 是 **2231**（§L 记实测值）。
    零判别力；`benchmarks/bench_gate.py` 一字节不动。
 7. lane2 `attention.py:343` int64 block table 的 `clamp_` 写穿（潜伏，等该文件下次被编辑时顺手做）。
 8. `check_evidence.py` A103 `WARN→ERROR`；A64 静默跳过失明（`:6416-6421`）；A73 维持 WARN。
+
+### L. 发布结果（实测值，写在这里的都是跑出来的）
+
+| 检查 | 结果 |
+| --- | --- |
+| 发布前 `check_evidence --since 143901` | `RESULT: FAIL (13 new error(s))`、`ERRORS: 13 (0 baselined, 13 new); WARNINGS: 488`——13 条全是投影漂移（A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37 看板 11 条、A44/A45 注册表 2 条），即「行已存在、投影还没重盖」（`prepublish_check.log`） |
+| 发布前 `prelease_publish.py --check --run-id 143901` | **`RC=1`**、`--check: 8 derived artifact(s) are STALE; re-run without --check to republish`（`prepublish_publish_check.log`）。这不是拒绝：同一份输出里 `versions: 11 个快照已是最新`、`gate_registry: 1179 entries (in memory, nothing written)`、`changed : 无（产物已是最新）`，且**没有**出现 `invariant: ... refusing to publish`；`--check` 在派生投影陈旧时按设计返回 1（源码 `if stale or blocked: return 1`）。§H 里那句「RC 必须 0」是错的，实测口径应改为「RC=1 且不带 invariant 拒绝」 |
+| B1 / B2 | `275e049a` / `e5f87608` |
+| M1 `git merge --no-ff` 进 `prerelease` | `fe1d448b`（9 files changed, 941 insertions(+), 14 deletions(-)） |
+| M2 `prelease_publish.py --run-id 143901` | **`RC=0`**，`#1179 143901 · rejected · perf_index 1.0000 · 143901-lane8-ledger-refusal-before-first-write`、`latest: #1179 143901 · rejected · 12-12 15:21`、`changed` 列 10 个文件、`elapsed 2.2s`；提交 `f32879de`（10 files changed, 68 insertions(+), 34 deletions(-)）（`publish.log`） |
+| 发布后 `check_evidence --since 143901` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 484`、**`RESULT: PASS`**（`postpublish_check.log`） |
+| 发布后 `prelease_publish --check` | **`RC=0`**、`changed 无（产物已是最新）`、`versions v011 (11 个快照)`（`postpublish_publish_check.log`） |
+| 发布后 `check_release_state.py` | `ok true`、`problems []`、`ledger_cycles 1179`、`accepted 11`、`versions 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2230`（`release_state_after_push.log`） |
+| `git ls-remote origin prerelease` / `… 143901-agent1` | 两个 ref 都是 `f32879dea56a80cda74553f9d61ca5ccbbfbf374`（M2 之后的 HEAD，实测；M3 提交后两个 ref 再各前进一个提交） |
+
+M2 这一次走的正是本轮改过的**成功路径**：`ledger_history_violations()` 在 `main()` 里前置到 0g 之前执行，因为本轮账本行是
+**新增**（1179）而不是改写历史行，`ledger_history` 为空、0h 不触发，于是 0g 的 `published{final_head,contract}` 盖一次就到了位，
+没有「拒绝之后又留下证据」的残留。实测可对照：`benchmarks/results/gates/143901/pytest.json` 在 M2 里 `+8` 行（就是这次盖章），
+而 `changed` 列的另外 9 个文件是注册表/趋势/看板三组重盖——与 `no_gate.json` 的 `regenerated_artifacts_by_publish`（10 条）逐项一致。
+
+发布前那 13 条 error 一条都没指向本轮的新代码或新账本行：A44/A45 说的是注册表还差 143901 这一行，其余 11 条是看板/索引少一行
+导致的整体错位；重盖投影后同一命令 0 条 error。WARNINGS 从 488 降到 484 **不是**「本轮修掉了 4 条警告」：逐条比对两份日志的
+arm 直方图，只有两个 arm 的计数下降——`A91-dashboard-tally-drift` 3→0 与 `A192-trend-summary` 1→0，合计正好 4 条；
+`diff` 里其余行是那 13 条 error 的 arm 名从 ERRORS 段消失，不是警告。两条下降的 arm 都是投影类弱提示，新行进了账本、投影重盖后
+不再成立。本轮没有改任何一条检查规则（`check_evidence.py` 一字节未动），新增/消失的警告全部来自账本与投影的新旧。
+
+`ahead_of_main 2230` 与 §I 的推算一致：base `1c51b895` 是 2226，加上 B1、B2、M1、M2 四个提交。M3 这一个文档提交再 +1，
+所以**下一轮的 base 是 2231**（下一轮开跑时用 `check_release_state` 复核）。`main` 全程未动，仍是
+`882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）；推的是 `prerelease` 与 `bench-dev-improved-143901-agent1`，
+两个 ref 同 SHA，没有 force-push `prerelease`。
+
+文档测试：本节追加后重跑 6 个读本文件的用例，结果追加在 `dsh_output/143901/doc_tests.log`（这是第 2 遍；`gates/143901/pytest.json`
+的 `doc_reading_tests` 记的是第 1 遍的秒数，两者只比条数与退出码，不比秒数）。
