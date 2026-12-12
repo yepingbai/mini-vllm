@@ -35684,3 +35684,37 @@ HEAD `0fd781f2`、账本 **1187** 行：
   `perf_index` 写占位 1.0、`b8_tok_s` 复述 v011 的 78.76、`acc -/12` 如实留 null；
 - 下一轮队列第一顺位：lane7 `scripts/record_ledger.py:502` 的写侧 provenance（上一轮 A315 的写侧半），
   其次是 lane1 的 `lock_busy` 租约负载与 lane3 的 runbook TTL 条目。
+
+### §7.359.L 发布后记（cycle 232842，2026-12-13 00:11，agent1）
+
+本轮已发布，但**没有被接受**：新增的写前拒绝是"不误伤历史"的改进，不改变任何测量值，
+所以账本行按 `decision: rejected`、`perf_index` 写占位 1.0（与 205219/213706/224001-r3 同一口径）。
+
+| 事实 | 实测值 |
+| --- | --- |
+| 账本行 | `benchmarks/ledger/232842.json`（第 **1189** 行） |
+| B1 | `2d249f3d`（23:46:59，"A20: refuse to freeze a contract that does not state all four keys"） |
+| 发布提交 | `220c344e`（00:10:38，"cycle 232842 M2: publish row 1189"） |
+| 全量套件 | `4794 passed, 1 xfailed, 1 warning in 1155.31s (0:19:15)`，`FULL_SUITE_EXIT=0`，跑在干净 B1 树上 |
+| 发布后自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 503`、`RESULT: PASS` |
+| `check_release_state.py` | `ok: true`、`ledger_cycles 1189`、`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2274`、`problems []` |
+| `git rev-list --count main..prerelease` | **2274**（本地 `prerelease` 已 fast-forward 到 `origin/prerelease` 之后） |
+| 版本目录 | 仍是 `v011`（拒绝的行不冻结版本，11 个快照没有变化） |
+
+两个瞬态红都按预期出现、都留了日志：写 gates 目录而账本行还没写时 `ERRORS: 1`（`pre_ledger_check.log`，唯一一条是
+`A6-changed-file-missing`，指 `changed_files` 里的 `benchmarks/ledger/232842.json` 尚未落盘）；
+账本行写完而看板还没重生成时 `ERRORS: 13`（`post_ledger_check.log`，A22/A25-A32/A35/A37 的看板漂移）。
+发布之后两者都归零，`RESULT: PASS`（`postpublish_check.log`）。
+
+**要多说一句的是 WARNINGS 从 502 变成 503 的那一条**：它不是本轮改动的副作用，而是上一轮那条 arm
+在本轮自己的行上开火——`A315-config-without-provenance` 现在指向 `benchmarks/ledger/232842.json`，
+summary 行也随之从 `1188 行 / 63 config / 60 provenance / 60 both / 3 config-without-provenance`
+变成 `1189 / 64 / 60 / 60 / 4`（`postpublish_check.log:302`）。
+本轮的 `no_gate.json` 确实带了 `config` 对象而没有 `provenance`，所以这条指控属实、可解释、不必惊讶；
+它也正好把下一步钉在队列第一顺位：lane7 要改的 `scripts/record_ledger.py:502` 就是让写者在这种时候
+写一句"来源为什么不可得"，而不是留一个 null 让读侧去猜。
+
+另一处小账：`check_release_state.py` 给出的 `ahead_of_main` 与 `git rev-list --count` 本轮**一致**（都是 2274），
+因为计数之前先把本地 `prerelease` fast-forward 到了 `origin/prerelease`；
+上一轮（224001-r3）这两个数字差了 1（工具 2271 / git 2272），差的是"本地 ref 落后一个发布提交"，
+不是工具算错——这条差异上一轮已记在 §7.358.L，本轮把顺序调整过来，所以它没有复现。
