@@ -197,6 +197,16 @@ class BlockManager:
         # prefix caching on, silent KV overwrites with it off).
         return len(seq.block_table) < (len(seq) - 1) // self.block_size + 1
 
+    def blocks_needed(self, seq: Sequence) -> int:
+        """Return how many blocks the sequence's next decode token needs (0 or 1).
+
+        Public, read-only view of ``_needs_new_block`` for callers that have to
+        budget a whole batch before scheduling it -- the scheduler's prefill
+        streak guard has to sum this over every resident sequence, because
+        ``can_append`` only answers for one sequence at a time.
+        """
+        return int(self._needs_new_block(seq))
+
     def can_append(self, seq: Sequence) -> bool:
         return len(self.free_block_ids) >= self._needs_new_block(seq)
 

@@ -13,6 +13,14 @@ from mini_vllm.engine.block_manager import BlockManager
 from mini_vllm.engine.outputs import StepOutput
 from mini_vllm.engine.sequence import Sequence, SequenceStatus
 
+# A chunk-only prefill step may not be followed by another one while a decoder is
+# resident: without a bound, a long prompt that arrives mid-run keeps the engine
+# in pass 1 for as many steps as the prompt has chunks and the resident decoders
+# gain no token at all (measured: 29 consecutive steps at a 900-token head with
+# ``max_num_batched_tokens=32``).  The bound is a policy trade-off, exposed on the
+# instance so it can be tuned or overridden in tests.
+MAX_CONSECUTIVE_PREFILL_ONLY_STEPS = 8
+
 
 class Scheduler:
     def __init__(self, config: Config):
@@ -27,6 +35,10 @@ class Scheduler:
         self.waiting: deque[Sequence] = deque()
         self.running: deque[Sequence] = deque()
         self.num_preemptions = 0
+        # Consecutive scheduling passes that admitted only chunked (still
+        # WAITING) prefill work and therefore produced no token for anyone.
+        self.max_consecutive_prefill_only_steps = MAX_CONSECUTIVE_PREFILL_ONLY_STEPS
+        self.num_prefill_only_streak = 0
 
     # ------------------------------------------------------------------- queues
     def is_finished(self) -> bool:
@@ -62,10 +74,26 @@ class Scheduler:
         return self._schedule()
 
     def _schedule(self) -> tuple[list[Sequence], bool]:
+        self._requeue_unaccounted()
+
+        # 0. Fairness guard: a chunk-only prefill pass returns from pass 1 on
+        # every step, so a long prompt that keeps being chunked starves every
+        # resident decoder for the whole prompt.  Once the limit of such steps
+        # has gone by, force a decode pass before continuing.  The guard needs
+        # the KV headroom for every resident's next block (summed, not per
+        # sequence): decoding a resident that then cannot append would preempt it
+        # and make the engine refuse a batch it used to finish.
+        if (
+            self.running
+            and self.waiting
+            and self.num_prefill_only_streak >= self.max_consecutive_prefill_only_steps
+            and self.block_manager.num_free_blocks
+            >= sum(self.block_manager.blocks_needed(seq) for seq in self.running)
+        ):
+            return self._schedule_decode()
+
         scheduled_seqs: list[Sequence] = []
         num_batched_tokens = 0
-
-        self._requeue_unaccounted()
 
         # 1. prefill: admit waiting requests, filling up the token budget
         # scheduled_seqs is local to this call, so gating on it alone ignores the
@@ -103,7 +131,22 @@ class Scheduler:
             scheduled_seqs.append(seq)
 
         if scheduled_seqs:
+            # A pass that completes at least one prompt emits a token, so it is
+            # real progress for the resident decoders, not a stall.
+            if any(
+                seq.num_cached_tokens + seq.num_scheduled_tokens == seq.num_tokens
+                for seq in scheduled_seqs
+            ):
+                self.num_prefill_only_streak = 0
+            else:
+                self.num_prefill_only_streak += 1
             return scheduled_seqs, True
+
+        return self._schedule_decode()
+
+    def _schedule_decode(self) -> tuple[list[Sequence], bool]:
+        scheduled_seqs: list[Sequence] = []
+        self.num_prefill_only_streak = 0
 
         # 2. decode: one token per running request
         while self.running and len(scheduled_seqs) < self.max_num_seqs:
@@ -162,6 +205,11 @@ class Scheduler:
             seq.num_scheduled_tokens = 0
             self.block_manager.deallocate(seq)
             self.waiting.appendleft(seq)
+            # The dropped step never produced a token, so it must not count
+            # toward the prefill-only streak: the history it was counted in is
+            # gone with the KV.  Resetting unconditionally above the loop would
+            # disable the guard entirely (measured: 29 -> 29 steps).
+            self.num_prefill_only_streak = 0
 
     def preempt(self, seq: Sequence) -> None:
         # Detach before requeueing: a sequence that is still in ``running`` (or,
