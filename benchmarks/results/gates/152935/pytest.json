@@ -27,5 +27,13 @@
   ],
   "result": "51 passed（DOC_EXIT=0，doc_tests.log 目前 2 次调用全绿；每次都是 6 个文件一次调用、51 passed；本文件记的是最后一次的条数与退出码，§L 之后还会再追加一次）",
   "when": "§7.350 定稿之后（含补提案 mtime 的那 1 行之后）；6 个文件一次调用跑完，基线 51 条"
+ },
+ "published": {
+  "final_head": "fe68bfd657d73368cd0ffc34912518603dc83d46",
+  "final_tree": "f19a298ddf813748790c963f8450dba133f43cc8",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
  }
 }
