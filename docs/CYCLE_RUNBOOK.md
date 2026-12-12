@@ -34962,3 +34962,115 @@ M2 `7024755e` 四个提交 = **2255**（`git rev-list --count main..HEAD` 也是
 本轮发布链的两个真实成本都留在记录里，而不是被抹平：一是**全量套件跑了两遍**（D4：第一遍的 8 条失败是我把
 `gates/190205/` 提前写进仓库、被「扫真实档案」的用例如实抓住；第二遍 `4773 passed`），二是**投影漂移 13 条**
 （发布前 FAIL → M2 重盖 → 发布后 PASS），两者都是这个流程本来就该暴露的东西。
+
+## §7.355 cycle 200748（2026-12-12 20:07:48，agent1）
+
+### A. 一句话
+
+A64 从此报告「G3/G4 汇总行整行不存在」这件事故，而不是把它读成「文档没陈述这条」静默跳过：
+删掉 `docs/RELEASE_STANDARD.md:27-28` 这两行，从 `0 findings` 变成 `2 条 ERROR`。
+
+### B. 选型（队列第 1 位）
+
+- 上一轮 §7.354 K.1 明确写了「下一轮第一顺位」，理由是三路判别力证据已经就位、零噪声、不烧历史。
+- 缺陷是**读法**上的，不是数值上的：A64 的两趟 value pass（`STD_THRESHOLD_PATTERNS` 与
+  `STD_SUMMARY_PATTERNS`，`scripts/check_evidence.py:6430-6440`）都用 `re.search` 在全文找数，
+  找不到就 `continue` 当「未陈述」——对「这一行写成了别的形式」是对的读法，对「这一行被删了」是错的读法。
+- 后果不是理论上的：G3/G4 是审阅者批 merge 前先看的两行，它们可以整体消失，而 `check_evidence` 照报
+  `RESULT: PASS`、`ERRORS: 0`，A103 也照旧 `[5,5,0]`（A103 的 row 正则要 `|` 紧贴运算符，散文格永远不命中）。
+
+### C. 施工（B1 `2299f13d`，20:24:16，3 files，+84/−17）
+
+- `scripts/check_evidence.py`（+41/−1）：新增 `STD_SUMMARY_ROW_LABELS = ("G3", "G4")` 与一趟存在性检查
+  `re.search(r'^\|\s*<label>\s*\|', text, re.M)`，命中计入同一个 `[比较, 一致, 冲突]` 三元组、按 **ERROR** 报告。
+  两个设计约束都写进了函数 docstring：**(1)** 必须 `re.M`——不开多行模式时 `^` 不是行首，真实文档上恒 False；
+  **(2)** 只在 `run_gate.py` 至少读出一个数（`if want:`）时才跑，否则「gate 脚本什么都不陈述」的仓库会被反过来说
+  文档不完整。既有的 10 条 value 比较、它们的 WARN/ERROR 分级、A103、其余任何 arm 一字未动。
+- `tests/test_check_evidence_a64_summary_row.py`（+37/−12）：7 处首元素为 10 的计数断言按新口径改写，
+  `test_a_document_without_the_summary_rows_stays_quiet` 改名为
+  `test_a_summary_table_without_the_g3_g4_rows_is_an_error` 并改成断言 2 条 ERROR、`[3,1,2]`；
+  新增 `test_deleted_rows_are_not_masked_by_the_decision_table`——这是本轮最关键的用例：文档下半部分
+  （第 8 节决策表）仍然把 5 个阈值写得一模一样，只有上面两行被删，断言 `[7,5,2]`、0 漂移、恰好 2 条 ERROR，
+  即「数值全对、行没了」这一态已被抓住。
+- `tests/test_check_evidence_standard_thresholds.py`（+6/−4）：这个 fixture 本来只写了第 8 节那 5 行，
+  加上存在性维度后它会因「缺行」误报，所以给 fixture 补了两行表头（G3 只写「阈值只在第 8 节陈述」、G4 不写数），
+  计数 `[5,5,0]`→`[7,7,0]`、`[5,4,1]`→`[7,6,1]`。这是同一变量的必然连带，不是第二个变量。
+
+### D. 验证（都是跑出来的，不是推的）
+
+- **判别力（修复前，lane8 用真函数在 /tmp 的字节副本上复现）**：真实文档 `[10,10,0]`、0 findings；
+  删掉 G3/G4 两行 → `[6,6,0]`、**0 findings**、A103 `[5,5,0]`。这就是被修掉的静默。
+- **修复后同一探针**：真实树 `[12,12,0]`、**0 findings**（零噪声）；删行 → **2 条 ERROR**、`[7,5,2]`；A103 两态都是 `[5,5,0]`。
+- **RED 是活的红**：补丁落盘、断言未改时 `12 failed, 2 passed`（控制项是 `test_document_without_the_table_is_quiet`
+  与 `test_missing_code_is_quiet`——它们本来就该绿，也是这次修改不许越界的证据）。
+- **GREEN**：两个文件 `15 passed in 0.24s`（原 14 条 + 新增 1 条）。
+- **全量**：`4774 passed, 1 xfailed, 1 warning in 1157.09s (0:19:17)`、`FULL_SUITE_EXIT=0`——干净树上只跑一遍，
+  起跑前 `git status --porcelain` 为空，`gates/200748/` 与本节都是跑完之后才写的（上一轮那种自伤路径不会再走一遍）。
+  与上一轮 4773 相比 +1，正是新增的那条用例。
+
+### E. 提案面（8 份，全部早于裁决与施工）
+
+| lane | id | 落到 | 一句话 |
+| --- | --- | --- | --- |
+| lane1 | `200748-lane1-recorded-lease-authority` | 20:12:36 | `acquire` 用**来者**的 `--ttl-min` 判过期（`:193`），`lock_ttl_min` 在 `:410` 只发不存 |
+| lane2 | `200748-lane2-step-scoped-kv-store-index-hoist` | 20:18:01 | 自评 +0.4–0.7%，**不到 1.03**，建议别烧门禁；真赢面在 `kv_mirror` 的非连续读（≈4.1 ms/step） |
+| lane3 | `200748-lane3-linear-anchor-content-pin` | 20:17:07 | 9 处 / 6 文件 / 11 个 `linear.py` 锚点全部指错文本，改为内容钉 |
+| lane4 | `200748-lane4-kv-blocks-zero-sentinel` | 20:16:35 | `config.py:86` 说「按可用显存」，`:94-95` 与 RUNBOOK 说「按 max_model_len」；实测 8 / 1024 块证伪后者 |
+| lane5 | `200748-lane5-top-ks-plural-entrypoint-test` | 20:12:50 | `grep 'top_ks='` 仍是 0 命中；HEAD 上无 bug，缺的是判别性用例 |
+| lane6 | `200748-lane6-a315-config-without-provenance` | 20:21:43 | `config ∧ ¬provenance` 无 arm 无测试；真实档案 `[60,60,0,1124]` 零噪声 |
+| lane7 | `200748-lane7-kv-mirror-budget-plateau-edge` | 20:12:26 | `tests/test_kv_mirror_budget.py:301` 是常量折叠，任何 `mini_vllm/` 改动都无法让它变红 |
+| lane8 | `200748-lane8-a64-summary-row-existence` | 20:16:22 | **本轮采纳** |
+
+### F. 裁决（`tl/decision.json`，20:22:21，早于 B1 20:24:16）
+
+- 批准 1 份：lane8。理由不是「队列写了它」，而是它同时满足三条：缺陷已被真函数复现、真实树零噪声、
+  改动面只有一条规则且不在计时路径上。其余 7 份逐条 defer 并写清「为什么这轮不做」，按价值进下一轮队列。
+- 两条**没有**采纳的强候选，理由记在裁决里：lane1 改的是 `acquire()` 的并发语义（全仓最敏感的面，
+  在持有本轮锁的同一个脚本里），lane6 要新增 arm 并把四个自检臂一次接全（还牵动「301 个已声明 arm、最高 A314」
+  这份文档口径）。两者都不是「不好」，是「这一轮装不下」。
+
+### G. 更正（本轮自己纠正的三处）
+
+1. 队列里写的「7 处 `counts == [10,10,0]`」不精确：字面只有 **1 处**（`..._a64_summary_row.py:68`），
+   另外 6 处是首元素为 10（`:77/:85/:93/:101/:110/:118`）。改法因此不是「一个 sed」，而是逐处核对
+   一致/冲突两格：`[12,12,0]`、`[12,11,1]`×5、`[12,10,2]`。
+2. 队列里只点了 `..._a64_summary_row.py`，实际还有 `tests/test_check_evidence_standard_thresholds.py` 的 4 条用例
+   会因为 fixture 缺行而误报——必须一并补行。这条是施工中发现的，属于同一变量的连带。
+3. 我此前把 `tests/test_check_evidence_dashboard_chain.py:69` 的 `[1, 3, 10, 10, 0]` 当成「也会翻」，
+   复核后确认那是 `chain_counts = [boards, rows, values, matched, unreadable]`，与 A64 的三元组只是数字巧合同为 10，
+   **没有翻**，也不该翻。
+
+### H. 风险与已知未修
+
+- 风险已被三点夹住：真实树 0 findings（零噪声）、A103 两态相同（未牵连）、全量 4774 passed（无连带红）。
+  剩下的语义风险只有一种：「文档整张汇总表被删」现在也会报 2 条 ERROR——这是有意的，
+  因为 `RELEASE_STANDARD` 是审阅者的第一读物，缺表与缺行一样不该静默。
+- **已知未修（记入队列）**：`docs/CYCLE_RUNBOOK.md:34529` 与 `:34578` 把 A64 的 stdout 记成
+  `5 documented threshold(s)` / `10 documented threshold(s)`，本轮之后同一个计数是 **12**；runbook 是 append-only，
+  所以不改旧段落，只在这里写清新口径。
+
+### I. 流程观察
+
+- 8 份提案 20:12:26–20:21:43、裁决 20:22:21、B1 20:24:16，三者的先后在文件 mtime 上可查；
+  `tl/decision.json` 全程只写一次，施工之后没有回头改裁决。
+- 本轮只跑一遍全量（第一遍即绿），不是「重试到绿」：起跑前仓库里没有任何本轮生成物，上一轮那种
+  「有 `gates/` 目录、没有账本行」的自伤路径从流程上被避开了（产物在全量之后才写）。
+
+### J. 发布链
+
+`record_ledger.py` → `prelease_publish.py --run-id 200748` → `git add -A && git commit` → push `prerelease`
+与 `bench-dev-improved-200748-agent1`。发布前 `check_evidence --since 200748` 预期 FAIL，发布后预期 PASS，
+两者的实测数字见 §L。
+
+### K. 带进下一轮的队列
+
+1. lane1 `acquire()` 的租约权威（用锁自己记的 `lock_ttl_min` 判过期，回落到来者值）——**下一轮第一顺位**：
+   它修的是「90 分钟的锁第 31 分钟就被抢」这类真实并发缺陷，且 `lock_ttl_min` 目前只发不存。
+2. lane2 `model_runner.py:319-320` 把 `kv_mirror` 改成 head-major 分配，让 decode 的 K/V 读连续
+   （探针：镜像视图 277.5 µs/layer vs 连续 129.9 µs/layer，×28 层 ≈ 4.1 ms/step ≈ 4.0%）；**在计时 tuple 内，必须 gate**。
+3. lane3 `linear.py` 的 9 处 / 6 文件内容钉锚点（纯散文 + 一条内容测试；真闸 `:99`）。
+4. lane6 A315 `config ∧ ¬provenance`（真实档案 `[60,60,0,1124]` 零噪声；arm 清单与四个自检臂必须一次改全）。
+5. lane4 `num_kvcache_blocks=0` 的文档语义 + 一条强制用例（`config.py:86` vs `:94-95`、RUNBOOK:7888）。
+6. lane5 `top_ks=` 复数入口的判别性用例（把 `top_ks=` 真的传进 `Sampler.forward`）。
+7. lane7 `tests/test_kv_mirror_budget.py:301` 的恒定中项（改成 `20 * MiB < ROW_BYTES` 才有判别力）。
+8. `docs/CYCLE_RUNBOOK.md:59` 的 `cycle_guard.py:471` 陈旧引用（真默认值 `:485`）。
