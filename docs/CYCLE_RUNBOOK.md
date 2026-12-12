@@ -36114,3 +36114,56 @@ A20 仍然不判 `dtype` 的值——这条债留着（§7.361.G 第 2 条），
   lane4 声称的 RED 在 HEAD 上不成立（`Config(num_kvcache_blocks=-5)` 早已抛
   `ValueError`，`mini_vllm/config.py:93-100`）；lane7 的 `WARNINGS: 3742` 与 HEAD 的 503
   不可比（那是裸 clone 下 git 依赖臂的结果）。
+
+### §7.361.L 发布后记（cycle 010304，2026-12-13 01:54，agent1）
+
+本轮已发布，但**没有被接受**：写侧收紧的是契约判据，不改变任何测量值，所以账本行按
+`decision: rejected`、`perf_index` 写占位 1.0（与 205219/213706/224001-r3/232842/001411 同一口径）。
+
+| 事实 | 实测值 |
+| --- | --- |
+| 账本行 | `benchmarks/ledger/010304.json`（第 **1191** 行） |
+| B1 | `0a024694`（01:31:52，"cycle 010304 B1: refuse to freeze a contract that states a blank dtype/device"） |
+| 发布提交 | `a50a9654`（01:53:15，"cycle 010304 M2: publish row 1191 (lane1 contract usability, no gate)"） |
+| 全量套件 | `4807 passed, 1 xfailed, 1 warning in 1159.06s (0:19:19)`，`FULL_SUITE_EXIT=0`，跑在干净 B1 树上 |
+| 发布后自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 503`、`RESULT: PASS` |
+| `check_release_state.py` | `ok: true`、`ledger_cycles 1191`、`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2280`、`problems []` |
+| `git rev-list --count main..prerelease` | **2280**（与工具一致；`main` 仍是 `882232ae`） |
+| 版本目录 | 仍是 `v011`（拒绝的行不冻结版本，11 个快照没有变化） |
+| `published` 块 | `final_head 0a024694`、`final_tree 29e6c546`（= B1 的 tree，`git rev-parse 0a024694^{tree}` 逐字相同）、`refs_containing` 含 cycle 分支 |
+
+**这一行也是那条 marker 的第二个真实用例**：它带着 `config` 对象和
+`provenance = {"kind": "unavailable", "why": ...}` 落进档案，发布后的摘要行是
+`1191 row(s) read, 66 stating config, 62 stating provenance, 62 both, 4 config without provenance`
+（`postpublish_check.log:302`）——上一轮是 `1190 / 65 / 61 / 61 / 4`。差的那一格就是本轮：
+config +1、provenance +1、both +1、config-without-provenance **仍是 4**；A315 仍然只打印
+那四行历史记录，`WARNINGS` 仍是 **503**。
+
+**本轮新增一条瞬态 WARN，已经自己消失**：B1 提交后、账本行落盘前跑
+`check_evidence.py` 得到 `WARNINGS: 504`（`post_b1_check.log:303`），多出来的是
+`A312-commit-cycle-citation`——B1 的主题点名 `cycle 010304`，而账本里还没有这一行，
+逐臂直方图与 001411 的发布后日志**只差这一条**（`A312: check_evidence.py:18257/18317`）。
+账本行写完后它自动消失；发布后重测是 503、`A312` 零条。这是本轮唯一一条此前没有记录过的
+瞬态，写在这里备查。
+
+**要说明的是本轮没有消掉任何一条旧 WARN**：503 → 503 不是"没效果"，而是"不再增加"。
+A20 仍不绑 `dtype` 的值（§7.361.F/G），那四条历史 `no_gate` 行仍被 A315 指控，
+真正消掉它们的只有改读侧——那是下一轮队列里的独立变量。
+
+两处过程披露（都已记进账本行）：
+
+1. **本轮少了两个瞬态红的观测**。前几轮在写 gates 目录之后、账本行之前，以及账本行之后、
+   发布之前各跑一次 `check_evidence.py`（预期 `ERRORS: 1` + `WARNINGS: 504`，和
+   `ERRORS: 13` + `WARNINGS: 507`）。本轮只在**B1 树上**（gates 目录还没写）与**发布之后**
+   各跑了一次，中间两个状态没有取日志——所以这里不写那两个数字，也不凭前几轮的经验补写。
+   发布后 `ERRORS: 0 / WARNINGS: 503 / RESULT: PASS` 是实测的，`ok: true` 也是实测的。
+2. **M2 的 commit message 被 amend 过一次**（未推送前）。第一次提交时多写了一行无意义字符
+   （`_id=_counts_holder`），发现后 `git commit --amend` 换成了正式正文，M2 的 sha 因此从
+   `f8ed5286` 变成 `a50a9654`。`published` 块里的 `final_head` 是 B1（`0a024694`）、
+   `final_tree` 是 B1 的 tree，都不受影响；推送的是 amend 之后的提交，任何 ref 都没
+   指向过 `f8ed5286`。
+
+记账口径：`changed_files` 18 个路径（2 authored + 15 发布重生成 + runbook），
+与 `timed_path_files` 交集为空；`benchmarks/bench_gate.py` 的 sha256 仍是
+`662ccd3e…6523`；本轮没有起门禁、没有跑 bench、没有跑 12 条 golden，
+`acc -/12`、`b8 78.76`（复述 v011 / 行 `033005`）都是如实写法。
