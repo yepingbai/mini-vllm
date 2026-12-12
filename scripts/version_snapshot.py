@@ -487,13 +487,19 @@ def _version_dashboard(cycles: list[dict], cycle: dict, manifest: dict) -> str:
     return render_html(model, title=title, subtitle=subtitle)
 
 
-def build_bundle(
-    cycle: dict,
-    cycles: list[dict],
-    version: str,
-    versions_dir: Path,
-    ledger_dir: Path = LEDGER,
-) -> dict:
+def _freeze_preconditions(cycle: dict, version: str, ledger_dir: Path = LEDGER) -> Path:
+    """Everything a frozen bundle must name, resolved without writing anything.
+
+    The rules live here, in one copy, because two callers need them: the freeze
+    itself (``build_bundle``) and ``snapshot()``'s pre-pass.  They used to sit
+    only in ``build_bundle``, i.e. after the ``--refresh-dashboards`` loop had
+    already rewritten frozen boards and after an earlier pending cycle had
+    already been published -- so a run that refused still left immutable
+    evidence mutated (measured on a copy of the real archive: 8 of 11 boards
+    rewritten, and a ``--backfill`` that published ``v012`` while the catalogue
+    stayed at ``count=11 / latest=v011``), while ``main`` printed "nothing was
+    changed".  Raising from here first makes the refusal write-free.
+    """
     # Resolve the evidence before creating the bundle: a version directory is
     # immutable, so a bundle must never be left on disk whose ledger.jsonl is a
     # re-serialization of the loaded cycle instead of the file the cycle came
@@ -533,6 +539,17 @@ def build_bundle(
             f"refusing to freeze {version}: run {cycle['run_id']!r} names no "
             "proposal_id; a frozen release bundle must name the approval it cites"
         )
+    return source
+
+
+def build_bundle(
+    cycle: dict,
+    cycles: list[dict],
+    version: str,
+    versions_dir: Path,
+    ledger_dir: Path = LEDGER,
+) -> dict:
+    source = _freeze_preconditions(cycle, version, ledger_dir)
     metrics = cycle["cases"]
     manifest = {
         "schema_version": 1,
@@ -683,6 +700,24 @@ def snapshot(
     pending = [c for c in accepted if c["run_id"] not in known]
     if latest_only and pending:
         pending = [pending[-1]]
+
+    # Refuse the whole run *before* its first write.  Both write paths below come
+    # after this point: the refresh loop rewrites frozen ``vNNN/dashboard.html``
+    # files in place, and ``build_bundle`` publishes a version directory that
+    # ``update_index`` then catalogues.  While the refusals lived only inside
+    # ``build_bundle``, a run that ended in exit 1 with "refusing to write;
+    # nothing was changed" had already rewritten immutable boards, and a
+    # ``--backfill`` could publish a vNNN that the (never-rewritten) catalogue
+    # omitted.  Fail-closed for the run is what ``prelease_publish`` already does
+    # by preflighting steps 0c-0f before step 1.  The version numbers are
+    # allocated in the same order as the loop below, so a refusal names exactly
+    # the version it would have frozen.
+    if not dry_run:
+        planned = set(used)
+        for cycle in pending:
+            version = _next_version(planned)
+            _freeze_preconditions(cycle, version, ledger_dir)
+            planned.add(version)
 
     refreshed = 0
     if refresh_dashboards and not dry_run:
