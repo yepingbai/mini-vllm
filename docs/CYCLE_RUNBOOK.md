@@ -33066,3 +33066,29 @@ python scripts/check_release_state.py
    已按 J 段**删除**：只有 `abort_request` 变成公开的步中 API 时才需要复活。
 8. 更早队列遗留：`config.py:94-95` 的 `0 = 按 max_model_len 精确分配` 注释假契约（2 行勘误；
    `0` 与 `-1` 是精确的 `<= 0` 别名）。
+
+### L. 发布结果（实测值，写在这里的都是跑出来的）
+
+| 检查 | 结果 |
+| --- | --- |
+| 发布前 `check_evidence --since 121051` | `RESULT: FAIL (13 new error(s))`、`ERRORS: 13 (0 baselined, 13 new); WARNINGS: 488`——13 条全是投影漂移（A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37 看板 11 条、A44/A45 注册表 2 条），即「行已存在、投影还没重盖」，与 §7.344/§7.345 的同一阶段同形（`prepublish_check.log`） |
+| B1 / B2 | `dd8e5e8e7cabae4f9451f1c6aca967e7edd3b7ce` / `bc6e67d029d3360a60673e7fbd107dde22ba6ee6` |
+| M1 `git merge --no-ff` 进 `prerelease` | `635a0ab4f2db7f8813d90def49940f8388b742cd`（9 files changed, 853 insertions(+), 17 deletions(-)） |
+| M2 `prelease_publish.py --run-id 121051` | `#1176 121051 · rejected · 12-12 13:00`，`changed` 列 10 个文件；`elapsed 2.4s`；提交 `46ccb157640add5879ab913dce729cccccce0c3b` |
+| 发布后 `check_evidence --since 121051` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 484`、**`RESULT: PASS`**（`postpublish_check.log`） |
+| 发布后 `prelease_publish --check` | `changed 无（产物已是最新）` |
+| 发布后 `check_release_state.py` | `ok true`、`problems []`、`ledger_cycles 1176`、`accepted 11`、`versions 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2215` |
+| `git ls-remote origin prerelease` / `… 121051-agent1` | 两个 ref 都是 `46ccb157640add5879ab913dce729cccccce0c3b`（M2 之后的 HEAD，实测；M3 提交后两个 ref 再各前进一个提交） |
+
+`ahead_of_main 2215` 与 §I 的推算一致：base `8f72b79a` 是 2211，加上 B1、B2、M1、M2 四个提交。
+M3 这一个文档提交再 +1，所以**下一轮的 base 是 2216**（下一轮开跑时用 `check_release_state` 复核）。
+
+`main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）。
+
+发布前那 13 条 error 一条都没指向本轮的新代码或新账本行：A44/A45 说的是注册表还差 121051 这一行，
+其余 11 条是看板/索引少一行导致的整体错位；重盖投影后同一命令 0 条 error。这一对照不需要第二个
+worktree（也不像 D4 那样会被工作区形态污染）：两次跑的是同一棵树、同一份账本，只有投影新旧不同。
+
+文档测试：本节追加后重跑 6 个读本文件的用例，`51 passed`、`DOC_EXIT=0`（第 3 次，追加在
+`dsh_output/121051/doc_tests.log` 同一份日志里；`gates/121051/pytest.json:doc_reading_tests` 记的是第 2 次的
+秒数，两者只比条数与退出码，不比秒数）。
