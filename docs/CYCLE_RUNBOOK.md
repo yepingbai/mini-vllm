@@ -31727,3 +31727,194 @@ B1（源码 + 新测试，`08:00:22`，`3f7c2662`，`mini_vllm/server/api_server
 **与 `main` 的距离**：M3 之前实测 prerelease 领先 `main`（`882232ae…`）**2185** 个提交（base 2181 + B1/B2/M1/M2 各 1，`check_release_state.py` 的 `ahead_of_main` 读的就是这个数）；M3 这一个文档提交再 +1，所以下一轮的 base 是 2186。`main` 全程未动。
 
 **本轮的一条纪律（再次确认）**：`gates/071059/` 在全量套件跑完之后才落树——`tests/test_check_evidence*.py` 的「真实归档」用例会扫 `benchmarks/results/gates/`，半成品目录会被扫到并让整套变红。
+
+## §7.341 cycle 083443（2026-12-12 08:34:43，agent1）
+
+### A. 一句话
+
+`--refresh-dashboards` 承诺只做「模板修复」，但它把每个已冻结 `vNNN/dashboard.html` 的 `生成于` 徽章
+一起改成了**当天**：渲染走 `build_model()`，而 `generated_at` 默认取 `time.strftime(now)`
+（`benchmarks/make_dashboard.py:874`）。本轮把这一格钉到快照自己的钟上
+（`manifest['snapshot_at']`，`build_bundle` 在渲染之前就已经写好），于是刷新一个「模板已是最新」的
+bundle 变成**字节恒等**：真实归档副本上 `refreshed=11`，`v009–v011` 刷新后 0 行差异、`v008` 只剩 1 行
+KPI 文案、`v001–v007` 只剩 2 行文案差（正是这个 flag 存在的理由），**没有任何一块看板的日期被移到
+当天**（`grep -c 2026-12-12` = 0），反而把 `v001–v007` 当年被旧代码刷歪的徽章纠回了 manifest 的钟。改动只落
+`scripts/version_snapshot.py` 13 行（1 行 pin + 12 行注释）+ 一个新测试文件，不在计时路径上，没有门禁。
+
+### B. 裁决（8 条落盘，批准恰好 1 条）
+
+8 份提案都在 `/data/home/lucasbai/dsh_output/083443/lane*/proposal.json`，`honest_empty` 只有 lane3
+一条为真。裁决写在 `dsh_output/083443/tl/decision.json`（`decided_at 2026-12-12T08:48:03+0800`，
+`filed_proposals 8`、`census {approve:1, defer:6, reject_empty:1}`、`no_gate_round true`、
+`perf_lane_open false`、`main_touched false`）。
+
+| lane | 提案 | 裁决 | 一句话理由 |
+| --- | --- | --- | --- |
+| 1 | `083443-lane1-preempt-queue-residency` | DEFER | 驻留重复是真的（一步解码同一请求两次），但只有「直接调公开方法且违反未写明的先决条件」才可达，内部两个调用点都先 pop；这是公开契约决定，得单独一轮 |
+| 2 | `083443-lane2-kv-coverage-guard-view-arity` | DEFER | 短 block table 被当成写过的块读，prefill 会炸、decode 静默——但它在 `mini_vllm/layers/attention.py`，计时路径，任何钉子都要烧门禁档期 |
+| 3 | `083443-lane3-divide-assert-under-O` | DROP | worker 自己 `honest_empty=true` 并证伪：`-O` 下 assert 确实被抹掉，但 CPU 上 `get_tp_size()` 恒为 1（`model_runner.py:81-83` 在 `init_parallel_state` 之前就拒了 `world_size>1`），真实运行观察不到 |
+| 4 | `083443-lane4-kvblocks-zero-is-minus-one-alias` | DEFER | 契约矛盾被精确定位（`config.py:86` vs `:94-95`，`model_runner.py:233` 单个 `<= 0` 分支让 `0` 与 `-1` 完全等价），队列怀疑的「64」是假阳性；但这是注释轮，且「代码该不该 raise」本身就是那一轮 |
+| 5 | `083443-lane5-vocab-tail-mask` | DEFER | 证据最硬（真实 logits 上 23040 次抽样命中 12 个空洞 id；T=1 空洞质量 `1.17e-06`、T=5 `1.43e-03`），并且**证伪了上一轮写进 docstring 的前提**；但唯一修法在 `mini_vllm/layers/sampler.py`，计时路径，需要本轮没有的性能档期 |
+| 6 | `083443-lane6-consistency-threshold-unenforced` | DEFER | 真·可审计性缺陷：`run_gate.py:446` 判 `median(values) <= 1.0` 字面量，`:45` 声明 `CONSISTENCY_THRESHOLD`、`:637` 把它写进每份 `comparison.json`、A71 又认证「记录的就是执行的那条」，于是记录的那条阈值从不被读；但一个 token 改完今天字节不变、且无任何归档裁决是错的，属潜伏项 |
+| 7 | `083443-lane7-prelease-legacy-approval-reader-parity` | DEFER | worker 把队列的极性纠正了（`rows=1170 bindable=472 strict_ok=471 legacy_only=1`，只有 151003 一行，且宽松被钉在另两个文件而不是队列说的那个）；现在是干净的二选一，但那是策略决定 + 翻 pinned test |
+| 8 | `083443-lane8-refresh-clock-pin` | **APPROVE** | 唯一一条「已发布命令在不可变数据上产出错误字节」，我在裁决前自己复现了：真实归档副本上 `refreshed=11`，11 块看板徽章全部变成当天，而同 bundle 的 `README.md` 仍然只写 `manifest['snapshot_at']` 且写着「内容不可回改」 |
+
+### C. 变量与实现
+
+**唯一变量**：冻结看板的 `generated_at` 取哪个钟。
+
+改的是 `scripts/version_snapshot.py` 的 `_version_dashboard()`（`:462-484`），在 `build_model(...)`
+之后加一行 pin：
+
+```python
+model["generated_at"] = manifest.get("snapshot_at") or model["generated_at"]
+```
+
+为什么这一行是安全的、而不是「再定义一个 bundle 时间」：
+
+1. `manifest['snapshot_at']` 就是快照自己的钟（`build_bundle` `:542` 写入），而同一 bundle 的
+   `README.md`（`:456`）**早就在写它**，并明说「内容不可回改」。修完之后一个 bundle 里两个文件对
+   「什么时候冻结的」不再各说各话。
+2. `build_bundle` 在 `:542` 就把 `snapshot_at` 写进 manifest，`:605` 才渲染看板，所以**新建 bundle 也
+   走这条 pin**，取到的是真值；`manifest.get(...) or ...` 保证缺键时退回原来的行为，不抛 KeyError。
+3. 这是「让记录服从已有的钟」，不是改估计量、不是改门禁、不是改模板。
+
+### D. 验证（不变量 ↔ 测试）
+
+**D1. 新增用例（`tests/test_version_snapshot_refresh_clock.py`，2 个函数）**
+
+| 不变量 | 用例 |
+| --- | --- |
+| 刷新不得把冻结看板的徽章改成当天 | `test_refresh_does_not_restamp_a_frozen_board` |
+| 模板已最新的 bundle，刷新后必须字节恒等（跨两天各刷一次都一样） | `test_refresh_is_byte_idempotent_across_days` |
+| 一个不可变 bundle 的两个文件不得在「何时冻结」上互相矛盾 | 第二个用例尾段同时断言 `manifest['snapshot_at']` 出现在 `dashboard.html` 与 `README.md` 里 |
+
+两条用例都用**哨兵时钟**（把 `make_dashboard.time` 换成一个只实现 `strftime` 的假对象，
+返回 `2099-01-02T03:04:05+0000`）来强制制造时间差，而不是「连着渲染两次，赌它们跨秒」——
+后者在未修的代码上会偶然变绿，正好是本文件要防的假绿。
+
+**D2. RED → GREEN（同一棵树，先红后绿）**
+
+- RED（未修）：`2 failed in 0.18s`、`RED_EXIT=1`，日志 `dsh_output/083443/red_lane8.log`；
+  失败原因是**缺陷本身**：`assert board.read_bytes() == frozen` 在
+  `At index 9351 diff: b'9' != b'2'` 处炸开（`2099` vs `2026`），即徽章真的被改写了。
+- GREEN（修后）：`2 passed in 0.14s`、`GREEN_EXIT=0`，日志 `dsh_output/083443/green_lane8.log`。
+
+**D3. 相邻回归（不清空上下文的一次调用）**
+
+`tests/test_version_snapshot_*.py tests/test_prelease_*.py`：
+**247 passed in 30.42s**、`ADJ_EXIT=0`，日志 `dsh_output/083443/adjacent.log`。这一组覆盖了同一条链上
+的若干既有承诺：bundle 原子发布（`test_version_snapshot_bundle_atomic.py`）、不可变性
+（`..._immutable.py`）、发布器写端保真（`test_prelease_text_fidelity.py`）、审批绑定三读者之一
+（`test_prelease_proposal_binding.py`）。
+
+**D4. 文档测试（6 个读 runbook 的文件，一次调用）。** 追加本节**之前**一遍：`51 passed in 2.56s`、
+`DOC_EXIT=0`；追加**之后**再跑一遍，条数与 `DOC_EXIT` 见 §L（两遍都记在同一份
+`dsh_output/083443/doc_tests.log` 里，只比条数与退出码，不比秒数）。
+
+**D5. 真实归档上的决定性测量（不是单测，是我自己跑的）**
+
+把 `benchmarks/results/versions/` 整份 `cp -a` 到 `/tmp` 后调用
+`snapshot(versions_dir=/tmp/..., refresh_dashboards=True)`：
+
+下表是逐块 `diff`（对**仓库里未经本轮改动的原版**，不是对刷新前的副本）：行差异 = 变更行数，
+一个 hunk 的 diff 输出是 4 行，别把输出行数当成变更行数。
+
+| | 修前（`/tmp/lane8_refresh`） | 修后（`/tmp/lane8_fixed`） |
+| --- | --- | --- |
+| `refreshed` | 11 | 11 |
+| 徽章 | 11/11 全部变成 `2026-12-12T08:47:2x+0800`（例：`v009 2026-12-02T08:57:32` → 当天；`v011 2026-12-03T03:37:08` → 当天） | 11/11 都等于自己 manifest 的 `snapshot_at`，`grep -l 2026-12-12` 命中 **0** 块 |
+| `v009`–`v011` 行差异 | 各 1 行（就是徽章） | **各 0 行（字节恒等）** |
+| `v008` 行差异 | 2 行（徽章 + 1 行 KPI 文案） | 1 行：`累计加速` → `累计链乘（非端到端）`（模板修复本身，日期 0 处） |
+| `v001`–`v007` 行差异 | 各 3 行（徽章 + 2 行文案） | 各 3 行：2 行文案 + 徽章从 `09:59:54` 回到 manifest 的 `09:56:25` |
+
+`v001`–`v007` 修后仍有 3 行，说明它们的模板本来就比当前渲染器旧（这正是 `--refresh-dashboards`
+存在的理由）；而它们徽章里的 `09:59:54` 也不是「原样」，是**当年**就被旧代码刷过一次、比 manifest 的
+`09:56:25` 晚了 3 分半——所以修后把这 7 块的徽章纠回 manifest 的钟，是这次修复顺带的好处，不是新增改写。
+「字节恒等」只在模板已最新的 `v009`–`v011` 上成立，这也就是新测试第二个用例断言的那件事。
+
+**D6. 全量套件**：干净 B1 树（`8720912`，跑前 `git status --porcelain` 为空、`gates/083443/` 不存在）
+上一遍 `4735 passed, 1 xfailed, 1 warning in 1136.20s (0:18:56)`、`FULL_SUITE_EXIT=0`
+（`dsh_output/083443/pytest_full.log`）；`4735 = 4733 基线 + 2 条新用例`。B1 在全量开跑**之前** amend 过一次
+（只改新测试 docstring 里的一处行号 `675-682` → `687-695`，代码未动），所以这套全量跑的正是最终字节。
+
+### E. 台账
+
+- 账本行 `benchmarks/ledger/083443.json`：`kind no_gate`、`decision rejected`、`perf_index 1.0`、
+  `rounds 0`、`timed_path_untouched true`、B8 `78.76 → 78.76`、`acc -/12`、`ver -`。
+- 门禁产物 5 份落在 `benchmarks/results/gates/083443/`：`no_gate.json`、`proposals.json`、
+  `proposals_decision.json`、`pytest.json`、`timed_path_proof.json`。
+- 这一轮**没有**性能变量：16 条性能车道全部关闭，`perf_lane_open=false`。所以本轮是
+  正确性/发布安全记录，`rejected` 是台账口径（不是「改动被否决」）。
+
+### F. 讨论与本轮自我更正
+
+1. **队列第 5 项被本轮证伪，而且证伪得很便宜**。lane3 的做法值得保留：它没有停在「复现了 `-O` 下的
+   assert 消失」，而是继续问「真实运行能不能走到 `divide()` 的非整除分支」，答案是不能
+   （`get_tp_size()` 在 CPU 上恒 1）。一个真缺陷 + 不可达 = 应该退役队列项，而不是排队等门禁。
+2. **lane7 把队列的极性写反了，这件事本身是产物**。队列说「151003 这条 legacy-only 行能过两个读者、
+   被第三个拒」，worker 用一遍独立对账（`rows=1170 bindable=472 strict_ok=471 legacy_only=1`）确认
+   方向是「过两个、被一个拒」，并且**队列点名的那个 pinned test 其实钉的是严格**。下一轮若做这一条，
+   起步点必须是这三个文件（`prelease_publish.py:492`、`record_ledger.py:335`、`check_evidence.py:2116`）
+   而不是队列里的转述。
+3. **lane5 顺手推翻了上一轮的一处措辞**。§7.340 的实现理由里写了「采样器只在 `[0, vocab_size)` 内取
+   token」，lane5 用真实 logits 抽样证明这句话对 Qwen3-0.6B 的这份 checkpoint 是假的（`vocab_size`
+   151936 > tokenizer 151669，尾部权重非零）。这不影响上一轮那条 400 的正确性（它管的是「能不能命中
+   一个 id」，而不是「采样器取不取得到」），但**那句话该在下一次碰这个文件时改掉**，已进队列。
+4. **我自己的一个判断被测量修正**：裁决前我本来打算按「一轮只改一个 mini_vllm/ 内的文件」的旧口径
+   批 lane1（5 行、离线、有 repro）。跑完 lane8 的真实归档复现后改了主意——lane1 需要「调用方违反
+   未写明的先决条件」才可达，而 lane8 是**已发布命令**在**不可变数据**上每次都产出错误字节，后者
+   才是「今天就在错的东西」。
+5. **B1 只含代码 + 测试**，本节 A–K 与本轮产物一起进 B2。这与 §7.340 把 A–K 放进 B1 不同，理由是
+   本轮要先用全量套件验证**恰好**那个代码状态（`git diff base..B1` 只有两个文件），文档随后追加、
+   再跑一次文档测试即可。
+
+### G. 取证与自查
+
+- **我亲自跑的**：RED/GREEN 两条日志、`247 passed in 30.42s` 的相邻回归、真实归档的修前/修后两轮
+  刷新对比（§D5 表）、`sha256sum benchmarks/bench_gate.py` = `662ccd3e…716523`（未变）。
+- **worker 自报、我只做了交叉抽查的**：lane5 的 23040 抽/12 命中与空洞质量、lane2 的 `_cache_view`
+  越读 marker 序列、lane1 的 `running:[0,0]` 复现、lane6 的 monkeypatch 常量实验、lane8 的 7 处
+  `write_text()` 与 2 处非原子原地重写（我核对了 `:640`、`:681` 两处，并确认另 5 处走
+  `.tmp-<version>-<pid>` + `os.rename`）。
+- **没有做的事**：没跑门禁（本轮没有性能变量，也不该烧档期）；没有刷新真实 `benchmarks/results/versions/`
+  里任何一块看板（修的是代码，11 个 bundle 的字节本轮不动，这一点写进了裁决条件第 6 条）；没有碰
+  `main`；没有请求人工审批、没有升级沙箱。
+- **口径提醒**：本轮所有「行数/字节数」都是绝对计数，`refreshed=11` 等于当前 11 个已冻结版本，
+  下轮 accepted 后这个数会变，不要把它当成稳定量复述。
+
+### H. 发布链
+
+按 `CYCLE_RUNBOOK.md` 的 B1 → 全量 → 落产物 → B2 → M1 → M2 → M3 执行；具体 SHA 与命令输出见 §L。
+
+### I. 与 `main` 的距离
+
+base 是 cycle 071059 的 M3（`35450664…`），比 `main` 多 2186 个提交；本轮只增不改，`main` 全程未动。
+最终数字见 §L。
+
+### J. 本轮修正/证伪的队列条目
+
+| 队列项 | 本轮结论 |
+| --- | --- |
+| lane3 `divide()` 的 `-O` 守卫 | **证伪**：`-O` 下 assert 确实消失，但 CPU 上 `tp_size` 恒 1，不可达 → 建议退役 |
+| lane4 `num_kvcache_blocks=0` 文档契约 | **收窄**：`0` 与 `-1` 是精确别名（`model_runner.py:233` 单个 `<= 0`），队列怀疑的「64」是假阳性（`ceil(2048/32)=64`） |
+| lane7 prelease 审批绑定 | **纠正极性**：1 行 legacy-only，过 A17 与写端、只被发布器拒；pinned test 钉的是严格 |
+| lane8 `atomic_io.py` 抽取 | **改道**：同一文件里更便宜的缺陷（刷新改钟）先做；真要原子化，实测非原子原地写只有 2 处（`:653`、`:694`），抽模块会变 3 文件 |
+| lane6 `run_gate.py` 中位数 | **降级**：不是缺陷，是信息性 polish（可从 `comparison.json["rounds"]` 精确复算）；同一轮发现了更硬的 `CONSISTENCY_THRESHOLD` 死常量 |
+| lane5 采样器词汇空洞 | **升级证据**：从「自报均值」升级为「真实 logits 上 23040 抽 12 命中」 |
+| `bench_gate.py:351-356` 线程环境变量 | 未动，仍需门禁档期 |
+
+### K. 带进下一轮的队列
+
+1. lane7 prelease 审批三读者对齐：先定 `prelease_accepts_legacy_prefix` 的取值为真还是假，再动
+   `prelease_publish.py:492` 与它的 pinned test（注意宽松被钉在
+   `tests/test_record_ledger_proposal_binding.py:63-66`、`tests/test_check_evidence_approval.py:77-83`）。
+2. lane6 `run_gate.py:446` 的 `CONSISTENCY_THRESHOLD` 死常量（一个 token + 一条回归，字节不变）。
+3. lane1 `Scheduler.preempt` 驻留守卫 / 宽松契约钉法（公开契约决定）。
+4. lane4 `config.py` 的 `0` 与 `-1` 别名（注释与代码对齐；`raise` 与否要先定）。
+5. lane8 剩余两处非原子原地写（`version_snapshot.py:653`、`:694`），若要抽 `scripts/atomic_io.py` 则 3 文件一轮。
+6. lane2 `attention.py` KV 覆盖守卫（timed path，需门禁档期）。
+7. lane5 采样器词汇空洞 Phase B（timed path，需门禁档期）；另：改掉 `api_server.py` 里「采样器只在
+   `[0, vocab_size)` 内取 token」这句已被证伪的措辞（非计时路径）。
+8. `bench_gate.py:351-356` 的 `MINI_VLLM_PREFILL_THREADS`（需门禁档期）。
+9. lane3 `divide()` 的 `-O` 守卫：**建议退役**，除非将来启用 tp>1/CUDA 路径。
