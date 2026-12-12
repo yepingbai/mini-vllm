@@ -31704,3 +31704,26 @@ B1（源码 + 新测试，`08:00:22`，`3f7c2662`，`mini_vllm/server/api_server
 9. `bench_gate.py:351-356` 的 `MINI_VLLM_PREFILL_THREADS`（需门禁档期）。
 
 ### L. 落地记录与发布链（M2 之后写，数字全部来自本轮命令输出）
+
+| 环节 | SHA / 值 | 说明 |
+| --- | --- | --- |
+| base（prerelease） | `fe5b0421715833b735af32dacfca82e12373aaba` | cycle 062311 的 M3 |
+| B1（代码 + 测试 + 本节 A–K） | `3f7c26621aa8f3cd8aa2381c2e740ec3e8ecd7e9` | `api_server.py +42`、新测试文件 `+147`；amend 过一次（见 §F） |
+| 全量套件（干净 B1 树上跑） | **4733 passed, 1 xfailed, 1 warning in 1124.99 s (0:18:44)**，`FULL_SUITE_EXIT=0` | `dsh_output/071059/pytest_full.log`；**不传 `--timeout`**、`env -u MINI_VLLM_PREFILL_THREADS`、不接 `\| tail`、跑之前 `gates/071059/` 不存在；同一棵树的第一遍是红的，`pytest_full_first_order_bug.md` 存了那次的一行摘要 |
+| 文档测试（6 个读本文件的用例） | `51 passed`，`DOC_EXIT=0` | 本节追加**之后**再跑一遍（D4 已填实测值），两次都记在 `doc_tests.log` |
+| B2（门禁产物 + 账本 + 本节） | `18fdf1fb697c80aa994d843cf4881e3139111aab` | 5 份产物 + `benchmarks/ledger/071059.json` + 本节 |
+| 账本行 | `benchmarks/ledger/071059.json` → `benchmarks/results/gates/071059/` | `created_at 2026-12-12T08:26:41+0800`、`kind no_gate`、`decision rejected`、`perf_index 1.0`、`rounds 0`、`timed_path_untouched true` |
+| M1（`--no-ff` 进 prerelease） | `a931b72161e1e7f5e37c3a5329ff33ad34060e43` | 合并提交，作者信息与 B2 一致 |
+| M2（`prelease_publish.py --run-id 071059`，不加 `--commit`） | `b5b93c1da76ba5ee4d056cf3675cef2713cd8ddd` | 10 个派生产物：`GATE_REGISTRY.md`、`PERF_TREND.md`、`gate_registry.json`、`figs/perf_trend.svg`、dashboard 5 件、`gates/071059/pytest.json`（被打上 `published.final_head = a931b721…`）；`versions` 仍是 `v011`，本轮不冻结新版本 |
+| M3（本节 L 落盘） | 见 `git log --oneline` | 只有本文件一行变动；提交后 `git push origin prerelease` + `git branch -f bench-dev-improved-071059-agent1 HEAD && git push -f origin <branch>` |
+
+**发布前的证据链状态**：`check_evidence.py --since 071059` = **FAIL（13 个 ERROR）**，全部是「派生索引还没跟着新账本行走」的那一类——`A44`/`A45` 报 registry 少一行，11 条 dashboard `A22`–`A37` 报各索引滞后；这不是本轮改动引入的缺陷，是「先落账本、再由发布器重算」的固定中间态。日志：`dsh_output/071059/check_evidence_pre_publish.log`。
+
+**发布后必须成立的三条**（留给下一轮复核，与 §7.339.L 同口径）：
+(a) `python scripts/check_evidence.py --since 071059` → `ERRORS: 0`（本轮实测 `RESULT: PASS`，`POST_EXIT=0`，日志 `check_evidence_post_publish.log`）；
+(b) `python scripts/check_release_state.py` → `problems: []`；
+(c) `python scripts/prelease_publish.py --check` → `changed: 无`。
+
+**与 `main` 的距离**：M3 之前实测 prerelease 领先 `main`（`882232ae…`）**2185** 个提交（base 2181 + B1/B2/M1/M2 各 1，`check_release_state.py` 的 `ahead_of_main` 读的就是这个数）；M3 这一个文档提交再 +1，所以下一轮的 base 是 2186。`main` 全程未动。
+
+**本轮的一条纪律（再次确认）**：`gates/071059/` 在全量套件跑完之后才落树——`tests/test_check_evidence*.py` 的「真实归档」用例会扫 `benchmarks/results/gates/`，半成品目录会被扫到并让整套变红。
