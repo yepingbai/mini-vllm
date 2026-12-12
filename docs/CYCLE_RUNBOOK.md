@@ -35408,3 +35408,27 @@ B1 之后立刻在真实树上跑一次，确认自己没把一个踩响的 arm 
 6. **lane5** `top_k` 逐行列接线的判别用例（纯覆盖，保留它对 1e-5 边界的诚实拒绝）；
 7. **lane2** head-major `kv_mirror` 分配 **配对** 删掉多余的 paged store（`perf_index ≈ 1.0372`，必须真的起门禁）；
 8. **lane8 的后续**：把存在性校验挪到写入侧（`version_snapshot`），让新 manifest 不可能少写键。
+
+### §7.357.L 发布后记（实测，append-only）
+
+- 账本第 **1187** 行 `benchmarks/ledger/213706.json`：`rejected`、`perf_index 1.0000`、`kind no_gate`，
+  `gates` 里 `G0_scope=true`、`G1_tests=true`、`G2_accuracy=false`、`G3_performance=false`（没有性能变量，如实），
+  `reason` 2879 字、`notes` 251 字。
+- 全量套件（干净 B1 树上、`gates/213706/` 尚未创建时跑的）：`4778 passed, 1 xfailed, 1 warning in 1149.05s (0:19:09)`，
+  `FULL_SUITE_EXIT=0`。与上一轮用例数持平。
+- 发布：`prelease_publish --run-id 213706` → `PUBLISH_EXIT=0`，2.2s，重生成 9 个派生产物 + 账本行 + `gates/213706/` 五个 JSON。
+- 合并：`prerelease` `4f61b984..00aef699`；`bench-dev-improved-213706-agent1` 作为新分支推出。
+- 发布后复核（都在 `prerelease` 上跑）：`check_evidence.py` → `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 499`、`RESULT: PASS`；
+  `prelease_publish --check` → `changed 无（产物已是最新）`；`check_release_state.py` → `versions 11`、`accepted 11`、
+  `dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2268`、`problems []`。
+- `main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`。
+- **两个时刻要如实记**：写账本行之后、发布之前，`check_evidence.py` 有 13 个 ERROR（A22/A25-A32/A35/A37 的看板漂移
+  与 A44/A45 的 registry 落后一行）——这是「派生产物比账本旧」的必然状态，`prelease_publish` 一次就抹平。
+  另外 `gates/213706/` 在账本行写之前就存在的那几分钟里，检查器**也**会报错（真实档案要求 gates 目录必有一行）。
+  顺序只能是：全量套件 → `gates/<id>/*.json` → `record_ledger` → `prelease_publish`，中间那两段红是流程的正常一步，
+  不是失败；判断标准是发布后必须回到 0 ERROR。
+- 一处**直接复核**（不是转述提案）：lane6 说账本里恰好 1 行 `config` 存在而 `provenance` 为 null、
+  且那行是上一轮的 `205219`——本轮亲自读了那份 JSON，`config` 是 dict、`provenance` 是 `None`，确认。
+  同一个复核也确认 12 条 golden 全是为**单条 prompt** 写的（`accuracy_cases` 12 条，各自只有
+  `prompt`/`prompt_token_ids`/`expected_token_ids`，没有 batch 维度），所以 lane2 说「accuracy 对 mirror 读取结构性失明」成立。
+- 下一轮 base 是 `00aef699`，`ahead_of_main` 起点 **2268**。
