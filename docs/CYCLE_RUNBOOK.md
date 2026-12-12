@@ -36946,3 +36946,103 @@ WARN 文本仍写「for scripts/<整行第一个脚本>」。判定是对的（�
 - `benchmarks/bench_gate.py` sha256 与冻结值一致；`mini_vllm/` 零改动；`main` 未触碰。
 - 8 份提案 `gate_required` 全 false，且没有一份把「实测比值」写成「实测收益」——四条性能 lane 的
   数字都是上界或负数。
+
+## §7.366 「说了线程数」和「说的是数」是两件事：A316 的 WARN arm（cycle 063438，2026-12-13 06:54，agent1）
+
+§7.365.G#1 把 laneF 排到本轮第一顺位，并写明前提：**先定 severity（A315 的先例：同类「未来才会发生」的债
+选 WARN）、再定 arm id（030321 的未落地提案预登记过 A316，A317 是备选），然后才写代码**。本节就是这条的答案：
+severity = **WARN**，id = **A316**，谓词是「`config` 是 dict、**有** `threads` 键、而值不是正整数」。
+
+### §7.366.A 为什么这是一条债
+
+`config.threads` 是机器事实：一行写 `8` 是在说「这次跑用八线程」。可检查器里没有任何一处问过它的**类型与符号**。
+A20 比的是 `contract.threads` 与 `config.threads` 的**数值**（`scripts/check_evidence.py:2429-2437`），
+两份同样的垃圾比出来相等，于是绿；A13 只在字段 present 时用 `_a13_float` 强转（`:1045-1047`），从不过问它是什么。
+后果是 `true`、`"8"`、`8.0`、`0`、`-1` 五行和 `8` 那一行**逐字节同样绿**——读者无法区分「用了八线程」
+和「线程数根本不是个数」。这与 A315 是同一形状的债：今天没有一行触发，只有未来的写入端才会欠下。
+
+### §7.366.B 谓词的三个次序细节
+
+1. **bool 先于 int**。`True`/`False` 是 `int` 的子类，只写 `isinstance(t, int)` 会把它们放过，所以先判
+   `isinstance(t, bool)`。
+2. **缺席合法**。`"threads" not in config` 直接跳过：v001–v007 的 bundle 依赖「缺席 → 回落 8」
+   （§7.365.G#2 的剩余部分，是 laneE 的写侧变量，不是这条 arm 的读侧判断），把它算成违规会误伤历史行。
+3. **`config` 非 dict 不是陈述**。沿用 A315 的规则跳过，避免同一行被两条 arm 双重指控。
+   值是 float/字符串时不判「值错了」而判「不是正整数」——这是类型漂移，不是数值判断。
+
+计数器 `cfgt_counts` 是 `[读到的行, 写了 threads, 是正整数, 写了但不是正整数]`，经
+`scan()` 签名（`:29326`）、清零（`:29350-29351`）、`main()` 的初值、`scan(...)` 的 kwarg（`:30597`）
+与汇总行（`:31428-31430`）五处接线；arm 本体在 `scripts/check_evidence.py:18527`，dispatch 在 `:29959`，
+紧跟在 A315 之后。**没有改任何既有 arm 的谓词、severity 或文案**，也没碰账本行、版本 bundle 与 TIMED 文件。
+
+### §7.366.C 实测面：今天的字节一位不动
+
+真实档案全量扫：**1195 行读到，70 行写了 `config`，70 行写了 `threads`，70 行都是正整数，0 行触发**。
+所以 `ERRORS 0 / WARNINGS 491` 与上一轮逐位相同，发布门禁不会因为这条 arm 变红；
+`config-threads: 1195 row(s) read, 70 stating threads, 70 a positive integer, 0 present but not a positive integer`
+是本轮新出现的汇总行。自普查（self-census）因为新函数与新测试位移，逐条为：
+`id-citation 1804→1811`、`definition-shadow 799→800`、`dead-statement 6686→6697`、
+`host-path 14000→14017`、`call-signature 11535→11564`（文件 493→494）、`regex-literal 271→271`、
+`doc-cli-flags [579,722,12]` 不变——位移全部来自新增的 def/文档串/调用，没有一条来自谓词变化。
+
+### §7.366.D 本轮四条性能 lane 的算术（全部自关，最高 1.0146）
+
+1. **laneA（scheduler/batching）**：按门禁口径（8 线程、前缀缓存关、`max_num_seqs=16`、2048 tokens、
+   block 32、256 blocks、eager）用引擎自己的 trace 钩子实测：b1 步中位 56.8–57.6 ms 里
+   `schedule_ms` 只有 0.0123–0.0127 ms（2.2e-4），b8 106.5 ms 里 0.0193–0.0194 ms（1.8e-4）。
+   把 `schedule_ms` **整块删掉**也只有 `index ≤ 1.000135`，连 `postprocess_ms` 一起归零也只有 1.00035 ⇒ 关闭。
+2. **laneB（mirror 元素序）**：把 decode mirror 从 `[rows, stride, H_kv, D]` 改成 `[rows, H_kv, stride, D]`
+   的同进程 1 线程 ABBA 配对实测是**负的**：contiguous 605.6 µs/层 vs strided 759.3 µs/层
+   （+153.7 µs/层，+25.4%），b8 上界只有 1.0442 且方向为负 ⇒ `index ≤ 1.0145`。这条是「改对了也就这样」的上限，
+   重开条件不是段占比不够，是这条路本身不通。
+3. **laneC（LM-head panel）**：622 MB 的 LM head 的 panel 数只按权重字节选（`mini_vllm/layers/linear.py:46-65`），
+   plan cache 键是 `(data_ptr, bias is None)`、没有 rows 项（`:107-113`），于是 M=1 被迫用 M≥2 的布局。
+   实测 rows=1 时 8 panels 9.31 ms / 66.8 GB/s vs 4 panels 11.57 ms / 53.8 GB/s（−2.26 ms；第二次 −2.70 ms），
+   离同字节纯读地板 9.07 ms 只差 0.24 ms；rows=8 时反之（4p 19.34 vs 8p 29.67 ms）。
+   算术 `r_b1 ≤ 1.0444`、`r_b8 = 1.0000`、`r_pre = 1.0000 ⇒ index ≤ 1.0146`；head-only 绝对天花板（省 ≤4.7 ms）
+   也只 1.0260 ⇒ 都在 A/A 噪声带 0.97–1.03 内、低于 MDE 1.0382。它顺带改正两处口径：§7.365.E 的
+   「4.90 ms → `r_b1 = 1.0272`」标签错（1.0837 才是 `r_b1`，1.0272 是它的立方根即 `perf_index`）；
+   laneA 上一轮的 4.23 ms 其实就是 LM-head 传输（28 层 1.756 GB 已在纯读速率上）。
+4. **laneD（prefill 分配）**：真实几何 M=512 的单层 trace 是 94 次分配 / 179.3 MB ⇒ 每 prefill step
+   2632 次 / 5.0 GB，而 alloc+free 与尺寸无关恒约 2.7 µs ⇒ 整层 267.0 µs、×28 = 7.48 ms = prefill 的 0.855%；
+   用本轮自己的 prefill 权重 w≈0.34 换算，连「一次分配都不花」也只有 `index 1.0029`，
+   唯一可施工的 metadata hoist（`mini_vllm/layers/attention.py:220-222` 的三次 `.tolist()`）是 57 µs/step ⇒ ≤1.00002。
+   它还独立否掉 buffer 复用：M=512 下复写输出缓冲比朴素 `F.linear` **慢** 4.52 ms/层（−126.5 ms/prefill）。
+
+### §7.366.E 门禁与版本
+
+- 门禁：**没跑**。批准物是 `scripts/check_evidence.py` 与 `tests/test_check_evidence_config_threads.py`，
+  与两个 timed tuple 的交集为空，开了也测不到本轮任何一行；`kind: no_gate`、`perf_index: 1.0`、
+  `b8_tok_s` 标注 carried（仍取 015712 发布行的 78.76，本轮零计时用例）。
+- 版本：**不新增**。只有 accepted 行才会被冻成版本；本轮是 `rejected`（`no_gate`），版本仍是 v011。
+
+### §7.366.F 独立复核（laneH）
+
+laneH 逐条复算上一轮 051401 的 19 条可机器复核断言：全部复现（`published` 块 `6a822050`/`8c0ffb39`、
+M2 16 文件 +762/−35、施工 4 文件 +145/−26、`rev-list` 2290/2291/2292/2293、普查 `1195/70/66/66/4`
+vs 上上轮 `1194/69/65/65/4`、WARNINGS 491、行 26 键）；2 条不可复核（`doc-cli-flags` 的中间态计数
+`574/717/12` 只在临时进程里出现过、没有留日志；WARNINGS 503 的基线日志不存在），已如实列出。
+**没有发现需要更正的字节**——所以本轮不占证据更正位。这是连续两轮里第一次「审计无更正」。
+
+### §7.366.G 下一轮队列
+
+1. **laneE（第一顺位）**：写侧变量——`_contract` 只拒「行里写了但解析不出」的 `threads`
+   （`scripts/version_snapshot.py:358-360` 的 `_num→None→字面量 8` 回落），必须保留 v001–v007 的缺席回落。
+   它与 A316 是同一块地的两侧：A316 管读出来的行，laneE 管写出去的 bundle。
+2. **laneG（第二顺位）**：A198 的 WARN 文案改成写 **span owner**（`scripts/check_evidence.py` 的
+   `check_doc_cli_flags` 消息分支），只动消息、不动谓词；只钉住粗文本的那 1 条测试要跟着改，加 1 条新用例。
+3. **laneB 的 attention kernel（kernel 清单）**：b8 的 head 仍比纯读地板慢 10.3 ms（最多 5% 的 b8 step），
+   panel 数与 dispatch 旋钮无一能到；重开条件 = 空闲机上重测 b1 段占比仍 ≥8%。
+4. **laneC 的 rows 感知 panel（index ≤1.0146、天花板 1.0260）**：低于 1.03 不单独开轮，
+   但可作为 kernel 清单里「先吃 2.26 ms」的第一步。
+5. **laneD 的 prefill metadata hoist（57 µs/step）**：只作清理项，不单独开轮。
+6. **laneA 的 scheduler 线**：已按上界关闭（≤1.00035），不再进队列。
+
+### §7.366.H 校核
+
+- 提案 mtime 全部早于裁决（06:39:10–06:42:24 vs 06:54:04）；裁决文件只写一次（`tl/decision.json`），
+  此后没有改过任何提案。
+- 提交后 `git status --porcelain` 为空；全量套件跑在干净树上、且**跑之前**
+  `benchmarks/results/gates/063438/` 还不存在（§7.364.H 的自伤教训）。
+- `benchmarks/bench_gate.py` sha256 与冻结值一致；`mini_vllm/` 零改动；`main` 未触碰。
+- 8 份提案 `gate_required` 全 false；四条性能 lane 的数字都是**上界或负数**，没有一份把「实测比值」写成「实测收益」。

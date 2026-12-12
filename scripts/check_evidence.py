@@ -18524,6 +18524,66 @@ def check_ledger_config_provenance(rep, paths, cfgp_counts=None):
             % run_id, path, "")
 
 
+def check_ledger_config_threads(rep, paths, cfgt_counts=None):
+    """A316: a ledger row whose ``config.threads`` is present but not a positive integer.
+
+    A thread count is a machine fact, so a row states one only when it states a whole number of
+    threads above zero.  The archive holds rows whose ``config`` was copied from a comparison
+    document, and nothing checks the type or the sign of the copied field: A20 compares
+    ``contract.threads`` against ``config.threads``, so two copies of the same non-number compare
+    equal and stay green, while A13 coerces the value only when it is present and never asks what
+    it is.  A row that says ``true``, ``"8"``, ``8.0``, ``0`` or ``-1`` therefore reads exactly
+    like a row that says eight threads, and a reader cannot tell a run that used eight threads
+    from one whose thread count was never a number at all.
+
+    The arm reports the asymmetry instead of touching the archive; it is a WARN because the
+    current rows state positive integers and only a future writer can incur the debt.  Two
+    neighbouring states are deliberately not accused: an absent ``threads`` key is legal (the
+    oldest bundles fall back to eight threads, which is a separate contract question), and a
+    ``config`` that is not a dict is not a statement at all, which is the rule A315 already uses.
+
+    ``cfgt_counts`` is [row(s) read, stating threads, positive integer, present but not a
+    positive integer].
+    """
+    cfgt_counts = cfgt_counts if cfgt_counts is not None else []
+    cfgt_counts[:] = [0, 0, 0, 0]
+    root = ledger_root(paths)
+    if root is None or not os.path.isdir(root):
+        return
+    for name in sorted(os.listdir(root)):
+        if not name.endswith(".json"):
+            continue
+        path = os.path.join(root, name)
+        try:
+            with open(path, encoding="utf-8") as handle:
+                row = json.load(handle)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(row, dict):
+            continue
+        cfgt_counts[0] += 1
+        config = row.get("config")
+        if not isinstance(config, dict):
+            continue
+        if "threads" not in config:
+            continue
+        threads = config["threads"]
+        cfgt_counts[1] += 1
+        if not isinstance(threads, bool) and isinstance(threads, int) and threads > 0:
+            cfgt_counts[2] += 1
+            continue
+        cfgt_counts[3] += 1
+        run_id = row.get("run_id") or name[:-5]
+        add(rep, "ledger", "WARN", "A316-config-threads-positive-int",
+            "ledger row %s states config.threads %s, which is not a positive integer: a thread "
+            "count has to be a whole number of threads above zero, so a reader cannot tell a "
+            "run that used eight threads from one whose thread count was never a number at all "
+            "-- every other arm that touches the field either compares two copies of the same "
+            "value (A20) or coerces only when the field is present (A13), so the row reads "
+            "exactly like a good one"
+            % (run_id, json.dumps(threads)), path, "")
+
+
 _A309_ARTIFACTS = ("no_gate.json", "comparison.json")
 
 
@@ -29263,7 +29323,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
         feo_counts=None, fpj_counts=None, fec_counts=None, lto_counts=None,
         rxc_counts=None, mdt_counts=None, gbs_counts=None, rtsha_counts=None, dci_counts=None,
         lbs_counts=None, ccc_counts=None,
-        lbp_counts=None, cfgp_counts=None):
+        lbp_counts=None, cfgp_counts=None, cfgt_counts=None):
     """Scan the gate dirs; ``ledger_counts`` (optional list) receives A10's
     (rows, declared, resolved) so main() can report that the index was actually
     read without widening the return tuple every caller unpacks."""
@@ -29287,6 +29347,8 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     contract_counts[:] = [0, 0, 0, 0, 0]
     cfgp_counts = cfgp_counts if cfgp_counts is not None else []
     cfgp_counts[:] = [0, 0, 0, 0, 0]
+    cfgt_counts = cfgt_counts if cfgt_counts is not None else []
+    cfgt_counts[:] = [0, 0, 0, 0]
     kpi_counts = kpi_counts if kpi_counts is not None else []
     kpi_counts[:] = [0, 0, 0, 0]
     projection_counts = projection_counts if projection_counts is not None else []
@@ -29894,6 +29956,7 @@ def run(paths=None, since=None, baseline=BASELINE, require_scan=False,
     check_commit_cycle_citation(rep, paths, ccc_counts)
     check_ledger_branch_present(rep, paths, lbp_counts)
     check_ledger_config_provenance(rep, paths, cfgp_counts)
+    check_ledger_config_threads(rep, paths, cfgt_counts)
     check_version_readme_quote(rep, paths, vrq_counts)
     check_doc_version_citation(rep, paths, dvc_counts)
     check_trend_table_cells(rep, paths, tcell_counts)
@@ -30116,6 +30179,7 @@ def main(argv=None):
     ccc_counts = []
     lbp_counts = []
     cfgp_counts = []
+    cfgt_counts = []
     tad_counts = []
     tracefrac_counts = []
     envelope_counts = []
@@ -30529,7 +30593,8 @@ def main(argv=None):
         dci_counts=dci_counts,
         lbs_counts=lbs_counts,
         ccc_counts=ccc_counts,
-        lbp_counts=lbp_counts, cfgp_counts=cfgp_counts)
+        lbp_counts=lbp_counts, cfgp_counts=cfgp_counts,
+        cfgt_counts=cfgt_counts)
     print(f"scanned {scanned} evidence dir(s); skipped {skipped} pre-{a.since} dir(s); "
           f"baseline frozen_at={frozen}")
     print(f"ledger: {ledger_counts[0]} row(s) read, {ledger_counts[1]} "
@@ -31360,6 +31425,9 @@ def main(argv=None):
     print(f"config-provenance: {cfgp_counts[0]} row(s) read, "
           f"{cfgp_counts[1]} stating config, {cfgp_counts[2]} stating provenance, "
           f"{cfgp_counts[3]} stating both, {cfgp_counts[4]} config without provenance")
+    print(f"config-threads: {cfgt_counts[0]} row(s) read, "
+          f"{cfgt_counts[1]} stating threads, {cfgt_counts[2]} a positive integer, "
+          f"{cfgt_counts[3]} present but not a positive integer")
     hard = [f for f in rep if f["level"] == "ERROR"]
     print(f"ERRORS: {len(hard)} ({len(hard) - len(bad)} baselined, {len(bad)} new); "
           f"WARNINGS: {len(rep) - len(hard)}")
