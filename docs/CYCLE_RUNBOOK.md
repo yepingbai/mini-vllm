@@ -34013,3 +34013,209 @@ M2 走的仍然是 §H 的成功路径：本轮账本行是**新增**（1180）�
 
 文档测试：本节追加后重跑 6 个读本文件的用例，结果追加在 `dsh_output/152935/doc_tests.log`（这是第 3 遍；
 `gates/152935/pytest.json` 的 `doc_reading_tests` 记的是 B2 之前那两遍的条数与退出码，三者只比条数与退出码，不比秒数）。
+
+## §7.351 cycle 161031（2026-12-12 16:10:31，agent1）
+
+### A. 一句话
+
+`Scheduler._schedule` 的 prefill 段**只要收进了东西就返回**，而 chunked prefill 的每一步都会收进 head 的一个 chunk，
+所以一个中途到达的长提示词能把整个调度器按在第 1 段里，`self.running` 里的常驻 decoder 一步也排不到。
+本轮给这一段加了**连续 prefill-only 步数上界**（`MAX_CONSECUTIVE_PREFILL_ONLY_STEPS = 8`）+ 一个**KV headroom 前置条件**
+（否则守卫会把「池子刚好够跑完这批」的形状变成 `RuntimeError: KV cache is too small to run a single sequence`）。
+改动 3 个文件、+183/−2，其中生产代码只有 `mini_vllm/engine/scheduler.py`（+50/−2）与
+`mini_vllm/engine/block_manager.py`（+10/−0），两个文件**都在计时 tuple 之外**，所以这是**代码正确性变量**而不是性能变量：
+门禁在结构上看不见它（最大 prompt 512 < 预算 2048，门禁永不分块，守卫不可达），本轮不起门禁、`perf_index` 记占位 1.0。
+与前几轮 tests-only 记录最本质的不同：这一轮的 RED 是**一个今天还活着的缺陷**被测试抓住（29 个连续 prefill-only 步、
+常驻者 token 数零增长），而不是靠反向对照证明断言能红；并且修法本身有两个**测量出来的修正**（无条件重置会关掉守卫、
+无 headroom 前置条件的朴素守卫会拒绝本来能跑完的 batch），两条都留了可复算的日志。
+
+### B. 提案阶段（8 条只读车道，全部在裁决之前落盘）
+
+| 车道 | 角色 | 提案 id | 结论 |
+| --- | --- | --- | --- |
+| lane1 | 调度/批处理 | `161031-lane1-prefill-streak-guard` | **APPROVED**（队列第 1 项；缺陷可复现、改动在计时 tuple 外、风险被实测收窄） |
+| lane2 | Attention/KV | `161031-lane2-attn-blocktable-clamp-writethrough` | DEFER（`.to(torch.long)` 同 dtype 返回自身 → `clamp_` 写穿调用方 block table；一行 `copy=True` 就修好，但**落在计时 tuple 内**，必须走门禁轮） |
+| lane3 | Linear/量化禁区 | `161031-lane3-doc-linear-anchor-repoint` | DEFER（`linear.py:58` 锚点漂移是真的，且是 **6 处 / 4 个文件**；纯散文 + 一处 assert 消息，doc-only 槽位排在代码变量之后） |
+| lane4 | 内存分配 | `161031-lane4-kvcache-zero-alias-comment` | DEFER（worker 自评也是 DEFER；`0` 与 `-1` 逐位同义，但修法是纯注释，按构造 `perf_index = 1.0`，且没有生效的 gate-inert 通道） |
+| lane5 | Tokenizer/采样 | `161031-lane5-sampler-dead-tail-mask` | DEFER（洞内 id 实测**能被采到**；但最小修法在 `llm_engine.py`/`model_runner.py`，其中一个在计时 tuple 内，且需要新字段 + `-inf` 掩码） |
+| lane6 | 基准方法学 | `161031-lane6-bench-gate-digest-paired-with-a73-reader` | DEFER（真跑计时的 `benchmarks/bench_gate.py` 摘要 60 条账本行里一条都没有；修法 +38/−26，比本轮变量大，且必须写入+A73 同一个变量） |
+| lane7 | 正确性/测试 | `161031-lane7-kv-mirror-headroom-literal` | DEFER（`20 < 35` 是 AST 两个常量；但变异实验证明 5 个邻居用例抓得住每个变异、`:301` 从不失败 ⇒ 是**清理**不是新增覆盖） |
+| lane8 | 发布工程 | `161031-lane8-a103-warn-to-error` | DEFER（A103 升 `ERROR` 实测不会烧到历史；但它是 governance 而不是调度，登记为下一轮第二顺位） |
+
+8 份提案都在 `tl/decision.json`（`16:36:07`）之前落盘（提案 mtime `16:14:51`–`16:35:25`，全部早于裁决），
+裁决又早于 B1（B1 提交时钟 `16:39:06`）——**本轮 `decision_precedes_b1` 是如实的 true**，不需要任何倒填。
+8 份都不是空提案；最终 **1 APPROVE / 7 DEFER / 0 REJECT / 0 DROP**（worker 自评 7 BUILD / 1 DEFER）。
+
+### C. TL 裁决（`tl/decision.json`，`16:36:07` 落盘，内容定于 B1 之前）
+
+批准 `lane1`，三条理由：
+
+1. **它就是队列第 1 项**。§7.350 K.1 逐字写着「下一轮第一顺位」，也是 152935 轮因 tests-only 槽位而推迟的那一条；
+   本轮没有别的测试变量，那条推迟理由不再成立，而 lane1 已经把上一轮配方里的两处错误实测掉了（见 D6）。
+2. **缺陷是活的、可复现的**：900 token 的 head 排在 1 个常驻 decoder 前面、`max_num_batched_tokens=32` 时，
+   今天 `scheduler.py:105-106` 让调度器**连续 29 步停在 prefill**（streak 峰值 28），常驻者 token 数零增长，
+   第 30 步才动一下。这不是「理论上可能」，是在未打补丁的树上跑出来的。
+3. **它落在计时 tuple 之外**：`mini_vllm/engine/scheduler.py` 与 `mini_vllm/engine/block_manager.py` 都不在
+   `timed_path_files` 里，所以这是**代码正确性变量**：门禁在结构上就看不见它，按协议不跑门禁、
+   记 `timed_path_untouched: true` / `perf_index 1.0` 占位（见 F）。
+
+其余 7 条各有一条硬理由，写在 `decisions[*].reason` 与 J 段：lane2 是「一行就修好但必须走门禁」的典型；
+lane5 的修法**被它自己的测量证伪了队列里的文件清单**（`llm_engine.py:56` 是陈旧引用，真锚点是 `:44`）；
+lane7 的变异实验证明它**不增加判别力**；lane4 是纯注释且撞上没有 gate-inert 通道的现状（`PROPOSAL_NON_PERF_LANDING.md`
+仍是 DRAFT）。
+
+### D. 施工与验证
+
+**D1. 改动**（B1 `a0096a02ecea23791b56574d0711c0406cc982bf`，`16:39:06`，
+`3 files changed, 183 insertions(+), 2 deletions(-)`，numstat 恰为 `10 0 mini_vllm/engine/block_manager.py` +
+`50 2 mini_vllm/engine/scheduler.py` + `123 0 tests/test_scheduler.py`）：
+
+- `mini_vllm/engine/block_manager.py`：新增公开只读 `blocks_needed(self, seq) -> int`（`int(self._needs_new_block(seq))`），
+  放在 `can_append` 之前。理由是 `can_append` 只回答**单个**序列，而守卫要**按 batch 求和**的 headroom。
+- `mini_vllm/engine/scheduler.py`：模块常量 `MAX_CONSECUTIVE_PREFILL_ONLY_STEPS = 8`；`__init__` 里
+  `self.max_consecutive_prefill_only_steps`（可从实例覆盖，测试就是这么用的）+ `self.num_prefill_only_streak = 0`；
+  `_schedule` 开头先把 `_requeue_unaccounted()` 提到最前，然后守卫：
+  `running 且 waiting 且 streak >= limit 且 num_free_blocks >= sum(blocks_needed(seq) for seq in running)` 时
+  直接 `return self._schedule_decode()`；prefill 返回处计数（本步**完成了至少一个 prompt** 则清零，否则 +1）；
+  decode 段原样搬进 `_schedule_decode()`（`RuntimeError` 文案与 `extendleft(reversed(...))` 逐字保留），
+  并在其入口清零；`_requeue_unaccounted` 的 for 循环里 `waiting.appendleft(seq)` 之后清零。
+- `tests/test_scheduler.py`：新增 `step(scheduler, token_id=7)` 辅助函数与 3 条用例（见 D3/D6），文件从 16 条变 20 条。
+
+**D2. RED（活缺陷，不是对照）**：在**未打补丁**的源上（把 `git show <base>:<file>` 写回两个生产文件、保留已提交的测试），
+`red.log` 里两条新用例直接红：`test_chunked_prefill_does_not_starve_resident_decoder` 在「limit 2 之后第三步必须 decode」
+处 `assert True is False`（`RED_EXIT=1`，`2 failed, 17 deselected`）。同一份日志里第二条
+（`test_prefill_streak_resets_when_a_step_is_dropped`）当时断言的期望值是**错的**（写 4、实际 5：
+requeue 把 KV 丢掉后，4 个 prompt token 与已经吐出的那 1 个 token 都要重新 prefill），
+所以它那次红是**我写错了期望值**，不是缺陷的见证。修正为 5 并加注释之后，重跑一遍未打补丁源：
+`red_final.log` 里两条都红、且各自红在自己的判据上——饥饿用例红在 `is_prefill is False`，
+重置用例红在 `scheduler.num_prefill_only_streak`（未打补丁的 `Scheduler` 没有这个属性）。
+**如实记第一次的方法学失误**：`red.log` 保留原样不删，它记录的是修前测试文本的红。
+
+**D3. GREEN**：B1 树上 `tests/test_scheduler.py` `20 passed`（`green_scheduler.log`，`GREEN_EXIT=0`）；
+调度器+block manager 相关的 5 个模块一起跑 `40 passed`（`green_regression.log`，`REG_EXIT=0`，
+命令里带 `tests/test_scheduler.py tests/test_scheduler_preempt_detach.py tests/test_scheduler_tail_preempt.py
+tests/test_scheduler_unaccounted_step.py tests/test_block_manager.py`——**注意**：第一次把
+`tests/test_scheduler.py` 之后的路径写错时 pytest 以 `REG_EXIT=4, no tests ran` 退出，那**不是**绿也不是红，
+是「一条用例都没跑」，改对路径后才是 40 passed）。chunked prefill 的端到端冒烟 `1 passed, 22 deselected`。
+
+**D4. 全量 pytest**：在**干净的已提交 B1 树**上 `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q`
+（不带 `--timeout`、不接管道、重定向到日志、末尾追加 `FULL_SUITE_EXIT=$?`）：
+`4761 passed, 1 xfailed, 1 warning in 1147.98s (0:19:07)`，`FULL_SUITE_EXIT=0`（`full_suite.log`）。跑前一棵树是干净的（B1 之后 `git status --porcelain` 为空），
+§7.351 与 `gates/161031/` 都是全量跑完之后才落盘的。
+
+**D5. 读文档的用例**：本轮改了 `docs/CYCLE_RUNBOOK.md`，所以 6 个读本文件的用例在**所有文档改动之后**重跑：
+`tests/test_check_evidence_doc_cli_flags.py`、`..._docs_commands.py`、`..._document_references.py`、
+`..._runbook_commands.py`、`..._runbook_gate_values.py`、`tests/test_check_evidence_specialist_roster.py`
+（一次调用，基线 `51 passed`）。本轮跑两遍：本节定稿之后一遍、§L 写完再一遍，每次的条数与退出码都追加在
+`dsh_output/161031/doc_tests.log`；`gates/161031/pytest.json` 的 `doc_reading_tests` 记的是它生成时（B2 之前）已有的
+那一遍，§L 的表格记最后一遍——两处只比条数与退出码，不比秒数（这里不预填数字：本节落盘时第一遍还没跑）。
+
+**D6. 两条「修法本身被测量修正」的证据（本轮最花时间的部分）**：
+
+| 反面变体 | 做法 | 结果 | 日志 |
+| --- | --- | --- | --- |
+| 无条件重置计数 | 把 `num_prefill_only_streak = 0` 写在 `_requeue_unaccounted` 的 for 循环**之上** | 守卫**被完全关掉**：同一形状仍是 **29 → 29** 步 prefill-only | `red_naive_guard.log` 同族探针 |
+| 朴素守卫（无 headroom） | 去掉 `num_free_blocks >= sum(blocks_needed(...))` 这一项 | 2184 个可行形状里 **40/21/3** 个（上界 1/2/4）由「跑完」变成 `RuntimeError: KV cache is too small to run a single sequence`；真实 repro：`6 total blocks x 2 tokens, sequence 0 needs 3 blocks` | `red_naive_guard.log`（`NAIVE_EXIT=1`，`1 failed, 19 deselected`；`mini_vllm/engine/scheduler.py:171`） |
+| 有 headroom 的版本 | 本轮落地的形状 | 同一批形状 **0 个破**；探针在 `probe_variants.py` 里找到 **223 个见证形状**，最小的一个是 `(blocks=6, bs=2, budget=2, plen=3, head=8, max_tokens=4, limit=1)`，就是这个用例 | `probe_headroom.py` / `probe_variants.py` |
+
+朴素变体的树内证法是**临时删掉那一项**（源码 edit → 跑 → 从 `/tmp` 副本恢复 → `git diff --stat` 回到 3 个文件），
+所以 `red_naive_guard.log` 是真的在 B1 树上跑出来的，不是探针目录里的模拟。
+
+### E. 台账
+
+`dsh_output/161031/gate_staged/` 里生成 5 个产物（`no_gate.json`、`pytest.json`、`timed_path_proof.json`、
+`proposals.json`、`proposals_decision.json`）→ 全量跑完后才 `cp -n` 进 `benchmarks/results/gates/161031/`
+→ `scripts/record_ledger.py` → 发布前 `check_evidence --since 161031`（预期 FAIL，投影漂移）→ B2 →
+M1 `git merge --no-ff` 进 `prerelease` → M2 `prelease_publish.py --run-id 161031` → M3 §L → push 两个 ref →
+发布后三条检查。账本行是「非 perf 变量」口径：`kind=rejected`、`reason=no_gate`、`perf_index=1.0`
+（**占位值，不是量测值**）、`timed_path_untouched=true`、`b8_tok_s 78.76`（照抄 v011 的 `78.7643590802359`）、
+`accuracy.passed=null`、`rounds 0`。
+
+### F. 变量与「为什么没有门禁」
+
+变量是「一个 chunk-only 的 prefill 步之后能不能再跟一个」——也就是调度的**公平性策略**，不是任何一步 forward 的形状。
+门禁 `benchmarks/bench_gate.py` 量的是 B8 吞吐与贪心逐 token 一致性，它的负载在 `case_specs()` 里写死：
+`decode_b1`/`decode_b8`（8 路、每路 `max_tokens=16`）与 `prefill_512`（单个 512 token 的提示词）；引擎参数是
+`max_num_seqs=16`、`max_num_batched_tokens=2048`、`num_kvcache_blocks=256`（`bench_gate.py:224-227`）。
+所以门禁的任何一个请求都**不会被分块**（512 < 2048），并且三个 case 的请求是一次性一起提交的，
+不存在「长提示词在中途插到常驻 decoder 前面」这个形状 ⇒ prefill 段每次都把 prompt 走完 ⇒ 计数永远走「清零」分支 ⇒
+**守卫在门禁下不可达**。
+换句话说：跑门禁只会把「未改动计时路径」这件事再证一遍，拿 3–4 分钟墙钟买一条已知结论，本轮不做，
+并把这条判断写进 `no_gate.json` 的 `why_no_gate`。
+
+计时路径的证明是构造性的，不是推断：`timed_path_files` 恰好是 `benchmarks/bench_gate.py`、
+`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`；
+本轮的 numstat 三个路径（`mini_vllm/engine/scheduler.py`、`mini_vllm/engine/block_manager.py`、`tests/test_scheduler.py`）
+与 tuple 的交集**为空**。`scheduler.py`/`block_manager.py` 是 engine 目录下**不在** tuple 里的两个文件，
+这正是「代码变量但不是性能变量」这一类存在的理由。
+
+### G. 与 base 的 diff
+
+- base：`bd0c8599aac3e6be0cce2c073174150e67a64174`（上一轮 §L 文档提交，`ahead_of_main 2236`）。
+- B1：`a0096a02`（3 files, +183/−2）。
+- B2：文档 + 台账行（§7.351 A–K + `benchmarks/results/gates/161031/` 5 个 JSON + 账本 1 行）。
+
+### H. 发布链
+
+```bash
+python scripts/record_ledger.py ...                            # 写入本轮账本行（只追加，拒改历史行）
+python scripts/check_evidence.py --since 161031                # 预期 FAIL：投影漂移（行已存在、投影未重盖）
+git commit ...                                                 # B2
+git merge --no-ff bench-dev-improved-161031-agent1             # M1 → prerelease
+python scripts/prelease_publish.py --run-id 161031             # M2 → 只在这里重盖三组投影
+python scripts/check_evidence.py --since 161031                # 预期 PASS / ERRORS: 0
+python scripts/check_release_state.py
+```
+
+`main` 全程不动，也不推 `main`。
+
+### I. 与 `main` 的距离
+
+`main` 仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）。本轮 base `bd0c8599` 的
+`ahead_of_main` 是 **2236**；B1 之后 **2237**；B2 **2238**；M1 **2239**；M2 时 **2240**，M3 再 +1 →
+下一轮的 base 是 **2241**（§L 记实测值）。
+
+### J. 本轮修正/证伪的队列条目
+
+- **完成了**：队列项 1「Scheduler 连续 prefill-only 上界」——§7.350 K.1 的配方本轮落地，但从队列移出时**带着两处修正**
+  （D6）：上界不是 1 而是 8（可实例覆盖），并且必须有 KV headroom 前置条件。从队列移出。
+- **量化（lane1）**：饥饿的严重性从「疑似」变成「实测」：900-token head + 1 个常驻 decoder + 预算 32 ⇒
+  **29 个连续 prefill-only 步**、streak 峰值 28、常驻者第一个 token 在第 30 步。修后同一形状的第 9 步由守卫强制 decode（上界 8），这条由 `tests/test_scheduler.py` 的 limit 2 小形状见证（D3）。
+- **更正（lane5）**：队列项「采样器词表洞」的文件清单**是错的**。`Sampler` 是无参 `nn.Module`（`model_runner.py:119`
+  `Sampler()`），拿不到 tokenizer 宽度；最小修法是 `config.py` 加 `token_id_limit` 字段 + `llm_engine.py:44`
+  用已有的 `token_id_upper_bound` 填 + `model_runner.py:751-752` 把尾巴 `index_fill(-inf)`（出库版要 copy，因为
+  logits 可能是 cudagraph 输出的视图）。**洞是真的**：`[151669,151936)` 共 267 个 id，真实 Sampler 在
+  greedy / T=0.7 / T=1.0 / top_k=1 / top_k=5 / top_p=0.9 下**都能吐出洞内 id**，`convert_ids_to_tokens` 返回 None、
+  `decode` 返回空串；但真实 Qwen3-0.6B 上 80 行真实 logits 里 **0 行**洞内 argmax（最佳洞内 logit 1.9616，
+  与赢家差 13.82 nats），掩码成本 0.0142 ms（decode 单步 56.792 ms 的 0.0250%）。
+- **量化（lane2）**：写穿不是推测——`block_tables[:, :n].to(torch.long)` 在 dtype 已匹配时返回**同一个 tensor**，
+  随后 `clamp_(min=0)` 把调用方的 `-1` 填充位改成 `0`（实测 2 个格子翻转，`data_ptr()` 相同）；int32 因为
+  `.to` 真拷贝而免疫。代价约 0.006% 的 170.61 ms `itl_p50`。**一行修好，但必须走门禁轮**。
+- **量化（lane6）**：账本普查 1180 行 → 60 行带 `gate_script_sha256`、**0 行**带 `bench_gate_sha256`；
+  所以「增记一个键」今天零判别力，必须与「A73 附加读它」同一个变量（K.3）。
+- **量化（lane8）**：A103 三处发射点在 `check_evidence.py:10248/10257/10266`，真树 `counts [5,5,0]`、
+  **0 findings**、baseline 为空；注入漂移（gate `T_b8` 0.97 vs 文档 0.98）今天只得到 `exit 0, ERRORS 0`，
+  升级后 `exit 1, ERRORS 1`。已实测 11 条 A103 测试对 `level`/`WARN`/`ERROR` 零断言（所以升级要配一条新断言）。
+- **更正（lane3）**：`linear.py:58` 的锚点漂移不止两处，是 **6 处 / 4 个文件**；根因是
+  `ed46880d → 710c06d1 → 05bb829f` 两次「只插不删」的提交把门从 58 推到 81 再推到 99（真门在 `linear.py:99`）。
+- **证伪（lane7）**：`tests/test_kv_mirror_budget.py:301` 的 `20 < 35` 是恒真，但把 `MIRROR_MAX_LEN_DEFAULT 160→88`
+  变异后 **5 个邻居用例全部变红、`:301` 从不失败** ⇒ 它是清理，不增加覆盖，队列优先级降到行为类条目之后。
+- **量化（lane4）**：`num_kvcache_blocks=0` 与 `-1` 逐位同义（`model_runner.py:233` 的 `<= 0` 是唯一分派）；
+  bare runner 上 0 与 -1 都给 1024 块、真实 `LLM` 上都是 32 块——而「精确从 max_model_len 算」应是 64 / 16，
+  注释里的承诺与代码差 4×/2×。
+
+### K. 带进下一轮的队列
+
+1. lane2 `mini_vllm/layers/attention.py:343` → `.to(torch.long, copy=True)`（一行，**在计时 tuple 内，必须 gate**：
+   `run_gate.py --rounds 4 --accuracy`，`perf_index≥1.03` 才算过）。**下一轮第一顺位**。
+2. lane8 `check_evidence.py` A103 `WARN`→`ERROR`（三处字面量 + 一条「level 真的折进退出码」的新断言；
+   当天 0 findings，改完先跑一遍 `check_evidence` 确认仍 PASS）。
+3. lane6 `scripts/run_gate.py:725-737` 增记 `bench_gate_sha256` + A73 改成「字段→路径」加法表
+   （**必须同一个变量**；`benchmarks/bench_gate.py` 一字节不动）。
+4. lane5 采样器词表洞（`config.py` 新字段 + `llm_engine.py:44` + `model_runner.py:751-752` 的 `-inf` 尾巴掩码；
+   `llm_engine.py` 在计时 tuple 内 ⇒ 也要 gate；先补「洞内 id 能被采到」的见证测试）。
+5. lane4 `0 ≡ -1` 的假注释（`config.py:86`、`:94-95`、`tests/test_engine_e2e.py:405-406`，纯注释；
+   等 `PROPOSAL_NON_PERF_LANDING.md` 定稿或与随后的显式上界代码轮合并）。
+6. lane3 六处 `linear.py:NN` 陈旧锚点（4 个文件，真门 `:99`；纯散文 + 一处 assert 消息）。
+7. lane7 `tests/test_kv_mirror_budget.py:301` 的恒真中项（3 行，只动 `tests/`；不增加判别力）。
+8. `check_evidence.py` A64（`check_evidence.py:6476-6477`）静默跳过——同类失明的第二处，排在 lane8 之后。
