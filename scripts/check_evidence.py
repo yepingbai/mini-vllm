@@ -6422,20 +6422,40 @@ STD_THRESHOLD_PATTERNS = (
     ("max_cv", r"CV\uff08\u6bcf\u4e2a\u6307\u6807\uff09\s*\|\s*\u2264\s*([0-9.]+)"),
 )
 
+#: The G3/G4 summary rows (``docs/RELEASE_STANDARD.md`` section 1) state the same
+#: bars in prose, and until now no arm parsed them: the patterns above are anchored
+#: on section 8's decision-table cell layout, and A103's row regex needs a pipe
+#: right before the operator, which a prose cell never has.  Each entry is
+#: ``(key, pattern, direction)``; the operator is captured rather than baked into
+#: the pattern so flipping ``>=`` to ``<=`` is a drift too.  ``direction`` is
+#: relative to the gate: ``floor`` promises a lower bound, ``ceiling`` an upper one.
+STD_SUMMARY_PATTERNS = (
+    ("perf_index", r"\u540c\u8f6e\u6210\u5bf9\s*`perf_index\s*([\u2265\u2264><]=?)\s*([0-9.]+)`", "floor"),
+    ("decode_b1/decode_b8", r"B1/B8\s*([\u2265\u2264><]=?)\s*([0-9.]+)\s*[\u00d7x]", "floor"),
+    ("prefill_512", r"prefill\s*([\u2265\u2264><]=?)\s*([0-9.]+)\s*[\u00d7x]", "ceiling"),
+    ("max_cv", r"CV\s*([\u2265\u2264><]=?)\s*([0-9.]+)\s*%", "ceiling"),
+)
+
 
 def check_standard_thresholds(rep, paths, stdt_counts=None):
     """A64: the documented gate thresholds must be the ones run_gate.py holds.
 
     ``docs/RELEASE_STANDARD.md`` states the acceptance thresholds twice -- the
-    G3 row of the summary table and section 8's decision table -- and
+    G3/G4 rows of the summary table and section 8's decision table -- and
     ``run_gate.py`` holds the same five numbers as ``CASE_FLOORS`` plus the
     ``--min-perf-index``/``--max-cv`` defaults.  The document is the thing a
     reviewer reads before approving a merge, and no arm compared it with the
     code: A54 resolves the line numbers a document cites, never the values a
     document states.  The arm reads both statements, asks the live module for
-    its defaults, and reports any value the two spell differently.  A
-    threshold the document stops stating is skipped rather than guessed, and
-    the arm never edits either side.
+    its defaults, and reports any value the two spell differently.
+
+    The two statements get different severities because they have different
+    backstops: a section-8 row that drifts is already an ERROR via A103, so it
+    stays advisory here (a second hard finding would only double-count one
+    drift), while a G3/G4 prose row is parsed by no other arm and is therefore
+    reported at ERROR -- the rows a reviewer reads first must not be able to
+    state a bar the gate does not apply.  A threshold the document stops
+    stating is skipped rather than guessed, and the arm never edits either side.
 
     ``stdt_counts`` is [values compared, agreeing, contradicted].
     """
@@ -6488,6 +6508,43 @@ def check_standard_thresholds(rep, paths, stdt_counts=None):
             f"the standard does not state -- neither side is changed here, the "
             f"drift is advisory",
             doc, loc(doc, m.group(0)[:40]))
+    for key, pattern, direction in STD_SUMMARY_PATTERNS:
+        m = re.search(pattern, text)
+        if not m:
+            continue
+        op, said = m.group(1), float(m.group(2))
+        keys = (['decode_b1', 'decode_b8'] if key == 'decode_b1/decode_b8'
+                else [key])
+        for one in keys:
+            target = want.get(one)
+            if target is None:
+                continue
+            floor = float(target)
+            if direction == 'floor':
+                holds = op in ('\u2265', '>') and said >= floor - 1e-9
+                detail = f"holds a floor of {floor!r}"
+            elif one == 'prefill_512':
+                bound = 1.0 / floor
+                holds = op in ('\u2264', '<') and abs(said - bound) <= 1e-3 * bound
+                detail = (f"holds a floor of {floor!r} on the baseline/candidate "
+                          f"ratio, i.e. a candidate may be at most {bound:.6g}x the "
+                          f"baseline")
+            else:
+                bound = floor * 100.0
+                holds = op in ('\u2264', '<') and abs(said - bound) <= 1e-9
+                detail = f"holds --max-cv = {floor!r}"
+            stdt_counts[0] += 1
+            if holds:
+                stdt_counts[1] += 1
+                continue
+            stdt_counts[2] += 1
+            add(rep, 'RELEASE_STANDARD', 'ERROR', 'A64-standard-threshold-drift',
+                f"docs/RELEASE_STANDARD.md's summary row states {one} {op} {said}, "
+                f"but scripts/run_gate.py {detail}; that row is the one a reviewer "
+                f"reads before approving a merge and no other arm parses it, so a "
+                f"release could be judged by a number the gate does not apply -- "
+                f"neither side is changed here",
+                doc, loc(doc, m.group(0)[:40]))
 
 
 A65_CASES = ("decode_b1", "decode_b8", "prefill_512")
