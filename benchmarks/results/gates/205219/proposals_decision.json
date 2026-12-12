@@ -1,0 +1,102 @@
+{
+  "run_id": "205219",
+  "cycle": "205219",
+  "agent": "agent1",
+  "branch": "bench-dev-improved-205219-agent1",
+  "base_sha": "282eb1b452df962609d8a5d05e1bfb5d985eff67",
+  "decided_at": "2026-12-12T21:10:47+08:00",
+  "decided_clock": "21:10:47",
+  "decision_precedes_b1": true,
+  "proposals_written_after_b1": false,
+  "proposals_written_after_b1_note": "proposal.json 的 mtime 最晚是 21:10:22（lane8），B1 `7f02af38` 在 21:11:59 提交：8 份提案全部早于施工，所以这一项写 false。",
+  "decision_precedes_b1_note": "裁决文件落盘 2026-12-12T21:10:47+08:00（mtime），B1 提交 21:11:59，`tl/decision.json` 之后再没被改写过（本轮全程只写一次）。",
+  "proposals_written_after_decision": [],
+  "proposals_written_after_decision_note": "最新提案 21:10:22 < 裁决 21:10:47，所以这一项是空列表。",
+  "decision_conditions_quote_implementation": true,
+  "code_existed_at_decision_time": false,
+  "approved": {
+    "id": "205219-lane1-recorded-lease-authority",
+    "lane": "lane1",
+    "why": "Queue #1 carried by the previous round's decision, and the queue order is the carry-forward instruction. It is a contract lie in the guard itself: acquire() decides staleness with the INCOMING caller's argument (scripts/cycle_guard.py:193 `if age <= ttl_min * 60:`) while the owner's declared lease is only printed in the start receipt (:410) and never persisted -- ensure_branch's owner record (:394-402) has exactly seven keys and no ttl, which this very cycle's lock proves live (.orchestrator/cycle.lock/owner.json, 7 keys, no lock_ttl_min). So `start --ttl-min 90` advertises a 90-minute lease that a default peer steals at age>1800 s, and `start --ttl-min 5` advertises 5 minutes that are silently extended to 30. Recording the lease and reading it back is 3 production lines + 1 helper, no counter, no arm, no archive, no timed path; the blast radius is bounded by the fallback that all 47 existing guard tests already exercise (every fixture writes owner.json without a ttl key).",
+    "single_variable": "where acquire() gets the TTL that governs a HELD lock: the owner record's own lock_ttl_min when present and usable, the incoming caller's argument otherwise; clock, rename/detach protocol, ownership proof and exit codes untouched",
+    "expected_effect": "new tests/test_cycle_guard_recorded_lease.py: 3 failed, 1 passed before the two production hunks (the passing one is the fallback control) -> 4 passed after; owner.json gains lock_ttl_min; 47 existing cycle_guard+gate_tooling tests stay green with no assertion touched (only 3 docstring lines in tests/test_cycle_guard_ttl_receipt.py:8-10 stop being true and are corrected in place)",
+    "assertion_sites_expected_to_flip": [
+      "tests/test_cycle_guard_recorded_lease.py (new): 4 cases -- recorded 90 is NOT stolen by a default peer at age 1860 s; recorded 5 IS stale at age 360 s; a ttl-less owner.json still honours the caller's value (control); owner.json records lock_ttl_min",
+      "tests/test_cycle_guard_ttl_receipt.py:8-10 docstring only (no assertion changes anywhere)"
+    ]
+  },
+  "filed_clocks": {
+    "lane1": "20:58:11",
+    "lane2": "21:00:21",
+    "lane3": "20:59:10",
+    "lane4": "20:59:17",
+    "lane5": "21:00:17",
+    "lane6": "21:02:03",
+    "lane7": "20:59:51",
+    "lane8": "21:10:22"
+  },
+  "not_filed": [],
+  "late_filed": [],
+  "b1": "7f02af38adb6d2caaafeba6523b7d4dcb0fcaa6c",
+  "b1_clock": "21:11:59",
+  "verdicts": [
+    {
+      "lane": "lane1",
+      "id": "205219-lane1-recorded-lease-authority",
+      "verdict": "approved",
+      "reason": "Queue #1. A measured contract lie in the lock protocol (declared lease never recorded, staleness decided by the newcomer), fixed by 3 lines + a helper with a fallback control, no counter/arm/archive/timed path, and 47 existing tests take the fallback path by construction so the change cannot silently alter them."
+    },
+    {
+      "lane": "lane2",
+      "id": "lane2-205219",
+      "verdict": "defer",
+      "reason": "Honest and load-bearing self-assessment: the head-major mirror removes 4.13 of 5.62 ms/step, i.e. b8 ratio ~1.0425, but b1 and prefill_512 never plan a mirror row, so perf_index = (1.0*1.0425*1.0)^(1/3) ~= 1.014 < 1.03. Correct call to refuse the gate; it stays the largest single perf lever and returns only paired with the redundant paged-store deletion (10.95 ms/step, index ~1.0300), which is a second variable."
+    },
+    {
+      "lane": "lane3",
+      "id": "205219-lane3-linear-anchor-content-pin",
+      "verdict": "defer",
+      "reason": "Diagnosis is exact (9 sites / 6 files / 11 tokens, all verified byte-exact at HEAD, with the :84-85 -> :125-126 correction) and option (b) is right because A54 (:5725) and A116 (:27253) are bounds-only. But it is 5 anchor rewrites + a new 5-function test across docs and tests, i.e. wider than one round's slot, and it lands better as the sole variable next round."
+    },
+    {
+      "lane": "lane4",
+      "id": "m205219-lane4-kvcache-blocks-zero-sentinel-doc",
+      "verdict": "defer",
+      "reason": "Real contradiction, and the correction to the carried formula (min(worst_case, budget//block_bytes) at model_runner.py:248-252) is valuable. Deferred: its enforcement needs a new test over a pytest-patched memory budget plus an append-only erratum, which is a larger artifact than this round's slot; the id also carries a stray leading 'm' that must be fixed before it is filed as a decision."
+    },
+    {
+      "lane": "lane5",
+      "id": "205219-lane5-top-k-per-row-column-wiring",
+      "verdict": "defer",
+      "reason": "Cheapest discriminating test on the queue (6 measured mutants, real entry point, P(miss)~1e-33) but coverage-only: with no bug on HEAD it changes no release decision, and the honest refusal to fake the 1e-5 boundary as green is right."
+    },
+    {
+      "lane": "lane6",
+      "id": "205219-lane6-a315-config-without-provenance",
+      "verdict": "defer",
+      "reason": "Strongest re-derivation in the batch (row census [1185,60,60,0,1125] vs A20's manifest counter [11,4,4,7], 9 real historical config-only comparison.json payloads, and the finding that no test pins the arm count). Still 7-point wiring + a 5-cell counter + appended census prose: too much surface for this slot."
+    },
+    {
+      "lane": "lane7",
+      "id": "205219-lane7-runbook-ttl-anchor-pin",
+      "verdict": "defer",
+      "reason": "Correct and cheap, but it is the documentation half of the approved variable (it pins :485/:301 for the very bullet this fix changes shape); doing both in one round would be two variables, so it lands next round on top of the new lease semantics."
+    },
+    {
+      "lane": "lane8",
+      "id": "205219-lane8-a20-contract-presence",
+      "verdict": "defer",
+      "reason": "Excellent measured probe (deleting contract.dtype from versions/v003/manifest.json yields byte-identical PASS today; patched gives 1 ERROR) and zero-noise on the real tree. Deferred only because it requires inverting an existing assertion (test_a_bundle_without_a_contract_is_not_accused:120-128) and moving a 4-cell counter to 5 cells -- a counter-arity change is its own round, and it should follow this cycle's lock-contract fix rather than compete with it."
+    }
+  ],
+  "verdict_field_note": "`approved` 是**对象**（含 `id`），不是字符串：`scripts/prelease_publish.py:442` 的 `proposal_approval_mismatch()` 要求审批记录的 `approved` 能被当成决策记录读出 `id`，写成裸字符串会让发布检查报 `is not a decision record`（上一轮踩过这个坑）。",
+  "queue_carried": "收的是上一轮 §7.355 K 队列的第 1 项（lane1 `acquire()` 的租约权威），也是 `gates/200748/proposals_decision.json` 与 `docs/CYCLE_RUNBOOK.md:35067-35068` 写下的「下一轮第一顺位」。队列是上一轮 TL 留在仓库里的交接指令，所以本轮先做它。",
+  "note_process": "8 份提案都是只读 worker 写的（禁改仓库、禁 git 变更、禁 pytest/bench），本轮 TL 在裁决前没有写过任何源码；裁决是单次写入，之后再没改。",
+  "census": {
+    "filed": 8,
+    "required": 8,
+    "missing": [],
+    "filed_after_decision": []
+  },
+  "notes": "本轮只批准 1 个变量：205219-lane1-recorded-lease-authority。8 份提案里 7 份 deferred，全部写明了理由与下一轮队列位置。"
+}
