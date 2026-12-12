@@ -370,7 +370,7 @@ def test_render_report_contains_headings_and_environment():
 def test_render_report_with_no_rows_does_not_crash():
     report = mr.render_report([], hw={}, env={})
     assert "## 1. 结论摘要" in report
-    assert "暂无" in report or "未采集" in report or report
+    assert "暂无" in report or "未采集" in report
 
 
 def test_render_report_reports_peak_throughput_and_roofline():

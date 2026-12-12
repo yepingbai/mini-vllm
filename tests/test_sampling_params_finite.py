@@ -196,4 +196,4 @@ def test_http_temperature_1e400_is_a_400_naming_temperature(tiny_model):
                          json={"model": "tiny", "prompt": "w3 w4", "max_tokens": 2,
                                "temperature": 0.0})
         assert ok.status_code == 200, ok.text
-        assert len(ok.json()["choices"][0]["text"]) >= 0
+        assert ok.json()["usage"]["completion_tokens"] == 2, ok.text
