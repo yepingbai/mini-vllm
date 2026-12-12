@@ -35574,3 +35574,113 @@ HEAD `0fd781f2`、账本 **1187** 行：
   见 `pre_ledger_check.log`；写行之后、发布之前的「派生产物落后于账本」那一段（上一轮实测为 13 个 ERROR）
   本轮没有抓日志，不假装测过。判断标准不变：**发布后必须回到 0 ERROR**，本轮已回到 0。
 - 下一轮 base 是 `04509eb6`，`ahead_of_main` 起点 **2271**。
+
+## §7.359 契约在写前就该被问一次：A20 的存在性判据提前到 `_freeze_preconditions`（cycle 232842，2026-12-12 23:46:59，agent1）
+
+### §7.359.A 现象：唯一由写者手打、却没人读的字段
+
+`manifest["contract"]` 是发布包唯一一句"这些比值是在什么条件下测出来的"。它整句由写者拼出来：
+`scripts/version_snapshot.py:336-364` 的 `_contract()` 起手四个常量（`Qwen3-0.6B` / `float32` / `cpu` / `8`），
+再按行里记的两个事实覆盖两个（`provenance.argv` 里的 `--model`、`config.threads`）——
+而 `build_bundle()` 在拼 manifest 字面量时（`:665`）把它原样塞进去，中间**没有一处判据**。
+
+一边是"写完就不可回改"的版本目录，一边是"没人问它写全没写全"的手打字面量：
+这两件事凑在一起，唯一的修补时机就是写之前。上一轮（213706）给读侧加了 A20 的存在性判据
+（`scripts/check_evidence.py:2327-2437`，函数从 `:2327` 起，四个名字 `A20_CONTRACT_KEYS` 在 `:2324`），它的判词自己写着
+"a key absent from an immutable version can never be added"——**能加的时候没问，问的时候已经加不了**。
+
+本轮把同一个问题提前到 `_freeze_preconditions()`（`scripts/version_snapshot.py:534-611`）。
+
+### §7.359.B 判据位置：不是新写一个检查，而是把已有的规则副本往前挪一步
+
+`_freeze_preconditions()` 是本文件里**唯一一份规则**：两个写调用者都走它——
+`snapshot()` 的预检（`:791-796`，`dry_run` 时跳过）和 `build_bundle()` 自己（`:628`）。
+它本来就已经是"写前拒绝"的落点：文件头那段注释记的是上一轮之前发生过的真实事故——
+拒绝只写在 `build_bundle()` 里时，一次以 `refusing to write; nothing was changed` 结束的运行
+**已经**改写了不可回改的看板，`--backfill` 还能发出一个目录里不在的 `vNNN`。
+
+所以本轮没有新增规则对象、没有新增调用点，只在既有顺序里插入一格：
+
+| 顺序 | 判据 | 位置（`aef7e5ac` 起） |
+| --- | --- | --- |
+| 1 | 账本文件在盘上 | `:552-557` |
+| 2 | 行里写了代码身份（`candidate_sha`/`baseline_sha`） | `:566-572` |
+| 3 | 行里写了 `proposal_id` | `:580-585` |
+| 4 | **行冻出来的 contract 写全四个名字** | `:586-610` |
+| 5 | `return source` | `:611` |
+
+`CONTRACT_KEYS = ("model", "dtype", "device", "threads")` 放在 `build_bundle` 上方（`:618`），
+是检查器 `A20_CONTRACT_KEYS` 的一份**拷贝**而不是 import：写者不该依赖后来审它的读者，
+两份拷贝由 `tests/test_version_snapshot_contract_presence.py` 里的一条断言钉在一起。
+
+### §7.359.C 改法：只查存在性，不查值
+
+两条拒绝，都沿用本文件既有的 `refusing to freeze {version}: run {run_id!r} ...` 句式，
+所以 `version_snapshot.main()` 的两行 stderr、退出码 1、以及 `prelease_publish.py` 第 1 步的
+`py() -> run(check=True)` 都不需要改：
+
+- contract 不是对象 → `... would freeze a contract that is NoneType, not an object; ...`（`:596-601`）
+- contract 缺键或值为 `None` → `... would freeze a contract that does not state dtype; ...`（`:603-610`）
+
+**故意不查值**：`dtype` 的值在整个档案里没有任何一处记录（`_contract()` 的 docstring 自己写着
+"``dtype`` and ``device`` are recorded nowhere"），查值只会拒绝全部历史行。
+于是这一步只保证"四个名字有人写"，保证不了"写的那个人说了真话"——这条边界写进注释、写进测试、
+也写进下一轮队列。
+
+### §7.359.D RED：`git archive` 出来的 HEAD 上，三键 contract 被冻进不可回改的目录
+
+`/tmp/red232842` 是 `git archive aef7e5ac` 解出来的整棵树（仓库只读、没有 worktree、没有 stash），
+把 `_contract` monkeypatch 成丢掉 `dtype` 之后（`probe/red_baseline.log`）：
+
+- `snapshot()` 正常返回，`v001/manifest.json` 的 contract 只剩 `['device','model','threads']` 三键，**没有警告、没有拒绝**；
+- 走 CLI 时 **exit 0**，stdout 照常打 `+ v001  run=172002  cycle#1  perf_index=1.0436 ...`；
+- 带 `--refresh-dashboards` 的路径更糟：它先按模板把**已经冻结**的 `v001/dashboard.html` 覆盖（SENTINEL → `<!DOCTYPE html>`），
+  再发 `v002`（同样三键），最后才轮到 A20 在别的地方判 `[1,0,0,0,1]` + `A20-contract-drift`。
+
+也就是说：这份档案在 HEAD 上是"先损坏、后指控"，而损坏发生在它唯一不可撤销的那一步。
+
+### §7.359.E GREEN：拒绝发生在第一个字节之前
+
+打补丁后同一条路径（同一棵 `/tmp` 树、同一个 monkeypatch）实测：
+
+- CLI **exit 1**，stdout 空，stderr 恰好两行：
+  `version_snapshot: refusing to freeze v001: run '172002' would freeze a contract that does not state dtype; ...`
+  与 `version_snapshot: refusing to write; nothing was changed`；
+- 盘上 `versions/` 目录**根本没有被创建**：0 个 `v*`、0 个 `.tmp-*`；
+- refresh 路径：`v001/dashboard.html` 仍是 SENTINEL，`v002` 没生成，`v001` 仍是唯一目录；
+- 顺序：`proposal_id` 与 contract 同时坏时，报的仍是 `proposal_id` 那一句（表里第 3 格先于第 4 格）。
+
+### §7.359.F 不误伤历史是实测的
+
+- 真实账本 `benchmarks/ledger` 在打补丁后冻进一个空目录：仍产出 `v001..v011` 共 **11** 个 bundle，
+  11 份 `manifest.json` 的 contract 键集合全部是 `('device','dtype','model','threads')`，`index.json count=11`；
+- `benchmarks/results/versions/` 里已冻结的 11 份同样四键（其中 7 份早于 `provenance`/`config`，靠常量兜底）；
+- 邻居测试：`tests/test_version_snapshot_*.py` 15 个文件加 `test_prelease_publish_*.py` 合跑 **145 passed**；
+- 检查器：B1 之后立刻在真实树上跑 `check_evidence.py`（`post_b1_check.log`），
+  `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 502`、`RESULT: PASS`，与 B1 前（`pre_b1_baseline.log`）逐字相同。
+
+### §7.359.G RED→GREEN 与两条要如实说的边界
+
+新增 `tests/test_version_snapshot_contract_presence.py`（`+178` 行，8 个用例）：
+在 `git archive aef7e5ac` 的 HEAD 树上 **6 failed / 2 passed**（`RED_EXIT=1`），打补丁后 **8 passed**。
+
+两条边界必须记清，否则这些数字会读数过高：
+
+1. `test_every_frozen_bundle_states_all_four_keys` 是一条 **pass-to-pass 守卫**：它扫真实档案，今天 11/11 本来就是四键。
+   它在 HEAD 树上的红**只是**因为 `CONTRACT_KEYS` 还不存在；开发中先把这条改成用字面量
+   `("model", "dtype", "device", "threads")`，正是为了让它的红不再冒充缺陷证据。
+   真正能在未打补丁的树上红的是 `test_the_refusal_does_not_refresh_frozen_boards_first`（红在"拒绝没发生、板子被改"）。
+2. 裁决书 `assertion_sites_expected_to_flip` 写的是"5 个用例"，实际落下 **8 个**
+   （"每个缺失键都点名""`proposal_id` 排在前""写者与检查器的四个名字一致"各拆成了一条）。
+   这是裁决文字与实现的**计数漂移**，不是改过裁决——`tl/decision.json` 全程只写一次，`decided_at` 仍是 23:42:19。
+
+### §7.359.H 边界与下一轮
+
+- 只查存在性：空字符串、`0`、`False` 这类"写了但不成立"的值仍会过（`contract.get(k) is None` 只抓 None 与缺键）；
+- `--dry-run` 按设计跳过预检，所以 `--dry-run` 不会报这条拒绝（`sha`/`proposal_id` 的拒绝在 `dry_run` 下同样如此，不是本轮引入的）；
+- 读侧 A20 一个字没动，本轮只补写侧；
+- 本轮没有构建性能变量，所以不起门禁：authored 2 个路径与 `timed_path_files` 交集为空，
+  `benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`，
+  `perf_index` 写占位 1.0、`b8_tok_s` 复述 v011 的 78.76、`acc -/12` 如实留 null；
+- 下一轮队列第一顺位：lane7 `scripts/record_ledger.py:502` 的写侧 provenance（上一轮 A315 的写侧半），
+  其次是 lane1 的 `lock_busy` 租约负载与 lane3 的 runbook TTL 条目。
