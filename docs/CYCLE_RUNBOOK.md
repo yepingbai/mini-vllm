@@ -34931,3 +34931,34 @@ M1/M2/M3 三个提交再各 +1，下一轮 base 的实测值同样记在 §L。
 8. `docs/CYCLE_RUNBOOK.md:59` 的 `scripts/cycle_guard.py:471` 引用已陈旧：base 上 `:471` 是 `acquire(args.ttl_min)`
    调用点，真正的 argparse 默认值在 `:485`。本轮**没有**顺手改这一行（本 runbook 的既有段落不改写，
    只在本节记录这条漂移），因为改它会动一个「读文档的用例」正在校验的引用文本，属于独立的变量。
+
+### L. 发布结果（实测值，写在这里的都是跑出来的）
+
+| 检查 | 结果 |
+| --- | --- |
+| 发布前 `check_evidence --since 190205` | `RESULT: FAIL (13 new error(s))`、`ERRORS: 13 (0 baselined, 13 new); WARNINGS: 497`——13 条全是投影漂移（A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37 看板 11 条 + A44/A45 注册表 2 条），即「账本行已存在、投影还没重盖」（`prepublish_check.log`，`PREPUB_EXIT=1`） |
+| B1 / B2 | `0a9d672b`（`19:09:26`，3 files, +108/−6）/ `0fc133a4`（`20:02`，文档 + 台账行 + `gates/190205/` 5 个 JSON，7 files changed, 874 insertions） |
+| M1 `git merge --no-ff` 进 `prerelease` | `4dc1fbe6`（10 files changed, 982 insertions(+), 6 deletions(-)） |
+| M2 `prelease_publish.py --run-id 190205` | `RC=0`、`latest: #1184 190205 · rejected · 12-12 20:01`、`cycles 1184 · accepted 11 · measured 1133 · 累计 2.837×`、`versions v011 (11 个快照)`、`changed` 列 10 个文件、`elapsed 2.3s`、没有 `invariant: ... refusing to publish`；唯一的 `! proposal binding` 提示是历史行 `151003` 的旧账（append-only，reported not repaired），与本节无关 |
+| 发布后 `check_evidence --since 190205` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 493`、**`RESULT: PASS`**（`postpublish_check.log`，`POST_EXIT=0`） |
+| 发布后 `prelease_publish --check` | `RC=0`、`changed` 无（产物已是最新）、`versions v011 (11 个快照)`、`elapsed 2.7s`（`postpublish_publish_check.log`） |
+| 发布后 `check_release_state.py`（push 前） | `ok false`、`problems ["origin/prerelease lacks benchmarks/ledger/190205.json -- publish push not landed yet?"]`——**这是 push 前的预期状态**；`ledger_cycles 1184`、`accepted 11`、`dashboard_accepted 11`、`versions 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2251`（这个数读的是 **origin 侧**的 `prerelease`，本地那 4 个提交还没推，所以它仍是 base 的值，`release_state_pre_push.log`，`STATE_EXIT=1`） |
+| push | `git push origin prerelease bench-dev-improved-190205-agent1`：`1c8891af..7024755e prerelease -> prerelease`（快进，无 force）+ cycle 分支新建（`push_m2.log`，`PUSH_EXIT=0`）；M2 时 `ls-remote` 两个 ref **不同** SHA（`prerelease 7024755e` / cycle `0fc133a4`），M3 之后把 cycle 分支快进到同一 SHA |
+| 发布后 `check_release_state.py`（push 后） | `ok true`、`problems []`、`ahead_of_main 2255`、`ledger_cycles 1184`、`accepted 11`、`versions 11`、`cumulative 2.8371683108159402`（`release_state_post_push.log`，`STATE_EXIT=0`）；M3 这一个文档提交再 +1，**下一轮的 base 是 2256** |
+| 读文档的用例（§L 定稿后重跑） | 6 个文件一次调用 `51 passed in 1.05s`（第二遍，`DOC_EXIT=0`，`doc_tests_second.log`；第一遍在 §7.354 定稿后是 `51 passed in 2.38s`，`doc_tests.log`） |
+
+`WARNINGS` 从 497（发布前）降到 493（发布后）不是「本轮修掉了一批警告」：逐条比对两份日志的 arm 直方图，下降项只有
+投影类弱提示 —— `A192-trend-summary` 1→0、`A91-dashboard-tally-drift` 3→0（新行进了账本、投影重盖后不再成立），
+其余每个 arm 的计数逐项相同，本轮**没有**改任何一条检查规则（B1 的 numstat 只有 `scripts/cycle_guard.py` 3/3 与两个测试文件）。
+一处口径要说清：`--since` 只决定「哪些目录参与判定」，`WARNINGS` 的绝对值因此不能跨轮直接比较
+（上一轮 `--since 170621` 报 491，本轮 `--since 190205` 报 493；能跨轮比较的是**同一轮**发布前后的差，
+以及 arm 直方图本身）。
+
+`ahead_of_main` 的实测口径：base `1c8891af` 是 2251，加 B1 `0a9d672b`、B2 `0fc133a4`、M1 `4dc1fbe6`、
+M2 `7024755e` 四个提交 = **2255**（`git rev-list --count main..HEAD` 也是 2255），M3 再 +1 ⇒ 下一轮 base **2256**。
+`main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）；推的是 `prerelease` 与
+`bench-dev-improved-190205-agent1`，**没有** force-push `prerelease`。
+
+本轮发布链的两个真实成本都留在记录里，而不是被抹平：一是**全量套件跑了两遍**（D4：第一遍的 8 条失败是我把
+`gates/190205/` 提前写进仓库、被「扫真实档案」的用例如实抓住；第二遍 `4773 passed`），二是**投影漂移 13 条**
+（发布前 FAIL → M2 重盖 → 发布后 PASS），两者都是这个流程本来就该暴露的东西。
