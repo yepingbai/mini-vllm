@@ -35861,3 +35861,44 @@ B1 前后各跑一次 `check_evidence.py`，两份日志逐字相同：
   只在 **512 行预填充存 KV**（5.63 ms）时成立；按 B8 78.76 tok/s（101.574 ms/步）算，
   整条 line item 的上限是 `r_b8 1.01815 ⇒ perf_index 1.00601`，离 1.03 还差 4.76 倍。
   本轮没有据此动引擎代码（正确），撤回留在它的提案里，附录等下一轮。
+### §7.360.L 发布后记（cycle 001411，2026-12-13 01:00，agent1）
+
+本轮已发布，但**没有被接受**：写侧换的是一个取值形态，不改变任何测量值，所以账本行按
+`decision: rejected`、`perf_index` 写占位 1.0（与 205219/213706/224001-r3/232842 同一口径）。
+
+| 事实 | 实测值 |
+| --- | --- |
+| 账本行 | `benchmarks/ledger/001411.json`（第 **1190** 行） |
+| B1 | `b0243c82`（00:36:31，"ledger: state why a config-bearing row has no provenance, instead of freezing null"） |
+| 发布提交 | `f102377a`（01:00:25，"cycle 001411 M2: publish row 1190 (lane7 ledger provenance marker, no gate)"） |
+| 全量套件 | `4800 passed, 1 xfailed, 1 warning in 1158.03s (0:19:18)`，`FULL_SUITE_EXIT=0`，跑在干净 B1 树上 |
+| 发布后自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 503`、`RESULT: PASS` |
+| `check_release_state.py` | `ok: true`、`ledger_cycles 1190`、`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2277`、`problems []` |
+| `git rev-list --count main..prerelease` | **2277**（与工具一致；`main` 仍是 `882232ae`） |
+| 版本目录 | 仍是 `v011`（拒绝的行不冻结版本，11 个快照没有变化） |
+
+**这一行本身就是那个修复的第一个真实用例。** 它带着 `config` 对象和
+`provenance = {"kind": "unavailable", "why": ...}` 落进档案，发布后的摘要行是
+`1190 row(s) read, 65 stating config, 61 stating provenance, 61 both, 4 config without provenance`
+（`postpublish_check.log:302`）——上一轮是 `1189 / 64 / 60 / 60 / 4`。差的那一格就是本轮：
+config +1、provenance +1、both +1、config-without-provenance **仍是 4**。
+如果 marker 没有生效，这里会是 `1190 / 65 / 60 / 60 / 5`，并且 A315 会把 `001411.json` 也加进名单；
+实测 `A315` 仍然只打印那四行（`205219`、`213706`、`224001-r3`、`232842`），`WARNINGS` 也仍是 **503**。
+
+三个瞬态红都按预期出现、都留了日志，另有一处**新增**的瞬态警告要记：
+写 gates 目录而账本行还没写时 `ERRORS: 1`、`WARNINGS: 504`（`pre_ledger_check.log`）——
+ERROR 是预期的 `A6-changed-file-missing`（指 `changed_files` 里的 `benchmarks/ledger/001411.json`
+尚未落盘），多出来的那条 WARN 是同一件事的 `A50-changed-file-missing`（它只在自己文件的
+`changed_files` 列表上开火，账本行落盘后自动消失）；
+账本行写完而看板还没重生成时 `ERRORS: 13`、`WARNINGS: 507`（`post_ledger_check.log`，
+A22/A25-A32/A35/A37 的看板漂移）。发布之后两者都归零，`RESULT: PASS`（`postpublish_check.log`）。
+
+**要说明的是本轮没有消掉任何一条旧 WARN**：那四行的 `provenance` 是 `null`、档案不可回改、
+A315 逐行读旧文件，所以 `WARNINGS` 从 503 到 503 不是"没效果"，而是"不再增加"——
+上一轮把这条指控从 502 推到 503，本轮把它钉在 503。真正消掉它们的只有改读侧（让 A315 认得
+`kind: unavailable` 这种缺席、或者干脆按 `why` 分级），那是下一轮的一个独立变量。
+
+记账口径：`changed_files` 18 个路径（2 authored + 15 发布重生成 + runbook），
+与 `timed_path_files` 交集为空；`benchmarks/bench_gate.py` 的 sha256 仍是
+`662ccd3e…6523`；本轮没有起门禁、没有跑 bench、没有跑 12 条 golden，
+`acc -/12`、`b8 78.76`（复述 v011 / 行 `033005`）都是如实写法。
