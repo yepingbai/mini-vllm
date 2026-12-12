@@ -33980,3 +33980,36 @@ python scripts/check_release_state.py
    `tests/test_lm_head_last_token.py:19` 同一漂移（纯文档，1 行级）；rope fp64 cos/sin 表另开 dtype 轮。
 8. `check_evidence.py` A64（`check_evidence.py:6476-6477`）静默跳过——同类失明的第二处，价值低于 A103，
    排在 lane8 之后。
+
+### L. 发布结果（实测值，写在这里的都是跑出来的）
+
+| 检查 | 结果 |
+| --- | --- |
+| 发布前 `check_evidence --since 152935` | `RESULT: FAIL (13 new error(s))`、`ERRORS: 13 (0 baselined, 13 new); WARNINGS: 492`——13 条全是投影漂移（A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37 看板 11 条、A44/A45 注册表 2 条），即「行已存在、投影还没重盖」（`prepublish_check.log`） |
+| B1 / B2 | `43c16247` / `4ca44a6f` |
+| M1 `git merge --no-ff` 进 `prerelease` | `fe68bfd6`（9 files changed, 879 insertions(+), 2 deletions(-)） |
+| M2 `prelease_publish.py --run-id 152935` | **`RC=0`**，`#1180 152935 · rejected · perf_index 1.0000 · 152935-lane7-arm-two-tautological-assertions`、`latest: #1180 152935 · rejected · 12-12 16:03`、`changed` 列 10 个文件、`versions v011 (11 个快照)`、`elapsed 2.3s`、**没有** `invariant: ... refusing to publish`；提交 `00889b3f`（10 files changed, 68 insertions(+), 34 deletions(-)）（`publish.log`） |
+| 发布后 `check_evidence --since 152935` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 488`、**`RESULT: PASS`**（`postpublish_check.log`） |
+| 发布后 `prelease_publish --check` | **`RC=0`**、`changed 无（产物已是最新）`、`versions v011 (11 个快照)`（`postpublish_publish_check.log`） |
+| 发布后 `check_release_state.py` | `ok true`、`problems []`、`ledger_cycles 1180`、`accepted 11`、`versions 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2235`（`release_state_after_push.log`） |
+| `git ls-remote origin prerelease` / `… 152935-agent1` | 两个 ref 都是 `00889b3f65046664b248003c6bbdbfd1cdd1aaaf`（实测；M3 提交后两个 ref 再各前进一个提交） |
+
+发布前那 13 条 error 一条都没有指向本轮的新代码或新账本行：A44/A45 说的是注册表还差 152935 这一行，其余 11 条是看板/索引少一行
+导致的整体错位（`A29` 直接打印出「board prints '143901', the ledger implies '152935'」）；重盖投影后同一条命令 0 条 error。
+
+`WARNINGS` 从 492 降到 488 **不是**「本轮修掉了 4 条警告」：逐条比对两份日志的 arm 直方图，只有两个 arm 的计数变化——
+`A91-dashboard-tally-drift` 3→0 与 `A192-trend-summary` 1→0，合计正好 4 条；除这两个 arm 外，两份日志的 WARN arm 直方图逐项相同（post 是 pre 的严格子集）。
+两条下降的 arm 都是投影类弱提示，新行进了账本、投影重盖后不再成立。本轮没有改任何一条检查规则（`check_evidence.py`
+一字节未动，`git show --numstat` 的 9 个路径里没有它），新增/消失的警告全部来自账本与投影的新旧。
+
+M2 走的仍然是 §H 的成功路径：本轮账本行是**新增**（1180）而不是改写历史行，`ledger_history` 为空、0h 不触发，
+于是 0g 的 `published{final_head,contract}` 盖一次就到了位；`changed` 列的 10 个文件与 `no_gate.json` 的
+`regenerated_artifacts_by_publish`（10 条）逐项一致，其中 `gates/152935/pytest.json` 的 +8 行就是这次盖章。
+
+`ahead_of_main 2235` 与 §I 的推算一致：base `5b304b1d` 是 2231，加上 B1、B2、M1、M2 四个提交。M3 这一个文档提交再 +1，
+所以**下一轮的 base 是 2236**（下一轮开跑时用 `check_release_state` 复核）。`main` 全程未动，仍是
+`882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）；推的是 `prerelease` 与
+`bench-dev-improved-152935-agent1`，两个 ref 同 SHA，没有 force-push `prerelease`。
+
+文档测试：本节追加后重跑 6 个读本文件的用例，结果追加在 `dsh_output/152935/doc_tests.log`（这是第 3 遍；
+`gates/152935/pytest.json` 的 `doc_reading_tests` 记的是 B2 之前那两遍的条数与退出码，三者只比条数与退出码，不比秒数）。
