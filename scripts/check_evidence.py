@@ -2345,6 +2345,11 @@ def check_bundle_contract(rep, paths, contract_counts=None):
     * AGREEMENT -- ``contract.model`` against the basename of the row's model
       path, ``contract.threads`` against ``config.threads``, and
       ``contract.device`` against the device tag on ``provenance.torch_version``.
+      ``threads`` is compared as a NUMBER, with A13's own rule (``_a13_float``)
+      on both sides: a bundle spelling it ``"8"`` over a row storing ``8`` is
+      the same environment written twice, not drift.  A side that does not
+      parse falls back to literal equality, so pairs A13 never sees keep the
+      stricter test.
 
     STATED LIMIT: ``contract.dtype``'s VALUE stays unbound -- the row records no
     dtype at all, so it remains the writer's assertion and this arm does not
@@ -2413,7 +2418,21 @@ def check_bundle_contract(rep, paths, contract_counts=None):
             out.append(f"contract.model {contract.get('model')!r} != row "
                        f"model.path basename {base!r}")
         if cfg is not None and cfg.get("threads") is not None:
-            if cfg.get("threads") != contract.get("threads"):
+            # Same rule A13 applies to this same pair (:1166-1168): compare the
+            # numbers, not the reprs.  A bundle that spells the thread count
+            # "8" and a row that stores 8 are one environment recorded twice,
+            # and a bare ``!=`` called that drift while A13 stayed silent on
+            # the identical values.  Only when a side does not parse as a
+            # number -- a case A13 never sees -- fall back to the literal
+            # comparison, i.e. HEAD's behaviour, so this narrows the false
+            # positives instead of widening the silent surface.
+            got_threads = _a13_float(contract.get("threads"))
+            want_threads = _a13_float(cfg.get("threads"))
+            if got_threads is not None and want_threads is not None:
+                same_threads = got_threads == want_threads
+            else:
+                same_threads = contract.get("threads") == cfg.get("threads")
+            if not same_threads:
                 out.append(f"contract.threads {contract.get('threads')!r} != "
                            f"row config.threads {cfg.get('threads')!r}")
         if prov is not None:

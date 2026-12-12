@@ -155,3 +155,62 @@ def test_a_row_whose_config_names_no_threads_still_binds_model_and_device(tmp_pa
     assert len(bad) == 1
     assert "threads" not in bad[0]["msg"]
     assert counts[1] == 1
+
+
+# --- threads is a number, not a repr -------------------------------------
+# A bundle spells its contract by hand in JSON and a row's ``config`` comes
+# from the gate's argv, so the same thread count can arrive as the text "8"
+# over the integer 8.  A bare ``!=`` read that pair as drift and reported an
+# ERROR, while A13 -- which compares the very same two values -- used
+# ``_a13_float`` and stayed silent.  One file, two rules for one value; these
+# three cases pin the single rule: numbers when both sides are numbers,
+# literal equality only when a side is not.
+
+def test_a_numeric_text_thread_over_an_int_row_is_not_a_drift(tmp_path):
+    tree = _tree(tmp_path, contract={"model": "Qwen3-0.6B", "dtype": "float32",
+                                     "device": "cpu", "threads": "8"})
+
+    rep, counts = _scan(tree)
+
+    assert [f for f in rep if f["check"].startswith("A20")] == []
+    assert counts == [1, 1, 1, 0, 0]
+
+
+def test_a_numeric_text_thread_that_really_differs_still_drifts(tmp_path):
+    # the numeric rule must not swallow a genuine disagreement
+    tree = _tree(tmp_path, contract={"model": "Qwen3-0.6B", "dtype": "float32",
+                                     "device": "cpu", "threads": "4"})
+
+    rep, counts = _scan(tree)
+
+    bad = [f for f in rep if f["check"] == "A20-contract-drift"]
+    assert len(bad) == 1
+    assert "4" in bad[0]["msg"] and "8" in bad[0]["msg"]
+    assert counts == [1, 1, 0, 0, 0]
+
+
+def test_threads_that_do_not_parse_as_numbers_still_compare_literally(tmp_path):
+    # neither side parses, so the pre-existing literal test stands
+    tree = _tree(tmp_path,
+                 contract={"model": "Qwen3-0.6B", "dtype": "float32",
+                           "device": "cpu", "threads": "eight"},
+                 row={"model": {"path": "/models/Qwen3-0.6B"},
+                      "config": {"threads": "eight"},
+                      "provenance": {"torch_version": "2.15.0+cpu"}})
+
+    rep, counts = _scan(tree)
+
+    assert [f for f in rep if f["check"].startswith("A20")] == []
+    assert counts == [1, 1, 1, 0, 0]
+
+    other = _tree(tmp_path / "other",
+                  contract={"model": "Qwen3-0.6B", "dtype": "float32",
+                            "device": "cpu", "threads": "eight"},
+                  row={"model": {"path": "/models/Qwen3-0.6B"},
+                       "config": {"threads": "8"},
+                       "provenance": {"torch_version": "2.15.0+cpu"}})
+
+    rep_other, _ = _scan(other)
+
+    bad = [f for f in rep_other if f["check"] == "A20-contract-drift"]
+    assert len(bad) == 1
