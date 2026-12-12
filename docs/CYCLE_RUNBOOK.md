@@ -36786,3 +36786,163 @@ config-without-provenance **仍是 4**（A315 仍只打印那四条历史记录�
 实测若 > 1.35 就重开这条线；第二顺位是 §7.364.G#2（lane4 的 `_freeze_preconditions` 键不可用
 `threads` 拒收，拒收面 0/1193、11/11 包 `threads: 8`），第三顺位是收窄后的 lane1（"解析后为非正整数才拒"，
 且必须排在 lane3 之后、不得同轮）。A20 的这条线到此收口：同一个值在同一份检查器里只剩一条比较规则。
+
+## §7.365 归属这句真话：A198 的 flag 判给它自己 span 命名的 parser，而不是整行第一个 `scripts/` 名字（cycle 051401，2026-12-13 05:48，agent1）
+
+上一节（§7.364）把 §7.363 的 A198 重设计排在队列第四顺位，并写明它的验收条件：**降假阳性可以，
+但不得再丢相邻 span 里的合法 flag**（§7.364.G#4：040355 的 lane2 用「命令尾截断」把 15 条发现全压掉，
+代价是 21 行里 28 个被 parser 接受的 flag 不再被检查）。本节落在这一条上。
+
+答案不是「缩小扫描范围」，而是「**改归属**」：`--flag` 是它**自己那个 inline-code span** 命名的程序的
+声明，不是整行第一个 `scripts/<name>.py` 的声明。一条页面行可以同时引用两个脚本、一个 `git` 命令和一个
+`:NNN` 行号引用；把它们全算到第一个脚本头上，才会同时产生假阳性（`git diff --numstat` 记到被 diff 的文件）
+和假阴性（`check_evidence --since` 记到 `record_ledger.py`，于是一个真实存在、真被接受的 flag 被当成漂移）。
+
+### §7.365.A 八份提案，仍然全部 `gate_required: false`
+
+8 份只读提案在裁决前全部落盘（`dsh_output/051401/laneN/proposal.json`，mtime 05:17:06–05:47:20，裁决
+05:48:19；时钟同源，见 `tl/decision.json` 的 `filed_clocks`）。**8 份全部 `gate_required: false`**：
+4 份是性能 lane 的自我关闭（§7.365.E），2 份是检查器/证据工程（laneG 批准、laneF 排队），
+1 份是对上一轮发布证据的审计（laneH，抓到一条真缺陷，§7.365.D#4）。
+
+TL 只批 `laneG-051401-a198-owner-binding`，理由是：它修的是**归属**这句真话，而不是把扫描面收窄——
+被检查的 flag 只从 150 降到 143，丢掉的 7 个全是 `git` 的选项，**被 parser 接受的 flag 丢失 0 个**；
+而且其中 5 条原本误绑的 flag 现在按真正拥有它的 parser 校验（比原来更强）；3 条残留的
+`--no-prefix-cache` 是 `run_gate.py` 透传而非接受，提案明确选择「记录而不牺牲覆盖」，这个取舍被采纳。
+其余 7 份逐条去向在 `tl/decision.json` 的 `not_approved_ids`。
+
+### §7.365.B 落地
+
+一个变量、四个文件、一次提交（`6a822050`，树 `8c0ffb39`）：
+
+| 文件 | 增量 | 改了什么 |
+| --- | --- | --- |
+| `scripts/check_evidence.py` | +85 / −17 | 六个只读 helper（`scripts/check_evidence.py:17467-17535`：`A198_BARE` 裸 basename、`_a198_span()` 定位 span、`_a198_program()` 跳过 `python`/`uv`/`sudo` 包装与 `:NNN` 后缀、`_a198_resolve()`、`_a198_owners()` 整行引用到的 parser 集、`_a198_span_owner()` 返回「span 的 owner / 是否别人的命令」），以及 `check_doc_cli_flags` 里 `scripts/check_evidence.py:17605-17621` 的 `finditer` 循环取代原来的 `findall` 循环 |
+| `tests/test_check_evidence_doc_cli_flags.py` | +55 / −0 | 6 条新用例（`tests/test_check_evidence_doc_cli_flags.py:127-179`），钉住三条 RED、两条覆盖保持、一条「仍会报且按 owner 判」 |
+| `benchmarks/results/gates/040355/pytest.json` | +4 / −8 | **证据更正**（不是本轮变量）：`published` 块按 M2 提交字节还原成 `6fde5356` / `1bbf9498`，删去 M3 手改的值与那段解释（§7.365.D#4） |
+| `docs/CYCLE_RUNBOOK.md` | +1 / −1 | §7.364 的 `published` 块那一行改成正确口径，同时把「原件被手改过、本次已还原」写在行内 |
+
+`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`；
+`mini_vllm/` 一个字节未动；`scripts/run_gate.py` 未动。
+
+### §7.365.C 五条实测
+
+1. **RED 在父提交上真的红**：把补丁临时撤掉（`git checkout -- scripts/check_evidence.py`）只跑这一个测试文件，
+   `3 failed, 15 passed`，红的正是三条新谓词用例（git span、span owner 胜过整行首个名字、flag 之后的裸 basename
+   引用）；恢复补丁后 `18 passed in 0.42s`。另三条在父提交上也是绿的——它们钉的是「相邻 span 不许丢」
+   「缺脚本分支不变」「没有任何被引用 parser 接受时仍要报」，本来就不该红。
+2. **真实归档的发现面**：`A198` 从 24 条降到 12 条（flag 分支 15 → 3，缺脚本分支 9 → 9 一条不动），
+   `doc-cli-flags: 574 page line(s) read, 717 claim(s) resolved, 12 unknown`（原 `724` / `24`），
+   整档 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 503 → 491`、`RESULT: PASS`。
+   **本节写完之后**整档是 `579 page line(s) read, 722 claim(s) resolved, 12 unknown`：多出的 5 条 claim
+   全是本节自己引用的脚本（`A198` 仍是 12 条，没有新增发现——引用脚本是 claim，引用 flag 才是漂移）。
+3. **覆盖**：被检查的 flag 从 150 个（125 行）降到 143 个（118 行）；丢掉的 7 个逐一列过，全是 `git` 选项
+   ——`--numstat` ×6（`docs/CYCLE_RUNBOOK.md:31927`、`:32188`、`:32786`、`:32996`、`:33229`、`:33689`）与
+   `--name-only` ×1（`:32788`），**被 parser 接受的 flag 丢失 0 个**；同时 5 条原本误绑的 flag 改按真正的
+   owner 校验（`--since` ×4 归 `check_evidence.py`、`--decision` ×1 归 `record_ledger.py`）。
+4. **残留 3 条，故意不买**：`--no-prefix-cache` 在 `docs/CYCLE_RUNBOOK.md:23367`、`:33744`、`:33837` 仍是发现，
+   因为 `run_gate.py` 只是把它透传给别的程序、自己的 parser 并不接受。任何能结构性压掉它们的规则
+   （只认 span、把 `script:line` 引用当非命令、「没有任何 parser 接受就静默」）都会顺带停掉 5 条合法的
+   citation+邻接 span flag，最后一条还会关掉本 arm 的核心漂移类（改名后被任何 parser 接受不到的 flag）。
+5. **日志不是逐字节相同，位移在 7 条自普查行**（这份 checker 扫自己的源码）：`id-citation 1807 → 1804`、
+   `definition-shadow 792 → 799`、`dead-statement 6666 → 6686`、`host-path 13973 → 14000`、
+   `call-signature 11524 → 11535`、`regex-literal 268 → 271`，以及 `duplicate-key 271363 → 271362`
+   （后者来自 040355 记录里那一段手写 `note` 被删掉、少了一个 JSON 成员）。把这 7 行排掉后，
+   两份日志的差别只剩那 12 条 A198。`counter-arity` 与 `docstring-cells` **一位没动**（254 / 254，
+   885 slot），见下面这条教训。
+
+**施工中抓到一处会被自己吞掉的回归**：laneG 的 scratch 补丁在重写 arm docstring 时，把原来那句
+``docflag_counts`` is [page line(s) read, ...] 一并删了。它在真实归档上看不出来（`docflag_counts` 照常
+`[574, ...]` 地走），但 `counter-arity` 会从 254 掉到 253、`docstring-cells` 同样 254 → 253
+——等于这一轮顺手让一个 arm 不再声明自己的计数元组。落地时把那句补回（措辞保持原文），
+两条自普查回到 254/254、885 slot。**这是「补丁改 docstring」最容易带走的副作用，记在这里。**
+
+**一处文案与判定不一致，如实记，不改**：当 flag 被判给行内**另一个** parser 时，`A198-doc-cli-flag` 的
+WARN 文本仍写「for scripts/<整行第一个脚本>」。判定是对的（没有任何被引用 parser 接受才报），
+文案比判定粗一格。改文案等于改这条 arm 的输出契约（提案写的是「同一条消息」），本轮不动，
+在 §7.365.G#5 里排一条「文案按 owner 写」的小项。
+
+### §7.365.D 三条 carried 被本轮实测改正，加一条上一轮证据更正
+
+1. **§7.364.G#1 的 `r_b1 = 1.0961` 不存在**（laneA 实测，同进程配对）：b1 每步 63.4455 ms，`_linear` 占 60.16%
+   （b8 占 77.90%）；「同字节纯读」只比运输路径少 **4.23 ms = 6.66%**，`r_b1 = 1.0714` → index **1.0233**；
+   按门禁档案口径的 4.90 ms 也只有 `r_b1 = 1.0272`。carried 的 1.0961 需要省 5.56 ms，比它自己引用的
+   4.90 ms 还大 13.5%——**结构上不可能**。laneA 的预登记区间是 [1.13, 1.22]，实测落在区间下方外侧。
+   它自己的 no-copy 变体（bmm 用 `out=`）只省 0.089 ms，且在 M=8 上慢 2.21×。
+2. **§7.364.G#5 / §7.363 的「SDPA 整块免费也只 1.0263」是错的**（laneB 实测）：把整段 `_naive_decode`
+   换成形状正确的零张量，b1 省 **9.41 ms（10.5%）**、b8 省 **36.55 ms（16.4%）**，删除上界 index **1.1016**
+   ——这是本轮各 lane 量到的**最大单块**。但唯一可施工的单变量（操作数连续性）净收益为负：SDPA 本体快 27.5%
+   （44 µs/层）而必须自付 54 µs/层的 k/v 拷贝，净 −0.28…−0.39 ms/step，index ≤1.009。
+   要吃这 10–16% 必须在 TIMED 文件里写新的 attention kernel，那是项目不是 bench 变量。
+3. **§7.364.G#2 的队列项本身不成立**（laneE 实测）：`_freeze_preconditions` 尾部的严格正整数守卫
+   （`scripts/version_snapshot.py:661-669`）早在 015712（`c3d0c2ec`）就已落地，`0` / `-1` / `True` 今天全抛，
+   7 条测试在 `tests/test_version_snapshot_contract_usability.py:198-285`；所以「写入端收 threads」这个变量
+   已经不存在。真债在**另一个函数**：`_contract` 的 `_num → None → 字面量 8` 回落会让 `"eight"` / `""` / `null`
+   静默冻成 8（今天 0 行），且必须区分「缺席」（v001–v007 依赖回落）与「写了但不可解析」——作为新变量排队。
+   同一条里 carrried 的两个普查数也改了：账本是 1194 行（不是 1193）、`config.threads` 为 8 的是 69 行（不是 66）。
+4. **上一轮的发布证据有一条真缺陷，本轮修**（laneH 审计）：040355 的 `pytest.json` 的 `published` 块
+   被我在 M3 里手改成 `final_head 727e0b7d` / `final_tree 2e6ccc19` 并加了一段「`run_tree_stamp()` 取发布时的
+   HEAD」的解释。**这是错的**：`run_tree_stamp()` 盖的是**套件跑的那棵树**，即 `6fde5356` / `1bbf9498`
+   （发布提交 `727e0b7d` 是它的子提交），`git show 727e0b7d:benchmarks/results/gates/040355/pytest.json`
+   里的原值就是 `6fde5356` / `1bbf9498`，且 `refs_containing` 当时只有 cycle 分支一条（`prerelease` 与
+   `origin` 是本轮推送之后才包含它的）。本轮把那一段按 M2 提交**字节还原**，把原始错值留在本节与
+   §7.364 那一行的行内说明里，不静默替换。**这不是本轮变量**（不占一轮一变量的位，也不改任何判定），
+   是证据更正；它同时说明 015712 那一行（§7.364 引的「取发布时的 HEAD」记法）也有同样的措辞问题。
+   laneH 另外 12 条可机器复核断言逐条复现（普查 `1194/69/65/65/4`、上一轮 `1193/68/64/64/4`、
+   `5228/0`、`3987/0`、`302/0`、`496/496`、A20 `11/4/4/7/0`、ahead 2286/2287/2288、16 文件 +706/−35、行 26 键）。
+
+### §7.365.E 四个性能 lane 的自我关闭（每个都给了同进程算术）
+
+| lane | 本轮的关闭论据 | 折算 index |
+| --- | --- | --- |
+| laneA linear 删除上界 | b1 步 63.4455 ms 里 `_linear` 60.16%；同字节纯读只省 4.23 ms（6.66%），档案口径 4.90 ms | **1.0233**（1.0272 口径） |
+| laneB attention 段 | 整段删除 b1 10.5% / b8 16.4% ⇒ 上界 **1.1016**，但操作数连续性净 **−0.28…−0.39 ms/step** | 上界 1.1016，可施工变量 ≤1.009 |
+| laneC KV 写入 | 整块 b1 2.06 ms（2.0%）/ b8 4.97 ms（2.9%），no-op 替身交替 9 次 | 上界 1.0339（噪声）/ 1.024（配对中位） |
+| laneD prefill | 874.4 ms 里 98.1% 是 28 层前向，83% 是稠密 SGEMM、实测 ≈600 GFLOP/s（AVX2 fp32 峰的 38%）；最佳旋钮 `prefill_threads` 24→16 = 2.55%，完美 attention 内核也只 9.05% | 1.0087 / ≤1.0320（现实 1.020） |
+
+四条都在 1.03 以下，或算出大块但**没有一个可施工的单变量**能吃下来。这一轮的结论比上一轮更强：
+**bench 变量池已经空了**——剩下的每条路都要在 `mini_vllm/` 里写新内核（attention 的 10–16%、
+更快的 prefill SGEMM），那不是「一个变量、一次提交」能装下的东西。
+
+**量测环境必须记一笔**：本轮 8 个 worker 并发在同一台 32 核机器上跑，loadavg 在 19–62 之间浮动；
+微秒级计时全部用 1 线程、配对中位/最小值的写法，所以**比值与占比可用，绝对 ms 被放大 2–8×**
+（同一块在两份提案里能差 2 倍）。因此本节的 index 一律当**上界**读，不当承诺。
+
+### §7.365.F 本轮的数字账（全部实测或明确标注 carried）
+
+- 提案 8 份、`gate_required: false` 8 份、没有任何一份声称过 1.03。
+- 代码：4 文件、+145 / −26（`check_evidence.py` +85/−17、测试 +55/−0、040355 记录 +4/−8、runbook +1/−1），
+  提交 `6a822050`（树 `8c0ffb39`）。
+- 测试：6 条新用例在父提交 `3 failed, 15 passed`（RED），补丁后 `18 passed`；全量 `4823 passed, 1 xfailed, 1 warning in 1166.59s (0:19:26)`、`FULL_SUITE_EXIT=0`
+  （`4823 = 4817 基线 + 6 条新用例`）；
+- 归档：`ERRORS 0 / WARNINGS 491 / PASS`；A198 24 → 12；7 条自普查位移见 §7.365.C#5。
+- 门禁：**没跑**。批准物是 `scripts/check_evidence.py` 与 `tests/`，与两个 timed tuple 的交集为空，
+  开了也测不到本轮任何一行；`kind: no_gate`、`perf_index: 1.0`、`b8_tok_s` 标注 carried
+  （仍取 015712 发布行的 78.76，本轮零计时用例）。
+- 版本：**不新增**。只有 accepted 行才会被冻成版本；本轮是 `rejected`（`no_gate`）。
+
+### §7.365.G 下一轮队列
+
+1. **laneF（第一顺位）**：新增 `threads` 非正数的 arm（判两侧各自独立、bool 先于数字、≤0 拒）。
+   今天真实档案 0 命中，所以它不改变 `ERRORS 0 / WARNINGS 491`；但它是**新增一条 ERROR**，
+   要先定 severity（A315 的先例：同类「未来才会发生」的债选 WARN）与 arm id（030321 的未落地提案
+   已按名字预登记过 `A316`，`A317` 是备选），再写代码。
+2. **laneE 的新变量（第二顺位）**：`_contract` 只拒「行里写了但解析不出」的 `threads`，
+   必须保留 v001–v007 依赖的「缺席 → 回落 8」；拒收面今天 0 行，属于「未来才会发生」的同类。
+3. **laneB 的 attention 段（kernel 清单，不在 bench 变量池）**：10.5%（b1）/16.4%（b8）是实的，
+   但要在 `mini_vllm/layers/` 里写新 attention kernel；重开条件 = 空闲机上重测 b1 段占比仍 ≥8%。
+4. **laneD 的 prefill**：只剩「更快的 SGEMM」一条路（完美内核 index ≤1.0320、现实实现 1.020），
+   同样不是 repo 级最小变量。
+5. **laneG 的两条小尾巴**：① 残留 3 条 `--no-prefix-cache` 需要一条独立的「这个脚本接受这个 flag 吗」
+   arm，而不是再切 A198 的范围；② A198 的 WARN 文案在跨 parser 判定时仍写整行第一个脚本，
+   可以改成写 owner（只动消息、不动谓词）。
+
+### §7.365.H 校核
+
+- 提案 mtime 全部早于裁决（05:17:06–05:47:20 vs 05:48:19）；裁决文件只写一次（14742 字节，`tl/decision.json`），
+  此后没有改过任何提案。
+- 提交 `6a822050` 后 `git status --porcelain` 为空；全量套件跑在干净树上、且**跑之前**
+  `benchmarks/results/gates/051401/` 还不存在（§7.364.H 的自伤教训）。
+- `benchmarks/bench_gate.py` sha256 与冻结值一致；`mini_vllm/` 零改动；`main` 未触碰。
+- 8 份提案 `gate_required` 全 false，且没有一份把「实测比值」写成「实测收益」——四条性能 lane 的
+  数字都是上界或负数。
