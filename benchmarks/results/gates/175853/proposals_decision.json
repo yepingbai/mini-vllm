@@ -1,0 +1,127 @@
+{
+ "run_id": "175853",
+ "cycle": "175853",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-175853-agent1",
+ "base_sha": "001144adde67f7b6997e6733d7cadc47e40624bd",
+ "decided_at": "2026-12-12T18:25:50+08:00",
+ "decided_clock": "18:25:50",
+ "decision_precedes_b1": true,
+ "proposals_written_after_b1": false,
+ "proposals_written_after_b1_note": "proposal.json 的 mtime 最晚是 18:25:07（lane8），B1 `36af5dda` 在 18:28:28 提交：8 份提案全部早于施工，所以这一项写 false。",
+ "decision_precedes_b1_note": "裁决文件落盘 2026-12-12T18:25:50+08:00，B1 在 18:28:28 提交：裁决确实在施工之前写好，不需要倒填任何时间戳。",
+ "proposals_written_after_decision": [],
+ "proposals_written_after_decision_note": "这一项是空数组，且是如实的：8 份 proposal.json 的 mtime 是 lane1 18:07:40、lane2 18:04:50、lane3 18:05:07、lane4 18:04:52、lane5 18:06:14、lane6 18:07:03、lane7 18:03:04、lane8 18:25:07，全部早于裁决 18:25:50。上一轮（170621）这一项不是空的，因为 lane8 的替换 worker 在裁决后又重写了一次；本轮没有替换 worker，lane8 就是那一位 worker 收尾写下的唯一一版。",
+ "decision_conditions_quote_implementation": false,
+ "code_existed_at_decision_time": "被改的 A64 五个 `STD_THRESHOLD_PATTERNS`（`scripts/check_evidence.py:6417-6423`）、五行循环 `:6473-6477`（含 `:6476-6477` 的静默跳过）与既有 `add(... 'WARN', 'A64-standard-threshold-drift')` 在 base `001144ad` 上就有；裁决引用的是既有的 pattern 与 `docs/RELEASE_STANDARD.md:27-28` 的两行散文，B1 之后新增的只有汇总行的四条 pattern、一个循环与一个新测试文件本身。",
+ "approved": {
+  "id": "175853-lane8-a64-summary-row-blindness",
+  "lane": "lane8",
+  "why": "APPROVED：A64 的 docstring 自称「reads both statements」，实际五个 pattern（:6417-6423）只锚定 §4.4 决策表的单元格布局，而 docs/RELEASE_STANDARD.md:27 的 G3 汇总行与 :28 的 G4 行**两个 arm 都解析不到**（A103_ROW 要求操作符前紧跟 `|`，散文单元格没有）。实测把四行数字同时漂移（1.03->0.90、0.98->0.90、1.0526->1.20、8%->80%）后 A64 与 A103 都报 [5,5,0]/0 findings，树仍 ERRORS: 0 / RESULT: PASS——审阅者最先读的那两行可以写着门禁不执行的判据而全绿。硬理由：(1) 今天就零 findings（真实树 standard-thresholds 5 compared/5 agree/0 drift，ERRORS 0，WARNINGS 495，exit 0），扩容到 10 个比较后仍是 10 compared/10 agree/0 drift、0 findings、ERRORS 0、PASS，858 行报告只差那一行——对一致树完全惰性，不烧任何历史行；(2) 判别力逐项实测：perf_index 漂移 1 ERROR、prefill 1 ERROR（按 1/1.2 对 0.95 比）、B1/B8 同一句对两个地板各 1 ERROR、CV 1 ERROR、操作符翻转 1 ERROR，而 §4.4 的漂移仍是原来的那 1 条 WARN（不重复计）；(3) 落在 scripts/，不在计时 tuple 内，无需门禁；(4) 它收的正是上一轮 §7.352 排定的队列第 8 项，且与 A103 同属「标准写了门禁不执行的判据」这一类发布安全缺陷——A103 只管 §4.4，这两行到今天为止无人管。",
+  "one_variable": "scripts/check_evidence.py A64 的比较范围：从只比 §4.4 决策表 5 行，扩到同时比 docs/RELEASE_STANDARD.md:27 的 G3 汇总行（perf_index / B1,B8 地板 / prefill 上界）与 :28 的 G4 CV 行。§4.4 五行的 pattern、数值、文案、WARN 级别一字节不动；新增的汇总行判据报 ERROR；任何阈值、默认值、门禁规则都不改。外加一个新测试文件。",
+  "queue_order_note": "队列第 1 位的 lane2（attention 别名写穿）按 worker 实测已确认在 HEAD 不存在原表达式且 0/84 次执行，且修法所在文件在计时 tuple 内、落地通道 PROPOSAL_NON_PERF_LANDING 仍是 DRAFT，本轮无合法落地路径；第 2 位 lane6（bench_gate_sha256 + A73）被 worker 自己拆掉——读取器是死路，它提的 WARN 地板会给不可变历史永久加 28 条噪声。lane1（锁 TTL 记录说谎）实测成立且便宜，但只修记录不修抢占语义，排在下一轮第一顺位。"
+ },
+ "filed_clocks": {
+  "lane1": "",
+  "lane2": "",
+  "lane3": "",
+  "lane4": "",
+  "lane5": "",
+  "lane6": "",
+  "lane7": "",
+  "lane8": ""
+ },
+ "not_filed": [],
+ "late_filed": [],
+ "b1": "36af5dda540eb871fa90dde7707189a4ee1573a9",
+ "b1_clock": "18:28:28",
+ "verdicts": {
+  "lane1": {
+   "lane": "lane1",
+   "proposal_id": "175853-lane1-lock-ttl-recorded",
+   "worker_verdict": "DEFER",
+   "verdict": "defer",
+   "reason": "DEFER: 真问题、可落地（4 行 + 1 条新测试，RED 2 failed -> GREEN 3 passed，同一份副本上 39 -> 42 passed），但它修的是「记录说谎」而不是「锁会被抢」：patch 之后 receipt 如实报出 args.ttl_min，默认 30 分钟的抢占语义一字节不变。真危险（本轮循环实测已 27 分钟、归档里 8 个 gate dir 超过 30 分钟、最长 105 分钟）靠改默认值或加 mid-cycle 心跳才治，那是另一个变量。判别力已实测，排在下一轮第一顺位。",
+   "filed_clock": ""
+  },
+  "lane2": {
+   "lane": "lane2",
+   "proposal_id": "175853-lane2-kv-blocktable-inplace-clamp-alias",
+   "worker_verdict": "DEFER",
+   "verdict": "defer",
+   "reason": "DEFER（硬理由）：携带项写的 `.to(torch.long, copy=True)` 在 HEAD 根本不存在（`grep -rn 'copy=True' mini_vllm/` 零命中，已在 622c4159 前删除），且 :343 在真实 gate 负载上 0/84 次执行（84 次全走 :335 的 dense-mirror 分支）——perf 框架彻底死了。它确实作为**别名安全缺陷**活着：int64 输入时 `.to(torch.long)` 返回 self，`clamp_` 写穿调用方 block_tables，11 个 -1 哨兵被改成 0；今天安全只因为 model_runner.py:470 钉死 int32。但文件在计时 tuple 内，而 docs/PROPOSAL_NON_PERF_LANDING.md:3 明确是「DRAFT，未生效」——这条通道要人裁，本轮没有它能走的合法落地路径，不占名额。",
+   "filed_clock": ""
+  },
+  "lane3": {
+   "lane": "lane3",
+   "proposal_id": "175853-lane3-linear-anchor-repoint-pinned",
+   "worker_verdict": "DEFER",
+   "verdict": "defer",
+   "reason": "DEFER：真问题（9 处线性锚点全错，不是队列记的 7 处/6 文件，`git blame` 复现 58->81->99 的漂移），方案也对（9 处重指 + 一条内容钉测试，pristine 树上 9 failed -> 重指后绿），但它是纯散文 + 一条 assert 文案，按 TEAM_PROTOCOL 排在「能改进 release 判据的代码变量」之后；本轮 lane8 的同名缺陷（G3/G4 汇总行无人解析）同属文档-判据漂移，但那条能让门禁**判据**本身被发现，优先级更高。",
+   "filed_clock": ""
+  },
+  "lane4": {
+   "lane": "lane4",
+   "proposal_id": "175853-lane4-kvcache-zero-sentinel-doc",
+   "worker_verdict": "DEFER",
+   "verdict": "defer",
+   "reason": "DEFER：worker 实测把队列的判断反过来了——0 与 -1 逐位同义（唯一分派 model_runner.py:233 的 `<= 0`），6 种配置下两者都给同一个块数；错的是 config.py:94-95 的散文（「0 按 max_model_len 精确开池」），而 config.py:86 那句真话站错了位置（它在 `max_model_len < 1` 守卫上方）。纯注释修复，零风险但也零判别力（没有测试会因此变红），排在 lane3 之后。",
+   "filed_clock": ""
+  },
+  "lane5": {
+   "lane": "lane5",
+   "proposal_id": "175853-lane5-sampler-support-mass-pin",
+   "worker_verdict": "DEFER",
+   "verdict": "defer",
+   "reason": "DEFER：洞在 base 9e4a2627 是真的（value-threshold 掩码留下并列 token，5.0277e-04 的质量 = 恰好一个并列 token；4096 抽样命中 2 次，与队列记的「3 个」同一 Poisson 桶），但 HEAD 已经修好了（9e436831 + 1257d591；HEAD 上 200 组暴力行 + 300 组随机参数 + 4x4096 真实抽样 = 0 违规、0 质量外泄）。而且 greedy 在两个 commit 上都不受影响（prepare_sample 强制 top_k=-1/top_p=1.0，Sampler.forward 在掩码前就 argmax）。剩下的只有测试钉，属于「补覆盖」不是「修缺陷」，本轮不占名额。",
+   "filed_clock": ""
+  },
+  "lane6": {
+   "lane": "lane6",
+   "proposal_id": "175853-lane6-a73-unrecorded-gate-script-floor",
+   "worker_verdict": "DEFER",
+   "verdict": "defer",
+   "reason": "DEFER：worker 把携带项的两半都判清了——覆盖率的 60/1182 是分母假象（60/60 个 gate_comparison 行全有 digest），而「给 bench_gate_sha256 加读取器」是死路（0 个写者、0 个读者，41 处全在手工 timed_path_proof.json 里且都钉同一个现役 digest，判别 0 bit）。它提出的真半（A73 对「有 metrics 但无 provenance」的 28 行报 WARN）确实能让失明变响，但代价是给 1182 行不可变历史**永久**加 28 条 WARN（含 7 条 accepted，perf_index 1.035–1.278），而退出码不变——这是拿历史噪声换可见性，本轮有零噪声的 lane8 可选，不取。",
+   "filed_clock": ""
+  },
+  "lane7": {
+   "lane": "lane7",
+   "proposal_id": "175853-lane7-kv-mirror-headroom-bound",
+   "worker_verdict": "DEFER",
+   "verdict": "defer",
+   "reason": "DEFER：判别力实测成立（换成字节域上界后，预算 279/315/400 MiB 时新断言失败而旧断言通过；315 MiB 变异副本 1 failed），是干净的 tests-only 变量。但它是「一条测试断言从无效变有效」，而 lane8 是「一条发布判据从失明变可见」：同样的工作量，后者覆盖的是 docs/RELEASE_STANDARD.md:27-28 那两行审阅者最先读的门槛，正是上一轮 A103 收拾 §4.4 时漏掉的同一类残留。排下一轮。",
+   "filed_clock": ""
+  },
+  "lane8": {
+   "lane": "lane8",
+   "proposal_id": "175853-lane8-a64-summary-row-blindness",
+   "worker_verdict": "BUILD",
+   "verdict": "approved",
+   "reason": "APPROVED：A64 的 docstring 自称「reads both statements」，实际五个 pattern（:6417-6423）只锚定 §4.4 决策表的单元格布局，而 docs/RELEASE_STANDARD.md:27 的 G3 汇总行与 :28 的 G4 行**两个 arm 都解析不到**（A103_ROW 要求操作符前紧跟 `|`，散文单元格没有）。实测把四行数字同时漂移（1.03->0.90、0.98->0.90、1.0526->1.20、8%->80%）后 A64 与 A103 都报 [5,5,0]/0 findings，树仍 ERRORS: 0 / RESULT: PASS——审阅者最先读的那两行可以写着门禁不执行的判据而全绿。硬理由：(1) 今天就零 findings（真实树 standard-thresholds 5 compared/5 agree/0 drift，ERRORS 0，WARNINGS 495，exit 0），扩容到 10 个比较后仍是 10 compared/10 agree/0 drift、0 findings、ERRORS 0、PASS，858 行报告只差那一行——对一致树完全惰性，不烧任何历史行；(2) 判别力逐项实测：perf_index 漂移 1 ERROR、prefill 1 ERROR（按 1/1.2 对 0.95 比）、B1/B8 同一句对两个地板各 1 ERROR、CV 1 ERROR、操作符翻转 1 ERROR，而 §4.4 的漂移仍是原来的那 1 条 WARN（不重复计）；(3) 落在 scripts/，不在计时 tuple 内，无需门禁；(4) 它收的正是上一轮 §7.352 排定的队列第 8 项，且与 A103 同属「标准写了门禁不执行的判据」这一类发布安全缺陷——A103 只管 §4.4，这两行到今天为止无人管。",
+   "filed_clock": ""
+  }
+ },
+ "verdict_field_note": "verdict 只有 approved / deferred 两种取值；worker 自评的 DEFER 也记 deferred，原始自评保留在 worker_verdict。",
+ "queue_carried": [
+  "1 lane1 scripts/cycle_guard.py 锁 TTL 记录：receipt/owner.json 硬编码 30 而 acquire() 用 args.ttl_min（:301 vs :410）；4 行 + 1 新测试 + 1 行 fake 放宽，RED 2 failed -> GREEN 3 passed，39 -> 42 passed；只修记录、不改抢占语义",
+  "2 lane3 9 处 linear.py 锚点（5 个现存文件）+ 一条内容钉测试（pristine 上 9 failed -> 重指后绿；队列记的 7 处/6 文件是漏了 bare `:93`/`:95` 两处）",
+  "3 lane7 tests/test_kv_mirror_budget.py:301 换成字节域 headroom 上界（0 <= 300MiB - 8*ROW_BYTES < ROW_BYTES；279/315/400 MiB 变异下新断言失败、旧断言通过）",
+  "4 lane6 A73 的 WARN 地板（有 metrics 无 provenance 的 28 行；会永久加 28 条 WARN，需要先决定历史噪声的代价）",
+  "5 lane8 的下一层：A64 的 absence 语义（G3/G4 行被删除时仍静默 skip，因为缺行已有 A103 的 ERROR 兜底，本轮不动）",
+  "6 lane2 attention.py:343 别名写穿（int64 时 `.to(torch.long)` 返回 self、`clamp_` 写穿，11 个 -1 哨兵变 0；今天靠 model_runner.py:470 钉 int32；要 PROPOSAL_NON_PERF_LANDING 定稿才能落地）",
+  "7 lane4 config.py:94-95 假注释（0 与 -1 逐位同义，6 种配置实测；:86 真话站错位置，:405 测试注释与 runbook:7888 是同一句假话的副本）",
+  "8 lane5 采样器支持集测试钉（base 的洞已在 HEAD 修好；剩下的是把「支持集外质量为 0、种子抽样不越界」钉住）"
+ ],
+ "note_process": "本文件引用的裁决在 B1 之前落盘（2026-12-12T18:25:50+08:00 vs B1 18:28:28），8 条提案在其之前落盘（18:03:04–18:25:07）。裁决内容只引用提案原文与 base 上既有的代码行，不引用任何施工后新增的行号。",
+ "census": {
+  "BUILD": 4,
+  "DEFER": 4,
+  "REJECT": 0,
+  "DROP": 0
+ },
+ "notes": [
+  "8 份提案全部在裁决之前落盘，mtime 见 decisions[*].proposal_mtime；裁决早于 B1。",
+  "worker 自评 4 BUILD / 4 DEFER；TL 只批准 1 个（lane8），其余 7 条各有一条硬理由。",
+  "lane8 的 worker 前 26 分钟没有落盘（一直没写文件），TL 发令后在 3 分钟内按已测事实收尾落盘，proposal_mtime 18:25:50 仍早于本裁决。"
+ ]
+}
