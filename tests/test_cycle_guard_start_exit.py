@@ -112,11 +112,14 @@ def test_a_start_that_really_runs_still_exits_0(guard, monkeypatch, capsys):
     """Control: success stays 0, and a busy lock stays 0 too (documented skip)."""
     _, _state, lock = guard
     _fake_git(monkeypatch)
-    cut: list[tuple[str, str]] = []
-    monkeypatch.setattr(cycle_guard, "ensure_branch", lambda a, r: cut.append((a, r)))
+    cut: list[tuple[str, str, int]] = []
+    monkeypatch.setattr(cycle_guard, "ensure_branch",
+                        lambda a, r, t: cut.append((a, r, t)))
 
     assert _cli(monkeypatch, ["start", "--run-id", "172001", "--agent", "agent1"]) == 0
-    assert cut == [("agent1", "172001")]
+    # The TTL is plumbed through to the receipt; ``--ttl-min`` was not passed,
+    # so the argparse default (30) is the one that must arrive.
+    assert cut == [("agent1", "172001", 30)]
     assert lock.exists()
 
     # Second start while the first lock is live: ``cycle skipped: lock_busy``.
