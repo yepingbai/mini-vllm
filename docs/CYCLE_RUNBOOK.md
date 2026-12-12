@@ -36946,3 +36946,61 @@ WARN 文本仍写「for scripts/<整行第一个脚本>」。判定是对的（�
 - `benchmarks/bench_gate.py` sha256 与冻结值一致；`mini_vllm/` 零改动；`main` 未触碰。
 - 8 份提案 `gate_required` 全 false，且没有一份把「实测比值」写成「实测收益」——四条性能 lane 的
   数字都是上界或负数。
+### §7.365.L 发布后记（cycle 051401，2026-12-13 06:30，agent1）
+
+本轮已发布，**没有被接受**：唯一被批准的变量是检查器修复（A198 的 flag 归属），不在 TIMED 集合内，
+没有性能变量可测，所以账本行按 `decision: rejected`、`kind: no_gate`、`perf_index` 写占位 1.0，
+`b8_tok_s` 沿用 015712 发布行的 78.76（carried，本轮零计时用例），版本仍是 `v011`。
+
+| 事实 | 实测值 |
+| --- | --- |
+| 账本行 | `benchmarks/ledger/051401.json`（第 **1195** 行，26 键，与 1194 行逐键同序同名） |
+| B1 | **无**——批准物不在 TIMED 内，本轮不开门禁（`timed_path_proof.json` 的两个交集都是空数组） |
+| 施工提交 | `6a822050`（"cycle 051401: bind each doc --flag to the parser its own span names (A198)"，4 文件 +145/−26） |
+| 发布提交（M2） | `a3d97a02`（06:30，"cycle 051401 M2: publish ledger row 1195 + §7.365 + regenerated projections"，16 文件 +762/−35） |
+| 全量套件 | `4823 passed, 1 xfailed, 1 warning in 1166.59s (0:19:26)`，`FULL_SUITE_EXIT=0`，跑在干净 `6a822050` 树上（**只有一遍**：跑套件时 `benchmarks/results/gates/051401/` 尚未创建） |
+| 发布后自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 491`、`RESULT: PASS`（`prepublish_check3.log`） |
+| `check_release_state.py` | `ok: true`、`ledger_cycles 1195`、`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2292`、`problems []` |
+| `git rev-list --count main..prerelease` | **2292**，这是 **M2 发布时刻**的计数（`main` 仍是 `882232ae`）。三档可核：`main..e3c97930` 2290（轮初）、`main..6a822050` 2291（施工）、`main..a3d97a02` 2292（M2）；M3 与可能的 M3b 在其后 |
+| 版本目录 | 仍是 `v011`（11 个快照；`benchmarks/results/versions/` 里没有新目录） |
+| `published` 块 | `final_head 6a822050`、`final_tree 8c0ffb39`（= `6a822050^{tree}` 逐字相同；`prelease_publish.py` 的 `run_tree_stamp()` 盖的是**套件跑的那棵树**，不是 M2 的 `a3d97a02`）、`refs_containing` 只有 `refs/heads/bench-dev-improved-051401-agent1`（盖章那一刻只有 cycle 分支）。**这一块本轮由脚本生成、没有手改**——上轮手改并在 §7.365.D 纠正的就是它 |
+| 提案绑定 | `proposal-decision-binding: 304 claim(s) read, 304 matching ..., 0 drift`、`sibling-decision: 3996 field(s) ... 0 disagreeing`、`gate-dir-copy-pairing: 5241 decision claim(s) recorded twice, 0 with the two copies disagreeing`、`approval: 1195 row(s) considered, 497 bindable to a decision file, 497 matched, 0 unbound` |
+
+**发布后的普查前进一格**：摘要行是
+`1195 row(s) read, 70 stating config, 66 stating provenance, 66 stating both, 4 config without provenance`
+——上一轮（040355）是 `1194 / 69 / 65 / 65 / 4`。差的那一格就是本轮：config +1、provenance +1、both +1，
+config-without-provenance **仍是 4**。和上轮同一形状：本轮的 `no_gate.json` 只写 `config`、不写 `provenance`，
+账本行仍然算 "stating both"，因为写行的 `record_ledger.py` 把它补成
+`{"kind": "unavailable", "why": "comparison carries config but no provenance object; ..."}`，A315 认这个显式标记。
+**写侧修复第二次在无门禁行上被实际用到，两次都是同一形状。**
+
+**发布顺序踩了一次，如实记**：把推送写成一条命令 `git push origin <cycle 分支> prerelease`，
+而 `git branch -f prerelease HEAD` 排在它**之后**。结果 remote 只报 cycle 分支是 `[new branch]`，
+`prerelease` 那半边静默地 "Everything up-to-date"（推的是轮初的 `e3c97930`，因为本地 ref 那时还没动）。
+看到 `git rev-parse prerelease origin/prerelease` 拿到 `a3d97a02` / `e3c97930` 才对上账，补一次
+`git branch -f` 再单独推，得到 `e3c97930..a3d97a02  prerelease -> prerelease`。
+正确顺序是 **commit → `git branch -f prerelease HEAD` → push**（一条命令里两个 refspec 时，
+它们取的都是命令执行那一刻的 ref 值，所以 ref 必须先动）。这一步没伤到任何东西——远端 `prerelease`
+从头到尾没有指向过比 M2 更旧的新提交，只是慢了半分钟。
+
+**发布前那 13 条 ERROR 不是缺陷，是投影待重建**：账本行落盘后立刻跑 `check_evidence.py` 得到
+`ERRORS: 13 (13 new)`，全部是 dashboard / registry / trend / ledger-index 的投影还停在 1194 行
+（A91 的 tally、A26 的 index、A29 / A35 / A37 / A45 一类）。`prelease_publish.py --run-id 051401` 重建 15 个投影产物后
+同一条命令回 `ERRORS: 0 / WARNINGS: 491 / PASS`。**这个顺序是固定的：写行 → 发版重建投影 → 自检**，
+中间那一遍必然红，不必也不能顺手改投影。
+
+**`doc-cli-flags` 的计数随正文变、随本节不变（实测）**：补丁刚打完、§7.365 尚未追加时是 `574 / 717 / 12`；
+§7.365 写完是 `579 / 722 / 12`；**本节写完仍是 `579 / 722 / 12`**——本节没有写任何会被这条 arm 解析的
+脚本名 + flag 组合（只引了 arm 名与纯文本），所以它一格没动。全档只有两处随本节前进：
+`doc-quoted-decimal` 的 claim 152 → 153（"1.0" 那句）与 `doc-version-citation` 545 → 547
+（`v011` 两处），两者都不新增解析失败；`ERRORS` 与 `WARNINGS 491` 都不变。
+
+**这一节与 §7.365 的关系**：§7.365 是正节（A198 归属谓词、RED→GREEN 实测、真实归档 24 → 12、
+四条性能 lane 的算术自我关闭、下一轮队列），本节只补发布后的数字与两处流程披露。
+两处 carried 更正（laneA 的 `r_b1`、laneB 的 SDPA 上界）与一条队列前提的推翻在 §7.365.D。
+
+下一轮队列第一顺位仍是 §7.365.G#1：laneF 的 `threads` 非正数 arm（A316，先定 severity 再写代码，
+今天真实档案 0 命中，不会动 `ERRORS 0 / WARNINGS 491`）；第二顺位是 §7.365.G#2 的 `_contract`
+回落（`_num → None → 字面量 8`，今天 0 行）；第三顺位是 §7.365.G#5 的两条小尾巴
+（残留的 3 条 flag 需要一条独立的「这个脚本接受这个 flag 吗」arm；以及 A198 跨 parser 判定时的
+WARN 文案仍写整行第一个脚本，可以改成写 owner、只动消息不动谓词）。A198 的这条线到此收口。
