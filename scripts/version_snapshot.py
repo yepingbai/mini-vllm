@@ -616,13 +616,15 @@ def _freeze_preconditions(cycle: dict, version: str, ledger_dir: Path = LEDGER) 
     # Which keys can be judged here is not a matter of taste.  ``model`` and
     # ``threads`` are copied from the row and fall back to this writer's literal
     # when the row records neither -- the seven legacy rows do exactly that -- so a
-    # value rule on them would audit the fallback as if it were the row's own
-    # statement, i.e. it would need the row's history to mean anything.  And
-    # ``threads`` is an int, so a text-shaped rule would refuse all 11 bundles,
-    # legacy and bindable alike.  ``dtype`` and ``device`` come from no row at all
-    # (A20 states the archive records no dtype), so their only source is this
-    # writer's literal: blank or non-text there is a writer defect, which is
-    # exactly what this refuses.
+    # rule that asked *where* the value came from would audit the fallback as if it
+    # were the row's own statement, i.e. it would need the row's history to mean
+    # anything.  ``dtype`` and ``device`` come from no row at all (A20 states the
+    # archive records no dtype), so their only source is this writer's literal:
+    # blank or non-text there is a writer defect, which is exactly what this
+    # refuses.  ``threads`` is judged below by its value alone -- the literal 8 and
+    # a stated 8 are the same 8, so nothing about the fallback is being audited --
+    # and a text-shaped rule there would refuse all 11 bundles, legacy and bindable
+    # alike, which is why its rule is arithmetic instead.
     unusable = [
         key
         for key in CONTRACT_LITERAL_KEYS
@@ -636,6 +638,34 @@ def _freeze_preconditions(cycle: dict, version: str, ledger_dir: Path = LEDGER) 
             "device are this writer's own literals -- no row records either -- so a "
             "blank one is a defect in the writer, and an immutable version can "
             "never be corrected afterwards"
+        )
+    # The residue the clause above left open (runbook §7.361.G#1).  ``threads`` is
+    # not a writer literal in the bindable case: it is the row's own
+    # ``config.threads``, which is why the sentence above declines to judge it by
+    # *provenance*.  By *value* it can be judged, and at HEAD it is not: measured,
+    # a row stating ``config.threads = 0`` freezes ``threads: 0`` and one stating
+    # ``-1`` freezes ``-1``, and A20 calls both matched (counts [1, 1, 1, 0, 0], 0
+    # errors) because presence passes and its agreement check finds the frozen
+    # value equal to the row's own.  So the reader cannot see it either, and a
+    # version directory is never rewritten.
+    #
+    # The predicate is the runtime's own: torch raises ``set_num_threads expects a
+    # positive integer`` for 0 and -1 (measured), and the gate arms the count at
+    # ``bench_gate.py:298``, so no successful run can produce one.  ``bool`` is
+    # named first because ``True`` is an ``int`` and ``True == 1``; ``_contract``
+    # cannot emit it today (``int(_num(True))`` is already ``1``), and this keeps
+    # the predicate honest if the writer ever starts recording the raw value.
+    # Nothing legitimate is refused: 11/11 frozen bundles state 8, all 66 ledger
+    # rows that state a thread count state int 8, and the seven legacy rows still
+    # freeze the literal (measured).
+    threads = contract.get("threads")
+    if isinstance(threads, bool) or not isinstance(threads, int) or threads <= 0:
+        raise BundleError(
+            f"refusing to freeze {version}: run {cycle['run_id']!r} would freeze "
+            f"a contract that states threads={threads!r}, not a positive integer; "
+            "a bundle that names no usable thread count describes a run that could "
+            "not have happened, and an immutable version can never be corrected "
+            "afterwards"
         )
     return source
 

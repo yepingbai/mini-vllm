@@ -188,3 +188,98 @@ def test_every_frozen_bundle_still_passes_the_usability_rule(tmp_path):
         for key in snap.CONTRACT_LITERAL_KEYS:
             value = contract.get(key)
             assert isinstance(value, str) and value.strip(), f"{path} {key}={value!r}"
+
+
+# --------------------------------------------------------------------------- #
+# the residue §7.361 left open: a stated thread count that no run could have had
+# --------------------------------------------------------------------------- #
+
+
+@pytest.mark.parametrize("threads", [0, -1])
+def test_a_non_positive_threads_count_is_refused_before_writing(tmp_path, monkeypatch, threads):
+    """HEAD freezes ``threads: 0`` / ``-1``; A20 calls both *matched*.
+
+    ``threads`` is copied from the row's ``config.threads``, so the value on disk
+    is the row's own statement and A20's agreement check finds it equal -- the
+    freeze is the last place that can notice the run could not have happened
+    (torch refuses ``set_num_threads(0)`` and ``(-1)``; the gate arms the count at
+    ``bench_gate.py:298``).  The clause asks about the value, never its
+    provenance, so the seven legacy rows' literal 8 is untouched.
+    """
+    monkeypatch.setattr(
+        snap,
+        "_contract",
+        lambda cycle: {
+            "model": "Qwen3-0.6B",
+            "dtype": "float32",
+            "device": "cpu",
+            "threads": threads,
+        },
+    )
+    ledger = _write_ledger(tmp_path, _row())
+
+    with pytest.raises(snap.BundleError) as excinfo:
+        snap.snapshot(ledger_dir=ledger, versions_dir=tmp_path / "versions")
+
+    message = str(excinfo.value)
+    assert f"states threads={threads}" in message
+    assert "not a positive integer" in message
+    assert _versions(tmp_path) == []
+    assert _staging(tmp_path) == []
+
+
+def test_a_boolean_threads_count_is_refused_too(tmp_path, monkeypatch):
+    # ``True`` is an ``int`` in Python and ``True == 1``, so a positivity rule that
+    # does not name bools first would wave it through.  ``_contract`` cannot emit
+    # it today (``int(_num(True))`` is already ``1``), so this pins the predicate
+    # against the day someone makes the writer record the raw value.
+    monkeypatch.setattr(
+        snap,
+        "_contract",
+        lambda cycle: {
+            "model": "Qwen3-0.6B",
+            "dtype": "float32",
+            "device": "cpu",
+            "threads": True,
+        },
+    )
+    ledger = _write_ledger(tmp_path, _row())
+
+    with pytest.raises(snap.BundleError) as excinfo:
+        snap.snapshot(ledger_dir=ledger, versions_dir=tmp_path / "versions")
+
+    assert "states threads=True" in str(excinfo.value)
+    assert "not a positive integer" in str(excinfo.value)
+    assert _versions(tmp_path) == []
+
+
+@pytest.mark.parametrize("threads", [8, 4, 1])
+def test_a_positive_threads_count_still_freezes(tmp_path, monkeypatch, threads):
+    monkeypatch.setattr(
+        snap,
+        "_contract",
+        lambda cycle: {
+            "model": "Qwen3-0.6B",
+            "dtype": "float32",
+            "device": "cpu",
+            "threads": threads,
+        },
+    )
+    ledger = _write_ledger(tmp_path, _row())
+
+    result = snap.snapshot(ledger_dir=ledger, versions_dir=tmp_path / "versions")
+
+    manifest = result["created"][0]
+    assert manifest["contract"]["threads"] == threads
+    assert (tmp_path / "versions" / manifest["version"] / "manifest.json").is_file()
+
+
+def test_every_frozen_bundle_states_a_positive_threads_count(tmp_path):
+    manifests = sorted(VERSIONS.glob("v*/manifest.json"))
+    assert manifests, "no frozen bundles to sweep"
+
+    for path in manifests:
+        contract = json.loads(path.read_text())["contract"]
+        threads = contract.get("threads")
+        assert isinstance(threads, int) and not isinstance(threads, bool), f"{path} {threads!r}"
+        assert threads > 0, f"{path} threads={threads!r}"
