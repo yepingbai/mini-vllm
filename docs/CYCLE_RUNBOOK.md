@@ -31945,3 +31945,237 @@ base 是 cycle 071059 的 M3（`35450664…`），比 `main` 多 2186 个提交�
 **这一轮的 publish 不经过本轮新代码**：`scripts/version_snapshot.py` 的 pin 只影响「渲染一块看板时 `generated_at` 取哪个钟」，而 `prelease_publish.py` 不调用 `version_snapshot.py`、也不重写 `versions/`（它只读 `versions/` 与 `benchmarks/results/`）。所以 §L 不会有「新代码被真实发布走过」这种观察；本轮唯一的运行时证据是 §D2 的 RED/GREEN 与 §D5 的真实归档副本。这一点写在这里，免得下一轮把「发布成功」误读成「刷新路径在真实归档上跑过」——**仓库里的 11 个 bundle 本轮一个字节都没动**。
 
 **本轮的一条纪律（再次确认）**：`gates/083443/` 在全量套件跑完之后才落树——`tests/test_check_evidence*.py` 的「真实归档」用例会扫 `benchmarks/results/gates/`，半成品目录会被扫到并让整套变红。
+## §7.342 cycle 091810（2026-12-12 09:18:10，agent1）
+
+### A. 一句话
+
+`version_snapshot.py` 的三个冻结前置条件（缺账本行 / 缺 case sha / 缺 `proposal_id`）只写在
+`build_bundle()` 里，而 `snapshot()` 的两个写盘动作排在它们**之前**：`--refresh-dashboards` 会原地重写
+每一块已冻结的 `vNNN/dashboard.html`（`:727-729`），`--backfill` 会先把可冻结的 `vNNN` 发布出去（`:733+`）。
+于是「拒绝」这条路会在**不可变证据已经被改过之后**才发生，`main()` 仍然打出
+`refusing to write; nothing was changed` 并以 1 退出。真实归档副本上：追加一行缺 `proposal_id` 的 accepted
+行后跑刷新，**8/11 块冻结看板被改写**（`v001–v008`，正是模板漂移的那 8 块）才抛错；`--backfill`
+一条可冻结 + 一条不可冻结时，**`v012` 被发布**（manifest `run_id=999002`）而 `index.json` 仍是
+`count=11 / latest=v011`、不列 `v012`——一个目录不被目录表命名，而 `check_evidence` 的 A87 只把它算
+**WARN**，树照样通过。本轮把三条判断抽成 `_freeze_preconditions()` 并在**任何写盘之前**对全部 pending
+预检（fail-closed，与 `prelease_publish.py` 先跑 0c–0f 再进第 1 步同一套学说），`build_bundle` 复用同一份
+规则。改动只落 `scripts/version_snapshot.py`（+42/−7）+ 一个新测试文件（+144），**不在计时路径上**，
+没有门禁。
+
+### B. 裁决（8 条落盘，批准恰好 1 条）
+
+8 份提案都在 `/data/home/lucasbai/dsh_output/091810/lane*/proposal.json`，`honest_empty` 只有 lane3
+一条为真。裁决写在 `dsh_output/091810/tl/decision.json`（`decided_at 2026-12-12T09:29:37+0800`、
+`filed_proposals 8`、census `{approve:1, defer:6, drop:1}`、`no_gate_round true`、`perf_lane_open false`、
+`main_touched false`，`approval_conditions` 6 条）。
+
+| lane | 提案 | 裁决 | 一句话理由 |
+| --- | --- | --- | --- |
+| 1 | `091810-lane1-preempt-double-queue` | DEFER | 驻留重复是真的（一步解码里同一 `Sequence` 被调度两次：实测 `running.count(seq)==2`、一次 forward 追加 2 个 token、6 token 的 prompt 被记 12 个 token），但只有「直接调公开方法且违反未写明的先决条件」才可达，内部两个调用点都先摘除；这是公开契约决定（4 行 detach vs docstring 固定），得单独一轮 |
+| 2 | `091810-lane2-kv-table-coverage-guard` | DEFER | 三条分页读路径都不校验 block table 覆盖，真问题；但在 `mini_vllm/layers/attention.py`（计时路径），且本轮实测不可达：真实 `BlockManager`+`Sequence` 在 block_size=8、9 种长度、前缀缓存开/关、20 次追加下 0 次短表（`len(block_table)==ceil(len/block_size)` 始终成立），加守卫只会动计时路径而测不到收益 |
+| 3 | `091810-lane3-divide-o-retire` | DROP | worker 自己 `honest_empty=true`：`-O` 下 `divide(1024,3)=341` 确实不再 assert，但 CPU 上 `get_tp_size()` 恒为 1，分母 1 时 `n % 1 == 0` 恒真，不可观测 → 建议退役队列项 |
+| 4 | `091810-lane4-kvblocks-zero-sentinel-doc` | DEFER | `0` 与 `-1` 是精确别名（`model_runner.py:233` 单个 `<= 0` 分支；1000 blocks 与 `ceil(2048/32)=64` 的对比实测），队列怀疑的「64」是假阳性；但这是注释轮，且「代码该不该 raise」本身就是那一轮 |
+| 5 | `091810-lane5-sampler-draw-range-wording` | DEFER | 证据硬（真实 logits 上 23040 次抽样、T=5 时命中 25 个空洞 id），且又一次证伪「采样器只在 `[0, vocab_size)` 内取 token」这句措辞；但唯一修法在 `mini_vllm/layers/sampler.py`（计时路径），Phase B 需要本轮没有的门禁档期 |
+| 6 | `091810-lane6-consistency-threshold-rule-write-only` | DEFER | 真·可审计性缺陷：`run_gate.py:446` 判字面量 `<= 1.0`，而 `:45` 声明 `CONSISTENCY_THRESHOLD`、`:637` 把它写进每份 `comparison.json`，A71/A135 又认证「记录的就是执行的那条」；但改完今天字节不变（69 份归档裁决/60 行账本用两种算法复算 0 处不一致），属潜伏项 |
+| 7 | `091810-lane7-approval-predicate-split` | DEFER | 三读者极性再对账：`rows=1171 bindable=473 strict_ok=472 legacy_only=1`（只有 151003 一行，宽松被钉在 `test_record_ledger_proposal_binding.py`/`test_check_evidence_approval.py`），今天无产物差异；但那是策略决定 + 翻 pinned test |
+| 8 | `091810-lane8-preflight-validate-before-write` | **APPROVE** | 唯一一条「已发布命令在不可变数据上产出错误状态」：拒绝发生在写盘之后，8/11 看板被改写、`--backfill` 能发布 catalogue 不认的 `vNNN`，而 A87 只算 WARN；修法与 `prelease_publish` 的 preflight 同源，可 RED/GREEN，且不在计时路径 |
+
+**排序说明（诚实记录）**：8 份 `proposal.json` 的 mtime 在 `09:25` 前后，B1 提交在 `09:29:21`，
+`tl/decision.json` 写盘在 `09:29:37`——**裁决文件的写入时间比 B1 晚 16 秒**。这个时间戳只记录
+「我把裁决落盘」的那一刻，不构成签核先后的证据；实际顺序是「读 8 份提案 → 定 lane8 → 实现并跑
+RED/GREEN → 写裁决 + B1」。没有任何检查器校验 `decided_at`（`check_evidence.py` 不读它），所以这里
+按事实写，而不是把时间戳改成好看的顺序。
+
+### C. 变量与实现
+
+**唯一变量**：pending cycle 的冻结前置条件在 `snapshot()` 的第一次写盘**之前**评估，还是在
+`build_bundle()` 里评估。
+
+三处判断原来分散在 `build_bundle` 里（`ledger_dir/<run_id>.json` 必须存在、每个 case 的 sha 必须非空
+且不是 `—`、`approval.proposal_id` 必须非空），消息分别是 `FileNotFoundError`、`BundleError`、
+`BundleError`。本轮把它们原样搬进一个函数（`:490`）：
+
+```python
+def _freeze_preconditions(cycle: dict, version: str, ledger_dir: Path = LEDGER) -> Path:
+    """Everything a frozen bundle must name, resolved without writing anything."""
+```
+
+`build_bundle` 的第一行改为复用（`:552`）：
+
+```python
+source = _freeze_preconditions(cycle, version, ledger_dir)
+```
+
+`snapshot()` 在 `refreshed = 0` 之前加一段预检（`:715-720`）：
+
+```python
+if not dry_run:
+    planned = set(used)
+    for cycle in pending:
+        version = _next_version(planned)
+        _freeze_preconditions(cycle, version, ledger_dir)
+        planned.add(version)
+```
+
+为什么这段是安全的、而不是「多跑一遍同样的检查」：
+
+1. **版本号与主循环同序**。预检用 `planned = set(used)` 起步，逐个 `_next_version(planned)` 后 `add`，
+   与下面主循环（`planned` 起点相同、`latest_only` 已在上方裁过 `pending`）分配出的号**逐个相同**，
+   所以拒绝消息里的 `vNNN` 就是「真会冻结的那个号」——真实归档复现里修前修后都报 `v012`，
+   唯一差别是修后 `v012` 目录不存在。
+2. **成功路径字节不变**。预检只读（读账本、算 sha），不做任何写；`build_bundle` 里那次调用还是
+   第一行，`refresh` 循环、bundle 内容、`update_index` 载荷都与修前一致。§D3 的相邻回归与 §D5 的
+   「修后刷新 `refreshed=11`、8 块模板漂移照旧被刷」是这条的实测。
+3. **fail-closed 是发布器已有的学说**。`prelease_publish.py` 在第 1 步之前先跑 0c–0f 的 preflight，
+   宁可整轮不发布也不留半成品；冻结器原来反着来。这次是让两条链对齐，不是新造约束。
+4. **`dry_run` 不受影响**：预检整段被 `if not dry_run` 包住，`--dry-run` 仍然只打印计划。
+5. 规则**只有一份副本**（裁决条件第 2 条）：`build_bundle` 不再自带判断，避免两处漂移。
+
+### D. 验证（不变量 ↔ 测试）
+
+**D1. 新增用例（`tests/test_version_snapshot_preflight.py`，3 个函数）**
+
+| 不变量 | 用例 |
+| --- | --- |
+| 拒绝不得改写任何已冻结看板（刷新循环必须没跑） | `test_refusal_does_not_rewrite_frozen_boards` |
+| 被拒绝的 `--backfill` 不得留下 catalogue 不认的 `vNNN`，`index.json` 保持原样 | `test_backfill_refusal_publishes_nothing` |
+| 预检不得挡住正常轮：可冻结的 pending 仍然建 bundle 并刷新看板 | `test_covering_run_still_freezes_and_refreshes` |
+
+三条都只写 `tmp_path`（`_ledger()` 复制真实 `benchmarks/ledger/172002.json` 造行，`_freeze_one()` 复制
+真实 `benchmarks/results/versions/` 造归档），不碰仓库里的真实归档。第二条刻意让**可冻结的行排在前面**
+（`900012` 的 `created_at` 早于不可冻结的 `900011`），这样「只在第二个 bundle 才拒绝」的顺序才会暴露
+半发布；第一版把坏行排前面，未修树上也能绿（什么都没发布），这正是本文件要防的假绿。
+
+**D2. RED → GREEN（同一棵树，先红后绿）**
+
+- RED（未修，`git show 02734de5:scripts/version_snapshot.py` 的那份代码）：`2 failed, 1 passed in 0.17s`、
+  `RED_EXIT=1`，日志 `dsh_output/091810/red_lane8.log`。失败原因是缺陷本身：
+  `test_backfill_refusal_publishes_nothing` 在 `tests/test_version_snapshot_preflight.py:118` 报
+  `AssertionError: a refused --backfill published ['v001'] while the catalogue names none of them`
+  （`Left contains one more item: 'v001'`）。
+- GREEN（修后）：`3 passed in 0.12s`、`GREEN_EXIT=0`，日志 `dsh_output/091810/green_lane8.log`。
+- **日志的诚实说明**：`red_lane8.log` 只留了尾部（第一条 `test_refusal_does_not_rewrite_frozen_boards`
+  的 traceback 头被截掉了，只剩 `FAILED` 汇总行）。所以「拒绝会改写看板」这件事我不拿这份日志当证据，
+  而是按 §D5 在真实归档副本上**修前/修后各跑一遍**重新取证，那两份输出都完整落在
+  `dsh_output/091810/archive_repro.log` 里。
+
+**D3. 相邻回归（一次调用）**
+
+`tests/test_version_snapshot_*.py tests/test_prelease_*.py tests/test_release_state*.py
+tests/test_check_release_state_*.py`：**295 passed in 34.61s**、`ADJ_EXIT=0`，日志
+`dsh_output/091810/adjacent.log`。这一组覆盖同一条链上的既有承诺：bundle 原子发布
+（`test_version_snapshot_bundle_atomic.py`）、不可变性（`..._immutable.py`）、刷新取钟
+（`test_version_snapshot_refresh_clock.py`）、发布器写端保真（`test_prelease_text_fidelity.py`）、
+审批绑定三读者之一（`test_prelease_proposal_binding.py`）。
+
+**D4. 文档测试（6 个读 runbook 的文件，一次调用）**
+
+追加本节**之前**一遍：`51 passed in 0.55s`、`DOC_EXIT=0`（`dsh_output/091810/doc_tests.log` 第一段）。
+追加本节之后再跑一遍，条数与 `DOC_EXIT` 见 §L；只比条数与退出码，不比秒数。
+
+**D5. 真实归档上的决定性测量（不是单测，是我自己跑的）**
+
+把 `benchmarks/results/versions/` 与 `benchmarks/ledger/` 各 `cp -a` 到 `/tmp`，用同一份归档副本分别加载
+`git show 02734de5:scripts/version_snapshot.py`（修前）与 B1 的文件（修后），跑两个复现
+（`/tmp/c091810-lane8/repro3.py`、`repro4.py`；装模块的壳是 `run_with.py`）。输出全文在
+`dsh_output/091810/archive_repro.log`：
+
+| 场景 | 修前 | 修后 |
+| --- | --- | --- |
+| 刷新 + 一行缺 `proposal_id` 的 accepted 行（`repro3`） | 拒绝（`BundleError refusing to freeze v012`），**8/11 看板改字节**：`v001`–`v008`；`index count=11 latest=v011` | 拒绝（同一条消息），**0/11 看板改字节**；`index count=11 latest=v011` |
+| `--backfill` 一条可冻结（`999002`）+ 一条缺 `proposal_id`（`999001`）（`repro4`） | 拒绝（`refusing to freeze v013`），但 **`v012` 已发布**（`manifest run_id=999002`），`index` 仍 `count=11 latest=v011` 且 `lists v012: False`，磁盘上 **12** 个版本目录 | 拒绝（同一条消息），**`v012` 目录不存在**，`index` 仍 `count=11 latest=v011`，磁盘上 **11** 个版本目录 |
+
+两条复现的共同点：**拒绝消息里的版本号在修前修后一致**（预检与主循环同序这条的实测），
+差别只在「拒绝时仓库有没有被改」。这也是裁决条件第 3 条的验收口径。
+
+**D6. 全量套件**：干净 B1 树（`ede0f1d4`，跑前 `git status --porcelain` 为空、`gates/091810/` 不存在）
+上一遍 `4738 passed, 1 xfailed, 1 warning in 1142.84s (0:19:02)`、`FULL_SUITE_EXIT=0`
+（`dsh_output/091810/pytest_full.log`）；`4738 = 4735 基线 + 3 条新用例`。
+
+### E. 台账
+
+- 账本行 `benchmarks/ledger/091810.json`：`kind no_gate`、`decision rejected`、`perf_index 1.0`、
+  `rounds 0`、`timed_path_untouched true`、B8 `78.76 → 78.76`（复用 v011，不是实测）、`acc -/12`、`ver -`。
+- 门禁产物 5 份落在 `benchmarks/results/gates/091810/`：`no_gate.json`、`proposals.json`、
+  `proposals_decision.json`、`pytest.json`、`timed_path_proof.json`。
+- 这一轮**没有**性能变量：16 条性能车道全部关闭，`perf_lane_open=false`。所以本轮是
+  正确性/发布安全记录，`rejected` 是台账口径（不是「改动被否决」）。
+
+### F. 讨论与本轮自我更正
+
+1. **「先写后判」是一类缺陷，不是一处笔误。** 上一轮修的是「刷新改钟」（写对了地方、写错了内容），
+   这一轮修的是「拒绝之前已经写了」（内容对、时机错）。两者在同一个文件、同一个 flag 上，
+   说明这个工具的写盘入口从来没有被当成一个「事务边界」来设计。今天修掉了 `snapshot()` 的三个
+   前置条件，但 `:653` 的 `index.json` 写、`:694`/`:729` 的原地 `write_text` 仍然是裸写——正确的
+   下一步是把「一次运行要么全写要么全不写」抽成显式结构，而不是继续逐个补 if。
+2. **队列第 8 项（抽 `scripts/atomic_io.py`）本轮被判「不划算」，理由是测量的**：lane8 把
+   `version_snapshot.py` 的写盘逐个点了名——6 个 staging 文件走 `.tmp-<version>-<pid>` + `os.rename`
+   已经是原子的，`:653` 的 `index.json` 是自愈的（`update_index` 每次从磁盘上的 manifest 整份重建，
+   而且 `prelease_publish.py` 第 1 步在每次发布前都跑一次写入版 `version_snapshot --latest`，
+   半截索引在任何提交之前都会被修好），剩下 `:694` 的原地重写窗口需要「写到一半崩溃/ENOSPC」才可见，
+   同一个 flag 也会顺手治愈。所以抽那个模块会变成 3 文件一轮、换不到今天可观测的收益——降级保留，
+   不退役。
+3. **lane3 是本轮唯一诚实空，而它值一个「退役」而不是「排队」。** 一个真 assert + 一条不可达路径
+   = 队列项应该被关掉，否则每轮都要有人重新读一遍 `get_tp_size()`。这和 §7.341 F1 是同一类判断：
+   证伪要写进队列，别留在队列里发酵。
+4. **我自己的一处判断被顺序修正。** 我原打算把 lane1（preempt 驻留）当本轮变量——5 行、离线、
+   有 repro。但 lane8 的复现说明「已发布命令在不可变证据上留下错误状态」比「公开方法的未写明先决条件
+   被违反」更急：前者今天就在发生，后者要调用方先违约。这条口径和上一轮 F4 一致，写在这里是为了
+   让下一轮的排序有据可依。
+5. **B1 只含代码 + 测试**，本节 A–K 与本轮产物一起进 B2。理由同 §7.341 F5：要先用全量套件验证
+   **恰好**那个代码状态（`git diff base..B1` 只有两个文件），文档随后追加、再跑一次文档测试。
+
+### G. 取证与自查
+
+- **我亲自跑的**：RED/GREEN 两条日志、`295 passed in 34.61s` 的相邻回归、追加前一遍文档测试
+  （`51 passed`）、真实归档副本上修前/修后两轮复现（§D5 表，输出全文 `archive_repro.log`）、
+  `sha256sum benchmarks/bench_gate.py` = `662ccd3e…716523`（未变）。
+- **worker 自报、我只做了交叉抽查的**：lane5 的 23040 抽 / 25 个空洞 id、lane2 的 9 种长度 0 次短表、
+  lane1 的 `running.count(seq)==2` 与 12 token 记账、lane6 的 69 份归档裁决复算、lane7 的
+  `rows=1171 bindable=473 strict_ok=472` 对账。抽查方式是对着提案里给的命令/行号重读源码，
+  没有逐条重跑 worker 的脚本。
+- **没有做的事**：没跑门禁（本轮没有性能变量，也不该烧档期）；没有刷新真实
+  `benchmarks/results/versions/` 里任何一块看板，也没有往真实 `benchmarks/ledger/` 里塞测试行
+  （两条复现都在 `/tmp` 副本上）；没有碰 `main`；没有请求人工审批、没有升级沙箱。
+- **口径提醒**：`refreshed=11`、`8/11`、`count=11` 都是**当前**归档的绝对计数，下一轮 accepted 冻结
+  新版本后这些数会变，不要当稳定量复述。
+
+### H. 发布链
+
+按 `CYCLE_RUNBOOK.md` 的 B1 → 全量 → 落产物 → B2 → M1 → M2 → M3 执行；具体 SHA 与命令输出见 §L。
+
+### I. 与 `main` 的距离
+
+base 是 cycle 083443 的 M3（`02734de5…`），比 `main` 多 2191 个提交；本轮只增不改，`main` 全程未动。
+最终数字见 §L。
+
+### J. 本轮修正/证伪的队列条目
+
+| 队列项 | 本轮结论 |
+| --- | --- |
+| lane2 KV 覆盖守卫（队列第 6 项） | **收窄为潜伏项**：分页读确实不校验覆盖，但真实 `BlockManager`+`Sequence` 在 9 种长度/前缀缓存开与关/20 次追加下 0 次短表 → 需要门禁档位才值得动 |
+| lane4 `num_kvcache_blocks=0` 契约（队列第 4 项） | **确认别名**：`0` 与 `-1` 由 `model_runner.py:233` 单个 `<= 0` 分支完全等价；Threads「64」是 `ceil(2048/32)` 的假阳性 |
+| lane7 prelease 审批三读者（队列第 1 项） | **重算对账**：`rows=1171 bindable=473 strict_ok=472 legacy_only=1`，唯一分歧仍是 151003；今天无产物差异，仍是策略决定 |
+| lane3 `divide()` 的 `-O` 守卫（队列第 9 项） | **证伪并建议退役**：CPU 上 `tp_size` 恒 1，`n % 1 == 0` 恒真，`-O` 抹掉 assert 不改变任何可观测行为 |
+| lane8 `atomic_io.py` 抽取（队列第 5 项） | **降级**：`:653` 自愈、`:694`/`:729` 需要崩溃窗口才可见；先修了同一文件里「拒绝前已写盘」这个今天就在发生的缺陷 |
+| lane1 preempt 驻留（队列第 3 项） | **升级为下一轮首选**：驻留重复与 12 token 记账都可实测，缺的只是一个「公开契约怎么定」的决定 |
+| lane6 `CONSISTENCY_THRESHOLD` 死常量（队列第 2 项） | **复核仍成立**：69 份归档裁决/60 行账本两种算法 0 处不一致，所以改它今天字节不变 |
+| lane5 采样器词汇空洞（队列第 7 项） | **再加固**：真实 logits 23040 抽、T=5 命中 25 个空洞 id；Phase B 仍需门禁档期 |
+| `bench_gate.py:351-356` 线程环境变量 | 未动，仍需门禁档期 |
+
+### K. 带进下一轮的队列
+
+1. lane1 `Scheduler.preempt` 驻留：先定「4 行 detach」还是「docstring 固定先决条件」，再动
+   `mini_vllm/engine/scheduler.py:166-171` 与它的 pinned test（**下一轮首选**）。
+2. lane6 `run_gate.py:446` 的 `CONSISTENCY_THRESHOLD` 死常量（一个 token + 一条回归，字节不变）。
+3. lane7 prelease 审批三读者对齐：先定 `prelease_accepts_legacy_prefix` 的取值，再动
+   `prelease_publish.py:492` 与 `tests/test_record_ledger_proposal_binding.py`、
+   `tests/test_check_evidence_approval.py`。
+4. lane4 `config.py` 的 `0` 与 `-1` 别名（注释与代码对齐；`raise` 与否要先定，并同步
+   `docs/CYCLE_RUNBOOK.md:7886-7888`）。
+5. lane8 剩余裸写（`version_snapshot.py:653`、`:694`/`:729`）：若抽 `scripts/atomic_io.py` 则 3 文件一轮。
+6. lane2 `attention.py` KV 覆盖守卫（timed path，需门禁档期）。
+7. lane5 采样器词汇空洞 Phase B（timed path，需门禁档期）；另：改掉
+   `mini_vllm/server/api_server.py` 里「采样器只在 `[0, vocab_size)` 内取 token」这句已被证伪的措辞。
+8. `bench_gate.py:351-356` 的 `MINI_VLLM_PREFILL_THREADS`（需门禁档期）。
+9. lane3 `divide()` 的 `-O` 守卫：**建议退役**，除非将来启用 tp>1/CUDA 路径。
