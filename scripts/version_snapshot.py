@@ -583,7 +583,39 @@ def _freeze_preconditions(cycle: dict, version: str, ledger_dir: Path = LEDGER) 
             f"refusing to freeze {version}: run {cycle['run_id']!r} names no "
             "proposal_id; a frozen release bundle must name the approval it cites"
         )
+    # The contract is the one statement in the manifest the writer types in:
+    # ``_contract`` builds four keys, two copied from the row and two constants,
+    # and only ``build_bundle`` ever puts them on disk.  Nothing checked them, so
+    # a partial contract could be frozen -- and a version directory is never
+    # rewritten, so A20 could only accuse it afterwards ("a key absent from an
+    # immutable version can never be added").  Ask A20's own question here, while
+    # the run can still be refused without writing: presence only, because the
+    # archive records what ``dtype`` *is* nowhere, so its value stays the writer's
+    # constant and refusing on it would refuse every row in the archive.
+    contract = _contract(cycle)
+    if not isinstance(contract, dict):
+        raise BundleError(
+            f"refusing to freeze {version}: run {cycle['run_id']!r} would freeze "
+            f"a contract that is {type(contract).__name__}, not an object; every "
+            "frozen bundle must state model, dtype, device and threads, and a "
+            "key absent from an immutable version can never be added afterwards"
+        )
+    absent = [key for key in CONTRACT_KEYS if contract.get(key) is None]
+    if absent:
+        raise BundleError(
+            f"refusing to freeze {version}: run {cycle['run_id']!r} would freeze "
+            f"a contract that does not state {', '.join(absent)}; every frozen "
+            "bundle must state model, dtype, device and threads, and a key absent "
+            "from an immutable version can never be added afterwards"
+        )
     return source
+
+
+# The four names a frozen contract must state, in the order every reader quotes
+# them.  A copy of the checker's ``A20_CONTRACT_KEYS`` instead of an import: the
+# writer must not depend on the reader that later audits it, and the two copies
+# are pinned together by ``tests/test_version_snapshot_contract_presence.py``.
+CONTRACT_KEYS = ("model", "dtype", "device", "threads")
 
 
 def build_bundle(
