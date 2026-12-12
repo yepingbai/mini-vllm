@@ -36288,7 +36288,7 @@ exit 0，没有一句抱怨。`threads: -1` 同样冻成 `-1`（这一格是本�
 `test_every_frozen_bundle_states_a_positive_threads_count`。`True` 那条用 monkeypatch
 注入 `_contract`，因为今天 `_contract()` 造不出 bool——它是给判据留的钉子，不是描述现状。
 
-`+37 / -7`（`scripts/version_snapshot.py`）与 `+95 / -0`（测试）是真实 `git diff --numstat`；
+`+37 / -7`（`scripts/version_snapshot.py`）与 `+95 / -0`（测试）是 `git diff` 实测的行数统计（numstat）；
 提案里估的是 `+19 / -0`，差在注释：`dtype`/`device` 那段旧注释里有半句
 「`threads` 是 int，所以按文本判会拒掉全部 11 个包」，这句话在条款落地后必须改成
 「按值判、按文本判会怎样」，否则文件自己和自己打架。改注释不是第二个变量。
@@ -36378,3 +36378,52 @@ FULL_SUITE_EXIT=0
 没有 skip、没有 xpass。跑之前与跑之后 `git status --porcelain` 都为空，套件没有往仓库里
 写任何东西。
 
+
+### §7.362.L 发布后记（cycle 015712，2026-12-13 02:56，agent1）
+
+本轮已发布，但**没有被接受**：写侧收紧的是契约判据，不改变任何测量值，所以账本行按
+`decision: rejected`、`perf_index` 写占位 1.0（与 205219/213706/224001-r3/232842/001411/010304 同一口径）。
+
+| 事实 | 实测值 |
+| --- | --- |
+| 账本行 | `benchmarks/ledger/015712.json`（第 **1192** 行） |
+| B1 | `c3d0c2ec`（02:27，"cycle 015712 B1: refuse to freeze a contract whose threads is not a positive integer"） |
+| 发布提交 | `e866f362`（02:54，"cycle 015712 M2: publish row 1192 (lane8 threads positivity, no gate)"） |
+| 全量套件 | `4814 passed, 1 xfailed, 1 warning in 1157.40s (0:19:17)`，`FULL_SUITE_EXIT=0`，跑在干净 B1 树上 |
+| 发布后自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 503`、`RESULT: PASS` |
+| `check_release_state.py` | `ok: true`、`ledger_cycles 1192`、`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2283`、`problems []` |
+| `git rev-list --count main..prerelease` | **2283**（与工具一致；`main` 仍是 `882232ae`） |
+| 版本目录 | 仍是 `v011`（拒绝的行不冻结版本，11 个快照没有变化） |
+| `published` 块 | `final_head c3d0c2ec`、`final_tree 36199b83`（= B1 的 tree，`git rev-parse c3d0c2ec^{tree}` 逐字相同）、`refs_containing` 含 cycle 分支 |
+
+**发布后的普查又前进一格**：摘要行是
+`1192 row(s) read, 67 stating config, 63 stating provenance, 63 stating both, 4 config without provenance`
+（`postpublish_check.log`）——上一轮（010304）是 `1191 / 66 / 62 / 62 / 4`。差的那一格就是本轮：
+config +1、provenance +1、both +1、config-without-provenance **仍是 4**；A315 仍然只打印那四行历史记录。
+
+**WARNINGS 回到 503 是本轮做过一次自纠的结果，如实记下来**：发布后第一次跑
+`check_evidence.py` 得到 `WARNINGS: 504`，多出来的一条是 **A198-doc-cli-flag**，指向本节
+`§7.362.D` 里那句「是真实 `git diff` 的行数统计」里带了 numstat 这个选项名：A198 按**行**扫
+（`check_evidence.py:17500-17530`，同一行里出现 `scripts/version_snapshot.py` 就把它后面的
+双横线选项都当成该脚本的 flag），于是那个 numstat 选项被算成该脚本的未知参数。这是**本轮自己写出来的**
+假警报，不是档案里的旧问题：把那半句改成「`git diff` 实测的行数统计（numstat）」（去掉双横线）
+之后重跑即 **`ERRORS: 0 / WARNINGS: 503`**，A198 的条数回到 24，与 010304 发布后逐臂直方图
+只差零条。这一处改写发生在 M2 之后、M3 之前；`§7.362.L` 自己的那两行同样踩了同一条规则，也一并改写，M3 因此在推送前 amend 过一次（主题不变），没有改任何历史节。
+
+**`A312-commit-cycle-citation` 本轮零条**：B1 的主题点名 `cycle 015712`，账本行落盘后
+这条瞬态 WARN 就自己消失了（发布后日志里 `grep A312` 为 0），与 §7.361.L 记的机制一致。
+
+**本轮没有消掉任何一条旧 WARN**：503 → 503 不是"没效果"，而是"不再增加"。A20 仍不绑
+`threads` 的值（§7.362.F），四条历史 `no_gate` 行仍被 A315 指控，真正消掉它们的只有改读侧
+或者改 `_contract` 的强转——那都是下一轮队列里的独立变量。
+
+一处过程披露（已记进账本行）：**本轮仍然没有采集两个瞬态红的日志**（写 gates 目录之后、
+账本行之前预期 `ERRORS: 1`；账本行之后、发布之前预期 `ERRORS: 13`）。实测的只有三个点：
+B1 树上（gates 目录还没写）`ERRORS: 0 / WARNINGS: 503`、账本行落盘后 `ERRORS: 13`
+（A22/A25-A32/A35/A37 + A44/A45，逐条核对全是预期的那 13 条，没有一条是新的）、发布后
+`ERRORS: 0 / WARNINGS: 503`。
+
+下一轮队列第一顺位仍是 §7.362.G 那五条债里的第一条（写侧 `int()` 强转 vs 读侧不强转，
+文本 `"8"` 被 A20 指控 `[1,1,0,0,0]`），第二顺位是 `"abc"`/`""` 静默回落到字面量 8；
+性能侧按 lane7 的 `refute-all`，下一个真杠杆是「字节」（fp32→bf16）或形状专用 kernel，
+两者都超出单变量轮次，需要在队列里单独立项。
