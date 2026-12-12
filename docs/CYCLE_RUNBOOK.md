@@ -34662,3 +34662,38 @@ M2（台账行 + 发布产物）三个提交 = **2250**；M3（§L）再 +1 → 
 6. lane2 `attention.py:343` 别名写穿（要 `PROPOSAL_NON_PERF_LANDING` 定稿才能落地）。
 7. lane4 `config.py:94-95` 假注释（`:86` 真话站错位置，`tests/test_engine_e2e.py:405` 与 `CYCLE_RUNBOOK.md:7888` 是同一句假话的副本）。
 8. lane5 采样器支持集测试钉（洞已在 HEAD 修好，剩下把「支持集外质量为 0、种子抽样不越界」钉住）。
+
+### L. 发布结果（实测值，写在这里的都是跑出来的）
+
+发布链的 5 个检查点顺序照 §H，全部是跑出来的：
+
+- **预发布**（账本行已写入、投影未重盖）：`check_evidence.py --since 175853` = `ERRORS: 13 (0 baselined, 13 new)`;
+  `WARNINGS: 495`、`RESULT: FAIL (13 new error(s))`、`PREPUB_EXIT=1`（`prepublish_check.log`）。13 条全是投影类
+  ——`A22-dashboard-drift`、`A25`/`A26`/`A27`/`A28`/`A29`/`A30`/`A31`/`A32`/`A35`/`A37` 十个索引类、`A44`/`A45` 两个注册表类
+  各 1 条，正是「新行进了账本、投影还没重盖」的清单，不是本轮改动引入的缺陷。
+- **M2 重盖**（`prelease_publish.py --run-id 175853 --commit`）：重写 10 个投影文件、提交 `34eeb1c5`，
+  `PUBLISH_EXIT=0`、`elapsed 2.4s`、`versions v011 (11 个快照)`（`publish.log`）。
+- **同一条命令再跑**：`ERRORS: 0 (0 baselined, 0 new); WARNINGS: 491`、`RESULT: PASS`、`POSTPUB_EXIT=0`
+  （`postpublish_check.log`）。
+- **`--check`**：`changed: 无（产物已是最新）`、`PUBCHECK_EXIT=0`（`postpublish_publish_check.log`）。
+- **`check_release_state`**：推送前 `ok false`、`problems ["origin/prerelease lacks benchmarks/ledger/175853.json -- publish push not landed yet?"]`
+  （如实：行还在本地）、`STATE_EXIT=1`；推送后 `ok true`、`problems []`、`ahead_of_main 2250`、
+  `ledger_cycles 1183`、`accepted 11`、`versions 11`、`cumulative 2.8371683108159402`、`STATE_EXIT=0`
+  （`release_state_pre_push.log` / `release_state_postpush.log`）。
+
+`WARNINGS` 从 495（发布前）降到 491（发布后）不是「本轮修掉了一批警告」：逐条比对两份日志按 check id 的直方图，
+下降项只有投影类弱提示 —— `A192-trend-summary` 1→0、`A91-dashboard-tally-drift` 3→0（和 161031/170621 同族：
+新行进了账本、投影重盖后不再成立），其余 arm 的计数逐项相同。本轮**没有**改任何一条检查规则的级别或文案：
+B1 的 numstat 只有 `scripts/check_evidence.py`（61/4，汇总行四条 pattern + 一个循环）与新增的
+`tests/test_check_evidence_a64_summary_row.py`（132/0，8 条用例）。
+
+`ahead_of_main` 的实测口径：base `001144ad` 是 2247（上一轮 §7.352 §I 的预测值），加 B1 `36af5dda`、
+M1 `620a0ac3`、M2 `34eeb1c5` 三个提交 = **2250**；M3（本段）再 +1，所以**下一轮的 base 是 2251**。
+`main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）；推的是 `prerelease` 与
+`bench-dev-improved-175853-agent1` 两个 ref（推送后两者都指向 `34eeb1c5`），没有 force-push `prerelease`。
+
+文档测试：本节追加后重跑 6 个读本文件的用例（`tests/test_check_evidence_doc_cli_flags.py`、`..._docs_commands.py`、
+`..._document_references.py`、`..._runbook_commands.py`、`..._runbook_gate_values.py`、
+`tests/test_check_evidence_specialist_roster.py`，一次调用）：§7.353 A–K 定稿后 `51 passed in 0.75s`（`DOC_EXIT=0`），
+§L 写完再一遍 `51 passed in 0.57s`（`DOC2_EXIT=0`），两遍都追加在 `dsh_output/175853/doc_tests.log`；
+`gates/175853/pytest.json` 的 `doc_reading_tests` 字段记的是第一遍，两处只比条数与退出码。
