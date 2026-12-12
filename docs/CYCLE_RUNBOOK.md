@@ -34262,3 +34262,192 @@ cycle 分支时用，`prerelease` 永远走快进）。
 `tests/test_check_evidence_specialist_roster.py`，一次调用），结果追加在 `dsh_output/161031/doc_tests.log` 末段
 （这是第 3 遍：本节定稿后一遍、§L 写完再一遍；`gates/161031/pytest.json` 的 `doc_reading_tests` 记的是 B2 之前那一遍，
 三处只比条数与退出码，不比秒数）。
+## §7.352 cycle 170621（2026-12-12 17:06:21，agent1）
+
+### A. 一句话
+
+`check_evidence.py` 的 A103（`check_release_thresholds`）是**唯一**把 `docs/RELEASE_STANDARD.md` §4.4 的发布阈值与
+`scripts/run_gate.py` 实际执行的门禁代码对照起来的那条规则，可它三处发射点全部走 `WARN`；而 `main()` 只按 level 折退出码
+（`hard = [f for f in rep if f["level"] == "ERROR"]`，`:31094`；`return 1 if bad else 0`，`:31101`）。于是「标准里写了、
+门禁里不执行」这件事今天只会进警告栏，`RESULT: PASS`、退出码 0，CI 照样绿。
+本轮把三处字面量从 `WARN` 改成 `ERROR`（`:10248`/`:10257`/`:10266`），并补一条把「level 真的折进退出码」钉住的用例。
+改动 2 个文件、+26/−3，两个文件**都在计时 tuple 之外**（`scripts/`、`tests/`），所以这是**发布安全变量**而不是性能变量：
+本轮不起门禁、`perf_index` 记占位 1.0。判别力是**三路实测**出来的（D6），不是靠推理：同一份真实 gates 档案、只把 A103_DOC 指向漂移副本，
+基线源码（`WARN`）退出码 **0**、`RESULT: PASS`；本轮源码（`ERROR`）退出码 **1**、`RESULT: FAIL (1 new error(s))`；
+而文档不动时两种源码都退出 0。
+
+### B. 提案阶段（8 条只读车道，全部早于 B1；7 条早于裁决，lane8 重写一次）
+
+| 车道 | 角色 | 提案 id | 结论 |
+| --- | --- | --- | --- |
+| lane1 | 调度/批处理 | `170621-lane1-prefill-guard-headroom-inert` | DEFER（worker 自评也是 DEFER；headroom 子句在 26 块池里恒为 False 属实，但那是 161031 **有意**的取舍，`tests/test_scheduler.py:426` 已把它钉住） |
+| lane2 | Attention/KV | `170621-lane2-attn-blocktable-copy-writethrough` | DEFER（写穿复现无误、修法值等价，但 `mini_vllm/layers/` 在计时 tuple 内 ⇒ `gate_required`，而 perf 中性的安全拷贝到不了 1.03） |
+| lane3 | Linear/量化禁区 | `170621-lane3-linear-anchor-repoint` | DEFER（7 处 / 6 个文件，真门 `linear.py:99`；纯散文 + 一条 assert 文案，doc-only 槽位） |
+| lane4 | 内存分配 | `170621-lane4-kvcache-zero-alias-comment` | DEFER（worker 自评也是 DEFER；`0` 与 `-1` 逐位同义，纯注释且没有 gate-inert 通道） |
+| lane5 | Tokenizer/采样 | `170621-lane5-sampler-tail-hole-mask` | DEFER（洞是活的：真实 `Sampler` 在 T=1.0/top_p=1.0 下 4096 次抽样吐 3 个洞内 id；但修法在 `llm_engine.py` + `layers/sampler.py`，两个都在计时 tuple 内） |
+| lane6 | 基准方法学 | `170621-lane6-bench-gate-digest-paired-with-a73-reader` | DEFER（BUILD 级，但只有一个变量且必须与 A73 加法读取器同一个变量；顶不过本轮 lane8 的判别力证据，登记为下一轮第一顺位） |
+| lane7 | 正确性/测试 | `170621-lane7-kv-mirror-tautology` | DEFER（`20 < 35` 是常量折叠；变异实验证明 `:301` 从不失败 ⇒ 清理而非新增覆盖） |
+| lane8 | 发布工程 | `170621-lane8-a103-warn-to-error` | **APPROVED**（今天 0 findings、判别力实测、在计时 tuple 外可以真落地，且正是 §7.351 K.2 的队列第 2 项） |
+
+最终 **1 APPROVED / 7 DEFER / 0 REJECT / 0 DROP**（worker 自评 5 BUILD / 3 DEFER）。
+裁决文件 `tl/decision.json` 落盘 `17:27:46`，B1 提交 `17:30:18`——`decision_precedes_b1` 是如实的 true。
+
+**关于时钟的一条如实记录（本轮唯一一处不体面的地方）**：7 条提案的 mtime 是 `17:11:16`–`17:12:14`，全部早于裁决；
+lane8 的 `proposal.json` 在 `17:26:58` 已落盘（裁决文件把它记在 `decisions.lane8.proposal_mtime` 里，裁决引用的 id /
+single_variable / files / test_plan 都取自那一版），但**裁决之后**替换 worker `p170621-l8b` 在收尾时又重写了一次该文件
+（mtime `17:28:50`，晚 64 秒）。重写的那一版仍是同一条提案（同 id、同 single_variable、同 files、同 test_plan），
+可 `17:26:58` 的字节副本已被覆盖、无从逐字比对，所以 `proposals_decision.json` 里
+`proposals_written_after_decision` 如实写 `["lane8"]`、`proposals_written_after_b1` 才是 false，
+不写成「8 份全部早于裁决」。起因也记下来：lane8 的第一位 worker 在 `17:15` 之后停摆约 11 分钟没有落盘，
+TL 用 `send_message` 催过一次、又起了一个替换 worker 复用同一份 `lane8/run_real.txt` 与打过补丁的副本把它写完——
+并发的两个 worker 对同一个路径各写一次，才有这 64 秒的错位。
+
+### C. TL 裁决（`tl/decision.json`，`17:27:46` 落盘，内容定于 B1 之前）
+
+批准 `lane8`，三条硬理由（逐字见 `decisions.lane8.reason`）：
+
+1. **它今天就零 findings**：真树上 `release-thresholds: 5 threshold(s) stated, 5 compared with the gate code, 0 drift`，
+   整轮 `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 493`、`RESULT: PASS`（`real_tree_check.log:79/:302/:797`）。
+   所以升级 level **不会烧到任何历史行**：账本 1181 行里一条 A103 都没有，grandfather 表 `known` 也是空的（有意为空）。
+2. **判别力是实测的，不是推的**：同一份真实档案、只把 A103_DOC 指向漂移副本（`T_b8` 0.98 → 0.97），
+   基线源码（`WARN`）`exit 0 / ERRORS: 0 / RESULT: PASS`，本轮源码（`ERROR`）`exit 1 / ERRORS: 1 / RESULT: FAIL`，
+   而文档不动时两种源码都 `exit 0 / PASS`（D6 的三路表）。
+3. **它落在计时 tuple 之外**：`scripts/` 与 `tests/` 都不在 `timed_path_files` 里，所以按协议不跑门禁、
+   `timed_path_untouched: true`、`perf_index 1.0` 占位；这是一个**能在本轮真正落地**的发布安全变量，
+   而不是又一条「注定 rejected 却把缺陷留在原地」的记录。
+
+**为什么跳过队列第 1 位（lane2）**：`mini_vllm/layers/attention.py:343` 的 `.to(torch.long, copy=True)` 在计时 tuple 内 ⇒
+`gate_required`，但一个纯安全拷贝按构造到不了 `perf_index ≥ 1.03`（`scripts/run_gate.py:117`；worker 实测交错中位比 0.996、
+`max_abs_diff 0.0`），而这类「perf 中性但必须落地」的通道 `docs/PROPOSAL_NON_PERF_LANDING.md` 仍是 DRAFT。
+批准它只会换来一条注定 rejected 的行、缺陷仍然敞着，所以不占本轮唯一名额（这条判断本身写进 J 段与 K 段）。
+
+### D. 施工与验证
+
+**D1. 改动**（B1 `96b130ec3bd5bdd9cabfeab6cc16d4c187fadf0d`，`17:30:18`，`2 files changed, 26 insertions(+), 3 deletions(-)`，
+numstat 恰为 `3 3 scripts/check_evidence.py` + `23 0 tests/test_check_evidence_release_thresholds.py`）：
+
+- `scripts/check_evidence.py`：`check_release_thresholds()` 里三处 `add(rep, 'docs', 'WARN', 'A103-release-threshold-drift', ...)`
+  → `'ERROR'`，分别在「标准写了、门禁里没有」分支（`:10248`）、方向不一致分支（`:10257`）、量级不一致分支（`:10266`）。
+  消息文案、计数（`[5, 5, n]`）、阈值键、正则、baseline 语义、其余所有 arm **一字节不动**。
+- `tests/test_check_evidence_release_thresholds.py`：新增 `test_a_drift_is_hard_so_the_run_fails(tmp_path)`（+23 行，文件 87 → 110 行、
+  7 → 8 条用例）。它复用文件里既有的 `_repo()`/`_scan()`/`TABLE`/`CODE`，用
+  `TABLE.replace("| \`T_b8\` 比值 | ≥ 0.98 |", "| \`T_b8\` 比值 | ≥ 0.97 |")` 造漂移，断言
+  `counts == [5, 5, 1]`、`[f["check"]] == ["A103-release-threshold-drift"]`、`[f["level"]] == ["ERROR"]`，
+  docstring 里写清「level ≡ 退出码」的理由与标记 `a103-level-folds-into-exit-code-170621`。
+
+**D2. RED**：在**未打补丁**的源上跑已提交的新用例（把 `git show 5f7bb1ba:scripts/check_evidence.py` 写回、保留新测试）：
+`red.log` = `1 failed, 7 passed in 0.15s`、`RED_EXIT=1`，失败文本正是 `assert ['WARN'] == ['ERROR']`。
+第一次捕获时 `RED_EXIT` 被管道吃掉了（`pytest | tail` 拿到的是 `tail` 的退出码，误记 0），
+改成就地重定向后才是这条真值——方法学失误记在这里，`red.log` 本身保留原样。
+
+**D3. GREEN**：B1 树上 `tests/test_check_evidence_release_thresholds.py` `8 passed in 0.13s`（`green_a103.log`，`GREEN_EXIT=0`）；
+A103 方向性回归 `tests/test_check_evidence_a103_direction.py` + 该文件一起跑 `12 passed in 0.20s`（`green_regression.log`，`REG_EXIT=0`）；
+真树上跑 `python scripts/check_evidence.py` 仍是 `0 drift` / `ERRORS: 0` / `RESULT: PASS`（`real_tree_check.log`，`REAL_EXIT=0`）——
+升级 level 之后**真树的判决没有变**，这是本轮最需要证明的一条。
+
+**D4. 全量 pytest**：在**干净的已提交 B1 树**上 `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q`
+（不带 `--timeout`、不接管道、重定向到日志、末尾追加 `FULL_SUITE_EXIT=$?`）：``4762 passed, 1 xfailed, 1 warning in 1133.94s (0:18:53)``（`full_suite.log`）。
+跑之前 `git status --porcelain` 为空；§7.352 与 `gates/170621/` 都是全量跑完之后才落盘的。
+
+**D5. 读文档的用例**：本轮改了 `docs/CYCLE_RUNBOOK.md`，所以 6 个读本文件的用例必须在**所有文档改动之后**重跑
+（`tests/test_check_evidence_doc_cli_flags.py`、`..._docs_commands.py`、`..._document_references.py`、
+`..._runbook_commands.py`、`..._runbook_gate_values.py`、`tests/test_check_evidence_specialist_roster.py`，一次调用，基线 `51 passed`）。
+本轮跑两遍：本节定稿之后一遍、§L 写完再一遍，条数与退出码追加在 `dsh_output/170621/doc_tests.log`（第一遍 `51 passed in 2.81s`，`DOC_EXIT=0`，`doc_tests.log`）。
+
+**D6. 判别力：同一份真实档案下的三路实测**（`a103_e2e.py`，日志 `a103_e2e_{A,B,C}_*.log`，汇总 `a103_e2e.json`）：
+
+| 路 | 源码 | `docs/RELEASE_STANDARD.md` | `release-thresholds` 行 | 汇总 | 退出码 |
+| --- | --- | --- | --- | --- | --- |
+| A | 本轮（`ERROR`） | 原样 | `5 stated, 5 compared, 0 drift` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 493` / `RESULT: PASS` | **0** |
+| B | 基线 `5f7bb1ba`（`WARN`） | 指向漂移副本（`T_b8` 0.98 → 0.97） | `5 stated, 5 compared, 1 drift` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 494` / `RESULT: PASS` | **0** ← 这就是洞 |
+| C | 本轮（`ERROR`） | 同上漂移副本 | `5 stated, 5 compared, 1 drift` | `ERRORS: 1 (0 baselined, 1 new); WARNINGS: 493` / `RESULT: FAIL (1 new error(s))` | **1** |
+
+三路唯一变的是「三个 level 字面量」与「A103_DOC 指向哪份文档」，跑的是**同一份真实 gates 档案**（1181 行账本、
+全部历史 `comparison.json`），不是合成小树。B 路与 C 路的 `WARNINGS` 差 1 正是那条 A103 从警告栏搬到错误栏。
+**一处方法学失误也记下来**：第一次做 B 路时把基线源码拷到仓库外（`dsh_output/170621/check_evidence_warn_copy.py`）再 import，
+结果 `ROOT` 由 `__file__` 推出、变成了仓库外目录，A6 把 4417 条历史 changed-file 全判成缺失（`ERRORS: 4417`）——
+那次日志现在被 C/A 两路覆盖，但结论写在 `a103_e2e.py` 的注释里：变体必须**用仓库内路径编译**（`compile(..., filename=<真路径>)`），
+否则测的不是 A103。
+
+### E. 台账
+
+`benchmarks/results/gates/170621/` 里生成 5 个产物（`no_gate.json`、`pytest.json`、`timed_path_proof.json`、
+`proposals.json`、`proposals_decision.json`）→ `scripts/record_ledger.py` → 发布前 `check_evidence --since 170621`
+（预期 FAIL，投影漂移）→ B2 → M1 `git merge --no-ff` 进 `prerelease` → M2 `prelease_publish.py --run-id 170621` →
+M3 §L → push 两个 ref → 发布后三条检查。账本行是「非 perf 变量」口径：`decision=rejected`、`kind=no_gate`、
+`perf_index=1.0`（**占位值，不是量测值**）、`timed_path_untouched=true`、`b8_tok_s 78.76`（照抄 v011 的 `78.7643590802359`）、
+`accuracy.passed=null`（`acc -/12` 是如实写法）、`rounds 0`。
+
+### F. 变量与「为什么没有门禁」
+
+变量是**一条发布规则的严重级别**：`doc` 与门禁代码不一致时，这条 finding 算硬错误还是警告。
+它不改变任何一步 forward、不产生也不消费任何 logits、不进 `benchmarks/bench_gate.py` 的任何路径。
+门禁量的是 B8 吞吐与贪心逐 token 一致性，计时 tuple 恰好是 `benchmarks/bench_gate.py`、
+`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`；
+本轮的 numstat 两个路径（`scripts/check_evidence.py`、`tests/test_check_evidence_release_thresholds.py`）
+与 tuple 的交集**为空**，authored ∪ regenerated 的 19 个路径与 tuple 的交集也是空（`timed_path_proof.json`）。
+`benchmarks/bench_gate.py` 的 sha256 仍是 `662ccd3e0be6eb8cf3df9ec81dd51c534f110f6720eb23604953f4dabc716523`。
+所以按 `RELEASE_STANDARD.md` 的二分，本轮**没有构建性能变量**，不起门禁；跑门禁只会把「未改动计时路径」再证一遍。
+
+### G. 与 base 的 diff
+
+- base：`5f7bb1ba9b8b9cd93865b78a2865b28ded1271e7`（上一轮 §L 文档提交，`ahead_of_main 2241`）。
+- B1：`96b130ec`（2 files, +26/−3）。
+- B2：文档 + 台账行（§7.352 A–K + `benchmarks/results/gates/170621/` 5 个 JSON + 账本 1 行）。
+
+### H. 发布链
+
+```bash
+python scripts/record_ledger.py ...                            # 写入本轮账本行（只追加，拒改历史行）
+python scripts/check_evidence.py --since 170621                # 预期 FAIL：投影漂移（行已存在、投影未重盖）
+git commit ...                                                 # B2
+git merge --no-ff bench-dev-improved-170621-agent1             # M1 → prerelease
+python scripts/prelease_publish.py --run-id 170621             # M2 → 只在这里重盖三组投影
+python scripts/check_evidence.py --since 170621                # 预期 PASS / ERRORS: 0
+python scripts/check_release_state.py
+```
+
+`main` 全程不动，也不推 `main`。
+
+### I. 与 `main` 的距离
+
+`main` 仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）。本轮 base `5f7bb1ba` 的
+`ahead_of_main` 是 **2241**；B1 之后 **2242**；B2 **2243**；M1 **2244**；M2 时 **2245**，M3 再 +1 →
+下一轮的 base 是 **2246**（§L 记实测值）。
+
+### J. 本轮修正/证伪的队列条目
+
+- **完成了**：队列项 2「lane8 A103 `WARN`→`ERROR`」——§7.351 K.2 的配方本轮落地，且**带着一条新证据**（D6 的三路表），
+  这条证据是上一轮没有的：上一轮只能说「升级后注入漂移会 exit 1」，本轮把**基线源码在同一个漂移上 exit 0** 也测了，
+  并且证明「文档不动时升级后仍 exit 0」。从队列移出。
+- **量化（lane2）**：写穿确认（`.to(torch.long)` 同 dtype 返回自身 → `clamp_` 改到调用方的 `-1` 填充位；
+  int32 因为 `.to` 真拷贝而免疫），修法值等价（`max_abs_diff 0.0`）、对 int32 免费（交错中位比 **0.996**）。
+  队列第 1 位**仍然留在队列里**，且「必须 gate 才能落地」这一条被本轮实测确认（perf 中性，到不了 1.03）。
+- **量化（lane5，证据升级）**：洞不是理论——真实 `Sampler` 在 T=1.0/top_p=1.0 下 **4096 次抽样吐 3 个洞内 id**
+  （例 `151716`，`decode` 返回空串），greedy 下 0/1 行中招，洞内概率质量 **5.0277e-04**；见证是直接的（抬高第 151669 列就原样返回）。
+  另：logits 交接点在 `model_runner.py:758-759`，`token_id_upper_bound` 已在 `config.py:163`。
+- **更正（lane2 之外的普查）**：账本 1181 行里 `gate_script_sha256` 有 60 行、**全部嵌在 `provenance` 下**（顶层 0 行），
+  `bench_gate_sha256` **0 行**——这否掉了队列里「1180 行 / 顶层」的旧写法（见 K.3）。
+- **更正（lane3）**：`linear.py:NN` 陈旧锚点是 **7 处 / 6 个文件**（上一轮记 6 处 / 4 个文件），真门在 `linear.py:99`；
+  另外 `710c06d1` 是 **52+/26−** 而非「只插不删」。
+- **更正（lane4）**：`num_kvcache_blocks=0` 与 `-1` 在 bare runner 上都是 **64 块**、真实 `LLM` 上都是 **128 块**
+  （旧记录写 1024/32，错）；按 `max_model_len` 精确算应是 64/**32**（旧记录写 64/16，也错）。
+  `config.py:86` 对、`:94-95` 错，真值 `ceil(max_model_len/block)*max_num_seqs`。
+- **证伪（lane7）**：`tests/test_kv_mirror_budget.py:301` 的 `20 < 35` 是常量折叠（`LOAD_CONST 20 ... LOAD_CONST 35`），
+  变异 `160→88` 时该文件 `6 passed → 5 failed` 但 `:301` **从不失败**（`:287` 先中止）⇒ 改成 `20 * MIB < ROW_BYTES` 才有判别力。
+
+### K. 带进下一轮的队列
+
+1. lane2 `mini_vllm/layers/attention.py:343` → `.to(torch.long, copy=True)`（一行，**在计时 tuple 内，必须 gate**：
+   `run_gate.py --rounds 4 --accuracy`，`perf_index≥1.03` 才算过）。**下一轮第一顺位**，但先要 `PROPOSAL_NON_PERF_LANDING.md` 定稿，
+   否则它会第二次撞上同一堵墙。
+2. lane6 `scripts/run_gate.py` 增记 `bench_gate_sha256` + A73 改成「字段→路径」加法表（**必须同一个变量**；
+   `benchmarks/bench_gate.py` 一字节不动）。工作量约 1 行 + 30–40 行 A73 helper；**下一轮第一顺位（在代码类里）**。
+3. lane5 采样器词表洞（`config.py` 新字段 + `llm_engine.py` + `layers/sampler.py` 的 `-inf` 尾巴掩码；
+   `llm_engine.py` 与 `layers/` 都在计时 tuple 内 ⇒ 也要 gate；先把「洞内 id 能被采到」的见证测试写出来）。
+4. lane1 守卫 headroom 子句对 chunked head 的处理（要么承认取舍、要么改「谁的块预留先让」，需完整形状扫描）。
+5. lane3 七处 `linear.py:NN` 陈旧锚点（6 个文件，真门 `:99`；纯散文 + 一条 assert 文案）。
+6. lane4 `config.py:86` 与 `:94-95` 自相矛盾的 `num_kvcache_blocks` 注释（真值 `ceil(max_model_len/block)*max_num_seqs`；
+   本轮实测 64/128，旧记录的 1024/32 与 64/16 都不对）。
+7. lane7 `tests/test_kv_mirror_budget.py:301` 的恒定中项（改成 `20 * MIB < ROW_BYTES` 才有判别力；只动 `tests/`）。
+8. `check_evidence.py` A64（`:6476-6477`）静默跳过——同类失明的第二处，排在 A103 之后。
