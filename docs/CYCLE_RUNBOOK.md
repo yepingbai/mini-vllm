@@ -32662,3 +32662,188 @@ M3 这一个文档提交再 +1，所以**下一轮的 base 是 2206**（下一�
 文档测试：本节追加后重跑 6 个读本文件的用例，`51 passed`、`DOC_EXIT=0`（第 4 次，全部追加在
 `dsh_output/103610/doc_tests.log` 同一份日志里；`gates/103610/pytest.json:doc_reading_tests` 记的是第 3 次的
 秒数，两者只比条数与退出码，不比秒数）。
+
+## §7.345 cycle 111545（2026-12-12 11:15:45，agent1）
+
+### A. 一句话
+
+`--refresh-dashboards` 是仓库里**最后一处**对已冻结产物做原地重写的地方：它用裸 `Path.write_text`
+重写 `versions/vNNN/dashboard.html`，而 `write_text` 以 `"w"` 打开——**先截断再写**。于是 ENOSPC /
+SIGKILL / 掉电只要落在 `open` 与最后一次 flush 之间，就把一个宣称「内容不可回改」的冻结看板留成新页面
+的一段前缀，而 `git add -A` 会把这段前缀提交进证据库，事后没有任何路径会修它。本轮把它改成同目录临时
+文件 + fsync + `os.replace`。
+
+### B. 提案阶段（8 条只读车道，全部在裁决之前落盘）
+
+| 车道 | 角色 | 提案 id | 结论 |
+| --- | --- | --- | --- |
+| lane1 | 调度/批处理 | `111545-lane1-scheduler-abort-midstep` | DEFER（abort 落在步中才崩，今天不可达） |
+| lane2 | Attention/KV | `111545-lane2-kv-blocktable-read-write-parity-audit` | DEFER（160 配置 fuzz 全 0） |
+| lane3 | Linear/量化禁区 | `111545-lane3-packed-loader-extent-defer` | DEFER（真缺陷但 CPU 上不可达） |
+| lane4 | 内存分配 | `111545-lane4-kvcache-explicit-pool-upper-bound` | DEFER（需要荒谬输入） |
+| lane5 | Tokenizer/采样 | `111545-lane5-sampler-vocab-hole-mask` | DEFER（最严重，但动两个计时文件） |
+| lane6 | 基准方法学 | `111545-lane6-a103-direction-glyph` | DEFER（检查器覆盖面） |
+| lane7 | 正确性/测试 | `111545-lane7-live-dashboard-prefill-direction-tautology` | DEFER（测试自身） |
+| lane8 | 发布工程 | `111545-lane8-atomic-frozen-dashboard-write` | **APPROVED** |
+
+提案文件的 mtime 是 `11:21:17`–`11:36:43`，裁决文件 `tl/decision.json` 是 `11:37:17`，B1 是 `11:39:34`：
+**提案 → 裁决 → 施工**的顺序是对的。8 份都不是空提案（每份都带真实测量或真实读取的运行结果）。
+
+### C. TL 裁决（`tl/decision.json`，11:37:17 落盘，早于 B1）
+
+批准 `111545-lane8-atomic-frozen-dashboard-write`，理由归纳成三条：
+
+1. **破坏的是证据，而不是日志**：`dashboard.html` 在 `versions/vNNN/` 里，和 `manifest.json`、
+   `ledger.jsonl`、`README.md` 同属一个冻结 bundle，67 个文件都在 git 里。截断后 `git add -A` 直接提交，
+   而 `check_evidence` A98 是唯一比对看板与 manifest 的读侧，它只给 `WARN`，`main()` 只在 `ERROR` 上
+   非零退出——所以 64 字节的看板照样打印 `RESULT: PASS`。
+2. **没有重建路径**：`prelease_publish.py:1336` 跑 `--latest` 时**不带** `--refresh-dashboards`，而该
+   flag 在脚本与 CI 里都没有调用者（grep 只有 `version_snapshot.py` 自身与 `check_evidence.py` 的说明）。
+   `index.json`（`:670`）能自愈，看板不能。
+3. **改动收敛且成功路径可证逐位不变**：一个 helper + 一处调用，形状照抄
+   `prelease_publish.py:545` / `record_ledger.py:41` / `build_bundle` 自己的 staging+rename；不新建
+   `scripts/atomic_io.py`、不碰 `:670`、不扩大 `:694` 的 stale-temp 清扫。
+
+8 条里有 5 条自荐 `build`（lane4、lane5、lane6、lane7、lane8），TL 只施工 1 条：lane5 是更严重的真缺陷
+（洞 id 可被抽出），但它的修复同时改 `mini_vllm/layers/sampler.py` 与 `mini_vllm/engine/llm_engine.py`
+——**两个文件都在门禁计时的集合里**，而本轮没有可跑的性能变量，拿不到 `perf_index` 余量去换每步
+0.0175–0.0987 ms 的掩码成本；lane4 需要「显式传一个荒谬块数」的输入才触发；lane6/lane7 是工具与测试
+自身。五条的补丁与 RED 都已由车道写好，留在队列里可直接唤醒。
+
+7 条 DEFER 各带理由（`proposals_decision.json` 的 `verdicts[]`）：lane1 的 400 配置 fuzz 0 违规、崩溃需要
+步中 abort；lane2 的 160 配置 fuzz 与 157 次抢占全 0；lane3 的打包加载器缺口在 CPU 上不可达
+（`model_runner.py:81-83` 在 tp>1 时先抛）；lane4 需要荒谬输入；lane5 动计时文件；lane6 是检查器；
+lane7 是测试。
+
+### D. 施工与验证
+
+**D1. 改动**（B1 `365f94b63b15662bb73df1fd2c6df592bef04372`，`11:39:34`，`47 insertions(+), 1 deletion(-)`
+加新测试文件 `232` 行）：`scripts/version_snapshot.py` 新增 `import tempfile` 与模块级
+`_write_text_atomic()`（保留目标文件既有 mode，同目录临时文件写完 flush + `os.fsync`，
+`os.chmod` 后 `os.replace`，任何异常都先 unlink 临时文件再抛出），`:775` 那一处调用从裸 `write_text`
+改为该 helper。测试 `tests/test_version_snapshot_atomic_refresh.py` 三条用例。
+
+**D2. RED → GREEN（同一棵树，先红后绿）**：从 `63cde040` 导出干净树到 `/tmp/red111545`，只拷入新测试 →
+`red_lane8.log` = `2 failed, 1 passed in 0.94s`，末行 `RED_EXIT=1`；两条失败是
+`a torn refresh (in-place write) left the immutable board as 64 bytes of a 31043-byte frozen page` 与
+`the refresh rewrote a frozen board in place ... got dashboard.html`（第三条「成功路径逐位不变」在修复前
+也通过——它是防过度修复的护栏，不是红项）。修后 `green_lane8.log` → `3 passed in 0.17s`，`GREEN_EXIT=0`。
+
+**D3. 相邻回归（一次调用）**：`tests/test_version_snapshot_*.py`（14 个文件，含新文件）→
+`101 passed in 1.70s`，`ADJ_EXIT=0`（`adjacent_lane8.log`）。
+
+**D4. 真实档案上的成功路径逐位对照（本轮最关键的一条）**：把真实
+`benchmarks/results/versions`（11 个 bundle）拷到 `/tmp`，分别用**修复前**（`/tmp/red111545`）与
+**修复后**（仓库）两份 `version_snapshot` 跑 `refresh_dashboards=True`：
+
+| 形状 | `refreshed` | 被刷新的 bundle | 11 个看板的 sha256（每个 bundle 前 16 位） |
+| --- | --- | --- | --- |
+| 修复前 | 11 | v001–v008 | `1a77641b…`、`2cdaa26c…`、…、`e88dd6a6…` |
+| 修复后 | 11 | v001–v008 | **完全相同**（逐 bundle 相等） |
+
+也就是说：这一步不是「顺手改行为」，11 个看板在两个形状下逐位相同（`refresh_parity_prefix.log` /
+`refresh_parity_fixed.log`，两份日志除了 `WORKDIR` 那一行之外逐行相同）；两次都 `stale_temp_files: []`，
+没有残留临时文件。注意 v001–v008 在**两个形状下都会被刷新**——那是渲染器漂移（该 flag 的本来用途），
+与本轮的原子发布无关。
+
+**D5. 时间路径自证**：`scripts/` 不在门禁计时集合里（集合是 `benchmarks/bench_gate.py`、
+`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、
+`mini_vllm/models/`）。更强的证据是 `timed_path_probe.log`：真实 0.6B 引擎构建（`LOAD ok in 1.8s`）+ 一次 greedy 生成
+（`GENERATE ok in 0.6s -> [9, 2, 9, 2, 9, 2, 9, 2]`）之后，`sys.modules` 里**没有任何** `scripts.*` 模块
+（`scripts in sys.modules: []`，加载前后各打印一次，`PROBE_EXIT=0`），所以再怎么跑解码步都不会执行到
+本轮的代码。
+
+**D6. 文档测试（6 个读 runbook 的文件，一次调用）**：`51 passed in 2.38s`、`DOC_EXIT=0`（本节 A–K 与全量套件数字填完之后跑，
+跑的是 `tests/test_check_evidence_doc_cli_flags.py` + `..._docs_commands.py` +
+`..._document_references.py` + `..._runbook_commands.py` + `..._runbook_gate_values.py` +
+`..._specialist_roster.py` 这 6 个文件，一次调用；把秒数填进这里之后又重跑一遍，两遍都追加在
+`dsh_output/111545/doc_tests.log` 同一份日志里，只比条数与退出码、不比秒数）。
+
+**D7. 全量套件**：干净 B1 树（`365f94b6`，跑前 `git status --porcelain` 为空、`gates/111545/` 不存在）
+→ `4748 passed, 1 xfailed, 1 warning in 1141.81s (0:19:01)`，末行 `FULL_SUITE_EXIT=0`（`pytest_full.log`，不传 `--timeout`、不接 `| tail`）。
+
+### E. 台账
+
+`benchmarks/results/gates/111545/no_gate.json`：`decision rejected`、`passed false`、`perf_index 1.0`、
+`rounds 0`、`metrics/baseline/candidate null`、`accuracy.passed null`（未跑 12 条 golden）、
+`main_touched false`、B8 `78.76`（复述 v011，不是本轮实测）。
+
+**`timed_path_untouched` 本轮是 `true`，而且不是顺手写的**：改的两个文件是
+`scripts/version_snapshot.py` 与 `tests/test_version_snapshot_atomic_refresh.py`，都在计时的文件集合之外，
+`timed_path_intersection` 是空数组；D5 还从运行期证明了没有任何引擎模块会 import 这个脚本。
+（对照 §7.344 改 `mini_vllm/layers/linear.py`，那个文件**在**集合里，所以那一轮写 `false` 并公开交集
+——两种情况不能互相照抄。）
+
+### F. 变量与「为什么没有门禁」
+
+唯一变量：**刷新路径写已冻结看板时，是原地截断写还是同目录临时文件 + `os.replace` 的原子发布**。
+它不改变发布出来的任何字节（D4 在真实 11 个 bundle 上逐位相等），也不在任何一次 forward 里执行
+（D5）。所以本轮没有可测的吞吐变量，`perf_index 1.0` 是**占位**而非实测，`b8_tok_s 78.76` 是从 v011
+复述的基准值。跑一次门禁只会得到 0.97–1.03 的噪声，把它写成「本轮性能」才是撒谎。
+
+### G. 与 base 的 diff
+
+`git diff --numstat 63cde040..365f94b6` = `47 1 scripts/version_snapshot.py`、
+`232 0 tests/test_version_snapshot_atomic_refresh.py`（共 `+279/−1`、2 个文件）。未动 `benchmarks/golden/`、
+`scripts/run_gate.py`、`benchmarks/bench_gate.py`、`benchmarks/results/versions/`（`git diff --name-only`
+这四条都为空），未改任何阈值、线程数或负载。
+
+### H. 发布链
+
+B1（代码 + 测试，`365f94b6`）→ 干净树上全量套件 → 本节 A–K 与 6 个文档测试 → `gen_artifacts.py` 只在
+`dsh_output/111545/gate_staged/` 里生成产物 → 全量跑完后才 `cp -n` 进 `benchmarks/results/gates/111545/`
+→ `make_ledger_row.py` → 发布前 `check_evidence --since 111545`（预期 FAIL，投影漂移）→ B2（本节 + 产物
++ 账本行）→ `git merge --no-ff` 进 `prerelease`（M1）→ `prelease_publish.py --run-id 111545`（M2）→
+§L（M3）→ push 两个 ref → 发布后三条检查。
+
+```bash
+python scripts/check_evidence.py --since 111545
+python scripts/prelease_publish.py --run-id 111545
+python scripts/check_release_state.py
+```
+
+### I. 与 `main` 的距离
+
+`main` 是 `882232ae84d92749c9360b637e74bab96829bd32`（`origin/main` 同），全程未动
+（`main_touched false`）。本轮 base `63cde040` 的 `ahead_of_main` 是 **2206**；M2 时是 **2210**
+（base + B1/B2/M1/M2 各 1），M3 这一个文档提交再 +1 → 下一轮的 base 是 **2211**（§L 记实测值）。
+
+### J. 本轮修正/证伪的队列条目
+
+- **修好了**：队列项「`version_snapshot.py:729` 无条件 `write_text` 截断已冻结看板」（上一轮 §7.344 的
+  K1，lane8 当时判 DEFER 的理由是「RED 需注入崩溃、确定性差」）。本轮证明那个理由是**错的**：把
+  `io.open` 换成「写 N 个字符后抛 `OSError(ENOSPC)`」的代理即可确定性复现，不需要真崩溃、不需要真写满
+  磁盘（`os.write` 是 C 层、拦不住，`io.open` 才是接缝）。从队列移出。
+- **升格**：`num_kvcache_blocks` 的假契约条目本轮细分成两条——(a) `config.py:94-95` 的注释说 `0` 是
+  「按 `max_model_len` 精确分配」，而 `model_runner.py:233/253` 都按 `<= 0` 分支，所以 `0` 与 `-1` 是
+  精确别名（`README.md:17` 已自相矛盾）；(b) 显式块数**没有上界**（lane4 的 10000000 → 承诺 273437.5 GiB
+  vs 可用 41.62 GiB）。
+- **证伪**：`run_gate.py:446` 的 `median <= 1.0 → <= 0.99` 条目**已过时**——今天照做会
+  `1 failed`（`tests/test_gate_finite_guard.py:370` 的 `rounds 0.99/1.0/1.01/1.0` → median 1.0）。
+  队列里点名的 `test_check_evidence_runbook_gate_values.py` 通过但无关（那条走 A107）。从队列删除。
+- **再次确认**：A315 不存在（最高 A314）；A103 只绑数字不绑方向的判断成立，并补上了可红的证据
+  （把 `RELEASE_STANDARD.md:258/259` 的 `≥/≤` 对调，整套仍然 `RESULT: PASS`、`ERRORS: 0`、exit 0，
+  A64 的两条正则硬编码字形所以静默跳过）。
+- **降级**：lane3 的打包加载器缺 extent 校验是真的（tp=2、源行数=2 时两个 rank 都静默算错），但 CPU 上
+  `tp_size` 恒为 1 且 `load_model` 拒绝所有错配（30 例敌意 checkpoint fuzz，0 次静默加载）——留作防御性
+  纵深，不再是「正确性轮首选」。
+
+### K. 带进下一轮的队列
+
+1. lane5 采样器不掩 151669–151935 的 267 个词表空洞（四条独立路径证实：贪心、T=5 种子采样 600 行命中 4 个、
+   `repetition_penalty=1e-40` 的退化行命中 3 个、全 `-inf` 的均匀兜底命中 3 个；真实权重下洞质量占比最高
+   0.252%，最好的洞列在全宽里排 90,466）。**队列首位**，需配门禁的非性能轮（改两个计时文件）。
+2. lane6 A103 只绑数字不绑方向（`check_evidence.py:10158` 捕获 `[≥≤]` 却只取数字、`:10173` 解包
+   `(label, number)`、`:10247-10254` 只比 `abs(diff) <= 1e-9`）；补丁与两个 RED 用例已写好。
+3. lane4 显式 `num_kvcache_blocks` 无上界（`config.py:93-107` 只校验下界 + `model_runner.py:233/271`）——
+   一行上界校验 + 一个新测试，补丁与 RED 已写好。
+4. lane7 `tests/test_live_dashboard.py:191` 的空转断言（`... or True`，AST 扫 461 个测试文件只有这一处）——
+   两行重写已量出充分且必要（只删 `or True` 会漏掉 M1）。
+5. lane3 `MergedColumnParallelLinear` / `QKVParallelLinear` 的 `weight_loader` 缺 extent 校验
+   （今天不可达：CPU `tp_size` 恒为 1）——防御性纵深，四行补丁已写好。
+6. lane1 `Scheduler.abort()` 不清 `num_scheduled_tokens`（步中 abort 会让 `postprocess → hash_blocks`
+   在 `block_manager.py:217` 抛 `IndexError`；今天 8 个 abort 站点全在步间）——只有 `abort_request`
+   变成公开的步中 API 时才需要。
+7. lane2 `_gather_cached` 对洞表静默压紧 / `plan_kv_mirror` 提前提交 `_mirror_filled`——均证为不可达或可
+   自愈，与任何 `model_runner.py` 轮次合并。
+8. 更早队列遗留：`config.py:94-95` 的 `0 = 按 max_model_len 精确分配` 注释假契约（2 行勘误）。

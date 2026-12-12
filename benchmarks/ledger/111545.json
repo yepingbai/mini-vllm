@@ -1,0 +1,49 @@
+{
+ "schema_version": 1,
+ "run_id": "111545",
+ "created_at": "2026-12-12T12:02:25+0800",
+ "branch": "bench-dev-improved-111545-agent1",
+ "proposal_id": "111545-lane8-atomic-frozen-dashboard-write",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:111545-lane8-atomic-frozen-dashboard-write",
+ "tl_signoff": "SIGNED:111545",
+ "decision": "rejected",
+ "reason": "release-safety record: no perf lane is open（16 条性能车道全部关闭）；本轮唯一变量是刷新路径写一个已冻结 bundle 的 versions/vNNN/dashboard.html 时，是原地截断写还是同目录临时文件 + os.replace 的原子发布——修前 Path.write_text 以 'w' 打开、先截断再写，RED 实测把 31043 字节的冻结看板留成 64 字节前缀，而 git add -A 会提交这段前缀、没有任何路径会重建它（prelease_publish 跑 --latest 时不带 --refresh-dashboards；check_evidence A98 只给 WARN）；一个模块级 helper（同目录 .tmp + fsync + chmod + os.replace，异常先 unlink 再抛出）与一处调用修好它，成功路径逐位不变（真实 11 个 bundle 在修复前后两个形状下刷新出完全相同的 11 个看板 sha256）；改的两个文件都在计时 tuple 之外，且运行期实测 scripts.* 从未进入 sys.modules，不构建任何可跑门禁的性能变量",
+ "notes": "8/8 车道落盘（lane1 11:27:49 / lane2 11:36:43 / lane3 11:27:32 / lane4 11:23:33 / lane5 11:26:49 / lane6 11:30:34 / lane7 11:23:12 / lane8 11:21:17），裁决文件写在 2026-12-12T11:37:17，B1 提交在 11:39:34——**提案 → 裁决 → 施工，顺序正确**：三个时钟都能从文件本身复核，台账按事实写 `proposals_written_after_b1: false` / `decision_precedes_b1: true`；全量套件 4748 passed, 1 xfailed, 1 warning in 1141.81s (0:19:01)（B1 365f94b6，跑时不传 --timeout、env -u MINI_VLLM_PREFILL_THREADS；读文档的 6 个文件在 §7.345 追加并填完占位后重跑：51 passed in 0.51s（DOC_EXIT=0，doc_tests.log，2 次调用））。本轮唯一变量：**`--refresh-dashboards` 重写一个已冻结 bundle 的 `versions/vNNN/dashboard.html` 时，是原地截断写还是同目录临时文件 + `os.replace` 的原子发布**。修前 `scripts/version_snapshot.py:729` 是 `(versions_dir / manifest['_dir'] / 'dashboard.html').write_text(html)`——`Path.write_text` 以 `\"w\"` 打开，**先截断再写**，于是 `open` 与最后一次 flush 之间的任何中断（ENOSPC / SIGKILL / OOM / 掉电）都把看板留成新页面的一段前缀。这不是日志，是**证据**：`benchmarks/results/versions` 下 67 个文件都在 git 里，每个 bundle 的 README 自己写「内容不可回改」，`git add -A` 会把这段前缀提交；而没有任何路径会重建它——`prelease_publish.py:1336` 跑 `--latest` 时**不带** `--refresh-dashboards`（该 flag 除自身 CLI 与测试外没有调用者），唯一比对看板与 manifest 的读侧 `check_evidence` A98 只给 WARN，`main()` 只在 ERROR 上非零退出，所以 64 字节的看板照样打印 `RESULT: PASS`。修法：模块级 helper `_write_text_atomic(path, text)`（`:85`，43 行）把整页写进**同目录**的 `.dashboard.html.*.tmp`（同一文件系统，重命名是一步），`flush` + `os.fsync` 之后保留目标既有 mode（`0o777` 掩码，缺省 `0o644`）再 `os.replace` 到最终名；任何异常都先 `os.unlink` 临时文件再 `raise`，绝不吞掉；`:775` 那一处调用改为该 helper。改动 279 增 / 1 删，1 个源文件 + 一个新测试文件（3 条用例全绿，无模型、2 秒以内）。RED→GREEN 都是真实链路：RED（未修的代码 + 想让它通过的测试）`2 failed, 1 passed in 0.94s`、`RED_EXIT=1`，一条把**冻结看板截成 64 字节**（原文：`a torn refresh (in-place write) left the immutable board as 64 bytes of a 31043-byte frozen page`），一条证明发布**没有经过临时名**（`the refresh rewrote a frozen board in place`）；故障注入点是 `io.open` 而不是 `os.write`（3.11 的文件对象在 C 层，`os.write` 拦不住）。GREEN `3 passed in 0.17s`、`GREEN_EXIT=0`（第三条「成功路径逐位不变」在修复前也通过——它是防过度修复的护栏，不是红项）。相邻回归 101 passed in 1.7s（`tests/test_version_snapshot_*.py`，14 个文件含新文件，`ADJ_EXIT=0`）。批准恰好 1 条（lane8），7 条 DEFER / 0 条 REJECT / 0 条 DROP。7 条 DEFER 的理由都不是「不重要」，其中 4 条是车道自荐 build 而 TL 判缓：lane5 采样器不掩 151669–151935 的 267 个词表空洞是**本轮最严重的真缺陷**（洞 id 可被抽出），但修复同时改 `mini_vllm/layers/sampler.py` 与 `mini_vllm/engine/llm_engine.py`——两个文件都在门禁计时的集合里，而本轮没有可跑的性能变量去付每步 0.0175–0.0987 ms 的掩码成本；lane4 显式 `num_kvcache_blocks` 无上界（10000000 块 → 承诺 273437.5 GiB vs 可用 41.62 GiB），但需要「显式传荒谬块数」的输入才触发；lane6 A103 只绑数字不绑方向（`check_evidence.py:10158` 捕获 `[≥≤]` 却只取数字）与 lane7 `tests/test_live_dashboard.py:191` 的 `... or True` 空转断言，都是工具与测试自身的覆盖面。另外三条：lane1 `Scheduler.abort()` 不清 `num_scheduled_tokens` （400 配置 fuzz 0 违规，崩溃需要步中 abort，今天 8 个 abort 站点全在步间）；lane2 的 KV block-table 读写奇偶性审计 160 配置 fuzz 与 157 次抢占全 0（自报 `timed_path=true`，无代码改动）；lane3 打包加载器缺 extent 校验在 CPU 上不可达（`tp_size` 恒为 1，`model_runner.py:81-83` 在 tp>1 时先抛）。四条的补丁与 RED 都已由车道写好，留在队列里可下一轮直接唤醒。**时间路径这一轮是「未触碰」，而且是实测的**：`timed_path_probe.py` 用真实 0.6B 引擎构建 + 一次 greedy 生成（`LOAD ok in 1.8s`、`GENERATE ok in 0.6s -> [9, 2, 9, 2, 9, 2, 9, 2]`），生成前后各打印一次 `sys.modules` 里的 `scripts.*`，两次都是空——解码与 prefill 的每一步都不可能执行到本轮的代码；静态上也对得上：`scripts/` 根本不在被计时的 tuple（`benchmarks/bench_gate.py`、`mini_vllm/engine/llm_engine.py`、`mini_vllm/engine/async_engine.py`、`mini_vllm/layers/`、`mini_vllm/models/`）里，而 `version_snapshot` 只被 `prelease_publish` 在发布流程里 import。所以本轮 `timed_path_untouched` 如实写 **true**、`timed_path_intersection` 是空数组，与 §7.344（改 `mini_vllm/layers/linear.py`，那个文件**在**集合里，只能写 false 并公开交集）刻意不同：两种情况不能互相照抄。`scripts/check_evidence.py` 的 A243（`check_no_gate_parity`，`:23079`）只检查 `timed_path_untouched is True` 的行，本行因此**被它覆盖**，它要求的 `perf_index == 1.0` 与空交集都成立。**成功路径逐位不变是这一轮最硬的证据**：把真实 `benchmarks/results/versions`（11 个 bundle）拷到 `/tmp`，用修复前（`/tmp/red111545`）与修复后（仓库）两份 `version_snapshot` 各跑一次 `refresh_dashboards=True`——两次都 `refreshed: 11`、刷新的都是 v001–v008、11 个看板的 sha256 **逐 bundle 相同**（两份日志除 `WORKDIR` 一行外逐行相同，`stale_temp_files: []`）。也就是说这个改动没有改变任何发布出来的字节；v001–v008 在两个形状下都会变是渲染器漂移（该 flag 的本来用途），不是本轮引入的。**仓库里 0 个归档 bundle 被改写**（`git diff --name-only 63cde040..365f94b6 -- benchmarks/results/versions` 为空），上面那 8 块只在 `/tmp` 副本里被刷新过。`benchmarks/bench_gate.py`（sha256 仍是 662ccd3e…）、`benchmarks/golden/`、`scripts/run_gate.py` 本轮零改动；不起门禁的许可来自「本轮没有构建任何性能变量 + 改的是发布脚本、不在任何一步 forward 里」，不是「这段代码不可能变快」。两个残留缺口如实记录，都不在批准的收敛范围内、留作下一轮勘误：临时文件是隐藏的 `.dashboard.html.*.tmp`，而 `:738` 的 stale-temp 清扫只收 `.tmp-v*` 目录，所以 SIGKILL 落在 `NamedTemporaryFile` 与 `os.replace` 之间会留下一个隐藏 `.tmp`（它不会被清扫、`git add -A` 会加进来，但不会让看板变成前缀）；同一函数 `:751-753` 的注释仍写刷新循环「in place」，语义上仍成立、字面已不够精确。perf_index 1.0 是占位、不是实测；本轮没有测量任何时间：临时文件创建、fsync、rename 的成本一条都没测，台账与本行都不含加速/变慢主张。§7.345 追加并填完占位后读文档的 6 个测试文件重跑见 gates/111545/pytest.json:doc_reading_tests。",
+ "kind": "no_gate",
+ "config": null,
+ "provenance": null,
+ "rounds": 0,
+ "model": {
+  "path": null,
+  "sha256": null
+ },
+ "gate_artifact": "benchmarks/results/gates/111545/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": null,
+  "exact": null,
+  "total": null,
+  "token_agreement": null,
+  "mode": null,
+  "git_commit": null,
+  "model_sha256": null,
+  "golden_sha256": null,
+  "invalid_token_ids": null
+ },
+ "failure_reasons": [],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": false,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}
