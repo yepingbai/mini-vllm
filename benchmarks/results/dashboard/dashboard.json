@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-12T13:52:34+0800",
+ "generated_at": "2026-12-12T14:33:57+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "1c404f5f",
-  "head_subject": "merge(cycle-130626): land the lock-clock fix and its §7.347 record"
+  "head_sha": "6e1589b9",
+  "head_subject": "merge(cycle-135744): un-dead the prefill direction guard"
  },
  "summary": {
-  "cycles": 1177,
+  "cycles": 1178,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14135,6 +14135,18 @@
    "n": 1177,
    "run_id": "130626",
    "created_at": "2026-12-12T13:50:26+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1178,
+   "run_id": "135744",
+   "created_at": "2026-12-12T14:32:07+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
