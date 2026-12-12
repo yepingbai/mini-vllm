@@ -35247,3 +35247,18 @@ release 依然由打过补丁的脚本正常执行；全量跑完、`gates/20521
 一处口径更正，下次别踩：`scripts/cycle_guard.py` 的行号在**每一轮**都会漂（本轮 `ensure_branch` 从 `:404` 起、
 `acquire` 从 `:203` 起），所以任何引用它的文档都该引**代码原文**而不是行号——这正是队列第 4 项（lane3）
 要一起解决的那个真问题。
+
+### §7.356.L 发布后记（实测，append-only）
+
+- 账本第 **1186** 行 `benchmarks/ledger/205219.json`：`rejected`、`perf_index 1.0000`、`kind no_gate`，
+  `created_at 2026-12-12T21:31:47+0800`，`gates` 里 `G2_accuracy`/`G3_performance` 是 `false`（没有性能变量，如实）。
+- 发布：`prelease_publish --run-id 205219` → `PUBLISH_EXIT=0`，2.3s，重生成 8 个派生产物 + 账本行 + `gates/205219/` 五个 JSON。
+- 合并：`prerelease` `282eb1b4..50451bb2`，`bench-dev-improved-205219-agent1` 推到 `d55c5c9a`（新分支）。
+- 发布后复核（都在 `prerelease` 上跑）：`check_evidence.py` → `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 499`、`RESULT: PASS`；
+  `prelease_publish --check` → `changed 无（产物已是最新）`；`check_release_state.py` → `versions 11`、`dashboard_accepted 11`、
+  `cumulative 2.8371683108159402`、`ahead_of_main 2265`、`problems []`。
+- `main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`（本地与 `origin/main` 一致）。
+- 两处如实记账的返工：`record_ledger` 第一次把 `reason` 写成 63 字、`notes` 为空，第二次又因 heredoc 语法错误写成了空 `reason`；
+  两次都是未发布未提交的行，当场删掉后用完整叙述重写（1295 字 `reason` + 179 字 `notes`）。
+  账本行的不可变约束保护的是已发布的行，不是还没离开工作树的草稿——这条口径写在这里，下次别把它当成「删过账本行」。
+- 下一轮 base 是 `50451bb2`，`ahead_of_main` 起点 **2265**。
