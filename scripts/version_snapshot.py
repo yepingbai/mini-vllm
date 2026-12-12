@@ -35,6 +35,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -79,6 +80,49 @@ def _num(value) -> float | None:
     except (TypeError, ValueError):
         return None
     return out if out == out else None  # drop NaN
+
+
+def _write_text_atomic(path: Path, text: str) -> None:
+    """Publish ``text`` at ``path``: the old bytes or the new ones, never a prefix.
+
+    ``path.write_text`` opens the file with ``"w"``, which truncates it *before*
+    the first new byte lands.  That is fine for a file this tool renders from
+    scratch, but ``--refresh-dashboards`` rewrites ``versions/vNNN/dashboard.html``
+    -- a frozen bundle's own board, whose sibling README says ``内容不可回改`` and
+    which is tracked by git, so ``git add -A`` would commit a torn page.  An
+    interruption between ``open`` and the final flush (ENOSPC, SIGKILL/OOM, power
+    loss) leaves a 0..N byte prefix of the new page, and nothing repairs it:
+    ``prelease_publish`` runs ``--latest`` without ``--refresh-dashboards``, and
+    the only reader that compares a board with its manifest (``check_evidence``
+    A98) grades the drift a warning, so the archive still prints ``PASS``.
+
+    The bytes are therefore staged in a temporary file in the *same* directory
+    (same filesystem, so the publish is one atomic step), flushed and fsynced,
+    and only then moved onto the final name with ``os.replace`` -- the same shape
+    as ``record_ledger._write_entry``, ``prelease_publish._write_text_atomic`` and
+    the ``versions/vNNN`` bundle publish itself.  Nothing about the success path
+    changes: the bytes written are exactly ``text``, the destination keeps its
+    mode, and a failure still raises rather than leaving a half-written board.
+    """
+    # ``mkstemp`` files are 0600; a frozen board is world-readable today, so keep
+    # the destination's mode (or the 0644 a plain ``write_text`` would produce).
+    mode = path.stat().st_mode & 0o777 if path.exists() else 0o644
+    staged = tempfile.NamedTemporaryFile(
+        "w", encoding="utf-8", dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp", delete=False
+    )
+    try:
+        with staged as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(staged.name, mode)
+        os.replace(staged.name, path)
+    except BaseException:
+        try:
+            os.unlink(staged.name)
+        except OSError:
+            pass
+        raise
 
 
 def _case_rows(cycle: dict) -> list[dict]:
@@ -726,7 +770,9 @@ def snapshot(
             if match is None:
                 continue
             html = _version_dashboard(cycles, match, manifest)
-            (versions_dir / manifest["_dir"] / "dashboard.html").write_text(html)
+            # Never a prefix: the bundle is frozen evidence and nothing rebuilds
+            # the board (see ``_write_text_atomic``).
+            _write_text_atomic(versions_dir / manifest["_dir"] / "dashboard.html", html)
             refreshed += 1
 
     created: list[dict] = []
