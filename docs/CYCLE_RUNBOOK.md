@@ -32488,3 +32488,157 @@ origin」这条观察，第一次读数就已经是 `ok true`。少了一次经�
 **本轮的两条纪律（再次确认）**：(1) `gates/100024/` 在全量套件跑完之后才落树——`tests/test_check_evidence*.py`
 的「真实归档」用例会扫 `benchmarks/results/gates/`，半成品目录会被扫到并让整套变红；(2) 改完本文件之后
 必须重跑那 6 个文档测试，否则「文档测试全绿」就变成对旧版本的断言。
+
+## §7.344 cycle 103610（2026-12-12 10:36:10，agent1）
+
+### A. 一句话
+
+两个 narrow 分片加载器只校验「源张量不能太短」，从不校验「不能太长」：`narrow` 会把越界的起点夹住，
+于是**偏长**的 checkpoint 张量被静默截断成前 `shard_size` 片——加载成功、权重错、模型照样输出看似
+合理的 token。本轮把它变成加载期的具名 `ValueError`。
+
+### B. 提案阶段（8 条只读车道，全部在裁决之前落盘）
+
+| 车道 | 角色 | 提案 id | 结论 |
+| --- | --- | --- | --- |
+| lane1 | 调度/批处理 | `103610-lane1-sched-counter-audit` | DEFER（候选被证伪） |
+| lane2 | Attention/KV | `103610-lane2-block-table-coverage-guard` | DEFER（今天不可达） |
+| lane3 | Linear/量化禁区 | `103610-lane3-linear-shard-extent` | **APPROVED** |
+| lane4 | 内存分配 | `103610-lane4-free-twin-hash-handoff` | DEFER（只影响命中率） |
+| lane5 | Tokenizer/采样 | `103610-lane5-vocab-hole-mask` | DEFER（正确性，非性能） |
+| lane6 | 基准方法学 | `103610-lane6-a103-direction-binding` | DEFER（检查器覆盖面） |
+| lane7 | 正确性/测试 | `103610-lane7-dashboard-tautology-guard` | DEFER（测试自身） |
+| lane8 | 发布工程 | `103610-lane8-vsnap-dashboard-atomic` | DEFER（RED 需注入崩溃） |
+
+提案文件的 mtime 是 `10:38:28`–`10:39:51`，裁决文件 `tl/decision.json` 是 `10:40:31`，B1 是 `10:43:35`：
+**这一轮的顺序是对的（提案 → 裁决 → 施工）**，上一轮（§7.343）「提案落盘晚于 B1」的流程瑕疵没有重演。
+8 份都写了 `honest_empty: false`，没有空提案。
+
+### C. TL 裁决（`tl/decision.json`，10:40:31 落盘，早于 B1）
+
+批准 `103610-lane3-linear-shard-extent`，理由写在裁决文件里，归纳成三条：
+
+1. **失败形态最坏**：这是队列里唯一「不报错但权重是错的」条目。崩溃会留下栈；静默截断只留下一个
+   看起来正常的模型，而且现有测试全绿——`narrow` 之后的形状对得上，`loader.py` 只看已经切好的
+   `(dst, src)` 对。
+2. **单变量、单文件、无门禁**：`mini_vllm/layers/linear.py` 里一个模块级 helper + 两处调用；改动只在
+   加载期，不构建任何可测吞吐变量，因此不占门禁位、不消耗性能车道。
+3. **可独立复现**：三个截断案例（CP 权重 `[8,8]→[4,8]`、CP bias `[8]→[4]`、RP 权重 `[4,16]→[4,8]`）
+   先红后绿，合法加载逐位不变。
+
+8 条里有 3 条自荐 `build`（lane3、lane6、lane8），TL 只施工 1 条：lane6 与 lane8 的方向成立，但它们分别改的是检查器覆盖面与发布工具的崩溃路径，本轮只允许一个变量，所以留在队列里。
+
+7 条 DEFER 各带理由（见 `proposals_decision.json` 的 `verdicts[]`）：lane1 的候选被 400 配置 fuzz 证伪；
+lane2 的守卫正确但 0 短表不可达；lane4 只影响容量/命中率；lane5 是真缺陷但要动 2 个文件；lane6 的
+A315 前提本身不存在；lane7 是测试自身缺陷；lane8 的 RED 需要注入崩溃。
+
+批准条件（裁决文件里 5 条，施工时逐条对照）：只改 `linear.py` + 新测试、不碰 `loader.py`/tp 管线、
+三个截断案例必须先红、合法加载 `torch.equal` 精确、自证不在时间路径上并在台账写清「无量测」。
+
+### D. 施工与验证
+
+**D1. 改动**（B1 `05bb829f0def41bac297302cc5e7d37f7b3ccb20`，`10:43:35`，`2 files changed, 133 insertions(+)`）：
+`mini_vllm/layers/linear.py` `+26`（`_require_full_shard()` 15 行 + `ColumnParallelLinear.weight_loader`
+与 `RowParallelLinear.weight_loader` 各 5 行调用），`tests/test_linear_shard_extent.py` `+107`（6 条用例）。
+
+helper 的判据是 `loaded_weight.size(tp_dim) == param_data.size(tp_dim) * self.tp_size`，也就是「源轴必须
+等于未切分的整轴」。偏短方向本来就抛（`narrow` 越界），所以只补上界——这正是它此前看起来「已覆盖」的原因。
+`RowParallelLinear` 的 1-D bias 是复制的，仍在 guard 之前早返回（用例
+`test_row_parallel_bias_is_replicated_not_sharded` 钉住）。
+
+**D2. RED → GREEN（同一棵树，先红后绿）**：未修树只加新测试 → `red_lane3.log` = `3 failed, 3 passed in 0.20s`，
+三条失败都是 `Failed: DID NOT RAISE ValueError`（CP 权重、CP bias、RP 权重），末行 `RED_EXIT=1`；
+修后 `green_lane3.log` → `32 passed in 2.05s`，`GREEN_EXIT=0`（新文件 + `test_linear_layout.py` +
+`test_loader_shard_integrity.py` + `test_loader_refuses_shape_broadcast.py`）。两个日志的头部都写着真实命令。
+
+**D3. 相邻回归（一次调用）**：`tests/test_models.py` + `test_engine_e2e.py` + `test_linear_layout.py` +
+`test_loader_shard_integrity.py` + `test_loader_refuses_shape_broadcast.py` + `test_loader_unloaded_params.py`
+→ `62 passed in 3.84s`，`ADJ_EXIT=0`（`adjacent.log`）。
+
+**D4. 真实 0.6B 加载 + 时间路径（本轮最重要的两条证据）**：`shard_extent_probe.py` 把
+`linear._require_full_shard` 包一层计数器，再用真实引擎跑一次：
+
+| 阶段 | 结果 |
+| --- | --- |
+| `LLM("/data/home/lucasbai/models/Qwen3-0.6B", ...)` 构建 + `load_model` | `LOAD ok in 1.6s`，**112 次** guard 调用全部接受（真实 checkpoint 的 112 个分片都是合法长度） |
+| 同一引擎 greedy 生成 8 个 token（`max_tokens=8`） | `GENERATE ok in 0.5s` → `[3764, 3, 9, 2, 9, 2, 9, 2]`，**0 次** guard 调用 |
+
+也就是说：guard 在场时真实权重加载照常，而解码一步都不经过它。静态上也对得上——`weight_loader` 只在
+`mini_vllm/utils/loader.py:316` 被调用（`param.weight_loader`），`forward` 里没有它。
+
+**D5. 文档测试（6 个读 runbook 的文件，一次调用）**：`51 passed in 0.73s`、`DOC_EXIT=0`（本节 A–K 与全量套件数字填完之后跑，跑的是`tests/test_check_evidence_doc_cli_flags.py` + `..._docs_commands.py` + `..._document_references.py` + `..._runbook_commands.py` + `..._runbook_gate_values.py` + `..._specialist_roster.py` 这 6 个读本文件的用例，一次调用；把上面的秒数填进 §D6 之后又重跑一遍，两遍都追加在 `dsh_output/103610/doc_tests.log` 里，只比条数与退出码、不比秒数）
+
+**D6. 全量套件**：干净 B1 树（`05bb829f`，跑前 `git status --porcelain` 为空、`gates/103610/` 不存在）
+→ `4745 passed, 1 xfailed, 1 warning in 1142.97s (0:19:02)`，末行 `FULL_SUITE_EXIT=0`（`pytest_full.log`，不传 `--timeout`、不接 `| tail`）。
+
+### E. 台账
+
+`benchmarks/results/gates/103610/no_gate.json`：`decision rejected`、`passed false`、`perf_index 1.0`、
+`rounds 0`、`metrics/baseline/candidate null`、`accuracy.passed null`（未跑 12 条 golden）、
+`main_touched false`、B8 `78.76`（复述 v011，不是本轮实测）。
+
+**`timed_path_untouched` 本轮是 `false`，这是刻意的**：`mini_vllm/layers/linear.py` 属于门禁计时的文件集
+（`mini_vllm/layers/`），文件确实变了，说 `true` 就是让 A243 那句「没有引擎文件动过」变成假话。所以台账
+如实写 `false`，同时在 `timed_path_proof.json` 里写 `timed_path_intersection: ["mini_vllm/layers/linear.py"]`
+并把「文件在集合里、被改的函数不在任何一步里执行」讲清楚（D4 的 112 / 0 就是它的证据）。代文章
+174001（改 `scheduler.py`，那个文件不在计时集合里，所以写 `true`）不能照抄到这里。
+
+### F. 变量与「为什么没有门禁」
+
+唯一变量：**两个 narrow 加载器在 narrow 之前是否校验源轴等于未切分的整轴**。它不改变任何一次 forward
+的算术（合法加载逐位相同，D1/D2 已验），也不在 decode/prefill 的每一步里执行（D4：0 次）。因此本轮没有
+可测的吞吐变量，`perf_index 1.0` 是**占位**而非实测，`b8_tok_s 78.76` 是从 v011 复述的基准值。
+
+拒绝用门禁「顺便量一下」的理由写在 `no_gate.json` 的 `notes` 里：门禁量的是 `decode_b1`/`decode_b8`/
+`prefill_512` 三个 case 的墙钟，而本轮的代码路径在 `LLMEngine` 启动前的 `load_model` 里；跑 4 轮门禁
+只会得到 0.97–1.03 的噪声，把它写成「本轮性能」才是撒谎。
+
+### G. 与 base 的 diff
+
+`git diff --numstat 59185303..05bb829f` = `26 0 mini_vllm/layers/linear.py`、`107 0 tests/test_linear_shard_extent.py`
+（共 `+133/−0`、2 个文件）。未动 `benchmarks/golden/`、`scripts/run_gate.py`、`benchmarks/results/versions/`
+（`git diff --name-only` 三条都为空），未改任何阈值、线程数或负载。
+
+### H. 发布链
+
+B1（代码 + 测试，`05bb829f`）→ 干净树上全量套件 → 本节 A–K 与 6 个文档测试 → `gen_artifacts.py`
+只在 `dsh_output/103610/gate_staged/` 里生成产物 → 全量跑完后才 `cp -n` 进
+`benchmarks/results/gates/103610/` → `make_ledger_row.py` → 发布前 `check_evidence --since 103610`
+（预期 FAIL）→ B2（本节 + 产物 + 账本行）→ `git merge --no-ff` 进 `prerelease`（M1）→
+`prelease_publish.py --run-id 103610`（M2）→ §L（M3）→ push 两个 ref → 发布后三条检查。
+
+```bash
+python scripts/check_evidence.py --since 103610
+python scripts/prelease_publish.py --run-id 103610
+python scripts/check_release_state.py
+```
+
+### I. 与 `main` 的距离
+
+`main` 是 `882232ae84d92749c9360b637e74bab96829bd32`（`origin/main` 同），全程未动
+（`main_touched false`）。本轮 base `f413405e` 的 `ahead_of_main` 是 **2201**；M2 时是
+**2205**（base + B1/B2/M1/M2 各 1），M3 这一个文档提交再 +1 → 下一轮的 base 是 **2206**（§L 记实测值）。
+
+### J. 本轮修正/证伪的队列条目
+
+- **修好了**：队列项「`linear.py` 两个 narrow 加载器的 `_require_full_shard()` 只挡偏短、不挡偏长」
+  （lane3 连续两轮 DEFER）本轮落地，从队列移出。
+- **证伪**：`num_scheduled_tokens` 陈旧计数候选（上一轮刻意没动）不可达——每个被调度的路径都重新赋值
+  （`scheduler.py:96/118`），`postprocess` 清零，被丢的步由 `_requeue_unaccounted` 修补；400 配置 ×
+  ≤40 步（15% 丢步、随机 abort）的 fuzz 0 次双队列/重复/cached>num_tokens。**从队列删除**。
+- **证伪**：`block_manager` 没有活的正确性缺陷——~6000 步物理 KV 影子回放 0 次不变式违规；
+  剩下的只是命中率/容量（free-twin hash handoff），**从队列降级**为「将来做前缀缓存时再看」。
+- **更正**：队列里写的「A315 `CONSISTENCY_THRESHOLD` ↔ `run_gate.py:446`」没有 A315 这个 arm（最高
+  A314）；真正的问题是 A103 只绑数字、丢掉 `≥/≤` 字形。队列条目按这个改写。
+
+### K. 带进下一轮的队列
+
+1. lane8 `version_snapshot.py:729` 无条件 `write_text` 截断一个已冻结 bundle 的看板（发布工程首选；
+   RED 需注入崩溃/ENOSPC，要写清注入方法）。
+2. lane6 A103 只绑数字不绑方向（`check_evidence.py:10158/10161/10249`）；`≥/≤` 字形被 `findall` 丢掉，
+   把 `RELEASE_STANDARD.md:259` 翻成 `≥` 而整套仍绿。
+3. lane5 采样器不掩 151669–151935 的 267 个词表空洞（两文件 + 每步一次 267 列填充；属非性能轮）。
+4. lane2 `model_runner.run()` 步入口的 block-table 覆盖守卫（今天不可达；与任何 `model_runner.py` 轮次合并，
+   `timed_path=true`，代价已量：B=16 时 1.386µs/步）。
+5. lane7 `tests/test_live_dashboard.py:191` 的空转断言（`... or True`）。
+6. 更早队列遗留：`num_kvcache_blocks=0/-1` 的注释假契约（注释承诺 64，实测 1024）。
