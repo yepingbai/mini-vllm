@@ -33292,3 +33292,38 @@ M3 再 +1 → 下一轮的 base 是 **2221**（§L 记实测值）。
 6. sampler 词表洞（先只做 `Sampler(vocab_limit=None)` 默认关闭，把调用点传递拆成第二个变量）。
 7. `check_evidence.py:6416-6421` A64 的「文档不再声明就静默跳过」失明（与 A103 重合同五行，需先定
    一条策略）；A103 从 `WARN` 升到 `ERROR` 仍是独立的一项（今天写反方向仍然 `RESULT: PASS`）。
+
+### L. 发布结果（实测值，写在这里的都是跑出来的）
+
+| 检查 | 结果 |
+| --- | --- |
+| 发布前 `check_evidence --since 130626` | `RESULT: FAIL (13 new error(s))`、`ERRORS: 13 (0 baselined, 13 new); WARNINGS: 487`——13 条全是投影漂移（A22/A25/A26/A27/A28/A29/A30/A31/A32/A35/A37 看板 11 条、A44/A45 注册表 2 条），即「行已存在、投影还没重盖」，与 §7.344/§7.345/§7.346 的同一阶段同形（`prepublish_check.log`） |
+| B1 / B2 | `04484168f826ba50508aeff9c28be4ff11c093b9` / `4bc614b74fe9256a5b301010c2f19d12a2255030` |
+| M1 `git merge --no-ff` 进 `prerelease` | `1c404f5f2923e3053dfe180ed06f7047d5f162cb`（9 files changed, 934 insertions(+)） |
+| M2 `prelease_publish.py --run-id 130626` | `#1177 130626 · rejected · 12-12 13:50`，`changed` 列 10 个文件；`elapsed 2.4s`；提交 `3725cc6f880df30ce85ef7039dbf2fea7b2311da` |
+| 发布后 `check_evidence --since 130626` | `ERRORS: 0 (0 baselined, 0 new); WARNINGS: 483`、**`RESULT: PASS`**（`postpublish_check.log`） |
+| 发布后 `prelease_publish --check` | `changed 无（产物已是最新）` |
+| 发布后 `check_release_state.py` | `ok true`、`problems []`、`ledger_cycles 1177`、`accepted 11`、`versions 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2220` |
+| `git ls-remote origin prerelease` / `… 130626-agent1` | 两个 ref 都是 `3725cc6f880df30ce85ef7039dbf2fea7b2311da`（M2 之后的 HEAD，实测；M3 提交后两个 ref 再各前进一个提交） |
+
+`ahead_of_main 2220` 与 §I 的推算一致：base `b7f5f2b4` 是 2216，加上 B1、B2、M1、M2 四个提交。
+M3 这一个文档提交再 +1，所以**下一轮的 base 是 2221**（下一轮开跑时用 `check_release_state` 复核）。
+
+`main` 全程未动，仍是 `882232ae84d92749c9360b637e74bab96829bd32`（`main_touched false`）。
+
+发布前那 13 条 error 一条都没指向本轮的新代码或新账本行：A44/A45 说的是注册表还差 130626 这一行，
+其余 11 条是看板/索引少一行导致的整体错位；重盖投影后同一命令 0 条 error。WARNINGS 从 487 降到 483
+不是「本轮修掉了 4 条警告」：逐条比对两份日志的 arm 直方图，消失的正好是
+`A91-dashboard-tally-drift` ×3 与 `A192-trend-summary` ×1——两条都是投影类弱提示，新行进了账本、
+投影重盖之后它们不再成立；本轮没有修改任何一条检查规则，新增/消失的警告全部来自账本与投影的
+新旧，而不是规则变化。
+
+发布后 `check_release_state.py` 第一次跑时 `problems` 里有一条
+`origin/prerelease lacks benchmarks/ledger/130626.json -- publish push not landed yet?`——那是 M2 提交
+之后、push 之前跑的，符合工具的设计（它比的是 `origin/prerelease`，不是本地 HEAD）；push 之后同一
+命令 `problems []`、`ok true`。两次输出都留在 `release_state.log`/`postpublish` 系列日志里，没有把
+第一次的 FAIL 藏起来。
+
+文档测试：本节追加后重跑 6 个读本文件的用例，`51 passed`、`DOC_EXIT=0`（追加在
+`dsh_output/130626/doc_tests.log` 同一份日志里，这是第 2 遍；`gates/130626/pytest.json:doc_reading_tests`
+记的是第 1 遍的秒数，两者只比条数与退出码，不比秒数）。
