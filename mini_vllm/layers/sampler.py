@@ -71,7 +71,14 @@ def _apply_top_p(logits: torch.Tensor, top_p: torch.Tensor) -> torch.Tensor:
     sorted_logits, indices = torch.sort(logits, dim=-1, descending=True)
     probs = F.softmax(sorted_logits, dim=-1)
     # Keep every token that starts inside the nucleus (plus the boundary token).
-    drop = (probs.cumsum(dim=-1) - probs) > top_p.unsqueeze(1)
+    # ``top_p < 1.0`` is the complement of the whole-batch fast path above: a row
+    # whose own threshold is 1.0 asked for no nucleus, so it must not be filtered
+    # just because a sibling row took the slow path.  Without the conjunct the
+    # row loses whatever the fp32 exclusive prefix sum rounds above 1.0 -- 548 of
+    # 151,936 positions on a random row, all of the tail's mass.
+    drop = ((probs.cumsum(dim=-1) - probs) > top_p.unsqueeze(1)) & (
+        top_p < 1.0
+    ).unsqueeze(1)
     sorted_logits = sorted_logits.masked_fill(drop, float("-inf"))
     out = torch.full_like(logits, float("-inf"))
     out.scatter_(1, indices, sorted_logits)
