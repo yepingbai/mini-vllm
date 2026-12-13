@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-14T01:19:03+0800",
+ "generated_at": "2026-12-14T02:09:04+0800",
  "git": {
   "branch": "prerelease",
-  "head_sha": "dd59e6df",
-  "head_subject": "merge cycle 000158: scope the _cache_view hit rate to the gate config, retract 225740's 0/2100, pin 225740 in the registry table"
+  "head_sha": "37e10ca0",
+  "head_subject": "merge cycle 012114: 0/2100 is b1 under prefix caching, not a b8 layer-step count"
  },
  "summary": {
-  "cycles": 1214,
+  "cycles": 1215,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14579,6 +14579,18 @@
    "n": 1214,
    "run_id": "000158",
    "created_at": "2026-12-14T01:18:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1215,
+   "run_id": "012114",
+   "created_at": "2026-12-14T02:08:55+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

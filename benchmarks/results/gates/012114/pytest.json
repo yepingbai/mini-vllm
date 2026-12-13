@@ -11,5 +11,13 @@
  "new_tests": [
   "tests/test_cache_view_scope.py (4 tests)"
  ],
- "note": "4947 on base ba87a826 + 4 new = 4951; the 4 new tests are the _cache_view scope pins. Run was started on the code-only tree 2aad5492 (benchmarks/results/gates/012114/ absent, per the mid-run-gate-dir rule). Two docs files were edited while the suite was finishing; the 89 doc-reading tests were therefore re-run on the final tree afterwards: tests/test_check_evidence.py + test_check_evidence_doc_links.py + test_check_evidence_document_references.py + test_check_evidence_markdown_table.py = 89 passed in 177.33s. No mini_vllm/ or gate-path file was edited in either window."
+ "note": "4947 on base ba87a826 + 4 new = 4951; the 4 new tests are the _cache_view scope pins. Run was started on the code-only tree 2aad5492 (benchmarks/results/gates/012114/ absent, per the mid-run-gate-dir rule). Two docs files were edited while the suite was finishing; the 89 doc-reading tests were therefore re-run on the final tree afterwards: tests/test_check_evidence.py + test_check_evidence_doc_links.py + test_check_evidence_document_references.py + test_check_evidence_markdown_table.py = 89 passed in 177.33s. No mini_vllm/ or gate-path file was edited in either window.",
+ "published": {
+  "final_head": "37e10ca08384553937a265463cf5c0f01b6214a5",
+  "final_tree": "6fde0d4607e6047809913ade59c57f6c24537306",
+  "refs_containing": [
+   "refs/heads/prerelease"
+  ],
+  "contract": "run-tree-sha/1"
+ }
 }
