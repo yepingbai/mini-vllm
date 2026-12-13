@@ -37529,3 +37529,46 @@ laneH 的只读审计逐条对读了 §7.368.L 表里的六个数，其中两个
 第一条是我上一轮手工汇总 `git diff --cached --numstat` 时把 17 行加起来算错的（866+192+246+126+118+67+31+66+17+19+16+8+5+4+2+1+1），
 不是工具给的数；第二条是收尾顺序造成的（先写 `.L`、后复跑 release state，却把复跑覆盖后的文件名写进了 `.L`）。
 两条都留在这里，历史行不动。
+
+### §7.369.L 发布后记（row 1199，施工 `9a265d70`，定稿 `9dc14f5c`，M2 `9efc7729`，v011）
+
+已发布。链：`46a0ab17`（base）→ `9a265d70`（施工：A198 文案 + 测试 + §7.369 初稿）→ `9dc14f5c`（§7.369 定稿：删掉本节自己照抄的三行可执行命令）→
+`9efc7729`（M2：账本行 1199 + 派生产物）。`prerelease == origin/prerelease == origin/bench-dev-improved-085743-agent1 == 9efc7729`，
+`main` 未动，仍在 `882232ae`；`git rev-list --count main..9efc7729` = **2304**。版本仍是 **v011**（11 个快照；只有 accepted 行才冻结）。
+
+| 事 | 数 |
+| --- | --- |
+| 账本行 | **1199**（`rejected` / `no_gate` / `perf_index 1.0` / `b8_tok_s` carried 78.76） |
+| 施工 `9a265d70` | 3 文件 +119/−8（树 `d8bb9a27`） |
+| 定稿 `9dc14f5c` | 1 文件 +15/−17（只改 `docs/CYCLE_RUNBOOK.md` 散文） |
+| M2 `9efc7729` | **15 文件 +640/−35** |
+| base → M2 | 18 文件 +757/−43 |
+| 全套件 | `4855 passed, 1 xfailed, 1 warning in 1170.75s (0:19:30)`，`FULL_SUITE_EXIT=0` |
+| 版本/累计 | accepted 11、versions 11、cumulative **2.8371683108159402** |
+| 自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 491`、`RESULT: PASS` |
+
+计数器（`prod/publish_check_m2.log`，括号内为 081148 的旧值）：`approval 1199/501/501/0`（1198/500/500/0）、
+`gate-approval 814/237/237/577`、`proposal-decision-binding 308/308/0`（同）、`sibling-decision 4032/4032/0`（4023；+9 是本轮
+`proposals_decision.json` 的九个双写字段）、`gate-dir-copy-pairing 814/5291/0`（5279；+12 同上）、
+`filed-approval 462/453/449/4`（461/452/448/4）、`doc-cli-flags 603/746/12`（595/738/12；前两格涨的是本节自己的引用，
+**第三格 12 不变**）、`config-provenance 1199/74/70/70/4`、`config-threads 1199/74/74/0`。
+
+**这一轮自己撞了一次 A198，值得记下来。** §7.369 初稿在 A 节里把那个防反例原样抄成了一行可执行命令，
+提交后 `check_evidence.py` 立刻回报 `WARNINGS: 494`，多出来的 3 条全是 A198，`page:line` 正是本节自己
+（页 37454、37472、37488）——一条「抄下去就退出」的命令，正是 A198 想从手册里赶走的东西。定稿改成只描述、
+把可执行的那一份留在 `tests/test_check_evidence_doc_cli_flags.py`（`pytest` 可复现），`WARNINGS` 回到 **491**、
+A198 回到 **12 行**。也就是说 §7.369.C 那句「12 条 page:line 一个不差」在**定稿后的树**上成立，
+而 `no_gate.json` 里记的 `595/738/12` 是**写本节之前**的读数（前两格随后续 runbook 每节单调上涨，
+本周期的教训是：要复现「逐位相同」，得在写本节之前的树上跑）。
+
+一处刻意的顺序披露：`pytest.json` 的 `published.final_head` 是 **`9a265d70`**（树 `d8bb9a27`），不是 M2 的 tip。
+`run-tree-sha/1` 记的是**套件实际跑过的那棵树**，而 `9dc14f5c` 是在套件跑完之后才写的散文修订，
+从头到尾没有任何测试节点读 runbook；把它写成 tip 反而会让「哪棵树跑过 4855 条」这句话失真。
+`git rev-list --all` 可达它，A314 因此不响。
+
+§7.369.F 的两处更正照 laneH 的审计落地（append-only，不动 §7.368.L 的历史行）：
+M2 `7425821d` 的 numstat 是 **17 文件 +1785/−35**（不是 +1125/−34），且只有 1785/35 能与同格的 `+1949/−44` 相加成立；
+`ahead_of_main 2300` 的出处是 `dsh_output/081148/prod/release_state_m2.log:10`，不是已被复跑覆盖成 2301 的那份 JSON。
+
+下一轮队列：laneF（A121 扩 claim 语法，10 份归档工件会新增 10 条永久 WARN，实测 0 误报）第一位；
+其后是 laneC 建议的 `docs/CLOSED_DOORS.md` 追加一行 rows-aware 记录（只追加、不重排）。
