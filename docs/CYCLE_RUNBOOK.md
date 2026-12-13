@@ -38745,3 +38745,147 @@ docstring 的行号散文上不成立（与 133005 的 §7.375.E 同一形状）
 `pretest_snapshot.txt`（133005 有），替代证据是 `suite_bytes_snapshot.txt`（四个文件 sha256 + 跑后 `git write-tree`
 `7a655222`）。最后，本段是 docs-only 提交，它会让分支与 prerelease 各自再前进一格——133005 的收束点 `26b1a1e2`
 就是那个提交，本轮同形。
+
+## §7.377 `top_p == 1.0` 的行在混批里被同批邻居拖去过滤：fp32 排他前缀和越过 1.0，长尾整段静默丢失（cycle 152355，2026-12-13 15:38，agent1）
+
+### §7.377.A 缺陷
+
+`_apply_top_p` 的第一道判断是**批级**的（`mini_vllm/layers/sampler.py:68-70`）：
+`if bool((top_p >= 1.0).all()): return logits`。所以只要同批里有**一行** `top_p < 1`，整批就走排序/softmax/mask 路径，
+每一行再按**自己**的阈值过滤。对一行自己的阈值恰好等于 1.0 的情况，这个过滤在语义上必须是**恒等**——它没有要的核。
+但掩码是 `(probs.cumsum(dim=-1) - probs) > top_p.unsqueeze(1)`（改前 `:74`）：`cumsum - probs` 是**排他**前缀和，
+也就是 `1 - p_last`；词表够长时 fp32 会把 `1 - p_last` 舍入到 **1.0 以上**，于是这一行把它自己的长尾整段判成 `-inf`。
+丢得安静：活下来的 token 仍然取自这一行自己的分布，不抛错、不越界、每一步都吐一个合法 token，连
+`test_top_p_one_is_noop` 都拦不住它（那条用的是全 `[1.0]` 批，走的是 `:69` 的快路径）。
+
+生产上这种混批是常态，不是边角：`model_runner.prepare_sample` 给每个贪心请求写 `top_p = 1.0`、给采样请求写真值，
+所以「贪心 + 采样」同批、或「两个 `top_p` 不同的 API 请求」同批时，那行 1.0 就在被邻居的阈值拖着走。
+本轮在施工树上量了（`dsh_output/152355/prod/repro_top_p.py`，seed 7，一行随机 + 一行 peaked 做邻居）：
+
+| 词表 V | 1.0 行丢掉的 id | 首个丢失位置 | 丢掉的质量 |
+|---|---|---|---|
+| 5 | 0 | — | 0 |
+| 4096 | 3 | 1574 | 1.10e-7 |
+| 151,936（Qwen3-0.6B 真实词表） | **548** | **52** | 1.39e-6 |
+
+**这个不变式早就有维护者写的测试**，写在 `tests/test_top_p_mixed_row_noop.py` 的模块文档里：
+「A row whose own threshold is 1.0 must therefore come out bit-identical to its input」。它的夹具是 V=5——
+那个尺寸下 fp32 前缀和还没长到能过冲，于是这条钉**一直是绿的**；它钉住的是 `.all()/.any()` 那一类滑手，钉不住
+真实的词表宽度。这个洞因此被反复发现、反复没进版本：143245 的 laneE 用真实 logits 复现过同一件事
+（139,528 / 151,936 个 id 保留、24,170 个被丢掉、质量 3.16e-5），在 §7.376.F 队列里排了首位。
+
+### §7.377.B 为什么门禁看不见它，以及这个 no_gate 行为什么合法
+
+贪心路径在 `sampler.py:145` 的 guard 之后 `:146` 就 `return logits.argmax()`，早于 `top_ps` 在 `:151-152` 被分发；
+`model_runner.py:578` 给贪心行写的是 1.0，即便真的走到调用也命中 `:69` 的整批快路径。门禁三件套全是贪心，
+`--accuracy` 的 12 条 golden 也是贪心。所以这个变更对 `perf_index` **按构造**不可见：`perf_index` 是恒等 1.0，
+不是拟合值、也不是从别处搬来的读数；`rounds` 0、`metrics`/`baseline`/`candidate` 全 null，本轮没有跑任何计时用例。
+把 CV 噪声写进历史、再拿它冒充「一次正确性修复的性能代价」，比不测更糟。
+
+本轮八条只读 lane 里有四条 TIMED 提案，**全都做了实测**而不是估算，结论一致——门禁看不见它们：
+laneA（调度器四个决策点）整段 0.0082-0.0117 ms/step，占 100.96 ms b8 步长的 0.011%，全免也只有 index 1.00004；
+laneB（b1 碎块表下的 paged gather）即使每次 `_cache_view` 都 miss、整段删掉也只有 b1 1.0093-1.0120 ⇒ index 1.0040，
+而且「到底 miss 不 miss」两份档案互相矛盾（`gates/115006` 记 812/812 命中，lane B 记 420/420 miss），前提本身还没定；
+laneC 三案例天花板 1.0274 / 1.0102 / 1.0844 全是估算，prefill 要在 769 ms 的 GEMM 上再挤 74.4 ms（已在 74% 峰值）；
+laneD（int64 元数据提升）0.28-0.46 ms b8 ⇒ index 1.0014-1.0020，是 1.0423 MDE 的 1/25。
+laneE 自己的性能天花板也量了：整个贪心采样尾巴 0.2354 ms b1 / 0.2452 ms b8，argmax 全免也只有 index 1.0027。
+按 RELEASE_STANDARD 这四条 TIMED 提案一律不能合入、全部排队；能合法落地的只剩正确性修复，形式就是
+§7.364.H 的 no_gate 正确性轮（上一轮 §7.376.F 第 1 条已经写明这条路：「只能等维护者批准的 no_gate 正确性构建」）。
+
+### §7.377.C 修法
+
+一个合取项（`sampler.py:79-81`）：
+`drop = ((probs.cumsum(dim=-1) - probs) > top_p.unsqueeze(1)) & (top_p < 1.0).unsqueeze(1)`。
+`(top_p < 1.0)` 恰好是 `:69` 那个 `>= 1.0` 阈值的**补集**，所以两条分支按构造成立，不存在第三种状态
+（快速路径说「这行不用过滤」、慢路径却过滤了）。
+
+它**不会放宽**任何 restrictive 行：对那些行 `(top_p < 1.0)` 恒真，掩码与改前逐位相同——seed 7 复算 7,768 个保留 id
+一致；`tests/test_top_p_mixed_row_noop.py` 里那个 float64 python oracle 也仍然逐 token 相等，只有「质量恰好落在
+`top_p` 的 fp32 舍入带里」的那一个边界 token 允许出入（V=4096 是 0 个、V=151936 是 2 个，两者都在
+`mass_before ≈ 0.9` 上）。`top_p > 1.0` 的行两个版本都不丢 token。
+
+语义后果要说清：**一个请求的支撑集不再由它的同批邻居决定**。这正是 `sampler.py:22-27` 已经为 `_apply_top_k`
+写下的同一类缺陷（「a row's draw must not depend on the rows around it」），本轮把 top_p 这半边补齐。
+采样输出的改变是**本轮的目的**，不是副作用：一行本该能抽到自己的长尾，现在抽得到；任何钉住「混批下采样 id」的
+夹具都会移动，这是它该动。
+
+### §7.377.D 红→绿
+
+红先测做了两遍，两种形态：
+
+1. **行为**：`prod/repro_top_p.py` 在**未修**代码上（`git checkout -- mini_vllm/layers/sampler.py` 逐字节还原后跑）
+   给出上表 0 / 3 / 548；改后三个尺寸全是 0（`prod/repro_before.log`、`prod/repro_after.log`）。
+2. **测试**：`pytest -q tests/test_top_p_mixed_row_noop.py` 在未修代码上 `2 failed, 7 passed`
+   （V=4096 与 V=151936 两条新参数化红，V=5 与七条既有用例绿），改后 `9 passed`
+   （`prod/pytest_red_before.log`、`prod/pytest_green_after.log`）。这两条红不是断言先拦：日志里它们**真的**
+   报出 `lost positions at vocab 4096/151936`，与上面第 1 条同一组数字。
+
+新增 5 条用例（该文件从 4 条到 9 条）：V ∈ {5, 4096, 151936} 三条钉恒等；一条钉「丢弃质量 = fp32 归一化过冲」
+这个让断言不 flaky 的身份（`softmax(row).sum() - 1` 与丢掉的质量同量级）；一条在生产宽度上用文件自己的 float64
+oracle 钉 restrictive 行。边界语义如实记：oracle 与 fp32 允许在**一个**质量落在 `top_p` 舍入带里的边界 token 上不同，
+带取 1e-4 而不是 1 ulp，因为 20k 项累加本身的 fp32 误差已有 1.2e-5；非边界 token 上不允许任何差异。
+相关文件回归：13 个 sampler/top_p/top_k/min_tokens 文件 `150 passed`（`prod/pytest_sampler_suite.log`）。
+
+### §7.377.E 工序与全套件口径
+
+八份只读提案先各自落盘 `dsh_output/152355/lane{A..H}/proposal.json`（lane B 在时限之后返回，原文照收），随后
+`.orchestrator/proposals/152355/{proposals.json,agent1.json}` 与 `.orchestrator/tl/152355.json`
+（`decided_clock` 15:38:50，同一进程写），第一次改仓内文件在其后——所以本轮 `code_existed_at_decision_time=false`、
+`decision_precedes_b1=true` 是文件 mtime 实测，不是补记。
+
+**本轮超时**，如实记：cycle 15:23:52 起跑，TS 的 T+6min 窗口内没有落下 M1，八条 lane 的时限整体后移。
+超时的原因不是等待，而是这条施工要先做红先测（两种形态）、跑 13 个相关文件、再跑一遍全套件；没有跳过任何一步。
+
+全套件在 M1 提交后的干净树上跑一次：`env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider`，
+`4900 passed, 1 xfailed, 1 warning in 1197.47s (0:19:57)`，`FULL_SUITE_EXIT=0`，日志 `dsh_output/152355/prod/full_suite.log`；跑之前
+`benchmarks/results/gates/152355/` 尚不存在（§7.364.H）。基线 143245 是 4895 passed / 1 xfailed，本轮新增 5 条用例、
+不改任何既有用例，期望 4900——实测就是这个数。跑前的字节状态本轮**留了** `prod/pretest_snapshot.txt`
+（`git write-tree` = `9caad377` + 两个文件 sha256），M1 的树 `998b657690357f5733127547d171b2abe27c63d7` 与它**逐字节相同**：
+本轮没有 143245 那种「跑完后改散文行号」的动作，交付文件里引用的 `:68-70`、`:74`、`:79-81`、`:146`、`:151-152`
+都是提交前核过的提交后锚点。
+
+**这套件不能钉 `OMP_NUM_THREADS`**——本轮踩到并撤回了一次自造的红，值得写进 runbook：
+第一遍带着 `OMP_NUM_THREADS=8` 跑，`tests/test_prefill_threads.py::test_only_a_long_single_sequence_widens`
+报 `AssertionError: 8 x 128 must not widen`（`assert [16] == [8]`）。读 `mini_vllm/platform.py:62-102`
+可以看清：`prefill_threads(wide=False)` 返回的是**物理核数**（本机 16，`min(os.cpu_count()//2, 16)`），
+`MINI_VLLM_PREFILL_THREADS` 只覆盖 wide 计数；而 `_run_prefill`（`model_runner.py:714-722`）在窄路径上
+把目标线程数从 `torch.get_num_threads()`（=8）**加宽**到 16，用例断言的却是「不该加宽」。两者只有在
+`configured` 恰好等于物理核数（默认 16）时才一致，所以官方命令行（`env -u MINI_VLLM_PREFILL_THREADS`、
+不钉 OMP）下它是绿的，钉成 8 就必红。同一份代码在 pristine base worktree（`f5dcb89a`）上照样复现
+（`1 failed, 7 passed in 0.55s`），去掉钉之后 `8 passed in 0.14s`。
+结论：那是我这个调用者造的红，不是本轮的回归，也不是 base 的缺陷；不进工件、不当基线，
+**也不在本轮改这条用例**——改它就是第二个变量。
+
+accuracy：`benchmarks/check_accuracy.py` 在 **M1 提交之后**的干净树上跑（12.6 s），`exact 12/12`、
+`token_agreement 1.0000`、`invalid 0`，payload 的 `git_commit` 就是 `run_head`、`git_dirty=false`、`git_branch`
+就是本轮分支；原样存进 `benchmarks/results/gates/152355/accuracy.json`。本轮早前在施工工作树上跑过一次同样的
+12/12（`git_commit` 是 base、`dirty=true`），两次一致；工件里存的是提交后那次。这是本轮唯一跑在 TIMED 路径上的检查
+——它测的是 token 序列，不是时间。`timed_path_untouched` 记 `false`：`mini_vllm/layers/sampler.py` 真的动了，
+`timed_path_proof.json` 把交集 `["mini_vllm/layers/sampler.py"]` 明写出来，不假装没动、也不假装被测过。
+
+### §7.377.F 队列（下一轮起）
+
+1. **`release-152355-run-tree-final-tree-unverified`（下一轮首选）**：`prelease_publish.py` 从不比较 no_gate 行的
+   `final_tree` 与 `final_head`（`:526`/`:587`/`:727`/`:731`/`:736-796` 五处），`check_evidence.py` 的 A314 在校验器里
+   **镜像了同一处排除**（`:18777-18779`、`:18801-18806`），040355 有手改这一对的先例（`ledger/051401.json:12`）。
+   普查 61 个块 / 60 个带 tree / 60 个全一致 ⇒ 0 命中，红先测已做（`run_tree_problem` 对错配 pair 返回 `None`）。
+   改动小、非 TIMED、有红先测。
+2. **`evidence-152355-a243-recompute-intersection`**：A243 在 `check_evidence.py:23628` 把 witness 的
+   `changed_files` **照抄**进自己的判据，`:23613` 又跳过非字符串 proof；普查 1059 个声明行里 204 个非字符串、
+   851 个字符串、只真正打开 304 个 witness，漏网 `gates/100024`、`223042`、`041015`。落法要带「声明元组语义」与
+   「269 个没有 `timed_path_files` 的 witness 记 WARN 而非 ERROR」两条，工作量比 H 大。
+3. **`correctness-152355-ban-row-attribution-is-a-test-gap-not-a-live-defect`**：`min_tokens` 的 ban 行归属，
+   两个突变在 101 条 sampler + 12 条 `min_tokens` 测试下全存活，生产代码是对的——纯测试钉住。
+4. **lane B 的 b1 镜像**（`attn-152355-b1-mirror-on-fragmented-table`）：**先做计数器再谈施工**。在门禁自己的 b1 用例
+   （`--no-prefix-cache`、真实 `warm()` 顺序）上数一次 `_cache_view` 返回 `None` 的次数；两份档案（812/812 命中 vs
+   420/420 miss）必须靠这个数裁决。即使全是 miss，上限也只有 index 1.0040。carried 的 b1 1.1287×/geomean 1.041
+   **不是修复界**（它等于把 b1 attention 整个删两次，CLOSED_DOORS #8 已记全和 3.45%、天花板 ≤2.6%）；carried 的
+   `attention.py:343` `clamp_` 变异今天不成立（`prepare_block_tables` 固定 int32 ⇒ `.to(torch.long)` 必复制）。
+5. **`memory-152355-slot-dtype-hoist`**：int64 化 `slot_mapping`/`mirror_index`，只值 index 1.0014-1.0020；
+   仅在拿到成对 A/B（>1.0423 MDE）时再做，且与第 4 条共用同一个交叉点。
+6. **`sched-152355-no-gate-visible-lever`**：调度器在本门禁上是惰性的（0.011% of step），需要新的**成对测量**
+   才能重新开口，别再靠重算。
+7. **`linear-152355-no-candidate`**：plan-cache 的 shape-complete 键（predicted 0.9994×、strict xfail）——
+   实现正确但会掉速，只在有人要「正确性优先」时做。
+8. 承前队列未变：`seed-replay` 的承重断言、`get_rope` 的 `lru_cache` 缺 device 键、
+   `gates/135001-r2/step_profile.py` 的 `"mm" == n` 归账错误；`exact-rows 2/3/4` 那条收紧**不安全**，不要再提。

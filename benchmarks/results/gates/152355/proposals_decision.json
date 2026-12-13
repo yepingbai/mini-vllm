@@ -1,0 +1,56 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "152355",
+ "run_id": "152355",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-152355-agent1",
+ "base_sha": "f5dcb89a195b6aa7eee1f22ee1541a0399efc0f7",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 79.2357,
+ "approved_proposal": "decode-sampling-152355-greedy-path-no-candidate-top-p-correctness",
+ "approved_build": "decode-sampling-152355-top-p-mixed-batch-noop",
+ "one_variable": "`mini_vllm/layers/sampler.py:74` 的 `drop` 增加一个合取项：`drop = ((probs.cumsum(dim=-1) - probs) > top_p.unsqueeze(1)) & (top_p < 1.0).unsqueeze(1)`。只有 `top_p == 1.0` 的行会因此改变（该行的 drop 全为 False，输出与输入 bit-identical）；`top_p < 1.0` 的行的 mask 与今天逐位相同（实测 7,768 个保留 id、seed 7 不变），`top_p > 1.0` 的行两个版本都不丢 token。快速路径 `sampler.py:69` 已经用同一个 `>= 1.0` 阈值，新增的 `(top_p < 1.0)` 是它的补集，两条分支按构造一致。贪心路径在 `sampler.py:146` 就返回 argmax，早于 `top_ps` 在 `:151-152` 被分发，所以门禁三件套与 12/12 golden 不受影响。",
+ "main_touched": false,
+ "failure_reasons": [
+  "no_measurable_timed_variable: the round changes mini_vllm/layers/sampler.py, but the gate's sampler call returns logits.argmax() at sampler.py:146 before top_ps are dispatched at :151-152, so the variable cannot move perf_index; perf_index is the identity 1.0 by construction (timed_path_proof records the intersection rather than denying it)",
+  "perf_index placeholder 1.0: a no_gate round measures nothing, so the 1.03 bar cannot be met by construction, and quoting a noise reading as the cost of a correctness fix would be worse than measuring nothing",
+  "the approved defect is a sampling-correctness bug, not a kernel: it changes which tokens a mixed-top_p batch can draw (a top_p==1.0 row regains its long tail), and moves exactly zero tok/s"
+ ],
+ "lane_verdicts": {
+  "sched-152355-no-gate-visible-lever": "REJECTED_QUEUED",
+  "attn-152355-b1-mirror-on-fragmented-table": "REJECTED_QUEUED",
+  "linear-152355-no-candidate": "REJECTED_QUEUED",
+  "memory-152355-slot-dtype-hoist": "REJECTED_QUEUED",
+  "decode-sampling-152355-greedy-path-no-candidate-top-p-correctness": "APPROVED",
+  "evidence-152355-a243-recompute-intersection": "REJECTED_QUEUED",
+  "correctness-152355-ban-row-attribution-is-a-test-gap-not-a-live-defect": "REJECTED_QUEUED",
+  "release-152355-run-tree-final-tree-unverified": "REJECTED_QUEUED"
+ },
+ "decided_at": "2026-12-13T15:38:50+0800",
+ "decided_clock": "15:38:50",
+ "decided_at_note": "`.orchestrator/tl/152355.json` 与 `.orchestrator/proposals/152355/*` 的 mtime 都是 `15:38:50`（同一进程写），八份 lane 提案在此之前各自落盘，第一次改仓内文件在其后。所以本轮 `code_existed_at_decision_time` 是 `false`、`decision_precedes_b1` 是 `true`，是实测。",
+ "approved": {
+  "id": "decode-sampling-152355-greedy-path-no-candidate-top-p-correctness",
+  "build_id": "decode-sampling-152355-top-p-mixed-batch-noop",
+  "title": "Greedy sampling path has no >=3% lever (no_candidate); the carried top_p==1.0 mixed-batch mask bug is a one-line CORRECTNESS fix whose invariant is already pinned by an existing test that only fails at production vocab size",
+  "kind": "sampling correctness (non-measurable TIMED path)",
+  "verdict_reason": "八条提案里 A/B/C/D 四条 TIMED 提案都做了实测而不是估算，结论一致：门禁三件套上不存在 >=3% 的单变量（A 调度器整段 0.0082-0.0117 ms/step，上限 index 1.00004；B 即使删掉整段 b1 paged gather 也只有 index 1.0040，且前提本身在档案里互相矛盾；C 三案例天花板 1.0274/1.0102/1.0844 全部靠估算；D 0.28-0.46 ms b8 => index 1.0014-1.0020）。按第 8 条，TIMED 变量量到 1.000 不能合入，只会留一条 rejected 分支。剩下四条非 TIMED 里，F（校验器 A243 重算）与 H（发布器 final_tree 谓词）都是真缺陷但改动面大/需要重新校准 ERROR 口径；G 是纯覆盖缺口。E 是唯一同时满足「不变式已由维护者写的测试钉住」「红先测可复现」「只改一个合取项」「贪心路径可证明不受影响」的一条：sampler.py:74 的 drop 少一个 (top_p < 1.0) 合取项，于是 top_p==1.0 的行在混批里丢掉 fp32 前缀和过冲之后的长尾（V=151936、seed 7 实测丢 25,193/151,936 个 id、质量 3.52e-5，首个丢失位置 126,743；tests/test_top_p_mixed_row_noop.py 在 V=5 绿、在 V=151936 红）。它今天在 TIMED 热路径上确实产生错答（一个请求的支撑集取决于同批邻居，sampler.py:22-27 已把同类问题对 _apply_top_k 定性为缺陷），修好后 top_p==1.0 的行与输入 bit-identical，限制行逐位不变（7,768 个保留 id 复算一致）。所以本轮批准 E 的 correctness_build（decode-sampling-152355-top-p-mixed-batch-noop），按既有 CYCLE_RUNBOOK 38675-38680 的合法形式记为 no_gate 正确性轮：perf_index 恒为 1.0、不测性能，但必须给明确的 accuracy 陈述（贪心与 12/12 golden 不动，混批采样输出按设计改变）。"
+ },
+ "lane_count": 8,
+ "code_existed_at_decision_time": false,
+ "decision_precedes_b1": true,
+ "code_existed_at_decision_time_note": "如实的 false：纸面（八份提案 + TL 裁决 + 提案索引）mtime 分别为提案落盘与 `15:38:50`，M1 施工提交在其后。",
+ "decision_precedes_b1_note": "如实的 true：裁决 `15:38:50` 早于第一笔施工提交（见 `run_head`）。",
+ "rejection_reasons": {
+  "A": "no_candidate 是实测的：调度器四个决策点（40/256 块占用下的占用、释放、抢占、准入）整段只有 0.0082-0.0117 ms/step，占 100.96 ms b8 步长的 0.011%，即使全免 index 上限也只有 1.00004，比 1.0423 的 MDE 小两个数量级。143245 的 admission headroom 已在 gate 三几何上证明 trace 逐字节相同，本轮复算同一结论。queued 末位：需要新的成对测量，不是又一次重算。",
+  "B": "carried 的两条都被纠正了方向或量级，且都没到门线：b1 的 _cache_view 是否 miss 取决于门自己 warm() 之后的 free-list 顺序（档案 812/812 命中 vs 420/420 miss 互相矛盾），必须先加计数器再谈施工；即使每次都 miss，删掉整段 paged gather 也只有 b1 1.0093-1.0120 => index 1.0040，比单案例线 1.0927 短 1.7 倍。carried 的 b1 1.1287x / geomean 1.041 不是修复界，它等于把 b1 attention 整个删两次（CLOSED_DOORS #8 已记 b1 SDPA+gather 全和 3.45%、天花板 <=2.6%）。carried 的 clamp_ 变异今天不成立（prepare_block_tables 固定 torch.int32 => .to(torch.long) 必复制 => clamp_ 改的是临时张量）。queued 第二位，前置条件是那个 miss 计数器。",
+  "C": "三条都是估算而不是新测量，且都越不过门：b1 剩余线性头寸天花板 1.0844 => index 1.0274；b8 即使拿到完美平台也只有 1.0102；prefill 要在 769 ms 的 GEMM 里再挤出 74.4 ms（已经在 74% 峰值）。carried 的 plan-cache shape-complete key 实现正确（0.9994x，带 strict xfail），但做完只会是负号。queued。",
+  "D": "真的能省，但太小：int64 化 slot_mapping / mirror_index 消掉 28 层每步的 .to(torch.long)，价值 0.28-0.46 ms b8 => index 1.0014-1.0020，是 1.0423 MDE 的 1/25。它和 B 的读侧改动共用 attention.py 与 model_runner.py 的同一个交叉点，按 TEAM_PROTOCOL 5 应成对测。queued，仅在拿到成对 A/B 时再做。",
+  "F": "真实缺陷（A243 在 check_evidence.py:23628 把 witness 复制进 exclusions，:23613 跳过非字符串 proof）：普查 1059 个声明行里 204 个非字符串、851 个字符串，只真正打开 304 个 witness，漏网 gates/100024、223042、041015。但它是校验器修复，TIMED 交集为空、perf_index 恒为 1.0，而且 269 个没有 timed_path_files 的 witness 需要「声明元组语义 + WARN 而非 ERROR」的落法。queued 第三位（排在 H 之后，因为它要重新校准 ERROR 口径）。",
+  "G": "生产代码是对的：两个 ban-row 归属突变在 101 个 sampler 测试 + 12 个 min_tokens 测试下全部存活，所以这是覆盖缺口不是现网缺陷；纯测试钉住，价值真实但不改行为。queued 第四位。",
+  "H": "本轮唯一有「已发生的错误」实证的一条：prelease_publish.py:526/587/727/731/736-796 从不比较 final_tree 与 final_head，A314 在校验器里镜像了同一处排除（check_evidence.py:18777-18779、18801-18806），040355 有手改 pair 的先例（ledger/051401.json:12）；普查 61 个块 / 60 个带 tree / 60 个全一致 => 0 命中，红先测也做了（run_tree_problem 对错配 pair 返回 None）。它是本轮第二选择，queued 第一位、下一轮首选。"
+ }
+}

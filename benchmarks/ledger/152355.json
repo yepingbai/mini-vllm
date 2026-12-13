@@ -1,0 +1,62 @@
+{
+ "schema_version": 1,
+ "run_id": "152355",
+ "created_at": "2026-12-13T16:35:23+08:00",
+ "branch": "bench-dev-improved-152355-agent1",
+ "proposal_id": "decode-sampling-152355-greedy-path-no-candidate-top-p-correctness",
+ "agent": "agent1",
+ "tl_approval": "APPROVED:decode-sampling-152355-greedy-path-no-candidate-top-p-correctness",
+ "tl_signoff": "REJECTED",
+ "decision": "rejected",
+ "reason": "no_gate: the round's only variable is a sampling-correctness conjunct in mini_vllm/layers/sampler.py (a top_p==1.0 row inside a mixed batch kept its tail), so nothing here can move a tok/s; the gate's sampler call returns argmax at sampler.py:146 before top_ps are dispatched at :151-152, and the four TIMED lanes were measured read-only and report no gate-visible lever",
+ "notes": "no_gate correctness round; the full eight-point narrative is in `benchmarks/results/gates/152355/no_gate.json` and §7.377 of docs/CYCLE_RUNBOOK.md. Overrun, recorded rather than rounded off: the cycle opened 15:23:52 and M1 did not land inside the T+6min box -- the red-first measurements (three vocabulary widths), the 13-file sampler regression and the full suite all had to finish first; no step was skipped. Full suite re-run on the clean M1 tree with `env -u MINI_VLLM_PREFILL_THREADS python -m pytest -q -p no:cacheprovider`: see the gate artifact's test_suite block for the tally. That command must not pin OMP_NUM_THREADS: an earlier pass with OMP_NUM_THREADS=8 turned tests/test_prefill_threads.py red because narrow prefill takes the physical-core count (16), not torch.get_num_threads(); the same red reproduces on a pristine f5dcb89a worktree, so it is the caller's pin and not this round's regression, and it is not in the artifacts. Accuracy 12/12 exact with token_agreement 1.0000 on M1 (git_dirty false, git_commit = run_head). perf_index is the identity 1.0 by construction, not a measurement.",
+ "kind": "no_gate",
+ "config": {
+  "device": "cpu",
+  "dtype": "float32",
+  "threads": 8,
+  "model": "/data/home/lucasbai/models/Qwen3-0.6B",
+  "note": "本轮没有跑任何计时用例；这四格是门禁契约的机器口径，不是本轮的实测条件。"
+ },
+ "provenance": {
+  "kind": "unavailable",
+  "why": "no gate invocation was recorded: perf_index is the identity 1.0, not a reading, so there is no argv or script digest to copy. The one measurement this row does carry is the accuracy payload, whose own git_commit/git_dirty fields name M1 exactly."
+ },
+ "rounds": 0,
+ "model": {
+  "path": "/data/home/lucasbai/models/Qwen3-0.6B",
+  "sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"
+ },
+ "gate_artifact": "benchmarks/results/gates/152355/no_gate.json",
+ "perf_index": 1.0,
+ "candidate": null,
+ "baseline": null,
+ "metrics": null,
+ "accuracy": {
+  "passed": true,
+  "exact": 12,
+  "total": 12,
+  "token_agreement": 1.0,
+  "mode": "exact",
+  "git_commit": "998b657690357f5733127547d171b2abe27c63d7",
+  "model_sha256": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b",
+  "golden_sha256": "654aaf2a236d93e461ad4c350047d82c183f5da370e0ec1750d4c4368fd03f85",
+  "invalid_token_ids": []
+ },
+ "failure_reasons": [
+  "no_measurable_timed_variable: the round changes mini_vllm/layers/sampler.py, but the gate's sampler call returns logits.argmax() at sampler.py:146 before top_ps are dispatched at :151-152, so the variable cannot move perf_index; perf_index is the identity 1.0 by construction (timed_path_proof records the intersection rather than denying it)",
+  "perf_index placeholder 1.0: a no_gate round measures nothing, so the 1.03 bar cannot be met by construction, and quoting a noise reading as the cost of a correctness fix would be worse than measuring nothing",
+  "the approved defect is a sampling-correctness bug, not a kernel: it changes which tokens a mixed-top_p batch can draw (a top_p==1.0 row regains its long tail), and moves exactly zero tok/s"
+ ],
+ "gates": {
+  "G0_scope": true,
+  "G1_tests": true,
+  "G2_accuracy": true,
+  "G3_performance": false,
+  "G4_reproducibility": null,
+  "G5_review": false,
+  "G6_merge": false
+ },
+ "main_touched": false,
+ "gate_duration_s": null
+}

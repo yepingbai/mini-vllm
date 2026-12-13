@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1206**
+- accepted / 总轮次：**11 / 1207**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1303,6 +1303,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1204 | `124959` | 2026-12-13T13:25:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: variable is in scripts/ (outside TIMED), perf_index=1.0 |
 | 1205 | `133005` | 2026-12-13T14:23:49 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: variable is in scripts/ (outside TIMED), perf_index=1.0; G5 accepted rows now require the receipt to name their own proposal |
 | 1206 | `143245` | 2026-12-13T15:18:34 | rejected | 1.000 | — → — | — → — | — → — | None/None | no_gate: the round's only variable is a ledger identity check (--branch must equal comparison.candidate.branch), so nothing here can move a tok/s; the five TIMED lanes were measured read-only and report no gate-visible lever |
+| 1207 | `152355` | 2026-12-13T16:35:23 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | no_gate: the round's only variable is a sampling-correctness conjunct in mini_vllm/layers/sampler.py (a top_p==1.0 row inside a mixed batch kept its tail), so nothing here can move a tok/s; the gate's sampler call returns argmax at sampler.py:146 before top_ps are dispatched at :151-152, and the four TIMED lanes were measured read-only and report no gate-visible lever |
 
 ## 读图规则
 

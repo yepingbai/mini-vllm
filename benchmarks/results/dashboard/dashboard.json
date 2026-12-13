@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-13T15:18:46+0800",
+ "generated_at": "2026-12-13T16:38:06+0800",
  "git": {
-  "branch": "bench-dev-improved-143245-agent1",
-  "head_sha": "ab767ce0",
-  "head_subject": "fix(ledger): bind --branch to the branch the comparison timed"
+  "branch": "bench-dev-improved-152355-agent1",
+  "head_sha": "998b6576",
+  "head_subject": "fix(sampler): a top_p==1.0 row is a no-op inside a mixed batch"
  },
  "summary": {
-  "cycles": 1206,
+  "cycles": 1207,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14483,6 +14483,18 @@
    "n": 1206,
    "run_id": "143245",
    "created_at": "2026-12-13T15:18:34+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1207,
+   "run_id": "152355",
+   "created_at": "2026-12-13T16:35:23+08:00",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
