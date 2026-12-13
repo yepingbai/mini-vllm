@@ -37377,3 +37377,59 @@ G 的改动会让 A198 的 WARN 面重置，那需要一整轮的全量套件与
 1. laneG 的 A198 span-owner 消息（本轮的 `REJECTED_QUEUED`，理由与探针结果都在提案里）；
 2. laneC 的 b1 八面板头作为 kernel-list 一步（行感知调度已落地，只剩内核）；
 3. laneD 的分配器与 laneE 的采样器清理，两处都已测到天花板，只有 step 掉到 3.4 ms 量级才值得回头。
+
+### §7.368.L 发布后记（cycle 081148，2026-12-13 08:55，agent1）
+
+本轮已发布，**没有被接受**：唯一被批准的变量是估计量口径更正（`docs/ANALYSIS_ROUNDS_VS_REPEATS.md`
+把门禁 `perf_index` 说成「四轮逐轮值的中位」，实际是池化几何均值），只改文档 + 一个只读复算脚本，
+不在任何 timed tuple 内，没有性能变量可测，所以账本行按 `decision: rejected`、`kind: no_gate`、
+`perf_index` 写占位 1.0，`b8_tok_s` 不落行（carried 的 78.76 只在 `no_gate.json` 与散文里），
+版本仍是 `v011`。
+
+| 事实 | 实测值 |
+| --- | --- |
+| 账本行 | `benchmarks/ledger/081148.json`（第 **1198** 行，26 键，与 1197 行逐键相同） |
+| B1 | **无**——批准物不在 TIMED 内，本轮不开门禁（`timed_path_proof.json` 的两个交集都是空数组，`changed_paths` 也是 `[]`） |
+| 施工提交 | `41e87eb1`（"cycle 081148: the gate statistic is the pooled geometric mean, not the per-round median"，2 文件 +164/−9；树 `25b560b9`） |
+| 发布提交（M2） | `7425821d`（08:53，"bench(081148): ledger row 1198 + dashboard (estimator doc fix, no gate)"，17 文件 +1125/−34；`a92f6045..7425821d` 合计 19 文件 +1949/−44） |
+| 全量套件 | `4854 passed, 1 xfailed, 1 warning in 1171.65s (0:19:31)`，跑在干净 `41e87eb1` 树上（**只有一遍**：施工提交一开始就带着 §7.368，没有 amend；跑套件时 `gates/081148/` 尚未创建） |
+| 发布后自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 491`、`RESULT: PASS`（`prodpublish_check.log`；第一次那一遍是 FAIL，见下） |
+| `check_release_state.py` | `ok: true`、`ledger_cycles 1198`、`accepted 11`、`versions 11`、`dashboard_accepted 11`、`cumulative 2.8371683108159402`、`ahead_of_main 2300`、`problems []`（`postpublish_release_state.json`） |
+| `git rev-list --count main..prerelease` | **2300**，这是 **M2 发布时刻**的计数（`main` 仍是 `882232ae`）。两档可核：`main..41e87eb1` 2299、`main..7425821d` 2300；§7.368.L 这个纯文档提交在其后，所以今天直接跑这条命令会多出一格（2301），差距全部是本节 |
+| 版本目录 | 仍是 `v011`（11 个快照；`benchmarks/results/versions/` 里没有新目录） |
+| `published` 块 | 写在 **`gates/081148/pytest.json`** 里（`prelease_publish.py` 的 `run-tree-sha/1`）：`final_head 41e87eb1e30150803233f4e4eab64cfb8c575eb5`、`final_tree 25b560b934d8002c2231ba6ef11d06585462b1df`（= `41e87eb1^{tree}` 逐字相同；盖章记的是**套件跑的那棵树**，发布提交 `7425821d` 是它的子提交）、`refs_containing` 只有 `refs/heads/bench-dev-improved-081148-agent1`（盖章那一刻只有 cycle 分支；`prerelease` 与 `origin` 两条是推送之后才包含它，不在记录里）。账本行自己的 `published` 仍是 `null`——与 1197 行一致，这个块从来不在行里 |
+| 提案绑定 | `proposal-decision-binding: 308 claim(s) ... 0 drift`、`sibling-decision: 4023 field(s) ... 0 disagreeing`、`gate-dir-copy-pairing: 5279 ... 0 with the two copies disagreeing`、`approval: 1198 considered/500 bindable ... 500 matched, 0 unbound`、`filed-approval: 461 record(s) ... 448 that the record also filed, 4 that it did not file`（那 4 条是 073056 与 3 条 legacy 行，本轮不在其中，见下） |
+
+**套件退出码是反推的，如实记**：本轮那条后台命令没有把 `$?` 追加进日志，`FULL_SUITE_EXIT=`
+这一行不存在。`pytest.json` 的 `exit_code 0` 来自汇总行本身——`pytest -q` 只要有一条 fail/error
+就会在汇总行写数字并以 1 退出，而本行是 `4854 passed, 1 xfailed, 1 warning in 1171.65s`。
+`exit_code_source` 把这个推理写在记录里，而不是补一行假的日志；073056 那一轮是有真日志行的，
+所以两轮的这一栏形态不同，差异是遗留的缺口，不是本轮造假。
+
+**第一次自检是 FAIL，两条都是本轮自己写出来的，修在发布提交里**：`A18-gate-approval-drift`
+报 `proposals_decision.json` 与 `no_gate.json` 在 **2 个字段**上不一致——`base_sha None !=
+'a92f6045…'`、`branch None != 'bench-dev-improved-081148-agent1'`。原因是 `write_decision.py`
+只写了过程字段（`run_id`/`kind`/`decision`/`filed`/`approved`/`verdicts`…），没有写身份对
+（`base_sha`/`branch`/`cycle`/`agent`/`passed`/`main_touched` 等），而 A18 正是拿这两份**互不生成**
+的文档对读的那条臂：它在本轮第一次真正抓到了「同一份裁决的两份记录说的不是同一个提交」。
+`A220-filed-approval` 同时多出一条 WARN：A220 在有 `approved` 字典时**先读 `title`、再读 `id`**，
+073056 把提案的假设句写在 `title` 里，于是它自己那条 WARN 一直在基线里；本轮把 `approved.title`
+改写成提案 id（读者本来就是个「名字要在 `filed` 里出现」的匹配器），假设句移到 `hypothesis`，
+并加 `title_note` 说明这处槽位约定——所以本轮**一条新的 A220 都没有**。
+
+修法是 `prodpatch_decision_identity.py`（幂等，只补身份字段、只动 `approved` 的槽位语义），
+同时写在 `gates/081148/proposals_decision.json` 与 `prod/tl/decision.json` 两份上，保证它们逐字一致。
+第一遍的失败输出原件被第二遍覆盖写进同一份日志了，所以那一遍的两行以**转录**形式留在
+`prodpublish_check_first_pass.txt`（文件头写明是转录、不是重跑、也不是伪造的日志行）；
+第二遍（通过）的完整输出在 `prodpublish_check.log`，`EXIT=0`。
+
+**发布后的普查前进一格**：摘要行是
+`1198 row(s) read, 73 stating config, 69 stating provenance, 69 stating both, 4 config without provenance`
+——上一轮（073056）是 `1197 / 72 / 68 / 68 / 4`。差的那一格就是本轮：config +1、provenance +1、both +1。
+`config-threads: 1198 row(s) read, 73 stating threads, 73 a positive integer, 0 present but not a positive integer`
+——73 行写了 `threads`、全是正整数、0 命中，与 §7.367 的写侧拒绝分支（至今未被真实行触发）逐位衔接。
+
+**本节引用的行号与门禁脚本无关，是文档自己的行号**：§7.368 里说「文档前 104 行保持原行号」
+是为了让 `docs/ANALYSIS_ROUNDS_VS_REPEATS.md:26` 这条被三处引用的指针继续解析到同一句话
+（`CYCLE_RUNBOOK.md:37176`、`:37198` 两处引用本节之前就指向 `:26`）；本轮 `.L` 只追加在
+runbook 末尾，不动任何已有行号。
