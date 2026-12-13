@@ -37987,3 +37987,56 @@ laneC（`tests/test_linear_layout.py` 的 `EXACT_ROWS` 扩到 2/3/4、`TOLERANCE
 需先把分类器从历史 gate 目录搬到 `scripts/`）→ laneD（`get_rope` 的缓存键加 `device`）→ laneA（`Scheduler.stats()`
 的 `prefilling` 观测）→ laneG（mirror 预算按 cgroup 余量夹一次）→ laneH（`published.run_head` 与新 arm A317）→
 A161 的 fail-open（`scripts/check_evidence.py:14295-14302` 的 `_a161_when` 对解析不了的值返回 `None`，`:14355-14356` 于是整行跳过）。
+
+### §7.372.L 发布后记（cycle 114026，2026-12-13 12:15，agent1）
+
+本轮已发布，**没有被接受**：唯一被批准的变量是 A306 告警的指针（外加钉它的 5 条测试），不在 `TIMED` 内，
+没有性能变量可测，所以账本行按 `decision: rejected`、`kind: no_gate`、`perf_index` 写占位 1.0、
+`b8_tok_s` 写 carried 的 78.76（v011 冻结 candidate 78.7644，差 0.0044 < 0.0051 容差），版本仍是 `v011`。
+本节写在**推送之后**，引用的 tip 是 `git rev-parse` 实测值而不是推断值（§7.370.C 的教训）。
+
+| 事实 | 实测值 |
+| --- | --- |
+| 账本行 | `benchmarks/ledger/114026.json`（第 **1202** 行，26 键，键集与 1201 行相同；`created_at 2026-12-13T12:11:58+0800`） |
+| B1 | **无** —— 批准物不在 `TIMED` 内，本轮不开门禁；`timed_path_proof.json` 的两个交集都是空数组，`kind no_gate`、`rounds 0` |
+| 施工提交 | `19c85551`（"fix(evidence): A306 points at the line that files created_at, not line 1"，2 文件 **+37/−3**） |
+| 散文提交 | `63426984`（"docs(runbook): §7.372 A306's pointer names the key's line"，1 文件 **+81/−0**） |
+| 发布提交（M2） | `8c918367`（12:13，"cycle 114026 M2: 发布 1202 行与 §7.372"，**15 文件 +421/−35**） |
+| 全量套件 | `4872 passed, 1 xfailed, 1 warning in 1177.47s (0:19:37)`、`FULL_SUITE_EXIT=0`，跑在干净的 `19c85551` 树上（树 `901be015`），且**跑之前** `benchmarks/results/gates/114026/` 尚不存在（只有这一遍） |
+| 发布后自检 | `ERRORS: 0 (0 baselined, 0 new)`、`WARNINGS: 501`、`RESULT: PASS`；A306 计数器 `[1202, 1201, 1]`，唯一告警 `benchmarks/ledger/084008.json:4` |
+| `check_release_state.py` | 见本轮 `release_state.log`（M3 落盘后取） |
+| `git rev-parse` 实测 | `bench-dev-improved-114026-agent1` = `prerelease` = `origin/prerelease` = `origin/bench-dev-improved-114026-agent1` = **`8c918367`**；`main` = `origin/main` = `882232ae`；`main..8c918367` = **2317**（本节作为 M3 落盘后这条命令会读 2318，差的那一格就是本节自身） |
+| 区间账 | `7f99e00b..8c918367` = **18 文件 +539/−38**（3 个 authored：`scripts/check_evidence.py` +9/−3、`tests/test_check_evidence_ledger_timestamp.py` +28/−0、`docs/CYCLE_RUNBOOK.md` +81/−0；15 个发布重生成/新增） |
+| 版本目录 | 仍是 `v011`（11 个快照；`benchmarks/results/versions/` 没有新目录） |
+| `published` 块 | `final_head 63426984`、`final_tree bab9968f`、`refs_containing` 只有 `refs/heads/bench-dev-improved-114026-agent1`、`contract run-tree-sha/1` |
+| 提案绑定 | `proposal-decision-binding: 314 claim(s) ... 0 drift`、`sibling-decision: 4059 field(s) ... 0 disagreeing`、`gate-dir-copy-pairing: 817 gate dir(s) ... 0 with the two copies disagreeing`、`approval: 1202 row(s) considered, 504 bindable, 504 matched, 0 unbound` |
+
+**三处必须自己先说清楚的偏差。**
+
+其一，`published.final_head` 记的是 `63426984`，而**套件跑在 `19c85551`** —— `pytest.json` 自己的
+`head`/`run_head` 两个字段和 `pytest_full.log` 都写的是 `19c85551`（树 `901be015`），
+`63426984` 是它后面那次纯文档提交（树 `bab9968f`，就是盖章里的 `final_tree`）。这与 §7.371.L 是同一形状：
+`run_tree_stamp()` 的语义是「发布那一刻的 HEAD」，本轮发布发生在散文提交之后，于是盖章记的是散文提交。
+两个 SHA 与两棵树都在本表里，A314 只校验「ref 能否到达」，所以没有一条记录被伪造，但把 `final_head`
+当成「套件跑的那棵树」来读的人会读错。**不回改**（改了就变成「用一个好 SHA 盖掉坏 SHA」），只在这里如实登记：
+查套件跑在哪棵树上，看 `pytest.json` 的 `head`/`run_head`，不看 `published.final_head`。
+
+其二，`no_gate.json` 的 `changed_files` 是**发布之后重写**的，不是发布那一刻写出的：`record_ledger.py` 之前
+它只列 2 个 authored 文件，`prelease_publish.py` 跑完后由 `dsh_output/114026/prod/finalize_no_gate.py`
+按 `git diff --name-only 7f99e00b HEAD` ∪ `git status --porcelain -uall` 重算成 18 个，并另列
+`regenerated_artifacts_by_publish` 把这 15 个单独点名。这与 102604 的做法相同，差别只是那轮由人工算、
+本轮由一个脚本算，脚本算完与 `git diff` 的 18 个路径逐项相等（实测 `sorted(changed_files) == sorted(diff)`）。
+它不等于 M2 那一个提交的 15 个文件，因为两个源码文件与 runbook 散文在更早的 `19c85551`/`63426984` 里
+就已经落地了。
+
+其三，`doc-cli-flags` 的基线本轮动了：`607/750/12 → 615/758/12`。「page line(s) read」与「claim(s) resolved」
+各 +8，是 §7.372 正文自己引用的 CLI 说法被读进来；`12 unknown` 一格没动，且那 12 条 page:line 与上一轮
+逐条相同（23367/31486/31695/31915/32111/32176/32260/32368/32431/32705/33744/33837），全部早于 §7.372
+的起始行 37910。换句话说这 8 条是**读得懂、解得开**的，不是新增假阳性。本节自己落盘之后再读一遍会再 +1，
+可见这两个计数会随每写一节自己长，读它要看的是「`unknown` 变没变」，不是「`read` 有多少」。
+
+**普查前进一格**：`approval` 从 §7.371.L 的 `502/502` 走到 `504/504`（+2 全部是本轮之前新增的行）；本轮自己
+是按 `no_gate` 行写 `provenance {"kind": "unavailable", "why": ...}`，所以 `config-provenance` 的
+`4 config without provenance` 一格没动（`1202 row(s) read, 77 stating config, 73 stating provenance, 73 stating both`）。
+`ERRORS 0` 之外仍是 `501` 条 WARN，与上一轮逐条同集合：本轮新增的 5 个门禁 JSON 与 1 行账本没有点亮任何新告警，
+`084008` 那条也只是从 `:1` 挪到 `:4`。
