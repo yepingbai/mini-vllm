@@ -38335,3 +38335,28 @@ gate-clock-order: 69 comparison(s) read, 134 clock claim(s) compared, 0 with the
    承重断言（今天把 `mix_seed_with_step` 改回 `return seed` 它仍绿）、`get_rope` 的 `lru_cache` 缺 device 键、
    `gates/135001-r2/step_profile.py` 的 `"mm" == n` 归账错误、以及 `exact-rows 2/3/4`（同一变量第四次，且
    `5/6/7` 的差是线程数伪影，那条收紧**不安全**，不要再提）。
+
+### §7.374.L 发布链后记（cycle 124959）
+
+施工提交 M1 `5cd3cee4d255f94d7d67eb3e72093a9c26615330`（tree `86ab7985217a78fb42eff783045b871eedc1937c`，
+`docs/CYCLE_RUNBOOK.md` 之前的树），发布提交 M2 `422c4d0962726a8864e3ce2220325a8abb82ae7f`（本段之前的树）。
+`git ls-remote origin` 复查：`refs/heads/bench-dev-improved-124959-agent1` 与 `refs/heads/prerelease` 的远端尖都是
+M2，即分支与 prerelease 在同一处收束；`main` 未动（仍是 `882232ae`）。
+
+`prelease_publish.py` 在 M1 上盖章，所以 `pytest.json` 的 published 块写 `final_head 5cd3cee4` / `final_tree 86ab798`
+——那是**跑全套件的那棵树**，不是 M2。`refs_containing` 只列了 `refs/heads/bench-dev-improved-124959-agent1`：盖章时
+`prerelease` 还停在 base `8b7ccf3b`，M2 尚未存在，这是那一瞬间的实况而不是漏记。`run_tree_problem` 没有开火，因为
+M1→工作树之间只差 `docs/`（发布拥有的路径）与尚未生成的产物；这也正是 121713 修的那个判据最想看到的情形——它不喊，
+且不喊得对。要证明它会拒绝，只能靠 `tests/` 里的 tmp-repo 用例，本轮那个探针仍未在真档案上开过火。
+
+`versions` 未变：`v011`，11 个快照——本轮 `perf_index 1.0`，不构成新版本。仪表盘 1204 轮 / accepted 11 /
+累计 2.837×。
+
+`check_evidence.py`：`RESULT: PASS`，`ERRORS: 0 (0 baselined, 0 new)`，`WARNINGS: 501`——与 114026 同一警告集，
+说明本轮 5 份门禁 JSON 与新台账行没有点亮任何新条目。新增的第 4 格计数器首次进摘要：
+`gate-clock-order: 69 comparison(s) read, 134 clock claim(s) compared, 0 with the certification out of order, 0 with a stamp that will not parse`
+（0 是诚实的：档案里今天没有坏戳，这条 WARN 修的是**手改一件工件之后**的可见性，见 §7.374.B）。
+
+发布链的顺序瑕疵与 §7.374.E 同源，这里再说一次以免被读成顺利：全套件跑在施工工作树上，M1 是跑完之后才切的，
+`git show HEAD:<path> | sha256sum` 与跑前快照逐字节相同才让「跑过的字节 = 提交的字节」成立；形式声明上，
+pytest 运行期间树上是有未提交改动的。
