@@ -182,11 +182,16 @@ def test_a_row_without_an_offset_still_warns_under_the_310_grammar(tmp_path, py3
     assert len(rep) == 1
 
 
-def test_both_grammars_reach_the_same_verdict_on_every_spelling(tmp_path):
+def test_both_grammars_reach_the_same_verdict_on_every_spelling(tmp_path, monkeypatch):
     spellings = ["2026-12-06T10:52:00+0800", "2026-12-06T02:52:00Z",
                  "2026-12-06T10:52:00-0500", "2026-11-30T08:52:29",
                  "2026-11-30", "2026-11-30 08:52:29", 1765000000]
     rows = {"%d.json" % index: _row(stamp) for index, stamp in enumerate(spellings)}
-    native = _scan(tmp_path, rows)[1]
-    monkey = _scan(tmp_path / "monkey", rows)[1]
+    # First pass under whatever grammar this interpreter ships.
+    native = _scan(tmp_path / "native", rows)[1]
+    # Second pass over the same bytes with the 3.10 grammar swapped in.  The
+    # swap happens inside this test (not through the fixture) so both passes
+    # read the same rows; monkeypatch undoes it at teardown.
+    monkeypatch.setattr(ce.datetime, "datetime", _Py310DateTime)
+    monkey = _scan(tmp_path / "py310", rows)[1]
     assert native == monkey == [len(spellings), 3, 4]
