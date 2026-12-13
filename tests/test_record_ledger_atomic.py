@@ -74,7 +74,7 @@ def _argv(tmp_path: Path, run_id: str = "999001") -> list[str]:
         "--branch", "bench-dev",
         "--proposal-id", "proposal-" + run_id,
         "--agent", "agent1",
-        "--tl-approval", "APPROVED:" + run_id,
+        "--tl-approval", "APPROVED:proposal-" + run_id,
         # G5 wants ``SIGNED:<proposal_id>``, not the bare token (033606).  The
         # bare-``SIGNED`` case that used to ride through this accepted path now
         # lives in ``test_ledger_signoff_prefix.py`` as a refusal.

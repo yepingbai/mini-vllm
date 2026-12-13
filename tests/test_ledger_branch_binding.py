@@ -80,7 +80,7 @@ def _record(monkeypatch, comparison_path, ledger, gates, branch,
         "record_ledger.py", "--comparison", str(comparison_path),
         "--out-dir", str(ledger), "--run-id", RUN_ID,
         "--branch", branch, "--proposal-id", PROPOSAL_ID,
-        "--agent", "agent1", "--tl-approval", "APPROVED:" + RUN_ID,
+        "--agent", "agent1", "--tl-approval", "APPROVED:" + PROPOSAL_ID,
         "--tl-signoff", signoff, "--decision", decision, "--reason", "synthetic",
     ]
     monkeypatch.setattr(rl, "GATE_EVIDENCE_ROOT", gates)

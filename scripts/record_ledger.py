@@ -276,6 +276,45 @@ def signoff_format_error(signoff: str, proposal_id: str = "") -> str | None:
     return None
 
 
+APPROVAL_FORM = "APPROVED:<proposal_id>"
+
+
+def approval_format_error(approval: str, proposal_id: str = "") -> str | None:
+    """G0: an accepted row's ``--tl-approval`` must be ``APPROVED:<its proposal>``.
+
+    ``G0_scope`` is derived as ``bool(args.tl_approval)`` (:551), so any
+    non-empty token -- ``yes``, ``NONE``, a prose sentence -- freezes
+    ``G0_scope: true`` into a row that can never be rewritten, and nothing
+    downstream re-reads the field: ``grep -n tl_approval scripts/*.py`` finds
+    only the writer (:551, :587) and ``check_release_state.py:44`` tests key
+    presence, not shape.  The sibling receipt ``G5_review`` was closed the same
+    way (``signoff_format_error`` above); this is the remaining gate bit that
+    could be true without evidence.
+
+    The binding is to the row's own ``--proposal-id``, not to the run id: of
+    the 11 accepted rows in ``benchmarks/ledger/``, 8 already carry
+    ``APPROVED:<their proposal_id>`` and the other 3 are pre-contract rows
+    (``172002``/``082254`` carry a bare proposal id, ``033005`` carries
+    ``APPROVED_ONE``).  They are immutable history and are not re-judged here --
+    this is a writer-side rule about rows recorded from now on.
+
+    A blank ``--proposal-id`` therefore fails closed rather than degrading the
+    expected token to ``APPROVED:``, and the stored value is ``.strip()``-ed:
+    the receipt is the token, not the whitespace around it.
+    """
+    if not approval:
+        return (f"refusing to record accepted: missing --tl-approval "
+                f"(expected {APPROVAL_FORM})")
+    if not proposal_id.strip():
+        return ("refusing to record accepted: --proposal-id is empty, so no "
+                f"receipt can name the proposal it approves (expected {APPROVAL_FORM})")
+    expected = "APPROVED:" + proposal_id.strip()
+    if approval.strip() != expected:
+        return (f"refusing to record accepted: --tl-approval {approval!r} is not "
+                f"{APPROVAL_FORM} for this row (expected {expected!r})")
+    return None
+
+
 def accuracy_gate(comparison) -> bool:
     """G2: an accuracy square may only be green on a bound, exact, run-local payload
     that also names the run ``G3`` timed.
@@ -541,6 +580,10 @@ def main() -> None:
     if accepted and not (perf_ok and accuracy_ok):
         raise SystemExit("refusing to record accepted: performance or accuracy gate did not pass")
     if accepted:
+        approval_error = approval_format_error(args.tl_approval, args.proposal_id)
+        if approval_error:
+            raise SystemExit(approval_error)
+        args.tl_approval = args.tl_approval.strip()
         signoff_error = signoff_format_error(args.tl_signoff, args.proposal_id)
         if signoff_error:
             raise SystemExit(signoff_error)

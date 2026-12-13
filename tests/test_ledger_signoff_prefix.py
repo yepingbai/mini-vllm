@@ -70,7 +70,7 @@ def _argv(comparison, ledger, decision, signoff):
         "record_ledger.py", "--comparison", str(comparison),
         "--out-dir", str(ledger), "--run-id", RUN_ID,
         "--branch", "bench-dev", "--proposal-id", PROPOSAL_ID,
-        "--agent", "agent1", "--tl-approval", "APPROVED:" + RUN_ID,
+        "--agent", "agent1", "--tl-approval", "APPROVED:" + PROPOSAL_ID,
         "--tl-signoff", signoff, "--decision", decision, "--reason", "synthetic",
     ]
 
