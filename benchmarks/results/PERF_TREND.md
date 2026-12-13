@@ -7,7 +7,7 @@
 
 - 最近 accepted：`033005`，perf_index **1.100**
 - 累计 accepted 倍数（几何链乘，非端到端）：**2.837×**——11 版逐轮同轮 ABBA 比值连乘，非端到端 A/B；端点实测 2.01×（95% CI 1.90–2.11，gates/204001）
-- accepted / 总轮次：**11 / 1213**
+- accepted / 总轮次：**11 / 1214**
 - 最新 B1：**15.94 tok/s**；B8：**78.76 tok/s**；prefill512 TTFT：**902 ms**
 
 ## perf_index 曲线
@@ -1310,6 +1310,7 @@ TL 批的是 `lane7-030321-row-dependent-decode-panel-count`：把 `mini_vllm/la
 | 1211 | `203837` | 2026-12-13T21:45:21 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | no_measurable_timed_variable: the approved variable is a ledger-writer receipt check outside TIMED; perf_index 1.0 is the no_gate sentinel, not a reading |
 | 1212 | `215217` | 2026-12-13T22:53:41 | rejected | 1.000 | — → — | — → — | — → — | 12/12 | approved variable withdrawn at verification: 'rounds_not_consistent:' is a SPEED verdict (emitted only at median(per-round perf_index) <= 1.0, scripts/run_gate.py:446), not a stability verdict, so making it a fourth decisive prefix in record_ledger.reproducibility() would have marked 19 honestly-stable measurements unstable, reversed cycle 191509's deliberate is-True pin (commit 2ec22a3b, whose docstring already stated the correct reading), and moved gates_assessed_clean 59 -> 40 / true_to_false 0 -> 19 over an append-only ledger whose bytes did not change. The build was reverted before any commit, any full-suite pass or any benchmarks/results/ write; the worktree is byte-identical to base_sha f260490d. Nothing landed, so no gate was run: perf_index 1.0 is the machine sentinel, rounds 0, metrics/baseline/candidate null, timed_path_untouched true. |
 | 1213 | `225740` | 2026-12-13T23:57:29 | rejected | 0.995 | 15.84 → 15.72 | 82.78 → 81.89 | 904 → 900 | 12/12 | correctness-only round: the bool prompt-token guard is a real fix with accuracy 12/12, but perf_index 0.9952 is inside the A/A null band and three ttft CV guards fired on a rising load, so the gate resolves nothing and the 1.03 bar refuses the merge |
+| 1214 | `000158` | 2026-12-14T01:18:50 | rejected | 1.000 | — → — | — → — | — → — | None/None | no constructible single variable reaches 1.03: eight read-only lanes price every remaining lever at 1.003-1.0228, inside the measured A/A null band 0.9694-1.0290 and below the 1.038 burn threshold; the approved proposal changes no timed byte (docs scope for the _cache_view hit-rate reading + a greedy determinism pin), so the round lands as no_gate with perf_index 1.0 as the not-measured sentinel, never as a measurement |
 
 ## 读图规则
 
