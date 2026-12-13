@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-13T13:26:03+0800",
+ "generated_at": "2026-12-13T14:24:22+0800",
  "git": {
-  "branch": "bench-dev-improved-124959-agent1",
-  "head_sha": "5cd3cee4",
-  "head_subject": "evidence(A161): read the gate clocks as three states, not one None"
+  "branch": "bench-dev-improved-133005-agent1",
+  "head_sha": "9baa3d0e",
+  "head_subject": "evidence(G5): bind the accepted receipt to the row's own proposal"
  },
  "summary": {
-  "cycles": 1204,
+  "cycles": 1205,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14459,6 +14459,18 @@
    "n": 1204,
    "run_id": "124959",
    "created_at": "2026-12-13T13:25:50+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1205,
+   "run_id": "133005",
+   "created_at": "2026-12-13T14:23:49+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,

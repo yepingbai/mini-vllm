@@ -38360,3 +38360,192 @@ M1→工作树之间只差 `docs/`（发布拥有的路径）与尚未生成的�
 发布链的顺序瑕疵与 §7.374.E 同源，这里再说一次以免被读成顺利：全套件跑在施工工作树上，M1 是跑完之后才切的，
 `git show HEAD:<path> | sha256sum` 与跑前快照逐字节相同才让「跑过的字节 = 提交的字节」成立；形式声明上，
 pytest 运行期间树上是有未提交改动的。
+
+## §7.375 G5 只校验回执的形状，不校验它指名哪一笔：一行外来回执就能把别人的 TL 背书记成自己的（cycle 133005，2026-12-13 13:44，agent1）
+
+### §7.375.A 缺陷
+
+G5 是七道门里唯一一道「TL 有没有看过这条提案」的记录门，它的凭证是 `--tl-signoff`。`docs/RELEASE_STANDARD.md:351`
+（以及 `:29`）把凭证写成 `SIGNED:<proposal_id>`——**签名里带提案 id**，这是一句有内容的契约：回执要能指回它签的那一笔。
+`scripts/record_ledger.py` 在 `edac2a31`（cycle 033606，2026-12-12）补上了前半句，把真值测试换成形状测试：
+
+```python
+_SIGNOFF_RE = re.compile(r"SIGNED:\S+", re.ASCII)
+
+def signoff_format_error(signoff: str) -> str | None:
+    if not signoff:
+        return (f"refusing to record accepted: missing --tl-signoff (expected {SIGNOFF_FORM})")
+    if _SIGNOFF_RE.fullmatch(signoff.strip()) is None:
+        return (f"refusing to record accepted: --tl-signoff {signoff!r} is not {SIGNOFF_FORM}")
+    return None
+```
+
+形状对，指名不对。`--proposal-id laneH-... --tl-signoff SIGNED:proposal-SOMEONE-ELSE` 完全通过：`SIGNED:` 后面
+只要有非空字符就行，而这个函数**根本收不到** `--proposal-id`，它连比较的对象都没有。于是：
+
+```bash
+python scripts/record_ledger.py --proposal-id laneH-133005-g5-signoff-binding \
+    --tl-signoff SIGNED:proposal-someone-else --decision accepted ...
+# wrote benchmarks/ledger/133005.json  —— decision=accepted, G5_review=true
+```
+
+一行记录就此宣称「TL 审阅了这一笔」，而回执是别人的。第二个更窄的口子在同一行里：`--proposal-id` 为空时，期望值会
+退化成裸 `SIGNED:`，而裸 `SIGNED:` 正是 `edac2a31` 存在的理由（它把「无载荷的回执」判为无绑定）——也就是说
+「补上指名」这件事如果只做一半，会把已经关上的门重新开成一条缝。写者当前对空 id 没有任何意见：`SIGNOFF_FORM`
+是个常量，谁也不去和 `args.proposal_id` 比。
+
+为什么「只校验形状」在今天不是无害的近似：
+
+1. **下游没有第二个读者。** `grep -rn tl_signoff scripts/` 只命中 `record_ledger.py` 自己（写、比、复制）；`grep -c
+   tl_signoff` 在 `check_evidence.py`、`prelease_publish.py`、`check_release_state.py`、`make_dashboard.py` 里都是 0。
+   `prelease_publish.py:1356` 读的是 `tl_approval` 里的提案 id，不是回执。所以错绑不会被任何检查抓住——它一路到
+   档案里，成为一条「已审阅」的历史。
+2. **整个回执塌成一个布尔。** `record_ledger.py:511` 写 `"G5_review": bool(args.tl_signoff) if accepted else False`。
+   读这一格的人看到的是「真」，看不到它签的是谁；而 `check_release_state.py:45` 对 `G5_review` 的唯一要求是**这个键
+   存在**。于是「有回执」与「回执对得上这一笔」在整条链上是同一件事。
+3. **它正好是「文档承诺 vs 代码行为」的对立面。** 033606 那一轮的标题就是「require the documented receipt
+   `SIGNED:<proposal_id>`」——文档里那句带 id 的契约，代码只实现了 `SIGNED:` 之后的「非空」那一半。这不是没人
+   写过的规则，是写了一半的规则。
+
+一个顺带的实测，说明「形状合规」与「指名合规」在真实档案里确实不是同一件事：**033606 自己那一行**写的是
+`tl_signoff: SIGNED:033606`、`proposal_id: 033606-lane8-signoff-prefix-guard`。它是 `rejected`，`rejected` 行不受这
+条格式规则约束（历史 rejected 行写 `REJECTED`、`APPROVED_ONE`、整段散文，收紧不能误伤它们），所以这行没问题；
+但如果它是 accepted，本轮规则会拒它。补形状的那一轮自己写下的回执，也不满足「指名」这一半。
+
+### §7.375.B 普查
+
+在改代码之前先量档案，因为一条收紧规则的价值取决于它会不会把历史翻成红色。做法是把新函数直接跑在
+`benchmarks/ledger/*.json` 的 accepted 行上（只读，不改文件）：
+
+| 量 | 值 |
+| --- | --- |
+| 台账文件数 | 1204 |
+| `decision == accepted` | 11 |
+| 回执 = `SIGNED:<自身 proposal_id>` | 7 |
+| 回执指名了**别人**的提案 | 0 |
+| `proposal_id` 为空/缺失 | 0 |
+| 今天就被旧形状规则拒（散文 / `APPROVED_ONE`） | 4 |
+
+那 4 行是 `033005`（`APPROVED_ONE`）、`082254`、`091641`、`172002`（后三条是整段英文散文，作为「TL 说了什么」的
+原文抄进 `tl_signoff`）。它们在 `edac2a31` 之后就已经不合形状，本轮不新增对它们的判决，也不改写它们。
+
+结论：**新增拒绝集合为空**。7 条本该合规的行今天全部合规，0 条会被新规则判红，0 条需要重写——所以这次收紧不
+需要任何档案迁移，也不会给 `check_evidence.py` 添一条历史噪音。这与 124959（A161）那轮「新 WARN 在档案上一发
+不响」是同一个口径：改规则之前先证明它对历史是恒等的。
+
+### §7.375.C 修法
+
+```python
+def signoff_format_error(signoff: str, proposal_id: str = "") -> str | None:
+    if not signoff:
+        return (f"refusing to record accepted: missing --tl-signoff "
+                f"(expected {SIGNOFF_FORM})")
+    if not proposal_id.strip():
+        return ("refusing to record accepted: --proposal-id is empty, so no "
+                f"receipt can name the proposal it signs (expected {SIGNOFF_FORM})")
+    expected = "SIGNED:" + proposal_id.strip()
+    if signoff.strip() != expected:
+        return (f"refusing to record accepted: --tl-signoff {signoff!r} is not "
+                f"{SIGNOFF_FORM} for this row (expected {expected!r})")
+    return None
+```
+
+四点值得写下来：
+
+- **空 id 是拒绝，不是降级。** 如果空 id 走「期望值 = `SIGNED:`」这条路，那道门就退化成「回执非空」——正是
+  033606 之前的状态。fail closed 的写法让「没有提案可指」变成一个明确的拒写理由，而不是静默放宽。第二条分支
+  排在形状比较之前，所以空 id + `SIGNED:x` 得到的是「你没有 id」而不是「你的回执不像」，错误消息指向真正缺的东西。
+- **消息里同时给出收到的原文与本行的期望 token。** `--tl-signoff 'SIGNED:proposal-someone-else' is not
+  SIGNED:<proposal_id> for this row (expected 'SIGNED:laneH-133005-g5-signoff-binding')`——人一眼能看出差在哪，
+  不用回头翻提案 id。
+- **`_SIGNOFF_RE` 删掉。** 它唯一的用户就是这个函数；留着它等于留一条「形状够用」的旁路，下一次有人想放宽就会
+  去捡它。`SIGNOFF_FORM` 保留，因为它是给人看的文档常量，三条消息都在引用。
+- **`rejected` 路径一个字没动。** 格式规则仍然只对 `accepted` 行生效（`if accepted:` 才调这个函数）。历史 rejected
+  行的 `REJECTED` / `APPROVED_ONE` / 散文照旧合法，这不是漏掉，是刻意：回执的指名只在「宣称审过」的时候才有
+  对象。
+
+另外把 docstring 里那句过度断言改掉了（见 §7.375.E 第 3 条）：原文说 dashboards 把 `G5_review` 当作「TL 审过
+这一条」发布，实测 `benchmarks/make_dashboard.py` 里 `grep G5` 是 0，`index.html` 里那些 `G5_review` 字样是历史行
+的散文；真正读这个键的只有 `check_release_state.py:45`，而且只要求键存在。改成这个准确的说法之后，「只校验形状」
+的危害反而更清楚：连「键存在」这种最弱的检查，也照样能配一份别人的回执。
+
+### §7.375.D 红→绿，以及哪些红是真红
+
+先写用例再改代码。`tests/test_ledger_signoff_prefix.py` 从 9 条变 13 条，新增的 4 条里 2 条是 CLI 级真红：
+
+| 用例 | 改前 | 实质 |
+| --- | --- | --- |
+| `test_a_receipt_for_another_proposal_is_refused` | `DID NOT RAISE` | `SIGNED:proposal-someone-else` 配上本行 id，今天照样写出 accepted 行 |
+| `test_an_empty_proposal_id_cannot_be_satisfied` | `DID NOT RAISE` | 空 `--proposal-id` + `SIGNED:x`，今天照样写出 accepted 行 |
+
+日志（`dsh_output/133005/prod/red_before.log`）末行 `2 failed, 11 passed`，两条都是 `DID NOT RAISE`——不是断言写得
+不够严，是被测代码真的没拒。第二条尤其硬：pytest 的 `captured stdout` 里有一行
+
+```
+wrote /tmp/pytest-of-lucasbai/pytest-27401/test_an_empty_proposal_id_cann0/ledger/999001.json
+```
+
+也就是说这份错绑**真的落了盘**，不是断言先行拦住的。改完 `13 passed`（`GREEN_EXIT=0`，`green_after.log`），三个
+文件合跑 `43 passed`。
+
+三处自我纠正，都记在这里：
+
+1. 空 id 用例的第一版写 `--tl-signoff SIGNED:`，它只红在消息断言上（旧代码里 `SIGNED:` 其实会被形状规则拒，
+   因为 `\S+` 至少要一个字符），属于弱红——它证明不了「今天接受」。改成 `SIGNED:x` 之后才真正走到写盘那一步。
+2. 同一份文件里曾经出现一条 `assert rl.signoff_format_error("SIGNED") is not None or True` 的恒真断言，删掉了，
+   换成 2 参数契约的 5 个分支（外来 id、空 id、纯空格 id、空白包裹的正向、正向）。
+3. 收紧的直接后果：3 个**既有的正向对照**用例（`test_ledger_g2_gate.py` 两条、`test_ledger_g3_verdict_type.py` 一条）
+   原来不带 `--proposal-id` 就记 accepted，收紧后红在 `--proposal-id is empty, so no receipt can name the proposal it
+   signs`。这三条红**不是**回归，它们正是本轮的失败开放被写成 fixture 的样子；修法是给它们补上
+   `--proposal-id p-990001 / p-135001` 与绑定的 `SIGNED:<同一个 id>`，它们要钉的 G2/G3 判据一条没动。把这件事
+   写出来，是因为「收紧规则顺手改了 3 个既有测试」很容易被读成「为了让测试变绿而改测试」。
+
+### §7.375.E 工序与全套件口径
+
+1. **次序。** 八份只读提案在 13:35–13:43 各自由一个 subagent 落盘（`dsh_output/133005/lane{A..H}/proposal.json`，
+   八份全到、无缺号），随后 `.orchestrator/proposals/133005/{proposals.json,agent1.json}` 与
+   `.orchestrator/tl/133005.json` 在 `13:44:37` 由同一进程写出，第一次改仓内文件在其后。这是把 121713 做反的次序
+   在 124959 上改正之后的第三次复现：`code_existed_at_decision_time=false`、`decision_precedes_b1=true` 都是实测
+   mtime，不是补记。
+2. **全套件在施工工作树上跑。** 跑前 `git status --porcelain -uall` 只有四个文件的 `M`，四文件 sha256 与
+   `git write-tree f56c4724…` 记在 `dsh_output/133005/prod/pretest_snapshot.txt`；`benchmarks/results/gates/133005/`
+   在跑之前不存在（§7.364.H）。实测 `4884 passed, 1 xfailed`，`FULL_SUITE_EXIT=0`，耗时 1197.49s。期望值 4884
+   来自 124959 的 4882 加本轮 `test_ledger_signoff_prefix.py` 的 +4 条。
+3. **一处不成立的「跑过的字节 = 提交的字节」，如实写。** 提交前发现新 docstring 里有一句「the dashboards publish
+   `G5_review` as the TL reviewed *this* proposal」是过度断言（实测 `make_dashboard.py` 里没有 G5），改掉那句之后
+   才 amend 成 M1。所以全套件跑的是 `scripts/record_ledger.py` 的 `f9d1d04b…`，提交的是 `d282e844…`，差异只有那
+   一句散文，函数体、三条分支、调用点一字未动；三个测试文件与提交逐字节相同。改完把三个文件重跑 `43 passed`。
+   这一条不写成「全等」，因为在形式上它确实不是全等。
+
+M1：`9baa3d0e`，`git diff --numstat b1709372 9baa3d0e` = 4 文件 +96/-26。
+
+### §7.375.F 队列（下一轮起）
+
+本轮七条被否的 lane 全部排队，按「下轮最该上」排序：
+
+1. **laneE `top_p == 1.0` 的行在同批里丢 id**（`mini_vllm/layers/sampler.py`）。本轮最强的性能发现，也是唯一一条
+   「今天真的产生错答」的：`drop` 是 batch 级 `.all()` + fp32 cumsum，与 `1.0` 比较时一个 top_p==1.0 的行和若干个
+   top_p<1 的行同批，会丢掉 98,761/151,936 个 id，而它单独跑一个都不掉；一行修法 `drop &= (top_p < 1.0).unsqueeze(1)`。
+   但门禁全用例贪心（`sampler.py:145` 在 `_apply_top_p` 之前 return），量到的是 1.000，按标准不能合入——它需要的
+   是一个维护者批准的 no_gate 正确性构建，或者与一个真能动的量配对。
+2. **laneB `clamp_` 原地改共享 `context.block_tables`**（`mini_vllm/layers/attention.py:343`）。本轮最干净的 bit-exact
+   修正：`clamp_` 在 `.to(torch.long)` 不复制（int64 表）时原地把 `-1` 哨兵写成块 0，28 层每步写同一个张量；今天
+   只因 `prepare_block_tables` 固定 int32 而侥幸。同样在 TIMED 上，门禁只能给 1.000；它是「若裁决允许 bit-exact
+   TIMED 走正确性通道」时的第一个。
+3. **laneA prompt admission 忽略驻留行的下一块 decode**（`mini_vllm/engine/{block_manager,scheduler}.py`）。实测
+   17409→16384 prompt token（-5.9%），16×1024 扫描 -33%，丢的是已经付过的 prefill 计算；TIMED，且它的失败模式是
+   让 waiting 侧更久（+1.6% pass），与已排队的 starvation 策略决策耦合。
+4. **laneG `min_tokens` 的 ban 行归属**（只改 `tests/`）。两处突变（`prepare_bans` 的 `rows.append(0)`、`index_put`
+   的 `zeros_like(ban_rows)`）在 12 条既有测试与整套 101 条 sampler 测试下全绿，却让批内某一行的 eos 静默不被抑制。
+   非 TIMED、落地面最小；被否只是价值排序在 H 之后。
+5. **laneC plan-cache 命中不校验视图身份**（`mini_vllm/layers/linear.py:109-113`）。同一 storage 的窄视图命中旧
+   plan，静默返回 4096 宽而不是 1024；验收已预登记 strict xfail。TIMED。
+6. **laneD KV 预算不含镜像**（`mini_vllm/engine/model_runner.py`）。池 994 MiB + 镜像 280 MiB = 1274 MiB 对 1000 MiB
+   预算（27%），最小合法池时 62% 超；需要维护者为容量语义签字，且会把「超配后被杀」变成 896 MiB 机器上的
+   RuntimeError。
+7. **laneF A243 从 `changed_files` 自算 TIMED 交集**（`scripts/check_evidence.py`，非 TIMED）。档案里 17 行自相矛盾
+   （作者写的 `[]` 与自己的 `changed_files` 对不上），修法要动 22 条精确元组断言、加两格计数器、并在 17 行不可变旧
+   档案上留永久 WARN；值得单独一轮做干净。
+
+本轮没有性能变量落地，所以 `perf_index` 是恒等 1.0、`acc -/12`、`ver=-`、`b8_tok_s` 沿用 78.76；这不是测量结果，
+是「这一轮没测」的如实写法。

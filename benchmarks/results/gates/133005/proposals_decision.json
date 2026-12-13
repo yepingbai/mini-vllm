@@ -1,0 +1,55 @@
+{
+ "schema_version": 1,
+ "kind": "no_gate",
+ "cycle": "133005",
+ "run_id": "133005",
+ "agent": "agent1",
+ "branch": "bench-dev-improved-133005-agent1",
+ "base_sha": "b17093723f5149a420584f19ee78bde422a29b84",
+ "decision": "rejected",
+ "passed": false,
+ "perf_index": 1.0,
+ "b8_tok_s": 78.76,
+ "approved_proposal": "laneH-133005-g5-signoff-binding",
+ "one_variable": "`scripts/record_ledger.py` 的 `signoff_format_error` 增加第二个参数 `proposal_id`，accepted 行的回执必须逐字等于 `SIGNED:<本行 --proposal-id>`（strip 后比较），并把空 `--proposal-id` 一并拒掉（否则期望值退化成 `SIGNED:`，那是失败开放）。`G5_review` 仍由同一字段派生，拒写仍发生在写盘之前，rejected 路径仍然没有格式规则。",
+ "main_touched": false,
+ "failure_reasons": [
+  "no_timed_path_change: the round edits scripts/record_ledger.py's G5 signoff reader (one extra parameter, three refusal branches) plus three test files; the intersection with TIMED=('mini_vllm/', 'benchmarks/bench_gate.py', 'scripts/run_gate.py') is empty (timed_path_proof)",
+  "perf_index placeholder 1.0: a no_gate round measures nothing, so the 1.03 bar cannot be met by construction",
+  "the approved defect is a release-gate receipt check, not a kernel: it changes which accepted rows can be written, and moves exactly zero tok/s"
+ ],
+ "lane_verdicts": {
+  "laneA-133005-prefill-admission-headroom": "REJECTED_QUEUED",
+  "laneB-133005-blocktable-immutable": "REJECTED_QUEUED",
+  "laneC-133005-plan-cache-hit-identity-validation": "REJECTED_QUEUED",
+  "laneD-133005-mirror-not-in-kv-budget": "REJECTED_QUEUED",
+  "laneE-133005-top-p-row-gate": "REJECTED_QUEUED",
+  "laneF-133005-a243-recompute-timed-path-intersection": "REJECTED_QUEUED",
+  "laneG-133005-min-tokens-ban-row-attribution": "REJECTED_QUEUED",
+  "laneH-133005-g5-signoff-binding": "APPROVED"
+ },
+ "decided_at": "2026-12-13T13:44:37+08:00",
+ "decided_clock": "13:44:37",
+ "decided_at_note": "`.orchestrator/tl/133005.json`、`.orchestrator/proposals/133005/*` 的 mtime 都是 `13:44:37`（同一进程写），八份 lane 提案在此之前（13:35–13:43）各自落盘，第一次改仓内文件在其后。所以本轮 `code_existed_at_decision_time` 是 `false`、`decision_precedes_b1` 是 `true`，是实测。",
+ "approved": {
+  "id": "laneH-133005-g5-signoff-binding",
+  "title": "G5 只校验回执的形状，不校验它指名哪一笔：一行外来回执就能把别人的 TL 背书记成自己的",
+  "kind": "release-gate receipt binding (non-TIMED)",
+  "verdict_reason": "五条 TIMED 提案（A/B/C/D/E）都比 H 更接近「真 bug」，但门禁对它们只能量出 1.000：A/B/C/D 在 gate 配置下根本不触发或 bit-exact，E 的改动在 sampler.py:145 的贪心 return 之后，所以按 RELEASE_STANDARD 一律不能合入，把本轮变成一次只有 rejected 分支留痕的空转。剩下三条非 TIMED 里，F 的 A243 重算要动 22 条断言与 17 行旧档案的永久 WARN，10 分钟窗口内做不干净；G 的两处突变（rows.append(0) / zeros_like(ban_rows)）能在 12 条既有测试和整套 101 条 sampler 测试下全绿却让批内某行 eos 不被抑制，是真的、也便宜，但它只是覆盖不足，而 H 是发布门禁本身可以被一行外来回执满足——`RELEASE_STANDARD.md:351` 的 `SIGNED:<proposal_id>` 契约只实现了形状那一半，`G5_review` 又被统计页当作「TL 审过这条提案」发布，所以 H 是「文档承诺 vs 代码行为」的直接对立面，且它的档案影响实测为零（11 条 accepted 里 7 条正好是自身 id、0 条外来 id、4 条散文今天已被拒），不会给历史添一条噪音。"
+ },
+ "lane_count": 8,
+ "code_existed_at_decision_time": false,
+ "decision_precedes_b1": true,
+ "code_existed_at_decision_time_note": "如实的 false：纸面（八份提案 + TL 裁决 + 提案索引）mtime 分别为 13:35–13:43 与 `13:44:37`，M1 施工提交在其后。",
+ "decision_precedes_b1_note": "如实的 true：裁决 `13:44:37` 早于第一笔施工提交（见 `run_head`）。",
+ "rejection_reasons": {
+  "A": "真的会丢已付的 prefill 计算（实测 17409→16384 prompt token，-5.9%；16x1024 扫描 -33%），但变量在 mini_vllm/engine/{block_manager,scheduler}.py，属 TIMED：门禁走贪心、gate 配置 256 块下从不触发，量到的是 1.000，按标准不能合入。而且它的失败模式是让 waiting 侧更久（+1.6% pass），与已排队的 starvation 策略决策耦合。排下一轮，等一个能把 bit-exact/TIMED 正确性改动合法落地的裁决。",
+  "B": "本轮最干净的一条 bit-exact 修正：`clamp_` 在 `.to(torch.long)` 不复制（int64 表）时原地改 `context.block_tables`，28 层每步写同一个张量，把 `-1` 哨兵改成块 0；今天只因 `prepare_block_tables` 固定 int32 而侥幸。但它同样在 TIMED 路径上，门禁对它只能给 1.000，按标准不能合入。queued 首位（若下轮裁决允许 bit-exact TIMED 走正确性通道，它先上）。",
+  "C": "真实缺陷（同一 storage 的窄视图命中旧 plan，静默返回 4096 宽而不是 1024），且验收已预先登记为 strict xfail；但它改 mini_vllm/layers/linear.py，TIMED，门禁给 1.000。queued。",
+  "D": "真的超预算：池 994 MiB + 镜像 280 MiB = 1274 MiB 对 1000 MiB 预算（27%），最小合法池时 62% 超；但变量在 mini_vllm/engine/model_runner.py，TIMED，且它会把「超配后被杀」变成 896 MiB 机器上的 RuntimeError——一个需要维护者签字的容量行为变更。queued。",
+  "E": "本轮最强的性能相关发现，也是唯一一条在 TIMED 热路径上、且今天确实产生错答的（top_p==1.0 行与 top_p<1 行同批时丢 98,761 个 id，而单独跑一个不掉）：但门禁全部用例是贪心，sampler.py:145 在 _apply_top_p 之前 return，所以量到 1.000，按标准不能合入；它需要维护者批准的 no_gate 正确性构建，或与一个真能动的量配对。queued 第一。",
+  "F": "次优解：A243 从 changed_files 自己重算 TIMED 交集，确实能把「作者写的 []」与「作者写的 tuple」都钉住，档案里 17 行自相矛盾；但一次要动 22 条精确元组断言（两个测试文件）、加两格计数器、并在 17 行不可变旧档案上留永久 WARN。工作量与本轮 10 分钟窗口不匹配，且它又正好是「本轮的 no_gate 许可」这件事本身，值得单独一轮做干净。queued。",
+  "G": "廉价且真实：两处突变（prepare_bans 的 rows.append(0)、index_put 的 zeros_like(ban_rows)）在现有 12 条测试与整套 101 条 sampler 测试下全绿，却让批内某一行的 eos 静默不被抑制。只改 tests/，非 TIMED，落地面最小。被否的唯一理由是价值排序：H 修的是「发布门禁可被别人的回执满足」，G 修的是「覆盖不足」，两者都该做，但本轮只许一个变量，H 更接近发布链的承诺。queued 第二（下轮若无非 TIMED 强候选，直接做它）。",
+  "H": "本轮唯一被批准的变量：accepted 行的 G5 回执必须指名本行自己的 proposal。今天 `signoff_format_error` 只做 `SIGNED:\\S+` 形状检查，`--tl-signoff SIGNED:proposal-SOMEONE-ELSE` 配 `--proposal-id proposal-999777` 会写出 decision=accepted、G5_review=true 的行，而全链没有第二个读者（grep tl_signoff 在 check_evidence/prelease_publish/check_release_state/make_dashboard 里都是 0）。RELEASE_STANDARD:29/351 的契约一直是 `SIGNED:<proposal_id>`，033606 只补了形状那一半。非 TIMED，档案影响已实测为空（11 条 accepted：7 条正好是自身 id，0 条外来 id，4 条散文今天已被 :258 拒），所以是零噪音的收口。"
+ }
+}
