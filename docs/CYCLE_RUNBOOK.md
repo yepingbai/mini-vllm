@@ -39398,3 +39398,255 @@ accuracy、三遍 checker、发布、M2 都串行做完，没有跳过一步，�
 最后，本轮的结论与它的证据是同一件事：`changed_files` 不再是一句自述，它要覆盖自己那一轮的 diff——不是等式，是覆盖；
 不是指控，是沉默优先。而这条谓词第一次被执行，就是在它自己的记录上，并且给出了那个唯一诚实的中间读数：
 `not classifiable 1`。
+## §7.380 `repetition_penalty` 在 float64 里合法、logit 在 fp32 里活着：一次 `0.0 * inf`，NaN 就赢下 argmax，把客户端要求抑制的那个 id 原样还回去（cycle 191509，2026-12-13 19:15，agent1）
+
+### §7.380.A 缺陷
+
+`SamplingParams` 对 `repetition_penalty` 的要求只有两条：`> 0`，且**在 float64 里有限**
+（`mini_vllm/sampling_params.py:111` 的 `_require_finite`、`:134` 的 `> 0`；`server/protocol.py:20` 是 `gt=0.0`）。
+`1e40` 满足这两条。可 logits 走的是 fp32：`mini_vllm/model_runner.py:579` 把惩罚值 cast 成 `torch.float32`，
+而 `torch.tensor([1e40], dtype=torch.float32)` 就是 `inf`。于是 `_apply_repetition_penalty` 里那一行
+
+```python
+logits[i, ids] = torch.where(row > 0, row / penalty, row * penalty)
+```
+
+在「被惩罚的 id 上 logit 恰好等于 0.0」时算的是 `0.0 * inf = NaN`。这不是「变很大」，是**变 NaN**：
+torch 的 `argmax` 归约里 NaN 的比较恒为真，NaN 会赢下整行，于是 `argmax` 返回的正是用户要求压低的那一个 id。
+
+真正让这个 NaN 变成用户可见行为的，是**守卫的位置**。这个文件里对非有限 logits 的唯一一道检查在
+`sampler.py:161`，而它在 `temperature > 0` 的分支里；两处会消费这些 logits 的 `argmax` 都排在它**前面**：
+
+- `sampler.py:151-153` 的全贪心短路（整批 `temperature <= 1e-5`）——对所有行直接 `argmax`；
+- `sampler.py:214` 的混批尾部——贪心行单独 `argmax`。
+
+父提交 `77aca1ed` 上手工复现（TL 在同一次裁决里也独立复现过）：
+
+```text
+logits [[2.0, 0.0, 1.0]]，惩罚 id 1，penalty 1e40
+  -> 行变成 [[2.0, nan, 1.0]]
+  -> torch.argmax -> 1        # NaN 赢，返回被抑制的 id
+finite penalty 2.0         -> 返回 0     # 正常
+temperature 1.0 + 1e40     -> 被 :161 的守卫救回
+```
+
+**触发面是零测度的，这一点必须写在纸面上而不是藏起来**：只有**恰好等于 0.0** 的 logit 会变成 NaN
+（正 logit clamp 到 0.0，负 logit 去 `-inf`）。所以这不是一条「线上正在烧」的缺陷，而是这个文件里
+**最后一条没有守卫的非有限路径**——它值钱的不是频率，是「它在门禁自己会走的那条路径上」（门禁是贪心的，
+见 §7.380.F）。它是 §7.379.F 待办队列的第 1 条，从 164343 一路带过来的。
+
+### §7.380.B 这一轮为什么注定是 `rejected`：八条提案全部 `ceiling_index 1.0`
+
+本轮八条提案（A–H）**无一例外**声明 `ceiling_index 1.0`，也就是「没有任何性能杠杆还能抬到 1.03 之上」。
+TL 在 19:26:18 的裁决里批准的是 E（正确性），其余七条按各自原因驳回（A tests-only 且门禁跑
+`--no-prefix-cache`；B 注释已被证伪且特性在 1.0278 关闭；C 形状空洞是潜伏的、strict xfail 已记录；D 重新
+打开 133005 已否决的容量策略；F 会对 85+2 条不可改写行报警；G tests-only 且它推迟的 eos 修复已停在
+`ledger/182416`；H 普查会点出 92 条不可修复的矛盾）。
+
+这就决定了一件事：**本轮没有任何性能主张**，所以「`perf_index < 1.03` 所以不合并」是发布标准的正常结论，
+不是一次失败的优化。档案里的 `why_not_accepted` 与账本行都按这个措辞写——不把「没有声明」写成「没有做到」。
+
+### §7.380.C 红线先行：3 红 4 绿，而且两个红是我自己写错的
+
+新文件 `tests/test_sampler_greedy_nonfinite_penalty.py` 有 7 个用例，先跑在**父提交**上（`red_first.log`）：
+**3 failed, 4 passed**。三个红的恰好是三个带缺陷的用例
+（`test_infinite_penalty_leaves_no_nan_on_the_penalised_id`、
+`test_greedy_inf_penalty_zero_logit_does_not_return_penalised_id`、
+`test_mixed_batch_greedy_row_does_not_return_penalised_id`），四个绿的是恒等与守卫用例——**这才是「红是关于缺陷的，
+不是关于测试的」的证据**。修完再跑：`7 passed`（`green_after_fix.log`）。
+
+但第一版测试跑出来是 **2 红 5 绿**，两个红都是我自己的错，记在这里：
+
+1. `test_finite_penalties_are_bit_identical` 一开始用 `penalty = 1.0 + 1e-6`。这个文件有一个
+   `|p - 1| <= 1e-5` 的 no-op 窗口，`1e-6` 落在窗口**里面**，函数直接原样返回——测的不是恒等，是早退。
+   改成窗口外的 `0.5 / 2.0 / 8.0` 三档，另立一个
+   `test_penalty_inside_the_noop_window_stays_untouched` 专门钉住窗口行为。
+2. `test_reward_overflow_keeps_its_plus_inf_behaviour` 断言 `+inf` 出现在 id 0 上，但被惩罚的只有 id 1，
+   id 0 根本不进补丁片。改成 `logits=[[2.0, 3.0, 1.0]]`、`tokens=[1]`，断言 `row[0,1] == inf` 且
+   `row[0,[0,2]] == [2.0, 1.0]`——**只碰被惩罚的那一格**，这恰好也是修复的边界条件。
+
+另外 `_draw` 一开始只传一个 `repetition_penalties` 值，混批用例在 `sampler.py:56` 撞
+`IndexError: index 1 is out of bounds for dimension 0 with size 1`；改成按 batch 行广播。这些都不是缺陷，
+是我的测试脚手架，写出来是为了让「红」这个词不被夸大。
+
+### §7.380.D 修复：在制造 NaN 的地方擦掉它，并且显式放行 `±inf`
+
+```python
+ids = token_ids[start:end].unique()
+row = logits[i, ids]
+patched = torch.where(row > 0, row / penalty, row * penalty)
+logits[i, ids] = torch.nan_to_num(
+    patched, nan=float("-inf"), posinf=float("inf"), neginf=float("-inf")
+)
+return logits
+```
+
+四个决定，每个都有理由：
+
+- **位置**：擦在补丁片赋值之前，也就是 NaN 被制造的那一格。放在 `:161` 不行——`:161` 在
+  `temperature > 0` 分支里，而两处 `argmax` 都在它前面；要让 `:161` 兜住，就得把守卫上移，那是把一处修复
+  变成一次重排，变量不止一个。
+- **显式 `posinf` / `neginf`**：`nan_to_num` 的默认行为是把 `±inf` clamp 到 `±float32 max`。那会**改掉**
+  退化路径的支持集（`test_reward_overflow_keeps_its_plus_inf_behaviour` 钉的就是这件事），所以三个参数全写。
+- **范围**：只擦被惩罚的 `ids` 切片，不是整行。这一行之外的非有限 logits 不是这次改动制造的，不该顺手改掉
+  （`test_reward_overflow_keeps_its_plus_inf_behaviour` 同时断言未被惩罚的邻格原样保留）。
+- **恒等**：对任何有限 penalty，`nan_to_num` 作用在没有 NaN/Inf 的张量上是逐位恒等，所以
+  `test_finite_penalties_are_bit_identical` 能在 `0.5 / 2.0 / 8.0` 上逐位比较。
+
+改动量：`git diff --numstat 77aca1ed 231d0c29` = `mini_vllm/layers/sampler.py` +13/−1、
+`tests/test_sampler_greedy_nonfinite_penalty.py` +123/−0，合计 2 文件 +136/−1。这 2 个文件就是全部改动
+（`candidate_changed_files`），`main` 一格未动。
+
+### §7.380.E 裁决时钟：一份自己写错的记录，和它为什么必须改
+
+TL 记录 `.orchestrator/tl/191509.json` 的 `decided_at` 第一版写的是 `19:30:00`。那是**编的**：这一轮真正能查到的
+裁决时刻是 **19:26:18.736**——那个文件的 mtime，也是同一秒写下的
+`.orchestrator/proposals/191509/proposals.json` 的 mtime，而那份 `proposals.json` 的正文里已经带着
+`approved_proposal`。八条提案的落盘时刻是各自的 `proposal.json` mtime：E 19:21:48、H 19:22:02、B 19:23:55、
+G 19:23:57、C 19:24:40、D 19:24:40、A 19:25:06、F 19:25:28——**全部早于裁决**。
+
+为什么非要改：`decision_precedes_first_edit` 这个字段是在断言「先裁决、后动手」。M1 提交 `231d0c29` 的时间是
+**19:28:59**。如果裁决真的是 19:30:00，那么这个字段就是假的，整条「TL 先批、agent 后改」的链条会在自己的
+记录上断裂。而真实顺序是：提案 19:21:48–19:25:28 → 裁决 19:26:18.736 → 第一份仓库内产物
+`red_first.log` 19:28:22 → M1 19:28:59。所以字段是真的，**错的只是那个四舍五入的时钟**，我把时钟改成了
+可查证的瞬间，并把依据写进 `decided_clock_basis`，而不是留一个好看但不成立的整数。
+
+计时照实记：T0 19:15:10，M1 19:28:59 = **T+13:49**，门禁 19:30:2x 起、19:34:24 止。T+6 的框**没赶上**，
+卡在提案阶段（八条 lane 花了 6 分 38 秒才落完盘），不是构建重试。lock 全程用
+`cycle_guard.py heartbeat --run-id 191509` 续期（TTL 30 min）。
+
+### §7.380.F 门禁读数：0.97137 这个数不能归因给这份 diff
+
+`perf_index = 0.97137`，`passed=false`，四轮 `0.9777 / 0.9815 / 0.9748 / 0.9738`，门禁本身 214.96 s，起始 loadavg `13.35 / 7.61 / 4.50`。
+
+| case | baseline → candidate | ratio | 备注 |
+| --- | --- | --- | --- |
+| decode_b8 | 79.1562 → 77.6790 tok/s | 0.98134 | 两侧 8 个样本互相穿越，CV 3.82% / 4.02% |
+| decode_b1 | 16.0725 → 15.1053 tok/s | 0.93982 | 唯一被点名 `decode_b1_regressed:0.940`（地板 0.98） |
+| prefill_512 | 910.8822 → 916.5856 ms | 0.99378 | 不采样，CV 1.76% / 1.53%，最干净的控制 |
+
+这份档案拒绝把这个读数归因给 diff，理由四条，都可查：
+
+1. **门禁的配置根本不执行被改的那几行**。`benchmarks/bench_gate.py:152` 构造的是
+   `SamplingParams(temperature=0.0, max_tokens=..., ignore_eos=True)`，`repetition_penalty` 取默认 `1.0`
+   （`mini_vllm/sampling_params.py:99`），`_apply_repetition_penalty` 在 `sampler.py:51-52` 的
+   `|p - 1| <= 1e-5` 早退处就返回了——**clone、循环、擦洗一行都没跑**。这不是「影响很小」，是「没被执行」。
+2. **机器是紧张的**。门禁起手 loadavg `13.35 / 7.61 / 4.50`，四轮 ratio 从 0.9777 爬到 0.9815 再落到 0.9748/0.9738，
+   而 b1 的四轮是 0.902 / 0.956 / 0.979 / 0.973——**单调爬升**，与负载回落同向，这是机器在恢复，不是代码在变慢。
+3. **0.97137 落在档案 A/A 带 0.97–1.03 的下沿**，而且这一轮 8 样本/侧、CV 约 5%，根本分辨不了 6% 的差。
+4. **prefill 这个控制项说两侧相差约 0.6%**（0.99378），方向与 b1 相反、量级远小——一个「真的拖慢了采样」的
+   改动不会只在一条采样用例上留下 6%。
+
+所以诚实的说法是：**这次测量在两个方向上都不能分辨这份改动**，而不是「代价 2.9%」。档案的 `why_not_accepted`
+与账本行都按这个措辞写，`b1_basis` 里点名了那条它拒绝归因的读数。
+
+顺带记一条门禁自身的不一致：`failure_reasons` 里 `decode_b8.baseline.ttft_cv=0.107>0.08` 与
+`decode_b8.candidate.ttft_cv=0.090>0.08` 是**噪声判据**（ttft 的 CV 越界），不是回归判据——也就是说这一轮的
+`passed=false` 同时由「噪声太大」和「b1 回归」两条给出，而前者恰好说明后者的读数不可用。
+
+### §7.380.G accuracy：12/12 逐 token 一致
+
+`accuracy.json`：started_at 2026-12-13T19:33:27+0800, duration_s 11.46, mode exact, exact 12/12, token_agreement 1.0000, invalid_token_ids [], git_commit 231d0c29, git_dirty False。修复对**有限** penalty 是逐位恒等，所以这一格本来就该是满的；它不是「修好了」的证据，
+是「没改坏」的证据。
+
+### §7.380.H 套件跑了两遍，第一遍的 8 个红是本轮自己半写的档案目录
+
+第一遍（`prod/full_suite.log`）：**8 failed, 4923 passed, 1 xfailed** in 990.02 s。8 个红全部在
+`tests/test_check_evidence*.py` 里，报的是 `A0-no-evidence`：
+
+```text
+cycle 191509: gate dir has neither no_gate.json nor gate.json
+```
+
+原因不是代码，是**顺序**：我当时已经把 `benchmarks/results/gates/191509/` 的 `comparison.json` / `raw.json` /
+四份 server log / `accuracy.json` 拷进去，但 `gate.json` 要等套件跑完才有 `test_suite` 字段可写。于是那三组
+「拿真实档案当输入」的测试看到一个**有目录、无证据文件**的 gate dir，就红了——它们是**对的**，那个目录当时确实
+是半成品。
+
+处理办法不是加豁免，而是把缺的那一份写出来：`author_gates.py` 用这一遍的读数生成 `gate.json` 与
+`pytest.json`，再单独重跑那三个文件——**exit 0，全绿**。然后在**成品树**上重跑整个套件（`prod/full_suite2.log`）：
+
+```text
+4931 passed, 1 xfailed, 1 warning in 1245.47s (0:20:45)
+```
+
+所以档案里 `test_suite.result` 记的是**第二遍**（成品树）的读数，第一遍的 8 红连同它的原因一起写在
+`pytest.json` 的 `history` 里——**不把一次红改写成绿，把两次都留下**。
+
+### §7.380.I 档案与账本
+
+`benchmarks/results/gates/191509/`：`gate.json`（`kind=gate`、`decision=rejected`、`passed=false`、
+`timed_path_untouched=false` + 5 条 `timed_path_proof`、`candidate_changed_files` 2 条）、`pytest.json`（两遍
+套件的读数 + 7 个新用例）、`comparison.json` / `raw.json` / 四份 server log / `accuracy.json`、
+`proposals.json`（8 条）、`proposals_decision.json`（1 批 7 驳）。
+`benchmarks/ledger/191509.json` 一行，`decision=rejected`，`tl_approval=APPROVED:p-191509-lane-e-…`、
+`tl_signoff=REJECTED`，`changed_files` 由 `--published` 在发布后按 `git status --porcelain -uall` 回填，
+`regenerated_artifacts_by_publish` 是发布前后两次 status 的差集——这两个字段是**机制填的**，不是手写的。
+
+### §7.380.J 发布器、checker、release_state
+
+发布器一条命令把整条派生链重写完：`python scripts/prelease_publish.py --run-id 191509`，2.5 s，改 11 个文件
+`benchmarks/results/gate_registry.json`、`GATE_REGISTRY.md`、`PERF_TREND.md`、`figs/perf_abs.svg`、
+`figs/perf_trend.svg`、`dashboard/{index.html,dashboard.json,live.html,live-cycles-data.js,ledger-index.json}`，
+`versions/` 仍是 v011 的 11 个快照（**rejected 轮不产生版本**，这一步对它是空操作），终端摘要一行：
+`run 191509: #1210 rejected · perf_index 0.9714 · p-191509-lane-e-greedy-nonfinite-penalty-scrub`。
+
+checker 跑了三遍，三遍的读数合起来才是这一轮的形状：
+
+| 时点 | 日志 | 结果 | 191509 出现在输出里 |
+| --- | --- | --- | --- |
+| 账本行刚落、发布器还没跑 | `check_evidence_1.log` | **FAIL (13 new errors)** | 13 条：A26/A29/A35/A37/A45/A91 |
+| 发布器跑完、M2 之前 | `check_evidence_2.log` | **PASS**，exit 0 | **0 行** |
+| M2 之后（最终树） | `check_evidence_3.log` | **PASS**，exit 0 | **0 行** |
+
+中间那一格值得记：13 条 new error 全是**派生投影**——`ledger-index.json` 还是 1209 条、`index.html` 的逐轮表还停在
+181715、`gate_registry.json` 少这一行、`dashboard.json` 的 `1209 listed` 与实际 1210 不符。它们**不是** 191509
+自己的档案有问题（那一份当时已经 PASS 到 A1–A50 全绿），而是「账本加了第 1210 行，而读账本的四个页面还没跟上」。
+换句话说：**在这个仓里，一条账本行落盘的瞬间，仓库就是不一致的，直到发布器把派生链重写完**——发布器不是补手续，
+它是一次投影重建。发布后再跑同一个 checker：PASS，且输出里 **0 行**提到 191509（上一轮 181715 还留了一条
+A317 的 `not classifiable`，这一轮连那条都没有，因为 `changed_files` 在发布后由 `--published` 按
+`git status --porcelain -uall` 回填了 **24** 条、`regenerated_artifacts_by_publish` 记了 **11** 条差集）。
+
+`check_release_state.py`（M2 树上）：`{"ok": true, "run_id": "191509", "ledger_cycles": 1210, "accepted": 11,
+"versions": 11, "dashboard_accepted": 11, "cumulative": 2.8371683108159402, "ahead_of_main": 2341,
+"problems": []}`。M2 推到 `origin/bench-dev-improved-191509-agent1`、`prerelease` 快进到同一个提交（force push，
+因为 prerelease 在本轮是 77aca1ed，只允许快进到本分支）。
+
+### §7.380.K 三笔提交，`main` 一格未动
+
+三笔提交，`main` 停在 `882232ae`，一格未动：
+
+| 提交 | 内容 | 量 |
+| --- | --- | --- |
+| M1 `231d0c29` | 修复 + 新测试 | 2 文件 +136/−1（`sampler.py` +13/−1、新测试 +123） |
+| M2 `047049d2` | 档案 + 账本行 + 四条派生链 | 22 文件（含 24 条 `changed_files`、11 条发布重生成） |
+| M3 （本节） | `docs/CYCLE_RUNBOOK.md` §7.380 | 1 文件，纯文档 |
+
+`git rev-list --count main..bench-dev-improved-191509-agent1` 在 M2 上是 **2341**，M3 落下后 2342。三笔提交的
+消息都点名了被批准的提案 `p-191509-lane-e-greedy-nonfinite-penalty-scrub` 与
+`.orchestrator/tl/191509.json`（含它的 `decided_at`）。
+
+### §7.380.L 这一轮的教训
+
+**一、缺陷的严重性不由触发频率决定，而由它在哪条路径上决定。** 这个 NaN 需要「被惩罚的 logit 恰好等于 0.0」，
+零测度，永远不会有工单。但它落在**门禁自己走的那条路径**上（门禁是贪心的，`sampler.py:151-153` 会对整批直接
+`argmax`），所以它值得修；而「它在门禁的路径上」和「门禁能量到它」是两件事——门禁的 `repetition_penalty` 是默认
+`1.0`，连那几行都不执行。**一个在计时路径上、却不在计时配置里的缺陷，修它不会让任何读数变好**，这正是这一轮
+`perf_index 0.97137` 不能算在它头上的原因，也是为什么档案必须把「不可归因」写成结论而不是把 2.9% 写成代价。
+
+**二、记录自己也会说谎，而且最容易在时钟上。** 这一轮的 TL 记录第一版写 `19:30:00` 裁决，比 M1（19:28:59）
+还晚。那个数字没有人会去核，除了它自己那句 `decision_precedes_first_edit: true`。真正可查的瞬间是文件的 mtime
+`19:26:18.736`，八条提案的 mtime 全在它之前。**可查证的毫秒胜过好看的整点**：如果这一轮把 19:30:00 留在纸上，
+那么「先裁决、后动手」就成了这一轮唯一一句假话，而它恰好是整条流程的承重墙。
+
+**三、把一次红改写成绿，比留着红更糟；把两次都留下才是办法。** 第一遍全量套件 8 红，全部是本轮自己半写的
+gate 目录（`A0-no-evidence`）。最省事的处理是「重跑一遍」然后只记第二遍——那样 `pytest.json` 里就只剩一句
+`4931 passed`，而这一轮真正学到的东西（**档案文件的写入顺序会被档案校验器读到**）就消失了。所以 `pytest.json`
+的 `history` 里两遍都在，第一遍的红、它的 8 条原因、以及「写完 gate.json 后那三个文件 exit 0」都留着。
+
+**四、`changed_files` 现在有两个作者，这是对的。** M1 声称改 2 个文件，而这一轮实际落盘 24 个路径——多出来的
+22 个全是**机制生成的**：账本行、9 份档案、11 条发布派生。手写清单一定会漏（§7.310 漏了 9 个，§7.379 查出的
+`211602` 漏了 5 个），所以这 24 条一个都不是我敲的：`--published` 在发布后按 `git status --porcelain -uall`
+取全集，再把发布前后两次 status 的差集记进 `regenerated_artifacts_by_publish`。§7.379 那条「覆盖而非等式」的
+谓词，第一次在**它自己的下一轮**上被执行，结果是 **0 条 warning**——上一轮它自己的记录上还挂着一条
+`not classifiable`。
