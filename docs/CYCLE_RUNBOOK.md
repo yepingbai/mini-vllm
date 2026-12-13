@@ -40112,3 +40112,118 @@ FIFO 分配器都是对的，错的是对它们的描述。改计时路径去修
 全量套件单次 995–1253 s，本轮远超声明的 10 分钟；照实记（诚实优先于速度）。八条 lane 仍然并发在
 共享 32 vCPU 上（loadavg 2.7–30.9），所以**绝对 ms 一律不可用**，只有成对/交错比值和 op 计数可移植；
 门禁期间只有一个进程在跑，且所有子代理在开跑前已关闭。
+
+## §7.386 发布器会改写一个自己没检查过的注册表：把 pin 预检放在写之前，而不是事后等套件来发现（cycle 021359，2026-12-14 02:13，agent1）
+
+### §7.386.A 缺陷：写端只报 invariant，从不报 pin
+
+`scripts/prelease_publish.py` 的第 2 步（非 `--check` 分支）是 `registry = gate_registry.write_registry()`
+——一次调用里**先 build、再写 `GATE_REGISTRY.md` + `gate_registry.json`**，然后 `say(...)` 一句写了几个
+文件。紧接着它只算 `registry_blocks_publish(...)`（invariant 违规），从不问
+`tests/test_gate_registry.py` 的那个 pin：
+
+```python
+assert unstable == list(MEASURED_UNSTABLE)     # tests/test_gate_registry.py:250-251，顺序有意义
+```
+
+于是存在 191509 的失败模式：某轮新接受的账本行让 derived 集合（`structural_g4 is False`）变了，发布器
+照样把两个注册表文件写出去、`exit 0`，而树上的 pin 测试是红的——**发布器在它自己没有检查过的东西上签了字**。
+这不是 191509 的一次事故，而是每一次写入都是这样：`write_registry()`（`scripts/gate_registry.py:358`）
+只 build 不比对。
+
+### §7.386.B 这一轮为什么注定是 `rejected`：八条 lane，最高天花板 1.0292
+
+| lane | 本轮最好的单变量 | 折算 index |
+| --- | --- | --- |
+| A 调度/批处理 | 没有可构造的变量；整条 lane 全删 5.62 ms | 上限 **1.0091**（手写 b8 decode attention）/ 全删 1.0202 |
+| B attention/KV | 最好的 case 是**已上线**的 b8 密排镜像 1.0901 | **1.0278**（把 prefill 罚项也去掉才 1.0292） |
+| C 线性/GEMM | b1 body 1.7616 GB @ 48.8 vs 58.2 GB/s | 3.39 ms ⇒ **1.0184**；panel 宽度最好 1.0229–1.0257（cap 1.026） |
+| D 内存/分配 | 唯一可构造变量：`slot_mapping.to(long)` 提出 28 层循环 | **1.0014**（b1 0.108 / b8 0.216 / prefill 0.108 ms） |
+| E 采样/分词 | 整条 lane 删掉 | 上限 **1.0036** |
+| F 方法论 | A/A 包络的**population**（见 §7.386.C） | 非 perf 变量，推迟 |
+| G 正确性/测试 | CLOSED_DOORS 证据列的 containment arm | **前提被推翻**（见 §7.386.D） |
+| H 发布工程 | 写前 pin 预检（见 §7.386.A） | 非 perf 变量，**本轮唯一批准项** |
+
+最好的可构造 perf 变量是 C 的 panel 宽度 1.0229–1.0257，最高的 lane 天花板是 B 的已上线镜像 1.0292，
+都低于 1.03；D 的 1.0014 落在 A/A 空带 0.9694–1.0290 里，按规则根本不能记成"移动"。所以**不烧 gate**
+是定价结论：把一个 10 分钟的轮次花在一个 1.0014 的变量上，只会污染账本。
+
+### §7.386.C F 的缺陷是真的，但 population 不是它说的那个数
+
+F 的核心发现我独立复现了：`benchmarks/results/gates/111224/comparison.json` 的
+`candidate.sha == baseline.sha`、`dirty=false`、`rounds=4`、`perf_index=1.0316442212805603`，而
+`benchmarks/results/gates/aa_calibration/summary.json` 的 `envelope.max = 1.0290213670611388`，
+`post_freeze_same_sha.all_inside_frozen_bounds = true`（n=4）。也就是说那个 `true` 是**手抄的 4 个 draw
+上的 true**，归档里就有一个同 sha、干净树的读数在外面。
+
+但 proposal 说"18 个 distinct draw"，我自己按它的规则扫 `gates/**/comparison.json`（同 sha、perf_index
+有限、按 run_id 去重）得到的是 **20 行 / 去重后 19 个**：`gates/105009` 与 `aa_calibration/gate_aa105009`
+字节相同（run_id 都是 `aa-105009`），而它没有列出的 draw 还有 `122003 1.0037`、`113627 1.0017`、
+`073009/aa 0.9949`、`022341 0.9950`、`023149 0.9891`、`035008 0.9862`。n 差 1 就会让"重新生成包络"这件事
+把一处假陈述换成另一处假陈述，所以本轮**不**动一个已发布的标定产物：population 规则（去重键、rounds=2/3/4
+的协议是否可池、clean/dirty 如何标记）必须先定下来，并且让测试**自己派生** n，而不是断言一个数。
+
+### §7.386.D G 的前提被它自己要保护的那个文档推翻
+
+G 说"行 8/10/11 引 `110009.json` 拿它装不下的读数"，并且给了"3 个 finding"的负控，指向
+`benchmarks/results/gates/110009/no_gate.json`（618 B、13 个 key、没有 `812`、没有 `lane_summary`、
+顶层 `b1_correction` 为 `null`）——这些我逐条验过，都对。**但** `docs/CLOSED_DOORS.md:6` 自己写着解析规则：
+
+> `115006` 指 `benchmarks/results/gates/115006/no_gate.json`，其余 `NNNNNN` 指 `benchmarks/ledger/NNNNNN.json`。
+
+按这条规则，`110009.json` 解析到 `benchmarks/ledger/110009.json`（**6712 B**），而它**确实**含
+`_cache_view`、`0.0082`、`0.0177`——正是行 8/10/11 引它要证明的读数。所以那个"3 finding"的负控只有
+在**错解路径**时才成立，而这正是这个 arm 存在的目的所要防的"对不存在的输入报 PASS"。
+行 8 的证据列还已经正确写了 `115006 b1_correction`（`lane_summary.attention_kv.b1_correction` 里确实是
+`812/812 (0 misses)` 那个串），顶层 `b1_correction` 为 `null` 这件事只影响正文 `:66` 那个裸字段名。
+另外 `A118` 已经被 README 引用 arm 占了（`scripts/check_evidence.py:28083`），编号也是错的。
+
+结论：G 的方向（证据列应该被重新派生，而不是被相信）是对的，但**这一轮不做**——一个把目标指错文件的 arm
+比没有 arm 更糟。
+
+### §7.386.E 批准项：写前拒绝，并且拒绝得可粘贴
+
+`scripts/prelease_publish.py` 现在在非 `--check` 分支里：
+
+```python
+registry = gate_registry.build_registry()          # 先 build，不落盘
+problem = unstable_pin_problem(registry)           # 再比对 pin
+if problem:
+    for line in problem.splitlines():
+        say(line)
+    return 1                                        # 写之前拒绝
+registry = gate_registry.write_registry()           # 最后才写
+```
+
+代价是写端多一次 `build_registry`（实测 1215 行 **0.281 s**；pin 比对本身 **2.35 ms**），`--check` 分支不变（0 s）。
+两个 helper 放在 `registry_blocks_publish` 旁边：`pinned_unstable_ids()` 用 `ast` **静态**读
+`tests/test_gate_registry.py` 里的 `MEASURED_UNSTABLE`（import 那个测试会执行拉 torch 的模块级代码），
+`unstable_pin_problem(registry)` 用测试自己的口径派生集合（`structural_g4 is False`，按 registry 顺序），
+不一致就 exit 1 并打出一段**可直接粘贴**的 `MEASURED_UNSTABLE = (...)`。三个细节值得记：
+
+- **`null` 不是 `False`**。`no_gate` 行落地是 `structural_g4: null` / `status: not_assessed`（012114 即如此），
+  所以本轮自己的行**不可能**触发这个预检——否则每周都要改一次 pin，护栏会变成噪声。
+- **读不到就是拒绝，不是跳过**。literal 被改成拼接、`tuple(...)`、list、非字符串成员、语法错误，或文件不见了，
+  `pinned_unstable_ids()` 一律返回 `None` → 拒绝。一个看不见 pin 的发布器没有资格假设 pin 成立。
+- **默认参数不能绑死在定义处**。第一版写成 `def pinned_unstable_ids(path: Path = PIN_TEST)`，`PIN_TEST` 在
+  import 时就被捕获；测试 monkeypatch `PIN_TEST` 时它仍然读旧路径。改成调用时解析（`path=None → PIN_TEST`）。
+
+### §7.386.F 我自己的负控第一版是假的，这是这一节最该记的事
+
+新测试文件 `tests/test_prelease_unstable_pin_preflight.py` 有 17 条 pin，其中一条真的驱动 `main()`：
+monkeypatch 出一个漂移的 registry，把 `write_registry` 换成抛哨兵，断言 `main()` 返回 1、且哨兵没被触发。
+我把它当负控，跑了一次 mutation（把 `problem = unstable_pin_problem(registry)` 改成 `problem = None`）——
+
+**它还是绿的。** 因为我给 `git` 写了一个"对任何子命令都返回 `prerelease`"的粗桩，于是**更早**的
+"ledger 只追加"检查先拒绝了，`main()` 的 1 和这个预检毫无关系。这正是这个仓库反复记录的
+"pass for the wrong reason"。改法：`git` 只回答 `rev-parse --abbrev-ref`，其余返回空串；并且断言输出里
+必须有 `unstable pin drift`。再 mutation，两个 pin（源码顺序 + 行为）**同时红**，恢复后 17 绿。
+
+没有这次 mutation，我这一轮会交付一个"证明不了任何事"的负控，然后把它写进账本。
+
+### §7.386.G 时间盒与纪律
+
+声明 10 分钟，实际远超（八条 lane 并发 + 全量套件单次 1200 s 量级）；照实记。绝对 ms 一律不可用，
+只有成对/交错比值与 op 计数可移植；门禁没有烧，所以本轮没有任何微基准与门禁并发。
+`mini_vllm/`、`benchmarks/bench_gate.py`、`scripts/run_gate.py` **一行未改**（timed_path_untouched），
+`main` 一格未动。

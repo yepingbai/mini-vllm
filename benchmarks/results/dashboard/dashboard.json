@@ -1,12 +1,12 @@
 {
- "generated_at": "2026-12-14T02:12:15+0800",
+ "generated_at": "2026-12-14T03:00:31+0800",
  "git": {
-  "branch": "prerelease",
-  "head_sha": "57f53b87",
-  "head_subject": "bench(012114): declare the 89 files the round shipped and name the new test path"
+  "branch": "bench-dev-improved-021359-agent1",
+  "head_sha": "07eaf99c",
+  "head_subject": "prelease: refuse to write the gate registry when its own pin is stale"
  },
  "summary": {
-  "cycles": 1215,
+  "cycles": 1216,
   "accepted": 11,
   "cumulative": 2.8371683108159402,
   "latest_perf_index": 1.0995477010754384,
@@ -14591,6 +14591,18 @@
    "n": 1215,
    "run_id": "012114",
    "created_at": "2026-12-14T02:08:55+0800",
+   "decision": "rejected",
+   "perf_index": 1.0,
+   "cumulative": 2.8371683108159402,
+   "b1": null,
+   "b8": null,
+   "prefill_ms": null,
+   "perf_ok": false
+  },
+  {
+   "n": 1216,
+   "run_id": "021359",
+   "created_at": "2026-12-14T02:51:21+0800",
    "decision": "rejected",
    "perf_index": 1.0,
    "cumulative": 2.8371683108159402,
